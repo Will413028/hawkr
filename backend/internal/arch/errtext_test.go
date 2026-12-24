@@ -232,7 +232,7 @@ func errTextStep(file string) string {
 func errTextDefault(s ErrTextSite, audience string) (string, string) {
 	staff := audience == audienceAdmin
 	switch {
-	case s.Reasoned || s.Call == "rpc.Error" || s.Source == errTextDeveloper:
+	case s.Reasoned || s.Developer || s.Call == "rpc.Error" || s.Source == errTextDeveloper:
 		return audience, outcomeDeveloper
 	case audience == audienceInternal && s.Source != errTextCatalog && s.Source != errTextDotText:
 		return audience, outcomeDeveloper
@@ -341,7 +341,7 @@ func f(m uitext.Message, cond bool) {
 	_ = apperr.NotFound("english only")
 	_ = apperr.NotFound("with reason").WithReason(apperr.ReasonVersionConflict)
 	_ = uitext.Message{Text: "字面值", Locale: uitext.ZhTW}
-	_ = apperr.FieldViolation{Field: "name", Message: "欄位句"}
+	_ = apperr.LegacyViolation("name", "欄位句")
 }
 `
 	file, err := parser.ParseFile(fset, "/x/x.go", src, 0)

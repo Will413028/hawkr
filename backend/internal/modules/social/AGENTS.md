@@ -28,7 +28,7 @@ schema `social`（`db/schema.sql`；函式與 trigger 在 `db/objects.sql`，沒
 - 跨模組鎖順序見 `backend/AGENTS.md` 單體規則 4（social 在 seller 之後）；本模組內：內容列 → 貼文 stats → 父項 stats，各依 ID 由小到大。守門：`TestMarkAuthorInactiveLocksStatsInTheSameOrderAsTheTriggers`、`TestEditLocksTheBuyerBeforeTheContentRow`。規格：§6、§7。
 - 代行寫入（A7-D27）：貼文寫入方法明確收 `actor *delegatedactor.Actor`（店主傳 nil），在自己的 transaction 內為每個成功寫入發一般領域事件（`Post*` 系列；冪等 no-op 發 `*Repeated`），店主寫入也發、Actor 為 nil。Actor 非 nil 時以 `events.PublishRequired(…, delegatedactor.AuditHandler)` 發布，指名的稽核 handler 不在就失敗關閉；代行建立帶發布或排程時，第二個事件用 `Actor.ForEvent("publish")`／`ForEvent("schedule")`。守門：`TestPostWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber`。
 - 排程發布：唯一的真相是 `post_schedules`，River job 只是到點的觸發器；鎖順序貼文列 → 排程列，所有取消都先鎖貼文列。別的模組（delegation）取消排程必須在自己的 transaction 內、鎖或改自己的列「之前」呼叫 `CancelScheduledBy`、`CancelDelegatedSchedulesOfStore`（social 在 delegation 之前）。細節見 `internal/post/AGENTS.md`。規格：§2、§6。
-- 使用者面的句子都在 `internal/text`，`apperr.*` 不帶字串字面值。守門：`TestSocialApperrCallsCarryNoSentenceLiterals`（`internal/arch`）。規格：§3。
+- 使用者面的句子都在 `internal/text`，`apperr.*` 不帶字串字面值。守門：`TestUserErrorEntriesOnlyShrink`（`internal/arch`）。規格：§3。
 - 單一子領域的不變量在 `internal/<子領域>/AGENTS.md`（碰該目錄時才載入）；跨子領域的才放這裡。
 
 ## 不負責

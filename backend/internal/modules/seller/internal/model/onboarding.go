@@ -182,7 +182,7 @@ func profileTask(l uitext.Locale, s Store) OnboardingTask {
 			continue
 		}
 		noun, _ := uitext.For(l).SellerSellerRequirement(string(r))
-		missing = append(missing, noun)
+		missing = append(missing, noun.String())
 	}
 	if len(missing) == 0 {
 		t.State, t.Action, t.Status = OnboardingCompleted, OnboardingActionNone, text.OnboardingProfileCompleted(l)

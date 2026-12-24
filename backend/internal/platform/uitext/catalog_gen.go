@@ -5,473 +5,507 @@ package uitext
 
 import "strconv"
 
-func (t Text) AdminCatalogCollectionKind(v string) (string, bool) {
+func (t Text) AdminCatalogCollectionKind(v string) (Message, bool) {
 	switch v {
 	case "RULE":
-		return "規則集合", true
+		return Message{Text: "規則集合", Locale: ZhTW}, true
 	case "MANUAL":
-		return "人工集合", true
+		return Message{Text: "人工集合", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) AdminCommonContactRevealReason(v string) (string, bool) {
+func (t Text) AdminCommonContactRevealReason(v string) (Message, bool) {
 	switch v {
 	case "USER_SUPPORT":
-		return "客服聯繫", true
+		return Message{Text: "客服聯繫", Locale: ZhTW}, true
 	case "REVIEW_FOLLOW_UP":
-		return "審核與治理聯繫", true
+		return Message{Text: "審核與治理聯繫", Locale: ZhTW}, true
 	case "BUYER_COMPLAINT":
-		return "買家客訴", true
+		return Message{Text: "買家客訴", Locale: ZhTW}, true
 	case "LEGAL_REQUEST":
-		return "法律要求", true
+		return Message{Text: "法律要求", Locale: ZhTW}, true
 	case "RISK_INVESTIGATION":
-		return "風險調查", true
+		return Message{Text: "風險調查", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) AdminDelegationAuditOrigin(v string) (string, bool) {
+func (t Text) AdminDelegationAuditOrigin(v string) (Message, bool) {
 	switch v {
 	case "INTERACTIVE":
-		return "人工操作", true
+		return Message{Text: "人工操作", Locale: ZhTW}, true
 	case "SCHEDULED":
-		return "排程執行", true
+		return Message{Text: "排程執行", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) AdminDelegationAuthorizationAction(v string) (string, bool) {
+func (t Text) AdminDelegationAuthorizationAction(v string) (Message, bool) {
 	switch v {
 	case "GRANT":
-		return "開通", true
+		return Message{Text: "開通", Locale: ZhTW}, true
 	case "REINSTATE":
-		return "重新開通", true
+		return Message{Text: "重新開通", Locale: ZhTW}, true
 	case "UPDATE":
-		return "調整", true
+		return Message{Text: "調整", Locale: ZhTW}, true
 	case "REVOKE":
-		return "撤回", true
+		return Message{Text: "撤回", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) AdminDelegationAuthorizationSource(v string) (string, bool) {
+func (t Text) AdminDelegationAuthorizationSource(v string) (Message, bool) {
 	switch v {
 	case "CONTRACT":
-		return "合作合約", true
+		return Message{Text: "合作合約", Locale: ZhTW}, true
 	case "TICKET":
-		return "工單", true
+		return Message{Text: "工單", Locale: ZhTW}, true
 	case "PLATFORM_POLICY":
-		return "平台政策", true
+		return Message{Text: "平台政策", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) AdminDelegationAuthorizationSourceReferenceHint(v string) (string, bool) {
+func (t Text) AdminDelegationAuthorizationSourceReferenceHint(v string) (Message, bool) {
 	switch v {
 	case "CONTRACT":
-		return "填合約編號", true
+		return Message{Text: "填合約編號", Locale: ZhTW}, true
 	case "TICKET":
-		return "填工單或案件編號", true
+		return Message{Text: "填工單或案件編號", Locale: ZhTW}, true
 	case "PLATFORM_POLICY":
-		return "填政策文號", true
+		return Message{Text: "填政策文號", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) AdminDelegationAuthorizationStatusFilter(v string) (string, bool) {
+func (t Text) AdminDelegationAuthorizationStatusFilter(v string) (Message, bool) {
 	switch v {
 	case "EFFECTIVE":
-		return "生效中", true
+		return Message{Text: "生效中", Locale: ZhTW}, true
 	case "INEFFECTIVE":
-		return "已撤回或到期", true
+		return Message{Text: "已撤回或到期", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) AdminDelegationGrantOutcome(v string) (string, bool) {
+func (t Text) AdminDelegationGrantOutcome(v string) (Message, bool) {
 	switch v {
 	case "CREATED":
-		return "已開通", true
+		return Message{Text: "已開通", Locale: ZhTW}, true
 	case "REINSTATED":
-		return "已重新開通", true
+		return Message{Text: "已重新開通", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) AdminDelegationGrantOutcomeSavedNotice(v string) (string, bool) {
+func (t Text) AdminDelegationGrantOutcomeSavedNotice(v string) (Message, bool) {
 	switch v {
 	case "CREATED":
-		return "已開通代行授權。", true
+		return Message{Text: "已開通代行授權。", Locale: ZhTW}, true
 	case "REINSTATED":
-		return "已重新開通代行授權。", true
+		return Message{Text: "已重新開通代行授權。", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) AdminDelegationPreflightDenial(v string) (string, bool) {
+func (t Text) AdminDelegationPreflightDenial(v string) (Message, bool) {
 	switch v {
 	case "ADMIN_NOT_ALLOWLISTED":
-		return "此管理員沒有代行權限", true
+		return Message{Text: "此管理員沒有代行權限", Locale: ZhTW}, true
 	case "STORE_NOT_DELEGABLE":
-		return "此店家目前不可代行", true
+		return Message{Text: "此店家目前不可代行", Locale: ZhTW}, true
 	case "AUTHORIZATION_NOT_FOUND":
-		return "此店家尚未開通代行營運", true
+		return Message{Text: "此店家尚未開通代行營運", Locale: ZhTW}, true
 	case "AUTHORIZATION_REVOKED":
-		return "此店家的代行營運授權已撤回或已到期，請重新開通", true
+		return Message{Text: "此店家的代行營運授權已撤回或已到期，請重新開通", Locale: ZhTW}, true
 	case "CAPABILITY_DENIED":
-		return "目前不可代行", true
+		return Message{Text: "目前不可代行", Locale: ZhTW}, true
 	case "STORE_NOT_OPERABLE":
-		return "目前不可代行", true
+		return Message{Text: "目前不可代行", Locale: ZhTW}, true
 	case "STORE_CLOSED":
-		return "目前不可代行", true
+		return Message{Text: "目前不可代行", Locale: ZhTW}, true
 	case "ACTOR_BUSY":
-		return "您已有進行中的代行工作階段，請先結束", true
+		return Message{Text: "您已有進行中的代行工作階段，請先結束", Locale: ZhTW}, true
 	case "STORE_BUSY":
-		return "此店家已有其他管理員正在代行", true
+		return Message{Text: "此店家已有其他管理員正在代行", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) AdminModerationCaseReportOutcomeUnset() string {
+func (t Text) AdminModerationCaseReportOutcomeUnset() Message {
 	if t.staff {
-		return "處理中"
+		return Message{Text: "處理中", Locale: ZhTW}
 	}
 	if t.Locale() == EN {
-		return "Under review"
+		return Message{Text: "Under review", Locale: EN}
 	}
-	return "審核中"
+	return Message{Text: "審核中", Locale: ZhTW}
 }
 
-func (t Text) AdminOrderingRecipientRevealReason(v string) (string, bool) {
+func (t Text) AdminOrderingRecipientRevealReason(v string) (Message, bool) {
 	switch v {
 	case "BUYER_COMPLAINT":
-		return "買家客訴", true
+		return Message{Text: "買家客訴", Locale: ZhTW}, true
 	case "DELIVERY_DISPUTE":
-		return "配送爭議", true
+		return Message{Text: "配送爭議", Locale: ZhTW}, true
 	case "LEGAL_REQUEST":
-		return "法律要求", true
+		return Message{Text: "法律要求", Locale: ZhTW}, true
 	case "RISK_INVESTIGATION":
-		return "風險調查", true
+		return Message{Text: "風險調查", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) AdminOrderingReturnRequestRefundNeedsHandling() string {
-	return "退款異常，待人工處理"
+func (t Text) AdminOrderingReturnRequestRefundNeedsHandling() Message {
+	return Message{Text: "退款異常，待人工處理", Locale: ZhTW}
 }
 
-func (t Text) AssistantAssistantTool(v string) (string, bool) {
+func (t Text) AssistantAssistantTool(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "GET_MY_ORDERS":
-			return "Looking up your orders", true
+			return Message{Text: "Looking up your orders", Locale: EN}, true
 		case "GET_BUYER_ORDER_DETAIL":
-			return "Looking up the order details", true
+			return Message{Text: "Looking up the order details", Locale: EN}, true
 		case "TRACK_MY_PACKAGE":
-			return "Checking your package tracking", true
+			return Message{Text: "Checking your package tracking", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "GET_MY_ORDERS":
-		return "正在查詢你的訂單", true
+		return Message{Text: "正在查詢你的訂單", Locale: ZhTW}, true
 	case "GET_BUYER_ORDER_DETAIL":
-		return "正在查詢訂單詳情", true
+		return Message{Text: "正在查詢訂單詳情", Locale: ZhTW}, true
 	case "TRACK_MY_PACKAGE":
-		return "正在查詢包裹物流", true
+		return Message{Text: "正在查詢包裹物流", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) BuyerGender(v string) (string, bool) {
+func (t Text) BuyerGender(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "MALE":
-			return "Male", true
+			return Message{Text: "Male", Locale: EN}, true
 		case "FEMALE":
-			return "Female", true
+			return Message{Text: "Female", Locale: EN}, true
 		case "OTHER":
-			return "Other", true
+			return Message{Text: "Other", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "MALE":
-		return "男性", true
+		return Message{Text: "男性", Locale: ZhTW}, true
 	case "FEMALE":
-		return "女性", true
+		return Message{Text: "女性", Locale: ZhTW}, true
 	case "OTHER":
-		return "其他", true
+		return Message{Text: "其他", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) BuyerProfileDeletedName() string {
+func (t Text) BuyerProfileDeletedName() Message {
 	if t.Locale() == EN {
-		return "Deleted account"
+		return Message{Text: "Deleted account", Locale: EN}
 	}
-	return "已刪除帳號"
+	return Message{Text: "已刪除帳號", Locale: ZhTW}
 }
 
-func (t Text) BuyerProfileGenderUnset() string {
+func (t Text) BuyerProfileGenderUnset() Message {
 	if t.Locale() == EN {
-		return "Not set"
+		return Message{Text: "Not set", Locale: EN}
 	}
-	return "尚未設定"
+	return Message{Text: "尚未設定", Locale: ZhTW}
 }
 
-func (t Text) CatalogHashtagMatch(v string) (string, bool) {
+func (t Text) CatalogHashtagMatch(v string) (Message, bool) {
 	switch v {
 	case "ANY":
-		return "符合任一標籤", true
+		return Message{Text: "符合任一標籤", Locale: ZhTW}, true
 	case "ALL":
-		return "符合全部標籤", true
+		return Message{Text: "符合全部標籤", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) CatalogProductDiscontinuedNotice() string {
+func (t Text) CatalogProductDiscontinuedNotice() Message {
 	if t.Locale() == EN {
-		return "This item is no longer available"
+		return Message{Text: "This item is no longer available", Locale: EN}
 	}
-	return "此商品已停售"
+	return Message{Text: "此商品已停售", Locale: ZhTW}
 }
 
-func (t Text) CatalogProductAvailability(v string) (string, bool) {
+func (t Text) CatalogProductAvailability(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "IN_STOCK":
-			return "In stock", true
+			return Message{Text: "In stock", Locale: EN}, true
 		case "OUT_OF_STOCK":
-			return "Sold out", true
+			return Message{Text: "Sold out", Locale: EN}, true
 		case "DISCONTINUED":
-			return "Discontinued", true
+			return Message{Text: "Discontinued", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "IN_STOCK":
-		return "有貨", true
+		return Message{Text: "有貨", Locale: ZhTW}, true
 	case "OUT_OF_STOCK":
-		return "已售完", true
+		return Message{Text: "已售完", Locale: ZhTW}, true
 	case "DISCONTINUED":
-		return "已停售", true
+		return Message{Text: "已停售", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) CatalogProductSort(v string) (string, bool) {
+func (t Text) CatalogProductSort(v string) (Message, bool) {
 	switch v {
 	case "LATEST":
-		return "最新上架", true
+		return Message{Text: "最新上架", Locale: ZhTW}, true
 	case "PRICE_ASC":
-		return "價格低到高", true
+		return Message{Text: "價格低到高", Locale: ZhTW}, true
 	case "PRICE_DESC":
-		return "價格高到低", true
+		return Message{Text: "價格高到低", Locale: ZhTW}, true
 	case "SALES":
-		return "銷量最高", true
+		return Message{Text: "銷量最高", Locale: ZhTW}, true
 	case "RATING":
-		return "評分最高", true
+		return Message{Text: "評分最高", Locale: ZhTW}, true
 	case "RELEVANCE":
-		return "推薦", true
+		return Message{Text: "推薦", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) CatalogProductStatus(v string) (string, bool) {
+func (t Text) CatalogProductStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DRAFT":
-			return "Draft", true
+			return Message{Text: "Draft", Locale: EN}, true
 		case "ACTIVE":
-			return "Active", true
+			return Message{Text: "Active", Locale: EN}, true
 		case "ARCHIVED":
-			return "Archived", true
+			return Message{Text: "Archived", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "DRAFT":
-		return "草稿", true
+		return Message{Text: "草稿", Locale: ZhTW}, true
 	case "ACTIVE":
-		return "上架中", true
+		return Message{Text: "上架中", Locale: ZhTW}, true
 	case "ARCHIVED":
-		return "已下架", true
+		return Message{Text: "已下架", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) ChatMessageUnsupportedKind() string {
+func (t Text) ChatMessageUnsupportedKind() Message {
 	if t.Locale() == EN {
-		return "Unsupported message"
+		return Message{Text: "Unsupported message", Locale: EN}
 	}
-	return "不支援的訊息"
+	return Message{Text: "不支援的訊息", Locale: ZhTW}
 }
 
-func (t Text) ChatPreviewErased() string {
+func (t Text) ChatPreviewErased() Message {
 	if t.Locale() == EN {
-		return "This message has been removed"
+		return Message{Text: "This message has been removed", Locale: EN}
 	}
-	return "此訊息已被移除"
+	return Message{Text: "此訊息已被移除", Locale: ZhTW}
 }
 
-func (t Text) ChatPreviewHidden() string {
+func (t Text) ChatPreviewHidden() Message {
 	if t.Locale() == EN {
-		return "This message has been hidden"
+		return Message{Text: "This message has been hidden", Locale: EN}
 	}
-	return "此訊息已被隱藏"
+	return Message{Text: "此訊息已被隱藏", Locale: ZhTW}
 }
 
-func (t Text) ChatPreviewImage() string {
+func (t Text) ChatPreviewImage() Message {
 	if t.Locale() == EN {
-		return "Sent a photo"
+		return Message{Text: "Sent a photo", Locale: EN}
 	}
-	return "傳送了一張圖片"
+	return Message{Text: "傳送了一張圖片", Locale: ZhTW}
 }
 
-func (t Text) CommonPolicyCategory(v string) (string, bool) {
+func (t Text) CommonPolicyCategory(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "FOOD_SAFETY":
-			return "Food safety", true
+			return Message{Text: "Food safety", Locale: EN}, true
 		case "PROHIBITED_GOODS":
-			return "Illegal or prohibited goods", true
+			return Message{Text: "Illegal or prohibited goods", Locale: EN}, true
 		case "UNLICENSED_SALE":
-			return "Unlicensed sale", true
+			return Message{Text: "Unlicensed sale", Locale: EN}, true
 		case "MISLEADING_INFO":
-			return "False or misleading information", true
+			return Message{Text: "False or misleading information", Locale: EN}, true
 		case "FAKE_CERTIFICATION":
-			return "Fake certification", true
+			return Message{Text: "Fake certification", Locale: EN}, true
 		case "COUNTERFEIT":
-			return "Counterfeit goods", true
+			return Message{Text: "Counterfeit goods", Locale: EN}, true
 		case "IP_INFRINGEMENT":
-			return "Intellectual property infringement", true
+			return Message{Text: "Intellectual property infringement", Locale: EN}, true
 		case "FRAUD":
-			return "Fraud or transaction manipulation", true
+			return Message{Text: "Fraud or transaction manipulation", Locale: EN}, true
 		case "OFF_PLATFORM_TRADE":
-			return "Off-platform transactions", true
+			return Message{Text: "Off-platform transactions", Locale: EN}, true
 		case "PRIVACY":
-			return "Misuse of personal data", true
+			return Message{Text: "Misuse of personal data", Locale: EN}, true
 		case "IMPERSONATION":
-			return "Impersonation", true
+			return Message{Text: "Impersonation", Locale: EN}, true
 		case "PLATFORM_ABUSE":
-			return "Platform abuse", true
+			return Message{Text: "Platform abuse", Locale: EN}, true
 		case "OTHER":
-			return "Other", true
+			return Message{Text: "Other", Locale: EN}, true
 		case "SPAM":
-			return "Spam", true
+			return Message{Text: "Spam", Locale: EN}, true
 		case "HARASSMENT":
-			return "Harassment or bullying", true
+			return Message{Text: "Harassment or bullying", Locale: EN}, true
 		case "HATE":
-			return "Hate or discriminatory speech", true
+			return Message{Text: "Hate or discriminatory speech", Locale: EN}, true
 		case "SEXUAL_CONTENT":
-			return "Sexual content", true
+			return Message{Text: "Sexual content", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "FOOD_SAFETY":
-		return "食品安全", true
+		return Message{Text: "食品安全", Locale: ZhTW}, true
 	case "PROHIBITED_GOODS":
-		return "違法或禁售商品", true
+		return Message{Text: "違法或禁售商品", Locale: ZhTW}, true
 	case "UNLICENSED_SALE":
-		return "未經許可販售", true
+		return Message{Text: "未經許可販售", Locale: ZhTW}, true
 	case "MISLEADING_INFO":
-		return "不實或誤導資訊", true
+		return Message{Text: "不實或誤導資訊", Locale: ZhTW}, true
 	case "FAKE_CERTIFICATION":
-		return "假認證", true
+		return Message{Text: "假認證", Locale: ZhTW}, true
 	case "COUNTERFEIT":
-		return "仿冒商品", true
+		return Message{Text: "仿冒商品", Locale: ZhTW}, true
 	case "IP_INFRINGEMENT":
-		return "侵害智慧財產權", true
+		return Message{Text: "侵害智慧財產權", Locale: ZhTW}, true
 	case "FRAUD":
-		return "詐欺或操縱交易", true
+		return Message{Text: "詐欺或操縱交易", Locale: ZhTW}, true
 	case "OFF_PLATFORM_TRADE":
-		return "繞過平台交易", true
+		return Message{Text: "繞過平台交易", Locale: ZhTW}, true
 	case "PRIVACY":
-		return "不當使用個人資料", true
+		return Message{Text: "不當使用個人資料", Locale: ZhTW}, true
 	case "IMPERSONATION":
-		return "冒用或誤導交易主體", true
+		return Message{Text: "冒用或誤導交易主體", Locale: ZhTW}, true
 	case "PLATFORM_ABUSE":
-		return "干擾或濫用平台", true
+		return Message{Text: "干擾或濫用平台", Locale: ZhTW}, true
 	case "OTHER":
-		return "其他", true
+		return Message{Text: "其他", Locale: ZhTW}, true
 	case "SPAM":
-		return "垃圾訊息", true
+		return Message{Text: "垃圾訊息", Locale: ZhTW}, true
 	case "HARASSMENT":
-		return "騷擾或霸凌", true
+		return Message{Text: "騷擾或霸凌", Locale: ZhTW}, true
 	case "HATE":
-		return "仇恨或歧視言論", true
+		return Message{Text: "仇恨或歧視言論", Locale: ZhTW}, true
 	case "SEXUAL_CONTENT":
-		return "色情或性相關內容", true
+		return Message{Text: "色情或性相關內容", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) CommonStoreCardClosedStore() string {
+func (t Text) CommonStoreCardClosedStore() Message {
 	if t.Locale() == EN {
-		return "Closed store"
+		return Message{Text: "Closed store", Locale: EN}
 	}
-	return "已關閉的店家"
+	return Message{Text: "已關閉的店家", Locale: ZhTW}
 }
 
-func (t Text) CommonStoreCardStatus(v string) (string, bool) {
+func (t Text) CommonStoreCardStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "OPEN":
-			return "Open", true
+			return Message{Text: "Open", Locale: EN}, true
 		case "PAUSED":
-			return "Temporarily closed", true
+			return Message{Text: "Temporarily closed", Locale: EN}, true
 		case "CLOSED":
-			return "Closed", true
+			return Message{Text: "Closed", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "OPEN":
-		return "營業中", true
+		return Message{Text: "營業中", Locale: ZhTW}, true
 	case "PAUSED":
-		return "暫停營業", true
+		return Message{Text: "暫停營業", Locale: ZhTW}, true
 	case "CLOSED":
-		return "已關閉", true
+		return Message{Text: "已關閉", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) CommonUnit(v string) (string, bool) {
+func (t Text) CommonUnit(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PIECE":
-			return "pc", true
+			return Message{Text: "pc", Locale: EN}, true
 		case "SET":
-			return "set", true
+			return Message{Text: "set", Locale: EN}, true
 		case "BOX":
-			return "box", true
+			return Message{Text: "box", Locale: EN}, true
 		case "PACK":
-			return "pack", true
+			return Message{Text: "pack", Locale: EN}, true
 		case "PAIR":
-			return "pair", true
+			return Message{Text: "pair", Locale: EN}, true
 		case "KILOGRAM":
-			return "kg", true
+			return Message{Text: "kg", Locale: EN}, true
 		case "METER":
-			return "m", true
+			return Message{Text: "m", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "PIECE":
-		return "件", true
+		return Message{Text: "件", Locale: ZhTW}, true
 	case "SET":
-		return "組", true
+		return Message{Text: "組", Locale: ZhTW}, true
 	case "BOX":
-		return "箱", true
+		return Message{Text: "箱", Locale: ZhTW}, true
 	case "PACK":
-		return "包", true
+		return Message{Text: "包", Locale: ZhTW}, true
 	case "PAIR":
-		return "雙", true
+		return Message{Text: "雙", Locale: ZhTW}, true
 	case "KILOGRAM":
-		return "公斤", true
+		return Message{Text: "公斤", Locale: ZhTW}, true
 	case "METER":
-		return "公尺", true
+		return Message{Text: "公尺", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
 func (t Text) CommonError(code string) (Message, bool) {
+	if t.Locale() == EN {
+		switch code {
+		case "ABORTED":
+			return Message{Text: "This action conflicts with the current state", Locale: EN}, true
+		case "ALREADY_EXISTS":
+			return Message{Text: "This action conflicts with the current state", Locale: EN}, true
+		case "DATA_LOSS":
+			return Message{Text: "Something went wrong", Locale: EN}, true
+		case "DEADLINE_EXCEEDED":
+			return Message{Text: "Service temporarily unavailable", Locale: EN}, true
+		case "FAILED_PRECONDITION":
+			return Message{Text: "This action conflicts with the current state", Locale: EN}, true
+		case "INTERNAL":
+			return Message{Text: "Something went wrong", Locale: EN}, true
+		case "INVALID_ARGUMENT":
+			return Message{Text: "Invalid request", Locale: EN}, true
+		case "NOT_FOUND":
+			return Message{Text: "Not found", Locale: EN}, true
+		case "OUT_OF_RANGE":
+			return Message{Text: "Invalid request", Locale: EN}, true
+		case "PERMISSION_DENIED":
+			return Message{Text: "You don't have permission to do this", Locale: EN}, true
+		case "RESOURCE_EXHAUSTED":
+			return Message{Text: "Too many requests. Please try again later", Locale: EN}, true
+		case "UNAUTHENTICATED":
+			return Message{Text: "You are not signed in", Locale: EN}, true
+		case "UNAVAILABLE":
+			return Message{Text: "Service temporarily unavailable", Locale: EN}, true
+		case "UNIMPLEMENTED":
+			return Message{Text: "This feature isn't supported yet", Locale: EN}, true
+		case "UNKNOWN":
+			return Message{Text: "Something went wrong", Locale: EN}, true
+		}
+	}
 	switch code {
 	case "ABORTED":
 		return Message{Text: "資源衝突", Locale: ZhTW}, true
@@ -507,2667 +541,2667 @@ func (t Text) CommonError(code string) (Message, bool) {
 	return Message{}, false
 }
 
-func (t Text) CommonUnknown() string {
-	return "未知"
+func (t Text) CommonUnknown() Message {
+	return Message{Text: "未知", Locale: ZhTW}
 }
 
-func (t Text) CouponCampaignStatus(v string) (string, bool) {
+func (t Text) CouponCampaignStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DRAFT":
-			return "Draft", true
+			return Message{Text: "Draft", Locale: EN}, true
 		case "ACTIVE":
-			return "Active", true
+			return Message{Text: "Active", Locale: EN}, true
 		case "ENDED":
-			return "Ended", true
+			return Message{Text: "Ended", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "DRAFT":
-		return "草稿", true
+		return Message{Text: "草稿", Locale: ZhTW}, true
 	case "ACTIVE":
-		return "進行中", true
+		return Message{Text: "進行中", Locale: ZhTW}, true
 	case "ENDED":
-		return "已結束", true
+		return Message{Text: "已結束", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) CouponDiscountType(v string) (string, bool) {
+func (t Text) CouponDiscountType(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "CASH":
-			return "Fixed amount", true
+			return Message{Text: "Fixed amount", Locale: EN}, true
 		case "PERCENT":
-			return "Percentage", true
+			return Message{Text: "Percentage", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "CASH":
-		return "現金", true
+		return Message{Text: "現金", Locale: ZhTW}, true
 	case "PERCENT":
-		return "百分比", true
+		return Message{Text: "百分比", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) CouponTargetType(v string) (string, bool) {
+func (t Text) CouponTargetType(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "ALL":
-			return "All buyers", true
+			return Message{Text: "All buyers", Locale: EN}, true
 		case "MEMBER":
-			return "Members", true
+			return Message{Text: "Members", Locale: EN}, true
 		case "DESIGNATED":
-			return "Designated list", true
+			return Message{Text: "Designated list", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "ALL":
-		return "全部", true
+		return Message{Text: "全部", Locale: ZhTW}, true
 	case "MEMBER":
-		return "會員", true
+		return Message{Text: "會員", Locale: ZhTW}, true
 	case "DESIGNATED":
-		return "指定名單", true
+		return Message{Text: "指定名單", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) CouponVoucherOrigin(v string) (string, bool) {
+func (t Text) CouponVoucherOrigin(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "CLAIM":
-			return "Claimed", true
+			return Message{Text: "Claimed", Locale: EN}, true
 		case "GRANT":
-			return "Granted", true
+			return Message{Text: "Granted", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "CLAIM":
-		return "買家領取", true
+		return Message{Text: "買家領取", Locale: ZhTW}, true
 	case "GRANT":
-		return "指定發放", true
+		return Message{Text: "指定發放", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) CouponVoucherStatus(v string) (string, bool) {
+func (t Text) CouponVoucherStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "AVAILABLE":
-			return "Available", true
+			return Message{Text: "Available", Locale: EN}, true
 		case "LOCKED":
-			return "Locked", true
+			return Message{Text: "Locked", Locale: EN}, true
 		case "REDEEMED":
-			return "Used", true
+			return Message{Text: "Used", Locale: EN}, true
 		case "VOIDED":
-			return "Voided", true
+			return Message{Text: "Voided", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "AVAILABLE":
-		return "可用", true
+		return Message{Text: "可用", Locale: ZhTW}, true
 	case "LOCKED":
-		return "鎖定", true
+		return Message{Text: "鎖定", Locale: ZhTW}, true
 	case "REDEEMED":
-		return "已用", true
+		return Message{Text: "已用", Locale: ZhTW}, true
 	case "VOIDED":
-		return "作廢", true
+		return Message{Text: "作廢", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) CrmCustomerSort(v string) (string, bool) {
+func (t Text) CrmCustomerSort(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "FIRST_ORDER_TIME":
-			return "First order date", true
+			return Message{Text: "First order date", Locale: EN}, true
 		case "TOTAL_SPENT":
-			return "Total spent", true
+			return Message{Text: "Total spent", Locale: EN}, true
 		case "ORDER_COUNT":
-			return "Order count", true
+			return Message{Text: "Order count", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "FIRST_ORDER_TIME":
-		return "首購時間", true
+		return Message{Text: "首購時間", Locale: ZhTW}, true
 	case "TOTAL_SPENT":
-		return "消費金額", true
+		return Message{Text: "消費金額", Locale: ZhTW}, true
 	case "ORDER_COUNT":
-		return "訂單數", true
+		return Message{Text: "訂單數", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) CrmCustomerType(v string) (string, bool) {
+func (t Text) CrmCustomerType(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "NORMAL":
-			return "Regular customer", true
+			return Message{Text: "Regular customer", Locale: EN}, true
 		case "VIP":
-			return "VIP", true
+			return Message{Text: "VIP", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "NORMAL":
-		return "一般客戶", true
+		return Message{Text: "一般客戶", Locale: ZhTW}, true
 	case "VIP":
-		return "VIP", true
+		return Message{Text: "VIP", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) DelegationAuditAction(v string) (string, bool) {
+func (t Text) DelegationAuditAction(v string) (Message, bool) {
 	switch v {
 	case "STOREFRONT_UPDATE":
-		return "更新店面資料", true
+		return Message{Text: "更新店面資料", Locale: ZhTW}, true
 	case "PRODUCT_CREATE":
-		return "建立商品", true
+		return Message{Text: "建立商品", Locale: ZhTW}, true
 	case "PRODUCT_UPDATE":
-		return "編輯商品", true
+		return Message{Text: "編輯商品", Locale: ZhTW}, true
 	case "PRODUCT_PUBLISH":
-		return "上架商品", true
+		return Message{Text: "上架商品", Locale: ZhTW}, true
 	case "PRODUCT_UNPUBLISH":
-		return "下架商品", true
+		return Message{Text: "下架商品", Locale: ZhTW}, true
 	case "PRODUCT_BATCH_UNPUBLISH":
-		return "批次下架商品", true
+		return Message{Text: "批次下架商品", Locale: ZhTW}, true
 	case "PRODUCT_DELETE":
-		return "刪除商品", true
+		return Message{Text: "刪除商品", Locale: ZhTW}, true
 	case "PRODUCT_STOCK_ADJUST":
-		return "調整庫存", true
+		return Message{Text: "調整庫存", Locale: ZhTW}, true
 	case "PRODUCT_STOCK_SET":
-		return "設定庫存", true
+		return Message{Text: "設定庫存", Locale: ZhTW}, true
 	case "PRODUCT_DRAFT":
-		return "商品轉為草稿", true
+		return Message{Text: "商品轉為草稿", Locale: ZhTW}, true
 	case "POST_CREATE":
-		return "建立貼文", true
+		return Message{Text: "建立貼文", Locale: ZhTW}, true
 	case "POST_UPDATE":
-		return "編輯貼文", true
+		return Message{Text: "編輯貼文", Locale: ZhTW}, true
 	case "POST_PUBLISH":
-		return "發布貼文", true
+		return Message{Text: "發布貼文", Locale: ZhTW}, true
 	case "POST_UNPUBLISH":
-		return "下架貼文", true
+		return Message{Text: "下架貼文", Locale: ZhTW}, true
 	case "POST_SCHEDULE":
-		return "排程發布貼文", true
+		return Message{Text: "排程發布貼文", Locale: ZhTW}, true
 	case "ORDER_PII_REVEAL":
-		return "查看訂單完整收件資訊", true
+		return Message{Text: "查看訂單完整收件資訊", Locale: ZhTW}, true
 	case "STOREFRONT_READ":
-		return "查看店面內容", true
+		return Message{Text: "查看店面內容", Locale: ZhTW}, true
 	case "PRODUCT_READ":
-		return "查看商品", true
+		return Message{Text: "查看商品", Locale: ZhTW}, true
 	case "POST_READ":
-		return "查看貼文", true
+		return Message{Text: "查看貼文", Locale: ZhTW}, true
 	case "ORDER_READ":
-		return "查看訂單", true
+		return Message{Text: "查看訂單", Locale: ZhTW}, true
 	case "MEDIA_UPLOAD":
-		return "上傳檔案（被拒絕）", true
+		return Message{Text: "上傳檔案（被拒絕）", Locale: ZhTW}, true
 	case "POST_DELETE":
-		return "刪除貼文", true
+		return Message{Text: "刪除貼文", Locale: ZhTW}, true
 	case "POST_SCHEDULE_CANCEL":
-		return "取消貼文排程", true
+		return Message{Text: "取消貼文排程", Locale: ZhTW}, true
 	case "ORDER_SHIP":
-		return "出貨訂單", true
+		return Message{Text: "出貨訂單", Locale: ZhTW}, true
 	case "ORDER_CANCEL":
-		return "取消訂單", true
+		return Message{Text: "取消訂單", Locale: ZhTW}, true
 	case "ORDER_REFUND":
-		return "訂單退款", true
+		return Message{Text: "訂單退款", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) DelegationAuditResourceType(v string) (string, bool) {
+func (t Text) DelegationAuditResourceType(v string) (Message, bool) {
 	switch v {
 	case "STOREFRONT":
-		return "店面", true
+		return Message{Text: "店面", Locale: ZhTW}, true
 	case "PRODUCT":
-		return "商品", true
+		return Message{Text: "商品", Locale: ZhTW}, true
 	case "POST":
-		return "內容", true
+		return Message{Text: "內容", Locale: ZhTW}, true
 	case "ORDER":
-		return "訂單", true
+		return Message{Text: "訂單", Locale: ZhTW}, true
 	case "MEDIA":
-		return "檔案", true
+		return Message{Text: "檔案", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) DelegationAuditResult(v string) (string, bool) {
+func (t Text) DelegationAuditResult(v string) (Message, bool) {
 	switch v {
 	case "SUCCEEDED":
-		return "成功", true
+		return Message{Text: "成功", Locale: ZhTW}, true
 	case "FAILED":
-		return "失敗", true
+		return Message{Text: "失敗", Locale: ZhTW}, true
 	case "REPLAYED":
-		return "重送（重播）", true
+		return Message{Text: "重送（重播）", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) DelegationAuditResultDiffSummaryEmpty(v string) (string, bool) {
+func (t Text) DelegationAuditResultDiffSummaryEmpty(v string) (Message, bool) {
 	switch v {
 	case "SUCCEEDED":
-		return "無欄位差異", true
+		return Message{Text: "無欄位差異", Locale: ZhTW}, true
 	case "FAILED":
-		return "未寫入", true
+		return Message{Text: "未寫入", Locale: ZhTW}, true
 	case "REPLAYED":
-		return "無欄位差異", true
+		return Message{Text: "無欄位差異", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) DelegationAuditResultNoDiffNotice(v string) (string, bool) {
+func (t Text) DelegationAuditResultNoDiffNotice(v string) (Message, bool) {
 	switch v {
 	case "SUCCEEDED":
-		return "這次操作沒有產生欄位差異。", true
+		return Message{Text: "這次操作沒有產生欄位差異。", Locale: ZhTW}, true
 	case "FAILED":
-		return "這次操作未寫入，因此沒有欄位差異。", true
+		return Message{Text: "這次操作未寫入，因此沒有欄位差異。", Locale: ZhTW}, true
 	case "REPLAYED":
-		return "這次操作沒有產生欄位差異。", true
+		return Message{Text: "這次操作沒有產生欄位差異。", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) DelegationCapability(v string) (string, bool) {
+func (t Text) DelegationCapability(v string) (Message, bool) {
 	switch v {
 	case "STOREFRONT_READ":
-		return "查看店面內容", true
+		return Message{Text: "查看店面內容", Locale: ZhTW}, true
 	case "STOREFRONT_WRITE":
-		return "編輯店面內容", true
+		return Message{Text: "編輯店面內容", Locale: ZhTW}, true
 	case "PRODUCTS_READ":
-		return "查看商品", true
+		return Message{Text: "查看商品", Locale: ZhTW}, true
 	case "PRODUCTS_WRITE":
-		return "編輯商品", true
+		return Message{Text: "編輯商品", Locale: ZhTW}, true
 	case "PRODUCTS_PUBLISH":
-		return "上架與下架商品", true
+		return Message{Text: "上架與下架商品", Locale: ZhTW}, true
 	case "PRODUCTS_DELETE":
-		return "刪除商品", true
+		return Message{Text: "刪除商品", Locale: ZhTW}, true
 	case "POSTS_READ":
-		return "查看貼文", true
+		return Message{Text: "查看貼文", Locale: ZhTW}, true
 	case "POSTS_WRITE":
-		return "編輯貼文", true
+		return Message{Text: "編輯貼文", Locale: ZhTW}, true
 	case "POSTS_PUBLISH":
-		return "發布與下架貼文", true
+		return Message{Text: "發布與下架貼文", Locale: ZhTW}, true
 	case "ORDERS_READ":
-		return "查看訂單", true
+		return Message{Text: "查看訂單", Locale: ZhTW}, true
 	case "MEDIA_UPLOAD":
-		return "上傳檔案", true
+		return Message{Text: "上傳檔案", Locale: ZhTW}, true
 	case "POSTS_DELETE":
-		return "刪除貼文", true
+		return Message{Text: "刪除貼文", Locale: ZhTW}, true
 	case "ORDERS_FULFILL":
-		return "出貨", true
+		return Message{Text: "出貨", Locale: ZhTW}, true
 	case "ORDERS_REFUND":
-		return "取消與退款訂單", true
+		return Message{Text: "取消與退款訂單", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) DelegationDelegationReason(v string) (string, bool) {
+func (t Text) DelegationDelegationReason(v string) (Message, bool) {
 	switch v {
 	case "SELLER_REQUEST":
-		return "賣家請求（管理員記錄）", true
+		return Message{Text: "賣家請求（管理員記錄）", Locale: ZhTW}, true
 	case "PLATFORM_MAINTENANCE":
-		return "平台維護", true
+		return Message{Text: "平台維護", Locale: ZhTW}, true
 	case "CONTENT_GOVERNANCE":
-		return "內容治理", true
+		return Message{Text: "內容治理", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) DelegationDelegationReasonSellerView(v string) (string, bool) {
+func (t Text) DelegationDelegationReasonSellerView(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "SELLER_REQUEST":
-			return "seller request", true
+			return Message{Text: "seller request", Locale: EN}, true
 		case "PLATFORM_MAINTENANCE":
-			return "platform maintenance", true
+			return Message{Text: "platform maintenance", Locale: EN}, true
 		case "CONTENT_GOVERNANCE":
-			return "content governance", true
+			return Message{Text: "content governance", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "SELLER_REQUEST":
-		return "賣家要求", true
+		return Message{Text: "賣家要求", Locale: ZhTW}, true
 	case "PLATFORM_MAINTENANCE":
-		return "平台維護", true
+		return Message{Text: "平台維護", Locale: ZhTW}, true
 	case "CONTENT_GOVERNANCE":
-		return "內容治理", true
+		return Message{Text: "內容治理", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) DelegationDelegationStatus(v string) (string, bool) {
+func (t Text) DelegationDelegationStatus(v string) (Message, bool) {
 	switch v {
 	case "ACTIVE":
-		return "進行中", true
+		return Message{Text: "進行中", Locale: ZhTW}, true
 	case "EXPIRED":
-		return "已結束", true
+		return Message{Text: "已結束", Locale: ZhTW}, true
 	case "REVOKED":
-		return "已撤銷", true
+		return Message{Text: "已撤銷", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) DelegationDelegationStatusDurationUnknown(v string) (string, bool) {
+func (t Text) DelegationDelegationStatusDurationUnknown(v string) (Message, bool) {
 	switch v {
 	case "REVOKED":
-		return "未知（撤銷未記錄結束時刻）", true
+		return Message{Text: "未知（撤銷未記錄結束時刻）", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) DelegationDelegationStatusOpenEndText(v string) (string, bool) {
+func (t Text) DelegationDelegationStatusOpenEndText(v string) (Message, bool) {
 	switch v {
 	case "ACTIVE":
-		return "尚未結束", true
+		return Message{Text: "尚未結束", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) DelegationRiskLevel(v string) (string, bool) {
+func (t Text) DelegationRiskLevel(v string) (Message, bool) {
 	switch v {
 	case "LOW":
-		return "一般", true
+		return Message{Text: "一般", Locale: ZhTW}, true
 	case "MEDIUM":
-		return "需留意", true
+		return Message{Text: "需留意", Locale: ZhTW}, true
 	case "HIGH":
-		return "風險操作", true
+		return Message{Text: "風險操作", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) DelegationRiskLevelOperationBadge(v string) (string, bool) {
+func (t Text) DelegationRiskLevelOperationBadge(v string) (Message, bool) {
 	switch v {
 	case "HIGH":
-		return "風險操作", true
+		return Message{Text: "風險操作", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) DelegationSellerDelegationState(v string) (string, bool) {
+func (t Text) DelegationSellerDelegationState(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "ACTIVE":
-			return "In progress", true
+			return Message{Text: "In progress", Locale: EN}, true
 		case "ENDED":
-			return "Ended", true
+			return Message{Text: "Ended", Locale: EN}, true
 		case "EXPIRED":
-			return "Expired", true
+			return Message{Text: "Expired", Locale: EN}, true
 		case "REVOKED":
-			return "Revoked by the platform", true
+			return Message{Text: "Revoked by the platform", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "ACTIVE":
-		return "進行中", true
+		return Message{Text: "進行中", Locale: ZhTW}, true
 	case "ENDED":
-		return "已結束", true
+		return Message{Text: "已結束", Locale: ZhTW}, true
 	case "EXPIRED":
-		return "已到期", true
+		return Message{Text: "已到期", Locale: ZhTW}, true
 	case "REVOKED":
-		return "已由平台撤銷", true
+		return Message{Text: "已由平台撤銷", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) DiscoveryHomeBlockKind(v string) (string, bool) {
+func (t Text) DiscoveryHomeBlockKind(v string) (Message, bool) {
 	switch v {
 	case "COLLECTION":
-		return "商品集合", true
+		return Message{Text: "商品集合", Locale: ZhTW}, true
 	case "RECOMMENDED_SELLERS":
-		return "推薦店家", true
+		return Message{Text: "推薦店家", Locale: ZhTW}, true
 	case "POSTS":
-		return "店家動態", true
+		return Message{Text: "店家動態", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) MediaRejectReason(v string) (string, bool) {
+func (t Text) MediaRejectReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "UNRECOGNIZED_FORMAT":
-			return "The file format was not recognized. Use a JPEG, PNG, WebP or GIF image.", true
+			return Message{Text: "The file format was not recognized. Use a JPEG, PNG, WebP or GIF image.", Locale: EN}, true
 		case "SIZE_MISMATCH":
-			return "The file size does not match what was declared. Please upload it again.", true
+			return Message{Text: "The file size does not match what was declared. Please upload it again.", Locale: EN}, true
 		case "CHECKSUM_MISMATCH":
-			return "The file was corrupted during upload. Please upload it again.", true
+			return Message{Text: "The file was corrupted during upload. Please upload it again.", Locale: EN}, true
 		case "PROCESSING_FAILED":
-			return "The file could not be processed. Try a different image.", true
+			return Message{Text: "The file could not be processed. Try a different image.", Locale: EN}, true
 		case "EXPIRED":
-			return "The upload timed out. Please upload it again.", true
+			return Message{Text: "The upload timed out. Please upload it again.", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "UNRECOGNIZED_FORMAT":
-		return "無法辨識檔案格式，請改用 JPEG、PNG、WebP 或 GIF 圖片。", true
+		return Message{Text: "無法辨識檔案格式，請改用 JPEG、PNG、WebP 或 GIF 圖片。", Locale: ZhTW}, true
 	case "SIZE_MISMATCH":
-		return "檔案大小與宣告的不一致，請重新上傳。", true
+		return Message{Text: "檔案大小與宣告的不一致，請重新上傳。", Locale: ZhTW}, true
 	case "CHECKSUM_MISMATCH":
-		return "檔案在上傳過程中損毀，請重新上傳。", true
+		return Message{Text: "檔案在上傳過程中損毀，請重新上傳。", Locale: ZhTW}, true
 	case "PROCESSING_FAILED":
-		return "檔案處理失敗，請換一張圖片再試。", true
+		return Message{Text: "檔案處理失敗，請換一張圖片再試。", Locale: ZhTW}, true
 	case "EXPIRED":
-		return "上傳已逾時，請重新上傳。", true
+		return Message{Text: "上傳已逾時，請重新上傳。", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) ModerationCommunityReportOutcomeUnset() string {
+func (t Text) ModerationCommunityReportOutcomeUnset() Message {
 	if t.Locale() == EN {
-		return "Under review"
+		return Message{Text: "Under review", Locale: EN}
 	}
-	return "審核中"
+	return Message{Text: "審核中", Locale: ZhTW}
 }
 
-func (t Text) ModerationReportOutcome(v string) (string, bool) {
+func (t Text) ModerationReportOutcome(v string) (Message, bool) {
 	if t.staff {
 		switch v {
 		case "VIOLATION":
-			return "認定違規", true
+			return Message{Text: "認定違規", Locale: ZhTW}, true
 		case "NO_VIOLATION":
-			return "認定不違規", true
+			return Message{Text: "認定不違規", Locale: ZhTW}, true
 		}
-		return "", false
+		return Message{}, false
 	}
 	if t.Locale() == EN {
 		switch v {
 		case "VIOLATION":
-			return "Resolved (violation)", true
+			return Message{Text: "Resolved (violation)", Locale: EN}, true
 		case "NO_VIOLATION":
-			return "Resolved (no violation)", true
+			return Message{Text: "Resolved (no violation)", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "VIOLATION":
-		return "已處理（違規）", true
+		return Message{Text: "已處理（違規）", Locale: ZhTW}, true
 	case "NO_VIOLATION":
-		return "已處理（不違規）", true
+		return Message{Text: "已處理（不違規）", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) ModerationReportTargetKind(v string) (string, bool) {
+func (t Text) ModerationReportTargetKind(v string) (Message, bool) {
 	if t.staff {
 		switch v {
 		case "POST":
-			return "貼文", true
+			return Message{Text: "貼文", Locale: ZhTW}, true
 		case "COMMENT":
-			return "留言", true
+			return Message{Text: "留言", Locale: ZhTW}, true
 		case "FORUM_ENTRY":
-			return "討論區留言", true
+			return Message{Text: "討論區留言", Locale: ZhTW}, true
 		case "BUYER":
-			return "買家", true
+			return Message{Text: "買家", Locale: ZhTW}, true
 		case "REVIEW":
-			return "評價", true
+			return Message{Text: "評價", Locale: ZhTW}, true
 		case "CHAT_MESSAGE":
-			return "聊天訊息", true
+			return Message{Text: "聊天訊息", Locale: ZhTW}, true
 		case "REVIEW_REPLY":
-			return "評價回覆", true
+			return Message{Text: "評價回覆", Locale: ZhTW}, true
 		}
-		return "", false
+		return Message{}, false
 	}
 	if t.Locale() == EN {
 		switch v {
 		case "POST":
-			return "Post", true
+			return Message{Text: "Post", Locale: EN}, true
 		case "COMMENT":
-			return "Comment", true
+			return Message{Text: "Comment", Locale: EN}, true
 		case "FORUM_ENTRY":
-			return "Forum post", true
+			return Message{Text: "Forum post", Locale: EN}, true
 		case "BUYER":
-			return "User", true
+			return Message{Text: "User", Locale: EN}, true
 		case "REVIEW":
-			return "Review", true
+			return Message{Text: "Review", Locale: EN}, true
 		case "CHAT_MESSAGE":
-			return "Chat message", true
+			return Message{Text: "Chat message", Locale: EN}, true
 		case "REVIEW_REPLY":
-			return "Review reply", true
+			return Message{Text: "Review reply", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "POST":
-		return "貼文", true
+		return Message{Text: "貼文", Locale: ZhTW}, true
 	case "COMMENT":
-		return "留言", true
+		return Message{Text: "留言", Locale: ZhTW}, true
 	case "FORUM_ENTRY":
-		return "討論區留言", true
+		return Message{Text: "討論區留言", Locale: ZhTW}, true
 	case "BUYER":
-		return "使用者", true
+		return Message{Text: "使用者", Locale: ZhTW}, true
 	case "REVIEW":
-		return "評價", true
+		return Message{Text: "評價", Locale: ZhTW}, true
 	case "CHAT_MESSAGE":
-		return "聊天訊息", true
+		return Message{Text: "聊天訊息", Locale: ZhTW}, true
 	case "REVIEW_REPLY":
-		return "評價回覆", true
+		return Message{Text: "評價回覆", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) NotificationNotificationCategory(v string) (string, bool) {
+func (t Text) NotificationNotificationCategory(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "ORDER":
-			return "Orders", true
+			return Message{Text: "Orders", Locale: EN}, true
 		case "AFTERSALES":
-			return "Refunds and after-sales", true
+			return Message{Text: "Refunds and after-sales", Locale: EN}, true
 		case "PAYOUT":
-			return "Payouts", true
+			return Message{Text: "Payouts", Locale: EN}, true
 		case "ACCOUNT":
-			return "Account and policy", true
+			return Message{Text: "Account and policy", Locale: EN}, true
 		case "CHAT":
-			return "Chat", true
+			return Message{Text: "Chat", Locale: EN}, true
 		case "REVIEW":
-			return "Reviews", true
+			return Message{Text: "Reviews", Locale: EN}, true
 		case "COMMENT":
-			return "Comments", true
+			return Message{Text: "Comments", Locale: EN}, true
 		case "LIKE":
-			return "Likes", true
+			return Message{Text: "Likes", Locale: EN}, true
 		case "FOLLOW":
-			return "New followers", true
+			return Message{Text: "New followers", Locale: EN}, true
 		case "FOLLOWED_STORE_POST":
-			return "Posts from stores you follow", true
+			return Message{Text: "Posts from stores you follow", Locale: EN}, true
 		case "COUPON":
-			return "Coupons", true
+			return Message{Text: "Coupons", Locale: EN}, true
 		case "RESTOCK":
-			return "Back in stock", true
+			return Message{Text: "Back in stock", Locale: EN}, true
 		case "ANNOUNCEMENT":
-			return "Announcements", true
+			return Message{Text: "Announcements", Locale: EN}, true
 		case "PROCUREMENT":
-			return "Quote requests", true
+			return Message{Text: "Quote requests", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "ORDER":
-		return "訂單", true
+		return Message{Text: "訂單", Locale: ZhTW}, true
 	case "AFTERSALES":
-		return "退款與售後", true
+		return Message{Text: "退款與售後", Locale: ZhTW}, true
 	case "PAYOUT":
-		return "撥款", true
+		return Message{Text: "撥款", Locale: ZhTW}, true
 	case "ACCOUNT":
-		return "帳號與治理", true
+		return Message{Text: "帳號與治理", Locale: ZhTW}, true
 	case "CHAT":
-		return "聊天", true
+		return Message{Text: "聊天", Locale: ZhTW}, true
 	case "REVIEW":
-		return "評價", true
+		return Message{Text: "評價", Locale: ZhTW}, true
 	case "COMMENT":
-		return "留言", true
+		return Message{Text: "留言", Locale: ZhTW}, true
 	case "LIKE":
-		return "讚", true
+		return Message{Text: "讚", Locale: ZhTW}, true
 	case "FOLLOW":
-		return "新的追蹤者", true
+		return Message{Text: "新的追蹤者", Locale: ZhTW}, true
 	case "FOLLOWED_STORE_POST":
-		return "追蹤的店家發文", true
+		return Message{Text: "追蹤的店家發文", Locale: ZhTW}, true
 	case "COUPON":
-		return "優惠券", true
+		return Message{Text: "優惠券", Locale: ZhTW}, true
 	case "RESTOCK":
-		return "補貨通知", true
+		return Message{Text: "補貨通知", Locale: ZhTW}, true
 	case "ANNOUNCEMENT":
-		return "系統公告", true
+		return Message{Text: "系統公告", Locale: ZhTW}, true
 	case "PROCUREMENT":
-		return "詢價邀請", true
+		return Message{Text: "詢價邀請", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) NotificationNotificationChannel(v string) (string, bool) {
+func (t Text) NotificationNotificationChannel(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "INBOX":
-			return "Inbox", true
+			return Message{Text: "Inbox", Locale: EN}, true
 		case "PUSH":
-			return "Push", true
+			return Message{Text: "Push", Locale: EN}, true
 		case "EMAIL":
-			return "Email", true
+			return Message{Text: "Email", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "INBOX":
-		return "收件匣", true
+		return Message{Text: "收件匣", Locale: ZhTW}, true
 	case "PUSH":
-		return "推播", true
+		return Message{Text: "推播", Locale: ZhTW}, true
 	case "EMAIL":
-		return "Email", true
+		return Message{Text: "Email", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingAfterSaleAlreadyOpen() string {
+func (t Text) OrderingAfterSaleAlreadyOpen() Message {
 	if t.Locale() == EN {
-		return "A request is already open."
+		return Message{Text: "A request is already open.", Locale: EN}
 	}
-	return "這筆訂單已有處理中的申請。"
+	return Message{Text: "這筆訂單已有處理中的申請。", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleHelpAction() string {
+func (t Text) OrderingAfterSaleHelpAction() Message {
 	if t.Locale() == EN {
-		return "Problem with this order?"
+		return Message{Text: "Problem with this order?", Locale: EN}
 	}
-	return "有問題？"
+	return Message{Text: "有問題？", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleNotAllowed() string {
+func (t Text) OrderingAfterSaleNotAllowed() Message {
 	if t.Locale() == EN {
-		return "This order isn't eligible for a return or claim."
+		return Message{Text: "This order isn't eligible for a return or claim.", Locale: EN}
 	}
-	return "這筆訂單目前不能申請售後。"
+	return Message{Text: "這筆訂單目前不能申請售後。", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleOpenBadge() string {
+func (t Text) OrderingAfterSaleOpenBadge() Message {
 	if t.Locale() == EN {
-		return "Return or claim open"
+		return Message{Text: "Return or claim open", Locale: EN}
 	}
-	return "售後處理中"
+	return Message{Text: "售後處理中", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleOpenBanner() string {
+func (t Text) OrderingAfterSaleOpenBanner() Message {
 	if t.Locale() == EN {
-		return "A request is open, so the order won't complete yet."
+		return Message{Text: "A request is open, so the order won't complete yet.", Locale: EN}
 	}
-	return "售後處理中，訂單暫不自動完成。"
+	return Message{Text: "售後處理中，訂單暫不自動完成。", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSalePersonalDataRemovedNotice() string {
+func (t Text) OrderingAfterSalePersonalDataRemovedNotice() Message {
 	if t.Locale() == EN {
-		return "The after-sale details were removed after the retention period."
+		return Message{Text: "The after-sale details were removed after the retention period.", Locale: EN}
 	}
-	return "售後內容已超過保存期限，已清除。"
+	return Message{Text: "售後內容已超過保存期限，已清除。", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleRejectedNotice(reason string) string {
+func (t Text) OrderingAfterSaleRejectedNotice(reason string) Message {
 	if t.Locale() == EN {
-		return "The seller declined: " + reason + ". You can request again before the order completes."
+		return Message{Text: "The seller declined: " + reason + ". You can request again before the order completes.", Locale: EN}
 	}
-	return "賣家拒絕了申請：" + reason + "。訂單完成前可以再申請。"
+	return Message{Text: "賣家拒絕了申請：" + reason + "。訂單完成前可以再申請。", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleReplyDeadlineNotice(time string) string {
+func (t Text) OrderingAfterSaleReplyDeadlineNotice(time string) Message {
 	if t.Locale() == EN {
-		return "The seller has until " + time + " to reply, or the request is approved."
+		return Message{Text: "The seller has until " + time + " to reply, or the request is approved.", Locale: EN}
 	}
-	return "賣家要在 " + time + " 前回覆，逾時視為同意。"
+	return Message{Text: "賣家要在 " + time + " 前回覆，逾時視為同意。", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleSellerDeadlinePassed() string {
+func (t Text) OrderingAfterSaleSellerDeadlinePassed() Message {
 	if t.Locale() == EN {
-		return "The deadline passed, so the request was approved."
+		return Message{Text: "The deadline passed, so the request was approved.", Locale: EN}
 	}
-	return "超過回覆期限，系統已視為同意。"
+	return Message{Text: "超過回覆期限，系統已視為同意。", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleSellerEmpty() string {
+func (t Text) OrderingAfterSaleSellerEmpty() Message {
 	if t.Locale() == EN {
-		return "No open requests."
+		return Message{Text: "No open requests.", Locale: EN}
 	}
-	return "目前沒有待處理的售後"
+	return Message{Text: "目前沒有待處理的售後", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleSellerHandleAction() string {
+func (t Text) OrderingAfterSaleSellerHandleAction() Message {
 	if t.Locale() == EN {
-		return "Handle"
+		return Message{Text: "Handle", Locale: EN}
 	}
-	return "處理"
+	return Message{Text: "處理", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleSellerReplyBadge(days int) string {
+func (t Text) OrderingAfterSaleSellerReplyBadge(days int) Message {
 	if t.Locale() == EN {
-		return "Reply needed (" + func() string {
+		return Message{Text: "Reply needed (" + func() string {
 			switch PluralCategory(EN, days) {
 			case "one":
 				return strconv.Itoa(days) + " day"
 			default:
 				return strconv.Itoa(days) + " days"
 			}
-		}() + " left)"
+		}() + " left)", Locale: EN}
 	}
-	return "待回覆（剩 " + strconv.Itoa(days) + " 天）"
+	return Message{Text: "待回覆（剩 " + strconv.Itoa(days) + " 天）", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleSellerSuspended() string {
+func (t Text) OrderingAfterSaleSellerSuspended() Message {
 	if t.Locale() == EN {
-		return "Your account is suspended. Deadlines still apply."
+		return Message{Text: "Your account is suspended. Deadlines still apply.", Locale: EN}
 	}
-	return "帳號停權中，無法處理；期限仍會照常計算。"
+	return Message{Text: "帳號停權中，無法處理；期限仍會照常計算。", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleSellerTab() string {
+func (t Text) OrderingAfterSaleSellerTab() Message {
 	if t.Locale() == EN {
-		return "Returns & claims"
+		return Message{Text: "Returns & claims", Locale: EN}
 	}
-	return "售後"
+	return Message{Text: "售後", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleWindowClosed() string {
+func (t Text) OrderingAfterSaleWindowClosed() Message {
 	if t.Locale() == EN {
-		return "The request window has closed. Contact the seller."
+		return Message{Text: "The request window has closed. Contact the seller.", Locale: EN}
 	}
-	return "申請期限已過。仍有問題請聯絡賣家。"
+	return Message{Text: "申請期限已過。仍有問題請聯絡賣家。", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleWithdrawAction() string {
+func (t Text) OrderingAfterSaleWithdrawAction() Message {
 	if t.Locale() == EN {
-		return "Withdraw request"
+		return Message{Text: "Withdraw request", Locale: EN}
 	}
-	return "撤回申請"
+	return Message{Text: "撤回申請", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleWithdrawConfirm() string {
+func (t Text) OrderingAfterSaleWithdrawConfirm() Message {
 	if t.Locale() == EN {
-		return "Withdraw this request?"
+		return Message{Text: "Withdraw this request?", Locale: EN}
 	}
-	return "撤回這次申請？訂單完成前仍可再申請。"
+	return Message{Text: "撤回這次申請？訂單完成前仍可再申請。", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleWithdrawnNotice() string {
+func (t Text) OrderingAfterSaleWithdrawnNotice() Message {
 	if t.Locale() == EN {
-		return "You withdrew this request."
+		return Message{Text: "You withdrew this request.", Locale: EN}
 	}
-	return "你已撤回申請。"
+	return Message{Text: "你已撤回申請。", Locale: ZhTW}
 }
 
-func (t Text) OrderingAfterSaleType(v string) (string, bool) {
+func (t Text) OrderingAfterSaleType(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "RETURN":
-			return "Return", true
+			return Message{Text: "Return", Locale: EN}, true
 		case "NOT_RECEIVED":
-			return "Not received", true
+			return Message{Text: "Not received", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "RETURN":
-		return "退貨", true
+		return Message{Text: "退貨", Locale: ZhTW}, true
 	case "NOT_RECEIVED":
-		return "未收到", true
+		return Message{Text: "未收到", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingBuyerOrderCancelAction() string {
+func (t Text) OrderingBuyerOrderCancelAction() Message {
 	if t.Locale() == EN {
-		return "Cancel order"
+		return Message{Text: "Cancel order", Locale: EN}
 	}
-	return "取消訂單"
+	return Message{Text: "取消訂單", Locale: ZhTW}
 }
 
-func (t Text) OrderingBuyerOrderCancelAfterShipment() string {
+func (t Text) OrderingBuyerOrderCancelAfterShipment() Message {
 	if t.Locale() == EN {
-		return "The seller has shipped this order, so it can't be cancelled."
+		return Message{Text: "The seller has shipped this order, so it can't be cancelled.", Locale: EN}
 	}
-	return "賣家已經出貨，無法取消。收到後可申請退貨。"
+	return Message{Text: "賣家已經出貨，無法取消。收到後可申請退貨。", Locale: ZhTW}
 }
 
-func (t Text) OrderingBuyerOrderCancelAlreadyCancelled() string {
+func (t Text) OrderingBuyerOrderCancelAlreadyCancelled() Message {
 	if t.Locale() == EN {
-		return "This order is already cancelled."
+		return Message{Text: "This order is already cancelled.", Locale: EN}
 	}
-	return "訂單已經取消。"
+	return Message{Text: "訂單已經取消。", Locale: ZhTW}
 }
 
-func (t Text) OrderingBuyerOrderCancelPaidBody(amount string) string {
+func (t Text) OrderingBuyerOrderCancelPaidBody(amount string) Message {
 	if t.Locale() == EN {
-		return amount + " will be refunded to your original payment method. This can't be undone."
+		return Message{Text: amount + " will be refunded to your original payment method. This can't be undone.", Locale: EN}
 	}
-	return amount + " 會全額退回原付款方式。取消後無法復原。"
+	return Message{Text: amount + " 會全額退回原付款方式。取消後無法復原。", Locale: ZhTW}
 }
 
-func (t Text) OrderingBuyerOrderCancelPendingNote() string {
+func (t Text) OrderingBuyerOrderCancelPendingNote() Message {
 	if t.Locale() == EN {
-		return "Unpaid orders from the same checkout will also be cancelled."
+		return Message{Text: "Unpaid orders from the same checkout will also be cancelled.", Locale: EN}
 	}
-	return "同一次結帳中尚未付款的訂單會一併取消。"
+	return Message{Text: "同一次結帳中尚未付款的訂單會一併取消。", Locale: ZhTW}
 }
 
-func (t Text) OrderingBuyerOrderCancelQuoteNotice() string {
+func (t Text) OrderingBuyerOrderCancelQuoteNotice() Message {
 	if t.Locale() == EN {
-		return "This is a made-to-quote order. Ask the seller to cancel it."
+		return Message{Text: "This is a made-to-quote order. Ask the seller to cancel it.", Locale: EN}
 	}
-	return "這是依你的需求報價的訂單，付款後請聯絡賣家取消。"
+	return Message{Text: "這是依你的需求報價的訂單，付款後請聯絡賣家取消。", Locale: ZhTW}
 }
 
-func (t Text) OrderingBuyerOrderConfirmReceiptAction() string {
+func (t Text) OrderingBuyerOrderConfirmReceiptAction() Message {
 	if t.Locale() == EN {
-		return "Confirm receipt"
+		return Message{Text: "Confirm receipt", Locale: EN}
 	}
-	return "確認收貨"
+	return Message{Text: "確認收貨", Locale: ZhTW}
 }
 
-func (t Text) OrderingBuyerOrderPaidBanner(time string) string {
+func (t Text) OrderingBuyerOrderPaidBanner(time string) Message {
 	if t.Locale() == EN {
-		return "The seller is expected to ship before " + time + "."
+		return Message{Text: "The seller is expected to ship before " + time + ".", Locale: EN}
 	}
-	return "賣家預計於 " + time + " 前出貨。"
+	return Message{Text: "賣家預計於 " + time + " 前出貨。", Locale: ZhTW}
 }
 
-func (t Text) OrderingBuyerOrderPayAction() string {
+func (t Text) OrderingBuyerOrderPayAction() Message {
 	if t.Locale() == EN {
-		return "Pay now"
+		return Message{Text: "Pay now", Locale: EN}
 	}
-	return "前往付款"
+	return Message{Text: "前往付款", Locale: ZhTW}
 }
 
-func (t Text) OrderingBuyerOrderPendingPaymentBanner(time string) string {
+func (t Text) OrderingBuyerOrderPendingPaymentBanner(time string) Message {
 	if t.Locale() == EN {
-		return "Payment not completed. Pay before " + time + ", or the order is cancelled automatically."
+		return Message{Text: "Payment not completed. Pay before " + time + ", or the order is cancelled automatically.", Locale: EN}
 	}
-	return "尚未完成付款。請在 " + time + " 前付款，逾時訂單會自動取消。"
+	return Message{Text: "尚未完成付款。請在 " + time + " 前付款，逾時訂單會自動取消。", Locale: ZhTW}
 }
 
-func (t Text) OrderingBuyerOrderReceiptConfirmedBanner(time string, completion string) string {
+func (t Text) OrderingBuyerOrderReceiptConfirmedBanner(time string, completion string) Message {
 	if t.Locale() == EN {
-		return "Receipt confirmed (" + time + "). The order will complete at " + completion + "."
+		return Message{Text: "Receipt confirmed (" + time + "). The order will complete at " + completion + ".", Locale: EN}
 	}
-	return "已確認收貨（" + time + "）。訂單將於 " + completion + " 完成。"
+	return Message{Text: "已確認收貨（" + time + "）。訂單將於 " + completion + " 完成。", Locale: ZhTW}
 }
 
-func (t Text) OrderingBuyerOrderShippedBanner(time string) string {
+func (t Text) OrderingBuyerOrderShippedBanner(time string) Message {
 	if t.Locale() == EN {
-		return "Received your items? If you do not confirm, the order completes automatically at " + time + "."
+		return Message{Text: "Received your items? If you do not confirm, the order completes automatically at " + time + ".", Locale: EN}
 	}
-	return "收到商品了嗎？未確認的話，訂單會在 " + time + " 自動完成。"
+	return Message{Text: "收到商品了嗎？未確認的話，訂單會在 " + time + " 自動完成。", Locale: ZhTW}
 }
 
-func (t Text) OrderingCarrier(v string) (string, bool) {
+func (t Text) OrderingCarrier(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "BLACK_CAT":
-			return "Black Cat", true
+			return Message{Text: "Black Cat", Locale: EN}, true
 		case "HSINCHU_LOGISTICS":
-			return "Hsinchu Logistics", true
+			return Message{Text: "Hsinchu Logistics", Locale: EN}, true
 		case "CHUNGHWA_POST":
-			return "Chunghwa Post", true
+			return Message{Text: "Chunghwa Post", Locale: EN}, true
 		case "KERRY_TJ_LOGISTICS":
-			return "Kerry TJ Logistics", true
+			return Message{Text: "Kerry TJ Logistics", Locale: EN}, true
 		case "ECAN":
-			return "Ecan", true
+			return Message{Text: "Ecan", Locale: EN}, true
 		case "SEVEN_ELEVEN":
-			return "7-ELEVEN pickup", true
+			return Message{Text: "7-ELEVEN pickup", Locale: EN}, true
 		case "FAMILY_MART":
-			return "FamilyMart pickup", true
+			return Message{Text: "FamilyMart pickup", Locale: EN}, true
 		case "HILIFE":
-			return "Hi-Life", true
+			return Message{Text: "Hi-Life", Locale: EN}, true
 		case "OK_MART":
-			return "OK Mart", true
+			return Message{Text: "OK Mart", Locale: EN}, true
 		case "OTHER":
-			return "Other", true
+			return Message{Text: "Other", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "BLACK_CAT":
-		return "黑貓宅急便", true
+		return Message{Text: "黑貓宅急便", Locale: ZhTW}, true
 	case "HSINCHU_LOGISTICS":
-		return "新竹物流", true
+		return Message{Text: "新竹物流", Locale: ZhTW}, true
 	case "CHUNGHWA_POST":
-		return "中華郵政", true
+		return Message{Text: "中華郵政", Locale: ZhTW}, true
 	case "KERRY_TJ_LOGISTICS":
-		return "嘉里大榮", true
+		return Message{Text: "嘉里大榮", Locale: ZhTW}, true
 	case "ECAN":
-		return "宅配通", true
+		return Message{Text: "宅配通", Locale: ZhTW}, true
 	case "SEVEN_ELEVEN":
-		return "7-11 交貨便", true
+		return Message{Text: "7-11 交貨便", Locale: ZhTW}, true
 	case "FAMILY_MART":
-		return "全家店到店", true
+		return Message{Text: "全家店到店", Locale: ZhTW}, true
 	case "HILIFE":
-		return "萊爾富", true
+		return Message{Text: "萊爾富", Locale: ZhTW}, true
 	case "OK_MART":
-		return "OK 超商", true
+		return Message{Text: "OK 超商", Locale: ZhTW}, true
 	case "OTHER":
-		return "其他", true
+		return Message{Text: "其他", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingNotReceivedReportApproveAction() string {
+func (t Text) OrderingNotReceivedReportApproveAction() Message {
 	if t.Locale() == EN {
-		return "Approve full refund"
+		return Message{Text: "Approve full refund", Locale: EN}
 	}
-	return "同意全額退款"
+	return Message{Text: "同意全額退款", Locale: ZhTW}
 }
 
-func (t Text) OrderingNotReceivedReportRejectHint() string {
+func (t Text) OrderingNotReceivedReportRejectHint() Message {
 	if t.Locale() == EN {
-		return "Describe the delivery status."
+		return Message{Text: "Describe the delivery status.", Locale: EN}
 	}
-	return "請說明寄送狀況"
+	return Message{Text: "請說明寄送狀況", Locale: ZhTW}
 }
 
-func (t Text) OrderingNotReceivedReportSellerTitle(time string) string {
+func (t Text) OrderingNotReceivedReportSellerTitle(time string) Message {
 	if t.Locale() == EN {
-		return "Not-received claim (reply by " + time + ")"
+		return Message{Text: "Not-received claim (reply by " + time + ")", Locale: EN}
 	}
-	return "未收到回報（請在 " + time + " 前回覆）"
+	return Message{Text: "未收到回報（請在 " + time + " 前回覆）", Locale: ZhTW}
 }
 
-func (t Text) OrderingNotReceivedReportTooEarly(date string) string {
+func (t Text) OrderingNotReceivedReportTooEarly(date string) Message {
 	if t.Locale() == EN {
-		return "You can report it after " + date + "."
+		return Message{Text: "You can report it after " + date + ".", Locale: EN}
 	}
-	return "預計 " + date + " 前送達，之後仍未收到才能回報。"
+	return Message{Text: "預計 " + date + " 前送達，之後仍未收到才能回報。", Locale: ZhTW}
 }
 
-func (t Text) OrderingNotReceivedReportStatus(v string) (string, bool) {
+func (t Text) OrderingNotReceivedReportStatus(v string) (Message, bool) {
 	if t.staff {
 		switch v {
 		case "REPORTED":
-			return "等待賣家回覆", true
+			return Message{Text: "等待賣家回覆", Locale: ZhTW}, true
 		case "APPROVED":
-			return "已核准退款", true
+			return Message{Text: "已核准退款", Locale: ZhTW}, true
 		case "REJECTED":
-			return "賣家已拒絕", true
+			return Message{Text: "賣家已拒絕", Locale: ZhTW}, true
 		case "WITHDRAWN":
-			return "買家已撤回", true
+			return Message{Text: "買家已撤回", Locale: ZhTW}, true
 		}
-		return "", false
+		return Message{}, false
 	}
 	if t.Locale() == EN {
 		switch v {
 		case "REPORTED":
-			return "Waiting for the seller", true
+			return Message{Text: "Waiting for the seller", Locale: EN}, true
 		case "APPROVED":
-			return "Refunded", true
+			return Message{Text: "Refunded", Locale: EN}, true
 		case "REJECTED":
-			return "Declined by the seller", true
+			return Message{Text: "Declined by the seller", Locale: EN}, true
 		case "WITHDRAWN":
-			return "Withdrawn", true
+			return Message{Text: "Withdrawn", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "REPORTED":
-		return "等待賣家回覆", true
+		return Message{Text: "等待賣家回覆", Locale: ZhTW}, true
 	case "APPROVED":
-		return "已退款", true
+		return Message{Text: "已退款", Locale: ZhTW}, true
 	case "REJECTED":
-		return "賣家已拒絕", true
+		return Message{Text: "賣家已拒絕", Locale: ZhTW}, true
 	case "WITHDRAWN":
-		return "已撤回", true
+		return Message{Text: "已撤回", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingNotReceivedReportStatusSellerLabel(v string) (string, bool) {
+func (t Text) OrderingNotReceivedReportStatusSellerLabel(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "REPORTED":
-			return "Needs your reply", true
+			return Message{Text: "Needs your reply", Locale: EN}, true
 		case "APPROVED":
-			return "Refunded", true
+			return Message{Text: "Refunded", Locale: EN}, true
 		case "REJECTED":
-			return "Declined", true
+			return Message{Text: "Declined", Locale: EN}, true
 		case "WITHDRAWN":
-			return "Withdrawn", true
+			return Message{Text: "Withdrawn", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "REPORTED":
-		return "等待你回覆", true
+		return Message{Text: "等待你回覆", Locale: ZhTW}, true
 	case "APPROVED":
-		return "已退款", true
+		return Message{Text: "已退款", Locale: ZhTW}, true
 	case "REJECTED":
-		return "已拒絕", true
+		return Message{Text: "已拒絕", Locale: ZhTW}, true
 	case "WITHDRAWN":
-		return "買家已撤回", true
+		return Message{Text: "買家已撤回", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingOrderCancellationStatusChangedNotice() string {
+func (t Text) OrderingOrderCancellationStatusChangedNotice() Message {
 	if t.Locale() == EN {
-		return "This order has changed. We've refreshed it."
+		return Message{Text: "This order has changed. We've refreshed it.", Locale: EN}
 	}
-	return "這筆訂單的狀態已經改變，已為你重新整理。"
+	return Message{Text: "這筆訂單的狀態已經改變，已為你重新整理。", Locale: ZhTW}
 }
 
-func (t Text) OrderingOrderCancellationReason(v string) (string, bool) {
+func (t Text) OrderingOrderCancellationReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PAYMENT_TIMEOUT":
-			return "Payment not completed in time", true
+			return Message{Text: "Payment not completed in time", Locale: EN}, true
 		case "STORE_SUSPENDED":
-			return "Seller suspended", true
+			return Message{Text: "Seller suspended", Locale: EN}, true
 		case "CHECKOUT_GROUP_CANCELLED":
-			return "Cancelled with another order from the same checkout", true
+			return Message{Text: "Cancelled with another order from the same checkout", Locale: EN}, true
 		case "HANDLING_OVERDUE":
-			return "Seller did not ship in time", true
+			return Message{Text: "Seller did not ship in time", Locale: EN}, true
 		case "SELLER_CANCELLED":
-			return "Cancelled by the seller", true
+			return Message{Text: "Cancelled by the seller", Locale: EN}, true
 		case "BUYER_REQUESTED":
-			return "Cancelled by the buyer", true
+			return Message{Text: "Cancelled by the buyer", Locale: EN}, true
 		case "STORE_TERMINATED":
-			return "Seller stopped operating", true
+			return Message{Text: "Seller stopped operating", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "PAYMENT_TIMEOUT":
-		return "逾時未付款", true
+		return Message{Text: "逾時未付款", Locale: ZhTW}, true
 	case "STORE_SUSPENDED":
-		return "賣家已停權", true
+		return Message{Text: "賣家已停權", Locale: ZhTW}, true
 	case "CHECKOUT_GROUP_CANCELLED":
-		return "同次結帳的訂單一併取消", true
+		return Message{Text: "同次結帳的訂單一併取消", Locale: ZhTW}, true
 	case "HANDLING_OVERDUE":
-		return "賣家逾期未出貨", true
+		return Message{Text: "賣家逾期未出貨", Locale: ZhTW}, true
 	case "SELLER_CANCELLED":
-		return "賣家取消", true
+		return Message{Text: "賣家取消", Locale: ZhTW}, true
 	case "BUYER_REQUESTED":
-		return "買家取消", true
+		return Message{Text: "買家取消", Locale: ZhTW}, true
 	case "STORE_TERMINATED":
-		return "賣家已停止營業", true
+		return Message{Text: "賣家已停止營業", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingOrderCancellationRole(v string) (string, bool) {
+func (t Text) OrderingOrderCancellationRole(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "BUYER":
-			return "Buyer", true
+			return Message{Text: "Buyer", Locale: EN}, true
 		case "SELLER":
-			return "Seller", true
+			return Message{Text: "Seller", Locale: EN}, true
 		case "SYSTEM":
-			return "System", true
+			return Message{Text: "System", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "BUYER":
-		return "買家", true
+		return Message{Text: "買家", Locale: ZhTW}, true
 	case "SELLER":
-		return "賣家", true
+		return Message{Text: "賣家", Locale: ZhTW}, true
 	case "SYSTEM":
-		return "系統", true
+		return Message{Text: "系統", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingOrderRecipientRemovedNotice() string {
+func (t Text) OrderingOrderRecipientRemovedNotice() Message {
 	if t.Locale() == EN {
-		return "The recipient details were removed after the retention period."
+		return Message{Text: "The recipient details were removed after the retention period.", Locale: EN}
 	}
-	return "收件資料已超過保存期限，已清除。"
+	return Message{Text: "收件資料已超過保存期限，已清除。", Locale: ZhTW}
 }
 
-func (t Text) OrderingOrderRefundNotCompletedNotice() string {
+func (t Text) OrderingOrderRefundNotCompletedNotice() Message {
 	if t.Locale() == EN {
-		return "Refund not completed. Please contact support."
+		return Message{Text: "Refund not completed. Please contact support.", Locale: EN}
 	}
-	return "退款未完成，請聯絡客服"
+	return Message{Text: "退款未完成，請聯絡客服", Locale: ZhTW}
 }
 
-func (t Text) OrderingOrderRefundPartiallyRefunded() string {
+func (t Text) OrderingOrderRefundPartiallyRefunded() Message {
 	if t.Locale() == EN {
-		return "Partially refunded"
+		return Message{Text: "Partially refunded", Locale: EN}
 	}
-	return "部分退款"
+	return Message{Text: "部分退款", Locale: ZhTW}
 }
 
-func (t Text) OrderingOrderRefundRefundedAmount(amount string) string {
+func (t Text) OrderingOrderRefundRefundedAmount(amount string) Message {
 	if t.Locale() == EN {
-		return "Refunded " + amount
+		return Message{Text: "Refunded " + amount, Locale: EN}
 	}
-	return "已退款 " + amount
+	return Message{Text: "已退款 " + amount, Locale: ZhTW}
 }
 
-func (t Text) OrderingOrderRefundSellerNote(reason string) string {
+func (t Text) OrderingOrderRefundSellerNote(reason string) Message {
 	if t.Locale() == EN {
-		return "Seller's note: " + reason
+		return Message{Text: "Seller's note: " + reason, Locale: EN}
 	}
-	return "賣家說明：" + reason
+	return Message{Text: "賣家說明：" + reason, Locale: ZhTW}
 }
 
-func (t Text) OrderingOrderRefundState(v string) (string, bool) {
+func (t Text) OrderingOrderRefundState(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "IN_PROGRESS":
-			return "Refund in progress", true
+			return Message{Text: "Refund in progress", Locale: EN}, true
 		case "REFUNDED":
-			return "Refunded", true
+			return Message{Text: "Refunded", Locale: EN}, true
 		case "NOT_COMPLETED":
-			return "Refund not completed", true
+			return Message{Text: "Refund not completed", Locale: EN}, true
 		case "REVOKED":
-			return "Refund canceled", true
+			return Message{Text: "Refund canceled", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "IN_PROGRESS":
-		return "退款處理中", true
+		return Message{Text: "退款處理中", Locale: ZhTW}, true
 	case "REFUNDED":
-		return "已退款", true
+		return Message{Text: "已退款", Locale: ZhTW}, true
 	case "NOT_COMPLETED":
-		return "退款未完成", true
+		return Message{Text: "退款未完成", Locale: ZhTW}, true
 	case "REVOKED":
-		return "退款已取消", true
+		return Message{Text: "退款已取消", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingOrderSource(v string) (string, bool) {
+func (t Text) OrderingOrderSource(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "CATALOG":
-			return "Product", true
+			return Message{Text: "Product", Locale: EN}, true
 		case "QUOTE":
-			return "Quote request", true
+			return Message{Text: "Quote request", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "CATALOG":
-		return "商品", true
+		return Message{Text: "商品", Locale: ZhTW}, true
 	case "QUOTE":
-		return "詢價", true
+		return Message{Text: "詢價", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingOrderStatus(v string) (string, bool) {
+func (t Text) OrderingOrderStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PENDING_PAYMENT":
-			return "Pending payment", true
+			return Message{Text: "Pending payment", Locale: EN}, true
 		case "PAID":
-			return "Paid", true
+			return Message{Text: "Paid", Locale: EN}, true
 		case "SHIPPED":
-			return "Shipped", true
+			return Message{Text: "Shipped", Locale: EN}, true
 		case "COMPLETED":
-			return "Completed", true
+			return Message{Text: "Completed", Locale: EN}, true
 		case "CANCELLED":
-			return "Cancelled", true
+			return Message{Text: "Cancelled", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "PENDING_PAYMENT":
-		return "待付款", true
+		return Message{Text: "待付款", Locale: ZhTW}, true
 	case "PAID":
-		return "待出貨", true
+		return Message{Text: "待出貨", Locale: ZhTW}, true
 	case "SHIPPED":
-		return "已出貨", true
+		return Message{Text: "已出貨", Locale: ZhTW}, true
 	case "COMPLETED":
-		return "已完成", true
+		return Message{Text: "已完成", Locale: ZhTW}, true
 	case "CANCELLED":
-		return "已取消", true
+		return Message{Text: "已取消", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingReturnReason(v string) (string, bool) {
+func (t Text) OrderingReturnReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DEFECTIVE":
-			return "Damaged or defective", true
+			return Message{Text: "Damaged or defective", Locale: EN}, true
 		case "WRONG_ITEM":
-			return "Wrong item sent", true
+			return Message{Text: "Wrong item sent", Locale: EN}, true
 		case "NOT_AS_DESCRIBED":
-			return "Not as described", true
+			return Message{Text: "Not as described", Locale: EN}, true
 		case "CHANGE_OF_MIND":
-			return "Changed my mind", true
+			return Message{Text: "Changed my mind", Locale: EN}, true
 		case "OTHER":
-			return "Other", true
+			return Message{Text: "Other", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "DEFECTIVE":
-		return "商品有瑕疵或損壞", true
+		return Message{Text: "商品有瑕疵或損壞", Locale: ZhTW}, true
 	case "WRONG_ITEM":
-		return "寄錯商品", true
+		return Message{Text: "寄錯商品", Locale: ZhTW}, true
 	case "NOT_AS_DESCRIBED":
-		return "與描述不符", true
+		return Message{Text: "與描述不符", Locale: ZhTW}, true
 	case "CHANGE_OF_MIND":
-		return "不想要了", true
+		return Message{Text: "不想要了", Locale: ZhTW}, true
 	case "OTHER":
-		return "其他", true
+		return Message{Text: "其他", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingReturnReasonBuyerReplyNotice(v string, time string) (string, bool) {
+func (t Text) OrderingReturnReasonBuyerReplyNotice(v string, time string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DEFECTIVE":
-			return "The seller has until " + time + " to reply, or you're refunded in full and keep the item.", true
+			return Message{Text: "The seller has until " + time + " to reply, or you're refunded in full and keep the item.", Locale: EN}, true
 		case "WRONG_ITEM":
-			return "The seller has until " + time + " to reply, or you're refunded in full and keep the item.", true
+			return Message{Text: "The seller has until " + time + " to reply, or you're refunded in full and keep the item.", Locale: EN}, true
 		case "NOT_AS_DESCRIBED":
-			return "The seller has until " + time + " to reply, or you're refunded in full and keep the item.", true
+			return Message{Text: "The seller has until " + time + " to reply, or you're refunded in full and keep the item.", Locale: EN}, true
 		case "CHANGE_OF_MIND":
-			return "The seller has until " + time + " to reply, or the request is approved and you pay return shipping.", true
+			return Message{Text: "The seller has until " + time + " to reply, or the request is approved and you pay return shipping.", Locale: EN}, true
 		case "OTHER":
-			return "The seller has until " + time + " to reply, or the request is approved and you pay return shipping.", true
+			return Message{Text: "The seller has until " + time + " to reply, or the request is approved and you pay return shipping.", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "DEFECTIVE":
-		return "賣家要在 " + time + " 前回覆，逾時將直接全額退款，不用寄回。", true
+		return Message{Text: "賣家要在 " + time + " 前回覆，逾時將直接全額退款，不用寄回。", Locale: ZhTW}, true
 	case "WRONG_ITEM":
-		return "賣家要在 " + time + " 前回覆，逾時將直接全額退款，不用寄回。", true
+		return Message{Text: "賣家要在 " + time + " 前回覆，逾時將直接全額退款，不用寄回。", Locale: ZhTW}, true
 	case "NOT_AS_DESCRIBED":
-		return "賣家要在 " + time + " 前回覆，逾時將直接全額退款，不用寄回。", true
+		return Message{Text: "賣家要在 " + time + " 前回覆，逾時將直接全額退款，不用寄回。", Locale: ZhTW}, true
 	case "CHANGE_OF_MIND":
-		return "賣家要在 " + time + " 前回覆，逾時視為同意，寄回運費由你負擔。", true
+		return Message{Text: "賣家要在 " + time + " 前回覆，逾時視為同意，寄回運費由你負擔。", Locale: ZhTW}, true
 	case "OTHER":
-		return "賣家要在 " + time + " 前回覆，逾時視為同意，寄回運費由你負擔。", true
+		return Message{Text: "賣家要在 " + time + " 前回覆，逾時視為同意，寄回運費由你負擔。", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingReturnReasonBuyerRequestNotice(v string) (string, bool) {
+func (t Text) OrderingReturnReasonBuyerRequestNotice(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DEFECTIVE":
-			return "If the seller doesn't reply within 3 days, you're refunded in full and keep the item.", true
+			return Message{Text: "If the seller doesn't reply within 3 days, you're refunded in full and keep the item.", Locale: EN}, true
 		case "WRONG_ITEM":
-			return "If the seller doesn't reply within 3 days, you're refunded in full and keep the item.", true
+			return Message{Text: "If the seller doesn't reply within 3 days, you're refunded in full and keep the item.", Locale: EN}, true
 		case "NOT_AS_DESCRIBED":
-			return "If the seller doesn't reply within 3 days, you're refunded in full and keep the item.", true
+			return Message{Text: "If the seller doesn't reply within 3 days, you're refunded in full and keep the item.", Locale: EN}, true
 		case "CHANGE_OF_MIND":
-			return "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping.", true
+			return Message{Text: "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping.", Locale: EN}, true
 		case "OTHER":
-			return "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping.", true
+			return Message{Text: "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping.", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "DEFECTIVE":
-		return "賣家 3 天內沒回覆，將直接全額退款，不用寄回。", true
+		return Message{Text: "賣家 3 天內沒回覆，將直接全額退款，不用寄回。", Locale: ZhTW}, true
 	case "WRONG_ITEM":
-		return "賣家 3 天內沒回覆，將直接全額退款，不用寄回。", true
+		return Message{Text: "賣家 3 天內沒回覆，將直接全額退款，不用寄回。", Locale: ZhTW}, true
 	case "NOT_AS_DESCRIBED":
-		return "賣家 3 天內沒回覆，將直接全額退款，不用寄回。", true
+		return Message{Text: "賣家 3 天內沒回覆，將直接全額退款，不用寄回。", Locale: ZhTW}, true
 	case "CHANGE_OF_MIND":
-		return "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。", true
+		return Message{Text: "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。", Locale: ZhTW}, true
 	case "OTHER":
-		return "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。", true
+		return Message{Text: "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingReturnReasonSellerDeadlinePassed(v string) (string, bool) {
+func (t Text) OrderingReturnReasonSellerDeadlinePassed(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DEFECTIVE":
-			return "The deadline passed. The buyer was refunded in full and keeps the item.", true
+			return Message{Text: "The deadline passed. The buyer was refunded in full and keeps the item.", Locale: EN}, true
 		case "WRONG_ITEM":
-			return "The deadline passed. The buyer was refunded in full and keeps the item.", true
+			return Message{Text: "The deadline passed. The buyer was refunded in full and keeps the item.", Locale: EN}, true
 		case "NOT_AS_DESCRIBED":
-			return "The deadline passed. The buyer was refunded in full and keeps the item.", true
+			return Message{Text: "The deadline passed. The buyer was refunded in full and keeps the item.", Locale: EN}, true
 		case "CHANGE_OF_MIND":
-			return "The deadline passed, so the request was approved.", true
+			return Message{Text: "The deadline passed, so the request was approved.", Locale: EN}, true
 		case "OTHER":
-			return "The deadline passed, so the request was approved.", true
+			return Message{Text: "The deadline passed, so the request was approved.", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "DEFECTIVE":
-		return "超過回覆期限，系統已全額退款，買家不用寄回。", true
+		return Message{Text: "超過回覆期限，系統已全額退款，買家不用寄回。", Locale: ZhTW}, true
 	case "WRONG_ITEM":
-		return "超過回覆期限，系統已全額退款，買家不用寄回。", true
+		return Message{Text: "超過回覆期限，系統已全額退款，買家不用寄回。", Locale: ZhTW}, true
 	case "NOT_AS_DESCRIBED":
-		return "超過回覆期限，系統已全額退款，買家不用寄回。", true
+		return Message{Text: "超過回覆期限，系統已全額退款，買家不用寄回。", Locale: ZhTW}, true
 	case "CHANGE_OF_MIND":
-		return "超過回覆期限，系統已視為同意。", true
+		return Message{Text: "超過回覆期限，系統已視為同意。", Locale: ZhTW}, true
 	case "OTHER":
-		return "超過回覆期限，系統已視為同意。", true
+		return Message{Text: "超過回覆期限，系統已視為同意。", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingReturnReasonSellerReplyNotice(v string, time string) (string, bool) {
+func (t Text) OrderingReturnReasonSellerReplyNotice(v string, time string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DEFECTIVE":
-			return "Reply by " + time + ", or the buyer is refunded in full and keeps the item.", true
+			return Message{Text: "Reply by " + time + ", or the buyer is refunded in full and keeps the item.", Locale: EN}, true
 		case "WRONG_ITEM":
-			return "Reply by " + time + ", or the buyer is refunded in full and keeps the item.", true
+			return Message{Text: "Reply by " + time + ", or the buyer is refunded in full and keeps the item.", Locale: EN}, true
 		case "NOT_AS_DESCRIBED":
-			return "Reply by " + time + ", or the buyer is refunded in full and keeps the item.", true
+			return Message{Text: "Reply by " + time + ", or the buyer is refunded in full and keeps the item.", Locale: EN}, true
 		case "CHANGE_OF_MIND":
-			return "Reply by " + time + ", or the request is approved and the buyer pays return shipping.", true
+			return Message{Text: "Reply by " + time + ", or the request is approved and the buyer pays return shipping.", Locale: EN}, true
 		case "OTHER":
-			return "Reply by " + time + ", or the request is approved and the buyer pays return shipping.", true
+			return Message{Text: "Reply by " + time + ", or the request is approved and the buyer pays return shipping.", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "DEFECTIVE":
-		return "請在 " + time + " 前回覆，逾時將直接全額退款，買家不用寄回。", true
+		return Message{Text: "請在 " + time + " 前回覆，逾時將直接全額退款，買家不用寄回。", Locale: ZhTW}, true
 	case "WRONG_ITEM":
-		return "請在 " + time + " 前回覆，逾時將直接全額退款，買家不用寄回。", true
+		return Message{Text: "請在 " + time + " 前回覆，逾時將直接全額退款，買家不用寄回。", Locale: ZhTW}, true
 	case "NOT_AS_DESCRIBED":
-		return "請在 " + time + " 前回覆，逾時將直接全額退款，買家不用寄回。", true
+		return Message{Text: "請在 " + time + " 前回覆，逾時將直接全額退款，買家不用寄回。", Locale: ZhTW}, true
 	case "CHANGE_OF_MIND":
-		return "請在 " + time + " 前回覆，逾時視為同意，寄回運費由買家負擔。", true
+		return Message{Text: "請在 " + time + " 前回覆，逾時視為同意，寄回運費由買家負擔。", Locale: ZhTW}, true
 	case "OTHER":
-		return "請在 " + time + " 前回覆，逾時視為同意，寄回運費由買家負擔。", true
+		return Message{Text: "請在 " + time + " 前回覆，逾時視為同意，寄回運費由買家負擔。", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingReturnRequestApproveAction() string {
+func (t Text) OrderingReturnRequestApproveAction() Message {
 	if t.Locale() == EN {
-		return "Approve return"
+		return Message{Text: "Approve return", Locale: EN}
 	}
-	return "同意退貨"
+	return Message{Text: "同意退貨", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestConfirmDeadlineNotice(time string) string {
+func (t Text) OrderingReturnRequestConfirmDeadlineNotice(time string) Message {
 	if t.Locale() == EN {
-		return "If the seller doesn't confirm by " + time + ", you'll be refunded in full."
+		return Message{Text: "If the seller doesn't confirm by " + time + ", you'll be refunded in full.", Locale: EN}
 	}
-	return "賣家要在 " + time + " 前確認收貨，逾時將全額退款。"
+	return Message{Text: "賣家要在 " + time + " 前確認收貨，逾時將全額退款。", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestConfirmDeadlinePassed() string {
+func (t Text) OrderingReturnRequestConfirmDeadlinePassed() Message {
 	if t.Locale() == EN {
-		return "The deadline passed. The buyer was refunded in full."
+		return Message{Text: "The deadline passed. The buyer was refunded in full.", Locale: EN}
 	}
-	return "超過確認期限，系統已全額退款。"
+	return Message{Text: "超過確認期限，系統已全額退款。", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestConfirmReceiptAction() string {
+func (t Text) OrderingReturnRequestConfirmReceiptAction() Message {
 	if t.Locale() == EN {
-		return "Confirm receipt"
+		return Message{Text: "Confirm receipt", Locale: EN}
 	}
-	return "確認收到"
+	return Message{Text: "確認收到", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestConfirmSubmitAction() string {
+func (t Text) OrderingReturnRequestConfirmSubmitAction() Message {
 	if t.Locale() == EN {
-		return "Confirm and refund"
+		return Message{Text: "Confirm and refund", Locale: EN}
 	}
-	return "確認並退款"
+	return Message{Text: "確認並退款", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestConfirmWarning(amount string) string {
+func (t Text) OrderingReturnRequestConfirmWarning(amount string) Message {
 	if t.Locale() == EN {
-		return amount + " will be refunded. This can't be undone."
+		return Message{Text: amount + " will be refunded. This can't be undone.", Locale: EN}
 	}
-	return "將退款 " + amount + " 給買家，無法復原。"
+	return Message{Text: "將退款 " + amount + " 給買家，無法復原。", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestExtendAction() string {
+func (t Text) OrderingReturnRequestExtendAction() Message {
 	if t.Locale() == EN {
-		return "Not received yet"
+		return Message{Text: "Not received yet", Locale: EN}
 	}
-	return "還沒收到"
+	return Message{Text: "還沒收到", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestLapsedNotice() string {
+func (t Text) OrderingReturnRequestLapsedNotice() Message {
 	if t.Locale() == EN {
-		return "The return deadline passed and the request was closed."
+		return Message{Text: "The return deadline passed and the request was closed.", Locale: EN}
 	}
-	return "超過寄回期限，申請已取消。"
+	return Message{Text: "超過寄回期限，申請已取消。", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestRefundWithoutReturnAction() string {
+func (t Text) OrderingReturnRequestRefundWithoutReturnAction() Message {
 	if t.Locale() == EN {
-		return "Refund without return"
+		return Message{Text: "Refund without return", Locale: EN}
 	}
-	return "免寄回直接退款"
+	return Message{Text: "免寄回直接退款", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestRejectAction() string {
+func (t Text) OrderingReturnRequestRejectAction() Message {
 	if t.Locale() == EN {
-		return "Decline"
+		return Message{Text: "Decline", Locale: EN}
 	}
-	return "拒絕"
+	return Message{Text: "拒絕", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestRequestNote() string {
+func (t Text) OrderingReturnRequestRequestNote() Message {
 	if t.Locale() == EN {
-		return "The whole order is returned."
+		return Message{Text: "The whole order is returned.", Locale: EN}
 	}
-	return "整筆訂單退貨。"
+	return Message{Text: "整筆訂單退貨。", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestSellerConfirmDeadline(time string) string {
+func (t Text) OrderingReturnRequestSellerConfirmDeadline(time string) Message {
 	if t.Locale() == EN {
-		return "Confirm by " + time + ", or the buyer is refunded in full"
+		return Message{Text: "Confirm by " + time + ", or the buyer is refunded in full", Locale: EN}
 	}
-	return "請在 " + time + " 前確認，逾時全額退款"
+	return Message{Text: "請在 " + time + " 前確認，逾時全額退款", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestSellerTitle(time string) string {
+func (t Text) OrderingReturnRequestSellerTitle(time string) Message {
 	if t.Locale() == EN {
-		return "Return request (reply by " + time + ")"
+		return Message{Text: "Return request (reply by " + time + ")", Locale: EN}
 	}
-	return "退貨申請（請在 " + time + " 前回覆）"
+	return Message{Text: "退貨申請（請在 " + time + " 前回覆）", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestShipBackAction() string {
+func (t Text) OrderingReturnRequestShipBackAction() Message {
 	if t.Locale() == EN {
-		return "I have shipped it"
+		return Message{Text: "I have shipped it", Locale: EN}
 	}
-	return "我已寄出"
+	return Message{Text: "我已寄出", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestShipByBanner(time string, days int) string {
+func (t Text) OrderingReturnRequestShipByBanner(time string, days int) Message {
 	if t.Locale() == EN {
-		return "Ship it back by " + time + " (" + func() string {
+		return Message{Text: "Ship it back by " + time + " (" + func() string {
 			switch PluralCategory(EN, days) {
 			case "one":
 				return strconv.Itoa(days) + " day"
 			default:
 				return strconv.Itoa(days) + " days"
 			}
-		}() + " left)"
+		}() + " left)", Locale: EN}
 	}
-	return "請在 " + time + " 前寄出（剩 " + strconv.Itoa(days) + " 天）"
+	return Message{Text: "請在 " + time + " 前寄出（剩 " + strconv.Itoa(days) + " 天）", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestShippedBackTitle(carrier string, trackingNo string, time string) string {
+func (t Text) OrderingReturnRequestShippedBackTitle(carrier string, trackingNo string, time string) Message {
 	if t.Locale() == EN {
-		return "The buyer shipped it: " + carrier + " " + trackingNo + " (" + time + ")"
+		return Message{Text: "The buyer shipped it: " + carrier + " " + trackingNo + " (" + time + ")", Locale: EN}
 	}
-	return "買家已寄出：" + carrier + " " + trackingNo + "（" + time + "）"
+	return Message{Text: "買家已寄出：" + carrier + " " + trackingNo + "（" + time + "）", Locale: ZhTW}
 }
 
-func (t Text) OrderingReturnRequestStatus(v string) (string, bool) {
+func (t Text) OrderingReturnRequestStatus(v string) (Message, bool) {
 	if t.staff {
 		switch v {
 		case "REQUESTED":
-			return "等待賣家回覆", true
+			return Message{Text: "等待賣家回覆", Locale: ZhTW}, true
 		case "APPROVED":
-			return "等待買家寄回", true
+			return Message{Text: "等待買家寄回", Locale: ZhTW}, true
 		case "SHIPPED_BACK":
-			return "寄回中", true
+			return Message{Text: "寄回中", Locale: ZhTW}, true
 		case "RECEIVED":
-			return "已核准退款", true
+			return Message{Text: "已核准退款", Locale: ZhTW}, true
 		case "REJECTED":
-			return "賣家已拒絕", true
+			return Message{Text: "賣家已拒絕", Locale: ZhTW}, true
 		case "WITHDRAWN":
-			return "買家已撤回", true
+			return Message{Text: "買家已撤回", Locale: ZhTW}, true
 		case "LAPSED":
-			return "買家逾期未寄回", true
+			return Message{Text: "買家逾期未寄回", Locale: ZhTW}, true
 		}
-		return "", false
+		return Message{}, false
 	}
 	if t.Locale() == EN {
 		switch v {
 		case "REQUESTED":
-			return "Waiting for the seller", true
+			return Message{Text: "Waiting for the seller", Locale: EN}, true
 		case "APPROVED":
-			return "Send the item back", true
+			return Message{Text: "Send the item back", Locale: EN}, true
 		case "SHIPPED_BACK":
-			return "Return in transit", true
+			return Message{Text: "Return in transit", Locale: EN}, true
 		case "RECEIVED":
-			return "Refunded", true
+			return Message{Text: "Refunded", Locale: EN}, true
 		case "REJECTED":
-			return "Declined by the seller", true
+			return Message{Text: "Declined by the seller", Locale: EN}, true
 		case "WITHDRAWN":
-			return "Withdrawn", true
+			return Message{Text: "Withdrawn", Locale: EN}, true
 		case "LAPSED":
-			return "Not returned in time", true
+			return Message{Text: "Not returned in time", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "REQUESTED":
-		return "等待賣家回覆", true
+		return Message{Text: "等待賣家回覆", Locale: ZhTW}, true
 	case "APPROVED":
-		return "請寄回商品", true
+		return Message{Text: "請寄回商品", Locale: ZhTW}, true
 	case "SHIPPED_BACK":
-		return "寄回中", true
+		return Message{Text: "寄回中", Locale: ZhTW}, true
 	case "RECEIVED":
-		return "已退款", true
+		return Message{Text: "已退款", Locale: ZhTW}, true
 	case "REJECTED":
-		return "賣家已拒絕", true
+		return Message{Text: "賣家已拒絕", Locale: ZhTW}, true
 	case "WITHDRAWN":
-		return "已撤回", true
+		return Message{Text: "已撤回", Locale: ZhTW}, true
 	case "LAPSED":
-		return "逾期未寄回", true
+		return Message{Text: "逾期未寄回", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingReturnRequestStatusSellerLabel(v string) (string, bool) {
+func (t Text) OrderingReturnRequestStatusSellerLabel(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "REQUESTED":
-			return "Needs your reply", true
+			return Message{Text: "Needs your reply", Locale: EN}, true
 		case "APPROVED":
-			return "Waiting for return", true
+			return Message{Text: "Waiting for return", Locale: EN}, true
 		case "SHIPPED_BACK":
-			return "In transit, confirm receipt", true
+			return Message{Text: "In transit, confirm receipt", Locale: EN}, true
 		case "RECEIVED":
-			return "Refunded", true
+			return Message{Text: "Refunded", Locale: EN}, true
 		case "REJECTED":
-			return "Declined", true
+			return Message{Text: "Declined", Locale: EN}, true
 		case "WITHDRAWN":
-			return "Withdrawn", true
+			return Message{Text: "Withdrawn", Locale: EN}, true
 		case "LAPSED":
-			return "Not returned in time", true
+			return Message{Text: "Not returned in time", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "REQUESTED":
-		return "等待你回覆", true
+		return Message{Text: "等待你回覆", Locale: ZhTW}, true
 	case "APPROVED":
-		return "等待買家寄回", true
+		return Message{Text: "等待買家寄回", Locale: ZhTW}, true
 	case "SHIPPED_BACK":
-		return "寄回中，待你確認", true
+		return Message{Text: "寄回中，待你確認", Locale: ZhTW}, true
 	case "RECEIVED":
-		return "已退款", true
+		return Message{Text: "已退款", Locale: ZhTW}, true
 	case "REJECTED":
-		return "已拒絕", true
+		return Message{Text: "已拒絕", Locale: ZhTW}, true
 	case "WITHDRAWN":
-		return "買家已撤回", true
+		return Message{Text: "買家已撤回", Locale: ZhTW}, true
 	case "LAPSED":
-		return "買家逾期未寄回", true
+		return Message{Text: "買家逾期未寄回", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingReturnShippingPayer(v string) (string, bool) {
+func (t Text) OrderingReturnShippingPayer(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "BUYER":
-			return "Paid by the buyer", true
+			return Message{Text: "Paid by the buyer", Locale: EN}, true
 		case "SELLER":
-			return "Paid by the seller", true
+			return Message{Text: "Paid by the seller", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "BUYER":
-		return "買家負擔", true
+		return Message{Text: "買家負擔", Locale: ZhTW}, true
 	case "SELLER":
-		return "賣家負擔", true
+		return Message{Text: "賣家負擔", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingReturnShippingPayerSellerLabel(v string) (string, bool) {
+func (t Text) OrderingReturnShippingPayerSellerLabel(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "BUYER":
-			return "Buyer pays", true
+			return Message{Text: "Buyer pays", Locale: EN}, true
 		case "SELLER":
-			return "I pay", true
+			return Message{Text: "I pay", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "BUYER":
-		return "買家負擔", true
+		return Message{Text: "買家負擔", Locale: ZhTW}, true
 	case "SELLER":
-		return "我負擔", true
+		return Message{Text: "我負擔", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) OrderingSellerOrderCancelAction() string {
+func (t Text) OrderingSellerOrderCancelAction() Message {
 	if t.Locale() == EN {
-		return "Cancel order"
+		return Message{Text: "Cancel order", Locale: EN}
 	}
-	return "取消訂單"
+	return Message{Text: "取消訂單", Locale: ZhTW}
 }
 
-func (t Text) OrderingSellerOrderCancelRefundNote() string {
+func (t Text) OrderingSellerOrderCancelRefundNote() Message {
 	if t.Locale() == EN {
-		return "The buyer gets a full refund."
+		return Message{Text: "The buyer gets a full refund.", Locale: EN}
 	}
-	return "會全額退款給買家。"
+	return Message{Text: "會全額退款給買家。", Locale: ZhTW}
 }
 
-func (t Text) OrderingSellerOrderCarrierNameLabel() string {
+func (t Text) OrderingSellerOrderCarrierNameLabel() Message {
 	if t.Locale() == EN {
-		return "Carrier name"
+		return Message{Text: "Carrier name", Locale: EN}
 	}
-	return "承運商名稱"
+	return Message{Text: "承運商名稱", Locale: ZhTW}
 }
 
-func (t Text) OrderingSellerOrderOpenShipFormAction() string {
+func (t Text) OrderingSellerOrderOpenShipFormAction() Message {
 	if t.Locale() == EN {
-		return "Add shipping details"
+		return Message{Text: "Add shipping details", Locale: EN}
 	}
-	return "填寫出貨資訊"
+	return Message{Text: "填寫出貨資訊", Locale: ZhTW}
 }
 
-func (t Text) OrderingSellerOrderShipAction() string {
+func (t Text) OrderingSellerOrderShipAction() Message {
 	if t.Locale() == EN {
-		return "Ship"
+		return Message{Text: "Ship", Locale: EN}
 	}
-	return "出貨"
+	return Message{Text: "出貨", Locale: ZhTW}
 }
 
-func (t Text) OrderingSellerOrderShipByBanner(time string) string {
+func (t Text) OrderingSellerOrderShipByBanner(time string) Message {
 	if t.Locale() == EN {
-		return "Ship by " + time
+		return Message{Text: "Ship by " + time, Locale: EN}
 	}
-	return "請在 " + time + " 前出貨"
+	return Message{Text: "請在 " + time + " 前出貨", Locale: ZhTW}
 }
 
-func (t Text) OrderingSellerOrderShippingTitle() string {
+func (t Text) OrderingSellerOrderShippingTitle() Message {
 	if t.Locale() == EN {
-		return "Shipment"
+		return Message{Text: "Shipment", Locale: EN}
 	}
-	return "出貨"
+	return Message{Text: "出貨", Locale: ZhTW}
 }
 
-func (t Text) OrderingSellerRefundAction() string {
+func (t Text) OrderingSellerRefundAction() Message {
 	if t.Locale() == EN {
-		return "Refund buyer"
+		return Message{Text: "Refund buyer", Locale: EN}
 	}
-	return "退款給買家"
+	return Message{Text: "退款給買家", Locale: ZhTW}
 }
 
-func (t Text) OrderingSellerRefundConfirmAction() string {
+func (t Text) OrderingSellerRefundConfirmAction() Message {
 	if t.Locale() == EN {
-		return "Refund"
+		return Message{Text: "Refund", Locale: EN}
 	}
-	return "確認退款"
+	return Message{Text: "確認退款", Locale: ZhTW}
 }
 
-func (t Text) OrderingSellerRefundNote() string {
+func (t Text) OrderingSellerRefundNote() Message {
 	if t.Locale() == EN {
-		return "The buyer keeps the item. This can't be undone."
+		return Message{Text: "The buyer keeps the item. This can't be undone.", Locale: EN}
 	}
-	return "買家不需要寄回商品。退款後無法復原。"
+	return Message{Text: "買家不需要寄回商品。退款後無法復原。", Locale: ZhTW}
 }
 
-func (t Text) PaymentEarningsHoldReason(v string) (string, bool) {
+func (t Text) PaymentEarningsHoldReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PAYOUT_ACCOUNT_INACTIVE":
-			return "Your payout account isn't active yet. We'll transfer this once it's active.", true
+			return Message{Text: "Your payout account isn't active yet. We'll transfer this once it's active.", Locale: EN}, true
 		case "PROCESSING":
-			return "Processing. No action needed on your side.", true
+			return Message{Text: "Processing. No action needed on your side.", Locale: EN}, true
 		case "ORDER_NOT_COMPLETED":
-			return "Paid out after the order completes", true
+			return Message{Text: "Paid out after the order completes", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "PAYOUT_ACCOUNT_INACTIVE":
-		return "收款帳戶尚未開通，開通後會自動轉入。", true
+		return Message{Text: "收款帳戶尚未開通，開通後會自動轉入。", Locale: ZhTW}, true
 	case "PROCESSING":
-		return "處理中，你不需要做任何事。", true
+		return Message{Text: "處理中，你不需要做任何事。", Locale: ZhTW}, true
 	case "ORDER_NOT_COMPLETED":
-		return "訂單完成後撥款", true
+		return Message{Text: "訂單完成後撥款", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) PaymentPaymentAccountStatus(v string) (string, bool) {
+func (t Text) PaymentPaymentAccountStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "NOT_CREATED":
-			return "Preparing", true
+			return Message{Text: "Preparing", Locale: EN}, true
 		case "UNDER_REVIEW":
-			return "Under review", true
+			return Message{Text: "Under review", Locale: EN}, true
 		case "ACTION_REQUIRED":
-			return "Setup needed", true
+			return Message{Text: "Setup needed", Locale: EN}, true
 		case "ENABLED":
-			return "Active", true
+			return Message{Text: "Active", Locale: EN}, true
 		case "DISABLED":
-			return "Unavailable", true
+			return Message{Text: "Unavailable", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "NOT_CREATED":
-		return "準備中", true
+		return Message{Text: "準備中", Locale: ZhTW}, true
 	case "UNDER_REVIEW":
-		return "審核中", true
+		return Message{Text: "審核中", Locale: ZhTW}, true
 	case "ACTION_REQUIRED":
-		return "待設定", true
+		return Message{Text: "待設定", Locale: ZhTW}, true
 	case "ENABLED":
-		return "已啟用", true
+		return Message{Text: "已啟用", Locale: ZhTW}, true
 	case "DISABLED":
-		return "無法啟用", true
+		return Message{Text: "無法啟用", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) PaymentPaymentAnomalyKind(v string) (string, bool) {
+func (t Text) PaymentPaymentAnomalyKind(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PAYMENT":
-			return "Payment", true
+			return Message{Text: "Payment", Locale: EN}, true
 		case "REFUND":
-			return "Refund", true
+			return Message{Text: "Refund", Locale: EN}, true
 		case "MOVEMENT":
-			return "Transfer or reversal", true
+			return Message{Text: "Transfer or reversal", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "PAYMENT":
-		return "付款", true
+		return Message{Text: "付款", Locale: ZhTW}, true
 	case "REFUND":
-		return "退款", true
+		return Message{Text: "退款", Locale: ZhTW}, true
 	case "MOVEMENT":
-		return "轉帳或收回", true
+		return Message{Text: "轉帳或收回", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) PaymentPaymentAnomalyOutcome(v string) (string, bool) {
+func (t Text) PaymentPaymentAnomalyOutcome(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "SUCCEEDED":
-			return "Provider executed it", true
+			return Message{Text: "Provider executed it", Locale: EN}, true
 		case "FAILED":
-			return "Provider did not execute it", true
+			return Message{Text: "Provider did not execute it", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "SUCCEEDED":
-		return "金流商已執行", true
+		return Message{Text: "金流商已執行", Locale: ZhTW}, true
 	case "FAILED":
-		return "金流商沒有執行", true
+		return Message{Text: "金流商沒有執行", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) PaymentPaymentAnomalyResolutionReason(v string) (string, bool) {
+func (t Text) PaymentPaymentAnomalyResolutionReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PROVIDER_EXECUTED_NOT_RECORDED":
-			return "Provider executed it, not recorded locally", true
+			return Message{Text: "Provider executed it, not recorded locally", Locale: EN}, true
 		case "PROVIDER_NOT_EXECUTED":
-			return "Provider did not execute the call", true
+			return Message{Text: "Provider did not execute the call", Locale: EN}, true
 		case "DUPLICATE":
-			return "Duplicate", true
+			return Message{Text: "Duplicate", Locale: EN}, true
 		case "OTHER":
-			return "Other", true
+			return Message{Text: "Other", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "PROVIDER_EXECUTED_NOT_RECORDED":
-		return "金流商已執行、本地沒記到", true
+		return Message{Text: "金流商已執行、本地沒記到", Locale: ZhTW}, true
 	case "PROVIDER_NOT_EXECUTED":
-		return "金流商沒有執行", true
+		return Message{Text: "金流商沒有執行", Locale: ZhTW}, true
 	case "DUPLICATE":
-		return "重複", true
+		return Message{Text: "重複", Locale: ZhTW}, true
 	case "OTHER":
-		return "其他", true
+		return Message{Text: "其他", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) PaymentPaymentDisputeStatus(v string) (string, bool) {
+func (t Text) PaymentPaymentDisputeStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "OPEN":
-			return "In progress", true
+			return Message{Text: "In progress", Locale: EN}, true
 		case "WON":
-			return "Seller won", true
+			return Message{Text: "Seller won", Locale: EN}, true
 		case "LOST":
-			return "Buyer won", true
+			return Message{Text: "Buyer won", Locale: EN}, true
 		case "CLOSED":
-			return "Closed", true
+			return Message{Text: "Closed", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "OPEN":
-		return "處理中", true
+		return Message{Text: "處理中", Locale: ZhTW}, true
 	case "WON":
-		return "賣家勝訴", true
+		return Message{Text: "賣家勝訴", Locale: ZhTW}, true
 	case "LOST":
-		return "買家勝訴", true
+		return Message{Text: "買家勝訴", Locale: ZhTW}, true
 	case "CLOSED":
-		return "已結束", true
+		return Message{Text: "已結束", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) PaymentPaymentMovementKind(v string) (string, bool) {
+func (t Text) PaymentPaymentMovementKind(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "TRANSFER":
-			return "Transfer", true
+			return Message{Text: "Transfer", Locale: EN}, true
 		case "REVERSAL":
-			return "Reversal", true
+			return Message{Text: "Reversal", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "TRANSFER":
-		return "轉帳", true
+		return Message{Text: "轉帳", Locale: ZhTW}, true
 	case "REVERSAL":
-		return "收回", true
+		return Message{Text: "收回", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) PaymentPaymentMovementStatus(v string) (string, bool) {
+func (t Text) PaymentPaymentMovementStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "CALLING":
-			return "Sending", true
+			return Message{Text: "Sending", Locale: EN}, true
 		case "SUCCEEDED":
-			return "Succeeded", true
+			return Message{Text: "Succeeded", Locale: EN}, true
 		case "FAILED":
-			return "Failed", true
+			return Message{Text: "Failed", Locale: EN}, true
 		case "ANOMALY":
-			return "Needs review", true
+			return Message{Text: "Needs review", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "CALLING":
-		return "送出中", true
+		return Message{Text: "送出中", Locale: ZhTW}, true
 	case "SUCCEEDED":
-		return "成功", true
+		return Message{Text: "成功", Locale: ZhTW}, true
 	case "FAILED":
-		return "失敗", true
+		return Message{Text: "失敗", Locale: ZhTW}, true
 	case "ANOMALY":
-		return "待人工處理", true
+		return Message{Text: "待人工處理", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) PaymentPaymentRefundStatus(v string) (string, bool) {
+func (t Text) PaymentPaymentRefundStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PENDING":
-			return "Pending", true
+			return Message{Text: "Pending", Locale: EN}, true
 		case "REFUNDING":
-			return "Refunding", true
+			return Message{Text: "Refunding", Locale: EN}, true
 		case "SUCCEEDED":
-			return "Refunded", true
+			return Message{Text: "Refunded", Locale: EN}, true
 		case "NEEDS_ACTION":
-			return "Refund failed, action needed", true
+			return Message{Text: "Refund failed, action needed", Locale: EN}, true
 		case "ANOMALY":
-			return "Needs review", true
+			return Message{Text: "Needs review", Locale: EN}, true
 		case "REFUNDED_EXTERNALLY":
-			return "Refunded outside the provider", true
+			return Message{Text: "Refunded outside the provider", Locale: EN}, true
 		case "RECOVERED_BY_DISPUTE":
-			return "Recovered through dispute", true
+			return Message{Text: "Recovered through dispute", Locale: EN}, true
 		case "WAIVED":
-			return "Waived", true
+			return Message{Text: "Waived", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "PENDING":
-		return "待送出", true
+		return Message{Text: "待送出", Locale: ZhTW}, true
 	case "REFUNDING":
-		return "退款中", true
+		return Message{Text: "退款中", Locale: ZhTW}, true
 	case "SUCCEEDED":
-		return "已退款", true
+		return Message{Text: "已退款", Locale: ZhTW}, true
 	case "NEEDS_ACTION":
-		return "退款失敗，待處理", true
+		return Message{Text: "退款失敗，待處理", Locale: ZhTW}, true
 	case "ANOMALY":
-		return "待人工處理", true
+		return Message{Text: "待人工處理", Locale: ZhTW}, true
 	case "REFUNDED_EXTERNALLY":
-		return "已用其他方式退款", true
+		return Message{Text: "已用其他方式退款", Locale: ZhTW}, true
 	case "RECOVERED_BY_DISPUTE":
-		return "買家已由爭議取回", true
+		return Message{Text: "買家已由爭議取回", Locale: ZhTW}, true
 	case "WAIVED":
-		return "確定不退", true
+		return Message{Text: "確定不退", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) PaymentPaymentStatus(v string) (string, bool) {
+func (t Text) PaymentPaymentStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "CREATING":
-			return "Setting up", true
+			return Message{Text: "Setting up", Locale: EN}, true
 		case "AWAITING_PAYMENT":
-			return "Awaiting payment", true
+			return Message{Text: "Awaiting payment", Locale: EN}, true
 		case "PROCESSING":
-			return "Processing", true
+			return Message{Text: "Processing", Locale: EN}, true
 		case "SUCCEEDED":
-			return "Paid", true
+			return Message{Text: "Paid", Locale: EN}, true
 		case "CANCELED":
-			return "Canceled", true
+			return Message{Text: "Canceled", Locale: EN}, true
 		case "CREATE_FAILED":
-			return "Could not start", true
+			return Message{Text: "Could not start", Locale: EN}, true
 		case "ANOMALY":
-			return "Needs review", true
+			return Message{Text: "Needs review", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "CREATING":
-		return "建立中", true
+		return Message{Text: "建立中", Locale: ZhTW}, true
 	case "AWAITING_PAYMENT":
-		return "待付款", true
+		return Message{Text: "待付款", Locale: ZhTW}, true
 	case "PROCESSING":
-		return "處理中", true
+		return Message{Text: "處理中", Locale: ZhTW}, true
 	case "SUCCEEDED":
-		return "已付款", true
+		return Message{Text: "已付款", Locale: ZhTW}, true
 	case "CANCELED":
-		return "已取消", true
+		return Message{Text: "已取消", Locale: ZhTW}, true
 	case "CREATE_FAILED":
-		return "建立失敗", true
+		return Message{Text: "建立失敗", Locale: ZhTW}, true
 	case "ANOMALY":
-		return "待人工處理", true
+		return Message{Text: "待人工處理", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) PaymentRequirementCollection(v string) (string, bool) {
+func (t Text) PaymentRequirementCollection(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PROVIDER":
-			return "Provider-hosted", true
+			return Message{Text: "Provider-hosted", Locale: EN}, true
 		case "PLATFORM":
-			return "Embedded on platform", true
+			return Message{Text: "Embedded on platform", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "PROVIDER":
-		return "金流商收件（託管頁面）", true
+		return Message{Text: "金流商收件（託管頁面）", Locale: ZhTW}, true
 	case "PLATFORM":
-		return "平台收件（內嵌元件）", true
+		return Message{Text: "平台收件（內嵌元件）", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) PaymentSettlementBlockedReason(v string) (string, bool) {
+func (t Text) PaymentSettlementBlockedReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "FACTS_PENDING":
-			return "Waiting for provider data", true
+			return Message{Text: "Waiting for provider data", Locale: EN}, true
 		case "ACCOUNT_INACTIVE":
-			return "Payout account not active", true
+			return Message{Text: "Payout account not active", Locale: EN}, true
 		case "PROVIDER_REFUSED":
-			return "Refused by provider", true
+			return Message{Text: "Refused by provider", Locale: EN}, true
 		case "PLATFORM_BALANCE":
-			return "Platform balance too low (retrying)", true
+			return Message{Text: "Platform balance too low (retrying)", Locale: EN}, true
 		case "PROVIDER_THROTTLED":
-			return "Rate limited by provider (retrying)", true
+			return Message{Text: "Rate limited by provider (retrying)", Locale: EN}, true
 		case "RECONCILE_ERROR":
-			return "System processing failed", true
+			return Message{Text: "System processing failed", Locale: EN}, true
 		case "SOURCE_CAPACITY":
-			return "Source capacity exhausted", true
+			return Message{Text: "Source capacity exhausted", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "FACTS_PENDING":
-		return "等待金流商資料", true
+		return Message{Text: "等待金流商資料", Locale: ZhTW}, true
 	case "ACCOUNT_INACTIVE":
-		return "收款帳戶未開通", true
+		return Message{Text: "收款帳戶未開通", Locale: ZhTW}, true
 	case "PROVIDER_REFUSED":
-		return "金流商拒絕", true
+		return Message{Text: "金流商拒絕", Locale: ZhTW}, true
 	case "PLATFORM_BALANCE":
-		return "平台餘額不足（自動重試中）", true
+		return Message{Text: "平台餘額不足（自動重試中）", Locale: ZhTW}, true
 	case "PROVIDER_THROTTLED":
-		return "金流商限流（自動重試中）", true
+		return Message{Text: "金流商限流（自動重試中）", Locale: ZhTW}, true
 	case "RECONCILE_ERROR":
-		return "系統處理失敗", true
+		return Message{Text: "系統處理失敗", Locale: ZhTW}, true
 	case "SOURCE_CAPACITY":
-		return "來源額度不足", true
+		return Message{Text: "來源額度不足", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) ProcurementCancelDisposition(v string) (string, bool) {
+func (t Text) ProcurementCancelDisposition(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "REQUESTED":
-			return "Stop requested. Wrapping up this round.", true
+			return Message{Text: "Stop requested. Wrapping up this round.", Locale: EN}, true
 		case "ALREADY_CANCELLED":
-			return "This round was already stopped, so nothing was sent again.", true
+			return Message{Text: "This round was already stopped, so nothing was sent again.", Locale: EN}, true
 		case "ALREADY_TERMINAL":
-			return "This round had already finished. Its completed result is still valid and was not voided by this stop.", true
+			return Message{Text: "This round had already finished. Its completed result is still valid and was not voided by this stop.", Locale: EN}, true
 		case "TOO_LATE":
-			return "This round already finished and was sent, so it was too late to stop. Its completed result is still valid.", true
+			return Message{Text: "This round already finished and was sent, so it was too late to stop. Its completed result is still valid.", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "REQUESTED":
-		return "已送出停止，正在收尾這一輪。", true
+		return Message{Text: "已送出停止，正在收尾這一輪。", Locale: ZhTW}, true
 	case "ALREADY_CANCELLED":
-		return "這一輪先前已經停止，這次沒有重複送出。", true
+		return Message{Text: "這一輪先前已經停止，這次沒有重複送出。", Locale: ZhTW}, true
 	case "ALREADY_TERMINAL":
-		return "這一輪已經跑完了，已完成的結果仍然有效，沒有被這次停止作廢。", true
+		return Message{Text: "這一輪已經跑完了，已完成的結果仍然有效，沒有被這次停止作廢。", Locale: ZhTW}, true
 	case "TOO_LATE":
-		return "這一輪已經完成並送出，來不及停止；已完成的結果仍然有效。", true
+		return Message{Text: "這一輪已經完成並送出，來不及停止；已完成的結果仍然有效。", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) ProcurementQuoteAcceptability(v string) (string, bool) {
+func (t Text) ProcurementQuoteAcceptability(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "ACCEPTABLE":
-			return "Can be accepted", true
+			return Message{Text: "Can be accepted", Locale: EN}, true
 		case "EXPIRED":
-			return "Past its validity period", true
+			return Message{Text: "Past its validity period", Locale: EN}, true
 		case "WITHDRAWN":
-			return "Withdrawn by the seller", true
+			return Message{Text: "Withdrawn by the seller", Locale: EN}, true
 		case "SUPERSEDED":
-			return "Replaced by a newer version", true
+			return Message{Text: "Replaced by a newer version", Locale: EN}, true
 		case "INELIGIBLE":
-			return "Not eligible to be accepted", true
+			return Message{Text: "Not eligible to be accepted", Locale: EN}, true
 		case "REQUEST_CHANGED":
-			return "Request changed", true
+			return Message{Text: "Request changed", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "ACCEPTABLE":
-		return "可接受", true
+		return Message{Text: "可接受", Locale: ZhTW}, true
 	case "EXPIRED":
-		return "已逾有效期", true
+		return Message{Text: "已逾有效期", Locale: ZhTW}, true
 	case "WITHDRAWN":
-		return "賣家已撤回", true
+		return Message{Text: "賣家已撤回", Locale: ZhTW}, true
 	case "SUPERSEDED":
-		return "已被新版本取代", true
+		return Message{Text: "已被新版本取代", Locale: ZhTW}, true
 	case "INELIGIBLE":
-		return "不符合接受資格", true
+		return Message{Text: "不符合接受資格", Locale: ZhTW}, true
 	case "REQUEST_CHANGED":
-		return "需求已變更", true
+		return Message{Text: "需求已變更", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) ProcurementRejectionReason(v string) (string, bool) {
+func (t Text) ProcurementRejectionReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "EMPTY":
-			return "The content is empty", true
+			return Message{Text: "The content is empty", Locale: EN}, true
 		case "TRUNCATED":
-			return "Over the length limit, shortened", true
+			return Message{Text: "Over the length limit, shortened", Locale: EN}, true
 		case "QUANTITY_RANGE":
-			return "The quantity is out of range", true
+			return Message{Text: "The quantity is out of range", Locale: EN}, true
 		case "BUDGET_RANGE":
-			return "The budget per unit is out of range", true
+			return Message{Text: "The budget per unit is out of range", Locale: EN}, true
 		case "UNIT_NOT_ALLOWED":
-			return "This unit is not supported", true
+			return Message{Text: "This unit is not supported", Locale: EN}, true
 		case "DATE_FORMAT":
-			return "The date format is not valid", true
+			return Message{Text: "The date format is not valid", Locale: EN}, true
 		case "DATE_MISSING_YEAR":
-			return "The date is missing the year", true
+			return Message{Text: "The date is missing the year", Locale: EN}, true
 		case "DATE_PAST":
-			return "The date has already passed", true
+			return Message{Text: "The date has already passed", Locale: EN}, true
 		case "DATE_TOO_FAR":
-			return "The date is too far ahead", true
+			return Message{Text: "The date is too far ahead", Locale: EN}, true
 		case "RESOLUTION_NO_ITEM":
-			return "The item is missing or was rejected, so no item category can be set", true
+			return Message{Text: "The item is missing or was rejected, so no item category can be set", Locale: EN}, true
 		case "RESOLUTION_NO_LABEL":
-			return "The item category has no name", true
+			return Message{Text: "The item category has no name", Locale: EN}, true
 		case "RESOLUTION_UNKNOWN_KIND":
-			return "The way the item category was decided is unknown", true
+			return Message{Text: "The way the item category was decided is unknown", Locale: EN}, true
 		case "QUANTITY_NOT_INTEGER":
-			return "The quantity must be a whole number", true
+			return Message{Text: "The quantity must be a whole number", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "EMPTY":
-		return "內容是空的", true
+		return Message{Text: "內容是空的", Locale: ZhTW}, true
 	case "TRUNCATED":
-		return "超過長度上限，已截斷", true
+		return Message{Text: "超過長度上限，已截斷", Locale: ZhTW}, true
 	case "QUANTITY_RANGE":
-		return "數量不在可接受的範圍內", true
+		return Message{Text: "數量不在可接受的範圍內", Locale: ZhTW}, true
 	case "BUDGET_RANGE":
-		return "單價預算不在可接受的範圍內", true
+		return Message{Text: "單價預算不在可接受的範圍內", Locale: ZhTW}, true
 	case "UNIT_NOT_ALLOWED":
-		return "這個單位不支援", true
+		return Message{Text: "這個單位不支援", Locale: ZhTW}, true
 	case "DATE_FORMAT":
-		return "日期格式不正確", true
+		return Message{Text: "日期格式不正確", Locale: ZhTW}, true
 	case "DATE_MISSING_YEAR":
-		return "日期缺少西元年份", true
+		return Message{Text: "日期缺少西元年份", Locale: ZhTW}, true
 	case "DATE_PAST":
-		return "日期已經過了", true
+		return Message{Text: "日期已經過了", Locale: ZhTW}, true
 	case "DATE_TOO_FAR":
-		return "日期太久以後", true
+		return Message{Text: "日期太久以後", Locale: ZhTW}, true
 	case "RESOLUTION_NO_ITEM":
-		return "品項未確定，無法指定品項分類", true
+		return Message{Text: "品項未確定，無法指定品項分類", Locale: ZhTW}, true
 	case "RESOLUTION_NO_LABEL":
-		return "品項分類沒有名稱", true
+		return Message{Text: "品項分類沒有名稱", Locale: ZhTW}, true
 	case "RESOLUTION_UNKNOWN_KIND":
-		return "品項分類的判定方式不明", true
+		return Message{Text: "品項分類的判定方式不明", Locale: ZhTW}, true
 	case "QUANTITY_NOT_INTEGER":
-		return "數量要填整數", true
+		return Message{Text: "數量要填整數", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) ProcurementRunFailureReason(v string) (string, bool) {
+func (t Text) ProcurementRunFailureReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "WORKER_LOST":
-			return "This round was interrupted. Please send it again.", true
+			return Message{Text: "This round was interrupted. Please send it again.", Locale: EN}, true
 		case "SEARCH_FAILED":
-			return "The candidate search failed. Please search again.", true
+			return Message{Text: "The candidate search failed. Please search again.", Locale: EN}, true
 		case "TURN_PIPELINE_ERROR":
-			return "Something went wrong while processing this round. Please send it again.", true
+			return Message{Text: "Something went wrong while processing this round. Please send it again.", Locale: EN}, true
 		case "MODEL_UNAVAILABLE":
-			return "Hawkr Agent can't reply right now. Please send it again later.", true
+			return Message{Text: "Hawkr Agent can't reply right now. Please send it again later.", Locale: EN}, true
 		case "ITEM_CATEGORY_UNAVAILABLE":
-			return "The item category has changed. Please choose the item again.", true
+			return Message{Text: "The item category has changed. Please choose the item again.", Locale: EN}, true
 		case "ANSWER_REJECTED":
-			return "This answer could not be used. Please answer again.", true
+			return Message{Text: "This answer could not be used. Please answer again.", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "WORKER_LOST":
-		return "這一輪處理中斷了，請重新送出。", true
+		return Message{Text: "這一輪處理中斷了，請重新送出。", Locale: ZhTW}, true
 	case "SEARCH_FAILED":
-		return "候選搜尋失敗，請重新搜尋。", true
+		return Message{Text: "候選搜尋失敗，請重新搜尋。", Locale: ZhTW}, true
 	case "TURN_PIPELINE_ERROR":
-		return "這一輪處理時發生錯誤，請重新送出。", true
+		return Message{Text: "這一輪處理時發生錯誤，請重新送出。", Locale: ZhTW}, true
 	case "MODEL_UNAVAILABLE":
-		return "Hawkr Agent 暫時無法回覆，請稍後重新送出。", true
+		return Message{Text: "Hawkr Agent 暫時無法回覆，請稍後重新送出。", Locale: ZhTW}, true
 	case "ITEM_CATEGORY_UNAVAILABLE":
-		return "品項分類已調整，請重新選擇品項。", true
+		return Message{Text: "品項分類已調整，請重新選擇品項。", Locale: ZhTW}, true
 	case "ANSWER_REJECTED":
-		return "這個回答無法採用，請重新回答。", true
+		return Message{Text: "這個回答無法採用，請重新回答。", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) ProcurementSellerResponseStatus(v string) (string, bool) {
+func (t Text) ProcurementSellerResponseStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "ACTIVE":
-			return "Quoted", true
+			return Message{Text: "Quoted", Locale: EN}, true
 		case "SUPERSEDED":
-			return "Superseded", true
+			return Message{Text: "Superseded", Locale: EN}, true
 		case "WITHDRAWN":
-			return "Withdrawn", true
+			return Message{Text: "Withdrawn", Locale: EN}, true
 		case "EXPIRED":
-			return "Quote expired", true
+			return Message{Text: "Quote expired", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "ACTIVE":
-		return "已報價", true
+		return Message{Text: "已報價", Locale: ZhTW}, true
 	case "SUPERSEDED":
-		return "已被新版本取代", true
+		return Message{Text: "已被新版本取代", Locale: ZhTW}, true
 	case "WITHDRAWN":
-		return "已撤回", true
+		return Message{Text: "已撤回", Locale: ZhTW}, true
 	case "EXPIRED":
-		return "報價已過期", true
+		return Message{Text: "報價已過期", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) ProcurementSellerResponseStatusSellerBanner(v string, time string) (string, bool) {
+func (t Text) ProcurementSellerResponseStatusSellerBanner(v string, time string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "ACTIVE":
-			return "Quote sent. The buyer can accept it until " + time + ".", true
+			return Message{Text: "Quote sent. The buyer can accept it until " + time + ".", Locale: EN}, true
 		case "WITHDRAWN":
-			return "You withdrew this quote.", true
+			return Message{Text: "You withdrew this quote.", Locale: EN}, true
 		case "EXPIRED":
-			return "This quote has expired.", true
+			return Message{Text: "This quote has expired.", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "ACTIVE":
-		return "已送出報價，買家可在 " + time + " 前接受。", true
+		return Message{Text: "已送出報價，買家可在 " + time + " 前接受。", Locale: ZhTW}, true
 	case "WITHDRAWN":
-		return "你已撤回這份報價。", true
+		return Message{Text: "你已撤回這份報價。", Locale: ZhTW}, true
 	case "EXPIRED":
-		return "報價已過有效期限。", true
+		return Message{Text: "報價已過有效期限。", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) ProcurementWriteClosedReasonSellerBanner(v string) (string, bool) {
+func (t Text) ProcurementWriteClosedReasonSellerBanner(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DECLINED":
-			return "You declined this request.", true
+			return Message{Text: "You declined this request.", Locale: EN}, true
 		case "REQUESTER_DELETED":
-			return "The buyer deleted their account. This request no longer accepts quotes.", true
+			return Message{Text: "The buyer deleted their account. This request no longer accepts quotes.", Locale: EN}, true
 		case "ACTIVE_ACCEPTANCE":
-			return "The buyer accepted another quote. This reopens if that order is cancelled.", true
+			return Message{Text: "The buyer accepted another quote. This reopens if that order is cancelled.", Locale: EN}, true
 		case "DEADLINE_PASSED":
-			return "The response deadline has passed. You can't send or revise a quote.", true
+			return Message{Text: "The response deadline has passed. You can't send or revise a quote.", Locale: EN}, true
 		case "REQUEST_CHANGED":
-			return "The buyer changed the request, so you can't quote now. Shown below is the published version.", true
+			return Message{Text: "The buyer changed the request, so you can't quote now. Shown below is the published version.", Locale: EN}, true
 		case "REQUEST_CLOSED":
-			return "The buyer closed this request.", true
+			return Message{Text: "The buyer closed this request.", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "DECLINED":
-		return "你已婉拒這筆詢價。", true
+		return Message{Text: "你已婉拒這筆詢價。", Locale: ZhTW}, true
 	case "REQUESTER_DELETED":
-		return "買家已刪除帳號，這筆詢價不再收報價。", true
+		return Message{Text: "買家已刪除帳號，這筆詢價不再收報價。", Locale: ZhTW}, true
 	case "ACTIVE_ACCEPTANCE":
-		return "買家已接受其他報價。若該訂單取消，這裡會重新開放。", true
+		return Message{Text: "買家已接受其他報價。若該訂單取消，這裡會重新開放。", Locale: ZhTW}, true
 	case "DEADLINE_PASSED":
-		return "回覆期限已過，不能送出或修訂報價。", true
+		return Message{Text: "回覆期限已過，不能送出或修訂報價。", Locale: ZhTW}, true
 	case "REQUEST_CHANGED":
-		return "買家修改了需求，目前不能報價。以下是發布當時的內容。", true
+		return Message{Text: "買家修改了需求，目前不能報價。以下是發布當時的內容。", Locale: ZhTW}, true
 	case "REQUEST_CLOSED":
-		return "買家已結束這筆詢價。", true
+		return Message{Text: "買家已結束這筆詢價。", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) ProcurementWriteClosedReasonSellerBannerOpenQuote(v string, time string) (string, bool) {
+func (t Text) ProcurementWriteClosedReasonSellerBannerOpenQuote(v string, time string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DEADLINE_PASSED":
-			return "The response deadline has passed, so you can't revise. The buyer can still accept until " + time + ", and you can withdraw.", true
+			return Message{Text: "The response deadline has passed, so you can't revise. The buyer can still accept until " + time + ", and you can withdraw.", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "DEADLINE_PASSED":
-		return "回覆期限已過，不能修訂；買家仍可在 " + time + " 前接受，你也可以撤回。", true
+		return Message{Text: "回覆期限已過，不能修訂；買家仍可在 " + time + " 前接受，你也可以撤回。", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) ProcurementWriteClosedReasonSellerLabel(v string) (string, bool) {
+func (t Text) ProcurementWriteClosedReasonSellerLabel(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DECLINED":
-			return "Declined", true
+			return Message{Text: "Declined", Locale: EN}, true
 		case "REQUESTER_DELETED":
-			return "Closed by buyer", true
+			return Message{Text: "Closed by buyer", Locale: EN}, true
 		case "ACTIVE_ACCEPTANCE":
-			return "Another quote accepted", true
+			return Message{Text: "Another quote accepted", Locale: EN}, true
 		case "DEADLINE_PASSED":
-			return "Deadline passed", true
+			return Message{Text: "Deadline passed", Locale: EN}, true
 		case "REQUEST_CHANGED":
-			return "Request changed", true
+			return Message{Text: "Request changed", Locale: EN}, true
 		case "REQUEST_CLOSED":
-			return "Closed by buyer", true
+			return Message{Text: "Closed by buyer", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "DECLINED":
-		return "已婉拒", true
+		return Message{Text: "已婉拒", Locale: ZhTW}, true
 	case "REQUESTER_DELETED":
-		return "買家已結束", true
+		return Message{Text: "買家已結束", Locale: ZhTW}, true
 	case "ACTIVE_ACCEPTANCE":
-		return "已由其他報價成交", true
+		return Message{Text: "已由其他報價成交", Locale: ZhTW}, true
 	case "DEADLINE_PASSED":
-		return "期限已過", true
+		return Message{Text: "期限已過", Locale: ZhTW}, true
 	case "REQUEST_CHANGED":
-		return "需求已變更", true
+		return Message{Text: "需求已變更", Locale: ZhTW}, true
 	case "REQUEST_CLOSED":
-		return "買家已結束", true
+		return Message{Text: "買家已結束", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) ReviewReviewRatingLabel1() string {
+func (t Text) ReviewReviewRatingLabel1() Message {
 	if t.Locale() == EN {
-		return "Very dissatisfied"
+		return Message{Text: "Very dissatisfied", Locale: EN}
 	}
-	return "非常不滿意"
+	return Message{Text: "非常不滿意", Locale: ZhTW}
 }
 
-func (t Text) ReviewReviewRatingLabel2() string {
+func (t Text) ReviewReviewRatingLabel2() Message {
 	if t.Locale() == EN {
-		return "Dissatisfied"
+		return Message{Text: "Dissatisfied", Locale: EN}
 	}
-	return "不滿意"
+	return Message{Text: "不滿意", Locale: ZhTW}
 }
 
-func (t Text) ReviewReviewRatingLabel3() string {
+func (t Text) ReviewReviewRatingLabel3() Message {
 	if t.Locale() == EN {
-		return "Okay"
+		return Message{Text: "Okay", Locale: EN}
 	}
-	return "一般"
+	return Message{Text: "一般", Locale: ZhTW}
 }
 
-func (t Text) ReviewReviewRatingLabel4() string {
+func (t Text) ReviewReviewRatingLabel4() Message {
 	if t.Locale() == EN {
-		return "Satisfied"
+		return Message{Text: "Satisfied", Locale: EN}
 	}
-	return "滿意"
+	return Message{Text: "滿意", Locale: ZhTW}
 }
 
-func (t Text) ReviewReviewRatingLabel5() string {
+func (t Text) ReviewReviewRatingLabel5() Message {
 	if t.Locale() == EN {
-		return "Very satisfied"
+		return Message{Text: "Very satisfied", Locale: EN}
 	}
-	return "非常滿意"
+	return Message{Text: "非常滿意", Locale: ZhTW}
 }
 
-func (t Text) ReviewReviewAuthorAnonymousName() string {
+func (t Text) ReviewReviewAuthorAnonymousName() Message {
 	if t.Locale() == EN {
-		return "Anonymous member"
+		return Message{Text: "Anonymous member", Locale: EN}
 	}
-	return "匿名會員"
+	return Message{Text: "匿名會員", Locale: ZhTW}
 }
 
-func (t Text) SellerContentKind(v string) (string, bool) {
+func (t Text) SellerContentKind(v string) (Message, bool) {
 	switch v {
 	case "POST":
-		return "貼文", true
+		return Message{Text: "貼文", Locale: ZhTW}, true
 	case "COMMENT":
-		return "留言", true
+		return Message{Text: "留言", Locale: ZhTW}, true
 	case "FORUM_ENTRY":
-		return "討論區留言", true
+		return Message{Text: "討論區留言", Locale: ZhTW}, true
 	case "CHAT_MESSAGE":
-		return "聊天訊息", true
+		return Message{Text: "聊天訊息", Locale: ZhTW}, true
 	case "REVIEW_REPLY":
-		return "評價回覆", true
+		return Message{Text: "評價回覆", Locale: ZhTW}, true
 	case "PRODUCT":
-		return "商品", true
+		return Message{Text: "商品", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerInquiryKind(v string) (string, bool) {
+func (t Text) SellerInquiryKind(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "RECORDS":
-			return "Provide records", true
+			return Message{Text: "Provide records", Locale: EN}, true
 		case "EXPLANATION":
-			return "Provide an explanation", true
+			return Message{Text: "Provide an explanation", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "RECORDS":
-		return "提供紀錄", true
+		return Message{Text: "提供紀錄", Locale: ZhTW}, true
 	case "EXPLANATION":
-		return "請說明", true
+		return Message{Text: "請說明", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerInquiryReplyChannel(v string) (string, bool) {
+func (t Text) SellerInquiryReplyChannel(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PHONE":
-			return "Phone", true
+			return Message{Text: "Phone", Locale: EN}, true
 		case "EMAIL":
-			return "Email", true
+			return Message{Text: "Email", Locale: EN}, true
 		case "MESSAGING":
-			return "Messaging app", true
+			return Message{Text: "Messaging app", Locale: EN}, true
 		case "OTHER":
-			return "Other", true
+			return Message{Text: "Other", Locale: EN}, true
 		case "SELLER_CENTER":
-			return "Seller Center", true
+			return Message{Text: "Seller Center", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "PHONE":
-		return "電話", true
+		return Message{Text: "電話", Locale: ZhTW}, true
 	case "EMAIL":
-		return "電子信箱", true
+		return Message{Text: "電子信箱", Locale: ZhTW}, true
 	case "MESSAGING":
-		return "通訊軟體", true
+		return Message{Text: "通訊軟體", Locale: ZhTW}, true
 	case "OTHER":
-		return "其他管道", true
+		return Message{Text: "其他管道", Locale: ZhTW}, true
 	case "SELLER_CENTER":
-		return "賣家中心", true
+		return Message{Text: "賣家中心", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerInquiryState(v string) (string, bool) {
+func (t Text) SellerInquiryState(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "OPEN":
-			return "Awaiting reply", true
+			return Message{Text: "Awaiting reply", Locale: EN}, true
 		case "REPLIED":
-			return "Replied", true
+			return Message{Text: "Replied", Locale: EN}, true
 		case "WITHDRAWN":
-			return "Withdrawn", true
+			return Message{Text: "Withdrawn", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "OPEN":
-		return "待回覆", true
+		return Message{Text: "待回覆", Locale: ZhTW}, true
 	case "REPLIED":
-		return "已回覆", true
+		return Message{Text: "已回覆", Locale: ZhTW}, true
 	case "WITHDRAWN":
-		return "已撤回", true
+		return Message{Text: "已撤回", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerKYCApplicationDecideTime(time string) string {
+func (t Text) SellerKYCApplicationDecideTime(time string) Message {
 	if t.Locale() == EN {
-		return "Approved at: " + time
+		return Message{Text: "Approved at: " + time, Locale: EN}
 	}
-	return "核准時間：" + time
+	return Message{Text: "核准時間：" + time, Locale: ZhTW}
 }
 
-func (t Text) SellerKYCApplicationSubmitTime(time string) string {
+func (t Text) SellerKYCApplicationSubmitTime(time string) Message {
 	if t.Locale() == EN {
-		return "Submitted at: " + time
+		return Message{Text: "Submitted at: " + time, Locale: EN}
 	}
-	return "送出時間：" + time
+	return Message{Text: "送出時間：" + time, Locale: ZhTW}
 }
 
-func (t Text) SellerKYCField(v string) (string, bool) {
+func (t Text) SellerKYCField(v string) (Message, bool) {
 	switch v {
 	case "PRODUCT_TYPE":
-		return "主要商品類型", true
+		return Message{Text: "主要商品類型", Locale: ZhTW}, true
 	case "WEBSITE_URL":
-		return "官方網站", true
+		return Message{Text: "官方網站", Locale: ZhTW}, true
 	case "BUSINESS_COMPANY_NAME":
-		return "公司名稱", true
+		return Message{Text: "公司名稱", Locale: ZhTW}, true
 	case "BUSINESS_TAX_ID":
-		return "統一編號", true
+		return Message{Text: "統一編號", Locale: ZhTW}, true
 	case "BUSINESS_COMPANY_REGISTER_DATE":
-		return "設立日期", true
+		return Message{Text: "設立日期", Locale: ZhTW}, true
 	case "BUSINESS_COMPANY_PHONE":
-		return "公司電話", true
+		return Message{Text: "公司電話", Locale: ZhTW}, true
 	case "BUSINESS_COMPANY_DOCUMENTS":
-		return "補充文件", true
+		return Message{Text: "補充文件", Locale: ZhTW}, true
 	case "BUSINESS_COMPANY_ADDRESS":
-		return "公司地址", true
+		return Message{Text: "公司地址", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerKYCStatus(v string) (string, bool) {
+func (t Text) SellerKYCStatus(v string) (Message, bool) {
 	if t.staff {
 		switch v {
 		case "DRAFT":
-			return "填寫中", true
+			return Message{Text: "填寫中", Locale: ZhTW}, true
 		case "SUBMITTED":
-			return "待審核", true
+			return Message{Text: "待審核", Locale: ZhTW}, true
 		case "APPROVED":
-			return "已核准", true
+			return Message{Text: "已核准", Locale: ZhTW}, true
 		case "REJECTED":
-			return "已退回", true
+			return Message{Text: "已退回", Locale: ZhTW}, true
 		case "CANCELLED":
-			return "已取消", true
+			return Message{Text: "已取消", Locale: ZhTW}, true
 		}
-		return "", false
+		return Message{}, false
 	}
 	if t.Locale() == EN {
 		switch v {
 		case "DRAFT":
-			return "Draft", true
+			return Message{Text: "Draft", Locale: EN}, true
 		case "SUBMITTED":
-			return "Under review", true
+			return Message{Text: "Under review", Locale: EN}, true
 		case "APPROVED":
-			return "Approved", true
+			return Message{Text: "Approved", Locale: EN}, true
 		case "REJECTED":
-			return "Needs changes", true
+			return Message{Text: "Needs changes", Locale: EN}, true
 		case "CANCELLED":
-			return "Cancelled", true
+			return Message{Text: "Cancelled", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "DRAFT":
-		return "草稿", true
+		return Message{Text: "草稿", Locale: ZhTW}, true
 	case "SUBMITTED":
-		return "審核中", true
+		return Message{Text: "審核中", Locale: ZhTW}, true
 	case "APPROVED":
-		return "已通過", true
+		return Message{Text: "已通過", Locale: ZhTW}, true
 	case "REJECTED":
-		return "需修改", true
+		return Message{Text: "需修改", Locale: ZhTW}, true
 	case "CANCELLED":
-		return "已取消", true
+		return Message{Text: "已取消", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerMeasureAppealDeadline(deadline string) string {
-	return "申覆期限：" + deadline
+func (t Text) SellerMeasureAppealDeadline(deadline string) Message {
+	return Message{Text: "申覆期限：" + deadline, Locale: ZhTW}
 }
 
-func (t Text) SellerMeasureMetaKind(kind string) (string, bool) {
+func (t Text) SellerMeasureMetaKind(kind string) (Message, bool) {
 	kindText, ok := t.SellerMeasureKind(kind)
 	if !ok {
-		return "", false
+		return Message{}, false
 	}
 	if t.Locale() == EN {
-		return "Measure: " + kindText, true
+		return Message{Text: "Measure: " + kindText.String(), Locale: EN}, true
 	}
-	return "措施：" + kindText, true
+	return Message{Text: "措施：" + kindText.String(), Locale: ZhTW}, true
 }
 
-func (t Text) SellerMeasureMetaSeverity(severity string) (string, bool) {
+func (t Text) SellerMeasureMetaSeverity(severity string) (Message, bool) {
 	severityText, ok := t.SellerViolationSeverity(severity)
 	if !ok {
-		return "", false
+		return Message{}, false
 	}
-	return "嚴重程度：" + severityText, true
+	return Message{Text: "嚴重程度：" + severityText.String(), Locale: ZhTW}, true
 }
 
-func (t Text) SellerMeasureMetaTerminationGround(ground string) (string, bool) {
+func (t Text) SellerMeasureMetaTerminationGround(ground string) (Message, bool) {
 	groundText, ok := t.SellerTerminationGround(ground)
 	if !ok {
-		return "", false
+		return Message{}, false
 	}
-	return "事由：" + groundText, true
+	return Message{Text: "事由：" + groundText.String(), Locale: ZhTW}, true
 }
 
-func (t Text) SellerMeasureRejectionCooldownWarning(days int) string {
-	return "若本次經駁回，將於 " + strconv.Itoa(days) + " 日內不得再提出解除請求"
+func (t Text) SellerMeasureRejectionCooldownWarning(days int) Message {
+	return Message{Text: "若本次經駁回，將於 " + strconv.Itoa(days) + " 日內不得再提出解除請求", Locale: ZhTW}
 }
 
-func (t Text) SellerMeasureRemovedContentsCleared() string {
+func (t Text) SellerMeasureRemovedContentsCleared() Message {
 	if t.Locale() == EN {
-		return "The copy of this content was deleted after the retention period."
+		return Message{Text: "The copy of this content was deleted after the retention period.", Locale: EN}
 	}
-	return "內容副本已超過保留期限並刪除。"
+	return Message{Text: "內容副本已超過保留期限並刪除。", Locale: ZhTW}
 }
 
-func (t Text) SellerMeasureRemovedContentsHeading() string {
+func (t Text) SellerMeasureRemovedContentsHeading() Message {
 	if t.Locale() == EN {
-		return "Removed content"
+		return Message{Text: "Removed content", Locale: EN}
 	}
-	return "下架的內容"
+	return Message{Text: "下架的內容", Locale: ZhTW}
 }
 
-func (t Text) SellerMeasureSuspensionActiveOpen() string {
+func (t Text) SellerMeasureSuspensionActiveOpen() Message {
 	if t.Locale() == EN {
-		return "Suspended (no end date; under periodic review by the platform)"
+		return Message{Text: "Suspended (no end date; under periodic review by the platform)", Locale: EN}
 	}
-	return "停權中（未定結束時間，平台定期複審）"
+	return Message{Text: "停權中（未定結束時間，平台定期複審）", Locale: ZhTW}
 }
 
-func (t Text) SellerMeasureSuspensionActiveUntil(end string) string {
+func (t Text) SellerMeasureSuspensionActiveUntil(end string) Message {
 	if t.Locale() == EN {
-		return "Suspended until " + end
+		return Message{Text: "Suspended until " + end, Locale: EN}
 	}
-	return "停權中（至 " + end + "）"
+	return Message{Text: "停權中（至 " + end + "）", Locale: ZhTW}
 }
 
-func (t Text) SellerMeasureSuspensionEnded(end string) string {
+func (t Text) SellerMeasureSuspensionEnded(end string) Message {
 	if t.Locale() == EN {
-		return "Ended on " + end
+		return Message{Text: "Ended on " + end, Locale: EN}
 	}
-	return "已於 " + end + " 結束"
+	return Message{Text: "已於 " + end + " 結束", Locale: ZhTW}
 }
 
-func (t Text) SellerMeasureTerminationEffective(start string) string {
-	return "終止生效：" + start
+func (t Text) SellerMeasureTerminationEffective(start string) Message {
+	return Message{Text: "終止生效：" + start, Locale: ZhTW}
 }
 
-func (t Text) SellerMeasureTerminationEffectiveEnded(start string, end string) string {
-	return "終止生效：" + start + "，合作已於 " + end + " 結束"
+func (t Text) SellerMeasureTerminationEffectiveEnded(start string, end string) Message {
+	return Message{Text: "終止生效：" + start + "，合作已於 " + end + " 結束", Locale: ZhTW}
 }
 
-func (t Text) SellerMeasureTerminationNotice(start string) string {
-	return "平台已通知將於 " + start + " 終止合作。在此之前店家照常營業；如有異議，可提出申覆。"
+func (t Text) SellerMeasureTerminationNotice(start string) Message {
+	return Message{Text: "平台已通知將於 " + start + " 終止合作。在此之前店家照常營業；如有異議，可提出申覆。", Locale: ZhTW}
 }
 
-func (t Text) SellerMeasureTitleFallback() string {
-	return "措施紀錄"
+func (t Text) SellerMeasureTitleFallback() Message {
+	return Message{Text: "措施紀錄", Locale: ZhTW}
 }
 
-func (t Text) SellerMeasureTitleRisk(ground string) (string, bool) {
+func (t Text) SellerMeasureTitleRisk(ground string) (Message, bool) {
 	groundText, ok := t.SellerRiskGround(ground)
 	if !ok {
-		return "", false
+		return Message{}, false
 	}
-	return "風險：" + groundText, true
+	return Message{Text: "風險：" + groundText.String(), Locale: ZhTW}, true
 }
 
-func (t Text) SellerMeasureTitleRiskFallback() string {
-	return "風險措施"
+func (t Text) SellerMeasureTitleRiskFallback() Message {
+	return Message{Text: "風險措施", Locale: ZhTW}
 }
 
-func (t Text) SellerMeasureViewContentLink() string {
+func (t Text) SellerMeasureViewContentLink() Message {
 	if t.Locale() == EN {
-		return "View post"
+		return Message{Text: "View post", Locale: EN}
 	}
-	return "查看貼文"
+	return Message{Text: "查看貼文", Locale: ZhTW}
 }
 
-func (t Text) SellerMeasureBasis(v string) (string, bool) {
+func (t Text) SellerMeasureBasis(v string) (Message, bool) {
 	switch v {
 	case "VIOLATION":
-		return "違規認定", true
+		return Message{Text: "違規認定", Locale: ZhTW}, true
 	case "RISK":
-		return "風險", true
+		return Message{Text: "風險", Locale: ZhTW}, true
 	case "CONTRACT":
-		return "契約條款", true
+		return Message{Text: "契約條款", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerMeasureKind(v string) (string, bool) {
+func (t Text) SellerMeasureKind(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "CONTENT_TAKEDOWN":
-			return "Content removal", true
+			return Message{Text: "Content removal", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "WARNING":
-		return "警告", true
+		return Message{Text: "警告", Locale: ZhTW}, true
 	case "SUSPENSION":
-		return "停權", true
+		return Message{Text: "停權", Locale: ZhTW}, true
 	case "TERMINATION":
-		return "終止合作", true
+		return Message{Text: "終止合作", Locale: ZhTW}, true
 	case "CONTENT_TAKEDOWN":
-		return "內容下架", true
+		return Message{Text: "內容下架", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerMeasureRequestReplyNote(reason string) string {
-	return "平台回覆：" + reason
+func (t Text) SellerMeasureRequestReplyNote(reason string) Message {
+	return Message{Text: "平台回覆：" + reason, Locale: ZhTW}
 }
 
-func (t Text) SellerMeasureRequestKind(v string) (string, bool) {
+func (t Text) SellerMeasureRequestKind(v string) (Message, bool) {
 	switch v {
 	case "APPEAL":
-		return "申覆", true
+		return Message{Text: "申覆", Locale: ZhTW}, true
 	case "REMEDIATION":
-		return "解除請求", true
+		return Message{Text: "解除請求", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerMeasureRequestKindSubmittedNote(v string) (string, bool) {
+func (t Text) SellerMeasureRequestKindSubmittedNote(v string) (Message, bool) {
 	switch v {
 	case "APPEAL":
-		return "已提交申覆，請等候平台複核。", true
+		return Message{Text: "已提交申覆，請等候平台複核。", Locale: ZhTW}, true
 	case "REMEDIATION":
-		return "已提交解除請求，請等候平台複核。", true
+		return Message{Text: "已提交解除請求，請等候平台複核。", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerMeasureRequestState(v string) (string, bool) {
+func (t Text) SellerMeasureRequestState(v string) (Message, bool) {
 	if t.staff {
 		switch v {
 		case "PENDING":
-			return "待裁定", true
+			return Message{Text: "待裁定", Locale: ZhTW}, true
 		case "ACCEPTED":
-			return "成立", true
+			return Message{Text: "成立", Locale: ZhTW}, true
 		case "REJECTED":
-			return "駁回", true
+			return Message{Text: "駁回", Locale: ZhTW}, true
 		case "CLOSED":
-			return "已結案", true
+			return Message{Text: "已結案", Locale: ZhTW}, true
 		}
-		return "", false
+		return Message{}, false
 	}
 	switch v {
 	case "PENDING":
-		return "審核中", true
+		return Message{Text: "審核中", Locale: ZhTW}, true
 	case "ACCEPTED":
-		return "已通過", true
+		return Message{Text: "已通過", Locale: ZhTW}, true
 	case "REJECTED":
-		return "已駁回", true
+		return Message{Text: "已駁回", Locale: ZhTW}, true
 	case "CLOSED":
-		return "已結案", true
+		return Message{Text: "已結案", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (string, bool) {
+func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (Message, bool) {
 	if t.staff {
 		switch v {
 		case "PENDING":
-			return func() string {
+			return Message{Text: func() string {
 				switch kind {
 				case "APPEAL":
 					return "申覆待裁定"
@@ -3176,9 +3210,9 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (string, 
 				default:
 					return "請求待裁定"
 				}
-			}(), true
+			}(), Locale: ZhTW}, true
 		case "ACCEPTED":
-			return func() string {
+			return Message{Text: func() string {
 				switch kind {
 				case "APPEAL":
 					return "申覆成立"
@@ -3187,9 +3221,9 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (string, 
 				default:
 					return "請求成立"
 				}
-			}(), true
+			}(), Locale: ZhTW}, true
 		case "REJECTED":
-			return func() string {
+			return Message{Text: func() string {
 				switch kind {
 				case "APPEAL":
 					return "申覆駁回"
@@ -3198,9 +3232,9 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (string, 
 				default:
 					return "請求駁回"
 				}
-			}(), true
+			}(), Locale: ZhTW}, true
 		case "CLOSED":
-			return func() string {
+			return Message{Text: func() string {
 				switch kind {
 				case "APPEAL":
 					return "申覆已結案"
@@ -3209,13 +3243,13 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (string, 
 				default:
 					return "請求已結案"
 				}
-			}(), true
+			}(), Locale: ZhTW}, true
 		}
-		return "", false
+		return Message{}, false
 	}
 	switch v {
 	case "PENDING":
-		return func() string {
+		return Message{Text: func() string {
 			switch kind {
 			case "APPEAL":
 				return "申覆審核中"
@@ -3224,9 +3258,9 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (string, 
 			default:
 				return "請求審核中"
 			}
-		}(), true
+		}(), Locale: ZhTW}, true
 	case "ACCEPTED":
-		return func() string {
+		return Message{Text: func() string {
 			switch kind {
 			case "APPEAL":
 				return "申覆已通過"
@@ -3235,9 +3269,9 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (string, 
 			default:
 				return "請求已通過"
 			}
-		}(), true
+		}(), Locale: ZhTW}, true
 	case "REJECTED":
-		return func() string {
+		return Message{Text: func() string {
 			switch kind {
 			case "APPEAL":
 				return "申覆已駁回"
@@ -3246,17 +3280,17 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (string, 
 			default:
 				return "請求已駁回"
 			}
-		}(), true
+		}(), Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerMeasureState(v string, kind string) (string, bool) {
+func (t Text) SellerMeasureState(v string, kind string) (Message, bool) {
 	switch v {
 	case "ISSUED":
-		return "已發出", true
+		return Message{Text: "已發出", Locale: ZhTW}, true
 	case "ACTIVE":
-		return func() string {
+		return Message{Text: func() string {
 			switch kind {
 			case "SUSPENSION":
 				return "停權中"
@@ -3265,338 +3299,338 @@ func (t Text) SellerMeasureState(v string, kind string) (string, bool) {
 			default:
 				return "生效中"
 			}
-		}(), true
+		}(), Locale: ZhTW}, true
 	case "ENDED":
-		return "已結束", true
+		return Message{Text: "已結束", Locale: ZhTW}, true
 	case "REVOKED":
-		return "已撤銷", true
+		return Message{Text: "已撤銷", Locale: ZhTW}, true
 	case "SCHEDULED":
-		return "預定生效", true
+		return Message{Text: "預定生效", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerOnboardingActionButton(v string) (string, bool) {
+func (t Text) SellerOnboardingActionButton(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "EDIT_PROFILE":
-			return "Go to settings", true
+			return Message{Text: "Go to settings", Locale: EN}, true
 		case "SUBMIT_CERTIFICATION":
-			return "Go to seller verification", true
+			return Message{Text: "Go to seller verification", Locale: EN}, true
 		case "START_PAYMENT_ONBOARDING":
-			return "Go to payout account setup", true
+			return Message{Text: "Go to payout account setup", Locale: EN}, true
 		case "CONTACT_SUPPORT":
-			return "Contact support", true
+			return Message{Text: "Contact support", Locale: EN}, true
 		case "EDIT_SHIPPING_FEE":
-			return "Set shipping fee", true
+			return Message{Text: "Set shipping fee", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "EDIT_PROFILE":
-		return "去設定", true
+		return Message{Text: "去設定", Locale: ZhTW}, true
 	case "SUBMIT_CERTIFICATION":
-		return "前往商家認證", true
+		return Message{Text: "前往商家認證", Locale: ZhTW}, true
 	case "START_PAYMENT_ONBOARDING":
-		return "前往設定收款帳戶", true
+		return Message{Text: "前往設定收款帳戶", Locale: ZhTW}, true
 	case "CONTACT_SUPPORT":
-		return "聯絡客服", true
+		return Message{Text: "聯絡客服", Locale: ZhTW}, true
 	case "EDIT_SHIPPING_FEE":
-		return "設定運費", true
+		return Message{Text: "設定運費", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerOnboardingTaskIdDescription(v string) (string, bool) {
+func (t Text) SellerOnboardingTaskIdDescription(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PROFILE":
-			return "Store name, logo and location.", true
+			return Message{Text: "Store name, logo and location.", Locale: EN}, true
 		case "PLATFORM_REVIEW":
-			return "Platform review of your business details and tax ID.", true
+			return Message{Text: "Platform review of your business details and tax ID.", Locale: EN}, true
 		case "PAYMENT_ACCOUNT":
-			return "Set up your identity and bank details with the payment provider.", true
+			return Message{Text: "Set up your identity and bank details with the payment provider.", Locale: EN}, true
 		case "SHIPPING_FEE":
-			return "Set a flat shipping fee and an optional free shipping threshold.", true
+			return Message{Text: "Set a flat shipping fee and an optional free shipping threshold.", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "PROFILE":
-		return "店名、logo 與所在地。", true
+		return Message{Text: "店名、logo 與所在地。", Locale: ZhTW}, true
 	case "PLATFORM_REVIEW":
-		return "商家資料與統編的平台審核。", true
+		return Message{Text: "商家資料與統編的平台審核。", Locale: ZhTW}, true
 	case "PAYMENT_ACCOUNT":
-		return "向金流商設定身分與銀行資料。", true
+		return Message{Text: "向金流商設定身分與銀行資料。", Locale: ZhTW}, true
 	case "SHIPPING_FEE":
-		return "設定固定運費與免運門檻。", true
+		return Message{Text: "設定固定運費與免運門檻。", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerOnboardingTaskIdPanelDescription(v string) (string, bool) {
+func (t Text) SellerOnboardingTaskIdPanelDescription(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PROFILE":
-			return "To be found by buyers, your store needs a name, a logo and a location.", true
+			return Message{Text: "To be found by buyers, your store needs a name, a logo and a location.", Locale: EN}, true
 		case "PLATFORM_REVIEW":
-			return "Once the platform review is approved, your store can go public and you can set up a payout account.", true
+			return Message{Text: "Once the platform review is approved, your store can go public and you can set up a payout account.", Locale: EN}, true
 		case "PAYMENT_ACCOUNT":
-			return "Your identity and bank details are collected by the payment provider, not the platform; you can only receive payments once the payout account is enabled.", true
+			return Message{Text: "Your identity and bank details are collected by the payment provider, not the platform; you can only receive payments once the payout account is enabled.", Locale: EN}, true
 		case "SHIPPING_FEE":
-			return "Set a flat shipping fee and an optional free shipping threshold so buyers know the shipping cost before checkout.", true
+			return Message{Text: "Set a flat shipping fee and an optional free shipping threshold so buyers know the shipping cost before checkout.", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "PROFILE":
-		return "買家要看得到你的店，需要有店名、logo 與所在地。", true
+		return Message{Text: "買家要看得到你的店，需要有店名、logo 與所在地。", Locale: ZhTW}, true
 	case "PLATFORM_REVIEW":
-		return "平台審核通過後，店面才能公開，並開放設定收款帳戶。", true
+		return Message{Text: "平台審核通過後，店面才能公開，並開放設定收款帳戶。", Locale: ZhTW}, true
 	case "PAYMENT_ACCOUNT":
-		return "身分與銀行資料由金流商收集，平台不經手；收款帳戶啟用後才能正式收款。", true
+		return Message{Text: "身分與銀行資料由金流商收集，平台不經手；收款帳戶啟用後才能正式收款。", Locale: ZhTW}, true
 	case "SHIPPING_FEE":
-		return "設定固定運費與免運門檻，讓買家結帳前知道運費。", true
+		return Message{Text: "設定固定運費與免運門檻，讓買家結帳前知道運費。", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerOnboardingTaskIdPanelTitle(v string) (string, bool) {
+func (t Text) SellerOnboardingTaskIdPanelTitle(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PROFILE":
-			return "Complete your store profile", true
+			return Message{Text: "Complete your store profile", Locale: EN}, true
 		case "PLATFORM_REVIEW":
-			return "Complete the platform review", true
+			return Message{Text: "Complete the platform review", Locale: EN}, true
 		case "PAYMENT_ACCOUNT":
-			return "Set up your payout account", true
+			return Message{Text: "Set up your payout account", Locale: EN}, true
 		case "SHIPPING_FEE":
-			return "Set up shipping fees", true
+			return Message{Text: "Set up shipping fees", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "PROFILE":
-		return "完成商店資料", true
+		return Message{Text: "完成商店資料", Locale: ZhTW}, true
 	case "PLATFORM_REVIEW":
-		return "完成平台審核", true
+		return Message{Text: "完成平台審核", Locale: ZhTW}, true
 	case "PAYMENT_ACCOUNT":
-		return "設定收款帳戶", true
+		return Message{Text: "設定收款帳戶", Locale: ZhTW}, true
 	case "SHIPPING_FEE":
-		return "設定運費", true
+		return Message{Text: "設定運費", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerPaymentAccountPayoutsInactiveNote() string {
+func (t Text) SellerPaymentAccountPayoutsInactiveNote() Message {
 	if t.Locale() == EN {
-		return "Payouts to your bank account are not enabled yet. The payment provider may ask you for more information."
+		return Message{Text: "Payouts to your bank account are not enabled yet. The payment provider may ask you for more information.", Locale: EN}
 	}
-	return "撥款到銀行帳戶尚未啟用，金流商可能會通知你補件。"
+	return Message{Text: "撥款到銀行帳戶尚未啟用，金流商可能會通知你補件。", Locale: ZhTW}
 }
 
-func (t Text) SellerReportOutcome(v string) (string, bool) {
+func (t Text) SellerReportOutcome(v string) (Message, bool) {
 	if t.staff {
 		switch v {
 		case "ACTION_TAKEN":
-			return "已採取措施", true
+			return Message{Text: "已採取措施", Locale: ZhTW}, true
 		case "NO_VIOLATION":
-			return "未違規", true
+			return Message{Text: "未違規", Locale: ZhTW}, true
 		case "INSUFFICIENT":
-			return "內容不足", true
+			return Message{Text: "內容不足", Locale: ZhTW}, true
 		case "DUPLICATE":
-			return "重複", true
+			return Message{Text: "重複", Locale: ZhTW}, true
 		case "ABUSIVE":
-			return "濫報", true
+			return Message{Text: "濫報", Locale: ZhTW}, true
 		}
-		return "", false
+		return Message{}, false
 	}
 	if t.Locale() == EN {
 		switch v {
 		case "ACTION_TAKEN":
-			return "Resolved (action taken)", true
+			return Message{Text: "Resolved (action taken)", Locale: EN}, true
 		case "NO_VIOLATION":
-			return "Resolved (no violation)", true
+			return Message{Text: "Resolved (no violation)", Locale: EN}, true
 		case "INSUFFICIENT":
-			return "Resolved (insufficient information)", true
+			return Message{Text: "Resolved (insufficient information)", Locale: EN}, true
 		case "DUPLICATE":
-			return "Resolved (duplicate report)", true
+			return Message{Text: "Resolved (duplicate report)", Locale: EN}, true
 		case "ABUSIVE":
-			return "Resolved (not accepted)", true
+			return Message{Text: "Resolved (not accepted)", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "ACTION_TAKEN":
-		return "已處理（已採取措施）", true
+		return Message{Text: "已處理（已採取措施）", Locale: ZhTW}, true
 	case "NO_VIOLATION":
-		return "已處理（不違規）", true
+		return Message{Text: "已處理（不違規）", Locale: ZhTW}, true
 	case "INSUFFICIENT":
-		return "已處理（資料不足）", true
+		return Message{Text: "已處理（資料不足）", Locale: ZhTW}, true
 	case "DUPLICATE":
-		return "已處理（重複檢舉）", true
+		return Message{Text: "已處理（重複檢舉）", Locale: ZhTW}, true
 	case "ABUSIVE":
-		return "已處理（不受理）", true
+		return Message{Text: "已處理（不受理）", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerRevokeReason(v string) (string, bool) {
+func (t Text) SellerRevokeReason(v string) (Message, bool) {
 	switch v {
 	case "APPEAL_ACCEPTED":
-		return "申覆成立", true
+		return Message{Text: "申覆成立", Locale: ZhTW}, true
 	case "ADMIN_CORRECTION":
-		return "平台更正", true
+		return Message{Text: "平台更正", Locale: ZhTW}, true
 	case "EXTERNAL_DECISION":
-		return "主管機關或法院的決定", true
+		return Message{Text: "主管機關或法院的決定", Locale: ZhTW}, true
 	case "OTHER":
-		return "其他", true
+		return Message{Text: "其他", Locale: ZhTW}, true
 	case "CASCADED":
-		return "依據的處分已撤銷", true
+		return Message{Text: "依據的處分已撤銷", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerRiskGround(v string) (string, bool) {
+func (t Text) SellerRiskGround(v string) (Message, bool) {
 	switch v {
 	case "TRANSACTION":
-		return "交易風險", true
+		return Message{Text: "交易風險", Locale: ZhTW}, true
 	case "FOOD_SAFETY":
-		return "食品安全", true
+		return Message{Text: "食品安全", Locale: ZhTW}, true
 	case "FRAUD":
-		return "詐欺", true
+		return Message{Text: "詐欺", Locale: ZhTW}, true
 	case "PERSONAL_DATA":
-		return "個人資料", true
+		return Message{Text: "個人資料", Locale: ZhTW}, true
 	case "INFRINGEMENT":
-		return "侵權", true
+		return Message{Text: "侵權", Locale: ZhTW}, true
 	case "SECURITY":
-		return "資安", true
+		return Message{Text: "資安", Locale: ZhTW}, true
 	case "FULFILLMENT":
-		return "履約", true
+		return Message{Text: "履約", Locale: ZhTW}, true
 	case "EXTERNAL_ORDER":
-		return "主管機關或司法機關的要求", true
+		return Message{Text: "主管機關或司法機關的要求", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerSellerRequirement(v string) (string, bool) {
+func (t Text) SellerSellerRequirement(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "ONBOARDING_COMPLETE":
-			return "Platform review and payout account both completed", true
+			return Message{Text: "Platform review and payout account both completed", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "STORE_ACTIVE":
-		return "店家未關閉", true
+		return Message{Text: "店家未關閉", Locale: ZhTW}, true
 	case "NOT_SUSPENDED":
-		return "帳號未停權", true
+		return Message{Text: "帳號未停權", Locale: ZhTW}, true
 	case "ONBOARDING_COMPLETE":
-		return "平台審核與收款帳戶都完成", true
+		return Message{Text: "平台審核與收款帳戶都完成", Locale: ZhTW}, true
 	case "STORE_NAME":
-		return "店名", true
+		return Message{Text: "店名", Locale: ZhTW}, true
 	case "LOGO":
-		return "logo", true
+		return Message{Text: "logo", Locale: ZhTW}, true
 	case "ADDRESS":
-		return "所在地", true
+		return Message{Text: "所在地", Locale: ZhTW}, true
 	case "NOT_CLOSING":
-		return "店家未在關閉中", true
+		return Message{Text: "店家未在關閉中", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerShippingRateKind(v string) (string, bool) {
+func (t Text) SellerShippingRateKind(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "FLAT":
-			return "Flat per order", true
+			return Message{Text: "Flat per order", Locale: EN}, true
 		case "PER_ITEM":
-			return "First item plus each additional item", true
+			return Message{Text: "First item plus each additional item", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "FLAT":
-		return "每筆訂單固定", true
+		return Message{Text: "每筆訂單固定", Locale: ZhTW}, true
 	case "PER_ITEM":
-		return "第一件＋每多一件", true
+		return Message{Text: "第一件＋每多一件", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerStoreField(v string) (string, bool) {
+func (t Text) SellerStoreField(v string) (Message, bool) {
 	switch v {
 	case "ADDRESS":
-		return "店家地址", true
+		return Message{Text: "店家地址", Locale: ZhTW}, true
 	case "CONTACT_NAME":
-		return "聯絡人姓名", true
+		return Message{Text: "聯絡人姓名", Locale: ZhTW}, true
 	case "CONTACT_MOBILE":
-		return "聯絡人手機", true
+		return Message{Text: "聯絡人手機", Locale: ZhTW}, true
 	case "SUPPORT_EMAIL":
-		return "客服電子信箱", true
+		return Message{Text: "客服電子信箱", Locale: ZhTW}, true
 	case "CONTACT_PHONE":
-		return "商店電話", true
+		return Message{Text: "商店電話", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerStoreReportOutcomeUnset() string {
+func (t Text) SellerStoreReportOutcomeUnset() Message {
 	if t.Locale() == EN {
-		return "Under review"
+		return Message{Text: "Under review", Locale: EN}
 	}
-	return "審核中"
+	return Message{Text: "審核中", Locale: ZhTW}
 }
 
-func (t Text) SellerTerminationGround(v string) (string, bool) {
+func (t Text) SellerTerminationGround(v string) (Message, bool) {
 	switch v {
 	case "NOTICE":
-		return "預告終止", true
+		return Message{Text: "預告終止", Locale: ZhTW}, true
 	case "MATERIAL_BREACH":
-		return "重大違約未改善", true
+		return Message{Text: "重大違約未改善", Locale: ZhTW}, true
 	case "CEASED_BUSINESS":
-		return "停業", true
+		return Message{Text: "停業", Locale: ZhTW}, true
 	case "DISSOLUTION":
-		return "解散", true
+		return Message{Text: "解散", Locale: ZhTW}, true
 	case "BANKRUPTCY":
-		return "破產", true
+		return Message{Text: "破產", Locale: ZhTW}, true
 	case "LICENSE_REVOKED":
-		return "必要許可遭撤銷", true
+		return Message{Text: "必要許可遭撤銷", Locale: ZhTW}, true
 	case "FOOD_SAFETY_INCIDENT":
-		return "重大食安事件", true
+		return Message{Text: "重大食安事件", Locale: ZhTW}, true
 	case "FRAUD":
-		return "詐欺事件", true
+		return Message{Text: "詐欺事件", Locale: ZhTW}, true
 	case "PLATFORM_SECURITY":
-		return "危害平台安全", true
+		return Message{Text: "危害平台安全", Locale: ZhTW}, true
 	case "OTHER_SERIOUS":
-		return "其他嚴重影響履約的情形", true
+		return Message{Text: "其他嚴重影響履約的情形", Locale: ZhTW}, true
 	case "LINKED_ACCOUNT":
-		return "關聯帳號", true
+		return Message{Text: "關聯帳號", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SellerViolationSeverity(v string) (string, bool) {
+func (t Text) SellerViolationSeverity(v string) (Message, bool) {
 	switch v {
 	case "LOW":
-		return "低", true
+		return Message{Text: "低", Locale: ZhTW}, true
 	case "MEDIUM":
-		return "中", true
+		return Message{Text: "中", Locale: ZhTW}, true
 	case "HIGH":
-		return "高", true
+		return Message{Text: "高", Locale: ZhTW}, true
 	case "CRITICAL":
-		return "嚴重", true
+		return Message{Text: "嚴重", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }
 
-func (t Text) SocialCommentStatePlaceholder(v string) (string, bool) {
+func (t Text) SocialCommentStatePlaceholder(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DELETED":
-			return "This comment was deleted", true
+			return Message{Text: "This comment was deleted", Locale: EN}, true
 		case "HIDDEN":
-			return "This comment was hidden", true
+			return Message{Text: "This comment was hidden", Locale: EN}, true
 		}
 	}
 	switch v {
 	case "DELETED":
-		return "此留言已刪除", true
+		return Message{Text: "此留言已刪除", Locale: ZhTW}, true
 	case "HIDDEN":
-		return "此留言已被隱藏", true
+		return Message{Text: "此留言已被隱藏", Locale: ZhTW}, true
 	}
-	return "", false
+	return Message{}, false
 }

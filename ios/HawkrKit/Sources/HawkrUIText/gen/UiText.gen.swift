@@ -2568,36 +2568,66 @@ public func commonStoreCardClosedStore(_ locale: UiLocale) -> String {
 
 public func commonError(_ code: Code, _ locale: UiLocale) -> String? {
   switch (locale, code) {
-  case (.zhTw, .aborted), (.en, .aborted):
+  case (.zhTw, .aborted):
     return "資源衝突"
-  case (.zhTw, .alreadyExists), (.en, .alreadyExists):
+  case (.en, .aborted):
+    return "This action conflicts with the current state"
+  case (.zhTw, .alreadyExists):
     return "資源衝突"
-  case (.zhTw, .dataLoss), (.en, .dataLoss):
+  case (.en, .alreadyExists):
+    return "This action conflicts with the current state"
+  case (.zhTw, .dataLoss):
     return "系統錯誤"
-  case (.zhTw, .deadlineExceeded), (.en, .deadlineExceeded):
+  case (.en, .dataLoss):
+    return "Something went wrong"
+  case (.zhTw, .deadlineExceeded):
     return "服務暫時不可用"
-  case (.zhTw, .failedPrecondition), (.en, .failedPrecondition):
+  case (.en, .deadlineExceeded):
+    return "Service temporarily unavailable"
+  case (.zhTw, .failedPrecondition):
     return "資源衝突"
-  case (.zhTw, .internalError), (.en, .internalError):
+  case (.en, .failedPrecondition):
+    return "This action conflicts with the current state"
+  case (.zhTw, .internalError):
     return "系統錯誤"
-  case (.zhTw, .invalidArgument), (.en, .invalidArgument):
+  case (.en, .internalError):
+    return "Something went wrong"
+  case (.zhTw, .invalidArgument):
     return "參數錯誤"
-  case (.zhTw, .notFound), (.en, .notFound):
+  case (.en, .invalidArgument):
+    return "Invalid request"
+  case (.zhTw, .notFound):
     return "資源不存在"
-  case (.zhTw, .outOfRange), (.en, .outOfRange):
+  case (.en, .notFound):
+    return "Not found"
+  case (.zhTw, .outOfRange):
     return "參數錯誤"
-  case (.zhTw, .permissionDenied), (.en, .permissionDenied):
+  case (.en, .outOfRange):
+    return "Invalid request"
+  case (.zhTw, .permissionDenied):
     return "無權操作"
-  case (.zhTw, .resourceExhausted), (.en, .resourceExhausted):
+  case (.en, .permissionDenied):
+    return "You don't have permission to do this"
+  case (.zhTw, .resourceExhausted):
     return "操作過於頻繁，請稍後再試"
-  case (.zhTw, .unauthenticated), (.en, .unauthenticated):
+  case (.en, .resourceExhausted):
+    return "Too many requests. Please try again later"
+  case (.zhTw, .unauthenticated):
     return "未登入"
-  case (.zhTw, .unavailable), (.en, .unavailable):
+  case (.en, .unauthenticated):
+    return "You are not signed in"
+  case (.zhTw, .unavailable):
     return "服務暫時不可用"
-  case (.zhTw, .unimplemented), (.en, .unimplemented):
+  case (.en, .unavailable):
+    return "Service temporarily unavailable"
+  case (.zhTw, .unimplemented):
     return "功能暫不支援"
-  case (.zhTw, .unknown), (.en, .unknown):
+  case (.en, .unimplemented):
+    return "This feature isn't supported yet"
+  case (.zhTw, .unknown):
     return "系統錯誤"
+  case (.en, .unknown):
+    return "Something went wrong"
   default:
     return nil
   }

@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func toNote(n model.GovernanceNote) *adminpb.GovernanceNote {
@@ -467,7 +468,7 @@ func productTakedownContentError(err error, contents []model.TakedownContent) (e
 
 func evidenceImageUnavailableError(ctx context.Context, err error, contents []model.TakedownContent) (error, bool) {
 	var id uuid.UUID
-	message := ""
+	var message uitext.Message
 	var kinds []model.ContentKind
 	var productErr *catalog.EvidenceImageUnavailableError
 	var socialErr *social.EvidenceImageUnavailableError
@@ -484,7 +485,7 @@ func evidenceImageUnavailableError(ctx context.Context, err error, contents []mo
 	}
 	for i, c := range contents {
 		if c.ID == id && slices.Contains(kinds, c.Kind) {
-			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, message), createTakedownPaths), true
+			return rpc.WithFieldPaths(apperr.ForUser(apperr.KindInvalidInput, message).On(apperr.IndexedField("Takedown.Contents", i)), createTakedownPaths), true
 		}
 	}
 	return err, false

@@ -233,24 +233,6 @@
       "new": "return nil, nil",
       "test": "internal/modules/review ^TestEvidenceFreezeInvalidCaptureIsPlainError$",
       "why": "無效的 capture 不再被拒絕，凍結在沒有持有者的情況下繼續"
-    },
-    {
-      "id": "arch-guard-drops-function-form-with-reason-exemption",
-      "stack": "go",
-      "file": "backend/internal/arch/apperr_literals.go",
-      "old": "if len(call.Args) == 2 {",
-      "new": "if false && len(call.Args) == 2 {",
-      "test": "internal/arch ^TestCheckApperrLiteralsFlagsSentencesOnly$",
-      "why": "model.WithReason(apperr.X(\"...\"), reason) 的函式形式不再被豁免，守門誤抓帶 reason 的呼叫"
-    },
-    {
-      "id": "arch-guard-drops-indexedfield-exemption",
-      "stack": "go",
-      "file": "backend/internal/arch/apperr_literals.go",
-      "old": " || sel.Sel.Name == \"IndexedField\"",
-      "new": "",
-      "test": "internal/arch ^TestCheckApperrLiteralsFlagsSentencesOnly$",
-      "why": "apperr.IndexedField 的欄位路徑字串不再被豁免，守門誤抓欄位路徑"
     }
   ]
 }

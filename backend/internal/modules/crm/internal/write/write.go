@@ -280,7 +280,7 @@ func (s *Service) AddCustomerTags(ctx context.Context, storeID, buyerID int64, n
 		if err != nil {
 			var e *apperr.Error
 			if errors.As(err, &e) {
-				return model.Customer{}, apperr.InvalidInputOn([]string{apperr.IndexedField("Names", i)}, "%s", e.Message)
+				return model.Customer{}, e.ForwardAsInvalidInput(e.ViolationFor(apperr.IndexedField("Names", i)))
 			}
 			return model.Customer{}, err
 		}

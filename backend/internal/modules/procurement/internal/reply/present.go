@@ -43,7 +43,7 @@ func RecordedValue(l uitext.Locale, r slots.Recorded) string {
 
 func unitLabel(l uitext.Locale, code string) string {
 	if label, ok := uitext.For(l).CommonUnit(code); ok {
-		return label
+		return label.String()
 	}
 	return code
 }

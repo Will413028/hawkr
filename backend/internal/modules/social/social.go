@@ -43,8 +43,8 @@ import (
 
 type EvidenceImageUnavailableError = evidence.EvidenceImageUnavailableError
 
-func EvidenceImageUnavailableText(ctx context.Context) string {
-	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx)).Text
+func EvidenceImageUnavailableText(ctx context.Context) uitext.Message {
+	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx))
 }
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum

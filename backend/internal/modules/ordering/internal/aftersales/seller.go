@@ -151,7 +151,7 @@ func underReturnLabel(err error) error {
 	for i := range violations {
 		violations[i].Field = "return_label." + violations[i].Field
 	}
-	return apperr.InvalidInputFields(violations, "%s", uitext.Message{Text: e.Message, Locale: e.Locale()})
+	return e.ForwardAsInvalidInput(violations...)
 }
 
 func returnShippingPayer(l uitext.Locale, reason model.ReturnReasonCode, chosen model.ReturnShippingPayer) (model.ReturnShippingPayer, error) {

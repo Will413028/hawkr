@@ -166,8 +166,8 @@
    "id": "app-version-gate-exists-becomes-version-conflict",
    "stack": "go-integration",
    "file": "backend/internal/modules/content/internal/appversion/appversion.go",
-   "old": "apperr.AlreadyExists(\"the app version gate already exists\").WithReason(apperr.ReasonVersionConflict)",
-   "new": "apperr.VersionConflict(\"the app version gate already exists\")",
+   "old": "apperr.DeveloperOnly(apperr.KindAlreadyExists, \"the app version gate already exists\").WithReason(apperr.ReasonVersionConflict)",
+   "new": "apperr.DeveloperOnly(apperr.KindVersionConflict, \"the app version gate already exists\")",
    "test": "internal/modules/content ^TestAppVersionGateCreateOnlyCreatesAndUpdateNeedsTheVersion$",
    "why": "建立已存在的版本門檻回 ABORTED：違反 AIP-133 的 ALREADY_EXISTS"
   },
@@ -175,8 +175,8 @@
    "id": "app-version-gate-exists-http-code-becomes-aborted",
    "stack": "go-integration",
    "file": "backend/internal/modules/content/internal/appversion/appversion.go",
-   "old": "apperr.AlreadyExists(\"the app version gate already exists\").WithReason(apperr.ReasonVersionConflict)",
-   "new": "apperr.VersionConflict(\"the app version gate already exists\")",
+   "old": "apperr.DeveloperOnly(apperr.KindAlreadyExists, \"the app version gate already exists\").WithReason(apperr.ReasonVersionConflict)",
+   "new": "apperr.DeveloperOnly(apperr.KindVersionConflict, \"the app version gate already exists\")",
    "test": "internal/httpapi/content ^TestAppVersionGates$",
    "why": "對外錯誤碼要維持 ALREADY_EXISTS"
   },

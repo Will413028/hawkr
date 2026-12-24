@@ -1000,7 +1000,7 @@ func escalate(ctx context.Context, q *store.Queries, accountID int64, severity m
 
 func groundTextOf(g model.TerminationGround) string {
 	if text, ok := uitext.Staff().SellerTerminationGround(string(g)); ok {
-		return text
+		return text.String()
 	}
 	return string(g)
 }

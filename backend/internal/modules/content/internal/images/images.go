@@ -41,7 +41,7 @@ type Resolved struct {
 func Require(ctx context.Context, slots ...Slot) error {
 	for _, s := range slots {
 		if s.Token == "" && s.Current == "" {
-			return apperr.InvalidInputOn([]string{s.Field}, "%s", media.ImageRequiredMessage(ctx))
+			return apperr.ForUser(apperr.KindInvalidInput, media.ImageRequiredMessage(ctx)).On(s.Field)
 		}
 	}
 	return nil

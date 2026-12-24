@@ -6,7 +6,9 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
+	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -45,6 +47,9 @@ type ErrTextSite struct {
 	Sentence string
 	Source   string
 	Reasoned bool
+
+	Developer bool
+	Param     bool
 }
 
 type ErrTextResult struct {
@@ -53,6 +58,9 @@ type ErrTextResult struct {
 	Methods    map[string][]string
 	Funcs      []ErrTextFunc
 	Constructs int
+
+	LocaleReads  []ErrTextSite
+	Constructors []ErrTextSite
 }
 
 type ErrTextFunc struct {
@@ -67,10 +75,11 @@ type ErrTextFunc struct {
 }
 
 type errTextSink struct {
-	name     string
-	sentence int
-	field    int
-	kind     string
+	name      string
+	sentence  int
+	field     int
+	kind      string
+	developer bool
 }
 
 type errTextAnalyzer struct {
@@ -322,11 +331,21 @@ func (a *errTextAnalyzer) sinkFor(p *ErrTextPackage, call *ast.CallExpr) (errTex
 				return errTextSink{name: "apperr." + name, sentence: 1, field: -1, kind: errTextDirect}, true
 			case "ResourceExhausted":
 				return errTextSink{name: "apperr." + name, sentence: 1, field: -1, kind: errTextDirect}, true
+			case "LegacyViolation":
+				return errTextSink{name: "apperr." + name, sentence: 1, field: 0, kind: errTextDirect}, true
+			case "DeveloperOnly":
+				return errTextSink{name: "apperr." + name, sentence: 1, field: -1, kind: errTextDeveloper, developer: true}, true
+			case "DeveloperViolation":
+				return errTextSink{name: "apperr." + name, sentence: 1, field: 0, kind: errTextDeveloper, developer: true}, true
 			}
 		case strings.HasSuffix(path, "internal/httpapi/rpc") && sig.Recv() == nil:
 			switch name {
 			case "Error":
 				return errTextSink{name: "rpc.Error", sentence: 1, field: -1, kind: errTextDeveloper}, true
+			case "DeveloperError":
+				return errTextSink{name: "rpc." + name, sentence: 1, field: -1, kind: errTextDeveloper, developer: true}, true
+			case "DeveloperFieldError":
+				return errTextSink{name: "rpc." + name, sentence: 1, field: 0, kind: errTextDeveloper, developer: true}, true
 			case "CommonError", "CommonFailure", "NegotiatedCommonError", "NegotiatedRetryLater", "RetryLater":
 				return errTextSink{name: "rpc." + name, sentence: -1, field: -1, kind: errTextCatalog}, true
 			}
@@ -426,6 +445,9 @@ func (a *errTextAnalyzer) trace(p *ErrTextPackage, e ast.Expr, depth int, seen m
 				return a.trace(p, v.Args[0], depth+1, seen)
 			}
 			return unknown
+		}
+		if sel, ok := ast.Unparen(v.Fun).(*ast.SelectorExpr); ok && f.Name() == "String" && errTextIsMessage(p.Info.TypeOf(sel.X)) {
+			return []errTextTrace{{text: "〈目錄句 " + types.ExprString(sel.X) + "〉", source: errTextDotText}}
 		}
 		if f.Pkg() != nil && f.Pkg().Path() == "fmt" && f.Name() == "Sprintf" && len(v.Args) > 0 {
 			return a.format(p, v.Args[0], v.Args[1:], depth, seen)
@@ -645,7 +667,7 @@ func errTextReasoned(p *ErrTextPackage, body ast.Node) map[*ast.CallExpr]bool {
 }
 
 func (a *errTextAnalyzer) walk(p *ErrTextPackage, res *ErrTextResult) {
-	if strings.HasSuffix(p.Path, "internal/platform/apperr") {
+	if errTextOwnsMessages(p.Path) {
 		return
 	}
 	for _, f := range p.Files {
@@ -660,11 +682,15 @@ func (a *errTextAnalyzer) walk(p *ErrTextPackage, res *ErrTextResult) {
 	}
 }
 
-func (a *errTextAnalyzer) register(param *errTextParam, kind string) {
+func errTextOwnsMessages(path string) bool {
+	return strings.HasSuffix(path, "internal/platform/apperr") || strings.HasSuffix(path, "internal/platform/uitext")
+}
+
+func (a *errTextAnalyzer) register(param *errTextParam, kind string, developer bool) {
 	if _, ok := a.wrappers[param.key]; ok {
 		return
 	}
-	a.wrappers[param.key] = errTextSink{name: errTextShort(param.key), sentence: param.index, field: -1, kind: kind}
+	a.wrappers[param.key] = errTextSink{name: errTextShort(param.key), sentence: param.index, field: -1, kind: kind, developer: developer}
 }
 
 func errTextShort(key string) string {
@@ -677,7 +703,7 @@ func errTextShort(key string) string {
 
 func (a *errTextAnalyzer) walkBody(p *ErrTextPackage, scope errTextScope, body ast.Node, res *ErrTextResult) {
 	reasoned := errTextReasoned(p, body)
-	emit := func(n ast.Node, call, field, sentence, source string, isReasoned bool) {
+	emit := func(n ast.Node, call, field, sentence, source string, isReasoned bool, developer, param bool) {
 		if res == nil {
 			return
 		}
@@ -685,6 +711,7 @@ func (a *errTextAnalyzer) walkBody(p *ErrTextPackage, scope errTextScope, body a
 		res.Sites = append(res.Sites, ErrTextSite{
 			File: file, Line: line, Column: col, Func: scope.name, Node: scope.node,
 			Call: call, Field: field, Sentence: sentence, Source: source, Reasoned: isReasoned,
+			Developer: developer, Param: param,
 		})
 	}
 	text := func(e ast.Expr) string {
@@ -716,7 +743,7 @@ func (a *errTextAnalyzer) walkBody(p *ErrTextPackage, scope errTextScope, body a
 						args = append(args, sel.Sel.Name)
 					}
 				}
-				emit(v, sink.name, field, "〈共用通用句 "+strings.Join(args, " ")+"〉", errTextCatalog, isReasoned)
+				emit(v, sink.name, field, "〈共用通用句 "+strings.Join(args, " ")+"〉", errTextCatalog, isReasoned, false, false)
 				return true
 			}
 			if sink.sentence >= len(v.Args) {
@@ -735,7 +762,7 @@ func (a *errTextAnalyzer) walkBody(p *ErrTextPackage, scope errTextScope, body a
 			done := map[string]bool{}
 			for _, t := range traces {
 				if t.param != nil {
-					a.register(t.param, errTextWrapper)
+					a.register(t.param, errTextWrapper, sink.developer)
 					if isReasoned {
 						a.reasonW[t.param.key] = true
 					}
@@ -748,62 +775,42 @@ func (a *errTextAnalyzer) walkBody(p *ErrTextPackage, scope errTextScope, body a
 				switch {
 				case source == errTextDirect && !errTextHasHan(t.text) && !isReasoned:
 					source = errTextDeveloper
-				case sink.name == "rpc.Error":
+				case sink.name == "rpc.Error" || sink.developer:
 				case isReasoned && (source == errTextDirect || source == errTextVariable):
 					source = errTextCatalog
 				case source == errTextDirect && !direct:
 					source = errTextWrapper
 				}
-				emit(v, sink.name, field, t.text, source, isReasoned)
+				emit(v, sink.name, field, t.text, source, isReasoned, sink.developer, t.param != nil)
 			}
 		case *ast.CompositeLit:
 			typ := p.Info.TypeOf(v)
-			var textField, label string
-			switch {
-			case errTextNamed(typ, "internal/platform/apperr", "FieldViolation"):
-				textField, label = "Message", "apperr.FieldViolation"
-			case errTextIsMessage(typ):
-				textField, label = "Text", "uitext.Message"
-			default:
+			if !errTextIsMessage(typ) {
 				return true
 			}
-			var value, fieldExpr ast.Expr
+			textField, label := "Text", "uitext.Message"
+			var value ast.Expr
 			for i, el := range v.Elts {
 				if kv, ok := el.(*ast.KeyValueExpr); ok {
-					id, ok := kv.Key.(*ast.Ident)
-					if !ok {
-						continue
-					}
-					switch id.Name {
-					case textField:
+					if id, ok := kv.Key.(*ast.Ident); ok && id.Name == textField {
 						value = kv.Value
-					case "Field":
-						fieldExpr = kv.Value
 					}
-				} else if textField == "Text" && i == 0 {
+				} else if i == 0 {
 					value = el
-				} else if textField == "Message" && i == 1 {
-					value = el
-				} else if textField == "Message" && i == 0 {
-					fieldExpr = el
 				}
 			}
 			if value == nil {
 				return true
 			}
-			field := ""
-			if fieldExpr != nil {
-				field = text(fieldExpr)
-			}
 			for _, t := range a.trace(p, value, 0, map[types.Object]bool{}) {
 				if t.param != nil {
-					a.register(t.param, errTextWrapper)
+					a.register(t.param, errTextWrapper, false)
 				}
 				source := t.source
-				if label == "uitext.Message" && (source == errTextDirect || source == errTextVariable) {
+				if source == errTextDirect || source == errTextVariable {
 					source = errTextMessage
 				}
-				emit(v, label, field, t.text, source, false)
+				emit(v, label, "", t.text, source, false, false, t.param != nil)
 			}
 		}
 		return true
@@ -818,7 +825,7 @@ func (a *errTextAnalyzer) calleeKey(p *ErrTextPackage, call *ast.CallExpr) strin
 }
 
 func (a *errTextAnalyzer) reads(p *ErrTextPackage, res *ErrTextResult) {
-	if strings.HasSuffix(p.Path, "internal/platform/apperr") {
+	if errTextOwnsMessages(p.Path) {
 		return
 	}
 	for _, f := range p.Files {
@@ -828,7 +835,19 @@ func (a *errTextAnalyzer) reads(p *ErrTextPackage, res *ErrTextResult) {
 		for _, d := range f.Decls {
 			for _, top := range a.topLevel(p, d) {
 				ast.Inspect(top.body, func(n ast.Node) bool {
+					if id, ok := n.(*ast.Ident); ok {
+						if name, ok := errTextConstructor(p.Info.Uses[id]); ok {
+							file, line, col := a.position(id)
+							res.Constructors = append(res.Constructors, ErrTextSite{File: file, Line: line, Column: col, Func: top.scope.name, Call: name})
+						}
+						return true
+					}
 					sel, ok := n.(*ast.SelectorExpr)
+					if ok && sel.Sel.Name == "Locale" && errTextIsMessage(p.Info.TypeOf(sel.X)) {
+						file, line, col := a.position(sel)
+						res.LocaleReads = append(res.LocaleReads, ErrTextSite{File: file, Line: line, Column: col, Func: top.scope.name, Call: "讀取", Sentence: types.ExprString(sel)})
+						return true
+					}
 					if !ok || a.consumed[sel] {
 						return true
 					}
@@ -851,6 +870,84 @@ func (a *errTextAnalyzer) reads(p *ErrTextPackage, res *ErrTextResult) {
 			}
 		}
 	}
+}
+
+func errTextConstructor(o types.Object) (string, bool) {
+	f, ok := o.(*types.Func)
+	if !ok || f.Pkg() == nil || !strings.HasSuffix(f.Pkg().Path(), "internal/platform/uitext") {
+		return "", false
+	}
+	switch f.Name() {
+	case "StoredContent", "TestMessage":
+		return f.Name(), true
+	}
+	return "", false
+}
+
+var errTextPlaceholder = regexp.MustCompile(`〈[^〉]*〉`)
+
+type ErrTextUsage struct {
+	Hardcoded int
+	Legacy    int
+	Reads     int
+}
+
+var errTextConstructorCallers = map[string][]string{
+	"StoredContent": {"backend/internal/modules/notification/internal/registry"},
+}
+
+func ErrTextLedger(res ErrTextResult) (map[string]ErrTextUsage, []string) {
+	usage := map[string]ErrTextUsage{}
+	var forbidden []string
+	at := func(s ErrTextSite) string { return fmt.Sprintf("%s:%d %s", s.File, s.Line, s.Call) }
+	add := func(s ErrTextSite, u ErrTextUsage) {
+		dir := path.Dir(s.File)
+		sum := usage[dir]
+		sum.Hardcoded += u.Hardcoded
+		sum.Legacy += u.Legacy
+		sum.Reads += u.Reads
+		usage[dir] = sum
+	}
+	for _, s := range res.Sites {
+		switch {
+		case s.Developer:
+			userSentence := errTextHasHan(errTextPlaceholder.ReplaceAllString(s.Sentence, "")) || s.Source == errTextCatalog || s.Source == errTextDotText || (s.Source == errTextForward && !s.Param)
+			if userSentence {
+				forbidden = append(forbidden, at(s)+"：開發者入口收到使用者句或漢字 "+s.Sentence)
+			}
+		case s.Call == "讀取":
+			add(s, ErrTextUsage{Reads: 1})
+		case s.Call == "uitext.Message":
+			add(s, ErrTextUsage{Hardcoded: 1})
+		case strings.HasPrefix(s.Sentence, "〈共用通用句"):
+		default:
+			u := ErrTextUsage{Legacy: 1}
+			switch s.Source {
+			case errTextDirect, errTextWrapper, errTextVariable, errTextMessage, errTextForward, errTextDeveloper:
+				u.Hardcoded = 1
+			case errTextDotText:
+				u.Reads = 1
+			}
+			add(s, u)
+		}
+	}
+	for _, s := range res.LocaleReads {
+		add(s, ErrTextUsage{Reads: 1})
+	}
+	for _, s := range res.Constructors {
+		if !slices.Contains(errTextConstructorCallers[s.Call], path.Dir(s.File)) {
+			forbidden = append(forbidden, at(s)+"：只有資料庫內容的公告與測試可以自己建立 uitext.Message")
+		}
+	}
+	return usage, forbidden
+}
+
+func generatedFile(src []byte) bool {
+	head := string(src)
+	if len(head) > 600 {
+		head = head[:600]
+	}
+	return strings.Contains(head, "Code generated") && strings.Contains(head, "DO NOT EDIT")
 }
 
 func errTextUnalias(t types.Type) types.Type {

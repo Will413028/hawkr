@@ -277,7 +277,8 @@ func (d Deps) shipments(o Order) []shipment {
 	for _, s := range o.Shipments {
 		name := s.CarrierName
 		if name == "" {
-			name, _ = uitext.For(d.Locale).OrderingCarrier(s.Carrier)
+			label, _ := uitext.For(d.Locale).OrderingCarrier(s.Carrier)
+			name = label.String()
 		}
 		out = append(out, shipment{Carrier: name, TrackingNo: s.TrackingNo, ShippedAt: taipeiTime(s.ShippedAt)})
 	}

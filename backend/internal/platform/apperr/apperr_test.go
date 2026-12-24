@@ -47,22 +47,19 @@ func TestMessageIsFormatted(t *testing.T) {
 
 func TestInvalidInputOnUsesTheMessage(t *testing.T) {
 	e := InvalidInputOn([]string{"PreviewImageToken", "PopupImageToken"}, "新增 banner 必須上傳預覽圖與彈窗圖")
-	want := []FieldViolation{
-		{Field: "PreviewImageToken", Message: e.Message},
-		{Field: "PopupImageToken", Message: e.Message},
-	}
-	if len(e.FieldViolations()) != len(want) || e.FieldViolations()[0] != want[0] || e.FieldViolations()[1] != want[1] {
-		t.Fatalf("Violations = %+v，預期 %+v", e.FieldViolations(), want)
+	got := e.FieldViolations()
+	if len(got) != 2 || got[0].Field != "PreviewImageToken" || got[1].Field != "PopupImageToken" || got[0].Message() != e.Message || got[1].Message() != e.Message {
+		t.Fatalf("Violations = %+v", got)
 	}
 }
 
 func TestInvalidInputFieldsKeepsPerFieldMessages(t *testing.T) {
-	e := InvalidInputFields([]FieldViolation{{"A", "缺 A"}, {"B", "缺 B"}}, "申請資料不完整")
+	e := InvalidInputFields([]FieldViolation{LegacyViolation("A", "缺 A"), LegacyViolation("B", "缺 B")}, "申請資料不完整")
 	if e.Kind() != KindInvalidInput {
 		t.Fatalf("Kind = %v", e.Kind())
 	}
 	got := e.FieldViolations()
-	if len(got) != 2 || got[0] != (FieldViolation{"A", "缺 A"}) || got[1] != (FieldViolation{"B", "缺 B"}) {
+	if len(got) != 2 || got[0].Field != "A" || got[0].Message() != "缺 A" || got[1].Field != "B" || got[1].Message() != "缺 B" {
 		t.Fatalf("FieldViolations = %+v", got)
 	}
 }

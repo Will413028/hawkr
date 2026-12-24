@@ -500,12 +500,12 @@ func TestLocalizedMessageCarriesTheMessageLocale(t *testing.T) {
 
 func TestTransportTextComesFromTheCatalogWithTheResolvedLocale(t *testing.T) {
 	want := map[connect.Code]string{
-		connect.CodeUnauthenticated:   "未登入",
-		connect.CodePermissionDenied:  "無權操作",
-		connect.CodeUnavailable:       "服務暫時不可用",
-		connect.CodeInternal:          "系統錯誤",
-		connect.CodeDeadlineExceeded:  "服務暫時不可用",
-		connect.CodeResourceExhausted: "操作過於頻繁，請稍後再試",
+		connect.CodeUnauthenticated:   "You are not signed in",
+		connect.CodePermissionDenied:  "You don't have permission to do this",
+		connect.CodeUnavailable:       "Service temporarily unavailable",
+		connect.CodeInternal:          "Something went wrong",
+		connect.CodeDeadlineExceeded:  "Service temporarily unavailable",
+		connect.CodeResourceExhausted: "Too many requests. Please try again later",
 	}
 	ctx := uitext.WithLocale(context.Background(), uitext.EN)
 	for code, text := range want {
@@ -527,13 +527,13 @@ func TestTransportTextComesFromTheCatalogWithTheResolvedLocale(t *testing.T) {
 			}
 		}
 	}
-	if lm == nil || lm.GetLocale() != "zh-TW" || lm.GetMessage() != "未登入" {
+	if lm == nil || lm.GetLocale() != "en" || lm.GetMessage() != "You are not signed in" {
 		t.Errorf("LocalizedMessage = %v", lm)
 	}
 	ce = toConnect(ctx, fmt.Errorf("查詢：%w", context.DeadlineExceeded)).err
 	for _, d := range ce.Details() {
 		if v, err := d.Value(); err == nil {
-			if m, ok := v.(*errdetails.LocalizedMessage); ok && m.GetLocale() != "zh-TW" {
+			if m, ok := v.(*errdetails.LocalizedMessage); ok && m.GetLocale() != "en" {
 				t.Errorf("逾時的 LocalizedMessage locale = %q", m.GetLocale())
 			}
 		}
@@ -646,10 +646,10 @@ func TestAppErrLocalizedMessageKeepsTheMessageLocale(t *testing.T) {
 }
 
 func TestCommonFailureKeepsTheRequestLocale(t *testing.T) {
-	for l, want := range map[uitext.Locale]string{uitext.EN: "zh-TW", uitext.ZhTW: "zh-TW"} {
+	for l, want := range map[uitext.Locale]string{uitext.EN: "en", uitext.ZhTW: "zh-TW"} {
 		ctx := uitext.WithLocale(context.Background(), l)
 		msg, locales := localesOf(t, toConnect(ctx, CommonFailure(ctx, connect.CodePermissionDenied)).err)
-		if want := []string{"message:" + want}; !slices.Equal(locales, want) || msg != CommonText(ctx, connect.CodePermissionDenied).Text {
+		if want := []string{"message:" + want}; !slices.Equal(locales, want) || msg != CommonText(ctx, connect.CodePermissionDenied).String() {
 			t.Errorf("%s：message = %q，locales = %v", l, msg, locales)
 		}
 	}

@@ -53,3 +53,7 @@
 
 - **接受的代價**：`/en` 開啟前須完成英文翻譯、語言切換器、server-side locale 快取隔離與 `/en` 404 頁（`LAUNCH_BLOCKERS`）；原兩支 Flutter App 已從 `dev` 刪除（保存於 tag `flutter-freeze-2026-12-06`）並改以單一 iOS Swift App 重寫（`docs/adr/2026-12-06-ios-only-swift-single-app.md`），未來 Swift 端承接同一套 `Accept-Language`、`zh-TW`/`en` 與共用目錄契約。
 - **重新評估條件**：出現第三語系或第一位非工程譯者時引入自架 Tolgee／Weblate；RPC 需與 UI 語系獨立切換語言時加 `language_code`；英文買家比例或回饋顯示需要時評估 UGC 機器翻譯加「顯示原文」並解除 `/en` UGC 頁的 `noindex`；ECMA-402 與 Swift 有穩定 MF2 支援時評估升級；律師審閱法律文件條款後調整語言條款。
+
+## 修訂：`apperr` 的使用者句只收目錄句（2026-12-24，Will 決定）
+
+原決策段保留歷史。D3「`apperr` 收依 tag 延後組字的文字值……給使用者看一律附 `LocalizedMessage`」改依 `2026-12-24-user-errors-from-text-catalogs.md`：使用者入口只收 `uitext.Message`，開發者入口的錯誤不附頂層 `LocalizedMessage`。

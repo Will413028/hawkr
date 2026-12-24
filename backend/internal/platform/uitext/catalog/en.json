@@ -144,6 +144,51 @@
     "common.Unit.UNIT_SET": {
       "message": "set"
     },
+    "common.error.ABORTED": {
+      "message": "This action conflicts with the current state"
+    },
+    "common.error.ALREADY_EXISTS": {
+      "message": "This action conflicts with the current state"
+    },
+    "common.error.DATA_LOSS": {
+      "message": "Something went wrong"
+    },
+    "common.error.DEADLINE_EXCEEDED": {
+      "message": "Service temporarily unavailable"
+    },
+    "common.error.FAILED_PRECONDITION": {
+      "message": "This action conflicts with the current state"
+    },
+    "common.error.INTERNAL": {
+      "message": "Something went wrong"
+    },
+    "common.error.INVALID_ARGUMENT": {
+      "message": "Invalid request"
+    },
+    "common.error.NOT_FOUND": {
+      "message": "Not found"
+    },
+    "common.error.OUT_OF_RANGE": {
+      "message": "Invalid request"
+    },
+    "common.error.PERMISSION_DENIED": {
+      "message": "You don't have permission to do this"
+    },
+    "common.error.RESOURCE_EXHAUSTED": {
+      "message": "Too many requests. Please try again later"
+    },
+    "common.error.UNAUTHENTICATED": {
+      "message": "You are not signed in"
+    },
+    "common.error.UNAVAILABLE": {
+      "message": "Service temporarily unavailable"
+    },
+    "common.error.UNIMPLEMENTED": {
+      "message": "This feature isn't supported yet"
+    },
+    "common.error.UNKNOWN": {
+      "message": "Something went wrong"
+    },
     "coupon.CampaignStatus.CAMPAIGN_STATUS_ACTIVE": {
       "message": "Active"
     },

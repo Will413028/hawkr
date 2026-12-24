@@ -257,7 +257,7 @@ func TestListAiStylesPropagatesUsageReadErrors(t *testing.T) {
 
 func TestNonSellerPermissionDeniedUsesTheCatalogTextAndItsLocale(t *testing.T) {
 	c := setup(t, &fakeModule{})
-	for _, lang := range []string{"zh-TW", "en"} {
+	for lang, want := range map[string]string{"zh-TW": "無權操作", "en": "You don't have permission to do this"} {
 		req := as(connect.NewRequest(&pb.ListAiStylesRequest{}), sellerAccount+1)
 		req.Header().Set("Accept-Language", lang)
 		_, err := c.ListAiStyles(t.Context(), req)
@@ -268,7 +268,7 @@ func TestNonSellerPermissionDeniedUsesTheCatalogTextAndItsLocale(t *testing.T) {
 		if len(msgs) != 1 {
 			t.Fatalf("%s：LocalizedMessage %d 筆", lang, len(msgs))
 		}
-		if msgs[0].GetMessage() != "無權操作" || msgs[0].GetLocale() != "zh-TW" {
+		if msgs[0].GetMessage() != want || msgs[0].GetLocale() != lang {
 			t.Errorf("%s：%q（%s）", lang, msgs[0].GetMessage(), msgs[0].GetLocale())
 		}
 	}

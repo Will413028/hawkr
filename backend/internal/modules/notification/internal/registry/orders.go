@@ -241,12 +241,7 @@ var orderHandlingOverdueBuyer = Define(Definition[OrderParams]{
 })
 
 func carrierLabel(l uitext.Locale, code string) (uitext.Message, bool) {
-	used := uitext.ZhTW
-	if l == uitext.EN {
-		used = uitext.EN
-	}
-	label, ok := uitext.For(used).OrderingCarrier(code)
-	return uitext.Message{Text: label, Locale: used}, ok
+	return uitext.For(l).OrderingCarrier(code)
 }
 
 var orderShippedBuyer = Define(Definition[OrderShippedParams]{

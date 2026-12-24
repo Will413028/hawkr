@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 167 份 ADR：現行有效 138 份、已取代 29 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 168 份 ADR：現行有效 139 份、已取代 29 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -28,6 +28,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-24 | [使用者錯誤句只收文字目錄句，開發者錯誤走另一個入口](2026-12-24-user-errors-from-text-catalogs.md) |  |
 | 2026-12-20 | [運費改用賣家自訂的運送設定檔與區域，金額帶幣別（整合版）](2026-12-20-shipping-profiles-seller-zones-money-consolidated.md) |  |
 | 2026-12-16 | [地址改用國際通用模型，台灣代碼表降為台灣的地區資料](2026-12-16-international-postal-address-model.md) |  |
 | 2026-12-12 | [詢價停止寫入依原因拆成各自的 ErrorReason，讀取面以 enum 暴露關閉原因](2026-12-12-rfq-write-closure-reasons-by-cause.md) |  |

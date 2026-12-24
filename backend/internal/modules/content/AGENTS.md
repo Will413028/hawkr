@@ -18,7 +18,7 @@ schema `content`（`db/schema.sql`）：`banners`（兩張圖的 asset ID 是 UU
 
 - 根套件保留 `Module`、`New`、`Migrations`、公開型別別名與轉呼叫方法；整合測試以 `content_test` 經公開 API 驗證。
 - 根套件的 `Deps` 是組裝 API；`internal/model` 只定義對外型別；`internal/banner`、`internal/appversion` 各自宣告最小 `Deps` 並實作 use case 和規則。
-- `internal/images` 封裝 media 的圖片確認與退場資產的集合差；`internal/validation` 放共用的純輸入檢查；每頁筆數由 `internal/platform/pagination` 擁有；`internal/store` 是 sqlc 生成的查詢套件。
+- `internal/images` 封裝 media 的圖片確認與退場資產的集合差；`internal/validation` 放共用的純輸入檢查；`internal/text` 是由 `text/*.json` 生成的使用者錯誤句（`make uitext`）；每頁筆數由 `internal/platform/pagination` 擁有；`internal/store` 是 sqlc 生成的查詢套件。
 - 模組內依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`；增加子領域時同步修改圖。
 
 ## 不變量

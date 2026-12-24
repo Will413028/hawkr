@@ -66,6 +66,7 @@
   - 停止條件：發現有 client 依伺服器中文句做分支。
 - [ ] **2. 新入口與一個小模組跑通**（被擋於：1、D1）
   - 開工第一件事：寫新 ADR，記錄兩個入口、欄位違規的規則與 D1 的結論，取代 `2026-09-25-api-error-model.md` 與多語系 ADR 中對應的段落。
+  - website 所有顯示 Connect 錯誤的地方改走 `userMessage` 並加守門（與本步驟一起併入）。
   - 修改：`platform/apperr`、`platform/uitext`、`cmd/uitext-gen`、`httpapi/rpc`（`RequiredField`、`UserError`、`Error`、`fromAppErr`）、`httpapi/session.go`；新增：`content` 的 `internal/text`；取代並刪除 `internal/arch/apperr_literals.go`；`media`、im、social、catalog 回傳 `string` 的句子函式與其呼叫端；`uitext.Message` 加語系讀取方法（文字用既有的 `String()`），守門擋新的 `.Text`／`.Locale` 直接讀取，步驟 3–7 順手換掉舊的。
   - 舊入口暫留，守門的允許清單逐套件列出還在用的，只能變短。
   - 消費端：`rg -n 'apperr\.|rpc\.(RequiredField|UserError|Error)\(' backend --type go`

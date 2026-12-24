@@ -8,13 +8,9 @@ import (
 )
 
 func categoryLabel(l uitext.Locale, c policy.Category) (uitext.Message, error) {
-	used := uitext.ZhTW
-	if l == uitext.EN {
-		used = uitext.EN
-	}
-	label, ok := uitext.For(used).CommonPolicyCategory(string(c))
+	label, ok := uitext.For(l).CommonPolicyCategory(string(c))
 	if !ok {
 		return uitext.Message{}, fmt.Errorf("政策分類 %q 沒有顯示文字", c)
 	}
-	return uitext.Message{Text: label, Locale: used}, nil
+	return label, nil
 }

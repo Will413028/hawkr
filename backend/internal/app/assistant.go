@@ -131,7 +131,7 @@ func assistantOrder(o ordering.Order, shipments []ordering.OrderShipment, afterS
 
 func unitName(text uitext.Text, code string) string {
 	label, _ := text.CommonUnit(code)
-	return label
+	return label.String()
 }
 
 func returnIfUnanswered(reason ordering.ReturnReasonCode) string {

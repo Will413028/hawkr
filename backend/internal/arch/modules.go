@@ -245,11 +245,12 @@ var InternalDependencies = map[string]InternalGraph{
 	}},
 	"content": {
 		Packages: map[string][]string{
-			"appversion": {"model", "store", "validation"},
-			"banner":     {"images", "model", "store", "validation"},
+			"appversion": {"model", "store", "text", "validation"},
+			"banner":     {"images", "model", "store", "text", "validation"},
 			"images":     {"model"},
 			"model":      {},
 			"store":      {},
+			"text":       {},
 			"validation": {},
 		},
 	},

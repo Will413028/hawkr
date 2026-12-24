@@ -22,8 +22,8 @@
       "id": "error-locale-label-fixed-zh",
       "stack": "go",
       "file": "backend/internal/httpapi/rpc/errors.go",
-      "old": "addDetail(ce, LocalizedMessage(uitext.Message{Text: ae.Message, Locale: ae.Locale()}))",
-      "new": "addDetail(ce, LocalizedMessage(uitext.Message{Text: ae.Message, Locale: uitext.ZhTW}))",
+      "old": "addDetail(ce, localized(sentence, locale))",
+      "new": "_ = locale\n\t\taddDetail(ce, localized(sentence, uitext.ZhTW))",
       "test": "internal/httpapi/coupon ^TestErrorLocaleFollowsTheRequestLocale$",
       "why": "LocalizedMessage.locale 一律標 zh-TW（B7-2 審查 R2-f）：en 請求拿到 en 句子卻標 zh-TW，測試要紅。"
     },

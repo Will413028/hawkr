@@ -259,8 +259,8 @@ func StockQuantityInvalidText(ctx context.Context) uitext.Message {
 	return text.StockQuantityInvalid(uitext.LocaleFrom(ctx))
 }
 
-func EvidenceImageUnavailableText(ctx context.Context) string {
-	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx)).Text
+func EvidenceImageUnavailableText(ctx context.Context) uitext.Message {
+	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx))
 }
 
 type Deps struct {

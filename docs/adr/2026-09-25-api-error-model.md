@@ -154,3 +154,7 @@
 - 決策「`message` 給開發者看……內容可以與使用者文字相同，不另寫英文版」：改為 `Status.message` 與 `FieldViolation.description` 由 `ErrorInfo.reason` 加 metadata 自動產生，給開發者看，不隨請求語系變，也不顯示給使用者。TS 與 Dart 的 client 同一刀拿掉在 `FieldViolation` 沒有 `localized_message` 時退回 `description` 的做法；每個要給使用者看的 `FieldViolation` 必須帶 `localized_message`。
 - 決策「`LocalizedMessage` 的 `locale` 固定 `zh-TW`」：`locale` 是實際使用的語系。同步回應依 client transport 送的單一值 `Accept-Language`（伺服器協商，信心值 No 時用 zh-TW，回應帶 `Vary: Accept-Language`）；非同步訊息依收件人 `preferred_locale`；admin RPC 固定 zh-TW。
 - 後果「需要第二個語系：locale 改由請求決定」：已執行，依上條。
+
+## 修訂：使用者句只收文字目錄句（2026-12-24，Will 決定）
+
+原決策段保留歷史。D3「文字由產生錯誤的模組寫，經 `apperr` 傳到傳輸層」與 D4 欄位文字的來源，改依 `2026-12-24-user-errors-from-text-catalogs.md`：使用者句只收目錄句；client 寫錯的錯誤只有英文開發者訊息、頂層不帶 `LocalizedMessage`；欄位違規沒有使用者句時由伺服器填通用句。

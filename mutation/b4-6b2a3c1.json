@@ -62,15 +62,6 @@
       "new": "} else if false {",
       "test": "cmd/uitext-gen ^TestReasonSentencesBelongToTheRPCSetOnly$",
       "why": "共用文案目錄接受 reasons 段，reason 句子可能出現在 client 的 TS 輸出"
-    },
-    {
-      "id": "apperr-literals-reasoned-not-exempt",
-      "stack": "go",
-      "file": "backend/internal/arch/apperr_literals.go",
-      "old": "if !ok || reasoned[call] {",
-      "new": "if !ok {",
-      "test": "internal/arch ^TestCheckApperrLiteralsFlagsSentencesOnly$",
-      "why": "帶 WithReason 的 apperr 呼叫不再豁免，句子來自 reason 的呼叫被誤抓"
     }
   ]
 }

@@ -238,7 +238,7 @@
    "id": "apperr-locale-dropped",
    "stack": "go",
    "file": "backend/internal/platform/apperr/apperr.go",
-   "old": "\t\t\te.locale = m.Locale\n",
+   "old": "\t\t\te.locale = m.Lang()\n",
    "new": "\t\t\t_ = m\n",
    "test": "internal/platform/apperr ^TestLocaleFollowsTheUitextMessageArgument$",
    "why": "apperr 不記 uitext.Message 的語系：en 句子被當成 zh-TW"
@@ -247,8 +247,8 @@
    "id": "apperr-message-locale-hardcoded",
    "stack": "go",
    "file": "backend/internal/httpapi/rpc/errors.go",
-   "old": "LocalizedMessage(uitext.Message{Text: ae.Message, Locale: ae.Locale()})",
-   "new": "LocalizedMessage(uitext.Message{Text: ae.Message, Locale: uitext.ZhTW})",
+   "old": "addDetail(ce, localized(sentence, locale))",
+   "new": "_ = locale\n\t\taddDetail(ce, localized(sentence, uitext.ZhTW))",
    "test": "internal/httpapi/rpc ^TestAppErrLocalizedMessageKeepsTheMessageLocale$",
    "why": "fromAppErr 的 LocalizedMessage 固定標 zh-TW"
   },
@@ -256,8 +256,8 @@
    "id": "apperr-violation-locale-hardcoded",
    "stack": "go",
    "file": "backend/internal/httpapi/rpc/errors.go",
-   "old": "LocalizedMessage: LocalizedMessage(uitext.Message{Text: v.Message, Locale: ae.Locale()}),",
-   "new": "LocalizedMessage: LocalizedMessage(uitext.Message{Text: v.Message, Locale: uitext.ZhTW}),",
+   "old": "lm = localized(sentence, locale)",
+   "new": "_ = locale\n\t\t\tlm = localized(sentence, uitext.ZhTW)",
    "test": "internal/httpapi/rpc ^TestAppErrLocalizedMessageKeepsTheMessageLocale$",
    "why": "欄位違規的 LocalizedMessage 固定標 zh-TW"
   },

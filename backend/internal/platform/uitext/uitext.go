@@ -64,6 +64,12 @@ type Message struct {
 
 func (m Message) String() string { return m.Text }
 
+func (m Message) Lang() Locale { return m.Locale }
+
+func StoredContent(l Locale, text string) Message { return Message{Text: text, Locale: l} }
+
+func TestMessage(l Locale, text string) Message { return Message{Text: text, Locale: l} }
+
 var dateTimeLayouts = map[Locale]string{ZhTW: "2006/01/02 15:04"}
 
 func FormatDateTime(l Locale, t time.Time) string {
