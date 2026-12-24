@@ -176,7 +176,7 @@
   - 不能動：對平決定要不要動錢的規則；明細不參與這個決定。
   - 驗收：每一種金錢變動各產生一列且同一來源重送不重複；明細總額等於對平結果；營業中、停權、關閉中、已關閉看到同一頁；不能讀別人的店。mutation 各一：漏寫一種來源、不檢查店家歸屬、依店家狀態擋下、更新舊列。
 - [ ] **6c. 限制與保留每個來源一列**（被擋於：6a-1）
-  - 範圍：（新）`seller.restrictions`：帳號、選填的店家、種類、起訖、來源識別、原因碼、是否影響身分比對；同一來源同一種類唯一；能力判斷改讀它；（刪）`suspension_periods` 與從 `measures` 即時推算的路徑。（改）`preservation.holds` 的鍵從快照 UUID 改成對象種類加文字識別碼，擁有者清單加 `seller`、`identity`；新增保留的一方先鎖該店家或帳號列，清除端鎖住該列後不上鎖重讀；（刪）`purge.sql` 直接讀來函與處分的條件。
+  - 範圍：（新）`seller.restrictions`：帳號、種類、起訖、來源識別、是否影響身分比對（欄位、鎖與分段見 `backend/docs/plans/2026-12-23-architecture-review-fixes/restrictions-and-holds-design.md`）；同一來源同一種類唯一；能力判斷改讀它；（刪）`suspension_periods` 與從 `measures` 即時推算的路徑。（改）`preservation.holds` 的鍵從快照 UUID 改成對象種類加文字識別碼，擁有者清單加 `seller`、`identity`；新增保留的一方先鎖該店家或帳號列，清除端鎖住該列後不上鎖重讀；（刪）`purge.sql` 直接讀來函與處分的條件。
   - 消費端：`rg -n "suspension_periods|effective_measures|EffectiveMeasures|preservation\." backend/internal`
   - 驗收：兩個處分重疊，撤銷一個仍受限；未開店的帳號被終止後不能開店；兩個保留重疊，解除一個仍不清除；清除進行中新增保留，兩者不會同時成立。mutation 各一。
 - [ ] **7. 依賴表等於執行期的呼叫方向**（被擋於：步驟 6；`backend/AGENTS.md` 規則 1 要求改表先更新 ADR，依據是 `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md`）
