@@ -481,6 +481,7 @@ func TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T)
 	}
 	unfinishedPreview(ctx, t, d, published)
 	bystander := seed(ctx, t, q, 42, true)
+	exec(ctx, t, d, `INSERT INTO procurement.deleted_run_keys (buyer_id, client_request_id, deleted_at) VALUES (41, $1, $3), (42, $2, $3)`, id(), id(), epoch)
 	m := New(Deps{DB: d, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake()})
 
 	deleteBuyer := func() error {
@@ -526,6 +527,9 @@ func TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T)
 	}
 	if b := snap(ctx, t, d, bystander); b.requests != 1 || b.conversations != 1 || b.turns != 1 || b.runs != 1 || b.usage != 1 || b.publishedRequestBuyerNull {
 		t.Fatalf("別的買家不受影響：%+v", b)
+	}
+	if mine, others := count(ctx, t, d, "deleted_run_keys", "buyer_id = 41"), count(ctx, t, d, "deleted_run_keys", "buyer_id = 42"); mine != 0 || others != 1 {
+		t.Fatalf("刪掉的送出鍵：本人 %d 列要 0，別人 %d 列要 1", mine, others)
 	}
 	if err := deleteBuyer(); err != nil {
 		t.Fatalf("重送要冪等：%v", err)

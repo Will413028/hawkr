@@ -18,6 +18,7 @@ import (
 const (
 	KindExpireConversationsSweep = "procurement.expire_conversations_sweep"
 	ChatRetention                = 90 * 24 * time.Hour
+	DeletedRunKeyRetention       = 24 * time.Hour
 )
 
 var errNotDue = errors.New("retention：對話還沒到期")
@@ -47,6 +48,11 @@ type ExpiryCursor struct {
 }
 
 func (s *Service) ExpirePage(ctx context.Context, after ExpiryCursor) (*ExpiryCursor, error) {
+	if after == (ExpiryCursor{}) {
+		if _, err := store.New(s.db.Conn(ctx)).PurgeDeletedRunKeys(ctx, s.now().Add(-DeletedRunKeyRetention)); err != nil {
+			return nil, fmt.Errorf("retention：清除過期的送出鍵：%w", err)
+		}
+	}
 	rows, err := store.New(s.db.Conn(ctx)).ListExpiredConversations(ctx, store.ListExpiredConversationsParams{
 		Cutoff: s.now().Add(-ChatRetention), AfterUpdatedAt: after.UpdatedAt, AfterID: after.ID, PageSize: SweepPageSize,
 	})

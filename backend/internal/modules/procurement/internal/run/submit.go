@@ -100,6 +100,13 @@ func (s Submitter) Submit(ctx context.Context, in SubmitInput) (uuid.UUID, error
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("run：讀取重送的 run：%w", err)
 		}
+		deleted, err := q.RunKeyDeleted(ctx, store.RunKeyDeletedParams{BuyerID: in.BuyerID, ClientRequestID: in.ClientRequestID})
+		if err != nil {
+			return fmt.Errorf("run：讀取刪掉的送出鍵：%w", err)
+		}
+		if deleted {
+			return apperr.NotFound("這次送出的對話已經刪除")
+		}
 		now := s.Ledger.Now()
 		if err := s.checkRequest(ctx, q, in); err != nil {
 			return err

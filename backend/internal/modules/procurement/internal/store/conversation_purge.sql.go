@@ -12,6 +12,22 @@ import (
 	"uuid"
 )
 
+const blankUnsentRevisionText = `-- name: BlankUnsentRevisionText :execrows
+UPDATE procurement.request_revisions r
+SET item = NULL, item_resolution_kind = NULL, item_resolution_label = NULL, item_resolution_category_id = NULL, spec = NULL
+WHERE r.request_id = ANY($1::uuid[])
+  AND NOT EXISTS (SELECT 1 FROM procurement.rfq_publications p WHERE p.request_revision_id = r.id)
+  AND NOT EXISTS (SELECT 1 FROM procurement.rfq_publication_approvals a WHERE a.request_revision_id = r.id)
+`
+
+func (q *Queries) BlankUnsentRevisionText(ctx context.Context, requestIds []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, blankUnsentRevisionText, requestIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const conversationExpirable = `-- name: ConversationExpirable :one
 SELECT EXISTS (
     SELECT 1 FROM procurement.conversations c
@@ -27,6 +43,13 @@ SELECT EXISTS (
           WHERE s.request_id = c.request_id AND s.withdrawn_version IS DISTINCT FROM s.latest_version AND s.write_closed_at IS NULL
             AND v.valid_until >= $5::timestamptz)
       AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances q WHERE q.request_id = c.request_id AND q.order_data_cleared_at IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM procurement.rfq_publications p WHERE p.request_id = c.request_id AND p.published_at > $3::timestamptz)
+      AND NOT EXISTS (
+          SELECT 1 FROM procurement.candidates k JOIN procurement.candidate_sets cs ON cs.id = k.candidate_set_id
+          WHERE cs.request_id = c.request_id AND k.selected_at > $3::timestamptz)
+      AND NOT EXISTS (SELECT 1 FROM procurement.buyer_shortlist_entries e WHERE e.request_id = c.request_id AND e.updated_at > $3::timestamptz)
+      AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances q WHERE q.request_id = c.request_id AND q.created_at > $3::timestamptz)
+      AND NOT EXISTS (SELECT 1 FROM procurement.seller_responses s WHERE s.request_id = c.request_id AND s.updated_at > $3::timestamptz)
 ) AS expirable
 `
 
@@ -51,6 +74,43 @@ func (q *Queries) ConversationExpirable(ctx context.Context, arg ConversationExp
 	return expirable, err
 }
 
+const deleteBuyerDeletedRunKeys = `-- name: DeleteBuyerDeletedRunKeys :execrows
+DELETE FROM procurement.deleted_run_keys WHERE buyer_id = $1
+`
+
+func (q *Queries) DeleteBuyerDeletedRunKeys(ctx context.Context, buyerID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteBuyerDeletedRunKeys, buyerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteDeadRevisions = `-- name: DeleteDeadRevisions :execrows
+WITH RECURSIVE kept AS (
+    SELECT r.id, r.parent_revision_id FROM procurement.request_revisions r
+    WHERE r.request_id = ANY($1::uuid[]) AND (
+        r.status = 'ACTIVE'
+        OR EXISTS (SELECT 1 FROM procurement.rfq_publications p WHERE p.request_revision_id = r.id)
+        OR EXISTS (SELECT 1 FROM procurement.rfq_publication_approvals a WHERE a.request_revision_id = r.id)
+        OR EXISTS (
+            SELECT 1 FROM procurement.candidate_sets cs JOIN procurement.rfq_publication_approvals a ON a.candidate_set_id = cs.id
+            WHERE cs.request_revision_id = r.id))
+    UNION
+    SELECT v.id, v.parent_revision_id FROM procurement.request_revisions v JOIN kept k ON v.id = k.parent_revision_id
+)
+DELETE FROM procurement.request_revisions d
+WHERE d.request_id = ANY($1::uuid[]) AND d.id NOT IN (SELECT kept.id FROM kept)
+`
+
+func (q *Queries) DeleteDeadRevisions(ctx context.Context, requestIds []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDeadRevisions, requestIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteRequestRow = `-- name: DeleteRequestRow :execrows
 DELETE FROM procurement.requests WHERE id = $1
 `
@@ -64,11 +124,21 @@ func (q *Queries) DeleteRequestRow(ctx context.Context, id uuid.UUID) (int64, er
 }
 
 const deleteRequestRuns = `-- name: DeleteRequestRuns :execrows
-DELETE FROM procurement.agent_runs WHERE request_id = $1
+WITH gone AS (
+    DELETE FROM procurement.agent_runs WHERE request_id = $2 RETURNING buyer_id, client_request_id
+)
+INSERT INTO procurement.deleted_run_keys (buyer_id, client_request_id, deleted_at)
+SELECT buyer_id, client_request_id, $1::timestamptz FROM gone
+ON CONFLICT (buyer_id, client_request_id) DO UPDATE SET deleted_at = EXCLUDED.deleted_at
 `
 
-func (q *Queries) DeleteRequestRuns(ctx context.Context, requestID uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteRequestRuns, requestID)
+type DeleteRequestRunsParams struct {
+	Now       time.Time
+	RequestID uuid.UUID
+}
+
+func (q *Queries) DeleteRequestRuns(ctx context.Context, arg DeleteRequestRunsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteRequestRuns, arg.Now, arg.RequestID)
 	if err != nil {
 		return 0, err
 	}
@@ -192,6 +262,18 @@ func (q *Queries) LockRequestRow(ctx context.Context, id uuid.UUID) (uuid.UUID, 
 	return id_2, err
 }
 
+const purgeDeletedRunKeys = `-- name: PurgeDeletedRunKeys :execrows
+DELETE FROM procurement.deleted_run_keys WHERE deleted_at < $1
+`
+
+func (q *Queries) PurgeDeletedRunKeys(ctx context.Context, cutoff time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeDeletedRunKeys, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const requestHasPublication = `-- name: RequestHasPublication :one
 SELECT EXISTS (SELECT 1 FROM procurement.rfq_publications WHERE request_id = $1) AS published
 `
@@ -201,4 +283,20 @@ func (q *Queries) RequestHasPublication(ctx context.Context, requestID uuid.UUID
 	var published bool
 	err := row.Scan(&published)
 	return published, err
+}
+
+const runKeyDeleted = `-- name: RunKeyDeleted :one
+SELECT EXISTS (SELECT 1 FROM procurement.deleted_run_keys WHERE buyer_id = $1 AND client_request_id = $2) AS deleted
+`
+
+type RunKeyDeletedParams struct {
+	BuyerID         int64
+	ClientRequestID uuid.UUID
+}
+
+func (q *Queries) RunKeyDeleted(ctx context.Context, arg RunKeyDeletedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, runKeyDeleted, arg.BuyerID, arg.ClientRequestID)
+	var deleted bool
+	err := row.Scan(&deleted)
+	return deleted, err
 }

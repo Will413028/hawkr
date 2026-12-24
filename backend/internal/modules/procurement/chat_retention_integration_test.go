@@ -9,10 +9,13 @@ import (
 
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const chatDays = 90
@@ -146,6 +149,9 @@ func idle(ctx context.Context, t *testing.T, d *db.DB, c chain, lastActivity tim
 	t.Helper()
 	exec(ctx, t, d, `UPDATE procurement.conversations SET created_at = $2, updated_at = $2 WHERE id = $1`, c.conversation, lastActivity)
 	exec(ctx, t, d, `UPDATE procurement.agent_runs SET created_at = $2 WHERE request_id = $1`, c.request, lastActivity)
+	exec(ctx, t, d, `UPDATE procurement.rfq_publications SET published_at = $2 WHERE request_id = $1`, c.request, lastActivity)
+	exec(ctx, t, d, `UPDATE procurement.buyer_quote_acceptances SET created_at = $2 WHERE request_id = $1`, c.request, lastActivity)
+	exec(ctx, t, d, `UPDATE procurement.seller_responses SET updated_at = $2 WHERE request_id = $1`, c.request, lastActivity)
 }
 
 func expired(ctx context.Context, t *testing.T, d *db.DB, c chain) bool {
@@ -334,5 +340,125 @@ func TestExpiryClearsEveryPageAndOneFailureDoesNotBlockTheRest(t *testing.T) {
 	expire(ctx, t, m)
 	if n := count(ctx, t, d, "conversations", "true"); n != 0 {
 		t.Fatalf("下次重試後還剩 %d 段對話", n)
+	}
+}
+
+func TestRecentDealActivityPostponesConversationExpiry(t *testing.T) {
+	ctx := context.Background()
+	m, d := runtimeModule(t)
+	opened, recent := epoch.AddDate(0, 0, -92), epoch.AddDate(0, 0, -7)
+	cases := []struct {
+		name string
+		act  func(c chain, at time.Time)
+	}{
+		{"第 85 天發布", func(c chain, at time.Time) {
+			exec(ctx, t, d, `UPDATE procurement.rfq_publications SET published_at = $2 WHERE id = $1`, c.publication, at)
+		}},
+		{"選候選", func(c chain, at time.Time) {
+			exec(ctx, t, d, `UPDATE procurement.candidates SET selected = TRUE, selected_at = $2 WHERE id = $1`, c.candidate, at)
+		}},
+		{"加入比較", func(c chain, at time.Time) {
+			exec(ctx, t, d, `INSERT INTO procurement.buyer_shortlist_entries (id, request_id, seller_response_id, seller_response_version, created_at, updated_at)
+				VALUES ($1, $2, $3, 1, $4, $4) ON CONFLICT (request_id, seller_response_id) DO UPDATE SET updated_at = EXCLUDED.updated_at`, id(), c.request, c.sellerResponse, at)
+		}},
+		{"接受報價", func(c chain, at time.Time) {
+			exec(ctx, t, d, `UPDATE procurement.buyer_quote_acceptances SET created_at = $2 WHERE id = $1`, c.acceptance, at)
+		}},
+		{"賣家回覆", func(c chain, at time.Time) {
+			exec(ctx, t, d, `UPDATE procurement.seller_responses SET updated_at = $2 WHERE id = $1`, c.sellerResponse, at)
+		}},
+	}
+	for i, tc := range cases {
+		c := settled(ctx, t, d, int64(40+i))
+		idle(ctx, t, d, c, opened)
+		tc.act(c, recent)
+		expire(ctx, t, m)
+		if expired(ctx, t, d, c) {
+			t.Errorf("%s：最近有活動不得到期", tc.name)
+			continue
+		}
+		tc.act(c, opened)
+		expire(ctx, t, m)
+		if !expired(ctx, t, d, c) {
+			t.Errorf("%s：活動也滿 90 天後要到期", tc.name)
+		}
+	}
+}
+
+func TestPurgingRemovesTheTextOfRevisionsNoSellerReceived(t *testing.T) {
+	ctx := context.Background()
+	m, d := runtimeModule(t)
+	paths := []struct {
+		name  string
+		purge func(c chain) error
+	}{
+		{"刪對話", func(c chain) error { return m.DeleteConversation(ctx, c.buyer, c.conversation) }},
+		{"刪帳號", func(c chain) error {
+			return d.InTx(ctx, func(ctx context.Context) error { return m.OnBuyerDeleted(ctx, buyer.BuyerDeleted{BuyerID: c.buyer}) })
+		}},
+	}
+	for i, tc := range paths {
+		c := seedFinished(ctx, t, d, int64(60+i), true)
+		first, second, fourth, abandoned := id(), id(), id(), id()
+		add := func(revision uuid.UUID, no int, parent *uuid.UUID, status, text string) {
+			exec(ctx, t, d, `INSERT INTO procurement.request_revisions (id, request_id, revision_no, parent_revision_id, status, item, item_resolution_kind, item_resolution_label, spec, created_at)
+				VALUES ($1, $2, $3, $4, $5, $6::text, 'BUYER_DESCRIBED', $6::text, $6::text, $7)`, revision, c.request, no, parent, status, text, epoch)
+		}
+		exec(ctx, t, d, `UPDATE procurement.request_revisions SET revision_no = 3, status = 'SUPERSEDED', item = '外套', spec = '送出的規格' WHERE id = $1`, c.revision)
+		add(first, 1, nil, "SUPERSEDED", "第一版 0912345678")
+		add(second, 2, &first, "SUPERSEDED", "第二版 0912345678")
+		exec(ctx, t, d, `UPDATE procurement.request_revisions SET parent_revision_id = $2 WHERE id = $1`, c.revision, second)
+		add(abandoned, 5, &second, "SUPERSEDED", "放棄的版本")
+		add(fourth, 4, &c.revision, "ACTIVE", "第四版 0912345678")
+		if err := tc.purge(c); err != nil {
+			t.Fatal(err)
+		}
+		for _, revision := range []uuid.UUID{first, second, fourth} {
+			if n := count(ctx, t, d, "request_revisions", "id = $1 AND item IS NULL AND item_resolution_label IS NULL AND spec IS NULL", revision); n != 1 {
+				t.Errorf("%s：沒送出的版本 %s 還有文字", tc.name, revision)
+			}
+		}
+		if n := count(ctx, t, d, "request_revisions", "id = $1", abandoned); n != 0 {
+			t.Errorf("%s：沒有任何東西引用的版本要刪除", tc.name)
+		}
+		if n := count(ctx, t, d, "request_revisions", "id = $1 AND item = '外套' AND spec = '送出的規格'", c.revision); n != 1 {
+			t.Errorf("%s：送給賣家的版本要保留", tc.name)
+		}
+	}
+}
+
+type fixedQuota struct{}
+
+func (fixedQuota) TurnQuota(context.Context, int64) (turn.Quota, error) {
+	return turn.Quota{Limit: 5, PeriodStart: epoch, PeriodEnd: epoch.AddDate(0, 1, 0)}, nil
+}
+
+func TestResendingASubmitAfterItsConversationWasDeletedCreatesNothing(t *testing.T) {
+	ctx := context.Background()
+	m, d := runtimeModule(t)
+	submitter := turn.Submitter{Submitter: m.submitter, Quota: fixedQuota{}}
+	in := turn.SubmitInput{BuyerID: 7, Message: "我要三件外套", ClientRequestID: id(), Locale: uitext.ZhTW}
+	out, err := submitter.Submit(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.DeleteConversation(ctx, 7, out.ConversationID); err != nil {
+		t.Fatal(err)
+	}
+	_, err = submitter.Submit(ctx, in)
+	wantKind(t, "刪除後重送", err, apperr.KindNotFound)
+	if requests, used := count(ctx, t, d, "requests", "buyer_id = 7"), count(ctx, t, d, "usage", "buyer_id = 7 AND used = 1"); requests != 0 || used != 1 {
+		t.Fatalf("重送建出 %d 張需求、額度只扣一次 = %d", requests, used)
+	}
+
+	exec(ctx, t, d, `UPDATE procurement.deleted_run_keys SET deleted_at = $1`, epoch.Add(-23*time.Hour))
+	expire(ctx, t, m)
+	if n := count(ctx, t, d, "deleted_run_keys", "buyer_id = 7"); n != 1 {
+		t.Fatalf("24 小時內的送出鍵要保留，有 %d 列", n)
+	}
+	exec(ctx, t, d, `UPDATE procurement.deleted_run_keys SET deleted_at = $1`, epoch.Add(-25*time.Hour))
+	expire(ctx, t, m)
+	if n := count(ctx, t, d, "deleted_run_keys", "buyer_id = 7"); n != 0 {
+		t.Fatalf("超過 24 小時的送出鍵要刪除，還有 %d 列", n)
 	}
 }

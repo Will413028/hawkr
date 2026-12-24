@@ -36,7 +36,7 @@ func (s *Service) PurgeConversation(ctx context.Context, conv store.ProcurementC
 	if published {
 		return s.eraseText(ctx, q, conv)
 	}
-	return deleteRequest(ctx, q, conv.RequestID)
+	return s.deleteRequest(ctx, q, conv.RequestID)
 }
 
 func lockForPurge(ctx context.Context, q *store.Queries, conv store.ProcurementConversation) error {
@@ -53,11 +53,14 @@ func lockForPurge(ctx context.Context, q *store.Queries, conv store.ProcurementC
 }
 
 func (s *Service) eraseText(ctx context.Context, q *store.Queries, conv store.ProcurementConversation) error {
-	if _, err := q.DeleteRequestRuns(ctx, conv.RequestID); err != nil {
+	if _, err := q.DeleteRequestRuns(ctx, store.DeleteRequestRunsParams{RequestID: conv.RequestID, Now: s.now()}); err != nil {
 		return fmt.Errorf("retention：刪需求 %s 的 run：%w", conv.RequestID, err)
 	}
 	if _, err := q.DeleteRequestTurns(ctx, conv.RequestID); err != nil {
 		return fmt.Errorf("retention：刪需求 %s 的輪次：%w", conv.RequestID, err)
+	}
+	if err := scrubRevisions(ctx, q, []uuid.UUID{conv.RequestID}); err != nil {
+		return err
 	}
 	now := s.now()
 	n, err := q.SoftDeleteConversation(ctx, store.SoftDeleteConversationParams{ID: conv.ID, BuyerID: conv.BuyerID, Now: &now})
@@ -70,8 +73,18 @@ func (s *Service) eraseText(ctx context.Context, q *store.Queries, conv store.Pr
 	return nil
 }
 
-func deleteRequest(ctx context.Context, q *store.Queries, requestID uuid.UUID) error {
-	if _, err := q.DeleteRequestRuns(ctx, requestID); err != nil {
+func scrubRevisions(ctx context.Context, q *store.Queries, requestIDs []uuid.UUID) error {
+	if _, err := q.DeleteDeadRevisions(ctx, requestIDs); err != nil {
+		return fmt.Errorf("retention：刪沒送出的需求版本：%w", err)
+	}
+	if _, err := q.BlankUnsentRevisionText(ctx, requestIDs); err != nil {
+		return fmt.Errorf("retention：清空沒送出版本的文字：%w", err)
+	}
+	return nil
+}
+
+func (s *Service) deleteRequest(ctx context.Context, q *store.Queries, requestID uuid.UUID) error {
+	if _, err := q.DeleteRequestRuns(ctx, store.DeleteRequestRunsParams{RequestID: requestID, Now: s.now()}); err != nil {
 		return fmt.Errorf("retention：刪需求 %s 的 run：%w", requestID, err)
 	}
 	if _, err := q.DeleteRequestRow(ctx, requestID); err != nil {

@@ -157,8 +157,8 @@
       "id": "delete-keeps-runs",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
-      "old": "DELETE FROM procurement.agent_runs WHERE request_id = $1",
-      "new": "DELETE FROM procurement.agent_runs WHERE request_id = $1 AND false",
+      "old": "WHERE request_id = $2 RETURNING",
+      "new": "WHERE request_id = $2 AND false RETURNING",
       "test": "internal/modules/procurement ^TestDeletingAPublishedConversationErasesItsTextAndKeepsTheRecord$",
       "why": "漏刪 agent_runs"
     },
@@ -224,6 +224,132 @@
       "new": "WHERE a.request_id = ANY($1::uuid[]) AND false\n",
       "test": "internal/modules/procurement ^(TestDeletingAPublishedConversationErasesItsTextAndKeepsTheRecord|TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords)$",
       "why": "漏刪沒執行的發布預覽（含給賣家的備註草稿）"
+    },
+    {
+      "id": "expiry-ignores-recent-publication",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "p.published_at > $3::timestamptz)",
+      "new": "p.published_at > $3::timestamptz AND false)",
+      "test": "internal/modules/procurement ^TestRecentDealActivityPostponesConversationExpiry$",
+      "why": "發布不算最後活動"
+    },
+    {
+      "id": "expiry-ignores-recent-selection",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "k.selected_at > $3::timestamptz)",
+      "new": "k.selected_at > $3::timestamptz AND false)",
+      "test": "internal/modules/procurement ^TestRecentDealActivityPostponesConversationExpiry$",
+      "why": "選候選不算最後活動"
+    },
+    {
+      "id": "expiry-ignores-recent-shortlist",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "e.updated_at > $3::timestamptz)",
+      "new": "e.updated_at > $3::timestamptz AND false)",
+      "test": "internal/modules/procurement ^TestRecentDealActivityPostponesConversationExpiry$",
+      "why": "加入比較不算最後活動"
+    },
+    {
+      "id": "expiry-ignores-recent-acceptance",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "q.created_at > $3::timestamptz)",
+      "new": "q.created_at > $3::timestamptz AND false)",
+      "test": "internal/modules/procurement ^TestRecentDealActivityPostponesConversationExpiry$",
+      "why": "接受報價不算最後活動"
+    },
+    {
+      "id": "expiry-ignores-recent-seller-reply",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "s.updated_at > $3::timestamptz)",
+      "new": "s.updated_at > $3::timestamptz AND false)",
+      "test": "internal/modules/procurement ^TestRecentDealActivityPostponesConversationExpiry$",
+      "why": "賣家回覆不算最後活動"
+    },
+    {
+      "id": "delete-keeps-unsent-revision-text",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/retention/conversation.go",
+      "old": "if err := scrubRevisions(ctx, q, []uuid.UUID{conv.RequestID}); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/procurement ^TestPurgingRemovesTheTextOfRevisionsNoSellerReceived$",
+      "why": "刪對話不清沒送出版本的文字"
+    },
+    {
+      "id": "buyer-delete-keeps-unsent-revision-text",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/retention/retention.go",
+      "old": "if err := scrubRevisions(ctx, q, requests); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/procurement ^TestPurgingRemovesTheTextOfRevisionsNoSellerReceived$",
+      "why": "刪帳號不清沒送出版本的文字"
+    },
+    {
+      "id": "unsent-revision-text-not-blanked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "WHERE r.request_id = ANY($1::uuid[])\n  AND NOT EXISTS (SELECT 1 FROM procurement.rfq_publications p",
+      "new": "WHERE r.request_id = ANY($1::uuid[]) AND false\n  AND NOT EXISTS (SELECT 1 FROM procurement.rfq_publications p",
+      "test": "internal/modules/procurement ^TestPurgingRemovesTheTextOfRevisionsNoSellerReceived$",
+      "why": "不能刪的版本沒清空文字"
+    },
+    {
+      "id": "sent-revision-text-erased",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "  AND NOT EXISTS (SELECT 1 FROM procurement.rfq_publications p WHERE p.request_revision_id = r.id)\n  AND NOT EXISTS (SELECT 1 FROM procurement.rfq_publication_approvals a WHERE a.request_revision_id = r.id)\n",
+      "new": "",
+      "test": "internal/modules/procurement ^TestPurgingRemovesTheTextOfRevisionsNoSellerReceived$",
+      "why": "連送給賣家的版本也清掉"
+    },
+    {
+      "id": "dead-revisions-kept",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "WHERE d.request_id = ANY($1::uuid[]) AND d.id NOT IN",
+      "new": "WHERE d.request_id = ANY($1::uuid[]) AND false AND d.id NOT IN",
+      "test": "internal/modules/procurement ^TestPurgingRemovesTheTextOfRevisionsNoSellerReceived$",
+      "why": "沒有東西引用的版本沒刪"
+    },
+    {
+      "id": "deleted-run-key-not-recorded",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "$1::timestamptz FROM gone\n",
+      "new": "$1::timestamptz FROM gone WHERE false\n",
+      "test": "internal/modules/procurement ^TestResendingASubmitAfterItsConversationWasDeletedCreatesNothing$",
+      "why": "刪 run 沒記下送出鍵"
+    },
+    {
+      "id": "deleted-run-key-not-checked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/run/submit.go",
+      "old": "if deleted {",
+      "new": "if deleted && false {",
+      "test": "internal/modules/procurement ^TestResendingASubmitAfterItsConversationWasDeletedCreatesNothing$",
+      "why": "重送建回對話並再扣額度"
+    },
+    {
+      "id": "deleted-run-key-cleanup-reversed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "WHERE deleted_at < $1",
+      "new": "WHERE deleted_at > $1",
+      "test": "internal/modules/procurement ^TestResendingASubmitAfterItsConversationWasDeletedCreatesNothing$",
+      "why": "清除掉 24 小時內的鍵、留下過期的"
+    },
+    {
+      "id": "buyer-deleted-keeps-run-keys",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
+      "old": "DELETE FROM procurement.deleted_run_keys WHERE buyer_id = $1",
+      "new": "DELETE FROM procurement.deleted_run_keys WHERE buyer_id = $1 AND false",
+      "test": "internal/modules/procurement ^TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords$",
+      "why": "刪帳號留下送出鍵"
     }
   ]
 }

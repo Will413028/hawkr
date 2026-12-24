@@ -429,6 +429,15 @@ CREATE INDEX agent_run_interrupts_run ON procurement.agent_run_interrupts (run_i
 CREATE UNIQUE INDEX agent_run_interrupts_pending ON procurement.agent_run_interrupts (request_id) WHERE status = 'PENDING';
 ALTER TABLE procurement.agent_runs ADD CONSTRAINT agent_runs_interrupt_fkey FOREIGN KEY (interrupt_id) REFERENCES procurement.agent_run_interrupts (id) ON DELETE CASCADE;
 
+CREATE TABLE procurement.deleted_run_keys (
+    buyer_id BIGINT NOT NULL,
+    client_request_id UUID NOT NULL,
+    deleted_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (buyer_id, client_request_id),
+    CONSTRAINT deleted_run_keys_buyer_check CHECK (buyer_id > 0)
+);
+CREATE INDEX deleted_run_keys_deleted_at ON procurement.deleted_run_keys (deleted_at);
+
 CREATE TABLE procurement.usage (
     buyer_id BIGINT NOT NULL,
     period_start TIMESTAMPTZ NOT NULL,

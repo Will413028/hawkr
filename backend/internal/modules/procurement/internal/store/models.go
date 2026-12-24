@@ -126,6 +126,12 @@ type ProcurementConversation struct {
 	UpdatedAt          time.Time
 }
 
+type ProcurementDeletedRunKey struct {
+	BuyerID         int64
+	ClientRequestID uuid.UUID
+	DeletedAt       time.Time
+}
+
 type ProcurementRequest struct {
 	ID        uuid.UUID
 	BuyerID   *int64

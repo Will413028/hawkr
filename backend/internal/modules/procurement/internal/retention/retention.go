@@ -87,6 +87,9 @@ var steps = []step{
 		if err != nil {
 			return 0, err
 		}
+		if err := scrubRevisions(ctx, q, requests); err != nil {
+			return 0, err
+		}
 		m, err := q.AnonymizeBuyerApprovals(ctx, &b)
 		return n + m, err
 	}},
@@ -98,6 +101,9 @@ var steps = []step{
 	}},
 	{"已發布的需求", []string{"requests"}, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
 		return q.AnonymizeBuyerRequests(ctx, &b)
+	}},
+	{"刪掉的送出鍵", []string{"deleted_run_keys"}, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
+		return q.DeleteBuyerDeletedRunKeys(ctx, b)
 	}},
 	{"額度", []string{"usage"}, func(ctx context.Context, _ *Service, q *store.Queries, b int64) (int64, error) {
 		return q.DeleteBuyerUsage(ctx, b)
