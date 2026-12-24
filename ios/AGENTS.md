@@ -18,6 +18,8 @@ SwiftUI App，最低 iOS 26、只支援 iPhone（ADR `docs/adr/2026-12-22-ios-ph
 - `ios/HawkrKit/Sources/HawkrKit/`：邏輯與 App 自己的型別，可在 macOS 上 `swift test`。
 - `ios/HawkrKit/Sources/HawkrKit/gen/`：幣別小數位與圖片 preset 的生成碼，由 `make -C backend money` 與 `backend/workers/image-gateway/scripts/gen-client-presets.mjs` 產生，不得手改。
 - `ios/HawkrKit/Sources/HawkrAPI/gen/`：生成碼，不得手改。
+- `ios/HawkrKit/Sources/HawkrDesign/`：設計基礎（顏色、字級角色、主要按鈕、狀態畫面、載入佔位、商品卡與格線）。
+- `ios/HawkrKit/Sources/HawkrDesign/gen/`：顏色、間距與圓角的生成碼，由 `website` 的 `pnpm gen:ios-tokens` 從 `website/design-system/cross-platform-tokens.json` 產生，不得手改。
 - `ios/HawkrKit/Sources/HawkrUIText/gen/`：共用文案目錄、欄位可收值、請求上限與政策適用範圍的 Swift 版，由 `make -C backend uitext` 生成，不得手改；測試的 golden 與呼叫表在 `ios/HawkrKit/Tests/HawkrUITextTests/gen/`。
 - `ios/HawkrUITests/`：XCUITest，以固定回應執行、不連網。
 - `ios/HawkrMockups/`：畫面稿，獨立的 App target，只用假資料；計畫收尾時刪除，正式畫面不得引用。

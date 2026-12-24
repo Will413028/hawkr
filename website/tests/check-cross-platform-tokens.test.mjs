@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -124,4 +124,149 @@ test("tracks known exceptions so stale divergence values also fail", (t) => {
 				failure.includes("review and update the tracked exception"),
 			),
 	);
+});
+
+const themedCss = [
+	":root { --brand-rgb: 184 68 31; --forest: #334c0f; --action: var(--forest); --space: .25rem; --radius: 14px;",
+	"--subtle: rgb(var(--brand-rgb) / 0.1); --white: #fff; --hover: #8f3315; --mix: #f2a541; }",
+	'[data-theme="dark"] { --brand-rgb: 242 165 65; --forest: #f2a541;',
+	"--hover: color-mix(in srgb, var(--mix) 82%, var(--white)); }",
+].join(" ");
+
+function role(light, dark, lightHighContrast, darkHighContrast) {
+	const binding = ([key, value]) => ({ source: "web", key, value });
+	return {
+		light: binding(light),
+		dark: binding(dark),
+		lightHighContrast: binding(lightHighContrast),
+		darkHighContrast: binding(darkHighContrast),
+	};
+}
+
+function themed(t) {
+	const f = fixture(t);
+	f.web(themedCss);
+	f.contract.app = {
+		colors: [
+			{
+				id: "brand",
+				...role(
+					["--action", "#334c0f"],
+					["--action", "#f2a541"],
+					["--hover", "#8f3315"],
+					["--hover", "#f4b563"],
+				),
+			},
+			{
+				id: "brandSubtle",
+				...role(
+					["--subtle", "#b8441f1a"],
+					["--subtle", "#f2a5411a"],
+					["--subtle", "#b8441f1a"],
+					["--subtle", "#f2a5411a"],
+				),
+			},
+		],
+		spacing: ["space.xs"],
+		radius: [],
+	};
+	return f;
+}
+
+function failuresOf(f) {
+	return f.check().failures.join("\n");
+}
+
+test("checks app color roles against the light and dark themes", (t) => {
+	const result = themed(t).check();
+	assert.deepEqual(result.failures, []);
+	assert.equal(result.appChecks, 8);
+});
+
+for (const variant of [
+	"light",
+	"dark",
+	"lightHighContrast",
+	"darkHighContrast",
+]) {
+	test(`fails a changed ${variant} contract value`, (t) => {
+		const f = themed(t);
+		f.contract.app.colors[0][variant].value = "#000000";
+		assert.match(failuresOf(f), new RegExp(`brand\\.${variant}.*#000000`));
+	});
+}
+
+test("fails a changed dark CSS value", (t) => {
+	const f = themed(t);
+	f.web(themedCss.replace("--forest: #f2a541", "--forest: #ffffff"));
+	assert.match(failuresOf(f), /brand\.dark .*#ffffff/);
+	assert.doesNotMatch(failuresOf(f), /brand\.light /);
+});
+
+test("fails color syntax it does not understand", (t) => {
+	for (const syntax of [
+		"oklch(0.5 0.1 30)",
+		"rgba(1, 2, 3, 0.5)",
+		"color-mix(in oklab, #ffffff 50%, #000000)",
+		"color-mix(in srgb, #ffffff, #000000)",
+		"rgb(300 0 0 / 0.5)",
+		"rgb(1 2 3 / 2)",
+	]) {
+		const f = themed(t);
+		f.web(themedCss.replace("--hover: #8f3315", `--hover: ${syntax}`));
+		assert.match(failuresOf(f), /Unsupported color/, syntax);
+	}
+});
+
+test("fails a canonical color that becomes translucent", (t) => {
+	const f = themed(t);
+	f.web(themedCss.replace("--forest: #334c0f", "--forest: rgb(1 2 3 / 0.5)"));
+	assert.match(failuresOf(f), /brand\.action .*Unsupported opaque color/);
+});
+
+test("fails app references that are not dimension tokens", (t) => {
+	const f = themed(t);
+	f.contract.app.spacing = ["space.missing"];
+	f.contract.app.radius = ["brand.action"];
+	assert.match(failuresOf(f), /space\.missing/);
+	assert.match(failuresOf(f), /brand\.action.*dimension/);
+});
+
+test("fails an app role without all four appearances", (t) => {
+	const f = themed(t);
+	delete f.contract.app.colors[0].darkHighContrast;
+	assert.match(failuresOf(f), /brand\.darkHighContrast/);
+});
+
+const realContract = () =>
+	JSON.parse(
+		readFileSync(
+			new URL("../design-system/cross-platform-tokens.json", import.meta.url),
+			"utf8",
+		),
+	);
+
+test("the repository contract fails when any appearance value changes", () => {
+	assert.deepEqual(checkCrossPlatformTokens().failures, []);
+	const roles = realContract().app.colors;
+	assert.deepEqual(
+		roles.map((entry) => entry.id),
+		["brand", "onBrand", "brandSubtle", "secondaryText", "ratingStar"],
+	);
+	for (const [index] of roles.entries()) {
+		for (const variant of [
+			"light",
+			"dark",
+			"lightHighContrast",
+			"darkHighContrast",
+		]) {
+			const contract = realContract();
+			contract.app.colors[index][variant].value = "#010203";
+			assert.equal(
+				checkCrossPlatformTokens({ contract }).passed,
+				false,
+				`${roles[index].id}.${variant}`,
+			);
+		}
+	}
 });

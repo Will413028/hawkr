@@ -17,6 +17,7 @@
 		"architecture:check": "tsx scripts/check-architecture.ts",
 		"gen:legal": "tsx scripts/generate-legal.ts",
 		"gen:placeholders": "tsx scripts/gen-placeholders.ts",
+		"gen:ios-tokens": "node scripts/gen-ios-tokens.mjs",
 		"transport:check": "tsx scripts/check-transport.ts",
 		"dark-mode:check": "tsx scripts/check-dark-mode.ts",
 		"analyze": "ANALYZE=true next build --webpack",
@@ -32,9 +33,9 @@
 		"test:reliability": "playwright test tests/e2e/reliability.spec.ts",
 		"build:seo": "NEXT_PUBLIC_FLAVOR=prod NEXT_PUBLIC_SEO_INDEXABLE=true NEXT_PUBLIC_HAWKR_AGENT_ENABLED=false NEXT_PUBLIC_WEB_ORIGIN=https://example.com NEXT_PUBLIC_ADM_ORIGIN=https://admin.example.com WORKSPACE_ORIGIN=https://workspace.example.com NEXT_PUBLIC_API_BASE_URL=/api/v1 API_BASE_URL=http://127.0.0.1:9/api/v1 next build",
 		"test:seo": "playwright test --config=playwright.seo.config.ts",
-		"design:check": "node scripts/check-cross-platform-tokens.mjs",
+		"design:check": "node scripts/check-cross-platform-tokens.mjs && node scripts/gen-ios-tokens.mjs --check",
 		"contrast:check": "python3 scripts/contrast.py",
-		"design:test": "node --test tests/check-cross-platform-tokens.test.mjs"
+		"design:test": "node --test tests/check-cross-platform-tokens.test.mjs tests/gen-ios-tokens.test.mjs"
 	},
 	"keywords": [],
 	"author": "",

@@ -5,7 +5,8 @@ let package = Package(
   name: "HawkrKit",
   platforms: [.iOS("26.0"), .macOS("26.0")],
   products: [
-    .library(name: "HawkrKit", targets: ["HawkrKit"])
+    .library(name: "HawkrKit", targets: ["HawkrKit"]),
+    .library(name: "HawkrDesign", targets: ["HawkrDesign"]),
   ],
   dependencies: [
     .package(url: "https://github.com/connectrpc/connect-swift.git", exact: "1.2.3"),
@@ -39,6 +40,10 @@ let package = Package(
         .product(name: "NukeUI", package: "Nuke"),
       ]
     ),
+    .target(
+      name: "HawkrDesign",
+      dependencies: ["HawkrKit"]
+    ),
     .testTarget(
       name: "HawkrKitTests",
       dependencies: [
@@ -57,6 +62,14 @@ let package = Package(
         .product(name: "Connect", package: "connect-swift"),
       ],
       resources: [.copy("gen/golden.gen.json")]
+    ),
+    .testTarget(
+      name: "HawkrDesignTests",
+      dependencies: [
+        "HawkrDesign",
+        "HawkrKit",
+        "HawkrAPI",
+      ]
     ),
   ],
   swiftLanguageModes: [.v6]

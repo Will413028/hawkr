@@ -1,3 +1,4 @@
+import HawkrDesign
 import HawkrKit
 import SwiftUI
 
@@ -8,6 +9,7 @@ struct HawkrApp: App {
   var body: some Scene {
     WindowGroup {
       HomeView(model: home)
+        .tint(.brand)
     }
   }
 }

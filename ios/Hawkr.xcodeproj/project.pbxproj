@@ -76,6 +76,14 @@
 			isa = PBXBuildFile;
 			productRef = A1000000000000000000000A;
 		};
+		A10000000000000000000030 = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HawkrDesign;
+		};
+		A10000000000000000000031 = {
+			isa = PBXBuildFile;
+			productRef = A10000000000000000000030;
+		};
 		A1000000000000000000000C = {
 			isa = XCSwiftPackageProductDependency;
 			productName = GoogleSignIn;
@@ -201,6 +209,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000000000000000000000B,
+				A10000000000000000000031,
 				A1000000000000000000000D,
 				A1000000000000000000000F,
 			);
@@ -231,6 +240,7 @@
 			name = Hawkr;
 			packageProductDependencies = (
 				A1000000000000000000000A,
+				A10000000000000000000030,
 				A1000000000000000000000C,
 				A1000000000000000000000E,
 			);

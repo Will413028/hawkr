@@ -2,10 +2,10 @@
 	"schemaVersion": 1,
 	"name": "Hawkr web token source contract",
 	"authority": "../DESIGN.md",
-	"scope": "Existing production token declarations, default light theme and nominal text scale only. Not generated runtime tokens, computed browser CSS, or proof that every screen consumes these tokens.",
+	"scope": "Existing production token declarations, default light theme and nominal text scale only; the app section also binds the dark theme and generates the iOS design tokens. Not generated runtime tokens, computed browser CSS, or proof that every screen consumes these tokens.",
 	"units": {
 		"dimension": "Nominal CSS px at root font-size 16. Accessibility scaling and viewport layout remain platform responsibilities.",
-		"color": "Lowercase CSS #rrggbb for opaque colors.",
+		"color": "Lowercase CSS #rrggbb for opaque colors; translucent app role colors use #rrggbbaa.",
 		"duration": "milliseconds"
 	},
 	"sources": {
@@ -1029,5 +1029,133 @@
 			],
 			"migration": "Compare modal and sheet geometry, then update existing production primitives together; do not create another radius scale."
 		}
-	]
+	],
+	"app": {
+		"colors": [
+			{
+				"id": "brand",
+				"light": {
+					"source": "web.colors",
+					"key": "--theme-action-primary",
+					"value": "#b8441f"
+				},
+				"dark": {
+					"source": "web.colors",
+					"key": "--theme-action-primary",
+					"value": "#f2a541"
+				},
+				"lightHighContrast": {
+					"source": "web.colors",
+					"key": "--theme-action-primary-hover",
+					"value": "#8f3315"
+				},
+				"darkHighContrast": {
+					"source": "web.colors",
+					"key": "--theme-action-primary-hover",
+					"value": "#f4b563"
+				}
+			},
+			{
+				"id": "onBrand",
+				"light": {
+					"source": "web.colors",
+					"key": "--color-neutral-white",
+					"value": "#ffffff"
+				},
+				"dark": {
+					"source": "web.colors",
+					"key": "--theme-text-inverse",
+					"value": "#191c18"
+				},
+				"lightHighContrast": {
+					"source": "web.colors",
+					"key": "--color-neutral-white",
+					"value": "#ffffff"
+				},
+				"darkHighContrast": {
+					"source": "web.colors",
+					"key": "--theme-text-inverse",
+					"value": "#191c18"
+				}
+			},
+			{
+				"id": "brandSubtle",
+				"light": {
+					"source": "web.colors",
+					"key": "--theme-primary-subtle",
+					"value": "#b8441f1a"
+				},
+				"dark": {
+					"source": "web.colors",
+					"key": "--theme-primary-subtle",
+					"value": "#f2a54124"
+				},
+				"lightHighContrast": {
+					"source": "web.colors",
+					"key": "--theme-primary-subtle",
+					"value": "#b8441f1a"
+				},
+				"darkHighContrast": {
+					"source": "web.colors",
+					"key": "--theme-primary-subtle",
+					"value": "#f2a54124"
+				}
+			},
+			{
+				"id": "secondaryText",
+				"light": {
+					"source": "web.colors",
+					"key": "--theme-text-muted",
+					"value": "#5a6154"
+				},
+				"dark": {
+					"source": "web.colors",
+					"key": "--theme-text-muted",
+					"value": "#f5f7faa8"
+				},
+				"lightHighContrast": {
+					"source": "web.colors",
+					"key": "--theme-text-body",
+					"value": "#42493f"
+				},
+				"darkHighContrast": {
+					"source": "web.colors",
+					"key": "--theme-text-body",
+					"value": "#f5f7fad1"
+				}
+			},
+			{
+				"id": "ratingStar",
+				"light": {
+					"source": "web.colors",
+					"key": "--page-rating-star",
+					"value": "#f5a623"
+				},
+				"dark": {
+					"source": "web.colors",
+					"key": "--page-rating-star",
+					"value": "#f5a623"
+				},
+				"lightHighContrast": {
+					"source": "web.colors",
+					"key": "--page-rating-star",
+					"value": "#f5a623"
+				},
+				"darkHighContrast": {
+					"source": "web.colors",
+					"key": "--page-rating-star",
+					"value": "#f5a623"
+				}
+			}
+		],
+		"spacing": [
+			"space.1",
+			"space.2",
+			"space.3",
+			"space.6"
+		],
+		"radius": [
+			"radius.componentCard"
+		]
+	}
 }

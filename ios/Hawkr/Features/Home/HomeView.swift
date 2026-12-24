@@ -1,3 +1,4 @@
+import HawkrDesign
 import HawkrKit
 import SwiftUI
 
@@ -24,15 +25,13 @@ struct HomeView: View {
         Text(verbatim: block.title)
       }
     case .empty:
-      ContentUnavailableView(.homeEmpty, systemImage: "tray")
+      EmptyStateView(.homeEmpty, systemImage: "tray")
     case .failed:
-      ContentUnavailableView {
-        Label(.homeError, systemImage: "exclamationmark.triangle")
-      } actions: {
-        Button(.homeRetry) {
-          Task {
-            await model.load()
-          }
+      FailedStateView(
+        .homeError, systemImage: "exclamationmark.triangle", retryTitle: .homeRetry
+      ) {
+        Task {
+          await model.load()
         }
       }
     }
