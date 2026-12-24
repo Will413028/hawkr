@@ -249,10 +249,11 @@ type fixture struct {
 	deleg        *scheduleAuth
 	events       *eventLog
 
-	mu   sync.Mutex
-	now  time.Time
-	ids  atomic.Int64
-	logs syncBuffer
+	mu      sync.Mutex
+	now     time.Time
+	onClock func()
+	ids     atomic.Int64
+	logs    syncBuffer
 }
 
 type pendingStoreOrders struct{}
@@ -278,6 +279,12 @@ func (s *syncBuffer) String() string {
 }
 
 func (f *fixture) clock() time.Time {
+	f.mu.Lock()
+	hook := f.onClock
+	f.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.now

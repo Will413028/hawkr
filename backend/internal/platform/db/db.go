@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -95,10 +96,39 @@ func (d *DB) Conn(ctx context.Context) DBTX {
 	return d.pool
 }
 
-func (d *DB) InTx(ctx context.Context, fn func(ctx context.Context) error) (err error) {
+const (
+	maxTxAttempts = 3
+	txRetryDelay  = 10 * time.Millisecond
+)
+
+func (d *DB) InTx(ctx context.Context, fn func(ctx context.Context) error) error {
 	if _, ok := TxFrom(ctx); ok {
 		return fn(ctx)
 	}
+	return retryTx(ctx, func() error { return d.runTx(ctx, fn) })
+}
+
+func retryTx(ctx context.Context, run func() error) error {
+	for attempt := 1; ; attempt++ {
+		err := run()
+		if attempt == maxTxAttempts || !isRetryableTxError(err) {
+			return err
+		}
+		ceiling := txRetryDelay << (attempt - 1)
+		select {
+		case <-ctx.Done():
+			return errors.Join(err, ctx.Err())
+		case <-time.After(ceiling/2 + rand.N(ceiling/2)): //nolint:gosec
+		}
+	}
+}
+
+func isRetryableTxError(err error) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && (pg.Code == "40P01" || pg.Code == "40001")
+}
+
+func (d *DB) runTx(ctx context.Context, fn func(ctx context.Context) error) (err error) {
 	tx, err := d.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("db：開始 transaction：%w", err)

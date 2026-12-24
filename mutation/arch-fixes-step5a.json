@@ -1,0 +1,157 @@
+{
+  "mutants": [
+    {
+      "id": "retry-removed",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/db/db.go",
+      "old": "if attempt == maxTxAttempts || !isRetryableTxError(err) {",
+      "new": "if attempt >= 1 || attempt == maxTxAttempts || !isRetryableTxError(err) {",
+      "test": "internal/platform/db ^TestInTxRerunsTheWholeClosureWhenTheCommitFails$",
+      "why": "最外層不再重跑；紅在 db_retry_integration_test.go 的 t.Fatal(err)（注入的提交錯誤直接回傳）。"
+    },
+    {
+      "id": "retry-deadlock-code-dropped",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/db/db.go",
+      "old": "(pg.Code == \"40P01\" || pg.Code == \"40001\")",
+      "new": "pg.Code == \"40001\"",
+      "test": "internal/platform/db ^TestInTxBothSidesOfADeadlockEventuallyCommit$",
+      "why": "死結不重跑；紅在 \"兩邊都要提交：...\"。"
+    },
+    {
+      "id": "retry-nested-too",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/db/db.go",
+      "old": "\t\treturn fn(ctx)\n\t}\n\treturn retryTx(",
+      "new": "\t\treturn retryTx(ctx, func() error { return fn(ctx) })\n\t}\n\treturn retryTx(",
+      "test": "internal/platform/db ^TestNestedInTxDoesNotRetryOnItsOwn$",
+      "why": "巢狀 InTx 自己重跑；紅在 \"err = ..., outer = 1, inner = 2；預期由最外層重跑整個閉包\"。"
+    },
+    {
+      "id": "stock-restore-keeps-filled-items",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/stock/stock.go",
+      "old": "\t\t\t\treturn model.ErrRestoreExceedsDeduction\n\t\t\t}\n\t\t}\n\t\tfor _, it := range restoring {",
+      "new": "\t\t\t\treturn model.ErrRestoreExceedsDeduction\n\t\t\t}\n\t\t\titems = restoring\n\t\t}\n\t\tfor _, it := range restoring {",
+      "test": "internal/modules/catalog ^TestRestoreRecomputesTheRemainingQuantityWhenTheTransactionIsRerun$",
+      "why": "填好的品項寫回外層，重跑沿用；紅在 f.must 收到 ErrRestoreExceedsDeduction。"
+    },
+    {
+      "id": "evidence-cursor-outer",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/evidence/evidence.go",
+      "old": "r.batch(ctx, claim, &next)",
+      "new": "r.batch(ctx, claim, &after)",
+      "test": "internal/platform/evidence ^TestSweepDoesNotSkipTheBatchWhoseTransactionWasRerun$",
+      "why": "游標在回滾的那次就前進；紅在 \"deleted 0, 2 rows left; want 2 and 0\"。"
+    },
+    {
+      "id": "expiry-ids-accumulate",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/expiry/expiry.go",
+      "old": "\t\tids = ids[:0]\n",
+      "new": "",
+      "test": "internal/modules/coupon ^TestExpiryReminderRetriesEachVoucherOnceAfterTheBatchWasRerun$",
+      "why": "券 id 重複累加；紅在 \"handler calls for the failing voucher = 4, want 3 ...\"。"
+    },
+    {
+      "id": "purge-buyer-batch-outer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/purge/purge.go",
+      "old": "\t\t\t*b = batch{}\n\t\t\tq := s.q(ctx)\n\t\t\tnow := s.d.Now().UTC()\n\t\t\tcomments, err",
+      "new": "\t\t\tq := s.q(ctx)\n\t\t\tnow := s.d.Now().UTC()\n\t\t\tcomments, err",
+      "test": "internal/modules/social ^TestBuyerPurgeRebuildsItsBatchWhenTheTransactionIsRerun$",
+      "why": "買家清除的批次沿用上一輪；紅在 \"重跑的批次只能帶本輪讀到的貼文：...\"。"
+    },
+    {
+      "id": "purge-store-batch-outer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/purge/purge.go",
+      "old": "\t\t\t*b = batch{}\n\t\t\tq := s.q(ctx)\n\t\t\tnow := s.d.Now().UTC()\n\t\t\tposts, err",
+      "new": "\t\t\tq := s.q(ctx)\n\t\t\tnow := s.d.Now().UTC()\n\t\t\tposts, err",
+      "test": "internal/modules/social ^TestStorePurgeRebuildsItsBatchWhenTheTransactionIsRerun$",
+      "why": "店家清除的批次沿用上一輪；紅在 \"重跑的批次只能帶本輪讀到的貼文：...\"。"
+    },
+    {
+      "id": "reevaluate-count-accumulates",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/stats/stats.go",
+      "old": "\t\tchanged = 0\n",
+      "new": "",
+      "test": "internal/modules/social ^TestReconcileCountsARepairedFlagOnceWhenTheTransactionIsRerun$",
+      "why": "重新求值筆數重複累加；紅在 \"修正的旗標 2，預期 1\"。"
+    },
+    {
+      "id": "recount-posts-drifts-accumulate",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/stats/stats.go",
+      "old": "\t\tdrifts = nil\n\t\tc := s.d.DB.Conn(ctx)\n\t\tif err := store.New(c).LockPostStatsRange(",
+      "new": "\t\tc := s.d.DB.Conn(ctx)\n\t\tif err := store.New(c).LockPostStatsRange(",
+      "test": "internal/modules/social ^TestReconcileReportsADriftOnceWhenTheTransactionIsRerun$/^post$",
+      "why": "漂移清單沿用回滾那次；紅在 \"漂移 2、明細 2，各預期 1\"。"
+    },
+    {
+      "id": "recount-comments-drifts-accumulate",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/stats/stats.go",
+      "old": "\t\tdrifts = nil\n\t\tc := s.d.DB.Conn(ctx)\n\t\tif err := store.New(c).LockCommentStatsRange(",
+      "new": "\t\tc := s.d.DB.Conn(ctx)\n\t\tif err := store.New(c).LockCommentStatsRange(",
+      "test": "internal/modules/social ^TestReconcileReportsADriftOnceWhenTheTransactionIsRerun$/^comment$",
+      "why": "漂移清單沿用回滾那次；紅在 \"漂移 2、明細 2，各預期 1\"。"
+    },
+    {
+      "id": "recount-forum-entries-drifts-accumulate",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/stats/stats.go",
+      "old": "\t\tdrifts = nil\n\t\tc := s.d.DB.Conn(ctx)\n\t\tif err := store.New(c).LockForumEntryStatsRange(",
+      "new": "\t\tc := s.d.DB.Conn(ctx)\n\t\tif err := store.New(c).LockForumEntryStatsRange(",
+      "test": "internal/modules/social ^TestReconcileReportsADriftOnceWhenTheTransactionIsRerun$/^forum_entry$",
+      "why": "漂移清單沿用回滾那次；紅在 \"漂移 2、明細 2，各預期 1\"。"
+    },
+    {
+      "id": "first-exposed-count-accumulates",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/profile/first_exposed.go",
+      "old": "n, err = q.StampFirstExposed(ctx, store.StampFirstExposedParams{Now: &now, StoreIds: ids})\n",
+      "new": "n, err = q.StampFirstExposed(ctx, store.StampFirstExposedParams{Now: &now, StoreIds: ids})\n\t\t\tstamped += int(n)\n",
+      "test": "internal/modules/seller ^TestStampFirstExposedCountsAStoreOnceWhenTheTransactionIsRerun$",
+      "why": "回滾那次的筆數也算進去；紅在 \"stamped = 3, want 1\"。"
+    },
+    {
+      "id": "rehash-cursor-not-reset",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/kyc/hashes.go",
+      "old": "\t\tlast = 0\n",
+      "new": "",
+      "test": "internal/modules/seller/internal/kyc ^TestRehashCursorComesFromTheAttemptThatCommitted$",
+      "why": "游標沿用回滾那次的較大值；紅在 \"applications = 1, stores = 1, last = <high>; want 1, 1, <low>\"。"
+    },
+    {
+      "id": "claim-qualifier-cache-outside",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "\terr = s.d.DB.InTx(ctx, func(ctx context.Context) error {\n\t\tqualifier := s.d.Qualify.PerRequest()\n",
+      "new": "\tqualifier := s.d.Qualify.PerRequest()\n\terr = s.d.DB.InTx(ctx, func(ctx context.Context) error {\n",
+      "test": "internal/modules/coupon ^TestClaimReadsTheQualificationAgainWhenTheTransactionIsRerun$",
+      "why": "資格快取跨重跑沿用；紅在 wantReason（Claim 成功而非 ReasonNotEligible）。"
+    },
+    {
+      "id": "owner-write-swallows-product-error",
+      "stack": "go",
+      "file": "backend/internal/httpapi/social/public.go",
+      "old": "\t\treturn h.products.Cards(ctx, ids, h.ownerView)\n",
+      "new": "\t\tcards, _ := h.products.Cards(ctx, ids, h.ownerView)\n\t\treturn cards, nil\n",
+      "test": "internal/httpapi/social ^TestOwnerWriteFailsWhenTheProductLookupFails$",
+      "why": "owner 寫入路徑吞掉商品查詢錯誤；紅在 \"寫入交易內的商品查詢失敗要讓整個寫入失敗\"。"
+    },
+    {
+      "id": "test-tracer-ignores-deadlocks",
+      "stack": "go",
+      "file": "backend/internal/platform/lockorder/checker.go",
+      "old": "func (c *Checker) TraceQueryEnd(_ context.Context, _ *pgx.Conn, data pgx.TraceQueryEndData) {\n\tc.noteDeadlock(data.Err)\n",
+      "new": "func (c *Checker) TraceQueryEnd(_ context.Context, _ *pgx.Conn, data pgx.TraceQueryEndData) {\n\tc.noteDeadlock(nil)\n\t_ = data\n",
+      "test": "internal/platform/lockorder ^TestCheckerReportsADeadlockEvenWhenTheCallerRetriesIt$",
+      "why": "自動重試把死結藏起來、測試不再報；紅在 \"query: errors = []，預期一筆死結\"。"
+    }
+  ]
+}

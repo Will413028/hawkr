@@ -29,7 +29,9 @@ func (s *Service) StampFirstExposed(ctx context.Context) (int, error) {
 	var after int64
 	for {
 		var ids []int64
+		var n int64
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+			n = 0
 			q := store.New(s.d.DB.Conn(ctx))
 			now := s.d.Now().UTC()
 			var err error
@@ -37,13 +39,13 @@ func (s *Service) StampFirstExposed(ctx context.Context) (int, error) {
 			if err != nil || len(ids) == 0 {
 				return err
 			}
-			n, err := q.StampFirstExposed(ctx, store.StampFirstExposedParams{Now: &now, StoreIds: ids})
-			stamped += int(n)
+			n, err = q.StampFirstExposed(ctx, store.StampFirstExposedParams{Now: &now, StoreIds: ids})
 			return err
 		})
 		if err != nil {
 			return stamped, err
 		}
+		stamped += int(n)
 		if len(ids) < firstExposedBatch {
 			return stamped, nil
 		}

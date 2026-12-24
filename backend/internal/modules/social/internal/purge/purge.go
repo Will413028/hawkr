@@ -167,6 +167,7 @@ func (s *Service) PurgeBuyer(ctx context.Context, buyerID int64) error {
 	for {
 		b := &batch{}
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+			*b = batch{}
 			q := s.q(ctx)
 			now := s.d.Now().UTC()
 			comments, err := q.LockBuyerCommentBatch(ctx, store.LockBuyerCommentBatchParams{BuyerID: buyerID, MaxRows: batchSize})
@@ -282,6 +283,7 @@ func (s *Service) PurgeStore(ctx context.Context, storeID int64) error {
 	for {
 		b := &batch{}
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+			*b = batch{}
 			q := s.q(ctx)
 			now := s.d.Now().UTC()
 			posts, err := q.LockStorePostBatch(ctx, store.LockStorePostBatchParams{StoreID: storeID, MaxRows: batchSize})

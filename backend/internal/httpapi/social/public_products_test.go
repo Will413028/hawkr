@@ -114,7 +114,7 @@ func TestProductLookupFailureDegradesTheReadToNoProduct(t *testing.T) {
 func TestOwnerReadsAskForInactiveProductsToo(t *testing.T) {
 	products := &fakeProducts{cards: map[uuid.UUID]ProductInfo{prod90: {ID: prod90, Currency: "TWD", Name: "Hidden", Available: false}}}
 	h := &presenter{buyers: fakeBuyers{}, stores: &fakeStores{}, products: products, ownerView: true, images: mustImages(t), webOrigin: mustWeb(t), liked: noViewerLikes, log: slog.New(slog.DiscardHandler)}
-	out, err := h.toPosts(t.Context(), social.Caller{}, []social.Post{withProduct(post(5), prod90)})
+	out, err := h.toPosts(t.Context(), social.Caller{}, []social.Post{withProduct(post(5), prod90)}, h.productsAlongside)
 	if err != nil {
 		t.Fatal(err)
 	}

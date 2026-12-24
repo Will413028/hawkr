@@ -2,12 +2,14 @@ package lockorder
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"runtime"
 	"strings"
 	"sync"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type Acquisition struct {
@@ -28,6 +30,8 @@ func (v Violation) String() string {
 }
 
 func qualified(l Lock) string { return l.Schema + "." + l.Table }
+
+const deadlockRoutine = "DeadLockReport"
 
 type Checker struct {
 	mu         sync.Mutex
@@ -54,7 +58,9 @@ func (c *Checker) TraceQueryStart(ctx context.Context, conn *pgx.Conn, data pgx.
 	return ctx
 }
 
-func (c *Checker) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+func (c *Checker) TraceQueryEnd(_ context.Context, _ *pgx.Conn, data pgx.TraceQueryEndData) {
+	c.noteDeadlock(data.Err)
+}
 
 func (c *Checker) TraceBatchStart(ctx context.Context, conn *pgx.Conn, data pgx.TraceBatchStartData) context.Context {
 	if data.Batch == nil {
@@ -66,9 +72,21 @@ func (c *Checker) TraceBatchStart(ctx context.Context, conn *pgx.Conn, data pgx.
 	return ctx
 }
 
-func (c *Checker) TraceBatchQuery(context.Context, *pgx.Conn, pgx.TraceBatchQueryData) {}
+func (c *Checker) TraceBatchQuery(_ context.Context, _ *pgx.Conn, data pgx.TraceBatchQueryData) {
+	c.noteDeadlock(data.Err)
+}
 
 func (c *Checker) TraceBatchEnd(context.Context, *pgx.Conn, pgx.TraceBatchEndData) {}
+
+func (c *Checker) noteDeadlock(err error) {
+	var pg *pgconn.PgError
+	if !errors.As(err, &pg) || pg.Routine != deadlockRoutine {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.errs = append(c.errs, fmt.Errorf("發生死結（InTx 會自動重試，所以呼叫端看不到）：%w；%s", pg, pg.Detail))
+}
 
 func (c *Checker) Violations() []Violation {
 	c.mu.Lock()

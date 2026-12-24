@@ -69,14 +69,17 @@ func (r Retention) sweep(ctx context.Context, claim Claim, run func(context.Cont
 	var after uuid.UUID
 	for {
 		var scanned, deleted int
+		var next uuid.UUID
 		err := run(ctx, func(ctx context.Context) error {
 			var err error
-			scanned, deleted, err = r.batch(ctx, claim, &after)
+			next = after
+			scanned, deleted, err = r.batch(ctx, claim, &next)
 			return err
 		})
 		if err != nil {
 			return total, err
 		}
+		after = next
 		total += int64(deleted)
 		if scanned < BatchSize {
 			return total, nil

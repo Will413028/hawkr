@@ -2,11 +2,13 @@ package lockorder
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func TestClassifyFindsRowLocksOnExistingRows(t *testing.T) {
@@ -376,5 +378,26 @@ func TestCheckerFlagsOwnerGuardAfterConsumerRowLock(t *testing.T) {
 				t.Fatalf("violation = %+v", v)
 			}
 		})
+	}
+}
+
+func TestCheckerReportsADeadlockEvenWhenTheCallerRetriesIt(t *testing.T) {
+	t.Parallel()
+	deadlock := fmt.Errorf("query：%w", &pgconn.PgError{Code: "40P01", Routine: "DeadLockReport"})
+	injected := &pgconn.PgError{Code: "40P01", Routine: "exec_stmt_raise"}
+	for name, end := range map[string]func(*Checker, error){
+		"query": func(c *Checker, err error) { c.TraceQueryEnd(t.Context(), nil, pgx.TraceQueryEndData{Err: err}) },
+		"batch": func(c *Checker, err error) { c.TraceBatchQuery(t.Context(), nil, pgx.TraceBatchQueryData{Err: err}) },
+	} {
+		c := NewChecker()
+		end(c, nil)
+		end(c, injected)
+		if errs := c.Errors(); len(errs) != 0 {
+			t.Errorf("%s: errors = %v，注入的錯誤不是死結", name, errs)
+		}
+		end(c, deadlock)
+		if errs := c.Errors(); len(errs) != 1 {
+			t.Errorf("%s: errors = %v，預期一筆死結", name, errs)
+		}
 	}
 }

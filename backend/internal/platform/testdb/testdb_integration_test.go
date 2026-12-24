@@ -253,3 +253,47 @@ func TestNewDBReportsATransactionThatLocksALowerModuleAfterAHigherOne(t *testing
 		t.Fatalf("report = %q", got[0])
 	}
 }
+
+func TestNewDBReportsADeadlockThatTheRetryHides(t *testing.T) {
+	t.Parallel()
+	var got []string
+	t.Run("deadlock", func(t *testing.T) {
+		d := pg.NewDBReporting(t, func(args ...any) { got = append(got, fmt.Sprint(args...)) })
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if _, err := d.Conn(ctx).Exec(ctx, "CREATE TABLE public.pairs (id int PRIMARY KEY, n int NOT NULL); INSERT INTO public.pairs VALUES (1, 0), (2, 0)"); err != nil {
+			t.Fatal(err)
+		}
+		held := [2]chan struct{}{make(chan struct{}), make(chan struct{})}
+		done := make(chan error, 2)
+		for i, order := range [2][2]int{{1, 2}, {2, 1}} {
+			first := true
+			go func() {
+				done <- d.InTx(ctx, func(ctx context.Context) error {
+					if _, err := d.Conn(ctx).Exec(ctx, "UPDATE public.pairs SET n = n + 1 WHERE id = $1", order[0]); err != nil {
+						return err
+					}
+					if first {
+						first = false
+						close(held[i])
+					}
+					select {
+					case <-held[1-i]:
+					case <-ctx.Done():
+						return ctx.Err()
+					}
+					_, err := d.Conn(ctx).Exec(ctx, "UPDATE public.pairs SET n = n + 1 WHERE id = $1", order[1])
+					return err
+				})
+			}()
+		}
+		for range 2 {
+			if err := <-done; err != nil {
+				t.Errorf("重試後兩邊都要成功：%v", err)
+			}
+		}
+	})
+	if len(got) == 0 || !strings.Contains(got[0], "發生死結") {
+		t.Fatalf("reports = %q，預期報出死結", got)
+	}
+}

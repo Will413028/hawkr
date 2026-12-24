@@ -116,14 +116,14 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 	if err != nil {
 		return ClaimResult{}, err
 	}
-	qualifier := s.d.Qualify.PerRequest()
 	if cardCampaign.StoreID != nil {
-		if _, err := qualify.RequireCampaignStore(ctx, qualifier, *cardCampaign.StoreID, false); err != nil {
+		if _, err := qualify.RequireCampaignStore(ctx, s.d.Qualify.PerRequest(), *cardCampaign.StoreID, false); err != nil {
 			return ClaimResult{}, err
 		}
 	}
 	res := ClaimResult{}
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		qualifier := s.d.Qualify.PerRequest()
 		q := s.q(ctx)
 		crow, err := q.GetCampaignForUpdate(ctx, campaignID)
 		if errors.Is(err, pgx.ErrNoRows) {

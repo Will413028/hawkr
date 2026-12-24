@@ -88,6 +88,7 @@ func (s *Service) process(ctx context.Context, now time.Time, after uuid.UUID, o
 		onlyID = pgtype.UUID{Bytes: *only, Valid: true}
 	}
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		ids = ids[:0]
 		q := store.New(s.d.DB.Conn(ctx))
 		list, err := q.ClaimExpiringVouchers(ctx, store.ClaimExpiringVouchersParams{
 			Now: now, LeadSeconds: LeadTime.Seconds(), AfterID: after, OnlyID: onlyID, BatchSize: limit,

@@ -78,6 +78,7 @@ func (s *Service) RehashIdentities(ctx context.Context) (int, error) {
 
 func (s *Service) rehashBatchFor(ctx context.Context, keyID string, after *int64) (applications, stores int, last int64, err error) {
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		last = 0
 		now := s.d.Now().UTC()
 		q := store.New(s.d.DB.Conn(ctx))
 		rows, err := q.KYCApplicationsMissingHashKey(ctx, store.KYCApplicationsMissingHashKeyParams{KeyID: keyID, AfterStoreID: after, BatchLimit: rehashBatch})

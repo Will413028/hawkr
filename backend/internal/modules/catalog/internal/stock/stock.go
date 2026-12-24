@@ -202,17 +202,19 @@ func (s *Service) Restore(ctx context.Context, key, deductKey string, items []mo
 		if err != nil {
 			return err
 		}
-		if len(items) == 0 {
+		restoring := items
+		if len(restoring) == 0 {
+			restoring = nil
 			for _, sku := range sortedSkus(want) {
 				if want[sku] > 0 {
-					items = append(items, model.StockItem{SkuID: sku, Quantity: want[sku]})
+					restoring = append(restoring, model.StockItem{SkuID: sku, Quantity: want[sku]})
 				}
 			}
-			if len(items) == 0 {
+			if len(restoring) == 0 {
 				return model.ErrRestoreExceedsDeduction
 			}
 		}
-		for _, it := range items {
+		for _, it := range restoring {
 			if it.Quantity > want[it.SkuID] {
 				return model.ErrRestoreExceedsDeduction
 			}

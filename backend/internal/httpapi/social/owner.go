@@ -65,8 +65,8 @@ func postState(post social.Post) (pb.PostStatus, *timestamppb.Timestamp, *string
 	return rpc.EnumToProto[pb.PostStatus](post.Status), timestamppb.New(post.CreatedAt), takedown
 }
 
-func (p *presenter) ownPosts(ctx context.Context, st seller.Store, posts []social.Post) ([]*pb.Post, error) {
-	out, err := p.toPosts(ctx, social.Caller{Store: &st}, posts)
+func (p *presenter) ownPosts(ctx context.Context, st seller.Store, posts []social.Post, lookup productLookup) ([]*pb.Post, error) {
+	out, err := p.toPosts(ctx, social.Caller{Store: &st}, posts, lookup)
 	if err != nil {
 		return nil, err
 	}
@@ -85,8 +85,8 @@ func pendingSchedulePB(s *social.PendingSchedule) *pb.PostSchedule {
 	return &pb.PostSchedule{PublishTime: timestamppb.New(s.PublishAt), ScheduledBy: rpc.EnumToProto[pb.ScheduleKind](s.By)}
 }
 
-func (p *presenter) ownPost(ctx context.Context, st seller.Store, post social.Post) (*pb.Post, error) {
-	posts, err := p.ownPosts(ctx, st, []social.Post{post})
+func (p *presenter) ownPost(ctx context.Context, st seller.Store, post social.Post, lookup productLookup) (*pb.Post, error) {
+	posts, err := p.ownPosts(ctx, st, []social.Post{post}, lookup)
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +287,7 @@ func (h *App) CreatePost(ctx context.Context, req *connect.Request[pb.CreatePost
 			return writtenPost{post: p, store: st}, rpc.WithFieldPaths(err, createPostPaths)
 		},
 		func(ctx context.Context, v writtenPost) (*pb.CreatePostResponse, error) {
-			post, err := h.ownPost(ctx, v.store, v.post)
+			post, err := h.ownPost(ctx, v.store, v.post, h.productsInTurn)
 			return &pb.CreatePostResponse{Post: post}, err
 		})
 	if err != nil {
@@ -307,7 +307,7 @@ func (h *App) GetMyPost(ctx context.Context, req *connect.Request[pb.GetMyPostRe
 		if err != nil {
 			return err
 		}
-		out.Post, err = h.ownPost(ctx, st, p)
+		out.Post, err = h.ownPost(ctx, st, p, h.productsAlongside)
 		return err
 	})
 	if err != nil {
@@ -337,7 +337,7 @@ func (h *App) ListMyPosts(ctx context.Context, req *connect.Request[pb.ListMyPos
 		if err != nil {
 			return err
 		}
-		if out.Posts, err = h.ownPosts(ctx, st, page.Posts); err != nil {
+		if out.Posts, err = h.ownPosts(ctx, st, page.Posts, h.productsAlongside); err != nil {
 			return err
 		}
 		if page.Next != nil {
@@ -383,7 +383,7 @@ func (h *App) UpdatePost(ctx context.Context, req *connect.Request[pb.UpdatePost
 			return writtenPost{post: p, store: st}, rpc.WithFieldPaths(err, updatePostPaths)
 		},
 		func(ctx context.Context, v writtenPost) (*pb.UpdatePostResponse, error) {
-			post, err := h.ownPost(ctx, v.store, v.post)
+			post, err := h.ownPost(ctx, v.store, v.post, h.productsInTurn)
 			return &pb.UpdatePostResponse{Post: post}, err
 		})
 	if err != nil {
@@ -416,7 +416,7 @@ func transition[Resp proto.Message](ctx context.Context, h *App, procedure strin
 			return writtenPost{post: p, store: st}, err
 		},
 		func(ctx context.Context, v writtenPost) (Resp, error) {
-			post, err := h.ownPost(ctx, v.store, v.post)
+			post, err := h.ownPost(ctx, v.store, v.post, h.productsInTurn)
 			if err != nil {
 				return zero, err
 			}
@@ -513,7 +513,7 @@ func (h *App) SchedulePost(ctx context.Context, req *connect.Request[pb.Schedule
 			return writtenPost{post: s.Post, store: st, publishAt: &sat}, rpc.WithFieldPaths(err, schedulePostPaths)
 		},
 		func(ctx context.Context, v writtenPost) (*pb.SchedulePostResponse, error) {
-			post, err := h.ownPost(ctx, v.store, v.post)
+			post, err := h.ownPost(ctx, v.store, v.post, h.productsInTurn)
 			resp := &pb.SchedulePostResponse{Post: post}
 			if v.publishAt != nil {
 				resp.PublishTime = timestamppb.New(*v.publishAt)

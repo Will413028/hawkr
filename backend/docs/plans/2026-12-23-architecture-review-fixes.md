@@ -30,7 +30,7 @@
 - 模組之間的執行期呼叫有三處接線：`internal/app/app.go:376-418`（serve）、`app.go:850-886`（worker）、`internal/app/seller_commands.go:77-83`。已確認。
 - 依賴表有 11 條邊沒有 Go import，但至少 6 條經 `internal/app` 的轉接器在執行期使用。所以依賴表目前既不等於 import，也不等於執行期呼叫。已確認。
 - 單體部署在 OCI 東京 `oci-a1`，和交易 bot 同機、以容器資源上限隔離（ADR `docs/adr/2026-11-01-website-hosting-vercel.md` 決定 2）。已確認。`oci-a1` 的剩餘 CPU 與記憶體：**未確認**，只有 Will 能查，擋住步驟 15 的資源上限數值。
-- 交易閉包裡沒有資料庫以外的副作用（規則 4、5 的意圖）：**未確認**，步驟 5 的盤點回答；它是死結自動重試的前提。
+- 交易閉包可以安全地整個重跑（死結自動重試的前提）：**現在不成立**，步驟 5a 到 5c 修完才成立。盤點（附件 `intx-side-effects.md`，2026-12-24）：交易內沒有外部呼叫，入列都走交易的連線；但 11 個閉包重跑會重複累加或沿用第一次算的值，34 列可能留下回滾那次的舊值，`httpapi/social` 的 `toPosts` 在交易內開 goroutine 共用同一條交易連線。
 - 單一交易實際鎖了幾個模組的業務列：**未量測**。鎖追蹤器現在只記違規，不記每個交易鎖了哪些模組（`lockorder/checker.go:32-46`）；步驟 6 先改追蹤器再量。
 
 **驗收基線：** dev `c2de84baf`：`backend monolith` 執行中、`ios` 排隊中，其餘 14 個 workflow success；前一個有跑 backend 的 commit `dba284427` 上 `backend monolith`、`mutation`、`backend characterization` 都是 success。步驟 1 開工時補記 `c2de84baf` 上 `backend monolith` 的結論。`backend Java tests` 的 integration job 既有失敗（測試數低於寫死的下限 100），不在本計畫修。CI 是免費額度，一次只推一批。
@@ -100,8 +100,11 @@
   - 驗收：設定驗證的 unit 測試四案：開 dev＋dev 金鑰（可啟動）、沒開 dev＋dev 金鑰（失敗）、開 dev＋Cloudflare Access（失敗）、沒開 dev＋Access＋沒有 `ORIGIN_AUTH_SECRET`（失敗）。mutation：拿掉第二案的檢查要失敗。`backend characterization` 在 CI 綠。
 - [ ] **5. DB 逾時、連線池、死結重試**（被擋於：無）
   - 範圍：
-    - 先盤點所有 `db.InTx` 的閉包，列出資料庫以外的副作用（寫記憶體、送通知、呼叫外部），產出附件 `intx-side-effects.md`；有就先搬到交易之後或改成 job。
-    - （改）`internal/platform/db`：最外層的 `InTx` 對 `40P01`（死結）與 `40001`（序列化失敗）重跑整個閉包，最多 3 次、帶隨機間隔；巢狀的不重試。（新）arch 測試擋住閉包內的已知副作用呼叫（清單來自盤點）。
+    - 盤點已完成（附件 `intx-side-effects.md`）。分四個子步驟；5a 到 5c 在同一個分支連著做、一起推 `dev`：重試開著而閉包沒修完會算錯，不單獨推。
+    - **5a**：（改）`internal/platform/db`：最外層的 `InTx` 對 `40P01`（死結）與 `40001`（序列化失敗）重跑整個閉包，最多 3 次、帶隨機間隔；巢狀的不重試。（新）`internal/platform/testdb` 的測試輔助：讓指定表的第一次提交以指定錯誤碼失敗，之後的提交正常。修附件第 2 類兩筆與第 3 類「累加」11 個閉包。
+    - **5b**：附件第 3 類「沿用舊值」中 payment、identity、media、notification、coupon 的閉包開頭重設；金流路徑（`markMovementCalled`、`markRefundCalled`、`markCalled`）各附一個提交失敗後認領不成立的 integration 測試。
+    - **5c**：「沿用舊值」其餘模組；（新）arch 測試擋住閉包內對外層變數的累加與 goroutine，要認得以函式值傳遞的 `InTx`。
+    - **5d**：逾時與連線池（以下兩點）。
     - （改）`serve` 與 `worker` 的連線設 `lock_timeout` 5 秒（預設，可推翻：短於請求預設逾時 15 秒，才能回可辨識的錯誤）與 `statement_timeout` 60 秒（等於請求上限 `maxTimeout`）；`migrate`、River 的 migration、`dev-seed` 與營運子命令不套 `statement_timeout`；media 三處與 im 一處的 `SET LOCAL lock_timeout` 是刻意的短值，保留。
     - （改）`internal/app/app.go` 的連線池下限由 worker 槽數算出，池比它小就啟動失敗。
   - 消費端：`rg -n "InTx\(|lock_timeout|statement_timeout|MaxConns" backend/internal backend/cmd`（`InTx(` 約 398 處，多數寫成 `DB.InTx(`；盤點以 Go 的語法樹走訪閉包，不以人工逐一讀）

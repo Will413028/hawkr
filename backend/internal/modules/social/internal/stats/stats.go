@@ -90,6 +90,7 @@ func (s *Service) Lock(ctx context.Context, set Set) error {
 func (s *Service) Reevaluate(ctx context.Context, comments, entries []uuid.UUID) (int, error) {
 	changed := 0
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		changed = 0
 		q := store.New(s.d.DB.Conn(ctx))
 		if len(comments) > 0 {
 			n, err := q.ReevaluateComments(ctx, comments)
@@ -271,7 +272,9 @@ func (s *Service) RecountAll(ctx context.Context) (Report, error) {
 }
 
 func (s *Service) recountPosts(ctx context.Context, after, upper uuid.UUID, rep *Report) error {
-	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+	var drifts []Drift
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		drifts = nil
 		c := s.d.DB.Conn(ctx)
 		if err := store.New(c).LockPostStatsRange(ctx, store.LockPostStatsRangeParams{AfterID: after, UpperID: upper}); err != nil {
 			return fmt.Errorf("social：鎖定貼文計數：%w", err)
@@ -281,14 +284,23 @@ func (s *Service) recountPosts(ctx context.Context, after, upper uuid.UUID, rep 
 			return fmt.Errorf("social：重算貼文計數：%w", err)
 		}
 		for _, r := range rows {
-			rep.add(Drift{Kind: "POST", ID: r.ID, Before: []int64{r.OldLike, r.OldComment, r.OldShare}, After: []int64{r.NewLike, r.NewComment, r.NewShare}})
+			drifts = append(drifts, Drift{Kind: "POST", ID: r.ID, Before: []int64{r.OldLike, r.OldComment, r.OldShare}, After: []int64{r.NewLike, r.NewComment, r.NewShare}})
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	for _, d := range drifts {
+		rep.add(d)
+	}
+	return nil
 }
 
 func (s *Service) recountComments(ctx context.Context, after, upper uuid.UUID, rep *Report) error {
-	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+	var drifts []Drift
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		drifts = nil
 		c := s.d.DB.Conn(ctx)
 		if err := store.New(c).LockCommentStatsRange(ctx, store.LockCommentStatsRangeParams{AfterID: after, UpperID: upper}); err != nil {
 			return fmt.Errorf("social：鎖定留言計數：%w", err)
@@ -298,14 +310,23 @@ func (s *Service) recountComments(ctx context.Context, after, upper uuid.UUID, r
 			return fmt.Errorf("social：重算留言計數：%w", err)
 		}
 		for _, r := range rows {
-			rep.add(Drift{Kind: "COMMENT", ID: r.ID, Before: []int64{r.OldLike, r.OldReply}, After: []int64{r.NewLike, r.NewReply}})
+			drifts = append(drifts, Drift{Kind: "COMMENT", ID: r.ID, Before: []int64{r.OldLike, r.OldReply}, After: []int64{r.NewLike, r.NewReply}})
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	for _, d := range drifts {
+		rep.add(d)
+	}
+	return nil
 }
 
 func (s *Service) recountForumEntries(ctx context.Context, after, upper uuid.UUID, rep *Report) error {
-	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+	var drifts []Drift
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		drifts = nil
 		c := s.d.DB.Conn(ctx)
 		if err := store.New(c).LockForumEntryStatsRange(ctx, store.LockForumEntryStatsRangeParams{AfterID: after, UpperID: upper}); err != nil {
 			return fmt.Errorf("social：鎖定討論區留言計數：%w", err)
@@ -315,10 +336,17 @@ func (s *Service) recountForumEntries(ctx context.Context, after, upper uuid.UUI
 			return fmt.Errorf("social：重算討論區留言計數：%w", err)
 		}
 		for _, r := range rows {
-			rep.add(Drift{Kind: "FORUM_ENTRY", ID: r.ID, Before: []int64{r.OldReply}, After: []int64{r.NewReply}})
+			drifts = append(drifts, Drift{Kind: "FORUM_ENTRY", ID: r.ID, Before: []int64{r.OldReply}, After: []int64{r.NewReply}})
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	for _, d := range drifts {
+		rep.add(d)
+	}
+	return nil
 }
 
 func (s *Service) Reconcile(ctx context.Context) (Report, error) {

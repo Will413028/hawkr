@@ -341,3 +341,19 @@ func TestHoldsPlaceLocksAndRequiresTheSnapshot(t *testing.T) {
 		t.Fatal("Place without a lock function must fail")
 	}
 }
+
+func TestSweepDoesNotSkipTheBatchWhoseTransactionWasRerun(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.insert()
+	w.insert()
+	testdb.FailFirstCommit(t, w.d, "evidence_rows", "40001")
+
+	n, err := w.ret.Sweep(context.Background(), w.claim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 2 || w.count() != 0 {
+		t.Fatalf("deleted %d, %d rows left; want 2 and 0", n, w.count())
+	}
+}

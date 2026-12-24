@@ -144,7 +144,7 @@ func (h *Public) GetPost(ctx context.Context, req *connect.Request[pb.GetPostReq
 	if err != nil {
 		return nil, err
 	}
-	posts, err := h.toPosts(ctx, c, []social.Post{p})
+	posts, err := h.toPosts(ctx, c, []social.Post{p}, h.productsAlongside)
 	if err != nil {
 		return nil, err
 	}
@@ -217,7 +217,7 @@ func (h *Public) ListPosts(ctx context.Context, req *connect.Request[pb.ListPost
 	if err != nil {
 		return nil, err
 	}
-	posts, err := h.toPosts(ctx, c, page.Posts)
+	posts, err := h.toPosts(ctx, c, page.Posts, h.productsAlongside)
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +293,7 @@ func (h *Public) SuggestTrendingPosts(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	posts, err := h.toPosts(ctx, c, top)
+	posts, err := h.toPosts(ctx, c, top, h.productsAlongside)
 	if err != nil {
 		return nil, err
 	}
@@ -597,7 +597,9 @@ func canComment(c social.Caller, storeID int64, blocking map[int64]bool) bool {
 	return c.BuyerID != 0 && !blocking[storeID]
 }
 
-func (h *presenter) toPosts(ctx context.Context, c social.Caller, posts []social.Post) ([]*pb.Post, error) {
+type productLookup func(ctx context.Context, posts []social.Post) func() (map[uuid.UUID]ProductInfo, error)
+
+func (h *presenter) toPosts(ctx context.Context, c social.Caller, posts []social.Post, lookup productLookup) ([]*pb.Post, error) {
 	storeIDs := make([]int64, len(posts))
 	for i, p := range posts {
 		storeIDs[i] = p.StoreID
@@ -605,8 +607,7 @@ func (h *presenter) toPosts(ctx context.Context, c social.Caller, posts []social
 	if len(posts) == 0 {
 		return []*pb.Post{}, nil
 	}
-	productsCh := make(chan map[uuid.UUID]ProductInfo, 1)
-	go func() { productsCh <- h.postProducts(ctx, posts) }()
+	awaitProducts := lookup(ctx, posts)
 	cards, err := h.storeCards(ctx, storeIDs)
 	if err != nil {
 		return nil, err
@@ -619,7 +620,10 @@ func (h *presenter) toPosts(ctx context.Context, c social.Caller, posts []social
 	if err != nil {
 		return nil, err
 	}
-	products := <-productsCh
+	products, err := awaitProducts()
+	if err != nil {
+		return nil, err
+	}
 	stores := postStores{cards: cards, blocking: blocking, liked: liked, products: products}
 	if c.BuyerID != 0 && slices.ContainsFunc(posts, func(p social.Post) bool { return !c.OwnsStore(p.StoreID) }) {
 		if stores.buyerDisplay, err = h.buyerDisplays(ctx, []int64{c.BuyerID}); err != nil {
@@ -642,14 +646,35 @@ func postIsCommentable(c social.Caller, p social.Post, stores postStores) bool {
 	return !c.OwnsStore(p.StoreID) || p.Readable
 }
 
-func (h *presenter) postProducts(ctx context.Context, posts []social.Post) map[uuid.UUID]ProductInfo {
+func (h *presenter) productsAlongside(ctx context.Context, posts []social.Post) func() (map[uuid.UUID]ProductInfo, error) {
+	found := make(chan map[uuid.UUID]ProductInfo, 1)
+	go func() { found <- h.postProducts(ctx, posts) }()
+	return func() (map[uuid.UUID]ProductInfo, error) { return <-found, nil }
+}
+
+func (h *presenter) productsInTurn(ctx context.Context, posts []social.Post) func() (map[uuid.UUID]ProductInfo, error) {
+	return func() (map[uuid.UUID]ProductInfo, error) {
+		ids := postProductIDs(posts)
+		if len(ids) == 0 {
+			return nil, nil
+		}
+		return h.products.Cards(ctx, ids, h.ownerView)
+	}
+}
+
+func postProductIDs(posts []social.Post) []uuid.UUID {
 	var ids []uuid.UUID
 	for _, p := range posts {
 		if p.ProductID != nil {
 			ids = append(ids, *p.ProductID)
 		}
 	}
-	if ids = uniqUUIDs(ids); len(ids) == 0 {
+	return uniqUUIDs(ids)
+}
+
+func (h *presenter) postProducts(ctx context.Context, posts []social.Post) map[uuid.UUID]ProductInfo {
+	ids := postProductIDs(posts)
+	if len(ids) == 0 {
 		return nil
 	}
 	budget := h.productTimeout
