@@ -97,7 +97,10 @@ type Deps struct {
 
 type MediaAssets = refimage.Media
 
-type BuyerGuard = quote.Buyers
+type BuyerGuard interface {
+	quote.Buyers
+	turn.Buyers
+}
 
 type OrderModule interface {
 	quote.Orders
@@ -129,6 +132,12 @@ type noQuota struct{}
 
 func (noQuota) TurnQuota(context.Context, int64) (turn.Quota, error) {
 	return turn.Quota{}, errors.New("procurement：SubmitTurn 需要 Deps.Entitlements")
+}
+
+type noBuyers struct{}
+
+func (noBuyers) LockNotClosed(context.Context, int64) error {
+	return errors.New("procurement：SubmitTurn 需要 Deps.Buyers")
 }
 
 type ProductSearcher = candidate.Searcher
@@ -196,6 +205,10 @@ func New(d Deps) *Module {
 	if d.Entitlements != nil {
 		quota = quotaOf{d.Entitlements}
 	}
+	var buyers turn.Buyers = noBuyers{}
+	if !isNil(d.Buyers) {
+		buyers = d.Buyers
+	}
 	m := &Module{
 		dispatcher: run.Dispatcher{DB: d.DB, Ledger: ledger, Executors: executors(d, ledger, rs), Logger: d.Logger},
 		submitter:  run.Submitter{DB: d.DB, Ledger: ledger, Jobs: d.Jobs, Limits: d.Limits},
@@ -206,7 +219,7 @@ func New(d Deps) *Module {
 		reconciler: run.Reconciler{DB: d.DB, Ledger: ledger, Logger: d.Logger},
 		purger:     run.Purger{DB: d.DB, Ledger: ledger},
 	}
-	m.turns = turn.Submitter{Submitter: m.submitter, Quota: quota}
+	m.turns = turn.Submitter{Submitter: m.submitter, Quota: quota, Buyers: buyers}
 	m.searcher = search.Starter{Submitter: m.submitter}
 	m.selector = search.Selector{DB: d.DB, Now: d.Now}
 	m.resumer = turn.Resumer{Submitter: m.submitter}

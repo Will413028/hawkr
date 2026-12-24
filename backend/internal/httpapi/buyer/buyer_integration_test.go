@@ -132,7 +132,7 @@ func (s storeSource) PublicStores(_ context.Context, ids []int64) ([]seller.Stor
 func (s *source) MerchantSummary(context.Context, int64) ([]httpbuyer.MerchantSummary, error) {
 	return s.summaries, nil
 }
-func (*source) SpendingRecords(context.Context, int64, int64, int, int) (httpbuyer.SpendingPage, error) {
+func (*source) SpendingRecords(context.Context, int64, int64, *httpbuyer.SpendingPosition, int) (httpbuyer.SpendingPage, error) {
 	return httpbuyer.SpendingPage{}, nil
 }
 func (*source) OpenOrders(context.Context, int64) (bool, error) { return false, nil }

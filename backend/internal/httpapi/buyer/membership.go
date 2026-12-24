@@ -128,20 +128,16 @@ func recordLess(a, b SpendingRecord) bool {
 func (h *App) allSpendingRecords(ctx context.Context, buyerID, storeID int64) ([]SpendingRecord, error) {
 	const batchSize = 100
 	var rows []SpendingRecord
-	var total int64 = -1
+	var after *SpendingPosition
 	seen := map[string]bool{}
-	for page := 1; ; page++ {
-		if page > math.MaxInt/batchSize {
-			return nil, apperr.Unavailable("消費紀錄過多")
-		}
-		part, err := h.ports.Orders.SpendingRecords(ctx, buyerID, storeID, page, batchSize)
+	for {
+		part, err := h.ports.Orders.SpendingRecords(ctx, buyerID, storeID, after, batchSize)
 		if err != nil {
 			return nil, apperr.Unavailable("暫時無法讀取消費紀錄")
 		}
-		if part.Total < 0 || len(part.Records) > batchSize || total >= 0 && total != part.Total {
+		if len(part.Records) > batchSize || part.Next != nil && len(part.Records) == 0 {
 			return nil, apperr.Unavailable("消費紀錄頁面不一致")
 		}
-		total = part.Total
 		for _, row := range part.Records {
 			if row.OrderNo == "" || row.OrderTime.IsZero() || row.Amount < 0 || row.Refunded < 0 || seen[row.OrderNo] {
 				return nil, apperr.Unavailable("消費紀錄格式不合法")
@@ -149,12 +145,10 @@ func (h *App) allSpendingRecords(ctx context.Context, buyerID, storeID int64) ([
 			seen[row.OrderNo] = true
 		}
 		rows = append(rows, part.Records...)
-		if int64(len(rows)) > total || len(part.Records) < batchSize && int64(len(rows)) != total {
-			return nil, apperr.Unavailable("消費紀錄頁面不一致")
-		}
-		if int64(len(rows)) == total {
+		if part.Next == nil {
 			return rows, nil
 		}
+		after = part.Next
 	}
 }
 

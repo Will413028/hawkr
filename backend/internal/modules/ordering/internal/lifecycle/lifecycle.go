@@ -193,14 +193,14 @@ func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChang
 	if evt.Status != payment.PaymentSucceeded || len(evt.Orders) == 0 {
 		return nil
 	}
+	if evt.PaidAt == nil {
+		return fmt.Errorf("ordering: succeeded payment %s carries no paid time", evt.PaymentID)
+	}
 	orders := slices.Clone(evt.Orders)
 	slices.SortFunc(orders, func(a, b payment.PaymentOrderReceivable) int {
 		return cmp.Compare(a.OrderNo, b.OrderNo)
 	})
-	paidAt := s.d.Now().UTC()
-	if evt.PaidAt != nil {
-		paidAt = evt.PaidAt.UTC()
-	}
+	paidAt := evt.PaidAt.UTC()
 	return s.repo.InTx(ctx, func(ctx context.Context) error {
 		var cal *bizcalendar.Calendar
 		var paidCheckouts []uuid.UUID

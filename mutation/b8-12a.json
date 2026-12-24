@@ -1,0 +1,49 @@
+{
+ "mutants": [
+  {
+   "id": "turn-submit-skips-closed-buyer-guard",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/turn/submit.go",
+   "old": "if err := s.Buyers.LockNotClosed(ctx, in.BuyerID); err != nil {\n\t\t\treturn err\n\t\t}\n",
+   "new": "",
+   "test": "internal/app ^TestSubmitTurnForAClosedBuyerIsRejectedAndWritesNothing$",
+   "why": "送出不再鎖買家列：已關閉的買家又能建出需求與對話"
+  },
+  {
+   "id": "spending-keyset-repeats-cursor-row",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/reads.sql.go",
+   "old": "  AND o.has_spending\n  AND (o.placed_at, o.id) < ($3::timestamptz, $4::uuid)",
+   "new": "  AND o.has_spending\n  AND (o.placed_at, o.id) <= ($3::timestamptz, $4::uuid)",
+   "test": "internal/modules/ordering ^TestBuyerOrdersForSellerPagesStayStableWhileNewOrdersArrive$",
+   "why": "游標含自己那列：上一頁最後一筆在下一頁重複"
+  },
+  {
+   "id": "spending-keyset-drops-tie-break",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/reads.sql.go",
+   "old": "  AND o.has_spending\n  AND (o.placed_at, o.id) < ($3::timestamptz, $4::uuid)",
+   "new": "  AND o.has_spending\n  AND o.placed_at < $3::timestamptz AND $4::uuid IS NOT NULL",
+   "test": "internal/modules/ordering ^TestBuyerOrdersForSellerPagesStayStableWhileNewOrdersArrive$",
+   "why": "只比時間：同一時間下單的另一筆整筆漏掉"
+  },
+  {
+   "id": "spending-walk-stops-after-first-page",
+   "stack": "go",
+   "file": "backend/internal/httpapi/buyer/membership.go",
+   "old": "after = part.Next\n",
+   "new": "return rows, nil\n",
+   "test": "internal/httpapi/buyer ^TestSpendingRecordsWalkAndKeyset$",
+   "why": "只讀第一批：超過 100 筆的消費紀錄與總額被截掉"
+  },
+  {
+   "id": "paid-time-falls-back-to-now",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
+   "old": "return fmt.Errorf(\"ordering: succeeded payment %s carries no paid time\", evt.PaymentID)",
+   "new": "evt.PaidAt = new(s.d.Now())",
+   "test": "internal/modules/ordering/internal/lifecycle ^TestOnPaymentChangedRejectsASucceededPaymentWithoutAPaidTime$",
+   "why": "缺付款時間時改回寫當下時間"
+  }
+ ]
+}

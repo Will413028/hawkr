@@ -433,10 +433,14 @@ func (fixedQuota) TurnQuota(context.Context, int64) (turn.Quota, error) {
 	return turn.Quota{Limit: 5, PeriodStart: epoch, PeriodEnd: epoch.AddDate(0, 1, 0)}, nil
 }
 
+type openBuyers struct{}
+
+func (openBuyers) LockNotClosed(context.Context, int64) error { return nil }
+
 func TestResendingASubmitAfterItsConversationWasDeletedCreatesNothing(t *testing.T) {
 	ctx := context.Background()
 	m, d := runtimeModule(t)
-	submitter := turn.Submitter{Submitter: m.submitter, Quota: fixedQuota{}}
+	submitter := turn.Submitter{Submitter: m.submitter, Quota: fixedQuota{}, Buyers: openBuyers{}}
 	in := turn.SubmitInput{BuyerID: 7, Message: "我要三件外套", ClientRequestID: id(), Locale: uitext.ZhTW}
 	out, err := submitter.Submit(ctx, in)
 	if err != nil {

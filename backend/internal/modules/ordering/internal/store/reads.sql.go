@@ -44,26 +44,6 @@ func (q *Queries) CountBuyerOrderStatuses(ctx context.Context, buyerID int64) ([
 	return items, nil
 }
 
-const countBuyerStoreSpendingOrders = `-- name: CountBuyerStoreSpendingOrders :one
-SELECT COUNT(*)
-FROM ordering.order_refunds o
-WHERE o.buyer_id = $1
-  AND o.store_id = $2
-  AND o.has_spending
-`
-
-type CountBuyerStoreSpendingOrdersParams struct {
-	BuyerID int64
-	StoreID int64
-}
-
-func (q *Queries) CountBuyerStoreSpendingOrders(ctx context.Context, arg CountBuyerStoreSpendingOrdersParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countBuyerStoreSpendingOrders, arg.BuyerID, arg.StoreID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countSellerOrderStatuses = `-- name: CountSellerOrderStatuses :one
 SELECT
     COUNT(*) FILTER (WHERE o.status = 'PAID' AND NOT open_cases.found) AS pending_shipment,
@@ -680,24 +660,27 @@ func (q *Queries) ListBuyerOrderPage(ctx context.Context, arg ListBuyerOrderPage
 }
 
 const listBuyerStoreSpendingOrders = `-- name: ListBuyerStoreSpendingOrders :many
-SELECT o.order_no, o.placed_at, o.payable_amount, o.discount_amount,
+SELECT o.id, o.order_no, o.placed_at, o.payable_amount, o.discount_amount,
     COALESCE(o.refunded_amount, 0)::bigint AS refunded
 FROM ordering.order_refunds o
 WHERE o.buyer_id = $1
   AND o.store_id = $2
   AND o.has_spending
+  AND (o.placed_at, o.id) < ($3::timestamptz, $4::uuid)
 ORDER BY o.placed_at DESC, o.id DESC
-LIMIT $4::int OFFSET $3::bigint
+LIMIT $5::int
 `
 
 type ListBuyerStoreSpendingOrdersParams struct {
-	BuyerID    int64
-	StoreID    int64
-	PageOffset int64
-	PageLimit  int32
+	BuyerID       int64
+	StoreID       int64
+	AfterPlacedAt time.Time
+	AfterID       uuid.UUID
+	PageLimit     int32
 }
 
 type ListBuyerStoreSpendingOrdersRow struct {
+	ID             uuid.UUID
 	OrderNo        string
 	PlacedAt       time.Time
 	PayableAmount  int64
@@ -709,7 +692,8 @@ func (q *Queries) ListBuyerStoreSpendingOrders(ctx context.Context, arg ListBuye
 	rows, err := q.db.Query(ctx, listBuyerStoreSpendingOrders,
 		arg.BuyerID,
 		arg.StoreID,
-		arg.PageOffset,
+		arg.AfterPlacedAt,
+		arg.AfterID,
 		arg.PageLimit,
 	)
 	if err != nil {
@@ -720,6 +704,7 @@ func (q *Queries) ListBuyerStoreSpendingOrders(ctx context.Context, arg ListBuye
 	for rows.Next() {
 		var i ListBuyerStoreSpendingOrdersRow
 		if err := rows.Scan(
+			&i.ID,
 			&i.OrderNo,
 			&i.PlacedAt,
 			&i.PayableAmount,

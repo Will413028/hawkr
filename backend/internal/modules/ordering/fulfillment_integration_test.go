@@ -83,8 +83,8 @@ func (f *lifecycleFixture) paidOrder(t *testing.T, key string, voucher *uuid.UUI
 	o := res.Orders[0]
 	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
 		PaymentID: uuid.NewV7(),
-		Status:    payment.PaymentSucceeded,
-		Orders:    []payment.PaymentOrderReceivable{{OrderNo: o.OrderNo, Amount: o.PayableAmount, Currency: "TWD"}},
+		Status:    payment.PaymentSucceeded, PaidAt: new(f.now),
+		Orders: []payment.PaymentOrderReceivable{{OrderNo: o.OrderNo, Amount: o.PayableAmount, Currency: "TWD"}},
 	}); err != nil {
 		t.Fatal(err)
 	}

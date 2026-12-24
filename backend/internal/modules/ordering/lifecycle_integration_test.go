@@ -584,7 +584,7 @@ func TestStep4PaymentChangedSuccessMismatchPaidIdempotencyAndCancelledRefund(t *
 
 	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
 		PaymentID: uuid.NewV7(),
-		Status:    payment.PaymentSucceeded,
+		Status:    payment.PaymentSucceeded, PaidAt: new(f.now),
 		Orders: []payment.PaymentOrderReceivable{
 			{OrderNo: ordA.OrderNo, Amount: ordA.PayableAmount, Currency: "TWD"},
 			{OrderNo: ordB.OrderNo, Amount: ordB.PayableAmount - 1, Currency: "TWD"},
@@ -598,8 +598,8 @@ func TestStep4PaymentChangedSuccessMismatchPaidIdempotencyAndCancelledRefund(t *
 
 	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
 		PaymentID: uuid.NewV7(),
-		Status:    payment.PaymentSucceeded,
-		Orders:    []payment.PaymentOrderReceivable{{OrderNo: ordA.OrderNo, Amount: ordA.PayableAmount, Currency: "TWD"}},
+		Status:    payment.PaymentSucceeded, PaidAt: new(f.now),
+		Orders: []payment.PaymentOrderReceivable{{OrderNo: ordA.OrderNo, Amount: ordA.PayableAmount, Currency: "TWD"}},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -612,8 +612,8 @@ func TestStep4PaymentChangedSuccessMismatchPaidIdempotencyAndCancelledRefund(t *
 	}
 	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
 		PaymentID: uuid.NewV7(),
-		Status:    payment.PaymentSucceeded,
-		Orders:    []payment.PaymentOrderReceivable{{OrderNo: ordB.OrderNo, Amount: ordB.PayableAmount, Currency: "TWD"}},
+		Status:    payment.PaymentSucceeded, PaidAt: new(f.now),
+		Orders: []payment.PaymentOrderReceivable{{OrderNo: ordB.OrderNo, Amount: ordB.PayableAmount, Currency: "TWD"}},
 	}); err != nil {
 		t.Fatal(err)
 	}

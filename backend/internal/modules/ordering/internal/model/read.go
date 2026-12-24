@@ -45,7 +45,7 @@ type SpendingRecord struct {
 
 type SpendingPage struct {
 	Records []SpendingRecord
-	Total   int64
+	Next    *OrderCursor
 }
 
 type SellerOrderStatusCounts struct {

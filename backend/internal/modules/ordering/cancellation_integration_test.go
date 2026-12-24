@@ -430,7 +430,7 @@ func TestStep10PaymentArrivingAfterTheBuyerCancelledShowsTheRefund(t *testing.T)
 
 	paymentID := uuid.NewV7()
 	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
-		PaymentID: paymentID, Status: payment.PaymentSucceeded,
+		PaymentID: paymentID, Status: payment.PaymentSucceeded, PaidAt: new(f.now),
 		Orders: []payment.PaymentOrderReceivable{{OrderNo: ord.OrderNo, Amount: ord.PayableAmount, Currency: "TWD"}},
 	}); err != nil {
 		t.Fatal(err)

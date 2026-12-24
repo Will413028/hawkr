@@ -87,8 +87,8 @@ func (f *lifecycleFixture) payOnly(t *testing.T, o CreatedOrder) {
 	t.Helper()
 	if err := publishInTx(context.Background(), f.d, f.bus, payment.PaymentChanged{
 		PaymentID: uuid.NewV7(),
-		Status:    payment.PaymentSucceeded,
-		Orders:    []payment.PaymentOrderReceivable{{OrderNo: o.OrderNo, Amount: o.PayableAmount, Currency: "TWD"}},
+		Status:    payment.PaymentSucceeded, PaidAt: new(f.now),
+		Orders: []payment.PaymentOrderReceivable{{OrderNo: o.OrderNo, Amount: o.PayableAmount, Currency: "TWD"}},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -142,8 +142,8 @@ func TestStep5bConcurrentPaymentsOfTheLastTwoOrdersFireCheckoutPaidExactlyOnce(t
 				<-start
 				errs <- publishInTx(context.Background(), f.d, f.bus, payment.PaymentChanged{
 					PaymentID: uuid.NewV7(),
-					Status:    payment.PaymentSucceeded,
-					Orders:    []payment.PaymentOrderReceivable{{OrderNo: o.OrderNo, Amount: o.PayableAmount, Currency: "TWD"}},
+					Status:    payment.PaymentSucceeded, PaidAt: new(f.now),
+					Orders: []payment.PaymentOrderReceivable{{OrderNo: o.OrderNo, Amount: o.PayableAmount, Currency: "TWD"}},
 				})
 			}()
 		}

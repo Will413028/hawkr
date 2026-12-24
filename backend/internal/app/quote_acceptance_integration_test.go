@@ -616,7 +616,7 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 
 func paymentSucceeded(orderNo string, amount int64) payment.PaymentChanged {
 	return payment.PaymentChanged{
-		PaymentID: uuid.NewV7(), Status: payment.PaymentSucceeded,
+		PaymentID: uuid.NewV7(), Status: payment.PaymentSucceeded, PaidAt: new(time.Now().UTC()),
 		Orders: []payment.PaymentOrderReceivable{{OrderNo: orderNo, Amount: amount, Currency: "TWD"}},
 	}
 }

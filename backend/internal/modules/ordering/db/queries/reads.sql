@@ -23,13 +23,6 @@ WHERE o.buyer_id = @buyer_id AND o.has_spending
 GROUP BY o.store_id
 ORDER BY MAX(o.placed_at) DESC, o.store_id DESC;
 
--- name: CountBuyerStoreSpendingOrders :one
-SELECT COUNT(*)
-FROM ordering.order_refunds o
-WHERE o.buyer_id = @buyer_id
-  AND o.store_id = @store_id
-  AND o.has_spending;
-
 -- name: HasBuyerStoreSpending :one
 SELECT EXISTS (
     SELECT 1 FROM ordering.order_refunds o
@@ -39,14 +32,15 @@ SELECT EXISTS (
 );
 
 -- name: ListBuyerStoreSpendingOrders :many
-SELECT o.order_no, o.placed_at, o.payable_amount, o.discount_amount,
+SELECT o.id, o.order_no, o.placed_at, o.payable_amount, o.discount_amount,
     COALESCE(o.refunded_amount, 0)::bigint AS refunded
 FROM ordering.order_refunds o
 WHERE o.buyer_id = @buyer_id
   AND o.store_id = @store_id
   AND o.has_spending
+  AND (o.placed_at, o.id) < (@after_placed_at::timestamptz, @after_id::uuid)
 ORDER BY o.placed_at DESC, o.id DESC
-LIMIT @page_limit::int OFFSET @page_offset::bigint;
+LIMIT @page_limit::int;
 
 -- name: HasOrderInProgressBetween :one
 SELECT EXISTS (

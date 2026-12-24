@@ -409,3 +409,27 @@ func TestCancelPendingByBuyerRecordsTheBuyerReasonOnEveryOrderOfTheGroup(t *test
 		}
 	}
 }
+
+type noTxRepo struct {
+	repo
+	opened bool
+}
+
+func (r *noTxRepo) InTx(context.Context, func(context.Context) error) error {
+	r.opened = true
+	return nil
+}
+
+func TestOnPaymentChangedRejectsASucceededPaymentWithoutAPaidTime(t *testing.T) {
+	t.Parallel()
+	r := &noTxRepo{}
+	svc := &Service{d: Deps{Now: time.Now, Logger: slog.New(slog.DiscardHandler)}, repo: r}
+	err := svc.OnPaymentChanged(context.Background(), payment.PaymentChanged{
+		PaymentID: uuid.NewV7(),
+		Status:    payment.PaymentSucceeded,
+		Orders:    []payment.PaymentOrderReceivable{{OrderNo: "O-1", Amount: 1, Currency: "TWD"}},
+	})
+	if err == nil || r.opened {
+		t.Fatalf("err = %v, transaction opened = %v; want a rejection before any write", err, r.opened)
+	}
+}

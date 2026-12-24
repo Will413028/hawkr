@@ -305,12 +305,45 @@ func TestBuyerSpendingCountsCompletedOrdersThatWereNotFullyRefunded(t *testing.T
 		t.Fatalf("BuyerMerchantSummary = %+v, %v, want %+v", summary, err, want)
 	}
 
-	page, err := reads.BuyerOrdersForSeller(ctx, 1, 10, 2, 1)
-	if err != nil || page.Total != 2 || len(page.Records) != 1 {
+	newest, err := reads.BuyerOrdersForSeller(ctx, 1, 10, nil, 1)
+	if err != nil || newest.Next == nil {
+		t.Fatalf("first page = %+v, %v", newest, err)
+	}
+	page, err := reads.BuyerOrdersForSeller(ctx, 1, 10, newest.Next, 1)
+	if err != nil || page.Next != nil || len(page.Records) != 1 {
 		t.Fatalf("BuyerOrdersForSeller = %+v, %v", page, err)
 	}
 	if r := page.Records[0]; r.OrderNo != first.no || r.Amount != 100 || !r.CouponApplied || r.Refunded != 0 {
 		t.Fatalf("record = %+v, want the older order %s", r, first.no)
+	}
+}
+
+func TestBuyerOrdersForSellerPagesStayStableWhileNewOrdersArrive(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	var want []string
+	for _, ago := range []time.Duration{time.Hour, 2 * time.Hour, 2 * time.Hour, 3 * time.Hour, 4 * time.Hour} {
+		want = append(want, seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted, placedAgo: ago}).no)
+	}
+	want[1], want[2] = want[2], want[1]
+
+	var got []string
+	var after *OrderCursor
+	for range len(want) + 1 {
+		page, err := reads.BuyerOrdersForSeller(ctx, 1, 10, after, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range page.Records {
+			got = append(got, r.OrderNo)
+		}
+		if after = page.Next; after == nil {
+			break
+		}
+		seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted, placedAgo: time.Minute})
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("pages = %v, want %v", got, want)
 	}
 }
 

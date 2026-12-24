@@ -36,9 +36,14 @@ type SpendingRecord struct {
 	CouponApplied bool
 }
 
+type SpendingPosition struct {
+	PlacedAt time.Time
+	ID       uuid.UUID
+}
+
 type SpendingPage struct {
 	Records []SpendingRecord
-	Total   int64
+	Next    *SpendingPosition
 }
 
 type Products interface {
@@ -62,7 +67,7 @@ type Stores interface {
 
 type Orders interface {
 	MerchantSummary(context.Context, int64) ([]MerchantSummary, error)
-	SpendingRecords(context.Context, int64, int64, int, int) (SpendingPage, error)
+	SpendingRecords(context.Context, int64, int64, *SpendingPosition, int) (SpendingPage, error)
 }
 
 type CRM interface {

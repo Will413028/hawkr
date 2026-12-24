@@ -47,13 +47,6 @@ func notFound(err error) error {
 	return err
 }
 
-func pageBounds(page, size int) (limit int32, offset int64, err error) {
-	if page < 1 || size < 1 || size > maxPageSize {
-		return 0, 0, fmt.Errorf("ordering/read: invalid page %d size %d", page, size)
-	}
-	return int32(size), int64(page-1) * int64(size), nil
-}
-
 func (s *Service) HasStoreSpending(ctx context.Context, buyerID, storeID int64) (bool, error) {
 	return s.q(ctx).HasBuyerStoreSpending(ctx, store.HasBuyerStoreSpendingParams{BuyerID: buyerID, StoreID: storeID})
 }
@@ -98,21 +91,21 @@ func (s *Service) BuyerMerchantSummary(ctx context.Context, buyerID int64) ([]mo
 	return out, nil
 }
 
-func (s *Service) BuyerOrdersForSeller(ctx context.Context, buyerID, storeID int64, page, size int) (model.SpendingPage, error) {
-	limit, offset, err := pageBounds(page, size)
+func (s *Service) BuyerOrdersForSeller(ctx context.Context, buyerID, storeID int64, after *model.OrderCursor, size int) (model.SpendingPage, error) {
+	if size < 1 || size > maxPageSize {
+		return model.SpendingPage{}, fmt.Errorf("ordering/read: invalid page size %d", size)
+	}
+	at, id := seek(after)
+	rows, err := s.q(ctx).ListBuyerStoreSpendingOrders(ctx, store.ListBuyerStoreSpendingOrdersParams{BuyerID: buyerID, StoreID: storeID, AfterPlacedAt: at, AfterID: id, PageLimit: int32(size) + 1})
 	if err != nil {
 		return model.SpendingPage{}, err
 	}
-	q := s.q(ctx)
-	total, err := q.CountBuyerStoreSpendingOrders(ctx, store.CountBuyerStoreSpendingOrdersParams{BuyerID: buyerID, StoreID: storeID})
-	if err != nil {
-		return model.SpendingPage{}, err
+	var out model.SpendingPage
+	if len(rows) > size {
+		rows = rows[:size]
+		out.Next = &model.OrderCursor{PlacedAt: rows[size-1].PlacedAt.UTC(), ID: rows[size-1].ID}
 	}
-	rows, err := q.ListBuyerStoreSpendingOrders(ctx, store.ListBuyerStoreSpendingOrdersParams{BuyerID: buyerID, StoreID: storeID, PageLimit: limit, PageOffset: offset})
-	if err != nil {
-		return model.SpendingPage{}, err
-	}
-	out := model.SpendingPage{Total: total, Records: make([]model.SpendingRecord, 0, len(rows))}
+	out.Records = make([]model.SpendingRecord, 0, len(rows))
 	for _, r := range rows {
 		out.Records = append(out.Records, model.SpendingRecord{
 			OrderNo: r.OrderNo, PlacedAt: r.PlacedAt.UTC(), Amount: r.PayableAmount, Refunded: r.Refunded, CouponApplied: r.DiscountAmount > 0,
