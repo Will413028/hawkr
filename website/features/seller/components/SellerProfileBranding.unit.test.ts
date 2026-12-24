@@ -49,12 +49,12 @@ describe("SellerProfileBranding upload buttons", () => {
 		expect(container.querySelector('input[type="file"]')).not.toBeNull();
 	});
 
-	it.each([[[Capability.STOREFRONT_WRITE]], [[Capability.MEDIA_UPLOAD]]])(
-		"offers none with only %s",
-		(capabilities) => {
-			const { container } = mount(capabilities);
-			expect(container.querySelector('input[type="file"]')).toBeNull();
-			expect(screen.queryByRole("button", { name: /上傳|更換/ })).toBeNull();
-		},
-	);
+	it.each([
+		["storefront.write", Capability.STOREFRONT_WRITE],
+		["media.upload", Capability.MEDIA_UPLOAD],
+	] as const)("offers none with only %s", (_name, capability) => {
+		const { container } = mount([capability]);
+		expect(container.querySelector('input[type="file"]')).toBeNull();
+		expect(screen.queryByRole("button", { name: /上傳|更換/ })).toBeNull();
+	});
 });

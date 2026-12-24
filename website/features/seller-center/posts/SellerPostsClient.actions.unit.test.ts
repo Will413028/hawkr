@@ -191,12 +191,12 @@ describe("seller posts list actions", () => {
 	});
 
 	it.each([
-		[Capability.POSTS_DELETE, ["刪除"], ["改期", "取消排程"]],
-		[Capability.POSTS_PUBLISH, ["改期", "取消排程"], ["刪除"]],
+		["posts.delete", Capability.POSTS_DELETE, ["刪除"], ["改期", "取消排程"]],
+		["posts.publish", Capability.POSTS_PUBLISH, ["改期", "取消排程"], ["刪除"]],
 	])(
 		"hides the buttons %s guards and keeps the rest",
-		async (denied, hidden, kept) => {
-			state.denied = [denied];
+		async (_name, denied, hidden, kept) => {
+			state.denied = [denied as Capability];
 			mount();
 			await waitFor(() => expect(button(kept[0] as string)).toBeTruthy());
 			for (const name of hidden) expect(button(name)).toBeNull();

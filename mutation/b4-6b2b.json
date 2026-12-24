@@ -33,7 +33,7 @@
    "file": "website/app/(delegated)/adm/api/_forward.ts",
    "old": "!service?.methods.some((m) => m.name === target.method) ||",
    "new": "!service ||",
-   "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts 只放行白名單 service",
+   "test": "app/(delegated)/adm/api/connect/forward.unit.test.ts 名單外的 service 與不存在的方法回 404",
    "why": "the forwarder accepts any method name on an allowlisted service"
   },
   {

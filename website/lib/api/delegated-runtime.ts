@@ -15,7 +15,7 @@ export function isDelegatedRuntime(): boolean {
 export class DelegatedRuntimeTransportError extends Error {
 	constructor(path: string) {
 		super(
-			`代行工作區禁止呼叫賣家端點（${path}）：代行工作區的資料一律用 scope 的 transport。`,
+			`The delegated workspace cannot call the seller endpoint ${path}; use the transport of the data scope.`,
 		);
 		this.name = "DelegatedRuntimeTransportError";
 	}
