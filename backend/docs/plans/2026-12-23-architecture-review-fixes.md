@@ -30,7 +30,7 @@
 - 模組之間的執行期呼叫有三處接線：`internal/app/app.go:376-418`（serve）、`app.go:850-886`（worker）、`internal/app/seller_commands.go:77-83`。已確認。
 - 依賴表有 11 條邊沒有 Go import，但至少 6 條經 `internal/app` 的轉接器在執行期使用。所以依賴表目前既不等於 import，也不等於執行期呼叫。已確認。
 - 單體部署在 OCI 東京 `oci-a1`，和交易 bot 同機、以容器資源上限隔離（ADR `docs/adr/2026-11-01-website-hosting-vercel.md` 決定 2）。已確認。`oci-a1` 的剩餘 CPU 與記憶體：**未確認**，只有 Will 能查，擋住步驟 15 的資源上限數值。
-- 交易閉包可以安全地整個重跑（死結自動重試的前提）：**現在不成立**，步驟 5a 到 5c 修完才成立。盤點（附件 `intx-side-effects.md`，2026-12-24）：交易內沒有外部呼叫，入列都走交易的連線；但 11 個閉包重跑會重複累加或沿用第一次算的值，34 列可能留下回滾那次的舊值，`httpapi/social` 的 `toPosts` 在交易內開 goroutine 共用同一條交易連線。
+- 交易閉包可以安全地整個重跑（死結自動重試的前提）：步驟 5a 到 5c 修完後成立（2026-12-24；arch 測試擋住累加與 goroutine，條件賦值留下的舊值仍靠審查）。修之前的盤點（附件 `intx-side-effects.md`，2026-12-24）：交易內沒有外部呼叫，入列都走交易的連線；但 11 個閉包重跑會重複累加或沿用第一次算的值，34 列可能留下回滾那次的舊值，`httpapi/social` 的 `toPosts` 在交易內開 goroutine 共用同一條交易連線。
 - 單一交易實際鎖了幾個模組的業務列：**未量測**。鎖追蹤器現在只記違規，不記每個交易鎖了哪些模組（`lockorder/checker.go:32-46`）；步驟 6 先改追蹤器再量。
 
 **驗收基線：** dev `c2de84baf`：`backend monolith` 執行中、`ios` 排隊中，其餘 14 個 workflow success；前一個有跑 backend 的 commit `dba284427` 上 `backend monolith`、`mutation`、`backend characterization` 都是 success。步驟 1 開工時補記 `c2de84baf` 上 `backend monolith` 的結論。`backend Java tests` 的 integration job 既有失敗（測試數低於寫死的下限 100），不在本計畫修。CI 是免費額度，一次只推一批。
@@ -98,7 +98,7 @@
   - 消費端：`rg -n "DEV_AUTH_KEY_FILE|requireDevEnvironment|ORIGIN_AUTH_SECRET" --hidden -g '!node_modules' .`
   - 不能動：dev token 的格式與 `make dev-token` 的用法。
   - 驗收：設定驗證的 unit 測試四案：開 dev＋dev 金鑰（可啟動）、沒開 dev＋dev 金鑰（失敗）、開 dev＋Cloudflare Access（失敗）、沒開 dev＋Access＋沒有 `ORIGIN_AUTH_SECRET`（失敗）。mutation：拿掉第二案的檢查要失敗。`backend characterization` 在 CI 綠。
-- [ ] **5. DB 逾時、連線池、死結重試**（被擋於：無）
+- [x] **5. DB 逾時、連線池、死結重試**（被擋於：無）
   - 範圍：
     - 盤點已完成（附件 `intx-side-effects.md`）。分四個子步驟；5a 到 5c 在同一個分支連著做、一起推 `dev`：重試開著而閉包沒修完會算錯，不單獨推。
     - **5a**：（改）`internal/platform/db`：最外層的 `InTx` 對 `40P01`（死結）與 `40001`（序列化失敗）重跑整個閉包，最多 3 次、帶隨機間隔；巢狀的不重試。（新）`internal/platform/testdb` 的測試輔助：讓指定表的第一次提交以指定錯誤碼失敗，之後的提交正常。修附件第 2 類兩筆與第 3 類「累加」11 個閉包。
@@ -197,7 +197,7 @@
 | 2 平台處理被丟棄的 job | 完成 | 單元測試、lint、vet；`/code-review` 0 個發現；CI（`0bfb4d777`）的 backend monolith 含 integration 與 mutation 通過，兩個新 mutant 皆 KILLED | 無 | `454b52f11` |
 | 3 觀測以 OTLP 送出 | 未開始 | | | |
 | 4 dev 模式開關 | 完成 | 單元測試、lint、vet；`/code-review` 0 個發現；CI（`f3801f43d`）的 backend monolith（含 integration）、backend characterization、mutation 通過，三個新 mutant 皆 KILLED | 無 | `f3801f43d` |
-| 5 DB 逾時、連線池、死結重試 | 程式完成待驗收 | 單元測試、lint（含 integration tag）0 issues、vet、mutation 清單 `--validate`；`/code-review`：5a 到 5c 一輪 1 個發現已修，5d 兩輪共 10 個發現（修 9、駁回 1） | integration 與 mutation 待 CI | |
+| 5 DB 逾時、連線池、死結重試 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review`：5a 到 5c 一輪 1 個發現已修，5d 兩輪共 10 個發現（修 9、駁回 1）；CI（`a60bbf8b7`）的 backend monolith（含 integration）與 mutation 通過，62 個 mutant 皆 KILLED（5b、5c 的清單由手動觸發的 mutation run 51497490799 補跑） | 無 | `30eeb1224` 到 `a60bbf8b7` |
 | 6 spike：目標模組地圖 | 未開始 | | | |
 | 7 依賴表等於執行期呼叫方向 | 未開始 | | | |
 | 8 付款建立不再回頭拉資料 | 未開始 | | | |

@@ -36,7 +36,7 @@
 
 ### 產生方式
 
-分析工具是 `/private/tmp/claude-501/s/588119667119/scratchpad/intxscan/`（獨立 module，`golang.org/x/tools v0.53.0` 的 `go/packages`、SSA、VTA 呼叫圖；暫存目錄，重開機可能消失）。
+分析工具是一次性的掃描程式，沒有留存（獨立 module，`golang.org/x/tools v0.53.0` 的 `go/packages`、SSA、VTA 呼叫圖；暫存目錄，重開機可能消失）。
 
 ```
 cd <intxscan>
