@@ -8,10 +8,10 @@ import * as Sentry from "@sentry/nextjs";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { AddressFields } from "@/components/shared/address/AddressFields";
 import UploadLoadingIndicator from "@/components/shared/UploadLoadingIndicator";
 import { Input, Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
-import { TownFields } from "@/features/account/screens/addresses/TownFields";
 import { SellerProfileBranding } from "@/features/seller/components/SellerProfileBranding";
 import CloseStoreSection from "@/features/seller-center/profile/CloseStoreSection";
 import SellerShareCardPreview from "@/features/seller-center/profile/SellerShareCardPreview";
@@ -25,6 +25,7 @@ import { useVersionConflict } from "@/lib/hooks/useVersionConflict";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { fetchProfile } from "@/lib/profile/repo";
 import { queryKeys } from "@/lib/query/keys";
+import { SELLER_COUNTRY_REGION_CODE } from "@/lib/seller/seller-region";
 import { hasCapability, storeImageUrls } from "@/lib/seller/store";
 import {
 	hasStoreContactErrors,
@@ -367,14 +368,18 @@ export default function SellerProfileClient() {
 									</p>
 								)}
 
-								<TownFields
-									countyCode={data.countyCode}
+								<AddressFields
+									regionCode={SELLER_COUNTRY_REGION_CODE}
+									administrativeArea={data.countyCode}
 									locality={data.locality}
 									disabled={!canWrite}
-									townError={addressError ?? undefined}
-									onChange={(countyCode, locality) => {
+									localityError={addressError ?? undefined}
+									onChange={(next) => {
 										setAddressError(null);
-										update({ countyCode, locality });
+										update({
+											countyCode: next.administrativeArea,
+											locality: next.locality,
+										});
 									}}
 								/>
 								<Input

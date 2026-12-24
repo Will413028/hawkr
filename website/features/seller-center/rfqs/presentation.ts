@@ -2,7 +2,11 @@ import type {
 	DeliveryArea,
 	SellerFacingRfq,
 } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
-import { countyByCode, formatAddress, townByCode } from "@hawkr/twaddr/lookup";
+import {
+	formatArea,
+	hasRegionDataset,
+	regionName,
+} from "@hawkr/twaddr/postal-address";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 
 interface CalendarDate {
@@ -21,15 +25,13 @@ export function deliveryAreaText(
 	locale: string,
 ): string {
 	if (!area) return "";
-	if (area.regionCode === "TW") {
-		if (townByCode(area.locality)) return formatAddress(area.locality, "");
-		const county = countyByCode(area.administrativeArea)?.name;
-		if (county) return county;
-	}
-	const country = area.regionCode
-		? new Intl.DisplayNames([locale], { type: "region" }).of(area.regionCode)
-		: "";
-	return [country, area.administrativeArea, area.locality]
+	const text = formatArea(area, locale);
+	if (text || !hasRegionDataset(area.regionCode)) return text;
+	return [
+		regionName(area.regionCode, locale),
+		area.administrativeArea,
+		area.locality,
+	]
 		.filter(Boolean)
 		.join(" ");
 }

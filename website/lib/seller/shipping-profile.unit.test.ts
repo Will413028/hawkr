@@ -4,6 +4,7 @@ import {
 	CreateMyShippingOptionResponseSchema,
 	CreateMyShippingProfileResponseSchema,
 	ListMyShippingOptionsResponseSchema,
+	ListShippingZoneTemplatesResponseSchema,
 	SellerAppService,
 	ShippingOptionSchema,
 	ShippingProfileSchema,
@@ -37,6 +38,11 @@ function repoWithCalls() {
 				calls.push(`removeOption:${req.optionId}:${req.etag}`);
 				return {};
 			},
+			listShippingZoneTemplates() {
+				return create(ListShippingZoneTemplatesResponseSchema, {
+					enabledRegionCodes: ["TW", "JP"],
+				});
+			},
 			createMyShippingProfile(req) {
 				calls.push(`create:${req.profile?.name}:${req.profile?.etag}`);
 				return create(CreateMyShippingProfileResponseSchema, {
@@ -63,6 +69,14 @@ function repoWithCalls() {
 }
 
 describe("shipping profile repo", () => {
+	it("hands over the enabled countries with the zone templates", async () => {
+		const { repo } = repoWithCalls();
+		expect(await repo.templates()).toEqual({
+			templates: [],
+			enabledRegionCodes: ["TW", "JP"],
+		});
+	});
+
 	it("creates through CreateMyShippingProfile without an etag", async () => {
 		const { calls, repo } = repoWithCalls();
 		const saved = await repo.create({ name: "標準" });

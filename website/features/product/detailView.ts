@@ -1,13 +1,13 @@
 import type { ProductDescriptionBlock } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import type { Image as ApiImage } from "@hawkr/api/gen/hawkr/common/v1alpha1/image_pb";
 import { StoreCardStatus } from "@hawkr/api/gen/hawkr/common/v1alpha1/store_card_pb";
-import { townByCode } from "@hawkr/twaddr/lookup";
 import type {
 	CatalogCategory,
 	Product,
 	ProductAvailability,
 } from "@/lib/catalog/public";
 import { minorNumber } from "@/lib/money/minor-units";
+import { storeLocation as storeAreaOf } from "@/lib/seller/store-location";
 
 export interface DetailSku {
 	id: string;
@@ -54,9 +54,8 @@ export function storeLocation(area: {
 	regionCode: string;
 	locality: string;
 }): string {
-	if (area.regionCode !== "TW") return "";
-	const town = townByCode(area.locality);
-	return town ? `${town.countyName}${town.name}` : "";
+	const location = storeAreaOf(area);
+	return location ? `${location.city}${location.district}` : "";
 }
 
 export function categoryTrail(

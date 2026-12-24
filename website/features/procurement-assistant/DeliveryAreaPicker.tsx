@@ -1,11 +1,15 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import {
+	DEFAULT_REGION_CODE,
+	hasRegionDataset,
+} from "@hawkr/twaddr/postal-address";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { AddressPickerSheet } from "@/components/shared/AddressPickerSheet";
 import AppIcon from "@/components/shared/AppIcon";
+import { AddressFields } from "@/components/shared/address/AddressFields";
 import Button from "@/components/ui/Button";
-import { TownFields } from "@/features/account/screens/addresses/TownFields";
 import { useAddresses } from "@/lib/hooks/useAddresses";
 import { deliveryAreaText } from "./session-logic";
 import type { DeliveryArea } from "./types";
@@ -24,8 +28,11 @@ export default function DeliveryAreaPicker({
 	onPick,
 }: DeliveryAreaPickerProps) {
 	const t = useTranslations("procurementAssistant");
-	const { addresses, loading } = useAddresses();
+	const locale = useLocale();
+	const { addresses, enabledRegionCodes, loading } = useAddresses();
 	const [open, setOpen] = React.useState(false);
+	const [pickedRegion, setPickedRegion] = React.useState("");
+	const region = pickedRegion || (enabledRegionCodes[0] ?? DEFAULT_REGION_CODE);
 	const [county, setCounty] = React.useState("");
 	const [town, setTown] = React.useState("");
 	const addressBookRef = React.useRef<HTMLButtonElement & HTMLAnchorElement>(
@@ -39,19 +46,22 @@ export default function DeliveryAreaPicker({
 		return () => cancelAnimationFrame(frame);
 	}, [autoFocus]);
 
-	const pick = (administrativeArea: string, locality: string) => {
-		const area = { regionCode: "TW", administrativeArea, locality };
-		onPick(area, deliveryAreaText(area) || t("deliveryAreaLabel"));
+	const pick = (area: DeliveryArea) => {
+		onPick(area, deliveryAreaText(area, locale) || t("deliveryAreaLabel"));
 	};
+	const incomplete = hasRegionDataset(region) && (!county || !town);
 
 	return (
 		<div className="flex flex-col gap-3">
-			<TownFields
-				countyCode={county}
+			<AddressFields
+				regionCode={region}
+				administrativeArea={county}
 				locality={town}
-				onChange={(nextCounty, nextTown) => {
-					setCounty(nextCounty);
-					setTown(nextTown);
+				enabledRegionCodes={enabledRegionCodes}
+				onChange={(next) => {
+					setPickedRegion(next.regionCode);
+					setCounty(next.administrativeArea);
+					setTown(next.locality);
 				}}
 				disabled={pending}
 			/>
@@ -59,8 +69,14 @@ export default function DeliveryAreaPicker({
 				<Button
 					type="button"
 					size="lg"
-					disabled={pending || !county || !town}
-					onClick={() => pick(county, town)}
+					disabled={pending || incomplete}
+					onClick={() =>
+						pick({
+							regionCode: region,
+							administrativeArea: county,
+							locality: town,
+						})
+					}
 				>
 					{t("confirmDeliveryArea")}
 				</Button>
@@ -84,7 +100,13 @@ export default function DeliveryAreaPicker({
 				returnPath={returnPath}
 				onSelect={(id) => {
 					const picked = addresses.find((address) => address.id === id);
-					if (picked) pick(picked.administrativeArea, picked.locality);
+					if (picked) {
+						pick({
+							regionCode: picked.regionCode,
+							administrativeArea: picked.administrativeArea,
+							locality: picked.locality,
+						});
+					}
 				}}
 				onClose={close}
 			/>

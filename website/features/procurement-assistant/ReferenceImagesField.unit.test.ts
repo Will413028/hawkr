@@ -53,7 +53,11 @@ function mount(value: AttachedImage[], upload?: ReferenceImageUpload) {
 }
 
 vi.mock("@/lib/hooks/useAddresses", () => ({
-	useAddresses: () => ({ addresses: [], loading: false }),
+	useAddresses: () => ({
+		addresses: [],
+		enabledRegionCodes: ["TW"],
+		loading: false,
+	}),
 }));
 
 function mountSpecQuestion(images: AttachedImage[], changed: boolean) {

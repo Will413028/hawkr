@@ -54,6 +54,8 @@ const RECIPIENT = {
 	addressId: "a1",
 	name: "A",
 	phone: "0912000000",
+	regionCode: "TW",
+	postalCode: "100",
 	administrativeArea: "63000",
 	locality: "63000030",
 	addressLines: ["信義路 1 號"],
@@ -93,6 +95,20 @@ test("readCheckoutDraft merges localStorage base with sessionStorage PII", async
 	assert.equal(got?.recipient?.phone, "0912000000");
 	assert.deepEqual(got?.stores[0]?.skuIds, ["sku1"]);
 	assert.equal(got?.notes.s1, "請放管理室");
+});
+
+test("readCheckoutDraft drops a stored recipient without a region", async () => {
+	const { writeCheckoutDraft, readCheckoutDraft } = await import(
+		"../lib/checkout/draft"
+	);
+	const { regionCode: _regionCode, ...old } = RECIPIENT;
+	writeCheckoutDraft({
+		...baseDraft(),
+		recipient: old as typeof RECIPIENT,
+	});
+	const got = readCheckoutDraft();
+	assert.ok(got);
+	assert.equal(got.recipient, undefined);
 });
 
 test("clearCheckoutDraft removes both the base and the PII", async () => {

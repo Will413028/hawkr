@@ -6,12 +6,12 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
+import { AddressFields } from "@/components/shared/address/AddressFields";
 import BrandLogoLoader from "@/components/shared/BrandLogoLoader";
 import Link from "@/components/shared/Link";
 import { Input, Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { TownFields } from "@/features/account/screens/addresses/TownFields";
 import { AgreementCheckbox } from "@/features/seller/components/AgreementCheckbox";
 import { MEASURES_PATH } from "@/features/seller/measures/measureDisplay";
 import { trackSellerOnboardingCompleted } from "@/lib/analytics/events";
@@ -43,6 +43,7 @@ import {
 	fetchStoreOpening,
 	updateMyStore,
 } from "@/lib/seller/repo";
+import { SELLER_COUNTRY_REGION_CODE } from "@/lib/seller/seller-region";
 import {
 	isStoreMissing,
 	needsOnboarding,
@@ -340,12 +341,13 @@ export default function SellerOnboardingClient() {
 							description="顯示在買家眼前的商家名稱，之後可以再改"
 						/>
 						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-							<TownFields
-								countyCode={countyCode}
+							<AddressFields
+								regionCode={SELLER_COUNTRY_REGION_CODE}
+								administrativeArea={countyCode}
 								locality={locality}
-								onChange={(nextCounty, nextTown) => {
-									setCountyCode(nextCounty);
-									setLocality(nextTown);
+								onChange={(next) => {
+									setCountyCode(next.administrativeArea);
+									setLocality(next.locality);
 								}}
 							/>
 						</div>

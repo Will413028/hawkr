@@ -32,7 +32,7 @@ function toRequirement(snapshot: ProcurementSnapshot): DemoRequirement {
 		quantity: slots.quantity ?? null,
 		unit: slots.unit ?? null,
 		spec: slots.spec ?? null,
-		deliveryArea: deliveryAreaText(slots.deliveryArea) || null,
+		deliveryArea: deliveryAreaText(slots.deliveryArea, activeLocale()) || null,
 		deliveryDate: slots.deliveryDate ?? null,
 		budgetPerUnit: slots.budgetPerUnit ?? null,
 	};

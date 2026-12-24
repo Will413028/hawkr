@@ -119,8 +119,8 @@ vi.mock("@/features/seller-center/profile/CloseStoreSection", () => ({
 vi.mock("@/components/shared/UploadLoadingIndicator", () => ({
 	default: () => null,
 }));
-vi.mock("@/features/account/screens/addresses/TownFields", () => ({
-	TownFields: () => null,
+vi.mock("@/components/shared/address/AddressFields", () => ({
+	AddressFields: () => null,
 }));
 vi.mock("@/components/ui", () => ({
 	Input: ({

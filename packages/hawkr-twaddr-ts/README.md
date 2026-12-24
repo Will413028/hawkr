@@ -8,6 +8,7 @@
 |---|---|
 | `src/twaddr.gen.ts` | 資料表（`COUNTIES`、`TOWNS`），由 `backend/internal/platform/twaddr/generate.go` 從 CSV 生成。**不得手改** |
 | `src/lookup.ts` | 手寫的型別與查詢：`townByCode`、`countyByCode`、`townsByCounty`、`countyCodeOfTownCode`、`postalCodeByTownCode`、`formatAddress` |
+| `src/postal-address.ts` | 依國家（`region_code`）的地址規則與顯示：`hasRegionDataset`（有沒有平台資料集，現在只有 `TW`）、`findAdministrativeArea`、`findLocality`、`areaNames`（行政區與城市的顯示名稱）、`formatArea`、`formatPostalAddress`（整行地址：`TW` 用資料集，其他國家是地址行、城市、行政區、郵遞區號、國家名，逗號分隔）、`regionName`、`DEFAULT_REGION_CODE`（可選國家清單載入前的初始值） |
 
 ## 使用
 
@@ -15,6 +16,7 @@
 
 ```ts
 import { townsByCounty } from "@hawkr/twaddr/lookup";
+import { formatPostalAddress } from "@hawkr/twaddr/postal-address";
 ```
 
 ## 生成

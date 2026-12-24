@@ -230,7 +230,7 @@ export default function RfqDraftFlow({
 
 	const quantity = slots.quantity ? String(slots.quantity) : "";
 	const unit = unitLabel(ut, slots.unit);
-	const deliveryArea = deliveryAreaText(slots.deliveryArea);
+	const deliveryArea = deliveryAreaText(slots.deliveryArea, locale);
 	const deliveryDate = slots.deliveryDate ?? "";
 	const subject = slots.item ? `${slots.item}採購詢價` : "採購詢價";
 	const itemResolution = slots.itemResolution;

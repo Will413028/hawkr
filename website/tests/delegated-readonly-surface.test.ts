@@ -204,25 +204,36 @@ test("商店設定：每個可編輯欄位在無 storefront.write 時都不可�
 		);
 	}
 
-	const townFields = openingTags(text, "TownFields");
-	assert.equal(townFields.length, 1, "縣市／鄉鎮市區由一個 TownFields 渲染");
-	for (const tag of townFields) {
+	const addressFields = openingTags(text, "AddressFields");
+	assert.equal(
+		addressFields.length,
+		1,
+		"縣市／鄉鎮市區由一個 AddressFields 渲染",
+	);
+	for (const tag of addressFields) {
 		assert.match(
 			tag,
 			/disabled=\{!canWrite\b/,
 			`這組下拉在唯讀工作階段仍可改：${tag.replace(/\s+/g, " ").slice(0, 90)}`,
 		);
 	}
-	const townFieldsSource = source(
-		"features/account/screens/addresses/TownFields.tsx",
+	const addressFieldsSource = source(
+		"components/shared/address/AddressFields.tsx",
 	);
-	const townDropdowns = openingTags(townFieldsSource, "Dropdown");
-	assert.equal(townDropdowns.length, 2, "縣市／鄉鎮市區兩個下拉");
-	for (const tag of townDropdowns) {
+	assert.match(
+		addressFieldsSource,
+		/const areaDisabled = disabled \|\| areaLocked;/,
+	);
+	const townFields = openingTags(addressFieldsSource, "TownFields");
+	assert.equal(townFields.length, 1);
+	assert.match(townFields[0] ?? "", /disabled=\{areaDisabled\}/);
+	const dropdowns = openingTags(addressFieldsSource, "Dropdown");
+	assert.equal(dropdowns.length, 3, "國家、縣市、鄉鎮市區三個下拉");
+	for (const tag of dropdowns) {
 		assert.match(
 			tag,
 			/disabled=\{disabled\b/,
-			`TownFields 的下拉沒有吃 disabled：${tag.replace(/\s+/g, " ").slice(0, 90)}`,
+			`AddressFields 的下拉沒有吃 disabled：${tag.replace(/\s+/g, " ").slice(0, 90)}`,
 		);
 	}
 

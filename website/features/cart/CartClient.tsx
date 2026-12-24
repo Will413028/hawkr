@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { AddressPickerSheet } from "@/components/shared/AddressPickerSheet";
 import AppIcon from "@/components/shared/AppIcon";
@@ -82,6 +82,7 @@ function sameSelection(
 }
 
 export default function CartClient() {
+	const locale = useLocale();
 	const { status: authStatus } = useAuth();
 	const signedIn = authStatus === "signedIn";
 	const selectionText = useTranslations("cartSelection");
@@ -503,6 +504,8 @@ export default function CartClient() {
 				addressId: selectedAddress.id,
 				name: selectedAddress.receiverName,
 				phone: selectedAddress.receiverPhone,
+				regionCode: selectedAddress.regionCode,
+				postalCode: selectedAddress.postalCode,
 				administrativeArea: selectedAddress.administrativeArea,
 				locality: selectedAddress.locality,
 				addressLines: selectedAddress.addressLines,
@@ -757,7 +760,7 @@ export default function CartClient() {
 									label="收件地址"
 									line={
 										selectedAddress
-											? addressText(selectedAddress)
+											? addressText(selectedAddress, locale)
 											: ADDRESS_PROMPT
 									}
 									missing={!selectedAddress}

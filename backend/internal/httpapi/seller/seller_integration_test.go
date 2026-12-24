@@ -649,6 +649,9 @@ func TestShippingProfilesRoundTripThroughTheAPI(t *testing.T) {
 	if err != nil || len(tpl.Msg.GetTemplates()) != 1 || len(tpl.Msg.GetTemplates()[0].GetMembers()) != 6 {
 		t.Fatalf("templates = %+v %v", tpl, err)
 	}
+	if regions := tpl.Msg.GetEnabledRegionCodes(); !slices.Equal(regions, []string{"TW"}) {
+		t.Fatalf("enabled regions = %v", regions)
+	}
 	if _, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{})); err != nil {
 		t.Fatal(err)
 	}

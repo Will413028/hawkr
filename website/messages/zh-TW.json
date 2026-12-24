@@ -1796,5 +1796,11 @@
 		"switchToBuyer": "切換到買家身分",
 		"goShopping": "前往賣場購物",
 		"sellerCenter": "賣家中心"
+	},
+	"addressFields": {
+		"country": "國家或地區",
+		"administrativeArea": "州／省／行政區",
+		"locality": "城市",
+		"postalCode": "郵遞區號"
 	}
 }

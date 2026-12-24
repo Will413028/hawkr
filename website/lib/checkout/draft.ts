@@ -10,6 +10,8 @@ export interface CheckoutRecipient {
 	addressId: string;
 	name: string;
 	phone: string;
+	regionCode: string;
+	postalCode: string;
 	administrativeArea: string;
 	locality: string;
 	addressLines: string[];
@@ -94,7 +96,7 @@ export function readCheckoutDraft(): CheckoutDraft | null {
 		const pii = readPii();
 		return {
 			...parsed,
-			recipient: pii.recipient,
+			recipient: pii.recipient?.regionCode ? pii.recipient : undefined,
 			notes: pii.notes ?? {},
 		};
 	} catch {

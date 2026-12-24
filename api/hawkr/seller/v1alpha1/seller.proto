@@ -736,6 +736,7 @@ message ListShippingZoneTemplatesRequest {}
 
 message ListShippingZoneTemplatesResponse {
   repeated ShippingZoneTemplate templates = 1;
+  repeated string enabled_region_codes = 2;
 }
 
 message ListMyFollowersRequest {

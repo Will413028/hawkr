@@ -1134,11 +1134,12 @@ func (x *ListAddressesRequest) GetPageToken() string {
 }
 
 type ListAddressesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Addresses     []*Address             `protobuf:"bytes,1,rep,name=addresses,proto3" json:"addresses,omitempty"`
-	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Addresses          []*Address             `protobuf:"bytes,1,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	NextPageToken      string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	EnabledRegionCodes []string               `protobuf:"bytes,3,rep,name=enabled_region_codes,json=enabledRegionCodes,proto3" json:"enabled_region_codes,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ListAddressesResponse) Reset() {
@@ -1183,6 +1184,13 @@ func (x *ListAddressesResponse) GetNextPageToken() string {
 		return x.NextPageToken
 	}
 	return ""
+}
+
+func (x *ListAddressesResponse) GetEnabledRegionCodes() []string {
+	if x != nil {
+		return x.EnabledRegionCodes
+	}
+	return nil
 }
 
 type GetAddressRequest struct {
@@ -4195,10 +4203,11 @@ const file_hawkr_buyer_v1alpha1_buyer_proto_rawDesc = "" +
 	"\x14ListAddressesRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x02 \x01(\tR\tpageToken\"|\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\"\xae\x01\n" +
 	"\x15ListAddressesResponse\x12;\n" +
 	"\taddresses\x18\x01 \x03(\v2\x1d.hawkr.buyer.v1alpha1.AddressR\taddresses\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"(\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x120\n" +
+	"\x14enabled_region_codes\x18\x03 \x03(\tR\x12enabledRegionCodes\"(\n" +
 	"\x11GetAddressRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x02R\x02id\"M\n" +
 	"\x12GetAddressResponse\x127\n" +

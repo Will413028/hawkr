@@ -727,7 +727,10 @@ export async function mockMyKyc(
 		void fulfillConnect(route, { profiles: [] });
 	});
 	await page.route(LIST_SHIPPING_ZONE_TEMPLATES_URL, (route) => {
-		void fulfillConnect(route, { templates: [] });
+		void fulfillConnect(route, {
+			templates: [],
+			enabledRegionCodes: ["TW"],
+		});
 	});
 	await page.route(CREATE_MY_SHIPPING_PROFILE_URL, (route) => {
 		const profile = connectRequestMessage(route).profile;
@@ -988,6 +991,7 @@ export async function mockBuyerAddresses(
 				etag: `etag-${a.id}`,
 			})),
 			nextPageToken: "",
+			enabledRegionCodes: ["TW"],
 		});
 	});
 }
@@ -1031,7 +1035,10 @@ async function mockBuyerDefaults(page: Page, accountId: string) {
 		});
 	});
 	const empty: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
-		["ListAddresses", { addresses: [], nextPageToken: "" }],
+		[
+			"ListAddresses",
+			{ addresses: [], nextPageToken: "", enabledRegionCodes: ["TW"] },
+		],
 		["ListMemberCards", { memberCards: [], nextPageToken: "" }],
 		["ListFavorites", { favorites: [], nextPageToken: "", totalSize: 0 }],
 		["ListFollows", { follows: [], nextPageToken: "", totalSize: 0 }],

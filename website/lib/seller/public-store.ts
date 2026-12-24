@@ -1,8 +1,8 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { townByCode } from "@hawkr/twaddr/lookup";
 import { sellerPublicClient } from "@/lib/connect/seller-public";
 import type { PublicTransportOptions } from "@/lib/connect/transport";
 import { imageUri } from "@/lib/media/image";
+import { storeLocation } from "@/lib/seller/store-location";
 
 export interface PublicStoreView {
 	storeId: string;
@@ -92,10 +92,7 @@ export function storeViewOf(
 		  }
 		| undefined,
 ): PublicStoreView {
-	const town =
-		store.regionCode === "TW" && store.locality
-			? townByCode(store.locality)
-			: undefined;
+	const location = storeLocation(store);
 	return {
 		storeId: store.id,
 		storeCode: store.storeCode,
@@ -105,8 +102,8 @@ export function storeViewOf(
 		websiteUrl: store.websiteUrl,
 		logo_url: imageUri(store.logo, "avatar") ?? "",
 		coverImage: imageUri(store.coverImage, "banner") ?? "",
-		city: town?.countyName ?? "",
-		district: town?.name ?? "",
+		city: location?.city ?? "",
+		district: location?.district ?? "",
 		...(stats?.followerCount !== undefined
 			? { followerCount: stats.followerCount }
 			: {}),

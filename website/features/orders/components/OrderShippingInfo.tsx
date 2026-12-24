@@ -5,7 +5,7 @@ import type {
 	OrderShipment,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import { orderingOrderRecipientRemovedNotice } from "@hawkr/ui-text/keys";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import { useUiText } from "@/lib/i18n/ui-text";
@@ -31,8 +31,9 @@ export default function OrderShippingInfo({
 }) {
 	const t = useTranslations("orders.shipping");
 	const ut = useUiText();
+	const locale = useLocale();
 	const [copied, setCopied] = React.useState<string | null>(null);
-	const address = addressText(recipient?.address);
+	const address = addressText(recipient?.address, locale);
 
 	const copy = async (value: string) => {
 		try {

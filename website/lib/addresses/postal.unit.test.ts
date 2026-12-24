@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { addressLineOf, twPostalAddress } from "./postal";
+import { addressLineOf, postalAddressOf } from "./postal";
 
-describe("twPostalAddress", () => {
+describe("postalAddressOf", () => {
 	it("sends TW with the area codes and one trimmed address line", () => {
 		expect(
-			twPostalAddress({
+			postalAddressOf({
+				regionCode: "TW",
 				administrativeArea: "63000",
 				locality: "63000050",
 				addressLine: " 一號 ",
@@ -19,7 +20,8 @@ describe("twPostalAddress", () => {
 
 	it("sends no address line for a blank line", () => {
 		expect(
-			twPostalAddress({
+			postalAddressOf({
+				regionCode: "TW",
 				administrativeArea: "63000",
 				locality: "63000050",
 				addressLine: "  ",

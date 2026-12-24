@@ -97,6 +97,7 @@ vi.mock("@/lib/hooks/useCart", () => ({
 vi.mock("@/lib/hooks/useAddresses", () => ({
 	useAddresses: () => ({
 		addresses: mocks.addresses,
+		enabledRegionCodes: ["TW"],
 		loading: false,
 		error: mocks.addressError,
 		refresh: mocks.refreshAddresses,
@@ -173,6 +174,8 @@ const RECIPIENT = {
 	addressId: "a1",
 	name: "王小明",
 	phone: "0912345678",
+	regionCode: "TW",
+	postalCode: "100",
 	administrativeArea: "63000",
 	locality: "63000030",
 	addressLines: ["信義路 1 號"],
@@ -765,6 +768,8 @@ const ADDRESS = (id: string, locality: string, isDefault = false) => ({
 	id,
 	receiverName: `收件人 ${id}`,
 	receiverPhone: "0912000000",
+	regionCode: "TW",
+	postalCode: "",
 	administrativeArea: "68000",
 	locality,
 	addressLines: ["中正路 1 號"],
@@ -834,6 +839,14 @@ describe("quote checkout", () => {
 		await waitFor(() =>
 			expect(mocks.createPayment).toHaveBeenCalledWith({ orderNos: ["Q1"] }),
 		);
+	});
+
+	it("does not match an address of another country with the same district", async () => {
+		mocks.addresses = [{ ...ADDRESS("abroad", "68000020"), regionCode: "JP" }];
+		mount();
+		const link = await screen.findByText("新增桃園市中壢區的地址");
+		expect(link.closest("a")?.getAttribute("href")).toContain("region=TW");
+		expect(screen.queryByText("收件人 abroad")).toBeNull();
 	});
 
 	it("asks for an address in the quoted district when there is none", async () => {

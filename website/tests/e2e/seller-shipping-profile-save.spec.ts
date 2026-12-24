@@ -40,7 +40,10 @@ test.describe("seller shipping profile create", { tag: ["@ui"] }, () => {
 			});
 		});
 		await page.route(LIST_SHIPPING_ZONE_TEMPLATES_URL, (route) => {
-			void fulfillConnect(route, { templates: [] });
+			void fulfillConnect(route, {
+				templates: [],
+				enabledRegionCodes: ["TW"],
+			});
 		});
 		const saved: Record<string, unknown>[] = [];
 		await page.route(CREATE_MY_SHIPPING_PROFILE_URL, (route) => {

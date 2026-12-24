@@ -13,7 +13,11 @@ vi.mock("@/lib/intl/use-router", async (importOriginal) => {
 	return { ...actual, useRouter: () => staticRouter };
 });
 vi.mock("@/lib/hooks/useAddresses", () => ({
-	useAddresses: () => ({ addresses: savedAddresses.list, loading: false }),
+	useAddresses: () => ({
+		addresses: savedAddresses.list,
+		enabledRegionCodes: ["TW"],
+		loading: false,
+	}),
 }));
 
 const savedAddresses = vi.hoisted(() => ({

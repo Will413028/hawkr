@@ -18,13 +18,18 @@ export interface ShippingOptionInput {
 	etag?: string;
 }
 
+export interface ZoneCatalog {
+	templates: ShippingZoneTemplate[];
+	enabledRegionCodes: string[];
+}
+
 export interface ShippingProfileRepo {
 	list(): Promise<ShippingProfile[]>;
 	get(profileId: string): Promise<ShippingProfile>;
 	create(profile: ProfileRequest["profile"]): Promise<ShippingProfile>;
 	update(profile: ProfileRequest["profile"]): Promise<ShippingProfile>;
 	remove(profileId: string, etag: string): Promise<void>;
-	templates(): Promise<ShippingZoneTemplate[]>;
+	templates(): Promise<ZoneCatalog>;
 	listOptions(): Promise<ShippingOption[]>;
 	createOption(input: ShippingOptionInput): Promise<ShippingOption>;
 	updateOption(input: ShippingOptionInput): Promise<ShippingOption>;
@@ -68,7 +73,9 @@ export function createShippingProfileRepo(
 			await client.deleteMyShippingProfile({ profileId, etag });
 		},
 		async templates() {
-			return (await client.listShippingZoneTemplates({})).templates;
+			const { templates, enabledRegionCodes } =
+				await client.listShippingZoneTemplates({});
+			return { templates, enabledRegionCodes };
 		},
 		async listOptions() {
 			return (await client.listMyShippingOptions({})).options;

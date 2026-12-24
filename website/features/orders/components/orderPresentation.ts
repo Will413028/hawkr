@@ -12,7 +12,7 @@ import {
 	MoneyError,
 	type MoneyValue,
 } from "@hawkr/api/proto/money";
-import { formatAddress } from "@hawkr/twaddr/lookup";
+import { formatPostalAddress } from "@hawkr/twaddr/postal-address";
 import {
 	commonUnknown,
 	orderingCarrier,
@@ -63,9 +63,11 @@ export function carrierText(
 	);
 }
 
-export function addressText(address: PostalAddress | undefined): string {
-	if (!address) return "";
-	return formatAddress(address.locality, address.addressLines.join(" "));
+export function addressText(
+	address: PostalAddress | undefined,
+	locale: string,
+): string {
+	return address ? formatPostalAddress(address, locale) : "";
 }
 
 export function refundStateText(ut: UiText, refund: OrderRefund): string {

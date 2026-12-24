@@ -401,7 +401,7 @@ export default function ShippingProfileEditorClient({
 					>
 						{t("editor.addZone")}
 					</Button>
-					{(templateQuery.data ?? []).map((template) => {
+					{(templateQuery.data?.templates ?? []).map((template) => {
 						const name = isTemplateKey(template.key)
 							? t(`template.${template.key}`)
 							: template.key;
@@ -459,6 +459,7 @@ export default function ShippingProfileEditorClient({
 					open
 					zone={dialog}
 					options={options}
+					regionCodes={templateQuery.data?.enabledRegionCodes ?? []}
 					otherMembers={otherMembers}
 					serverErrors={zoneServerErrors(
 						fieldErrors,

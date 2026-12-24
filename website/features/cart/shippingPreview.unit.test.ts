@@ -221,7 +221,7 @@ describe("shipping basis line", () => {
 				}),
 			),
 		);
-		expect(html).toContain("運費依預設地址（JP 13 Shibuya）試算");
+		expect(html).toContain("運費依預設地址（Shibuya, 13, 日本）試算");
 		expect(html).toContain('data-shipping-basis="address"');
 		expect(html).not.toContain("新增地址");
 	});

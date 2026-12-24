@@ -1,0 +1,229 @@
+{
+	"mutants": [
+		{
+			"id": "enabled-regions-missing-buyer",
+			"stack": "go",
+			"file": "backend/internal/httpapi/buyer/app.go",
+			"old": "EnabledRegionCodes: postaladdr.EnabledRegions(),",
+			"new": "EnabledRegionCodes: postaladdr.EnabledRegions()[:0],",
+			"test": "internal/httpapi/buyer ^TestListAddressesReturnsTheEnabledRegions$",
+			"why": "地址清單不帶可選國家"
+		},
+		{
+			"id": "enabled-regions-missing-seller",
+			"stack": "go",
+			"file": "backend/internal/httpapi/seller/shipping_profile.go",
+			"old": "EnabledRegionCodes: postaladdr.EnabledRegions()",
+			"new": "EnabledRegionCodes: postaladdr.EnabledRegions()[:0]",
+			"test": "internal/httpapi/seller ^TestListShippingZoneTemplatesReturnsTheOffshoreIslands$",
+			"why": "運送區範本不帶可選國家"
+		},
+		{
+			"id": "single-country-shows-selector",
+			"stack": "website",
+			"file": "website/components/shared/address/AddressFields.tsx",
+			"old": "enabledRegionCodes.length > 1 ?",
+			"new": "enabledRegionCodes.length > 0 ?",
+			"test": "components/shared/address/AddressFields.unit.test.ts shows no country selector for a single enabled country",
+			"why": "只有一個可選國家也出現國家選單"
+		},
+		{
+			"id": "country-change-keeps-area",
+			"stack": "website",
+			"file": "website/components/shared/address/AddressFields.tsx",
+			"old": "regionCode: next,\n\t\t\t\t\t\t\tadministrativeArea: \"\",\n\t\t\t\t\t\t\tlocality: \"\",",
+			"new": "regionCode: next,\n\t\t\t\t\t\t\tadministrativeArea,\n\t\t\t\t\t\t\tlocality,",
+			"test": "components/shared/address/AddressFields.unit.test.ts clears the area when the country changes",
+			"why": "換國家沒清掉行政區與城市"
+		},
+		{
+			"id": "unlisted-country-dropped-from-selector",
+			"stack": "website",
+			"file": "website/components/shared/address/AddressFields.tsx",
+			"old": ": [...enabledRegionCodes, regionCode];",
+			"new": ": enabledRegionCodes;",
+			"test": "components/shared/address/AddressFields.unit.test.ts keeps a country that is no longer enabled selectable",
+			"why": "不在清單內的目前國家選不到"
+		},
+		{
+			"id": "free-text-length-cap-lost",
+			"stack": "website",
+			"file": "website/components/shared/address/AddressFields.tsx",
+			"old": "maxLength={16}",
+			"new": "maxLength={64}",
+			"test": "components/shared/address/AddressFields.unit.test.ts takes three optional text fields for a country without a dataset",
+			"why": "郵遞區號長度上限跟後端不一致"
+		},
+		{
+			"id": "locked-area-locks-postal-code",
+			"stack": "website",
+			"file": "website/components/shared/address/AddressFields.tsx",
+			"old": "disabled={disabled}\n\t\t\t\t\terrorMessage={postalCodeError}",
+			"new": "disabled={areaDisabled}\n\t\t\t\t\terrorMessage={postalCodeError}",
+			"test": "components/shared/address/AddressFields.unit.test.ts locks the area but leaves the postal code editable",
+			"why": "鎖定地區時郵遞區號也不能填"
+		},
+		{
+			"id": "edit-forces-first-enabled-country",
+			"stack": "website",
+			"file": "website/features/account/screens/addresses/AddressFormClient.tsx",
+			"old": "if (mode !== \"create\" || areaLocked) return;",
+			"new": "if (areaLocked) return;",
+			"test": "features/account/screens/addresses/address-country.unit.test.ts keeps the country of an edited address that is not enabled",
+			"why": "編輯不在清單內的地址被改成可選清單第一個國家"
+		},
+		{
+			"id": "sheet-edit-loses-country",
+			"stack": "website",
+			"file": "website/features/account/screens/addresses/AddressesClient.tsx",
+			"old": "regionCode: editTarget.regionCode,",
+			"new": "regionCode: DEFAULT_REGION_CODE,",
+			"test": "features/account/screens/addresses/address-country.unit.test.ts keeps the country when the sheet edits an address that is not enabled",
+			"why": "清單彈窗編輯時把國家改成 TW"
+		},
+		{
+			"id": "link-region-ignored",
+			"stack": "website",
+			"file": "website/features/account/screens/addresses/AddressFormClient.tsx",
+			"old": "(search?.get(\"region\") ?? \"\")",
+			"new": "\"\"",
+			"test": "features/account/screens/addresses/address-country.unit.test.ts starts from the country and area named in the link",
+			"why": "新增地址頁忽略 region 參數"
+		},
+		{
+			"id": "foreign-phone-stripped",
+			"stack": "website",
+			"file": "website/lib/addresses/schema.ts",
+			"old": ": value.trim();",
+			"new": ": value.replace(/[^\\d]/g, \"\");",
+			"test": "features/account/screens/addresses/address-country.unit.test.ts creates a JP address",
+			"why": "其他國家電話被當台灣號碼整理"
+		},
+		{
+			"id": "foreign-phone-needs-tw-format",
+			"stack": "website",
+			"file": "website/lib/addresses/schema.ts",
+			"old": "const dataset = hasRegionDataset(regionCode);",
+			"new": "const dataset = true;",
+			"test": "lib/addresses/__tests__/schema.test.ts requires only the name, phone and line for a country without a dataset",
+			"why": "其他國家套用台灣的電話與行政區規則"
+		},
+		{
+			"id": "foreign-postal-code-not-sent",
+			"stack": "website",
+			"file": "website/lib/addresses/repo.ts",
+			"old": "? { postalCode: body.postalCode }",
+			"new": "? {}",
+			"test": "lib/addresses/repo.unit.test.ts sends the typed postal code on create",
+			"why": "其他國家的郵遞區號沒送出"
+		},
+		{
+			"id": "postal-only-change-ignored",
+			"stack": "website",
+			"file": "website/lib/addresses/repo.ts",
+			"old": "(postalCode === undefined || postalCode === current.postalCode) &&",
+			"new": "",
+			"test": "lib/addresses/repo.unit.test.ts treats a changed postal code or country as a change",
+			"why": "只改郵遞區號或國家被當沒改"
+		},
+		{
+			"id": "enabled-regions-not-read",
+			"stack": "website",
+			"file": "website/lib/addresses/repo.ts",
+			"old": "enabledRegionCodes = page.enabledRegionCodes;",
+			"new": "",
+			"test": "lib/addresses/repo.unit.test.ts reads the country and the enabled countries from the list",
+			"why": "client 丟掉後端給的可選國家"
+		},
+		{
+			"id": "zone-catalog-drops-regions",
+			"stack": "website",
+			"file": "website/lib/seller/shipping-profile.ts",
+			"old": "return { templates, enabledRegionCodes };",
+			"new": "return { templates, enabledRegionCodes: [\"TW\"] };",
+			"test": "lib/seller/shipping-profile.unit.test.ts hands over the enabled countries with the zone templates",
+			"why": "運送區國家清單寫死"
+		},
+		{
+			"id": "zone-dialog-ignores-server-countries",
+			"stack": "website",
+			"file": "website/features/seller-center/profile/shipping/ZoneDialog.tsx",
+			"old": "(regionCodes.length > 0 ? regionCodes : [region])",
+			"new": "[region]",
+			"test": "features/seller-center/profile/shipping/ZoneDialog.unit.test.ts offers the countries the server enables",
+			"why": "運送區對話框不用後端清單"
+		},
+		{
+			"id": "quote-matches-other-country",
+			"stack": "website",
+			"file": "website/features/checkout/screens/QuoteCheckout.tsx",
+			"old": "address.regionCode === area?.regionCode &&\n",
+			"new": "",
+			"test": "features/checkout/screens/CheckoutClient.unit.test.ts does not match an address of another country with the same district",
+			"why": "不同國家同名地區被當成相符"
+		},
+		{
+			"id": "picker-allows-incomplete-taiwan",
+			"stack": "website",
+			"file": "website/features/procurement-assistant/DeliveryAreaPicker.tsx",
+			"old": "hasRegionDataset(region) && (!county || !town);",
+			"new": "false;",
+			"test": "features/procurement-assistant/DeliveryAreaPicker.unit.test.ts needs both the county and the town in Taiwan",
+			"why": "台灣沒選完整也能確認地區"
+		},
+		{
+			"id": "foreign-address-uses-tw-format",
+			"stack": "website",
+			"file": "packages/hawkr-twaddr-ts/src/postal-address.ts",
+			"old": "if (hasRegionDataset(address.regionCode)) {\n\t\treturn formatAddress(",
+			"new": "if (address.regionCode) {\n\t\treturn formatAddress(",
+			"test": "features/orders/address-display.unit.test.ts shows a JP order address",
+			"why": "其他國家地址用台灣格式"
+		},
+		{
+			"id": "foreign-address-loses-country",
+			"stack": "website",
+			"file": "packages/hawkr-twaddr-ts/src/postal-address.ts",
+			"old": "\t\tregionName(address.regionCode, locale),\n",
+			"new": "",
+			"test": "features/orders/address-display.unit.test.ts shows a JP order address",
+			"why": "整行地址少了國家名"
+		},
+		{
+			"id": "foreign-delivery-area-empty",
+			"stack": "website",
+			"file": "website/features/procurement-assistant/session-logic.ts",
+			"old": "return area ? formatArea(area, locale) : \"\";",
+			"new": "return area && area.regionCode === \"TW\" ? formatArea(area, locale) : \"\";",
+			"test": "features/orders/address-display.unit.test.ts shows a JP delivery area to both sides",
+			"why": "沒有資料集的配送地區顯示空白"
+		},
+		{
+			"id": "old-draft-without-region-kept",
+			"stack": "website",
+			"file": "website/lib/checkout/draft.ts",
+			"old": "pii.recipient?.regionCode ? pii.recipient : undefined",
+			"new": "pii.recipient",
+			"test": "lib/checkout/draft.unit.test.ts is dropped when it predates the country",
+			"why": "沒有國家的舊草稿仍被使用"
+		},
+		{
+			"id": "new-address-ignores-enabled-countries",
+			"stack": "website",
+			"file": "website/features/account/screens/addresses/AddressFormClient.tsx",
+			"old": "setValue(\"regionCode\", enabledRegionCodes[0]);",
+			"new": "",
+			"test": "features/account/screens/addresses/address-country.unit.test.ts moves a new address to an enabled country once the list arrives",
+			"why": "清單載入後新地址仍停在初始國家"
+		},
+		{
+			"id": "admin-foreign-address-uses-tw-format",
+			"stack": "admin",
+			"file": "admin/src/app/admin/merchants/[id]/store-detail.ts",
+			"old": "formatPostalAddress(address, \"zh-TW\")",
+			"new": "formatPostalAddress({ ...address, regionCode: \"TW\" }, \"zh-TW\")",
+			"test": "tests/merchant-store-detail.test.ts 沒有資料集的國家",
+			"why": "admin 把其他國家地址當台灣格式"
+		}
+	]
+}

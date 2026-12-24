@@ -1,10 +1,14 @@
 "use client";
 
-import { townByCode } from "@hawkr/twaddr/lookup";
-import { zodResolver } from "@hookform/resolvers/zod";
+import {
+	DEFAULT_REGION_CODE,
+	findLocality,
+	hasRegionDataset,
+} from "@hawkr/twaddr/postal-address";
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import { Controller, useForm } from "react-hook-form";
+import { AddressFields } from "@/components/shared/address/AddressFields";
 import { BackLink } from "@/components/shared/BackLink";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import { Input } from "@/components/ui";
@@ -12,7 +16,8 @@ import Button, { buttonClasses } from "@/components/ui/Button";
 import { changedAddressArea } from "@/lib/addresses/repo";
 import {
 	type AddressFormValues,
-	addressFormSchemaFor,
+	addressFormResolver,
+	normalizePhone,
 } from "@/lib/addresses/schema";
 import { safeRedirectPath } from "@/lib/auth/redirect";
 import { toastActionResult } from "@/lib/feedback/action-toast";
@@ -22,15 +27,10 @@ import {
 } from "@/lib/forms/action-result";
 import { useAddresses } from "@/lib/hooks/useAddresses";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
-import { TownFields } from "./TownFields";
 
 interface AddressFormClientProps {
 	mode: "create" | "edit";
 	initialId?: string;
-}
-
-function normalizePhone(value: string): string {
-	return value.replace(/[^\d]/g, "");
 }
 
 export default function AddressFormClient({
@@ -53,6 +53,7 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 		addresses,
 		create,
 		update,
+		enabledRegionCodes,
 		loading: addressesLoading,
 		error: addressesError,
 	} = useAddresses();
@@ -61,21 +62,27 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 	const editRecordMissing = mode === "edit" && !addressesLoading && !editing;
 	const lockedCounty = mode === "create" ? (search?.get("county") ?? "") : "";
 	const lockedTown = mode === "create" ? (search?.get("town") ?? "") : "";
-	const areaLocked = Boolean(townByCode(lockedTown)) && Boolean(lockedCounty);
+	const lockedRegion = mode === "create" ? (search?.get("region") ?? "") : "";
+	const areaLocked = hasRegionDataset(lockedRegion)
+		? Boolean(findLocality(lockedRegion, lockedTown)) && Boolean(lockedCounty)
+		: Boolean(lockedRegion);
+	const newRegion = areaLocked
+		? lockedRegion
+		: (enabledRegionCodes[0] ?? DEFAULT_REGION_CODE);
 	const form = useForm<AddressFormValues>({
-		resolver: zodResolver(
-			addressFormSchemaFor(editing?.addressLines.join(" ")),
-		),
+		resolver: addressFormResolver(editing?.addressLines.join(" ")),
 		mode: "onChange",
 		defaultValues: {
 			receiverName: editing?.receiverName ?? "",
 			receiverPhone: editing?.receiverPhone ?? "",
+			regionCode: editing?.regionCode ?? newRegion,
 			countyCode: editing
 				? editing.administrativeArea
 				: areaLocked
 					? lockedCounty
 					: "",
 			locality: editing?.locality ?? (areaLocked ? lockedTown : ""),
+			postalCode: editing?.postalCode ?? "",
 			detail: editing?.addressLines.join(" ") ?? "",
 			isDefault: editing?.isDefault ?? false,
 		},
@@ -89,7 +96,12 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 		setValue,
 		watch,
 	} = form;
-	const [countyCode, locality] = watch(["countyCode", "locality"]);
+	const [regionCode, countyCode, locality, postalCode] = watch([
+		"regionCode",
+		"countyCode",
+		"locality",
+		"postalCode",
+	]);
 	const [formError, setFormError] = React.useState<string | null>(null);
 
 	React.useEffect(() => {
@@ -97,12 +109,24 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 		reset({
 			receiverName: editing.receiverName,
 			receiverPhone: editing.receiverPhone,
+			regionCode: editing.regionCode,
 			countyCode: editing.administrativeArea,
 			locality: editing.locality,
+			postalCode: editing.postalCode,
 			detail: editing.addressLines.join(" "),
 			isDefault: editing.isDefault,
 		});
 	}, [editing, mode, reset]);
+
+	React.useEffect(() => {
+		if (mode !== "create" || areaLocked) return;
+		if (enabledRegionCodes.length === 0) return;
+		if (enabledRegionCodes.includes(regionCode)) return;
+		setValue("regionCode", enabledRegionCodes[0]);
+		setValue("countyCode", "");
+		setValue("locality", "");
+		setValue("postalCode", "");
+	}, [mode, areaLocked, enabledRegionCodes, regionCode, setValue]);
 
 	const errorFor = (field: keyof AddressFormValues) =>
 		touchedFields[field] || submitCount > 0
@@ -118,11 +142,16 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 		setFormError(null);
 		try {
 			const receiverName = values.receiverName.trim();
-			const receiverPhone = normalizePhone(values.receiverPhone);
+			const receiverPhone = normalizePhone(
+				values.receiverPhone,
+				values.regionCode,
+			);
 			if (editing) {
 				const address = changedAddressArea(editing, {
+					regionCode: values.regionCode,
 					administrativeArea: values.countyCode,
 					locality: values.locality,
+					postalCode: values.postalCode,
 					detail: values.detail,
 				});
 				await update(editing.id, editing.etag, {
@@ -135,8 +164,10 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 				await create({
 					receiverName,
 					receiverPhone,
+					regionCode: values.regionCode,
 					administrativeArea: values.countyCode,
 					locality: values.locality,
+					postalCode: values.postalCode,
 					addressLines: values.detail.trim() ? [values.detail.trim()] : [],
 					isDefault: values.isDefault,
 				});
@@ -200,6 +231,7 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 							isRequired
 							placeholder="09xx-xxx-xxx"
 							autoComplete="shipping tel-national"
+							maxLength={hasRegionDataset(regionCode) ? undefined : 50}
 							errorMessage={errorFor("receiverPhone")}
 							isInvalid={Boolean(errorFor("receiverPhone"))}
 							{...register("receiverPhone")}
@@ -210,24 +242,34 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 								control={control}
 								name="countyCode"
 								render={() => (
-									<TownFields
-										disabled={areaLocked}
-										countyCode={countyCode}
+									<AddressFields
+										areaLocked={areaLocked}
+										regionCode={regionCode}
+										administrativeArea={countyCode}
 										locality={locality}
-										onChange={(nextCounty, nextTown) => {
-											setValue("countyCode", nextCounty, {
+										postalCode={postalCode}
+										enabledRegionCodes={enabledRegionCodes}
+										onChange={(next) => {
+											setValue("regionCode", next.regionCode, {
 												shouldDirty: true,
-												shouldTouch: true,
+											});
+											setValue("countyCode", next.administrativeArea, {
+												shouldDirty: true,
+												shouldTouch: next.regionCode === regionCode,
 												shouldValidate: true,
 											});
-											setValue("locality", nextTown, {
+											setValue("locality", next.locality, {
 												shouldDirty: true,
-												shouldTouch: Boolean(nextTown),
+												shouldTouch: Boolean(next.locality),
 												shouldValidate: true,
+											});
+											setValue("postalCode", next.postalCode, {
+												shouldDirty: true,
 											});
 										}}
-										countyError={errorFor("countyCode")}
-										townError={errorFor("locality")}
+										administrativeAreaError={errorFor("countyCode")}
+										localityError={errorFor("locality")}
+										postalCodeError={errorFor("postalCode")}
 									/>
 								)}
 							/>

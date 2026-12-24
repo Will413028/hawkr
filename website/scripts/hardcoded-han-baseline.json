@@ -632,6 +632,15 @@
 		"處理中…": 1,
 		"載入中": 1
 	},
+	"components/shared/address/AddressFields.tsx": {
+		"找不到符合的縣市": 1,
+		"找不到符合的鄉鎮市區": 1,
+		"縣市": 1,
+		"請先選擇縣市": 1,
+		"選擇縣市": 1,
+		"選擇鄉鎮市區": 1,
+		"鄉鎮市區": 1
+	},
 	"components/shared/auth/LoginRequiredModal.tsx": {
 		"先逛逛": 1,
 		"前往登入": 1,
@@ -809,15 +818,6 @@
 		"關閉": 2,
 		"預設": 2,
 		"＋ 新增宅配地址": 1
-	},
-	"features/account/screens/addresses/TownFields.tsx": {
-		"找不到符合的縣市": 1,
-		"找不到符合的鄉鎮市區": 1,
-		"縣市": 1,
-		"請先選擇縣市": 1,
-		"選擇縣市": 1,
-		"選擇鄉鎮市區": 1,
-		"鄉鎮市區": 1
 	},
 	"features/account/screens/coupons/CouponsClient.tsx": {
 		"Hawkr · 全平台券": 1,

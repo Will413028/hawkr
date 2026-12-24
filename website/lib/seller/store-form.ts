@@ -1,7 +1,8 @@
 import type { Store } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { formatAddress, townByCode } from "@hawkr/twaddr/lookup";
+import { areaNames, formatPostalAddress } from "@hawkr/twaddr/postal-address";
 import { addressLineOf } from "../addresses/postal";
 import type { StoreUpdate } from "./repo";
+import { SELLER_COUNTRY_REGION_CODE } from "./seller-region";
 import {
 	type StoreContact,
 	type StoreContactErrors,
@@ -152,7 +153,14 @@ export function storeFormDisplay(
 	field: StoreChangeField,
 ): string {
 	if (field === "address") {
-		return formatAddress(form.locality, form.addressLine);
+		return formatPostalAddress(
+			{
+				regionCode: SELLER_COUNTRY_REGION_CODE,
+				locality: form.locality,
+				addressLines: [form.addressLine],
+			},
+			"zh-TW",
+		);
 	}
 	return form[field];
 }
@@ -161,6 +169,9 @@ export function townLocation(locality: string): {
 	county: string;
 	town: string;
 } {
-	const town = townByCode(locality);
-	return { county: town?.countyName ?? "", town: town?.name ?? "" };
+	const names = areaNames({
+		regionCode: SELLER_COUNTRY_REGION_CODE,
+		locality,
+	});
+	return { county: names.administrativeArea, town: names.locality };
 }

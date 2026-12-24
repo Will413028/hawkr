@@ -4628,10 +4628,11 @@ func (*ListShippingZoneTemplatesRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListShippingZoneTemplatesResponse struct {
-	state         protoimpl.MessageState  `protogen:"open.v1"`
-	Templates     []*ShippingZoneTemplate `protobuf:"bytes,1,rep,name=templates,proto3" json:"templates,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState  `protogen:"open.v1"`
+	Templates          []*ShippingZoneTemplate `protobuf:"bytes,1,rep,name=templates,proto3" json:"templates,omitempty"`
+	EnabledRegionCodes []string                `protobuf:"bytes,2,rep,name=enabled_region_codes,json=enabledRegionCodes,proto3" json:"enabled_region_codes,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ListShippingZoneTemplatesResponse) Reset() {
@@ -4667,6 +4668,13 @@ func (*ListShippingZoneTemplatesResponse) Descriptor() ([]byte, []int) {
 func (x *ListShippingZoneTemplatesResponse) GetTemplates() []*ShippingZoneTemplate {
 	if x != nil {
 		return x.Templates
+	}
+	return nil
+}
+
+func (x *ListShippingZoneTemplatesResponse) GetEnabledRegionCodes() []string {
+	if x != nil {
+		return x.EnabledRegionCodes
 	}
 	return nil
 }
@@ -10010,9 +10018,10 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"profile_id\x18\x01 \x01(\tB\x03\xe0A\x02R\tprofileId\x12\x17\n" +
 	"\x04etag\x18\x02 \x01(\tB\x03\xe0A\x02R\x04etag\"!\n" +
 	"\x1fDeleteMyShippingProfileResponse\"\"\n" +
-	" ListShippingZoneTemplatesRequest\"n\n" +
+	" ListShippingZoneTemplatesRequest\"\xa0\x01\n" +
 	"!ListShippingZoneTemplatesResponse\x12I\n" +
-	"\ttemplates\x18\x01 \x03(\v2+.hawkr.seller.v1alpha1.ShippingZoneTemplateR\ttemplates\"T\n" +
+	"\ttemplates\x18\x01 \x03(\v2+.hawkr.seller.v1alpha1.ShippingZoneTemplateR\ttemplates\x120\n" +
+	"\x14enabled_region_codes\x18\x02 \x03(\tR\x12enabledRegionCodes\"T\n" +
 	"\x16ListMyFollowersRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +

@@ -30,7 +30,7 @@ import {
 	orderingReturnRequestSellerTitle,
 	orderingReturnRequestShippedBackTitle,
 } from "@hawkr/ui-text/keys";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import { AfterSaleEvidenceGrid } from "@/features/after-sales/components/AfterSaleEvidenceGrid";
@@ -112,6 +112,7 @@ function AfterSaleCard({
 }) {
 	const t = useTranslations("afterSales");
 	const ut = useUiText();
+	const locale = useLocale();
 	const capability = useAfterSaleCapability();
 	const [dialog, setDialog] = React.useState<OpenDialog>(null);
 	const extend = useExtendReturnConfirmation();
@@ -210,7 +211,7 @@ function AfterSaleCard({
 								{[
 									detail.value.returnAddress.receiverName,
 									detail.value.returnAddress.receiverPhone,
-									addressText(detail.value.returnAddress.address),
+									addressText(detail.value.returnAddress.address, locale),
 								]
 									.filter(Boolean)
 									.join(" ")}

@@ -1,4 +1,4 @@
-import { countyByCode, townByCode } from "@hawkr/twaddr/lookup";
+import { formatArea } from "@hawkr/twaddr/postal-address";
 import type {
 	DeliveryArea,
 	ProcurementCandidate,
@@ -86,11 +86,11 @@ const SNAKE_CASE_ALIASES: Record<string, keyof ProcurementSlots> = {
 	delivery_date: "deliveryDate",
 };
 
-export function deliveryAreaText(area: DeliveryArea | undefined): string {
-	if (!area) return "";
-	const town = townByCode(area.locality);
-	if (town) return `${town.countyName}${town.name}`;
-	return countyByCode(area.administrativeArea)?.name ?? "";
+export function deliveryAreaText(
+	area: DeliveryArea | undefined,
+	locale: string,
+): string {
+	return area ? formatArea(area, locale) : "";
 }
 
 export function slotLabel(key: string): string {

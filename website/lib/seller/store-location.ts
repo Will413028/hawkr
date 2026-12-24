@@ -1,4 +1,4 @@
-import { townByCode } from "@hawkr/twaddr/lookup";
+import { areaNames, hasRegionDataset } from "@hawkr/twaddr/postal-address";
 
 export interface StoreLocation {
 	city: string;
@@ -9,7 +9,9 @@ export function storeLocation(area: {
 	regionCode: string;
 	locality: string;
 }): StoreLocation | undefined {
-	if (area.regionCode !== "TW") return undefined;
-	const town = townByCode(area.locality);
-	return town ? { city: town.countyName, district: town.name } : undefined;
+	if (!hasRegionDataset(area.regionCode)) return undefined;
+	const names = areaNames(area);
+	return names.locality
+		? { city: names.administrativeArea, district: names.locality }
+		: undefined;
 }

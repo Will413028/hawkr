@@ -19,6 +19,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
+import { AddressFields } from "@/components/shared/address/AddressFields";
 import { BackLink } from "@/components/shared/BackLink";
 import BrandLogo from "@/components/shared/BrandLogo";
 import BrandLogoLoader from "@/components/shared/BrandLogoLoader";
@@ -27,7 +28,6 @@ import Button from "@/components/ui/Button";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { ImageUploader } from "@/components/ui/ImageUploader";
 import { Input } from "@/components/ui/Input";
-import { TownFields } from "@/features/account/screens/addresses/TownFields";
 import { AgreementCheckbox } from "@/features/seller/components/AgreementCheckbox";
 import { useAuth } from "@/lib/auth/context";
 import { useContactEmail } from "@/lib/hooks/useContactEmail";
@@ -102,6 +102,7 @@ import {
 	platformReviewCompleted,
 } from "@/lib/seller/onboarding-summary";
 import { fetchMyStore, updateMyStore } from "@/lib/seller/repo";
+import { SELLER_COUNTRY_REGION_CODE } from "@/lib/seller/seller-region";
 import { isStoreCertified, type MyStore } from "@/lib/seller/store";
 import {
 	EMPTY_STORE_CONTACT,
@@ -1525,14 +1526,19 @@ function SectionCompany({
 					onChange={(v) => setForm((p) => ({ ...p, companyRegisterDate: v }))}
 					maxDate={new Date().toISOString().slice(0, 10)}
 				/>
-				<TownFields
+				<AddressFields
 					required={false}
-					countyLabel="公司縣市"
-					townLabel="公司鄉鎮市區"
-					countyCode={form.companyCountyCode}
+					administrativeAreaLabel="公司縣市"
+					localityLabel="公司鄉鎮市區"
+					regionCode={SELLER_COUNTRY_REGION_CODE}
+					administrativeArea={form.companyCountyCode}
 					locality={form.companyLocality}
-					onChange={(companyCountyCode, companyLocality) =>
-						setForm((p) => ({ ...p, companyCountyCode, companyLocality }))
+					onChange={(next) =>
+						setForm((p) => ({
+							...p,
+							companyCountyCode: next.administrativeArea,
+							companyLocality: next.locality,
+						}))
 					}
 				/>
 				<TextField
@@ -1628,13 +1634,18 @@ function SectionOther({
 					error={contactErrors.emailErr}
 					required
 				/>
-				<TownFields
-					countyLabel="商家所在縣市"
-					townLabel="商家鄉鎮市區"
-					countyCode={storeAddress.countyCode}
+				<AddressFields
+					administrativeAreaLabel="商家所在縣市"
+					localityLabel="商家鄉鎮市區"
+					regionCode={SELLER_COUNTRY_REGION_CODE}
+					administrativeArea={storeAddress.countyCode}
 					locality={storeAddress.locality}
-					onChange={(countyCode, locality) =>
-						setStoreAddress((p) => ({ ...p, countyCode, locality }))
+					onChange={(next) =>
+						setStoreAddress((p) => ({
+							...p,
+							countyCode: next.administrativeArea,
+							locality: next.locality,
+						}))
 					}
 				/>
 				<TextField

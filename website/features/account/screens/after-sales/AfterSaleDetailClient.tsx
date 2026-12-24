@@ -23,7 +23,7 @@ import {
 	orderingReturnRequestShipByBanner,
 	orderingReturnShippingPayer,
 } from "@hawkr/ui-text/keys";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import { Dialog } from "@/components/ui";
@@ -334,10 +334,11 @@ function ReturnSections({
 }) {
 	const t = useTranslations("afterSales");
 	const ut = useUiText();
+	const locale = useLocale();
 	const [copied, setCopied] = React.useState(false);
 	const to = request.returnAddress;
 	const toText = to
-		? [to.receiverName, to.receiverPhone, addressText(to.address)]
+		? [to.receiverName, to.receiverPhone, addressText(to.address, locale)]
 				.filter(Boolean)
 				.join(" ")
 		: "";

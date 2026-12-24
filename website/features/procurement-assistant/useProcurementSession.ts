@@ -23,6 +23,7 @@ import {
 	useDefaultErrorText,
 	useUiText,
 } from "@/lib/i18n/ui-text";
+import { activeLocale } from "@/lib/intl/active-locale";
 import { toBrowserHref } from "@/lib/navigation/resolve-url";
 import { type QueryIdentity, queryKeys } from "@/lib/query/keys";
 import { type AgentActivityEvent, mergeLiveActivity } from "./activity";
@@ -235,7 +236,7 @@ export function restoredStateFrom(
 				return referenceImagesAnswerText(slots.referenceImages?.length ?? 0);
 			const value =
 				key === "deliveryArea"
-					? deliveryAreaText(slots.deliveryArea)
+					? deliveryAreaText(slots.deliveryArea, activeLocale())
 					: key === "itemResolution"
 						? slots.itemResolution?.displayValue
 						: String(slots[key]);

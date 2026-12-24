@@ -2932,6 +2932,8 @@ public nonisolated struct Hawkr_Seller_V1alpha1_ListShippingZoneTemplatesRespons
 
   public var templates: [Hawkr_Seller_V1alpha1_ShippingZoneTemplate] = []
 
+  public var enabledRegionCodes: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -7139,7 +7141,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_ListShippingZoneTemplatesRequest: Sw
 
 nonisolated extension Hawkr_Seller_V1alpha1_ListShippingZoneTemplatesResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListShippingZoneTemplatesResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}templates\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}templates\0\u{3}enabled_region_codes\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -7148,6 +7150,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_ListShippingZoneTemplatesResponse: S
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.templates) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.enabledRegionCodes) }()
       default: break
       }
     }
@@ -7157,11 +7160,15 @@ nonisolated extension Hawkr_Seller_V1alpha1_ListShippingZoneTemplatesResponse: S
     if !self.templates.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.templates, fieldNumber: 1)
     }
+    if !self.enabledRegionCodes.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.enabledRegionCodes, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Seller_V1alpha1_ListShippingZoneTemplatesResponse, rhs: Hawkr_Seller_V1alpha1_ListShippingZoneTemplatesResponse) -> Bool {
     if lhs.templates != rhs.templates {return false}
+    if lhs.enabledRegionCodes != rhs.enabledRegionCodes {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

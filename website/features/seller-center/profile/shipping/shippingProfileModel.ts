@@ -7,15 +7,17 @@ import {
 	type ShippingZoneTemplate,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { formatMoney } from "@hawkr/api/proto/money";
-import { countyByCode, townByCode } from "@hawkr/twaddr/lookup";
+import {
+	areaNames,
+	DEFAULT_REGION_CODE,
+	hasRegionDataset,
+} from "@hawkr/twaddr/postal-address";
 import {
 	minorToWholeMoney,
 	minorUnits,
 	minorUnitsOrUndefined,
 } from "@/lib/money/minor-units";
 
-export const SHIPPING_REGIONS: readonly string[] = ["TW"];
-export const TAIWAN = "TW";
 export const MAX_HANDLING_DAYS = 7;
 export const MAX_NAME_RUNES = 50;
 
@@ -101,7 +103,7 @@ export function blankProfile(
 		zones: [
 			blankZone({
 				name: zoneName,
-				members: [memberOf(TAIWAN, "", "")],
+				members: [memberOf(DEFAULT_REGION_CODE, "", "")],
 				rates: [blankRate(optionId)],
 			}),
 		],
@@ -162,13 +164,10 @@ export function memberLabel(
 	member: MemberDraft,
 	regionName: (code: string) => string,
 ): string {
-	if (member.regionCode === TAIWAN) {
-		const town = member.locality ? townByCode(member.locality) : undefined;
-		if (town) return `${town.countyName}${town.name}`;
-		const county = member.administrativeArea
-			? countyByCode(member.administrativeArea)
-			: undefined;
-		if (county) return county.name;
+	if (hasRegionDataset(member.regionCode)) {
+		const names = areaNames(member);
+		const area = `${names.administrativeArea}${names.locality}`;
+		if (area) return area;
 	}
 	return regionName(member.regionCode);
 }

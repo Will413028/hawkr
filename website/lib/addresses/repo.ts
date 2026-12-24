@@ -3,7 +3,10 @@ import {
 	type Address as BuyerAddress,
 } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
-import { formatAddress } from "@hawkr/twaddr/lookup";
+import {
+	formatPostalAddress,
+	hasRegionDataset,
+} from "@hawkr/twaddr/postal-address";
 import { buyerAppClient } from "../connect/buyer";
 
 export interface Address {
@@ -12,6 +15,7 @@ export interface Address {
 	receiverName: string;
 	receiverPhone: string;
 
+	regionCode: string;
 	postalCode: string;
 	administrativeArea: string;
 	locality: string;
@@ -19,17 +23,36 @@ export interface Address {
 	isDefault: boolean;
 }
 
-export function addressText(
-	a: Pick<Address, "locality" | "addressLines">,
-): string {
-	return formatAddress(a.locality, a.addressLines.join(" "));
+export interface AddressBook {
+	addresses: Address[];
+	enabledRegionCodes: string[];
 }
 
-export type AddressInput = Omit<Address, "id" | "etag" | "postalCode">;
+export function addressText(
+	a: Pick<
+		Address,
+		| "regionCode"
+		| "administrativeArea"
+		| "locality"
+		| "postalCode"
+		| "addressLines"
+	>,
+	locale: string,
+): string {
+	return formatPostalAddress(a, locale);
+}
+
+export type AddressInput = Omit<Address, "id" | "etag" | "postalCode"> & {
+	postalCode?: string;
+};
 
 export type AddressArea = Pick<
 	AddressInput,
-	"administrativeArea" | "locality" | "addressLines"
+	| "regionCode"
+	| "administrativeArea"
+	| "locality"
+	| "postalCode"
+	| "addressLines"
 >;
 
 export type AddressUpdate = Omit<AddressInput, keyof AddressArea> & {
@@ -37,29 +60,52 @@ export type AddressUpdate = Omit<AddressInput, keyof AddressArea> & {
 };
 
 export function changedAddressArea(
-	current: Pick<Address, keyof AddressArea>,
-	next: { administrativeArea: string; locality: string; detail: string },
+	current: Pick<
+		Address,
+		| "regionCode"
+		| "administrativeArea"
+		| "locality"
+		| "postalCode"
+		| "addressLines"
+	>,
+	next: {
+		regionCode: string;
+		administrativeArea: string;
+		locality: string;
+		postalCode?: string;
+		detail: string;
+	},
 ): AddressArea | undefined {
 	const detail = next.detail.trim();
+	const postalCode = hasRegionDataset(next.regionCode)
+		? undefined
+		: (next.postalCode ?? "").trim();
 	if (
+		next.regionCode === current.regionCode &&
 		next.administrativeArea === current.administrativeArea &&
 		next.locality === current.locality &&
+		(postalCode === undefined || postalCode === current.postalCode) &&
 		detail === current.addressLines.join(" ")
 	) {
 		return undefined;
 	}
 	return {
+		regionCode: next.regionCode,
 		administrativeArea: next.administrativeArea,
 		locality: next.locality,
+		...(postalCode === undefined ? {} : { postalCode }),
 		addressLines: detail === "" ? [] : [detail],
 	};
 }
 
 function toConnect(body: AddressArea) {
 	return {
-		regionCode: "TW",
+		regionCode: body.regionCode,
 		administrativeArea: body.administrativeArea,
 		locality: body.locality,
+		...(body.postalCode && !hasRegionDataset(body.regionCode)
+			? { postalCode: body.postalCode }
+			: {}),
 		addressLines: body.addressLines,
 	};
 }
@@ -70,6 +116,7 @@ function fromConnect(a: BuyerAddress): Address {
 		etag: a.etag,
 		receiverName: a.receiverName,
 		receiverPhone: a.receiverPhone,
+		regionCode: a.postalAddress?.regionCode ?? "",
 		postalCode: a.postalAddress?.postalCode ?? "",
 		administrativeArea: a.postalAddress?.administrativeArea ?? "",
 		locality: a.postalAddress?.locality ?? "",
@@ -80,9 +127,10 @@ function fromConnect(a: BuyerAddress): Address {
 
 const ADDRESS_PAGE_SIZE = 20;
 
-export async function fetchAddresses(): Promise<Address[]> {
+export async function fetchAddressBook(): Promise<AddressBook> {
 	const client = buyerAppClient();
 	const addresses: Address[] = [];
+	let enabledRegionCodes: string[] = [];
 	let pageToken = "";
 	do {
 		const page = await client.listAddresses(
@@ -91,9 +139,14 @@ export async function fetchAddresses(): Promise<Address[]> {
 				: { pageSize: ADDRESS_PAGE_SIZE },
 		);
 		addresses.push(...page.addresses.map(fromConnect));
+		enabledRegionCodes = page.enabledRegionCodes;
 		pageToken = page.nextPageToken;
 	} while (pageToken);
-	return addresses;
+	return { addresses, enabledRegionCodes };
+}
+
+export async function fetchAddresses(): Promise<Address[]> {
+	return (await fetchAddressBook()).addresses;
 }
 
 export async function fetchDefaultAddress(): Promise<Address | null> {

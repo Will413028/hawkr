@@ -1,10 +1,14 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useTranslations } from "next-intl";
+import {
+	DEFAULT_REGION_CODE,
+	hasRegionDataset,
+} from "@hawkr/twaddr/postal-address";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { Controller, useForm } from "react-hook-form";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
+import { AddressFields } from "@/components/shared/address/AddressFields";
 import {
 	ScEmpty,
 	ScEmptyDesc,
@@ -24,7 +28,8 @@ import {
 } from "@/lib/addresses/repo";
 import {
 	type AddressFormValues,
-	addressFormSchemaFor,
+	addressFormResolver,
+	normalizePhone,
 } from "@/lib/addresses/schema";
 import { toastActionResult } from "@/lib/feedback/action-toast";
 import {
@@ -32,14 +37,10 @@ import {
 	formActionSuccess,
 } from "@/lib/forms/action-result";
 import { useAddresses } from "@/lib/hooks/useAddresses";
-import { TownFields } from "./TownFields";
-
-function normalizePhone(value: string): string {
-	return value.replace(/[^\d]/g, "");
-}
 
 export default function AddressesClient() {
 	const t = useTranslations("account.addresses");
+	const locale = useLocale();
 	const {
 		addresses,
 		defaultAddress,
@@ -49,6 +50,7 @@ export default function AddressesClient() {
 		update,
 		remove,
 		setDefault,
+		enabledRegionCodes,
 	} = useAddresses();
 	const [busyId, setBusyId] = React.useState<string | null>(null);
 	const [addressSheetOpen, setAddressSheetOpen] = React.useState(false);
@@ -125,7 +127,7 @@ export default function AddressesClient() {
 									{defaultAddress.receiverPhone}
 								</span>
 								<span className="text-sm text-foreground-muted">
-									{addressText(defaultAddress)}
+									{addressText(defaultAddress, locale)}
 								</span>
 							</div>
 							<div className="flex gap-2 items-center flex-wrap">
@@ -163,6 +165,7 @@ export default function AddressesClient() {
 			<AddressPickerSheet
 				open={addressSheetOpen}
 				addresses={addresses}
+				enabledRegionCodes={enabledRegionCodes}
 				loading={loading}
 				editTarget={addressEditTarget}
 				onSelectDefault={async (id) => {
@@ -186,6 +189,7 @@ export default function AddressesClient() {
 function AddressPickerSheet({
 	open,
 	addresses,
+	enabledRegionCodes,
 	loading,
 	editTarget,
 	onSelectDefault,
@@ -195,6 +199,7 @@ function AddressPickerSheet({
 }: {
 	open: boolean;
 	addresses: Address[];
+	enabledRegionCodes: string[];
 	loading: boolean;
 
 	editTarget?: Address | null;
@@ -203,19 +208,20 @@ function AddressPickerSheet({
 	onUpdate?: (id: string, etag: string, body: AddressUpdate) => Promise<void>;
 	onClose: () => void;
 }) {
+	const locale = useLocale();
 	const [adding, setAdding] = React.useState(false);
 	const [editingId, setEditingId] = React.useState<string | null>(null);
 	const [selectingId, setSelectingId] = React.useState<string | null>(null);
 	const form = useForm<AddressFormValues>({
-		resolver: zodResolver(
-			addressFormSchemaFor(editTarget?.addressLines.join(" ")),
-		),
+		resolver: addressFormResolver(editTarget?.addressLines.join(" ")),
 		mode: "onChange",
 		defaultValues: {
 			receiverName: "",
 			receiverPhone: "",
+			regionCode: enabledRegionCodes[0] ?? DEFAULT_REGION_CODE,
 			countyCode: "",
 			locality: "",
+			postalCode: "",
 			detail: "",
 			isDefault: false,
 		},
@@ -229,7 +235,12 @@ function AddressPickerSheet({
 		setValue,
 		watch,
 	} = form;
-	const [countyCode, locality] = watch(["countyCode", "locality"]);
+	const [regionCode, countyCode, locality, postalCode] = watch([
+		"regionCode",
+		"countyCode",
+		"locality",
+		"postalCode",
+	]);
 	const [formError, setFormError] = React.useState<string | null>(null);
 
 	const resetForm = React.useCallback(() => {
@@ -260,14 +271,25 @@ function AddressPickerSheet({
 			reset({
 				receiverName: editTarget.receiverName,
 				receiverPhone: editTarget.receiverPhone,
+				regionCode: editTarget.regionCode,
 				countyCode: editTarget.administrativeArea,
 				locality: editTarget.locality,
+				postalCode: editTarget.postalCode,
 				detail: editTarget.addressLines.join(" "),
 				isDefault: editTarget.isDefault,
 			});
 			setFormError(null);
 		}
 	}, [open, editTarget, reset, resetForm]);
+
+	React.useEffect(() => {
+		if (editTarget || editingId || enabledRegionCodes.length === 0) return;
+		if (enabledRegionCodes.includes(regionCode)) return;
+		setValue("regionCode", enabledRegionCodes[0]);
+		setValue("countyCode", "");
+		setValue("locality", "");
+		setValue("postalCode", "");
+	}, [editTarget, editingId, enabledRegionCodes, regionCode, setValue]);
 
 	if (!open) return null;
 
@@ -279,20 +301,27 @@ function AddressPickerSheet({
 	const submitAddress = handleSubmit(async (values) => {
 		setFormError(null);
 		const receiverName = values.receiverName.trim();
-		const receiverPhone = normalizePhone(values.receiverPhone);
+		const receiverPhone = normalizePhone(
+			values.receiverPhone,
+			values.regionCode,
+		);
 		const body: AddressInput = {
 			receiverName,
 			receiverPhone,
+			regionCode: values.regionCode,
 			administrativeArea: values.countyCode,
 			locality: values.locality,
+			postalCode: values.postalCode,
 			addressLines: values.detail.trim() ? [values.detail.trim()] : [],
 			isDefault: values.isDefault,
 		};
 		try {
 			if (editingId && editTarget && onUpdate) {
 				const address = changedAddressArea(editTarget, {
+					regionCode: values.regionCode,
 					administrativeArea: values.countyCode,
 					locality: values.locality,
+					postalCode: values.postalCode,
 					detail: values.detail,
 				});
 				await onUpdate(editTarget.id, editTarget.etag, {
@@ -403,7 +432,7 @@ function AddressPickerSheet({
 															) : null}
 														</strong>
 														<span>{a.receiverPhone}</span>
-														<span>{addressText(a)}</span>
+														<span>{addressText(a, locale)}</span>
 													</span>
 												</span>
 											</Button>
@@ -440,6 +469,7 @@ function AddressPickerSheet({
 									isRequired
 									placeholder="09xx-xxx-xxx"
 									autoComplete="shipping tel-national"
+									maxLength={hasRegionDataset(regionCode) ? undefined : 50}
 									errorMessage={errorFor("receiverPhone")}
 									isInvalid={Boolean(errorFor("receiverPhone"))}
 									{...register("receiverPhone")}
@@ -449,23 +479,33 @@ function AddressPickerSheet({
 										control={control}
 										name="countyCode"
 										render={() => (
-											<TownFields
-												countyCode={countyCode}
+											<AddressFields
+												regionCode={regionCode}
+												administrativeArea={countyCode}
 												locality={locality}
-												onChange={(nextCounty, nextTown) => {
-													setValue("countyCode", nextCounty, {
+												postalCode={postalCode}
+												enabledRegionCodes={enabledRegionCodes}
+												onChange={(next) => {
+													setValue("regionCode", next.regionCode, {
 														shouldDirty: true,
-														shouldTouch: true,
+													});
+													setValue("countyCode", next.administrativeArea, {
+														shouldDirty: true,
+														shouldTouch: next.regionCode === regionCode,
 														shouldValidate: true,
 													});
-													setValue("locality", nextTown, {
+													setValue("locality", next.locality, {
 														shouldDirty: true,
-														shouldTouch: Boolean(nextTown),
+														shouldTouch: Boolean(next.locality),
 														shouldValidate: true,
+													});
+													setValue("postalCode", next.postalCode, {
+														shouldDirty: true,
 													});
 												}}
-												countyError={errorFor("countyCode")}
-												townError={errorFor("locality")}
+												administrativeAreaError={errorFor("countyCode")}
+												localityError={errorFor("locality")}
+												postalCodeError={errorFor("postalCode")}
 											/>
 										)}
 									/>

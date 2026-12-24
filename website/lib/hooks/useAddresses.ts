@@ -4,11 +4,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
 	type Address,
+	type AddressBook,
 	type AddressInput,
 	type AddressUpdate,
 	createAddress,
 	deleteAddress,
-	fetchAddresses,
+	fetchAddressBook,
 	setDefaultAddress,
 	updateAddress,
 } from "@/lib/addresses/repo";
@@ -19,6 +20,7 @@ import { useQueryIdentity } from "./useQueryIdentity";
 
 interface UseAddressesResult {
 	addresses: Address[];
+	enabledRegionCodes: string[];
 	defaultAddress: Address | null;
 	loading: boolean;
 	error: string | null;
@@ -33,7 +35,14 @@ interface UseAddressesResult {
 	setDefault: (id: string | number) => Promise<void>;
 }
 
-type AddressListSnapshot = Address[] | undefined;
+type AddressListSnapshot = AddressBook | undefined;
+
+const EMPTY_REGION_CODES: string[] = [];
+const EMPTY_ADDRESSES: Address[] = [];
+const EMPTY_BOOK: AddressBook = {
+	addresses: EMPTY_ADDRESSES,
+	enabledRegionCodes: EMPTY_REGION_CODES,
+};
 
 function applyDefault(addresses: Address[], id: string | number): Address[] {
 	const targetId = String(id);
@@ -50,7 +59,7 @@ export function useAddresses(): UseAddressesResult {
 	const queryKey = queryKeys.buyer.addresses(identity);
 	const addressesQuery = useQuery({
 		queryKey,
-		queryFn: accountQueryFn(status, fetchAddresses),
+		queryFn: accountQueryFn(status, fetchAddressBook),
 	});
 
 	const invalidateAddresses = async () => {
@@ -59,11 +68,18 @@ export function useAddresses(): UseAddressesResult {
 		});
 	};
 
+	const setAddresses = (update: (current: Address[]) => Address[]) => {
+		queryClient.setQueryData<AddressBook>(queryKey, (book = EMPTY_BOOK) => ({
+			enabledRegionCodes: book.enabledRegionCodes,
+			addresses: update(book.addresses),
+		}));
+	};
+
 	const createMutation = useMutation({
 		mutationFn: createAddress,
 		onSuccess: (created) => {
 			if (!created) return;
-			queryClient.setQueryData<Address[]>(queryKey, (current = []) => {
+			setAddresses((current) => {
 				const next = created.isDefault
 					? current.map((address) => ({ ...address, isDefault: false }))
 					: current;
@@ -85,8 +101,8 @@ export function useAddresses(): UseAddressesResult {
 		}) => updateAddress(id, etag, body),
 		onMutate: async ({ id, body }) => {
 			await queryClient.cancelQueries({ queryKey });
-			const previous = queryClient.getQueryData<Address[]>(queryKey);
-			queryClient.setQueryData<Address[]>(queryKey, (current = []) =>
+			const previous = queryClient.getQueryData<AddressBook>(queryKey);
+			setAddresses((current) =>
 				current.map((address) => {
 					if (String(address.id) !== String(id)) {
 						return body.isDefault ? { ...address, isDefault: false } : address;
@@ -110,8 +126,8 @@ export function useAddresses(): UseAddressesResult {
 		mutationFn: deleteAddress,
 		onMutate: async (id) => {
 			await queryClient.cancelQueries({ queryKey });
-			const previous = queryClient.getQueryData<Address[]>(queryKey);
-			queryClient.setQueryData<Address[]>(queryKey, (current = []) => {
+			const previous = queryClient.getQueryData<AddressBook>(queryKey);
+			setAddresses((current) => {
 				const next = current.filter(
 					(address) => String(address.id) !== String(id),
 				);
@@ -134,8 +150,8 @@ export function useAddresses(): UseAddressesResult {
 	});
 	const setDefaultMutation = useMutation({
 		mutationFn: async (id: string | number) => {
-			const cached = queryClient.getQueryData<Address[]>(queryKey);
-			const target = cached?.find(
+			const cached = queryClient.getQueryData<AddressBook>(queryKey);
+			const target = cached?.addresses.find(
 				(address) => String(address.id) === String(id),
 			);
 			if (!target) throw new Error("地址版本資訊不存在，請重新載入");
@@ -143,10 +159,8 @@ export function useAddresses(): UseAddressesResult {
 		},
 		onMutate: async (id) => {
 			await queryClient.cancelQueries({ queryKey });
-			const previous = queryClient.getQueryData<Address[]>(queryKey);
-			queryClient.setQueryData<Address[]>(queryKey, (current = []) =>
-				applyDefault(current, id),
-			);
+			const previous = queryClient.getQueryData<AddressBook>(queryKey);
+			setAddresses((current) => applyDefault(current, id));
 			return { previous };
 		},
 		onError: (
@@ -160,7 +174,7 @@ export function useAddresses(): UseAddressesResult {
 	});
 
 	const addresses = useMemo(
-		() => (status === "signedIn" && addressesQuery.data) || [],
+		() => (status === "signedIn" && addressesQuery.data?.addresses) || [],
 		[status, addressesQuery.data],
 	);
 	const mutationError =
@@ -177,6 +191,9 @@ export function useAddresses(): UseAddressesResult {
 
 	return {
 		addresses,
+		enabledRegionCodes:
+			(status === "signedIn" && addressesQuery.data?.enabledRegionCodes) ||
+			EMPTY_REGION_CODES,
 		defaultAddress: addresses.find((a) => a.isDefault) ?? null,
 		loading: accountQueryPending(status, addressesQuery.isPending),
 		error,

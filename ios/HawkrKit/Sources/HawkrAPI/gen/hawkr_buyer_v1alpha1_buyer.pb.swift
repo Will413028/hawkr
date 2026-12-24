@@ -684,6 +684,8 @@ public nonisolated struct Hawkr_Buyer_V1alpha1_ListAddressesResponse: Sendable {
 
   public var nextPageToken: String = String()
 
+  public var enabledRegionCodes: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2445,7 +2447,7 @@ nonisolated extension Hawkr_Buyer_V1alpha1_ListAddressesRequest: SwiftProtobuf.M
 
 nonisolated extension Hawkr_Buyer_V1alpha1_ListAddressesResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListAddressesResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}addresses\0\u{3}next_page_token\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}addresses\0\u{3}next_page_token\0\u{3}enabled_region_codes\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2455,6 +2457,7 @@ nonisolated extension Hawkr_Buyer_V1alpha1_ListAddressesResponse: SwiftProtobuf.
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.addresses) }()
       case 2: try { try decoder.decodeSingularStringField(value: &self.nextPageToken) }()
+      case 3: try { try decoder.decodeRepeatedStringField(value: &self.enabledRegionCodes) }()
       default: break
       }
     }
@@ -2467,12 +2470,16 @@ nonisolated extension Hawkr_Buyer_V1alpha1_ListAddressesResponse: SwiftProtobuf.
     if !self.nextPageToken.isEmpty {
       try visitor.visitSingularStringField(value: self.nextPageToken, fieldNumber: 2)
     }
+    if !self.enabledRegionCodes.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.enabledRegionCodes, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Buyer_V1alpha1_ListAddressesResponse, rhs: Hawkr_Buyer_V1alpha1_ListAddressesResponse) -> Bool {
     if lhs.addresses != rhs.addresses {return false}
     if lhs.nextPageToken != rhs.nextPageToken {return false}
+    if lhs.enabledRegionCodes != rhs.enabledRegionCodes {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

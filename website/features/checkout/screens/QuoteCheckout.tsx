@@ -8,13 +8,13 @@ import {
 	type PreviewQuoteCheckoutResponse,
 	QuoteAcceptability,
 } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
-import { countyByCode, formatAddress, townByCode } from "@hawkr/twaddr/lookup";
+import { formatArea } from "@hawkr/twaddr/postal-address";
 import {
 	commonUnknown,
 	procurementQuoteAcceptability,
 } from "@hawkr/ui-text/keys";
 import { useQuery } from "@tanstack/react-query";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { AddressPickerSheet } from "@/components/shared/AddressPickerSheet";
 import Button from "@/components/ui/Button";
@@ -83,6 +83,7 @@ export default function QuoteCheckout({
 	const ut = useUiText();
 	const identity = useQueryIdentity();
 	const addresses = useAddresses();
+	const locale = useLocale();
 	const defaults = useDefaultErrorText();
 	const defaultsRef = React.useRef(defaults);
 	defaultsRef.current = defaults;
@@ -181,6 +182,7 @@ export default function QuoteCheckout({
 	const area = quote.deliveryArea;
 	const eligible = addresses.addresses.filter(
 		(address) =>
+			address.regionCode === area?.regionCode &&
 			address.administrativeArea === area?.administrativeArea &&
 			address.locality === area?.locality,
 	);
@@ -188,11 +190,7 @@ export default function QuoteCheckout({
 		eligible.find((entry) => entry.id === selectedId) ??
 		eligible.find((entry) => entry.isDefault) ??
 		eligible[0];
-	const areaName = area
-		? townByCode(area.locality)
-			? formatAddress(area.locality, "")
-			: (countyByCode(area.administrativeArea)?.name ?? "")
-		: "";
+	const areaName = area ? formatArea(area, locale) : "";
 	const acceptable = quote.acceptability === QuoteAcceptability.ACCEPTABLE;
 	const free = minorNumber(quote.totalAmount) === 0;
 	const stopped = !acceptable || failure?.stopped === true;
@@ -282,7 +280,7 @@ export default function QuoteCheckout({
 									<div className="flex-1 min-w-0 text-xs font-bold text-foreground">
 										<strong className="block">{address.receiverName}</strong>
 										<span className="text-foreground-soft">
-											{address.receiverPhone} · {addressText(address)}
+											{address.receiverPhone} · {addressText(address, locale)}
 										</span>
 									</div>
 									<Button
@@ -309,6 +307,7 @@ export default function QuoteCheckout({
 							) : (
 								<Button
 									href={`/account/addresses/new?${new URLSearchParams({
+										region: area?.regionCode ?? "",
 										county: area?.administrativeArea ?? "",
 										town: area?.locality ?? "",
 										redirect: returnPath,

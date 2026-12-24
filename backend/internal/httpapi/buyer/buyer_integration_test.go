@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -367,6 +368,9 @@ func TestConnectAddressCap(t *testing.T) {
 	list, err := f.app.ListAddresses(ctx, connect.NewRequest(&pb.ListAddressesRequest{}))
 	if err != nil || len(list.Msg.GetAddresses()) != buyer.MaxAddresses || list.Msg.GetNextPageToken() != "" {
 		t.Fatalf("list=%d next=%q err=%v", len(list.Msg.GetAddresses()), list.Msg.GetNextPageToken(), err)
+	}
+	if regions := list.Msg.GetEnabledRegionCodes(); !slices.Equal(regions, []string{"TW"}) {
+		t.Fatalf("enabled regions = %v", regions)
 	}
 }
 

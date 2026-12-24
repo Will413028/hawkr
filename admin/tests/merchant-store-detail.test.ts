@@ -97,6 +97,20 @@ test("地址：縣市＋鄉鎮市區＋明細；沒有地址回 -", () => {
 	assert.equal(addressText(create(PostalAddressSchema, {})), "-");
 });
 
+test("沒有資料集的國家依地址行、城市、行政區、郵遞區號、國家名顯示", () => {
+	const address = create(PostalAddressSchema, {
+		regionCode: "JP",
+		administrativeArea: "東京都",
+		locality: "千代田区",
+		postalCode: "100-0001",
+		addressLines: ["千代田 1-1"],
+	});
+	assert.equal(
+		addressText(address),
+		"千代田 1-1, 千代田区, 東京都, 100-0001, 日本",
+	);
+});
+
 test("關店與刪帳號的理由：去掉空白後必填，上限 1000 字", () => {
 	assert.equal(validateReason("   ", "請填寫關店理由。"), "請填寫關店理由。");
 	assert.equal(validateReason(" 違約 ", "x"), undefined);

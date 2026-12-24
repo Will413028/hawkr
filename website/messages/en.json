@@ -1796,5 +1796,11 @@
 		"switchToBuyer": "Switch to buyer account",
 		"goShopping": "Go shopping",
 		"sellerCenter": "Seller center"
+	},
+	"addressFields": {
+		"country": "Country/region",
+		"administrativeArea": "State/province",
+		"locality": "City",
+		"postalCode": "Postal code"
 	}
 }

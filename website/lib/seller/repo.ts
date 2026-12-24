@@ -18,7 +18,7 @@ import {
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { MoneyError, minorToMoney } from "@hawkr/api/proto/money";
-import { type TwAddressParts, twPostalAddress } from "../addresses/postal";
+import { type PostalParts, postalAddressOf } from "../addresses/postal";
 import { type ApiEnvelope, authedFetch } from "../api/client";
 import type { MyPostDetail, PostListItem } from "../api/openapi-types";
 import {
@@ -44,8 +44,19 @@ import {
 	type PostListPage,
 } from "../posts/owner";
 import type { AgreementAcceptanceInput } from "./agreements";
+import { SELLER_COUNTRY_REGION_CODE } from "./seller-region";
 
-export type StoreAddress = TwAddressParts;
+export type StoreAddress = Pick<
+	PostalParts,
+	"administrativeArea" | "locality" | "addressLine"
+>;
+
+function sellerPostalAddress(address: StoreAddress) {
+	return postalAddressOf({
+		...address,
+		regionCode: SELLER_COUNTRY_REGION_CODE,
+	});
+}
 
 export type StoreUpdate = Pick<
 	MessageInitShape<typeof StoreSchema>,
@@ -99,7 +110,7 @@ export function buildUpdateMyStoreRequest(
 		paths.push(StoreSchema.field[key].name);
 	}
 	if (address !== undefined) {
-		if (address !== null) fields.address = twPostalAddress(address);
+		if (address !== null) fields.address = sellerPostalAddress(address);
 		paths.push("address");
 	}
 	return create(UpdateMyStoreRequestSchema, {
@@ -160,7 +171,7 @@ export async function applyStore(input: ApplyStoreInput): Promise<Store> {
 		storeName: input.storeName,
 		description: input.description ?? "",
 		contactPhone: input.contactPhone ?? "",
-		address: input.address ? twPostalAddress(input.address) : undefined,
+		address: input.address ? sellerPostalAddress(input.address) : undefined,
 		acceptedAgreements: input.acceptedAgreements.map((a) => ({
 			kind: a.kind,
 			version: a.version,

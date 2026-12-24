@@ -8,7 +8,7 @@ import type { PostalAddress } from "@hawkr/api/gen/hawkr/common/v1alpha1/postal_
 import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
 import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
-import { formatAddress } from "@hawkr/twaddr/lookup";
+import { formatPostalAddress } from "@hawkr/twaddr/postal-address";
 
 export const SUSPEND_WARNING_TEXT =
 	"停權後買家看不到這家店與它的商品，未付款訂單會被取消，優惠券會停用。";
@@ -84,9 +84,7 @@ export function closerLabel(closure: Closure | undefined): string {
 
 export function addressText(address: PostalAddress | undefined): string {
 	if (!address) return "-";
-	const lines = address.addressLines.join(" ");
-	const town = address.regionCode === "TW" ? address.locality : "";
-	return formatAddress(town, lines) || "-";
+	return formatPostalAddress(address, "zh-TW") || "-";
 }
 
 export const REASON_MAX_LENGTH = 1000;

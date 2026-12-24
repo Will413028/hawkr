@@ -4,14 +4,18 @@ import {
 	type ShippingOption,
 	ShippingRateKind,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import {
+	DEFAULT_REGION_CODE,
+	hasRegionDataset,
+} from "@hawkr/twaddr/postal-address";
 import { sellerShippingRateKind } from "@hawkr/ui-text/keys";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
+import { AddressFields } from "@/components/shared/address/AddressFields";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { Input } from "@/components/ui/Input";
-import { TownFields } from "@/features/account/screens/addresses/TownFields";
 import { useUiText } from "@/lib/i18n/ui-text";
 import {
 	blankRate,
@@ -24,8 +28,6 @@ import {
 	overlapsAny,
 	type RateDraft,
 	type RateField,
-	SHIPPING_REGIONS,
-	TAIWAN,
 	type ZoneDraft,
 	type ZoneField,
 	zoneProblems,
@@ -45,6 +47,7 @@ export default function ZoneDialog({
 	open,
 	zone,
 	options,
+	regionCodes,
 	otherMembers,
 	serverErrors,
 	rateServerErrors,
@@ -54,6 +57,7 @@ export default function ZoneDialog({
 	open: boolean;
 	zone: ZoneDraft;
 	options: readonly ShippingOption[];
+	regionCodes: readonly string[];
 	otherMembers: readonly MemberDraft[];
 	serverErrors: Partial<Record<ZoneField, string>>;
 	rateServerErrors: (rateIndex: number) => Partial<Record<RateField, string>>;
@@ -63,7 +67,8 @@ export default function ZoneDialog({
 	const t = useTranslations("sellerShippingProfiles.zoneDialog");
 	const regionName = useRegionName();
 	const [draft, setDraft] = React.useState(zone);
-	const [region, setRegion] = React.useState(TAIWAN);
+	const [pickedRegion, setRegion] = React.useState("");
+	const region = pickedRegion || (regionCodes[0] ?? DEFAULT_REGION_CODE);
 	const [county, setCounty] = React.useState("");
 	const [town, setTown] = React.useState("");
 	const [overlap, setOverlap] = React.useState(false);
@@ -71,7 +76,7 @@ export default function ZoneDialog({
 	React.useEffect(() => {
 		if (!open) return;
 		setDraft(zone);
-		setRegion(TAIWAN);
+		setRegion("");
 		setCounty("");
 		setTown("");
 		setOverlap(false);
@@ -95,10 +100,12 @@ export default function ZoneDialog({
 		setTown("");
 	};
 
-	const regionItems = SHIPPING_REGIONS.map((code) => ({
-		value: code,
-		label: regionName(code),
-	}));
+	const regionItems = (regionCodes.length > 0 ? regionCodes : [region]).map(
+		(code) => ({
+			value: code,
+			label: regionName(code),
+		}),
+	);
 	const updateRate = (optionId: string, patch: Partial<RateDraft>) =>
 		update({
 			rates: draft.rates.map((r) =>
@@ -165,17 +172,18 @@ export default function ZoneDialog({
 									}}
 									items={regionItems}
 								/>
-								{region === TAIWAN ? (
-									<TownFields
-										countyCode={county}
+								{hasRegionDataset(region) ? (
+									<AddressFields
+										regionCode={region}
+										administrativeArea={county}
 										locality={town}
-										onChange={(nextCounty, nextTown) => {
-											setCounty(nextCounty);
-											setTown(nextTown);
+										onChange={(next) => {
+											setCounty(next.administrativeArea);
+											setTown(next.locality);
 										}}
 										required={false}
-										countyLabel={t("county")}
-										townLabel={t("town")}
+										administrativeAreaLabel={t("county")}
+										localityLabel={t("town")}
 									/>
 								) : null}
 							</div>
