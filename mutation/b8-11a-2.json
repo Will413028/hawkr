@@ -107,6 +107,24 @@
    "new": "{!revealed && (",
    "test": "tests/admin-orders.test.ts 詳情：已清除的訂單",
    "why": "已清除仍顯示收件揭露按鈕"
+  },
+  {
+   "id": "website-editor-keeps-cleared-images",
+   "stack": "website",
+   "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
+   "old": "images: withoutRemovedImages(saved),",
+   "new": "images: saved,",
+   "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 已清除的圖不進編輯清單，仍能加新圖並儲存",
+   "why": "已清除的圖佔滿名額或被送回伺服器而存不了"
+  },
+  {
+   "id": "website-spec-draft-keeps-cleared-images",
+   "stack": "website",
+   "file": "website/features/procurement-assistant/useReferenceImageDraft.ts",
+   "old": "withoutRemovedImages(saved ?? [])",
+   "new": "(saved ?? [])",
+   "test": "features/procurement-assistant/ReferenceImagesField.unit.test.ts 規格問題的草稿從還在的圖開始",
+   "why": "回答規格問題時把已清除的圖一起送回"
   }
  ]
 }

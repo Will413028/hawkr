@@ -4,6 +4,7 @@ import {
 	cleanup,
 	fireEvent,
 	render,
+	renderHook,
 	screen,
 	waitFor,
 } from "@testing-library/react";
@@ -20,6 +21,7 @@ import {
 	referenceImagesAnswerText,
 	referenceImagesToProto,
 } from "./reference-images";
+import { useReferenceImageDraft } from "./useReferenceImageDraft";
 
 function image(n: number): AttachedImage {
 	return {
@@ -130,9 +132,13 @@ describe("參考圖欄位", () => {
 		expect(onChange).not.toHaveBeenCalled();
 	});
 
-	it("沒有網址的圖顯示買家已移除", () => {
-		mount([{ key: "gone", referenceImageId: "gone" }]);
-		expect(screen.getByText("買家已移除")).toBeTruthy();
+	it("規格問題的草稿從還在的圖開始", () => {
+		const gone = { key: "gone", referenceImageId: "gone" };
+		const { result } = renderHook(() =>
+			useReferenceImageDraft("1", [gone, image(1)]),
+		);
+		expect(result.current.images).toEqual([image(1)]);
+		expect(result.current.changed).toBe(false);
 	});
 });
 

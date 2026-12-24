@@ -68,31 +68,25 @@ export default function ReferenceImagesField({
 				{t("referenceImagesHint")}
 			</span>
 			<div className="flex flex-wrap gap-3">
-				{slots.map((image, index) =>
-					image && !image.url ? (
-						<span key={image.key} className="text-xs text-foreground-soft">
-							{t("referenceImageRemoved")}
-						</span>
-					) : (
-						<ImageUploader
-							key={image?.key ?? "add"}
-							variant="compact"
-							size="md"
-							value={image?.url ?? null}
-							onPick={(file) => void pick(index, file)}
-							onClear={() => onChange(value.filter((_, i) => i !== index))}
-							uploading={uploading === index}
-							progress={progress}
-							disabled={locked}
-							accept="image/*"
-							aria-label={
-								image
-									? t("referenceImageAlt", { index: index + 1 })
-									: t("referenceImageAdd")
-							}
-						/>
-					),
-				)}
+				{slots.map((image, index) => (
+					<ImageUploader
+						key={image?.key ?? "add"}
+						variant="compact"
+						size="md"
+						value={image?.url ?? null}
+						onPick={(file) => void pick(index, file)}
+						onClear={() => onChange(value.filter((_, i) => i !== index))}
+						uploading={uploading === index}
+						progress={progress}
+						disabled={locked}
+						accept="image/*"
+						aria-label={
+							image
+								? t("referenceImageAlt", { index: index + 1 })
+								: t("referenceImageAdd")
+						}
+					/>
+				))}
 			</div>
 			{error ? (
 				<p className="text-xs text-danger-700 font-semibold" role="alert">

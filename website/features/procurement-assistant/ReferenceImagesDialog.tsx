@@ -5,7 +5,11 @@ import * as React from "react";
 import { Button, Dialog } from "@/components/ui";
 import type { ProcurementError } from "./errors";
 import ReferenceImagesField from "./ReferenceImagesField";
-import { type AttachedImage, referenceImagesToProto } from "./reference-images";
+import {
+	type AttachedImage,
+	referenceImagesToProto,
+	withoutRemovedImages,
+} from "./reference-images";
 
 export interface ReferenceImagesSave {
 	images: AttachedImage[];
@@ -42,8 +46,11 @@ export default function ReferenceImagesDialog({
 	onClose,
 }: Props) {
 	const t = useTranslations("procurementAssistant");
-	const [opened] = React.useState({ revisionId, saved });
-	const [images, setImages] = React.useState(saved);
+	const [opened] = React.useState(() => ({
+		revisionId,
+		images: withoutRemovedImages(saved),
+	}));
+	const [images, setImages] = React.useState(opened.images);
 	const [uploading, setUploading] = React.useState(false);
 	const [sending, setSending] = React.useState(false);
 	const [failure, setFailure] = React.useState<string | null>(null);
@@ -55,7 +62,7 @@ export default function ReferenceImagesDialog({
 	const sendingRef = React.useRef(false);
 	const busy = uploading || sending;
 	const fingerprint = fingerprintOf(images);
-	const unchanged = fingerprint === fingerprintOf(opened.saved);
+	const unchanged = fingerprint === fingerprintOf(opened.images);
 
 	const save = async () => {
 		if (sendingRef.current || busy || unchanged || disabled) return;

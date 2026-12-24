@@ -190,15 +190,6 @@
       "why": "不顯示上傳錯誤：預期紅在 findByRole alert"
     },
     {
-      "id": "web-removed-label",
-      "stack": "website",
-      "file": "website/features/procurement-assistant/ReferenceImagesField.tsx",
-      "old": "image && !image.url ? (",
-      "new": "image && image.key === \"\" ? (",
-      "test": "features/procurement-assistant/ReferenceImagesField.unit.test.ts 沒有網址的圖顯示買家已移除",
-      "why": "已移除的圖不標示：預期紅在 getByText 買家已移除"
-    },
-    {
       "id": "skip-refuses-images",
       "stack": "go",
       "file": "backend/internal/modules/procurement/internal/turn/direct_answer.go",
