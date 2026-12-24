@@ -95,6 +95,53 @@ func TestCreateRefundWritesThePendingRowAndTheJobEnforcesTheCapAndIsIdempotentBy
 	f.noViolations(t)
 }
 
+func TestARefundRefusedWhileTheQuotaIsTakenSucceedsOnceItIsReleased(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	refused := func(t *testing.T, f *chargeFixture, order string) {
+		t.Helper()
+		_, err := f.module.CreatePaymentRefund(ctx, RefundRequest{OrderNo: order, Amount: 40, RequestKey: "second"})
+		wantKind(t, err, apperr.KindFailedPrecondition, "額度被佔住")
+		if f.refundCount(t, order) != 1 {
+			t.Fatalf("筆數=%d", f.refundCount(t, order))
+		}
+	}
+	accepted := func(t *testing.T, f *chargeFixture, order string) {
+		t.Helper()
+		if second := f.createRefund(t, order, "second", 40, false); second.Status != RefundPending || f.refundCount(t, order) != 2 {
+			t.Fatalf("額度空出來後的同鍵重送：%+v", second)
+		}
+		f.noViolations(t)
+	}
+	t.Run("pending then failed", func(t *testing.T) {
+		t.Parallel()
+		f := setupCharge(t)
+		f.paidPayment(t, "RQ-1", 100)
+		first := f.createRefund(t, "RQ-1", "first", 100, false)
+		refused(t, f, "RQ-1")
+		f.exec(t, "UPDATE payment.refunds SET status = 'FAILED', failure_reason = 'provider_refused' WHERE id = $1", first.ID)
+		accepted(t, f, "RQ-1")
+	})
+	t.Run("succeeded then reported failed", func(t *testing.T) {
+		t.Parallel()
+		f := setupCharge(t)
+		f.paidPayment(t, "RQ-2", 100)
+		first := f.createRefund(t, "RQ-2", "first", 100, false)
+		must(t, f.runRefund(first.ID, false))
+		if got := f.refundText(t, "status", first.ID); got != "SUCCEEDED" {
+			t.Fatalf("第一筆要成功：%s", got)
+		}
+		refused(t, f, "RQ-2")
+		must(t, f.fake.SetRefundState(f.refundText(t, "external_refund_id", first.ID), ChargeRefundFailed, "expired_or_canceled_card"))
+		f.now = f.now.Add(time.Minute)
+		f.syncRefund(t, ctx, first.ID)
+		if got := f.refundText(t, "status", first.ID); got != "FAILED" {
+			t.Fatalf("改判失敗：%s", got)
+		}
+		accepted(t, f, "RQ-2")
+	})
+}
+
 func TestCreateRefundRefusesWhatCannotBeRefunded(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)

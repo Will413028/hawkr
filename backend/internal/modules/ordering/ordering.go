@@ -555,10 +555,6 @@ func (m *Module) CompleteDueOrders(ctx context.Context) error {
 	return m.fulfill.CompleteDueOrders(ctx)
 }
 
-func (m *Module) ResubmitUnreleasedTransfers(ctx context.Context) error {
-	return m.fulfill.ResubmitUnreleasedTransfers(ctx)
-}
-
 func (m *Module) AddWorkers(workers *river.Workers) {
 	calendar.AddWorkers(workers, m.calendar)
 	lifecycle.AddWorkers(workers, m.lifecycle)
@@ -570,7 +566,7 @@ func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 	var jobs []*river.PeriodicJob
 	jobs = append(jobs, calendar.PeriodicJobs()...)
 	jobs = append(jobs, lifecycle.PeriodicJobs()...)
-	jobs = append(jobs, fulfillment.PeriodicJobs()...)
+	jobs = append(jobs, m.fulfill.PeriodicJobs()...)
 	jobs = append(jobs, aftersales.PeriodicJobs()...)
 	return jobs
 }

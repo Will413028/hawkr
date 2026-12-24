@@ -24,3 +24,10 @@ func UniqueByArgs(maxAttempts int) river.InsertOpts {
 func SweepOpts(interval time.Duration) river.InsertOpts {
 	return river.InsertOpts{UniqueOpts: river.UniqueOpts{ByPeriod: interval}}
 }
+
+func OneAtATime(maxAttempts int) river.InsertOpts {
+	return river.InsertOpts{
+		MaxAttempts: maxAttempts,
+		UniqueOpts:  river.UniqueOpts{ByState: UnfinishedStates()},
+	}
+}

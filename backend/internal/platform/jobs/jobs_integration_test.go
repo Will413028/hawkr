@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
 	"testing"
 	"time"
 
@@ -145,6 +146,7 @@ func TestUniqueHelpersAreAcceptedByRiverAndMergeDuplicates(t *testing.T) {
 	for name, opts := range map[string]river.InsertOpts{
 		"by-args": jobs.UniqueByArgs(3),
 		"sweep":   jobs.SweepOpts(time.Hour),
+		"one":     jobs.OneAtATime(3),
 	} {
 		o := opts
 		first, err := c.EnqueueReport(ctx, pingArgs{N: 9}, &o)
@@ -227,5 +229,104 @@ func TestJobStateReportsTheStateAndAMissingRow(t *testing.T) {
 	}
 	if _, found, err = c.JobState(ctx, id+1_000_000); err != nil || found {
 		t.Fatalf("a missing job row: found = %v, err = %v，預期 found 為 false", found, err)
+	}
+}
+
+type pagedArgs struct{}
+
+func (pagedArgs) Kind() string { return "test_paged" }
+
+type pagedWorker struct {
+	river.WorkerDefaults[pagedArgs]
+	client  *jobs.Client
+	visited chan int
+	merged  chan bool
+}
+
+func (w *pagedWorker) Work(ctx context.Context, job *river.Job[pagedArgs]) error {
+	return jobs.WorkPages(ctx, slog.New(slog.DiscardHandler), job.JobRow, func(ctx context.Context, cursor int) (*int, error) {
+		opts := jobs.OneAtATime(3)
+		inserted, err := w.client.EnqueueReport(ctx, pagedArgs{}, &opts)
+		if err != nil {
+			return nil, err
+		}
+		w.merged <- !inserted
+		w.visited <- cursor
+		if cursor == 2 {
+			return nil, nil
+		}
+		next := cursor + 1
+		if cursor == 0 {
+			return &next, errBoom
+		}
+		return &next, nil
+	})
+}
+
+func TestAPagedJobWalksEveryPageInOneRowAndKeepsASecondPassOut(t *testing.T) {
+	t.Parallel()
+	d := migrated(t)
+	inserter, err := jobs.NewInsertOnly(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &pagedWorker{client: inserter, visited: make(chan int, 100), merged: make(chan bool, 100)}
+	workers := river.NewWorkers()
+	river.AddWorker(workers, w)
+	c, err := jobs.NewWorker(d, workers, map[string]int{river.QueueDefault: 2}, nil, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- c.Run(ctx) }()
+	stop := sync.OnceFunc(func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("Run: %v", err)
+		}
+	})
+	defer stop()
+
+	opts := jobs.OneAtATime(3)
+	for pass := 1; pass <= 2; pass++ {
+		inserted, err := inserter.EnqueueReport(context.Background(), pagedArgs{}, &opts)
+		if err != nil || !inserted {
+			t.Fatalf("pass %d: inserted = %v, %v; want a new pass once the previous one is finished", pass, inserted, err)
+		}
+		for want := range 3 {
+			select {
+			case got := <-w.visited:
+				if got != want {
+					t.Fatalf("pass %d: page = %d, want %d", pass, got, want)
+				}
+				if !<-w.merged {
+					t.Fatalf("pass %d page %d: a second pass was queued while this one was unfinished", pass, want)
+				}
+			case <-time.After(20 * time.Second):
+				t.Fatalf("pass %d: page %d never ran", pass, want)
+			}
+		}
+		deadline := time.Now().Add(20 * time.Second)
+		for {
+			var completed int
+			if err := d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM river.river_job WHERE state = 'completed'").Scan(&completed); err != nil {
+				t.Fatal(err)
+			}
+			if completed == pass {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("pass %d: completed jobs = %d, want %d", pass, completed, pass)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		if n := jobCount(t, d); n != pass {
+			t.Fatalf("pass %d: job rows = %d, want one per pass", pass, n)
+		}
+	}
+	stop()
+	if extra := len(w.visited); extra != 0 {
+		t.Fatalf("%d pages ran more than once", extra)
 	}
 }

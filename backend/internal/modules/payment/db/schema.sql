@@ -247,6 +247,7 @@ CREATE TABLE payment.refunds (
 CREATE UNIQUE INDEX refunds_request ON payment.refunds (payment_order_id, request_key);
 CREATE UNIQUE INDEX refunds_external ON payment.refunds (external_refund_id) WHERE external_refund_id IS NOT NULL;
 CREATE INDEX refunds_order ON payment.refunds (payment_order_id);
+CREATE INDEX refunds_request_key ON payment.refunds (request_key);
 CREATE INDEX refunds_open ON payment.refunds (updated_at, id) WHERE status IN ('PENDING', 'REFUNDING');
 
 CREATE TABLE payment.refund_attempts (

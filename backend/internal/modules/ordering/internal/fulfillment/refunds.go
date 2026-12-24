@@ -2,8 +2,10 @@ package fulfillment
 
 import (
 	"context"
+	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 )
@@ -11,15 +13,35 @@ import (
 type refundSubject struct {
 	orderID          uuid.UUID
 	sourceID         uuid.UUID
+	orderNo          string
 	requestKey       string
 	amount           int64
+	auto             bool
+	committedAt      time.Time
 	onlyWhenRefunded bool
+	leftForAPerson   bool
 }
 
 func cancelRefundKey(cancellationID uuid.UUID) string { return "cancel:" + cancellationID.String() }
 
 func (s *Service) OrderRefunds(ctx context.Context, orders []model.Order) (map[uuid.UUID][]model.OrderRefund, error) {
-	var paid, unpaid, shipped []model.Order
+	paid, unpaid, shipped := refundOrders(orders)
+	subjects, err := s.cancellationRefunds(ctx, paid)
+	if err != nil {
+		return nil, err
+	}
+	payments, err := s.paymentsByOrderNo(ctx, unpaid)
+	if err != nil {
+		return nil, err
+	}
+	afterSales, err := s.afterSaleRefunds(ctx, shipped)
+	if err != nil {
+		return nil, err
+	}
+	return s.refundOutcomes(ctx, append(append(subjects, latePaymentSubjects(unpaid, payments)...), afterSales...))
+}
+
+func refundOrders(orders []model.Order) (paid, unpaid, shipped []model.Order) {
 	for _, o := range orders {
 		switch {
 		case o.PayableAmount <= 0:
@@ -32,19 +54,7 @@ func (s *Service) OrderRefunds(ctx context.Context, orders []model.Order) (map[u
 			unpaid = append(unpaid, o)
 		}
 	}
-	subjects, err := s.cancellationRefunds(ctx, paid)
-	if err != nil {
-		return nil, err
-	}
-	late, err := s.latePaymentRefunds(ctx, unpaid)
-	if err != nil {
-		return nil, err
-	}
-	afterSales, err := s.afterSaleRefunds(ctx, shipped)
-	if err != nil {
-		return nil, err
-	}
-	return s.refundOutcomes(ctx, append(append(subjects, late...), afterSales...))
+	return paid, unpaid, shipped
 }
 
 func (s *Service) afterSaleRefunds(ctx context.Context, orders []model.Order) ([]refundSubject, error) {
@@ -52,8 +62,10 @@ func (s *Service) afterSaleRefunds(ctx context.Context, orders []model.Order) ([
 		return nil, nil
 	}
 	ids := make([]uuid.UUID, len(orders))
+	orderNos := make(map[uuid.UUID]string, len(orders))
 	for i, o := range orders {
 		ids[i] = o.ID
+		orderNos[o.ID] = o.OrderNo
 	}
 	q := s.q(ctx)
 	returns, err := q.ListOrderReturnRequests(ctx, ids)
@@ -69,23 +81,25 @@ func (s *Service) afterSaleRefunds(ctx context.Context, orders []model.Order) ([
 		return nil, err
 	}
 	var subjects []refundSubject
-	add := func(orderID, sourceID uuid.UUID, key string, amount *int64) {
+	add := func(orderID, sourceID uuid.UUID, key string, amount *int64, committedAt *time.Time) {
 		if amount != nil && *amount > 0 {
-			subjects = append(subjects, refundSubject{orderID: orderID, sourceID: sourceID, requestKey: key, amount: *amount})
+			subjects = append(subjects, refundSubject{
+				orderID: orderID, sourceID: sourceID, orderNo: orderNos[orderID], requestKey: key, amount: *amount, committedAt: timeOf(committedAt),
+			})
 		}
 	}
 	for _, r := range returns {
 		if model.ReturnStatus(r.Status) == model.ReturnReceived {
-			add(r.OrderID, r.ID, model.ReturnRefundKey(r.ID), r.RefundAmount)
+			add(r.OrderID, r.ID, model.ReturnRefundKey(r.ID), r.RefundAmount, r.ReceivedAt)
 		}
 	}
 	for _, r := range reports {
 		if model.NotReceivedStatus(r.Status) == model.NotReceivedApproved {
-			add(r.OrderID, r.ID, model.NotReceivedRefundKey(r.ID), r.RefundAmount)
+			add(r.OrderID, r.ID, model.NotReceivedRefundKey(r.ID), r.RefundAmount, r.ClosedAt)
 		}
 	}
 	for _, r := range sellerRefunds {
-		add(r.OrderID, r.ID, model.SellerRefundKey(r.ID), &r.Amount)
+		add(r.OrderID, r.ID, model.SellerRefundKey(r.ID), &r.Amount, &r.CreatedAt)
 	}
 	return subjects, nil
 }
@@ -95,10 +109,10 @@ func (s *Service) cancellationRefunds(ctx context.Context, orders []model.Order)
 		return nil, nil
 	}
 	ids := make([]uuid.UUID, len(orders))
-	amounts := make(map[uuid.UUID]int64, len(orders))
+	byID := make(map[uuid.UUID]model.Order, len(orders))
 	for i, o := range orders {
 		ids[i] = o.ID
-		amounts[o.ID] = o.PayableAmount
+		byID[o.ID] = o
 	}
 	rows, err := s.q(ctx).ListCancellationIDsByOrderIDs(ctx, ids)
 	if err != nil {
@@ -106,12 +120,15 @@ func (s *Service) cancellationRefunds(ctx context.Context, orders []model.Order)
 	}
 	subjects := make([]refundSubject, len(rows))
 	for i, r := range rows {
-		subjects[i] = refundSubject{orderID: r.OrderID, sourceID: r.ID, requestKey: cancelRefundKey(r.ID), amount: amounts[r.OrderID]}
+		o := byID[r.OrderID]
+		subjects[i] = refundSubject{
+			orderID: r.OrderID, sourceID: r.ID, orderNo: o.OrderNo, requestKey: cancelRefundKey(r.ID), amount: o.PayableAmount, committedAt: timeOf(o.CancelledAt),
+		}
 	}
 	return subjects, nil
 }
 
-func (s *Service) latePaymentRefunds(ctx context.Context, orders []model.Order) ([]refundSubject, error) {
+func (s *Service) paymentsByOrderNo(ctx context.Context, orders []model.Order) (map[string]payment.OrderPayment, error) {
 	if len(orders) == 0 {
 		return nil, nil
 	}
@@ -127,21 +144,57 @@ func (s *Service) latePaymentRefunds(ctx context.Context, orders []model.Order) 
 	for _, p := range payments {
 		byOrderNo[p.Order.OrderNo] = p
 	}
+	return byOrderNo, nil
+}
+
+func latePaymentSubjects(orders []model.Order, byOrderNo map[string]payment.OrderPayment) []refundSubject {
 	var subjects []refundSubject
 	for _, o := range orders {
 		p, ok := byOrderNo[o.OrderNo]
 		if !ok {
 			continue
 		}
+		committedAt := timeOf(o.CancelledAt)
+		paidAt := timeOf(p.PaidAt)
+		paidAfterCancel := paidAt.After(committedAt)
+		if paidAfterCancel {
+			committedAt = paidAt
+		}
 		subjects = append(subjects, refundSubject{
 			orderID:          o.ID,
 			sourceID:         p.ID,
+			orderNo:          o.OrderNo,
 			requestKey:       model.LatePaymentRefundKey(p.ID, o.OrderNo),
 			amount:           p.Order.Amount,
+			auto:             true,
+			committedAt:      committedAt,
 			onlyWhenRefunded: p.Status != payment.PaymentSucceeded,
+			leftForAPerson:   !paidAfterCancel && (p.Order.Amount != o.PayableAmount || p.Order.Currency != o.Currency),
 		})
 	}
-	return subjects, nil
+	return subjects
+}
+
+func timeOf(t *time.Time) time.Time {
+	if t == nil {
+		return time.Time{}
+	}
+	return *t
+}
+
+func dueRefundCommands(subjects []refundSubject, refunds []payment.PaymentRefund, committedUntil time.Time) []lifecycle.SubmitRefundArgs {
+	recorded := make(map[string]bool, len(refunds))
+	for _, r := range refunds {
+		recorded[r.RequestKey] = true
+	}
+	var out []lifecycle.SubmitRefundArgs
+	for _, sub := range subjects {
+		if sub.onlyWhenRefunded || sub.leftForAPerson || sub.committedAt.After(committedUntil) || recorded[sub.requestKey] {
+			continue
+		}
+		out = append(out, lifecycle.SubmitRefundArgs{OrderNo: sub.orderNo, Amount: sub.amount, RequestKey: sub.requestKey, Auto: sub.auto})
+	}
+	return out
 }
 
 func (s *Service) refundOutcomes(ctx context.Context, subjects []refundSubject) (map[uuid.UUID][]model.OrderRefund, error) {

@@ -36,3 +36,13 @@ func TestSweepOptsOptions(t *testing.T) {
 		t.Fatalf("unexpected opts: %+v", o)
 	}
 }
+
+func TestOneAtATimeOptions(t *testing.T) {
+	o := jobs.OneAtATime(3)
+	if o.MaxAttempts != 3 || o.UniqueOpts.ByArgs || o.UniqueOpts.ByPeriod != 0 {
+		t.Fatalf("unexpected opts: %+v", o)
+	}
+	if !slices.Equal(o.UniqueOpts.ByState, jobs.UnfinishedStates()) {
+		t.Fatalf("states: %v", o.UniqueOpts.ByState)
+	}
+}

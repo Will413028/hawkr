@@ -70,6 +70,8 @@ type Deps struct {
 	NewID     func() uuid.UUID
 	Now       func() time.Time
 	Logger    *slog.Logger
+
+	SweepBatchSize int32
 }
 
 type Service struct {
@@ -101,6 +103,9 @@ func New(d Deps) *Service {
 	}
 	if d.Logger == nil {
 		d.Logger = slog.Default()
+	}
+	if d.SweepBatchSize <= 0 {
+		d.SweepBatchSize = sweepBatchSize
 	}
 	return &Service{d: d}
 }
@@ -505,43 +510,35 @@ func (s *Service) SubmitTransfer(ctx context.Context, orderNo string) error {
 	return err
 }
 
-func (s *Service) ResubmitUnreleasedTransfers(ctx context.Context) error {
-	now := s.d.Now().UTC()
-	until := now.Add(-TransferResubmitGrace)
-	var errs []error
-	var after uuid.UUID
-	for {
-		rows, err := s.q(ctx).ListTransferResubmitCandidates(ctx, store.ListTransferResubmitCandidatesParams{
-			CompletedUntil: &until, AfterID: after, BatchSize: sweepBatchSize,
-		})
-		if err != nil {
-			return errors.Join(append(errs, err)...)
-		}
-		if len(rows) > 0 {
-			orderNos := make([]string, len(rows))
-			for i, r := range rows {
-				orderNos[i] = r.OrderNo
-			}
-			payments, err := s.d.Payments.PaymentsByOrderNos(ctx, orderNos)
-			if err != nil {
-				return errors.Join(append(errs, err)...)
-			}
-			for _, p := range payments {
-				if p.Order.ReleasedAt != nil {
-					continue
-				}
-				args := SubmitTransferArgs{OrderNo: p.Order.OrderNo}
-				opts := args.InsertOpts()
-				if err := s.d.Jobs.Enqueue(ctx, args, &opts); err != nil {
-					errs = append(errs, fmt.Errorf("order %s: %w", p.Order.OrderNo, err))
-				}
-			}
-		}
-		if len(rows) < sweepBatchSize {
-			return errors.Join(errs...)
-		}
-		after = rows[len(rows)-1].ID
+func (s *Service) ResubmitUnreleasedTransfers(ctx context.Context, before uuid.UUID) (*uuid.UUID, error) {
+	until := s.d.Now().UTC().Add(-TransferResubmitGrace)
+	rows, err := s.q(ctx).ListTransferResubmitCandidates(ctx, store.ListTransferResubmitCandidatesParams{
+		CompletedUntil: &until, BeforeID: newestFirst(before), BatchSize: s.d.SweepBatchSize,
+	})
+	if err != nil || len(rows) == 0 {
+		return nil, err
 	}
+	next := s.nextPage(len(rows), rows[len(rows)-1].ID)
+	orderNos := make([]string, len(rows))
+	for i, r := range rows {
+		orderNos[i] = r.OrderNo
+	}
+	payments, err := s.d.Payments.PaymentsByOrderNos(ctx, orderNos)
+	if err != nil {
+		return next, err
+	}
+	var errs []error
+	for _, p := range payments {
+		if p.Order.ReleasedAt != nil {
+			continue
+		}
+		args := SubmitTransferArgs{OrderNo: p.Order.OrderNo}
+		opts := args.InsertOpts()
+		if err := s.d.Jobs.Enqueue(ctx, args, &opts); err != nil {
+			errs = append(errs, fmt.Errorf("order %s: %w", p.Order.OrderNo, err))
+		}
+	}
+	return next, errors.Join(errs...)
 }
 
 func (s *Service) WarnHandlingDue(ctx context.Context) error {

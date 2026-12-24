@@ -946,6 +946,74 @@ func (q *Queries) ListOverdueUnshippedOrderIDs(ctx context.Context, arg ListOver
 	return items, nil
 }
 
+const listPaymentCommandCandidates = `-- name: ListPaymentCommandCandidates :many
+SELECT o.id, o.order_no, o.status, o.currency, o.payable_amount, o.paid_at, o.cancelled_at
+FROM ordering.orders o
+WHERE o.id IN (
+    (SELECT c.id FROM ordering.orders c
+     WHERE c.status = 'CANCELLED' AND c.payable_amount > 0 AND c.cancelled_at <= $1::timestamptz AND c.id < $2::uuid
+     ORDER BY c.id DESC LIMIT $3::int)
+    UNION
+    (SELECT r.order_id FROM ordering.return_requests r
+     WHERE r.status = 'RECEIVED' AND r.refund_amount > 0 AND r.received_at <= $1::timestamptz AND r.order_id < $2::uuid
+     ORDER BY r.order_id DESC LIMIT $3::int)
+    UNION
+    (SELECT n.order_id FROM ordering.not_received_reports n
+     WHERE n.status = 'APPROVED' AND n.refund_amount > 0 AND n.closed_at <= $1::timestamptz AND n.order_id < $2::uuid
+     ORDER BY n.order_id DESC LIMIT $3::int)
+    UNION
+    (SELECT DISTINCT s.order_id FROM ordering.seller_refunds s
+     WHERE s.created_at <= $1::timestamptz AND s.order_id < $2::uuid
+     ORDER BY s.order_id DESC LIMIT $3::int)
+)
+ORDER BY o.id DESC
+LIMIT $3::int
+`
+
+type ListPaymentCommandCandidatesParams struct {
+	CommittedUntil time.Time
+	BeforeID       uuid.UUID
+	BatchSize      int32
+}
+
+type ListPaymentCommandCandidatesRow struct {
+	ID            uuid.UUID
+	OrderNo       string
+	Status        string
+	Currency      string
+	PayableAmount int64
+	PaidAt        *time.Time
+	CancelledAt   *time.Time
+}
+
+func (q *Queries) ListPaymentCommandCandidates(ctx context.Context, arg ListPaymentCommandCandidatesParams) ([]ListPaymentCommandCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, listPaymentCommandCandidates, arg.CommittedUntil, arg.BeforeID, arg.BatchSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPaymentCommandCandidatesRow{}
+	for rows.Next() {
+		var i ListPaymentCommandCandidatesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderNo,
+			&i.Status,
+			&i.Currency,
+			&i.PayableAmount,
+			&i.PaidAt,
+			&i.CancelledAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPendingOrdersByCheckoutID = `-- name: ListPendingOrdersByCheckoutID :many
 SELECT id, order_no, checkout_id, source_kind, buyer_id, store_id, status, voucher_id, payment_due_at
 FROM ordering.orders
@@ -1071,15 +1139,15 @@ const listTransferResubmitCandidates = `-- name: ListTransferResubmitCandidates 
 SELECT o.id, o.order_no
 FROM ordering.order_refunds o
 WHERE o.status = 'COMPLETED' AND o.payable_amount > 0
-  AND o.completed_at <= $1 AND o.id > $2
+  AND o.completed_at <= $1 AND o.id < $2
   AND NOT o.fully_refunded
-ORDER BY o.id ASC
+ORDER BY o.id DESC
 LIMIT $3
 `
 
 type ListTransferResubmitCandidatesParams struct {
 	CompletedUntil *time.Time
-	AfterID        uuid.UUID
+	BeforeID       uuid.UUID
 	BatchSize      int32
 }
 
@@ -1089,7 +1157,7 @@ type ListTransferResubmitCandidatesRow struct {
 }
 
 func (q *Queries) ListTransferResubmitCandidates(ctx context.Context, arg ListTransferResubmitCandidatesParams) ([]ListTransferResubmitCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, listTransferResubmitCandidates, arg.CompletedUntil, arg.AfterID, arg.BatchSize)
+	rows, err := q.db.Query(ctx, listTransferResubmitCandidates, arg.CompletedUntil, arg.BeforeID, arg.BatchSize)
 	if err != nil {
 		return nil, err
 	}

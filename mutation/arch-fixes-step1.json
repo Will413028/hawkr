@@ -1,0 +1,130 @@
+{
+  "mutants": [
+    {
+      "id": "sweep-drops-refund-enqueue",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/commands.go",
+      "old": "\t\tif err := s.enqueue(ctx, args, args.InsertOpts()); err != nil {\n\t\t\terrs = append(errs, fmt.Errorf(\"order %s: %w\", args.OrderNo, err))",
+      "new": "\t\tif err := error(nil); err != nil {\n\t\t\terrs = append(errs, fmt.Errorf(\"order %s: %w\", args.OrderNo, err))",
+      "test": "internal/modules/ordering ^TestPaymentCommandSweepRestoresALostRefundFromEverySource$",
+      "why": "掃描不再入列退款；紅在 commands_integration_test.go 的 \"requeued = ..., want exactly ...\"。"
+    },
+    {
+      "id": "sweep-drops-close-enqueue",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/commands.go",
+      "old": "args := lifecycle.ClosePaymentArgs{OrderNo: o.OrderNo}\n\t\tif err := s.enqueue(ctx, args, args.InsertOpts()); err != nil {",
+      "new": "args := lifecycle.ClosePaymentArgs{OrderNo: o.OrderNo}\n\t\tif err := error(nil); args.OrderNo == \"\" {",
+      "test": "internal/modules/ordering ^TestPaymentCommandSweepClosesOnlyAPaymentThatIsStillOpen$",
+      "why": "掃描不再入列關閉付款；紅在 \"close jobs = ..., want exactly one for ...\"。"
+    },
+    {
+      "id": "sweep-ignores-existing-refund-rows",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
+      "old": "recorded[r.RequestKey] = true",
+      "new": "recorded[r.RequestKey] = false",
+      "test": "internal/modules/ordering/internal/fulfillment ^TestDueRefundCommandsKeepOnlyCommittedSourcesWithoutARefundRow$",
+      "why": "已有退款列（含 FAILED）仍被重送；紅在 \"commands = ..., want ...\"。"
+    },
+    {
+      "id": "sweep-ignores-refund-grace",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
+      "old": "sub.committedAt.After(committedUntil)",
+      "new": "sub.committedAt.After(committedUntil.Add(TransferResubmitGrace))",
+      "test": "internal/modules/ordering/internal/fulfillment ^TestDueRefundCommandsKeepOnlyCommittedSourcesWithoutARefundRow$",
+      "why": "寬限內的退款來源被入列；紅在 \"commands = ..., want ...\"。"
+    },
+    {
+      "id": "sweep-ignores-close-grace",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+      "old": "c.cancelled_at <= $1::timestamptz",
+      "new": "c.cancelled_at <= $1::timestamptz + interval '3 hours'",
+      "test": "internal/modules/ordering ^TestPaymentCommandSweepClosesOnlyAPaymentThatIsStillOpen$",
+      "why": "剛取消的訂單就補送關閉付款；紅在 \"within the grace period nothing may be requeued\"。"
+    },
+    {
+      "id": "sweep-refunds-a-mismatched-payment",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
+      "old": "sub.onlyWhenRefunded || sub.leftForAPerson ||",
+      "new": "sub.onlyWhenRefunded ||",
+      "test": "internal/modules/ordering/internal/fulfillment ^TestAPaymentThatDoesNotMatchTheOrderIsLeftForAPerson$",
+      "why": "金額幣別不符的付款被自動退款；紅在 \"mismatch: commands = ..., want none\"。"
+    },
+    {
+      "id": "payment-command-sweep-pages-oldest-first",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+      "old": "ORDER BY o.id DESC\nLIMIT $3::int",
+      "new": "ORDER BY o.id ASC\nLIMIT $3::int",
+      "test": "internal/modules/ordering ^TestPaymentCommandSweepWalksEveryPageNewestFirst$",
+      "why": "補送改回由舊到新；紅在 \"pages = ..., want ...\"。"
+    },
+    {
+      "id": "transfer-sweep-pages-oldest-first",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+      "old": "ORDER BY o.id DESC\nLIMIT $3\n",
+      "new": "ORDER BY o.id ASC\nLIMIT $3\n",
+      "test": "internal/modules/ordering ^TestTransferResubmitSweepWalksEveryPageNewestFirst$",
+      "why": "轉帳補送改回由舊到新；紅在 \"pages = ..., want ...\"。"
+    },
+    {
+      "id": "sweep-drops-the-next-page",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/commands.go",
+      "old": "\treturn &last\n",
+      "new": "\treturn nil\n",
+      "test": "internal/modules/ordering/internal/fulfillment ^TestASweepHasANextPageOnlyAfterAFullOne$",
+      "why": "滿頁不接下一頁，之後的訂單掃不到；紅在 \"listed 2: next page = <nil>, want one: true\"。"
+    },
+    {
+      "id": "resubmit-sweep-keeps-the-default-attempts",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/jobs.go",
+      "old": "\tresubmitMaxAttempts         = 3\n",
+      "new": "\tresubmitMaxAttempts         = 25\n",
+      "test": "internal/modules/ordering/internal/fulfillment ^TestResubmitSweepsRunOnePassAtATimeWithFewAttempts$",
+      "why": "一趟失敗的掃描會重試約三週，期間不起新的一趟；紅在 \"want one unfinished pass and 3 attempts\"。"
+    },
+    {
+      "id": "one-at-a-time-blocks-after-completion",
+      "stack": "go",
+      "file": "backend/internal/platform/jobs/unique.go",
+      "old": "\t\tUniqueOpts:  river.UniqueOpts{ByState: UnfinishedStates()},",
+      "new": "\t\tUniqueOpts:  river.UniqueOpts{ByState: append(UnfinishedStates(), rivertype.JobStateCompleted)},",
+      "test": "internal/platform/jobs ^TestOneAtATimeOptions$",
+      "why": "已完成的一趟擋住之後的趟次；紅在 \"states: ...\"。"
+    },
+    {
+      "id": "paged-job-forgets-its-cursor",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/jobs/pages.go",
+      "old": "river.ResumableSetCursor(ctx, *next)",
+      "new": "error(nil)",
+      "test": "internal/platform/jobs ^TestAPagedJobWalksEveryPageInOneRowAndKeepsASecondPassOut$",
+      "why": "每次都從第一頁重來；紅在 \"pass 1: page = 0, want 1\"。"
+    },
+    {
+      "id": "paged-job-stops-at-a-failed-page",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/jobs/pages.go",
+      "old": "\t\tif next == nil {",
+      "new": "\t\tif next == nil || err != nil {",
+      "test": "internal/platform/jobs ^TestAPagedJobWalksEveryPageInOneRowAndKeepsASecondPassOut$",
+      "why": "滿頁中有失敗就重試同一頁，不往下走；紅在 \"pass 1: page = 0, want 1\"。"
+    },
+    {
+      "id": "sweep-skips-a-mismatched-payment-after-cancel",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
+      "old": "!paidAfterCancel && (p.Order.Amount",
+      "new": "(p.Order.Amount",
+      "test": "internal/modules/ordering/internal/fulfillment ^TestAMismatchedPaymentThatArrivedAfterTheCancellationIsRefundedInFull$",
+      "why": "取消後才到帳、金額不符的付款不補送退款；紅在 \"commands = [], want ...\"。"
+    }
+  ]
+}

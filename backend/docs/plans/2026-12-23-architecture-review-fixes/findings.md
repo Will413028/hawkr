@@ -20,5 +20,6 @@
 | F14 | 付款成功但對不上訂單時查無訂單直接略過、金額不符只寫 log | `internal/modules/ordering/internal/lifecycle/lifecycle.go:235-253`；能否到達未證實 | 審 | 修：付款建立不再回頭拉資料，查無訂單的分支消失；金額不符進 `ANOMALY` | 8 |
 | F15 | 沒有全域 DB 逾時；連線池預設 10、worker 12 槽 | `internal/platform/db/db.go:33-48`、`internal/app/app.go:260` | 審 | 修，另加死結重試 | 5 |
 | F16 | `contentmatch`、`preservation` 是有 schema 的業務模組卻放在 `internal/platform`；另：跨模組鎖介面 12 個、`seller.pub_lock_content_takedowns` 是 `pub_*` 裡的鎖；migration 一檔一個 transaction | `internal/platform/contentmatch`、`internal/platform/preservation`、`internal/modules/seller/db/objects.sql:337-346`、`internal/platform/migrate/migrate.go:149-171` | 審 | 修：兩者成為一般模組；鎖依後果分級；migration 延後 | 6、11、12 |
+| F17 | 金流商確定拒絕或查無紀錄的退款成為 `FAILED` 後沒有後續：`ordering` 仍算它已退、補送跳過，後台只能列出，沒有重送或改用其他方式退款的動作 | `internal/modules/payment/internal/charge/refund.go:230-232`、`internal/modules/ordering/db/objects.sql:1-20`、`api/hawkr/admin/payment/v1alpha1/payment.proto:60-66` | 主 | 未決：要新增後台動作與 API，步驟 1 完成後出簡報交 Will | 待排 |
 
 不列為發現（審查結論是有意的取捨或已被保護）：同交易事件、重複扣款與退款的防護、webhook inbox、import 方向、鎖順序、後台權限宣告、cookie 的 CSRF、入口層沒有業務規則。

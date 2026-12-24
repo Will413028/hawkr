@@ -184,8 +184,8 @@
       "id": "late-payment-refund-not-derived",
       "stack": "go-integration",
       "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
-      "old": "late, err := s.latePaymentRefunds(ctx, unpaid)",
-      "new": "late, err := s.latePaymentRefunds(ctx, unpaid[:0])",
+      "old": "latePaymentSubjects(unpaid, payments)...), afterSales...))",
+      "new": "latePaymentSubjects(unpaid[:0], payments)...), afterSales...))",
       "test": "internal/modules/ordering ^TestStep10PaymentArrivingAfterTheBuyerCancelledShowsTheRefund$",
       "why": "取消後到帳的退款不顯示"
     },

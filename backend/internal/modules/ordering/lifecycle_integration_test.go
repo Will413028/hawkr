@@ -68,6 +68,7 @@ func (noopPaymentOwners) OwnerContactEmail(context.Context, int64) (string, bool
 
 type lifecycleFixture struct {
 	media     *media.Fake
+	charge    *payment.ChargeFake
 	workspace *recordingWorkspace
 	t         *testing.T
 	d         *db.DB
@@ -171,6 +172,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Buyers: buyers, Now: clock})
 	coup := coupon.New(coupon.Deps{DB: d, StoreFacts: checkoutCouponStores{sellers}, Spending: NewReader(d, clock), Buyers: checkoutCouponBuyers{buyers}, Events: f.bus, NewID: uuid.NewV7, Now: clock})
 	payOrders := &latePaymentOrders{}
+	chargeFake := payment.NewChargeFake()
 	box := inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: clock, Logger: logger})
 	payments := payment.New(payment.Deps{
 		DB:            d,
@@ -180,7 +182,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		Audit:         audit,
 		Provider:      payment.NewFake(),
 		Owners:        noopPaymentOwners{},
-		Charge:        payment.NewChargeFake(),
+		Charge:        chargeFake,
 		PaymentOrders: payOrders,
 		Now:           clock,
 		Logger:        logger,
@@ -226,6 +228,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	f.cart = crt
 	f.coupon = coup
 	f.payments = payments
+	f.charge = chargeFake
 	f.ordering = ord
 	f.calendar = calendar
 	f.media = med
@@ -833,8 +836,8 @@ func TestStep4ModulePeriodicJobsCount(t *testing.T) {
 	t.Parallel()
 	f := setupLifecycleFixture(t, 2026)
 	jobs := f.ordering.PeriodicJobs()
-	if len(jobs) != 9 {
-		t.Fatalf("len(PeriodicJobs()) = %d, want 9", len(jobs))
+	if len(jobs) != 10 {
+		t.Fatalf("len(PeriodicJobs()) = %d, want 10", len(jobs))
 	}
 }
 

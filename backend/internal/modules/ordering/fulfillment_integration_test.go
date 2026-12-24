@@ -854,7 +854,7 @@ func TestStep5aResubmitSweepRequeuesCompletedUnreleasedTransfersAfterDiscard(t *
 	}
 	tracker.released[released.No] = true
 
-	if err := svc.ResubmitUnreleasedTransfers(ctx); err != nil {
+	if _, err := svc.ResubmitUnreleasedTransfers(ctx, uuid.Nil()); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.jobCount(t, "ordering.submit_transfer"); got != 0 {
@@ -863,7 +863,7 @@ func TestStep5aResubmitSweepRequeuesCompletedUnreleasedTransfersAfterDiscard(t *
 
 	f.setNow(f.now.Add(fulfillment.TransferResubmitGrace + time.Minute))
 	for range 2 {
-		if err := svc.ResubmitUnreleasedTransfers(ctx); err != nil {
+		if _, err := svc.ResubmitUnreleasedTransfers(ctx, uuid.Nil()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -876,7 +876,7 @@ func TestStep5aResubmitSweepRequeuesCompletedUnreleasedTransfersAfterDiscard(t *
 		t.Fatal(err)
 	}
 	f.setNow(f.now.Add(100 * 24 * time.Hour))
-	if err := svc.ResubmitUnreleasedTransfers(ctx); err != nil {
+	if _, err := svc.ResubmitUnreleasedTransfers(ctx, uuid.Nil()); err != nil {
 		t.Fatal(err)
 	}
 	args = f.jobArgsByKind(t, "ordering.submit_transfer")

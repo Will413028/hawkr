@@ -5,7 +5,7 @@
 - 依賴表描述的是執行期實際的呼叫方向，例外只有 3 條具名、唯讀或策略注入的反向 port，清單只能變短。
 - `seller` 只留店家身分、KYC、封鎖名單與店家層的限制狀態；治理案件、處分與檢舉在頂層的信任與安全模組；下架狀態在各內容擁有者。
 - 公開的鎖方法只剩對帳號、買家、店家的狀態檢查，而且只被金錢與法律流程呼叫；`pub_*` 裡沒有會上鎖的函式。
-- 必須完成的金流指令（退款、關閉付款）不會因 job 遺失而停住：由已提交的列推到終態，被拒絕的進人工處理（機制見 D6）。
+- 必須完成的金流指令（退款、關閉付款）不會因 job 遺失而停住：由已提交的列推到終態（機制見 D6）。
 - 單體有映像與部署設定，觀測資料以 OTLP 送出，被丟棄的 job 有告警。
 
 驗收見步驟 17。
@@ -76,12 +76,12 @@
     - 先讀來源並列出：五種退款來源各自的入列點、`RequestKey`、已提交的業務列上哪些欄位足以推導「該退多少」（對照在 `fulfillment/refunds.go`）；關閉付款的觸發點與 payment 那邊的終態。
     - （改）`ordering`：新增定期的完成程序，從已提交的業務列推導「該送而 payment 沒有對應退款列」的退款，重新入列同一個 job（同一個 `RequestKey`；job 的唯一鍵擋住重複）；做法與 `ResubmitTransfers` 相同，寬限時間取同一個值。關閉付款同樣由完成程序補送：已取消而 payment 那邊仍是未結束狀態的付款。
     - （改）「付款尚未入帳」是等待：job 回可辨識的結果，不消耗重試次數的意義由完成程序承接。
-    - （改）payment 明確拒絕（超過可退上限、不可退的付款）不是等待：`payment` 的 `CreateRefund` 把這次拒絕落成一筆 `FAILED` 的退款列並帶原因，結果仍然只向 payment 讀（維持 `docs/adr/2026-12-16-ordering-aftersales-mainline-rules.md` 修訂的「ordering 不存 payment 狀態副本」）；完成程序看到已有退款列就不再補送；後台既有的退款清單顯示它。開工時先確認 `FAILED` 列不佔可退上限（`RefundTotals` 的 `NonFailed`）也不擋同一把 `RequestKey` 之外的新退款。
+    - payment 在送到金流商之前擋下的退款（超過可退上限、不可退的付款）不落列，`CreateRefund` 照現況回錯誤：job 重試，耗盡時寫 `jobs.job_discarded`，完成程序再入列，原因排除後自動完成（Will 2026-12-24，依據 `backend/docs/plans/2026-12-23-architecture-review-fixes/refused-refund-brief.md`）。
     - （改）`backend/docs/modules/ordering/aftersales.md`、`ordering/errors-limits.md`、`payment.md`。
   - 消費端：`rg -n "KindSubmitRefund|KindClosePayment|SubmitRefundArgs|ClosePaymentArgs|RefundsByRequestKeys|CloseOrderPayment" backend/internal mutation backend/docs`；買家看到的退款狀態在 `fulfillment/refunds.go` 的 `refundStates`。
   - 不能動：`RequestKey` 的組成；退款上限在列鎖下檢查；payment 的 `CreateRefund` 不在交易內被呼叫；鎖順序。
-  - 驗收：先寫在現況會失敗的 integration 測試，五種來源各一案加關閉付款一案：照 `fulfillment_integration_test.go:817-879` 的做法刪掉 `river.river_job` 的列模擬 job 遺失，直接呼叫完成程序，再跑 job，斷言退款送出、買家看到已退款（關閉付款：payment 的付款進入已結束狀態）。另兩案：payment 已有成功的退款列時完成程序不再入列；payment 明確拒絕後有一筆 `FAILED` 的退款列、買家看到退款失敗、完成程序不再入列。mutation 清單 `mutation/arch-fixes-step1.json`：拿掉完成程序的入列 → 第一組失敗；把候選條件改成也撈已有退款列的 → 「不再入列」失敗；拿掉拒絕時落 `FAILED` 列 → 最後一案失敗。integration 與 mutation 待 CI。
-  - 停止條件：某種退款來源在已提交的列上推導不出金額；或拒絕落成 `FAILED` 列會改變 `api/` 對外的退款狀態語意。
+  - 驗收：先寫在現況會失敗的 integration 測試，五種來源各一案加關閉付款一案：照 `fulfillment_integration_test.go:817-879` 的做法刪掉 `river.river_job` 的列模擬 job 遺失，直接呼叫完成程序，再跑 job，斷言退款送出、買家看到已退款（關閉付款：payment 的付款進入已結束狀態）。另兩案：payment 已有成功的退款列時完成程序不再入列；payment 擋下時 job 回錯誤、不落列、買家看到處理中，額度空出來後由完成程序補送並完成。mutation 清單 `mutation/arch-fixes-step1.json`：拿掉完成程序的入列 → 第一組失敗；把候選條件改成也撈已有退款列的 → 「不再入列」失敗。integration 與 mutation 待 CI。
+  - 停止條件：某種退款來源在已提交的列上推導不出金額。
 - [x] **2. 平台統一處理被丟棄的 job**（被擋於：無）
   - 範圍：（改）`internal/platform/jobs/jobs.go`：River client 設 `ErrorHandler`，`HandleError` 與 `HandlePanic` 在 `Attempt >= MaxAttempts` 時寫一筆固定事件名的 error log（job kind、id、次數、錯誤）。（刪）`ordering` 的 `RunJob` 與它的 12 個呼叫點、`TestWorkerRunJobLogsDiscardedOnlyOnFinalAttempt`、`mutation/b8-4.json` 對應的 mutant。payment、seller、notification、social 那 9 處「最後一次嘗試」是業務上的終態處理，不動。（改）`backend/docs/modules/ordering.md` §6.4、`ordering/errors-limits.md`、`ordering/aftersales.md`。以修訂段改寫 `docs/adr/2026-12-16-ordering-aftersales-mainline-rules.md` 的 N11（固定事件名從 ordering 專屬改成平台共用）；不新增列出丟棄 job 的後台或子命令（N7 維持），告警在步驟 3 接。
   - 消費端：`rg -n "RunJob\(|job_discarded" backend mutation docs`
@@ -93,7 +93,7 @@
   - 不能動：本機 compose 的 otel-collector 與特性測試 workflow 的啟動方式。
   - 驗收：unit 測試以記憶體 exporter 斷言一個請求產生 span 與指標、佇列三個指標各有值（丟棄數另驗 rescuer 丟棄的 job 也算進去）；告警規則檔由一個測試檢查它引用的指標名都存在於程式註冊的清單；沒設端點且沒有 dev 開關時啟動失敗（依賴步驟 4 的開關，這一條在步驟 4 完成後補）。
   - 需要人做的事：同意套件清單（開工時列出名稱、版本、發佈日期）；建立 Grafana Cloud 帳號並把 OTLP 端點與金鑰放進本機 secret。
-- [ ] **4. dev 模式要明確開關**（被擋於：無）
+- [x] **4. dev 模式要明確開關**（被擋於：無）
   - 範圍：（改）`internal/app/identity.go`：新增明確的 dev 開關（環境變數），取代 `requireDevEnvironment` 現在的判斷（有 dev 金鑰且沒設 Cloudflare Access）與它的 5 個呼叫點（`identity.go:131`、`payment.go:31`、`notification.go:39,59,104`）。沒開 dev 卻給了 dev 金鑰，啟動失敗；沒開 dev 時 `ORIGIN_AUTH_SECRET` 必填。`CLIENT_IP_HEADER` 必填的值取決於反向代理，留到步驟 15。（改）`backend/Makefile`、`backend/scripts/characterize.sh`、`backend/.env.template`、`backend/AGENTS.md`、`backend/docs/modules/identity.md`、`admin/README.md`、用到 `DEV_AUTH_KEY_FILE` 的測試檔。
   - 消費端：`rg -n "DEV_AUTH_KEY_FILE|requireDevEnvironment|ORIGIN_AUTH_SECRET" --hidden -g '!node_modules' .`
   - 不能動：dev token 的格式與 `make dev-token` 的用法。
@@ -174,7 +174,7 @@
 - **D2 Postgres 放哪**（已決 2026-12-23，Will）：自架在 `oci-a1`。附帶義務：每日異地備份與一次還原演練（步驟 15）。
 - **D3 死結與序列化失敗**（已決 2026-12-23，Will）：最外層交易自動重試（步驟 5）。前提是交易閉包沒有資料庫以外的副作用，由步驟 5 的盤點與 arch 測試守住。
 - **D6 退款與關閉付款由誰保存指令**（已決 2026-12-23，Will：選項 A。原先同意的是選項 B，審查發現它和鎖順序衝突後重新拍板）
-  - A：`ordering` 已提交的業務列就是指令，`ordering` 的完成程序把「該送而 payment 沒有退款列」的補送到完成，payment 明確拒絕的落成 `FAILED` 的退款列。和撥款同一個模式；不動鎖順序；維持 2026-12-16 的決定（job 列當 outbox、不建請求表、ordering 不存 payment 狀態副本），補上它缺的那一塊：job 遺失後的補送。Stripe 工程師 Brandur 描述的 completer 是這個形狀（<https://brandur.org/idempotency-keys>）。失效條件：某種退款來源在已提交的列上推導不出金額。（採用）
+  - A：`ordering` 已提交的業務列就是指令，`ordering` 的完成程序把「該送而 payment 沒有退款列」的補送到完成；payment 在送到金流商之前擋下的不落列、回錯誤，由補送重試到原因排除（Will 2026-12-24 改，原本是落成 `FAILED` 的退款列；依據 `backend/docs/plans/2026-12-23-architecture-review-fixes/refused-refund-brief.md`）。和撥款同一個模式；不動鎖順序；維持 2026-12-16 的決定（job 列當 outbox、不建請求表、ordering 不存 payment 狀態副本），補上它缺的那一塊：job 遺失後的補送。Stripe 工程師 Brandur 描述的 completer 是這個形狀（<https://brandur.org/idempotency-keys>）。失效條件：某種退款來源在已提交的列上推導不出金額。（採用）
   - B：在 `ordering` 的業務交易裡建立 payment 的退款列。指令從一開始就在 payment。失效條件（已成立）：payment 在鎖順序排在 ordering 之前，五個入口都要改成先鎖 payment 的列再鎖自己的列，還要新增一個跨模組的鎖方法，正是 D1 要減少的東西；`CreateRefund` 現在明文拒絕在交易內被呼叫。
   - C：`ordering` 新增一張退款請求表（明確的指令列），完成程序讀它。比 A 多一張表與一份要和業務列保持一致的狀態；A 推導不出金額時才需要。
 - **D4 模組地圖的細節**（未決；擋住步驟 9、10、11、12；需要的事實：步驟 6）：新模組的名稱與層級、關店流程併入 `accountdeletion` 成為「退場」流程模組還是另立、service 所屬的 proto package 要不要跟著搬。步驟 6 完成時附建議一次交出。
@@ -188,10 +188,10 @@
 
 | 步驟 | 狀態 | 已跑的驗收 | 未跑的驗收與原因 | commit |
 |---|---|---|---|---|
-| 1 退款與關閉付款不因 job 遺失而停住 | 未開始 | | | |
+| 1 退款與關閉付款不因 job 遺失而停住 | 程式完成待驗收 | 本機：單元測試、lint（含 integration tag）、vet、integration 編譯、mutation 清單 `--validate` | integration 與 mutation 待 CI | |
 | 2 平台處理被丟棄的 job | 完成 | 單元測試、lint、vet；`/code-review` 0 個發現；CI（`0bfb4d777`）的 backend monolith 含 integration 與 mutation 通過，兩個新 mutant 皆 KILLED | 無 | `454b52f11` |
 | 3 觀測以 OTLP 送出 | 未開始 | | | |
-| 4 dev 模式開關 | 程式完成待驗收 | 本機：單元測試、lint（含 integration tag）0 issues、vet、integration 編譯、mutation 清單 `--validate`；`/code-review` 0 個發現 | integration、mutation 與特性測試待 CI | |
+| 4 dev 模式開關 | 完成 | 單元測試、lint、vet；`/code-review` 0 個發現；CI（`f3801f43d`）的 backend monolith（含 integration）、backend characterization、mutation 通過，三個新 mutant 皆 KILLED | 無 | `f3801f43d` |
 | 5 DB 逾時、連線池、死結重試 | 未開始 | | | |
 | 6 spike：目標模組地圖 | 未開始 | | | |
 | 7 依賴表等於執行期呼叫方向 | 未開始 | | | |

@@ -211,10 +211,33 @@ LIMIT @batch_size;
 SELECT o.id, o.order_no
 FROM ordering.order_refunds o
 WHERE o.status = 'COMPLETED' AND o.payable_amount > 0
-  AND o.completed_at <= @completed_until AND o.id > @after_id
+  AND o.completed_at <= @completed_until AND o.id < @before_id
   AND NOT o.fully_refunded
-ORDER BY o.id ASC
+ORDER BY o.id DESC
 LIMIT @batch_size;
+
+-- name: ListPaymentCommandCandidates :many
+SELECT o.id, o.order_no, o.status, o.currency, o.payable_amount, o.paid_at, o.cancelled_at
+FROM ordering.orders o
+WHERE o.id IN (
+    (SELECT c.id FROM ordering.orders c
+     WHERE c.status = 'CANCELLED' AND c.payable_amount > 0 AND c.cancelled_at <= sqlc.arg(committed_until)::timestamptz AND c.id < sqlc.arg(before_id)::uuid
+     ORDER BY c.id DESC LIMIT sqlc.arg(batch_size)::int)
+    UNION
+    (SELECT r.order_id FROM ordering.return_requests r
+     WHERE r.status = 'RECEIVED' AND r.refund_amount > 0 AND r.received_at <= sqlc.arg(committed_until)::timestamptz AND r.order_id < sqlc.arg(before_id)::uuid
+     ORDER BY r.order_id DESC LIMIT sqlc.arg(batch_size)::int)
+    UNION
+    (SELECT n.order_id FROM ordering.not_received_reports n
+     WHERE n.status = 'APPROVED' AND n.refund_amount > 0 AND n.closed_at <= sqlc.arg(committed_until)::timestamptz AND n.order_id < sqlc.arg(before_id)::uuid
+     ORDER BY n.order_id DESC LIMIT sqlc.arg(batch_size)::int)
+    UNION
+    (SELECT DISTINCT s.order_id FROM ordering.seller_refunds s
+     WHERE s.created_at <= sqlc.arg(committed_until)::timestamptz AND s.order_id < sqlc.arg(before_id)::uuid
+     ORDER BY s.order_id DESC LIMIT sqlc.arg(batch_size)::int)
+)
+ORDER BY o.id DESC
+LIMIT sqlc.arg(batch_size)::int;
 
 -- name: HasOpenAfterSale :one
 SELECT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = @order_id AND r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK'))

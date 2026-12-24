@@ -83,6 +83,7 @@ CREATE INDEX orders_status_payment_due ON ordering.orders (payment_due_at) WHERE
 CREATE INDEX orders_status_handling_due ON ordering.orders (handling_due_at) WHERE status = 'PAID' AND handling_due_at IS NOT NULL;
 CREATE INDEX orders_status_completed_at ON ordering.orders (completed_at) WHERE status = 'COMPLETED' AND completed_at IS NOT NULL;
 CREATE INDEX orders_status_completion_due ON ordering.orders (completion_due_at) WHERE status = 'SHIPPED' AND completion_due_at IS NOT NULL;
+CREATE INDEX orders_cancelled ON ordering.orders (id) WHERE status = 'CANCELLED';
 
 CREATE TABLE ordering.order_shipping_profiles (
     id                    UUID    PRIMARY KEY,
@@ -206,6 +207,7 @@ CREATE INDEX return_requests_order ON ordering.return_requests (order_id, reques
 CREATE INDEX return_requests_respond_due ON ordering.return_requests (respond_due_at) WHERE status = 'REQUESTED';
 CREATE INDEX return_requests_ship_back_due ON ordering.return_requests (ship_back_due_at) WHERE status = 'APPROVED';
 CREATE INDEX return_requests_confirm_due ON ordering.return_requests (confirm_due_at) WHERE status = 'SHIPPED_BACK';
+CREATE INDEX return_requests_received ON ordering.return_requests (order_id) WHERE status = 'RECEIVED';
 
 CREATE TABLE ordering.not_received_reports (
     id             UUID        PRIMARY KEY,
@@ -232,6 +234,7 @@ CREATE TABLE ordering.not_received_reports (
 CREATE UNIQUE INDEX not_received_reports_open_order ON ordering.not_received_reports (order_id) WHERE status IN ('REPORTED');
 CREATE INDEX not_received_reports_order ON ordering.not_received_reports (order_id, reported_at DESC, id DESC);
 CREATE INDEX not_received_reports_respond_due ON ordering.not_received_reports (respond_due_at) WHERE status = 'REPORTED';
+CREATE INDEX not_received_reports_approved ON ordering.not_received_reports (order_id) WHERE status = 'APPROVED';
 
 CREATE TABLE ordering.seller_refunds (
     id         UUID        PRIMARY KEY,
