@@ -9,13 +9,13 @@
 - 一位買家在一次結帳可有多筆訂單，一店一單；付款以訂單號群組送 payment（`CreatePayment(ctx, buyerID, orderNos)`，`backend/internal/modules/payment/payment.go:388`）。
 - 讀寫由 Connect 服務與模組公開方法（§8）兩條路徑；handler 在 `internal/httpapi/ordering`，只做身分、ID 解析與畫面組裝，規則都在模組。
 - 事件：發布與訂閱見 §7。背景 job（River）：付款逾時取消、逾期未出貨取消、自動完成、賣家逾期未回應依退貨原因免寄回退款或視為同意、買家逾期未寄回視為撤回、退款、轉帳與關閉付款的送出（`ordering.submit_refund`、`ordering.submit_transfer`、`ordering.close_payment`，§6.4）、營運日曆涵蓋檢查（§5）。
-- 依賴（`internal/arch/modules.go:18` 的 ordering 一列，要移除 `invoice`，並把 `aftersales`、`finance` 兩列在 B8a 刪掉）：cart、coupon、catalog、payment、buyer、seller、identity、media。
+- 依賴（`internal/arch/modules.go` 的 ordering 一列）：cart、coupon、catalog、payment、buyer、seller、identity、media。
 
 ## 2. 資料與識別
 
 - 所有列的主鍵是 UUIDv7，由應用程式產生，欄位不設 DEFAULT（ADR 2026-09-25 row-identity-by-data-kind）。訂單另有使用者可見的 `order_no`：獨立的 UNIQUE 隨機碼（格式為 `O`＋12 碼 Crockford Base32，`crypto/rand` 60-bit 熵，總長 13 <= 64，符合 `review.reviews.order_no` 上限），在 `ConfirmCheckout` 單一 transaction 內以 `db.InSavepoint` 包住 `INSERT orders` 做碰撞重試（守 `backend/AGENTS.md` 單體規則 3，ordering-b8 D2）；不用 TSID 取模（盤點 defects：舊訂單編號與售後案件編號的取模撞號）。子實體（取消、退貨、未收到、退款請求）只用 UUID，不另產使用者可見編號。
 - 金額存該幣別最小單位的整數（對外契約用 `google.type.Money` 並經 `internal/platform/money` 轉換，ADR `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md` S6）；狀態、角色與原因欄位用 `TEXT` 加 `CHECK`（所有儲存代碼一律採 `UPPER_SNAKE_CASE`，符合 `arch/storedcodes_test.go` `TestStoredCodesInChecksAreUpperSnake`）；時間用 `timestamptz`。
-- 草擬 schema（步驟 3a 的 Atlas 定稿，以此為輸入）：
+- 資料表摘要（完整定義在 `backend/internal/modules/ordering/db/schema.sql`）：
 
 | 表 | 欄位（摘要） | 約束與說明 |
 |---|---|---|

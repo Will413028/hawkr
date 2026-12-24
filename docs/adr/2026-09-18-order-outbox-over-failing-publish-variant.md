@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted |
+| 狀態 | superseded by `2026-12-06-go-modular-monolith-consolidated.md`（D4：跨模組通知用同 transaction 事件與 River job；order-service 與它的 outbox 已刪除） |
 | 領域 | fulfillment |
 | 日期 | 2026-09-18 |
 | 影響範圍 | order-service 的全部 domain 事件發布路徑 |

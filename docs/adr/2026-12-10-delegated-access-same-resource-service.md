@@ -62,4 +62,4 @@ B。先做 catalog（B4-6b2 之前插入的契約步驟）：
 
 ## 修訂：seller 收斂的觸發（2026-12-17）
 
-B8 步驟 2b5a1 讓代行商品編輯器讀店家幣別，觸發 seller 的收斂：`SellerAppService` 接受代行 session，`GetMyStore` 歸 `CapabilityStorefrontRead`，其餘方法宣告為代行不可用（Will 2026-12-17，簡報 `backend/docs/plans/2026-12-16-b8-ordering/delegated-store-currency-brief.md`）。店主能力表與代行宣告表是否合併另議。
+B8 步驟 2b5a1 讓代行商品編輯器讀店家幣別，觸發 seller 的收斂：`SellerAppService` 接受代行 session，`GetMyStore` 歸 `CapabilityStorefrontRead`，其餘方法宣告為代行不可用（Will 2026-12-17，簡報 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering/delegated-store-currency-brief.md`）。店主能力表與代行宣告表是否合併另議。

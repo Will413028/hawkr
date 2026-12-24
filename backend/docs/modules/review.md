@@ -18,7 +18,7 @@
 
 每個 reason 只有一個原因，句子在 `httpapi/rpc/internal/text`（`docs/adr/2026-12-12-error-sentence-belongs-to-reason.md`）：
 
-- 訂單不是已完成，或已全額退款（含「未收到」同意；事實由 `OrderForReview` 帶出）：`ORDER_NOT_REVIEWABLE`。
+- 訂單不是已完成，或已全額退款（含「未收到」同意；事實由 `OrderForReview` 帶出）：`ORDER_NOT_REVIEWABLE`。這個限制只看送出當下：評價送出後訂單才全額退款的，評價照常顯示並計入評分（買家確實買過；不計分等於讓賣家用退款消掉負評）。
 - 超過評價期限：`REVIEW_WINDOW_EXPIRED`。
 - 訂單項目沒有商品（沒有商品 ID）：`REVIEW_ITEM_HAS_NO_PRODUCT`，不併入 `ORDER_NOT_REVIEWABLE`（訂單已完成時「完成後才能評價」會誤導）。
 - 同一個訂單項目已有評價：`REVIEW_ALREADY_EXISTS`。

@@ -44,7 +44,7 @@
 
 ## 後續
 
-- 實作在計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 11a 與 11h。
+- 實作在計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 11a 與 11h。
 - 失敗的退款目前沒有結案動作，這些訂單的個資會留到該動作完成；決定簡報在 `backend/docs/plans/2026-12-23-architecture-review-fixes/failed-refund-brief.md`。
 
 ## 撤銷條件

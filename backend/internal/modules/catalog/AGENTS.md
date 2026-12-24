@@ -42,7 +42,7 @@ schema `catalog`，表與欄位以 `db/schema.sql` 為準。讀取模型：無�
 ## 不負責
 
 - 運費與配送方式（D10）、運費設定與報價：seller（B3）。
-- 結帳的扣庫存呼叫與訂單快照保存：ordering（B8）；catalog 只提供 `DeductStock`／`RestoreStock` 與結帳商品快照。
+- 結帳的扣庫存呼叫與訂單快照保存：`ordering`；catalog 只提供 `DeductStock`／`RestoreStock` 與結帳商品快照。
 - 評分與則數：review，經 `SetRating` 寫絕對值（B4-4e）；收藏：buyer。
 - 商品限制措施的事實：seller（B4-5）。
 - 媒體檔案的儲存與刪除：media；catalog 只存引用。

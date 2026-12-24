@@ -30,7 +30,7 @@ review-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | `GetOrderForReview` 任何錯誤都是 `ErrOrderNotFound`（RD9）；訂單圖用組好的 CDN URL 剝殼還原 | 暫時性故障與不存在要分流；Java 已直接回 object key | 不成立：Java 一律回 `image_object_key`（URL 是同一個 key 組的） | NotFound 與 Unavailable 分流；用權威欄位，不反解 URL | 改：只有 `ordering.ErrOrderNotFound` 是 `ErrOrderNotFound`，其餘錯誤 review 轉 Unavailable；不存訂單商品圖，顯示時讀 catalog 目前商品圖（D35） |
 | 單筆讀取不過濾隱藏（RD10） | 單筆與列表的可見性一致 | 不成立 | 一個述詞給所有公開讀取 | 改：`public.sql` 每支查詢帶同一段述詞（`testdata/public_predicate.sql`），`TestEveryPublicQueryCarriesThePublicPredicate` 守門；不可讀與不存在同為 NotFound |
 | 統計重算＋事件的競態（RD8） | 全量覆寫的消費者要收斂到最後狀態 | 不成立（B4-4e）：評分是 review 擁有的衍生統計，改由 worker 非同步重算；worker 先鎖 catalog 商品列再無鎖讀統計，並行的重算被商品列行鎖序列化，登記的序號比對讓處理中到的請求不遺失，競態消失 | 非同步投影（transactional outbox，前例 catalog 補貨佇列）：review 的 transaction 只登記待重算，不碰 catalog（`platform/lockorder`：catalog 排在 review 之前，鎖了 review 列之後不能再等 catalog 的列） | 已改（D3、D26、B4-4e）：`Submit`、`Hide`、`Restore` 與 `purge` 在同 transaction 寫 `review.rating_recompute_queue`（每商品一列、`seq`）；`internal/rating` 的週期 worker 經 `platform/workqueue`（B4-7b：認領、租約、River 式嘗試次數（處理前先累計、單項逾時算失敗、關機還原並立刻到期，見 catalog CARRYOVER 的 workqueue 列）、退避、`failed_at`、同 transaction 完成、期限前停手由共用套件擁有，SQL 與重算留在本模組）重算並 `Catalog.SetRating`，每小時全量對帳（worker 流程與守門見 `internal/rating` 的 package 說明、`TestRequestArrivingWhileProcessingIsNotLost`、`TestShutdownDuringProjectionReleasesTheRowWithItsAttemptsRestored`、`TestProductCacheIsBustedAfterSetRating`、`TestReconcileFixesDriftFromDeactivatedBuyer`）；刪除 `ReviewAggregateChanged` 與 `reviewrelay` 的 `review.hidden` 轉送 |
-| 退款後評價仍計分（RD5） | 退款後的評價要排除 | 成立 | 排除全額退款的評價 | 接受（A6-D7 (a)，Will 2026-11-19）：只放行訂單狀態 `COMPLETED`，先評後退的延後到 ordering 搬遷 |
+| 退款後評價仍計分（RD5） | 退款後的評價要排除 | 不成立：評價反映的是實際購買經驗 | 保留已送出的評價 | 沿用（D77，Will 2026-12-24）：只擋送出當下（訂單 `COMPLETED` 且未全額退款）；送出後才全額退款的評價照常顯示與計分，買家確實買過，不計分等於讓賣家用退款消掉負評 |
 | 評價的價格幣別（`reviews.currency`）取訂單店家的目前幣別（`internal/write/write.go` 的 `CreateReview`），價格本身來自訂單項目 | 評價顯示當時購買的價格，價格要有幣別 | 成立：`stores.currency` 只在建店時寫入，沒有改幣別的操作，店家目前幣別與訂單成立時相同；訂單項目尚未帶幣別（ordering 未搬進單體） | 金額帶自己的幣別，由訂單項目提供 | 沿用（過渡）；新增改店家幣別的操作，或幣別表 accepted 加入第二個幣別時重新評估：改由 ordering 的訂單項目帶幣別，review 不讀店家目前幣別 |
 
 ## 傳輸層的沿用盤點
@@ -57,7 +57,7 @@ review-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 - 分頁是 keyset，沒有總數；店家評價有各星等的分佈（`StoreStats.Distribution`）。
 - 快取失效在寫入同 transaction 排 job。
 
-`legacy/reviewrelay` 的 `typedWorker`、`baseEvent` 與其他舊 relay 的同名機制刻意重複（relay 是暫時的，隨 A8、catalog、ordering 搬遷刪除，見計畫「延後」），不抽共用。
+`legacy/reviewrelay` 的 `typedWorker`、`baseEvent` 與其他舊 relay 的同名機制刻意重複（relay 已隨 A8、catalog、ordering 搬遷刪除）。
 
 ## A6-3c 停用身分改由擁有者守門的沿用盤點
 

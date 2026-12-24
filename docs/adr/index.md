@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 165 份 ADR：現行有效 138 份、已取代 27 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 166 份 ADR：現行有效 138 份、已取代 28 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -144,7 +144,6 @@
 | 2026-12-16 | [ordering 售後主線細則：退款與轉帳經請求列非同步送出、退貨可再申請、賣家逾期視為收到](2026-12-16-ordering-aftersales-mainline-rules.md) | accepted（Will，2026-12-16）；N1 不設次數、N8、N9 的期限 superseded by… |
 | 2026-12-08 | [B3 fulfillment 的執行決定：出貨歸訂單、運費設定歸 seller、舊物流整段刪除不留轉接](2026-12-08-fulfillment-b3-execution-decisions.md) |  |
 | 2026-11-15 | [出貨以賣家自寄為主線，物流商只留 port 與模擬 adapter](2026-11-15-fulfillment-seller-managed-shipping.md) |  |
-| 2026-09-18 | [order-service 的事件可靠性走「同 tx outbox」，不補「會傳遞失敗的 publish 變體」](2026-09-18-order-outbox-over-failing-publish-variant.md) |  |
 
 ## 社群、審核、內容與版本門檻（`social-content`）
 
@@ -188,6 +187,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-24 | [公開頁面只寫實際行為、品牌定位用一般電商、賣家身分可瀏覽公開頁](2026-12-24-website-public-content-and-role-switch.md) |  |
 | 2026-12-24 | [iOS 的顏色跟 Web 的語意角色，由跨平台契約生成 Swift，並提供高對比版本](2026-12-24-ios-design-tokens-generated-from-web-contract.md) |  |
 | 2026-12-23 | [iOS App 第一階段的畫面對齊業界基準：放寬「不改後端」，補篩選資訊、店家頁與評價](2026-12-23-ios-phase-one-screens-against-industry-baseline.md) | accepted（Will，2026-12-23）；P1 中選項件數放在列表回應的部分由… |
 | 2026-12-23 | [iOS 圖片載入用 Nuke 並包在 RemoteImage 內；image gateway 的轉檔失敗回應只短暫快取](2026-12-23-ios-image-loading-with-nuke.md) |  |
@@ -223,7 +223,8 @@
 | 2026-09-18 | [運費費率快取不做 warm-up、不做排程刷新](2026-09-18-shipping-fee-cache-no-warmup-no-scheduler.md) | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（出貨改賣家自寄，物流商與其帳務、Uber 程式已於 B3 退場；本檔… |
 | 2026-09-18 | [賣家能力權限層（Seller Capability Authorization）的設計裁決](2026-09-18-seller-capability-authorization.md) | superseded by `2026-12-08-seller-capability-authorization-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷史） |
 | 2026-09-18 | [`payload_hash` 的 preimage 要涵蓋賣家實際看到的內容](2026-09-18-rfq-snapshot-hash-preimage.md) | superseded by `2026-11-23-seller-facing-hash-supersedes-snapshot-hash.md`（原則「原像涵蓋賣家實際看到的內容」保留；載體由確認快… |
-| 2026-09-18 | [買家接受與建單的原子性：Outbox ＋ 冪等建單命令](2026-09-18-rfq-acceptance-order-atomicity.md) | superseded by `2026-09-24-go-modular-monolith.md`（D4：接受與建單同一個 transaction）。遷移計畫 B8 落地前，現行程式仍依本檔運作 |
+| 2026-09-18 | [買家接受與建單的原子性：Outbox ＋ 冪等建單命令](2026-09-18-rfq-acceptance-order-atomicity.md) | superseded by `2026-09-24-go-modular-monolith.md`（D4：接受與建單同一個 transaction） |
+| 2026-09-18 | [order-service 的事件可靠性走「同 tx outbox」，不補「會傳遞失敗的 publish 變體」](2026-09-18-order-outbox-over-failing-publish-variant.md) | superseded by `2026-12-06-go-modular-monolith-consolidated.md`（D4：跨模組通知用同 transaction 事件與 River job；… |
 | 2026-09-18 | [社群計數器走非同步 MQ delta，並保留一支收斂 reconciler](2026-09-18-mq-social-counter-async-delta.md) | superseded by 2026-10-23-social-counts-in-stats-tables.md（social 搬進單體，計數改存 stats 表、trigger 同 transac… |
 | 2026-09-18 | [電子發票服務（invoice-service）架構決策](2026-09-18-invoice-service-architecture.md) | superseded by `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`（Will 2026-12-16… |
 | 2026-09-18 | [結帳：免運判定基準與運費服務降級策略](2026-09-18-checkout-free-shipping-and-degradation.md) | superseded by `2026-11-15-fulfillment-seller-managed-shipping.md`（出貨改賣家自寄，物流商與其帳務、Uber 程式已於 B3 退場；本檔… |

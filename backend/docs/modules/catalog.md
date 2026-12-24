@@ -32,7 +32,7 @@
 - 賣家調整（`AdjustStock(ctx, storeID, skuID, delta, actor)`）：賣家改自己店家某個既有 SKU 的庫存，`storeID` 由呼叫端推導。用有號變動量而不是絕對值，因為 `stock_movements` 存的是有號 delta（`delta <> 0` 的只增不改帳本）。先插入 `kind = 'ADJUST'` 的 `stock_operations`，再 `UPDATE … FROM products WHERE store_id = n AND 結果 BETWEEN 0 AND 2147483647`，寫一筆 movement。SKU 不存在、不屬於該店家或已刪除（含商品已刪除）回 `ErrSkuNotFound`；結果小於 0 回 `*InsufficientStockError`；結果超過 int32 上限回 `ErrInvalidStockInput`；失敗整筆回滾（含操作列）。模組層沒有冪等鍵：同一個呼叫再做一次就是再調整一次，重送由 API 層的冪等紀錄擋下（第 10 節）。
 - 輸入：key 1–200 字元、頭尾無空白；品項 1–100 個、數量為正、同一個 SKU 不重複；違反回 `ErrInvalidStockInput`。
 - transaction：全部寫入在呼叫方的 transaction 內，沒有時自己開一個；呼叫方 transaction 內失敗時必須整個回滾。
-- 扣減時點是「下單即扣、逾時未付歸還」（D2）；歸還的觸發在 B8。
+- 扣減時點是「下單即扣、逾時未付歸還」（D2）；歸還由 `ordering` 在取消的 transaction 內觸發。
 
 - 賣家設定（`SetStock(ctx, storeID, skuID, quantity, expected, actor)`）：把自己店家某個 SKU 的庫存設成絕對值，比對與寫入是同一句條件式 `UPDATE … WHERE stock_qty = expected`；現值不等於 `expected` 回 `*StockMismatchError`（帶現值），整次不生效、不留操作列。成功記一列 `SET` 操作與差額 movement（差額為 0 時只有操作列）。`quantity`、`expected` 在 0 到 int32 上限。重送：同鍵且（SKU、quantity、expected）相同回成功、不再比對現值（第一次已生效）。
 - `ADJUST`、`SET` 沒有模組層的冪等：沒有鍵也沒有請求雜湊，防重送只有 API 層的單一冪等層（第 10 節）。庫存調整與設定不改商品的 etag。

@@ -43,6 +43,7 @@
 - 每個買家的地址數以 `model.MaxAddresses`（20）為上限：新增時在買家列鎖內計數，超過回 FailedPrecondition（要先刪掉一筆，〈API 設計規範（Connect）〉§八）。地址清單的預設頁大小等於上限，一頁就是完整清單。
 - 收貨地址（`Address.postal_address`）是國際地址結構 `hawkr.common.v1alpha1.PostalAddress`：`region_code`（ISO 3166-1 alpha-2 大寫，必填，必須是 `postaladdr.EnabledRegions()`，現在只有 `TW`）、`postal_code`、`administrative_area`、`locality`、`address_lines`（1 到 2 行，每行 1 到 255 字，至少 1 行）（ADR `2026-12-16-international-postal-address-model`）。寫入前由 `platform/postaladdr` 的 `Normalize(…, ForShipping(), "address.postal_address")` 驗證並正規化，違規回 `invalid_argument`，欄位路徑是 `address.postal_address.<欄位>`（行是 `address_lines[i]`）。`ListAddresses` 的 `enabled_region_codes` 是新地址的可選國家（`postaladdr.EnabledRegions()`），每頁都帶，client 不另寫清單；既有地址的國家不在清單內時 client 保留原值。
 - `TW`：`administrative_area` 是 twaddr 的縣市 5 碼、`locality` 是鄉鎮市區 8 碼（前 5 碼須等於 `administrative_area`），兩者必填；請求的 `postal_code` 忽略，由伺服器依 `locality` 推導 3 碼並回傳。其他國家（開放後）：`postal_code` 最多 16 字、`administrative_area` 與 `locality` 最多 100 字，文字，選填。
+- website 的地址表單依所選國家切換欄位。
 - `update_mask` 列 `postal_address` 時整個換成請求的地址（不能只改其中一欄）；不論是新增或修改，缺 `postal_address` 回 `invalid_argument`。
 - 儲存在 `shipping_addresses` 的 `region_code`、`postal_code`、`administrative_area`、`locality`、`address_line1`、`address_line2`，DB 的 CHECK 守住國家碼格式、`TW` 的代碼形狀與前綴一致、行長度與「第二行必須有第一行」。
 

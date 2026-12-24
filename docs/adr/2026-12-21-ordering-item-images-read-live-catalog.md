@@ -6,7 +6,7 @@
 | 領域 | fulfillment |
 | 日期 | 2026-12-21 |
 | 影響範圍 | `backend/internal/modules/ordering`、`backend/internal/modules/review`、`backend/internal/httpapi`（步驟 6／8 展示層） |
-| 相關 | `docs/adr/2026-10-03-media-references-owner-side.md`；`docs/adr/2026-11-24-catalog-from-scratch-design.md`；`docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`；計畫 `backend/docs/plans/2026-12-16-b8-ordering.md`（D35、步驟 3a／3b／6） |
+| 相關 | `docs/adr/2026-10-03-media-references-owner-side.md`；`docs/adr/2026-11-24-catalog-from-scratch-design.md`；`docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`；計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md`（D35、步驟 3a／3b／6） |
 
 ## 脈絡
 
@@ -44,4 +44,4 @@ B8 步驟 3 開工前設計審查發現原計畫 `order_items` 寫「登記媒�
 
 ## Followup
 
-- 步驟 6 執行 `review.reviews.item_image_key` 移除與 `httpapi` 讀取 `catalog` 目前封面圖（已列於 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 6）。
+- 步驟 6 執行 `review.reviews.item_image_key` 移除與 `httpapi` 讀取 `catalog` 目前封面圖（已列於 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 6）。

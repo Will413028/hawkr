@@ -2,6 +2,10 @@
 
 決策：ADR `docs/adr/2026-12-06-multi-locale-architecture-consolidated.md` D2（含「目錄分界」）。本檔是目錄來源檔、key、ICU 子集與生成器驗證的現行規則，抽自 A3 步驟 10e 刀 L′ 的實作設計（原文：`git show daf9601ae:./backend/docs/plans/2026-09-29-a3-buyer-seller/step10e-Lprime-design.md`，含當時的現況查證、文案核可與 commit 計畫）。文中「審查 Dn」「L-brief」「labels-brief」指該設計的審查與簡報。
 
+## 不在目錄裡的長篇內容
+
+website 的常見問題、賣家指南與聯絡主旨等說明內容，單一來源是 `website/lib/content/help/zh-TW.json` 與 `website/lib/content/help/en.json`，結構在 `website/lib/content/help/structure.ts`；型別要求兩個語系的鍵一致，缺翻譯時型別檢查失敗。法律與政策頁文字在 `website/lib/content/legal/`，目前只有 `zh-TW`。
+
 ## 目錄的來源、結構與擁有者
 
 ### 1.1 位置與擁有者

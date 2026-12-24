@@ -48,7 +48,7 @@
 
 ## 後續
 
-- 實作在計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 11g；開工前先在 Stripe 測試環境確認扣款紀錄、可轉額度、負餘額撤回、改判順序與再次轉回。
+- 實作在計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 11g；開工前先在 Stripe 測試環境確認扣款紀錄、可轉額度、負餘額撤回、改判順序與再次轉回。
 
 ## 撤銷條件
 

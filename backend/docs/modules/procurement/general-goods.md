@@ -15,6 +15,7 @@
 - `SubmitAnswer.reference_images` 只收 `slot_key = SPEC`（其他欄回 INVALID_ARGUMENT `reference_images`），是送出後的完整清單：不帶欄位表示不變，空清單表示全部移除；每項恰好是既有圖 ID 或暫存 token，不得重複。帶了它時，選項與文字可以都不帶（只改圖）：這是一個回答，不是略過；清單非空時對話裡記一則買家訊息「參考圖 N 張」（依請求語系，歷史訊息照原文），規格問題視為已回答。略過（`skip`）不得帶此欄位，回 INVALID_ARGUMENT（`skip`、`reference_images`）。同一個 `client_request_id` 重送要是同一份清單（暫存 token 以 SHA-256 比對），否則視為內容不同。
 - 圖屬於規格這一格：`Rewind` 的 `SPEC` 以文字或圖任一有變動的版本為準，回到目標版的整份內容；換品項而這次沒帶新規格時，圖和規格一起清掉。
 - 圖不送模型、不進提示、不進候選搜尋。
+- website 的發布前核對頁只顯示參考圖；按「更改參考圖」開視窗編輯，按「儲存」才送出一次完整清單，失敗時留在視窗內用同一個請求編號重試。不在每次增刪時自動送出：client 自己保管未送出的清單會卡住、遺失或把舊品項的圖帶回來。
 - 賣家可見內容帶 `reference_images`，取自該發布凍結的版本。hash 原像在有圖時多一欄 `referenceImageIds`（依順序），沒圖時原像與 hash 不變；改圖因此讓舊報價和改規格一樣不能接受。
 - 讀取（買家快照、回合結果、發布預覽、成交前預覽、賣家清單與詳情）每張圖回 `reference_image_id` 與 `image`。`image` 不帶值表示買家已移除；清單是空的表示沒有附圖。
 - 刪除：買家 `DeleteConversation`、對話到期清除與 `BuyerDeleted` 在同一個 transaction 把該需求全部附件列設 `deleted_at` 並 `media.MarkDeleted`，重跑結果相同。需求有任何還沒清除訂單個資的接受單（含已取消）時不刪；全部清除後就照刪。

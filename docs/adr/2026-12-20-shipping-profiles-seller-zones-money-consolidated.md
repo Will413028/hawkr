@@ -7,7 +7,7 @@
 | 日期 | 2026-12-20 |
 | 影響範圍 | seller 運費設定（`seller.shipping_fee_settings`、`SaveMyShippingFee`／`GetMyShippingFee`）、`QuoteStoreShippingFee`；catalog 商品；cart `ShippingFeePreview`；未來的 ordering；procurement 報價金額；所有價格與金額欄位；website 賣家運費設定與購物車 |
 | 取代 | 2026-12-17-shipping-profiles-seller-zones-money（已刪除，見 git 歷史）（原決策與 4 則修訂整合於本檔） |
-| 相關 | 取代 `docs/adr/2026-12-16-international-postal-address-model.md` 的 A5 修訂；延續 `docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md`（賣家自寄、不串物流商）；計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 2b5 |
+| 相關 | 取代 `docs/adr/2026-12-16-international-postal-address-model.md` 的 A5 修訂；延續 `docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md`（賣家自寄、不串物流商）；計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 2b5 |
 
 ## 脈絡
 
@@ -46,7 +46,7 @@ A5（2026-12-16）由平台手寫互斥區 `TW_MAIN`／`TW_ISLANDS`，每店一�
 
 - seller `stores.currency` 必填、限平台幣別表內的值，建店時依賣家國別決定（現在只收台灣賣家，為 TWD）。catalog 商品與 SKU 各存幣別副本，寫入時必須等於店家幣別；cart 不存價格，不存副本。
 - 換幣別是「整店換算商品價格」的明確操作，幣別表多於一種時才做。收款帳戶幣別可以不同於店家幣別，付款怎麼換算在計畫步驟 2b5a3 另議。
-- 業界基準與選項：`backend/docs/plans/2026-12-16-b8-ordering/currency-source-brief.md`。
+- 業界基準與選項：`git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering/currency-source-brief.md`。
 
 ### S8 券活動存一種幣別（Will 2026-12-17）
 
@@ -54,7 +54,7 @@ A5（2026-12-16）由平台手寫互斥區 `TW_MAIN`／`TW_ISLANDS`，每店一�
 - 業界基準：固定金額折扣帶幣別、金額不換算（Stripe Coupon 的 `amount_off` 必帶 `currency`，docs.stripe.com/api/coupons/object；Shopify 以店家幣別計）。
 - 未採：活動不存幣別、套用時當成訂單幣別（同一張「折 100」在不同幣別價值不同）；一張券每種幣別各存一組金額（Stripe `currency_options`；幣別表只有 TWD，必要條件不成立，之後可把三個金額欄搬到子表）。
 - 代價：出現第二種幣別時，平台要為每種幣別各開活動。
-- 比較：`backend/docs/plans/2026-12-16-b8-ordering/payment-currency-brief.md` P2。
+- 比較：`git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering/payment-currency-brief.md` P2。
 
 ### S9 送出金額的幣別來源與買家輸入參數（Will 2026-12-20）
 
@@ -65,8 +65,8 @@ A5（2026-12-16）由平台手寫互斥區 `TW_MAIN`／`TW_ISLANDS`，每店一�
 - 業界基準：幣別由呼叫方擁有時必帶（Stripe Coupon 有 `amount_off` 時 `currency` 必填，docs.stripe.com/api/coupons/create）；幣別由伺服器情境決定時 client 不選（Shopify Storefront `@inContext(country)`，shopify.dev …/markets/international-pricing；價格篩選 `price:{min,max}` 無幣別欄位，…/products-collections/filter-products，從範例推得）。repo 先例：procurement `budget_per_unit` 本來就由伺服器補幣別。
 - 未採：B1，維持 Money、client 把伺服器給的幣別原樣送回（多一個只驗伺服器自己值的比對，client 持舊值會被拒；偏離業界的唯一理由是 S4 字面）；跨幣別換算篩選（結果隨匯率變動、與結帳金額不一致，需要匯率來源與換算索引）；買家自選顯示幣別（平台沒有展示幣別，結帳幣別仍是店家幣別）。
 - 撤銷條件：平台做展示幣別或多市場定價（Shopify Markets 式 price list）時，重新檢視買家輸入參數的幣別來源；procurement 開放台灣以外送貨地時，以需求的送貨國別取代 `DefaultBuyerRegion`。
-- 簡報：`backend/docs/plans/2026-12-16-b8-ordering/client-currency-source-brief.md`（經兩輪獨立審查）。
-- **S10 寄送選項**（Will 2026-12-20，簡報 `backend/docs/plans/2026-12-16-b8-ordering/shipping-options-brief.md`，兩輪獨立審查）：取代 S3「每 zone 一個 rate」與 S5「時效在 zone」。每店一份寄送選項清單（伺服器發 `option_id`，顯示名稱可改）；每個 zone 對每個選項可有一個 rate，鍵 `(zone_id, option_id)`，rate 型別與免運門檻在 rate 上。買家每店選一次；同店多個 profile 依 `option_id` 合併相加，沒有共同選項時合成「標準運費」（各 profile 最便宜者加總，保留 handle `combined`，不與賣家選項衝突）。選擇存在購物車；選項失效時預覽退回最便宜並標示，送出由結帳價格比對拒絕。處理天數移到 profile（多 profile 取最大值），運送天數在 rate。業界基準：Shopify CartDeliveryGroup／CartDeliveryOption（opaque handle）、combined shipping rates；WooCommerce shipping zones。未採用：名稱當鍵（改名使已選失效）、每 profile 各選（一店多個選擇器）、維持一 zone 一 rate（之後連 ordering 一起改）。級距費率（依重量或金額）延後，觸發：賣家需要；商品目前無重量欄位。
+- 簡報：`git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering/client-currency-source-brief.md`（經兩輪獨立審查）。
+- **S10 寄送選項**（Will 2026-12-20，簡報 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering/shipping-options-brief.md`，兩輪獨立審查）：取代 S3「每 zone 一個 rate」與 S5「時效在 zone」。每店一份寄送選項清單（伺服器發 `option_id`，顯示名稱可改）；每個 zone 對每個選項可有一個 rate，鍵 `(zone_id, option_id)`，rate 型別與免運門檻在 rate 上。買家每店選一次；同店多個 profile 依 `option_id` 合併相加，沒有共同選項時合成「標準運費」（各 profile 最便宜者加總，保留 handle `combined`，不與賣家選項衝突）。選擇存在購物車；選項失效時預覽退回最便宜並標示，送出由結帳價格比對拒絕。處理天數移到 profile（多 profile 取最大值），運送天數在 rate。業界基準：Shopify CartDeliveryGroup／CartDeliveryOption（opaque handle）、combined shipping rates；WooCommerce shipping zones。未採用：名稱當鍵（改名使已選失效）、每 profile 各選（一店多個選擇器）、維持一 zone 一 rate（之後連 ordering 一起改）。級距費率（依重量或金額）延後，觸發：賣家需要；商品目前無重量欄位。
 
 ## 理由
 
@@ -86,4 +86,4 @@ A5（2026-12-16）由平台手寫互斥區 `TW_MAIN`／`TW_ISLANDS`，每店一�
 
 ## Followup
 
-- 計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 2b5 依本 ADR 重寫。
+- 計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 2b5 依本 ADR 重寫。

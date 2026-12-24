@@ -50,7 +50,7 @@ website 要補賣家報價畫面。既有契約讓賣家分開填稅額與「含
 
 ## 後續
 
-- 實作在計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 8b；平台算稅列在同一計畫的「延後」，步驟 12 搬回主計畫。
+- 實作在計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 8b；平台算稅列在 `backend/docs/plans/2026-09-24-go-modular-monolith.md` 的「B8 延後項」。
 - 運費 ADR 的「運費以含稅金額儲存」在平台算稅那一步一起重新評估。
 - 在哪些國家登記、代收與申報由稅務專業確認（上線前）。
 

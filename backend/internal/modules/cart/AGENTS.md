@@ -30,7 +30,7 @@ schema `cart`（`db/schema.sql`）：`carts`（一位買家一列，最後修改
 
 ## 不負責
 
-- 扣庫存、建單、結帳前的價格與運費確定：ordering（B8）。
+- 扣庫存、建單、結帳前的價格與運費確定：`ordering`。
 - 店家卡片、圖片網址與原因句子的對外組裝：httpapi 的 cart handler（B6-3b）。
 - 訪客購物車與合併：不存在（ADR `docs/adr/2026-12-08-cart-b6-design.md` D1）。
 

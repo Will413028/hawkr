@@ -6,7 +6,7 @@
 | 領域 | payment |
 | 日期 | 2026-12-18 |
 | 影響範圍 | `backend/internal/modules/payment`（schema、轉帳、撤回、補差額、退款、人工結案、賣家收入、job）、`api/` 的 payment 異常種類與收入明細、`backend/internal/httpapi`、admin 異常頁 |
-| 相關 | 修訂 `docs/adr/2026-12-18-cross-currency-settlement.md` 的 S4、S5（金額規則不變，機制改）；取代 `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md` D69 與 `docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md` 中「退款逐筆預留撤回、補差額掛在退款列」的結構與 D15 的收入列種類；計畫決定 D27 在 `backend/docs/plans/2026-12-16-b8-ordering.md` |
+| 相關 | 修訂 `docs/adr/2026-12-18-cross-currency-settlement.md` 的 S4、S5（金額規則不變，機制改）；取代 `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md` D69 與 `docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md` 中「退款逐筆預留撤回、補差額掛在退款列」的結構與 D15 的收入列種類；計畫決定 D27 在 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` |
 
 ## 脈絡
 
@@ -55,7 +55,7 @@
 - 延後：分錄表（設計草稿與審查發現在對平設計 3.14）與全店「尚未轉入」合計。觸發：賣家端收入頁排進計畫，最晚上線前。
 - 一併修正：退款列從已成功變成失敗的轉移原本不存在（金流商會先成功後失敗，spike F9），補上並在同一個 transaction 排對平。
 
-**R6b 收入明細的逐筆清單刪除，分錄表照 Stripe 基準在賣家收入頁排進計畫時做；入帳金額的精度與幣別表分開**（Will 2026-12-19，修訂 R6、R6a；簡報 `backend/docs/plans/2026-12-16-b8-ordering/2b5a3d1c-rootfix-brief.md`，獨立審查兩輪）：
+**R6b 收入明細的逐筆清單刪除，分錄表照 Stripe 基準在賣家收入頁排進計畫時做；入帳金額的精度與幣別表分開**（Will 2026-12-19，修訂 R6、R6a；簡報 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering/2b5a3d1c-rootfix-brief.md`，獨立審查兩輪）：
 - 起因：接上入帳事實層時，R6a 的即時合併長出三個偏離基準的補丁：手續費借訂單收入列的 ID 成為第二列（識別碼重複、游標改成 ID 加種類）、同一個金額欄裝訂單幣別與入帳幣別、手續費列沒有自己的時間。R6a 延後分錄表的理由之一「加手續費與兩種幣別時欄位還要改」在這一步已經不成立。
 - 業界基準：Stripe 的 balance transaction 每列有自己的 ID、一種幣別，同一列帶 `amount`、`fee`、`fee_details`、`net`；收款的處理費與換匯費在收款列的 `fee_details`，帳戶層級的費用（`stripe_fee`、`stripe_fx_fee` 等）另成列；失敗另記反向的列（讀官方文件 2026-12-19）。
 - 選項：(A1) 維持即時合併並補上每列的幣別與手續費列的 ID：繼續修補一段要被取代的查詢。(A3，採用) 現在刪掉逐筆清單（`ListMyEarnings` 與 `GetMyOrderEarnings` 的逐筆列），保留訂單層級的「尚未轉入／待收回」：它只讀事實表，分錄表落地時不重寫。(A4) 現在就做分錄表：最貼近基準，估計約 500 行、4 個模組（估計）；量到逐筆清單在 website、admin、共用套件沒有讀者，對平與後台異常頁也不讀，所以現在做沒有使用者。延後的觸發是自己排的，不是外部限制。
@@ -66,7 +66,7 @@
 
 **R7 讀不到入帳事實**：滿 24 小時寫一次 error log、列進後台清單，之後改成每小時重讀，不設終局；入帳事實寫入時直接觸發對平，等它的訂單在應收列上標明原因。不把還沒呼叫金流商的東西送進人工結案，不加手動輸入入帳金額的入口。
 
-**R8 建立付款與退款也改成「一次嘗試一列、一列一把鍵」；legacy 付款邊界以防腐層守住幣別**（Will 2026-12-19，簡報 `backend/docs/plans/2026-12-16-b8-ordering/2b5a3d2-rootfix-brief.md` 決策 1 選 B、決策 2 選 C）：
+**R8 建立付款與退款也改成「一次嘗試一列、一列一把鍵」；legacy 付款邊界以防腐層守住幣別**（Will 2026-12-19，簡報 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering/2b5a3d2-rootfix-brief.md` 決策 1 選 B、決策 2 選 C）：
 - 起因：2b5a3d2 開工盤點量到，建立付款的冪等鍵與呼叫時間在 `payments` 與 `payment_attempts` 各存一份，`RotateCreateKey`、`RebindCreatingPayment`、`ResetPayment` 三處在原列換鍵；退款換鍵會蓋掉舊鍵；429 限流被分類成「換鍵重試」，與移動的 `ErrThrottled` 不一致，也與 Stripe 文件（429 不進冪等快取，同一把鍵重試）不符。
 - 業界基準：[Stripe 冪等鍵文件](https://docs.stripe.com/api/idempotent_requests)：開始執行的請求結果會被快取（含 4xx、5xx），同一把鍵重送回同一結果；429 與參數驗證失敗不快取。移動已經用「每次嘗試一列、鍵＝列 id、列只增不改」。
 - 決策 2（C，採用）：付款的鍵只在嘗試列，`create_called_at`、`create_lookup_failures` 搬到嘗試列，刪 `payments` 上的三欄與 `RotateCreateKey`，換金流商與重設都改成「關閉目前嘗試、新增一列」；退款新增 `refund_attempts`；429 用同一把鍵重試，只有被快取的拒絕才關閉嘗試、開新的一列。選項：(A) 維持現狀；(B) 只修 429 分類，重複的鍵與退款舊鍵被蓋掉留著；(C) 統一模型，估計 22–28 個檔、只在 payment 模組。上線前沒有相容性約束，延後是自己排的，所以現在做。
@@ -99,4 +99,4 @@
 - 決定處理爭議款：加一種事實與「抗辯中算不算」的決定。
 - 待補或待收回的訂單多到人工處理不完。
 
-設計、例子與改動量見 `backend/docs/plans/2026-12-16-b8-ordering/settlement-reconciliation-design.md`。
+設計、例子與改動量見 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering/settlement-reconciliation-design.md`。

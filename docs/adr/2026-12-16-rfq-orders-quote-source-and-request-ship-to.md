@@ -6,7 +6,7 @@
 | 領域 | fulfillment |
 | 日期 | 2026-12-16 |
 | 影響範圍 | 未來的 `backend/internal/modules/ordering`（`orders`、`order_items`、`CreateFromAcceptance`）；`backend/internal/modules/procurement`（詢價修訂、報價、接受報價、建單 worker 與 reconciler）；`api/` 的 procurement 契約；website 的詢價元件 |
-| 相關 | 計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 決定 D8；延伸 `docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`（D1、D4、D6）；地址模型見 `docs/adr/2026-12-16-international-postal-address-model.md` |
+| 相關 | 計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 決定 D8；延伸 `docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`（D1、D4、D6）；地址模型見 `docs/adr/2026-12-16-international-postal-address-model.md` |
 
 ## 脈絡
 
@@ -53,7 +53,7 @@
 
 ## Followup
 
-- 計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 的 procurement 子步驟：詢價地址、修訂作廢報價、報價處理天數、同 tx 建單與舊機制退場、個資清除、website 詢價元件與 e2e mock。
+- 計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 的 procurement 子步驟：詢價地址、修訂作廢報價、報價處理天數、同 tx 建單與舊機制退場、個資清除、website 詢價元件與 e2e mock。
 
 ## 修訂：取消後解鎖、結案的推導、作廢判斷與選地址的時機（2026-12-22，Will 決定）
 

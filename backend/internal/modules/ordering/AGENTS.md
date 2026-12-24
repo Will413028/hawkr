@@ -14,17 +14,18 @@ schema `ordering`（`db/schema.sql`）：`checkouts`、`orders`、`order_shippin
 
 ## 模組內部結構
 
-- 根套件只保留 `Module`、`New`、`Migrations`、公開轉呼叫方法、worker 與 periodic job 註冊；`NewReader` 供只讀的呼叫端使用。
-- `internal/checkout`：多店結帳預覽與送出，經 unexported `repo` port 與 `platform/db`、`orderno` 互動。
-- `internal/model`：結帳領域型別、事件（`OrderPlaced`）、狀態、來源、費率種類、取消角色與售後枚舉常數。
-- `internal/orderno`：`O`＋12 碼 Crockford Base32 隨機訂單號產生器與 `db.InSavepoint` 碰撞重試 helper。
-- `internal/calendar`：每日營運日曆涵蓋檢查 River periodic job（`ordering.calendar_coverage_check`）。
-- `internal/fulfillment`：出貨（`ShipOrder`）、確認收貨（`ConfirmReceipt`）、買家與賣家取消（`CancelOrder`、`CancelSellerOrder`）、退款結果推導（`OrderRefunds`）、逾期未出貨取消（`ordering.cancel_overdue_shipments`）、完成期限屆滿自動完成（`ordering.complete_due_orders`）與轉帳送出（`ordering.submit_transfer`，步驟 5a）、退款與關閉付款補送；退款 job 的 args 沿用 `internal/lifecycle`。
-- `internal/aftersales`：退貨、未收到、賣家主動退款與三個期限 job。完成期限只經 `model.CompletionDue` 計算。
-- `internal/read`：`Reader` 的唯讀查詢（跨模組讀取與買家、賣家、後台畫面的列表與詳情；keyset 分頁）。
-- `internal/store`：sqlc 生成之資料庫查詢套件（不得手改）。
-- `internal/text`：由 `zh-TW.json`／`en.json` 生成之文案目錄（`text_gen.go`、`limits_gen.go` 不得手改）。
-- 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies["ordering"]`。
+- 根套件：公開 API、worker 與 periodic job 註冊；`NewReader` 供只讀的呼叫端。
+- `internal/checkout`：多店結帳預覽與送出。
+- `internal/lifecycle`：建立付款、付款成功轉 `PAID`、逾期未付款與停權取消、退款與關閉付款 job。
+- `internal/grouppaid`：結帳群組整組成立時發 `CheckoutPaid`。
+- `internal/fulfillment`：出貨、確認收貨、取消、逾期未出貨取消、自動完成、轉帳、金流命令補送。
+- `internal/aftersales`：退貨、未收到、賣家主動退款與期限 job；完成期限只經 `model.CompletionDue` 計算。
+- `internal/purge`：訂單個資到期與刪帳號清除。
+- `internal/calendar`：每日營運日曆涵蓋檢查。
+- `internal/read`：跨模組與畫面的唯讀查詢（keyset）。
+- `internal/model`、`internal/orderno`：型別與事件；隨機訂單號與撞號重試。
+- `internal/store`、`internal/text`：sqlc 與文案目錄生成（`*_gen.go` 不得手改）。
+- 子套件依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies["ordering"]`。
 
 ## 不變量
 

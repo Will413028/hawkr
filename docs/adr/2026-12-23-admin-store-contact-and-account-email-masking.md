@@ -40,7 +40,7 @@
 
 ## 後續
 
-- 實作在計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 8g。
+- 實作在計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 8g。
 
 ## 撤銷條件
 

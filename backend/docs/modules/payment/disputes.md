@@ -1,6 +1,6 @@
 # payment 模組行為規格：信用卡爭議
 
-模組規格索引：`backend/docs/modules/payment.md`。決定：ADR `docs/adr/2026-12-24-record-card-disputes-before-pii-purge.md`、`docs/adr/2026-12-24-recover-lost-disputes-from-sellers.md`；計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 11f、11g。
+模組規格索引：`backend/docs/modules/payment.md`。決定：ADR `docs/adr/2026-12-24-record-card-disputes-before-pii-purge.md`、`docs/adr/2026-12-24-recover-lost-disputes-from-sellers.md`。
 
 ## 14. 爭議
 

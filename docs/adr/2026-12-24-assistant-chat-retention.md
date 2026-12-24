@@ -46,7 +46,7 @@
 
 ## 後續
 
-- 實作在計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 11h。
+- 實作在計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 11h。
 - 上線前確認 Gemini 金鑰所屬專案已開啟付費。
 
 ## 撤銷條件
