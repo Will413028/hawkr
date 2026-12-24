@@ -129,52 +129,130 @@ func (q *Queries) DeleteRecipientInboxItems(ctx context.Context, arg DeleteRecip
 	return result.RowsAffected(), nil
 }
 
-const listRecipientsHoldingData = `-- name: ListRecipientsHoldingData :many
-SELECT h.account_id, h.audience, h.store_id::bigint AS store_id FROM (
-    SELECT x.account_id, x.audience, COALESCE(x.store_id, 0) AS store_id FROM notification.inbox_items x
-    UNION
-    SELECT d.account_id, d.audience, COALESCE(d.store_id, 0) FROM notification.deliveries d
-    WHERE d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
-       OR EXISTS (
-         SELECT 1 FROM notification.intents s
-         WHERE s.id = d.intent_id AND s.params <> '{}'::jsonb
-           AND NOT EXISTS (SELECT 1 FROM notification.announcements an WHERE an.id = s.id))
-    UNION
-    SELECT p.account_id, p.audience, 0 FROM notification.preference_overrides p
+const listAccountsHoldingData = `-- name: ListAccountsHoldingData :many
+SELECT h.account_id, bool_or(h.has_buyer)::boolean AS has_buyer
+FROM (
+    (SELECT account_id, bool_or(audience = 'BUYER') AS has_buyer
+    FROM notification.inbox_items
+    WHERE account_id > $1::bigint
+    GROUP BY account_id
+    ORDER BY account_id
+    LIMIT $2)
+    UNION ALL
+    (SELECT d.account_id, bool_or(d.audience = 'BUYER') AS has_buyer
+    FROM notification.deliveries d
+    JOIN notification.intents i ON i.id = d.intent_id
+    WHERE d.account_id > $1::bigint
+      AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
+        OR (i.type <> 'announcement' AND i.params <> '{}'::jsonb))
+    GROUP BY d.account_id
+    ORDER BY d.account_id
+    LIMIT $2)
+    UNION ALL
+    (SELECT account_id, bool_or(audience = 'BUYER') AS has_buyer
+    FROM notification.preference_overrides
+    WHERE account_id > $1::bigint
+    GROUP BY account_id
+    ORDER BY account_id
+    LIMIT $2)
 ) h
-WHERE (h.account_id, h.audience, h.store_id) > ($1::bigint, $2::text, $3::bigint)
-ORDER BY h.account_id, h.audience, h.store_id
-LIMIT $4
+GROUP BY h.account_id
+ORDER BY h.account_id
+LIMIT $2
 `
 
-type ListRecipientsHoldingDataParams struct {
+type ListAccountsHoldingDataParams struct {
 	AfterAccountID int64
-	AfterAudience  string
-	AfterStoreID   int64
 	MaxRows        int32
 }
 
-type ListRecipientsHoldingDataRow struct {
+type ListAccountsHoldingDataRow struct {
 	AccountID int64
-	Audience  string
-	StoreID   int64
+	HasBuyer  bool
 }
 
-func (q *Queries) ListRecipientsHoldingData(ctx context.Context, arg ListRecipientsHoldingDataParams) ([]ListRecipientsHoldingDataRow, error) {
-	rows, err := q.db.Query(ctx, listRecipientsHoldingData,
-		arg.AfterAccountID,
-		arg.AfterAudience,
-		arg.AfterStoreID,
-		arg.MaxRows,
-	)
+func (q *Queries) ListAccountsHoldingData(ctx context.Context, arg ListAccountsHoldingDataParams) ([]ListAccountsHoldingDataRow, error) {
+	rows, err := q.db.Query(ctx, listAccountsHoldingData, arg.AfterAccountID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListRecipientsHoldingDataRow{}
+	items := []ListAccountsHoldingDataRow{}
 	for rows.Next() {
-		var i ListRecipientsHoldingDataRow
-		if err := rows.Scan(&i.AccountID, &i.Audience, &i.StoreID); err != nil {
+		var i ListAccountsHoldingDataRow
+		if err := rows.Scan(&i.AccountID, &i.HasBuyer); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRetiredStoresAfter = `-- name: ListRetiredStoresAfter :many
+SELECT r.store_id
+FROM seller.pub_retired_stores() r
+WHERE r.store_id > $1::bigint
+ORDER BY r.store_id
+LIMIT $2
+`
+
+type ListRetiredStoresAfterParams struct {
+	AfterStoreID int64
+	MaxRows      int32
+}
+
+func (q *Queries) ListRetiredStoresAfter(ctx context.Context, arg ListRetiredStoresAfterParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listRetiredStoresAfter, arg.AfterStoreID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var store_id int64
+		if err := rows.Scan(&store_id); err != nil {
+			return nil, err
+		}
+		items = append(items, store_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStoreRecipientsHoldingData = `-- name: ListStoreRecipientsHoldingData :many
+SELECT inbox_items.account_id, inbox_items.store_id::bigint AS store_id
+FROM notification.inbox_items
+WHERE inbox_items.audience = 'STORE' AND inbox_items.store_id = ANY($1::bigint[])
+UNION
+SELECT d.account_id, d.store_id::bigint AS store_id
+FROM notification.deliveries d
+JOIN notification.intents i ON i.id = d.intent_id
+WHERE d.audience = 'STORE' AND d.store_id = ANY($1::bigint[])
+  AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
+    OR (i.type <> 'announcement' AND i.params <> '{}'::jsonb))
+ORDER BY store_id, account_id
+`
+
+type ListStoreRecipientsHoldingDataRow struct {
+	AccountID int64
+	StoreID   int64
+}
+
+func (q *Queries) ListStoreRecipientsHoldingData(ctx context.Context, storeIds []int64) ([]ListStoreRecipientsHoldingDataRow, error) {
+	rows, err := q.db.Query(ctx, listStoreRecipientsHoldingData, storeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStoreRecipientsHoldingDataRow{}
+	for rows.Next() {
+		var i ListStoreRecipientsHoldingDataRow
+		if err := rows.Scan(&i.AccountID, &i.StoreID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -25,7 +25,7 @@ type Deps struct {
 	Jobs     jobs.Enqueuer
 	Now      func() time.Time
 	Logger   *slog.Logger
-	Departed func(ctx context.Context, audience model.Audience, accountID, storeID int64) (Departure, error)
+	Departed func(ctx context.Context, audience model.Audience, accountID int64) (Departure, error)
 }
 
 type Service struct{ d Deps }

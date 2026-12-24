@@ -305,6 +305,7 @@ func setupIntake(t *testing.T) *fixture {
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
+		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "notification", Dir: Migrations()},
 	))
 	logs := &syncBuffer{}

@@ -130,7 +130,7 @@ func newModule(d Deps, reg app.Registry) *Module {
 		intake: intake.New(intake.Deps{
 			DB: d.DB, Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller, Registry: reg, Resolver: d.Resolver, Signals: dbSignals{d.DB}, Jobs: d.Jobs, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
 		}),
-		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger, Departed: departedBy(intake.Locks{Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller})}),
+		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger, Departed: departedBy(intake.Locks{Accounts: d.Identity, Buyers: d.Buyer})}),
 		app:   appSvc,
 		announce: announce.New(announce.Deps{
 			DB: d.DB, Locks: intake.Locks{Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller}, Directory: d.Directory,
@@ -319,9 +319,9 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob { return purge.PeriodicJobs() }
 
-func departedBy(locks intake.Locks) func(context.Context, model.Audience, int64, int64) (purge.Departure, error) {
-	return func(ctx context.Context, audience model.Audience, accountID, storeID int64) (purge.Departure, error) {
-		if audience == model.AudienceStore && storeID == 0 {
+func departedBy(locks intake.Locks) func(context.Context, model.Audience, int64) (purge.Departure, error) {
+	return func(ctx context.Context, audience model.Audience, accountID int64) (purge.Departure, error) {
+		if audience == model.AudienceStore {
 			deleted, err := locks.Accounts.ShareLockAccount(ctx, accountID)
 			if apperr.KindOf(err) == apperr.KindNotFound {
 				return purge.Present, nil
@@ -331,7 +331,7 @@ func departedBy(locks intake.Locks) func(context.Context, model.Audience, int64,
 			}
 			return purge.DepartedAccount, nil
 		}
-		gone, err := intake.LockRecipient(ctx, locks, audience, accountID, storeID)
+		gone, err := intake.LockRecipient(ctx, locks, audience, accountID, 0)
 		if err != nil {
 			return purge.Present, err
 		}
@@ -340,9 +340,7 @@ func departedBy(locks intake.Locks) func(context.Context, model.Audience, int64,
 			return purge.DepartedAccount, nil
 		case intake.GoneBuyerClosed:
 			return purge.DepartedBuyer, nil
-		case intake.GoneStoreRetired:
-			return purge.DepartedStore, nil
-		case intake.GoneNone, intake.GoneNoAccount, intake.GoneNoBuyer:
+		case intake.GoneNone, intake.GoneNoAccount, intake.GoneNoBuyer, intake.GoneStoreRetired:
 		}
 		return purge.Present, nil
 	}

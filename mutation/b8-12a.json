@@ -84,11 +84,20 @@
   {
    "id": "departed-sweep-ignores-retired-store",
    "stack": "go-integration",
-   "file": "backend/internal/modules/notification/notification.go",
-   "old": "return purge.DepartedStore, nil",
-   "new": "return purge.Present, nil",
+   "file": "backend/internal/modules/notification/internal/purge/departed.go",
+   "old": "return s.enqueue(ctx, RecipientArgs{AccountID: r.AccountID, Audience: string(model.AudienceStore), StoreID: r.StoreID})",
+   "new": "return nil",
    "test": "internal/modules/notification ^TestDepartedSweepQueuesPurgesForRecipientsThatStillHoldData$",
    "why": "退場店家的通知資料永遠不再排清除"
+  },
+  {
+   "id": "departed-sweep-stops-after-first-account-page",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/internal/purge/departed.go",
+   "old": "return &DepartedCursor{After: rows[len(rows)-1].AccountID}, errors.Join(failures...)",
+   "new": "return &DepartedCursor{Stores: true}, errors.Join(failures...)",
+   "test": "internal/modules/notification ^TestDepartedSweepResumesFromItsSavedCursorOntoTheNextPage$",
+   "why": "第一頁之後的帳號永遠清不到"
   },
   {
    "id": "pending-cancel-stops-at-first-failure",

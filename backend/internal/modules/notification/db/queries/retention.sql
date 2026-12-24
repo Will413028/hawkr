@@ -82,19 +82,53 @@ DELETE FROM notification.preference_overrides
 WHERE account_id = sqlc.arg(account_id)
   AND (sqlc.narg(audience)::text IS NULL OR audience = sqlc.narg(audience)::text);
 
--- name: ListRecipientsHoldingData :many
-SELECT h.account_id, h.audience, h.store_id::bigint AS store_id FROM (
-    SELECT x.account_id, x.audience, COALESCE(x.store_id, 0) AS store_id FROM notification.inbox_items x
-    UNION
-    SELECT d.account_id, d.audience, COALESCE(d.store_id, 0) FROM notification.deliveries d
-    WHERE d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
-       OR EXISTS (
-         SELECT 1 FROM notification.intents s
-         WHERE s.id = d.intent_id AND s.params <> '{}'::jsonb
-           AND NOT EXISTS (SELECT 1 FROM notification.announcements an WHERE an.id = s.id))
-    UNION
-    SELECT p.account_id, p.audience, 0 FROM notification.preference_overrides p
+-- name: ListAccountsHoldingData :many
+SELECT h.account_id, bool_or(h.has_buyer)::boolean AS has_buyer
+FROM (
+    (SELECT account_id, bool_or(audience = 'BUYER') AS has_buyer
+    FROM notification.inbox_items
+    WHERE account_id > sqlc.arg(after_account_id)::bigint
+    GROUP BY account_id
+    ORDER BY account_id
+    LIMIT sqlc.arg(max_rows))
+    UNION ALL
+    (SELECT d.account_id, bool_or(d.audience = 'BUYER') AS has_buyer
+    FROM notification.deliveries d
+    JOIN notification.intents i ON i.id = d.intent_id
+    WHERE d.account_id > sqlc.arg(after_account_id)::bigint
+      AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
+        OR (i.type <> 'announcement' AND i.params <> '{}'::jsonb))
+    GROUP BY d.account_id
+    ORDER BY d.account_id
+    LIMIT sqlc.arg(max_rows))
+    UNION ALL
+    (SELECT account_id, bool_or(audience = 'BUYER') AS has_buyer
+    FROM notification.preference_overrides
+    WHERE account_id > sqlc.arg(after_account_id)::bigint
+    GROUP BY account_id
+    ORDER BY account_id
+    LIMIT sqlc.arg(max_rows))
 ) h
-WHERE (h.account_id, h.audience, h.store_id) > (sqlc.arg(after_account_id)::bigint, sqlc.arg(after_audience)::text, sqlc.arg(after_store_id)::bigint)
-ORDER BY h.account_id, h.audience, h.store_id
+GROUP BY h.account_id
+ORDER BY h.account_id
 LIMIT sqlc.arg(max_rows);
+
+-- name: ListRetiredStoresAfter :many
+SELECT r.store_id
+FROM seller.pub_retired_stores() r
+WHERE r.store_id > sqlc.arg(after_store_id)::bigint
+ORDER BY r.store_id
+LIMIT sqlc.arg(max_rows);
+
+-- name: ListStoreRecipientsHoldingData :many
+SELECT inbox_items.account_id, inbox_items.store_id::bigint AS store_id
+FROM notification.inbox_items
+WHERE inbox_items.audience = 'STORE' AND inbox_items.store_id = ANY(sqlc.arg(store_ids)::bigint[])
+UNION
+SELECT d.account_id, d.store_id::bigint AS store_id
+FROM notification.deliveries d
+JOIN notification.intents i ON i.id = d.intent_id
+WHERE d.audience = 'STORE' AND d.store_id = ANY(sqlc.arg(store_ids)::bigint[])
+  AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
+    OR (i.type <> 'announcement' AND i.params <> '{}'::jsonb))
+ORDER BY store_id, account_id;

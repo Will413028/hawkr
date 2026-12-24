@@ -9,9 +9,8 @@ import (
 	"context"
 	"time"
 
-	"uuid"
-
 	"github.com/jackc/pgx/v5/pgtype"
+	"uuid"
 )
 
 const cancelPaidOrder = `-- name: CancelPaidOrder :execrows

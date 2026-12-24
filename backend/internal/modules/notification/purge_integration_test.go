@@ -5,6 +5,7 @@ package notification
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type recipient struct {
@@ -378,25 +380,55 @@ func TestRetentionSweepDeletesExpiredRowsOnly(t *testing.T) {
 	}
 }
 
+func departedPage(t *testing.T, f *fixture, c purge.DepartedCursor) *purge.DepartedCursor {
+	t.Helper()
+	next, err := f.module.purge.SweepDepartedPage(context.Background(), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next == nil {
+		return nil
+	}
+	saved, err := json.Marshal(next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restored purge.DepartedCursor
+	if err := json.Unmarshal(saved, &restored); err != nil {
+		t.Fatal(err)
+	}
+	return &restored
+}
+
+func departedSweep(t *testing.T, f *fixture) []purge.RecipientArgs {
+	t.Helper()
+	for c := departedPage(t, f, purge.DepartedCursor{}); c != nil; c = departedPage(t, f, *c) {
+	}
+	got := f.jobs.takePurges()
+	slices.SortFunc(got, func(x, y purge.RecipientArgs) int {
+		return cmp.Or(cmp.Compare(x.AccountID, y.AccountID), cmp.Compare(x.Audience, y.Audience), cmp.Compare(x.StoreID, y.StoreID))
+	})
+	return slices.Compact(got)
+}
+
 func TestDepartedSweepQueuesPurgesForRecipientsThatStillHoldData(t *testing.T) {
 	f := setupIntake(t)
 	ctx := context.Background()
 	a, b, _ := seedRecipients(t, f)
-	f.jobs.takePurges()
-	sweep := func() []purge.RecipientArgs {
-		t.Helper()
-		if _, err := f.module.purge.SweepDeparted(ctx); err != nil {
-			t.Fatal(err)
-		}
-		got := f.jobs.takePurges()
-		slices.SortFunc(got, func(x, y purge.RecipientArgs) int {
-			return cmp.Or(cmp.Compare(x.AccountID, y.AccountID), cmp.Compare(x.Audience, y.Audience), cmp.Compare(x.StoreID, y.StoreID))
-		})
-		return slices.Compact(got)
+	owner, err := sellerfixture.NewAccount(ctx, f.db, epoch)
+	if err != nil {
+		t.Fatal(err)
 	}
+	storeID, err := sellerfixture.ExposableStore(ctx, f.db, owner, epoch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.accept(t, "test_store_note", storeNoteParams{AccountID: b, StoreID: storeID, EventID: "b-real-store-note"})
+	f.run(t)
+	f.jobs.takePurges()
 	drain := func(want ...purge.RecipientArgs) {
 		t.Helper()
-		got := sweep()
+		got := departedSweep(t, f)
 		if !slices.Equal(got, want) {
 			t.Fatalf("排出的清除 job = %+v，預期 %+v", got, want)
 		}
@@ -405,7 +437,7 @@ func TestDepartedSweepQueuesPurgesForRecipientsThatStillHoldData(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if again := sweep(); len(again) != 0 {
+		if again := departedSweep(t, f); len(again) != 0 {
 			t.Fatalf("清完之後又排了 %+v", again)
 		}
 	}
@@ -422,15 +454,39 @@ func TestDepartedSweepQueuesPurgesForRecipientsThatStillHoldData(t *testing.T) {
 	if err := f.buyer.CloseForDeletion(ctx, id); err != nil {
 		t.Fatal(err)
 	}
-	f.stores.mu.Lock()
-	f.stores.retired[21] = true
-	f.stores.mu.Unlock()
+	f.mustExec(t, `UPDATE seller.stores SET description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL, retired_at = $2 WHERE store_id = $1`, storeID, epoch)
 	f.jobs.takePurges()
-	drain(purge.RecipientArgs{AccountID: a, Audience: "BUYER"}, purge.RecipientArgs{AccountID: b, Audience: "STORE", StoreID: 21})
+	drain(purge.RecipientArgs{AccountID: a, Audience: "BUYER"}, purge.RecipientArgs{AccountID: b, Audience: "STORE", StoreID: storeID})
 
 	if err := f.identity.DeleteAccount(ctx, a); err != nil {
 		t.Fatal(err)
 	}
 	f.jobs.takePurges()
 	drain(purge.RecipientArgs{AccountID: a})
+}
+
+func TestDepartedSweepResumesFromItsSavedCursorOntoTheNextPage(t *testing.T) {
+	f := setupIntake(t)
+	ctx := context.Background()
+	f.mustExec(t, `SELECT setval(pg_get_serial_sequence('identity.accounts', 'id'), 100000)`)
+	gone, stays := f.newAccount(t), f.newAccount(t)
+	f.mustExec(t, `INSERT INTO notification.preference_overrides (account_id, audience, category, channel, enabled, updated_at)
+		SELECT n, 'BUYER', 'LIKE', 'PUSH', false, $1 FROM generate_series(1000, 1499) n
+		UNION ALL SELECT n, 'BUYER', 'LIKE', 'PUSH', false, $1 FROM unnest(ARRAY[$2::bigint, $3::bigint]) n`, epoch, gone, stays)
+	if err := f.identity.DeleteAccount(ctx, gone); err != nil {
+		t.Fatal(err)
+	}
+	f.jobs.takePurges()
+
+	next := departedPage(t, f, purge.DepartedCursor{})
+	if next == nil || next.Stores || next.After != 1499 {
+		t.Fatalf("第一頁的游標 = %+v", next)
+	}
+	if got := f.jobs.takePurges(); len(got) != 0 {
+		t.Fatalf("第一頁排了 %+v", got)
+	}
+	departedPage(t, f, *next)
+	if got, want := f.jobs.takePurges(), []purge.RecipientArgs{{AccountID: gone}}; !slices.Equal(got, want) {
+		t.Fatalf("第二頁排了 %+v，預期 %+v", got, want)
+	}
 }

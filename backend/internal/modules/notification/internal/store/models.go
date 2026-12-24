@@ -91,3 +91,42 @@ type NotificationPreferenceOverride struct {
 	Enabled   bool
 	UpdatedAt time.Time
 }
+
+type SellerPubContentTakedown struct {
+	MeasureID   uuid.UUID
+	ContentKind string
+	ContentID   uuid.UUID
+}
+
+type SellerPubExposableStore struct {
+	StoreID int64
+}
+
+type SellerPubOpenMatchReview struct {
+	ReviewID    uuid.UUID
+	ContentKind string
+	ContentID   uuid.UUID
+}
+
+type SellerPubRetiredStore struct {
+	StoreID int64
+}
+
+type SellerPubReviewItem struct {
+	Kind             string
+	ItemID           string
+	ReportID         *uuid.UUID
+	CaseID           *uuid.UUID
+	InquiryID        *uuid.UUID
+	AuthorityOrderID *uuid.UUID
+	TargetPosition   *int16
+	AccountID        *int64
+	MeasureID        *uuid.UUID
+	RequestID        *uuid.UUID
+	KycApplicationID *uuid.UUID
+	MatchReviewID    *uuid.UUID
+	StoreID          *int64
+	StoreName        *string
+	StartAt          time.Time
+	DueAt            time.Time
+}
