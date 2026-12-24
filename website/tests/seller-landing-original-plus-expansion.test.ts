@@ -133,9 +133,9 @@ test("seller expansion keeps the three Hawkr partner stories without the removed
 	assert.doesNotMatch(expansion, /申請前，先準備這些/);
 	assert.doesNotMatch(expansion, /PREPARATION_ITEMS/);
 	assert.doesNotMatch(expansion, /dashboard|mockup|手機畫面|電腦畫面/i);
-	assert.match(expansion, /scene-irrigation\.svg/);
-	assert.match(expansion, /scene-market\.svg/);
-	assert.match(expansion, /scene-greenhouse\.svg/);
+	assert.match(expansion, /partner-brand\.svg/);
+	assert.match(expansion, /partner-store\.svg/);
+	assert.match(expansion, /partner-maker\.svg/);
 	const styles = source("styles/features/seller-onboarding.css");
 	assert.match(
 		styles,

@@ -845,14 +845,14 @@ body:has(.hkh-page) .site-nav {
 	-webkit-mask-size: 100% 100%;
 	mask-size: 100% 100%;
 }
-.hkh-page .trail-illus--field {
-	background-image: url("/placeholders/scene-sunrise.svg");
+.hkh-page .trail-illus--first {
+	background-image: url("/placeholders/trail-verified.svg");
 }
-.hkh-page .trail-illus--orchard {
-	background-image: url("/placeholders/scene-orchard.svg");
+.hkh-page .trail-illus--second {
+	background-image: url("/placeholders/trail-protected.svg");
 }
-.hkh-page .trail-illus--wheat {
-	background-image: url("/placeholders/scene-sunset.svg");
+.hkh-page .trail-illus--third {
+	background-image: url("/placeholders/trail-discover.svg");
 }
 .hkh-page .trail-mascot {
 	position: absolute;
@@ -862,18 +862,18 @@ body:has(.hkh-page) .site-nav {
 	z-index: 3;
 	filter: drop-shadow(0 12px 20px rgb(var(--color-ink-700-rgb) / 0.18));
 }
-.hkh-page .trail-mascot--field {
+.hkh-page .trail-mascot--first {
 	right: 8%;
 	bottom: 6%;
 	transform: rotate(-2deg);
 }
-.hkh-page .trail-mascot--orchard {
+.hkh-page .trail-mascot--second {
 	left: 6%;
 	bottom: 4%;
 	transform: rotate(2deg);
 	width: 36%;
 }
-.hkh-page .trail-mascot--wheat {
+.hkh-page .trail-mascot--third {
 	right: 6%;
 	bottom: 10%;
 	transform: rotate(-2deg);

@@ -51,7 +51,7 @@ test("authored story media and the seller guide manual remain content surfaces",
 	const seller = source("features/seller/landing/SellerLandingPage.tsx");
 	assert.match(seller, /<SellerRecruitmentScrollWorld/);
 	assert.match(seller, /<SellerShowcaseCarousel/);
-	assert.match(seller, /className="trail-illus trail-illus--field"/);
+	assert.match(seller, /className="trail-illus trail-illus--first"/);
 	assert.match(
 		source("features/content/seller-guide/SellerGuidePage.tsx"),
 		/chapters\.map/,

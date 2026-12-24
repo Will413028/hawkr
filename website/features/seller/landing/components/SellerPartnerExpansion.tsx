@@ -7,9 +7,9 @@ import type { AppLocale } from "@/lib/intl/locales";
 import SellerSpotlightCard from "./SellerSpotlightCard";
 
 const PARTNER_TYPES = [
-	{ index: "01", key: "brand", scene: "/placeholders/scene-irrigation.svg" },
-	{ index: "02", key: "store", scene: "/placeholders/scene-market.svg" },
-	{ index: "03", key: "maker", scene: "/placeholders/scene-greenhouse.svg" },
+	{ index: "01", key: "brand", scene: "/placeholders/partner-brand.svg" },
+	{ index: "02", key: "store", scene: "/placeholders/partner-store.svg" },
+	{ index: "03", key: "maker", scene: "/placeholders/partner-maker.svg" },
 ] as const;
 
 export default function SellerPartnerExpansion({

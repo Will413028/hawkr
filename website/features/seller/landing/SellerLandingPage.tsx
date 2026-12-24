@@ -275,11 +275,11 @@ export default function SellerLandingPage({ locale }: { locale: AppLocale }) {
 					<article className="trail-stop">
 						<div className="trail-illus-wrap">
 							<div
-								className="trail-illus trail-illus--field"
+								className="trail-illus trail-illus--first"
 								style={{ backgroundPosition: "center center", opacity: 1 }}
 							/>
 							<span
-								className="trail-mascot trail-mascot--field"
+								className="trail-mascot trail-mascot--first"
 								aria-hidden="true"
 							>
 								<BrandLogo variant="mark" size="fill" />
@@ -299,11 +299,11 @@ export default function SellerLandingPage({ locale }: { locale: AppLocale }) {
 					<article className="trail-stop">
 						<div className="trail-illus-wrap">
 							<div
-								className="trail-illus trail-illus--orchard"
+								className="trail-illus trail-illus--second"
 								style={{ backgroundPosition: "center bottom", opacity: 0.8 }}
 							/>
 							<span
-								className="trail-mascot trail-mascot--orchard"
+								className="trail-mascot trail-mascot--second"
 								aria-hidden="true"
 							>
 								<BrandLogo variant="mark" size="fill" />
@@ -323,11 +323,11 @@ export default function SellerLandingPage({ locale }: { locale: AppLocale }) {
 					<article className="trail-stop">
 						<div className="trail-illus-wrap">
 							<div
-								className="trail-illus trail-illus--wheat"
+								className="trail-illus trail-illus--third"
 								style={{ backgroundPosition: "center bottom", opacity: 0.8 }}
 							/>
 							<span
-								className="trail-mascot trail-mascot--wheat"
+								className="trail-mascot trail-mascot--third"
 								aria-hidden="true"
 							>
 								<BrandLogo variant="mark" size="fill" />

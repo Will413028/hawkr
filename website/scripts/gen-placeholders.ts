@@ -88,7 +88,7 @@ export const PLACEHOLDERS: readonly PlaceholderSpec[] = [
 		width: 1024,
 		height: 1024,
 		background: "primarySoft",
-		cells: one("yard", "primary"),
+		cells: one("storefront", "primary"),
 		iconRatio: 0.4,
 	},
 
@@ -119,12 +119,15 @@ export const PLACEHOLDERS: readonly PlaceholderSpec[] = [
 
 	...(
 		[
-			["scene-sunrise", "wb_twilight"],
-			["scene-orchard", "nutrition"],
-			["scene-sunset", "grain"],
-			["scene-irrigation", "water_drop"],
-			["scene-greenhouse", "potted_plant"],
-			["scene-market", "storefront"],
+			["trail-verified", "verified"],
+			["trail-protected", "verified_user"],
+			["trail-discover", "explore"],
+			["trail-setup", "store"],
+			["trail-ready", "checklist"],
+			["trail-operate", "bar_chart"],
+			["partner-brand", "sell"],
+			["partner-store", "storefront"],
+			["partner-maker", "edit"],
 		] as const
 	).map(
 		([name, icon]): PlaceholderSpec => ({
@@ -139,13 +142,13 @@ export const PLACEHOLDERS: readonly PlaceholderSpec[] = [
 
 	...(
 		[
-			["birth", "groups"],
-			["sorting", "inventory_2"],
-			["distribution", "local_shipping"],
-			["harvest", "agriculture"],
-			["processing", "factory"],
-			["retail", "storefront"],
-			["table", "restaurant"],
+			["crowd", "groups"],
+			["pause", "schedule"],
+			["skipped", "swap_vert"],
+			["story", "menu_book"],
+			["seen", "visibility"],
+			["understood", "lightbulb"],
+			["stage", "storefront"],
 		] as const
 	).map(
 		([stage, icon]): PlaceholderSpec => ({

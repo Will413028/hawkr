@@ -184,14 +184,14 @@ html.seller-snap-native .seller-onboarding [data-seller-snap] {
 	box-sizing: border-box;
 }
 
-.seller-story-trail .trail-illus--field {
-	background-image: url("/placeholders/scene-irrigation.svg");
+.seller-story-trail .trail-illus--first {
+	background-image: url("/placeholders/trail-setup.svg");
 }
-.seller-story-trail .trail-illus--orchard {
-	background-image: url("/placeholders/scene-greenhouse.svg");
+.seller-story-trail .trail-illus--second {
+	background-image: url("/placeholders/trail-ready.svg");
 }
-.seller-story-trail .trail-illus--wheat {
-	background-image: url("/placeholders/scene-market.svg");
+.seller-story-trail .trail-illus--third {
+	background-image: url("/placeholders/trail-operate.svg");
 }
 .seller-onboarding .story-trail-inner {
 	max-width: none;

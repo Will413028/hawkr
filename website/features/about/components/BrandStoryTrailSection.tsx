@@ -35,9 +35,9 @@ export default function BrandStoryTrailSection({
 
 				<article className="trail-stop">
 					<div className="trail-illus-wrap">
-						<div className="trail-illus trail-illus--field" />
+						<div className="trail-illus trail-illus--first" />
 						<span
-							className="trail-mascot trail-mascot--field trail-mascot--portrait"
+							className="trail-mascot trail-mascot--first trail-mascot--portrait"
 							aria-hidden="true"
 						>
 							<BrandLogo variant="mark" size="fill" />
@@ -51,9 +51,9 @@ export default function BrandStoryTrailSection({
 
 				<article className="trail-stop">
 					<div className="trail-illus-wrap">
-						<div className="trail-illus trail-illus--orchard" />
+						<div className="trail-illus trail-illus--second" />
 						<span
-							className="trail-mascot trail-mascot--orchard trail-mascot--portrait"
+							className="trail-mascot trail-mascot--second trail-mascot--portrait"
 							aria-hidden="true"
 						>
 							<BrandLogo variant="mark" size="fill" />
@@ -67,9 +67,9 @@ export default function BrandStoryTrailSection({
 
 				<article className="trail-stop">
 					<div className="trail-illus-wrap">
-						<div className="trail-illus trail-illus--wheat" />
+						<div className="trail-illus trail-illus--third" />
 						<span
-							className="trail-mascot trail-mascot--wheat trail-mascot--portrait"
+							className="trail-mascot trail-mascot--third trail-mascot--portrait"
 							aria-hidden="true"
 						>
 							<BrandLogo variant="mark" size="fill" />

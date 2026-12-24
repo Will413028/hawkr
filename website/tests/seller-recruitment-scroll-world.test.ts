@@ -13,13 +13,13 @@ const stylePath = "styles/features/seller-recruitment-scroll-world.css";
 test("seller Scroll World keeps all approved scenes and their posters", () => {
 	const component = source(componentPath);
 	const sceneIds = [
-		"birth",
-		"harvest",
-		"sorting",
-		"processing",
-		"distribution",
-		"retail",
-		"table",
+		"crowd",
+		"pause",
+		"skipped",
+		"story",
+		"seen",
+		"understood",
+		"stage",
 	];
 
 	for (const id of sceneIds) {
