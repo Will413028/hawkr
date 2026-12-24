@@ -303,7 +303,7 @@ JOIN payment.payment_orders o ON o.id = r.payment_order_id
 LEFT JOIN payment.refund_current_attempts c ON c.refund_id = r.id
 WHERE ($1::text = '' OR r.status = $1::text)
   AND ($2::text = '' OR o.order_no = $2::text)
-  AND (NOT $3::boolean OR r.status = 'ANOMALY')
+  AND (NOT $3::boolean OR r.status IN ('ANOMALY', 'NEEDS_ACTION'))
   AND r.id < $4::uuid
 ORDER BY r.id DESC
 LIMIT $5::int

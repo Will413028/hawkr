@@ -96,6 +96,18 @@ export function listPaymentsRequest(
 	};
 }
 
+export function changeRefundFilters(
+	filters: RefundFilters,
+	patch: Partial<RefundFilters>,
+): RefundFilters {
+	const next = { ...filters, ...patch };
+	if (patch.status) return { ...next, anomalyOnly: false };
+	if (patch.anomalyOnly) {
+		return { ...next, status: PaymentRefundStatus.UNSPECIFIED };
+	}
+	return next;
+}
+
 export function listPaymentRefundsRequest(
 	filters: RefundFilters,
 	pageToken: string,

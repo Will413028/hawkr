@@ -72,6 +72,7 @@ type afterSale struct {
 	SellerConfirmBy string `json:"seller_confirm_by,omitempty"`
 	RefundAmountTWD *int64 `json:"refund_amount_twd,omitempty"`
 	ClosedAt        string `json:"closed_at,omitempty"`
+	RefundCanceled  bool   `json:"refund_canceled,omitempty"`
 }
 
 type orderDetailOutput struct {
@@ -289,7 +290,10 @@ func describeAfterSale(a *AfterSale) *afterSale {
 	}
 	out := &afterSale{
 		Kind: a.Kind, Status: a.Status, RequestedAt: taipeiTime(a.RequestedAt), RejectReason: a.RejectReason,
-		RefundAmountTWD: a.RefundAmount, ClosedAt: optionalTaipeiTime(a.ClosedAt),
+		RefundAmountTWD: a.RefundAmount, ClosedAt: optionalTaipeiTime(a.ClosedAt), RefundCanceled: a.RefundCanceled,
+	}
+	if a.RefundCanceled {
+		out.RefundAmountTWD = nil
 	}
 	switch a.Status {
 	case afterSaleRequested, afterSaleReported:

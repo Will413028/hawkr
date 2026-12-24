@@ -14,7 +14,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const env = vi.hoisted(() => ({ entry: undefined as unknown }));
+const env = vi.hoisted(() => ({
+	entry: undefined as unknown,
+	summary: undefined as unknown,
+}));
 vi.mock("@/components/shared/Link", () => ({
 	default: ({ children }: { children: React.ReactNode }) =>
 		React.createElement("a", null, children),
@@ -24,8 +27,13 @@ vi.mock("@/components/shared/AppImage", () => ({
 		React.createElement("img", { alt, src: "data:," }),
 }));
 vi.mock("@/components/shared/SellerPageShell", () => ({
-	SellerPageShell: ({ children }: { children: React.ReactNode }) =>
-		React.createElement("div", null, children),
+	SellerPageShell: ({
+		children,
+		subtitle,
+	}: {
+		children: React.ReactNode;
+		subtitle?: React.ReactNode;
+	}) => React.createElement("div", null, subtitle, children),
 }));
 vi.mock("@/lib/hooks/useAfterSales", () => ({
 	useBuyerAfterSale: () => ({
@@ -40,6 +48,15 @@ vi.mock("@/lib/hooks/useAfterSales", () => ({
 		delegated: false,
 	}),
 	useRefreshBuyerAfterSales: () => vi.fn(),
+	useBuyerAfterSaleList: () => ({
+		entries: [{ summary: env.summary, store: undefined }],
+		loading: false,
+		error: null,
+		retry: vi.fn(),
+		hasMore: false,
+		loadingMore: false,
+		loadMore: vi.fn(),
+	}),
 	useRefreshSellerAfterSales: () => vi.fn(),
 	useWithdrawAfterSale: () => ({ reset: vi.fn() }),
 	useShipReturn: () => ({ reset: vi.fn() }),
@@ -53,6 +70,7 @@ vi.mock("@/features/seller-center/orders/AfterSaleDialogs", () => ({
 }));
 
 import AfterSaleDetailClient from "@/features/account/screens/after-sales/AfterSaleDetailClient";
+import AfterSalesListClient from "@/features/account/screens/after-sales/AfterSalesListClient";
 import HelpPage from "@/features/account/screens/help/HelpPage";
 import AfterSaleSellerSection from "@/features/seller-center/orders/AfterSaleSellerSection";
 import { AfterSalesTabBody } from "@/features/seller-center/orders/AfterSalesTabBody";
@@ -60,6 +78,7 @@ import { faqCategoriesFor } from "@/lib/content/help";
 import zhTW from "@/messages/zh-TW.json";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import { afterSaleSteps } from "./components/AfterSaleProgress";
+import AfterSaleSummaryCard from "./components/AfterSaleSummaryCard";
 import RefundList from "./components/RefundList";
 
 afterEach(cleanup);
@@ -128,11 +147,7 @@ describe("refund text follows the refund state", () => {
 		expect(screen.queryByText(/已退款 NT/)).toBeNull();
 	});
 
-	it("says a canceled refund was canceled and stops the refund step", () => {
-		env.entry = received(OrderRefundState.REVOKED);
-		mount(React.createElement(AfterSaleDetailClient, { afterSaleId: "1" }));
-		expect(screen.getByText("退款已取消")).toBeTruthy();
-		expect(screen.queryByText(/已退款/)).toBeNull();
+	it("stops the refund step when the refund was canceled", () => {
 		expect(
 			afterSaleSteps(received(OrderRefundState.REVOKED)).map(
 				(step) => step.state,
@@ -313,5 +328,75 @@ describe("after-sales whose personal data was cleared", () => {
 		for (const entry of [before, after]) {
 			expect(afterSaleSteps(entry).map((step) => step.state)).toEqual(c.states);
 		}
+	});
+});
+
+describe("an after-sale whose refund was canceled", () => {
+	const revoked = () => ({
+		...received(OrderRefundState.REVOKED),
+		refundRevoked: true,
+	});
+	const summary = {
+		id: "1",
+		orderNo: "O1",
+		type: 1,
+		status: {
+			case: "returnStatus",
+			value: ReturnRequestStatus.RECEIVED,
+		},
+		refundRevoked: true,
+	};
+
+	it("says so on the buyer list", () => {
+		env.summary = summary;
+		mount(React.createElement(AfterSalesListClient));
+		expect(screen.getByText("退款已取消")).toBeTruthy();
+		expect(screen.queryByText("已退款")).toBeNull();
+	});
+
+	it("says so on the order summary card", () => {
+		mount(React.createElement(AfterSaleSummaryCard, { entry: revoked() }));
+		expect(screen.getByText(/· 退款已取消$/)).toBeTruthy();
+		expect(screen.queryByText(/已退款/)).toBeNull();
+	});
+
+	it("says so beside the order number on the detail page", () => {
+		env.entry = revoked();
+		mount(React.createElement(AfterSaleDetailClient, { afterSaleId: "1" }));
+		expect(screen.getAllByText("退款已取消")).toHaveLength(3);
+		expect(screen.getAllByRole("listitem").at(-1)?.textContent).toMatch(
+			/退款已取消$/,
+		);
+		expect(screen.queryByText("已退款")).toBeNull();
+	});
+
+	it("says so in the seller's section heading", () => {
+		mount(
+			React.createElement(AfterSaleSellerSection, {
+				order: create(SellerOrderSchema, {
+					orderNo: "O1",
+					afterSales: [revoked()],
+				}),
+			}),
+		);
+		expect(screen.getByRole("heading").textContent).toMatch(/· 退款已取消$/);
+	});
+
+	it("says so on the seller's tab", () => {
+		mount(
+			React.createElement(AfterSalesTabBody, {
+				list: {
+					entries: [{ summary }],
+					error: null,
+					loading: false,
+					loadingMore: false,
+					hasMore: false,
+					retry: vi.fn(),
+				} as never,
+				openDetail: vi.fn(),
+			}),
+		);
+		expect(screen.getByText("退款已取消")).toBeTruthy();
+		expect(screen.queryByText("已退款")).toBeNull();
 	});
 });

@@ -34,7 +34,7 @@ JOIN payment.payment_orders o ON o.id = r.payment_order_id
 LEFT JOIN payment.refund_current_attempts c ON c.refund_id = r.id
 WHERE (sqlc.arg(status)::text = '' OR r.status = sqlc.arg(status)::text)
   AND (sqlc.arg(order_no)::text = '' OR o.order_no = sqlc.arg(order_no)::text)
-  AND (NOT sqlc.arg(anomaly_only)::boolean OR r.status = 'ANOMALY')
+  AND (NOT sqlc.arg(anomaly_only)::boolean OR r.status IN ('ANOMALY', 'NEEDS_ACTION'))
   AND r.id < sqlc.arg(after_id)::uuid
 ORDER BY r.id DESC
 LIMIT sqlc.arg(max_rows)::int;

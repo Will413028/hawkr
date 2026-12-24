@@ -295,3 +295,21 @@ func TestAdminEvidenceFileIsOnlyServedToAnAdmin(t *testing.T) {
 		}
 	}
 }
+
+func TestAfterSaleMessagesSayTheRefundWasRevoked(t *testing.T) {
+	order := modordering.Order{ID: uuid.NewV7(), OrderNo: "O1", Currency: "TWD"}
+	for _, revoked := range []bool{true, false} {
+		for name, a := range map[string]modordering.AfterSale{
+			"return":       {ID: uuid.NewV7(), OrderNo: "O1", Type: modordering.AfterSaleReturn, Return: &modordering.ReturnRequest{Status: modordering.ReturnReceived, RefundRevoked: revoked}},
+			"not received": {ID: uuid.NewV7(), OrderNo: "O1", Type: modordering.AfterSaleNotReceived, NotReceived: &modordering.NotReceivedReport{Status: modordering.NotReceivedApproved, RefundRevoked: revoked}},
+		} {
+			if got := toAfterSaleSummary(a).GetRefundRevoked(); got != revoked {
+				t.Errorf("%s 摘要 refund_revoked = %v，要 %v", name, got, revoked)
+			}
+			full, err := toAfterSale(order, a, nil, false)
+			if err != nil || full.GetRefundRevoked() != revoked {
+				t.Errorf("%s 詳情 refund_revoked = %v，要 %v，err = %v", name, full.GetRefundRevoked(), revoked, err)
+			}
+		}
+	}
+}

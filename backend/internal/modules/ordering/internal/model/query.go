@@ -127,6 +127,7 @@ type ReturnRequest struct {
 	RefundAmount      *int64
 	ShortRefundReason string
 	ClosedAt          *time.Time
+	RefundRevoked     bool
 
 	ReturnAddress     *ShippingRecipient
 	ShippingPayer     ReturnShippingPayer
@@ -151,16 +152,17 @@ type SellerRefund struct {
 }
 
 type NotReceivedReport struct {
-	ID           uuid.UUID
-	Status       NotReceivedStatus
-	ReasonCode   string
-	Description  string
-	ReportedAt   time.Time
-	RespondDueAt time.Time
-	RespondedAt  *time.Time
-	RejectReason string
-	ClosedAt     *time.Time
-	RefundAmount *int64
+	ID            uuid.UUID
+	Status        NotReceivedStatus
+	ReasonCode    string
+	Description   string
+	ReportedAt    time.Time
+	RespondDueAt  time.Time
+	RespondedAt   *time.Time
+	RejectReason  string
+	ClosedAt      *time.Time
+	RefundAmount  *int64
+	RefundRevoked bool
 }
 
 type OrderDetail struct {

@@ -101,8 +101,10 @@ func toAfterSaleSummary(a modordering.AfterSale) *pb.AfterSaleSummary {
 	switch {
 	case a.Return != nil:
 		out.Status = &pb.AfterSaleSummary_ReturnStatus{ReturnStatus: rpc.EnumToProto[pb.ReturnRequestStatus](a.Return.Status)}
+		out.RefundRevoked = a.Return.RefundRevoked
 	case a.NotReceived != nil:
 		out.Status = &pb.AfterSaleSummary_NotReceivedStatus{NotReceivedStatus: rpc.EnumToProto[pb.NotReceivedReportStatus](a.NotReceived.Status)}
+		out.RefundRevoked = a.NotReceived.RefundRevoked
 	}
 	return out
 }
@@ -151,6 +153,7 @@ func toAfterSale(o modordering.Order, a modordering.AfterSale, refunds map[uuid.
 	switch {
 	case a.Return != nil:
 		r := a.Return
+		out.RefundRevoked = r.RefundRevoked
 		detail := &pb.ReturnRequest{
 			Status: rpc.EnumToProto[pb.ReturnRequestStatus](r.Status), Reason: rpc.EnumToProto[pb.ReturnReason](r.Reason),
 			Description: buyerNoteFor(r.Description, delegated), RespondDueAt: timestamppb.New(r.RespondDueAt),
@@ -174,6 +177,7 @@ func toAfterSale(o modordering.Order, a modordering.AfterSale, refunds map[uuid.
 		out.Detail = &pb.AfterSale_ReturnRequest{ReturnRequest: detail}
 	case a.NotReceived != nil:
 		n := a.NotReceived
+		out.RefundRevoked = n.RefundRevoked
 		out.Detail = &pb.AfterSale_NotReceivedReport{NotReceivedReport: &pb.NotReceivedReport{
 			Status: rpc.EnumToProto[pb.NotReceivedReportStatus](n.Status), Description: buyerNoteFor(n.Description, delegated),
 			RespondDueAt: timestamppb.New(n.RespondDueAt), RespondedAt: optionalTime(n.RespondedAt), RejectReason: n.RejectReason,

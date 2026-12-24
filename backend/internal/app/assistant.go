@@ -136,7 +136,10 @@ func latestAfterSale(a ordering.AfterSales) *assistant.BuyerAfterSale {
 			latest = &assistant.BuyerAfterSale{
 				Kind: assistant.AfterSaleReturn, Status: string(r.Status), RequestedAt: r.RequestedAt, RespondDueAt: r.RespondDueAt, RejectReason: r.RejectReason,
 				IfUnanswered: returnIfUnanswered(r.Reason), ItemSentBack: r.ShippedBackAt != nil,
-				ShipBackDueAt: r.ShipBackDueAt, ConfirmDueAt: r.ConfirmDueAt, RefundAmount: r.RefundAmount, ClosedAt: r.ClosedAt,
+				ShipBackDueAt: r.ShipBackDueAt, ConfirmDueAt: r.ConfirmDueAt, RefundAmount: r.RefundAmount, ClosedAt: r.ClosedAt, RefundCanceled: r.RefundRevoked,
+			}
+			if r.RefundRevoked {
+				latest.RefundAmount = nil
 			}
 		}
 	}
@@ -144,7 +147,7 @@ func latestAfterSale(a ordering.AfterSales) *assistant.BuyerAfterSale {
 		if latest == nil || r.ReportedAt.After(latest.RequestedAt) {
 			latest = &assistant.BuyerAfterSale{
 				Kind: assistant.AfterSaleNotReceived, Status: string(r.Status), RequestedAt: r.ReportedAt, RespondDueAt: r.RespondDueAt,
-				IfUnanswered: assistant.UnansweredRefunds, RejectReason: r.RejectReason, ClosedAt: r.ClosedAt,
+				IfUnanswered: assistant.UnansweredRefunds, RejectReason: r.RejectReason, ClosedAt: r.ClosedAt, RefundCanceled: r.RefundRevoked,
 			}
 		}
 	}

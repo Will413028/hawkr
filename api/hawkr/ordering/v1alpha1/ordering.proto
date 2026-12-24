@@ -617,6 +617,7 @@ message AfterSaleSummary {
   }
   google.protobuf.Timestamp next_due_at = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp created_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool refund_revoked = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message AfterSale {
@@ -630,6 +631,7 @@ message AfterSale {
     NotReceivedReport not_received_report = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   }
   google.protobuf.Timestamp personal_data_cleared_at = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool refund_revoked = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message AfterSaleEvidence {

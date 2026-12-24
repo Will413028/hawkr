@@ -73,7 +73,7 @@
   - 付款後取消（`paid_at` 有值）：鍵是 `cancel:<cancellations.id>`。
   - 取消後付款才到帳（`paid_at` 是空的）：用 `PaymentsByOrderNos` 批次讀付款；有成功付款時鍵是 `late_pay:<payment_id>:<order_no>`，退款還查不到是「處理中」，金額取這張單在該付款的金額。付款已不是成功狀態時，只有查得到該鍵的退款才帶 `refund`。沒有付款的取消單不帶 `refund`。付款金額或幣別與訂單不符時，入帳當下就入列只退這一張的自動全額退款（記 `ordering.payment_amount_mismatch` 錯誤）；這張單取消後，退款成功前顯示「處理中」、成功後顯示「已退」，金額是付款列上這張訂單的金額。
   - 查得到退款時金額一律取退款記錄的金額。退貨、未收到與賣家主動退款用同一套推導，只提供自己的鍵與金額。
-- 撤銷退款依據（「確定不退」，`ordering.WaiveRefund`）：同一個 transaction 內不上鎖讀依據 → `payment.WaiveRefund`（鎖付款列、訂單應收列、退款列）→ 條件式更新自己的依據列，寫 `refund_revoked_at`；依據的訂單、金額或狀態對不上就整筆回滾（`FailedPrecondition`）。鎖順序固定 payment 在 ordering 之前。只適用退貨收貨、「未收到」同意、賣家主動退款；取消訂單與取消後到帳的退款回 `FailedPrecondition`。依據由退款的 `request_key` 對回。撤銷的列不計入 `ordering.order_refunds`（已退金額、全額退款、消費統計）、不再補送退款命令；因全額退款而沒放行的撥款由撥款補送放行。售後的次數上限仍計入該筆申請。
+- 撤銷退款依據（「確定不退」，`ordering.WaiveRefund`）：同一個 transaction 內不上鎖讀依據 → `payment.WaiveRefund`（鎖付款列、訂單應收列、退款列）→ 條件式更新自己的依據列，寫 `refund_revoked_at`；依據的訂單、金額或狀態對不上就整筆回滾（`FailedPrecondition`）。鎖順序固定 payment 在 ordering 之前。只適用退貨收貨、「未收到」同意、賣家主動退款；取消訂單與取消後到帳的退款回 `FailedPrecondition`。依據由退款的 `request_key` 對回。撤銷的列不計入 `ordering.order_refunds`（已退金額、全額退款、消費統計）、不再補送退款命令；因全額退款而沒放行的撥款由撥款補送放行。售後的次數上限仍計入該筆申請。 訂單完成後才撤銷，或撤銷之後又作廢，都不回頭調整優惠券與銷量：以訂單完成當下為準。
 - 撤銷後那筆退款晚到成功：payment 發 `RefundWaiverVoided`，ordering 在同一個 transaction 清掉 `refund_revoked_at`；重複送達結果相同。
 - `RefundChanged`（`payment/events.go:11`，帶 `RequestKey`，`payment/internal/model/charge.go:248`）：ordering 訂閱後不寫入任何表，只在終態（成功、失敗）時依 `RequestKey` 前綴還原來源，發布 `RefundFinalized` 給 crm 與 coupon MEMBER 投影（B7 D17）；沒有 `request_key` 前綴的退款（例如 `AutoRefundCompleted` 那種）略過。
 - 讀取：付款側讀取 `PaymentByOrderNo`／`PaymentsByOrderNos`（`payment.go:504,508`）給後台；退款結果的讀取見上方；`PaymentByOrderNo`／`PaymentsByOrderNos`（`payment.go:504,508`）給後台。

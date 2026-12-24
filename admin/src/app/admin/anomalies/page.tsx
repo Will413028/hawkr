@@ -32,6 +32,7 @@ import {
 	BLOCKED_REASON_OPTIONS,
 	blockedReasonText,
 	blockedRow,
+	changeRefundFilters,
 	DEFAULT_BLOCKED_FILTERS,
 	DEFAULT_MOVEMENT_FILTERS,
 	DEFAULT_PAYMENT_FILTERS,
@@ -396,7 +397,7 @@ function RefundAnomaliesTab({ orderNo }: { orderNo: string }) {
 	const next = list.data?.nextPageToken ?? "";
 
 	const change = (patch: Partial<typeof filters>) => {
-		setFilters((f) => ({ ...f, ...patch }));
+		setFilters((f) => changeRefundFilters(f, patch));
 		setPageTokens(firstPage());
 	};
 

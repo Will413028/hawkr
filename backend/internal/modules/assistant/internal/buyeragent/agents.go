@@ -60,7 +60,7 @@ const notReceivedStatusGuide = `REPORTED=等賣家回應, APPROVED=賣家同意�
 
 const refundGuide = `售後資料只有退款的決定與金額，看不到款項是否已退回或何時入帳：不要說已經退款，也不要替這筆退款推算到帳日。`
 
-const afterSaleGuide = `after_sale 是訂單最近一次售後申請：kind=RETURN 是退貨，status 為 ` + returnStatusGuide + `；kind=NOT_RECEIVED 是「未收到商品」，status 為 ` + notReceivedStatusGuide + `。seller_respond_by 是賣家的回應期限，if_unanswered 是逾期的結果：FULL_REFUND_WITHOUT_RETURN 是直接全額退款、買家不用寄回，APPROVED_BUYER_PAYS_SHIPPING 是視為同意、買家寄回並負擔運費，FULL_REFUND 是視為同意並全額退款；item_sent_back 只在 RECEIVED 出現，false 表示買家不用寄回，不要說賣家已收到商品；ship_back_by 是買家的寄回期限，逾期視為撤回；seller_confirm_by 是賣家的確認期限，逾期視為收到並全額退款。沒有 after_sale 表示這筆訂單沒有申請過。` + refundGuide
+const afterSaleGuide = `after_sale 是訂單最近一次售後申請：kind=RETURN 是退貨，status 為 ` + returnStatusGuide + `；kind=NOT_RECEIVED 是「未收到商品」，status 為 ` + notReceivedStatusGuide + `。seller_respond_by 是賣家的回應期限，if_unanswered 是逾期的結果：FULL_REFUND_WITHOUT_RETURN 是直接全額退款、買家不用寄回，APPROVED_BUYER_PAYS_SHIPPING 是視為同意、買家寄回並負擔運費，FULL_REFUND 是視為同意並全額退款；item_sent_back 只在 RECEIVED 出現，false 表示買家不用寄回，不要說賣家已收到商品；ship_back_by 是買家的寄回期限，逾期視為撤回；seller_confirm_by 是賣家的確認期限，逾期視為收到並全額退款。沒有 after_sale 表示這筆訂單沒有申請過。refund_canceled=true 是退款已取消：平台撤銷了這筆退款，不會再退；這時以它為準，不要照 status 說會退款。` + refundGuide
 
 const timeGuide = `tool 回傳的時間都是台灣時間，回覆時說成好讀的日期時間。`
 

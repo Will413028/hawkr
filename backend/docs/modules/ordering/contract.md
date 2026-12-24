@@ -77,7 +77,7 @@
 | `ConfirmReturnReceipt` | 依狀態 | 拒絕 | `refund_amount`、`short_refund_reason` <= 500、`evidence_staged_tokens` <= 3 |
 | `RefundSellerOrder` | `request_id`（UUIDv4），經店家範圍的共用冪等層：重送回第一次的回應，同一個 `request_id` 換內容回 `IDEMPOTENCY_KEY_REUSED` | 拒絕 | `order_no`、`amount`、`reason` 1–500；可代行（能力 `ORDERS_REFUND`，見 `backend/docs/modules/delegation.md`） |
 
-- 訂單列表帶 `after_sale` 摘要（未結案那一筆，沒有則最後一筆：類型、狀態、下一步期限）；詳情帶 `after_sales` 全部欄位與 `seller_refunds`。
+- 訂單列表帶 `after_sale` 摘要（未結案那一筆，沒有則最後一筆：類型、狀態、下一步期限）；詳情帶 `after_sales` 全部欄位與 `seller_refunds`。摘要（`AfterSaleSummary`）與單筆（`AfterSale`）的 `refund_revoked`（只輸出）在退款依據已撤銷時為 true；為 true 時 client 不顯示原本的申請狀態，改顯示 `OrderRefundState` 的「已撤銷」文字。
 
 - 步驟 6c 查詢契約（`OrderingAppService` 的查詢在 `internal/httpapi/ordering`；後台是 `hawkr.admin.ordering.v1alpha1.OrderingAdminService`）：
 

@@ -58,15 +58,16 @@ type Shipment struct {
 }
 
 type AfterSale struct {
-	Kind          string
-	Status        string
-	RequestedAt   time.Time
-	RespondDueAt  time.Time
-	IfUnanswered  string
-	ItemSentBack  bool
-	RejectReason  string
-	ShipBackDueAt *time.Time
-	ConfirmDueAt  *time.Time
-	RefundAmount  *int64
-	ClosedAt      *time.Time
+	Kind           string
+	Status         string
+	RequestedAt    time.Time
+	RespondDueAt   time.Time
+	IfUnanswered   string
+	ItemSentBack   bool
+	RejectReason   string
+	ShipBackDueAt  *time.Time
+	ConfirmDueAt   *time.Time
+	RefundAmount   *int64
+	ClosedAt       *time.Time
+	RefundCanceled bool
 }

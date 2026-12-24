@@ -842,24 +842,26 @@ func (q *Queries) ListOrderLines(ctx context.Context, orderIds []uuid.UUID) ([]O
 }
 
 const listOrderNotReceivedReports = `-- name: ListOrderNotReceivedReports :many
-SELECT order_id, id, status, reason_code, description, reported_at, respond_due_at, responded_at, reject_reason, closed_at, refund_amount
+SELECT order_id, id, status, reason_code, description, reported_at, respond_due_at, responded_at, reject_reason, closed_at, refund_amount,
+    (refund_revoked_at IS NOT NULL)::boolean AS refund_revoked
 FROM ordering.not_received_reports
 WHERE order_id = ANY ($1::uuid[])
 ORDER BY order_id ASC, reported_at ASC, id ASC
 `
 
 type ListOrderNotReceivedReportsRow struct {
-	OrderID      uuid.UUID
-	ID           uuid.UUID
-	Status       string
-	ReasonCode   *string
-	Description  *string
-	ReportedAt   time.Time
-	RespondDueAt time.Time
-	RespondedAt  *time.Time
-	RejectReason *string
-	ClosedAt     *time.Time
-	RefundAmount *int64
+	OrderID       uuid.UUID
+	ID            uuid.UUID
+	Status        string
+	ReasonCode    *string
+	Description   *string
+	ReportedAt    time.Time
+	RespondDueAt  time.Time
+	RespondedAt   *time.Time
+	RejectReason  *string
+	ClosedAt      *time.Time
+	RefundAmount  *int64
+	RefundRevoked bool
 }
 
 func (q *Queries) ListOrderNotReceivedReports(ctx context.Context, orderIds []uuid.UUID) ([]ListOrderNotReceivedReportsRow, error) {
@@ -883,6 +885,7 @@ func (q *Queries) ListOrderNotReceivedReports(ctx context.Context, orderIds []uu
 			&i.RejectReason,
 			&i.ClosedAt,
 			&i.RefundAmount,
+			&i.RefundRevoked,
 		); err != nil {
 			return nil, err
 		}
@@ -898,7 +901,8 @@ const listOrderReturnRequests = `-- name: ListOrderReturnRequests :many
 SELECT order_id, id, status, reason_code, description, requested_at, respond_due_at, responded_at, reject_reason, ship_back_due_at,
     return_carrier_code, return_tracking_no, shipped_back_at, confirm_due_at, received_at, refund_amount, short_refund_reason, closed_at,
     return_receiver_name, return_receiver_phone, return_region_code, return_postal_code, return_administrative_area, return_locality,
-    return_address_line1, return_address_line2, return_shipping_payer, return_carrier_name, confirm_extended_at, received_by
+    return_address_line1, return_address_line2, return_shipping_payer, return_carrier_name, confirm_extended_at, received_by,
+    (refund_revoked_at IS NOT NULL)::boolean AS refund_revoked
 FROM ordering.return_requests
 WHERE order_id = ANY ($1::uuid[])
 ORDER BY order_id ASC, requested_at ASC, id ASC
@@ -935,6 +939,7 @@ type ListOrderReturnRequestsRow struct {
 	ReturnCarrierName        *string
 	ConfirmExtendedAt        *time.Time
 	ReceivedBy               *string
+	RefundRevoked            bool
 }
 
 func (q *Queries) ListOrderReturnRequests(ctx context.Context, orderIds []uuid.UUID) ([]ListOrderReturnRequestsRow, error) {
@@ -977,6 +982,7 @@ func (q *Queries) ListOrderReturnRequests(ctx context.Context, orderIds []uuid.U
 			&i.ReturnCarrierName,
 			&i.ConfirmExtendedAt,
 			&i.ReceivedBy,
+			&i.RefundRevoked,
 		); err != nil {
 			return nil, err
 		}

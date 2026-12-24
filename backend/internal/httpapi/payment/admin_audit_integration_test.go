@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -220,4 +221,46 @@ VALUES ($1, $2, $3, 100, 'TWD', $4, $5, $5)`, refundID, orderID, "audit:"+refund
 	exec(`INSERT INTO payment.refund_attempts (id, refund_id, external_refund_id, called_at, state, failure_reason, closed_at, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $4, $4)`, attemptID, refundID, "re_"+attemptID.String(), now, state, reason)
 	return paymentID, refundID, attemptID
+}
+
+func TestAnomalyOnlyListsEveryRefundAPersonMustHandle(t *testing.T) {
+	t.Parallel()
+	d := pg.NewDB(t, testdb.Migrations(
+		migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()},
+		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
+		migrate.Module{Name: "payment", Dir: payment.Migrations()},
+	))
+	now := time.Date(2026, 11, 14, 4, 0, 0, 0, time.UTC)
+	clock := func() time.Time { return now }
+	log := slog.New(slog.DiscardHandler)
+	m := payment.New(payment.Deps{
+		DB: d, Events: events.NewBus(), Jobs: discardQueue{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}),
+		Audit: adminaudit.New(d, clock), Provider: payment.NewFake(), Owners: activeOwners{}, Now: clock, Logger: log,
+		Charge: payment.NewChargeFake(),
+	})
+	ctx := context.Background()
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := d.Conn(ctx).Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, stuck, _ := seedRefund(t, exec, now, 1, "NEEDS_ACTION")
+	_, anomaly, _ := seedRefund(t, exec, now, 2, "NEEDS_ACTION")
+	exec("UPDATE payment.refunds SET status = 'ANOMALY' WHERE id = $1", anomaly)
+	seedRefund(t, exec, now, 3, "SUCCEEDED")
+	res, err := NewAdmin(m).ListPaymentRefunds(ctx, connect.NewRequest(&adminpb.ListPaymentRefundsRequest{AnomalyOnly: true}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range res.Msg.GetRefunds() {
+		got = append(got, r.GetId())
+	}
+	slices.Sort(got)
+	want := []string{stuck.String(), anomaly.String()}
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Fatalf("要人處理的退款 = %v，要 %v", got, want)
+	}
 }

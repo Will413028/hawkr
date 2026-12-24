@@ -236,6 +236,7 @@ func (s *Service) OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (ma
 			ShortRefundReason: deref(r.ShortRefundReason), ClosedAt: utc(r.ClosedAt),
 			ReturnAddress: returnAddress(r), ShippingPayer: model.ReturnShippingPayer(deref(r.ReturnShippingPayer)),
 			ReturnCarrierName: deref(r.ReturnCarrierName), ConfirmExtendedAt: utc(r.ConfirmExtendedAt), ReceivedBy: model.ReturnReceivedBy(deref(r.ReceivedBy)),
+			RefundRevoked: r.RefundRevoked,
 		})
 		added := &a.ReturnRequests[len(a.ReturnRequests)-1]
 		for _, e := range evidence[r.ID] {
@@ -252,7 +253,7 @@ func (s *Service) OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (ma
 		a.NotReceivedReports = append(a.NotReceivedReports, model.NotReceivedReport{
 			ID: r.ID, Status: model.NotReceivedStatus(r.Status), ReasonCode: deref(r.ReasonCode), Description: deref(r.Description),
 			ReportedAt: r.ReportedAt.UTC(), RespondDueAt: r.RespondDueAt.UTC(), RespondedAt: utc(r.RespondedAt),
-			RejectReason: deref(r.RejectReason), ClosedAt: utc(r.ClosedAt), RefundAmount: r.RefundAmount,
+			RejectReason: deref(r.RejectReason), ClosedAt: utc(r.ClosedAt), RefundAmount: r.RefundAmount, RefundRevoked: r.RefundRevoked,
 		})
 		out[r.OrderID] = a
 	}

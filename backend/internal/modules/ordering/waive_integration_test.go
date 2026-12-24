@@ -255,3 +255,39 @@ func TestWaivingWhileTheRefundSucceedsLateDoesNotDeadlock(t *testing.T) {
 	}
 	f.assertLockOrderClean(t)
 }
+
+func TestReadsSayWhichAfterSaleRefundsWereRevoked(t *testing.T) {
+	t.Parallel()
+	f := setupLifecycleFixture(t, 2026, 2027)
+	ctx := context.Background()
+	o := f.shippedOrder(t, "revoked-read")
+	id := f.requestReturn(t, o, ReturnReasonDefective)
+	read := func() *ReturnRequest {
+		t.Helper()
+		view, err := f.ordering.BuyerAfterSale(ctx, o.Owner.BuyerID, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return view.AfterSale.Return
+	}
+	if read().RefundRevoked {
+		t.Fatal("沒撤銷的退貨")
+	}
+	if _, err := f.d.Pool().Exec(ctx, "UPDATE ordering.return_requests SET refund_revoked_at = now() WHERE id = $1", id); err != nil {
+		t.Fatal(err)
+	}
+	if !read().RefundRevoked {
+		t.Fatal("撤銷的退貨")
+	}
+
+	n := f.shippedOrder(t, "revoked-not-received")
+	report := uuid.NewV7()
+	if _, err := f.d.Pool().Exec(ctx, `INSERT INTO ordering.not_received_reports (id, order_id, request_id, status, reason_code, reported_at, respond_due_at, closed_at, refund_amount, refund_revoked_at)
+VALUES ($1, $2, $3, 'APPROVED', 'NOT_DELIVERED', now(), now(), now(), 1, now())`, report, n.ID, uuid.NewV7()); err != nil {
+		t.Fatal(err)
+	}
+	view, err := f.ordering.BuyerAfterSale(ctx, n.Owner.BuyerID, report)
+	if err != nil || !view.AfterSale.NotReceived.RefundRevoked {
+		t.Fatalf("撤銷的未收到 = %+v, %v", view.AfterSale.NotReceived, err)
+	}
+}

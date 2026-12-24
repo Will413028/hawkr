@@ -159,7 +159,7 @@
    "file": "website/features/after-sales/components/AfterSaleProgress.tsx",
    "old": " ||\n\t\t\trefund?.state === OrderRefundState.REVOKED",
    "new": "",
-   "test": "features/after-sales/after-sales-screens.unit.test.ts says a canceled refund was canceled",
+   "test": "features/after-sales/after-sales-screens.unit.test.ts stops the refund step when the refund was canceled",
    "why": "撤銷的退款步驟仍顯示進行中"
   },
   {
@@ -197,6 +197,51 @@
    "new": "return note === \"\\u0000\" ? \"\" : null;",
    "test": "tests/handle-refund.test.ts 處理重複退款",
    "why": "重複退款不用填備註"
+  },
+  {
+   "id": "anomaly-only-hides-needs-action",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/admin.sql.go",
+   "old": "r.status IN ('ANOMALY', 'NEEDS_ACTION'))",
+   "new": "r.status = 'ANOMALY')",
+   "test": "internal/httpapi/payment ^TestAnomalyOnlyListsEveryRefundAPersonMustHandle$",
+   "why": "只看異常看不到待處理的退款"
+  },
+  {
+   "id": "summary-drops-revoked",
+   "stack": "go",
+   "file": "backend/internal/httpapi/ordering/aftersales.go",
+   "old": "out.RefundRevoked = a.Return.RefundRevoked",
+   "new": "out.RefundRevoked = a.Return == nil",
+   "test": "internal/httpapi/ordering ^TestAfterSaleMessagesSayTheRefundWasRevoked$",
+   "why": "售後摘要不帶撤銷"
+  },
+  {
+   "id": "assistant-keeps-amount",
+   "stack": "go",
+   "file": "backend/internal/app/assistant.go",
+   "old": "if r.RefundRevoked {\n\t\t\t\tlatest.RefundAmount = nil",
+   "new": "if r.RefundRevoked && latest == nil {\n\t\t\t\tlatest.RefundAmount = nil",
+   "test": "internal/app ^TestLatestAfterSaleGivesNoRefundAmountOnceTheRefundIsRevoked$",
+   "why": "助理仍給撤銷的退款金額"
+  },
+  {
+   "id": "web-after-sale-says-refunded",
+   "stack": "website",
+   "file": "website/features/after-sales/presentation.ts",
+   "old": "if (entry.refundRevoked) {",
+   "new": "if (entry.refundRevoked && !entry.id) {",
+   "test": "features/after-sales/after-sales-screens.unit.test.ts says so on the buyer list",
+   "why": "撤銷的售後仍顯示已退款"
+  },
+  {
+   "id": "admin-status-keeps-anomaly-only",
+   "stack": "admin",
+   "file": "admin/src/app/admin/anomalies/payment-lists.ts",
+   "old": "if (patch.status) return { ...next, anomalyOnly: false };",
+   "new": "if (patch.status) return next;",
+   "test": "tests/refund-attention.test.ts 從訂單頁連結",
+   "why": "選指定狀態仍帶只看異常"
   }
  ]
 }

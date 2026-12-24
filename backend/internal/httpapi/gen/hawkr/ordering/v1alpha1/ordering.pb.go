@@ -4061,6 +4061,7 @@ type AfterSaleSummary struct {
 	Status        isAfterSaleSummary_Status `protobuf_oneof:"status"`
 	NextDueAt     *timestamppb.Timestamp    `protobuf:"bytes,6,opt,name=next_due_at,json=nextDueAt,proto3" json:"next_due_at,omitempty"`
 	CreatedAt     *timestamppb.Timestamp    `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	RefundRevoked bool                      `protobuf:"varint,8,opt,name=refund_revoked,json=refundRevoked,proto3" json:"refund_revoked,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4155,6 +4156,13 @@ func (x *AfterSaleSummary) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *AfterSaleSummary) GetRefundRevoked() bool {
+	if x != nil {
+		return x.RefundRevoked
+	}
+	return false
+}
+
 type isAfterSaleSummary_Status interface {
 	isAfterSaleSummary_Status()
 }
@@ -4184,6 +4192,7 @@ type AfterSale struct {
 	//	*AfterSale_NotReceivedReport
 	Detail                isAfterSale_Detail     `protobuf_oneof:"detail"`
 	PersonalDataClearedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=personal_data_cleared_at,json=personalDataClearedAt,proto3" json:"personal_data_cleared_at,omitempty"`
+	RefundRevoked         bool                   `protobuf:"varint,9,opt,name=refund_revoked,json=refundRevoked,proto3" json:"refund_revoked,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -4283,6 +4292,13 @@ func (x *AfterSale) GetPersonalDataClearedAt() *timestamppb.Timestamp {
 		return x.PersonalDataClearedAt
 	}
 	return nil
+}
+
+func (x *AfterSale) GetRefundRevoked() bool {
+	if x != nil {
+		return x.RefundRevoked
+	}
+	return false
 }
 
 type isAfterSale_Detail interface {
@@ -6896,7 +6912,7 @@ const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\x1eRevealRecipientContactResponse\x12J\n" +
 	"\trecipient\x18\x01 \x01(\v2'.hawkr.ordering.v1alpha1.OrderRecipientB\x03\xe0A\x03R\trecipient\x12\"\n" +
 	"\n" +
-	"buyer_note\x18\x02 \x01(\tB\x03\xe0A\x03R\tbuyerNote\"\xd6\x03\n" +
+	"buyer_note\x18\x02 \x01(\tB\x03\xe0A\x03R\tbuyerNote\"\x82\x04\n" +
 	"\x10AfterSaleSummary\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12?\n" +
 	"\x04type\x18\x02 \x01(\x0e2&.hawkr.ordering.v1alpha1.AfterSaleTypeB\x03\xe0A\x03R\x04type\x12\x1e\n" +
@@ -6905,8 +6921,9 @@ const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\x13not_received_status\x18\x05 \x01(\x0e20.hawkr.ordering.v1alpha1.NotReceivedReportStatusB\x03\xe0A\x03H\x00R\x11notReceivedStatus\x12?\n" +
 	"\vnext_due_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tnextDueAt\x12>\n" +
 	"\n" +
-	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tcreatedAtB\b\n" +
-	"\x06status\"\x9f\x04\n" +
+	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tcreatedAt\x12*\n" +
+	"\x0erefund_revoked\x18\b \x01(\bB\x03\xe0A\x03R\rrefundRevokedB\b\n" +
+	"\x06status\"\xcb\x04\n" +
 	"\tAfterSale\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12\x1e\n" +
 	"\border_no\x18\x02 \x01(\tB\x03\xe0A\x03R\aorderNo\x12?\n" +
@@ -6916,7 +6933,8 @@ const file_hawkr_ordering_v1alpha1_ordering_proto_rawDesc = "" +
 	"\vnext_due_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\tnextDueAt\x12T\n" +
 	"\x0ereturn_request\x18\x06 \x01(\v2&.hawkr.ordering.v1alpha1.ReturnRequestB\x03\xe0A\x03H\x00R\rreturnRequest\x12a\n" +
 	"\x13not_received_report\x18\a \x01(\v2*.hawkr.ordering.v1alpha1.NotReceivedReportB\x03\xe0A\x03H\x00R\x11notReceivedReport\x12X\n" +
-	"\x18personal_data_cleared_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x15personalDataClearedAtB\b\n" +
+	"\x18personal_data_cleared_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\x15personalDataClearedAt\x12*\n" +
+	"\x0erefund_revoked\x18\t \x01(\bB\x03\xe0A\x03R\rrefundRevokedB\b\n" +
 	"\x06detail\"\x88\x01\n" +
 	"\x11AfterSaleEvidence\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\x03R\x02id\x12G\n" +
