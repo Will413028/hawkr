@@ -14,6 +14,7 @@ import (
 
 type Buyers interface {
 	LockActive(ctx context.Context, buyerID int64) error
+	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
 }
 
 type StoreBlocks interface {

@@ -114,7 +114,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
 	sellers := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: med,
+		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: med, ErasableBuyers: buyers.ErasableBuyerIDs,
 		ProductStores: sellerProducts{catalog: catalogModule}, ProfileProducts: sellerProducts{catalog: catalogModule}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
 	})
 	measureLookup.bind(sellers)
@@ -132,7 +132,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	delegationDeps := delegation.Deps{Events: events.NewBus(), DB: d, Identity: accounts, Seller: sellers, Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
-	moderationModule := newModeration(d, bus, socialModule, reviewModule, imModule, sellers, buyers, suspension, logger)
+	moderationModule := newModeration(d, bus, queue, socialModule, reviewModule, imModule, sellers, buyers, suspension, logger)
 	deletion := offboarding.New(offboarding.Deps{
 		DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: lifecycleDeletionOrders{}, Ordering: lifecycleDeletionOrders{}, Events: bus, Jobs: queue, Now: clock, NewID: uuid.NewV7, Logger: logger,
 	})

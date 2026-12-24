@@ -201,7 +201,7 @@ func New(d Deps) *Module {
 			NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		}),
 		read:  rd,
-		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Evidence: ev, NewID: d.NewID, Now: d.Now, Logger: d.Logger}),
+		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Evidence: ev, Buyers: d.Buyers, Stores: d.Stores, NewID: d.NewID, Now: d.Now, Logger: d.Logger}),
 	}
 }
 
@@ -295,7 +295,15 @@ func (m *Module) MessageParties(ctx context.Context, messageID uuid.UUID) (Conve
 }
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
+	return m.purge.EnqueueHide(ctx, e.BuyerID)
+}
+
+func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
 	return m.purge.EnqueueErase(ctx, PartyBuyer, e.BuyerID)
+}
+
+func (m *Module) HideBuyerMessages(ctx context.Context, buyerID int64) error {
+	return m.purge.Hide(ctx, buyerID)
 }
 
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
@@ -307,6 +315,8 @@ func (m *Module) ErasePartyMessages(ctx context.Context, kind PartyKind, id int6
 }
 
 func (m *Module) SweepErase(ctx context.Context) (int, error) { return m.purge.Sweep(ctx) }
+
+func (m *Module) SweepHidden(ctx context.Context) (int, error) { return m.purge.SweepHide(ctx) }
 
 func (m *Module) AddWorkers(workers *river.Workers) {
 	purge.AddWorkers(workers, m.purge)

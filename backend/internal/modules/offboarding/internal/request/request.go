@@ -36,7 +36,6 @@ type Seller interface {
 	LockForDeletion(context.Context, int64) error
 	BeginDeletion(context.Context, int64) error
 	CloseForDeletion(context.Context, int64) error
-	ClearBlocksAgainstBuyer(context.Context, int64) error
 	ListClosingStores(context.Context, int64, int) ([]seller.StoreAccount, error)
 	Store(context.Context, int64) (seller.Store, error)
 	StoreIsClosing(context.Context, int64) (bool, error)
@@ -381,9 +380,6 @@ func (s *Service) lockParticipants(ctx context.Context, snap snapshot) error {
 
 func (s *Service) closeParticipants(ctx context.Context, snap snapshot) error {
 	if err := s.lockParticipants(ctx, snap); err != nil {
-		return err
-	}
-	if err := s.d.Seller.ClearBlocksAgainstBuyer(ctx, snap.buyerID); err != nil {
 		return err
 	}
 	if err := s.d.Buyer.CloseForDeletion(ctx, snap.buyerID); err != nil {

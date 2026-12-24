@@ -325,7 +325,11 @@ func (q *Queries) LockReportTarget(ctx context.Context, id uuid.UUID) (uuid.UUID
 }
 
 const messageForEvidence = `-- name: MessageForEvidence :one
-SELECT m.id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.created_at, m.erased_at, m.conversation_id, c.buyer_id, c.store_id
+SELECT m.id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.created_at, m.erased_at, m.conversation_id, c.buyer_id, c.store_id,
+       CASE WHEN m.sender_kind = 'BUYER'
+            THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
+            ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
+       END::boolean AS author_gone
 FROM im.messages AS m JOIN im.conversations AS c ON c.id = m.conversation_id WHERE m.id = $1
 `
 
@@ -341,6 +345,7 @@ type MessageForEvidenceRow struct {
 	ConversationID uuid.UUID
 	BuyerID        int64
 	StoreID        int64
+	AuthorGone     bool
 }
 
 func (q *Queries) MessageForEvidence(ctx context.Context, id uuid.UUID) (MessageForEvidenceRow, error) {
@@ -358,6 +363,7 @@ func (q *Queries) MessageForEvidence(ctx context.Context, id uuid.UUID) (Message
 		&i.ConversationID,
 		&i.BuyerID,
 		&i.StoreID,
+		&i.AuthorGone,
 	)
 	return i, err
 }

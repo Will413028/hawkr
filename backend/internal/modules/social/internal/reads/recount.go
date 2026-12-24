@@ -42,12 +42,17 @@ func grouped(key ColumnString, from ReadableTable, where BoolExpression, alias s
 	return t, StringColumn("key").From(t), IntegerColumn("n").From(t)
 }
 
+func activeBuyer(buyerID ColumnInteger) BoolExpression {
+	ia := table.InactiveAuthors.AS("ia")
+	return NOT(EXISTS(SELECT(ia.BuyerID).FROM(ia).WHERE(ia.BuyerID.EQ(buyerID))))
+}
+
 func RecountPostStatsBatch(after, upper uuid.UUID) UpdateStatement {
 	st, ps := table.PostStats, table.PostStats.AS("ps")
 	l, sh := table.PostLikes.AS("l"), table.PostShares.AS("sh")
 	c := visibility.CommentsOf("c", visibility.Anonymous)
-	lk, lkKey, lkN := grouped(l.PostID, l, within(l.PostID, after, upper), "lk")
-	shs, shKey, shN := grouped(sh.PostID, sh, within(sh.PostID, after, upper), "shs")
+	lk, lkKey, lkN := grouped(l.PostID, l, within(l.PostID, after, upper).AND(activeBuyer(l.BuyerID)), "lk")
+	shs, shKey, shN := grouped(sh.PostID, sh, within(sh.PostID, after, upper).AND(activeBuyer(sh.BuyerID)), "shs")
 	cc, ccKey, ccN := grouped(c.T.PostID, c.T, within(c.T.PostID, after, upper).AND(c.Counted()), "cc")
 	v := SELECT(
 		ps.PostID.AS("id"),
@@ -75,7 +80,7 @@ func RecountCommentStatsBatch(after, upper uuid.UUID) UpdateStatement {
 	st, cs := table.CommentStats, table.CommentStats.AS("cs")
 	l := table.CommentLikes.AS("l")
 	c := visibility.CommentsOf("c", visibility.Anonymous)
-	lk, lkKey, lkN := grouped(l.CommentID, l, within(l.CommentID, after, upper), "lk")
+	lk, lkKey, lkN := grouped(l.CommentID, l, within(l.CommentID, after, upper).AND(l.ActorKind.NOT_EQ(NewEnumValue("BUYER")).OR(activeBuyer(l.ActorID))), "lk")
 	rp, rpKey, rpN := grouped(c.T.ParentID, c.T, within(c.T.ParentID, after, upper).AND(c.Counted()), "rp")
 	v := SELECT(
 		cs.CommentID.AS("id"),

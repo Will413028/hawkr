@@ -132,7 +132,10 @@ func (s *Service) replay(ctx context.Context, l uitext.Locale, in model.SendInpu
 	if !same {
 		return model.Message{}, false, apperr.ForUser(apperr.KindInvalidInput, text.ImRequestIdReused(l)).On("RequestID")
 	}
-	return rows.Message(rows.MessageRow(row)), true, nil
+	return rows.Message(rows.MessageRow{
+		ID: row.ID, ConversationID: row.ConversationID, Seq: row.Seq, SenderKind: row.SenderKind, MessageType: row.MessageType,
+		Content: row.Content, ImageAssetID: row.ImageAssetID, ImageObjectKey: row.ImageObjectKey, CreatedAt: row.CreatedAt, ErasedAt: row.ErasedAt, Hidden: row.Hidden,
+	}), true, nil
 }
 
 func (s *Service) closedGuardError(l uitext.Locale, buyerErr, storeErr error, sender model.PartyKind) error {

@@ -71,6 +71,8 @@ type Deps struct {
 	Media  model.Media
 	KYCMAC *seal.MAC
 
+	ErasableBuyers func(context.Context, []int64) ([]int64, error)
+
 	Payment *payment.Module
 
 	Registry Registry
@@ -146,7 +148,7 @@ func New(d Deps) *Module {
 		prospect: prospect.New(prospect.Deps{
 			DB: d.DB, Events: d.Events, Media: d.Media, Now: d.Now,
 		}),
-		block:       block.New(block.Deps{DB: d.DB, Now: d.Now}),
+		block:       block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, ErasableBuyers: d.ErasableBuyers}),
 		shipProfile: shipprofile.New(shipprofile.Deps{DB: d.DB, Events: d.Events, Products: d.ProfileProducts, Now: d.Now}),
 		views:       views.New(views.Deps{DB: d.DB, ProductStores: d.ProductStores, Now: d.Now}),
 		devSeed:     devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
@@ -564,6 +566,7 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 	m.purge.AddWorkers(workers)
 	m.profile.AddWorkers(workers)
 	m.views.AddWorkers(workers)
+	m.block.AddWorkers(workers)
 }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
@@ -572,6 +575,7 @@ func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 	jobs = append(jobs, m.purge.PeriodicJobs()...)
 	jobs = append(jobs, m.profile.PeriodicJobs()...)
 	jobs = append(jobs, m.views.PeriodicJobs()...)
+	jobs = append(jobs, m.block.PeriodicJobs()...)
 	jobs = append(jobs, m.kyc.PeriodicJobs()...)
 	return jobs
 }

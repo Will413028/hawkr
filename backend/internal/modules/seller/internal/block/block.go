@@ -8,17 +8,25 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 type Deps struct {
-	DB  *db.DB
-	Now func() time.Time
+	DB   *db.DB
+	Jobs jobs.Enqueuer
+	Now  func() time.Time
+
+	ErasableBuyers func(context.Context, []int64) ([]int64, error)
 }
 
-type Service struct{ d Deps }
+type Service struct {
+	d    Deps
+	pres *preservation.Registry
+}
 
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
 
 func (s *Service) Add(ctx context.Context, storeID, buyerID int64) (bool, error) {
 	if err := model.Positive(storeID, buyerID); err != nil {
@@ -128,11 +136,4 @@ func (s *Service) BlockedBuyers(ctx context.Context, storeID int64, buyerIDs []i
 		result[id] = true
 	}
 	return result, nil
-}
-
-func (s *Service) ClearAgainstBuyer(ctx context.Context, buyerID int64) error {
-	if err := model.Positive(buyerID); err != nil {
-		return err
-	}
-	return store.New(s.d.DB.Conn(ctx)).ClearStoreBlocksAgainstBuyer(ctx, buyerID)
 }

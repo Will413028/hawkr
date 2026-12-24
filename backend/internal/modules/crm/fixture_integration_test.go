@@ -183,7 +183,7 @@ func setup(t *testing.T) *fixture {
 		return ids()
 	}
 	m := crm.New(crm.Deps{DB: d, Jobs: q, Buyers: owner, Stores: gate, NewID: newID, Now: now, Logger: log})
-	events.Subscribe(bus, m.OnBuyerDeleted)
+	events.Subscribe(bus, m.OnBuyerErasable)
 	events.Subscribe(bus, m.OnStoreRetired)
 	return &fixture{t: t, db: d, m: m, q: q, owner: owner, bus: bus, gate: gate, tick: &tick, onNewID: hook, storeA: storeIDs[0], storeB: storeIDs[1], storeC: storeIDs[2]}
 }

@@ -16,6 +16,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -334,6 +335,16 @@ func (f *fixture) buyerDeleted(t *testing.T, buyerID int64) {
 	}
 }
 
+func (f *fixture) buyerErasable(t *testing.T, buyerID int64) {
+	t.Helper()
+	ctx := context.Background()
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.m.OnBuyerErasable(ctx, buyer.BuyerErasable{BuyerID: buyerID, OccurredAt: f.clock()})
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (f *fixture) storeRetired(t *testing.T, storeID int64) {
 	t.Helper()
 	ctx := context.Background()
@@ -467,8 +478,8 @@ func TestPendingDeletionBuyerCanStillSend(t *testing.T) {
 		t.Fatalf("刪除申請不抹訊息：%d", n)
 	}
 	f.buyerDeleted(t, b1)
-	if n := f.jobs.count("im.erase_party"); n != 1 {
-		t.Fatalf("關閉之後才排抹除 job：%d", n)
+	if n := f.jobs.count("im.hide_buyer"); n != 1 || f.jobs.count("im.erase_party") != 0 {
+		t.Fatalf("關閉之後只排隱藏 job：%d", n)
 	}
 	if _, err := f.m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: f.buyerParty(b1), CounterpartID: f.s1, Type: im.TypeText, Text: "after"}); kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("關閉之後被擋：%v", err)
@@ -491,11 +502,15 @@ func TestSendCallsOrdersOutsideTheWriteTransaction(t *testing.T) {
 	}
 }
 
-func TestSubscriberEnqueuesTheEraseJob(t *testing.T) {
+func TestSubscriberEnqueuesTheHideThenTheEraseJob(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	f.say(t, f.buyerParty(b1), f.s1, "hi")
 	f.buyerDeleted(t, b1)
+	if n := f.jobs.count("im.hide_buyer"); n != 1 || f.jobs.count("im.erase_party") != 0 {
+		t.Fatalf("停用只排隱藏 job %d 個", n)
+	}
+	f.buyerErasable(t, b1)
 	if n := f.jobs.count("im.erase_party"); n != 1 {
 		t.Fatalf("抹除 job %d 個", n)
 	}
@@ -548,6 +563,10 @@ func TestSweepRequeuesDroppedEraseJobs(t *testing.T) {
 	f.say(t, f.buyerParty(b1), f.s1, "hi")
 	f.buyerDeleted(t, b1)
 	f.jobs.reset()
+	if n, err := f.m.SweepErase(ctx); err != nil || n != 0 {
+		t.Fatalf("只停用、還不可清除的買家不補排：n=%d err=%v", n, err)
+	}
+	f.exec(t, "UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now(), erasable_at = now() WHERE buyer_id = $1", b1)
 	n, err := f.m.SweepErase(ctx)
 	if err != nil || n != 1 || f.jobs.count("im.erase_party") != 1 {
 		t.Fatalf("補排 n=%d jobs=%d err=%v", n, f.jobs.count("im.erase_party"), err)
@@ -567,8 +586,8 @@ func TestSweepReachesPartiesBeyondOneBatch(t *testing.T) {
 	ctx := context.Background()
 	const parties = 230
 	last := int64(1000 + parties - 1)
-	f.exec(t, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at)
-		OVERRIDING SYSTEM VALUE SELECT g, 1000000 + g, 'CLOSED', 'b', now(), now(), now() FROM generate_series(1000, $1::bigint) AS g`, last)
+	f.exec(t, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
+		OVERRIDING SYSTEM VALUE SELECT g, 1000000 + g, 'CLOSED', 'b', now(), now(), now(), now() FROM generate_series(1000, $1::bigint) AS g`, last)
 	f.exec(t, `INSERT INTO im.conversations (id, buyer_id, store_id, last_seq, last_message_at, created_at)
 		SELECT gen_random_uuid(), g, $2, 1, now(), now() FROM generate_series(1000, $1::bigint) AS g`, last, f.s1)
 	f.exec(t, `INSERT INTO im.messages (id, conversation_id, seq, sender_kind, message_type, content, created_at, request_id)

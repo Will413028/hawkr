@@ -36,7 +36,24 @@ FROM seller.store_blocks
 WHERE store_id = $1 AND buyer_id = ANY($2::bigint[])
 ORDER BY buyer_id;
 
--- name: ClearStoreBlocksAgainstBuyer :exec
+-- name: LockStoreBlocksAgainstBuyer :many
+SELECT store_id
+FROM seller.store_blocks
+WHERE buyer_id = sqlc.arg(buyer_id)
+ORDER BY store_id
+FOR UPDATE;
+
+-- name: DeleteStoreBlocksOfStores :exec
 DELETE
 FROM seller.store_blocks
-WHERE buyer_id = $1;
+WHERE buyer_id = sqlc.arg(buyer_id) AND store_id = ANY(sqlc.arg(store_ids)::bigint[]);
+
+-- name: ListBlockedBuyerIDs :many
+SELECT DISTINCT buyer_id
+FROM seller.store_blocks
+WHERE buyer_id > sqlc.arg(after_buyer_id)
+ORDER BY buyer_id
+LIMIT sqlc.arg(max_rows);
+
+-- name: StoreAccountID :one
+SELECT account_id FROM seller.stores WHERE store_id = sqlc.arg(store_id);

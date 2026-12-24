@@ -345,7 +345,7 @@ func (s *Service) freezeOne(ctx context.Context, in *FreezeInput, ref Ref) (Snap
 	if err != nil {
 		return Snapshot{}, false, err
 	}
-	if m.ErasedAt != nil {
+	if m.ErasedAt != nil || m.AuthorGone {
 		if in.Holder.Kind == preservation.HolderReportCase {
 			return Snapshot{}, false, ErrReportTargetNotFound
 		}

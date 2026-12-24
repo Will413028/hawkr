@@ -291,7 +291,7 @@ func New(d Deps) *Module {
 		sanction: sanctions,
 		evidence: ev,
 		stats:    st,
-		purge:    purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Stats: st, Cache: cache, Cancel: cancel, Evidence: ev, Now: d.Now}),
+		purge:    purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Stats: st, Cache: cache, Cancel: cancel, Evidence: ev, Buyers: d.Buyers, Stores: d.Stores, Now: d.Now}),
 		jobs:     d.Jobs,
 		cancel:   cancel,
 		now:      d.Now,
@@ -553,16 +553,16 @@ func (m *Module) SweepPurge(ctx context.Context) (int, error) { return m.purge.S
 func (m *Module) CleanupViews(ctx context.Context) error { return m.purge.CleanupViews(ctx) }
 
 func (m *Module) OnBuyerDeletionRequested(ctx context.Context, e buyer.BuyerDeletionRequested) error {
-	if _, err := m.stats.MarkAuthorInactive(ctx, e.BuyerID, e.OccurredAt); err != nil {
-		return err
-	}
-	return purge.EnqueueBuyer(ctx, m.jobs, e.BuyerID)
+	_, err := m.stats.MarkAuthorInactive(ctx, e.BuyerID, e.OccurredAt)
+	return err
 }
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
-	if _, err := m.stats.MarkAuthorInactive(ctx, e.BuyerID, e.OccurredAt); err != nil {
-		return err
-	}
+	_, err := m.stats.MarkAuthorInactive(ctx, e.BuyerID, e.OccurredAt)
+	return err
+}
+
+func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
 	return purge.EnqueueBuyer(ctx, m.jobs, e.BuyerID)
 }
 

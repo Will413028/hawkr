@@ -38,6 +38,14 @@ func (m *Module) BuyersBlockedByStore(ctx context.Context, storeID int64, buyerI
 	return m.block.BlockedBuyers(ctx, storeID, buyerIDs)
 }
 
-func (m *Module) ClearBlocksAgainstBuyer(ctx context.Context, buyerID int64) error {
-	return m.block.ClearAgainstBuyer(ctx, buyerID)
+func (m *Module) OnBuyerErasable(ctx context.Context, buyerID int64) error {
+	return m.block.EnqueueClear(ctx, buyerID)
+}
+
+func (m *Module) ClearErasableBuyerBlocks(ctx context.Context, buyerID int64) error {
+	return m.block.Clear(ctx, buyerID)
+}
+
+func (m *Module) SweepBuyerBlocks(ctx context.Context) error {
+	return m.block.Sweep(ctx)
 }

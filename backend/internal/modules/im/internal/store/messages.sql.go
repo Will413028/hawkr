@@ -38,7 +38,11 @@ SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content,
        CASE WHEN m.sender_kind = 'BUYER'
             THEN EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
             ELSE EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
-       END::boolean AS receiver_inactive
+       END::boolean AS receiver_inactive,
+       CASE WHEN m.sender_kind = 'BUYER'
+            THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
+            ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
+       END::boolean AS author_gone
 FROM im.messages AS m
 JOIN im.conversations AS c ON c.id = m.conversation_id
 LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
@@ -60,6 +64,7 @@ type GetMessageForRelayRow struct {
 	StoreID          int64
 	Hidden           bool
 	ReceiverInactive bool
+	AuthorGone       bool
 }
 
 func (q *Queries) GetMessageForRelay(ctx context.Context, id uuid.UUID) (GetMessageForRelayRow, error) {
@@ -80,6 +85,7 @@ func (q *Queries) GetMessageForRelay(ctx context.Context, id uuid.UUID) (GetMess
 		&i.StoreID,
 		&i.Hidden,
 		&i.ReceiverInactive,
+		&i.AuthorGone,
 	)
 	return i, err
 }
@@ -87,7 +93,7 @@ func (q *Queries) GetMessageForRelay(ctx context.Context, id uuid.UUID) (GetMess
 const insertMessage = `-- name: InsertMessage :one
 INSERT INTO im.messages (id, conversation_id, seq, sender_kind, request_id, message_type, content, image_asset_id, image_object_key, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id, conversation_id, seq, sender_kind, request_id, message_type, content, image_asset_id, image_object_key, created_at, erased_at
+RETURNING id, conversation_id, seq, sender_kind, request_id, message_type, content, image_asset_id, image_object_key, image_withdrawn, created_at, erased_at
 `
 
 type InsertMessageParams struct {
@@ -127,18 +133,55 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (I
 		&i.Content,
 		&i.ImageAssetID,
 		&i.ImageObjectKey,
+		&i.ImageWithdrawn,
 		&i.CreatedAt,
 		&i.ErasedAt,
 	)
 	return i, err
 }
 
-const listInactivePartiesWithMessages = `-- name: ListInactivePartiesWithMessages :many
+const listDeactivatedBuyersWithPublicImages = `-- name: ListDeactivatedBuyersWithPublicImages :many
+SELECT cb.buyer_id FROM buyer.pub_closed_buyers() AS cb
+WHERE cb.buyer_id > $1::bigint
+  AND EXISTS (
+    SELECT 1 FROM im.conversations c JOIN im.messages m ON m.conversation_id = c.id
+    WHERE c.buyer_id = cb.buyer_id AND m.sender_kind = 'BUYER' AND m.image_asset_id IS NOT NULL AND NOT m.image_withdrawn
+  )
+ORDER BY cb.buyer_id
+LIMIT $2
+`
+
+type ListDeactivatedBuyersWithPublicImagesParams struct {
+	AfterID int64
+	MaxRows int32
+}
+
+func (q *Queries) ListDeactivatedBuyersWithPublicImages(ctx context.Context, arg ListDeactivatedBuyersWithPublicImagesParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listDeactivatedBuyersWithPublicImages, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listErasablePartiesWithMessages = `-- name: ListErasablePartiesWithMessages :many
 SELECT kind::text AS kind, party_id::bigint AS party_id FROM (
-    SELECT 'BUYER' AS kind, cb.buyer_id AS party_id FROM buyer.pub_closed_buyers() AS cb
+    SELECT 'BUYER' AS kind, eb.buyer_id AS party_id FROM buyer.pub_erasable_buyers() AS eb
     WHERE EXISTS (
         SELECT 1 FROM im.conversations AS c JOIN im.messages AS m ON m.conversation_id = c.id
-        WHERE c.buyer_id = cb.buyer_id AND m.sender_kind = 'BUYER' AND m.erased_at IS NULL)
+        WHERE c.buyer_id = eb.buyer_id AND m.sender_kind = 'BUYER' AND m.erased_at IS NULL)
     UNION ALL
     SELECT 'STORE' AS kind, rs.store_id AS party_id FROM seller.pub_retired_stores() AS rs
     WHERE EXISTS (
@@ -150,26 +193,26 @@ ORDER BY kind, party_id
 LIMIT $3
 `
 
-type ListInactivePartiesWithMessagesParams struct {
+type ListErasablePartiesWithMessagesParams struct {
 	AfterKind string
 	AfterID   int64
 	MaxRows   int32
 }
 
-type ListInactivePartiesWithMessagesRow struct {
+type ListErasablePartiesWithMessagesRow struct {
 	Kind    string
 	PartyID int64
 }
 
-func (q *Queries) ListInactivePartiesWithMessages(ctx context.Context, arg ListInactivePartiesWithMessagesParams) ([]ListInactivePartiesWithMessagesRow, error) {
-	rows, err := q.db.Query(ctx, listInactivePartiesWithMessages, arg.AfterKind, arg.AfterID, arg.MaxRows)
+func (q *Queries) ListErasablePartiesWithMessages(ctx context.Context, arg ListErasablePartiesWithMessagesParams) ([]ListErasablePartiesWithMessagesRow, error) {
+	rows, err := q.db.Query(ctx, listErasablePartiesWithMessages, arg.AfterKind, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListInactivePartiesWithMessagesRow{}
+	items := []ListErasablePartiesWithMessagesRow{}
 	for rows.Next() {
-		var i ListInactivePartiesWithMessagesRow
+		var i ListErasablePartiesWithMessagesRow
 		if err := rows.Scan(&i.Kind, &i.PartyID); err != nil {
 			return nil, err
 		}
@@ -183,8 +226,13 @@ func (q *Queries) ListInactivePartiesWithMessages(ctx context.Context, arg ListI
 
 const listMessagesAfter = `-- name: ListMessagesAfter :many
 SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden
+       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden,
+       CASE WHEN m.sender_kind = 'BUYER'
+            THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
+            ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
+       END::boolean AS author_gone
 FROM im.messages AS m
+JOIN im.conversations AS c ON c.id = m.conversation_id
 LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE m.conversation_id = $1 AND m.seq > $2::bigint
 ORDER BY m.seq
@@ -209,6 +257,7 @@ type ListMessagesAfterRow struct {
 	CreatedAt      time.Time
 	ErasedAt       *time.Time
 	Hidden         bool
+	AuthorGone     bool
 }
 
 func (q *Queries) ListMessagesAfter(ctx context.Context, arg ListMessagesAfterParams) ([]ListMessagesAfterRow, error) {
@@ -232,6 +281,7 @@ func (q *Queries) ListMessagesAfter(ctx context.Context, arg ListMessagesAfterPa
 			&i.CreatedAt,
 			&i.ErasedAt,
 			&i.Hidden,
+			&i.AuthorGone,
 		); err != nil {
 			return nil, err
 		}
@@ -245,8 +295,13 @@ func (q *Queries) ListMessagesAfter(ctx context.Context, arg ListMessagesAfterPa
 
 const listMessagesBefore = `-- name: ListMessagesBefore :many
 SELECT m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.image_object_key, m.created_at, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden
+       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden,
+       CASE WHEN m.sender_kind = 'BUYER'
+            THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
+            ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
+       END::boolean AS author_gone
 FROM im.messages AS m
+JOIN im.conversations AS c ON c.id = m.conversation_id
 LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
 WHERE m.conversation_id = $1
   AND ($2::bigint = 0 OR m.seq < $2::bigint)
@@ -272,6 +327,7 @@ type ListMessagesBeforeRow struct {
 	CreatedAt      time.Time
 	ErasedAt       *time.Time
 	Hidden         bool
+	AuthorGone     bool
 }
 
 func (q *Queries) ListMessagesBefore(ctx context.Context, arg ListMessagesBeforeParams) ([]ListMessagesBeforeRow, error) {
@@ -295,6 +351,7 @@ func (q *Queries) ListMessagesBefore(ctx context.Context, arg ListMessagesBefore
 			&i.CreatedAt,
 			&i.ErasedAt,
 			&i.Hidden,
+			&i.AuthorGone,
 		); err != nil {
 			return nil, err
 		}
@@ -306,27 +363,70 @@ func (q *Queries) ListMessagesBefore(ctx context.Context, arg ListMessagesBefore
 	return items, nil
 }
 
-const lockBuyerMessageBatch = `-- name: LockBuyerMessageBatch :many
+const lockBuyerImageBatch = `-- name: LockBuyerImageBatch :many
 SELECT m.id, m.image_asset_id FROM im.messages AS m
 JOIN im.conversations AS c ON c.id = m.conversation_id
-WHERE c.buyer_id = $1 AND m.sender_kind = 'BUYER' AND m.erased_at IS NULL
+WHERE c.buyer_id = $1 AND m.sender_kind = 'BUYER' AND m.image_asset_id IS NOT NULL AND m.id > $2::uuid
 ORDER BY m.id
-LIMIT $2
+LIMIT $3
+FOR NO KEY UPDATE OF m
+`
+
+type LockBuyerImageBatchParams struct {
+	BuyerID int64
+	AfterID uuid.UUID
+	MaxRows int32
+}
+
+type LockBuyerImageBatchRow struct {
+	ID           uuid.UUID
+	ImageAssetID *uuid.UUID
+}
+
+func (q *Queries) LockBuyerImageBatch(ctx context.Context, arg LockBuyerImageBatchParams) ([]LockBuyerImageBatchRow, error) {
+	rows, err := q.db.Query(ctx, lockBuyerImageBatch, arg.BuyerID, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockBuyerImageBatchRow{}
+	for rows.Next() {
+		var i LockBuyerImageBatchRow
+		if err := rows.Scan(&i.ID, &i.ImageAssetID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockBuyerMessageBatch = `-- name: LockBuyerMessageBatch :many
+SELECT m.id, m.image_asset_id, c.buyer_id, c.store_id FROM im.messages AS m
+JOIN im.conversations AS c ON c.id = m.conversation_id
+WHERE c.buyer_id = $1 AND m.sender_kind = 'BUYER' AND m.erased_at IS NULL AND m.id > $2::uuid
+ORDER BY m.id
+LIMIT $3
 FOR NO KEY UPDATE OF m
 `
 
 type LockBuyerMessageBatchParams struct {
 	BuyerID int64
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
 type LockBuyerMessageBatchRow struct {
 	ID           uuid.UUID
 	ImageAssetID *uuid.UUID
+	BuyerID      int64
+	StoreID      int64
 }
 
 func (q *Queries) LockBuyerMessageBatch(ctx context.Context, arg LockBuyerMessageBatchParams) ([]LockBuyerMessageBatchRow, error) {
-	rows, err := q.db.Query(ctx, lockBuyerMessageBatch, arg.BuyerID, arg.MaxRows)
+	rows, err := q.db.Query(ctx, lockBuyerMessageBatch, arg.BuyerID, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -334,7 +434,12 @@ func (q *Queries) LockBuyerMessageBatch(ctx context.Context, arg LockBuyerMessag
 	items := []LockBuyerMessageBatchRow{}
 	for rows.Next() {
 		var i LockBuyerMessageBatchRow
-		if err := rows.Scan(&i.ID, &i.ImageAssetID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.ImageAssetID,
+			&i.BuyerID,
+			&i.StoreID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -367,26 +472,29 @@ func (q *Queries) LockSendRequest(ctx context.Context, arg LockSendRequestParams
 }
 
 const lockStoreMessageBatch = `-- name: LockStoreMessageBatch :many
-SELECT m.id, m.image_asset_id FROM im.messages AS m
+SELECT m.id, m.image_asset_id, c.buyer_id, c.store_id FROM im.messages AS m
 JOIN im.conversations AS c ON c.id = m.conversation_id
-WHERE c.store_id = $1 AND m.sender_kind = 'STORE' AND m.erased_at IS NULL
+WHERE c.store_id = $1 AND m.sender_kind = 'STORE' AND m.erased_at IS NULL AND m.id > $2::uuid
 ORDER BY m.id
-LIMIT $2
+LIMIT $3
 FOR NO KEY UPDATE OF m
 `
 
 type LockStoreMessageBatchParams struct {
 	StoreID int64
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
 type LockStoreMessageBatchRow struct {
 	ID           uuid.UUID
 	ImageAssetID *uuid.UUID
+	BuyerID      int64
+	StoreID      int64
 }
 
 func (q *Queries) LockStoreMessageBatch(ctx context.Context, arg LockStoreMessageBatchParams) ([]LockStoreMessageBatchRow, error) {
-	rows, err := q.db.Query(ctx, lockStoreMessageBatch, arg.StoreID, arg.MaxRows)
+	rows, err := q.db.Query(ctx, lockStoreMessageBatch, arg.StoreID, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -394,7 +502,12 @@ func (q *Queries) LockStoreMessageBatch(ctx context.Context, arg LockStoreMessag
 	items := []LockStoreMessageBatchRow{}
 	for rows.Next() {
 		var i LockStoreMessageBatchRow
-		if err := rows.Scan(&i.ID, &i.ImageAssetID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.ImageAssetID,
+			&i.BuyerID,
+			&i.StoreID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -403,6 +516,21 @@ func (q *Queries) LockStoreMessageBatch(ctx context.Context, arg LockStoreMessag
 		return nil, err
 	}
 	return items, nil
+}
+
+const markMessageImageWithdrawn = `-- name: MarkMessageImageWithdrawn :exec
+UPDATE im.messages SET image_withdrawn = TRUE
+WHERE id = $1 AND image_asset_id = $2::uuid
+`
+
+type MarkMessageImageWithdrawnParams struct {
+	ID      uuid.UUID
+	AssetID uuid.UUID
+}
+
+func (q *Queries) MarkMessageImageWithdrawn(ctx context.Context, arg MarkMessageImageWithdrawnParams) error {
+	_, err := q.db.Exec(ctx, markMessageImageWithdrawn, arg.ID, arg.AssetID)
+	return err
 }
 
 const messageByRequest = `-- name: MessageByRequest :one
@@ -483,7 +611,11 @@ const messagesForReport = `-- name: MessagesForReport :many
 SELECT (m.id = $1::uuid)::boolean AS is_target,
        m.id, m.conversation_id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.created_at, m.erased_at,
        c.buyer_id, c.store_id,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden
+       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden,
+       CASE WHEN m.sender_kind = 'BUYER'
+            THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
+            ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
+       END::boolean AS author_gone
 FROM im.messages AS t
 JOIN im.messages AS m ON m.conversation_id = t.conversation_id AND m.seq BETWEEN t.seq - $2::bigint AND t.seq + $2::bigint
 JOIN im.conversations AS c ON c.id = m.conversation_id
@@ -511,6 +643,7 @@ type MessagesForReportRow struct {
 	BuyerID        int64
 	StoreID        int64
 	Hidden         bool
+	AuthorGone     bool
 }
 
 func (q *Queries) MessagesForReport(ctx context.Context, arg MessagesForReportParams) ([]MessagesForReportRow, error) {
@@ -536,6 +669,7 @@ func (q *Queries) MessagesForReport(ctx context.Context, arg MessagesForReportPa
 			&i.BuyerID,
 			&i.StoreID,
 			&i.Hidden,
+			&i.AuthorGone,
 		); err != nil {
 			return nil, err
 		}
@@ -564,4 +698,20 @@ func (q *Queries) PartyInactive(ctx context.Context, arg PartyInactiveParams) (b
 	var inactive bool
 	err := row.Scan(&inactive)
 	return inactive, err
+}
+
+const repointMessageImage = `-- name: RepointMessageImage :exec
+UPDATE im.messages SET image_asset_id = $1::uuid, image_withdrawn = TRUE
+WHERE id = $2 AND image_asset_id = $3::uuid
+`
+
+type RepointMessageImageParams struct {
+	KeptAssetID uuid.UUID
+	ID          uuid.UUID
+	AssetID     uuid.UUID
+}
+
+func (q *Queries) RepointMessageImage(ctx context.Context, arg RepointMessageImageParams) error {
+	_, err := q.db.Exec(ctx, repointMessageImage, arg.KeptAssetID, arg.ID, arg.AssetID)
+	return err
 }

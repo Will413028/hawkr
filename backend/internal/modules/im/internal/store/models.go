@@ -80,6 +80,7 @@ type ImMessage struct {
 	Content        *string
 	ImageAssetID   *uuid.UUID
 	ImageObjectKey *string
+	ImageWithdrawn bool
 	CreatedAt      time.Time
 	ErasedAt       *time.Time
 }

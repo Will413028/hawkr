@@ -179,7 +179,7 @@ func TestListBlockedBuyersPaginatesNewestFirst(t *testing.T) {
 	}
 }
 
-func TestClearBlocksAgainstBuyerDeletesOnlyThatBuyersRows(t *testing.T) {
+func TestClearErasableBuyerBlocksDeletesOnlyThatBuyersRows(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -190,7 +190,8 @@ func TestClearBlocksAgainstBuyerDeletesOnlyThatBuyersRows(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	must(t, f.module.ClearBlocksAgainstBuyer(ctx, 91))
+	must(t, f.module.ClearErasableBuyerBlocks(ctx, 91))
+	must(t, f.module.ClearErasableBuyerBlocks(ctx, 91))
 	for _, c := range []struct {
 		store, buyer int64
 		want         bool
@@ -200,8 +201,5 @@ func TestClearBlocksAgainstBuyerDeletesOnlyThatBuyersRows(t *testing.T) {
 		if got != c.want {
 			t.Fatalf("店 %d 對買家 %d：要 %v", c.store, c.buyer, c.want)
 		}
-	}
-	if err := f.module.ClearBlocksAgainstBuyer(ctx, 0); apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Fatalf("非正數的買家：%v", err)
 	}
 }

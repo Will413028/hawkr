@@ -153,6 +153,11 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.CommentIn
 			if err != nil {
 				return fmt.Errorf("social：讀取留言 %s：%w", *in.ParentID, err)
 			}
+			if gone, err := q.AuthorIsInactive(ctx, store.AuthorIsInactiveParams{ActorKind: parent.SocialComment.ActorKind, ActorID: parent.SocialComment.ActorID}); err != nil {
+				return fmt.Errorf("social：讀取作者是否停用：%w", err)
+			} else if gone {
+				return commentNotFound(ctx)
+			}
 			top := parent.SocialComment.ID
 			if parent.SocialComment.ParentID != nil {
 				top = *parent.SocialComment.ParentID
@@ -312,6 +317,11 @@ func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID, vers
 		ownsPost := c.OwnsStore(row.PostStoreID)
 		if !isAuthor && !ownsPost {
 			return apperr.ForUser(apperr.KindPermissionDenied, text.CommentDeleteAuthorOrStoreOnly(uitext.LocaleFrom(ctx)))
+		}
+		if gone, err := q.AuthorIsInactive(ctx, store.AuthorIsInactiveParams{ActorKind: row.SocialComment.ActorKind, ActorID: row.SocialComment.ActorID}); err != nil {
+			return fmt.Errorf("social：讀取作者是否停用：%w", err)
+		} else if gone {
+			return commentNotFound(ctx)
 		}
 		if row.SocialComment.DeletedAt != nil {
 			return nil

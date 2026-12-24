@@ -103,6 +103,7 @@ func newSocial(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module
 func subscribeSocial(bus *events.Bus, m *social.Module) {
 	events.Subscribe(bus, m.OnBuyerDeletionRequested)
 	events.Subscribe(bus, m.OnBuyerDeleted)
+	events.SubscribeNamed(bus, "social.buyer_erasable", m.OnBuyerErasable)
 	events.Subscribe(bus, m.OnStoreRetired)
 	events.Subscribe(bus, m.OnMeasureCreated)
 	events.Subscribe(bus, m.OnMeasureRevoked)

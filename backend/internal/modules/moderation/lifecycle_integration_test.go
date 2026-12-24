@@ -202,8 +202,12 @@ func TestReporterDeletionClearsDescriptionsAndDailyCountButKeepsTheReports(t *te
 		t.Fatalf("送出之後有每日計數列：%d", n)
 	}
 	mustV[offboarding.State](t)(f.deletion.Request(ctx, offboarding.RequestInput{AccountID: reporterAccount, Requester: offboarding.AccountOwner}))
+	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE id = $1 AND description = '我的說明'", mine.Report.ID); n != 1 {
+		t.Fatal("只刪帳、還不可清除時說明要留著")
+	}
+	must(t, f.module.Retention().EraseReporter(ctx, reporter, reporterAccount))
 	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE id = $1 AND reporter_buyer_id = $2 AND description IS NULL", mine.Report.ID, reporter); n != 1 {
-		t.Fatal("刪帳之後說明要清掉，檢舉列與 reporter_buyer_id 留著")
+		t.Fatal("清除之後說明要清掉，檢舉列與 reporter_buyer_id 留著")
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.reporter_daily_counts WHERE reporter_buyer_id = $1", reporter); n != 0 {
 		t.Fatalf("每日計數列要刪：%d", n)

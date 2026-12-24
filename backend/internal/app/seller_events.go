@@ -11,6 +11,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
+func subscribeSellerBuyerErasure(bus *events.Bus, module *seller.Module) {
+	events.SubscribeNamed(bus, "seller.buyer_erasable", func(ctx context.Context, e buyer.BuyerErasable) error {
+		return module.OnBuyerErasable(ctx, e.BuyerID)
+	})
+}
+
 func subscribeSellerViews(bus *events.Bus, module *seller.Module) {
 	events.Subscribe(bus, func(ctx context.Context, e buyer.ProductViewed) error {
 		return module.IngestProductView(ctx, seller.ProductView{EventID: e.EventID, ProductID: e.ProductID, OccurredAt: e.OccurredAt})

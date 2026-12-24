@@ -107,7 +107,7 @@ func New(d Deps) *Module {
 	return &Module{
 		write: write.New(write.Deps{DB: d.DB, Buyers: d.Buyers, Stores: d.Stores, NewID: d.NewID, Now: d.Now}),
 		read:  read.New(read.Deps{DB: d.DB, Stores: d.Stores}),
-		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Logger: d.Logger}),
+		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Buyers: d.Buyers, Stores: d.Stores, Now: d.Now, Logger: d.Logger}),
 	}
 }
 
@@ -155,7 +155,7 @@ func (m *Module) RemoveCustomerTag(ctx context.Context, storeID, buyerID int64, 
 	return m.write.RemoveCustomerTag(ctx, storeID, buyerID, tagID)
 }
 
-func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
+func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
 	return m.purge.EnqueueErase(ctx, purge.Buyer, e.BuyerID)
 }
 

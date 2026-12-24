@@ -148,6 +148,7 @@ func subscribeAppEvents(w appEventWiring) error {
 	subscribePaymentStoreState(w.Bus, w.Payment)
 	subscribeOffboarding(w.Bus, w.Offboarding)
 	subscribeSellerViews(w.Bus, w.Seller)
+	subscribeSellerBuyerErasure(w.Bus, w.Seller)
 	subscribeModuleEvents(w.moduleEventWiring)
 	subscribeContentMatchMeasures(w.Bus, w.DB, w.ContentMatch)
 	return nil

@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 type Deps struct {
@@ -31,10 +32,11 @@ type Deps struct {
 
 type Service struct {
 	deps Deps
+	pres *preservation.Registry
 }
 
 func New(deps Deps) *Service {
-	return &Service{deps: deps}
+	return &Service{deps: deps, pres: preservation.New(deps.DB, deps.Now)}
 }
 
 func (service *Service) Lock(ctx context.Context, buyerID int64) error {
@@ -158,6 +160,10 @@ func (service *Service) OnAccountErasable(ctx context.Context, e identity.Accoun
 	})
 }
 
+func (service *Service) ErasableBuyerIDs(ctx context.Context, buyerIDs []int64) ([]int64, error) {
+	return store.New(service.deps.DB.Conn(ctx)).ErasableBuyerIDs(ctx, buyerIDs)
+}
+
 func (service *Service) Erase(ctx context.Context, buyerID int64) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
@@ -184,6 +190,9 @@ func (service *Service) Erase(ctx context.Context, buyerID int64) error {
 			return err
 		}
 		if err := queries.ClearBlockedBuyers(ctx, buyerID); err != nil {
+			return err
+		}
+		if err := service.clearBlocksAgainst(ctx, queries, buyerID); err != nil {
 			return err
 		}
 		if _, err := queries.ClearVisit(ctx, buyerID); err != nil {
@@ -228,6 +237,54 @@ func (service *Service) retireAvatar(ctx context.Context, current store.BuyerBuy
 	return service.deps.Media.MarkDeleted(ctx, []uuid.UUID{*current.AvatarAssetID})
 }
 
+func (service *Service) clearBlocksAgainst(ctx context.Context, queries *store.Queries, buyerID int64) error {
+	blocks, err := queries.LockBlocksAgainstBuyer(ctx, buyerID)
+	if err != nil {
+		return err
+	}
+	accountIDs := make([]int64, len(blocks))
+	for i, b := range blocks {
+		accountIDs[i] = b.BlockerAccountID
+	}
+	held, err := service.pres.HeldSubjects(ctx, preservation.SubjectAccount, accountIDs, service.deps.Now().UTC())
+	if err != nil {
+		return err
+	}
+	var releasable []int64
+	for _, b := range blocks {
+		if !held[b.BlockerAccountID] {
+			releasable = append(releasable, b.BlockerBuyerID)
+		}
+	}
+	if len(releasable) == 0 {
+		return nil
+	}
+	return queries.DeleteBlocksAgainstBuyer(ctx, store.DeleteBlocksAgainstBuyerParams{BuyerID: buyerID, BlockerBuyerIds: releasable})
+}
+
+func (service *Service) sweepBlocksAgainst(ctx context.Context) []error {
+	var cursor int64
+	var failures []error
+	for {
+		buyerIDs, err := store.New(service.deps.DB.Conn(ctx)).ListErasableBlockedBuyers(ctx, store.ListErasableBlockedBuyersParams{AfterBuyerID: cursor, MaxRows: eraseSweepBatch})
+		if err != nil {
+			return append(failures, err)
+		}
+		for _, buyerID := range buyerIDs {
+			err := service.deps.DB.InTx(ctx, func(ctx context.Context) error {
+				return service.clearBlocksAgainst(ctx, store.New(service.deps.DB.Conn(ctx)), buyerID)
+			})
+			if err != nil {
+				failures = append(failures, fmt.Errorf("對買家 %d 的封鎖：%w", buyerID, err))
+			}
+			cursor = buyerID
+		}
+		if len(buyerIDs) < int(eraseSweepBatch) {
+			return failures
+		}
+	}
+}
+
 const eraseSweepBatch int32 = 100
 
 func (service *Service) CleanupPII(ctx context.Context) error {
@@ -245,7 +302,7 @@ func (service *Service) CleanupPII(ctx context.Context) error {
 			cursor = buyerID
 		}
 		if len(buyerIDs) < int(eraseSweepBatch) {
-			return errors.Join(failures...)
+			return errors.Join(append(failures, service.sweepBlocksAgainst(ctx)...)...)
 		}
 	}
 }

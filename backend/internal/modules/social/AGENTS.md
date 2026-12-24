@@ -22,7 +22,7 @@ schema `social`（`db/schema.sql`；函式與 trigger 在 `db/objects.sql`，沒
 ## 不變量
 
 - 買家刪帳的事實有複本，由訂閱者在同一個 transaction 同步寫並重新求值。守門：`TestBuyerDeletionRequestUncountsTheContentInTheSameTransaction`、`TestDirectCloseStillHidesUncountsAndPurges`。規格：§7。
-- 清除 job 被丟棄後由 `social.purge_sweep`（每 15 分鐘、啟動即跑）補排：`buyer.pub_inactive_buyers()` 的買家與 `seller.pub_retired_stores()` 的店家，且清除 job 找工作的述詞仍有列。守門：`TestSweepPurgeEnqueuesOnlyInactiveBuyersWithContentLeft`、`TestSweepPurgeEnqueuesOnlyRetiredStoresWithContentLeft`。
+- 停用只隱藏（不排清除）；清除由 `BuyerErasable` 排，丟棄後由 `social.purge_sweep`（每 15 分鐘、啟動即跑）補排 `buyer.pub_erasable_buyers()` 與 `seller.pub_retired_stores()` 中仍有列者；依法保留者的列不清。守門：`TestSweepPurgeEnqueuesOnlyInactiveBuyersWithContentLeft`、`TestSweepPurgeEnqueuesOnlyRetiredStoresWithContentLeft`。
 - 內容下架的事實有複本 `content_takedowns`，由 seller 措施事件的同 transaction 訂閱者維護，每日對帳雙向核對 `seller.pub_content_takedowns()`；建立時訂閱者核對存在的內容作者是措施的店家（`TakedownContentError`）；已軟刪的自家內容與已清除的內容成立但不寫複本（A7-D7 項目 10；已清除內容的歸屬由 moderation 以案件快照核對）。守門加 `TestTakedownOfPurgedContentSucceedsWithoutReplica`。守門：`TestTakedownOfDeletedOwnContentSucceedsWithoutReplica`、`TestTakedownRejectsContentThatIsNotTheMeasureStoresOwn`、`TestReconcileAddsTheTakedownsTheSubscriberMissed`。規格：§4、§6。
 - `CONTENT_TAKEDOWN` 的貼文圖片指紋只在 `MeasureCreated` 交易中登記；媒體沒有可讀指紋或品質不大於 49 時不登記。關聯帳號 ID 由 seller 以措施 owner 當下的 KYC 雜湊計算後快照；期限與保留期由 `platform/contentmatch` 管理。
 - 跨模組鎖順序見 `backend/AGENTS.md` 單體規則 4（social 在 seller 之後）；本模組內：內容列 → 貼文 stats → 父項 stats，各依 ID 由小到大。守門：`TestMarkAuthorInactiveLocksStatsInTheSameOrderAsTheTriggers`、`TestEditLocksTheBuyerBeforeTheContentRow`。規格：§6、§7。

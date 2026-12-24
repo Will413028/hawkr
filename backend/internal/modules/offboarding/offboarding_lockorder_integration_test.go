@@ -141,8 +141,8 @@ func TestDeletionLocksBuyerAndSellerBeforeReviewRows(t *testing.T) {
 				return n > 0
 			}
 			f.requestHeldOnStoreRow(t, id, buyerID, s.StoreID, "review 的表", reviewTouched)
-			if n := f.queue.count("review.purge_author"); n != 1 {
-				t.Fatalf("review 的清除 job %d 個（每條刪帳路徑只發一個買家事件，排一次）", n)
+			if n := f.queue.count("review.hide_author"); n != 1 || f.queue.count("review.purge_author") != 0 {
+				t.Fatalf("review 的隱藏 job %d 個（每條刪帳路徑只發一個買家事件，排一次），刪帳不排清除", n)
 			}
 			var n int64
 			if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM review.reviews WHERE buyer_id = $1", buyerID).Scan(&n); err != nil || n != 1 {
@@ -211,8 +211,8 @@ func TestDeletionLocksBuyerAndSellerBeforeImRows(t *testing.T) {
 			if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM im.messages WHERE erased_at IS NULL").Scan(&n); err != nil || n != 1 {
 				t.Fatalf("訂閱者不抹訊息列：%d %v", n, err)
 			}
-			if want := map[bool]int{true: 0, false: 1}[open]; f.queue.count("im.erase_party") != want {
-				t.Fatalf("im 的抹除 job %d 個，預期 %d（只訂 BuyerDeleted：申請進入等待時不排，關閉時才排）", f.queue.count("im.erase_party"), want)
+			if want := map[bool]int{true: 0, false: 1}[open]; f.queue.count("im.hide_buyer") != want || f.queue.count("im.erase_party") != 0 {
+				t.Fatalf("im 的隱藏 job %d 個，預期 %d（只訂 BuyerDeleted：申請進入等待時不排，關閉時才排），刪帳不排抹除", f.queue.count("im.hide_buyer"), want)
 			}
 		})
 	}
@@ -243,46 +243,6 @@ func TestStoreRetiredLocksSellerBeforeImRows(t *testing.T) {
 
 func newCRM(f *fixture) *crm.Module {
 	return crm.New(crm.Deps{DB: f.db, Jobs: f.queue, Buyers: f.buyer, Stores: f.seller, NewID: uuid.NewV7, Now: time.Now})
-}
-
-func TestDeletionLocksBuyerAndSellerBeforeCrmRows(t *testing.T) {
-	for name, open := range map[string]bool{"申請進入等待": true, "直接關閉": false} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			ctx := context.Background()
-			f := setupWith(t, migrate.Module{Name: "crm", Dir: crm.Migrations()})
-			m := newCRM(f)
-			events.Subscribe(f.bus, m.OnBuyerDeleted)
-			id, buyerID := f.account(t)
-			s := f.store(t, id)
-			if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO crm.customers (store_id, buyer_id, updated_at)
-				VALUES ($1, $2, now())`, s.StoreID, buyerID); err != nil {
-				t.Fatal(err)
-			}
-			f.orders.mu.Lock()
-			f.orders.open = open
-			f.orders.mu.Unlock()
-
-			crmTouched := func() bool {
-				var n int64
-				err := f.db.Conn(ctx).QueryRow(ctx, `SELECT count(*) FROM pg_locks l JOIN pg_class c ON c.oid = l.relation
-					WHERE c.relnamespace = 'crm'::regnamespace AND l.mode IN ('RowExclusiveLock', 'RowShareLock') AND l.granted
-					AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())`).Scan(&n)
-				if err != nil {
-					t.Fatal(err)
-				}
-				return n > 0
-			}
-			f.requestHeldOnStoreRow(t, id, buyerID, s.StoreID, "crm 的表", crmTouched)
-			var n int64
-			if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM crm.customers WHERE buyer_id = $1", buyerID).Scan(&n); err != nil || n != 1 {
-				t.Fatalf("訂閱者不刪客戶列：%d %v", n, err)
-			}
-			if want := map[bool]int{true: 0, false: 1}[open]; f.queue.count("crm.erase_party") != want {
-				t.Fatalf("crm 的清除 job %d 個，預期 %d（只訂 BuyerDeleted：申請進入等待時不排，關閉時才排）", f.queue.count("crm.erase_party"), want)
-			}
-		})
-	}
 }
 
 func TestStoreRetiredLocksSellerBeforeCrmRows(t *testing.T) {

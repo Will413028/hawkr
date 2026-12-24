@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -18,7 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func TestBuyerDeletionEnqueuesAnIdempotentPurge(t *testing.T) {
+func TestBuyerDeletionOnlyHidesAndErasablePurgesOnce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
@@ -39,8 +40,17 @@ func TestBuyerDeletionEnqueuesAnIdempotentPurge(t *testing.T) {
 	f.jobs.reset()
 
 	must(t, f.buyers.BeginDeletion(ctx, leaving.BuyerID))
-	if !slices.Equal(f.jobs.kinds(), []string{"social.purge_buyer_content"}) {
-		t.Fatalf("進入刪除中同 transaction 排清除 job：%v", f.jobs.kinds())
+	if slices.Contains(f.jobs.kinds(), "social.purge_buyer_content") {
+		t.Fatalf("進入刪除中只隱藏，不排清除 job：%v", f.jobs.kinds())
+	}
+	for _, q := range []string{
+		"SELECT count(*) FROM social.post_stats WHERE post_id = $1 AND like_count = 0 AND share_count = 0 AND comment_count = 1",
+		"SELECT count(*) FROM social.post_likes WHERE post_id = $1",
+		"SELECT count(*) FROM social.post_shares WHERE post_id = $1",
+	} {
+		if n := f.scalar(t, q, p.ID); n != 1 {
+			t.Fatalf("停用後計數要扣掉、資料要留著：%s = %d", q, n)
+		}
 	}
 	page := mustV[social.CommentPage](t)(f.module.ListComments(ctx, social.Caller{}, p.ID, nil, 10))
 	if len(page.Comments) != 1 || page.Comments[0].ID != cs.ID {
@@ -76,8 +86,14 @@ func TestBuyerDeletionEnqueuesAnIdempotentPurge(t *testing.T) {
 	_ = cl
 	f.jobs.reset()
 	must(t, f.buyers.CloseForDeletion(ctx, leaving.BuyerID))
+	if n := strings.Count(strings.Join(f.jobs.kinds(), ","), "social.purge_buyer_content"); n != 0 {
+		t.Fatalf("關閉不排清除 job：%v", f.jobs.kinds())
+	}
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.module.OnBuyerErasable(ctx, buyer.BuyerErasable{BuyerID: leaving.BuyerID, AccountID: leaving.AccountID, OccurredAt: f.clock()})
+	}))
 	if n := strings.Count(strings.Join(f.jobs.kinds(), ","), "social.purge_buyer_content"); n != 1 {
-		t.Fatalf("關閉也排同一個 job（冪等）：%v", f.jobs.kinds())
+		t.Fatalf("可清除事件排清除 job：%v", f.jobs.kinds())
 	}
 	must(t, f.module.PurgeBuyerContent(ctx, leaving.BuyerID))
 	must(t, f.module.PurgeBuyerContent(ctx, leaving.BuyerID))
@@ -258,17 +274,24 @@ func TestDirectCloseStillHidesUncountsAndPurges(t *testing.T) {
 	storeID, _ := f.exposableStore(t)
 	b := f.newBuyer(t)
 	p := f.publishedPost(t, storeID, "貼文")
-	mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(b), social.CommentInput{PostID: p.ID, Body: "留言"}))
+	c := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(b), social.CommentInput{PostID: p.ID, Body: "留言"}))
+	other := f.newBuyer(t)
 	f.jobs.reset()
 	must(t, f.buyers.CloseForDeletion(ctx, b.BuyerID))
+	if _, err := f.module.CreateComment(ctx, f.asBuyer(other), social.CommentInput{PostID: p.ID, ParentID: &c.ID, Body: "回覆"}); kindOf(err) != apperr.KindNotFound {
+		t.Fatalf("回覆停用作者的留言要和清除後一樣 not_found：%v", err)
+	}
 	purges := 0
 	for _, k := range f.jobs.kinds() {
 		if k == "social.purge_buyer_content" {
 			purges++
 		}
 	}
-	if purges != 1 {
-		t.Fatalf("直接關閉只發 BuyerDeleted，清除 job 要由它排一次：%v", f.jobs.kinds())
+	if purges != 0 {
+		t.Fatalf("直接關閉只發 BuyerDeleted，不排清除 job：%v", f.jobs.kinds())
+	}
+	if n := f.scalar(t, "SELECT count(*) FROM social.comments WHERE actor_kind = 'BUYER' AND actor_id = $1 AND deleted_at IS NULL", b.BuyerID); n != 1 {
+		t.Fatalf("直接關閉不動內容：%d", n)
 	}
 	if n := f.scalar(t, "SELECT count(*) FROM social.inactive_authors WHERE buyer_id = $1", b.BuyerID); n != 1 {
 		t.Fatalf("直接關閉要記下複本：%d", n)
@@ -373,6 +396,10 @@ func TestSweepPurgeEnqueuesOnlyInactiveBuyersWithContentLeft(t *testing.T) {
 	must(t, f.buyers.BeginDeletion(ctx, stuck.BuyerID))
 	must(t, f.buyers.BeginDeletion(ctx, drained.BuyerID))
 	f.jobs.reset()
+	if n, err := f.module.SweepPurge(ctx); err != nil || n != 0 {
+		t.Fatalf("只停用、還不可清除的買家不補排：n=%d err=%v", n, err)
+	}
+	f.exec(t, "UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now(), erasable_at = now() WHERE buyer_id IN ($1, $2)", stuck.BuyerID, drained.BuyerID)
 
 	n, err := f.module.SweepPurge(ctx)
 	if err != nil {

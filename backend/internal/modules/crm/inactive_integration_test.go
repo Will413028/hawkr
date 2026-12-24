@@ -18,7 +18,7 @@ func (f *fixture) markInactive(kind string, id int64) {
 	f.t.Helper()
 	ctx := context.Background()
 	if kind == "BUYER" {
-		f.exec("UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now() WHERE buyer_id = $1", id)
+		f.exec("UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now(), erasable_at = now() WHERE buyer_id = $1", id)
 		return
 	}
 	if err := f.retireLocked(ctx, id); err != nil {
@@ -155,8 +155,8 @@ func TestSweepReachesPartiesBeyondOneBatch(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	const parties = 230
-	f.exec(`INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at)
-		OVERRIDING SYSTEM VALUE SELECT g, 1000000 + g, 'CLOSED', 'b', $1, $1, $1 FROM generate_series(1000, $2::int) AS g`, epoch, 1000+parties-1)
+	f.exec(`INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
+		OVERRIDING SYSTEM VALUE SELECT g, 1000000 + g, 'CLOSED', 'b', $1, $1, $1, $1 FROM generate_series(1000, $2::int) AS g`, epoch, 1000+parties-1)
 	f.exec("INSERT INTO crm.customers (store_id, buyer_id, updated_at) SELECT 5, g, $1 FROM generate_series(1000, $2::int) AS g", epoch, 1000+parties-1)
 	seen := func() map[int64]int {
 		f.q.mu.Lock()

@@ -57,26 +57,34 @@ func (q *Queries) DeleteBuyerPostShares(ctx context.Context, arg DeleteBuyerPost
 }
 
 const listActorCommentLikeBatch = `-- name: ListActorCommentLikeBatch :many
-SELECT l.comment_id, c.post_id
-FROM social.comment_likes l JOIN social.comments c ON c.id = l.comment_id
-WHERE l.actor_kind = $1 AND l.actor_id = $2
+SELECT l.comment_id, c.post_id, p.store_id
+FROM social.comment_likes l JOIN social.comments c ON c.id = l.comment_id JOIN social.posts p ON p.id = c.post_id
+WHERE l.actor_kind = $1 AND l.actor_id = $2 AND l.comment_id > $3::uuid
 ORDER BY l.comment_id
-LIMIT $3
+LIMIT $4
+FOR UPDATE OF l
 `
 
 type ListActorCommentLikeBatchParams struct {
 	ActorKind string
 	ActorID   int64
+	AfterID   uuid.UUID
 	MaxRows   int32
 }
 
 type ListActorCommentLikeBatchRow struct {
 	CommentID uuid.UUID
 	PostID    uuid.UUID
+	StoreID   int64
 }
 
 func (q *Queries) ListActorCommentLikeBatch(ctx context.Context, arg ListActorCommentLikeBatchParams) ([]ListActorCommentLikeBatchRow, error) {
-	rows, err := q.db.Query(ctx, listActorCommentLikeBatch, arg.ActorKind, arg.ActorID, arg.MaxRows)
+	rows, err := q.db.Query(ctx, listActorCommentLikeBatch,
+		arg.ActorKind,
+		arg.ActorID,
+		arg.AfterID,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +92,7 @@ func (q *Queries) ListActorCommentLikeBatch(ctx context.Context, arg ListActorCo
 	items := []ListActorCommentLikeBatchRow{}
 	for rows.Next() {
 		var i ListActorCommentLikeBatchRow
-		if err := rows.Scan(&i.CommentID, &i.PostID); err != nil {
+		if err := rows.Scan(&i.CommentID, &i.PostID, &i.StoreID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -96,27 +104,37 @@ func (q *Queries) ListActorCommentLikeBatch(ctx context.Context, arg ListActorCo
 }
 
 const listBuyerLikedPostBatch = `-- name: ListBuyerLikedPostBatch :many
-SELECT post_id FROM social.post_likes WHERE buyer_id = $1 ORDER BY post_id LIMIT $2
+SELECT l.post_id, p.store_id FROM social.post_likes l JOIN social.posts p ON p.id = l.post_id
+WHERE l.buyer_id = $1 AND l.post_id > $2::uuid
+ORDER BY l.post_id
+LIMIT $3
+FOR UPDATE OF l
 `
 
 type ListBuyerLikedPostBatchParams struct {
 	BuyerID int64
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
-func (q *Queries) ListBuyerLikedPostBatch(ctx context.Context, arg ListBuyerLikedPostBatchParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listBuyerLikedPostBatch, arg.BuyerID, arg.MaxRows)
+type ListBuyerLikedPostBatchRow struct {
+	PostID  uuid.UUID
+	StoreID int64
+}
+
+func (q *Queries) ListBuyerLikedPostBatch(ctx context.Context, arg ListBuyerLikedPostBatchParams) ([]ListBuyerLikedPostBatchRow, error) {
+	rows, err := q.db.Query(ctx, listBuyerLikedPostBatch, arg.BuyerID, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ListBuyerLikedPostBatchRow{}
 	for rows.Next() {
-		var post_id uuid.UUID
-		if err := rows.Scan(&post_id); err != nil {
+		var i ListBuyerLikedPostBatchRow
+		if err := rows.Scan(&i.PostID, &i.StoreID); err != nil {
 			return nil, err
 		}
-		items = append(items, post_id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -125,27 +143,37 @@ func (q *Queries) ListBuyerLikedPostBatch(ctx context.Context, arg ListBuyerLike
 }
 
 const listBuyerSharedPostBatch = `-- name: ListBuyerSharedPostBatch :many
-SELECT post_id FROM social.post_shares WHERE buyer_id = $1 ORDER BY post_id LIMIT $2
+SELECT sh.post_id, p.store_id FROM social.post_shares sh JOIN social.posts p ON p.id = sh.post_id
+WHERE sh.buyer_id = $1 AND sh.post_id > $2::uuid
+ORDER BY sh.post_id
+LIMIT $3
+FOR UPDATE OF sh
 `
 
 type ListBuyerSharedPostBatchParams struct {
 	BuyerID int64
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
-func (q *Queries) ListBuyerSharedPostBatch(ctx context.Context, arg ListBuyerSharedPostBatchParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listBuyerSharedPostBatch, arg.BuyerID, arg.MaxRows)
+type ListBuyerSharedPostBatchRow struct {
+	PostID  uuid.UUID
+	StoreID int64
+}
+
+func (q *Queries) ListBuyerSharedPostBatch(ctx context.Context, arg ListBuyerSharedPostBatchParams) ([]ListBuyerSharedPostBatchRow, error) {
+	rows, err := q.db.Query(ctx, listBuyerSharedPostBatch, arg.BuyerID, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []ListBuyerSharedPostBatchRow{}
 	for rows.Next() {
-		var post_id uuid.UUID
-		if err := rows.Scan(&post_id); err != nil {
+		var i ListBuyerSharedPostBatchRow
+		if err := rows.Scan(&i.PostID, &i.StoreID); err != nil {
 			return nil, err
 		}
-		items = append(items, post_id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -153,8 +181,8 @@ func (q *Queries) ListBuyerSharedPostBatch(ctx context.Context, arg ListBuyerSha
 	return items, nil
 }
 
-const listInactiveBuyersWithSocialContent = `-- name: ListInactiveBuyersWithSocialContent :many
-SELECT ib.buyer_id FROM buyer.pub_inactive_buyers() AS ib
+const listErasableBuyersWithSocialContent = `-- name: ListErasableBuyersWithSocialContent :many
+SELECT ib.buyer_id FROM buyer.pub_erasable_buyers() AS ib
 WHERE ib.buyer_id > $1::bigint
   AND (
     EXISTS (SELECT 1 FROM social.comments c WHERE c.actor_kind = 'BUYER' AND c.actor_id = ib.buyer_id AND (c.deleted_at IS NULL OR c.body IS NOT NULL))
@@ -167,13 +195,13 @@ ORDER BY ib.buyer_id
 LIMIT $2
 `
 
-type ListInactiveBuyersWithSocialContentParams struct {
+type ListErasableBuyersWithSocialContentParams struct {
 	AfterID int64
 	MaxRows int32
 }
 
-func (q *Queries) ListInactiveBuyersWithSocialContent(ctx context.Context, arg ListInactiveBuyersWithSocialContentParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, listInactiveBuyersWithSocialContent, arg.AfterID, arg.MaxRows)
+func (q *Queries) ListErasableBuyersWithSocialContent(ctx context.Context, arg ListErasableBuyersWithSocialContentParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listErasableBuyersWithSocialContent, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -231,15 +259,16 @@ func (q *Queries) ListRetiredStoresWithSocialContent(ctx context.Context, arg Li
 }
 
 const lockBuyerCommentBatch = `-- name: LockBuyerCommentBatch :many
-SELECT id, post_id, parent_id FROM social.comments
-WHERE actor_kind = 'BUYER' AND actor_id = $1 AND deleted_at IS NULL
-ORDER BY id
-LIMIT $2
-FOR UPDATE
+SELECT c.id, c.post_id, c.parent_id, p.store_id FROM social.comments c JOIN social.posts p ON p.id = c.post_id
+WHERE c.actor_kind = 'BUYER' AND c.actor_id = $1 AND c.deleted_at IS NULL AND c.id > $2::uuid
+ORDER BY c.id
+LIMIT $3
+FOR UPDATE OF c
 `
 
 type LockBuyerCommentBatchParams struct {
 	BuyerID int64
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
@@ -247,10 +276,11 @@ type LockBuyerCommentBatchRow struct {
 	ID       uuid.UUID
 	PostID   uuid.UUID
 	ParentID *uuid.UUID
+	StoreID  int64
 }
 
 func (q *Queries) LockBuyerCommentBatch(ctx context.Context, arg LockBuyerCommentBatchParams) ([]LockBuyerCommentBatchRow, error) {
-	rows, err := q.db.Query(ctx, lockBuyerCommentBatch, arg.BuyerID, arg.MaxRows)
+	rows, err := q.db.Query(ctx, lockBuyerCommentBatch, arg.BuyerID, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +288,90 @@ func (q *Queries) LockBuyerCommentBatch(ctx context.Context, arg LockBuyerCommen
 	items := []LockBuyerCommentBatchRow{}
 	for rows.Next() {
 		var i LockBuyerCommentBatchRow
-		if err := rows.Scan(&i.ID, &i.PostID, &i.ParentID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.PostID,
+			&i.ParentID,
+			&i.StoreID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockBuyerDeletedCommentBatch = `-- name: LockBuyerDeletedCommentBatch :many
+SELECT c.id, p.store_id FROM social.comments c JOIN social.posts p ON p.id = c.post_id
+WHERE c.actor_kind = 'BUYER' AND c.actor_id = $1 AND c.deleted_at IS NOT NULL AND c.body IS NOT NULL AND c.id > $2::uuid
+ORDER BY c.id
+LIMIT $3
+FOR UPDATE OF c
+`
+
+type LockBuyerDeletedCommentBatchParams struct {
+	BuyerID int64
+	AfterID uuid.UUID
+	MaxRows int32
+}
+
+type LockBuyerDeletedCommentBatchRow struct {
+	ID      uuid.UUID
+	StoreID int64
+}
+
+func (q *Queries) LockBuyerDeletedCommentBatch(ctx context.Context, arg LockBuyerDeletedCommentBatchParams) ([]LockBuyerDeletedCommentBatchRow, error) {
+	rows, err := q.db.Query(ctx, lockBuyerDeletedCommentBatch, arg.BuyerID, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockBuyerDeletedCommentBatchRow{}
+	for rows.Next() {
+		var i LockBuyerDeletedCommentBatchRow
+		if err := rows.Scan(&i.ID, &i.StoreID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockBuyerDeletedForumEntryBatch = `-- name: LockBuyerDeletedForumEntryBatch :many
+SELECT id, store_id FROM social.forum_entries
+WHERE actor_kind = 'BUYER' AND actor_id = $1 AND deleted_at IS NOT NULL AND body IS NOT NULL AND id > $2::uuid
+ORDER BY id
+LIMIT $3
+FOR UPDATE
+`
+
+type LockBuyerDeletedForumEntryBatchParams struct {
+	BuyerID int64
+	AfterID uuid.UUID
+	MaxRows int32
+}
+
+type LockBuyerDeletedForumEntryBatchRow struct {
+	ID      uuid.UUID
+	StoreID int64
+}
+
+func (q *Queries) LockBuyerDeletedForumEntryBatch(ctx context.Context, arg LockBuyerDeletedForumEntryBatchParams) ([]LockBuyerDeletedForumEntryBatchRow, error) {
+	rows, err := q.db.Query(ctx, lockBuyerDeletedForumEntryBatch, arg.BuyerID, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockBuyerDeletedForumEntryBatchRow{}
+	for rows.Next() {
+		var i LockBuyerDeletedForumEntryBatchRow
+		if err := rows.Scan(&i.ID, &i.StoreID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -271,14 +384,15 @@ func (q *Queries) LockBuyerCommentBatch(ctx context.Context, arg LockBuyerCommen
 
 const lockBuyerForumEntryBatch = `-- name: LockBuyerForumEntryBatch :many
 SELECT id, store_id, parent_id FROM social.forum_entries
-WHERE actor_kind = 'BUYER' AND actor_id = $1 AND deleted_at IS NULL
+WHERE actor_kind = 'BUYER' AND actor_id = $1 AND deleted_at IS NULL AND id > $2::uuid
 ORDER BY id
-LIMIT $2
+LIMIT $3
 FOR UPDATE
 `
 
 type LockBuyerForumEntryBatchParams struct {
 	BuyerID int64
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
@@ -289,7 +403,7 @@ type LockBuyerForumEntryBatchRow struct {
 }
 
 func (q *Queries) LockBuyerForumEntryBatch(ctx context.Context, arg LockBuyerForumEntryBatchParams) ([]LockBuyerForumEntryBatchRow, error) {
-	rows, err := q.db.Query(ctx, lockBuyerForumEntryBatch, arg.BuyerID, arg.MaxRows)
+	rows, err := q.db.Query(ctx, lockBuyerForumEntryBatch, arg.BuyerID, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -310,14 +424,15 @@ func (q *Queries) LockBuyerForumEntryBatch(ctx context.Context, arg LockBuyerFor
 
 const lockStoreCommentBatch = `-- name: LockStoreCommentBatch :many
 SELECT id, post_id, parent_id FROM social.comments
-WHERE actor_kind = 'STORE' AND actor_id = $1 AND deleted_at IS NULL
+WHERE actor_kind = 'STORE' AND actor_id = $1 AND deleted_at IS NULL AND id > $2::uuid
 ORDER BY id
-LIMIT $2
+LIMIT $3
 FOR UPDATE
 `
 
 type LockStoreCommentBatchParams struct {
 	StoreID int64
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
@@ -328,7 +443,7 @@ type LockStoreCommentBatchRow struct {
 }
 
 func (q *Queries) LockStoreCommentBatch(ctx context.Context, arg LockStoreCommentBatchParams) ([]LockStoreCommentBatchRow, error) {
-	rows, err := q.db.Query(ctx, lockStoreCommentBatch, arg.StoreID, arg.MaxRows)
+	rows, err := q.db.Query(ctx, lockStoreCommentBatch, arg.StoreID, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -348,26 +463,29 @@ func (q *Queries) LockStoreCommentBatch(ctx context.Context, arg LockStoreCommen
 }
 
 const lockStoreForumEntryBatch = `-- name: LockStoreForumEntryBatch :many
-SELECT id, store_id, parent_id FROM social.forum_entries
-WHERE deleted_at IS NULL AND (store_id = $1 OR (actor_kind = 'STORE' AND actor_id = $1))
+SELECT id, store_id, parent_id, actor_kind, actor_id FROM social.forum_entries
+WHERE deleted_at IS NULL AND (store_id = $1 OR (actor_kind = 'STORE' AND actor_id = $1)) AND id > $2::uuid
 ORDER BY id
-LIMIT $2
+LIMIT $3
 FOR UPDATE
 `
 
 type LockStoreForumEntryBatchParams struct {
 	StoreID int64
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
 type LockStoreForumEntryBatchRow struct {
-	ID       uuid.UUID
-	StoreID  int64
-	ParentID *uuid.UUID
+	ID        uuid.UUID
+	StoreID   int64
+	ParentID  *uuid.UUID
+	ActorKind string
+	ActorID   int64
 }
 
 func (q *Queries) LockStoreForumEntryBatch(ctx context.Context, arg LockStoreForumEntryBatchParams) ([]LockStoreForumEntryBatchRow, error) {
-	rows, err := q.db.Query(ctx, lockStoreForumEntryBatch, arg.StoreID, arg.MaxRows)
+	rows, err := q.db.Query(ctx, lockStoreForumEntryBatch, arg.StoreID, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -375,7 +493,13 @@ func (q *Queries) LockStoreForumEntryBatch(ctx context.Context, arg LockStoreFor
 	items := []LockStoreForumEntryBatchRow{}
 	for rows.Next() {
 		var i LockStoreForumEntryBatchRow
-		if err := rows.Scan(&i.ID, &i.StoreID, &i.ParentID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.StoreID,
+			&i.ParentID,
+			&i.ActorKind,
+			&i.ActorID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -441,52 +565,24 @@ func (q *Queries) PurgePostBatch(ctx context.Context, arg PurgePostBatchParams) 
 	return err
 }
 
-const scrubBuyerCommentBodyBatch = `-- name: ScrubBuyerCommentBodyBatch :execrows
+const scrubCommentBodies = `-- name: ScrubCommentBodies :exec
 UPDATE social.comments SET body = NULL, version = version + 1, request_id = NULL, request_hash = NULL
-WHERE id IN (
-    SELECT t.id FROM social.comments t
-    WHERE t.actor_kind = 'BUYER' AND t.actor_id = $1 AND t.deleted_at IS NOT NULL AND t.body IS NOT NULL
-    ORDER BY t.id
-    LIMIT $2
-    FOR UPDATE
-)
+WHERE id = ANY($1::uuid[]) AND deleted_at IS NOT NULL
 `
 
-type ScrubBuyerCommentBodyBatchParams struct {
-	BuyerID int64
-	MaxRows int32
+func (q *Queries) ScrubCommentBodies(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, scrubCommentBodies, ids)
+	return err
 }
 
-func (q *Queries) ScrubBuyerCommentBodyBatch(ctx context.Context, arg ScrubBuyerCommentBodyBatchParams) (int64, error) {
-	result, err := q.db.Exec(ctx, scrubBuyerCommentBodyBatch, arg.BuyerID, arg.MaxRows)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const scrubBuyerForumEntryBodyBatch = `-- name: ScrubBuyerForumEntryBodyBatch :execrows
+const scrubForumEntryBodies = `-- name: ScrubForumEntryBodies :exec
 UPDATE social.forum_entries SET body = NULL, version = version + 1, request_id = NULL, request_hash = NULL
-WHERE id IN (
-    SELECT t.id FROM social.forum_entries t
-    WHERE t.actor_kind = 'BUYER' AND t.actor_id = $1 AND t.deleted_at IS NOT NULL AND t.body IS NOT NULL
-    ORDER BY t.id
-    LIMIT $2
-    FOR UPDATE
-)
+WHERE id = ANY($1::uuid[]) AND deleted_at IS NOT NULL
 `
 
-type ScrubBuyerForumEntryBodyBatchParams struct {
-	BuyerID int64
-	MaxRows int32
-}
-
-func (q *Queries) ScrubBuyerForumEntryBodyBatch(ctx context.Context, arg ScrubBuyerForumEntryBodyBatchParams) (int64, error) {
-	result, err := q.db.Exec(ctx, scrubBuyerForumEntryBodyBatch, arg.BuyerID, arg.MaxRows)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) ScrubForumEntryBodies(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, scrubForumEntryBodies, ids)
+	return err
 }
 
 const softDeleteCommentBatch = `-- name: SoftDeleteCommentBatch :exec

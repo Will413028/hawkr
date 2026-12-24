@@ -4,13 +4,16 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/crm/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 type Kind string
@@ -31,12 +34,28 @@ const SweepInterval = 15 * time.Minute
 type Deps struct {
 	DB     *db.DB
 	Jobs   jobs.Enqueuer
+	Buyers Buyers
+	Stores Stores
+	Now    func() time.Time
 	Logger *slog.Logger
 }
 
-type Service struct{ d Deps }
+type Buyers interface {
+	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
+}
 
-func New(d Deps) *Service { return &Service{d: d} }
+type Stores interface {
+	Store(ctx context.Context, storeID int64) (seller.Store, error)
+}
+
+type Service struct {
+	d    Deps
+	pres *preservation.Registry
+}
+
+func New(d Deps) *Service {
+	return &Service{d: d, pres: preservation.New(d.DB, d.Now)}
+}
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
@@ -53,7 +72,7 @@ func (ErasePartyArgs) InsertOpts() river.InsertOpts {
 
 func (s *Service) EnqueueErase(ctx context.Context, kind Kind, id int64) error {
 	if !kind.Valid() || id <= 0 {
-		return fmt.Errorf("crm：停用的身分 %q/%d 不合法", kind, id)
+		return fmt.Errorf("crm：可清除的身分 %q/%d 不合法", kind, id)
 	}
 	return s.enqueue(ctx, kind, id)
 }
@@ -67,10 +86,10 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 	total := 0
 	afterKind, afterID := "", int64(0)
 	for {
-		var parties []store.ListInactivePartiesWithDataRow
+		var parties []store.ListErasablePartiesWithDataRow
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			var err error
-			parties, err = s.q(ctx).ListInactivePartiesWithData(ctx, store.ListInactivePartiesWithDataParams{AfterKind: afterKind, AfterID: afterID, MaxRows: sweepBatch})
+			parties, err = s.q(ctx).ListErasablePartiesWithData(ctx, store.ListErasablePartiesWithDataParams{AfterKind: afterKind, AfterID: afterID, MaxRows: sweepBatch})
 			if err != nil {
 				return err
 			}
@@ -97,36 +116,99 @@ func (s *Service) Erase(ctx context.Context, kind Kind, id int64) error {
 	if !kind.Valid() || id <= 0 {
 		return fmt.Errorf("crm：清除的身分 %q/%d 不合法", kind, id)
 	}
-	steps := []func(context.Context, *store.Queries) (int64, error){
-		func(ctx context.Context, q *store.Queries) (int64, error) {
-			if kind == Buyer {
-				return q.DeleteCustomersByBuyer(ctx, store.DeleteCustomersByBuyerParams{BuyerID: id, MaxRows: batchSize})
-			}
-			return q.DeleteCustomersByStore(ctx, store.DeleteCustomersByStoreParams{StoreID: id, MaxRows: batchSize})
-		},
+	var after int64
+	for {
+		next, n, err := s.eraseCustomerBatch(ctx, kind, id, after)
+		if err != nil {
+			return err
+		}
+		if n < batchSize {
+			break
+		}
+		after = next
 	}
-	if kind == Store {
-		steps = append(steps, func(ctx context.Context, q *store.Queries) (int64, error) {
-			return q.DeleteTagsByStore(ctx, store.DeleteTagsByStoreParams{StoreID: id, MaxRows: batchSize})
-		})
+	if kind != Store {
+		return nil
 	}
-	for _, step := range steps {
-		for {
-			var n int64
-			err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-				var err error
-				n, err = step(ctx, s.q(ctx))
-				return err
-			})
-			if err != nil {
-				return err
-			}
-			if n == 0 {
-				break
-			}
+	for {
+		n, err := s.eraseTagBatch(ctx, id)
+		if err != nil {
+			return err
+		}
+		if n < batchSize {
+			return nil
 		}
 	}
-	return nil
+}
+
+func (s *Service) eraseCustomerBatch(ctx context.Context, kind Kind, id, after int64) (int64, int, error) {
+	var next int64
+	n := 0
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		next, n = 0, 0
+		q := s.q(ctx)
+		var others []int64
+		var err error
+		if kind == Buyer {
+			others, err = q.LockCustomersByBuyer(ctx, store.LockCustomersByBuyerParams{BuyerID: id, AfterID: after, MaxRows: batchSize})
+		} else {
+			others, err = q.LockCustomersByStore(ctx, store.LockCustomersByStoreParams{StoreID: id, AfterID: after, MaxRows: batchSize})
+		}
+		if err != nil {
+			return fmt.Errorf("crm：鎖定客戶列：%w", err)
+		}
+		if len(others) == 0 {
+			return nil
+		}
+		next, n = others[len(others)-1], len(others)
+		if kind == Buyer {
+			held, err := s.held(ctx, []int64{id}, others)
+			if err != nil || held.Buyers[id] {
+				return err
+			}
+			stores := slices.DeleteFunc(others, func(storeID int64) bool { return held.Stores[storeID] })
+			return q.DeleteBuyerCustomers(ctx, store.DeleteBuyerCustomersParams{BuyerID: id, StoreIds: stores})
+		}
+		held, err := s.held(ctx, others, []int64{id})
+		if err != nil || held.Stores[id] {
+			return err
+		}
+		buyers := slices.DeleteFunc(others, func(buyerID int64) bool { return held.Buyers[buyerID] })
+		return q.DeleteStoreCustomers(ctx, store.DeleteStoreCustomersParams{StoreID: id, BuyerIds: buyers})
+	})
+	return next, n, err
+}
+
+func (s *Service) eraseTagBatch(ctx context.Context, storeID int64) (int, error) {
+	n := 0
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		n = 0
+		q := s.q(ctx)
+		ids, err := q.LockUnusedTagsByStore(ctx, store.LockUnusedTagsByStoreParams{StoreID: storeID, MaxRows: batchSize})
+		if err != nil || len(ids) == 0 {
+			return err
+		}
+		held, err := s.held(ctx, nil, []int64{storeID})
+		if err != nil || held.Stores[storeID] {
+			return err
+		}
+		n = len(ids)
+		return q.DeleteTags(ctx, ids)
+	})
+	return n, err
+}
+
+func (s *Service) held(ctx context.Context, buyerIDs, storeIDs []int64) (preservation.Parties, error) {
+	held, err := s.pres.HeldParties(ctx, preservation.PartyAccounts{Buyer: s.d.Buyers.AccountIDByBuyerID, Store: s.storeAccount}, buyerIDs, storeIDs, s.d.Now().UTC())
+	if err != nil {
+		return preservation.Parties{}, fmt.Errorf("crm：讀取依法保留：%w", err)
+	}
+	return held, nil
+}
+
+func (s *Service) storeAccount(ctx context.Context, storeID int64) (int64, error) {
+	st, err := s.d.Stores.Store(ctx, storeID)
+	return st.AccountID, err
 }
 
 type worker struct {

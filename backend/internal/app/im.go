@@ -32,6 +32,7 @@ func newIM(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers im.Buyers, seller
 
 func subscribeIM(bus *events.Bus, m *im.Module) {
 	events.Subscribe(bus, m.OnBuyerDeleted)
+	events.SubscribeNamed(bus, "im.buyer_erasable", m.OnBuyerErasable)
 	events.Subscribe(bus, m.OnStoreRetired)
 	events.Subscribe(bus, m.OnMeasureCreated)
 	events.Subscribe(bus, m.OnMeasureRevoked)

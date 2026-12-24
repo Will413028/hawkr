@@ -25,6 +25,7 @@ type blockModuleFake struct {
 	unblocked [][2]int64
 	changed   bool
 	page      model.BlockedBuyerPage
+	later     []model.BlockedBuyerPage
 	input     model.BlockedBuyerListInput
 }
 
@@ -38,7 +39,11 @@ func (f *blockModuleFake) UnblockBuyer(_ context.Context, store, b int64) (bool,
 }
 func (f *blockModuleFake) ListBlockedBuyers(_ context.Context, in model.BlockedBuyerListInput) (model.BlockedBuyerPage, error) {
 	f.input = in
-	return f.page, nil
+	page := f.page
+	if len(f.later) > 0 {
+		f.page, f.later = f.later[0], f.later[1:]
+	}
+	return page, nil
 }
 
 type authorFake struct {
@@ -192,7 +197,7 @@ func TestUnblockBuyerIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestListBlockedBuyersShowsClosedBuyersAsDeletedWithOneBatchLookup(t *testing.T) {
+func TestListBlockedBuyersLeavesClosedBuyersOut(t *testing.T) {
 	e := newBlockEnv(t)
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	e.m.page = model.BlockedBuyerPage{
@@ -204,16 +209,11 @@ func TestListBlockedBuyersShowsClosedBuyersAsDeletedWithOneBatchLookup(t *testin
 		t.Fatal(err)
 	}
 	got := resp.Msg.GetBlockedBuyers()
-	if len(got) != 3 || e.m.input.StoreID != 11 || e.m.input.PageSize != 3 {
+	if len(got) != 1 || e.m.input.StoreID != 11 || e.m.input.PageSize != 3 {
 		t.Fatalf("rows=%d in=%+v", len(got), e.m.input)
 	}
 	if b := got[0].GetBuyer(); b.GetDeleted() || b.GetDisplayName() != "阿美" {
 		t.Fatalf("存活的買家：%v", b)
-	}
-	for _, i := range []int{1, 2} {
-		if b := got[i].GetBuyer(); !b.GetDeleted() || b.GetDisplayName() != "" || b.GetAvatar() != nil || b.GetId() == "" {
-			t.Fatalf("已關閉或查不到的買家要顯示成已刪除：%v", b)
-		}
 	}
 	if _, err := e.h.ListBlockedBuyers(e.ctx, connect.NewRequest(&pb.ListBlockedBuyersRequest{PageToken: resp.Msg.GetNextPageToken()})); err != nil || e.m.input.After == nil || e.m.input.After.BuyerID != 82 {
 		t.Fatalf("游標：%v %+v", err, e.m.input.After)
@@ -222,6 +222,24 @@ func TestListBlockedBuyersShowsClosedBuyersAsDeletedWithOneBatchLookup(t *testin
 	other.StoreID = 12
 	if _, err := e.h.ListBlockedBuyers(ctxWithStore(other), connect.NewRequest(&pb.ListBlockedBuyersRequest{PageToken: resp.Msg.GetNextPageToken()})); err == nil {
 		t.Fatal("別家店的 token 要被拒絕")
+	}
+}
+
+func TestListBlockedBuyersSkipsAPageOfOnlyClosedBuyers(t *testing.T) {
+	e := newBlockEnv(t)
+	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	cursor := &model.BlockedBuyerCursor{Time: at, BuyerID: 81}
+	e.m.page = model.BlockedBuyerPage{Items: []model.BlockedBuyer{{BuyerID: 81, BlockedAt: at}}, Next: cursor}
+	e.m.later = []model.BlockedBuyerPage{{Items: []model.BlockedBuyer{{BuyerID: 80, BlockedAt: at.Add(-time.Hour)}}}}
+	resp, err := e.h.ListBlockedBuyers(e.ctx, connect.NewRequest(&pb.ListBlockedBuyersRequest{PageSize: 1}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resp.Msg.GetBlockedBuyers(); len(got) != 1 || got[0].GetBuyer().GetId() != "80" || resp.Msg.GetNextPageToken() != "" {
+		t.Fatalf("整頁都是已關閉的買家要繼續往下讀：%v %q", got, resp.Msg.GetNextPageToken())
+	}
+	if e.m.input.After == nil || e.m.input.After.BuyerID != 81 {
+		t.Fatalf("第二次讀要帶上一頁的游標：%+v", e.m.input.After)
 	}
 }
 

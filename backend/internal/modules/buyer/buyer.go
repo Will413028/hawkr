@@ -216,6 +216,10 @@ func (module *Module) ListLiveFollowerAccounts(ctx context.Context, storeID, aft
 	return module.follow.ListLiveFollowerAccounts(ctx, storeID, afterBuyerID, limit, followedBy)
 }
 
+func (module *Module) ErasableBuyerIDs(ctx context.Context, buyerIDs []int64) ([]int64, error) {
+	return module.deletion.ErasableBuyerIDs(ctx, buyerIDs)
+}
+
 func (module *Module) AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error) {
 	return module.profile.AccountIDByBuyerID(ctx, buyerID)
 }

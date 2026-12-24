@@ -77,35 +77,41 @@ func (h *App) ListBlockedBuyers(ctx context.Context, req *connect.Request[pb.Lis
 	if err != nil {
 		return nil, err
 	}
-	page, err := h.m.ListBlockedBuyers(ctx, model.BlockedBuyerListInput{StoreID: current.StoreID, PageSize: req.Msg.GetPageSize(), After: after})
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]int64, len(page.Items))
-	for i, item := range page.Items {
-		ids[i] = item.BuyerID
-	}
-	views, err := blocks.BuyerViews(ctx, h.followers, ids)
-	if err != nil {
-		return nil, err
-	}
-	out := &pb.ListBlockedBuyersResponse{BlockedBuyers: make([]*pb.BlockedBuyer, len(page.Items))}
-	if page.Next != nil {
-		out.NextPageToken = rpc.TokenFor(scope, page.Next)
-	}
-	for i, item := range page.Items {
-		v := views[item.BuyerID]
-		card := &pb.BuyerCard{Id: rpc.FormatID(item.BuyerID), Deleted: v.Deleted}
-		if !v.Deleted {
-			card.DisplayName = v.DisplayName
+	out := &pb.ListBlockedBuyersResponse{BlockedBuyers: []*pb.BlockedBuyer{}}
+	for {
+		page, err := h.m.ListBlockedBuyers(ctx, model.BlockedBuyerListInput{StoreID: current.StoreID, PageSize: req.Msg.GetPageSize(), After: after})
+		if err != nil {
+			return nil, err
+		}
+		ids := make([]int64, len(page.Items))
+		for i, item := range page.Items {
+			ids[i] = item.BuyerID
+		}
+		views, err := blocks.BuyerViews(ctx, h.followers, ids)
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range page.Items {
+			v := views[item.BuyerID]
+			if v.Deleted {
+				continue
+			}
+			card := &pb.BuyerCard{Id: rpc.FormatID(item.BuyerID), DisplayName: v.DisplayName}
 			if v.Avatar != nil {
 				if err := rpc.ObjectKey(*v.Avatar); err != nil {
 					return nil, err
 				}
 				card.Avatar = h.images.Image(*v.Avatar)
 			}
+			out.BlockedBuyers = append(out.BlockedBuyers, &pb.BlockedBuyer{Buyer: card, CreateTime: timestamppb.New(item.BlockedAt)})
 		}
-		out.BlockedBuyers[i] = &pb.BlockedBuyer{Buyer: card, CreateTime: timestamppb.New(item.BlockedAt)}
+		if page.Next == nil {
+			return connect.NewResponse(out), nil
+		}
+		if len(out.BlockedBuyers) > 0 {
+			out.NextPageToken = rpc.TokenFor(scope, page.Next)
+			return connect.NewResponse(out), nil
+		}
+		after = page.Next
 	}
-	return connect.NewResponse(out), nil
 }

@@ -373,8 +373,8 @@
       "id": "im-erase-no-markdeleted",
       "stack": "go-integration",
       "file": "backend/internal/modules/im/internal/purge/purge.go",
-      "old": "\t\tif err := s.d.Media.MarkDeleted(ctx, assets); err != nil {\n\t\t\treturn err\n\t\t}",
-      "new": "\t\t_ = assets",
+      "old": "\t\treturn s.d.Media.MarkDeleted(ctx, assets)",
+      "new": "\t\t_ = assets\n\t\treturn nil",
       "test": "internal/modules/im ^TestImageMessageConfirmsTheAssetAndEraseMarksItDeleted$",
       "why": "抹除圖片訊息不再標記圖刪除"
     },

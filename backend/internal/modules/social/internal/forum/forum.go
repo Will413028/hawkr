@@ -131,6 +131,11 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.ForumInpu
 			if err != nil {
 				return fmt.Errorf("social：讀取討論區留言 %s：%w", *in.ParentID, err)
 			}
+			if gone, err := q.AuthorIsInactive(ctx, store.AuthorIsInactiveParams{ActorKind: parent.ActorKind, ActorID: parent.ActorID}); err != nil {
+				return fmt.Errorf("social：讀取作者是否停用：%w", err)
+			} else if gone {
+				return entryNotFound(ctx)
+			}
 			top := parent.ID
 			if parent.ParentID != nil {
 				top = *parent.ParentID
@@ -273,6 +278,11 @@ func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID, vers
 		ownsStore := c.OwnsStore(row.StoreID)
 		if !isAuthor && !ownsStore {
 			return apperr.ForUser(apperr.KindPermissionDenied, text.ForumDeleteAuthorOrStoreOnly(uitext.LocaleFrom(ctx)))
+		}
+		if gone, err := q.AuthorIsInactive(ctx, store.AuthorIsInactiveParams{ActorKind: row.ActorKind, ActorID: row.ActorID}); err != nil {
+			return fmt.Errorf("social：讀取作者是否停用：%w", err)
+		} else if gone {
+			return entryNotFound(ctx)
 		}
 		if row.DeletedAt != nil {
 			return nil

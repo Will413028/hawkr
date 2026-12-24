@@ -29,6 +29,11 @@ func (f *fixture) requestDeletion(t *testing.T, b buyer.Profile) {
 	}
 }
 
+func (f *fixture) makeErasable(t *testing.T, b buyer.Profile) {
+	t.Helper()
+	f.exec(t, "UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now(), erasable_at = now() WHERE buyer_id = $1", b.BuyerID)
+}
+
 func (f *fixture) reviewsOf(t *testing.T, b buyer.Profile) int64 {
 	t.Helper()
 	return f.scalar(t, "SELECT count(*) FROM review.reviews WHERE buyer_id = $1", b.BuyerID)
@@ -71,12 +76,12 @@ func TestDeactivationHidesReviewsImmediatelyViaThePubJoin(t *testing.T) {
 		t.Fatalf("沒有跑訂閱者就沒有 job：%v", f.jobs.kinds())
 	}
 	f.requestDeletion(t, leaving)
-	if f.jobs.count("review.purge_author") != 1 {
-		t.Fatalf("訂閱者排一個清除 job：%v", f.jobs.kinds())
+	if f.jobs.count("review.hide_author") != 1 || f.jobs.count("review.purge_author") != 0 {
+		t.Fatalf("停用只排隱藏 job：%v", f.jobs.kinds())
 	}
 }
 
-func TestSubscribersEnqueueOnePurgeJob(t *testing.T) {
+func TestSubscribersHideOnDeactivationAndPurgeOnlyWhenErasable(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -95,8 +100,17 @@ func TestSubscribersEnqueueOnePurgeJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.jobs.count("review.purge_author") != 3 {
-		t.Fatalf("每次訂閱都排清除 job（River 以買家合併）：%v", f.jobs.kinds())
+	if f.jobs.count("review.hide_author") != 3 || f.jobs.count("review.purge_author") != 0 {
+		t.Fatalf("停用事件只排隱藏 job（River 以買家合併）：%v", f.jobs.kinds())
+	}
+	err = f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.module.OnBuyerErasable(ctx, buyer.BuyerErasable{BuyerID: b.BuyerID, AccountID: b.AccountID, OccurredAt: f.clock()})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.jobs.count("review.purge_author") != 1 {
+		t.Fatalf("可清除事件才排清除 job：%v", f.jobs.kinds())
 	}
 	if n := f.scalar(t, "SELECT count(*) FROM pg_tables WHERE schemaname = 'review' AND tablename = 'inactive_authors'"); n != 0 {
 		t.Fatalf("複本表已刪除：%d", n)
@@ -179,7 +193,7 @@ func TestPurgeLoopsOverBatches(t *testing.T) {
 	}
 }
 
-func TestSweepPurgeEnqueuesOnlyInactiveBuyersWithReviewsLeft(t *testing.T) {
+func TestSweepPurgeEnqueuesOnlyErasableBuyersWithReviewsLeft(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -190,6 +204,11 @@ func TestSweepPurgeEnqueuesOnlyInactiveBuyersWithReviewsLeft(t *testing.T) {
 	f.requestDeletion(t, stuck)
 	f.requestDeletion(t, drained)
 	f.jobs.reset()
+	if n, err := f.module.SweepPurge(ctx); err != nil || n != 0 {
+		t.Fatalf("只停用、還不可清除的買家不補排：n=%d err=%v", n, err)
+	}
+	f.makeErasable(t, stuck)
+	f.makeErasable(t, drained)
 
 	n, err := f.module.SweepPurge(ctx)
 	if err != nil {
@@ -220,8 +239,8 @@ func TestSweepPurgeReachesBuyersBeyondOneBatch(t *testing.T) {
 	const buyers = 230
 	last := int64(100000 + buyers - 1)
 	storeID := f.exposableStore(t)
-	f.exec(t, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at)
-		OVERRIDING SYSTEM VALUE SELECT g, 1000000 + g, 'CLOSED', 'b', now(), now(), now() FROM generate_series(100000, $1::bigint) AS g`, last)
+	f.exec(t, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
+		OVERRIDING SYSTEM VALUE SELECT g, 1000000 + g, 'CLOSED', 'b', now(), now(), now(), now() FROM generate_series(100000, $1::bigint) AS g`, last)
 	f.exec(t, `INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, sku_name, price, currency, created_at)
 		SELECT gen_random_uuid(), 'N' || g, gen_random_uuid(), g, $2, lpad(to_hex(700), 32, '0')::uuid, 5, 'sku', 1, 'TWD', $3 FROM generate_series(100000, $1::bigint) AS g`, last, storeID, f.clock())
 	f.jobs.reset()

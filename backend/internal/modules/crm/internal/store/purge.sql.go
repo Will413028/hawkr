@@ -7,69 +7,51 @@ package store
 
 import (
 	"context"
+
+	"uuid"
 )
 
-const deleteCustomersByBuyer = `-- name: DeleteCustomersByBuyer :execrows
-DELETE FROM crm.customers AS c USING (
-    SELECT s.store_id, s.buyer_id FROM crm.customers AS s WHERE s.buyer_id = $1 ORDER BY s.store_id LIMIT $2
-) AS b WHERE c.store_id = b.store_id AND c.buyer_id = b.buyer_id
+const deleteBuyerCustomers = `-- name: DeleteBuyerCustomers :exec
+DELETE FROM crm.customers WHERE buyer_id = $1 AND store_id = ANY($2::bigint[])
 `
 
-type DeleteCustomersByBuyerParams struct {
-	BuyerID int64
-	MaxRows int32
+type DeleteBuyerCustomersParams struct {
+	BuyerID  int64
+	StoreIds []int64
 }
 
-func (q *Queries) DeleteCustomersByBuyer(ctx context.Context, arg DeleteCustomersByBuyerParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteCustomersByBuyer, arg.BuyerID, arg.MaxRows)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) DeleteBuyerCustomers(ctx context.Context, arg DeleteBuyerCustomersParams) error {
+	_, err := q.db.Exec(ctx, deleteBuyerCustomers, arg.BuyerID, arg.StoreIds)
+	return err
 }
 
-const deleteCustomersByStore = `-- name: DeleteCustomersByStore :execrows
-DELETE FROM crm.customers AS c USING (
-    SELECT s.store_id, s.buyer_id FROM crm.customers AS s WHERE s.store_id = $1 ORDER BY s.buyer_id LIMIT $2
-) AS b WHERE c.store_id = b.store_id AND c.buyer_id = b.buyer_id
+const deleteStoreCustomers = `-- name: DeleteStoreCustomers :exec
+DELETE FROM crm.customers WHERE store_id = $1 AND buyer_id = ANY($2::bigint[])
 `
 
-type DeleteCustomersByStoreParams struct {
-	StoreID int64
-	MaxRows int32
+type DeleteStoreCustomersParams struct {
+	StoreID  int64
+	BuyerIds []int64
 }
 
-func (q *Queries) DeleteCustomersByStore(ctx context.Context, arg DeleteCustomersByStoreParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteCustomersByStore, arg.StoreID, arg.MaxRows)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) DeleteStoreCustomers(ctx context.Context, arg DeleteStoreCustomersParams) error {
+	_, err := q.db.Exec(ctx, deleteStoreCustomers, arg.StoreID, arg.BuyerIds)
+	return err
 }
 
-const deleteTagsByStore = `-- name: DeleteTagsByStore :execrows
-DELETE FROM crm.tags WHERE id IN (
-    SELECT t.id FROM crm.tags AS t WHERE t.store_id = $1 ORDER BY t.id LIMIT $2
-)
+const deleteTags = `-- name: DeleteTags :exec
+DELETE FROM crm.tags WHERE id = ANY($1::uuid[])
 `
 
-type DeleteTagsByStoreParams struct {
-	StoreID int64
-	MaxRows int32
+func (q *Queries) DeleteTags(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteTags, ids)
+	return err
 }
 
-func (q *Queries) DeleteTagsByStore(ctx context.Context, arg DeleteTagsByStoreParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteTagsByStore, arg.StoreID, arg.MaxRows)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const listInactivePartiesWithData = `-- name: ListInactivePartiesWithData :many
+const listErasablePartiesWithData = `-- name: ListErasablePartiesWithData :many
 SELECT p.kind::text AS kind, p.party_id::bigint AS party_id FROM (
-    SELECT 'BUYER' AS kind, cb.buyer_id AS party_id FROM buyer.pub_closed_buyers() AS cb
-    WHERE EXISTS (SELECT 1 FROM crm.customers AS c WHERE c.buyer_id = cb.buyer_id)
+    SELECT 'BUYER' AS kind, eb.buyer_id AS party_id FROM buyer.pub_erasable_buyers() AS eb
+    WHERE EXISTS (SELECT 1 FROM crm.customers AS c WHERE c.buyer_id = eb.buyer_id)
     UNION ALL
     SELECT 'STORE' AS kind, rs.store_id AS party_id FROM seller.pub_retired_stores() AS rs
     WHERE EXISTS (SELECT 1 FROM crm.customers AS c WHERE c.store_id = rs.store_id)
@@ -80,30 +62,132 @@ ORDER BY p.kind, p.party_id
 LIMIT $3
 `
 
-type ListInactivePartiesWithDataParams struct {
+type ListErasablePartiesWithDataParams struct {
 	AfterKind string
 	AfterID   int64
 	MaxRows   int32
 }
 
-type ListInactivePartiesWithDataRow struct {
+type ListErasablePartiesWithDataRow struct {
 	Kind    string
 	PartyID int64
 }
 
-func (q *Queries) ListInactivePartiesWithData(ctx context.Context, arg ListInactivePartiesWithDataParams) ([]ListInactivePartiesWithDataRow, error) {
-	rows, err := q.db.Query(ctx, listInactivePartiesWithData, arg.AfterKind, arg.AfterID, arg.MaxRows)
+func (q *Queries) ListErasablePartiesWithData(ctx context.Context, arg ListErasablePartiesWithDataParams) ([]ListErasablePartiesWithDataRow, error) {
+	rows, err := q.db.Query(ctx, listErasablePartiesWithData, arg.AfterKind, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListInactivePartiesWithDataRow{}
+	items := []ListErasablePartiesWithDataRow{}
 	for rows.Next() {
-		var i ListInactivePartiesWithDataRow
+		var i ListErasablePartiesWithDataRow
 		if err := rows.Scan(&i.Kind, &i.PartyID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockCustomersByBuyer = `-- name: LockCustomersByBuyer :many
+SELECT store_id FROM crm.customers
+WHERE buyer_id = $1 AND store_id > $2::bigint
+ORDER BY store_id
+LIMIT $3
+FOR UPDATE
+`
+
+type LockCustomersByBuyerParams struct {
+	BuyerID int64
+	AfterID int64
+	MaxRows int32
+}
+
+func (q *Queries) LockCustomersByBuyer(ctx context.Context, arg LockCustomersByBuyerParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, lockCustomersByBuyer, arg.BuyerID, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var store_id int64
+		if err := rows.Scan(&store_id); err != nil {
+			return nil, err
+		}
+		items = append(items, store_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockCustomersByStore = `-- name: LockCustomersByStore :many
+SELECT buyer_id FROM crm.customers
+WHERE store_id = $1 AND buyer_id > $2::bigint
+ORDER BY buyer_id
+LIMIT $3
+FOR UPDATE
+`
+
+type LockCustomersByStoreParams struct {
+	StoreID int64
+	AfterID int64
+	MaxRows int32
+}
+
+func (q *Queries) LockCustomersByStore(ctx context.Context, arg LockCustomersByStoreParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, lockCustomersByStore, arg.StoreID, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockUnusedTagsByStore = `-- name: LockUnusedTagsByStore :many
+SELECT t.id FROM crm.tags AS t
+WHERE t.store_id = $1
+  AND NOT EXISTS (SELECT 1 FROM crm.customer_tags AS ct WHERE ct.store_id = t.store_id AND ct.tag_id = t.id)
+ORDER BY t.id
+LIMIT $2
+FOR UPDATE
+`
+
+type LockUnusedTagsByStoreParams struct {
+	StoreID int64
+	MaxRows int32
+}
+
+func (q *Queries) LockUnusedTagsByStore(ctx context.Context, arg LockUnusedTagsByStoreParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockUnusedTagsByStore, arg.StoreID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

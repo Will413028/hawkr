@@ -21,6 +21,7 @@ const batchSize = 500
 
 type Deps struct {
 	DB     *db.DB
+	Jobs   jobs.Enqueuer
 	Buyer  *buyer.Module
 	Now    func() time.Time
 	Logger *slog.Logger
@@ -59,12 +60,36 @@ func (s *Service) drain(ctx context.Context, what string, batch func(q *store.Qu
 	}
 }
 
-func (s *Service) OnBuyerDeletionRequested(ctx context.Context, e buyer.BuyerDeletionRequested) error {
-	return s.clearReporter(ctx, e.BuyerID, e.AccountID)
+type EraseReporterArgs struct {
+	BuyerID   int64 `json:"buyer_id" river:"unique"`
+	AccountID int64 `json:"account_id" river:"unique"`
 }
 
-func (s *Service) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
-	return s.clearReporter(ctx, e.BuyerID, e.AccountID)
+func (EraseReporterArgs) Kind() string { return "moderation.erase_reporter" }
+
+func (EraseReporterArgs) InsertOpts() river.InsertOpts {
+	return jobs.UniqueByArgs(10)
+}
+
+func (s *Service) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
+	args := EraseReporterArgs{BuyerID: e.BuyerID, AccountID: e.AccountID}
+	opts := args.InsertOpts()
+	return s.d.Jobs.Enqueue(ctx, args, &opts)
+}
+
+func (s *Service) EraseReporter(ctx context.Context, buyerID, accountID int64) error {
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		return s.clearReporter(ctx, buyerID, accountID)
+	})
+}
+
+type eraseReporterWorker struct {
+	river.WorkerDefaults[EraseReporterArgs]
+	svc *Service
+}
+
+func (w *eraseReporterWorker) Work(ctx context.Context, job *river.Job[EraseReporterArgs]) error {
+	return w.svc.EraseReporter(ctx, job.Args.BuyerID, job.Args.AccountID)
 }
 
 func (s *Service) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
@@ -125,7 +150,10 @@ func (w *purgeWorker) Timeout(*river.Job[PurgeExpiredReportsArgs]) time.Duration
 	return 30 * time.Minute
 }
 
-func (s *Service) AddWorkers(workers *river.Workers) { river.AddWorker(workers, &purgeWorker{svc: s}) }
+func (s *Service) AddWorkers(workers *river.Workers) {
+	river.AddWorker(workers, &purgeWorker{svc: s})
+	river.AddWorker(workers, &eraseReporterWorker{svc: s})
+}
 
 func (s *Service) PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{river.NewPeriodicJob(

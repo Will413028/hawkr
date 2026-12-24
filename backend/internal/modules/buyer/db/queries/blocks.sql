@@ -53,4 +53,25 @@ WHERE blocker_buyer_id = $1;
 -- name: ClearBlockedBuyers :exec
 DELETE
 FROM buyer.blocked_buyers
-WHERE blocker_buyer_id = $1 OR blocked_buyer_id = $1;
+WHERE blocker_buyer_id = $1;
+
+-- name: LockBlocksAgainstBuyer :many
+SELECT k.blocker_buyer_id, b.account_id AS blocker_account_id
+FROM buyer.blocked_buyers AS k
+JOIN buyer.buyers AS b ON b.buyer_id = k.blocker_buyer_id
+WHERE k.blocked_buyer_id = sqlc.arg(buyer_id)
+ORDER BY k.blocker_buyer_id
+FOR UPDATE OF k;
+
+-- name: DeleteBlocksAgainstBuyer :exec
+DELETE
+FROM buyer.blocked_buyers
+WHERE blocked_buyer_id = sqlc.arg(buyer_id) AND blocker_buyer_id = ANY(sqlc.arg(blocker_buyer_ids)::bigint[]);
+
+-- name: ListErasableBlockedBuyers :many
+SELECT DISTINCT k.blocked_buyer_id
+FROM buyer.blocked_buyers AS k
+JOIN buyer.buyers AS b ON b.buyer_id = k.blocked_buyer_id
+WHERE b.erasable_at IS NOT NULL AND k.blocked_buyer_id > sqlc.arg(after_buyer_id)
+ORDER BY k.blocked_buyer_id
+LIMIT sqlc.arg(max_rows);

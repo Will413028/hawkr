@@ -58,8 +58,8 @@
       "id": "purge-buyer-batch-outer",
       "stack": "go-integration",
       "file": "backend/internal/modules/social/internal/purge/purge.go",
-      "old": "\t\t\t*b = batch{}\n\t\t\tq := s.q(ctx)\n\t\t\tnow := s.d.Now().UTC()\n\t\t\tcomments, err",
-      "new": "\t\t\tq := s.q(ctx)\n\t\t\tnow := s.d.Now().UTC()\n\t\t\tcomments, err",
+      "old": "*b, next, skipped = batch{}, cursor, false",
+      "new": "next, skipped = cursor, false",
       "test": "internal/modules/social ^TestBuyerPurgeRebuildsItsBatchWhenTheTransactionIsRerun$",
       "why": "買家清除的批次沿用上一輪；紅在 \"重跑的批次只能帶本輪讀到的貼文：...\"。"
     },
@@ -67,8 +67,8 @@
       "id": "purge-store-batch-outer",
       "stack": "go-integration",
       "file": "backend/internal/modules/social/internal/purge/purge.go",
-      "old": "\t\t\t*b = batch{}\n\t\t\tq := s.q(ctx)\n\t\t\tnow := s.d.Now().UTC()\n\t\t\tposts, err",
-      "new": "\t\t\tq := s.q(ctx)\n\t\t\tnow := s.d.Now().UTC()\n\t\t\tposts, err",
+      "old": "*b, next = batch{}, cursor",
+      "new": "next = cursor",
       "test": "internal/modules/social ^TestStorePurgeRebuildsItsBatchWhenTheTransactionIsRerun$",
       "why": "店家清除的批次沿用上一輪；紅在 \"重跑的批次只能帶本輪讀到的貼文：...\"。"
     },

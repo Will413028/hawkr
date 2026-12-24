@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/legacy/sellerserver"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -47,10 +48,11 @@ func readGCIS(e *config.Env) *gcis.Client {
 	return client
 }
 
-func newSeller(d *db.DB, bus *events.Bus, jc jobs.ReportingEnqueuer, id *identity.Module, med mediaPort, products sellerProductPorts, kycMAC *seal.MAC, payments *payment.Module, registry *gcis.Client, log *slog.Logger, calendar seller.Calendar, contentMatch seller.ContentMatch, audit *adminaudit.Log) *seller.Module {
+func newSeller(d *db.DB, bus *events.Bus, jc jobs.ReportingEnqueuer, buyers *buyer.Module, id *identity.Module, med mediaPort, products sellerProductPorts, kycMAC *seal.MAC, payments *payment.Module, registry *gcis.Client, log *slog.Logger, calendar seller.Calendar, contentMatch seller.ContentMatch, audit *adminaudit.Log) *seller.Module {
 	return seller.New(seller.Deps{
 		DB: d, Events: bus, Jobs: jc, Identity: id, Media: med, KYCMAC: kycMAC,
 		ProductStores: products, ProfileProducts: products, Payment: payments, Registry: registry, Now: time.Now, Logger: log, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
+		ErasableBuyers: buyers.ErasableBuyerIDs,
 	})
 }
 

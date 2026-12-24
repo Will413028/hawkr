@@ -41,9 +41,12 @@ func (f *fixture) assertStatsMatchTheDataset(t *testing.T, label string) {
 			  AND NOT EXISTS (SELECT 1 FROM social.hides h WHERE h.forum_entry_id = c.id AND h.restored_at IS NULL)
 			  AND NOT EXISTS (SELECT 1 FROM social.content_takedowns t WHERE t.forum_entry_id = c.id)
 			  AND NOT (c.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = c.actor_id AND b.status <> 'ACTIVE')))`},
-		{"貼文的讚數", `SELECT count(*) FROM social.post_stats s WHERE s.like_count <> (SELECT count(*) FROM social.post_likes l WHERE l.post_id = s.post_id)`},
-		{"貼文的分享數", `SELECT count(*) FROM social.post_stats s WHERE s.share_count <> (SELECT count(*) FROM social.post_shares l WHERE l.post_id = s.post_id)`},
-		{"留言的讚數", `SELECT count(*) FROM social.comment_stats s WHERE s.like_count <> (SELECT count(*) FROM social.comment_likes l WHERE l.comment_id = s.comment_id)`},
+		{"貼文的讚數", `SELECT count(*) FROM social.post_stats s WHERE s.like_count <> (SELECT count(*) FROM social.post_likes l WHERE l.post_id = s.post_id
+			  AND NOT EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = l.buyer_id AND b.status <> 'ACTIVE'))`},
+		{"貼文的分享數", `SELECT count(*) FROM social.post_stats s WHERE s.share_count <> (SELECT count(*) FROM social.post_shares l WHERE l.post_id = s.post_id
+			  AND NOT EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = l.buyer_id AND b.status <> 'ACTIVE'))`},
+		{"留言的讚數", `SELECT count(*) FROM social.comment_stats s WHERE s.like_count <> (SELECT count(*) FROM social.comment_likes l WHERE l.comment_id = s.comment_id
+			  AND NOT (l.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = l.actor_id AND b.status <> 'ACTIVE')))`},
 		{"留言的回覆數", `SELECT count(*) FROM social.comment_stats s WHERE s.reply_count <> (
 			SELECT count(*) FROM social.comments c WHERE c.parent_id = s.comment_id AND c.deleted_at IS NULL
 			  AND NOT EXISTS (SELECT 1 FROM social.hides h WHERE h.comment_id = c.id AND h.restored_at IS NULL)

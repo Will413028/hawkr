@@ -10,7 +10,7 @@ INSERT INTO review.review_images (review_id, position, asset_id, object_key)
 VALUES (sqlc.arg(review_id), sqlc.arg(position), sqlc.arg(asset_id), sqlc.arg(object_key));
 
 -- name: ListReviewImages :many
-SELECT review_id, position, asset_id, object_key FROM review.review_images
+SELECT review_id, position, asset_id, object_key, public_withdrawn FROM review.review_images
 WHERE review_id = ANY(sqlc.arg(review_ids)::uuid[])
 ORDER BY review_id, position;
 
@@ -18,6 +18,7 @@ ORDER BY review_id, position;
 SELECT r.* FROM review.reviews AS r
 WHERE r.buyer_id = sqlc.arg(buyer_id)
   AND (sqlc.narg(order_item_id)::uuid IS NULL OR r.order_item_id = sqlc.narg(order_item_id)::uuid)
+  AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
   AND (sqlc.narg(after_created_at)::timestamptz IS NULL OR (r.created_at, r.id) < (sqlc.narg(after_created_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY r.created_at DESC, r.id DESC

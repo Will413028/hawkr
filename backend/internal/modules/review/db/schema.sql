@@ -41,6 +41,7 @@ CREATE TABLE review.review_images (
     position   SMALLINT NOT NULL,
     asset_id   UUID     NOT NULL,
     object_key TEXT     NOT NULL,
+    public_withdrawn BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (review_id, position),
     CONSTRAINT review_images_asset_key UNIQUE (review_id, asset_id),
     CONSTRAINT review_images_position_check CHECK (position BETWEEN 0 AND 3),

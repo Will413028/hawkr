@@ -180,6 +180,7 @@ const listMyReviews = `-- name: ListMyReviews :many
 SELECT r.id, r.order_no, r.order_item_id, r.buyer_id, r.store_id, r.product_id, r.rating, r.content, r.sku_name, r.price, r.created_at, r.reply_content, r.replied_at, r.currency FROM review.reviews AS r
 WHERE r.buyer_id = $1
   AND ($2::uuid IS NULL OR r.order_item_id = $2::uuid)
+  AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)
   AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)
   AND ($3::timestamptz IS NULL OR (r.created_at, r.id) < ($3::timestamptz, $4::uuid))
 ORDER BY r.created_at DESC, r.id DESC
@@ -236,7 +237,7 @@ func (q *Queries) ListMyReviews(ctx context.Context, arg ListMyReviewsParams) ([
 }
 
 const listReviewImages = `-- name: ListReviewImages :many
-SELECT review_id, position, asset_id, object_key FROM review.review_images
+SELECT review_id, position, asset_id, object_key, public_withdrawn FROM review.review_images
 WHERE review_id = ANY($1::uuid[])
 ORDER BY review_id, position
 `
@@ -255,6 +256,7 @@ func (q *Queries) ListReviewImages(ctx context.Context, reviewIds []uuid.UUID) (
 			&i.Position,
 			&i.AssetID,
 			&i.ObjectKey,
+			&i.PublicWithdrawn,
 		); err != nil {
 			return nil, err
 		}

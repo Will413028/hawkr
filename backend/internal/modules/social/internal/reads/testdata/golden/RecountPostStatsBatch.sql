@@ -13,14 +13,22 @@ FROM (
                     SELECT l.post_id AS "key",
                          COUNT(*) AS "n"
                     FROM social.post_likes AS l
-                    WHERE (l.post_id > $4::uuid) AND (l.post_id <= $5::uuid)
+                    WHERE ((l.post_id > $4::uuid) AND (l.post_id <= $5::uuid)) AND (NOT (EXISTS (
+                               SELECT ia.buyer_id AS "ia.buyer_id"
+                               FROM social.inactive_authors AS ia
+                               WHERE ia.buyer_id = l.buyer_id
+                          )))
                     GROUP BY l.post_id
                ) AS lk ON (lk.key = ps.post_id)
                LEFT JOIN (
                     SELECT sh.post_id AS "key",
                          COUNT(*) AS "n"
                     FROM social.post_shares AS sh
-                    WHERE (sh.post_id > $6::uuid) AND (sh.post_id <= $7::uuid)
+                    WHERE ((sh.post_id > $6::uuid) AND (sh.post_id <= $7::uuid)) AND (NOT (EXISTS (
+                               SELECT ia.buyer_id AS "ia.buyer_id"
+                               FROM social.inactive_authors AS ia
+                               WHERE ia.buyer_id = sh.buyer_id
+                          )))
                     GROUP BY sh.post_id
                ) AS shs ON (shs.key = ps.post_id)
                LEFT JOIN (
