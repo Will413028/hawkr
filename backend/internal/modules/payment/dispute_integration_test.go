@@ -443,13 +443,29 @@ func TestAnAppealThatWasNeverReadStillMovesTheCloseTime(t *testing.T) {
 	f.wantClosed(t, "D-17", f.now)
 }
 
-func TestADisputeEventIsStoredWithoutItsEvidence(t *testing.T) {
+func TestPaymentEventsAreStoredWithoutTheirBody(t *testing.T) {
 	t.Parallel()
 	f := setupDispute(t)
 	f.paidPayment(t, "D-18", 100)
 	id := f.fake.OpenDispute(f.externalOf(t, "D-18"), ChargeDisputeNeedsResponse)
 	f.receive(t, "evt_evidence", id+"|shipping_address")
-	if got := f.text(t, "SELECT convert_from(payload, 'UTF8') FROM inbox.events WHERE event_id = 'evt_evidence'"); got != "dispute/"+id {
-		t.Fatalf("payload=%s", got)
+	f.receive(t, "evt_billing", f.externalOf(t, "D-18")+"|billing_details")
+	for event, want := range map[string]string{"evt_evidence": "dispute/" + id, "evt_billing": f.externalOf(t, "D-18")} {
+		if got := f.text(t, "SELECT convert_from(payload, 'UTF8') FROM inbox.events WHERE event_id = $1", event); got != want {
+			t.Errorf("%s：payload=%s", event, got)
+		}
+	}
+}
+
+func TestTheSweepStopsRetryingAnUnmatchedDisputeAfterThirtyDays(t *testing.T) {
+	t.Parallel()
+	f := setupDispute(t)
+	id := f.fake.OpenDispute("fake_pi_from_elsewhere", ChargeDisputeNeedsResponse)
+	if got := f.sweepDisputes(t); !slices.Equal(got, []string{id}) {
+		t.Fatalf("新的缺列爭議沒有排同步：%v", got)
+	}
+	f.now = f.now.Add(31 * 24 * time.Hour)
+	if got := f.sweepDisputes(t); len(got) != 0 {
+		t.Fatalf("對不到付款的舊爭議還在排：%v", got)
 	}
 }

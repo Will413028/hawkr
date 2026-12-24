@@ -17,6 +17,7 @@ const (
 	disputeSweepInterval = 6 * time.Hour
 	disputeReadIdle      = 6 * time.Hour
 	disputeListWindow    = 3 * 365 * 24 * time.Hour
+	disputeMissingWindow = 30 * 24 * time.Hour
 	disputeListTimeout   = 2 * time.Minute
 	disputeProcessor     = "payment.dispute_sync"
 	disputeRoutePrefix   = "dispute/"
@@ -153,7 +154,8 @@ func (s *Service) SweepDisputes(ctx context.Context) (queued int, err error) {
 		stored[r.ExternalDisputeID] = r.Status
 	}
 	for _, d := range listed {
-		if status, ok := stored[d.ExternalID]; ok && status == string(d.Status) {
+		status, ok := stored[d.ExternalID]
+		if ok && status == string(d.Status) || !ok && d.OpenedAt.Before(now.Add(-disputeMissingWindow)) {
 			continue
 		}
 		if err := queue(d.ExternalID); err != nil {

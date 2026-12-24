@@ -31,8 +31,8 @@
    "id": "sweep-ignores-the-provider-list",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/dispute.go",
-   "old": "for _, d := range listed {\n\t\tif status",
-   "new": "for _, d := range listed[:0] {\n\t\tif status",
+   "old": "for _, d := range listed {\n\t\tstatus, ok",
+   "new": "for _, d := range listed[:0] {\n\t\tstatus, ok",
    "test": "internal/modules/payment ^TestTheSweepRecoversDisputesWhoseEventsWereNeverDelivered$",
    "why": "補掃不拿 provider 的爭議列表比對，漏送的爭議不會補回。"
   },
@@ -91,13 +91,22 @@
    "why": "結束狀態改變時沿用舊的結束時間，清除的起算點過早。"
   },
   {
-   "id": "dispute-event-body-stored",
+   "id": "payment-event-body-stored",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/sync.go",
-   "old": "payload = []byte(route)",
-   "new": "payload = body",
-   "test": "internal/modules/payment ^TestADisputeEventIsStoredWithoutItsEvidence$",
-   "why": "爭議事件的本文（含舉證個資）存進 inbox。"
+   "old": "Payload: []byte(route)}",
+   "new": "Payload: body}",
+   "test": "internal/modules/payment ^TestPaymentEventsAreStoredWithoutTheirBody$",
+   "why": "事件本文（含舉證與帳單個資）存進 inbox。"
+  },
+  {
+   "id": "unmatched-dispute-retried-forever",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/dispute.go",
+   "old": "!ok && d.OpenedAt.Before(",
+   "new": "!ok && d.Status == \"\" && d.OpenedAt.Before(",
+   "test": "internal/modules/payment ^TestTheSweepStopsRetryingAnUnmatchedDisputeAfterThirtyDays$",
+   "why": "對不到付款的爭議每 6 小時重讀、記錯誤，持續三年。"
   }
  ]
 }
