@@ -18,18 +18,22 @@ enum FixedResponses {
             "collectionId": "fixed-collection-id",
             "title": "\(collectionTitle)",
             "intro": "fixed-intro",
-            "products": [\(product("p1", collectionProduct))]
+            "products": [\(product("p1", collectionProduct)), \(product("p4", listedProduct))]
           },
           {"position": 2, "kind": "HOME_BLOCK_KIND_RECOMMENDED_SELLERS", "title": "fixed-sellers"}
         ]
       },
       "hawkr.discovery.v1alpha1.DiscoveryPublicService/SuggestRecommendedSellers": {
         "sellers": [
-          {"store": {"id": "s1", "storeCode": "s1", "name": "fixed-store"}, "followerCount": 1200}
+          {"store": {"id": "s1", "storeCode": "s1", "name": "fixed-store"}, "followerCount": 1200},
+          {"store": {"id": "s2", "storeCode": "s2", "name": "fixed-second-store"}, "followerCount": 80}
         ]
       },
       "hawkr.content.v1alpha1.ContentPublicService/ListLiveBanners": {
-        "banners": [{"id": "b1", "title": "fixed-banner"}]
+        "banners": [
+          {"id": "b1", "title": "fixed-banner"},
+          {"id": "b2", "title": "fixed-second-banner"}
+        ]
       },
       "hawkr.catalog.v1alpha1.CatalogPublicService/ListCollectionProducts": {
         "products": [\(product("p1", collectionProduct)), \(product("p4", listedProduct))],
@@ -61,7 +65,10 @@ enum FixedResponses {
         ]
       },
       "hawkr.catalog.v1alpha1.CatalogPublicService/SuggestTrendingHashtags": {
-        "hashtags": [{"name": "fixed-tag", "display": "fixed-tag"}]
+        "hashtags": [
+          {"name": "fixed-tag", "display": "fixed-tag"},
+          {"name": "fixed-second-tag", "display": "fixed-second-tag"}
+        ]
       },
       "hawkr.catalog.v1alpha1.CatalogPublicService/SuggestProductNames": {
         "names": ["fixed-suggestion"]
