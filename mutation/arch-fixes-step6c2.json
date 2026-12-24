@@ -112,7 +112,7 @@
    "id": "revoked-termination-keeps-its-hold",
    "stack": "go-integration",
    "file": "backend/internal/modules/seller/internal/measure/revoke.go",
-   "old": "if err := s.retain.MeasureEnded(ctx, m.ID); err != nil {",
+   "old": "if err := s.retain.TerminationRevoked(ctx, m.ID, m.AccountID); err != nil {",
    "new": "if err := error(nil); err != nil {",
    "test": "internal/modules/seller ^TestASecondTerminationOfATerminationClosedStoreAddsItsOwnHold$",
    "why": "撤銷終止留下保留列"
@@ -278,6 +278,24 @@
    "new": "if err := error(nil); err != nil {",
    "test": "internal/modules/seller ^TestAStoreOpenedWhileAnAppealIsPendingIsHeldUntilTheDecision$",
    "why": "開店不補申覆保留"
+  },
+  {
+   "id": "closing-notice-leaves-no-hold",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/store/retain.sql.go",
+   "old": "cause.measure_id::text = r.source_id",
+   "new": "cause.measure_id::text = r.source_id || 'x'",
+   "test": "internal/modules/seller ^TestAStoreClosedByANoticeTerminationIsHeldThroughTheAppealWindow$",
+   "why": "因預告終止關的店不留申覆期保留"
+  },
+  {
+   "id": "linked-revocation-keeps-source-appeal-hold",
+   "stack": "go-integration",
+   "file": "backend/internal/platform/preservation/internal/store/holds.sql.go",
+   "old": "AND NOT (holder_id = ANY($5::uuid[]))",
+   "new": "AND holder_id = ANY($5::uuid[])",
+   "test": "internal/modules/seller ^TestRevokingOnlyTheLinkedTerminationReleasesTheSourceAppealHold$",
+   "why": "只撤銷關聯終止時不釋放來源申覆的保留"
   }
  ]
 }

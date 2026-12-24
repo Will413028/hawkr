@@ -12,6 +12,11 @@ WHERE owner_module = sqlc.arg(owner_module) AND holder_kind = sqlc.arg(holder_ki
 DELETE FROM preservation.holds
 WHERE owner_module = sqlc.arg(owner_module) AND holder_kind = sqlc.arg(holder_kind) AND holder_id = sqlc.arg(holder_id);
 
+-- name: ReleaseSubjectExcept :exec
+DELETE FROM preservation.holds
+WHERE subject_kind = sqlc.arg(subject_kind) AND owner_module = sqlc.arg(owner_module) AND subject_id = sqlc.arg(subject_id)
+  AND holder_kind = sqlc.arg(holder_kind) AND NOT (holder_id = ANY(sqlc.arg(keep_holder_ids)::uuid[]));
+
 -- name: HeldSet :many
 SELECT DISTINCT subject_id
 FROM preservation.holds

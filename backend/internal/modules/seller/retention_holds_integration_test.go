@@ -400,3 +400,52 @@ func TestAStoreOpenedWhileAnAppealIsPendingIsHeldUntilTheDecision(t *testing.T) 
 		t.Fatal("裁定之後要清除")
 	}
 }
+
+func TestAStoreClosedByANoticeTerminationIsHeldThroughTheAppealWindow(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	_, s := f.open(t)
+	notice := f.terminate(t, s.StoreID, GroundNotice)
+	f.now = notice.StartsAt.Add(time.Second)
+	f.effect(t, notice)
+	if f.storeRow(t, s.StoreID).Status != Closed || f.measureOf(t, notice.ID).EndsAt == nil {
+		t.Fatal("預告終止生效要關店並結束預告")
+	}
+	if f.storeHold(t, s.StoreID, "MEASURE", notice.ID) != 1 {
+		t.Fatal("因預告終止而關的店要有處分的保留")
+	}
+	f.now = f.now.Add(StoreRetireAfter + time.Hour)
+	_, err := f.module.PurgePII(ctx)
+	must(t, err)
+	if f.retired(t, s.StoreID) {
+		t.Fatal("申覆期內不清除")
+	}
+	f.now = notice.StartsAt.Add(4417 * time.Hour)
+	_, err = f.module.PurgePII(ctx)
+	must(t, err)
+	if !f.retired(t, s.StoreID) {
+		t.Fatal("申覆期滿要清除")
+	}
+}
+
+func TestRevokingOnlyTheLinkedTerminationReleasesTheSourceAppealHold(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	accountA, sA, _ := f.submittedCompany(t, taxIDOne)
+	_, sB, _ := f.submittedCompany(t, taxIDOne)
+	source := f.terminate(t, sA.StoreID, GroundFraud)
+	res, err := f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
+	must(t, err)
+	request := f.appeal(t, accountA, f.measureOf(t, source.ID), "異議").Appeal().ID
+	if f.storeHold(t, sA.StoreID, "APPEAL", request) != 1 || f.storeHold(t, sB.StoreID, "APPEAL", request) != 1 {
+		t.Fatal("來源申覆要保留兩個帳號的店")
+	}
+	f.revoke(t, f.measureOf(t, res.Measure.ID))
+	if f.storeHold(t, sB.StoreID, "APPEAL", request) != 0 {
+		t.Fatal("關聯終止撤銷後，不再保留關聯帳號的店")
+	}
+	if f.storeHold(t, sA.StoreID, "APPEAL", request) != 1 {
+		t.Fatal("來源申覆仍待處理，本帳號的店要繼續保留")
+	}
+}

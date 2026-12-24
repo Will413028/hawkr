@@ -89,6 +89,29 @@ func (r *Retainer) MeasureEnded(ctx context.Context, measureID uuid.UUID) error 
 	})
 }
 
+func (r *Retainer) TerminationRevoked(ctx context.Context, measureID uuid.UUID, accountID int64) error {
+	return db.BeforeCommit(ctx, func(ctx context.Context) error {
+		if err := r.pres.Release(ctx, preservation.OwnerSeller, preservation.Holder{Kind: preservation.HolderMeasure, ID: measureID}); err != nil {
+			return err
+		}
+		q := store.New(r.db.Conn(ctx))
+		stores, err := q.UnpurgedStoresOfAccounts(ctx, []int64{accountID})
+		if err != nil {
+			return err
+		}
+		covering, err := q.PendingAppealsCoveringAccount(ctx, accountID)
+		if err != nil {
+			return err
+		}
+		for _, id := range stores {
+			if err := r.pres.ReleaseSubjectExcept(ctx, preservation.Store(id), preservation.HolderAppeal, covering); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 func (r *Retainer) AppealSubmitted(ctx context.Context, measureID uuid.UUID, accountID int64, requestID uuid.UUID) error {
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
 		linked, err := store.New(r.db.Conn(ctx)).LinkedMeasureAccounts(ctx, []uuid.UUID{measureID})

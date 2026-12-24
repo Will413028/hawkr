@@ -144,6 +144,23 @@ func (r *Registry) PlaceSubject(ctx context.Context, subject Subject, holder Hol
 	})
 }
 
+func (r *Registry) ReleaseSubjectExcept(ctx context.Context, subject Subject, kind HolderKind, keep []uuid.UUID) error {
+	if err := r.requireTx(ctx); err != nil {
+		return err
+	}
+	owner, ok := subject.owner()
+	if !ok {
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation hold is invalid")
+	}
+	if keep == nil {
+		keep = []uuid.UUID{}
+	}
+	return store.New(r.db.Conn(ctx)).ReleaseSubjectExcept(ctx, store.ReleaseSubjectExceptParams{
+		SubjectKind: string(subject.Kind), OwnerModule: string(owner), SubjectID: strconv.FormatInt(subject.ID, 10),
+		HolderKind: string(kind), KeepHolderIds: keep,
+	})
+}
+
 func (r *Registry) HeldSubjects(ctx context.Context, kind SubjectKind, ids []int64, now time.Time, holders ...HolderKind) (map[int64]bool, error) {
 	if err := r.requireTx(ctx); err != nil {
 		return nil, err

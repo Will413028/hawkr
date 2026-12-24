@@ -103,6 +103,31 @@ func (q *Queries) ReleaseHolder(ctx context.Context, arg ReleaseHolderParams) er
 	return err
 }
 
+const releaseSubjectExcept = `-- name: ReleaseSubjectExcept :exec
+DELETE FROM preservation.holds
+WHERE subject_kind = $1 AND owner_module = $2 AND subject_id = $3
+  AND holder_kind = $4 AND NOT (holder_id = ANY($5::uuid[]))
+`
+
+type ReleaseSubjectExceptParams struct {
+	SubjectKind   string
+	OwnerModule   string
+	SubjectID     string
+	HolderKind    string
+	KeepHolderIds []uuid.UUID
+}
+
+func (q *Queries) ReleaseSubjectExcept(ctx context.Context, arg ReleaseSubjectExceptParams) error {
+	_, err := q.db.Exec(ctx, releaseSubjectExcept,
+		arg.SubjectKind,
+		arg.OwnerModule,
+		arg.SubjectID,
+		arg.HolderKind,
+		arg.KeepHolderIds,
+	)
+	return err
+}
+
 const setHoldUntil = `-- name: SetHoldUntil :exec
 UPDATE preservation.holds
 SET until = $1

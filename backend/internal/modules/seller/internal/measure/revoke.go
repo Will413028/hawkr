@@ -453,7 +453,7 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 		if err := s.d.Closing.ReleaseTermination(ctx, q, m.AccountID, m.ID); err != nil {
 			return revoked, err
 		}
-		if err := s.retain.MeasureEnded(ctx, m.ID); err != nil {
+		if err := s.retain.TerminationRevoked(ctx, m.ID, m.AccountID); err != nil {
 			return revoked, err
 		}
 	}
