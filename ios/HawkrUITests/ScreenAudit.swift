@@ -33,12 +33,14 @@ final class ScreenAudit {
 
   private static let maximumStops = 12
   private static let maximumAttempts = 3
+  private static let positionTolerance = 24
 
   private let app: XCUIApplication
   private let rows: XCUIElementQuery?
   private let bottomInset: XCUIElement?
   private let exceptions: Set<SystemException>
   private var usedExceptions: Set<SystemException> = []
+  private var stop = 0
   private var obscured: Set<Item> = []
   private var exposed: Set<Item> = []
   private(set) var issues: [String] = []
@@ -75,43 +77,45 @@ final class ScreenAudit {
   }
 
   private func auditStops() throws {
-    let start = contentTops()
-    for stop in 0..<Self.maximumStops {
+    for number in 0..<Self.maximumStops {
+      stop = number
       let arrived = contentTops()
-      let returnToStop = { self.returnTo(stop, from: start, expecting: arrived) }
-      try auditStop(beforeRetry: returnToStop)
-      returnToStop()
+      try auditStop { self.scroll(backTo: arrived) }
+      scroll(backTo: arrived)
       if rows != nil {
         moveRows(toEnd: true)
         try auditStop {
-          returnToStop()
+          self.moveRows(toEnd: false)
+          self.scroll(backTo: arrived)
           self.moveRows(toEnd: true)
         }
-        returnToStop()
         moveRows(toEnd: false)
+        scroll(backTo: arrived)
       }
       scrollDown()
-      if !Self.hasMoved(arrived, contentTops()) { return }
+      if Self.shift(from: arrived, to: contentTops()) == 0 { return }
     }
     add("The end was not reached after \(Self.maximumStops) stops")
   }
 
-  private func returnTo(_ stop: Int, from start: [Item: Int], expecting arrived: [Item: Int]) {
-    let current = contentTops()
-    if !Self.hasMoved(arrived, current) { return }
-    if Self.hasMoved(start, current) {
-      add("The audit left the screen at an unknown position at stop \(stop)")
-      return
+  private func scroll(backTo arrived: [Item: Int]) {
+    let limit = Int(clearArea.height / 2)
+    for _ in 0..<Self.maximumStops {
+      guard let shift = Self.shift(from: arrived, to: contentTops()) else {
+        scrollDown()
+        continue
+      }
+      if abs(shift) <= Self.positionTolerance { return }
+      drag(vertically: CGFloat(max(-limit, min(limit, -shift))))
     }
-    for _ in 0..<stop { scrollDown() }
-    if Self.hasMoved(arrived, contentTops()) {
-      add("Stop \(stop) was not reached again after the audit")
-    }
+    add("Stop \(stop) was not reached again after the audit")
   }
 
-  private static func hasMoved(_ before: [Item: Int], _ after: [Item: Int]) -> Bool {
+  private static func shift(from before: [Item: Int], to after: [Item: Int]) -> Int? {
     let shared = before.keys.filter { after[$0] != nil }
-    return shared.isEmpty || shared.contains { abs(before[$0]! - after[$0]!) > 1 }
+    let moves = shared.map { after[$0]! - before[$0]! }.filter { abs($0) > 1 }.sorted()
+    if !moves.isEmpty { return moves[moves.count / 2] }
+    return shared.count * 2 >= before.count ? 0 : nil
   }
 
   private func auditStop(beforeRetry: () -> Void) throws {
@@ -146,7 +150,8 @@ final class ScreenAudit {
 
   private func record(_ issue: XCUIAccessibilityAuditIssue, area: CGRect) {
     guard let element = issue.element else {
-      add("\(issue.compactDescription): \(issue.detailedDescription) unknown element")
+      add(
+        "\(issue.compactDescription): \(issue.detailedDescription) unknown element at stop \(stop)")
       return
     }
     if let exception = exceptions.first(where: {
@@ -208,10 +213,13 @@ final class ScreenAudit {
   }
 
   private func scrollDown() {
+    drag(vertically: -clearArea.height / 2)
+  }
+
+  private func drag(vertically distance: CGFloat) {
     let area = clearArea
     drag(
-      from: CGPoint(x: area.midX, y: area.midY + area.height / 4),
-      by: CGVector(dx: 0, dy: -area.height / 2))
+      from: CGPoint(x: area.midX, y: area.midY - distance / 2), by: CGVector(dx: 0, dy: distance))
   }
 
   private func moveRows(toEnd: Bool) {
