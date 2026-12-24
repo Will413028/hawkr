@@ -5,6 +5,7 @@ import UIKit
 struct LineLogin: LoginProviderSDK {
   init(channelID: String) {
     LoginManager.shared.setup(channelID: channelID, universalLinkURL: nil)
+    Self.revokeStoredToken()
   }
 
   static func handle(_ url: URL) {
@@ -15,26 +16,25 @@ struct LineLogin: LoginProviderSDK {
     guard let presenter = LoginProviders.presenter else { return .failed }
     var parameters = LoginManager.Parameters()
     parameters.IDTokenNonce = nonce
-    let outcome = await withCheckedContinuation { continuation in
+    let outcome = await firstSignInResult { reply in
       let process = LoginManager.shared.login(
         permissions: [.openID, .profile], in: presenter, parameters: parameters
       ) { result in
         switch result {
         case .success(let login):
-          if let idToken = login.accessToken.IDTokenRaw {
-            continuation.resume(returning: ProviderSignInResult.idToken(idToken))
-          } else {
-            continuation.resume(returning: .failed)
-          }
+          reply(login.accessToken.IDTokenRaw.map { .idToken($0) } ?? .failed)
         case .failure(let error):
-          continuation.resume(returning: error.isUserCancelled ? .cancelled : .failed)
+          reply(error.isUserCancelled ? .cancelled : .failed)
         }
       }
-      if process == nil {
-        continuation.resume(returning: .failed)
-      }
+      if process == nil { reply(.failed) }
     }
-    try? await LoginManager.shared.logout()
+    Self.revokeStoredToken()
     return outcome
+  }
+
+  private static func revokeStoredToken() {
+    guard AccessTokenStore.shared.current != nil else { return }
+    Task { try? await LoginManager.shared.logout() }
   }
 }

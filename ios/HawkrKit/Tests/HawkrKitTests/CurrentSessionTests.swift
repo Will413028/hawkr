@@ -27,18 +27,18 @@ struct CurrentSessionTests {
     #expect(await session.bearer() == "token")
   }
 
-  @Test func ignoresTheOldTokenWhileItCannotBeDeleted() async {
+  @Test func ignoresTheOldTokenWhileItCannotBeDeleted() async throws {
     let store = MemorySessionStore("leftover")
     store.fail("delete")
     let defaults = emptyDefaults(initialized: false)
 
     let session = CurrentSession(store: store, defaults: defaults)
-    session.reload()
+    try session.reload()
 
     #expect(await session.bearer() == nil)
     #expect(!defaults.bool(forKey: CurrentSession.initializedKey))
     store.fail()
-    session.reload()
+    try session.reload()
     #expect(await session.bearer() == nil)
     #expect(store.token == nil)
   }
@@ -55,16 +55,31 @@ struct CurrentSessionTests {
     #expect(await session.bearer() == "new-token")
   }
 
-  @Test func readsAgainAfterAFailedRead() async {
+  @Test func readsAgainAfterAFailedRead() async throws {
     let store = MemorySessionStore("token")
     store.fail("read")
     let session = CurrentSession(store: store, defaults: emptyDefaults(initialized: true))
     #expect(await session.bearer() == nil)
 
     store.fail()
-    session.reload()
+    try session.reload()
 
     #expect(await session.bearer() == "token")
     #expect(store.token == "token")
+  }
+
+  @Test func keepsTheTokenWhenNothingCanBeReadBeforeTheFirstUnlock() async throws {
+    let store = MemorySessionStore("token")
+    store.fail("read")
+    let defaults = emptyDefaults(initialized: false)
+
+    let session = CurrentSession(store: store, defaults: defaults)
+
+    #expect(!session.wasRead)
+    #expect(store.token == "token")
+    store.fail()
+    defaults.set(true, forKey: CurrentSession.initializedKey)
+    try session.reload()
+    #expect(await session.bearer() == "token")
   }
 }

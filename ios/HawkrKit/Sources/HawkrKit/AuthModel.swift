@@ -26,6 +26,7 @@ public final class AuthModel {
   private let client: HawkrClient
   private let session: CurrentSession
   private let providers: [LoginProvider: any LoginProviderSDK]
+  private var signInNumber = 0
   private var sessionNumber = 0
   private var loadNumber = 0
 
@@ -37,7 +38,7 @@ public final class AuthModel {
     self.client = client
     self.session = session
     self.providers = providers
-    state = session.token == nil ? .guest : .restoring
+    state = session.wasRead && session.token == nil ? .guest : .restoring
   }
 
   public func isConfigured(_ provider: LoginProvider) -> Bool {
@@ -45,7 +46,12 @@ public final class AuthModel {
   }
 
   public func restore() async {
-    session.reload()
+    do {
+      try session.reload()
+    } catch {
+      state = .unavailable
+      return
+    }
     guard session.token != nil else {
       state = .guest
       return
@@ -53,14 +59,29 @@ public final class AuthModel {
     await loadAccount()
   }
 
+  public func resume() async {
+    if state == .unavailable { await restore() }
+  }
+
+  public func cancelSignIn() {
+    guard signingIn != nil else { return }
+    signInNumber += 1
+    signingIn = nil
+  }
+
   public func signIn(with provider: LoginProvider) async {
     guard state == .guest, signingIn == nil, let sdk = providers[provider] else { return }
+    signInNumber += 1
+    let current = signInNumber
     signingIn = provider
     signInFailure = nil
     signOutFailed = false
     do {
       let nonce = try await client.loginNonce()
-      switch await sdk.signIn(nonce: nonce) {
+      guard current == signInNumber else { return }
+      let result = await sdk.signIn(nonce: nonce)
+      guard current == signInNumber else { return }
+      switch result {
       case .cancelled:
         signingIn = nil
       case .failed:
@@ -68,9 +89,14 @@ public final class AuthModel {
         signingIn = nil
       case .idToken(let idToken):
         let token = try await client.exchangeIDToken(idToken, provider: provider, nonce: nonce)
+        guard current == signInNumber else {
+          try? await client.signOut(token: token)
+          return
+        }
         await adopt(token)
       }
     } catch {
+      guard current == signInNumber else { return }
       let failure = error as? HawkrError
       if failure?.kind != .canceled { signInFailure = .request(message: failure?.message) }
       signingIn = nil
@@ -78,11 +104,12 @@ public final class AuthModel {
   }
 
   public func signOut() async {
-    guard !isSigningOut, let token = session.token else { return }
+    guard !isSigningOut, state != .guest else { return }
+    try? session.reload()
     isSigningOut = true
     signOutFailed = false
     let current = sessionNumber
-    try? await client.signOut(token: token)
+    if let token = session.token { try? await client.signOut(token: token) }
     isSigningOut = false
     guard current == sessionNumber else { return }
     do {
@@ -120,9 +147,9 @@ public final class AuthModel {
     do {
       try session.save(token)
     } catch {
-      try? await client.signOut(token: token)
       signInFailure = .storage
       signingIn = nil
+      try? await client.signOut(token: token)
       return
     }
     sessionNumber += 1

@@ -7,24 +7,29 @@ public final class CurrentSession {
   private let store: any SessionStore
   private let defaults: UserDefaults
   private(set) var token: String?
+  private(set) var wasRead = false
 
   public init(store: any SessionStore, defaults: UserDefaults = .standard) {
     self.store = store
     self.defaults = defaults
-    reload()
+    try? reload()
   }
 
   public nonisolated var bearer: @Sendable () async -> String? {
     { await self.token }
   }
 
-  func reload() {
+  func reload() throws {
     guard token == nil else { return }
+    wasRead = false
+    let stored = try store.read()
+    wasRead = true
     if !defaults.bool(forKey: Self.initializedKey) {
       guard (try? store.delete()) != nil else { return }
       defaults.set(true, forKey: Self.initializedKey)
+      return
     }
-    token = try? store.read()
+    token = stored
   }
 
   func save(_ token: String) throws {

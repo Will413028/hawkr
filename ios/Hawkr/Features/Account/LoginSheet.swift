@@ -50,6 +50,7 @@ struct LoginSheet: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button(.commonClose, systemImage: "xmark") {
+            auth.cancelSignIn()
             dismiss()
           }
         }

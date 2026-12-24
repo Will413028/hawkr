@@ -22,7 +22,7 @@ struct AccountView: View {
         }
       }
       .navigationTitle(.accountTitle)
-      .sheet(isPresented: $showsLogin) {
+      .sheet(isPresented: $showsLogin, onDismiss: auth.cancelSignIn) {
         LoginSheet(auth: auth, settings: settings)
       }
       .onChange(of: auth.state) { _, state in

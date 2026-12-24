@@ -384,4 +384,71 @@ import Testing
 
     #expect(server.bearer(nonceMethod) == nil)
   }
+
+  @Test func readsTheSessionAgainOnResumeAfterTheKeychainWasLocked() async {
+    let store = MemorySessionStore("old-token")
+    store.fail("read")
+    let model = model(store)
+    #expect(model.state == .restoring)
+
+    await model.restore()
+    #expect(model.state == .unavailable)
+    store.fail()
+    await model.resume()
+
+    #expect(model.state == .signedIn(profile))
+    #expect(store.token == "old-token")
+  }
+
+  @Test func doesNotReadTheAccountAgainOnResumeWhenItIsShown() async {
+    let model = await signedIn(MemorySessionStore("old-token"))
+
+    await model.resume()
+
+    #expect(server.count(sessionMethod) == 1)
+  }
+
+  @Test func reportsAFailedSignOutWhileTheKeychainIsUnreadable() async {
+    let store = MemorySessionStore("old-token")
+    store.fail("read", "delete")
+    let model = await signedIn(store)
+
+    await model.signOut()
+
+    #expect(model.state == .unavailable)
+    #expect(model.signOutFailed)
+  }
+
+  @Test func opensNoProviderAfterSignInIsCancelledBeforeTheNonce() async {
+    server.hold(nonceMethod)
+    let model = model(MemorySessionStore())
+    let signIn = Task { await model.signIn(with: .google) }
+    await server.reached(nonceMethod, 1)
+
+    model.cancelSignIn()
+    #expect(model.signingIn == nil)
+    server.release(nonceMethod, 0, nonceReply())
+    await signIn.value
+
+    #expect(google.nonces.isEmpty)
+    #expect(model.state == .guest)
+    #expect(model.signInFailure == nil)
+  }
+
+  @Test func revokesTheSessionThatArrivesAfterSignInIsCancelled() async {
+    server.hold(exchangeMethod)
+    let store = MemorySessionStore()
+    let model = model(store)
+    let signIn = Task { await model.signIn(with: .google) }
+    await server.reached(exchangeMethod, 1)
+
+    model.cancelSignIn()
+    server.release(exchangeMethod, 0, exchangeReply("new-token"))
+    await signIn.value
+
+    #expect(model.state == .guest)
+    #expect(store.token == nil)
+    #expect(server.count(signOutMethod) == 1)
+    #expect(server.bearer(signOutMethod) == "Bearer new-token")
+  }
 }

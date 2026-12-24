@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct HawkrApp: App {
+  @Environment(\.scenePhase) private var scenePhase
   private let services: AppServices
 
   init() {
@@ -16,6 +17,9 @@ struct HawkrApp: App {
       RootView(services: services)
         .tint(.brand)
         .onOpenURL { LoginProviders.handle($0) }
+        .onChange(of: scenePhase) { _, phase in
+          if phase == .active { Task { await services.auth.resume() } }
+        }
     }
   }
 }

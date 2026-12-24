@@ -4,8 +4,8 @@
       "id": "auth-offline-clears-session",
       "stack": "swift-package:HawkrKit",
       "file": "ios/HawkrKit/Sources/HawkrKit/AuthModel.swift",
-      "old": "      state = .unavailable\n",
-      "new": "      session.discard()\n      state = .unavailable\n",
+      "old": "      guard current == loadNumber, !Task.isCancelled, !hasAccount else { return }\n      state = .unavailable\n",
+      "new": "      guard current == loadNumber, !Task.isCancelled, !hasAccount else { return }\n      session.discard()\n      state = .unavailable\n",
       "test": "Tests/HawkrKitTests/AuthModelTests.swift AuthModelTests/keepsTheSessionWhenTheAccountCannotBeRead",
       "why": "斷線或 5xx 時清掉 session"
     },
@@ -58,7 +58,7 @@
       "id": "auth-write-failure-shows-signed-in",
       "stack": "swift-package:HawkrKit",
       "file": "ios/HawkrKit/Sources/HawkrKit/AuthModel.swift",
-      "old": "      try? await client.signOut(token: token)\n      signInFailure = .storage\n      signingIn = nil\n      return\n",
+      "old": "      signInFailure = .storage\n      signingIn = nil\n      try? await client.signOut(token: token)\n      return\n",
       "new": "",
       "test": "Tests/HawkrKitTests/AuthModelTests.swift AuthModelTests/staysSignedOutAndRevokesWhenTheTokenCannotBeStored",
       "why": "Keychain 寫入失敗仍顯示已登入"
@@ -116,6 +116,51 @@
       "new": "kSecAttrAccessibleAfterFirstUnlock,",
       "test": "Tests/HawkrKitTests/KeychainSessionStoreTests.swift KeychainSessionStoreTests/storesTheTokenForThisDeviceOnly",
       "why": "token 可隨備份搬到別的裝置"
+    },
+    {
+      "id": "auth-locked-keychain-shows-guest",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/AuthModel.swift",
+      "old": "      try session.reload()\n    } catch {\n      state = .unavailable\n",
+      "new": "      try session.reload()\n    } catch {\n      state = .guest\n",
+      "test": "Tests/HawkrKitTests/AuthModelTests.swift AuthModelTests/readsTheSessionAgainOnResumeAfterTheKeychainWasLocked",
+      "why": "讀不到 Keychain 當成未登入"
+    },
+    {
+      "id": "auth-cleanup-before-first-unlock",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/CurrentSession.swift",
+      "old": "    let stored = try store.read()\n",
+      "new": "    if !defaults.bool(forKey: Self.initializedKey) { try? store.delete() }\n    let stored = try store.read()\n",
+      "test": "Tests/HawkrKitTests/CurrentSessionTests.swift CurrentSessionTests/keepsTheTokenWhenNothingCanBeReadBeforeTheFirstUnlock",
+      "why": "首次解鎖前把讀不到標記當成重裝而刪 token"
+    },
+    {
+      "id": "auth-cancelled-sign-in-opens-provider",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/AuthModel.swift",
+      "old": "      guard current == signInNumber else { return }\n      let result",
+      "new": "      let result",
+      "test": "Tests/HawkrKitTests/AuthModelTests.swift AuthModelTests/opensNoProviderAfterSignInIsCancelledBeforeTheNonce",
+      "why": "關閉面板後仍開啟登入頁"
+    },
+    {
+      "id": "auth-cancelled-sign-in-adopted",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/AuthModel.swift",
+      "old": "        guard current == signInNumber else {\n          try? await client.signOut(token: token)\n          return\n        }\n",
+      "new": "",
+      "test": "Tests/HawkrKitTests/AuthModelTests.swift AuthModelTests/revokesTheSessionThatArrivesAfterSignInIsCancelled",
+      "why": "取消登入後仍採用 session"
+    },
+    {
+      "id": "login-settings-accepts-wrong-scheme",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/LoginSettings.swift",
+      "old": "      scheme.lowercased() == Self.reversed(clientID)\n",
+      "new": "      !scheme.isEmpty\n",
+      "test": "Tests/HawkrKitTests/LoginSettingsTests.swift LoginSettingsTests/rejectsAGoogleSchemeThatIsNotTheReversedClientID",
+      "why": "URL scheme 不符仍啟用 Google 登入，SDK 會讓 App 當掉"
     }
   ]
 }

@@ -30,6 +30,7 @@ enum LoginProviders {
     while let presented = controller?.presentedViewController {
       controller = presented
     }
+    if controller?.isBeingDismissed == true { return nil }
     return controller
   }
 }
