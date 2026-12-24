@@ -94,10 +94,15 @@ func (s *Service) SweepDisputes(ctx context.Context) (queued int, err error) {
 	if _, ok := db.TxFrom(ctx); ok {
 		return 0, errInTransaction
 	}
+	seen := map[string]bool{}
 	queue := func(externalID string) error {
+		if seen[externalID] {
+			return nil
+		}
 		if err := s.d.DB.InTx(ctx, func(ctx context.Context) error { return enqueueDisputeSync(ctx, s.d.Jobs, externalID) }); err != nil {
 			return err
 		}
+		seen[externalID] = true
 		queued++
 		return nil
 	}
