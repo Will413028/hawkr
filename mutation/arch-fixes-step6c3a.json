@@ -152,6 +152,15 @@
    "new": "if account.Erasable && false {",
    "test": "internal/modules/seller ^TestAuthorityOrderRecordsAccountsAlreadyErasableAtRegistration$",
    "why": "登記時不記已清除"
+  },
+  {
+   "id": "closed-buyer-avatar-stays-public",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
+   "old": "return service.deps.Media.MarkDeleted(ctx, []uuid.UUID{published})",
+   "new": "return nil",
+   "test": "internal/modules/buyer ^TestClosingWithdrawsThePublicAvatarAndErasingDeletesTheKeptCopy$",
+   "why": "關閉後公開頭像仍可用舊網址讀到"
   }
  ]
 }

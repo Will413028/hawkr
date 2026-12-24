@@ -13,6 +13,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -91,6 +93,9 @@ func (service *Service) close(ctx context.Context, queries *store.Queries, curre
 	if err := queries.Close(ctx, store.CloseParams{BuyerID: current.BuyerID, DeletedAt: &now}); err != nil {
 		return err
 	}
+	if err := service.withdrawAvatar(ctx, queries, current); err != nil {
+		return err
+	}
 	productIDs, err := queries.FavoriteIDs(ctx, current.BuyerID)
 	if err != nil {
 		return err
@@ -161,7 +166,7 @@ func (service *Service) Erase(ctx context.Context, buyerID int64) error {
 		queries := store.New(service.deps.DB.Conn(ctx))
 		current, err := queries.LockBuyerForTransition(ctx, buyerID)
 		if err != nil {
-			return model.Error(err)
+			return model.Error(ctx, err)
 		}
 		if current.ErasableAt == nil || current.PiiClearedAt != nil {
 			return nil
@@ -196,6 +201,24 @@ func (service *Service) Erase(ctx context.Context, buyerID int64) error {
 		now := service.deps.Now().UTC()
 		return queries.ClearPII(ctx, store.ClearPIIParams{BuyerID: buyerID, PiiClearedAt: &now})
 	})
+}
+
+func (service *Service) withdrawAvatar(ctx context.Context, queries *store.Queries, current store.BuyerBuyer) error {
+	if current.AvatarAssetID == nil {
+		return nil
+	}
+	published := *current.AvatarAssetID
+	kept, err := service.deps.Media.CopyToSecure(ctx, media.Uploader{ID: current.AccountID}, published)
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("buyer：保留買家 %d 的頭像：%w", current.BuyerID, err)
+	}
+	if err := queries.KeepAvatarPrivately(ctx, store.KeepAvatarPrivatelyParams{BuyerID: current.BuyerID, AvatarAssetID: kept}); err != nil {
+		return err
+	}
+	return service.deps.Media.MarkDeleted(ctx, []uuid.UUID{published})
 }
 
 func (service *Service) retireAvatar(ctx context.Context, current store.BuyerBuyer) error {

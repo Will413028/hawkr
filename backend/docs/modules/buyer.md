@@ -18,7 +18,7 @@
 - 買家只由 `offboarding` 隨帳號刪除關閉；本模組不訂閱 `AccountDeleted`，沒有第二條關閉路徑。存活帳號查不到現任買家是不變量被破壞，呼叫方回 internal。
 - 狀態有 ACTIVE、PENDING_DELETION、CLOSED。CLOSED 必有 `deleted_at`；`erasable_at` 只能在 CLOSED 上，PII 只能清有 `erasable_at` 的列。
 - `BeginDeletion` 把買家從 ACTIVE 轉成 PENDING_DELETION，並在同一個 transaction 發布 `BuyerDeletionRequested` 一次；重送不重複寫入，之後的關閉不再發。訂閱者只該排入自己的清除 job。刪帳申請不能撤回，只有完成。
-- `CloseForDeletion` 可關閉 ACTIVE 或 PENDING_DELETION，重送安全。關閉只做停用與對外隱藏：同一個 transaction 逐筆發 `FavoriteRemoved`（收藏列不刪，商品的收藏數立即正確）、刪補貨訂閱、發布 `BuyerDeleted`；地址、收藏、追蹤、封鎖、瀏覽、頭像與個資都留到放行清除。已關閉的買家不列入追蹤者清單、追蹤數與統計，也不列在別人的買家封鎖清單。守門：`TestDeletionLifecycle`、`TestClosedBuyersStopCountingAsFollowers`。
+- `CloseForDeletion` 可關閉 ACTIVE 或 PENDING_DELETION，重送安全。關閉只做停用與對外隱藏：同一個 transaction 逐筆發 `FavoriteRemoved`（收藏列不刪，商品的收藏數立即正確）、刪補貨訂閱、發布 `BuyerDeleted`；地址、收藏、追蹤、封鎖、瀏覽與個資都留到放行清除；頭像在同一個 transaction 換成加密副本留著，公開檔標記刪除，舊網址失效。已關閉的買家不列入追蹤者清單、追蹤數與統計，也不列在別人的買家封鎖清單。守門：`TestDeletionLifecycle`、`TestClosedBuyersStopCountingAsFollowers`。
 - 放行清除：訂閱 `identity.AccountErasable`，在同一個 transaction 鎖該帳號的買家列、寫 `erasable_at`、發 `BuyerErasable`（買家 ID、帳號 ID、時間）並排 `buyer.erase` job；買家沒有關閉時回錯誤，重送不重寫、不重發。鎖順序：identity 帳號列（發布端持有）、買家列。守門：`TestReleaseRecordsAndPublishesBuyerErasableOnce`、`TestReleaseRejectsAnOpenBuyer`。
 - `buyer.erase` 只清 `erasable_at` 有值且 `pii_cleared_at` 為空的買家：鎖買家列後刪地址、收藏（不再發事件）、追蹤、兩種封鎖（含以他為對象的 `blocked_buyers` 列）、瀏覽、補貨訂閱，頭像記成退場，清沒有保全的證據快照，清 `buyers` 列的個資。
 - 前置條件：`BeginDeletion` 與 `CloseForDeletion` 只由 `offboarding` 在已以 `identity.LockAccount` 鎖住帳號列的 transaction 內呼叫。鎖順序是帳號列先於買家列；本模組只鎖買家列。刪帳時買家一定關閉。買家列的鎖分兩級：業務寫入（`stint.Require`，`LockBuyer`）是 `FOR NO KEY UPDATE`，與其他模組守門的 `FOR KEY SHARE` 不互斥（業務寫入不改 `buyer_id`、`account_id`）；狀態轉換與刪帳（`BeginDeletion`、`CloseForDeletion`、`LockForDeletion`，`LockBuyerForTransition`）是 `FOR UPDATE`，等守門的 transaction 提交（`TestOwnerGuardDoesNotBlockBusinessWritesOnTheSameBuyer`）。
@@ -33,7 +33,7 @@
 - profile 在買家列鎖內合併：nil 保留，`DisplayName` 空字串拒絕，Phone、Gender、City、Job 空字串與 BirthDate 零值清為 NULL。並行的 profile 更新不遺失任何欄位。
 - gender、買家與會員狀態、會員 source 有 CHECK；寫入驗證與受限轉移由純函式驗證涵蓋。會員 source 的唯一儲存值是 ADMIN，SYSTEM_DEFAULT 只在記憶體合成權益。
 - 換頭像在版本條件的 transaction 內：通過版本與合併後的文字驗證後 `Confirm` 新資產（必須是公開圖片），寫 object key 與 asset ID（UUID，`buyers_avatar_asset_check` 要求成對），並把被換掉的資產 `MarkDeleted`。任何一步失敗整筆回滾，新資產仍是暫存，由 media 的 GC 回收。
-- 關閉買家時在關閉的 transaction 內 `MarkDeleted` 目前的頭像；沒有頭像不動任何資產，重送冪等。
+- 關閉買家時以 `CopyToSecure` 留下加密副本、把 `avatar_asset_id` 換成副本，並 `MarkDeleted` 公開的頭像；放行清除時再刪副本。沒有頭像不動任何資產，重送冪等。
 - 實體刪除由 media 的 job 做，買家不排 job、不保存引用或退場名單。
 - 檢舉快照以案件 ID 作 `capture_id`，在檢舉 transaction 凍結顯示名稱與頭像，並與第一個 `REPORT_CASE` hold 原子提交。頭像複製至 SECURE 後由快照擁有。`pii_cleared_at` 清理跳過有 active preservation hold 的快照；沒有 active hold 時，cleanup 在同一 transaction 刪快照並呼叫 `MarkDeleted` 標記副本。
 

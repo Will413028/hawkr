@@ -141,7 +141,7 @@
       "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
       "old": "return service.deps.Media.MarkDeleted(ctx, []uuid.UUID{*current.AvatarAssetID})",
       "new": "return nil",
-      "test": "internal/modules/buyer ^TestErasingTheBuyerMarksTheAvatarDeleted$",
+      "test": "internal/modules/buyer ^TestClosingWithdrawsThePublicAvatarAndErasingDeletesTheKeptCopy$",
       "why": "關閉買家不再釋放頭像資產"
     },
     {

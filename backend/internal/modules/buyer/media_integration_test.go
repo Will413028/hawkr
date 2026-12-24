@@ -142,7 +142,7 @@ func TestAvatarTokenOfAnotherAccountIsRefused(t *testing.T) {
 	}
 }
 
-func TestErasingTheBuyerMarksTheAvatarDeleted(t *testing.T) {
+func TestClosingWithdrawsThePublicAvatarAndErasingDeletesTheKeptCopy(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -156,16 +156,23 @@ func TestErasingTheBuyerMarksTheAvatarDeleted(t *testing.T) {
 		must(t, f.module.CloseForDeletion(ctx, p.BuyerID))
 	}
 	must(t, f.module.CloseForDeletion(ctx, bare.BuyerID))
-	if got := assetState(t, f, asset); got != "ACTIVE" {
-		t.Fatalf("關閉只停用，頭像要留到放行清除：state=%s", got)
+	if got := assetState(t, f, asset); got != "DELETING" {
+		t.Fatalf("關閉後公開的頭像要撤下：state=%s", got)
+	}
+	kept := avatarAssetOf(t, f, p.BuyerID)
+	if kept == nil || *kept == asset {
+		t.Fatalf("關閉後要留下加密副本：avatar_asset_id=%v", kept)
+	}
+	if got := assetState(t, f, *kept); got != "ACTIVE" {
+		t.Fatalf("副本要留到放行清除：state=%s", got)
+	}
+	if n := count(t, f, "SELECT count(*) FROM media.assets WHERE visibility = 'SECURE'"); n != 1 {
+		t.Fatalf("加密副本=%d，預期 1", n)
 	}
 	erase(t, f, p)
 	erase(t, f, bare)
-	if got := assetState(t, f, asset); got != "DELETING" {
-		t.Fatalf("關閉後頭像 state=%s，預期 DELETING", got)
-	}
-	if n := count(t, f, "SELECT count(*) FROM media.assets"); n != 1 {
-		t.Fatalf("assets=%d，預期 1", n)
+	if got := assetState(t, f, *kept); got != "DELETING" {
+		t.Fatalf("清除後副本 state=%s，預期 DELETING", got)
 	}
 }
 
@@ -174,11 +181,15 @@ func TestRolledBackEraseKeepsTheAvatarActive(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	p := profile(t, f, 58)
-	token, asset := stageAvatar(t, f, p.AccountID)
+	token, _ := stageAvatar(t, f, p.AccountID)
 	_, err := setAvatar(t, f, p, token)
 	must(t, err)
 	boom := errors.New("boom")
 	must(t, f.module.CloseForDeletion(ctx, p.BuyerID))
+	kept := avatarAssetOf(t, f, p.BuyerID)
+	if kept == nil {
+		t.Fatal("關閉後要留下加密副本")
+	}
 	release(t, f, p)
 	err = f.database.InTx(ctx, func(ctx context.Context) error {
 		must(t, f.module.EraseBuyer(ctx, p.BuyerID))
@@ -187,7 +198,7 @@ func TestRolledBackEraseKeepsTheAvatarActive(t *testing.T) {
 	if !errors.Is(err, boom) {
 		t.Fatalf("err=%v", err)
 	}
-	if got := assetState(t, f, asset); got != "ACTIVE" {
+	if got := assetState(t, f, *kept); got != "ACTIVE" {
 		t.Fatalf("回滾後 state=%s，預期 ACTIVE", got)
 	}
 }

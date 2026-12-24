@@ -283,6 +283,22 @@ func (q *Queries) CurrentBuyerID(ctx context.Context, accountID int64) (int64, e
 	return buyer_id, err
 }
 
+const keepAvatarPrivately = `-- name: KeepAvatarPrivately :exec
+UPDATE buyer.buyers
+SET avatar_asset_id = $1::uuid
+WHERE buyer_id = $2
+`
+
+type KeepAvatarPrivatelyParams struct {
+	AvatarAssetID uuid.UUID
+	BuyerID       int64
+}
+
+func (q *Queries) KeepAvatarPrivately(ctx context.Context, arg KeepAvatarPrivatelyParams) error {
+	_, err := q.db.Exec(ctx, keepAvatarPrivately, arg.AvatarAssetID, arg.BuyerID)
+	return err
+}
+
 const listErasureBacklog = `-- name: ListErasureBacklog :many
 SELECT buyer_id
 FROM buyer.buyers

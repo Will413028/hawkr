@@ -108,6 +108,11 @@ SET status = 'CLOSED',
     version = version + 1
 WHERE buyer_id = $1;
 
+-- name: KeepAvatarPrivately :exec
+UPDATE buyer.buyers
+SET avatar_asset_id = sqlc.arg(avatar_asset_id)::uuid
+WHERE buyer_id = sqlc.arg(buyer_id);
+
 -- name: LockBuyerByAccount :one
 SELECT *
 FROM buyer.buyers
