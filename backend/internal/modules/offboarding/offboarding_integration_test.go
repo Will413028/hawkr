@@ -3,10 +3,12 @@
 package offboarding
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -86,7 +88,9 @@ type testOrders struct {
 	storeOpen  bool
 	storeErr   error
 	storeCalls []int64
-	cancelled  []int64
+	cancelled  []uuid.UUID
+	paid       map[int64][]uuid.UUID
+	failOrder  map[uuid.UUID]error
 	onQuery    func(context.Context, int64)
 	failStore  map[int64]error
 }
@@ -110,10 +114,26 @@ func (o *testOrders) HasUnsettledOrders(ctx context.Context, buyerID, storeID in
 	return open, err
 }
 
-func (o *testOrders) CancelTerminatedStoreOrders(_ context.Context, storeID int64, _ func(context.Context) (bool, error)) error {
+func (o *testOrders) ListPaidStoreOrderIDs(_ context.Context, storeID int64, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	o.mu.Lock()
-	o.cancelled = append(o.cancelled, storeID)
-	o.mu.Unlock()
+	defer o.mu.Unlock()
+	var out []uuid.UUID
+	for _, id := range o.paid[storeID] {
+		if bytes.Compare(id[:], after[:]) > 0 && len(out) < limit {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+func (o *testOrders) CancelTerminatedStoreOrder(_ context.Context, storeID int64, orderID uuid.UUID) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if err := o.failOrder[orderID]; err != nil {
+		return err
+	}
+	o.cancelled = append(o.cancelled, orderID)
+	o.paid[storeID] = slices.DeleteFunc(o.paid[storeID], func(id uuid.UUID) bool { return id == orderID })
 	return nil
 }
 
@@ -141,7 +161,7 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	kycMAC := sealtest.MAC(t)
 	orders := &testOrders{}
 	sl := seller.New(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Jobs: queue, Identity: id, Media: media.NewFake(), ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})})
-	m := New(Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Cancel: orders, Now: time.Now})
+	m := New(Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now})
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
 }
 
@@ -355,7 +375,7 @@ func (b *beforeAccountLock) LockAccount(ctx context.Context, id int64) error {
 }
 
 func (f *fixture) requestWithHook(hook func()) *processrequest.Service {
-	return processrequest.New(processrequest.Deps{DB: f.db, Identity: &beforeAccountLock{Module: f.identity, hook: hook}, Buyer: f.buyer, Seller: f.seller, HasUnsettledOrders: f.orders.HasUnsettledOrders, CancelTerminatedStoreOrders: f.orders.CancelTerminatedStoreOrders, Now: time.Now, NewID: uuid.NewV7})
+	return processrequest.New(processrequest.Deps{DB: f.db, Identity: &beforeAccountLock{Module: f.identity, hook: hook}, Buyer: f.buyer, Seller: f.seller, HasUnsettledOrders: f.orders.HasUnsettledOrders, Ordering: f.orders, Events: f.bus, Jobs: f.queue, Now: time.Now, NewID: uuid.NewV7})
 }
 
 func TestStoreOpenedBetweenSnapshotAndTransactionWritesNothing(t *testing.T) {
@@ -399,7 +419,7 @@ func TestSellerGrantedBeforeTransactionLockIsNotDeleted(t *testing.T) {
 	f := setup(t)
 	id, _ := f.account(t)
 	identityWithHook := &grantSellerBeforeLock{inner: f.identity, accountID: id}
-	s := processrequest.New(processrequest.Deps{DB: f.db, Identity: identityWithHook, Buyer: f.buyer, Seller: f.seller, HasUnsettledOrders: f.orders.HasUnsettledOrders, CancelTerminatedStoreOrders: f.orders.CancelTerminatedStoreOrders, Now: time.Now, NewID: uuid.NewV7})
+	s := processrequest.New(processrequest.Deps{DB: f.db, Identity: identityWithHook, Buyer: f.buyer, Seller: f.seller, HasUnsettledOrders: f.orders.HasUnsettledOrders, Ordering: f.orders, Events: f.bus, Jobs: f.queue, Now: time.Now, NewID: uuid.NewV7})
 	_, err := s.Request(context.Background(), RequestInput{AccountID: id, Requester: AccountOwner})
 	if apperr.KindOf(err) != apperr.KindInternal || f.count(t, id) != 0 {
 		t.Fatalf("err=%v rows=%d", err, f.count(t, id))
@@ -506,7 +526,7 @@ func TestReconcileBatchesAndContinuesAfterError(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := f.module.request.Reconcile(ctx); err == nil {
+	if err := f.module.CompletePendingAccounts(ctx); err == nil {
 		t.Fatal("seller error not reported")
 	}
 	var pending int

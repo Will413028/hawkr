@@ -898,14 +898,6 @@ func OrderStoreClosedBuyerTitle(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "訂單已取消", Locale: uitext.ZhTW}
 }
 
-func OrderStoreClosedBuyerUnpaid(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.Message{Text: "Your unpaid orders were cancelled because one of the sellers stopped operating. See your orders for details.", Locale: uitext.EN}
-	}
-	return uitext.Message{Text: "你尚未付款的訂單，因其中一間賣家停止營業而取消。請到訂單頁查看。", Locale: uitext.ZhTW}
-}
-
 func OrderStoreSuspendedBuyerBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

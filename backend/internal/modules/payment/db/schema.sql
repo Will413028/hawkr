@@ -137,7 +137,7 @@ CREATE UNIQUE INDEX payment_orders_order ON payment.payment_orders (order_no);
 CREATE INDEX payment_orders_payment ON payment.payment_orders (payment_id);
 CREATE INDEX payment_orders_blocked ON payment.payment_orders (settle_blocked_at, id) WHERE settle_blocked_reason IS NOT NULL;
 CREATE INDEX payment_orders_retry ON payment.payment_orders (settle_retry_at) WHERE settle_retry_at IS NOT NULL;
-CREATE INDEX payment_orders_store_released ON payment.payment_orders (store_id) WHERE released_at IS NOT NULL;
+CREATE INDEX payment_orders_store ON payment.payment_orders (store_id);
 
 CREATE TABLE payment.settle_queue (
     payment_order_id UUID        PRIMARY KEY REFERENCES payment.payment_orders (id),
@@ -234,6 +234,12 @@ CREATE TABLE payment.external_payouts (
 );
 
 CREATE INDEX external_payouts_order ON payment.external_payouts (payment_order_id);
+
+CREATE TABLE payment.closed_stores (
+    store_id  BIGINT      PRIMARY KEY,
+    closed_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT closed_stores_store_check CHECK (store_id > 0)
+);
 
 CREATE TABLE payment.refunds (
     id                       UUID        PRIMARY KEY,

@@ -4,13 +4,23 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-const closingBatchSize = 100
+const (
+	closingBatchSize   = 100
+	cancelledBatchSize = 100
+)
 
-func (s *Service) AdvanceClosingStores(ctx context.Context) error {
+var errCancellationWithdrawn = errors.New("offboarding: cancellation is no longer wanted")
+
+func (s *Service) EnqueueClosingStores(ctx context.Context) error {
 	var cursor int64
 	var failures []error
 	for {
@@ -19,7 +29,7 @@ func (s *Service) AdvanceClosingStores(ctx context.Context) error {
 			return errors.Join(append(failures, err)...)
 		}
 		for _, st := range stores {
-			if err := s.advanceStore(ctx, st); err != nil {
+			if err := s.enqueueAdvance(ctx, st.StoreID); err != nil {
 				failures = append(failures, fmt.Errorf("店家 %d：%w", st.StoreID, err))
 			}
 			cursor = st.StoreID
@@ -30,34 +40,125 @@ func (s *Service) AdvanceClosingStores(ctx context.Context) error {
 	}
 }
 
-func (s *Service) advanceStore(ctx context.Context, st seller.StoreAccount) error {
-	cancel, err := s.d.Seller.CancelsUnshippedOrders(ctx, st.StoreID)
+func (s *Service) enqueueAdvance(ctx context.Context, storeID int64) error {
+	args := AdvanceStoreArgs{StoreID: storeID}
+	opts := args.InsertOpts()
+	return s.d.Jobs.Enqueue(ctx, args, &opts)
+}
+
+func (s *Service) closingStore(ctx context.Context, storeID int64) (seller.Store, bool, error) {
+	st, err := s.d.Seller.Store(ctx, storeID)
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return seller.Store{}, false, nil
+	}
 	if err != nil {
+		return seller.Store{}, false, err
+	}
+	return st, st.Status == seller.Closing, nil
+}
+
+func (s *Service) StoreProgressed(ctx context.Context, storeID int64) error {
+	_, closing, err := s.closingStore(ctx, storeID)
+	if err != nil || !closing {
 		return err
 	}
-	if cancel {
-		err := s.d.CancelTerminatedStoreOrders(ctx, st.StoreID, func(ctx context.Context) (bool, error) {
-			if err := s.d.Seller.LockForDeletion(ctx, st.StoreID); err != nil {
-				return false, err
-			}
-			return s.d.Seller.CancelsUnshippedOrders(ctx, st.StoreID)
-		})
-		if err != nil {
-			return err
-		}
+	return s.enqueueAdvance(ctx, storeID)
+}
+
+func (s *Service) OrderPaid(ctx context.Context, storeID int64) error {
+	_, closing, err := s.closingStore(ctx, storeID)
+	if err != nil || !closing {
+		return err
+	}
+	cancel, err := s.d.Seller.CancelsUnshippedOrders(ctx, storeID)
+	if err != nil || !cancel {
+		return err
+	}
+	return s.enqueueAdvance(ctx, storeID)
+}
+
+func (s *Service) AdvanceClosingStore(ctx context.Context, storeID int64) error {
+	st, closing, err := s.closingStore(ctx, storeID)
+	if err != nil || !closing {
+		return err
+	}
+	if err := s.cancelUnshipped(ctx, storeID); err != nil {
+		return err
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		if err := s.lockAccount(ctx, st.AccountID); err != nil {
 			return err
 		}
-		if err := s.d.Seller.LockForDeletion(ctx, st.StoreID); err != nil {
+		if err := s.d.Seller.LockForDeletion(ctx, storeID); err != nil {
 			return err
 		}
-		open, err := s.d.HasUnsettledOrders(ctx, 0, st.StoreID)
+		open, err := s.d.HasUnsettledOrders(ctx, 0, storeID)
 		if err != nil || open {
 			return err
 		}
-		_, err = s.d.Seller.CloseIfClosing(ctx, st.StoreID)
+		closed, err := s.d.Seller.CloseIfClosing(ctx, storeID)
+		if err != nil || !closed {
+			return err
+		}
+		return s.enqueueCompletion(ctx, st.AccountID)
+	})
+}
+
+func (s *Service) enqueueCompletion(ctx context.Context, accountID int64) error {
+	_, err := store.New(s.d.DB.Conn(ctx)).PendingRequest(ctx, accountID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
 		return err
+	}
+	args := CompletePendingArgs{}
+	opts := args.InsertOpts()
+	return s.d.Jobs.Enqueue(ctx, args, &opts)
+}
+
+func (s *Service) cancelUnshipped(ctx context.Context, storeID int64) error {
+	cancel, err := s.d.Seller.CancelsUnshippedOrders(ctx, storeID)
+	if err != nil || !cancel {
+		return err
+	}
+	var errs []error
+	var after uuid.UUID
+	for {
+		ids, err := s.d.Ordering.ListPaidStoreOrderIDs(ctx, storeID, after, cancelledBatchSize)
+		if err != nil {
+			return errors.Join(append(errs, err)...)
+		}
+		for _, id := range ids {
+			if err := ctx.Err(); err != nil {
+				return errors.Join(append(errs, err)...)
+			}
+			switch err := s.cancelOne(ctx, storeID, id); {
+			case errors.Is(err, errCancellationWithdrawn):
+				return errors.Join(errs...)
+			case err != nil:
+				errs = append(errs, fmt.Errorf("訂單 %s：%w", id, err))
+			}
+			after = id
+		}
+		if len(ids) < cancelledBatchSize {
+			return errors.Join(errs...)
+		}
+	}
+}
+
+func (s *Service) cancelOne(ctx context.Context, storeID int64, orderID uuid.UUID) error {
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		if err := s.d.Seller.LockForDeletion(ctx, storeID); err != nil {
+			return err
+		}
+		wanted, err := s.d.Seller.CancelsUnshippedOrders(ctx, storeID)
+		if err != nil {
+			return err
+		}
+		if !wanted {
+			return errCancellationWithdrawn
+		}
+		return s.d.Ordering.CancelTerminatedStoreOrder(ctx, storeID, orderID)
 	})
 }

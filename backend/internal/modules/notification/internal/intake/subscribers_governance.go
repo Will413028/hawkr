@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -71,10 +72,7 @@ func (s *Service) OnCaseInquiryCreated(ctx context.Context, e seller.CaseInquiry
 	})
 }
 
-func (s *Service) OnStoreClosing(ctx context.Context, e seller.StoreClosing) error {
-	if e.Reason != seller.ClosedByDeletion {
-		return nil
-	}
+func (s *Service) OnAccountDeletionPending(ctx context.Context, e offboarding.StoreDeletionPending) error {
 	return s.Accept(ctx, "store_deletion_requested", registry.StoreDeletionRequestedParams{StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
 }
 

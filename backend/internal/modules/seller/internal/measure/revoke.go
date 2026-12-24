@@ -226,6 +226,11 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 			}
 		}
 	}
+	if scope.identity {
+		if err := s.lockStoreClosures(ctx, q, scope.lockedAccounts); err != nil {
+			return revokeScope{}, current, err
+		}
+	}
 	if err := stint.LockAccounts(ctx, q, scope.lockedAccounts); err != nil {
 		return revokeScope{}, current, err
 	}
@@ -660,4 +665,22 @@ func preservationOwner(owner model.EvidenceOwnerKind) (preservation.Owner, bool)
 	default:
 		return "", false
 	}
+}
+
+func (s *Service) lockStoreClosures(ctx context.Context, q *store.Queries, accountIDs []int64) error {
+	var storeIDs []int64
+	for _, accountID := range accountIDs {
+		latest, err := q.LatestStoreOfAccount(ctx, accountID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		storeIDs = append(storeIDs, latest.StoreID)
+	}
+	if len(storeIDs) == 0 {
+		return nil
+	}
+	return s.d.Payment.LockStoreClosures(ctx, storeIDs)
 }

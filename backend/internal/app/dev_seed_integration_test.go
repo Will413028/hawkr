@@ -94,7 +94,11 @@ func (pendingDeletionOrders) HasUnsettledOrders(context.Context, int64, int64) (
 	return true, nil
 }
 
-func (pendingDeletionOrders) CancelTerminatedStoreOrders(context.Context, int64, func(context.Context) (bool, error)) error {
+func (pendingDeletionOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (pendingDeletionOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
 	return nil
 }
 
@@ -113,7 +117,7 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
 		t.Fatal(err)
 	}
 	deletion := offboarding.New(offboarding.Deps{
-		DB: d, Identity: identityModule, Buyer: buyerModule, Seller: sellerModule, Orders: pendingDeletionOrders{}, Cancel: pendingDeletionOrders{}, Now: clock,
+		DB: d, Identity: identityModule, Buyer: buyerModule, Seller: sellerModule, Orders: pendingDeletionOrders{}, Ordering: pendingDeletionOrders{}, Events: bus, Jobs: discardJobs{}, Now: clock,
 	})
 	state, err := deletion.Request(ctx, offboarding.RequestInput{AccountID: accountID, Requester: offboarding.AccountOwner})
 	if err != nil || state != offboarding.PendingOrders {

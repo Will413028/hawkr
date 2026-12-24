@@ -143,7 +143,7 @@ func (s *Service) ListBlockedSettlements(ctx context.Context, f model.BlockedSet
 		params.AfterBlockedAt, params.AfterID = after.BlockedAt, after.ID
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	rows, err := s.listedSettlements(ctx, q, params, int(size)+1)
+	rows, err := q.AdminListBlockedSettlements(ctx, params)
 	if err != nil {
 		return model.BlockedSettlementPage{}, fmt.Errorf("charge：列出待補或待收回的訂單：%w", err)
 	}
@@ -197,39 +197,6 @@ func (s *Service) ListBlockedSettlements(ctx context.Context, f model.BlockedSet
 		out.Next = &model.BlockedCursor{BlockedAt: derefTime(last.SettleBlockedAt), ID: last.ID}
 	}
 	return out, nil
-}
-
-func (s *Service) listedSettlements(ctx context.Context, q *store.Queries, params store.AdminListBlockedSettlementsParams, limit int) ([]store.AdminListBlockedSettlementsRow, error) {
-	var out []store.AdminListBlockedSettlementsRow
-	active := map[int64]bool{}
-	for {
-		rows, err := q.AdminListBlockedSettlements(ctx, params)
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range rows {
-			if derefString(r.SettleBlockedReason) == string(model.SettleAccountInactive) {
-				operating, known := active[r.StoreID]
-				if !known {
-					if operating, err = s.d.OwnerActive(ctx, r.StoreID); err != nil {
-						return nil, err
-					}
-					active[r.StoreID] = operating
-				}
-				if operating {
-					continue
-				}
-			}
-			if out = append(out, r); len(out) == limit {
-				return out, nil
-			}
-		}
-		if len(rows) < int(params.MaxRows) {
-			return out, nil
-		}
-		last := rows[len(rows)-1]
-		params.AfterBlockedAt, params.AfterID = derefTime(last.SettleBlockedAt), last.ID
-	}
 }
 
 func derefTime(t *time.Time) time.Time {

@@ -68,8 +68,6 @@ type Deps struct {
 	Logger *slog.Logger
 
 	NewID func() uuid.UUID
-
-	OwnerActive func(ctx context.Context, storeID int64) (bool, error)
 }
 
 type Service struct {

@@ -72,7 +72,11 @@ func (noOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, error) 
 	return false, nil
 }
 
-func (noOrders) CancelTerminatedStoreOrders(context.Context, int64, func(context.Context) (bool, error)) error {
+func (noOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (noOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
 	return nil
 }
 
@@ -133,7 +137,7 @@ func startAdminStack(t *testing.T) *adminStack {
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
-		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "payment", Dir: payment.Migrations()},
 		migrate.Module{Name: "offboarding", Dir: offboarding.Migrations()},
 		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
 		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
@@ -162,7 +166,7 @@ func startAdminStack(t *testing.T) *adminStack {
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: clock, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: queue, Now: clock, Logger: log}),
 	})
-	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noOrders{}, Cancel: noOrders{}, Now: clock, Logger: log})
+	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noOrders{}, Ordering: noOrders{}, Events: bus, Jobs: queue, Now: clock, Logger: log})
 	delegationDeps := delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: sellers, Now: clock, Logger: log}
 	reader := seller.NewReader(d, clock)
 	socialModule := social.New(social.Deps{

@@ -108,7 +108,11 @@ func (o *adminOrders) HasUnsettledOrders(_ context.Context, buyerID, storeID int
 	return buyerID > 0 && o.buyerOpen || storeID > 0 && o.storeOpen, nil
 }
 
-func (o *adminOrders) CancelTerminatedStoreOrders(context.Context, int64, func(context.Context) (bool, error)) error {
+func (*adminOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (*adminOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
 	return nil
 }
 
@@ -153,7 +157,7 @@ func setupAdmin(t *testing.T) *adminFixture {
 	f := &adminFixture{registry: &moduleRegistry{}}
 	ctx := context.Background()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
-		migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "payment", Dir: payment.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
 		migrate.Module{Name: "offboarding", Dir: offboarding.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()}, migrate.Module{Name: "social", Dir: social.Migrations()},
 		migrate.Module{Name: "moderation", Dir: moderation.Migrations()}, migrate.Module{Name: "review", Dir: review.Migrations()}, migrate.Module{Name: "im", Dir: im.Migrations()},
@@ -189,7 +193,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: f.registry, Now: f.now, Logger: log, Calendar: calendar, ContentMatch: matcher, Audit: audit,
 		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: f.now, Logger: log}),
 	})
-	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Cancel: orders, Now: time.Now, Logger: log})
+	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
 	delegationDeps := delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: m, Now: time.Now, Logger: log}
 	socialModule := social.New(social.Deps{
 		DB: d, Events: bus, Media: sellerMedia, Fingerprints: media.NewFake(), Jobs: queue, Buyers: buyers, Stores: m, StoreBlocks: m, NewID: uuid.NewV7, Now: f.now, Logger: log,

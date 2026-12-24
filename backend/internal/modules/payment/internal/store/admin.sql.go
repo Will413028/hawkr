@@ -33,6 +33,10 @@ WHERE o.settle_blocked_reason IS NOT NULL
       OR (o.settle_blocked_reason = 'FACTS_PENDING' AND o.settle_blocked_at < $1::timestamptz)
       OR (o.settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED') AND s.streak_start < $1::timestamptz)
   )
+  AND (
+      o.settle_blocked_reason <> 'ACCOUNT_INACTIVE'
+      OR EXISTS (SELECT 1 FROM payment.closed_stores c WHERE c.store_id = o.store_id)
+  )
   AND ($2::text = '' OR o.settle_blocked_reason = $2::text)
   AND ($3::text = '' OR o.order_no = $3::text)
   AND (o.settle_blocked_at, o.id) > ($4::timestamptz, $5::uuid)

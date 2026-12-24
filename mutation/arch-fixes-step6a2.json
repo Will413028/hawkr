@@ -67,8 +67,8 @@
       "id": "purge-ignores-unmoved-payouts",
       "stack": "go-integration",
       "file": "backend/internal/modules/payment/internal/store/outstanding.sql.go",
-      "old": "AND p.status = 'SUCCEEDED'\n          AND CASE",
-      "new": "AND p.status = 'NONE'\n          AND CASE",
+      "old": "ELSE d.awaiting_record\n                OR t.transferred + e.paid <",
+      "new": "ELSE d.awaiting_record\n                AND t.transferred + e.paid <",
       "test": "internal/modules/payment ^TestAnUnsettledPayoutKeepsThePayoutAccountUntilItIsTransferred$",
       "why": "未撥出的款項不擋清除"
     },
@@ -165,20 +165,11 @@
     {
       "id": "withdrawn-cancellation-still-cancels",
       "stack": "go-integration",
-      "file": "backend/internal/modules/ordering/internal/fulfillment/cancel.go",
+      "file": "backend/internal/modules/offboarding/internal/request/closing.go",
       "old": "if !wanted {",
       "new": "if !wanted && false {",
-      "test": "internal/modules/ordering ^TestTerminatedStoreCancelsPaidUnshippedOrdersAndLeavesShippedOnes$",
+      "test": "internal/modules/offboarding ^TestAWithdrawnCancellationStopsAtOnce$",
       "why": "撤銷終止後仍取消已付款訂單"
-    },
-    {
-      "id": "closing-store-gets-other-operations-without-payouts",
-      "stack": "go",
-      "file": "backend/internal/httpapi/seller/declaration.go",
-      "old": "if !owed {",
-      "new": "if !owed && false {",
-      "test": "internal/httpapi/seller ^TestAClosingOrClosedStoreWithUnsettledPayoutsKeepsOnlyTheStoreViewOnboardingAndEarnings$",
-      "why": "款項了結後仍放行已關閉店家"
     }
   ]
 }

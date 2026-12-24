@@ -18,6 +18,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/auditreason"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type Buyer interface {
@@ -34,6 +36,7 @@ type Seller interface {
 	CloseForDeletion(context.Context, int64) error
 	ClearBlocksAgainstBuyer(context.Context, int64) error
 	ListClosingStores(context.Context, int64, int) ([]seller.StoreAccount, error)
+	Store(context.Context, int64) (seller.Store, error)
 	CancelsUnshippedOrders(context.Context, int64) (bool, error)
 	CloseIfClosing(context.Context, int64) (bool, error)
 }
@@ -44,16 +47,23 @@ type Identity interface {
 	DeleteAccount(context.Context, int64) error
 }
 
+type Ordering interface {
+	ListPaidStoreOrderIDs(ctx context.Context, storeID int64, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	CancelTerminatedStoreOrder(ctx context.Context, storeID int64, orderID uuid.UUID) error
+}
+
 type Deps struct {
-	DB                          *db.DB
-	Identity                    Identity
-	Buyer                       Buyer
-	Seller                      Seller
-	HasUnsettledOrders          func(ctx context.Context, buyerID, storeID int64) (bool, error)
-	CancelTerminatedStoreOrders func(ctx context.Context, storeID int64, stillWanted func(context.Context) (bool, error)) error
-	Now                         func() time.Time
-	NewID                       func() uuid.UUID
-	Logger                      *slog.Logger
+	DB                 *db.DB
+	Identity           Identity
+	Buyer              Buyer
+	Seller             Seller
+	HasUnsettledOrders func(ctx context.Context, buyerID, storeID int64) (bool, error)
+	Ordering           Ordering
+	Events             *events.Bus
+	Jobs               jobs.Enqueuer
+	Now                func() time.Time
+	NewID              func() uuid.UUID
+	Logger             *slog.Logger
 }
 type Service struct{ d Deps }
 
@@ -236,9 +246,21 @@ func (s *Service) Request(ctx context.Context, in model.RequestInput) (model.Sta
 					return err
 				}
 			}
+			_, err := q.PendingRequest(ctx, in.AccountID)
+			first := errors.Is(err, pgx.ErrNoRows)
+			if err != nil && !first {
+				return err
+			}
 			row, err := q.UpsertPendingRequest(ctx, store.UpsertPendingRequestParams{ID: s.d.NewID(), AccountID: in.AccountID, RequestedAt: now})
 			if err != nil {
 				return err
+			}
+			if first && current.store != nil {
+				if err := events.Publish(ctx, s.d.Events, model.StoreDeletionPending{
+					EventID: uuid.NewV7(), OccurredAt: now, AccountID: in.AccountID, StoreID: current.store.StoreID,
+				}); err != nil {
+					return err
+				}
 			}
 			if err := s.attempt(ctx, q, row.ID, in, now); err != nil {
 				return err

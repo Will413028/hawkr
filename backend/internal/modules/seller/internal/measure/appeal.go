@@ -142,12 +142,12 @@ func (s *Service) closedByTermination(ctx context.Context, q *store.Queries, m s
 	if m.Kind != string(model.MeasureTermination) {
 		return false, nil
 	}
-	closures, err := q.CurrentStoreClosures(ctx, []int64{m.StoreID})
+	reasons, err := q.CurrentStoreClosureReasons(ctx, []int64{m.StoreID})
 	if err != nil {
 		return false, err
 	}
-	for _, c := range closures {
-		if slices.Contains(c.TerminationMeasureIds, m.ID) {
+	for _, r := range reasons {
+		if r.Kind == string(model.ClosedByTermination) && r.SourceID == m.ID {
 			return true, nil
 		}
 	}

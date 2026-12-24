@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+	ClosedStorePayout,
 	GetMyOnboardingResponse,
 	KYCApplication,
 	PaymentAccount,
@@ -15,7 +16,11 @@ import {
 	fetchMyOnboarding,
 	refreshMyPaymentAccount,
 } from "@/lib/seller/onboarding-summary";
-import { fetchMyPaymentAccount } from "@/lib/seller/payment-account";
+import {
+	fetchMyClosedStorePayouts,
+	fetchMyPaymentAccount,
+	refreshClosedStorePaymentAccount,
+} from "@/lib/seller/payment-account";
 import { confirmPaymentReturn } from "@/lib/seller/payment-onboarding";
 import { isStoreMissing, type MyStore } from "@/lib/seller/store";
 import { useSellerDataScope, useStorefrontRepo } from "@/lib/seller-data/scope";
@@ -55,26 +60,27 @@ export function useSellerSelf(
 	};
 }
 
-export function useClosedStore(): {
-	data: MyStore | null;
+export function useClosedStorePayouts(): {
+	stores: ClosedStorePayout[] | null;
 	loading: boolean;
 	error: Error | null;
+	refetch: () => Promise<unknown>;
 } {
 	const { status } = useAuth();
 	const scope = useSellerDataScope();
-	const storefrontRepo = useStorefrontRepo();
+	const identity = useQueryIdentity();
 	const query = useQuery({
-		queryKey: scope.keys.storefront(),
-		queryFn: accountQueryFn(status, () => storefrontRepo.fetchMyStore()),
+		queryKey: queryKeys.seller.closedStorePayouts(identity),
+		queryFn: accountQueryFn(status, () => fetchMyClosedStorePayouts()),
 		enabled: scope.hasCapability("account.profile"),
-		retry: (failures, error) => !isStoreMissing(error) && failures < 1,
 		staleTime: 30_000,
-		meta: { isExpectedError: isStoreMissing },
+		refetchOnWindowFocus: true,
 	});
 	return {
-		data: query.data ?? null,
+		stores: query.data ?? null,
 		loading: accountQueryPending(status, query.isLoading),
 		error: query.error,
+		refetch: query.refetch,
 	};
 }
 
@@ -150,7 +156,6 @@ interface UseMyPaymentAccountResult {
 
 export function useMyPaymentAccount(options?: {
 	enabled?: boolean;
-	withoutSellerRole?: boolean;
 }): UseMyPaymentAccountResult {
 	const { hasSeller } = useAuth();
 	const scope = useSellerDataScope();
@@ -160,7 +165,7 @@ export function useMyPaymentAccount(options?: {
 		queryFn: () => fetchMyPaymentAccount(),
 		enabled:
 			scope.hasCapability("account.profile") &&
-			(hasSeller || (options?.withoutSellerRole ?? false)) &&
+			hasSeller &&
 			(options?.enabled ?? true),
 		staleTime: 30_000,
 		refetchOnWindowFocus: true,
@@ -182,14 +187,13 @@ interface UseMyOnboardingResult {
 
 export function useMyOnboarding(options?: {
 	enabled?: boolean;
-	withoutSellerRole?: boolean;
 }): UseMyOnboardingResult {
 	const { hasSeller } = useAuth();
 	const scope = useSellerDataScope();
 	const identity = useQueryIdentity();
 	const enabled =
 		scope.hasCapability("account.profile") &&
-		(hasSeller || (options?.withoutSellerRole ?? false)) &&
+		hasSeller &&
 		(options?.enabled ?? true);
 	const query = useQuery({
 		queryKey: queryKeys.seller.onboarding(identity),
@@ -208,23 +212,29 @@ export function useMyOnboarding(options?: {
 
 const skipRefetch = (): Promise<void> => Promise.resolve();
 
-export function useRefreshPaymentAccount(): () => Promise<void> {
+export function useRefreshPaymentAccount(
+	closedStoreId?: string,
+): () => Promise<void> {
 	const queryClient = useQueryClient();
 	const identity = useQueryIdentity();
 	return React.useCallback(
 		() =>
 			confirmPaymentReturn({
-				refreshAccount: () => refreshMyPaymentAccount(),
+				refreshAccount: () =>
+					closedStoreId
+						? refreshClosedStorePaymentAccount(closedStoreId)
+						: refreshMyPaymentAccount(),
 				readAccount: () =>
-					Promise.all([
-						queryClient.invalidateQueries({
-							queryKey: queryKeys.seller.onboarding(identity),
-						}),
-						queryClient.invalidateQueries({
-							queryKey: queryKeys.seller.paymentAccount(identity),
-						}),
-					]),
+					Promise.all(
+						(closedStoreId
+							? [queryKeys.seller.closedStorePayouts(identity)]
+							: [
+									queryKeys.seller.onboarding(identity),
+									queryKeys.seller.paymentAccount(identity),
+								]
+						).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+					),
 			}),
-		[queryClient, identity],
+		[queryClient, identity, closedStoreId],
 	);
 }

@@ -4,14 +4,13 @@ import { useTranslations } from "next-intl";
 import AppIcon from "@/components/shared/AppIcon";
 import Link from "@/components/shared/Link";
 import { Card } from "@/components/ui/Card";
-import { useClosedStore } from "@/lib/hooks/useSellerSelf";
-import { isClosedWithUnsettledPayouts } from "@/lib/seller/store";
+import { useClosedStorePayouts } from "@/lib/hooks/useSellerSelf";
 import { PAYOUTS_PATH } from "./paths";
 
 export default function PayoutsAccountEntry() {
 	const t = useTranslations("seller.closing");
-	const { data } = useClosedStore();
-	if (!isClosedWithUnsettledPayouts(data)) return null;
+	const { stores } = useClosedStorePayouts();
+	if (!stores?.length) return null;
 	return (
 		<Card
 			as={Link}

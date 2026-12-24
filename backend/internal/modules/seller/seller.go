@@ -138,7 +138,7 @@ func New(d Deps) *Module {
 		}),
 		measure: measure.New(measure.Deps{
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: kycService, Closing: closings, Now: d.Now,
-			Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit,
+			Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
 		}),
 		kyc:    kycService,
 		payout: payout.New(payout.Deps{DB: d.DB, Jobs: d.Jobs, Identities: kyc.NewFingerprints(d.KYCMAC)}),
@@ -390,6 +390,7 @@ const (
 	CapChatRead        = model.CapChatRead
 	CapNotification    = model.CapNotification
 	CapAccountClose    = model.CapAccountClose
+	CapPayoutSetup     = model.CapPayoutSetup
 	CapPublicListing   = model.CapPublicListing
 )
 
@@ -491,8 +492,12 @@ func (m *Module) CancelsUnshippedOrders(ctx context.Context, storeID int64) (boo
 	return m.closing.CancelsUnshippedOrders(ctx, storeID)
 }
 
-func (m *Module) LatestStore(ctx context.Context, accountID int64) (Store, error) {
-	return m.profile.LatestStore(ctx, accountID)
+func ClosedStorePaymentTask(l uitext.Locale, s Store, p OnboardingPaymentRead) OnboardingTask {
+	return model.ClosedStorePaymentTask(l, s, p)
+}
+
+func (m *Module) ClosedStores(ctx context.Context, accountID int64) ([]Store, error) {
+	return m.profile.ClosedStores(ctx, accountID)
 }
 
 func (m *Module) CloseIfClosing(ctx context.Context, storeID int64) (bool, error) {

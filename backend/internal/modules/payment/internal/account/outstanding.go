@@ -17,7 +17,7 @@ func (s *Service) HasUnsettledPayouts(ctx context.Context, storeID int64) (bool,
 	if err != nil {
 		return false, err
 	}
-	return row.Payouts, nil
+	return row.Owed, nil
 }
 
 func (s *Service) served(ctx context.Context, storeID int64) (bool, error) {
@@ -28,15 +28,23 @@ func (s *Service) served(ctx context.Context, storeID int64) (bool, error) {
 	return s.HasUnsettledPayouts(ctx, storeID)
 }
 
-func (s *Service) lockMoneyOutstanding(ctx context.Context, q *store.Queries, storeID int64) (bool, error) {
-	if _, err := q.LockStorePayments(ctx, storeID); err != nil {
-		return false, err
-	}
+func moneyOutstanding(ctx context.Context, q *store.Queries, storeID int64) (bool, error) {
 	row, err := q.StoreOutstandingMoney(ctx, storeID)
 	if err != nil {
 		return false, err
 	}
-	return row.Refunds || row.Payouts || row.Disputes, nil
+	return row.Refunds || row.Owed || row.Receivable || row.Disputes, nil
+}
+
+func (s *Service) lockMoneyOutstanding(ctx context.Context, q *store.Queries, storeID int64) (bool, error) {
+	outstanding, err := moneyOutstanding(ctx, q, storeID)
+	if err != nil || outstanding {
+		return outstanding, err
+	}
+	if _, err := q.LockStorePayments(ctx, storeID); err != nil {
+		return false, err
+	}
+	return moneyOutstanding(ctx, q, storeID)
 }
 
 func (s *Service) markPurgePendingIfSettled(ctx context.Context, storeID int64) (bool, error) {

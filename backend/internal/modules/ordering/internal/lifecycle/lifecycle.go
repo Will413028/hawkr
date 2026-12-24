@@ -32,8 +32,6 @@ const (
 
 var errGroupStateChanged = errors.New("ordering: pending group state changed concurrently")
 
-var errCancellationWithdrawn = errors.New("ordering: cancellation is no longer wanted")
-
 type Calendar interface {
 	Load(ctx context.Context) (*bizcalendar.Calendar, error)
 }
@@ -389,36 +387,6 @@ func (s *Service) cancelEach(ctx context.Context, targets []cancelTarget, spec g
 	return nil
 }
 
-func (s *Service) CancelTerminatedStoreOrders(ctx context.Context, storeID int64, stillWanted func(context.Context) (bool, error)) error {
-	now := s.d.Now().UTC()
-	for {
-		rows, err := s.repo.ListPendingOrdersByStoreID(ctx, store.ListPendingOrdersByStoreIDParams{
-			StoreID:   storeID,
-			BatchSize: cancelBatchSize,
-		})
-		if err != nil {
-			return err
-		}
-		if len(rows) == 0 {
-			return nil
-		}
-		for _, target := range uniqueTargetsFromStore(rows) {
-			spec := systemGroupCancel(model.CancelReasonStoreTerminated, storeID, nil)
-			spec.stillWanted = stillWanted
-			err := s.cancelPendingGroup(ctx, target, spec, now)
-			if errors.Is(err, errCancellationWithdrawn) {
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-		}
-		if len(rows) < cancelBatchSize {
-			return nil
-		}
-	}
-}
-
 func (s *Service) SubmitRefund(ctx context.Context, args SubmitRefundArgs) error {
 	_, err := s.d.Payments.CreatePaymentRefund(ctx, payment.RefundRequest{
 		OrderNo:    args.OrderNo,
@@ -565,7 +533,6 @@ type groupCancel struct {
 	triggeredStoreID int64
 	suspensionID     *uuid.UUID
 	mustInclude      uuid.UUID
-	stillWanted      func(context.Context) (bool, error)
 }
 
 func systemGroupCancel(reason model.CancellationReason, triggeredStoreID int64, suspensionID *uuid.UUID) groupCancel {
@@ -599,15 +566,6 @@ func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, s
 		slices.Sort(groupOrderNos)
 
 		err = s.repo.InTx(ctx, func(ctx context.Context) error {
-			if spec.stillWanted != nil {
-				wanted, err := spec.stillWanted(ctx)
-				if err != nil {
-					return err
-				}
-				if !wanted {
-					return errCancellationWithdrawn
-				}
-			}
 			for _, c := range candidates {
 				if c.sourceKind == string(model.SourceCatalog) && c.checkoutID != nil && len(itemsByOrder[c.id]) > 0 {
 					deductKey := fmt.Sprintf("checkout:%s:store:%d", *c.checkoutID, c.storeID)
@@ -659,7 +617,6 @@ func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, s
 
 					GroupOrderNos:     groupOrderNos,
 					SuspensionEventID: spec.suspensionID,
-					StoreTerminated:   spec.baseReason == model.CancelReasonStoreTerminated,
 				}); err != nil {
 					return err
 				}
@@ -692,7 +649,7 @@ func (s *Service) cancelPendingGroup(ctx context.Context, target cancelTarget, s
 
 func reasonForCandidate(c pendingCandidate, baseReason model.CancellationReason, triggeredStoreID int64, now time.Time) model.CancellationReason {
 	switch baseReason {
-	case model.CancelReasonStoreSuspended, model.CancelReasonStoreTerminated:
+	case model.CancelReasonStoreSuspended:
 		if c.storeID == triggeredStoreID {
 			return baseReason
 		}
@@ -702,7 +659,7 @@ func reasonForCandidate(c pendingCandidate, baseReason model.CancellationReason,
 			return model.CancelReasonPaymentTimeout
 		}
 		return model.CancelReasonCheckoutGroupCancelled
-	case model.CancelReasonCheckoutGroupCancelled, model.CancelReasonHandlingOverdue, model.CancelReasonSellerCancelled, model.CancelReasonBuyerRequested:
+	case model.CancelReasonCheckoutGroupCancelled, model.CancelReasonHandlingOverdue, model.CancelReasonSellerCancelled, model.CancelReasonBuyerRequested, model.CancelReasonStoreTerminated:
 		return baseReason
 	}
 	return baseReason

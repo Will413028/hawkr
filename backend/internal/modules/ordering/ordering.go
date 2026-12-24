@@ -473,11 +473,12 @@ func (m *Module) CancelStorePendingOrders(ctx context.Context, storeID int64, su
 	return m.lifecycle.CancelStorePendingOrders(ctx, storeID, suspensionEventID)
 }
 
-func (m *Module) CancelTerminatedStoreOrders(ctx context.Context, storeID int64, stillWanted func(context.Context) (bool, error)) error {
-	if err := m.lifecycle.CancelTerminatedStoreOrders(ctx, storeID, stillWanted); err != nil {
-		return err
-	}
-	return m.fulfill.CancelTerminatedStoreOrders(ctx, storeID, stillWanted)
+func (m *Module) ListPaidStoreOrderIDs(ctx context.Context, storeID int64, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return m.fulfill.ListPaidStoreOrderIDs(ctx, storeID, after, limit)
+}
+
+func (m *Module) CancelTerminatedStoreOrder(ctx context.Context, storeID int64, orderID uuid.UUID) error {
+	return m.fulfill.CancelTerminatedStoreOrder(ctx, storeID, orderID)
 }
 
 func (m *Module) CheckCalendarCoverage(ctx context.Context) error {

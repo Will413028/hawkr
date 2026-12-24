@@ -32,6 +32,7 @@ type Module interface {
 	Apply(context.Context, model.ApplyInput) (model.Store, error)
 	StoreOpening(ctx context.Context, accountID int64) (model.StoreOpening, error)
 	Store(ctx context.Context, storeID int64) (model.Store, error)
+	ClosedStores(ctx context.Context, accountID int64) ([]model.Store, error)
 	UpdateProfile(context.Context, model.UpdateProfileInput, *delegatedactor.Actor) (model.Store, error)
 	CompleteOnboarding(ctx context.Context, storeID, expectedVersion int64) (model.Store, error)
 	CloseCurrent(context.Context, int64) (model.Store, error)

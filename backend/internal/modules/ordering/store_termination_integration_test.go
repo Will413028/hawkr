@@ -19,14 +19,22 @@ func TestTerminatedStoreCancelsPaidUnshippedOrdersAndLeavesShippedOnes(t *testin
 		t.Fatal(err)
 	}
 
-	if err := f.ordering.CancelTerminatedStoreOrders(ctx, storeID, func(context.Context) (bool, error) { return false, nil }); err != nil {
+	ids, err := f.ordering.ListPaidStoreOrderIDs(ctx, storeID, uuid.UUID{}, 100)
+	if err != nil || len(ids) != 1 || ids[0] != paid.ID {
+		t.Fatalf("ids=%v err=%v", ids, err)
+	}
+	cancel := func(store int64) error {
+		return f.d.InTx(ctx, func(ctx context.Context) error {
+			return f.ordering.CancelTerminatedStoreOrder(ctx, store, paid.ID)
+		})
+	}
+	if err := cancel(storeID + 1); err != nil {
 		t.Fatal(err)
 	}
 	if f.orderStatus(t, paid.No) != string(StatusPaid) {
-		t.Fatal("處分已撤銷時不取消")
+		t.Fatal("別家店的訂單不取消")
 	}
-
-	if err := f.ordering.CancelTerminatedStoreOrders(ctx, storeID, func(context.Context) (bool, error) { return true, nil }); err != nil {
+	if err := cancel(storeID); err != nil {
 		t.Fatal(err)
 	}
 	if f.orderStatus(t, paid.No) != string(StatusCancelled) {

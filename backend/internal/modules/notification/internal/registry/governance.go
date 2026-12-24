@@ -417,7 +417,7 @@ type StoreDeletionRequestedParams struct {
 
 var storeDeletionRequested = Define(withStore(Definition[StoreDeletionRequestedParams]{
 	Name:              "store_deletion_requested",
-	IdempotencySource: "seller.StoreClosing.EventID",
+	IdempotencySource: "offboarding.StoreDeletionPending.EventID",
 	IdempotencyKey:    func(p StoreDeletionRequestedParams) string { return p.EventID.String() },
 	OccurredAt:        func(p StoreDeletionRequestedParams) time.Time { return p.OccurredAt },
 	Expand:            storeExpand(func(p StoreDeletionRequestedParams) int64 { return p.StoreID }),

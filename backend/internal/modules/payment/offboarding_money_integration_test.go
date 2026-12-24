@@ -11,16 +11,23 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func (f *chargeFixture) closeStore(storeID int64) {
+func (f *chargeFixture) closeStore(t *testing.T, storeID int64) {
+	t.Helper()
 	f.owners.mu.Lock()
-	defer f.owners.mu.Unlock()
 	f.owners.closed[storeID] = true
+	f.owners.mu.Unlock()
+	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error { return f.module.StoreClosed(ctx, storeID, f.now) }))
+}
+
+func (f *chargeFixture) reopenStore(t *testing.T, storeID int64) {
+	t.Helper()
+	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error { return f.module.StoreReopened(ctx, storeID) }))
 }
 
 func (f *chargeFixture) wantPurgeDeferred(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
-	f.closeStore(7)
+	f.closeStore(t, 7)
 	f.clearJobs()
 	must(t, f.module.PurgeAccount(ctx, 7, false))
 	if n := f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = 7 AND purge_deferred_at IS NOT NULL AND purge_pending_at IS NULL"); n != 1 {
@@ -94,7 +101,7 @@ func TestRetryPurgeAndDeleteMappingRefuseWhileMoneyIsUnsettled(t *testing.T) {
 	f := setupCharge(t)
 	f.paidPayment(t, "P-4", 100)
 	f.openAccount(t, 7)
-	f.closeStore(7)
+	f.closeStore(t, 7)
 	f.exec(t, "UPDATE payment.accounts SET purge_pending_at = $1, purge_blocked_at = $1, purge_blocked_reason = 'provider_refused' WHERE store_id = 7", f.now)
 	if _, err := f.module.RetryAccountPurge(ctx, f.admin(), 7); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("有未了結的撥款時重試清除 err=%v", err)
@@ -115,7 +122,7 @@ func TestAWaivedRefundAfterARecordedPayoutLeavesTheDifferenceRecordable(t *testi
 	r := f.acceptedRefund(t, "P-6", "k1", 40)
 	f.release(t, "P-6")
 	f.settle(t)
-	f.closeStore(7)
+	f.closeStore(t, 7)
 	in := ExternalPayout{ExpectedAmount: 60, Currency: "TWD", TransferredOn: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), Reference: "TX-10"}
 	must(t, f.module.RecordExternalPayout(ctx, f.admin(), f.orderID(t, "P-6"), in))
 	f.finishRefund(t, r, ChargeRefundFailed, "declined")
@@ -152,7 +159,7 @@ func TestAPayoutRecordedAsPaidOtherwiseIsNeverTransferredNorReversed(t *testing.
 	if len(listed.Settlements) != 0 {
 		t.Fatalf("營業中店家等開通的訂單不列出：%+v", listed.Settlements)
 	}
-	f.closeStore(7)
+	f.closeStore(t, 7)
 	listed, err = f.module.ListBlockedSettlements(ctx, BlockedSettlementFilter{}, nil, 20)
 	must(t, err)
 	if len(listed.Settlements) != 1 || !listed.Settlements[0].CanRecordExternalPayout {
@@ -175,4 +182,45 @@ func TestAPayoutRecordedAsPaidOtherwiseIsNeverTransferredNorReversed(t *testing.
 	if got := f.movements(t, "P-5"); len(got) != 0 {
 		t.Fatalf("登記後的退款不向金流商收回：%v", shape(got))
 	}
+}
+
+func TestAReopenedStoreCannotHaveAPayoutRecorded(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setupCharge(t)
+	f.paidPayment(t, "P-7", 100)
+	f.release(t, "P-7")
+	f.settle(t)
+	in := ExternalPayout{ExpectedAmount: 100, Currency: "TWD", TransferredOn: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), Reference: "TX-12"}
+	f.closeStore(t, 7)
+	f.reopenStore(t, 7)
+	if err := f.module.RecordExternalPayout(ctx, f.admin(), f.orderID(t, "P-7"), in); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+		t.Fatalf("重開後不能登記：%v", err)
+	}
+	listed, err := f.module.ListBlockedSettlements(ctx, BlockedSettlementFilter{}, nil, 20)
+	must(t, err)
+	if len(listed.Settlements) != 0 {
+		t.Fatalf("重開後等開通的訂單不列出：%+v", listed.Settlements)
+	}
+	f.closeStore(t, 7)
+	must(t, f.module.RecordExternalPayout(ctx, f.admin(), f.orderID(t, "P-7"), in))
+}
+
+func TestMoneyToRecoverKeepsTheAccountButIsNotAPayoutOwedToTheSeller(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setupCharge(t)
+	f.paidPayment(t, "P-8", 100)
+	external := f.openAccount(t, 7)
+	f.setTransfers(t, 7, external, true)
+	f.release(t, "P-8")
+	f.settle(t)
+	wantShape(t, f.movements(t, "P-8"), "TRANSFER:SUCCEEDED:100")
+	f.acceptedRefund(t, "P-8", "k1", 40)
+	owed, err := f.module.HasUnsettledPayouts(ctx, 7)
+	must(t, err)
+	if owed {
+		t.Fatal("只剩要向賣家收回的金額，不算平台欠賣家")
+	}
+	f.wantPurgeDeferred(t)
 }

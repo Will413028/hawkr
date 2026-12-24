@@ -611,12 +611,20 @@ type SellerStoreClosingReason struct {
 }
 
 type SellerStoreClosure struct {
+	StoreID      int64
+	ClosedAt     time.Time
+	ReopenedAt   *time.Time
+	OpenClosedAt *time.Time
+}
+
+type SellerStoreClosureReason struct {
 	StoreID               int64
 	ClosedAt              time.Time
-	Reasons               []string
-	TerminationMeasureIds []uuid.UUID
-	ReopenedAt            *time.Time
-	OpenClosedAt          *time.Time
+	Kind                  string
+	SourceID              uuid.UUID
+	RequestedAt           time.Time
+	MeasureID             *uuid.UUID
+	CancelUnshippedOrders bool
 }
 
 type SellerStoreRequirementFlag struct {

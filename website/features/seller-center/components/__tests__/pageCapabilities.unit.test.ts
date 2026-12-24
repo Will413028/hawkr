@@ -186,7 +186,7 @@ describe("isPageAvailable", () => {
 	it("商店設定頁只比對本身：子路徑各有各的能力", () => {
 		expect(capabilityOfPage("/seller-center/me")).toBe(C.ACCOUNT_CLOSE);
 		expect(capabilityOfPage("/seller-center/me/certifications")).toBe(
-			C.STOREFRONT_WRITE,
+			C.PAYOUT_SETUP,
 		);
 		expect(capabilityOfPage("/seller-center/me/shipping")).toBe(
 			C.STOREFRONT_WRITE,
@@ -223,33 +223,26 @@ describe("isBlockedByCapabilities", () => {
 		capabilities: capabilityStatuses([C.ACCOUNT_SELF_READ], [R.STORE_ACTIVE]),
 	});
 
-	it("關閉中且停權、有未撥款項時，只有收款相關頁面開著", () => {
+	it("關閉中且停權時，有收款開通能力就只有收款相關頁面開著", () => {
 		const suspended = create(GetMyStoreResponseSchema, {
 			store: store(StoreStatus.CLOSING),
 			capabilities: capabilityStatuses(
-				[C.ACCOUNT_SELF_READ],
+				[C.ACCOUNT_SELF_READ, C.PAYOUT_SETUP],
 				[R.NOT_SUSPENDED],
 			),
-		});
-		const owed = create(GetMyStoreResponseSchema, {
-			store: store(StoreStatus.CLOSING),
-			capabilities: capabilityStatuses(
-				[C.ACCOUNT_SELF_READ],
-				[R.NOT_SUSPENDED],
-			),
-			closing: { hasUnsettledPayouts: true },
 		});
 		for (const path of [
 			"/seller-center/wallet",
 			"/seller-center/me/certifications",
 		]) {
-			expect(isBlockedByCapabilities(suspended, path)).toBe(true);
-			expect(isBlockedByCapabilities(owed, path)).toBe(false);
+			expect(isBlockedByCapabilities(suspended, path)).toBe(false);
 		}
-		expect(isBlockedByCapabilities(owed, "/seller-center/me/shipping")).toBe(
+		expect(
+			isBlockedByCapabilities(suspended, "/seller-center/me/shipping"),
+		).toBe(true);
+		expect(isBlockedByCapabilities(suspended, "/seller-center/products")).toBe(
 			true,
 		);
-		expect(isBlockedByCapabilities(owed, "/seller-center/products")).toBe(true);
 	});
 
 	it("營業中的店家不被擋", () => {

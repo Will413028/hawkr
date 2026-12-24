@@ -59,7 +59,6 @@ func New(d Deps) *Module {
 	m := &Module{}
 	m.charges = charge.New(charge.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Provider: d.Charge, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
-		OwnerActive: func(ctx context.Context, storeID int64) (bool, error) { return d.Owners.OwnerActive(ctx, storeID) },
 	})
 	m.accounts = account.New(account.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Audit: d.Audit, Provider: d.Provider, Owners: d.Owners, Now: d.Now, Logger: d.Logger,
@@ -685,6 +684,18 @@ func (m *Module) ListPaymentMovements(ctx context.Context, f MovementFilter, aft
 
 func (m *Module) RecordExternalPayout(ctx context.Context, actor AdminActor, paymentOrderID uuid.UUID, in ExternalPayout) error {
 	return m.charges.RecordExternalPayout(ctx, actor, paymentOrderID, in)
+}
+
+func (m *Module) StoreClosed(ctx context.Context, storeID int64, closedAt time.Time) error {
+	return m.accounts.StoreClosed(ctx, storeID, closedAt)
+}
+
+func (m *Module) StoreReopened(ctx context.Context, storeID int64) error {
+	return m.accounts.StoreReopened(ctx, storeID)
+}
+
+func (m *Module) LockStoreClosures(ctx context.Context, storeIDs []int64) error {
+	return m.accounts.LockStoreClosures(ctx, storeIDs)
 }
 
 func (m *Module) HasUnsettledPayouts(ctx context.Context, storeID int64) (bool, error) {

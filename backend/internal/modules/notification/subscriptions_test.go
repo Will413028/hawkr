@@ -31,7 +31,7 @@ var adjudicatedEvents = map[string][]string{
 	"seller.CaseInquiryCreated":         {"store_case_inquiry"},
 	"seller.KYCApproved":                {"kyc_approved"},
 	"seller.KYCRejected":                {"kyc_rejected"},
-	"seller.StoreClosing":               {"store_deletion_requested"},
+	"offboarding.StoreDeletionPending":  {"store_deletion_requested"},
 	"seller.StoreClosed":                {"store_closed"},
 	"seller.StoreResumed":               {"store_resumed"},
 	"seller.StoreReopened":              {"store_resumed"},

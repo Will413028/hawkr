@@ -228,3 +228,20 @@ func TestLockingStoresFollowsTheAccountLockOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestAClosedStoreStaysListedAfterTheAccountOpensANewOne(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	accountID, s := f.open(t)
+	_, err := f.module.CloseCurrent(ctx, accountID)
+	must(t, err)
+	must(t, sellerfixture.Finish(ctx, f.db, f.module, s.StoreID))
+	_, err = f.module.Apply(ctx, validApply(accountID))
+	must(t, err)
+	closed, err := f.module.ClosedStores(ctx, accountID)
+	must(t, err)
+	if len(closed) != 1 || closed[0].StoreID != s.StoreID {
+		t.Fatalf("closed=%+v", closed)
+	}
+}

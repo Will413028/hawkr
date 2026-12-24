@@ -88,7 +88,11 @@ func (noOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, error) 
 	return false, nil
 }
 
-func (noOrders) CancelTerminatedStoreOrders(context.Context, int64, func(context.Context) (bool, error)) error {
+func (noOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (noOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
 	return nil
 }
 
@@ -179,7 +183,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
-		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "payment", Dir: payment.Migrations()},
 		migrate.Module{Name: "social", Dir: social.Migrations()},
 		migrate.Module{Name: "review", Dir: review.Migrations()},
 		migrate.Module{Name: "im", Dir: im.Migrations()},
@@ -211,7 +215,7 @@ func setup(t *testing.T) *fixture {
 		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied })},
 		NewID:               uuid.NewV7, Now: f.clock, Logger: log,
 	})
-	f.deletion = offboarding.New(offboarding.Deps{DB: d, Identity: f.identity, Buyer: f.buyer, Seller: f.seller, Orders: noOrders{}, Cancel: noOrders{}, Now: f.clock})
+	f.deletion = offboarding.New(offboarding.Deps{DB: d, Identity: f.identity, Buyer: f.buyer, Seller: f.seller, Orders: noOrders{}, Ordering: noOrders{}, Events: bus, Jobs: q, Now: f.clock})
 	f.suspend = accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: f.identity, Seller: f.seller, Logger: log})
 	f.orders = &reviewOrders{byNo: map[string]review.OrderForReview{}}
 	f.review = review.New(review.Deps{DB: d, Events: bus, Media: owner, Jobs: q, Buyers: f.buyer, Stores: f.sellerRd, Orders: f.orders, Catalog: ratingSink{}, NewID: uuid.NewV7, Now: f.clock, Logger: log})

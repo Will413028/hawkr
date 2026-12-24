@@ -81,6 +81,7 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	subscribeContentMatchMeasures(bus, d, contentMatch)
 	owners.bind(module)
 	subscribeSellerPayout(bus, module)
+	subscribePaymentStoreState(bus, payments)
 	return &sellerCommand{DB: d, Bus: bus, Jobs: jc, Identity: id, Seller: module, Owners: owners, Logger: log}, nil
 }
 

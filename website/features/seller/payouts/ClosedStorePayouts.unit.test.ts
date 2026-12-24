@@ -1,18 +1,21 @@
 // @vitest-environment jsdom
 
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { PaymentAccountStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import {
-	GetMyOnboardingResponseSchema,
-	GetMyStoreResponseSchema,
+	ClosedStorePayoutSchema,
 	OnboardingAction,
 	OnboardingTaskId,
 	OnboardingTaskState,
-	PaymentAccountSchema,
-	StoreStatus,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+	cleanup,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
@@ -20,11 +23,10 @@ import ClosedStorePayoutsPage from "./ClosedStorePayoutsPage";
 import PayoutsAccountEntry from "./PayoutsAccountEntry";
 
 const state = vi.hoisted(() => ({
-	store: null as unknown,
+	stores: [] as unknown[],
 	error: null as Error | null,
-	onboarding: null as unknown,
-	account: null as unknown,
-	options: [] as unknown[],
+	refreshed: [] as (string | undefined)[],
+	search: "",
 }));
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("@/lib/navigation/use-observed-router", () => ({
@@ -32,33 +34,24 @@ vi.mock("@/lib/navigation/use-observed-router", () => ({
 }));
 vi.mock("next/navigation", async (importOriginal) => ({
 	...(await importOriginal<typeof import("next/navigation")>()),
-	useSearchParams: () => new URLSearchParams(),
+	useSearchParams: () => new URLSearchParams(state.search),
 }));
 vi.mock("@/lib/hooks/useSellerSelf", () => ({
-	useClosedStore: () => ({
-		data: state.store,
+	useClosedStorePayouts: () => ({
+		stores: state.error ? null : state.stores,
 		loading: false,
 		error: state.error,
+		refetch: vi.fn(),
 	}),
-	useMyOnboarding: (options: unknown) => {
-		state.options.push(options);
-		return {
-			onboarding: state.onboarding,
-			loading: false,
-			error: null,
-			refetch: vi.fn(),
-		};
+	useMyPaymentAccount: () => ({
+		account: null,
+		loading: false,
+		error: null,
+		refetch: vi.fn(),
+	}),
+	useRefreshPaymentAccount: (storeId?: string) => async () => {
+		state.refreshed.push(storeId);
 	},
-	useMyPaymentAccount: (options: unknown) => {
-		state.options.push(options);
-		return {
-			account: state.account,
-			loading: false,
-			error: null,
-			refetch: vi.fn(),
-		};
-	},
-	useRefreshPaymentAccount: () => async () => {},
 }));
 vi.mock("@/components/shared/Link", () => ({
 	default: ({ href, children }: { href: string; children: React.ReactNode }) =>
@@ -67,28 +60,16 @@ vi.mock("@/components/shared/Link", () => ({
 
 const NOTICE = "還有款項尚未撥出，請確認收款帳戶可以收款。";
 
-function myStore(
-	init: MessageInitShape<typeof GetMyStoreResponseSchema>,
-): void {
-	state.store = create(GetMyStoreResponseSchema, init);
-}
-
-function closedAndOwed(): void {
-	myStore({
-		store: { status: StoreStatus.CLOSED },
-		closing: { hasUnsettledPayouts: true },
-	});
-	state.onboarding = create(GetMyOnboardingResponseSchema, {
-		tasks: [
-			{
-				id: OnboardingTaskId.PAYMENT_ACCOUNT,
-				state: OnboardingTaskState.ACTION_REQUIRED,
-				action: OnboardingAction.START_PAYMENT_ONBOARDING,
-			},
-		],
-	});
-	state.account = create(PaymentAccountSchema, {
-		status: PaymentAccountStatus.ACTION_REQUIRED,
+function owed(storeId: string, storeName: string) {
+	return create(ClosedStorePayoutSchema, {
+		storeId,
+		storeName,
+		paymentAccount: { status: PaymentAccountStatus.ACTION_REQUIRED },
+		paymentTask: {
+			id: OnboardingTaskId.PAYMENT_ACCOUNT,
+			state: OnboardingTaskState.ACTION_REQUIRED,
+			action: OnboardingAction.START_PAYMENT_ONBOARDING,
+		},
 	});
 }
 
@@ -100,71 +81,63 @@ function show(component: React.ComponentType) {
 
 afterEach(() => {
 	cleanup();
-	state.store = null;
+	state.stores = [];
 	state.error = null;
-	state.onboarding = null;
-	state.account = null;
-	state.options = [];
+	state.refreshed = [];
+	state.search = "";
 	router.replace.mockReset();
 });
 
 describe("PayoutsAccountEntry", () => {
-	it("已關閉且有未撥款項才出現，連到款項頁", () => {
-		closedAndOwed();
+	it("清單不為空才出現，連到款項頁", () => {
+		state.stores = [owed("11", "舊店一")];
 		show(PayoutsAccountEntry);
 		expect(
 			screen.getByRole("link", { name: /查看收入/ }).getAttribute("href"),
 		).toBe("/seller/payouts");
 	});
 
-	it.each([
-		["營業中", { store: { status: StoreStatus.ACTIVE } }],
-		[
-			"關閉中",
-			{
-				store: { status: StoreStatus.CLOSING },
-				closing: { hasUnsettledPayouts: true },
-			},
-		],
-		["已了結", { store: { status: StoreStatus.CLOSED } }],
-	])("%s 不出現", (_name, init) => {
-		myStore(init);
-		const { container } = show(PayoutsAccountEntry);
-		expect(container.textContent).toBe("");
-	});
-
-	it("沒有店的買家看不到入口也看不到錯誤", () => {
-		state.error = new ConnectError("none", Code.NotFound);
+	it("清單為空不出現", () => {
 		const { container } = show(PayoutsAccountEntry);
 		expect(container.textContent).toBe("");
 	});
 });
 
 describe("ClosedStorePayoutsPage", () => {
-	it("沒有賣家角色也讀得到收款帳戶並可繼續開通", () => {
-		closedAndOwed();
+	it("每間舊店各自以店名顯示收款帳戶", () => {
+		state.stores = [owed("11", "舊店一"), owed("12", "舊店二")];
 		show(ClosedStorePayoutsPage);
 		expect(screen.getByRole("heading", { name: "商店已關閉" })).toBeTruthy();
 		expect(screen.getByText(NOTICE)).toBeTruthy();
-		expect(screen.getByRole("region", { name: "收款帳戶" })).toBeTruthy();
-		expect(
-			screen.getByRole("button", { name: "前往設定收款帳戶" }),
-		).toBeTruthy();
-		expect(state.options.length).toBeGreaterThan(0);
-		for (const options of state.options) {
-			expect(options).toMatchObject({ withoutSellerRole: true });
+		for (const name of ["舊店一", "舊店二"]) {
+			const region = screen.getByRole("region", { name });
+			expect(
+				within(region).getByRole("button", { name: "前往設定收款帳戶" }),
+			).toBeTruthy();
 		}
 		expect(router.replace).not.toHaveBeenCalled();
 	});
 
-	it.each([
-		["款項已了結或沒有店", null],
-		["營業中的賣家", { store: { status: StoreStatus.ACTIVE } }],
-	])("%s：不顯示款項提示，回帳號首頁", (_name, init) => {
-		if (init) myStore(init);
-		else state.error = new ConnectError("none", Code.NotFound);
+	it("從開通頁返回時只確認網址指定的那一間", async () => {
+		state.stores = [owed("11", "舊店一"), owed("12", "舊店二")];
+		state.search = "payment=return&store=12";
+		show(ClosedStorePayoutsPage);
+		await waitFor(() => expect(state.refreshed).toContain("12"));
+		expect(state.refreshed.filter((storeId) => storeId === "12")).toHaveLength(
+			1,
+		);
+	});
+
+	it("清單為空：不顯示款項提示，回帳號首頁", () => {
 		show(ClosedStorePayoutsPage);
 		expect(screen.queryByText(NOTICE)).toBeNull();
 		expect(router.replace).toHaveBeenCalledWith("/account");
+	});
+
+	it("讀取失敗留在原頁", () => {
+		state.error = new ConnectError("boom", Code.Internal);
+		show(ClosedStorePayoutsPage);
+		expect(screen.getByRole("alert")).toBeTruthy();
+		expect(router.replace).not.toHaveBeenCalled();
 	});
 });

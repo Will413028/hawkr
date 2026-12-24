@@ -8,22 +8,26 @@
 |---|---|---|---|---|
 | TSID 稽核 ID | 分散式產號 | 不成立；新實體依 row-identity ADR | UUIDv7 | 申請 id 用應用層 UUIDv7，無 DEFAULT |
 | buyer 狀態與 pending | 未結訂單阻止刪除 | 成立 | 流程管理者保存申請，參與者保存自身狀態 | 申請 PENDING_ORDERS；buyer PENDING_DELETION；完成時同交易關閉 |
-| order 的未結狀態集合 | 刪帳前要知道有沒有未結訂單 | 成立 | 擁有訂單者提供查詢 API | Orders port 由 `ordering.Reader` 實作，未結的口徑由 ordering 定義 |
+| order 的未結狀態集合 | 刪帳與關店前要知道有沒有未結訂單 | 成立 | 擁有訂單者提供查詢 API | `ordering.Reader` 實作 `HasUnsettledOrders`，未結的口徑由 ordering 定義；offboarding 直接依賴 ordering |
 | buyer_id 查訂單 | 訂單以 buyer_id 為業務鍵 | 成立 | 以下單時的身分 ID 查 | 由 buyer 公開 API 解析帳號唯一的 current buyer_id，傳給 Orders port |
 | pending 重送回 9204 | 舊 REST 相容 | 不成立，未上線且新 Connect 契約回狀態 | 冪等請求回當前狀態 | 重送沿用同一 pending 狀態列，另追加不可變的 request_attempts；管理員後續申請亦留痕 |
 | pending 時移除角色及撤銷 token | 舊跨服務角色處理 | 不成立；等待期間仍是買家 | 待辦流程保留參與者直到可關閉 | pending 期間仍是買家；完成時 buyer.CloseForDeletion 關閉買家，identity 再刪帳（買家不是角色，W5，不移除角色） |
 | buyer_deletion_audit | 管理員申請須留操作者與原因 | 成立，但稽核屬帳號流程 | 流程管理者的持久狀態紀錄 | accountdeletion.deletion_requests 保存狀態與時間；request_attempts 每次保存本人或管理員、operator_admin_id、reason；buyer 刪舊表 |
 | 管理員先 seller 後 buyer | 兩個遠端服務藉順序避免提早 cascade | 不成立：seller 在單體，三者同一個 transaction | 單一 transaction 由流程管理者協調參與者 | 申請（本人與管理員一樣）在已鎖帳號列的 transaction 內呼叫 seller 的 `BeginDeletion`／`CloseForDeletion`（與 buyer 同一個 transaction，順序不再有語意）；本人有店家時不必先關店（ADR `2026-09-30-account-deletion-module.md` 修訂）。店家的未結訂單由 Orders port 的店家側簽名查（7c 階段 3，見下一列） |
-| 管理員刪帳號略過店家訂單、`OverrideActiveOrders`（7a 暫時行為與 gateway 的強制覆寫） | 店家有未結訂單時不能刪 | 成立；覆寫不成立（強制刪除讓進行中的訂單失去賣家，要立即處理惡意店家走停權） | 流程管理者等待參與者可以關閉；擁有訂單者提供查詢 | **7c 階段 3**：Orders 加 `HasOpenStoreOrders(storeID)`（與 `seller.closing` 的自助關店同一個 legacy 實作，`GetSellerOrders` 含未付款加 `aftersales_count`，fail-closed）；申請（本人與管理員）與 `CompletePending` 都查，買家側先查、已有未結訂單就不問店家；任一失敗不寫入；不搬覆寫旗標；交易內確認仍是同一個 stint |
-| order.completed 加速只認買家 | 訂單結案時等待中的刪帳要盡快完成 | 店家是商家的訂單也阻擋刪帳，事件有 `store_id` | 事件只加速收斂，對帳是保底 | `buyerconsumer` 的 job 帶 `store_id`，經 `seller.Store` 解析帳號後各自呼叫 `CompletePending`，一側失敗不擋另一側；沒有設定解析器卻有 `store_id` 是錯誤、不默默略過 |
+| 管理員刪帳號略過店家訂單、`OverrideActiveOrders`（7a 暫時行為與 gateway 的強制覆寫） | 店家有未結訂單時不能刪 | 成立；覆寫不成立（強制刪除讓進行中的訂單失去賣家，要立即處理惡意店家走停權） | 流程管理者等待參與者可以關閉；擁有訂單者提供查詢 | 申請（本人與管理員）與 `CompletePending` 都在交易內查 `HasUnsettledOrders(buyerID, storeID)`；任一失敗不寫入；不搬覆寫旗標；交易內確認仍是同一個 stint |
+| order.completed 加速只認買家 | 訂單結案時等待中的刪帳與關閉中的店要盡快完成 | 成立 | 事件在同一個 transaction 入列 job，掃描只補漏 | 訂單完成、取消、售後結案、賣家代行退款、進入關閉中時同交易入列以店為唯一鍵的推進 job；關店完成且有等待中的刪帳時同交易入列完成 job；不再有 `buyerconsumer` |
 | 無角色 fallback 刪帳 | 帳號可沒有 buyer/seller | 不成立；帳號活著 ⇔ 買家活著（ADR `2026-09-30-account-created-provisions-buyer`） | 不變量被破壞時失敗並告警，不以替代路徑掩蓋 | 不搬；未刪除的帳號沒有現任買家回 internal 並記 error log，不寫入、不刪帳 |
-| order 查詢在 buyer transaction 內 | 舊遠端呼叫併發競態 | 不成立；跨服務交易應避免遠端呼叫 | 外部前置查詢先於本地交易，未來同 DB 可納入交易 | Orders port 先查，查詢失敗 unavailable 且無寫入 |
+| order 查詢在 buyer transaction 內 | 舊遠端呼叫併發競態 | 成立（同資料庫、同 transaction） | 鎖住參與者列之後查，寫入方鎖同一批列 | 受理與關閉的 transaction 內查一次；查詢失敗 unavailable 且無寫入 |
 | outbox、RabbitMQ、角色遠端 RPC | 微服務跨庫可靠傳遞 | 不成立 | 單體 transaction 內 events.Publish、River job | 不搬；buyer 與 identity 公開 API 共用 db.InTx |
 | PII、地址、收藏清理 | 關閉買家身分需要 | 成立 | 由擁有資料的 participant 做 | buyer.CloseForDeletion 保留既有清理與事件；鎖順序改由本模組保證（交易內先 `identity.LockAccount` 再呼叫它），buyer 不再自己鎖帳號，也不訂閱 `AccountDeleted`：關閉買家只有本模組一條路徑（ADR `2026-09-30-account-deletion-module.md` 修訂） |
 | CodeMeta／bizcode | 舊 wire 契約 | 只有過渡訂單狀態成立 | 模組使用具名字串型別與 CHECK，邊界轉 Connect code | Requester／State 用 UPPER_SNAKE＋DB CHECK；錯誤用 apperr |
-| 定期收斂 pending | order.completed 事件可能早於申請 commit 或遺失 | 成立 | 定期掃描持久流程狀態並重試 | 每小時 River job 啟動即補跑、有界 keyset 掃描、逐筆錯誤不中斷；步驟 4 event consumer 只加速，先經 buyer.ProfileByBuyerID 由 buyer_id 解析 account_id 再呼叫 CompletePending；一小時符合訂單結案非即時刪帳的需求，並限制過渡期 Java 訂單服務的負載 |
+| 定期收斂 pending | 事件可能遺失 | 成立 | 事件入列、定期掃描補漏 | 每小時 River job 啟動即補跑，只為關閉中的店入列推進 job、入列刪帳完成 job；取消訂單與關店不在掃描裡做 |
 | 同帳號申請與角色寫入的序列化 | 交易外查遠端訂單後，SELLER 可能在交易開始前授予、帳號可能被刪除；買家不會換成另一個（一個帳號一生一個買家） | 成立 | 所有參與者共用同一個帳號列鎖（PostgreSQL row lock，`SELECT … FOR UPDATE`）；不另建只保護單一模組的 advisory lock | 交易內先呼叫 `identity.LockAccount`（與 GrantRole、RemoveRole、DeleteAccount 同一把鎖），再重讀帳號與買家；SELLER 與店家出現時連同店家處理（交易內的店家與交易前不同就要求重試），已刪除就記完成。buyer_id 比對與重試迴圈已刪除（走不到）；交易內不再重讀「還有其他角色」（SELLER 剛在同一把鎖下檢查過）；partial UNIQUE 保底 |
 | schema FK 跨模組 | 跨 schema 資料擁有權 | 不成立 | 模組資料庫邊界以 ID 關聯 | account_id bigint，不設跨 schema FK；partial UNIQUE 保護 pending |
+| 終止取消未出貨（6a） | 終止處分可要求取消未出貨訂單 | 成立 | 流程管理者逐筆下指令，單筆失敗不擋其他 | 只取消已付款未出貨；每筆 transaction 由 offboarding 持有，鎖店家重讀旗標後呼叫 `ordering.CancelTerminatedStoreOrder`；待付款由停權取消或付款逾時 |
+| 刪帳通知掛在 `StoreClosing` 重發（6a） | 店家已在關閉中時申請刪帳也要通知 | 成立；重發同一事件不成立 | 事件由事實的擁有者發 | offboarding 發 `StoreDeletionPending`，每筆 pending 申請一次 |
+| 延後的兩段清理 | 個資保存期限 | 成立 | 由擁有資料的模組做 | 清理在 seller 與 payment 的 job，本模組只關閉與刪帳號 |
+| 站外撥款登記 | 收款帳戶開不起來時仍要結清欠賣家的款項 | 成立 | 以帳務紀錄結清，不重複轉帳 | payment 擁有（`external_payouts`、`closed_stores`），本模組不讀款項；款項不擋店家關閉 |
 
 ## 傳輸層的沿用盤點
 

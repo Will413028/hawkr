@@ -63,7 +63,11 @@ func (noAccountOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, 
 	return false, nil
 }
 
-func (noAccountOrders) CancelTerminatedStoreOrders(context.Context, int64, func(context.Context) (bool, error)) error {
+func (noAccountOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (noAccountOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
 	return nil
 }
 
@@ -142,7 +146,7 @@ func startMonolith(t *testing.T) *monolith {
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log}),
 	})
-	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noAccountOrders{}, Cancel: noAccountOrders{}, Now: time.Now, Logger: log})
+	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noAccountOrders{}, Ordering: noAccountOrders{}, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
 	fakeMedia := media.NewFake()
 	catalogModule := catalogmod.New(catalogtest.WithScreenStubs(catalogmod.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: time.Now, Media: fakeMedia, Restock: catalogtest.Notifier{}, Jobs: catalogtest.Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
 	images, err := rpc.NewImages("https://media.example.test")

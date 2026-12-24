@@ -209,7 +209,7 @@ WHERE s.status = 'CLOSED'
   AND ($2::bigint[] IS NULL OR s.store_id = ANY($2::bigint[]))
   AND ($3::bigint IS NULL OR s.store_id > $3::bigint)
   AND $4::timestamptz > CASE
-        WHEN 'TERMINATION' = ANY(c.reasons)
+        WHEN EXISTS (SELECT 1 FROM seller.store_closure_reasons cr WHERE cr.store_id = c.store_id AND cr.closed_at = c.closed_at AND cr.kind = 'TERMINATION')
         THEN GREATEST(
           c.closed_at + make_interval(hours => $5::int),
           (SELECT max(lt.starts_at) FROM seller.measures lt

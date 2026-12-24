@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -43,40 +44,28 @@ type paidCancel struct {
 	overdueAt *time.Time
 	at        time.Time
 	actor     *delegatedactor.Actor
-
-	stillWanted func(context.Context) (bool, error)
 }
 
-var errCancellationWithdrawn = errors.New("ordering: cancellation is no longer wanted")
-
-func (s *Service) CancelTerminatedStoreOrders(ctx context.Context, storeID int64, stillWanted func(context.Context) (bool, error)) error {
-	now := s.d.Now().UTC()
-	var errs []error
-	var after uuid.UUID
-	for {
-		ids, err := s.q(ctx).ListPaidStoreOrderIDs(ctx, store.ListPaidStoreOrderIDsParams{StoreID: storeID, AfterID: after, BatchSize: sweepBatchSize})
-		if err != nil {
-			return errors.Join(append(errs, err)...)
-		}
-		for _, id := range ids {
-			raw, err := s.q(ctx).GetOrderForFulfillmentByID(ctx, id)
-			if err != nil {
-				errs = append(errs, fmt.Errorf("order %s: %w", id, err))
-				continue
-			}
-			err = s.cancelPaid(ctx, order(raw), paidCancel{role: model.RoleSystem, reason: model.CancelReasonStoreTerminated, at: now, stillWanted: stillWanted})
-			switch {
-			case errors.Is(err, errCancellationWithdrawn):
-				return errors.Join(errs...)
-			case err != nil && !errors.Is(err, errStateChanged):
-				errs = append(errs, fmt.Errorf("order %s: %w", id, err))
-			}
-		}
-		if len(ids) < sweepBatchSize {
-			return errors.Join(errs...)
-		}
-		after = ids[len(ids)-1]
+func (s *Service) ListPaidStoreOrderIDs(ctx context.Context, storeID int64, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	if storeID <= 0 || limit < 1 || limit > sweepBatchSize {
+		return nil, apperr.InvalidInput("店家 ID 或批次大小不合法")
 	}
+	return s.q(ctx).ListPaidStoreOrderIDs(ctx, store.ListPaidStoreOrderIDsParams{StoreID: storeID, AfterID: after, BatchSize: int32(limit)})
+}
+
+func (s *Service) CancelTerminatedStoreOrder(ctx context.Context, storeID int64, orderID uuid.UUID) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("ordering：CancelTerminatedStoreOrder 必須在 transaction 內呼叫")
+	}
+	raw, err := s.q(ctx).GetOrderForFulfillmentByID(ctx, orderID)
+	if err != nil {
+		return err
+	}
+	o := order(raw)
+	if o.StoreID != storeID || model.Status(o.Status) != model.StatusPaid {
+		return nil
+	}
+	return s.cancelPaid(ctx, o, paidCancel{role: model.RoleSystem, reason: model.CancelReasonStoreTerminated, at: s.d.Now().UTC()})
 }
 
 func (s *Service) CancelOrder(ctx context.Context, buyerID int64, orderNo string) (CancelResult, error) {
@@ -197,15 +186,6 @@ func (s *Service) cancelPaid(ctx context.Context, o order, c paidCancel) error {
 		}
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if c.stillWanted != nil {
-			wanted, err := c.stillWanted(ctx)
-			if err != nil {
-				return err
-			}
-			if !wanted {
-				return errCancellationWithdrawn
-			}
-		}
 		if len(stock) > 0 {
 			deductKey := fmt.Sprintf("checkout:%s:store:%d", *o.CheckoutID, o.StoreID)
 			if err := s.d.Catalog.RestoreStock(ctx, "cancel:"+o.ID.String(), deductKey, stock); err != nil {

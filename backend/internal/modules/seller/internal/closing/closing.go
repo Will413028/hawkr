@@ -1,7 +1,6 @@
 package closing
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -217,17 +216,13 @@ func (s *Service) enter(ctx context.Context, q *store.Queries, current store.Sel
 	if current.Status == string(model.Closed) {
 		return nil
 	}
-	added, err := s.addReason(ctx, q, current.StoreID, reason)
-	if err != nil {
+	if _, err := s.addReason(ctx, q, current.StoreID, reason); err != nil {
 		return err
 	}
-	now := s.now()
 	if current.Status != string(model.Active) {
-		if added && reason.Kind == model.ClosedByDeletion {
-			return s.publishClosing(ctx, current, reason, now)
-		}
 		return nil
 	}
+	now := s.now()
 	if err := q.MarkClosing(ctx, store.MarkClosingParams{StoreID: current.StoreID, Now: now}); err != nil {
 		return err
 	}
@@ -289,30 +284,18 @@ func (s *Service) close(ctx context.Context, q *store.Queries, current store.Sel
 		return nil
 	}
 	now := s.now()
-	rows, err := q.TakeClosingReasons(ctx, current.StoreID)
-	if err != nil {
-		return err
-	}
-	if len(rows) == 0 {
-		return fmt.Errorf("seller：stint %d 沒有關閉原因", current.StoreID)
-	}
-	kinds := []string{}
-	measures := []uuid.UUID{}
-	for _, r := range rows {
-		kinds = append(kinds, r.Kind)
-		if r.Kind == string(model.ClosedByTermination) {
-			measures = append(measures, r.SourceID)
-		}
-	}
-	slices.Sort(kinds)
-	slices.SortFunc(measures, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
 	if err := q.CloseStore(ctx, store.CloseStoreParams{StoreID: current.StoreID, Now: now}); err != nil {
 		return err
 	}
-	if err := q.OpenStoreClosure(ctx, store.OpenStoreClosureParams{
-		StoreID: current.StoreID, Now: now, Reasons: slices.Compact(kinds), TerminationMeasureIds: measures,
-	}); err != nil {
+	if err := q.OpenStoreClosure(ctx, store.OpenStoreClosureParams{StoreID: current.StoreID, Now: now}); err != nil {
 		return err
+	}
+	archived, err := q.ArchiveClosingReasons(ctx, store.ArchiveClosingReasonsParams{StoreID: current.StoreID, Now: now})
+	if err != nil {
+		return err
+	}
+	if archived == 0 {
+		return fmt.Errorf("seller：stint %d 沒有關閉原因", current.StoreID)
 	}
 	ended, err := s.endNotices(ctx, q, current.AccountID, now)
 	if err != nil {
@@ -376,7 +359,11 @@ func (s *Service) ReopenPlan(ctx context.Context, q *store.Queries, accountID in
 	if len(closures) != 1 {
 		return 0, fmt.Errorf("seller：已關閉的 stint %d 沒有目前的關店紀錄", target.StoreID)
 	}
-	closure := stint.ToClosure(closures[0])
+	rows, err := q.CurrentStoreClosureReasons(ctx, []int64{target.StoreID})
+	if err != nil {
+		return 0, err
+	}
+	closure := stint.ToClosure(closures[0], rows)
 	revoked := slices.Clone(revoking)
 	for _, id := range closure.TerminationMeasureIDs {
 		if slices.Contains(revoking, id) {

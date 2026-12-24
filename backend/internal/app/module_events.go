@@ -15,7 +15,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -51,6 +53,8 @@ type appEventWiring struct {
 	Buyer        *buyer.Module
 	Seller       *seller.Module
 	Catalog      *catalog.Module
+	Payment      *payment.Module
+	Offboarding  *offboarding.Module
 	ContentMatch *contentmatch.Module
 }
 
@@ -109,6 +113,12 @@ func validateAppEventWiring(w appEventWiring) error {
 	if w.Seller == nil {
 		return errors.New("app: missing required event dependency Seller")
 	}
+	if w.Offboarding == nil {
+		return errors.New("app: missing required event dependency Offboarding")
+	}
+	if w.Payment == nil {
+		return errors.New("app: missing required event dependency Payment")
+	}
 	if w.Catalog == nil {
 		return errors.New("app: missing required event dependency Catalog")
 	}
@@ -135,6 +145,8 @@ func subscribeAppEvents(w appEventWiring) error {
 	subscribeCatalogAuthorityOrders(w.Bus, w.Catalog)
 	subscribeCatalogShippingProfiles(w.Bus, w.Catalog)
 	subscribeSellerPayout(w.Bus, w.Seller)
+	subscribePaymentStoreState(w.Bus, w.Payment)
+	subscribeOffboarding(w.Bus, w.Offboarding)
 	subscribeSellerViews(w.Bus, w.Seller)
 	subscribeModuleEvents(w.moduleEventWiring)
 	subscribeContentMatchMeasures(w.Bus, w.DB, w.ContentMatch)
@@ -155,4 +167,18 @@ func subscribeModuleEvents(w moduleEventWiring) {
 	subscribeDelegation(w.Bus, w.Delegation)
 	subscribeModeration(w.Bus, w.Moderation)
 	subscribeNotification(w.Bus, w.Notification)
+}
+
+func subscribeOffboarding(bus *events.Bus, m *offboarding.Module) {
+	events.Subscribe(bus, m.OnStoreClosing)
+	events.Subscribe(bus, m.OnOrderPaid)
+	events.Subscribe(bus, m.OnOrderCompleted)
+	events.Subscribe(bus, m.OnOrderCancelled)
+	events.Subscribe(bus, m.OnReturnRequestRejected)
+	events.Subscribe(bus, m.OnReturnReceiptConfirmed)
+	events.Subscribe(bus, m.OnReturnRequestLapsed)
+	events.Subscribe(bus, m.OnAfterSaleWithdrawn)
+	events.Subscribe(bus, m.OnNotReceivedReportApproved)
+	events.Subscribe(bus, m.OnNotReceivedReportRejected)
+	events.Subscribe(bus, m.OnSellerRefundIssued)
 }

@@ -586,7 +586,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(identityconnect.NewIdentityAppServiceHandler(identityApp, opts...))
 	add(adminidentityconnect.NewIdentityAdminServiceHandler(httpidentity.NewAdmin(deps.Identity, deps.Delegation, deps.Deletion), opts...))
 	accounts := newAccountLimiter(deps.Now)
-	acting, err := httpseller.NewInterceptor(deps.Seller, deps.Payment, accounts)
+	acting, err := httpseller.NewInterceptor(deps.Seller, accounts)
 	if err != nil {
 		return nil, err
 	}

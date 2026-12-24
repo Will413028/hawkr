@@ -48,10 +48,10 @@
   {
    "id": "deletion-on-closing-store-not-announced",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/closing/closing.go",
-   "old": "if added && reason.Kind == model.ClosedByDeletion {",
-   "new": "if added && reason.Kind == model.ClosedByDeletion && false {",
-   "test": "internal/modules/seller ^TestDeletingAnAccountWhoseStoreIsAlreadyClosingStillAnnouncesTheDeletionOnce$",
+   "file": "backend/internal/modules/offboarding/internal/request/request.go",
+   "old": "if first && current.store != nil {",
+   "new": "if first && current.store == nil {",
+   "test": "internal/modules/offboarding ^TestAccountDeletionAnnouncesTheStoreOnceEvenWhenItIsAlreadyClosing$",
    "why": "已在關閉中的店刪帳號不發通知事件"
   },
   {
@@ -105,17 +105,8 @@
    "file": "backend/internal/modules/notification/internal/intake/subscribers_orders.go",
    "old": "if e.ReasonCode != ordering.CancelReasonStoreTerminated {",
    "new": "if true || e.ReasonCode != ordering.CancelReasonStoreTerminated {",
-   "test": "internal/modules/notification ^TestATerminationCancelTellsTheBuyerWhetherMoneyComesBack$",
+   "test": "internal/modules/notification ^TestATerminationCancelTellsTheBuyerOncePerOrder$",
    "why": "終止取消的訂單買家收不到通知"
-  },
-  {
-   "id": "terminated-cancel-always-promises-refund",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/notification/internal/intake/subscribers_orders.go",
-   "old": "Refunded: e.RefundAmount > 0,",
-   "new": "Refunded: true,",
-   "test": "internal/modules/notification ^TestATerminationCancelTellsTheBuyerWhetherMoneyComesBack$",
-   "why": "沒付款的訂單也說會退款"
   },
   {
    "id": "suspended-store-told-it-resumed",

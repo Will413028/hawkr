@@ -11,7 +11,7 @@ import (
 var (
 	adrWhitelist = []Capability{
 		CapAccountSelfRead, CapOrderFulfill, CapOrderContract, CapChatSend, CapChatRead,
-		CapNotification, CapContentContract, CapAccountClose,
+		CapNotification, CapContentContract, CapAccountClose, CapPayoutSetup,
 	}
 	businessCapabilities = []Capability{CapStorefrontWrite, CapProductManage, CapMarketing}
 )

@@ -179,6 +179,20 @@ service SellerAppService {
   // resource_exhausted（帶 RetryInfo）。
   rpc LookupBusinessRegistration(LookupBusinessRegistrationRequest) returns (LookupBusinessRegistrationResponse);
 
+  rpc GetMyClosedStorePayouts(GetMyClosedStorePayoutsRequest) returns (GetMyClosedStorePayoutsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc CreateClosedStorePaymentOnboardingSession(CreateClosedStorePaymentOnboardingSessionRequest) returns (CreateClosedStorePaymentOnboardingSessionResponse);
+
+  rpc RefreshClosedStorePaymentAccount(RefreshClosedStorePaymentAccountRequest) returns (RefreshClosedStorePaymentAccountResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc GetClosedStoreOrderEarnings(GetClosedStoreOrderEarningsRequest) returns (GetClosedStoreOrderEarningsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   // ListMyMeasures 列出呼叫者帳號所有店家上的措施（警告與停權），新到舊。以帳號為範圍，不要求賣家角色。state 篩選措施此刻的
   // 狀態（例如 ACTIVE 是生效中的停權，給停權公告用）；UNSPECIFIED 不篩。
   rpc ListMyMeasures(ListMyMeasuresRequest) returns (ListMyMeasuresResponse) {
@@ -353,6 +367,7 @@ enum SellerCapability {
   // 店家的狀態：買家看得到店面、可以結帳。缺的條件是公開曝光的全部條件（SellerRequirement）。這是狀態而不是
   // 賣家能做的動作，只出現在 GetMyStore 的 capabilities，沒有任何方法需要它；「至少一個上架商品」由商品的曝光端檢查，不在其中。
   SELLER_CAPABILITY_PUBLIC_LISTING = 15;
+  SELLER_CAPABILITY_PAYOUT_SETUP = 16;
 }
 
 // SellerRequirement 是能力啟用或店家公開的一項條件。CapabilityStatus.missing 依這個數字順序列出還沒滿足的條件。
@@ -1743,4 +1758,47 @@ message ListBlockedBuyersResponse {
 message BlockedBuyer {
   BuyerCard buyer = 1;
   google.protobuf.Timestamp create_time = 2;
+}
+
+message ClosedStorePayout {
+  string store_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string store_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  PaymentAccount payment_account = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OnboardingTask payment_task = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message GetMyClosedStorePayoutsRequest {}
+
+message GetMyClosedStorePayoutsResponse {
+  repeated ClosedStorePayout stores = 1;
+}
+
+message CreateClosedStorePaymentOnboardingSessionRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+  repeated hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime embedded_runtimes = 2;
+}
+
+message CreateClosedStorePaymentOnboardingSessionResponse {
+  oneof session {
+    HostedOnboarding hosted = 1;
+    EmbeddedOnboarding embedded = 2;
+  }
+}
+
+message RefreshClosedStorePaymentAccountRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message RefreshClosedStorePaymentAccountResponse {}
+
+message GetClosedStoreOrderEarningsRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string order_no = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetClosedStoreOrderEarningsResponse {
+  google.type.Money net_amount = 1;
+  google.type.Money outstanding_amount = 2;
+  hawkr.payment.v1alpha1.EarningsHoldReason hold_reason = 3;
+  repeated OrderDispute disputes = 4;
 }

@@ -21,7 +21,7 @@ var Dependencies = map[string][]string{
 	"social":            {"buyer", "seller", "media"},
 	"discovery":         {"ordering", "catalog", "buyer", "seller", "review"},
 	"delegation":        {"identity", "seller", "ordering", "catalog", "social", "media"},
-	"offboarding":       {"identity", "buyer", "seller"},
+	"offboarding":       {"identity", "buyer", "seller", "ordering"},
 	"accountsuspension": {"identity", "seller"},
 	"moderation":        {"social", "seller", "buyer", "accountsuspension", "media", "review", "im"},
 	"reviewqueue":       {"seller", "payment", "moderation"},
@@ -29,7 +29,7 @@ var Dependencies = map[string][]string{
 	"assistant":         {"ordering", "catalog", "buyer"},
 	"imageai":           {"seller", "media"},
 	"notification": {
-		"identity", "buyer", "seller", "review", "im", "social", "procurement", "delegation", "payment", "accountsuspension", "moderation", "coupon", "ordering",
+		"identity", "buyer", "seller", "review", "im", "social", "procurement", "delegation", "payment", "accountsuspension", "moderation", "coupon", "ordering", "offboarding",
 	},
 }
 

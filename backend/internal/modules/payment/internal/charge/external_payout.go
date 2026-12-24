@@ -51,12 +51,10 @@ func (s *Service) RecordExternalPayout(ctx context.Context, actor adminActor, or
 		if err != nil {
 			return err
 		}
-		active, err := s.d.OwnerActive(ctx, order.StoreID)
-		if err != nil {
-			return fmt.Errorf("charge：確認店家是否已關閉：%w", err)
-		}
-		if active {
+		if _, err := q.LockClosedStoreShared(ctx, order.StoreID); errors.Is(err, pgx.ErrNoRows) {
 			return apperr.FailedPrecondition("店家還沒關閉，不能登記已用其他方式撥付")
+		} else if err != nil {
+			return fmt.Errorf("charge：確認店家是否已關閉：%w", err)
 		}
 		payable, err := s.externalPayable(ctx, q, order)
 		if err != nil {

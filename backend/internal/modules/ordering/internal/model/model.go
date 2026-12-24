@@ -233,7 +233,6 @@ type OrderCancelled struct {
 
 	GroupOrderNos     []string
 	SuspensionEventID *uuid.UUID
-	StoreTerminated   bool
 	Actor             *delegatedactor.Actor
 }
 

@@ -315,6 +315,14 @@ func WithClosures(ctx context.Context, q *store.Queries, stores []model.Store) e
 	if err != nil {
 		return err
 	}
+	reasonRows, err := q.CurrentStoreClosureReasons(ctx, closed)
+	if err != nil {
+		return err
+	}
+	reasonsByStore := make(map[int64][]store.SellerStoreClosureReason, len(closed))
+	for _, r := range reasonRows {
+		reasonsByStore[r.StoreID] = append(reasonsByStore[r.StoreID], r)
+	}
 	byStore := make(map[int64]store.SellerStoreClosure, len(rows))
 	for _, r := range rows {
 		byStore[r.StoreID] = r
@@ -327,19 +335,25 @@ func WithClosures(ctx context.Context, q *store.Queries, stores []model.Store) e
 		if !ok {
 			return fmt.Errorf("seller：已關閉的 stint %d 沒有目前的關店紀錄", stores[i].StoreID)
 		}
-		closure := ToClosure(r)
+		closure := ToClosure(r, reasonsByStore[stores[i].StoreID])
 		stores[i].Closure = &closure
 		stores[i].ClosingReasons = closure.ReasonList()
 	}
 	return nil
 }
 
-func ToClosure(r store.SellerStoreClosure) model.Closure {
-	reasons := make([]model.ClosedBy, len(r.Reasons))
-	for i, k := range r.Reasons {
-		reasons[i] = model.ClosedBy(k)
+func ToClosure(r store.SellerStoreClosure, rows []store.SellerStoreClosureReason) model.Closure {
+	closure := model.Closure{ClosedAt: r.ClosedAt}
+	for _, row := range rows {
+		kind := model.ClosedBy(row.Kind)
+		if !slices.Contains(closure.Reasons, kind) {
+			closure.Reasons = append(closure.Reasons, kind)
+		}
+		if kind == model.ClosedByTermination {
+			closure.TerminationMeasureIDs = append(closure.TerminationMeasureIDs, row.SourceID)
+		}
 	}
-	return model.Closure{ClosedAt: r.ClosedAt, Reasons: reasons, TerminationMeasureIDs: r.TerminationMeasureIds}
+	return closure
 }
 
 func Invalidate(ctx context.Context, enqueuer jobs.Enqueuer, row store.SellerStore) error {

@@ -24,7 +24,6 @@ type declaration struct {
 	capability   model.Capability
 	exemptReason string
 	limit        *accountLimit
-	payout       bool
 }
 
 type accountLimit struct {
@@ -33,11 +32,6 @@ type accountLimit struct {
 }
 
 func requires(c model.Capability) declaration { return declaration{capability: c} }
-
-func (d declaration) orOutstandingPayout() declaration {
-	d.payout = true
-	return d
-}
 
 func exempt(reason string) declaration { return declaration{exemptReason: reason} }
 
@@ -49,8 +43,8 @@ func (d declaration) limitedTo(quota int, window time.Duration) declaration {
 var declarations = map[string]declaration{
 	sellerv1alpha1connect.SellerAppServiceApplyStoreProcedure:                exempt("申請開店時帳號還沒有店家，也還不是賣家"),
 	sellerv1alpha1connect.SellerAppServiceGetMyStoreOpeningProcedure:         exempt("開店入口在送出之前讀取，帳號還沒有店家，也還不是賣家；帳號的措施與生命週期由模組以 account ID 判斷"),
-	sellerv1alpha1connect.SellerAppServiceGetMyStoreProcedure:                requires(model.CapAccountSelfRead).orOutstandingPayout(),
-	sellerv1alpha1connect.SellerAppServiceGetMyOnboardingProcedure:           requires(model.CapAccountSelfRead).orOutstandingPayout(),
+	sellerv1alpha1connect.SellerAppServiceGetMyStoreProcedure:                requires(model.CapAccountSelfRead),
+	sellerv1alpha1connect.SellerAppServiceGetMyOnboardingProcedure:           requires(model.CapAccountSelfRead),
 	sellerv1alpha1connect.SellerAppServiceUpdateMyStoreProcedure:             requires(model.CapStorefrontWrite),
 	sellerv1alpha1connect.SellerAppServiceCompleteMyStoreOnboardingProcedure: requires(model.CapStorefrontWrite),
 	sellerv1alpha1connect.SellerAppServiceListMyFollowersProcedure:           requires(model.CapMarketing),
@@ -75,12 +69,17 @@ var declarations = map[string]declaration{
 	sellerv1alpha1connect.SellerAppServiceSaveKYCDraftProcedure:                   requires(model.CapStorefrontWrite),
 	sellerv1alpha1connect.SellerAppServiceGetMyKYCProcedure:                       requires(model.CapAccountSelfRead),
 	sellerv1alpha1connect.SellerAppServiceCancelKYCProcedure:                      requires(model.CapStorefrontWrite),
-	sellerv1alpha1connect.SellerAppServiceGetMyPaymentAccountProcedure:            requires(model.CapAccountSelfRead).orOutstandingPayout(),
-	sellerv1alpha1connect.SellerAppServiceGetMyOrderEarningsProcedure:             requires(model.CapAccountSelfRead).orOutstandingPayout(),
-	sellerv1alpha1connect.SellerAppServiceCreatePaymentOnboardingSessionProcedure: requires(model.CapStorefrontWrite).orOutstandingPayout(),
-	sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure:        requires(model.CapStorefrontWrite).orOutstandingPayout(),
+	sellerv1alpha1connect.SellerAppServiceGetMyPaymentAccountProcedure:            requires(model.CapAccountSelfRead),
+	sellerv1alpha1connect.SellerAppServiceGetMyOrderEarningsProcedure:             requires(model.CapAccountSelfRead),
+	sellerv1alpha1connect.SellerAppServiceCreatePaymentOnboardingSessionProcedure: requires(model.CapPayoutSetup),
+	sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure:        requires(model.CapPayoutSetup),
 	sellerv1alpha1connect.SellerAppServiceSubmitKYCProcedure:                      requires(model.CapStorefrontWrite).limitedTo(5, time.Hour),
 	sellerv1alpha1connect.SellerAppServiceLookupBusinessRegistrationProcedure:     requires(model.CapStorefrontWrite).limitedTo(10, time.Minute),
+
+	sellerv1alpha1connect.SellerAppServiceGetMyClosedStorePayoutsProcedure:                   exempt(closedPayoutReason),
+	sellerv1alpha1connect.SellerAppServiceCreateClosedStorePaymentOnboardingSessionProcedure: exempt(closedPayoutReason),
+	sellerv1alpha1connect.SellerAppServiceRefreshClosedStorePaymentAccountProcedure:          exempt(closedPayoutReason),
+	sellerv1alpha1connect.SellerAppServiceGetClosedStoreOrderEarningsProcedure:               exempt(closedPayoutReason),
 
 	sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure: exempt(appealReason),
 	sellerv1alpha1connect.SellerAppServiceGetMyMeasureProcedure:   exempt(appealReason),
@@ -92,6 +91,8 @@ var declarations = map[string]declaration{
 	sellerv1alpha1connect.SellerAppServiceGetMyInquiryProcedure:    exempt(inquiryReason),
 	sellerv1alpha1connect.SellerAppServiceReplyToInquiryProcedure:  exempt(inquiryReason),
 }
+
+const closedPayoutReason = "以帳號為主體：已關閉的店家沒有賣家角色，方法自己驗證店家屬於帳號、已關閉且平台還欠款"
 
 const inquiryReason = "詢問以帳號為範圍，店家關閉後開放中的詢問仍必須能讀與回覆"
 
@@ -148,11 +149,6 @@ func checkDeclarations(table map[string]declaration, svc protoreflect.ServiceDes
 
 type Acting interface {
 	ActingStore(ctx context.Context, accountID int64, c model.Capability) (model.Store, error)
-	LatestStore(ctx context.Context, accountID int64) (model.Store, error)
-}
-
-type Payouts interface {
-	HasUnsettledPayouts(ctx context.Context, storeID int64) (bool, error)
 }
 
 type storeKey struct{}
@@ -175,7 +171,7 @@ type Limiter interface {
 	Allow(limits ...Limit) (ok bool, wait time.Duration)
 }
 
-func NewInterceptor(acting Acting, payouts Payouts, limiter Limiter) (connect.Interceptor, error) {
+func NewInterceptor(acting Acting, limiter Limiter) (connect.Interceptor, error) {
 	if err := checkDeclarations(declarations, serviceDescriptor()); err != nil {
 		return nil, err
 	}
@@ -186,12 +182,11 @@ func NewInterceptor(acting Acting, payouts Payouts, limiter Limiter) (connect.In
 			}
 		}
 	}
-	return &interceptor{acting: acting, payouts: payouts, limiter: limiter, table: declarations}, nil
+	return &interceptor{acting: acting, limiter: limiter, table: declarations}, nil
 }
 
 type interceptor struct {
 	acting  Acting
-	payouts Payouts
 	limiter Limiter
 	table   map[string]declaration
 }
@@ -218,9 +213,6 @@ func (i *interceptor) enter(ctx context.Context, procedure string) (context.Cont
 		return ctx, errNoPrincipal
 	}
 	s, err := i.acting.ActingStore(ctx, p.ID, d.capability)
-	if err != nil && d.payout {
-		s, err = i.windingDownStore(ctx, p.ID, err)
-	}
 	if err != nil {
 		return ctx, err
 	}
@@ -228,27 +220,6 @@ func (i *interceptor) enter(ctx context.Context, procedure string) (context.Cont
 		return ctx, err
 	}
 	return context.WithValue(ctx, storeKey{}, s), nil
-}
-
-func (i *interceptor) windingDownStore(ctx context.Context, accountID int64, denied error) (model.Store, error) {
-	s, err := i.acting.LatestStore(ctx, accountID)
-	if apperr.KindOf(err) == apperr.KindNotFound {
-		return model.Store{}, denied
-	}
-	if err != nil {
-		return model.Store{}, err
-	}
-	if s.Status != model.Closing && s.Status != model.Closed {
-		return model.Store{}, denied
-	}
-	owed, err := i.payouts.HasUnsettledPayouts(ctx, s.StoreID)
-	if err != nil {
-		return model.Store{}, err
-	}
-	if !owed {
-		return model.Store{}, denied
-	}
-	return s, nil
 }
 
 func (i *interceptor) count(accountID int64, procedure string, d declaration) error {

@@ -262,7 +262,11 @@ func (pendingStoreOrders) HasUnsettledOrders(_ context.Context, _, storeID int64
 	return storeID > 0, nil
 }
 
-func (pendingStoreOrders) CancelTerminatedStoreOrders(context.Context, int64, func(context.Context) (bool, error)) error {
+func (pendingStoreOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (pendingStoreOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
 	return nil
 }
 
@@ -356,7 +360,7 @@ func setup(t *testing.T) *fixture {
 	})
 	f.deletion = offboarding.New(offboarding.Deps{
 		DB: database, Identity: identity.New(identity.Deps{DB: database, Events: f.bus, Now: f.clock}),
-		Buyer: f.buyers, Seller: f.sellerMod, Orders: pendingStoreOrders{}, Cancel: pendingStoreOrders{}, Now: f.clock,
+		Buyer: f.buyers, Seller: f.sellerMod, Orders: pendingStoreOrders{}, Ordering: pendingStoreOrders{}, Events: f.bus, Jobs: f.jobs, Now: f.clock,
 	})
 	events.Subscribe(f.bus, func(_ context.Context, e social.PostScheduleCanceled) error {
 		f.events.mu.Lock()

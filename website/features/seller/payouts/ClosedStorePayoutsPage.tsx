@@ -1,43 +1,51 @@
 "use client";
 
 import { errorText } from "@hawkr/api/connect/errors";
-import { OnboardingTaskState } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import {
+	type ClosedStorePayout,
+	OnboardingTaskState,
+} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import { Card } from "@/components/ui/Card";
 import { SellerCardGridSkeleton } from "@/features/seller-center/components/SellerSkeletons";
 import { PaymentAccountSection } from "@/features/seller-center/profile/certifications/PaymentAccountSection";
-import { useClosedStore, useMyOnboarding } from "@/lib/hooks/useSellerSelf";
+import { useClosedStorePayouts } from "@/lib/hooks/useSellerSelf";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
-import { paymentAccountTask } from "@/lib/seller/onboarding-summary";
-import {
-	isClosedWithUnsettledPayouts,
-	isStoreMissing,
-} from "@/lib/seller/store";
 
 export default function ClosedStorePayoutsPage() {
 	const t = useTranslations("seller.closing");
 	const defaults = useDefaultErrorText();
 	const router = useObservedRouter("seller_closed_payouts");
-	const store = useClosedStore();
-	const owed = isClosedWithUnsettledPayouts(store.data);
-	const nothingToShow =
-		!store.loading &&
-		(isStoreMissing(store.error) || (store.data !== null && !owed));
+	const { stores, loading, error, refetch } = useClosedStorePayouts();
+	const nothingToShow = !loading && stores !== null && stores.length === 0;
 
 	React.useEffect(() => {
 		if (nothingToShow) router.replace("/account");
 	}, [nothingToShow, router]);
 
-	if (owed) return <OwedPayouts />;
+	if (stores && stores.length > 0) {
+		return (
+			<SellerPageShell title={t("closedTitle")}>
+				<Card className="p-5">
+					<p className="m-0 text-sm leading-[1.6] text-[var(--hkui-foreground-soft)]">
+						{t("payoutNotice")}
+					</p>
+				</Card>
+				{stores.map((store) => (
+					<OwedStore key={store.storeId} store={store} refetch={refetch} />
+				))}
+			</SellerPageShell>
+		);
+	}
 	return (
 		<SellerPageShell title={t("closedTitle")}>
-			{store.error && !isStoreMissing(store.error) ? (
+			{error ? (
 				<Card className="p-5">
 					<p className="m-0 text-sm" role="alert">
-						{errorText(store.error, defaults)}
+						{errorText(error, defaults)}
 					</p>
 				</Card>
 			) : (
@@ -47,27 +55,28 @@ export default function ClosedStorePayoutsPage() {
 	);
 }
 
-function OwedPayouts() {
-	const t = useTranslations("seller.closing");
-	const { onboarding, loading, error, refetch } = useMyOnboarding({
-		withoutSellerRole: true,
-	});
-	const task = paymentAccountTask(onboarding);
+function OwedStore({
+	store,
+	refetch,
+}: {
+	store: ClosedStorePayout;
+	refetch: () => Promise<unknown>;
+}) {
+	const headingId = React.useId();
+	const task = store.paymentTask;
 	return (
-		<SellerPageShell title={t("closedTitle")}>
-			<Card className="p-5">
-				<p className="m-0 text-sm leading-[1.6] text-[var(--hkui-foreground-soft)]">
-					{t("payoutNotice")}
-				</p>
-			</Card>
+		<section className="flex flex-col gap-3" aria-labelledby={headingId}>
+			<h2 id={headingId} className="m-0 text-base font-extrabold">
+				{store.storeName}
+			</h2>
 			<PaymentAccountSection
-				closedStore
+				closedStore={store}
 				platformApproved={
 					task !== undefined && task.state !== OnboardingTaskState.LOCKED
 				}
 				task={task}
-				summary={{ loading, error, refetch }}
+				summary={{ loading: false, error: null, refetch }}
 			/>
-		</SellerPageShell>
+		</section>
 	);
 }

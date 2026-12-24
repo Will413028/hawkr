@@ -1,7 +1,8 @@
 kind,object,current,writers,same_transaction,destination,basis
 table,seller.stores,seller,onboarding、profile、closing、purge、stint,store_closures、agreement_acceptances（開店）、payout_capabilities（首次公開時間）,留在 seller,店家身分；五個寫入套件都在 seller 內，關店流程模組只經 seller 的狀態轉移方法寫
-table,seller.store_closures,seller,closing,stores（關店、重開同一筆）,留在 seller,狀態轉移的一半；步驟 6a-1 起記關閉當時的全部原因與終止措施 id，不帶措施外鍵
-table,seller.store_closing_reasons,seller,closing,stores（進入與解除關閉中）,留在 seller,步驟 6a-1 新增：每個關閉來源一列；關閉時移進 store_closures
+table,seller.store_closures,seller,closing,stores（關店、重開同一筆）,留在 seller,狀態轉移的一半；步驟 6a-4 起關閉當時的原因移到子表 store_closure_reasons
+table,seller.store_closing_reasons,seller,closing,stores（進入與解除關閉中）,留在 seller,步驟 6a-1 新增：每個關閉來源一列；關閉時移進 store_closure_reasons
+table,seller.store_closure_reasons,seller,closing,store_closures（關閉的同一筆）,留在 seller,步驟 6a-4 新增：關店紀錄的原因一列一個，外鍵指向措施
 table,seller.cases,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
 table,seller.reports,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
 table,seller.report_supplements,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
@@ -194,13 +195,14 @@ port,offboarding.Identity,實作者：identity,,正向且已在表,不變,
 port,offboarding.Buyer,實作者：buyer,,正向且已在表,不變,
 port,offboarding.Seller,實作者：seller,,正向且已在表,步驟 6a：隨模組改名為 offboarding,
 port,offboarding.Orders,實作者：ordering,,正向但漏登記,步驟 6a：隨模組改名為 offboarding；步驟 7 登記,request.go:146-148，在交易外
-port,offboarding.Cancel,實作者：ordering,,正向,步驟 6a：推進關閉時取消未出貨訂單；步驟 7 登記,終止處分要求取消時由 offboarding 呼叫
+port,offboarding.Ordering,實作者：ordering,,正向,步驟 6a-4：列出並逐筆取消終止店家已付款未出貨的訂單,offboarding 的 transaction 內呼叫 CancelTerminatedStoreOrder
 port,assistant.Orders,實作者：ordering、seller（StoreCards）,,ordering 正向且已在表；seller 正向但漏登記,步驟 7：登記 assistant→seller,A/assistant.go:23-49
 port,assistant.Buyers,實作者：buyer,,正向且已在表,不變,
 lock,offboarding/internal/request/request.go:Service.lockAccount#Identity.LockAccount,identity.LockAccount,,違反時：刪帳號期間又開店或停權，留下沒有帳號的店,保留同步鎖,法律義務
 lock,offboarding/internal/request/request.go:Service.lockParticipants#Buyer.LockForDeletion,buyer.LockForDeletion,,違反時：刪除與買家的寫入交錯（共享鎖的另一側）,保留同步鎖,法律義務
 lock,offboarding/internal/request/request.go:Service.lockParticipants#Seller.LockForDeletion,seller.LockForDeletion,,違反時：刪除與關店、成交交錯,保留同步鎖,法律義務
-lock,offboarding/internal/request/closing.go:Service.advanceStore#Seller.LockForDeletion,seller.LockForDeletion,,違反時：撤銷終止與取消訂單交錯，或關閉時條件已不成立,保留同步鎖,資料一致
+lock,offboarding/internal/request/closing.go:Service.AdvanceClosingStore#Seller.LockForDeletion,seller.LockForDeletion,,違反時：關閉時條件已不成立,保留同步鎖,資料一致
+lock,offboarding/internal/request/closing.go:Service.cancelOne#Seller.LockForDeletion,seller.LockForDeletion,,違反時：撤銷終止與取消訂單交錯,保留同步鎖,資料一致
 lock,accountsuspension/accountsuspension.go:Module.Suspend#Identity.LockAccount,identity.LockAccount,,違反時：停權中又開出店,保留同步鎖（步驟 11 搬到 moderation）,法律義務
 lock,accountsuspension/accountsuspension.go:Module.Unsuspend#Identity.LockAccount,identity.LockAccount,,違反時：對已刪帳號寫解除紀錄,保留同步鎖（步驟 11 搬到 moderation）,法律義務
 lock,seller/internal/onboarding/onboarding.go:Service.Apply#Identity.LockAccount,identity.LockAccount,,違反時：已刪或停權中的帳號拿到店家,保留同步鎖,法律義務

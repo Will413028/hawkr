@@ -15,7 +15,7 @@ func suspensionCancel(e ordering.OrderCancelled) bool {
 
 func paymentTimeoutCancel(e ordering.OrderCancelled) bool {
 	return e.ReasonCode == ordering.CancelReasonPaymentTimeout ||
-		(e.ReasonCode == ordering.CancelReasonCheckoutGroupCancelled && e.SuspensionEventID == nil && !e.StoreTerminated)
+		(e.ReasonCode == ordering.CancelReasonCheckoutGroupCancelled && e.SuspensionEventID == nil)
 }
 
 func (s *Service) OnCheckoutPaid(ctx context.Context, e ordering.CheckoutPaid) error {
@@ -80,7 +80,7 @@ func (s *Service) OnOrderCancelledStoreTerminated(ctx context.Context, e orderin
 		return nil
 	}
 	return s.Accept(ctx, "order_store_closed_buyer", registry.OrderStoreClosedParams{
-		BuyerID: e.BuyerID, OrderID: e.OrderID, OrderNo: e.OrderNo, Refunded: e.RefundAmount > 0, OccurredAt: e.CancelledAt,
+		BuyerID: e.BuyerID, OrderID: e.OrderID, OrderNo: e.OrderNo, OccurredAt: e.CancelledAt,
 	})
 }
 

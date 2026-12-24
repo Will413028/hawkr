@@ -267,9 +267,6 @@
     "order_store_closed_buyer.title": {
       "message": "Order cancelled"
     },
-    "order_store_closed_buyer.unpaid": {
-      "message": "Your unpaid orders were cancelled because one of the sellers stopped operating. See your orders for details."
-    },
     "order_store_suspended_buyer.body": {
       "message": "Your unpaid orders were cancelled because one of the sellers' stores was suspended by the platform. See your orders for details."
     },

@@ -14,9 +14,9 @@ schema `offboarding`（`db/schema.sql`）：`deletion_requests`（流程狀態�
 
 ## 模組內部結構
 
-- 根套件宣告公開 API、`Orders` port（`HasUnsettledOrders`，由 `ordering.Reader` 實作）與 `Canceller` port（`CancelTerminatedStoreOrders`，由 `ordering.Module` 實作）。
+- 根套件宣告公開 API、`Orders`（`HasUnsettledOrders`，由 `ordering.Reader` 實作）與 `Ordering`（`ListPaidStoreOrderIDs`、`CancelTerminatedStoreOrder`，由 `ordering.Module` 實作）。
 - `internal/request` 執行申請，`internal/model` 定義輸入與狀態，`internal/store` 是 sqlc 生成的查詢。
-- 依賴 identity、buyer、seller；依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
+- 依賴 identity、buyer、seller、ordering；依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 
 ## 不變量
 
@@ -32,7 +32,7 @@ schema `offboarding`（`db/schema.sql`）：`deletion_requests`（流程狀態�
 - 未結訂單在受理的 transaction 內、鎖住帳號、買家與店家之後查；交易前讀到的店家或 SELLER 與交易內不同就不寫入。守門：`TestAnOrderPlacedWhileTheAccountIsBeingDeletedIsNeverOrphaned`、`TestStoreOpenedBetweenSnapshotAndTransactionWritesNothing`、`TestSellerGrantedBeforeTransactionLockIsNotDeleted`。規格：§7。
 - 關閉買家只有本模組一條路徑，鎖順序帳號列、買家列、店家列、上層模組；刪帳同時檢查帳號已刪與買家已關。守門：`TestDeletionLocksBuyerAndSellerBeforeSocialRows`、`TestRequestClosedDeletesAccountAndCompletes`、`TestCompletePendingChecksOrdersAgain`。規格：§7。
 - 買家刪帳時兩個方向的封鎖都刪。守門：`TestRequestClosedDeletesBlocksInBothDirections`。規格：§7。
-- 帳號只由本模組刪除；每小時 River 對帳有界掃描、逐筆失敗仍繼續。守門：`TestReconcileBatchesAndContinuesAfterError`。規格：§6。
+- 帳號只由本模組刪除；推進以店為單位的 job，刪帳完成另一個 job，每小時掃描只入列補漏。守門：`TestEnteringClosingAndEndingOrdersEnqueueTheAdvance`、`TestAPaymentAfterTheTerminationEnqueuesTheAdvance`、`TestOneStoreFailingLeavesTheOtherStoresAndDeletionsAlone`、`TestReconcileBatchesAndContinuesAfterError`。規格：§6。
 - 管理員的理由由本模組驗證與正規化。守門：`TestDeleteAccountValidatesItsInput`（httpapi/seller）、DB CHECK `request_attempts_reason_check`。規格：§8。
 
 ## 不負責

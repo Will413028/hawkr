@@ -183,7 +183,7 @@ func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 func TestOnboardingMethodsDeclareReadAndWriteCapabilities(t *testing.T) {
 	read := declarations[sellerv1alpha1connect.SellerAppServiceGetMyOnboardingProcedure]
 	write := declarations[sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure]
-	if read.capability != model.CapAccountSelfRead || write.capability != model.CapStorefrontWrite {
+	if read.capability != model.CapAccountSelfRead || write.capability != model.CapPayoutSetup {
 		t.Fatalf("能力：GetMyOnboarding=%s、RefreshMyPaymentAccount=%s", read.capability, write.capability)
 	}
 	suspended := storeWithGate(true, true)
@@ -192,8 +192,8 @@ func TestOnboardingMethodsDeclareReadAndWriteCapabilities(t *testing.T) {
 	for _, c := range model.ActiveCapabilities(model.CapabilitiesOf(suspended)) {
 		active[c] = true
 	}
-	if active[write.capability] || !active[read.capability] {
-		t.Fatalf("停權時要能讀開通任務、不能重讀收款帳戶：啟用的能力 %v", active)
+	if !active[write.capability] || !active[read.capability] {
+		t.Fatalf("停權時要能讀開通任務、也能重讀收款帳戶：啟用的能力 %v", active)
 	}
 }
 

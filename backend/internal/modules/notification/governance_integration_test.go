@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/intake"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -327,7 +328,7 @@ func TestConfirmationEmailsNeverPutTheAddressInAnyJobParams(t *testing.T) {
 	f.contacts.set(owner, storeAddress, identity.ContactEmailVerified)
 	f.contacts.set(buyerAccount, buyerAddr, identity.ContactEmailVerified)
 
-	emit(t, f, seller.StoreClosing{Reason: seller.ClosedByDeletion, StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+	emit(t, f, offboarding.StoreDeletionPending{StoreID: storeID, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
 	emit(t, f, buyer.BuyerDeletionRequested{BuyerID: buyerID, AccountID: buyerAccount, EventID: uuid.NewV7(), OccurredAt: governanceAt})
 
 	for _, account := range []int64{owner, buyerAccount} {

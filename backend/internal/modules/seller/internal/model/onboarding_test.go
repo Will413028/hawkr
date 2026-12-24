@@ -140,7 +140,7 @@ func TestOnboardingTaskStatesAndActions(t *testing.T) {
 	}
 }
 
-func TestOnboardingActionsAreNoneWhenTheStoreCannotWrite(t *testing.T) {
+func TestOnboardingActionsOfAStoreThatCannotWriteKeepOnlyPayoutSetup(t *testing.T) {
 	t.Parallel()
 	suspended := Store{Status: Active, Sanctions: SanctionedBy(EffectiveMeasure{}), Conditions: conds(false, false, false)}
 	pending := Store{Status: Closing, Sanctions: NoSanctions(), Conditions: Conditions{Derived: true, Active: true, NotClosing: false, StoreName: false}}
@@ -164,8 +164,12 @@ func TestOnboardingActionsAreNoneWhenTheStoreCannotWrite(t *testing.T) {
 		}
 		o := OnboardingTasksOf(uitext.ZhTW, OnboardingInput{Store: tc.store, KYC: tc.kyc, Payment: tc.pay})
 		for _, task := range o.Tasks {
-			if task.Action != OnboardingActionNone {
-				t.Errorf("%s：%s 的下一步是 %s，要 NONE", tc.name, task.ID, task.Action)
+			want := OnboardingActionNone
+			if task.ID == OnboardingPaymentAccount && tc.pay.Status == "ACTION_REQUIRED" {
+				want = OnboardingActionStartPaymentOnboarding
+			}
+			if task.Action != want {
+				t.Errorf("%s：%s 的下一步是 %s，要 %s", tc.name, task.ID, task.Action, want)
 			}
 			if task.State == "" || task.Status.Text == "" {
 				t.Errorf("%s：%s 的狀態或句子被清掉：%+v", tc.name, task.ID, task)

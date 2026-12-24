@@ -26,7 +26,7 @@ func TestDeclarationsMatchTheServiceDescriptor(t *testing.T) {
 	if err := checkDeclarations(declarations, svc); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewInterceptor(nil, nil, &limiterFake{}); err != nil {
+	if _, err := NewInterceptor(nil, &limiterFake{}); err != nil {
 		t.Fatal(err)
 	}
 	if len(declarations) != svc.Methods().Len() {
@@ -72,10 +72,6 @@ type actingFake struct {
 	err   error
 }
 
-func (a *actingFake) LatestStore(context.Context, int64) (model.Store, error) {
-	return a.store, a.err
-}
-
 func (a *actingFake) ActingStore(_ context.Context, accountID int64, c model.Capability) (model.Store, error) {
 	a.calls = append(a.calls, c)
 	s := a.store
@@ -109,7 +105,7 @@ func TestInterceptorEnforcesEachDeclaration(t *testing.T) {
 		t.Run(procedure, func(t *testing.T) {
 			acting := &actingFake{store: model.Store{StoreID: 11}}
 			limiter := &limiterFake{}
-			i, err := NewInterceptor(acting, nil, limiter)
+			i, err := NewInterceptor(acting, limiter)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -172,7 +168,7 @@ func TestOnlyIdentityMatchingAndTheExternalLookupHaveAnAccountLimit(t *testing.T
 }
 
 func TestLimitedDeclarationsNeedALimiterAndPositiveQuotas(t *testing.T) {
-	if _, err := NewInterceptor(&actingFake{}, nil, nil); err == nil || !strings.Contains(err.Error(), "需要 limiter") {
+	if _, err := NewInterceptor(&actingFake{}, nil); err == nil || !strings.Contains(err.Error(), "需要 limiter") {
 		t.Fatalf("err=%v", err)
 	}
 	svc := serviceDescriptor()
@@ -191,7 +187,7 @@ func TestLimitedDeclarationsNeedALimiterAndPositiveQuotas(t *testing.T) {
 func TestInterceptorCountsPerAccountAfterTheCapabilityCheck(t *testing.T) {
 	procedure := sellerv1alpha1connect.SellerAppServiceSubmitKYCProcedure
 	acting, limiter := &actingFake{}, &limiterFake{}
-	i, err := NewInterceptor(acting, nil, limiter)
+	i, err := NewInterceptor(acting, limiter)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +222,7 @@ func TestInterceptorCountsPerAccountAfterTheCapabilityCheck(t *testing.T) {
 
 	denied := errors.New("suspended")
 	blocked, counted := &actingFake{err: denied}, &limiterFake{}
-	j, err := NewInterceptor(blocked, nil, counted)
+	j, err := NewInterceptor(blocked, counted)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +248,7 @@ func TestAppealMethodsAreExemptFromTheSellerRoleAndTheStore(t *testing.T) {
 			continue
 		}
 		acting := &actingFake{err: errors.New("沒有店家的帳號不該被查")}
-		i, err := NewInterceptor(acting, nil, &limiterFake{})
+		i, err := NewInterceptor(acting, &limiterFake{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -269,7 +265,7 @@ func TestAppealMethodsAreExemptFromTheSellerRoleAndTheStore(t *testing.T) {
 
 func TestInterceptorRejectsWithoutCallingTheHandler(t *testing.T) {
 	boom := errors.New("denied")
-	i, err := NewInterceptor(&actingFake{err: boom}, nil, &limiterFake{})
+	i, err := NewInterceptor(&actingFake{err: boom}, &limiterFake{})
 	if err != nil {
 		t.Fatal(err)
 	}

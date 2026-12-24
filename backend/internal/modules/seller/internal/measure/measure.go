@@ -54,6 +54,11 @@ type Deps struct {
 	Calendar     Calendar
 	ContentMatch ContentMatch
 	Audit        *adminaudit.Log
+	Payment      StoreClosures
+}
+
+type StoreClosures interface {
+	LockStoreClosures(context.Context, []int64) error
 }
 
 type Service struct {

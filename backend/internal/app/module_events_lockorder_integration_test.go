@@ -64,7 +64,11 @@ func (lifecycleDeletionOrders) HasUnsettledOrders(context.Context, int64, int64)
 	return false, nil
 }
 
-func (lifecycleDeletionOrders) CancelTerminatedStoreOrders(context.Context, int64, func(context.Context) (bool, error)) error {
+func (lifecycleDeletionOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (lifecycleDeletionOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
 	return nil
 }
 
@@ -130,7 +134,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
 	moderationModule := newModeration(d, bus, socialModule, reviewModule, imModule, sellers, buyers, suspension, logger)
 	deletion := offboarding.New(offboarding.Deps{
-		DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: lifecycleDeletionOrders{}, Cancel: lifecycleDeletionOrders{}, Now: clock, NewID: uuid.NewV7, Logger: logger,
+		DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: lifecycleDeletionOrders{}, Ordering: lifecycleDeletionOrders{}, Events: bus, Jobs: queue, Now: clock, NewID: uuid.NewV7, Logger: logger,
 	})
 	imageAIModule := newImageAI(d, imageai.Config{}, sellers, llm.DisabledImage().Generator(), nil, logger)
 	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
@@ -146,7 +150,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
 			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, logger), Notification: notificationModule, Media: med, Ordering: orderingModule,
 		},
-		Buyer: buyers, Seller: sellers, Catalog: catalogModule, ContentMatch: contentMatch,
+		Buyer: buyers, Seller: sellers, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}); err != nil {
 		t.Fatal(err)
 	}

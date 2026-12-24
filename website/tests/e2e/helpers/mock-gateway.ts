@@ -150,6 +150,7 @@ export const ALL_SELLER_CAPABILITIES = [
 	"CHAT_READ",
 	"NOTIFICATION",
 	"ACCOUNT_CLOSE",
+	"PAYOUT_SETUP",
 ] as const;
 export type MockSellerCapability = (typeof ALL_SELLER_CAPABILITIES)[number];
 
@@ -162,6 +163,7 @@ export const SUSPENDED_SELLER_CAPABILITIES: readonly MockSellerCapability[] = [
 	"NOTIFICATION",
 	"CONTENT_CONTRACT",
 	"ACCOUNT_CLOSE",
+	"PAYOUT_SETUP",
 ];
 
 export const CLOSING_SELLER_CAPABILITIES: readonly MockSellerCapability[] = [
@@ -172,6 +174,7 @@ export const CLOSING_SELLER_CAPABILITIES: readonly MockSellerCapability[] = [
 	"CHAT_SEND",
 	"CHAT_READ",
 	"NOTIFICATION",
+	"PAYOUT_SETUP",
 ];
 
 export type MockSellerRequirement =

@@ -160,6 +160,18 @@ public protocol Hawkr_Seller_V1alpha1_SellerAppServiceClientInterface: Sendable 
     @available(iOS 13, *)
     func `lookupBusinessRegistration`(request: Hawkr_Seller_V1alpha1_LookupBusinessRegistrationRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_LookupBusinessRegistrationResponse>
 
+    @available(iOS 13, *)
+    func `getMyClosedStorePayouts`(request: Hawkr_Seller_V1alpha1_GetMyClosedStorePayoutsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetMyClosedStorePayoutsResponse>
+
+    @available(iOS 13, *)
+    func `createClosedStorePaymentOnboardingSession`(request: Hawkr_Seller_V1alpha1_CreateClosedStorePaymentOnboardingSessionRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_CreateClosedStorePaymentOnboardingSessionResponse>
+
+    @available(iOS 13, *)
+    func `refreshClosedStorePaymentAccount`(request: Hawkr_Seller_V1alpha1_RefreshClosedStorePaymentAccountRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_RefreshClosedStorePaymentAccountResponse>
+
+    @available(iOS 13, *)
+    func `getClosedStoreOrderEarnings`(request: Hawkr_Seller_V1alpha1_GetClosedStoreOrderEarningsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetClosedStoreOrderEarningsResponse>
+
     /// ListMyMeasures 列出呼叫者帳號所有店家上的措施（警告與停權），新到舊。以帳號為範圍，不要求賣家角色。state 篩選措施此刻的
     /// 狀態（例如 ACTIVE 是生效中的停權，給停權公告用）；UNSPECIFIED 不篩。
     @available(iOS 13, *)
@@ -371,6 +383,26 @@ public final class Hawkr_Seller_V1alpha1_SellerAppServiceClient: Hawkr_Seller_V1
     }
 
     @available(iOS 13, *)
+    public func `getMyClosedStorePayouts`(request: Hawkr_Seller_V1alpha1_GetMyClosedStorePayoutsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetMyClosedStorePayoutsResponse> {
+        return await self.client.unary(path: "/hawkr.seller.v1alpha1.SellerAppService/GetMyClosedStorePayouts", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `createClosedStorePaymentOnboardingSession`(request: Hawkr_Seller_V1alpha1_CreateClosedStorePaymentOnboardingSessionRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Seller_V1alpha1_CreateClosedStorePaymentOnboardingSessionResponse> {
+        return await self.client.unary(path: "/hawkr.seller.v1alpha1.SellerAppService/CreateClosedStorePaymentOnboardingSession", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `refreshClosedStorePaymentAccount`(request: Hawkr_Seller_V1alpha1_RefreshClosedStorePaymentAccountRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Seller_V1alpha1_RefreshClosedStorePaymentAccountResponse> {
+        return await self.client.unary(path: "/hawkr.seller.v1alpha1.SellerAppService/RefreshClosedStorePaymentAccount", idempotencyLevel: .idempotent, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `getClosedStoreOrderEarnings`(request: Hawkr_Seller_V1alpha1_GetClosedStoreOrderEarningsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetClosedStoreOrderEarningsResponse> {
+        return await self.client.unary(path: "/hawkr.seller.v1alpha1.SellerAppService/GetClosedStoreOrderEarnings", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `listMyMeasures`(request: Hawkr_Seller_V1alpha1_ListMyMeasuresRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Seller_V1alpha1_ListMyMeasuresResponse> {
         return await self.client.unary(path: "/hawkr.seller.v1alpha1.SellerAppService/ListMyMeasures", idempotencyLevel: .noSideEffects, request: request, headers: headers)
     }
@@ -451,6 +483,10 @@ public final class Hawkr_Seller_V1alpha1_SellerAppServiceClient: Hawkr_Seller_V1
             public static let getMyOrderEarnings = Connect.MethodSpec(name: "GetMyOrderEarnings", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
             public static let createPaymentOnboardingSession = Connect.MethodSpec(name: "CreatePaymentOnboardingSession", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
             public static let lookupBusinessRegistration = Connect.MethodSpec(name: "LookupBusinessRegistration", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
+            public static let getMyClosedStorePayouts = Connect.MethodSpec(name: "GetMyClosedStorePayouts", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
+            public static let createClosedStorePaymentOnboardingSession = Connect.MethodSpec(name: "CreateClosedStorePaymentOnboardingSession", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
+            public static let refreshClosedStorePaymentAccount = Connect.MethodSpec(name: "RefreshClosedStorePaymentAccount", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
+            public static let getClosedStoreOrderEarnings = Connect.MethodSpec(name: "GetClosedStoreOrderEarnings", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
             public static let listMyMeasures = Connect.MethodSpec(name: "ListMyMeasures", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
             public static let getMyMeasure = Connect.MethodSpec(name: "GetMyMeasure", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
             public static let submitAppeal = Connect.MethodSpec(name: "SubmitAppeal", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)

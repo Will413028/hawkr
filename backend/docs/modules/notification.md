@@ -15,7 +15,7 @@
 - 註冊表自檢（`internal/registry` 測試）強制：每個型別有冪等鍵來源、分類在偏好分類清單、呈現分類在 D6 清單、聚合鍵只在宣告可聚合的型別、參數不含第三方名稱欄位。每個型別有 zh-TW、en 固定輸出的比對測試。
 - 偏好分類（D4、D18、D29）：交易必要（`ORDER`、`SHIPMENT`、`AFTERSALES`、`PAYOUT`、`ACCOUNT`，店家另有 `SHIPMENT_ANOMALY`）收件匣與 email 不可關；互動（`CHAT`、`REVIEW`、`COMMENT`、`LIKE`、`FOLLOW`、`FOLLOWED_STORE_POST`、`PROCUREMENT`）可關；行銷（`COUPON`、`RESTOCK`）預設開、可關；`ANNOUNCEMENT` 收件匣不可關、推播可關、不寄 email。規則在 `model.Delivers`、`model.Disableable`，與 proto 同步。
 - 呈現分類是 10 個 enum（D6），不是每型別一個值；推播與串流訊號另帶狀態重讀提示（`ORDER`、`AFTER_SALE`、`SELLER_STATUS`，可為空）。
-- 店家關閉相關型別（分類 `ACCOUNT`）：`store_closed`（`seller.StoreClosed`）、`store_resumed`（`seller.StoreResumed`、`seller.StoreReopened`），收件匣、推播、email，冪等鍵是事件 ID。`store_closed` 的收件帳號由事件帶入，所以已關閉的店也收得到，帳號已刪除時不寫任何列，深連結是 `/seller/payouts`；`store_resumed` 處理時店家仍在停權就不寄（解除停權由 `store_unsuspended` 告知）；`store_deletion_requested`（帶帳號刪除原因的 `seller.StoreClosing`，店家已在關閉中時也發，一次申請一則）只寄 email。
+- 店家關閉相關型別（分類 `ACCOUNT`）：`store_closed`（`seller.StoreClosed`）、`store_resumed`（`seller.StoreResumed`、`seller.StoreReopened`），收件匣、推播、email，冪等鍵是事件 ID。`store_closed` 的收件帳號由事件帶入，所以已關閉的店也收得到，帳號已刪除時不寫任何列，深連結是 `/seller/payouts`；`store_resumed` 處理時店家仍在停權就不寄（解除停權由 `store_unsuspended` 告知）；`store_deletion_requested`（`offboarding.StoreDeletionPending`，店家已在關閉中時也發，一次申請一則）只寄 email。
 - 深連結是 website 相對路徑加語系前綴（D20），沒有路由的目的地不產生連結。格式與路徑表（路由核對日 2026-11-24）：
 
   - `deep_link` 是 website 相對路徑：以 `/` 開頭、沒有 host、沒有 scheme；可帶 query。推播 data 的 `deep_link` 鍵是同一個值。
@@ -72,7 +72,7 @@
 
 規則：
 
-- `order_store_closed_buyer` 依 `OrderCancelled.RefundAmount` 選文案：大於 0 才寫會全額退款。未付款的文案涵蓋同一次結帳一起取消的所有訂單，所以其他店家的訂單（原因 `CHECKOUT_GROUP_CANCELLED`）不另發。
+- `order_store_closed_buyer` 只用於已付款訂單的終止取消（文案寫會全額退款）。終止不另外取消待付款訂單，那些由停權取消或付款逾時的通知涵蓋。
 - 一次結帳包含多家店時，買家只收一則成立通知（`CheckoutPaid` 定義見 ordering 規格 §7）；賣家每張訂單各一筆意圖，未讀的新訂單列以聚合鍵合併，合併後的文案不含數量，只顯示最新一張訂單。
 - 不通知：賣家逾時取消（賣家從沒接到這張單）、賣家停權造成的取消（停權本身由 seller 發處分通知）、賣家自己操作的出貨與取消（不通知賣家；平台人員代行取消另發 `order_cancelled_by_delegate_seller` 給店主、代行退款另發 `order_refunded_by_delegate_seller`）、買家自己操作的取消（不通知買家）、買家取消待付款的訂單（不通知賣家）、確認收貨（不通知賣家）、訂單完成。
 - 賣家取消通知依 `OrderCancelled.RefundAmount` 選文案：大於 0 才寫會全額退款，0（應付 0 元、沒有退款）不提退款。代行取消給店主的通知依同一規則選文案，大於 0 時帶金額。

@@ -39,6 +39,11 @@ type PaymentAccount struct {
 	PurgeDeferredAt        *time.Time
 }
 
+type PaymentClosedStore struct {
+	StoreID  int64
+	ClosedAt time.Time
+}
+
 type PaymentDispute struct {
 	ID                 uuid.UUID
 	Provider           string

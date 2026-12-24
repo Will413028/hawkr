@@ -64,7 +64,11 @@ func (noOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, error) 
 	return false, nil
 }
 
-func (noOrders) CancelTerminatedStoreOrders(context.Context, int64, func(context.Context) (bool, error)) error {
+func (noOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (noOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
 	return nil
 }
 
@@ -98,7 +102,7 @@ func setup(t *testing.T) *fixture {
 	sl := seller.New(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log})})
 	f := &fixture{
 		db: d, identity: id, buyer: b, seller: sl,
-		deletion: offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: noOrders{}, Cancel: noOrders{}, Now: time.Now}),
+		deletion: offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: noOrders{}, Ordering: noOrders{}, Events: bus, Jobs: q, Now: time.Now}),
 		module:   New(Deps{DB: d, Events: bus, Identity: id, Seller: sl, Logger: log}),
 	}
 	events.Subscribe(bus, func(ctx context.Context, e Suspended) error {

@@ -4,10 +4,10 @@
 
 ## 1. 範圍與公開介面
 
-- 根套件公開 `Module`（申請、完成等待中的申請、對帳與推進關閉）、型別別名 `RequestInput`、`Requester`、`State`，以及唯讀的 `Reader`。`Reader.AccountsWithOpenRequest(ctx, accountIDs)` 只需要 `*db.DB`，回傳其中有 `PENDING_ORDERS` 申請的帳號（依 ID 排序），給不備齊整個模組的組裝使用（本機種子的前提檢查）。
-- 根套件宣告 `Orders` port `HasUnsettledOrders(buyerID, storeID)`（沒有的一方傳 0），由 `ordering.Reader` 實作；`Canceller` port `CancelTerminatedStoreOrders(storeID, stillWanted)`，由 `ordering.Module` 實作。
+- 根套件公開 `Module`（申請、完成等待中的申請、推進關閉與它們的事件訂閱）、型別別名 `RequestInput`、`Requester`、`State`，以及唯讀的 `Reader`。`Reader.AccountsWithOpenRequest(ctx, accountIDs)` 只需要 `*db.DB`，回傳其中有 `PENDING_ORDERS` 申請的帳號（依 ID 排序），給不備齊整個模組的組裝使用（本機種子的前提檢查）。
+- 根套件的 `Orders`（`HasUnsettledOrders(buyerID, storeID)`，沒有的一方傳 0，由 `ordering.Reader` 實作）與 `Ordering`（`ListPaidStoreOrderIDs`、`CancelTerminatedStoreOrder`，由 `ordering.Module` 實作）是對 ordering 的直接依賴。取消的 transaction 由 offboarding 持有。
 - **了結條件**（買家刪帳號與店家關閉共用，只在 ordering 判斷）：沒有待付款、已付款、已出貨的訂單，也沒有未結案的退貨（`REQUESTED`、`APPROVED`、`SHIPPED_BACK`）與未收到通報（`REPORTED`）。售後只能在訂單完成前申請，所以仍在售後期限內的訂單就是已出貨的訂單。每個狀態都有逾期自動推進：`PENDING_PAYMENT`（`ordering.cancel_expired_payments`）、`PAID`（`ordering.cancel_overdue_shipments`）、`SHIPPED`（`ordering.complete_due_orders`）、退貨 `REQUESTED` 與未收到（`ordering.respond_due_after_sales`）、退貨 `APPROVED`（`ordering.lapse_unshipped_returns`）、`SHIPPED_BACK`（`ordering.confirm_due_returns`）。款項（退款義務、撥款、銀行爭議）不擋關閉。
-- 依賴 identity、buyer、seller，沒有模組依賴它；依賴圖的唯一來源是 `internal/arch/modules.go`。`internal/request` 執行申請，`internal/model` 定義輸入與狀態，`internal/store` 是 sqlc 生成的查詢。
+- 依賴 identity、buyer、seller、ordering；notification 訂閱它的 `StoreDeletionPending`；依賴圖的唯一來源是 `internal/arch/modules.go`。`internal/request` 執行申請，`internal/model` 定義輸入與狀態，`internal/store` 是 sqlc 生成的查詢。
 - 無讀取模型；公開 API 回傳流程 `State`。
 
 ## 2. 資料表與約束
@@ -22,7 +22,7 @@
 - 買家是帳號唯一的買家（一個帳號一生一個買家）。未刪除的帳號沒有現任買家是不變量被破壞：回 internal、記 error log，不查訂單、不寫入、不刪帳。
 - 了結條件在受理的 transaction 內、鎖住帳號列、買家列與店家列之後由 `Orders` port 查一次，帶 `buyer_id` 與帳號目前店家的 `store_id`（申請與 `CompletePending` 都一樣）。結帳與接受報價鎖同樣的列，所以查完到寫入之間不會成立新訂單。查詢失敗回 unavailable、不寫入、不完成（fail-closed）。`TestAnOrderPlacedWhileTheAccountIsBeingDeletedIsNeverOrphaned`。
 - 沒有未結訂單：同一個 transaction 關閉買家與店家（有店家時）、刪帳號並把申請標為完成。
-- 有未結訂單：買家保留並進入 PENDING_DELETION、店家（有店家時）以帳號刪除這個原因進入關閉中（`CLOSING`），申請為 `PENDING_ORDERS`；同一個 transaction 讓帳號進入 PENDING_DELETION（`identity.BeginDeletion`），之後 identity 拒絕授予角色，所以等待期間不會開出新店。
+- 有未結訂單：買家保留並進入 PENDING_DELETION、店家（有店家時）以帳號刪除這個原因進入關閉中（`CLOSING`），申請為 `PENDING_ORDERS`；同一個 transaction 讓帳號進入 PENDING_DELETION（`identity.BeginDeletion`），之後 identity 拒絕授予角色，所以等待期間不會開出新店。有店家時同一個 transaction 發 `StoreDeletionPending`（店家原本已在關閉中也發；同一筆 pending 申請只發一次），notification 據此寄刪帳通知。
 - 同一個 pending 流程的重送沿用同一筆申請，追加 attempt，不覆寫先前的申請者與原因；管理員接續本人的 pending 申請（或反過來）也追加。
 
 ## 4. 申請者
@@ -42,8 +42,10 @@
 
 - 先確認有 `PENDING_ORDERS` 申請才發任何訂單 RPC；沒有待辦的帳號直接回 FailedPrecondition。
 - 兩側都了結才在同一個 transaction 關閉 buyer（與店家）、刪帳號並標記申請完成。仍有未結訂單則維持等待。
-- 每小時的 River reconciliation 在啟動時補跑一次，依 `account_id` 有界 keyset 掃描 `PENDING_ORDERS` 的申請並呼叫 `CompletePending`，逐筆失敗仍繼續；事件遺失或晚到由它補上，對帳查兩側。
-- 同一個 job 先推進所有關閉中（`CLOSING`）的店家（不論原因），依 `store_id` 有界 keyset 掃描，逐筆失敗仍繼續。任何一列關閉原因要求取消未出貨訂單時（終止處分的 `cancel_unshipped_orders`），先請 ordering 以系統身分取消該店待付款與已付款未出貨的訂單；每一筆取消的 transaction 內先鎖店家並重讀旗標，處分已撤銷就停止，已取消的不還原。之後每店一個 transaction：鎖帳號列、鎖店家列、重查了結條件，成立才 `CloseIfClosing`。
+- 推進以店為單位：job `offboarding.advance_closing_store`（唯一鍵 `store_id`，逾時 5 分鐘）。入列時機與觸發事件同一個 transaction：店家進入關閉中（`seller.StoreClosing`）、訂單完成或取消、售後結案、賣家代行退款；以及付款成功時店家仍在關閉中且要取消未出貨的訂單（終止當下還沒付款的訂單）。沒有訂單的店主關店在 job 執行後就關閉。
+- job 內容：任何一列關閉原因要求取消未出貨訂單時（終止處分的 `cancel_unshipped_orders`），依訂單 id 游標逐筆取消該店已付款未出貨的訂單（排入全額退款），每筆一個 transaction：先鎖店家並重讀旗標，處分已撤銷就立即停止，已取消的不還原；單筆失敗收集錯誤、繼續下一筆，最後一起回報讓 job 重試。待付款訂單不在這裡取消。之後一個 transaction：鎖帳號列、鎖店家列、重查了結條件，成立才 `CloseIfClosing`，有等待中的刪帳申請就同時入列完成。
+- 刪帳完成是另一個 job `offboarding.complete_pending`（逾時 10 分鐘），依 `account_id` 有界 keyset 掃描 `PENDING_ORDERS` 的申請呼叫 `CompletePending`，逐筆失敗仍繼續，與店家的 job 互不影響。
+- 每小時的掃描（啟動時補跑一次）只補漏：為每一間 `CLOSING` 的店入列推進 job、入列完成 job，不在掃描裡取消訂單或關店。
 - 店家因帳號刪除進入關閉中時，店家一側可能比買家一側先了結而先關閉；帳號的申請仍等到兩側都了結。
 - 帳號只由本模組刪除，不訂閱 identity 的 `AccountDeleted`。
 
@@ -62,4 +64,4 @@
 
 ## 9. 已知限制
 
-- 對帳每小時一次；訂單了結後由下一次對帳完成刪除與關閉，沒有即時觸發。
+- 推進 job 的去重包含執行中的狀態：某店的 job 執行當中又有訂單結束時不會再排一個，由下一次掃描補上。已在關閉中的店家新增終止原因沒有自己的事件，由訂單事件或掃描推進。

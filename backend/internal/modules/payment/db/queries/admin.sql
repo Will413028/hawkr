@@ -60,6 +60,10 @@ WHERE o.settle_blocked_reason IS NOT NULL
       OR (o.settle_blocked_reason = 'FACTS_PENDING' AND o.settle_blocked_at < sqlc.arg(waiting_before)::timestamptz)
       OR (o.settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED') AND s.streak_start < sqlc.arg(waiting_before)::timestamptz)
   )
+  AND (
+      o.settle_blocked_reason <> 'ACCOUNT_INACTIVE'
+      OR EXISTS (SELECT 1 FROM payment.closed_stores c WHERE c.store_id = o.store_id)
+  )
   AND (sqlc.arg(reason)::text = '' OR o.settle_blocked_reason = sqlc.arg(reason)::text)
   AND (sqlc.arg(order_no)::text = '' OR o.order_no = sqlc.arg(order_no)::text)
   AND (o.settle_blocked_at, o.id) > (sqlc.arg(after_blocked_at)::timestamptz, sqlc.arg(after_id)::uuid)

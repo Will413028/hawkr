@@ -635,10 +635,6 @@
       "message": "訂單已取消",
       "description": "收件匣、推播與 email 的標題：買家的訂單因賣家停止營業被系統取消（order_store_closed_buyer 型別）。"
     },
-    "order_store_closed_buyer.unpaid": {
-      "message": "你尚未付款的訂單，因其中一間賣家停止營業而取消。請到訂單頁查看。",
-      "description": "內文：同一次結帳還沒付款的訂單一起取消；沒有退款。"
-    },
     "order_store_suspended_buyer.body": {
       "message": "你尚未付款的訂單，因其中一間賣家的店家被平台停權而取消。請到訂單頁查看。",
       "description": "內文：不列訂單數，因為各結帳群組分別取消，單一通知無法得知整次停權的總數。"

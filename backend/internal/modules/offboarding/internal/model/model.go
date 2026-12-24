@@ -1,5 +1,9 @@
 package model
 
+import "uuid"
+
+import "time"
+
 type Requester string
 
 const (
@@ -19,4 +23,11 @@ type RequestInput struct {
 	Requester       Requester
 	OperatorAdminID *int64
 	Reason          string
+}
+
+type StoreDeletionPending struct {
+	EventID    uuid.UUID
+	OccurredAt time.Time
+	AccountID  int64
+	StoreID    int64
 }

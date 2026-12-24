@@ -1,0 +1,139 @@
+{
+  "mutants": [
+    {
+      "id": "register-ignores-closed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/charge/external_payout.go",
+      "old": "return apperr.FailedPrecondition(\"店家還沒關閉，不能登記已用其他方式撥付\")",
+      "new": "_ = err",
+      "test": "internal/modules/payment ^TestAPayoutRecordedAsPaidOtherwiseIsNeverTransferredNorReversed$",
+      "why": "登記已用其他方式撥付不看店家是否已關閉"
+    },
+    {
+      "id": "reopen-keeps-closed-row",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/account/store_state.go",
+      "old": "return q.DeleteClosedStore(ctx, storeID)",
+      "new": "_ = q\n\treturn nil",
+      "test": "internal/modules/payment ^TestAReopenedStoreCannotHaveAPayoutRecorded$",
+      "why": "重開後仍可登記"
+    },
+    {
+      "id": "recovery-counted-as-owed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/account/outstanding.go",
+      "old": "return row.Owed, nil",
+      "new": "return row.Owed || row.Receivable, nil",
+      "test": "internal/modules/payment ^TestMoneyToRecoverKeepsTheAccountButIsNotAPayoutOwedToTheSeller$",
+      "why": "要向賣家收回的金額被當成欠賣家"
+    },
+    {
+      "id": "entering-closing-enqueues-nothing",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/offboarding/internal/request/closing.go",
+      "old": "func (s *Service) enqueueAdvance(ctx context.Context, storeID int64) error {\n",
+      "new": "func (s *Service) enqueueAdvance(ctx context.Context, storeID int64) error {\n\tif storeID > 0 {\n\t\treturn nil\n\t}\n",
+      "test": "internal/modules/offboarding ^TestEnteringClosingAndEndingOrdersEnqueueTheAdvance$",
+      "why": "推進 job 沒有入列"
+    },
+    {
+      "id": "late-payment-enqueues-nothing",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/offboarding/internal/request/closing.go",
+      "old": "if err != nil || !cancel {\n\t\treturn err\n\t}\n\treturn s.enqueueAdvance",
+      "new": "if err != nil || cancel {\n\t\treturn err\n\t}\n\treturn s.enqueueAdvance",
+      "test": "internal/modules/offboarding ^TestAPaymentAfterTheTerminationEnqueuesTheAdvance$",
+      "why": "終止後才付款的訂單不入列"
+    },
+    {
+      "id": "one-failed-cancellation-stops-the-rest",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/offboarding/internal/request/closing.go",
+      "old": "errs = append(errs, fmt.Errorf(\"訂單 %s：%w\", id, err))",
+      "new": "return errors.Join(append(errs, fmt.Errorf(\"訂單 %s：%w\", id, err))...)",
+      "test": "internal/modules/offboarding ^TestAFailingCancellationDoesNotStopTheLaterOrders$",
+      "why": "第一筆失敗就停掉其餘"
+    },
+    {
+      "id": "withdrawn-flag-keeps-cancelling",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/offboarding/internal/request/closing.go",
+      "old": "case errors.Is(err, errCancellationWithdrawn):\n\t\t\t\treturn errors.Join(errs...)",
+      "new": "case errors.Is(err, errCancellationWithdrawn):",
+      "test": "internal/modules/offboarding ^TestAWithdrawnCancellationStopsAtOnce$",
+      "why": "處分撤銷後仍繼續取消"
+    },
+    {
+      "id": "sweep-advances-inline",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/offboarding/internal/request/closing.go",
+      "old": "if err := s.enqueueAdvance(ctx, st.StoreID); err != nil {",
+      "new": "if err := s.AdvanceClosingStore(ctx, st.StoreID); err != nil {",
+      "test": "internal/modules/offboarding ^TestOneStoreFailingLeavesTheOtherStoresAndDeletionsAlone$",
+      "why": "掃描裡直接推進店家，一店失敗混進整輪"
+    },
+    {
+      "id": "termination-reason-not-archived",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
+      "old": "FROM taken t\n",
+      "new": "FROM taken t\nWHERE t.kind <> 'ACCOUNT_OWNER'\n",
+      "test": "internal/modules/seller ^TestReopeningAClosedStoreNeedsEveryRecordedReasonUndone$/^owner$",
+      "why": "關店紀錄少存一列原因"
+    },
+    {
+      "id": "payout-not-owned",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/closed_payouts.go",
+      "old": "if s.AccountID != p.ID {",
+      "new": "if s.AccountID == 0 {",
+      "test": "internal/httpapi/seller ^TestClosedStorePayoutMethodsRefuseStoresThatAreNotTheCallersOwedClosedStore$",
+      "why": "不驗證店家屬於該帳號"
+    },
+    {
+      "id": "payout-not-closed",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/closed_payouts.go",
+      "old": "if s.Status != model.Closed {",
+      "new": "if s.Status == \"\" {",
+      "test": "internal/httpapi/seller ^TestClosedStorePayoutMethodsRefuseStoresThatAreNotTheCallersOwedClosedStore$",
+      "why": "營業中的店也能走帳號主體的入口"
+    },
+    {
+      "id": "payout-list-includes-settled",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/closed_payouts.go",
+      "old": "if !owed {\n\t\t\tcontinue",
+      "new": "if !owed && s.StoreID == 0 {\n\t\t\tcontinue",
+      "test": "internal/httpapi/seller ^TestClosedStorePayoutsListEveryOwedClosedStoreOfTheAccount$",
+      "why": "已了結的店仍列出"
+    },
+    {
+      "id": "payout-return-url-loses-store",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/closed_payouts.go",
+      "old": "returnURL+store, refreshURL+store",
+      "new": "returnURL, refreshURL",
+      "test": "internal/httpapi/seller ^TestAClosedStoreOnboardingReturnsToThePayoutsPageOfThatStore$",
+      "why": "回跳網址指不出是哪一間"
+    },
+    {
+      "id": "payout-setup-blocked-when-suspended",
+      "stack": "go",
+      "file": "backend/internal/modules/seller/internal/model/capability.go",
+      "old": "CapPayoutSetup:     {RequirementActive},",
+      "new": "CapPayoutSetup:     {RequirementActive, RequirementNotSuspended},",
+      "test": "internal/modules/seller/internal/model ^TestCapabilitiesOfSuspendedKeepsOnlyTheWhitelist$",
+      "why": "停權中不能開通收款"
+    },
+    {
+      "id": "return-param-hits-every-store",
+      "stack": "website",
+      "file": "website/features/seller-center/profile/certifications/PaymentAccountSection.tsx",
+      "old": "closedStoreId && searchParams?.get(\"store\") !== closedStoreId",
+      "new": "closedStoreId && searchParams?.get(\"store\") === \"\"",
+      "test": "features/seller/payouts/ClosedStorePayouts.unit.test.ts 從開通頁返回時只確認網址指定的那一間",
+      "why": "回跳參數作用在每一間店"
+    }
+  ]
+}

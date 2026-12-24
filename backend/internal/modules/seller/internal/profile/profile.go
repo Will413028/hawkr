@@ -58,16 +58,23 @@ func (s *Service) CurrentStore(ctx context.Context, accountID int64) (model.Stor
 	return stint.Load(ctx, q, row, s.d.Now().UTC())
 }
 
-func (s *Service) LatestStore(ctx context.Context, accountID int64) (model.Store, error) {
+func (s *Service) ClosedStores(ctx context.Context, accountID int64) ([]model.Store, error) {
 	if err := model.Positive(accountID); err != nil {
-		return model.Store{}, err
+		return nil, err
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	row, err := q.LatestStoreOfAccount(ctx, accountID)
+	rows, err := q.ClosedStoresOfAccount(ctx, accountID)
 	if err != nil {
-		return model.Store{}, model.Error(err)
+		return nil, model.Error(err)
 	}
-	return stint.Load(ctx, q, row, s.d.Now().UTC())
+	out := make([]model.Store, len(rows))
+	now := s.d.Now().UTC()
+	for i, row := range rows {
+		if out[i], err = stint.Load(ctx, q, row, now); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 func (s *Service) Store(ctx context.Context, storeID int64) (model.Store, error) {
