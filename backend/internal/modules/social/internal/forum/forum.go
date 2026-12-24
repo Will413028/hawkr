@@ -281,8 +281,8 @@ func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID, vers
 		}
 		if gone, err := q.AuthorIsInactive(ctx, store.AuthorIsInactiveParams{ActorKind: row.ActorKind, ActorID: row.ActorID}); err != nil {
 			return fmt.Errorf("social：讀取作者是否停用：%w", err)
-		} else if gone {
-			return entryNotFound(ctx)
+		} else if gone && !isAuthor {
+			return nil
 		}
 		if row.DeletedAt != nil {
 			return nil

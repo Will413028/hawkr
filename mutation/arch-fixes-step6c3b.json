@@ -521,6 +521,15 @@
       "new": "buyer.pub_closed_buyers() AS eb",
       "test": "internal/modules/moderation ^TestReporterSweepRequeuesErasableReportersWithDataLeft$",
       "why": "補清讀已關閉買家"
+    },
+    {
+      "id": "social-store-deletes-gone-authors-comment",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/comment/comment.go",
+      "old": "} else if gone && !isAuthor {",
+      "new": "} else if gone && !isAuthor && false {",
+      "test": "internal/modules/social ^TestDirectCloseStillHidesUncountsAndPurges$",
+      "why": "店家可以刪掉停用作者還在保留的留言"
     }
   ]
 }

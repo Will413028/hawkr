@@ -487,6 +487,18 @@ func TestReporterSweepRequeuesErasableReportersWithDataLeft(t *testing.T) {
 		if err != nil || n != want {
 			t.Fatalf("補清排了 %d 個 err=%v，預期 %d", n, err, want)
 		}
+		queued := 0
+		f.jobs.mu.Lock()
+		for _, args := range f.jobs.args {
+			if args.Kind() == "moderation.erase_reporter" {
+				queued++
+			}
+		}
+		f.jobs.args = nil
+		f.jobs.mu.Unlock()
+		if queued != want {
+			t.Fatalf("清除 job 入列 %d 個，預期 %d", queued, want)
+		}
 	}
 	sweep(0)
 	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE buyer.buyers SET erasable_at = now() WHERE buyer_id = $1", reporter); err != nil {

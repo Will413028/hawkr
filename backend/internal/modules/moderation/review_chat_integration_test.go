@@ -487,11 +487,10 @@ func TestHideWorksWhileTheAuthorIsDeactivated(t *testing.T) {
 	ctx := context.Background()
 	storeID, _ := f.exposableStore(t)
 
-	closed := int64(900000 + f.next())
-	f.exec(t, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at)
-		OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'b', now(), now(), now())`, closed, 1000000+closed)
+	closed, _ := f.newBuyer(t)
 	_, ids := f.seedChat(t, closed, storeID, 3, 0)
 	c := f.openStoreChatCase(t, ids[3], storeID)
+	f.exec(t, "UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now() WHERE buyer_id = $1", closed)
 	mustV[CaseDetail](t)(f.decide(t, c, ActionHide, policy.Spam))
 	if n := f.count(t, "SELECT count(*) FROM im.hides WHERE message_id = $1 AND restored_at IS NULL", ids[3]); n != 1 {
 		t.Fatalf("已關閉的買家寄的訊息仍要被隱藏：%d", n)

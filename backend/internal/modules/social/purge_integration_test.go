@@ -275,12 +275,12 @@ func TestDirectCloseStillHidesUncountsAndPurges(t *testing.T) {
 	b := f.newBuyer(t)
 	p := f.publishedPost(t, storeID, "貼文")
 	c := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(b), social.CommentInput{PostID: p.ID, Body: "留言"}))
-	other := f.newBuyer(t)
 	f.jobs.reset()
 	must(t, f.buyers.CloseForDeletion(ctx, b.BuyerID))
-	if _, err := f.module.CreateComment(ctx, f.asBuyer(other), social.CommentInput{PostID: p.ID, ParentID: &c.ID, Body: "回覆"}); kindOf(err) != apperr.KindNotFound {
+	if _, err := f.module.CreateComment(ctx, f.asStore(t, storeID), social.CommentInput{PostID: p.ID, ParentID: &c.ID, Body: "回覆"}); kindOf(err) != apperr.KindNotFound {
 		t.Fatalf("回覆停用作者的留言要和清除後一樣 not_found：%v", err)
 	}
+	must(t, f.module.DeleteComment(ctx, f.asStore(t, storeID), c.ID, 0))
 	purges := 0
 	for _, k := range f.jobs.kinds() {
 		if k == "social.purge_buyer_content" {
