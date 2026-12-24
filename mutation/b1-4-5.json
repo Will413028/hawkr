@@ -478,12 +478,12 @@
       "why": "公開上傳不要求 media.upload"
     },
     {
-      "id": "deleg-ts-pub-uses-wrong-token",
+      "id": "upload-completes-with-wrong-token",
       "stack": "ts-package:hawkr-api-ts",
       "file": "packages/hawkr-api-ts/src/connect/upload.ts",
       "old": "\tawait ops.complete(begin.stagedToken, opts.signal);",
       "new": "\tawait ops.complete(\"\", opts.signal);",
-      "test": "tests/upload.test.ts runs begin, PUT, complete and polls through the delegated service",
+      "test": "tests/upload.test.ts begins, PUTs with the response headers, completes and polls to READY",
       "why": "complete 不帶 staged token"
     },
     {

@@ -40,8 +40,10 @@ function publicClient(
 	states: Array<{ state: UploadState; reason?: RejectReason }>,
 ) {
 	const calls: string[] = [];
-	const seen: { begin?: { size: bigint; contentType: string; md5: string } } =
-		{};
+	const seen: {
+		begin?: { size: bigint; contentType: string; md5: string };
+		completedToken?: string;
+	} = {};
 	let polls = 0;
 	const transport = createRouterTransport((router) =>
 		router.service(MediaAppService, {
@@ -58,8 +60,9 @@ function publicClient(
 					uploadHeaders: { "Content-MD5": req.md5, "x-oss-meta": "a" },
 				});
 			},
-			completeUpload() {
+			completeUpload(req) {
 				calls.push("complete");
+				seen.completedToken = req.stagedToken;
 				return create(CompleteUploadResponseSchema, {});
 			},
 			getUpload() {
@@ -136,6 +139,7 @@ describe("uploadPublicFile", () => {
 		});
 		expect(out).toEqual({ state: "ready", stagedToken: "tok" });
 		expect(calls).toEqual(["begin", "complete", "get", "get", "get"]);
+		expect(seen.completedToken).toBe("tok");
 		expect(seen.begin).toEqual({
 			size: BigInt(4),
 			contentType: "image/png",
