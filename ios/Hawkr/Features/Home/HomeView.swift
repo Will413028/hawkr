@@ -66,7 +66,7 @@ struct HomeView: View {
 
   private func feed(_ content: HomeContent) -> some View {
     ScrollView {
-      LazyVStack(alignment: .leading, spacing: DesignTokens.Spacing.space6) {
+      VStack(alignment: .leading, spacing: DesignTokens.Spacing.space6) {
         if !model.banners.isEmpty {
           BannerCarousel(banners: model.banners)
         }
