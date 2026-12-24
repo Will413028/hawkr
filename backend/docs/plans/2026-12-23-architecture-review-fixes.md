@@ -105,9 +105,9 @@
     - **5b**：附件第 3 類「沿用舊值」中 payment、identity、media、notification、coupon 的閉包開頭重設；金流路徑（`markMovementCalled`、`markRefundCalled`、`markCalled`）各附一個提交失敗後認領不成立的 integration 測試。
     - **5c**：「沿用舊值」其餘模組；（新）arch 測試擋住閉包內對外層變數的累加與 goroutine，要認得以函式值傳遞的 `InTx`。
     - **5d**：逾時與連線池（以下兩點）。
-    - （改）`serve` 與 `worker` 的連線設 `lock_timeout` 5 秒（預設，可推翻：短於請求預設逾時 15 秒，才能回可辨識的錯誤）與 `statement_timeout` 60 秒（等於請求上限 `maxTimeout`）；`migrate`、River 的 migration、`dev-seed` 與營運子命令不套 `statement_timeout`；media 三處與 im 一處的 `SET LOCAL lock_timeout` 是刻意的短值，保留。
-    - （改）`internal/app/app.go` 的連線池下限由 worker 槽數算出，池比它小就啟動失敗；沒設 `DB_MAX_CONNS` 時就用這個下限。
-    - （新）River 自己的查詢用另一個連線池（5 條，不設兩個逾時）。必要條件：River 每天以 `REINDEX INDEX CONCURRENTLY` 重建自己的索引，它要等資料庫裡既有的交易結束；被逾時打斷會留下 `_ccnew` 殘檔，River 之後看到殘檔就一直略過重建（River v0.51.2 `internal/maintenance/reindexer.go`，讀原始碼得知，未實測）。
+    - （改）`serve` 的連線設 `lock_timeout` 5 秒（預設，可推翻：短於請求預設逾時 15 秒，才能回可辨識的錯誤）與 `statement_timeout` 60 秒（等於請求上限 `maxTimeout`）；`migrate`、River 的 migration、`dev-seed` 與營運子命令都不設；media 三處與 im 一處的 `SET LOCAL` 是刻意的短值，保留。im 寫入交易另設等鎖 3 秒，讓它早於交易自己的 5 秒上限，等鎖逾時才認得出來。
+    - （改）`worker` 的連線只設 `statement_timeout` 1 小時（等於最長的 job 時限），不設 `lock_timeout`。2026-12-24 由主 session 改（原寫與 `serve` 相同）：job 各有自己的時限（River 預設 1 分鐘，長的到 1 小時），套請求的上限會讓只試一次的採購 job 直接被丟棄、推播在送出後記不下結果而重送、排程貼文停在 `PENDING`、單句清理每次都在 60 秒回滾（`/code-review` 發現）。連線上限只擋沒有時限的語句。
+    - （改）`internal/app/app.go` 的 worker 連線池下限由 worker 槽數加 River 自用的 5 條算出，池比它小就啟動失敗；沒設 `DB_MAX_CONNS` 時就用這個下限。
     - （改）等鎖逾時（`55P03`）對外回 unavailable，不重跑交易。
   - 消費端：`rg -n "InTx\(|lock_timeout|statement_timeout|MaxConns" backend/internal backend/cmd`（`InTx(` 約 398 處，多數寫成 `DB.InTx(`；盤點以 Go 的語法樹走訪閉包，不以人工逐一讀）
   - 不能動：隔離等級（READ COMMITTED）；鎖順序仍保留作預防。

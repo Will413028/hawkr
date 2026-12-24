@@ -4,14 +4,12 @@ package im_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5/pgconn"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
 func TestWriteTxBeyondTheBoundFails(t *testing.T) {
@@ -78,9 +76,8 @@ func TestWriteTxBeyondTheBoundFails(t *testing.T) {
 		if herr := <-holder; herr != nil {
 			t.Fatal(herr)
 		}
-		var pgErr *pgconn.PgError
-		if !errors.As(err, &pgErr) || (pgErr.Code != "57014" && pgErr.Code != "25P04") {
-			t.Fatalf("%s：預期 statement_timeout（57014）或 transaction_timeout（25P04），得到 %v", c.name, err)
+		if !db.IsLockTimeout(err) {
+			t.Fatalf("%s：預期等鎖逾時（55P03），得到 %v", c.name, err)
 		}
 	}
 }

@@ -74,8 +74,9 @@ func (s *Service) inTx(ctx context.Context, fn func(ctx context.Context) error) 
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		if !nested {
 			ms := strconv.FormatInt(model.WriteTxTimeout.Milliseconds(), 10)
+			lockMS := strconv.FormatInt(model.WriteLockTimeout.Milliseconds(), 10)
 			if _, err := s.d.DB.Conn(ctx).Exec(ctx,
-				`SELECT set_config('statement_timeout', $1, true), set_config('idle_in_transaction_session_timeout', $1, true), set_config('transaction_timeout', $1, true)`, ms); err != nil {
+				`SELECT set_config('statement_timeout', $1, true), set_config('idle_in_transaction_session_timeout', $1, true), set_config('transaction_timeout', $1, true), set_config('lock_timeout', $2, true)`, ms, lockMS); err != nil {
 				return err
 			}
 		}

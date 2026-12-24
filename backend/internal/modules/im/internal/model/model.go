@@ -25,6 +25,8 @@ const (
 const (
 	WriteTxTimeout = 5 * time.Second
 
+	WriteLockTimeout = 3 * time.Second
+
 	ClockSkew = 2 * time.Second
 
 	RecoveryMargin = WriteTxTimeout + ClockSkew

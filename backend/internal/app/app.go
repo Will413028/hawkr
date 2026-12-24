@@ -255,11 +255,12 @@ func run(ctx context.Context, args []string) error {
 }
 
 const (
-	defaultMaxConns = 10
-	riverMaxConns   = 5
+	defaultMaxConns    = 10
+	riverReservedConns = 5
 
-	servingLockTimeout      = 5 * time.Second
-	servingStatementTimeout = 60 * time.Second
+	serveLockTimeout       = 5 * time.Second
+	serveStatementTimeout  = 60 * time.Second
+	workerStatementTimeout = time.Hour
 )
 
 func dbConfig(e *config.Env) db.Config {
@@ -274,23 +275,23 @@ func dbConfigWithPool(e *config.Env, maxConns int32) db.Config {
 	}
 }
 
-func withServingTimeouts(c db.Config) db.Config {
-	c.LockTimeout, c.StatementTimeout = servingLockTimeout, servingStatementTimeout
+func serveDBConfig(e *config.Env) db.Config {
+	c := dbConfig(e)
+	c.LockTimeout, c.StatementTimeout = serveLockTimeout, serveStatementTimeout
 	return c
 }
 
-func workerDBConfigs(e *config.Env, queues map[string]int) (work, coordinator db.Config, err error) {
-	slots := 0
+func workerDBConfig(e *config.Env, queues map[string]int) (db.Config, error) {
+	needed := riverReservedConns
 	for _, n := range queues {
-		slots += n
+		needed += n
 	}
-	base := dbConfigWithPool(e, int32(slots))
-	if int(base.MaxConns) < slots {
-		return db.Config{}, db.Config{}, fmt.Errorf("DB_MAX_CONNS=%d 小於 worker 的 %d 個併發槽：每個執行中的 job 都可能佔一條連線", base.MaxConns, slots)
+	c := dbConfigWithPool(e, int32(needed))
+	if int(c.MaxConns) < needed {
+		return db.Config{}, fmt.Errorf("DB_MAX_CONNS=%d 小於 worker 需要的 %d：每個併發槽一條，另留 %d 條給 River", c.MaxConns, needed, riverReservedConns)
 	}
-	coordinator = base
-	coordinator.MaxConns = riverMaxConns
-	return withServingTimeouts(base), coordinator, nil
+	c.StatementTimeout = workerStatementTimeout
+	return c, nil
 }
 
 func runServe(ctx context.Context) error {
@@ -311,7 +312,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	}
 	e := options.env
 	addr := e.StringOr("HTTP_ADDR", ":8080")
-	dbc := withServingTimeouts(dbConfig(e))
+	dbc := serveDBConfig(e)
 	mediaOrigin := e.String("MEDIA_ORIGIN")
 	webOrigin := e.String("PUBLIC_WEB_ORIGIN")
 	gatewayURL := e.String("GATEWAY_URL")
@@ -819,7 +820,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	if err != nil {
 		return nil, err
 	}
-	dbc, riverDBC, err := workerDBConfigs(e, queues)
+	dbc, err := workerDBConfig(e, queues)
 	if err != nil {
 		return nil, err
 	}
@@ -829,16 +830,14 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	}
 	log := options.logger
 	verifierCtx, stopVerifiers := context.WithCancel(context.WithoutCancel(ctx))
-	var d, riverDB *db.DB
+	var d *db.DB
 	transferred := false
 	defer func() {
 		if transferred {
 			return
 		}
-		for _, open := range []*db.DB{d, riverDB} {
-			if open != nil {
-				open.Close()
-			}
+		if d != nil {
+			d.Close()
 		}
 		stopVerifiers()
 	}()
@@ -860,10 +859,6 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		return nil, err
 	}
 	d, err = options.openDB(ctx, dbc)
-	if err != nil {
-		return nil, err
-	}
-	riverDB, err = options.openDB(ctx, riverDBC)
 	if err != nil {
 		return nil, err
 	}
@@ -951,7 +946,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	if err != nil {
 		return nil, err
 	}
-	c, err := jobs.NewWorker(riverDB, workerGraph.workers, queues, workerGraph.periodic, log)
+	c, err := jobs.NewWorker(d, workerGraph.workers, queues, workerGraph.periodic, log)
 	if err != nil {
 		return nil, err
 	}
@@ -961,7 +956,6 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		client: c,
 		cleanup: func() {
 			d.Close()
-			riverDB.Close()
 			stopVerifiers()
 		},
 	}, nil

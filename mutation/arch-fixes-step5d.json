@@ -13,28 +13,28 @@
       "id": "serve-opens-without-timeouts",
       "stack": "go",
       "file": "backend/internal/app/app.go",
-      "old": "\tdbc := withServingTimeouts(dbConfig(e))\n",
+      "old": "\tdbc := serveDBConfig(e)\n",
       "new": "\tdbc := dbConfig(e)\n",
       "test": "internal/app ^TestServeConnectionsHaveLockAndStatementTimeouts$",
       "why": "serve 不設逾時；紅在「預期 5s、1m0s」。"
     },
     {
-      "id": "worker-pool-below-slots-accepted",
+      "id": "worker-pool-below-need-accepted",
       "stack": "go",
       "file": "backend/internal/app/app.go",
-      "old": "\tif int(base.MaxConns) < slots {\n",
-      "new": "\tif int(base.MaxConns) < 0 {\n",
-      "test": "internal/app ^TestWorkerRefusesAPoolSmallerThanItsSlots$",
-      "why": "連線池小於併發槽也能啟動；紅在「預期連線池小於 12 個併發槽時啟動失敗」。"
+      "old": "\tif int(c.MaxConns) < needed {\n",
+      "new": "\tif int(c.MaxConns) < 0 {\n",
+      "test": "internal/app ^TestWorkerRefusesAPoolSmallerThanItNeeds$",
+      "why": "連線池不夠也能啟動；紅在「預期連線池小於 12 個併發槽加 River 的 5 條時啟動失敗」。"
     },
     {
-      "id": "river-pool-inherits-timeouts",
+      "id": "worker-inherits-request-timeouts",
       "stack": "go",
       "file": "backend/internal/app/app.go",
-      "old": "\treturn withServingTimeouts(base), coordinator, nil\n",
-      "new": "\treturn withServingTimeouts(base), withServingTimeouts(coordinator), nil\n",
-      "test": "internal/app ^TestWorkerJobsAndRiverUseSeparateConnectionLimits$",
-      "why": "River 的連線也套逾時；紅在「逾時會讓索引重建留下殘檔」。"
+      "old": "\tc.StatementTimeout = workerStatementTimeout\n",
+      "new": "\tc.LockTimeout, c.StatementTimeout = serveLockTimeout, serveStatementTimeout\n",
+      "test": "internal/app ^TestWorkerConnectionsLeaveTimeLimitsToTheJobs$",
+      "why": "job 套用請求的上限；紅在「預期不設、1h0m0s、17」。"
     },
     {
       "id": "lock-timeout-reported-as-internal",
@@ -44,6 +44,15 @@
       "new": "pg.Code == \"55P04\"",
       "test": "internal/httpapi/rpc ^TestToConnectMapsErrors$",
       "why": "等鎖逾時變成 internal；紅在狀態碼比對。"
+    },
+    {
+      "id": "im-write-waits-past-lock-limit",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/internal/write/write.go",
+      "old": ", set_config('lock_timeout', $2, true)`, ms, lockMS)",
+      "new": ", set_config('application_name', $2, true)`, ms, lockMS)",
+      "test": "internal/modules/im ^TestWriteTxBeyondTheBoundFails$",
+      "why": "im 寫入等鎖時先撞到交易上限；紅在「預期等鎖逾時（55P03）」。"
     }
   ]
 }

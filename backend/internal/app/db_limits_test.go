@@ -30,46 +30,27 @@ func TestServeConnectionsHaveLockAndStatementTimeouts(t *testing.T) {
 	}
 }
 
-func TestWorkerJobsAndRiverUseSeparateConnectionLimits(t *testing.T) {
-	work, coordinator, err := workerDBConfigs(config.FromMap(map[string]string{"DATABASE_URL": "postgres://x"}), map[string]int{"a": 10, "b": 2})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if work.MaxConns != 12 || work.LockTimeout != 5*time.Second || work.StatementTimeout != 60*time.Second {
-		t.Fatalf("job 的連線池 = %+v，預期 12 條、5s、1m0s", work)
-	}
-	if coordinator.MaxConns != riverMaxConns || coordinator.LockTimeout != 0 || coordinator.StatementTimeout != 0 {
-		t.Fatalf("River 的連線池 = %+v，預期 %d 條而且沒有逾時：逾時會讓索引重建留下殘檔", coordinator, riverMaxConns)
-	}
-}
-
-func TestWorkerOpensOnePoolForJobsAndOneForRiver(t *testing.T) {
-	var opened []db.Config
+func TestWorkerConnectionsLeaveTimeLimitsToTheJobs(t *testing.T) {
+	var got db.Config
 	options := stubbedOptions(devEnv(t, nil))
-	options.openDB = func(_ context.Context, c db.Config) (*db.DB, error) {
-		opened = append(opened, c)
-		if len(opened) == 2 {
-			return nil, errConfigAccepted
-		}
-		return nil, nil
-	}
+	options.openDB = func(_ context.Context, c db.Config) (*db.DB, error) { got = c; return nil, errConfigAccepted }
 
 	if _, err := buildWorkerApp(t.Context(), options); !errors.Is(err, errConfigAccepted) {
 		t.Fatal(err)
 	}
 
-	if len(opened) != 2 || opened[0].LockTimeout != servingLockTimeout || opened[1].LockTimeout != 0 {
-		t.Fatalf("開的連線池 = %+v", opened)
+	if got.LockTimeout != 0 || got.StatementTimeout != time.Hour || got.MaxConns != 17 {
+		t.Fatalf("lock = %s、statement = %s、連線 = %d，預期不設、1h0m0s、17", got.LockTimeout, got.StatementTimeout, got.MaxConns)
 	}
 }
 
-func TestWorkerRefusesAPoolSmallerThanItsSlots(t *testing.T) {
-	_, err := buildWorkerApp(t.Context(), stubbedOptions(devEnv(t, map[string]string{"DB_MAX_CONNS": "11"})))
-	if err == nil || !strings.Contains(err.Error(), "DB_MAX_CONNS=11") {
-		t.Fatalf("err = %v，預期連線池小於 12 個併發槽時啟動失敗", err)
+func TestWorkerRefusesAPoolSmallerThanItNeeds(t *testing.T) {
+	_, err := buildWorkerApp(t.Context(), stubbedOptions(devEnv(t, map[string]string{"DB_MAX_CONNS": "16"})))
+	if err == nil || !strings.Contains(err.Error(), "DB_MAX_CONNS=16") {
+		t.Fatalf("err = %v，預期連線池小於 12 個併發槽加 River 的 5 條時啟動失敗", err)
 	}
-	if _, err := buildWorkerApp(t.Context(), stubbedOptions(devEnv(t, map[string]string{"DB_MAX_CONNS": "12"}))); !errors.Is(err, errConfigAccepted) {
-		t.Fatalf("剛好等於併發槽數時要能啟動：%v", err)
+	if _, err := buildWorkerApp(t.Context(), stubbedOptions(devEnv(t, map[string]string{"DB_MAX_CONNS": "17"}))); !errors.Is(err, errConfigAccepted) {
+		t.Fatalf("剛好夠用時要能啟動：%v", err)
 	}
 }
 
