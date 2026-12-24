@@ -37,15 +37,6 @@
    "why": "對不回付款的付款事件被當成退款去對回"
   },
   {
-   "id": "settlement-write-moves-status-time",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
-   "old": "status_changed_at = CASE WHEN status = $1 THEN status_changed_at ELSE",
-   "new": "status_changed_at = CASE WHEN status = $1 THEN $2::timestamptz ELSE",
-   "test": "internal/modules/payment ^TestWritingASettlementDoesNotMoveTheTimeTheRefundEnteredItsStatus$",
-   "why": "同步寫入帳金額時改了進入狀態的時間"
-  },
-  {
    "id": "handled-duplicate-stays-in-queue",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",

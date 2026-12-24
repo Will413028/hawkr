@@ -228,9 +228,9 @@
   {
    "id": "reactivation-counts-failed-refunds",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/store/settle.sql.go",
-   "old": "WHERE r.payment_order_id = o.id AND r.status <> 'WAIVED'), 0)",
-   "new": "WHERE r.payment_order_id = o.id), 0)",
+   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
+   "old": "WHEN r.status IN ('NEEDS_ACTION', ",
+   "new": "WHEN r.status IN ('WAIVED', 'NEEDS_ACTION', ",
    "test": "internal/modules/payment ^TestAnAccountReactivatedPicksAnOrderThatAlreadyHadATransferAndOwesAnotherAfterAFailedRefund$",
    "why": "帳戶開通後挑訂單時把失敗的退款也算進保守應得：退款失敗後欠的轉帳沒有被叫醒。"
   },

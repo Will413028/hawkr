@@ -283,7 +283,7 @@ SELECT (
         JOIN payment.payment_orders o ON o.id = r.payment_order_id
         WHERE o.payment_id = p.id AND a.state IN ('REFUNDING', 'SUCCEEDED')), 0)
     - COALESCE((SELECT SUM(d.settlement_amount) FROM payment.refund_deductions d
-        WHERE d.payment_id = p.id AND d.status <> 'WAIVED'
+        WHERE d.payment_id = p.id
           AND NOT EXISTS (SELECT 1 FROM payment.refund_attempts a WHERE a.refund_id = d.id AND a.state IN ('REFUNDING', 'SUCCEEDED'))), 0)
     - COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'TRANSFER' AND m.status IN ('SUCCEEDED', 'CALLING', 'ANOMALY')), 0)
     + COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'REVERSAL' AND m.status = 'SUCCEEDED'), 0)

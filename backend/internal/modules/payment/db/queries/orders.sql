@@ -36,7 +36,7 @@ ORDER BY id;
 -- name: RefundTotals :one
 SELECT COALESCE(SUM(r.amount) FILTER (WHERE r.status <> 'WAIVED'), 0)::bigint AS withheld,
        COALESCE(SUM(r.amount) FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS accepted,
-       COALESCE(SUM(r.settlement_amount) FILTER (WHERE r.status <> 'WAIVED'), 0)::bigint AS settle_withheld,
+       COALESCE(SUM(r.settlement_amount), 0)::bigint AS settle_withheld,
        COALESCE(SUM(r.settlement_amount) FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS settle_accepted
 FROM payment.refund_deductions r
 WHERE r.payment_order_id = $1;

@@ -39,9 +39,9 @@
   {
    "id": "waived-not-withheld",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/store/orders.sql.go",
-   "old": "FILTER (WHERE r.status <> 'WAIVED'), 0)::bigint AS settle_withheld",
-   "new": "FILTER (WHERE r.status <> 'X'), 0)::bigint AS settle_withheld",
+   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
+   "old": "WHEN r.status IN ('NEEDS_ACTION', ",
+   "new": "WHEN r.status IN ('WAIVED', 'NEEDS_ACTION', ",
    "test": "internal/modules/payment ^TestAWaivedRefundThatLaterSucceedsIsDeductedAgainAndAnnounced$",
    "why": "確定不退的仍被扣住"
   },
@@ -193,7 +193,7 @@
    "id": "duplicate-moves-closed-time",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
-   "old": "THEN updated_at ELSE",
+   "old": "THEN status_changed_at ELSE",
    "new": "THEN $2::timestamptz ELSE",
    "test": "internal/modules/payment ^TestADuplicateRefundDoesNotMoveTheTimeTheRefundClosed$",
    "why": "狀態沒變也改寫結案時間"

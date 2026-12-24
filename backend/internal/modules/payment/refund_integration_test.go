@@ -947,13 +947,13 @@ func TestRefundClosureStaysOpenUntilEveryRefundOfTheOrderSucceeded(t *testing.T)
 	second := f.createRefund(t, "RC-1", "rc-second", 10, false)
 	succeed := func(id uuid.UUID, at time.Time) {
 		f.setRefundStatus(t, id, "SUCCEEDED")
-		f.exec(t, "UPDATE payment.refunds SET updated_at = $2 WHERE id = $1", id, at)
+		f.exec(t, "UPDATE payment.refunds SET status_changed_at = $2 WHERE id = $1", id, at)
 	}
 	early, late := f.now.Add(time.Hour), f.now.Add(2*time.Hour)
 	succeed(first.ID, late)
 	for _, status := range []string{"PENDING", "REFUNDING", "NEEDS_ACTION", "ANOMALY"} {
 		f.setRefundStatus(t, second.ID, status)
-		f.exec(t, "UPDATE payment.refunds SET updated_at = $2 WHERE id = $1", second.ID, late.Add(time.Hour))
+		f.exec(t, "UPDATE payment.refunds SET status_changed_at = $2 WHERE id = $1", second.ID, late.Add(time.Hour))
 		got := f.refundClosures(t, "RC-1", "RC-2")
 		c, ok := got["RC-1"]
 		if len(got) != 1 || !ok || !c.HasOpen || c.LastClosedAt == nil || !c.LastClosedAt.Equal(late) {
