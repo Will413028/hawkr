@@ -191,7 +191,7 @@ func TestErrorsCarryUserTextAndFieldPaths(t *testing.T) {
 	noTitle.Title = " "
 	_, err := f.admin.CreateBanner(ctx, connect.NewRequest(&adminpb.CreateBannerRequest{Banner: noTitle}))
 	d := wantError(t, err, connect.CodeInvalidArgument, "")
-	if d.localized != "標題 必填" || strings.Join(d.fields, ",") != "banner.title" {
+	if d.localized != "標題必填" || strings.Join(d.fields, ",") != "banner.title" {
 		t.Fatalf("標題空白：文字 %q、欄位 %v", d.localized, d.fields)
 	}
 
