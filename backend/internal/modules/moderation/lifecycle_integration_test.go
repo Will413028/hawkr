@@ -468,3 +468,31 @@ func TestMyStoreReportsListsOnlyTheStoresOwnReportsPaged(t *testing.T) {
 		t.Fatalf("沒送過檢舉的店：%+v", none)
 	}
 }
+
+func TestReporterSweepRequeuesErasableReportersWithDataLeft(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	w := f.world(t)
+	ctx := context.Background()
+	reporter, reporterAccount := f.newBuyer(t)
+	bystander, _ := f.newBuyer(t)
+	for _, id := range []int64{reporter, bystander} {
+		rid := uuid.New()
+		mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: id, Target: commentTarget(w.comment), Category: policy.Spam, Description: "說明", RequestID: &rid}))
+	}
+	mustV[offboarding.State](t)(f.deletion.Request(ctx, offboarding.RequestInput{AccountID: reporterAccount, Requester: offboarding.AccountOwner}))
+	sweep := func(want int) {
+		t.Helper()
+		n, err := f.module.SweepReporters(ctx)
+		if err != nil || n != want {
+			t.Fatalf("補清排了 %d 個 err=%v，預期 %d", n, err, want)
+		}
+	}
+	sweep(0)
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE buyer.buyers SET erasable_at = now() WHERE buyer_id = $1", reporter); err != nil {
+		t.Fatal(err)
+	}
+	sweep(1)
+	must(t, f.module.Retention().EraseReporter(ctx, reporter, reporterAccount))
+	sweep(0)
+}

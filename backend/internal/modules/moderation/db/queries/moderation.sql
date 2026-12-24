@@ -211,3 +211,14 @@ SELECT case_id, count(*)::bigint AS reports
 FROM moderation.reports
 WHERE case_id = ANY(sqlc.arg(case_ids)::uuid[])
 GROUP BY case_id;
+
+-- name: ListErasableBuyersWithReporterData :many
+SELECT eb.buyer_id FROM buyer.pub_erasable_buyers() AS eb
+WHERE eb.buyer_id > sqlc.arg(after_id)::bigint
+  AND (
+    EXISTS (SELECT 1 FROM moderation.reports r WHERE r.reporter_buyer_id = eb.buyer_id AND r.description IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM moderation.report_requests q WHERE q.reporter_buyer_id = eb.buyer_id)
+    OR EXISTS (SELECT 1 FROM moderation.reporter_daily_counts c WHERE c.reporter_buyer_id = eb.buyer_id)
+  )
+ORDER BY eb.buyer_id
+LIMIT sqlc.arg(max_rows)::int;

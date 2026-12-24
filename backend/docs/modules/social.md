@@ -91,8 +91,8 @@
 - 買家刪帳的事實在 social 有複本 `inactive_authors(buyer_id PK, since)`，只增不刪（`ON CONFLICT DO NOTHING`）。
 - `OnBuyerDeletionRequested` 與 `OnBuyerDeleted` 在買家刪帳的同一個 transaction 只呼叫 `stats.MarkAuthorInactive`：插入複本，扣掉他的讚與分享，讓該作者的全部內容（含已刪除的）集合式重新求值，不排清除 job、不刪資料。沒有開啟中訂單的買家直接從營運中關閉，只發 `BuyerDeleted`。回覆或刪除停用作者的留言回 not_found。
 - 清除只由 `BuyerErasable` 排入；`social.purge_sweep` 只讀 `buyer.pub_erasable_buyers()` 與 `seller.pub_retired_stores()`。
-- 依法保留：買家帳號被保留就整份不清；被保留店家（店家或店主帳號）底下，該買家的留言、討論區內容、讚與分享留著。店家退場的清除保留被保留買家寫的討論區內容。對外仍隱藏，解除後由 `social.purge_sweep` 清掉。瀏覽紀錄是匿名雜湊，認不出買家，照原本期限刪。
-- `MarkAuthorInactive` 先依 id 鎖內容列；求值是一次集合呼叫，`reevaluate_*` 在寫入前依同一個順序鎖整批 stats（貼文 stats → 父留言 stats → 討論區 stats，各依 id），不需要 `stats.Service.Lock`。
+- 依法保留：買家帳號被保留就整份不清；被保留店家（店家或店主帳號）底下，該買家的留言、討論區內容、讚與分享留著。店家退場的清除保留被保留買家寫的討論區內容；被保留的店整家不清（貼文與圖片一併留著）。對外仍隱藏，解除後由 `social.purge_sweep` 清掉。瀏覽紀錄是匿名雜湊，認不出買家，照原本期限刪。
+- `MarkAuthorInactive` 先依 id 鎖內容列，再以 `FOR UPDATE` 依序鎖該買家的貼文讚、分享、留言讚列，才鎖 stats（與取消讚同為先讚列後 stats，同時取消只扣一次）；求值是一次集合呼叫，`reevaluate_*` 在寫入前依同一個順序鎖整批 stats（貼文 stats → 父留言 stats → 討論區 stats，各依 id），不需要 `stats.Service.Lock`。
 - 資料庫與 API 的讀取、計數在申請提交的同一刻改好，沒有 job 的延遲。網站的快取頁由同一個 transaction 排入的快取失效處理，快取 TTL 保底。
 - `buyer.pub_inactive_buyers` 只給每日對帳的核對查詢（`MissingInactiveAuthors`）。
 - **買家的寫入與刪帳序列化**：讚、分享、留言、編輯在寫入的 transaction 內先 `buyer.LockActive`（買家列的 `FOR KEY SHARE`，持有到提交）；編輯用不加鎖的讀取確認作者，再鎖買家列，最後才鎖內容列。刪帳申請（`BeginDeletion` 的排他鎖）要等它們提交，之後才開始的寫入被擋。鎖的順序：identity → buyer → seller → social。

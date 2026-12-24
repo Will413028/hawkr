@@ -447,7 +447,10 @@ func (s *Service) PurgeStore(ctx context.Context, storeID int64) error {
 			if err != nil {
 				return err
 			}
-			storeHeld = held.Stores[storeID]
+			if storeHeld = held.Stores[storeID]; storeHeld {
+				b.n = 0
+				return nil
+			}
 			postIDs := make([]uuid.UUID, len(posts))
 			for i, p := range posts {
 				postIDs[i] = p.ID
@@ -456,9 +459,6 @@ func (s *Service) PurgeStore(ctx context.Context, storeID int64) error {
 			var commentIDs, entryIDs, likedIDs []uuid.UUID
 			for _, c := range comments {
 				next.comment = c.ID
-				if storeHeld {
-					continue
-				}
 				commentIDs = append(commentIDs, c.ID)
 				b.touch.Posts = append(b.touch.Posts, c.PostID)
 				if c.ParentID != nil {
@@ -467,7 +467,7 @@ func (s *Service) PurgeStore(ctx context.Context, storeID int64) error {
 			}
 			for _, e := range entries {
 				next.entry = e.ID
-				if storeHeld || e.ActorKind == string(model.ActorBuyer) && held.Buyers[e.ActorID] {
+				if e.ActorKind == string(model.ActorBuyer) && held.Buyers[e.ActorID] {
 					continue
 				}
 				entryIDs = append(entryIDs, e.ID)
@@ -477,9 +477,6 @@ func (s *Service) PurgeStore(ctx context.Context, storeID int64) error {
 			}
 			for _, l := range commentLikes {
 				next.commentLike = l.CommentID
-				if storeHeld {
-					continue
-				}
 				likedIDs = append(likedIDs, l.CommentID)
 				b.likedComments = append(b.likedComments, l.CommentID)
 				b.bust = append(b.bust, l.PostID)

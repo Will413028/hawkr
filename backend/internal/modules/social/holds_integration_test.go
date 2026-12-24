@@ -5,12 +5,18 @@ package social_test
 import (
 	"context"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (release func()) {
@@ -204,5 +210,78 @@ func TestInactiveEngagementMigrationUncountsExistingRows(t *testing.T) {
 	}
 	if got := f.counts(t, e); got != [3]int64{1, 1, 1} {
 		t.Fatalf("遷移後 %v", got)
+	}
+}
+
+func TestStorePurgeLeavesAHeldStoreUntouchedUntilReleased(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	storeID, accountID := f.exposableStore(t)
+	p := f.publishedPost(t, storeID, "貼文")
+	entry := mustV[social.ForumEntry](t)(f.module.CreateForumEntry(ctx, f.asStore(t, storeID), social.ForumInput{StoreID: storeID, Body: "公告"}))
+	asset := f.postAsset(t, p.ID)
+	mustV[seller.Store](t)(sellerfixture.Close(ctx, f.db, f.sellerMod, accountID))
+	f.advance(retention.Period(retention.StoreClosure) + time.Second)
+	mustV[int](t)(f.sellerMod.PurgePII(ctx))
+	release := f.holdSubject(t, preservation.Store(storeID))
+	f.jobs.reset()
+	const untouched = "SELECT count(*) FROM social.posts WHERE id = $1 AND deleted_at IS NULL AND image_asset_id IS NOT NULL"
+	const live = "SELECT count(*) FROM social.forum_entries WHERE id = $1 AND deleted_at IS NULL"
+	for range 2 {
+		must(t, f.module.PurgeStoreContent(ctx, storeID))
+		if f.scalar(t, untouched, p.ID) != 1 || f.scalar(t, live, entry.ID) != 1 || f.assetState(t, asset) != "ACTIVE" {
+			t.Fatalf("被保留店家的貼文與圖片不動：%d %d %s", f.scalar(t, untouched, p.ID), f.scalar(t, live, entry.ID), f.assetState(t, asset))
+		}
+	}
+	mustV[int](t)(f.module.SweepPurge(ctx))
+	if got := f.jobs.sweptIDs(t, "social.purge_store_content", "store_id"); !slices.Equal(got, []int64{storeID}) {
+		t.Fatalf("補清要找得到保留中的店：%v", got)
+	}
+	release()
+	must(t, f.module.PurgeStoreContent(ctx, storeID))
+	if f.scalar(t, untouched, p.ID) != 0 || f.scalar(t, live, entry.ID) != 0 || f.assetState(t, asset) != "DELETING" {
+		t.Fatal("解除後清掉貼文、圖片與討論區")
+	}
+}
+
+func TestUnlikingWhileTheBuyerIsBeingDeactivatedUncountsOnce(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name   string
+		remove func(t *testing.T, f *fixture, e engagement) error
+	}{
+		{"取消貼文讚", func(_ *testing.T, f *fixture, e engagement) error {
+			_, err := f.module.UnlikePost(context.Background(), e.leaving, e.postID)
+			return err
+		}},
+		{"取消留言讚", func(_ *testing.T, f *fixture, e engagement) error {
+			_, err := f.module.UnlikeComment(context.Background(), social.Caller{BuyerID: e.leaving}, e.commentID)
+			return err
+		}},
+		{"刪除分享", func(_ *testing.T, f *fixture, e engagement) error {
+			_, err := f.db.Conn(context.Background()).Exec(context.Background(), "DELETE FROM social.post_shares WHERE post_id = $1 AND buyer_id = $2", e.postID, e.leaving)
+			return err
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := setup(t)
+			e := f.twoBuyersEngaged(t)
+			holdErr, opErr := f.race(t, func() error { return c.remove(t, f, e) }, func(ctx context.Context, r *racer) error {
+				if err := f.module.OnBuyerDeleted(ctx, buyer.BuyerDeleted{BuyerID: e.leaving, OccurredAt: f.clock()}); err != nil {
+					return err
+				}
+				r.Start()
+				r.Settled()
+				return nil
+			})
+			if holdErr != nil || opErr != nil {
+				t.Fatalf("停用 %v，取消 %v", holdErr, opErr)
+			}
+			if got := f.counts(t, e); got != [3]int64{1, 1, 1} {
+				t.Fatalf("提交後每個計數只少一 %v", got)
+			}
+		})
 	}
 }

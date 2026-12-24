@@ -467,6 +467,60 @@
       "new": "like_count = s.like_count - d.n * 0\nFROM (SELECT l.comment_id",
       "test": "internal/modules/social ^TestInactiveEngagementMigrationUncountsExistingRows$",
       "why": "既有資料沒有扣掉"
+    },
+    {
+      "id": "social-held-store-posts-purged",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/purge/purge.go",
+      "old": "if storeHeld = held.Stores[storeID]; storeHeld {",
+      "new": "if storeHeld = held.Stores[storeID]; storeHeld && len(posts) == 0 {",
+      "test": "internal/modules/social ^TestStorePurgeLeavesAHeldStoreUntouchedUntilReleased$",
+      "why": "被保留店家的貼文與圖片仍清"
+    },
+    {
+      "id": "social-deactivation-leaves-post-likes-unlocked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/store/inactive.sql.go",
+      "old": "post_likes WHERE buyer_id = $1 ORDER BY post_id FOR UPDATE",
+      "new": "post_likes WHERE buyer_id = $1 ORDER BY post_id",
+      "test": "internal/modules/social ^TestUnlikingWhileTheBuyerIsBeingDeactivatedUncountsOnce$",
+      "why": "與取消同時進行時重複扣"
+    },
+    {
+      "id": "social-deactivation-leaves-post-shares-unlocked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/store/inactive.sql.go",
+      "old": "post_shares WHERE buyer_id = $1 ORDER BY post_id FOR UPDATE",
+      "new": "post_shares WHERE buyer_id = $1 ORDER BY post_id",
+      "test": "internal/modules/social ^TestUnlikingWhileTheBuyerIsBeingDeactivatedUncountsOnce$",
+      "why": "與取消同時進行時重複扣"
+    },
+    {
+      "id": "social-deactivation-leaves-comment-likes-unlocked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/store/inactive.sql.go",
+      "old": "comment_likes WHERE actor_kind = 'BUYER' AND actor_id = $1 ORDER BY comment_id FOR UPDATE",
+      "new": "comment_likes WHERE actor_kind = 'BUYER' AND actor_id = $1 ORDER BY comment_id",
+      "test": "internal/modules/social ^TestUnlikingWhileTheBuyerIsBeingDeactivatedUncountsOnce$",
+      "why": "與取消同時進行時重複扣"
+    },
+    {
+      "id": "moderation-reporter-sweep-enqueues-nothing",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/retention/retention.go",
+      "old": "return s.OnBuyerErasable(ctx, buyer.BuyerErasable{BuyerID: buyerID, AccountID: accountID})",
+      "new": "_ = accountID\n\t\treturn nil",
+      "test": "internal/modules/moderation ^TestReporterSweepRequeuesErasableReportersWithDataLeft$",
+      "why": "補清沒有重新入列"
+    },
+    {
+      "id": "moderation-reporter-sweep-reads-closed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/store/moderation.sql.go",
+      "old": "buyer.pub_erasable_buyers() AS eb",
+      "new": "buyer.pub_closed_buyers() AS eb",
+      "test": "internal/modules/moderation ^TestReporterSweepRequeuesErasableReportersWithDataLeft$",
+      "why": "補清讀已關閉買家"
     }
   ]
 }

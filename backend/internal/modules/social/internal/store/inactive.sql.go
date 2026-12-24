@@ -106,6 +106,30 @@ func (q *Queries) InsertInactiveAuthor(ctx context.Context, arg InsertInactiveAu
 	return result.RowsAffected(), nil
 }
 
+const lockAuthorCommentLikes = `-- name: LockAuthorCommentLikes :many
+SELECT comment_id FROM social.comment_likes WHERE actor_kind = 'BUYER' AND actor_id = $1 ORDER BY comment_id FOR UPDATE
+`
+
+func (q *Queries) LockAuthorCommentLikes(ctx context.Context, buyerID int64) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockAuthorCommentLikes, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var comment_id uuid.UUID
+		if err := rows.Scan(&comment_id); err != nil {
+			return nil, err
+		}
+		items = append(items, comment_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockAuthorComments = `-- name: LockAuthorComments :many
 SELECT id, post_id, parent_id FROM social.comments
 WHERE actor_kind = 'BUYER' AND actor_id = $1
@@ -164,6 +188,54 @@ func (q *Queries) LockAuthorForumEntries(ctx context.Context, buyerID int64) ([]
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockAuthorPostLikes = `-- name: LockAuthorPostLikes :many
+SELECT post_id FROM social.post_likes WHERE buyer_id = $1 ORDER BY post_id FOR UPDATE
+`
+
+func (q *Queries) LockAuthorPostLikes(ctx context.Context, buyerID int64) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockAuthorPostLikes, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var post_id uuid.UUID
+		if err := rows.Scan(&post_id); err != nil {
+			return nil, err
+		}
+		items = append(items, post_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockAuthorPostShares = `-- name: LockAuthorPostShares :many
+SELECT post_id FROM social.post_shares WHERE buyer_id = $1 ORDER BY post_id FOR UPDATE
+`
+
+func (q *Queries) LockAuthorPostShares(ctx context.Context, buyerID int64) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockAuthorPostShares, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var post_id uuid.UUID
+		if err := rows.Scan(&post_id); err != nil {
+			return nil, err
+		}
+		items = append(items, post_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

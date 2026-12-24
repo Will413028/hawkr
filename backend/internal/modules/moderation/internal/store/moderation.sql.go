@@ -674,6 +674,43 @@ func (q *Queries) ListClosedCases(ctx context.Context, arg ListClosedCasesParams
 	return items, nil
 }
 
+const listErasableBuyersWithReporterData = `-- name: ListErasableBuyersWithReporterData :many
+SELECT eb.buyer_id FROM buyer.pub_erasable_buyers() AS eb
+WHERE eb.buyer_id > $1::bigint
+  AND (
+    EXISTS (SELECT 1 FROM moderation.reports r WHERE r.reporter_buyer_id = eb.buyer_id AND r.description IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM moderation.report_requests q WHERE q.reporter_buyer_id = eb.buyer_id)
+    OR EXISTS (SELECT 1 FROM moderation.reporter_daily_counts c WHERE c.reporter_buyer_id = eb.buyer_id)
+  )
+ORDER BY eb.buyer_id
+LIMIT $2::int
+`
+
+type ListErasableBuyersWithReporterDataParams struct {
+	AfterID int64
+	MaxRows int32
+}
+
+func (q *Queries) ListErasableBuyersWithReporterData(ctx context.Context, arg ListErasableBuyersWithReporterDataParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listErasableBuyersWithReporterData, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOpenCases = `-- name: ListOpenCases :many
 SELECT id, target_kind, content_id, buyer_id, version, opened_at, decision, decision_category, decision_action, decided_by_admin_id, closed_at, measure_id, reversed_at, reversed_by_admin_id, reverse_reason
 FROM moderation.cases

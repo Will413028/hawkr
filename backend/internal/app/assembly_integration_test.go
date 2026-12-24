@@ -133,12 +133,12 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	if !events.HasNamed[seller.StoreRetired](options.bus, "catalog.store_retired") {
 		t.Fatal("worker app is missing the catalog store retirement subscriber")
 	}
-	if got := len(app.graph.periodic); got != 67 {
-		t.Fatalf("worker app periodic jobs = %d, want 67", got)
+	if got := len(app.graph.periodic); got != 68 {
+		t.Fatalf("worker app periodic jobs = %d, want 68", got)
 	}
 	wantKinds := []string{
 		"coupon.expiry_reminder", "procurement.run", "procurement.clear_acceptance_data", "procurement.clear_acceptance_sweep", "crm.erase_party", "crm.erase_sweep",
-		"review.purge_author", "review.hide_author", "review.hide_sweep", "im.hide_buyer", "im.hide_sweep", "moderation.erase_reporter", "seller.clear_buyer_blocks", "seller.clear_buyer_blocks_sweep",
+		"review.purge_author", "review.hide_author", "review.hide_sweep", "im.hide_buyer", "im.hide_sweep", "moderation.erase_reporter", "moderation.erase_reporter_sweep", "seller.clear_buyer_blocks", "seller.clear_buyer_blocks_sweep",
 		"contentmatch.cleanup_expired_bank_entries",
 		"catalog.restock_run", "catalog.purge_retired_store", "catalog.retired_store_sweep", "catalog.restock_orphan_sweep", "notification.departed_sweep", "cart.expire", "ordering.calendar_coverage_check", "ordering.cancel_expired_payments",
 		"ordering.cancel_overdue_shipments", "ordering.warn_handling_due", "ordering.complete_due_orders", "ordering.resubmit_transfers", "ordering.resubmit_payment_commands", "ordering.submit_transfer",

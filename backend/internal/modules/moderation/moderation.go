@@ -192,6 +192,10 @@ func (r *Retention) EraseReporter(ctx context.Context, buyerID, accountID int64)
 	return r.svc.EraseReporter(ctx, buyerID, accountID)
 }
 
+func (r *Retention) SweepReporters(ctx context.Context) (int, error) {
+	return r.svc.SweepReporters(ctx)
+}
+
 func (r *Retention) AddWorkers(workers *river.Workers) { r.svc.AddWorkers(workers) }
 
 func (r *Retention) PeriodicJobs() []*river.PeriodicJob { return r.svc.PeriodicJobs() }
@@ -244,6 +248,10 @@ func (m *Module) Retention() *Retention { return m.retention }
 
 func (m *Module) PurgeExpiredReports(ctx context.Context) error {
 	return m.retention.PurgeExpiredReports(ctx)
+}
+
+func (m *Module) SweepReporters(ctx context.Context) (int, error) {
+	return m.retention.SweepReporters(ctx)
 }
 
 func (m *Module) AddWorkers(workers *river.Workers) { m.retention.AddWorkers(workers) }

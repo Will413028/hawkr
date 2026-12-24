@@ -24,6 +24,15 @@ ORDER BY b.buyer_id;
 -- name: AuthorIsInactive :one
 SELECT EXISTS (SELECT 1 FROM social.inactive_authors WHERE buyer_id = sqlc.arg(actor_id) AND sqlc.arg(actor_kind)::text = 'BUYER');
 
+-- name: LockAuthorPostLikes :many
+SELECT post_id FROM social.post_likes WHERE buyer_id = sqlc.arg(buyer_id) ORDER BY post_id FOR UPDATE;
+
+-- name: LockAuthorPostShares :many
+SELECT post_id FROM social.post_shares WHERE buyer_id = sqlc.arg(buyer_id) ORDER BY post_id FOR UPDATE;
+
+-- name: LockAuthorCommentLikes :many
+SELECT comment_id FROM social.comment_likes WHERE actor_kind = 'BUYER' AND actor_id = sqlc.arg(buyer_id) ORDER BY comment_id FOR UPDATE;
+
 -- name: AuthorEngagement :many
 SELECT 'POST_LIKE'::text AS kind, post_id AS id, NULL::uuid AS post_id FROM social.post_likes WHERE post_likes.buyer_id = sqlc.arg(buyer_id)
 UNION ALL

@@ -132,6 +132,15 @@ func (s *Service) MarkAuthorInactive(ctx context.Context, buyerID int64, since t
 		if err != nil {
 			return fmt.Errorf("social：鎖定買家的討論區留言：%w", err)
 		}
+		if _, err := q.LockAuthorPostLikes(ctx, buyerID); err != nil {
+			return fmt.Errorf("social：鎖定買家的貼文讚：%w", err)
+		}
+		if _, err := q.LockAuthorPostShares(ctx, buyerID); err != nil {
+			return fmt.Errorf("social：鎖定買家的分享：%w", err)
+		}
+		if _, err := q.LockAuthorCommentLikes(ctx, buyerID); err != nil {
+			return fmt.Errorf("social：鎖定買家的留言讚：%w", err)
+		}
 		engaged, err := q.AuthorEngagement(ctx, buyerID)
 		if err != nil {
 			return fmt.Errorf("social：列出買家的按讚與分享：%w", err)
