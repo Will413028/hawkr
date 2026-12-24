@@ -139,7 +139,7 @@
   - 不能動：重開店的規則；刪帳號的法定期限；鎖順序。
   - 驗收：6a-1 的測試由紅轉綠；`CLOSING` 時不能下單、既有訂單仍可出貨與售後；每個了結條件各有一案擋住關閉；收款帳戶停用的店家關得掉，款項仍在後台看得到、帳戶不被清除，重新開通後款項撥出、帳戶自動清除；付款有未結束的銀行爭議時帳戶不被清除（B8 步驟 11g 與本步驟後完成的一方加上）；未了結時刪除對應被拒；登記其他方式撥付後不再撥第二次；兩個終止並存，撤銷一個仍關閉；關閉中撤銷終止 → 恢復營業；同時有刪帳號原因 → 仍關閉；關閉後撤銷終止 → 可重開。mutation：拿掉結帳的店家鎖、拿掉可接單重查、拿掉任一了結條件，各要失敗。
   - 停止條件：結帳拿不到店家的帳號；某種未完成的訂單狀態沒有逾期自動推進（關閉就需要期限）。
-- [ ] **6b. 退款義務和嘗試分開**（F17；被擋於：B8 步驟 11a 進 `dev`；ADR `docs/adr/2026-12-24-refund-obligation-separate-from-attempts.md`）
+- [x] **6b. 退款義務和嘗試分開**（F17；被擋於：B8 步驟 11a 進 `dev`；ADR `docs/adr/2026-12-24-refund-obligation-separate-from-attempts.md`）
   - 6b-1 範圍：
     - （改）`payment` 的 schema 與轉移：外部編號、結果與「結果不明」移到 `refund_attempts`；義務的狀態由嘗試與結案紀錄推導，照 ADR 的表。（新）結案紀錄與「重複退款」待辦。
     - （改）事件、補掃與同步都以嘗試的外部編號找（現在 `RefundByExternal`、`RefundIDsByExternal` 只查 `refunds`，查無就把事件標為已處理）；已了結的義務收到事件也要重讀。
@@ -261,8 +261,8 @@
 | 4 dev 模式開關 | 完成 | 單元測試、lint、vet；`/code-review` 0 個發現；CI（`f3801f43d`）的 backend monolith（含 integration）、backend characterization、mutation 通過，三個新 mutant 皆 KILLED | 無 | `f3801f43d` |
 | 5 DB 逾時、連線池、死結重試 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review`：5a 到 5c 一輪 1 個發現已修，5d 兩輪共 10 個發現（修 9、駁回 1）；CI（`a60bbf8b7`）的 backend monolith（含 integration）與 mutation 通過，62 個 mutant 皆 KILLED（5b、5c 的清單由手動觸發的 mutation run 51497490799 補跑） | 無 | `30eeb1224` 到 `a60bbf8b7` |
 | 6 spike：目標模組地圖 | 完成 | `check-module-map.py` 通過，拿掉任一列或清空去向會失敗；鎖追蹤器單元測試、lint（含 integration tag）0 issues；量測用的 CI integration run 51501371597 通過；簡報獨立審查 | 無 | `788732778` |
-| 6b 退款義務和嘗試分開 | 進行中（6b-1、6b-2 完成；6b-3 等 B8 步驟 11g-1） | 6b-1：單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 5 個發現皆已修；CI（`b1f72585e`）的 backend monolith（含 integration）與 mutation 通過，補跑的 mutation run 51536049641 皆 KILLED。6b-2：本機檢查全過；`/code-review` 4 個發現，3 個已修、1 個由 Will 決定不補；CI 的 backend monolith（含 integration，`294859573`）、admin、website（含 e2e）與 mutation（run 51556735844）通過。設計審查：10 個發現（blocking 0），9 個排進 6b-3，1 個由 Will 決定後也排進 6b-3 | 6b-2 的 iOS CI：GitHub 兩次都沒分配到機器，Will 同意不等（只改生成檔）；6b-3 全部 | `1e45fcade` 到 `930de974b` |
-| 6a 先停止接單、了結後才關 | 未開始 | | | |
+| 6b 退款義務和嘗試分開 | 完成 | 6b-1：單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 5 個發現皆已修；CI（`b1f72585e`）的 backend monolith（含 integration）與 mutation 通過，補跑的 mutation run 51536049641 皆 KILLED。6b-2：本機檢查全過；`/code-review` 4 個發現，3 個已修、1 個由 Will 決定不補；CI 的 backend monolith（含 integration，`294859573`）、admin、website（含 e2e）與 mutation（run 51556735844）通過。設計審查：10 個發現（blocking 0），9 個排進 6b-3，1 個由 Will 決定後也排進 6b-3。6b-3：本機檢查全過；`/code-review` 0 個發現；CI 的 backend monolith（含 integration）與 mutation（`bcbd43fc9`，加手動補跑的 run 51576149355）、admin、website（含 e2e，`6d66789a7`）通過 | 6b-2 的 iOS CI：GitHub 兩次都沒分配到機器，Will 同意不等（只改生成檔）；6b-3 的 iOS CI 同樣不列驗收條件 | `1e45fcade` 到 `bcbd43fc9` |
+| 6a 先停止接單、了結後才關 | 進行中（6a-1、6a-2 程式完成待驗收，6a-3 實作中） | | | |
 | 6c 限制與保留每個來源一列 | 未開始 | | | |
 | 7 依賴表等於執行期呼叫方向 | 未開始 | | | |
 | 8 付款建立不再回頭拉資料 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 0 個發現；CI（`5641a246c`）的 backend monolith（含 integration）與 mutation 通過，六個新 mutant 皆 KILLED | 無 | `be0c203dc`、`5641a246c` |
