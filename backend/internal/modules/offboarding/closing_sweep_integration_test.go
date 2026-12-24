@@ -179,7 +179,7 @@ func TestAWithdrawnCancellationStopsAtOnce(t *testing.T) {
 	f.orders.storeOpen = true
 	f.orders.paid = map[int64][]uuid.UUID{s.StoreID: paidOrders(3)}
 	calls := 0
-	err := f.terminatingService(func() bool { calls++; return calls < 3 }).AdvanceClosingStore(context.Background(), s.StoreID)
+	err := f.terminatingService(func() bool { calls++; return calls != 3 }).AdvanceClosingStore(context.Background(), s.StoreID)
 	if err != nil || len(f.orders.cancelled) != 1 {
 		t.Fatalf("err=%v cancelled=%v", err, f.orders.cancelled)
 	}

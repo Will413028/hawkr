@@ -82,6 +82,9 @@ func TestConstructorsRejectANilStatsSource(t *testing.T) {
 	if _, err := NewApp(&fakeModule{}, nil, &closingOrders{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrPaymentsRequired) {
 		t.Errorf("NewApp 收下了 nil 的收款帳戶來源：%v", err)
 	}
+	if _, err := NewApp(&fakeModule{}, &paymentModule{}, nil, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrClosingOrdersRequired) {
+		t.Errorf("NewApp 收下了 nil 的未結訂單來源：%v", err)
+	}
 	if _, err := NewApp(&fakeModule{}, &paymentModule{}, &closingOrders{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, rpc.WebOrigin{}, unusedSources(), &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrWebOriginRequired) {
 		t.Errorf("NewApp 收下了零值的網站網域：%v", err)
 	}

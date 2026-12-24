@@ -309,7 +309,7 @@ func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []i
 	if len(states) > 0 {
 		sections = append(sections, "種子店家或種子帳號（含只當買家的種子帳號）名下的店家有還在進行的生命週期狀態；它們有下游消費者（事件、停權期間、刪帳流程），種子不繞過它們去還原。\n"+strings.Join(states, "\n")+"\n"+
 			"處理：種子帳號名下的停權措施用後台 API 結束或撤銷（SellerGovernanceAdminService.EndMeasure、RevokeMeasure 或裁定申覆，"+
-			"到期的停權要等 worker 結束停權期間）；關店與等待刪除沒有還原的 API，請重建本機資料庫")
+			"到期的停權要等 worker 結束停權期間）；賣家自己的關店由賣家撤回（SellerAppService.CancelMyStoreClosing），等待刪除沒有還原的 API，請重建本機資料庫")
 	}
 	if len(mixed) > 0 {
 		sections = append(sections, "下列主管機關來函同時碰到種子店家與非種子的資料；種子只能整份刪除來函，會連帶刪掉不屬於它的資料，所以不清除。\n"+strings.Join(mixed, "\n")+"\n"+

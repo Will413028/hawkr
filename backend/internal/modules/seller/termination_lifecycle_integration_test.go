@@ -316,9 +316,9 @@ func TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore(t *testing
 		t.Fatalf("reopened=%d retired=%d closures=%d", len(reopened.all()), len(retired.all()), f.storeClosures(t, s.StoreID))
 	}
 	var closedBy string
-	var closedMeasure uuid.UUID
-	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT array_to_string(reasons, ','), termination_measure_ids[1] FROM seller.store_closures WHERE store_id=$1 AND reopened_at IS NOT NULL", s.StoreID).Scan(&closedBy, &closedMeasure))
-	if closedBy != "TERMINATION" || closedMeasure != m.ID {
+	var closedMeasure string
+	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), closureRowSQL+" AND c.reopened_at IS NOT NULL GROUP BY c.store_id, c.closed_at", s.StoreID).Scan(&closedBy, &closedMeasure))
+	if closedBy != "TERMINATION" || closedMeasure != m.ID.String() {
 		t.Fatalf("歷史：%s %s", closedBy, closedMeasure)
 	}
 	if f.isSuspended(t, s.StoreID) {

@@ -454,7 +454,9 @@ func TestDepartedSweepQueuesPurgesForRecipientsThatStillHoldData(t *testing.T) {
 	if err := f.buyer.CloseForDeletion(ctx, id); err != nil {
 		t.Fatal(err)
 	}
-	f.mustExec(t, `WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at, closed_by) VALUES ($1::bigint, $2::timestamptz, 'ACCOUNT_OWNER'))
+	f.mustExec(t, `WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at) VALUES ($1::bigint, $2::timestamptz) RETURNING store_id, closed_at),
+		reason AS (INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders)
+			SELECT store_id, closed_at, 'ACCOUNT_OWNER', '00000000-0000-0000-0000-000000000000', closed_at, FALSE FROM closure)
 		UPDATE seller.stores SET status = 'CLOSED', current_closed_at = $2, description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL, retired_at = $2 WHERE store_id = $1`, storeID, epoch)
 	f.jobs.takePurges()
 	drain(purge.RecipientArgs{AccountID: a, Audience: "BUYER"}, purge.RecipientArgs{AccountID: b, Audience: "STORE", StoreID: storeID})

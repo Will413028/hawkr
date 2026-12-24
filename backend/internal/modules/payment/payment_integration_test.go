@@ -177,6 +177,7 @@ type fixture struct {
 	owners  *owners
 	module  *Module
 	now     time.Time
+	onNow   func()
 	changes []PayoutAccountChanged
 	inTx    []bool
 	logs    bytes.Buffer
@@ -204,7 +205,12 @@ func setup(t *testing.T, steps ...testdb.Step) *fixture {
 func (f *fixture) build(t *testing.T, jc jobs.Enqueuer) {
 	t.Helper()
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
-	clock := func() time.Time { return f.now }
+	clock := func() time.Time {
+		if f.onNow != nil {
+			f.onNow()
+		}
+		return f.now
+	}
 	f.inbox = inbox.New(inbox.Deps{DB: f.db, Jobs: jc, Now: clock, Logger: log})
 	f.audit = adminaudit.New(f.db, clock)
 	f.module = New(Deps{DB: f.db, Events: f.bus, Jobs: jc, Inbox: f.inbox, Audit: f.audit, Provider: f.fake, Owners: f.owners, Now: clock, Logger: log})
@@ -1991,7 +1997,41 @@ func TestAnUnresolvedCreatePast7DaysReachesTheTerminalStateAndNothingIsEverRepla
 	}
 }
 
-func TestAPurgeThatIsWaitingForTheRowLockDoesNotBlockARowWhoseExternalIDWasStoredMeanwhile(t *testing.T) {
+func TestBlockingAPurgeDoesNotBlockARowWhoseExternalIDWasStoredAfterItWasRead(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	s, id := f.calledRow(t)
+	f.now = f.now.Add(UnresolvedDeadline).Add(time.Hour)
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE payment.accounts SET purge_pending_at = $2 WHERE store_id = $1", s, f.now); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	f.onNow = func() {
+		if calls++; calls != 2 {
+			return
+		}
+		if _, err := f.db.Pool().Exec(ctx, "UPDATE payment.accounts SET external_account_id = $2 WHERE store_id = $1", s, id); err != nil {
+			t.Error(err)
+		}
+	}
+	err := f.module.PurgeAccount(ctx, s, false)
+	f.onNow = nil
+	if err == nil {
+		t.Fatal("鎖外判成結果不明、鎖內發現已有外部 ID 的清理沒有回錯誤讓 job 重試")
+	}
+	var blocked bool
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT purge_blocked_at IS NOT NULL FROM payment.accounts WHERE store_id = $1", s).Scan(&blocked))
+	if blocked {
+		t.Fatal("剛取回外部 ID 的列被封鎖成 unresolved_creation")
+	}
+	must(t, f.module.PurgeAccount(ctx, s, false))
+	if got := f.fake.Closes(); !slices.Equal(got, []string{id}) || f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", s) != 0 {
+		t.Fatalf("重試後 closes=%v，預期關閉 %s 並刪列", got, id)
+	}
+}
+
+func TestAPurgeThatWaitedForTheRowLockClosesTheExternalAccountStoredMeanwhile(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
@@ -2025,17 +2065,9 @@ func TestAPurgeThatIsWaitingForTheRowLockDoesNotBlockARowWhoseExternalIDWasStore
 		_, err := conn.Exec(txCtx, "UPDATE payment.accounts SET external_account_id = $2 WHERE store_id = $1", s, id)
 		return err
 	}))
-	if err := <-purged; err == nil {
-		t.Fatal("鎖外判成結果不明、鎖內發現已有外部 ID 的清理沒有回錯誤讓 job 重試")
-	}
-	var blocked bool
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT purge_blocked_at IS NOT NULL FROM payment.accounts WHERE store_id = $1", s).Scan(&blocked))
-	if blocked {
-		t.Fatal("剛取回外部 ID 的列被封鎖成 unresolved_creation")
-	}
-	must(t, f.module.PurgeAccount(ctx, s, false))
+	must(t, <-purged)
 	if got := f.fake.Closes(); !slices.Equal(got, []string{id}) || f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", s) != 0 {
-		t.Fatalf("重試後 closes=%v，預期關閉 %s 並刪列", got, id)
+		t.Fatalf("closes=%v，預期同一次清理就關閉 %s 並刪列", got, id)
 	}
 }
 

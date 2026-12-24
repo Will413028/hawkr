@@ -179,6 +179,11 @@ func TestAPayoutRecordedAsPaidOtherwiseIsNeverTransferredNorReversed(t *testing.
 	if got := f.movements(t, "P-5"); len(got) != 0 {
 		t.Fatalf("登記後的退款不向金流商收回：%v", shape(got))
 	}
+	earnings, err := f.module.OrderEarnings(ctx, 7, "P-5")
+	must(t, err)
+	if earnings.Outstanding != nil || earnings.HoldReason != "" || earnings.NetAmount == nil || *earnings.NetAmount != 100 {
+		t.Fatalf("登記後的退款之後這張訂單應收已對平，不能掛著要收回的金額：%+v", earnings)
+	}
 }
 
 func TestAReopenedStoreCannotHaveAPayoutRecorded(t *testing.T) {

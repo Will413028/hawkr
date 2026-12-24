@@ -245,8 +245,8 @@ func TestPreflightDenials(t *testing.T) {
 		fn    func(int64) (seller.Store, error)
 		label string
 	}{
-		"停權":   {fixedFn(seller.Active, true), "帳號停權中，無法代行。"},
-		"等待刪除": {fixedFn(seller.Closing, false), "店家等待刪除，無法代行。"},
+		"停權":  {fixedFn(seller.Active, true), "帳號停權中，無法代行。"},
+		"關閉中": {fixedFn(seller.Closing, false), "店家關閉中，無法代行。"},
 	} {
 		f.storeFn = tc.fn
 		p = preflight(admin, testStore)

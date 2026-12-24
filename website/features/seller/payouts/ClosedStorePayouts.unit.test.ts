@@ -60,14 +60,18 @@ vi.mock("@/components/shared/Link", () => ({
 
 const NOTICE = "還有款項尚未撥出，請確認收款帳戶可以收款。";
 
-function owed(storeId: string, storeName: string) {
+function owed(
+	storeId: string,
+	storeName: string,
+	taskState = OnboardingTaskState.ACTION_REQUIRED,
+) {
 	return create(ClosedStorePayoutSchema, {
 		storeId,
 		storeName,
 		paymentAccount: { status: PaymentAccountStatus.ACTION_REQUIRED },
 		paymentTask: {
 			id: OnboardingTaskId.PAYMENT_ACCOUNT,
-			state: OnboardingTaskState.ACTION_REQUIRED,
+			state: taskState,
 			action: OnboardingAction.START_PAYMENT_ONBOARDING,
 		},
 	});
@@ -119,13 +123,14 @@ describe("ClosedStorePayoutsPage", () => {
 	});
 
 	it("從開通頁返回時只確認網址指定的那一間", async () => {
-		state.stores = [owed("11", "舊店一"), owed("12", "舊店二")];
+		state.stores = [
+			owed("11", "舊店一", OnboardingTaskState.COMPLETED),
+			owed("12", "舊店二"),
+		];
 		state.search = "payment=return&store=12";
 		show(ClosedStorePayoutsPage);
 		await waitFor(() => expect(state.refreshed).toContain("12"));
-		expect(state.refreshed.filter((storeId) => storeId === "12")).toHaveLength(
-			1,
-		);
+		expect(state.refreshed).toEqual(["12"]);
 	});
 
 	it("清單為空：不顯示款項提示，回帳號首頁", () => {

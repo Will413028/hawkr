@@ -469,7 +469,7 @@ func TestTerminationOnAnAccountWithoutACurrentStint(t *testing.T) {
 	}
 	f2 := setup(t)
 	account2, a := f2.open(t)
-	_, err = sellerfixture.Close(ctx, f.db, f2.module, account2)
+	_, err = sellerfixture.Close(ctx, f2.db, f2.module, account2)
 	must(t, err)
 	second, err := f2.module.Apply(ctx, validApply(account2))
 	must(t, err)
@@ -521,17 +521,23 @@ func TestStoreClosuresSchemaConstraints(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	_, s := f.open(t)
-	measureID := uuid.NewV7()
-	for name, sql := range map[string]string{
-		"終止合作沒有措施":          `INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids, reopened_at) VALUES ($1, now(), '{TERMINATION}', '{}', now())`,
-		"賣家關店卻有措施":          `INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids, reopened_at) VALUES ($1, now(), '{ACCOUNT_OWNER}', '{` + measureID.String() + `}', now())`,
-		"不認得的原因":            `INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids, reopened_at) VALUES ($1, now(), '{ADMIN}', '{}', now())`,
-		"恢復早於關閉":            `INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids, reopened_at) VALUES ($1, now(), '{ACCOUNT_OWNER}', '{}', now() - interval '1 hour')`,
-		"同一個 stint 兩筆目前的紀錄": `INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids) VALUES ($1, now(), '{ACCOUNT_OWNER}', '{}'), ($1, now() + interval '1 second', '{ACCOUNT_OWNER}', '{}')`,
+	measureID := uuid.NewV7().String()
+	const noSource = "00000000-0000-0000-0000-000000000000"
+	withReason := func(kind, source string) string {
+		return `WITH c AS (INSERT INTO seller.store_closures (store_id, closed_at, reopened_at) VALUES ($1, now(), now()) RETURNING store_id, closed_at)
+			INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders)
+			SELECT store_id, closed_at, '` + kind + `', '` + source + `', closed_at, FALSE FROM c`
+	}
+	for name, tc := range map[string]struct{ sql, constraint string }{
+		"終止合作沒有措施":          {withReason("TERMINATION", noSource), "store_closure_reasons_source_check"},
+		"賣家關店卻有措施":          {withReason("ACCOUNT_OWNER", measureID), "store_closure_reasons_source_check"},
+		"不認得的原因":            {withReason("ADMIN", noSource), "store_closure_reasons_kind_check"},
+		"指向不存在的措施":          {withReason("TERMINATION", measureID), "store_closure_reasons_measure_fkey"},
+		"恢復早於關閉":            {`INSERT INTO seller.store_closures (store_id, closed_at, reopened_at) VALUES ($1, now(), now() - interval '1 hour')`, "store_closures_reopened_check"},
+		"同一個 stint 兩筆目前的紀錄": {`INSERT INTO seller.store_closures (store_id, closed_at) VALUES ($1, now()), ($1, now() + interval '1 second')`, "store_closures_current"},
 	} {
-		if _, err := f.db.Pool().Exec(ctx, sql, s.StoreID); err == nil {
-			t.Errorf("DB 接受了 %s", name)
-		}
+		_, err := f.db.Pool().Exec(ctx, tc.sql, s.StoreID)
+		wantViolation(t, name, err, tc.constraint)
 	}
 }
 
@@ -564,25 +570,27 @@ func TestDatabaseGuaranteesClosedIffOneCurrentClosure(t *testing.T) {
 		"CLOSED 沒有指標":           {"UPDATE seller.stores SET status = 'CLOSED' WHERE store_id = " + id(active.StoreID)},
 		"CLOSED 的指標沒有對應的紀錄":     {"UPDATE seller.stores SET status = 'CLOSED', current_closed_at = now() WHERE store_id = " + id(active.StoreID)},
 		"ACTIVE 卻有指標":           {"UPDATE seller.stores SET current_closed_at = now() WHERE store_id = " + id(active.StoreID)},
-		"目前的紀錄但店家不是 CLOSED":     {"INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids) VALUES (" + id(active.StoreID) + ", now(), '{ACCOUNT_OWNER}', '{}')"},
-		"紀錄與指標都在，狀態卻沒有改":        {"INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids) VALUES (" + id(active.StoreID) + ", now(), '{ACCOUNT_OWNER}', '{}')", "UPDATE seller.stores SET current_closed_at = (SELECT closed_at FROM seller.store_closures WHERE store_id = " + id(active.StoreID) + ") WHERE store_id = " + id(active.StoreID)},
-		"CLOSED 的指標指向沒有目前紀錄的時間": {"INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids, reopened_at) VALUES (" + id(active.StoreID) + ", now(), '{ACCOUNT_OWNER}', '{}', now())", "UPDATE seller.stores SET status = 'CLOSED', current_closed_at = (SELECT closed_at FROM seller.store_closures WHERE store_id = " + id(active.StoreID) + ") WHERE store_id = " + id(active.StoreID)},
+		"目前的紀錄但店家不是 CLOSED":     {"INSERT INTO seller.store_closures (store_id, closed_at) VALUES (" + id(active.StoreID) + ", now())"},
+		"紀錄與指標都在，狀態卻沒有改":        {"INSERT INTO seller.store_closures (store_id, closed_at) VALUES (" + id(active.StoreID) + ", now())", "UPDATE seller.stores SET current_closed_at = (SELECT closed_at FROM seller.store_closures WHERE store_id = " + id(active.StoreID) + ") WHERE store_id = " + id(active.StoreID)},
+		"CLOSED 的指標指向沒有目前紀錄的時間": {"INSERT INTO seller.store_closures (store_id, closed_at, reopened_at) VALUES (" + id(active.StoreID) + ", now(), now())", "UPDATE seller.stores SET status = 'CLOSED', current_closed_at = (SELECT closed_at FROM seller.store_closures WHERE store_id = " + id(active.StoreID) + ") WHERE store_id = " + id(active.StoreID)},
 	} {
-		if err := commits(statements...); err == nil {
-			t.Errorf("DB 接受了 %s", name)
+		var pgErr *pgconn.PgError
+		if err := commits(statements...); !errors.As(err, &pgErr) || !strings.HasPrefix(pgErr.Code, "23") {
+			t.Errorf("%s：應該被資料庫的約束擋下，得到 %v", name, err)
 		}
 	}
 
 	closed := id(closedStore())
 	for name, statements := range map[string][]string{
-		"同一個 stint 兩筆目前的紀錄":    {"INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids) VALUES (" + closed + ", now() + interval '1 second', '{ACCOUNT_OWNER}', '{}')"},
+		"同一個 stint 兩筆目前的紀錄":    {"INSERT INTO seller.store_closures (store_id, closed_at) VALUES (" + closed + ", now() + interval '1 second')"},
 		"恢復營業卻沒有清指標":           {"UPDATE seller.store_closures SET reopened_at = closed_at + interval '1 second' WHERE store_id = " + closed},
 		"恢復營業卻沒有結束目前的紀錄":       {"UPDATE seller.stores SET status = 'ACTIVE', current_closed_at = NULL WHERE store_id = " + closed},
 		"只清指標、狀態仍是 CLOSED":     {"UPDATE seller.stores SET current_closed_at = NULL WHERE store_id = " + closed},
 		"結束紀錄又清指標，狀態仍是 CLOSED": {"UPDATE seller.store_closures SET reopened_at = closed_at + interval '1 second' WHERE store_id = " + closed, "UPDATE seller.stores SET current_closed_at = NULL WHERE store_id = " + closed},
 	} {
-		if err := commits(statements...); err == nil {
-			t.Errorf("DB 接受了 %s", name)
+		var pgErr *pgconn.PgError
+		if err := commits(statements...); !errors.As(err, &pgErr) || !strings.HasPrefix(pgErr.Code, "23") {
+			t.Errorf("%s：應該被資料庫的約束擋下，得到 %v", name, err)
 		}
 	}
 	if err := commits(
@@ -593,7 +601,7 @@ func TestDatabaseGuaranteesClosedIffOneCurrentClosure(t *testing.T) {
 	}
 	if err := commits(
 		"UPDATE seller.stores SET status = 'CLOSED', current_closed_at = now() WHERE store_id = "+closed,
-		"INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids) VALUES ("+closed+", now(), '{ACCOUNT_OWNER}', '{}')",
+		"INSERT INTO seller.store_closures (store_id, closed_at) VALUES ("+closed+", now())",
 	); err != nil {
 		t.Fatalf("先改店家、後寫紀錄（可延遲）在同一個 transaction 是合法的：%v", err)
 	}

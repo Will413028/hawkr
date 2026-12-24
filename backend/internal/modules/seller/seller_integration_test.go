@@ -862,7 +862,7 @@ func TestChecksMatchGo(t *testing.T) {
 		{"measures", "measures_termination_ground_check", stringsOf(TerminationGroundValues()), true},
 		{"measures", "measures_system_cause_check", stringsOf(MeasureCreatorSystemCauseValues()), true},
 		{"measure_revisions", "measure_revisions_system_cause_check", stringsOf(MeasureRevisionSystemCauseValues()), true},
-		{"store_closures", "store_closures_reasons_check", stringsOf(ClosedByValues()), true},
+		{"store_closure_reasons", "store_closure_reasons_kind_check", stringsOf(ClosedByValues()), true},
 		{"store_closing_reasons", "store_closing_reasons_kind_check", stringsOf(ClosedByValues()), true},
 		{"measure_requests", "measure_requests_kind_check", stringsOf(model.RequestKindValues()), true},
 		{"measure_requests", "measure_requests_state_check", stringsOf(RequestStateValues()), true},

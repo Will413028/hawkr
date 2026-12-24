@@ -4,6 +4,7 @@ package seller_test
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"slices"
 	"strconv"
@@ -11,6 +12,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 
@@ -23,6 +26,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
+const closureRowSQL = `SELECT string_agg(r.kind, ',' ORDER BY r.kind, r.source_id),
+	(array_agg(r.measure_id ORDER BY r.kind, r.source_id) FILTER (WHERE r.measure_id IS NOT NULL))[1]::text
+	FROM seller.store_closures c LEFT JOIN seller.store_closure_reasons r USING (store_id, closed_at)
+	WHERE c.store_id = $1`
+
 type closureRow struct {
 	by        *string
 	measureID *string
@@ -32,7 +40,7 @@ func (f *fixture) closureOf(t *testing.T, storeID int64) closureRow {
 	t.Helper()
 	var r closureRow
 	ctx := context.Background()
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT array_to_string(reasons, ','), termination_measure_ids[1]::text FROM seller.store_closures WHERE store_id = $1 AND reopened_at IS NULL", storeID).Scan(&r.by, &r.measureID))
+	must(t, f.db.Conn(ctx).QueryRow(ctx, closureRowSQL+" AND c.reopened_at IS NULL GROUP BY c.store_id, c.closed_at", storeID).Scan(&r.by, &r.measureID))
 	return r
 }
 
@@ -91,20 +99,28 @@ func TestClosureSchemaConstraints(t *testing.T) {
 	must(t, err)
 	measureID := uuid.NewV7().String()
 	const current = " WHERE store_id = $1 AND reopened_at IS NULL"
-	for name, sql := range map[string]string{
-		"an unknown reason":                    "UPDATE seller.store_closures SET reasons = '{SOMEONE}'" + current,
-		"the removed admin closer":             "UPDATE seller.store_closures SET reasons = '{ADMIN}'" + current,
-		"termination without a measure":        "UPDATE seller.store_closures SET reasons = '{TERMINATION}'" + current,
-		"owner with a measure":                 "UPDATE seller.store_closures SET termination_measure_ids = '{" + measureID + "}'" + current,
-		"a closure without any reason":         "UPDATE seller.store_closures SET reasons = '{}'" + current,
-		"a deletion record with a measure":     "UPDATE seller.store_closures SET reasons = '{ACCOUNT_DELETION}', termination_measure_ids = '{" + measureID + "}'" + current,
-		"a reopening before the closing":       "UPDATE seller.store_closures SET reopened_at = closed_at - interval '1 second'" + current,
-		"a second current closure":             "INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids) SELECT store_id, closed_at + interval '1 second', '{ACCOUNT_OWNER}', '{}' FROM seller.store_closures" + current,
-		"a purged store that still has a logo": "UPDATE seller.stores SET pii_purged_at = now(), store_name = NULL, logo_key = 'x', logo_asset_id = uuidv7() WHERE store_id = $1",
+	const reason = "UPDATE seller.store_closure_reasons SET "
+	for name, tc := range map[string]struct{ sql, constraint string }{
+		"an unknown reason":                    {reason + "kind = 'SOMEONE' WHERE store_id = $1", "store_closure_reasons_kind_check"},
+		"the removed admin closer":             {reason + "kind = 'ADMIN' WHERE store_id = $1", "store_closure_reasons_kind_check"},
+		"termination without a measure":        {reason + "kind = 'TERMINATION' WHERE store_id = $1", "store_closure_reasons_source_check"},
+		"owner with a measure":                 {reason + "source_id = '" + measureID + "' WHERE store_id = $1", "store_closure_reasons_source_check"},
+		"a deletion record with a measure":     {reason + "kind = 'ACCOUNT_DELETION', source_id = '" + measureID + "' WHERE store_id = $1", "store_closure_reasons_source_check"},
+		"an owner cancelling unshipped orders": {reason + "cancel_unshipped_orders = TRUE WHERE store_id = $1", "store_closure_reasons_cancel_check"},
+		"a reopening before the closing":       {"UPDATE seller.store_closures SET reopened_at = closed_at - interval '1 second'" + current, "store_closures_reopened_check"},
+		"a second current closure":             {"INSERT INTO seller.store_closures (store_id, closed_at) SELECT store_id, closed_at + interval '1 second' FROM seller.store_closures" + current, "store_closures_current"},
+		"a purged store that still has a logo": {"UPDATE seller.stores SET pii_purged_at = now(), store_name = NULL, logo_key = 'x', logo_asset_id = uuidv7() WHERE store_id = $1", "stores_"},
 	} {
-		if _, err := f.db.Conn(ctx).Exec(ctx, sql, s.StoreID); err == nil {
-			t.Fatalf("DB accepted %s: %s", name, sql)
-		}
+		_, err := f.db.Conn(ctx).Exec(ctx, tc.sql, s.StoreID)
+		wantViolation(t, name, err, tc.constraint)
+	}
+}
+
+func wantViolation(t *testing.T, name string, err error, constraint string) {
+	t.Helper()
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || !strings.HasPrefix(pgErr.ConstraintName, constraint) {
+		t.Errorf("%s：應該被 %s 擋下，得到 %v", name, constraint, err)
 	}
 }
 

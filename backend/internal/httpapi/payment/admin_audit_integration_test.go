@@ -123,7 +123,7 @@ VALUES ($1, $2, 100, 'TWD', $3, '藍色 T 恤', 'SUCCEEDED', $5, $6, $4, 'TWD', 
 			exec(`INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, currency, created_at, released_at, settlement_currency, settlement_amount, settlement_net, settle_blocked_reason, settle_blocked_at)
 VALUES ($1, $2, $3, $4, 100, 'TWD', $5, $5, 'TWD', 100, 81, 'ACCOUNT_INACTIVE', $5)`, orderID, paymentID, "PAYOUT-"+orderID.String(), store, now)
 			_, err := client.RecordExternalSettlementPayout(ctx, connect.NewRequest(&adminpb.RecordExternalSettlementPayoutRequest{
-				PaymentOrderId: orderID.String(), ExpectedAmount: &money.Money{CurrencyCode: "TWD", Nanos: 810_000_000},
+				PaymentOrderId: orderID.String(), ExpectedAmount: &money.Money{CurrencyCode: "TWD", Units: 81},
 				TransferredOn: &date.Date{Year: 2026, Month: 11, Day: 13}, Reference: "TX-2",
 			}))
 			return "payment_order", orderID.String(), err

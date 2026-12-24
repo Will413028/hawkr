@@ -260,10 +260,10 @@ func TestTwoTerminationsKeepTheStoreClosedUntilTheLastOneIsRevoked(t *testing.T)
 			if back.Status != Active || back.Closure != nil || len(reopened.all()) != 1 || f.storeClosures(t, s.StoreID) != 1 {
 				t.Fatalf("最後一筆撤銷要恢復：%+v reopened=%d", back, len(reopened.all()))
 			}
-			var closedMeasure uuid.UUID
-			must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT termination_measure_ids[1] FROM seller.store_closures WHERE store_id=$1 AND reopened_at IS NOT NULL", s.StoreID).Scan(&closedMeasure))
-			if closedMeasure != closing.ID {
-				t.Fatalf("關店歷史要記當初關店的那一筆：%s，期望 %s", closedMeasure, closing.ID)
+			var closedMeasures string
+			must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT string_agg(r.measure_id::text, ',') FROM seller.store_closure_reasons r JOIN seller.store_closures c USING (store_id, closed_at) WHERE c.store_id=$1 AND c.reopened_at IS NOT NULL", s.StoreID).Scan(&closedMeasures))
+			if closedMeasures != closing.ID.String() {
+				t.Fatalf("關店歷史要記當初關店的那一筆：%s，期望 %s", closedMeasures, closing.ID)
 			}
 			if f.isSuspended(t, s.StoreID) {
 				t.Fatal("全部撤銷之後帳號恢復")

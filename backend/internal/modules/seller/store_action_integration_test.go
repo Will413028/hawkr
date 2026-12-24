@@ -195,7 +195,7 @@ func TestKYCReviewPausesWhileTheStoreIsPendingDeletion(t *testing.T) {
 	f := setup(t)
 	accountID, s, sub := f.submitted(t)
 	f.beginDeletion(t, accountID, s.StoreID)
-	text := "店家等待刪除，這份商家認證申請不再審核。"
+	text := "店家關閉中，這份商家認證申請暫不審核。"
 	pending := []StoreActionUnavailableReason{StoreReasonStoreClosing}
 	a, r, _ := f.reasonsOf(t, sub)
 	if !slices.Equal(a, pending) || !slices.Equal(r, pending) {

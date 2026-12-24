@@ -288,8 +288,10 @@ func TestPurgeIsNotCappedAtOneBatch(t *testing.T) {
 			SELECT 1000 + g, 100000 + g, 'CLOSED', '店' || g, 'TWD', $1::timestamptz, $1::timestamptz, $1::timestamptz FROM generate_series(1, 250) g
 			UNION ALL
 			SELECT 5000 + g, 200000 + g, 'CLOSED', '新' || g, 'TWD', $2::timestamptz, $2::timestamptz, $2::timestamptz FROM generate_series(1, 3) g
-			RETURNING store_id, created_at)
-		INSERT INTO seller.store_closures (store_id, closed_at, reasons, termination_measure_ids) SELECT store_id, created_at, '{ACCOUNT_OWNER}', '{}' FROM s`,
+			RETURNING store_id, created_at),
+		c AS (INSERT INTO seller.store_closures (store_id, closed_at) SELECT store_id, created_at FROM s RETURNING store_id, closed_at)
+		INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders)
+		SELECT store_id, closed_at, 'ACCOUNT_OWNER', '00000000-0000-0000-0000-000000000000', closed_at, FALSE FROM c`,
 		closedAt, f.now.Add(-24*time.Hour))
 	must(t, err)
 	n, err := f.module.PurgePII(ctx)

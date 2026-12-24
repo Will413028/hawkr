@@ -661,7 +661,7 @@ func TestDevSeedRefusesLifecycleStateItWouldHaveToRevert(t *testing.T) {
 		}, []string{"種子帳號名下的店家 1009", "進行中的停權期間"}},
 		{"等待刪除", func(t *testing.T, d *db.DB) {
 			requestPendingDeletion(t, d, 4)
-		}, []string{"種子帳號名下的店家 1004", "店家狀態 PENDING_DELETION", "重建本機資料庫"}},
+		}, []string{"種子帳號名下的店家 1004", "店家狀態 CLOSING", "重建本機資料庫"}},
 		{"已關閉", func(t *testing.T, d *db.DB) {
 			closeSeedStore(t, d, ids[0])
 		}, []string{"種子帳號名下的店家 1009", "店家狀態 CLOSED"}},
