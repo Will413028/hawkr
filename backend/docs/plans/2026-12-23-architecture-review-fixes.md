@@ -106,7 +106,9 @@
     - **5c**：「沿用舊值」其餘模組；（新）arch 測試擋住閉包內對外層變數的累加與 goroutine，要認得以函式值傳遞的 `InTx`。
     - **5d**：逾時與連線池（以下兩點）。
     - （改）`serve` 與 `worker` 的連線設 `lock_timeout` 5 秒（預設，可推翻：短於請求預設逾時 15 秒，才能回可辨識的錯誤）與 `statement_timeout` 60 秒（等於請求上限 `maxTimeout`）；`migrate`、River 的 migration、`dev-seed` 與營運子命令不套 `statement_timeout`；media 三處與 im 一處的 `SET LOCAL lock_timeout` 是刻意的短值，保留。
-    - （改）`internal/app/app.go` 的連線池下限由 worker 槽數算出，池比它小就啟動失敗。
+    - （改）`internal/app/app.go` 的連線池下限由 worker 槽數算出，池比它小就啟動失敗；沒設 `DB_MAX_CONNS` 時就用這個下限。
+    - （新）River 自己的查詢用另一個連線池（5 條，不設兩個逾時）。必要條件：River 每天以 `REINDEX INDEX CONCURRENTLY` 重建自己的索引，它要等資料庫裡既有的交易結束；被逾時打斷會留下 `_ccnew` 殘檔，River 之後看到殘檔就一直略過重建（River v0.51.2 `internal/maintenance/reindexer.go`，讀原始碼得知，未實測）。
+    - （改）等鎖逾時（`55P03`）對外回 unavailable，不重跑交易。
   - 消費端：`rg -n "InTx\(|lock_timeout|statement_timeout|MaxConns" backend/internal backend/cmd`（`InTx(` 約 398 處，多數寫成 `DB.InTx(`；盤點以 Go 的語法樹走訪閉包，不以人工逐一讀）
   - 不能動：隔離等級（READ COMMITTED）；鎖順序仍保留作預防。
   - 驗收：integration 測試：兩個交易以相反順序鎖兩列，兩邊都成功提交（重試生效）；一個交易持鎖，另一個在 `lock_timeout` 後拿到可辨識的錯誤，時間短於請求逾時；`hawkr migrate` 跑超過 60 秒的語句不被中斷（以設定檢查代替真的等）。mutation：拿掉重試 → 第一個測試失敗；拿掉 `lock_timeout` → 第二個失敗。

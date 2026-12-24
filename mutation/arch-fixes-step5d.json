@@ -1,0 +1,49 @@
+{
+  "mutants": [
+    {
+      "id": "open-ignores-timeouts",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/db/db.go",
+      "old": "\t\tif limit > 0 {\n",
+      "new": "\t\tif limit < 0 {\n",
+      "test": "internal/platform/db ^TestWaitingForAHeldLockEndsWithALockTimeout$",
+      "why": "連線不帶 lock_timeout；紅在「預期等鎖逾時」。"
+    },
+    {
+      "id": "serve-opens-without-timeouts",
+      "stack": "go",
+      "file": "backend/internal/app/app.go",
+      "old": "\tdbc := withServingTimeouts(dbConfig(e))\n",
+      "new": "\tdbc := dbConfig(e)\n",
+      "test": "internal/app ^TestServeConnectionsHaveLockAndStatementTimeouts$",
+      "why": "serve 不設逾時；紅在「預期 5s、1m0s」。"
+    },
+    {
+      "id": "worker-pool-below-slots-accepted",
+      "stack": "go",
+      "file": "backend/internal/app/app.go",
+      "old": "\tif int(base.MaxConns) < slots {\n",
+      "new": "\tif int(base.MaxConns) < 0 {\n",
+      "test": "internal/app ^TestWorkerRefusesAPoolSmallerThanItsSlots$",
+      "why": "連線池小於併發槽也能啟動；紅在「預期連線池小於 12 個併發槽時啟動失敗」。"
+    },
+    {
+      "id": "river-pool-inherits-timeouts",
+      "stack": "go",
+      "file": "backend/internal/app/app.go",
+      "old": "\treturn withServingTimeouts(base), coordinator, nil\n",
+      "new": "\treturn withServingTimeouts(base), withServingTimeouts(coordinator), nil\n",
+      "test": "internal/app ^TestWorkerJobsAndRiverUseSeparateConnectionLimits$",
+      "why": "River 的連線也套逾時；紅在「逾時會讓索引重建留下殘檔」。"
+    },
+    {
+      "id": "lock-timeout-reported-as-internal",
+      "stack": "go",
+      "file": "backend/internal/platform/db/db.go",
+      "old": "pg.Code == \"55P03\"",
+      "new": "pg.Code == \"55P04\"",
+      "test": "internal/httpapi/rpc ^TestToConnectMapsErrors$",
+      "why": "等鎖逾時變成 internal；紅在狀態碼比對。"
+    }
+  ]
+}

@@ -18,6 +18,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -89,6 +90,8 @@ type converted struct {
 	internal bool
 	unmapped []string
 
+	lockTimeout bool
+
 	unrendered apperr.Reason
 }
 
@@ -133,6 +136,11 @@ func toConnect(ctx context.Context, err error) converted {
 		ce := connect.NewError(connect.CodeDeadlineExceeded, errors.New(m.Text))
 		addDetail(ce, LocalizedMessage(m))
 		return converted{err: ce}
+	case db.IsLockTimeout(err):
+		m := CommonText(ctx, connect.CodeUnavailable)
+		ce := connect.NewError(connect.CodeUnavailable, errors.New(m.Text))
+		addDetail(ce, LocalizedMessage(m))
+		return converted{err: ce, lockTimeout: true}
 	}
 	return converted{err: connect.NewError(connect.CodeInternal, errors.New(CommonText(ctx, connect.CodeInternal).Text)), internal: true}
 }

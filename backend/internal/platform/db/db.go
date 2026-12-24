@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -25,6 +26,9 @@ type Config struct {
 
 	ConnectRetryBudget time.Duration
 
+	LockTimeout      time.Duration
+	StatementTimeout time.Duration
+
 	Tracer pgx.QueryTracer
 }
 
@@ -39,6 +43,11 @@ func Open(ctx context.Context, cfg Config) (*DB, error) {
 	}
 	if cfg.MaxConns > 0 {
 		pc.MaxConns = cfg.MaxConns
+	}
+	for name, limit := range map[string]time.Duration{"lock_timeout": cfg.LockTimeout, "statement_timeout": cfg.StatementTimeout} {
+		if limit > 0 {
+			pc.ConnConfig.RuntimeParams[name] = strconv.FormatInt(limit.Milliseconds(), 10)
+		}
 	}
 	if cfg.Tracer != nil {
 		pc.ConnConfig.Tracer = cfg.Tracer
@@ -121,6 +130,11 @@ func retryTx(ctx context.Context, run func() error) error {
 		case <-time.After(ceiling/2 + rand.N(ceiling/2)): //nolint:gosec
 		}
 	}
+}
+
+func IsLockTimeout(err error) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "55P03"
 }
 
 func isRetryableTxError(err error) bool {

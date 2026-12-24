@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -182,6 +183,7 @@ func TestToConnectMapsErrors(t *testing.T) {
 		{"傳輸層的錯誤：只給開發者看", Error(connect.CodeInvalidArgument, "id %q 不是有效的 ID", "x"), connect.CodeInvalidArgument, "", "", false},
 		{"傳輸層的錯誤：給使用者看", userError(connect.CodeUnauthenticated, CommonText(context.Background(), connect.CodeUnauthenticated)), connect.CodeUnauthenticated, "", "未登入", false},
 		{"逾時", fmt.Errorf("查詢：%w", context.DeadlineExceeded), connect.CodeDeadlineExceeded, "", "服務暫時不可用", false},
+		{"等鎖逾時", fmt.Errorf("寫入：%w", &pgconn.PgError{Code: "55P03", Message: "canceling statement due to lock timeout"}), connect.CodeUnavailable, "", "服務暫時不可用", false},
 		{"取消", fmt.Errorf("查詢：%w", context.Canceled), connect.CodeCanceled, "", "", false},
 	}
 	for _, c := range cases {

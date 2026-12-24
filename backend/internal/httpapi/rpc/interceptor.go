@@ -127,6 +127,8 @@ func (i *interceptor) finish(ctx context.Context, procedure string, start time.T
 		return nil
 	case c.internal:
 		i.log.ErrorContext(ctx, "rpc", append(attrs, "code", ce.Code().String(), "error", err)...)
+	case c.lockTimeout:
+		i.log.WarnContext(ctx, "rpc：等資料庫鎖逾時", append(attrs, "code", ce.Code().String(), "error", err)...)
 	default:
 		i.log.InfoContext(ctx, "rpc", append(attrs, "code", ce.Code().String(), "error", err)...)
 	}
