@@ -780,7 +780,7 @@ html.seller-snap-native .seller-onboarding [data-seller-snap] {
 
 .seller-fit-card__scene {
 	object-fit: cover;
-	object-position: center;
+	object-position: 20% center;
 	transform: scale(1.015);
 }
 
