@@ -64,7 +64,7 @@
   - 範圍：列出每個 `apperr`／`rpc` 錯誤呼叫（含包裝函式、變數、`Message{Text:}`、`.Text`、讀出 `Message` 再轉送），標受眾（由可達的 handler 推得，推不出的逐筆讀）與去向（使用者句／開發者訊息／刪除）；TS 端由 `website/scripts/check-hardcoded-han.ts` 加一個「錯誤句」模式列出，掃描範圍加上 `admin/src` 與 `packages/*/src`，步驟 8 的守門用同一支。
   - 驗收：可重跑；去向欄無空格；和規模表的數字逐類對帳。
   - 停止條件：發現有 client 依伺服器中文句做分支。
-- [ ] **2. 新入口與一個小模組跑通**（被擋於：1、D1）
+- [x] **2. 新入口與一個小模組跑通**（被擋於：1、D1）
   - 開工第一件事：寫新 ADR，記錄兩個入口、欄位違規的規則與 D1 的結論，取代 `2026-09-25-api-error-model.md` 與多語系 ADR 中對應的段落。
   - website 所有顯示 Connect 錯誤的地方改走 `userMessage` 並加守門（與本步驟一起併入）。
   - 修改：`platform/apperr`、`platform/uitext`、`cmd/uitext-gen`、`httpapi/rpc`（`RequiredField`、`UserError`、`Error`、`fromAppErr`）、`httpapi/session.go`；新增：`content` 的 `internal/text`；取代並刪除 `internal/arch/apperr_literals.go`；`media`、im、social、catalog 回傳 `string` 的句子函式與其呼叫端；`uitext.Message` 加語系讀取方法（文字用既有的 `String()`），守門擋新的 `.Text`／`.Locale` 直接讀取，步驟 3–7 順手換掉舊的。
@@ -99,7 +99,7 @@
 | 步驟 | 狀態 | 已跑的驗收 | 未跑的驗收與原因 | commit |
 |---|---|---|---|---|
 | 1 盤點 | 完成 | 盤點可重跑且輸出不變；CI（`err-text-1`）backend monolith 51598667386、website CI 51598672386、repo hygiene 51598677433 | 「client 寫錯」類讀過最可疑的 262 句並改判 16 句，其餘未逐一對照表單，各步搬遷時再確認 | 42d1b8386 |
-| 2 新入口與 content | 未開始 | | | |
+| 2 新入口與 content | 完成 | CI：backend monolith 51618371075、website e2e 51620217559、website CI 51620646357、mutation 51613013858 與 51620641559；`/code-review` 1 項已修 | iOS 生成檔有更新，iOS CI 未等 | `2286ab19a`–`179db6639` |
 | 3 已有目錄的模組 | 未開始 | | | |
 | 4 seller | 未開始 | | | |
 | 5 payment、buyer、identity、ordering | 未開始 | | | |
