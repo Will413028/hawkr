@@ -43,7 +43,7 @@ func (f *fixture) makeSeededStoresExposable(t *testing.T) {
 	}
 }
 
-func measureScans(t *testing.T, plan []byte) []map[string]any {
+func restrictionScans(t *testing.T, plan []byte) []map[string]any {
 	t.Helper()
 	var doc []struct {
 		Plan map[string]any `json:"Plan"`
@@ -55,7 +55,7 @@ func measureScans(t *testing.T, plan []byte) []map[string]any {
 	var out []map[string]any
 	var walk func(n map[string]any)
 	walk = func(n map[string]any) {
-		if n["Relation Name"] == "measures" {
+		if n["Relation Name"] == "restrictions" {
 			out = append(out, n)
 		}
 		children, _ := n["Plans"].([]any)
@@ -69,7 +69,7 @@ func measureScans(t *testing.T, plan []byte) []map[string]any {
 	return out
 }
 
-func TestExposableStoresJoinProbesMeasuresByAccount(t *testing.T) {
+func TestExposableStoresJoinProbesRestrictionsByAccount(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -121,9 +121,9 @@ func TestExposableStoresJoinProbesMeasuresByAccount(t *testing.T) {
 	for name, q := range queries {
 		var plan []byte
 		must(t, conn.QueryRow(ctx, "EXPLAIN (ANALYZE, FORMAT JSON) "+q.sql, q.args...).Scan(&plan))
-		scans := measureScans(t, plan)
+		scans := restrictionScans(t, plan)
 		if len(scans) == 0 {
-			t.Errorf("%s：計畫沒有讀 measures：\n%s", name, plan)
+			t.Errorf("%s：計畫沒有讀 restrictions：\n%s", name, plan)
 			continue
 		}
 		for _, s := range scans {
@@ -131,11 +131,11 @@ func TestExposableStoresJoinProbesMeasuresByAccount(t *testing.T) {
 			probed := strings.Contains(cond, "account_id = ")
 			loops, _ := s["Actual Loops"].(float64)
 			if !probed && loops > 1 {
-				t.Errorf("%s：讀 measures 沒有以外層的 account_id 為 Index Cond，卻執行了 %v 次（%v，Index Cond %q）：\n%s",
+				t.Errorf("%s：讀 restrictions 沒有以外層的 account_id 為 Index Cond，卻執行了 %v 次（%v，Index Cond %q）：\n%s",
 					name, loops, s["Node Type"], cond, plan)
 			}
-			if !strings.Contains(name, "2000") && (!probed || !strings.Contains(cond, "measures_enforced_suspension")) {
-				t.Errorf("%s：讀 measures 要是 measures_enforced_suspension 上以外層的 account_id 為 Index Cond 的探測，實際是 %v（%q）：\n%s",
+			if !strings.Contains(name, "2000") && (!probed || !strings.Contains(cond, "restrictions_account")) {
+				t.Errorf("%s：讀 restrictions 要是 restrictions_account 上以外層的 account_id 為 Index Cond 的探測，實際是 %v（%q）：\n%s",
 					name, s["Node Type"], cond, plan)
 			}
 		}
