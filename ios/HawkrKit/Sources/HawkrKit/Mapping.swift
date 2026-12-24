@@ -132,3 +132,26 @@ private func webURL(_ text: String) -> URL? {
   else { return nil }
   return url
 }
+
+extension LoginProvider {
+  var proto: Hawkr_Identity_V1alpha1_LoginProvider {
+    switch self {
+    case .google: .google
+    case .line: .line
+    }
+  }
+}
+
+extension AccountProfile {
+  init(_ profile: Hawkr_Buyer_V1alpha1_Profile) {
+    self.init(displayName: profile.displayName, avatar: ImageTemplate(profile.avatar))
+  }
+}
+
+extension Suspension {
+  init(_ suspension: Hawkr_Identity_V1alpha1_Suspension, locale: UiLocale) {
+    self.init(
+      suspendedAt: suspension.suspendedAt.date, category: suspension.category.uiText(locale),
+      reason: suspension.reason.nonEmpty)
+  }
+}

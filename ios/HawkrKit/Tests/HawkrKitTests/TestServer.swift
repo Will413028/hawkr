@@ -76,6 +76,10 @@ final class TestServer: HTTPClientInterface, @unchecked Sendable {
     lock.withLock { recorded.count { $0.method == method } }
   }
 
+  func headers(_ method: String) -> [Headers] {
+    lock.withLock { recorded.filter { $0.method == method }.map(\.request.headers) }
+  }
+
   func reached(_ method: String, _ count: Int) async {
     await withCheckedContinuation { continuation in
       let done = lock.withLock {

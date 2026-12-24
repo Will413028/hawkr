@@ -11,7 +11,11 @@ public struct HawkrClient: Sendable {
   private let discovery: Hawkr_Discovery_V1alpha1_DiscoveryPublicServiceClient
   private let content: Hawkr_Content_V1alpha1_ContentPublicServiceClient
   private let catalog: Hawkr_Catalog_V1alpha1_CatalogPublicServiceClient
+  private let identity: Hawkr_Identity_V1alpha1_IdentityPublicServiceClient
+  private let account: Hawkr_Identity_V1alpha1_IdentityAppServiceClient
+  private let buyer: Hawkr_Buyer_V1alpha1_BuyerAppServiceClient
   private let locale: UiLocale
+  private let retrying: RetryingClient
 
   public init(
     baseURL: URL,
@@ -36,9 +40,13 @@ public struct HawkrClient: Sendable {
           ))
       },
       timeout: timeout, language: language, token: token, sleep: sleep, jitter: jitter)
+    self.retrying = client
     self.discovery = Hawkr_Discovery_V1alpha1_DiscoveryPublicServiceClient(client: client)
     self.content = Hawkr_Content_V1alpha1_ContentPublicServiceClient(client: client)
     self.catalog = Hawkr_Catalog_V1alpha1_CatalogPublicServiceClient(client: client)
+    self.identity = Hawkr_Identity_V1alpha1_IdentityPublicServiceClient(client: client)
+    self.account = Hawkr_Identity_V1alpha1_IdentityAppServiceClient(client: client)
+    self.buyer = Hawkr_Buyer_V1alpha1_BuyerAppServiceClient(client: client)
     self.locale = UiLocale(rawValue: language) ?? .zhTw
   }
 
@@ -114,6 +122,36 @@ public struct HawkrClient: Sendable {
     request.maxResults = Self.trendingLimit
     let message = try value(await catalog.suggestTrendingHashtags(request: request, headers: [:]))
     return message.hashtags.compactMap(HashtagSummary.init)
+  }
+
+  func loginNonce() async throws -> String {
+    try value(await identity.issueAppLoginNonce(request: .init(), headers: [:])).nonce
+  }
+
+  func exchangeIDToken(_ idToken: String, provider: LoginProvider, nonce: String) async throws
+    -> String
+  {
+    var request = Hawkr_Identity_V1alpha1_ExchangeIdTokenRequest()
+    request.provider = provider.proto
+    request.idToken = idToken
+    request.nonce = nonce
+    return try value(await identity.exchangeIDToken(request: request, headers: [:])).sessionToken
+  }
+
+  func accountSuspension() async throws -> Suspension? {
+    let message = try value(await account.getSession(request: .init(), headers: [:]))
+    return message.hasSuspension ? Suspension(message.suspension, locale: locale) : nil
+  }
+
+  func signOut(token: String) async throws {
+    var holding = retrying
+    holding.token = { token }
+    let revoking = Hawkr_Identity_V1alpha1_IdentityAppServiceClient(client: holding)
+    _ = try value(await revoking.signOut(request: .init(), headers: [:]))
+  }
+
+  func profile() async throws -> AccountProfile {
+    AccountProfile(try value(await buyer.getProfile(request: .init(), headers: [:])).profile)
   }
 
   private func value<Output>(_ response: ResponseMessage<Output>) throws -> Output {

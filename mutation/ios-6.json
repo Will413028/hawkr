@@ -1,0 +1,121 @@
+{
+  "mutants": [
+    {
+      "id": "auth-offline-clears-session",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/AuthModel.swift",
+      "old": "      state = .unavailable\n",
+      "new": "      session.discard()\n      state = .unavailable\n",
+      "test": "Tests/HawkrKitTests/AuthModelTests.swift AuthModelTests/keepsTheSessionWhenTheAccountCannotBeRead",
+      "why": "斷線或 5xx 時清掉 session"
+    },
+    {
+      "id": "auth-sign-out-keeps-keychain",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/CurrentSession.swift",
+      "old": "    try store.delete()\n    token = nil\n",
+      "new": "    token = nil\n",
+      "test": "Tests/HawkrKitTests/AuthModelTests.swift AuthModelTests/signsOutWhateverTheServerAnswers",
+      "why": "登出不刪 Keychain"
+    },
+    {
+      "id": "auth-exchange-without-nonce",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/HawkrClient.swift",
+      "old": "    request.nonce = nonce\n",
+      "new": "",
+      "test": "Tests/HawkrKitTests/AuthModelTests.swift AuthModelTests/signsInWithTheNonceAndKeepsTheSession",
+      "why": "換 session 不帶 nonce"
+    },
+    {
+      "id": "auth-sdk-without-nonce",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/AuthModel.swift",
+      "old": "sdk.signIn(nonce: nonce)",
+      "new": "sdk.signIn(nonce: \"\")",
+      "test": "Tests/HawkrKitTests/AuthModelTests.swift AuthModelTests/signsInWithTheNonceAndKeepsTheSession",
+      "why": "SDK 拿不到後端發的 nonce"
+    },
+    {
+      "id": "auth-old-token-clears-new-session",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/AuthModel.swift",
+      "old": "      if current == sessionNumber {\n",
+      "new": "      if current <= sessionNumber {\n",
+      "test": "Tests/HawkrKitTests/AuthModelTests.swift AuthModelTests/keepsTheNewSessionWhenAnOldTokenIsRejected",
+      "why": "舊 token 的 unauthenticated 清掉新 session"
+    },
+    {
+      "id": "auth-unauthenticated-keeps-token",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/AuthModel.swift",
+      "old": "        session.discard()\n",
+      "new": "",
+      "test": "Tests/HawkrKitTests/AuthModelTests.swift AuthModelTests/becomesAGuestWhenAnyAuthorizedRequestIsUnauthenticated",
+      "why": "unauthenticated 不刪 token"
+    },
+    {
+      "id": "auth-write-failure-shows-signed-in",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/AuthModel.swift",
+      "old": "      try? await client.signOut(token: token)\n      signInFailure = .storage\n      signingIn = nil\n      return\n",
+      "new": "",
+      "test": "Tests/HawkrKitTests/AuthModelTests.swift AuthModelTests/staysSignedOutAndRevokesWhenTheTokenCannotBeStored",
+      "why": "Keychain 寫入失敗仍顯示已登入"
+    },
+    {
+      "id": "auth-delete-failure-shows-signed-out",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/AuthModel.swift",
+      "old": "      signOutFailed = true\n      return\n",
+      "new": "      signOutFailed = true\n",
+      "test": "Tests/HawkrKitTests/AuthModelTests.swift AuthModelTests/staysSignedInWhenTheTokenCannotBeDeleted",
+      "why": "本機刪除失敗仍顯示已登出"
+    },
+    {
+      "id": "auth-stale-account-reply-applied",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/AuthModel.swift",
+      "old": "      guard current == loadNumber else { return }\n      if let suspension {",
+      "new": "      if let suspension {",
+      "test": "Tests/HawkrKitTests/AuthModelTests.swift AuthModelTests/discardsAReplyThatArrivesAfterSigningOut",
+      "why": "登出後套用舊的 GetProfile 回應"
+    },
+    {
+      "id": "auth-second-press-sent",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/AuthModel.swift",
+      "old": "state == .guest, signingIn == nil, let sdk",
+      "new": "state == .guest, let sdk",
+      "test": "Tests/HawkrKitTests/AuthModelTests.swift AuthModelTests/ignoresASecondPressWhileSigningIn",
+      "why": "登入中再按送第二次"
+    },
+    {
+      "id": "auth-reinstall-keeps-token",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/CurrentSession.swift",
+      "old": "      guard (try? store.delete()) != nil else { return }\n",
+      "new": "",
+      "test": "Tests/HawkrKitTests/CurrentSessionTests.swift CurrentSessionTests/deletesATokenLeftByAPreviousInstall",
+      "why": "重裝後沿用前次安裝的 token"
+    },
+    {
+      "id": "auth-failed-cleanup-uses-old-token",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/CurrentSession.swift",
+      "old": "guard (try? store.delete()) != nil else { return }",
+      "new": "try? store.delete()",
+      "test": "Tests/HawkrKitTests/CurrentSessionTests.swift CurrentSessionTests/ignoresTheOldTokenWhileItCannotBeDeleted",
+      "why": "清除失敗仍寫標記並使用舊 token"
+    },
+    {
+      "id": "auth-keychain-migrates-to-other-device",
+      "stack": "swift-package:HawkrKit",
+      "file": "ios/HawkrKit/Sources/HawkrKit/KeychainSessionStore.swift",
+      "old": "kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,",
+      "new": "kSecAttrAccessibleAfterFirstUnlock,",
+      "test": "Tests/HawkrKitTests/KeychainSessionStoreTests.swift KeychainSessionStoreTests/storesTheTokenForThisDeviceOnly",
+      "why": "token 可隨備份搬到別的裝置"
+    }
+  ]
+}

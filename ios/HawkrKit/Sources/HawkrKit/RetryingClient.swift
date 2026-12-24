@@ -6,7 +6,7 @@ struct RetryingClient: ProtocolClientInterface {
   let base: @Sendable (TimeInterval) -> any ProtocolClientInterface
   let timeout: TimeInterval
   let language: String
-  let token: @Sendable () async -> String?
+  var token: @Sendable () async -> String?
   let sleep: @Sendable (Duration) async throws -> Void
   let jitter: @Sendable () -> Double
   var now: @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
