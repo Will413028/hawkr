@@ -74,6 +74,7 @@ describe("actionErrorText", () => {
 
 	it("treats anything it does not know as unknown", () => {
 		expect(actionErrorText("x", texts)).toBe(texts(Code.Unknown));
+		expect(actionErrorText(new Error("raw"), texts)).toBe(texts(Code.Unknown));
 	});
 
 	it("is silent when there is no error", () => {

@@ -81,13 +81,15 @@ describe.each([
 		mocks.uploadPublicFile.mockResolvedValue({
 			state: "rejected",
 			stagedToken: "t",
-			reason: RejectReason.UNSPECIFIED,
+			reason: RejectReason.UNRECOGNIZED_FORMAT,
 		});
 		const ut = uiTextFor(locale);
-		const reason = mediaRejectReason(RejectReason.UNSPECIFIED);
-		const text = await publicUpload();
-		expect(text).not.toBe("resolved");
-		if (reason) expect(text).toBe(ut(reason));
+		const reason = mediaRejectReason(
+			RejectReason.UNRECOGNIZED_FORMAT,
+		);
+		if (!reason) throw new Error("the catalog has no sentence for the reason");
+		expect(ut(reason)).not.toBe(texts(Code.Unknown));
+		expect(await publicUpload()).toBe(ut(reason));
 	});
 
 	it("shows GIF crop sentences", () => {
