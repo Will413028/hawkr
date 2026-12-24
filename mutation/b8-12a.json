@@ -130,8 +130,8 @@
    "id": "order-not-found-ignores-locale",
    "stack": "go",
    "file": "backend/internal/modules/ordering/internal/read/read.go",
-   "old": "return model.Missing(model.ErrOrderNotFound, apperr.NotFound(\"%s\", text.OrderingOrderNotFound(uitext.LocaleFrom(ctx))))",
-   "new": "return model.Missing(model.ErrOrderNotFound, apperr.NotFound(\"%s\", text.OrderingOrderNotFound(uitext.ZhTW)))",
+   "old": "return model.Missing(model.ErrOrderNotFound, apperr.ForUser(apperr.KindNotFound, text.OrderingOrderNotFound(uitext.LocaleFrom(ctx))))",
+   "new": "return model.Missing(model.ErrOrderNotFound, apperr.ForUser(apperr.KindNotFound, text.OrderingOrderNotFound(uitext.ZhTW)))",
    "test": "internal/modules/ordering/internal/read ^TestMissingRecordsSpeakTheRequestLocaleAndKeepTheirSentinel$",
    "why": "英文使用者看到中文"
   },

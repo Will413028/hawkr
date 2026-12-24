@@ -156,7 +156,7 @@ func TestCreateRefundRefusesWhatCannotBeRefunded(t *testing.T) {
 	f.create(t, 11, "RF-2")
 	_, err = f.module.CreatePaymentRefund(ctx, RefundRequest{OrderNo: "RF-2", Amount: 10, RequestKey: "k"})
 	wantKind(t, err, apperr.KindFailedPrecondition, "付款未入帳")
-	if !strings.Contains(err.Error(), "付款尚未入帳") {
+	if !strings.Contains(err.Error(), "has not been captured") {
 		t.Fatalf("未入帳的付款要由入帳檢查拒絕（不是額度或可退款檢查）：%v", err)
 	}
 	if f.refundCount(t, "RF-2") != 0 {

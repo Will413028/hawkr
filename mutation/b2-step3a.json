@@ -112,7 +112,7 @@
    "id": "order-refusal-skipped",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/service.go",
-   "old": "\tif !order.Payable {\n\t\treturn apperr.FailedPrecondition(\"訂單目前不能付款\")\n\t}\n",
+   "old": "\tif !order.Payable {\n\t\treturn apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOrderNotPayable(l))\n\t}\n",
    "new": "",
    "test": "internal/modules/payment ^TestCreatePaymentRefusesWhatTheOrderOrTheCallerDoesNotAllow$",
    "why": "不檢查訂單是否可付：已取消或過期的訂單也建立付款。"

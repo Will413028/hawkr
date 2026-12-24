@@ -55,13 +55,13 @@ type SellerRefundInput struct {
 func requiredText(l uitext.Locale, field, v string, limit int) (string, error) {
 	v = trimtext.Trim(v)
 	if n := utf8.RuneCountInString(v); n < 1 || n > limit {
-		return "", apperr.InvalidInputOn([]string{field}, "%s", text.OrderingTextRequired(l, text.OrderingTextRequiredArgs{Max: limit}))
+		return "", apperr.ForUser(apperr.KindInvalidInput, text.OrderingTextRequired(l, text.OrderingTextRequiredArgs{Max: limit})).On(field)
 	}
 	return v, nil
 }
 
 func amountExceeded(currency string, limit int64) error {
-	return apperr.InvalidInputOn([]string{"refund_amount"}, "refund exceeds the refundable amount").
+	return apperr.DeveloperOnly(apperr.KindInvalidInput, "refund exceeds the refundable amount").On("refund_amount").
 		WithReason(apperr.ReasonRefundAmountExceeded).
 		WithMetadata("maxAmountMinor", strconv.FormatInt(limit, 10)).
 		WithMetadata("currency", currency)
@@ -157,22 +157,22 @@ func underReturnLabel(err error) error {
 func returnShippingPayer(l uitext.Locale, reason model.ReturnReasonCode, chosen model.ReturnShippingPayer) (model.ReturnShippingPayer, error) {
 	if reason.SellerPaysShipping() {
 		if chosen == model.ShippingPaidByBuyer {
-			return "", apperr.InvalidInputOn([]string{"shipping_payer"}, "%s", text.OrderingReturnShippingSellerPays(l))
+			return "", apperr.ForUser(apperr.KindInvalidInput, text.OrderingReturnShippingSellerPays(l)).On("shipping_payer")
 		}
 		return model.ShippingPaidBySeller, nil
 	}
 	if chosen != model.ShippingPaidByBuyer && chosen != model.ShippingPaidBySeller {
-		return "", apperr.InvalidInputOn([]string{"shipping_payer"}, "%s", text.OrderingReturnShippingPayerRequired(l))
+		return "", apperr.ForUser(apperr.KindInvalidInput, text.OrderingReturnShippingPayerRequired(l)).On("shipping_payer")
 	}
 	return chosen, nil
 }
 
 func checkReturnLabelPresence(l uitext.Locale, payer model.ReturnShippingPayer, label *ReturnLabelInput) error {
 	if payer == model.ShippingPaidBySeller && label == nil {
-		return apperr.InvalidInputOn([]string{"return_label"}, "%s", text.OrderingReturnLabelRequired(l))
+		return apperr.ForUser(apperr.KindInvalidInput, text.OrderingReturnLabelRequired(l)).On("return_label")
 	}
 	if payer == model.ShippingPaidByBuyer && label != nil {
-		return apperr.InvalidInputOn([]string{"return_label"}, "%s", text.OrderingReturnLabelNotAllowed(l))
+		return apperr.ForUser(apperr.KindInvalidInput, text.OrderingReturnLabelNotAllowed(l)).On("return_label")
 	}
 	return nil
 }
@@ -257,7 +257,7 @@ func (s *Service) RejectReturnRequest(ctx context.Context, storeID int64, id uui
 			return statusInvalid()
 		}
 		if !model.ReturnReasonCode(r.ReasonCode).Rejectable() {
-			return apperr.FailedPrecondition("this return reason cannot be rejected").WithReason(apperr.ReasonReturnRejectionNotAllowed)
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "this return reason cannot be rejected").WithReason(apperr.ReasonReturnRejectionNotAllowed)
 		}
 		if err := changed(s.q(ctx).RejectReturnRequest(ctx, store.RejectReturnRequestParams{ID: id, At: &now, RejectReason: &reason})); err != nil {
 			return err
@@ -305,7 +305,7 @@ func confirmedBySeller(r store.LockReturnRequestRow) bool {
 func (s *Service) ConfirmReturnReceipt(ctx context.Context, in ConfirmReturnInput) error {
 	reason := trimtext.Trim(in.Reason)
 	if utf8.RuneCountInString(reason) > model.MaxConfirmReturnReceiptRequestShortRefundReasonRunes {
-		return apperr.InvalidInputOn([]string{"short_refund_reason"}, "%s", text.OrderingTextTooLong(uitext.LocaleFrom(ctx), text.OrderingTextTooLongArgs{Max: model.MaxConfirmReturnReceiptRequestShortRefundReasonRunes}))
+		return apperr.ForUser(apperr.KindInvalidInput, text.OrderingTextTooLong(uitext.LocaleFrom(ctx), text.OrderingTextTooLongArgs{Max: model.MaxConfirmReturnReceiptRequestShortRefundReasonRunes})).On("short_refund_reason")
 	}
 	if err := checkEvidenceTokens(uitext.LocaleFrom(ctx), in.EvidenceTokens); err != nil {
 		return err
@@ -334,7 +334,7 @@ func (s *Service) ConfirmReturnReceipt(ctx context.Context, in ConfirmReturnInpu
 			return statusInvalid()
 		}
 		if in.Currency != o.Currency {
-			return apperr.InvalidInputOn([]string{"refund_amount"}, "%s", text.OrderingRefundCurrencyMismatch(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindInvalidInput, text.OrderingRefundCurrencyMismatch(uitext.LocaleFrom(ctx))).On("refund_amount")
 		}
 		limit, err := s.refundable(ctx, o)
 		if err != nil {
@@ -362,22 +362,22 @@ func checkReturnRefund(l uitext.Locale, currency string, amount, limit int64, re
 		return amountExceeded(currency, limit)
 	}
 	if minimum := model.MinimumReturnRefund(limit); amount < minimum {
-		return apperr.InvalidInputOn([]string{"refund_amount"}, "refund is below the floor").
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "refund is below the floor").On("refund_amount").
 			WithReason(apperr.ReasonRefundAmountTooLow).
 			WithMetadata("minAmountMinor", strconv.FormatInt(minimum, 10)).
 			WithMetadata("currency", currency)
 	}
 	if amount == limit {
 		if reason != "" || len(assets) > 0 {
-			return apperr.InvalidInputOn([]string{"short_refund_reason"}, "%s", text.OrderingFullRefundTakesNoDeduction(l))
+			return apperr.ForUser(apperr.KindInvalidInput, text.OrderingFullRefundTakesNoDeduction(l)).On("short_refund_reason")
 		}
 		return nil
 	}
 	if reason == "" {
-		return apperr.InvalidInputOn([]string{"short_refund_reason"}, "a deduction needs a reason").WithReason(apperr.ReasonRefundShortReasonRequired)
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "a deduction needs a reason").On("short_refund_reason").WithReason(apperr.ReasonRefundShortReasonRequired)
 	}
 	if len(assets) == 0 {
-		return apperr.InvalidInputOn([]string{"evidence_staged_tokens"}, "a deduction needs a photo").WithReason(apperr.ReasonAfterSaleEvidenceRequired)
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "a deduction needs a photo").On("evidence_staged_tokens").WithReason(apperr.ReasonAfterSaleEvidenceRequired)
 	}
 	return nil
 }
@@ -480,7 +480,7 @@ func (s *Service) RefundSellerOrder(ctx context.Context, in SellerRefundInput) (
 		return model.SellerRefund{}, err
 	}
 	if in.Amount <= 0 {
-		return model.SellerRefund{}, apperr.InvalidInputOn([]string{"amount"}, "%s", text.OrderingRefundAmountNotPositive(uitext.LocaleFrom(ctx)))
+		return model.SellerRefund{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingRefundAmountNotPositive(uitext.LocaleFrom(ctx))).On("amount")
 	}
 	ref, err := s.orderRef(ctx, orderNo, storeIs(in.StoreID))
 	if err != nil {
@@ -494,7 +494,7 @@ func (s *Service) RefundSellerOrder(ctx context.Context, in SellerRefundInput) (
 		}
 		q := s.q(ctx)
 		if model.Status(o.Status) != model.StatusShipped {
-			return apperr.FailedPrecondition("only a shipped, unfinished order can be refunded").WithReason(apperr.ReasonOrderStatusInvalid)
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "only a shipped, unfinished order can be refunded").WithReason(apperr.ReasonOrderStatusInvalid)
 		}
 		open, err := q.HasOpenAfterSale(ctx, o.ID)
 		if err != nil {
@@ -504,7 +504,7 @@ func (s *Service) RefundSellerOrder(ctx context.Context, in SellerRefundInput) (
 			return alreadyOpen()
 		}
 		if in.Currency != o.Currency {
-			return apperr.InvalidInputOn([]string{"amount"}, "%s", text.OrderingRefundCurrencyMismatch(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindInvalidInput, text.OrderingRefundCurrencyMismatch(uitext.LocaleFrom(ctx))).On("amount")
 		}
 		limit, err := s.refundable(ctx, o)
 		if err != nil {

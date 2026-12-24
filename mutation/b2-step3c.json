@@ -4,7 +4,7 @@
    "id": "refund-cap-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\tif in.Amount > order.Amount-totals.Withheld {\n\t\t\treturn apperr.FailedPrecondition(\"退款總額超過這張訂單的應收金額\")\n\t\t}",
+   "old": "\t\tif in.Amount > order.Amount-totals.Withheld {\n\t\t\treturn apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the refund total exceeds the order receivable\")\n\t\t}",
    "new": "\t\t_ = totals",
    "test": "internal/modules/payment ^(TestCreateRefundWritesThePendingRowAndTheJobEnforcesTheCapAndIsIdempotentByKey|TestTwoConcurrentRefundsThatTogetherExceedThePaymentCreateExactlyOne)$",
    "why": "拿掉累計上限：第 101 元的退款被接受，併發的兩筆（各 60）都成立。"
@@ -31,8 +31,8 @@
    "id": "refund-payment-not-paid-accepted",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\tif pay.Status != string(model.PaymentSucceeded) {\n\t\t\treturn apperr.FailedPrecondition(\"付款尚未入帳，不能退款\")",
-   "new": "\t\tif false {\n\t\t\treturn apperr.FailedPrecondition(\"付款尚未入帳，不能退款\")",
+   "old": "\t\tif pay.Status != string(model.PaymentSucceeded) {\n\t\t\treturn apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the payment has not been captured and cannot be refunded\")",
+   "new": "\t\tif false {\n\t\t\treturn apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the payment has not been captured and cannot be refunded\")",
    "test": "internal/modules/payment ^(TestCreateRefundRefusesWhatCannotBeRefunded)$",
    "why": "未入帳的付款也能建立退款。"
   },
@@ -166,7 +166,7 @@
    "id": "refund-create-no-refundable-check",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\tif !s.refundable(pay) {\n\t\t\treturn apperr.FailedPrecondition(\"付款目前不能退款（沒有外部付款或屬於別的付款服務）\")\n\t\t}\n",
+   "old": "\t\tif !s.refundable(pay) {\n\t\t\treturn apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the payment cannot be refunded by the current provider\")\n\t\t}\n",
    "new": "",
    "test": "internal/modules/payment ^(TestARefundForAPaymentOfAnotherProviderIsRefusedBeforeAnyReversal)$",
    "why": "CreateRefund 拿掉可退款檢查：別的 provider 的付款仍寫了退款列並排退款 job。"

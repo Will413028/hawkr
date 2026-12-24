@@ -167,9 +167,9 @@ func (s *Service) StorePeriodOrderStats(ctx context.Context, storeID int64, wind
 }
 
 func orderNotFound(ctx context.Context) error {
-	return model.Missing(model.ErrOrderNotFound, apperr.NotFound("%s", text.OrderingOrderNotFound(uitext.LocaleFrom(ctx))))
+	return model.Missing(model.ErrOrderNotFound, apperr.ForUser(apperr.KindNotFound, text.OrderingOrderNotFound(uitext.LocaleFrom(ctx))))
 }
 
 func afterSaleNotFound(ctx context.Context) error {
-	return model.Missing(model.ErrAfterSaleNotFound, apperr.NotFound("%s", text.OrderingAfterSaleNotFound(uitext.LocaleFrom(ctx))))
+	return model.Missing(model.ErrAfterSaleNotFound, apperr.ForUser(apperr.KindNotFound, text.OrderingAfterSaleNotFound(uitext.LocaleFrom(ctx))))
 }

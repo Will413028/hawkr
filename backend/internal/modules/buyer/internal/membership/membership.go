@@ -6,8 +6,10 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -49,10 +51,10 @@ func (service *Service) Entitlement(ctx context.Context, buyerID int64) (model.E
 	queries := store.New(service.deps.DB.Conn(ctx))
 	buyerRow, err := queries.ByID(ctx, buyerID)
 	if err != nil {
-		return model.Entitlement{}, model.Error(err)
+		return model.Entitlement{}, model.Error(ctx, err)
 	}
 	if buyerRow.Status == string(model.Closed) {
-		return model.Entitlement{}, apperr.NotFound("買家已關閉")
+		return model.Entitlement{}, apperr.ForUser(apperr.KindNotFound, text.BuyerClosed(uitext.LocaleFrom(ctx)))
 	}
 	start, end := Period(buyerRow.CreatedAt, service.deps.Now().UTC())
 	return model.Entitlement{PlanCode: DefaultPlanCode, MonthlyAnswerLimit: DefaultMonthlyAnswerLimit, PeriodStart: start, PeriodEnd: end}, nil

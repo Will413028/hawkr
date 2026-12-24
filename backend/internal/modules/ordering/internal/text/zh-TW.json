@@ -201,5 +201,19 @@
       "message": "預期商品單價不可為負數。",
       "description": "結帳送出的預期單價小於 0。"
     }
+  },
+  "staff": {
+    "ordering.refund_waive_basis_changed": {
+      "message": "退款依據和這筆退款對不起來或已經變動，請重新整理後再試",
+      "description": "後台撤銷退款時，退款依據對不起來或已變動。"
+    },
+    "ordering.refund_waive_not_revocable": {
+      "message": "取消訂單與取消後到帳的退款不能撤銷",
+      "description": "後台撤銷的退款依據是取消訂單。"
+    },
+    "ordering.reveal_reason_required": {
+      "message": "必須選擇揭露理由",
+      "description": "後台揭露收件資料時沒有選理由。"
+    }
   }
 }

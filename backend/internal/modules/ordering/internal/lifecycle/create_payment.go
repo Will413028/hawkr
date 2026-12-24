@@ -41,7 +41,7 @@ func (s *Service) CreatePayment(ctx context.Context, buyerID int64, orderNos []s
 	for i, orderNo := range nos {
 		order, ok := found[orderNo]
 		if !ok {
-			return payment.Payment{}, apperr.NotFound("%s", text.OrderingOrderNotFound(uitext.LocaleFrom(ctx)))
+			return payment.Payment{}, apperr.ForUser(apperr.KindNotFound, text.OrderingOrderNotFound(uitext.LocaleFrom(ctx)))
 		}
 		orders[i] = order
 	}
@@ -50,20 +50,20 @@ func (s *Service) CreatePayment(ctx context.Context, buyerID int64, orderNos []s
 
 func normalizeOrderNos(l uitext.Locale, in []string) ([]string, error) {
 	if len(in) == 0 {
-		return nil, apperr.InvalidInput("%s", text.OrderingPaymentOrdersRequired(l))
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingPaymentOrdersRequired(l))
 	}
 	if len(in) > payment.MaxPaymentOrders {
-		return nil, apperr.InvalidInput("%s", text.OrderingPaymentOrdersTooMany(l))
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingPaymentOrdersTooMany(l))
 	}
 	seen := make(map[string]struct{}, len(in))
 	out := make([]string, len(in))
 	for i, orderNo := range in {
 		orderNo = strings.TrimSpace(orderNo)
 		if n := utf8.RuneCountInString(orderNo); n < 1 || n > 64 {
-			return nil, apperr.InvalidInput("%s", text.OrderingOrderNoLengthInvalid(l))
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingOrderNoLengthInvalid(l))
 		}
 		if _, dup := seen[orderNo]; dup {
-			return nil, apperr.InvalidInput("%s", text.OrderingOrderNoDuplicate(l))
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingOrderNoDuplicate(l))
 		}
 		seen[orderNo] = struct{}{}
 		out[i] = orderNo

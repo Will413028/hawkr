@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func TestRecipientName(t *testing.T) {
@@ -20,7 +21,7 @@ func TestRecipientName(t *testing.T) {
 			ReceiverPhone: "+886912345678",
 			Postal:        postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路"}},
 		}
-		err := Validate(&input)
+		err := Validate(uitext.ZhTW, &input)
 		if (err == nil) != tt.ok {
 			t.Errorf("%q: %v", tt.name, err)
 		}
@@ -54,7 +55,7 @@ func TestLocalityValidation(t *testing.T) {
 		{"65000", "63000050", false},
 	} {
 		input := shipping(twAddress(tt.area, tt.locality, "測試路 1 號"))
-		err := Validate(&input)
+		err := Validate(uitext.ZhTW, &input)
 		if (err == nil) != tt.ok {
 			t.Errorf("area %q locality %q: got err %v, want ok %v", tt.area, tt.locality, err, tt.ok)
 		}
@@ -78,7 +79,7 @@ func TestAddressLinesBounds(t *testing.T) {
 		{"blank second line", []string{"a", " "}, false},
 	} {
 		input := shipping(twAddress("63000", "63000050", tt.lines...))
-		err := Validate(&input)
+		err := Validate(uitext.ZhTW, &input)
 		if (err == nil) != tt.ok {
 			t.Errorf("%s: got err %v, want ok %v", tt.name, err, tt.ok)
 		}
@@ -89,7 +90,7 @@ func TestValidateReplacesTheRequestedPostalCodeWithTheDerivedOne(t *testing.T) {
 	a := twAddress("63000", "63000050", "測試路 1 號")
 	a.PostalCode = "999"
 	input := shipping(a)
-	if err := Validate(&input); err != nil {
+	if err := Validate(uitext.ZhTW, &input); err != nil {
 		t.Fatal(err)
 	}
 	if input.Postal.PostalCode == "999" || len(input.Postal.PostalCode) != 3 {
@@ -102,7 +103,7 @@ func TestValidateRejectsRegionsThatAreNotEnabled(t *testing.T) {
 		a := twAddress("63000", "63000050", "測試路 1 號")
 		a.RegionCode = region
 		input := shipping(a)
-		if err := Validate(&input); err == nil {
+		if err := Validate(uitext.ZhTW, &input); err == nil {
 			t.Errorf("region %q accepted", region)
 		}
 	}
@@ -110,7 +111,7 @@ func TestValidateRejectsRegionsThatAreNotEnabled(t *testing.T) {
 
 func TestValidateReportsViolationsOnTheOwningField(t *testing.T) {
 	input := shipping(twAddress("63000", "", "測試路 1 號"))
-	err := Validate(&input)
+	err := Validate(uitext.ZhTW, &input)
 	var ae *apperr.Error
 	if !errors.As(err, &ae) {
 		t.Fatalf("err = %v", err)

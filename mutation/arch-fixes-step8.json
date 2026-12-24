@@ -13,7 +13,7 @@
       "id": "create-payment-skips-missing-order",
       "stack": "go",
       "file": "backend/internal/modules/ordering/internal/lifecycle/create_payment.go",
-      "old": "\t\tif !ok {\n\t\t\treturn payment.Payment{}, apperr.NotFound(\"%s\", text.OrderingOrderNotFound(uitext.LocaleFrom(ctx)))\n\t\t}",
+      "old": "\t\tif !ok {\n\t\t\treturn payment.Payment{}, apperr.ForUser(apperr.KindNotFound, text.OrderingOrderNotFound(uitext.LocaleFrom(ctx)))\n\t\t}",
       "new": "\t\tif !ok {\n\t\t\tcontinue\n\t\t}",
       "test": "internal/modules/ordering/internal/lifecycle ^TestCreatePaymentHidesWhetherAnOrderExists$/^missing_order$",
       "why": "不存在的訂單不回 NotFound、空資料照樣交給 payment，測試要紅。"

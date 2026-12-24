@@ -4,7 +4,7 @@
       "id": "register-ignores-closed",
       "stack": "go-integration",
       "file": "backend/internal/modules/payment/internal/charge/external_payout.go",
-      "old": "return apperr.FailedPrecondition(\"店家還沒關閉，不能登記已用其他方式撥付\")",
+      "old": "return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentStoreNotClosed())",
       "new": "_ = err",
       "test": "internal/modules/payment ^TestAPayoutRecordedAsPaidOtherwiseIsNeverTransferredNorReversed$",
       "why": "登記已用其他方式撥付不看店家是否已關閉"

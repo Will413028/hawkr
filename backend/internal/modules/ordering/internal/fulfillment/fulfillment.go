@@ -126,7 +126,7 @@ func publish[E any](ctx context.Context, bus *events.Bus, e E) error {
 }
 
 func statusInvalid() error {
-	return apperr.FailedPrecondition("order status does not allow this operation").WithReason(apperr.ReasonOrderStatusInvalid)
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "order status does not allow this operation").WithReason(apperr.ReasonOrderStatusInvalid)
 }
 
 type order struct {
@@ -656,5 +656,5 @@ func (s *Service) warnHandlingDue(ctx context.Context, r store.ListHandlingWarni
 }
 
 func orderNotFound(ctx context.Context) error {
-	return apperr.NotFound("%s", text.OrderingOrderNotFound(uitext.LocaleFrom(ctx)))
+	return apperr.ForUser(apperr.KindNotFound, text.OrderingOrderNotFound(uitext.LocaleFrom(ctx)))
 }

@@ -3,6 +3,7 @@ package aftersales
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 	"unicode/utf8"
@@ -46,7 +47,7 @@ type ShipReturnInput struct {
 func optionalText(l uitext.Locale, field, v string, limit int) (*string, error) {
 	v = trimtext.Trim(v)
 	if utf8.RuneCountInString(v) > limit {
-		return nil, apperr.InvalidInputOn([]string{field}, "%s", text.OrderingTextTooLong(l, text.OrderingTextTooLongArgs{Max: limit}))
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingTextTooLong(l, text.OrderingTextTooLongArgs{Max: limit})).On(field)
 	}
 	if v == "" {
 		return nil, nil
@@ -56,12 +57,12 @@ func optionalText(l uitext.Locale, field, v string, limit int) (*string, error) 
 
 func checkEvidenceTokens(l uitext.Locale, tokens []string) error {
 	if len(tokens) > model.MaxAfterSaleEvidence {
-		return apperr.InvalidInputOn([]string{"evidence_staged_tokens"}, "at most %d photos", model.MaxAfterSaleEvidence).
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("at most %d photos", model.MaxAfterSaleEvidence)).On("evidence_staged_tokens").
 			WithReason(apperr.ReasonAfterSaleEvidenceLimit)
 	}
 	for i, token := range tokens {
 		if trimtext.Trim(token) == "" || slices.Contains(tokens[:i], token) {
-			return apperr.InvalidInputOn([]string{apperr.IndexedField("evidence_staged_tokens", i)}, "%s", text.OrderingEvidencePhotoDuplicate(l))
+			return apperr.ForUser(apperr.KindInvalidInput, text.OrderingEvidencePhotoDuplicate(l)).On(apperr.IndexedField("evidence_staged_tokens", i))
 		}
 	}
 	return nil
@@ -133,10 +134,10 @@ func (s *Service) CreateReturnRequest(ctx context.Context, in CreateReturnInput)
 		return uuid.UUID{}, orderNotFound(ctx)
 	}
 	if !in.Reason.Valid() {
-		return uuid.UUID{}, apperr.InvalidInputOn([]string{"reason"}, "%s", text.OrderingReturnReasonRequired(uitext.LocaleFrom(ctx)))
+		return uuid.UUID{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingReturnReasonRequired(uitext.LocaleFrom(ctx))).On("reason")
 	}
 	if in.RequestID == (uuid.UUID{}) {
-		return uuid.UUID{}, apperr.InvalidInputOn([]string{"request_id"}, "%s", text.OrderingRequestIdRequired(uitext.LocaleFrom(ctx)))
+		return uuid.UUID{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingRequestIdRequired(uitext.LocaleFrom(ctx))).On("request_id")
 	}
 	description, err := optionalText(uitext.LocaleFrom(ctx), "description", in.Description, model.MaxCreateReturnRequestRequestDescriptionRunes)
 	if err != nil {
@@ -209,7 +210,7 @@ func (s *Service) ReportNotReceived(ctx context.Context, in ReportNotReceivedInp
 		return uuid.UUID{}, orderNotFound(ctx)
 	}
 	if in.RequestID == (uuid.UUID{}) {
-		return uuid.UUID{}, apperr.InvalidInputOn([]string{"request_id"}, "%s", text.OrderingRequestIdRequired(uitext.LocaleFrom(ctx)))
+		return uuid.UUID{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingRequestIdRequired(uitext.LocaleFrom(ctx))).On("request_id")
 	}
 	description, err := optionalText(uitext.LocaleFrom(ctx), "description", in.Description, model.MaxReportNotReceivedRequestDescriptionRunes)
 	if err != nil {
@@ -249,7 +250,7 @@ func (s *Service) ReportNotReceived(ctx context.Context, in ReportNotReceivedInp
 		}
 		now := s.now()
 		if now.Before(reportable) {
-			return apperr.FailedPrecondition("the parcel is not overdue yet").
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the parcel is not overdue yet").
 				WithReason(apperr.ReasonNotReceivedTooEarly).
 				WithMetadata("reportableAt", reportable.UTC().Format(time.RFC3339))
 		}
@@ -344,7 +345,7 @@ func returnShipment(l uitext.Locale, r store.LockReturnRequestRow, in ShipReturn
 		given = append(given, "tracking_no")
 	}
 	if len(given) > 0 {
-		return store.ShipReturnRequestParams{}, apperr.InvalidInputOn(given, "%s", text.OrderingReturnShipmentFixedByLabel(l))
+		return store.ShipReturnRequestParams{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingReturnShipmentFixedByLabel(l)).On(given...)
 	}
 	return store.ShipReturnRequestParams{CarrierCode: r.ReturnCarrierCode, CarrierName: r.ReturnCarrierName, TrackingNo: r.ReturnTrackingNo}, nil
 }

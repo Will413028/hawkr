@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
@@ -68,7 +69,7 @@ func (s *Service) ListDisputes(ctx context.Context, f model.DisputeFilter, after
 }
 
 func (s *Service) AssignDispute(ctx context.Context, actor adminActor, disputeID, paymentOrderID uuid.UUID, reason string) error {
-	reason, err := closureText(reason, "Reason", "理由必填，且不得超過 255 個字元")
+	reason, err := closureText(reason, "Reason", text.PaymentReasonInvalid(text.PaymentReasonInvalidArgs{Max: closureTextMax}))
 	if err != nil {
 		return err
 	}
@@ -84,30 +85,30 @@ func (s *Service) AssignDispute(ctx context.Context, actor adminActor, disputeID
 			}
 		}
 		if picked == nil {
-			return nil, apperr.FailedPrecondition("這張訂單不屬於這筆爭議的付款")
+			return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOrderNotInDispute())
 		}
 		state, err := q.DisputeState(ctx, d.ID)
 		if err != nil {
 			return nil, err
 		}
 		if !state.Effective {
-			return nil, apperr.FailedPrecondition("這個爭議屬於已被取代的付款，不向賣家扣款")
+			return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentDisputeSuperseded())
 		}
 		rows, err := q.DisputeOrderRows(ctx, d.ID)
 		if err != nil {
 			return nil, err
 		}
 		if len(orders) == 1 {
-			return nil, apperr.FailedPrecondition("單一訂單的付款不需要指定訂單")
+			return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentSingleOrderDispute())
 		}
 		if d.Allocation == nil {
-			return nil, apperr.FailedPrecondition("這個爭議還沒有扣款，不能指定訂單")
+			return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentDisputeNotDebited())
 		}
 		if *d.Allocation == string(model.DisputeAllocationAuto) {
-			return nil, apperr.FailedPrecondition("這個爭議已依各訂單金額分配，不能改指定")
+			return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentDisputeAlreadyAllocated())
 		}
 		if len(rows) == 1 && rows[0].PaymentOrderID == picked.ID {
-			return nil, apperr.FailedPrecondition("這個爭議已經指定給這張訂單")
+			return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentDisputeAlreadyAssigned())
 		}
 		previous := make([]string, len(rows))
 		for i, r := range rows {
@@ -122,13 +123,13 @@ func (s *Service) AssignDispute(ctx context.Context, actor adminActor, disputeID
 }
 
 func (s *Service) SetDisputeAbsorbed(ctx context.Context, actor adminActor, disputeID uuid.UUID, absorbed bool, reason string) error {
-	reason, err := closureText(reason, "Reason", "理由必填，且不得超過 255 個字元")
+	reason, err := closureText(reason, "Reason", text.PaymentReasonInvalid(text.PaymentReasonInvalidArgs{Max: closureTextMax}))
 	if err != nil {
 		return err
 	}
 	return s.changeDispute(ctx, actor, disputeID, func(ctx context.Context, q *store.Queries, _ store.PaymentPayment, d store.PaymentDispute) (map[string]any, error) {
 		if (d.PlatformAbsorbedAt != nil) == absorbed {
-			return nil, apperr.FailedPrecondition("爭議已經是這個承擔方式")
+			return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentDisputeSameAbsorber())
 		}
 		params := store.SetDisputeAbsorbedParams{ID: d.ID}
 		if absorbed {
@@ -149,7 +150,7 @@ func (s *Service) changeDispute(ctx context.Context, actor adminActor, disputeID
 		q := store.New(s.d.DB.Conn(ctx))
 		found, err := q.DisputeByID(ctx, disputeID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這筆爭議")
+			return apperr.ForUser(apperr.KindNotFound, text.PaymentDisputeNotFound())
 		}
 		if err != nil {
 			return err

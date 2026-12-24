@@ -20,9 +20,9 @@ schema `payment`（`db/schema.sql`）：`accounts`（收款帳戶，擁有者鍵
 
 ## 模組內部結構
 
-- 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名、事件（`events.go`）與錯誤。
-- `internal/account`：收款帳戶的 use case、port 與 adapter、job（子領域規則見 `internal/account/AGENTS.md`）。`internal/charge`：付款（不變量見 `internal/charge/AGENTS.md`，兩個子領域互不 import）。`internal/model`：對外型別與事件。`internal/store`：sqlc 生成，不得手改。
-- 依賴圖的唯一來源是 `internal/arch/modules.go`：payment 是葉節點，不 import 任何模組；擁有者的聯絡信箱經組裝點注入的 `Owners`（建立外部帳戶時才讀，不存副本）；店家是否關閉讀自己的副本 `closed_stores`。
+- 根套件只保留組裝、轉呼叫、型別別名、事件（`events.go`）與錯誤。
+- `internal/account`：收款帳戶（規則見 `internal/account/AGENTS.md`）。`internal/charge`：付款（規則見 `internal/charge/AGENTS.md`），兩者互不 import。`internal/model`：對外型別與事件。`internal/store`：sqlc 生成，不得手改。`internal/text`：錯誤句（`make uitext`）；金流商回傳的原文只進 log。
+- 依賴圖在 `internal/arch/modules.go`：payment 是葉節點，不 import 任何模組；擁有者的聯絡信箱經組裝點注入的 `Owners`（建立外部帳戶時才讀，不存副本）；店家是否關閉讀自己的副本 `closed_stores`。
 
 ## 不變量
 

@@ -122,7 +122,7 @@ func (s *Service) applyLate(ctx context.Context, q *store.Queries, locked store.
 func ptr[T any](v T) *T { return &v }
 
 func (s *Service) CancelAttempt(ctx context.Context, attemptID uuid.UUID) error {
-	if err := s.requireProvider(); err != nil {
+	if err := s.requireProvider(ctx); err != nil {
 		return err
 	}
 	if _, ok := db.TxFrom(ctx); ok {

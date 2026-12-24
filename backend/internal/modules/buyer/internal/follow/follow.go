@@ -204,12 +204,12 @@ func (service *Service) SubscriberStats(ctx context.Context, storeID int64, wind
 		return model.SubscriberStats{}, err
 	}
 	if len(windows) < 1 || len(windows) > model.MaxStatsWindows {
-		return model.SubscriberStats{}, apperr.InvalidInput("時間窗必須是 1 到 %d 個", model.MaxStatsWindows)
+		return model.SubscriberStats{}, apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("time windows must number 1 to %d", model.MaxStatsWindows))
 	}
 	starts, ends := make([]time.Time, len(windows)), make([]time.Time, len(windows))
 	for i, w := range windows {
 		if !w.Start.Before(w.End) {
-			return model.SubscriberStats{}, apperr.InvalidInput("時間窗的起點必須早於終點")
+			return model.SubscriberStats{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "a time window must start before it ends")
 		}
 		starts[i], ends[i] = w.Start, w.End
 	}
@@ -229,7 +229,7 @@ func (service *Service) SubscriberStats(ctx context.Context, storeID int64, wind
 
 func (service *Service) ListLiveFollowerAccounts(ctx context.Context, storeID, afterBuyerID int64, limit int, followedBy time.Time) ([]model.AccountRef, error) {
 	if storeID <= 0 || afterBuyerID < 0 || limit < 1 || limit > model.MaxLiveAccountsPage || followedBy.IsZero() {
-		return nil, apperr.InvalidInput("追蹤者分頁參數不合法")
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid subscriber page parameters")
 	}
 	rows, err := store.New(service.deps.DB.Conn(ctx)).ListLiveFollowerAccounts(ctx, store.ListLiveFollowerAccountsParams{
 		StoreID: storeID, AfterBuyerID: afterBuyerID, FollowedBy: followedBy, PageSize: int32(limit), //nolint:gosec // 上面已限制在 1 到 1000

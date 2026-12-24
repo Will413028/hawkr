@@ -1,0 +1,338 @@
+{
+  "default": {
+    "payment.account_closing": {
+      "message": "收款帳戶正在關閉",
+      "description": "收款帳戶正在清理。"
+    },
+    "payment.account_disabled": {
+      "message": "收款帳戶已被金流商停用",
+      "description": "金流商停用了收款帳戶。"
+    },
+    "payment.account_missing": {
+      "message": "店家還沒有收款帳戶",
+      "description": "店家沒有收款帳戶。"
+    },
+    "payment.account_not_created": {
+      "message": "收款帳戶還沒有建立",
+      "description": "收款帳戶還在建立中或建立失敗。"
+    },
+    "payment.account_other_provider": {
+      "message": "收款帳戶不是由目前的金流商建立",
+      "description": "收款帳戶屬於別的金流商。"
+    },
+    "payment.account_read_unavailable": {
+      "message": "暫時無法向金流商讀取收款帳戶，請稍後再試",
+      "description": "讀取金流商的收款帳戶暫時失敗。"
+    },
+    "payment.account_refreshing": {
+      "message": "收款帳戶正在重新整理，請稍後再試",
+      "description": "另一個請求正在向金流商讀取收款帳戶。"
+    },
+    "payment.account_unknown_to_provider": {
+      "message": "金流商沒有這個收款帳戶",
+      "description": "金流商回覆帳戶不存在。"
+    },
+    "payment.earnings_not_found": {
+      "message": "找不到這張訂單的入帳",
+      "description": "訂單沒有入帳紀錄或不屬於店家。"
+    },
+    "payment.mixed_currencies": {
+      "message": "一筆付款只能有一種幣別",
+      "description": "合併付款的訂單幣別不同。"
+    },
+    "payment.onboarding_not_configured": {
+      "message": "尚未設定收款開通",
+      "description": "平台沒有設定收款開通的金流商。"
+    },
+    "payment.onboarding_unavailable": {
+      "message": "目前無法開通收款帳戶",
+      "description": "金流商拒絕建立開通工作階段。"
+    },
+    "payment.order_changed": {
+      "message": "訂單內容在付款建立之後變動了",
+      "description": "訂單與既有付款的內容不一致。"
+    },
+    "payment.order_not_found": {
+      "message": "找不到這張訂單",
+      "description": "要付款的訂單不存在或不屬於呼叫者。"
+    },
+    "payment.order_not_payable": {
+      "message": "訂單目前不能付款",
+      "description": "訂單狀態不能付款。"
+    },
+    "payment.order_without_currency": {
+      "message": "訂單沒有幣別",
+      "description": "訂單缺少幣別。"
+    },
+    "payment.orders_in_other_payments": {
+      "message": "這些訂單已分屬不同的付款",
+      "description": "合併付款的訂單各自屬於不同的付款。"
+    },
+    "payment.orders_payment_mismatch": {
+      "message": "訂單已屬於另一筆付款，訂單集合不符",
+      "description": "訂單屬於另一筆付款，且訂單組合不同。"
+    },
+    "payment.payment_info_unavailable": {
+      "message": "暫時無法取得付款資訊",
+      "description": "向金流商讀取付款失敗。"
+    },
+    "payment.payment_not_found": {
+      "message": "找不到這筆付款",
+      "description": "付款不存在或不屬於呼叫者。"
+    },
+    "payment.provider_not_configured": {
+      "message": "尚未設定付款",
+      "description": "平台沒有設定付款的金流商。"
+    },
+    "payment.zero_amount_order": {
+      "message": "零元訂單不經金流商付款",
+      "description": "訂單金額是零。"
+    }
+  },
+  "staff": {
+    "payment.admin_account_closing": {
+      "message": "收款帳戶正在關閉",
+      "description": "後台操作正在清理的收款帳戶。"
+    },
+    "payment.admin_account_missing": {
+      "message": "店家還沒有收款帳戶",
+      "description": "後台操作的店家沒有收款帳戶。"
+    },
+    "payment.admin_account_not_created": {
+      "message": "收款帳戶還沒有建立",
+      "description": "後台重新整理尚未建立的收款帳戶。"
+    },
+    "payment.admin_onboarding_not_configured": {
+      "message": "尚未設定收款開通",
+      "description": "後台操作收款帳戶時，平台沒有設定收款開通。"
+    },
+    "payment.admin_order_no_length": {
+      "message": "訂單編號長度不合",
+      "description": "後台清單篩選的訂單編號過長。"
+    },
+    "payment.admin_payment_missing": {
+      "message": "找不到這筆付款",
+      "description": "後台操作的付款不存在。"
+    },
+    "payment.admin_refund_missing": {
+      "message": "找不到這筆退款",
+      "description": "後台操作的退款不存在。"
+    },
+    "payment.anomaly_evidence_required": {
+      "message": "結案成成功需要 provider 物件 ID 作為證據",
+      "description": "人工結案為成功時沒有填證據。"
+    },
+    "payment.anomaly_note_invalid": {
+      "message": "結案備註必填，且不得超過 {max} 個字元",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "結案備註空白或過長。"
+    },
+    "payment.anomaly_reason_mismatch": {
+      "message": "結案原因與結果不相容",
+      "description": "結案原因不適用於所選結果。"
+    },
+    "payment.anomaly_reason_required": {
+      "message": "結案原因必填",
+      "description": "人工結案沒有選原因。"
+    },
+    "payment.approval_purge_pending": {
+      "message": "店家的收款帳戶正在清理中，等清理完成後才能核准",
+      "description": "核准店家時收款帳戶還在清理。"
+    },
+    "payment.create_key_expired": {
+      "message": "建立結果不明且已超過金流商保存冪等鍵的期限；重試會建立新的收款帳戶，需要先確認金流商那邊沒有這家店的帳戶",
+      "description": "重試建立前需要確認金流商沒有帳戶。"
+    },
+    "payment.create_not_failed": {
+      "message": "收款帳戶不是建立失敗的狀態",
+      "description": "重試建立時帳戶不是失敗狀態。"
+    },
+    "payment.dispute_already_allocated": {
+      "message": "這個爭議已依各訂單金額分配，不能改指定",
+      "description": "爭議已按金額分配。"
+    },
+    "payment.dispute_already_assigned": {
+      "message": "這個爭議已經指定給這張訂單",
+      "description": "重複指定同一張訂單。"
+    },
+    "payment.dispute_id_required": {
+      "message": "爭議編號必填",
+      "description": "登記爭議取回沒有填爭議編號。"
+    },
+    "payment.dispute_not_debited": {
+      "message": "這個爭議還沒有扣款，不能指定訂單",
+      "description": "爭議尚未扣款。"
+    },
+    "payment.dispute_not_found": {
+      "message": "找不到這筆爭議",
+      "description": "後台操作的爭議不存在。"
+    },
+    "payment.dispute_not_won": {
+      "message": "爭議還沒由買家勝出，不能登記成已取回",
+      "description": "爭議尚未由買家勝出。"
+    },
+    "payment.dispute_open": {
+      "message": "付款有進行中的銀行爭議，不能再退給買家",
+      "description": "爭議進行中不能退款。"
+    },
+    "payment.dispute_other_payment": {
+      "message": "這個爭議不屬於這筆付款",
+      "description": "爭議和退款的付款不同。"
+    },
+    "payment.dispute_same_absorber": {
+      "message": "爭議已經是這個承擔方式",
+      "description": "承擔方式沒有改變。"
+    },
+    "payment.dispute_superseded": {
+      "message": "這個爭議屬於已被取代的付款，不向賣家扣款",
+      "description": "爭議的付款已被取代。"
+    },
+    "payment.duplicate_refund_missing": {
+      "message": "找不到這筆待處理的重複退款",
+      "description": "重複退款不存在或已處理。"
+    },
+    "payment.evidence_changed": {
+      "message": "核對 provider 之後這筆紀錄又變動了，請重新核對",
+      "description": "核對期間紀錄變動。"
+    },
+    "payment.evidence_mismatch": {
+      "message": "provider 上查到的物件與證據或這筆紀錄對不起來，不能結案成成功",
+      "description": "金流商的物件與紀錄不符。"
+    },
+    "payment.money_outstanding": {
+      "message": "店家還有未了結的退款、撥款或銀行爭議，不能清除收款帳戶",
+      "description": "清除收款帳戶時還有未了結的款項。"
+    },
+    "payment.movement_not_found": {
+      "message": "找不到這筆移動",
+      "description": "後台操作的資金移動不存在。"
+    },
+    "payment.no_provider_payment": {
+      "message": "付款沒有可查回的 provider 付款，不能結案成成功",
+      "description": "付款在金流商沒有對應物件。"
+    },
+    "payment.not_anomaly": {
+      "message": "這筆不在 ANOMALY，不能人工結案",
+      "description": "紀錄已不在異常狀態。"
+    },
+    "payment.note_invalid": {
+      "message": "備註必填，且不得超過 {max} 個字元",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "備註空白或過長。"
+    },
+    "payment.nothing_unpaid": {
+      "message": "這張訂單應收沒有可以登記的未撥金額",
+      "description": "沒有未撥金額。"
+    },
+    "payment.order_not_in_dispute": {
+      "message": "這張訂單不屬於這筆爭議的付款",
+      "description": "指定的訂單不在爭議的付款裡。"
+    },
+    "payment.order_receivable_missing": {
+      "message": "找不到這張訂單應收",
+      "description": "訂單應收不存在。"
+    },
+    "payment.payout_date_required": {
+      "message": "匯款日期必填",
+      "description": "登記其他方式撥付沒有填日期。"
+    },
+    "payment.previous_attempt_may_have_succeeded": {
+      "message": "前一次嘗試可能其實已退成功，必須先到金流商後台核對",
+      "description": "重試退款前需要人工核對。"
+    },
+    "payment.provider_gone": {
+      "message": "這筆付款屬於已無法查回的 provider，不能結案成成功",
+      "description": "付款的金流商已無法查詢。"
+    },
+    "payment.provider_object_id_too_long": {
+      "message": "provider 物件 ID 過長",
+      "description": "人工結案輸入的物件 ID 超過上限。"
+    },
+    "payment.provider_object_taken": {
+      "message": "這個 provider 物件 ID 已對應到別的紀錄",
+      "description": "物件 ID 已被別的紀錄使用。"
+    },
+    "payment.purge_key_expired": {
+      "message": "建立結果不明且已超過金流商保存冪等鍵的期限（30 天），無法再以同一把鍵向金流商查回；請先到金流商後台確認，再刪除對應",
+      "description": "重試清理時冪等鍵已過期。"
+    },
+    "payment.purge_not_closable": {
+      "message": "收款帳戶的清理不在無法關閉的狀態",
+      "description": "清理沒有卡在無法關閉。"
+    },
+    "payment.purge_recovering_delete": {
+      "message": "正在以同一把鍵向金流商取回外部帳戶，完成前不能刪除對應；請稍後重新整理",
+      "description": "刪除對應時正在找回外部帳戶。"
+    },
+    "payment.purge_recovering_retry": {
+      "message": "正在以同一把鍵向金流商取回外部帳戶，請稍後重新整理",
+      "description": "重試清理時正在找回外部帳戶。"
+    },
+    "payment.reason_invalid": {
+      "message": "理由必填，且不得超過 {max} 個字元",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "後台操作的理由空白或過長。"
+    },
+    "payment.reference_invalid": {
+      "message": "參考編號必填，且不得超過 {max} 個字元",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "登記匯款的參考編號空白或過長。"
+    },
+    "payment.refund_date_required": {
+      "message": "退款日期必填",
+      "description": "登記外部退款沒有填日期。"
+    },
+    "payment.refund_not_needs_action": {
+      "message": "這筆退款不在「待處理」，不能做這個動作",
+      "description": "退款不在待處理狀態。"
+    },
+    "payment.refund_unavailable": {
+      "message": "付款目前不能退款（沒有外部付款或屬於別的付款服務）",
+      "description": "付款在目前的金流商無法退款。"
+    },
+    "payment.reversal_exceeds": {
+      "message": "收回金額超過目標轉帳的剩餘可撤金額",
+      "description": "撤回金額大於可撤金額。"
+    },
+    "payment.reversals_mismatch": {
+      "message": "provider 上這筆轉帳的撤回列表合計與轉帳已撤金額對不起來，不能結案成成功",
+      "description": "金流商的撤回合計不符。"
+    },
+    "payment.settlement_not_stuck": {
+      "message": "這張訂單沒有卡住的對平，不需要重新嘗試",
+      "description": "訂單的對平沒有卡住。"
+    },
+    "payment.single_order_dispute": {
+      "message": "單一訂單的付款不需要指定訂單",
+      "description": "付款只有一張訂單。"
+    },
+    "payment.store_not_closed": {
+      "message": "店家還沒關閉，不能登記已用其他方式撥付",
+      "description": "店家仍在營運。"
+    },
+    "payment.unonboarded_not_listed": {
+      "message": "收款帳戶未開通的訂單不列在這張清單",
+      "description": "後台以未開通原因篩選卡住的撥款。"
+    },
+    "payment.unpaid_changed": {
+      "message": "未撥金額已經改變，請重新整理後再登記",
+      "description": "畫面上的未撥金額已過期。"
+    }
+  }
+}

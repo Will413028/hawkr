@@ -225,7 +225,7 @@ func sameDebit(stored *int64, listed *DisputeDebit) bool {
 }
 
 func (s *Service) DisputesByOrderNos(ctx context.Context, orderNos []string) ([]model.OrderDisputes, error) {
-	keys, err := batchKeys(orderNos, "訂單編號")
+	keys, err := batchKeys(orderNos, "order numbers")
 	if err != nil || len(keys) == 0 {
 		return nil, err
 	}

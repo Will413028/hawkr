@@ -94,8 +94,8 @@
    "id": "resolve-note-not-trimmed",
    "stack": "go",
    "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
-   "old": "\tnote = trimtext.Trim(note)\n\tif n := utf8.RuneCountInString(note); n < 1 || n > model.ResolutionNoteMaxRunes {\n\t\treturn \"\", apperr.InvalidInputOn([]string{\"Note\"}, \"結案備註必填",
-   "new": "\tnote = strings.ToUpper(note)\n\t_ = trimtext.Trim\n\tif n := utf8.RuneCountInString(note); n < 1 || n > model.ResolutionNoteMaxRunes {\n\t\treturn \"\", apperr.InvalidInputOn([]string{\"Note\"}, \"結案備註必填",
+   "old": "\tnote = trimtext.Trim(note)\n\tif n := utf8.RuneCountInString(note); n < 1 || n > model.ResolutionNoteMaxRunes {\n\t\treturn \"\", apperr.ForUser(apperr.KindInvalidInput, text.PaymentAnomalyNoteInvalid",
+   "new": "\tnote = strings.ToUpper(note)\n\t_ = trimtext.Trim\n\tif n := utf8.RuneCountInString(note); n < 1 || n > model.ResolutionNoteMaxRunes {\n\t\treturn \"\", apperr.ForUser(apperr.KindInvalidInput, text.PaymentAnomalyNoteInvalid",
    "test": "internal/modules/payment/internal/charge ^TestValidateResolutionChecksTheReasonAgainstTheOutcomeAndBoundsTheNote$",
    "why": "備註沒有去頭尾空白（也不檢查空白備註）。"
   },

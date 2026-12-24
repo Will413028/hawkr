@@ -120,7 +120,7 @@ type PayoutDeadlineApproaching struct {
 func Positive(ids ...int64) error {
 	for _, id := range ids {
 		if id <= 0 {
-			return apperr.InvalidInput("ID 必須為正數")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ids must be positive")
 		}
 	}
 	return nil

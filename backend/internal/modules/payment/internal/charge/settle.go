@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/workqueue"
@@ -417,7 +418,7 @@ func (s *Service) logSourceCapacity(ctx context.Context, order store.PaymentPaym
 }
 
 func (s *Service) ReleaseOrderSettlement(ctx context.Context, orderNo string) (model.SettlementRelease, error) {
-	if err := s.requireProvider(); err != nil {
+	if err := s.requireProvider(ctx); err != nil {
 		return model.SettlementRelease{}, err
 	}
 	if _, ok := db.TxFrom(ctx); ok {
@@ -428,7 +429,7 @@ func (s *Service) ReleaseOrderSettlement(ctx context.Context, orderNo string) (m
 		q := store.New(s.d.DB.Conn(ctx))
 		pay, err := q.LockPaymentByOrderNo(ctx, trimOrderNo(orderNo))
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這筆付款")
+			return apperr.DeveloperOnly(apperr.KindNotFound, "payment not found")
 		}
 		if err != nil {
 			return err
@@ -438,7 +439,7 @@ func (s *Service) ReleaseOrderSettlement(ctx context.Context, orderNo string) (m
 			return err
 		}
 		if pay.Status != string(model.PaymentSucceeded) {
-			return apperr.FailedPrecondition("付款尚未入帳，不能放行撥款")
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the payment has not been captured and the settlement cannot be released")
 		}
 		now := s.d.Now().UTC()
 		fresh := order.ReleasedAt == nil
@@ -471,13 +472,13 @@ func (s *Service) RetryOrderSettlement(ctx context.Context, actor adminActor, or
 		q := store.New(s.d.DB.Conn(ctx))
 		_, order, err := lockOrder(ctx, q, orderID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這張訂單應收")
+			return apperr.ForUser(apperr.KindNotFound, text.PaymentOrderReceivableMissing())
 		}
 		if err != nil {
 			return err
 		}
 		if order.SettleBlockedReason == nil {
-			return apperr.FailedPrecondition("這張訂單沒有卡住的對平，不需要重新嘗試")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentSettlementNotStuck())
 		}
 		now := s.d.Now().UTC()
 		detail := map[string]any{"reason": *order.SettleBlockedReason, "note": note}

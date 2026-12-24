@@ -48,7 +48,7 @@ type paidCancel struct {
 
 func (s *Service) ListPaidStoreOrderIDs(ctx context.Context, storeID int64, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	if storeID <= 0 || limit < 1 || limit > sweepBatchSize {
-		return nil, apperr.InvalidInput("店家 ID 或批次大小不合法")
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid store id or batch size")
 	}
 	return s.q(ctx).ListPaidStoreOrderIDs(ctx, store.ListPaidStoreOrderIDsParams{StoreID: storeID, AfterID: after, BatchSize: int32(limit)})
 }
@@ -83,7 +83,7 @@ func (s *Service) CancelOrder(ctx context.Context, buyerID int64, orderNo string
 		err = s.d.Pending.CancelPendingByBuyer(ctx, o.CheckoutID, o.ID)
 	case model.StatusPaid:
 		if model.SourceKind(o.SourceKind) == model.SourceQuote {
-			return CancelResult{}, apperr.FailedPrecondition("a paid quote order can only be cancelled by the seller").
+			return CancelResult{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "a paid quote order can only be cancelled by the seller").
 				WithReason(apperr.ReasonQuoteOrderCancelBySellerOnly)
 		}
 		err = s.cancelPaid(ctx, o, paidCancel{role: model.RoleBuyer, reason: model.CancelReasonBuyerRequested, at: s.d.Now().UTC()})
@@ -102,11 +102,11 @@ func (s *Service) CancelSellerOrder(ctx context.Context, in SellerCancelInput) (
 	}
 	remark := trimtext.Trim(in.Remark)
 	if remark == "" {
-		return CancelResult{}, apperr.InvalidInputOn([]string{"remark"}, "a cancellation reason is required").
+		return CancelResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "a cancellation reason is required").On("remark").
 			WithReason(apperr.ReasonCancelReasonRequired)
 	}
 	if utf8.RuneCountInString(remark) > model.MaxCancelSellerOrderRequestRemarkRunes {
-		return CancelResult{}, apperr.InvalidInputOn([]string{"remark"}, "%s", text.OrderingCancelReasonTooLong(uitext.LocaleFrom(ctx), text.OrderingCancelReasonTooLongArgs{Max: model.MaxCancelSellerOrderRequestRemarkRunes}))
+		return CancelResult{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingCancelReasonTooLong(uitext.LocaleFrom(ctx), text.OrderingCancelReasonTooLongArgs{Max: model.MaxCancelSellerOrderRequestRemarkRunes})).On("remark")
 	}
 	owned := func(o order) bool { return o.StoreID == in.StoreID }
 	o, err := s.ownedOrder(ctx, orderNo, owned)

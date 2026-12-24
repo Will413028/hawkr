@@ -9,14 +9,15 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-var errNotRevocable = apperr.FailedPrecondition("取消訂單與取消後到帳的退款不能撤銷")
+var errNotRevocable = apperr.ForUser(apperr.KindFailedPrecondition, text.OrderingRefundWaiveNotRevocable())
 
-var errBasisChanged = apperr.FailedPrecondition("退款依據和這筆退款對不起來或已經變動，請重新整理後再試")
+var errBasisChanged = apperr.ForUser(apperr.KindFailedPrecondition, text.OrderingRefundWaiveBasisChanged())
 
 func (s *Service) WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, reason string) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {

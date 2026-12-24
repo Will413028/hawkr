@@ -94,8 +94,8 @@
       "id": "retry-purge-skips-outstanding-check",
       "stack": "go-integration",
       "file": "backend/internal/modules/payment/internal/account/service.go",
-      "old": "\n\t\tif locked.PurgeReplayRequestedAt != nil {\n\t\t\treturn apperr.FailedPrecondition(\"正在以同一把鍵向金流商取回外部帳戶，請稍後重新整理\")\n\t\t}\n\t\tif outstanding {\n",
-      "new": "\n\t\tif locked.PurgeReplayRequestedAt != nil {\n\t\t\treturn apperr.FailedPrecondition(\"正在以同一把鍵向金流商取回外部帳戶，請稍後重新整理\")\n\t\t}\n\t\tif outstanding && false {\n",
+      "old": "\n\t\tif locked.PurgeReplayRequestedAt != nil {\n\t\t\treturn apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentPurgeRecoveringRetry())\n\t\t}\n\t\tif outstanding {\n",
+      "new": "\n\t\tif locked.PurgeReplayRequestedAt != nil {\n\t\t\treturn apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentPurgeRecoveringRetry())\n\t\t}\n\t\tif outstanding && false {\n",
       "test": "internal/modules/payment ^TestRetryPurgeAndDeleteMappingRefuseWhileMoneyIsUnsettled$",
       "why": "RetryPurge 不套用款項檢查"
     },
@@ -103,8 +103,8 @@
       "id": "delete-mapping-skips-outstanding-check",
       "stack": "go-integration",
       "file": "backend/internal/modules/payment/internal/account/service.go",
-      "old": "\n\t\tif locked.PurgeReplayRequestedAt != nil {\n\t\t\treturn apperr.FailedPrecondition(\"正在以同一把鍵向金流商取回外部帳戶，完成前不能刪除對應；請稍後重新整理\")\n\t\t}\n\t\tif outstanding {\n",
-      "new": "\n\t\tif locked.PurgeReplayRequestedAt != nil {\n\t\t\treturn apperr.FailedPrecondition(\"正在以同一把鍵向金流商取回外部帳戶，完成前不能刪除對應；請稍後重新整理\")\n\t\t}\n\t\tif outstanding && false {\n",
+      "old": "\n\t\tif locked.PurgeReplayRequestedAt != nil {\n\t\t\treturn apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentPurgeRecoveringDelete())\n\t\t}\n\t\tif outstanding {\n",
+      "new": "\n\t\tif locked.PurgeReplayRequestedAt != nil {\n\t\t\treturn apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentPurgeRecoveringDelete())\n\t\t}\n\t\tif outstanding && false {\n",
       "test": "internal/modules/payment ^TestRetryPurgeAndDeleteMappingRefuseWhileMoneyIsUnsettled$",
       "why": "DeleteMapping 不套用款項檢查"
     },

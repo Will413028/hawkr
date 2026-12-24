@@ -17,6 +17,7 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -24,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -491,9 +493,14 @@ func TestGetPaymentReturnsTheSecretOnlyWhileAwaitingAndOnlyToTheOwner(t *testing
 	if _, err := f.module.GetPayment(ctx, 11, "nope"); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的付款：%v", err)
 	}
-	f.fake.FailGet(errors.New("讀取失敗"))
-	if _, err := f.module.GetPayment(ctx, 11, "O-8"); apperr.KindOf(err) != apperr.KindUnavailable {
+	f.fake.FailGet(errors.New("sk_live_provider_detail"))
+	_, err = f.module.GetPayment(uitext.WithLocale(ctx, uitext.EN), 11, "O-8")
+	var unavailable *apperr.Error
+	if !errors.As(err, &unavailable) || unavailable.Kind() != apperr.KindUnavailable {
 		t.Fatalf("provider 讀取失敗：%v", err)
+	}
+	if sentence, locale, ok := unavailable.UserSentence(); !ok || locale != uitext.EN || sentence != text.PaymentPaymentInfoUnavailable(uitext.EN).String() {
+		t.Fatalf("使用者句 = %q（%s），%v", sentence, locale, ok)
 	}
 	must(t, f.fake.Settle(f.externalOf(t, "O-8"), PaymentStateProcessing, f.now))
 	before := len(f.paymentIDs(t, kindChargeSync))

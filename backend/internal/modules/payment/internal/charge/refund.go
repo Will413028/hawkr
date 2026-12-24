@@ -93,7 +93,7 @@ func providerFailureReason(code string) string {
 }
 
 func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (model.Refund, error) {
-	if err := s.requireProvider(); err != nil {
+	if err := s.requireProvider(ctx); err != nil {
 		return model.Refund{}, err
 	}
 	if _, ok := db.TxFrom(ctx); ok {
@@ -101,20 +101,20 @@ func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (mod
 	}
 	orderNo, key := strings.TrimSpace(in.OrderNo), strings.TrimSpace(in.RequestKey)
 	if n := utf8.RuneCountInString(orderNo); n < 1 || n > 64 {
-		return model.Refund{}, apperr.InvalidInput("訂單編號長度不合")
+		return model.Refund{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid order number length")
 	}
 	if n := utf8.RuneCountInString(key); n < 1 || n > requestKeyMax {
-		return model.Refund{}, apperr.InvalidInput("退款冪等鍵長度不合")
+		return model.Refund{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid refund request key length")
 	}
 	if in.Amount <= 0 {
-		return model.Refund{}, apperr.InvalidInput("退款金額必須大於零")
+		return model.Refund{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "the refund amount must be positive")
 	}
 	var out store.PaymentRefund
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		pay, err := q.LockPaymentByOrderNo(ctx, orderNo)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這筆付款")
+			return apperr.DeveloperOnly(apperr.KindNotFound, "payment not found")
 		}
 		if err != nil {
 			return err
@@ -126,7 +126,7 @@ func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (mod
 		existing, err := q.RefundByRequestKey(ctx, store.RefundByRequestKeyParams{PaymentOrderID: order.ID, RequestKey: key})
 		if err == nil {
 			if existing.Amount != in.Amount || existing.Auto != in.Auto {
-				return apperr.FailedPrecondition("這把退款冪等鍵已用於內容不同的退款")
+				return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the refund request key was used for a different refund")
 			}
 			out = existing
 			return nil
@@ -135,17 +135,17 @@ func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (mod
 			return err
 		}
 		if pay.Status != string(model.PaymentSucceeded) {
-			return apperr.FailedPrecondition("付款尚未入帳，不能退款")
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the payment has not been captured and cannot be refunded")
 		}
 		totals, err := q.RefundTotals(ctx, order.ID)
 		if err != nil {
 			return err
 		}
 		if in.Amount > order.Amount-totals.Withheld {
-			return apperr.FailedPrecondition("退款總額超過這張訂單的應收金額")
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the refund total exceeds the order receivable")
 		}
 		if !s.refundable(pay) {
-			return apperr.FailedPrecondition("付款目前不能退款（沒有外部付款或屬於別的付款服務）")
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the payment cannot be refunded by the current provider")
 		}
 		insert := store.InsertRefundParams{
 			ID: s.d.NewID(), PaymentOrderID: order.ID, RequestKey: key, Amount: in.Amount, Currency: order.Currency, Auto: in.Auto, Now: s.d.Now().UTC(),
@@ -203,7 +203,7 @@ func (s *Service) Refund(ctx context.Context, refundID uuid.UUID, final bool) er
 }
 
 func (s *Service) refund(ctx context.Context, refundID uuid.UUID) error {
-	if err := s.requireProvider(); err != nil {
+	if err := s.requireProvider(ctx); err != nil {
 		return err
 	}
 	q := store.New(s.d.DB.Conn(ctx))

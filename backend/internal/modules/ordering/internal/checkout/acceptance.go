@@ -27,7 +27,7 @@ func (s *Service) CreateFromAcceptance(ctx context.Context, in model.AcceptanceO
 		return zero, err
 	}
 	if !calendarCovers(cal, paymentDueAt, int(in.HandlingDays), 0) {
-		return zero, apperr.FailedPrecondition("calendar does not cover payment deadline plus handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
+		return zero, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "calendar does not cover payment deadline plus handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
 	}
 	status, paidAt, handlingDueAt, err := initialState(cal, now, payable, in.HandlingDays)
 	if err != nil {

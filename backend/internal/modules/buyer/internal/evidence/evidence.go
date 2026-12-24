@@ -13,11 +13,13 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	pevidence "github.com/Will413028/hawkr/backend/internal/platform/evidence"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Media interface {
@@ -96,7 +98,7 @@ func (s *Service) FreezeReport(ctx context.Context, in FreezeInput) (Snapshot, e
 	q := s.q(ctx)
 	current, err := q.BuyerForEvidence(ctx, in.BuyerID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Snapshot{}, apperr.NotFound("buyer evidence target not found")
+		return Snapshot{}, apperr.ForUser(apperr.KindNotFound, text.BuyerEvidenceTargetNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return Snapshot{}, err

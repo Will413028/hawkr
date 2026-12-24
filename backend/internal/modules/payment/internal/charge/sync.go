@@ -94,14 +94,14 @@ func (s *Service) markEventsProcessed(ctx context.Context, provider, external st
 func (s *Service) ReceiveEvent(ctx context.Context, header http.Header, body []byte) error {
 	p := s.d.Provider
 	if p == nil {
-		return apperr.FailedPrecondition("尚未設定付款")
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "payments are not configured")
 	}
 	ev, err := p.ParseEvent(header, body)
 	if errors.Is(err, ErrIgnoredEvent) {
 		return nil
 	}
 	if errors.Is(err, ErrInvalidEvent) {
-		return apperr.InvalidInput("事件的簽章或格式不合")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "the event signature or format is invalid")
 	}
 	if err != nil {
 		return err

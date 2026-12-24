@@ -11,9 +11,11 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func (s *Service) Sync(ctx context.Context, storeID int64) (again bool, err error) {
@@ -115,16 +117,17 @@ func busyRetryAfter(claimedAt, fetchedAt *time.Time, now time.Time) time.Duratio
 	return max(claimedAt.Add(ReadDebounce).Sub(now), time.Second)
 }
 
-func busyOutcome(claimedAt, fetchedAt *time.Time, now time.Time) error {
+func busyOutcome(l uitext.Locale, claimedAt, fetchedAt *time.Time, now time.Time) error {
 	if wait := busyRetryAfter(claimedAt, fetchedAt, now); wait > 0 {
-		return apperr.ResourceExhausted(wait, "收款帳戶正在重新整理，請稍後再試")
+		return apperr.ForUser(apperr.KindResourceExhausted, text.PaymentAccountRefreshing(l)).WithRetryAfter(wait)
 	}
 	return nil
 }
 
 func (s *Service) SyncUnlessFresh(ctx context.Context, storeID int64) error {
+	l := uitext.LocaleFrom(ctx)
 	if s.d.Provider == nil {
-		return apperr.FailedPrecondition("尚未設定收款開通")
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOnboardingNotConfigured(l))
 	}
 	now := s.d.Now().UTC()
 	cutoff := staleBefore(now)
@@ -143,13 +146,13 @@ func (s *Service) SyncUnlessFresh(ctx context.Context, storeID int64) error {
 		if cur.CreateCompletedAt == nil {
 			return nil
 		}
-		return busyOutcome(cur.SellerReadClaimedAt, cur.FetchedAt, now)
+		return busyOutcome(l, cur.SellerReadClaimedAt, cur.FetchedAt, now)
 	}
 	if err != nil {
 		return err
 	}
 	if row.Provider != s.d.Provider.Name() {
-		return apperr.FailedPrecondition("收款帳戶不是由目前的金流商建立")
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentAccountOtherProvider(l))
 	}
 	again, err := s.syncRow(ctx, row)
 	if err != nil {
@@ -157,9 +160,9 @@ func (s *Service) SyncUnlessFresh(ctx context.Context, storeID int64) error {
 		case ctx.Err() != nil:
 			return err
 		case errors.Is(err, ErrPermanent):
-			return apperr.WithCause(apperr.FailedPrecondition("金流商沒有這個收款帳戶"), err)
+			return apperr.WithCause(apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentAccountUnknownToProvider(l)), err)
 		default:
-			return apperr.WithCause(apperr.Unavailable("暫時無法向金流商讀取收款帳戶，請稍後再試"), err)
+			return apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.PaymentAccountReadUnavailable(l)), err)
 		}
 	}
 	if again {
@@ -170,20 +173,20 @@ func (s *Service) SyncUnlessFresh(ctx context.Context, storeID int64) error {
 
 func (s *Service) Refresh(ctx context.Context, storeID int64) (model.PaymentAccount, error) {
 	if s.d.Provider == nil {
-		return model.PaymentAccount{}, apperr.FailedPrecondition("尚未設定收款開通")
+		return model.PaymentAccount{}, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentAdminOnboardingNotConfigured())
 	}
 	row, err := store.New(s.d.DB.Conn(ctx)).PaymentAccountByStore(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.PaymentAccount{}, apperr.NotFound("店家還沒有收款帳戶")
+		return model.PaymentAccount{}, apperr.ForUser(apperr.KindNotFound, text.PaymentAdminAccountMissing())
 	}
 	if err != nil {
 		return model.PaymentAccount{}, err
 	}
 	if row.CreateCompletedAt == nil {
-		return model.PaymentAccount{}, apperr.FailedPrecondition("收款帳戶還沒有建立")
+		return model.PaymentAccount{}, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentAdminAccountNotCreated())
 	}
 	if row.PurgePendingAt != nil {
-		return model.PaymentAccount{}, apperr.FailedPrecondition("收款帳戶正在關閉")
+		return model.PaymentAccount{}, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentAdminAccountClosing())
 	}
 	if err := s.SyncUnlessFresh(ctx, storeID); err != nil {
 		return model.PaymentAccount{}, err
@@ -193,7 +196,7 @@ func (s *Service) Refresh(ctx context.Context, storeID int64) (model.PaymentAcco
 
 func (s *Service) RetryCreate(ctx context.Context, actor adminaudit.Actor, storeID int64, acknowledgeNoProviderAccount bool) (model.PaymentAccount, error) {
 	if s.d.Provider == nil {
-		return model.PaymentAccount{}, apperr.FailedPrecondition("尚未設定收款開通")
+		return model.PaymentAccount{}, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentAdminOnboardingNotConfigured())
 	}
 	if err := model.Positive(storeID); err != nil {
 		return model.PaymentAccount{}, err
@@ -203,22 +206,22 @@ func (s *Service) RetryCreate(ctx context.Context, actor adminaudit.Actor, store
 		q := store.New(s.d.DB.Conn(ctx))
 		locked, err := q.LockPaymentAccount(ctx, storeID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("店家還沒有收款帳戶")
+			return apperr.ForUser(apperr.KindNotFound, text.PaymentAdminAccountMissing())
 		}
 		if err != nil {
 			return err
 		}
 		if locked.CreateCompletedAt != nil || locked.CreateFailedAt == nil {
-			return apperr.FailedPrecondition("收款帳戶不是建立失敗的狀態")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentCreateNotFailed())
 		}
 		if locked.PurgePendingAt != nil {
-			return apperr.FailedPrecondition("收款帳戶正在關閉")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentAdminAccountClosing())
 		}
 		now := s.d.Now().UTC()
 		rotated, replay := false, unresolvedExpired(locked, now) && !keyExpired(locked, now)
 		if keyExpired(locked, now) {
 			if !acknowledgeNoProviderAccount {
-				return apperr.FailedPrecondition("建立結果不明且已超過金流商保存冪等鍵的期限；重試會建立新的收款帳戶，需要先確認金流商那邊沒有這家店的帳戶")
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentCreateKeyExpired())
 			}
 			if _, err := q.RotatePaymentAccountIdempotencyKey(ctx, store.RotatePaymentAccountIdempotencyKeyParams{StoreID: storeID, Now: now}); err != nil {
 				return err
@@ -250,15 +253,16 @@ func (s *Service) RetryCreate(ctx context.Context, actor adminaudit.Actor, store
 }
 
 func (s *Service) CreateOnboardingSession(ctx context.Context, storeID int64, returnURL, refreshURL string, runtimes []model.EmbeddedRuntime) (model.OnboardingSession, error) {
+	l := uitext.LocaleFrom(ctx)
 	if s.d.Provider == nil {
-		return nil, apperr.FailedPrecondition("尚未設定收款開通")
+		return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOnboardingNotConfigured(l))
 	}
 	if err := model.Positive(storeID); err != nil {
 		return nil, err
 	}
 	row, err := store.New(s.d.DB.Conn(ctx)).PaymentAccountByStore(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, apperr.NotFound("店家還沒有收款帳戶")
+		return nil, apperr.ForUser(apperr.KindNotFound, text.PaymentAccountMissing(l))
 	}
 	if err != nil {
 		return nil, err
@@ -267,7 +271,8 @@ func (s *Service) CreateOnboardingSession(ctx context.Context, storeID int64, re
 }
 
 func (s *Service) openSession(ctx context.Context, row store.PaymentAccount, returnURL, refreshURL string, runtimes []model.EmbeddedRuntime) (model.OnboardingSession, error) {
-	acct, err := sessionTarget(row, s.d.Provider.Name())
+	l := uitext.LocaleFrom(ctx)
+	acct, err := sessionTarget(l, row, s.d.Provider.Name())
 	if err != nil {
 		return nil, err
 	}
@@ -278,7 +283,7 @@ func (s *Service) openSession(ctx context.Context, row store.PaymentAccount, ret
 		ExternalAccountID: *acct.ExternalAccountID, Kind: kind, ReturnURL: returnURL, RefreshURL: refreshURL,
 	})
 	if errors.Is(err, ErrPermanent) {
-		return nil, apperr.FailedPrecondition("目前無法開通收款帳戶")
+		return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOnboardingUnavailable(l))
 	}
 	if err != nil {
 		return nil, err
@@ -299,16 +304,16 @@ func sessionMatchesKind(session model.OnboardingSession, kind SessionKind) bool 
 	return false
 }
 
-func sessionTarget(row store.PaymentAccount, providerName string) (model.PaymentAccount, error) {
+func sessionTarget(l uitext.Locale, row store.PaymentAccount, providerName string) (model.PaymentAccount, error) {
 	if row.PurgePendingAt != nil {
-		return model.PaymentAccount{}, apperr.FailedPrecondition("收款帳戶正在關閉")
+		return model.PaymentAccount{}, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentAccountClosing(l))
 	}
 	acct := ToModel(row, time.Time{})
 	if row.CreateCompletedAt == nil || acct.ExternalAccountID == nil || acct.Provider != providerName {
-		return model.PaymentAccount{}, apperr.FailedPrecondition("收款帳戶還沒有建立")
+		return model.PaymentAccount{}, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentAccountNotCreated(l))
 	}
 	if acct.Status == model.PaymentDisabled {
-		return model.PaymentAccount{}, apperr.FailedPrecondition("收款帳戶已被金流商停用")
+		return model.PaymentAccount{}, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentAccountDisabled(l))
 	}
 	return acct, nil
 }

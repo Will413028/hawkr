@@ -13,17 +13,19 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const closureTextMax = 255
 
-var errNotNeedsAction = apperr.FailedPrecondition("這筆退款不在「待處理」，不能做這個動作")
+var errNotNeedsAction = apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentRefundNotNeedsAction())
 
-var errDisputeOpen = apperr.FailedPrecondition("付款有進行中的銀行爭議，不能再退給買家")
+var errDisputeOpen = apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentDisputeOpen())
 
 func deriveRefundStatus(closure model.RefundClosureKind, attempts []store.PaymentRefundAttempt) model.RefundStatus {
 	if closure != "" {
@@ -178,7 +180,7 @@ type obligation struct {
 func lockObligation(ctx context.Context, q *store.Queries, refundID uuid.UUID) (obligation, error) {
 	r, err := q.RefundByID(ctx, refundID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return obligation{}, apperr.NotFound("找不到這筆退款")
+		return obligation{}, apperr.ForUser(apperr.KindNotFound, text.PaymentAdminRefundMissing())
 	}
 	if err != nil {
 		return obligation{}, err
@@ -197,10 +199,10 @@ func lockObligation(ctx context.Context, q *store.Queries, refundID uuid.UUID) (
 	return obligation{refund: locked, pay: pay, order: order}, nil
 }
 
-func closureText(value, field, message string) (string, error) {
+func closureText(value, field string, message uitext.Message) (string, error) {
 	value = trimtext.Trim(value)
 	if n := utf8.RuneCountInString(value); n < 1 || n > closureTextMax {
-		return "", apperr.InvalidInputOn([]string{field}, message)
+		return "", apperr.ForUser(apperr.KindInvalidInput, message).On(field)
 	}
 	return value, nil
 }
@@ -232,7 +234,7 @@ func (s *Service) close(ctx context.Context, q *store.Queries, actor adminActor,
 }
 
 func (s *Service) RetryRefund(ctx context.Context, actor adminActor, refundID uuid.UUID, confirmedAtProvider bool, note string) error {
-	if err := s.requireProvider(); err != nil {
+	if err := s.requireProvider(ctx); err != nil {
 		return err
 	}
 	if _, ok := db.TxFrom(ctx); ok {
@@ -262,10 +264,10 @@ func (s *Service) RetryRefund(ctx context.Context, actor adminActor, refundID uu
 			}
 		}
 		if revivable(last) && !confirmedAtProvider {
-			return apperr.FailedPrecondition("前一次嘗試可能其實已退成功，必須先到金流商後台核對")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentPreviousAttemptMayHaveSucceeded())
 		}
 		if !s.refundable(o.pay) {
-			return apperr.FailedPrecondition("付款目前不能退款（沒有外部付款或屬於別的付款服務）")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentRefundUnavailable())
 		}
 		now := s.d.Now().UTC()
 		attempt, err := q.InsertRefundAttempt(ctx, store.InsertRefundAttemptParams{ID: s.d.NewID(), RefundID: refundID, Now: now})
@@ -289,12 +291,12 @@ func (s *Service) RecordExternalRefund(ctx context.Context, actor adminActor, re
 	if _, ok := db.TxFrom(ctx); ok {
 		return errInTransaction
 	}
-	reference, err := closureText(reference, "Reference", "參考編號必填，且不得超過 255 個字元")
+	reference, err := closureText(reference, "Reference", text.PaymentReferenceInvalid(text.PaymentReferenceInvalidArgs{Max: closureTextMax}))
 	if err != nil {
 		return err
 	}
 	if transferredOn.IsZero() {
-		return apperr.InvalidInputOn([]string{"TransferredOn"}, "退款日期必填")
+		return apperr.ForUser(apperr.KindInvalidInput, text.PaymentRefundDateRequired()).On("TransferredOn")
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -316,7 +318,7 @@ func (s *Service) RecordDisputeRecovery(ctx context.Context, actor adminActor, r
 	}
 	reference := strings.TrimSpace(externalDisputeID)
 	if n := utf8.RuneCountInString(reference); n < 1 || n > closureTextMax {
-		return apperr.InvalidInputOn([]string{"DisputeID"}, "爭議編號必填")
+		return apperr.ForUser(apperr.KindInvalidInput, text.PaymentDisputeIdRequired()).On("DisputeID")
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -326,7 +328,7 @@ func (s *Service) RecordDisputeRecovery(ctx context.Context, actor adminActor, r
 		}
 		dispute, err := q.DisputeByExternal(ctx, store.DisputeByExternalParams{Provider: o.pay.Provider, ExternalDisputeID: reference})
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && dispute.PaymentID != o.pay.ID) {
-			return apperr.FailedPrecondition("這個爭議不屬於這筆付款")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentDisputeOtherPayment())
 		}
 		if err != nil {
 			return err
@@ -336,14 +338,14 @@ func (s *Service) RecordDisputeRecovery(ctx context.Context, actor adminActor, r
 			return err
 		}
 		if model.DisputeOutcome(state.Outcome) != model.DisputeOutcomeLost {
-			return apperr.FailedPrecondition("爭議還沒由買家勝出，不能登記成已取回")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentDisputeNotWon())
 		}
 		return s.close(ctx, q, actor, o, store.InsertRefundClosureParams{Kind: string(model.ClosureDispute), DisputeID: &dispute.ID}, map[string]any{"dispute_id": reference})
 	})
 }
 
 func (s *Service) WaiveRefund(ctx context.Context, actor adminActor, refundID uuid.UUID, reason string) error {
-	reason, err := closureText(reason, "Reason", "理由必填，且不得超過 255 個字元")
+	reason, err := closureText(reason, "Reason", text.PaymentReasonInvalid(text.PaymentReasonInvalidArgs{Max: closureTextMax}))
 	if err != nil {
 		return err
 	}
@@ -362,7 +364,7 @@ func (s *Service) ResolveDuplicateRefund(ctx context.Context, actor adminActor, 
 		return errInTransaction
 	}
 	if resolution != model.DuplicateRecovered && resolution != model.DuplicateAbsorbed {
-		return apperr.InvalidInputOn([]string{"Resolution"}, "處理結果不合")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid resolution").On("Resolution")
 	}
 	note, err := validateNote(note)
 	if err != nil {
@@ -372,7 +374,7 @@ func (s *Service) ResolveDuplicateRefund(ctx context.Context, actor adminActor, 
 		q := store.New(s.d.DB.Conn(ctx))
 		row, err := q.ResolveRefundDuplicate(ctx, store.ResolveRefundDuplicateParams{ID: duplicateID, Resolution: string(resolution), Now: s.d.Now().UTC()})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.FailedPrecondition("找不到這筆待處理的重複退款")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentDuplicateRefundMissing())
 		}
 		if err != nil {
 			return err

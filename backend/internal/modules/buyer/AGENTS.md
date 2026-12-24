@@ -18,7 +18,7 @@ schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shippin
 
 ## 模組內部結構
 
-根套件只組裝、別名與轉呼叫。`internal/profile`、`address`、`favorite`、`follow`、`block`、`visit`、`restock`、`membership`、`deletion`、`evidence` 各管自己的 use case；`stint` 共用買家鎖與狀態檢查；`model` 放型別與輸入規則。依賴圖唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
+根套件只組裝與轉呼叫。`internal/profile`、`address`、`favorite`、`follow`、`block`、`visit`、`restock`、`membership`、`deletion`、`evidence` 各管自己的 use case；`stint` 共用買家鎖與狀態檢查；`model` 放型別與輸入規則；`text` 放錯誤句。依賴圖在 `internal/arch/modules.go` 的 `InternalDependencies`。
 
 ## 不變量
 

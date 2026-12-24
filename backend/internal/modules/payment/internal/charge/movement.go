@@ -71,7 +71,7 @@ func (s *Service) SendMovement(ctx context.Context, movementID uuid.UUID, final 
 }
 
 func (s *Service) sendMovement(ctx context.Context, movementID uuid.UUID) error {
-	if err := s.requireProvider(); err != nil {
+	if err := s.requireProvider(ctx); err != nil {
 		return err
 	}
 	q := store.New(s.d.DB.Conn(ctx))

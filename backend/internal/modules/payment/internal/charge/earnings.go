@@ -7,13 +7,15 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func (s *Service) OrderEarnings(ctx context.Context, storeID int64, orderNo string) (model.OrderEarnings, error) {
 	orderNo = strings.TrimSpace(orderNo)
 	if orderNo == "" {
-		return model.OrderEarnings{}, apperr.InvalidInputOn([]string{"OrderNo"}, "訂單編號必填")
+		return model.OrderEarnings{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "the order number is required").On("OrderNo")
 	}
 	var out model.OrderEarnings
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
@@ -33,7 +35,7 @@ func (s *Service) orderEarnings(ctx context.Context, storeID int64, orderNo stri
 		return model.OrderEarnings{}, fmt.Errorf("charge：讀訂單應收：%w", err)
 	}
 	if !found {
-		return model.OrderEarnings{}, apperr.NotFound("找不到這張訂單的入帳")
+		return model.OrderEarnings{}, apperr.ForUser(apperr.KindNotFound, text.PaymentEarningsNotFound(uitext.LocaleFrom(ctx)))
 	}
 	out, err := s.withOutstanding(ctx, storeID, orderNo)
 	if err != nil {

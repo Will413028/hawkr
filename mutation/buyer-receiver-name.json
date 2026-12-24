@@ -1,6 +1,6 @@
 {"mutants": [
   {"id": "receiver-name-max-30", "stack": "go", "file": "backend/internal/modules/buyer/internal/address/address.go",
-   "old": "n > 100", "new": "n > 30",
+   "old": "n > maxReceiverName", "new": "n > 30",
    "test": "internal/modules/buyer/internal/address ^TestRecipientName$",
    "why": "恢復舊的 30 字上限，100 個字的收件人姓名必須使測試失敗。"},
   {"id": "receiver-name-byte-count", "stack": "go", "file": "backend/internal/modules/buyer/internal/address/address.go",
@@ -8,7 +8,7 @@
    "test": "internal/modules/buyer/internal/address ^TestRecipientName$",
    "why": "以位元組長度取代字數，中文姓名會超過錯誤的上限並使測試失敗。"},
   {"id": "receiver-name-min-four", "stack": "go", "file": "backend/internal/modules/buyer/internal/address/address.go",
-   "old": "n < 1 || n > 100", "new": "n < 4 || n > 100",
+   "old": "n < 1 || n > maxReceiverName", "new": "n < 4 || n > maxReceiverName",
    "test": "internal/modules/buyer/internal/address ^TestRecipientName$",
    "why": "恢復舊的最少四個寬度單位限制，單字姓名必須使測試失敗。"},
   {"id": "website-receiver-name-min-four", "stack": "website", "file": "website/lib/addresses/schema.ts",

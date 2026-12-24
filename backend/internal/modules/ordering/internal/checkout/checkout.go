@@ -193,7 +193,7 @@ type preparedCheckout struct {
 func (s *Service) Preview(ctx context.Context, in model.PreviewCheckoutInput) (model.PreviewCheckoutResult, error) {
 	l := uitext.LocaleFrom(ctx)
 	if in.Owner.BuyerID <= 0 || in.Owner.AccountID <= 0 {
-		return model.PreviewCheckoutResult{}, apperr.InvalidInput("buyer and account are required")
+		return model.PreviewCheckoutResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "buyer and account are required")
 	}
 	skuIDs, err := validateItems(l, in.Items, model.MaxPreviewCheckoutRequestItems)
 	if err != nil {
@@ -212,7 +212,7 @@ func (s *Service) Preview(ctx context.Context, in model.PreviewCheckoutInput) (m
 		return model.PreviewCheckoutResult{}, err
 	}
 	if !allSelectionsInStores(selByStore, prepared.stores) {
-		return model.PreviewCheckoutResult{}, apperr.InvalidInputOn([]string{"store_selections"}, "%s", text.OrderingStoreSelectionMismatch(l))
+		return model.PreviewCheckoutResult{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingStoreSelectionMismatch(l)).On("store_selections")
 	}
 	quotes := make([]seller.ShippingQuote, len(prepared.stores))
 	selectedOpts := make([]seller.ShippingOptionQuote, len(prepared.stores))
@@ -222,7 +222,7 @@ func (s *Service) Preview(ctx context.Context, in model.PreviewCheckoutInput) (m
 			return model.PreviewCheckoutResult{}, err
 		}
 		if quote.Currency != prepared.currency {
-			return model.PreviewCheckoutResult{}, apperr.FailedPrecondition("shipping quote currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
+			return model.PreviewCheckoutResult{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "shipping quote currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
 		}
 		selectedHandle := selByStore[ps.storeID]
 		opt, err := pickOption(quote.Options, selectedHandle, selectedHandle == "")
@@ -341,7 +341,7 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 		return model.ConfirmCheckoutResult{}, err
 	}
 	if !exactStoreSelectionMatch(prepared.stores, selMap) {
-		return model.ConfirmCheckoutResult{}, apperr.InvalidInputOn([]string{"store_selections"}, "%s", text.OrderingStoreSelectionMismatch(l))
+		return model.ConfirmCheckoutResult{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingStoreSelectionMismatch(l)).On("store_selections")
 	}
 	_, _, maxHandlingDays, maxTransitDays, err := s.quoteAllAndMatch(ctx, prepared.currency, prepared.stores, normIn.Destination, selMap)
 	if err != nil {
@@ -354,7 +354,7 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 		return model.ConfirmCheckoutResult{}, err
 	}
 	if !calendarCovers(cal, paymentDueAt, int(maxHandlingDays), int(maxTransitDays)) {
-		return model.ConfirmCheckoutResult{}, apperr.FailedPrecondition("calendar does not cover payment deadline plus handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
+		return model.ConfirmCheckoutResult{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "calendar does not cover payment deadline plus handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
 	}
 
 	var out model.ConfirmCheckoutResult
@@ -384,7 +384,7 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 
 		if err := s.d.Buyers.LockActive(ctx, normIn.Owner.BuyerID); err != nil {
 			if kind := apperr.KindOf(err); kind == apperr.KindNotFound || kind == apperr.KindFailedPrecondition {
-				return apperr.FailedPrecondition("%s", text.OrderingBuyerInactive(l))
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.OrderingBuyerInactive(l))
 			}
 			return err
 		}
@@ -395,7 +395,7 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 		}
 		if err := s.d.Stores.LockOpen(ctx, storeIDs); err != nil {
 			if kind := apperr.KindOf(err); kind == apperr.KindNotFound || kind == apperr.KindFailedPrecondition {
-				return apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
+				return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
 			}
 			return err
 		}
@@ -418,14 +418,14 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 			return err
 		}
 		if preparedTx.currency != prepared.currency || !exactStoreSelectionMatch(preparedTx.stores, selMap) {
-			return apperr.FailedPrecondition("checkout store or currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "checkout store or currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
 		}
 		quotesTx, optsTx, maxHandlingDaysTx, maxTransitDaysTx, err := s.quoteAllAndMatch(ctx, preparedTx.currency, preparedTx.stores, normIn.Destination, selMap)
 		if err != nil {
 			return err
 		}
 		if !calendarCovers(cal, paymentDueAt, int(maxHandlingDaysTx), int(maxTransitDaysTx)) {
-			return apperr.FailedPrecondition("calendar does not cover payment deadline plus handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "calendar does not cover payment deadline plus handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
 		}
 
 		if err := s.d.Cart.RemovePurchased(ctx, normIn.Owner.BuyerID, purchased); err != nil {
@@ -678,7 +678,7 @@ func (s *Service) quoteAllAndMatch(ctx context.Context, currency string, stores 
 
 func (s *Service) handleExistingCheckout(ctx context.Context, existing store.OrderingCheckout, reqHash []byte) (model.ConfirmCheckoutResult, error) {
 	if !bytes.Equal(existing.RequestHash, reqHash) {
-		return model.ConfirmCheckoutResult{}, apperr.FailedPrecondition("idempotency key reused with a different checkout request").WithReason(apperr.ReasonIdempotencyKeyReused)
+		return model.ConfirmCheckoutResult{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "idempotency key reused with a different checkout request").WithReason(apperr.ReasonIdempotencyKeyReused)
 	}
 	checkoutID := existing.ID
 	rows, err := s.repo.ListOrdersByCheckoutID(ctx, &checkoutID)
@@ -725,7 +725,7 @@ func (s *Service) prepareCheckout(ctx context.Context, l uitext.Locale, accountI
 	}
 	for _, ps := range pc.stores {
 		if slices.Contains(ownIDs, ps.storeID) {
-			return preparedCheckout{}, apperr.FailedPrecondition("%s", text.OrderingOwnStoreItem(l))
+			return preparedCheckout{}, apperr.ForUser(apperr.KindFailedPrecondition, text.OrderingOwnStoreItem(l))
 		}
 	}
 	return pc, nil
@@ -745,22 +745,22 @@ func (s *Service) buildPreparedCheckout(ctx context.Context, l uitext.Locale, it
 	for _, it := range items {
 		snap, ok := snaps[it.SkuID]
 		if !ok {
-			return preparedCheckout{}, apperr.NotFound("%s", text.OrderingSkuNotFound(l))
+			return preparedCheckout{}, apperr.ForUser(apperr.KindNotFound, text.OrderingSkuNotFound(l))
 		}
 		if checkStock {
 			if err := checkPurchase(snap, it.Quantity); err != nil {
 				return preparedCheckout{}, err
 			}
 		} else if snap.Deleted || !snap.Active || snap.Status != catalog.StatusActive {
-			return preparedCheckout{}, apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
+			return preparedCheckout{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
 		}
 		if it.ExpectedUnitPrice != snap.Price || it.ExpectedCurrency != snap.Currency {
-			return preparedCheckout{}, apperr.FailedPrecondition("checkout item price or currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
+			return preparedCheckout{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "checkout item price or currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
 		}
 		if currency == "" {
 			currency = snap.Currency
 		} else if snap.Currency != currency {
-			return preparedCheckout{}, apperr.FailedPrecondition("%s", text.OrderingCurrencyMismatch(l))
+			return preparedCheckout{}, apperr.ForUser(apperr.KindFailedPrecondition, text.OrderingCurrencyMismatch(l))
 		}
 		ps, ok := byStore[snap.StoreID]
 		if !ok {
@@ -804,14 +804,14 @@ func (s *Service) quoteAndMatch(ctx context.Context, currency string, ps prepare
 		return seller.ShippingQuote{}, seller.ShippingOptionQuote{}, err
 	}
 	if quote.Currency != currency {
-		return seller.ShippingQuote{}, seller.ShippingOptionQuote{}, apperr.FailedPrecondition("shipping quote currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
+		return seller.ShippingQuote{}, seller.ShippingOptionQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "shipping quote currency changed").WithReason(apperr.ReasonCheckoutPriceChanged)
 	}
 	opt, err := pickOption(quote.Options, sel.ShippingOptionHandle, false)
 	if err != nil {
 		return seller.ShippingQuote{}, seller.ShippingOptionQuote{}, err
 	}
 	if opt.Fee != sel.ExpectedShippingFee || quote.Currency != sel.ExpectedShippingCurrency {
-		return seller.ShippingQuote{}, seller.ShippingOptionQuote{}, apperr.FailedPrecondition("shipping fee changed").WithReason(apperr.ReasonCheckoutPriceChanged)
+		return seller.ShippingQuote{}, seller.ShippingOptionQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "shipping fee changed").WithReason(apperr.ReasonCheckoutPriceChanged)
 	}
 	return quote, opt, nil
 }
@@ -819,23 +819,23 @@ func (s *Service) quoteAndMatch(ctx context.Context, currency string, ps prepare
 func (s *Service) mapStockError(ctx context.Context, l uitext.Locale, err error) error {
 	switch {
 	case errors.Is(err, catalog.ErrSkuNotFound):
-		return apperr.NotFound("%s", text.OrderingSkuNotFound(l))
+		return apperr.ForUser(apperr.KindNotFound, text.OrderingSkuNotFound(l))
 	case errors.Is(err, catalog.ErrProductNotPurchasable):
-		return apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
 	}
 	var ins *catalog.InsufficientStockError
 	if errors.As(err, &ins) {
 		snaps, snapErr := s.d.Catalog.CheckoutSnapshot(ctx, []uuid.UUID{ins.SkuID})
 		if snapErr == nil {
 			if snap, ok := snaps[ins.SkuID]; ok && snap.StockQty <= 0 {
-				return apperr.FailedPrecondition("the sku is out of stock").WithReason(apperr.ReasonOutOfStock)
+				return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the sku is out of stock").WithReason(apperr.ReasonOutOfStock)
 			} else if ok {
-				return apperr.FailedPrecondition("the requested quantity exceeds the available stock").
+				return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the requested quantity exceeds the available stock").
 					WithReason(apperr.ReasonInsufficientStock).
 					WithMetadata("availableQuantity", strconv.Itoa(int(snap.StockQty)))
 			}
 		}
-		return apperr.FailedPrecondition("the sku is out of stock").WithReason(apperr.ReasonOutOfStock)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the sku is out of stock").WithReason(apperr.ReasonOutOfStock)
 	}
 	return err
 }
@@ -846,21 +846,21 @@ func checkPurchase(snap catalog.SkuSnapshot, quantity int32) error {
 	case catalog.PurchaseOK:
 		return nil
 	case catalog.PurchaseOutOfStock:
-		return apperr.FailedPrecondition("the sku is out of stock").WithReason(apperr.ReasonOutOfStock)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the sku is out of stock").WithReason(apperr.ReasonOutOfStock)
 	case catalog.PurchaseInsufficientStock:
-		return apperr.FailedPrecondition("the requested quantity exceeds the available stock").
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the requested quantity exceeds the available stock").
 			WithReason(apperr.ReasonInsufficientStock).
 			WithMetadata("availableQuantity", strconv.Itoa(int(p.Available)))
 	case catalog.PurchaseNotPurchasable:
-		return apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
 	default:
-		return apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
 	}
 }
 
 func pickOption(options []seller.ShippingOptionQuote, handle string, allowCheapest bool) (seller.ShippingOptionQuote, error) {
 	if len(options) == 0 {
-		return seller.ShippingOptionQuote{}, apperr.FailedPrecondition("no shipping options available").WithReason(apperr.ReasonCheckoutPriceChanged)
+		return seller.ShippingOptionQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "no shipping options available").WithReason(apperr.ReasonCheckoutPriceChanged)
 	}
 	if handle == "" && allowCheapest {
 		best := options[0]
@@ -876,7 +876,7 @@ func pickOption(options []seller.ShippingOptionQuote, handle string, allowCheape
 			return o, nil
 		}
 	}
-	return seller.ShippingOptionQuote{}, apperr.FailedPrecondition("selected shipping option is no longer available").WithReason(apperr.ReasonCheckoutPriceChanged)
+	return seller.ShippingOptionQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "selected shipping option is no longer available").WithReason(apperr.ReasonCheckoutPriceChanged)
 }
 
 func transitRange(profiles []seller.ShippingProfileQuote) (int32, int32) {
@@ -893,24 +893,24 @@ func transitRange(profiles []seller.ShippingProfileQuote) (int32, int32) {
 
 func validateItems(l uitext.Locale, items []model.CheckoutItemInput, maxItems int) ([]uuid.UUID, error) {
 	if len(items) == 0 || len(items) > maxItems {
-		return nil, apperr.InvalidInputOn([]string{"items"}, "%s", text.OrderingItemsInvalid(l, text.OrderingItemsInvalidArgs{Max: maxItems}))
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingItemsInvalid(l, text.OrderingItemsInvalidArgs{Max: maxItems})).On("items")
 	}
 	seen := make(map[uuid.UUID]bool, len(items))
 	skuIDs := make([]uuid.UUID, len(items))
 	for i, it := range items {
 		prefix := apperr.IndexedField("items", i)
 		if it.SkuID == uuid.Nil() {
-			return nil, apperr.InvalidInputOn([]string{prefix + ".sku_id"}, "%s", text.OrderingSkuNotFound(l))
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingSkuNotFound(l)).On(prefix + ".sku_id")
 		}
 		if seen[it.SkuID] {
-			return nil, apperr.InvalidInputOn([]string{prefix + ".sku_id"}, "%s", text.OrderingItemDuplicate(l))
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingItemDuplicate(l)).On(prefix + ".sku_id")
 		}
 		seen[it.SkuID] = true
 		if it.Quantity < 1 || it.Quantity > model.MaxItemQuantity {
-			return nil, apperr.InvalidInputOn([]string{prefix + ".quantity"}, "%s", text.OrderingQuantityInvalid(l, text.OrderingQuantityInvalidArgs{Max: model.MaxItemQuantity}))
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingQuantityInvalid(l, text.OrderingQuantityInvalidArgs{Max: model.MaxItemQuantity})).On(prefix + ".quantity")
 		}
 		if it.ExpectedUnitPrice < 0 || it.ExpectedCurrency == "" {
-			return nil, apperr.InvalidInputOn([]string{prefix + ".expected_unit_price"}, "%s", text.OrderingUnitPriceNegative(l))
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingUnitPriceNegative(l)).On(prefix + ".expected_unit_price")
 		}
 		skuIDs[i] = it.SkuID
 	}
@@ -919,19 +919,19 @@ func validateItems(l uitext.Locale, items []model.CheckoutItemInput, maxItems in
 
 func validatePreviewSelections(l uitext.Locale, sels []model.PreviewStoreSelection) (map[int64]string, error) {
 	if len(sels) > model.MaxPreviewCheckoutRequestStoreSelections {
-		return nil, apperr.InvalidInputOn([]string{"store_selections"}, "%s", text.OrderingStoreSelectionMismatch(l))
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingStoreSelectionMismatch(l)).On("store_selections")
 	}
 	out := make(map[int64]string, len(sels))
 	for i, sel := range sels {
 		prefix := apperr.IndexedField("store_selections", i)
 		if sel.StoreID <= 0 {
-			return nil, apperr.InvalidInputOn([]string{prefix + ".store_id"}, "%s", text.OrderingStoreSelectionMismatch(l))
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingStoreSelectionMismatch(l)).On(prefix + ".store_id")
 		}
 		if _, dup := out[sel.StoreID]; dup {
-			return nil, apperr.InvalidInputOn([]string{prefix + ".store_id"}, "%s", text.OrderingStoreSelectionMismatch(l))
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingStoreSelectionMismatch(l)).On(prefix + ".store_id")
 		}
 		if sel.ShippingOptionHandle != "" && !validShippingHandle(sel.ShippingOptionHandle) {
-			return nil, apperr.InvalidInputOn([]string{prefix + ".shipping_option_handle"}, "%s", text.OrderingShippingOptionHandleInvalid(l))
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingShippingOptionHandleInvalid(l)).On(prefix + ".shipping_option_handle")
 		}
 		out[sel.StoreID] = sel.ShippingOptionHandle
 	}
@@ -941,11 +941,11 @@ func validatePreviewSelections(l uitext.Locale, sels []model.PreviewStoreSelecti
 func NormalizeRecipient(l uitext.Locale, r model.ShippingRecipient) (model.ShippingRecipient, error) {
 	r.ReceiverName = trimtext.Trim(r.ReceiverName)
 	if n := utf8.RuneCountInString(r.ReceiverName); n < 1 || n > model.MaxReceiverNameRunes {
-		return model.ShippingRecipient{}, apperr.InvalidInputOn([]string{"receiver_name"}, "%s", text.OrderingReceiverNameInvalid(l, text.OrderingReceiverNameInvalidArgs{Max: model.MaxReceiverNameRunes}))
+		return model.ShippingRecipient{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingReceiverNameInvalid(l, text.OrderingReceiverNameInvalidArgs{Max: model.MaxReceiverNameRunes})).On("receiver_name")
 	}
 	r.ReceiverPhone = phone.NormalizeToLocal(r.ReceiverPhone)
 	if !phone.Valid(r.ReceiverPhone) {
-		return model.ShippingRecipient{}, apperr.InvalidInputOn([]string{"receiver_phone"}, "%s", text.OrderingReceiverPhoneInvalid(l))
+		return model.ShippingRecipient{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingReceiverPhoneInvalid(l)).On("receiver_phone")
 	}
 	dest, err := postaladdr.Normalize(r.Destination, postaladdr.ForShipping(), "destination")
 	if err != nil {
@@ -957,10 +957,10 @@ func NormalizeRecipient(l uitext.Locale, r model.ShippingRecipient) (model.Shipp
 
 func normalizeAndValidateConfirm(l uitext.Locale, in model.ConfirmCheckoutInput) (model.ConfirmCheckoutInput, []uuid.UUID, map[int64]model.ConfirmStoreSelection, error) {
 	if in.Owner.BuyerID <= 0 || in.Owner.AccountID <= 0 {
-		return model.ConfirmCheckoutInput{}, nil, nil, apperr.InvalidInput("buyer and account are required")
+		return model.ConfirmCheckoutInput{}, nil, nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "buyer and account are required")
 	}
 	if n := utf8.RuneCountInString(in.IdempotencyKey); n < 1 || n > model.MaxIdempotencyKeyRunes || trimtext.Trim(in.IdempotencyKey) != in.IdempotencyKey {
-		return model.ConfirmCheckoutInput{}, nil, nil, apperr.InvalidInputOn([]string{"idempotency_key"}, "%s", text.OrderingIdempotencyKeyInvalid(l))
+		return model.ConfirmCheckoutInput{}, nil, nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingIdempotencyKeyInvalid(l)).On("idempotency_key")
 	}
 	skuIDs, err := validateItems(l, in.Items, model.MaxConfirmCheckoutRequestItems)
 	if err != nil {
@@ -972,27 +972,27 @@ func normalizeAndValidateConfirm(l uitext.Locale, in model.ConfirmCheckoutInput)
 	}
 	in.ReceiverName, in.ReceiverPhone, in.Destination = recipient.ReceiverName, recipient.ReceiverPhone, recipient.Destination
 	if len(in.StoreSelections) == 0 || len(in.StoreSelections) > model.MaxConfirmCheckoutRequestStoreSelections {
-		return model.ConfirmCheckoutInput{}, nil, nil, apperr.InvalidInputOn([]string{"store_selections"}, "%s", text.OrderingStoreSelectionMismatch(l))
+		return model.ConfirmCheckoutInput{}, nil, nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingStoreSelectionMismatch(l)).On("store_selections")
 	}
 	selMap := make(map[int64]model.ConfirmStoreSelection, len(in.StoreSelections))
 	normSels := make([]model.ConfirmStoreSelection, len(in.StoreSelections))
 	for i, sel := range in.StoreSelections {
 		prefix := apperr.IndexedField("store_selections", i)
 		if sel.StoreID <= 0 {
-			return model.ConfirmCheckoutInput{}, nil, nil, apperr.InvalidInputOn([]string{prefix + ".store_id"}, "%s", text.OrderingStoreSelectionMismatch(l))
+			return model.ConfirmCheckoutInput{}, nil, nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingStoreSelectionMismatch(l)).On(prefix + ".store_id")
 		}
 		if _, dup := selMap[sel.StoreID]; dup {
-			return model.ConfirmCheckoutInput{}, nil, nil, apperr.InvalidInputOn([]string{prefix + ".store_id"}, "%s", text.OrderingStoreSelectionMismatch(l))
+			return model.ConfirmCheckoutInput{}, nil, nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingStoreSelectionMismatch(l)).On(prefix + ".store_id")
 		}
 		if !validShippingHandle(sel.ShippingOptionHandle) {
-			return model.ConfirmCheckoutInput{}, nil, nil, apperr.InvalidInputOn([]string{prefix + ".shipping_option_handle"}, "%s", text.OrderingShippingOptionHandleInvalid(l))
+			return model.ConfirmCheckoutInput{}, nil, nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingShippingOptionHandleInvalid(l)).On(prefix + ".shipping_option_handle")
 		}
 		if sel.ExpectedShippingFee < 0 || sel.ExpectedShippingCurrency == "" {
-			return model.ConfirmCheckoutInput{}, nil, nil, apperr.InvalidInputOn([]string{prefix + ".expected_shipping_fee"}, "%s", text.OrderingShippingFeeNegative(l))
+			return model.ConfirmCheckoutInput{}, nil, nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingShippingFeeNegative(l)).On(prefix + ".expected_shipping_fee")
 		}
 		sel.BuyerNote = trimtext.Trim(sel.BuyerNote)
 		if utf8.RuneCountInString(sel.BuyerNote) > model.MaxBuyerNoteRunes {
-			return model.ConfirmCheckoutInput{}, nil, nil, apperr.InvalidInputOn([]string{prefix + ".buyer_note"}, "%s", text.OrderingBuyerNoteTooLong(l, text.OrderingBuyerNoteTooLongArgs{Max: model.MaxBuyerNoteRunes}))
+			return model.ConfirmCheckoutInput{}, nil, nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingBuyerNoteTooLong(l, text.OrderingBuyerNoteTooLongArgs{Max: model.MaxBuyerNoteRunes})).On(prefix + ".buyer_note")
 		}
 		normSels[i] = sel
 		selMap[sel.StoreID] = sel
@@ -1052,7 +1052,7 @@ func mapCouponError(err error) error {
 		return mapCouponReason(r)
 	}
 	if apperr.KindOf(err) != apperr.KindInternal {
-		return apperr.FailedPrecondition("voucher cannot be applied to this checkout").WithReason(apperr.ReasonCheckoutVoucherUnavailable)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "voucher cannot be applied to this checkout").WithReason(apperr.ReasonCheckoutVoucherUnavailable)
 	}
 	return err
 }
@@ -1060,11 +1060,11 @@ func mapCouponError(err error) error {
 func mapCouponReason(r coupon.Reason) error {
 	if cr, ok := contractCouponReasons[r]; ok {
 		if r == coupon.ReasonStoreNotFound {
-			return apperr.NotFound("coupon store not found").WithReason(cr)
+			return apperr.DeveloperOnly(apperr.KindNotFound, "coupon store not found").WithReason(cr)
 		}
-		return apperr.FailedPrecondition("coupon cannot be used for this checkout").WithReason(cr)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "coupon cannot be used for this checkout").WithReason(cr)
 	}
-	return apperr.FailedPrecondition("voucher cannot be applied to this checkout").WithReason(apperr.ReasonCheckoutVoucherUnavailable)
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "voucher cannot be applied to this checkout").WithReason(apperr.ReasonCheckoutVoucherUnavailable)
 }
 
 func initialState(cal *bizcalendar.Calendar, now time.Time, payable int64, handlingDays int32) (model.Status, *time.Time, *time.Time, error) {
@@ -1073,7 +1073,7 @@ func initialState(cal *bizcalendar.Calendar, now time.Time, payable int64, handl
 	}
 	due, ok := model.BusinessDayEnd(cal, now, int(handlingDays))
 	if !ok {
-		return "", nil, nil, apperr.FailedPrecondition("calendar does not cover handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
+		return "", nil, nil, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "calendar does not cover handling days").WithReason(apperr.ReasonCheckoutCalendarNotCovered)
 	}
 	return model.StatusPaid, &now, &due, nil
 }

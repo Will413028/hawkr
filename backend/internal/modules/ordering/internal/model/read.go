@@ -7,9 +7,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-var ErrOrderNotFound = apperr.NotFound("order not found")
+var ErrOrderNotFound = apperr.DeveloperOnly(apperr.KindNotFound, "order not found")
 
-var ErrAfterSaleNotFound = apperr.NotFound("after-sale not found")
+var ErrAfterSaleNotFound = apperr.DeveloperOnly(apperr.KindNotFound, "after-sale not found")
 
 type ReviewOrder struct {
 	OrderNo       string

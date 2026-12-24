@@ -7,9 +7,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Deps struct {
@@ -28,7 +30,7 @@ func (service *Service) AddBuyer(ctx context.Context, buyerID, targetBuyerID int
 		return false, err
 	}
 	if buyerID == targetBuyerID {
-		return false, apperr.InvalidInput("不能封鎖自己")
+		return false, apperr.ForUser(apperr.KindInvalidInput, text.BuyerCannotBlockSelf(uitext.LocaleFrom(ctx)))
 	}
 	changed := false
 	err := service.deps.DB.InTx(ctx, func(ctx context.Context) error {
@@ -51,10 +53,10 @@ func lockPair(ctx context.Context, queries *store.Queries, initiatorID, targetID
 	lockTarget := func() error {
 		target, err := queries.LockBuyerShared(ctx, targetID)
 		if err != nil {
-			return model.Error(err)
+			return model.Error(ctx, err)
 		}
 		if target.Status == string(model.Closed) {
-			return apperr.NotFound("買家已關閉")
+			return apperr.ForUser(apperr.KindNotFound, text.BuyerClosed(uitext.LocaleFrom(ctx)))
 		}
 		return nil
 	}
@@ -134,7 +136,7 @@ func (service *Service) ListBuyers(ctx context.Context, input model.BlockedBuyer
 		return model.BlockedBuyerPage{}, err
 	}
 	if input.After != nil && !input.After.Valid() {
-		return model.BlockedBuyerPage{}, apperr.InvalidInput("分頁位置不合法")
+		return model.BlockedBuyerPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid page cursor")
 	}
 	size, err := pagination.PageSize(input.PageSize, 20, 100)
 	if err != nil {
@@ -172,7 +174,7 @@ func (service *Service) ListStores(ctx context.Context, input model.BlockedStore
 		return model.BlockedStorePage{}, err
 	}
 	if input.After != nil && !input.After.Valid() {
-		return model.BlockedStorePage{}, apperr.InvalidInput("分頁位置不合法")
+		return model.BlockedStorePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid page cursor")
 	}
 	size, err := pagination.PageSize(input.PageSize, 20, 100)
 	if err != nil {

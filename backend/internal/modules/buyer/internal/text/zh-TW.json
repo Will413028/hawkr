@@ -1,0 +1,70 @@
+{
+  "default": {
+    "buyer.address_limit": {
+      "message": "收貨地址最多 {max} 筆，請先刪除不用的地址",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "地址簿已滿。"
+    },
+    "buyer.address_not_found": {
+      "message": "找不到地址",
+      "description": "地址不存在或不屬於呼叫者。"
+    },
+    "buyer.being_deleted": {
+      "message": "買家正在刪除中",
+      "description": "帳號正在刪除中，不能再新增資料。"
+    },
+    "buyer.birth_date_invalid": {
+      "message": "生日不合法",
+      "description": "生日晚於今天或超出範圍。"
+    },
+    "buyer.cannot_block_self": {
+      "message": "不能封鎖自己",
+      "description": "封鎖對象是自己。"
+    },
+    "buyer.closed": {
+      "message": "買家已關閉",
+      "description": "買家帳號已關閉。"
+    },
+    "buyer.display_name_invalid": {
+      "message": "暱稱長度不合法",
+      "description": "暱稱是空白或過長。"
+    },
+    "buyer.evidence_target_not_found": {
+      "message": "找不到要檢舉的買家",
+      "description": "檢舉留存證據時，被檢舉的買家不存在。"
+    },
+    "buyer.field_too_long": {
+      "message": "欄位過長",
+      "description": "城市或職業超過字數上限。"
+    },
+    "buyer.phone_invalid": {
+      "message": "電話不合法",
+      "description": "買家資料的電話格式不合。"
+    },
+    "buyer.profile_not_found": {
+      "message": "找不到買家資料",
+      "description": "買家資料不存在。"
+    },
+    "buyer.receiver_name_invalid": {
+      "message": "收件人姓名長度必須為 1 到 {max} 個字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "地址簿的收件人姓名是空白或過長。"
+    },
+    "buyer.receiver_phone_invalid": {
+      "message": "收件人電話不合法",
+      "description": "地址簿的收件人電話格式不合。"
+    },
+    "buyer.sku_not_found": {
+      "message": "找不到商品規格",
+      "description": "到貨通知的商品規格不存在。"
+    }
+  }
+}

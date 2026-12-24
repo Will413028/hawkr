@@ -250,25 +250,25 @@ func (s *Service) transitEnd(ctx context.Context, o order, from time.Time) (time
 }
 
 func statusInvalid() error {
-	return apperr.FailedPrecondition("after-sale status does not allow this operation").WithReason(apperr.ReasonAfterSaleStatusInvalid)
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "after-sale status does not allow this operation").WithReason(apperr.ReasonAfterSaleStatusInvalid)
 }
 
 func notAllowed() error {
-	return apperr.FailedPrecondition("the order does not accept this after-sale request").WithReason(apperr.ReasonAfterSaleNotAllowed)
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the order does not accept this after-sale request").WithReason(apperr.ReasonAfterSaleNotAllowed)
 }
 
 func limitReached() error {
-	return apperr.FailedPrecondition("this order has used all of its after-sale requests").WithReason(apperr.ReasonAfterSaleLimitReached)
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "this order has used all of its after-sale requests").WithReason(apperr.ReasonAfterSaleLimitReached)
 }
 
 func alreadyOpen() error {
-	return apperr.FailedPrecondition("the order already has an open after-sale request").WithReason(apperr.ReasonAfterSaleAlreadyOpen)
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the order already has an open after-sale request").WithReason(apperr.ReasonAfterSaleAlreadyOpen)
 }
 
 func orderNotFound(ctx context.Context) error {
-	return apperr.NotFound("%s", text.OrderingOrderNotFound(uitext.LocaleFrom(ctx)))
+	return apperr.ForUser(apperr.KindNotFound, text.OrderingOrderNotFound(uitext.LocaleFrom(ctx)))
 }
 
 func afterSaleNotFound(ctx context.Context) error {
-	return model.Missing(model.ErrAfterSaleNotFound, apperr.NotFound("%s", text.OrderingAfterSaleNotFound(uitext.LocaleFrom(ctx))))
+	return model.Missing(model.ErrAfterSaleNotFound, apperr.ForUser(apperr.KindNotFound, text.OrderingAfterSaleNotFound(uitext.LocaleFrom(ctx))))
 }

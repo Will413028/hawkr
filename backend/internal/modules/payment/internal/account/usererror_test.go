@@ -1,0 +1,24 @@
+package account
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+func TestOnboardingWithoutAProviderAnswersTheSellerInTheRequestLocale(t *testing.T) {
+	ctx := uitext.WithLocale(context.Background(), uitext.EN)
+	_, err := (&Service{}).CreateOnboardingSession(ctx, 1, "", "", nil)
+	var ae *apperr.Error
+	if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition {
+		t.Fatalf("err = %v", err)
+	}
+	sentence, locale, ok := ae.UserSentence()
+	if !ok || locale != uitext.EN || sentence != text.PaymentOnboardingNotConfigured(uitext.EN).String() {
+		t.Fatalf("sentence = %q (%s), %v", sentence, locale, ok)
+	}
+}

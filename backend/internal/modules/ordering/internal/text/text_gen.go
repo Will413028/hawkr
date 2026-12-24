@@ -225,6 +225,14 @@ func OrderingRefundCurrencyMismatch(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "退款幣別與訂單不符", Locale: uitext.ZhTW}
 }
 
+func OrderingRefundWaiveBasisChanged() uitext.Message {
+	return uitext.Message{Text: "退款依據和這筆退款對不起來或已經變動，請重新整理後再試", Locale: uitext.ZhTW}
+}
+
+func OrderingRefundWaiveNotRevocable() uitext.Message {
+	return uitext.Message{Text: "取消訂單與取消後到帳的退款不能撤銷", Locale: uitext.ZhTW}
+}
+
 func OrderingRequestIdRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -279,6 +287,10 @@ func OrderingReturnShippingSellerPays(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "For this return reason the seller pays the return shipping.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "這個退貨原因的寄回運費由賣家負擔", Locale: uitext.ZhTW}
+}
+
+func OrderingRevealReasonRequired() uitext.Message {
+	return uitext.Message{Text: "必須選擇揭露理由", Locale: uitext.ZhTW}
 }
 
 func OrderingShippingFeeNegative(l uitext.Locale) uitext.Message {

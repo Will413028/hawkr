@@ -33,7 +33,7 @@ func (service *Service) Lock(ctx context.Context, buyerID int64) error {
 		return err
 	}
 	_, err := store.New(service.deps.DB.Conn(ctx)).LockBuyerForTransition(ctx, buyerID)
-	return model.Error(err)
+	return model.Error(ctx, err)
 }
 
 func (service *Service) BeginDeletion(ctx context.Context, buyerID int64) error {
@@ -44,7 +44,7 @@ func (service *Service) BeginDeletion(ctx context.Context, buyerID int64) error 
 		q := store.New(service.deps.DB.Conn(ctx))
 		current, err := q.LockBuyerForTransition(ctx, buyerID)
 		if err != nil {
-			return model.Error(err)
+			return model.Error(ctx, err)
 		}
 		if current.Status != string(model.Active) {
 			return nil
@@ -70,7 +70,7 @@ func (service *Service) CloseForDeletion(ctx context.Context, buyerID int64) err
 		queries := store.New(service.deps.DB.Conn(ctx))
 		current, err := queries.LockBuyerForTransition(ctx, buyerID)
 		if err != nil {
-			return model.Error(err)
+			return model.Error(ctx, err)
 		}
 		return service.close(ctx, queries, current)
 	})

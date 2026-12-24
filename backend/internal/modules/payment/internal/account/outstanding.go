@@ -7,10 +7,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-var errMoneyOutstanding = apperr.FailedPrecondition("店家還有未了結的退款、撥款或銀行爭議，不能清除收款帳戶")
+var errMoneyOutstanding = apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentMoneyOutstanding())
 
 func (s *Service) HasUnsettledPayouts(ctx context.Context, storeID int64) (bool, error) {
 	row, err := store.New(s.d.DB.Conn(ctx)).StoreOutstandingMoney(ctx, storeID)

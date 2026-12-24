@@ -13,12 +13,14 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/platform/workqueue"
 )
 
@@ -101,9 +103,9 @@ func New(d Deps) *Service {
 
 func (s *Service) Configured() bool { return s.d.Provider != nil }
 
-func (s *Service) requireProvider() error {
+func (s *Service) requireProvider(ctx context.Context) error {
 	if s.d.Provider == nil {
-		return apperr.FailedPrecondition("尚未設定付款")
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentProviderNotConfigured(uitext.LocaleFrom(ctx)))
 	}
 	return nil
 }
@@ -111,7 +113,7 @@ func (s *Service) requireProvider() error {
 var errInTransaction = errors.New("charge: 會呼叫 provider 的方法不能在 transaction 內呼叫")
 
 func (s *Service) CreatePayment(ctx context.Context, buyerID int64, orders []Order) (model.Payment, error) {
-	if err := s.requireProvider(); err != nil {
+	if err := s.requireProvider(ctx); err != nil {
 		return model.Payment{}, err
 	}
 	if _, ok := db.TxFrom(ctx); ok {
@@ -121,16 +123,16 @@ func (s *Service) CreatePayment(ctx context.Context, buyerID int64, orders []Ord
 		return model.Payment{}, err
 	}
 	if len(orders) == 0 {
-		return model.Payment{}, apperr.InvalidInput("至少要有一張訂單")
+		return model.Payment{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "at least one order is required")
 	}
 	seen := make(map[string]struct{}, len(orders))
 	for _, order := range orders {
 		if _, dup := seen[order.OrderNo]; dup {
-			return model.Payment{}, apperr.InvalidInput("訂單編號重複")
+			return model.Payment{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "duplicate order number")
 		}
 		seen[order.OrderNo] = struct{}{}
 		if order.BuyerID != buyerID {
-			return model.Payment{}, apperr.NotFound("找不到這張訂單")
+			return model.Payment{}, apperr.ForUser(apperr.KindNotFound, text.PaymentOrderNotFound(uitext.LocaleFrom(ctx)))
 		}
 	}
 	row, err := s.ensureRow(ctx, buyerID, orders)
@@ -161,6 +163,7 @@ func (s *Service) ensureRow(ctx context.Context, buyerID int64, orders []Order) 
 }
 
 func (s *Service) ensureRowOnce(ctx context.Context, buyerID int64, orders []Order) (store.PaymentPayment, error) {
+	l := uitext.LocaleFrom(ctx)
 	var row store.PaymentPayment
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -171,11 +174,11 @@ func (s *Service) ensureRowOnce(ctx context.Context, buyerID int64, orders []Ord
 		}
 		if existing == nil {
 			for _, order := range orders {
-				if err := orderRefusal(order); err != nil {
+				if err := orderRefusal(l, order); err != nil {
 					return err
 				}
 			}
-			if err := sameCurrency(orders); err != nil {
+			if err := sameCurrency(l, orders); err != nil {
 				return err
 			}
 			paymentID := s.d.NewID()
@@ -201,7 +204,7 @@ func (s *Service) ensureRowOnce(ctx context.Context, buyerID int64, orders []Ord
 			return nil
 		}
 		for _, order := range orders {
-			if err := orderRefusal(order); err != nil {
+			if err := orderRefusal(l, order); err != nil {
 				return err
 			}
 		}
@@ -234,7 +237,7 @@ func (s *Service) ensureRowOnce(ctx context.Context, buyerID int64, orders []Ord
 			}
 		}
 		if row.BuyerID != buyerID || !sameTerms(stored, orders) {
-			return apperr.FailedPrecondition("訂單內容在付款建立之後變動了")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOrderChanged(l))
 		}
 		if row.Status == string(model.PaymentCreating) {
 			if err := q.EnsureEffectiveAttempt(ctx, store.EnsureEffectiveAttemptParams{ID: s.d.NewID(), PaymentID: row.ID, Now: now}); err != nil {
@@ -250,6 +253,7 @@ func (s *Service) ensureRowOnce(ctx context.Context, buyerID int64, orders []Ord
 type existingPayment struct{ paymentID uuid.UUID }
 
 func existingGroup(ctx context.Context, q *store.Queries, orders []Order) (*existingPayment, error) {
+	l := uitext.LocaleFrom(ctx)
 	var paymentID uuid.UUID
 	found := 0
 	for _, order := range orders {
@@ -261,7 +265,7 @@ func existingGroup(ctx context.Context, q *store.Queries, orders []Order) (*exis
 			return nil, err
 		}
 		if found > 0 && o.PaymentID != paymentID {
-			return nil, apperr.FailedPrecondition("這些訂單已分屬不同的付款")
+			return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOrdersInOtherPayments(l))
 		}
 		paymentID = o.PaymentID
 		found++
@@ -274,7 +278,7 @@ func existingGroup(ctx context.Context, q *store.Queries, orders []Order) (*exis
 		return nil, err
 	}
 	if found != len(orders) || len(stored) != len(orders) {
-		return nil, apperr.FailedPrecondition("訂單已屬於另一筆付款，訂單集合不符")
+		return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOrdersPaymentMismatch(l))
 	}
 	return &existingPayment{paymentID: paymentID}, nil
 }
@@ -304,23 +308,23 @@ func paymentDescription(order Order) string {
 	return d
 }
 
-func orderRefusal(order Order) error {
+func orderRefusal(l uitext.Locale, order Order) error {
 	if !order.Payable {
-		return apperr.FailedPrecondition("訂單目前不能付款")
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOrderNotPayable(l))
 	}
 	if order.Amount <= 0 {
-		return apperr.FailedPrecondition("零元訂單不經金流商付款")
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentZeroAmountOrder(l))
 	}
 	if order.Currency == "" {
-		return apperr.FailedPrecondition("訂單沒有幣別")
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOrderWithoutCurrency(l))
 	}
 	return nil
 }
 
-func sameCurrency(orders []Order) error {
+func sameCurrency(l uitext.Locale, orders []Order) error {
 	for _, o := range orders[1:] {
 		if o.Currency != orders[0].Currency {
-			return apperr.FailedPrecondition("一筆付款只能有一種幣別")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentMixedCurrencies(l))
 		}
 	}
 	return nil
@@ -351,13 +355,13 @@ func (s *Service) createInRequest(ctx context.Context, row store.PaymentPayment)
 
 func amountTooSmallRefusal(row store.PaymentPayment) error {
 	if row.Status == string(model.PaymentCreateFailed) && row.FailureReason != nil && *row.FailureReason == failedAmountTooSmall {
-		return apperr.FailedPrecondition("the amount is below the provider minimum").WithReason(apperr.ReasonPaymentAmountTooSmall)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the amount is below the provider minimum").WithReason(apperr.ReasonPaymentAmountTooSmall)
 	}
 	return nil
 }
 
 func (s *Service) GetPayment(ctx context.Context, buyerID int64, orderNo string) (model.Payment, error) {
-	if err := s.requireProvider(); err != nil {
+	if err := s.requireProvider(ctx); err != nil {
 		return model.Payment{}, err
 	}
 	if _, ok := db.TxFrom(ctx); ok {
@@ -368,7 +372,7 @@ func (s *Service) GetPayment(ctx context.Context, buyerID int64, orderNo string)
 	}
 	row, err := store.New(s.d.DB.Conn(ctx)).PaymentByOrderNo(ctx, strings.TrimSpace(orderNo))
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.BuyerID != buyerID) {
-		return model.Payment{}, apperr.NotFound("找不到這筆付款")
+		return model.Payment{}, apperr.ForUser(apperr.KindNotFound, text.PaymentPaymentNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return model.Payment{}, err
@@ -388,7 +392,7 @@ func (s *Service) view(ctx context.Context, row store.PaymentPayment) (model.Pay
 	defer cancel()
 	snap, err := s.d.Provider.GetPayment(callCtx, *row.ExternalPaymentID)
 	if err != nil {
-		return model.Payment{}, apperr.WithCause(apperr.Unavailable("暫時無法取得付款資訊"), err)
+		return model.Payment{}, apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.PaymentPaymentInfoUnavailable(uitext.LocaleFrom(ctx))), err)
 	}
 	if snap.State != StateAwaitingPayment {
 		if err := s.d.DB.InTx(ctx, func(ctx context.Context) error { return enqueueSync(ctx, s.d.Jobs, row.ID) }); err != nil {
