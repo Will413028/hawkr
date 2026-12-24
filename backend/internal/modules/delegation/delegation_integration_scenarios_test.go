@@ -1190,6 +1190,61 @@ func TestIncompleteCapabilitySetsAreRejectedAtGrantUpdateAndStart(t *testing.T) 
 	}
 }
 
+func TestPlatformPolicyCannotGrantRefundsOnAnyWritePath(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
+	change := func(source model.AuthorizationSource, caps ...Capability) DelegationAuthorizationChange {
+		return DelegationAuthorizationChange{
+			AdminID: admin, StoreID: testStore, Source: source, SourceReference: "CT-2026-1",
+			Capabilities: caps, OperationReason: "signed",
+		}
+	}
+	read, refund := model.CapabilityOrdersRead, CapabilityOrdersRefund
+	wantDenied := func(what string, err error) {
+		t.Helper()
+		if d, ok := model.DelegationDenialOf(err); !ok || d.Denial != model.DenialInvalidCommand {
+			t.Fatalf("%s: err = %v", what, err)
+		}
+	}
+	stored := func(source model.AuthorizationSource, caps ...Capability) {
+		t.Helper()
+		var gotSource string
+		var gotCaps []string
+		if err := f.db.Pool().QueryRow(ctx, `SELECT source, granted_capabilities FROM delegation.seller_delegation_authorizations
+			WHERE target_store_id = $1`, testStore).Scan(&gotSource, &gotCaps); err != nil {
+			t.Fatal(err)
+		}
+		if gotSource != string(source) || !slices.Equal(gotCaps, model.FromCapabilities(caps)) {
+			t.Fatalf("stored grant = %s %v, want %s %v", gotSource, gotCaps, source, caps)
+		}
+	}
+
+	_, err := f.m.GrantDelegationAuthorization(ctx, change(model.AuthorizationPlatformPolicy, read, refund))
+	wantDenied("grant", err)
+	if _, err := f.m.GrantDelegationAuthorization(ctx, change(model.AuthorizationPlatformPolicy, read)); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.m.UpdateDelegationAuthorization(ctx, change(model.AuthorizationPlatformPolicy, read, refund))
+	wantDenied("add the capability", err)
+	stored(model.AuthorizationPlatformPolicy, read)
+	for _, source := range []model.AuthorizationSource{model.AuthorizationContract, model.AuthorizationTicket} {
+		if _, err := f.m.UpdateDelegationAuthorization(ctx, change(source, read, refund)); err != nil {
+			t.Fatal(err)
+		}
+		stored(source, read, refund)
+	}
+	_, err = f.m.UpdateDelegationAuthorization(ctx, change(model.AuthorizationPlatformPolicy, read, refund))
+	wantDenied("change the source", err)
+	stored(model.AuthorizationTicket, read, refund)
+
+	if _, err := f.m.RevokeDelegationAuthorization(ctx, DelegationAuthorizationRevocation{AdminID: admin, StoreID: testStore, Reason: "合約終止"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.m.GrantDelegationAuthorization(ctx, change(model.AuthorizationPlatformPolicy, read, refund))
+	wantDenied("reinstate", err)
+}
+
 func TestAuthorizationDowngradeDeniesTheRemovedCapabilityOnAnActiveSession(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()

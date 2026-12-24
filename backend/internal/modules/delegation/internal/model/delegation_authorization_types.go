@@ -13,6 +13,10 @@ const (
 	AuthorizationPlatformPolicy AuthorizationSource = "PLATFORM_POLICY"
 )
 
+func (s AuthorizationSource) SellerConsented() bool {
+	return s == AuthorizationContract || s == AuthorizationTicket
+}
+
 func (s AuthorizationSource) Valid() bool {
 	return s == AuthorizationContract || s == AuthorizationTicket || s == AuthorizationPlatformPolicy
 }

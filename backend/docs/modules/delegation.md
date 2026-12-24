@@ -65,6 +65,7 @@ TTL、閒置、分頁與保留天數是 `internal/model` 的常數，不是環�
 
 - 授權寫入與治理歷史同 transaction；撤回同時撤銷該店進行中的工作階段。
 - 授權一律屬於一家店，沒有全平台授權。
+- 含 `ORDERS_REFUND` 的授權，依據必須是賣家同意的（`CONTRACT` 或 `TICKET`）；`PLATFORM_POLICY` 回 `INVALID_ARGUMENT`。開通、重新開通與調整共用同一個檢查，改依據或加能力都不能繞過。
 - 治理方法的權限由入口依角色宣告把關（`httpapi/adminauth`），模組只要求管理員身分；授權的店家必須存在。
 - 授權的開通、調整與撤回不存冪等鍵：重送由 API 層 `platform/idempotency` 回放；對已開通的店家再開通回 `AUTHORIZATION_ALREADY_ACTIVE`，對已撤回的授權再撤回回 `already_revoked` 而不寫新歷史。
 - `revision` 僅在結束或撤銷時增加；授權寫入以互斥 CAS 判定。

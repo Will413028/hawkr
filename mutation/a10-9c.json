@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "a10-9c-refund-consent-check-removed",
+      "stack": "go",
+      "file": "backend/internal/modules/delegation/internal/authorization/authorization.go",
+      "old": "slices.Contains(in.Capabilities, model.CapabilityOrdersRefund) && !in.Source.SellerConsented()",
+      "new": "slices.Contains(in.Capabilities, model.CapabilityOrdersRefund) && !in.Source.Valid()",
+      "test": "internal/modules/delegation/internal/authorization ^TestRefundGrantsNeedTheSellersConsent$",
+      "why": "平台政策可以授予取消與退款"
+    },
+    {
+      "id": "a10-9c-platform-policy-counts-as-consent",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/delegation/internal/model/delegation_authorization_types.go",
+      "old": "return s == AuthorizationContract || s == AuthorizationTicket\n",
+      "new": "return s == AuthorizationContract || s == AuthorizationTicket || s == AuthorizationPlatformPolicy\n",
+      "test": "internal/modules/delegation ^TestPlatformPolicyCannotGrantRefundsOnAnyWritePath$",
+      "why": "平台政策被當成賣家同意的依據"
+    },
+    {
+      "id": "a10-9c-policy-keeps-refund-selected",
+      "stack": "admin",
+      "file": "admin/src/features/delegated-operations/components/DelegationAuthorizationDialog.tsx",
+      "old": ".filter((capability) => needsSellerConsent(value, capability))",
+      "new": ".filter((capability) => needsSellerConsent(0, capability))",
+      "test": "tests/delegation-authorization-consent.test.ts choosing platform policy drops the refund capability and locks it",
+      "why": "改選平台政策後退款仍被勾選並送出"
+    },
+    {
+      "id": "a10-9c-policy-refund-checkbox-unlocked",
+      "stack": "admin",
+      "file": "admin/src/features/delegated-operations/components/DelegationAuthorizationDialog.tsx",
+      "old": "locked || (consentMissing && !checked) || submitting",
+      "new": "locked || submitting",
+      "test": "tests/delegation-authorization-consent.test.ts choosing platform policy drops the refund capability and locks it",
+      "why": "平台政策下仍可勾選退款"
+    }
+  ]
+}

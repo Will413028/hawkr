@@ -19,6 +19,7 @@ import {
 	isDelegationOperationReason,
 	isDelegationSourceReference,
 	missingDelegationCapabilityDependencies,
+	needsSellerConsent,
 	selectDelegationCapability,
 	toDelegationEffectiveUntil,
 	toDelegationLocalDateTime,
@@ -131,6 +132,21 @@ export default function DelegationAuthorizationDialog({
 			selectedSet.has(value)
 				? deselectDelegationCapability(catalog, previous, value)
 				: selectDelegationCapability(catalog, previous, value),
+		);
+		touch();
+	};
+
+	const chooseSource = (value: AuthorizationSource) => {
+		if (!catalog) return;
+		setSource(value);
+		setSelected((previous) =>
+			previous
+				.filter((capability) => needsSellerConsent(value, capability))
+				.reduce(
+					(kept, capability) =>
+						deselectDelegationCapability(catalog, kept, capability),
+					previous,
+				),
 		);
 		touch();
 	};
@@ -320,10 +336,7 @@ export default function DelegationAuthorizationDialog({
 										name="authorizationSource"
 										value={option}
 										checked={source === option}
-										onChange={() => {
-											setSource(option);
-											touch();
-										}}
+										onChange={() => chooseSource(option)}
 										required
 									/>
 									<span>
@@ -383,19 +396,25 @@ export default function DelegationAuthorizationDialog({
 							{catalog.capabilities.map((descriptor) => {
 								const dependents = requiredBy.get(descriptor.capability) ?? [];
 								const locked = dependents.length > 0;
+								const consentMissing = needsSellerConsent(
+									source,
+									descriptor.capability,
+								);
 								const checked = selectedSet.has(descriptor.capability);
 								const dependentNames = dependents
 									.map(capabilityText)
 									.join("」、「");
 								return (
 									<label
-										className={`adm-authorization-capability${checked ? " is-selected" : ""}${locked ? " is-locked" : ""}`}
+										className={`adm-authorization-capability${checked ? " is-selected" : ""}${locked || consentMissing ? " is-locked" : ""}`}
 										key={descriptor.capability}
 									>
 										<input
 											type="checkbox"
 											checked={checked}
-											disabled={locked || submitting}
+											disabled={
+												locked || (consentMissing && !checked) || submitting
+											}
 											onChange={() => toggleCapability(descriptor.capability)}
 										/>
 										<span>
@@ -405,6 +424,11 @@ export default function DelegationAuthorizationDialog({
 												<em>
 													由「{dependentNames}」連帶；要取消它，請先取消「
 													{dependentNames}」
+												</em>
+											) : null}
+											{consentMissing ? (
+												<em>
+													需要賣家同意的依據（合作合約或工單），平台政策不能授予
 												</em>
 											) : null}
 										</span>

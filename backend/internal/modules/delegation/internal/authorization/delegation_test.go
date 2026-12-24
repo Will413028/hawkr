@@ -27,6 +27,34 @@ func TestAuthorizationDisplayNamesMissingAdmins(t *testing.T) {
 	}
 }
 
+func TestRefundGrantsNeedTheSellersConsent(t *testing.T) {
+	refund := []model.Capability{model.CapabilityOrdersRead, model.CapabilityOrdersRefund}
+	cases := []struct {
+		source  model.AuthorizationSource
+		caps    []model.Capability
+		allowed bool
+	}{
+		{model.AuthorizationContract, refund, true},
+		{model.AuthorizationTicket, refund, true},
+		{model.AuthorizationPlatformPolicy, refund, false},
+		{model.AuthorizationPlatformPolicy, []model.Capability{model.CapabilityOrdersRead}, true},
+	}
+	for _, c := range cases {
+		err := validateAuthorizationChange(model.DelegationAuthorizationChange{
+			StoreID: 1, Source: c.source, SourceReference: "CT-2026-001", OperationReason: "店家要求", Capabilities: c.caps,
+		})
+		if c.allowed {
+			if err != nil {
+				t.Errorf("%s %v：%v", c.source, c.caps, err)
+			}
+			continue
+		}
+		if d, ok := model.DelegationDenialOf(err); !ok || d.Denial != model.DenialInvalidCommand {
+			t.Errorf("%s %v 應該被拒絕：%v", c.source, c.caps, err)
+		}
+	}
+}
+
 func TestValidateAuthorizationChange(t *testing.T) {
 	good := model.DelegationAuthorizationChange{
 		StoreID: 1, Source: model.AuthorizationContract, SourceReference: "CT-2026-001", OperationReason: "合約簽署",

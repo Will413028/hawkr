@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -198,7 +199,13 @@ func validateAuthorizationChange(in model.DelegationAuthorizationChange) error {
 	if n := utf8.RuneCountInString(in.OperationReason); n < 1 || n > 200 {
 		return model.Deny(model.DenialInvalidCommand, "operationReason 必須為 1–200 字")
 	}
-	return model.ValidateCapabilities("grantedCapabilities", in.Capabilities)
+	if err := model.ValidateCapabilities("grantedCapabilities", in.Capabilities); err != nil {
+		return err
+	}
+	if slices.Contains(in.Capabilities, model.CapabilityOrdersRefund) && !in.Source.SellerConsented() {
+		return model.Deny(model.DenialInvalidCommand, "授予 %s 時 source 必須是賣家同意的依據（合約或工單）", model.CapabilityOrdersRefund)
+	}
+	return nil
 }
 
 func (m *Module) GrantDelegationAuthorization(ctx context.Context, in model.DelegationAuthorizationChange) (model.GrantedAuthorization, error) {

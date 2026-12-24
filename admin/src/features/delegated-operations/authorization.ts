@@ -3,7 +3,10 @@ import {
 	timestampDate,
 	timestampFromDate,
 } from "@bufbuild/protobuf/wkt";
-import type { CapabilityDescriptor } from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
+import {
+	AuthorizationSource,
+	type CapabilityDescriptor,
+} from "@hawkr/api/gen/hawkr/admin/delegation/v1alpha1/delegation_pb";
 import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
 
 export const DELEGATION_SOURCE_REFERENCE_MIN_LENGTH = 4;
@@ -17,6 +20,16 @@ export const READ_CAPABILITIES: ReadonlySet<Capability> = new Set([
 	Capability.POSTS_READ,
 	Capability.ORDERS_READ,
 ]);
+
+export function needsSellerConsent(
+	source: AuthorizationSource | 0,
+	capability: Capability,
+): boolean {
+	return (
+		source === AuthorizationSource.PLATFORM_POLICY &&
+		capability === Capability.ORDERS_REFUND
+	);
+}
 
 export interface DelegationCapabilityCatalog {
 	capabilities: readonly CapabilityDescriptor[];
