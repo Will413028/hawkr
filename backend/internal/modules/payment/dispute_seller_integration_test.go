@@ -72,6 +72,7 @@ func TestASellerSeesAnAbsorbedAWonAndAClosedDispute(t *testing.T) {
 	if got := f.sellerDisputes(t, 7, "SD-1"); len(got) != 1 || got[0].Outcome != DisputeOutcomeWon || got[0].Amount != nil || got[0].ClosedAt == nil {
 		t.Fatalf("賣家勝訴=%+v", got)
 	}
+	f.disputeFunds(t, ext, 30, amountOf(0))
 	f.ruled(t, ext, ChargeDisputeWarningClosed)
 	if got := f.sellerDisputes(t, 7, "SD-1"); len(got) != 0 {
 		t.Fatalf("沒有輸贏就結束的不顯示：%+v", got)

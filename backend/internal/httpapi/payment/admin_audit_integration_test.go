@@ -166,7 +166,7 @@ VALUES ($1, $2, $3, $4, $5, 'lost', $6, $6, $6)`, uuid.NewV7(), payment.ChargeFa
 			paymentID, first, second, disputeID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 			exec(`INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, status, external_payment_id, external_charge_id, paid_at, created_at, updated_at)
 VALUES ($1, $2, 200, 'TWD', $3, '藍色 T 恤', 'SUCCEEDED', $5, 'ch_d', $4, $4, $4)`, paymentID, store, payment.ChargeFakeName, now, "pi_"+paymentID.String())
-			exec(`INSERT INTO payment.payment_attempts (id, payment_id, external_payment_id, created_at) VALUES ($1, $2, $3, $4)`, uuid.NewV7(), paymentID, "pi_"+paymentID.String(), now)
+			exec(`INSERT INTO payment.payment_attempts (id, payment_id, provider, external_payment_id, state, called_at, fetched_at, created_at) VALUES ($1, $2, $3, $4, 'SUCCEEDED', $5, $5, $5)`, uuid.NewV7(), paymentID, payment.ChargeFakeName, "pi_"+paymentID.String(), now)
 			for _, id := range []uuid.UUID{first, second} {
 				exec(`INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, currency, created_at) VALUES ($1, $2, $3, $4, 100, 'TWD', $5)`, id, paymentID, "AUDIT-"+id.String(), store, now)
 			}
