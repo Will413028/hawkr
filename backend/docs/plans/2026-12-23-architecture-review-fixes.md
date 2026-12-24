@@ -71,7 +71,7 @@
 
 每一步的檔案標（新）（改）（刪）。「依步驟 6」的步驟，在步驟 6 完成、Will 確認模組地圖後，由主 session 補上範圍與驗收並審過再開工。
 
-- [ ] **1. 退款與關閉付款不會因 job 遺失而停住**（被擋於：A10 步驟 9b 的 CI 結論，它剛改同一批退款列）
+- [x] **1. 退款與關閉付款不會因 job 遺失而停住**（被擋於：A10 步驟 9b 的 CI 結論，它剛改同一批退款列）
   - 範圍（D6 選項 A）：
     - 先讀來源並列出：五種退款來源各自的入列點、`RequestKey`、已提交的業務列上哪些欄位足以推導「該退多少」（對照在 `fulfillment/refunds.go`）；關閉付款的觸發點與 payment 那邊的終態。
     - （改）`ordering`：新增定期的完成程序，從已提交的業務列推導「該送而 payment 沒有對應退款列」的退款，重新入列同一個 job（同一個 `RequestKey`；job 的唯一鍵擋住重複）；做法與 `ResubmitTransfers` 相同，寬限時間取同一個值。關閉付款同樣由完成程序補送：已取消而 payment 那邊仍是未結束狀態的付款。
@@ -188,7 +188,7 @@
 
 | 步驟 | 狀態 | 已跑的驗收 | 未跑的驗收與原因 | commit |
 |---|---|---|---|---|
-| 1 退款與關閉付款不因 job 遺失而停住 | 程式完成待驗收 | 本機：單元測試、lint（含 integration tag）、vet、integration 編譯、mutation 清單 `--validate` | integration 與 mutation 待 CI | |
+| 1 退款與關閉付款不因 job 遺失而停住 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 最後一輪 1 個發現、已修；CI（`e16e53859`）的 backend monolith（含 integration）與 mutation 通過，14 個新 mutant 皆 KILLED | 無 | `e16e53859` |
 | 2 平台處理被丟棄的 job | 完成 | 單元測試、lint、vet；`/code-review` 0 個發現；CI（`0bfb4d777`）的 backend monolith 含 integration 與 mutation 通過，兩個新 mutant 皆 KILLED | 無 | `454b52f11` |
 | 3 觀測以 OTLP 送出 | 未開始 | | | |
 | 4 dev 模式開關 | 完成 | 單元測試、lint、vet；`/code-review` 0 個發現；CI（`f3801f43d`）的 backend monolith（含 integration）、backend characterization、mutation 通過，三個新 mutant 皆 KILLED | 無 | `f3801f43d` |
