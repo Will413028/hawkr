@@ -13,8 +13,8 @@
    "id": "pending-refund-not-deducted-from-the-transfer",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "conservative: max(net-refunds.SettleWithheld, 0),",
-   "new": "conservative: max(net-refunds.SettleAccepted, 0),",
+   "old": "conservative:     max(net-refunds.SettleWithheld-disputes.Withheld, 0),",
+   "new": "conservative:     max(net-refunds.SettleAccepted-disputes.Withheld, 0),",
    "test": "internal/modules/payment ^TestAPendingRefundIsDeductedFromTheTransferAndNeedsNoReversalOnceAccepted$",
    "why": "還沒被接受的退款沒有從轉帳扣掉。"
   },
@@ -22,8 +22,8 @@
    "id": "pending-refund-triggers-a-reversal",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "confirmed:    max(net-refunds.SettleAccepted, 0),",
-   "new": "confirmed:    max(net-refunds.SettleWithheld, 0),",
+   "old": "confirmed:        max(net-refunds.SettleAccepted-disputes.Accepted, 0),",
+   "new": "confirmed:        max(net-refunds.SettleWithheld-disputes.Accepted, 0),",
    "test": "internal/modules/payment ^TestARefundAfterTheFullTransferIsOnlyReversedOnceTheProviderAcceptsIt$",
    "why": "還沒被接受的退款就觸發了收回。"
   },

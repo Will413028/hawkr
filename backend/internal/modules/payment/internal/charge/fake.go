@@ -960,6 +960,17 @@ func (f *Fake) SetDisputeStatus(externalID string, status DisputeStatus) error {
 	return nil
 }
 
+func (f *Fake) SetDisputeFunds(externalID string, amount int64, currency string, debit *DisputeDebit) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, ok := f.disputes[externalID]
+	if !ok {
+		return fmt.Errorf("fake：沒有爭議 %s", externalID)
+	}
+	d.Amount, d.Currency, d.Debit = amount, currency, debit
+	return nil
+}
+
 func (f *Fake) FailDisputeGet(errs ...error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

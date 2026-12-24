@@ -25,6 +25,21 @@ SELECT r.id, r.payment_order_id, o.payment_id, r.amount, r.status,
 FROM payment.refunds r
 JOIN payment.payment_orders o ON o.id = r.payment_order_id;
 
+CREATE VIEW payment.dispute_deductions AS
+SELECT d.id AS dispute_id, x.payment_order_id,
+    (d.closed_at IS NOT NULL)::boolean AS closed,
+    (d.status = 'lost' AND d.settlement_debited IS NULL)::boolean AS awaiting_record,
+    CASE WHEN d.status = 'won' THEN 0 ELSE GREATEST(COALESCE(x.settlement_amount, 0) - COALESCE((
+        SELECT SUM(r.settlement_amount)
+        FROM payment.refund_closures c
+        JOIN payment.refund_deductions r ON r.id = c.refund_id
+        WHERE c.kind = 'RECOVERED_BY_DISPUTE' AND c.voided_at IS NULL AND c.reference = d.external_dispute_id AND r.payment_order_id = x.payment_order_id
+    ), 0), 0) END::bigint AS amount
+FROM payment.disputes d
+JOIN payment.dispute_orders x ON x.dispute_id = d.id
+WHERE d.platform_absorbed_at IS NULL
+  AND EXISTS (SELECT 1 FROM payment.payment_attempts a WHERE a.payment_id = d.payment_id AND a.superseded_at IS NULL AND a.external_payment_id = d.external_payment_id);
+
 CREATE VIEW payment.refund_current_attempts AS
 SELECT DISTINCT ON (a.refund_id) a.refund_id, a.id AS attempt_id, a.external_refund_id, a.failure_reason
 FROM payment.refund_attempts a

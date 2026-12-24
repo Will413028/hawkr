@@ -189,6 +189,15 @@ type DisputeSnapshot struct {
 	ExternalPaymentID string
 	Status            DisputeStatus
 	OpenedAt          time.Time
+	Amount            int64
+	Currency          string
+	Debit             *DisputeDebit
+	DebitErr          error
+}
+
+type DisputeDebit struct {
+	Amount   int64
+	Currency string
 }
 
 type EventKind string

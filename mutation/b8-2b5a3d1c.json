@@ -40,8 +40,8 @@
    "id": "reversal-ignores-the-entitlement",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "confirmed:    max(net-refunds.SettleAccepted, 0),",
-   "new": "confirmed:    net,",
+   "old": "confirmed:        max(net-refunds.SettleAccepted-disputes.Accepted, 0),",
+   "new": "confirmed:        net,",
    "test": "internal/modules/payment ^TestSettlementExample1ARefundAfterTheTransferTakesBackItsSettlementAmount$",
    "why": "已確認應得不扣退款，轉出的款項不會被收回。"
   },
@@ -49,8 +49,8 @@
    "id": "entitlement-uses-gross-instead-of-net",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "ent := entitlementOf(*order.SettlementNet, refunds, moved)",
-   "new": "ent := entitlementOf(*order.SettlementAmount, refunds, moved)",
+   "old": "ent := entitlementOf(*order.SettlementNet, refunds, disputes, moved)",
+   "new": "ent := entitlementOf(*order.SettlementAmount, refunds, disputes, moved)",
    "test": "internal/modules/payment ^TestSettlementExample1ARefundAfterTheTransferTakesBackItsSettlementAmount$",
    "why": "應得以毛額為基數，手續費變成平台付。"
   },
@@ -211,8 +211,8 @@
    "id": "blocked-list-owes-from-the-order-amount",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "diff := entitlementOf(*order.SettlementNet, refunds, moved).difference()\n\tif diff == 0 {\n\t\treturn nil, nil",
-   "new": "diff := entitlementOf(order.Amount, refunds, moved).difference()\n\tif diff == 0 {\n\t\treturn nil, nil",
+   "old": "diff := entitlementOf(*order.SettlementNet, refunds, disputes, moved).difference()\n\tif diff == 0 {\n\t\treturn nil, nil",
+   "new": "diff := entitlementOf(order.Amount, refunds, disputes, moved).difference()\n\tif diff == 0 {\n\t\treturn nil, nil",
    "test": "internal/modules/payment ^TestTheBlockedListOwesFromTheSettlementNetAndStaysEmptyWhileFactsAreIncomplete$",
    "why": "後台清單的待補金額以訂單幣別金額為基數，和入帳幣別的已移動金額相減。"
   },

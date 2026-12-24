@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -13,7 +14,7 @@ func disputeObject() map[string]any {
 	return map[string]any{"id": "du_x", "object": "dispute", "amount": 10000, "currency": "twd", "reason": "fraudulent", "status": "needs_response", "created": 1780000000, "payment_intent": "pi_x"}
 }
 
-func TestStripeDisputeSnapshotsCarryOnlyTheStateFacts(t *testing.T) {
+func TestStripeDisputeSnapshotsCarryTheStateAndTheDisputedAmount(t *testing.T) {
 	rig := newStripeRig(t, func(w http.ResponseWriter, _ recordedRequest) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(disputeObject())
@@ -22,7 +23,7 @@ func TestStripeDisputeSnapshotsCarryOnlyTheStateFacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := DisputeSnapshot{ExternalID: "du_x", ExternalPaymentID: "pi_x", Status: DisputeNeedsResponse, OpenedAt: time.Unix(1780000000, 0).UTC()}
+	want := DisputeSnapshot{ExternalID: "du_x", ExternalPaymentID: "pi_x", Status: DisputeNeedsResponse, OpenedAt: time.Unix(1780000000, 0).UTC(), Amount: 100, Currency: "TWD"}
 	if got != want {
 		t.Fatalf("snapshot=%+v", got)
 	}
@@ -58,6 +59,38 @@ func TestStripeRecordsADisputeInAnyCurrencyWhateverThePaymentWas(t *testing.T) {
 		got, err := rig.adapter.GetDispute(context.Background(), "du_x")
 		if err != nil || got.ExternalID != "du_x" || got.ExternalPaymentID != "pi_x" || got.Status != DisputeNeedsResponse {
 			t.Errorf("%s：%+v %v", currency, got, err)
+		}
+	}
+}
+
+func TestStripeTheDisputeDebitIsTheNetOfTheBalanceTransactionsWithoutTheFees(t *testing.T) {
+	bt := func(id, currency string, amount, fee int) map[string]any {
+		return map[string]any{"id": id, "object": "balance_transaction", "currency": currency, "amount": amount, "fee": fee}
+	}
+	for _, c := range []struct {
+		name  string
+		list  []any
+		want  *DisputeDebit
+		fails bool
+	}{
+		{name: "no records yet", list: []any{}},
+		{name: "withdrawn", list: []any{bt("t1", "usd", -1007, 1500)}, want: &DisputeDebit{Amount: 1007, Currency: "USD"}},
+		{name: "partly reinstated", list: []any{bt("t1", "usd", -1007, 1500), bt("t2", "usd", 400, 0)}, want: &DisputeDebit{Amount: 607, Currency: "USD"}},
+		{name: "reinstated beyond the withdrawal", list: []any{bt("t1", "usd", -1007, 0), bt("t2", "usd", 1010, 0)}, want: &DisputeDebit{Currency: "USD"}},
+		{name: "mixed currencies", list: []any{bt("t1", "usd", -1007, 0), bt("t2", "twd", 100, 0)}, fails: true},
+	} {
+		rig := newStripeRig(t, func(w http.ResponseWriter, _ recordedRequest) {
+			w.Header().Set("Content-Type", "application/json")
+			obj := disputeObject()
+			obj["balance_transactions"] = c.list
+			_ = json.NewEncoder(w).Encode(obj)
+		})
+		got, err := rig.adapter.GetDispute(context.Background(), "du_x")
+		if err != nil {
+			t.Fatalf("%s：%v", c.name, err)
+		}
+		if (got.DebitErr != nil) != c.fails || !reflect.DeepEqual(got.Debit, c.want) {
+			t.Errorf("%s：debit=%+v err=%v", c.name, got.Debit, got.DebitErr)
 		}
 	}
 }

@@ -153,7 +153,7 @@ func (q *Queries) DeleteOpenRefundDuplicate(ctx context.Context, id uuid.UUID) e
 }
 
 const disputeByExternal = `-- name: DisputeByExternal :one
-SELECT id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at
+SELECT id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at, amount, currency, settlement_currency, settlement_debited, platform_absorbed_at
 FROM payment.disputes
 WHERE provider = $1 AND external_dispute_id = $2
 `
@@ -176,6 +176,11 @@ func (q *Queries) DisputeByExternal(ctx context.Context, arg DisputeByExternalPa
 		&i.OpenedAt,
 		&i.ClosedAt,
 		&i.FetchedAt,
+		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementDebited,
+		&i.PlatformAbsorbedAt,
 	)
 	return i, err
 }

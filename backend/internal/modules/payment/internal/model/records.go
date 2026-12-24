@@ -122,6 +122,45 @@ type RefundRecordPage struct {
 	Next    *RecordCursor
 }
 
+type DisputeFilter struct {
+	OrderNo             string
+	NeedsAssignmentOnly bool
+}
+
+type DisputeOrder struct {
+	PaymentOrderID uuid.UUID
+	OrderNo        string
+	StoreID        int64
+	OrderAmount    int64
+	Allocated      bool
+	Amount         *int64
+	Debited        *int64
+	AssignedBy     *int64
+	Deduction      int64
+}
+
+type DisputeRecord struct {
+	ID                 uuid.UUID
+	PaymentID          uuid.UUID
+	ExternalDisputeID  string
+	Status             string
+	OpenedAt           time.Time
+	ClosedAt           *time.Time
+	Amount             *int64
+	Currency           string
+	Debited            *int64
+	SettlementCurrency string
+	PlatformAbsorbedAt *time.Time
+	Superseded         bool
+	NeedsAssignment    bool
+	Orders             []DisputeOrder
+}
+
+type DisputeRecordPage struct {
+	Records []DisputeRecord
+	Next    *RecordCursor
+}
+
 type EarningsHoldReason string
 
 const (

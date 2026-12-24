@@ -121,8 +121,8 @@
    "id": "ruling-change-voids",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/dispute.go",
-   "old": "if err != nil || written == 0 || snap.Status == DisputeLost {",
-   "new": "if err != nil || written == 0 || snap.Status != \"x\" {",
+   "old": "if snap.Status != DisputeLost {",
+   "new": "if snap.Status == \"x\" {",
    "test": "internal/modules/payment ^TestADisputeRecoveryNeedsALostDisputeAndIsVoidedWhenTheRulingChanges$",
    "why": "爭議改判不作廢結案"
   },
@@ -157,8 +157,8 @@
    "id": "stale-dispute-read-voids-closure",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/dispute.go",
-   "old": "written == 0 || snap.Status",
-   "new": "written < 0 || snap.Status",
+   "old": "err != nil || written == 0 {",
+   "new": "err != nil || written < 0 {",
    "test": "internal/modules/payment ^TestAStaleDisputeReadDoesNotVoidARecoveryRecordedAfterwards$",
    "why": "過期的爭議讀取也作廢結案"
   },

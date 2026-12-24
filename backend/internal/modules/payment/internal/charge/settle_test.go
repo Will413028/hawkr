@@ -3,6 +3,8 @@ package charge
 import (
 	"testing"
 	"time"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 )
 
 func TestTheDifferenceIsEntitledMinusMovedAndZeroInsideTheWaitingBand(t *testing.T) {
@@ -23,12 +25,37 @@ func TestTheDifferenceIsEntitledMinusMovedAndZeroInsideTheWaitingBand(t *testing
 		{"fully refunded before any transfer", 0, 0, 0, 0, false},
 		{"fully refunded after the transfer", 0, 0, 100, -100, false},
 	} {
-		e := entitlement{conservative: c.conservative, confirmed: c.confirmed, moved: c.moved}
+		e := entitlement{conservative: c.conservative, confirmed: c.confirmed, moved: c.moved, refundsUnsettled: true}
 		if got := e.difference(); got != c.want {
 			t.Errorf("%s：差額 %d，預期 %d", c.name, got, c.want)
 		}
 		if got := e.waitingForRefunds(); got != c.waiting {
 			t.Errorf("%s：等退款 %v，預期 %v", c.name, got, c.waiting)
+		}
+	}
+}
+
+func TestADisputeWithholdsWhileOpenAndIsRecoveredOnlyOnceItCloses(t *testing.T) {
+	t.Parallel()
+	refunds := store.RefundTotalsRow{}
+	for _, c := range []struct {
+		name     string
+		disputes store.DisputeTotalsRow
+		moved    int64
+		want     int64
+	}{
+		{"open before any transfer", store.DisputeTotalsRow{Withheld: 30}, 0, 67},
+		{"open after the full transfer", store.DisputeTotalsRow{Withheld: 30}, 97, 0},
+		{"lost after the full transfer", store.DisputeTotalsRow{Withheld: 30, Accepted: 30}, 97, -30},
+		{"won after the recovery", store.DisputeTotalsRow{}, 67, 30},
+		{"more than the order is worth", store.DisputeTotalsRow{Withheld: 500, Accepted: 500}, 97, -97},
+	} {
+		e := entitlementOf(97, refunds, c.disputes, store.MovedTotalsRow{Transferred: c.moved})
+		if got := e.difference(); got != c.want {
+			t.Errorf("%s：差額 %d，預期 %d", c.name, got, c.want)
+		}
+		if e.waitingForRefunds() {
+			t.Errorf("%s：只有爭議時不算在等退款事實", c.name)
 		}
 	}
 }

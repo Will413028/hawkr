@@ -1,10 +1,10 @@
 # payment 模組行為規格：信用卡爭議
 
-模組規格索引：`backend/docs/modules/payment.md`。決定：ADR `docs/adr/2026-12-24-record-card-disputes-before-pii-purge.md`；計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 11f。
+模組規格索引：`backend/docs/modules/payment.md`。決定：ADR `docs/adr/2026-12-24-record-card-disputes-before-pii-purge.md`、`docs/adr/2026-12-24-recover-lost-disputes-from-sellers.md`；計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 11f、11g。
 
 ## 14. 爭議
 
-payment 記住每筆 Stripe 爭議的現況，給訂單一方問「這些訂單有沒有未結束的爭議、最後一筆何時結束」。爭議不改變付款、退款、撥款與訂單狀態。
+payment 記住每筆 Stripe 爭議的現況，給訂單一方問「這些訂單有沒有未結束的爭議、最後一筆何時結束」，並把爭議實際扣走的錢算進賣家訂單的應得。爭議不改變付款、退款與訂單狀態。
 
 ### Stripe 設定
 
@@ -14,16 +14,32 @@ payment 記住每筆 Stripe 爭議的現況，給訂單一方問「這些訂單�
 
 - **事件**：驗簽後寫 inbox，路由鍵是 `dispute/` 加爭議 ID（事件種類由本系統在收件時標明，不從 provider 的 ID 格式推斷；付款與退款的補掃對不到這種路由鍵，不動它）。inbox 只存路由鍵，不存事件本文（本文的舉證與帳單資料含買家個資；付款與退款事件也一樣）。handler 只依路由鍵排以爭議 ID 為唯一鍵的 `payment.dispute_sync`，不讀事件內容、不標記已處理。
 - **同步**：job 在 transaction 外向 provider 重讀爭議，再於一個 transaction upsert `payment.disputes`、把讀取開始前收到的事件標為已處理；還有未處理事件時 job snooze 再讀。重送與亂序因此收斂到 provider 的現況。`fetched_at` 是讀取開始時刻，較舊的讀取不覆蓋較新的。守門：`TestAnOlderDisputeReadNeverOverwritesANewerOne`。
-- **對回付款**：以爭議的 PaymentIntent ID 經 `payment_attempts` 對回付款（被取代的舊嘗試也對得到）。對不到任何付款時記 error log、不建列、事件標為已處理。
-- **補掃**（`payment.dispute_sweep`，6 小時，啟動時也跑）：未結束且超過 6 小時沒讀過的爭議重排同步；provider 最近 3 年建立的爭議中，狀態不同的排同步（已結束後又重開的也在內），缺列的只在建立後 30 天內排（對不到付款的爭議不會一直重讀）；inbox 超過 1 分鐘未處理的爭議事件補排同步。掃描週期與閒置門檻都是 6 小時，漏送時同一筆爭議的實際重讀間隔最長約 12 小時。
+- **對回付款**：以爭議的 PaymentIntent ID 經 `payment_attempts` 對回付款（被取代的舊嘗試也對得到）。對不到任何付款時記 error log、不建列、事件標為已處理。寫入成功的同一個 transaction 依序作廢改判的退款結案、寫訂單分配、把付款底下已放行的訂單排進對平；被擋下的過期讀取三件事都不做。守門：`TestADisputeWriteQueuesTheSettlementOfEveryReleasedOrder`、`TestRedeliveredAndStaleDisputeReadsAddNoReversal`。
+- **補掃**（`payment.dispute_sweep`，6 小時，啟動時也跑）：未結束、或已 `lost` 但還讀不到扣款紀錄，而且超過 6 小時沒讀過的爭議重排同步；provider 最近 3 年建立的爭議中，狀態或實際扣款不同的排同步（已結束後又重開、狀態不變的部分返還也在內），缺列的只在建立後 30 天內排（對不到付款的爭議不會一直重讀）；inbox 超過 1 分鐘未處理的爭議事件補排同步。掃描週期與閒置門檻都是 6 小時，漏送時同一筆爭議的實際重讀間隔最長約 12 小時。
 
 ### 狀態
 
-- 只存狀態與時間，不存金額、幣別與原因：爭議的金額與幣別可能與原付款不同（部分爭議、匯率），不能因此擋掉紀錄；需要金額時（步驟 11g）再加。
+- 存狀態、時間、爭議金額與幣別（`amount`、`currency`），以及實際扣款（`settlement_debited`、`settlement_currency`）；不存原因與爭議費。爭議的金額與幣別可能與原付款不同（部分爭議、匯率），換算不了時金額留空，紀錄照寫。
 - `status` 存 provider 的原字串，CHECK 只限格式與長度。
 - 結束：`won`、`lost`、`warning_closed`、`prevented`。
 - 未結束：`warning_needs_response`、`warning_under_review`、`needs_response`、`under_review`、`appeal_needs_response`、`appeal_under_review`，以及本程式不認得的狀態（清除個資不可復原，不認得就當未結束，並記 warn log）。守門：`TestAnUnknownDisputeStatusIsStoredAsIsAndCountsAsOpen`。
 - `closed_at` 是本系統第一次讀到結束狀態的時刻（provider 沒有結束時間；比實際晚只會延後清除）。之後讀到相同的結束狀態時不變；換成另一種結束狀態時（中間的申訴沒讀到）重新記；回到未結束狀態（例如輸掉後申訴）時清空，再結束時重新記。
+
+### 扣款
+
+- **實際扣款**：爭議的 `balance_transactions` 的 `amount` 合計取負，下限 0，不含 `fee`；開立扣走、返還加回，所以部分返還自然反映。沒有任何紀錄時留空。紀錄的幣別彼此不同、換算不了，或和付款的入帳幣別不同時留空並記 error log。守門：`TestStripeTheDisputeDebitIsTheNetOfTheBalanceTransactionsWithoutTheFees`。
+- **分配**（`dispute_orders`）：單店付款全部算給那張訂單。多店付款的爭議金額（和付款同幣別）大於等於各訂單「應收 − 已成功退款」的合計時，依該比例自動分（全部退完時依應收比例）。其他情況（部分金額、金額不明、幣別不同）不分配、不向任何賣家扣，列為待指定。分配一旦寫下就沿用同一比例；實際扣款以最大餘數法分，合計等於扣款。守門：`TestAWholeDisputeOfAMultiStorePaymentIsSplitAcrossTheOrders`、`TestAPartialDisputeOfAMultiStorePaymentWaitsForAnAdministratorToAssignIt`。
+- **扣項**（檢視 `payment.dispute_deductions`，對平、賣家收入、後台清單與帳戶開通時挑訂單共用）：分到的實際扣款減去這張訂單上以同一筆爭議結案（`RECOVERED_BY_DISPUTE`）的退款入帳金額，下限 0。下列情況是 0：`won`（不看扣款紀錄）、平台承擔、爭議屬於已被取代的付款嘗試。詢問階段沒有扣款紀錄，所以也是 0。
+- **對平**（§10）：未結束的爭議只從保守應得扣（扣住還沒轉的，不收回已轉的）；結束的爭議同時從確認應得扣（收回）。只因為進行中的爭議而停在兩者之間時視為平衡、不寫卡住原因，不會進撥款異常清單。`lost` 但沒有扣款紀錄時訂單記 `FACTS_PENDING`、不動錢。扣款超過訂單淨額的部分由平台承擔，不向同一筆付款的其他訂單扣。改判（`lost` 回到未結束、`won`）與部分返還由同一個對平轉回。
+- 守門：`TestAnOpenDisputeWithholdsTheUntransferredMoneyAndAWinReleasesIt`、`TestAnOpenDisputeTakesNothingBackUntilItIsLost`、`TestARefundRecoveredByTheSameDisputeIsNotDeductedTwice`、`TestAnOpenDisputeNeverShowsUpAsAStuckPayout`。
+
+### 後台
+
+模組方法，後台 RPC 尚未接上。寫入都鎖付款列、把已放行的訂單排進對平，並在同一個 transaction 寫稽核（`payment_dispute`，理由必填、至多 255 字）。
+
+- `ListDisputes`：依訂單編號或「只看待指定」篩選，每筆爭議帶付款底下的訂單、分配與扣項。待指定是指：屬於有效的付款嘗試、不是平台承擔、不是 `won`、已扣款或 `lost` 但沒有紀錄，而且沒有分配。
+- `AssignDispute`：把多店付款的爭議指定或改指定給一張訂單。單店付款、已自動分配、屬於被取代的嘗試時拒絕。改指定後原訂單的錢由對平補回。
+- `SetDisputeAbsorbed`：把單筆爭議改成平台承擔（扣項變 0，已收回的轉回）或改回向賣家收。守門：`TestAPlatformAbsorbedDisputeReturnsTheRecoveredMoneyAndCanBeChargedAgain`。
 
 ### 查詢
 

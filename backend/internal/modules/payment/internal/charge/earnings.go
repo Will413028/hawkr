@@ -65,7 +65,15 @@ func (s *Service) withOutstanding(ctx context.Context, storeID int64, orderNo st
 	if err != nil {
 		return model.OrderEarnings{}, err
 	}
-	diff := entitlementOf(*row.SettlementNet, refunds, moved).difference()
+	disputes, err := q.DisputeTotals(ctx, row.ID)
+	if err != nil {
+		return model.OrderEarnings{}, err
+	}
+	if disputes.AwaitingRecord {
+		out.HoldReason = model.HoldProcessing
+		return out, nil
+	}
+	diff := entitlementOf(*row.SettlementNet, refunds, disputes, moved).difference()
 	if diff == 0 {
 		return out, nil
 	}

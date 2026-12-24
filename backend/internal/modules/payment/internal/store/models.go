@@ -39,15 +39,36 @@ type PaymentAccount struct {
 }
 
 type PaymentDispute struct {
-	ID                uuid.UUID
-	Provider          string
-	ExternalDisputeID string
-	PaymentID         uuid.UUID
-	ExternalPaymentID string
-	Status            string
-	OpenedAt          time.Time
-	ClosedAt          *time.Time
-	FetchedAt         time.Time
+	ID                 uuid.UUID
+	Provider           string
+	ExternalDisputeID  string
+	PaymentID          uuid.UUID
+	ExternalPaymentID  string
+	Status             string
+	OpenedAt           time.Time
+	ClosedAt           *time.Time
+	FetchedAt          time.Time
+	Amount             *int64
+	Currency           *string
+	SettlementCurrency *string
+	SettlementDebited  *int64
+	PlatformAbsorbedAt *time.Time
+}
+
+type PaymentDisputeDeduction struct {
+	DisputeID      uuid.UUID
+	PaymentOrderID uuid.UUID
+	Closed         bool
+	AwaitingRecord bool
+	Amount         int64
+}
+
+type PaymentDisputeOrder struct {
+	DisputeID        uuid.UUID
+	PaymentOrderID   uuid.UUID
+	Amount           *int64
+	SettlementAmount *int64
+	AssignedBy       *int64
 }
 
 type PaymentMovement struct {

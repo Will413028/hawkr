@@ -261,6 +261,7 @@ type ChargeProvider = charge.Provider
 type (
 	ChargeDisputeSnapshot = charge.DisputeSnapshot
 	ChargeDisputeStatus   = charge.DisputeStatus
+	ChargeDisputeDebit    = charge.DisputeDebit
 )
 
 const (
@@ -524,6 +525,13 @@ const (
 
 type OrderDisputes = model.OrderDisputes
 
+type (
+	DisputeFilter     = model.DisputeFilter
+	DisputeOrder      = model.DisputeOrder
+	DisputeRecord     = model.DisputeRecord
+	DisputeRecordPage = model.DisputeRecordPage
+)
+
 type OrderRefundClosure = model.OrderRefundClosure
 
 func (m *Module) RefundClosureByOrderNos(ctx context.Context, orderNos []string) ([]OrderRefundClosure, error) {
@@ -536,6 +544,18 @@ func (m *Module) SyncPaymentDispute(ctx context.Context, externalDisputeID strin
 
 func (m *Module) SweepPaymentDisputes(ctx context.Context) (queued int, err error) {
 	return m.charges.SweepDisputes(ctx)
+}
+
+func (m *Module) ListDisputes(ctx context.Context, f DisputeFilter, after *RecordCursor, size int32) (DisputeRecordPage, error) {
+	return m.charges.ListDisputes(ctx, f, after, size)
+}
+
+func (m *Module) AssignDispute(ctx context.Context, actor adminaudit.Actor, disputeID, paymentOrderID uuid.UUID, reason string) error {
+	return m.charges.AssignDispute(ctx, actor, disputeID, paymentOrderID, reason)
+}
+
+func (m *Module) SetDisputeAbsorbed(ctx context.Context, actor adminaudit.Actor, disputeID uuid.UUID, absorbed bool, reason string) error {
+	return m.charges.SetDisputeAbsorbed(ctx, actor, disputeID, absorbed, reason)
 }
 
 func (m *Module) DisputesByOrderNos(ctx context.Context, orderNos []string) ([]OrderDisputes, error) {

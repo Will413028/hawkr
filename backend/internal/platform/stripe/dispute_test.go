@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -50,8 +51,8 @@ func TestGetDisputeReadsTheDisputeAndKeepsTheEvidenceOutOfTheLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Dispute{ID: "du_1", PaymentIntentID: "pi_1", Status: "needs_response", Created: time.Unix(1780000000, 0).UTC()}
-	if d != want {
+	want := Dispute{ID: "du_1", PaymentIntentID: "pi_1", Status: "needs_response", Created: time.Unix(1780000000, 0).UTC(), Amount: 10000, Currency: "twd"}
+	if !reflect.DeepEqual(d, want) {
 		t.Fatalf("dispute=%+v", d)
 	}
 	if reqs := s.requests(); len(reqs) != 1 || reqs[0].URI != "/v1/disputes/du_1" {
@@ -79,6 +80,19 @@ func TestListDisputesPagesThroughAllOfThemWithTheCreatedBound(t *testing.T) {
 	first, err := url.QueryUnescape(reqs[0].URI)
 	if err != nil || !strings.Contains(first, "created[gte]=1770000000") || !strings.Contains(reqs[1].URI, "starting_after=du_1") {
 		t.Fatalf("requests=%+v", reqs)
+	}
+}
+
+func TestGetDisputeReadsTheBalanceTransactions(t *testing.T) {
+	body := strings.Replace(disputeJSON, `"evidence"`, `"balance_transactions":[{"id":"txn_1","object":"balance_transaction","currency":"usd","amount":-1007,"fee":1500},{"id":"txn_2","object":"balance_transaction","currency":"usd","amount":1007,"fee":0}],"evidence"`, 1)
+	s := &stub{resp: func(int) (int, string, http.Header) { return 200, body, nil }}
+	d, err := newTestClient(t, s).GetDispute(context.Background(), "du_1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []BalanceTransaction{{ID: "txn_1", Currency: "usd", Amount: -1007, Fee: 1500}, {ID: "txn_2", Currency: "usd", Amount: 1007}}
+	if !reflect.DeepEqual(d.Balance, want) {
+		t.Fatalf("balance=%+v", d.Balance)
 	}
 }
 
