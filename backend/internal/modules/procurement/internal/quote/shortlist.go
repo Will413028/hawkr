@@ -44,6 +44,7 @@ func (s Service) DeleteShortlist(ctx context.Context, buyerID int64, requestID, 
 	}
 	out := model.ShortlistEntry{SellerResponseID: sellerResponseID, Version: version, Present: false}
 	err := s.DB.InTx(ctx, func(ctx context.Context) error {
+		out.Version = version
 		q := store.New(s.DB.Conn(ctx))
 		if _, err := q.GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: requestID, BuyerID: &buyerID}); err != nil {
 			return owned(err, "張需求")

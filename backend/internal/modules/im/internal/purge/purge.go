@@ -120,6 +120,7 @@ type locked struct {
 func (s *Service) eraseBatch(ctx context.Context, kind model.PartyKind, id int64) (int, error) {
 	n := 0
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		n = 0
 		q := s.q(ctx)
 		var batch []locked
 		if kind == model.PartyBuyer {

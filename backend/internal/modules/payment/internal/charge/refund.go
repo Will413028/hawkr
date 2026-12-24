@@ -273,6 +273,7 @@ func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, sna
 	defer cancelWrite()
 	orphan, late, reversed := false, false, false
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
+		reversed, orphan, late = false, false, false
 		q := store.New(s.d.DB.Conn(ctx))
 		_, order, err := lockOrder(ctx, q, row.PaymentOrderID)
 		if err != nil {
@@ -437,6 +438,7 @@ func (s *Service) markRefundCalled(ctx context.Context, refundID uuid.UUID, now 
 	defer cancel()
 	var row *store.PaymentRefundAttempt
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
+		row = nil
 		r, err := store.New(s.d.DB.Conn(ctx)).MarkRefundCalled(ctx, store.MarkRefundCalledParams{RefundID: refundID, Now: now})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil

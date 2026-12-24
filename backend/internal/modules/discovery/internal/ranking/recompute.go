@@ -189,6 +189,7 @@ func (s *Service) replace(ctx context.Context, scores []model.Score, started tim
 	}
 	written := false
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		written = false
 		q := store.New(s.d.DB.Conn(ctx))
 		state, err := q.LockRecomputeState(ctx, scoresJob)
 		if err != nil {

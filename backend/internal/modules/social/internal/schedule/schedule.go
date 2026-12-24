@@ -92,6 +92,7 @@ func (c Canceler) ByScheduler(ctx context.Context, kind model.ScheduleKind, refs
 	}
 	var out []uuid.UUID
 	err := c.DB.InTx(ctx, func(ctx context.Context) error {
+		out = nil
 		q := store.New(c.DB.Conn(ctx))
 		postIDs, err := q.PendingPostIDsOfScheduler(ctx, store.PendingPostIDsOfSchedulerParams{Kind: string(kind), Refs: refs})
 		if err != nil {
@@ -121,6 +122,7 @@ func (c Canceler) ByScheduler(ctx context.Context, kind model.ScheduleKind, refs
 func (c Canceler) OfStoreByKind(ctx context.Context, storeID int64, kind model.ScheduleKind, reason model.CancelReason, now time.Time) ([]uuid.UUID, error) {
 	var out []uuid.UUID
 	err := c.DB.InTx(ctx, func(ctx context.Context) error {
+		out = nil
 		q := store.New(c.DB.Conn(ctx))
 		postIDs, err := q.PendingPostIDsOfStoreByKind(ctx, store.PendingPostIDsOfStoreByKindParams{StoreID: storeID, Kind: string(kind)})
 		if err != nil {

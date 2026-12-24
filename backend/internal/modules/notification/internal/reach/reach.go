@@ -166,6 +166,7 @@ func (s *Service) Resend(ctx context.Context, in ResendInput) (ResendResult, err
 	}
 	var out ResendResult
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		out = ResendResult{}
 		now := s.d.Now().UTC().Truncate(time.Microsecond)
 		ids, err := store.New(s.d.DB.Conn(ctx)).RequeueFailedDeliveries(ctx, store.RequeueFailedDeliveriesParams{
 			Reasons: f.reasons, StartTime: f.start, EndTime: f.end, Channel: f.channel, AccountID: f.accountID, Types: f.types, MaxRows: int32(maxCount), Now: now, //nolint:gosec // maxCount 最多 MaxMaxCount

@@ -209,6 +209,7 @@ func (s *Service) RunRegistryCheck(ctx context.Context, checkID uuid.UUID, final
 
 func (s *Service) claimRegistryCheck(ctx context.Context, checkID uuid.UUID) (out registryClaim, ok bool, err error) {
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		out, ok = registryClaim{}, false
 		q := store.New(s.d.DB.Conn(ctx))
 		row, err := q.ClaimKYCRegistrationCheck(ctx, checkID)
 		if errors.Is(err, pgx.ErrNoRows) {

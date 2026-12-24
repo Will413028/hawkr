@@ -79,6 +79,7 @@ func (s *Service) retireBatch(ctx context.Context, after *int64) (int, int, *int
 	retiredCount, candidateCount := 0, 0
 	var last *int64
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		retiredCount, candidateCount, last = 0, 0, nil
 		q := store.New(s.d.DB.Conn(ctx))
 		now := s.d.Now().UTC()
 		params := store.RetireDueStoresParams{
@@ -238,6 +239,7 @@ func (s *Service) purgeBatch(ctx context.Context, after *int64) (int, int, *int6
 	var last *int64
 	s.hooks.beforePurgeBatch()
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		purgedCount, candidateCount, last = 0, 0, nil
 		q := store.New(s.d.DB.Conn(ctx))
 		now := s.d.Now().UTC()
 		params := store.RetireDueStoresParams{
@@ -324,6 +326,7 @@ func (s *Service) expireIdentityHashBatch(ctx context.Context, after *int64) (in
 	var deleted, candidates int
 	var last *int64
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		deleted, candidates, last = 0, 0, nil
 		q := store.New(s.d.DB.Conn(ctx))
 		now := s.d.Now().UTC()
 		ids, err := q.ExpiredIdentityHashStores(ctx, store.ExpiredIdentityHashStoresParams{

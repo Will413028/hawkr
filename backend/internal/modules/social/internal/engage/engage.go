@@ -208,6 +208,7 @@ func (s *Service) RecordView(ctx context.Context, c model.Caller, postID uuid.UU
 	day := twtime.Day(now)
 	var counted bool
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		counted = false
 		q := s.q(ctx)
 		if c.Store != nil {
 			post, err := q.GetPost(ctx, postID)

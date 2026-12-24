@@ -1,0 +1,157 @@
+{
+  "mutants": [
+    {
+      "id": "takedown-filtered-set-overwritten",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/stats/takedown.go",
+      "old": "\t\tset := set\n",
+      "new": "",
+      "test": "internal/modules/social ^TestApplyTakedownsFiltersTheCallersContentsAgainOnEveryRun$",
+      "why": "重跑只在第一次篩過的子集內再篩；紅在 \"重跑要從呼叫方給的內容重新篩選，下架 1 筆，預期 2\"。"
+    },
+    {
+      "id": "inactive-author-keeps-inserted",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/stats/stats.go",
+      "old": "\t\tinserted = false\n",
+      "new": "",
+      "test": "internal/modules/social ^TestMarkAuthorInactiveReportsNothingNewWhenTheRerunFindsTheRow$",
+      "why": "紅在 \"重跑時別人已寫入，不能回報本次新增\"。"
+    },
+    {
+      "id": "retire-batch-keeps-counts",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/purge/purge.go",
+      "old": "\t\tretiredCount, candidateCount, last = 0, 0, nil\n",
+      "new": "",
+      "test": "internal/modules/seller/internal/purge ^TestBatchesReportOnlyWhatTheCommittedRunDid$",
+      "why": "紅在 retire 子測試的 \"重跑時已沒有可做的：done=1 ...\"。"
+    },
+    {
+      "id": "purge-batch-keeps-counts",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/purge/purge.go",
+      "old": "\t\tpurgedCount, candidateCount, last = 0, 0, nil\n",
+      "new": "",
+      "test": "internal/modules/seller/internal/purge ^TestBatchesReportOnlyWhatTheCommittedRunDid$",
+      "why": "紅在 purge 子測試的 \"重跑時已沒有可做的：done=1 ...\"。"
+    },
+    {
+      "id": "expire-hash-batch-keeps-counts",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/purge/purge.go",
+      "old": "\t\tdeleted, candidates, last = 0, 0, nil\n",
+      "new": "",
+      "test": "internal/modules/seller/internal/purge ^TestBatchesReportOnlyWhatTheCommittedRunDid$",
+      "why": "紅在 expire_identity_hash 子測試的 \"重跑時已沒有可做的：done=1 ...\"。"
+    },
+    {
+      "id": "termination-keeps-store-id",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/closing/termination.go",
+      "old": "\t\tstoreID = 0\n",
+      "new": "",
+      "test": "internal/modules/seller ^TestEffectTerminationForgetsTheStoreOfTheRolledBackAttempt$",
+      "why": "紅在 \"重跑時店家已在刪除中，不得再往下處理\"。"
+    },
+    {
+      "id": "recompute-keeps-written",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/discovery/internal/ranking/recompute.go",
+      "old": "\t\twritten = false\n",
+      "new": "",
+      "test": "internal/modules/discovery ^TestRecomputeReportsNothingWrittenWhenTheRerunFindsANewerResult$",
+      "why": "紅在 \"提交的那一次沒有寫入分數\"。"
+    },
+    {
+      "id": "cancel-by-scheduler-keeps-ids",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/schedule/schedule.go",
+      "old": "\t}\n\tvar out []uuid.UUID\n\terr := c.DB.InTx(ctx, func(ctx context.Context) error {\n\t\tout = nil\n",
+      "new": "\t}\n\tvar out []uuid.UUID\n\terr := c.DB.InTx(ctx, func(ctx context.Context) error {\n",
+      "test": "internal/modules/social ^TestCancelScheduledReturnsOnlyWhatTheCommittedRunCanceled$",
+      "why": "紅在 by_scheduler 子測試的 \"重跑時排程已被別人取消，仍回傳 ...\"。"
+    },
+    {
+      "id": "cancel-of-store-keeps-ids",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/schedule/schedule.go",
+      "old": "func (c Canceler) OfStoreByKind(ctx context.Context, storeID int64, kind model.ScheduleKind, reason model.CancelReason, now time.Time) ([]uuid.UUID, error) {\n\tvar out []uuid.UUID\n\terr := c.DB.InTx(ctx, func(ctx context.Context) error {\n\t\tout = nil\n",
+      "new": "func (c Canceler) OfStoreByKind(ctx context.Context, storeID int64, kind model.ScheduleKind, reason model.CancelReason, now time.Time) ([]uuid.UUID, error) {\n\tvar out []uuid.UUID\n\terr := c.DB.InTx(ctx, func(ctx context.Context) error {\n",
+      "test": "internal/modules/social ^TestCancelScheduledReturnsOnlyWhatTheCommittedRunCanceled$",
+      "why": "紅在 delegated_of_store 子測試的 \"重跑時排程已被別人取消，仍回傳 ...\"。"
+    },
+    {
+      "id": "view-keeps-counted",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/engage/engage.go",
+      "old": "\t\tcounted = false\n",
+      "new": "",
+      "test": "internal/modules/social ^TestRecordViewReportsNothingCountedWhenTheRerunFindsThePostGone$",
+      "why": "紅在 \"提交的那一次沒有計入瀏覽\"。"
+    },
+    {
+      "id": "shortlist-keeps-removed-version",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/procurement/internal/quote/shortlist.go",
+      "old": "\t\tout.Version = version\n",
+      "new": "",
+      "test": "internal/modules/procurement/internal/quote ^TestDeleteShortlistEchoesTheRequestedVersionWhenTheRerunFindsNoEntry$",
+      "why": "紅在 \"重跑時沒有可移除的項目，要回呼叫方給的版本\"。"
+    },
+    {
+      "id": "rollup-keeps-applied",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/views/rollup.go",
+      "old": "\t\tapplied = 0\n",
+      "new": "",
+      "test": "internal/modules/seller/internal/views ^TestRollupCountsNothingWhenTheRerunFindsTheEventsProcessed$",
+      "why": "紅在 \"提交的那一次沒有處理任何事件，回報 1\"。"
+    },
+    {
+      "id": "im-erase-keeps-count",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/internal/purge/purge.go",
+      "old": "\t\tn = 0\n",
+      "new": "",
+      "test": "internal/modules/im/internal/purge ^TestEraseBatchCountsNothingWhenTheRerunFindsTheMessagesErased$",
+      "why": "紅在 \"提交的那一次沒有抹除任何訊息，回報 1\"。"
+    },
+    {
+      "id": "review-purge-keeps-count",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/purge/purge.go",
+      "old": "\t\tn = 0\n",
+      "new": "",
+      "test": "internal/modules/review/internal/purge ^TestPurgeBatchCountsNothingWhenTheRerunFindsTheReviewsDeleted$",
+      "why": "紅在 \"提交的那一次沒有刪除任何評價，回報 1\"。"
+    },
+    {
+      "id": "decide-keeps-cached-evidence",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/handle/handle.go",
+      "old": "\t\tres = applied{}\n",
+      "new": "",
+      "test": "internal/modules/moderation ^TestDecideReadsTheEvidenceAgainWhenTheTransactionIsRerun$",
+      "why": "沿用回滾那次快取的證據，警告給舊作者；紅在 \"重跑要重讀證據，警告給證據記的作者\"。"
+    },
+    {
+      "id": "arch-goroutine-not-flagged",
+      "stack": "go",
+      "file": "backend/internal/arch/txclosures.go",
+      "old": "report(s.Pos(), \"啟動 goroutine\")",
+      "new": "_ = s.Pos()",
+      "test": "internal/arch ^TestCheckTxClosuresFlagsStateThatSurvivesARerun$",
+      "why": "正例漏擋；紅在 goroutine 子測試的 \"違規 0 處，預期 1\"。"
+    },
+    {
+      "id": "arch-reset-ignored",
+      "stack": "go",
+      "file": "backend/internal/arch/txclosures.go",
+      "old": "if covers && r.end <= pos && slices.Contains(blocks, r.block) {",
+      "new": "if covers && r.end > pos && slices.Contains(blocks, r.block) {",
+      "test": "internal/arch ^TestCheckTxClosuresFlagsStateThatSurvivesARerun$",
+      "why": "反例誤擋；紅在開頭重設後累加子測試的 \"違規 2 處，預期 0\"。"
+    }
+  ]
+}

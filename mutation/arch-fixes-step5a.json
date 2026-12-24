@@ -130,8 +130,8 @@
       "id": "claim-qualifier-cache-outside",
       "stack": "go-integration",
       "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-      "old": "\terr = s.d.DB.InTx(ctx, func(ctx context.Context) error {\n\t\tqualifier := s.d.Qualify.PerRequest()\n",
-      "new": "\tqualifier := s.d.Qualify.PerRequest()\n\terr = s.d.DB.InTx(ctx, func(ctx context.Context) error {\n",
+      "old": "\terr = s.d.DB.InTx(ctx, func(ctx context.Context) error {\n\t\tres = ClaimResult{}\n\t\tqualifier := s.d.Qualify.PerRequest()\n",
+      "new": "\tqualifier := s.d.Qualify.PerRequest()\n\terr = s.d.DB.InTx(ctx, func(ctx context.Context) error {\n\t\tres = ClaimResult{}\n",
       "test": "internal/modules/coupon ^TestClaimReadsTheQualificationAgainWhenTheTransactionIsRerun$",
       "why": "資格快取跨重跑沿用；紅在 wantReason（Claim 成功而非 ReasonNotEligible）。"
     },

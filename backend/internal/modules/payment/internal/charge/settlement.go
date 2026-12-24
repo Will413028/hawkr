@@ -135,6 +135,7 @@ func (s *Service) SettlementWait(ctx context.Context, paymentID uuid.UUID) (time
 	}
 	var marked bool
 	err = s.inShortTx(ctx, func(ctx context.Context) error {
+		marked = false
 		_, err := store.New(s.d.DB.Conn(ctx)).MarkSettlementOverdue(ctx, store.MarkSettlementOverdueParams{ID: paymentID, Now: &now})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
@@ -202,6 +203,7 @@ func (s *Service) RefundSettlementWait(ctx context.Context, refundID uuid.UUID) 
 	}
 	var marked bool
 	err = s.inShortTx(ctx, func(ctx context.Context) error {
+		marked = false
 		_, err := store.New(s.d.DB.Conn(ctx)).MarkRefundSettlementOverdue(ctx, store.MarkRefundSettlementOverdueParams{ID: refundID, Now: &now})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil

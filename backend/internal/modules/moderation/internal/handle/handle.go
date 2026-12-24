@@ -124,6 +124,7 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 	var out model.CaseDetail
 	var res applied
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		res = applied{}
 		q := store.New(s.d.DB.Conn(ctx))
 		row, err := q.GetCase(ctx, in.CaseID)
 		if errors.Is(err, pgx.ErrNoRows) {

@@ -47,6 +47,7 @@ func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) er
 func (s *Service) effect(ctx context.Context, measureID uuid.UUID) (int64, error) {
 	var storeID int64
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		storeID = 0
 		q := store.New(s.d.DB.Conn(ctx))
 		m, err := q.MeasureByID(ctx, measureID)
 		if errors.Is(err, pgx.ErrNoRows) {

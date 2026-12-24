@@ -1,0 +1,175 @@
+{
+  "mutants": [
+    {
+      "id": "campaign-end-keeps-voided",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/campaign/campaign.go",
+      "old": "\t\tres = EndResult{}\n",
+      "new": "",
+      "test": "internal/modules/coupon ^TestEndCampaignReportsNoVoidedVouchersWhenTheRerunFindsItAlreadyEnded$",
+      "why": "重跑沿用回滾那次的作廢張數；紅在 retry_integration_test.go:127 的 t.Fatalf(\"EndCampaign。"
+    },
+    {
+      "id": "claim-keeps-created",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "\t\tres = ClaimResult{}\n",
+      "new": "",
+      "test": "internal/modules/coupon ^TestClaimIsNotReportedAsCreatedWhenTheRerunFindsTheVoucherAlreadyClaimed$",
+      "why": "重跑沿用 Created；紅在 retry_integration_test.go:107 的 t.Fatalf(\"Claim。"
+    },
+    {
+      "id": "release-keeps-released",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "\t\tres = ReleaseResult{}\n",
+      "new": "",
+      "test": "internal/modules/coupon ^TestReleaseReportsNothingReleasedWhenTheRerunFindsTheOrderAlreadyReleased$",
+      "why": "重跑沿用 Released；紅在 retry_integration_test.go:146 的 t.Fatalf(\"Release。"
+    },
+    {
+      "id": "movement-claim-keeps-row",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/charge/movement.go",
+      "old": "\t\trow = nil\n",
+      "new": "",
+      "test": "internal/modules/payment ^TestAMovementClaimedByTheFailedAttemptOnlyIsNotSentToTheProvider$",
+      "why": "認領沒成立仍呼叫金流商；紅在 retry_integration_test.go:71 的 t.Fatalf(\"認領。"
+    },
+    {
+      "id": "movement-accept-keeps-late",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/charge/movement.go",
+      "old": "\t\tlate = false\n",
+      "new": "",
+      "test": "internal/modules/payment ^TestAMovementThatTurnsOutAlreadySucceededOnRerunIsNotReportedAsLate$",
+      "why": "多記一筆遲到成功；紅在 retry_integration_test.go:89 的 t.Fatalf(\"回滾。"
+    },
+    {
+      "id": "refund-claim-keeps-row",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/charge/refund.go",
+      "old": "\t\trow = nil\n",
+      "new": "",
+      "test": "internal/modules/payment ^TestARefundClaimedByTheFailedAttemptOnlyIsNotSentToTheProvider$",
+      "why": "認領沒成立仍呼叫金流商；紅在 retry_integration_test.go:106 的 t.Fatalf(\"認領。"
+    },
+    {
+      "id": "refund-accept-keeps-reversed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/charge/refund.go",
+      "old": "\t\treversed, orphan, late = false, false, false\n",
+      "new": "\t\torphan, late = false, false\n",
+      "test": "internal/modules/payment ^TestARefundFoundAlreadyFailedOnRerunIsNotReportedAsReversedByThisRead$",
+      "why": "沿用 reversed；紅在 retry_integration_test.go:127 的 t.Fatalf(\"回滾。"
+    },
+    {
+      "id": "close-order-keeps-queued",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/charge/legacy_reads.go",
+      "old": "\t\tqueued = false\n",
+      "new": "",
+      "test": "internal/modules/payment ^TestClosingAnOrderPaymentReportsNothingQueuedWhenTheRerunFindsItPaid$",
+      "why": "沒入列卻回已入列；紅在 retry_integration_test.go:150 的 t.Fatalf(\"CloseOrderPayment。"
+    },
+    {
+      "id": "accept-created-keeps-secret",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/charge/create.go",
+      "old": "\t\tout = createResult{}\n",
+      "new": "",
+      "test": "internal/modules/payment ^TestAPaymentSnapshotNotWrittenOnRerunReturnsNoClientSecret$",
+      "why": "沒寫入仍回 client secret；紅在 retry_integration_test.go:167 的 t.Fatalf(\"client secret。"
+    },
+    {
+      "id": "settlement-wait-keeps-marked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/charge/settlement.go",
+      "old": "\t\tmarked = false\n\t\t_, err := store.New(s.d.DB.Conn(ctx)).MarkSettlementOverdue(ctx, store.MarkSettlementOverdueParams{ID: paymentID, Now: &now})\n",
+      "new": "\t\t_, err := store.New(s.d.DB.Conn(ctx)).MarkSettlementOverdue(ctx, store.MarkSettlementOverdueParams{ID: paymentID, Now: &now})\n",
+      "test": "internal/modules/payment ^TestAnOverdueSettlementMarkedByAnotherRunIsNotAlertedAgain$",
+      "why": "多一筆告警；紅在 retry_integration_test.go:186 的 t.Fatalf(\"wait。"
+    },
+    {
+      "id": "refund-settlement-wait-keeps-marked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/charge/settlement.go",
+      "old": "\t\tmarked = false\n\t\t_, err := store.New(s.d.DB.Conn(ctx)).MarkRefundSettlementOverdue(ctx, store.MarkRefundSettlementOverdueParams{ID: refundID, Now: &now})\n",
+      "new": "\t\t_, err := store.New(s.d.DB.Conn(ctx)).MarkRefundSettlementOverdue(ctx, store.MarkRefundSettlementOverdueParams{ID: refundID, Now: &now})\n",
+      "test": "internal/modules/payment ^TestAnOverdueRefundSettlementMarkedByAnotherRunIsNotAlertedAgain$",
+      "why": "多一筆告警；紅在 retry_integration_test.go:206 的 t.Fatalf(\"wait。"
+    },
+    {
+      "id": "account-claim-keeps-ok",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/account/service.go",
+      "old": "\t\trow, ok = store.PaymentAccount{}, false\n",
+      "new": "",
+      "test": "internal/modules/payment ^TestAnAccountCreationClaimedByTheFailedAttemptOnlyDoesNotCallTheProvider$",
+      "why": "認領沒成立仍呼叫金流商；紅在 retry_integration_test.go:221 的 t.Fatalf(\"認領。"
+    },
+    {
+      "id": "account-store-keeps-stored",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/account/service.go",
+      "old": "\t\tstored = false\n",
+      "new": "",
+      "test": "internal/modules/payment ^TestAnExternalAccountNotStoredOnRerunIsNotConfigured$",
+      "why": "沒寫入卻回已寫入；紅在 retry_integration_test.go:238 的 t.Fatalf(\"沒有寫入。"
+    },
+    {
+      "id": "account-sync-keeps-again",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/account/sync.go",
+      "old": "\t\tagain = false\n",
+      "new": "",
+      "test": "internal/modules/payment ^TestAnAccountSyncDoesNotAskForAnotherRoundWhenTheRerunSkipsTheRow$",
+      "why": "多同步一次；紅在 retry_integration_test.go:269 的 t.Fatalf(\"SyncAccount。"
+    },
+    {
+      "id": "resend-keeps-has-more",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/reach/reach.go",
+      "old": "\t\tout = ResendResult{}\n",
+      "new": "",
+      "test": "internal/modules/notification ^TestResendDoesNotKeepHasMoreFromTheFailedAttempt$",
+      "why": "沿用 HasMore；紅在 retry_integration_test.go:29 的 t.Fatalf(\"Resend。"
+    },
+    {
+      "id": "idempotency-keeps-first-error",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/idempotency/store.go",
+      "old": "\t\tres, kept = Result{}, nil\n",
+      "new": "",
+      "test": "internal/platform/idempotency ^TestAStoredResultFoundOnRerunCarriesNoErrorFromTheFailedAttempt$",
+      "why": "重播內容附上第一次的錯誤；紅在 store_integration_test.go:257 的 t.Fatalf(\"Run。"
+    },
+    {
+      "id": "unsuspend-keeps-released",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/identity/internal/account/account.go",
+      "old": "\t\trec, released = model.AccountSuspension{}, false\n",
+      "new": "",
+      "test": "internal/modules/identity ^TestUnsuspendReportsNotReleasedWhenTheRerunFindsItAlreadyReleased$",
+      "why": "沒解除卻回已解除；紅在 suspension_integration_test.go:246 的 t.Fatalf(\"UnsuspendAccount。"
+    },
+    {
+      "id": "reclaim-keeps-won",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/media/internal/reclaim/reclaim.go",
+      "old": "\t\twon = false\n",
+      "new": "",
+      "test": "internal/modules/media ^TestGarbageCollectionDoesNotCountAnUploadAnotherRunReclaimedBeforeTheRerun$",
+      "why": "回收計數偏高；紅在 retry_integration_test.go:27 的 t.Fatalf(\"CollectGarbage。"
+    },
+    {
+      "id": "copy-keeps-won",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/media/internal/upload/copy_secure.go",
+      "old": "\t\twon, abandoned = false, false\n",
+      "new": "",
+      "test": "internal/modules/media ^TestCopyThatLosesTheRerunLeavesNoUnreferencedObjects$",
+      "why": "沒贏卻不刪物件；紅在 retry_integration_test.go:48 的 t.Fatalf(\"objects。"
+    }
+  ]
+}

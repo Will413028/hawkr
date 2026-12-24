@@ -97,6 +97,7 @@ func (s *Service) applyTakedowns(ctx context.Context, measureID uuid.UUID, at ti
 		return nil
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		set := set
 		q := store.New(s.d.DB.Conn(ctx))
 		if before != nil {
 			if err := before(ctx, q); err != nil {

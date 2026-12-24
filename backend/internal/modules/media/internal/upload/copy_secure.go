@@ -176,6 +176,7 @@ func (s *Service) copyOne(ctx context.Context, r store.MediaAssetCopyRequest) er
 	won, abandoned, callbackDone := false, false, false
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) (txErr error) {
 		defer func() { callbackDone = txErr == nil }()
+		won, abandoned = false, false
 		if _, err := s.d.DB.Conn(ctx).Exec(ctx, fmt.Sprintf("SET LOCAL lock_timeout = '%dms'", model.TransactionLockTimeout.Milliseconds())); err != nil {
 			return fmt.Errorf("media：設定複製 transaction 的鎖逾時：%w", err)
 		}

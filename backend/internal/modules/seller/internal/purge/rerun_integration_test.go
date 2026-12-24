@@ -1,0 +1,115 @@
+//go:build integration
+
+package purge_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/riverqueue/river"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/purge"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+)
+
+var pg *testdb.Server
+
+func TestMain(m *testing.M) { testdb.Main(m, &pg) }
+
+type noJobs struct{}
+
+func (noJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
+
+type noOwners struct{}
+
+func (noOwners) ForgetOwners(context.Context, []int64) error { return nil }
+
+var now = time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+
+func closedStore(t *testing.T, retired bool) (*db.DB, int64) {
+	t.Helper()
+	ctx := context.Background()
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
+		migrate.Module{Name: "identity", Dir: identity.Migrations()},
+		migrate.Module{Name: "media", Dir: media.Migrations()},
+		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
+		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
+		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
+	))
+	account, err := sellerfixture.NewAccount(ctx, d, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storeID, err := sellerfixture.ExposableStore(ctx, d, account, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	closedAt := now.AddDate(-20, 0, 0)
+	exec(t, d, `WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at, closed_by) VALUES ($1, $2, 'ACCOUNT_OWNER'))
+		UPDATE seller.stores SET status = 'CLOSED', current_closed_at = $2 WHERE store_id = $1`, storeID, closedAt)
+	if retired {
+		exec(t, d, `UPDATE seller.stores SET retired_at = $2, description = NULL, prize = NULL, website_url = NULL,
+			logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL WHERE store_id = $1`, storeID, closedAt)
+	}
+	return d, storeID
+}
+
+func exec(t *testing.T, d *db.DB, sql string, args ...any) {
+	t.Helper()
+	if _, err := d.Conn(context.Background()).Exec(context.Background(), sql, args...); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestBatchesReportOnlyWhatTheCommittedRunDid(t *testing.T) {
+	t.Parallel()
+	type batch func(*purge.Service, context.Context) (int, int, *int64, error)
+	for name, c := range map[string]struct {
+		run     batch
+		table   string
+		retired bool
+		hashes  bool
+	}{
+		"retire":               {run: (*purge.Service).RetireBatchForTest, table: "seller.stores"},
+		"purge":                {run: (*purge.Service).PurgeBatchForTest, table: "seller.stores", retired: true},
+		"expire_identity_hash": {run: (*purge.Service).ExpireIdentityHashBatchForTest, table: "seller.account_identity_hashes", hashes: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			d, storeID := closedStore(t, c.retired)
+			if c.hashes {
+				exec(t, d, `INSERT INTO seller.account_identity_hashes (source_store_id, field, key_id, hash, account_id, created_at)
+					SELECT store_id, 'TAX_ID', 'k1', sha256('x'::bytea), account_id, $2 FROM seller.stores WHERE store_id = $1`, storeID, now)
+			}
+			s := purge.New(purge.Deps{DB: d, Events: events.NewBus(), Jobs: noJobs{}, Payment: noOwners{}, Now: func() time.Time { return now }})
+			testdb.BetweenAttempts(t, d, c.table, "40001", func() {
+				done, candidates, _, err := c.run(s, ctx)
+				if err != nil || done != 1 || candidates != 1 {
+					t.Errorf("另一個 worker 應做完這一筆：done=%d candidates=%d err=%v", done, candidates, err)
+				}
+			})
+
+			done, candidates, last, err := c.run(s, ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if done != 0 || candidates != 0 || last != nil {
+				t.Fatalf("重跑時已沒有可做的：done=%d candidates=%d last=%v", done, candidates, last)
+			}
+		})
+	}
+}

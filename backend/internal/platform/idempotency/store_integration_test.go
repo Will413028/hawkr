@@ -241,3 +241,19 @@ func TestWithoutTxWritesOutsideTheCallersTransaction(t *testing.T) {
 		t.Fatalf("WithoutTx 的寫入跟著外層 rollback：%d 列", n)
 	}
 }
+
+func TestAStoredResultFoundOnRerunCarriesNoErrorFromTheFailedAttempt(t *testing.T) {
+	f := setup(t)
+	k := key()
+	testdb.BetweenAttempts(t, f.db, "idempotency.store_requests", "40001", func() {
+		if _, err := f.store.Run(context.Background(), k, hash("a"), codec{}, f.write(1, []byte("winner"), nil)); err != nil {
+			t.Error(err)
+		}
+	})
+
+	res, err := f.store.Run(context.Background(), k, hash("a"), codec{}, f.write(2, nil, errBusiness))
+
+	if err != nil || !res.Replayed || string(res.Response) != "winner" {
+		t.Fatalf("Run = %+v, %v；預期重播別人存下的結果、不附第一次的錯誤", res, err)
+	}
+}

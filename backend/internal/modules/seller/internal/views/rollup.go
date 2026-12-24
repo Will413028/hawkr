@@ -52,6 +52,7 @@ func (s *Service) rollupBatch(ctx context.Context) (int, int, error) {
 	}
 	applied := 0
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		applied = 0
 		q := store.New(s.d.DB.Conn(ctx))
 		if err := q.LockProductViewMaintenance(ctx); err != nil {
 			return err

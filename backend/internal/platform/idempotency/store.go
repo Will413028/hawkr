@@ -109,6 +109,7 @@ func (s *Store) Run(ctx context.Context, key Key, hash []byte, codec ErrorCodec,
 	var res Result
 	var kept error
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		res, kept = Result{}, nil
 		conn := s.d.DB.Conn(ctx)
 		var locked bool
 		if err := conn.QueryRow(ctx, lockSQL, key.StoreID, key.Method, key.RequestID).Scan(&locked); err != nil {

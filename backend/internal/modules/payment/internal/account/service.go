@@ -233,6 +233,7 @@ func (s *Service) markCalled(ctx context.Context, storeID int64) (row store.Paym
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
 	err = s.d.DB.InTx(wctx, func(ctx context.Context) error {
+		row, ok = store.PaymentAccount{}, false
 		q := store.New(s.d.DB.Conn(ctx))
 		if _, err := q.LockPaymentAccount(ctx, storeID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -294,6 +295,7 @@ func (s *Service) storeExternal(ctx context.Context, storeID int64, external str
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
 	err = s.d.DB.InTx(wctx, func(ctx context.Context) error {
+		stored = false
 		q := store.New(s.d.DB.Conn(ctx))
 		if _, err := q.LockPaymentAccount(ctx, storeID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {

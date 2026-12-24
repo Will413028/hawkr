@@ -187,6 +187,7 @@ func (s *Service) CollectGarbage(ctx context.Context) (Result, error) {
 func (s *Service) reclaimUpload(ctx context.Context, id uuid.UUID, now, uploadedBefore time.Time) (bool, error) {
 	won := false
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		won = false
 		if _, err := s.d.DB.Conn(ctx).Exec(ctx, fmt.Sprintf("SET LOCAL lock_timeout = '%dms'", GCLockTimeout.Milliseconds())); err != nil {
 			return fmt.Errorf("media：設定 GC 鎖逾時：%w", err)
 		}

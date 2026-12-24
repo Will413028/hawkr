@@ -87,3 +87,62 @@ func TestClaimReadsTheQualificationAgainWhenTheTransactionIsRerun(t *testing.T) 
 
 	wantReason(t, err, coupon.ReasonNotEligible)
 }
+
+func TestClaimIsNotReportedAsCreatedWhenTheRerunFindsTheVoucherAlreadyClaimed(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	c := f.campaign()
+	var first coupon.ClaimResult
+	testdb.BetweenAttempts(t, f.db, "coupon.vouchers", "40001", func() {
+		r, err := f.m.Claim(context.Background(), c.ID, buyer1)
+		if err != nil || !r.Created {
+			t.Errorf("concurrent claim = %+v, %v", r, err)
+		}
+		first = r
+	})
+
+	r, err := f.m.Claim(context.Background(), c.ID, buyer1)
+
+	if err != nil || r.Created || r.Voucher.ID != first.Voucher.ID {
+		t.Fatalf("Claim = %+v, %v; want the existing voucher %s with Created false", r, err, first.Voucher.ID)
+	}
+}
+
+func TestEndCampaignReportsNoVoidedVouchersWhenTheRerunFindsItAlreadyEnded(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	c := f.campaign()
+	f.claim(c, buyer1)
+	in := coupon.EndCampaignInput{CampaignID: c.ID}
+	testdb.BetweenAttempts(t, f.db, "coupon.campaigns", "40001", func() {
+		r, err := f.m.EndCampaign(context.Background(), in)
+		if err != nil || r.Voided != 1 {
+			t.Errorf("concurrent end = %+v, %v", r, err)
+		}
+	})
+
+	r, err := f.m.EndCampaign(context.Background(), in)
+
+	if err != nil || r.Voided != 0 {
+		t.Fatalf("EndCampaign = %+v, %v; want 0 voided", r, err)
+	}
+}
+
+func TestReleaseReportsNothingReleasedWhenTheRerunFindsTheOrderAlreadyReleased(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	v := f.claim(f.campaign(), buyer1)
+	f.mustLock(v, "O-RERUN")
+	testdb.BetweenAttempts(t, f.db, "coupon.voucher_orders", "40001", func() {
+		r, err := f.m.Release(context.Background(), "O-RERUN")
+		if err != nil || !r.Released {
+			t.Errorf("concurrent release = %+v, %v", r, err)
+		}
+	})
+
+	r, err := f.m.Release(context.Background(), "O-RERUN")
+
+	if err != nil || r.Released || r.Voided {
+		t.Fatalf("Release = %+v, %v; want nothing released by this call", r, err)
+	}
+}

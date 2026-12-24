@@ -123,6 +123,7 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 	}
 	res := ClaimResult{}
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		res = ClaimResult{}
 		qualifier := s.d.Qualify.PerRequest()
 		q := s.q(ctx)
 		crow, err := q.GetCampaignForUpdate(ctx, campaignID)
@@ -584,6 +585,7 @@ func (s *Service) Release(ctx context.Context, orderNo string) (ReleaseResult, e
 	}
 	var res ReleaseResult
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		res = ReleaseResult{}
 		q := s.q(ctx)
 		vo, err := q.GetActiveVoucherOrderByOrderNo(ctx, orderNo)
 		if errors.Is(err, pgx.ErrNoRows) {

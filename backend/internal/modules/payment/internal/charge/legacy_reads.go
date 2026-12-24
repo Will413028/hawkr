@@ -179,6 +179,7 @@ func (s *Service) CloseForOrder(ctx context.Context, orderNo string) (bool, erro
 	}
 	queued := false
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		queued = false
 		pay, err := store.New(s.d.DB.Conn(ctx)).LockPaymentByOrderNo(ctx, orderNo)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil

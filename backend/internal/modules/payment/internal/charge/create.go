@@ -122,6 +122,7 @@ func (s *Service) acceptCreated(ctx context.Context, paymentID, attemptID uuid.U
 	defer cancelWrite()
 	var out createResult
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
+		out = createResult{}
 		res, err := s.applySnapshot(ctx, paymentID, attemptID, provider, snap, startedAt)
 		out.row = res.row
 		if res.written && res.row.Status == string(model.PaymentAwaitingPayment) {

@@ -47,6 +47,7 @@ func (s *Service) syncRow(ctx context.Context, row store.PaymentAccount) (again 
 	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancelWrite()
 	err = s.d.DB.InTx(wctx, func(ctx context.Context) error {
+		again = false
 		q := store.New(s.d.DB.Conn(ctx))
 		before, err := q.LockPaymentAccount(ctx, storeID)
 		if errors.Is(err, pgx.ErrNoRows) {

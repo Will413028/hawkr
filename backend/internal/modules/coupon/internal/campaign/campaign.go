@@ -242,6 +242,7 @@ func (s *Service) End(ctx context.Context, in EndInput) (EndResult, error) {
 	}
 	var res EndResult
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		res = EndResult{}
 		q := s.q(ctx)
 		row, err := q.GetCampaignForUpdate(ctx, in.CampaignID)
 		if errors.Is(err, pgx.ErrNoRows) {

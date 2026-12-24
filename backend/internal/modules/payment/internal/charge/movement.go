@@ -216,6 +216,7 @@ func (s *Service) acceptMovement(ctx context.Context, row store.PaymentMovement,
 	defer cancelWrite()
 	late := false
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
+		late = false
 		q := store.New(s.d.DB.Conn(ctx))
 		_, order, err := lockOrder(ctx, q, row.PaymentOrderID)
 		if err != nil {
@@ -284,6 +285,7 @@ func (s *Service) markMovementCalled(ctx context.Context, id uuid.UUID, now time
 	defer cancel()
 	var row *store.PaymentMovement
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
+		row = nil
 		r, err := store.New(s.d.DB.Conn(ctx)).MarkMovementCalled(ctx, store.MarkMovementCalledParams{ID: id, Now: now})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil

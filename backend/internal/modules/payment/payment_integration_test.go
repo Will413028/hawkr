@@ -64,14 +64,18 @@ type queue struct {
 	failKind string
 	fail     error
 	before   func(args river.JobArgs)
+	onTx     func(ctx context.Context)
 }
 
 func (q *queue) Enqueue(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) error {
 	q.mu.Lock()
-	hook := q.before
+	hook, onTx := q.before, q.onTx
 	q.mu.Unlock()
 	if hook != nil {
 		hook(args)
+	}
+	if onTx != nil {
+		onTx(ctx)
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()

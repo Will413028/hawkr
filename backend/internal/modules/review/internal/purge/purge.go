@@ -112,6 +112,7 @@ func (s *Service) Purge(ctx context.Context, buyerID int64) error {
 func (s *Service) purgeBatch(ctx context.Context, buyerID int64) (int, error) {
 	n := 0
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		n = 0
 		q := s.q(ctx)
 		batch, err := q.LockBuyerReviewBatch(ctx, store.LockBuyerReviewBatchParams{BuyerID: buyerID, MaxRows: batchSize})
 		if err != nil {

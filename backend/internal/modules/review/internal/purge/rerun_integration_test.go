@@ -1,0 +1,63 @@
+//go:build integration
+
+package purge_test
+
+import (
+	"context"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/riverqueue/river"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/purge"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+)
+
+var pg *testdb.Server
+
+func TestMain(m *testing.M) { testdb.Main(m, &pg) }
+
+type noJobs struct{}
+
+func (noJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
+
+type noStores struct{}
+
+func (noStores) Store(context.Context, int64) (seller.Store, error) {
+	return seller.Store{}, apperr.NotFound("no store")
+}
+
+func TestPurgeBatchCountsNothingWhenTheRerunFindsTheReviewsDeleted(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
+		migrate.Module{Name: "media", Dir: media.Migrations()},
+		migrate.Module{Name: "review", Dir: review.Migrations()},
+	))
+	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	if _, err := d.Conn(ctx).Exec(ctx, `INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, sku_name, price, created_at, currency)
+		VALUES ($1, 'N1', $2, 7, 8, $3, 5, 'sku', 100, $4, 'TWD')`, uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), now); err != nil {
+		t.Fatal(err)
+	}
+	s := purge.New(purge.Deps{DB: d, Jobs: noJobs{}, Media: media.NewFake(), Stores: noStores{}, NewID: uuid.NewV7, Now: func() time.Time { return now }})
+	testdb.BetweenAttempts(t, d, "review.reviews", "40001", func() {
+		if n, err := s.PurgeBatchForTest(ctx, 7); err != nil || n != 1 {
+			t.Errorf("另一個 worker 應刪掉這一則：%d %v", n, err)
+		}
+	})
+
+	n, err := s.PurgeBatchForTest(ctx, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if n != 0 {
+		t.Fatalf("提交的那一次沒有刪除任何評價，回報 %d", n)
+	}
+}

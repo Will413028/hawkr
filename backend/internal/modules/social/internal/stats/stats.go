@@ -114,6 +114,7 @@ func (s *Service) Reevaluate(ctx context.Context, comments, entries []uuid.UUID)
 func (s *Service) MarkAuthorInactive(ctx context.Context, buyerID int64, since time.Time) (bool, error) {
 	inserted := false
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		inserted = false
 		q := store.New(s.d.DB.Conn(ctx))
 		n, err := q.InsertInactiveAuthor(ctx, store.InsertInactiveAuthorParams{BuyerID: buyerID, Since: since})
 		if err != nil {

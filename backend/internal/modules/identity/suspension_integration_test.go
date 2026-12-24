@@ -11,6 +11,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
 func (f *fixture) suspendedAt(t *testing.T, id int64) bool {
@@ -222,5 +223,26 @@ func TestSuspensionTableRejectsInconsistentRows(t *testing.T) {
 		if _, err := f.db.Pool().Exec(ctx, q, id); err == nil {
 			t.Errorf("%s：資料庫沒有擋下", name)
 		}
+	}
+}
+
+func TestUnsuspendReportsNotReleasedWhenTheRerunFindsItAlreadyReleased(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	id := f.account(t, "user_1")
+	if _, _, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: id, Category: policy.Harassment}); err != nil {
+		t.Fatal(err)
+	}
+	testdb.BetweenAttempts(t, f.db, "identity.accounts", "40001", func() {
+		if _, released, err := f.m.UnsuspendAccount(ctx, id, "別人解除"); err != nil || !released {
+			t.Errorf("concurrent unsuspend = %v, %v", released, err)
+		}
+	})
+
+	rec, released, err := f.m.UnsuspendAccount(ctx, id, "解除")
+
+	if err != nil || released || rec.AccountID != 0 {
+		t.Fatalf("UnsuspendAccount = %+v, %v, %v; want not released", rec, released, err)
 	}
 }
