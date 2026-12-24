@@ -191,8 +191,8 @@
   - A：`ordering` 已提交的業務列就是指令，`ordering` 的完成程序把「該送而 payment 沒有退款列」的補送到完成；payment 在送到金流商之前擋下的不落列、回錯誤，由補送重試到原因排除（Will 2026-12-24 改，原本是落成 `FAILED` 的退款列；依據 `backend/docs/plans/2026-12-23-architecture-review-fixes/refused-refund-brief.md`）。和撥款同一個模式；不動鎖順序；維持 2026-12-16 的決定（job 列當 outbox、不建請求表、ordering 不存 payment 狀態副本），補上它缺的那一塊：job 遺失後的補送。Stripe 工程師 Brandur 描述的 completer 是這個形狀（<https://brandur.org/idempotency-keys>）。失效條件：某種退款來源在已提交的列上推導不出金額。（採用）
   - B：在 `ordering` 的業務交易裡建立 payment 的退款列。指令從一開始就在 payment。失效條件（已成立）：payment 在鎖順序排在 ordering 之前，五個入口都要改成先鎖 payment 的列再鎖自己的列，還要新增一個跨模組的鎖方法，正是 D1 要減少的東西；`CreateRefund` 現在明文拒絕在交易內被呼叫。
   - C：`ordering` 新增一張退款請求表（明確的指令列），完成程序讀它。比 A 多一張表與一份要和業務列保持一致的狀態；A 推導不出金額時才需要。
-- **D4 模組地圖的細節**（未決；擋住步驟 9、10、11、12）：簡報 `module-boundary-brief.md`，2026-12-24 交 Will。五題與建議：名稱（`trustsafety`、`storeclosure`、`shipping`、`prospect`）；關店流程獨立成模組；`seller` 新增帳號限制表與店家保留登記；拍板後同步改步驟 9、10、11 的範圍（步驟 11 仍寫只保留 `suspension_periods`）；內容比對流程搬到 `trustsafety`；proto package 跟著搬。
-- **D7 金流商確定拒絕的退款怎麼收尾**（F17；由另一個 session 轉述 Will 2026-12-24 同意簡報建議 1B＋2A、延後 2B，**待 Will 確認**）：簡報 `failed-refund-brief.md`。確認後要修訂 ADR 2026-12-18 的 R2a 並排一個步驟，被擋於 B8 步驟 11a 進 `dev`；那一步要讓 11a 的 `RefundClosureByOrderNos` 把已登記結案的退款算成已結案並回結案時間，否則那些訂單的個資不會清除。
+- **D4 模組地圖的細節**（未決；擋住步驟 9、10、11、12）：Will 2026-12-24 要求和業界比較後治本，第二版簡報 `module-boundary-brief.md` 已交：審查合成一個 `moderation`、關店改成停止接單後走完訂單、限制與保留每個來源一列、重複違規內容分級處理、API 依使用者分 package。拍板後同步改 `module-map.csv` 與步驟 9 到 12。
+- **D7 金流商確定拒絕的退款怎麼收尾**（F17；由另一個 session 轉述 Will 2026-12-24 同意簡報建議 1B＋2A、延後 2B，**待 Will 確認**）：簡報 `failed-refund-brief.md`。第二版簡報改為連重新退款一起做（把退款義務和單次嘗試分開）。確認後要修訂 ADR 2026-12-18 的 R2a 並排一個步驟，被擋於 B8 步驟 11a 進 `dev`；那一步要讓 11a 的 `RefundClosureByOrderNos` 把已登記結案的退款算成已結案並回結案時間，否則那些訂單的個資不會清除。
 - **D5 守門要砍哪些**（未決；不擋其他步驟；需要的事實：步驟 16 的 `gates.csv`）。
 
 拍板順序：D4、D7 現在；D5 在步驟 16 之後。步驟 1、2、4、5、6、6a、7、13、16 不等任何決定；步驟 3 等 Will 同意依賴與開帳號。

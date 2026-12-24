@@ -17,82 +17,61 @@ ADR 的撤銷條件（治理和店家身分有同交易規則，且不能以單�
 | 關店就結束預告中的終止 | `closing.go:243-262` 寫 `measures` | 上層訂閱同交易的 `StoreClosed` 自己寫 |
 | 店家退場就作廢比對審查、鎖住處分證據 | `purge/purge.go:128,165,208` | 上層訂閱同交易的 `StoreRetired` 自己寫 |
 
-## 建議的模組表
+## 第二版（2026-12-24）：和業界比較後從零重想
 
-依賴由下往上。「依賴」只列新模組與有變動的。
+第一版只決定現有設計怎麼切；這版連規則本身也重新檢查。由沒看過第一版的獨立設計者從零設計，再和一手文件核對。第一版的名稱（`trustsafety`、`storeclosure`）、「上架後才比對」與「package 跟著模組搬」作廢。`module-map.csv` 的去向在拍板後同步改。
 
-| 模組 | 內容 | 依賴 | 誰依賴它 |
-|---|---|---|---|
-| `contentmatch`（從 platform 搬出） | 內容指紋比對庫，2 張表 | 無 | `catalog`、`social`、`trustsafety` |
-| `preservation`（從 platform 搬出，併入 `evidence`） | 保存期限登記，1 張表 | 無 | 有證據的內容模組、`buyer`、`trustsafety` |
-| `seller`（縮小） | 店家、KYC、條款、封鎖名單、收款能力、帳號限制、店家保留登記 | `identity`、`media`、`payment` | 不變 |
-| `prospect`（新） | 潛在賣家名單，4 張表 | `seller` | 無 |
-| `shipping`（新） | 運送設定與運費報價，5 張表 | `seller` | `catalog`、`cart`、`ordering` |
-| `catalog`（變大） | 加上補貨訂閱與瀏覽統計，3 張表 | 加 `shipping`、`contentmatch`、`preservation` | 加 `notification`（補貨事件改由它發） |
-| `storeclosure`（新，沒有自己的表） | 關店、終止、刪帳三個入口共用的關店流程 | `identity`、`seller`、`ordering` | `trustsafety`、`accountdeletion` |
-| `trustsafety`（新，併入 `moderation`） | 檢舉、來函、處分、內容比對，30 張表 | `identity`、`media`、內容模組、`seller`、`buyer`、`storeclosure`、`accountsuspension`、`contentmatch`、`preservation` | `reviewqueue`、`notification` |
+### 1. 審查只有一個決定者，狀態留在被影響的一方
 
-鎖順序：`contentmatch` 與 `preservation` 沒有依賴，卻在交易最後才寫。規則寫成「沒有任何依賴、也不發事件的模組可以排在最後」，由測試檢查，不是逐一豁免。
+- 業界：Ozone 用同一種狀態物件管帳號、貼文與聊天，再呼叫資料主機執行（<https://raw.githubusercontent.com/bluesky-social/atproto/main/lexicons/tools/ozone/moderation/defs.json>）。Stripe 把暫停收款、暫停撥款的結果放在帳號上（<https://docs.stripe.com/connect/pausing-payments-or-payouts-on-connected-accounts>）。
+- 做法：擴大現有的 `moderation`，收下檢舉、案件、處分、申覆、主管機關來函與待審比對。兩套案件合成一套，對象是內容、店家或帳號。店家限制留在 `seller`，帳號停權留在 `identity`，下架留在各內容模組。`accountsuspension` 沒有自己的表，刪除；「有店家就不能停權」的規則（`accountsuspension.go` 的 `requireNoStore`）改成買家限制與帳號停權兩種範圍。
+- 會錯的情況：來函必須由權限隔離的團隊處理。
 
-搬動時的硬規則：
+### 2. 關店改成「停止接單、走完訂單、再關閉」
 
-- **處分的每個交易都照同一個形狀。** 先鎖帳號與店家，再不上鎖重讀措施狀態（已撤銷就停），接著往下呼叫並發事件，最後才鎖並寫自己的列。同一帳號的處分寫入都先鎖店家，所以重讀的狀態不會再變。現在建立、撤銷、申覆、比對審查、終止都是先鎖措施再發事件（例如 `measure/revoke.go:233`、`closing/termination.go:62`），搬到上層後就是鎖倒退。步驟 11 逐一改，由執行期的鎖追蹤驗收。
-- **訂閱者的順序。** `trustsafety` 對 `StoreClosed` 的訂閱排在 `delegation` 之後；店家退場改成一家店一個交易，否則第一家寫完保存期限後，第二家又要往下鎖 `catalog`。
-- **`closing` 讀寫措施的部分和處分同一步搬走**（`closing.go:243-262`、`termination.go:52-105`），否則 `seller` 會往上讀。步驟 11 到 10 之間，關店動作與查未結訂單仍在 `seller`，由 `trustsafety` 往下呼叫；步驟 10 再搬到 `storeclosure`。
-- **店家清個資的保留條件不往上讀。** `trustsafety` 把「申覆中」與「來函保存」寫進 `seller` 的保留登記（見決定 3）；終止後的申覆期讀帳號限制。重開店只認申覆，由 `trustsafety` 自己判斷。
+- 現有規則：店主有未結訂單時直接拒絕；終止合作每小時重試；刪帳號另有等待狀態。三套做法。
+- 業界：Etsy 可帶著未完成訂單關店，賣家仍能處理訂單，未結爭議與欠費會擋（<https://help.etsy.com/hc/en-us/articles/115015777088-How-to-Close-Your-Etsy-Shop>）。eBay 要求沒有進行中的交易，有近期交易時延後到最長約 60 天（<https://www.ebay.com/help/account/changing-account-settings/closing-account?id=4199>）。做法不一致；「停止接單和最終關閉是兩件事」是推論。
+- 做法：店家新增「關閉中」狀態並記原因，取代「等待刪除」。進入後立刻不能接新訂單；未結訂單、售後期限、未完成的退款與撥款都走完才關閉。現在的查詢不含後面幾項（`ordering/db/queries/reads.sql` 的 `HasOpenStoreOrders`）。違禁或詐欺而終止的，未出貨訂單由平台取消並退款。
+- `accountdeletion` 擴大成 `offboarding`，統一推進三種原因。模組數不增加。
+- 會錯的情況：履約期很長的訂單會讓店家長期停在關閉中，要設期限。
 
-## 決定 1：名稱
+### 3. 限制與保留都是「每個來源一列」
 
-建議 `trustsafety`、`storeclosure`、`shipping`、`prospect`。業界稱這個領域 Trust & Safety。另一個選項是沿用 `moderation` 裝全部，少改一個名字；它在主機關來函和賣家終止合作上名不副實時就會失敗。
+- 業界：Google Vault 的保留優先於清除，重疊的保留各自解除（<https://support.google.com/vault/answer/7664657>）。
+- 店家限制：`seller` 一張表，帶決定識別、種類、起訖。`suspension_periods` 看起來可由它推得，刪除前要確認沒有別的用途。
+- 依法保留：統一放 `preservation`，把對象從證據快照擴大到店家與帳號。第一版因為識別碼型別不合而另建一張表，那是拿現有程式當理由；欄位可以改。
 
-推翻條件：你要保留 `moderation` 這個對外名稱。可以反悔，代價是改 import、schema 名與 migration；上線後變貴。
+### 4. 重複違規內容分級處理
 
-## 決定 2：關店流程要不要併入 `accountdeletion`
+- 業界：YouTube 對複本會嘗試直接阻止上傳，其他可能相符的交人判斷（<https://support.google.com/youtube/answer/10298392>）。Meta 的 HMA 只回報命中，動作由呼叫的系統決定（<https://github.com/facebook/ThreatExchange/blob/main/website/content/hma/architecture.md>）。
+- 做法：高信心在發布當下擋下並可申請覆核；低信心照常發布並送人工；指紋還沒算好的由背景補比對；新增違規樣本時回掃既有內容。比對與分級集中在 `contentmatch`，內容模組不再各留一份流程。
+- 會錯的情況：誤判率偏高。現有門檻沒有用真實圖片量過，上線前要量；偏高就全部送人工。
 
-| 選項 | 取捨 | 什麼情況會失敗 |
-|---|---|---|
-| 2A 獨立的 `storeclosure`（建議） | 一份規則，三個入口往下呼叫 | 將來只剩一個入口時，它就是多餘的一層 |
-| 2C 不設模組，三個入口各自鎖店、查訂單、關店 | 少一個模組；三個入口遇到未結訂單的處理本來就不同（拒絕、維持限制、等待刪除） | 賣家自行關店這個入口沒有地方放：入口層不寫業務規則，`seller` 不能往上問 `ordering` |
-| 2B 併入 `accountdeletion` | 少一個模組 | 處分的終止合作也要關店，`trustsafety` 得依賴刪帳號模組；刪帳號日後要通知或查詢處分時就成環 |
+### 5. API 依使用者與對外概念分 package，不依內部模組
 
-業界做法：Medusa 把跨模組流程放在模組之上的 workflow，不塞進其中一個模組（<https://docs.medusajs.com/resources/commerce-modules/fulfillment>）。模組只提供「鎖店、同交易查訂單、關店」，遇到未結訂單怎麼辦由各入口決定。推翻條件：賣家不能自行關店。可以反悔，它沒有資料，併掉只改呼叫端。
+- 業界：AIP-121 指出 API 不該照資料庫結構設計（<https://google.aip.dev/121>）；套用到模組邊界是推論。
+- 做法：檢舉合成一個入口；後台的案件、處分、來函放同一個後台審查 package；賣家看自己的處分與申覆留在賣家 package。只在對使用者更合理時搬，上線前做完。
 
-## 決定 3：`seller` 怎麼保存「被限制」
+### 6. 退款嘗試失敗，不等於不用退（F17）
 
-計畫原本只留 `suspension_periods`，這不夠：它以店為單位，帳號沒有開著的店時不會有列（`suspension.go:97`），所以表達不了「被終止的帳號不能再開店」。
+- 業界：Stripe 退款失敗時錢回到平台餘額，平台要另外安排退款（<https://docs.stripe.com/refunds>）。Adyen 的部分失敗可以修正後重退，其餘要和買家商定別的方式（<https://docs.adyen.com/online-payments/capture/failure-reasons>）。沒有找到「結案前錢算誰的」的公開說明，下面是推論。
+- 做法：`refunds` 代表欠買家的錢，只有 `refund_attempts` 有「失敗」。結案前只扣住這筆金額，不算賣家應得；現在的合計會排除 `FAILED`（`payment/db/queries/orders.sql` 的 `RefundTotals`），等於算回賣家。
+- 後台動作：重新退款、登記已用其他方式退、確定不退（限買家已由銀行爭議拿回，或退款依據已撤銷）。執行前先查有沒有進行中的爭議，避免退兩次。
+- 和 `failed-refund-brief.md` 的差別：重新退款不延後，因為把義務和嘗試分開後，重退就是多一次嘗試。
 
-| 選項 | 取捨 | 什麼情況會失敗 |
-|---|---|---|
-| 3A 新增 `seller.account_restrictions`（建議） | 帳號、種類、生效起訖、原因碼、是否影響身分比對、來源識別；只有 `trustsafety` 經一個方法寫；受限制帳號的身分雜湊（`measure_identities`）改掛在它下面，KYC 才能繼續在 `seller` 內比對 | 處分改了卻沒呼叫這個方法，兩邊就不一致；要有測試比對 |
-| 3B 能力判斷往上問 `trustsafety` | 不多一份狀態 | 每個店家判斷都變成反向呼叫，違反 D1 |
+### 目標依賴
 
-3A 還包含第二張小表：店家保留登記（店家、原因、保留到何時、來源）。清個資在 `seller`，決定保留的在上層，所以要有一份往下寫的登記。不能借用 `preservation`：它的識別碼是 UUID，店家是整數（`preservation/db/schema.sql:5`）。
+- `offboarding` → `ordering`、`payment`、`buyer`、`seller`、`identity`
+- `moderation` → `catalog`、`social`、`review`、`im`、`buyer`、`seller`、`identity`、`media`、`contentmatch`、`preservation`
+- `catalog`、`social` → `contentmatch`、`preservation`
+- 「終止合作」由 `moderation` 讓 `seller` 進入關閉中；`offboarding` 由 `seller` 的狀態推進，兩個上層模組互不依賴。
+- `shipping`、`prospect` 獨立成模組，瀏覽統計與補貨訂閱歸 `catalog`，和第一版相同。
 
-新表的必要條件是「判斷者在下層、決定者在上層」，已由上面兩個讀取點證實。業界做法：Stripe 把受限原因存在帳號上（`requirements.disabled_reason`），使用方讀帳號，不查審查案件（<https://docs.stripe.com/connect/handling-api-verification>）。推翻條件：限制改成只針對單一店家。反悔要改表與所有能力判斷，上線後還要搬資料。
-
-## 決定 4：內容比對的流程歸誰
-
-現在 `catalog`、`social` 在自己的交易裡呼叫 `AssessRepost`，往上建立處分（`catalog/internal/screen/screen.go:152`、`social/internal/screen/screen.go:125`）。治理搬到上層後，這會變成新的反向寫入。計畫沒有寫到這點。
-
-| 選項 | 取捨 | 什麼情況會失敗 |
-|---|---|---|
-| 4A 比對工作整個搬到 `trustsafety`（建議） | 內容模組只發「內容已送出」事件；`trustsafety` 排 job，往下取指紋、凍結證據、下架。事件要在現在每個排比對的位置發（商品上架與改標題或圖片、貼文三處、撤銷後的重新比對），並帶內容版本；凍結時版本不符就重比 | 某個內容要求發布前同步擋下時，事件來不及 |
-| 4B 內容模組比對並凍結證據後發事件，`trustsafety` 排 job 決定處分 | 搬動較少，不違反規則 4 | 比對規則留兩份（`catalog`、`social`），加一種內容再多一份；決定不處分時證據已經提交，要另外清（現在會整筆回滾，`screen.go:164-166`） |
-
-業界做法：Bluesky 的審查是獨立服務，內容端只執行下架（<https://docs.bsky.app/blog/blueskys-moderation-architecture>）。推翻條件：產品要求發布當下就擋。可以反悔，比對庫與證據表都不動，只搬工作程式。
-
-## 決定 5：proto package 要不要跟著搬
-
-| 選項 | 取捨 | 什麼情況會失敗 |
-|---|---|---|
-| 5A 跟著搬（建議） | 檢舉、治理、審查、潛在賣家、運送的 service 移到對應的 package，RPC 內容不變；同一步改完 admin、website、iOS | 模組邊界再改一次時要重做 |
-| 5B 不動，留到 `v1alpha1` 改 `v1` 時一起改 | 每步較小 | 上線前漏做就永久留下；契約與模組名長期對不上 |
-
-業界基準：Google 的 API 指引規定每個 API 只在一個 package 定義，屬於它的 proto 都放在那裡（<https://google.aip.dev/191>、<https://google.aip.dev/215>）；「service 跟著擁有的模組走」是由此推論。約束：上線後不能改 package，是真限制；「每步要小」是自訂，不拿來限縮。推翻條件：上線日早於步驟 11 完成。上線前可以反悔，代價是再改一次所有用戶端。手寫程式裡提到這些 service 的檔案：admin 59、`internal/httpapi` 29、website 2（`rg -l`，不含生成碼與運送的部分）。
+處分交易的鎖順序：先鎖帳號與店家，不上鎖重讀處分狀態，往下呼叫並發事件，最後才鎖並寫自己的列。
 
 ## 不需要你決定的計畫修訂
 
-- **步驟 11 排到 10 之前。** 終止合作生效與撤銷重開都要動店家（`termination.go:92`、`revoke.go:499`）。關店先搬到上層，還在 `seller` 的處分就要往上呼叫。
+- **步驟 11 排到 10 之前。** 終止合作生效與撤銷重開都要動店家（`termination.go:92`、`revoke.go:499`），關店先搬到上層，還在 `seller` 的處分就要往上呼叫。
 - **新增步驟 6a：修 F18，不等搬遷。**
 
 F18（讀碼，未實測）：查完未結訂單到真正關閉之間成立的訂單，會留在已關的店或已刪的買家名下。
