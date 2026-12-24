@@ -431,6 +431,7 @@ message PaymentDispute {
   bool platform_absorbed = 10;
   repeated PaymentDisputeOrder orders = 11;
   repeated PaymentDisputeAction available_actions = 12;
+  bool debit_blocked = 13;
 }
 
 message ListPaymentDisputesRequest {
@@ -438,6 +439,7 @@ message ListPaymentDisputesRequest {
   bool needs_assignment_only = 2;
   int32 page_size = 3;
   string page_token = 4;
+  string dispute_id = 5;
 }
 
 message ListPaymentDisputesResponse {

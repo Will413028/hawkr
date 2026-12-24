@@ -95,11 +95,12 @@ ORDER BY d.id DESC;
 UPDATE payment.disputes SET platform_absorbed_at = sqlc.narg(absorbed_at)::timestamptz WHERE id = sqlc.arg(id);
 
 -- name: AdminListDisputes :many
-SELECT d.*, s.effective, s.needs_assignment, s.outcome
+SELECT d.*, s.effective, s.needs_assignment, s.outcome, s.debit_blocked
 FROM payment.disputes d
 JOIN payment.dispute_states s ON s.dispute_id = d.id
 WHERE (sqlc.arg(order_no)::text = '' OR EXISTS (SELECT 1 FROM payment.payment_orders o WHERE o.payment_id = d.payment_id AND o.order_no = sqlc.arg(order_no)::text))
   AND (NOT sqlc.arg(needs_assignment_only)::boolean OR s.needs_assignment)
+  AND (sqlc.narg(dispute_id)::uuid IS NULL OR d.id = sqlc.narg(dispute_id)::uuid)
   AND d.id < sqlc.arg(after_id)::uuid
 ORDER BY d.id DESC
 LIMIT sqlc.arg(max_rows)::int;

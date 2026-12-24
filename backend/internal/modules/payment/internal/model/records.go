@@ -162,6 +162,7 @@ type SellerDispute struct {
 type DisputeFilter struct {
 	OrderNo             string
 	NeedsAssignmentOnly bool
+	DisputeID           *uuid.UUID
 }
 
 type DisputeOrder struct {
@@ -192,6 +193,7 @@ type DisputeRecord struct {
 	PlatformAbsorbedAt *time.Time
 	Allocation         DisputeAllocation
 	DebitUnreadable    bool
+	DebitBlocked       bool
 	Superseded         bool
 	NeedsAssignment    bool
 	Orders             []DisputeOrder

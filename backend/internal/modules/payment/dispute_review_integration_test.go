@@ -144,6 +144,25 @@ func TestTheUnreadableDebitReviewItemStartsAtTheFirstFailedRead(t *testing.T) {
 	f.wantReviewStart(t, "PAYMENT_DISPUTE_DEBIT_UNREADABLE", f.now)
 }
 
+func TestTheDisputeListCanBeNarrowedToTheOneWithTheUnreadableDebit(t *testing.T) {
+	t.Parallel()
+	f := setupRecovery(t)
+	f.paidPayment(t, "U-6", 1100)
+	f.disputeOf(t, "U-6", ChargeDisputeNeedsResponse, 500, 503)
+	ext := f.disputeOf(t, "U-6", ChargeDisputeNeedsResponse, 600, 603)
+	must(t, f.fake.SetDisputeDebitError(ext, errors.New("幣別混雜")))
+	f.syncDispute(t, ext)
+
+	if rows := f.listedDisputes(t, DisputeFilter{}); len(rows) != 2 {
+		t.Fatalf("同一付款的兩筆爭議 = %+v", rows)
+	}
+	id := f.disputeUUID(t, ext)
+	rows := f.listedDisputes(t, DisputeFilter{DisputeID: &id})
+	if len(rows) != 1 || rows[0].ID != id || !rows[0].DebitBlocked {
+		t.Fatalf("依爭議篩選 = %+v", rows)
+	}
+}
+
 func TestAClosedDisputeWithAnUnreadableDebitStaysOpenUntilThePlatformAbsorbsIt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

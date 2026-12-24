@@ -71,19 +71,21 @@ func (q *Queries) AdminDisputeOrders(ctx context.Context, disputeIds []uuid.UUID
 }
 
 const adminListDisputes = `-- name: AdminListDisputes :many
-SELECT d.id, d.provider, d.external_dispute_id, d.payment_id, d.external_payment_id, d.status, d.opened_at, d.closed_at, d.fetched_at, d.amount, d.currency, d.settlement_currency, d.settlement_debited, d.platform_absorbed_at, d.allocation, d.debit_unreadable_since, d.allocation_decided_at, s.effective, s.needs_assignment, s.outcome
+SELECT d.id, d.provider, d.external_dispute_id, d.payment_id, d.external_payment_id, d.status, d.opened_at, d.closed_at, d.fetched_at, d.amount, d.currency, d.settlement_currency, d.settlement_debited, d.platform_absorbed_at, d.allocation, d.debit_unreadable_since, d.allocation_decided_at, s.effective, s.needs_assignment, s.outcome, s.debit_blocked
 FROM payment.disputes d
 JOIN payment.dispute_states s ON s.dispute_id = d.id
 WHERE ($1::text = '' OR EXISTS (SELECT 1 FROM payment.payment_orders o WHERE o.payment_id = d.payment_id AND o.order_no = $1::text))
   AND (NOT $2::boolean OR s.needs_assignment)
-  AND d.id < $3::uuid
+  AND ($3::uuid IS NULL OR d.id = $3::uuid)
+  AND d.id < $4::uuid
 ORDER BY d.id DESC
-LIMIT $4::int
+LIMIT $5::int
 `
 
 type AdminListDisputesParams struct {
 	OrderNo             string
 	NeedsAssignmentOnly bool
+	DisputeID           *uuid.UUID
 	AfterID             uuid.UUID
 	MaxRows             int32
 }
@@ -109,12 +111,14 @@ type AdminListDisputesRow struct {
 	Effective            bool
 	NeedsAssignment      bool
 	Outcome              string
+	DebitBlocked         bool
 }
 
 func (q *Queries) AdminListDisputes(ctx context.Context, arg AdminListDisputesParams) ([]AdminListDisputesRow, error) {
 	rows, err := q.db.Query(ctx, adminListDisputes,
 		arg.OrderNo,
 		arg.NeedsAssignmentOnly,
+		arg.DisputeID,
 		arg.AfterID,
 		arg.MaxRows,
 	)
@@ -146,6 +150,7 @@ func (q *Queries) AdminListDisputes(ctx context.Context, arg AdminListDisputesPa
 			&i.Effective,
 			&i.NeedsAssignment,
 			&i.Outcome,
+			&i.DebitBlocked,
 		); err != nil {
 			return nil, err
 		}

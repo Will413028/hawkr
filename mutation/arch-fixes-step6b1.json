@@ -156,9 +156,9 @@
   {
    "id": "stale-dispute-read-voids-closure",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/charge/dispute.go",
-   "old": "err != nil || written == 0 {",
-   "new": "err != nil || written < 0 {",
+   "file": "backend/internal/modules/payment/internal/store/disputes.sql.go",
+   "old": "WHERE d.fetched_at <= EXCLUDED.fetched_at",
+   "new": "WHERE d.fetched_at IS NOT NULL",
    "test": "internal/modules/payment ^TestAStaleDisputeReadDoesNotVoidARecoveryRecordedAfterwards$",
    "why": "過期的爭議讀取也作廢結案"
   },

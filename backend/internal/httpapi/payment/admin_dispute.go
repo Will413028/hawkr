@@ -18,7 +18,14 @@ var disputePaths = rpc.FieldPaths{"OrderNo": "order_no", "PageSize": "page_size"
 
 func (h *Admin) ListPaymentDisputes(ctx context.Context, req *connect.Request[adminpb.ListPaymentDisputesRequest]) (*connect.Response[adminpb.ListPaymentDisputesResponse], error) {
 	f := payment.DisputeFilter{OrderNo: req.Msg.GetOrderNo(), NeedsAssignmentOnly: req.Msg.GetNeedsAssignmentOnly()}
-	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListPaymentDisputesProcedure, f.OrderNo, strconv.FormatBool(f.NeedsAssignmentOnly))
+	if raw := req.Msg.GetDisputeId(); raw != "" {
+		id, err := rpc.ParseUUID("dispute_id", raw)
+		if err != nil {
+			return nil, err
+		}
+		f.DisputeID = &id
+	}
+	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListPaymentDisputesProcedure, f.OrderNo, strconv.FormatBool(f.NeedsAssignmentOnly), req.Msg.GetDisputeId())
 	after, err := pageCursor(scope, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
@@ -45,7 +52,7 @@ func toAdminDispute(r payment.DisputeRecord) (*adminpb.PaymentDispute, error) {
 		Status:   rpc.EnumToProto[paymentpb.PaymentDisputeStatus](r.Outcome),
 		OpenTime: timestamppb.New(r.OpenedAt), CloseTime: optTimestamp(r.ClosedAt),
 		NeedsAssignment: r.NeedsAssignment, PlatformAbsorbed: r.PlatformAbsorbedAt != nil,
-		AvailableActions: disputeActions(r),
+		AvailableActions: disputeActions(r), DebitBlocked: r.DebitBlocked,
 	}
 	disputed := rpc.NewAmounts(r.Currency)
 	out.Amount = disputed.Opt(r.Amount)
@@ -53,7 +60,9 @@ func toAdminDispute(r payment.DisputeRecord) (*adminpb.PaymentDispute, error) {
 		return nil, err
 	}
 	settled := rpc.NewAmounts(r.SettlementCurrency)
-	out.DebitedAmount = settled.Opt(r.Debited)
+	if !r.DebitUnreadable {
+		out.DebitedAmount = settled.Opt(r.Debited)
+	}
 	charging := !r.Superseded && r.PlatformAbsorbedAt == nil && (r.Outcome == payment.DisputeOutcomeOpen || r.Outcome == payment.DisputeOutcomeLost)
 	for _, o := range r.Orders {
 		order := &adminpb.PaymentDisputeOrder{PaymentOrderId: o.PaymentOrderID.String(), OrderNo: o.OrderNo, StoreId: rpc.FormatID(o.StoreID), Allocated: o.Allocated}
@@ -62,7 +71,7 @@ func toAdminDispute(r payment.DisputeRecord) (*adminpb.PaymentDispute, error) {
 		if err := charged.Err(); err != nil {
 			return nil, err
 		}
-		if charging && o.Allocated && o.Debited != nil {
+		if charging && !r.DebitUnreadable && o.Allocated && o.Debited != nil {
 			order.Deduction = settled.Of(o.Deduction)
 		}
 		out.Orders = append(out.Orders, order)

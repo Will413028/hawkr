@@ -16,6 +16,7 @@ import { PAYMENT_LIST_PAGE_SIZE } from "./payment-lists";
 export interface DisputeFilters {
 	orderNo: string;
 	needsAssignmentOnly: boolean;
+	disputeId: string;
 }
 
 export const DISPUTE_TEXT = {
@@ -24,6 +25,7 @@ export const DISPUTE_TEXT = {
 	orderProblem: "請選擇訂單。",
 	needsAssignment: "待指定",
 	absorbed: "平台承擔",
+	debitBlocked: "扣款金額讀不出來，款項暫停",
 	needsAssignmentOnly: "只看待指定",
 	empty: "目前沒有銀行爭議。",
 	confirm: "確認處理",
@@ -49,6 +51,7 @@ export function listPaymentDisputesRequest(
 	return {
 		orderNo: filters.orderNo,
 		needsAssignmentOnly: filters.needsAssignmentOnly,
+		disputeId: filters.disputeId,
 		pageSize: PAYMENT_LIST_PAGE_SIZE,
 		pageToken,
 	};
@@ -116,7 +119,11 @@ export function disputeRow(d: PaymentDispute): DisputeRow {
 		externalDisputeId: d.externalDisputeId,
 		orderNos: d.orders.map((o) => o.orderNo),
 		amount: d.amount ? formatMoney(d.amount) : "—",
-		debited: d.debitedAmount ? formatMoney(d.debitedAmount) : "—",
+		debited: d.debitBlocked
+			? DISPUTE_TEXT.debitBlocked
+			: d.debitedAmount
+				? formatMoney(d.debitedAmount)
+				: "—",
 		status: disputeStatusText(d.status),
 		statusVariant: disputeStatusVariant(d.status),
 		chargedTo: chargedTo(d),

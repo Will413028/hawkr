@@ -184,8 +184,8 @@ VALUES ($1, $2, 200, 'TWD', $3, '藍色 T 恤', 'SUCCEEDED', $5, 'ch_d', $4, $4,
 			for _, id := range []uuid.UUID{first, second} {
 				exec(`INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, currency, created_at) VALUES ($1, $2, $3, $4, 100, 'TWD', $5)`, id, paymentID, "AUDIT-"+id.String(), store, now)
 			}
-			exec(`INSERT INTO payment.disputes (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, fetched_at, settlement_currency, settlement_debited, allocation)
-VALUES ($1, $2, $3, $4, $5, 'needs_response', $6, $6, 'TWD', 50, 'MANUAL')`, disputeID, payment.ChargeFakeName, "dp_"+disputeID.String(), paymentID, "pi_"+paymentID.String(), now)
+			exec(`INSERT INTO payment.disputes (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, fetched_at, settlement_currency, settlement_debited, allocation, allocation_decided_at)
+VALUES ($1, $2, $3, $4, $5, 'needs_response', $6, $6, 'TWD', 50, 'MANUAL', $6)`, disputeID, payment.ChargeFakeName, "dp_"+disputeID.String(), paymentID, "pi_"+paymentID.String(), now)
 			_, err := client.AssignPaymentDispute(ctx, connect.NewRequest(&adminpb.AssignPaymentDisputeRequest{DisputeId: disputeID.String(), PaymentOrderId: second.String(), Reason: "買家指第二張"}))
 			return "payment_dispute", disputeID.String(), err
 		},

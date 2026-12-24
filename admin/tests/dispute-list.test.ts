@@ -111,15 +111,24 @@ test("only the server's actions are offered and the current order is not offered
 	);
 });
 
-test("the list request carries both filters", () => {
+test("an unreadable debit says the money is held instead of an amount", () => {
+	assert.equal(
+		logic.disputeRow(dispute({ debitBlocked: true })).debited,
+		"扣款金額讀不出來，款項暫停",
+	);
+	assert.equal(logic.disputeRow(dispute()).debited, "—");
+});
+
+test("the list request carries every filter", () => {
 	assert.deepEqual(
 		logic.listPaymentDisputesRequest(
-			{ orderNo: "PO-A", needsAssignmentOnly: true },
+			{ orderNo: "PO-A", needsAssignmentOnly: true, disputeId: "d1" },
 			"t",
 		),
 		{
 			orderNo: "PO-A",
 			needsAssignmentOnly: true,
+			disputeId: "d1",
 			pageSize: 20,
 			pageToken: "t",
 		},

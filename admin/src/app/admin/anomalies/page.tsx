@@ -867,10 +867,17 @@ function BlockedSettlementsTab({ orderNo }: { orderNo: string }) {
 	);
 }
 
-function DisputesTab({ orderNo }: { orderNo: string }) {
+function DisputesTab({
+	orderNo,
+	disputeId,
+}: {
+	orderNo: string;
+	disputeId: string;
+}) {
 	const [filters, setFilters] = useState({
 		orderNo,
 		needsAssignmentOnly: false,
+		disputeId,
 	});
 	const [pageTokens, setPageTokens] = useState(firstPage);
 	const list = useConnectQuery(
@@ -881,7 +888,7 @@ function DisputesTab({ orderNo }: { orderNo: string }) {
 	const next = list.data?.nextPageToken ?? "";
 
 	const change = (patch: Partial<typeof filters>) => {
-		setFilters((f) => ({ ...f, ...patch }));
+		setFilters((f) => ({ ...f, disputeId: "", ...patch }));
 		setPageTokens(firstPage());
 	};
 
@@ -1069,7 +1076,9 @@ export default function AnomaliesPage() {
 			{tab === "refunds" && <RefundAnomaliesTab orderNo={orderNo} />}
 			{tab === "grants" && <MovementAnomaliesTab orderNo={orderNo} />}
 			{tab === "blocked" && <BlockedSettlementsTab orderNo={orderNo} />}
-			{tab === "disputes" && <DisputesTab orderNo={orderNo} />}
+			{tab === "disputes" && (
+				<DisputesTab orderNo={orderNo} disputeId={handoff.disputeId ?? ""} />
+			)}
 		</div>
 	);
 }

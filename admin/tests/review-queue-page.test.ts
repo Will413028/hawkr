@@ -241,7 +241,7 @@ test("itemHref：逐種（含錨點）", () => {
 					value: { disputeId: "dp1", orderNo: "O-3" },
 				},
 			},
-			"/admin/anomalies?tab=disputes&order_no=O-3",
+			"/admin/anomalies?tab=disputes&order_no=O-3&dispute_id=dp1",
 		],
 		[
 			{
@@ -251,7 +251,7 @@ test("itemHref：逐種（含錨點）", () => {
 					value: { disputeId: "dp2", orderNo: "O 4" },
 				},
 			},
-			"/admin/anomalies?tab=disputes&order_no=O%204",
+			"/admin/anomalies?tab=disputes&order_no=O%204&dispute_id=dp2",
 		],
 	];
 	assert.equal(cases.length, ALL_KIND_VALUES.length, "每種都有一筆");

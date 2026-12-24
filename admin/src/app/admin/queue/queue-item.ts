@@ -83,7 +83,7 @@ export function itemHref(item: ReviewQueueItem): string | undefined {
 		case "paymentRefundDuplicate":
 			return `/admin/anomalies?tab=refunds&order_no=${encodeURIComponent(subject.value.orderNo)}&list=duplicates`;
 		case "paymentDispute":
-			return `/admin/anomalies?tab=disputes&order_no=${encodeURIComponent(subject.value.orderNo)}`;
+			return `/admin/anomalies?tab=disputes&order_no=${encodeURIComponent(subject.value.orderNo)}&dispute_id=${encodeURIComponent(subject.value.disputeId)}`;
 		default:
 			return undefined;
 	}

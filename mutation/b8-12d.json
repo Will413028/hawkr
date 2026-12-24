@@ -215,6 +215,51 @@
    "new": "EXCLUDED.debit_unreadable_since",
    "test": "internal/modules/payment ^TestTheUnreadableDebitReviewItemStartsAtTheFirstFailedRead$",
    "why": "每次重讀都把起算時間往後推"
+  },
+  {
+   "id": "blocked-debit-flag-not-returned",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin_dispute.go",
+   "old": "DebitBlocked: r.DebitBlocked,",
+   "new": "DebitBlocked: false,",
+   "test": "internal/httpapi/payment ^TestListDisputesMapsEveryFieldAndOnlyShowsWhatIsCharged$",
+   "why": "後台看不出哪一筆扣款讀不出來"
+  },
+  {
+   "id": "stale-debited-amount-returned",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin_dispute.go",
+   "old": "if !r.DebitUnreadable {",
+   "new": "if !r.DebitUnreadable || r.DebitBlocked {",
+   "test": "internal/httpapi/payment ^TestListDisputesMapsEveryFieldAndOnlyShowsWhatIsCharged$",
+   "why": "過期的扣款金額被當成現況"
+  },
+  {
+   "id": "stale-deduction-returned",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin_dispute.go",
+   "old": "if charging && !r.DebitUnreadable && o.Allocated",
+   "new": "if charging && o.Allocated",
+   "test": "internal/httpapi/payment ^TestListDisputesMapsEveryFieldAndOnlyShowsWhatIsCharged$",
+   "why": "過期的各訂單扣款被當成現況"
+  },
+  {
+   "id": "dispute-id-filter-ignored",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/disputes.sql.go",
+   "old": "::uuid IS NULL OR d.id = ",
+   "new": "::uuid IS NOT NULL OR d.id = ",
+   "test": "internal/modules/payment ^TestTheDisputeListCanBeNarrowedToTheOneWithTheUnreadableDebit$",
+   "why": "dispute_id 篩選失效"
+  },
+  {
+   "id": "stale-dispute-read-queues-settle",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/dispute.go",
+   "old": "err != nil || written == 0 {",
+   "new": "err != nil || written < 0 {",
+   "test": "internal/modules/payment ^TestRedeliveredAndStaleDisputeReadsAddNoReversal$",
+   "why": "過期的爭議讀取也排對平"
   }
  ]
 }

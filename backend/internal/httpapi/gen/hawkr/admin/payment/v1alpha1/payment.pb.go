@@ -2944,6 +2944,7 @@ type PaymentDispute struct {
 	PlatformAbsorbed  bool                          `protobuf:"varint,10,opt,name=platform_absorbed,json=platformAbsorbed,proto3" json:"platform_absorbed,omitempty"`
 	Orders            []*PaymentDisputeOrder        `protobuf:"bytes,11,rep,name=orders,proto3" json:"orders,omitempty"`
 	AvailableActions  []PaymentDisputeAction        `protobuf:"varint,12,rep,packed,name=available_actions,json=availableActions,proto3,enum=hawkr.admin.payment.v1alpha1.PaymentDisputeAction" json:"available_actions,omitempty"`
+	DebitBlocked      bool                          `protobuf:"varint,13,opt,name=debit_blocked,json=debitBlocked,proto3" json:"debit_blocked,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -3062,12 +3063,20 @@ func (x *PaymentDispute) GetAvailableActions() []PaymentDisputeAction {
 	return nil
 }
 
+func (x *PaymentDispute) GetDebitBlocked() bool {
+	if x != nil {
+		return x.DebitBlocked
+	}
+	return false
+}
+
 type ListPaymentDisputesRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	OrderNo             string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
 	NeedsAssignmentOnly bool                   `protobuf:"varint,2,opt,name=needs_assignment_only,json=needsAssignmentOnly,proto3" json:"needs_assignment_only,omitempty"`
 	PageSize            int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	PageToken           string                 `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	DisputeId           string                 `protobuf:"bytes,5,opt,name=dispute_id,json=disputeId,proto3" json:"dispute_id,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -3126,6 +3135,13 @@ func (x *ListPaymentDisputesRequest) GetPageSize() int32 {
 func (x *ListPaymentDisputesRequest) GetPageToken() string {
 	if x != nil {
 		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListPaymentDisputesRequest) GetDisputeId() string {
+	if x != nil {
+		return x.DisputeId
 	}
 	return ""
 }
@@ -3602,7 +3618,7 @@ const file_hawkr_admin_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\bstore_id\x18\x03 \x01(\tR\astoreId\x12*\n" +
 	"\x06amount\x18\x04 \x01(\v2\x12.google.type.MoneyR\x06amount\x12\x1c\n" +
 	"\tallocated\x18\x05 \x01(\bR\tallocated\x120\n" +
-	"\tdeduction\x18\x06 \x01(\v2\x12.google.type.MoneyR\tdeduction\"\x99\x05\n" +
+	"\tdeduction\x18\x06 \x01(\v2\x12.google.type.MoneyR\tdeduction\"\xbe\x05\n" +
 	"\x0ePaymentDispute\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12.\n" +
 	"\x13external_dispute_id\x18\x02 \x01(\tR\x11externalDisputeId\x12\x1d\n" +
@@ -3618,13 +3634,16 @@ const file_hawkr_admin_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\x11platform_absorbed\x18\n" +
 	" \x01(\bR\x10platformAbsorbed\x12I\n" +
 	"\x06orders\x18\v \x03(\v21.hawkr.admin.payment.v1alpha1.PaymentDisputeOrderR\x06orders\x12_\n" +
-	"\x11available_actions\x18\f \x03(\x0e22.hawkr.admin.payment.v1alpha1.PaymentDisputeActionR\x10availableActions\"\xa7\x01\n" +
+	"\x11available_actions\x18\f \x03(\x0e22.hawkr.admin.payment.v1alpha1.PaymentDisputeActionR\x10availableActions\x12#\n" +
+	"\rdebit_blocked\x18\r \x01(\bR\fdebitBlocked\"\xc6\x01\n" +
 	"\x1aListPaymentDisputesRequest\x12\x19\n" +
 	"\border_no\x18\x01 \x01(\tR\aorderNo\x122\n" +
 	"\x15needs_assignment_only\x18\x02 \x01(\bR\x13needsAssignmentOnly\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x04 \x01(\tR\tpageToken\"\x8f\x01\n" +
+	"page_token\x18\x04 \x01(\tR\tpageToken\x12\x1d\n" +
+	"\n" +
+	"dispute_id\x18\x05 \x01(\tR\tdisputeId\"\x8f\x01\n" +
 	"\x1bListPaymentDisputesResponse\x12H\n" +
 	"\bdisputes\x18\x01 \x03(\v2,.hawkr.admin.payment.v1alpha1.PaymentDisputeR\bdisputes\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x8d\x01\n" +

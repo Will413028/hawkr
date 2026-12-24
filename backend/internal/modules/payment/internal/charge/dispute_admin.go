@@ -24,7 +24,7 @@ func (s *Service) ListDisputes(ctx context.Context, f model.DisputeFilter, after
 	var out model.DisputeRecordPage
 	err = s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		rows, err := q.AdminListDisputes(ctx, store.AdminListDisputesParams{OrderNo: f.OrderNo, NeedsAssignmentOnly: f.NeedsAssignmentOnly, AfterID: start, MaxRows: size + 1})
+		rows, err := q.AdminListDisputes(ctx, store.AdminListDisputesParams{OrderNo: f.OrderNo, NeedsAssignmentOnly: f.NeedsAssignmentOnly, DisputeID: f.DisputeID, AfterID: start, MaxRows: size + 1})
 		if err != nil {
 			return fmt.Errorf("charge：列出爭議：%w", err)
 		}
@@ -41,7 +41,7 @@ func (s *Service) ListDisputes(ctx context.Context, f model.DisputeFilter, after
 				ID: r.ID, PaymentID: r.PaymentID, ExternalDisputeID: r.ExternalDisputeID, Status: r.Status, Outcome: model.DisputeOutcome(r.Outcome),
 				OpenedAt: r.OpenedAt, ClosedAt: r.ClosedAt, Amount: r.Amount, Currency: derefString(r.Currency),
 				Debited: r.SettlementDebited, SettlementCurrency: derefString(r.SettlementCurrency),
-				PlatformAbsorbedAt: r.PlatformAbsorbedAt, Allocation: model.DisputeAllocation(derefString(r.Allocation)), DebitUnreadable: r.DebitUnreadableSince != nil, Superseded: !r.Effective, NeedsAssignment: r.NeedsAssignment,
+				PlatformAbsorbedAt: r.PlatformAbsorbedAt, Allocation: model.DisputeAllocation(derefString(r.Allocation)), DebitUnreadable: r.DebitUnreadableSince != nil, DebitBlocked: r.DebitBlocked, Superseded: !r.Effective, NeedsAssignment: r.NeedsAssignment,
 			}
 		}
 		if len(rows) == 0 {

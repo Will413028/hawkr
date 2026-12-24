@@ -90,8 +90,10 @@ func TestListDisputesMapsEveryFieldAndOnlyShowsWhatIsCharged(t *testing.T) {
 	superseded.Superseded = true
 	unallocated := base
 	unallocated.Orders = disputeOrders(1, false)
+	unreadable := base
+	unreadable.DebitUnreadable, unreadable.DebitBlocked = true, true
 	next := payment.RecordCursor{ID: uuid.NewV7()}
-	m := &paymentAdminModule{disputes: payment.DisputeRecordPage{Records: []payment.DisputeRecord{base, won, absorbed, closedRow, superseded, unallocated}, Next: &next}}
+	m := &paymentAdminModule{disputes: payment.DisputeRecordPage{Records: []payment.DisputeRecord{base, won, absorbed, closedRow, superseded, unallocated, unreadable}, Next: &next}}
 	got, err := NewAdmin(m).ListPaymentDisputes(adminCtx(1), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{OrderNo: "O1", NeedsAssignmentOnly: true, PageSize: 6}))
 	if err != nil {
 		t.Fatal(err)
@@ -110,6 +112,17 @@ func TestListDisputesMapsEveryFieldAndOnlyShowsWhatIsCharged(t *testing.T) {
 		if r.GetOrders()[0].GetDeduction() != nil {
 			t.Errorf("row %d 不該列出扣款：%v", i+1, r)
 		}
+	}
+	blocked := got.Msg.GetDisputes()[6]
+	if !blocked.GetDebitBlocked() || blocked.GetDebitedAmount() != nil || blocked.GetOrders()[0].GetDeduction() != nil || d.GetDebitBlocked() {
+		t.Errorf("扣款讀不出來要標記且不帶過期金額：%v", blocked)
+	}
+	only := uuid.NewV7()
+	if _, err := NewAdmin(m).ListPaymentDisputes(adminCtx(1), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{DisputeId: only.String()})); err != nil {
+		t.Fatal(err)
+	}
+	if m.disputeFilter.DisputeID == nil || *m.disputeFilter.DisputeID != only {
+		t.Fatalf("dispute_id 沒帶到 %+v", m.disputeFilter)
 	}
 	after, err := NewAdmin(m).ListPaymentDisputes(adminCtx(1), connect.NewRequest(&adminpb.ListPaymentDisputesRequest{OrderNo: "O1", NeedsAssignmentOnly: true, PageToken: got.Msg.GetNextPageToken()}))
 	if err != nil || after == nil || m.gotAfter == nil || m.gotAfter.ID != next.ID {
