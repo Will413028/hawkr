@@ -14,17 +14,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 )
 
-func subscribeProcurement(bus *events.Bus, d *db.DB, assets procurement.MediaAssets, log *slog.Logger) {
-	m := newProcurement(d, nil, nil, nil, assets, bus, log)
+func subscribeProcurement(bus *events.Bus, d *db.DB, queue jobs.Enqueuer, assets procurement.MediaAssets, log *slog.Logger) {
+	deps := procurementServeDeps(d, nil, nil, nil, nil, nil, assets, bus, log)
+	deps.Enqueuer = queue
+	m := procurement.New(deps)
 	events.Subscribe(bus, m.OnBuyerDeleted)
+	events.SubscribeNamed(bus, "procurement.order_personal_data_cleared", m.OnOrderPersonalDataCleared)
 	events.Subscribe(bus, m.OnOrderCancelled)
-}
-
-func newProcurement(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, sellers procurement.SellerModule, assets procurement.MediaAssets, bus *events.Bus, log *slog.Logger) *procurement.Module {
-	return procurement.New(procurementServeDeps(d, jobs, entitlements, sellers, nil, nil, assets, bus, log))
 }
 
 func procurementServeDeps(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, sellers procurement.SellerModule, orders procurement.OrderPlacer, buyers procurement.BuyerGuard, assets procurement.MediaAssets, bus *events.Bus, log *slog.Logger) procurement.Deps {

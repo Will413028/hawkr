@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/account/accountconnect"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -118,6 +119,9 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "ordering.buyer_deleted") {
 		t.Fatal("worker app is missing ordering BuyerDeleted subscriber")
 	}
+	if !events.HasNamed[ordering.OrderPersonalDataCleared](options.bus, "procurement.order_personal_data_cleared") {
+		t.Fatal("worker app is missing procurement OrderPersonalDataCleared subscriber")
+	}
 	if !events.HasNamed[seller.StoreRetired](options.bus, "crm.store_retired") {
 		t.Fatal("worker app is missing the CRM store retirement subscriber")
 	}
@@ -133,7 +137,7 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 		t.Fatalf("worker app periodic jobs = %d, want 57", got)
 	}
 	wantKinds := []string{
-		"coupon.expiry_reminder", "procurement.run", "crm.erase_party", "crm.erase_sweep",
+		"coupon.expiry_reminder", "procurement.run", "procurement.clear_acceptance_data", "crm.erase_party", "crm.erase_sweep",
 		"review.purge_author",
 		"contentmatch.cleanup_expired_bank_entries",
 		"catalog.restock_run", "catalog.purge_retired_store", "cart.expire", "ordering.calendar_coverage_check", "ordering.cancel_expired_payments",

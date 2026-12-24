@@ -143,7 +143,7 @@ func subscribeModuleEvents(w moduleEventWiring) {
 	subscribeIM(w.Bus, w.IM)
 	subscribeCRM(w.Bus, w.CRM)
 	subscribeSocial(w.Bus, w.Social)
-	subscribeProcurement(w.Bus, w.DB, w.Media, w.Logger)
+	subscribeProcurement(w.Bus, w.DB, w.Jobs, w.Media, w.Logger)
 	subscribeImageAI(w.Bus, w.ImageAI)
 	subscribeDelegation(w.Bus, w.Delegation)
 	subscribeModeration(w.Bus, w.Moderation)

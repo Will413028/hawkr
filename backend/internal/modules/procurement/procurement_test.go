@@ -14,6 +14,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -208,6 +209,9 @@ func TestAddWorkersRegistersTheRunReconcilerAndPurgeWorkers(t *testing.T) {
 	}
 	if !registered[run.PurgeArgs](w) {
 		t.Error("沒有登記事件清除")
+	}
+	if !registered[retention.ClearAcceptanceDataArgs](w) {
+		t.Error("沒有登記接受單資料清除")
 	}
 }
 

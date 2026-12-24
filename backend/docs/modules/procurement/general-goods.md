@@ -17,5 +17,6 @@
 - 圖不送模型、不進提示、不進候選搜尋。
 - 賣家可見內容帶 `reference_images`，取自該發布凍結的版本。hash 原像在有圖時多一欄 `referenceImageIds`（依順序），沒圖時原像與 hash 不變；改圖因此讓舊報價和改規格一樣不能接受。
 - 讀取（買家快照、回合結果、發布預覽、成交前預覽、賣家清單與詳情）每張圖回 `reference_image_id` 與 `image`。`image` 不帶值表示買家已移除；清單是空的表示沒有附圖。
-- 刪除：買家 `DeleteConversation` 與 `BuyerDeleted` 在同一個 transaction 把該需求全部附件列設 `deleted_at` 並 `media.MarkDeleted`，重跑結果相同。需求有任何接受單（含已取消）時不刪。
-- 鎖順序：附件列排在這兩條路徑既有的鎖之後（`DeleteConversation`：買家送出鎖、run、對話列、附件列；`BuyerDeleted`：run、版本、需求、對話、附件列）。回答在送出鎖、現行版本、需求之後插入附件，所以與刪除對話互斥：刪除後的上傳確認掛不上圖。
+- 刪除：買家 `DeleteConversation` 與 `BuyerDeleted` 在同一個 transaction 把該需求全部附件列設 `deleted_at` 並 `media.MarkDeleted`，重跑結果相同。需求有任何還沒清除訂單個資的接受單（含已取消）時不刪；全部清除後就照刪。
+- 訂單個資清除（`procurement.md`「訂單個資清除」）：需求的接受單全部清除時，job 刪除全部附件，不論對話是否還在。
+- 鎖順序：附件列排在這兩條路徑既有的鎖之後（`DeleteConversation`：買家送出鎖、run、對話列、附件列；`BuyerDeleted`：run、版本、需求、對話、附件列）。清除接受單資料的 job：需求列、接受單列、附件列。回答在送出鎖、現行版本、需求之後插入附件，所以與刪除對話互斥：刪除後的上傳確認掛不上圖。

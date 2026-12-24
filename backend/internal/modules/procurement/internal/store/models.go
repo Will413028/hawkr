@@ -81,6 +81,7 @@ type ProcurementBuyerQuoteAcceptance struct {
 	ClientRequestID           uuid.UUID
 	AcceptedAt                time.Time
 	RequestHash               []byte
+	OrderDataClearedAt        *time.Time
 	CreatedAt                 time.Time
 	UpdatedAt                 time.Time
 }

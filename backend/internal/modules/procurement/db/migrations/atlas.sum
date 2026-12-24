@@ -1,4 +1,4 @@
-h1:W9F+fLFbCt0Czj0JCB2MY1BOW1fbtDHwo5OBqPznsG0=
+h1:iDTMI2YVurPbbVnaV57Nlh0HVwui8jRBK0dmhz2x6pg=
 20261121020526_procurement_schema.sql h1:/Oy+ijKqP3S0R86GK3w8ZXptDmMqOR3iVt5q2voV584=
 20261121050422_procurement_run_lifecycle.sql h1:FGJOUKMrLUnigKLG8TQaRbW6D1pMXpQ4gDC6oi5EQuw=
 20261121121937_procurement_turn_optional_progress.sql h1:KfEvmUx+CTIoqjYashYSbG5dv9PRWOomI3JRiYNKnsI=
@@ -28,3 +28,4 @@ h1:W9F+fLFbCt0Czj0JCB2MY1BOW1fbtDHwo5OBqPznsG0=
 20261222171805_b8_6f2_general_goods.sql h1:tPEOXQMTJPOIHv2KmKkqlWtuxZCGYLlTiMlXL+SNxSE=
 20261222190456_b8_6f3_reference_images.sql h1:3qQyWBleqO7+fAkS1agCTqHatkRwigU6iuE7PcMdJ7w=
 20261223031332_b8_8b_quote_without_tax_and_drafts.sql h1:9yje1GaqCKCuy9iNgnVzZm0t3D9fz3BTf1U6UScK9kk=
+20261224041219_b8_11a3_acceptance_order_data.sql h1:IWEhqXuHS+dRVkxdg7TO18sHpZfHL6Xvaxt2WN5AbNQ=

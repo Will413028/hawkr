@@ -8,16 +8,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type Service struct {
 	db    *db.DB
 	media refimage.Media
+	jobs  jobs.Enqueuer
 	now   func() time.Time
 }
 
-func New(d *db.DB, m refimage.Media, now func() time.Time) *Service {
-	return &Service{db: d, media: m, now: now}
+func New(d *db.DB, m refimage.Media, q jobs.Enqueuer, now func() time.Time) *Service {
+	return &Service{db: d, media: m, jobs: q, now: now}
 }
 
 type step struct {

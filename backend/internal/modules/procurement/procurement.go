@@ -32,6 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -71,6 +72,8 @@ type Deps struct {
 	Search ProductSearcher
 
 	Jobs JobQueue
+
+	Enqueuer jobs.Enqueuer
 
 	Executors map[string]Executor
 
@@ -195,7 +198,7 @@ func New(d Deps) *Module {
 		canceller:  run.Canceller{DB: d.DB, Ledger: ledger, Jobs: d.Jobs},
 		hub:        hub,
 		watcher:    run.Watcher{DB: d.DB, Hub: hub, Window: WatchWindow},
-		retention:  retention.New(d.DB, d.Media, d.Now),
+		retention:  retention.New(d.DB, d.Media, d.Enqueuer, d.Now),
 		reconciler: run.Reconciler{DB: d.DB, Ledger: ledger, Logger: d.Logger},
 		purger:     run.Purger{DB: d.DB, Ledger: ledger},
 	}
@@ -274,6 +277,7 @@ func executors(d Deps, ledger run.Ledger, rs *resolver.Resolver) map[string]Exec
 func (m *Module) AddWorkers(workers *river.Workers) {
 	m.dispatcher.AddWorker(workers)
 	run.AddWorkers(workers, m.reconciler, m.purger)
+	m.retention.AddWorkers(workers)
 }
 
 func (m *Module) RunHub(ctx context.Context) error { return m.hub.Run(ctx) }
@@ -288,6 +292,10 @@ func (m *Module) OnBuyerDeleted(ctx context.Context, e BuyerDeleted) error {
 
 func (m *Module) OnOrderCancelled(ctx context.Context, e ordering.OrderCancelled) error {
 	return m.quotes.OnOrderCancelled(ctx, e)
+}
+
+func (m *Module) OnOrderPersonalDataCleared(ctx context.Context, e ordering.OrderPersonalDataCleared) error {
+	return m.retention.OnOrderPersonalDataCleared(ctx, e.QuoteAcceptanceID)
 }
 
 type openStores struct{ sellers SellerStores }

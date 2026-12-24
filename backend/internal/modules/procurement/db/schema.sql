@@ -330,6 +330,7 @@ CREATE TABLE procurement.buyer_quote_acceptances (
     client_request_id UUID NOT NULL,
     accepted_at TIMESTAMPTZ NOT NULL,
     request_hash BYTEA,
+    order_data_cleared_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT buyer_quote_acceptances_buyer_check CHECK (buyer_id > 0),
@@ -339,7 +340,7 @@ CREATE TABLE procurement.buyer_quote_acceptances (
     CONSTRAINT buyer_quote_acceptances_currency_check CHECK (currency IN ('TWD')),
     CONSTRAINT buyer_quote_acceptances_amounts_check CHECK (goods_amount >= 0 AND shipping_amount >= 0),
     CONSTRAINT buyer_quote_acceptances_price_check CHECK (accepted_deal_price = goods_amount + shipping_amount),
-    CONSTRAINT buyer_quote_acceptances_request_hash_check CHECK ((request_hash IS NULL) = (buyer_id IS NULL) AND octet_length(request_hash) = 32)
+    CONSTRAINT buyer_quote_acceptances_request_hash_check CHECK ((request_hash IS NULL) = (buyer_id IS NULL OR order_data_cleared_at IS NOT NULL) AND octet_length(request_hash) = 32)
 );
 CREATE UNIQUE INDEX buyer_quote_acceptances_idempotency ON procurement.buyer_quote_acceptances (buyer_id, client_request_id);
 CREATE UNIQUE INDEX buyer_quote_acceptances_live ON procurement.buyer_quote_acceptances (request_id) WHERE state = 'ACTIVE';

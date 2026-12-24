@@ -77,7 +77,7 @@ func (q *Queries) ClaimApprovalForExecute(ctx context.Context, arg ClaimApproval
 }
 
 const getAcceptanceByClientRequest = `-- name: GetAcceptanceByClientRequest :one
-SELECT id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash, seller_facing_hash, store_id, currency, goods_amount, shipping_amount, accepted_deal_price, state, order_no, payment_deadline, client_request_id, accepted_at, request_hash, created_at, updated_at FROM procurement.buyer_quote_acceptances WHERE buyer_id = $1 AND client_request_id = $2
+SELECT id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash, seller_facing_hash, store_id, currency, goods_amount, shipping_amount, accepted_deal_price, state, order_no, payment_deadline, client_request_id, accepted_at, request_hash, order_data_cleared_at, created_at, updated_at FROM procurement.buyer_quote_acceptances WHERE buyer_id = $1 AND client_request_id = $2
 `
 
 type GetAcceptanceByClientRequestParams struct {
@@ -108,6 +108,7 @@ func (q *Queries) GetAcceptanceByClientRequest(ctx context.Context, arg GetAccep
 		&i.ClientRequestID,
 		&i.AcceptedAt,
 		&i.RequestHash,
+		&i.OrderDataClearedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -304,7 +305,7 @@ func (q *Queries) GetLatestPublicationByRequest(ctx context.Context, arg GetLate
 }
 
 const getLiveAcceptance = `-- name: GetLiveAcceptance :one
-SELECT id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash, seller_facing_hash, store_id, currency, goods_amount, shipping_amount, accepted_deal_price, state, order_no, payment_deadline, client_request_id, accepted_at, request_hash, created_at, updated_at FROM procurement.buyer_quote_acceptances WHERE request_id = $1 AND buyer_id = $2 AND state = 'ACTIVE'
+SELECT id, buyer_id, request_id, publication_id, seller_response_id, seller_response_version, seller_response_payload_hash, seller_facing_hash, store_id, currency, goods_amount, shipping_amount, accepted_deal_price, state, order_no, payment_deadline, client_request_id, accepted_at, request_hash, order_data_cleared_at, created_at, updated_at FROM procurement.buyer_quote_acceptances WHERE request_id = $1 AND buyer_id = $2 AND state = 'ACTIVE'
 `
 
 type GetLiveAcceptanceParams struct {
@@ -335,6 +336,7 @@ func (q *Queries) GetLiveAcceptance(ctx context.Context, arg GetLiveAcceptancePa
 		&i.ClientRequestID,
 		&i.AcceptedAt,
 		&i.RequestHash,
+		&i.OrderDataClearedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

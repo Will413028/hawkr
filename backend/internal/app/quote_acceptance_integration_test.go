@@ -610,7 +610,7 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 	workspace.bind(notificationModule)
 	procurementModule := procurement.New(procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, attachments, bus, logger))
 	events.Subscribe(bus, orderingModule.OnStoreSuspended)
-	subscribeProcurement(bus, d, media.NewFake(), logger)
+	subscribeProcurement(bus, d, queue, media.NewFake(), logger)
 	return quoteModules{accounts: accounts, buyers: buyers, sellers: sellers, ordering: orderingModule, procurement: procurementModule, media: attachments, bus: bus}
 }
 
