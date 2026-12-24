@@ -3,7 +3,7 @@
   {
    "id": "same-dispute-refund-not-offset",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
    "old": "AND c.dispute_id = d.id",
    "new": "AND c.dispute_id IS NULL",
    "test": "internal/modules/payment TestARefundRecoveredByTheSameDisputeIsNotDeductedTwice",
@@ -30,7 +30,7 @@
   {
    "id": "won-still-deducted",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
    "old": "CASE WHEN d.status = 'won' THEN 0",
    "new": "CASE WHEN d.status = 'x' THEN 0",
    "test": "internal/modules/payment TestAWinWithoutTheReinstatementRecordChargesTheSellerNothing",
@@ -75,7 +75,7 @@
   {
    "id": "superseded-intent-deducted",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
    "old": "a.superseded_at IS NULL AND a.external_payment_id = d.external_payment_id",
    "new": "a.external_payment_id = d.external_payment_id",
    "test": "internal/modules/payment TestADisputeOfASupersededIntentTakesNothingFromTheSeller",
@@ -102,7 +102,7 @@
   {
    "id": "platform-absorbed-still-charges-the-seller",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
    "old": "WHERE d.platform_absorbed_at IS NULL",
    "new": "WHERE d.id IS NOT NULL",
    "test": "internal/modules/payment TestAPlatformAbsorbedDisputeReturnsTheRecoveredMoneyAndCanBeChargedAgain",
@@ -130,8 +130,8 @@
    "id": "lost-without-record-not-reread",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/disputes.sql.go",
-   "old": "(closed_at IS NULL OR (status = 'lost' AND settlement_debited IS NULL) OR debit_unreadable) AND fetched_at",
-   "new": "(closed_at IS NULL OR debit_unreadable) AND fetched_at",
+   "old": "(closed_at IS NULL OR (status = 'lost' AND settlement_debited IS NULL) OR debit_unreadable_since IS NOT NULL) AND fetched_at",
+   "new": "(closed_at IS NULL OR debit_unreadable_since IS NOT NULL) AND fetched_at",
    "test": "internal/modules/payment TestALostDisputeWithoutADebitRecordMovesNoMoneyUntilItAppears",
    "why": "已結束但沒有扣款紀錄的爭議不再重讀"
   },
@@ -166,7 +166,7 @@
    "id": "unreadable-debit-not-reread",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/disputes.sql.go",
-   "old": "OR debit_unreadable) AND fetched_at",
+   "old": "OR debit_unreadable_since IS NOT NULL) AND fetched_at",
    "new": ") AND fetched_at",
    "test": "internal/modules/payment TestAnUnreadableDebitKeepsTheMoneyHeld",
    "why": "有標記且已結束的爭議不再重讀"
@@ -183,7 +183,7 @@
   {
    "id": "manual-allocation-offsets-one-order-only",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
    "old": "OR (d.allocation = 'MANUAL' AND r.payment_id = d.payment_id)",
    "new": "OR false",
    "test": "internal/modules/payment TestADisputeAssignedOrRecordedInEitherOrderIsRecoveredOnce",

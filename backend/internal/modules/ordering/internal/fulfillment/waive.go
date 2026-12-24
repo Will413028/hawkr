@@ -34,7 +34,10 @@ func (s *Service) WaiveRefund(ctx context.Context, actor adminaudit.Actor, refun
 		if err := s.d.Payments.WaiveRefund(ctx, actor, refundID, reason); err != nil {
 			return err
 		}
-		return s.revokeRefundBasis(ctx, kind, id, refund.Amount)
+		if err := s.revokeRefundBasis(ctx, kind, id, refund.Amount); err != nil {
+			return err
+		}
+		return s.q(ctx).ReopenTransfer(ctx, refund.OrderNo)
 	})
 }
 

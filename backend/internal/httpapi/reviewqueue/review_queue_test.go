@@ -162,8 +162,8 @@ func TestKindsAreOneToOneWithTheContract(t *testing.T) {
 	if !slices.Equal(fromProto, all) {
 		t.Errorf("proto %v，模組 %v", fromProto, all)
 	}
-	if len(all) != 16 {
-		t.Errorf("種類 %d 個，預期 16 個", len(all))
+	if len(all) != 18 {
+		t.Errorf("種類 %d 個，預期 18 個", len(all))
 	}
 	wantPerm := map[rq.Kind]adminperm.Permission{
 		rq.ReportTriage:               adminperm.SellerReportsList,
@@ -182,6 +182,9 @@ func TestKindsAreOneToOneWithTheContract(t *testing.T) {
 		rq.ContentMatch:               adminperm.SellerMeasuresList,
 		rq.PaymentRefundNeedsAction:   adminperm.PaymentRefundsList,
 		rq.PaymentRefundDuplicate:     adminperm.PaymentRefundDuplicatesList,
+
+		rq.PaymentDisputeNeedsAssignment: adminperm.PaymentDisputesList,
+		rq.PaymentDisputeDebitUnreadable: adminperm.PaymentDisputesList,
 	}
 	for _, k := range rq.Kinds() {
 		perm, ok := kindPermissions[k]
@@ -276,7 +279,7 @@ func TestKindsRejectUnspecifiedAndUnknown(t *testing.T) {
 		"UNSPECIFIED": {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_UNSPECIFIED}, "kinds[0]"},
 		"未知數字":        {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind(99)}, "kinds[0]"},
 		"負數":          {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind(-1)}, "kinds[0]"},
-		"有效的種類之間夾著未知的值": {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_REPORT_TRIAGE, adminpb.ReviewQueueItemKind(17)}, "kinds[1]"},
+		"有效的種類之間夾著未知的值": {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_REPORT_TRIAGE, adminpb.ReviewQueueItemKind(19)}, "kinds[1]"},
 		"有效的種類後面接著未指定":  {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_KYC_APPLICATION, 0}, "kinds[1]"},
 	} {
 		f := &fakeLister{}
@@ -392,7 +395,7 @@ func TestKindsAreIntersectedWithThePermissionsOfTheCaller(t *testing.T) {
 		t.Errorf("沒有角色：err=%v items=%d 呼叫=%v", err, len(resp.GetItems()), f.calls)
 	}
 	f.calls = nil
-	if _, err := list(t, newAdmin(f), asOwner, kinds()); err != nil || len(f.calls[0].kinds) != 16 {
+	if _, err := list(t, newAdmin(f), asOwner, kinds()); err != nil || len(f.calls[0].kinds) != 18 {
 		t.Errorf("OWNER：%v %v", err, f.calls)
 	}
 	f.calls = nil
@@ -458,6 +461,12 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 		{rq.Item{Kind: rq.PaymentRefundDuplicate, OrderNo: &orderNo}, func(p *adminpb.ReviewQueueItem) string {
 			return p.GetPaymentRefundDuplicate().GetDuplicateId() + "/" + p.GetPaymentRefundDuplicate().GetOrderNo()
 		}, "payment_refund_duplicate"},
+		{rq.Item{Kind: rq.PaymentDisputeNeedsAssignment, OrderNo: &orderNo}, func(p *adminpb.ReviewQueueItem) string {
+			return p.GetPaymentDispute().GetDisputeId() + "/" + p.GetPaymentDispute().GetOrderNo()
+		}, "payment_dispute_assignment"},
+		{rq.Item{Kind: rq.PaymentDisputeDebitUnreadable, OrderNo: &orderNo}, func(p *adminpb.ReviewQueueItem) string {
+			return p.GetPaymentDispute().GetDisputeId() + "/" + p.GetPaymentDispute().GetOrderNo()
+		}, "payment_dispute_unreadable"},
 	} {
 		it := tt.item
 		it.ItemID, it.Start, it.Due = "x", start, due
@@ -500,7 +509,7 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 				set++
 			}
 		}
-		for _, present := range []bool{p.GetCaseInquiry() != nil, p.GetAuthorityTarget() != nil, p.GetMeasureRequest() != nil, p.GetKycApplication() != nil, p.GetPaymentAccount() != nil, p.GetSharedBankAccount() != nil, p.GetMatchReviewId() != "", p.GetPaymentRefund() != nil, p.GetPaymentRefundDuplicate() != nil} {
+		for _, present := range []bool{p.GetCaseInquiry() != nil, p.GetAuthorityTarget() != nil, p.GetMeasureRequest() != nil, p.GetKycApplication() != nil, p.GetPaymentAccount() != nil, p.GetSharedBankAccount() != nil, p.GetMatchReviewId() != "", p.GetPaymentRefund() != nil, p.GetPaymentRefundDuplicate() != nil, p.GetPaymentDispute() != nil} {
 			if present {
 				set++
 			}

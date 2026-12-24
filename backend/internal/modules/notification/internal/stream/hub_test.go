@@ -142,12 +142,8 @@ func TestSellerWorkspaceReachesOnlyThatStoresSubscribers(t *testing.T) {
 	}
 	h.workspaceChanged(7, SellerOrder)
 	h.workspaceChanged(7, SellerOrder)
-	h.workspaceChanged(7, SellerAfterSale)
 	if ev := next(t, mine); ev.Workspace != SellerOrder || ev.Inbox != nil {
 		t.Fatalf("應先收到訂單訊號：%+v", ev)
-	}
-	if ev := next(t, mine); ev.Workspace != SellerAfterSale {
-		t.Fatalf("再收到售後訊號：%+v", ev)
 	}
 	wantNone(t, mine)
 	wantNone(t, otherStore)

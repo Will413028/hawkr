@@ -52,6 +52,8 @@ enum ReviewQueueItemKind {
   REVIEW_QUEUE_ITEM_KIND_CONTENT_MATCH = 14;
   REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_NEEDS_ACTION = 15;
   REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_DUPLICATE = 16;
+  REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_NEEDS_ASSIGNMENT = 17;
+  REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_DEBIT_UNREADABLE = 18;
 }
 
 message ListReviewQueueRequest {
@@ -90,6 +92,7 @@ message ReviewQueueItem {
     string match_review_id = 16;
     PaymentRefundRef payment_refund = 17;
     PaymentRefundDuplicateRef payment_refund_duplicate = 18;
+    PaymentDisputeRef payment_dispute = 19;
   }
 
 
@@ -146,5 +149,10 @@ message PaymentRefundRef {
 
 message PaymentRefundDuplicateRef {
   string duplicate_id = 1;
+  string order_no = 2;
+}
+
+message PaymentDisputeRef {
+  string dispute_id = 1;
   string order_no = 2;
 }

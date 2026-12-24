@@ -91,7 +91,9 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 		params.Amount, params.Currency = &snap.Amount, &snap.Currency
 	}
 	debit, unreadable := s.usableDebit(ctx, pay, externalID, snap)
-	params.DebitUnreadable = unreadable
+	if unreadable {
+		params.DebitUnreadableSince = &readAt
+	}
 	if debit != nil {
 		params.SettlementDebited, params.SettlementCurrency = &debit.Amount, &debit.Currency
 	}
@@ -103,7 +105,11 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 	if err != nil {
 		return err
 	}
-	if disputeOutcome(snap.Status, row.SettlementDebited) != model.DisputeOutcomeLost {
+	state, err := q.DisputeState(ctx, row.ID)
+	if err != nil {
+		return err
+	}
+	if model.DisputeOutcome(state.Outcome) != model.DisputeOutcomeLost {
 		if err := s.voidDisputeClosures(ctx, q, row); err != nil {
 			return err
 		}

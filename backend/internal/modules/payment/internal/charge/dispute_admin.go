@@ -38,10 +38,10 @@ func (s *Service) ListDisputes(ctx context.Context, f model.DisputeFilter, after
 		for i, r := range rows {
 			ids[i], index[r.ID] = r.ID, i
 			out.Records[i] = model.DisputeRecord{
-				ID: r.ID, PaymentID: r.PaymentID, ExternalDisputeID: r.ExternalDisputeID, Status: r.Status, Outcome: disputeOutcome(DisputeStatus(r.Status), r.SettlementDebited),
+				ID: r.ID, PaymentID: r.PaymentID, ExternalDisputeID: r.ExternalDisputeID, Status: r.Status, Outcome: model.DisputeOutcome(r.Outcome),
 				OpenedAt: r.OpenedAt, ClosedAt: r.ClosedAt, Amount: r.Amount, Currency: derefString(r.Currency),
 				Debited: r.SettlementDebited, SettlementCurrency: derefString(r.SettlementCurrency),
-				PlatformAbsorbedAt: r.PlatformAbsorbedAt, Allocation: model.DisputeAllocation(derefString(r.Allocation)), DebitUnreadable: r.DebitUnreadable, Superseded: !r.Effective, NeedsAssignment: r.NeedsAssignment,
+				PlatformAbsorbedAt: r.PlatformAbsorbedAt, Allocation: model.DisputeAllocation(derefString(r.Allocation)), DebitUnreadable: r.DebitUnreadableSince != nil, Superseded: !r.Effective, NeedsAssignment: r.NeedsAssignment,
 			}
 		}
 		if len(rows) == 0 {
@@ -86,11 +86,11 @@ func (s *Service) AssignDispute(ctx context.Context, actor adminActor, disputeID
 		if picked == nil {
 			return nil, apperr.FailedPrecondition("這張訂單不屬於這筆爭議的付款")
 		}
-		effective, err := q.DisputeIntentIsEffective(ctx, store.DisputeIntentIsEffectiveParams{PaymentID: pay.ID, ExternalPaymentID: d.ExternalPaymentID})
+		state, err := q.DisputeState(ctx, d.ID)
 		if err != nil {
 			return nil, err
 		}
-		if !effective {
+		if !state.Effective {
 			return nil, apperr.FailedPrecondition("這個爭議屬於已被取代的付款，不向賣家扣款")
 		}
 		rows, err := q.DisputeOrderRows(ctx, d.ID)

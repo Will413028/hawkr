@@ -24,11 +24,9 @@ type SellerChange int
 
 const (
 	SellerOrder SellerChange = iota + 1
-
-	SellerAfterSale
 )
 
-func (c SellerChange) valid() bool { return c == SellerOrder || c == SellerAfterSale }
+func (c SellerChange) valid() bool { return c == SellerOrder }
 
 type Key struct {
 	AccountID int64

@@ -123,6 +123,13 @@ func TestAWaivedRefundStopsCountingPaysTheSellerAndComesBackWhenItSucceedsLate(t
 	if f.jobCount(t, "ordering.submit_transfer") != 0 {
 		t.Fatal("全額退款的訂單完成時不放行")
 	}
+	f.advance(3 * time.Hour)
+	if _, err := f.ordering.fulfill.ResubmitUnreleasedTransfers(ctx, uuid.Nil()); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.scalar(t, "SELECT (transfer_accepted_at IS NOT NULL)::text FROM ordering.orders WHERE id = $1", s.order.ID); got != "true" || f.jobCount(t, "ordering.submit_transfer") != 0 {
+		t.Fatalf("全額退款的完成單要離開掃描集合且不放行，marked = %s", got)
+	}
 
 	if err := f.ordering.WaiveRefund(ctx, waiveActor, s.refundID, "退貨原因不成立"); err != nil {
 		t.Fatal(err)
@@ -237,16 +244,18 @@ func TestTheSweepDoesNotResendARevokedRefund(t *testing.T) {
 	ctx := context.Background()
 	o := f.paidOrderWithPayment(t, "waive-sweep")
 	f.ship(t, o)
-	if _, err := f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: o.StoreID, OrderNo: o.No, Currency: "TWD", Amount: o.Amount, Reason: "缺貨"}); err != nil {
-		t.Fatal(err)
+	for _, amount := range []int64{100, 50} {
+		if _, err := f.ordering.RefundSellerOrder(ctx, RefundSellerOrderInput{StoreID: o.StoreID, OrderNo: o.No, Currency: "TWD", Amount: amount, Reason: "缺貨"}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	f.dropJobs(t, lifecycle.KindSubmitRefund)
-	if _, err := f.d.Pool().Exec(ctx, "UPDATE ordering.seller_refunds SET refund_revoked_at = now()"); err != nil {
+	if _, err := f.d.Pool().Exec(ctx, "UPDATE ordering.seller_refunds SET refund_revoked_at = now() WHERE amount = 100"); err != nil {
 		t.Fatal(err)
 	}
 	f.advance(fulfillment.TransferResubmitGrace + time.Minute)
 	resubmit(t, f.ordering.fulfill)
-	if got := f.refundCommands(t); len(got) != 0 {
+	if got := f.refundCommands(t); len(got) != 1 || got[0].Amount != 50 {
 		t.Fatalf("已撤銷的退款又送出 %+v", got)
 	}
 }

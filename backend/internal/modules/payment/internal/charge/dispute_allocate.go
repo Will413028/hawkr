@@ -2,6 +2,7 @@ package charge
 
 import (
 	"context"
+	"time"
 
 	"uuid"
 
@@ -17,7 +18,7 @@ type disputeShare struct {
 
 func (s *Service) allocateDispute(ctx context.Context, q *store.Queries, pay store.PaymentPayment, d store.PaymentDispute) error {
 	if d.Allocation == nil {
-		return decideAllocation(ctx, q, pay, d)
+		return decideAllocation(ctx, q, pay, d, s.d.Now().UTC())
 	}
 	rows, err := q.DisputeOrderRows(ctx, d.ID)
 	if err != nil {
@@ -30,8 +31,8 @@ func (s *Service) allocateDispute(ctx context.Context, q *store.Queries, pay sto
 	return putDisputeShares(ctx, q, d, shares)
 }
 
-func decideAllocation(ctx context.Context, q *store.Queries, pay store.PaymentPayment, d store.PaymentDispute) error {
-	if d.DebitUnreadable || d.SettlementDebited == nil || *d.SettlementDebited <= 0 {
+func decideAllocation(ctx context.Context, q *store.Queries, pay store.PaymentPayment, d store.PaymentDispute, now time.Time) error {
+	if d.DebitUnreadableSince != nil || d.SettlementDebited == nil || *d.SettlementDebited <= 0 {
 		return nil
 	}
 	shares, err := automaticShares(ctx, q, pay, d)
@@ -42,7 +43,7 @@ func decideAllocation(ctx context.Context, q *store.Queries, pay store.PaymentPa
 	if shares == nil {
 		allocation = model.DisputeAllocationManual
 	}
-	if err := q.SetDisputeAllocation(ctx, store.SetDisputeAllocationParams{ID: d.ID, Allocation: string(allocation)}); err != nil {
+	if err := q.SetDisputeAllocation(ctx, store.SetDisputeAllocationParams{ID: d.ID, Allocation: string(allocation), DecidedAt: now}); err != nil {
 		return err
 	}
 	return putDisputeShares(ctx, q, d, shares)

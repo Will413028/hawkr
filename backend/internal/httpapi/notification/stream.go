@@ -77,8 +77,6 @@ func toResponse(ev notification.StreamEvent) (*pb.WatchNotificationsResponse, er
 	switch ev.Workspace {
 	case notification.SellerOrderChanged:
 		change = pb.SellerWorkspaceChange_SELLER_WORKSPACE_CHANGE_ORDER
-	case notification.SellerAfterSaleChanged:
-		change = pb.SellerWorkspaceChange_SELLER_WORKSPACE_CHANGE_AFTER_SALE
 	default:
 		return nil, fmt.Errorf("httpapi/notification：不認得的賣家工作區變更 %d", int(ev.Workspace))
 	}

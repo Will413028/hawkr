@@ -432,8 +432,6 @@ const (
 	SellerWorkspaceChange_SELLER_WORKSPACE_CHANGE_UNSPECIFIED SellerWorkspaceChange = 0
 	// 訂單（含物流與付款狀態）。
 	SellerWorkspaceChange_SELLER_WORKSPACE_CHANGE_ORDER SellerWorkspaceChange = 1
-	// 售後。
-	SellerWorkspaceChange_SELLER_WORKSPACE_CHANGE_AFTER_SALE SellerWorkspaceChange = 2
 )
 
 // Enum value maps for SellerWorkspaceChange.
@@ -441,12 +439,10 @@ var (
 	SellerWorkspaceChange_name = map[int32]string{
 		0: "SELLER_WORKSPACE_CHANGE_UNSPECIFIED",
 		1: "SELLER_WORKSPACE_CHANGE_ORDER",
-		2: "SELLER_WORKSPACE_CHANGE_AFTER_SALE",
 	}
 	SellerWorkspaceChange_value = map[string]int32{
 		"SELLER_WORKSPACE_CHANGE_UNSPECIFIED": 0,
 		"SELLER_WORKSPACE_CHANGE_ORDER":       1,
-		"SELLER_WORKSPACE_CHANGE_AFTER_SALE":  2,
 	}
 )
 
@@ -1899,11 +1895,10 @@ const file_hawkr_notification_v1alpha1_notification_proto_rawDesc = "" +
 	"\x0fNotificationApp\x12 \n" +
 	"\x1cNOTIFICATION_APP_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aNOTIFICATION_APP_BUYER_APP\x10\x01\x12\x1f\n" +
-	"\x1bNOTIFICATION_APP_SELLER_APP\x10\x02*\x8b\x01\n" +
+	"\x1bNOTIFICATION_APP_SELLER_APP\x10\x02*c\n" +
 	"\x15SellerWorkspaceChange\x12'\n" +
 	"#SELLER_WORKSPACE_CHANGE_UNSPECIFIED\x10\x00\x12!\n" +
-	"\x1dSELLER_WORKSPACE_CHANGE_ORDER\x10\x01\x12&\n" +
-	"\"SELLER_WORKSPACE_CHANGE_AFTER_SALE\x10\x022\xc2\v\n" +
+	"\x1dSELLER_WORKSPACE_CHANGE_ORDER\x10\x012\xc2\v\n" +
 	"\x16NotificationAppService\x12~\n" +
 	"\x0eListInboxItems\x122.hawkr.notification.v1alpha1.ListInboxItemsRequest\x1a3.hawkr.notification.v1alpha1.ListInboxItemsResponse\"\x03\x90\x02\x01\x12~\n" +
 	"\x0eGetUnreadCount\x122.hawkr.notification.v1alpha1.GetUnreadCountRequest\x1a3.hawkr.notification.v1alpha1.GetUnreadCountResponse\"\x03\x90\x02\x01\x12\x87\x01\n" +

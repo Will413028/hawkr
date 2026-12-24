@@ -35,8 +35,8 @@ test("沒有參數就是一張乾淨的異常監控頁", () => {
 	assert.deepEqual(parseAnomalyHandoff(undefined), EMPTY_ANOMALY_HANDOFF);
 });
 
-test("tab 只收三個合法值，其餘退回 null 讓頁面用自己的預設", () => {
-	for (const key of ["payments", "refunds", "grants"]) {
+test("tab 只收合法值，其餘退回 null 讓頁面用自己的預設", () => {
+	for (const key of ["payments", "refunds", "grants", "disputes"]) {
 		assert.equal(parseAnomalyHandoff(q(`tab=${key}`)).tab, key);
 	}
 	for (const bad of ["shipping", "orders", "PAYMENTS", "", "../"]) {

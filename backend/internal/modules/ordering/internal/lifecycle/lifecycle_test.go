@@ -3,6 +3,7 @@ package lifecycle
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"strings"
@@ -96,6 +97,18 @@ type fakeRepo struct {
 	cancels      []store.InsertCancellationParams
 	cancelEvts   []model.OrderCancelled
 	checkoutPaid []uuid.UUID
+	reopened     []uuid.UUID
+	accepted     []store.MarkRefundAcceptedParams
+}
+
+func (f *fakeRepo) ReopenCancellationRefund(_ context.Context, orderID uuid.UUID) error {
+	f.reopened = append(f.reopened, orderID)
+	return nil
+}
+
+func (f *fakeRepo) MarkRefundAccepted(_ context.Context, arg store.MarkRefundAcceptedParams) error {
+	f.accepted = append(f.accepted, arg)
+	return nil
 }
 
 type fakeWorkspace struct{ stores []int64 }
@@ -274,6 +287,48 @@ func TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund(t *tes
 	}
 	if got := refundArgs(j); !slices.Equal(got, want) {
 		t.Fatalf("refund args = %+v, want %+v (never refund O-OK or O-PAID)", got, want)
+	}
+	if !slices.Equal(r.reopened, []uuid.UUID{idCancelled}) {
+		t.Fatalf("reopened cancellations = %v, want only the cancelled order %v", r.reopened, idCancelled)
+	}
+}
+
+func TestSubmitRefundMarksItsSourceOnlyAfterPaymentTookTheCommand(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 10, 8, 10, 0, 0, time.UTC)
+	source, paymentID := uuid.NewV7(), uuid.NewV7()
+	for _, tc := range []struct {
+		key  string
+		kind string
+		id   uuid.UUID
+	}{
+		{key: model.CancellationRefundKey(source), kind: "cancel", id: source},
+		{key: model.ReturnRefundKey(source), kind: "return", id: source},
+		{key: model.NotReceivedRefundKey(source), kind: "notreceived", id: source},
+		{key: model.SellerRefundKey(source), kind: "sellerrefund", id: source},
+		{key: model.LatePaymentRefundKey(paymentID, "O1"), kind: "late_pay", id: uuid.Nil()},
+	} {
+		r := newFakeRepo()
+		payments := &fakePayments{}
+		svc := newWithRepo(Deps{
+			Workspace: &fakeWorkspace{}, Jobs: &recordingJobs{}, Calendar: fakeCalendar{cal: buildCalendar(t, 2026)},
+			Catalog: &fakeCatalog{}, Coupon: &fakeCoupon{}, Payments: payments, NewID: uuid.NewV7,
+			Now: func() time.Time { return now }, Logger: slog.New(slog.DiscardHandler),
+		}, r)
+		args := SubmitRefundArgs{OrderNo: "O1", Amount: 600, RequestKey: tc.key}
+
+		payments.refundErr = errors.New("payment down")
+		if err := svc.SubmitRefund(context.Background(), args); err == nil || len(r.accepted) != 0 {
+			t.Fatalf("%s refused: err = %v, accepted = %+v, want an error and nothing marked", tc.kind, err, r.accepted)
+		}
+		payments.refundErr = nil
+		if err := svc.SubmitRefund(context.Background(), args); err != nil {
+			t.Fatal(err)
+		}
+		want := store.MarkRefundAcceptedParams{AcceptedAt: now, Kind: tc.kind, ID: tc.id, OrderNo: "O1"}
+		if len(r.accepted) != 1 || r.accepted[0] != want {
+			t.Fatalf("%s accepted: marks = %+v, want %+v", tc.kind, r.accepted, want)
+		}
 	}
 }
 

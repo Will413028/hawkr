@@ -245,7 +245,7 @@ func (s *Service) cancelPaid(ctx context.Context, o order, c paidCancel) error {
 		args := lifecycle.SubmitRefundArgs{
 			OrderNo:    o.OrderNo,
 			Amount:     o.PayableAmount,
-			RequestKey: cancelRefundKey(cancellationID),
+			RequestKey: model.CancellationRefundKey(cancellationID),
 		}
 		opts := args.InsertOpts()
 		return s.d.Jobs.Enqueue(ctx, args, &opts)

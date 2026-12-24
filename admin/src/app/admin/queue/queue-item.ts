@@ -27,6 +27,10 @@ export const QUEUE_KIND_TEXT: Record<
 		PaymentRefundStatus.NEEDS_ACTION,
 	),
 	[ReviewQueueItemKind.PAYMENT_REFUND_DUPLICATE]: "重複退款",
+	[ReviewQueueItemKind.PAYMENT_DISPUTE_NEEDS_ASSIGNMENT]:
+		"指定銀行爭議由哪張訂單負擔",
+	[ReviewQueueItemKind.PAYMENT_DISPUTE_DEBIT_UNREADABLE]:
+		"核對銀行爭議的扣款金額",
 };
 
 export const QUEUE_KIND_OPTIONS: readonly ReviewQueueItemKind[] = (
@@ -78,6 +82,8 @@ export function itemHref(item: ReviewQueueItem): string | undefined {
 			return `/admin/anomalies?tab=refunds&order_no=${encodeURIComponent(subject.value.orderNo)}`;
 		case "paymentRefundDuplicate":
 			return `/admin/anomalies?tab=refunds&order_no=${encodeURIComponent(subject.value.orderNo)}&list=duplicates`;
+		case "paymentDispute":
+			return `/admin/anomalies?tab=disputes&order_no=${encodeURIComponent(subject.value.orderNo)}`;
 		default:
 			return undefined;
 	}

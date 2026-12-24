@@ -396,9 +396,6 @@ public nonisolated enum Hawkr_Notification_V1alpha1_SellerWorkspaceChange: Swift
 
   /// 訂單（含物流與付款狀態）。
   case order // = 1
-
-  /// 售後。
-  case afterSale // = 2
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -409,7 +406,6 @@ public nonisolated enum Hawkr_Notification_V1alpha1_SellerWorkspaceChange: Swift
     switch rawValue {
     case 0: self = .unspecified
     case 1: self = .order
-    case 2: self = .afterSale
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -418,7 +414,6 @@ public nonisolated enum Hawkr_Notification_V1alpha1_SellerWorkspaceChange: Swift
     switch self {
     case .unspecified: return 0
     case .order: return 1
-    case .afterSale: return 2
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -427,7 +422,6 @@ public nonisolated enum Hawkr_Notification_V1alpha1_SellerWorkspaceChange: Swift
   public static let allCases: [Hawkr_Notification_V1alpha1_SellerWorkspaceChange] = [
     .unspecified,
     .order,
-    .afterSale,
   ]
 
 }
@@ -894,7 +888,7 @@ nonisolated extension Hawkr_Notification_V1alpha1_NotificationApp: SwiftProtobuf
 }
 
 nonisolated extension Hawkr_Notification_V1alpha1_SellerWorkspaceChange: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SELLER_WORKSPACE_CHANGE_UNSPECIFIED\0\u{1}SELLER_WORKSPACE_CHANGE_ORDER\0\u{1}SELLER_WORKSPACE_CHANGE_AFTER_SALE\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SELLER_WORKSPACE_CHANGE_UNSPECIFIED\0\u{1}SELLER_WORKSPACE_CHANGE_ORDER\0")
 }
 
 nonisolated extension Hawkr_Notification_V1alpha1_InboxItem: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {

@@ -16,7 +16,7 @@ schema `payment`（`db/schema.sql`）：`accounts`（收款帳戶，擁有者鍵
 
 ## 發布的讀取介面
 
-- `payment.pub_review_items(at)`：後台待辦的 payment 部分（收款帳戶與退款，種類見函式），帶店家 ID，退款另帶 `order_no`，給 reviewqueue（契約在 `db/pub.sql`）。規格 §6。
+- `payment.pub_review_items(at)`：後台待辦的 payment 部分（種類見函式），帶店家 ID（多店爭議是空值）與 `order_no`，給 reviewqueue（契約在 `db/pub.sql`）。規格 §6。
 
 ## 模組內部結構
 

@@ -22,8 +22,6 @@ type refundSubject struct {
 	onlyWhenRefunded bool
 }
 
-func cancelRefundKey(cancellationID uuid.UUID) string { return "cancel:" + cancellationID.String() }
-
 func (s *Service) OrderRefunds(ctx context.Context, orders []model.Order) (map[uuid.UUID][]model.OrderRefund, error) {
 	paid, unpaid, shipped := refundOrders(orders)
 	subjects, err := s.cancellationRefunds(ctx, paid)
@@ -122,7 +120,7 @@ func (s *Service) cancellationRefunds(ctx context.Context, orders []model.Order)
 	for i, r := range rows {
 		o := byID[r.OrderID]
 		subjects[i] = refundSubject{
-			orderID: r.OrderID, sourceID: r.ID, orderNo: o.OrderNo, requestKey: cancelRefundKey(r.ID), amount: o.PayableAmount, committedAt: timeOf(o.CancelledAt),
+			orderID: r.OrderID, sourceID: r.ID, orderNo: o.OrderNo, requestKey: model.CancellationRefundKey(r.ID), amount: o.PayableAmount, committedAt: timeOf(o.CancelledAt),
 		}
 	}
 	return subjects, nil

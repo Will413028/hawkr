@@ -41,7 +41,7 @@ schema `ordering`（`db/schema.sql`）：`checkouts`、`orders`、`order_shippin
 - 出貨與完成的 tx 內順序遵循 `lockorder`（先 catalog、coupon，再鎖訂單列重驗，不符回滾）；細節見規格 §13。
 - 完成期限用工作日算運送天數再加 14 日曆天，下限出貨加 21 天（`model.CompletionDueAfterShipment`）；細節見規格 §13。
 - `handling_due_at` 與運送期限是「第 N 個工作日結束」＝隔天台北 00:00（`model.BusinessDayEnd`）；細節見規格 §13。
-- 遺失的轉帳、退款、關閉付款由 `ordering.resubmit_*` 補送；新退款來源加進 `ListPaymentCommandCandidates` 與 `refunds.go`（規格 §6.4、§13）。
+- 遺失的轉帳、退款、關閉付款由 `ordering.resubmit_*` 補送；新退款來源另加 `refund_accepted_at`、partial index、標記查詢與 `refunds.go`（規格 §6.4、§13）。
 - 全額退款、有實際消費與淨額只定義在 view `ordering.order_refunds`，query 不另寫（`TestStoreSpendingExcludesFullyRefundedAndNotReceivedOrders`）。
 
 ## 不負責

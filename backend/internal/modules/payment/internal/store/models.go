@@ -45,22 +45,23 @@ type PaymentClosedStore struct {
 }
 
 type PaymentDispute struct {
-	ID                 uuid.UUID
-	Provider           string
-	ExternalDisputeID  string
-	PaymentID          uuid.UUID
-	ExternalPaymentID  string
-	Status             string
-	OpenedAt           time.Time
-	ClosedAt           *time.Time
-	FetchedAt          time.Time
-	Amount             *int64
-	Currency           *string
-	SettlementCurrency *string
-	SettlementDebited  *int64
-	PlatformAbsorbedAt *time.Time
-	Allocation         *string
-	DebitUnreadable    bool
+	ID                   uuid.UUID
+	Provider             string
+	ExternalDisputeID    string
+	PaymentID            uuid.UUID
+	ExternalPaymentID    string
+	Status               string
+	OpenedAt             time.Time
+	ClosedAt             *time.Time
+	FetchedAt            time.Time
+	Amount               *int64
+	Currency             *string
+	SettlementCurrency   *string
+	SettlementDebited    *int64
+	PlatformAbsorbedAt   *time.Time
+	Allocation           *string
+	DebitUnreadableSince *time.Time
+	AllocationDecidedAt  *time.Time
 }
 
 type PaymentDisputeDeduction struct {
@@ -77,6 +78,15 @@ type PaymentDisputeOrder struct {
 	Weight           int64
 	SettlementAmount *int64
 	AssignedBy       *int64
+}
+
+type PaymentDisputeState struct {
+	DisputeID       uuid.UUID
+	Effective       bool
+	Outcome         string
+	AwaitingRecord  bool
+	NeedsAssignment bool
+	DebitBlocked    bool
 }
 
 type PaymentExternalPayout struct {

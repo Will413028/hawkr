@@ -3,6 +3,7 @@ package model
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 	"uuid"
@@ -550,6 +551,27 @@ func HandlingWarningAt(cal *bizcalendar.Calendar, paidAt, handlingDueAt time.Tim
 
 const maxWarningLookback = 31
 
+const (
+	cancellationRefundPrefix = "cancel"
+	latePaymentRefundPrefix  = "late_pay"
+)
+
 func LatePaymentRefundKey(paymentID uuid.UUID, orderNo string) string {
-	return "late_pay:" + paymentID.String() + ":" + orderNo
+	return latePaymentRefundPrefix + ":" + paymentID.String() + ":" + orderNo
+}
+
+func CancellationRefundKey(cancellationID uuid.UUID) string {
+	return cancellationRefundPrefix + ":" + cancellationID.String()
+}
+
+func RefundCommandSource(requestKey string) (kind string, id uuid.UUID) {
+	kind, raw, found := strings.Cut(requestKey, ":")
+	if !found || kind == latePaymentRefundPrefix {
+		return kind, uuid.Nil()
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return "", uuid.Nil()
+	}
+	return kind, id
 }

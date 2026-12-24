@@ -22,8 +22,8 @@
       "id": "refund-request-key-not-the-cancellation",
       "stack": "go-integration",
       "file": "backend/internal/modules/ordering/internal/fulfillment/cancel.go",
-      "old": "RequestKey: cancelRefundKey(cancellationID),",
-      "new": "RequestKey: cancelRefundKey(o.ID),",
+      "old": "RequestKey: model.CancellationRefundKey(cancellationID),",
+      "new": "RequestKey: model.CancellationRefundKey(o.ID),",
       "test": "internal/modules/ordering ^TestStep10BuyerCancelsAPaidOrderRestoringStockAndVoucherWithOneRefund$",
       "why": "退款冪等鍵不再取自取消列，斷言 refund args 變紅"
     },

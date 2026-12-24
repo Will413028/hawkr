@@ -30,12 +30,15 @@ const (
 
 	PaymentRefundNeedsAction Kind = "PAYMENT_REFUND_NEEDS_ACTION"
 	PaymentRefundDuplicate   Kind = "PAYMENT_REFUND_DUPLICATE"
+
+	PaymentDisputeNeedsAssignment Kind = "PAYMENT_DISPUTE_NEEDS_ASSIGNMENT"
+	PaymentDisputeDebitUnreadable Kind = "PAYMENT_DISPUTE_DEBIT_UNREADABLE"
 )
 
 var Kinds = []Kind{
 	ReportTriage, CaseDecision, CaseInquiryOverdue, AuthorityOrder, AuthorityTargetNotice,
 	MeasureAppeal, MeasureLiftRequest, MeasureReview, KYCApplication, PaymentAccountCreateFailed, PaymentAccountPurgeStuck, SharedBankAccount, ModerationCase, ContentMatch,
-	PaymentRefundNeedsAction, PaymentRefundDuplicate,
+	PaymentRefundNeedsAction, PaymentRefundDuplicate, PaymentDisputeNeedsAssignment, PaymentDisputeDebitUnreadable,
 }
 
 func (k Kind) Valid() bool { return slices.Contains(Kinds, k) }

@@ -28,7 +28,7 @@
 | `CartCleanupRetryWorker`（建單後每 30 秒重試清購物車） | 購物車在另一個服務，建單後清除可能失敗 | 不成立：`cart` 同庫 | 同庫的副作用與業務寫入同交易提交 | 刪除 worker：`ConfirmCheckout` 的 transaction 內呼叫 `cart.RemovePurchased` |
 | 評價快照（`ReviewEventConsumer` 寫 `is_reviewed`、覆寫 `orders.review`） | 訂單頁不跨服務查詢就要顯示評價狀態 | 不成立：可在讀取時向 `review` 模組查 | 讀取時由傳輸層組裝，不複製另一個模組的事實 | 刪除兩欄與 consumer：`httpapi/ordering` 讀取時查 `review` |
 | 逾期付款掃描每 15 秒一輪，取消前反查 `payment` | 庫存與券要在期限後儘快歸還；不能取消已付款的訂單 | 前者成立，15 秒沒有必要（期限本身 30 分鐘）；後者改由晚到付款退款處理 | 週期掃描讀業務列上的期限；晚到的付款自動退款 | 改：`ordering.cancel_expired_payments` 每分鐘；不反查，取消同 tx 排 `ordering.close_payment`，晚到付款自動退款（N10） |
-| 新增：補送掃描 `ordering.resubmit_payment_commands`、`ordering.resubmit_transfers`（每 10 分鐘） | 交易式 job 重試用完會被丟棄，已提交的取消、完成仍要走到金流終態 | 成立 | 以業務資料對帳補送（reconciliation sweep） | 新增；不記送達狀態，每趟走完全部候選（限制見 `backend/docs/modules/ordering/errors-limits.md` §12） |
+| 新增：補送掃描 `ordering.resubmit_payment_commands`、`ordering.resubmit_transfers`（每 10 分鐘） | 交易式 job 重試用完會被丟棄，已提交的取消、完成仍要走到金流終態 | 成立 | 以業務資料對帳補送（reconciliation sweep） | 新增；依據列記「payment 已接受命令」（transactional outbox：業務列就是命令），掃描只讀未標記的列（ADR `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md` 修訂 2；限制見 `backend/docs/modules/ordering/errors-limits.md` §12） |
 | 新增：訂單個資結束滿 180 天清除（`ordering.purge_personal_data`） | 蒐集目的消失後不再保留收件個資 | 成立（ADR `2026-12-22-order-recipient-pii-reveal-reason-masking-retention`、`2026-12-24-order-purge-covers-aftersales-content-and-assistant-chats`） | 定期掃描到期資料並清除 | 新增：每日掃描，鎖後重新判斷結清條件 |
 | 新增：買家端 `return_requests`、`not_received_reports` 以 `UNIQUE (order_id, request_id)` 自己判重 | 重送不能建第二筆售後 | 成立 | 以資源列上的唯一鍵判重 | 新增於模組層：共用冪等層的範圍是被操作的店家（ADR `2026-12-11-single-store-scoped-idempotency-layer`），買家寫入不在其中，售後列本身長期保存 |
 

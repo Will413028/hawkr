@@ -233,6 +233,26 @@ test("itemHref：逐種（含錨點）", () => {
 			},
 			"/admin/anomalies?tab=refunds&order_no=O-2&list=duplicates",
 		],
+		[
+			{
+				kind: ReviewQueueItemKind.PAYMENT_DISPUTE_NEEDS_ASSIGNMENT,
+				subject: {
+					case: "paymentDispute",
+					value: { disputeId: "dp1", orderNo: "O-3" },
+				},
+			},
+			"/admin/anomalies?tab=disputes&order_no=O-3",
+		],
+		[
+			{
+				kind: ReviewQueueItemKind.PAYMENT_DISPUTE_DEBIT_UNREADABLE,
+				subject: {
+					case: "paymentDispute",
+					value: { disputeId: "dp2", orderNo: "O 4" },
+				},
+			},
+			"/admin/anomalies?tab=disputes&order_no=O%204",
+		],
 	];
 	assert.equal(cases.length, ALL_KIND_VALUES.length, "每種都有一筆");
 	for (const [patch, want] of cases) assert.equal(itemHref(item(patch)), want);
@@ -265,6 +285,14 @@ test("種類標籤：涵蓋 enum 的每個非 UNSPECIFIED 值；UNSPECIFIED 不�
 		[ReviewQueueItemKind.CONTENT_MATCH, "審核疑似重刊內容"],
 		[ReviewQueueItemKind.PAYMENT_REFUND_NEEDS_ACTION, "退款失敗，待處理"],
 		[ReviewQueueItemKind.PAYMENT_REFUND_DUPLICATE, "重複退款"],
+		[
+			ReviewQueueItemKind.PAYMENT_DISPUTE_NEEDS_ASSIGNMENT,
+			"指定銀行爭議由哪張訂單負擔",
+		],
+		[
+			ReviewQueueItemKind.PAYMENT_DISPUTE_DEBIT_UNREADABLE,
+			"核對銀行爭議的扣款金額",
+		],
 	];
 	assert.equal(expected.length, ALL_KIND_VALUES.length);
 	for (const [kind, text] of expected) {

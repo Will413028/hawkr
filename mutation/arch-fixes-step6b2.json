@@ -58,8 +58,8 @@
    "id": "sweep-resends-revoked",
    "stack": "go-integration",
    "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
-   "old": "WHERE s.refund_revoked_at IS NULL AND s.created_at",
-   "new": "WHERE s.created_at",
+   "old": "s.order_id = ANY($1::uuid[]) AND s.refund_revoked_at IS NULL AND",
+   "new": "s.order_id = ANY($1::uuid[]) AND",
    "test": "internal/modules/ordering ^TestTheSweepDoesNotResendARevokedRefund$",
    "why": "補送掃描再送已撤銷的退款"
   },

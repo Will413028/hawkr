@@ -1,4 +1,9 @@
-export const ANOMALY_TAB_KEYS = ["payments", "refunds", "grants"] as const;
+export const ANOMALY_TAB_KEYS = [
+	"payments",
+	"refunds",
+	"grants",
+	"disputes",
+] as const;
 
 export type AnomalyTabKey = (typeof ANOMALY_TAB_KEYS)[number];
 

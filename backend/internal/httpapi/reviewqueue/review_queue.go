@@ -43,6 +43,9 @@ var kindPermissions = map[rq.Kind]adminperm.Permission{
 	rq.ContentMatch:               adminperm.SellerMeasuresList,
 	rq.PaymentRefundNeedsAction:   adminperm.PaymentRefundsList,
 	rq.PaymentRefundDuplicate:     adminperm.PaymentRefundDuplicatesList,
+
+	rq.PaymentDisputeNeedsAssignment: adminperm.PaymentDisputesList,
+	rq.PaymentDisputeDebitUnreadable: adminperm.PaymentDisputesList,
 }
 
 type Lister interface {
@@ -248,6 +251,11 @@ func toProto(item rq.Item) (*adminpb.ReviewQueueItem, error) {
 			return nil, missing("order_no")
 		}
 		out.Subject = &adminpb.ReviewQueueItem_PaymentRefundDuplicate{PaymentRefundDuplicate: &adminpb.PaymentRefundDuplicateRef{DuplicateId: item.ItemID, OrderNo: *item.OrderNo}}
+	case rq.PaymentDisputeNeedsAssignment, rq.PaymentDisputeDebitUnreadable:
+		if item.OrderNo == nil {
+			return nil, missing("order_no")
+		}
+		out.Subject = &adminpb.ReviewQueueItem_PaymentDispute{PaymentDispute: &adminpb.PaymentDisputeRef{DisputeId: item.ItemID, OrderNo: *item.OrderNo}}
 	case rq.SharedBankAccount:
 		if item.MeasureID == nil || item.AccountID == nil {
 			return nil, missing("measure_id 或 account_id")

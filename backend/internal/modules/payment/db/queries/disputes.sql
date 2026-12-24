@@ -1,6 +1,6 @@
 -- name: UpsertDispute :execrows
-INSERT INTO payment.disputes AS d (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at, amount, currency, settlement_currency, settlement_debited, debit_unreadable)
-VALUES (sqlc.arg(id), sqlc.arg(provider), sqlc.arg(external_dispute_id), sqlc.arg(payment_id), sqlc.arg(external_payment_id), sqlc.arg(status), sqlc.arg(opened_at), sqlc.narg(closed_at), sqlc.arg(fetched_at), sqlc.narg(amount), sqlc.narg(currency), sqlc.narg(settlement_currency), sqlc.narg(settlement_debited), sqlc.arg(debit_unreadable))
+INSERT INTO payment.disputes AS d (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at, amount, currency, settlement_currency, settlement_debited, debit_unreadable_since)
+VALUES (sqlc.arg(id), sqlc.arg(provider), sqlc.arg(external_dispute_id), sqlc.arg(payment_id), sqlc.arg(external_payment_id), sqlc.arg(status), sqlc.arg(opened_at), sqlc.narg(closed_at), sqlc.arg(fetched_at), sqlc.narg(amount), sqlc.narg(currency), sqlc.narg(settlement_currency), sqlc.narg(settlement_debited), sqlc.narg(debit_unreadable_since))
 ON CONFLICT (provider, external_dispute_id) DO UPDATE
 SET status = EXCLUDED.status,
     closed_at = CASE WHEN d.status = EXCLUDED.status THEN COALESCE(d.closed_at, EXCLUDED.closed_at) ELSE EXCLUDED.closed_at END,
@@ -9,13 +9,13 @@ SET status = EXCLUDED.status,
     currency = COALESCE(EXCLUDED.currency, d.currency),
     settlement_currency = COALESCE(EXCLUDED.settlement_currency, d.settlement_currency),
     settlement_debited = COALESCE(EXCLUDED.settlement_debited, d.settlement_debited),
-    debit_unreadable = EXCLUDED.debit_unreadable
+    debit_unreadable_since = CASE WHEN EXCLUDED.debit_unreadable_since IS NULL THEN NULL ELSE COALESCE(d.debit_unreadable_since, EXCLUDED.debit_unreadable_since) END
 WHERE d.fetched_at <= EXCLUDED.fetched_at;
 
 -- name: StaleOpenDisputeIDs :many
 SELECT external_dispute_id
 FROM payment.disputes
-WHERE provider = sqlc.arg(provider) AND (closed_at IS NULL OR (status = 'lost' AND settlement_debited IS NULL) OR debit_unreadable) AND fetched_at < sqlc.arg(read_before) AND external_dispute_id > sqlc.arg(after_id)
+WHERE provider = sqlc.arg(provider) AND (closed_at IS NULL OR (status = 'lost' AND settlement_debited IS NULL) OR debit_unreadable_since IS NOT NULL) AND fetched_at < sqlc.arg(read_before) AND external_dispute_id > sqlc.arg(after_id)
 ORDER BY external_dispute_id
 LIMIT sqlc.arg(batch);
 
@@ -52,7 +52,7 @@ ON CONFLICT (dispute_id, payment_order_id) DO UPDATE
 SET settlement_amount = EXCLUDED.settlement_amount;
 
 -- name: SetDisputeAllocation :exec
-UPDATE payment.disputes SET allocation = sqlc.arg(allocation)::text WHERE id = sqlc.arg(id);
+UPDATE payment.disputes SET allocation = sqlc.arg(allocation)::text, allocation_decided_at = sqlc.arg(decided_at)::timestamptz WHERE id = sqlc.arg(id);
 
 -- name: DeleteDisputeOrders :exec
 DELETE FROM payment.dispute_orders WHERE dispute_id = $1;
@@ -64,11 +64,10 @@ JOIN payment.payment_orders o ON o.id = r.payment_order_id
 WHERE o.payment_id = sqlc.arg(payment_id)
 GROUP BY r.payment_order_id;
 
--- name: DisputeIntentIsEffective :one
-SELECT EXISTS (
-    SELECT 1 FROM payment.payment_attempts
-    WHERE payment_id = sqlc.arg(payment_id) AND superseded_at IS NULL AND external_payment_id = sqlc.arg(external_payment_id)::text
-) AS found;
+-- name: DisputeState :one
+SELECT effective, outcome
+FROM payment.dispute_states
+WHERE dispute_id = sqlc.arg(dispute_id);
 
 -- name: DisputeTotals :one
 SELECT COALESCE(SUM(amount), 0)::bigint AS withheld,
@@ -78,7 +77,7 @@ FROM payment.dispute_deductions
 WHERE payment_order_id = $1;
 
 -- name: SellerOrderDisputes :many
-SELECT d.status, d.closed_at, d.settlement_currency, d.settlement_debited, d.allocation,
+SELECT s.outcome, d.closed_at, d.settlement_currency, d.settlement_debited, d.allocation,
        (d.platform_absorbed_at IS NOT NULL)::boolean AS absorbed,
        (x.dispute_id IS NULL AND EXISTS (SELECT 1 FROM payment.dispute_orders y WHERE y.dispute_id = d.id))::boolean AS assigned_elsewhere,
        (x.settlement_amount IS NOT NULL)::boolean AS allocated,
@@ -86,37 +85,21 @@ SELECT d.status, d.closed_at, d.settlement_currency, d.settlement_debited, d.all
        COALESCE(dd.awaiting_record, false)::boolean AS awaiting_record
 FROM payment.payment_orders o
 JOIN payment.disputes d ON d.payment_id = o.payment_id
+JOIN payment.dispute_states s ON s.dispute_id = d.id
 LEFT JOIN payment.dispute_orders x ON x.dispute_id = d.id AND x.payment_order_id = o.id
 LEFT JOIN payment.dispute_deductions dd ON dd.dispute_id = d.id AND dd.payment_order_id = o.id
-WHERE o.id = sqlc.arg(payment_order_id)
-  AND EXISTS (
-      SELECT 1 FROM payment.payment_attempts a
-      WHERE a.payment_id = d.payment_id AND a.superseded_at IS NULL AND a.external_payment_id = d.external_payment_id
-  )
+WHERE o.id = sqlc.arg(payment_order_id) AND s.effective
 ORDER BY d.id DESC;
 
 -- name: SetDisputeAbsorbed :exec
 UPDATE payment.disputes SET platform_absorbed_at = sqlc.narg(absorbed_at)::timestamptz WHERE id = sqlc.arg(id);
 
 -- name: AdminListDisputes :many
-SELECT d.*, e.effective, n.needs_assignment
+SELECT d.*, s.effective, s.needs_assignment, s.outcome
 FROM payment.disputes d
-CROSS JOIN LATERAL (
-    SELECT EXISTS (
-        SELECT 1 FROM payment.payment_attempts a
-        WHERE a.payment_id = d.payment_id AND a.superseded_at IS NULL AND a.external_payment_id = d.external_payment_id
-    )::boolean AS effective
-) e
-CROSS JOIN LATERAL (
-    SELECT (e.effective
-        AND d.platform_absorbed_at IS NULL
-        AND d.status <> 'won'
-        AND NOT (d.status IN ('warning_closed', 'prevented') AND COALESCE(d.settlement_debited, 0) = 0)
-        AND COALESCE(d.allocation, '') = 'MANUAL'
-        AND NOT EXISTS (SELECT 1 FROM payment.dispute_orders x WHERE x.dispute_id = d.id))::boolean AS needs_assignment
-) n
+JOIN payment.dispute_states s ON s.dispute_id = d.id
 WHERE (sqlc.arg(order_no)::text = '' OR EXISTS (SELECT 1 FROM payment.payment_orders o WHERE o.payment_id = d.payment_id AND o.order_no = sqlc.arg(order_no)::text))
-  AND (NOT sqlc.arg(needs_assignment_only)::boolean OR n.needs_assignment)
+  AND (NOT sqlc.arg(needs_assignment_only)::boolean OR s.needs_assignment)
   AND d.id < sqlc.arg(after_id)::uuid
 ORDER BY d.id DESC
 LIMIT sqlc.arg(max_rows)::int;

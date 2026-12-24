@@ -307,8 +307,10 @@ CREATE TABLE payment.disputes (
     settlement_debited  BIGINT,
     platform_absorbed_at TIMESTAMPTZ,
     allocation          TEXT,
-    debit_unreadable    BOOLEAN     NOT NULL DEFAULT false,
+    debit_unreadable_since TIMESTAMPTZ,
+    allocation_decided_at TIMESTAMPTZ,
     CONSTRAINT disputes_allocation_check CHECK (allocation IS NULL OR allocation IN ('AUTO', 'MANUAL')),
+    CONSTRAINT disputes_allocation_decided_check CHECK ((allocation IS NULL) = (allocation_decided_at IS NULL)),
     CONSTRAINT disputes_amount_check CHECK ((amount IS NULL) = (currency IS NULL) AND (amount IS NULL OR amount > 0)),
     CONSTRAINT disputes_debit_check CHECK ((settlement_currency IS NULL) = (settlement_debited IS NULL) AND (settlement_debited IS NULL OR settlement_debited >= 0)),
     CONSTRAINT disputes_provider_check CHECK (provider ~ '^[a-z][a-z0-9_]{0,39}$'),
@@ -318,7 +320,7 @@ CREATE TABLE payment.disputes (
 );
 CREATE UNIQUE INDEX disputes_external ON payment.disputes (provider, external_dispute_id);
 CREATE INDEX disputes_payment ON payment.disputes (payment_id);
-CREATE INDEX disputes_unsettled ON payment.disputes (provider, external_dispute_id) WHERE closed_at IS NULL OR (status = 'lost' AND settlement_debited IS NULL) OR debit_unreadable;
+CREATE INDEX disputes_unsettled ON payment.disputes (provider, external_dispute_id) WHERE closed_at IS NULL OR (status = 'lost' AND settlement_debited IS NULL) OR debit_unreadable_since IS NOT NULL;
 
 CREATE TABLE payment.refund_closures (
     id             UUID        PRIMARY KEY,

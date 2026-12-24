@@ -31,8 +31,8 @@
       "id": "ordering-payment-changed-skips-cancelled-refund",
       "stack": "go",
       "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
-      "old": "\t\t\tcase model.StatusCancelled:\n\t\t\t\tif err := s.refundLatePayment(",
-      "new": "\t\t\tcase model.StatusCancelled:\n\t\t\t\tcontinue\n\t\t\t\tif err := s.refundLatePayment(",
+      "old": "\t\t\tcase model.StatusCancelled:\n\t\t\t\tif err := s.repo.ReopenCancellationRefund(",
+      "new": "\t\t\tcase model.StatusCancelled:\n\t\t\t\tcontinue\n\t\t\t\tif err := s.repo.ReopenCancellationRefund(",
       "test": "internal/modules/ordering/internal/lifecycle ^TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund$",
       "why": "已取消訂單收到 PAYMENT_SUCCEEDED 時不再入列自動退款（N10），測試要紅。"
     },

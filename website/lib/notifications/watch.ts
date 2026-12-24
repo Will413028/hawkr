@@ -21,7 +21,7 @@ export type NotificationSignal =
 			newItemsTruncated: boolean;
 			hints: number[];
 	  }
-	| { type: "sellerWorkspace"; change: "order" | "afterSale" }
+	| { type: "sellerWorkspace"; change: "order" }
 	| { type: "reconnected"; afterAbnormalEnd: boolean };
 
 export type OpenWatch = (
@@ -142,8 +142,6 @@ export function watchNotifications(
 					const change = e.value.change;
 					if (change === SellerWorkspaceChange.ORDER) {
 						onSignal({ type: "sellerWorkspace", change: "order" });
-					} else if (change === SellerWorkspaceChange.AFTER_SALE) {
-						onSignal({ type: "sellerWorkspace", change: "afterSale" });
 					}
 				}
 			}

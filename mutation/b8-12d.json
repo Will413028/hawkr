@@ -1,0 +1,220 @@
+{
+ "mutants": [
+  {
+   "id": "accepted-cancellation-still-scanned",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+   "old": "WHERE c.refund_accepted_at IS NULL AND c.created_at <= $1::timestamptz AND c.order_id",
+   "new": "WHERE c.created_at <= $1::timestamptz AND c.order_id",
+   "test": "internal/modules/ordering ^TestPaymentCommandSweepWalksEveryPageNewestFirst$|^TestAClosedOrMissingPaymentClosesTheCancellation$|^TestAnAcceptedCancellationRefundIsNotScannedAgain$",
+   "why": "已送達的取消單仍被掃描"
+  },
+  {
+   "id": "worker-does-not-mark-refund",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
+   "old": "return s.repo.MarkRefundAccepted(ctx, ",
+   "new": "return func(context.Context, store.MarkRefundAcceptedParams) error { return nil }(ctx, ",
+   "test": "internal/modules/ordering/internal/lifecycle ^TestSubmitRefundMarksItsSourceOnlyAfterPaymentTookTheCommand$",
+   "why": "job 呼叫成功後不標記"
+  },
+  {
+   "id": "sweep-does-not-mark-recorded-refund",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/fulfillment/commands.go",
+   "old": "if err := s.markRefundAccepted(ctx, sub.requestKey, sub.orderNo); err != nil {",
+   "new": "if err := error(nil); err != nil {",
+   "test": "internal/modules/ordering ^TestPaymentCommandSweepRestoresALostRefundFromEverySource$",
+   "why": "標記前當機的命令不收斂"
+  },
+  {
+   "id": "return-refund-never-marked",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+   "old": "WHERE $2::text = 'return' AND r.id",
+   "new": "WHERE $2::text = 'returns' AND r.id",
+   "test": "internal/modules/ordering ^TestPaymentCommandSweepRestoresALostRefundFromEverySource$",
+   "why": "退貨依據標不到"
+  },
+  {
+   "id": "not-received-refund-never-marked",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+   "old": "WHERE $2::text = 'notreceived' AND n.id",
+   "new": "WHERE $2::text = 'notreceiveds' AND n.id",
+   "test": "internal/modules/ordering ^TestPaymentCommandSweepRestoresALostRefundFromEverySource$",
+   "why": "未收到依據標不到"
+  },
+  {
+   "id": "seller-refund-never-marked",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+   "old": "WHERE $2::text = 'sellerrefund' AND s.id",
+   "new": "WHERE $2::text = 'sellerrefunds' AND s.id",
+   "test": "internal/modules/ordering ^TestPaymentCommandSweepRestoresALostRefundFromEverySource$",
+   "why": "賣家退款依據標不到"
+  },
+  {
+   "id": "closed-payment-does-not-close-cancellation",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/fulfillment/commands.go",
+   "old": "case !ok || paymentFailed(p.Status):",
+   "new": "case false && (!ok || paymentFailed(p.Status)):",
+   "test": "internal/modules/ordering ^TestAClosedOrMissingPaymentClosesTheCancellation$",
+   "why": "付款沒成功的取消單永遠留在掃描集合"
+  },
+  {
+   "id": "zero-payable-cancellation-pending",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
+   "old": "o.payable_amount <= 0 THEN",
+   "new": "o.payable_amount < 0 THEN",
+   "test": "internal/modules/ordering ^TestACancellationOfAnOrderWithNothingToPayIsNeverPending$",
+   "why": "應付 0 的取消單留在未送達集合"
+  },
+  {
+   "id": "late-success-does-not-reopen",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
+   "old": "if err := s.repo.ReopenCancellationRefund(ctx, row.ID); err != nil {",
+   "new": "if err := error(nil); err != nil {",
+   "test": "internal/modules/ordering/internal/lifecycle ^TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund$",
+   "why": "已取消訂單晚到入帳後不重開標記"
+  },
+  {
+   "id": "worker-does-not-mark-transfer",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/fulfillment/fulfillment.go",
+   "old": "return s.markTransfersAccepted(ctx, []string{orderNo})",
+   "new": "return s.markTransfersAccepted(ctx, []string{})",
+   "test": "internal/modules/ordering ^TestAnAcceptedTransferIsNotScannedAgainAndAnUnmarkedOneConverges$",
+   "why": "撥款 job 成功後不標記"
+  },
+  {
+   "id": "released-order-not-marked",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/fulfillment/fulfillment.go",
+   "old": "accepted = append(accepted, p.Order.OrderNo)",
+   "new": "accepted = append(accepted)",
+   "test": "internal/modules/ordering ^TestAnAcceptedTransferIsNotScannedAgainAndAnUnmarkedOneConverges$",
+   "why": "掃描發現已放行卻不標記"
+  },
+  {
+   "id": "fully-refunded-stays-in-transfer-set",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/fulfillment/fulfillment.go",
+   "old": "if err := s.markFullyRefundedTransfers(ctx, notDue); err != nil {",
+   "new": "if err := s.markFullyRefundedTransfers(ctx, notDue[:0]); err != nil {",
+   "test": "internal/modules/ordering ^TestAWaivedRefundStopsCountingPaysTheSellerAndComesBackWhenItSucceedsLate$",
+   "why": "全額退款的完成單永遠留在掃描集合"
+  },
+  {
+   "id": "waiver-keeps-transfer-mark",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/fulfillment/waive.go",
+   "old": "return s.q(ctx).ReopenTransfer(ctx, refund.OrderNo)",
+   "new": "return s.q(ctx).ReopenTransfer(ctx, \"\")",
+   "test": "internal/modules/ordering ^TestAWaivedRefundStopsCountingPaysTheSellerAndComesBackWhenItSucceedsLate$",
+   "why": "撤銷全額退款後不撥款"
+  },
+  {
+   "id": "overdue-refund-not-reported",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/fulfillment/commands.go",
+   "old": "if err != nil || row.Total == 0 {",
+   "new": "if err != nil || row.Total >= 0 {",
+   "test": "internal/modules/ordering ^TestTheSweepsReportCommandsStillUnacceptedAfterADay$",
+   "why": "超過一天未送達沒有告警"
+  },
+  {
+   "id": "overdue-transfer-not-reported",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/fulfillment/fulfillment.go",
+   "old": "if err != nil || row.Total == 0 {",
+   "new": "if err != nil || row.Total >= 0 {",
+   "test": "internal/modules/ordering ^TestTheSweepsReportCommandsStillUnacceptedAfterADay$",
+   "why": "超過一天未撥款沒有告警"
+  },
+  {
+   "id": "assignment-review-item-never-listed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
+   "old": "WHERE s.needs_assignment",
+   "new": "WHERE false",
+   "test": "internal/modules/payment ^TestADisputeWaitingForAssignmentIsAReviewItemUntilItIsAssignedAbsorbedOrWon$",
+   "why": "待指定爭議不進待辦"
+  },
+  {
+   "id": "unreadable-debit-review-item-never-listed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
+   "old": "WHERE s.debit_blocked",
+   "new": "WHERE false",
+   "test": "internal/modules/payment ^TestAnUnreadableDebitIsAReviewItemUntilItIsReadOrAbsorbed$",
+   "why": "扣款讀不出來不進待辦"
+  },
+  {
+   "id": "absorbed-unreadable-debit-stays-listed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
+   "old": "AND d.status <> 'won' AND d.debit_unreadable_since IS NOT NULL",
+   "new": "AND d.debit_unreadable_since IS NOT NULL OR d.debit_unreadable_since IS NOT NULL",
+   "test": "internal/modules/payment ^TestAnUnreadableDebitIsAReviewItemUntilItIsReadOrAbsorbed$",
+   "why": "平台承擔後待辦不消失"
+  },
+  {
+   "id": "multi-store-review-item-names-one-store",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
+   "old": "CASE WHEN COUNT(DISTINCT p.store_id) = 1 THEN MIN(p.store_id) END)::bigint AS store_id, MIN(p.order_no)::text AS order_no\n        FROM payment.payment_orders p\n        WHERE p.payment_id = d.payment_id\n    ) o\n    WHERE s.needs_assignment",
+   "new": "MIN(p.store_id))::bigint AS store_id, MIN(p.order_no)::text AS order_no\n        FROM payment.payment_orders p\n        WHERE p.payment_id = d.payment_id\n    ) o\n    WHERE s.needs_assignment",
+   "test": "internal/modules/payment ^TestADisputeWaitingForAssignmentIsAReviewItemUntilItIsAssignedAbsorbedOrWon$",
+   "why": "多店爭議掛到單一店家"
+  },
+  {
+   "id": "dispute-review-item-permission",
+   "stack": "go",
+   "file": "backend/internal/httpapi/reviewqueue/review_queue.go",
+   "old": "rq.PaymentDisputeNeedsAssignment: adminperm.PaymentDisputesList,",
+   "new": "rq.PaymentDisputeNeedsAssignment: adminperm.PaymentRefundsList,",
+   "test": "internal/httpapi/reviewqueue ^TestKinds",
+   "why": "爭議待辦用錯讀取權"
+  },
+  {
+   "id": "closed-with-an-unreadable-debit-is-closed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
+   "old": "WHEN d.debit_unreadable_since IS NOT NULL THEN 'OPEN'",
+   "new": "WHEN d.debit_unreadable_since IS NOT NULL THEN 'CLOSED'",
+   "test": "internal/modules/payment ^TestAClosedDisputeWithAnUnreadableDebitStaysOpenUntilThePlatformAbsorbsIt$",
+   "why": "扣款讀不出來的結束爭議被當成沒扣款"
+  },
+  {
+   "id": "assignment-review-starts-at-opening",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
+   "old": "d.id::text, o.store_id, d.allocation_decided_at, d.allocation_decided_at + INTERVAL '24 hours'",
+   "new": "d.id::text, o.store_id, d.opened_at, d.opened_at + INTERVAL '24 hours'",
+   "test": "internal/modules/payment ^TestTheAssignmentReviewItemStartsWhenTheAllocationWasDecided$",
+   "why": "待指定的期限從爭議開立起算"
+  },
+  {
+   "id": "unreadable-review-starts-at-opening",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
+   "old": "d.id::text, o.store_id, d.debit_unreadable_since, d.debit_unreadable_since + INTERVAL '24 hours'",
+   "new": "d.id::text, o.store_id, d.opened_at, d.opened_at + INTERVAL '24 hours'",
+   "test": "internal/modules/payment ^TestTheUnreadableDebitReviewItemStartsAtTheFirstFailedRead$",
+   "why": "讀不出扣款的期限從爭議開立起算"
+  },
+  {
+   "id": "reread-overwrites-unreadable-since",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/disputes.sql.go",
+   "old": "COALESCE(d.debit_unreadable_since, EXCLUDED.debit_unreadable_since)",
+   "new": "EXCLUDED.debit_unreadable_since",
+   "test": "internal/modules/payment ^TestTheUnreadableDebitReviewItemStartsAtTheFirstFailedRead$",
+   "why": "每次重讀都把起算時間往後推"
+  }
+ ]
+}

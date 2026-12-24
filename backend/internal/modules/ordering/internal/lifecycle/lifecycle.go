@@ -76,6 +76,8 @@ type repo interface {
 	ListCatalogItemsByOrderIDs(ctx context.Context, orderIDs []uuid.UUID) ([]store.ListCatalogItemsByOrderIDsRow, error)
 	CancelPendingOrdersByIDs(ctx context.Context, arg store.CancelPendingOrdersByIDsParams) ([]store.CancelPendingOrdersByIDsRow, error)
 	InsertCancellation(ctx context.Context, arg store.InsertCancellationParams) error
+	ReopenCancellationRefund(ctx context.Context, orderID uuid.UUID) error
+	MarkRefundAccepted(ctx context.Context, arg store.MarkRefundAcceptedParams) error
 	PublishOrderPaid(ctx context.Context, evt model.OrderPaid) error
 	PublishOrderCancelled(ctx context.Context, evt model.OrderCancelled) error
 	PublishCheckoutPaid(ctx context.Context, checkoutID uuid.UUID, paidAt time.Time) error
@@ -98,6 +100,14 @@ func (r pgRepo) ListOrdersForPayment(ctx context.Context, orderNos []string) ([]
 
 func (r pgRepo) GetOrderForUpdateByOrderNo(ctx context.Context, orderNo string) (store.GetOrderForUpdateByOrderNoRow, error) {
 	return r.q(ctx).GetOrderForUpdateByOrderNo(ctx, orderNo)
+}
+
+func (r pgRepo) ReopenCancellationRefund(ctx context.Context, orderID uuid.UUID) error {
+	return r.q(ctx).ReopenCancellationRefund(ctx, orderID)
+}
+
+func (r pgRepo) MarkRefundAccepted(ctx context.Context, arg store.MarkRefundAcceptedParams) error {
+	return r.q(ctx).MarkRefundAccepted(ctx, arg)
 }
 
 func (r pgRepo) MarkOrderPaid(ctx context.Context, arg store.MarkOrderPaidParams) (int64, error) {
@@ -279,6 +289,9 @@ func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChang
 			case model.StatusPaid, model.StatusShipped, model.StatusCompleted:
 				continue
 			case model.StatusCancelled:
+				if err := s.repo.ReopenCancellationRefund(ctx, row.ID); err != nil {
+					return err
+				}
 				if err := s.refundLatePayment(ctx, evt.PaymentID, po); err != nil {
 					return err
 				}
@@ -394,7 +407,11 @@ func (s *Service) SubmitRefund(ctx context.Context, args SubmitRefundArgs) error
 		RequestKey: args.RequestKey,
 		Auto:       args.Auto,
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	kind, id := model.RefundCommandSource(args.RequestKey)
+	return s.repo.MarkRefundAccepted(ctx, store.MarkRefundAcceptedParams{AcceptedAt: s.d.Now().UTC(), Kind: kind, ID: id, OrderNo: args.OrderNo})
 }
 
 func (s *Service) ClosePayment(ctx context.Context, orderNo string) error {

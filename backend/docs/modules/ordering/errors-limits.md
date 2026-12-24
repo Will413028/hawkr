@@ -37,4 +37,4 @@
 ## 12. 已知限制
 
 - 付款事件裡的訂單編號對不到任何訂單時，自動退款 job 若遺失不會補送（補送掃描以訂單為起點）。處理條件：出現 `ordering.payment_order_missing` log 且對應退款沒有建立。
-- `ordering.resubmit_payment_commands` 與 `ordering.resubmit_transfers` 的候選沒有時間上限（前者含所有已取消與有退款來源的訂單），每一趟分頁走完，讀取量與一趟的時間隨歷史訂單數增加；一趟超過 10 分鐘時，下一趟等它走完後的下一個週期才開始。處理條件：一趟的時間超過 5 分鐘。
+- `ordering.resubmit_payment_commands` 與 `ordering.resubmit_transfers` 只讀尚未標記「payment 已接受」的列，沒有時間上限；payment 持續拒絕、付款停在 `PROCESSING` 或 `ANOMALY` 的命令會一直留在集合裡，每 10 分鐘重讀。處理條件：出現 `ordering.refund_command_overdue` 或 `ordering.transfer_command_overdue` log。

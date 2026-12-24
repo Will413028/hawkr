@@ -47,6 +47,9 @@ const (
 	SharedBankAccount          = model.SharedBankAccount
 	ModerationCase             = model.ModerationCase
 	ContentMatch               = model.ContentMatch
+
+	PaymentDisputeNeedsAssignment = model.PaymentDisputeNeedsAssignment
+	PaymentDisputeDebitUnreadable = model.PaymentDisputeDebitUnreadable
 )
 
 func Kinds() []Kind { return append([]Kind(nil), model.Kinds...) }

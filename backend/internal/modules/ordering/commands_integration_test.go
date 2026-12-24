@@ -168,6 +168,17 @@ func TestPaymentCommandSweepRestoresALostRefundFromEverySource(t *testing.T) {
 			if err != nil || len(refunds) != 1 || refunds[0].Amount != lost[0].Amount || refunds[0].Status != payment.RefundPending {
 				t.Fatalf("refunds = %+v err=%v", refunds, err)
 			}
+			if got := f.unacceptedRefunds(t); got != "0" {
+				t.Fatalf("an accepted command must mark its source, unaccepted = %s", got)
+			}
+			for _, table := range []string{"cancellations", "return_requests", "not_received_reports", "seller_refunds"} {
+				f.exec(t, "UPDATE ordering."+table+" SET refund_accepted_at = NULL")
+			}
+			f.dropJobs(t, lifecycle.KindSubmitRefund)
+			resubmit(t, svc)
+			if got := f.refundCommands(t); len(got) != 0 || f.unacceptedRefunds(t) != "0" {
+				t.Fatalf("a command taken before the mark must converge without a job, got %+v, unaccepted = %s", got, f.unacceptedRefunds(t))
+			}
 			for _, status := range []payment.PaymentRefundStatus{payment.RefundPending, payment.RefundNeedsAction} {
 				if status == payment.RefundNeedsAction {
 					if _, err := f.d.Pool().Exec(ctx, `UPDATE payment.refunds SET status = 'NEEDS_ACTION'`); err != nil {
@@ -359,6 +370,7 @@ func TestPaymentCommandSweepWalksEveryPageNewestFirst(t *testing.T) {
 	ctx := context.Background()
 	var orderNos []string
 	for _, o := range f.cancelledPendingOrders(t) {
+		f.startPayment(t, o)
 		if _, err := f.ordering.CancelOrder(ctx, o.Owner.BuyerID, o.No); err != nil {
 			t.Fatal(err)
 		}

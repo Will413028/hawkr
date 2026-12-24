@@ -31,6 +31,8 @@ const (
 	sweepBatchSize = 100
 
 	TransferResubmitGrace = 2 * time.Hour
+
+	commandOverdueAfter = 24 * time.Hour
 )
 
 var errStateChanged = errors.New("ordering: order state changed concurrently")
@@ -510,11 +512,37 @@ func completable(o order, now time.Time) bool {
 }
 
 func (s *Service) SubmitTransfer(ctx context.Context, orderNo string) error {
-	_, err := s.d.Payments.ReleaseOrderSettlement(ctx, orderNo)
-	return err
+	if _, err := s.d.Payments.ReleaseOrderSettlement(ctx, orderNo); err != nil {
+		return err
+	}
+	return s.markTransfersAccepted(ctx, []string{orderNo})
+}
+
+func (s *Service) markTransfersAccepted(ctx context.Context, orderNos []string) error {
+	if len(orderNos) == 0 {
+		return nil
+	}
+	return s.q(ctx).MarkTransfersAccepted(ctx, store.MarkTransfersAcceptedParams{AcceptedAt: s.d.Now().UTC(), OrderNos: orderNos})
 }
 
 func (s *Service) ResubmitUnreleasedTransfers(ctx context.Context, before uuid.UUID) (*uuid.UUID, error) {
+	next, err := s.resubmitTransfersPage(ctx, before)
+	if next != nil {
+		return next, err
+	}
+	return nil, errors.Join(err, s.reportUnacceptedTransfers(ctx))
+}
+
+func (s *Service) reportUnacceptedTransfers(ctx context.Context) error {
+	row, err := s.q(ctx).UnacceptedTransfers(ctx, s.d.Now().UTC().Add(-commandOverdueAfter))
+	if err != nil || row.Total == 0 {
+		return err
+	}
+	s.d.Logger.ErrorContext(ctx, "ordering.transfer_command_overdue", "count", row.Total, "oldest_committed_at", row.Oldest)
+	return nil
+}
+
+func (s *Service) resubmitTransfersPage(ctx context.Context, before uuid.UUID) (*uuid.UUID, error) {
 	until := s.d.Now().UTC().Add(-TransferResubmitGrace)
 	rows, err := s.q(ctx).ListTransferResubmitCandidates(ctx, store.ListTransferResubmitCandidatesParams{
 		CompletedUntil: &until, BeforeID: newestFirst(before), BatchSize: s.d.SweepBatchSize,
@@ -523,17 +551,27 @@ func (s *Service) ResubmitUnreleasedTransfers(ctx context.Context, before uuid.U
 		return nil, err
 	}
 	next := s.nextPage(len(rows), rows[len(rows)-1].ID)
-	orderNos := make([]string, len(rows))
-	for i, r := range rows {
-		orderNos[i] = r.OrderNo
-	}
-	payments, err := s.d.Payments.PaymentsByOrderNos(ctx, orderNos)
-	if err != nil {
-		return next, err
+	var notDue []uuid.UUID
+	var orderNos []string
+	for _, r := range rows {
+		if r.FullyRefunded {
+			notDue = append(notDue, r.ID)
+		} else {
+			orderNos = append(orderNos, r.OrderNo)
+		}
 	}
 	var errs []error
+	if err := s.markFullyRefundedTransfers(ctx, notDue); err != nil {
+		errs = append(errs, err)
+	}
+	payments, err := s.paymentsForTransfer(ctx, orderNos)
+	if err != nil {
+		return next, errors.Join(append(errs, err)...)
+	}
+	var accepted []string
 	for _, p := range payments {
 		if p.Order.ReleasedAt != nil {
+			accepted = append(accepted, p.Order.OrderNo)
 			continue
 		}
 		args := SubmitTransferArgs{OrderNo: p.Order.OrderNo}
@@ -542,7 +580,29 @@ func (s *Service) ResubmitUnreleasedTransfers(ctx context.Context, before uuid.U
 			errs = append(errs, fmt.Errorf("order %s: %w", p.Order.OrderNo, err))
 		}
 	}
+	if err := s.markTransfersAccepted(ctx, accepted); err != nil {
+		errs = append(errs, err)
+	}
 	return next, errors.Join(errs...)
+}
+
+func (s *Service) paymentsForTransfer(ctx context.Context, orderNos []string) ([]payment.OrderPayment, error) {
+	if len(orderNos) == 0 {
+		return nil, nil
+	}
+	return s.d.Payments.PaymentsByOrderNos(ctx, orderNos)
+}
+
+func (s *Service) markFullyRefundedTransfers(ctx context.Context, orderIDs []uuid.UUID) error {
+	if len(orderIDs) == 0 {
+		return nil
+	}
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		if _, err := s.q(ctx).LockOrdersForTransferMark(ctx, orderIDs); err != nil {
+			return err
+		}
+		return s.q(ctx).MarkFullyRefundedTransfers(ctx, store.MarkFullyRefundedTransfersParams{AcceptedAt: s.d.Now().UTC(), OrderIds: orderIDs})
+	})
 }
 
 func (s *Service) WarnHandlingDue(ctx context.Context) error {

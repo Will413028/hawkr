@@ -21,7 +21,7 @@ type ModerationPubReviewItem struct {
 type PaymentPubReviewItem struct {
 	Kind    string
 	ItemID  string
-	StoreID int64
+	StoreID *int64
 	StartAt time.Time
 	DueAt   time.Time
 	OrderNo *string

@@ -1,0 +1,13 @@
+ALTER TABLE "ordering"."cancellations" ADD COLUMN "refund_accepted_at" timestamptz NULL;
+CREATE INDEX "cancellations_refund_unaccepted" ON "ordering"."cancellations" ("order_id") WHERE (refund_accepted_at IS NULL);
+DROP INDEX "ordering"."not_received_reports_approved";
+ALTER TABLE "ordering"."not_received_reports" ADD COLUMN "refund_accepted_at" timestamptz NULL;
+CREATE INDEX "not_received_reports_refund_unaccepted" ON "ordering"."not_received_reports" ("order_id") WHERE ((status = 'APPROVED'::text) AND (refund_revoked_at IS NULL) AND (refund_amount > 0) AND (refund_accepted_at IS NULL));
+DROP INDEX "ordering"."orders_cancelled";
+ALTER TABLE "ordering"."orders" ADD COLUMN "transfer_accepted_at" timestamptz NULL;
+CREATE INDEX "orders_transfer_unaccepted" ON "ordering"."orders" ("id") WHERE ((status = 'COMPLETED'::text) AND (payable_amount > 0) AND (transfer_accepted_at IS NULL));
+DROP INDEX "ordering"."return_requests_received";
+ALTER TABLE "ordering"."return_requests" ADD COLUMN "refund_accepted_at" timestamptz NULL;
+CREATE INDEX "return_requests_refund_unaccepted" ON "ordering"."return_requests" ("order_id") WHERE ((status = 'RECEIVED'::text) AND (refund_revoked_at IS NULL) AND (refund_amount > 0) AND (refund_accepted_at IS NULL));
+ALTER TABLE "ordering"."seller_refunds" ADD COLUMN "refund_accepted_at" timestamptz NULL;
+CREATE INDEX "seller_refunds_refund_unaccepted" ON "ordering"."seller_refunds" ("order_id") WHERE ((refund_revoked_at IS NULL) AND (refund_accepted_at IS NULL));

@@ -179,8 +179,7 @@ const (
 type SellerWorkspaceChange = stream.SellerChange
 
 const (
-	SellerOrderChanged     = stream.SellerOrder
-	SellerAfterSaleChanged = stream.SellerAfterSale
+	SellerOrderChanged = stream.SellerOrder
 )
 
 const MaxStreamsPerAccount = stream.MaxPerAccount

@@ -52,6 +52,7 @@ CREATE TABLE ordering.orders (
     completion_due_at        TIMESTAMPTZ,
     completed_at             TIMESTAMPTZ,
     cancelled_at             TIMESTAMPTZ,
+    transfer_accepted_at     TIMESTAMPTZ,
     buyer_deleted_at         TIMESTAMPTZ,
     personal_data_cleared_at TIMESTAMPTZ,
     CONSTRAINT orders_order_no_key UNIQUE (order_no),
@@ -89,7 +90,7 @@ CREATE INDEX orders_status_payment_due ON ordering.orders (payment_due_at) WHERE
 CREATE INDEX orders_status_handling_due ON ordering.orders (handling_due_at) WHERE status = 'PAID' AND handling_due_at IS NOT NULL;
 CREATE INDEX orders_status_completed_at ON ordering.orders (completed_at) WHERE status = 'COMPLETED' AND completed_at IS NOT NULL;
 CREATE INDEX orders_status_completion_due ON ordering.orders (completion_due_at) WHERE status = 'SHIPPED' AND completion_due_at IS NOT NULL;
-CREATE INDEX orders_cancelled ON ordering.orders (id) WHERE status = 'CANCELLED';
+CREATE INDEX orders_transfer_unaccepted ON ordering.orders (id) WHERE status = 'COMPLETED' AND payable_amount > 0 AND transfer_accepted_at IS NULL;
 CREATE INDEX orders_purge_candidates ON ordering.orders (id) WHERE status IN ('COMPLETED', 'CANCELLED') AND personal_data_cleared_at IS NULL;
 
 CREATE TABLE ordering.order_shipping_profiles (
@@ -154,12 +155,14 @@ CREATE TABLE ordering.cancellations (
     reason_code TEXT,
     remark      TEXT,
     created_at  TIMESTAMPTZ NOT NULL,
+    refund_accepted_at TIMESTAMPTZ,
     CONSTRAINT cancellations_order_key UNIQUE (order_id),
     CONSTRAINT cancellations_role_check CHECK (role IN ('BUYER', 'SELLER', 'SYSTEM')),
     CONSTRAINT cancellations_seller_reason_check CHECK (role <> 'SELLER' OR reason_code IS NOT NULL),
     CONSTRAINT cancellations_reason_code_check CHECK (reason_code IS NULL OR char_length(reason_code) BETWEEN 1 AND 64),
     CONSTRAINT cancellations_remark_check CHECK (remark IS NULL OR char_length(remark) <= 500)
 );
+CREATE INDEX cancellations_refund_unaccepted ON ordering.cancellations (order_id) WHERE refund_accepted_at IS NULL;
 
 CREATE TABLE ordering.return_requests (
     id                  UUID        PRIMARY KEY,
@@ -194,6 +197,7 @@ CREATE TABLE ordering.return_requests (
     confirm_extended_at     TIMESTAMPTZ,
     received_by             TEXT,
     refund_revoked_at       TIMESTAMPTZ,
+    refund_accepted_at  TIMESTAMPTZ,
     CONSTRAINT return_requests_request_key UNIQUE (order_id, request_id),
     CONSTRAINT return_requests_shipping_payer_check CHECK (return_shipping_payer IS NULL OR return_shipping_payer IN ('BUYER', 'SELLER')),
     CONSTRAINT return_requests_received_by_check CHECK (received_by IS NULL OR (status = 'RECEIVED' AND received_by IN ('SELLER', 'DEADLINE'))),
@@ -215,7 +219,7 @@ CREATE INDEX return_requests_order ON ordering.return_requests (order_id, reques
 CREATE INDEX return_requests_respond_due ON ordering.return_requests (respond_due_at) WHERE status = 'REQUESTED';
 CREATE INDEX return_requests_ship_back_due ON ordering.return_requests (ship_back_due_at) WHERE status = 'APPROVED';
 CREATE INDEX return_requests_confirm_due ON ordering.return_requests (confirm_due_at) WHERE status = 'SHIPPED_BACK';
-CREATE INDEX return_requests_received ON ordering.return_requests (order_id) WHERE status = 'RECEIVED';
+CREATE INDEX return_requests_refund_unaccepted ON ordering.return_requests (order_id) WHERE status = 'RECEIVED' AND refund_revoked_at IS NULL AND refund_amount > 0 AND refund_accepted_at IS NULL;
 
 CREATE TABLE ordering.not_received_reports (
     id             UUID        PRIMARY KEY,
@@ -231,6 +235,7 @@ CREATE TABLE ordering.not_received_reports (
     request_id     UUID        NOT NULL,
     refund_amount  BIGINT,
     refund_revoked_at TIMESTAMPTZ,
+    refund_accepted_at  TIMESTAMPTZ,
     CONSTRAINT not_received_reports_request_key UNIQUE (order_id, request_id),
     CONSTRAINT not_received_reports_refund_amount_check CHECK (refund_amount IS NULL OR refund_amount >= 0),
     CONSTRAINT not_received_reports_approved_amount_check CHECK (status <> 'APPROVED' OR refund_amount IS NOT NULL),
@@ -243,7 +248,7 @@ CREATE TABLE ordering.not_received_reports (
 CREATE UNIQUE INDEX not_received_reports_open_order ON ordering.not_received_reports (order_id) WHERE status IN ('REPORTED');
 CREATE INDEX not_received_reports_order ON ordering.not_received_reports (order_id, reported_at DESC, id DESC);
 CREATE INDEX not_received_reports_respond_due ON ordering.not_received_reports (respond_due_at) WHERE status = 'REPORTED';
-CREATE INDEX not_received_reports_approved ON ordering.not_received_reports (order_id) WHERE status = 'APPROVED';
+CREATE INDEX not_received_reports_refund_unaccepted ON ordering.not_received_reports (order_id) WHERE status = 'APPROVED' AND refund_revoked_at IS NULL AND refund_amount > 0 AND refund_accepted_at IS NULL;
 
 CREATE TABLE ordering.seller_refunds (
     id         UUID        PRIMARY KEY,
@@ -252,10 +257,12 @@ CREATE TABLE ordering.seller_refunds (
     reason     TEXT        NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     refund_revoked_at TIMESTAMPTZ,
+    refund_accepted_at  TIMESTAMPTZ,
     CONSTRAINT seller_refunds_amount_check CHECK (amount > 0),
     CONSTRAINT seller_refunds_reason_check CHECK (char_length(reason) BETWEEN 1 AND 500)
 );
 CREATE INDEX seller_refunds_order ON ordering.seller_refunds (order_id, created_at, id);
+CREATE INDEX seller_refunds_refund_unaccepted ON ordering.seller_refunds (order_id) WHERE refund_revoked_at IS NULL AND refund_accepted_at IS NULL;
 
 CREATE TABLE ordering.after_sale_evidence (
     id                     UUID PRIMARY KEY,
