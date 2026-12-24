@@ -79,7 +79,7 @@ export function afterSaleSteps(entry: AfterSale): AfterSaleStep[] {
 	if (detail.case !== "returnRequest") return [];
 	const { status, approved } = {
 		status: detail.value.status,
-		approved: detail.value.returnAddress !== undefined,
+		approved: detail.value.shipBackDueAt !== undefined,
 	};
 	switch (status) {
 		case ReturnRequestStatus.REQUESTED:

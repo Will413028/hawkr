@@ -8,6 +8,10 @@ import {
 	type Transport,
 } from "@connectrpc/connect";
 import {
+	ErrorInfoSchema,
+	LocalizedMessageSchema,
+} from "@hawkr/api/gen/google/rpc/error_details_pb";
+import {
 	AdminOrderListItemSchema,
 	AdminOrderSchema,
 	GetOrderResponseSchema,
@@ -15,6 +19,7 @@ import {
 	RecipientRevealReason,
 } from "@hawkr/api/gen/hawkr/admin/ordering/v1alpha1/ordering_pb";
 import { SellerAdminService } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
+import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
 import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import {
 	AfterSaleEvidenceRole,
@@ -814,4 +819,145 @@ test("商家頁歷史訂單：以店家 ID 查詢並連到訂單詳情", async (
 		doc().querySelector('a[href="/admin/transactions?store_id=s-1"]'),
 		"還有更多訂單時要連到這家店的完整列表",
 	);
+});
+
+const RECIPIENT_REMOVED = "收件資料已超過保存期限，已清除。";
+const AFTER_SALE_REMOVED = "售後內容已超過保存期限，已清除。";
+
+const clearedOrder = () =>
+	order({
+		status: OrderStatus.COMPLETED,
+		recipient: { address: { regionCode: "TW", locality: "63000030" } },
+		personalDataClearedAt: ts(AT),
+	});
+
+const clearedResponse = () =>
+	response({
+		order: clearedOrder(),
+		returnRequests: [
+			{
+				id: "rr-1",
+				status: ReturnRequestStatus.REJECTED,
+				personalDataClearedAt: ts(AT),
+			},
+		],
+		notReceivedReports: [{ id: "nr-1", personalDataClearedAt: ts(AT) }],
+	});
+
+const clearedError = () =>
+	new ConnectError("raw", Code.FailedPrecondition, undefined, [
+		{
+			desc: ErrorInfoSchema,
+			value: {
+				domain: "hawkr",
+				reason: ErrorReason[ErrorReason.ORDER_PERSONAL_DATA_CLEARED],
+			},
+		},
+		{
+			desc: LocalizedMessageSchema,
+			value: { locale: "zh-TW", message: "伺服器：資料已清除" },
+		},
+	]);
+
+test("詳情：已清除的訂單保留地區與說明，沒有收件欄位、售後欄位與揭露按鈕", async () => {
+	await openDetail({ getOrder: clearedResponse });
+	const text = bodyText();
+	assert.ok(text.includes(RECIPIENT_REMOVED));
+	assert.ok(text.includes("臺北市大安區"));
+	assert.equal(text.split(AFTER_SALE_REMOVED).length, 2);
+	for (const label of [
+		"收件人",
+		"電話",
+		"買家備註",
+		"說明",
+		"退貨單",
+		"證據照片",
+	]) {
+		assert.ok(
+			![...doc().querySelectorAll("*")].some(
+				(el) => el.childElementCount === 0 && el.textContent === label,
+			),
+			label,
+		);
+	}
+	assert.ok(!buttonByText("查看完整資料"));
+	assert.ok(!buttonByText("查看完整寄回資料與照片"));
+});
+
+test("詳情：未清除的訂單沒有清除說明", async () => {
+	await openDetail({ getOrder: () => response() });
+	assert.ok(!bodyText().includes(RECIPIENT_REMOVED));
+	assert.ok(!bodyText().includes(AFTER_SALE_REMOVED));
+	assert.ok(buttonByText("查看完整資料"));
+});
+
+test("揭露收件資料時才發現已清除：顯示伺服器句子並重新載入", async () => {
+	let reads = 0;
+	await openDetail({
+		getOrder: () => {
+			reads += 1;
+			return reads === 1 ? response() : clearedResponse();
+		},
+		reveal: () => {
+			throw clearedError();
+		},
+	});
+	await click("查看完整資料");
+	await chooseReason(RecipientRevealReason.DELIVERY_DISPUTE);
+	await submitDialog();
+	await until(() => bodyText().includes(RECIPIENT_REMOVED), "重新載入");
+	assert.ok(bodyText().includes("伺服器：資料已清除"));
+	assert.ok(!buttonByText("查看完整資料"));
+});
+
+test("揭露退貨資料時才發現已清除：顯示伺服器句子並重新載入", async () => {
+	let reads = 0;
+	await openDetail({
+		getOrder: () => {
+			reads += 1;
+			return reads === 1
+				? response({
+						returnRequests: [
+							{
+								id: "rr-1",
+								status: ReturnRequestStatus.APPROVED,
+								buyerEvidenceCount: 1,
+							},
+						],
+					})
+				: clearedResponse();
+		},
+		revealReturn: () => {
+			throw clearedError();
+		},
+	});
+	await click("查看完整寄回資料與照片");
+	await React.act(async () =>
+		setValue(
+			byId("return-reveal-reason"),
+			String(RecipientRevealReason.LEGAL_REQUEST),
+		),
+	);
+	await submitDialog();
+	await until(() => bodyText().includes(AFTER_SALE_REMOVED), "重新載入");
+	assert.ok(bodyText().includes("伺服器：資料已清除"));
+	assert.ok(!buttonByText("查看完整寄回資料與照片"));
+});
+
+test("詳情：清除與否只看清除時間，有照片數也不提供揭露", async () => {
+	await openDetail({
+		getOrder: () =>
+			response({
+				order: clearedOrder(),
+				returnRequests: [
+					{
+						id: "rr-1",
+						status: ReturnRequestStatus.REJECTED,
+						buyerEvidenceCount: 1,
+						personalDataClearedAt: ts(AT),
+					},
+				],
+			}),
+	});
+	assert.ok(!buttonByText("查看完整寄回資料與照片"));
 });

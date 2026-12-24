@@ -272,6 +272,7 @@ export type UiTextKey =
 	| "ordering.AfterSale.not_allowed"
 	| "ordering.AfterSale.open_badge"
 	| "ordering.AfterSale.open_banner"
+	| "ordering.AfterSale.personal_data_removed_notice"
 	| "ordering.AfterSale.rejected_notice"
 	| "ordering.AfterSale.reply_deadline_notice"
 	| "ordering.AfterSale.seller_deadline_passed"
@@ -330,6 +331,7 @@ export type UiTextKey =
 	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER"
 	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SELLER"
 	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SYSTEM"
+	| "ordering.OrderRecipient.removed_notice"
 	| "ordering.OrderRefund.not_completed_notice"
 	| "ordering.OrderRefund.partially_refunded"
 	| "ordering.OrderRefund.refunded_amount"
@@ -1392,6 +1394,10 @@ export function orderingAfterSaleOpenBanner(): UiMessage {
 	return { key: "ordering.AfterSale.open_banner" };
 }
 
+export function orderingAfterSalePersonalDataRemovedNotice(): UiMessage {
+	return { key: "ordering.AfterSale.personal_data_removed_notice" };
+}
+
 export function orderingAfterSaleRejectedNotice(a: { reason: string }): UiMessage {
 	return { key: "ordering.AfterSale.rejected_notice", values: { reason: a.reason } };
 }
@@ -1589,6 +1595,10 @@ export function orderingOrderCancellationRole(v: OrderCancellationRole): UiMessa
 	const key = ORDERING_ORDER_CANCELLATION_ROLE[v];
 	if (key === undefined) return undefined;
 	return { key };
+}
+
+export function orderingOrderRecipientRemovedNotice(): UiMessage {
+	return { key: "ordering.OrderRecipient.removed_notice" };
 }
 
 export function orderingOrderRefundNotCompletedNotice(): UiMessage {

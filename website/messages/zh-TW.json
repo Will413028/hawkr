@@ -1432,6 +1432,7 @@
 		"retry": "重試",
 		"noMatch": "找不到符合的訂單",
 		"deletedBuyer": "已刪除帳號",
+		"removed": "已清除",
 		"detail": {
 			"title": "訂單 #{orderNo}",
 			"back": "返回",

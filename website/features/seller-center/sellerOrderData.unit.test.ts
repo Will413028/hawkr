@@ -217,6 +217,25 @@ describe("dashboard pending orders", () => {
 	});
 });
 
+describe("dashboard pending order whose personal data was cleared", () => {
+	it("shows the removed label in place of the recipient", async () => {
+		serve(() =>
+			connectOk({
+				orders: [
+					{
+						...item("O1"),
+						recipient: { address: { regionCode: "TW" } },
+						personalDataClearedAt: "2026-12-22T04:00:00Z",
+					},
+				],
+			}),
+		);
+		mount(React.createElement(DashboardPage));
+		expect((await screen.findAllByText("已清除")).length).toBeGreaterThan(0);
+		expect(screen.queryByText(/王小明|0912000000/)).toBeNull();
+	});
+});
+
 describe("wallet transactions", () => {
 	const page = () => mount(React.createElement(WalletClient));
 

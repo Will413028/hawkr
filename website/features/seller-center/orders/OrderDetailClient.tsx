@@ -105,9 +105,12 @@ export default function OrderDetailClient({
 		);
 	}
 
-	const recipient = reveal.contact?.recipient ?? order.recipient;
-	const buyerNote = reveal.contact?.buyerNote ?? order.buyerNote;
-	const contactable = canViewRecipient || Boolean(reveal.contact?.recipient);
+	const recipientRemoved = order.personalDataClearedAt !== undefined;
+	const contact = recipientRemoved ? null : reveal.contact;
+	const recipient = contact?.recipient ?? order.recipient;
+	const buyerNote = contact?.buyerNote ?? order.buyerNote;
+	const contactable =
+		!recipientRemoved && (canViewRecipient || Boolean(contact?.recipient));
 	const badge = orderAfterSaleBadge(ut, {
 		role: "seller",
 		entry: openAfterSale(order.afterSales),
@@ -191,11 +194,12 @@ export default function OrderDetailClient({
 						/>
 						<OrderShippingInfo
 							recipient={recipient}
+							recipientRemoved={recipientRemoved}
 							shippingOptionName={order.shippingOptionName}
 							shipments={order.shipments}
 							copyableContact={contactable}
 							contactAction={
-								canViewRecipient || reveal.contact ? null : (
+								recipientRemoved || canViewRecipient || contact ? null : (
 									<div className="mt-3 flex flex-col items-start gap-2">
 										<Button
 											size="sm"

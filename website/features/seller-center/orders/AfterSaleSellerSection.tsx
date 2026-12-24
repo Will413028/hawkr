@@ -11,6 +11,7 @@ import {
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import { formatMoney, minorToMoney } from "@hawkr/api/proto/money";
 import {
+	orderingAfterSalePersonalDataRemovedNotice,
 	orderingAfterSaleSellerDeadlinePassed,
 	orderingAfterSaleSellerSuspended,
 	orderingNotReceivedReportApproveAction,
@@ -72,6 +73,9 @@ export default function AfterSaleSellerSection({
 	onMutated?: () => void;
 }) {
 	if (order.afterSales.length === 0) return null;
+	const noticeId = order.afterSales.find(
+		(entry) => entry.personalDataClearedAt !== undefined,
+	)?.id;
 	return (
 		<>
 			{order.afterSales.map((entry) => (
@@ -79,6 +83,7 @@ export default function AfterSaleSellerSection({
 					key={entry.id}
 					order={order}
 					entry={entry}
+					showRemovedNotice={entry.id === noticeId}
 					onMutated={onMutated}
 				/>
 			))}
@@ -97,10 +102,12 @@ type OpenDialog =
 function AfterSaleCard({
 	order,
 	entry,
+	showRemovedNotice,
 	onMutated,
 }: {
 	order: SellerOrder;
 	entry: AfterSale;
+	showRemovedNotice: boolean;
 	onMutated?: () => void;
 }) {
 	const t = useTranslations("afterSales");
@@ -276,6 +283,11 @@ function AfterSaleCard({
 							<p className="m-0 break-words">{detail.value.rejectReason}</p>
 						) : null}
 					</>
+				) : null}
+				{showRemovedNotice ? (
+					<p className="m-0 text-hk-muted">
+						{ut(orderingAfterSalePersonalDataRemovedNotice())}
+					</p>
 				) : null}
 				{respondExpired ? (
 					<p className="m-0" role="status">

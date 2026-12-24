@@ -721,3 +721,38 @@ describe("buyer cancellation", () => {
 		expect(await screen.findByText("退款未完成")).toBeTruthy();
 	});
 });
+
+describe("order detail after the personal data was cleared", () => {
+	it("keeps the district and tracking number and says the rest was removed", async () => {
+		serve({
+			GetOrder: () =>
+				connectOk({
+					order: detail("ORDER_STATUS_COMPLETED", {
+						recipient: {
+							address: { regionCode: "TW", locality: "63000030" },
+						},
+						shipments: [{ carrier: "CARRIER_BLACK_CAT", trackingNo: "TRK-9" }],
+						personalDataClearedAt: AT,
+					}),
+				}),
+		});
+		mountDetail();
+		expect(
+			await screen.findByText("收件資料已超過保存期限，已清除。"),
+		).toBeTruthy();
+		expect(screen.getByText("臺北市大安區")).toBeTruthy();
+		expect(screen.getByText("TRK-9")).toBeTruthy();
+		expect(screen.queryByText("收件人")).toBeNull();
+		expect(screen.queryByText("電話")).toBeNull();
+	});
+
+	it("keeps the recipient on an order that was not cleared", async () => {
+		serve({
+			GetOrder: () => connectOk({ order: detail("ORDER_STATUS_COMPLETED") }),
+		});
+		mountDetail();
+		expect(await screen.findByText("王小明")).toBeTruthy();
+		expect(screen.getByText("電話")).toBeTruthy();
+		expect(screen.queryByText("收件資料已超過保存期限，已清除。")).toBeNull();
+	});
+});

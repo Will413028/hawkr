@@ -2619,6 +2619,15 @@ public func orderingAfterSaleOpenBanner(_ locale: UiLocale) -> String {
   }
 }
 
+public func orderingAfterSalePersonalDataRemovedNotice(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "售後內容已超過保存期限，已清除。"
+  case .en:
+    return "The after-sale details were removed after the retention period."
+  }
+}
+
 public func orderingAfterSaleRejectedNotice(_ locale: UiLocale, reason: String) -> String {
   switch locale {
   case .zhTw:
@@ -2878,6 +2887,15 @@ public func orderingOrderCancellationStatusChangedNotice(_ locale: UiLocale) -> 
     return "這筆訂單的狀態已經改變，已為你重新整理。"
   case .en:
     return "This order has changed. We've refreshed it."
+  }
+}
+
+public func orderingOrderRecipientRemovedNotice(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "收件資料已超過保存期限，已清除。"
+  case .en:
+    return "The recipient details were removed after the retention period."
   }
 }
 

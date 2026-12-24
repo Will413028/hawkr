@@ -29,10 +29,12 @@ export default function RevealRecipientDialog({
 	orderNo,
 	onClose,
 	onRevealed,
+	onError,
 }: {
 	orderNo: string;
 	onClose: () => void;
 	onRevealed: (revealed: RevealRecipientContactResponse) => void;
+	onError: (error: unknown) => void;
 }) {
 	const transport = useTransport();
 	return (
@@ -42,12 +44,17 @@ export default function RevealRecipientDialog({
 			reasons={recipientRevealReasons()}
 			onClose={onClose}
 			onReveal={async (reason, caseReference) => {
-				onRevealed(
-					await createClient(
-						OrderingAdminService,
-						transport,
-					).revealRecipientContact({ orderNo, reason, caseReference }),
-				);
+				try {
+					onRevealed(
+						await createClient(
+							OrderingAdminService,
+							transport,
+						).revealRecipientContact({ orderNo, reason, caseReference }),
+					);
+				} catch (error) {
+					onError(error);
+					throw error;
+				}
 			}}
 		/>
 	);

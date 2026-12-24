@@ -4,6 +4,7 @@ import { Code } from "@connectrpc/connect";
 import {
 	BadRequestSchema,
 	ErrorInfoSchema,
+	LocalizedMessageSchema,
 } from "@hawkr/api/gen/google/rpc/error_details_pb";
 import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
 import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_pb";
@@ -629,4 +630,70 @@ describe("delegated order detail", () => {
 		await submit();
 		expect(sent().at(-1)?.body.requestId).not.toBe([...ids][0]);
 	});
+});
+
+describe("delegated reveal on an order whose personal data was cleared", () => {
+	const REMOVED = "收件資料已超過保存期限，已清除。";
+	const SERVER_TEXT = "伺服器：收件資料已清除";
+	const cleared = () =>
+		connectError(Code.FailedPrecondition, "raw", [
+			{
+				desc: ErrorInfoSchema,
+				value: {
+					domain: "hawkr",
+					reason: ErrorReason[ErrorReason.ORDER_PERSONAL_DATA_CLEARED],
+				},
+			},
+			{
+				desc: LocalizedMessageSchema,
+				value: { locale: "zh-TW", message: SERVER_TEXT },
+			},
+		]);
+	const clearedOrder = () =>
+		connectOk({
+			order: order("O7K1", {
+				status: "ORDER_STATUS_COMPLETED",
+				recipient: { address: { regionCode: "TW", locality: "63000030" } },
+				personalDataClearedAt: AT,
+			}),
+		});
+
+	it("has no reveal button once the order is cleared", async () => {
+		serve({ GetSellerOrder: clearedOrder });
+		mount(
+			React.createElement(OrderDetailClient, { orderNo: "O7K1", bare: true }),
+		);
+		expect(await screen.findByText(REMOVED)).toBeTruthy();
+		expect(revealButton()).toBeNull();
+	});
+
+	it.each([
+		{ reload: "succeeds", ok: true },
+		{ reload: "fails", ok: false },
+	])(
+		"reloads after the server says it was cleared and the reload $reload",
+		async (c) => {
+			let reads = 0;
+			serve({
+				GetSellerOrder: () => {
+					reads += 1;
+					if (reads === 1) return connectOk({ order: order("O7K1") });
+					return c.ok ? clearedOrder() : connectError(Code.Internal);
+				},
+				RevealRecipientContact: cleared,
+			});
+			mount(
+				React.createElement(OrderDetailClient, { orderNo: "O7K1", bare: true }),
+			);
+			await waitFor(() => expect(revealButton()).toBeTruthy());
+			fireEvent.click(revealButton() as HTMLElement);
+			await waitFor(() => expect(reads).toBe(2));
+			if (c.ok) {
+				expect(await screen.findByText(REMOVED)).toBeTruthy();
+				expect(revealButton()).toBeNull();
+			} else {
+				expect(await screen.findByText(SERVER_TEXT)).toBeTruthy();
+			}
+		},
+	);
 });

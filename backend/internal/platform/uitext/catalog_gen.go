@@ -1165,6 +1165,13 @@ func (t Text) OrderingAfterSaleOpenBanner() string {
 	return "售後處理中，訂單暫不自動完成。"
 }
 
+func (t Text) OrderingAfterSalePersonalDataRemovedNotice() string {
+	if t.Locale() == EN {
+		return "The after-sale details were removed after the retention period."
+	}
+	return "售後內容已超過保存期限，已清除。"
+}
+
 func (t Text) OrderingAfterSaleRejectedNotice(reason string) string {
 	if t.Locale() == EN {
 		return "The seller declined: " + reason + ". You can request again before the order completes."
@@ -1562,6 +1569,13 @@ func (t Text) OrderingOrderCancellationRole(v string) (string, bool) {
 		return "系統", true
 	}
 	return "", false
+}
+
+func (t Text) OrderingOrderRecipientRemovedNotice() string {
+	if t.Locale() == EN {
+		return "The recipient details were removed after the retention period."
+	}
+	return "收件資料已超過保存期限，已清除。"
 }
 
 func (t Text) OrderingOrderRefundNotCompletedNotice() string {

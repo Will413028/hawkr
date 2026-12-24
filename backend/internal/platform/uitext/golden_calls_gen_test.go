@@ -165,6 +165,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.OrderingAfterSaleOpenBadge(), true
 	case "ordering.AfterSale.open_banner":
 		return t.OrderingAfterSaleOpenBanner(), true
+	case "ordering.AfterSale.personal_data_removed_notice":
+		return t.OrderingAfterSalePersonalDataRemovedNotice(), true
 	case "ordering.AfterSale.rejected_notice":
 		return t.OrderingAfterSaleRejectedNotice(goldenString(c, "reason")), true
 	case "ordering.AfterSale.reply_deadline_notice":
@@ -235,6 +237,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.OrderingOrderCancellationReason(goldenEnum(c.Value, "ORDER_CANCELLATION_REASON_"))
 	case "ordering.OrderCancellationRole":
 		return t.OrderingOrderCancellationRole(goldenEnum(c.Value, "ORDER_CANCELLATION_ROLE_"))
+	case "ordering.OrderRecipient.removed_notice":
+		return t.OrderingOrderRecipientRemovedNotice(), true
 	case "ordering.OrderRefund.not_completed_notice":
 		return t.OrderingOrderRefundNotCompletedNotice(), true
 	case "ordering.OrderRefund.partially_refunded":

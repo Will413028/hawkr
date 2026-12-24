@@ -1432,6 +1432,7 @@
 		"retry": "Retry",
 		"noMatch": "No matching orders",
 		"deletedBuyer": "Deleted account",
+		"removed": "Removed",
 		"detail": {
 			"title": "Order #{orderNo}",
 			"back": "Back",

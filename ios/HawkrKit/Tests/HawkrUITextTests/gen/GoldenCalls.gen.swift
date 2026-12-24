@@ -626,6 +626,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return orderingAfterSaleOpenBadge(locale)
   case "ordering.AfterSale.open_banner":
     return orderingAfterSaleOpenBanner(locale)
+  case "ordering.AfterSale.personal_data_removed_notice":
+    return orderingAfterSalePersonalDataRemovedNotice(locale)
   case "ordering.AfterSale.rejected_notice":
     return orderingAfterSaleRejectedNotice(locale, reason: try golden.string("reason"))
   case "ordering.AfterSale.reply_deadline_notice":
@@ -696,6 +698,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Ordering_V1alpha1_OrderCancellationReason(rawValue: try number("hawkr.ordering.v1alpha1.OrderCancellationReason", golden.value ?? ""))!.uiText(locale)
   case "ordering.OrderCancellationRole":
     return Hawkr_Ordering_V1alpha1_OrderCancellationRole(rawValue: try number("hawkr.ordering.v1alpha1.OrderCancellationRole", golden.value ?? ""))!.uiText(locale)
+  case "ordering.OrderRecipient.removed_notice":
+    return orderingOrderRecipientRemovedNotice(locale)
   case "ordering.OrderRefund.not_completed_notice":
     return orderingOrderRefundNotCompletedNotice(locale)
   case "ordering.OrderRefund.partially_refunded":

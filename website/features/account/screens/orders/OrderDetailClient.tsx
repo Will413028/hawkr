@@ -222,6 +222,7 @@ export default function OrderDetailClient({ orderNo }: { orderNo: string }) {
 						<div className="lg:col-start-2 lg:row-start-1">
 							<OrderShippingInfo
 								recipient={order.recipient}
+								recipientRemoved={order.personalDataClearedAt !== undefined}
 								shippingOptionName={order.shippingOptionName}
 								shipments={order.shipments}
 							/>

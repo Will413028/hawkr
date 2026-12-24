@@ -333,6 +333,9 @@
     "ordering.AfterSale.open_banner": {
       "message": "A request is open, so the order won't complete yet."
     },
+    "ordering.AfterSale.personal_data_removed_notice": {
+      "message": "The after-sale details were removed after the retention period."
+    },
     "ordering.AfterSale.rejected_notice": {
       "message": "The seller declined: {reason}. You can request again before the order completes."
     },
@@ -506,6 +509,9 @@
     },
     "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SYSTEM": {
       "message": "System"
+    },
+    "ordering.OrderRecipient.removed_notice": {
+      "message": "The recipient details were removed after the retention period."
     },
     "ordering.OrderRefund.not_completed_notice": {
       "message": "Refund not completed. Please contact support."

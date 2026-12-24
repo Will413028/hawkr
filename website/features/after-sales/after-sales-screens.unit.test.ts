@@ -210,3 +210,96 @@ describe("help page", () => {
 		expect(screen.queryByText(/申請退換貨/)).toBeNull();
 	});
 });
+
+const AFTER_SALE_REMOVED = "售後內容已超過保存期限，已清除。";
+const clearedAt = { seconds: BigInt(1) };
+const clearedReturn = (id: string) =>
+	create(AfterSaleSchema, {
+		id,
+		orderNo: "O1",
+		personalDataClearedAt: clearedAt,
+		detail: {
+			case: "returnRequest",
+			value: { status: ReturnRequestStatus.REJECTED, rejectReason: "逾期" },
+		},
+	});
+
+describe("after-sales whose personal data was cleared", () => {
+	it("tells the buyer instead of showing an empty description and photo grid", () => {
+		env.entry = clearedReturn("1");
+		mount(React.createElement(AfterSaleDetailClient, { afterSaleId: "1" }));
+		expect(screen.getByText(AFTER_SALE_REMOVED)).toBeTruthy();
+		expect(screen.queryByText(zhTW.afterSales.noPhotos)).toBeNull();
+	});
+
+	it("tells the buyer for a not-received report too", () => {
+		env.entry = create(AfterSaleSchema, {
+			id: "1",
+			orderNo: "O1",
+			personalDataClearedAt: clearedAt,
+			detail: { case: "notReceivedReport", value: {} },
+		});
+		mount(React.createElement(AfterSaleDetailClient, { afterSaleId: "1" }));
+		expect(screen.getByText(AFTER_SALE_REMOVED)).toBeTruthy();
+	});
+
+	it("says nothing about removal for an after-sale that was not cleared", () => {
+		env.entry = received(OrderRefundState.REFUNDED);
+		mount(React.createElement(AfterSaleDetailClient, { afterSaleId: "1" }));
+		expect(screen.queryByText(AFTER_SALE_REMOVED)).toBeNull();
+		expect(screen.getByText(zhTW.afterSales.noPhotos)).toBeTruthy();
+	});
+
+	it("tells the seller once however many after-sales the order has", () => {
+		mount(
+			React.createElement(AfterSaleSellerSection, {
+				order: create(SellerOrderSchema, {
+					orderNo: "O1",
+					personalDataClearedAt: clearedAt,
+					afterSales: [clearedReturn("1"), clearedReturn("2")],
+				}),
+			}),
+		);
+		expect(screen.getAllByText(AFTER_SALE_REMOVED)).toHaveLength(1);
+	});
+
+	it.each([
+		{
+			name: "lapsed after approval",
+			status: ReturnRequestStatus.LAPSED,
+			shipBackDueAt: clearedAt,
+			states: ["done", "done", "failed", "upcoming"],
+		},
+		{
+			name: "rejected without approval",
+			status: ReturnRequestStatus.REJECTED,
+			shipBackDueAt: undefined,
+			states: ["done", "failed", "upcoming", "upcoming"],
+		},
+		{
+			name: "withdrawn without approval",
+			status: ReturnRequestStatus.WITHDRAWN,
+			shipBackDueAt: undefined,
+			states: ["done", "failed", "upcoming", "upcoming"],
+		},
+	])("draws the same progress before and after clearing: $name", (c) => {
+		const value = { status: c.status, shipBackDueAt: c.shipBackDueAt };
+		const approved = c.shipBackDueAt !== undefined;
+		const before = create(AfterSaleSchema, {
+			detail: {
+				case: "returnRequest",
+				value: {
+					...value,
+					returnAddress: approved ? { receiverName: "店" } : undefined,
+				},
+			},
+		});
+		const after = create(AfterSaleSchema, {
+			personalDataClearedAt: clearedAt,
+			detail: { case: "returnRequest", value },
+		});
+		for (const entry of [before, after]) {
+			expect(afterSaleSteps(entry).map((step) => step.state)).toEqual(c.states);
+		}
+	});
+});

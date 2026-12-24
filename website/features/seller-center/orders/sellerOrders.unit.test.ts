@@ -426,6 +426,7 @@ describe("seller order detail", () => {
 					name: "王小明",
 					phone: "0912000000",
 				}),
+				recipientRemoved: false,
 				shippingOptionName: "",
 				shipments: [],
 			}),
@@ -985,5 +986,59 @@ describe("seller-initiated refund", () => {
 		mountDetail();
 		await screen.findByText(/0912000000/);
 		expect(screen.queryByRole("button", { name: "退款給買家" })).toBeNull();
+	});
+});
+
+const RECIPIENT_REMOVED = "收件資料已超過保存期限，已清除。";
+const removedRecipient = {
+	address: {
+		regionCode: "TW",
+		administrativeArea: "63000",
+		locality: "63000030",
+	},
+};
+
+describe("seller views of an order whose personal data was cleared", () => {
+	it("exports the removed label for the name and phone of cleared orders only", async () => {
+		serve({
+			ListSellerOrders: () =>
+				connectOk({
+					orders: [
+						row("O1", "ORDER_STATUS_COMPLETED", {
+							recipient: removedRecipient,
+							personalDataClearedAt: AT,
+						}),
+						row("O2", "ORDER_STATUS_COMPLETED"),
+					],
+				}),
+			GetSellerOrderStatusCounts: counts,
+		});
+		mountList();
+		await screen.findAllByText("O1");
+		fireEvent.click(screen.getByRole("button", { name: /匯出/ }));
+		await waitFor(() => expect(downloadCsv).toHaveBeenCalled());
+		const [, rows] = vi.mocked(downloadCsv).mock.lastCall ?? ["", []];
+		expect(rows[1].slice(2, 4)).toEqual(["已清除", "已清除"]);
+		expect(rows[2].slice(2, 4)).toEqual(["王小明", "0912000000"]);
+	});
+
+	it("keeps the district, says why, and offers no contact actions or note", async () => {
+		serve({
+			GetSellerOrder: () =>
+				connectOk({
+					order: order("ORDER_STATUS_COMPLETED", {
+						recipient: removedRecipient,
+						personalDataClearedAt: AT,
+					}),
+				}),
+			GetMyOrderEarnings: earnings,
+		});
+		mountDetail();
+		expect(await screen.findByText(RECIPIENT_REMOVED)).toBeTruthy();
+		expect(screen.getByText("臺北市大安區")).toBeTruthy();
+		expect(screen.queryByText("收件人")).toBeNull();
+		expect(screen.queryByText("電話")).toBeNull();
+		expect(screen.queryByRole("link", { name: /撥打/ })).toBeNull();
+		expect(screen.queryByText("買家備註")).toBeNull();
 	});
 });

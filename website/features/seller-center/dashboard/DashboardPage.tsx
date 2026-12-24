@@ -340,7 +340,9 @@ function PendingOrderTable({
 		);
 	}
 
-	const visible = orders.slice(0, 5).map((order) => toDisplayRow(ut, order));
+	const visible = orders
+		.slice(0, 5)
+		.map((order) => toDisplayRow(ut, order, t("removed")));
 
 	return (
 		<>
@@ -448,12 +450,17 @@ function displayRowKey(row: DisplayRow): string {
 	return row.key;
 }
 
-function toDisplayRow(ut: UiText, order: SellerOrderListItem): DisplayRow {
+function toDisplayRow(
+	ut: UiText,
+	order: SellerOrderListItem,
+	removedLabel: string,
+): DisplayRow {
+	const removed = order.personalDataClearedAt !== undefined;
 	return {
 		key: order.orderNo,
 		id: order.orderNo,
-		buyer: order.recipient?.name || "—",
-		buyerPhone: order.recipient?.phone || undefined,
+		buyer: removed ? removedLabel : order.recipient?.name || "—",
+		buyerPhone: removed ? undefined : order.recipient?.phone || undefined,
 		product: orderProductText(order),
 		qty: orderQuantityText(ut, order.lines),
 		amount: formatOrderMoney(order.payableAmount),

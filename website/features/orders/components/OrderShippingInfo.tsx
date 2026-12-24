@@ -4,6 +4,7 @@ import type {
 	OrderRecipient,
 	OrderShipment,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { orderingOrderRecipientRemovedNotice } from "@hawkr/ui-text/keys";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";
@@ -15,12 +16,14 @@ const VALUE = "m-0 break-words text-sm text-hk-body";
 
 export default function OrderShippingInfo({
 	recipient,
+	recipientRemoved,
 	shippingOptionName,
 	shipments,
 	copyableContact = false,
 	contactAction,
 }: {
 	recipient?: OrderRecipient;
+	recipientRemoved: boolean;
 	shippingOptionName: string;
 	shipments: readonly OrderShipment[];
 	copyableContact?: boolean;
@@ -63,7 +66,14 @@ export default function OrderShippingInfo({
 		<section className="bg-content1 border border-divider rounded-hkui-lg p-5">
 			<h2 className="text-base font-semibold mb-3">{t("title")}</h2>
 			<dl className="m-0 grid grid-cols-[72px_minmax(0,1fr)] gap-x-4 gap-y-2">
-				{recipient ? (
+				{recipientRemoved ? (
+					address ? (
+						<>
+							<dt className={TERM}>{t("address")}</dt>
+							<dd className={VALUE}>{address}</dd>
+						</>
+					) : null
+				) : recipient ? (
 					<>
 						<dt className={TERM}>{t("recipient")}</dt>
 						<dd className={VALUE}>{recipient.name}</dd>
@@ -84,6 +94,11 @@ export default function OrderShippingInfo({
 					</>
 				) : null}
 			</dl>
+			{recipientRemoved ? (
+				<p className="m-0 mt-2 text-sm text-hk-muted">
+					{ut(orderingOrderRecipientRemovedNotice())}
+				</p>
+			) : null}
 			{contactAction}
 			{shipments.map((shipment) => (
 				<div

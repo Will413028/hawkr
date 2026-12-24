@@ -392,6 +392,7 @@
       "not_allowed": "This order isn't eligible for a return or claim.",
       "open_badge": "Return or claim open",
       "open_banner": "A request is open, so the order won't complete yet.",
+      "personal_data_removed_notice": "The after-sale details were removed after the retention period.",
       "rejected_notice": "The seller declined: {reason}. You can request again before the order completes.",
       "reply_deadline_notice": "The seller has until {time} to reply, or the request is approved.",
       "seller_deadline_passed": "The deadline passed, so the request was approved.",
@@ -468,6 +469,9 @@
       "ORDER_CANCELLATION_ROLE_BUYER": "Buyer",
       "ORDER_CANCELLATION_ROLE_SELLER": "Seller",
       "ORDER_CANCELLATION_ROLE_SYSTEM": "System"
+    },
+    "OrderRecipient": {
+      "removed_notice": "The recipient details were removed after the retention period."
     },
     "OrderRefund": {
       "not_completed_notice": "Refund not completed. Please contact support.",
