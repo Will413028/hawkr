@@ -45,7 +45,7 @@ func (s *Service) SyncDispute(ctx context.Context, externalID string) (again boo
 		return false, err
 	}
 	readAt := s.d.Now().UTC()
-	wctx, cancelWrite := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
+	wctx, cancelWrite := detachedWrite(ctx)
 	defer cancelWrite()
 	err = s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		again = false
