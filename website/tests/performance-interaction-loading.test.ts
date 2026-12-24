@@ -94,14 +94,14 @@ test("menu intent preloads one retryable, deduplicated panel import", async () =
 	);
 	assert.match(scheduleOpen, /setTimeout\s*\(/);
 	assert.match(scheduleOpen, /prewarmPanel\s*\(\)/);
-	assert.match(scheduleOpen, /setOpenId\(id\)/);
+	assert.match(scheduleOpen, /setOpenMenu\(\{ id, pathname \}\)/);
 
 	const open = menu.slice(
 		menu.indexOf("const open ="),
 		menu.indexOf("const close ="),
 	);
 	assert.match(open, /prewarmPanel\s*\(\)/);
-	assert.match(open, /setOpenId\(id\)/);
+	assert.match(open, /setOpenMenu\(\{ id, pathname \}\)/);
 
 	const panelTrigger = menu.slice(menu.indexOf("aria-controls={panelId}"));
 	assert.match(panelTrigger, /onPointerDown=/);

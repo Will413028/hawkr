@@ -73,7 +73,12 @@ export default function MegaMenu({
 	const pathname = usePathname() ?? "";
 	const router = useObservedRouter("mega_menu");
 	const reduceMotion = useReducedMotion();
-	const [openId, setOpenId] = React.useState<string | null>(null);
+	const [openMenu, setOpenMenu] = React.useState<{
+		id: string;
+		pathname: string;
+	} | null>(null);
+	if (openMenu && openMenu.pathname !== pathname) setOpenMenu(null);
+	const openId = openMenu?.pathname === pathname ? openMenu.id : null;
 	const [Panel, setPanel] = React.useState<PanelComponent | null>(
 		() => cachedPanel,
 	);
@@ -125,32 +130,32 @@ export default function MegaMenu({
 			openTimer.current = setTimeout(
 				() => {
 					prewarmPanel();
-					setOpenId(id);
+					setOpenMenu({ id, pathname });
 					openTimer.current = null;
 				},
 				openId ? OPEN_DELAY_MS / 2 : OPEN_DELAY_MS,
 			);
 		},
-		[cancelClose, cancelOpen, openId],
+		[cancelClose, cancelOpen, openId, pathname],
 	);
 
 	const scheduleClose = React.useCallback(() => {
 		cancelOpen();
 		cancelClose();
-		closeTimer.current = setTimeout(() => setOpenId(null), CLOSE_DELAY_MS);
+		closeTimer.current = setTimeout(() => setOpenMenu(null), CLOSE_DELAY_MS);
 	}, [cancelClose, cancelOpen]);
 
 	const open = (id: string) => {
 		prewarmPanel();
 		cancelOpen();
 		cancelClose();
-		setOpenId(id);
+		setOpenMenu({ id, pathname });
 	};
 
 	const close = React.useCallback(() => {
 		cancelOpen();
 		cancelClose();
-		setOpenId(null);
+		setOpenMenu(null);
 	}, [cancelClose, cancelOpen]);
 
 	const prefetchMainTab = React.useCallback(
@@ -171,11 +176,6 @@ export default function MegaMenu({
 			cancelClose();
 		};
 	}, [cancelClose, cancelOpen]);
-
-	React.useEffect(() => {
-		void pathname;
-		close();
-	}, [pathname, close]);
 
 	React.useEffect(() => {
 		if (!openId) return;

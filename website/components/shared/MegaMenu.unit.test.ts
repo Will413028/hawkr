@@ -10,7 +10,10 @@ import {
 import * as React from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/intl/navigation", () => ({ usePathname: () => "/" }));
+const route = vi.hoisted(() => ({ pathname: "/" }));
+vi.mock("@/lib/intl/navigation", () => ({
+	usePathname: () => route.pathname,
+}));
 vi.mock("@/lib/navigation/use-observed-router", () => ({
 	useObservedRouter: () => ({ push: vi.fn(), prefetch: vi.fn() }),
 }));
@@ -65,6 +68,7 @@ const expanded = (link: Element) => link.getAttribute("aria-expanded");
 
 beforeEach(() => {
 	vi.useFakeTimers();
+	route.pathname = "/";
 });
 afterEach(() => {
 	cleanup();
@@ -116,4 +120,56 @@ it("a mouse moving from the open panel to another trigger switches the menu", ()
 	wait(1000);
 	expect(expanded(feed)).toBe("false");
 	expect(expanded(market)).toBe("true");
+});
+
+it("a tap that lands before the first effects run still opens the menu", () => {
+	vi.stubGlobal("matchMedia", () => ({ matches: true }));
+	function TapOnCommit() {
+		React.useLayoutEffect(() => {
+			screen
+				.getByRole("link", { name: "市集" })
+				.dispatchEvent(
+					new MouseEvent("click", { bubbles: true, cancelable: true }),
+				);
+		}, []);
+		return null;
+	}
+	render(
+		React.createElement(
+			React.Fragment,
+			null,
+			React.createElement(MegaMenu, { items, triggerClassName: () => "" }),
+			React.createElement(TapOnCommit),
+		),
+	);
+	expect(expanded(screen.getByRole("link", { name: "市集" }))).toBe("true");
+});
+
+it("a route change closes the menu and coming back does not reopen it", () => {
+	vi.stubGlobal("matchMedia", () => ({ matches: true }));
+	const menu = () =>
+		React.createElement(MegaMenu, { items, triggerClassName: () => "" });
+	const { rerender } = render(menu());
+	const market = screen.getByRole("link", { name: "市集" });
+	fireEvent.click(market);
+	expect(expanded(market)).toBe("true");
+	route.pathname = "/feed";
+	rerender(menu());
+	expect(expanded(market)).toBe("false");
+	route.pathname = "/";
+	rerender(menu());
+	expect(expanded(market)).toBe("false");
+});
+
+it("a hover still pending when the route changes does not open the menu", () => {
+	vi.stubGlobal("matchMedia", () => ({ matches: false }));
+	const menu = () =>
+		React.createElement(MegaMenu, { items, triggerClassName: () => "" });
+	const { rerender } = render(menu());
+	const market = screen.getByRole("link", { name: "市集" });
+	move(document.body, market);
+	route.pathname = "/feed";
+	rerender(menu());
+	wait(1000);
+	expect(expanded(market)).toBe("false");
 });
