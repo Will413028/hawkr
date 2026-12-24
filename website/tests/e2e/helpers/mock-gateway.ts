@@ -137,6 +137,9 @@ export const GET_MY_REPORT_URL =
 	/\/api\/connect\/hawkr\.seller\.v1alpha1\.SellerReportAppService\/GetMyReport(?:\?|$)/;
 export const LIST_BLOCKED_BUYERS_URL = sellerMethod("ListBlockedBuyers");
 export const GET_MY_STORE_OPENING_URL = sellerMethod("GetMyStoreOpening");
+export const GET_MY_CLOSED_STORE_PAYOUTS_URL = sellerMethod(
+	"GetMyClosedStorePayouts",
+);
 
 export const ALL_SELLER_CAPABILITIES = [
 	"ACCOUNT_SELF_READ",
@@ -1499,6 +1502,9 @@ export async function setupGatewayMocks(
 	});
 
 	await mockStoreOpening(page, opts.storeOpeningUnavailabilities ?? []);
+	await page.route(GET_MY_CLOSED_STORE_PAYOUTS_URL, (route) => {
+		void fulfillConnect(route, {});
+	});
 
 	await page.route(LIST_LINKED_IDENTITIES_URL, (route) => {
 		void fulfillConnect(route, {
