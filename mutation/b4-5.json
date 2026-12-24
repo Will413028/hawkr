@@ -987,7 +987,7 @@
       "file": "website/lib/connect/error-text.ts",
       "old": "if (err instanceof ConnectError) return errorText(err, defaults);",
       "new": "",
-      "test": "lib/connect/__tests__/error-text.unit.test.ts Connect 錯誤顯示伺服器的在地化訊息",
+      "test": "lib/connect/__tests__/error-text.unit.test.ts shows the server's localized sentence without a code prefix",
       "why": "Connect 錯誤要顯示伺服器的在地化訊息，不顯示帶代碼前綴的 message。"
     },
     {
