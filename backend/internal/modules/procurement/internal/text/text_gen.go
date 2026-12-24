@@ -282,7 +282,7 @@ func ErrorInterruptNotFound(l uitext.Locale) uitext.Message {
 func ErrorItemAmbiguous(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This item matches more than one category. Describe it in a regular message instead.", Locale: uitext.EN}
+		return uitext.Message{Text: "We couldn't match this item to a single category. Describe it in a regular message instead.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "這個品項說法對不到唯一的分類，請改用一般訊息描述", Locale: uitext.ZhTW}
 }

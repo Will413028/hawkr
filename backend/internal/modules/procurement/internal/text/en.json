@@ -82,7 +82,7 @@
       "message": "This question could not be found."
     },
     "error.item_ambiguous": {
-      "message": "This item matches more than one category. Describe it in a regular message instead."
+      "message": "We couldn't match this item to a single category. Describe it in a regular message instead."
     },
     "error.message_empty": {
       "message": "The message cannot be empty."
