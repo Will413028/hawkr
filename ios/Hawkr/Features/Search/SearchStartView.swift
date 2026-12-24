@@ -18,8 +18,10 @@ struct SearchStartView: View {
               Label {
                 Text(verbatim: query)
                   .foregroundStyle(Color.primary)
+                  .fixedSize(horizontal: false, vertical: true)
               } icon: {
                 Image(systemName: "clock")
+                  .accessibilityHidden(true)
               }
               .frame(minHeight: 44)
             }
