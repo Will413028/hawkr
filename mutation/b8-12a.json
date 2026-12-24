@@ -6,8 +6,8 @@
    "file": "backend/internal/modules/procurement/internal/turn/submit.go",
    "old": "if err := s.Buyers.LockNotClosed(ctx, in.BuyerID); err != nil {\n\t\t\treturn err\n\t\t}\n",
    "new": "",
-   "test": "internal/app ^TestSubmitTurnForAClosedBuyerIsRejectedAndWritesNothing$",
-   "why": "送出不再鎖買家列：已關閉的買家又能建出需求與對話"
+   "test": "internal/app ^TestSubmitTurnWaitsForAClosingBuyerAndIsRejected$",
+   "why": "送出不再鎖買家列：不等正在提交的關閉帳號，關閉後重送也照樣回放"
   },
   {
    "id": "spending-keyset-repeats-cursor-row",
