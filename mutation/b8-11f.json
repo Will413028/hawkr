@@ -1,0 +1,76 @@
+{
+ "mutants": [
+  {
+   "id": "dispute-signature-not-checked",
+   "stack": "go",
+   "file": "backend/internal/platform/stripe/webhook_payment.go",
+   "old": "c.whsecret); err != nil {",
+   "new": "c.whsecret); err != nil && len(body) == 0 {",
+   "test": "internal/platform/stripe ^TestParsePaymentEventRefusesABadlySignedDisputeEvent$",
+   "why": "付款事件不驗簽：偽造的爭議事件被收下。"
+  },
+  {
+   "id": "closed-dispute-counted-as-open",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/dispute.go",
+   "old": "if snap.Status.Closed() {",
+   "new": "if snap.Status.Closed() && !snap.Status.Known() {",
+   "test": "internal/modules/payment ^TestDisputeUpdatesAndTheCloseTimeFollowTheProvider$",
+   "why": "結束的爭議不記結束時間，被當成未結束。"
+  },
+  {
+   "id": "unknown-dispute-status-counted-as-closed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/port.go",
+   "old": "\t\treturn false\n\t}\n\treturn false\n}\n\nfunc (s DisputeStatus) Known() bool {",
+   "new": "\t\treturn false\n\t}\n\treturn true\n}\n\nfunc (s DisputeStatus) Known() bool {",
+   "test": "internal/modules/payment ^TestAnUnknownDisputeStatusIsStoredAsIsAndCountsAsOpen$",
+   "why": "不認得的爭議狀態被當成結束。"
+  },
+  {
+   "id": "sweep-ignores-the-provider-list",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/dispute.go",
+   "old": "for _, d := range listed {\n\t\tif status",
+   "new": "for _, d := range listed[:0] {\n\t\tif status",
+   "test": "internal/modules/payment ^TestTheSweepRecoversDisputesWhoseEventsWereNeverDelivered$",
+   "why": "補掃不拿 provider 的爭議列表比對，漏送的爭議不會補回。"
+  },
+  {
+   "id": "older-read-overwrites-newer",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/disputes.sql.go",
+   "old": "WHERE d.fetched_at <= EXCLUDED.fetched_at",
+   "new": "WHERE d.fetched_at <= EXCLUDED.fetched_at OR TRUE",
+   "test": "internal/modules/payment ^TestAnOlderDisputeReadNeverOverwritesANewerOne$",
+   "why": "較舊的讀取蓋掉較新的狀態。"
+  },
+  {
+   "id": "only-the-first-order-returned",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/disputes.sql.go",
+   "old": "ORDER BY o.order_no, d.closed_at DESC NULLS LAST\n",
+   "new": "ORDER BY o.order_no, d.closed_at DESC NULLS LAST\nLIMIT 1\n",
+   "test": "internal/modules/payment ^TestADisputeOfAMultiStoreCheckoutCoversEveryOrder$",
+   "why": "一次查多張訂單只回第一張。"
+  },
+  {
+   "id": "close-time-moves-on-every-read",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/disputes.sql.go",
+   "old": "COALESCE(d.closed_at, EXCLUDED.closed_at)",
+   "new": "COALESCE(EXCLUDED.closed_at, d.closed_at)",
+   "test": "internal/modules/payment ^TestDisputeUpdatesAndTheCloseTimeFollowTheProvider$",
+   "why": "每次重讀都改寫結束時間，清除的起算點一直往後。"
+  },
+  {
+   "id": "dispute-route-key-without-kind",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/sync.go",
+   "old": "route = disputeRouteKey(ev.ObjectID)",
+   "new": "route = ev.ObjectID",
+   "test": "internal/modules/payment ^TestADisputeEventOnlyQueuesTheSyncWhichStoresTheDisputeAndMarksTheEventProcessed$",
+   "why": "爭議事件的路由鍵不標種類：handler 當成未知的付款，標為已處理、不排同步。"
+  }
+ ]
+}

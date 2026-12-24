@@ -359,6 +359,11 @@ func TestStripeEveryOutboundCallCarriesADeadline(t *testing.T) {
 			re.respond(w)
 		case p == "/v1/payment_intents" && req.Method == http.MethodGet:
 			list(withMeta(pi.object(t), stripeTestAttemptID))
+		case p == "/v1/disputes":
+			list(disputeObject())
+		case strings.HasPrefix(p, "/v1/disputes/"):
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(disputeObject())
 		default:
 			pi.respond(w)
 		}
@@ -383,6 +388,8 @@ func TestStripeEveryOutboundCallCarriesADeadline(t *testing.T) {
 		},
 		"ReverseTransfer": func() error { return stripeCalls(a)["ReverseTransfer"](ctx) },
 		"FindReversal":    func() error { _, _, err := a.FindReversal(ctx, "tr_x", stripeTestAttemptID); return err },
+		"GetDispute":      func() error { _, err := a.GetDispute(ctx, "du_x"); return err },
+		"ListDisputes":    func() error { _, err := a.ListDisputes(ctx, stripeTestCreatedAfter); return err },
 	}
 	for name, call := range calls {
 		before := rig.count()
@@ -887,6 +894,10 @@ func TestStripeParseEvent(t *testing.T) {
 	h, body = signedPaymentEvent(t, stripeTestWebhook, paymentEventPayload("evt_2", "refund.updated", "refund", "re_1"))
 	if ev, err := a.ParseEvent(h, body); err != nil || ev != (Event{ID: "evt_2", Kind: EventRefund, ObjectID: "re_1"}) {
 		t.Errorf("refund event = %+v, %v", ev, err)
+	}
+	h, body = signedPaymentEvent(t, stripeTestWebhook, paymentEventPayload("evt_6", "charge.dispute.created", "dispute", "du_1"))
+	if ev, err := a.ParseEvent(h, body); err != nil || ev != (Event{ID: "evt_6", Kind: EventDispute, ObjectID: "du_1"}) {
+		t.Errorf("dispute event = %+v, %v", ev, err)
 	}
 	for _, objectType := range []string{"transfer", "transfer_reversal", "balance_transaction"} {
 		h, body = signedPaymentEvent(t, stripeTestWebhook, paymentEventPayload("evt_3", objectType+".created", objectType, "x_1"))

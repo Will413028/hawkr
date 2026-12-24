@@ -268,3 +268,22 @@ CREATE TABLE payment.refund_attempts (
 CREATE UNIQUE INDEX refund_attempts_external ON payment.refund_attempts (external_refund_id) WHERE external_refund_id IS NOT NULL;
 CREATE UNIQUE INDEX refund_attempts_open ON payment.refund_attempts (refund_id) WHERE closed_at IS NULL;
 CREATE INDEX refund_attempts_refund ON payment.refund_attempts (refund_id);
+
+CREATE TABLE payment.disputes (
+    id                  UUID        PRIMARY KEY,
+    provider            TEXT        NOT NULL,
+    external_dispute_id TEXT        NOT NULL,
+    payment_id          UUID        NOT NULL REFERENCES payment.payments (id),
+    external_payment_id TEXT        NOT NULL,
+    status              TEXT        NOT NULL,
+    opened_at           TIMESTAMPTZ NOT NULL,
+    closed_at           TIMESTAMPTZ,
+    fetched_at          TIMESTAMPTZ NOT NULL,
+    CONSTRAINT disputes_provider_check CHECK (provider ~ '^[a-z][a-z0-9_]{0,39}$'),
+    CONSTRAINT disputes_external_id_check CHECK (char_length(external_dispute_id) BETWEEN 1 AND 255),
+    CONSTRAINT disputes_external_payment_id_check CHECK (char_length(external_payment_id) BETWEEN 1 AND 255),
+    CONSTRAINT disputes_status_check CHECK (status ~ '^[a-z][a-z0-9_]{0,63}$')
+);
+CREATE UNIQUE INDEX disputes_external ON payment.disputes (provider, external_dispute_id);
+CREATE INDEX disputes_payment ON payment.disputes (payment_id);
+CREATE INDEX disputes_open ON payment.disputes (provider, external_dispute_id) WHERE closed_at IS NULL;

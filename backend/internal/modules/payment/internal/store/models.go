@@ -38,6 +38,18 @@ type PaymentAccount struct {
 	FirstActivatedAt       *time.Time
 }
 
+type PaymentDispute struct {
+	ID                uuid.UUID
+	Provider          string
+	ExternalDisputeID string
+	PaymentID         uuid.UUID
+	ExternalPaymentID string
+	Status            string
+	OpenedAt          time.Time
+	ClosedAt          *time.Time
+	FetchedAt         time.Time
+}
+
 type PaymentMovement struct {
 	ID                   uuid.UUID
 	PaymentOrderID       uuid.UUID

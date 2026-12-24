@@ -1,6 +1,6 @@
 # payment/internal/charge
 
-付款與退款：provider 中立的 port、付款列與嘗試歷程、建立、同步與補掃、inbox handler。規格：`backend/docs/modules/payment/` 的 `charges.md`、`refunds.md`、`internals.md`。
+付款、退款、爭議：provider 中立的 port、嘗試歷程、建立、同步與補掃、handler。規格：`backend/docs/modules/payment/` 的 `charges.md`、`refunds.md`、`disputes.md`、`internals.md`。
 
 ## 不變量
 

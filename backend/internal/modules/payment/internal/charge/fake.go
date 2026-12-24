@@ -92,6 +92,12 @@ type Fake struct {
 	afterFindRefund func()
 	violations      []string
 
+	disputes        map[string]*DisputeSnapshot
+	disputeErrs     []error
+	disputeListErrs []error
+	disputeGets     int
+	afterGetDispute func()
+
 	settleCurrency string
 	rate           string
 	refundRate     string
@@ -107,7 +113,7 @@ func NewFake() *Fake {
 	return &Fake{
 		intents: map[string]*fakeIntent{}, byKey: map[string]string{}, refunds: map[string]*fakeRefund{}, refundByKey: map[string]string{}, refundNext: RefundSucceeded,
 		transfers: map[string]*fakeTransfer{}, transferKeys: map[string]string{}, reversals: map[string]ReversalSnapshot{}, reversalKeys: map[string]string{}, reversalOf: map[string]string{},
-		rate: "1",
+		disputes: map[string]*DisputeSnapshot{}, rate: "1",
 	}
 }
 
@@ -921,6 +927,104 @@ func (f *Fake) ReverseOutOfBand(externalTransferID string, amount int64) (string
 	return id, nil
 }
 
+func (f *Fake) OpenDispute(externalPaymentID string, status DisputeStatus) string {
+	f.mu.Lock()
+	f.next++
+	id := fmt.Sprintf("fake_du_%d", f.next)
+	f.mu.Unlock()
+	f.OpenDisputeAs(id, externalPaymentID, status)
+	return id
+}
+
+func (f *Fake) OpenDisputeAs(externalID, externalPaymentID string, status DisputeStatus) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.disputes[externalID] = &DisputeSnapshot{ExternalID: externalID, ExternalPaymentID: externalPaymentID, Status: status, OpenedAt: f.stamp()}
+}
+
+func (f *Fake) hasDispute(externalID string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	_, ok := f.disputes[externalID]
+	return ok
+}
+
+func (f *Fake) SetDisputeStatus(externalID string, status DisputeStatus) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, ok := f.disputes[externalID]
+	if !ok {
+		return fmt.Errorf("fake：沒有爭議 %s", externalID)
+	}
+	d.Status = status
+	return nil
+}
+
+func (f *Fake) FailDisputeGet(errs ...error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	push(&f.disputeErrs, errs)
+}
+
+func (f *Fake) FailDisputeList(errs ...error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	push(&f.disputeListErrs, errs)
+}
+
+func (f *Fake) AfterNextGetDispute(fn func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.afterGetDispute = fn
+}
+
+func (f *Fake) DisputeGets() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.disputeGets
+}
+
+func (f *Fake) GetDispute(ctx context.Context, externalID string) (DisputeSnapshot, error) {
+	snap, after, err := f.getDispute(ctx, externalID)
+	if after != nil {
+		after()
+	}
+	return snap, err
+}
+
+func (f *Fake) getDispute(ctx context.Context, externalID string) (DisputeSnapshot, func(), error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.check(ctx, "get_dispute")
+	f.disputeGets++
+	if err := pop(&f.disputeErrs); err != nil {
+		return DisputeSnapshot{}, nil, err
+	}
+	d, ok := f.disputes[externalID]
+	if !ok {
+		return DisputeSnapshot{}, nil, fmt.Errorf("%w：fake 沒有爭議 %s", ErrPermanent, externalID)
+	}
+	after := f.afterGetDispute
+	f.afterGetDispute = nil
+	return *d, after, nil
+}
+
+func (f *Fake) ListDisputes(ctx context.Context, createdAfter time.Time) ([]DisputeSnapshot, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.check(ctx, "list_disputes")
+	if err := pop(&f.disputeListErrs); err != nil {
+		return nil, err
+	}
+	var out []DisputeSnapshot
+	for _, id := range sortedKeys(f.disputes) {
+		if d := f.disputes[id]; !d.OpenedAt.Before(createdAfter) {
+			out = append(out, *d)
+		}
+	}
+	return out, nil
+}
+
 func (f *Fake) ParseEvent(header http.Header, body []byte) (Event, error) {
 	if header.Get(FakeIgnoredEventHeader) != "" {
 		return Event{}, ErrIgnoredEvent
@@ -932,6 +1036,9 @@ func (f *Fake) ParseEvent(header http.Header, body []byte) (Event, error) {
 	}
 	if strings.HasPrefix(object, "fake_re_") {
 		return Event{ID: id, Kind: EventRefund, ObjectID: object}, nil
+	}
+	if f.hasDispute(object) {
+		return Event{ID: id, Kind: EventDispute, ObjectID: object}, nil
 	}
 	return Event{ID: id, Kind: EventPayment, ObjectID: object}, nil
 }

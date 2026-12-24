@@ -140,6 +140,26 @@ func enqueueRefundSync(ctx context.Context, jc jobs.Enqueuer, id uuid.UUID) erro
 	return jc.Enqueue(ctx, args, &opts)
 }
 
+type DisputeSyncArgs struct {
+	DisputeID string `json:"dispute_id" river:"unique"`
+}
+
+func (DisputeSyncArgs) Kind() string { return "payment.dispute_sync" }
+
+func (DisputeSyncArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(maxAttempts) }
+
+func enqueueDisputeSync(ctx context.Context, jc jobs.Enqueuer, externalID string) error {
+	args := DisputeSyncArgs{DisputeID: externalID}
+	opts := args.InsertOpts()
+	return jc.Enqueue(ctx, args, &opts)
+}
+
+type DisputeSweepArgs struct{}
+
+func (DisputeSweepArgs) Kind() string { return "payment.dispute_sweep" }
+
+func (DisputeSweepArgs) InsertOpts() river.InsertOpts { return jobs.SweepOpts(10 * time.Minute) }
+
 type SweepArgs struct{}
 
 func (SweepArgs) Kind() string { return "payment.charge_sweep" }
@@ -290,6 +310,38 @@ func (w *refundSettlementReadWorker) Timeout(*river.Job[RefundSettlementReadArgs
 	return jobTimeout
 }
 
+type disputeSyncWorker struct {
+	river.WorkerDefaults[DisputeSyncArgs]
+	service *Service
+}
+
+func (w *disputeSyncWorker) Work(ctx context.Context, job *river.Job[DisputeSyncArgs]) error {
+	again, err := w.service.SyncDispute(ctx, job.Args.DisputeID)
+	if err != nil {
+		return jobError(err)
+	}
+	if again {
+		return river.JobSnooze(resyncDelay)
+	}
+	return nil
+}
+
+func (w *disputeSyncWorker) Timeout(*river.Job[DisputeSyncArgs]) time.Duration { return jobTimeout }
+
+type disputeSweepWorker struct {
+	river.WorkerDefaults[DisputeSweepArgs]
+	service *Service
+}
+
+func (w *disputeSweepWorker) Work(ctx context.Context, _ *river.Job[DisputeSweepArgs]) error {
+	_, err := w.service.SweepDisputes(ctx)
+	return err
+}
+
+func (w *disputeSweepWorker) Timeout(*river.Job[DisputeSweepArgs]) time.Duration {
+	return 5 * time.Minute
+}
+
 type sweepWorker struct {
 	river.WorkerDefaults[SweepArgs]
 	service *Service
@@ -314,6 +366,8 @@ func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &refundWorker{service: s})
 	river.AddWorker(workers, &refundSyncWorker{service: s})
 	river.AddWorker(workers, &sweepWorker{service: s})
+	river.AddWorker(workers, &disputeSyncWorker{service: s})
+	river.AddWorker(workers, &disputeSweepWorker{service: s})
 }
 
 func (s *Service) PeriodicJobs() []*river.PeriodicJob {
@@ -327,6 +381,11 @@ func (s *Service) PeriodicJobs() []*river.PeriodicJob {
 			river.PeriodicInterval(SettleInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return SettleRunArgs{}, nil },
 			&river.PeriodicJobOpts{ID: "payment.settle_run", RunOnStart: true},
+		),
+		river.NewPeriodicJob(
+			river.PeriodicInterval(disputeSweepInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return DisputeSweepArgs{}, nil },
+			&river.PeriodicJobOpts{ID: "payment.dispute_sweep", RunOnStart: true},
 		),
 	}
 }

@@ -107,7 +107,7 @@ var expectedDeniedNames = []string{
 	"email", "phone",
 	"address", "line1", "line2", "postal_code", "zip", "city", "state", "town",
 	"name", "surname",
-	"individual", "person", "billing_details", "shipping", "attestations",
+	"individual", "person", "billing_details", "shipping", "attestations", "evidence",
 	"dob", "id_number", "ssn_last_4", "tax_id", "ip", "user_agent",
 }
 

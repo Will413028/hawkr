@@ -456,6 +456,9 @@ func toModel(r store.PaymentPayment, orders []store.PaymentPaymentOrder, clientS
 }
 
 func (s *Service) handleEvent(ctx context.Context, e inbox.Event) error {
+	if id, ok := disputeOfRoute(e.RouteKey); ok {
+		return enqueueDisputeSync(ctx, s.d.Jobs, id)
+	}
 	row, err := store.New(s.d.DB.Conn(ctx)).PaymentByExternal(ctx, store.PaymentByExternalParams{Provider: e.Provider, ExternalPaymentID: &e.RouteKey})
 	if errors.Is(err, pgx.ErrNoRows) {
 		refund, rerr := store.New(s.d.DB.Conn(ctx)).RefundByExternal(ctx, store.RefundByExternalParams{Provider: e.Provider, ExternalRefundID: &e.RouteKey})

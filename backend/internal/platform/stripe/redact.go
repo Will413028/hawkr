@@ -63,6 +63,7 @@ var (
 		"billing_details",
 		"shipping",
 		"attestations",
+		"evidence",
 	}
 	identityKeys = []string{
 		"dob",

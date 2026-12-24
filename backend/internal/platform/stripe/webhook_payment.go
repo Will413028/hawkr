@@ -14,6 +14,7 @@ const (
 	PaymentObjectPaymentIntent PaymentObjectType = "payment_intent"
 	PaymentObjectRefund        PaymentObjectType = "refund"
 	PaymentObjectCharge        PaymentObjectType = "charge"
+	PaymentObjectDispute       PaymentObjectType = "dispute"
 )
 
 type PaymentEvent struct {
@@ -46,7 +47,7 @@ func (c *Client) ParsePaymentEvent(header http.Header, body []byte) (PaymentEven
 		return PaymentEvent{}, fmt.Errorf("%w：缺少 id 或 type", ErrMalformed)
 	}
 	kind := PaymentObjectType(ev.Data.Object.Object)
-	if kind != PaymentObjectPaymentIntent && kind != PaymentObjectRefund && kind != PaymentObjectCharge {
+	if kind != PaymentObjectPaymentIntent && kind != PaymentObjectRefund && kind != PaymentObjectCharge && kind != PaymentObjectDispute {
 		return PaymentEvent{}, fmt.Errorf("%w：%s", ErrNotHandled, ev.Type)
 	}
 	if ev.Data.Object.ID == "" {

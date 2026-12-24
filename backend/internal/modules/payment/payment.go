@@ -260,6 +260,22 @@ func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 
 type ChargeProvider = charge.Provider
 
+type (
+	ChargeDisputeSnapshot = charge.DisputeSnapshot
+	ChargeDisputeStatus   = charge.DisputeStatus
+)
+
+const (
+	ChargeDisputeWarningNeedsResponse = charge.DisputeWarningNeedsResponse
+	ChargeDisputeWarningClosed        = charge.DisputeWarningClosed
+	ChargeDisputeNeedsResponse        = charge.DisputeNeedsResponse
+	ChargeDisputeUnderReview          = charge.DisputeUnderReview
+	ChargeDisputeAppealNeedsResponse  = charge.DisputeAppealNeedsResponse
+	ChargeDisputeWon                  = charge.DisputeWon
+	ChargeDisputeLost                 = charge.DisputeLost
+	ChargeDisputePrevented            = charge.DisputePrevented
+)
+
 type ChargeFake = charge.Fake
 
 func NewChargeFake() *ChargeFake { return charge.NewFake() }
@@ -505,6 +521,20 @@ const (
 	ChargeRefundFailed    = charge.RefundFailed
 	ChargeRefundUnknown   = charge.RefundUnknown
 )
+
+type OrderDisputes = model.OrderDisputes
+
+func (m *Module) SyncPaymentDispute(ctx context.Context, externalDisputeID string) (again bool, err error) {
+	return m.charges.SyncDispute(ctx, externalDisputeID)
+}
+
+func (m *Module) SweepPaymentDisputes(ctx context.Context) (queued int, err error) {
+	return m.charges.SweepDisputes(ctx)
+}
+
+func (m *Module) DisputesByOrderNos(ctx context.Context, orderNos []string) ([]OrderDisputes, error) {
+	return m.charges.DisputesByOrderNos(ctx, orderNos)
+}
 
 func (m *Module) CreatePaymentRefund(ctx context.Context, in RefundRequest) (PaymentRefund, error) {
 	return m.charges.CreateRefund(ctx, in)

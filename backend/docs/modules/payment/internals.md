@@ -17,7 +17,7 @@
 - 本機種子（`dev-seed`）以 fake provider 走正式的建立與同步；店家已有別的 provider 的帳戶時種子不改它，只印出提醒。
 - 付款的冪等鍵保存期取 24 小時（`PaymentIdempotencyRetention`，Stripe 文件：至少 24 小時、之後可能移除，3d 核對無需調整）：結果不明的呼叫 23 小時內同鍵重送、之後只查回，見 §11。觸發：3d 核對文件後調整。
 - 零元訂單不經 provider（`CreatePayment` 回 FailedPrecondition），怎麼完成由訂單一方決定。觸發：步驟 4。
-- 付款事件的 handler 涵蓋付款（PaymentIntent）與退款（`refund.*`，路由鍵是 provider 的退款 ID）；轉帳的事件 `ParseEvent` 回 ErrIgnoredEvent。
+- 付款事件的 handler 涵蓋付款（PaymentIntent）、退款（`refund.*`，路由鍵是 provider 的退款 ID）與爭議（`charge.dispute.*`，路由鍵是 `dispute/` 加爭議 ID，§14）；轉帳的事件 `ParseEvent` 回 ErrIgnoredEvent。
 
 ## 13. 過渡期給舊服務的介面（計畫 B2 步驟 4）
 

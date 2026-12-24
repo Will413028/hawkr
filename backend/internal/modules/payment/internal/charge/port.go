@@ -140,12 +140,64 @@ type ReversalSnapshot struct {
 	Currency   string
 }
 
+type DisputeStatus string
+
+const (
+	DisputeWarningNeedsResponse DisputeStatus = "warning_needs_response"
+
+	DisputeWarningUnderReview DisputeStatus = "warning_under_review"
+
+	DisputeWarningClosed DisputeStatus = "warning_closed"
+
+	DisputeNeedsResponse DisputeStatus = "needs_response"
+
+	DisputeUnderReview DisputeStatus = "under_review"
+
+	DisputeAppealNeedsResponse DisputeStatus = "appeal_needs_response"
+
+	DisputeAppealUnderReview DisputeStatus = "appeal_under_review"
+
+	DisputeWon DisputeStatus = "won"
+
+	DisputeLost DisputeStatus = "lost"
+
+	DisputePrevented DisputeStatus = "prevented"
+)
+
+func (s DisputeStatus) Closed() bool {
+	switch s {
+	case DisputeWon, DisputeLost, DisputeWarningClosed, DisputePrevented:
+		return true
+	case DisputeWarningNeedsResponse, DisputeWarningUnderReview, DisputeNeedsResponse, DisputeUnderReview, DisputeAppealNeedsResponse, DisputeAppealUnderReview:
+		return false
+	}
+	return false
+}
+
+func (s DisputeStatus) Known() bool {
+	switch s {
+	case DisputeWon, DisputeLost, DisputeWarningClosed, DisputePrevented,
+		DisputeWarningNeedsResponse, DisputeWarningUnderReview, DisputeNeedsResponse, DisputeUnderReview, DisputeAppealNeedsResponse, DisputeAppealUnderReview:
+		return true
+	}
+	return false
+}
+
+type DisputeSnapshot struct {
+	ExternalID        string
+	ExternalPaymentID string
+	Status            DisputeStatus
+	OpenedAt          time.Time
+}
+
 type EventKind string
 
 const (
 	EventPayment EventKind = "payment"
 
 	EventRefund EventKind = "refund"
+
+	EventDispute EventKind = "dispute"
 )
 
 type Event struct {
@@ -180,6 +232,10 @@ type Provider interface {
 	FindReversal(ctx context.Context, externalTransferID, attemptID string) (ReversalSnapshot, bool, error)
 
 	ListReversals(ctx context.Context, externalTransferID string) ([]ReversalSnapshot, error)
+
+	GetDispute(ctx context.Context, externalID string) (DisputeSnapshot, error)
+
+	ListDisputes(ctx context.Context, createdAfter time.Time) ([]DisputeSnapshot, error)
 
 	ParseEvent(header http.Header, body []byte) (Event, error)
 }

@@ -415,6 +415,30 @@ func (s *Stripe) ListReversals(ctx context.Context, externalTransferID string) (
 	return out, nil
 }
 
+func disputeSnapshotOf(d stripe.Dispute) DisputeSnapshot {
+	return DisputeSnapshot{ExternalID: d.ID, ExternalPaymentID: d.PaymentIntentID, Status: DisputeStatus(d.Status), OpenedAt: d.Created}
+}
+
+func (s *Stripe) GetDispute(ctx context.Context, externalID string) (DisputeSnapshot, error) {
+	d, err := s.client.GetDispute(ctx, externalID)
+	if err != nil {
+		return DisputeSnapshot{}, classifyRead(err)
+	}
+	return disputeSnapshotOf(d), nil
+}
+
+func (s *Stripe) ListDisputes(ctx context.Context, createdAfter time.Time) ([]DisputeSnapshot, error) {
+	list, err := s.client.ListDisputes(ctx, createdAfter)
+	if err != nil {
+		return nil, classifyRead(err)
+	}
+	out := make([]DisputeSnapshot, len(list))
+	for i, d := range list {
+		out[i] = disputeSnapshotOf(d)
+	}
+	return out, nil
+}
+
 func (s *Stripe) ParseEvent(header http.Header, body []byte) (Event, error) {
 	ev, err := s.client.ParsePaymentEvent(header, body)
 	switch {
@@ -426,8 +450,12 @@ func (s *Stripe) ParseEvent(header http.Header, body []byte) (Event, error) {
 		return Event{}, err
 	}
 	kind := EventPayment
-	if ev.ObjectType == stripe.PaymentObjectRefund {
+	switch ev.ObjectType {
+	case stripe.PaymentObjectRefund:
 		kind = EventRefund
+	case stripe.PaymentObjectDispute:
+		kind = EventDispute
+	case stripe.PaymentObjectPaymentIntent, stripe.PaymentObjectCharge:
 	}
 	return Event{ID: ev.ID, Kind: kind, ObjectID: ev.ObjectID}, nil
 }
