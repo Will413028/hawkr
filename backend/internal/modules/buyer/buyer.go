@@ -200,6 +200,10 @@ func (module *Module) LockActive(ctx context.Context, buyerID int64) error {
 	return module.profile.LockActive(ctx, buyerID)
 }
 
+func (module *Module) LockExisting(ctx context.Context, buyerIDs []int64) ([]int64, error) {
+	return module.profile.LockExisting(ctx, buyerIDs)
+}
+
 func (module *Module) LockNotClosed(ctx context.Context, buyerID int64) error {
 	return module.profile.LockNotClosed(ctx, buyerID)
 }

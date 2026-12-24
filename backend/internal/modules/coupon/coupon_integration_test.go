@@ -63,6 +63,17 @@ type fakeBuyers struct {
 	mu      sync.Mutex
 	missing map[int64]bool
 	calls   [][]int64
+	onLock  func(ctx context.Context)
+}
+
+func (f *fakeBuyers) LockExisting(ctx context.Context, ids []int64) ([]int64, error) {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return nil, errors.New("LockExisting outside transaction")
+	}
+	if f.onLock != nil {
+		f.onLock(ctx)
+	}
+	return f.Existing(ctx, ids)
 }
 
 func (f *fakeBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) {

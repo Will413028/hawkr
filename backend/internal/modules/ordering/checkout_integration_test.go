@@ -89,6 +89,10 @@ func (s checkoutCouponStores) StoreFacts(ctx context.Context, storeID int64) (co
 
 type checkoutCouponBuyers struct{ buyers *buyer.Module }
 
+func (b checkoutCouponBuyers) LockExisting(ctx context.Context, ids []int64) ([]int64, error) {
+	return b.buyers.LockExisting(ctx, ids)
+}
+
 func (b checkoutCouponBuyers) Existing(ctx context.Context, ids []int64) ([]int64, error) {
 	ps, err := b.buyers.BatchMeta(ctx, ids)
 	if err != nil {

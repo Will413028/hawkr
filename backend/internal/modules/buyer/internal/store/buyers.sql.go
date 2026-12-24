@@ -544,6 +544,34 @@ func (q *Queries) LockBuyerSharedByAccount(ctx context.Context, accountID int64)
 	return i, err
 }
 
+const lockExistingShared = `-- name: LockExistingShared :many
+SELECT buyer_id
+FROM buyer.buyers
+WHERE buyer_id = ANY($1::bigint[]) AND status <> 'CLOSED' AND pii_cleared_at IS NULL
+ORDER BY buyer_id
+FOR KEY SHARE
+`
+
+func (q *Queries) LockExistingShared(ctx context.Context, buyerIds []int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, lockExistingShared, buyerIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markErasable = `-- name: MarkErasable :exec
 UPDATE buyer.buyers
 SET erasable_at = $1::timestamptz, updated_at = $1::timestamptz, version = version + 1

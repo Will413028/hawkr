@@ -123,3 +123,32 @@ func TestPurgeSweepQueuesOnlyErasableBuyersStillOnATargetList(t *testing.T) {
 		t.Fatalf("SweepPurge = %d %v %v", n, err, f.jobs.args)
 	}
 }
+
+func TestClaimAndIssueLockTheBuyerBeforeTheCampaign(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	c := f.campaign(func(in *coupon.CreateCampaignInput) {
+		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1, buyer2}
+	})
+	locks := 0
+	f.buyers.onLock = func(context.Context) {
+		locks++
+		if _, err := f.db.Pool().Exec(ctx, "SELECT 1 FROM coupon.coupon_campaigns WHERE id = $1 FOR UPDATE NOWAIT", c.ID); err != nil {
+			t.Errorf("鎖買家時活動列不該已被鎖住：%v", err)
+		}
+		f.buyers.mu.Lock()
+		f.buyers.missing = map[int64]bool{buyer1: true}
+		f.buyers.mu.Unlock()
+	}
+	if _, err := f.m.Claim(ctx, c.ID, buyer1); err == nil {
+		t.Error("鎖到買家時已關閉，不能領券")
+	}
+	f.buyers.missing = nil
+	if _, err := f.m.Issue(ctx, coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []int64{buyer1}, AdminID: adminID}); err == nil {
+		t.Error("鎖到買家時已關閉，不能發券")
+	}
+	if n := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE campaign_id = $1", c.ID); n != 0 || locks != 2 {
+		t.Fatalf("留下 %d 張券，鎖了 %d 次", n, locks)
+	}
+}

@@ -70,6 +70,13 @@ FROM buyer.buyers
 WHERE buyer_id = ANY($1::bigint[]) AND status <> 'CLOSED' AND pii_cleared_at IS NULL
 ORDER BY buyer_id;
 
+-- name: LockExistingShared :many
+SELECT buyer_id
+FROM buyer.buyers
+WHERE buyer_id = ANY(sqlc.arg(buyer_ids)::bigint[]) AND status <> 'CLOSED' AND pii_cleared_at IS NULL
+ORDER BY buyer_id
+FOR KEY SHARE;
+
 -- name: BatchDisplay :many
 SELECT buyer_id, display_name, avatar, avatar_asset_id, (status = 'CLOSED')::boolean AS deleted
 FROM buyer.buyers

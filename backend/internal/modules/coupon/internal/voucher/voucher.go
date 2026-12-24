@@ -20,30 +20,7 @@ import (
 
 type Buyers interface {
 	Existing(ctx context.Context, ids []int64) ([]int64, error)
-}
-
-func (s *Service) buyerExists(ctx context.Context, buyerID int64) (bool, error) {
-	got, err := s.d.Buyers.Existing(ctx, []int64{buyerID})
-	if err != nil {
-		return false, err
-	}
-	for _, id := range got {
-		if id == buyerID {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
-func (s *Service) requireBuyer(ctx context.Context, buyerID int64) error {
-	ok, err := s.buyerExists(ctx, buyerID)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
-	}
-	return nil
+	LockExisting(ctx context.Context, ids []int64) ([]int64, error)
 }
 
 type Deps struct {
@@ -127,6 +104,10 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 		res = ClaimResult{}
 		qualifier := s.d.Qualify.WithStoreFacts(stores)
 		q := s.q(ctx)
+		open, err := s.d.Buyers.LockExisting(ctx, []int64{buyerID})
+		if err != nil {
+			return err
+		}
 		crow, err := q.GetCampaignForUpdate(ctx, campaignID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return model.NotFound(ctx, model.ReasonCampaignNotFound)
@@ -147,8 +128,8 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 			return err
 		}
 		now := s.d.Now()
-		if err := s.requireBuyer(ctx, buyerID); err != nil {
-			return err
+		if len(open) != 1 {
+			return model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 		}
 		if err := qualifier.Check(ctx, c, buyerID, now); err != nil {
 			return err
@@ -228,6 +209,10 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 	res := IssueResult{}
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
+		existing, err := s.d.Buyers.LockExisting(ctx, buyers)
+		if err != nil {
+			return err
+		}
 		crow, err := q.GetCampaignForUpdate(ctx, in.CampaignID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return model.NotFound(ctx, model.ReasonCampaignNotFound)
@@ -242,10 +227,6 @@ func (s *Service) Issue(ctx context.Context, in IssueInput) (IssueResult, error)
 		}
 		if c.Expired(now) {
 			return model.Precondition(ctx, model.ReasonOutsideWindow)
-		}
-		existing, err := s.d.Buyers.Existing(ctx, buyers)
-		if err != nil {
-			return err
 		}
 		if len(existing) != len(buyers) {
 			return model.Invalid(ctx, "BuyerIDs", model.InvalidBuyerIDInvalid)
@@ -626,11 +607,11 @@ func (s *Service) Release(ctx context.Context, orderNo string) (ReleaseResult, e
 		}
 		now := s.d.Now()
 		p := store.ReleaseVoucherParams{ID: cur.ID, LockKey: cur.LockKey, ToStatus: string(model.VoucherAvailable), Now: now}
-		exists, err := s.buyerExists(ctx, cur.BuyerID)
+		existing, err := s.d.Buyers.Existing(ctx, []int64{cur.BuyerID})
 		if err != nil {
 			return err
 		}
-		if !exists || model.CampaignStatus(crow.Status) == model.StatusEnded {
+		if len(existing) == 0 || model.CampaignStatus(crow.Status) == model.StatusEnded {
 			p.ToStatus, p.VoidedAt = string(model.VoucherVoided), rows.TimePtr(now)
 		}
 		row, err := q.ReleaseVoucher(ctx, p)

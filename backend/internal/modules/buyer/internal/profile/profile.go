@@ -119,6 +119,20 @@ func (service *Service) LockActive(ctx context.Context, id int64) error {
 	return stint.RequireActiveShared(ctx, store.New(service.deps.DB.Conn(ctx)), id)
 }
 
+func (service *Service) LockExisting(ctx context.Context, ids []int64) ([]int64, error) {
+	if err := model.BatchIDs(ids); err != nil {
+		return nil, err
+	}
+	if _, ok := db.TxFrom(ctx); !ok {
+		return nil, errors.New("buyer：LockExisting 必須在 transaction 內呼叫")
+	}
+	existing, err := store.New(service.deps.DB.Conn(ctx)).LockExistingShared(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("buyer：鎖定買家：%w", err)
+	}
+	return existing, nil
+}
+
 func (service *Service) LockNotClosed(ctx context.Context, id int64) error {
 	if err := model.Positive(id); err != nil {
 		return err

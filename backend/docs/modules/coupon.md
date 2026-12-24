@@ -9,6 +9,7 @@
 - 可領活動在 `CouponPublicService.ListClaimableCampaigns`，未登入也能讀；買家與店家共用 `CouponAppService`，身分由方法決定：`ListMyVouchers`、`ClaimCoupon` 以呼叫者的買家身分（賣家帳號用它的買家身分）；`CreateCampaign`、`ListCampaigns`、`GetCampaign`、`EndCampaign` 以呼叫者此刻的店，店家不由請求指定。
 - 後台可以看到平台與店家的所有活動，但只能建立與發布平台的活動；店家的活動由店家自己管理，後台對它們的動作只有作廢單張券；提前結束與指定發放只能用在平台的活動。後台寫入都留後台動作紀錄（與領域變更同一個 transaction），唯讀方法不留。
 - 買家停用（刪帳，`BuyerDeleted`）只作廢該買家 AVAILABLE 的券：不能再用、不發到期提醒；列保留。`BuyerErasable` 後由 `coupon.purge_buyer` 刪指定名單（`coupon.purge_sweep` 每 15 分鐘補排）；買家帳號被保留時全部保留，店家被保留時保留該店活動的名單。
+- 領券與指定發放在自己的 transaction 裡先鎖買家（`buyer.LockExisting`）、再鎖活動，和刪帳互斥：已關閉的買家領不到券。
 - 賣家看指定名單時不列已停用的買家；營運後台不隱藏。
 
 ## 2. ID

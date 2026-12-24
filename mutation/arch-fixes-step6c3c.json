@@ -251,6 +251,33 @@
       "new": "return held.stores[id] && false }) {\n\t\t\t\t\t\tfree",
       "test": "internal/modules/notification ^TestRecipientPurgeKeepsHeldPartiesUntilReleased$",
       "why": "帳號範圍的清除刪掉保留店家的列"
+    },
+    {
+      "id": "coupon-claim-ignores-closed-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "if len(open) != 1 {",
+      "new": "if len(open) > 1 {",
+      "test": "internal/modules/coupon ^TestClaimAndIssueLockTheBuyerBeforeTheCampaign$",
+      "why": "已關閉的買家仍領到券"
+    },
+    {
+      "id": "coupon-issue-ignores-closed-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "if len(existing) != len(buyers) {",
+      "new": "if len(existing) > len(buyers) {",
+      "test": "internal/modules/coupon ^TestClaimAndIssueLockTheBuyerBeforeTheCampaign$",
+      "why": "已關閉的買家仍被發券"
+    },
+    {
+      "id": "buyer-lock-existing-without-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/store/buyers.sql.go",
+      "old": "AND status <> 'CLOSED' AND pii_cleared_at IS NULL\nORDER BY buyer_id\nFOR KEY SHARE",
+      "new": "AND status <> 'CLOSED' AND pii_cleared_at IS NULL\nORDER BY buyer_id",
+      "test": "internal/modules/buyer ^TestLockExistingSkipsClosedBuyersAndBlocksClosingUntilCommit$",
+      "why": "領券沒有擋住同時的關閉"
     }
   ]
 }

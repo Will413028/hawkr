@@ -36,6 +36,7 @@ type couponBuyers struct{ buyers buyerReader }
 
 type buyerReader interface {
 	BatchMeta(ctx context.Context, ids []int64) ([]buyer.Profile, error)
+	LockExisting(ctx context.Context, ids []int64) ([]int64, error)
 }
 
 func (b couponBuyers) Existing(ctx context.Context, ids []int64) ([]int64, error) {
@@ -48,6 +49,18 @@ func (b couponBuyers) Existing(ctx context.Context, ids []int64) ([]int64, error
 		for _, p := range ps {
 			out = append(out, p.BuyerID)
 		}
+	}
+	return out, nil
+}
+
+func (b couponBuyers) LockExisting(ctx context.Context, ids []int64) ([]int64, error) {
+	out := make([]int64, 0, len(ids))
+	for chunk := range slices.Chunk(slices.Sorted(slices.Values(ids)), buyer.MaxBatchSize) {
+		existing, err := b.buyers.LockExisting(ctx, chunk)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, existing...)
 	}
 	return out, nil
 }
