@@ -77,6 +77,14 @@ service PaymentAdminService {
   }
 
   rpc ResolvePaymentRefundDuplicate(ResolvePaymentRefundDuplicateRequest) returns (ResolvePaymentRefundDuplicateResponse);
+
+  rpc ListPaymentDisputes(ListPaymentDisputesRequest) returns (ListPaymentDisputesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc AssignPaymentDispute(AssignPaymentDisputeRequest) returns (AssignPaymentDisputeResponse);
+
+  rpc SetPaymentDisputeAbsorbed(SetPaymentDisputeAbsorbedRequest) returns (SetPaymentDisputeAbsorbedResponse);
 }
 
 // PaymentAccount 是後台看到的店家收款帳戶（payment 模組擁有，擁有者是店家）。
@@ -381,3 +389,62 @@ message ResolvePaymentRefundDuplicateRequest {
 }
 
 message ResolvePaymentRefundDuplicateResponse {}
+
+enum PaymentDisputeAction {
+  PAYMENT_DISPUTE_ACTION_UNSPECIFIED = 0;
+  PAYMENT_DISPUTE_ACTION_ASSIGN = 1;
+  PAYMENT_DISPUTE_ACTION_ABSORB = 2;
+  PAYMENT_DISPUTE_ACTION_CHARGE_SELLER = 3;
+}
+
+message PaymentDisputeOrder {
+  string payment_order_id = 1;
+  string order_no = 2;
+  string store_id = 3;
+  google.type.Money amount = 4;
+  bool allocated = 5;
+  google.type.Money deduction = 6;
+}
+
+message PaymentDispute {
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string external_dispute_id = 2;
+  string payment_id = 3;
+  hawkr.payment.v1alpha1.PaymentDisputeStatus status = 4;
+  google.type.Money amount = 5;
+  google.type.Money debited_amount = 6;
+  google.protobuf.Timestamp open_time = 7;
+  google.protobuf.Timestamp close_time = 8;
+  bool needs_assignment = 9;
+  bool platform_absorbed = 10;
+  repeated PaymentDisputeOrder orders = 11;
+  repeated PaymentDisputeAction available_actions = 12;
+}
+
+message ListPaymentDisputesRequest {
+  string order_no = 1;
+  bool needs_assignment_only = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListPaymentDisputesResponse {
+  repeated PaymentDispute disputes = 1;
+  string next_page_token = 2;
+}
+
+message AssignPaymentDisputeRequest {
+  string dispute_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string payment_order_id = 2 [(google.api.field_behavior) = REQUIRED];
+  string reason = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message AssignPaymentDisputeResponse {}
+
+message SetPaymentDisputeAbsorbedRequest {
+  string dispute_id = 1 [(google.api.field_behavior) = REQUIRED];
+  bool platform_absorbed = 2 [(google.api.field_behavior) = OPTIONAL];
+  string reason = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message SetPaymentDisputeAbsorbedResponse {}

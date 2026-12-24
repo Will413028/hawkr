@@ -333,6 +333,8 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 		return t.PaymentPaymentAnomalyOutcome(goldenEnum(c.Value, "PAYMENT_ANOMALY_OUTCOME_"))
 	case "payment.PaymentAnomalyResolutionReason":
 		return t.PaymentPaymentAnomalyResolutionReason(goldenEnum(c.Value, "PAYMENT_ANOMALY_RESOLUTION_REASON_"))
+	case "payment.PaymentDisputeStatus":
+		return t.PaymentPaymentDisputeStatus(goldenEnum(c.Value, "PAYMENT_DISPUTE_STATUS_"))
 	case "payment.PaymentMovementKind":
 		return t.PaymentPaymentMovementKind(goldenEnum(c.Value, "PAYMENT_MOVEMENT_KIND_"))
 	case "payment.PaymentMovementStatus":

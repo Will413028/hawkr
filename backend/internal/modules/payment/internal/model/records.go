@@ -129,6 +129,27 @@ const (
 	DisputeAllocationManual DisputeAllocation = "MANUAL"
 )
 
+type DisputeOutcome string
+
+const (
+	DisputeOutcomeOpen   DisputeOutcome = "OPEN"
+	DisputeOutcomeWon    DisputeOutcome = "WON"
+	DisputeOutcomeLost   DisputeOutcome = "LOST"
+	DisputeOutcomeClosed DisputeOutcome = "CLOSED"
+)
+
+func DisputeOutcomeValues() []DisputeOutcome {
+	return []DisputeOutcome{DisputeOutcomeOpen, DisputeOutcomeWon, DisputeOutcomeLost, DisputeOutcomeClosed}
+}
+
+type SellerDispute struct {
+	Outcome          DisputeOutcome
+	Amount           *int64
+	Currency         string
+	ClosedAt         *time.Time
+	PlatformAbsorbed bool
+}
+
 type DisputeFilter struct {
 	OrderNo             string
 	NeedsAssignmentOnly bool
@@ -139,6 +160,7 @@ type DisputeOrder struct {
 	OrderNo        string
 	StoreID        int64
 	OrderAmount    int64
+	Currency       string
 	Allocated      bool
 	Weight         *int64
 	Debited        *int64
@@ -151,6 +173,7 @@ type DisputeRecord struct {
 	PaymentID          uuid.UUID
 	ExternalDisputeID  string
 	Status             string
+	Outcome            DisputeOutcome
 	OpenedAt           time.Time
 	ClosedAt           *time.Time
 	Amount             *int64
@@ -186,4 +209,5 @@ type OrderEarnings struct {
 
 	Outstanding *int64
 	HoldReason  EarningsHoldReason
+	Disputes    []SellerDispute
 }

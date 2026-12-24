@@ -162,6 +162,27 @@ VALUES ($1, $2, $3, $4, $5, 'lost', $6, $6, $6)`, uuid.NewV7(), payment.ChargeFa
 			}
 			return "payment_refund_duplicate", id.String(), err
 		},
+		paymentv1alpha1connect.PaymentAdminServiceAssignPaymentDisputeProcedure: func(store int64) (string, string, error) {
+			paymentID, first, second, disputeID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+			exec(`INSERT INTO payment.payments (id, buyer_id, amount, currency, provider, description, status, external_payment_id, external_charge_id, paid_at, created_at, updated_at)
+VALUES ($1, $2, 200, 'TWD', $3, '藍色 T 恤', 'SUCCEEDED', $5, 'ch_d', $4, $4, $4)`, paymentID, store, payment.ChargeFakeName, now, "pi_"+paymentID.String())
+			exec(`INSERT INTO payment.payment_attempts (id, payment_id, external_payment_id, created_at) VALUES ($1, $2, $3, $4)`, uuid.NewV7(), paymentID, "pi_"+paymentID.String(), now)
+			for _, id := range []uuid.UUID{first, second} {
+				exec(`INSERT INTO payment.payment_orders (id, payment_id, order_no, store_id, amount, currency, created_at) VALUES ($1, $2, $3, $4, 100, 'TWD', $5)`, id, paymentID, "AUDIT-"+id.String(), store, now)
+			}
+			exec(`INSERT INTO payment.disputes (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, fetched_at, settlement_currency, settlement_debited, allocation)
+VALUES ($1, $2, $3, $4, $5, 'needs_response', $6, $6, 'TWD', 50, 'MANUAL')`, disputeID, payment.ChargeFakeName, "dp_"+disputeID.String(), paymentID, "pi_"+paymentID.String(), now)
+			_, err := client.AssignPaymentDispute(ctx, connect.NewRequest(&adminpb.AssignPaymentDisputeRequest{DisputeId: disputeID.String(), PaymentOrderId: second.String(), Reason: "買家指第二張"}))
+			return "payment_dispute", disputeID.String(), err
+		},
+		paymentv1alpha1connect.PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure: func(store int64) (string, string, error) {
+			paymentID, refundID, _ := seedRefund(t, exec, now, store, "NEEDS_ACTION")
+			disputeID := uuid.NewV7()
+			exec(`INSERT INTO payment.disputes (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, fetched_at)
+VALUES ($1, $2, $3, $4, $5, 'needs_response', $6, $6)`, disputeID, payment.ChargeFakeName, "dp_"+refundID.String(), paymentID, "pi_"+paymentID.String(), now)
+			_, err := client.SetPaymentDisputeAbsorbed(ctx, connect.NewRequest(&adminpb.SetPaymentDisputeAbsorbedRequest{DisputeId: disputeID.String(), PlatformAbsorbed: true, Reason: "有送達證明"}))
+			return "payment_dispute", disputeID.String(), err
+		},
 	}
 	paymentID, stuckID, attemptID := seedRefund(t, exec, now, 400, "NEEDS_ACTION")
 	exec(`UPDATE payment.refund_attempts SET failure_reason = 'provider_not_found' WHERE id = $1`, attemptID)

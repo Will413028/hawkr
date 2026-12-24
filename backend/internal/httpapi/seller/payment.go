@@ -140,5 +140,23 @@ func (h *App) GetMyOrderEarnings(ctx context.Context, req *connect.Request[pb.Ge
 	if err := amounts.Err(); err != nil {
 		return nil, err
 	}
+	if out.Disputes, err = orderDisputes(got.Disputes); err != nil {
+		return nil, err
+	}
 	return connect.NewResponse(out), nil
+}
+
+func orderDisputes(in []payment.SellerDispute) ([]*pb.OrderDispute, error) {
+	out := make([]*pb.OrderDispute, len(in))
+	for i, d := range in {
+		amounts := rpc.NewAmounts(d.Currency)
+		out[i] = &pb.OrderDispute{
+			Status: rpc.EnumToProto[paymentpb.PaymentDisputeStatus](d.Outcome), Amount: amounts.Opt(d.Amount),
+			CloseTime: optTimestamp(d.ClosedAt), PlatformAbsorbed: d.PlatformAbsorbed,
+		}
+		if err := amounts.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }

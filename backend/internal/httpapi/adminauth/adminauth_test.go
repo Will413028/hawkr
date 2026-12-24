@@ -71,8 +71,8 @@ func TestDeclarationsMatchTheServiceDescriptors(t *testing.T) {
 	if err := Check(svcs); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := len(declarations), methodCount(t); got != want || got != 156 {
-		t.Fatalf("declarations=%d methods=%d，預期 156", got, want)
+	if got, want := len(declarations), methodCount(t); got != want || got != 159 {
+		t.Fatalf("declarations=%d methods=%d，預期 159", got, want)
 	}
 
 	for procedure := range declarations {
@@ -305,6 +305,9 @@ func TestPaymentPurgeActionsRequireTheirOwnPermissions(t *testing.T) {
 		paymentv1alpha1connect.PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure: "payment.refunds.record_recovery",
 		paymentv1alpha1connect.PaymentAdminServiceListPaymentRefundDuplicatesProcedure:        "payment.refund_duplicates.list",
 		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentRefundDuplicateProcedure:      "payment.refund_duplicates.resolve",
+		paymentv1alpha1connect.PaymentAdminServiceListPaymentDisputesProcedure:                "payment.disputes.list",
+		paymentv1alpha1connect.PaymentAdminServiceAssignPaymentDisputeProcedure:               "payment.disputes.assign",
+		paymentv1alpha1connect.PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure:          "payment.disputes.set_absorbed",
 	} {
 		got, ok := declarations[procedure]
 		if !ok || got.permission != want || got.exemptReason != "" || !adminperm.InCatalog(want) {
@@ -391,6 +394,8 @@ func TestEveryDeclarationHasAnAuditModeAndPaymentWritesAreAudited(t *testing.T) 
 		paymentv1alpha1connect.PaymentAdminServiceRecordExternalPaymentRefundProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceRecordPaymentRefundDisputeRecoveryProcedure,
 		paymentv1alpha1connect.PaymentAdminServiceResolvePaymentRefundDuplicateProcedure,
+		paymentv1alpha1connect.PaymentAdminServiceAssignPaymentDisputeProcedure,
+		paymentv1alpha1connect.PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure,
 		orderingv1alpha1connect.OrderingAdminServiceWaiveOrderRefundProcedure,
 		sellerv1alpha1connect.SellerGovernanceAdminServiceResolveMatchReviewProcedure,
 		identityv1alpha1connect.IdentityAdminServiceRevealAccountEmailProcedure,

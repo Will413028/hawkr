@@ -1448,6 +1448,31 @@ extension Hawkr_Payment_V1alpha1_PaymentAnomalyResolutionReason {
   }
 }
 
+extension Hawkr_Payment_V1alpha1_PaymentDisputeStatus {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "處理中"
+    case (.en, 1):
+      return "In progress"
+    case (.zhTw, 2):
+      return "賣家勝訴"
+    case (.en, 2):
+      return "Seller won"
+    case (.zhTw, 3):
+      return "買家勝訴"
+    case (.en, 3):
+      return "Buyer won"
+    case (.zhTw, 4):
+      return "已結束"
+    case (.en, 4):
+      return "Closed"
+    default:
+      return nil
+    }
+  }
+}
+
 extension Hawkr_Payment_V1alpha1_PaymentMovementKind {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {

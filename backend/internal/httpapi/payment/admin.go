@@ -40,6 +40,9 @@ type AdminModule interface {
 	RecordDisputeRecovery(ctx context.Context, actor payment.AdminActor, refundID uuid.UUID, externalDisputeID string) error
 	ListPaymentRefundDuplicates(ctx context.Context, orderNo string, after *payment.RecordCursor, size int32) (payment.RefundDuplicatePage, error)
 	ResolveDuplicateRefund(ctx context.Context, actor payment.AdminActor, duplicateID uuid.UUID, resolution payment.DuplicateResolution, note string) error
+	ListDisputes(ctx context.Context, f payment.DisputeFilter, after *payment.RecordCursor, size int32) (payment.DisputeRecordPage, error)
+	AssignDispute(ctx context.Context, actor payment.AdminActor, disputeID, paymentOrderID uuid.UUID, reason string) error
+	SetDisputeAbsorbed(ctx context.Context, actor payment.AdminActor, disputeID uuid.UUID, absorbed bool, reason string) error
 }
 
 func actorFrom(ctx context.Context, procedure string) (payment.AdminActor, error) {

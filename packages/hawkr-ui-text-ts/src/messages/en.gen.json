@@ -618,6 +618,12 @@
       "PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED": "Provider executed it, not recorded locally",
       "PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED": "Provider did not execute the call"
     },
+    "PaymentDisputeStatus": {
+      "PAYMENT_DISPUTE_STATUS_CLOSED": "Closed",
+      "PAYMENT_DISPUTE_STATUS_LOST": "Buyer won",
+      "PAYMENT_DISPUTE_STATUS_OPEN": "In progress",
+      "PAYMENT_DISPUTE_STATUS_WON": "Seller won"
+    },
     "PaymentMovementKind": {
       "PAYMENT_MOVEMENT_KIND_REVERSAL": "Reversal",
       "PAYMENT_MOVEMENT_KIND_TRANSFER": "Transfer"

@@ -598,6 +598,14 @@ message GetMyOrderEarningsResponse {
   google.type.Money net_amount = 2;
   google.type.Money outstanding_amount = 3;
   hawkr.payment.v1alpha1.EarningsHoldReason hold_reason = 4;
+  repeated OrderDispute disputes = 5;
+}
+
+message OrderDispute {
+  hawkr.payment.v1alpha1.PaymentDisputeStatus status = 1;
+  google.type.Money amount = 2;
+  google.protobuf.Timestamp close_time = 3;
+  bool platform_absorbed = 4;
 }
 
 message RefreshMyPaymentAccountRequest {}

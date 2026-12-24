@@ -1467,7 +1467,12 @@
 			"toRecover": "待收回 {amount}",
 			"loading": "載入中…",
 			"failed": "無法讀取撥款資料",
-			"retry": "重試"
+			"retry": "重試",
+			"disputeOpen": "買家向銀行提出爭議，{amount} 暫時保留，結果出來後再處理。",
+			"disputePending": "買家向銀行提出爭議，平台正在確認金額。",
+			"disputeWon": "銀行爭議已結束，款項歸你。",
+			"disputeLost": "銀行爭議已結束，{amount} 已退給買家，會從這筆訂單的撥款扣除。",
+			"disputeAbsorbed": "銀行爭議由平台承擔，不影響你的撥款。"
 		}
 	},
 	"checkout": {

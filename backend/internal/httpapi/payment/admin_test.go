@@ -57,6 +57,32 @@ type paymentAdminModule struct {
 	mappingDeleted   int64
 	actors           []payment.AdminActor
 	err              error
+	disputes         payment.DisputeRecordPage
+	disputeFilter    payment.DisputeFilter
+	disputeCalls     []disputeCall
+}
+
+type disputeCall struct {
+	actor    payment.AdminActor
+	id       uuid.UUID
+	orderID  uuid.UUID
+	absorbed bool
+	reason   string
+}
+
+func (m *paymentAdminModule) ListDisputes(_ context.Context, f payment.DisputeFilter, after *payment.RecordCursor, size int32) (payment.DisputeRecordPage, error) {
+	m.disputeFilter, m.gotAfter, m.gotSize = f, after, size
+	return m.disputes, m.err
+}
+
+func (m *paymentAdminModule) AssignDispute(_ context.Context, actor payment.AdminActor, id, orderID uuid.UUID, reason string) error {
+	m.disputeCalls = append(m.disputeCalls, disputeCall{actor: actor, id: id, orderID: orderID, reason: reason})
+	return m.err
+}
+
+func (m *paymentAdminModule) SetDisputeAbsorbed(_ context.Context, actor payment.AdminActor, id uuid.UUID, absorbed bool, reason string) error {
+	m.disputeCalls = append(m.disputeCalls, disputeCall{actor: actor, id: id, absorbed: absorbed, reason: reason})
+	return m.err
 }
 
 func (m *paymentAdminModule) RetryAccountPurge(_ context.Context, actor payment.AdminActor, id int64) (payment.Account, error) {
@@ -717,7 +743,10 @@ func TestRefundActionsRefuseAnAdminWithoutARole(t *testing.T) {
 	_, dispute := client.RecordPaymentRefundDisputeRecovery(ctx, connect.NewRequest(&adminpb.RecordPaymentRefundDisputeRecoveryRequest{}))
 	_, resolve := client.ResolvePaymentRefundDuplicate(ctx, connect.NewRequest(&adminpb.ResolvePaymentRefundDuplicateRequest{}))
 	_, list := client.ListPaymentRefundDuplicates(ctx, connect.NewRequest(&adminpb.ListPaymentRefundDuplicatesRequest{}))
-	for name, err := range map[string]error{"retry": retry, "external": external, "dispute": dispute, "resolve": resolve, "list": list} {
+	_, disputes := client.ListPaymentDisputes(ctx, connect.NewRequest(&adminpb.ListPaymentDisputesRequest{}))
+	_, assign := client.AssignPaymentDispute(ctx, connect.NewRequest(&adminpb.AssignPaymentDisputeRequest{}))
+	_, absorb := client.SetPaymentDisputeAbsorbed(ctx, connect.NewRequest(&adminpb.SetPaymentDisputeAbsorbedRequest{}))
+	for name, err := range map[string]error{"retry": retry, "external": external, "dispute": dispute, "resolve": resolve, "list": list, "disputes": disputes, "assign": assign, "absorb": absorb} {
 		if connect.CodeOf(err) != connect.CodePermissionDenied {
 			t.Errorf("%s = %v", name, err)
 		}

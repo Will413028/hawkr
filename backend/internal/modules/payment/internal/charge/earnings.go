@@ -35,7 +35,12 @@ func (s *Service) orderEarnings(ctx context.Context, storeID int64, orderNo stri
 	if !found {
 		return model.OrderEarnings{}, apperr.NotFound("找不到這張訂單的入帳")
 	}
-	return s.withOutstanding(ctx, storeID, orderNo)
+	out, err := s.withOutstanding(ctx, storeID, orderNo)
+	if err != nil {
+		return model.OrderEarnings{}, err
+	}
+	out.Disputes, err = s.sellerDisputes(ctx, storeID, orderNo)
+	return out, err
 }
 
 func (s *Service) withOutstanding(ctx context.Context, storeID int64, orderNo string) (model.OrderEarnings, error) {

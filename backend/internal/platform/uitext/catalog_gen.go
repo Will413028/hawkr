@@ -2268,6 +2268,32 @@ func (t Text) PaymentPaymentAnomalyResolutionReason(v string) (string, bool) {
 	return "", false
 }
 
+func (t Text) PaymentPaymentDisputeStatus(v string) (string, bool) {
+	if t.Locale() == EN {
+		switch v {
+		case "OPEN":
+			return "In progress", true
+		case "WON":
+			return "Seller won", true
+		case "LOST":
+			return "Buyer won", true
+		case "CLOSED":
+			return "Closed", true
+		}
+	}
+	switch v {
+	case "OPEN":
+		return "處理中", true
+	case "WON":
+		return "賣家勝訴", true
+	case "LOST":
+		return "買家勝訴", true
+	case "CLOSED":
+		return "已結束", true
+	}
+	return "", false
+}
+
 func (t Text) PaymentPaymentMovementKind(v string) (string, bool) {
 	if t.Locale() == EN {
 		switch v {

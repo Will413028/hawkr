@@ -84,6 +84,15 @@ const (
 	// PaymentAdminServiceResolvePaymentRefundDuplicateProcedure is the fully-qualified name of the
 	// PaymentAdminService's ResolvePaymentRefundDuplicate RPC.
 	PaymentAdminServiceResolvePaymentRefundDuplicateProcedure = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/ResolvePaymentRefundDuplicate"
+	// PaymentAdminServiceListPaymentDisputesProcedure is the fully-qualified name of the
+	// PaymentAdminService's ListPaymentDisputes RPC.
+	PaymentAdminServiceListPaymentDisputesProcedure = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/ListPaymentDisputes"
+	// PaymentAdminServiceAssignPaymentDisputeProcedure is the fully-qualified name of the
+	// PaymentAdminService's AssignPaymentDispute RPC.
+	PaymentAdminServiceAssignPaymentDisputeProcedure = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/AssignPaymentDispute"
+	// PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure is the fully-qualified name of the
+	// PaymentAdminService's SetPaymentDisputeAbsorbed RPC.
+	PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure = "/hawkr.admin.payment.v1alpha1.PaymentAdminService/SetPaymentDisputeAbsorbed"
 )
 
 // PaymentAdminServiceClient is a client for the hawkr.admin.payment.v1alpha1.PaymentAdminService
@@ -125,6 +134,9 @@ type PaymentAdminServiceClient interface {
 	RecordPaymentRefundDisputeRecovery(context.Context, *connect.Request[v1alpha1.RecordPaymentRefundDisputeRecoveryRequest]) (*connect.Response[v1alpha1.RecordPaymentRefundDisputeRecoveryResponse], error)
 	ListPaymentRefundDuplicates(context.Context, *connect.Request[v1alpha1.ListPaymentRefundDuplicatesRequest]) (*connect.Response[v1alpha1.ListPaymentRefundDuplicatesResponse], error)
 	ResolvePaymentRefundDuplicate(context.Context, *connect.Request[v1alpha1.ResolvePaymentRefundDuplicateRequest]) (*connect.Response[v1alpha1.ResolvePaymentRefundDuplicateResponse], error)
+	ListPaymentDisputes(context.Context, *connect.Request[v1alpha1.ListPaymentDisputesRequest]) (*connect.Response[v1alpha1.ListPaymentDisputesResponse], error)
+	AssignPaymentDispute(context.Context, *connect.Request[v1alpha1.AssignPaymentDisputeRequest]) (*connect.Response[v1alpha1.AssignPaymentDisputeResponse], error)
+	SetPaymentDisputeAbsorbed(context.Context, *connect.Request[v1alpha1.SetPaymentDisputeAbsorbedRequest]) (*connect.Response[v1alpha1.SetPaymentDisputeAbsorbedResponse], error)
 }
 
 // NewPaymentAdminServiceClient constructs a client for the
@@ -241,6 +253,25 @@ func NewPaymentAdminServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(paymentAdminServiceMethods.ByName("ResolvePaymentRefundDuplicate")),
 			connect.WithClientOptions(opts...),
 		),
+		listPaymentDisputes: connect.NewClient[v1alpha1.ListPaymentDisputesRequest, v1alpha1.ListPaymentDisputesResponse](
+			httpClient,
+			baseURL+PaymentAdminServiceListPaymentDisputesProcedure,
+			connect.WithSchema(paymentAdminServiceMethods.ByName("ListPaymentDisputes")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		assignPaymentDispute: connect.NewClient[v1alpha1.AssignPaymentDisputeRequest, v1alpha1.AssignPaymentDisputeResponse](
+			httpClient,
+			baseURL+PaymentAdminServiceAssignPaymentDisputeProcedure,
+			connect.WithSchema(paymentAdminServiceMethods.ByName("AssignPaymentDispute")),
+			connect.WithClientOptions(opts...),
+		),
+		setPaymentDisputeAbsorbed: connect.NewClient[v1alpha1.SetPaymentDisputeAbsorbedRequest, v1alpha1.SetPaymentDisputeAbsorbedResponse](
+			httpClient,
+			baseURL+PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure,
+			connect.WithSchema(paymentAdminServiceMethods.ByName("SetPaymentDisputeAbsorbed")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -262,6 +293,9 @@ type paymentAdminServiceClient struct {
 	recordPaymentRefundDisputeRecovery *connect.Client[v1alpha1.RecordPaymentRefundDisputeRecoveryRequest, v1alpha1.RecordPaymentRefundDisputeRecoveryResponse]
 	listPaymentRefundDuplicates        *connect.Client[v1alpha1.ListPaymentRefundDuplicatesRequest, v1alpha1.ListPaymentRefundDuplicatesResponse]
 	resolvePaymentRefundDuplicate      *connect.Client[v1alpha1.ResolvePaymentRefundDuplicateRequest, v1alpha1.ResolvePaymentRefundDuplicateResponse]
+	listPaymentDisputes                *connect.Client[v1alpha1.ListPaymentDisputesRequest, v1alpha1.ListPaymentDisputesResponse]
+	assignPaymentDispute               *connect.Client[v1alpha1.AssignPaymentDisputeRequest, v1alpha1.AssignPaymentDisputeResponse]
+	setPaymentDisputeAbsorbed          *connect.Client[v1alpha1.SetPaymentDisputeAbsorbedRequest, v1alpha1.SetPaymentDisputeAbsorbedResponse]
 }
 
 // GetPaymentAccount calls hawkr.admin.payment.v1alpha1.PaymentAdminService.GetPaymentAccount.
@@ -354,6 +388,22 @@ func (c *paymentAdminServiceClient) ResolvePaymentRefundDuplicate(ctx context.Co
 	return c.resolvePaymentRefundDuplicate.CallUnary(ctx, req)
 }
 
+// ListPaymentDisputes calls hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentDisputes.
+func (c *paymentAdminServiceClient) ListPaymentDisputes(ctx context.Context, req *connect.Request[v1alpha1.ListPaymentDisputesRequest]) (*connect.Response[v1alpha1.ListPaymentDisputesResponse], error) {
+	return c.listPaymentDisputes.CallUnary(ctx, req)
+}
+
+// AssignPaymentDispute calls hawkr.admin.payment.v1alpha1.PaymentAdminService.AssignPaymentDispute.
+func (c *paymentAdminServiceClient) AssignPaymentDispute(ctx context.Context, req *connect.Request[v1alpha1.AssignPaymentDisputeRequest]) (*connect.Response[v1alpha1.AssignPaymentDisputeResponse], error) {
+	return c.assignPaymentDispute.CallUnary(ctx, req)
+}
+
+// SetPaymentDisputeAbsorbed calls
+// hawkr.admin.payment.v1alpha1.PaymentAdminService.SetPaymentDisputeAbsorbed.
+func (c *paymentAdminServiceClient) SetPaymentDisputeAbsorbed(ctx context.Context, req *connect.Request[v1alpha1.SetPaymentDisputeAbsorbedRequest]) (*connect.Response[v1alpha1.SetPaymentDisputeAbsorbedResponse], error) {
+	return c.setPaymentDisputeAbsorbed.CallUnary(ctx, req)
+}
+
 // PaymentAdminServiceHandler is an implementation of the
 // hawkr.admin.payment.v1alpha1.PaymentAdminService service.
 type PaymentAdminServiceHandler interface {
@@ -393,6 +443,9 @@ type PaymentAdminServiceHandler interface {
 	RecordPaymentRefundDisputeRecovery(context.Context, *connect.Request[v1alpha1.RecordPaymentRefundDisputeRecoveryRequest]) (*connect.Response[v1alpha1.RecordPaymentRefundDisputeRecoveryResponse], error)
 	ListPaymentRefundDuplicates(context.Context, *connect.Request[v1alpha1.ListPaymentRefundDuplicatesRequest]) (*connect.Response[v1alpha1.ListPaymentRefundDuplicatesResponse], error)
 	ResolvePaymentRefundDuplicate(context.Context, *connect.Request[v1alpha1.ResolvePaymentRefundDuplicateRequest]) (*connect.Response[v1alpha1.ResolvePaymentRefundDuplicateResponse], error)
+	ListPaymentDisputes(context.Context, *connect.Request[v1alpha1.ListPaymentDisputesRequest]) (*connect.Response[v1alpha1.ListPaymentDisputesResponse], error)
+	AssignPaymentDispute(context.Context, *connect.Request[v1alpha1.AssignPaymentDisputeRequest]) (*connect.Response[v1alpha1.AssignPaymentDisputeResponse], error)
+	SetPaymentDisputeAbsorbed(context.Context, *connect.Request[v1alpha1.SetPaymentDisputeAbsorbedRequest]) (*connect.Response[v1alpha1.SetPaymentDisputeAbsorbedResponse], error)
 }
 
 // NewPaymentAdminServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -504,6 +557,25 @@ func NewPaymentAdminServiceHandler(svc PaymentAdminServiceHandler, opts ...conne
 		connect.WithSchema(paymentAdminServiceMethods.ByName("ResolvePaymentRefundDuplicate")),
 		connect.WithHandlerOptions(opts...),
 	)
+	paymentAdminServiceListPaymentDisputesHandler := connect.NewUnaryHandler(
+		PaymentAdminServiceListPaymentDisputesProcedure,
+		svc.ListPaymentDisputes,
+		connect.WithSchema(paymentAdminServiceMethods.ByName("ListPaymentDisputes")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentAdminServiceAssignPaymentDisputeHandler := connect.NewUnaryHandler(
+		PaymentAdminServiceAssignPaymentDisputeProcedure,
+		svc.AssignPaymentDispute,
+		connect.WithSchema(paymentAdminServiceMethods.ByName("AssignPaymentDispute")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentAdminServiceSetPaymentDisputeAbsorbedHandler := connect.NewUnaryHandler(
+		PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure,
+		svc.SetPaymentDisputeAbsorbed,
+		connect.WithSchema(paymentAdminServiceMethods.ByName("SetPaymentDisputeAbsorbed")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hawkr.admin.payment.v1alpha1.PaymentAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PaymentAdminServiceGetPaymentAccountProcedure:
@@ -538,6 +610,12 @@ func NewPaymentAdminServiceHandler(svc PaymentAdminServiceHandler, opts ...conne
 			paymentAdminServiceListPaymentRefundDuplicatesHandler.ServeHTTP(w, r)
 		case PaymentAdminServiceResolvePaymentRefundDuplicateProcedure:
 			paymentAdminServiceResolvePaymentRefundDuplicateHandler.ServeHTTP(w, r)
+		case PaymentAdminServiceListPaymentDisputesProcedure:
+			paymentAdminServiceListPaymentDisputesHandler.ServeHTTP(w, r)
+		case PaymentAdminServiceAssignPaymentDisputeProcedure:
+			paymentAdminServiceAssignPaymentDisputeHandler.ServeHTTP(w, r)
+		case PaymentAdminServiceSetPaymentDisputeAbsorbedProcedure:
+			paymentAdminServiceSetPaymentDisputeAbsorbedHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -609,4 +687,16 @@ func (UnimplementedPaymentAdminServiceHandler) ListPaymentRefundDuplicates(conte
 
 func (UnimplementedPaymentAdminServiceHandler) ResolvePaymentRefundDuplicate(context.Context, *connect.Request[v1alpha1.ResolvePaymentRefundDuplicateRequest]) (*connect.Response[v1alpha1.ResolvePaymentRefundDuplicateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.payment.v1alpha1.PaymentAdminService.ResolvePaymentRefundDuplicate is not implemented"))
+}
+
+func (UnimplementedPaymentAdminServiceHandler) ListPaymentDisputes(context.Context, *connect.Request[v1alpha1.ListPaymentDisputesRequest]) (*connect.Response[v1alpha1.ListPaymentDisputesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.payment.v1alpha1.PaymentAdminService.ListPaymentDisputes is not implemented"))
+}
+
+func (UnimplementedPaymentAdminServiceHandler) AssignPaymentDispute(context.Context, *connect.Request[v1alpha1.AssignPaymentDisputeRequest]) (*connect.Response[v1alpha1.AssignPaymentDisputeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.payment.v1alpha1.PaymentAdminService.AssignPaymentDispute is not implemented"))
+}
+
+func (UnimplementedPaymentAdminServiceHandler) SetPaymentDisputeAbsorbed(context.Context, *connect.Request[v1alpha1.SetPaymentDisputeAbsorbedRequest]) (*connect.Response[v1alpha1.SetPaymentDisputeAbsorbedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.admin.payment.v1alpha1.PaymentAdminService.SetPaymentDisputeAbsorbed is not implemented"))
 }

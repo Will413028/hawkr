@@ -19,7 +19,7 @@ import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb"
 import type { ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
 import type { AfterSaleType, Carrier, NotReceivedReportStatus, OrderCancellationReason, OrderCancellationRole, OrderRefundState, OrderSource, OrderStatus, ReturnReason, ReturnRequestStatus, ReturnShippingPayer } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
-import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentDisputeStatus, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason, SellerResponseStatus, WriteClosedReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { ReportOutcome as SellerReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
 import type { ContentKind, InquiryKind, InquiryReplyChannel, InquiryState, KYCField, KYCStatus, MeasureBasis, MeasureKind, MeasureRequestKind, MeasureRequestState, MeasureState, OnboardingAction, OnboardingTaskId, RevokeReason, RiskGround, SellerRequirement, ShippingRateKind, StoreField, TerminationGround, ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
@@ -433,6 +433,10 @@ export type UiTextKey =
 	| "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_OTHER"
 	| "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED"
 	| "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED"
+	| "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_CLOSED"
+	| "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_LOST"
+	| "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_OPEN"
+	| "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_WON"
 	| "payment.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_REVERSAL"
 	| "payment.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_TRANSFER"
 	| "payment.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_ANOMALY"
@@ -1945,6 +1949,19 @@ const PAYMENT_PAYMENT_ANOMALY_RESOLUTION_REASON: Readonly<Partial<Record<number,
 
 export function paymentPaymentAnomalyResolutionReason(v: PaymentAnomalyResolutionReason): UiMessage | undefined {
 	const key = PAYMENT_PAYMENT_ANOMALY_RESOLUTION_REASON[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
+const PAYMENT_PAYMENT_DISPUTE_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_OPEN",
+	2: "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_WON",
+	3: "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_LOST",
+	4: "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_CLOSED",
+};
+
+export function paymentPaymentDisputeStatus(v: PaymentDisputeStatus): UiMessage | undefined {
+	const key = PAYMENT_PAYMENT_DISPUTE_STATUS[v];
 	if (key === undefined) return undefined;
 	return { key };
 }

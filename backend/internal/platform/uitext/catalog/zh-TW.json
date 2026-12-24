@@ -1939,6 +1939,26 @@
       "message": "金流商沒有執行",
       "description": "金流商沒有執行這次呼叫（只搭配結果 FAILED）。"
     },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_CLOSED": {
+      "message": "已結束",
+      "description": "爭議沒有輸贏就結束，沒有向任何人扣款。",
+      "descriptionOverride": "爭議沒有輸贏就結束，沒有向任何人扣款。"
+    },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_LOST": {
+      "message": "買家勝訴",
+      "description": "銀行判定買家勝訴，款項退給買家。",
+      "descriptionOverride": "銀行判定買家勝訴，款項退給買家。"
+    },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_OPEN": {
+      "message": "處理中",
+      "description": "爭議還沒有結果。",
+      "descriptionOverride": "爭議還沒有結果。"
+    },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_WON": {
+      "message": "賣家勝訴",
+      "description": "銀行判定賣家勝訴，款項不退給買家。",
+      "descriptionOverride": "銀行判定賣家勝訴，款項不退給買家。"
+    },
     "payment.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_REVERSAL": {
       "message": "收回",
       "description": "向賣家收回已轉出的款項。",

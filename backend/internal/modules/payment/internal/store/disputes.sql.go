@@ -13,7 +13,7 @@ import (
 )
 
 const adminDisputeOrders = `-- name: AdminDisputeOrders :many
-SELECT d.id AS dispute_id, o.id AS payment_order_id, o.order_no, o.store_id, o.amount AS order_amount,
+SELECT d.id AS dispute_id, o.id AS payment_order_id, o.order_no, o.store_id, o.amount AS order_amount, o.currency,
        (x.dispute_id IS NOT NULL)::boolean AS allocated, x.weight, x.settlement_amount, x.assigned_by,
        COALESCE(dd.amount, 0)::bigint AS deduction
 FROM payment.disputes d
@@ -30,6 +30,7 @@ type AdminDisputeOrdersRow struct {
 	OrderNo          string
 	StoreID          int64
 	OrderAmount      int64
+	Currency         string
 	Allocated        bool
 	Weight           *int64
 	SettlementAmount *int64
@@ -52,6 +53,7 @@ func (q *Queries) AdminDisputeOrders(ctx context.Context, disputeIds []uuid.UUID
 			&i.OrderNo,
 			&i.StoreID,
 			&i.OrderAmount,
+			&i.Currency,
 			&i.Allocated,
 			&i.Weight,
 			&i.SettlementAmount,
@@ -80,7 +82,7 @@ CROSS JOIN LATERAL (
 CROSS JOIN LATERAL (
     SELECT (e.effective
         AND d.platform_absorbed_at IS NULL
-        AND d.status <> 'won'
+        AND d.status NOT IN ('won', 'warning_closed', 'prevented')
         AND COALESCE(d.allocation, '') = 'MANUAL'
         AND NOT EXISTS (SELECT 1 FROM payment.dispute_orders x WHERE x.dispute_id = d.id))::boolean AS needs_assignment
 ) n
@@ -398,6 +400,69 @@ func (q *Queries) ReturnedRefundTotalsOfPayment(ctx context.Context, paymentID u
 	for rows.Next() {
 		var i ReturnedRefundTotalsOfPaymentRow
 		if err := rows.Scan(&i.PaymentOrderID, &i.Amount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sellerOrderDisputes = `-- name: SellerOrderDisputes :many
+SELECT d.status, d.closed_at, d.settlement_currency, d.settlement_debited, d.allocation,
+       (d.platform_absorbed_at IS NOT NULL)::boolean AS absorbed,
+       (x.dispute_id IS NULL AND EXISTS (SELECT 1 FROM payment.dispute_orders y WHERE y.dispute_id = d.id))::boolean AS assigned_elsewhere,
+       (x.settlement_amount IS NOT NULL)::boolean AS allocated,
+       COALESCE(dd.amount, 0)::bigint AS deduction,
+       COALESCE(dd.awaiting_record, false)::boolean AS awaiting_record
+FROM payment.payment_orders o
+JOIN payment.disputes d ON d.payment_id = o.payment_id
+LEFT JOIN payment.dispute_orders x ON x.dispute_id = d.id AND x.payment_order_id = o.id
+LEFT JOIN payment.dispute_deductions dd ON dd.dispute_id = d.id AND dd.payment_order_id = o.id
+WHERE o.id = $1
+  AND EXISTS (
+      SELECT 1 FROM payment.payment_attempts a
+      WHERE a.payment_id = d.payment_id AND a.superseded_at IS NULL AND a.external_payment_id = d.external_payment_id
+  )
+ORDER BY d.id DESC
+`
+
+type SellerOrderDisputesRow struct {
+	Status             string
+	ClosedAt           *time.Time
+	SettlementCurrency *string
+	SettlementDebited  *int64
+	Allocation         *string
+	Absorbed           bool
+	AssignedElsewhere  bool
+	Allocated          bool
+	Deduction          int64
+	AwaitingRecord     bool
+}
+
+func (q *Queries) SellerOrderDisputes(ctx context.Context, paymentOrderID uuid.UUID) ([]SellerOrderDisputesRow, error) {
+	rows, err := q.db.Query(ctx, sellerOrderDisputes, paymentOrderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SellerOrderDisputesRow{}
+	for rows.Next() {
+		var i SellerOrderDisputesRow
+		if err := rows.Scan(
+			&i.Status,
+			&i.ClosedAt,
+			&i.SettlementCurrency,
+			&i.SettlementDebited,
+			&i.Allocation,
+			&i.Absorbed,
+			&i.AssignedElsewhere,
+			&i.Allocated,
+			&i.Deduction,
+			&i.AwaitingRecord,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

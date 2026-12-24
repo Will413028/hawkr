@@ -489,6 +489,52 @@ public nonisolated enum Hawkr_Payment_V1alpha1_EarningsHoldReason: SwiftProtobuf
 
 }
 
+public nonisolated enum Hawkr_Payment_V1alpha1_PaymentDisputeStatus: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case `open` // = 1
+  case won // = 2
+  case lost // = 3
+  case closed // = 4
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .open
+    case 2: self = .won
+    case 3: self = .lost
+    case 4: self = .closed
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .open: return 1
+    case .won: return 2
+    case .lost: return 3
+    case .closed: return 4
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Hawkr_Payment_V1alpha1_PaymentDisputeStatus] = [
+    .unspecified,
+    .open,
+    .won,
+    .lost,
+    .closed,
+  ]
+
+}
+
 public nonisolated enum Hawkr_Payment_V1alpha1_PaymentAnomalyKind: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0
@@ -823,6 +869,10 @@ nonisolated extension Hawkr_Payment_V1alpha1_SettlementBlockedReason: SwiftProto
 
 nonisolated extension Hawkr_Payment_V1alpha1_EarningsHoldReason: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0EARNINGS_HOLD_REASON_UNSPECIFIED\0\u{1}EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE\0\u{1}EARNINGS_HOLD_REASON_PROCESSING\0\u{1}EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED\0")
+}
+
+nonisolated extension Hawkr_Payment_V1alpha1_PaymentDisputeStatus: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PAYMENT_DISPUTE_STATUS_UNSPECIFIED\0\u{1}PAYMENT_DISPUTE_STATUS_OPEN\0\u{1}PAYMENT_DISPUTE_STATUS_WON\0\u{1}PAYMENT_DISPUTE_STATUS_LOST\0\u{1}PAYMENT_DISPUTE_STATUS_CLOSED\0")
 }
 
 nonisolated extension Hawkr_Payment_V1alpha1_PaymentAnomalyKind: SwiftProtobuf._ProtoNameProviding {

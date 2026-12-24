@@ -529,6 +529,8 @@ type (
 	DisputeAllocation = model.DisputeAllocation
 	DisputeFilter     = model.DisputeFilter
 	DisputeOrder      = model.DisputeOrder
+	DisputeOutcome    = model.DisputeOutcome
+	SellerDispute     = model.SellerDispute
 	DisputeRecord     = model.DisputeRecord
 	DisputeRecordPage = model.DisputeRecordPage
 )
@@ -536,6 +538,11 @@ type (
 const (
 	DisputeAllocationAuto   = model.DisputeAllocationAuto
 	DisputeAllocationManual = model.DisputeAllocationManual
+
+	DisputeOutcomeOpen   = model.DisputeOutcomeOpen
+	DisputeOutcomeWon    = model.DisputeOutcomeWon
+	DisputeOutcomeLost   = model.DisputeOutcomeLost
+	DisputeOutcomeClosed = model.DisputeOutcomeClosed
 )
 
 type OrderRefundClosure = model.OrderRefundClosure
@@ -691,6 +698,8 @@ func (m *Module) OrderEarnings(ctx context.Context, storeID int64, orderNo strin
 }
 
 func PaymentStatusValues() []PaymentStatus { return model.PaymentStatusValues() }
+
+func DisputeOutcomeValues() []DisputeOutcome { return model.DisputeOutcomeValues() }
 
 func PaymentRefundStatusValues() []PaymentRefundStatus { return model.RefundStatusValues() }
 

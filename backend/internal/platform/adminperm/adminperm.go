@@ -101,6 +101,9 @@ const (
 	PaymentRefundsRecordRecovery           Permission = "payment.refunds.record_recovery"
 	PaymentRefundDuplicatesList            Permission = "payment.refund_duplicates.list"
 	PaymentRefundDuplicatesResolve         Permission = "payment.refund_duplicates.resolve"
+	PaymentDisputesList                    Permission = "payment.disputes.list"
+	PaymentDisputesAssign                  Permission = "payment.disputes.assign"
+	PaymentDisputesSetAbsorbed             Permission = "payment.disputes.set_absorbed"
 	ReviewQueueItemsList                   Permission = "reviewqueue.items.list"
 	SellerStoresList                       Permission = "seller.stores.list"
 	SellerStoresGet                        Permission = "seller.stores.get"
@@ -192,7 +195,7 @@ func Catalog() []Permission {
 		NotificationAnnouncementsList, NotificationAnnouncementsCreate, NotificationDeliveriesResend, NotificationUnreachedNotificationsList,
 		OrderingOrdersList, OrderingOrdersGet, OrderingRecipientContactsReveal, OrderingReturnDetailsReveal, OrderingRefundsWaive,
 		PaymentAccountsGet, PaymentAccountsRefresh, PaymentAccountsRetryCreate, PaymentAccountsRetryPurge, PaymentAccountsDeleteMapping,
-		PaymentPaymentsList, PaymentMovementsList, PaymentSettlementsList, PaymentSettlementsRetry, PaymentRefundsList, PaymentAnomaliesResolve, PaymentRefundsRetry, PaymentRefundsRecordExternal, PaymentRefundsRecordRecovery, PaymentRefundDuplicatesList, PaymentRefundDuplicatesResolve,
+		PaymentPaymentsList, PaymentMovementsList, PaymentSettlementsList, PaymentSettlementsRetry, PaymentRefundsList, PaymentAnomaliesResolve, PaymentRefundsRetry, PaymentRefundsRecordExternal, PaymentRefundsRecordRecovery, PaymentRefundDuplicatesList, PaymentRefundDuplicatesResolve, PaymentDisputesList, PaymentDisputesAssign, PaymentDisputesSetAbsorbed,
 		ReviewQueueItemsList,
 		SellerStoresList, SellerStoresGet, SellerStoresBatchGet, SellerStoreContactsReveal,
 		SellerStoreStatsGet, SellerStoreOnboardingGet,

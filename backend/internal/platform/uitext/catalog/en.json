@@ -816,6 +816,18 @@
     "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED": {
       "message": "Provider did not execute the call"
     },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_CLOSED": {
+      "message": "Closed"
+    },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_LOST": {
+      "message": "Buyer won"
+    },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_OPEN": {
+      "message": "In progress"
+    },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_WON": {
+      "message": "Seller won"
+    },
     "payment.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_REVERSAL": {
       "message": "Reversal"
     },

@@ -2400,12 +2400,49 @@ public nonisolated struct Hawkr_Seller_V1alpha1_GetMyOrderEarningsResponse: Send
 
   public var holdReason: Hawkr_Payment_V1alpha1_EarningsHoldReason = .unspecified
 
+  public var disputes: [Hawkr_Seller_V1alpha1_OrderDispute] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _netAmount: Google_Type_Money? = nil
   fileprivate var _outstandingAmount: Google_Type_Money? = nil
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_OrderDispute: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var status: Hawkr_Payment_V1alpha1_PaymentDisputeStatus = .unspecified
+
+  public var amount: Google_Type_Money {
+    get {_amount ?? Google_Type_Money()}
+    set {_amount = newValue}
+  }
+  /// Returns true if `amount` has been explicitly set.
+  public var hasAmount: Bool {self._amount != nil}
+  /// Clears the value of `amount`. Subsequent reads from it will return its default value.
+  public mutating func clearAmount() {self._amount = nil}
+
+  public var closeTime: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_closeTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_closeTime = newValue}
+  }
+  /// Returns true if `closeTime` has been explicitly set.
+  public var hasCloseTime: Bool {self._closeTime != nil}
+  /// Clears the value of `closeTime`. Subsequent reads from it will return its default value.
+  public mutating func clearCloseTime() {self._closeTime = nil}
+
+  public var platformAbsorbed: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _amount: Google_Type_Money? = nil
+  fileprivate var _closeTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
 public nonisolated struct Hawkr_Seller_V1alpha1_RefreshMyPaymentAccountRequest: Sendable {
@@ -6131,7 +6168,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_GetMyOrderEarningsRequest: SwiftProt
 
 nonisolated extension Hawkr_Seller_V1alpha1_GetMyOrderEarningsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetMyOrderEarningsResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}net_amount\0\u{3}outstanding_amount\0\u{3}hold_reason\0\u{b}entries\0\u{c}\u{1}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}net_amount\0\u{3}outstanding_amount\0\u{3}hold_reason\0\u{1}disputes\0\u{b}entries\0\u{c}\u{1}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -6142,6 +6179,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_GetMyOrderEarningsResponse: SwiftPro
       case 2: try { try decoder.decodeSingularMessageField(value: &self._netAmount) }()
       case 3: try { try decoder.decodeSingularMessageField(value: &self._outstandingAmount) }()
       case 4: try { try decoder.decodeSingularEnumField(value: &self.holdReason) }()
+      case 5: try { try decoder.decodeRepeatedMessageField(value: &self.disputes) }()
       default: break
       }
     }
@@ -6161,6 +6199,9 @@ nonisolated extension Hawkr_Seller_V1alpha1_GetMyOrderEarningsResponse: SwiftPro
     if self.holdReason != .unspecified {
       try visitor.visitSingularEnumField(value: self.holdReason, fieldNumber: 4)
     }
+    if !self.disputes.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.disputes, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -6168,6 +6209,56 @@ nonisolated extension Hawkr_Seller_V1alpha1_GetMyOrderEarningsResponse: SwiftPro
     if lhs._netAmount != rhs._netAmount {return false}
     if lhs._outstandingAmount != rhs._outstandingAmount {return false}
     if lhs.holdReason != rhs.holdReason {return false}
+    if lhs.disputes != rhs.disputes {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_OrderDispute: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".OrderDispute"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}status\0\u{1}amount\0\u{3}close_time\0\u{3}platform_absorbed\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularEnumField(value: &self.status) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._amount) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._closeTime) }()
+      case 4: try { try decoder.decodeSingularBoolField(value: &self.platformAbsorbed) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if self.status != .unspecified {
+      try visitor.visitSingularEnumField(value: self.status, fieldNumber: 1)
+    }
+    try { if let v = self._amount {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try { if let v = self._closeTime {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
+    if self.platformAbsorbed != false {
+      try visitor.visitSingularBoolField(value: self.platformAbsorbed, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_OrderDispute, rhs: Hawkr_Seller_V1alpha1_OrderDispute) -> Bool {
+    if lhs.status != rhs.status {return false}
+    if lhs._amount != rhs._amount {return false}
+    if lhs._closeTime != rhs._closeTime {return false}
+    if lhs.platformAbsorbed != rhs.platformAbsorbed {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -280,6 +280,11 @@ private let enumNumbers: [String: Int] = [
   "hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED": 1,
   "hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED": 2,
   "hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_UNSPECIFIED": 0,
+  "hawkr.payment.v1alpha1.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_CLOSED": 4,
+  "hawkr.payment.v1alpha1.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_LOST": 3,
+  "hawkr.payment.v1alpha1.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_OPEN": 1,
+  "hawkr.payment.v1alpha1.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_UNSPECIFIED": 0,
+  "hawkr.payment.v1alpha1.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_WON": 2,
   "hawkr.payment.v1alpha1.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_REVERSAL": 2,
   "hawkr.payment.v1alpha1.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_TRANSFER": 1,
   "hawkr.payment.v1alpha1.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_UNSPECIFIED": 0,
@@ -798,6 +803,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Payment_V1alpha1_PaymentAnomalyOutcome(rawValue: try number("hawkr.payment.v1alpha1.PaymentAnomalyOutcome", golden.value ?? ""))!.uiText(locale)
   case "payment.PaymentAnomalyResolutionReason":
     return Hawkr_Payment_V1alpha1_PaymentAnomalyResolutionReason(rawValue: try number("hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason", golden.value ?? ""))!.uiText(locale)
+  case "payment.PaymentDisputeStatus":
+    return Hawkr_Payment_V1alpha1_PaymentDisputeStatus(rawValue: try number("hawkr.payment.v1alpha1.PaymentDisputeStatus", golden.value ?? ""))!.uiText(locale)
   case "payment.PaymentMovementKind":
     return Hawkr_Payment_V1alpha1_PaymentMovementKind(rawValue: try number("hawkr.payment.v1alpha1.PaymentMovementKind", golden.value ?? ""))!.uiText(locale)
   case "payment.PaymentMovementStatus":

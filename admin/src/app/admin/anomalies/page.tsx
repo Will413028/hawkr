@@ -26,7 +26,13 @@ import {
 	nextPage,
 	previousPage,
 } from "@/lib/keyset-pages";
+import DisputeAction from "./DisputeAction";
 import DuplicateRefundAction from "./DuplicateRefundAction";
+import {
+	DISPUTE_TEXT,
+	disputeRow,
+	listPaymentDisputesRequest,
+} from "./dispute-list";
 import HandleRefundAction from "./HandleRefundAction";
 import {
 	BLOCKED_REASON_OPTIONS,
@@ -58,13 +64,14 @@ import {
 import ResolveAnomalyAction from "./ResolveAnomalyAction";
 import RetrySettlementAction from "./RetrySettlementAction";
 
-type TabKey = "payments" | "refunds" | "grants" | "blocked";
+type TabKey = "payments" | "refunds" | "grants" | "blocked" | "disputes";
 
 const TABS: Array<{ key: TabKey; label: string; icon: MaterialSymbolName }> = [
 	{ key: "payments", label: "付款異常", icon: "credit_card" },
 	{ key: "refunds", label: "退款異常", icon: "money_off" },
 	{ key: "grants", label: "轉帳與收回", icon: "paid" },
 	{ key: "blocked", label: "待補／待收回的訂單", icon: "pending_actions" },
+	{ key: "disputes", label: "銀行爭議", icon: "account_balance" },
 ];
 
 const thStyle: React.CSSProperties = {
@@ -851,6 +858,124 @@ function BlockedSettlementsTab({ orderNo }: { orderNo: string }) {
 	);
 }
 
+function DisputesTab({ orderNo }: { orderNo: string }) {
+	const [filters, setFilters] = useState({
+		orderNo,
+		needsAssignmentOnly: false,
+	});
+	const [pageTokens, setPageTokens] = useState(firstPage);
+	const list = useConnectQuery(
+		PaymentAdminService.method.listPaymentDisputes,
+		listPaymentDisputesRequest(filters, currentToken(pageTokens)),
+	);
+	const rows = (list.data?.disputes ?? []).map(disputeRow);
+	const next = list.data?.nextPageToken ?? "";
+
+	const change = (patch: Partial<typeof filters>) => {
+		setFilters((f) => ({ ...f, ...patch }));
+		setPageTokens(firstPage());
+	};
+
+	return (
+		<div>
+			<div
+				className="filters"
+				style={{ display: "flex", gap: 12, marginBottom: 16, flexWrap: "wrap" }}
+			>
+				<OrderNoFilter
+					initial={filters.orderNo}
+					onApply={(orderNo) => change({ orderNo })}
+				/>
+				<label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+					<input
+						type="checkbox"
+						checked={filters.needsAssignmentOnly}
+						onChange={(e) => change({ needsAssignmentOnly: e.target.checked })}
+					/>
+					{DISPUTE_TEXT.needsAssignmentOnly}
+				</label>
+			</div>
+
+			<div className="table-container">
+				<table className="data-table">
+					<thead>
+						<tr>
+							<th style={thStyle}>爭議編號</th>
+							<th style={thStyle}>訂單</th>
+							<th style={thStyle}>爭議金額</th>
+							<th style={thStyle}>實際扣款</th>
+							<th style={thStyle}>狀態</th>
+							<th style={thStyle}>向誰收</th>
+							<th style={thStyle}>開立時間</th>
+							<th style={thStyle}>操作</th>
+						</tr>
+					</thead>
+					<tbody>
+						{list.error ? (
+							<ErrorRow
+								error={list.error}
+								colSpan={8}
+								onRetry={() => void list.refetch()}
+							/>
+						) : (
+							<StateRow
+								loading={list.isLoading}
+								empty={rows.length === 0}
+								colSpan={8}
+								emptyText={DISPUTE_TEXT.empty}
+							>
+								{rows.map((r) => (
+									<tr key={r.id}>
+										<td style={tdStyle}>{r.externalDisputeId}</td>
+										<td style={tdStyle}>
+											{r.orderNos.map((o) => (
+												<div key={o}>{o}</div>
+											))}
+										</td>
+										<td style={tdStyle}>{r.amount}</td>
+										<td style={tdStyle}>{r.debited}</td>
+										<td style={tdStyle}>
+											<StatusBadge variant={r.statusVariant}>
+												{r.status}
+											</StatusBadge>
+										</td>
+										<td style={tdStyle}>
+											{r.chargedTo.map((line) => (
+												<div key={line}>{line}</div>
+											))}
+										</td>
+										<td style={tdStyle}>{r.openTime}</td>
+										<td style={tdStyle}>
+											<div
+												style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
+											>
+												{r.actions.map((a) => (
+													<DisputeAction
+														key={a.action}
+														action={a.action}
+														title={a.title}
+														target={r.target}
+													/>
+												))}
+											</div>
+										</td>
+									</tr>
+								))}
+							</StateRow>
+						)}
+					</tbody>
+				</table>
+			</div>
+			<KeysetPagination
+				page={currentPage(pageTokens)}
+				hasNext={next !== ""}
+				onPrevious={() => setPageTokens(previousPage)}
+				onNext={() => setPageTokens((t) => nextPage(t, next))}
+			/>
+		</div>
+	);
+}
+
 export default function AnomaliesPage() {
 	const searchParams = useSearchParams();
 	const handoff = useMemo(
@@ -935,6 +1060,7 @@ export default function AnomaliesPage() {
 			{tab === "refunds" && <RefundAnomaliesTab orderNo={orderNo} />}
 			{tab === "grants" && <MovementAnomaliesTab orderNo={orderNo} />}
 			{tab === "blocked" && <BlockedSettlementsTab orderNo={orderNo} />}
+			{tab === "disputes" && <DisputesTab orderNo={orderNo} />}
 		</div>
 	);
 }

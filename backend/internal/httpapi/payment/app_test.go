@@ -165,6 +165,7 @@ func TestPaymentEnumsMatchTheModuleValues(t *testing.T) {
 	}
 	check("PaymentStatus", rpc.EnumMismatches[paymentpb.PaymentStatus](payment.PaymentStatusValues()))
 	check("PaymentRefundStatus", rpc.EnumMismatches[paymentpb.PaymentRefundStatus](payment.PaymentRefundStatusValues()))
+	check("PaymentDisputeStatus", rpc.EnumMismatches[paymentpb.PaymentDisputeStatus](payment.DisputeOutcomeValues()))
 	check("PaymentMovementStatus", rpc.EnumMismatches[paymentpb.PaymentMovementStatus](payment.PaymentMovementStatusValues()))
 	check("PaymentMovementKind", rpc.EnumMismatches[paymentpb.PaymentMovementKind](payment.PaymentMovementKindValues()))
 	check("SettlementBlockedReason", rpc.EnumMismatches[paymentpb.SettlementBlockedReason](payment.SettleBlockedReasonValues()))

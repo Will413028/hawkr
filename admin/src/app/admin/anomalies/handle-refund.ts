@@ -127,7 +127,7 @@ export const EMPTY_HANDLE_DRAFT: HandleDraft = {
 	reason: "",
 };
 
-function textProblem(value: string, label: string): string | null {
+export function textProblem(value: string, label: string): string | null {
 	const length = goTrimmedRuneCount(value);
 	if (length === 0) return `請填寫${label}。`;
 	if (length > NOTE_MAX_RUNES) return `${label}最多 ${NOTE_MAX_RUNES} 字。`;

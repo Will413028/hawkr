@@ -2,6 +2,8 @@
 
 import { errorText } from "@hawkr/api/connect/errors";
 import type { OrderStatus } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
+import { PaymentDisputeStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import type { OrderDispute } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	formatMoney,
 	minorToMoney,
@@ -16,6 +18,32 @@ import {
 	useDefaultErrorText,
 	useUiText,
 } from "@/lib/i18n/ui-text";
+
+type Translate = ReturnType<typeof useTranslations<"sellerOrders.earnings">>;
+
+function disputeLine(t: Translate, dispute: OrderDispute): string | null {
+	if (dispute.platformAbsorbed) return t("disputeAbsorbed");
+	const amount = dispute.amount ? formatMoney(dispute.amount) : null;
+	switch (dispute.status) {
+		case PaymentDisputeStatus.WON:
+			return t("disputeWon");
+		case PaymentDisputeStatus.OPEN:
+			return amount ? t("disputeOpen", { amount }) : t("disputePending");
+		case PaymentDisputeStatus.LOST:
+			return amount ? t("disputeLost", { amount }) : t("disputePending");
+		default:
+			return null;
+	}
+}
+
+function keyed(lines: string[]) {
+	const seen = new Map<string, number>();
+	return lines.map((text) => {
+		const count = seen.get(text) ?? 0;
+		seen.set(text, count + 1);
+		return { key: `${text}#${count}`, text };
+	});
+}
 
 export default function OrderEarningsCard({
 	orderNo,
@@ -84,13 +112,14 @@ export default function OrderEarningsCard({
 					})
 				: null,
 			reason ?? null,
+			...earnings.disputes.map((d) => disputeLine(t, d)),
 		].filter((line) => line !== null);
 		if (lines.length > 0) {
 			body = (
 				<div className="flex flex-col gap-1">
-					{lines.map((line) => (
-						<p key={line} className="m-0 text-sm">
-							{line}
+					{keyed(lines).map(({ key, text }) => (
+						<p key={key} className="m-0 text-sm">
+							{text}
 						</p>
 					))}
 				</div>

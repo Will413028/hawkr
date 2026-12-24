@@ -3151,6 +3151,7 @@ type GetMyOrderEarningsResponse struct {
 	NetAmount         *money.Money                 `protobuf:"bytes,2,opt,name=net_amount,json=netAmount,proto3" json:"net_amount,omitempty"`
 	OutstandingAmount *money.Money                 `protobuf:"bytes,3,opt,name=outstanding_amount,json=outstandingAmount,proto3" json:"outstanding_amount,omitempty"`
 	HoldReason        v1alpha11.EarningsHoldReason `protobuf:"varint,4,opt,name=hold_reason,json=holdReason,proto3,enum=hawkr.payment.v1alpha1.EarningsHoldReason" json:"hold_reason,omitempty"`
+	Disputes          []*OrderDispute              `protobuf:"bytes,5,rep,name=disputes,proto3" json:"disputes,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -3206,6 +3207,81 @@ func (x *GetMyOrderEarningsResponse) GetHoldReason() v1alpha11.EarningsHoldReaso
 	return v1alpha11.EarningsHoldReason(0)
 }
 
+func (x *GetMyOrderEarningsResponse) GetDisputes() []*OrderDispute {
+	if x != nil {
+		return x.Disputes
+	}
+	return nil
+}
+
+type OrderDispute struct {
+	state            protoimpl.MessageState         `protogen:"open.v1"`
+	Status           v1alpha11.PaymentDisputeStatus `protobuf:"varint,1,opt,name=status,proto3,enum=hawkr.payment.v1alpha1.PaymentDisputeStatus" json:"status,omitempty"`
+	Amount           *money.Money                   `protobuf:"bytes,2,opt,name=amount,proto3" json:"amount,omitempty"`
+	CloseTime        *timestamppb.Timestamp         `protobuf:"bytes,3,opt,name=close_time,json=closeTime,proto3" json:"close_time,omitempty"`
+	PlatformAbsorbed bool                           `protobuf:"varint,4,opt,name=platform_absorbed,json=platformAbsorbed,proto3" json:"platform_absorbed,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *OrderDispute) Reset() {
+	*x = OrderDispute{}
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OrderDispute) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OrderDispute) ProtoMessage() {}
+
+func (x *OrderDispute) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OrderDispute.ProtoReflect.Descriptor instead.
+func (*OrderDispute) Descriptor() ([]byte, []int) {
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *OrderDispute) GetStatus() v1alpha11.PaymentDisputeStatus {
+	if x != nil {
+		return x.Status
+	}
+	return v1alpha11.PaymentDisputeStatus(0)
+}
+
+func (x *OrderDispute) GetAmount() *money.Money {
+	if x != nil {
+		return x.Amount
+	}
+	return nil
+}
+
+func (x *OrderDispute) GetCloseTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CloseTime
+	}
+	return nil
+}
+
+func (x *OrderDispute) GetPlatformAbsorbed() bool {
+	if x != nil {
+		return x.PlatformAbsorbed
+	}
+	return false
+}
+
 type RefreshMyPaymentAccountRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -3214,7 +3290,7 @@ type RefreshMyPaymentAccountRequest struct {
 
 func (x *RefreshMyPaymentAccountRequest) Reset() {
 	*x = RefreshMyPaymentAccountRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[18]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3226,7 +3302,7 @@ func (x *RefreshMyPaymentAccountRequest) String() string {
 func (*RefreshMyPaymentAccountRequest) ProtoMessage() {}
 
 func (x *RefreshMyPaymentAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[18]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3239,7 +3315,7 @@ func (x *RefreshMyPaymentAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshMyPaymentAccountRequest.ProtoReflect.Descriptor instead.
 func (*RefreshMyPaymentAccountRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{18}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{19}
 }
 
 type RefreshMyPaymentAccountResponse struct {
@@ -3250,7 +3326,7 @@ type RefreshMyPaymentAccountResponse struct {
 
 func (x *RefreshMyPaymentAccountResponse) Reset() {
 	*x = RefreshMyPaymentAccountResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[19]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3262,7 +3338,7 @@ func (x *RefreshMyPaymentAccountResponse) String() string {
 func (*RefreshMyPaymentAccountResponse) ProtoMessage() {}
 
 func (x *RefreshMyPaymentAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[19]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3275,7 +3351,7 @@ func (x *RefreshMyPaymentAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshMyPaymentAccountResponse.ProtoReflect.Descriptor instead.
 func (*RefreshMyPaymentAccountResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{19}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{20}
 }
 
 type CompleteMyStoreOnboardingRequest struct {
@@ -3288,7 +3364,7 @@ type CompleteMyStoreOnboardingRequest struct {
 
 func (x *CompleteMyStoreOnboardingRequest) Reset() {
 	*x = CompleteMyStoreOnboardingRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[20]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3300,7 +3376,7 @@ func (x *CompleteMyStoreOnboardingRequest) String() string {
 func (*CompleteMyStoreOnboardingRequest) ProtoMessage() {}
 
 func (x *CompleteMyStoreOnboardingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[20]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3313,7 +3389,7 @@ func (x *CompleteMyStoreOnboardingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteMyStoreOnboardingRequest.ProtoReflect.Descriptor instead.
 func (*CompleteMyStoreOnboardingRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{20}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CompleteMyStoreOnboardingRequest) GetEtag() string {
@@ -3332,7 +3408,7 @@ type CompleteMyStoreOnboardingResponse struct {
 
 func (x *CompleteMyStoreOnboardingResponse) Reset() {
 	*x = CompleteMyStoreOnboardingResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[21]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3344,7 +3420,7 @@ func (x *CompleteMyStoreOnboardingResponse) String() string {
 func (*CompleteMyStoreOnboardingResponse) ProtoMessage() {}
 
 func (x *CompleteMyStoreOnboardingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[21]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3357,7 +3433,7 @@ func (x *CompleteMyStoreOnboardingResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use CompleteMyStoreOnboardingResponse.ProtoReflect.Descriptor instead.
 func (*CompleteMyStoreOnboardingResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{21}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CompleteMyStoreOnboardingResponse) GetStore() *Store {
@@ -3378,7 +3454,7 @@ type ShippingZoneMember struct {
 
 func (x *ShippingZoneMember) Reset() {
 	*x = ShippingZoneMember{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[22]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3390,7 +3466,7 @@ func (x *ShippingZoneMember) String() string {
 func (*ShippingZoneMember) ProtoMessage() {}
 
 func (x *ShippingZoneMember) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[22]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3403,7 +3479,7 @@ func (x *ShippingZoneMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShippingZoneMember.ProtoReflect.Descriptor instead.
 func (*ShippingZoneMember) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{22}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ShippingZoneMember) GetRegionCode() string {
@@ -3442,7 +3518,7 @@ type ShippingRate struct {
 
 func (x *ShippingRate) Reset() {
 	*x = ShippingRate{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[23]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3454,7 +3530,7 @@ func (x *ShippingRate) String() string {
 func (*ShippingRate) ProtoMessage() {}
 
 func (x *ShippingRate) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[23]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3467,7 +3543,7 @@ func (x *ShippingRate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShippingRate.ProtoReflect.Descriptor instead.
 func (*ShippingRate) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{23}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ShippingRate) GetOptionId() string {
@@ -3531,7 +3607,7 @@ type ShippingZone struct {
 
 func (x *ShippingZone) Reset() {
 	*x = ShippingZone{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[24]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3543,7 +3619,7 @@ func (x *ShippingZone) String() string {
 func (*ShippingZone) ProtoMessage() {}
 
 func (x *ShippingZone) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[24]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3556,7 +3632,7 @@ func (x *ShippingZone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShippingZone.ProtoReflect.Descriptor instead.
 func (*ShippingZone) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{24}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ShippingZone) GetName() string {
@@ -3604,7 +3680,7 @@ type ShippingProfile struct {
 
 func (x *ShippingProfile) Reset() {
 	*x = ShippingProfile{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[25]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3616,7 +3692,7 @@ func (x *ShippingProfile) String() string {
 func (*ShippingProfile) ProtoMessage() {}
 
 func (x *ShippingProfile) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[25]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3629,7 +3705,7 @@ func (x *ShippingProfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShippingProfile.ProtoReflect.Descriptor instead.
 func (*ShippingProfile) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{25}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ShippingProfile) GetProfileId() string {
@@ -3707,7 +3783,7 @@ type ShippingOption struct {
 
 func (x *ShippingOption) Reset() {
 	*x = ShippingOption{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[26]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3719,7 +3795,7 @@ func (x *ShippingOption) String() string {
 func (*ShippingOption) ProtoMessage() {}
 
 func (x *ShippingOption) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[26]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3732,7 +3808,7 @@ func (x *ShippingOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShippingOption.ProtoReflect.Descriptor instead.
 func (*ShippingOption) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{26}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ShippingOption) GetOptionId() string {
@@ -3771,7 +3847,7 @@ type ListMyShippingOptionsRequest struct {
 
 func (x *ListMyShippingOptionsRequest) Reset() {
 	*x = ListMyShippingOptionsRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[27]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3783,7 +3859,7 @@ func (x *ListMyShippingOptionsRequest) String() string {
 func (*ListMyShippingOptionsRequest) ProtoMessage() {}
 
 func (x *ListMyShippingOptionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[27]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3796,7 +3872,7 @@ func (x *ListMyShippingOptionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyShippingOptionsRequest.ProtoReflect.Descriptor instead.
 func (*ListMyShippingOptionsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{27}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{28}
 }
 
 type ListMyShippingOptionsResponse struct {
@@ -3808,7 +3884,7 @@ type ListMyShippingOptionsResponse struct {
 
 func (x *ListMyShippingOptionsResponse) Reset() {
 	*x = ListMyShippingOptionsResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[28]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3820,7 +3896,7 @@ func (x *ListMyShippingOptionsResponse) String() string {
 func (*ListMyShippingOptionsResponse) ProtoMessage() {}
 
 func (x *ListMyShippingOptionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[28]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3833,7 +3909,7 @@ func (x *ListMyShippingOptionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyShippingOptionsResponse.ProtoReflect.Descriptor instead.
 func (*ListMyShippingOptionsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{28}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListMyShippingOptionsResponse) GetOptions() []*ShippingOption {
@@ -3852,7 +3928,7 @@ type CreateMyShippingOptionRequest struct {
 
 func (x *CreateMyShippingOptionRequest) Reset() {
 	*x = CreateMyShippingOptionRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[29]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3864,7 +3940,7 @@ func (x *CreateMyShippingOptionRequest) String() string {
 func (*CreateMyShippingOptionRequest) ProtoMessage() {}
 
 func (x *CreateMyShippingOptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[29]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3877,7 +3953,7 @@ func (x *CreateMyShippingOptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMyShippingOptionRequest.ProtoReflect.Descriptor instead.
 func (*CreateMyShippingOptionRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{29}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CreateMyShippingOptionRequest) GetOption() *ShippingOption {
@@ -3896,7 +3972,7 @@ type CreateMyShippingOptionResponse struct {
 
 func (x *CreateMyShippingOptionResponse) Reset() {
 	*x = CreateMyShippingOptionResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[30]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3908,7 +3984,7 @@ func (x *CreateMyShippingOptionResponse) String() string {
 func (*CreateMyShippingOptionResponse) ProtoMessage() {}
 
 func (x *CreateMyShippingOptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[30]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3921,7 +3997,7 @@ func (x *CreateMyShippingOptionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMyShippingOptionResponse.ProtoReflect.Descriptor instead.
 func (*CreateMyShippingOptionResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{30}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CreateMyShippingOptionResponse) GetOption() *ShippingOption {
@@ -3940,7 +4016,7 @@ type UpdateMyShippingOptionRequest struct {
 
 func (x *UpdateMyShippingOptionRequest) Reset() {
 	*x = UpdateMyShippingOptionRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[31]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3952,7 +4028,7 @@ func (x *UpdateMyShippingOptionRequest) String() string {
 func (*UpdateMyShippingOptionRequest) ProtoMessage() {}
 
 func (x *UpdateMyShippingOptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[31]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3965,7 +4041,7 @@ func (x *UpdateMyShippingOptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMyShippingOptionRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMyShippingOptionRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{31}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *UpdateMyShippingOptionRequest) GetOption() *ShippingOption {
@@ -3984,7 +4060,7 @@ type UpdateMyShippingOptionResponse struct {
 
 func (x *UpdateMyShippingOptionResponse) Reset() {
 	*x = UpdateMyShippingOptionResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[32]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3996,7 +4072,7 @@ func (x *UpdateMyShippingOptionResponse) String() string {
 func (*UpdateMyShippingOptionResponse) ProtoMessage() {}
 
 func (x *UpdateMyShippingOptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[32]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4009,7 +4085,7 @@ func (x *UpdateMyShippingOptionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMyShippingOptionResponse.ProtoReflect.Descriptor instead.
 func (*UpdateMyShippingOptionResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{32}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *UpdateMyShippingOptionResponse) GetOption() *ShippingOption {
@@ -4029,7 +4105,7 @@ type DeleteMyShippingOptionRequest struct {
 
 func (x *DeleteMyShippingOptionRequest) Reset() {
 	*x = DeleteMyShippingOptionRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[33]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4041,7 +4117,7 @@ func (x *DeleteMyShippingOptionRequest) String() string {
 func (*DeleteMyShippingOptionRequest) ProtoMessage() {}
 
 func (x *DeleteMyShippingOptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[33]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4054,7 +4130,7 @@ func (x *DeleteMyShippingOptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMyShippingOptionRequest.ProtoReflect.Descriptor instead.
 func (*DeleteMyShippingOptionRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{33}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *DeleteMyShippingOptionRequest) GetOptionId() string {
@@ -4079,7 +4155,7 @@ type DeleteMyShippingOptionResponse struct {
 
 func (x *DeleteMyShippingOptionResponse) Reset() {
 	*x = DeleteMyShippingOptionResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[34]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4091,7 +4167,7 @@ func (x *DeleteMyShippingOptionResponse) String() string {
 func (*DeleteMyShippingOptionResponse) ProtoMessage() {}
 
 func (x *DeleteMyShippingOptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[34]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4104,7 +4180,7 @@ func (x *DeleteMyShippingOptionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMyShippingOptionResponse.ProtoReflect.Descriptor instead.
 func (*DeleteMyShippingOptionResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{34}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{35}
 }
 
 type ShippingZoneTemplate struct {
@@ -4117,7 +4193,7 @@ type ShippingZoneTemplate struct {
 
 func (x *ShippingZoneTemplate) Reset() {
 	*x = ShippingZoneTemplate{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[35]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4129,7 +4205,7 @@ func (x *ShippingZoneTemplate) String() string {
 func (*ShippingZoneTemplate) ProtoMessage() {}
 
 func (x *ShippingZoneTemplate) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[35]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4142,7 +4218,7 @@ func (x *ShippingZoneTemplate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShippingZoneTemplate.ProtoReflect.Descriptor instead.
 func (*ShippingZoneTemplate) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{35}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ShippingZoneTemplate) GetKey() string {
@@ -4167,7 +4243,7 @@ type ListMyShippingProfilesRequest struct {
 
 func (x *ListMyShippingProfilesRequest) Reset() {
 	*x = ListMyShippingProfilesRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[36]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4179,7 +4255,7 @@ func (x *ListMyShippingProfilesRequest) String() string {
 func (*ListMyShippingProfilesRequest) ProtoMessage() {}
 
 func (x *ListMyShippingProfilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[36]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4192,7 +4268,7 @@ func (x *ListMyShippingProfilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyShippingProfilesRequest.ProtoReflect.Descriptor instead.
 func (*ListMyShippingProfilesRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{36}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{37}
 }
 
 type ListMyShippingProfilesResponse struct {
@@ -4204,7 +4280,7 @@ type ListMyShippingProfilesResponse struct {
 
 func (x *ListMyShippingProfilesResponse) Reset() {
 	*x = ListMyShippingProfilesResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[37]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4216,7 +4292,7 @@ func (x *ListMyShippingProfilesResponse) String() string {
 func (*ListMyShippingProfilesResponse) ProtoMessage() {}
 
 func (x *ListMyShippingProfilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[37]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4229,7 +4305,7 @@ func (x *ListMyShippingProfilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyShippingProfilesResponse.ProtoReflect.Descriptor instead.
 func (*ListMyShippingProfilesResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{37}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListMyShippingProfilesResponse) GetProfiles() []*ShippingProfile {
@@ -4248,7 +4324,7 @@ type GetMyShippingProfileRequest struct {
 
 func (x *GetMyShippingProfileRequest) Reset() {
 	*x = GetMyShippingProfileRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[38]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4260,7 +4336,7 @@ func (x *GetMyShippingProfileRequest) String() string {
 func (*GetMyShippingProfileRequest) ProtoMessage() {}
 
 func (x *GetMyShippingProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[38]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4273,7 +4349,7 @@ func (x *GetMyShippingProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyShippingProfileRequest.ProtoReflect.Descriptor instead.
 func (*GetMyShippingProfileRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{38}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetMyShippingProfileRequest) GetProfileId() string {
@@ -4292,7 +4368,7 @@ type GetMyShippingProfileResponse struct {
 
 func (x *GetMyShippingProfileResponse) Reset() {
 	*x = GetMyShippingProfileResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[39]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4304,7 +4380,7 @@ func (x *GetMyShippingProfileResponse) String() string {
 func (*GetMyShippingProfileResponse) ProtoMessage() {}
 
 func (x *GetMyShippingProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[39]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4317,7 +4393,7 @@ func (x *GetMyShippingProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyShippingProfileResponse.ProtoReflect.Descriptor instead.
 func (*GetMyShippingProfileResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{39}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *GetMyShippingProfileResponse) GetProfile() *ShippingProfile {
@@ -4336,7 +4412,7 @@ type CreateMyShippingProfileRequest struct {
 
 func (x *CreateMyShippingProfileRequest) Reset() {
 	*x = CreateMyShippingProfileRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[40]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4348,7 +4424,7 @@ func (x *CreateMyShippingProfileRequest) String() string {
 func (*CreateMyShippingProfileRequest) ProtoMessage() {}
 
 func (x *CreateMyShippingProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[40]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4361,7 +4437,7 @@ func (x *CreateMyShippingProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMyShippingProfileRequest.ProtoReflect.Descriptor instead.
 func (*CreateMyShippingProfileRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{40}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *CreateMyShippingProfileRequest) GetProfile() *ShippingProfile {
@@ -4380,7 +4456,7 @@ type CreateMyShippingProfileResponse struct {
 
 func (x *CreateMyShippingProfileResponse) Reset() {
 	*x = CreateMyShippingProfileResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[41]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4392,7 +4468,7 @@ func (x *CreateMyShippingProfileResponse) String() string {
 func (*CreateMyShippingProfileResponse) ProtoMessage() {}
 
 func (x *CreateMyShippingProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[41]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4405,7 +4481,7 @@ func (x *CreateMyShippingProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMyShippingProfileResponse.ProtoReflect.Descriptor instead.
 func (*CreateMyShippingProfileResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{41}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CreateMyShippingProfileResponse) GetProfile() *ShippingProfile {
@@ -4424,7 +4500,7 @@ type UpdateMyShippingProfileRequest struct {
 
 func (x *UpdateMyShippingProfileRequest) Reset() {
 	*x = UpdateMyShippingProfileRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[42]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4436,7 +4512,7 @@ func (x *UpdateMyShippingProfileRequest) String() string {
 func (*UpdateMyShippingProfileRequest) ProtoMessage() {}
 
 func (x *UpdateMyShippingProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[42]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4449,7 +4525,7 @@ func (x *UpdateMyShippingProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMyShippingProfileRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMyShippingProfileRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{42}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *UpdateMyShippingProfileRequest) GetProfile() *ShippingProfile {
@@ -4468,7 +4544,7 @@ type UpdateMyShippingProfileResponse struct {
 
 func (x *UpdateMyShippingProfileResponse) Reset() {
 	*x = UpdateMyShippingProfileResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[43]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4480,7 +4556,7 @@ func (x *UpdateMyShippingProfileResponse) String() string {
 func (*UpdateMyShippingProfileResponse) ProtoMessage() {}
 
 func (x *UpdateMyShippingProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[43]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4493,7 +4569,7 @@ func (x *UpdateMyShippingProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMyShippingProfileResponse.ProtoReflect.Descriptor instead.
 func (*UpdateMyShippingProfileResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{43}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *UpdateMyShippingProfileResponse) GetProfile() *ShippingProfile {
@@ -4513,7 +4589,7 @@ type DeleteMyShippingProfileRequest struct {
 
 func (x *DeleteMyShippingProfileRequest) Reset() {
 	*x = DeleteMyShippingProfileRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[44]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4525,7 +4601,7 @@ func (x *DeleteMyShippingProfileRequest) String() string {
 func (*DeleteMyShippingProfileRequest) ProtoMessage() {}
 
 func (x *DeleteMyShippingProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[44]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4538,7 +4614,7 @@ func (x *DeleteMyShippingProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMyShippingProfileRequest.ProtoReflect.Descriptor instead.
 func (*DeleteMyShippingProfileRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{44}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *DeleteMyShippingProfileRequest) GetProfileId() string {
@@ -4563,7 +4639,7 @@ type DeleteMyShippingProfileResponse struct {
 
 func (x *DeleteMyShippingProfileResponse) Reset() {
 	*x = DeleteMyShippingProfileResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[45]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4575,7 +4651,7 @@ func (x *DeleteMyShippingProfileResponse) String() string {
 func (*DeleteMyShippingProfileResponse) ProtoMessage() {}
 
 func (x *DeleteMyShippingProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[45]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4588,7 +4664,7 @@ func (x *DeleteMyShippingProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMyShippingProfileResponse.ProtoReflect.Descriptor instead.
 func (*DeleteMyShippingProfileResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{45}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{46}
 }
 
 type ListShippingZoneTemplatesRequest struct {
@@ -4599,7 +4675,7 @@ type ListShippingZoneTemplatesRequest struct {
 
 func (x *ListShippingZoneTemplatesRequest) Reset() {
 	*x = ListShippingZoneTemplatesRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[46]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4611,7 +4687,7 @@ func (x *ListShippingZoneTemplatesRequest) String() string {
 func (*ListShippingZoneTemplatesRequest) ProtoMessage() {}
 
 func (x *ListShippingZoneTemplatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[46]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4624,7 +4700,7 @@ func (x *ListShippingZoneTemplatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListShippingZoneTemplatesRequest.ProtoReflect.Descriptor instead.
 func (*ListShippingZoneTemplatesRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{46}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{47}
 }
 
 type ListShippingZoneTemplatesResponse struct {
@@ -4637,7 +4713,7 @@ type ListShippingZoneTemplatesResponse struct {
 
 func (x *ListShippingZoneTemplatesResponse) Reset() {
 	*x = ListShippingZoneTemplatesResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[47]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4649,7 +4725,7 @@ func (x *ListShippingZoneTemplatesResponse) String() string {
 func (*ListShippingZoneTemplatesResponse) ProtoMessage() {}
 
 func (x *ListShippingZoneTemplatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[47]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4662,7 +4738,7 @@ func (x *ListShippingZoneTemplatesResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ListShippingZoneTemplatesResponse.ProtoReflect.Descriptor instead.
 func (*ListShippingZoneTemplatesResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{47}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ListShippingZoneTemplatesResponse) GetTemplates() []*ShippingZoneTemplate {
@@ -4690,7 +4766,7 @@ type ListMyFollowersRequest struct {
 
 func (x *ListMyFollowersRequest) Reset() {
 	*x = ListMyFollowersRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[48]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4702,7 +4778,7 @@ func (x *ListMyFollowersRequest) String() string {
 func (*ListMyFollowersRequest) ProtoMessage() {}
 
 func (x *ListMyFollowersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[48]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4715,7 +4791,7 @@ func (x *ListMyFollowersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyFollowersRequest.ProtoReflect.Descriptor instead.
 func (*ListMyFollowersRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{48}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ListMyFollowersRequest) GetPageSize() int32 {
@@ -4742,7 +4818,7 @@ type ListMyFollowersResponse struct {
 
 func (x *ListMyFollowersResponse) Reset() {
 	*x = ListMyFollowersResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[49]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4754,7 +4830,7 @@ func (x *ListMyFollowersResponse) String() string {
 func (*ListMyFollowersResponse) ProtoMessage() {}
 
 func (x *ListMyFollowersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[49]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4767,7 +4843,7 @@ func (x *ListMyFollowersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyFollowersResponse.ProtoReflect.Descriptor instead.
 func (*ListMyFollowersResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{49}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ListMyFollowersResponse) GetFollowers() []*Follower {
@@ -4798,7 +4874,7 @@ type BuyerCard struct {
 
 func (x *BuyerCard) Reset() {
 	*x = BuyerCard{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[50]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4810,7 +4886,7 @@ func (x *BuyerCard) String() string {
 func (*BuyerCard) ProtoMessage() {}
 
 func (x *BuyerCard) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[50]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4823,7 +4899,7 @@ func (x *BuyerCard) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuyerCard.ProtoReflect.Descriptor instead.
 func (*BuyerCard) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{50}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *BuyerCard) GetId() string {
@@ -4865,7 +4941,7 @@ type Follower struct {
 
 func (x *Follower) Reset() {
 	*x = Follower{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[51]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4877,7 +4953,7 @@ func (x *Follower) String() string {
 func (*Follower) ProtoMessage() {}
 
 func (x *Follower) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[51]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4890,7 +4966,7 @@ func (x *Follower) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Follower.ProtoReflect.Descriptor instead.
 func (*Follower) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{51}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *Follower) GetBuyer() *BuyerCard {
@@ -4915,7 +4991,7 @@ type GetMyDashboardRequest struct {
 
 func (x *GetMyDashboardRequest) Reset() {
 	*x = GetMyDashboardRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[52]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4927,7 +5003,7 @@ func (x *GetMyDashboardRequest) String() string {
 func (*GetMyDashboardRequest) ProtoMessage() {}
 
 func (x *GetMyDashboardRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[52]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4940,7 +5016,7 @@ func (x *GetMyDashboardRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyDashboardRequest.ProtoReflect.Descriptor instead.
 func (*GetMyDashboardRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{52}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{53}
 }
 
 type GetMyDashboardResponse struct {
@@ -4952,7 +5028,7 @@ type GetMyDashboardResponse struct {
 
 func (x *GetMyDashboardResponse) Reset() {
 	*x = GetMyDashboardResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[53]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4964,7 +5040,7 @@ func (x *GetMyDashboardResponse) String() string {
 func (*GetMyDashboardResponse) ProtoMessage() {}
 
 func (x *GetMyDashboardResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[53]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4977,7 +5053,7 @@ func (x *GetMyDashboardResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyDashboardResponse.ProtoReflect.Descriptor instead.
 func (*GetMyDashboardResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{53}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *GetMyDashboardResponse) GetDashboard() *Dashboard {
@@ -5009,7 +5085,7 @@ type Dashboard struct {
 
 func (x *Dashboard) Reset() {
 	*x = Dashboard{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[54]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5021,7 +5097,7 @@ func (x *Dashboard) String() string {
 func (*Dashboard) ProtoMessage() {}
 
 func (x *Dashboard) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[54]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5034,7 +5110,7 @@ func (x *Dashboard) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Dashboard.ProtoReflect.Descriptor instead.
 func (*Dashboard) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{54}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *Dashboard) GetCurrentPeriod() *DashboardPeriod {
@@ -5090,7 +5166,7 @@ type DashboardPeriod struct {
 
 func (x *DashboardPeriod) Reset() {
 	*x = DashboardPeriod{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[55]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5102,7 +5178,7 @@ func (x *DashboardPeriod) String() string {
 func (*DashboardPeriod) ProtoMessage() {}
 
 func (x *DashboardPeriod) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[55]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5115,7 +5191,7 @@ func (x *DashboardPeriod) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DashboardPeriod.ProtoReflect.Descriptor instead.
 func (*DashboardPeriod) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{55}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *DashboardPeriod) GetFirstDate() *date.Date {
@@ -5143,7 +5219,7 @@ type PeriodAmount struct {
 
 func (x *PeriodAmount) Reset() {
 	*x = PeriodAmount{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[56]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5155,7 +5231,7 @@ func (x *PeriodAmount) String() string {
 func (*PeriodAmount) ProtoMessage() {}
 
 func (x *PeriodAmount) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[56]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5168,7 +5244,7 @@ func (x *PeriodAmount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeriodAmount.ProtoReflect.Descriptor instead.
 func (*PeriodAmount) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{56}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *PeriodAmount) GetCurrent() int64 {
@@ -5196,7 +5272,7 @@ type PeriodCount struct {
 
 func (x *PeriodCount) Reset() {
 	*x = PeriodCount{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[57]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5208,7 +5284,7 @@ func (x *PeriodCount) String() string {
 func (*PeriodCount) ProtoMessage() {}
 
 func (x *PeriodCount) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[57]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5221,7 +5297,7 @@ func (x *PeriodCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PeriodCount.ProtoReflect.Descriptor instead.
 func (*PeriodCount) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{57}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *PeriodCount) GetCurrent() int32 {
@@ -5255,7 +5331,7 @@ type DashboardSales struct {
 
 func (x *DashboardSales) Reset() {
 	*x = DashboardSales{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[58]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5267,7 +5343,7 @@ func (x *DashboardSales) String() string {
 func (*DashboardSales) ProtoMessage() {}
 
 func (x *DashboardSales) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[58]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5280,7 +5356,7 @@ func (x *DashboardSales) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DashboardSales.ProtoReflect.Descriptor instead.
 func (*DashboardSales) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{58}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *DashboardSales) GetRevenue() *PeriodAmount {
@@ -5317,7 +5393,7 @@ type DashboardFollowers struct {
 
 func (x *DashboardFollowers) Reset() {
 	*x = DashboardFollowers{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[59]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5329,7 +5405,7 @@ func (x *DashboardFollowers) String() string {
 func (*DashboardFollowers) ProtoMessage() {}
 
 func (x *DashboardFollowers) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[59]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5342,7 +5418,7 @@ func (x *DashboardFollowers) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DashboardFollowers.ProtoReflect.Descriptor instead.
 func (*DashboardFollowers) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{59}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *DashboardFollowers) GetTotal() int32 {
@@ -5377,7 +5453,7 @@ type OrderStatusCounts struct {
 
 func (x *OrderStatusCounts) Reset() {
 	*x = OrderStatusCounts{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[60]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5389,7 +5465,7 @@ func (x *OrderStatusCounts) String() string {
 func (*OrderStatusCounts) ProtoMessage() {}
 
 func (x *OrderStatusCounts) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[60]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5402,7 +5478,7 @@ func (x *OrderStatusCounts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderStatusCounts.ProtoReflect.Descriptor instead.
 func (*OrderStatusCounts) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{60}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *OrderStatusCounts) GetPendingShipmentCount() int32 {
@@ -5441,7 +5517,7 @@ type CloseMyStoreRequest struct {
 
 func (x *CloseMyStoreRequest) Reset() {
 	*x = CloseMyStoreRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[61]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5453,7 +5529,7 @@ func (x *CloseMyStoreRequest) String() string {
 func (*CloseMyStoreRequest) ProtoMessage() {}
 
 func (x *CloseMyStoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[61]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5466,7 +5542,7 @@ func (x *CloseMyStoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseMyStoreRequest.ProtoReflect.Descriptor instead.
 func (*CloseMyStoreRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{61}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{62}
 }
 
 type CloseMyStoreResponse struct {
@@ -5479,7 +5555,7 @@ type CloseMyStoreResponse struct {
 
 func (x *CloseMyStoreResponse) Reset() {
 	*x = CloseMyStoreResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[62]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5491,7 +5567,7 @@ func (x *CloseMyStoreResponse) String() string {
 func (*CloseMyStoreResponse) ProtoMessage() {}
 
 func (x *CloseMyStoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[62]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5504,7 +5580,7 @@ func (x *CloseMyStoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseMyStoreResponse.ProtoReflect.Descriptor instead.
 func (*CloseMyStoreResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{62}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *CloseMyStoreResponse) GetStore() *Store {
@@ -5533,7 +5609,7 @@ type KYCIssue struct {
 
 func (x *KYCIssue) Reset() {
 	*x = KYCIssue{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[63]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5545,7 +5621,7 @@ func (x *KYCIssue) String() string {
 func (*KYCIssue) ProtoMessage() {}
 
 func (x *KYCIssue) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[63]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5558,7 +5634,7 @@ func (x *KYCIssue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KYCIssue.ProtoReflect.Descriptor instead.
 func (*KYCIssue) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{63}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *KYCIssue) GetField() KYCField {
@@ -5605,7 +5681,7 @@ type KYCDocument struct {
 
 func (x *KYCDocument) Reset() {
 	*x = KYCDocument{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[64]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5617,7 +5693,7 @@ func (x *KYCDocument) String() string {
 func (*KYCDocument) ProtoMessage() {}
 
 func (x *KYCDocument) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[64]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5630,7 +5706,7 @@ func (x *KYCDocument) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KYCDocument.ProtoReflect.Descriptor instead.
 func (*KYCDocument) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{64}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *KYCDocument) GetAssetId() string {
@@ -5668,7 +5744,7 @@ type KYCRejection struct {
 
 func (x *KYCRejection) Reset() {
 	*x = KYCRejection{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[65]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5680,7 +5756,7 @@ func (x *KYCRejection) String() string {
 func (*KYCRejection) ProtoMessage() {}
 
 func (x *KYCRejection) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[65]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5693,7 +5769,7 @@ func (x *KYCRejection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KYCRejection.ProtoReflect.Descriptor instead.
 func (*KYCRejection) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{65}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *KYCRejection) GetReason() string {
@@ -5726,7 +5802,7 @@ type IndividualKYC struct {
 
 func (x *IndividualKYC) Reset() {
 	*x = IndividualKYC{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[66]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5738,7 +5814,7 @@ func (x *IndividualKYC) String() string {
 func (*IndividualKYC) ProtoMessage() {}
 
 func (x *IndividualKYC) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[66]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5751,7 +5827,7 @@ func (x *IndividualKYC) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IndividualKYC.ProtoReflect.Descriptor instead.
 func (*IndividualKYC) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{66}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{67}
 }
 
 // BusinessKYC 是企業賣家專屬的欄位：公司資料。
@@ -5771,7 +5847,7 @@ type BusinessKYC struct {
 
 func (x *BusinessKYC) Reset() {
 	*x = BusinessKYC{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[67]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5783,7 +5859,7 @@ func (x *BusinessKYC) String() string {
 func (*BusinessKYC) ProtoMessage() {}
 
 func (x *BusinessKYC) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[67]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5796,7 +5872,7 @@ func (x *BusinessKYC) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BusinessKYC.ProtoReflect.Descriptor instead.
 func (*BusinessKYC) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{67}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *BusinessKYC) GetCompanyName() string {
@@ -5884,7 +5960,7 @@ type KYCApplication struct {
 
 func (x *KYCApplication) Reset() {
 	*x = KYCApplication{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[68]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5896,7 +5972,7 @@ func (x *KYCApplication) String() string {
 func (*KYCApplication) ProtoMessage() {}
 
 func (x *KYCApplication) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[68]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5909,7 +5985,7 @@ func (x *KYCApplication) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KYCApplication.ProtoReflect.Descriptor instead.
 func (*KYCApplication) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{68}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *KYCApplication) GetId() string {
@@ -6056,7 +6132,7 @@ type SaveKYCDraftRequest struct {
 
 func (x *SaveKYCDraftRequest) Reset() {
 	*x = SaveKYCDraftRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[69]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6068,7 +6144,7 @@ func (x *SaveKYCDraftRequest) String() string {
 func (*SaveKYCDraftRequest) ProtoMessage() {}
 
 func (x *SaveKYCDraftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[69]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6081,7 +6157,7 @@ func (x *SaveKYCDraftRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveKYCDraftRequest.ProtoReflect.Descriptor instead.
 func (*SaveKYCDraftRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{69}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *SaveKYCDraftRequest) GetApplication() *KYCApplication {
@@ -6107,7 +6183,7 @@ type SaveKYCDraftResponse struct {
 
 func (x *SaveKYCDraftResponse) Reset() {
 	*x = SaveKYCDraftResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[70]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6119,7 +6195,7 @@ func (x *SaveKYCDraftResponse) String() string {
 func (*SaveKYCDraftResponse) ProtoMessage() {}
 
 func (x *SaveKYCDraftResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[70]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6132,7 +6208,7 @@ func (x *SaveKYCDraftResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveKYCDraftResponse.ProtoReflect.Descriptor instead.
 func (*SaveKYCDraftResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{70}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *SaveKYCDraftResponse) GetApplication() *KYCApplication {
@@ -6156,7 +6232,7 @@ type PaymentAccount struct {
 
 func (x *PaymentAccount) Reset() {
 	*x = PaymentAccount{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[71]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6168,7 +6244,7 @@ func (x *PaymentAccount) String() string {
 func (*PaymentAccount) ProtoMessage() {}
 
 func (x *PaymentAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[71]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6181,7 +6257,7 @@ func (x *PaymentAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PaymentAccount.ProtoReflect.Descriptor instead.
 func (*PaymentAccount) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{71}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *PaymentAccount) GetStatus() v1alpha11.PaymentAccountStatus {
@@ -6213,7 +6289,7 @@ type GetMyPaymentAccountRequest struct {
 
 func (x *GetMyPaymentAccountRequest) Reset() {
 	*x = GetMyPaymentAccountRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[72]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6225,7 +6301,7 @@ func (x *GetMyPaymentAccountRequest) String() string {
 func (*GetMyPaymentAccountRequest) ProtoMessage() {}
 
 func (x *GetMyPaymentAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[72]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6238,7 +6314,7 @@ func (x *GetMyPaymentAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyPaymentAccountRequest.ProtoReflect.Descriptor instead.
 func (*GetMyPaymentAccountRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{72}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{73}
 }
 
 type GetMyPaymentAccountResponse struct {
@@ -6250,7 +6326,7 @@ type GetMyPaymentAccountResponse struct {
 
 func (x *GetMyPaymentAccountResponse) Reset() {
 	*x = GetMyPaymentAccountResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[73]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6262,7 +6338,7 @@ func (x *GetMyPaymentAccountResponse) String() string {
 func (*GetMyPaymentAccountResponse) ProtoMessage() {}
 
 func (x *GetMyPaymentAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[73]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6275,7 +6351,7 @@ func (x *GetMyPaymentAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyPaymentAccountResponse.ProtoReflect.Descriptor instead.
 func (*GetMyPaymentAccountResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{73}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *GetMyPaymentAccountResponse) GetAccount() *PaymentAccount {
@@ -6298,7 +6374,7 @@ type CreatePaymentOnboardingSessionRequest struct {
 
 func (x *CreatePaymentOnboardingSessionRequest) Reset() {
 	*x = CreatePaymentOnboardingSessionRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[74]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6310,7 +6386,7 @@ func (x *CreatePaymentOnboardingSessionRequest) String() string {
 func (*CreatePaymentOnboardingSessionRequest) ProtoMessage() {}
 
 func (x *CreatePaymentOnboardingSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[74]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6323,7 +6399,7 @@ func (x *CreatePaymentOnboardingSessionRequest) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use CreatePaymentOnboardingSessionRequest.ProtoReflect.Descriptor instead.
 func (*CreatePaymentOnboardingSessionRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{74}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *CreatePaymentOnboardingSessionRequest) GetDestination() OnboardingReturnDestination {
@@ -6355,7 +6431,7 @@ type CreatePaymentOnboardingSessionResponse struct {
 
 func (x *CreatePaymentOnboardingSessionResponse) Reset() {
 	*x = CreatePaymentOnboardingSessionResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[75]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6367,7 +6443,7 @@ func (x *CreatePaymentOnboardingSessionResponse) String() string {
 func (*CreatePaymentOnboardingSessionResponse) ProtoMessage() {}
 
 func (x *CreatePaymentOnboardingSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[75]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6380,7 +6456,7 @@ func (x *CreatePaymentOnboardingSessionResponse) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use CreatePaymentOnboardingSessionResponse.ProtoReflect.Descriptor instead.
 func (*CreatePaymentOnboardingSessionResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{75}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *CreatePaymentOnboardingSessionResponse) GetSession() isCreatePaymentOnboardingSessionResponse_Session {
@@ -6439,7 +6515,7 @@ type HostedOnboarding struct {
 
 func (x *HostedOnboarding) Reset() {
 	*x = HostedOnboarding{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[76]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6451,7 +6527,7 @@ func (x *HostedOnboarding) String() string {
 func (*HostedOnboarding) ProtoMessage() {}
 
 func (x *HostedOnboarding) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[76]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6464,7 +6540,7 @@ func (x *HostedOnboarding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostedOnboarding.ProtoReflect.Descriptor instead.
 func (*HostedOnboarding) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{76}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *HostedOnboarding) GetUrl() string {
@@ -6487,7 +6563,7 @@ type EmbeddedOnboarding struct {
 
 func (x *EmbeddedOnboarding) Reset() {
 	*x = EmbeddedOnboarding{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[77]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6499,7 +6575,7 @@ func (x *EmbeddedOnboarding) String() string {
 func (*EmbeddedOnboarding) ProtoMessage() {}
 
 func (x *EmbeddedOnboarding) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[77]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6512,7 +6588,7 @@ func (x *EmbeddedOnboarding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmbeddedOnboarding.ProtoReflect.Descriptor instead.
 func (*EmbeddedOnboarding) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{77}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *EmbeddedOnboarding) GetProvider() isEmbeddedOnboarding_Provider {
@@ -6554,7 +6630,7 @@ type StripeEmbeddedOnboarding struct {
 
 func (x *StripeEmbeddedOnboarding) Reset() {
 	*x = StripeEmbeddedOnboarding{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[78]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6566,7 +6642,7 @@ func (x *StripeEmbeddedOnboarding) String() string {
 func (*StripeEmbeddedOnboarding) ProtoMessage() {}
 
 func (x *StripeEmbeddedOnboarding) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[78]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6579,7 +6655,7 @@ func (x *StripeEmbeddedOnboarding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StripeEmbeddedOnboarding.ProtoReflect.Descriptor instead.
 func (*StripeEmbeddedOnboarding) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{78}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *StripeEmbeddedOnboarding) GetClientSecret() string {
@@ -6604,7 +6680,7 @@ type GetMyKYCRequest struct {
 
 func (x *GetMyKYCRequest) Reset() {
 	*x = GetMyKYCRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[79]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6616,7 +6692,7 @@ func (x *GetMyKYCRequest) String() string {
 func (*GetMyKYCRequest) ProtoMessage() {}
 
 func (x *GetMyKYCRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[79]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6629,7 +6705,7 @@ func (x *GetMyKYCRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyKYCRequest.ProtoReflect.Descriptor instead.
 func (*GetMyKYCRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{79}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{80}
 }
 
 type GetMyKYCResponse struct {
@@ -6641,7 +6717,7 @@ type GetMyKYCResponse struct {
 
 func (x *GetMyKYCResponse) Reset() {
 	*x = GetMyKYCResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[80]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6653,7 +6729,7 @@ func (x *GetMyKYCResponse) String() string {
 func (*GetMyKYCResponse) ProtoMessage() {}
 
 func (x *GetMyKYCResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[80]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6666,7 +6742,7 @@ func (x *GetMyKYCResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyKYCResponse.ProtoReflect.Descriptor instead.
 func (*GetMyKYCResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{80}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *GetMyKYCResponse) GetApplication() *KYCApplication {
@@ -6691,7 +6767,7 @@ type SubmitKYCRequest struct {
 
 func (x *SubmitKYCRequest) Reset() {
 	*x = SubmitKYCRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[81]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6703,7 +6779,7 @@ func (x *SubmitKYCRequest) String() string {
 func (*SubmitKYCRequest) ProtoMessage() {}
 
 func (x *SubmitKYCRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[81]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6716,7 +6792,7 @@ func (x *SubmitKYCRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitKYCRequest.ProtoReflect.Descriptor instead.
 func (*SubmitKYCRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{81}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *SubmitKYCRequest) GetEtag() string {
@@ -6742,7 +6818,7 @@ type SubmitKYCResponse struct {
 
 func (x *SubmitKYCResponse) Reset() {
 	*x = SubmitKYCResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[82]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6754,7 +6830,7 @@ func (x *SubmitKYCResponse) String() string {
 func (*SubmitKYCResponse) ProtoMessage() {}
 
 func (x *SubmitKYCResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[82]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6767,7 +6843,7 @@ func (x *SubmitKYCResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitKYCResponse.ProtoReflect.Descriptor instead.
 func (*SubmitKYCResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{82}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *SubmitKYCResponse) GetApplication() *KYCApplication {
@@ -6789,7 +6865,7 @@ type CancelKYCRequest struct {
 
 func (x *CancelKYCRequest) Reset() {
 	*x = CancelKYCRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[83]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6801,7 +6877,7 @@ func (x *CancelKYCRequest) String() string {
 func (*CancelKYCRequest) ProtoMessage() {}
 
 func (x *CancelKYCRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[83]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6814,7 +6890,7 @@ func (x *CancelKYCRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelKYCRequest.ProtoReflect.Descriptor instead.
 func (*CancelKYCRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{83}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *CancelKYCRequest) GetEtag() string {
@@ -6840,7 +6916,7 @@ type CancelKYCResponse struct {
 
 func (x *CancelKYCResponse) Reset() {
 	*x = CancelKYCResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[84]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6852,7 +6928,7 @@ func (x *CancelKYCResponse) String() string {
 func (*CancelKYCResponse) ProtoMessage() {}
 
 func (x *CancelKYCResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[84]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6865,7 +6941,7 @@ func (x *CancelKYCResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelKYCResponse.ProtoReflect.Descriptor instead.
 func (*CancelKYCResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{84}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *CancelKYCResponse) GetApplication() *KYCApplication {
@@ -6893,7 +6969,7 @@ type BusinessRegistration struct {
 
 func (x *BusinessRegistration) Reset() {
 	*x = BusinessRegistration{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[85]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6905,7 +6981,7 @@ func (x *BusinessRegistration) String() string {
 func (*BusinessRegistration) ProtoMessage() {}
 
 func (x *BusinessRegistration) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[85]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6918,7 +6994,7 @@ func (x *BusinessRegistration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BusinessRegistration.ProtoReflect.Descriptor instead.
 func (*BusinessRegistration) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{85}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *BusinessRegistration) GetTaxId() string {
@@ -6973,7 +7049,7 @@ type LookupBusinessRegistrationRequest struct {
 
 func (x *LookupBusinessRegistrationRequest) Reset() {
 	*x = LookupBusinessRegistrationRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[86]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6985,7 +7061,7 @@ func (x *LookupBusinessRegistrationRequest) String() string {
 func (*LookupBusinessRegistrationRequest) ProtoMessage() {}
 
 func (x *LookupBusinessRegistrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[86]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6998,7 +7074,7 @@ func (x *LookupBusinessRegistrationRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use LookupBusinessRegistrationRequest.ProtoReflect.Descriptor instead.
 func (*LookupBusinessRegistrationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{86}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *LookupBusinessRegistrationRequest) GetTaxId() string {
@@ -7018,7 +7094,7 @@ type LookupBusinessRegistrationResponse struct {
 
 func (x *LookupBusinessRegistrationResponse) Reset() {
 	*x = LookupBusinessRegistrationResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[87]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7030,7 +7106,7 @@ func (x *LookupBusinessRegistrationResponse) String() string {
 func (*LookupBusinessRegistrationResponse) ProtoMessage() {}
 
 func (x *LookupBusinessRegistrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[87]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7043,7 +7119,7 @@ func (x *LookupBusinessRegistrationResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use LookupBusinessRegistrationResponse.ProtoReflect.Descriptor instead.
 func (*LookupBusinessRegistrationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{87}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *LookupBusinessRegistrationResponse) GetRegistration() *BusinessRegistration {
@@ -7064,7 +7140,7 @@ type ForumThreadLink struct {
 
 func (x *ForumThreadLink) Reset() {
 	*x = ForumThreadLink{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[88]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7076,7 +7152,7 @@ func (x *ForumThreadLink) String() string {
 func (*ForumThreadLink) ProtoMessage() {}
 
 func (x *ForumThreadLink) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[88]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7089,7 +7165,7 @@ func (x *ForumThreadLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForumThreadLink.ProtoReflect.Descriptor instead.
 func (*ForumThreadLink) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{88}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *ForumThreadLink) GetStoreId() string {
@@ -7133,7 +7209,7 @@ type ContentRef struct {
 
 func (x *ContentRef) Reset() {
 	*x = ContentRef{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[89]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7145,7 +7221,7 @@ func (x *ContentRef) String() string {
 func (*ContentRef) ProtoMessage() {}
 
 func (x *ContentRef) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[89]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7158,7 +7234,7 @@ func (x *ContentRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContentRef.ProtoReflect.Descriptor instead.
 func (*ContentRef) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{89}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *ContentRef) GetKind() ContentKind {
@@ -7258,7 +7334,7 @@ type RemediationUnavailability struct {
 
 func (x *RemediationUnavailability) Reset() {
 	*x = RemediationUnavailability{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[90]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7270,7 +7346,7 @@ func (x *RemediationUnavailability) String() string {
 func (*RemediationUnavailability) ProtoMessage() {}
 
 func (x *RemediationUnavailability) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[90]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7283,7 +7359,7 @@ func (x *RemediationUnavailability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemediationUnavailability.ProtoReflect.Descriptor instead.
 func (*RemediationUnavailability) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{90}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *RemediationUnavailability) GetReason() RemediationUnavailableReason {
@@ -7314,7 +7390,7 @@ type AppealUnavailability struct {
 
 func (x *AppealUnavailability) Reset() {
 	*x = AppealUnavailability{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[91]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7326,7 +7402,7 @@ func (x *AppealUnavailability) String() string {
 func (*AppealUnavailability) ProtoMessage() {}
 
 func (x *AppealUnavailability) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[91]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7339,7 +7415,7 @@ func (x *AppealUnavailability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppealUnavailability.ProtoReflect.Descriptor instead.
 func (*AppealUnavailability) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{91}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *AppealUnavailability) GetReason() AppealUnavailableReason {
@@ -7371,7 +7447,7 @@ type MeasureFinding struct {
 
 func (x *MeasureFinding) Reset() {
 	*x = MeasureFinding{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[92]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7383,7 +7459,7 @@ func (x *MeasureFinding) String() string {
 func (*MeasureFinding) ProtoMessage() {}
 
 func (x *MeasureFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[92]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7396,7 +7472,7 @@ func (x *MeasureFinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeasureFinding.ProtoReflect.Descriptor instead.
 func (*MeasureFinding) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{92}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *MeasureFinding) GetId() string {
@@ -7448,7 +7524,7 @@ type MeasurePeriod struct {
 
 func (x *MeasurePeriod) Reset() {
 	*x = MeasurePeriod{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[93]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7460,7 +7536,7 @@ func (x *MeasurePeriod) String() string {
 func (*MeasurePeriod) ProtoMessage() {}
 
 func (x *MeasurePeriod) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[93]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7473,7 +7549,7 @@ func (x *MeasurePeriod) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeasurePeriod.ProtoReflect.Descriptor instead.
 func (*MeasurePeriod) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{93}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *MeasurePeriod) GetStartTime() *timestamppb.Timestamp {
@@ -7511,7 +7587,7 @@ type MeasureRequest struct {
 
 func (x *MeasureRequest) Reset() {
 	*x = MeasureRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[94]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7523,7 +7599,7 @@ func (x *MeasureRequest) String() string {
 func (*MeasureRequest) ProtoMessage() {}
 
 func (x *MeasureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[94]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7536,7 +7612,7 @@ func (x *MeasureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeasureRequest.ProtoReflect.Descriptor instead.
 func (*MeasureRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{94}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *MeasureRequest) GetId() string {
@@ -7652,7 +7728,7 @@ type Measure struct {
 
 func (x *Measure) Reset() {
 	*x = Measure{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[95]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7664,7 +7740,7 @@ func (x *Measure) String() string {
 func (*Measure) ProtoMessage() {}
 
 func (x *Measure) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[95]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7677,7 +7753,7 @@ func (x *Measure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Measure.ProtoReflect.Descriptor instead.
 func (*Measure) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{95}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *Measure) GetId() string {
@@ -7847,7 +7923,7 @@ type ListMyMeasuresRequest struct {
 
 func (x *ListMyMeasuresRequest) Reset() {
 	*x = ListMyMeasuresRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[96]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7859,7 +7935,7 @@ func (x *ListMyMeasuresRequest) String() string {
 func (*ListMyMeasuresRequest) ProtoMessage() {}
 
 func (x *ListMyMeasuresRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[96]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7872,7 +7948,7 @@ func (x *ListMyMeasuresRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyMeasuresRequest.ProtoReflect.Descriptor instead.
 func (*ListMyMeasuresRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{96}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *ListMyMeasuresRequest) GetPageSize() int32 {
@@ -7906,7 +7982,7 @@ type ListMyMeasuresResponse struct {
 
 func (x *ListMyMeasuresResponse) Reset() {
 	*x = ListMyMeasuresResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[97]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7918,7 +7994,7 @@ func (x *ListMyMeasuresResponse) String() string {
 func (*ListMyMeasuresResponse) ProtoMessage() {}
 
 func (x *ListMyMeasuresResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[97]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7931,7 +8007,7 @@ func (x *ListMyMeasuresResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyMeasuresResponse.ProtoReflect.Descriptor instead.
 func (*ListMyMeasuresResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{97}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *ListMyMeasuresResponse) GetMeasures() []*Measure {
@@ -7957,7 +8033,7 @@ type GetMyMeasureRequest struct {
 
 func (x *GetMyMeasureRequest) Reset() {
 	*x = GetMyMeasureRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[98]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7969,7 +8045,7 @@ func (x *GetMyMeasureRequest) String() string {
 func (*GetMyMeasureRequest) ProtoMessage() {}
 
 func (x *GetMyMeasureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[98]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7982,7 +8058,7 @@ func (x *GetMyMeasureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyMeasureRequest.ProtoReflect.Descriptor instead.
 func (*GetMyMeasureRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{98}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *GetMyMeasureRequest) GetMeasureId() string {
@@ -8001,7 +8077,7 @@ type GetMyMeasureResponse struct {
 
 func (x *GetMyMeasureResponse) Reset() {
 	*x = GetMyMeasureResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[99]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8013,7 +8089,7 @@ func (x *GetMyMeasureResponse) String() string {
 func (*GetMyMeasureResponse) ProtoMessage() {}
 
 func (x *GetMyMeasureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[99]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8026,7 +8102,7 @@ func (x *GetMyMeasureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyMeasureResponse.ProtoReflect.Descriptor instead.
 func (*GetMyMeasureResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{99}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *GetMyMeasureResponse) GetMeasure() *Measure {
@@ -8051,7 +8127,7 @@ type SubmitAppealRequest struct {
 
 func (x *SubmitAppealRequest) Reset() {
 	*x = SubmitAppealRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[100]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8063,7 +8139,7 @@ func (x *SubmitAppealRequest) String() string {
 func (*SubmitAppealRequest) ProtoMessage() {}
 
 func (x *SubmitAppealRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[100]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8076,7 +8152,7 @@ func (x *SubmitAppealRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitAppealRequest.ProtoReflect.Descriptor instead.
 func (*SubmitAppealRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{100}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *SubmitAppealRequest) GetMeasureId() string {
@@ -8116,7 +8192,7 @@ type SubmitAppealResponse struct {
 
 func (x *SubmitAppealResponse) Reset() {
 	*x = SubmitAppealResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[101]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8128,7 +8204,7 @@ func (x *SubmitAppealResponse) String() string {
 func (*SubmitAppealResponse) ProtoMessage() {}
 
 func (x *SubmitAppealResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[101]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8141,7 +8217,7 @@ func (x *SubmitAppealResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitAppealResponse.ProtoReflect.Descriptor instead.
 func (*SubmitAppealResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{101}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *SubmitAppealResponse) GetMeasure() *Measure {
@@ -8166,7 +8242,7 @@ type RequestRemediationRequest struct {
 
 func (x *RequestRemediationRequest) Reset() {
 	*x = RequestRemediationRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[102]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8178,7 +8254,7 @@ func (x *RequestRemediationRequest) String() string {
 func (*RequestRemediationRequest) ProtoMessage() {}
 
 func (x *RequestRemediationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[102]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8191,7 +8267,7 @@ func (x *RequestRemediationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestRemediationRequest.ProtoReflect.Descriptor instead.
 func (*RequestRemediationRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{102}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *RequestRemediationRequest) GetMeasureId() string {
@@ -8231,7 +8307,7 @@ type RequestRemediationResponse struct {
 
 func (x *RequestRemediationResponse) Reset() {
 	*x = RequestRemediationResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[103]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8243,7 +8319,7 @@ func (x *RequestRemediationResponse) String() string {
 func (*RequestRemediationResponse) ProtoMessage() {}
 
 func (x *RequestRemediationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[103]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8256,7 +8332,7 @@ func (x *RequestRemediationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestRemediationResponse.ProtoReflect.Descriptor instead.
 func (*RequestRemediationResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{103}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *RequestRemediationResponse) GetMeasure() *Measure {
@@ -8291,7 +8367,7 @@ type Inquiry struct {
 
 func (x *Inquiry) Reset() {
 	*x = Inquiry{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[104]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8303,7 +8379,7 @@ func (x *Inquiry) String() string {
 func (*Inquiry) ProtoMessage() {}
 
 func (x *Inquiry) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[104]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8316,7 +8392,7 @@ func (x *Inquiry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Inquiry.ProtoReflect.Descriptor instead.
 func (*Inquiry) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{104}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *Inquiry) GetId() string {
@@ -8404,7 +8480,7 @@ type InquiryReply struct {
 
 func (x *InquiryReply) Reset() {
 	*x = InquiryReply{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[105]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8416,7 +8492,7 @@ func (x *InquiryReply) String() string {
 func (*InquiryReply) ProtoMessage() {}
 
 func (x *InquiryReply) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[105]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8429,7 +8505,7 @@ func (x *InquiryReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InquiryReply.ProtoReflect.Descriptor instead.
 func (*InquiryReply) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{105}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *InquiryReply) GetBody() string {
@@ -8473,7 +8549,7 @@ type ListMyInquiriesRequest struct {
 
 func (x *ListMyInquiriesRequest) Reset() {
 	*x = ListMyInquiriesRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[106]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8485,7 +8561,7 @@ func (x *ListMyInquiriesRequest) String() string {
 func (*ListMyInquiriesRequest) ProtoMessage() {}
 
 func (x *ListMyInquiriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[106]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8498,7 +8574,7 @@ func (x *ListMyInquiriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyInquiriesRequest.ProtoReflect.Descriptor instead.
 func (*ListMyInquiriesRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{106}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *ListMyInquiriesRequest) GetPageSize() int32 {
@@ -8534,7 +8610,7 @@ type ListMyInquiriesResponse struct {
 
 func (x *ListMyInquiriesResponse) Reset() {
 	*x = ListMyInquiriesResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[107]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8546,7 +8622,7 @@ func (x *ListMyInquiriesResponse) String() string {
 func (*ListMyInquiriesResponse) ProtoMessage() {}
 
 func (x *ListMyInquiriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[107]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8559,7 +8635,7 @@ func (x *ListMyInquiriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyInquiriesResponse.ProtoReflect.Descriptor instead.
 func (*ListMyInquiriesResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{107}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *ListMyInquiriesResponse) GetInquiries() []*Inquiry {
@@ -8592,7 +8668,7 @@ type GetMyInquiryRequest struct {
 
 func (x *GetMyInquiryRequest) Reset() {
 	*x = GetMyInquiryRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[108]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8604,7 +8680,7 @@ func (x *GetMyInquiryRequest) String() string {
 func (*GetMyInquiryRequest) ProtoMessage() {}
 
 func (x *GetMyInquiryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[108]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8617,7 +8693,7 @@ func (x *GetMyInquiryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyInquiryRequest.ProtoReflect.Descriptor instead.
 func (*GetMyInquiryRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{108}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *GetMyInquiryRequest) GetInquiryId() string {
@@ -8636,7 +8712,7 @@ type GetMyInquiryResponse struct {
 
 func (x *GetMyInquiryResponse) Reset() {
 	*x = GetMyInquiryResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[109]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8648,7 +8724,7 @@ func (x *GetMyInquiryResponse) String() string {
 func (*GetMyInquiryResponse) ProtoMessage() {}
 
 func (x *GetMyInquiryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[109]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8661,7 +8737,7 @@ func (x *GetMyInquiryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyInquiryResponse.ProtoReflect.Descriptor instead.
 func (*GetMyInquiryResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{109}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *GetMyInquiryResponse) GetInquiry() *Inquiry {
@@ -8684,7 +8760,7 @@ type ReplyToInquiryRequest struct {
 
 func (x *ReplyToInquiryRequest) Reset() {
 	*x = ReplyToInquiryRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[110]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8696,7 +8772,7 @@ func (x *ReplyToInquiryRequest) String() string {
 func (*ReplyToInquiryRequest) ProtoMessage() {}
 
 func (x *ReplyToInquiryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[110]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8709,7 +8785,7 @@ func (x *ReplyToInquiryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplyToInquiryRequest.ProtoReflect.Descriptor instead.
 func (*ReplyToInquiryRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{110}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *ReplyToInquiryRequest) GetInquiryId() string {
@@ -8742,7 +8818,7 @@ type ReplyToInquiryResponse struct {
 
 func (x *ReplyToInquiryResponse) Reset() {
 	*x = ReplyToInquiryResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[111]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8754,7 +8830,7 @@ func (x *ReplyToInquiryResponse) String() string {
 func (*ReplyToInquiryResponse) ProtoMessage() {}
 
 func (x *ReplyToInquiryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[111]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8767,7 +8843,7 @@ func (x *ReplyToInquiryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplyToInquiryResponse.ProtoReflect.Descriptor instead.
 func (*ReplyToInquiryResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{111}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *ReplyToInquiryResponse) GetInquiry() *Inquiry {
@@ -8797,7 +8873,7 @@ type PublicStore struct {
 
 func (x *PublicStore) Reset() {
 	*x = PublicStore{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[112]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8809,7 +8885,7 @@ func (x *PublicStore) String() string {
 func (*PublicStore) ProtoMessage() {}
 
 func (x *PublicStore) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[112]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8822,7 +8898,7 @@ func (x *PublicStore) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublicStore.ProtoReflect.Descriptor instead.
 func (*PublicStore) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{112}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *PublicStore) GetId() string {
@@ -8924,7 +9000,7 @@ type StoreStats struct {
 
 func (x *StoreStats) Reset() {
 	*x = StoreStats{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[113]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8936,7 +9012,7 @@ func (x *StoreStats) String() string {
 func (*StoreStats) ProtoMessage() {}
 
 func (x *StoreStats) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[113]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8949,7 +9025,7 @@ func (x *StoreStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StoreStats.ProtoReflect.Descriptor instead.
 func (*StoreStats) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{113}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *StoreStats) GetFollowerCount() int32 {
@@ -8983,7 +9059,7 @@ type GetStoreRequest struct {
 
 func (x *GetStoreRequest) Reset() {
 	*x = GetStoreRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[114]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8995,7 +9071,7 @@ func (x *GetStoreRequest) String() string {
 func (*GetStoreRequest) ProtoMessage() {}
 
 func (x *GetStoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[114]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9008,7 +9084,7 @@ func (x *GetStoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStoreRequest.ProtoReflect.Descriptor instead.
 func (*GetStoreRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{114}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *GetStoreRequest) GetStoreCode() string {
@@ -9028,7 +9104,7 @@ type GetStoreResponse struct {
 
 func (x *GetStoreResponse) Reset() {
 	*x = GetStoreResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[115]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9040,7 +9116,7 @@ func (x *GetStoreResponse) String() string {
 func (*GetStoreResponse) ProtoMessage() {}
 
 func (x *GetStoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[115]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9053,7 +9129,7 @@ func (x *GetStoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStoreResponse.ProtoReflect.Descriptor instead.
 func (*GetStoreResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{115}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *GetStoreResponse) GetStore() *PublicStore {
@@ -9081,7 +9157,7 @@ type ListStoresRequest struct {
 
 func (x *ListStoresRequest) Reset() {
 	*x = ListStoresRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[116]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9093,7 +9169,7 @@ func (x *ListStoresRequest) String() string {
 func (*ListStoresRequest) ProtoMessage() {}
 
 func (x *ListStoresRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[116]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9106,7 +9182,7 @@ func (x *ListStoresRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStoresRequest.ProtoReflect.Descriptor instead.
 func (*ListStoresRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{116}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *ListStoresRequest) GetPageSize() int32 {
@@ -9134,7 +9210,7 @@ type ListStoresResponse struct {
 
 func (x *ListStoresResponse) Reset() {
 	*x = ListStoresResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[117]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9146,7 +9222,7 @@ func (x *ListStoresResponse) String() string {
 func (*ListStoresResponse) ProtoMessage() {}
 
 func (x *ListStoresResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[117]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9159,7 +9235,7 @@ func (x *ListStoresResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStoresResponse.ProtoReflect.Descriptor instead.
 func (*ListStoresResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{117}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *ListStoresResponse) GetStores() []*PublicStore {
@@ -9186,7 +9262,7 @@ type BatchGetStoresRequest struct {
 
 func (x *BatchGetStoresRequest) Reset() {
 	*x = BatchGetStoresRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[118]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9198,7 +9274,7 @@ func (x *BatchGetStoresRequest) String() string {
 func (*BatchGetStoresRequest) ProtoMessage() {}
 
 func (x *BatchGetStoresRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[118]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9211,7 +9287,7 @@ func (x *BatchGetStoresRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchGetStoresRequest.ProtoReflect.Descriptor instead.
 func (*BatchGetStoresRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{118}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *BatchGetStoresRequest) GetIds() []string {
@@ -9230,7 +9306,7 @@ type BatchGetStoresResponse struct {
 
 func (x *BatchGetStoresResponse) Reset() {
 	*x = BatchGetStoresResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[119]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9242,7 +9318,7 @@ func (x *BatchGetStoresResponse) String() string {
 func (*BatchGetStoresResponse) ProtoMessage() {}
 
 func (x *BatchGetStoresResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[119]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9255,7 +9331,7 @@ func (x *BatchGetStoresResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchGetStoresResponse.ProtoReflect.Descriptor instead.
 func (*BatchGetStoresResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{119}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *BatchGetStoresResponse) GetStores() []*v1alpha1.StoreCard {
@@ -9273,7 +9349,7 @@ type GetSellerAgreementsRequest struct {
 
 func (x *GetSellerAgreementsRequest) Reset() {
 	*x = GetSellerAgreementsRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[120]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9285,7 +9361,7 @@ func (x *GetSellerAgreementsRequest) String() string {
 func (*GetSellerAgreementsRequest) ProtoMessage() {}
 
 func (x *GetSellerAgreementsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[120]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9298,7 +9374,7 @@ func (x *GetSellerAgreementsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSellerAgreementsRequest.ProtoReflect.Descriptor instead.
 func (*GetSellerAgreementsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{120}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{121}
 }
 
 type GetSellerAgreementsResponse struct {
@@ -9311,7 +9387,7 @@ type GetSellerAgreementsResponse struct {
 
 func (x *GetSellerAgreementsResponse) Reset() {
 	*x = GetSellerAgreementsResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[121]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9323,7 +9399,7 @@ func (x *GetSellerAgreementsResponse) String() string {
 func (*GetSellerAgreementsResponse) ProtoMessage() {}
 
 func (x *GetSellerAgreementsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[121]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9336,7 +9412,7 @@ func (x *GetSellerAgreementsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSellerAgreementsResponse.ProtoReflect.Descriptor instead.
 func (*GetSellerAgreementsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{121}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *GetSellerAgreementsResponse) GetAgreements() []*SellerAgreement {
@@ -9356,7 +9432,7 @@ type RecordProductViewRequest struct {
 
 func (x *RecordProductViewRequest) Reset() {
 	*x = RecordProductViewRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[122]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9368,7 +9444,7 @@ func (x *RecordProductViewRequest) String() string {
 func (*RecordProductViewRequest) ProtoMessage() {}
 
 func (x *RecordProductViewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[122]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9381,7 +9457,7 @@ func (x *RecordProductViewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordProductViewRequest.ProtoReflect.Descriptor instead.
 func (*RecordProductViewRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{122}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *RecordProductViewRequest) GetProductId() string {
@@ -9399,7 +9475,7 @@ type RecordProductViewResponse struct {
 
 func (x *RecordProductViewResponse) Reset() {
 	*x = RecordProductViewResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[123]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9411,7 +9487,7 @@ func (x *RecordProductViewResponse) String() string {
 func (*RecordProductViewResponse) ProtoMessage() {}
 
 func (x *RecordProductViewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[123]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9424,7 +9500,7 @@ func (x *RecordProductViewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordProductViewResponse.ProtoReflect.Descriptor instead.
 func (*RecordProductViewResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{123}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{124}
 }
 
 type BlockBuyerRequest struct {
@@ -9444,7 +9520,7 @@ type BlockBuyerRequest struct {
 
 func (x *BlockBuyerRequest) Reset() {
 	*x = BlockBuyerRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[124]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9456,7 +9532,7 @@ func (x *BlockBuyerRequest) String() string {
 func (*BlockBuyerRequest) ProtoMessage() {}
 
 func (x *BlockBuyerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[124]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9469,7 +9545,7 @@ func (x *BlockBuyerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockBuyerRequest.ProtoReflect.Descriptor instead.
 func (*BlockBuyerRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{124}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *BlockBuyerRequest) GetSource() isBlockBuyerRequest_Source {
@@ -9557,7 +9633,7 @@ type BlockBuyerResponse struct {
 
 func (x *BlockBuyerResponse) Reset() {
 	*x = BlockBuyerResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[125]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9569,7 +9645,7 @@ func (x *BlockBuyerResponse) String() string {
 func (*BlockBuyerResponse) ProtoMessage() {}
 
 func (x *BlockBuyerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[125]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9582,7 +9658,7 @@ func (x *BlockBuyerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockBuyerResponse.ProtoReflect.Descriptor instead.
 func (*BlockBuyerResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{125}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *BlockBuyerResponse) GetChanged() bool {
@@ -9601,7 +9677,7 @@ type UnblockBuyerRequest struct {
 
 func (x *UnblockBuyerRequest) Reset() {
 	*x = UnblockBuyerRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[126]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9613,7 +9689,7 @@ func (x *UnblockBuyerRequest) String() string {
 func (*UnblockBuyerRequest) ProtoMessage() {}
 
 func (x *UnblockBuyerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[126]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9626,7 +9702,7 @@ func (x *UnblockBuyerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnblockBuyerRequest.ProtoReflect.Descriptor instead.
 func (*UnblockBuyerRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{126}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *UnblockBuyerRequest) GetBuyerId() string {
@@ -9646,7 +9722,7 @@ type UnblockBuyerResponse struct {
 
 func (x *UnblockBuyerResponse) Reset() {
 	*x = UnblockBuyerResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[127]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9658,7 +9734,7 @@ func (x *UnblockBuyerResponse) String() string {
 func (*UnblockBuyerResponse) ProtoMessage() {}
 
 func (x *UnblockBuyerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[127]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9671,7 +9747,7 @@ func (x *UnblockBuyerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnblockBuyerResponse.ProtoReflect.Descriptor instead.
 func (*UnblockBuyerResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{127}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *UnblockBuyerResponse) GetChanged() bool {
@@ -9692,7 +9768,7 @@ type ListBlockedBuyersRequest struct {
 
 func (x *ListBlockedBuyersRequest) Reset() {
 	*x = ListBlockedBuyersRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[128]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9704,7 +9780,7 @@ func (x *ListBlockedBuyersRequest) String() string {
 func (*ListBlockedBuyersRequest) ProtoMessage() {}
 
 func (x *ListBlockedBuyersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[128]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9717,7 +9793,7 @@ func (x *ListBlockedBuyersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBlockedBuyersRequest.ProtoReflect.Descriptor instead.
 func (*ListBlockedBuyersRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{128}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *ListBlockedBuyersRequest) GetPageSize() int32 {
@@ -9744,7 +9820,7 @@ type ListBlockedBuyersResponse struct {
 
 func (x *ListBlockedBuyersResponse) Reset() {
 	*x = ListBlockedBuyersResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[129]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9756,7 +9832,7 @@ func (x *ListBlockedBuyersResponse) String() string {
 func (*ListBlockedBuyersResponse) ProtoMessage() {}
 
 func (x *ListBlockedBuyersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[129]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9769,7 +9845,7 @@ func (x *ListBlockedBuyersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBlockedBuyersResponse.ProtoReflect.Descriptor instead.
 func (*ListBlockedBuyersResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{129}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *ListBlockedBuyersResponse) GetBlockedBuyers() []*BlockedBuyer {
@@ -9797,7 +9873,7 @@ type BlockedBuyer struct {
 
 func (x *BlockedBuyer) Reset() {
 	*x = BlockedBuyer{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[130]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9809,7 +9885,7 @@ func (x *BlockedBuyer) String() string {
 func (*BlockedBuyer) ProtoMessage() {}
 
 func (x *BlockedBuyer) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[130]
+	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9822,7 +9898,7 @@ func (x *BlockedBuyer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockedBuyer.ProtoReflect.Descriptor instead.
 func (*BlockedBuyer) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{130}
+	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *BlockedBuyer) GetBuyer() *BuyerCard {
@@ -9928,13 +10004,20 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x15UpdateMyStoreResponse\x122\n" +
 	"\x05store\x18\x01 \x01(\v2\x1c.hawkr.seller.v1alpha1.StoreR\x05store\";\n" +
 	"\x19GetMyOrderEarningsRequest\x12\x1e\n" +
-	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x02R\aorderNo\"\xee\x01\n" +
+	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x02R\aorderNo\"\xaf\x02\n" +
 	"\x1aGetMyOrderEarningsResponse\x121\n" +
 	"\n" +
 	"net_amount\x18\x02 \x01(\v2\x12.google.type.MoneyR\tnetAmount\x12A\n" +
 	"\x12outstanding_amount\x18\x03 \x01(\v2\x12.google.type.MoneyR\x11outstandingAmount\x12K\n" +
 	"\vhold_reason\x18\x04 \x01(\x0e2*.hawkr.payment.v1alpha1.EarningsHoldReasonR\n" +
-	"holdReasonJ\x04\b\x01\x10\x02R\aentries\" \n" +
+	"holdReason\x12?\n" +
+	"\bdisputes\x18\x05 \x03(\v2#.hawkr.seller.v1alpha1.OrderDisputeR\bdisputesJ\x04\b\x01\x10\x02R\aentries\"\xe8\x01\n" +
+	"\fOrderDispute\x12D\n" +
+	"\x06status\x18\x01 \x01(\x0e2,.hawkr.payment.v1alpha1.PaymentDisputeStatusR\x06status\x12*\n" +
+	"\x06amount\x18\x02 \x01(\v2\x12.google.type.MoneyR\x06amount\x129\n" +
+	"\n" +
+	"close_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcloseTime\x12+\n" +
+	"\x11platform_absorbed\x18\x04 \x01(\bR\x10platformAbsorbed\" \n" +
 	"\x1eRefreshMyPaymentAccountRequest\"!\n" +
 	"\x1fRefreshMyPaymentAccountResponse\";\n" +
 	" CompleteMyStoreOnboardingRequest\x12\x17\n" +
@@ -10673,7 +10756,7 @@ func file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP() []byte {
 }
 
 var file_hawkr_seller_v1alpha1_seller_proto_enumTypes = make([]protoimpl.EnumInfo, 32)
-var file_hawkr_seller_v1alpha1_seller_proto_msgTypes = make([]protoimpl.MessageInfo, 131)
+var file_hawkr_seller_v1alpha1_seller_proto_msgTypes = make([]protoimpl.MessageInfo, 132)
 var file_hawkr_seller_v1alpha1_seller_proto_goTypes = []any{
 	(AgreementKind)(0),                             // 0: hawkr.seller.v1alpha1.AgreementKind
 	(StoreStatus)(0),                               // 1: hawkr.seller.v1alpha1.StoreStatus
@@ -10725,396 +10808,402 @@ var file_hawkr_seller_v1alpha1_seller_proto_goTypes = []any{
 	(*UpdateMyStoreResponse)(nil),                  // 47: hawkr.seller.v1alpha1.UpdateMyStoreResponse
 	(*GetMyOrderEarningsRequest)(nil),              // 48: hawkr.seller.v1alpha1.GetMyOrderEarningsRequest
 	(*GetMyOrderEarningsResponse)(nil),             // 49: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse
-	(*RefreshMyPaymentAccountRequest)(nil),         // 50: hawkr.seller.v1alpha1.RefreshMyPaymentAccountRequest
-	(*RefreshMyPaymentAccountResponse)(nil),        // 51: hawkr.seller.v1alpha1.RefreshMyPaymentAccountResponse
-	(*CompleteMyStoreOnboardingRequest)(nil),       // 52: hawkr.seller.v1alpha1.CompleteMyStoreOnboardingRequest
-	(*CompleteMyStoreOnboardingResponse)(nil),      // 53: hawkr.seller.v1alpha1.CompleteMyStoreOnboardingResponse
-	(*ShippingZoneMember)(nil),                     // 54: hawkr.seller.v1alpha1.ShippingZoneMember
-	(*ShippingRate)(nil),                           // 55: hawkr.seller.v1alpha1.ShippingRate
-	(*ShippingZone)(nil),                           // 56: hawkr.seller.v1alpha1.ShippingZone
-	(*ShippingProfile)(nil),                        // 57: hawkr.seller.v1alpha1.ShippingProfile
-	(*ShippingOption)(nil),                         // 58: hawkr.seller.v1alpha1.ShippingOption
-	(*ListMyShippingOptionsRequest)(nil),           // 59: hawkr.seller.v1alpha1.ListMyShippingOptionsRequest
-	(*ListMyShippingOptionsResponse)(nil),          // 60: hawkr.seller.v1alpha1.ListMyShippingOptionsResponse
-	(*CreateMyShippingOptionRequest)(nil),          // 61: hawkr.seller.v1alpha1.CreateMyShippingOptionRequest
-	(*CreateMyShippingOptionResponse)(nil),         // 62: hawkr.seller.v1alpha1.CreateMyShippingOptionResponse
-	(*UpdateMyShippingOptionRequest)(nil),          // 63: hawkr.seller.v1alpha1.UpdateMyShippingOptionRequest
-	(*UpdateMyShippingOptionResponse)(nil),         // 64: hawkr.seller.v1alpha1.UpdateMyShippingOptionResponse
-	(*DeleteMyShippingOptionRequest)(nil),          // 65: hawkr.seller.v1alpha1.DeleteMyShippingOptionRequest
-	(*DeleteMyShippingOptionResponse)(nil),         // 66: hawkr.seller.v1alpha1.DeleteMyShippingOptionResponse
-	(*ShippingZoneTemplate)(nil),                   // 67: hawkr.seller.v1alpha1.ShippingZoneTemplate
-	(*ListMyShippingProfilesRequest)(nil),          // 68: hawkr.seller.v1alpha1.ListMyShippingProfilesRequest
-	(*ListMyShippingProfilesResponse)(nil),         // 69: hawkr.seller.v1alpha1.ListMyShippingProfilesResponse
-	(*GetMyShippingProfileRequest)(nil),            // 70: hawkr.seller.v1alpha1.GetMyShippingProfileRequest
-	(*GetMyShippingProfileResponse)(nil),           // 71: hawkr.seller.v1alpha1.GetMyShippingProfileResponse
-	(*CreateMyShippingProfileRequest)(nil),         // 72: hawkr.seller.v1alpha1.CreateMyShippingProfileRequest
-	(*CreateMyShippingProfileResponse)(nil),        // 73: hawkr.seller.v1alpha1.CreateMyShippingProfileResponse
-	(*UpdateMyShippingProfileRequest)(nil),         // 74: hawkr.seller.v1alpha1.UpdateMyShippingProfileRequest
-	(*UpdateMyShippingProfileResponse)(nil),        // 75: hawkr.seller.v1alpha1.UpdateMyShippingProfileResponse
-	(*DeleteMyShippingProfileRequest)(nil),         // 76: hawkr.seller.v1alpha1.DeleteMyShippingProfileRequest
-	(*DeleteMyShippingProfileResponse)(nil),        // 77: hawkr.seller.v1alpha1.DeleteMyShippingProfileResponse
-	(*ListShippingZoneTemplatesRequest)(nil),       // 78: hawkr.seller.v1alpha1.ListShippingZoneTemplatesRequest
-	(*ListShippingZoneTemplatesResponse)(nil),      // 79: hawkr.seller.v1alpha1.ListShippingZoneTemplatesResponse
-	(*ListMyFollowersRequest)(nil),                 // 80: hawkr.seller.v1alpha1.ListMyFollowersRequest
-	(*ListMyFollowersResponse)(nil),                // 81: hawkr.seller.v1alpha1.ListMyFollowersResponse
-	(*BuyerCard)(nil),                              // 82: hawkr.seller.v1alpha1.BuyerCard
-	(*Follower)(nil),                               // 83: hawkr.seller.v1alpha1.Follower
-	(*GetMyDashboardRequest)(nil),                  // 84: hawkr.seller.v1alpha1.GetMyDashboardRequest
-	(*GetMyDashboardResponse)(nil),                 // 85: hawkr.seller.v1alpha1.GetMyDashboardResponse
-	(*Dashboard)(nil),                              // 86: hawkr.seller.v1alpha1.Dashboard
-	(*DashboardPeriod)(nil),                        // 87: hawkr.seller.v1alpha1.DashboardPeriod
-	(*PeriodAmount)(nil),                           // 88: hawkr.seller.v1alpha1.PeriodAmount
-	(*PeriodCount)(nil),                            // 89: hawkr.seller.v1alpha1.PeriodCount
-	(*DashboardSales)(nil),                         // 90: hawkr.seller.v1alpha1.DashboardSales
-	(*DashboardFollowers)(nil),                     // 91: hawkr.seller.v1alpha1.DashboardFollowers
-	(*OrderStatusCounts)(nil),                      // 92: hawkr.seller.v1alpha1.OrderStatusCounts
-	(*CloseMyStoreRequest)(nil),                    // 93: hawkr.seller.v1alpha1.CloseMyStoreRequest
-	(*CloseMyStoreResponse)(nil),                   // 94: hawkr.seller.v1alpha1.CloseMyStoreResponse
-	(*KYCIssue)(nil),                               // 95: hawkr.seller.v1alpha1.KYCIssue
-	(*KYCDocument)(nil),                            // 96: hawkr.seller.v1alpha1.KYCDocument
-	(*KYCRejection)(nil),                           // 97: hawkr.seller.v1alpha1.KYCRejection
-	(*IndividualKYC)(nil),                          // 98: hawkr.seller.v1alpha1.IndividualKYC
-	(*BusinessKYC)(nil),                            // 99: hawkr.seller.v1alpha1.BusinessKYC
-	(*KYCApplication)(nil),                         // 100: hawkr.seller.v1alpha1.KYCApplication
-	(*SaveKYCDraftRequest)(nil),                    // 101: hawkr.seller.v1alpha1.SaveKYCDraftRequest
-	(*SaveKYCDraftResponse)(nil),                   // 102: hawkr.seller.v1alpha1.SaveKYCDraftResponse
-	(*PaymentAccount)(nil),                         // 103: hawkr.seller.v1alpha1.PaymentAccount
-	(*GetMyPaymentAccountRequest)(nil),             // 104: hawkr.seller.v1alpha1.GetMyPaymentAccountRequest
-	(*GetMyPaymentAccountResponse)(nil),            // 105: hawkr.seller.v1alpha1.GetMyPaymentAccountResponse
-	(*CreatePaymentOnboardingSessionRequest)(nil),  // 106: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionRequest
-	(*CreatePaymentOnboardingSessionResponse)(nil), // 107: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionResponse
-	(*HostedOnboarding)(nil),                       // 108: hawkr.seller.v1alpha1.HostedOnboarding
-	(*EmbeddedOnboarding)(nil),                     // 109: hawkr.seller.v1alpha1.EmbeddedOnboarding
-	(*StripeEmbeddedOnboarding)(nil),               // 110: hawkr.seller.v1alpha1.StripeEmbeddedOnboarding
-	(*GetMyKYCRequest)(nil),                        // 111: hawkr.seller.v1alpha1.GetMyKYCRequest
-	(*GetMyKYCResponse)(nil),                       // 112: hawkr.seller.v1alpha1.GetMyKYCResponse
-	(*SubmitKYCRequest)(nil),                       // 113: hawkr.seller.v1alpha1.SubmitKYCRequest
-	(*SubmitKYCResponse)(nil),                      // 114: hawkr.seller.v1alpha1.SubmitKYCResponse
-	(*CancelKYCRequest)(nil),                       // 115: hawkr.seller.v1alpha1.CancelKYCRequest
-	(*CancelKYCResponse)(nil),                      // 116: hawkr.seller.v1alpha1.CancelKYCResponse
-	(*BusinessRegistration)(nil),                   // 117: hawkr.seller.v1alpha1.BusinessRegistration
-	(*LookupBusinessRegistrationRequest)(nil),      // 118: hawkr.seller.v1alpha1.LookupBusinessRegistrationRequest
-	(*LookupBusinessRegistrationResponse)(nil),     // 119: hawkr.seller.v1alpha1.LookupBusinessRegistrationResponse
-	(*ForumThreadLink)(nil),                        // 120: hawkr.seller.v1alpha1.ForumThreadLink
-	(*ContentRef)(nil),                             // 121: hawkr.seller.v1alpha1.ContentRef
-	(*RemediationUnavailability)(nil),              // 122: hawkr.seller.v1alpha1.RemediationUnavailability
-	(*AppealUnavailability)(nil),                   // 123: hawkr.seller.v1alpha1.AppealUnavailability
-	(*MeasureFinding)(nil),                         // 124: hawkr.seller.v1alpha1.MeasureFinding
-	(*MeasurePeriod)(nil),                          // 125: hawkr.seller.v1alpha1.MeasurePeriod
-	(*MeasureRequest)(nil),                         // 126: hawkr.seller.v1alpha1.MeasureRequest
-	(*Measure)(nil),                                // 127: hawkr.seller.v1alpha1.Measure
-	(*ListMyMeasuresRequest)(nil),                  // 128: hawkr.seller.v1alpha1.ListMyMeasuresRequest
-	(*ListMyMeasuresResponse)(nil),                 // 129: hawkr.seller.v1alpha1.ListMyMeasuresResponse
-	(*GetMyMeasureRequest)(nil),                    // 130: hawkr.seller.v1alpha1.GetMyMeasureRequest
-	(*GetMyMeasureResponse)(nil),                   // 131: hawkr.seller.v1alpha1.GetMyMeasureResponse
-	(*SubmitAppealRequest)(nil),                    // 132: hawkr.seller.v1alpha1.SubmitAppealRequest
-	(*SubmitAppealResponse)(nil),                   // 133: hawkr.seller.v1alpha1.SubmitAppealResponse
-	(*RequestRemediationRequest)(nil),              // 134: hawkr.seller.v1alpha1.RequestRemediationRequest
-	(*RequestRemediationResponse)(nil),             // 135: hawkr.seller.v1alpha1.RequestRemediationResponse
-	(*Inquiry)(nil),                                // 136: hawkr.seller.v1alpha1.Inquiry
-	(*InquiryReply)(nil),                           // 137: hawkr.seller.v1alpha1.InquiryReply
-	(*ListMyInquiriesRequest)(nil),                 // 138: hawkr.seller.v1alpha1.ListMyInquiriesRequest
-	(*ListMyInquiriesResponse)(nil),                // 139: hawkr.seller.v1alpha1.ListMyInquiriesResponse
-	(*GetMyInquiryRequest)(nil),                    // 140: hawkr.seller.v1alpha1.GetMyInquiryRequest
-	(*GetMyInquiryResponse)(nil),                   // 141: hawkr.seller.v1alpha1.GetMyInquiryResponse
-	(*ReplyToInquiryRequest)(nil),                  // 142: hawkr.seller.v1alpha1.ReplyToInquiryRequest
-	(*ReplyToInquiryResponse)(nil),                 // 143: hawkr.seller.v1alpha1.ReplyToInquiryResponse
-	(*PublicStore)(nil),                            // 144: hawkr.seller.v1alpha1.PublicStore
-	(*StoreStats)(nil),                             // 145: hawkr.seller.v1alpha1.StoreStats
-	(*GetStoreRequest)(nil),                        // 146: hawkr.seller.v1alpha1.GetStoreRequest
-	(*GetStoreResponse)(nil),                       // 147: hawkr.seller.v1alpha1.GetStoreResponse
-	(*ListStoresRequest)(nil),                      // 148: hawkr.seller.v1alpha1.ListStoresRequest
-	(*ListStoresResponse)(nil),                     // 149: hawkr.seller.v1alpha1.ListStoresResponse
-	(*BatchGetStoresRequest)(nil),                  // 150: hawkr.seller.v1alpha1.BatchGetStoresRequest
-	(*BatchGetStoresResponse)(nil),                 // 151: hawkr.seller.v1alpha1.BatchGetStoresResponse
-	(*GetSellerAgreementsRequest)(nil),             // 152: hawkr.seller.v1alpha1.GetSellerAgreementsRequest
-	(*GetSellerAgreementsResponse)(nil),            // 153: hawkr.seller.v1alpha1.GetSellerAgreementsResponse
-	(*RecordProductViewRequest)(nil),               // 154: hawkr.seller.v1alpha1.RecordProductViewRequest
-	(*RecordProductViewResponse)(nil),              // 155: hawkr.seller.v1alpha1.RecordProductViewResponse
-	(*BlockBuyerRequest)(nil),                      // 156: hawkr.seller.v1alpha1.BlockBuyerRequest
-	(*BlockBuyerResponse)(nil),                     // 157: hawkr.seller.v1alpha1.BlockBuyerResponse
-	(*UnblockBuyerRequest)(nil),                    // 158: hawkr.seller.v1alpha1.UnblockBuyerRequest
-	(*UnblockBuyerResponse)(nil),                   // 159: hawkr.seller.v1alpha1.UnblockBuyerResponse
-	(*ListBlockedBuyersRequest)(nil),               // 160: hawkr.seller.v1alpha1.ListBlockedBuyersRequest
-	(*ListBlockedBuyersResponse)(nil),              // 161: hawkr.seller.v1alpha1.ListBlockedBuyersResponse
-	(*BlockedBuyer)(nil),                           // 162: hawkr.seller.v1alpha1.BlockedBuyer
-	(*v1alpha1.PostalAddress)(nil),                 // 163: hawkr.common.v1alpha1.PostalAddress
-	(*v1alpha1.Image)(nil),                         // 164: hawkr.common.v1alpha1.Image
-	(*timestamppb.Timestamp)(nil),                  // 165: google.protobuf.Timestamp
-	(*errdetails.LocalizedMessage)(nil),            // 166: google.rpc.LocalizedMessage
-	(*fieldmaskpb.FieldMask)(nil),                  // 167: google.protobuf.FieldMask
-	(*money.Money)(nil),                            // 168: google.type.Money
-	(v1alpha11.EarningsHoldReason)(0),              // 169: hawkr.payment.v1alpha1.EarningsHoldReason
-	(*date.Date)(nil),                              // 170: google.type.Date
-	(v1alpha11.PaymentAccountStatus)(0),            // 171: hawkr.payment.v1alpha1.PaymentAccountStatus
-	(v1alpha11.EmbeddedOnboardingRuntime)(0),       // 172: hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime
-	(v1alpha1.PolicyCategory)(0),                   // 173: hawkr.common.v1alpha1.PolicyCategory
-	(*durationpb.Duration)(nil),                    // 174: google.protobuf.Duration
-	(*v1alpha1.Deadline)(nil),                      // 175: hawkr.common.v1alpha1.Deadline
-	(*v1alpha1.StoreCard)(nil),                     // 176: hawkr.common.v1alpha1.StoreCard
+	(*OrderDispute)(nil),                           // 50: hawkr.seller.v1alpha1.OrderDispute
+	(*RefreshMyPaymentAccountRequest)(nil),         // 51: hawkr.seller.v1alpha1.RefreshMyPaymentAccountRequest
+	(*RefreshMyPaymentAccountResponse)(nil),        // 52: hawkr.seller.v1alpha1.RefreshMyPaymentAccountResponse
+	(*CompleteMyStoreOnboardingRequest)(nil),       // 53: hawkr.seller.v1alpha1.CompleteMyStoreOnboardingRequest
+	(*CompleteMyStoreOnboardingResponse)(nil),      // 54: hawkr.seller.v1alpha1.CompleteMyStoreOnboardingResponse
+	(*ShippingZoneMember)(nil),                     // 55: hawkr.seller.v1alpha1.ShippingZoneMember
+	(*ShippingRate)(nil),                           // 56: hawkr.seller.v1alpha1.ShippingRate
+	(*ShippingZone)(nil),                           // 57: hawkr.seller.v1alpha1.ShippingZone
+	(*ShippingProfile)(nil),                        // 58: hawkr.seller.v1alpha1.ShippingProfile
+	(*ShippingOption)(nil),                         // 59: hawkr.seller.v1alpha1.ShippingOption
+	(*ListMyShippingOptionsRequest)(nil),           // 60: hawkr.seller.v1alpha1.ListMyShippingOptionsRequest
+	(*ListMyShippingOptionsResponse)(nil),          // 61: hawkr.seller.v1alpha1.ListMyShippingOptionsResponse
+	(*CreateMyShippingOptionRequest)(nil),          // 62: hawkr.seller.v1alpha1.CreateMyShippingOptionRequest
+	(*CreateMyShippingOptionResponse)(nil),         // 63: hawkr.seller.v1alpha1.CreateMyShippingOptionResponse
+	(*UpdateMyShippingOptionRequest)(nil),          // 64: hawkr.seller.v1alpha1.UpdateMyShippingOptionRequest
+	(*UpdateMyShippingOptionResponse)(nil),         // 65: hawkr.seller.v1alpha1.UpdateMyShippingOptionResponse
+	(*DeleteMyShippingOptionRequest)(nil),          // 66: hawkr.seller.v1alpha1.DeleteMyShippingOptionRequest
+	(*DeleteMyShippingOptionResponse)(nil),         // 67: hawkr.seller.v1alpha1.DeleteMyShippingOptionResponse
+	(*ShippingZoneTemplate)(nil),                   // 68: hawkr.seller.v1alpha1.ShippingZoneTemplate
+	(*ListMyShippingProfilesRequest)(nil),          // 69: hawkr.seller.v1alpha1.ListMyShippingProfilesRequest
+	(*ListMyShippingProfilesResponse)(nil),         // 70: hawkr.seller.v1alpha1.ListMyShippingProfilesResponse
+	(*GetMyShippingProfileRequest)(nil),            // 71: hawkr.seller.v1alpha1.GetMyShippingProfileRequest
+	(*GetMyShippingProfileResponse)(nil),           // 72: hawkr.seller.v1alpha1.GetMyShippingProfileResponse
+	(*CreateMyShippingProfileRequest)(nil),         // 73: hawkr.seller.v1alpha1.CreateMyShippingProfileRequest
+	(*CreateMyShippingProfileResponse)(nil),        // 74: hawkr.seller.v1alpha1.CreateMyShippingProfileResponse
+	(*UpdateMyShippingProfileRequest)(nil),         // 75: hawkr.seller.v1alpha1.UpdateMyShippingProfileRequest
+	(*UpdateMyShippingProfileResponse)(nil),        // 76: hawkr.seller.v1alpha1.UpdateMyShippingProfileResponse
+	(*DeleteMyShippingProfileRequest)(nil),         // 77: hawkr.seller.v1alpha1.DeleteMyShippingProfileRequest
+	(*DeleteMyShippingProfileResponse)(nil),        // 78: hawkr.seller.v1alpha1.DeleteMyShippingProfileResponse
+	(*ListShippingZoneTemplatesRequest)(nil),       // 79: hawkr.seller.v1alpha1.ListShippingZoneTemplatesRequest
+	(*ListShippingZoneTemplatesResponse)(nil),      // 80: hawkr.seller.v1alpha1.ListShippingZoneTemplatesResponse
+	(*ListMyFollowersRequest)(nil),                 // 81: hawkr.seller.v1alpha1.ListMyFollowersRequest
+	(*ListMyFollowersResponse)(nil),                // 82: hawkr.seller.v1alpha1.ListMyFollowersResponse
+	(*BuyerCard)(nil),                              // 83: hawkr.seller.v1alpha1.BuyerCard
+	(*Follower)(nil),                               // 84: hawkr.seller.v1alpha1.Follower
+	(*GetMyDashboardRequest)(nil),                  // 85: hawkr.seller.v1alpha1.GetMyDashboardRequest
+	(*GetMyDashboardResponse)(nil),                 // 86: hawkr.seller.v1alpha1.GetMyDashboardResponse
+	(*Dashboard)(nil),                              // 87: hawkr.seller.v1alpha1.Dashboard
+	(*DashboardPeriod)(nil),                        // 88: hawkr.seller.v1alpha1.DashboardPeriod
+	(*PeriodAmount)(nil),                           // 89: hawkr.seller.v1alpha1.PeriodAmount
+	(*PeriodCount)(nil),                            // 90: hawkr.seller.v1alpha1.PeriodCount
+	(*DashboardSales)(nil),                         // 91: hawkr.seller.v1alpha1.DashboardSales
+	(*DashboardFollowers)(nil),                     // 92: hawkr.seller.v1alpha1.DashboardFollowers
+	(*OrderStatusCounts)(nil),                      // 93: hawkr.seller.v1alpha1.OrderStatusCounts
+	(*CloseMyStoreRequest)(nil),                    // 94: hawkr.seller.v1alpha1.CloseMyStoreRequest
+	(*CloseMyStoreResponse)(nil),                   // 95: hawkr.seller.v1alpha1.CloseMyStoreResponse
+	(*KYCIssue)(nil),                               // 96: hawkr.seller.v1alpha1.KYCIssue
+	(*KYCDocument)(nil),                            // 97: hawkr.seller.v1alpha1.KYCDocument
+	(*KYCRejection)(nil),                           // 98: hawkr.seller.v1alpha1.KYCRejection
+	(*IndividualKYC)(nil),                          // 99: hawkr.seller.v1alpha1.IndividualKYC
+	(*BusinessKYC)(nil),                            // 100: hawkr.seller.v1alpha1.BusinessKYC
+	(*KYCApplication)(nil),                         // 101: hawkr.seller.v1alpha1.KYCApplication
+	(*SaveKYCDraftRequest)(nil),                    // 102: hawkr.seller.v1alpha1.SaveKYCDraftRequest
+	(*SaveKYCDraftResponse)(nil),                   // 103: hawkr.seller.v1alpha1.SaveKYCDraftResponse
+	(*PaymentAccount)(nil),                         // 104: hawkr.seller.v1alpha1.PaymentAccount
+	(*GetMyPaymentAccountRequest)(nil),             // 105: hawkr.seller.v1alpha1.GetMyPaymentAccountRequest
+	(*GetMyPaymentAccountResponse)(nil),            // 106: hawkr.seller.v1alpha1.GetMyPaymentAccountResponse
+	(*CreatePaymentOnboardingSessionRequest)(nil),  // 107: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionRequest
+	(*CreatePaymentOnboardingSessionResponse)(nil), // 108: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionResponse
+	(*HostedOnboarding)(nil),                       // 109: hawkr.seller.v1alpha1.HostedOnboarding
+	(*EmbeddedOnboarding)(nil),                     // 110: hawkr.seller.v1alpha1.EmbeddedOnboarding
+	(*StripeEmbeddedOnboarding)(nil),               // 111: hawkr.seller.v1alpha1.StripeEmbeddedOnboarding
+	(*GetMyKYCRequest)(nil),                        // 112: hawkr.seller.v1alpha1.GetMyKYCRequest
+	(*GetMyKYCResponse)(nil),                       // 113: hawkr.seller.v1alpha1.GetMyKYCResponse
+	(*SubmitKYCRequest)(nil),                       // 114: hawkr.seller.v1alpha1.SubmitKYCRequest
+	(*SubmitKYCResponse)(nil),                      // 115: hawkr.seller.v1alpha1.SubmitKYCResponse
+	(*CancelKYCRequest)(nil),                       // 116: hawkr.seller.v1alpha1.CancelKYCRequest
+	(*CancelKYCResponse)(nil),                      // 117: hawkr.seller.v1alpha1.CancelKYCResponse
+	(*BusinessRegistration)(nil),                   // 118: hawkr.seller.v1alpha1.BusinessRegistration
+	(*LookupBusinessRegistrationRequest)(nil),      // 119: hawkr.seller.v1alpha1.LookupBusinessRegistrationRequest
+	(*LookupBusinessRegistrationResponse)(nil),     // 120: hawkr.seller.v1alpha1.LookupBusinessRegistrationResponse
+	(*ForumThreadLink)(nil),                        // 121: hawkr.seller.v1alpha1.ForumThreadLink
+	(*ContentRef)(nil),                             // 122: hawkr.seller.v1alpha1.ContentRef
+	(*RemediationUnavailability)(nil),              // 123: hawkr.seller.v1alpha1.RemediationUnavailability
+	(*AppealUnavailability)(nil),                   // 124: hawkr.seller.v1alpha1.AppealUnavailability
+	(*MeasureFinding)(nil),                         // 125: hawkr.seller.v1alpha1.MeasureFinding
+	(*MeasurePeriod)(nil),                          // 126: hawkr.seller.v1alpha1.MeasurePeriod
+	(*MeasureRequest)(nil),                         // 127: hawkr.seller.v1alpha1.MeasureRequest
+	(*Measure)(nil),                                // 128: hawkr.seller.v1alpha1.Measure
+	(*ListMyMeasuresRequest)(nil),                  // 129: hawkr.seller.v1alpha1.ListMyMeasuresRequest
+	(*ListMyMeasuresResponse)(nil),                 // 130: hawkr.seller.v1alpha1.ListMyMeasuresResponse
+	(*GetMyMeasureRequest)(nil),                    // 131: hawkr.seller.v1alpha1.GetMyMeasureRequest
+	(*GetMyMeasureResponse)(nil),                   // 132: hawkr.seller.v1alpha1.GetMyMeasureResponse
+	(*SubmitAppealRequest)(nil),                    // 133: hawkr.seller.v1alpha1.SubmitAppealRequest
+	(*SubmitAppealResponse)(nil),                   // 134: hawkr.seller.v1alpha1.SubmitAppealResponse
+	(*RequestRemediationRequest)(nil),              // 135: hawkr.seller.v1alpha1.RequestRemediationRequest
+	(*RequestRemediationResponse)(nil),             // 136: hawkr.seller.v1alpha1.RequestRemediationResponse
+	(*Inquiry)(nil),                                // 137: hawkr.seller.v1alpha1.Inquiry
+	(*InquiryReply)(nil),                           // 138: hawkr.seller.v1alpha1.InquiryReply
+	(*ListMyInquiriesRequest)(nil),                 // 139: hawkr.seller.v1alpha1.ListMyInquiriesRequest
+	(*ListMyInquiriesResponse)(nil),                // 140: hawkr.seller.v1alpha1.ListMyInquiriesResponse
+	(*GetMyInquiryRequest)(nil),                    // 141: hawkr.seller.v1alpha1.GetMyInquiryRequest
+	(*GetMyInquiryResponse)(nil),                   // 142: hawkr.seller.v1alpha1.GetMyInquiryResponse
+	(*ReplyToInquiryRequest)(nil),                  // 143: hawkr.seller.v1alpha1.ReplyToInquiryRequest
+	(*ReplyToInquiryResponse)(nil),                 // 144: hawkr.seller.v1alpha1.ReplyToInquiryResponse
+	(*PublicStore)(nil),                            // 145: hawkr.seller.v1alpha1.PublicStore
+	(*StoreStats)(nil),                             // 146: hawkr.seller.v1alpha1.StoreStats
+	(*GetStoreRequest)(nil),                        // 147: hawkr.seller.v1alpha1.GetStoreRequest
+	(*GetStoreResponse)(nil),                       // 148: hawkr.seller.v1alpha1.GetStoreResponse
+	(*ListStoresRequest)(nil),                      // 149: hawkr.seller.v1alpha1.ListStoresRequest
+	(*ListStoresResponse)(nil),                     // 150: hawkr.seller.v1alpha1.ListStoresResponse
+	(*BatchGetStoresRequest)(nil),                  // 151: hawkr.seller.v1alpha1.BatchGetStoresRequest
+	(*BatchGetStoresResponse)(nil),                 // 152: hawkr.seller.v1alpha1.BatchGetStoresResponse
+	(*GetSellerAgreementsRequest)(nil),             // 153: hawkr.seller.v1alpha1.GetSellerAgreementsRequest
+	(*GetSellerAgreementsResponse)(nil),            // 154: hawkr.seller.v1alpha1.GetSellerAgreementsResponse
+	(*RecordProductViewRequest)(nil),               // 155: hawkr.seller.v1alpha1.RecordProductViewRequest
+	(*RecordProductViewResponse)(nil),              // 156: hawkr.seller.v1alpha1.RecordProductViewResponse
+	(*BlockBuyerRequest)(nil),                      // 157: hawkr.seller.v1alpha1.BlockBuyerRequest
+	(*BlockBuyerResponse)(nil),                     // 158: hawkr.seller.v1alpha1.BlockBuyerResponse
+	(*UnblockBuyerRequest)(nil),                    // 159: hawkr.seller.v1alpha1.UnblockBuyerRequest
+	(*UnblockBuyerResponse)(nil),                   // 160: hawkr.seller.v1alpha1.UnblockBuyerResponse
+	(*ListBlockedBuyersRequest)(nil),               // 161: hawkr.seller.v1alpha1.ListBlockedBuyersRequest
+	(*ListBlockedBuyersResponse)(nil),              // 162: hawkr.seller.v1alpha1.ListBlockedBuyersResponse
+	(*BlockedBuyer)(nil),                           // 163: hawkr.seller.v1alpha1.BlockedBuyer
+	(*v1alpha1.PostalAddress)(nil),                 // 164: hawkr.common.v1alpha1.PostalAddress
+	(*v1alpha1.Image)(nil),                         // 165: hawkr.common.v1alpha1.Image
+	(*timestamppb.Timestamp)(nil),                  // 166: google.protobuf.Timestamp
+	(*errdetails.LocalizedMessage)(nil),            // 167: google.rpc.LocalizedMessage
+	(*fieldmaskpb.FieldMask)(nil),                  // 168: google.protobuf.FieldMask
+	(*money.Money)(nil),                            // 169: google.type.Money
+	(v1alpha11.EarningsHoldReason)(0),              // 170: hawkr.payment.v1alpha1.EarningsHoldReason
+	(v1alpha11.PaymentDisputeStatus)(0),            // 171: hawkr.payment.v1alpha1.PaymentDisputeStatus
+	(*date.Date)(nil),                              // 172: google.type.Date
+	(v1alpha11.PaymentAccountStatus)(0),            // 173: hawkr.payment.v1alpha1.PaymentAccountStatus
+	(v1alpha11.EmbeddedOnboardingRuntime)(0),       // 174: hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime
+	(v1alpha1.PolicyCategory)(0),                   // 175: hawkr.common.v1alpha1.PolicyCategory
+	(*durationpb.Duration)(nil),                    // 176: google.protobuf.Duration
+	(*v1alpha1.Deadline)(nil),                      // 177: hawkr.common.v1alpha1.Deadline
+	(*v1alpha1.StoreCard)(nil),                     // 178: hawkr.common.v1alpha1.StoreCard
 }
 var file_hawkr_seller_v1alpha1_seller_proto_depIdxs = []int32{
 	0,   // 0: hawkr.seller.v1alpha1.AgreementAcceptance.kind:type_name -> hawkr.seller.v1alpha1.AgreementKind
 	0,   // 1: hawkr.seller.v1alpha1.SellerAgreement.kind:type_name -> hawkr.seller.v1alpha1.AgreementKind
-	163, // 2: hawkr.seller.v1alpha1.Store.address:type_name -> hawkr.common.v1alpha1.PostalAddress
-	164, // 3: hawkr.seller.v1alpha1.Store.logo:type_name -> hawkr.common.v1alpha1.Image
-	164, // 4: hawkr.seller.v1alpha1.Store.cover_image:type_name -> hawkr.common.v1alpha1.Image
+	164, // 2: hawkr.seller.v1alpha1.Store.address:type_name -> hawkr.common.v1alpha1.PostalAddress
+	165, // 3: hawkr.seller.v1alpha1.Store.logo:type_name -> hawkr.common.v1alpha1.Image
+	165, // 4: hawkr.seller.v1alpha1.Store.cover_image:type_name -> hawkr.common.v1alpha1.Image
 	1,   // 5: hawkr.seller.v1alpha1.Store.status:type_name -> hawkr.seller.v1alpha1.StoreStatus
-	165, // 6: hawkr.seller.v1alpha1.Store.create_time:type_name -> google.protobuf.Timestamp
-	165, // 7: hawkr.seller.v1alpha1.Store.update_time:type_name -> google.protobuf.Timestamp
+	166, // 6: hawkr.seller.v1alpha1.Store.create_time:type_name -> google.protobuf.Timestamp
+	166, // 7: hawkr.seller.v1alpha1.Store.update_time:type_name -> google.protobuf.Timestamp
 	2,   // 8: hawkr.seller.v1alpha1.CapabilityStatus.capability:type_name -> hawkr.seller.v1alpha1.SellerCapability
 	3,   // 9: hawkr.seller.v1alpha1.CapabilityStatus.missing:type_name -> hawkr.seller.v1alpha1.SellerRequirement
-	163, // 10: hawkr.seller.v1alpha1.ApplyStoreRequest.address:type_name -> hawkr.common.v1alpha1.PostalAddress
+	164, // 10: hawkr.seller.v1alpha1.ApplyStoreRequest.address:type_name -> hawkr.common.v1alpha1.PostalAddress
 	32,  // 11: hawkr.seller.v1alpha1.ApplyStoreRequest.accepted_agreements:type_name -> hawkr.seller.v1alpha1.AgreementAcceptance
 	34,  // 12: hawkr.seller.v1alpha1.ApplyStoreResponse.store:type_name -> hawkr.seller.v1alpha1.Store
 	40,  // 13: hawkr.seller.v1alpha1.GetMyStoreOpeningResponse.unavailabilities:type_name -> hawkr.seller.v1alpha1.StoreOpeningUnavailability
 	5,   // 14: hawkr.seller.v1alpha1.StoreOpeningUnavailability.reason:type_name -> hawkr.seller.v1alpha1.StoreOpeningUnavailableReason
-	166, // 15: hawkr.seller.v1alpha1.StoreOpeningUnavailability.message:type_name -> google.rpc.LocalizedMessage
+	167, // 15: hawkr.seller.v1alpha1.StoreOpeningUnavailability.message:type_name -> google.rpc.LocalizedMessage
 	34,  // 16: hawkr.seller.v1alpha1.GetMyStoreResponse.store:type_name -> hawkr.seller.v1alpha1.Store
 	35,  // 17: hawkr.seller.v1alpha1.GetMyStoreResponse.capabilities:type_name -> hawkr.seller.v1alpha1.CapabilityStatus
-	145, // 18: hawkr.seller.v1alpha1.GetMyStoreResponse.stats:type_name -> hawkr.seller.v1alpha1.StoreStats
+	146, // 18: hawkr.seller.v1alpha1.GetMyStoreResponse.stats:type_name -> hawkr.seller.v1alpha1.StoreStats
 	45,  // 19: hawkr.seller.v1alpha1.GetMyOnboardingResponse.tasks:type_name -> hawkr.seller.v1alpha1.OnboardingTask
 	6,   // 20: hawkr.seller.v1alpha1.OnboardingTask.id:type_name -> hawkr.seller.v1alpha1.OnboardingTaskId
 	7,   // 21: hawkr.seller.v1alpha1.OnboardingTask.state:type_name -> hawkr.seller.v1alpha1.OnboardingTaskState
 	8,   // 22: hawkr.seller.v1alpha1.OnboardingTask.action:type_name -> hawkr.seller.v1alpha1.OnboardingAction
-	166, // 23: hawkr.seller.v1alpha1.OnboardingTask.title:type_name -> google.rpc.LocalizedMessage
-	166, // 24: hawkr.seller.v1alpha1.OnboardingTask.status:type_name -> google.rpc.LocalizedMessage
+	167, // 23: hawkr.seller.v1alpha1.OnboardingTask.title:type_name -> google.rpc.LocalizedMessage
+	167, // 24: hawkr.seller.v1alpha1.OnboardingTask.status:type_name -> google.rpc.LocalizedMessage
 	34,  // 25: hawkr.seller.v1alpha1.UpdateMyStoreRequest.store:type_name -> hawkr.seller.v1alpha1.Store
-	167, // 26: hawkr.seller.v1alpha1.UpdateMyStoreRequest.update_mask:type_name -> google.protobuf.FieldMask
+	168, // 26: hawkr.seller.v1alpha1.UpdateMyStoreRequest.update_mask:type_name -> google.protobuf.FieldMask
 	34,  // 27: hawkr.seller.v1alpha1.UpdateMyStoreResponse.store:type_name -> hawkr.seller.v1alpha1.Store
-	168, // 28: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse.net_amount:type_name -> google.type.Money
-	168, // 29: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse.outstanding_amount:type_name -> google.type.Money
-	169, // 30: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse.hold_reason:type_name -> hawkr.payment.v1alpha1.EarningsHoldReason
-	34,  // 31: hawkr.seller.v1alpha1.CompleteMyStoreOnboardingResponse.store:type_name -> hawkr.seller.v1alpha1.Store
-	9,   // 32: hawkr.seller.v1alpha1.ShippingRate.kind:type_name -> hawkr.seller.v1alpha1.ShippingRateKind
-	168, // 33: hawkr.seller.v1alpha1.ShippingRate.amount:type_name -> google.type.Money
-	168, // 34: hawkr.seller.v1alpha1.ShippingRate.additional_item_amount:type_name -> google.type.Money
-	168, // 35: hawkr.seller.v1alpha1.ShippingRate.free_shipping_threshold:type_name -> google.type.Money
-	54,  // 36: hawkr.seller.v1alpha1.ShippingZone.members:type_name -> hawkr.seller.v1alpha1.ShippingZoneMember
-	55,  // 37: hawkr.seller.v1alpha1.ShippingZone.rates:type_name -> hawkr.seller.v1alpha1.ShippingRate
-	56,  // 38: hawkr.seller.v1alpha1.ShippingProfile.zones:type_name -> hawkr.seller.v1alpha1.ShippingZone
-	165, // 39: hawkr.seller.v1alpha1.ShippingProfile.create_time:type_name -> google.protobuf.Timestamp
-	165, // 40: hawkr.seller.v1alpha1.ShippingProfile.update_time:type_name -> google.protobuf.Timestamp
-	58,  // 41: hawkr.seller.v1alpha1.ListMyShippingOptionsResponse.options:type_name -> hawkr.seller.v1alpha1.ShippingOption
-	58,  // 42: hawkr.seller.v1alpha1.CreateMyShippingOptionRequest.option:type_name -> hawkr.seller.v1alpha1.ShippingOption
-	58,  // 43: hawkr.seller.v1alpha1.CreateMyShippingOptionResponse.option:type_name -> hawkr.seller.v1alpha1.ShippingOption
-	58,  // 44: hawkr.seller.v1alpha1.UpdateMyShippingOptionRequest.option:type_name -> hawkr.seller.v1alpha1.ShippingOption
-	58,  // 45: hawkr.seller.v1alpha1.UpdateMyShippingOptionResponse.option:type_name -> hawkr.seller.v1alpha1.ShippingOption
-	54,  // 46: hawkr.seller.v1alpha1.ShippingZoneTemplate.members:type_name -> hawkr.seller.v1alpha1.ShippingZoneMember
-	57,  // 47: hawkr.seller.v1alpha1.ListMyShippingProfilesResponse.profiles:type_name -> hawkr.seller.v1alpha1.ShippingProfile
-	57,  // 48: hawkr.seller.v1alpha1.GetMyShippingProfileResponse.profile:type_name -> hawkr.seller.v1alpha1.ShippingProfile
-	57,  // 49: hawkr.seller.v1alpha1.CreateMyShippingProfileRequest.profile:type_name -> hawkr.seller.v1alpha1.ShippingProfile
-	57,  // 50: hawkr.seller.v1alpha1.CreateMyShippingProfileResponse.profile:type_name -> hawkr.seller.v1alpha1.ShippingProfile
-	57,  // 51: hawkr.seller.v1alpha1.UpdateMyShippingProfileRequest.profile:type_name -> hawkr.seller.v1alpha1.ShippingProfile
-	57,  // 52: hawkr.seller.v1alpha1.UpdateMyShippingProfileResponse.profile:type_name -> hawkr.seller.v1alpha1.ShippingProfile
-	67,  // 53: hawkr.seller.v1alpha1.ListShippingZoneTemplatesResponse.templates:type_name -> hawkr.seller.v1alpha1.ShippingZoneTemplate
-	83,  // 54: hawkr.seller.v1alpha1.ListMyFollowersResponse.followers:type_name -> hawkr.seller.v1alpha1.Follower
-	164, // 55: hawkr.seller.v1alpha1.BuyerCard.avatar:type_name -> hawkr.common.v1alpha1.Image
-	82,  // 56: hawkr.seller.v1alpha1.Follower.buyer:type_name -> hawkr.seller.v1alpha1.BuyerCard
-	165, // 57: hawkr.seller.v1alpha1.Follower.create_time:type_name -> google.protobuf.Timestamp
-	86,  // 58: hawkr.seller.v1alpha1.GetMyDashboardResponse.dashboard:type_name -> hawkr.seller.v1alpha1.Dashboard
-	87,  // 59: hawkr.seller.v1alpha1.Dashboard.current_period:type_name -> hawkr.seller.v1alpha1.DashboardPeriod
-	87,  // 60: hawkr.seller.v1alpha1.Dashboard.previous_period:type_name -> hawkr.seller.v1alpha1.DashboardPeriod
-	90,  // 61: hawkr.seller.v1alpha1.Dashboard.sales:type_name -> hawkr.seller.v1alpha1.DashboardSales
-	91,  // 62: hawkr.seller.v1alpha1.Dashboard.followers:type_name -> hawkr.seller.v1alpha1.DashboardFollowers
-	89,  // 63: hawkr.seller.v1alpha1.Dashboard.product_views:type_name -> hawkr.seller.v1alpha1.PeriodCount
-	92,  // 64: hawkr.seller.v1alpha1.Dashboard.order_status_counts:type_name -> hawkr.seller.v1alpha1.OrderStatusCounts
-	170, // 65: hawkr.seller.v1alpha1.DashboardPeriod.first_date:type_name -> google.type.Date
-	170, // 66: hawkr.seller.v1alpha1.DashboardPeriod.last_date:type_name -> google.type.Date
-	88,  // 67: hawkr.seller.v1alpha1.DashboardSales.revenue:type_name -> hawkr.seller.v1alpha1.PeriodAmount
-	89,  // 68: hawkr.seller.v1alpha1.DashboardSales.orders:type_name -> hawkr.seller.v1alpha1.PeriodCount
-	89,  // 69: hawkr.seller.v1alpha1.DashboardSales.customers:type_name -> hawkr.seller.v1alpha1.PeriodCount
-	89,  // 70: hawkr.seller.v1alpha1.DashboardFollowers.new_followers:type_name -> hawkr.seller.v1alpha1.PeriodCount
-	34,  // 71: hawkr.seller.v1alpha1.CloseMyStoreResponse.store:type_name -> hawkr.seller.v1alpha1.Store
-	11,  // 72: hawkr.seller.v1alpha1.KYCIssue.field:type_name -> hawkr.seller.v1alpha1.KYCField
-	12,  // 73: hawkr.seller.v1alpha1.KYCIssue.code:type_name -> hawkr.seller.v1alpha1.KYCIssueCode
-	165, // 74: hawkr.seller.v1alpha1.KYCRejection.decide_time:type_name -> google.protobuf.Timestamp
-	95,  // 75: hawkr.seller.v1alpha1.KYCRejection.issues:type_name -> hawkr.seller.v1alpha1.KYCIssue
-	170, // 76: hawkr.seller.v1alpha1.BusinessKYC.company_register_date:type_name -> google.type.Date
-	96,  // 77: hawkr.seller.v1alpha1.BusinessKYC.company_documents:type_name -> hawkr.seller.v1alpha1.KYCDocument
-	163, // 78: hawkr.seller.v1alpha1.BusinessKYC.company_address:type_name -> hawkr.common.v1alpha1.PostalAddress
-	10,  // 79: hawkr.seller.v1alpha1.KYCApplication.status:type_name -> hawkr.seller.v1alpha1.KYCStatus
-	98,  // 80: hawkr.seller.v1alpha1.KYCApplication.individual:type_name -> hawkr.seller.v1alpha1.IndividualKYC
-	99,  // 81: hawkr.seller.v1alpha1.KYCApplication.business:type_name -> hawkr.seller.v1alpha1.BusinessKYC
-	97,  // 82: hawkr.seller.v1alpha1.KYCApplication.last_rejection:type_name -> hawkr.seller.v1alpha1.KYCRejection
-	11,  // 83: hawkr.seller.v1alpha1.KYCApplication.missing_fields:type_name -> hawkr.seller.v1alpha1.KYCField
-	4,   // 84: hawkr.seller.v1alpha1.KYCApplication.missing_store_fields:type_name -> hawkr.seller.v1alpha1.StoreField
-	95,  // 85: hawkr.seller.v1alpha1.KYCApplication.outstanding_issues:type_name -> hawkr.seller.v1alpha1.KYCIssue
-	165, // 86: hawkr.seller.v1alpha1.KYCApplication.submit_time:type_name -> google.protobuf.Timestamp
-	165, // 87: hawkr.seller.v1alpha1.KYCApplication.decide_time:type_name -> google.protobuf.Timestamp
-	165, // 88: hawkr.seller.v1alpha1.KYCApplication.create_time:type_name -> google.protobuf.Timestamp
-	165, // 89: hawkr.seller.v1alpha1.KYCApplication.update_time:type_name -> google.protobuf.Timestamp
-	100, // 90: hawkr.seller.v1alpha1.SaveKYCDraftRequest.application:type_name -> hawkr.seller.v1alpha1.KYCApplication
-	167, // 91: hawkr.seller.v1alpha1.SaveKYCDraftRequest.update_mask:type_name -> google.protobuf.FieldMask
-	100, // 92: hawkr.seller.v1alpha1.SaveKYCDraftResponse.application:type_name -> hawkr.seller.v1alpha1.KYCApplication
-	171, // 93: hawkr.seller.v1alpha1.PaymentAccount.status:type_name -> hawkr.payment.v1alpha1.PaymentAccountStatus
-	165, // 94: hawkr.seller.v1alpha1.PaymentAccount.fetch_time:type_name -> google.protobuf.Timestamp
-	103, // 95: hawkr.seller.v1alpha1.GetMyPaymentAccountResponse.account:type_name -> hawkr.seller.v1alpha1.PaymentAccount
-	13,  // 96: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionRequest.destination:type_name -> hawkr.seller.v1alpha1.OnboardingReturnDestination
-	172, // 97: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionRequest.embedded_runtimes:type_name -> hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime
-	108, // 98: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionResponse.hosted:type_name -> hawkr.seller.v1alpha1.HostedOnboarding
-	109, // 99: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionResponse.embedded:type_name -> hawkr.seller.v1alpha1.EmbeddedOnboarding
-	110, // 100: hawkr.seller.v1alpha1.EmbeddedOnboarding.stripe:type_name -> hawkr.seller.v1alpha1.StripeEmbeddedOnboarding
-	100, // 101: hawkr.seller.v1alpha1.GetMyKYCResponse.application:type_name -> hawkr.seller.v1alpha1.KYCApplication
-	32,  // 102: hawkr.seller.v1alpha1.SubmitKYCRequest.accepted_agreements:type_name -> hawkr.seller.v1alpha1.AgreementAcceptance
-	100, // 103: hawkr.seller.v1alpha1.SubmitKYCResponse.application:type_name -> hawkr.seller.v1alpha1.KYCApplication
-	100, // 104: hawkr.seller.v1alpha1.CancelKYCResponse.application:type_name -> hawkr.seller.v1alpha1.KYCApplication
-	170, // 105: hawkr.seller.v1alpha1.BusinessRegistration.setup_date:type_name -> google.type.Date
-	163, // 106: hawkr.seller.v1alpha1.BusinessRegistration.postal_address:type_name -> hawkr.common.v1alpha1.PostalAddress
-	117, // 107: hawkr.seller.v1alpha1.LookupBusinessRegistrationResponse.registration:type_name -> hawkr.seller.v1alpha1.BusinessRegistration
-	18,  // 108: hawkr.seller.v1alpha1.ContentRef.kind:type_name -> hawkr.seller.v1alpha1.ContentKind
-	19,  // 109: hawkr.seller.v1alpha1.ContentRef.snapshot_state:type_name -> hawkr.seller.v1alpha1.ContentSnapshotState
-	165, // 110: hawkr.seller.v1alpha1.ContentRef.authored_time:type_name -> google.protobuf.Timestamp
-	120, // 111: hawkr.seller.v1alpha1.ContentRef.forum_thread:type_name -> hawkr.seller.v1alpha1.ForumThreadLink
-	25,  // 112: hawkr.seller.v1alpha1.RemediationUnavailability.reason:type_name -> hawkr.seller.v1alpha1.RemediationUnavailableReason
-	166, // 113: hawkr.seller.v1alpha1.RemediationUnavailability.message:type_name -> google.rpc.LocalizedMessage
-	27,  // 114: hawkr.seller.v1alpha1.AppealUnavailability.reason:type_name -> hawkr.seller.v1alpha1.AppealUnavailableReason
-	166, // 115: hawkr.seller.v1alpha1.AppealUnavailability.message:type_name -> google.rpc.LocalizedMessage
-	173, // 116: hawkr.seller.v1alpha1.MeasureFinding.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
-	14,  // 117: hawkr.seller.v1alpha1.MeasureFinding.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	165, // 118: hawkr.seller.v1alpha1.MeasureFinding.create_time:type_name -> google.protobuf.Timestamp
-	165, // 119: hawkr.seller.v1alpha1.MeasurePeriod.start_time:type_name -> google.protobuf.Timestamp
-	165, // 120: hawkr.seller.v1alpha1.MeasurePeriod.end_time:type_name -> google.protobuf.Timestamp
-	24,  // 121: hawkr.seller.v1alpha1.MeasureRequest.state:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
-	165, // 122: hawkr.seller.v1alpha1.MeasureRequest.submit_time:type_name -> google.protobuf.Timestamp
-	165, // 123: hawkr.seller.v1alpha1.MeasureRequest.decide_time:type_name -> google.protobuf.Timestamp
-	28,  // 124: hawkr.seller.v1alpha1.MeasureRequest.close_cause:type_name -> hawkr.seller.v1alpha1.MeasureRequestCloseCause
-	23,  // 125: hawkr.seller.v1alpha1.MeasureRequest.kind:type_name -> hawkr.seller.v1alpha1.MeasureRequestKind
-	17,  // 126: hawkr.seller.v1alpha1.Measure.kind:type_name -> hawkr.seller.v1alpha1.MeasureKind
-	20,  // 127: hawkr.seller.v1alpha1.Measure.basis:type_name -> hawkr.seller.v1alpha1.MeasureBasis
-	124, // 128: hawkr.seller.v1alpha1.Measure.findings:type_name -> hawkr.seller.v1alpha1.MeasureFinding
-	21,  // 129: hawkr.seller.v1alpha1.Measure.risk_ground:type_name -> hawkr.seller.v1alpha1.RiskGround
-	22,  // 130: hawkr.seller.v1alpha1.Measure.state:type_name -> hawkr.seller.v1alpha1.MeasureState
-	125, // 131: hawkr.seller.v1alpha1.Measure.period:type_name -> hawkr.seller.v1alpha1.MeasurePeriod
-	165, // 132: hawkr.seller.v1alpha1.Measure.create_time:type_name -> google.protobuf.Timestamp
-	15,  // 133: hawkr.seller.v1alpha1.Measure.revoke_reason:type_name -> hawkr.seller.v1alpha1.RevokeReason
-	165, // 134: hawkr.seller.v1alpha1.Measure.next_remediation_time:type_name -> google.protobuf.Timestamp
-	174, // 135: hawkr.seller.v1alpha1.Measure.rejection_cooldown:type_name -> google.protobuf.Duration
-	126, // 136: hawkr.seller.v1alpha1.Measure.requests:type_name -> hawkr.seller.v1alpha1.MeasureRequest
-	122, // 137: hawkr.seller.v1alpha1.Measure.remediation_unavailabilities:type_name -> hawkr.seller.v1alpha1.RemediationUnavailability
-	26,  // 138: hawkr.seller.v1alpha1.Measure.termination_ground:type_name -> hawkr.seller.v1alpha1.TerminationGround
-	165, // 139: hawkr.seller.v1alpha1.Measure.appeal_deadline_time:type_name -> google.protobuf.Timestamp
-	123, // 140: hawkr.seller.v1alpha1.Measure.appeal_unavailabilities:type_name -> hawkr.seller.v1alpha1.AppealUnavailability
-	121, // 141: hawkr.seller.v1alpha1.Measure.contents:type_name -> hawkr.seller.v1alpha1.ContentRef
-	22,  // 142: hawkr.seller.v1alpha1.ListMyMeasuresRequest.state:type_name -> hawkr.seller.v1alpha1.MeasureState
-	127, // 143: hawkr.seller.v1alpha1.ListMyMeasuresResponse.measures:type_name -> hawkr.seller.v1alpha1.Measure
-	127, // 144: hawkr.seller.v1alpha1.GetMyMeasureResponse.measure:type_name -> hawkr.seller.v1alpha1.Measure
-	127, // 145: hawkr.seller.v1alpha1.SubmitAppealResponse.measure:type_name -> hawkr.seller.v1alpha1.Measure
-	127, // 146: hawkr.seller.v1alpha1.RequestRemediationResponse.measure:type_name -> hawkr.seller.v1alpha1.Measure
-	29,  // 147: hawkr.seller.v1alpha1.Inquiry.kind:type_name -> hawkr.seller.v1alpha1.InquiryKind
-	165, // 148: hawkr.seller.v1alpha1.Inquiry.create_time:type_name -> google.protobuf.Timestamp
-	30,  // 149: hawkr.seller.v1alpha1.Inquiry.state:type_name -> hawkr.seller.v1alpha1.InquiryState
-	175, // 150: hawkr.seller.v1alpha1.Inquiry.reply_deadline:type_name -> hawkr.common.v1alpha1.Deadline
-	137, // 151: hawkr.seller.v1alpha1.Inquiry.reply:type_name -> hawkr.seller.v1alpha1.InquiryReply
-	165, // 152: hawkr.seller.v1alpha1.Inquiry.withdraw_time:type_name -> google.protobuf.Timestamp
-	31,  // 153: hawkr.seller.v1alpha1.InquiryReply.channel:type_name -> hawkr.seller.v1alpha1.InquiryReplyChannel
-	165, // 154: hawkr.seller.v1alpha1.InquiryReply.receive_time:type_name -> google.protobuf.Timestamp
-	30,  // 155: hawkr.seller.v1alpha1.ListMyInquiriesRequest.state:type_name -> hawkr.seller.v1alpha1.InquiryState
-	136, // 156: hawkr.seller.v1alpha1.ListMyInquiriesResponse.inquiries:type_name -> hawkr.seller.v1alpha1.Inquiry
-	136, // 157: hawkr.seller.v1alpha1.GetMyInquiryResponse.inquiry:type_name -> hawkr.seller.v1alpha1.Inquiry
-	136, // 158: hawkr.seller.v1alpha1.ReplyToInquiryResponse.inquiry:type_name -> hawkr.seller.v1alpha1.Inquiry
-	164, // 159: hawkr.seller.v1alpha1.PublicStore.logo:type_name -> hawkr.common.v1alpha1.Image
-	164, // 160: hawkr.seller.v1alpha1.PublicStore.cover_image:type_name -> hawkr.common.v1alpha1.Image
-	165, // 161: hawkr.seller.v1alpha1.PublicStore.update_time:type_name -> google.protobuf.Timestamp
-	144, // 162: hawkr.seller.v1alpha1.GetStoreResponse.store:type_name -> hawkr.seller.v1alpha1.PublicStore
-	145, // 163: hawkr.seller.v1alpha1.GetStoreResponse.stats:type_name -> hawkr.seller.v1alpha1.StoreStats
-	144, // 164: hawkr.seller.v1alpha1.ListStoresResponse.stores:type_name -> hawkr.seller.v1alpha1.PublicStore
-	176, // 165: hawkr.seller.v1alpha1.BatchGetStoresResponse.stores:type_name -> hawkr.common.v1alpha1.StoreCard
-	33,  // 166: hawkr.seller.v1alpha1.GetSellerAgreementsResponse.agreements:type_name -> hawkr.seller.v1alpha1.SellerAgreement
-	162, // 167: hawkr.seller.v1alpha1.ListBlockedBuyersResponse.blocked_buyers:type_name -> hawkr.seller.v1alpha1.BlockedBuyer
-	82,  // 168: hawkr.seller.v1alpha1.BlockedBuyer.buyer:type_name -> hawkr.seller.v1alpha1.BuyerCard
-	165, // 169: hawkr.seller.v1alpha1.BlockedBuyer.create_time:type_name -> google.protobuf.Timestamp
-	36,  // 170: hawkr.seller.v1alpha1.SellerAppService.ApplyStore:input_type -> hawkr.seller.v1alpha1.ApplyStoreRequest
-	38,  // 171: hawkr.seller.v1alpha1.SellerAppService.GetMyStoreOpening:input_type -> hawkr.seller.v1alpha1.GetMyStoreOpeningRequest
-	41,  // 172: hawkr.seller.v1alpha1.SellerAppService.GetMyStore:input_type -> hawkr.seller.v1alpha1.GetMyStoreRequest
-	43,  // 173: hawkr.seller.v1alpha1.SellerAppService.GetMyOnboarding:input_type -> hawkr.seller.v1alpha1.GetMyOnboardingRequest
-	50,  // 174: hawkr.seller.v1alpha1.SellerAppService.RefreshMyPaymentAccount:input_type -> hawkr.seller.v1alpha1.RefreshMyPaymentAccountRequest
-	46,  // 175: hawkr.seller.v1alpha1.SellerAppService.UpdateMyStore:input_type -> hawkr.seller.v1alpha1.UpdateMyStoreRequest
-	52,  // 176: hawkr.seller.v1alpha1.SellerAppService.CompleteMyStoreOnboarding:input_type -> hawkr.seller.v1alpha1.CompleteMyStoreOnboardingRequest
-	68,  // 177: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingProfiles:input_type -> hawkr.seller.v1alpha1.ListMyShippingProfilesRequest
-	70,  // 178: hawkr.seller.v1alpha1.SellerAppService.GetMyShippingProfile:input_type -> hawkr.seller.v1alpha1.GetMyShippingProfileRequest
-	72,  // 179: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingProfile:input_type -> hawkr.seller.v1alpha1.CreateMyShippingProfileRequest
-	74,  // 180: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingProfile:input_type -> hawkr.seller.v1alpha1.UpdateMyShippingProfileRequest
-	76,  // 181: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingProfile:input_type -> hawkr.seller.v1alpha1.DeleteMyShippingProfileRequest
-	78,  // 182: hawkr.seller.v1alpha1.SellerAppService.ListShippingZoneTemplates:input_type -> hawkr.seller.v1alpha1.ListShippingZoneTemplatesRequest
-	59,  // 183: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingOptions:input_type -> hawkr.seller.v1alpha1.ListMyShippingOptionsRequest
-	61,  // 184: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingOption:input_type -> hawkr.seller.v1alpha1.CreateMyShippingOptionRequest
-	63,  // 185: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingOption:input_type -> hawkr.seller.v1alpha1.UpdateMyShippingOptionRequest
-	65,  // 186: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingOption:input_type -> hawkr.seller.v1alpha1.DeleteMyShippingOptionRequest
-	80,  // 187: hawkr.seller.v1alpha1.SellerAppService.ListMyFollowers:input_type -> hawkr.seller.v1alpha1.ListMyFollowersRequest
-	84,  // 188: hawkr.seller.v1alpha1.SellerAppService.GetMyDashboard:input_type -> hawkr.seller.v1alpha1.GetMyDashboardRequest
-	93,  // 189: hawkr.seller.v1alpha1.SellerAppService.CloseMyStore:input_type -> hawkr.seller.v1alpha1.CloseMyStoreRequest
-	101, // 190: hawkr.seller.v1alpha1.SellerAppService.SaveKYCDraft:input_type -> hawkr.seller.v1alpha1.SaveKYCDraftRequest
-	111, // 191: hawkr.seller.v1alpha1.SellerAppService.GetMyKYC:input_type -> hawkr.seller.v1alpha1.GetMyKYCRequest
-	113, // 192: hawkr.seller.v1alpha1.SellerAppService.SubmitKYC:input_type -> hawkr.seller.v1alpha1.SubmitKYCRequest
-	115, // 193: hawkr.seller.v1alpha1.SellerAppService.CancelKYC:input_type -> hawkr.seller.v1alpha1.CancelKYCRequest
-	104, // 194: hawkr.seller.v1alpha1.SellerAppService.GetMyPaymentAccount:input_type -> hawkr.seller.v1alpha1.GetMyPaymentAccountRequest
-	48,  // 195: hawkr.seller.v1alpha1.SellerAppService.GetMyOrderEarnings:input_type -> hawkr.seller.v1alpha1.GetMyOrderEarningsRequest
-	106, // 196: hawkr.seller.v1alpha1.SellerAppService.CreatePaymentOnboardingSession:input_type -> hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionRequest
-	118, // 197: hawkr.seller.v1alpha1.SellerAppService.LookupBusinessRegistration:input_type -> hawkr.seller.v1alpha1.LookupBusinessRegistrationRequest
-	128, // 198: hawkr.seller.v1alpha1.SellerAppService.ListMyMeasures:input_type -> hawkr.seller.v1alpha1.ListMyMeasuresRequest
-	130, // 199: hawkr.seller.v1alpha1.SellerAppService.GetMyMeasure:input_type -> hawkr.seller.v1alpha1.GetMyMeasureRequest
-	132, // 200: hawkr.seller.v1alpha1.SellerAppService.SubmitAppeal:input_type -> hawkr.seller.v1alpha1.SubmitAppealRequest
-	134, // 201: hawkr.seller.v1alpha1.SellerAppService.RequestRemediation:input_type -> hawkr.seller.v1alpha1.RequestRemediationRequest
-	138, // 202: hawkr.seller.v1alpha1.SellerAppService.ListMyInquiries:input_type -> hawkr.seller.v1alpha1.ListMyInquiriesRequest
-	140, // 203: hawkr.seller.v1alpha1.SellerAppService.GetMyInquiry:input_type -> hawkr.seller.v1alpha1.GetMyInquiryRequest
-	142, // 204: hawkr.seller.v1alpha1.SellerAppService.ReplyToInquiry:input_type -> hawkr.seller.v1alpha1.ReplyToInquiryRequest
-	156, // 205: hawkr.seller.v1alpha1.SellerAppService.BlockBuyer:input_type -> hawkr.seller.v1alpha1.BlockBuyerRequest
-	158, // 206: hawkr.seller.v1alpha1.SellerAppService.UnblockBuyer:input_type -> hawkr.seller.v1alpha1.UnblockBuyerRequest
-	160, // 207: hawkr.seller.v1alpha1.SellerAppService.ListBlockedBuyers:input_type -> hawkr.seller.v1alpha1.ListBlockedBuyersRequest
-	146, // 208: hawkr.seller.v1alpha1.SellerPublicService.GetStore:input_type -> hawkr.seller.v1alpha1.GetStoreRequest
-	148, // 209: hawkr.seller.v1alpha1.SellerPublicService.ListStores:input_type -> hawkr.seller.v1alpha1.ListStoresRequest
-	150, // 210: hawkr.seller.v1alpha1.SellerPublicService.BatchGetStores:input_type -> hawkr.seller.v1alpha1.BatchGetStoresRequest
-	152, // 211: hawkr.seller.v1alpha1.SellerPublicService.GetSellerAgreements:input_type -> hawkr.seller.v1alpha1.GetSellerAgreementsRequest
-	154, // 212: hawkr.seller.v1alpha1.SellerPublicService.RecordProductView:input_type -> hawkr.seller.v1alpha1.RecordProductViewRequest
-	37,  // 213: hawkr.seller.v1alpha1.SellerAppService.ApplyStore:output_type -> hawkr.seller.v1alpha1.ApplyStoreResponse
-	39,  // 214: hawkr.seller.v1alpha1.SellerAppService.GetMyStoreOpening:output_type -> hawkr.seller.v1alpha1.GetMyStoreOpeningResponse
-	42,  // 215: hawkr.seller.v1alpha1.SellerAppService.GetMyStore:output_type -> hawkr.seller.v1alpha1.GetMyStoreResponse
-	44,  // 216: hawkr.seller.v1alpha1.SellerAppService.GetMyOnboarding:output_type -> hawkr.seller.v1alpha1.GetMyOnboardingResponse
-	51,  // 217: hawkr.seller.v1alpha1.SellerAppService.RefreshMyPaymentAccount:output_type -> hawkr.seller.v1alpha1.RefreshMyPaymentAccountResponse
-	47,  // 218: hawkr.seller.v1alpha1.SellerAppService.UpdateMyStore:output_type -> hawkr.seller.v1alpha1.UpdateMyStoreResponse
-	53,  // 219: hawkr.seller.v1alpha1.SellerAppService.CompleteMyStoreOnboarding:output_type -> hawkr.seller.v1alpha1.CompleteMyStoreOnboardingResponse
-	69,  // 220: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingProfiles:output_type -> hawkr.seller.v1alpha1.ListMyShippingProfilesResponse
-	71,  // 221: hawkr.seller.v1alpha1.SellerAppService.GetMyShippingProfile:output_type -> hawkr.seller.v1alpha1.GetMyShippingProfileResponse
-	73,  // 222: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingProfile:output_type -> hawkr.seller.v1alpha1.CreateMyShippingProfileResponse
-	75,  // 223: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingProfile:output_type -> hawkr.seller.v1alpha1.UpdateMyShippingProfileResponse
-	77,  // 224: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingProfile:output_type -> hawkr.seller.v1alpha1.DeleteMyShippingProfileResponse
-	79,  // 225: hawkr.seller.v1alpha1.SellerAppService.ListShippingZoneTemplates:output_type -> hawkr.seller.v1alpha1.ListShippingZoneTemplatesResponse
-	60,  // 226: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingOptions:output_type -> hawkr.seller.v1alpha1.ListMyShippingOptionsResponse
-	62,  // 227: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingOption:output_type -> hawkr.seller.v1alpha1.CreateMyShippingOptionResponse
-	64,  // 228: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingOption:output_type -> hawkr.seller.v1alpha1.UpdateMyShippingOptionResponse
-	66,  // 229: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingOption:output_type -> hawkr.seller.v1alpha1.DeleteMyShippingOptionResponse
-	81,  // 230: hawkr.seller.v1alpha1.SellerAppService.ListMyFollowers:output_type -> hawkr.seller.v1alpha1.ListMyFollowersResponse
-	85,  // 231: hawkr.seller.v1alpha1.SellerAppService.GetMyDashboard:output_type -> hawkr.seller.v1alpha1.GetMyDashboardResponse
-	94,  // 232: hawkr.seller.v1alpha1.SellerAppService.CloseMyStore:output_type -> hawkr.seller.v1alpha1.CloseMyStoreResponse
-	102, // 233: hawkr.seller.v1alpha1.SellerAppService.SaveKYCDraft:output_type -> hawkr.seller.v1alpha1.SaveKYCDraftResponse
-	112, // 234: hawkr.seller.v1alpha1.SellerAppService.GetMyKYC:output_type -> hawkr.seller.v1alpha1.GetMyKYCResponse
-	114, // 235: hawkr.seller.v1alpha1.SellerAppService.SubmitKYC:output_type -> hawkr.seller.v1alpha1.SubmitKYCResponse
-	116, // 236: hawkr.seller.v1alpha1.SellerAppService.CancelKYC:output_type -> hawkr.seller.v1alpha1.CancelKYCResponse
-	105, // 237: hawkr.seller.v1alpha1.SellerAppService.GetMyPaymentAccount:output_type -> hawkr.seller.v1alpha1.GetMyPaymentAccountResponse
-	49,  // 238: hawkr.seller.v1alpha1.SellerAppService.GetMyOrderEarnings:output_type -> hawkr.seller.v1alpha1.GetMyOrderEarningsResponse
-	107, // 239: hawkr.seller.v1alpha1.SellerAppService.CreatePaymentOnboardingSession:output_type -> hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionResponse
-	119, // 240: hawkr.seller.v1alpha1.SellerAppService.LookupBusinessRegistration:output_type -> hawkr.seller.v1alpha1.LookupBusinessRegistrationResponse
-	129, // 241: hawkr.seller.v1alpha1.SellerAppService.ListMyMeasures:output_type -> hawkr.seller.v1alpha1.ListMyMeasuresResponse
-	131, // 242: hawkr.seller.v1alpha1.SellerAppService.GetMyMeasure:output_type -> hawkr.seller.v1alpha1.GetMyMeasureResponse
-	133, // 243: hawkr.seller.v1alpha1.SellerAppService.SubmitAppeal:output_type -> hawkr.seller.v1alpha1.SubmitAppealResponse
-	135, // 244: hawkr.seller.v1alpha1.SellerAppService.RequestRemediation:output_type -> hawkr.seller.v1alpha1.RequestRemediationResponse
-	139, // 245: hawkr.seller.v1alpha1.SellerAppService.ListMyInquiries:output_type -> hawkr.seller.v1alpha1.ListMyInquiriesResponse
-	141, // 246: hawkr.seller.v1alpha1.SellerAppService.GetMyInquiry:output_type -> hawkr.seller.v1alpha1.GetMyInquiryResponse
-	143, // 247: hawkr.seller.v1alpha1.SellerAppService.ReplyToInquiry:output_type -> hawkr.seller.v1alpha1.ReplyToInquiryResponse
-	157, // 248: hawkr.seller.v1alpha1.SellerAppService.BlockBuyer:output_type -> hawkr.seller.v1alpha1.BlockBuyerResponse
-	159, // 249: hawkr.seller.v1alpha1.SellerAppService.UnblockBuyer:output_type -> hawkr.seller.v1alpha1.UnblockBuyerResponse
-	161, // 250: hawkr.seller.v1alpha1.SellerAppService.ListBlockedBuyers:output_type -> hawkr.seller.v1alpha1.ListBlockedBuyersResponse
-	147, // 251: hawkr.seller.v1alpha1.SellerPublicService.GetStore:output_type -> hawkr.seller.v1alpha1.GetStoreResponse
-	149, // 252: hawkr.seller.v1alpha1.SellerPublicService.ListStores:output_type -> hawkr.seller.v1alpha1.ListStoresResponse
-	151, // 253: hawkr.seller.v1alpha1.SellerPublicService.BatchGetStores:output_type -> hawkr.seller.v1alpha1.BatchGetStoresResponse
-	153, // 254: hawkr.seller.v1alpha1.SellerPublicService.GetSellerAgreements:output_type -> hawkr.seller.v1alpha1.GetSellerAgreementsResponse
-	155, // 255: hawkr.seller.v1alpha1.SellerPublicService.RecordProductView:output_type -> hawkr.seller.v1alpha1.RecordProductViewResponse
-	213, // [213:256] is the sub-list for method output_type
-	170, // [170:213] is the sub-list for method input_type
-	170, // [170:170] is the sub-list for extension type_name
-	170, // [170:170] is the sub-list for extension extendee
-	0,   // [0:170] is the sub-list for field type_name
+	169, // 28: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse.net_amount:type_name -> google.type.Money
+	169, // 29: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse.outstanding_amount:type_name -> google.type.Money
+	170, // 30: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse.hold_reason:type_name -> hawkr.payment.v1alpha1.EarningsHoldReason
+	50,  // 31: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse.disputes:type_name -> hawkr.seller.v1alpha1.OrderDispute
+	171, // 32: hawkr.seller.v1alpha1.OrderDispute.status:type_name -> hawkr.payment.v1alpha1.PaymentDisputeStatus
+	169, // 33: hawkr.seller.v1alpha1.OrderDispute.amount:type_name -> google.type.Money
+	166, // 34: hawkr.seller.v1alpha1.OrderDispute.close_time:type_name -> google.protobuf.Timestamp
+	34,  // 35: hawkr.seller.v1alpha1.CompleteMyStoreOnboardingResponse.store:type_name -> hawkr.seller.v1alpha1.Store
+	9,   // 36: hawkr.seller.v1alpha1.ShippingRate.kind:type_name -> hawkr.seller.v1alpha1.ShippingRateKind
+	169, // 37: hawkr.seller.v1alpha1.ShippingRate.amount:type_name -> google.type.Money
+	169, // 38: hawkr.seller.v1alpha1.ShippingRate.additional_item_amount:type_name -> google.type.Money
+	169, // 39: hawkr.seller.v1alpha1.ShippingRate.free_shipping_threshold:type_name -> google.type.Money
+	55,  // 40: hawkr.seller.v1alpha1.ShippingZone.members:type_name -> hawkr.seller.v1alpha1.ShippingZoneMember
+	56,  // 41: hawkr.seller.v1alpha1.ShippingZone.rates:type_name -> hawkr.seller.v1alpha1.ShippingRate
+	57,  // 42: hawkr.seller.v1alpha1.ShippingProfile.zones:type_name -> hawkr.seller.v1alpha1.ShippingZone
+	166, // 43: hawkr.seller.v1alpha1.ShippingProfile.create_time:type_name -> google.protobuf.Timestamp
+	166, // 44: hawkr.seller.v1alpha1.ShippingProfile.update_time:type_name -> google.protobuf.Timestamp
+	59,  // 45: hawkr.seller.v1alpha1.ListMyShippingOptionsResponse.options:type_name -> hawkr.seller.v1alpha1.ShippingOption
+	59,  // 46: hawkr.seller.v1alpha1.CreateMyShippingOptionRequest.option:type_name -> hawkr.seller.v1alpha1.ShippingOption
+	59,  // 47: hawkr.seller.v1alpha1.CreateMyShippingOptionResponse.option:type_name -> hawkr.seller.v1alpha1.ShippingOption
+	59,  // 48: hawkr.seller.v1alpha1.UpdateMyShippingOptionRequest.option:type_name -> hawkr.seller.v1alpha1.ShippingOption
+	59,  // 49: hawkr.seller.v1alpha1.UpdateMyShippingOptionResponse.option:type_name -> hawkr.seller.v1alpha1.ShippingOption
+	55,  // 50: hawkr.seller.v1alpha1.ShippingZoneTemplate.members:type_name -> hawkr.seller.v1alpha1.ShippingZoneMember
+	58,  // 51: hawkr.seller.v1alpha1.ListMyShippingProfilesResponse.profiles:type_name -> hawkr.seller.v1alpha1.ShippingProfile
+	58,  // 52: hawkr.seller.v1alpha1.GetMyShippingProfileResponse.profile:type_name -> hawkr.seller.v1alpha1.ShippingProfile
+	58,  // 53: hawkr.seller.v1alpha1.CreateMyShippingProfileRequest.profile:type_name -> hawkr.seller.v1alpha1.ShippingProfile
+	58,  // 54: hawkr.seller.v1alpha1.CreateMyShippingProfileResponse.profile:type_name -> hawkr.seller.v1alpha1.ShippingProfile
+	58,  // 55: hawkr.seller.v1alpha1.UpdateMyShippingProfileRequest.profile:type_name -> hawkr.seller.v1alpha1.ShippingProfile
+	58,  // 56: hawkr.seller.v1alpha1.UpdateMyShippingProfileResponse.profile:type_name -> hawkr.seller.v1alpha1.ShippingProfile
+	68,  // 57: hawkr.seller.v1alpha1.ListShippingZoneTemplatesResponse.templates:type_name -> hawkr.seller.v1alpha1.ShippingZoneTemplate
+	84,  // 58: hawkr.seller.v1alpha1.ListMyFollowersResponse.followers:type_name -> hawkr.seller.v1alpha1.Follower
+	165, // 59: hawkr.seller.v1alpha1.BuyerCard.avatar:type_name -> hawkr.common.v1alpha1.Image
+	83,  // 60: hawkr.seller.v1alpha1.Follower.buyer:type_name -> hawkr.seller.v1alpha1.BuyerCard
+	166, // 61: hawkr.seller.v1alpha1.Follower.create_time:type_name -> google.protobuf.Timestamp
+	87,  // 62: hawkr.seller.v1alpha1.GetMyDashboardResponse.dashboard:type_name -> hawkr.seller.v1alpha1.Dashboard
+	88,  // 63: hawkr.seller.v1alpha1.Dashboard.current_period:type_name -> hawkr.seller.v1alpha1.DashboardPeriod
+	88,  // 64: hawkr.seller.v1alpha1.Dashboard.previous_period:type_name -> hawkr.seller.v1alpha1.DashboardPeriod
+	91,  // 65: hawkr.seller.v1alpha1.Dashboard.sales:type_name -> hawkr.seller.v1alpha1.DashboardSales
+	92,  // 66: hawkr.seller.v1alpha1.Dashboard.followers:type_name -> hawkr.seller.v1alpha1.DashboardFollowers
+	90,  // 67: hawkr.seller.v1alpha1.Dashboard.product_views:type_name -> hawkr.seller.v1alpha1.PeriodCount
+	93,  // 68: hawkr.seller.v1alpha1.Dashboard.order_status_counts:type_name -> hawkr.seller.v1alpha1.OrderStatusCounts
+	172, // 69: hawkr.seller.v1alpha1.DashboardPeriod.first_date:type_name -> google.type.Date
+	172, // 70: hawkr.seller.v1alpha1.DashboardPeriod.last_date:type_name -> google.type.Date
+	89,  // 71: hawkr.seller.v1alpha1.DashboardSales.revenue:type_name -> hawkr.seller.v1alpha1.PeriodAmount
+	90,  // 72: hawkr.seller.v1alpha1.DashboardSales.orders:type_name -> hawkr.seller.v1alpha1.PeriodCount
+	90,  // 73: hawkr.seller.v1alpha1.DashboardSales.customers:type_name -> hawkr.seller.v1alpha1.PeriodCount
+	90,  // 74: hawkr.seller.v1alpha1.DashboardFollowers.new_followers:type_name -> hawkr.seller.v1alpha1.PeriodCount
+	34,  // 75: hawkr.seller.v1alpha1.CloseMyStoreResponse.store:type_name -> hawkr.seller.v1alpha1.Store
+	11,  // 76: hawkr.seller.v1alpha1.KYCIssue.field:type_name -> hawkr.seller.v1alpha1.KYCField
+	12,  // 77: hawkr.seller.v1alpha1.KYCIssue.code:type_name -> hawkr.seller.v1alpha1.KYCIssueCode
+	166, // 78: hawkr.seller.v1alpha1.KYCRejection.decide_time:type_name -> google.protobuf.Timestamp
+	96,  // 79: hawkr.seller.v1alpha1.KYCRejection.issues:type_name -> hawkr.seller.v1alpha1.KYCIssue
+	172, // 80: hawkr.seller.v1alpha1.BusinessKYC.company_register_date:type_name -> google.type.Date
+	97,  // 81: hawkr.seller.v1alpha1.BusinessKYC.company_documents:type_name -> hawkr.seller.v1alpha1.KYCDocument
+	164, // 82: hawkr.seller.v1alpha1.BusinessKYC.company_address:type_name -> hawkr.common.v1alpha1.PostalAddress
+	10,  // 83: hawkr.seller.v1alpha1.KYCApplication.status:type_name -> hawkr.seller.v1alpha1.KYCStatus
+	99,  // 84: hawkr.seller.v1alpha1.KYCApplication.individual:type_name -> hawkr.seller.v1alpha1.IndividualKYC
+	100, // 85: hawkr.seller.v1alpha1.KYCApplication.business:type_name -> hawkr.seller.v1alpha1.BusinessKYC
+	98,  // 86: hawkr.seller.v1alpha1.KYCApplication.last_rejection:type_name -> hawkr.seller.v1alpha1.KYCRejection
+	11,  // 87: hawkr.seller.v1alpha1.KYCApplication.missing_fields:type_name -> hawkr.seller.v1alpha1.KYCField
+	4,   // 88: hawkr.seller.v1alpha1.KYCApplication.missing_store_fields:type_name -> hawkr.seller.v1alpha1.StoreField
+	96,  // 89: hawkr.seller.v1alpha1.KYCApplication.outstanding_issues:type_name -> hawkr.seller.v1alpha1.KYCIssue
+	166, // 90: hawkr.seller.v1alpha1.KYCApplication.submit_time:type_name -> google.protobuf.Timestamp
+	166, // 91: hawkr.seller.v1alpha1.KYCApplication.decide_time:type_name -> google.protobuf.Timestamp
+	166, // 92: hawkr.seller.v1alpha1.KYCApplication.create_time:type_name -> google.protobuf.Timestamp
+	166, // 93: hawkr.seller.v1alpha1.KYCApplication.update_time:type_name -> google.protobuf.Timestamp
+	101, // 94: hawkr.seller.v1alpha1.SaveKYCDraftRequest.application:type_name -> hawkr.seller.v1alpha1.KYCApplication
+	168, // 95: hawkr.seller.v1alpha1.SaveKYCDraftRequest.update_mask:type_name -> google.protobuf.FieldMask
+	101, // 96: hawkr.seller.v1alpha1.SaveKYCDraftResponse.application:type_name -> hawkr.seller.v1alpha1.KYCApplication
+	173, // 97: hawkr.seller.v1alpha1.PaymentAccount.status:type_name -> hawkr.payment.v1alpha1.PaymentAccountStatus
+	166, // 98: hawkr.seller.v1alpha1.PaymentAccount.fetch_time:type_name -> google.protobuf.Timestamp
+	104, // 99: hawkr.seller.v1alpha1.GetMyPaymentAccountResponse.account:type_name -> hawkr.seller.v1alpha1.PaymentAccount
+	13,  // 100: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionRequest.destination:type_name -> hawkr.seller.v1alpha1.OnboardingReturnDestination
+	174, // 101: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionRequest.embedded_runtimes:type_name -> hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime
+	109, // 102: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionResponse.hosted:type_name -> hawkr.seller.v1alpha1.HostedOnboarding
+	110, // 103: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionResponse.embedded:type_name -> hawkr.seller.v1alpha1.EmbeddedOnboarding
+	111, // 104: hawkr.seller.v1alpha1.EmbeddedOnboarding.stripe:type_name -> hawkr.seller.v1alpha1.StripeEmbeddedOnboarding
+	101, // 105: hawkr.seller.v1alpha1.GetMyKYCResponse.application:type_name -> hawkr.seller.v1alpha1.KYCApplication
+	32,  // 106: hawkr.seller.v1alpha1.SubmitKYCRequest.accepted_agreements:type_name -> hawkr.seller.v1alpha1.AgreementAcceptance
+	101, // 107: hawkr.seller.v1alpha1.SubmitKYCResponse.application:type_name -> hawkr.seller.v1alpha1.KYCApplication
+	101, // 108: hawkr.seller.v1alpha1.CancelKYCResponse.application:type_name -> hawkr.seller.v1alpha1.KYCApplication
+	172, // 109: hawkr.seller.v1alpha1.BusinessRegistration.setup_date:type_name -> google.type.Date
+	164, // 110: hawkr.seller.v1alpha1.BusinessRegistration.postal_address:type_name -> hawkr.common.v1alpha1.PostalAddress
+	118, // 111: hawkr.seller.v1alpha1.LookupBusinessRegistrationResponse.registration:type_name -> hawkr.seller.v1alpha1.BusinessRegistration
+	18,  // 112: hawkr.seller.v1alpha1.ContentRef.kind:type_name -> hawkr.seller.v1alpha1.ContentKind
+	19,  // 113: hawkr.seller.v1alpha1.ContentRef.snapshot_state:type_name -> hawkr.seller.v1alpha1.ContentSnapshotState
+	166, // 114: hawkr.seller.v1alpha1.ContentRef.authored_time:type_name -> google.protobuf.Timestamp
+	121, // 115: hawkr.seller.v1alpha1.ContentRef.forum_thread:type_name -> hawkr.seller.v1alpha1.ForumThreadLink
+	25,  // 116: hawkr.seller.v1alpha1.RemediationUnavailability.reason:type_name -> hawkr.seller.v1alpha1.RemediationUnavailableReason
+	167, // 117: hawkr.seller.v1alpha1.RemediationUnavailability.message:type_name -> google.rpc.LocalizedMessage
+	27,  // 118: hawkr.seller.v1alpha1.AppealUnavailability.reason:type_name -> hawkr.seller.v1alpha1.AppealUnavailableReason
+	167, // 119: hawkr.seller.v1alpha1.AppealUnavailability.message:type_name -> google.rpc.LocalizedMessage
+	175, // 120: hawkr.seller.v1alpha1.MeasureFinding.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	14,  // 121: hawkr.seller.v1alpha1.MeasureFinding.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
+	166, // 122: hawkr.seller.v1alpha1.MeasureFinding.create_time:type_name -> google.protobuf.Timestamp
+	166, // 123: hawkr.seller.v1alpha1.MeasurePeriod.start_time:type_name -> google.protobuf.Timestamp
+	166, // 124: hawkr.seller.v1alpha1.MeasurePeriod.end_time:type_name -> google.protobuf.Timestamp
+	24,  // 125: hawkr.seller.v1alpha1.MeasureRequest.state:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
+	166, // 126: hawkr.seller.v1alpha1.MeasureRequest.submit_time:type_name -> google.protobuf.Timestamp
+	166, // 127: hawkr.seller.v1alpha1.MeasureRequest.decide_time:type_name -> google.protobuf.Timestamp
+	28,  // 128: hawkr.seller.v1alpha1.MeasureRequest.close_cause:type_name -> hawkr.seller.v1alpha1.MeasureRequestCloseCause
+	23,  // 129: hawkr.seller.v1alpha1.MeasureRequest.kind:type_name -> hawkr.seller.v1alpha1.MeasureRequestKind
+	17,  // 130: hawkr.seller.v1alpha1.Measure.kind:type_name -> hawkr.seller.v1alpha1.MeasureKind
+	20,  // 131: hawkr.seller.v1alpha1.Measure.basis:type_name -> hawkr.seller.v1alpha1.MeasureBasis
+	125, // 132: hawkr.seller.v1alpha1.Measure.findings:type_name -> hawkr.seller.v1alpha1.MeasureFinding
+	21,  // 133: hawkr.seller.v1alpha1.Measure.risk_ground:type_name -> hawkr.seller.v1alpha1.RiskGround
+	22,  // 134: hawkr.seller.v1alpha1.Measure.state:type_name -> hawkr.seller.v1alpha1.MeasureState
+	126, // 135: hawkr.seller.v1alpha1.Measure.period:type_name -> hawkr.seller.v1alpha1.MeasurePeriod
+	166, // 136: hawkr.seller.v1alpha1.Measure.create_time:type_name -> google.protobuf.Timestamp
+	15,  // 137: hawkr.seller.v1alpha1.Measure.revoke_reason:type_name -> hawkr.seller.v1alpha1.RevokeReason
+	166, // 138: hawkr.seller.v1alpha1.Measure.next_remediation_time:type_name -> google.protobuf.Timestamp
+	176, // 139: hawkr.seller.v1alpha1.Measure.rejection_cooldown:type_name -> google.protobuf.Duration
+	127, // 140: hawkr.seller.v1alpha1.Measure.requests:type_name -> hawkr.seller.v1alpha1.MeasureRequest
+	123, // 141: hawkr.seller.v1alpha1.Measure.remediation_unavailabilities:type_name -> hawkr.seller.v1alpha1.RemediationUnavailability
+	26,  // 142: hawkr.seller.v1alpha1.Measure.termination_ground:type_name -> hawkr.seller.v1alpha1.TerminationGround
+	166, // 143: hawkr.seller.v1alpha1.Measure.appeal_deadline_time:type_name -> google.protobuf.Timestamp
+	124, // 144: hawkr.seller.v1alpha1.Measure.appeal_unavailabilities:type_name -> hawkr.seller.v1alpha1.AppealUnavailability
+	122, // 145: hawkr.seller.v1alpha1.Measure.contents:type_name -> hawkr.seller.v1alpha1.ContentRef
+	22,  // 146: hawkr.seller.v1alpha1.ListMyMeasuresRequest.state:type_name -> hawkr.seller.v1alpha1.MeasureState
+	128, // 147: hawkr.seller.v1alpha1.ListMyMeasuresResponse.measures:type_name -> hawkr.seller.v1alpha1.Measure
+	128, // 148: hawkr.seller.v1alpha1.GetMyMeasureResponse.measure:type_name -> hawkr.seller.v1alpha1.Measure
+	128, // 149: hawkr.seller.v1alpha1.SubmitAppealResponse.measure:type_name -> hawkr.seller.v1alpha1.Measure
+	128, // 150: hawkr.seller.v1alpha1.RequestRemediationResponse.measure:type_name -> hawkr.seller.v1alpha1.Measure
+	29,  // 151: hawkr.seller.v1alpha1.Inquiry.kind:type_name -> hawkr.seller.v1alpha1.InquiryKind
+	166, // 152: hawkr.seller.v1alpha1.Inquiry.create_time:type_name -> google.protobuf.Timestamp
+	30,  // 153: hawkr.seller.v1alpha1.Inquiry.state:type_name -> hawkr.seller.v1alpha1.InquiryState
+	177, // 154: hawkr.seller.v1alpha1.Inquiry.reply_deadline:type_name -> hawkr.common.v1alpha1.Deadline
+	138, // 155: hawkr.seller.v1alpha1.Inquiry.reply:type_name -> hawkr.seller.v1alpha1.InquiryReply
+	166, // 156: hawkr.seller.v1alpha1.Inquiry.withdraw_time:type_name -> google.protobuf.Timestamp
+	31,  // 157: hawkr.seller.v1alpha1.InquiryReply.channel:type_name -> hawkr.seller.v1alpha1.InquiryReplyChannel
+	166, // 158: hawkr.seller.v1alpha1.InquiryReply.receive_time:type_name -> google.protobuf.Timestamp
+	30,  // 159: hawkr.seller.v1alpha1.ListMyInquiriesRequest.state:type_name -> hawkr.seller.v1alpha1.InquiryState
+	137, // 160: hawkr.seller.v1alpha1.ListMyInquiriesResponse.inquiries:type_name -> hawkr.seller.v1alpha1.Inquiry
+	137, // 161: hawkr.seller.v1alpha1.GetMyInquiryResponse.inquiry:type_name -> hawkr.seller.v1alpha1.Inquiry
+	137, // 162: hawkr.seller.v1alpha1.ReplyToInquiryResponse.inquiry:type_name -> hawkr.seller.v1alpha1.Inquiry
+	165, // 163: hawkr.seller.v1alpha1.PublicStore.logo:type_name -> hawkr.common.v1alpha1.Image
+	165, // 164: hawkr.seller.v1alpha1.PublicStore.cover_image:type_name -> hawkr.common.v1alpha1.Image
+	166, // 165: hawkr.seller.v1alpha1.PublicStore.update_time:type_name -> google.protobuf.Timestamp
+	145, // 166: hawkr.seller.v1alpha1.GetStoreResponse.store:type_name -> hawkr.seller.v1alpha1.PublicStore
+	146, // 167: hawkr.seller.v1alpha1.GetStoreResponse.stats:type_name -> hawkr.seller.v1alpha1.StoreStats
+	145, // 168: hawkr.seller.v1alpha1.ListStoresResponse.stores:type_name -> hawkr.seller.v1alpha1.PublicStore
+	178, // 169: hawkr.seller.v1alpha1.BatchGetStoresResponse.stores:type_name -> hawkr.common.v1alpha1.StoreCard
+	33,  // 170: hawkr.seller.v1alpha1.GetSellerAgreementsResponse.agreements:type_name -> hawkr.seller.v1alpha1.SellerAgreement
+	163, // 171: hawkr.seller.v1alpha1.ListBlockedBuyersResponse.blocked_buyers:type_name -> hawkr.seller.v1alpha1.BlockedBuyer
+	83,  // 172: hawkr.seller.v1alpha1.BlockedBuyer.buyer:type_name -> hawkr.seller.v1alpha1.BuyerCard
+	166, // 173: hawkr.seller.v1alpha1.BlockedBuyer.create_time:type_name -> google.protobuf.Timestamp
+	36,  // 174: hawkr.seller.v1alpha1.SellerAppService.ApplyStore:input_type -> hawkr.seller.v1alpha1.ApplyStoreRequest
+	38,  // 175: hawkr.seller.v1alpha1.SellerAppService.GetMyStoreOpening:input_type -> hawkr.seller.v1alpha1.GetMyStoreOpeningRequest
+	41,  // 176: hawkr.seller.v1alpha1.SellerAppService.GetMyStore:input_type -> hawkr.seller.v1alpha1.GetMyStoreRequest
+	43,  // 177: hawkr.seller.v1alpha1.SellerAppService.GetMyOnboarding:input_type -> hawkr.seller.v1alpha1.GetMyOnboardingRequest
+	51,  // 178: hawkr.seller.v1alpha1.SellerAppService.RefreshMyPaymentAccount:input_type -> hawkr.seller.v1alpha1.RefreshMyPaymentAccountRequest
+	46,  // 179: hawkr.seller.v1alpha1.SellerAppService.UpdateMyStore:input_type -> hawkr.seller.v1alpha1.UpdateMyStoreRequest
+	53,  // 180: hawkr.seller.v1alpha1.SellerAppService.CompleteMyStoreOnboarding:input_type -> hawkr.seller.v1alpha1.CompleteMyStoreOnboardingRequest
+	69,  // 181: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingProfiles:input_type -> hawkr.seller.v1alpha1.ListMyShippingProfilesRequest
+	71,  // 182: hawkr.seller.v1alpha1.SellerAppService.GetMyShippingProfile:input_type -> hawkr.seller.v1alpha1.GetMyShippingProfileRequest
+	73,  // 183: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingProfile:input_type -> hawkr.seller.v1alpha1.CreateMyShippingProfileRequest
+	75,  // 184: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingProfile:input_type -> hawkr.seller.v1alpha1.UpdateMyShippingProfileRequest
+	77,  // 185: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingProfile:input_type -> hawkr.seller.v1alpha1.DeleteMyShippingProfileRequest
+	79,  // 186: hawkr.seller.v1alpha1.SellerAppService.ListShippingZoneTemplates:input_type -> hawkr.seller.v1alpha1.ListShippingZoneTemplatesRequest
+	60,  // 187: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingOptions:input_type -> hawkr.seller.v1alpha1.ListMyShippingOptionsRequest
+	62,  // 188: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingOption:input_type -> hawkr.seller.v1alpha1.CreateMyShippingOptionRequest
+	64,  // 189: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingOption:input_type -> hawkr.seller.v1alpha1.UpdateMyShippingOptionRequest
+	66,  // 190: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingOption:input_type -> hawkr.seller.v1alpha1.DeleteMyShippingOptionRequest
+	81,  // 191: hawkr.seller.v1alpha1.SellerAppService.ListMyFollowers:input_type -> hawkr.seller.v1alpha1.ListMyFollowersRequest
+	85,  // 192: hawkr.seller.v1alpha1.SellerAppService.GetMyDashboard:input_type -> hawkr.seller.v1alpha1.GetMyDashboardRequest
+	94,  // 193: hawkr.seller.v1alpha1.SellerAppService.CloseMyStore:input_type -> hawkr.seller.v1alpha1.CloseMyStoreRequest
+	102, // 194: hawkr.seller.v1alpha1.SellerAppService.SaveKYCDraft:input_type -> hawkr.seller.v1alpha1.SaveKYCDraftRequest
+	112, // 195: hawkr.seller.v1alpha1.SellerAppService.GetMyKYC:input_type -> hawkr.seller.v1alpha1.GetMyKYCRequest
+	114, // 196: hawkr.seller.v1alpha1.SellerAppService.SubmitKYC:input_type -> hawkr.seller.v1alpha1.SubmitKYCRequest
+	116, // 197: hawkr.seller.v1alpha1.SellerAppService.CancelKYC:input_type -> hawkr.seller.v1alpha1.CancelKYCRequest
+	105, // 198: hawkr.seller.v1alpha1.SellerAppService.GetMyPaymentAccount:input_type -> hawkr.seller.v1alpha1.GetMyPaymentAccountRequest
+	48,  // 199: hawkr.seller.v1alpha1.SellerAppService.GetMyOrderEarnings:input_type -> hawkr.seller.v1alpha1.GetMyOrderEarningsRequest
+	107, // 200: hawkr.seller.v1alpha1.SellerAppService.CreatePaymentOnboardingSession:input_type -> hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionRequest
+	119, // 201: hawkr.seller.v1alpha1.SellerAppService.LookupBusinessRegistration:input_type -> hawkr.seller.v1alpha1.LookupBusinessRegistrationRequest
+	129, // 202: hawkr.seller.v1alpha1.SellerAppService.ListMyMeasures:input_type -> hawkr.seller.v1alpha1.ListMyMeasuresRequest
+	131, // 203: hawkr.seller.v1alpha1.SellerAppService.GetMyMeasure:input_type -> hawkr.seller.v1alpha1.GetMyMeasureRequest
+	133, // 204: hawkr.seller.v1alpha1.SellerAppService.SubmitAppeal:input_type -> hawkr.seller.v1alpha1.SubmitAppealRequest
+	135, // 205: hawkr.seller.v1alpha1.SellerAppService.RequestRemediation:input_type -> hawkr.seller.v1alpha1.RequestRemediationRequest
+	139, // 206: hawkr.seller.v1alpha1.SellerAppService.ListMyInquiries:input_type -> hawkr.seller.v1alpha1.ListMyInquiriesRequest
+	141, // 207: hawkr.seller.v1alpha1.SellerAppService.GetMyInquiry:input_type -> hawkr.seller.v1alpha1.GetMyInquiryRequest
+	143, // 208: hawkr.seller.v1alpha1.SellerAppService.ReplyToInquiry:input_type -> hawkr.seller.v1alpha1.ReplyToInquiryRequest
+	157, // 209: hawkr.seller.v1alpha1.SellerAppService.BlockBuyer:input_type -> hawkr.seller.v1alpha1.BlockBuyerRequest
+	159, // 210: hawkr.seller.v1alpha1.SellerAppService.UnblockBuyer:input_type -> hawkr.seller.v1alpha1.UnblockBuyerRequest
+	161, // 211: hawkr.seller.v1alpha1.SellerAppService.ListBlockedBuyers:input_type -> hawkr.seller.v1alpha1.ListBlockedBuyersRequest
+	147, // 212: hawkr.seller.v1alpha1.SellerPublicService.GetStore:input_type -> hawkr.seller.v1alpha1.GetStoreRequest
+	149, // 213: hawkr.seller.v1alpha1.SellerPublicService.ListStores:input_type -> hawkr.seller.v1alpha1.ListStoresRequest
+	151, // 214: hawkr.seller.v1alpha1.SellerPublicService.BatchGetStores:input_type -> hawkr.seller.v1alpha1.BatchGetStoresRequest
+	153, // 215: hawkr.seller.v1alpha1.SellerPublicService.GetSellerAgreements:input_type -> hawkr.seller.v1alpha1.GetSellerAgreementsRequest
+	155, // 216: hawkr.seller.v1alpha1.SellerPublicService.RecordProductView:input_type -> hawkr.seller.v1alpha1.RecordProductViewRequest
+	37,  // 217: hawkr.seller.v1alpha1.SellerAppService.ApplyStore:output_type -> hawkr.seller.v1alpha1.ApplyStoreResponse
+	39,  // 218: hawkr.seller.v1alpha1.SellerAppService.GetMyStoreOpening:output_type -> hawkr.seller.v1alpha1.GetMyStoreOpeningResponse
+	42,  // 219: hawkr.seller.v1alpha1.SellerAppService.GetMyStore:output_type -> hawkr.seller.v1alpha1.GetMyStoreResponse
+	44,  // 220: hawkr.seller.v1alpha1.SellerAppService.GetMyOnboarding:output_type -> hawkr.seller.v1alpha1.GetMyOnboardingResponse
+	52,  // 221: hawkr.seller.v1alpha1.SellerAppService.RefreshMyPaymentAccount:output_type -> hawkr.seller.v1alpha1.RefreshMyPaymentAccountResponse
+	47,  // 222: hawkr.seller.v1alpha1.SellerAppService.UpdateMyStore:output_type -> hawkr.seller.v1alpha1.UpdateMyStoreResponse
+	54,  // 223: hawkr.seller.v1alpha1.SellerAppService.CompleteMyStoreOnboarding:output_type -> hawkr.seller.v1alpha1.CompleteMyStoreOnboardingResponse
+	70,  // 224: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingProfiles:output_type -> hawkr.seller.v1alpha1.ListMyShippingProfilesResponse
+	72,  // 225: hawkr.seller.v1alpha1.SellerAppService.GetMyShippingProfile:output_type -> hawkr.seller.v1alpha1.GetMyShippingProfileResponse
+	74,  // 226: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingProfile:output_type -> hawkr.seller.v1alpha1.CreateMyShippingProfileResponse
+	76,  // 227: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingProfile:output_type -> hawkr.seller.v1alpha1.UpdateMyShippingProfileResponse
+	78,  // 228: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingProfile:output_type -> hawkr.seller.v1alpha1.DeleteMyShippingProfileResponse
+	80,  // 229: hawkr.seller.v1alpha1.SellerAppService.ListShippingZoneTemplates:output_type -> hawkr.seller.v1alpha1.ListShippingZoneTemplatesResponse
+	61,  // 230: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingOptions:output_type -> hawkr.seller.v1alpha1.ListMyShippingOptionsResponse
+	63,  // 231: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingOption:output_type -> hawkr.seller.v1alpha1.CreateMyShippingOptionResponse
+	65,  // 232: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingOption:output_type -> hawkr.seller.v1alpha1.UpdateMyShippingOptionResponse
+	67,  // 233: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingOption:output_type -> hawkr.seller.v1alpha1.DeleteMyShippingOptionResponse
+	82,  // 234: hawkr.seller.v1alpha1.SellerAppService.ListMyFollowers:output_type -> hawkr.seller.v1alpha1.ListMyFollowersResponse
+	86,  // 235: hawkr.seller.v1alpha1.SellerAppService.GetMyDashboard:output_type -> hawkr.seller.v1alpha1.GetMyDashboardResponse
+	95,  // 236: hawkr.seller.v1alpha1.SellerAppService.CloseMyStore:output_type -> hawkr.seller.v1alpha1.CloseMyStoreResponse
+	103, // 237: hawkr.seller.v1alpha1.SellerAppService.SaveKYCDraft:output_type -> hawkr.seller.v1alpha1.SaveKYCDraftResponse
+	113, // 238: hawkr.seller.v1alpha1.SellerAppService.GetMyKYC:output_type -> hawkr.seller.v1alpha1.GetMyKYCResponse
+	115, // 239: hawkr.seller.v1alpha1.SellerAppService.SubmitKYC:output_type -> hawkr.seller.v1alpha1.SubmitKYCResponse
+	117, // 240: hawkr.seller.v1alpha1.SellerAppService.CancelKYC:output_type -> hawkr.seller.v1alpha1.CancelKYCResponse
+	106, // 241: hawkr.seller.v1alpha1.SellerAppService.GetMyPaymentAccount:output_type -> hawkr.seller.v1alpha1.GetMyPaymentAccountResponse
+	49,  // 242: hawkr.seller.v1alpha1.SellerAppService.GetMyOrderEarnings:output_type -> hawkr.seller.v1alpha1.GetMyOrderEarningsResponse
+	108, // 243: hawkr.seller.v1alpha1.SellerAppService.CreatePaymentOnboardingSession:output_type -> hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionResponse
+	120, // 244: hawkr.seller.v1alpha1.SellerAppService.LookupBusinessRegistration:output_type -> hawkr.seller.v1alpha1.LookupBusinessRegistrationResponse
+	130, // 245: hawkr.seller.v1alpha1.SellerAppService.ListMyMeasures:output_type -> hawkr.seller.v1alpha1.ListMyMeasuresResponse
+	132, // 246: hawkr.seller.v1alpha1.SellerAppService.GetMyMeasure:output_type -> hawkr.seller.v1alpha1.GetMyMeasureResponse
+	134, // 247: hawkr.seller.v1alpha1.SellerAppService.SubmitAppeal:output_type -> hawkr.seller.v1alpha1.SubmitAppealResponse
+	136, // 248: hawkr.seller.v1alpha1.SellerAppService.RequestRemediation:output_type -> hawkr.seller.v1alpha1.RequestRemediationResponse
+	140, // 249: hawkr.seller.v1alpha1.SellerAppService.ListMyInquiries:output_type -> hawkr.seller.v1alpha1.ListMyInquiriesResponse
+	142, // 250: hawkr.seller.v1alpha1.SellerAppService.GetMyInquiry:output_type -> hawkr.seller.v1alpha1.GetMyInquiryResponse
+	144, // 251: hawkr.seller.v1alpha1.SellerAppService.ReplyToInquiry:output_type -> hawkr.seller.v1alpha1.ReplyToInquiryResponse
+	158, // 252: hawkr.seller.v1alpha1.SellerAppService.BlockBuyer:output_type -> hawkr.seller.v1alpha1.BlockBuyerResponse
+	160, // 253: hawkr.seller.v1alpha1.SellerAppService.UnblockBuyer:output_type -> hawkr.seller.v1alpha1.UnblockBuyerResponse
+	162, // 254: hawkr.seller.v1alpha1.SellerAppService.ListBlockedBuyers:output_type -> hawkr.seller.v1alpha1.ListBlockedBuyersResponse
+	148, // 255: hawkr.seller.v1alpha1.SellerPublicService.GetStore:output_type -> hawkr.seller.v1alpha1.GetStoreResponse
+	150, // 256: hawkr.seller.v1alpha1.SellerPublicService.ListStores:output_type -> hawkr.seller.v1alpha1.ListStoresResponse
+	152, // 257: hawkr.seller.v1alpha1.SellerPublicService.BatchGetStores:output_type -> hawkr.seller.v1alpha1.BatchGetStoresResponse
+	154, // 258: hawkr.seller.v1alpha1.SellerPublicService.GetSellerAgreements:output_type -> hawkr.seller.v1alpha1.GetSellerAgreementsResponse
+	156, // 259: hawkr.seller.v1alpha1.SellerPublicService.RecordProductView:output_type -> hawkr.seller.v1alpha1.RecordProductViewResponse
+	217, // [217:260] is the sub-list for method output_type
+	174, // [174:217] is the sub-list for method input_type
+	174, // [174:174] is the sub-list for extension type_name
+	174, // [174:174] is the sub-list for extension extendee
+	0,   // [0:174] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_seller_v1alpha1_seller_proto_init() }
@@ -11122,23 +11211,23 @@ func file_hawkr_seller_v1alpha1_seller_proto_init() {
 	if File_hawkr_seller_v1alpha1_seller_proto != nil {
 		return
 	}
-	file_hawkr_seller_v1alpha1_seller_proto_msgTypes[68].OneofWrappers = []any{
+	file_hawkr_seller_v1alpha1_seller_proto_msgTypes[69].OneofWrappers = []any{
 		(*KYCApplication_Individual)(nil),
 		(*KYCApplication_Business)(nil),
 	}
-	file_hawkr_seller_v1alpha1_seller_proto_msgTypes[75].OneofWrappers = []any{
+	file_hawkr_seller_v1alpha1_seller_proto_msgTypes[76].OneofWrappers = []any{
 		(*CreatePaymentOnboardingSessionResponse_Hosted)(nil),
 		(*CreatePaymentOnboardingSessionResponse_Embedded)(nil),
 	}
-	file_hawkr_seller_v1alpha1_seller_proto_msgTypes[77].OneofWrappers = []any{
+	file_hawkr_seller_v1alpha1_seller_proto_msgTypes[78].OneofWrappers = []any{
 		(*EmbeddedOnboarding_Stripe)(nil),
 	}
-	file_hawkr_seller_v1alpha1_seller_proto_msgTypes[89].OneofWrappers = []any{
+	file_hawkr_seller_v1alpha1_seller_proto_msgTypes[90].OneofWrappers = []any{
 		(*ContentRef_PostId)(nil),
 		(*ContentRef_ForumThread)(nil),
 	}
-	file_hawkr_seller_v1alpha1_seller_proto_msgTypes[113].OneofWrappers = []any{}
-	file_hawkr_seller_v1alpha1_seller_proto_msgTypes[124].OneofWrappers = []any{
+	file_hawkr_seller_v1alpha1_seller_proto_msgTypes[114].OneofWrappers = []any{}
+	file_hawkr_seller_v1alpha1_seller_proto_msgTypes[125].OneofWrappers = []any{
 		(*BlockBuyerRequest_CommentId)(nil),
 		(*BlockBuyerRequest_ForumEntryId)(nil),
 		(*BlockBuyerRequest_ReviewId)(nil),
@@ -11150,7 +11239,7 @@ func file_hawkr_seller_v1alpha1_seller_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_seller_v1alpha1_seller_proto_rawDesc), len(file_hawkr_seller_v1alpha1_seller_proto_rawDesc)),
 			NumEnums:      32,
-			NumMessages:   131,
+			NumMessages:   132,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

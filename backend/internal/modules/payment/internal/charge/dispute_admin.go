@@ -38,7 +38,7 @@ func (s *Service) ListDisputes(ctx context.Context, f model.DisputeFilter, after
 		for i, r := range rows {
 			ids[i], index[r.ID] = r.ID, i
 			out.Records[i] = model.DisputeRecord{
-				ID: r.ID, PaymentID: r.PaymentID, ExternalDisputeID: r.ExternalDisputeID, Status: r.Status,
+				ID: r.ID, PaymentID: r.PaymentID, ExternalDisputeID: r.ExternalDisputeID, Status: r.Status, Outcome: disputeOutcome(DisputeStatus(r.Status)),
 				OpenedAt: r.OpenedAt, ClosedAt: r.ClosedAt, Amount: r.Amount, Currency: derefString(r.Currency),
 				Debited: r.SettlementDebited, SettlementCurrency: derefString(r.SettlementCurrency),
 				PlatformAbsorbedAt: r.PlatformAbsorbedAt, Allocation: model.DisputeAllocation(derefString(r.Allocation)), DebitUnreadable: r.DebitUnreadable, Superseded: !r.Effective, NeedsAssignment: r.NeedsAssignment,
@@ -55,7 +55,7 @@ func (s *Service) ListDisputes(ctx context.Context, f model.DisputeFilter, after
 		for _, o := range orders {
 			rec := &out.Records[index[o.DisputeID]]
 			rec.Orders = append(rec.Orders, model.DisputeOrder{
-				PaymentOrderID: o.PaymentOrderID, OrderNo: o.OrderNo, StoreID: o.StoreID, OrderAmount: o.OrderAmount,
+				PaymentOrderID: o.PaymentOrderID, OrderNo: o.OrderNo, StoreID: o.StoreID, OrderAmount: o.OrderAmount, Currency: o.Currency,
 				Allocated: o.Allocated, Weight: o.Weight, Debited: o.SettlementAmount, AssignedBy: o.AssignedBy, Deduction: o.Deduction,
 			})
 		}

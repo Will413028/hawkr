@@ -77,6 +77,24 @@ SELECT COALESCE(SUM(amount), 0)::bigint AS withheld,
 FROM payment.dispute_deductions
 WHERE payment_order_id = $1;
 
+-- name: SellerOrderDisputes :many
+SELECT d.status, d.closed_at, d.settlement_currency, d.settlement_debited, d.allocation,
+       (d.platform_absorbed_at IS NOT NULL)::boolean AS absorbed,
+       (x.dispute_id IS NULL AND EXISTS (SELECT 1 FROM payment.dispute_orders y WHERE y.dispute_id = d.id))::boolean AS assigned_elsewhere,
+       (x.settlement_amount IS NOT NULL)::boolean AS allocated,
+       COALESCE(dd.amount, 0)::bigint AS deduction,
+       COALESCE(dd.awaiting_record, false)::boolean AS awaiting_record
+FROM payment.payment_orders o
+JOIN payment.disputes d ON d.payment_id = o.payment_id
+LEFT JOIN payment.dispute_orders x ON x.dispute_id = d.id AND x.payment_order_id = o.id
+LEFT JOIN payment.dispute_deductions dd ON dd.dispute_id = d.id AND dd.payment_order_id = o.id
+WHERE o.id = sqlc.arg(payment_order_id)
+  AND EXISTS (
+      SELECT 1 FROM payment.payment_attempts a
+      WHERE a.payment_id = d.payment_id AND a.superseded_at IS NULL AND a.external_payment_id = d.external_payment_id
+  )
+ORDER BY d.id DESC;
+
 -- name: SetDisputeAbsorbed :exec
 UPDATE payment.disputes SET platform_absorbed_at = sqlc.narg(absorbed_at)::timestamptz WHERE id = sqlc.arg(id);
 
@@ -92,7 +110,7 @@ CROSS JOIN LATERAL (
 CROSS JOIN LATERAL (
     SELECT (e.effective
         AND d.platform_absorbed_at IS NULL
-        AND d.status <> 'won'
+        AND d.status NOT IN ('won', 'warning_closed', 'prevented')
         AND COALESCE(d.allocation, '') = 'MANUAL'
         AND NOT EXISTS (SELECT 1 FROM payment.dispute_orders x WHERE x.dispute_id = d.id))::boolean AS needs_assignment
 ) n
@@ -103,7 +121,7 @@ ORDER BY d.id DESC
 LIMIT sqlc.arg(max_rows)::int;
 
 -- name: AdminDisputeOrders :many
-SELECT d.id AS dispute_id, o.id AS payment_order_id, o.order_no, o.store_id, o.amount AS order_amount,
+SELECT d.id AS dispute_id, o.id AS payment_order_id, o.order_no, o.store_id, o.amount AS order_amount, o.currency,
        (x.dispute_id IS NOT NULL)::boolean AS allocated, x.weight, x.settlement_amount, x.assigned_by,
        COALESCE(dd.amount, 0)::bigint AS deduction
 FROM payment.disputes d

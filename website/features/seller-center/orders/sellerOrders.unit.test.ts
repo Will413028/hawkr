@@ -555,6 +555,70 @@ describe("seller order detail", () => {
 		expect(screen.getByText(/NT\$ 120/)).toBeTruthy();
 	});
 
+	it.each([
+		[
+			"holds the share of an open dispute",
+			{ status: "PAYMENT_DISPUTE_STATUS_OPEN", amount: money(30) },
+			"買家向銀行提出爭議，NT$ 30 暫時保留，結果出來後再處理。",
+		],
+		[
+			"says it is confirming the amount before one is allocated",
+			{ status: "PAYMENT_DISPUTE_STATUS_OPEN" },
+			"買家向銀行提出爭議，平台正在確認金額。",
+		],
+		[
+			"says the money stays with the seller after a win",
+			{ status: "PAYMENT_DISPUTE_STATUS_WON" },
+			"銀行爭議已結束，款項歸你。",
+		],
+		[
+			"says what is deducted after a loss",
+			{ status: "PAYMENT_DISPUTE_STATUS_LOST", amount: money(30) },
+			"銀行爭議已結束，NT$ 30 已退給買家，會從這筆訂單的撥款扣除。",
+		],
+		[
+			"says it is confirming the amount of a lost dispute without one",
+			{ status: "PAYMENT_DISPUTE_STATUS_LOST" },
+			"買家向銀行提出爭議，平台正在確認金額。",
+		],
+		[
+			"says the platform covers an absorbed dispute and deducts nothing",
+			{ status: "PAYMENT_DISPUTE_STATUS_LOST", platformAbsorbed: true },
+			"銀行爭議由平台承擔，不影響你的撥款。",
+		],
+	])("%s", async (_name, dispute, line) => {
+		serve({
+			GetSellerOrder: () =>
+				connectOk({ order: order("ORDER_STATUS_COMPLETED") }),
+			GetMyOrderEarnings: () =>
+				connectOk({ netAmount: money(0), disputes: [dispute] }),
+		});
+		mountDetail();
+		expect(await screen.findByText(line)).toBeTruthy();
+		if (!line.includes("扣除")) {
+			expect(screen.queryByText(/會從這筆訂單的撥款扣除/)).toBeNull();
+		}
+	});
+
+	it("shows one line for each dispute even when they read the same", async () => {
+		serve({
+			GetSellerOrder: () =>
+				connectOk({ order: order("ORDER_STATUS_COMPLETED") }),
+			GetMyOrderEarnings: () =>
+				connectOk({
+					netAmount: money(0),
+					disputes: [
+						{ status: "PAYMENT_DISPUTE_STATUS_WON" },
+						{ status: "PAYMENT_DISPUTE_STATUS_WON" },
+					],
+				}),
+		});
+		mountDetail();
+		expect(
+			await screen.findAllByText("銀行爭議已結束，款項歸你。"),
+		).toHaveLength(2);
+	});
+
 	it("a failed net amount read keeps the order and offers retry", async () => {
 		let fail = true;
 		serve({

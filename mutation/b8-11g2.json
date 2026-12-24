@@ -1,0 +1,112 @@
+{
+ "mutants": [
+  {
+   "id": "seller-read-ignores-the-store",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "SELECT 1 FROM payment.payment_orders WHERE store_id = $1::bigint AND order_no = $2::text",
+   "new": "SELECT 1 FROM payment.payment_orders WHERE (store_id = $1::bigint OR true) AND order_no = $2::text",
+   "test": "internal/modules/payment ^TestASellerReadsOnlyTheShareOfTheirOwnOrder$",
+   "why": "賣家讀取不檢查店家"
+  },
+  {
+   "id": "seller-shows-the-whole-debit",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/dispute_seller.go",
+   "old": "d.Amount = &r.Deduction",
+   "new": "d.Amount = r.SettlementDebited",
+   "test": "internal/modules/payment/internal/charge ^TestSellerDisputeShowsOnlyWhatConcernsTheOrder$",
+   "why": "回傳整筆爭議扣款而不是分到的"
+  },
+  {
+   "id": "absorbed-still-deducted",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/dispute_seller.go",
+   "old": "case r.Absorbed:",
+   "new": "case r.Absorbed && false:",
+   "test": "internal/modules/payment/internal/charge ^TestSellerDisputeShowsOnlyWhatConcernsTheOrder$",
+   "why": "平台承擔仍顯示扣除"
+  },
+  {
+   "id": "absorbed-sentence-dropped",
+   "stack": "website",
+   "file": "website/features/seller-center/orders/OrderEarningsCard.tsx",
+   "old": "if (dispute.platformAbsorbed) return t(\"disputeAbsorbed\");",
+   "new": "",
+   "test": "features/seller-center/orders/sellerOrders.unit.test.ts says the platform covers an absorbed dispute and deducts nothing",
+   "why": "平台承擔在畫面上仍顯示扣除"
+  },
+  {
+   "id": "automatic-allocation-offers-assign",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin_dispute.go",
+   "old": "r.Allocation == payment.DisputeAllocationManual && len(r.Orders) > 1",
+   "new": "r.Allocation != \"\" && len(r.Orders) > 1",
+   "test": "internal/httpapi/payment ^TestListDisputesOffersOnlyTheActionsTheDisputeAccepts$",
+   "why": "AUTO 也給指定訂單"
+  },
+  {
+   "id": "pending-amount-shown-as-held",
+   "stack": "website",
+   "file": "website/features/seller-center/orders/OrderEarningsCard.tsx",
+   "old": "return amount ? t(\"disputeOpen\", { amount }) : t(\"disputePending\");",
+   "new": "return t(\"disputeOpen\", { amount: amount ?? \"\" });",
+   "test": "features/seller-center/orders/sellerOrders.unit.test.ts says it is confirming the amount before one is allocated",
+   "why": "還沒分到金額時顯示暫時保留"
+  },
+  {
+   "id": "closed-shown-to-the-seller",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/dispute_seller.go",
+   "old": "case d.Outcome == model.DisputeOutcomeClosed || r.AssignedElsewhere:",
+   "new": "case r.AssignedElsewhere:",
+   "test": "internal/modules/payment/internal/charge ^TestSellerDisputeShowsOnlyWhatConcernsTheOrder$",
+   "why": "CLOSED 仍顯示給賣家"
+  },
+  {
+   "id": "assigned-elsewhere-shown",
+   "stack": "go",
+   "file": "backend/internal/modules/payment/internal/charge/dispute_seller.go",
+   "old": "case d.Outcome == model.DisputeOutcomeClosed || r.AssignedElsewhere:",
+   "new": "case d.Outcome == model.DisputeOutcomeClosed:",
+   "test": "internal/modules/payment/internal/charge ^TestSellerDisputeShowsOnlyWhatConcernsTheOrder$",
+   "why": "指定給別家的爭議仍顯示"
+  },
+  {
+   "id": "closed-offers-actions",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin_dispute.go",
+   "old": "r.Superseded || r.Outcome == payment.DisputeOutcomeClosed",
+   "new": "r.Superseded",
+   "test": "internal/httpapi/payment ^TestListDisputesOffersOnlyTheActionsTheDisputeAccepts$",
+   "why": "沒有輸贏就結束的爭議仍給操作"
+  },
+  {
+   "id": "absorbed-offers-absorb-again",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin_dispute.go",
+   "old": "if r.PlatformAbsorbedAt != nil {",
+   "new": "if r.PlatformAbsorbedAt != nil && r.Superseded {",
+   "test": "internal/httpapi/payment ^TestListDisputesOffersOnlyTheActionsTheDisputeAccepts$",
+   "why": "已平台承擔還給改由平台承擔"
+  },
+  {
+   "id": "admin-closed-charges-someone",
+   "stack": "admin",
+   "file": "admin/src/app/admin/anomalies/dispute-list.ts",
+   "old": "if (d.status === PaymentDisputeStatus.CLOSED) return [\"—\"];",
+   "new": "",
+   "test": "tests/dispute-list.test.ts a dispute closed without a ruling",
+   "why": "CLOSED 的向誰收沒有留空"
+  },
+  {
+   "id": "won-offers-actions",
+   "stack": "go",
+   "file": "backend/internal/httpapi/payment/admin_dispute.go",
+   "old": " || r.Outcome == payment.DisputeOutcomeWon {",
+   "new": " {",
+   "test": "internal/httpapi/payment ^TestListDisputesOffersOnlyTheActionsTheDisputeAccepts$",
+   "why": "賣家勝訴後仍給沒有作用的操作"
+  }
+ ]
+}

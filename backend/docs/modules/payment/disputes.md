@@ -36,11 +36,27 @@ payment 記住每筆 Stripe 爭議的現況，給訂單一方問「這些訂單�
 
 ### 後台
 
-模組方法，後台 RPC 尚未接上。寫入都鎖付款列、把已放行的訂單排進對平，並在同一個 transaction 寫稽核（`payment_dispute`，理由必填、至多 255 字）。
+`PaymentAdminService`。寫入都鎖付款列、把已放行的訂單排進對平，並在同一個 transaction 寫稽核（`payment_dispute`，理由必填、至多 255 字）。
 
-- `ListDisputes`：依訂單編號或「只看待指定」篩選，每筆爭議帶付款底下的訂單、分配與扣項。待指定是指：分配為 `MANUAL` 而且還沒指定訂單，屬於有效的付款嘗試、不是平台承擔、不是 `won`。
-- `AssignDispute`：把 `MANUAL` 的爭議指定或改指定給一張訂單。單店付款、還沒決定分配、`AUTO`、屬於被取代的嘗試時拒絕。改指定後原訂單的錢由對平補回。守門：`TestAPartialDisputeOfAMultiStorePaymentWaitsForAnAdministratorToAssignIt`、`TestAnAutomaticallyAllocatedDisputeCannotBeReassigned`。
-- `SetDisputeAbsorbed`：把單筆爭議改成平台承擔（扣項變 0，已收回的轉回）或改回向賣家收。守門：`TestAPlatformAbsorbedDisputeReturnsTheRecoveredMoneyAndCanBeChargedAgain`。
+- **狀態**（`PaymentDisputeStatus`，client 不讀 provider 原字串）：`OPEN`（未結束與不認得的狀態）、`WON`（賣家勝訴）、`LOST`（買家勝訴）、`CLOSED`（`warning_closed`、`prevented`：沒有輸贏就結束，後台顯示「已結束」）。
+- `ListPaymentDisputes`（`payment.disputes.list`）：依訂單編號或「只看待指定」篩選，游標分頁、新的在前。每筆帶爭議金額（爭議幣別）、實際扣款（入帳幣別）、是否待指定、是否平台承擔、付款底下每張訂單（`allocated`；`deduction` 只在這張訂單目前被扣或被扣住時帶：分到金額、屬於有效的付款嘗試、不是平台承擔、狀態是 `OPEN` 或 `LOST`）與伺服器決定的可用操作。待指定是指：分配為 `MANUAL` 而且還沒指定訂單，屬於有效的付款嘗試、不是平台承擔、不是 `won`、`warning_closed`、`prevented`。
+- **可用操作**：屬於被取代的嘗試、`CLOSED` 或 `WON` 沒有操作（不影響任何人的錢）；已平台承擔只給 `CHARGE_SELLER`（改回向賣家收）；其他給 `ABSORB`（改由平台承擔），分配為 `MANUAL` 的多訂單付款另給 `ASSIGN`。守門：`TestListDisputesOffersOnlyTheActionsTheDisputeAccepts`。
+- `AssignPaymentDispute`（`payment.disputes.assign`）：把 `MANUAL` 的爭議指定或改指定給一張訂單。單店付款、還沒決定分配、`AUTO`、屬於被取代的嘗試時拒絕。改指定後原訂單的錢由對平補回。守門：`TestAPartialDisputeOfAMultiStorePaymentWaitsForAnAdministratorToAssignIt`、`TestAnAutomaticallyAllocatedDisputeCannotBeReassigned`。
+- `SetPaymentDisputeAbsorbed`（`payment.disputes.set_absorbed`）：把單筆爭議改成平台承擔（扣項變 0，已收回的轉回）或改回向賣家收。守門：`TestAPlatformAbsorbedDisputeReturnsTheRecoveredMoneyAndCanBeChargedAgain`。
+
+### 賣家
+
+`GetMyOrderEarnings` 的 `disputes`（新的在前）只含自己這張訂單，不含理由、provider 的爭議 ID 與管理員。`amount` 是分給這張訂單、扣掉已以同一筆爭議結案的退款後的金額（入帳幣別）。
+
+| 情況 | 回傳 |
+|---|---|
+| `OPEN`、`LOST`，有分到且金額大於 0 | 狀態與 `amount` |
+| `OPEN` 還沒分到、`LOST` 還沒指定或扣款紀錄未到、扣款讀不出來 | 狀態，不帶 `amount`（畫面：平台正在確認金額） |
+| `WON` | 狀態 |
+| 平台承擔（`WON` 以外） | 狀態與 `platform_absorbed` |
+| 指定給別的訂單、分到的金額扣抵後是 0、`LOST` 但沒有扣走任何錢、`CLOSED`、屬於被取代的付款嘗試 | 不回傳 |
+
+守門：`TestSellerDisputeShowsOnlyWhatConcernsTheOrder`、`TestASellerReadsOnlyTheShareOfTheirOwnOrder`。
 
 ### 查詢
 
