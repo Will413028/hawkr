@@ -124,7 +124,7 @@
     - 每個交易鎖到的模組集合：（改）`internal/platform/lockorder` 的測試用追蹤器加一個只在環境變數開啟時輸出的彙總（交易的呼叫點、鎖到的模組），推一輪 CI 取得輸出，列出在單一交易裡鎖了三個以上模組業務列的流程；有的話是還沒找到的切錯邊界，補進去向。這是本步驟唯一的程式改動，只動測試用的追蹤器。
     - `internal/platform/evidence`（import 了 `preservation`）、`bizcalendar`、`platform` schema 清單測試的去向。
   - 驗收：附件的檢查腳本（新，放附件）確認 51 張表、每條 port、每個鎖呼叫點都有一列且去向欄沒有空格；信任與安全模組、運送設定模組、潛在賣家名單模組、關店流程模組的名稱與依賴層級列成一張表交 Will 確認（D4）。
-- [ ] **6a. 關閉改成先停止接單、了結後才關**（F18 與原步驟 10；被擋於：B8 步驟 11a 進 `dev`，兩邊都改 `ordering`；三個子步驟在同一個分支連著做、一起推 `dev`，因為 6a-1 單獨上線時沒有人推進關閉；ADR `docs/adr/2026-12-24-moderation-winddown-restrictions-and-screening.md`）
+- [x] **6a. 關閉改成先停止接單、了結後才關**（F18 與原步驟 10；被擋於：B8 步驟 11a 進 `dev`，兩邊都改 `ordering`；三個子步驟在同一個分支連著做、一起推 `dev`，因為 6a-1 單獨上線時沒有人推進關閉；ADR `docs/adr/2026-12-24-moderation-winddown-restrictions-and-screening.md`）
   - 6a-1 範圍：
     - （新）先寫會失敗的 integration 測試：查完未結訂單、關閉之前成立一筆訂單，分別對關店、終止合作生效、刪帳號（買家與店家訂單各一）。
     - （改）`seller`：`PENDING_DELETION` 換成 `CLOSING`，（新）關閉原因表，鍵是店家、種類、來源識別碼；（新）回到營業的事件；進入、解除某來源的原因、關閉三個轉移。買家與帳號的 `PENDING_DELETION` 不變。店主關店與終止生效都進入 `CLOSING`，不再查訂單；（刪）`seller`→`ordering` 的 `HasOpenStoreOrders` port。撤銷終止時解除該來源；沒有剩餘原因就回到營業。（改）`closing.go` 的 `ReopenPlan` 依關店紀錄的所有原因判斷。
@@ -270,7 +270,7 @@
 | 5 DB 逾時、連線池、死結重試 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review`：5a 到 5c 一輪 1 個發現已修，5d 兩輪共 10 個發現（修 9、駁回 1）；CI（`a60bbf8b7`）的 backend monolith（含 integration）與 mutation 通過，62 個 mutant 皆 KILLED（5b、5c 的清單由手動觸發的 mutation run 51497490799 補跑） | 無 | `30eeb1224` 到 `a60bbf8b7` |
 | 6 spike：目標模組地圖 | 完成 | `check-module-map.py` 通過，拿掉任一列或清空去向會失敗；鎖追蹤器單元測試、lint（含 integration tag）0 issues；量測用的 CI integration run 51501371597 通過；簡報獨立審查 | 無 | `788732778` |
 | 6b 退款義務和嘗試分開 | 完成 | 6b-1：單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 5 個發現皆已修；CI（`b1f72585e`）的 backend monolith（含 integration）與 mutation 通過，補跑的 mutation run 51536049641 皆 KILLED。6b-2：本機檢查全過；`/code-review` 4 個發現，3 個已修、1 個由 Will 決定不補；CI 的 backend monolith（含 integration，`294859573`）、admin、website（含 e2e）與 mutation（run 51556735844）通過。設計審查：10 個發現（blocking 0），9 個排進 6b-3，1 個由 Will 決定後也排進 6b-3。6b-3：本機檢查全過；`/code-review` 0 個發現；CI 的 backend monolith（含 integration）與 mutation（`bcbd43fc9`，加手動補跑的 run 51576149355）、admin、website（含 e2e，`6d66789a7`）通過 | 6b-2 的 iOS CI：GitHub 兩次都沒分配到機器，Will 同意不等（只改生成檔）；6b-3 的 iOS CI 同樣不列驗收條件 | `1e45fcade` 到 `bcbd43fc9` |
-| 6a 先停止接單、了結後才關 | 進行中（6a-1 到 6a-3 程式完成待驗收，6a-4 實作中） | | | |
+| 6a 先停止接單、了結後才關 | 完成 | 本機檢查全過；完成時 `/code-review` 2 個發現皆已修；設計審查兩輪：第 1 輪 12 個發現（blocking 1）全修，第 2 輪 8 個（blocking 0），7 個已修、1 個等 Will（已關閉店家的賣家看不到未撥付金額，`GetClosedStoreOrderEarnings` 沒有呼叫端）；CI（`e83353565`）的 backend monolith（含 integration）、website（含 e2e）、admin 通過；mutation：`4317fb80c` 的 run 51611813715 跑全部改到的清單，當中存活、編譯失敗或沒驗到的由 run 51618081801 補跑，64 個皆 KILLED | iOS CI 不列驗收條件（只改生成檔） | `db2074f79` 到 `e83353565` |
 | 6c 限制與保留每個來源一列 | 未開始 | | | |
 | 6d 收不回來的款項認列損失 | 未開始 | | | |
 | 7 依賴表等於執行期呼叫方向 | 未開始 | | | |
