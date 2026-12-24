@@ -44,4 +44,4 @@ schema `offboarding`（`db/schema.sql`）：`deletion_requests`（流程狀態�
 
 ## 決策紀錄
 
-從舊服務沿用的每個機制、當時的決定與理由，以及與舊服務的差異在同目錄的 `CARRYOVER.md`；改動或移除沿用的機制前，先讀那一列。相關 ADR：`docs/adr/2026-09-30-account-deletion-module.md`（流程管理者放置、關閉買家只由本模組編排、等待刪除是 identity 保存的帳號狀態）、`docs/adr/2026-09-30-account-created-provisions-buyer.md`（帳號活著 ⇔ 買家活著）。
+從舊服務沿用的每個機制、當時的決定與理由，以及與舊服務的差異在同目錄的 `CARRYOVER.md`；改動或移除沿用的機制前，先讀那一列。相關 ADR：`docs/adr/2026-12-24-offboarding-process-manager-consolidated.md`（流程管理者放置、關閉買家只由本模組編排、等待刪除是 identity 保存的帳號狀態）、`docs/adr/2026-09-30-account-created-provisions-buyer.md`（帳號活著 ⇔ 買家活著）。

@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted |
+| 狀態 | superseded by `2026-12-24-offboarding-process-manager-consolidated.md`（模組改名 `offboarding`，並推進關店）；原為 accepted |
 | 領域 | identity |
 | 日期 | 2026-09-30 |
 | 影響範圍 | 單體新增 `accountdeletion` 模組、`internal/arch` 的依賴表、buyer 模組的刪除 API 與 `deletion_audits`、`internal/httpapi/identity` 的 `DeleteAccount`、遷移計畫 A3 步驟 4 的 `order.completed` consumer 與步驟 8 的後台刪帳號 |

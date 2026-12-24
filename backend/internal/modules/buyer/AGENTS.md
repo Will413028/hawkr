@@ -46,4 +46,4 @@ schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shippin
 
 ## 決策紀錄
 
-從 buyer-service 沿用的每個機制、當時的決定與理由，以及與 buyer-service 的差異在同目錄的 `CARRYOVER.md`；改動或移除沿用的機制前，先讀那一列。相關 ADR：`docs/adr/2026-09-30-account-created-provisions-buyer.md`、`docs/adr/2026-09-30-account-deletion-module.md`、`docs/adr/2026-10-03-media-references-owner-side.md`、`docs/adr/2026-09-18-buyer-membership-entitlement-model.md`。
+從 buyer-service 沿用的每個機制、當時的決定與理由，以及與 buyer-service 的差異在同目錄的 `CARRYOVER.md`；改動或移除沿用的機制前，先讀那一列。相關 ADR：`docs/adr/2026-09-30-account-created-provisions-buyer.md`、`docs/adr/2026-12-24-offboarding-process-manager-consolidated.md`、`docs/adr/2026-10-03-media-references-owner-side.md`、`docs/adr/2026-09-18-buyer-membership-entitlement-model.md`。
