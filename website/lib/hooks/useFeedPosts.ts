@@ -9,6 +9,7 @@ import * as React from "react";
 import { fetchCanonicalFeedPage } from "@/lib/api/main-tab-pages";
 import type { PostListItem } from "@/lib/api/openapi-types";
 import { useAuth } from "@/lib/auth/context";
+import { optionalErrorText } from "@/lib/connect/error-text";
 import {
 	type FeedHeadPage,
 	feedHeadRequiresReplacement,
@@ -17,6 +18,7 @@ import {
 import type { FeedListSnapshot } from "@/lib/feed/listSnapshot";
 import { useListFreshnessScope } from "@/lib/hooks/useListFreshnessScope";
 import { useMainTabActivationRefresh } from "@/lib/hooks/useMainTabActivationRefresh";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import {
 	MAIN_TAB_FULL_RECONCILE_MS,
 	MAIN_TAB_STALE_MS,
@@ -89,6 +91,7 @@ export function useFeedPosts({
 	initialPostsMatchQuery = false,
 	restoredSnapshot,
 }: UseFeedPostsOptions) {
+	const defaults = useDefaultErrorText();
 	const scopedHashtag = sellerId ? undefined : hashtag;
 	const isCanonical = !sellerId && !scopedHashtag && initialPage === 1;
 	const queryClient = useQueryClient();
@@ -480,7 +483,7 @@ export function useFeedPosts({
 		refreshing:
 			activationRefresh.refreshing || fullActivationRefresh.refreshing,
 		done: !query.hasNextPage,
-		error: query.error instanceof Error ? query.error.message : null,
+		error: optionalErrorText(query.error, defaults),
 		hasPendingFresh: activePendingRefresh !== null,
 		pendingNewCount: activePendingRefresh?.newCount ?? 0,
 		applyPendingFresh,

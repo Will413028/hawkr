@@ -1,3 +1,4 @@
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 import { isGifUploadFile } from "@/lib/media/gif";
 import {
 	GifPreflightError,
@@ -91,7 +92,7 @@ function makeHoldsPlayable(
 			next.delayMs += frame.delayMs;
 			playable.splice(index, 1);
 		} else {
-			throw new Error("GIF 至少需保留 0.02 秒，請延長選取範圍。");
+			throw new UserFacingError("GIF 至少需保留 0.02 秒，請延長選取範圍。");
 		}
 	}
 	return playable;
@@ -102,7 +103,7 @@ export function planGifEdits(
 	settings: GifEditSettings = {},
 ): GifEditPlan {
 	if (frameDelaysMs.length === 0) {
-		throw new Error("GIF 動畫時間無效，請更換檔案。");
+		throw new UserFacingError("GIF 動畫時間無效，請更換檔案。");
 	}
 	const playbackDelaysMs = frameDelaysMs.map(getGifPlaybackDelayMs);
 	const { maxFps } = settings;
@@ -110,7 +111,7 @@ export function planGifEdits(
 		maxFps !== undefined &&
 		(!Number.isFinite(maxFps) || maxFps <= 0 || maxFps > 100)
 	) {
-		throw new Error("請選擇有效的 GIF 動畫流暢度。");
+		throw new UserFacingError("請選擇有效的 GIF 動畫流暢度。");
 	}
 	const totalDurationMs = playbackDelaysMs.reduce(
 		(sum, delay) => sum + delay,
@@ -124,7 +125,7 @@ export function planGifEdits(
 		requestedStart < 0 ||
 		requestedEnd > totalDurationMs
 	) {
-		throw new Error("請填寫有效的 GIF 開始與結束時間。");
+		throw new UserFacingError("請填寫有效的 GIF 開始與結束時間。");
 	}
 	const startTimeMs = Math.round(requestedStart / 10) * 10;
 	const endTimeMs = Math.round(requestedEnd / 10) * 10;
@@ -133,10 +134,12 @@ export function planGifEdits(
 		endTimeMs > totalDurationMs ||
 		endTimeMs <= startTimeMs
 	) {
-		throw new Error("GIF 結束時間須晚於開始時間，且不能超過原動畫長度。");
+		throw new UserFacingError(
+			"GIF 結束時間須晚於開始時間，且不能超過原動畫長度。",
+		);
 	}
 	if (endTimeMs - startTimeMs < GIF_MIN_PLAYBACK_DELAY_MS) {
-		throw new Error("GIF 至少需保留 0.02 秒，請延長選取範圍。");
+		throw new UserFacingError("GIF 至少需保留 0.02 秒，請延長選取範圍。");
 	}
 	const frames: GifPlannedFrame[] = [];
 	let sourceTimeMs = 0;
@@ -171,7 +174,7 @@ export function planGifEdits(
 		sourceTimeMs += delay;
 	}
 	if (frames.length === 0) {
-		throw new Error("選取的時間範圍沒有 GIF 畫面，請重新調整。");
+		throw new UserFacingError("選取的時間範圍沒有 GIF 畫面，請重新調整。");
 	}
 	if (maxFps !== undefined) {
 		frames[frames.length - 1].delayMs = endTimeMs - lastRetainedTimeMs;

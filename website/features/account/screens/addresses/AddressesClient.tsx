@@ -31,12 +31,14 @@ import {
 	addressFormResolver,
 	normalizePhone,
 } from "@/lib/addresses/schema";
+import { actionErrorText } from "@/lib/connect/error-text";
 import { toastActionResult } from "@/lib/feedback/action-toast";
 import {
 	formActionFailure,
 	formActionSuccess,
 } from "@/lib/forms/action-result";
 import { useAddresses } from "@/lib/hooks/useAddresses";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 
 export default function AddressesClient() {
 	const t = useTranslations("account.addresses");
@@ -208,6 +210,7 @@ function AddressPickerSheet({
 	onUpdate?: (id: string, etag: string, body: AddressUpdate) => Promise<void>;
 	onClose: () => void;
 }) {
+	const defaults = useDefaultErrorText();
 	const locale = useLocale();
 	const [adding, setAdding] = React.useState(false);
 	const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -340,7 +343,7 @@ function AddressPickerSheet({
 			resetForm();
 			setAdding(false);
 		} catch (e) {
-			const message = e instanceof Error ? e.message : "儲存失敗";
+			const message = actionErrorText(e, defaults);
 			setFormError(message);
 			toastActionResult(formActionFailure(message));
 		}

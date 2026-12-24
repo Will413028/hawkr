@@ -1,3 +1,4 @@
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 import {
 	type CropAreaPixels,
 	calculateContainedOutputSize,
@@ -25,7 +26,7 @@ import {
 export const GIF_CROP_MAX_BYTES = PROTOCOL_MAX_BYTES;
 export const GIF_CROP_MAX_EDGE = PROTOCOL_MAX_EDGE;
 
-export class GifCropError extends Error {
+export class GifCropError extends UserFacingError {
 	readonly code: GifCropErrorCode;
 
 	constructor(code: GifCropErrorCode, message: string) {

@@ -2,6 +2,7 @@ import { createClient } from "@connectrpc/connect";
 import {
 	type PublicUploadClient,
 	type PutTransport,
+	UploadError,
 	uploadPublicFile,
 } from "@hawkr/api/connect/upload";
 import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
@@ -9,6 +10,7 @@ import { createUiText, type Translate } from "@hawkr/ui-text/format";
 import { commonUnknown, mediaRejectReason } from "@hawkr/ui-text/keys";
 import { createTranslator } from "next-intl";
 import { authedTransport } from "@/lib/connect/transport";
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 import { activeLocale } from "@/lib/intl/active-locale";
 import { messagesFor } from "@/lib/intl/config";
 
@@ -79,8 +81,8 @@ const xhrPut: PutTransport = (req) =>
 				status: xhr.status,
 				headers: { get: (name) => xhr.getResponseHeader(name) },
 			});
-		xhr.onerror = () => reject(new Error("上傳失敗（網路錯誤）"));
-		xhr.onabort = () => reject(new Error("上傳已取消"));
+		xhr.onerror = () => reject(new UserFacingError("上傳失敗（網路錯誤）"));
+		xhr.onabort = () => reject(new UserFacingError("上傳已取消"));
 		req.signal?.addEventListener("abort", () => xhr.abort());
 		xhr.send(req.body);
 	});
@@ -104,18 +106,23 @@ async function uploadImageFileWith(
 	options?: UploadImageOptions,
 ): Promise<UploadedAsset> {
 	if (!file.type.startsWith("image/")) {
-		throw new Error("僅支援圖片檔案 (JPEG / PNG / WebP)");
+		throw new UserFacingError("僅支援圖片檔案 (JPEG / PNG / WebP)");
 	}
 	const uploadFile =
 		options?.compress === false ? file : await prepareImageForUpload(file);
 	if (uploadFile.size > DEFAULT_MAX_BYTES) {
-		throw new Error(
+		throw new UserFacingError(
 			`檔案太大（${formatBytes(uploadFile.size)}），請壓縮到 10 MB 以下再試`,
 		);
 	}
-	const outcome = await upload(uploadFile, onProgress);
+	const outcome = await upload(uploadFile, onProgress).catch((err: unknown) => {
+		if (err instanceof UploadError) {
+			throw new UserFacingError(err.message, { cause: err });
+		}
+		throw err;
+	});
 	if (outcome.state === "rejected") {
-		throw new Error(rejectText(outcome.reason));
+		throw new UserFacingError(rejectText(outcome.reason));
 	}
 	return {
 		previewUrl: URL.createObjectURL(uploadFile),
@@ -198,7 +205,7 @@ function loadHtmlImage(file: File): Promise<HTMLImageElement> {
 		};
 		image.onerror = () => {
 			URL.revokeObjectURL(url);
-			reject(new Error("圖片讀取失敗"));
+			reject(new UserFacingError("圖片讀取失敗"));
 		};
 		image.src = url;
 	});

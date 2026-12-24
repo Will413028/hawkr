@@ -14,6 +14,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { publicListingStatus } from "./capability-fixtures";
 import { onboardingFixture } from "./onboarding-fixtures";
 
+vi.mock("@/lib/i18n/ui-text", async (importOriginal) => {
+	const defaults = () => "default-error";
+	return {
+		...(await importOriginal<typeof import("@/lib/i18n/ui-text")>()),
+		useDefaultErrorText: () => defaults,
+	};
+});
+
 const mocks = vi.hoisted(() => ({
 	seller: null as unknown,
 	application: null as unknown,

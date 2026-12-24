@@ -20,12 +20,14 @@ import {
 	normalizePhone,
 } from "@/lib/addresses/schema";
 import { safeRedirectPath } from "@/lib/auth/redirect";
+import { actionErrorText } from "@/lib/connect/error-text";
 import { toastActionResult } from "@/lib/feedback/action-toast";
 import {
 	formActionFailure,
 	formActionSuccess,
 } from "@/lib/forms/action-result";
 import { useAddresses } from "@/lib/hooks/useAddresses";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 
 interface AddressFormClientProps {
@@ -45,6 +47,7 @@ export default function AddressFormClient({
 }
 
 function Inner({ mode, initialId }: AddressFormClientProps) {
+	const defaults = useDefaultErrorText();
 	const router = useObservedRouter("address_form");
 	const search = useSearchParams();
 	const redirect =
@@ -180,7 +183,7 @@ function Inner({ mode, initialId }: AddressFormClientProps) {
 			toastActionResult(formActionSuccess(undefined, "地址已儲存"));
 			router.push(redirect);
 		} catch (e2) {
-			const message = e2 instanceof Error ? e2.message : "儲存失敗";
+			const message = actionErrorText(e2, defaults);
 			setFormError(message);
 			toastActionResult(formActionFailure(message));
 		}

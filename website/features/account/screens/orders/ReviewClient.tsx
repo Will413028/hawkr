@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
 import { ImageCropDialog } from "@/components/ui/ImageCropDialog";
 import { formatOrderMoney } from "@/features/orders/components/orderPresentation";
+import { actionErrorText } from "@/lib/connect/error-text";
 import {
 	useBuyerOrder,
 	useRefreshBuyerOrders,
@@ -137,7 +138,7 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 				},
 			}));
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "照片上傳失敗");
+			setError(actionErrorText(e, defaultErrors));
 			setDrafts((prev) => ({
 				...prev,
 				[key]: { ...prev[key], uploading: false },

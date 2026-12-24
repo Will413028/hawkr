@@ -9,8 +9,10 @@ import { AccountEmptyStateIcon } from "@/features/account/components/AccountEmpt
 import OrderQuickActionDrawer from "@/features/account/screens/orders/OrderQuickActionDrawer";
 import { accountQueryFn, accountQueryPending } from "@/lib/auth/account-query";
 import { useAccountStatus } from "@/lib/auth/use-account-status";
+import { optionalErrorText } from "@/lib/connect/error-text";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { fetchSpendingRecords } from "@/lib/member-cards/repo";
 import { queryKeys } from "@/lib/query/keys";
 
@@ -31,6 +33,7 @@ export default function MemberCardDetailClient({
 	sellerId: string;
 	sellerName?: string;
 }) {
+	const defaults = useDefaultErrorText();
 	const status = useAccountStatus();
 	const identity = useQueryIdentity();
 
@@ -49,7 +52,7 @@ export default function MemberCardDetailClient({
 	const totalSpending = query.data?.pages[0]?.totalSpending ?? "0";
 	const totalRefund = query.data?.pages[0]?.totalRefund ?? "0";
 	const loading = accountQueryPending(status, query.isLoading);
-	const error = query.error instanceof Error ? query.error.message : null;
+	const error = optionalErrorText(query.error, defaults);
 
 	const [activeOrderSn, setActiveOrderSn] = React.useState<string | null>(null);
 

@@ -1,3 +1,4 @@
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 // @vitest-environment jsdom
 
 import { create } from "@bufbuild/protobuf";
@@ -199,7 +200,7 @@ describe("useCart write and preview behavior", () => {
 	it("returns success and exposes a failed preview read after a quantity write", async () => {
 		cartRepo.loadCart
 			.mockResolvedValueOnce(cart("before"))
-			.mockRejectedValueOnce(new Error("preview failed"));
+			.mockRejectedValueOnce(new UserFacingError("preview failed"));
 		cartRepo.setCartQuantity.mockResolvedValue(cart("write-response"));
 		const { Wrapper } = queryWrapper();
 		const { result } = renderHook(() => useCart(["sku-1"]), {
@@ -311,7 +312,7 @@ describe("useCart write and preview behavior", () => {
 
 	it("keeps a ready preview after a rejected write", async () => {
 		cartRepo.loadCart.mockResolvedValue(cart("before"));
-		cartRepo.addToCart.mockRejectedValue(new Error("write failed"));
+		cartRepo.addToCart.mockRejectedValue(new UserFacingError("write failed"));
 		const { Wrapper } = queryWrapper();
 		const { result } = renderHook(() => useCart(["sku-1"]), {
 			wrapper: Wrapper,

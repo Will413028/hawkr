@@ -1,3 +1,4 @@
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 import type { CropAreaPixels } from "@/lib/media/crop";
 
 export type SellerCoverFillMode = "cover" | "contain";
@@ -145,13 +146,13 @@ export async function createSellerCoverFile(
 	canvas.width = SELLER_COVER_OUTPUT.width;
 	canvas.height = SELLER_COVER_OUTPUT.height;
 	const ctx = canvas.getContext("2d");
-	if (!ctx) throw new Error("此瀏覽器不支援封面圖片處理");
+	if (!ctx) throw new UserFacingError("此瀏覽器不支援封面圖片處理");
 
 	drawSellerCover(ctx, image, image.naturalWidth, image.naturalHeight, options);
 	const blob = await new Promise<Blob | null>((resolve) => {
 		canvas.toBlob(resolve, "image/webp", 0.9);
 	});
-	if (!blob) throw new Error("封面圖片處理失敗，請再試一次");
+	if (!blob) throw new UserFacingError("封面圖片處理失敗，請再試一次");
 
 	const base = file.name.replace(/\.[^.]+$/, "") || "seller-cover";
 	const extension = blob.type === "image/webp" ? "webp" : "png";

@@ -1,15 +1,19 @@
 "use client";
 
+import { Code, ConnectError } from "@connectrpc/connect";
 import * as React from "react";
 import EmptyStatePanel from "@/components/shared/EmptyStatePanel";
 import Button from "@/components/ui/Button";
+import { actionErrorText } from "@/lib/connect/error-text";
 import { removeFavorite } from "@/lib/favorites/repo";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 
 interface Props {
 	productId: string;
 }
 
 export default function ProductUnavailableView({ productId }: Props) {
+	const defaults = useDefaultErrorText();
 	const [fromRecent, setFromRecent] = React.useState(false);
 	React.useEffect(() => {
 		if (typeof window === "undefined") return;
@@ -29,12 +33,11 @@ export default function ProductUnavailableView({ productId }: Props) {
 			await removeFavorite(productId);
 			setStatus("removed");
 		} catch (e) {
-			const message = e instanceof Error ? e.message : String(e);
-			if (/404|not.?found/i.test(message)) {
+			if (e instanceof ConnectError && e.code === Code.NotFound) {
 				setStatus("removed");
 				return;
 			}
-			setErrorMsg(message || "移除失敗，請稍後再試");
+			setErrorMsg(actionErrorText(e, defaults));
 			setStatus("error");
 		}
 	};

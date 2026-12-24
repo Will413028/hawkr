@@ -1,3 +1,4 @@
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 import type { CropAreaPixels } from "@/lib/media/crop";
 
 export type AvatarFitMode = "fill" | "logo";
@@ -63,7 +64,7 @@ export function analyzeAlphaPixels(
 		height <= 0 ||
 		pixels.length < width * height * 4
 	) {
-		throw new RangeError("Alpha 像素尺寸不正確");
+		throw new UserFacingError("Alpha 像素尺寸不正確");
 	}
 
 	let visiblePixels = 0;
@@ -122,7 +123,7 @@ export function analyzeImageAlpha(
 	canvas.width = sampleWidth;
 	canvas.height = sampleHeight;
 	const ctx = canvas.getContext("2d", { willReadFrequently: true });
-	if (!ctx) throw new Error("此瀏覽器不支援透明背景分析");
+	if (!ctx) throw new UserFacingError("此瀏覽器不支援透明背景分析");
 	ctx.drawImage(image, 0, 0, sampleWidth, sampleHeight);
 	const sampled = analyzeAlphaPixels(
 		ctx.getImageData(0, 0, sampleWidth, sampleHeight).data,
@@ -393,13 +394,13 @@ export async function createAvatarFile(
 	canvas.width = AVATAR_OUTPUT.width;
 	canvas.height = AVATAR_OUTPUT.height;
 	const ctx = canvas.getContext("2d");
-	if (!ctx) throw new Error("此瀏覽器不支援頭像圖片處理");
+	if (!ctx) throw new UserFacingError("此瀏覽器不支援頭像圖片處理");
 
 	drawAvatarImage(ctx, image, image.naturalWidth, image.naturalHeight, options);
 	const blob = await new Promise<Blob | null>((resolve) => {
 		canvas.toBlob(resolve, "image/png");
 	});
-	if (!blob) throw new Error("頭像圖片處理失敗，請再試一次");
+	if (!blob) throw new UserFacingError("頭像圖片處理失敗，請再試一次");
 
 	const base = file.name.replace(/\.[^.]+$/, "") || "avatar";
 	return new File([blob], `${base}-avatar.png`, {

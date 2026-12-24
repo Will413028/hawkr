@@ -1,7 +1,8 @@
 import { createClient } from "@connectrpc/connect";
-import { uploadSecureFile } from "@hawkr/api/connect/upload";
+import { UploadError, uploadSecureFile } from "@hawkr/api/connect/upload";
 import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import { authedTransport } from "@/lib/connect/transport";
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 
 export interface SecureUploadResult {
 	stagedToken: string;
@@ -17,16 +18,24 @@ export async function uploadSecureDocument(
 	onProgress?: (ratio: number) => void,
 ): Promise<SecureUploadResult> {
 	if (!file.type.startsWith("image/") && file.type !== "application/pdf") {
-		throw new Error("僅支援圖片或 PDF 檔案");
+		throw new UserFacingError("僅支援圖片或 PDF 檔案");
 	}
 	if (file.size > DEFAULT_MAX_BYTES) {
-		throw new Error(
+		throw new UserFacingError(
 			`檔案太大（${formatBytes(file.size)}），請壓縮到 10 MB 以下再試`,
 		);
 	}
 	const client = createClient(MediaAppService, authedTransport());
 	const { stagedToken } = await uploadSecureFile(client, file, {
 		onProgress,
+	}).catch((err: unknown) => {
+		if (
+			err instanceof UploadError &&
+			!(err.kind === "chunk_failed" && err.status === undefined)
+		) {
+			throw new UserFacingError(err.message, { cause: err });
+		}
+		throw err;
 	});
 	return { stagedToken, referenceId: stagedToken };
 }

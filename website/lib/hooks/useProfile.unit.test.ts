@@ -5,6 +5,14 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/i18n/ui-text", async (importOriginal) => {
+	const defaults = () => "default-error";
+	return {
+		...(await importOriginal<typeof import("@/lib/i18n/ui-text")>()),
+		useDefaultErrorText: () => defaults,
+	};
+});
+
 const repo = vi.hoisted(() => ({
 	fetchProfile: vi.fn(async () => ({ nickname: "n" })),
 	updateProfile: vi.fn(async () => {}),

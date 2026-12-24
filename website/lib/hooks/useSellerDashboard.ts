@@ -1,6 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { optionalErrorText } from "@/lib/connect/error-text";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
 import {
 	fetchSellerDashboard,
@@ -21,6 +23,7 @@ export function useSellerDashboard(options?: {
 	enabled?: boolean;
 }): UseSellerDashboardResult {
 	const identity = useQueryIdentity();
+	const defaults = useDefaultErrorText();
 	const enabled =
 		identity.activeRole === "seller" && (options?.enabled ?? true);
 	const query = useQuery({
@@ -34,7 +37,7 @@ export function useSellerDashboard(options?: {
 		data: query.data ?? null,
 		loading: query.isLoading,
 		loadFailed: query.isError && query.data === undefined,
-		error: query.error instanceof Error ? query.error.message : null,
+		error: optionalErrorText(query.error, defaults),
 		refresh: async () => {
 			await query.refetch();
 		},

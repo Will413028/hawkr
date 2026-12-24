@@ -1003,9 +1003,9 @@
       "id": "b4-5g2-website-empty-message-default",
       "stack": "website",
       "file": "website/lib/connect/error-text.ts",
-      "old": "return err instanceof Error && err.message",
-      "new": "return err instanceof Error",
-      "test": "lib/connect/__tests__/error-text.unit.test.ts 非 Connect 錯誤沿用原本的訊息",
+      "old": "if (err instanceof UserFacingError && err.message) return err.message;",
+      "new": "if (err instanceof UserFacingError) return err.message;",
+      "test": "lib/connect/__tests__/error-text.unit.test.ts keeps a sentence the website threw for the user",
       "why": "沒有訊息的錯誤要顯示預設文字，不顯示空白。"
     },
     {

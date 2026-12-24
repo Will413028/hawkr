@@ -1,3 +1,4 @@
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 // @vitest-environment jsdom
 
 import {
@@ -128,7 +129,7 @@ describe("參考圖欄位", () => {
 
 	it("上傳失敗顯示錯誤，已附的圖不動", async () => {
 		const upload = vi.fn<ReferenceImageUpload>(async () => {
-			throw new Error("檔案太大");
+			throw new UserFacingError("檔案太大");
 		});
 		const { onChange, pick, inputs } = mount([image(1)], upload);
 		pick(inputs()[1]);

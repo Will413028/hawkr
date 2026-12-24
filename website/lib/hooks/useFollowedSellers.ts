@@ -9,7 +9,9 @@ import {
 import * as React from "react";
 import { useAuth } from "@/lib/auth/context";
 import { createMembershipBatcher } from "@/lib/connect/batch-membership";
+import { optionalErrorText } from "@/lib/connect/error-text";
 import { batchCheckFollowedStoreIds } from "@/lib/follow/repo";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
 import { useQueryIdentity } from "./useQueryIdentity";
 
@@ -28,6 +30,7 @@ export function useFollowedSellers(
 ): FollowedSellersState {
 	const { activeRole, status } = useAuth();
 	const identity = useQueryIdentity();
+	const defaults = useDefaultErrorText();
 	const idsKey = [...new Set(sellerIds.map(String).filter(Boolean))].join(",");
 	const ids = React.useMemo(() => (idsKey ? idsKey.split(",") : []), [idsKey]);
 	const shouldFetch = enabled && activeRole === "buyer";
@@ -44,14 +47,14 @@ export function useFollowedSellers(
 			return {
 				ids: followed,
 				loading: shouldFetch && results.some((result) => result.isLoading),
-				error: failed?.error instanceof Error ? failed.error.message : null,
+				error: optionalErrorText(failed?.error, defaults),
 				ready:
 					!enabled ||
 					(status !== "unknown" &&
 						(!shouldFetch || results.every((result) => result.isSuccess))),
 			};
 		},
-		[enabled, status, ids, shouldFetch],
+		[enabled, status, ids, shouldFetch, defaults],
 	);
 	return useQueries({
 		queries: ids.map((id) => ({

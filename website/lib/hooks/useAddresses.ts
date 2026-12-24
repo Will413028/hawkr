@@ -15,6 +15,9 @@ import {
 } from "@/lib/addresses/repo";
 import { accountQueryFn, accountQueryPending } from "@/lib/auth/account-query";
 import { useAccountStatus } from "@/lib/auth/use-account-status";
+import { optionalErrorText } from "@/lib/connect/error-text";
+import { UserFacingError } from "@/lib/errors/user-facing-error";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { queryKeys } from "@/lib/query/keys";
 import { useQueryIdentity } from "./useQueryIdentity";
 
@@ -55,6 +58,7 @@ function applyDefault(addresses: Address[], id: string | number): Address[] {
 export function useAddresses(): UseAddressesResult {
 	const status = useAccountStatus();
 	const identity = useQueryIdentity();
+	const defaults = useDefaultErrorText();
 	const queryClient = useQueryClient();
 	const queryKey = queryKeys.buyer.addresses(identity);
 	const addressesQuery = useQuery({
@@ -154,7 +158,7 @@ export function useAddresses(): UseAddressesResult {
 			const target = cached?.addresses.find(
 				(address) => String(address.id) === String(id),
 			);
-			if (!target) throw new Error("地址版本資訊不存在，請重新載入");
+			if (!target) throw new UserFacingError("地址版本資訊不存在，請重新載入");
 			await setDefaultAddress(id, target.etag);
 		},
 		onMutate: async (id) => {
@@ -182,12 +186,10 @@ export function useAddresses(): UseAddressesResult {
 		updateMutation.error ??
 		removeMutation.error ??
 		setDefaultMutation.error;
-	const error =
-		addressesQuery.error instanceof Error
-			? addressesQuery.error.message
-			: mutationError instanceof Error
-				? mutationError.message
-				: null;
+	const error = optionalErrorText(
+		addressesQuery.error ?? mutationError,
+		defaults,
+	);
 
 	return {
 		addresses,

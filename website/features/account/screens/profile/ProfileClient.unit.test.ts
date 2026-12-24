@@ -21,7 +21,10 @@ vi.mock("@/lib/hooks/useAccount", () => ({
 		updateAvatar: mocks.updateAvatar,
 	}),
 }));
-vi.mock("@/lib/i18n/ui-text", () => ({ useUiText: () => ({}) }));
+vi.mock("@/lib/i18n/ui-text", () => ({
+	useUiText: () => ({}),
+	useDefaultErrorText: () => () => "default-error",
+}));
 vi.mock("./genderOptions", () => ({
 	genderOptions: () => [{ label: "x", value: "0" }],
 	genderFromValue: () => undefined,

@@ -11,6 +11,7 @@ import { readAdminIdentity } from "@/lib/auth/admin-identity.server";
 import { sessionCookieHeader } from "@/lib/auth/session-cookie.server";
 import { servesWorkspace } from "@/lib/config/workspace-host";
 import { authedTransport, publicTransport } from "@/lib/connect/transport";
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 import { defaultLocale } from "@/lib/intl/locales";
 import { sellerTag } from "@/lib/seo/tags";
 
@@ -60,7 +61,7 @@ export async function revalidateOwnSellerProfile(
 			? await ownStoreIds()
 			: await delegatedStoreIds(delegationSessionId);
 	if (!candidates) {
-		throw new Error("登入狀態已失效，無法更新公開商店頁");
+		throw new UserFacingError("登入狀態已失效，無法更新公開商店頁");
 	}
 
 	const ids = new Set(candidates.filter(validSellerCacheId));

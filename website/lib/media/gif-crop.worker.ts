@@ -5,6 +5,7 @@ import {
 	type ParsedGif,
 	parseGIF,
 } from "gifuct-js";
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 import {
 	calculateContainedOutputSize,
 	calculateCropContainRect,
@@ -44,7 +45,7 @@ interface PreviousFrameState {
 	restorePatch: ImageData | null;
 }
 
-class WorkerCropError extends Error {
+class WorkerCropError extends UserFacingError {
 	constructor(
 		readonly code: GifCropErrorCode,
 		message: string,
@@ -249,7 +250,9 @@ function processGif(request: GifCropWorkerRequest): ArrayBuffer {
 	} catch (error) {
 		throw new WorkerCropError(
 			"invalid-crop",
-			error instanceof Error ? error.message : "GIF 編輯設定無效，請重新調整。",
+			error instanceof UserFacingError
+				? error.message
+				: "GIF 編輯設定無效，請重新調整。",
 		);
 	}
 	const selectedDecodedPixels =

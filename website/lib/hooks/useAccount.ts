@@ -18,6 +18,7 @@ import { accountQueryFn, accountQueryPending } from "@/lib/auth/account-query";
 import { useAuth } from "@/lib/auth/context";
 import type { AuthStatus } from "@/lib/auth/session-state";
 import { useAccountStatus } from "@/lib/auth/use-account-status";
+import { optionalErrorText } from "@/lib/connect/error-text";
 import {
 	type CouponItem,
 	claimCoupon,
@@ -42,7 +43,6 @@ import {
 	fetchHistory,
 	type HistoryItem,
 } from "@/lib/visits/repo";
-import { errorMessage } from "./queryError";
 import { favoriteIdKey } from "./useFavoriteIds";
 import { useQueryIdentity } from "./useQueryIdentity";
 
@@ -136,6 +136,7 @@ export function useCoupons() {
 
 export function useFavorites(options: { enabled?: boolean } = {}) {
 	const { identity, status, scope } = useBuyerQueryScope();
+	const defaults = useDefaultErrorText();
 	const signedIn = status === "signedIn";
 	const enabled = options.enabled ?? true;
 	const queryClient = useQueryClient();
@@ -184,13 +185,14 @@ export function useFavorites(options: { enabled?: boolean } = {}) {
 		items,
 		hasMore: signedIn && Boolean(query.hasNextPage),
 		...cursorListControls(status, query),
-		error: errorMessage(query.error ?? removeMutation.error, "更新收藏失敗"),
+		error: optionalErrorText(query.error ?? removeMutation.error, defaults),
 		remove,
 	};
 }
 
 export function useFollowing(options: { enabled?: boolean } = {}) {
 	const { identity, status, scope } = useBuyerQueryScope();
+	const defaults = useDefaultErrorText();
 	const signedIn = status === "signedIn";
 	const enabled = options.enabled ?? true;
 	const queryClient = useQueryClient();
@@ -240,13 +242,14 @@ export function useFollowing(options: { enabled?: boolean } = {}) {
 		items,
 		hasMore: signedIn && Boolean(query.hasNextPage),
 		...cursorListControls(status, query),
-		error: errorMessage(query.error ?? unfollowMutation.error, "更新追蹤失敗"),
+		error: optionalErrorText(query.error ?? unfollowMutation.error, defaults),
 		unfollow,
 	};
 }
 
 export function useHistory() {
 	const { identity, status, scope } = useBuyerQueryScope();
+	const defaults = useDefaultErrorText();
 	const signedIn = status === "signedIn";
 	const queryClient = useQueryClient();
 	const queryKey = queryKeys.buyer.history(identity, scope);
@@ -294,13 +297,14 @@ export function useHistory() {
 		items,
 		hasMore: signedIn && Boolean(query.hasNextPage),
 		...cursorListControls(status, query),
-		error: errorMessage(query.error, "載入瀏覽紀錄失敗"),
+		error: optionalErrorText(query.error, defaults),
 		clear,
 	};
 }
 
 export function useMemberCards() {
 	const { identity, status, scope } = useBuyerQueryScope();
+	const defaults = useDefaultErrorText();
 	const signedIn = status === "signedIn";
 	const queryKey = queryKeys.buyer.memberCards(identity, scope);
 	const query = useInfiniteQuery({
@@ -321,12 +325,13 @@ export function useMemberCards() {
 		cards,
 		hasMore: signedIn && Boolean(query.hasNextPage),
 		...cursorListControls(status, query),
-		error: errorMessage(query.error, "載入會員卡失敗"),
+		error: optionalErrorText(query.error, defaults),
 	};
 }
 
 export function useProfile(options: { enabled?: boolean } = {}) {
 	const { identity, status } = useBuyerQueryScope();
+	const defaults = useDefaultErrorText();
 	const signedIn = status === "signedIn";
 	const enabled = options.enabled ?? true;
 	const queryClient = useQueryClient();
@@ -354,7 +359,7 @@ export function useProfile(options: { enabled?: boolean } = {}) {
 		profile: signedIn ? (query.data ?? null) : null,
 		loading: accountQueryPending(status, query.isLoading),
 		saving: saveMutation.isPending,
-		error: errorMessage(query.error ?? saveMutation.error, "載入個人資料失敗"),
+		error: optionalErrorText(query.error ?? saveMutation.error, defaults),
 		refresh: async () => {
 			await query.refetch();
 		},

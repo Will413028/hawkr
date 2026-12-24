@@ -15,6 +15,7 @@ import Button from "@/components/ui/Button";
 import { SellerProfileBranding } from "@/features/seller/components/SellerProfileBranding";
 import CloseStoreSection from "@/features/seller-center/profile/CloseStoreSection";
 import SellerShareCardPreview from "@/features/seller-center/profile/SellerShareCardPreview";
+import { actionErrorText } from "@/lib/connect/error-text";
 import { toast } from "@/lib/feedback/toast";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import {
@@ -214,9 +215,7 @@ export default function SellerProfileClient() {
 						? (failure.message ?? Object.values(failure.fields)[0])
 						: failure?.kind === "message"
 							? failure.message
-							: e2 instanceof Error
-								? e2.message
-								: errorText(e2, defaults);
+							: actionErrorText(e2, defaults);
 				toast.error("商店資訊儲存失敗", { description: message });
 			}
 		} finally {
@@ -237,7 +236,9 @@ export default function SellerProfileClient() {
 			<div className="seller-profile">
 				<div className="seller-card seller-profile__loading">
 					<p className="seller-profile__error" role="alert">
-						{selfError?.message || "無法載入商店資料"}
+						{selfError
+							? actionErrorText(selfError, defaults)
+							: "無法載入商店資料"}
 					</p>
 				</div>
 			</div>

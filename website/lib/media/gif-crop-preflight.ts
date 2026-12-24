@@ -1,3 +1,4 @@
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 import {
 	GIF_CROP_MAX_BYTES,
 	GIF_CROP_MAX_DIMENSION,
@@ -7,7 +8,7 @@ import {
 	GIF_CROP_MAX_SUB_BLOCKS,
 } from "@/lib/media/gif-crop-protocol";
 
-export class GifPreflightError extends Error {
+export class GifPreflightError extends UserFacingError {
 	constructor(
 		readonly code: "invalid-file" | "resource-limit",
 		message: string,

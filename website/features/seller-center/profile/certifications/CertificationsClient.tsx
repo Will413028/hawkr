@@ -30,6 +30,8 @@ import { ImageUploader } from "@/components/ui/ImageUploader";
 import { Input } from "@/components/ui/Input";
 import { AgreementCheckbox } from "@/features/seller/components/AgreementCheckbox";
 import { useAuth } from "@/lib/auth/context";
+import { actionErrorText } from "@/lib/connect/error-text";
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 import { useContactEmail } from "@/lib/hooks/useContactEmail";
 import { useResettableError } from "@/lib/hooks/useResettableError";
 import {
@@ -300,9 +302,9 @@ export default function CertificationsClient() {
 		if (authStatus === "unknown") return;
 		if (sellerLoading || kycLoading) return;
 		if (hydrated) return;
-		const defaults = storeDefaults(seller);
-		setStoreAddress(defaults.address);
-		setStoreContact(defaults.contact);
+		const prefill = storeDefaults(seller);
+		setStoreAddress(prefill.address);
+		setStoreContact(prefill.contact);
 		storeSaverRef.current.adopt(seller?.store);
 		if (application) {
 			adoptApplication(application);
@@ -311,14 +313,10 @@ export default function CertificationsClient() {
 			setDocs(kycDocsOf(application));
 			resumeRef.current = resumeSectionOf(application.missingFields);
 		} else {
-			setForm(withStoreDefaults(EMPTY_KYC_FORM, defaults.form));
+			setForm(withStoreDefaults(EMPTY_KYC_FORM, prefill.form));
 		}
 		if (kycLoadError) {
-			setError(
-				kycLoadError instanceof Error
-					? kycLoadError.message
-					: "載入認證資料失敗",
-			);
+			setError(actionErrorText(kycLoadError, defaults));
 		}
 		setHydrated(true);
 	}, [
@@ -330,6 +328,7 @@ export default function CertificationsClient() {
 		application,
 		kycLoadError,
 		adoptApplication,
+		defaults,
 	]);
 
 	const certified = isStoreCertified(seller);
@@ -616,9 +615,9 @@ export default function CertificationsClient() {
 			setDocs(adopted.docs);
 			resumeRef.current = resumeSectionOf(latest.missingFields);
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "載入最新版本失敗");
+			setError(actionErrorText(e, defaults));
 		}
-	}, [setMyKyc]);
+	}, [setMyKyc, defaults]);
 
 	const startDraft = React.useCallback(
 		async (sellerType: SellerType) => {
@@ -634,7 +633,7 @@ export default function CertificationsClient() {
 				baselineRef.current = EMPTY_KYC_FORM;
 				baselineDocsRef.current = EMPTY_KYC_DOCS;
 				const request = draftRequest(nextForm, EMPTY_KYC_DOCS);
-				if (!request) throw new Error("無法建立認證草稿");
+				if (!request) throw new UserFacingError("無法建立認證草稿");
 				const saved = await saveKycDraft(request);
 				adoptApplication(saved);
 				baselineRef.current = baselineAfterSave(
@@ -756,7 +755,7 @@ export default function CertificationsClient() {
 				],
 			}));
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "上傳失敗");
+			setError(actionErrorText(e, defaults));
 		} finally {
 			setBusy(null);
 		}

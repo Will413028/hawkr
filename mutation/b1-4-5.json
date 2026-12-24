@@ -517,8 +517,8 @@
       "id": "r5w-reject-text-dropped",
       "stack": "website",
       "file": "website/lib/media/upload.ts",
-      "old": "throw new Error(rejectText(outcome.reason));",
-      "new": "throw new Error(String(outcome.reason));",
+      "old": "throw new UserFacingError(rejectText(outcome.reason));",
+      "new": "throw new UserFacingError(String(outcome.reason));",
       "test": "lib/media/__tests__/upload.unit.test.ts throws the RejectReason catalog text when the upload is rejected",
       "why": "拒絕時的錯誤句不再來自 ui-text 的 RejectReason 文字"
     },
@@ -535,8 +535,8 @@
       "id": "confirm-fields-drops-field-attribution",
       "stack": "go",
       "file": "backend/internal/modules/media/confirm_fields.go",
-      "old": "violations = append(violations, apperr.FieldViolation{Field: it.Field, Message: message})\n\t\t\t\tcauses = append(causes, fmt.Errorf(\"確認 %s：%w\", it.Field, err))\n\t\t\t\tcontinue",
-      "new": "_ = message\n\t\t\t\t_ = fmt.Sprint()\n\t\t\t\treturn nil, err",
+      "old": "violations = append(violations, violation)\n\t\t\t\tcauses = append(causes, fmt.Errorf(\"確認 %s：%w\", it.Field, err))\n\t\t\t\tcontinue",
+      "new": "_ = violation\n\t\t\t\t_ = fmt.Sprint()\n\t\t\t\treturn nil, err",
       "test": "internal/modules/media ^TestConfirmFieldsReportsEveryRejectedTokenOnItsOwnField$",
       "why": "拿掉不合格 token 的欄位歸屬，改成原樣回傳 Confirm 的錯誤"
     },

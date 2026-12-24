@@ -19,8 +19,10 @@ import { fetchSession, SESSION_UNAVAILABLE } from "@/lib/api/auth";
 import { useAuth } from "@/lib/auth/context";
 import { sellerWorkspaceRedirect } from "@/lib/auth/post-login-redirect";
 import { loginPath } from "@/lib/auth/redirect";
+import { actionErrorText } from "@/lib/connect/error-text";
 import { useHasMeasures } from "@/lib/hooks/useSellerMeasures";
 import { useVersionConflict } from "@/lib/hooks/useVersionConflict";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { commitDocumentNavigation } from "@/lib/navigation/document-location";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import {
@@ -72,6 +74,7 @@ function OnboardingMark() {
 }
 
 export default function SellerOnboardingClient() {
+	const defaults = useDefaultErrorText();
 	const storefrontText = useTranslations("content.storefront");
 	const router = useObservedRouter("seller_onboarding");
 	const searchParams = useSearchParams();
@@ -247,7 +250,7 @@ export default function SellerOnboardingClient() {
 				setTermsAccepted(false);
 				setError(AGREEMENT_OUTDATED_NOTICE);
 			} else {
-				setError(e instanceof Error ? e.message : "申請送出失敗，請再試一次");
+				setError(actionErrorText(e, defaults));
 			}
 		} finally {
 			setSubmitting(false);

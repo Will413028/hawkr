@@ -1,3 +1,4 @@
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 import type { OnboardingSession } from "./payment-account";
 
 export const PAYMENT_PARAM = "payment";
@@ -53,7 +54,7 @@ export async function embeddedClientSecret(
 ): Promise<string> {
 	const session = await createSession();
 	if (session.kind !== "embedded") {
-		throw new Error("開通 session 不是內嵌");
+		throw new UserFacingError("開通 session 不是內嵌");
 	}
 	return session.clientSecret;
 }

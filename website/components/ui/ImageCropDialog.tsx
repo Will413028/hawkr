@@ -16,6 +16,7 @@ import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import GifEditControls, { useGifEditor } from "@/components/ui/GifEditControls";
 import { Input } from "@/components/ui/Input";
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 import {
 	type AlphaAnalysis,
 	AVATAR_BACKGROUND_PRESETS,
@@ -1051,7 +1052,7 @@ export function ImageCropDialog({
 			let requirePreview = previewOnly;
 			if (isPostEditor && isGifUploadFile(current)) {
 				if (!area) {
-					throw new Error(t("cropNotReady"));
+					throw new UserFacingError(t("cropNotReady"));
 				}
 				gifSignature = JSON.stringify({ area, options: gifEditor.options });
 				if (
@@ -1144,7 +1145,7 @@ export function ImageCropDialog({
 			if (wasAborted) return;
 			if (isPostEditor) {
 				setProcessingError(
-					isAnimatedGif && error instanceof Error
+					isAnimatedGif && error instanceof UserFacingError
 						? error.message
 						: t("postProcessFailed"),
 				);

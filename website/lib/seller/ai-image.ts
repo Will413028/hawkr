@@ -11,6 +11,7 @@ import {
 	ImageAiAppService,
 	AiStyleCategory as ProtoAiStyleCategory,
 } from "@hawkr/api/gen/hawkr/imageai/v1alpha1/imageai_pb";
+import { UserFacingError } from "@/lib/errors/user-facing-error";
 import { messagesFor } from "@/lib/intl/config";
 import type { AppLocale } from "@/lib/intl/locales";
 import { imageAiAppClient } from "../connect/imageai";
@@ -38,7 +39,7 @@ export interface AiEnhanceResult {
 	weeklyUsage?: number;
 }
 
-export class AiEnhanceError extends Error {
+export class AiEnhanceError extends UserFacingError {
 	readonly reason: ErrorReason | null;
 	readonly retryable: boolean;
 	constructor(

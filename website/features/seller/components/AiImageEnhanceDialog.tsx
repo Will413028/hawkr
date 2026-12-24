@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import AiSparkleIcon from "@/components/shared/AiSparkleIcon";
 import AppIcon from "@/components/shared/AppIcon";
 import Button from "@/components/ui/Button";
+import { actionErrorText } from "@/lib/connect/error-text";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { defaultLocale, isAppLocale } from "@/lib/intl/locales";
 import { buildImageUrl } from "@/lib/media/cdn";
@@ -149,9 +150,7 @@ export default function AiImageEnhanceDialog({
 			}
 		} catch (e) {
 			if ((e as Error)?.name === "AbortError") return;
-			setError(
-				e instanceof AiEnhanceError ? e.message : errorText(e, defaultErrors),
-			);
+			setError(actionErrorText(e, defaultErrors));
 			if (e instanceof AiQuotaExceededError) {
 				setQuota((prev) =>
 					prev?.limit != null ? { limit: prev.limit, usage: prev.limit } : prev,
