@@ -153,10 +153,12 @@ export function usePayoutView(storeId: string) {
 		queryFn: accountQueryFn(status, () => createPayoutView(storeId)),
 		enabled,
 		gcTime: 0,
-		staleTime: Number.POSITIVE_INFINITY,
+		staleTime: (current) =>
+			current.state.data?.kind === "unavailable" ? 0 : Number.POSITIVE_INFINITY,
 		retry: false,
-		refetchOnWindowFocus: false,
-		refetchOnReconnect: false,
+		refetchOnWindowFocus: (current) =>
+			current.state.data?.kind === "unavailable",
+		refetchOnReconnect: (current) => current.state.data?.kind === "unavailable",
 	});
 	return {
 		view: query.data ?? null,

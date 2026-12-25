@@ -138,6 +138,7 @@ func TestAnEstimatedRefundIsCorrectedByOneAdjustmentRow(t *testing.T) {
 	f.fake.SetRefundRate(rateGrossAlt)
 	must(t, f.module.RetryRefund(ctx, f.admin(), r.ID, false, "重退"))
 	f.wantLedger(t, "L-3", "CAPTURE:ORIGINAL:936", "REFUND:ORIGINAL:-335")
+	f.ledgerAgrees(t)
 	f.fake.NextRefundState(ChargeRefundSucceeded)
 	must(t, f.runRefund(r.ID, false))
 
@@ -295,6 +296,21 @@ func TestAnUnknownRefundResultLocksThePaymentRowFirst(t *testing.T) {
 	f.ledgerAgrees(t)
 }
 
+func TestTheDailyCheckKeepsTheAmountRecordedBeforeARefundBecameUnknown(t *testing.T) {
+	t.Parallel()
+	f := setupRecovery(t)
+	f.paidPayment(t, "L-20", 100)
+	r := f.acceptedRefund(t, "L-20", "a", 40)
+	must(t, f.fake.SetRefundAmount(f.refundText(t, "external_refund_id", r), 1))
+	f.syncRefund(t, context.Background(), r)
+
+	if got := f.refundText(t, "status", r); got != "ANOMALY" {
+		t.Fatalf("狀態=%s", got)
+	}
+	f.wantLedger(t, "L-20", "CAPTURE:ORIGINAL:97", "REFUND:ORIGINAL:-40")
+	f.ledgerAgrees(t)
+}
+
 func TestEarningsEntriesCannotBeChangedOrDeleted(t *testing.T) {
 	t.Parallel()
 	f := setupCharge(t)
@@ -322,6 +338,52 @@ SELECT $1, payment_order_id, store_id, source_kind, source_id, 2, 'ADJUSTMENT', 
 	if n != 1 {
 		t.Fatalf("核對回報 %d 張，預期 1", n)
 	}
+}
+
+func (f *chargeFixture) addSourceEntry(t *testing.T, orderNo, kind string, seq int, net int64) {
+	t.Helper()
+	source := map[string]string{
+		"REFUND":  "(SELECT r.id FROM payment.refunds r WHERE r.payment_order_id = o.id)",
+		"DISPUTE": "(SELECT d.id FROM payment.disputes d WHERE d.payment_id = o.payment_id)",
+	}[kind]
+	f.exec(t, `INSERT INTO payment.earnings_entries (id, payment_order_id, store_id, source_kind, source_id, seq, entry_kind, currency, gross, fee, net, occurred_at, created_at)
+SELECT $1, o.id, o.store_id, $3::text, `+source+`, $4::int, CASE WHEN $4::int = 1 THEN 'ORIGINAL' ELSE 'ADJUSTMENT' END, 'TWD', $5::bigint, 0, $5::bigint, now(), now() FROM payment.payment_orders o WHERE o.order_no = $2`, uuid.NewV7(), orderNo, kind, seq, net)
+}
+
+func TestTheDailyCheckRejectsAWithholdingRecordedForARefundThatWasNeverSent(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.paidPayment(t, "L-17", 100)
+	f.createRefund(t, "L-17", "a", 40, false)
+	f.wantLedger(t, "L-17", "CAPTURE:ORIGINAL:100")
+	f.checkEarnings(t, 0)
+
+	f.addSourceEntry(t, "L-17", "REFUND", 1, -40)
+	f.checkEarnings(t, 1)
+}
+
+func TestTheDailyCheckRejectsAnAmountThatNoSentAttemptOfAnUnsettledRefundHad(t *testing.T) {
+	t.Parallel()
+	f := setupRecovery(t)
+	f.paidPayment(t, "L-18", 100)
+	r := f.acceptedRefund(t, "L-18", "a", 40)
+	f.finishRefund(t, r, ChargeRefundFailed, "declined")
+	must(t, f.module.RetryRefund(context.Background(), f.admin(), r, false, "重退"))
+	f.checkEarnings(t, 0)
+
+	f.addSourceEntry(t, "L-18", "REFUND", 2, -1)
+	f.checkEarnings(t, 1)
+}
+
+func TestTheDailyCheckRejectsAnAmountThatAnOpenDisputeDoesNotWithhold(t *testing.T) {
+	t.Parallel()
+	f := setupRecovery(t)
+	f.paidPayment(t, "L-19", 100)
+	f.disputeOf(t, "L-19", ChargeDisputeNeedsResponse, 30, 30)
+	f.checkEarnings(t, 0)
+
+	f.addSourceEntry(t, "L-19", "DISPUTE", 1, -1)
+	f.checkEarnings(t, 1)
 }
 
 func TestAReleasedOrderWaitingForItsAccountIsPendingUntilPaidOffPlatform(t *testing.T) {

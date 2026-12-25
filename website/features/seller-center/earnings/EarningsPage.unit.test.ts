@@ -22,7 +22,11 @@ import {
 	SellerCapability,
 	StoreStatus,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+	focusManager,
+	QueryClient,
+	QueryClientProvider,
+} from "@tanstack/react-query";
 import {
 	act,
 	cleanup,
@@ -52,6 +56,8 @@ const state = vi.hoisted(() => ({
 	search: "",
 	self: null as unknown,
 	rerender: () => {},
+	fetchClientSecret: null as null | (() => Promise<string>),
+	failEmbedded: null as null | (() => void),
 }));
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 
@@ -89,7 +95,12 @@ vi.mock("@/components/shared/Link", () => ({
 }));
 vi.mock("next/dynamic", () => ({
 	default: () =>
-		function EmbeddedStub() {
+		function EmbeddedStub(props: {
+			fetchClientSecret: () => Promise<string>;
+			onLoadError: () => void;
+		}) {
+			state.fetchClientSecret = props.fetchClientSecret;
+			state.failEmbedded = props.onLoadError;
 			return React.createElement("div", { "data-testid": "embedded" });
 		},
 }));
@@ -110,6 +121,8 @@ function payoutStore(
 	return create(PayoutStoreSchema, {
 		storeId,
 		storeName,
+		storeCode: `code-${storeId}`,
+		createTime: timestampFromDate(new Date("2025-10-31T16:30:00Z")),
 		status,
 		paymentAccount: create(PaymentAccountSchema, {
 			status: PaymentAccountStatus.ENABLED,
@@ -130,7 +143,6 @@ function entry(init: MessageInitShape<typeof EarningsEntrySchema>) {
 	return create(EarningsEntrySchema, {
 		kind: EarningsEntryKind.ORIGINAL,
 		recordTime: timestampFromDate(new Date("2026-12-24T16:30:00Z")),
-		occurTime: timestampFromDate(new Date("2026-11-30T16:30:00Z")),
 		...init,
 	});
 }
@@ -216,6 +228,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	focusManager.setFocused(undefined);
 	cleanup();
 });
 
@@ -655,5 +668,174 @@ describe("撥款元件", () => {
 		});
 		expect(await screen.findByTestId("embedded")).toBeTruthy();
 		expect(screen.getByText("撥款到銀行")).toBeTruthy();
+	});
+});
+
+describe("撥款檢視 session", () => {
+	function session(clientSecret: string) {
+		return {
+			provider: {
+				case: "stripe",
+				value: { clientSecret, publishableKey: "pk_test_dummy" },
+			},
+		};
+	}
+
+	async function refocus() {
+		await act(async () => {
+			focusManager.setFocused(false);
+			focusManager.setFocused(true);
+		});
+	}
+
+	it("無法使用的答案不永久快取：回到分頁時重問", async () => {
+		show();
+		await openTransfers();
+		await waitFor(() =>
+			expect(rpc.createPayoutViewSession).toHaveBeenCalledTimes(1),
+		);
+		expect(screen.queryByTestId("embedded")).toBeNull();
+
+		rpc.createPayoutViewSession.mockResolvedValue(session("first"));
+		await refocus();
+		expect(await screen.findByTestId("embedded")).toBeTruthy();
+	});
+
+	it("內嵌中的 session 回到分頁時不重建；第一次 client secret 用這個 session，之後每次是新的", async () => {
+		rpc.createPayoutViewSession.mockResolvedValue(session("first"));
+		show();
+		await openTransfers();
+		await screen.findByTestId("embedded");
+		await refocus();
+		expect(rpc.createPayoutViewSession).toHaveBeenCalledTimes(1);
+
+		await expect(state.fetchClientSecret?.()).resolves.toBe("first");
+		expect(rpc.createPayoutViewSession).toHaveBeenCalledTimes(1);
+		rpc.createPayoutViewSession.mockResolvedValue(session("second"));
+		await expect(state.fetchClientSecret?.()).resolves.toBe("second");
+		expect(rpc.createPayoutViewSession).toHaveBeenCalledTimes(2);
+	});
+
+	it("元件載入失敗後重試：用新的 session，不重用已經給出去的 client secret", async () => {
+		rpc.createPayoutViewSession.mockResolvedValue(session("first"));
+		show();
+		await openTransfers();
+		await screen.findByTestId("embedded");
+		await expect(state.fetchClientSecret?.()).resolves.toBe("first");
+
+		await act(async () => state.failEmbedded?.());
+		rpc.createPayoutViewSession.mockResolvedValue(session("second"));
+		await act(async () => {
+			fireEvent.click(await screen.findByRole("button", { name: "重試" }));
+		});
+		await screen.findByTestId("embedded");
+		await expect(state.fetchClientSecret?.()).resolves.toBe("second");
+	});
+});
+
+describe("月份選單", () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-02-10T00:00:00Z"));
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	async function monthSelect() {
+		return (await screen.findByRole("combobox", {
+			name: "月份",
+		})) as HTMLSelectElement;
+	}
+
+	const options = (select: HTMLSelectElement) =>
+		[...select.options].map((option) => [option.value, option.textContent]);
+
+	it("從開店的台北時區月份到本月，新到舊", async () => {
+		show();
+		const select = await monthSelect();
+		expect(options(select)).toEqual([
+			["2026-02", "2026年2月"],
+			["2026-01", "2026年1月"],
+			["2025-12", "2025年12月"],
+			["2025-11", "2025年11月"],
+		]);
+		expect(select.value).toBe("2026-02");
+	});
+
+	it("切到開店較晚的店：早於開店的已選月份改成開店月", async () => {
+		const late = payoutStore("2", "乙店");
+		late.createTime = timestampFromDate(new Date("2026-01-15T00:00:00Z"));
+		rpc.getMyPayoutStores.mockResolvedValue({
+			stores: [payoutStore("1", "甲店"), late],
+		});
+		show();
+		fireEvent.change(await monthSelect(), { target: { value: "2025-11" } });
+		fireEvent.change(screen.getByRole("combobox", { name: "店家" }), {
+			target: { value: "2" },
+		});
+		await waitFor(() =>
+			expect(rpc.getMyEarningsSummary).toHaveBeenCalledWith({
+				storeId: "2",
+				year: 2026,
+				month: 1,
+			}),
+		);
+		const select = await monthSelect();
+		expect(select.value).toBe("2026-01");
+		expect(select.options).toHaveLength(2);
+		expect(rpc.getMyEarningsSummary).not.toHaveBeenCalledWith({
+			storeId: "2",
+			year: 2025,
+			month: 11,
+		});
+	});
+});
+
+describe("店名已清除的關閉店家", () => {
+	it("切換選單改用店家代碼", async () => {
+		rpc.getMyPayoutStores.mockResolvedValue({
+			stores: [
+				payoutStore("1", "甲店"),
+				payoutStore("2", "", StoreStatus.CLOSED),
+			],
+		});
+		show();
+		const select = await screen.findByRole("combobox", { name: "店家" });
+		expect(
+			within(select).getByRole("option", { name: "商店 code-2（已關閉）" }),
+		).toBeTruthy();
+	});
+});
+
+describe("站外撥付的日期", () => {
+	it("清單日期用登記時間，另列匯款日；轉入收款帳戶沒有匯款日", async () => {
+		rpc.listMyPayoutTransfers.mockResolvedValue({
+			nextPageToken: "",
+			transfers: [
+				create(PayoutTransferSchema, {
+					id: "x",
+					kind: PayoutTransferKind.EXTERNAL,
+					orderNo: "B1",
+					amount: money(10),
+					transferTime: timestampFromDate(new Date("2026-12-24T16:30:00Z")),
+					sentDate: { year: 2026, month: 11, day: 3 },
+				}),
+				create(PayoutTransferSchema, {
+					id: "y",
+					kind: PayoutTransferKind.TRANSFER,
+					orderNo: "B2",
+					amount: money(10),
+				}),
+			],
+		});
+		show();
+		await openTransfers();
+
+		const list = await desktopList("轉入紀錄");
+		const [external, transfer] = list.getAllByRole("listitem");
+		expect(external.textContent).toContain("匯款日 2026/11/03");
+		expect(external.textContent).toContain("2026/12/25");
+		expect(transfer.textContent).not.toContain("匯款日");
 	});
 });

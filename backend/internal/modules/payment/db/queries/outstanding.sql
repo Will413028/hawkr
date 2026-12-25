@@ -37,28 +37,20 @@ FROM (
             WHEN o.released_at IS NULL THEN o.amount > r.returned
             WHEN o.settlement_net IS NULL THEN true
             ELSE d.awaiting_record
-                OR t.transferred + e.paid < GREATEST(o.settlement_net - r.withheld - d.withheld, 0)
+                OR t.transferred + e.paid < d.conservative
         END), false) AS owed,
         COALESCE(bool_or(CASE
             WHEN o.released_at IS NULL OR o.settlement_net IS NULL THEN false
-            ELSE t.transferred > 0 AND t.transferred + e.paid > GREATEST(o.settlement_net - r.accepted - d.accepted, 0)
+            ELSE t.transferred > 0 AND t.transferred + e.paid > d.confirmed
         END), false) AS receivable
     FROM payment.payment_orders o
     JOIN payment.payments p ON p.id = o.payment_id
     CROSS JOIN LATERAL (
-        SELECT COALESCE(SUM(d.amount), 0) AS returned,
-               COALESCE(SUM(d.settlement_amount), 0) AS withheld,
-               COALESCE(SUM(d.settlement_amount) FILTER (WHERE d.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0) AS accepted
-        FROM payment.refund_deductions d
-        WHERE d.payment_order_id = o.id AND d.status <> 'WAIVED'
+        SELECT COALESCE(SUM(x.amount), 0) AS returned
+        FROM payment.refund_deductions x
+        WHERE x.payment_order_id = o.id AND x.status <> 'WAIVED'
     ) r
-    CROSS JOIN LATERAL (
-        SELECT COALESCE(SUM(x.amount), 0) AS withheld,
-               COALESCE(SUM(x.amount) FILTER (WHERE x.closed), 0) AS accepted,
-               COALESCE(bool_or(x.awaiting_record), false) AS awaiting_record
-        FROM payment.dispute_deductions x
-        WHERE x.payment_order_id = o.id
-    ) d
+    JOIN payment.order_entitlements d ON d.payment_order_id = o.id
     CROSS JOIN LATERAL (
         SELECT COALESCE(SUM(CASE m.kind WHEN 'TRANSFER' THEN m.amount ELSE -m.amount END), 0) AS transferred
         FROM payment.movements m

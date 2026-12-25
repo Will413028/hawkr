@@ -197,8 +197,7 @@ public nonisolated enum Hawkr_Payment_V1alpha1_RequirementCollection: SwiftProto
 
 }
 
-/// EmbeddedOnboardingRuntime 是呼叫端能承載的內嵌開通執行環境。
-public nonisolated enum Hawkr_Payment_V1alpha1_EmbeddedOnboardingRuntime: SwiftProtobuf.Enum, Swift.CaseIterable {
+public nonisolated enum Hawkr_Payment_V1alpha1_EmbeddedRuntime: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0
 
@@ -227,7 +226,7 @@ public nonisolated enum Hawkr_Payment_V1alpha1_EmbeddedOnboardingRuntime: SwiftP
   }
 
   // The compiler won't synthesize support with the UNRECOGNIZED case.
-  public static let allCases: [Hawkr_Payment_V1alpha1_EmbeddedOnboardingRuntime] = [
+  public static let allCases: [Hawkr_Payment_V1alpha1_EmbeddedRuntime] = [
     .unspecified,
     .stripeConnectJs,
   ]
@@ -977,8 +976,8 @@ nonisolated extension Hawkr_Payment_V1alpha1_RequirementCollection: SwiftProtobu
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0REQUIREMENT_COLLECTION_UNSPECIFIED\0\u{1}REQUIREMENT_COLLECTION_PROVIDER\0\u{1}REQUIREMENT_COLLECTION_PLATFORM\0")
 }
 
-nonisolated extension Hawkr_Payment_V1alpha1_EmbeddedOnboardingRuntime: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0EMBEDDED_ONBOARDING_RUNTIME_UNSPECIFIED\0\u{1}EMBEDDED_ONBOARDING_RUNTIME_STRIPE_CONNECT_JS\0")
+nonisolated extension Hawkr_Payment_V1alpha1_EmbeddedRuntime: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0EMBEDDED_RUNTIME_UNSPECIFIED\0\u{1}EMBEDDED_RUNTIME_STRIPE_CONNECT_JS\0")
 }
 
 nonisolated extension Hawkr_Payment_V1alpha1_PaymentRefundStatus: SwiftProtobuf._ProtoNameProviding {

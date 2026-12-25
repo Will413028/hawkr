@@ -3,6 +3,7 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { PayoutTransferKind } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import type { PayoutTransfer } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { formatDate } from "@hawkr/api/proto/date";
 import { useTranslations } from "next-intl";
 import { formatTaipeiDate } from "@/lib/date/taipei";
 import { usePayoutTransfers } from "@/lib/hooks/useSellerEarnings";
@@ -37,6 +38,11 @@ export default function TransferRecords({
 	const toRecord = (transfer: PayoutTransfer): EarningsRecord => ({
 		id: transfer.id,
 		label: kindLabel(transfer.kind),
+		detail: transfer.sentDate
+			? t("sentDate", {
+					date: formatTaipeiDate(formatDate(transfer.sentDate)),
+				})
+			: undefined,
 		date: transfer.transferTime
 			? formatTaipeiDate(timestampDate(transfer.transferTime))
 			: "",

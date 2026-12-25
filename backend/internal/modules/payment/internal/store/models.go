@@ -143,6 +143,15 @@ type PaymentMovement struct {
 	UpdatedAt            time.Time
 }
 
+type PaymentOrderEntitlement struct {
+	PaymentOrderID   uuid.UUID
+	FactsKnown       bool
+	AwaitingRecord   bool
+	Conservative     int64
+	Confirmed        int64
+	RefundsUnsettled bool
+}
+
 type PaymentPayment struct {
 	ID                  uuid.UUID
 	BuyerID             int64
@@ -252,6 +261,8 @@ type PaymentRefundDeduction struct {
 	Amount           int64
 	Status           string
 	SettlementAmount *int64
+	Accepted         bool
+	EstimatedAmount  int64
 }
 
 type PaymentRefundDuplicate struct {

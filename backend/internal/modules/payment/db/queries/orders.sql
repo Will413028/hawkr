@@ -33,11 +33,8 @@ FROM payment.payment_orders
 WHERE payment_id = $1
 ORDER BY id;
 
--- name: RefundTotals :one
-SELECT COALESCE(SUM(r.amount) FILTER (WHERE r.status <> 'WAIVED'), 0)::bigint AS withheld,
-       COALESCE(SUM(r.amount) FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS accepted,
-       COALESCE(SUM(r.settlement_amount), 0)::bigint AS settle_withheld,
-       COALESCE(SUM(r.settlement_amount) FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS settle_accepted
+-- name: WithheldRefundAmount :one
+SELECT COALESCE(SUM(r.amount) FILTER (WHERE r.status <> 'WAIVED'), 0)::bigint AS withheld
 FROM payment.refund_deductions r
 WHERE r.payment_order_id = $1;
 
@@ -73,9 +70,7 @@ SELECT COUNT(*)::bigint AS total
 FROM payment.payment_orders
 WHERE store_id = $1 AND released_at IS NOT NULL AND settle_blocked_reason = 'ACCOUNT_INACTIVE';
 
--- name: OrderPaymentHasUnsettledRefund :one
-SELECT EXISTS (
-    SELECT 1
-    FROM payment.refund_deductions r
-    WHERE r.payment_id = sqlc.arg(payment_id) AND r.status <> 'WAIVED' AND r.settlement_amount IS NULL
-) AS found;
+-- name: OrderEntitlement :one
+SELECT *
+FROM payment.order_entitlements
+WHERE payment_order_id = $1;

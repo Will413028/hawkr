@@ -60,27 +60,15 @@ func (s *Service) withOutstanding(ctx context.Context, storeID int64, orderNo st
 		net := moved.Transferred - moved.Reversed + moved.External
 		out = model.OrderEarnings{NetAmount: &net, Currency: *row.SettlementCurrency}
 	}
-	missing, err := q.OrderPaymentHasUnsettledRefund(ctx, row.PaymentID)
+	facts, err := q.OrderEntitlement(ctx, row.ID)
 	if err != nil {
 		return model.OrderEarnings{}, err
 	}
-	if row.SettlementNet == nil || missing {
+	if !facts.FactsKnown {
 		out.HoldReason = model.HoldProcessing
 		return out, nil
 	}
-	refunds, err := q.RefundTotals(ctx, row.ID)
-	if err != nil {
-		return model.OrderEarnings{}, err
-	}
-	disputes, err := q.DisputeTotals(ctx, row.ID)
-	if err != nil {
-		return model.OrderEarnings{}, err
-	}
-	if disputes.AwaitingRecord {
-		out.HoldReason = model.HoldProcessing
-		return out, nil
-	}
-	diff := entitlementOf(*row.SettlementNet, refunds, disputes, moved).difference()
+	diff := entitlementOf(facts, moved).difference()
 	if diff == 0 {
 		return out, nil
 	}

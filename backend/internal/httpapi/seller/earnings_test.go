@@ -120,6 +120,7 @@ func ownershipFixture(t *testing.T) (*App, *paymentModule) {
 	store := func(id, account int64, status model.Status) model.Store {
 		s := currentStore()
 		s.StoreID, s.AccountID, s.Status = id, account, status
+		s.StoreCode, s.CreatedAt = id+100, time.Date(2026, 10, int(id), 1, 2, 3, 0, time.UTC)
 		return s
 	}
 	suspended := store(14, 7, model.Active)
@@ -167,9 +168,11 @@ func TestPayoutStoresListEveryStoreOfTheAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var ids []string
+	var ids, codes []string
+	var created []int
 	var statuses []pb.StoreStatus
 	for _, s := range got.Msg.GetStores() {
+		codes, created = append(codes, s.GetStoreCode()), append(created, s.GetCreateTime().AsTime().Day())
 		ids, statuses = append(ids, s.GetStoreId()), append(statuses, s.GetStatus())
 		if s.GetPaymentAccount() != nil || s.GetPaymentTask().GetId() != pb.OnboardingTaskId_ONBOARDING_TASK_ID_PAYMENT_ACCOUNT {
 			t.Errorf("store=%v", s)
@@ -178,6 +181,28 @@ func TestPayoutStoresListEveryStoreOfTheAccount(t *testing.T) {
 	want := []pb.StoreStatus{pb.StoreStatus_STORE_STATUS_ACTIVE, pb.StoreStatus_STORE_STATUS_CLOSING, pb.StoreStatus_STORE_STATUS_CLOSED, pb.StoreStatus_STORE_STATUS_ACTIVE}
 	if !slices.Equal(ids, []string{"11", "12", "13", "14"}) || !slices.Equal(statuses, want) {
 		t.Fatalf("ids=%v statuses=%v", ids, statuses)
+	}
+	if !slices.Equal(codes, []string{"111", "112", "113", "114"}) || !slices.Equal(created, []int{11, 12, 13, 14}) {
+		t.Fatalf("codes=%v created=%v", codes, created)
+	}
+}
+
+func TestOnlyAnOffPlatformTransferCarriesTheDateItWasSent(t *testing.T) {
+	t.Parallel()
+	app, payments := ownershipFixture(t)
+	at := time.Date(2026, 12, 3, 4, 5, 6, 0, time.UTC)
+	sent := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
+	payments.transfers = payment.PayoutTransferPage{Transfers: []payment.PayoutTransfer{
+		{ID: uuid.NewV7(), Kind: "EXTERNAL", OrderNo: "A1", Amount: 50, Currency: "TWD", At: at, SentOn: &sent},
+		{ID: uuid.NewV7(), Kind: "TRANSFER", OrderNo: "A2", Amount: 50, Currency: "TWD", At: at},
+	}}
+	got, err := app.ListMyPayoutTransfers(accountContext(7), connect.NewRequest(&pb.ListMyPayoutTransfersRequest{StoreId: "11"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	external, transfer := got.Msg.GetTransfers()[0], got.Msg.GetTransfers()[1]
+	if d := external.GetSentDate(); d.GetYear() != 2026 || d.GetMonth() != 11 || d.GetDay() != 30 || !external.GetTransferTime().AsTime().Equal(at) || transfer.GetSentDate() != nil {
+		t.Fatalf("transfers=%v", got.Msg.GetTransfers())
 	}
 }
 
@@ -212,8 +237,8 @@ func TestEarningsEntriesPageTokensBelongToTheirStoreAndList(t *testing.T) {
 	id := uuid.NewV7()
 	payments.entries = payment.EarningsEntryPage{
 		Entries: []payment.EarningsEntry{
-			{ID: id, Source: payment.EarningsSourceCapture, Kind: "ORIGINAL", OrderNo: "A1", Currency: "TWD", Gross: 100, Fee: 3, Net: 97, OrderAmount: 100, OrderCurrency: "TWD", RecordedAt: at, OccurredAt: at},
-			{ID: uuid.NewV7(), Source: "REFUND", Kind: "ADJUSTMENT", OrderNo: "A1", Currency: "TWD", Gross: -1, Net: -1, OrderAmount: 100, OrderCurrency: "TWD", RecordedAt: at, OccurredAt: at},
+			{ID: id, Source: payment.EarningsSourceCapture, Kind: "ORIGINAL", OrderNo: "A1", Currency: "TWD", Gross: 100, Fee: 3, Net: 97, OrderAmount: 100, OrderCurrency: "TWD", RecordedAt: at},
+			{ID: uuid.NewV7(), Source: "REFUND", Kind: "ADJUSTMENT", OrderNo: "A1", Currency: "TWD", Gross: -1, Net: -1, OrderAmount: 100, OrderCurrency: "TWD", RecordedAt: at},
 		},
 		Next: &payment.TimeCursor{At: at, ID: id},
 	}

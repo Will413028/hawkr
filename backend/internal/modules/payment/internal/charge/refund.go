@@ -137,11 +137,11 @@ func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (mod
 		if pay.Status != string(model.PaymentSucceeded) {
 			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the payment has not been captured and cannot be refunded")
 		}
-		totals, err := q.RefundTotals(ctx, order.ID)
+		withheld, err := q.WithheldRefundAmount(ctx, order.ID)
 		if err != nil {
 			return err
 		}
-		if in.Amount > order.Amount-totals.Withheld {
+		if in.Amount > order.Amount-withheld {
 			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the refund total exceeds the order receivable")
 		}
 		if !s.refundable(pay) {

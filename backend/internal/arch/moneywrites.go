@@ -5,6 +5,8 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"maps"
+	"regexp"
 	"slices"
 )
 
@@ -13,6 +15,9 @@ type MoneyWrites struct {
 	Receiver  string
 	Methods   []string
 	Entry     string
+
+	NonFactTables []string
+	Exempt        map[string]string
 }
 
 type MoneyWritesResult struct {
@@ -31,6 +36,86 @@ var PaymentMoneyWrites = MoneyWrites{
 		"InsertEarningsEntry",
 	},
 	Entry: "moneyChanged",
+
+	NonFactTables: []string{"accounts", "settle_queue", "closed_stores", "earnings_mismatches"},
+	Exempt: exemptBecause(map[string][]string{
+		"還沒有入帳事實：建立、重建或換綁付款時寫的，明細沒有可記的列；入帳事實由 RecordPaymentSettlement 寫且走入口": {
+			"InsertPayment", "InsertPaymentOrder", "UpdatePaymentOrderTerms", "ResetPayment", "RebindCreatingPayment",
+			"EnsureEffectiveAttempt", "LinkEffectiveAttempt", "MarkAttemptCalled", "FailPaymentCreate",
+			"AnomalyPayment", "ResolvePaymentLinked", "ResolvePaymentFailed",
+		},
+		"改綁只在付款列不是 SUCCEEDED 時發生，爭議的有效與否要到有入帳事實才影響金額，寫入帳事實時走入口": {
+			"SupersedeEffectiveAttempt", "ReviveAttempt",
+		},
+		"只改付款或嘗試的狀態與查詢紀錄，扣項檢視與明細不讀；金額由入帳事實決定": {
+			"ApplyPaymentIntentSnapshot", "ApplyAttemptSnapshot", "BumpAttemptLookupFailures", "ClearAttemptLookupFailures",
+			"MarkAttemptExcessPaid", "MarkSettlementOverdue",
+		},
+		"只改放行與對平的卡住狀態，不改應得金額；放行的呼叫端自己排對平": {
+			"ReleasePaymentOrder", "SetSettleState", "ClearSettleRetry", "MarkSettleErrored",
+		},
+		"還沒有結果的退款嘗試與查詢紀錄：退款狀態由 SetRefundStatus 改且走入口": {
+			"InsertRefundAttempt", "CloseRefundAttempt", "MarkRefundCalled", "TouchPendingRefund",
+			"BumpRefundLookupFailures", "ClearRefundLookupFailures", "MarkRefundSettlementOverdue", "ResolveRefundDuplicate",
+		},
+		"轉帳與收回是依應得算出的結果，明細不抄（ADR E6），對平自己處理後續": {
+			"InsertMovement", "InsertAdoptedReversal", "MarkMovementCalled", "SucceedMovement", "SucceedLateMovement",
+			"FailMovement", "AnomalyMovement", "BumpMovementLookupFailures", "ClearMovementLookupFailures",
+			"ResolveMovementSucceeded", "ResolveMovementFailed", "ApproveMovementRetry",
+		},
+		"站外撥付是已付出的結果，明細不抄（ADR E6）；只在欠款大於零時可記": {
+			"InsertExternalPayout",
+		},
+	}),
+}
+
+func exemptBecause(groups map[string][]string) map[string]string {
+	out := map[string]string{}
+	for reason, queries := range groups {
+		for _, q := range queries {
+			out[q] = reason
+		}
+	}
+	return out
+}
+
+var (
+	queryHead  = regexp.MustCompile(`(?m)^-- name: (\w+)`)
+	tableWrite = regexp.MustCompile(`(?i)\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE(?:\s+TABLE)?)\s+(?:ONLY\s+)?payment\.(\w+)`)
+)
+
+func CheckMoneyQueries(sources []string, rule MoneyWrites) []string {
+	var violations, writers []string
+	for _, src := range sources {
+		heads := queryHead.FindAllStringSubmatchIndex(src, -1)
+		for i, h := range heads {
+			end := len(src)
+			if i+1 < len(heads) {
+				end = heads[i+1][0]
+			}
+			query := src[h[2]:h[3]]
+			writesFact := slices.ContainsFunc(tableWrite.FindAllStringSubmatch(src[h[1]:end], -1), func(m []string) bool {
+				return !slices.Contains(rule.NonFactTables, m[1])
+			})
+			if !writesFact {
+				continue
+			}
+			writers = append(writers, query)
+			listed, exempt := slices.Contains(rule.Methods, query), rule.Exempt[query] != ""
+			switch {
+			case !listed && !exempt:
+				violations = append(violations, fmt.Sprintf("%s 寫了金額事實的表，卻沒有列為走入口或豁免（附理由）", query))
+			case listed && exempt:
+				violations = append(violations, fmt.Sprintf("%s 同時列為走入口與豁免", query))
+			}
+		}
+	}
+	for _, q := range slices.Concat(rule.Methods, slices.Sorted(maps.Keys(rule.Exempt))) {
+		if !slices.Contains(writers, q) {
+			violations = append(violations, fmt.Sprintf("名單裡的 %s 不是寫入金額事實表的查詢", q))
+		}
+	}
+	return violations
 }
 
 type moneyNode struct {

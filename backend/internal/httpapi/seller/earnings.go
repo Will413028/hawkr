@@ -46,6 +46,7 @@ func (h *App) GetMyPayoutStores(ctx context.Context, _ *connect.Request[pb.GetMy
 		out.Stores = append(out.Stores, &pb.PayoutStore{
 			StoreId: rpc.FormatID(s.StoreID), StoreName: s.StoreName, Status: rpc.EnumToProto[pb.StoreStatus](s.Status),
 			PaymentAccount: account, PaymentTask: task,
+			StoreCode: rpc.FormatID(s.StoreCode), CreateTime: timestamppb.New(s.CreatedAt),
 		})
 	}
 	return connect.NewResponse(out), nil
@@ -126,7 +127,7 @@ func (h *App) ListMyEarningsEntries(ctx context.Context, req *connect.Request[pb
 			Id: e.ID.String(), Source: rpc.EnumToProto[paymentpb.EarningsEntrySource](e.Source),
 			Kind: rpc.EnumToProto[paymentpb.EarningsEntryKind](e.Kind), OrderNo: e.OrderNo,
 			GrossAmount: amounts.Of(e.Gross), FeeAmount: amounts.Of(e.Fee), NetAmount: amounts.Of(e.Net),
-			RecordTime: timestamppb.New(e.RecordedAt), OccurTime: timestamppb.New(e.OccurredAt),
+			RecordTime: timestamppb.New(e.RecordedAt),
 		}
 		if err := amounts.Err(); err != nil {
 			return nil, err
@@ -170,10 +171,14 @@ func (h *App) ListMyPayoutTransfers(ctx context.Context, req *connect.Request[pb
 		if err != nil {
 			return nil, err
 		}
-		out.Transfers = append(out.Transfers, &pb.PayoutTransfer{
+		transfer := &pb.PayoutTransfer{
 			Id: t.ID.String(), Kind: rpc.EnumToProto[paymentpb.PayoutTransferKind](t.Kind), OrderNo: t.OrderNo,
 			Amount: amount, TransferTime: timestamppb.New(t.At),
-		})
+		}
+		if t.SentOn != nil {
+			transfer.SentDate = protoDate(*t.SentOn)
+		}
+		out.Transfers = append(out.Transfers, transfer)
 	}
 	if page.Next != nil {
 		out.NextPageToken = rpc.TokenFor(scope, *page.Next)

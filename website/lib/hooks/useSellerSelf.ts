@@ -212,6 +212,7 @@ export function useRefreshPaymentAccount(
 						queryKeys.seller.onboarding(identity),
 						queryKeys.seller.paymentAccount(identity),
 						queryKeys.seller.payoutStores(identity),
+						queryKeys.seller.earnings(identity, {}),
 					].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
 				),
 		});

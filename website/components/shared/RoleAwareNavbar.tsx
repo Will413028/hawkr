@@ -10,7 +10,7 @@ import { usePathname } from "@/lib/intl/navigation";
 import { isDelegatedWorkspacePath } from "@/lib/navigation/delegated-workspace";
 import { markAppEntry, recordPathname } from "@/lib/navigation/history-marker";
 import { isStandaloneFlowPath } from "@/lib/navigation/standalone-flow";
-import { EARNINGS_PATH } from "@/lib/seller/earnings-path";
+import { isStorelessEarnings } from "@/lib/seller/earnings-path";
 
 interface RoleAwareNavbarProps {
 	megaMenuDynamicLinks?: MegaMenuDynamicLinks;
@@ -57,10 +57,9 @@ export default function RoleAwareNavbar({
 	const isAuthRoute =
 		effectivePathname.startsWith("/login") ||
 		effectivePathname.startsWith("/register");
-	const isStorelessEarnings =
-		effectivePathname === EARNINGS_PATH && authReady && !hasSeller;
 	const isSellerWorkspaceRoute =
-		effectivePathname.startsWith("/seller-center") && !isStorelessEarnings;
+		effectivePathname.startsWith("/seller-center") &&
+		!isStorelessEarnings(effectivePathname, status, hasSeller);
 	if (isAuthRoute && authReady && status === "signedIn") return reservation;
 	if ((isSellerOnboardingRoute || isSellerWorkspaceRoute) && !mounted) {
 		return <div className="root-nav-layout-reservation" aria-hidden="true" />;

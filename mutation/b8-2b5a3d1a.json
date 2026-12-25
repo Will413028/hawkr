@@ -12,18 +12,18 @@
   {
    "id": "pending-refund-not-deducted-from-the-transfer",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "conservative:     max(net-refunds.SettleWithheld-disputes.Withheld, 0),",
-   "new": "conservative:     max(net-refunds.SettleAccepted-disputes.Withheld, 0),",
+   "file": "backend/internal/modules/payment/db/migrations/20261225100951_order_entitlements.sql",
+   "old": "GREATEST(COALESCE(o.settlement_net, 0) - r.withheld - d.withheld, 0)::bigint AS conservative",
+   "new": "GREATEST(COALESCE(o.settlement_net, 0) - r.accepted - d.withheld, 0)::bigint AS conservative",
    "test": "internal/modules/payment ^TestAPendingRefundIsDeductedFromTheTransferAndNeedsNoReversalOnceAccepted$",
    "why": "還沒被接受的退款沒有從轉帳扣掉。"
   },
   {
    "id": "pending-refund-triggers-a-reversal",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "confirmed:        max(net-refunds.SettleAccepted-disputes.Accepted, 0),",
-   "new": "confirmed:        max(net-refunds.SettleWithheld-disputes.Accepted, 0),",
+   "file": "backend/internal/modules/payment/db/migrations/20261225100951_order_entitlements.sql",
+   "old": "GREATEST(COALESCE(o.settlement_net, 0) - r.accepted - d.accepted, 0)::bigint AS confirmed",
+   "new": "GREATEST(COALESCE(o.settlement_net, 0) - r.withheld - d.accepted, 0)::bigint AS confirmed",
    "test": "internal/modules/payment ^TestARefundAfterTheFullTransferIsOnlyReversedOnceTheProviderAcceptsIt$",
    "why": "還沒被接受的退款就觸發了收回。"
   },
@@ -228,7 +228,7 @@
   {
    "id": "reactivation-counts-failed-refunds",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261225100951_order_entitlements.sql",
    "old": "WHEN r.status IN ('NEEDS_ACTION', ",
    "new": "WHEN r.status IN ('WAIVED', 'NEEDS_ACTION', ",
    "test": "internal/modules/payment ^TestAnAccountReactivatedPicksAnOrderThatAlreadyHadATransferAndOwesAnotherAfterAFailedRefund$",

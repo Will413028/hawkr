@@ -126,7 +126,7 @@ func (h *App) CreatePaymentOnboardingSession(ctx context.Context, req *connect.R
 	return connect.NewResponse(out), nil
 }
 
-func (h *App) onboardingSession(ctx context.Context, storeID int64, returnURL, refreshURL string, runtimes []paymentpb.EmbeddedOnboardingRuntime) (*pb.CreatePaymentOnboardingSessionResponse, error) {
+func (h *App) onboardingSession(ctx context.Context, storeID int64, returnURL, refreshURL string, runtimes []paymentpb.EmbeddedRuntime) (*pb.CreatePaymentOnboardingSessionResponse, error) {
 	session, err := h.payments.CreateOnboardingSession(ctx, storeID, returnURL, refreshURL, embeddedRuntimes(runtimes))
 	if err != nil {
 		return nil, err
@@ -134,7 +134,7 @@ func (h *App) onboardingSession(ctx context.Context, storeID int64, returnURL, r
 	return sessionToProto(session)
 }
 
-func embeddedRuntimes(in []paymentpb.EmbeddedOnboardingRuntime) []payment.EmbeddedRuntime {
+func embeddedRuntimes(in []paymentpb.EmbeddedRuntime) []payment.EmbeddedRuntime {
 	var out []payment.EmbeddedRuntime
 	for _, r := range in {
 		if r.Descriptor().Values().ByNumber(r.Number()) == nil {

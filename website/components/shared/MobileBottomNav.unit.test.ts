@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
 	pathname: "/",
+	auth: { status: "guest", activeRole: "buyer", hasSeller: false },
 	push: vi.fn(),
 	clickWasPrevented: vi.fn(),
 	prefetchMainNavOnIntent: vi.fn(),
@@ -25,7 +26,7 @@ vi.mock("@/lib/navigation/use-observed-router", () => ({
 	useObservedRouter: () => ({ push: mocks.push, prefetch: vi.fn() }),
 }));
 vi.mock("@/lib/auth/context", () => ({
-	useAuth: () => ({ status: "guest", activeRole: "buyer" }),
+	useAuth: () => mocks.auth,
 }));
 vi.mock("@/lib/hooks/useAutoHideNav", () => ({
 	useAutoHideNav: () => ({ hidden: false }),
@@ -293,4 +294,35 @@ describe("mobile bottom navigation optimistic selection", () => {
 			expect(indicatorX()).toBe("0");
 		},
 	);
+});
+
+describe("收入頁的底部導覽", () => {
+	afterEach(() => {
+		cleanup();
+		mocks.pathname = "/";
+		mocks.auth = { status: "guest", activeRole: "buyer", hasSeller: false };
+	});
+
+	const nav = () => screen.queryByRole("navigation", { name: "手機底部導覽" });
+
+	it("沒有營業中店的帳號：顯示買家底部導覽", () => {
+		mocks.pathname = "/seller-center/earnings";
+		mocks.auth = { status: "signedIn", activeRole: "buyer", hasSeller: false };
+		render(React.createElement(MobileBottomNav));
+		expect(nav()).not.toBeNull();
+		expect(
+			screen.getByRole("link", { name: "設定" }).getAttribute("href"),
+		).toBe("/account");
+	});
+
+	it.each([
+		["賣家", "/seller-center/earnings", "signedIn", true],
+		["登入狀態未知", "/seller-center/earnings", "unknown", false],
+		["賣家中心其他頁", "/seller-center/orders", "signedIn", false],
+	])("%s：不顯示", (_name, pathname, status, hasSeller) => {
+		mocks.pathname = pathname;
+		mocks.auth = { status, activeRole: "buyer", hasSeller };
+		render(React.createElement(MobileBottomNav));
+		expect(nav()).toBeNull();
+	});
 });

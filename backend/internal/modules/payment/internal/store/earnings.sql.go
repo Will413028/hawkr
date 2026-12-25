@@ -15,7 +15,7 @@ import (
 const earningsFactTargets = `-- name: EarningsFactTargets :many
 WITH orders AS (
     SELECT o.id, o.payment_id, o.store_id, o.settlement_currency, o.settlement_amount, o.settlement_net,
-           COALESCE(p.paid_at, p.updated_at) AS paid_at
+           p.paid_at
     FROM payment.payment_orders o
     JOIN payment.payments p ON p.id = o.payment_id
     WHERE o.payment_id = $1 AND o.settlement_net IS NOT NULL
@@ -30,7 +30,7 @@ WITH orders AS (
     CROSS JOIN LATERAL (
         SELECT CASE
             WHEN r.status = 'WAIVED' THEN 0
-            WHEN r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE') THEN -r.settlement_amount
+            WHEN r.accepted THEN -r.settlement_amount
         END::bigint AS net
     ) t
     WHERE r.payment_id = $1 AND t.net IS NOT NULL
@@ -253,18 +253,33 @@ WITH found AS (
     CROSS JOIN LATERAL (
         SELECT COALESCE(SUM(CASE
             WHEN r.status = 'WAIVED' THEN 0
-            WHEN r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE') AND r.settlement_amount IS NOT NULL THEN r.settlement_amount
-            ELSE -COALESCE((SELECT SUM(e.net) FROM payment.earnings_entries e WHERE e.payment_order_id = o.id AND e.source_kind = 'REFUND' AND e.source_id = r.id), 0)
+            WHEN r.accepted AND r.settlement_amount IS NOT NULL THEN r.settlement_amount
+            WHEN EXISTS (SELECT 1 FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.external_refund_id IS NOT NULL AND a.settlement_amount = -b.net) THEN -b.net
+            WHEN -b.net = r.estimated_amount
+                AND (EXISTS (SELECT 1 FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state = 'FAILED')
+                    OR EXISTS (SELECT 1 FROM payment.refund_closures k WHERE k.refund_id = r.id)) THEN -b.net
+            ELSE 0
         END), 0) AS total
         FROM payment.refund_deductions r
+        CROSS JOIN LATERAL (
+            SELECT COALESCE(SUM(e.net), 0) AS net
+            FROM payment.earnings_entries e
+            WHERE e.payment_order_id = o.id AND e.source_kind = 'REFUND' AND e.source_id = r.id
+        ) b
         WHERE r.payment_order_id = o.id
     ) f
     CROSS JOIN LATERAL (
         SELECT COALESCE(SUM(CASE
             WHEN d.closed AND NOT d.awaiting_record THEN d.amount
-            ELSE -COALESCE((SELECT SUM(e.net) FROM payment.earnings_entries e WHERE e.payment_order_id = o.id AND e.source_kind = 'DISPUTE' AND e.source_id = d.dispute_id), 0)
+            WHEN -b.net = d.amount THEN d.amount
+            ELSE 0
         END), 0) AS total
         FROM payment.dispute_deductions d
+        CROSS JOIN LATERAL (
+            SELECT COALESCE(SUM(e.net), 0) AS net
+            FROM payment.earnings_entries e
+            WHERE e.payment_order_id = o.id AND e.source_kind = 'DISPUTE' AND e.source_id = d.dispute_id
+        ) b
         WHERE d.payment_order_id = o.id
     ) c
     CROSS JOIN LATERAL (
@@ -387,18 +402,13 @@ const storeEarningsBalances = `-- name: StoreEarningsBalances :many
 WITH facts AS (
     SELECT o.id, o.settlement_currency, (o.released_at IS NOT NULL)::boolean AS released,
         (o.settle_blocked_reason IS NOT DISTINCT FROM 'ACCOUNT_INACTIVE')::boolean AS account_inactive,
-        (o.settlement_net IS NOT NULL
-            AND NOT EXISTS (SELECT 1 FROM payment.refund_deductions r WHERE r.payment_id = o.payment_id AND r.status <> 'WAIVED' AND r.settlement_amount IS NULL)
-            AND NOT EXISTS (SELECT 1 FROM payment.dispute_deductions x WHERE x.payment_order_id = o.id AND x.awaiting_record)
-        )::boolean AS known,
-        GREATEST(COALESCE(o.settlement_net, 0)
-            - COALESCE((SELECT SUM(r.settlement_amount) FROM payment.refund_deductions r WHERE r.payment_order_id = o.id), 0)
-            - COALESCE((SELECT SUM(x.amount) FROM payment.dispute_deductions x WHERE x.payment_order_id = o.id), 0), 0) AS conservative,
+        t.facts_known AS known, t.conservative,
         COALESCE((SELECT SUM(e.net) FROM payment.earnings_entries e WHERE e.payment_order_id = o.id), 0) AS recorded,
         COALESCE((SELECT SUM(e.amount) FROM payment.external_payouts e WHERE e.payment_order_id = o.id), 0) AS external,
         COALESCE((SELECT SUM(CASE m.kind WHEN 'TRANSFER' THEN m.amount ELSE -m.amount END) FROM payment.movements m WHERE m.payment_order_id = o.id AND m.status = 'SUCCEEDED'), 0) AS transferred
     FROM payment.payment_orders o
     JOIN payment.payments p ON p.id = o.payment_id
+    JOIN payment.order_entitlements t ON t.payment_order_id = o.id
     WHERE o.store_id = $1::bigint AND p.status = 'SUCCEEDED'
 ), sums AS (
     SELECT known, released, account_inactive, settlement_currency, recorded AS c, LEAST(conservative, recorded) AS v, transferred + external AS m, external AS e
@@ -456,7 +466,7 @@ func (q *Queries) StoreEarningsBalances(ctx context.Context, storeID int64) ([]S
 
 const storeEarningsEntries = `-- name: StoreEarningsEntries :many
 SELECT e.id, e.source_kind, e.entry_kind, o.order_no, e.currency, e.gross, e.fee, e.net,
-       o.amount AS order_amount, o.currency AS order_currency, e.created_at, e.occurred_at
+       o.amount AS order_amount, o.currency AS order_currency, e.created_at
 FROM payment.earnings_entries e
 JOIN payment.payment_orders o ON o.id = e.payment_order_id
 WHERE e.store_id = $1::bigint
@@ -484,7 +494,6 @@ type StoreEarningsEntriesRow struct {
 	OrderAmount   int64
 	OrderCurrency string
 	CreatedAt     time.Time
-	OccurredAt    time.Time
 }
 
 func (q *Queries) StoreEarningsEntries(ctx context.Context, arg StoreEarningsEntriesParams) ([]StoreEarningsEntriesRow, error) {
@@ -513,7 +522,6 @@ func (q *Queries) StoreEarningsEntries(ctx context.Context, arg StoreEarningsEnt
 			&i.OrderAmount,
 			&i.OrderCurrency,
 			&i.CreatedAt,
-			&i.OccurredAt,
 		); err != nil {
 			return nil, err
 		}
@@ -542,7 +550,7 @@ WITH lines AS (
     FROM payment.external_payouts x
     JOIN payment.payment_orders o ON o.id = x.payment_order_id
     WHERE o.store_id = $1::bigint
-      AND x.transferred_on >= $4::date AND x.transferred_on < $5::date
+      AND x.created_at >= $2::timestamptz AND x.created_at < $3::timestamptz
 )
 SELECT currency::text AS currency,
        COALESCE(SUM(gross) FILTER (WHERE source_kind = 'CAPTURE'), 0)::bigint AS order_payments,
@@ -561,8 +569,6 @@ type StoreEarningsSummaryParams struct {
 	StoreID   int64
 	FromTime  time.Time
 	UntilTime time.Time
-	FromDay   time.Time
-	UntilDay  time.Time
 }
 
 type StoreEarningsSummaryRow struct {
@@ -577,13 +583,7 @@ type StoreEarningsSummaryRow struct {
 }
 
 func (q *Queries) StoreEarningsSummary(ctx context.Context, arg StoreEarningsSummaryParams) ([]StoreEarningsSummaryRow, error) {
-	rows, err := q.db.Query(ctx, storeEarningsSummary,
-		arg.StoreID,
-		arg.FromTime,
-		arg.UntilTime,
-		arg.FromDay,
-		arg.UntilDay,
-	)
+	rows, err := q.db.Query(ctx, storeEarningsSummary, arg.StoreID, arg.FromTime, arg.UntilTime)
 	if err != nil {
 		return nil, err
 	}
@@ -613,17 +613,17 @@ func (q *Queries) StoreEarningsSummary(ctx context.Context, arg StoreEarningsSum
 
 const storePayoutTransfers = `-- name: StorePayoutTransfers :many
 WITH transfers AS (
-    SELECT m.id, m.kind, o.order_no, m.amount, m.currency, m.updated_at AS happened_at
+    SELECT m.id, m.kind, o.order_no, m.amount, m.currency, m.updated_at AS happened_at, NULL::date AS sent_on
     FROM payment.movements m
     JOIN payment.payment_orders o ON o.id = m.payment_order_id
     WHERE o.store_id = $4::bigint AND m.status = 'SUCCEEDED'
     UNION ALL
-    SELECT x.id, 'EXTERNAL'::text, o.order_no, x.amount, x.currency, (x.transferred_on::timestamp AT TIME ZONE 'Asia/Taipei') AS happened_at
+    SELECT x.id, 'EXTERNAL'::text, o.order_no, x.amount, x.currency, x.created_at, x.transferred_on
     FROM payment.external_payouts x
     JOIN payment.payment_orders o ON o.id = x.payment_order_id
     WHERE o.store_id = $4::bigint
 )
-SELECT id::uuid AS id, kind::text AS kind, order_no::text AS order_no, amount::bigint AS amount, currency::text AS currency, happened_at::timestamptz AS happened_at
+SELECT id::uuid AS id, kind::text AS kind, order_no::text AS order_no, amount::bigint AS amount, currency::text AS currency, happened_at::timestamptz AS happened_at, sent_on
 FROM transfers
 WHERE $1::timestamptz IS NULL OR (happened_at, id) < ($1::timestamptz, $2::uuid)
 ORDER BY happened_at DESC, id DESC
@@ -644,6 +644,7 @@ type StorePayoutTransfersRow struct {
 	Amount     int64
 	Currency   string
 	HappenedAt time.Time
+	SentOn     *time.Time
 }
 
 func (q *Queries) StorePayoutTransfers(ctx context.Context, arg StorePayoutTransfersParams) ([]StorePayoutTransfersRow, error) {
@@ -667,6 +668,7 @@ func (q *Queries) StorePayoutTransfers(ctx context.Context, arg StorePayoutTrans
 			&i.Amount,
 			&i.Currency,
 			&i.HappenedAt,
+			&i.SentOn,
 		); err != nil {
 			return nil, err
 		}

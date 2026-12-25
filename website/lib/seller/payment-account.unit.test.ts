@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
-	EmbeddedOnboardingRuntime,
+	EmbeddedRuntime,
 	PaymentAccountStatus,
 } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import {
@@ -84,7 +84,7 @@ describe("createPaymentOnboardingSession", () => {
 		expect(c.rpc).toHaveBeenCalledWith({
 			storeId: "11",
 			destination: OnboardingReturnDestination.WEBSITE_CERTIFICATION,
-			embeddedRuntimes: [EmbeddedOnboardingRuntime.STRIPE_CONNECT_JS],
+			embeddedRuntimes: [EmbeddedRuntime.STRIPE_CONNECT_JS],
 		});
 	});
 

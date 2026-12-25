@@ -3,7 +3,7 @@
 import type { EarningsSummary } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { useLocale, useTranslations } from "next-intl";
 import { Card } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Input";
 import { useEarningsSummary } from "@/lib/hooks/useSellerEarnings";
 import LoadFailure from "./LoadFailure";
 import { amountText, deductedAmountText, signedAmountText } from "./money";
@@ -17,55 +17,71 @@ function monthValue({ year, month }: YearMonth): string {
 	return `${year}-${String(month).padStart(2, "0")}`;
 }
 
-function parseMonthValue(value: string): YearMonth | null {
-	const match = /^(\d{4})-(\d{2})$/.exec(value);
-	if (!match) return null;
-	const year = Number(match[1]);
-	const month = Number(match[2]);
-	return year >= 1 && month >= 1 && month <= 12 ? { year, month } : null;
+function monthIndex({ year, month }: YearMonth): number {
+	return year * 12 + month - 1;
+}
+
+function monthsNewestFirst(first: YearMonth, latest: YearMonth): YearMonth[] {
+	const months: YearMonth[] = [];
+	for (let i = monthIndex(latest); i >= monthIndex(first); i -= 1) {
+		months.push({ year: Math.floor(i / 12), month: (i % 12) + 1 });
+	}
+	return months;
 }
 
 export default function EarningsSummarySection({
 	storeId,
 	value,
+	first,
 	latest,
 	onChange,
 }: {
 	storeId: string;
 	value: YearMonth;
+	first: YearMonth;
 	latest: YearMonth;
 	onChange: (next: YearMonth) => void;
 }) {
 	const t = useTranslations("sellerCenter.earnings");
 	const locale = useLocale();
+	const months = monthsNewestFirst(first, latest);
+	const selected = monthIndex(value) < monthIndex(first) ? first : value;
 	const { data, loading, error, refetch } = useEarningsSummary(
 		storeId,
-		value.year,
-		value.month,
+		selected.year,
+		selected.month,
 	);
-	const monthName = new Intl.DateTimeFormat(locale, {
+	const monthFormat = new Intl.DateTimeFormat(locale, {
 		year: "numeric",
 		month: "long",
 		timeZone: "UTC",
-	}).format(Date.UTC(value.year, value.month - 1, 1));
+	});
+	const monthName = ({ year, month }: YearMonth) =>
+		monthFormat.format(Date.UTC(year, month - 1, 1));
 
 	return (
 		<Card className="flex flex-col gap-3 p-5">
 			<div className="flex flex-wrap items-end justify-between gap-3">
 				<h2 className="m-0 text-base font-bold">
-					{t("summary.title", { month: monthName })}
+					{t("summary.title", { month: monthName(selected) })}
 				</h2>
 				<div className="w-48">
-					<Input
-						type="month"
+					<Select
 						label={t("summary.month")}
-						value={monthValue(value)}
-						max={monthValue(latest)}
+						value={monthValue(selected)}
 						onChange={(event) => {
-							const next = parseMonthValue(event.target.value);
+							const next = months.find(
+								(month) => monthValue(month) === event.target.value,
+							);
 							if (next) onChange(next);
 						}}
-					/>
+					>
+						{months.map((month) => (
+							<option key={monthValue(month)} value={monthValue(month)}>
+								{monthName(month)}
+							</option>
+						))}
+					</Select>
 				</div>
 			</div>
 			{error ? (

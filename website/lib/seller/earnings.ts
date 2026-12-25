@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { EmbeddedOnboardingRuntime } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import { EmbeddedRuntime } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import {
 	type GetMyEarningsBalancesResponse,
 	type GetMyEarningsSummaryResponse,
@@ -87,7 +87,7 @@ export async function createPayoutView(
 	try {
 		const res = await client().createPayoutViewSession({
 			storeId,
-			embeddedRuntimes: [EmbeddedOnboardingRuntime.STRIPE_CONNECT_JS],
+			embeddedRuntimes: [EmbeddedRuntime.STRIPE_CONNECT_JS],
 		});
 		if (res.provider.case !== "stripe") {
 			throw new Error("unknown payout provider");

@@ -18,12 +18,10 @@ export default function EmbeddedPayouts({
 	fetchClientSecret: () => Promise<string>;
 	onLoadError: () => void;
 }) {
-	const fetchRef = React.useRef(fetchClientSecret);
-	fetchRef.current = fetchClientSecret;
 	const [instance] = React.useState(() =>
 		loadConnectAndInitialize({
 			publishableKey,
-			fetchClientSecret: () => fetchRef.current(),
+			fetchClientSecret,
 		}),
 	);
 	return (

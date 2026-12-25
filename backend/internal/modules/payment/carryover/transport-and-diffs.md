@@ -58,3 +58,26 @@
 | 待辦是對擁有者事實的查詢，不另存（ADR `2026-10-20-admin-review-queue`） | 事實能在讀取時便宜地算出 | 不成立：核對要加總全部訂單的明細與扣項 | 每日核對把結果存成 `earnings_mismatches`，`pub_review_items` 讀它；下次核對一致時刪列 |
 | 核對一次至多回 100 張 | 只限制 log 量 | 只對 log 成立：用它決定哪些已解決會把超出的部分誤結案 | 同一個語句對全部不一致寫入與結案，只有回傳給 log 的列限 100 |
 
+## 收入明細、餘額與轉入紀錄的沿用（2026-12-25）
+
+| 機制 | 必要條件 | 今天是否成立（依據） | 決定 |
+|---|---|---|---|
+| 明細主鍵沿用 UUIDv7 | 游標以時間加 ID 排序要穩定 | 成立：`StoreEarningsEntries` 依 `(created_at, id)`，索引 `earnings_entries_store` | 沿用 |
+| 明細複製 `store_id` | 依店家分頁與加總要有店家鍵的索引；複製值要恆等於訂單的店家 | 成立：`store_id` 只有 `UpdatePaymentOrderTerms` 會改，只在付款重開（`CREATE_FAILED`、`CANCELED`）時，當時沒有入帳事實、沒有明細。沒有 DB 約束 | 沿用；訂單改店家的路徑放寬時要先擋有明細的訂單 |
+| `movements.updated_at` 當轉帳成功時間 | 成功後的列不再被更新，否則移動換月份 | 成立：`movements.sql` 每個 `UPDATE` 的 `WHERE` 都限定 `CALLING`、`ANOMALY`、`FAILED`。沒有測試或約束守 | 沿用；新增會改成功列的查詢前改成專屬的 `succeeded_at` 欄 |
+| 扣項金額沿用 `refund_deductions`、`dispute_deductions`；已確定狀態、事實未到與保守應得在檢視定義一次 | 金額規則只有一份 | 成立：`accepted`、`estimated_amount` 在 `refund_deductions`，`facts_known`、`conservative`、`confirmed` 在 `order_entitlements` | 沿用。每日核對讀同一組檢視，檢視算錯不在核對範圍 |
+| 只增不改用 trigger 擋 | 明細改寫要在任何寫入路徑都失敗 | 成立：`TestEarningsEntriesCannotBeChangedOrDeleted` | 沿用 |
+| 每日核對沿用模組的 River 定期工作 | 一天一次的延遲可接受；一次跑得完（worker 逾時 5 分鐘） | 成立（資料量為零）；成長見下段 | 沿用 |
+| 餘額讀取時計算，不存餘額表 | 單一店家的成功訂單數小到開頁時算得動 | 推定成立（沒有量測；系統未上線） | 沿用，觸發條件見下段 |
+| 撥款唯讀元件的 session 沿用開通的內嵌 session 做法 | 呼叫端能內嵌、帳戶已建立；session 每次新建、不存 | 成立：前置條件與開通相同（規格 `accounts.md`），只開唯讀元件（`TestThePayoutViewSessionNeverEnablesPayoutActions`） | 沿用；能力宣告的 enum 改名 `EmbeddedRuntime`，兩個方法共用 |
+
+### 讀取成本與改設計的觸發條件
+
+餘額、轉入紀錄與每日核對的工作量隨歷史訂單數成長，沒有上限：餘額每次對該店全部成功訂單各算一次；轉入紀錄先合併排序該店全部移動再取一頁；每日核對掃全部訂單。以下門檻都是估計，沒有量測：
+
+| 量測 | 觸發值（估計） | 觸發後 |
+|---|---|---|
+| 單一店家的成功付款訂單數：`payment_orders` 連 `payments.status = 'SUCCEEDED'` 依 `store_id` 計數 | 5,000 | 以接近的資料量跑 `EXPLAIN ANALYZE`，餘額查詢超過 200 ms 就改成快照（已了結訂單的合計存起來、只重算未了結的訂單） |
+| 同上的查詢，實際耗時 | 200 ms | 同上 |
+| 每日核對的耗時：`river_job` 中 `payment.earnings_check` 的 `finalized_at - attempted_at` | 60 秒（逾時的五分之一） | 改成只核對上次之後有變動的訂單，另排低頻的全量核對 |
+

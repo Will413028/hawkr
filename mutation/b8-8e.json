@@ -184,8 +184,8 @@
       "id": "earnings-unreleased-returns-early",
       "stack": "go-integration",
       "file": "backend/internal/modules/payment/internal/charge/earnings.go",
-      "old": "missing, err := q.OrderPaymentHasUnsettledRefund(ctx, row.PaymentID)",
-      "new": "if row.ReleasedAt == nil {\n\t\treturn out, nil\n\t}\n\tmissing, err := q.OrderPaymentHasUnsettledRefund(ctx, row.PaymentID)",
+      "old": "facts, err := q.OrderEntitlement(ctx, row.ID)",
+      "new": "if row.ReleasedAt == nil {\n\t\treturn out, nil\n\t}\n\tfacts, err := q.OrderEntitlement(ctx, row.ID)",
       "test": "internal/modules/payment ^TestAPaidOrderThatIsNotCompletedCarriesTheExpectedAmountAndSaysItWaitsForCompletion$",
       "why": "恢復提早返回：未完成的訂單沒有預計金額與原因"
     },

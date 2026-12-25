@@ -1417,6 +1417,8 @@ async function mockEarningsDefaults(
 						{
 							storeId: "1",
 							storeName: "路由測試商店",
+							storeCode: "route-test",
+							createTime: "2026-01-01T00:00:00Z",
 							status: "STORE_STATUS_ACTIVE",
 						},
 					]

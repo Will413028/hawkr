@@ -22,6 +22,7 @@ import {
 import { isAccountMessageThreadPath } from "@/lib/navigation/message-thread";
 import { isStandaloneFlowPath } from "@/lib/navigation/standalone-flow";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
+import { isStorelessEarnings } from "@/lib/seller/earnings-path";
 import { cn } from "@/lib/utils/cn";
 
 type MobileNavIconName =
@@ -62,7 +63,7 @@ export default function MobileBottomNav() {
 	const mainTabPending =
 		pendingTab?.sourcePathname === pathname ? pendingTab : null;
 	const router = useObservedRouter("mobile_bottom_nav");
-	const { status, activeRole } = useAuth();
+	const { status, activeRole, hasSeller } = useAuth();
 	const signedIn = status === "signedIn";
 	const reduceMotion = usePrefersReducedMotion();
 	const [mounted, setMounted] = React.useState(false);
@@ -362,7 +363,8 @@ export default function MobileBottomNav() {
 	if (
 		!mounted ||
 		!pathname ||
-		pathname?.startsWith("/seller-center") ||
+		(pathname.startsWith("/seller-center") &&
+			!isStorelessEarnings(pathname, status, hasSeller)) ||
 		isDelegatedWorkspacePath(pathname) ||
 		isAccountMessageThreadPath(pathname) ||
 		isStandaloneFlowPath(pathname)

@@ -67,7 +67,7 @@
 | `ListMyShippingProfiles`、`GetMyShippingProfile`、`ListShippingZoneTemplates` | `CAP_ACCOUNT_SELF_READ` | 運送設定檔的讀取與平台範本；行為見 `operations.md` §24。停權的店家也能讀 |
 | `SaveMyShippingProfile`、`DeleteMyShippingProfile` | `CAP_STOREFRONT_WRITE` | 運送設定檔整組覆寫與刪除；行為見 `operations.md` §24。停權與關閉中不能寫入 |
 | `RefreshMyPaymentAccount` | 擁有者（`store_id`） | 向金流商重讀指定店家的收款帳戶並更新快取（呼叫 payment 的 `SyncAccountUnlessFresh`，間隔內已有讀取就不呼叫金流商：快取已涵蓋那次讀取才成功，否則（那次失敗或進行中）`resource_exhausted` 帶 `RetryInfo`（窗的剩餘時間），D33；之後讀 `GetMyOnboarding`）。重讀失敗：暫時性 `unavailable`，金流商沒有這個帳戶或沒有設定收款開通 `failed_precondition`；client 是自動呼叫（進入認證頁、從開通流程返回、App 回前景，任務已完成或鎖住時不呼叫），任何失敗都不顯示、不擋讀 `GetMyOnboarding` |
-| `GetMyPayoutStores` | 帳號 | 帳號名下全部店家（含已關閉），新到舊，各帶店名、狀態、收款帳戶（沒有就不設）與收款任務（`model.StorePaymentTask`）。帳號沒有店家回空清單 |
+| `GetMyPayoutStores` | 帳號 | 帳號名下全部店家（含已關閉），新到舊，各帶店名、`store_code`、店家建立時間（`create_time`）、狀態、收款帳戶（沒有就不設）與收款任務（`model.StorePaymentTask`）。帳號沒有店家回空清單 |
 | `GetMyEarningsBalances`、`GetMyEarningsSummary`、`ListMyEarningsEntries`、`ListMyPayoutTransfers` | 擁有者（`store_id`） | 收入餘額、月摘要、明細與轉入紀錄（`NO_SIDE_EFFECTS`），資料與規則見 `payment/charges.md`「賣家收入讀取」 |
 | `CreatePayoutViewSession` | 擁有者（`store_id`） | 唯讀撥款元件的 session，見 `payment/accounts.md` |
 | `GetMyPaymentAccount` | 擁有者（`store_id`） | 指定店家的收款帳戶：中立的狀態、撥款能力是否啟用與最近一次讀取的時間（`NO_SIDE_EFFECTS`）；沒有帳戶回 `not_found`。開通 session 的形狀不在這裡：由 `CreatePaymentOnboardingSession` 的回應決定 |

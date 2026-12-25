@@ -31,7 +31,7 @@ func (s *Service) EarningsSummary(ctx context.Context, storeID int64, month mode
 		return nil, err
 	}
 	rows, err := store.New(s.d.DB.Conn(ctx)).StoreEarningsSummary(ctx, store.StoreEarningsSummaryParams{
-		StoreID: storeID, FromTime: from, UntilTime: until, FromDay: calendarDay(from), UntilDay: calendarDay(until),
+		StoreID: storeID, FromTime: from, UntilTime: until,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("charge：讀店家月收入摘要：%w", err)
@@ -44,11 +44,6 @@ func (s *Service) EarningsSummary(ctx context.Context, storeID int64, month mode
 		}
 	}
 	return out, nil
-}
-
-func calendarDay(t time.Time) time.Time {
-	y, m, d := t.Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
 func keysetStart(size int32, after *model.TimeCursor) (int32, *time.Time, *uuid.UUID, error) {
@@ -85,7 +80,7 @@ func (s *Service) EarningsEntries(ctx context.Context, storeID int64, pageSize i
 		out.Entries[i] = model.EarningsEntry{
 			ID: r.ID, Source: model.EarningsSource(r.SourceKind), Kind: model.EarningsEntryKind(r.EntryKind), OrderNo: r.OrderNo,
 			Currency: r.Currency, Gross: r.Gross, Fee: r.Fee, Net: r.Net, OrderAmount: r.OrderAmount, OrderCurrency: r.OrderCurrency,
-			RecordedAt: r.CreatedAt, OccurredAt: r.OccurredAt,
+			RecordedAt: r.CreatedAt,
 		}
 	}
 	return out, nil
@@ -111,7 +106,7 @@ func (s *Service) PayoutTransfers(ctx context.Context, storeID int64, pageSize i
 	out.Transfers = make([]model.PayoutTransfer, len(rows))
 	for i, r := range rows {
 		out.Transfers[i] = model.PayoutTransfer{
-			ID: r.ID, Kind: model.PayoutTransferKind(r.Kind), OrderNo: r.OrderNo, Amount: r.Amount, Currency: r.Currency, At: r.HappenedAt,
+			ID: r.ID, Kind: model.PayoutTransferKind(r.Kind), OrderNo: r.OrderNo, Amount: r.Amount, Currency: r.Currency, At: r.HappenedAt, SentOn: r.SentOn,
 		}
 	}
 	return out, nil

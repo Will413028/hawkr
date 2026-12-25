@@ -89,7 +89,7 @@ func TestTheMonthSummaryAddsUpTheEntriesOfThatTaipeiMonth(t *testing.T) {
 	}
 }
 
-func TestTransferredAmountsFallInTheMonthTheyMovedOrWerePaidOffPlatform(t *testing.T) {
+func TestTransferredAmountsFallInTheMonthTheyMovedOrWereRecordedAsPaidOffPlatform(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setupCharge(t)
@@ -103,11 +103,18 @@ func TestTransferredAmountsFallInTheMonthTheyMovedOrWerePaidOffPlatform(t *testi
 	f.exec(t, "UPDATE payment.accounts SET transfers_active = false, status = 'DISABLED' WHERE store_id = 7")
 	f.settle(t)
 	f.closeStore(t, 7)
-	must(t, f.module.RecordExternalPayout(ctx, f.admin(), f.orderID(t, "M-4"), ExternalPayout{ExpectedAmount: 50, Currency: "TWD", TransferredOn: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC), Reference: "TX-1"}))
+	november := f.summaryOf(t, 7, 2026, time.November)
+	sent := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
+	f.now = time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
+	must(t, f.module.RecordExternalPayout(ctx, f.admin(), f.orderID(t, "M-4"), ExternalPayout{ExpectedAmount: 50, Currency: "TWD", TransferredOn: sent, Reference: "TX-1"}))
 
 	nov, dec := f.summaryOf(t, 7, 2026, time.November), f.summaryOf(t, 7, 2026, time.December)
-	if len(nov) != 1 || nov[0].Transferred != 50 || len(dec) != 1 || dec[0].Transferred != 100 {
-		t.Fatalf("十一月=%+v 十二月=%+v", nov, dec)
+	if !slices.Equal(nov, november) || len(dec) != 1 || dec[0].Transferred != 150 {
+		t.Fatalf("十一月=%+v（補登前 %+v） 十二月=%+v", nov, november, dec)
+	}
+	list := f.transferPages(t, 7, 1)
+	if len(list) != 2 || list[0].Kind != "EXTERNAL" || !list[0].At.Equal(f.now) || list[0].SentOn == nil || !list[0].SentOn.Equal(sent) || list[1].SentOn != nil {
+		t.Fatalf("轉入紀錄=%+v", list)
 	}
 }
 

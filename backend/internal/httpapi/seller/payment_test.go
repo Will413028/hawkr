@@ -86,13 +86,13 @@ func ownedApp(t *testing.T, payments Payments) *App {
 
 func TestPaymentEnumsMatchTheModule(t *testing.T) {
 	for name, got := range map[string][]string{
-		"PaymentAccountStatus":      rpc.EnumMismatches[paymentpb.PaymentAccountStatus](payment.AccountStatusValues()),
-		"RequirementCollection":     rpc.EnumMismatches[paymentpb.RequirementCollection](payment.RequirementCollectionValues()),
-		"EmbeddedOnboardingRuntime": rpc.EnumMismatches[paymentpb.EmbeddedOnboardingRuntime](payment.EmbeddedRuntimeValues()),
-		"EarningsHoldReason":        rpc.EnumMismatches[paymentpb.EarningsHoldReason](payment.EarningsHoldReasonValues()),
-		"EarningsEntrySource":       rpc.EnumMismatches[paymentpb.EarningsEntrySource](payment.EarningsSourceValues()),
-		"EarningsEntryKind":         rpc.EnumMismatches[paymentpb.EarningsEntryKind](payment.EarningsEntryKindValues()),
-		"PayoutTransferKind":        rpc.EnumMismatches[paymentpb.PayoutTransferKind](payment.PayoutTransferKindValues()),
+		"PaymentAccountStatus":  rpc.EnumMismatches[paymentpb.PaymentAccountStatus](payment.AccountStatusValues()),
+		"RequirementCollection": rpc.EnumMismatches[paymentpb.RequirementCollection](payment.RequirementCollectionValues()),
+		"EmbeddedRuntime":       rpc.EnumMismatches[paymentpb.EmbeddedRuntime](payment.EmbeddedRuntimeValues()),
+		"EarningsHoldReason":    rpc.EnumMismatches[paymentpb.EarningsHoldReason](payment.EarningsHoldReasonValues()),
+		"EarningsEntrySource":   rpc.EnumMismatches[paymentpb.EarningsEntrySource](payment.EarningsSourceValues()),
+		"EarningsEntryKind":     rpc.EnumMismatches[paymentpb.EarningsEntryKind](payment.EarningsEntryKindValues()),
+		"PayoutTransferKind":    rpc.EnumMismatches[paymentpb.PayoutTransferKind](payment.PayoutTransferKindValues()),
 	} {
 		if len(got) != 0 {
 			t.Errorf("%s：%v", name, got)
@@ -215,15 +215,15 @@ func TestCreatePaymentOnboardingSessionReturnUrlsFollowTheAcceptLanguageHeader(t
 func TestCreatePaymentOnboardingSessionPassesOnlyKnownRuntimesToPayment(t *testing.T) {
 	m := &paymentModule{}
 	app := ownedApp(t, m)
-	connectJS := paymentpb.EmbeddedOnboardingRuntime_EMBEDDED_ONBOARDING_RUNTIME_STRIPE_CONNECT_JS
+	connectJS := paymentpb.EmbeddedRuntime_EMBEDDED_RUNTIME_STRIPE_CONNECT_JS
 	for name, c := range map[string]struct {
-		in   []paymentpb.EmbeddedOnboardingRuntime
+		in   []paymentpb.EmbeddedRuntime
 		want []payment.EmbeddedRuntime
 	}{
 		"空清單":                   {nil, nil},
-		"宣告 Connect.js":         {[]paymentpb.EmbeddedOnboardingRuntime{connectJS}, []payment.EmbeddedRuntime{payment.RuntimeStripeConnectJS}},
-		"只有 UNSPECIFIED 與不認得的值": {[]paymentpb.EmbeddedOnboardingRuntime{0, 99}, nil},
-		"混合":                    {[]paymentpb.EmbeddedOnboardingRuntime{99, connectJS, 0}, []payment.EmbeddedRuntime{payment.RuntimeStripeConnectJS}},
+		"宣告 Connect.js":         {[]paymentpb.EmbeddedRuntime{connectJS}, []payment.EmbeddedRuntime{payment.RuntimeStripeConnectJS}},
+		"只有 UNSPECIFIED 與不認得的值": {[]paymentpb.EmbeddedRuntime{0, 99}, nil},
+		"混合":                    {[]paymentpb.EmbeddedRuntime{99, connectJS, 0}, []payment.EmbeddedRuntime{payment.RuntimeStripeConnectJS}},
 	} {
 		req := &pb.CreatePaymentOnboardingSessionRequest{StoreId: "11", Destination: destCert, EmbeddedRuntimes: c.in}
 		if _, err := app.CreatePaymentOnboardingSession(accountContext(7), connect.NewRequest(req)); err != nil {
@@ -236,10 +236,10 @@ func TestCreatePaymentOnboardingSessionPassesOnlyKnownRuntimesToPayment(t *testi
 }
 
 func TestEmbeddedRuntimesMapsEveryProtoValue(t *testing.T) {
-	vs := paymentpb.EmbeddedOnboardingRuntime(0).Descriptor().Values()
+	vs := paymentpb.EmbeddedRuntime(0).Descriptor().Values()
 	for i := range vs.Len() {
-		e := paymentpb.EmbeddedOnboardingRuntime(vs.Get(i).Number())
-		got := embeddedRuntimes([]paymentpb.EmbeddedOnboardingRuntime{e})
+		e := paymentpb.EmbeddedRuntime(vs.Get(i).Number())
+		got := embeddedRuntimes([]paymentpb.EmbeddedRuntime{e})
 		if e == 0 {
 			if len(got) != 0 {
 				t.Errorf("UNSPECIFIED 不該傳下去：%v", got)
@@ -250,7 +250,7 @@ func TestEmbeddedRuntimesMapsEveryProtoValue(t *testing.T) {
 			t.Errorf("%s：轉成 %v", e, got)
 		}
 	}
-	if got := embeddedRuntimes([]paymentpb.EmbeddedOnboardingRuntime{99}); len(got) != 0 {
+	if got := embeddedRuntimes([]paymentpb.EmbeddedRuntime{99}); len(got) != 0 {
 		t.Errorf("不認得的值傳下去了：%v", got)
 	}
 }

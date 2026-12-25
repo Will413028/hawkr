@@ -709,6 +709,7 @@
 			"viewEarnings": "查看收入",
 			"storeLabel": "店家",
 			"closedStore": "{name}（已關閉）",
+			"closedStoreUnnamed": "商店 {code}（已關閉）",
 			"loading": "載入中…",
 			"loadFailed": "無法讀取收入，請稍後再試。",
 			"retry": "重試",
@@ -760,7 +761,8 @@
 				"transfer": "轉入收款帳戶",
 				"reversal": "從收款帳戶收回",
 				"external": "平台以其他方式撥付",
-				"other": "其他"
+				"other": "其他",
+				"sentDate": "匯款日 {date}"
 			},
 			"row": {
 				"orderNo": "訂單編號 {orderNo}",

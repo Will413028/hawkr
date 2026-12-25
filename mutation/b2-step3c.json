@@ -4,8 +4,8 @@
    "id": "refund-cap-removed",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\tif in.Amount > order.Amount-totals.Withheld {\n\t\t\treturn apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the refund total exceeds the order receivable\")\n\t\t}",
-   "new": "\t\t_ = totals",
+   "old": "\t\tif in.Amount > order.Amount-withheld {\n\t\t\treturn apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the refund total exceeds the order receivable\")\n\t\t}",
+   "new": "\t\t_ = withheld",
    "test": "internal/modules/payment ^(TestCreateRefundWritesThePendingRowAndTheJobEnforcesTheCapAndIsIdempotentByKey|TestTwoConcurrentRefundsThatTogetherExceedThePaymentCreateExactlyOne)$",
    "why": "拿掉累計上限：第 101 元的退款被接受，併發的兩筆（各 60）都成立。"
   },
@@ -139,8 +139,8 @@
    "id": "refund-cap-overflow",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "if in.Amount > order.Amount-totals.Withheld {",
-   "new": "if totals.Withheld+in.Amount > order.Amount {",
+   "old": "if in.Amount > order.Amount-withheld {",
+   "new": "if withheld+in.Amount > order.Amount {",
    "test": "internal/modules/payment ^(TestARefundOfMaxInt64AfterAnExistingRefundIsRefusedByTheCap)$",
    "why": "累計上限改回會回繞的加法：MaxInt64 的退款被接受。"
   },

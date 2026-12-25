@@ -1,6 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
-	EmbeddedOnboardingRuntime,
+	EmbeddedRuntime,
 	PaymentAccountStatus,
 } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import {
@@ -53,7 +53,7 @@ export async function createPaymentOnboardingSession(
 	const res = await client().createPaymentOnboardingSession({
 		storeId,
 		destination,
-		embeddedRuntimes: [EmbeddedOnboardingRuntime.STRIPE_CONNECT_JS],
+		embeddedRuntimes: [EmbeddedRuntime.STRIPE_CONNECT_JS],
 	});
 	return onboardingSessionOf(res.session);
 }

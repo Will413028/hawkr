@@ -3861,7 +3861,7 @@ public nonisolated struct Hawkr_Seller_V1alpha1_CreatePaymentOnboardingSessionRe
   public var destination: Hawkr_Seller_V1alpha1_OnboardingReturnDestination = .unspecified
 
   /// 呼叫端能承載的內嵌執行環境；空表示不能內嵌（一律拿託管連結）。不認得的值與 UNSPECIFIED 忽略。
-  public var embeddedRuntimes: [Hawkr_Payment_V1alpha1_EmbeddedOnboardingRuntime] = []
+  public var embeddedRuntimes: [Hawkr_Payment_V1alpha1_EmbeddedRuntime] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -5347,41 +5347,63 @@ public nonisolated struct Hawkr_Seller_V1alpha1_BlockedBuyer: Sendable {
   fileprivate var _createTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
-public nonisolated struct Hawkr_Seller_V1alpha1_PayoutStore: Sendable {
+public nonisolated struct Hawkr_Seller_V1alpha1_PayoutStore: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  public var storeID: String = String()
+  public var storeID: String {
+    get {_storage._storeID}
+    set {_uniqueStorage()._storeID = newValue}
+  }
 
-  public var storeName: String = String()
+  public var storeName: String {
+    get {_storage._storeName}
+    set {_uniqueStorage()._storeName = newValue}
+  }
 
-  public var status: Hawkr_Seller_V1alpha1_StoreStatus = .unspecified
+  public var status: Hawkr_Seller_V1alpha1_StoreStatus {
+    get {_storage._status}
+    set {_uniqueStorage()._status = newValue}
+  }
 
   public var paymentAccount: Hawkr_Seller_V1alpha1_PaymentAccount {
-    get {_paymentAccount ?? Hawkr_Seller_V1alpha1_PaymentAccount()}
-    set {_paymentAccount = newValue}
+    get {_storage._paymentAccount ?? Hawkr_Seller_V1alpha1_PaymentAccount()}
+    set {_uniqueStorage()._paymentAccount = newValue}
   }
   /// Returns true if `paymentAccount` has been explicitly set.
-  public var hasPaymentAccount: Bool {self._paymentAccount != nil}
+  public var hasPaymentAccount: Bool {_storage._paymentAccount != nil}
   /// Clears the value of `paymentAccount`. Subsequent reads from it will return its default value.
-  public mutating func clearPaymentAccount() {self._paymentAccount = nil}
+  public mutating func clearPaymentAccount() {_uniqueStorage()._paymentAccount = nil}
 
   public var paymentTask: Hawkr_Seller_V1alpha1_OnboardingTask {
-    get {_paymentTask ?? Hawkr_Seller_V1alpha1_OnboardingTask()}
-    set {_paymentTask = newValue}
+    get {_storage._paymentTask ?? Hawkr_Seller_V1alpha1_OnboardingTask()}
+    set {_uniqueStorage()._paymentTask = newValue}
   }
   /// Returns true if `paymentTask` has been explicitly set.
-  public var hasPaymentTask: Bool {self._paymentTask != nil}
+  public var hasPaymentTask: Bool {_storage._paymentTask != nil}
   /// Clears the value of `paymentTask`. Subsequent reads from it will return its default value.
-  public mutating func clearPaymentTask() {self._paymentTask = nil}
+  public mutating func clearPaymentTask() {_uniqueStorage()._paymentTask = nil}
+
+  public var storeCode: String {
+    get {_storage._storeCode}
+    set {_uniqueStorage()._storeCode = newValue}
+  }
+
+  public var createTime: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_storage._createTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._createTime = newValue}
+  }
+  /// Returns true if `createTime` has been explicitly set.
+  public var hasCreateTime: Bool {_storage._createTime != nil}
+  /// Clears the value of `createTime`. Subsequent reads from it will return its default value.
+  public mutating func clearCreateTime() {_uniqueStorage()._createTime = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
-  fileprivate var _paymentAccount: Hawkr_Seller_V1alpha1_PaymentAccount? = nil
-  fileprivate var _paymentTask: Hawkr_Seller_V1alpha1_OnboardingTask? = nil
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 public nonisolated struct Hawkr_Seller_V1alpha1_GetMyPayoutStoresRequest: Sendable {
@@ -5681,15 +5703,6 @@ public nonisolated struct Hawkr_Seller_V1alpha1_EarningsEntry: @unchecked Sendab
   /// Clears the value of `recordTime`. Subsequent reads from it will return its default value.
   public mutating func clearRecordTime() {_uniqueStorage()._recordTime = nil}
 
-  public var occurTime: SwiftProtobuf.Google_Protobuf_Timestamp {
-    get {_storage._occurTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
-    set {_uniqueStorage()._occurTime = newValue}
-  }
-  /// Returns true if `occurTime` has been explicitly set.
-  public var hasOccurTime: Bool {_storage._occurTime != nil}
-  /// Clears the value of `occurTime`. Subsequent reads from it will return its default value.
-  public mutating func clearOccurTime() {_uniqueStorage()._occurTime = nil}
-
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -5756,12 +5769,22 @@ public nonisolated struct Hawkr_Seller_V1alpha1_PayoutTransfer: Sendable {
   /// Clears the value of `transferTime`. Subsequent reads from it will return its default value.
   public mutating func clearTransferTime() {self._transferTime = nil}
 
+  public var sentDate: Google_Type_Date {
+    get {_sentDate ?? Google_Type_Date()}
+    set {_sentDate = newValue}
+  }
+  /// Returns true if `sentDate` has been explicitly set.
+  public var hasSentDate: Bool {self._sentDate != nil}
+  /// Clears the value of `sentDate`. Subsequent reads from it will return its default value.
+  public mutating func clearSentDate() {self._sentDate = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _amount: Google_Type_Money? = nil
   fileprivate var _transferTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _sentDate: Google_Type_Date? = nil
 }
 
 public nonisolated struct Hawkr_Seller_V1alpha1_ListMyPayoutTransfersRequest: Sendable {
@@ -5801,7 +5824,7 @@ public nonisolated struct Hawkr_Seller_V1alpha1_CreatePayoutViewSessionRequest: 
 
   public var storeID: String = String()
 
-  public var embeddedRuntimes: [Hawkr_Payment_V1alpha1_EmbeddedOnboardingRuntime] = []
+  public var embeddedRuntimes: [Hawkr_Payment_V1alpha1_EmbeddedRuntime] = []
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -11709,53 +11732,111 @@ nonisolated extension Hawkr_Seller_V1alpha1_BlockedBuyer: SwiftProtobuf.Message,
 
 nonisolated extension Hawkr_Seller_V1alpha1_PayoutStore: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PayoutStore"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}store_id\0\u{3}store_name\0\u{1}status\0\u{3}payment_account\0\u{3}payment_task\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}store_id\0\u{3}store_name\0\u{1}status\0\u{3}payment_account\0\u{3}payment_task\0\u{3}store_code\0\u{3}create_time\0")
+
+  fileprivate class _StorageClass {
+    var _storeID: String = String()
+    var _storeName: String = String()
+    var _status: Hawkr_Seller_V1alpha1_StoreStatus = .unspecified
+    var _paymentAccount: Hawkr_Seller_V1alpha1_PaymentAccount? = nil
+    var _paymentTask: Hawkr_Seller_V1alpha1_OnboardingTask? = nil
+    var _storeCode: String = String()
+    var _createTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _storeID = source._storeID
+      _storeName = source._storeName
+      _status = source._status
+      _paymentAccount = source._paymentAccount
+      _paymentTask = source._paymentTask
+      _storeCode = source._storeCode
+      _createTime = source._createTime
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.storeID) }()
-      case 2: try { try decoder.decodeSingularStringField(value: &self.storeName) }()
-      case 3: try { try decoder.decodeSingularEnumField(value: &self.status) }()
-      case 4: try { try decoder.decodeSingularMessageField(value: &self._paymentAccount) }()
-      case 5: try { try decoder.decodeSingularMessageField(value: &self._paymentTask) }()
-      default: break
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._storeID) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._storeName) }()
+        case 3: try { try decoder.decodeSingularEnumField(value: &_storage._status) }()
+        case 4: try { try decoder.decodeSingularMessageField(value: &_storage._paymentAccount) }()
+        case 5: try { try decoder.decodeSingularMessageField(value: &_storage._paymentTask) }()
+        case 6: try { try decoder.decodeSingularStringField(value: &_storage._storeCode) }()
+        case 7: try { try decoder.decodeSingularMessageField(value: &_storage._createTime) }()
+        default: break
+        }
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    if !self.storeID.isEmpty {
-      try visitor.visitSingularStringField(value: self.storeID, fieldNumber: 1)
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._storeID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._storeID, fieldNumber: 1)
+      }
+      if !_storage._storeName.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._storeName, fieldNumber: 2)
+      }
+      if _storage._status != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._status, fieldNumber: 3)
+      }
+      try { if let v = _storage._paymentAccount {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+      } }()
+      try { if let v = _storage._paymentTask {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+      } }()
+      if !_storage._storeCode.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._storeCode, fieldNumber: 6)
+      }
+      try { if let v = _storage._createTime {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+      } }()
     }
-    if !self.storeName.isEmpty {
-      try visitor.visitSingularStringField(value: self.storeName, fieldNumber: 2)
-    }
-    if self.status != .unspecified {
-      try visitor.visitSingularEnumField(value: self.status, fieldNumber: 3)
-    }
-    try { if let v = self._paymentAccount {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
-    } }()
-    try { if let v = self._paymentTask {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
-    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Seller_V1alpha1_PayoutStore, rhs: Hawkr_Seller_V1alpha1_PayoutStore) -> Bool {
-    if lhs.storeID != rhs.storeID {return false}
-    if lhs.storeName != rhs.storeName {return false}
-    if lhs.status != rhs.status {return false}
-    if lhs._paymentAccount != rhs._paymentAccount {return false}
-    if lhs._paymentTask != rhs._paymentTask {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._storeID != rhs_storage._storeID {return false}
+        if _storage._storeName != rhs_storage._storeName {return false}
+        if _storage._status != rhs_storage._status {return false}
+        if _storage._paymentAccount != rhs_storage._paymentAccount {return false}
+        if _storage._paymentTask != rhs_storage._paymentTask {return false}
+        if _storage._storeCode != rhs_storage._storeCode {return false}
+        if _storage._createTime != rhs_storage._createTime {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -12152,7 +12233,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_GetMyEarningsSummaryResponse: SwiftP
 
 nonisolated extension Hawkr_Seller_V1alpha1_EarningsEntry: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".EarningsEntry"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}source\0\u{1}kind\0\u{3}order_no\0\u{3}gross_amount\0\u{3}fee_amount\0\u{3}net_amount\0\u{3}order_amount\0\u{3}record_time\0\u{3}occur_time\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}source\0\u{1}kind\0\u{3}order_no\0\u{3}gross_amount\0\u{3}fee_amount\0\u{3}net_amount\0\u{3}order_amount\0\u{3}record_time\0\u{b}occur_time\0\u{c}\u{a}\u{1}")
 
   fileprivate class _StorageClass {
     var _id: String = String()
@@ -12164,7 +12245,6 @@ nonisolated extension Hawkr_Seller_V1alpha1_EarningsEntry: SwiftProtobuf.Message
     var _netAmount: Google_Type_Money? = nil
     var _orderAmount: Google_Type_Money? = nil
     var _recordTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
-    var _occurTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -12184,7 +12264,6 @@ nonisolated extension Hawkr_Seller_V1alpha1_EarningsEntry: SwiftProtobuf.Message
       _netAmount = source._netAmount
       _orderAmount = source._orderAmount
       _recordTime = source._recordTime
-      _occurTime = source._occurTime
     }
   }
 
@@ -12212,7 +12291,6 @@ nonisolated extension Hawkr_Seller_V1alpha1_EarningsEntry: SwiftProtobuf.Message
         case 7: try { try decoder.decodeSingularMessageField(value: &_storage._netAmount) }()
         case 8: try { try decoder.decodeSingularMessageField(value: &_storage._orderAmount) }()
         case 9: try { try decoder.decodeSingularMessageField(value: &_storage._recordTime) }()
-        case 10: try { try decoder.decodeSingularMessageField(value: &_storage._occurTime) }()
         default: break
         }
       }
@@ -12252,9 +12330,6 @@ nonisolated extension Hawkr_Seller_V1alpha1_EarningsEntry: SwiftProtobuf.Message
       try { if let v = _storage._recordTime {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
       } }()
-      try { if let v = _storage._occurTime {
-        try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
-      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -12273,7 +12348,6 @@ nonisolated extension Hawkr_Seller_V1alpha1_EarningsEntry: SwiftProtobuf.Message
         if _storage._netAmount != rhs_storage._netAmount {return false}
         if _storage._orderAmount != rhs_storage._orderAmount {return false}
         if _storage._recordTime != rhs_storage._recordTime {return false}
-        if _storage._occurTime != rhs_storage._occurTime {return false}
         return true
       }
       if !storagesAreEqual {return false}
@@ -12360,7 +12434,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_ListMyEarningsEntriesResponse: Swift
 
 nonisolated extension Hawkr_Seller_V1alpha1_PayoutTransfer: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".PayoutTransfer"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}kind\0\u{3}order_no\0\u{1}amount\0\u{3}transfer_time\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}kind\0\u{3}order_no\0\u{1}amount\0\u{3}transfer_time\0\u{3}sent_date\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -12373,6 +12447,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_PayoutTransfer: SwiftProtobuf.Messag
       case 3: try { try decoder.decodeSingularStringField(value: &self.orderNo) }()
       case 4: try { try decoder.decodeSingularMessageField(value: &self._amount) }()
       case 5: try { try decoder.decodeSingularMessageField(value: &self._transferTime) }()
+      case 6: try { try decoder.decodeSingularMessageField(value: &self._sentDate) }()
       default: break
       }
     }
@@ -12398,6 +12473,9 @@ nonisolated extension Hawkr_Seller_V1alpha1_PayoutTransfer: SwiftProtobuf.Messag
     try { if let v = self._transferTime {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
     } }()
+    try { if let v = self._sentDate {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -12407,6 +12485,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_PayoutTransfer: SwiftProtobuf.Messag
     if lhs.orderNo != rhs.orderNo {return false}
     if lhs._amount != rhs._amount {return false}
     if lhs._transferTime != rhs._transferTime {return false}
+    if lhs._sentDate != rhs._sentDate {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

@@ -39,18 +39,18 @@
   {
    "id": "reversal-ignores-the-entitlement",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "confirmed:        max(net-refunds.SettleAccepted-disputes.Accepted, 0),",
-   "new": "confirmed:        net,",
+   "file": "backend/internal/modules/payment/db/migrations/20261225100951_order_entitlements.sql",
+   "old": "GREATEST(COALESCE(o.settlement_net, 0) - r.accepted - d.accepted, 0)::bigint AS confirmed",
+   "new": "COALESCE(o.settlement_net, 0)::bigint AS confirmed",
    "test": "internal/modules/payment ^TestSettlementExample1ARefundAfterTheTransferTakesBackItsSettlementAmount$",
    "why": "已確認應得不扣退款，轉出的款項不會被收回。"
   },
   {
    "id": "entitlement-uses-gross-instead-of-net",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "ent := entitlementOf(*order.SettlementNet, refunds, disputes, moved)",
-   "new": "ent := entitlementOf(*order.SettlementAmount, refunds, disputes, moved)",
+   "file": "backend/internal/modules/payment/db/migrations/20261225100951_order_entitlements.sql",
+   "old": "    GREATEST(COALESCE(o.settlement_net, 0) - r.withheld - d.withheld, 0)::bigint AS conservative,\n    GREATEST(COALESCE(o.settlement_net, 0) - r.accepted - d.accepted, 0)::bigint AS confirmed",
+   "new": "    GREATEST(COALESCE(o.settlement_amount, 0) - r.withheld - d.withheld, 0)::bigint AS conservative,\n    GREATEST(COALESCE(o.settlement_amount, 0) - r.accepted - d.accepted, 0)::bigint AS confirmed",
    "test": "internal/modules/payment ^TestSettlementExample1ARefundAfterTheTransferTakesBackItsSettlementAmount$",
    "why": "應得以毛額為基數，手續費變成平台付。"
   },
@@ -111,9 +111,9 @@
   {
    "id": "refund-without-settlement-amount-counts-as-zero",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/store/orders.sql.go",
-   "old": "AND r.status <> 'WAIVED' AND r.settlement_amount IS NULL",
-   "new": "AND r.status <> 'WAIVED' AND FALSE AND r.settlement_amount IS NULL",
+   "file": "backend/internal/modules/payment/db/migrations/20261225100951_order_entitlements.sql",
+   "old": "AND x.status <> 'WAIVED' AND x.settlement_amount IS NULL",
+   "new": "AND x.status <> 'WAIVED' AND FALSE AND x.settlement_amount IS NULL",
    "test": "internal/modules/payment ^TestARefundWithoutASettlementAmountMakesTheWholeOrderWaitUntilItArrives$",
    "why": "沒有入帳金額的退款被當成 0 扣，訂單不等就照滿額轉出。"
   },
@@ -211,8 +211,8 @@
    "id": "blocked-list-owes-from-the-order-amount",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "diff := entitlementOf(*order.SettlementNet, refunds, disputes, moved).difference()\n\tif diff == 0 {\n\t\treturn nil, nil",
-   "new": "diff := entitlementOf(order.Amount, refunds, disputes, moved).difference()\n\tif diff == 0 {\n\t\treturn nil, nil",
+   "old": "diff := entitlementOf(facts, moved).difference()\n\tif diff == 0 {\n\t\treturn nil, nil",
+   "new": "facts.Conservative, facts.Confirmed = order.Amount, order.Amount\n\tdiff := entitlementOf(facts, moved).difference()\n\tif diff == 0 {\n\t\treturn nil, nil",
    "test": "internal/modules/payment ^TestTheBlockedListOwesFromTheSettlementNetAndStaysEmptyWhileFactsAreIncomplete$",
    "why": "後台清單的待補金額以訂單幣別金額為基數，和入帳幣別的已移動金額相減。"
   },
@@ -220,8 +220,8 @@
    "id": "blocked-list-fills-the-amount-while-facts-are-incomplete",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "\tif err != nil || !known {\n\t\treturn nil, err\n\t}\n\trefunds, err := q.RefundTotals(ctx, order.ID)",
-   "new": "\tif err != nil || !known && false {\n\t\treturn nil, err\n\t}\n\trefunds, err := q.RefundTotals(ctx, order.ID)",
+   "old": "if err != nil || !facts.FactsKnown {\n\t\treturn nil, err",
+   "new": "if err != nil || !facts.FactsKnown && false {\n\t\treturn nil, err",
    "test": "internal/modules/payment ^TestTheBlockedListOwesFromTheSettlementNetAndStaysEmptyWhileFactsAreIncomplete$",
    "why": "退款入帳金額還沒到就算待補金額，算出一個不成立的數字。"
   },

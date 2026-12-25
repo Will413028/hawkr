@@ -319,7 +319,6 @@ type EarningsEntry struct {
 	OrderAmount   int64
 	OrderCurrency string
 	RecordedAt    time.Time
-	OccurredAt    time.Time
 }
 
 type EarningsEntryPage struct {
@@ -334,6 +333,7 @@ type PayoutTransfer struct {
 	Amount   int64
 	Currency string
 	At       time.Time
+	SentOn   *time.Time
 }
 
 type PayoutTransferPage struct {

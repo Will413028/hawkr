@@ -1,10 +1,10 @@
 # payment 模組
 
-<!-- 只放改這個模組前必須知道的規則，上限 6,000 bytes（根目錄 `.agentfile-lint.toml`）。行為規格與已知限制寫在模組規格（見職責段），理由寫在 ADR。 -->
+<!-- 只放改這個模組前要知道的規則，上限 6,000 bytes（根目錄 `.agentfile-lint.toml`）。行為規格與已知限制寫在模組規格（見職責段），理由寫在 ADR。 -->
 
 ## 職責
 
-收款與付款。收款帳戶（ADR D28）：外部帳戶快取、建立與同步 job、輪詢、port 與 adapter、事件 handler、後台的讀取與重試，給 seller 與後台用。付款：PaymentIntent、同步與補掃、事件 handler、賣家款項的訂單層級對平（轉帳與收回合成移動）、退款。行為規格索引在 `backend/docs/modules/payment.md`，各節拆在 `backend/docs/modules/payment/`。
+收款與付款。收款帳戶（ADR D28）：外部帳戶快取、建立與同步 job、輪詢、port 與 adapter、事件 handler、後台的讀取與重試，給 seller 與後台用。付款：PaymentIntent、同步與補掃、事件 handler、賣家款項的訂單層級對平（轉帳與收回合成移動）、退款。行為規格索引在 `backend/docs/modules/payment.md`。
 
 ## 擁有的資料
 
@@ -32,7 +32,7 @@ schema `payment`（`db/schema.sql`）：`accounts`（收款帳戶，擁有者鍵
 - 結果不明的建立（呼叫過、沒有外部 ID）：自動重送到 7 天為止，管理員重試在冪等鍵保存期內重送同一把鍵、超過才確認後換鍵（D63）。守門：`TestAnUnresolvedCreatePast7DaysReachesTheTerminalStateAndNothingIsEverReplayedPastTheRetention`。
 - 「已建立」是第二步成功（`create_completed_at`），不是有外部 ID：半建立的列不可開通、不輪詢、不同步（D59）。守門：`TestTheFirstStepIDIsKeptWhenTheSecondStepFailsAndAHalfCreatedRowIsNotOnboardable`。規格 §2。
 - 同步在寫快照的 transaction 內發 `PayoutAccountChanged`；payload 與明文 fingerprint 不寫 log、不保存。守門：`TestSyncPublishesPayoutAccountChangedInsideTheWrite`。規格 §3、§5。
-- 改金額事實的 transaction 鎖付款列後呼叫 `moneyChanged`；對平規則見 `internal/charge/AGENTS.md`。守門：`TestEveryMoneyFactWriteGoesThroughTheSingleEntry`。規格 §10。
+- 改金額事實的 transaction 鎖付款列後呼叫 `moneyChanged`；對平規則見 `internal/charge/AGENTS.md`。守門：`TestEveryMoneyFactWriteGoesThroughTheSingleEntry`、`TestEveryPaymentQueryThatWritesAFactTableIsClassified`。規格 §10。
 - 收入明細只增不改、不參與動錢決定；每日另一條 SQL 核對。守門：`TestEarningsEntriesCannotBeChangedOrDeleted`。
 - 收款事件的 handler 只排同步、不標記已處理；同步只把讀取開始前收到的事件標為已處理。守門：`TestAnEventArrivingWhileTheAccountIsBeingReadIsNotLostWhenItsSyncIsCoalesced`。規格 §3。
 
@@ -40,7 +40,7 @@ schema `payment`（`db/schema.sql`）：`accounts`（收款帳戶，擁有者鍵
 
 - 開通閘門、防詐 hash、可曝光公告：seller（讀自存的副本）。
 - inbox 的表、派送 job、補掃與清理：platform `internal/platform/inbox`。
-- 確認呼叫者是擁有者：seller 的入口（D30）。
+- 驗擁有者：seller 的入口（D30）。
 
 ## 決策紀錄
 

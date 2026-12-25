@@ -709,6 +709,7 @@
 			"viewEarnings": "View earnings",
 			"storeLabel": "Store",
 			"closedStore": "{name} (closed)",
+			"closedStoreUnnamed": "Store {code} (closed)",
 			"loading": "Loading…",
 			"loadFailed": "We couldn't load your earnings. Please try again later.",
 			"retry": "Retry",
@@ -760,7 +761,8 @@
 				"transfer": "Transferred to payout account",
 				"reversal": "Taken back from payout account",
 				"external": "Paid by the platform another way",
-				"other": "Other"
+				"other": "Other",
+				"sentDate": "Sent on {date}"
 			},
 			"row": {
 				"orderNo": "Order number {orderNo}",

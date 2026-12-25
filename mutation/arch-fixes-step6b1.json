@@ -30,16 +30,16 @@
   {
    "id": "needs-action-accepted",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/store/orders.sql.go",
-   "old": "FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS settle_accepted",
-   "new": "FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS settle_accepted",
+   "file": "backend/internal/modules/payment/db/migrations/20261225100951_order_entitlements.sql",
+   "old": "(r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE'))::boolean AS accepted",
+   "new": "(r.status IN ('REFUNDING', 'SUCCEEDED', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE'))::boolean AS accepted",
    "test": "internal/modules/payment ^TestARefundTheProviderFailsOnCreationIsReversedFromWhatWasAlreadyTransferred$",
    "why": "待處理的金額不再收回"
   },
   {
    "id": "waived-not-withheld",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261225100951_order_entitlements.sql",
    "old": "WHEN r.status IN ('NEEDS_ACTION', ",
    "new": "WHEN r.status IN ('WAIVED', 'NEEDS_ACTION', ",
    "test": "internal/modules/payment ^TestAWaivedRefundThatLaterSucceedsIsDeductedAgainAndAnnounced$",
@@ -57,8 +57,8 @@
   {
    "id": "estimate",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224100851_refund_review_fixes.sql",
-   "old": "THEN round(o.settlement_amount::numeric * r.amount / o.amount)::bigint END) AS settlement_amount",
+   "file": "backend/internal/modules/payment/db/migrations/20261225100951_order_entitlements.sql",
+   "old": "THEN e.amount END) AS settlement_amount",
    "new": "THEN 0 END) AS settlement_amount",
    "test": "internal/modules/payment ^TestACrossCurrencyRefusedRefundIsEstimatedAndReplacedByTheRealAmount$",
    "why": "沒有入帳金額時不估算"

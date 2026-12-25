@@ -86,3 +86,24 @@ describe("useRefreshPaymentAccount", () => {
 		expect(isStale()).toBe(true);
 	});
 });
+
+describe("收款帳戶重讀後的收入查詢", () => {
+	it("餘額與撥款檢視 session 一併失效", async () => {
+		rpc.refresh.mockResolvedValue(undefined);
+		const client = new QueryClient();
+		client.setQueryData(["seller", "storefront"], { store: { id: "11" } });
+		const keys = ["balances", "payout-session"].map((view) =>
+			queryKeys.seller.earnings(identity, { view, storeId: "11" }),
+		);
+		for (const key of keys) client.setQueryData(key, {});
+		const wrapper = ({ children }: { children: React.ReactNode }) =>
+			React.createElement(QueryClientProvider, { client }, children);
+		const { result } = renderHook(() => useRefreshPaymentAccount("11"), {
+			wrapper,
+		});
+		await result.current();
+		for (const key of keys) {
+			expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+		}
+	});
+});

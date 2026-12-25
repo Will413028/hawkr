@@ -152,49 +152,30 @@ type entitlement struct {
 	refundsUnsettled bool
 }
 
-func entitlementOf(net int64, refunds store.RefundTotalsRow, disputes store.DisputeTotalsRow, moved store.MovedTotalsRow) entitlement {
+func entitlementOf(facts store.PaymentOrderEntitlement, moved store.MovedTotalsRow) entitlement {
 	return entitlement{
-		conservative:     max(net-refunds.SettleWithheld-disputes.Withheld, 0),
-		confirmed:        max(net-refunds.SettleAccepted-disputes.Accepted, 0),
+		conservative:     facts.Conservative,
+		confirmed:        facts.Confirmed,
 		moved:            moved.Transferred - moved.Reversed + moved.External,
 		external:         moved.External,
-		refundsUnsettled: refunds.SettleWithheld > refunds.SettleAccepted,
+		refundsUnsettled: facts.RefundsUnsettled,
 	}
 }
 
 func outstandingOf(ctx context.Context, q *store.Queries, order store.PaymentPaymentOrder) (*int64, error) {
-	disputes, known, err := factsKnown(ctx, q, order)
-	if err != nil || !known {
-		return nil, err
-	}
-	refunds, err := q.RefundTotals(ctx, order.ID)
-	if err != nil {
+	facts, err := q.OrderEntitlement(ctx, order.ID)
+	if err != nil || !facts.FactsKnown {
 		return nil, err
 	}
 	moved, err := q.MovedTotals(ctx, order.ID)
 	if err != nil {
 		return nil, err
 	}
-	diff := entitlementOf(*order.SettlementNet, refunds, disputes, moved).difference()
+	diff := entitlementOf(facts, moved).difference()
 	if diff == 0 {
 		return nil, nil
 	}
 	return &diff, nil
-}
-
-func factsKnown(ctx context.Context, q *store.Queries, order store.PaymentPaymentOrder) (store.DisputeTotalsRow, bool, error) {
-	if order.SettlementNet == nil {
-		return store.DisputeTotalsRow{}, false, nil
-	}
-	missing, err := q.OrderPaymentHasUnsettledRefund(ctx, order.PaymentID)
-	if err != nil || missing {
-		return store.DisputeTotalsRow{}, false, err
-	}
-	disputes, err := q.DisputeTotals(ctx, order.ID)
-	if err != nil {
-		return store.DisputeTotalsRow{}, false, err
-	}
-	return disputes, !disputes.AwaitingRecord, nil
 }
 
 func (e entitlement) difference() int64 {
@@ -255,22 +236,18 @@ func (s *Service) evaluate(ctx context.Context, q *store.Queries, order store.Pa
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return decision{}, err
 	}
-	disputes, known, err := factsKnown(ctx, q, order)
+	facts, err := q.OrderEntitlement(ctx, order.ID)
 	if err != nil {
 		return decision{}, err
 	}
-	if !known {
+	if !facts.FactsKnown {
 		return decision{step: stepFactsPending}, nil
-	}
-	refunds, err := q.RefundTotals(ctx, order.ID)
-	if err != nil {
-		return decision{}, err
 	}
 	moved, err := q.MovedTotals(ctx, order.ID)
 	if err != nil {
 		return decision{}, err
 	}
-	ent := entitlementOf(*order.SettlementNet, refunds, disputes, moved)
+	ent := entitlementOf(facts, moved)
 	diff := ent.difference()
 	if diff == 0 {
 		if ent.waitingForRefunds() {
@@ -447,11 +424,11 @@ func (s *Service) ReleaseOrderSettlement(ctx context.Context, orderNo string) (m
 		if err != nil {
 			return err
 		}
-		refunds, err := q.RefundTotals(ctx, order.ID)
+		withheld, err := q.WithheldRefundAmount(ctx, order.ID)
 		if err != nil {
 			return err
 		}
-		out = model.SettlementRelease{Amount: max(order.Amount-refunds.Withheld, 0), Currency: order.Currency, ReleasedAt: *order.ReleasedAt}
+		out = model.SettlementRelease{Amount: max(order.Amount-withheld, 0), Currency: order.Currency, ReleasedAt: *order.ReleasedAt}
 		if fresh {
 			return s.requestSettle(ctx, q, order.ID)
 		}

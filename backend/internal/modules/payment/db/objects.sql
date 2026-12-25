@@ -10,9 +10,12 @@ CREATE TYPE payment.pub_review_item AS (
 
 CREATE VIEW payment.refund_deductions AS
 SELECT r.id, r.payment_order_id, o.payment_id, r.amount, r.status,
-    COALESCE(c.settlement_amount, CASE WHEN r.status IN ('NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE') THEN round(o.settlement_amount::numeric * r.amount / o.amount)::bigint END) AS settlement_amount
+    COALESCE(c.settlement_amount, CASE WHEN r.status IN ('NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE') THEN e.amount END) AS settlement_amount,
+    (r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE'))::boolean AS accepted,
+    e.amount AS estimated_amount
 FROM payment.refunds r
 JOIN payment.payment_orders o ON o.id = r.payment_order_id
+CROSS JOIN LATERAL (SELECT round(o.settlement_amount::numeric * r.amount / o.amount)::bigint AS amount) e
 LEFT JOIN LATERAL (
     SELECT a.settlement_amount
     FROM payment.refund_attempts a
@@ -75,6 +78,33 @@ LEFT JOIN payment.dispute_orders x ON x.dispute_id = d.id AND x.payment_order_id
 WHERE d.platform_absorbed_at IS NULL
   AND (x.dispute_id IS NOT NULL OR d.allocation IS NULL)
   AND s.effective;
+
+CREATE VIEW payment.order_entitlements AS
+SELECT o.id AS payment_order_id,
+    (o.settlement_net IS NOT NULL AND NOT u.refund_unsettled AND NOT d.awaiting_record)::boolean AS facts_known,
+    d.awaiting_record::boolean AS awaiting_record,
+    GREATEST(COALESCE(o.settlement_net, 0) - r.withheld - d.withheld, 0)::bigint AS conservative,
+    GREATEST(COALESCE(o.settlement_net, 0) - r.accepted - d.accepted, 0)::bigint AS confirmed,
+    (r.withheld > r.accepted)::boolean AS refunds_unsettled
+FROM payment.payment_orders o
+CROSS JOIN LATERAL (
+    SELECT EXISTS (
+        SELECT 1 FROM payment.refund_deductions x WHERE x.payment_id = o.payment_id AND x.status <> 'WAIVED' AND x.settlement_amount IS NULL
+    ) AS refund_unsettled
+) u
+CROSS JOIN LATERAL (
+    SELECT COALESCE(SUM(x.settlement_amount), 0) AS withheld,
+        COALESCE(SUM(x.settlement_amount) FILTER (WHERE x.accepted), 0) AS accepted
+    FROM payment.refund_deductions x
+    WHERE x.payment_order_id = o.id
+) r
+CROSS JOIN LATERAL (
+    SELECT COALESCE(SUM(x.amount), 0) AS withheld,
+        COALESCE(SUM(x.amount) FILTER (WHERE x.closed), 0) AS accepted,
+        COALESCE(bool_or(x.awaiting_record), false) AS awaiting_record
+    FROM payment.dispute_deductions x
+    WHERE x.payment_order_id = o.id
+) d;
 
 CREATE FUNCTION payment.pub_review_items(at TIMESTAMPTZ) RETURNS SETOF payment.pub_review_item
 LANGUAGE sql STABLE

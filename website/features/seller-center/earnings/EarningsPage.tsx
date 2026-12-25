@@ -1,5 +1,6 @@
 "use client";
 
+import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
 	OnboardingTaskState,
 	type PayoutStore,
@@ -35,10 +36,14 @@ import TransferRecords from "./TransferRecords";
 
 const NEW_STORE_PATH = "/seller/onboarding";
 
-function currentMonth(): YearMonth {
-	const parts = taipeiParts(Date.now());
-	if (!parts) throw new Error("the current time is unreadable");
+function taipeiMonth(time: number | Date): YearMonth {
+	const parts = taipeiParts(time);
+	if (!parts) throw new Error("the month is unreadable");
 	return { year: parts.year, month: parts.month };
+}
+
+function currentMonth(): YearMonth {
+	return taipeiMonth(Date.now());
 }
 
 export default function EarningsPage() {
@@ -74,9 +79,11 @@ export default function EarningsPage() {
 				>
 					{stores.map((store) => (
 						<option key={store.storeId} value={store.storeId}>
-							{store.status === StoreStatus.CLOSED
-								? t("closedStore", { name: store.storeName })
-								: store.storeName}
+							{store.status !== StoreStatus.CLOSED
+								? store.storeName
+								: store.storeName
+									? t("closedStore", { name: store.storeName })
+									: t("closedStoreUnnamed", { code: store.storeCode })}
 						</option>
 					))}
 				</Select>
@@ -138,6 +145,9 @@ function StoreEarnings({
 	const canOpenOrders =
 		isCurrentStore && hasCapability(self, SellerCapability.ORDER_FULFILL);
 	const task = store.paymentTask;
+	const firstMonth = store.createTime
+		? taipeiMonth(timestampDate(store.createTime))
+		: latestMonth;
 
 	return (
 		<>
@@ -156,6 +166,7 @@ function StoreEarnings({
 			<EarningsSummarySection
 				storeId={store.storeId}
 				value={month}
+				first={firstMonth}
 				latest={latestMonth}
 				onChange={onMonthChange}
 			/>

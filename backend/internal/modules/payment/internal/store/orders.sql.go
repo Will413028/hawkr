@@ -128,19 +128,24 @@ func (q *Queries) LockPaymentOrderByOrderNo(ctx context.Context, orderNo string)
 	return i, err
 }
 
-const orderPaymentHasUnsettledRefund = `-- name: OrderPaymentHasUnsettledRefund :one
-SELECT EXISTS (
-    SELECT 1
-    FROM payment.refund_deductions r
-    WHERE r.payment_id = $1 AND r.status <> 'WAIVED' AND r.settlement_amount IS NULL
-) AS found
+const orderEntitlement = `-- name: OrderEntitlement :one
+SELECT payment_order_id, facts_known, awaiting_record, conservative, confirmed, refunds_unsettled
+FROM payment.order_entitlements
+WHERE payment_order_id = $1
 `
 
-func (q *Queries) OrderPaymentHasUnsettledRefund(ctx context.Context, paymentID uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, orderPaymentHasUnsettledRefund, paymentID)
-	var found bool
-	err := row.Scan(&found)
-	return found, err
+func (q *Queries) OrderEntitlement(ctx context.Context, paymentOrderID uuid.UUID) (PaymentOrderEntitlement, error) {
+	row := q.db.QueryRow(ctx, orderEntitlement, paymentOrderID)
+	var i PaymentOrderEntitlement
+	err := row.Scan(
+		&i.PaymentOrderID,
+		&i.FactsKnown,
+		&i.AwaitingRecord,
+		&i.Conservative,
+		&i.Confirmed,
+		&i.RefundsUnsettled,
+	)
+	return i, err
 }
 
 const paymentOrderByID = `-- name: PaymentOrderByID :one
@@ -241,34 +246,6 @@ func (q *Queries) PaymentOrdersOfPayment(ctx context.Context, paymentID uuid.UUI
 	return items, nil
 }
 
-const refundTotals = `-- name: RefundTotals :one
-SELECT COALESCE(SUM(r.amount) FILTER (WHERE r.status <> 'WAIVED'), 0)::bigint AS withheld,
-       COALESCE(SUM(r.amount) FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS accepted,
-       COALESCE(SUM(r.settlement_amount), 0)::bigint AS settle_withheld,
-       COALESCE(SUM(r.settlement_amount) FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS settle_accepted
-FROM payment.refund_deductions r
-WHERE r.payment_order_id = $1
-`
-
-type RefundTotalsRow struct {
-	Withheld       int64
-	Accepted       int64
-	SettleWithheld int64
-	SettleAccepted int64
-}
-
-func (q *Queries) RefundTotals(ctx context.Context, paymentOrderID uuid.UUID) (RefundTotalsRow, error) {
-	row := q.db.QueryRow(ctx, refundTotals, paymentOrderID)
-	var i RefundTotalsRow
-	err := row.Scan(
-		&i.Withheld,
-		&i.Accepted,
-		&i.SettleWithheld,
-		&i.SettleAccepted,
-	)
-	return i, err
-}
-
 const releasePaymentOrder = `-- name: ReleasePaymentOrder :one
 UPDATE payment.payment_orders
 SET released_at = COALESCE(released_at, $1::timestamptz)
@@ -364,4 +341,17 @@ func (q *Queries) SetSettleState(ctx context.Context, arg SetSettleStateParams) 
 		arg.ID,
 	)
 	return err
+}
+
+const withheldRefundAmount = `-- name: WithheldRefundAmount :one
+SELECT COALESCE(SUM(r.amount) FILTER (WHERE r.status <> 'WAIVED'), 0)::bigint AS withheld
+FROM payment.refund_deductions r
+WHERE r.payment_order_id = $1
+`
+
+func (q *Queries) WithheldRefundAmount(ctx context.Context, paymentOrderID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, withheldRefundAmount, paymentOrderID)
+	var withheld int64
+	err := row.Scan(&withheld)
+	return withheld, err
 }

@@ -820,8 +820,8 @@
       "serverOwned": false
     },
     {
-      "name": "hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime",
-      "tsName": "EmbeddedOnboardingRuntime",
+      "name": "hawkr.payment.v1alpha1.EmbeddedRuntime",
+      "tsName": "EmbeddedRuntime",
       "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
       "inCatalog": false,
       "serverOwned": false

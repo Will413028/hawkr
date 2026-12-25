@@ -9,6 +9,7 @@ import { usePathname } from "@/lib/intl/navigation";
 import { isDelegatedWorkspacePath } from "@/lib/navigation/delegated-workspace";
 import { footerPerspectiveForPathname } from "@/lib/navigation/footer-perspective";
 import { isStandaloneFlowPath } from "@/lib/navigation/standalone-flow";
+import { isStorelessEarnings } from "@/lib/seller/earnings-path";
 
 const FOOTER_RESERVE = "min-h-[var(--footer-reserve,560px)]";
 
@@ -18,7 +19,7 @@ export default function RoleAwareFooter({
 	categoryColumns: React.ReactNode;
 }) {
 	const pathname = usePathname() ?? "";
-	const { activeRole, status } = useAuth();
+	const { activeRole, hasSeller, status } = useAuth();
 	const [mounted, setMounted] = React.useState(false);
 	React.useEffect(() => setMounted(true), []);
 	if (isStandaloneFlowPath(pathname) || isDelegatedWorkspacePath(pathname)) {
@@ -36,7 +37,10 @@ export default function RoleAwareFooter({
 			/>
 		);
 	}
-	if (footerPerspectiveForPathname(pathname, activeRole) === "seller") {
+	if (
+		!isStorelessEarnings(pathname, status, hasSeller) &&
+		footerPerspectiveForPathname(pathname, activeRole) === "seller"
+	) {
 		return <SellerFooter />;
 	}
 	return <LegacyFooter categoryColumns={categoryColumns} />;

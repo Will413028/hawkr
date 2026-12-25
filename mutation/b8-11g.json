@@ -12,18 +12,18 @@
   {
    "id": "open-dispute-recovered-early",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/store/disputes.sql.go",
-   "old": "COALESCE(SUM(amount) FILTER (WHERE closed), 0)::bigint AS accepted",
-   "new": "COALESCE(SUM(amount), 0)::bigint AS accepted",
+   "file": "backend/internal/modules/payment/db/migrations/20261225100951_order_entitlements.sql",
+   "old": "COALESCE(SUM(x.amount) FILTER (WHERE x.closed), 0) AS accepted",
+   "new": "COALESCE(SUM(x.amount), 0) AS accepted",
    "test": "internal/modules/payment TestAnOpenDisputeTakesNothingBackUntilItIsLost",
    "why": "進行中的爭議算進確認應得，提早收回"
   },
   {
    "id": "open-dispute-not-withheld",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "max(net-refunds.SettleWithheld-disputes.Withheld, 0)",
-   "new": "max(net-refunds.SettleWithheld-disputes.Accepted, 0)",
+   "file": "backend/internal/modules/payment/db/migrations/20261225100951_order_entitlements.sql",
+   "old": "GREATEST(COALESCE(o.settlement_net, 0) - r.withheld - d.withheld, 0)::bigint AS conservative",
+   "new": "GREATEST(COALESCE(o.settlement_net, 0) - r.withheld - d.accepted, 0)::bigint AS conservative",
    "test": "internal/modules/payment TestAnOpenDisputeWithholdsTheUntransferredMoneyAndAWinReleasesIt",
    "why": "進行中的爭議不扣保守應得，照常轉出"
   },
@@ -93,9 +93,9 @@
   {
    "id": "missing-debit-record-treated-as-zero",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "return disputes, !disputes.AwaitingRecord, nil",
-   "new": "return disputes, true, nil",
+   "file": "backend/internal/modules/payment/db/migrations/20261225100951_order_entitlements.sql",
+   "old": "AND NOT d.awaiting_record)::boolean AS facts_known",
+   "new": ")::boolean AS facts_known",
    "test": "internal/modules/payment TestALostDisputeWithoutADebitRecordMovesNoMoneyUntilItAppears",
    "why": "沒有扣款紀錄當成 0 並視為已平衡"
   },
@@ -121,8 +121,8 @@
    "id": "account-activation-ignores-disputes",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/settle.sql.go",
-   "old": "- COALESCE((SELECT SUM(x.amount) FROM payment.dispute_deductions x WHERE x.payment_order_id = o.id), 0)",
-   "new": "- 0",
+   "old": "(SELECT t.conservative FROM payment.order_entitlements t WHERE t.payment_order_id = o.id)",
+   "new": "o.settlement_net - COALESCE((SELECT SUM(r.settlement_amount) FROM payment.refund_deductions r WHERE r.payment_order_id = o.id), 0)",
    "test": "internal/modules/payment TestActivatingAnAccountSkipsOrdersTheDisputeTookWhole",
    "why": "帳戶開通挑訂單時漏掉爭議扣項"
   },

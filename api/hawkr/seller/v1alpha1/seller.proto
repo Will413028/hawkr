@@ -1085,7 +1085,7 @@ message CreatePaymentOnboardingSessionRequest {
   // 回跳頁的網站語系取自請求的 Accept-Language；賣家 App 的回跳頁沒有語系前綴。
   OnboardingReturnDestination destination = 2 [(google.api.field_behavior) = REQUIRED];
   // 呼叫端能承載的內嵌執行環境；空表示不能內嵌（一律拿託管連結）。不認得的值與 UNSPECIFIED 忽略。
-  repeated hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime embedded_runtimes = 3;
+  repeated hawkr.payment.v1alpha1.EmbeddedRuntime embedded_runtimes = 3;
 }
 
 message CreatePaymentOnboardingSessionResponse {
@@ -1781,6 +1781,8 @@ message PayoutStore {
   StoreStatus status = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
   PaymentAccount payment_account = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   OnboardingTask payment_task = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string store_code = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message GetMyPayoutStoresRequest {}
@@ -1841,7 +1843,8 @@ message EarningsEntry {
   google.type.Money net_amount = 7;
   google.type.Money order_amount = 8;
   google.protobuf.Timestamp record_time = 9;
-  google.protobuf.Timestamp occur_time = 10;
+  reserved 10;
+  reserved "occur_time";
 }
 
 message ListMyEarningsEntriesRequest {
@@ -1861,6 +1864,7 @@ message PayoutTransfer {
   string order_no = 3;
   google.type.Money amount = 4;
   google.protobuf.Timestamp transfer_time = 5;
+  google.type.Date sent_date = 6;
 }
 
 message ListMyPayoutTransfersRequest {
@@ -1876,7 +1880,7 @@ message ListMyPayoutTransfersResponse {
 
 message CreatePayoutViewSessionRequest {
   string store_id = 1 [(google.api.field_behavior) = REQUIRED];
-  repeated hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime embedded_runtimes = 2;
+  repeated hawkr.payment.v1alpha1.EmbeddedRuntime embedded_runtimes = 2;
 }
 
 message CreatePayoutViewSessionResponse {

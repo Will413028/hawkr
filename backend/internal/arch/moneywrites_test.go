@@ -6,8 +6,6 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
-	"regexp"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -107,41 +105,57 @@ func (s *service) f() { s.change(func() { s.q.Write() }) }`, 1},
 }
 
 func TestEveryPaymentQueryThatWritesAFactTableIsClassified(t *testing.T) {
-	exempt := []string{
-		"InsertRefundAttempt", "CloseRefundAttempt", "MarkRefundCalled", "TouchPendingRefund",
-		"BumpRefundLookupFailures", "ClearRefundLookupFailures", "MarkRefundSettlementOverdue", "ResolveRefundDuplicate",
-	}
-	factWrite := regexp.MustCompile(`(?:INSERT INTO|UPDATE|DELETE FROM)\s+payment\.(?:refunds|refund_attempts|refund_closures|refund_duplicates|disputes|dispute_orders|earnings_entries)\b|\bSET\s+settlement_(?:currency|amount|net|fee)\b`)
-	name := regexp.MustCompile(`(?m)^-- name: (\w+)`)
 	paths, err := filepath.Glob(filepath.Join(moduleRoot(t), "internal", "modules", "payment", "db", "queries", "*.sql"))
 	if err != nil || len(paths) == 0 {
 		t.Fatalf("找不到查詢檔：%v", err)
 	}
-	var found []string
+	var sources []string
 	for _, path := range paths {
 		src, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		heads := name.FindAllSubmatchIndex(src, -1)
-		for i, h := range heads {
-			end := len(src)
-			if i+1 < len(heads) {
-				end = heads[i+1][0]
-			}
-			query := string(src[h[2]:h[3]])
-			if !factWrite.Match(src[h[1]:end]) {
-				continue
-			}
-			found = append(found, query)
-			if !slices.Contains(PaymentMoneyWrites.Methods, query) && !slices.Contains(exempt, query) {
-				t.Errorf("%s 寫了金額事實的表，卻沒有列進 PaymentMoneyWrites 或豁免名單", query)
-			}
-		}
+		sources = append(sources, string(src))
 	}
-	for _, q := range append(slices.Clone(PaymentMoneyWrites.Methods), exempt...) {
-		if !slices.Contains(found, q) {
-			t.Errorf("名單裡的 %s 不是寫入這些表的查詢", q)
-		}
+	for _, v := range CheckMoneyQueries(sources, PaymentMoneyWrites) {
+		t.Error(v)
+	}
+}
+
+func TestCheckMoneyQueriesRejectsAnUnclassifiedWrite(t *testing.T) {
+	rule := MoneyWrites{
+		Methods:       []string{"Listed"},
+		NonFactTables: []string{"queue"},
+		Exempt:        map[string]string{"Excused": "理由"},
+	}
+	base := "-- name: Listed :exec\nUPDATE payment.refunds SET a = 1;\n-- name: Excused :exec\nDELETE FROM payment.disputes;\n"
+	cases := []struct {
+		name, sql string
+		want      int
+	}{
+		{"只有分類過的寫入", "", 0},
+		{"新的寫入沒分類", "-- name: Fresh :exec\nUPDATE payment.payment_attempts SET superseded_at = now();\n", 1},
+		{"新的表預設算金額事實", "-- name: Fresh :exec\nINSERT INTO payment.adjustments (id) VALUES (1);\n", 1},
+		{"CTE 裡的寫入", "-- name: Fresh :exec\nWITH x AS (\n  UPDATE payment.refunds AS r SET a = 1 RETURNING r.id\n)\nSELECT id FROM x;\n", 1},
+		{"非金額事實的表不必分類", "-- name: Fresh :exec\nINSERT INTO payment.queue (id) VALUES (1);\n", 0},
+		{"只讀不算", "-- name: Fresh :one\nSELECT * FROM payment.refunds FOR UPDATE;\n", 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := CheckMoneyQueries([]string{base + c.sql}, rule)
+			if len(got) != c.want {
+				t.Fatalf("違規 %d 處，預期 %d：%v", len(got), c.want, got)
+			}
+		})
+	}
+	stale := rule
+	stale.Exempt = map[string]string{"Excused": "理由", "Gone": "理由"}
+	if got := CheckMoneyQueries([]string{base}, stale); len(got) != 1 {
+		t.Errorf("名單裡沒有對應的寫入查詢：違規 %v，預期 1", got)
+	}
+	blank := rule
+	blank.Exempt = map[string]string{"Excused": ""}
+	if got := CheckMoneyQueries([]string{base}, blank); len(got) != 1 {
+		t.Errorf("豁免沒有理由：違規 %v，預期 1", got)
 	}
 }

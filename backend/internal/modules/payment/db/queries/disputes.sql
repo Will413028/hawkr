@@ -69,13 +69,6 @@ SELECT effective, outcome
 FROM payment.dispute_states
 WHERE dispute_id = sqlc.arg(dispute_id);
 
--- name: DisputeTotals :one
-SELECT COALESCE(SUM(amount), 0)::bigint AS withheld,
-       COALESCE(SUM(amount) FILTER (WHERE closed), 0)::bigint AS accepted,
-       COALESCE(bool_or(awaiting_record), false)::boolean AS awaiting_record
-FROM payment.dispute_deductions
-WHERE payment_order_id = $1;
-
 -- name: SellerOrderDisputes :many
 SELECT s.outcome, d.closed_at, d.settlement_currency, d.settlement_debited, d.allocation,
        (d.platform_absorbed_at IS NOT NULL)::boolean AS absorbed,

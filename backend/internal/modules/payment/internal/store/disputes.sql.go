@@ -290,27 +290,6 @@ func (q *Queries) DisputeStatusesByExternal(ctx context.Context, arg DisputeStat
 	return items, nil
 }
 
-const disputeTotals = `-- name: DisputeTotals :one
-SELECT COALESCE(SUM(amount), 0)::bigint AS withheld,
-       COALESCE(SUM(amount) FILTER (WHERE closed), 0)::bigint AS accepted,
-       COALESCE(bool_or(awaiting_record), false)::boolean AS awaiting_record
-FROM payment.dispute_deductions
-WHERE payment_order_id = $1
-`
-
-type DisputeTotalsRow struct {
-	Withheld       int64
-	Accepted       int64
-	AwaitingRecord bool
-}
-
-func (q *Queries) DisputeTotals(ctx context.Context, paymentOrderID uuid.UUID) (DisputeTotalsRow, error) {
-	row := q.db.QueryRow(ctx, disputeTotals, paymentOrderID)
-	var i DisputeTotalsRow
-	err := row.Scan(&i.Withheld, &i.Accepted, &i.AwaitingRecord)
-	return i, err
-}
-
 const disputesByOrderNos = `-- name: DisputesByOrderNos :many
 SELECT DISTINCT ON (o.order_no)
        o.order_no,

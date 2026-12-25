@@ -112,11 +112,10 @@ enum RequirementCollection {
   REQUIREMENT_COLLECTION_PLATFORM = 2;
 }
 
-// EmbeddedOnboardingRuntime 是呼叫端能承載的內嵌開通執行環境。
-enum EmbeddedOnboardingRuntime {
-  EMBEDDED_ONBOARDING_RUNTIME_UNSPECIFIED = 0;
+enum EmbeddedRuntime {
+  EMBEDDED_RUNTIME_UNSPECIFIED = 0;
   // Stripe Connect.js（瀏覽器）。
-  EMBEDDED_ONBOARDING_RUNTIME_STRIPE_CONNECT_JS = 1;
+  EMBEDDED_RUNTIME_STRIPE_CONNECT_JS = 1;
 }
 
 // PaymentRefundStatus 是退款的狀態（只給後台）。

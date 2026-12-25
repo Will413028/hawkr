@@ -217,51 +217,50 @@ func (RequirementCollection) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{2}
 }
 
-// EmbeddedOnboardingRuntime 是呼叫端能承載的內嵌開通執行環境。
-type EmbeddedOnboardingRuntime int32
+type EmbeddedRuntime int32
 
 const (
-	EmbeddedOnboardingRuntime_EMBEDDED_ONBOARDING_RUNTIME_UNSPECIFIED EmbeddedOnboardingRuntime = 0
+	EmbeddedRuntime_EMBEDDED_RUNTIME_UNSPECIFIED EmbeddedRuntime = 0
 	// Stripe Connect.js（瀏覽器）。
-	EmbeddedOnboardingRuntime_EMBEDDED_ONBOARDING_RUNTIME_STRIPE_CONNECT_JS EmbeddedOnboardingRuntime = 1
+	EmbeddedRuntime_EMBEDDED_RUNTIME_STRIPE_CONNECT_JS EmbeddedRuntime = 1
 )
 
-// Enum value maps for EmbeddedOnboardingRuntime.
+// Enum value maps for EmbeddedRuntime.
 var (
-	EmbeddedOnboardingRuntime_name = map[int32]string{
-		0: "EMBEDDED_ONBOARDING_RUNTIME_UNSPECIFIED",
-		1: "EMBEDDED_ONBOARDING_RUNTIME_STRIPE_CONNECT_JS",
+	EmbeddedRuntime_name = map[int32]string{
+		0: "EMBEDDED_RUNTIME_UNSPECIFIED",
+		1: "EMBEDDED_RUNTIME_STRIPE_CONNECT_JS",
 	}
-	EmbeddedOnboardingRuntime_value = map[string]int32{
-		"EMBEDDED_ONBOARDING_RUNTIME_UNSPECIFIED":       0,
-		"EMBEDDED_ONBOARDING_RUNTIME_STRIPE_CONNECT_JS": 1,
+	EmbeddedRuntime_value = map[string]int32{
+		"EMBEDDED_RUNTIME_UNSPECIFIED":       0,
+		"EMBEDDED_RUNTIME_STRIPE_CONNECT_JS": 1,
 	}
 )
 
-func (x EmbeddedOnboardingRuntime) Enum() *EmbeddedOnboardingRuntime {
-	p := new(EmbeddedOnboardingRuntime)
+func (x EmbeddedRuntime) Enum() *EmbeddedRuntime {
+	p := new(EmbeddedRuntime)
 	*p = x
 	return p
 }
 
-func (x EmbeddedOnboardingRuntime) String() string {
+func (x EmbeddedRuntime) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (EmbeddedOnboardingRuntime) Descriptor() protoreflect.EnumDescriptor {
+func (EmbeddedRuntime) Descriptor() protoreflect.EnumDescriptor {
 	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[3].Descriptor()
 }
 
-func (EmbeddedOnboardingRuntime) Type() protoreflect.EnumType {
+func (EmbeddedRuntime) Type() protoreflect.EnumType {
 	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[3]
 }
 
-func (x EmbeddedOnboardingRuntime) Number() protoreflect.EnumNumber {
+func (x EmbeddedRuntime) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use EmbeddedOnboardingRuntime.Descriptor instead.
-func (EmbeddedOnboardingRuntime) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use EmbeddedRuntime.Descriptor instead.
+func (EmbeddedRuntime) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{3}
 }
 
@@ -1356,10 +1355,10 @@ const file_hawkr_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\x15RequirementCollection\x12&\n" +
 	"\"REQUIREMENT_COLLECTION_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fREQUIREMENT_COLLECTION_PROVIDER\x10\x01\x12#\n" +
-	"\x1fREQUIREMENT_COLLECTION_PLATFORM\x10\x02*{\n" +
-	"\x19EmbeddedOnboardingRuntime\x12+\n" +
-	"'EMBEDDED_ONBOARDING_RUNTIME_UNSPECIFIED\x10\x00\x121\n" +
-	"-EMBEDDED_ONBOARDING_RUNTIME_STRIPE_CONNECT_JS\x10\x01*\xf5\x02\n" +
+	"\x1fREQUIREMENT_COLLECTION_PLATFORM\x10\x02*[\n" +
+	"\x0fEmbeddedRuntime\x12 \n" +
+	"\x1cEMBEDDED_RUNTIME_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"EMBEDDED_RUNTIME_STRIPE_CONNECT_JS\x10\x01*\xf5\x02\n" +
 	"\x13PaymentRefundStatus\x12%\n" +
 	"!PAYMENT_REFUND_STATUS_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dPAYMENT_REFUND_STATUS_PENDING\x10\x01\x12#\n" +
@@ -1455,7 +1454,7 @@ var file_hawkr_payment_v1alpha1_payment_proto_goTypes = []any{
 	(PaymentStatus)(0),                  // 0: hawkr.payment.v1alpha1.PaymentStatus
 	(PaymentAccountStatus)(0),           // 1: hawkr.payment.v1alpha1.PaymentAccountStatus
 	(RequirementCollection)(0),          // 2: hawkr.payment.v1alpha1.RequirementCollection
-	(EmbeddedOnboardingRuntime)(0),      // 3: hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime
+	(EmbeddedRuntime)(0),                // 3: hawkr.payment.v1alpha1.EmbeddedRuntime
 	(PaymentRefundStatus)(0),            // 4: hawkr.payment.v1alpha1.PaymentRefundStatus
 	(PaymentMovementStatus)(0),          // 5: hawkr.payment.v1alpha1.PaymentMovementStatus
 	(PaymentMovementKind)(0),            // 6: hawkr.payment.v1alpha1.PaymentMovementKind

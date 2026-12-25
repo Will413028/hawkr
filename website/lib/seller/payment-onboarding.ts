@@ -29,24 +29,31 @@ export async function startOnboarding(
 		case "hosted":
 			return { kind: "redirect", url: session.url };
 		case "embedded": {
-			let first: string | null = session.clientSecret;
 			return {
 				kind: "embedded",
 				provider: session.provider,
 				publishableKey: session.publishableKey,
-				fetchClientSecret: () => {
-					if (first !== null) {
-						const secret = first;
-						first = null;
-						return Promise.resolve(secret);
-					}
-					return embeddedClientSecret(deps.createSession);
-				},
+				fetchClientSecret: oneTimeClientSecret(session.clientSecret, () =>
+					embeddedClientSecret(deps.createSession),
+				),
 			};
 		}
 		default:
 			throw new Error("unknown onboarding session");
 	}
+}
+
+export function oneTimeClientSecret(
+	first: string,
+	renew: () => Promise<string>,
+): () => Promise<string> {
+	let unused: string | null = first;
+	return () => {
+		if (unused === null) return renew();
+		const secret = unused;
+		unused = null;
+		return Promise.resolve(secret);
+	};
 }
 
 export async function embeddedClientSecret(
