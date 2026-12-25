@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted；已關閉店家收款的 API 與頁面形狀由 `2026-12-25-seller-earnings-ledger-account-scoped.md` 取代（整合並取代 `2026-09-30-account-deletion-module.md` 的原決策與 3 則修訂；原檔保留歷史）；落實 `2026-12-24-moderation-winddown-restrictions-and-screening.md` 的關店規則 |
+| 狀態 | accepted；已關閉店家收款的 API 與頁面形狀由 `2026-12-25-seller-earnings-single-posting-function.md` 取代（整合並取代 `2026-09-30-account-deletion-module.md` 的原決策與 3 則修訂；原檔保留歷史）；落實 `2026-12-24-moderation-winddown-restrictions-and-screening.md` 的關店規則 |
 | 領域 | identity |
 | 日期 | 2026-12-24 |
 | 影響範圍 | `offboarding`（原 `accountdeletion`）、`seller`、`buyer`、`identity`、`ordering`、`payment`、`notification`、website、admin |

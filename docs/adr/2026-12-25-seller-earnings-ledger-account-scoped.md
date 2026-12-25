@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will，2026-12-25）；落實 `2026-12-18-payment-order-level-settlement-reconciliation.md` R6b 的觸發條件「賣家收入頁排進計畫」；取代 `2026-12-24-offboarding-process-manager-consolidated.md` 中「已關閉店家以專用方法逐店開通收款」的 API 與頁面形狀，賣家可領回每一間舊店欠款的規則不變 |
+| 狀態 | superseded by `2026-12-25-seller-earnings-single-posting-function.md`（同日）；原為 accepted（Will，2026-12-25）；落實 `2026-12-18-payment-order-level-settlement-reconciliation.md` R6b 的觸發條件「賣家收入頁排進計畫」；取代 `2026-12-24-offboarding-process-manager-consolidated.md` 中「已關閉店家以專用方法逐店開通收款」的 API 與頁面形狀，賣家可領回每一間舊店欠款的規則不變 |
 | 領域 | payment |
 | 日期 | 2026-12-25 |
 | 影響範圍 | `payment`、`seller` 的收款 API、`internal/httpapi/seller`、`api/`、website 的錢包頁與「商店已關閉」款項頁 |

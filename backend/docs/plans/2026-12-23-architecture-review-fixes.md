@@ -168,10 +168,11 @@
   - 範圍：後台對「要向賣家收回、金流商拒絕」的訂單應收新增「認列損失」，必填原因、留操作紀錄；之後不再重試收回，收款帳戶的清除不再被它擋住。文案先給 Will 看過。
   - 不能動：平台還欠賣家的款項不能用這個動作結案。
   - 驗收：認列後帳戶可清除、不再送收回；欠賣家的應收被拒；有進行中的收回嘗試時被拒。mutation：不檢查方向、不檢查進行中嘗試。
-- [ ] **6e. 賣家收入頁與逐筆明細**（被擋於：6c；畫面與文案經 Will 同意；另一個 session 的錯誤訊息計畫第 5 步進 `dev`，兩邊都改 `payment`；上線前完成；D12；ADR `docs/adr/2026-12-25-seller-earnings-ledger-account-scoped.md`）
-  - 6e-1 明細：`payment` 新增只增不改的明細表，與產生它的事實在同一個交易寫入；開工先盤點所有改變金額的寫入點。每日核對明細與對平的總額，不一致告警。
-  - 6e-2 API：以帳號擁有的店家為主體的收款與收入方法，不看店家狀態；（刪）`GetMyClosedStorePayouts`、`CreateClosedStorePaymentOnboardingSession`、`RefreshClosedStorePaymentAccount`、`GetClosedStoreOrderEarnings`。
-  - 6e-3 畫面：錢包頁改成收入頁（待轉入、已轉入、待收回、明細、未轉入的原因、Stripe 撥款元件），有多間店可切換；（刪）「商店已關閉」獨立款項頁，入口與通知改指收入頁。
+- [ ] **6e. 賣家收入頁與逐筆明細**（被擋於：6c；畫面與文案經 Will 同意；另一個 session 的錯誤訊息計畫第 5 步進 `dev`，兩邊都改 `payment`；上線前完成；D12；ADR `docs/adr/2026-12-25-seller-earnings-single-posting-function.md`）
+  - 設計：`2026-12-23-architecture-review-fixes/earnings-design-brief.md`；畫面與文案：同目錄 `earnings-page-copy.md`（Will 2026-12-25 同意）。
+  - 6e-1 記帳：`payment` 的明細表、以付款為單位的唯一入口（取代事實寫入點的 `requestSettle…`）、退款結果不明改為先鎖付款列、每日核對、架構測試。驗收：隨機事件測試每一步都檢查明細合計等於已確定應得；併發不重複記。mutation：漏記未放行的訂單、把預扣記進明細、待送的退款沖回、不記平台負擔。
+  - 6e-2 API：四個餘額、每月摘要、收入明細、轉入紀錄；以帳號擁有的店家為主體的收款方法；（刪）`GetMyClosedStorePayouts`、`CreateClosedStorePaymentOnboardingSession`、`RefreshClosedStorePaymentAccount`、`GetClosedStoreOrderEarnings`。驗收：E8 的恆等式以含部分退款、爭議、跨幣別的情境測試；別人的店家被拒。
+  - 6e-3 畫面：錢包頁改成收入頁；（刪）「商店已關閉」款項頁，入口、通知、說明中心與詞彙表一起改。
   - 消費端：`rg -n "ClosedStore|GetMyOrderEarnings|seller/payouts" api backend/internal website admin ios packages`
   - 不能動：對平決定要不要動錢的規則；明細不參與這個決定。
   - 驗收：每一種金錢變動各產生一列且同一來源重送不重複；明細總額等於對平結果；營業中、停權、關閉中、已關閉看到同一頁；不能讀別人的店。mutation 各一：漏寫一種來源、不檢查店家歸屬、依店家狀態擋下、更新舊列。
@@ -259,7 +260,7 @@
   - A：結案，賣家這筆仍扣住。（採用；放款會讓平台付兩次）
   - B：等 B8 步驟 11g 做完再開放，期間停在待處理。
 - **D10 終止時哪些情況預設取消未出貨訂單**（已決 2026-12-24，Will）：管理員每次可改，只決定預設值。預設取消：`FRAUD`、`FOOD_SAFETY_INCIDENT`、`PLATFORM_SECURITY`、`LICENSE_REVOKED`；`LINKED_ACCOUNT` 跟隨它所關聯的處分；其餘讓賣家出貨，逾期未出貨會自動取消。
-- **D12 賣家怎麼看收入與未撥付的錢**（已決 2026-12-25，Will）：做一個所有店家狀態共用的收入頁與逐筆明細（步驟 6e），不在關店頁補一行總額。ADR：`docs/adr/2026-12-25-seller-earnings-ledger-account-scoped.md`。
+- **D12 賣家怎麼看收入與未撥付的錢**（已決 2026-12-25，Will）：做一個所有店家狀態共用的收入頁與逐筆明細（步驟 6e），不在關店頁補一行總額；明細由單一函式記帳，頂部分處理中、待轉入、保留中、待收回，用入帳幣別。ADR：`docs/adr/2026-12-25-seller-earnings-single-posting-function.md`。
 - **D13 主管機關來函要求保留帳號時，刪帳號後留哪些資料**（已決 2026-12-25，Will：A）：A 這個帳號的所有資料都留到保留全部解除（採用）；B 只留登入身分、訂單與聊天，要維護清單、新功能容易漏掉。只影響被來函指名的帳號，以及和它共有的訂單、對話、評價（雙方任一方被保留就不清）；使用者自己刪改的資料不另存舊版本。上線前由法律專業人員確認，並寫進隱私權政策。放行後才收到的來函，還沒清掉的資料照留；共有資料與到期清除不為同時發生的登記加鎖；session、角色與裝置 token 不算（Will 2026-12-25 照建議）。ADR：`docs/adr/2026-12-25-account-erasure-separate-from-deletion.md`。
 - **D11 被擋下的內容怎麼覆核**（未決；只擋 11b，開工前交簡報）：被擋的內容存在哪、通過後怎麼放行、可接受的延遲。
 - **D5 守門要砍哪些**（未決；不擋其他步驟；需要的事實：步驟 16 的 `gates.csv`）。
