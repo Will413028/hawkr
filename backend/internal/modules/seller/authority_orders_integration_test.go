@@ -786,7 +786,7 @@ func TestMeasureSourceAuthorityOrderNamingAndListFilter(t *testing.T) {
 	must(t, err)
 	other := f.createOrder(t, f.orderIn(AuthorityOther, AuthorityTargetInput{AccountID: account}))
 	_, err = withReq(other.ID)
-	wantInvalid(t, err, "RequestID", "這個 request_id 已經用在內容不同的請求")
+	wantInvalid(t, err, "RequestID", "request_id was already used for a different request")
 
 	linked, err := risk(s2.StoreID, &wholeAccount.ID)
 	must(t, err)
