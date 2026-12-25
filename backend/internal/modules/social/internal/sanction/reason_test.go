@@ -7,7 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 )
 
 func TestCheckReasonMessagesComeFromCatalog(t *testing.T) {

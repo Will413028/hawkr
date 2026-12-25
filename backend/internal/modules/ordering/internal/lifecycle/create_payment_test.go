@@ -15,8 +15,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
-	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 var createPaymentNow = time.Date(2026, 12, 10, 8, 30, 0, 0, time.UTC)

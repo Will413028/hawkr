@@ -13,7 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 )
 
 func actor(action string) adminaudit.Actor { return adminaudit.Actor{AdminID: adminID, Action: action} }

@@ -8,8 +8,8 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
-	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 var ctx0 = context.Background()

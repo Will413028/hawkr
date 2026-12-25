@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
-	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 func TestInquiryNotFoundTextIsInTheCatalog(t *testing.T) {

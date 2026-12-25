@@ -16,7 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 
 	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"uuid"
 )
 

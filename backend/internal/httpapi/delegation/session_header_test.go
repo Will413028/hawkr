@@ -11,7 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 )
 
 type noSuchSession struct {

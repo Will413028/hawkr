@@ -13,7 +13,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 )
 
 func (f *fixture) lastActive(t *testing.T, id uuid.UUID) time.Time {

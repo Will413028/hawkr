@@ -16,10 +16,10 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
-	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -787,7 +787,10 @@ func TestMeasureSourceAuthorityOrderNamingAndListFilter(t *testing.T) {
 	must(t, err)
 	other := f.createOrder(t, f.orderIn(AuthorityOther, AuthorityTargetInput{AccountID: account}))
 	_, err = withReq(other.ID)
-	wantInvalid(t, err, "RequestID", "request_id was already used for a different request")
+	wantKind(t, err, apperr.KindInvalidInput)
+	if got := invalidFields(t, err); !slices.Contains(got, "RequestID") || !strings.Contains(err.Error(), "request_id was already used for a different request") {
+		t.Fatalf("要指到欄位 RequestID 並說明 request_id 已用過：%v（%v）", got, err)
+	}
 
 	linked, err := risk(s2.StoreID, &wholeAccount.ID)
 	must(t, err)

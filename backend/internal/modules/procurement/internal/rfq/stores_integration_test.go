@@ -10,7 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
+	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 )
 
 func TestPreviewRejectsAStoreThatBlocksTheBuyerOrIsNotOpen(t *testing.T) {

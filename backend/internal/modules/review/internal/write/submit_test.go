@@ -11,8 +11,8 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/textfilter"
-	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 type orders struct {

@@ -8,8 +8,8 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 func TestTerminationViolationRequirementIsTheSameRuleAsCreateMeasure(t *testing.T) {
