@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -32,9 +33,11 @@ type Service struct{ d Deps }
 
 func New(d Deps) *Service { return &Service{d: d} }
 
-func errVersionConflict() error { return apperr.VersionConflict("prospect was modified") }
+func errVersionConflict() error {
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, "prospect was modified")
+}
 
-func errNotFound() error { return apperr.NotFound("找不到業者") }
+func errNotFound() error { return apperr.ForUser(apperr.KindNotFound, text.ProspectNotFound()) }
 
 func notFound(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -53,7 +56,7 @@ func uniqueViolation(err error) (string, bool) {
 
 func conflictError(err error) error {
 	if name, ok := uniqueViolation(err); ok && name == "prospects_converted_store" {
-		return apperr.AlreadyExists("此店家已被其他業者認領")
+		return apperr.ForUser(apperr.KindAlreadyExists, text.ProspectStoreClaimed())
 	}
 	return err
 }
@@ -152,7 +155,7 @@ func (s *Service) Create(ctx context.Context, in model.CreateProspectInput) (mod
 func (s *Service) Preview(ctx context.Context, in model.ProspectPreviewInput) ([]model.ProspectMatch, error) {
 	for _, c := range in.Contacts {
 		if !slices.Contains(model.ContactKindValues(), c.Kind) {
-			return nil, apperr.InvalidInputOn([]string{"Contacts"}, "聯絡方式的類型不合法")
+			return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "contact kind is invalid").On("Contacts")
 		}
 	}
 	q := store.New(s.d.DB.Conn(ctx))
@@ -247,19 +250,19 @@ func (s *Service) List(ctx context.Context, in model.ProspectListInput) (model.P
 	params := store.ListProspectsParams{KeywordPattern: model.LikePattern(in.Keyword), PageSize: size + 1}
 	if in.Status != nil {
 		if !slices.Contains(model.ProspectStatusValues(), *in.Status) {
-			return model.ProspectPage{}, apperr.InvalidInputOn([]string{"Status"}, "狀態不合法")
+			return model.ProspectPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "status is invalid").On("Status")
 		}
 		params.Status = ptr(string(*in.Status))
 	}
 	if in.OutreachStatus != nil {
 		if !slices.Contains(model.OutreachStatusValues(), *in.OutreachStatus) {
-			return model.ProspectPage{}, apperr.InvalidInputOn([]string{"OutreachStatus"}, "招商狀態不合法")
+			return model.ProspectPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "outreach status is invalid").On("OutreachStatus")
 		}
 		params.OutreachStatus = ptr(string(*in.OutreachStatus))
 	}
 	if in.VendorType != nil {
 		if !slices.Contains(model.VendorTypeValues(), *in.VendorType) {
-			return model.ProspectPage{}, apperr.InvalidInputOn([]string{"VendorType"}, "業者類型不合法")
+			return model.ProspectPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "vendor type is invalid").On("VendorType")
 		}
 		params.VendorType = ptr(string(*in.VendorType))
 	}
@@ -298,7 +301,7 @@ type updatePlan struct {
 
 func planUpdate(ctx context.Context, q *store.Queries, row store.SellerProspect, in model.UpdateProspectInput, contacts *[]model.ContactPoint, categories []string) (updatePlan, error) {
 	if row.Status != string(model.ProspectStatusActive) {
-		return updatePlan{}, apperr.FailedPrecondition("只有進行中的業者可以修改")
+		return updatePlan{}, apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectUpdateActiveOnly())
 	}
 	if row.Version != in.ExpectedVersion {
 		return updatePlan{}, errVersionConflict()
@@ -350,7 +353,7 @@ func (s *Service) Update(ctx context.Context, in model.UpdateProspectInput) (mod
 		return model.Prospect{}, err
 	}
 	if in.ExpectedVersion <= 0 {
-		return model.Prospect{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "必須提供讀取時的版本")
+		return model.Prospect{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected version is required").On("ExpectedVersion")
 	}
 	var categories []string
 	if in.CategoryIDs != nil {

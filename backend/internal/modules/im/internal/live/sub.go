@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const maxSeq = math.MaxInt64
@@ -439,7 +440,7 @@ func (s *Subscription) Revalidate(ctx context.Context, p model.Party) error {
 		s.mu.Unlock()
 		return err
 	}
-	if p.Authorize() == nil {
+	if p.Authorize(uitext.LocaleFrom(ctx)) == nil {
 		s.party = p
 		s.mu.Unlock()
 		return nil

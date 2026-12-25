@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -20,13 +21,15 @@ func errRemediationUnavailable(l uitext.Locale, m model.Measure) error {
 	if len(us) == 0 {
 		return fmt.Errorf("seller：措施 %s 沒有不能請求解除的原因，卻被判定不能請求", m.ID)
 	}
-	return apperr.FailedPrecondition("%s", us[0].Message)
+	return apperr.ForUser(apperr.KindFailedPrecondition, us[0].Message)
 }
 
 func (s *Service) RequestRemediation(ctx context.Context, in model.RequestRemediationInput) (model.Measure, error) {
 	return s.submitRequest(ctx, requestSpec{
-		kind:        model.RequestKindRemediation,
-		reasonLabel: "改善說明",
+		kind: model.RequestKindRemediation,
+		reasonInvalid: func(l uitext.Locale, n int) uitext.Message {
+			return text.RemediationNoteLength(l, text.RemediationNoteLengthArgs{Max: n})
+		},
 		allowed:     model.Measure.CanRequestRemediation,
 		unavailable: errRemediationUnavailable,
 	}, model.SubmitAppealInput(in))
@@ -37,12 +40,14 @@ func (s *Service) DecideRemediation(ctx context.Context, in model.DecideRemediat
 		return model.Measure{}, err
 	}
 	if in.Outcome != model.RequestAccepted && in.Outcome != model.RequestRejected {
-		return model.Measure{}, apperr.InvalidInputOn([]string{"Outcome"}, "裁定只能是接受或駁回")
+		return model.Measure{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "outcome must be accept or reject").On("Outcome")
 	}
 	if in.ExpectedVersion <= 0 {
 		return model.Measure{}, errExpectedVersion()
 	}
-	reason, err := model.Required(in.Reason, 2000, "Reason", "裁定理由")
+	reason, err := model.Required(in.Reason, 2000, "Reason", func(n int) uitext.Message {
+		return text.MeasureRulingReasonLength(text.MeasureRulingReasonLengthArgs{Max: n})
+	})
 	if err != nil {
 		return model.Measure{}, err
 	}
@@ -62,13 +67,13 @@ func (s *Service) DecideRemediation(ctx context.Context, in model.DecideRemediat
 			return err
 		}
 		if !current.CanDecideRemediation() {
-			return apperr.FailedPrecondition("沒有可以裁定的解除請求")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingRemediation())
 		}
 		decided, err := q.DecideRequest(ctx, store.DecideRequestParams{
 			ID: current.PendingRemediation().ID, State: string(in.Outcome), Reason: reason, AdminID: in.AdminID, Now: now,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.FailedPrecondition("沒有可以裁定的解除請求")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingRemediation())
 		}
 		if err != nil {
 			return err

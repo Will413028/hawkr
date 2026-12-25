@@ -189,7 +189,7 @@ func profileTask(l uitext.Locale, s Store) OnboardingTask {
 		return t
 	}
 	t.State, t.Action = OnboardingActionRequired, OnboardingActionEditProfile
-	t.Status = text.OnboardingProfileMissing(l, text.OnboardingProfileMissingArgs{Items: strings.Join(missing, text.OnboardingProfileListSeparator(l).Text)})
+	t.Status = text.OnboardingProfileMissing(l, text.OnboardingProfileMissingArgs{Items: strings.Join(missing, text.OnboardingProfileListSeparator(l).String())})
 	return t
 }
 

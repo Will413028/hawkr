@@ -6,6 +6,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func date(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
@@ -32,11 +33,11 @@ func TestViewDayUsesTaipeiBoundaries(t *testing.T) {
 
 func TestViewRange(t *testing.T) {
 	tp := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, twtime.Taipei) }
-	first, end, err := ViewRange(tp(2026, 10, 3), tp(2026, 10, 10))
+	first, end, err := ViewRange(uitext.ZhTW, tp(2026, 10, 3), tp(2026, 10, 10))
 	if err != nil || !first.Equal(date(2026, 10, 3)) || !end.Equal(date(2026, 10, 10)) {
 		t.Fatalf("一週: %s %s %v", first, end, err)
 	}
-	if first, end, err = ViewRange(tp(2026, 10, 3).UTC(), tp(2026, 10, 4).UTC()); err != nil || !first.Equal(date(2026, 10, 3)) || !end.Equal(date(2026, 10, 4)) {
+	if first, end, err = ViewRange(uitext.ZhTW, tp(2026, 10, 3).UTC(), tp(2026, 10, 4).UTC()); err != nil || !first.Equal(date(2026, 10, 3)) || !end.Equal(date(2026, 10, 4)) {
 		t.Fatalf("UTC 表示: %s %s %v", first, end, err)
 	}
 	for name, tc := range map[string][2]time.Time{
@@ -46,7 +47,7 @@ func TestViewRange(t *testing.T) {
 		"空的期間":         {tp(2026, 10, 3), tp(2026, 10, 3)},
 		"倒置":           {tp(2026, 10, 4), tp(2026, 10, 3)},
 	} {
-		if _, _, err := ViewRange(tc[0], tc[1]); apperr.KindOf(err) != apperr.KindInvalidInput {
+		if _, _, err := ViewRange(uitext.ZhTW, tc[0], tc[1]); apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

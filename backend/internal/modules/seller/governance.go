@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 )
 
 type Severity = model.Severity
@@ -577,7 +578,7 @@ func (m *Module) SubmitReport(ctx context.Context, in SubmitReportInput) (Submit
 			return SubmitReportResult{}, err
 		}
 		if len(cards) == 0 {
-			return SubmitReportResult{}, apperr.NotFound("找不到這家店")
+			return SubmitReportResult{}, apperr.ForUser(apperr.KindNotFound, text.StoreNotFound(uitext.LocaleFrom(ctx)))
 		}
 	}
 	return m.governance.Submit(ctx, in)

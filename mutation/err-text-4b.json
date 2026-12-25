@@ -1,0 +1,13 @@
+{
+ "mutants": [
+  {
+   "id": "seller-measure-user-sentence-locale-pinned-zh-tw",
+   "stack": "go",
+   "file": "backend/internal/modules/seller/internal/measure/measure.go",
+   "old": "text.MeasureNotFound(uitext.LocaleFrom(ctx))",
+   "new": "text.MeasureNotFound(uitext.ZhTW)",
+   "test": "internal/modules/seller/internal/measure ^TestAMissingMeasureIsReportedInTheRequestLocale$",
+   "why": "賣家找不到措施的使用者句固定成 zh-TW"
+  }
+ ]
+}

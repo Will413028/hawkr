@@ -56,7 +56,7 @@ func (r Resolver) buyerWrite(ctx context.Context, buyerID, storeID int64) error 
 
 func (r Resolver) ForWrite(ctx context.Context, c model.Caller, ownerStoreID int64, storeCap seller.Capability) (model.Actor, error) {
 	if c.OwnsStore(ownerStoreID) {
-		if err := seller.Authorize(*c.Store, storeCap); err != nil {
+		if err := seller.Authorize(uitext.LocaleFrom(ctx), *c.Store, storeCap); err != nil {
 			return model.Actor{}, err
 		}
 		return model.Actor{Kind: model.ActorStore, ID: c.Store.StoreID}, nil
@@ -69,7 +69,7 @@ func (r Resolver) ForWrite(ctx context.Context, c model.Caller, ownerStoreID int
 
 func (r Resolver) ForAuthor(ctx context.Context, c model.Caller, author model.Actor, ownerStoreID int64, storeCap seller.Capability) error {
 	if author.Kind == model.ActorStore {
-		return seller.Authorize(*c.Store, storeCap)
+		return seller.Authorize(uitext.LocaleFrom(ctx), *c.Store, storeCap)
 	}
 	return r.buyerWrite(ctx, author.ID, ownerStoreID)
 }

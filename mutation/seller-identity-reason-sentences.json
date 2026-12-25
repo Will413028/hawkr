@@ -12,7 +12,7 @@
    "test": "internal/httpapi/rpc ^TestSellerIdentityAndSuspensionReasonsRenderTheirSentencePerLocale$",
    "why": "查表認不得終止合作不能開店的 reason：申請開店被擋時沒有句子"},
   {"id": "store-opening-terminated-message-not-developer-english", "stack": "go", "file": "backend/internal/modules/seller/internal/model/model.go",
-   "old": "apperr.FailedPrecondition(\"account has an effective termination\")", "new": "apperr.FailedPrecondition(\"%s\", b.Text(l).Text)",
+   "old": "apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"account has an effective termination\")", "new": "apperr.ForUser(apperr.KindFailedPrecondition, b.Text(l))",
    "test": "internal/modules/seller/internal/model ^TestOpeningBlockSeparatesTerminationFromSuspension$",
    "why": "呼叫點把使用者句子放回 Status.message：開發者訊息不再是英文"},
   {"id": "agreement-outdated-lookup-key-broken", "stack": "go", "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",

@@ -36,19 +36,19 @@ type Accounts interface {
 const ConflictTargetAuthorityOrder = "authority_order"
 
 func errAuthorityOrderVersion() error {
-	return apperr.VersionConflict("authority order was modified").WithMetadata(ConflictTargetKey, ConflictTargetAuthorityOrder)
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, "authority order was modified").WithMetadata(ConflictTargetKey, ConflictTargetAuthorityOrder)
 }
 
 func errAuthorityOrderNotFound() error {
 	m, _ := uitext.For(uitext.ZhTW).CommonError("NOT_FOUND")
-	return apperr.NotFound("%s", m.Text)
+	return apperr.ForUser(apperr.KindNotFound, m)
 }
 
 func authorityBlocked(blocks []model.AuthorityOrderBlock) error {
 	if len(blocks) == 0 {
 		return nil
 	}
-	return apperr.FailedPrecondition("%s", blocks[0].Text().Text)
+	return apperr.ForUser(apperr.KindFailedPrecondition, blocks[0].Text())
 }
 
 func targetField(i int, name string) string {
@@ -674,7 +674,7 @@ func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in model.ExtendA
 			return err
 		}
 		if !to.After(order.HoldUntil) {
-			return apperr.FailedPrecondition("%s", text.AuthorityOrderHoldNotLater().Text)
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.AuthorityOrderHoldNotLater())
 		}
 		now := s.now()
 		if _, err := q.ExtendAuthorityOrderHold(ctx, store.ExtendAuthorityOrderHoldParams{ID: in.ID, ExpectedVersion: order.Version, HoldUntil: to}); errors.Is(err, pgx.ErrNoRows) {

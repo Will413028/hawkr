@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Capability string
@@ -131,7 +133,7 @@ func (s Store) Can(c Capability) bool {
 	return len(missingFor(c, s)) == 0
 }
 
-func Authorize(s Store, c Capability) error {
+func Authorize(l uitext.Locale, s Store, c Capability) error {
 	if !slices.Contains(Capabilities(), c) {
 		return fmt.Errorf("seller: %q 不是可以授權的賣家能力", c)
 	}
@@ -143,9 +145,9 @@ func Authorize(s Store, c Capability) error {
 	case len(missing) == 0:
 		return nil
 	case slices.Contains(missing, RequirementActive):
-		return apperr.NotFound("店家已關閉")
+		return apperr.ForUser(apperr.KindNotFound, text.StintStoreClosed(l))
 	case slices.Contains(missing, RequirementNotSuspended):
-		return apperr.PermissionDenied("seller account is suspended").WithReason(apperr.ReasonSellerSuspended)
+		return apperr.DeveloperOnly(apperr.KindPermissionDenied, "seller account is suspended").WithReason(apperr.ReasonSellerSuspended)
 	default:
 		return NewRequirementMissing(missing)
 	}

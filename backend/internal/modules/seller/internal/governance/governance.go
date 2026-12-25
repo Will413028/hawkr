@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Deps struct {
@@ -53,9 +54,9 @@ func pageSize(size int32) (int32, error) {
 
 func inquiryPageSize(size int32) (int32, error) { return pagination.PageSize(size, 50, 100) }
 
-func errReportNotFound() error { return apperr.NotFound("%s", text.ReportNotFound().Text) }
+func errReportNotFound() error { return apperr.ForUser(apperr.KindNotFound, text.ReportNotFound()) }
 
-func errCaseNotFound() error { return apperr.NotFound("%s", text.CaseNotFound().Text) }
+func errCaseNotFound() error { return apperr.ForUser(apperr.KindNotFound, text.CaseNotFound()) }
 
 const (
 	ConflictTargetKey    = "conflictTarget"
@@ -68,37 +69,37 @@ const (
 )
 
 func errReportVersion() error {
-	return apperr.VersionConflict("report was modified").WithMetadata(ConflictTargetKey, ConflictTargetReport)
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, "report was modified").WithMetadata(ConflictTargetKey, ConflictTargetReport)
 }
 
 func errCaseVersion() error {
-	return apperr.VersionConflict("case was modified").WithMetadata(ConflictTargetKey, ConflictTargetCase)
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, "case was modified").WithMetadata(ConflictTargetKey, ConflictTargetCase)
 }
 
 func errTargetCaseVersion() error {
-	return apperr.VersionConflict("target case was modified").WithMetadata(ConflictTargetKey, ConflictTargetTargetCase)
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, "target case was modified").WithMetadata(ConflictTargetKey, ConflictTargetTargetCase)
 }
 
 func errCategoryCaseOpened() error {
-	return apperr.VersionConflict("a case of this category was opened").WithMetadata(ConflictTargetKey, ConflictTargetCategoryCaseOpened)
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, "a case of this category was opened").WithMetadata(ConflictTargetKey, ConflictTargetCategoryCaseOpened)
 }
 
 func reportBlocked(blocks []model.ReportBlock) error {
 	if len(blocks) == 0 {
 		return nil
 	}
-	return apperr.FailedPrecondition("%s", blocks[0].Text().Text)
+	return apperr.ForUser(apperr.KindFailedPrecondition, blocks[0].Text())
 }
 
 func caseBlocked(blocks []model.CaseBlock, action model.CaseAction) error {
 	if len(blocks) == 0 {
 		return nil
 	}
-	return apperr.FailedPrecondition("%s", blocks[0].Text(action).Text)
+	return apperr.ForUser(apperr.KindFailedPrecondition, blocks[0].Text(action))
 }
 
-func invalidOn(field string, m interface{ String() string }) error {
-	return apperr.InvalidInputOn([]string{field}, "%s", m.String())
+func invalidOn(field string, m uitext.Message) error {
+	return apperr.ForUser(apperr.KindInvalidInput, m).On(field)
 }
 
 func toReport(row store.SellerReport) model.Report {

@@ -1,11 +1,15 @@
 package model
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func completeStoreProfile() Profile {
@@ -95,7 +99,7 @@ func TestClearedLockedFieldsDependsOnApplicationStatus(t *testing.T) {
 
 func TestNormalizeContactFields(t *testing.T) {
 	ok := Profile{StoreName: "店", ContactName: ptrTo(" 王小明 "), ContactMobile: ptrTo("0912-345-678"), SupportEmail: ptrTo(" A@Example.COM ")}
-	if err := Normalize(&ok); err != nil || *ok.ContactName != "王小明" || *ok.ContactMobile != "0912345678" || *ok.SupportEmail != "a@example.com" {
+	if err := Normalize(uitext.ZhTW, &ok); err != nil || *ok.ContactName != "王小明" || *ok.ContactMobile != "0912345678" || *ok.SupportEmail != "a@example.com" {
 		t.Fatalf("err=%v %+v", err, ok)
 	}
 	for name, edit := range map[string]func(*Profile){
@@ -108,7 +112,7 @@ func TestNormalizeContactFields(t *testing.T) {
 	} {
 		p := Profile{StoreName: "店"}
 		edit(&p)
-		if err := Normalize(&p); err == nil {
+		if err := Normalize(uitext.ZhTW, &p); err == nil {
 			t.Errorf("%s 應該被拒絕", name)
 		}
 	}
@@ -117,8 +121,20 @@ func TestNormalizeContactFields(t *testing.T) {
 	}
 	boundary := Profile{StoreName: "店", ContactName: ptrTo(strings.Repeat("字", ContactNameMaxRunes)),
 		SupportEmail: ptrTo(strings.Repeat("a", SupportEmailMaxRunes-len("@example.com")) + "@example.com")}
-	if err := Normalize(&boundary); err != nil {
+	if err := Normalize(uitext.ZhTW, &boundary); err != nil {
 		t.Errorf("上限剛好應該通過：%v", err)
+	}
+}
+
+func TestNormalizeAnswersInTheRequestedLocale(t *testing.T) {
+	var ae *apperr.Error
+	if err := Normalize(uitext.EN, &Profile{}); !errors.As(err, &ae) {
+		t.Fatalf("err=%v", err)
+	}
+	sentence, locale, ok := ae.UserSentence()
+	want := text.ProfileStoreNameLength(uitext.EN, text.ProfileStoreNameLengthArgs{Max: 100})
+	if !ok || sentence != want.String() || locale != uitext.EN || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "StoreName" {
+		t.Fatalf("sentence=%q locale=%q violations=%+v", sentence, locale, ae.FieldViolations())
 	}
 }
 

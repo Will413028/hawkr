@@ -35,7 +35,7 @@ func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.D
 func (s *Service) authorize(ctx context.Context, storeID int64, notFound func(context.Context) error) error {
 	st, err := s.d.Stores.Store(ctx, storeID)
 	if err == nil {
-		err = seller.Authorize(st, model.RequiredCapability)
+		err = seller.Authorize(uitext.LocaleFrom(ctx), st, model.RequiredCapability)
 	}
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return notFound(ctx)

@@ -24,9 +24,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func errInquiryNotFound() error {
-	m, _ := uitext.For(uitext.ZhTW).CommonError("NOT_FOUND")
-	return apperr.NotFound("%s", m.Text)
+func errInquiryNotFound(ctx context.Context) error {
+	m, _ := uitext.For(uitext.LocaleFrom(ctx)).CommonError("NOT_FOUND")
+	return apperr.ForUser(apperr.KindNotFound, m)
 }
 
 func toInquiry(row store.SellerCaseInquiry) model.CaseInquiry {
@@ -84,7 +84,7 @@ func adminInquiries(ctx context.Context, q *store.Queries, rows []store.SellerCa
 func readInquiry(ctx context.Context, q *store.Queries, id uuid.UUID) (model.AdminInquiry, error) {
 	row, err := q.CaseInquiryByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.AdminInquiry{}, errInquiryNotFound()
+		return model.AdminInquiry{}, errInquiryNotFound(ctx)
 	}
 	if err != nil {
 		return model.AdminInquiry{}, err
@@ -100,7 +100,7 @@ func inquiryBlocked(blocks []model.InquiryBlock) error {
 	if len(blocks) == 0 {
 		return nil
 	}
-	return apperr.FailedPrecondition("%s", blocks[0].Text().Text)
+	return apperr.ForUser(apperr.KindFailedPrecondition, blocks[0].Text())
 }
 
 func inquiryRequestHash(in model.CreateCaseInquiryInput, message string, due *time.Time) []byte {
@@ -250,12 +250,12 @@ func (s *Service) RecordInquiryReply(ctx context.Context, in model.RecordCaseInq
 	if n := utf8.RuneCountInString(body); n == 0 || n > model.InquiryReplyMaxRunes {
 		return model.RecordCaseInquiryReplyResult{}, invalidOn("Body", text.InquiryBodyLength())
 	}
-	if err := model.CheckEvidenceTokens(in.EvidenceTokens); err != nil {
+	if err := model.CheckEvidenceTokens(uitext.LocaleFrom(ctx), in.EvidenceTokens); err != nil {
 		return model.RecordCaseInquiryReplyResult{}, err
 	}
 	received := in.ReceivedAt.UTC().Truncate(time.Microsecond)
 	if _, err := store.New(s.d.DB.Conn(ctx)).CaseInquiryByID(ctx, in.InquiryID); errors.Is(err, pgx.ErrNoRows) {
-		return model.RecordCaseInquiryReplyResult{}, errInquiryNotFound()
+		return model.RecordCaseInquiryReplyResult{}, errInquiryNotFound(ctx)
 	} else if err != nil {
 		return model.RecordCaseInquiryReplyResult{}, err
 	}
@@ -346,7 +346,7 @@ func (s *Service) WithdrawInquiry(ctx context.Context, in model.WithdrawCaseInqu
 func (s *Service) lockInquiry(ctx context.Context, q *store.Queries, id uuid.UUID) (store.SellerCaseInquiry, error) {
 	found, err := q.CaseInquiryByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return found, errInquiryNotFound()
+		return found, errInquiryNotFound(ctx)
 	}
 	if err != nil {
 		return found, err
@@ -359,7 +359,7 @@ func (s *Service) lockInquiry(ctx context.Context, q *store.Queries, id uuid.UUI
 	}
 	locked, err := q.LockCaseInquiry(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return locked, errInquiryNotFound()
+		return locked, errInquiryNotFound(ctx)
 	}
 	return locked, err
 }

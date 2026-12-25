@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func acceptances(kinds ...AgreementKind) []AgreementAcceptance {
@@ -18,10 +19,10 @@ func acceptances(kinds ...AgreementKind) []AgreementAcceptance {
 }
 
 func TestCheckAgreementsAcceptsExactlyTheRequiredKindsAtTheCurrentVersion(t *testing.T) {
-	if err := CheckAgreements(ApplyAgreements, acceptances(AgreementSellerTerms)); err != nil {
+	if err := CheckAgreements(uitext.ZhTW, ApplyAgreements, acceptances(AgreementSellerTerms)); err != nil {
 		t.Fatal(err)
 	}
-	if err := CheckAgreements(SubmitKYCAgreements, acceptances(AgreementKYCPrivacyNotice)); err != nil {
+	if err := CheckAgreements(uitext.ZhTW, SubmitKYCAgreements, acceptances(AgreementKYCPrivacyNotice)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -43,7 +44,7 @@ func TestCheckAgreementsRejectsWrongKindsAsInvalidInputOnTheAgreementsField(t *t
 		"不認得的種類":                 {ApplyAgreements, []AgreementAcceptance{{Kind: "99", Version: "2026-10-07"}}},
 		"空的種類取代必要的種類":            {ApplyAgreements, []AgreementAcceptance{{Kind: "", Version: CurrentAgreements[AgreementSellerTerms].Version}}},
 	} {
-		err := CheckAgreements(c.required, c.got)
+		err := CheckAgreements(uitext.ZhTW, c.required, c.got)
 		var ae *apperr.Error
 		if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "AcceptedAgreements" || ae.Reason != (apperr.Reason{}) {
 			t.Errorf("%s：err=%v", name, err)
@@ -53,13 +54,13 @@ func TestCheckAgreementsRejectsWrongKindsAsInvalidInputOnTheAgreementsField(t *t
 
 func TestCheckAgreementsReportsAnOutdatedVersionAsFailedPrecondition(t *testing.T) {
 	for name, version := range map[string]string{"舊版": "2026-01-01", "條款 17.4 改版前的版本": "2026-10-07", "新版": "2999-01-01"} {
-		err := CheckAgreements(ApplyAgreements, []AgreementAcceptance{{Kind: AgreementSellerTerms, Version: version}})
+		err := CheckAgreements(uitext.ZhTW, ApplyAgreements, []AgreementAcceptance{{Kind: AgreementSellerTerms, Version: version}})
 		var ae *apperr.Error
 		if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != apperr.ReasonAgreementOutdated {
 			t.Errorf("%s：err=%v", name, err)
 		}
 	}
-	err := CheckAgreements(ApplyAgreements, []AgreementAcceptance{{Kind: AgreementKYCPrivacyNotice, Version: "2026-01-01"}})
+	err := CheckAgreements(uitext.ZhTW, ApplyAgreements, []AgreementAcceptance{{Kind: AgreementKYCPrivacyNotice, Version: "2026-01-01"}})
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Errorf("err=%v", err)
 	}
@@ -112,7 +113,7 @@ func TestSourceTextsNormalizeToStoredValues(t *testing.T) {
 }
 
 func TestCheckAgreementsRejectsAnEmptyVersionAsInvalidInput(t *testing.T) {
-	err := CheckAgreements(ApplyAgreements, []AgreementAcceptance{{Kind: AgreementSellerTerms, Version: ""}})
+	err := CheckAgreements(uitext.ZhTW, ApplyAgreements, []AgreementAcceptance{{Kind: AgreementSellerTerms, Version: ""}})
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "AcceptedAgreements" || ae.Reason != (apperr.Reason{}) {
 		t.Fatalf("err=%v", err)

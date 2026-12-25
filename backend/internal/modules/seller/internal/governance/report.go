@@ -19,46 +19,50 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func validateSubmit(in *model.SubmitReportInput) (store.InsertReportParams, error) {
+func validateSubmit(l uitext.Locale, in *model.SubmitReportInput) (store.InsertReportParams, error) {
 	params := store.InsertReportParams{StoreID: in.StoreID, Category: string(in.Category)}
 	if err := model.Positive(in.StoreID); err != nil {
 		return params, err
 	}
-	if err := model.OneOf(in.Category, policy.ReporterSelectable(), "Category", "通報類別不合法"); err != nil {
+	if err := model.OneOf(in.Category, policy.ReporterSelectable(), "Category", apperr.ForUser(apperr.KindInvalidInput, text.ReportCategoryInvalid(l))); err != nil {
 		return params, err
 	}
 	var err error
-	if params.Description, err = model.Required(in.Description, 2000, "Description", "通報內容"); err != nil {
+	if params.Description, err = model.Required(in.Description, 2000, "Description", func(n int) uitext.Message {
+		return text.ReportDescriptionLength(l, text.ReportDescriptionLengthArgs{Max: n})
+	}); err != nil {
 		return params, err
 	}
-	if params.ProductID, err = model.Optional(in.ProductID, 64, "ProductID", "商品編號"); err != nil {
+	if params.ProductID, err = model.Optional(in.ProductID, 64, "ProductID", func(n int) uitext.Message {
+		return text.ReportProductIdTooLong(l, text.ReportProductIdTooLongArgs{Max: n})
+	}); err != nil {
 		return params, err
 	}
-	if params.OrderNo, err = model.Optional(in.OrderNo, 64, "OrderNo", "訂單編號"); err != nil {
+	if params.OrderNo, err = model.Optional(in.OrderNo, 64, "OrderNo", func(n int) uitext.Message { return text.ReportOrderNoTooLong(l, text.ReportOrderNoTooLongArgs{Max: n}) }); err != nil {
 		return params, err
 	}
-	if err := model.CheckEvidenceTokens(in.EvidenceTokens); err != nil {
+	if err := model.CheckEvidenceTokens(l, in.EvidenceTokens); err != nil {
 		return params, err
 	}
 	if in.ReporterBuyerID <= 0 {
-		return params, apperr.InvalidInputOn([]string{"ReporterBuyerID"}, "ID 必須為正數")
+		return params, apperr.DeveloperOnly(apperr.KindInvalidInput, "ids must be positive").On("ReporterBuyerID")
 	}
 	if len(in.EvidenceTokens) > 0 && in.AccountID <= 0 {
-		return params, apperr.InvalidInputOn([]string{"AccountID"}, "附佐證時必須提供上傳者")
+		return params, apperr.DeveloperOnly(apperr.KindInvalidInput, "an uploader is required with evidence").On("AccountID")
 	}
 	params.ReporterBuyerID = in.ReporterBuyerID
 	return params, nil
 }
 
 func (s *Service) Submit(ctx context.Context, in model.SubmitReportInput) (model.SubmitReportResult, error) {
-	params, err := validateSubmit(&in)
+	params, err := validateSubmit(uitext.LocaleFrom(ctx), &in)
 	if err != nil {
 		return model.SubmitReportResult{}, err
 	}
 	now := s.now()
 	target, err := store.New(s.d.DB.Conn(ctx)).StoreByID(ctx, in.StoreID)
 	if err != nil {
-		return model.SubmitReportResult{}, model.Error(err)
+		return model.SubmitReportResult{}, model.Error(ctx, err)
 	}
 	if in.AccountID > 0 && target.AccountID == in.AccountID {
 		return model.SubmitReportResult{}, invalidOn("StoreID", text.ReportOwnStore(uitext.LocaleFrom(ctx)))
@@ -106,7 +110,7 @@ func (s *Service) submit(ctx context.Context, q *store.Queries, params store.Ins
 		}
 		return s.supplement(ctx, q, locked, params, evidence, now)
 	}
-	return model.SubmitReportResult{}, apperr.Unavailable("%s", text.ReportSubmitConflict(uitext.LocaleFrom(ctx)).Text)
+	return model.SubmitReportResult{}, apperr.ForUser(apperr.KindUnavailable, text.ReportSubmitConflict(uitext.LocaleFrom(ctx)))
 }
 
 func (s *Service) created(ctx context.Context, q *store.Queries, row store.SellerReport, evidence []model.Evidence, now time.Time) (model.SubmitReportResult, error) {
@@ -144,9 +148,9 @@ func (s *Service) supplement(ctx context.Context, q *store.Queries, locked store
 func supplementBlockError(ctx context.Context, b model.SupplementBlock) error {
 	switch b {
 	case model.SupplementBlockedByOutcome:
-		return apperr.FailedPrecondition("%s", text.ReportSupplementClosed(uitext.LocaleFrom(ctx)).Text)
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.ReportSupplementClosed(uitext.LocaleFrom(ctx)))
 	case model.SupplementBlockedByLimit:
-		return apperr.FailedPrecondition("%s", text.ReportSupplementLimit(uitext.LocaleFrom(ctx), text.ReportSupplementLimitArgs{Max: model.MaxSupplements}).Text)
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.ReportSupplementLimit(uitext.LocaleFrom(ctx), text.ReportSupplementLimitArgs{Max: model.MaxSupplements}))
 	case model.SupplementAllowed:
 	}
 	return nil
@@ -183,17 +187,19 @@ func (s *Service) appendSupplement(ctx context.Context, q *store.Queries, locked
 
 func (s *Service) AddSupplement(ctx context.Context, in model.AddSupplementInput) (model.Report, error) {
 	if in.BuyerID <= 0 {
-		return model.Report{}, apperr.InvalidInputOn([]string{"BuyerID"}, "ID 必須為正數")
+		return model.Report{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "ids must be positive").On("BuyerID")
 	}
-	description, err := model.Required(in.Description, 2000, "Description", "補充內容")
+	description, err := model.Required(in.Description, 2000, "Description", func(n int) uitext.Message {
+		return text.ReportSupplementLength(uitext.LocaleFrom(ctx), text.ReportSupplementLengthArgs{Max: n})
+	})
 	if err != nil {
 		return model.Report{}, err
 	}
-	if err := model.CheckEvidenceTokens(in.EvidenceTokens); err != nil {
+	if err := model.CheckEvidenceTokens(uitext.LocaleFrom(ctx), in.EvidenceTokens); err != nil {
 		return model.Report{}, err
 	}
 	if len(in.EvidenceTokens) > 0 && in.AccountID <= 0 {
-		return model.Report{}, apperr.InvalidInputOn([]string{"AccountID"}, "附佐證時必須提供上傳者")
+		return model.Report{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "an uploader is required with evidence").On("AccountID")
 	}
 	owned, err := store.New(s.d.DB.Conn(ctx)).ReportByID(ctx, in.ReportID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && owned.ReporterBuyerID != in.BuyerID) {
@@ -234,7 +240,7 @@ func (s *Service) AddSupplement(ctx context.Context, in model.AddSupplementInput
 }
 
 func errMyReportNotFound(ctx context.Context) error {
-	return apperr.NotFound("%s", text.ReportMyNotFound(uitext.LocaleFrom(ctx)).Text)
+	return apperr.ForUser(apperr.KindNotFound, text.ReportMyNotFound(uitext.LocaleFrom(ctx)))
 }
 
 func (s *Service) BuyerReport(ctx context.Context, buyerID int64, reportID uuid.UUID) (model.Report, error) {
@@ -303,12 +309,12 @@ func (s *Service) AdminReports(ctx context.Context, in model.ReportListInput) (m
 		return model.AdminReportPage{}, err
 	}
 	if in.State != nil {
-		if err := model.OneOf(*in.State, model.ReportStateValues(), "State", text.ListStateInvalid().Text); err != nil {
+		if err := model.OneOf(*in.State, model.ReportStateValues(), "State", apperr.ForUser(apperr.KindInvalidInput, text.ListStateInvalid())); err != nil {
 			return model.AdminReportPage{}, err
 		}
 	}
 	if in.Category != nil {
-		if err := model.OneOf(*in.Category, reportFilterCategories(), "Category", text.ListCategoryInvalid().Text); err != nil {
+		if err := model.OneOf(*in.Category, reportFilterCategories(), "Category", apperr.ForUser(apperr.KindInvalidInput, text.ListCategoryInvalid())); err != nil {
 			return model.AdminReportPage{}, err
 		}
 	}

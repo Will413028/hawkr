@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func text(s string) *string { return &s }
@@ -22,7 +23,7 @@ func TestRequirementsAreMarketplaceDataOnly(t *testing.T) {
 	if want := []string{"business.company_name", "business.tax_id"}; !slices.Equal(fields, want) {
 		t.Fatalf("requirements=%v，預期 %v", fields, want)
 	}
-	if err := complete(store.SellerKycApplication{SellerType: string(model.KYCIndividual)}); err != nil {
+	if err := complete(uitext.ZhTW, store.SellerKycApplication{SellerType: string(model.KYCIndividual)}); err != nil {
 		t.Fatalf("空的個人申請：%v", err)
 	}
 	company := store.SellerKycApplication{SellerType: string(model.KYCCompany)}
@@ -30,7 +31,7 @@ func TestRequirementsAreMarketplaceDataOnly(t *testing.T) {
 		t.Fatalf("企業缺：%v", got)
 	}
 	company.CompanyName, company.TaxID = text("範例小農有限公司"), text("12345678")
-	if err := complete(company); err != nil {
+	if err := complete(uitext.ZhTW, company); err != nil {
 		t.Fatalf("沒有身分、銀行與證件的企業申請：%v", err)
 	}
 }

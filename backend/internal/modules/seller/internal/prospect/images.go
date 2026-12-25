@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -61,7 +62,7 @@ func parseUploads(in model.UpdateProspectInput) ([]imageUpload, error) {
 			continue
 		}
 		if strings.TrimSpace(up.StagedToken) == "" {
-			return nil, apperr.InvalidInputOn([]string{kind.field + ".StagedToken"}, "必須提供圖片")
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.ProspectImageRequired()).On(kind.field + ".StagedToken")
 		}
 		sourceURL, err := normalizeSourceURL(up.SourceURL, kind.field+".SourceURL")
 		if err != nil {
@@ -94,7 +95,7 @@ func normalizeSourceURL(raw, field string) (*string, error) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Host == "" || len(raw) > 2048 {
-		return nil, apperr.InvalidInputOn([]string{field}, "素材來源網址必須是 https 網址")
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.ProspectSourceUrlInvalid()).On(field)
 	}
 	return &raw, nil
 }

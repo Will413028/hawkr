@@ -194,7 +194,7 @@ func (s *Service) rejectIfUnderReview(ctx context.Context, postID uuid.UUID) err
 }
 
 func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePostInput, actor *delegatedactor.Actor) (model.Post, error) {
-	if err := seller.Authorize(st, seller.CapMarketing); err != nil {
+	if err := seller.Authorize(uitext.LocaleFrom(ctx), st, seller.CapMarketing); err != nil {
 		return model.Post{}, err
 	}
 	body, err := textcheck.Body(uitext.LocaleFrom(ctx), "Body", textcheck.PostBody, in.Body, model.MaxPostBodyRunes, false)
@@ -317,7 +317,7 @@ func (s *Service) foreignWriteError(ctx context.Context, id uuid.UUID) error {
 }
 
 func (s *Service) Update(ctx context.Context, st seller.Store, in model.UpdatePostInput, actor *delegatedactor.Actor) (model.Post, error) {
-	if err := seller.Authorize(st, seller.CapMarketing); err != nil {
+	if err := seller.Authorize(uitext.LocaleFrom(ctx), st, seller.CapMarketing); err != nil {
 		return model.Post{}, err
 	}
 	if in.Version <= 0 {
@@ -431,7 +431,7 @@ func (s *Service) Update(ctx context.Context, st seller.Store, in model.UpdatePo
 }
 
 func (s *Service) Publish(ctx context.Context, st seller.Store, postID uuid.UUID, version int64, actor *delegatedactor.Actor) (model.Post, error) {
-	if err := seller.Authorize(st, seller.CapMarketing); err != nil {
+	if err := seller.Authorize(uitext.LocaleFrom(ctx), st, seller.CapMarketing); err != nil {
 		return model.Post{}, err
 	}
 	if version <= 0 {
@@ -472,7 +472,7 @@ func (s *Service) Publish(ctx context.Context, st seller.Store, postID uuid.UUID
 }
 
 func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UUID, version int64, actor *delegatedactor.Actor) (model.Post, error) {
-	if err := seller.Authorize(st, seller.CapContentContract); err != nil {
+	if err := seller.Authorize(uitext.LocaleFrom(ctx), st, seller.CapContentContract); err != nil {
 		return model.Post{}, err
 	}
 	if version <= 0 {
@@ -516,7 +516,7 @@ func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UU
 }
 
 func (s *Service) DeleteOwn(ctx context.Context, st seller.Store, postID uuid.UUID, version int64, actor *delegatedactor.Actor) error {
-	if err := seller.Authorize(st, seller.CapContentContract); err != nil {
+	if err := seller.Authorize(uitext.LocaleFrom(ctx), st, seller.CapContentContract); err != nil {
 		return err
 	}
 	now := s.d.Now().UTC()

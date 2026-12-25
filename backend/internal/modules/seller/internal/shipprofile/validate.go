@@ -20,7 +20,7 @@ type collector struct {
 
 func (c *collector) add(field string, message uitext.Message) {
 	c.violations = append(c.violations, apperr.UserViolation(field, message))
-	if c.summary.Text == "" {
+	if c.summary.String() == "" {
 		c.summary = message
 	}
 }
@@ -29,7 +29,7 @@ func (c *collector) err() error {
 	if len(c.violations) == 0 {
 		return nil
 	}
-	return apperr.InvalidInputFields(c.violations, "%s", c.summary)
+	return apperr.ForUser(apperr.KindInvalidInput, c.summary).WithViolations(c.violations...)
 }
 
 func validName(name string) bool {

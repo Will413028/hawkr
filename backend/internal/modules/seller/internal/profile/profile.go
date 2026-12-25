@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -25,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Deps struct {
@@ -44,7 +46,9 @@ type Service struct{ d Deps }
 
 func New(d Deps) *Service { return &Service{d: d} }
 
-func errVersionConflict() error { return apperr.VersionConflict("store profile was modified") }
+func errVersionConflict() error {
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, "store profile was modified")
+}
 
 func (s *Service) CurrentStore(ctx context.Context, accountID int64) (model.Store, error) {
 	if err := model.Positive(accountID); err != nil {
@@ -53,7 +57,7 @@ func (s *Service) CurrentStore(ctx context.Context, accountID int64) (model.Stor
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.CurrentStore(ctx, accountID)
 	if err != nil {
-		return model.Store{}, model.Error(err)
+		return model.Store{}, model.Error(ctx, err)
 	}
 	return stint.Load(ctx, q, row, s.d.Now().UTC())
 }
@@ -65,7 +69,7 @@ func (s *Service) ClosedStores(ctx context.Context, accountID int64) ([]model.St
 	q := store.New(s.d.DB.Conn(ctx))
 	rows, err := q.ClosedStoresOfAccount(ctx, accountID)
 	if err != nil {
-		return nil, model.Error(err)
+		return nil, model.Error(ctx, err)
 	}
 	out := make([]model.Store, len(rows))
 	now := s.d.Now().UTC()
@@ -84,7 +88,7 @@ func (s *Service) Store(ctx context.Context, storeID int64) (model.Store, error)
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.StoreByID(ctx, storeID)
 	if err != nil {
-		return model.Store{}, model.Error(err)
+		return model.Store{}, model.Error(ctx, err)
 	}
 	return stint.Load(ctx, q, row, s.d.Now().UTC())
 }
@@ -95,7 +99,7 @@ func (s *Service) StoreCurrency(ctx context.Context, storeID int64) (string, err
 	}
 	row, err := store.New(s.d.DB.Conn(ctx)).StoreByID(ctx, storeID)
 	if err != nil {
-		return "", model.Error(err)
+		return "", model.Error(ctx, err)
 	}
 	return row.Currency, nil
 }
@@ -114,7 +118,7 @@ func (s *Service) StoresByIDs(ctx context.Context, storeIDs []int64) ([]model.St
 	}
 	ordered := inInputOrder(storeIDs, rows)
 	if want := len(slices.Compact(slices.Sorted(slices.Values(storeIDs)))); len(ordered) != want {
-		return nil, apperr.NotFound("找不到店家")
+		return nil, apperr.ForUser(apperr.KindNotFound, text.StoreNotFound(uitext.LocaleFrom(ctx)))
 	}
 	now := s.d.Now().UTC()
 	out := make([]model.Store, len(ordered))
@@ -140,7 +144,7 @@ func (s *Service) LockOpen(ctx context.Context, storeIDs []int64) error {
 		return err
 	}
 	if len(rows) != len(ids) {
-		return apperr.NotFound("找不到店家")
+		return apperr.ForUser(apperr.KindNotFound, text.StoreNotFound(uitext.LocaleFrom(ctx)))
 	}
 	order := make([]model.StoreAccount, len(rows))
 	for i, r := range rows {
@@ -149,7 +153,7 @@ func (s *Service) LockOpen(ctx context.Context, storeIDs []int64) error {
 	model.SortForLocking(order)
 	for _, o := range order {
 		if _, err := q.LockStoreShared(ctx, o.StoreID); err != nil {
-			return model.Error(err)
+			return model.Error(ctx, err)
 		}
 	}
 	open, err := s.exposed(ctx, ids)
@@ -157,7 +161,7 @@ func (s *Service) LockOpen(ctx context.Context, storeIDs []int64) error {
 		return err
 	}
 	if len(open) != len(ids) {
-		return apperr.FailedPrecondition("店家目前沒有營業")
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.StoreNotOpen(uitext.LocaleFrom(ctx)))
 	}
 	return nil
 }
@@ -193,14 +197,14 @@ func (s *Service) PublicStoreByCode(ctx context.Context, storeCode int64) (model
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.StoreByCode(ctx, storeCode)
 	if err != nil {
-		return model.PublicStore{}, model.Error(err)
+		return model.PublicStore{}, model.Error(ctx, err)
 	}
 	exposed, err := s.exposedRows(ctx, q, []store.SellerStore{row})
 	if err != nil {
 		return model.PublicStore{}, err
 	}
 	if len(exposed) == 0 {
-		return model.PublicStore{}, apperr.NotFound("找不到店家")
+		return model.PublicStore{}, apperr.ForUser(apperr.KindNotFound, text.StoreNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return publicStore(exposed[0], row.CreatedAt, row.PublicUpdatedAt), nil
 }
@@ -214,7 +218,7 @@ func (s *Service) ListPublicStores(ctx context.Context, in model.ListPublicStore
 	var after int64
 	if in.After != nil {
 		if !in.After.Valid() {
-			return model.PublicStorePage{}, apperr.InvalidInput("page_token 不合法")
+			return model.PublicStorePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "page_token is invalid")
 		}
 		after = in.After.StoreID
 	}
@@ -387,13 +391,13 @@ func (s *Service) UpdateProfile(ctx context.Context, in model.UpdateProfileInput
 		return model.Store{}, err
 	}
 	if in.ExpectedVersion <= 0 {
-		return model.Store{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "必須提供讀取時的版本")
+		return model.Store{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected version is required").On("ExpectedVersion")
 	}
 	changes := []imageChange{{kind: logo, field: "LogoToken", token: in.LogoToken}, {kind: cover, field: "CoverToken", token: in.CoverToken}}
 	changes = slices.DeleteFunc(changes, func(c imageChange) bool { return c.token == "" })
 	for _, c := range changes {
 		if strings.TrimSpace(c.token) == "" {
-			return model.Store{}, apperr.InvalidInputOn([]string{c.field}, "必須提供圖片")
+			return model.Store{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "an image is required").On(c.field)
 		}
 	}
 	if len(changes) > 0 && actor == nil {
@@ -416,7 +420,7 @@ type imageChange struct {
 
 func (s *Service) mergeChecked(ctx context.Context, q *store.Queries, before model.Store, in model.UpdateProfileInput) (model.Profile, error) {
 	merged := merge(before.Profile, in)
-	if err := model.Normalize(&merged); err != nil {
+	if err := model.Normalize(uitext.LocaleFrom(ctx), &merged); err != nil {
 		return model.Profile{}, err
 	}
 	if err := checkRequiredNotCleared(ctx, q, before, merged); err != nil {
@@ -425,9 +429,9 @@ func (s *Service) mergeChecked(ctx context.Context, q *store.Queries, before mod
 	return merged, nil
 }
 
-var requiredFieldMessages = map[string]string{
-	model.StoreFieldSupportEmail: "申請審核中或已核准時，客服電子信箱不能清除",
-	model.StoreFieldAddress:      "申請審核中或已核准時，店家地址不能清除",
+var requiredFieldMessages = map[string]func(uitext.Locale) uitext.Message{
+	model.StoreFieldSupportEmail: text.ProfileSupportEmailLocked,
+	model.StoreFieldAddress:      text.ProfileAddressLocked,
 }
 
 func checkRequiredNotCleared(ctx context.Context, q *store.Queries, before model.Store, merged model.Profile) error {
@@ -448,7 +452,7 @@ func checkRequiredNotCleared(ctx context.Context, q *store.Queries, before model
 	if cleared[0] == model.StoreFieldAddress {
 		field = "address"
 	}
-	return apperr.InvalidInputOn([]string{field}, "%s", requiredFieldMessages[cleared[0]])
+	return apperr.ForUser(apperr.KindInvalidInput, requiredFieldMessages[cleared[0]](uitext.LocaleFrom(ctx))).On(field)
 }
 
 func uploaderFor(in model.UpdateProfileInput, actor *delegatedactor.Actor) media.Uploader {
@@ -487,7 +491,7 @@ func (s *Service) writeProfile(ctx context.Context, in model.UpdateProfileInput,
 		if err != nil {
 			return err
 		}
-		if err := model.Authorize(before, model.CapStorefrontWrite); err != nil {
+		if err := model.Authorize(uitext.LocaleFrom(ctx), before, model.CapStorefrontWrite); err != nil {
 			return err
 		}
 		merged, err := s.mergeChecked(ctx, q, before, in)
@@ -607,7 +611,7 @@ func (s *Service) CompleteOnboarding(ctx context.Context, storeID, expectedVersi
 		return model.Store{}, err
 	}
 	if expectedVersion <= 0 {
-		return model.Store{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "必須提供讀取時的版本")
+		return model.Store{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected version is required").On("ExpectedVersion")
 	}
 	var updated model.Store
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -624,7 +628,7 @@ func (s *Service) CompleteOnboarding(ctx context.Context, storeID, expectedVersi
 		if err != nil {
 			return err
 		}
-		if err := model.Authorize(before, model.CapStorefrontWrite); err != nil {
+		if err := model.Authorize(uitext.LocaleFrom(ctx), before, model.CapStorefrontWrite); err != nil {
 			return err
 		}
 		if before.OnboardingCompleted {
@@ -772,7 +776,7 @@ func (s *Service) ExposableStoreIDsByCounty(ctx context.Context, countyCodes []s
 	out := make(map[string][]int64, len(countyCodes))
 	for _, code := range countyCodes {
 		if !known[code] {
-			return nil, apperr.InvalidInput("不是現行的縣市代碼：%s", code)
+			return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "not a current county code: "+code)
 		}
 		out[code] = []int64{}
 	}

@@ -49,7 +49,7 @@ type ownerAuthorizer struct{ stores readcache.Stores }
 func (a ownerAuthorizer) AuthorizeScheduledPublish(ctx context.Context, p model.ScheduledPublish) error {
 	st, err := a.stores.Store(ctx, p.StoreID)
 	if err == nil {
-		err = seller.Authorize(st, seller.CapMarketing)
+		err = seller.Authorize(uitext.LocaleFrom(ctx), st, seller.CapMarketing)
 	}
 	if k := apperr.KindOf(err); k == apperr.KindNotFound || k == apperr.KindPermissionDenied {
 		return fmt.Errorf("%w：%w", model.ErrScheduleDenied, err)
@@ -86,7 +86,7 @@ func (s *Service) scheduledBy(st seller.Store, by model.ScheduledBy) (model.Sche
 }
 
 func (s *Service) Schedule(ctx context.Context, st seller.Store, in model.SchedulePostInput, actor *delegatedactor.Actor) (model.ScheduledPost, error) {
-	if err := seller.Authorize(st, seller.CapMarketing); err != nil {
+	if err := seller.Authorize(uitext.LocaleFrom(ctx), st, seller.CapMarketing); err != nil {
 		return model.ScheduledPost{}, err
 	}
 	if in.Version <= 0 {
@@ -183,7 +183,7 @@ func (s *Service) bumpVersion(ctx context.Context, q *store.Queries, row store.S
 }
 
 func (s *Service) CancelSchedule(ctx context.Context, st seller.Store, postID uuid.UUID, version int64, actor *delegatedactor.Actor) (int64, error) {
-	if err := seller.Authorize(st, seller.CapMarketing); err != nil {
+	if err := seller.Authorize(uitext.LocaleFrom(ctx), st, seller.CapMarketing); err != nil {
 		return 0, err
 	}
 	if version <= 0 {

@@ -24,9 +24,9 @@ func documentField(i int) string { return apperr.IndexedField("CompanyDocuments"
 func validateRef(ctx context.Context, ref model.KYCDocumentRef, field string) error {
 	switch {
 	case ref.AssetID != "" && ref.StagedToken != "":
-		return apperr.InvalidInputOn([]string{field}, "%s", sellertext.KycDocumentRefConflict(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindInvalidInput, sellertext.KycDocumentRefConflict(uitext.LocaleFrom(ctx))).On(field)
 	case ref.AssetID == "" && ref.StagedToken == "":
-		return apperr.InvalidInputOn([]string{field}, "%s", sellertext.KycDocumentRefMissing(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindInvalidInput, sellertext.KycDocumentRefMissing(uitext.LocaleFrom(ctx))).On(field)
 	}
 	return nil
 }
@@ -36,7 +36,7 @@ func validateDocumentInput(ctx context.Context, in model.KYCDraftInput) error {
 		return nil
 	}
 	if len(*in.CompanyDocuments) > model.MaxCompanyDocuments {
-		return apperr.InvalidInputOn([]string{"CompanyDocuments"}, "公司文件最多 %d 張", model.MaxCompanyDocuments)
+		return apperr.ForUser(apperr.KindInvalidInput, sellertext.KycDocumentsTooMany(uitext.LocaleFrom(ctx), sellertext.KycDocumentsTooManyArgs{Max: model.MaxCompanyDocuments})).On("CompanyDocuments")
 	}
 	seen := map[string]bool{}
 	for i, ref := range *in.CompanyDocuments {
@@ -46,7 +46,7 @@ func validateDocumentInput(ctx context.Context, in model.KYCDraftInput) error {
 		}
 		if ref.StagedToken != "" {
 			if seen[ref.StagedToken] {
-				return apperr.InvalidInputOn([]string{field}, "%s", sellertext.KycDocumentDuplicate(uitext.LocaleFrom(ctx)))
+				return apperr.ForUser(apperr.KindInvalidInput, sellertext.KycDocumentDuplicate(uitext.LocaleFrom(ctx))).On(field)
 			}
 			seen[ref.StagedToken] = true
 		}
@@ -100,7 +100,7 @@ func (s *Service) mergeDocuments(ctx context.Context, q *store.Queries, row stor
 	}
 	if in.CompanyDocuments != nil {
 		if len(*in.CompanyDocuments) > 0 && row.SellerType != string(model.KYCCompany) {
-			return nil, nil, apperr.InvalidInputOn([]string{"CompanyDocuments"}, "只有企業賣家上傳公司文件")
+			return nil, nil, apperr.ForUser(apperr.KindInvalidInput, sellertext.KycDocumentsBusinessOnly(uitext.LocaleFrom(ctx))).On("CompanyDocuments")
 		}
 		next = nil
 		for i, ref := range *in.CompanyDocuments {
@@ -111,11 +111,11 @@ func (s *Service) mergeDocuments(ctx context.Context, q *store.Queries, row stor
 			}
 			refID, perr := uuid.Parse(ref.AssetID)
 			if perr != nil {
-				return nil, nil, apperr.InvalidInputOn([]string{documentField(i)}, "%s", sellertext.KycDocumentNotCurrent(uitext.LocaleFrom(ctx)))
+				return nil, nil, apperr.ForUser(apperr.KindInvalidInput, sellertext.KycDocumentNotCurrent(uitext.LocaleFrom(ctx))).On(documentField(i))
 			}
 			j := slices.IndexFunc(current, func(d store.SellerKycDocument) bool { return d.AssetID == refID })
 			if j < 0 || row.SellerType != string(model.KYCCompany) {
-				return nil, nil, apperr.InvalidInputOn([]string{documentField(i)}, "%s", sellertext.KycDocumentNotCurrent(uitext.LocaleFrom(ctx)))
+				return nil, nil, apperr.ForUser(apperr.KindInvalidInput, sellertext.KycDocumentNotCurrent(uitext.LocaleFrom(ctx))).On(documentField(i))
 			}
 			d := current[j]
 			d.Position = int32(i) //nolint:gosec // 0 到 MaxCompanyDocuments
@@ -125,7 +125,7 @@ func (s *Service) mergeDocuments(ctx context.Context, q *store.Queries, row stor
 	owner := map[uuid.UUID]bool{}
 	for _, d := range next {
 		if owner[d.AssetID] {
-			return nil, nil, apperr.InvalidInputOn([]string{documentField(int(d.Position))}, "%s", sellertext.KycDocumentDuplicate(uitext.LocaleFrom(ctx)))
+			return nil, nil, apperr.ForUser(apperr.KindInvalidInput, sellertext.KycDocumentDuplicate(uitext.LocaleFrom(ctx))).On(documentField(int(d.Position)))
 		}
 		owner[d.AssetID] = true
 	}

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -118,13 +119,13 @@ func (b OpeningBlocker) Text(l uitext.Locale) uitext.Message {
 func (b OpeningBlocker) Err(l uitext.Locale) error {
 	switch b {
 	case OpeningTerminated:
-		return apperr.FailedPrecondition("account has an effective termination").WithReason(apperr.ReasonStoreOpeningTerminated)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "account has an effective termination").WithReason(apperr.ReasonStoreOpeningTerminated)
 	case OpeningSuspended:
-		return apperr.FailedPrecondition("account is suspended").WithReason(apperr.ReasonStoreOpeningSuspended)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "account is suspended").WithReason(apperr.ReasonStoreOpeningSuspended)
 	case OpeningAccountDeleting:
-		return apperr.FailedPrecondition("%s", b.Text(l).Text)
+		return apperr.ForUser(apperr.KindFailedPrecondition, b.Text(l))
 	case OpeningStoreExists:
-		return apperr.AlreadyExists("%s", b.Text(l).Text)
+		return apperr.ForUser(apperr.KindAlreadyExists, b.Text(l))
 	default:
 		return fmt.Errorf("seller：不認得的開店原因 %q", string(b))
 	}
@@ -343,9 +344,9 @@ type StoreRetired struct {
 	StoreID, StoreCode, AccountID int64
 }
 
-func Error(err error) error {
+func Error(ctx context.Context, err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
-		return apperr.NotFound("找不到店家")
+		return apperr.ForUser(apperr.KindNotFound, text.StoreNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return err
 }
@@ -357,7 +358,7 @@ const MaxLiveStoresPage = 1000
 func Positive(ids ...int64) error {
 	for _, id := range ids {
 		if id <= 0 {
-			return apperr.InvalidInput("ID 必須為正數")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ID must be positive")
 		}
 	}
 	return nil

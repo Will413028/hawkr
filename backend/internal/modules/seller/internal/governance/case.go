@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
@@ -193,12 +194,12 @@ func (s *Service) AdminCases(ctx context.Context, in model.CaseListInput) (model
 		return model.AdminCasePage{}, err
 	}
 	if in.State != nil {
-		if err := model.OneOf(*in.State, model.CaseStateValues(), "State", text.ListStateInvalid().Text); err != nil {
+		if err := model.OneOf(*in.State, model.CaseStateValues(), "State", apperr.ForUser(apperr.KindInvalidInput, text.ListStateInvalid())); err != nil {
 			return model.AdminCasePage{}, err
 		}
 	}
 	if in.Category != nil {
-		if err := model.OneOf(*in.Category, policy.StoreAssessable(), "Category", text.ListCategoryInvalid().Text); err != nil {
+		if err := model.OneOf(*in.Category, policy.StoreAssessable(), "Category", apperr.ForUser(apperr.KindInvalidInput, text.ListCategoryInvalid())); err != nil {
 			return model.AdminCasePage{}, err
 		}
 	}

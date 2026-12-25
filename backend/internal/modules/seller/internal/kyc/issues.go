@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -18,37 +19,37 @@ func issueField(i int, name string) string { return fmt.Sprintf("Issues[%d].%s",
 
 func validateIssues(in []model.KYCIssue) ([]model.KYCIssue, error) {
 	if len(in) == 0 {
-		return nil, apperr.InvalidInputOn([]string{"Issues"}, "退回至少要指出一個問題")
+		return nil, apperr.ForUser(apperr.KindInvalidInput, sellertext.KycIssuesRequired()).On("Issues")
 	}
 	fields, codes := model.KYCFieldNames(), model.KYCIssueCodeValues()
 	out := make([]model.KYCIssue, len(in))
 	for i, issue := range in {
 		if !slices.Contains(fields, issue.Field) {
-			return nil, apperr.InvalidInputOn([]string{issueField(i, "Field")}, "不認得的欄位")
+			return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "unknown issue field").On(issueField(i, "Field"))
 		}
 		if !slices.Contains(codes, issue.Code) {
-			return nil, apperr.InvalidInputOn([]string{issueField(i, "Code")}, "不認得的原因碼")
+			return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "unknown issue code").On(issueField(i, "Code"))
 		}
 		message := strings.TrimSpace(issue.Message)
 		if n := utf8.RuneCountInString(message); n < 1 || n > model.MaxKYCIssueMessage {
-			return nil, apperr.InvalidInputOn([]string{issueField(i, "Message")}, "說明必填，最多 %d 字", model.MaxKYCIssueMessage)
+			return nil, apperr.ForUser(apperr.KindInvalidInput, sellertext.KycIssueMessageLength(sellertext.KycIssueMessageLengthArgs{Max: model.MaxKYCIssueMessage})).On(issueField(i, "Message"))
 		}
 		asset := strings.TrimSpace(issue.DocumentAssetID)
 		if asset != "" {
 			id, err := uuid.Parse(asset)
 			if err != nil {
-				return nil, apperr.InvalidInputOn([]string{issueField(i, "DocumentAssetID")}, "文件 ID 格式不正確")
+				return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "document ID is invalid").On(issueField(i, "DocumentAssetID"))
 			}
 			asset = id.String()
 		}
 		isDocument := model.IsDocumentField(issue.Field)
 		switch {
 		case asset != "" && !isDocument:
-			return nil, apperr.InvalidInputOn([]string{issueField(i, "DocumentAssetID")}, "只有文件類的欄位可以指到一張文件")
+			return nil, apperr.ForUser(apperr.KindInvalidInput, sellertext.KycIssueDocumentFieldOnly()).On(issueField(i, "DocumentAssetID"))
 		case isDocument && asset != "" && model.IssueAssetForbidden(issue.Code):
-			return nil, apperr.InvalidInputOn([]string{issueField(i, "DocumentAssetID")}, "缺少文件指的是整個位置，不能指定某一張文件")
+			return nil, apperr.ForUser(apperr.KindInvalidInput, sellertext.KycIssueMissingNoDocument()).On(issueField(i, "DocumentAssetID"))
 		case isDocument && asset == "" && model.IssueAssetRequired(issue.Code):
-			return nil, apperr.InvalidInputOn([]string{issueField(i, "DocumentAssetID")}, "這個原因要指定是哪一張文件")
+			return nil, apperr.ForUser(apperr.KindInvalidInput, sellertext.KycIssueDocumentRequired()).On(issueField(i, "DocumentAssetID"))
 		}
 		out[i] = model.KYCIssue{Field: issue.Field, DocumentAssetID: asset, Code: issue.Code, Message: message}
 	}
@@ -58,14 +59,14 @@ func validateIssues(in []model.KYCIssue) ([]model.KYCIssue, error) {
 func checkIssuesAgainstApplication(issues []model.KYCIssue, sellerType model.KYCSellerType, docs []store.SellerKycDocument) error {
 	for i, issue := range issues {
 		if !slices.Contains(model.IssuableFields(sellerType), issue.Field) {
-			return apperr.InvalidInputOn([]string{issueField(i, "Field")}, "這個欄位不適用於這份申請的賣家型態")
+			return apperr.ForUser(apperr.KindInvalidInput, sellertext.KycIssueFieldNotApplicable()).On(issueField(i, "Field"))
 		}
 		if issue.DocumentAssetID == "" {
 			continue
 		}
 		onApplication := slices.ContainsFunc(docs, func(d store.SellerKycDocument) bool { return d.AssetID.String() == issue.DocumentAssetID })
 		if !onApplication {
-			return apperr.InvalidInputOn([]string{issueField(i, "DocumentAssetID")}, "指定的文件不是這份申請在這個欄位目前的文件")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "the document is not the current one for this field").On(issueField(i, "DocumentAssetID"))
 		}
 	}
 	return nil

@@ -616,8 +616,8 @@
       "id": "b4-5g1c3-resolve-ignores-pending-appeal",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/measure/match_review.go",
-      "old": "for _, request := range requests {\n\t\t\t\t\tif request.Kind == string(model.RequestKindAppeal) && request.State == string(model.RequestPending) {\n\t\t\t\t\t\treturn apperr.FailedPrecondition(\"%s\", text.ActionUnavailableAppealPending().Text)\n\t\t\t\t\t}\n\t\t\t\t}",
-      "new": "for _, request := range requests {\n\t\t\t\t\t_ = request\n\t\t\t\t\tif false {\n\t\t\t\t\t\treturn apperr.FailedPrecondition(\"%s\", text.ActionUnavailableAppealPending().Text)\n\t\t\t\t\t}\n\t\t\t\t}",
+      "old": "for _, request := range requests {\n\t\t\t\t\tif request.Kind == string(model.RequestKindAppeal) && request.State == string(model.RequestPending) {\n\t\t\t\t\t\treturn apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableAppealPending())\n\t\t\t\t\t}\n\t\t\t\t}",
+      "new": "for _, request := range requests {\n\t\t\t\t\t_ = request\n\t\t\t\t\tif false {\n\t\t\t\t\t\treturn apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableAppealPending())\n\t\t\t\t\t}\n\t\t\t\t}",
       "test": "internal/modules/seller ^TestMatchReviewAppealRootRevokeAndOverdueOpenState$",
       "why": "措施有待決申覆時不得判定內容比對待審。"
     },

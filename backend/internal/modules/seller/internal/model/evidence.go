@@ -5,16 +5,18 @@ import (
 	"strings"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func CheckEvidenceTokens(tokens []string) error {
+func CheckEvidenceTokens(l uitext.Locale, tokens []string) error {
 	if len(tokens) > MaxEvidence {
-		return apperr.InvalidInputOn([]string{"EvidenceTokens"}, "佐證最多 %d 張", MaxEvidence)
+		return apperr.ForUser(apperr.KindInvalidInput, text.GovernanceEvidenceCount(l, text.GovernanceEvidenceCountArgs{Max: MaxEvidence})).On("EvidenceTokens")
 	}
 	for i, token := range tokens {
 		if strings.TrimSpace(token) == "" {
-			return apperr.InvalidInputOn([]string{apperr.IndexedField("EvidenceTokens", i)}, "佐證不可為空白")
+			return apperr.ForUser(apperr.KindInvalidInput, text.GovernanceEvidenceBlank(l)).On(apperr.IndexedField("EvidenceTokens", i))
 		}
 	}
 	return nil

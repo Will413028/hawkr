@@ -29,22 +29,22 @@ func (s *Service) Revoke(ctx context.Context, in model.RevokeMeasureInput) (mode
 		adminID := in.AdminID
 		actor.AdminID = &adminID
 	} else if in.AdminID != 0 {
-		return model.Measure{}, apperr.InvalidInputOn([]string{"Revoker"}, "撤銷者只能指定一種")
+		return model.Measure{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "only one revoker can be set").On("Revoker")
 	}
 	if (actor.AdminID == nil) == (actor.SystemCause == nil) {
-		return model.Measure{}, apperr.InvalidInputOn([]string{"Revoker"}, "必須指定一種撤銷者")
+		return model.Measure{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "a revoker is required").On("Revoker")
 	}
 	if actor.AdminID != nil {
 		if err := model.Positive(*actor.AdminID); err != nil {
 			return model.Measure{}, err
 		}
 	} else if !slices.Contains(model.MeasureSystemCauseValues(), *actor.SystemCause) {
-		return model.Measure{}, apperr.InvalidInputOn([]string{"Revoker"}, "系統撤銷原因不合法")
+		return model.Measure{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "system revoke reason is invalid").On("Revoker")
 	}
 	if in.ExpectedVersion <= 0 {
 		return model.Measure{}, errExpectedVersion()
 	}
-	if err := model.OneOf(in.Reason, model.ManualRevokeReasonValues(), "Reason", "撤銷原因不合法；接受申覆請以裁定申覆撤銷"); err != nil {
+	if err := model.OneOf(in.Reason, model.ManualRevokeReasonValues(), "Reason", apperr.ForUser(apperr.KindInvalidInput, text.MeasureRevokeReasonInvalid())); err != nil {
 		return model.Measure{}, err
 	}
 	var result model.Measure
@@ -67,7 +67,7 @@ func (s *Service) Revoke(ctx context.Context, in model.RevokeMeasureInput) (mode
 				return errActionUnavailable(current, model.MeasureActionRevoke)
 			}
 			if in.RevokeFindings && !current.CanRevokeFindings() {
-				return apperr.InvalidInputOn([]string{"RevokeFindings"}, "這個措施沒有可以撤銷的認定（只有依據認定、而且自己建立了尚未撤銷的認定的措施可以一併撤銷認定）")
+				return apperr.ForUser(apperr.KindInvalidInput, text.MeasureNoRevocableFinding()).On("RevokeFindings")
 			}
 			plan, err := s.planRevoke(ctx, q, scope, row, now)
 			if err != nil {
@@ -93,7 +93,7 @@ func (s *Service) retryScope(ctx context.Context, run func() error) error {
 			return err
 		}
 	}
-	return apperr.Unavailable("%s", text.MeasureRetryExhausted(uitext.LocaleFrom(ctx)))
+	return apperr.ForUser(apperr.KindUnavailable, text.MeasureRetryExhausted(uitext.LocaleFrom(ctx)))
 }
 
 type revokeScope struct {
@@ -196,7 +196,7 @@ func (s *Service) discoverReopenTargets(ctx context.Context, q *store.Queries, c
 func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID uuid.UUID, revokeFindings bool) (revokeScope, store.SellerMeasure, error) {
 	current, err := q.MeasureByID(ctx, measureID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return revokeScope{}, current, errMeasureNotFound()
+		return revokeScope{}, current, errMeasureNotFound(ctx)
 	}
 	if err != nil {
 		return revokeScope{}, current, err

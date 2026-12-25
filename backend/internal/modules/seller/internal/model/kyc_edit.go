@@ -24,5 +24,5 @@ func ErrKYCNotEditable(status KYCStatus, l uitext.Locale) error {
 	default:
 		return fmt.Errorf("seller：申請狀態 %q 沒有不能編輯的原因", string(status))
 	}
-	return apperr.FailedPrecondition("%s", msg.Text)
+	return apperr.ForUser(apperr.KindFailedPrecondition, msg)
 }

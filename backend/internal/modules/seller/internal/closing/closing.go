@@ -16,11 +16,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Identity interface {
@@ -68,7 +70,7 @@ func (s *Service) LockNotRetired(ctx context.Context, storeID int64) error {
 
 func (s *Service) ListLiveStoreAccounts(ctx context.Context, afterStoreID int64, limit int) ([]model.StoreAccount, error) {
 	if afterStoreID < 0 || limit < 1 || limit > model.MaxLiveStoresPage {
-		return nil, apperr.InvalidInput("店家分頁參數不合法")
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "store page parameters are invalid")
 	}
 	rows, err := store.New(s.d.DB.Conn(ctx)).ListLiveStoreAccounts(ctx, store.ListLiveStoreAccountsParams{AfterStoreID: afterStoreID, PageSize: int32(limit)}) //nolint:gosec // 上面已限制在 1 到 1000
 	if err != nil {
@@ -117,7 +119,7 @@ func (s *Service) CloseForDeletion(ctx context.Context, storeID int64) error {
 
 func (s *Service) ListClosingStores(ctx context.Context, afterStoreID int64, limit int) ([]model.StoreAccount, error) {
 	if afterStoreID < 0 || limit < 1 || limit > model.MaxLiveStoresPage {
-		return nil, apperr.InvalidInput("店家分頁參數不合法")
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "store page parameters are invalid")
 	}
 	rows, err := store.New(s.d.DB.Conn(ctx)).ListClosingStoreAccounts(ctx, store.ListClosingStoreAccountsParams{AfterStoreID: afterStoreID, PageSize: int32(limit)}) //nolint:gosec // 上面已限制在 1 到 1000
 	if err != nil {
@@ -154,7 +156,7 @@ func (s *Service) CloseIfClosing(ctx context.Context, storeID int64) (bool, erro
 	q := store.New(s.d.DB.Conn(ctx))
 	owner, err := q.StoreByID(ctx, storeID)
 	if err != nil {
-		return false, model.Error(err)
+		return false, model.Error(ctx, err)
 	}
 	if _, err := s.d.Identity.LockAccount(ctx, owner.AccountID); err != nil {
 		return false, err
@@ -175,7 +177,7 @@ func (s *Service) CloseCurrent(ctx context.Context, accountID int64) (model.Stor
 		if err != nil {
 			return err
 		}
-		if err := model.Authorize(loaded, model.CapAccountClose); err != nil {
+		if err := model.Authorize(uitext.LocaleFrom(ctx), loaded, model.CapAccountClose); err != nil {
 			return err
 		}
 		return s.enter(ctx, q, current, model.OwnerClosing())
@@ -204,7 +206,7 @@ func (s *Service) changeOwnStore(ctx context.Context, accountID int64, change fu
 		}
 		current, ok := currentOf(stores)
 		if !ok {
-			return apperr.NotFound("找不到店家")
+			return apperr.ForUser(apperr.KindNotFound, text.StoreNotFound(uitext.LocaleFrom(ctx)))
 		}
 		now := s.now()
 		if err := change(ctx, q, current, now); err != nil {
@@ -457,11 +459,11 @@ func (s *Service) Reopen(ctx context.Context, q *store.Queries, storeID int64, n
 		return err
 	}
 	if ended != 1 {
-		return apperr.FailedPrecondition("店家不是關閉狀態，不能恢復")
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.ClosingReopenNotClosed())
 	}
 	reopened, err := q.ReopenStore(ctx, store.ReopenStoreParams{StoreID: storeID, Now: now})
 	if err != nil {
-		return model.Error(err)
+		return model.Error(ctx, err)
 	}
 	if err := s.d.Identity.GrantRole(ctx, identity.GrantRoleInput{
 		AccountID: reopened.AccountID, Role: identity.RoleSeller,

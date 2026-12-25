@@ -24,7 +24,7 @@ func ownsInquiry(storeAccountID, accountID int64) bool {
 func ownedInquiry(ctx context.Context, q *store.Queries, accountID int64, id uuid.UUID) (store.SellerCaseInquiry, error) {
 	row, err := q.CaseInquiryByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return row, errInquiryNotFound()
+		return row, errInquiryNotFound(ctx)
 	}
 	if err != nil {
 		return row, err
@@ -34,7 +34,7 @@ func ownedInquiry(ctx context.Context, q *store.Queries, accountID int64, id uui
 		return row, err
 	}
 	if !ownsInquiry(owner.AccountID, accountID) {
-		return store.SellerCaseInquiry{}, errInquiryNotFound()
+		return store.SellerCaseInquiry{}, errInquiryNotFound(ctx)
 	}
 	return row, nil
 }
@@ -53,7 +53,7 @@ func sellerReplyBlocked(l uitext.Locale, blocks []model.InquiryBlock) error {
 	if len(blocks) == 0 {
 		return nil
 	}
-	return apperr.FailedPrecondition("%s", sellerInquiryBlockText(l, blocks[0]).Text)
+	return apperr.ForUser(apperr.KindFailedPrecondition, sellerInquiryBlockText(l, blocks[0]))
 }
 
 func sellerInquiries(ctx context.Context, q *store.Queries, rows []store.SellerCaseInquiry) ([]model.SellerInquiry, error) {
@@ -83,7 +83,7 @@ func (s *Service) AccountInquiries(ctx context.Context, in model.AccountInquiryL
 	params := store.AccountCaseInquiriesParams{AccountID: in.AccountID, PageSize: size + 1}
 	if in.State != nil {
 		if *in.State != model.InquiryStateOpen && *in.State != model.InquiryStateReplied && *in.State != model.InquiryStateWithdrawn {
-			return model.SellerInquiryPage{}, apperr.InvalidInputOn([]string{"State"}, "%s", text.ListStateInvalid().String())
+			return model.SellerInquiryPage{}, apperr.ForUser(apperr.KindInvalidInput, text.InquirySellerListStateInvalid(uitext.LocaleFrom(ctx))).On("State")
 		}
 		st := string(*in.State)
 		params.State = &st
@@ -145,7 +145,7 @@ func (s *Service) ReplyToInquiry(ctx context.Context, in model.ReplyToInquiryInp
 	if n := utf8.RuneCountInString(body); n == 0 || n > model.InquiryReplyMaxRunes {
 		return model.SellerInquiry{}, invalidOn("Body", text.InquirySellerReplyBodyLength(l))
 	}
-	if err := model.CheckEvidenceTokens(in.EvidenceTokens); err != nil {
+	if err := model.CheckEvidenceTokens(uitext.LocaleFrom(ctx), in.EvidenceTokens); err != nil {
 		return model.SellerInquiry{}, err
 	}
 	pre, err := ownedInquiry(ctx, store.New(s.d.DB.Conn(ctx)), in.AccountID, in.InquiryID)

@@ -73,10 +73,10 @@ func (s *Service) Apply(ctx context.Context, in model.ApplyInput) (model.Store, 
 		Address:      in.Address,
 		Prize:        model.Text(in.Prize),
 	}
-	if err := model.Normalize(&profile); err != nil {
+	if err := model.Normalize(uitext.LocaleFrom(ctx), &profile); err != nil {
 		return model.Store{}, err
 	}
-	if err := model.CheckAgreements(model.ApplyAgreements, in.AcceptedAgreements); err != nil {
+	if err := model.CheckAgreements(uitext.LocaleFrom(ctx), model.ApplyAgreements, in.AcceptedAgreements); err != nil {
 		return model.Store{}, err
 	}
 	var created store.SellerStore

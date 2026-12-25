@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
@@ -19,7 +20,7 @@ func (s *Service) Archive(ctx context.Context, in model.ArchiveProspectInput) (m
 		return model.Prospect{}, err
 	}
 	if in.ExpectedVersion <= 0 {
-		return model.Prospect{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "必須提供讀取時的版本")
+		return model.Prospect{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected version is required").On("ExpectedVersion")
 	}
 	var out model.Prospect
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -32,7 +33,7 @@ func (s *Service) Archive(ctx context.Context, in model.ArchiveProspectInput) (m
 			return errVersionConflict()
 		}
 		if row.Status == string(model.ProspectStatusConverted) {
-			return apperr.FailedPrecondition("已轉成店家的業者不能封存")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectConvertedNoArchive())
 		}
 		if row.Status == string(model.ProspectStatusActive) {
 			locked := row
@@ -73,11 +74,11 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreProspectInput) (m
 		}
 		switch model.ProspectStatus(row.Status) {
 		case model.ProspectStatusConverted:
-			return apperr.FailedPrecondition("已轉成店家的業者不需要還原")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectConvertedNoRestore())
 		case model.ProspectStatusActive:
 		case model.ProspectStatusArchived:
 			if row.MergedInto != nil {
-				return apperr.FailedPrecondition("已被合併的業者不可還原")
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectMergedNoRestore())
 			}
 			if holder, held, err := taxIDHolder(ctx, q, row.ProspectID, row.TaxID); err != nil {
 				return err
@@ -114,7 +115,7 @@ func (s *Service) MarkDistinct(ctx context.Context, in model.MarkProspectsDistin
 		return err
 	}
 	if in.FirstID == in.SecondID {
-		return apperr.InvalidInputOn([]string{"SecondID"}, "不能把業者標記成與自己不是同一家")
+		return apperr.ForUser(apperr.KindInvalidInput, text.ProspectDistinctSelf()).On("SecondID")
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -127,7 +128,7 @@ func (s *Service) MarkDistinct(ctx context.Context, in model.MarkProspectsDistin
 		}
 		for _, row := range rows {
 			if model.ProspectStatus(row.Status) != model.ProspectStatusActive {
-				return apperr.FailedPrecondition("只有進行中的業者可以標記，業者 %d 不是進行中", row.ProspectID)
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectDistinctActiveOnly(text.ProspectDistinctActiveOnlyArgs{Id: int(row.ProspectID)}))
 			}
 		}
 		return q.MarkDistinctPair(ctx, store.MarkDistinctPairParams{FirstID: in.FirstID, SecondID: in.SecondID, AdminID: in.AdminID, Now: s.d.Now().UTC()})
@@ -139,13 +140,13 @@ func (s *Service) Merge(ctx context.Context, in model.MergeProspectsInput) (mode
 		return model.Prospect{}, err
 	}
 	if in.WinnerID == in.LoserID {
-		return model.Prospect{}, apperr.InvalidInputOn([]string{"LoserID"}, "不能把業者合併進自己")
+		return model.Prospect{}, apperr.ForUser(apperr.KindInvalidInput, text.ProspectMergeSelf()).On("LoserID")
 	}
 	if in.WinnerVersion <= 0 {
-		return model.Prospect{}, apperr.InvalidInputOn([]string{"WinnerVersion"}, "必須提供贏家讀取時的版本")
+		return model.Prospect{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "winner expected version is required").On("WinnerVersion")
 	}
 	if in.LoserVersion <= 0 {
-		return model.Prospect{}, apperr.InvalidInputOn([]string{"LoserVersion"}, "必須提供輸家讀取時的版本")
+		return model.Prospect{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "loser expected version is required").On("LoserVersion")
 	}
 	var out model.Prospect
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -166,7 +167,7 @@ func (s *Service) Merge(ctx context.Context, in model.MergeProspectsInput) (mode
 		}
 		for _, row := range rows {
 			if row.Status != string(model.ProspectStatusActive) {
-				return apperr.FailedPrecondition("業者 %d 不是進行中，只有進行中的業者可以合併", row.ProspectID)
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectMergeActiveOnly(text.ProspectMergeActiveOnlyArgs{Id: int(row.ProspectID)}))
 			}
 		}
 		now := s.d.Now().UTC()
@@ -230,7 +231,7 @@ func (s *Service) Convert(ctx context.Context, in model.ConvertProspectInput) (m
 		return model.Prospect{}, err
 	}
 	if in.ExpectedVersion <= 0 {
-		return model.Prospect{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "必須提供讀取時的版本")
+		return model.Prospect{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected version is required").On("ExpectedVersion")
 	}
 	var out model.Prospect
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -244,9 +245,9 @@ func (s *Service) Convert(ctx context.Context, in model.ConvertProspectInput) (m
 		}
 		switch model.ProspectStatus(row.Status) {
 		case model.ProspectStatusConverted:
-			return apperr.FailedPrecondition("業者已經轉成店家")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectAlreadyConverted())
 		case model.ProspectStatusArchived:
-			return apperr.FailedPrecondition("已封存或被合併的業者不能轉成店家")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectConvertInactive())
 		case model.ProspectStatusActive:
 		}
 		exists, err := q.CurrentStoreExists(ctx, in.StoreID)
@@ -254,12 +255,12 @@ func (s *Service) Convert(ctx context.Context, in model.ConvertProspectInput) (m
 			return err
 		}
 		if !exists {
-			return apperr.NotFound("店家不存在或已關閉")
+			return apperr.ForUser(apperr.KindNotFound, text.ProspectStoreNotFound())
 		}
 		now := s.d.Now().UTC()
 		converted, err := q.ConvertProspect(ctx, store.ConvertProspectParams{ProspectID: row.ProspectID, StoreID: &in.StoreID, Now: &now, AdminID: &in.AdminID})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.FailedPrecondition("業者已經不是進行中")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectNoLongerActive())
 		}
 		if err != nil {
 			return err

@@ -137,10 +137,10 @@ func ValidateContentTargets(field string, targets []TakedownContent) error {
 			want = EvidenceOwnerCatalog
 		}
 		if want == "" || t.EvidenceRef.OwnerKind != want {
-			return apperr.InvalidInputOn([]string{apperr.IndexedField(field, i)}, "內容的證據擁有模組不符")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "content evidence owner module does not match").On(apperr.IndexedField(field, i))
 		}
 		if t.EvidenceRef.SnapshotID == uuid.Nil() {
-			return apperr.InvalidInputOn([]string{apperr.IndexedField(field, i)}, "證據快照 ID 不可為空")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "evidence snapshot id is required").On(apperr.IndexedField(field, i))
 		}
 	}
 	return nil
@@ -148,18 +148,18 @@ func ValidateContentTargets(field string, targets []TakedownContent) error {
 
 func ValidateContentRefs(field string, refs []ContentRef) error {
 	if n := len(refs); n == 0 || n > MaxTakedownContents {
-		return apperr.InvalidInputOn([]string{field}, "內容下架的對象必須是 1 到 %d 則內容", MaxTakedownContents)
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureTakedownContentCount(text.MeasureTakedownContentCountArgs{Max: MaxTakedownContents})).On(field)
 	}
 	seen := make(map[ContentRef]bool, len(refs))
 	for i, r := range refs {
 		at := apperr.IndexedField(field, i)
 		switch {
 		case !r.Kind.Valid():
-			return apperr.InvalidInputOn([]string{at}, "內容種類不合法")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "content kind is invalid").On(at)
 		case r.ID == uuid.Nil():
-			return apperr.InvalidInputOn([]string{at}, "內容 ID 不可為空")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "content id is required").On(at)
 		case seen[r]:
-			return apperr.InvalidInputOn([]string{at}, "內容不可重複")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "content targets must be unique").On(at)
 		}
 		seen[r] = true
 	}

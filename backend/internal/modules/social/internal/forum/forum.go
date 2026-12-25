@@ -291,7 +291,7 @@ func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID, vers
 			return versionConflict(ctx)
 		}
 		if ownsStore || row.ActorKind == string(model.ActorStore) {
-			if err := seller.Authorize(*c.Store, seller.CapContentContract); err != nil {
+			if err := seller.Authorize(uitext.LocaleFrom(ctx), *c.Store, seller.CapContentContract); err != nil {
 				return err
 			}
 		}

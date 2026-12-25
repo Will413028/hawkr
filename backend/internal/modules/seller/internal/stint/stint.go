@@ -9,10 +9,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func Lock(ctx context.Context, q *store.Queries, storeID int64) (store.SellerStore, error) {
@@ -21,10 +23,10 @@ func Lock(ctx context.Context, q *store.Queries, storeID int64) (store.SellerSto
 	}
 	row, err := q.LockStore(ctx, storeID)
 	if err != nil {
-		return row, model.Error(err)
+		return row, model.Error(ctx, err)
 	}
 	if row.Status == string(model.Closed) {
-		return row, apperr.NotFound("店家已關閉")
+		return row, apperr.ForUser(apperr.KindNotFound, text.StintStoreClosed(uitext.LocaleFrom(ctx)))
 	}
 	return row, nil
 }
@@ -35,17 +37,17 @@ func RequireNotRetiredShared(ctx context.Context, q *store.Queries, storeID int6
 	}
 	plain, err := q.StoreByID(ctx, storeID)
 	if err != nil {
-		return model.Error(err)
+		return model.Error(ctx, err)
 	}
 	if plain.RetiredAt != nil {
-		return apperr.NotFound("店家已退場")
+		return apperr.ForUser(apperr.KindNotFound, text.StintStoreRetired(uitext.LocaleFrom(ctx)))
 	}
 	row, err := q.LockStoreKeyShare(ctx, storeID)
 	if err != nil {
-		return model.Error(err)
+		return model.Error(ctx, err)
 	}
 	if row.RetiredAt != nil {
-		return apperr.NotFound("店家已退場")
+		return apperr.ForUser(apperr.KindNotFound, text.StintStoreRetired(uitext.LocaleFrom(ctx)))
 	}
 	return nil
 }
@@ -56,7 +58,7 @@ func LockAccountOf(ctx context.Context, q *store.Queries, storeID int64) (store.
 	}
 	owner, err := q.StoreByID(ctx, storeID)
 	if err != nil {
-		return store.SellerStore{}, model.Error(err)
+		return store.SellerStore{}, model.Error(ctx, err)
 	}
 	rows, err := q.LockAccountStores(ctx, owner.AccountID)
 	if err != nil {
@@ -67,7 +69,7 @@ func LockAccountOf(ctx context.Context, q *store.Queries, storeID int64) (store.
 			return row, nil
 		}
 	}
-	return store.SellerStore{}, apperr.NotFound("店家不存在")
+	return store.SellerStore{}, apperr.ForUser(apperr.KindNotFound, text.StintStoreMissing(uitext.LocaleFrom(ctx)))
 }
 
 func Effective(ctx context.Context, q *store.Queries, accountID int64, now time.Time) (*model.Sanctions, error) {

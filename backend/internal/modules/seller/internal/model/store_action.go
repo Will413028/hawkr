@@ -147,9 +147,9 @@ func ErrStoreActionUnavailable(reasons []StoreActionUnavailableReason, a StoreAc
 	if len(reasons) == 0 {
 		return fmt.Errorf("seller: %s 沒有不能做的原因，不該回 failed_precondition", a)
 	}
-	msg := StoreActionUnavailableText(reasons[0], a).Text
-	if msg == "" {
+	msg := StoreActionUnavailableText(reasons[0], a)
+	if msg == (uitext.Message{}) {
 		return fmt.Errorf("seller: %s 的原因 %s 沒有句子", a, reasons[0])
 	}
-	return apperr.FailedPrecondition("%s", msg)
+	return apperr.ForUser(apperr.KindFailedPrecondition, msg)
 }

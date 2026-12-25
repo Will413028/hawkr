@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 var (
@@ -156,10 +157,10 @@ func TestPublicListingIsAStatusNotAnAction(t *testing.T) {
 	if !statusOf(t, approved, CapPublicListing).Active || slices.Contains(ActiveCapabilities(approved), CapPublicListing) {
 		t.Fatalf("active capabilities leak the status: %v", ActiveCapabilities(approved))
 	}
-	if err := Authorize(fullStore(Active, false), CapPublicListing); err == nil {
+	if err := Authorize(uitext.ZhTW, fullStore(Active, false), CapPublicListing); err == nil {
 		t.Fatal("PUBLIC_LISTING authorized")
 	}
-	if err := Authorize(fullStore(Active, false), Capability("CAP_NOPE")); err == nil {
+	if err := Authorize(uitext.ZhTW, fullStore(Active, false), Capability("CAP_NOPE")); err == nil {
 		t.Fatal("unknown capability authorized")
 	}
 }
@@ -189,7 +190,7 @@ func errorOf(t *testing.T, err error) *apperr.Error {
 
 func TestAuthorizeDenialsCarryTheirReason(t *testing.T) {
 	{
-		ae := errorOf(t, Authorize(fullStore(Active, true), CapStorefrontWrite))
+		ae := errorOf(t, Authorize(uitext.ZhTW, fullStore(Active, true), CapStorefrontWrite))
 		if ae.Kind() != apperr.KindPermissionDenied || ae.Reason != apperr.ReasonSellerSuspended || len(ae.Metadata) != 0 {
 			t.Fatalf("%+v", ae)
 		}
@@ -204,19 +205,19 @@ func TestAuthorizeDenialsCarryTheirReason(t *testing.T) {
 		{"pending deletion close", fullStore(Closing, false), CapAccountClose, "NOT_CLOSING"},
 	}
 	for _, tc := range cases {
-		ae := errorOf(t, Authorize(tc.s, tc.c))
+		ae := errorOf(t, Authorize(uitext.ZhTW, tc.s, tc.c))
 		if ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != apperr.ReasonSellerRequirementMissing || ae.Metadata[MissingRequirementsMetadataKey] != tc.want {
 			t.Errorf("%s: kind=%v reason=%v metadata=%v want %q", tc.name, ae.Kind(), ae.Reason, ae.Metadata, tc.want)
 		}
 	}
-	if ae := errorOf(t, Authorize(fullStore(Closed, true), CapStorefrontWrite)); ae.Kind() != apperr.KindNotFound || ae.Reason != (apperr.Reason{}) {
+	if ae := errorOf(t, Authorize(uitext.ZhTW, fullStore(Closed, true), CapStorefrontWrite)); ae.Kind() != apperr.KindNotFound || ae.Reason != (apperr.Reason{}) {
 		t.Fatalf("closed: %+v", ae)
 	}
 }
 
 func TestStoreWithoutDerivedConditionsHasNoCapability(t *testing.T) {
 	s := Store{Status: Active, Sanctions: NoSanctions()}
-	err := Authorize(s, CapOrderFulfill)
+	err := Authorize(uitext.ZhTW, s, CapOrderFulfill)
 	var ae *apperr.Error
 	if err == nil || errors.As(err, &ae) {
 		t.Fatalf("Authorize without conditions = %v", err)

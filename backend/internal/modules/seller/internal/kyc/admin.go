@@ -12,10 +12,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/auditreason"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func (s *Service) AdminList(ctx context.Context, in model.KYCListInput) (model.KYCPage, error) {
@@ -27,7 +29,7 @@ func (s *Service) AdminList(ctx context.Context, in model.KYCListInput) (model.K
 	var status *string
 	if in.Status != nil {
 		if !slices.Contains(model.KYCStatusValues(), *in.Status) || *in.Status == model.KYCStatusDraft {
-			return model.KYCPage{}, apperr.InvalidInputOn([]string{"Status"}, "狀態不合法")
+			return model.KYCPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "status is invalid").On("Statuses")
 		}
 		v := string(*in.Status)
 		status = &v
@@ -83,7 +85,7 @@ func (s *Service) AdminGet(ctx context.Context, applicationID uuid.UUID) (model.
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.KYCApplicationByID(ctx, applicationID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.Status == string(model.KYCStatusDraft)) {
-		return model.KYCAdminApplication{}, apperr.NotFound("找不到這筆申請")
+		return model.KYCAdminApplication{}, apperr.ForUser(apperr.KindNotFound, sellertext.KycReviewNotFound())
 	}
 	if err != nil {
 		return model.KYCAdminApplication{}, err
@@ -102,7 +104,7 @@ func (s *Service) adminView(ctx context.Context, q *store.Queries, row store.Sel
 func (s *Service) adminViewWith(ctx context.Context, q *store.Queries, row store.SellerKycApplication, shown shownCheck) (model.KYCAdminApplication, error) {
 	owner, err := q.StoreByID(ctx, row.StoreID)
 	if err != nil {
-		return model.KYCAdminApplication{}, model.Error(err)
+		return model.KYCAdminApplication{}, model.Error(ctx, err)
 	}
 	view, reviews, err := s.viewWithReviews(ctx, q, row, owner.AccountID)
 	if err != nil {
@@ -155,7 +157,7 @@ func (s *Service) adminViewWith(ctx context.Context, q *store.Queries, row store
 func requireVisible(ctx context.Context, q *store.Queries, applicationID uuid.UUID) error {
 	row, err := q.KYCApplicationByID(ctx, applicationID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.Status == string(model.KYCStatusDraft)) {
-		return apperr.NotFound("找不到這筆申請")
+		return apperr.ForUser(apperr.KindNotFound, sellertext.KycReviewNotFound())
 	}
 	return err
 }
@@ -201,7 +203,7 @@ func (s *Service) ForStore(ctx context.Context, storeID int64) (view model.KYCAp
 	q := store.New(s.d.DB.Conn(ctx))
 	owner, err := q.StoreByID(ctx, storeID)
 	if err != nil {
-		return model.KYCApplication{}, false, model.Error(err)
+		return model.KYCApplication{}, false, model.Error(ctx, err)
 	}
 	row, err := q.CurrentKYCApplication(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.Status == string(model.KYCStatusDraft)) {
@@ -246,7 +248,7 @@ func (s *Service) loadDeadlines(ctx context.Context, q *store.Queries, apps []mo
 func (s *Service) lockApplication(ctx context.Context, q *store.Queries, applicationID uuid.UUID) (store.SellerStore, store.SellerKycApplication, error) {
 	probe, err := q.KYCApplicationByID(ctx, applicationID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && probe.Status == string(model.KYCStatusDraft)) {
-		return store.SellerStore{}, probe, apperr.NotFound("找不到這筆申請")
+		return store.SellerStore{}, probe, apperr.ForUser(apperr.KindNotFound, sellertext.KycReviewNotFound())
 	}
 	if err != nil {
 		return store.SellerStore{}, probe, err
@@ -321,7 +323,7 @@ func (s *Service) Approve(ctx context.Context, in model.ApproveKYCInput) (model.
 			return err
 		}
 		if blocked {
-			return model.ErrIdentityNotEligible()
+			return model.ErrIdentityNotEligible(uitext.LocaleFrom(ctx))
 		}
 		updated, err := s.transition(ctx, q, row, model.KYCStatusApproved, now)
 		if err != nil {
@@ -406,7 +408,7 @@ func (s *Service) ReadDocument(ctx context.Context, in model.ReadKYCDocumentInpu
 		return model.FileContent{}, err
 	}
 	if in.Position < 0 || in.Position >= model.MaxCompanyDocuments {
-		return model.FileContent{}, apperr.NotFound("找不到這份文件")
+		return model.FileContent{}, apperr.ForUser(apperr.KindNotFound, sellertext.KycReviewDocumentNotFound())
 	}
 	var doc store.SellerKycDocument
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -414,7 +416,7 @@ func (s *Service) ReadDocument(ctx context.Context, in model.ReadKYCDocumentInpu
 		now := s.d.Now().UTC()
 		row, err := q.KYCApplicationByID(ctx, in.ApplicationID)
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && (row.PiiPurgedAt != nil || row.Status == string(model.KYCStatusDraft) || row.Status == string(model.KYCStatusCancelled))) {
-			return apperr.NotFound("找不到這份文件")
+			return apperr.ForUser(apperr.KindNotFound, sellertext.KycReviewDocumentNotFound())
 		}
 		if err != nil {
 			return err
@@ -425,7 +427,7 @@ func (s *Service) ReadDocument(ctx context.Context, in model.ReadKYCDocumentInpu
 		}
 		i := slices.IndexFunc(docs, func(d store.SellerKycDocument) bool { return int(d.Position) == in.Position })
 		if i < 0 {
-			return apperr.NotFound("找不到這份文件")
+			return apperr.ForUser(apperr.KindNotFound, sellertext.KycReviewDocumentNotFound())
 		}
 		doc = docs[i]
 		_, err = q.InsertKYCDocumentAccess(ctx, store.InsertKYCDocumentAccessParams{
@@ -445,7 +447,7 @@ func (s *Service) ReadOwnDocument(ctx context.Context, in model.ReadOwnKYCDocume
 		return model.FileContent{}, err
 	}
 	if in.Position < 0 || in.Position >= model.MaxCompanyDocuments {
-		return model.FileContent{}, apperr.NotFound("找不到這份文件")
+		return model.FileContent{}, apperr.ForUser(apperr.KindNotFound, sellertext.KycOwnDocumentNotFound(uitext.LocaleFrom(ctx)))
 	}
 	q := store.New(s.d.DB.Conn(ctx))
 	storeRow, err := s.actingStore(ctx, q, in.AccountID, model.CapAccountSelfRead)
@@ -454,7 +456,7 @@ func (s *Service) ReadOwnDocument(ctx context.Context, in model.ReadOwnKYCDocume
 	}
 	row, err := q.CurrentKYCApplication(ctx, storeRow.StoreID)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.PiiPurgedAt != nil) {
-		return model.FileContent{}, apperr.NotFound("找不到這份文件")
+		return model.FileContent{}, apperr.ForUser(apperr.KindNotFound, sellertext.KycOwnDocumentNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return model.FileContent{}, err
@@ -465,7 +467,7 @@ func (s *Service) ReadOwnDocument(ctx context.Context, in model.ReadOwnKYCDocume
 	}
 	i := slices.IndexFunc(docs, func(d store.SellerKycDocument) bool { return int(d.Position) == in.Position })
 	if i < 0 {
-		return model.FileContent{}, apperr.NotFound("找不到這份文件")
+		return model.FileContent{}, apperr.ForUser(apperr.KindNotFound, sellertext.KycOwnDocumentNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return model.ReadSecure(ctx, s.d.Media, docs[i].AssetID)
 }

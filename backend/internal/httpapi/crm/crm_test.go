@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -344,8 +345,8 @@ func TestEveryMethodRequiresTheCallersOwnStoreAndTouchesNothingOtherwise(t *test
 
 func TestSellerCapabilityRejectionsComeFromTheModuleAndKeepTheirReasons(t *testing.T) {
 	ready := seller.Conditions{Derived: true, Active: true, NotClosing: true}
-	suspended := seller.Authorize(seller.Store{StoreID: callerStoreID, Conditions: ready}, crm.RequiredCapability)
-	pending := seller.Authorize(seller.Store{StoreID: callerStoreID, Sanctions: seller.NoSanctions(), Conditions: seller.Conditions{Derived: true, Active: true}}, crm.RequiredCapability)
+	suspended := seller.Authorize(uitext.ZhTW, seller.Store{StoreID: callerStoreID, Conditions: ready}, crm.RequiredCapability)
+	pending := seller.Authorize(uitext.ZhTW, seller.Store{StoreID: callerStoreID, Sanctions: seller.NoSanctions(), Conditions: seller.Conditions{Derived: true, Active: true}}, crm.RequiredCapability)
 	for _, c := range []struct {
 		name   string
 		err    error
@@ -482,10 +483,10 @@ func TestDeclarationsMatchTheModuleChecks(t *testing.T) {
 		if declared != crm.RequiredCapability {
 			t.Errorf("%s 宣告 %q，模組檢查 %q", procedure, declared, crm.RequiredCapability)
 		}
-		if err := seller.Authorize(suspended, declared); err == nil {
+		if err := seller.Authorize(uitext.ZhTW, suspended, declared); err == nil {
 			t.Errorf("%s：宣告的 %q 在停權時放行，但模組在停權時擋下全部方法（ADR 2026-09-29 的 CRM 分類）", procedure, declared)
 		}
-		if err := seller.Authorize(closed, declared); err == nil {
+		if err := seller.Authorize(uitext.ZhTW, closed, declared); err == nil {
 			t.Errorf("%s：關閉的店家必須被擋", procedure)
 		}
 	}

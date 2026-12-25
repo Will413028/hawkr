@@ -1,0 +1,13 @@
+{
+ "mutants": [
+  {
+   "id": "seller-store-profile-sentence-locale-pinned-zh-tw",
+   "stack": "go",
+   "file": "backend/internal/modules/seller/internal/model/validation.go",
+   "old": "text.ProfileStoreNameLength(l, ",
+   "new": "text.ProfileStoreNameLength(uitext.ZhTW, ",
+   "test": "internal/modules/seller/internal/model ^TestNormalizeAnswersInTheRequestedLocale$",
+   "why": "店名長度的使用者句固定成 zh-TW"
+  }
+ ]
+}

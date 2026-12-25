@@ -48,12 +48,12 @@ func sourceAuthorityOrdersField(prefix string) string {
 
 func validateSourceAuthorityOrders(field string, ids []uuid.UUID) error {
 	if len(ids) > model.MaxSourceAuthorityOrders {
-		return apperr.InvalidInputOn([]string{field}, "%s", text.MeasureSourceAuthorityOrdersCount().Text)
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceAuthorityOrdersCount()).On(field)
 	}
 	seen := make(map[uuid.UUID]bool, len(ids))
 	for i, id := range ids {
 		if id == uuid.Nil() || seen[id] {
-			return apperr.InvalidInputOn([]string{apperr.IndexedField(field, i)}, "%s", text.MeasureSourceAuthorityOrderDuplicate().Text)
+			return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceAuthorityOrderDuplicate()).On(apperr.IndexedField(field, i))
 		}
 		seen[id] = true
 	}
@@ -62,12 +62,12 @@ func validateSourceAuthorityOrders(field string, ids []uuid.UUID) error {
 
 func validateSourceReports(field string, ids []uuid.UUID) error {
 	if len(ids) > model.MaxSourceReports {
-		return apperr.InvalidInputOn([]string{field}, "一個認定最多 %d 筆來源通報", model.MaxSourceReports)
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceReportsCount(text.MeasureSourceReportsCountArgs{Max: model.MaxSourceReports})).On(field)
 	}
 	seen := make(map[uuid.UUID]bool, len(ids))
 	for i, id := range ids {
 		if id == uuid.Nil() || seen[id] {
-			return apperr.InvalidInputOn([]string{apperr.IndexedField(field, i)}, "來源通報不可為空或重複")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "source report ids must be non-empty and unique").On(apperr.IndexedField(field, i))
 		}
 		seen[id] = true
 	}
@@ -76,12 +76,12 @@ func validateSourceReports(field string, ids []uuid.UUID) error {
 
 func validateSourceModerationReports(field string, ids []uuid.UUID) error {
 	if len(ids) > model.MaxSourceModerationReports {
-		return apperr.InvalidInputOn([]string{field}, "一個認定最多 %d 筆來源檢舉", model.MaxSourceModerationReports)
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceModerationReportsCount(text.MeasureSourceModerationReportsCountArgs{Max: model.MaxSourceModerationReports})).On(field)
 	}
 	seen := make(map[uuid.UUID]bool, len(ids))
 	for i, id := range ids {
 		if id == uuid.Nil() || seen[id] {
-			return apperr.InvalidInputOn([]string{apperr.IndexedField(field, i)}, "來源檢舉不可為空或重複")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "source moderation report ids must be non-empty and unique").On(apperr.IndexedField(field, i))
 		}
 		seen[id] = true
 	}
@@ -90,7 +90,7 @@ func validateSourceModerationReports(field string, ids []uuid.UUID) error {
 
 func validateCreate(in *model.CreateMeasureInput, requireAdmin bool) error {
 	if requireAdmin && (in.AutomatedDetection || in.AutomatedDecision != nil) {
-		return apperr.InvalidInputOn([]string{"AutomatedDetection"}, "自動判定欄位不可由管理員建立措施時指定")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "automated decision fields cannot be set on an admin measure").On("AutomatedDetection")
 	}
 	if requireAdmin {
 		if err := model.Positive(in.StoreID, in.AdminID); err != nil {
@@ -99,15 +99,17 @@ func validateCreate(in *model.CreateMeasureInput, requireAdmin bool) error {
 	} else if err := model.Positive(in.StoreID); err != nil {
 		return err
 	}
-	if err := model.OneOf(in.Kind, model.MeasureKindValues(), "Kind", "措施種類不合法"); err != nil {
+	if err := model.OneOf(in.Kind, model.MeasureKindValues(), "Kind", apperr.ForUser(apperr.KindInvalidInput, text.MeasureKindInvalid())); err != nil {
 		return err
 	}
 	var err error
-	if in.StatementToSeller, err = model.Required(in.StatementToSeller, 2000, "StatementToSeller", "給賣家的理由"); err != nil {
+	if in.StatementToSeller, err = model.Required(in.StatementToSeller, 2000, "StatementToSeller", func(n int) uitext.Message {
+		return text.MeasureStatementLength(text.MeasureStatementLengthArgs{Max: n})
+	}); err != nil {
 		return err
 	}
 	if requireAdmin {
-		if in.Note, err = model.Required(in.Note, 2000, "Note", "內部註記"); err != nil {
+		if in.Note, err = model.Required(in.Note, 2000, "Note", func(int) uitext.Message { return text.NoteBodyLength() }); err != nil {
 			return err
 		}
 	}
@@ -120,16 +122,16 @@ func validateCreate(in *model.CreateMeasureInput, requireAdmin bool) error {
 	}
 	contentMatch := in.DerivedFromMeasureID != nil || in.Derivation != nil
 	if contentMatch && (requireAdmin || in.RequestID == nil || in.DerivedFromMeasureID == nil || *in.DerivedFromMeasureID == uuid.Nil() || in.Derivation == nil || *in.Derivation != model.MeasureDerivationContentMatch || in.Kind != model.MeasureContentTakedown || in.Violation != nil || in.Risk != nil || in.Termination != nil) {
-		return apperr.InvalidInputOn([]string{"DerivedFromMeasureID"}, "內容比對措施的衍生來源不合法")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "derived source of a content match measure is invalid").On("DerivedFromMeasureID")
 	}
 	validBases := bases == 1 || contentMatch && bases == 0
 	switch {
 	case !validBases:
-		return apperr.InvalidInputOn([]string{violationField}, "依據必須是違規的認定、風險類型或終止事由其中一種")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "basis must be exactly one of violation, risk or termination").On(violationField)
 	case (in.Kind == model.MeasureTermination) != (in.Termination != nil):
-		return apperr.InvalidInputOn([]string{"Kind"}, "終止事由和措施種類必須對應：只有終止合作可以（而且必須）帶終止事由")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "termination ground is required for, and only allowed on, a termination").On("Kind")
 	case (in.Kind == model.MeasureContentTakedown) != (in.Takedown != nil):
-		return apperr.InvalidInputOn([]string{"Kind"}, "內容對象和措施種類必須對應：只有內容下架可以（而且必須）帶內容對象")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "content targets are required for, and only allowed on, a content takedown").On("Kind")
 	}
 	if in.Takedown != nil {
 		if err := model.ValidateContentTargets(takedownField+".Contents", in.Takedown.Contents); err != nil {
@@ -146,20 +148,20 @@ func validateCreate(in *model.CreateMeasureInput, requireAdmin bool) error {
 			return err
 		}
 		if in.Kind == model.MeasureContentTakedown && in.Violation.Finding != nil && !findingAppliesToContents(in.Violation.Finding.Category, in.Takedown.Contents) {
-			return apperr.InvalidInputOn([]string{violationField + ".Finding.Category"}, "%s", text.MeasureFindingCategoryNotApplicable().Text)
+			return apperr.ForUser(apperr.KindInvalidInput, text.MeasureFindingCategoryNotApplicable()).On(violationField + ".Finding.Category")
 		}
 		if in.ReviewBy != nil {
-			return apperr.InvalidInputOn([]string{"ReviewBy"}, "依據認定的措施沒有複審期限")
+			return apperr.ForUser(apperr.KindInvalidInput, text.MeasureFindingNoReviewBy()).On("ReviewBy")
 		}
 	case in.Risk != nil:
-		if err := model.OneOf(in.Risk.Ground, model.RiskGroundValues(), "Risk.Ground", "風險類型不合法"); err != nil {
+		if err := model.OneOf(in.Risk.Ground, model.RiskGroundValues(), "Risk.Ground", apperr.ForUser(apperr.KindInvalidInput, text.MeasureRiskGroundInvalid())); err != nil {
 			return err
 		}
 		if in.Kind != model.MeasureSuspension {
-			return apperr.InvalidInputOn([]string{"Kind"}, "依據風險類型的措施只能是停權")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "a risk based measure must be a suspension").On("Kind")
 		}
 		if in.ReviewBy == nil {
-			return apperr.InvalidInputOn([]string{"ReviewBy"}, "依據風險類型的措施必須有複審期限")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "a risk based measure requires a review deadline").On("ReviewBy")
 		}
 	case contentMatch:
 	default:
@@ -169,35 +171,35 @@ func validateCreate(in *model.CreateMeasureInput, requireAdmin bool) error {
 	}
 	switch {
 	case in.Kind == model.MeasureWarning && in.EndsAt != nil:
-		return apperr.InvalidInputOn([]string{"EndsAt"}, "警告沒有結束時間")
+		return apperr.ForUser(apperr.KindInvalidInput, text.ActionUnavailableKindHasNoEndTime()).On("EndsAt")
 	case in.Kind == model.MeasureContentTakedown && in.EndsAt != nil:
-		return apperr.InvalidInputOn([]string{"EndsAt"}, "內容下架沒有結束時間")
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureTakedownNoEnd()).On("EndsAt")
 	case in.Kind == model.MeasureSuspension && in.Violation != nil && in.EndsAt == nil:
-		return apperr.InvalidInputOn([]string{"EndsAt"}, "依據認定的停權必須有結束時間")
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureViolationSuspensionNeedsEnd()).On("EndsAt")
 	}
 	return nil
 }
 
 func validateTermination(in *model.CreateMeasureInput) error {
 	t := in.Termination
-	if err := model.OneOf(t.Ground, model.TerminationGroundValues(), terminationField+".Ground", "終止事由不合法"); err != nil {
+	if err := model.OneOf(t.Ground, model.TerminationGroundValues(), terminationField+".Ground", apperr.ForUser(apperr.KindInvalidInput, text.MeasureTerminationGroundInvalid())); err != nil {
 		return err
 	}
 	switch {
 	case in.EndsAt != nil:
-		return apperr.InvalidInputOn([]string{"EndsAt"}, "終止合作沒有結束時間")
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureTerminationNoEnd()).On("EndsAt")
 	case in.ReviewBy != nil:
-		return apperr.InvalidInputOn([]string{"ReviewBy"}, "終止合作沒有複審期限")
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureTerminationNoReview()).On("ReviewBy")
 	case t.Ground.ViolationRequirement() == model.ViolationForbidden && t.Violation != nil:
 		groundText, ok := uitext.Staff().SellerTerminationGround(string(t.Ground))
 		if !ok {
 			return fmt.Errorf("seller：文案目錄沒有終止事由 %q 的名稱", t.Ground)
 		}
-		return apperr.InvalidInputOn([]string{terminationField + ".Violation"}, "%s只能依據契約條款，不可以帶認定", groundText)
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureTerminationContractOnly(text.MeasureTerminationContractOnlyArgs{Ground: groundText.String()})).On(terminationField + ".Violation")
 	case t.Ground.ViolationRequirement() == model.ViolationRequired && (t.Violation == nil || len(t.Violation.CitedFindingIDs) == 0):
-		return apperr.InvalidInputOn([]string{citedFindingsField(terminationField + ".Violation")}, "%s必須引用至少一筆已存在 %d 日以上的認定", groundTextOf(t.Ground), citedMinDays(t.Ground))
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureTerminationNeedsCitation(text.MeasureTerminationNeedsCitationArgs{Ground: groundTextOf(t.Ground), Days: citedMinDays(t.Ground)})).On(citedFindingsField(terminationField + ".Violation"))
 	case (t.Ground == model.GroundLinkedAccount) != (t.SourceMeasureID != nil):
-		return apperr.InvalidInputOn([]string{terminationField + ".SourceMeasureID"}, "只有關聯帳號的終止要指定來源措施，而且一定要")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "source measure is required for, and only allowed on, a linked account termination").On(terminationField + ".SourceMeasureID")
 	}
 	if t.Violation != nil {
 		return validateViolationBasis(terminationField+".Violation", t.Violation, policy.StoreAssessable())
@@ -207,7 +209,7 @@ func validateTermination(in *model.CreateMeasureInput) error {
 
 func validateViolationBasis(prefix string, b *model.ViolationBasis, categories []policy.Category) error {
 	if b.Finding == nil && len(b.CitedFindingIDs) == 0 {
-		return apperr.InvalidInputOn([]string{prefix}, "依據至少要有一筆認定")
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureBasisNeedsFinding()).On(prefix)
 	}
 	if f := b.Finding; f != nil {
 		if err := validateSourceReports(sourceReportsField(prefix), f.SourceReportIDs); err != nil {
@@ -222,20 +224,20 @@ func validateViolationBasis(prefix string, b *model.ViolationBasis, categories [
 	}
 	cited := citedFindingsField(prefix)
 	if len(b.CitedFindingIDs) > model.MaxCitedFindings {
-		return apperr.InvalidInputOn([]string{cited}, "一次最多引用 %d 筆既有的認定", model.MaxCitedFindings)
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureCitedFindingsCount(text.MeasureCitedFindingsCountArgs{Max: model.MaxCitedFindings})).On(cited)
 	}
 	seen := make(map[uuid.UUID]bool, len(b.CitedFindingIDs))
 	for i, id := range b.CitedFindingIDs {
 		if id == uuid.Nil() || seen[id] {
-			return apperr.InvalidInputOn([]string{apperr.IndexedField(cited, i)}, "引用的認定不可為空或重複")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "cited finding ids must be non-empty and unique").On(apperr.IndexedField(cited, i))
 		}
 		seen[id] = true
 	}
 	if f := b.Finding; f != nil {
-		if err := model.OneOf(f.Category, categories, prefix+".Finding.Category", "違規類別不合法"); err != nil {
+		if err := model.OneOf(f.Category, categories, prefix+".Finding.Category", apperr.ForUser(apperr.KindInvalidInput, text.MeasureViolationCategoryInvalid())); err != nil {
 			return err
 		}
-		if err := model.OneOf(f.Severity, model.SeverityValues(), prefix+".Finding.Severity", "嚴重度不合法"); err != nil {
+		if err := model.OneOf(f.Severity, model.SeverityValues(), prefix+".Finding.Severity", apperr.ForUser(apperr.KindInvalidInput, text.MeasureSeverityInvalid())); err != nil {
 			return err
 		}
 	}
@@ -367,7 +369,7 @@ func (s *Service) Create(ctx context.Context, in model.CreateMeasureInput) (mode
 
 func (s *Service) CreateInTx(ctx context.Context, in model.CreateMeasureInput) (model.CreateMeasureResult, error) {
 	if in.RequestID != nil {
-		return model.CreateMeasureResult{}, apperr.InvalidInputOn([]string{"RequestID"}, "在呼叫方的 transaction 內建立不收 request_id")
+		return model.CreateMeasureResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "request_id is not accepted when creating inside the caller transaction").On("RequestID")
 	}
 	if _, ok := db.TxFrom(ctx); !ok {
 		return model.CreateMeasureResult{}, errors.New("seller：CreateInTx 必須在呼叫方的 transaction 內呼叫")
@@ -388,10 +390,10 @@ func (s *Service) createContentMatchInTx(ctx context.Context, input model.Create
 		return model.CreateMeasureResult{}, errors.New("seller：CreateContentMatchInTx 必須在呼叫方的 transaction 內呼叫")
 	}
 	if input.MatchEventID == uuid.Nil() {
-		return model.CreateMeasureResult{}, apperr.InvalidInputOn([]string{"MatchEventID"}, "比對事件 ID 不可為空")
+		return model.CreateMeasureResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "match event id is required").On("MatchEventID")
 	}
 	if input.DerivedFromMeasureID == uuid.Nil() {
-		return model.CreateMeasureResult{}, apperr.InvalidInputOn([]string{"DerivedFromMeasureID"}, "來源措施 ID 不可為空")
+		return model.CreateMeasureResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "source measure id is required").On("DerivedFromMeasureID")
 	}
 	if err := model.Positive(input.StoreID); err != nil {
 		return model.CreateMeasureResult{}, err
@@ -410,11 +412,11 @@ func (s *Service) createContentMatchInTx(ctx context.Context, input model.Create
 	q := store.New(s.d.DB.Conn(ctx))
 	target, err := q.StoreByID(ctx, input.StoreID)
 	if err != nil {
-		return model.CreateMeasureResult{}, model.Error(err)
+		return model.CreateMeasureResult{}, model.Error(ctx, err)
 	}
 	root, err := q.MeasureByID(ctx, input.DerivedFromMeasureID)
 	if err != nil {
-		return model.CreateMeasureResult{}, model.Error(err)
+		return model.CreateMeasureResult{}, model.Error(ctx, err)
 	}
 	if !sellerLocksHeld {
 		accounts := []int64{target.AccountID, root.AccountID}
@@ -425,19 +427,19 @@ func (s *Service) createContentMatchInTx(ctx context.Context, input model.Create
 		}
 		target, err = q.StoreByID(ctx, input.StoreID)
 		if err != nil {
-			return model.CreateMeasureResult{}, model.Error(err)
+			return model.CreateMeasureResult{}, model.Error(ctx, err)
 		}
 		locked, err := q.LockMeasuresForRevoke(ctx, []uuid.UUID{input.DerivedFromMeasureID})
 		if err != nil {
 			return model.CreateMeasureResult{}, err
 		}
 		if len(locked) != 1 {
-			return model.CreateMeasureResult{}, apperr.NotFound("找不到來源措施")
+			return model.CreateMeasureResult{}, apperr.DeveloperOnly(apperr.KindNotFound, "source measure not found")
 		}
 		root = locked[0]
 	}
 	if root.Status != string(model.MeasureStatusEnforced) || root.Kind != string(model.MeasureContentTakedown) || root.LeadFindingID == nil {
-		return model.CreateMeasureResult{}, apperr.FailedPrecondition("來源內容下架措施已不生效")
+		return model.CreateMeasureResult{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "source content takedown is no longer active")
 	}
 	finding, err := q.ViolationByID(ctx, *root.LeadFindingID)
 	if err != nil {
@@ -469,7 +471,7 @@ func (s *Service) replayOf(ctx context.Context, q *store.Queries, in model.Creat
 		return model.CreateMeasureResult{}, false, err
 	}
 	if !bytes.Equal(row.RequestHash, hash) {
-		return model.CreateMeasureResult{}, false, apperr.InvalidInputOn([]string{"RequestID"}, "這個 request_id 已經用在內容不同的請求")
+		return model.CreateMeasureResult{}, false, apperr.DeveloperOnly(apperr.KindInvalidInput, "request_id was already used for a different request").On("RequestID")
 	}
 	measure, err := s.readRow(ctx, q, row, detailAdmin, s.now())
 	return model.CreateMeasureResult{Measure: measure, Replayed: true}, true, err
@@ -516,10 +518,10 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 		return model.CreateMeasureResult{}, err
 	}
 	if in.EndsAt != nil && !in.EndsAt.After(now) {
-		return model.CreateMeasureResult{}, apperr.InvalidInputOn([]string{"EndsAt"}, "結束時間必須晚於現在")
+		return model.CreateMeasureResult{}, apperr.ForUser(apperr.KindInvalidInput, text.MeasureEndsInPast()).On("EndsAt")
 	}
 	if in.ReviewBy != nil && (!in.ReviewBy.After(now) || in.ReviewBy.After(now.Add(model.ReviewWindow))) {
-		return model.CreateMeasureResult{}, apperr.InvalidInputOn([]string{"ReviewBy"}, "複審期限必須晚於現在、不超過 30 天")
+		return model.CreateMeasureResult{}, apperr.ForUser(apperr.KindInvalidInput, text.MeasureReviewByRange()).On("ReviewBy")
 	}
 	if in.SourceCaseID != nil {
 		if err := checkSourceCase(ctx, q, *in.SourceCaseID, in.StoreID); err != nil {
@@ -691,7 +693,7 @@ func checkNoActiveTakedown(ctx context.Context, q *store.Queries, in model.Creat
 		return err
 	}
 	if taken {
-		return apperr.FailedPrecondition("content already has an active takedown").WithReason(apperr.ReasonContentTakedownActive)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "content already has an active takedown").WithReason(apperr.ReasonContentTakedownActive)
 	}
 	return nil
 }
@@ -715,7 +717,7 @@ func (s *Service) requestIDTakenElsewhere(ctx context.Context, q *store.Queries,
 	if bytes.Equal(existing.RequestHash, hash) {
 		return fmt.Errorf("seller：request_id 已存在且內容相同，卻沒有在鎖住帳號後查到（措施 %s）", existing.ID)
 	}
-	return apperr.InvalidInputOn([]string{"RequestID"}, "這個 request_id 已經用在內容不同的請求")
+	return apperr.DeveloperOnly(apperr.KindInvalidInput, "request_id was already used for a different request").On("RequestID")
 }
 
 func (s *Service) takeEffect(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, row store.SellerMeasure, locked store.SellerStore, now time.Time) error {
@@ -759,13 +761,13 @@ func (s *Service) lockStints(ctx context.Context, q *store.Queries, in model.Cre
 	}
 	owner, err := q.StoreByID(ctx, in.StoreID)
 	if err != nil {
-		return store.SellerStore{}, model.Error(err)
+		return store.SellerStore{}, model.Error(ctx, err)
 	}
 	accounts := []int64{owner.AccountID}
 	if t := in.Termination; t != nil && t.SourceMeasureID != nil {
 		source, err := q.MeasureByID(ctx, *t.SourceMeasureID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return store.SellerStore{}, apperr.InvalidInputOn([]string{terminationField + ".SourceMeasureID"}, "找不到來源措施")
+			return store.SellerStore{}, apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceMeasureNotFound()).On(terminationField + ".SourceMeasureID")
 		}
 		if err != nil {
 			return store.SellerStore{}, err
@@ -782,7 +784,7 @@ func (s *Service) lockStints(ctx context.Context, q *store.Queries, in model.Cre
 	}
 	locked, err := q.StoreByID(ctx, in.StoreID)
 	if err != nil {
-		return store.SellerStore{}, model.Error(err)
+		return store.SellerStore{}, model.Error(ctx, err)
 	}
 	return locked, nil
 }
@@ -805,9 +807,9 @@ func (s *Service) checkTarget(ctx context.Context, q *store.Queries, in model.Cr
 	target.LatestOfAccount = latest.StoreID == locked.StoreID
 	switch target.BlockFor(in.Termination.Ground) {
 	case model.TerminationBlockStoreClosed:
-		return apperr.FailedPrecondition("%s", text.TerminationUnavailableStoreClosed().Text)
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.TerminationUnavailableStoreClosed())
 	case model.TerminationBlockStoreSuperseded:
-		return apperr.FailedPrecondition("%s", text.TerminationUnavailableStoreSuperseded().Text)
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.TerminationUnavailableStoreSuperseded())
 	}
 	return nil
 }
@@ -822,7 +824,7 @@ func (s *Service) checkTermination(ctx context.Context, q *store.Queries, in mod
 			return err
 		}
 		if len(qualifying) == 0 {
-			return apperr.InvalidInputOn([]string{citedFindingsField(terminationField + ".Violation")}, "%s引用的認定必須至少有一筆未撤銷、已存在 %d 日以上", groundTextOf(t.Ground), citedMinDays(t.Ground))
+			return apperr.ForUser(apperr.KindInvalidInput, text.MeasureTerminationCitationTooNew(text.MeasureTerminationCitationTooNewArgs{Ground: groundTextOf(t.Ground), Days: citedMinDays(t.Ground)})).On(citedFindingsField(terminationField + ".Violation"))
 		}
 	}
 	if t.Ground != model.GroundLinkedAccount {
@@ -831,32 +833,32 @@ func (s *Service) checkTermination(ctx context.Context, q *store.Queries, in mod
 	sourceField := terminationField + ".SourceMeasureID"
 	source, err := q.MeasureByID(ctx, *t.SourceMeasureID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return apperr.InvalidInputOn([]string{sourceField}, "找不到來源措施")
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceMeasureNotFound()).On(sourceField)
 	}
 	if err != nil {
 		return err
 	}
 	switch model.LinkedSourceOf(source.Status, source.Kind, source.TerminationGround, source.AccountID).BlockFor(locked.AccountID) {
 	case model.LinkedSourceRevoked:
-		return apperr.InvalidInputOn([]string{sourceField}, "來源措施已撤銷")
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceMeasureRevoked()).On(sourceField)
 	case model.LinkedSourceNotEligible:
-		return apperr.InvalidInputOn([]string{sourceField}, "來源措施必須是立即生效的終止合作（預告終止與關聯帳號的終止不能當來源）")
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceMeasureNotImmediate()).On(sourceField)
 	case model.LinkedSourceSameAccount:
-		return apperr.InvalidInputOn([]string{sourceField}, "來源措施必須在另一個帳號")
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceMeasureSameAccount()).On(sourceField)
 	}
 	exists, err := q.LinkedMeasureExists(ctx, store.LinkedMeasureExistsParams{DerivedFromMeasureID: &source.ID, AccountID: locked.AccountID})
 	if err != nil {
 		return err
 	}
 	if exists {
-		return apperr.AlreadyExists("這個帳號已經有以這筆措施為來源的關聯終止")
+		return apperr.ForUser(apperr.KindAlreadyExists, text.MeasureLinkedTerminationExists())
 	}
 	hits, err := s.d.Linked.LinkedAccountHits(ctx, q, now, source.ID, source.AccountID, &locked.AccountID)
 	if err != nil {
 		return err
 	}
 	if !slices.ContainsFunc(hits, func(h model.LinkedHit) bool { return h.Identity.CountsAsGround() }) {
-		return apperr.InvalidInputOn([]string{sourceField}, "這個帳號的身分和來源措施的身分快照沒有相同")
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureIdentityNotMatched()).On(sourceField)
 	}
 	return nil
 }
@@ -921,7 +923,7 @@ func (s *Service) findings(ctx context.Context, q *store.Queries, locked store.S
 		for i, id := range v.CitedFindingIDs {
 			row, ok := byID[id]
 			if !ok || row.AccountID != locked.AccountID || row.Status != string(model.ViolationStatusEnforced) {
-				return uuid.Nil(), "", nil, apperr.InvalidInputOn([]string{apperr.IndexedField(citedFindingsField(field), i)}, "引用的認定不存在、不屬於這個帳號或已撤銷")
+				return uuid.Nil(), "", nil, apperr.ForUser(apperr.KindInvalidInput, text.MeasureCitedFindingInvalid()).On(apperr.IndexedField(citedFindingsField(field), i))
 			}
 			cited = append(cited, toViolation(row, nil))
 		}
@@ -942,13 +944,13 @@ func lockSourceReports(ctx context.Context, q *store.Queries, storeID int64, fie
 	for _, id := range sortedUUIDs(ids) {
 		row, err := q.LockReport(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("%s", text.ReportNotFound().Text)
+			return apperr.ForUser(apperr.KindNotFound, text.ReportNotFound())
 		}
 		if err != nil {
 			return err
 		}
 		if row.StoreID != storeID {
-			return apperr.InvalidInputOn([]string{apperr.IndexedField(field, slices.Index(ids, id))}, "來源通報不是這個店家的")
+			return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceReportOtherStore()).On(apperr.IndexedField(field, slices.Index(ids, id)))
 		}
 		report := model.Report{}
 		if row.Outcome != nil {
@@ -956,7 +958,7 @@ func lockSourceReports(ctx context.Context, q *store.Queries, storeID int64, fie
 			report.Outcome = &outcome
 		}
 		if !report.Supporting() {
-			return apperr.FailedPrecondition("%s", text.SourceReportNegated().Text)
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.SourceReportNegated())
 		}
 	}
 	return nil
@@ -965,17 +967,17 @@ func lockSourceReports(ctx context.Context, q *store.Queries, storeID int64, fie
 func checkSourceCase(ctx context.Context, q *store.Queries, caseID uuid.UUID, storeID int64) error {
 	c, err := q.CaseByID(ctx, caseID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return apperr.InvalidInputOn([]string{"SourceCaseID"}, "%s", text.CaseNotFound().Text)
+		return apperr.ForUser(apperr.KindInvalidInput, text.CaseNotFound()).On("SourceCaseID")
 	}
 	if err != nil {
 		return err
 	}
 	if c.StoreID != storeID {
-		return apperr.InvalidInputOn([]string{"SourceCaseID"}, "%s", text.MeasureSourceCaseOtherStore().Text)
+		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceCaseOtherStore()).On("SourceCaseID")
 	}
 	facts := model.CaseFacts{Case: model.Case{ID: c.ID, StoreID: c.StoreID, Category: policy.Category(c.Category), ClosedAt: c.ClosedAt}}
 	if blocks := facts.Availability().LinkMeasure; len(blocks) > 0 {
-		return apperr.FailedPrecondition("%s", blocks[0].Text(model.CaseActionLinkMeasure).Text)
+		return apperr.ForUser(apperr.KindFailedPrecondition, blocks[0].Text(model.CaseActionLinkMeasure))
 	}
 	return nil
 }
@@ -989,9 +991,9 @@ func checkNamingOrders(ctx context.Context, q *store.Queries, ids []uuid.UUID, a
 		j := slices.IndexFunc(named, func(r store.OrdersNamingMeasureTargetRow) bool { return r.ID == id })
 		switch {
 		case j < 0:
-			return apperr.InvalidInputOn([]string{field(i)}, "%s", text.MeasureSourceAuthorityOrderNotNaming().Text)
+			return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceAuthorityOrderNotNaming()).On(field(i))
 		case named[j].Revoked:
-			return apperr.InvalidInputOn([]string{field(i)}, "%s", text.MeasureSourceAuthorityOrderRevoked().Text)
+			return apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceAuthorityOrderRevoked()).On(field(i))
 		}
 	}
 	return nil

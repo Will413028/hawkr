@@ -184,8 +184,8 @@
       "id": "profile-save-authorized-with-read-capability",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/shipprofile/shipprofile.go",
-      "old": "model.Authorize(current, model.CapStorefrontWrite); err != nil {\n\t\treturn time.Time{}, err",
-      "new": "model.Authorize(current, model.CapAccountSelfRead); err != nil {\n\t\treturn time.Time{}, err",
+      "old": "model.Authorize(uitext.LocaleFrom(ctx), current, model.CapStorefrontWrite); err != nil {\n\t\treturn time.Time{}, err",
+      "new": "model.Authorize(uitext.LocaleFrom(ctx), current, model.CapAccountSelfRead); err != nil {\n\t\treturn time.Time{}, err",
       "test": "internal/modules/seller ^TestShippingProfileWritesRequireStorefrontWriteAndStayInTheirStore$",
       "why": "只讀能力會允許停權店家儲存運送設定檔（失敗行：停權要回 PermissionDenied；取代 b3-2a save-authorized-with-read-capability）。"
     },

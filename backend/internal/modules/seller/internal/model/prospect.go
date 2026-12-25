@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 )
@@ -94,7 +95,7 @@ func contactValueMax(k ContactKind) int {
 
 func NormalizeContacts(in []ContactPoint) ([]ContactPoint, error) {
 	if len(in) > maxContacts {
-		return nil, apperr.InvalidInputOn([]string{"Contacts"}, "聯絡方式最多 %d 個", maxContacts)
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.ProspectContactsTooMany(text.ProspectContactsTooManyArgs{Max: maxContacts})).On("Contacts")
 	}
 	type key struct {
 		kind  ContactKind
@@ -105,11 +106,11 @@ func NormalizeContacts(in []ContactPoint) ([]ContactPoint, error) {
 	for i, c := range in {
 		field := apperr.IndexedField("Contacts", i)
 		if !slices.Contains(ContactKindValues(), c.Kind) {
-			return nil, apperr.InvalidInputOn([]string{field + ".Kind"}, "聯絡方式的類型不合法")
+			return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "contact kind is invalid").On(field + ".Kind")
 		}
 		c.Value = trimtext.Trim(c.Value)
 		if n := utf8.RuneCountInString(c.Value); n == 0 || n > contactValueMax(c.Kind) {
-			return nil, apperr.InvalidInputOn([]string{field + ".Value"}, "聯絡方式的值必須是 1 到 %d 字", contactValueMax(c.Kind))
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.ProspectContactValueLength(text.ProspectContactValueLengthArgs{Max: contactValueMax(c.Kind)})).On(field + ".Value")
 		}
 		if at, ok := merged[key{c.Kind, c.Value}]; ok {
 			out[at].Primary = out[at].Primary || c.Primary
@@ -133,7 +134,7 @@ func NormalizeContacts(in []ContactPoint) ([]ContactPoint, error) {
 		case len(at) == 1:
 			out[at[0]].Primary = true
 		case primaries != 1:
-			return nil, apperr.InvalidInputOn([]string{"Contacts"}, "%s 有多個聯絡方式時必須恰好一個是主要的", kind)
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.ProspectPrimaryContactRequired(text.ProspectPrimaryContactRequiredArgs{Kind: string(kind)})).On("Contacts")
 		}
 	}
 	slices.SortFunc(out, compareContacts)
@@ -384,7 +385,7 @@ func NewProspectMatchFound(ids []int64) *apperr.Error {
 		labels[i] = strconv.FormatInt(id, 10)
 	}
 	joined := strings.Join(labels, ",")
-	return apperr.FailedPrecondition("contact points match prospects %s", joined).
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "contact points match prospects "+joined).
 		WithReason(apperr.ReasonProspectMatchFound).WithMetadata(ProspectIDsMetadataKey, joined)
 }
 
@@ -431,19 +432,19 @@ func MergeProspect(f ProspectFields, in UpdateProspectInput) ProspectFields {
 func NormalizeProspect(f *ProspectFields, manual bool) error {
 	f.DisplayName = trimtext.Trim(f.DisplayName)
 	if n := utf8.RuneCountInString(f.DisplayName); n == 0 || n > 255 {
-		return apperr.InvalidInputOn([]string{"DisplayName"}, "業者名稱必須是 1 到 255 字")
+		return apperr.ForUser(apperr.KindInvalidInput, text.ProspectNameLength(text.ProspectNameLengthArgs{Max: 255})).On("DisplayName")
 	}
 	if !slices.Contains(VendorTypeValues(), f.VendorType) {
-		return apperr.InvalidInputOn([]string{"VendorType"}, "業者類型不合法")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "vendor type is invalid").On("VendorType")
 	}
 	if f.OutreachStatus == "" {
 		f.OutreachStatus = OutreachNotContacted
 	}
 	if !slices.Contains(OutreachStatusValues(), f.OutreachStatus) {
-		return apperr.InvalidInputOn([]string{"OutreachStatus"}, "招商狀態不合法")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "outreach status is invalid").On("OutreachStatus")
 	}
 	if manual && f.OutreachStatus == OutreachConverted {
-		return apperr.InvalidInputOn([]string{"OutreachStatus"}, "招商狀態不可手動設為已入駐，只能由轉成店家寫入")
+		return apperr.ForUser(apperr.KindInvalidInput, text.ProspectConvertedStatusManual()).On("OutreachStatus")
 	}
 	for _, t := range []struct {
 		value *(*string)
@@ -455,14 +456,14 @@ func NormalizeProspect(f *ProspectFields, manual bool) error {
 		{&f.Positioning, prospectTextMax, "Positioning"}, {&f.ResearchSummary, prospectTextMax, "ResearchSummary"},
 	} {
 		if *t.value = textOrNil(*t.value); *t.value != nil && utf8.RuneCountInString(**t.value) > t.limit {
-			return apperr.InvalidInputOn([]string{t.field}, "%s 不可超過 %d 字", t.field, t.limit)
+			return apperr.ForUser(apperr.KindInvalidInput, text.ProspectFieldTooLong(text.ProspectFieldTooLongArgs{Field: t.field, Max: t.limit})).On(t.field)
 		}
 	}
 	if f.TaxID = textOrNil(f.TaxID); f.TaxID != nil && !taxIDPattern.MatchString(*f.TaxID) {
-		return apperr.InvalidInputOn([]string{"TaxID"}, "統一編號必須是 8 位數字")
+		return apperr.ForUser(apperr.KindInvalidInput, text.ProspectTaxIdInvalid()).On("TaxID")
 	}
 	if f.PriorityStars < 0 {
-		return apperr.InvalidInputOn([]string{"PriorityStars"}, "星等不可為負數")
+		return apperr.ForUser(apperr.KindInvalidInput, text.ProspectStarsNegative()).On("PriorityStars")
 	}
 	return nil
 }
@@ -479,14 +480,14 @@ func NormalizeCategoryIDs(ids []string) ([]string, error) {
 	for _, id := range ids {
 		id = strings.TrimSpace(id)
 		if n := utf8.RuneCountInString(id); n == 0 || n > prospectCategoryMax {
-			return nil, apperr.InvalidInputOn([]string{"CategoryIDs"}, "分類 ID 必須是 1 到 %d 字", prospectCategoryMax)
+			return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "category ID must be 1 to "+strconv.Itoa(prospectCategoryMax)+" characters").On("CategoryIDs")
 		}
 		out = append(out, id)
 	}
 	slices.Sort(out)
 	out = slices.Compact(out)
 	if len(out) > prospectCategories {
-		return nil, apperr.InvalidInputOn([]string{"CategoryIDs"}, "分類最多 %d 個", prospectCategories)
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.ProspectCategoriesTooMany(text.ProspectCategoriesTooManyArgs{Max: prospectCategories})).On("CategoryIDs")
 	}
 	return out, nil
 }

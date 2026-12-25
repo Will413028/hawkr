@@ -8,10 +8,12 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/phone"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type KYCStatus string
@@ -412,8 +414,8 @@ func FieldAppliesTo(field string, t KYCSellerType) bool {
 	return true
 }
 
-func ErrIdentityNotEligible() error {
-	return apperr.FailedPrecondition("無法通過認證，請聯絡客服")
+func ErrIdentityNotEligible(l uitext.Locale) error {
+	return apperr.ForUser(apperr.KindFailedPrecondition, text.KycIdentityNotEligible(l))
 }
 
 func NormalizeWebsiteURL(raw string) (string, bool) { return websiteURL(strings.TrimSpace(raw)) }

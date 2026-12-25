@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -16,7 +17,7 @@ func (s *Service) Violation(ctx context.Context, violationID uuid.UUID) (model.V
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.ViolationByID(ctx, violationID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.Violation{}, apperr.NotFound("找不到這筆認定")
+		return model.Violation{}, apperr.ForUser(apperr.KindNotFound, text.MeasureViolationNotFound())
 	}
 	if err != nil {
 		return model.Violation{}, err
@@ -34,7 +35,7 @@ func (s *Service) Violations(ctx context.Context, in model.ViolationListInput) (
 		return model.ViolationPage{}, err
 	}
 	if in.StoreID < 0 || in.AccountID < 0 {
-		return model.ViolationPage{}, apperr.InvalidInput("ID 必須為正數")
+		return model.ViolationPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "ids must be positive")
 	}
 	params := store.AdminViolationsParams{PageSize: size + 1}
 	if in.StoreID > 0 {
@@ -44,7 +45,7 @@ func (s *Service) Violations(ctx context.Context, in model.ViolationListInput) (
 		params.AccountID = &in.AccountID
 	}
 	if in.Status != nil {
-		if err := model.OneOf(*in.Status, model.ViolationStatusValues(), "Status", "認定狀態不合法"); err != nil {
+		if err := model.OneOf(*in.Status, model.ViolationStatusValues(), "Status", apperr.DeveloperOnly(apperr.KindInvalidInput, "violation status is invalid")); err != nil {
 			return model.ViolationPage{}, err
 		}
 		params.Status = (*string)(in.Status)

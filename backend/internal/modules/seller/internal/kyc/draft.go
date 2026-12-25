@@ -7,11 +7,13 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func setText(dst **string, v *string, limit int, field, msg string) error {
+func setText(dst **string, v *string, limit int, field string, msg uitext.Message) error {
 	if v == nil {
 		return nil
 	}
@@ -21,13 +23,13 @@ func setText(dst **string, v *string, limit int, field, msg string) error {
 		return nil
 	}
 	if utf8.RuneCountInString(t) > limit {
-		return apperr.InvalidInputOn([]string{field}, "%s", msg)
+		return apperr.ForUser(apperr.KindInvalidInput, msg).On(field)
 	}
 	*dst = &t
 	return nil
 }
 
-func setNormalized(dst **string, v *string, field, msg string, normalize func(string) (string, bool)) error {
+func setNormalized(dst **string, v *string, field string, msg uitext.Message, normalize func(string) (string, bool)) error {
 	if v == nil {
 		return nil
 	}
@@ -37,13 +39,13 @@ func setNormalized(dst **string, v *string, field, msg string, normalize func(st
 	}
 	n, ok := normalize(*v)
 	if !ok {
-		return apperr.InvalidInputOn([]string{field}, "%s", msg)
+		return apperr.ForUser(apperr.KindInvalidInput, msg).On(field)
 	}
 	*dst = &n
 	return nil
 }
 
-func setDate(dst **time.Time, v *string, now time.Time, field, msg string) error {
+func setDate(dst **time.Time, v *string, now time.Time, field string, msg uitext.Message) error {
 	if v == nil {
 		return nil
 	}
@@ -53,7 +55,7 @@ func setDate(dst **time.Time, v *string, now time.Time, field, msg string) error
 	}
 	d, ok := model.ParseDate(*v, now)
 	if !ok {
-		return apperr.InvalidInputOn([]string{field}, "%s", msg)
+		return apperr.ForUser(apperr.KindInvalidInput, msg).On(field)
 	}
 	*dst = &d
 	return nil
@@ -65,18 +67,18 @@ func clearCompany(r *store.SellerKycApplication) {
 	setCompanyAddress(r, nil)
 }
 
-func applyDraft(base store.SellerKycApplication, in model.KYCDraftInput, create bool, now time.Time) (store.SellerKycApplication, draftDiff, error) {
-	next, err := mergeDraft(base, in, create, now)
+func applyDraft(l uitext.Locale, base store.SellerKycApplication, in model.KYCDraftInput, create bool, now time.Time) (store.SellerKycApplication, draftDiff, error) {
+	next, err := mergeDraft(l, base, in, create, now)
 	if err != nil || create {
 		return next, draftDiff{}, err
 	}
 	return next, diffRows(base, next), nil
 }
 
-func mergeDraft(base store.SellerKycApplication, in model.KYCDraftInput, create bool, now time.Time) (store.SellerKycApplication, error) {
+func mergeDraft(l uitext.Locale, base store.SellerKycApplication, in model.KYCDraftInput, create bool, now time.Time) (store.SellerKycApplication, error) {
 	next := base
 	if create && in.SellerType == nil {
-		return next, apperr.InvalidInputOn([]string{"SellerType"}, "建立申請時必須指定賣家型態")
+		return next, apperr.ForUser(apperr.KindInvalidInput, sellertext.KycSellerTypeRequired(l)).On("SellerType")
 	}
 	if in.SellerType != nil {
 		switch *in.SellerType {
@@ -86,30 +88,30 @@ func mergeDraft(base store.SellerKycApplication, in model.KYCDraftInput, create 
 			}
 		case model.KYCCompany:
 		default:
-			return next, apperr.InvalidInputOn([]string{"SellerType"}, "賣家型態不合法")
+			return next, apperr.DeveloperOnly(apperr.KindInvalidInput, "seller type is invalid").On("SellerType")
 		}
 		next.SellerType = string(*in.SellerType)
 	}
 	individual := next.SellerType == string(model.KYCIndividual)
 	if individual && (in.CompanyName != nil || in.TaxID != nil || in.CompanyRegisterDate != nil ||
 		in.CompanyAddress != nil || in.CompanyPhone != nil) {
-		return next, apperr.InvalidInputOn([]string{"SellerType"}, "個人賣家不填公司資料")
+		return next, apperr.ForUser(apperr.KindInvalidInput, sellertext.KycIndividualNoCompany(l)).On("SellerType")
 	}
 	for _, step := range []func() error{
 		func() error {
-			return setText(&next.ProductType, in.ProductType, 100, "ProductType", "產品類型不可超過 100 字")
+			return setText(&next.ProductType, in.ProductType, 100, "ProductType", sellertext.KycProductTypeTooLong(l, sellertext.KycProductTypeTooLongArgs{Max: 100}))
 		},
 		func() error {
-			return setNormalized(&next.WebsiteUrl, in.WebsiteURL, "WebsiteURL", "網站網址格式不正確", model.NormalizeWebsiteURL)
+			return setNormalized(&next.WebsiteUrl, in.WebsiteURL, "WebsiteURL", sellertext.ProfileWebsiteInvalid(l), model.NormalizeWebsiteURL)
 		},
 		func() error {
-			return setText(&next.CompanyName, in.CompanyName, 200, "CompanyName", "公司名稱不可超過 200 字")
+			return setText(&next.CompanyName, in.CompanyName, 200, "CompanyName", sellertext.KycCompanyNameTooLong(l, sellertext.KycCompanyNameTooLongArgs{Max: 200}))
 		},
 		func() error {
-			return setNormalized(&next.TaxID, in.TaxID, "TaxID", "統一編號格式不符，需為 8 碼數字", model.NormalizeTaxID)
+			return setNormalized(&next.TaxID, in.TaxID, "TaxID", sellertext.KycTaxIdInvalid(l), model.NormalizeTaxID)
 		},
 		func() error {
-			return setDate(&next.CompanyRegisterDate, in.CompanyRegisterDate, now, "CompanyRegisterDate", "公司登記日期不是有效的日期（YYYY-MM-DD，不可晚於今天）")
+			return setDate(&next.CompanyRegisterDate, in.CompanyRegisterDate, now, "CompanyRegisterDate", sellertext.KycCompanyRegisterDateInvalid(l))
 		},
 		func() error {
 			if in.CompanyAddress == nil {
@@ -123,7 +125,7 @@ func mergeDraft(base store.SellerKycApplication, in model.KYCDraftInput, create 
 			return nil
 		},
 		func() error {
-			return setNormalized(&next.CompanyPhone, in.CompanyPhone, "CompanyPhone", "公司電話格式不符，需為市話", model.NormalizeLandline)
+			return setNormalized(&next.CompanyPhone, in.CompanyPhone, "CompanyPhone", sellertext.KycCompanyPhoneInvalid(l), model.NormalizeLandline)
 		},
 	} {
 		if err := step(); err != nil {

@@ -1,5 +1,11 @@
 {
   "default": {
+    "agreement.required_missing": {
+      "message": "You must accept all required documents."
+    },
+    "appeal.reason_length": {
+      "message": "The appeal reason must be 1 to {max} characters."
+    },
     "appeal.unavailable.already_appealed": {
       "message": "This action has already been appealed. Each action can be appealed only once."
     },
@@ -12,6 +18,18 @@
     "appeal.unavailable.window_ended": {
       "message": "The appeal period for this termination has ended."
     },
+    "governance.evidence_blank": {
+      "message": "An attachment cannot be blank."
+    },
+    "governance.evidence_count": {
+      "message": "You can attach up to {max} images."
+    },
+    "governance.evidence_not_found": {
+      "message": "Attachment not found."
+    },
+    "inquiry.seller_list.state_invalid": {
+      "message": "Invalid status."
+    },
     "inquiry.seller_reply.body_length": {
       "message": "Your reply must be 1 to 4000 characters."
     },
@@ -20,6 +38,24 @@
     },
     "inquiry.seller_reply.unavailable.withdrawn": {
       "message": "This inquiry has been withdrawn, so no reply is needed."
+    },
+    "kyc.application_incomplete": {
+      "message": "The application is incomplete."
+    },
+    "kyc.application_not_found": {
+      "message": "You have not created an application yet."
+    },
+    "kyc.company_name_required": {
+      "message": "Enter the company name."
+    },
+    "kyc.company_name_too_long": {
+      "message": "The company name can have at most {max} characters."
+    },
+    "kyc.company_phone_invalid": {
+      "message": "Enter the company phone as a landline number."
+    },
+    "kyc.company_register_date_invalid": {
+      "message": "The company registration date is not a valid date (YYYY-MM-DD, not later than today)."
     },
     "kyc.document_duplicate": {
       "message": "The same image cannot be used in two document slots"
@@ -36,11 +72,56 @@
     "kyc.document_ref_missing": {
       "message": "An image is required"
     },
+    "kyc.documents_business_only": {
+      "message": "Only business sellers upload company documents."
+    },
+    "kyc.documents_too_many": {
+      "message": "You can upload at most {max} company documents."
+    },
     "kyc.edit_unavailable.approved": {
       "message": "Your seller verification is approved, so you do not need to edit or resubmit it."
     },
     "kyc.edit_unavailable.under_review": {
       "message": "Your application is under review. Cancel it first if you want to make changes."
+    },
+    "kyc.identity_not_eligible": {
+      "message": "Verification could not be completed. Please contact customer service."
+    },
+    "kyc.individual_no_company": {
+      "message": "Individual sellers do not fill in company details."
+    },
+    "kyc.own_document_not_found": {
+      "message": "Document not found."
+    },
+    "kyc.product_type_too_long": {
+      "message": "The product type can have at most {max} characters."
+    },
+    "kyc.registry_unavailable": {
+      "message": "Tax ID lookup is temporarily unavailable. Try again later or fill in the details manually."
+    },
+    "kyc.seller_type_required": {
+      "message": "Choose a seller type to create an application."
+    },
+    "kyc.state_disallows_action": {
+      "message": "This action is not allowed in the application's current status."
+    },
+    "kyc.store_field_address": {
+      "message": "the store address"
+    },
+    "kyc.store_field_support_email": {
+      "message": "the support email"
+    },
+    "kyc.store_incomplete": {
+      "message": "Add {items} in store settings before submitting the application."
+    },
+    "kyc.tax_id_invalid": {
+      "message": "The tax ID must be 8 digits."
+    },
+    "kyc.tax_id_required": {
+      "message": "Enter the tax ID."
+    },
+    "measure.not_found": {
+      "message": "Action not found."
     },
     "measure.retry_exhausted": {
       "message": "This action just changed. Please try again."
@@ -138,6 +219,39 @@
     "opening.unavailable.terminated": {
       "message": "This account cannot open a store again because the partnership was terminated. If you disagree, you can appeal the termination."
     },
+    "profile.address_locked": {
+      "message": "The store address cannot be removed while an application is under review or approved."
+    },
+    "profile.contact_mobile_invalid": {
+      "message": "The contact mobile number must be 10 digits starting with 09."
+    },
+    "profile.contact_name_length": {
+      "message": "The contact name must be 1 to {max} characters."
+    },
+    "profile.contact_phone_invalid": {
+      "message": "Enter a valid contact phone number."
+    },
+    "profile.description_too_long": {
+      "message": "The store description can have at most {max} characters."
+    },
+    "profile.prize_too_long": {
+      "message": "The awards field can have at most {max} characters."
+    },
+    "profile.store_name_length": {
+      "message": "The store name must be 1 to {max} characters."
+    },
+    "profile.support_email_invalid": {
+      "message": "Enter a valid support email of up to {max} characters."
+    },
+    "profile.support_email_locked": {
+      "message": "The support email cannot be removed while an application is under review or approved."
+    },
+    "profile.website_invalid": {
+      "message": "Enter a valid website address."
+    },
+    "remediation.note_length": {
+      "message": "The remediation note must be 1 to {max} characters."
+    },
     "remediation.unavailable.appeal_pending": {
       "message": "The appeal for this action is under review. You cannot request to lift it until the review is complete."
     },
@@ -156,20 +270,35 @@
     "remediation.unavailable.remediation_pending": {
       "message": "The request to lift this action is under review. You cannot submit another until the review is complete."
     },
+    "report.category_invalid": {
+      "message": "That report category is not valid."
+    },
+    "report.description_length": {
+      "message": "The report details must be 1 to {max} characters."
+    },
     "report.duplicate_supplemented": {
       "message": "You already reported this store in this category today. Your new details were added to the original report."
     },
     "report.my_not_found": {
       "message": "This report could not be found."
     },
+    "report.order_no_too_long": {
+      "message": "The order number can have at most {max} characters."
+    },
     "report.own_store": {
       "message": "You cannot report your own store."
+    },
+    "report.product_id_too_long": {
+      "message": "The product ID can have at most {max} characters."
     },
     "report.submit_conflict": {
       "message": "A conflict occurred while submitting. Please try again shortly."
     },
     "report.supplement_closed": {
       "message": "This report already has an outcome and cannot be supplemented."
+    },
+    "report.supplement_length": {
+      "message": "The additional details must be 1 to {max} characters."
     },
     "report.supplement_limit": {
       "message": "{max, plural, one {This report has already been supplemented {max} time and cannot be supplemented again.} other {This report has already been supplemented {max} times and cannot be supplemented again.}}"
@@ -213,6 +342,9 @@
     "shipping_fee.option_name_taken": {
       "message": "A shipping option with this name already exists."
     },
+    "shipping_fee.option_not_found": {
+      "message": "Shipping option not found."
+    },
     "shipping_fee.option_unknown": {
       "message": "A rate refers to a shipping option that does not exist. Refresh and try again."
     },
@@ -227,6 +359,9 @@
     },
     "shipping_fee.profile_name_taken": {
       "message": "A shipping profile with this name already exists."
+    },
+    "shipping_fee.profile_not_found": {
+      "message": "Shipping profile not found."
     },
     "shipping_fee.quantity_invalid": {
       "message": "The item quantity must be greater than 0."
@@ -263,6 +398,24 @@
     },
     "shipping_fee.zones_required": {
       "message": "A profile needs between 1 and 50 shipping zones."
+    },
+    "stint.store_closed": {
+      "message": "This store is closed."
+    },
+    "stint.store_missing": {
+      "message": "This store does not exist."
+    },
+    "stint.store_retired": {
+      "message": "This store has been retired."
+    },
+    "store.not_found": {
+      "message": "Store not found."
+    },
+    "store.not_open": {
+      "message": "This store is not open at the moment."
+    },
+    "views.period_start_not_before_end": {
+      "message": "The start of the period must be before its end."
     }
   }
 }

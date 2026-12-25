@@ -5,7 +5,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type AgreementKind string
@@ -38,28 +40,28 @@ type AgreementAcceptance struct {
 
 const agreementsField = "AcceptedAgreements"
 
-func CheckAgreements(required []AgreementKind, accepted []AgreementAcceptance) error {
+func CheckAgreements(l uitext.Locale, required []AgreementKind, accepted []AgreementAcceptance) error {
 	seen := make(map[AgreementKind]string, len(accepted))
 	for _, a := range accepted {
 		if !containsKind(required, a.Kind) {
-			return apperr.InvalidInputOn([]string{agreementsField}, "同意的文件種類不屬於這個操作")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "agreement kind does not belong to this operation").On(agreementsField)
 		}
 		if _, dup := seen[a.Kind]; dup {
-			return apperr.InvalidInputOn([]string{agreementsField}, "同一種文件只能同意一次")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "each agreement can be accepted only once").On(agreementsField)
 		}
 		if a.Version == "" {
-			return apperr.InvalidInputOn([]string{agreementsField}, "版本必填")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "agreement version is required").On(agreementsField)
 		}
 		seen[a.Kind] = a.Version
 	}
 	for _, k := range required {
 		if _, ok := seen[k]; !ok {
-			return apperr.InvalidInputOn([]string{agreementsField}, "缺少必須同意的文件")
+			return apperr.ForUser(apperr.KindInvalidInput, text.AgreementRequiredMissing(l)).On(agreementsField)
 		}
 	}
 	for _, k := range required {
 		if seen[k] != CurrentAgreements[k].Version {
-			return apperr.FailedPrecondition("agreement documents have been updated").WithReason(apperr.ReasonAgreementOutdated)
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "agreement documents have been updated").WithReason(apperr.ReasonAgreementOutdated)
 		}
 	}
 	return nil

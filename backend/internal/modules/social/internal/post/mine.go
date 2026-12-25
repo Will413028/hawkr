@@ -7,24 +7,25 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func (s *Service) Mine(ctx context.Context, st seller.Store, id uuid.UUID) (model.Post, error) {
-	if err := seller.Authorize(st, model.StoreReadCapability); err != nil {
+	if err := seller.Authorize(uitext.LocaleFrom(ctx), st, model.StoreReadCapability); err != nil {
 		return model.Post{}, err
 	}
 	return s.Own(ctx, st.StoreID, id)
 }
 
 func (s *Service) ListMine(ctx context.Context, st seller.Store, status model.PostStatus, scheduled *bool, after *model.CreatedPostCursor, size int32) (model.CreatedPostPage, error) {
-	if err := seller.Authorize(st, model.StoreReadCapability); err != nil {
+	if err := seller.Authorize(uitext.LocaleFrom(ctx), st, model.StoreReadCapability); err != nil {
 		return model.CreatedPostPage{}, err
 	}
 	return s.ListOwn(ctx, st.StoreID, status, scheduled, after, size)
 }
 
 func (s *Service) Summary(ctx context.Context, st seller.Store) (model.StoreSummary, error) {
-	if err := seller.Authorize(st, model.StoreReadCapability); err != nil {
+	if err := seller.Authorize(uitext.LocaleFrom(ctx), st, model.StoreReadCapability); err != nil {
 		return model.StoreSummary{}, err
 	}
 	out := model.StoreSummary{Posts: map[model.PostStatus]int64{}, Scheduled: map[model.PostStatus]int64{}}

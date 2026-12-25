@@ -13,7 +13,7 @@ func TestInquiryNotFoundTextIsInTheCatalog(t *testing.T) {
 	if !ok || want.Text == "" || want.Locale != uitext.ZhTW {
 		t.Fatalf("目錄缺 common.error.NOT_FOUND 的 zh-TW 句子：%+v ok=%v", want, ok)
 	}
-	err := errInquiryNotFound()
+	err := errInquiryNotFound(t.Context())
 	if apperr.KindOf(err) != apperr.KindNotFound || !strings.Contains(err.Error(), want.Text) {
 		t.Fatalf("err=%v，預期 not_found 與句子 %q", err, want.Text)
 	}

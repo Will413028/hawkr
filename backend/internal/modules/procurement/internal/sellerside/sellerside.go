@@ -69,7 +69,7 @@ func (s Service) authorize(ctx context.Context, storeID int64) error {
 	if err != nil {
 		return err
 	}
-	return seller.Authorize(st, RequiredCapability)
+	return seller.Authorize(uitext.LocaleFrom(ctx), st, RequiredCapability)
 }
 
 func (s Service) guardWrite(ctx context.Context, storeID int64) error {

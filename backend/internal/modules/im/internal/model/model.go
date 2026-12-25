@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -62,12 +63,12 @@ func (p Party) ID() int64 {
 	return 0
 }
 
-func (p Party) Authorize() error {
+func (p Party) Authorize(l uitext.Locale) error {
 	if !p.Kind.Valid() || p.ID() <= 0 {
 		return errors.New("im：呼叫者身分不完整")
 	}
 	if p.Kind == PartyStore {
-		return seller.Authorize(*p.Store, seller.CapChatRead)
+		return seller.Authorize(l, *p.Store, seller.CapChatRead)
 	}
 	return nil
 }

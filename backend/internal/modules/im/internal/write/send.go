@@ -281,7 +281,7 @@ func (s *Service) guard(ctx context.Context, l uitext.Locale, sender model.Party
 		}
 	}
 
-	if authErr := seller.Authorize(t.store, seller.CapChatSend); authErr != nil {
+	if authErr := seller.Authorize(uitext.LocaleFrom(ctx), t.store, seller.CapChatSend); authErr != nil {
 		if apperr.KindOf(authErr) == apperr.KindNotFound {
 			inactive, queryErr := s.inactive(ctx, model.PartyStore, t.store.StoreID)
 			if queryErr != nil {

@@ -24,13 +24,15 @@ func errAppealUnavailable(l uitext.Locale, m model.Measure) error {
 	if len(us) == 0 {
 		return fmt.Errorf("seller：措施 %s 沒有不能申覆的原因，卻被判定不能申覆", m.ID)
 	}
-	return apperr.FailedPrecondition("%s", us[0].Message)
+	return apperr.ForUser(apperr.KindFailedPrecondition, us[0].Message)
 }
 
 func (s *Service) SubmitAppeal(ctx context.Context, in model.SubmitAppealInput) (model.Measure, error) {
 	return s.submitRequest(ctx, requestSpec{
-		kind:              model.RequestKindAppeal,
-		reasonLabel:       "申覆理由",
+		kind: model.RequestKindAppeal,
+		reasonInvalid: func(l uitext.Locale, n int) uitext.Message {
+			return text.AppealReasonLength(l, text.AppealReasonLengthArgs{Max: n})
+		},
 		allowed:           model.Measure.CanAppeal,
 		unavailable:       errAppealUnavailable,
 		retiredMeansEnded: true,
@@ -39,7 +41,7 @@ func (s *Service) SubmitAppeal(ctx context.Context, in model.SubmitAppealInput) 
 
 type requestSpec struct {
 	kind              model.RequestKind
-	reasonLabel       string
+	reasonInvalid     func(uitext.Locale, int) uitext.Message
 	allowed           func(model.Measure) bool
 	unavailable       func(uitext.Locale, model.Measure) error
 	retiredMeansEnded bool
@@ -52,11 +54,11 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in model.
 	if in.ExpectedVersion <= 0 {
 		return model.Measure{}, errExpectedVersion()
 	}
-	reason, err := model.Required(in.Reason, 2000, "Reason", spec.reasonLabel)
+	reason, err := model.Required(in.Reason, 2000, "Reason", func(n int) uitext.Message { return spec.reasonInvalid(uitext.LocaleFrom(ctx), n) })
 	if err != nil {
 		return model.Measure{}, err
 	}
-	if err := model.CheckEvidenceTokens(in.EvidenceTokens); err != nil {
+	if err := model.CheckEvidenceTokens(uitext.LocaleFrom(ctx), in.EvidenceTokens); err != nil {
 		return model.Measure{}, err
 	}
 	current, err := s.AccountMeasure(ctx, in.AccountID, in.MeasureID)
@@ -94,7 +96,7 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in model.
 					return err
 				}
 				if closedByThis {
-					return apperr.FailedPrecondition("%s", text.AppealUnavailableWindowEnded(uitext.LocaleFrom(ctx)))
+					return apperr.ForUser(apperr.KindFailedPrecondition, text.AppealUnavailableWindowEnded(uitext.LocaleFrom(ctx)))
 				}
 			}
 			if fresh.MootRemediation() != nil {
@@ -162,7 +164,7 @@ func (s *Service) closedByTermination(ctx context.Context, q *store.Queries, m s
 func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureID uuid.UUID) (store.SellerStore, store.SellerMeasure, error) {
 	current, err := q.MeasureByID(ctx, measureID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return store.SellerStore{}, current, errMeasureNotFound()
+		return store.SellerStore{}, current, errMeasureNotFound(ctx)
 	}
 	if err != nil {
 		return store.SellerStore{}, current, err
@@ -203,7 +205,7 @@ func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureI
 	}
 	locked, err := q.StoreByID(ctx, row.StoreID)
 	if err != nil {
-		return store.SellerStore{}, row, model.Error(err)
+		return store.SellerStore{}, row, model.Error(ctx, err)
 	}
 	s.hooks.locked()
 	return locked, row, nil
@@ -214,17 +216,19 @@ func (s *Service) DecideAppeal(ctx context.Context, in model.DecideAppealInput) 
 		return model.Measure{}, err
 	}
 	if in.Outcome != model.RequestAccepted && in.Outcome != model.RequestRejected {
-		return model.Measure{}, apperr.InvalidInputOn([]string{"Outcome"}, "裁定只能是接受或駁回")
+		return model.Measure{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "outcome must be accept or reject").On("Outcome")
 	}
 	if in.ExpectedVersion <= 0 {
 		return model.Measure{}, errExpectedVersion()
 	}
-	reason, err := model.Required(in.Reason, 2000, "Reason", "裁定理由")
+	reason, err := model.Required(in.Reason, 2000, "Reason", func(n int) uitext.Message {
+		return text.MeasureRulingReasonLength(text.MeasureRulingReasonLengthArgs{Max: n})
+	})
 	if err != nil {
 		return model.Measure{}, err
 	}
 	if in.RevokeFindings && in.Outcome != model.RequestAccepted {
-		return model.Measure{}, apperr.InvalidInputOn([]string{"RevokeFindings"}, "只有接受申覆時可以一併撤銷認定")
+		return model.Measure{}, apperr.ForUser(apperr.KindInvalidInput, text.MeasureRevokeFindingsAcceptOnly()).On("RevokeFindings")
 	}
 	var result model.Measure
 	err = s.retryScope(ctx, func() error {
@@ -243,10 +247,10 @@ func (s *Service) DecideAppeal(ctx context.Context, in model.DecideAppealInput) 
 				return err
 			}
 			if !current.CanDecideAppeal() {
-				return apperr.FailedPrecondition("沒有待裁定的申覆")
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingAppeal())
 			}
 			if in.RevokeFindings && !current.CanRevokeFindings() {
-				return apperr.InvalidInputOn([]string{"RevokeFindings"}, "這個措施沒有可以撤銷的認定（只有依據認定、而且自己建立了尚未撤銷的認定的措施可以一併撤銷認定）")
+				return apperr.ForUser(apperr.KindInvalidInput, text.MeasureNoRevocableFinding()).On("RevokeFindings")
 			}
 			plan, err := s.planRevoke(ctx, q, scope, row, now)
 			if err != nil {
@@ -255,7 +259,7 @@ func (s *Service) DecideAppeal(ctx context.Context, in model.DecideAppealInput) 
 			appeal := current.Appeal()
 			decided, err := q.DecideRequest(ctx, store.DecideRequestParams{ID: appeal.ID, State: string(in.Outcome), Reason: reason, AdminID: in.AdminID, Now: now})
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.FailedPrecondition("沒有待裁定的申覆")
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingAppeal())
 			}
 			if err != nil {
 				return err

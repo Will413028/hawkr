@@ -233,7 +233,7 @@ func (s *Service) bust(ctx context.Context, storeID int64, productID uuid.UUID) 
 
 func (s *Service) Reply(ctx context.Context, in model.ReplyInput) (model.Review, error) {
 	l := uitext.LocaleFrom(ctx)
-	if err := seller.Authorize(in.Store, seller.CapMarketing); err != nil {
+	if err := seller.Authorize(uitext.LocaleFrom(ctx), in.Store, seller.CapMarketing); err != nil {
 		return model.Review{}, err
 	}
 	if !utf8.ValidString(in.Content) {

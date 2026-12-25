@@ -330,7 +330,7 @@ func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID, vers
 			return versionConflict(ctx)
 		}
 		if ownsPost || row.SocialComment.ActorKind == string(model.ActorStore) {
-			if err := seller.Authorize(*c.Store, seller.CapContentContract); err != nil {
+			if err := seller.Authorize(uitext.LocaleFrom(ctx), *c.Store, seller.CapContentContract); err != nil {
 				return err
 			}
 		}
@@ -444,7 +444,7 @@ func (s *Service) ListTopLevel(ctx context.Context, c model.Caller, postID uuid.
 }
 
 func (s *Service) ListForStore(ctx context.Context, st seller.Store, postID *uuid.UUID, unreplied bool, after *model.CommentCursor, size int32) (model.CommentPage, error) {
-	if err := seller.Authorize(st, model.StoreReadCapability); err != nil {
+	if err := seller.Authorize(uitext.LocaleFrom(ctx), st, model.StoreReadCapability); err != nil {
 		return model.CommentPage{}, err
 	}
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)

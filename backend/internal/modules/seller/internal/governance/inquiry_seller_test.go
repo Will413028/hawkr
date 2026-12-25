@@ -41,11 +41,11 @@ func TestSellerReplyBlockTextCoversEveryBlockInBothLocales(t *testing.T) {
 		t.Fatalf("沒有原因：%v", err)
 	}
 	err := sellerReplyBlocked(uitext.ZhTW, model.CaseInquiry{Withdrawn: &model.InquiryWithdrawal{}}.Availability().RecordReply)
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), "已撤回") {
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), sellerInquiryBlockText(uitext.ZhTW, model.InquiryBlockWithdrawn).String()) {
 		t.Fatalf("err=%v", err)
 	}
 	err = sellerReplyBlocked(uitext.ZhTW, model.CaseInquiry{Reply: &model.InquiryReply{}}.Availability().RecordReply)
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), "已經回覆過") {
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), sellerInquiryBlockText(uitext.ZhTW, model.InquiryBlockReplied).String()) {
 		t.Fatalf("err=%v", err)
 	}
 }

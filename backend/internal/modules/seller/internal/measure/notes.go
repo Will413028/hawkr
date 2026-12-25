@@ -25,7 +25,7 @@ func (s *Service) CreateNote(ctx context.Context, in model.CreateMeasureNoteInpu
 	})
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "23503" && pg.ConstraintName == "governance_notes_measure_id_fkey" {
-		return model.GovernanceNote{}, errMeasureNotFound()
+		return model.GovernanceNote{}, errMeasureNotFound(ctx)
 	}
 	if err != nil {
 		return model.GovernanceNote{}, err
@@ -46,7 +46,7 @@ func (s *Service) Notes(ctx context.Context, in model.MeasureNoteListInput) (mod
 	err = s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		if _, err := q.MeasureByID(ctx, in.MeasureID); errors.Is(err, pgx.ErrNoRows) {
-			return errMeasureNotFound()
+			return errMeasureNotFound(ctx)
 		} else if err != nil {
 			return err
 		}

@@ -5,6 +5,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -21,7 +22,7 @@ func (s *Service) MarkLinkedAccountReviewed(ctx context.Context, in model.MarkLi
 		return err
 	}
 	if !hit {
-		return apperr.NotFound("找不到這筆措施的這個關聯帳號")
+		return apperr.ForUser(apperr.KindNotFound, text.MeasureLinkedAccountNotFound())
 	}
 	_, err = q.MarkLinkedAccountReviewed(ctx, store.MarkLinkedAccountReviewedParams{
 		MeasureID: in.MeasureID, AccountID: in.AccountID, Now: s.now(), AdminID: in.AdminID,

@@ -3,6 +3,7 @@ package prospect
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"time"
@@ -113,13 +114,13 @@ func errTaxIDHeld(holder store.LiveProspectByTaxIDRow, op taxIDOp) error {
 	var e *apperr.Error
 	switch {
 	case op == opCreate:
-		e = apperr.AlreadyExists("tax id is held by prospect %d", holder.ProspectID)
+		e = apperr.DeveloperOnly(apperr.KindAlreadyExists, fmt.Sprintf("tax id is held by prospect %d", holder.ProspectID))
 	case op == opRestore:
-		e = apperr.FailedPrecondition("tax id is held by prospect %d, restoring is not needed if it is the same business", holder.ProspectID)
+		e = apperr.DeveloperOnly(apperr.KindFailedPrecondition, fmt.Sprintf("tax id is held by prospect %d, restoring is not needed if it is the same business", holder.ProspectID))
 	case model.ProspectStatus(holder.Status) == model.ProspectStatusConverted:
-		e = apperr.FailedPrecondition("tax id is held by converted prospect %d, archive this one if it is the same business", holder.ProspectID)
+		e = apperr.DeveloperOnly(apperr.KindFailedPrecondition, fmt.Sprintf("tax id is held by converted prospect %d, archive this one if it is the same business", holder.ProspectID))
 	default:
-		e = apperr.FailedPrecondition("tax id is held by prospect %d, merge them", holder.ProspectID)
+		e = apperr.DeveloperOnly(apperr.KindFailedPrecondition, fmt.Sprintf("tax id is held by prospect %d, merge them", holder.ProspectID))
 	}
 	return e.WithReason(apperr.ReasonProspectTaxIDHeld).WithMetadata("prospectIds", id)
 }

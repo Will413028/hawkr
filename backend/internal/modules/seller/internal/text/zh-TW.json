@@ -1,5 +1,18 @@
 {
   "default": {
+    "agreement.required_missing": {
+      "message": "缺少必須同意的文件",
+      "description": "送出開店或商家認證申請時漏了必須同意的文件。"
+    },
+    "appeal.reason_length": {
+      "message": "申覆理由必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "賣家申覆的理由空白或過長。max 是字數上限。"
+    },
     "appeal.unavailable.already_appealed": {
       "message": "這筆措施已提出過申覆，每筆措施只能申覆一次",
       "description": "申覆不可用：同一措施已申覆過（ALREADY_APPEALED）。"
@@ -16,6 +29,27 @@
       "message": "終止合作的申覆期限已過",
       "description": "申覆不可用：終止合作的申覆期間已結束（APPEAL_WINDOW_ENDED）；期限本身另以「申覆期限」顯示。"
     },
+    "governance.evidence_blank": {
+      "message": "佐證不可為空白",
+      "description": "佐證清單裡有空白項目。"
+    },
+    "governance.evidence_count": {
+      "message": "佐證最多 {max} 張",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "佐證超過上限。max 是張數上限。"
+    },
+    "governance.evidence_not_found": {
+      "message": "找不到這張佐證",
+      "description": "讀取佐證圖片但找不到。"
+    },
+    "inquiry.seller_list.state_invalid": {
+      "message": "狀態不合法。",
+      "description": "賣家列出詢問：狀態篩選不在可選清單。"
+    },
     "inquiry.seller_reply.body_length": {
       "message": "回覆內容必須是 1 到 4000 字。",
       "description": "賣家回覆詢問：回覆內容去掉前後空白後不是 1 到 4000 字。"
@@ -27,6 +61,35 @@
     "inquiry.seller_reply.unavailable.withdrawn": {
       "message": "這筆詢問已撤回，不需要回覆。",
       "description": "賣家回覆詢問：詢問已被管理員撤回或因案件結案而撤回。"
+    },
+    "kyc.application_incomplete": {
+      "message": "申請資料不完整",
+      "description": "送出商家認證申請時有必填欄位沒填。"
+    },
+    "kyc.application_not_found": {
+      "message": "尚未建立申請",
+      "description": "賣家還沒有商家認證申請。"
+    },
+    "kyc.company_name_required": {
+      "message": "請填寫公司名稱",
+      "description": "公司型申請送出時沒有公司名稱。"
+    },
+    "kyc.company_name_too_long": {
+      "message": "公司名稱不可超過 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "公司名稱過長。max 是字數上限。"
+    },
+    "kyc.company_phone_invalid": {
+      "message": "公司電話格式不符，需為市話",
+      "description": "公司電話不是市話格式。"
+    },
+    "kyc.company_register_date_invalid": {
+      "message": "公司登記日期不是有效的日期（YYYY-MM-DD，不可晚於今天）",
+      "description": "公司登記日期格式錯誤或在未來。"
     },
     "kyc.document_duplicate": {
       "message": "同一張圖片不能放進兩個證件位置",
@@ -48,6 +111,19 @@
       "message": "必須提供圖片",
       "description": "一個證件位置沒有資產 ID 也沒有 staged token。"
     },
+    "kyc.documents_business_only": {
+      "message": "只有企業賣家上傳公司文件",
+      "description": "個人賣家送了公司文件。"
+    },
+    "kyc.documents_too_many": {
+      "message": "公司文件最多 {max} 張",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "公司文件超過上限。max 是張數上限。"
+    },
     "kyc.edit_unavailable.approved": {
       "message": "商家認證已通過，不需要修改或重新送出。",
       "description": "SaveKYCDraft 與 SubmitKYC 不能做：申請已核准。"
@@ -55,6 +131,68 @@
     "kyc.edit_unavailable.under_review": {
       "message": "申請審核中，要修改請先取消申請。",
       "description": "SaveKYCDraft 與 SubmitKYC 不能做：申請審核中（SUBMITTED），要修改先 CancelKYC。"
+    },
+    "kyc.identity_not_eligible": {
+      "message": "無法通過認證，請聯絡客服",
+      "description": "商家認證無法通過；不透露原因。"
+    },
+    "kyc.individual_no_company": {
+      "message": "個人賣家不填公司資料",
+      "description": "個人賣家送了公司欄位。"
+    },
+    "kyc.own_document_not_found": {
+      "message": "找不到這份文件",
+      "description": "賣家讀自己的證件但找不到。"
+    },
+    "kyc.product_type_too_long": {
+      "message": "產品類型不可超過 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "產品類型過長。max 是字數上限。"
+    },
+    "kyc.registry_unavailable": {
+      "message": "統一編號查詢暫時無法使用，請稍後再試或手動填寫",
+      "description": "公司登記查詢服務暫時不可用。"
+    },
+    "kyc.seller_type_required": {
+      "message": "建立申請時必須指定賣家型態",
+      "description": "建立申請時沒有指定賣家型態。"
+    },
+    "kyc.state_disallows_action": {
+      "message": "申請目前的狀態不允許這個動作",
+      "description": "申請狀態不允許這個動作。"
+    },
+    "kyc.store_field_address": {
+      "message": "店家地址",
+      "description": "kyc.store_incomplete 的欄位名稱。"
+    },
+    "kyc.store_field_support_email": {
+      "message": "客服電子信箱",
+      "description": "kyc.store_incomplete 的欄位名稱。"
+    },
+    "kyc.store_incomplete": {
+      "message": "請先到店家設定補齊{items}，再送出申請",
+      "params": {
+        "items": {
+          "type": "string"
+        }
+      },
+      "description": "店家資料缺欄位，不能送出申請。items 是缺的欄位名稱。"
+    },
+    "kyc.tax_id_invalid": {
+      "message": "統一編號格式不符，需為 8 碼數字",
+      "description": "統一編號格式不符。"
+    },
+    "kyc.tax_id_required": {
+      "message": "請填寫統一編號",
+      "description": "公司型申請送出時沒有統一編號。"
+    },
+    "measure.not_found": {
+      "message": "找不到這筆措施",
+      "description": "措施不存在或不屬於這個帳號。"
     },
     "measure.retry_exhausted": {
       "message": "措施剛剛有變動，請重試。",
@@ -189,6 +327,80 @@
       "message": "此帳號因終止合作不能重新開店。如有異議，可對該終止提出申覆。",
       "description": "開店不可用：帳號有生效中的終止合作（StoreOpeningUnavailableReason.TERMINATED）。ApplyStore 被擋下時錯誤的訊息與 GetMyStoreOpeningResponse.unavailabilities 的 message 是同一句。"
     },
+    "profile.address_locked": {
+      "message": "申請審核中或已核准時，店家地址不能清除",
+      "description": "審核中或已核准時清除店家地址。"
+    },
+    "profile.contact_mobile_invalid": {
+      "message": "聯絡人手機必須是 09 開頭的 10 碼手機",
+      "description": "聯絡人手機格式錯誤。"
+    },
+    "profile.contact_name_length": {
+      "message": "聯絡人姓名必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "聯絡人姓名空白或過長。max 是字數上限。"
+    },
+    "profile.contact_phone_invalid": {
+      "message": "聯絡電話不合法",
+      "description": "店家聯絡電話格式錯誤。"
+    },
+    "profile.description_too_long": {
+      "message": "店家介紹不可超過 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "店家介紹過長。max 是字數上限。"
+    },
+    "profile.prize_too_long": {
+      "message": "得獎紀錄不可超過 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "得獎紀錄過長。max 是字數上限。"
+    },
+    "profile.store_name_length": {
+      "message": "店名必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "店名空白或過長。max 是字數上限。"
+    },
+    "profile.support_email_invalid": {
+      "message": "客服電子信箱格式不正確，至多 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "客服電子信箱格式錯誤或過長。max 是字數上限。"
+    },
+    "profile.support_email_locked": {
+      "message": "申請審核中或已核准時，客服電子信箱不能清除",
+      "description": "審核中或已核准時清除客服電子信箱。"
+    },
+    "profile.website_invalid": {
+      "message": "網站網址格式不正確",
+      "description": "店家或公司網站網址格式錯誤。"
+    },
+    "remediation.note_length": {
+      "message": "改善說明必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "賣家請求解除的改善說明空白或過長。max 是字數上限。"
+    },
     "remediation.unavailable.appeal_pending": {
       "message": "這筆措施的申覆審核中，審核完成前不能請求解除",
       "description": "解除請求不可用：有待處理的申覆（APPEAL_PENDING）。"
@@ -218,6 +430,19 @@
       "message": "這筆措施的解除請求審核中，審核完成前不能再提出",
       "description": "解除請求不可用：已有待處理的解除請求（REMEDIATION_PENDING）。"
     },
+    "report.category_invalid": {
+      "message": "通報類別不合法",
+      "description": "檢舉人送出的類別不在可選清單。"
+    },
+    "report.description_length": {
+      "message": "通報內容必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "檢舉內容空白或過長。max 是字數上限。"
+    },
     "report.duplicate_supplemented": {
       "message": "你今天已經檢舉過這家店的這個類別，這次的內容已經補充到原本的檢舉。",
       "description": "登入的檢舉人重複送出：去重期間內、還沒有結果的那一筆存在，這次的內容補充到它。CreateReportResponse.notice。"
@@ -226,9 +451,27 @@
       "message": "找不到這筆檢舉。",
       "description": "登入的檢舉人讀或補充自己的檢舉：不存在，或不是他的（兩者同一個回應，不洩漏存在與否）。"
     },
+    "report.order_no_too_long": {
+      "message": "訂單編號不可超過 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "檢舉的訂單編號過長。max 是字數上限。"
+    },
     "report.own_store": {
       "message": "不能檢舉自己的店。",
       "description": "檢舉自己的店（帳號是店家的擁有者）。"
+    },
+    "report.product_id_too_long": {
+      "message": "商品編號不可超過 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "檢舉的商品編號過長。max 是字數上限。"
     },
     "report.submit_conflict": {
       "message": "送出時發生衝突，請稍後再試一次。",
@@ -237,6 +480,15 @@
     "report.supplement_closed": {
       "message": "這筆檢舉已經有處理結果，不能再補充。",
       "description": "登入的檢舉人主動補充自己的檢舉，而那一筆已經有結果。"
+    },
+    "report.supplement_length": {
+      "message": "補充內容必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "檢舉補充內容空白或過長。max 是字數上限。"
     },
     "report.supplement_limit": {
       "message": "{max, plural, other {這筆檢舉已經補充 {max} 次，不能再補充。}}",
@@ -299,6 +551,10 @@
       "message": "已經有同名的寄送選項。",
       "description": "寄送選項：同店名稱重複。"
     },
+    "shipping_fee.option_not_found": {
+      "message": "找不到寄送選項。",
+      "description": "寄送選項不存在或已刪除。"
+    },
     "shipping_fee.option_unknown": {
       "message": "費率指定的寄送選項不存在，請重新整理後再試。",
       "description": "運送設定：費率的 option_id 不屬於這家店。"
@@ -318,6 +574,10 @@
     "shipping_fee.profile_name_taken": {
       "message": "已經有同名的運送設定檔。",
       "description": "運送設定：同店設定檔名稱重複。"
+    },
+    "shipping_fee.profile_not_found": {
+      "message": "找不到運送設定檔。",
+      "description": "運送設定檔不存在或已刪除。"
     },
     "shipping_fee.quantity_invalid": {
       "message": "商品數量必須大於 0。",
@@ -366,6 +626,30 @@
     "shipping_fee.zones_required": {
       "message": "至少要有一個運送區域，最多 50 個。",
       "description": "運送設定：設定檔的區域數量為 0 或超過 50。"
+    },
+    "stint.store_closed": {
+      "message": "店家已關閉",
+      "description": "要操作的店家已經關閉。"
+    },
+    "stint.store_missing": {
+      "message": "店家不存在",
+      "description": "帳號底下找不到這家店。"
+    },
+    "stint.store_retired": {
+      "message": "店家已退場",
+      "description": "要操作的店家已退場。"
+    },
+    "store.not_found": {
+      "message": "找不到店家",
+      "description": "店家不存在。"
+    },
+    "store.not_open": {
+      "message": "店家目前沒有營業",
+      "description": "店家目前沒有營業，不能下單。"
+    },
+    "views.period_start_not_before_end": {
+      "message": "期間的起點必須早於終點",
+      "description": "流量報表的期間起訖顛倒。"
     }
   },
   "staff": {
@@ -553,6 +837,10 @@
       "message": "從這個案件建立的措施還沒有撤銷，不能決定不採取措施；請先撤銷措施。",
       "description": "案件不能決定不採取措施：有未撤銷的導出措施（CaseBlock.UNREVOKED_MEASURE_EXISTS）。"
     },
+    "closing.reopen_not_closed": {
+      "message": "店家不是關閉狀態，不能恢復",
+      "description": "恢復店家：店家不是關閉狀態。"
+    },
     "decide.decision_required": {
       "message": "請選擇結案結果。",
       "description": "結案：沒有選決定（或值不認得）。"
@@ -593,6 +881,43 @@
       "message": "這筆詢問已撤回。",
       "description": "詢問不能記下回覆：已撤回（InquiryBlock.WITHDRAWN）；撤回已撤回的詢問時指令回原本的紀錄，不是錯誤。"
     },
+    "kyc.issue_document_field_only": {
+      "message": "只有文件類的欄位可以指到一張文件",
+      "description": "退回問題：非文件欄位指定了文件。"
+    },
+    "kyc.issue_document_required": {
+      "message": "這個原因要指定是哪一張文件",
+      "description": "退回問題：原因碼要求指定文件。"
+    },
+    "kyc.issue_field_not_applicable": {
+      "message": "這個欄位不適用於這份申請的賣家型態",
+      "description": "退回問題：欄位不適用此賣家型態。"
+    },
+    "kyc.issue_message_length": {
+      "message": "說明必填，最多 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "退回問題：說明空白或過長。"
+    },
+    "kyc.issue_missing_no_document": {
+      "message": "缺少文件指的是整個位置，不能指定某一張文件",
+      "description": "退回問題：缺少文件不可指定單張。"
+    },
+    "kyc.issues_required": {
+      "message": "退回至少要指出一個問題",
+      "description": "admin 退回申請沒有任何問題。"
+    },
+    "kyc.review_document_not_found": {
+      "message": "找不到這份文件",
+      "description": "admin 讀證件但找不到。"
+    },
+    "kyc.review_not_found": {
+      "message": "找不到這筆申請",
+      "description": "admin 查無商家認證申請。"
+    },
     "list.category_invalid": {
       "message": "類別不合法。",
       "description": "清單篩選：類別不是合法的值。"
@@ -600,6 +925,31 @@
     "list.state_invalid": {
       "message": "狀態不合法。",
       "description": "清單篩選：狀態不是合法的值。"
+    },
+    "measure.action_unavailable": {
+      "message": "這筆措施目前不能操作",
+      "description": "措施目前不能執行這個動作（沒有更具體原因時）。"
+    },
+    "measure.basis_needs_finding": {
+      "message": "依據至少要有一筆認定",
+      "description": "建立措施：違規依據沒有任何認定。"
+    },
+    "measure.category_not_for_content": {
+      "message": "違規類別不適用這種內容",
+      "description": "確認比對結果：類別不適用此內容種類。"
+    },
+    "measure.cited_finding_invalid": {
+      "message": "引用的認定不存在、不屬於這個帳號或已撤銷",
+      "description": "建立措施：引用的認定無效。"
+    },
+    "measure.cited_findings_count": {
+      "message": "一次最多引用 {max} 筆既有的認定",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "建立措施：引用的認定過多。max 是筆數上限。"
     },
     "measure.content_match_auto_statement": {
       "message": "系統偵測到此內容與先前遭下架的內容高度相似，已自動下架。如有異議可提出申覆。",
@@ -609,9 +959,99 @@
       "message": "經人工審核確認，此內容與先前遭下架的內容高度相似，已予以下架。如有異議可提出申覆。",
       "description": "人工確認低信心內容比對時，未提供自訂理由的預設通知。"
     },
+    "measure.ends_in_past": {
+      "message": "結束時間必須晚於現在",
+      "description": "措施的結束時間不在未來。"
+    },
+    "measure.finding_already_exists": {
+      "message": "此措施已有認定，重新確認時不可重複指定違規類別或嚴重度",
+      "description": "確認比對結果：重複指定認定欄位。"
+    },
     "measure.finding_category_not_applicable": {
       "message": "這個認定類別不適用於所選內容。",
       "description": "內容下架建立新認定時，類別沒有套用到每一個下架內容種類。"
+    },
+    "measure.finding_no_review_by": {
+      "message": "依據認定的措施沒有複審期限",
+      "description": "建立措施：依據認定卻帶複審期限。"
+    },
+    "measure.identity_not_matched": {
+      "message": "這個帳號的身分和來源措施的身分快照沒有相同",
+      "description": "建立關聯帳號終止：身分沒有相符。"
+    },
+    "measure.internal_note_too_long": {
+      "message": "內部註記不可超過 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "待審判定的內部註記過長。"
+    },
+    "measure.kind_invalid": {
+      "message": "措施種類不合法",
+      "description": "建立措施：種類不合法。"
+    },
+    "measure.linked_account_not_found": {
+      "message": "找不到這筆措施的這個關聯帳號",
+      "description": "標記關聯帳號已複核：查無此帳號。"
+    },
+    "measure.linked_termination_exists": {
+      "message": "這個帳號已經有以這筆措施為來源的關聯終止",
+      "description": "建立關聯帳號終止：已經建立過。"
+    },
+    "measure.no_pending_appeal": {
+      "message": "沒有待裁定的申覆",
+      "description": "裁定申覆：沒有待裁定的申覆。"
+    },
+    "measure.no_pending_remediation": {
+      "message": "沒有可以裁定的解除請求",
+      "description": "裁定解除請求：沒有待裁定的請求。"
+    },
+    "measure.no_revocable_finding": {
+      "message": "這個措施沒有可以撤銷的認定（只有依據認定、而且自己建立了尚未撤銷的認定的措施可以一併撤銷認定）",
+      "description": "撤銷措施或裁定申覆時要求一併撤銷認定，但沒有可撤銷的。"
+    },
+    "measure.review_by_range": {
+      "message": "複審期限必須晚於現在、不超過 30 天",
+      "description": "措施的複審期限超出範圍。"
+    },
+    "measure.review_item_closed": {
+      "message": "這個待審項目已結案",
+      "description": "內容比對待審項目已結案。"
+    },
+    "measure.review_item_not_found": {
+      "message": "找不到這筆待審項目",
+      "description": "內容比對待審項目不存在。"
+    },
+    "measure.review_reschedule_risk_only": {
+      "message": "只有生效中、依據風險類型的措施可以重排複審期限",
+      "description": "重排複審期限：措施不在生效中或不是風險類型依據。"
+    },
+    "measure.revoke_findings_accept_only": {
+      "message": "只有接受申覆時可以一併撤銷認定",
+      "description": "裁定申覆：駁回時要求撤銷認定。"
+    },
+    "measure.revoke_reason_invalid": {
+      "message": "撤銷原因不合法；接受申覆請以裁定申覆撤銷",
+      "description": "撤銷措施：原因不可手動選。"
+    },
+    "measure.risk_ground_invalid": {
+      "message": "風險類型不合法",
+      "description": "建立措施：風險類型不合法。"
+    },
+    "measure.ruling_reason_length": {
+      "message": "裁定理由必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "裁定申覆或解除請求的理由空白或過長。"
+    },
+    "measure.severity_invalid": {
+      "message": "嚴重度不合法",
+      "description": "建立措施：嚴重度不合法。"
     },
     "measure.source_authority_order_duplicate": {
       "message": "引用的來函不能是空的，也不能重複。",
@@ -637,6 +1077,140 @@
       "message": "案件不是這家店的。",
       "description": "建立措施帶的來源案件不是措施的店家的。"
     },
+    "measure.source_measure_not_found": {
+      "message": "找不到來源措施",
+      "description": "建立終止合作：來源措施不存在。"
+    },
+    "measure.source_measure_not_immediate": {
+      "message": "來源措施必須是立即生效的終止合作（預告終止與關聯帳號的終止不能當來源）",
+      "description": "建立關聯帳號終止：來源措施種類不符。"
+    },
+    "measure.source_measure_revoked": {
+      "message": "來源措施已撤銷",
+      "description": "建立關聯帳號終止：來源措施已撤銷。"
+    },
+    "measure.source_measure_same_account": {
+      "message": "來源措施必須在另一個帳號",
+      "description": "建立關聯帳號終止：來源措施在同一帳號。"
+    },
+    "measure.source_moderation_reports_count": {
+      "message": "一個認定最多 {max} 筆來源檢舉",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "建立措施：來源檢舉過多。max 是筆數上限。"
+    },
+    "measure.source_report_other_store": {
+      "message": "來源通報不是這個店家的",
+      "description": "建立措施：來源通報屬於別的店家。"
+    },
+    "measure.source_reports_count": {
+      "message": "一個認定最多 {max} 筆來源通報",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "建立措施：來源通報過多。max 是筆數上限。"
+    },
+    "measure.statement_length": {
+      "message": "給賣家的理由必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "給賣家的理由空白或過長。"
+    },
+    "measure.statement_too_long": {
+      "message": "給賣家的理由不可超過 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "待審判定給賣家的理由過長。"
+    },
+    "measure.takedown_content_count": {
+      "message": "內容下架的對象必須是 1 到 {max} 則內容",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "內容下架的對象數量超出範圍。max 是則數上限。"
+    },
+    "measure.takedown_no_end": {
+      "message": "內容下架沒有結束時間",
+      "description": "建立措施：內容下架帶結束時間。"
+    },
+    "measure.takedown_no_primary_finding": {
+      "message": "來源內容下架措施沒有主要認定",
+      "description": "確認比對結果：來源措施缺主要認定。"
+    },
+    "measure.takedown_not_active": {
+      "message": "目標下架措施已非生效狀態",
+      "description": "確認比對結果：目標措施已失效。"
+    },
+    "measure.termination_citation_too_new": {
+      "message": "{ground}引用的認定必須至少有一筆未撤銷、已存在 {days} 日以上",
+      "params": {
+        "days": {
+          "type": "integer"
+        },
+        "ground": {
+          "type": "string"
+        }
+      },
+      "description": "建立終止合作：引用的認定都太新或已撤銷。ground 是終止事由名稱，days 是認定至少存在的天數。"
+    },
+    "measure.termination_contract_only": {
+      "message": "{ground}只能依據契約條款，不可以帶認定",
+      "params": {
+        "ground": {
+          "type": "string"
+        }
+      },
+      "description": "建立終止合作：此事由不可帶認定。ground 是終止事由名稱。"
+    },
+    "measure.termination_ground_invalid": {
+      "message": "終止事由不合法",
+      "description": "建立終止合作：事由不合法。"
+    },
+    "measure.termination_needs_citation": {
+      "message": "{ground}必須引用至少一筆已存在 {days} 日以上的認定",
+      "params": {
+        "days": {
+          "type": "integer"
+        },
+        "ground": {
+          "type": "string"
+        }
+      },
+      "description": "建立終止合作：缺引用的認定。ground 是終止事由名稱，days 是認定至少存在的天數。"
+    },
+    "measure.termination_no_end": {
+      "message": "終止合作沒有結束時間",
+      "description": "建立終止合作：帶了結束時間。"
+    },
+    "measure.termination_no_review": {
+      "message": "終止合作沒有複審期限",
+      "description": "建立終止合作：帶了複審期限。"
+    },
+    "measure.violation_category_invalid": {
+      "message": "違規類別不合法",
+      "description": "建立措施：違規類別不合法。"
+    },
+    "measure.violation_not_found": {
+      "message": "找不到這筆認定",
+      "description": "查無認定。"
+    },
+    "measure.violation_suspension_needs_end": {
+      "message": "依據認定的停權必須有結束時間",
+      "description": "依據認定的停權缺結束時間。"
+    },
     "move.same_category": {
       "message": "新的平台判定類別和目前相同。",
       "description": "移動：新的平台判定類別和通報目前的相同。"
@@ -644,6 +1218,149 @@
     "note.body_length": {
       "message": "內部註記必須是 1 到 2000 字。",
       "description": "新增內部註記（措施或案件）：內容是空的或超過 2000 字。"
+    },
+    "prospect.already_converted": {
+      "message": "業者已經轉成店家",
+      "description": "轉成店家：已轉過。"
+    },
+    "prospect.categories_too_many": {
+      "message": "分類最多 {max} 個",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "業者分類過多。"
+    },
+    "prospect.contact_value_length": {
+      "message": "聯絡方式的值必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "聯絡方式的值空白或過長。"
+    },
+    "prospect.contacts_too_many": {
+      "message": "聯絡方式最多 {max} 個",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "聯絡方式過多。"
+    },
+    "prospect.convert_inactive": {
+      "message": "已封存或被合併的業者不能轉成店家",
+      "description": "轉成店家：業者已封存或被合併。"
+    },
+    "prospect.converted_no_archive": {
+      "message": "已轉成店家的業者不能封存",
+      "description": "封存已轉成店家的業者。"
+    },
+    "prospect.converted_no_restore": {
+      "message": "已轉成店家的業者不需要還原",
+      "description": "還原已轉成店家的業者。"
+    },
+    "prospect.converted_status_manual": {
+      "message": "招商狀態不可手動設為已入駐，只能由轉成店家寫入",
+      "description": "手動把招商狀態設成已入駐。"
+    },
+    "prospect.distinct_active_only": {
+      "message": "只有進行中的業者可以標記，業者 {id} 不是進行中",
+      "params": {
+        "id": {
+          "type": "integer"
+        }
+      },
+      "description": "標記不是同一家：業者非進行中。"
+    },
+    "prospect.distinct_self": {
+      "message": "不能把業者標記成與自己不是同一家",
+      "description": "標記不是同一家：同一個業者。"
+    },
+    "prospect.field_too_long": {
+      "message": "{field} 不可超過 {max} 字",
+      "params": {
+        "field": {
+          "type": "string"
+        },
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "業者欄位過長。field 是欄位名。"
+    },
+    "prospect.image_required": {
+      "message": "必須提供圖片",
+      "description": "業者圖片上傳缺少圖片。"
+    },
+    "prospect.merge_active_only": {
+      "message": "業者 {id} 不是進行中，只有進行中的業者可以合併",
+      "params": {
+        "id": {
+          "type": "integer"
+        }
+      },
+      "description": "合併：業者非進行中。"
+    },
+    "prospect.merge_self": {
+      "message": "不能把業者合併進自己",
+      "description": "合併同一個業者。"
+    },
+    "prospect.merged_no_restore": {
+      "message": "已被合併的業者不可還原",
+      "description": "還原已被合併的業者。"
+    },
+    "prospect.name_length": {
+      "message": "業者名稱必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "業者名稱空白或過長。"
+    },
+    "prospect.no_longer_active": {
+      "message": "業者已經不是進行中",
+      "description": "轉成店家時業者狀態已改變。"
+    },
+    "prospect.not_found": {
+      "message": "找不到業者",
+      "description": "查無業者。"
+    },
+    "prospect.primary_contact_required": {
+      "message": "{kind} 有多個聯絡方式時必須恰好一個是主要的",
+      "params": {
+        "kind": {
+          "type": "string"
+        }
+      },
+      "description": "同類聯絡方式要恰好一個主要。kind 是類型代碼。"
+    },
+    "prospect.source_url_invalid": {
+      "message": "素材來源網址必須是 https 網址",
+      "description": "素材來源網址不是 https。"
+    },
+    "prospect.stars_negative": {
+      "message": "星等不可為負數",
+      "description": "業者星等為負。"
+    },
+    "prospect.store_claimed": {
+      "message": "此店家已被其他業者認領",
+      "description": "店家已掛在其他業者。"
+    },
+    "prospect.store_not_found": {
+      "message": "店家不存在或已關閉",
+      "description": "轉成店家時指定的店家不存在或已關閉。"
+    },
+    "prospect.tax_id_invalid": {
+      "message": "統一編號必須是 8 位數字",
+      "description": "業者統編格式錯誤。"
+    },
+    "prospect.update_active_only": {
+      "message": "只有進行中的業者可以修改",
+      "description": "修改非進行中的業者。"
     },
     "report.not_found": {
       "message": "找不到這筆通報。",

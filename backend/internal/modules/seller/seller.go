@@ -379,7 +379,7 @@ func CapabilitiesOf(s Store) []CapabilityStatus {
 	return model.CapabilitiesOf(s)
 }
 
-func Authorize(s Store, c Capability) error { return model.Authorize(s, c) }
+func Authorize(l uitext.Locale, s Store, c Capability) error { return model.Authorize(l, s, c) }
 
 type Conditions = model.Conditions
 

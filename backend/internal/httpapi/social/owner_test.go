@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type fakeOwner struct {
@@ -625,7 +626,7 @@ func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 			r := &reaching{m: module, reached: map[string]bool{}}
 			e := newAppEnvWith(t, &fakeWrites{}, r, &fakeStores{own: &st})
 			err := c.do(e)
-			wantErr := seller.Authorize(st, d.capability)
+			wantErr := seller.Authorize(uitext.ZhTW, st, d.capability)
 			switch {
 			case wantErr == nil && !r.reached[c.module]:
 				t.Errorf("%s（%s）：宣告 %s 在 seller.Authorize 放行，模組卻擋下：%v", procedure, state.name, d.capability, err)

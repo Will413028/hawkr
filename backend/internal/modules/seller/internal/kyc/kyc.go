@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/auditreason"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -86,27 +87,29 @@ func (s *Service) requireContactEmail(ctx context.Context, accountID int64) (str
 		return "", err
 	}
 	if !ok {
-		return "", apperr.FailedPrecondition("contact email is required").WithReason(apperr.ReasonContactEmailRequired)
+		return "", apperr.DeveloperOnly(apperr.KindFailedPrecondition, "contact email is required").WithReason(apperr.ReasonContactEmailRequired)
 	}
 	return email, nil
 }
 
-func errVersionConflict() error { return apperr.VersionConflict("application was modified") }
+func errVersionConflict() error {
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, "application was modified")
+}
 
 func errAlreadyExists() error {
-	return apperr.AlreadyExists("application already exists, update it with the version you read").WithReason(apperr.ReasonVersionConflict)
+	return apperr.DeveloperOnly(apperr.KindAlreadyExists, "application already exists, update it with the version you read").WithReason(apperr.ReasonVersionConflict)
 }
 
 func (s *Service) actingStore(ctx context.Context, q *store.Queries, accountID int64, c model.Capability) (store.SellerStore, error) {
 	row, err := q.CurrentStore(ctx, accountID)
 	if err != nil {
-		return row, model.Error(err)
+		return row, model.Error(ctx, err)
 	}
 	current, err := stint.Load(ctx, q, row, s.d.Now().UTC())
 	if err != nil {
 		return row, err
 	}
-	return row, model.Authorize(current, c)
+	return row, model.Authorize(uitext.LocaleFrom(ctx), current, c)
 }
 
 func (s *Service) SaveDraft(ctx context.Context, in model.KYCDraftInput) (model.KYCApplication, error) {
@@ -114,7 +117,7 @@ func (s *Service) SaveDraft(ctx context.Context, in model.KYCDraftInput) (model.
 		return model.KYCApplication{}, err
 	}
 	if in.ExpectedVersion < 0 {
-		return model.KYCApplication{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "版本不合法")
+		return model.KYCApplication{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected version is invalid").On("ExpectedVersion")
 	}
 	if err := validateDocumentInput(ctx, in); err != nil {
 		return model.KYCApplication{}, err
@@ -129,7 +132,7 @@ func (s *Service) SaveDraft(ctx context.Context, in model.KYCDraftInput) (model.
 	if err != nil {
 		return model.KYCApplication{}, err
 	}
-	next, diff, err := applyDraft(base, in, create, now)
+	next, diff, err := applyDraft(uitext.LocaleFrom(ctx), base, in, create, now)
 	if err != nil {
 		return model.KYCApplication{}, err
 	}
@@ -261,7 +264,7 @@ func (s *Service) Mine(ctx context.Context, accountID int64) (model.KYCApplicati
 	}
 	row, err := q.CurrentKYCApplication(ctx, storeRow.StoreID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.KYCApplication{}, apperr.NotFound("尚未建立申請")
+		return model.KYCApplication{}, apperr.ForUser(apperr.KindNotFound, sellertext.KycApplicationNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return model.KYCApplication{}, err
@@ -310,7 +313,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitKYCInput) (model.KY
 	if err := model.Positive(in.AccountID); err != nil {
 		return model.KYCApplication{}, err
 	}
-	if err := model.CheckAgreements(model.SubmitKYCAgreements, in.AcceptedAgreements); err != nil {
+	if err := model.CheckAgreements(uitext.LocaleFrom(ctx), model.SubmitKYCAgreements, in.AcceptedAgreements); err != nil {
 		return model.KYCApplication{}, err
 	}
 	var out model.KYCApplication
@@ -334,7 +337,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitKYCInput) (model.KY
 		if err := requireEditable(ctx, row); err != nil {
 			return err
 		}
-		if err := complete(row); err != nil {
+		if err := complete(uitext.LocaleFrom(ctx), row); err != nil {
 			return err
 		}
 		if _, err := s.requireContactEmail(ctx, locked.AccountID); err != nil {
@@ -345,13 +348,13 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitKYCInput) (model.KY
 			return err
 		}
 		if len(missingStore) > 0 {
-			return storeIncomplete(missingStore)
+			return storeIncomplete(uitext.LocaleFrom(ctx), missingStore)
 		}
 		now := s.d.Now().UTC()
 		if blocked, err := s.match(ctx, q, row, locked.AccountID, now); err != nil {
 			return err
 		} else if blocked {
-			return model.ErrIdentityNotEligible()
+			return model.ErrIdentityNotEligible(uitext.LocaleFrom(ctx))
 		}
 		updated, err := s.transition(ctx, q, row, model.KYCStatusSubmitted, now)
 		if err != nil {
@@ -438,7 +441,7 @@ func (s *Service) lockOwn(ctx context.Context, q *store.Queries, storeID, expect
 		return store.SellerKycApplication{}, err
 	}
 	if current == nil {
-		return store.SellerKycApplication{}, apperr.NotFound("尚未建立申請")
+		return store.SellerKycApplication{}, apperr.ForUser(apperr.KindNotFound, sellertext.KycApplicationNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if current.Version != expectedVersion {
 		return store.SellerKycApplication{}, errVersionConflict()
@@ -448,7 +451,7 @@ func (s *Service) lockOwn(ctx context.Context, q *store.Queries, storeID, expect
 			return *current, nil
 		}
 	}
-	return store.SellerKycApplication{}, apperr.FailedPrecondition("申請目前的狀態不允許這個動作")
+	return store.SellerKycApplication{}, apperr.ForUser(apperr.KindFailedPrecondition, sellertext.KycStateDisallowsAction(uitext.LocaleFrom(ctx)))
 }
 
 func (s *Service) transition(ctx context.Context, q *store.Queries, row store.SellerKycApplication, to model.KYCStatus, now time.Time) (store.SellerKycApplication, error) {
@@ -478,13 +481,14 @@ func (s *Service) transition(ctx context.Context, q *store.Queries, row store.Se
 }
 
 type requirement struct {
-	field, message string
-	absent         func(row store.SellerKycApplication) bool
+	field   string
+	message func(uitext.Locale) uitext.Message
+	absent  func(row store.SellerKycApplication) bool
 }
 
 var requirements = []requirement{
-	{"business.company_name", "請填寫公司名稱", func(r store.SellerKycApplication) bool { return r.CompanyName == nil }},
-	{"business.tax_id", "請填寫統一編號", func(r store.SellerKycApplication) bool { return r.TaxID == nil }},
+	{"business.company_name", sellertext.KycCompanyNameRequired, func(r store.SellerKycApplication) bool { return r.CompanyName == nil }},
+	{"business.tax_id", sellertext.KycTaxIdRequired, func(r store.SellerKycApplication) bool { return r.TaxID == nil }},
 }
 
 func missingFields(row store.SellerKycApplication) []string {
@@ -497,7 +501,7 @@ func missingFields(row store.SellerKycApplication) []string {
 	return out
 }
 
-func complete(row store.SellerKycApplication) error {
+func complete(l uitext.Locale, row store.SellerKycApplication) error {
 	missing := missingFields(row)
 	if len(missing) == 0 {
 		return nil
@@ -505,28 +509,29 @@ func complete(row store.SellerKycApplication) error {
 	violations := make([]apperr.FieldViolation, 0, len(missing))
 	for _, field := range missing {
 		i := slices.IndexFunc(requirements, func(r requirement) bool { return r.field == field })
-		violations = append(violations, apperr.LegacyViolation(field, requirements[i].message))
+		violations = append(violations, apperr.UserViolation(field, requirements[i].message(l)))
 	}
-	return apperr.InvalidInputFields(violations, "申請資料不完整")
+	return apperr.ForUser(apperr.KindInvalidInput, sellertext.KycApplicationIncomplete(l)).WithViolations(violations...)
 }
 
-var storeFieldLabels = map[string]string{
-	model.StoreFieldAddress:      "店家地址",
-	model.StoreFieldSupportEmail: "客服電子信箱",
+var storeFieldLabels = map[string]func(uitext.Locale) uitext.Message{
+	model.StoreFieldAddress:      sellertext.KycStoreFieldAddress,
+	model.StoreFieldSupportEmail: sellertext.KycStoreFieldSupportEmail,
 }
 
-func storeIncomplete(missing []string) error {
+func storeIncomplete(l uitext.Locale, missing []string) error {
 	labels := make([]string, 0, len(missing))
 	for _, f := range missing {
-		labels = append(labels, storeFieldLabels[f])
+		labels = append(labels, storeFieldLabels[f](l).String())
 	}
-	return apperr.FailedPrecondition("請先到店家設定補齊%s，再送出申請", strings.Join(labels, "、"))
+	items := strings.Join(labels, sellertext.OnboardingProfileListSeparator(l).String())
+	return apperr.ForUser(apperr.KindFailedPrecondition, sellertext.KycStoreIncomplete(l, sellertext.KycStoreIncompleteArgs{Items: items}))
 }
 
 func (s *Service) missingStoreFields(ctx context.Context, q *store.Queries, storeID int64) ([]string, error) {
 	row, err := q.StoreByID(ctx, storeID)
 	if err != nil {
-		return nil, model.Error(err)
+		return nil, model.Error(ctx, err)
 	}
 	return model.MissingStoreFields(stint.ToStore(row).Profile), nil
 }

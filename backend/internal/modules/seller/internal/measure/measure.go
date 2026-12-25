@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -24,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Identity interface {
@@ -77,10 +79,12 @@ func New(d Deps) *Service {
 
 func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microsecond) }
 
-func errMeasureNotFound() error { return apperr.NotFound("找不到這筆措施") }
+func errMeasureNotFound(ctx context.Context) error {
+	return apperr.ForUser(apperr.KindNotFound, text.MeasureNotFound(uitext.LocaleFrom(ctx)))
+}
 
 func errMeasureVersion() error {
-	return apperr.VersionConflict("measure was modified")
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, "measure was modified")
 }
 
 func pageSize(size int32) (int32, error) { return pagination.PageSize(size, 20, 100) }
@@ -234,7 +238,7 @@ func loadContents(ctx context.Context, q *store.Queries, measures []model.Measur
 func (s *Service) read(ctx context.Context, q *store.Queries, id uuid.UUID, level detail, now time.Time) (model.Measure, error) {
 	row, err := q.MeasureByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.Measure{}, errMeasureNotFound()
+		return model.Measure{}, errMeasureNotFound(ctx)
 	}
 	if err != nil {
 		return model.Measure{}, err
@@ -360,7 +364,7 @@ func (s *Service) Measure(ctx context.Context, measureID uuid.UUID) (model.Measu
 		q := store.New(s.d.DB.Conn(ctx))
 		row, err := q.MeasureByID(ctx, measureID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return errMeasureNotFound()
+			return errMeasureNotFound(ctx)
 		}
 		if err != nil {
 			return err
@@ -393,7 +397,7 @@ func (s *Service) AccountMeasure(ctx context.Context, accountID int64, measureID
 		q := store.New(s.d.DB.Conn(ctx))
 		row, err := q.MeasureByID(ctx, measureID)
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.AccountID != accountID) {
-			return errMeasureNotFound()
+			return errMeasureNotFound(ctx)
 		}
 		if err != nil {
 			return err
@@ -407,7 +411,7 @@ func (s *Service) AccountMeasure(ctx context.Context, accountID int64, measureID
 func (s *Service) lockMeasure(ctx context.Context, q *store.Queries, measureID uuid.UUID) (store.SellerStore, store.SellerMeasure, error) {
 	current, err := q.MeasureByID(ctx, measureID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return store.SellerStore{}, current, errMeasureNotFound()
+		return store.SellerStore{}, current, errMeasureNotFound(ctx)
 	}
 	if err != nil {
 		return store.SellerStore{}, current, err

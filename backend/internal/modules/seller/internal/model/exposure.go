@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"fmt"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -12,7 +13,7 @@ const MaxBatchSize = 100
 
 func BatchIDs(ids []int64) error {
 	if len(ids) > MaxBatchSize {
-		return apperr.InvalidInput("批次最多接受 %d 個 ID", MaxBatchSize)
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("a batch accepts at most %d ids", MaxBatchSize))
 	}
 	return Positive(ids...)
 }
@@ -57,7 +58,7 @@ func NewRequirementMissing(missing []Requirement) *apperr.Error {
 	for i, r := range sorted {
 		labels[i] = string(r)
 	}
-	return apperr.FailedPrecondition("requirements for this operation are not met").
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "requirements for this operation are not met").
 		WithReason(apperr.ReasonSellerRequirementMissing).WithMetadata(MissingRequirementsMetadataKey, strings.Join(labels, ","))
 }
 

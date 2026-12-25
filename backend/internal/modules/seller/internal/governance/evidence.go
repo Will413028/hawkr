@@ -6,10 +6,14 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func errEvidenceNotFound() error { return apperr.NotFound("找不到這張佐證") }
+func errEvidenceNotFound(ctx context.Context) error {
+	return apperr.ForUser(apperr.KindNotFound, text.GovernanceEvidenceNotFound(uitext.LocaleFrom(ctx)))
+}
 
 func (s *Service) ReadEvidence(ctx context.Context, in model.ReadEvidenceInput) (model.FileContent, error) {
 	if err := model.Positive(in.AdminID); err != nil {
@@ -20,7 +24,7 @@ func (s *Service) ReadEvidence(ctx context.Context, in model.ReadEvidenceInput) 
 		limit = model.MaxReportEvidence
 	}
 	if in.Position < 0 || in.Position >= limit {
-		return model.FileContent{}, errEvidenceNotFound()
+		return model.FileContent{}, errEvidenceNotFound(ctx)
 	}
 	var evidence model.Evidence
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -89,5 +93,5 @@ func evidenceAt(ctx context.Context, q *store.Queries, kind model.EvidenceKind, 
 			}
 		}
 	}
-	return evidenceRow{}, errEvidenceNotFound()
+	return evidenceRow{}, errEvidenceNotFound(ctx)
 }

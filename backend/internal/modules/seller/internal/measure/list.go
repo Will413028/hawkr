@@ -44,7 +44,7 @@ func validState(state *model.MeasureState) (*string, error) {
 	if state == nil {
 		return nil, nil
 	}
-	if err := model.OneOf(*state, model.MeasureStateValues(), "State", "措施狀態不合法"); err != nil {
+	if err := model.OneOf(*state, model.MeasureStateValues(), "State", apperr.DeveloperOnly(apperr.KindInvalidInput, "measure state is invalid")); err != nil {
 		return nil, err
 	}
 	return (*string)(state), nil
@@ -105,7 +105,7 @@ func (s *Service) AdminMeasures(ctx context.Context, in model.AdminMeasureListIn
 		return model.MeasurePage{}, err
 	}
 	if in.StoreID < 0 || in.AccountID < 0 {
-		return model.MeasurePage{}, apperr.InvalidInput("ID 必須為正數")
+		return model.MeasurePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "ids must be positive")
 	}
 	state, err := validState(in.State)
 	if err != nil {
@@ -113,19 +113,19 @@ func (s *Service) AdminMeasures(ctx context.Context, in model.AdminMeasureListIn
 	}
 	var basis, requestState, requestKind *string
 	if in.Basis != nil {
-		if err := model.OneOf(*in.Basis, model.BasisValues(), "Basis", "措施依據不合法"); err != nil {
+		if err := model.OneOf(*in.Basis, model.BasisValues(), "Basis", apperr.DeveloperOnly(apperr.KindInvalidInput, "measure basis is invalid")); err != nil {
 			return model.MeasurePage{}, err
 		}
 		basis = (*string)(in.Basis)
 	}
 	if in.RequestState != nil {
-		if err := model.OneOf(*in.RequestState, model.RequestStateValues(), "RequestState", "請求狀態不合法"); err != nil {
+		if err := model.OneOf(*in.RequestState, model.RequestStateValues(), "RequestState", apperr.DeveloperOnly(apperr.KindInvalidInput, "request state is invalid")); err != nil {
 			return model.MeasurePage{}, err
 		}
 		requestState = (*string)(in.RequestState)
 	}
 	if in.RequestKind != nil {
-		if err := model.OneOf(*in.RequestKind, model.RequestKindValues(), "RequestKind", "請求種類不合法"); err != nil {
+		if err := model.OneOf(*in.RequestKind, model.RequestKindValues(), "RequestKind", apperr.DeveloperOnly(apperr.KindInvalidInput, "request kind is invalid")); err != nil {
 			return model.MeasurePage{}, err
 		}
 		requestKind = (*string)(in.RequestKind)
@@ -203,7 +203,7 @@ func (s *Service) StoreWithActive(ctx context.Context, storeID int64) (model.Sto
 		now := s.now()
 		row, err := q.StoreByID(ctx, storeID)
 		if err != nil {
-			return model.Error(err)
+			return model.Error(ctx, err)
 		}
 		if result.Store, err = stint.Load(ctx, q, row, now); err != nil {
 			return err

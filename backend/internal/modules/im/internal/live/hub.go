@@ -122,7 +122,7 @@ func (h *Hub) Received() int64 { return h.received.Load() }
 func (h *Hub) Dropped() int64 { return h.dropped.Load() }
 
 func (h *Hub) Subscribe(ctx context.Context, p model.Party, cursors map[uuid.UUID]int64) (*Subscription, error) {
-	if err := p.Authorize(); err != nil {
+	if err := p.Authorize(uitext.LocaleFrom(ctx)); err != nil {
 		return nil, err
 	}
 	if len(cursors) > h.cfg.MaxCursors {

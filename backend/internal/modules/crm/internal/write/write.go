@@ -77,7 +77,7 @@ func (s *Service) authorize(ctx context.Context, storeID int64) error {
 	if err != nil {
 		return err
 	}
-	return seller.Authorize(st, model.RequiredCapability)
+	return seller.Authorize(uitext.LocaleFrom(ctx), st, model.RequiredCapability)
 }
 
 func (s *Service) lockCustomerParties(ctx context.Context, storeID, buyerID int64) error {

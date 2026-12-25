@@ -49,6 +49,26 @@ func ActionUnavailableViolationBasis() uitext.Message {
 	return uitext.Message{Text: "因違規處分停權；違規認定只供查閱，撤銷要對這個措施進行。", Locale: uitext.ZhTW}
 }
 
+func AgreementRequiredMissing(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You must accept all required documents.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "缺少必須同意的文件", Locale: uitext.ZhTW}
+}
+
+type AppealReasonLengthArgs struct {
+	Max int
+}
+
+func AppealReasonLength(l uitext.Locale, a AppealReasonLengthArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The appeal reason must be 1 to " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "申覆理由必須是 1 到 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
 func AppealUnavailableAlreadyAppealed(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -225,8 +245,40 @@ func CaseUnavailableUnrevokedMeasureExists() uitext.Message {
 	return uitext.Message{Text: "從這個案件建立的措施還沒有撤銷，不能決定不採取措施；請先撤銷措施。", Locale: uitext.ZhTW}
 }
 
+func ClosingReopenNotClosed() uitext.Message {
+	return uitext.Message{Text: "店家不是關閉狀態，不能恢復", Locale: uitext.ZhTW}
+}
+
 func DecideDecisionRequired() uitext.Message {
 	return uitext.Message{Text: "請選擇結案結果。", Locale: uitext.ZhTW}
+}
+
+func GovernanceEvidenceBlank(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "An attachment cannot be blank.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "佐證不可為空白", Locale: uitext.ZhTW}
+}
+
+type GovernanceEvidenceCountArgs struct {
+	Max int
+}
+
+func GovernanceEvidenceCount(l uitext.Locale, a GovernanceEvidenceCountArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You can attach up to " + strconv.Itoa(a.Max) + " images.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "佐證最多 " + strconv.Itoa(a.Max) + " 張", Locale: uitext.ZhTW}
+}
+
+func GovernanceEvidenceNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Attachment not found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這張佐證", Locale: uitext.ZhTW}
 }
 
 func InquiryBodyLength() uitext.Message {
@@ -255,6 +307,14 @@ func InquiryReceiveTimeRange() uitext.Message {
 
 func InquiryRequestIdReused() uitext.Message {
 	return uitext.Message{Text: "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。", Locale: uitext.ZhTW}
+}
+
+func InquirySellerListStateInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Invalid status.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "狀態不合法。", Locale: uitext.ZhTW}
 }
 
 func InquirySellerReplyBodyLength(l uitext.Locale) uitext.Message {
@@ -287,6 +347,58 @@ func InquiryUnavailableReplied() uitext.Message {
 
 func InquiryUnavailableWithdrawn() uitext.Message {
 	return uitext.Message{Text: "這筆詢問已撤回。", Locale: uitext.ZhTW}
+}
+
+func KycApplicationIncomplete(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The application is incomplete.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "申請資料不完整", Locale: uitext.ZhTW}
+}
+
+func KycApplicationNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You have not created an application yet.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "尚未建立申請", Locale: uitext.ZhTW}
+}
+
+func KycCompanyNameRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Enter the company name.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "請填寫公司名稱", Locale: uitext.ZhTW}
+}
+
+type KycCompanyNameTooLongArgs struct {
+	Max int
+}
+
+func KycCompanyNameTooLong(l uitext.Locale, a KycCompanyNameTooLongArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The company name can have at most " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "公司名稱不可超過 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
+func KycCompanyPhoneInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Enter the company phone as a landline number.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "公司電話格式不符，需為市話", Locale: uitext.ZhTW}
+}
+
+func KycCompanyRegisterDateInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The company registration date is not a valid date (YYYY-MM-DD, not later than today).", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "公司登記日期不是有效的日期（YYYY-MM-DD，不可晚於今天）", Locale: uitext.ZhTW}
 }
 
 func KycDocumentDuplicate(l uitext.Locale) uitext.Message {
@@ -329,6 +441,26 @@ func KycDocumentRefMissing(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "必須提供圖片", Locale: uitext.ZhTW}
 }
 
+func KycDocumentsBusinessOnly(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Only business sellers upload company documents.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "只有企業賣家上傳公司文件", Locale: uitext.ZhTW}
+}
+
+type KycDocumentsTooManyArgs struct {
+	Max int
+}
+
+func KycDocumentsTooMany(l uitext.Locale, a KycDocumentsTooManyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You can upload at most " + strconv.Itoa(a.Max) + " company documents.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "公司文件最多 " + strconv.Itoa(a.Max) + " 張", Locale: uitext.ZhTW}
+}
+
 func KycEditUnavailableApproved(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -345,12 +477,176 @@ func KycEditUnavailableUnderReview(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "申請審核中，要修改請先取消申請。", Locale: uitext.ZhTW}
 }
 
+func KycIdentityNotEligible(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Verification could not be completed. Please contact customer service.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "無法通過認證，請聯絡客服", Locale: uitext.ZhTW}
+}
+
+func KycIndividualNoCompany(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Individual sellers do not fill in company details.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "個人賣家不填公司資料", Locale: uitext.ZhTW}
+}
+
+func KycIssueDocumentFieldOnly() uitext.Message {
+	return uitext.Message{Text: "只有文件類的欄位可以指到一張文件", Locale: uitext.ZhTW}
+}
+
+func KycIssueDocumentRequired() uitext.Message {
+	return uitext.Message{Text: "這個原因要指定是哪一張文件", Locale: uitext.ZhTW}
+}
+
+func KycIssueFieldNotApplicable() uitext.Message {
+	return uitext.Message{Text: "這個欄位不適用於這份申請的賣家型態", Locale: uitext.ZhTW}
+}
+
+type KycIssueMessageLengthArgs struct {
+	Max int
+}
+
+func KycIssueMessageLength(a KycIssueMessageLengthArgs) uitext.Message {
+	return uitext.Message{Text: "說明必填，最多 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
+func KycIssueMissingNoDocument() uitext.Message {
+	return uitext.Message{Text: "缺少文件指的是整個位置，不能指定某一張文件", Locale: uitext.ZhTW}
+}
+
+func KycIssuesRequired() uitext.Message {
+	return uitext.Message{Text: "退回至少要指出一個問題", Locale: uitext.ZhTW}
+}
+
+func KycOwnDocumentNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Document not found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這份文件", Locale: uitext.ZhTW}
+}
+
+type KycProductTypeTooLongArgs struct {
+	Max int
+}
+
+func KycProductTypeTooLong(l uitext.Locale, a KycProductTypeTooLongArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The product type can have at most " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "產品類型不可超過 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
+func KycRegistryUnavailable(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Tax ID lookup is temporarily unavailable. Try again later or fill in the details manually.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "統一編號查詢暫時無法使用，請稍後再試或手動填寫", Locale: uitext.ZhTW}
+}
+
+func KycReviewDocumentNotFound() uitext.Message {
+	return uitext.Message{Text: "找不到這份文件", Locale: uitext.ZhTW}
+}
+
+func KycReviewNotFound() uitext.Message {
+	return uitext.Message{Text: "找不到這筆申請", Locale: uitext.ZhTW}
+}
+
+func KycSellerTypeRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Choose a seller type to create an application.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "建立申請時必須指定賣家型態", Locale: uitext.ZhTW}
+}
+
+func KycStateDisallowsAction(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This action is not allowed in the application's current status.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "申請目前的狀態不允許這個動作", Locale: uitext.ZhTW}
+}
+
+func KycStoreFieldAddress(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "the store address", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "店家地址", Locale: uitext.ZhTW}
+}
+
+func KycStoreFieldSupportEmail(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "the support email", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "客服電子信箱", Locale: uitext.ZhTW}
+}
+
+type KycStoreIncompleteArgs struct {
+	Items string
+}
+
+func KycStoreIncomplete(l uitext.Locale, a KycStoreIncompleteArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Add " + a.Items + " in store settings before submitting the application.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "請先到店家設定補齊" + a.Items + "，再送出申請", Locale: uitext.ZhTW}
+}
+
+func KycTaxIdInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The tax ID must be 8 digits.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "統一編號格式不符，需為 8 碼數字", Locale: uitext.ZhTW}
+}
+
+func KycTaxIdRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Enter the tax ID.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "請填寫統一編號", Locale: uitext.ZhTW}
+}
+
 func ListCategoryInvalid() uitext.Message {
 	return uitext.Message{Text: "類別不合法。", Locale: uitext.ZhTW}
 }
 
 func ListStateInvalid() uitext.Message {
 	return uitext.Message{Text: "狀態不合法。", Locale: uitext.ZhTW}
+}
+
+func MeasureActionUnavailable() uitext.Message {
+	return uitext.Message{Text: "這筆措施目前不能操作", Locale: uitext.ZhTW}
+}
+
+func MeasureBasisNeedsFinding() uitext.Message {
+	return uitext.Message{Text: "依據至少要有一筆認定", Locale: uitext.ZhTW}
+}
+
+func MeasureCategoryNotForContent() uitext.Message {
+	return uitext.Message{Text: "違規類別不適用這種內容", Locale: uitext.ZhTW}
+}
+
+func MeasureCitedFindingInvalid() uitext.Message {
+	return uitext.Message{Text: "引用的認定不存在、不屬於這個帳號或已撤銷", Locale: uitext.ZhTW}
+}
+
+type MeasureCitedFindingsCountArgs struct {
+	Max int
+}
+
+func MeasureCitedFindingsCount(a MeasureCitedFindingsCountArgs) uitext.Message {
+	return uitext.Message{Text: "一次最多引用 " + strconv.Itoa(a.Max) + " 筆既有的認定", Locale: uitext.ZhTW}
 }
 
 func MeasureContentMatchAutoStatement() uitext.Message {
@@ -361,8 +657,64 @@ func MeasureContentMatchConfirmStatement() uitext.Message {
 	return uitext.Message{Text: "經人工審核確認，此內容與先前遭下架的內容高度相似，已予以下架。如有異議可提出申覆。", Locale: uitext.ZhTW}
 }
 
+func MeasureEndsInPast() uitext.Message {
+	return uitext.Message{Text: "結束時間必須晚於現在", Locale: uitext.ZhTW}
+}
+
+func MeasureFindingAlreadyExists() uitext.Message {
+	return uitext.Message{Text: "此措施已有認定，重新確認時不可重複指定違規類別或嚴重度", Locale: uitext.ZhTW}
+}
+
 func MeasureFindingCategoryNotApplicable() uitext.Message {
 	return uitext.Message{Text: "這個認定類別不適用於所選內容。", Locale: uitext.ZhTW}
+}
+
+func MeasureFindingNoReviewBy() uitext.Message {
+	return uitext.Message{Text: "依據認定的措施沒有複審期限", Locale: uitext.ZhTW}
+}
+
+func MeasureIdentityNotMatched() uitext.Message {
+	return uitext.Message{Text: "這個帳號的身分和來源措施的身分快照沒有相同", Locale: uitext.ZhTW}
+}
+
+type MeasureInternalNoteTooLongArgs struct {
+	Max int
+}
+
+func MeasureInternalNoteTooLong(a MeasureInternalNoteTooLongArgs) uitext.Message {
+	return uitext.Message{Text: "內部註記不可超過 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
+func MeasureKindInvalid() uitext.Message {
+	return uitext.Message{Text: "措施種類不合法", Locale: uitext.ZhTW}
+}
+
+func MeasureLinkedAccountNotFound() uitext.Message {
+	return uitext.Message{Text: "找不到這筆措施的這個關聯帳號", Locale: uitext.ZhTW}
+}
+
+func MeasureLinkedTerminationExists() uitext.Message {
+	return uitext.Message{Text: "這個帳號已經有以這筆措施為來源的關聯終止", Locale: uitext.ZhTW}
+}
+
+func MeasureNoPendingAppeal() uitext.Message {
+	return uitext.Message{Text: "沒有待裁定的申覆", Locale: uitext.ZhTW}
+}
+
+func MeasureNoPendingRemediation() uitext.Message {
+	return uitext.Message{Text: "沒有可以裁定的解除請求", Locale: uitext.ZhTW}
+}
+
+func MeasureNoRevocableFinding() uitext.Message {
+	return uitext.Message{Text: "這個措施沒有可以撤銷的認定（只有依據認定、而且自己建立了尚未撤銷的認定的措施可以一併撤銷認定）", Locale: uitext.ZhTW}
+}
+
+func MeasureNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Action not found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這筆措施", Locale: uitext.ZhTW}
 }
 
 func MeasureRetryExhausted(l uitext.Locale) uitext.Message {
@@ -371,6 +723,46 @@ func MeasureRetryExhausted(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "This action just changed. Please try again.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "措施剛剛有變動，請重試。", Locale: uitext.ZhTW}
+}
+
+func MeasureReviewByRange() uitext.Message {
+	return uitext.Message{Text: "複審期限必須晚於現在、不超過 30 天", Locale: uitext.ZhTW}
+}
+
+func MeasureReviewItemClosed() uitext.Message {
+	return uitext.Message{Text: "這個待審項目已結案", Locale: uitext.ZhTW}
+}
+
+func MeasureReviewItemNotFound() uitext.Message {
+	return uitext.Message{Text: "找不到這筆待審項目", Locale: uitext.ZhTW}
+}
+
+func MeasureReviewRescheduleRiskOnly() uitext.Message {
+	return uitext.Message{Text: "只有生效中、依據風險類型的措施可以重排複審期限", Locale: uitext.ZhTW}
+}
+
+func MeasureRevokeFindingsAcceptOnly() uitext.Message {
+	return uitext.Message{Text: "只有接受申覆時可以一併撤銷認定", Locale: uitext.ZhTW}
+}
+
+func MeasureRevokeReasonInvalid() uitext.Message {
+	return uitext.Message{Text: "撤銷原因不合法；接受申覆請以裁定申覆撤銷", Locale: uitext.ZhTW}
+}
+
+func MeasureRiskGroundInvalid() uitext.Message {
+	return uitext.Message{Text: "風險類型不合法", Locale: uitext.ZhTW}
+}
+
+type MeasureRulingReasonLengthArgs struct {
+	Max int
+}
+
+func MeasureRulingReasonLength(a MeasureRulingReasonLengthArgs) uitext.Message {
+	return uitext.Message{Text: "裁定理由必須是 1 到 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
+func MeasureSeverityInvalid() uitext.Message {
+	return uitext.Message{Text: "嚴重度不合法", Locale: uitext.ZhTW}
 }
 
 func MeasureSourceAuthorityOrderDuplicate() uitext.Message {
@@ -395,6 +787,128 @@ func MeasureSourceCaseClosed() uitext.Message {
 
 func MeasureSourceCaseOtherStore() uitext.Message {
 	return uitext.Message{Text: "案件不是這家店的。", Locale: uitext.ZhTW}
+}
+
+func MeasureSourceMeasureNotFound() uitext.Message {
+	return uitext.Message{Text: "找不到來源措施", Locale: uitext.ZhTW}
+}
+
+func MeasureSourceMeasureNotImmediate() uitext.Message {
+	return uitext.Message{Text: "來源措施必須是立即生效的終止合作（預告終止與關聯帳號的終止不能當來源）", Locale: uitext.ZhTW}
+}
+
+func MeasureSourceMeasureRevoked() uitext.Message {
+	return uitext.Message{Text: "來源措施已撤銷", Locale: uitext.ZhTW}
+}
+
+func MeasureSourceMeasureSameAccount() uitext.Message {
+	return uitext.Message{Text: "來源措施必須在另一個帳號", Locale: uitext.ZhTW}
+}
+
+type MeasureSourceModerationReportsCountArgs struct {
+	Max int
+}
+
+func MeasureSourceModerationReportsCount(a MeasureSourceModerationReportsCountArgs) uitext.Message {
+	return uitext.Message{Text: "一個認定最多 " + strconv.Itoa(a.Max) + " 筆來源檢舉", Locale: uitext.ZhTW}
+}
+
+func MeasureSourceReportOtherStore() uitext.Message {
+	return uitext.Message{Text: "來源通報不是這個店家的", Locale: uitext.ZhTW}
+}
+
+type MeasureSourceReportsCountArgs struct {
+	Max int
+}
+
+func MeasureSourceReportsCount(a MeasureSourceReportsCountArgs) uitext.Message {
+	return uitext.Message{Text: "一個認定最多 " + strconv.Itoa(a.Max) + " 筆來源通報", Locale: uitext.ZhTW}
+}
+
+type MeasureStatementLengthArgs struct {
+	Max int
+}
+
+func MeasureStatementLength(a MeasureStatementLengthArgs) uitext.Message {
+	return uitext.Message{Text: "給賣家的理由必須是 1 到 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
+type MeasureStatementTooLongArgs struct {
+	Max int
+}
+
+func MeasureStatementTooLong(a MeasureStatementTooLongArgs) uitext.Message {
+	return uitext.Message{Text: "給賣家的理由不可超過 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
+type MeasureTakedownContentCountArgs struct {
+	Max int
+}
+
+func MeasureTakedownContentCount(a MeasureTakedownContentCountArgs) uitext.Message {
+	return uitext.Message{Text: "內容下架的對象必須是 1 到 " + strconv.Itoa(a.Max) + " 則內容", Locale: uitext.ZhTW}
+}
+
+func MeasureTakedownNoEnd() uitext.Message {
+	return uitext.Message{Text: "內容下架沒有結束時間", Locale: uitext.ZhTW}
+}
+
+func MeasureTakedownNoPrimaryFinding() uitext.Message {
+	return uitext.Message{Text: "來源內容下架措施沒有主要認定", Locale: uitext.ZhTW}
+}
+
+func MeasureTakedownNotActive() uitext.Message {
+	return uitext.Message{Text: "目標下架措施已非生效狀態", Locale: uitext.ZhTW}
+}
+
+type MeasureTerminationCitationTooNewArgs struct {
+	Days   int
+	Ground string
+}
+
+func MeasureTerminationCitationTooNew(a MeasureTerminationCitationTooNewArgs) uitext.Message {
+	return uitext.Message{Text: a.Ground + "引用的認定必須至少有一筆未撤銷、已存在 " + strconv.Itoa(a.Days) + " 日以上", Locale: uitext.ZhTW}
+}
+
+type MeasureTerminationContractOnlyArgs struct {
+	Ground string
+}
+
+func MeasureTerminationContractOnly(a MeasureTerminationContractOnlyArgs) uitext.Message {
+	return uitext.Message{Text: a.Ground + "只能依據契約條款，不可以帶認定", Locale: uitext.ZhTW}
+}
+
+func MeasureTerminationGroundInvalid() uitext.Message {
+	return uitext.Message{Text: "終止事由不合法", Locale: uitext.ZhTW}
+}
+
+type MeasureTerminationNeedsCitationArgs struct {
+	Days   int
+	Ground string
+}
+
+func MeasureTerminationNeedsCitation(a MeasureTerminationNeedsCitationArgs) uitext.Message {
+	return uitext.Message{Text: a.Ground + "必須引用至少一筆已存在 " + strconv.Itoa(a.Days) + " 日以上的認定", Locale: uitext.ZhTW}
+}
+
+func MeasureTerminationNoEnd() uitext.Message {
+	return uitext.Message{Text: "終止合作沒有結束時間", Locale: uitext.ZhTW}
+}
+
+func MeasureTerminationNoReview() uitext.Message {
+	return uitext.Message{Text: "終止合作沒有複審期限", Locale: uitext.ZhTW}
+}
+
+func MeasureViolationCategoryInvalid() uitext.Message {
+	return uitext.Message{Text: "違規類別不合法", Locale: uitext.ZhTW}
+}
+
+func MeasureViolationNotFound() uitext.Message {
+	return uitext.Message{Text: "找不到這筆認定", Locale: uitext.ZhTW}
+}
+
+func MeasureViolationSuspensionNeedsEnd() uitext.Message {
+	return uitext.Message{Text: "依據認定的停權必須有結束時間", Locale: uitext.ZhTW}
 }
 
 func MoveSameCategory() uitext.Message {
@@ -657,6 +1171,251 @@ func OpeningUnavailableTerminated(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "此帳號因終止合作不能重新開店。如有異議，可對該終止提出申覆。", Locale: uitext.ZhTW}
 }
 
+func ProfileAddressLocked(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The store address cannot be removed while an application is under review or approved.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "申請審核中或已核准時，店家地址不能清除", Locale: uitext.ZhTW}
+}
+
+func ProfileContactMobileInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The contact mobile number must be 10 digits starting with 09.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "聯絡人手機必須是 09 開頭的 10 碼手機", Locale: uitext.ZhTW}
+}
+
+type ProfileContactNameLengthArgs struct {
+	Max int
+}
+
+func ProfileContactNameLength(l uitext.Locale, a ProfileContactNameLengthArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The contact name must be 1 to " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "聯絡人姓名必須是 1 到 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
+func ProfileContactPhoneInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Enter a valid contact phone number.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "聯絡電話不合法", Locale: uitext.ZhTW}
+}
+
+type ProfileDescriptionTooLongArgs struct {
+	Max int
+}
+
+func ProfileDescriptionTooLong(l uitext.Locale, a ProfileDescriptionTooLongArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The store description can have at most " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "店家介紹不可超過 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
+type ProfilePrizeTooLongArgs struct {
+	Max int
+}
+
+func ProfilePrizeTooLong(l uitext.Locale, a ProfilePrizeTooLongArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The awards field can have at most " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "得獎紀錄不可超過 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
+type ProfileStoreNameLengthArgs struct {
+	Max int
+}
+
+func ProfileStoreNameLength(l uitext.Locale, a ProfileStoreNameLengthArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The store name must be 1 to " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "店名必須是 1 到 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
+type ProfileSupportEmailInvalidArgs struct {
+	Max int
+}
+
+func ProfileSupportEmailInvalid(l uitext.Locale, a ProfileSupportEmailInvalidArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Enter a valid support email of up to " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "客服電子信箱格式不正確，至多 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
+func ProfileSupportEmailLocked(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The support email cannot be removed while an application is under review or approved.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "申請審核中或已核准時，客服電子信箱不能清除", Locale: uitext.ZhTW}
+}
+
+func ProfileWebsiteInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Enter a valid website address.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "網站網址格式不正確", Locale: uitext.ZhTW}
+}
+
+func ProspectAlreadyConverted() uitext.Message {
+	return uitext.Message{Text: "業者已經轉成店家", Locale: uitext.ZhTW}
+}
+
+type ProspectCategoriesTooManyArgs struct {
+	Max int
+}
+
+func ProspectCategoriesTooMany(a ProspectCategoriesTooManyArgs) uitext.Message {
+	return uitext.Message{Text: "分類最多 " + strconv.Itoa(a.Max) + " 個", Locale: uitext.ZhTW}
+}
+
+type ProspectContactValueLengthArgs struct {
+	Max int
+}
+
+func ProspectContactValueLength(a ProspectContactValueLengthArgs) uitext.Message {
+	return uitext.Message{Text: "聯絡方式的值必須是 1 到 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
+type ProspectContactsTooManyArgs struct {
+	Max int
+}
+
+func ProspectContactsTooMany(a ProspectContactsTooManyArgs) uitext.Message {
+	return uitext.Message{Text: "聯絡方式最多 " + strconv.Itoa(a.Max) + " 個", Locale: uitext.ZhTW}
+}
+
+func ProspectConvertInactive() uitext.Message {
+	return uitext.Message{Text: "已封存或被合併的業者不能轉成店家", Locale: uitext.ZhTW}
+}
+
+func ProspectConvertedNoArchive() uitext.Message {
+	return uitext.Message{Text: "已轉成店家的業者不能封存", Locale: uitext.ZhTW}
+}
+
+func ProspectConvertedNoRestore() uitext.Message {
+	return uitext.Message{Text: "已轉成店家的業者不需要還原", Locale: uitext.ZhTW}
+}
+
+func ProspectConvertedStatusManual() uitext.Message {
+	return uitext.Message{Text: "招商狀態不可手動設為已入駐，只能由轉成店家寫入", Locale: uitext.ZhTW}
+}
+
+type ProspectDistinctActiveOnlyArgs struct {
+	Id int
+}
+
+func ProspectDistinctActiveOnly(a ProspectDistinctActiveOnlyArgs) uitext.Message {
+	return uitext.Message{Text: "只有進行中的業者可以標記，業者 " + strconv.Itoa(a.Id) + " 不是進行中", Locale: uitext.ZhTW}
+}
+
+func ProspectDistinctSelf() uitext.Message {
+	return uitext.Message{Text: "不能把業者標記成與自己不是同一家", Locale: uitext.ZhTW}
+}
+
+type ProspectFieldTooLongArgs struct {
+	Field string
+	Max   int
+}
+
+func ProspectFieldTooLong(a ProspectFieldTooLongArgs) uitext.Message {
+	return uitext.Message{Text: a.Field + " 不可超過 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
+func ProspectImageRequired() uitext.Message {
+	return uitext.Message{Text: "必須提供圖片", Locale: uitext.ZhTW}
+}
+
+type ProspectMergeActiveOnlyArgs struct {
+	Id int
+}
+
+func ProspectMergeActiveOnly(a ProspectMergeActiveOnlyArgs) uitext.Message {
+	return uitext.Message{Text: "業者 " + strconv.Itoa(a.Id) + " 不是進行中，只有進行中的業者可以合併", Locale: uitext.ZhTW}
+}
+
+func ProspectMergeSelf() uitext.Message {
+	return uitext.Message{Text: "不能把業者合併進自己", Locale: uitext.ZhTW}
+}
+
+func ProspectMergedNoRestore() uitext.Message {
+	return uitext.Message{Text: "已被合併的業者不可還原", Locale: uitext.ZhTW}
+}
+
+type ProspectNameLengthArgs struct {
+	Max int
+}
+
+func ProspectNameLength(a ProspectNameLengthArgs) uitext.Message {
+	return uitext.Message{Text: "業者名稱必須是 1 到 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
+func ProspectNoLongerActive() uitext.Message {
+	return uitext.Message{Text: "業者已經不是進行中", Locale: uitext.ZhTW}
+}
+
+func ProspectNotFound() uitext.Message {
+	return uitext.Message{Text: "找不到業者", Locale: uitext.ZhTW}
+}
+
+type ProspectPrimaryContactRequiredArgs struct {
+	Kind string
+}
+
+func ProspectPrimaryContactRequired(a ProspectPrimaryContactRequiredArgs) uitext.Message {
+	return uitext.Message{Text: a.Kind + " 有多個聯絡方式時必須恰好一個是主要的", Locale: uitext.ZhTW}
+}
+
+func ProspectSourceUrlInvalid() uitext.Message {
+	return uitext.Message{Text: "素材來源網址必須是 https 網址", Locale: uitext.ZhTW}
+}
+
+func ProspectStarsNegative() uitext.Message {
+	return uitext.Message{Text: "星等不可為負數", Locale: uitext.ZhTW}
+}
+
+func ProspectStoreClaimed() uitext.Message {
+	return uitext.Message{Text: "此店家已被其他業者認領", Locale: uitext.ZhTW}
+}
+
+func ProspectStoreNotFound() uitext.Message {
+	return uitext.Message{Text: "店家不存在或已關閉", Locale: uitext.ZhTW}
+}
+
+func ProspectTaxIdInvalid() uitext.Message {
+	return uitext.Message{Text: "統一編號必須是 8 位數字", Locale: uitext.ZhTW}
+}
+
+func ProspectUpdateActiveOnly() uitext.Message {
+	return uitext.Message{Text: "只有進行中的業者可以修改", Locale: uitext.ZhTW}
+}
+
+type RemediationNoteLengthArgs struct {
+	Max int
+}
+
+func RemediationNoteLength(l uitext.Locale, a RemediationNoteLengthArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The remediation note must be 1 to " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "改善說明必須是 1 到 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
 func RemediationUnavailableAppealPending(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -709,6 +1468,26 @@ func RemediationUnavailableRemediationPending(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "這筆措施的解除請求審核中，審核完成前不能再提出", Locale: uitext.ZhTW}
 }
 
+func ReportCategoryInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "That report category is not valid.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "通報類別不合法", Locale: uitext.ZhTW}
+}
+
+type ReportDescriptionLengthArgs struct {
+	Max int
+}
+
+func ReportDescriptionLength(l uitext.Locale, a ReportDescriptionLengthArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The report details must be 1 to " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "通報內容必須是 1 到 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
 func ReportDuplicateSupplemented(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -729,12 +1508,36 @@ func ReportNotFound() uitext.Message {
 	return uitext.Message{Text: "找不到這筆通報。", Locale: uitext.ZhTW}
 }
 
+type ReportOrderNoTooLongArgs struct {
+	Max int
+}
+
+func ReportOrderNoTooLong(l uitext.Locale, a ReportOrderNoTooLongArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The order number can have at most " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單編號不可超過 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+}
+
 func ReportOwnStore(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "You cannot report your own store.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "不能檢舉自己的店。", Locale: uitext.ZhTW}
+}
+
+type ReportProductIdTooLongArgs struct {
+	Max int
+}
+
+func ReportProductIdTooLong(l uitext.Locale, a ReportProductIdTooLongArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The product ID can have at most " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "商品編號不可超過 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
 }
 
 func ReportSubmitConflict(l uitext.Locale) uitext.Message {
@@ -751,6 +1554,18 @@ func ReportSupplementClosed(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "This report already has an outcome and cannot be supplemented.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "這筆檢舉已經有處理結果，不能再補充。", Locale: uitext.ZhTW}
+}
+
+type ReportSupplementLengthArgs struct {
+	Max int
+}
+
+func ReportSupplementLength(l uitext.Locale, a ReportSupplementLengthArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The additional details must be 1 to " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "補充內容必須是 1 到 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
 }
 
 type ReportSupplementLimitArgs struct {
@@ -924,6 +1739,14 @@ func ShippingFeeOptionNameTaken(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "已經有同名的寄送選項。", Locale: uitext.ZhTW}
 }
 
+func ShippingFeeOptionNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Shipping option not found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到寄送選項。", Locale: uitext.ZhTW}
+}
+
 func ShippingFeeOptionUnknown(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -962,6 +1785,14 @@ func ShippingFeeProfileNameTaken(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "A shipping profile with this name already exists.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "已經有同名的運送設定檔。", Locale: uitext.ZhTW}
+}
+
+func ShippingFeeProfileNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Shipping profile not found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到運送設定檔。", Locale: uitext.ZhTW}
 }
 
 func ShippingFeeQuantityInvalid(l uitext.Locale) uitext.Message {
@@ -1064,6 +1895,46 @@ func SourceReportNegated() uitext.Message {
 	return uitext.Message{Text: "結果是未違規、內容不足或濫報的通報，不能當認定的來源。", Locale: uitext.ZhTW}
 }
 
+func StintStoreClosed(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This store is closed.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "店家已關閉", Locale: uitext.ZhTW}
+}
+
+func StintStoreMissing(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This store does not exist.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "店家不存在", Locale: uitext.ZhTW}
+}
+
+func StintStoreRetired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This store has been retired.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "店家已退場", Locale: uitext.ZhTW}
+}
+
+func StoreNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Store not found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到店家", Locale: uitext.ZhTW}
+}
+
+func StoreNotOpen(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This store is not open at the moment.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "店家目前沒有營業", Locale: uitext.ZhTW}
+}
+
 func StoreActionUnavailableAccountSuspendedApproveKyc() uitext.Message {
 	return uitext.Message{Text: "帳號停權中，停權解除之後才能核准商家認證。", Locale: uitext.ZhTW}
 }
@@ -1151,4 +2022,12 @@ func TriageSeverityRequired() uitext.Message {
 
 func TriageTargetRequired() uitext.Message {
 	return uitext.Message{Text: "請選擇加入的案件，或開新案件。", Locale: uitext.ZhTW}
+}
+
+func ViewsPeriodStartNotBeforeEnd(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The start of the period must be before its end.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "期間的起點必須早於終點", Locale: uitext.ZhTW}
 }

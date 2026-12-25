@@ -220,8 +220,8 @@
       "id": "authorize-ignored",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
-      "old": "return seller.Authorize(st, RequiredCapability)",
-      "new": "_ = seller.Authorize(st, RequiredCapability)\n\treturn nil",
+      "old": "return seller.Authorize(uitext.LocaleFrom(ctx), st, RequiredCapability)",
+      "new": "_ = seller.Authorize(uitext.LocaleFrom(ctx), st, RequiredCapability)\n\treturn nil",
       "test": "internal/modules/procurement/internal/sellerside ^TestSuspendedAndRetiredStoresAreRefused$",
       "why": "A suspended store can read and write."
     },

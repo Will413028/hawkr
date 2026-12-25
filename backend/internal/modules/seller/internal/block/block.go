@@ -6,11 +6,13 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Deps struct {
@@ -43,7 +45,7 @@ func (s *Service) Add(ctx context.Context, storeID, buyerID int64) (bool, error)
 			return err
 		}
 		if !exists {
-			return apperr.NotFound("找不到店家")
+			return apperr.ForUser(apperr.KindNotFound, text.StoreNotFound(uitext.LocaleFrom(ctx)))
 		}
 		count, err := queries.AddStoreBlock(ctx, store.AddStoreBlockParams{StoreID: storeID, BuyerID: buyerID, CreatedAt: s.d.Now().UTC()})
 		changed = count > 0
@@ -65,7 +67,7 @@ func (s *Service) List(ctx context.Context, input model.BlockedBuyerListInput) (
 		return model.BlockedBuyerPage{}, err
 	}
 	if input.After != nil && !input.After.Valid() {
-		return model.BlockedBuyerPage{}, apperr.InvalidInput("分頁位置不合法")
+		return model.BlockedBuyerPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "page cursor is invalid")
 	}
 	size, err := pagination.PageSize(input.PageSize, 20, 100)
 	if err != nil {

@@ -30,7 +30,7 @@ const (
 const CombinedOptionHandle = "combined"
 
 func DefaultShippingOptionName(locale uitext.Locale) string {
-	return sellertext.ShippingFeeDefaultOptionName(locale).Text
+	return sellertext.ShippingFeeDefaultOptionName(locale).String()
 }
 
 type ShippingProfile struct {
@@ -118,10 +118,10 @@ type RateQuote struct {
 
 func QuoteRate(locale uitext.Locale, rate shipzone.Rate, quantity int32, subtotal int64) (RateQuote, error) {
 	if subtotal < 0 {
-		return RateQuote{}, apperr.InvalidInputOn([]string{"subtotal"}, "%s", sellertext.ShippingFeeSubtotalNegative(locale))
+		return RateQuote{}, apperr.ForUser(apperr.KindInvalidInput, sellertext.ShippingFeeSubtotalNegative(locale)).On("subtotal")
 	}
 	if quantity < 1 {
-		return RateQuote{}, apperr.InvalidInputOn([]string{"quantity"}, "%s", sellertext.ShippingFeeQuantityInvalid(locale))
+		return RateQuote{}, apperr.ForUser(apperr.KindInvalidInput, sellertext.ShippingFeeQuantityInvalid(locale)).On("quantity")
 	}
 	fee := rate.Amount
 	if rate.Kind == shipzone.RatePerItem {

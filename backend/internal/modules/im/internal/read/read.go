@@ -44,7 +44,7 @@ func pageSize(size int32) int32 {
 }
 
 func (s *Service) authorized(ctx context.Context, id uuid.UUID, p model.Party) (store.ImConversation, error) {
-	if err := p.Authorize(); err != nil {
+	if err := p.Authorize(uitext.LocaleFrom(ctx)); err != nil {
 		return store.ImConversation{}, err
 	}
 	c, err := s.q(ctx).GetConversation(ctx, id)
@@ -61,7 +61,7 @@ func (s *Service) authorized(ctx context.Context, id uuid.UUID, p model.Party) (
 }
 
 func (s *Service) ListConversations(ctx context.Context, p model.Party, after *model.Cursor, size int32) (model.ConversationPage, error) {
-	if err := p.Authorize(); err != nil {
+	if err := p.Authorize(uitext.LocaleFrom(ctx)); err != nil {
 		return model.ConversationPage{}, err
 	}
 	n := pageSize(size)
@@ -99,7 +99,7 @@ func (s *Service) ListConversations(ctx context.Context, p model.Party, after *m
 }
 
 func (s *Service) StoreConversationByBuyer(ctx context.Context, p model.Party, buyerID int64) (model.Conversation, error) {
-	if err := p.Authorize(); err != nil {
+	if err := p.Authorize(uitext.LocaleFrom(ctx)); err != nil {
 		return model.Conversation{}, err
 	}
 	if p.Kind != model.PartyStore {
@@ -164,7 +164,7 @@ func page(items []model.Message, n int32) model.MessagePage {
 }
 
 func (s *Service) UnreadTotal(ctx context.Context, p model.Party) (int64, error) {
-	if err := p.Authorize(); err != nil {
+	if err := p.Authorize(uitext.LocaleFrom(ctx)); err != nil {
 		return 0, err
 	}
 	if p.Kind == model.PartyBuyer {
@@ -192,7 +192,7 @@ func (s *Service) MessageForRelay(ctx context.Context, id uuid.UUID) (model.Rela
 }
 
 func (s *Service) ActiveSince(ctx context.Context, p model.Party, since time.Time, limit int) ([]uuid.UUID, error) {
-	if err := p.Authorize(); err != nil {
+	if err := p.Authorize(uitext.LocaleFrom(ctx)); err != nil {
 		return nil, err
 	}
 	if p.Kind == model.PartyBuyer {
@@ -202,7 +202,7 @@ func (s *Service) ActiveSince(ctx context.Context, p model.Party, since time.Tim
 }
 
 func (s *Service) Presence(ctx context.Context, p model.Party, conversationIDs []uuid.UUID) ([]model.PresenceState, error) {
-	if err := p.Authorize(); err != nil {
+	if err := p.Authorize(uitext.LocaleFrom(ctx)); err != nil {
 		return nil, err
 	}
 	if len(conversationIDs) > model.MaxPresenceConversations {
@@ -262,7 +262,7 @@ func distinct(rs []store.PresenceForPartyRow, id func(store.PresenceForPartyRow)
 }
 
 func (s *Service) MessageForReport(ctx context.Context, messageID uuid.UUID, reporter model.Party, window int) (model.ReportedMessage, error) {
-	if err := reporter.Authorize(); err != nil {
+	if err := reporter.Authorize(uitext.LocaleFrom(ctx)); err != nil {
 		return model.ReportedMessage{}, err
 	}
 	if window < 0 {

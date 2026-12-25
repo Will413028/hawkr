@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func usd(minor int64) *moneypb.Money {
@@ -681,7 +682,7 @@ func TestReplyReviewIsCheckedAgainstTheModulesMarketingCapability(t *testing.T) 
 	suspended.Status = seller.Active
 	suspended.Sanctions = seller.SanctionedBy(seller.EffectiveMeasure{MeasureID: uuid.NewV7()})
 	suspended.Conditions = seller.Conditions{Derived: true, Active: true, NotClosing: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, Address: true}
-	wantBlocked := seller.Authorize(*suspended, declared.capability) != nil
+	wantBlocked := seller.Authorize(uitext.ZhTW, *suspended, declared.capability) != nil
 	h, err := NewApp(&fakeReads{one: sampleReview(1)}, moduleWrites{&review.Module{}}, &fakeBuyers{}, fakeStores{own: suspended}, &fakeProducts{}, images(t), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)

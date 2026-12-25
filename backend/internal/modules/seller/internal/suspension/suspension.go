@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Deps struct {
@@ -39,13 +40,13 @@ func (s *Service) ActingStore(ctx context.Context, accountID int64, c model.Capa
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.CurrentStore(ctx, accountID)
 	if err != nil {
-		return model.Store{}, model.Error(err)
+		return model.Store{}, model.Error(ctx, err)
 	}
 	current, err := stint.Load(ctx, q, row, s.d.Now().UTC())
 	if err != nil {
 		return model.Store{}, err
 	}
-	if err := model.Authorize(current, c); err != nil {
+	if err := model.Authorize(uitext.LocaleFrom(ctx), current, c); err != nil {
 		return model.Store{}, err
 	}
 	return current, nil

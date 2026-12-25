@@ -87,7 +87,7 @@ func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.D
 
 func (s *Service) MarkRead(ctx context.Context, conversationID uuid.UUID, p model.Party, uptoSeq int64) error {
 	l := uitext.LocaleFrom(ctx)
-	if err := p.Authorize(); err != nil {
+	if err := p.Authorize(uitext.LocaleFrom(ctx)); err != nil {
 		return err
 	}
 	return s.inTx(ctx, func(ctx context.Context) error {
@@ -119,7 +119,7 @@ func (s *Service) MarkRead(ctx context.Context, conversationID uuid.UUID, p mode
 }
 
 func (s *Service) MarkAllRead(ctx context.Context, p model.Party) error {
-	if err := p.Authorize(); err != nil {
+	if err := p.Authorize(uitext.LocaleFrom(ctx)); err != nil {
 		return err
 	}
 	return s.inTx(ctx, func(ctx context.Context) error {

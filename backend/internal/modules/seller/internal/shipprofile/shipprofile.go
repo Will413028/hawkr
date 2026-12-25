@@ -64,7 +64,7 @@ func (s *Service) Get(ctx context.Context, storeID, profileID int64) (model.Ship
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.ShippingProfile(ctx, store.ShippingProfileParams{StoreID: storeID, ProfileID: profileID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.ShippingProfile{}, errNotFound()
+		return model.ShippingProfile{}, errNotFound(ctx)
 	}
 	if err != nil {
 		return model.ShippingProfile{}, err
@@ -154,7 +154,7 @@ func (s *Service) Quote(ctx context.Context, storeID int64, lines []model.QuoteL
 	}
 	l := uitext.LocaleFrom(ctx)
 	if len(lines) == 0 {
-		return model.ShippingQuote{}, apperr.InvalidInputOn([]string{"lines"}, "%s", sellertext.ShippingFeeQuantityInvalid(l))
+		return model.ShippingQuote{}, apperr.ForUser(apperr.KindInvalidInput, sellertext.ShippingFeeQuantityInvalid(l)).On("lines")
 	}
 	var out model.ShippingQuote
 	read := func(ctx context.Context) error {
@@ -178,7 +178,7 @@ func (s *Service) quote(ctx context.Context, l uitext.Locale, storeID int64, lin
 	q := store.New(s.d.DB.Conn(ctx))
 	defaultID, err := q.DefaultShippingProfileID(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.ShippingQuote{}, apperr.FailedPrecondition("the store has no default shipping profile").WithReason(apperr.ReasonShippingFeeNotConfigured)
+		return model.ShippingQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the store has no default shipping profile").WithReason(apperr.ReasonShippingFeeNotConfigured)
 	}
 	if err != nil {
 		return model.ShippingQuote{}, err
@@ -203,7 +203,7 @@ func (s *Service) quote(ctx context.Context, l uitext.Locale, storeID int64, lin
 		}
 	}
 	if len(wanted) != len(ids) {
-		return model.ShippingQuote{}, errNotFound()
+		return model.ShippingQuote{}, errNotFound(ctx)
 	}
 	profiles, err := assemble(ctx, q, wanted)
 	if err != nil {
@@ -229,10 +229,10 @@ func groupLines(l uitext.Locale, defaultID int64, lines []model.QuoteLine) (map[
 			id = *line.ShippingProfileID
 		}
 		if line.Quantity < 1 {
-			return nil, apperr.InvalidInputOn([]string{"quantity"}, "%s", sellertext.ShippingFeeQuantityInvalid(l))
+			return nil, apperr.ForUser(apperr.KindInvalidInput, sellertext.ShippingFeeQuantityInvalid(l)).On("quantity")
 		}
 		if line.Subtotal < 0 {
-			return nil, apperr.InvalidInputOn([]string{"subtotal"}, "%s", sellertext.ShippingFeeSubtotalNegative(l))
+			return nil, apperr.ForUser(apperr.KindInvalidInput, sellertext.ShippingFeeSubtotalNegative(l)).On("subtotal")
 		}
 		g := groups[id]
 		if g == nil {
@@ -259,7 +259,7 @@ func priceProfiles(l uitext.Locale, profiles []model.ShippingProfile, groups map
 			return model.ShippingQuote{}, err
 		}
 		if len(zone.Rates) == 0 {
-			return model.ShippingQuote{}, apperr.FailedPrecondition("destination is not served by the shipping profile").WithReason(apperr.ReasonDestinationNotServed)
+			return model.ShippingQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "destination is not served by the shipping profile").WithReason(apperr.ReasonDestinationNotServed)
 		}
 		g := groups[p.ID]
 		offers[i] = make(map[int64]model.ProfileQuote, len(zone.Rates))
@@ -302,7 +302,7 @@ func priceProfiles(l uitext.Locale, profiles []model.ShippingProfile, groups map
 	if len(out.Options) > 0 {
 		return out, nil
 	}
-	combined := model.OptionQuote{Handle: model.CombinedOptionHandle, Combined: true, Name: sellertext.ShippingFeeCombinedOptionName(l).Text}
+	combined := model.OptionQuote{Handle: model.CombinedOptionHandle, Combined: true, Name: sellertext.ShippingFeeCombinedOptionName(l).String()}
 	for _, offer := range offers {
 		var cheapest *model.ProfileQuote
 		for _, o := range options {
@@ -338,10 +338,10 @@ func (s *Service) Create(ctx context.Context, in model.ShippingProfileInput) (mo
 			return err
 		}
 		if count >= model.MaxProfilesPerStore {
-			return apperr.FailedPrecondition("%s", sellertext.ShippingFeeProfileLimit(l))
+			return apperr.ForUser(apperr.KindFailedPrecondition, sellertext.ShippingFeeProfileLimit(l))
 		}
 		if count == 0 && !in.IsDefault {
-			return apperr.InvalidInputOn([]string{"IsDefault"}, "%s", sellertext.ShippingFeeDefaultRequired(l))
+			return apperr.ForUser(apperr.KindInvalidInput, sellertext.ShippingFeeDefaultRequired(l)).On("IsDefault")
 		}
 		if in.IsDefault {
 			if _, err := q.DemoteDefaultShippingProfile(ctx, store.DemoteDefaultShippingProfileParams{StoreID: in.StoreID, ProfileID: 0, Now: now}); err != nil {
@@ -366,7 +366,7 @@ func (s *Service) Update(ctx context.Context, in model.ShippingProfileInput) (mo
 		return model.ShippingProfile{}, err
 	}
 	if in.ExpectedVersion <= 0 {
-		return model.ShippingProfile{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "%s", sellertext.ShippingFeeVersionInvalid(uitext.LocaleFrom(ctx)))
+		return model.ShippingProfile{}, apperr.ForUser(apperr.KindInvalidInput, sellertext.ShippingFeeVersionInvalid(uitext.LocaleFrom(ctx))).On("ExpectedVersion")
 	}
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -376,7 +376,7 @@ func (s *Service) Update(ctx context.Context, in model.ShippingProfileInput) (mo
 		}
 		existing, err := q.ShippingProfile(ctx, store.ShippingProfileParams{StoreID: in.StoreID, ProfileID: in.ProfileID})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return errNotFound()
+			return errNotFound(ctx)
 		}
 		if err != nil {
 			return err
@@ -385,7 +385,7 @@ func (s *Service) Update(ctx context.Context, in model.ShippingProfileInput) (mo
 			return errVersionConflict()
 		}
 		if existing.IsDefault && !in.IsDefault {
-			return apperr.InvalidInputOn([]string{"IsDefault"}, "%s", sellertext.ShippingFeeDefaultRequired(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindInvalidInput, sellertext.ShippingFeeDefaultRequired(uitext.LocaleFrom(ctx))).On("IsDefault")
 		}
 		loaded, err := assemble(ctx, q, []store.SellerShippingProfile{existing})
 		if err != nil {
@@ -428,7 +428,7 @@ func (s *Service) beginWrite(ctx context.Context, q *store.Queries, in model.Shi
 	if err != nil {
 		return time.Time{}, err
 	}
-	if err := model.Authorize(current, model.CapStorefrontWrite); err != nil {
+	if err := model.Authorize(uitext.LocaleFrom(ctx), current, model.CapStorefrontWrite); err != nil {
 		return time.Time{}, err
 	}
 	if err := Validate(ctx, locked.Currency, in); err != nil {
@@ -454,12 +454,12 @@ func (s *Service) Delete(ctx context.Context, storeID, profileID, expectedVersio
 		if err != nil {
 			return err
 		}
-		if err := model.Authorize(current, model.CapStorefrontWrite); err != nil {
+		if err := model.Authorize(uitext.LocaleFrom(ctx), current, model.CapStorefrontWrite); err != nil {
 			return err
 		}
 		existing, err := q.ShippingProfileForUpdate(ctx, store.ShippingProfileForUpdateParams{StoreID: storeID, ProfileID: profileID})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return errNotFound()
+			return errNotFound(ctx)
 		}
 		if err != nil {
 			return err
@@ -468,7 +468,7 @@ func (s *Service) Delete(ctx context.Context, storeID, profileID, expectedVersio
 			return errVersionConflict()
 		}
 		if existing.IsDefault {
-			return apperr.FailedPrecondition("%s", sellertext.ShippingFeeDefaultRequired(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindFailedPrecondition, sellertext.ShippingFeeDefaultRequired(uitext.LocaleFrom(ctx)))
 		}
 		if err := q.DeleteShippingZones(ctx, profileID); err != nil {
 			return err
@@ -549,16 +549,18 @@ func compareStr(a, b string) int {
 	return 0
 }
 
-func errNotFound() error { return apperr.NotFound("shipping profile not found") }
+func errNotFound(ctx context.Context) error {
+	return apperr.ForUser(apperr.KindNotFound, sellertext.ShippingFeeProfileNotFound(uitext.LocaleFrom(ctx)))
+}
 
 func errVersionConflict() error {
-	return apperr.VersionConflict("shipping profile was changed")
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, "shipping profile was changed")
 }
 
 func mapWriteError(ctx context.Context, err error) error {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.ConstraintName == nameKey {
-		return apperr.AlreadyExists("%s", sellertext.ShippingFeeProfileNameTaken(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindAlreadyExists, sellertext.ShippingFeeProfileNameTaken(uitext.LocaleFrom(ctx)))
 	}
 	return err
 }

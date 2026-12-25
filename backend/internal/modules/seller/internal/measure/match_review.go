@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func (s *Service) AssessRepostInTx(ctx context.Context, in model.AssessRepostInput) (model.AssessRepostResult, error) {
@@ -37,12 +38,12 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in model.AssessRepostInp
 		return model.AssessRepostResult{}, err
 	}
 	if contentmatch.Classify(in.PDQDistance, in.TitleJaccard) == contentmatch.MatchConfidenceNone {
-		return model.AssessRepostResult{}, apperr.InvalidInput("比對信心不符合待審條件")
+		return model.AssessRepostResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "match confidence does not qualify for review")
 	}
 	q := store.New(s.d.DB.Conn(ctx))
 	owner, err := q.StoreByID(ctx, in.StoreID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.AssessRepostResult{}, model.Error(err)
+		return model.AssessRepostResult{}, model.Error(ctx, err)
 	}
 	if err != nil {
 		return model.AssessRepostResult{}, err
@@ -135,7 +136,7 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in model.AssessRepostInp
 	evidenceRef := in.EvidenceRef
 	if confidence == contentmatch.MatchConfidenceHigh {
 		created, err := s.createContentMatchInTx(ctx, model.CreateContentMatchMeasureInput{
-			MatchEventID: event.ID, StoreID: owner.StoreID, StatementToSeller: text.MeasureContentMatchAutoStatement().Text,
+			MatchEventID: event.ID, StoreID: owner.StoreID, StatementToSeller: text.MeasureContentMatchAutoStatement().String(),
 			DerivedFromMeasureID: root.ID, Takedown: model.ContentTakedown{Contents: []model.TakedownContent{{ContentRef: in.Content, EvidenceRef: in.EvidenceRef}}},
 		}, true)
 		if err != nil {
@@ -216,17 +217,17 @@ func validateAssessRepost(in model.AssessRepostInput) error {
 		return err
 	}
 	if (in.Content.Kind != contentkind.Product && in.Content.Kind != contentkind.Post) || in.Content.ID == uuid.Nil() {
-		return apperr.InvalidInputOn([]string{"Content"}, "內容種類或 ID 不合法")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "content kind or id is invalid").On("Content")
 	}
 	if in.Candidate.ID == uuid.Nil() || in.Candidate.MeasureID == uuid.Nil() || in.Candidate.RootMeasureID == uuid.Nil() || in.Candidate.ContentID == uuid.Nil() || in.Candidate.OwnerAccountID <= 0 || !in.Candidate.ContentKind.Valid() || in.Candidate.Quality < 50 || in.Candidate.Quality > 100 {
-		return apperr.InvalidInputOn([]string{"Candidate"}, "比對候選資料不合法")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "match candidate is invalid").On("Candidate")
 	}
 	return model.ValidateContentTargets("Content", []model.TakedownContent{{ContentRef: in.Content, EvidenceRef: in.EvidenceRef}})
 }
 
 func (s *Service) HasOpenMatchReview(ctx context.Context, ref model.ContentRef) (bool, error) {
 	if ref.ID == uuid.Nil() || !ref.Kind.Valid() {
-		return false, apperr.InvalidInputOn([]string{"Content"}, "內容種類或 ID 不合法")
+		return false, apperr.DeveloperOnly(apperr.KindInvalidInput, "content kind or id is invalid").On("Content")
 	}
 	return store.New(s.d.DB.Conn(ctx)).HasOpenMatchReview(ctx, store.HasOpenMatchReviewParams{ContentKind: string(ref.Kind), ContentID: ref.ID})
 }
@@ -255,7 +256,7 @@ func (s *Service) GetMatchReview(ctx context.Context, reviewID uuid.UUID) (model
 func (s *Service) getMatchReview(ctx context.Context, q *store.Queries, reviewID uuid.UUID) (model.MatchReview, error) {
 	row, err := q.MatchReviewByID(ctx, reviewID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.MatchReview{}, apperr.NotFound("找不到這筆待審項目")
+		return model.MatchReview{}, apperr.ForUser(apperr.KindNotFound, text.MeasureReviewItemNotFound())
 	}
 	if err != nil {
 		return model.MatchReview{}, err
@@ -319,25 +320,29 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 		return model.ResolveMatchReviewResult{}, errors.New("seller: ResolveMatchReview requires ContentMatch")
 	}
 	if in.Actor.AdminID <= 0 || in.Actor.Action == "" {
-		return model.ResolveMatchReviewResult{}, apperr.InvalidInputOn([]string{"Actor"}, "管理員與動作必填")
+		return model.ResolveMatchReviewResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "admin and action are required").On("Actor")
 	}
 	if in.ExpectedVersion <= 0 {
-		return model.ResolveMatchReviewResult{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "待審版本必須為正數")
+		return model.ResolveMatchReviewResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected version must be positive").On("ExpectedVersion")
 	}
-	if err := model.OneOf(in.Decision, model.MatchReviewDecisionValues(), "Decision", "待審判定不合法"); err != nil {
+	if err := model.OneOf(in.Decision, model.MatchReviewDecisionValues(), "Decision", apperr.DeveloperOnly(apperr.KindInvalidInput, "match review decision is invalid")); err != nil {
 		return model.ResolveMatchReviewResult{}, err
 	}
-	statement, err := model.Optional(in.Statement, 2000, "Statement", "給賣家的理由")
+	statement, err := model.Optional(in.Statement, 2000, "Statement", func(n int) uitext.Message {
+		return text.MeasureStatementTooLong(text.MeasureStatementTooLongArgs{Max: n})
+	})
 	if err != nil {
 		return model.ResolveMatchReviewResult{}, err
 	}
-	note, err := model.Optional(in.Note, 2000, "Note", "內部註記")
+	note, err := model.Optional(in.Note, 2000, "Note", func(n int) uitext.Message {
+		return text.MeasureInternalNoteTooLong(text.MeasureInternalNoteTooLongArgs{Max: n})
+	})
 	if err != nil {
 		return model.ResolveMatchReviewResult{}, err
 	}
 	if in.Decision == model.MatchReviewRelease {
 		if in.Category != "" || in.Severity != "" || statement != nil {
-			return model.ResolveMatchReviewResult{}, apperr.InvalidInput("釋出待審項目時不可指定認定欄位")
+			return model.ResolveMatchReviewResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "finding fields cannot be set when releasing a review item")
 		}
 	}
 	var result model.ResolveMatchReviewResult
@@ -346,14 +351,14 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 			q := store.New(s.d.DB.Conn(ctx))
 			row, err := q.MatchReviewByID(ctx, in.ReviewID)
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.NotFound("找不到這筆待審項目")
+				return apperr.ForUser(apperr.KindNotFound, text.MeasureReviewItemNotFound())
 			}
 			if err != nil {
 				return err
 			}
 			source, err := q.MeasureByID(ctx, row.SourceMeasureID)
 			if err != nil {
-				return model.Error(err)
+				return model.Error(ctx, err)
 			}
 			var target store.SellerMeasure
 			var closure revokeClosure
@@ -361,7 +366,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 			if row.MeasureID != nil {
 				target, err = q.MeasureByID(ctx, *row.MeasureID)
 				if err != nil {
-					return model.Error(err)
+					return model.Error(ctx, err)
 				}
 				if in.Decision == model.MatchReviewRelease {
 					closure, err = s.cascadeClosure(ctx, q, target, true)
@@ -454,16 +459,16 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 			}
 			lockedReview, err := q.LockMatchReview(ctx, in.ReviewID)
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.NotFound("找不到這筆待審項目")
+				return apperr.ForUser(apperr.KindNotFound, text.MeasureReviewItemNotFound())
 			}
 			if err != nil {
 				return err
 			}
 			if lockedReview.Version != in.ExpectedVersion {
-				return apperr.VersionConflict("review item was modified")
+				return apperr.DeveloperOnly(apperr.KindVersionConflict, "review item was modified")
 			}
 			if lockedReview.Status != string(model.MatchReviewOpen) {
-				return apperr.FailedPrecondition("這個待審項目已結案")
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureReviewItemClosed())
 			}
 			wasLowConfidence := lockedReview.MeasureID == nil
 			evidenceOwner := lockedReview.EvidenceOwnerKind
@@ -474,7 +479,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 				}
 				for _, request := range requests {
 					if request.Kind == string(model.RequestKindAppeal) && request.State == string(model.RequestPending) {
-						return apperr.FailedPrecondition("%s", text.ActionUnavailableAppealPending().Text)
+						return apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableAppealPending())
 					}
 				}
 			}
@@ -571,7 +576,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 
 func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, review store.SellerMatchReview, source store.SellerMeasure, in model.ResolveMatchReviewInput, statement, note *string, adminID int64, now time.Time) (*model.Measure, error) {
 	if source.LeadFindingID == nil {
-		return nil, apperr.FailedPrecondition("來源內容下架措施沒有主要認定")
+		return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureTakedownNoPrimaryFinding())
 	}
 	lead, err := q.ViolationByID(ctx, *source.LeadFindingID)
 	if err != nil {
@@ -593,13 +598,13 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 			statementText = *statement
 		}
 		if statementText == "" {
-			statementText = text.MeasureContentMatchConfirmStatement().Text
+			statementText = text.MeasureContentMatchConfirmStatement().String()
 		}
 		derivation := model.MeasureDerivationContentMatch
 		automatedDecision := model.AutomatedDecisionNot
 		lockedStore, err := q.StoreByID(ctx, review.StoreID)
 		if err != nil {
-			return nil, model.Error(err)
+			return nil, model.Error(ctx, err)
 		}
 		var evidenceRef *model.EvidenceSnapshotRef
 		if review.EvidenceOwnerKind != nil && review.EvidenceSnapshotID != nil {
@@ -633,7 +638,7 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 		return nil, err
 	}
 	if target.Status != string(model.MeasureStatusEnforced) {
-		return nil, apperr.FailedPrecondition("目標下架措施已非生效狀態")
+		return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureTakedownNotActive())
 	}
 	current, err := s.readRow(ctx, q, target, detailAdmin, now)
 	if err != nil {
@@ -647,7 +652,7 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 		nextStatement := target.StatementToSeller
 		if statement != nil && *statement != target.StatementToSeller {
 			if current.Appeal() != nil {
-				return nil, apperr.FailedPrecondition("%s", text.ActionUnavailableRequestPendingFrozenUpdateStatement().Text)
+				return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableRequestPendingFrozenUpdateStatement())
 			}
 			nextStatement = *statement
 		}
@@ -682,11 +687,11 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 			fields = append(fields, "Severity")
 		}
 		if len(fields) > 0 {
-			return nil, apperr.InvalidInputOn(fields, "此措施已有認定，重新確認時不可重複指定違規類別或嚴重度")
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.MeasureFindingAlreadyExists()).On(fields...)
 		}
 		if statement != nil && *statement != target.StatementToSeller {
 			if current.Appeal() != nil {
-				return nil, apperr.FailedPrecondition("%s", text.ActionUnavailableRequestPendingFrozenUpdateStatement().Text)
+				return nil, apperr.ForUser(apperr.KindFailedPrecondition, text.ActionUnavailableRequestPendingFrozenUpdateStatement())
 			}
 			updated, err := q.AdvanceMeasureRevision(ctx, store.AdvanceMeasureRevisionParams{ID: target.ID, ExpectedVersion: target.Version, StatementToSeller: *statement, EndsAt: target.EndsAt, AdminID: &adminID, Now: now})
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -717,19 +722,19 @@ func (s *Service) selectMatchCategoryAndSeverity(contentKind contentkind.Kind, r
 	category := in.Category
 	if category != "" {
 		if !slices.Contains(policy.Assessable(), category) || !category.AppliesTo(contentKind) {
-			return "", "", apperr.InvalidInputOn([]string{"Category"}, "違規類別不適用這種內容")
+			return "", "", apperr.ForUser(apperr.KindInvalidInput, text.MeasureCategoryNotForContent()).On("Category")
 		}
 	} else {
 		category = rootCategory
 		if !category.AppliesTo(contentKind) {
-			return "", "", apperr.InvalidInputOn([]string{"Category"}, "%s", text.MeasureFindingCategoryNotApplicable().Text)
+			return "", "", apperr.ForUser(apperr.KindInvalidInput, text.MeasureFindingCategoryNotApplicable()).On("Category")
 		}
 	}
 	severity := in.Severity
 	if severity == "" {
 		severity = rootSeverity
 	} else if !slices.Contains(model.SeverityValues(), severity) {
-		return "", "", apperr.InvalidInputOn([]string{"Severity"}, "嚴重度不合法")
+		return "", "", apperr.ForUser(apperr.KindInvalidInput, text.MeasureSeverityInvalid()).On("Severity")
 	}
 	return category, severity, nil
 }

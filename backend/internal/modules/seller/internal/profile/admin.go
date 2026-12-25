@@ -26,7 +26,7 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 	params := store.AdminStoresParams{PageSize: size + 1, QueryPattern: model.LikePattern(in.Query), KycAwaitingReview: in.KYCAwaitingReview, Now: s.d.Now().UTC()}
 	for _, status := range statuses {
 		if !slices.Contains(model.StatusValues(), status) {
-			return model.StorePage{}, apperr.InvalidInputOn([]string{"Statuses"}, "店家狀態不合法")
+			return model.StorePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "store status is invalid").On("Statuses")
 		}
 		params.Statuses = append(params.Statuses, string(status))
 	}
@@ -35,14 +35,14 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 	}
 	if in.KYCStatus != nil {
 		if !slices.Contains(filterableKYCStatuses, *in.KYCStatus) {
-			return model.StorePage{}, apperr.InvalidInputOn([]string{"KYCStatus"}, "申請狀態不合法")
+			return model.StorePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "application status is invalid").On("KYCStatus")
 		}
 		status := string(*in.KYCStatus)
 		params.KycStatus = &status
 	}
 	if in.AccountID != nil {
 		if err := model.Positive(*in.AccountID); err != nil {
-			return model.StorePage{}, apperr.InvalidInputOn([]string{"AccountID"}, "帳號 ID 不合法")
+			return model.StorePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "account ID is invalid").On("AccountID")
 		}
 		params.AccountID = in.AccountID
 	}

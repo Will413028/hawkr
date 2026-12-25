@@ -12,10 +12,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Registry interface {
@@ -157,14 +159,14 @@ func (s *Service) PeriodicJobs() []*river.PeriodicJob {
 
 func (s *Service) LookupRegistration(ctx context.Context, taxID string) (model.Registration, bool, error) {
 	if _, ok := db.TxFrom(ctx); ok {
-		return model.Registration{}, false, apperr.FailedPrecondition("統編查詢必須在 transaction 外")
+		return model.Registration{}, false, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "registry lookup must run outside a transaction")
 	}
 	callCtx, cancel := context.WithTimeout(ctx, registryCallTimeout)
 	defer cancel()
 	src, found, err := s.d.Registry.Lookup(callCtx, taxID)
 	switch {
 	case errors.Is(err, gcis.ErrUnavailable):
-		return model.Registration{}, false, apperr.Unavailable("統一編號查詢暫時無法使用，請稍後再試或手動填寫")
+		return model.Registration{}, false, apperr.ForUser(apperr.KindUnavailable, sellertext.KycRegistryUnavailable(uitext.LocaleFrom(ctx)))
 	case err != nil:
 		return model.Registration{}, false, err
 	case !found:

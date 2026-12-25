@@ -11,12 +11,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func errExpectedVersion() error {
-	return apperr.InvalidInputOn([]string{"ExpectedVersion"}, "必須提供讀取時的版本")
+	return apperr.DeveloperOnly(apperr.KindInvalidInput, "expected version is required").On("ExpectedVersion")
 }
 
 type endsChange int
@@ -53,7 +55,9 @@ func (s *Service) Update(ctx context.Context, in model.UpdateMeasureInput) (mode
 	}
 	var statement *string
 	if in.StatementToSeller != nil {
-		value, err := model.Required(*in.StatementToSeller, 2000, "StatementToSeller", "給賣家的理由")
+		value, err := model.Required(*in.StatementToSeller, 2000, "StatementToSeller", func(n int) uitext.Message {
+			return text.MeasureStatementLength(text.MeasureStatementLengthArgs{Max: n})
+		})
 		if err != nil {
 			return model.Measure{}, err
 		}
@@ -145,23 +149,23 @@ func requestedEnds(current model.Measure, requested *time.Time, now time.Time) (
 	}
 	switch {
 	case requested == nil && current.Basis == model.BasisViolation:
-		return nil, apperr.InvalidInputOn([]string{"EndsAt"}, "依據認定的停權必須有結束時間")
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.MeasureViolationSuspensionNeedsEnd()).On("EndsAt")
 	case requested != nil && !requested.After(now):
-		return nil, apperr.InvalidInputOn([]string{"EndsAt"}, "結束時間必須晚於現在")
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.MeasureEndsInPast()).On("EndsAt")
 	}
 	return requested, nil
 }
 
 func errMeasureRevoked() error {
-	return apperr.FailedPrecondition("%s", model.ActionUnavailableText(model.ActionReasonRevoked, model.MeasureActionUpdateStatement).Text)
+	return apperr.ForUser(apperr.KindFailedPrecondition, model.ActionUnavailableText(model.ActionReasonRevoked, model.MeasureActionUpdateStatement))
 }
 
 func errActionUnavailable(m model.Measure, action model.MeasureAction) error {
 	reasons := m.ActionUnavailableReasons(action)
 	if len(reasons) == 0 {
-		return apperr.FailedPrecondition("這筆措施目前不能操作")
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureActionUnavailable())
 	}
-	return apperr.FailedPrecondition("%s", model.ActionUnavailableText(reasons[0], action).Text)
+	return apperr.ForUser(apperr.KindFailedPrecondition, model.ActionUnavailableText(reasons[0], action))
 }
 
 func (s *Service) End(ctx context.Context, in model.EndMeasureInput) (model.Measure, error) {
@@ -230,7 +234,7 @@ func (s *Service) ScheduleReview(ctx context.Context, in model.ScheduleReviewInp
 	if in.ExpectedVersion <= 0 {
 		return model.Measure{}, errExpectedVersion()
 	}
-	note, err := model.Required(in.Note, 2000, "Note", "內部註記")
+	note, err := model.Required(in.Note, 2000, "Note", func(int) uitext.Message { return text.NoteBodyLength() })
 	if err != nil {
 		return model.Measure{}, err
 	}
@@ -240,7 +244,7 @@ func (s *Service) ScheduleReview(ctx context.Context, in model.ScheduleReviewInp
 		q := store.New(s.d.DB.Conn(ctx))
 		now := s.now()
 		if !reviewBy.After(now) || reviewBy.After(now.Add(model.ReviewWindow)) {
-			return apperr.InvalidInputOn([]string{"ReviewBy"}, "複審期限必須晚於現在、不超過 30 天")
+			return apperr.ForUser(apperr.KindInvalidInput, text.MeasureReviewByRange()).On("ReviewBy")
 		}
 		_, row, err := s.lockMeasure(ctx, q, in.MeasureID)
 		if err != nil {
@@ -254,7 +258,7 @@ func (s *Service) ScheduleReview(ctx context.Context, in model.ScheduleReviewInp
 			return err
 		}
 		if !current.CanScheduleReview() {
-			return apperr.FailedPrecondition("只有生效中、依據風險類型的措施可以重排複審期限")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureReviewRescheduleRiskOnly())
 		}
 		updated, err := q.SetMeasureReview(ctx, store.SetMeasureReviewParams{ID: row.ID, ExpectedVersion: in.ExpectedVersion, ReviewBy: reviewBy, Now: now})
 		if errors.Is(err, pgx.ErrNoRows) {
