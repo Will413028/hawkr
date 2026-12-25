@@ -6,6 +6,8 @@ import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import UploadLoadingIndicator from "@/components/shared/UploadLoadingIndicator";
 import { ImageCropDialog } from "@/components/ui/ImageCropDialog";
 import SellerCoverMedia from "@/features/seller/components/SellerCoverMedia";
+import { actionErrorText } from "@/lib/connect/error-text";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { ossImageUrl } from "@/lib/media/cdn";
 import type { StorefrontWriteResult } from "@/lib/seller/repo";
 import {
@@ -53,6 +55,7 @@ export function SellerProfileBranding({
 	storeEtag,
 	readOnly = false,
 }: SellerProfileBrandingProps) {
+	const defaults = useDefaultErrorText();
 	const scope = useSellerDataScope();
 	const storefrontRepo = useStorefrontRepo();
 	const mediaRepo = useMediaUploadRepo();
@@ -156,7 +159,7 @@ export function SellerProfileBranding({
 				await onSaved(written);
 			} catch (e) {
 				replaceLocalPreview(field, null);
-				await onError?.(e instanceof Error ? e.message : "上傳失敗", e);
+				await onError?.(actionErrorText(e, defaults), e);
 			} finally {
 				setBusy(false);
 			}
@@ -168,6 +171,7 @@ export function SellerProfileBranding({
 			replaceLocalPreview,
 			storefrontRepo,
 			storeEtag,
+			defaults,
 		],
 	);
 

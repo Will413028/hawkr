@@ -22,6 +22,7 @@ import {
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import {
 	adminOrderingReturnRequestRefundNeedsHandling,
+	orderingAfterSalePersonalDataRemovedNotice,
 	orderingAfterSaleType,
 	orderingCarrier,
 	orderingNotReceivedReportStatus,
@@ -37,6 +38,7 @@ import { documentSrc } from "@/app/admin/merchants/[id]/kyc-application";
 import { addressText } from "@/app/admin/merchants/[id]/store-detail";
 import { Button, StatusBadge } from "@/components/UI";
 import RevealDialog from "@/components/UI/RevealDialog";
+import { isPersonalDataCleared } from "@/lib/personal-data";
 import { staffTextOrUnknown } from "@/lib/ui-text";
 import { useRevealed } from "@/lib/use-revealed";
 import { amountText } from "../../anomalies/payment-lists";
@@ -108,8 +110,16 @@ function shippingText(request: ReturnRequest): string {
 	return [carrier, request.returnTrackingNo].filter(Boolean).join(" ");
 }
 
-function ReturnDetails({ request }: { request: ReturnRequest }) {
-	const [revealed, setRevealed] = useRevealed<RevealReturnDetailsResponse>();
+function ReturnDetails({
+	request,
+	reload,
+}: {
+	request: ReturnRequest;
+	reload: () => void;
+}) {
+	const removed = request.personalDataClearedAt !== undefined;
+	const [stored, setRevealed] = useRevealed<RevealReturnDetailsResponse>();
+	const revealed = removed ? null : stored;
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const transport = useTransport();
 	const address: ReturnAddress | undefined = revealed
@@ -120,9 +130,11 @@ function ReturnDetails({ request }: { request: ReturnRequest }) {
 	return (
 		<>
 			<div className="info-grid">
-				<Field label="說明" fullWidth>
-					{request.description || "—"}
-				</Field>
+				{!removed && (
+					<Field label="說明" fullWidth>
+						{request.description || "—"}
+					</Field>
+				)}
 				<Field label="拒絕理由" fullWidth>
 					{request.rejectReason || "—"}
 				</Field>
@@ -141,7 +153,7 @@ function ReturnDetails({ request }: { request: ReturnRequest }) {
 						orderingReturnShippingPayer(request.shippingPayer),
 					)}
 				</Field>
-				{address && (
+				{!removed && address && (
 					<>
 						<Field label="退貨收件人">{address.receiverName || "—"}</Field>
 						<Field label="退貨電話">{address.receiverPhone || "—"}</Field>
@@ -152,11 +164,15 @@ function ReturnDetails({ request }: { request: ReturnRequest }) {
 						</Field>
 					</>
 				)}
-				<Field label="退貨單">{request.hasReturnLabel ? "有" : "無"}</Field>
-				<Field label="證據照片" fullWidth>
-					買家 {request.buyerEvidenceCount} 張、賣家{" "}
-					{request.sellerEvidenceCount} 張
-				</Field>
+				{!removed && (
+					<>
+						<Field label="退貨單">{request.hasReturnLabel ? "有" : "無"}</Field>
+						<Field label="證據照片" fullWidth>
+							買家 {request.buyerEvidenceCount} 張、賣家{" "}
+							{request.sellerEvidenceCount} 張
+						</Field>
+					</>
+				)}
 			</div>
 			{labelHref && (
 				<div>
@@ -181,11 +197,13 @@ function ReturnDetails({ request }: { request: ReturnRequest }) {
 					)
 				);
 			})}
-			{!revealed && (address || photos > 0 || request.hasReturnLabel) && (
-				<Button variant="outline" onClick={() => setDialogOpen(true)}>
-					查看完整寄回資料與照片
-				</Button>
-			)}
+			{!removed &&
+				!revealed &&
+				(address || photos > 0 || request.hasReturnLabel) && (
+					<Button variant="outline" onClick={() => setDialogOpen(true)}>
+						查看完整寄回資料與照片
+					</Button>
+				)}
 			{dialogOpen && (
 				<RevealDialog
 					idPrefix="return-reveal"
@@ -193,16 +211,21 @@ function ReturnDetails({ request }: { request: ReturnRequest }) {
 					reasons={recipientRevealReasons()}
 					onClose={() => setDialogOpen(false)}
 					onReveal={async (reason, caseReference) => {
-						setRevealed(
-							await createClient(
-								OrderingAdminService,
-								transport,
-							).revealReturnDetails({
-								returnRequestId: request.id,
-								reason,
-								caseReference,
-							}),
-						);
+						try {
+							setRevealed(
+								await createClient(
+									OrderingAdminService,
+									transport,
+								).revealReturnDetails({
+									returnRequestId: request.id,
+									reason,
+									caseReference,
+								}),
+							);
+						} catch (error) {
+							if (isPersonalDataCleared(error)) reload();
+							throw error;
+						}
 						setDialogOpen(false);
 					}}
 				/>
@@ -236,9 +259,11 @@ function Row({
 function ReturnRow({
 	orderNo,
 	request,
+	reload,
 }: {
 	orderNo: string;
 	request: ReturnRequest;
+	reload: () => void;
 }) {
 	return (
 		<Row
@@ -263,7 +288,7 @@ function ReturnRow({
 				</>
 			}
 		>
-			<ReturnDetails request={request} />
+			<ReturnDetails request={request} reload={reload} />
 		</Row>
 	);
 }
@@ -307,9 +332,11 @@ function NotReceivedRow({
 			}
 		>
 			<div className="info-grid">
-				<Field label="說明" fullWidth>
-					{report.description || "—"}
-				</Field>
+				{report.personalDataClearedAt === undefined && (
+					<Field label="說明" fullWidth>
+						{report.description || "—"}
+					</Field>
+				)}
 				<Field label="拒絕理由" fullWidth>
 					{report.rejectReason || "—"}
 				</Field>
@@ -341,15 +368,29 @@ function SellerRefundRow({
 	);
 }
 
-export default function AfterSales({ data }: { data: GetOrderResponse }) {
+export default function AfterSales({
+	data,
+	reload,
+}: {
+	data: GetOrderResponse;
+	reload: () => void;
+}) {
 	const { returnRequests, notReceivedReports, sellerRefunds } = data;
 	const orderNo = data.order?.orderNo ?? "";
 	const empty =
 		returnRequests.length === 0 &&
 		notReceivedReports.length === 0 &&
 		sellerRefunds.length === 0;
+	const removed = [...returnRequests, ...notReceivedReports].some(
+		(entry) => entry.personalDataClearedAt !== undefined,
+	);
 	return (
 		<Section id="order-after-sales" icon="assignment_return" title="售後">
+			{removed && (
+				<p>
+					{staffTextOrUnknown(orderingAfterSalePersonalDataRemovedNotice())}
+				</p>
+			)}
 			{empty ? (
 				<p>沒有售後紀錄</p>
 			) : (
@@ -373,6 +414,7 @@ export default function AfterSales({ data }: { data: GetOrderResponse }) {
 									orderNo={orderNo}
 									key={`return:${request.id}`}
 									request={request}
+									reload={reload}
 								/>
 							))}
 							{notReceivedReports.map((report) => (

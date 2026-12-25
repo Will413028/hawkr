@@ -1,0 +1,46 @@
+{
+  "default": {
+    "buyer.address_limit": {
+      "message": "You can save up to {max} addresses. Delete one you no longer use first."
+    },
+    "buyer.address_not_found": {
+      "message": "This address could not be found."
+    },
+    "buyer.being_deleted": {
+      "message": "This account is being deleted."
+    },
+    "buyer.birth_date_invalid": {
+      "message": "The birth date is not valid."
+    },
+    "buyer.cannot_block_self": {
+      "message": "You cannot block yourself."
+    },
+    "buyer.closed": {
+      "message": "This buyer account is closed."
+    },
+    "buyer.display_name_invalid": {
+      "message": "The display name length is not valid."
+    },
+    "buyer.evidence_target_not_found": {
+      "message": "The buyer you are reporting could not be found."
+    },
+    "buyer.field_too_long": {
+      "message": "This field is too long."
+    },
+    "buyer.phone_invalid": {
+      "message": "The phone number is not valid."
+    },
+    "buyer.profile_not_found": {
+      "message": "The buyer profile could not be found."
+    },
+    "buyer.receiver_name_invalid": {
+      "message": "Recipient name must be 1 to {max} characters."
+    },
+    "buyer.receiver_phone_invalid": {
+      "message": "The recipient phone number is not valid."
+    },
+    "buyer.sku_not_found": {
+      "message": "This product option could not be found."
+    }
+  }
+}

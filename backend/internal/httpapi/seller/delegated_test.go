@@ -70,7 +70,7 @@ func newDelegatedRig(t *testing.T, caps ...moddelegation.Capability) *delegatedR
 	runner := &delegationRunner{store: contactStore()}
 	acting := &actingFake{}
 	module := &fakeModule{updated: contactStore()}
-	app, err := NewApp(module, &paymentModule{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), runner, newMemIdem(), logger)
+	app, err := NewApp(module, &paymentModule{}, &closingOrders{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), runner, newMemIdem(), logger)
 	if err != nil {
 		t.Fatal(err)
 	}

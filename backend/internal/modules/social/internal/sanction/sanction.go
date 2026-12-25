@@ -39,16 +39,16 @@ func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.D
 
 func checkReason(category, reason, sourceRef string, adminID int64) error {
 	if !policy.Category(category).CommunityAssessable() {
-		return apperr.InvalidInputOn([]string{"Category"}, "%s", text.HideReasonCategoryInvalid())
+		return apperr.ForUser(apperr.KindInvalidInput, text.HideReasonCategoryInvalid()).On("Category")
 	}
 	if utf8.RuneCountInString(reason) > model.MaxHideReasonRunes {
-		return apperr.InvalidInputOn([]string{"Text"}, "%s", text.HideReasonTooLong(text.HideReasonTooLongArgs{Max: model.MaxHideReasonRunes}))
+		return apperr.ForUser(apperr.KindInvalidInput, text.HideReasonTooLong(text.HideReasonTooLongArgs{Max: model.MaxHideReasonRunes})).On("Text")
 	}
 	if n := utf8.RuneCountInString(sourceRef); n > model.MaxSourceRefRunes {
-		return apperr.InvalidInputOn([]string{"SourceRef"}, "%s", text.HideSourceRefTooLong(text.HideSourceRefTooLongArgs{Max: model.MaxSourceRefRunes}))
+		return apperr.ForUser(apperr.KindInvalidInput, text.HideSourceRefTooLong(text.HideSourceRefTooLongArgs{Max: model.MaxSourceRefRunes})).On("SourceRef")
 	}
 	if adminID <= 0 {
-		return apperr.InvalidInputOn([]string{"AdminID"}, "%s", text.HideAdminRequired())
+		return apperr.ForUser(apperr.KindInvalidInput, text.HideAdminRequired()).On("AdminID")
 	}
 	return nil
 }
@@ -91,12 +91,12 @@ func (s *Service) Owner(ctx context.Context, t model.Target) (model.ContentOwner
 		}
 		return model.ContentOwner{Exists: r.ExistsNow, Author: model.Actor{Kind: model.ActorStore, ID: r.StoreID}, StoreID: r.StoreID, Readable: r.Readable}, nil
 	}
-	return model.ContentOwner{}, apperr.InvalidInputOn([]string{"Target"}, "%s", text.HideTargetKindInvalid())
+	return model.ContentOwner{}, apperr.ForUser(apperr.KindInvalidInput, text.HideTargetKindInvalid()).On("Target")
 }
 
 func (s *Service) AuthorFor(ctx context.Context, c model.Caller, t model.Target) (model.ContentAuthor, error) {
 	if t.Kind != model.TargetComment && t.Kind != model.TargetForumEntry {
-		return model.ContentAuthor{}, apperr.InvalidInputOn([]string{"Target"}, "%s", text.HideTargetKindInvalid())
+		return model.ContentAuthor{}, apperr.ForUser(apperr.KindInvalidInput, text.HideTargetKindInvalid()).On("Target")
 	}
 	now := s.d.Now().UTC()
 	conn := s.d.DB.Conn(ctx)
@@ -171,7 +171,7 @@ func (s *Service) EvidenceContent(ctx context.Context, t model.Target) (model.Ev
 			out.MediaRefs = append(out.MediaRefs, r.ImageAssetID.String())
 		}
 	default:
-		return model.EvidenceContent{}, apperr.InvalidInputOn([]string{"Target"}, "%s", text.HideTargetKindInvalid())
+		return model.EvidenceContent{}, apperr.ForUser(apperr.KindInvalidInput, text.HideTargetKindInvalid()).On("Target")
 	}
 	return out, nil
 }
@@ -227,7 +227,7 @@ func (s *Service) lockTarget(ctx context.Context, t model.Target) error {
 
 func (s *Service) requireBuyerContent(ctx context.Context, t model.Target) (model.ContentOwner, error) {
 	if t.Kind != model.TargetComment && t.Kind != model.TargetForumEntry {
-		return model.ContentOwner{}, apperr.InvalidInputOn([]string{"Target"}, "%s", text.HideTargetNotHideable())
+		return model.ContentOwner{}, apperr.ForUser(apperr.KindInvalidInput, text.HideTargetNotHideable()).On("Target")
 	}
 	if err := s.lockTarget(ctx, t); err != nil {
 		return model.ContentOwner{}, err
@@ -237,10 +237,10 @@ func (s *Service) requireBuyerContent(ctx context.Context, t model.Target) (mode
 		return model.ContentOwner{}, err
 	}
 	if !o.Exists {
-		return model.ContentOwner{}, apperr.NotFound("%s", text.HideContentNotFound())
+		return model.ContentOwner{}, apperr.ForUser(apperr.KindNotFound, text.HideContentNotFound())
 	}
 	if o.Author.Kind != model.ActorBuyer {
-		return model.ContentOwner{}, apperr.FailedPrecondition("%s", text.HideStoreContent())
+		return model.ContentOwner{}, apperr.ForUser(apperr.KindFailedPrecondition, text.HideStoreContent())
 	}
 	return o, nil
 }
@@ -321,10 +321,10 @@ func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, err
 func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hide, error) {
 	in.Reason = trimtext.Trim(in.Reason)
 	if in.AdminID <= 0 {
-		return model.Hide{}, apperr.InvalidInputOn([]string{"AdminID"}, "%s", text.HideAdminRequired())
+		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideAdminRequired()).On("AdminID")
 	}
 	if n := utf8.RuneCountInString(in.Reason); n < 1 || n > model.MaxHideReasonRunes {
-		return model.Hide{}, apperr.InvalidInputOn([]string{"Reason"}, "%s", text.HideRestoreReason(text.HideRestoreReasonArgs{Max: model.MaxHideReasonRunes}))
+		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideRestoreReason(text.HideRestoreReasonArgs{Max: model.MaxHideReasonRunes})).On("Reason")
 	}
 	var out model.Hide
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -350,9 +350,9 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hid
 		}
 		if missing && err == nil {
 			if active {
-				return apperr.FailedPrecondition("%s", text.HideSourceMismatch())
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.HideSourceMismatch())
 			}
-			return apperr.FailedPrecondition("%s", text.HideNotHidden())
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.HideNotHidden())
 		}
 		if err != nil {
 			return fmt.Errorf("social：還原 %s：%w", in.Target.ID, err)
@@ -372,7 +372,7 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hid
 func (s *Service) Warn(ctx context.Context, in model.WarnInput) (model.Sanction, error) {
 	in.Text, in.SourceRef = trimtext.Trim(in.Text), trimtext.Trim(in.SourceRef)
 	if in.BuyerID <= 0 {
-		return model.Sanction{}, apperr.InvalidInputOn([]string{"BuyerID"}, "%s", text.SanctionBuyerRequired())
+		return model.Sanction{}, apperr.ForUser(apperr.KindInvalidInput, text.SanctionBuyerRequired()).On("BuyerID")
 	}
 	if err := checkReason(in.Category, in.Text, in.SourceRef, in.AdminID); err != nil {
 		return model.Sanction{}, err

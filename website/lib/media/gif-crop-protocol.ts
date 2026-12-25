@@ -1,3 +1,4 @@
+import type { ErrorCode } from "@/lib/errors/coded";
 import type { CropAreaPixels } from "@/lib/media/crop";
 
 export const GIF_CROP_MAX_BYTES = 10 * 1024 * 1024;
@@ -43,4 +44,4 @@ export interface GifCropWorkerRequest {
 export type GifCropWorkerResponse =
 	| { type: "progress"; progress: number }
 	| { type: "done"; buffer: ArrayBuffer }
-	| { type: "error"; code: GifCropErrorCode; message: string };
+	| { type: "error"; failure: GifCropErrorCode; code: ErrorCode };

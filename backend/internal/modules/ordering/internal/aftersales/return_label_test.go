@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func violatedFields(err error) []string {
@@ -35,7 +36,7 @@ func TestReturnShippingPayerFollowsTheReason(t *testing.T) {
 		"change of mind, seller":          {model.ReturnReasonChangeOfMind, model.ShippingPaidBySeller, model.ShippingPaidBySeller},
 		"other needs a choice":            {model.ReturnReasonOther, "", ""},
 	} {
-		got, err := returnShippingPayer(tc.reason, tc.chosen)
+		got, err := returnShippingPayer(uitext.ZhTW, tc.reason, tc.chosen)
 		if got != tc.want || (tc.want == "") != slices.Equal(violatedFields(err), []string{"shipping_payer"}) {
 			t.Errorf("%s: %q, %v", name, got, err)
 		}
@@ -55,7 +56,7 @@ func TestReturnLabelIsRequiredExactlyWhenTheSellerPays(t *testing.T) {
 		"buyer without label": {model.ShippingPaidByBuyer, nil, true},
 		"buyer with label":    {model.ShippingPaidByBuyer, label, false},
 	} {
-		err := checkReturnLabelPresence(tc.payer, tc.label)
+		err := checkReturnLabelPresence(uitext.ZhTW, tc.payer, tc.label)
 		if (err == nil) != tc.ok || (!tc.ok && !slices.Equal(violatedFields(err), []string{"return_label"})) {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -66,18 +67,18 @@ func TestReturnShipmentComesFromTheLabelWhenThereIsOne(t *testing.T) {
 	t.Parallel()
 	code, tracking := "BLACK_CAT", "LABEL-1"
 	labelled := store.LockReturnRequestRow{ReturnCarrierCode: &code, ReturnTrackingNo: &tracking}
-	got, err := returnShipment(labelled, ShipReturnInput{})
+	got, err := returnShipment(uitext.ZhTW, labelled, ShipReturnInput{})
 	if err != nil || got.CarrierCode != &code || got.TrackingNo != &tracking {
 		t.Fatalf("labelled = %+v, %v", got, err)
 	}
-	_, err = returnShipment(labelled, ShipReturnInput{Carrier: model.CarrierBlackCat, CarrierName: "x", TrackingNo: "mine"})
+	_, err = returnShipment(uitext.ZhTW, labelled, ShipReturnInput{Carrier: model.CarrierBlackCat, CarrierName: "x", TrackingNo: "mine"})
 	if !slices.Equal(violatedFields(err), []string{"carrier", "carrier_name", "tracking_no"}) {
 		t.Fatalf("labelled with input = %v", err)
 	}
-	if _, err := returnShipment(store.LockReturnRequestRow{}, ShipReturnInput{}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := returnShipment(uitext.ZhTW, store.LockReturnRequestRow{}, ShipReturnInput{}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("unlabelled without input = %v", err)
 	}
-	got, err = returnShipment(store.LockReturnRequestRow{}, ShipReturnInput{Carrier: model.CarrierBlackCat, TrackingNo: "mine"})
+	got, err = returnShipment(uitext.ZhTW, store.LockReturnRequestRow{}, ShipReturnInput{Carrier: model.CarrierBlackCat, TrackingNo: "mine"})
 	if err != nil || *got.TrackingNo != "mine" || *got.CarrierCode != string(model.CarrierBlackCat) {
 		t.Fatalf("unlabelled = %+v, %v", got, err)
 	}

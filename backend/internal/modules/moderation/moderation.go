@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -122,6 +123,7 @@ const (
 )
 
 type Deps struct {
+	Jobs       jobs.Enqueuer
 	DB         *db.DB
 	Events     *events.Bus
 	Social     *social.Module
@@ -144,10 +146,10 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	if d.DB == nil || d.Events == nil || d.Social == nil || d.Review == nil || d.IM == nil || d.Seller == nil || d.Buyer == nil || d.Suspension == nil || d.NewID == nil || d.Now == nil {
+	if d.DB == nil || d.Jobs == nil || d.Events == nil || d.Social == nil || d.Review == nil || d.IM == nil || d.Seller == nil || d.Buyer == nil || d.Suspension == nil || d.NewID == nil || d.Now == nil {
 		panic("moderation: missing dependency")
 	}
-	ret := NewRetention(RetentionDeps{DB: d.DB, Buyer: d.Buyer, Now: d.Now, Logger: d.Logger})
+	ret := NewRetention(RetentionDeps{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Now: d.Now, Logger: d.Logger})
 	return &Module{
 		d:         d,
 		report:    report.New(report.Deps{DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, NewID: d.NewID, Now: d.Now}),
@@ -159,7 +161,9 @@ func New(d Deps) *Module {
 
 type RetentionDeps struct {
 	DB     *db.DB
+	Jobs   jobs.Enqueuer
 	Buyer  *buyer.Module
+	Seller *seller.Module
 	Now    func() time.Time
 	Logger *slog.Logger
 }
@@ -167,26 +171,30 @@ type RetentionDeps struct {
 type Retention struct{ svc *retention.Service }
 
 func NewRetention(d RetentionDeps) *Retention {
-	if d.DB == nil || d.Buyer == nil || d.Now == nil {
+	if d.DB == nil || d.Jobs == nil || d.Buyer == nil || d.Seller == nil || d.Now == nil {
 		panic("moderation: missing retention dependency")
 	}
-	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Buyer: d.Buyer, Now: d.Now, Logger: d.Logger})}
+	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Now: d.Now, Logger: d.Logger})}
 }
 
 func (r *Retention) PurgeExpiredReports(ctx context.Context) error {
 	return r.svc.PurgeExpiredReports(ctx)
 }
 
-func (r *Retention) OnBuyerDeletionRequested(ctx context.Context, e buyer.BuyerDeletionRequested) error {
-	return r.svc.OnBuyerDeletionRequested(ctx, e)
-}
-
 func (r *Retention) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
 	return r.svc.OnStoreRetired(ctx, e)
 }
 
-func (r *Retention) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
-	return r.svc.OnBuyerDeleted(ctx, e)
+func (r *Retention) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
+	return r.svc.OnBuyerErasable(ctx, e)
+}
+
+func (r *Retention) EraseReporter(ctx context.Context, buyerID, accountID int64) error {
+	return r.svc.EraseReporter(ctx, buyerID, accountID)
+}
+
+func (r *Retention) SweepReporters(ctx context.Context) (int, error) {
+	return r.svc.SweepReporters(ctx)
 }
 
 func (r *Retention) AddWorkers(workers *river.Workers) { r.svc.AddWorkers(workers) }
@@ -241,6 +249,10 @@ func (m *Module) Retention() *Retention { return m.retention }
 
 func (m *Module) PurgeExpiredReports(ctx context.Context) error {
 	return m.retention.PurgeExpiredReports(ctx)
+}
+
+func (m *Module) SweepReporters(ctx context.Context) (int, error) {
+	return m.retention.SweepReporters(ctx)
 }
 
 func (m *Module) AddWorkers(workers *river.Workers) { m.retention.AddWorkers(workers) }

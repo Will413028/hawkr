@@ -1,15 +1,22 @@
-export interface TwAddressParts {
+import { hasRegionDataset } from "@hawkr/twaddr/postal-address";
+
+export interface PostalParts {
+	regionCode: string;
 	administrativeArea: string;
 	locality: string;
+	postalCode?: string;
 	addressLine: string;
 }
 
-export function twPostalAddress(parts: TwAddressParts) {
+export function postalAddressOf(parts: PostalParts) {
 	const line = parts.addressLine.trim();
 	return {
-		regionCode: "TW",
+		regionCode: parts.regionCode,
 		administrativeArea: parts.administrativeArea,
 		locality: parts.locality,
+		...(parts.postalCode && !hasRegionDataset(parts.regionCode)
+			? { postalCode: parts.postalCode }
+			: {}),
 		addressLines: line === "" ? [] : [line],
 	};
 }

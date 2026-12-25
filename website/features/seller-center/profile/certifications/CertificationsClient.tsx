@@ -19,6 +19,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
+import { AddressFields } from "@/components/shared/address/AddressFields";
 import { BackLink } from "@/components/shared/BackLink";
 import BrandLogo from "@/components/shared/BrandLogo";
 import BrandLogoLoader from "@/components/shared/BrandLogoLoader";
@@ -27,9 +28,10 @@ import Button from "@/components/ui/Button";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { ImageUploader } from "@/components/ui/ImageUploader";
 import { Input } from "@/components/ui/Input";
-import { TownFields } from "@/features/account/screens/addresses/TownFields";
 import { AgreementCheckbox } from "@/features/seller/components/AgreementCheckbox";
 import { useAuth } from "@/lib/auth/context";
+import { actionErrorText } from "@/lib/connect/error-text";
+import { CodedError, errorRef } from "@/lib/errors/coded";
 import { useContactEmail } from "@/lib/hooks/useContactEmail";
 import { useResettableError } from "@/lib/hooks/useResettableError";
 import {
@@ -39,13 +41,11 @@ import {
 	useSellerSelf,
 	useSetMyKyc,
 } from "@/lib/hooks/useSellerSelf";
-import {
-	useVersionConflict,
-	versionConflictNotice,
-} from "@/lib/hooks/useVersionConflict";
+import { useVersionConflict } from "@/lib/hooks/useVersionConflict";
 import {
 	optionalText,
 	useDefaultErrorText,
+	useErrorRefText,
 	useUiText,
 } from "@/lib/i18n/ui-text";
 import { uploadSecureDocument } from "@/lib/media/secure-upload";
@@ -102,6 +102,7 @@ import {
 	platformReviewCompleted,
 } from "@/lib/seller/onboarding-summary";
 import { fetchMyStore, updateMyStore } from "@/lib/seller/repo";
+import { SELLER_COUNTRY_REGION_CODE } from "@/lib/seller/seller-region";
 import { isStoreCertified, type MyStore } from "@/lib/seller/store";
 import {
 	EMPTY_STORE_CONTACT,
@@ -109,6 +110,7 @@ import {
 	type StoreContact,
 	type StoreContactErrors,
 	storeContactErrors,
+	storeContactErrorText,
 	storeContactServerErrors,
 	storeMissingItemsOf,
 	submitPreconditionMessage,
@@ -188,13 +190,14 @@ const CONTACT_EMAIL_HINT = "金流商會用這個信箱聯絡你收款事宜";
 
 const KYC_AGREEMENT_KINDS = [AgreementKind.KYC_PRIVACY_NOTICE] as const;
 
-const VERSION_CONFLICT_NOTICE = versionConflictNotice("申請資料");
-const STORE_VERSION_CONFLICT_NOTICE = versionConflictNotice("店家資料");
-
 export default function CertificationsClient() {
 	const tCertification = useTranslations("sellerCenter.certification");
 	const defaults = useDefaultErrorText();
 	const ut = useUiText();
+	const refText = useErrorRefText();
+	const versionConflictText = refText(
+		errorRef("common.versionConflictApplication"),
+	);
 	const searchParams = useSearchParams();
 	const invalidateSelf = useInvalidateSellerSelf();
 	const setMyKyc = useSetMyKyc();
@@ -220,15 +223,16 @@ export default function CertificationsClient() {
 	>(null);
 	const contactVerified = accountContact?.source === "verified";
 	const contactEmailValue = contactEmailDraft ?? accountContact?.email ?? "";
-	const contactEmailInvalid = contactVerified
-		? null
-		: contactLoading || contactLoadError
-			? "載入中"
-			: validateContactEmail(contactEmailValue);
-	const contactEmailError =
+	const contactEmailInvalid =
+		!contactVerified &&
+		(contactLoading ||
+			Boolean(contactLoadError) ||
+			validateContactEmail(contactEmailValue) !== null);
+	const contactEmailRef =
 		contactEmailDraft !== null && !contactVerified
 			? validateContactEmail(contactEmailValue)
 			: null;
+	const contactEmailError = contactEmailRef && refText(contactEmailRef);
 
 	const [form, setForm] = React.useState<KycForm>(EMPTY_KYC_FORM);
 	const [docs, setDocs] = React.useState<KycDocs>(EMPTY_KYC_DOCS);
@@ -299,9 +303,9 @@ export default function CertificationsClient() {
 		if (authStatus === "unknown") return;
 		if (sellerLoading || kycLoading) return;
 		if (hydrated) return;
-		const defaults = storeDefaults(seller);
-		setStoreAddress(defaults.address);
-		setStoreContact(defaults.contact);
+		const prefill = storeDefaults(seller);
+		setStoreAddress(prefill.address);
+		setStoreContact(prefill.contact);
 		storeSaverRef.current.adopt(seller?.store);
 		if (application) {
 			adoptApplication(application);
@@ -310,14 +314,10 @@ export default function CertificationsClient() {
 			setDocs(kycDocsOf(application));
 			resumeRef.current = resumeSectionOf(application.missingFields);
 		} else {
-			setForm(withStoreDefaults(EMPTY_KYC_FORM, defaults.form));
+			setForm(withStoreDefaults(EMPTY_KYC_FORM, prefill.form));
 		}
 		if (kycLoadError) {
-			setError(
-				kycLoadError instanceof Error
-					? kycLoadError.message
-					: "載入認證資料失敗",
-			);
+			setError(actionErrorText(kycLoadError, defaults));
 		}
 		setHydrated(true);
 	}, [
@@ -329,6 +329,7 @@ export default function CertificationsClient() {
 		application,
 		kycLoadError,
 		adoptApplication,
+		defaults,
 	]);
 
 	const certified = isStoreCertified(seller);
@@ -366,7 +367,7 @@ export default function CertificationsClient() {
 				etagRef.current = "";
 				baselineRef.current = EMPTY_KYC_FORM;
 				baselineDocsRef.current = EMPTY_KYC_DOCS;
-				return "認證申請已取消，請重新開始。";
+				return refText(errorRef("certification.cancelled"));
 			}
 			const previous = baselineRef.current;
 			const previousDocs = baselineDocsRef.current;
@@ -382,7 +383,7 @@ export default function CertificationsClient() {
 			return undefined;
 		},
 		notify: setError,
-		notice: VERSION_CONFLICT_NOTICE,
+		notice: versionConflictText,
 	});
 
 	const cacheSaved = React.useCallback(
@@ -424,14 +425,22 @@ export default function CertificationsClient() {
 					setServerFieldErrors(entries);
 					const parts = [
 						...(labels.size > 0
-							? [`下列欄位格式不正確：${[...labels].join("、")}`]
+							? [
+									refText(
+										errorRef("certification.fieldsInvalid", {
+											fields: [...labels].join(
+												refText(errorRef("certification.listSeparator")),
+											),
+										}),
+									),
+								]
 							: []),
 						...documentNotices,
 					];
 					setError(
 						parts.length > 0
-							? parts.join("；")
-							: "有欄位格式不正確，請檢查後再試。",
+							? parts.join(refText(errorRef("certification.sentenceSeparator")))
+							: refText(errorRef("certification.someFieldInvalid")),
 					);
 					return;
 				}
@@ -440,7 +449,7 @@ export default function CertificationsClient() {
 					return;
 			}
 		},
-		[ut],
+		[ut, refText],
 	);
 
 	const persist = React.useCallback(() => {
@@ -505,7 +514,7 @@ export default function CertificationsClient() {
 			return undefined;
 		},
 		notify: setError,
-		notice: STORE_VERSION_CONFLICT_NOTICE,
+		notice: refText(errorRef("common.versionConflictStore")),
 	});
 
 	const flushStore = React.useCallback(async (): Promise<boolean> => {
@@ -604,7 +613,7 @@ export default function CertificationsClient() {
 			latestAppRef.current = latest;
 			setMyKyc(latest);
 			if (!latest) {
-				setError("認證申請已取消，請重新開始。");
+				setError(refText(errorRef("certification.cancelled")));
 				return;
 			}
 			const adopted = adoptExistingApplication(latest);
@@ -615,9 +624,9 @@ export default function CertificationsClient() {
 			setDocs(adopted.docs);
 			resumeRef.current = resumeSectionOf(latest.missingFields);
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "載入最新版本失敗");
+			setError(actionErrorText(e, defaults));
 		}
-	}, [setMyKyc]);
+	}, [setMyKyc, defaults, refText]);
 
 	const startDraft = React.useCallback(
 		async (sellerType: SellerType) => {
@@ -633,7 +642,7 @@ export default function CertificationsClient() {
 				baselineRef.current = EMPTY_KYC_FORM;
 				baselineDocsRef.current = EMPTY_KYC_DOCS;
 				const request = draftRequest(nextForm, EMPTY_KYC_DOCS);
-				if (!request) throw new Error("無法建立認證草稿");
+				if (!request) throw new CodedError("seller.certificationDraftFailed");
 				const saved = await saveKycDraft(request);
 				adoptApplication(saved);
 				baselineRef.current = baselineAfterSave(
@@ -654,7 +663,9 @@ export default function CertificationsClient() {
 					await adoptExisting();
 				} else {
 					setError(
-						failure.kind === "fields" ? "建立認證草稿失敗" : failure.message,
+						failure.kind === "fields"
+							? refText(errorRef("certification.draftCreateFailed"))
+							: failure.message,
 					);
 				}
 			} finally {
@@ -668,6 +679,7 @@ export default function CertificationsClient() {
 			cacheSaved,
 			adoptExisting,
 			defaults,
+			refText,
 		],
 	);
 
@@ -701,7 +713,7 @@ export default function CertificationsClient() {
 		} = {}) => {
 			const ban = (explicitBan ?? form.taxId).trim();
 			if (!/^\d{8}$/.test(ban)) {
-				if (!silent) setError("統一編號需為 8 位數字");
+				if (!silent) setError(refText(errorRef("certification.taxIdInvalid")));
 				return;
 			}
 			setBusy("ban-lookup");
@@ -712,7 +724,7 @@ export default function CertificationsClient() {
 				if (reg) {
 					applyBusinessLookup(reg);
 				} else if (!silent) {
-					setError("Hawkr 系統查無此統編資料，請手動填入公司資訊。");
+					setError(refText(errorRef("certification.registrationNotFound")));
 				}
 			} catch (e) {
 				if (!silent) {
@@ -722,7 +734,7 @@ export default function CertificationsClient() {
 				setBusy(null);
 			}
 		},
-		[applyBusinessLookup, form.taxId, defaults],
+		[applyBusinessLookup, form.taxId, defaults, refText],
 	);
 
 	const lastAutoBanRef = React.useRef("");
@@ -755,7 +767,7 @@ export default function CertificationsClient() {
 				],
 			}));
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "上傳失敗");
+			setError(actionErrorText(e, defaults));
 		} finally {
 			setBusy(null);
 		}
@@ -793,7 +805,7 @@ export default function CertificationsClient() {
 		() => [
 			...missingItemsOf(ut, application?.missingFields ?? []),
 			...storeMissingItemsOf(ut, application?.missingStoreFields ?? []),
-			...(contactEmailInvalid === null
+			...(!contactEmailInvalid
 				? []
 				: [{ sectionId: "confirm" as const, label: CONTACT_EMAIL_LABEL }]),
 		],
@@ -843,20 +855,21 @@ export default function CertificationsClient() {
 		setSubmitError(null);
 		try {
 			if (hasStoreContactErrors(localContactErrors)) {
-				setSubmitError("聯絡資料格式不正確，請檢查後再試。");
+				setSubmitError(refText(errorRef("certification.contactInvalid")));
 				return;
 			}
 			if (storeAddressErr) {
-				setSubmitError(storeAddressErr);
+				setSubmitError(refText(storeAddressErr));
 				return;
 			}
 			if (!(await flushStore())) {
-				setSubmitError("認證資料尚未儲存完成，請稍後再試。");
+				setSubmitError(refText(errorRef("certification.notSaved")));
 				return;
 			}
-			if (contactEmailInvalid !== null) {
+			if (contactEmailInvalid) {
 				setSubmitError(
-					contactEmailError ?? `下列欄位尚未填寫：${CONTACT_EMAIL_LABEL}`,
+					contactEmailError ??
+						refText(errorRef("certification.contactEmailMissing")),
 				);
 				return;
 			}
@@ -868,14 +881,20 @@ export default function CertificationsClient() {
 			];
 			if (stillMissing.length > 0) {
 				setSubmitError(
-					`下列欄位尚未填寫：${stillMissing.map((item) => item.label).join("、")}`,
+					refText(
+						errorRef("certification.missingFields", {
+							fields: stillMissing
+								.map((item) => item.label)
+								.join(refText(errorRef("certification.listSeparator"))),
+						}),
+					),
 				);
 				return;
 			}
 
 			await persist();
 			if (draftRequest(formRef.current, docsRef.current) !== null) {
-				setSubmitError("認證資料尚未儲存完成，請稍後再試。");
+				setSubmitError(refText(errorRef("certification.notSaved")));
 				return;
 			}
 			const submitted = await submitKyc(
@@ -892,7 +911,7 @@ export default function CertificationsClient() {
 			);
 			if (isAgreementOutdated(e)) {
 				setNoticeRead(false);
-				setSubmitError(AGREEMENT_OUTDATED_NOTICE);
+				setSubmitError(refText(AGREEMENT_OUTDATED_NOTICE));
 			} else if (isContactEmailRequired(e)) {
 				void refetchContact();
 				setSubmitError(
@@ -902,7 +921,7 @@ export default function CertificationsClient() {
 				);
 			} else if (failure.kind === "conflict") {
 				await resolveConflict();
-				setSubmitError(VERSION_CONFLICT_NOTICE);
+				setSubmitError(versionConflictText);
 			} else if (failure.kind === "fields") {
 				const labels = Object.keys(failure.fields)
 					.map((path) => {
@@ -912,8 +931,15 @@ export default function CertificationsClient() {
 					.filter((label): label is string => Boolean(label));
 				setSubmitError(
 					labels.length > 0
-						? `下列欄位尚未填寫：${[...new Set(labels)].join("、")}`
-						: (failure.message ?? "送出認證失敗"),
+						? refText(
+								errorRef("certification.missingFields", {
+									fields: [...new Set(labels)].join(
+										refText(errorRef("certification.listSeparator")),
+									),
+								}),
+							)
+						: (failure.message ??
+								refText(errorRef("certification.submitFailed"))),
 				);
 				setMyKyc(await fetchMyKyc());
 			} else if (ConnectError.from(e).code === Code.FailedPrecondition) {
@@ -926,7 +952,9 @@ export default function CertificationsClient() {
 				} catch {
 					missing = [];
 				}
-				setSubmitError(submitPreconditionMessage(ut, missing, failure.message));
+				setSubmitError(
+					submitPreconditionMessage(ut, refText, missing, failure.message),
+				);
 			} else {
 				setSubmitError(failure.message);
 			}
@@ -1241,7 +1269,7 @@ export default function CertificationsClient() {
 						)}
 						<SectionOther
 							contactErrors={contactErrors}
-							addressErr={storeAddressErr}
+							addressErr={storeAddressErr && refText(storeAddressErr)}
 							storeContact={storeContact}
 							setStoreContact={setStoreContact}
 							storeAddress={storeAddress}
@@ -1525,14 +1553,19 @@ function SectionCompany({
 					onChange={(v) => setForm((p) => ({ ...p, companyRegisterDate: v }))}
 					maxDate={new Date().toISOString().slice(0, 10)}
 				/>
-				<TownFields
+				<AddressFields
 					required={false}
-					countyLabel="公司縣市"
-					townLabel="公司鄉鎮市區"
-					countyCode={form.companyCountyCode}
+					administrativeAreaLabel="公司縣市"
+					localityLabel="公司鄉鎮市區"
+					regionCode={SELLER_COUNTRY_REGION_CODE}
+					administrativeArea={form.companyCountyCode}
 					locality={form.companyLocality}
-					onChange={(companyCountyCode, companyLocality) =>
-						setForm((p) => ({ ...p, companyCountyCode, companyLocality }))
+					onChange={(next) =>
+						setForm((p) => ({
+							...p,
+							companyCountyCode: next.administrativeArea,
+							companyLocality: next.locality,
+						}))
 					}
 				/>
 				<TextField
@@ -1593,6 +1626,11 @@ function SectionOther({
 	storeAddress: StoreAddressState;
 	setStoreAddress: React.Dispatch<React.SetStateAction<StoreAddressState>>;
 }) {
+	const refText = useErrorRefText();
+	const nameErr = storeContactErrorText(refText, contactErrors.nameErr);
+	const mobileErr = storeContactErrorText(refText, contactErrors.mobileErr);
+	const emailErr = storeContactErrorText(refText, contactErrors.emailErr);
+
 	return (
 		<section className="seller-card seller-cert__form-section" id="cert-other">
 			<header>
@@ -1604,8 +1642,8 @@ function SectionOther({
 					label="聯絡人姓名"
 					value={storeContact.contactName}
 					onChange={(v) => setStoreContact((p) => ({ ...p, contactName: v }))}
-					hint={contactErrors.nameErr ?? "最多 50 字，會寫入商店設定"}
-					error={contactErrors.nameErr}
+					hint={nameErr ?? "最多 50 字，會寫入商店設定"}
+					error={nameErr}
 				/>
 				<TextField
 					label="聯絡人手機"
@@ -1616,25 +1654,30 @@ function SectionOther({
 							contactMobile: v.replace(/\D/g, "").slice(0, 10),
 						}))
 					}
-					hint={contactErrors.mobileErr ?? "09 開頭的 10 碼手機號碼"}
-					error={contactErrors.mobileErr}
+					hint={mobileErr ?? "09 開頭的 10 碼手機號碼"}
+					error={mobileErr}
 				/>
 				<TextField
 					label="客服電子信箱"
 					type="email"
 					value={storeContact.supportEmail}
 					onChange={(v) => setStoreContact((p) => ({ ...p, supportEmail: v }))}
-					hint={contactErrors.emailErr ?? "買家與平台的客服聯絡會寄到這個信箱"}
-					error={contactErrors.emailErr}
+					hint={emailErr ?? "買家與平台的客服聯絡會寄到這個信箱"}
+					error={emailErr}
 					required
 				/>
-				<TownFields
-					countyLabel="商家所在縣市"
-					townLabel="商家鄉鎮市區"
-					countyCode={storeAddress.countyCode}
+				<AddressFields
+					administrativeAreaLabel="商家所在縣市"
+					localityLabel="商家鄉鎮市區"
+					regionCode={SELLER_COUNTRY_REGION_CODE}
+					administrativeArea={storeAddress.countyCode}
 					locality={storeAddress.locality}
-					onChange={(countyCode, locality) =>
-						setStoreAddress((p) => ({ ...p, countyCode, locality }))
+					onChange={(next) =>
+						setStoreAddress((p) => ({
+							...p,
+							countyCode: next.administrativeArea,
+							locality: next.locality,
+						}))
 					}
 				/>
 				<TextField

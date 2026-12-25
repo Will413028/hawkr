@@ -66,6 +66,16 @@ type SellerAuthorityOrderHoldExtension struct {
 	CreatedAt time.Time
 }
 
+type SellerAuthorityOrderMissingEvidence struct {
+	OrderID   uuid.UUID
+	ProductID uuid.UUID
+}
+
+type SellerAuthorityOrderPrepurgedAccount struct {
+	OrderID   uuid.UUID
+	AccountID int64
+}
+
 type SellerAuthorityOrderPrepurgedStore struct {
 	OrderID uuid.UUID
 	StoreID int64
@@ -179,11 +189,6 @@ type SellerGovernanceNote struct {
 	SeverityFrom *string
 	SeverityTo   *string
 	CreatedAt    time.Time
-}
-
-type SellerIdentityEffectMeasure struct {
-	ID        uuid.UUID
-	AccountID int64
 }
 
 type SellerKycApplication struct {
@@ -335,6 +340,7 @@ type SellerMeasure struct {
 	RevokedAt                   *time.Time
 	RevokedCascadeFromMeasureID *uuid.UUID
 	SourceAuthorityOrderID      *uuid.UUID
+	CancelUnshippedOrders       bool
 }
 
 type SellerMeasureContent struct {
@@ -352,10 +358,10 @@ type SellerMeasureFinding struct {
 }
 
 type SellerMeasureIdentity struct {
-	MeasureID uuid.UUID
-	Kind      string
-	KeyID     string
-	Hash      []byte
+	RestrictionID uuid.UUID
+	Kind          string
+	KeyID         string
+	Hash          []byte
 }
 
 type SellerMeasureLinkedReview struct {
@@ -521,6 +527,21 @@ type SellerReportSupplement struct {
 	CreatedAt   time.Time
 }
 
+type SellerRestriction struct {
+	ID                      uuid.UUID
+	AccountID               int64
+	Kind                    string
+	SourceKind              string
+	SourceID                string
+	AffectsIdentity         bool
+	StartsAt                time.Time
+	EndsAt                  *time.Time
+	LiftedAt                *time.Time
+	LegacyBasis             *string
+	LegacyTerminationGround *string
+	LegacyRiskGround        *string
+}
+
 type SellerShippingProfile struct {
 	ProfileID    int64
 	StoreID      int64
@@ -592,6 +613,7 @@ type SellerStore struct {
 	FirstExposedAt      *time.Time
 	CurrentClosedAt     *time.Time
 	RetiredAt           *time.Time
+	SuspensionID        *uuid.UUID
 }
 
 type SellerStoreBlock struct {
@@ -600,20 +622,37 @@ type SellerStoreBlock struct {
 	CreatedAt time.Time
 }
 
+type SellerStoreClosingReason struct {
+	StoreID               int64
+	Kind                  string
+	SourceID              uuid.UUID
+	CreatedAt             time.Time
+	MeasureID             *uuid.UUID
+	CancelUnshippedOrders bool
+}
+
 type SellerStoreClosure struct {
-	StoreID           int64
-	ClosedAt          time.Time
-	ClosedBy          string
-	ClosedByMeasureID *uuid.UUID
-	ReopenedAt        *time.Time
-	OpenClosedAt      *time.Time
+	StoreID      int64
+	ClosedAt     time.Time
+	ReopenedAt   *time.Time
+	OpenClosedAt *time.Time
+}
+
+type SellerStoreClosureReason struct {
+	StoreID               int64
+	ClosedAt              time.Time
+	Kind                  string
+	SourceID              uuid.UUID
+	RequestedAt           time.Time
+	MeasureID             *uuid.UUID
+	CancelUnshippedOrders bool
 }
 
 type SellerStoreRequirementFlag struct {
 	StoreID            int64
 	AccountID          int64
 	Active             bool
-	NotPendingDeletion bool
+	NotClosing         bool
 	OnboardingComplete *bool
 	HasStoreName       bool
 	HasLogo            bool
@@ -629,13 +668,6 @@ type SellerStoreShippingOption struct {
 	Version   int64
 	CreatedAt time.Time
 	UpdatedAt time.Time
-}
-
-type SellerSuspensionPeriod struct {
-	PeriodID  int64
-	StoreID   int64
-	StartedAt time.Time
-	EndedAt   *time.Time
 }
 
 type SellerViolation struct {

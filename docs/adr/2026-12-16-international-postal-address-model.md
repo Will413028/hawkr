@@ -6,7 +6,7 @@
 | 領域 | contract |
 | 日期 | 2026-12-16 |
 | 影響範圍 | `api/hawkr/common/v1alpha1/postal_address.proto` 與所有引用它的 proto；`backend/internal/platform/twaddr`、`backend/pkg/twaddr`；`backend/internal/modules/{buyer,seller,procurement}`、未來的 ordering；運費規則（`QuoteStoreShippingFee`）；`packages/hawkr-twaddr-ts`；website、admin |
-| 相關 | 取代 `docs/adr/2026-10-04-address-town-code.md`；起因 `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`；計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` |
+| 相關 | 取代 `docs/adr/2026-10-04-address-town-code.md`；起因 `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`；計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` |
 
 ## 脈絡
 
@@ -40,7 +40,7 @@
 
 ## Followup
 
-- 計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 新增「地址模型國際化」步驟（排在步驟 3 前），先盤點所有消費端。
+- 計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 新增「地址模型國際化」步驟（排在步驟 3 前），先盤點所有消費端。
 
 ## 修訂：配送範圍、賣家國家、行政區的值與公開位置（2026-12-16，Will 決定）
 
@@ -52,7 +52,7 @@
 - **A3 欄位值**：有平台資料集的國家，`administrative_area` 與 `locality` 存資料集的穩定鍵——台灣是 twaddr 的縣市 5 碼與鄉鎮市區 8 碼；沒有資料集的國家存使用者輸入的文字。顯示名稱在呈現層由資料集推導（多語系 ADR）。`postal_code` 台灣由伺服器依 twaddr 推導，不由使用者填。
 - **A4 公開位置**：`PublicStore`、`StoreCard` 以 `region_code`、`administrative_area`、`locality` 取代 `town_code`；「附近店家」只對 `TW` 生效。
 
-考慮過的方案與取捨見計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 2a 的決定簡報；不採用：依區分級運費、現在就收外國賣家、`administrative_area` 存名稱（`google.type.PostalAddress` 原義，違反多語系 ADR）或 ISO 3166-2（台灣鄉鎮無對應標準碼）、公開位置只到行政區。
+考慮過的方案與取捨見計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 2a 的決定簡報；不採用：依區分級運費、現在就收外國賣家、`administrative_area` 存名稱（`google.type.PostalAddress` 原義，違反多語系 ADR）或 ISO 3166-2（台灣鄉鎮無對應標準碼）、公開位置只到行政區。
 
 ## 修訂：運費區取代 A1 的範圍清單與擋離島（2026-12-16，Will 決定）
 

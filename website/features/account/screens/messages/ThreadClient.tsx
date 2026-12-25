@@ -443,13 +443,14 @@ export default function ThreadClient({
 
 function ChatImage({ url }: { url: string }) {
 	const [broken, setBroken] = React.useState(false);
+	const te = useTranslations("errors.chat");
 	const imageSrc = buildImageUrl(url, "chat");
 	if (!imageSrc || broken) {
 		return (
 			<span
 				className="thread-page__bubble-attachment"
 				role="img"
-				aria-label="圖片無法載入"
+				aria-label={te("imageFailed")}
 			>
 				<AppIcon
 					name="image"
@@ -457,7 +458,7 @@ function ChatImage({ url }: { url: string }) {
 					size={48}
 				/>
 				<span className="thread-page__bubble-attachment__label">
-					圖片無法載入
+					{te("imageFailed")}
 				</span>
 			</span>
 		);

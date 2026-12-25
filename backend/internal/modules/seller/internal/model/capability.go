@@ -32,17 +32,22 @@ const (
 
 	CapAccountClose Capability = "CAP_ACCOUNT_CLOSE"
 
+	CapPayoutSetup Capability = "CAP_PAYOUT_SETUP"
+
 	CapPublicListing Capability = "CAP_PUBLIC_LISTING"
 )
 
 func Capabilities() []Capability {
 	return []Capability{
 		CapAccountSelfRead, CapStorefrontWrite, CapProductManage, CapOrderFulfill, CapOrderContract, CapMarketing,
-		CapContentContract, CapChatSend, CapChatRead, CapNotification, CapAccountClose,
+		CapContentContract, CapChatSend, CapChatRead, CapNotification, CapAccountClose, CapPayoutSetup,
 	}
 }
 
-func AllCapabilities() []Capability { return append(Capabilities(), CapPublicListing) }
+func AllCapabilities() []Capability {
+	all := Capabilities()
+	return slices.Insert(all, slices.Index(all, CapPayoutSetup), CapPublicListing)
+}
 
 var needs = map[Capability][]Requirement{
 	CapAccountSelfRead: {RequirementActive},
@@ -52,13 +57,14 @@ var needs = map[Capability][]Requirement{
 	CapChatSend:        {RequirementActive},
 	CapChatRead:        {RequirementActive},
 	CapNotification:    {RequirementActive},
-	CapAccountClose:    {RequirementActive, RequirementNotPendingDeletion},
-	CapStorefrontWrite: {RequirementActive, RequirementNotSuspended, RequirementNotPendingDeletion},
-	CapProductManage:   {RequirementActive, RequirementNotSuspended, RequirementNotPendingDeletion},
-	CapMarketing:       {RequirementActive, RequirementNotSuspended, RequirementNotPendingDeletion},
+	CapAccountClose:    {RequirementActive, RequirementNotClosing},
+	CapPayoutSetup:     {RequirementActive},
+	CapStorefrontWrite: {RequirementActive, RequirementNotSuspended, RequirementNotClosing},
+	CapProductManage:   {RequirementActive, RequirementNotSuspended, RequirementNotClosing},
+	CapMarketing:       {RequirementActive, RequirementNotSuspended, RequirementNotClosing},
 	CapPublicListing: {
 		RequirementActive, RequirementNotSuspended, RequirementOnboardingComplete, RequirementStoreName, RequirementLogo,
-		RequirementAddress, RequirementNotPendingDeletion,
+		RequirementAddress, RequirementNotClosing,
 	},
 }
 

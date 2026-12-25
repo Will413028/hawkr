@@ -1,0 +1,130 @@
+{
+ "mutants": [
+  {
+   "id": "settle-condition-ignores-a-single-order",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/read/read.go",
+   "old": "return n > 0, err",
+   "new": "return n > 1, err",
+   "test": "internal/modules/ordering ^TestOpenOrdersCoverEveryUnfinishedStatusAndOpenAfterSales$",
+   "why": "關店判定與畫面的筆數不一致"
+  },
+  {
+   "id": "closing-count-collapses-to-one",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/app.go",
+   "old": "UnsettledOrderCount: count,",
+   "new": "UnsettledOrderCount: min(count, 1),",
+   "test": "internal/httpapi/seller ^TestGetMyStoreTellsWhyTheStoreIsClosingAndWhatIsStillOpen$",
+   "why": "畫面的未結束筆數不是 ordering 的筆數"
+  },
+  {
+   "id": "payout-flag-dropped",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/app.go",
+   "old": "HasUnsettledPayouts: owed,",
+   "new": "HasUnsettledPayouts: owed && false,",
+   "test": "internal/httpapi/seller ^TestGetMyStoreTellsWhyTheStoreIsClosingAndWhatIsStillOpen$",
+   "why": "款項提示消失"
+  },
+  {
+   "id": "any-reason-can-cancel",
+   "stack": "go",
+   "file": "backend/internal/modules/seller/internal/model/closing.go",
+   "old": "status == Closing && len(reasons) == 1 && reasons[0].Kind == ClosedByOwner",
+   "new": "status == Closing && len(reasons) > 0",
+   "test": "internal/httpapi/seller ^TestGetMyStoreTellsWhyTheStoreIsClosingAndWhatIsStillOpen$",
+   "why": "任何原因都可取消"
+  },
+  {
+   "id": "admin-lists-first-reason-only",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/admin.go",
+   "old": "range s.ClosingReasons {",
+   "new": "range s.ClosingReasons[:1] {",
+   "test": "internal/httpapi/seller ^TestAdminStoreListsEveryClosingReason$",
+   "why": "後台只給第一個關閉原因"
+  },
+  {
+   "id": "deletion-on-closing-store-not-announced",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/offboarding/internal/request/request.go",
+   "old": "if first && current.store != nil {",
+   "new": "if first && current.store == nil {",
+   "test": "internal/modules/offboarding ^TestAccountDeletionAnnouncesTheStoreOnceEvenWhenItIsAlreadyClosing$",
+   "why": "已在關閉中的店刪帳號不發通知事件"
+  },
+  {
+   "id": "website-deletion-priority-lost",
+   "stack": "website",
+   "file": "website/features/seller-center/components/SellerSuspendedNotice.tsx",
+   "old": "closing.reasons.includes(StoreClosingKind.ACCOUNT_DELETION)",
+   "new": "closing.reasons.includes(StoreClosingKind.UNSPECIFIED)",
+   "test": "features/seller-center/components/SellerSuspendedNotice.unit.test.ts 的關閉中畫面只顯示一種原因",
+   "why": "刪除帳號不再優先顯示"
+  },
+  {
+   "id": "website-cancel-always-shown",
+   "stack": "website",
+   "file": "website/features/seller-center/components/SellerSuspendedNotice.tsx",
+   "old": "{closing.canCancel && <CancelClosingButton />}",
+   "new": "{<CancelClosingButton />}",
+   "test": "features/seller-center/components/SellerSuspendedNotice.unit.test.ts 的關閉中畫面只顯示一種原因",
+   "why": "不能取消時也有按鈕"
+  },
+  {
+   "id": "admin-override-follows-ground",
+   "stack": "admin",
+   "file": "admin/src/app/admin/merchants/[id]/measure.ts",
+   "old": "if (override !== undefined) return override;",
+   "new": "if (override !== undefined && !choice) return override;",
+   "test": "tests/merchant-closing-actions.test.ts 勾選的預設",
+   "why": "手動改過仍被事由覆蓋"
+  },
+  {
+   "id": "admin-cancel-override-not-sent",
+   "stack": "admin",
+   "file": "admin/src/app/admin/merchants/[id]/measure.ts",
+   "old": "termination.cancelUnshippedOrders = form.cancelOverride;",
+   "new": "termination.cancelUnshippedOrders = undefined;",
+   "test": "tests/merchant-closing-actions.test.ts 沒改過勾選不送欄位",
+   "why": "管理員的選擇沒送出"
+  },
+  {
+   "id": "closed-store-notice-resolved-like-other-store-notices",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/internal/registry/governance.go",
+   "old": "Recipient:         func(p StoreClosedParams) Recipient { return Recipient{AccountID: p.AccountID, StoreID: p.StoreID} },",
+   "new": "Expand:            storeExpand(func(p StoreClosedParams) int64 { return p.StoreID }),",
+   "test": "internal/modules/notification ^TestAStoreClosedAfterItsAccountWasDeletedNotifiesNobody$|^TestStoreSideEventsCreateOneInboxRowForTheStoreOwner$",
+   "why": "已關閉的店收不到關閉通知"
+  },
+  {
+   "id": "terminated-cancel-not-announced",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/internal/intake/subscribers_orders.go",
+   "old": "if e.ReasonCode != ordering.CancelReasonStoreTerminated {",
+   "new": "if true || e.ReasonCode != ordering.CancelReasonStoreTerminated {",
+   "test": "internal/modules/notification ^TestATerminationCancelTellsTheBuyerOncePerOrder$",
+   "why": "終止取消的訂單買家收不到通知"
+  },
+  {
+   "id": "suspended-store-told-it-resumed",
+   "stack": "go",
+   "file": "backend/internal/modules/notification/internal/registry/governance.go",
+   "old": "if err != nil || suspended {",
+   "new": "if err != nil || suspended && false {",
+   "test": "internal/modules/notification/internal/registry ^TestAResumedStoreThatIsStillSuspendedIsNotToldItCanTakeOrders$",
+   "why": "停權中仍寄恢復營業"
+  },
+  {
+   "id": "resolver-never-sees-a-suspension",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/resolver.go",
+   "old": "return st.Suspended(), nil",
+   "new": "return st.Suspended() && false, nil",
+   "test": "internal/modules/notification ^TestASuspendedStoreIsNotToldItResumedAfterCancellingOrARevokedTermination$",
+   "why": "停權中仍寄恢復營業"
+  }
+ ]
+}

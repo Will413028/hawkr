@@ -4,7 +4,7 @@ import { errorText } from "@hawkr/api/connect/errors";
 import { ErrorReason } from "@hawkr/api/gen/hawkr/common/v1alpha1/error_reason_pb";
 import { ConfirmCheckoutRequestSchema } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import { formatOrderMoney } from "@/features/orders/components/orderPresentation";
@@ -66,6 +66,7 @@ type Notice = {
 };
 
 export default function CartCheckout() {
+	const locale = useLocale();
 	const t = useTranslations("checkout");
 	const commonText = useTranslations("common");
 	const identity = useQueryIdentity();
@@ -407,7 +408,7 @@ export default function CartCheckout() {
 						<LockedCard
 							label={t("recipient")}
 							value={recipient.name}
-							detail={`${recipient.phone} · ${addressText(recipient)}`}
+							detail={`${recipient.phone} · ${addressText(recipient, locale)}`}
 						/>
 						<LockedCard
 							label={t("voucher")}

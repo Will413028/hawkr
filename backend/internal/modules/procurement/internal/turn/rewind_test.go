@@ -43,7 +43,7 @@ func wantNothingToRewind(t *testing.T, err error) {
 
 func TestRewindTargetIsTheParentOfTheNearestRevisionThatChangedTheSlot(t *testing.T) {
 	revs := chainOf([]string{"臺北市", "臺中市", "高雄市"}, []int{-1, 0, 1})
-	got, err := rewindTarget(revs, revs[2], slots.DeliveryAddress)
+	got, err := rewindTarget(uitext.ZhTW, revs, revs[2], slots.DeliveryAddress)
 	if err != nil || got.ID != revs[1].ID {
 		t.Fatalf("target = %v %v，要第二版", got, err)
 	}
@@ -51,7 +51,7 @@ func TestRewindTargetIsTheParentOfTheNearestRevisionThatChangedTheSlot(t *testin
 
 func TestRewindTargetSkipsRevisionsThatLeftTheSlotAlone(t *testing.T) {
 	revs := chainOf([]string{"臺北市", "臺中市", "臺中市", "臺中市"}, []int{-1, 0, 1, 2})
-	got, err := rewindTarget(revs, revs[3], slots.DeliveryAddress)
+	got, err := rewindTarget(uitext.ZhTW, revs, revs[3], slots.DeliveryAddress)
 	if err != nil || got.ID != revs[0].ID {
 		t.Fatalf("target = %v %v，要改動縣市的那一版（第二版）的祖先，也就是第一版", got, err)
 	}
@@ -59,37 +59,37 @@ func TestRewindTargetSkipsRevisionsThatLeftTheSlotAlone(t *testing.T) {
 
 func TestRewindTargetStepsFurtherBackAfterARewindAndThenRunsOut(t *testing.T) {
 	revs := chainOf([]string{"臺北市", "臺中市", "高雄市", "臺中市"}, []int{-1, 0, 1, 1})
-	got, err := rewindTarget(revs, revs[3], slots.DeliveryAddress)
+	got, err := rewindTarget(uitext.ZhTW, revs, revs[3], slots.DeliveryAddress)
 	if err != nil || got.ID != revs[0].ID {
 		t.Fatalf("第二次倒回要再退一步到第一版，而不是回到高雄市：%v %v", got, err)
 	}
 	revs = append(revs, chainOf([]string{"臺北市"}, []int{-1})[0])
 	revs[4].RevisionNo = 5
 	revs[4].ParentRevisionID = &revs[0].ID
-	_, err = rewindTarget(revs, revs[4], slots.DeliveryAddress)
+	_, err = rewindTarget(uitext.ZhTW, revs, revs[4], slots.DeliveryAddress)
 	wantNothingToRewind(t, err)
 }
 
 func TestRewindTargetCanLandOnAVersionWhereTheSlotWasUnset(t *testing.T) {
 	revs := chainOf([]string{"", "臺北市"}, []int{-1, 0})
-	got, err := rewindTarget(revs, revs[1], slots.DeliveryAddress)
+	got, err := rewindTarget(uitext.ZhTW, revs, revs[1], slots.DeliveryAddress)
 	if err != nil || got.ID != revs[0].ID || got.Locality != nil {
 		t.Fatalf("target = %+v %v，要欄位還沒填的第一版", got, err)
 	}
 	revs = append(revs, store.ProcurementRequestRevision{ID: uuid.NewV7(), RevisionNo: 3, Item: sp("蘋果"), ParentRevisionID: &revs[0].ID})
-	_, err = rewindTarget(revs, revs[2], slots.DeliveryAddress)
+	_, err = rewindTarget(uitext.ZhTW, revs, revs[2], slots.DeliveryAddress)
 	wantNothingToRewind(t, err)
 }
 
 func TestRewindTargetNeverWrittenSlotHasNothingToRewind(t *testing.T) {
 	revs := chainOf([]string{"臺北市"}, []int{-1})
-	_, err := rewindTarget(revs, revs[0], slots.Spec)
+	_, err := rewindTarget(uitext.ZhTW, revs, revs[0], slots.Spec)
 	wantNothingToRewind(t, err)
 }
 
 func TestRewindTargetOfTheFirstValueHasNoParentToLandOn(t *testing.T) {
 	revs := chainOf([]string{"臺北市"}, []int{-1})
-	_, err := rewindTarget(revs, revs[0], slots.DeliveryAddress)
+	_, err := rewindTarget(uitext.ZhTW, revs, revs[0], slots.DeliveryAddress)
 	wantNothingToRewind(t, err)
 }
 
@@ -98,7 +98,7 @@ func TestRewindTargetQuantityCoversTheUnit(t *testing.T) {
 	*a.Quantity = 3
 	b := a
 	b.ID, b.RevisionNo, b.ParentRevisionID, b.Unit = uuid.NewV7(), 2, &a.ID, sp("SET")
-	got, err := rewindTarget([]store.ProcurementRequestRevision{a, b}, b, slots.Quantity)
+	got, err := rewindTarget(uitext.ZhTW, []store.ProcurementRequestRevision{a, b}, b, slots.Quantity)
 	if err != nil || got.ID != a.ID {
 		t.Fatalf("只改單位也算改了數量這一格：%v %v", got, err)
 	}
@@ -110,7 +110,7 @@ func TestRewindTargetItemIgnoresTheServerFilledResolution(t *testing.T) {
 	c := b
 	kind, label, cat := "CATEGORY_CONFIRMED", "蘋果", catID(21)
 	c.ID, c.RevisionNo, c.ParentRevisionID, c.ItemResolutionKind, c.ItemResolutionLabel, c.ItemResolutionCategoryID = uuid.NewV7(), 3, &b.ID, &kind, &label, &cat
-	got, err := rewindTarget([]store.ProcurementRequestRevision{a, b, c}, c, slots.Item)
+	got, err := rewindTarget(uitext.ZhTW, []store.ProcurementRequestRevision{a, b, c}, c, slots.Item)
 	if err != nil || got.ID != a.ID {
 		t.Fatalf("品項倒回要越過只補上解析的版本，落在第一版：%v %v", got, err)
 	}

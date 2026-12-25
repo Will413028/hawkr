@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+
 import { Unit } from "@hawkr/api/gen/hawkr/common/v1alpha1/unit_pb";
 import {
 	cleanup,
@@ -9,6 +10,7 @@ import {
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import zhTW from "@/messages/zh-TW.json";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import RfqDraftFlow from "../RfqDraftFlow";
 import type {
@@ -191,7 +193,9 @@ describe("RfqDraftFlow — 希望詢價區間", () => {
 
 		fillRange("60", "");
 
-		expect(screen.getByText("請完整填寫希望下限與上限。")).toBeTruthy();
+		expect(
+			screen.getByText(zhTW.errors.procurement.rangeIncomplete),
+		).toBeTruthy();
 		const button = screen.getByRole("button", {
 			name: "取得無參考價試算",
 		}) as HTMLButtonElement;
@@ -220,7 +224,7 @@ describe("RfqDraftFlow — 希望詢價區間", () => {
 
 		await waitFor(() =>
 			expect(
-				screen.getByText("取得的區間與本次設定不一致，請重試。"),
+				screen.getByText(zhTW.errors.procurement.priceRangeMismatch),
 			).toBeTruthy(),
 		);
 	});

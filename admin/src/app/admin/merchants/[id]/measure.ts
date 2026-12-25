@@ -326,9 +326,10 @@ export function buildCreateRiskMeasure(
 	form: RiskMeasureForm,
 ): MessageInitShape<typeof CreateMeasureRequestSchema> {
 	const review = fromLocalInput(form.reviewBy);
-	if (!review) throw new Error("複審期限不是有效的時間");
+	if (!review) throw new Error("review deadline is not a valid time");
 	const end = form.endTime === "" ? undefined : fromLocalInput(form.endTime);
-	if (form.endTime !== "" && !end) throw new Error("結束時間不是有效的時間");
+	if (form.endTime !== "" && !end)
+		throw new Error("end time is not a valid time");
 	return {
 		requestId,
 		storeId,
@@ -366,6 +367,25 @@ export interface TerminationForm {
 	sourceCaseId?: string;
 
 	sourceAuthorityOrderId?: string;
+
+	cancelOverride?: boolean;
+}
+
+export const CANCEL_UNSHIPPED_LABEL = "取消未出貨的訂單並退款";
+
+export const CANCEL_UNSHIPPED_NOTE =
+	"不勾選時由賣家出貨，逾期未出貨會自動取消。";
+
+export function cancelUnshippedChecked(
+	choice: TerminationChoice | undefined,
+	override: boolean | undefined,
+	sourceCancels: boolean,
+): boolean {
+	if (override !== undefined) return override;
+	if (!choice) return false;
+	return choice.from === "linked"
+		? sourceCancels
+		: choice.option.cancelUnshippedOrdersDefault;
 }
 
 export type ReadyTerminationForm = Omit<TerminationForm, "choice"> & {
@@ -449,6 +469,9 @@ export function buildCreateTermination(
 	if (choice.from === "linked") {
 		termination.sourceMeasureId = choice.sourceMeasureId;
 	}
+	if (form.cancelOverride !== undefined) {
+		termination.cancelUnshippedOrders = form.cancelOverride;
+	}
 	return {
 		requestId,
 		storeId,
@@ -474,6 +497,7 @@ export function terminationRequestKey(
 		choice.from === "linked" ? choice.sourceMeasureId : "",
 		form.sourceCaseId ?? "",
 		form.sourceAuthorityOrderId ?? "",
+		form.cancelOverride ?? null,
 	]);
 }
 

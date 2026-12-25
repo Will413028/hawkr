@@ -77,10 +77,13 @@ func toAdminStore(images rpc.Images, s model.Store) (*adminpb.Store, error) {
 	}
 	if s.Closure != nil {
 		out.CloseTime = timestamppb.New(s.Closure.ClosedAt)
-		out.Closure = &adminpb.Closure{Closer: rpc.EnumToProto[adminpb.StoreCloser](s.Closure.By)}
-		if s.Closure.MeasureID != nil {
-			out.Closure.MeasureId = s.Closure.MeasureID.String()
+	}
+	for _, r := range s.ClosingReasons {
+		reason := &adminpb.StoreClosingReason{Closer: rpc.EnumToProto[adminpb.StoreCloser](r.Kind)}
+		if r.Kind == model.ClosedByTermination {
+			reason.MeasureId = r.SourceID.String()
 		}
+		out.ClosingReasons = append(out.ClosingReasons, reason)
 	}
 	for _, image := range []struct {
 		key *string

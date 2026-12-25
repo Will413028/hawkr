@@ -13,8 +13,8 @@
       "id": "sweep-drops-close-enqueue",
       "stack": "go-integration",
       "file": "backend/internal/modules/ordering/internal/fulfillment/commands.go",
-      "old": "args := lifecycle.ClosePaymentArgs{OrderNo: o.OrderNo}\n\t\tif err := s.enqueue(ctx, args, args.InsertOpts()); err != nil {",
-      "new": "args := lifecycle.ClosePaymentArgs{OrderNo: o.OrderNo}\n\t\tif err := error(nil); args.OrderNo == \"\" {",
+      "old": "args := lifecycle.ClosePaymentArgs{OrderNo: o.OrderNo}\n\t\t\tif err := s.enqueue(ctx, args, args.InsertOpts()); err != nil {",
+      "new": "args := lifecycle.ClosePaymentArgs{OrderNo: o.OrderNo}\n\t\t\tif err := error(nil); args.OrderNo == \"\" {",
       "test": "internal/modules/ordering ^TestPaymentCommandSweepClosesOnlyAPaymentThatIsStillOpen$",
       "why": "掃描不再入列關閉付款；紅在 \"close jobs = ..., want exactly one for ...\"。"
     },
@@ -40,19 +40,10 @@
       "id": "sweep-ignores-close-grace",
       "stack": "go-integration",
       "file": "backend/internal/modules/ordering/internal/store/orders.sql.go",
-      "old": "c.cancelled_at <= $1::timestamptz",
-      "new": "c.cancelled_at <= $1::timestamptz + interval '3 hours'",
+      "old": "c.refund_accepted_at IS NULL AND c.created_at <= $1::timestamptz AND c.order_id",
+      "new": "c.refund_accepted_at IS NULL AND c.created_at <= $1::timestamptz + interval '3 hours' AND c.order_id",
       "test": "internal/modules/ordering ^TestPaymentCommandSweepClosesOnlyAPaymentThatIsStillOpen$",
       "why": "剛取消的訂單就補送關閉付款；紅在 \"within the grace period nothing may be requeued\"。"
-    },
-    {
-      "id": "sweep-refunds-a-mismatched-payment",
-      "stack": "go",
-      "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
-      "old": "sub.onlyWhenRefunded || sub.leftForAPerson ||",
-      "new": "sub.onlyWhenRefunded ||",
-      "test": "internal/modules/ordering/internal/fulfillment ^TestAPaymentThatDoesNotMatchTheOrderIsLeftForAPerson$",
-      "why": "金額幣別不符的付款被自動退款；紅在 \"mismatch: commands = ..., want none\"。"
     },
     {
       "id": "payment-command-sweep-pages-oldest-first",
@@ -121,8 +112,8 @@
       "id": "sweep-skips-a-mismatched-payment-after-cancel",
       "stack": "go",
       "file": "backend/internal/modules/ordering/internal/fulfillment/refunds.go",
-      "old": "!paidAfterCancel && (p.Order.Amount",
-      "new": "(p.Order.Amount",
+      "old": "\t\tif paidAt.After(committedAt) {",
+      "new": "\t\tif p.Order.Amount != o.PayableAmount {\n\t\t\tcontinue\n\t\t}\n\t\tif paidAt.After(committedAt) {",
       "test": "internal/modules/ordering/internal/fulfillment ^TestAMismatchedPaymentThatArrivedAfterTheCancellationIsRefundedInFull$",
       "why": "取消後才到帳、金額不符的付款不補送退款；紅在 \"commands = [], want ...\"。"
     }

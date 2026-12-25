@@ -31,7 +31,10 @@ var adjudicatedEvents = map[string][]string{
 	"seller.CaseInquiryCreated":         {"store_case_inquiry"},
 	"seller.KYCApproved":                {"kyc_approved"},
 	"seller.KYCRejected":                {"kyc_rejected"},
-	"seller.StorePendingDeletion":       {"store_pending_deletion"},
+	"offboarding.StoreDeletionPending":  {"store_deletion_requested"},
+	"seller.StoreClosed":                {"store_closed"},
+	"seller.StoreResumed":               {"store_resumed"},
+	"seller.StoreReopened":              {"store_resumed"},
 	"seller.ReportReceived":             {"report_received"},
 	"seller.ReportResolved":             {"seller_report_resolved"},
 	"buyer.BuyerDeletionRequested":      {"buyer_deletion_requested"},
@@ -52,7 +55,7 @@ var adjudicatedEvents = map[string][]string{
 	"ordering.OrderPaid":                {"order_new_seller", "order_paid_buyer"},
 	"ordering.OrderPlaced":              {"order_new_seller", "order_paid_buyer"},
 	"ordering.OrderCancelled": {
-		"order_cancelled_by_buyer_seller", "order_cancelled_by_delegate_seller", "order_cancelled_by_seller_buyer", "order_handling_overdue_buyer", "order_handling_overdue_seller", "order_payment_timeout_buyer", "order_store_suspended_buyer",
+		"order_cancelled_by_buyer_seller", "order_cancelled_by_delegate_seller", "order_cancelled_by_seller_buyer", "order_handling_overdue_buyer", "order_handling_overdue_seller", "order_store_closed_buyer", "order_payment_timeout_buyer", "order_store_suspended_buyer",
 	},
 	"ordering.OrderShipped":              {"order_shipped_buyer"},
 	"ordering.OrderHandlingDueSoon":      {"order_handling_due_soon_seller"},
@@ -72,13 +75,13 @@ var adjudicatedEvents = map[string][]string{
 }
 
 var notNotifiedEvents = []string{
-	"identity.AccountDeleted", "buyer.BuyerDeleted", "seller.StoreRetired",
+	"identity.AccountDeleted", "identity.AccountErasable", "buyer.BuyerDeleted", "buyer.BuyerErasable", "seller.StoreRetired",
 	"buyer.FavoriteAdded", "buyer.FavoriteRemoved", "buyer.ProductViewed",
 	"seller.MeasureRequestSubmitted", "seller.MeasureRequestClosed", "seller.KYCSubmitted", "seller.KYCCancelled",
 	"ordering.OrderReceiptConfirmed", "ordering.OrderCompleted",
 }
 
-var erasureEvents = []string{"identity.AccountDeleted", "buyer.BuyerDeleted", "seller.StoreRetired", "accountsuspension.Suspended"}
+var erasureEvents = []string{"identity.AccountDeleted", "identity.AccountErasable", "buyer.BuyerErasable", "seller.StoreRetired", "accountsuspension.Suspended"}
 
 func subscribedTypes(subs []subscription) map[string][]string {
 	out := map[string][]string{}

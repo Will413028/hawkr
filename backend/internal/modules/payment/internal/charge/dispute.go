@@ -71,6 +71,10 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 	if err != nil {
 		return err
 	}
+	pay, err = q.LockPayment(ctx, pay.ID)
+	if err != nil {
+		return err
+	}
 	if !snap.Status.Known() {
 		s.d.Logger.WarnContext(ctx, "payment：不認得的爭議狀態，當作未結束", "dispute_id", externalID, "payment_id", pay.ID.String(), "status", string(snap.Status))
 	}
@@ -78,12 +82,54 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 	if snap.Status.Closed() {
 		closedAt = &readAt
 	}
-	_, err = q.UpsertDispute(ctx, store.UpsertDisputeParams{
+	params := store.UpsertDisputeParams{
 		ID: s.d.NewID(), Provider: provider, ExternalDisputeID: externalID, PaymentID: pay.ID, ExternalPaymentID: snap.ExternalPaymentID,
 		Status: string(snap.Status), OpenedAt: snap.OpenedAt.UTC(),
 		ClosedAt: closedAt, FetchedAt: startedAt,
-	})
-	return err
+	}
+	if snap.Amount > 0 {
+		params.Amount, params.Currency = &snap.Amount, &snap.Currency
+	}
+	debit, unreadable := s.usableDebit(ctx, pay, externalID, snap)
+	if unreadable {
+		params.DebitUnreadableSince = &readAt
+	}
+	if debit != nil {
+		params.SettlementDebited, params.SettlementCurrency = &debit.Amount, &debit.Currency
+	}
+	written, err := q.UpsertDispute(ctx, params)
+	if err != nil || written == 0 {
+		return err
+	}
+	row, err := q.DisputeByExternal(ctx, store.DisputeByExternalParams{Provider: provider, ExternalDisputeID: externalID})
+	if err != nil {
+		return err
+	}
+	state, err := q.DisputeState(ctx, row.ID)
+	if err != nil {
+		return err
+	}
+	if model.DisputeOutcome(state.Outcome) != model.DisputeOutcomeLost {
+		if err := s.voidDisputeClosures(ctx, q, row); err != nil {
+			return err
+		}
+	}
+	if err := s.allocateDispute(ctx, q, pay, row); err != nil {
+		return err
+	}
+	return s.requestSettleOfPayment(ctx, q, pay.ID)
+}
+
+func (s *Service) usableDebit(ctx context.Context, pay store.PaymentPayment, externalID string, snap DisputeSnapshot) (debit *DisputeDebit, unreadable bool) {
+	if snap.DebitErr != nil {
+		s.d.Logger.ErrorContext(ctx, "payment：爭議的扣款紀錄無法解析，只記狀態，不依它動錢", "dispute_id", externalID, "payment_id", pay.ID.String(), "err", snap.DebitErr)
+		return nil, true
+	}
+	if snap.Debit != nil && pay.SettlementCurrency != nil && snap.Debit.Currency != *pay.SettlementCurrency {
+		s.d.Logger.ErrorContext(ctx, "payment：爭議扣款的幣別與付款的入帳幣別不符，不依它動錢", "dispute_id", externalID, "payment_id", pay.ID.String(), "debit_currency", snap.Debit.Currency, "settlement_currency", *pay.SettlementCurrency)
+		return nil, true
+	}
+	return snap.Debit, false
 }
 
 func (s *Service) SweepDisputes(ctx context.Context) (queued int, err error) {
@@ -155,13 +201,13 @@ func (s *Service) SweepDisputes(ctx context.Context) (queued int, err error) {
 	if err != nil {
 		return queued, err
 	}
-	stored := make(map[string]string, len(rows))
+	stored := make(map[string]store.DisputeStatusesByExternalRow, len(rows))
 	for _, r := range rows {
-		stored[r.ExternalDisputeID] = r.Status
+		stored[r.ExternalDisputeID] = r
 	}
 	for _, d := range listed {
 		status, ok := stored[d.ExternalID]
-		if ok && status == string(d.Status) || !ok && d.OpenedAt.Before(now.Add(-disputeMissingWindow)) {
+		if ok && status.Status == string(d.Status) && sameDebit(status.SettlementDebited, d.Debit) || !ok && d.OpenedAt.Before(now.Add(-disputeMissingWindow)) {
 			continue
 		}
 		if err := queue(d.ExternalID); err != nil {
@@ -171,8 +217,15 @@ func (s *Service) SweepDisputes(ctx context.Context) (queued int, err error) {
 	return queued, nil
 }
 
+func sameDebit(stored *int64, listed *DisputeDebit) bool {
+	if stored == nil || listed == nil {
+		return stored == nil && listed == nil
+	}
+	return *stored == listed.Amount
+}
+
 func (s *Service) DisputesByOrderNos(ctx context.Context, orderNos []string) ([]model.OrderDisputes, error) {
-	keys, err := batchKeys(orderNos, "訂單編號")
+	keys, err := batchKeys(orderNos, "order numbers")
 	if err != nil || len(keys) == 0 {
 		return nil, err
 	}

@@ -14,6 +14,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) sellerReply(t *testing.T, accountID int64, inquiryID uuid.UUID, body string, names ...string) (SellerInquiry, error) {
@@ -197,7 +198,7 @@ func TestSellerCanReplyAfterTheDeadlineAndAfterTheStoreClosed(t *testing.T) {
 	if page := f.sellerList(t, owner, nil); page.PendingReplyCount != 1 || !page.Items[0].CanReply {
 		t.Fatalf("逾期仍算待回覆：%+v", page)
 	}
-	_, err := f.module.CloseCurrent(ctx, owner)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, owner)
 	must(t, err)
 	if page := f.sellerList(t, owner, nil); len(page.Items) != 1 || !page.Items[0].CanReply || page.PendingReplyCount != 1 {
 		t.Fatalf("關店後仍讀得到：%+v", page)

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import ErrorState from "@/components/shared/ErrorState";
 
 export default function SellerCenterError({
@@ -9,14 +10,15 @@ export default function SellerCenterError({
 	error: Error & { digest?: string };
 	reset: () => void;
 }) {
+	const te = useTranslations("errors.shell");
 	return (
 		<ErrorState
 			error={error}
 			reset={reset}
-			title="賣家後台載入時出了點狀況"
-			description="這個頁面沒有載入成功，你的商品與訂單資料都安全。再試一次，或回到後台首頁。"
+			title={te("sellerCenterTitle")}
+			description={te("sellerCenterDescription")}
 			homeHref="/seller-center"
-			homeLabel="回後台首頁"
+			homeLabel={te("sellerCenterHome")}
 		/>
 	);
 }

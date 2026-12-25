@@ -116,13 +116,13 @@ func TestOpenOrdersCoverEveryUnfinishedStatusAndOpenAfterSales(t *testing.T) {
 	for status, want := range open {
 		next++
 		seed.order(orderSpec{buyer: next, store: 100 + next, payable: 100, status: status})
-		buyer, err := reads.HasOpenOrders(ctx, next)
+		buyer, err := reads.HasUnsettledOrders(ctx, next, 0)
 		if err != nil || buyer != want {
-			t.Fatalf("HasOpenOrders(%s) = %v, %v, want %v", status, buyer, err, want)
+			t.Fatalf("buyer HasUnsettledOrders(%s) = %v, %v, want %v", status, buyer, err, want)
 		}
-		store, err := reads.HasOpenStoreOrders(ctx, 100+next)
+		store, err := reads.HasUnsettledOrders(ctx, 0, 100+next)
 		if err != nil || store != want {
-			t.Fatalf("HasOpenStoreOrders(%s) = %v, %v, want %v", status, store, err, want)
+			t.Fatalf("store HasUnsettledOrders(%s) = %v, %v, want %v", status, store, err, want)
 		}
 	}
 	withReturn := seed.order(orderSpec{buyer: 50, store: 150, payable: 100, status: StatusCompleted})
@@ -130,16 +130,38 @@ func TestOpenOrdersCoverEveryUnfinishedStatusAndOpenAfterSales(t *testing.T) {
 	withReport := seed.order(orderSpec{buyer: 51, store: 151, payable: 100, status: StatusCompleted})
 	seed.notReceived(withReport.id, "REPORTED")
 	for _, buyer := range []int64{50, 51} {
-		got, err := reads.HasOpenOrders(ctx, buyer)
+		got, err := reads.HasUnsettledOrders(ctx, buyer, 0)
 		if err != nil || !got {
 			t.Fatalf("open after-sale must keep buyer %d open: %v, %v", buyer, got, err)
 		}
 	}
+	for i, status := range []Status{StatusPaid, StatusShipped, StatusPendingPayment, StatusCompleted} {
+		seed.order(orderSpec{buyer: 52 + int64(i), store: 152, payable: 100, status: status})
+	}
+	if count, err := reads.CountUnsettledOrders(ctx, 0, 152); err != nil || count != 3 {
+		t.Fatalf("CountUnsettledOrders = %d, %v, want 3", count, err)
+	}
 	for _, store := range []int64{150, 151} {
-		got, err := reads.HasOpenStoreOrders(ctx, store)
+		got, err := reads.HasUnsettledOrders(ctx, 0, store)
 		if err != nil || !got {
 			t.Fatalf("open after-sale must keep store %d open: %v, %v", store, got, err)
 		}
+	}
+}
+
+func TestAShippedOrderStaysUnsettledThroughTheAfterSaleWindow(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	rejected := seed.order(orderSpec{buyer: 60, store: 160, payable: 100, status: StatusShipped})
+	seed.returnRequest(rejected.id, "REJECTED", nil)
+	for _, party := range [][2]int64{{60, 0}, {0, 160}, {60, 999}, {999, 160}} {
+		got, err := reads.HasUnsettledOrders(ctx, party[0], party[1])
+		if err != nil || !got {
+			t.Fatalf("售後期限內（買家 %d、店家 %d）= %v, %v", party[0], party[1], got, err)
+		}
+	}
+	if got, err := reads.HasUnsettledOrders(ctx, 999, 999); err != nil || got {
+		t.Fatalf("無關的買家與店家 = %v, %v", got, err)
 	}
 }
 
@@ -305,12 +327,45 @@ func TestBuyerSpendingCountsCompletedOrdersThatWereNotFullyRefunded(t *testing.T
 		t.Fatalf("BuyerMerchantSummary = %+v, %v, want %+v", summary, err, want)
 	}
 
-	page, err := reads.BuyerOrdersForSeller(ctx, 1, 10, 2, 1)
-	if err != nil || page.Total != 2 || len(page.Records) != 1 {
+	newest, err := reads.BuyerOrdersForSeller(ctx, 1, 10, nil, 1)
+	if err != nil || newest.Next == nil {
+		t.Fatalf("first page = %+v, %v", newest, err)
+	}
+	page, err := reads.BuyerOrdersForSeller(ctx, 1, 10, newest.Next, 1)
+	if err != nil || page.Next != nil || len(page.Records) != 1 {
 		t.Fatalf("BuyerOrdersForSeller = %+v, %v", page, err)
 	}
 	if r := page.Records[0]; r.OrderNo != first.no || r.Amount != 100 || !r.CouponApplied || r.Refunded != 0 {
 		t.Fatalf("record = %+v, want the older order %s", r, first.no)
+	}
+}
+
+func TestBuyerOrdersForSellerPagesStayStableWhileNewOrdersArrive(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	var want []string
+	for _, ago := range []time.Duration{time.Hour, 2 * time.Hour, 2 * time.Hour, 3 * time.Hour, 4 * time.Hour} {
+		want = append(want, seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted, placedAgo: ago}).no)
+	}
+	want[1], want[2] = want[2], want[1]
+
+	var got []string
+	var after *OrderCursor
+	for range len(want) + 1 {
+		page, err := reads.BuyerOrdersForSeller(ctx, 1, 10, after, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range page.Records {
+			got = append(got, r.OrderNo)
+		}
+		if after = page.Next; after == nil {
+			break
+		}
+		seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted, placedAgo: time.Minute})
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("pages = %v, want %v", got, want)
 	}
 }
 

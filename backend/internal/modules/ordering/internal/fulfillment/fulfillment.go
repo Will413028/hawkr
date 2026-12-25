@@ -14,7 +14,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -22,13 +24,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
 	sweepBatchSize = 100
 
 	TransferResubmitGrace = 2 * time.Hour
-	notFoundOrder         = "找不到這張訂單"
+
+	commandOverdueAfter = 24 * time.Hour
 )
 
 var errStateChanged = errors.New("ordering: order state changed concurrently")
@@ -49,6 +53,8 @@ type PendingCanceller interface {
 
 type Payments interface {
 	RefundsByRequestKeys(ctx context.Context, requestKeys []string) ([]payment.PaymentRefund, error)
+	RefundByID(ctx context.Context, refundID uuid.UUID) (payment.PaymentRefund, error)
+	WaiveRefund(ctx context.Context, actor adminaudit.Actor, refundID uuid.UUID, reason string) error
 	ReleaseOrderSettlement(ctx context.Context, orderNo string) (payment.SettlementRelease, error)
 	PaymentsByOrderNos(ctx context.Context, orderNos []string) ([]payment.OrderPayment, error)
 }
@@ -120,7 +126,7 @@ func publish[E any](ctx context.Context, bus *events.Bus, e E) error {
 }
 
 func statusInvalid() error {
-	return apperr.FailedPrecondition("order status does not allow this operation").WithReason(apperr.ReasonOrderStatusInvalid)
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "order status does not allow this operation").WithReason(apperr.ReasonOrderStatusInvalid)
 }
 
 type order struct {
@@ -166,9 +172,9 @@ type ConfirmReceiptResult struct {
 func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
 	if in.StoreID <= 0 || orderNo == "" {
-		return ShipResult{}, apperr.NotFound(notFoundOrder)
+		return ShipResult{}, orderNotFound(ctx)
 	}
-	details, err := model.NewCarrierDetails(in.Carrier, in.CarrierName, in.TrackingNo)
+	details, err := model.NewCarrierDetails(uitext.LocaleFrom(ctx), in.Carrier, in.CarrierName, in.TrackingNo)
 	if err != nil {
 		return ShipResult{}, err
 	}
@@ -178,14 +184,14 @@ func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, erro
 		q := s.q(ctx)
 		raw, err := q.LockOrderForFulfillmentByOrderNo(ctx, orderNo)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound(notFoundOrder)
+			return orderNotFound(ctx)
 		}
 		if err != nil {
 			return err
 		}
 		o := order(raw)
 		if o.StoreID != in.StoreID {
-			return apperr.NotFound(notFoundOrder)
+			return orderNotFound(ctx)
 		}
 		if model.Status(o.Status) != model.StatusPaid {
 			return statusInvalid()
@@ -245,21 +251,21 @@ func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, erro
 func (s *Service) ConfirmReceipt(ctx context.Context, buyerID int64, orderNo string) (ConfirmReceiptResult, error) {
 	orderNo = trimtext.Trim(orderNo)
 	if buyerID <= 0 || orderNo == "" {
-		return ConfirmReceiptResult{}, apperr.NotFound(notFoundOrder)
+		return ConfirmReceiptResult{}, orderNotFound(ctx)
 	}
 	var out ConfirmReceiptResult
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		raw, err := q.LockOrderForFulfillmentByOrderNo(ctx, orderNo)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound(notFoundOrder)
+			return orderNotFound(ctx)
 		}
 		if err != nil {
 			return err
 		}
 		o := order(raw)
 		if o.BuyerID != buyerID {
-			return apperr.NotFound(notFoundOrder)
+			return orderNotFound(ctx)
 		}
 		if model.Status(o.Status) != model.StatusShipped || o.CompletionDueAt == nil {
 			return statusInvalid()
@@ -506,11 +512,37 @@ func completable(o order, now time.Time) bool {
 }
 
 func (s *Service) SubmitTransfer(ctx context.Context, orderNo string) error {
-	_, err := s.d.Payments.ReleaseOrderSettlement(ctx, orderNo)
-	return err
+	if _, err := s.d.Payments.ReleaseOrderSettlement(ctx, orderNo); err != nil {
+		return err
+	}
+	return s.markTransfersAccepted(ctx, []string{orderNo})
+}
+
+func (s *Service) markTransfersAccepted(ctx context.Context, orderNos []string) error {
+	if len(orderNos) == 0 {
+		return nil
+	}
+	return s.q(ctx).MarkTransfersAccepted(ctx, store.MarkTransfersAcceptedParams{AcceptedAt: s.d.Now().UTC(), OrderNos: orderNos})
 }
 
 func (s *Service) ResubmitUnreleasedTransfers(ctx context.Context, before uuid.UUID) (*uuid.UUID, error) {
+	next, err := s.resubmitTransfersPage(ctx, before)
+	if next != nil {
+		return next, err
+	}
+	return nil, errors.Join(err, s.reportUnacceptedTransfers(ctx))
+}
+
+func (s *Service) reportUnacceptedTransfers(ctx context.Context) error {
+	row, err := s.q(ctx).UnacceptedTransfers(ctx, s.d.Now().UTC().Add(-commandOverdueAfter))
+	if err != nil || row.Total == 0 {
+		return err
+	}
+	s.d.Logger.ErrorContext(ctx, "ordering.transfer_command_overdue", "count", row.Total, "oldest_committed_at", row.Oldest)
+	return nil
+}
+
+func (s *Service) resubmitTransfersPage(ctx context.Context, before uuid.UUID) (*uuid.UUID, error) {
 	until := s.d.Now().UTC().Add(-TransferResubmitGrace)
 	rows, err := s.q(ctx).ListTransferResubmitCandidates(ctx, store.ListTransferResubmitCandidatesParams{
 		CompletedUntil: &until, BeforeID: newestFirst(before), BatchSize: s.d.SweepBatchSize,
@@ -519,17 +551,27 @@ func (s *Service) ResubmitUnreleasedTransfers(ctx context.Context, before uuid.U
 		return nil, err
 	}
 	next := s.nextPage(len(rows), rows[len(rows)-1].ID)
-	orderNos := make([]string, len(rows))
-	for i, r := range rows {
-		orderNos[i] = r.OrderNo
-	}
-	payments, err := s.d.Payments.PaymentsByOrderNos(ctx, orderNos)
-	if err != nil {
-		return next, err
+	var notDue []uuid.UUID
+	var orderNos []string
+	for _, r := range rows {
+		if r.FullyRefunded {
+			notDue = append(notDue, r.ID)
+		} else {
+			orderNos = append(orderNos, r.OrderNo)
+		}
 	}
 	var errs []error
+	if err := s.markFullyRefundedTransfers(ctx, notDue); err != nil {
+		errs = append(errs, err)
+	}
+	payments, err := s.paymentsForTransfer(ctx, orderNos)
+	if err != nil {
+		return next, errors.Join(append(errs, err)...)
+	}
+	var accepted []string
 	for _, p := range payments {
 		if p.Order.ReleasedAt != nil {
+			accepted = append(accepted, p.Order.OrderNo)
 			continue
 		}
 		args := SubmitTransferArgs{OrderNo: p.Order.OrderNo}
@@ -538,7 +580,29 @@ func (s *Service) ResubmitUnreleasedTransfers(ctx context.Context, before uuid.U
 			errs = append(errs, fmt.Errorf("order %s: %w", p.Order.OrderNo, err))
 		}
 	}
+	if err := s.markTransfersAccepted(ctx, accepted); err != nil {
+		errs = append(errs, err)
+	}
 	return next, errors.Join(errs...)
+}
+
+func (s *Service) paymentsForTransfer(ctx context.Context, orderNos []string) ([]payment.OrderPayment, error) {
+	if len(orderNos) == 0 {
+		return nil, nil
+	}
+	return s.d.Payments.PaymentsByOrderNos(ctx, orderNos)
+}
+
+func (s *Service) markFullyRefundedTransfers(ctx context.Context, orderIDs []uuid.UUID) error {
+	if len(orderIDs) == 0 {
+		return nil
+	}
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		if _, err := s.q(ctx).LockOrdersForTransferMark(ctx, orderIDs); err != nil {
+			return err
+		}
+		return s.q(ctx).MarkFullyRefundedTransfers(ctx, store.MarkFullyRefundedTransfersParams{AcceptedAt: s.d.Now().UTC(), OrderIds: orderIDs})
+	})
 }
 
 func (s *Service) WarnHandlingDue(ctx context.Context) error {
@@ -589,4 +653,8 @@ func (s *Service) warnHandlingDue(ctx context.Context, r store.ListHandlingWarni
 			WarnAt:        warnAt,
 		})
 	})
+}
+
+func orderNotFound(ctx context.Context) error {
+	return apperr.ForUser(apperr.KindNotFound, text.OrderingOrderNotFound(uitext.LocaleFrom(ctx)))
 }

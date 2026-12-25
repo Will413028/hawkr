@@ -12,7 +12,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type StartInput struct {
@@ -58,13 +60,13 @@ func (s Starter) check(ctx context.Context, q *store.Queries, in StartInput) err
 	buyer := in.BuyerID
 	req, err := q.GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: in.RequestID, BuyerID: &buyer})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return apperr.NotFound("找不到這個需求")
+		return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return fmt.Errorf("search：讀取需求：%w", err)
 	}
 	if _, err := q.GetConversationByRequest(ctx, store.GetConversationByRequestParams{RequestID: in.RequestID, BuyerID: in.BuyerID}); errors.Is(err, pgx.ErrNoRows) {
-		return apperr.NotFound("找不到這個需求")
+		return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestNotFound(uitext.LocaleFrom(ctx)))
 	} else if err != nil {
 		return fmt.Errorf("search：讀取對話：%w", err)
 	}
@@ -94,5 +96,5 @@ func (s Starter) prepare(ctx context.Context, q *store.Queries, in StartInput) (
 }
 
 func notReady() error {
-	return apperr.FailedPrecondition("requirement is not ready for candidate search").WithReason(apperr.ReasonRequirementNotReady)
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "requirement is not ready for candidate search").WithReason(apperr.ReasonRequirementNotReady)
 }

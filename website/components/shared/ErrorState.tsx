@@ -1,6 +1,7 @@
 "use client";
 
 import * as Sentry from "@sentry/nextjs";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import Link from "@/components/shared/Link";
@@ -24,18 +25,13 @@ interface ErrorStateProps {
 export default function ErrorState({
 	error,
 	reset,
-	title = "糟糕，火箭偏離了航道",
-	description = (
-		<>
-			頁面在路上出了點狀況，多半是暫時的。
-			<br />
-			再試一次，或先回首頁看看今天的新鮮事。
-		</>
-	),
+	title,
+	description,
 	homeHref = "/",
-	homeLabel = "回到首頁",
+	homeLabel,
 	reportToSentry = true,
 }: ErrorStateProps) {
+	const te = useTranslations("errors.shell");
 	React.useEffect(() => {
 		console.error(error);
 		if (reportToSentry) Sentry.captureException(error);
@@ -53,9 +49,17 @@ export default function ErrorState({
 					style={{ color: "var(--hkui-primary)" }}
 				/>
 			}
-			eyebrow="暫時迷航"
-			title={title}
-			description={description}
+			eyebrow={te("errorEyebrow")}
+			title={title ?? te("errorTitle")}
+			description={
+				description ?? (
+					<>
+						{te("errorDescription")}
+						<br />
+						{te("errorHint")}
+					</>
+				)
+			}
 			actions={
 				<>
 					<button
@@ -63,17 +67,17 @@ export default function ErrorState({
 						onClick={reset}
 						className={STATUS_PAGE_PRIMARY_ACTION_CLASS}
 					>
-						再試一次
+						{te("errorRetry")}
 					</button>
 					<Link href={homeHref} className={STATUS_PAGE_GHOST_ACTION_CLASS}>
-						{homeLabel}
+						{homeLabel ?? te("errorHome")}
 					</Link>
 				</>
 			}
 			footnote={
 				error.digest ? (
 					<p className="m-0 mt-6 text-xs tracking-[0.04em] text-hk-faint">
-						錯誤代碼 {error.digest}
+						{te("errorDigest", { digest: error.digest })}
 					</p>
 				) : null
 			}

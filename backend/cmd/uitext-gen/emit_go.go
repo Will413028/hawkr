@@ -199,41 +199,33 @@ func (m *Model) EmitGo() ([]byte, error) {
 
 func (m *Model) goFunc(g *goGen, b *strings.Builder, f *Func) {
 	name := pascal(f.ID)
-	ret := "string"
+	ret := "Message"
 	if goReturnsOK(f) {
-		ret = "(string, bool)"
-	}
-	if f.Kind == FuncError {
 		ret = "(Message, bool)"
 	}
 	fmt.Fprintf(b, "func (t Text) %s(%s) %s {\n", name, goParamList(f), ret)
 	ps := goParams{
 		byName:  map[string]Param{},
 		access:  func(n string) string { return n },
-		nounVar: func(n string) string { return n + "Text" },
+		nounVar: func(n string) string { return n + "Text.String()" },
 	}
 	for _, p := range f.Params {
 		ps.byName[p.Name] = p
 		if p.Kind == ParamNoun {
-			fmt.Fprintf(b, "%sText, ok := t.%s(%s)\nif !ok {\nreturn \"\", false\n}\n", p.Name, pascal(p.Enum.Path), p.Name)
+			fmt.Fprintf(b, "%sText, ok := t.%s(%s)\nif !ok {\nreturn Message{}, false\n}\n", p.Name, pascal(p.Enum.Path), p.Name)
 		}
 	}
 	single := f.Kind == FuncSentence || f.Kind == FuncUnknown
-	fail := `return "", false`
-	if f.Kind == FuncError {
-		fail = `return Message{}, false`
-	}
+	fail := `return Message{}, false`
 	if !goReturnsOK(f) {
-		fail = `return ""`
+		fail = `return Message{}`
 	}
 	retExpr := func(expr, loc string) string {
-		if f.Kind == FuncError {
-			return "return " + g.qual + "Message{Text: " + expr + ", Locale: " + g.qual + localeConst(loc) + "}, true"
-		}
+		message := g.qual + "Message{Text: " + expr + ", Locale: " + g.qual + localeConst(loc) + "}"
 		if goReturnsOK(f) {
-			return "return " + expr + ", true"
+			return "return " + message + ", true"
 		}
-		return "return " + expr
+		return "return " + message
 	}
 	for _, blk := range m.goBlocks(f) {
 		if len(blk.cases) == 0 && blk.cond != "t.staff" {

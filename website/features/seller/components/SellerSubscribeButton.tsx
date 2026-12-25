@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import AuthGateWaitModal from "@/components/shared/AuthGateWaitModal";
@@ -29,6 +30,7 @@ export default function SellerSubscribeButton({
 	activeLabel = "已訂閱",
 	previewMode = false,
 }: SellerSubscribeButtonProps) {
+	const tError = useTranslations("errors.subscribe");
 	const { status } = useAuth();
 	const setFollowed = useSetFollowedSeller();
 	const { active, toggle, pending } = useSellerSubscription(sellerId, {
@@ -71,11 +73,19 @@ export default function SellerSubscribeButton({
 				if (error instanceof Error && error.name === "UnauthorizedError") {
 					openLoginRequired();
 				} else {
-					setNotice("訂閱暫時無法使用，請稍後再試。");
+					setNotice(tError("unavailable"));
 				}
 			}
 		},
-		[active, followAsBuyer, setFollowed, openLoginRequired, sellerId, toggle],
+		[
+			active,
+			followAsBuyer,
+			setFollowed,
+			openLoginRequired,
+			sellerId,
+			toggle,
+			tError,
+		],
 	);
 
 	const handleClick = () => {

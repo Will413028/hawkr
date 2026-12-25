@@ -186,7 +186,7 @@ describe("isPageAvailable", () => {
 	it("商店設定頁只比對本身：子路徑各有各的能力", () => {
 		expect(capabilityOfPage("/seller-center/me")).toBe(C.ACCOUNT_CLOSE);
 		expect(capabilityOfPage("/seller-center/me/certifications")).toBe(
-			C.STOREFRONT_WRITE,
+			C.PAYOUT_SETUP,
 		);
 		expect(capabilityOfPage("/seller-center/me/shipping")).toBe(
 			C.STOREFRONT_WRITE,
@@ -204,11 +204,9 @@ describe("isBlockedByCapabilities", () => {
 			publicListingStatus([]),
 		],
 	});
-	const pendingDeletion = create(GetMyStoreResponseSchema, {
-		store: store(StoreStatus.PENDING_DELETION),
-		capabilities: capabilityStatuses(PENDING_DELETION, [
-			R.NOT_PENDING_DELETION,
-		]),
+	const closing = create(GetMyStoreResponseSchema, {
+		store: store(StoreStatus.CLOSING),
+		capabilities: capabilityStatuses(PENDING_DELETION, [R.NOT_CLOSING]),
 	});
 	const suspended = create(GetMyStoreResponseSchema, {
 		store: store(StoreStatus.ACTIVE),
@@ -223,6 +221,28 @@ describe("isBlockedByCapabilities", () => {
 	const closedStore = create(GetMyStoreResponseSchema, {
 		store: store(StoreStatus.CLOSED),
 		capabilities: capabilityStatuses([C.ACCOUNT_SELF_READ], [R.STORE_ACTIVE]),
+	});
+
+	it("關閉中且停權時，有收款開通能力就只有收款相關頁面開著", () => {
+		const suspended = create(GetMyStoreResponseSchema, {
+			store: store(StoreStatus.CLOSING),
+			capabilities: capabilityStatuses(
+				[C.ACCOUNT_SELF_READ, C.PAYOUT_SETUP],
+				[R.NOT_SUSPENDED],
+			),
+		});
+		for (const path of [
+			"/seller-center/wallet",
+			"/seller-center/me/certifications",
+		]) {
+			expect(isBlockedByCapabilities(suspended, path)).toBe(false);
+		}
+		expect(
+			isBlockedByCapabilities(suspended, "/seller-center/me/shipping"),
+		).toBe(true);
+		expect(isBlockedByCapabilities(suspended, "/seller-center/products")).toBe(
+			true,
+		);
 	});
 
 	it("營業中的店家不被擋", () => {
@@ -260,12 +280,12 @@ describe("isBlockedByCapabilities", () => {
 	});
 
 	it("等待刪除與停權的店家：缺能力的頁面導向公告頁，仍有能力的頁面與公告頁不擋", () => {
-		expect(
-			isBlockedByCapabilities(pendingDeletion, "/seller-center/products"),
-		).toBe(true);
-		expect(
-			isBlockedByCapabilities(pendingDeletion, "/seller-center/orders"),
-		).toBe(false);
+		expect(isBlockedByCapabilities(closing, "/seller-center/products")).toBe(
+			true,
+		);
+		expect(isBlockedByCapabilities(closing, "/seller-center/orders")).toBe(
+			false,
+		);
 		expect(isBlockedByCapabilities(suspended, "/seller-center/products")).toBe(
 			true,
 		);

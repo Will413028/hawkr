@@ -1,0 +1,283 @@
+{
+  "mutants": [
+    {
+      "id": "cart-purge-ignores-held-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/erase.go",
+      "old": "return held.Buyers[id] })",
+      "new": "return held.Buyers[id] && false })",
+      "test": "internal/modules/cart ^TestErasableBuyersCartIsQueuedThenClearedOnlyWhenNotHeld$",
+      "why": "被保留買家的購物車被清"
+    },
+    {
+      "id": "cart-expiry-ignores-hold",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/expire.go",
+      "old": "free, err := s.unheld(ctx, buyerIDs)",
+      "new": "free, err := buyerIDs, error(nil)",
+      "test": "internal/modules/cart ^TestExpiryKeepsHeldBuyersCartsAndStillReachesTheOnesBehindThem$",
+      "why": "到期清除不看保留"
+    },
+    {
+      "id": "cart-expiry-stops-at-held-page",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/expire.go",
+      "old": "after = next",
+      "new": "_ = next\n\t\treturn total, nil",
+      "test": "internal/modules/cart ^TestExpiryKeepsHeldBuyersCartsAndStillReachesTheOnesBehindThem$",
+      "why": "被保留的列佔滿批次後，後面的列永遠清不到"
+    },
+    {
+      "id": "cart-sweep-ignores-erasable",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/store/lines.sql.go",
+      "old": "  AND buyer_id IN (SELECT buyer_id FROM buyer.pub_erasable_buyers())\nORDER BY buyer_id\n",
+      "new": "ORDER BY buyer_id\n",
+      "test": "internal/modules/cart ^TestPurgeSweepQueuesOnlyErasableBuyersThatStillHaveACart$",
+      "why": "補清排入尚未可清除的買家"
+    },
+    {
+      "id": "cart-closed-buyer-adds-item",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/line.go",
+      "old": "q := s.q(ctx)\n\t\tif err := s.d.Buyers.LockNotClosed(ctx, owner.BuyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := q.OpenCart",
+      "new": "q := s.q(ctx)\n\t\tif err := error(nil); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := q.OpenCart",
+      "test": "internal/modules/cart ^TestAClosedBuyerCannotWriteTheCart$",
+      "why": "停用的買家仍能加入購物車"
+    },
+    {
+      "id": "cart-closed-buyer-removes-items",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/cart/internal/line/line.go",
+      "old": "if err := s.d.Buyers.LockNotClosed(ctx, buyerID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\treturn s.deleteLocked",
+      "new": "if err := error(nil); err != nil {\n\t\t\treturn err\n\t\t}\n\t\treturn s.deleteLocked",
+      "test": "internal/modules/cart ^TestAClosedBuyerCannotWriteTheCart$",
+      "why": "停用的買家仍能移除品項"
+    },
+    {
+      "id": "coupon-deactivation-keeps-vouchers",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/coupon.go",
+      "old": "return m.purge.VoidBuyerVouchers(ctx, e.BuyerID)",
+      "new": "return nil",
+      "test": "internal/modules/coupon ^TestBuyerDeletedSubscriberRunsInTheOuterTransaction$",
+      "why": "停用後券仍可用"
+    },
+    {
+      "id": "coupon-purge-ignores-held-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/purge/purge.go",
+      "old": "if held.Buyers[buyerID] {",
+      "new": "if held.Buyers[buyerID] && false {",
+      "test": "internal/modules/coupon ^TestErasableBuyersTargetListEntriesKeepHeldPartiesUntilReleased$",
+      "why": "被保留買家的名單被清"
+    },
+    {
+      "id": "coupon-purge-ignores-held-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/purge/purge.go",
+      "old": "!held.Stores[*t.StoreID] {",
+      "new": "!held.Stores[*t.StoreID] || true {",
+      "test": "internal/modules/coupon ^TestErasableBuyersTargetListEntriesKeepHeldPartiesUntilReleased$",
+      "why": "被保留店家的名單被清"
+    },
+    {
+      "id": "coupon-sweep-ignores-erasable",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/store/erasure.sql.go",
+      "old": "  AND buyer_id IN (SELECT buyer_id FROM buyer.pub_erasable_buyers())\nORDER BY buyer_id\n",
+      "new": "ORDER BY buyer_id\n",
+      "test": "internal/modules/coupon ^TestPurgeSweepQueuesOnlyErasableBuyersStillOnATargetList$",
+      "why": "補清排入尚未可清除的買家"
+    },
+    {
+      "id": "assistant-erase-ignores-hold",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/assistant/internal/retention/retention.go",
+      "old": "if err != nil || held[userID] {",
+      "new": "if err != nil || held[userID] && false {",
+      "test": "internal/modules/assistant ^TestErasableBuyersChatsAreQueuedThenRemovedOnlyWhenNotHeld$",
+      "why": "被保留買家的對話被清"
+    },
+    {
+      "id": "assistant-expiry-ignores-hold",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/assistant/internal/retention/retention.go",
+      "old": "if !held[e.UserID] {",
+      "new": "if !held[e.UserID] || true {",
+      "test": "internal/modules/assistant ^TestExpiryKeepsHeldBuyersChatsAndStillReachesTheOnesBehindThem$",
+      "why": "到期清除不看保留"
+    },
+    {
+      "id": "assistant-expiry-stops-at-held-page",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/assistant/internal/retention/retention.go",
+      "old": "if len(expired) == PageSize {",
+      "new": "if len(expired) == PageSize && false {",
+      "test": "internal/modules/assistant ^TestExpiryKeepsHeldBuyersChatsAndStillReachesTheOnesBehindThem$",
+      "why": "被保留的列佔滿一頁後，後面的對話清不到"
+    },
+    {
+      "id": "assistant-closed-buyer-appends",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/assistant/internal/adksession/service.go",
+      "old": "if err := s.guard(ctx, userID); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/assistant ^TestAClosedBuyersSessionTakesNoMoreEvents$",
+      "why": "停用的買家既有對話仍可寫入"
+    },
+    {
+      "id": "notification-purge-ignores-held-account",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/purge/recipient.go",
+      "old": "held.accounts[a.AccountID] || slices.ContainsFunc",
+      "new": "held.accounts[a.AccountID] && false || slices.ContainsFunc",
+      "test": "internal/modules/notification ^TestRecipientPurgeKeepsHeldPartiesUntilReleased$",
+      "why": "被保留帳號的通知資料被清"
+    },
+    {
+      "id": "notification-purge-ignores-held-preferences",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/purge/recipient.go",
+      "old": "if err != nil || held.accounts[a.AccountID] {\n\t\t\treturn err",
+      "new": "if err != nil || held.accounts[a.AccountID] && false {\n\t\t\treturn err",
+      "test": "internal/modules/notification ^TestRecipientPurgeKeepsHeldPartiesUntilReleased$",
+      "why": "被保留帳號的偏好被刪"
+    },
+    {
+      "id": "notification-retention-ignores-held-account",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/purge/purge.go",
+      "old": "!held.accounts[*r.account])",
+      "new": "!held.accounts[*r.account] || true)",
+      "test": "internal/modules/notification ^TestRetentionSweepKeepsHeldPartiesRowsAndStillReachesTheOnesBehindThem$",
+      "why": "到期清除不看帳號保留"
+    },
+    {
+      "id": "notification-retention-ignores-held-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/purge/purge.go",
+      "old": "!held.stores[*r.store])",
+      "new": "!held.stores[*r.store] || true)",
+      "test": "internal/modules/notification ^TestRetentionSweepKeepsHeldPartiesRowsAndStillReachesTheOnesBehindThem$",
+      "why": "到期清除不看店家保留"
+    },
+    {
+      "id": "notification-retention-stops-at-held-batch",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/purge/purge.go",
+      "old": "after = next",
+      "new": "_ = next\n\t\treturn nil",
+      "test": "internal/modules/notification ^TestRetentionSweepKeepsHeldPartiesRowsAndStillReachesTheOnesBehindThem$",
+      "why": "被保留的列佔滿批次後，後面的列清不到"
+    },
+    {
+      "id": "notification-departed-sweep-queues-unerasable",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/notification.go",
+      "old": "return a.Erasable, err",
+      "new": "return a.Erasable || true, err",
+      "test": "internal/modules/notification ^TestDepartedSweepQueuesPurgesForRecipientsThatStillHoldData$",
+      "why": "補清排入尚未可清除的帳號"
+    },
+    {
+      "id": "coupon-seller-list-shows-deactivated",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/convert.go",
+      "old": "if d.Deleted {",
+      "new": "if d.Deleted && false {",
+      "test": "internal/httpapi/coupon ^TestDesignatedBuyersDeletedAreOmittedAndMissingFailsTheRequest$",
+      "why": "賣家名單仍列出已停用的買家"
+    },
+    {
+      "id": "assistant-sweep-ignores-erasable",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/assistant/internal/retention/retention.go",
+      "old": "  AND user_id IN (SELECT buyer_id::text FROM buyer.pub_erasable_buyers())\n",
+      "new": "",
+      "test": "internal/modules/assistant ^TestEraseSweepQueuesOnlyErasableBuyersWithChatsOrState$",
+      "why": "補清排入尚未可清除的買家"
+    },
+    {
+      "id": "notification-sends-to-closed-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/intake/locks.go",
+      "old": "case closed:\n\t\t\treturn GoneBuyerClosed, nil",
+      "new": "case closed && false:\n\t\t\treturn GoneBuyerClosed, nil",
+      "test": "internal/modules/notification ^TestAClosedBuyersPendingDeliveriesAreNeverSent$",
+      "why": "停用買家的待送推播與信件照樣送出"
+    },
+    {
+      "id": "notification-shared-intent-ignores-other-account",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/purge/recipient.go",
+      "old": "held.accounts[id] }) &&",
+      "new": "held.accounts[id] && false }) &&",
+      "test": "internal/modules/notification ^TestSharedIntentParamsStayWhileAnyLinkedRecipientIsHeld$",
+      "why": "另一位收件人帳號被保留仍清共用參數"
+    },
+    {
+      "id": "notification-shared-intent-ignores-other-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/purge/recipient.go",
+      "old": "return held.stores[id] }) {\n\t\t\t\t\t\tfree",
+      "new": "return held.stores[id] && false }) {\n\t\t\t\t\t\tfree",
+      "test": "internal/modules/notification ^TestSharedIntentParamsStayWhileAnyLinkedRecipientIsHeld$",
+      "why": "另一位收件人店家被保留仍清共用參數"
+    },
+    {
+      "id": "notification-shared-intent-loses-link",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/purge/recipient.go",
+      "old": "if r.keepsLink {",
+      "new": "if r.keepsLink && false {",
+      "test": "internal/modules/notification ^TestSharedIntentParamsStayWhileAnyLinkedRecipientIsHeld$",
+      "why": "本人收件匣列刪掉後補清再也找不到保留中的共用參數"
+    },
+    {
+      "id": "notification-retained-link-keeps-content",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/purge/recipient.go",
+      "old": "if err := q.BlankInboxItemsByID(ctx, rowIDs(keep)); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/notification ^TestSharedIntentParamsStayWhileAnyLinkedRecipientIsHeld$",
+      "why": "為了保留連結的收件匣列沒有清內容"
+    },
+    {
+      "id": "notification-purge-ignores-held-store-rows",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/notification/internal/purge/recipient.go",
+      "old": "return held.stores[id] }) {\n\t\t\t\t\t\tfree",
+      "new": "return held.stores[id] && false }) {\n\t\t\t\t\t\tfree",
+      "test": "internal/modules/notification ^TestRecipientPurgeKeepsHeldPartiesUntilReleased$",
+      "why": "帳號範圍的清除刪掉保留店家的列"
+    },
+    {
+      "id": "coupon-claim-ignores-closed-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "if len(open) != 1 {",
+      "new": "if len(open) > 1 {",
+      "test": "internal/modules/coupon ^TestClaimAndIssueLockTheBuyerBeforeTheCampaign$",
+      "why": "已關閉的買家仍領到券"
+    },
+    {
+      "id": "coupon-issue-ignores-closed-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
+      "old": "if len(existing) != len(buyers) {",
+      "new": "if len(existing) > len(buyers) {",
+      "test": "internal/modules/coupon ^TestClaimAndIssueLockTheBuyerBeforeTheCampaign$",
+      "why": "已關閉的買家仍被發券"
+    },
+    {
+      "id": "buyer-lock-existing-without-lock",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/store/buyers.sql.go",
+      "old": "AND status <> 'CLOSED' AND pii_cleared_at IS NULL\nORDER BY buyer_id\nFOR KEY SHARE",
+      "new": "AND status <> 'CLOSED' AND pii_cleared_at IS NULL\nORDER BY buyer_id",
+      "test": "internal/modules/buyer ^TestLockExistingSkipsClosedBuyersAndBlocksClosingUntilCommit$",
+      "why": "領券沒有擋住同時的關閉"
+    }
+  ]
+}

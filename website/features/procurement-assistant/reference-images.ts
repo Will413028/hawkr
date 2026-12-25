@@ -18,6 +18,10 @@ export interface AttachedImage {
 	stagedToken?: string;
 }
 
+export function withoutRemovedImages(images: AttachedImage[]): AttachedImage[] {
+	return images.filter((image) => image.url !== undefined);
+}
+
 export function referenceImagesAnswerText(count: number): string {
 	const locale = activeLocale();
 	const t = createTranslator({

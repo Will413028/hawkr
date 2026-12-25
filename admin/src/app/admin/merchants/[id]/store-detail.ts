@@ -1,14 +1,14 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Measure } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
 import {
-	type Closure,
 	StoreCloser,
+	type StoreClosingReason,
 } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import type { PostalAddress } from "@hawkr/api/gen/hawkr/common/v1alpha1/postal_address_pb";
 import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
 import { StoreStatus } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
-import { formatAddress } from "@hawkr/twaddr/lookup";
+import { formatPostalAddress } from "@hawkr/twaddr/postal-address";
 
 export const SUSPEND_WARNING_TEXT =
 	"停權後買家看不到這家店與它的商品，未付款訂單會被取消，優惠券會停用。";
@@ -61,32 +61,35 @@ export function lifecycleBadge(
 	switch (status) {
 		case StoreStatus.CLOSED:
 			return { label: "已關閉", variant: "gray" };
-		case StoreStatus.PENDING_DELETION:
-			return { label: "等待刪除", variant: "warning" };
+		case StoreStatus.CLOSING:
+			return { label: "關閉中", variant: "warning" };
 		default:
 			return undefined;
 	}
 }
 
-export function closerLabel(closure: Closure | undefined): string {
-	if (!closure) return "-";
-	switch (closure.closer) {
+function closingReasonLabel(reason: StoreClosingReason): string {
+	switch (reason.closer) {
 		case StoreCloser.ACCOUNT_OWNER:
-			return "賣家自己關店";
+			return "賣家關店";
 		case StoreCloser.TERMINATION:
-			return closure.measureId ? `終止合作（措施 ${closure.measureId}）` : "-";
+			return `終止合作（措施 ${reason.measureId}）`;
 		case StoreCloser.ACCOUNT_DELETION:
-			return "隨帳號刪除";
+			return "刪除帳號";
 		default:
 			return "-";
 	}
 }
 
+export function closingReasonsText(
+	reasons: readonly StoreClosingReason[],
+): string {
+	return reasons.map(closingReasonLabel).join("、") || "-";
+}
+
 export function addressText(address: PostalAddress | undefined): string {
 	if (!address) return "-";
-	const lines = address.addressLines.join(" ");
-	const town = address.regionCode === "TW" ? address.locality : "";
-	return formatAddress(town, lines) || "-";
+	return formatPostalAddress(address, "zh-TW") || "-";
 }
 
 export const REASON_MAX_LENGTH = 1000;

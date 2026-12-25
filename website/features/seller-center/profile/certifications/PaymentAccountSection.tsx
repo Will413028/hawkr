@@ -4,6 +4,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { errorText } from "@hawkr/api/connect/errors";
 import {
+	type ClosedStorePayout,
 	OnboardingAction,
 	type OnboardingTask,
 	OnboardingTaskState,
@@ -27,6 +28,7 @@ import {
 import { commitDocumentNavigation } from "@/lib/navigation/document-location";
 import {
 	CONTACT_HREF,
+	createClosedStorePaymentOnboardingSession,
 	createPaymentOnboardingSession,
 	paymentAccountCopy,
 	paymentAccountTone,
@@ -52,6 +54,7 @@ export function PaymentAccountSection({
 	platformApproved,
 	task,
 	summary,
+	closedStore,
 }: {
 	platformApproved: boolean;
 
@@ -62,18 +65,22 @@ export function PaymentAccountSection({
 		error: Error | null;
 		refetch: () => unknown;
 	};
+
+	closedStore?: ClosedStorePayout;
 }) {
 	const ut = useUiText();
 	const defaults = useDefaultErrorText();
 	const searchParams = useSearchParams();
-	const {
-		account,
-		loading,
-		error: loadError,
-		refetch,
-	} = useMyPaymentAccount({
-		enabled: platformApproved,
+	const own = useMyPaymentAccount({
+		enabled: platformApproved && !closedStore,
 	});
+	const closedStoreId = closedStore?.storeId;
+	const account = closedStore
+		? (closedStore.paymentAccount ?? null)
+		: own.account;
+	const loading = !closedStore && own.loading;
+	const loadError = closedStore ? null : own.error;
+	const refetch = closedStore ? summary.refetch : own.refetch;
 	const [busy, setBusy] = React.useState(false);
 	const [confirming, setConfirming] = React.useState(false);
 	const [embedded, setEmbedded] = React.useState<Extract<
@@ -83,14 +90,17 @@ export function PaymentAccountSection({
 	const [failure, setFailure] = React.useState<{ error: unknown } | null>(null);
 	const handledRef = React.useRef(false);
 
-	const refreshPaymentAccount = useRefreshPaymentAccount();
+	const refreshPaymentAccount = useRefreshPaymentAccount(closedStoreId);
 
 	const begin = React.useCallback(async () => {
 		setBusy(true);
 		setFailure(null);
 		try {
 			const started = await startOnboarding({
-				createSession: () => createPaymentOnboardingSession(),
+				createSession: () =>
+					closedStoreId
+						? createClosedStorePaymentOnboardingSession(closedStoreId)
+						: createPaymentOnboardingSession(),
 			});
 			if (started.kind === "redirect") {
 				commitDocumentNavigation(started.url);
@@ -102,7 +112,7 @@ export function PaymentAccountSection({
 		} finally {
 			setBusy(false);
 		}
-	}, []);
+	}, [closedStoreId]);
 
 	const autoRefreshedRef = React.useRef(false);
 	const confirm = React.useCallback(async () => {
@@ -117,7 +127,10 @@ export function PaymentAccountSection({
 		}
 	}, [refreshPaymentAccount]);
 
-	const param = paymentParamOf(searchParams?.get(PAYMENT_PARAM) ?? null);
+	const param =
+		closedStoreId && searchParams?.get("store") !== closedStoreId
+			? null
+			: paymentParamOf(searchParams?.get(PAYMENT_PARAM) ?? null);
 	React.useEffect(() => {
 		if (!platformApproved || !param || handledRef.current) return;
 		handledRef.current = true;

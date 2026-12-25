@@ -4,6 +4,7 @@ import type {
 	Payment,
 	PaymentMovement,
 	PaymentRefund,
+	PaymentRefundDuplicate,
 } from "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb";
 import {
 	PaymentMovementKind,
@@ -28,6 +29,7 @@ import {
 import type { BadgeVariant } from "@/components/UI/StatusBadge";
 import { formatDateTime } from "@/lib/format";
 import { staffTextOrUnknown } from "@/lib/ui-text";
+import { type HandleTarget, handleTarget, waitingText } from "./handle-refund";
 import {
 	movementResolveTargets,
 	paymentResolveTargets,
@@ -94,6 +96,18 @@ export function listPaymentsRequest(
 	};
 }
 
+export function changeRefundFilters(
+	filters: RefundFilters,
+	patch: Partial<RefundFilters>,
+): RefundFilters {
+	const next = { ...filters, ...patch };
+	if (patch.status) return { ...next, anomalyOnly: false };
+	if (patch.anomalyOnly) {
+		return { ...next, status: PaymentRefundStatus.UNSPECIFIED };
+	}
+	return next;
+}
+
 export function listPaymentRefundsRequest(
 	filters: RefundFilters,
 	pageToken: string,
@@ -144,10 +158,13 @@ export const PAYMENT_STATUS_OPTIONS: readonly PaymentStatus[] = [
 
 export const REFUND_STATUS_OPTIONS: readonly PaymentRefundStatus[] = [
 	PaymentRefundStatus.ANOMALY,
-	PaymentRefundStatus.FAILED,
+	PaymentRefundStatus.NEEDS_ACTION,
 	PaymentRefundStatus.PENDING,
 	PaymentRefundStatus.REFUNDING,
 	PaymentRefundStatus.SUCCEEDED,
+	PaymentRefundStatus.REFUNDED_EXTERNALLY,
+	PaymentRefundStatus.RECOVERED_BY_DISPUTE,
+	PaymentRefundStatus.WAIVED,
 ];
 
 export const MOVEMENT_STATUS_OPTIONS: readonly PaymentMovementStatus[] = [
@@ -208,10 +225,14 @@ export function paymentStatusVariant(status: PaymentStatus): BadgeVariant {
 export function refundStatusVariant(status: PaymentRefundStatus): BadgeVariant {
 	switch (status) {
 		case PaymentRefundStatus.SUCCEEDED:
+		case PaymentRefundStatus.REFUNDED_EXTERNALLY:
+		case PaymentRefundStatus.RECOVERED_BY_DISPUTE:
 			return "success";
 		case PaymentRefundStatus.ANOMALY:
-		case PaymentRefundStatus.FAILED:
+		case PaymentRefundStatus.NEEDS_ACTION:
 			return "danger";
+		case PaymentRefundStatus.WAIVED:
+			return "gray";
 		default:
 			return "warning";
 	}
@@ -299,9 +320,14 @@ export interface RefundRow {
 	externalRefundId: string;
 	failureReason: string;
 	createTime: string;
+	handleTarget: HandleTarget | null;
+	waiting: string;
 }
 
-export function refundRow(r: PaymentRefund): RefundRow {
+export function refundRow(
+	r: PaymentRefund,
+	now: number = Date.now(),
+): RefundRow {
 	return {
 		id: r.id,
 		resolveTargets: refundResolveTargets(r),
@@ -313,6 +339,39 @@ export function refundRow(r: PaymentRefund): RefundRow {
 		externalRefundId: r.externalRefundId,
 		failureReason: r.failureReason,
 		createTime: timeText(r.createTime),
+		handleTarget: handleTarget(r),
+		waiting: waitingText(r, now),
+	};
+}
+
+export interface DuplicateRow {
+	id: string;
+	refundId: string;
+	orderNo: string;
+	amount: string;
+	externalRefundId: string;
+	foundTime: string;
+}
+
+export function duplicateRow(d: PaymentRefundDuplicate): DuplicateRow {
+	return {
+		id: d.id,
+		refundId: d.refundId,
+		orderNo: orDash(d.orderNo),
+		amount: amountText(d.amount),
+		externalRefundId: d.externalRefundId,
+		foundTime: timeText(d.foundTime),
+	};
+}
+
+export function listPaymentRefundDuplicatesRequest(
+	orderNo: string,
+	pageToken: string,
+) {
+	return {
+		orderNo: orderNo.trim(),
+		pageSize: PAYMENT_LIST_PAGE_SIZE,
+		pageToken,
 	};
 }
 
@@ -369,6 +428,7 @@ export interface BlockedRow {
 	storeId: string;
 	reason: string;
 	outstanding: string;
+	recordablePayout: BlockedSettlement["outstandingAmount"];
 	lastRefused: string;
 	blockedTime: string;
 }
@@ -391,6 +451,9 @@ export function blockedRow(b: BlockedSettlement): BlockedRow {
 		storeId: orDash(b.storeId),
 		reason: blockedReasonText(b.reason),
 		outstanding: outstandingText(b.outstandingAmount),
+		recordablePayout: b.canRecordExternalPayout
+			? b.outstandingAmount
+			: undefined,
 		lastRefused: lastRefusedText(b.lastRefusedMovement),
 		blockedTime: timeText(b.blockedTime),
 	};

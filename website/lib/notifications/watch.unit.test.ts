@@ -119,7 +119,6 @@ describe("watchNotifications", () => {
 						newItemsTruncated: true,
 					}),
 					workspace(SellerWorkspaceChange.ORDER),
-					workspace(SellerWorkspaceChange.AFTER_SALE),
 				],
 				hold: true,
 			},
@@ -136,7 +135,6 @@ describe("watchNotifications", () => {
 				hints: [StateRefreshHint.ORDER],
 			},
 			{ type: "sellerWorkspace", change: "order" },
-			{ type: "sellerWorkspace", change: "afterSale" },
 		]);
 		expect(h.statuses).toEqual(["connecting", "connected"]);
 		h.handle.stop();

@@ -112,7 +112,7 @@ func writeUnavailable(w http.ResponseWriter, r *http.Request) {
 		_ = connect.NewErrorWriter().Write(w, r, rpc.NegotiatedCommonError(w, r, connect.CodeUnavailable))
 		return
 	}
-	text := rpc.NegotiatedCommonText(w, r, connect.CodeUnavailable).Text
+	text := rpc.NegotiatedCommonText(w, r, connect.CodeUnavailable).String()
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusServiceUnavailable)
 	body, _ := json.Marshal(map[string]any{"code": http.StatusServiceUnavailable, "message": text})
@@ -121,7 +121,11 @@ func writeUnavailable(w http.ResponseWriter, r *http.Request) {
 
 func writePermissionDenied(w http.ResponseWriter, r *http.Request, err error) {
 	var ae *apperr.Error
-	hasText := errors.As(err, &ae) && ae.Message != ""
+	hasText := false
+	if errors.As(err, &ae) {
+		_, _, sentence := ae.UserSentence()
+		hasText = sentence || ae.Reason != (apperr.Reason{})
+	}
 	ce := rpc.Negotiated(w, r, func(ctx context.Context) *connect.Error {
 		if hasText {
 			return rpc.ConnectError(ctx, ae)

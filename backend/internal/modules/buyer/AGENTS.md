@@ -14,23 +14,24 @@ schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shippin
 
 - `buyer.pub_inactive_buyers() RETURNS SETOF buyer.pub_inactive_buyer (buyer_id bigint)`：此刻不是營運中的買家（刪除中與已關閉），沒有時間參數。給 social 每日對帳核對複本、review 的讀取過濾，不給求值呼叫。守門：`TestInactiveBuyersAndDeletionRequestedEvent`。
 - `buyer.pub_closed_buyers() RETURNS SETOF buyer.pub_closed_buyer (buyer_id bigint)`：此刻已關閉（CLOSED）的買家，不含刪除中，沒有時間參數。給 im、crm 的讀取過濾。守門：`TestClosedBuyersAndLockNotClosed`、`TestPubClosedBuyersIsInlined`。
+- `buyer.pub_erasable_buyers()`：放行清除的買家。
 - `buyer.pub_blocked_buyers() RETURNS SETOF buyer.pub_blocked_buyer (blocker_buyer_id bigint, blocked_buyer_id bigint)` 與 `buyer.pub_blocked_stores() RETURNS SETOF buyer.pub_blocked_store (blocker_buyer_id bigint, store_id bigint)`：封鎖現況，一列一個封鎖，強一致、沒有時間參數，兩種對象不共用 kind 欄位。給 social 的述詞內聯使用。守門：`TestPubBlocksIsInlinedAndUsesTheIndexes`。
 
 ## 模組內部結構
 
-根套件只組裝、別名與轉呼叫。`internal/profile`、`address`、`favorite`、`follow`、`block`、`visit`、`restock`、`membership`、`deletion`、`evidence` 各管自己的 use case；`stint` 共用買家鎖與狀態檢查；`model` 放型別與輸入規則。依賴圖唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
+根套件只組裝與轉呼叫。`internal/profile`、`address`、`favorite`、`follow`、`block`、`visit`、`restock`、`membership`、`deletion`、`evidence` 各管自己的 use case；`stint` 共用買家鎖與狀態檢查；`model` 放型別與輸入規則；`text` 放錯誤句。依賴圖在 `internal/arch/modules.go` 的 `InternalDependencies`。
 
 ## 不變量
 
 守門測試在本模組，其他模組的另標。
 
-- 帳號活著 ⇔ 買家活著；一帳號一生一個買家（`UNIQUE (account_id)`），只在建帳 transaction 內建立，只由 accountdeletion 關閉。守門：`TestAccountCreatedCreatesTheOnlyBuyer`、`TestRequestClosedDeletesAccountAndCompletes`（accountdeletion）。
-- CLOSED 必有 deleted_at，PII 只清 CLOSED；DB CHECK 限制未清暱稱長度。守門：DB CHECK、`TestPIICleanupStintsAndBacklog`。
-- 刪帳前置條件：帳號列鎖先於買家列；`BeginDeletion`／`CloseForDeletion` 重送安全。守門：`TestDeletionParticipantIdempotency`、`TestCompletePendingChecksOrdersAgain`（accountdeletion）。
+- 帳號活著 ⇔ 買家活著；一帳號一生一個買家（`UNIQUE (account_id)`），只在建帳 transaction 內建立，只由 offboarding 關閉。守門：`TestAccountCreatedCreatesTheOnlyBuyer`、`TestRequestClosedDeletesAccountAndCompletes`（offboarding）。
+- 關閉只停用，清除要 `erasable_at`；守門：`TestOnlyReleasedBuyersAreSwept`。
+- 刪帳前置條件：帳號列鎖先於買家列；`BeginDeletion`／`CloseForDeletion` 重送安全。守門：`TestDeletionParticipantIdempotency`、`TestCompletePendingChecksOrdersAgain`（offboarding）。
 - `LockActive`（`FOR KEY SHARE`）與 `BeginDeletion`（`FOR UPDATE`）序列化。守門：`TestLockActiveSerializesWithBeginDeletion`。
 - 事件只在真正插入或刪除時發布。守門：`TestIdempotentEvents`。規格：§5。
 - 更新以版本條件比對，profile 在買家列鎖內合併。守門：`TestProfileVersionCAS`、`TestAddressVersionCASAndDefaultBumps`、`TestConcurrentProfilePatchesPreserveBothFields`。
-- 頭像（UUID `avatar_asset_id`）在版本條件的 transaction 內 Confirm 新資產、MarkDeleted 被換掉的，關閉買家時 MarkDeleted 舊資產；回滾時新資產仍是暫存。守門：`TestReplacingTheAvatarConfirmsTheNewAssetAndMarksTheOldDeleted`、`TestRolledBackAvatarWriteLeavesTheNewAssetStaged`、DB `buyers_avatar_asset_check`。
+- 頭像（UUID `avatar_asset_id`）在版本條件的 transaction 內 Confirm 新資產、MarkDeleted 被換掉的，清除買家時 MarkDeleted 舊資產；回滾時新資產仍是暫存。守門：`TestReplacingTheAvatarConfirmsTheNewAssetAndMarksTheOldDeleted`、`TestRolledBackAvatarWriteLeavesTheNewAssetStaged`、DB `buyers_avatar_asset_check`。
 - 檢舉 snapshot 與首個 `REPORT_CASE` preservation hold 同 transaction 提交；PII 清理略過仍有 active preservation hold 的 snapshot。Cleanup 刪 snapshot 時同 transaction 對 SECURE copy 呼叫 media `MarkDeleted`。
 - 地址最多一個 default，上限 `model.MaxAddresses`。守門：DB partial UNIQUE、`TestAddressDefaultsAndOwnership`、`TestAddressCap`。
 - 買家封鎖與店封鎖分兩張表；封鎖買家依 buyer_id 升冪鎖兩列。守門：`TestBuyerAndStoreBlocksWithTheSameIDAreIndependent`、`TestMutualBlocksDoNotDeadlock`、`TestBlockingAClosedBuyerFails`。
@@ -40,10 +41,10 @@ schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shippin
 
 ## 不負責
 
-- 店家狀態與自我追蹤檢查由 `internal/httpapi/buyer` 經 seller port；未結訂單與刪除編排由 `accountdeletion`；店家封鎖列由 seller 擁有、刪除。
+- 店家狀態與自我追蹤檢查由 `internal/httpapi/buyer` 經 seller port；未結訂單與刪除編排由 `offboarding`；店家封鎖列由 seller 擁有、清除。
 - 商品瀏覽事件與彙總屬 seller；收藏、追蹤、瀏覽、會員卡的顯示補料由 `internal/httpapi/buyer`，legacy payload 由 `internal/legacy`。
 - TGOS、Redis、通知 inbox、MemberLevel、會員計費、email 副本不搬。
 
 ## 決策紀錄
 
-從 buyer-service 沿用的每個機制、當時的決定與理由，以及與 buyer-service 的差異在同目錄的 `CARRYOVER.md`；改動或移除沿用的機制前，先讀那一列。相關 ADR：`docs/adr/2026-09-30-account-created-provisions-buyer.md`、`docs/adr/2026-09-30-account-deletion-module.md`、`docs/adr/2026-10-03-media-references-owner-side.md`、`docs/adr/2026-09-18-buyer-membership-entitlement-model.md`。
+從 buyer-service 沿用的每個機制、當時的決定與理由，以及與 buyer-service 的差異在同目錄的 `CARRYOVER.md`；改動或移除沿用的機制前，先讀那一列。相關 ADR：`docs/adr/2026-09-30-account-created-provisions-buyer.md`、`docs/adr/2026-12-24-offboarding-process-manager-consolidated.md`、`docs/adr/2026-10-03-media-references-owner-side.md`、`docs/adr/2026-09-18-buyer-membership-entitlement-model.md`。

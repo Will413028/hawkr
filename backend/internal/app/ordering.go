@@ -61,3 +61,8 @@ func (w *sellerWorkspace) SellerOrdersChanged(ctx context.Context, storeID int64
 	}
 	return w.notifier.PublishSellerWorkspace(ctx, storeID, notification.SellerOrderChanged)
 }
+
+func subscribeOrderingBuyerLifecycle(bus *events.Bus, m *ordering.Module) {
+	events.SubscribeNamed(bus, "ordering.buyer_deleted", m.OnBuyerDeleted)
+	events.SubscribeNamed(bus, "ordering.buyer_erasable", m.OnBuyerErasable)
+}

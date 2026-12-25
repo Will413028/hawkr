@@ -14,6 +14,7 @@ import {
 	orderingNotReceivedReportStatus,
 	orderingNotReceivedReportStatusSellerLabel,
 	orderingOrderRefundPartiallyRefunded,
+	orderingOrderRefundState,
 	orderingReturnRequestStatus,
 	orderingReturnRequestStatusSellerLabel,
 } from "@hawkr/ui-text/keys";
@@ -44,6 +45,12 @@ export function afterSaleStatusText(
 	entry: AfterSale | AfterSaleSummary,
 	role: AfterSaleRole,
 ): string {
+	if (entry.refundRevoked) {
+		return (
+			optionalText(ut, orderingOrderRefundState(OrderRefundState.REVOKED)) ??
+			ut(commonUnknown())
+		);
+	}
 	const returned = returnStatusOf(entry);
 	const notReceived = notReceivedStatusOf(entry);
 	const message =

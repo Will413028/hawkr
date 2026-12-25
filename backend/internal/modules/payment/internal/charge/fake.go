@@ -804,7 +804,7 @@ func (f *Fake) CreateRefund(ctx context.Context, in RefundInput) (RefundSnapshot
 	if f.refundCurrency != "" {
 		settlement.Currency = f.refundCurrency
 	}
-	snap := RefundSnapshot{ExternalID: id, State: f.refundNext, Amount: in.Amount, Currency: in.Currency}
+	snap := RefundSnapshot{ExternalID: id, AttemptID: in.IdempotencyKey, State: f.refundNext, Amount: in.Amount, Currency: in.Currency}
 	if !f.holdRefund {
 		snap.Settlement = settlement
 	}
@@ -957,6 +957,28 @@ func (f *Fake) SetDisputeStatus(externalID string, status DisputeStatus) error {
 		return fmt.Errorf("fake：沒有爭議 %s", externalID)
 	}
 	d.Status = status
+	return nil
+}
+
+func (f *Fake) SetDisputeFunds(externalID string, amount int64, currency string, debit *DisputeDebit) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, ok := f.disputes[externalID]
+	if !ok {
+		return fmt.Errorf("fake：沒有爭議 %s", externalID)
+	}
+	d.Amount, d.Currency, d.Debit = amount, currency, debit
+	return nil
+}
+
+func (f *Fake) SetDisputeDebitError(externalID string, err error) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, ok := f.disputes[externalID]
+	if !ok {
+		return fmt.Errorf("fake：沒有爭議 %s", externalID)
+	}
+	d.DebitErr = err
 	return nil
 }
 

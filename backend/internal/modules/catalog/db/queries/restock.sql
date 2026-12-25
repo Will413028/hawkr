@@ -62,3 +62,6 @@ WHERE q.claimed_until IS NOT NULL OR q.failed_at IS NOT NULL;
 SELECT s.id FROM catalog.product_skus s
 WHERE s.id = sqlc.arg(sku_id) AND s.product_id = sqlc.arg(product_id) AND s.deleted_at IS NULL
 FOR SHARE;
+
+-- name: ListDeletedSkuIDs :many
+SELECT id FROM catalog.product_skus WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND deleted_at IS NOT NULL ORDER BY id;

@@ -9,11 +9,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
-func (s *Service) OnAccountDeleted(ctx context.Context, e identity.AccountDeleted) error {
+func (s *Service) OnAccountErasable(ctx context.Context, e identity.AccountErasable) error {
 	return s.enqueue(ctx, RecipientArgs{AccountID: e.AccountID})
 }
 
-func (s *Service) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
+func (s *Service) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
 	return s.enqueue(ctx, RecipientArgs{AccountID: e.AccountID, Audience: string(model.AudienceBuyer)})
 }
 

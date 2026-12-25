@@ -217,8 +217,8 @@ async function openDraft(
 const changeButton = () =>
 	screen.getByRole("button", { name: "更改參考圖" }) as HTMLButtonElement;
 
-async function openEditor(submitAnswer: Submit) {
-	const opened = await openDraft(submitAnswer);
+async function openEditor(submitAnswer: Submit, images?: unknown[]) {
+	const opened = await openDraft(submitAnswer, images);
 	fireEvent.click(changeButton());
 	const dialog = await screen.findByRole("dialog", { name: "更改參考圖" });
 	const button = (name: string) =>
@@ -275,6 +275,30 @@ describe("詢價草稿的參考圖", () => {
 		expect(editor() === null).toBe(false);
 		reply.resolve(true);
 		await waitFor(() => expect(editor() === null).toBe(true));
+	});
+
+	it("已清除的圖不進編輯清單，仍能加新圖並儲存", async () => {
+		upload.mockResolvedValue(asset);
+		const submitAnswer = vi.fn(async (_answer: unknown) => true as const);
+		const gone = ["x", "y", "z"].map((id) => ({
+			key: id,
+			referenceImageId: id,
+		}));
+		const { dialog, button } = await openEditor(submitAnswer, gone);
+		expect(button("儲存").disabled).toBe(true);
+		fireEvent.change(
+			dialog.querySelector('input[type="file"]') as HTMLInputElement,
+			{ target: { files: [new File(["x"], "a.png", { type: "image/png" })] } },
+		);
+		await waitFor(() => expect(button("儲存").disabled).toBe(false));
+		fireEvent.click(button("儲存"));
+		await waitFor(() => expect(submitAnswer).toHaveBeenCalledTimes(1));
+		expect(
+			sent(submitAnswer)[0].referenceImages?.map((image) => [
+				image.referenceImageId,
+				image.stagedToken,
+			]),
+		).toEqual([[undefined, asset.stagedToken]]);
 	});
 
 	it("失敗留在視窗；同一份清單沿用冪等鍵，改了清單才換", async () => {

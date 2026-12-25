@@ -1,0 +1,130 @@
+{
+ "mutants": [
+  {
+   "id": "website-buyer-detail-ignores-cleared",
+   "stack": "website",
+   "file": "website/features/account/screens/orders/OrderDetailClient.tsx",
+   "old": "recipientRemoved={order.personalDataClearedAt !== undefined}",
+   "new": "recipientRemoved={false}",
+   "test": "features/account/screens/orders/buyerOrders.unit.test.ts keeps the district and tracking number",
+   "why": "買家詳情不看 clearedAt"
+  },
+  {
+   "id": "website-seller-detail-ignores-cleared",
+   "stack": "website",
+   "file": "website/features/seller-center/orders/OrderDetailClient.tsx",
+   "old": "const recipientRemoved = order.personalDataClearedAt !== undefined;",
+   "new": "const recipientRemoved = false;",
+   "test": "features/seller-center/orders/sellerOrders.unit.test.ts keeps the district, says why",
+   "why": "賣家詳情不看 clearedAt"
+  },
+  {
+   "id": "website-cleared-order-still-offers-reveal",
+   "stack": "website",
+   "file": "website/features/seller-center/orders/OrderDetailClient.tsx",
+   "old": "recipientRemoved || canViewRecipient || contact ? null : (",
+   "new": "canViewRecipient || contact ? null : (",
+   "test": "features/delegated-operations/delegated-orders.unit.test.ts has no reveal button once the order is cleared",
+   "why": "已清除仍顯示代行揭露按鈕"
+  },
+  {
+   "id": "website-reveal-cleared-does-not-reload",
+   "stack": "website",
+   "file": "website/lib/hooks/useSellerOrders.ts",
+   "old": "if (isPersonalDataCleared(error)) {",
+   "new": "if (!error) {",
+   "test": "features/delegated-operations/delegated-orders.unit.test.ts the reload succeeds",
+   "why": "揭露時發現已清除不重新載入"
+  },
+  {
+   "id": "website-csv-blank-name",
+   "stack": "website",
+   "file": "website/features/seller-center/orders/SellerOrdersPage.tsx",
+   "old": "order.personalDataClearedAt\n\t\t\t\t\t\t? t(\"removed\")\n\t\t\t\t\t\t: (order.recipient?.name ?? \"\"),",
+   "new": "order.recipient?.name ?? \"\",",
+   "test": "features/seller-center/orders/sellerOrders.unit.test.ts exports the removed label",
+   "why": "CSV 姓名欄輸出空白"
+  },
+  {
+   "id": "website-dashboard-ignores-cleared",
+   "stack": "website",
+   "file": "website/features/seller-center/dashboard/DashboardPage.tsx",
+   "old": "const removed = order.personalDataClearedAt !== undefined;",
+   "new": "const removed = false;",
+   "test": "features/seller-center/sellerOrderData.unit.test.ts shows the removed label in place of the recipient",
+   "why": "儀表板不看 clearedAt"
+  },
+  {
+   "id": "website-after-sale-detail-ignores-cleared",
+   "stack": "website",
+   "file": "website/features/account/screens/after-sales/AfterSaleDetailClient.tsx",
+   "old": "const removed = entry.personalDataClearedAt !== undefined;",
+   "new": "const removed = false;",
+   "test": "features/after-sales/after-sales-screens.unit.test.ts tells the buyer instead",
+   "why": "售後詳情不看 clearedAt"
+  },
+  {
+   "id": "website-seller-after-sale-ignores-cleared",
+   "stack": "website",
+   "file": "website/features/seller-center/orders/AfterSaleSellerSection.tsx",
+   "old": "showRemovedNotice={entry.id === noticeId}",
+   "new": "showRemovedNotice={false}",
+   "test": "features/after-sales/after-sales-screens.unit.test.ts tells the seller once",
+   "why": "賣家售後不說明已清除"
+  },
+  {
+   "id": "website-progress-reads-return-address",
+   "stack": "website",
+   "file": "website/features/after-sales/components/AfterSaleProgress.tsx",
+   "old": "approved: detail.value.shipBackDueAt !== undefined,",
+   "new": "approved: detail.value.returnAddress !== undefined,",
+   "test": "features/after-sales/after-sales-screens.unit.test.ts draws the same progress before and after clearing",
+   "why": "進度改回看會被清除的退貨地址"
+  },
+  {
+   "id": "admin-recipient-ignores-cleared",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/[orderNo]/page.tsx",
+   "old": "const removed = order.personalDataClearedAt !== undefined;",
+   "new": "const removed = false;",
+   "test": "tests/admin-orders.test.ts 詳情：已清除的訂單",
+   "why": "後台收件區塊不看 clearedAt"
+  },
+  {
+   "id": "admin-return-reveal-still-offered",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/[orderNo]/AfterSales.tsx",
+   "old": "!removed &&\n\t\t\t\t!revealed &&",
+   "new": "!revealed &&",
+   "test": "tests/admin-orders.test.ts 詳情：清除與否只看清除時間",
+   "why": "已清除仍顯示退貨揭露按鈕"
+  },
+  {
+   "id": "admin-recipient-reveal-still-offered",
+   "stack": "admin",
+   "file": "admin/src/app/admin/transactions/[orderNo]/page.tsx",
+   "old": "{!removed && !revealed && (",
+   "new": "{!revealed && (",
+   "test": "tests/admin-orders.test.ts 詳情：已清除的訂單",
+   "why": "已清除仍顯示收件揭露按鈕"
+  },
+  {
+   "id": "website-editor-keeps-cleared-images",
+   "stack": "website",
+   "file": "website/features/procurement-assistant/ReferenceImagesDialog.tsx",
+   "old": "images: withoutRemovedImages(saved),",
+   "new": "images: saved,",
+   "test": "features/procurement-assistant/__tests__/AssistantWorkspace.reference-images.test.ts 已清除的圖不進編輯清單，仍能加新圖並儲存",
+   "why": "已清除的圖佔滿名額或被送回伺服器而存不了"
+  },
+  {
+   "id": "website-spec-draft-keeps-cleared-images",
+   "stack": "website",
+   "file": "website/features/procurement-assistant/useReferenceImageDraft.ts",
+   "old": "withoutRemovedImages(saved ?? [])",
+   "new": "(saved ?? [])",
+   "test": "features/procurement-assistant/ReferenceImagesField.unit.test.ts 規格問題的草稿從還在的圖開始",
+   "why": "回答規格問題時把已清除的圖一起送回"
+  }
+ ]
+}

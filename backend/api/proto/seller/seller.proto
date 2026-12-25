@@ -203,9 +203,7 @@ message SellerMeta {
     reserved 4;             // was: status (PAYUNi mer_status raw value)
     string zip_code = 6;    // 賣家郵遞區號（運費路線推導用）
     string payuni_mer_id = 7; // PayUni 商家編號（該 stint 自己的 MerID — 歷史 stint 回歷史值）
-    // 店家此刻是否可以公開曝光、結帳可以下單（單體的 seller.pub_exposable_stores，經 exposure.Classify：營運中、沒有停權、KYC 流程核准含 PayUni、店名、logo 與
-    // 鄉鎮市區代碼齊全；ADR 2026-10-05-store-exposure-to-legacy 決策 3）。給 order-service 的結帳閘（9241）。
-    bool can_accept_orders = 8;
+    reserved 8;             // was: can_accept_orders
     string city = 9;         // 賣家城市（如「台北市」，商品列表/詳情用）
     string district = 10;    // 賣家地區（如「大安區」，商品列表/詳情用）
     string store_id = 11; // 賣家目前的 store-stint surrogate（② re-key；grandfather 期間 = account_id，delete+re-onboard 後與 account_id 分岔；數字字串，§6 響應側禁 int64，protonumericlint gate）

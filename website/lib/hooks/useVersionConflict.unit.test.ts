@@ -2,11 +2,21 @@
 
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import {
-	useVersionConflict,
-	VERSION_CONFLICT_RELOAD_FAILED,
-	versionConflictNotice,
-} from "./useVersionConflict";
+import { errorRef } from "@/lib/errors/coded";
+import { errorRefTextFor } from "@/lib/i18n/error-ref-text";
+import { useVersionConflict } from "./useVersionConflict";
+
+vi.mock("next-intl", async (importOriginal) =>
+	(await import("@/tests/mocks/next-intl-zh-tw")).nextIntlZhTW(importOriginal),
+);
+
+vi.mock("@/lib/i18n/ui-text", async () => {
+	const { errorRefTextFor } = await import("@/lib/i18n/error-ref-text");
+	return {
+		useErrorRefText: () => (ref: Parameters<typeof errorRefTextFor>[1]) =>
+			errorRefTextFor("zh-TW", ref),
+	};
+});
 
 describe("useVersionConflict", () => {
 	it("重新載入、採用最新版本、通知預設提示", async () => {
@@ -59,13 +69,25 @@ describe("useVersionConflict", () => {
 		);
 		expect(await result.current()).toBe(false);
 		expect(adopt).not.toHaveBeenCalled();
-		expect(notify).toHaveBeenCalledWith(VERSION_CONFLICT_RELOAD_FAILED);
+		expect(notify).toHaveBeenCalledWith(
+			errorRefTextFor("zh-TW", errorRef("common.versionReloadFailed")),
+		);
 	});
 
-	it("文字提示：保留輸入、已載入最新版本", () => {
-		expect(versionConflictNotice("聯絡資訊")).toBe(
-			"聯絡資訊已在其他地方更新，已載入最新版本，你輸入的內容仍保留，請確認後再儲存。",
+	it("呼叫端給了失敗提示就用它", async () => {
+		const notify = vi.fn();
+		const { result } = renderHook(() =>
+			useVersionConflict({
+				reload: async () => {
+					throw new Error("down");
+				},
+				adopt: vi.fn(),
+				notify,
+				notice: "已更新",
+				reloadFailed: "報價載入失敗",
+			}),
 		);
-		expect(versionConflictNotice("申請資料", "送出")).toContain("再送出。");
+		expect(await result.current()).toBe(false);
+		expect(notify).toHaveBeenCalledWith("報價載入失敗");
 	});
 });

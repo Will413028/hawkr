@@ -31,6 +31,7 @@ import {
 } from "@hawkr/ui-text/keys";
 import type { ChipColor } from "@/components/ui/Chip";
 import { formatTaipeiDateTime } from "@/lib/date/taipei";
+import { type ErrorRef, errorRef } from "@/lib/errors/coded";
 import { optionalText, type UiText } from "@/lib/i18n/ui-text";
 import {
 	appealBlockedReason,
@@ -315,9 +316,13 @@ export function rejectionCooldownWarning(
 	return ut(sellerMeasureRejectionCooldownWarning({ days }));
 }
 
-export const MEASURE_LOAD_FAILED_TITLE = "無法載入措施紀錄";
-export const MEASURE_LOAD_FAILED_DESCRIPTION = "請檢查網路後再試一次。";
-export const MEASURE_NOT_FOUND_TITLE = "找不到這項措施";
-export const MEASURE_NOT_FOUND_DESCRIPTION =
-	"這項措施不存在，或不屬於目前的帳號。";
+export const MEASURE_LOAD_FAILED_TITLE: ErrorRef =
+	errorRef("measure.loadFailed");
+export const MEASURE_LOAD_FAILED_DESCRIPTION: ErrorRef = errorRef(
+	"measure.loadFailedHint",
+);
+export const MEASURE_NOT_FOUND_TITLE: ErrorRef = errorRef("measure.notFound");
+export const MEASURE_NOT_FOUND_DESCRIPTION: ErrorRef = errorRef(
+	"measure.notFoundHint",
+);
 export const MEASURE_NOT_FOUND_ACTION = "回到措施與申覆";

@@ -12,6 +12,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func TestIdentityHashesOutliveThePIIPurgeAndFeedLaterSnapshots(t *testing.T) {
@@ -22,7 +23,7 @@ func TestIdentityHashesOutliveThePIIPurgeAndFeedLaterSnapshots(t *testing.T) {
 	if n := f.count(t, "SELECT count(*) FROM seller.account_identity_hashes WHERE source_store_id = $1 AND account_id = $2 AND field = 'TAX_ID'", s.StoreID, account); n != 1 {
 		t.Fatalf("統編一把金鑰一列：%d", n)
 	}
-	_, err := f.module.CloseCurrent(ctx, account)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, account)
 	must(t, err)
 	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 1 {
@@ -32,7 +33,7 @@ func TestIdentityHashesOutliveThePIIPurgeAndFeedLaterSnapshots(t *testing.T) {
 		t.Fatalf("防詐保存的 hash 不隨個資清理刪除：%d", n)
 	}
 	m := f.terminate(t, s.StoreID, GroundFraud)
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id = $1 AND kind = 'TAX_ID'", m.ID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text AND mi.kind = 'TAX_ID'", m.ID); n != 1 {
 		t.Fatalf("快照要含已清理的舊 stint 的統編：%d", n)
 	}
 	other, _ := f.open(t)
@@ -54,7 +55,7 @@ func TestIdentityHashesExpireFiveYearsAfterTheStintCloses(t *testing.T) {
 	if openStore() == 0 {
 		t.Fatal("營業中的店也要有防詐保存的列")
 	}
-	_, err := f.module.CloseCurrent(ctx, account)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, account)
 	must(t, err)
 	closedAt := f.now
 	rows := func() int64 {
@@ -114,7 +115,7 @@ func TestStartupKeyCheckCoversTheAccountIdentityHashes(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	account, _ := f.loadedStore(t, true)
-	_, err := f.module.CloseCurrent(ctx, account)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, account)
 	must(t, err)
 	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	if n, err := f.module.PurgePII(ctx); err != nil || n != 1 {

@@ -134,15 +134,17 @@ UPDATE moderation.cases
 SET reversed_at = sqlc.arg(reversed_at), reversed_by_admin_id = sqlc.arg(admin_id), reverse_reason = sqlc.arg(reason)
 WHERE id = sqlc.arg(id) AND closed_at IS NOT NULL AND decision_action = 'HIDE' AND reversed_at IS NULL;
 
--- name: ClearExpiredDescriptionsBatch :execrows
-UPDATE moderation.reports SET description = NULL
-WHERE id IN (
-    SELECT r.id FROM moderation.reports r
-    JOIN moderation.cases c ON c.id = r.case_id
-    WHERE r.description IS NOT NULL AND c.closed_at IS NOT NULL AND c.closed_at < sqlc.arg(cutoff)
-    ORDER BY r.id
-    LIMIT sqlc.arg(max_rows)::int
-);
+-- name: ListExpiredDescriptions :many
+SELECT r.id, r.reporter_buyer_id, r.reporter_store_id FROM moderation.reports r
+JOIN moderation.cases c ON c.id = r.case_id
+WHERE r.description IS NOT NULL AND c.closed_at IS NOT NULL AND c.closed_at < sqlc.arg(cutoff)
+  AND r.id > sqlc.arg(after_id)::uuid
+ORDER BY r.id
+LIMIT sqlc.arg(max_rows)::int
+FOR UPDATE OF r;
+
+-- name: ClearDescriptionsByID :execrows
+UPDATE moderation.reports SET description = NULL WHERE id = ANY (sqlc.arg(ids)::uuid[]);
 
 -- name: ClearReporterDescriptions :execrows
 UPDATE moderation.reports SET description = NULL WHERE reporter_buyer_id = sqlc.arg(reporter_buyer_id) AND description IS NOT NULL;
@@ -150,16 +152,17 @@ UPDATE moderation.reports SET description = NULL WHERE reporter_buyer_id = sqlc.
 -- name: DeleteReporterRequests :execrows
 DELETE FROM moderation.report_requests WHERE reporter_buyer_id = sqlc.arg(reporter_buyer_id);
 
--- name: DeleteExpiredReportRequestsBatch :execrows
-DELETE FROM moderation.report_requests
-WHERE report_id IN (
-    SELECT q.report_id
-    FROM moderation.report_requests q
-    JOIN moderation.reports r ON r.id = q.report_id
-    JOIN moderation.cases c ON c.id = r.case_id
-    WHERE c.closed_at IS NOT NULL AND c.closed_at < sqlc.arg(cutoff)
-    LIMIT sqlc.arg(max_rows)::int
-);
+-- name: ListExpiredReportRequests :many
+SELECT q.report_id, q.reporter_buyer_id, q.reporter_store_id FROM moderation.report_requests q
+JOIN moderation.reports r ON r.id = q.report_id
+JOIN moderation.cases c ON c.id = r.case_id
+WHERE c.closed_at IS NOT NULL AND c.closed_at < sqlc.arg(cutoff) AND q.report_id > sqlc.arg(after_id)::uuid
+ORDER BY q.report_id
+LIMIT sqlc.arg(max_rows)::int
+FOR UPDATE OF q;
+
+-- name: DeleteReportRequestsByReport :execrows
+DELETE FROM moderation.report_requests WHERE report_id = ANY (sqlc.arg(report_ids)::uuid[]);
 
 -- name: DeleteReporterDailyCount :execrows
 DELETE FROM moderation.reporter_daily_counts WHERE reporter_buyer_id = sqlc.arg(reporter_buyer_id);
@@ -211,3 +214,14 @@ SELECT case_id, count(*)::bigint AS reports
 FROM moderation.reports
 WHERE case_id = ANY(sqlc.arg(case_ids)::uuid[])
 GROUP BY case_id;
+
+-- name: ListErasableBuyersWithReporterData :many
+SELECT eb.buyer_id FROM buyer.pub_erasable_buyers() AS eb
+WHERE eb.buyer_id > sqlc.arg(after_id)::bigint
+  AND (
+    EXISTS (SELECT 1 FROM moderation.reports r WHERE r.reporter_buyer_id = eb.buyer_id AND r.description IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM moderation.report_requests q WHERE q.reporter_buyer_id = eb.buyer_id)
+    OR EXISTS (SELECT 1 FROM moderation.reporter_daily_counts c WHERE c.reporter_buyer_id = eb.buyer_id)
+  )
+ORDER BY eb.buyer_id
+LIMIT sqlc.arg(max_rows)::int;

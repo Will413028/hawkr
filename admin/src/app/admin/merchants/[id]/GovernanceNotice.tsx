@@ -1,12 +1,11 @@
 "use client";
 
 import { ConnectError } from "@connectrpc/connect";
-import { isNoResponse } from "@hawkr/api/connect/errors";
 import { submitError } from "@hawkr/api/connect/submit";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
 import { defaultErrorTextZhTW } from "@hawkr/ui-text/zh-TW";
 import type { Ref } from "react";
-import { errorMessage } from "@/lib/error-text";
+import { connectErrorText, errorMessage } from "@/lib/error-text";
 import { ApiClientError } from "@/services/api-error";
 
 export interface GovernanceNotice {
@@ -28,9 +27,7 @@ function NoticeText({ text }: { text: GovernanceNotice["text"] }) {
 
 export function governanceErrorText(caught: unknown, fallback: string): string {
 	if (!(caught instanceof ApiClientError)) {
-		return caught instanceof Error && !isNoResponse(caught)
-			? caught.message
-			: fallback;
+		return connectErrorText(caught, fallback);
 	}
 	const code = typeof caught.code === "number" ? `（代碼 ${caught.code}）` : "";
 	const trace = caught.traceId ? `（追蹤編號 ${caught.traceId}）` : "";

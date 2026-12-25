@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ActionResult } from "@/lib/connect-action";
+import { ShownError } from "@/lib/error-text";
 import { keepConfirmed, matchFoundIds } from "./ProspectMatchDialog";
 
 export type FailedAction = Extract<ActionResult, { ok: false }>;
@@ -52,7 +53,7 @@ export function useProspectMatchRetry<T>({
 			onFailure(result);
 			return;
 		}
-		throw new Error(result.text);
+		throw new ShownError(result.text);
 	};
 
 	return { pending, submit, confirm, cancel: () => setPending(null) };

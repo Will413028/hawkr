@@ -84,9 +84,9 @@
     {
       "id": "conversation-delete-images",
       "stack": "go-integration",
-      "file": "backend/internal/modules/procurement/internal/conversation/conversation.go",
-      "old": "return refimage.DeleteOfRequest(ctx, q, s.Media, conv.RequestID, s.Now())",
-      "new": "_ = refimage.DeleteOfRequest\n\t\treturn nil",
+      "file": "backend/internal/modules/procurement/internal/retention/conversation.go",
+      "old": "if err := refimage.DeleteOfRequest(ctx, q, s.media, conv.RequestID, s.now()); err != nil {\n\t\treturn err\n\t}",
+      "new": "_ = refimage.DeleteOfRequest",
       "test": "internal/app ^TestDeletingTheConversationDeletesEveryReferenceImage$",
       "why": "刪對話不刪圖：預期紅在「參考圖：保留 2 張、刪除 0 張」"
     },
@@ -94,7 +94,7 @@
       "id": "buyer-delete-images",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/retention/retention.go",
-      "old": "return refimage.DeleteOfBuyer(ctx, q, s.media, b, s.now())",
+      "old": "return refimage.DeleteOfBuyer(ctx, q, s.media, b, kept, s.now())",
       "new": "_ = refimage.DeleteOfBuyer\n\t\treturn 0, nil",
       "test": "internal/app ^TestDeletingTheBuyerDeletesEveryReferenceImage$",
       "why": "刪帳號不刪圖：預期紅在「參考圖：保留 2 張、刪除 0 張」"
@@ -112,8 +112,8 @@
       "id": "accepted-conversation-keeps",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/store/reference_images.sql.go",
-      "old": "WHERE i.request_id = $2 AND i.deleted_at IS NULL\n  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id)",
-      "new": "WHERE i.request_id = $2 AND i.deleted_at IS NULL\n  AND (true OR NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id))",
+      "old": "WHERE i.request_id = $2 AND i.deleted_at IS NULL\n  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL)",
+      "new": "WHERE i.request_id = $2 AND i.deleted_at IS NULL\n  AND (true OR NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL))",
       "test": "internal/app ^TestReferenceImagesOfAnAcceptedRequestAreKept$",
       "why": "有成交仍隨對話刪除：預期紅在對話刪除後的「保留 0 張、刪除 1 張」"
     },
@@ -121,8 +121,8 @@
       "id": "accepted-buyer-keeps",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/store/reference_images.sql.go",
-      "old": "r.buyer_id = $2) AND i.deleted_at IS NULL\n  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id)",
-      "new": "r.buyer_id = $2) AND i.deleted_at IS NULL\n  AND (true OR NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id))",
+      "old": "r.buyer_id = $2) AND i.request_id <> ALL($3::uuid[]) AND i.deleted_at IS NULL\n  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL)",
+      "new": "r.buyer_id = $2) AND i.request_id <> ALL($3::uuid[]) AND i.deleted_at IS NULL\n  AND (true OR NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL))",
       "test": "internal/app ^TestReferenceImagesOfAnAcceptedRequestAreKept$",
       "why": "有成交仍隨帳號刪除：預期紅在帳號刪除後的「保留 0 張、刪除 1 張」（對話刪除那步仍保留）"
     },
@@ -188,15 +188,6 @@
       "new": "{error && !error ? (",
       "test": "features/procurement-assistant/ReferenceImagesField.unit.test.ts 上傳失敗顯示錯誤，已附的圖不動",
       "why": "不顯示上傳錯誤：預期紅在 findByRole alert"
-    },
-    {
-      "id": "web-removed-label",
-      "stack": "website",
-      "file": "website/features/procurement-assistant/ReferenceImagesField.tsx",
-      "old": "image && !image.url ? (",
-      "new": "image && image.key === \"\" ? (",
-      "test": "features/procurement-assistant/ReferenceImagesField.unit.test.ts 沒有網址的圖顯示買家已移除",
-      "why": "已移除的圖不標示：預期紅在 getByText 買家已移除"
     },
     {
       "id": "skip-refuses-images",
@@ -427,8 +418,8 @@
       "id": "web-invalid-result-keeps-turn",
       "stack": "website",
       "file": "website/features/procurement-assistant/useProcurementSession.ts",
-      "old": "turns: answer.keepResults\n\t\t\t\t\t\t\t\t\t\t? s.turns.filter((t) => t.id !== clientRequestId)\n\t\t\t\t\t\t\t\t\t\t: s.turns,\n\t\t\t\t\t\t\t\t\terror: TURN_RESULT_INVALID",
-      "new": "turns: s.turns,\n\t\t\t\t\t\t\t\t\terror: TURN_RESULT_INVALID",
+      "old": "turns: answer.keepResults\n\t\t\t\t\t\t\t\t\t\t? s.turns.filter((t) => t.id !== clientRequestId)\n\t\t\t\t\t\t\t\t\t\t: s.turns,\n\t\t\t\t\t\t\t\t\terror: turnResultInvalid(defaults)",
+      "new": "turns: s.turns,\n\t\t\t\t\t\t\t\t\terror: turnResultInvalid(defaults)",
       "test": "features/procurement-assistant/useProcurementSession.address.unit.test.ts 回應沒有結果時收回買家訊息，重試不會重複",
       "why": "重試後同一句出現兩次；turns toEqual([]) 要紅"
     }

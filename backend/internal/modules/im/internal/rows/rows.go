@@ -20,13 +20,14 @@ type MessageRow struct {
 	CreatedAt      time.Time
 	ErasedAt       *time.Time
 	Hidden         bool
+	AuthorGone     bool
 }
 
 func Message(r MessageRow) model.Message {
 	m := model.Message{
 		ID: r.ID, ConversationID: r.ConversationID, Seq: r.Seq,
 		SenderKind: model.PartyKind(r.SenderKind), Type: model.MessageType(r.MessageType),
-		CreatedAt: r.CreatedAt, Hidden: r.Hidden, Erased: r.ErasedAt != nil,
+		CreatedAt: r.CreatedAt, Hidden: r.Hidden, Erased: r.ErasedAt != nil || r.AuthorGone,
 	}
 	if m.Hidden || m.Erased {
 		return m
@@ -54,8 +55,8 @@ func After(in []store.ListMessagesAfterRow) []model.Message {
 	return out
 }
 
-func PreviewOf(senderKind, messageType string, content *string, erasedAt *time.Time, hidden bool) model.Preview {
-	p := model.Preview{Type: model.MessageType(messageType), SenderKind: model.PartyKind(senderKind), Hidden: hidden, Erased: erasedAt != nil}
+func PreviewOf(senderKind, messageType string, content *string, erased, hidden bool) model.Preview {
+	p := model.Preview{Type: model.MessageType(messageType), SenderKind: model.PartyKind(senderKind), Hidden: hidden, Erased: erased}
 	if hidden || p.Erased || content == nil || p.Type != model.TypeText {
 		return p
 	}

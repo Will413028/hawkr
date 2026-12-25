@@ -28,8 +28,6 @@ const MAX_MESSAGE_LENGTH = 2000;
 
 const PENDING_PLACEHOLDER = "執行中，暫時無法輸入訊息...";
 
-const STOP_UNAVAILABLE_HINT = "目前無法確認這一輪的執行狀態，暫時不能停止";
-
 const RECORDED_FIELD_ICON: Readonly<Record<string, AppIconName>> = {
 	item: "goods",
 	quantity: "cubes",
@@ -384,6 +382,7 @@ export function ProcurementClarifyComposer({
 	onStop,
 }: ProcurementClarifyComposerProps) {
 	const t = useTranslations("procurementAssistant");
+	const te = useTranslations("errors.procurement");
 	const ut = useUiText();
 	const [validationError, setValidationError] = React.useState<string | null>(
 		null,
@@ -450,7 +449,10 @@ export function ProcurementClarifyComposer({
 					role="alert"
 				>
 					{overLimit
-						? `單則訊息上限 ${maxLength} 字，目前 ${draftLength} 字。`
+						? te("messageTooLongCount", {
+								max: maxLength,
+								count: draftLength,
+							})
 						: validationError}
 				</p>
 			) : null}
@@ -530,7 +532,7 @@ export function ProcurementClarifyComposer({
 								loadingLabel="停止中"
 								onClick={onStop}
 								className="min-h-11 min-w-11 shrink-0"
-								title={canStop ? undefined : STOP_UNAVAILABLE_HINT}
+								title={canStop ? undefined : te("stopUnavailable")}
 								aria-describedby={
 									canStop ? undefined : "procurement-clarify-stop-hint"
 								}
@@ -539,7 +541,7 @@ export function ProcurementClarifyComposer({
 							</Button>
 							{canStop ? null : (
 								<span id="procurement-clarify-stop-hint" className="sr-only">
-									{STOP_UNAVAILABLE_HINT}
+									{te("stopUnavailable")}
 								</span>
 							)}
 						</>

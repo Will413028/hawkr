@@ -19,12 +19,14 @@ func TestRefundStatesFollowThePaymentStatusAndStayInProgressWhenPaymentHasNoReco
 		found  bool
 		want   model.RefundState
 	}{
-		"not found": {found: false, want: model.RefundStateInProgress},
-		"pending":   {status: payment.RefundPending, found: true, want: model.RefundStateInProgress},
-		"refunding": {status: payment.RefundRefunding, found: true, want: model.RefundStateInProgress},
-		"succeeded": {status: payment.RefundSucceeded, found: true, want: model.RefundStateRefunded},
-		"failed":    {status: payment.RefundFailed, found: true, want: model.RefundStateNotCompleted},
-		"anomaly":   {status: payment.RefundAnomaly, found: true, want: model.RefundStateNotCompleted},
+		"not found":            {found: false, want: model.RefundStateInProgress},
+		"pending":              {status: payment.RefundPending, found: true, want: model.RefundStateInProgress},
+		"refunding":            {status: payment.RefundRefunding, found: true, want: model.RefundStateInProgress},
+		"succeeded":            {status: payment.RefundSucceeded, found: true, want: model.RefundStateRefunded},
+		"needs action":         {status: payment.RefundNeedsAction, found: true, want: model.RefundStateNotCompleted},
+		"anomaly":              {status: payment.RefundAnomaly, found: true, want: model.RefundStateNotCompleted},
+		"refunded externally":  {status: payment.RefundRefundedExternally, found: true, want: model.RefundStateRefunded},
+		"recovered by dispute": {status: payment.RefundRecoveredByDispute, found: true, want: model.RefundStateRefunded},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -104,7 +106,7 @@ func TestOrderRefundsCoverAPaymentThatArrivedAfterAnUnpaidCancellation(t *testin
 		},
 		"refund recorded on a payment no longer successful": {
 			status: payment.PaymentAnomaly,
-			refund: []payment.PaymentRefund{{RequestKey: lateKey, Status: payment.RefundFailed, Amount: 640}},
+			refund: []payment.PaymentRefund{{RequestKey: lateKey, Status: payment.RefundNeedsAction, Amount: 640}},
 			want:   &model.OrderRefund{State: model.RefundStateNotCompleted, Amount: 640},
 		},
 	} {
@@ -133,6 +135,17 @@ func TestOrderRefundsCoverAPaymentThatArrivedAfterAnUnpaidCancellation(t *testin
 	}
 }
 
+func TestAWaivedRefundIsReportedAsRevoked(t *testing.T) {
+	t.Parallel()
+	order := uuid.NewV7()
+	refunds := []payment.PaymentRefund{{RequestKey: "return:a", Status: payment.RefundWaived, Amount: 660}}
+	got := refundStates([]refundSubject{{orderID: order, requestKey: "return:a", amount: 660}}, refunds)[order]
+	want := []model.OrderRefund{{State: model.RefundStateRevoked, Amount: 660}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("refunds = %+v, want %+v", got, want)
+	}
+}
+
 func TestRefundStatesKeepEveryRefundOfAnOrderWithItsSource(t *testing.T) {
 	t.Parallel()
 	order, returned, lost, given := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
@@ -141,7 +154,7 @@ func TestRefundStatesKeepEveryRefundOfAnOrderWithItsSource(t *testing.T) {
 		{orderID: order, sourceID: lost, requestKey: model.NotReceivedRefundKey(lost), amount: 30},
 		{orderID: order, sourceID: given, requestKey: model.SellerRefundKey(given), amount: 20},
 	}, []payment.PaymentRefund{
-		{RequestKey: "notreceived:" + lost.String(), Status: payment.RefundFailed, Amount: 30},
+		{RequestKey: "notreceived:" + lost.String(), Status: payment.RefundNeedsAction, Amount: 30},
 		{RequestKey: "return:" + returned.String(), Status: payment.RefundSucceeded, Amount: 50},
 	})[order]
 	want := []model.OrderRefund{

@@ -21,8 +21,161 @@
     "confirm.quantity_unit": {
       "message": "Ask the seller whether they can supply {quantity} {unit}"
     },
+    "error.answer_blank": {
+      "message": "Your answer cannot be blank."
+    },
+    "error.answer_exactly_one": {
+      "message": "Do exactly one of these: select an option, type an answer, or skip."
+    },
+    "error.answer_integer_required": {
+      "message": "Enter a whole number."
+    },
+    "error.answer_too_long": {
+      "message": "Your answer cannot be longer than {max} characters."
+    },
+    "error.approval_not_found": {
+      "message": "This publishing confirmation could not be found."
+    },
+    "error.buyer_note_too_long": {
+      "message": "The note can be at most {max} characters."
+    },
+    "error.candidate_not_found": {
+      "message": "This matching store could not be found."
+    },
+    "error.candidate_required": {
+      "message": "Select at least one store."
+    },
+    "error.candidate_search_not_found": {
+      "message": "This store search could not be found."
+    },
+    "error.candidate_set_not_found": {
+      "message": "This list of matching stores could not be found."
+    },
+    "error.conversation_deleted": {
+      "message": "The conversation you sent this from has been deleted."
+    },
+    "error.conversation_not_found": {
+      "message": "This conversation could not be found."
+    },
+    "error.deadline_invalid": {
+      "message": "The reply deadline is not a valid date."
+    },
+    "error.deadline_past": {
+      "message": "The reply deadline cannot be earlier than today."
+    },
+    "error.deadline_too_far": {
+      "message": "The reply deadline cannot be more than {max} days from today."
+    },
+    "error.delivery_area_required": {
+      "message": "Select a delivery area."
+    },
+    "error.handling_days_range": {
+      "message": "Business days to ship must be from {min} to {max}."
+    },
+    "error.handling_days_required": {
+      "message": "Enter how many business days after payment you will ship."
+    },
+    "error.inquiry_not_found": {
+      "message": "This quote request could not be found."
+    },
+    "error.interrupt_not_found": {
+      "message": "This question could not be found."
+    },
+    "error.item_ambiguous": {
+      "message": "We couldn't match this item to a single category. Describe it in a regular message instead."
+    },
+    "error.message_empty": {
+      "message": "The message cannot be empty."
+    },
+    "error.message_too_long": {
+      "message": "The message cannot be longer than {max} characters."
+    },
+    "error.nothing_to_rewind": {
+      "message": "There is nothing to undo for this field."
+    },
+    "error.offered_quantity_range": {
+      "message": "Supply quantity must be a whole number from 1 to {max}."
+    },
+    "error.option_or_text_required": {
+      "message": "Select an option or type an answer."
+    },
+    "error.price_overflow": {
+      "message": "Quantity times unit price is too large to calculate. Narrow the unit price range."
+    },
+    "error.price_range_invalid": {
+      "message": "The expected unit price limits must be positive whole numbers, and the lower limit cannot exceed the upper limit."
+    },
+    "error.promised_date_invalid": {
+      "message": "The estimated delivery date is not a valid date."
+    },
+    "error.publication_not_found": {
+      "message": "This published request could not be found."
+    },
+    "error.quantity_not_skippable": {
+      "message": "Quantity cannot be skipped."
+    },
+    "error.quantity_or_unit_required": {
+      "message": "Enter a quantity or select a unit."
+    },
+    "error.quantity_required": {
+      "message": "Enter a quantity."
+    },
+    "error.quote_amount_negative": {
+      "message": "{field} cannot be negative."
+    },
+    "error.quote_not_found": {
+      "message": "This quote could not be found."
+    },
+    "error.quote_text_invalid_characters": {
+      "message": "{field} contains characters that cannot be used."
+    },
+    "error.quote_text_too_long": {
+      "message": "{field} can be at most {max} characters."
+    },
+    "error.quote_version_not_found": {
+      "message": "This version of the quote could not be found."
+    },
     "error.range_currency_mismatch": {
       "message": "The quote currency differs from the currency of the buyer's requested price range, so the quote cannot be submitted"
+    },
+    "error.reference_image_not_found": {
+      "message": "This reference image could not be found."
+    },
+    "error.reference_images_duplicate": {
+      "message": "The same reference image was added twice."
+    },
+    "error.reference_images_spec_only": {
+      "message": "Reference images can only be attached to the specification."
+    },
+    "error.reference_images_too_many": {
+      "message": "You can attach up to {max} reference images."
+    },
+    "error.request_conversation_not_found": {
+      "message": "The conversation for this request could not be found."
+    },
+    "error.request_not_found": {
+      "message": "This request could not be found."
+    },
+    "error.run_not_found": {
+      "message": "This task could not be found."
+    },
+    "error.submit_too_frequent": {
+      "message": "You are sending too often. Please try again later."
+    },
+    "error.title_invalid": {
+      "message": "The title must be 1 to {max} characters with no line breaks."
+    },
+    "error.too_many_runs": {
+      "message": "You have reached the limit of requests in progress. Wait for one to finish before sending another."
+    },
+    "error.too_many_watchers": {
+      "message": "Too many people are watching right now. Please try again later."
+    },
+    "error.unit_required": {
+      "message": "Select a unit."
+    },
+    "error.valid_days_invalid": {
+      "message": "The quote must be valid for 7, 14, 30, 60 or 90 days."
     },
     "fact.pair": {
       "message": "{label}: {content}"
@@ -65,6 +218,24 @@
     },
     "prompt.unit": {
       "message": "Which unit should this order use?"
+    },
+    "quote.field.deviation": {
+      "message": "Differences from the request"
+    },
+    "quote.field.goods_amount": {
+      "message": "Goods amount"
+    },
+    "quote.field.shipping_amount": {
+      "message": "Shipping fee"
+    },
+    "quote.field.spec_note": {
+      "message": "Specification notes"
+    },
+    "quote.field.terms_note": {
+      "message": "Terms"
+    },
+    "quote.field.total_amount": {
+      "message": "Total amount"
     },
     "reject.budget_range": {
       "message": "Budget per unit must be between NT$1 and NT${max}"

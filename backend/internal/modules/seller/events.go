@@ -32,7 +32,11 @@ type StoreSuspended = model.StoreSuspended
 
 type StoreUnsuspended = model.StoreUnsuspended
 
-type StorePendingDeletion = model.StorePendingDeletion
+type StoreClosing = model.StoreClosing
+
+type StoreClosingReasonAdded = model.StoreClosingReasonAdded
+
+type StoreResumed = model.StoreResumed
 
 type StoreClosed = model.StoreClosed
 

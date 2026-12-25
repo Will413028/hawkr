@@ -236,6 +236,8 @@ export const queryKeys = {
 			["seller", ...idPrefix(id), "onboarding"] as const,
 		paymentAccount: (id: QueryIdentity) =>
 			["seller", ...idPrefix(id), "payment-account"] as const,
+		closedStorePayouts: (id: QueryIdentity) =>
+			["seller", ...idPrefix(id), "closed-store-payouts"] as const,
 		contactEmail: (id: QueryIdentity) =>
 			["seller", ...idPrefix(id), "contact-email"] as const,
 		dashboard: (id: QueryIdentity) =>

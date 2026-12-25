@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	addressErrorRef,
 	addressFormSchema,
 	addressFormSchemaFor,
 } from "@/lib/addresses/schema";
@@ -9,6 +10,8 @@ describe("addressFormSchema", () => {
 		const result = addressFormSchema.safeParse({
 			receiverName: "王小明",
 			receiverPhone: "0912-345-678",
+			regionCode: "TW",
+			postalCode: "",
 			countyCode: "63000",
 			locality: "63000020",
 			detail: "信義路一段 1 號",
@@ -22,6 +25,8 @@ describe("addressFormSchema", () => {
 		const result = addressFormSchema.safeParse({
 			receiverName: "王小明",
 			receiverPhone: "0912345678",
+			regionCode: "TW",
+			postalCode: "",
 			countyCode: "63000",
 			locality: "66000060",
 			detail: "信義路一段 1 號",
@@ -30,14 +35,23 @@ describe("addressFormSchema", () => {
 
 		expect(result.success).toBe(false);
 		expect(result.error?.flatten().fieldErrors.locality).toContain(
-			"「西屯區」不屬於「臺北市」",
+			"account.localityOutsideCounty",
 		);
+		expect(
+			addressErrorRef("account.localityOutsideCounty", {
+				regionCode: "TW",
+				countyCode: "63000",
+				locality: "66000060",
+			}).values,
+		).toEqual({ town: "西屯區", county: "臺北市" });
 	});
 
 	it("rejects an unknown county and an unknown town code", () => {
 		const result = addressFormSchema.safeParse({
 			receiverName: "王小明",
 			receiverPhone: "0912345678",
+			regionCode: "TW",
+			postalCode: "",
 			countyCode: "99999",
 			locality: "99999999",
 			detail: "信義路一段 1 號",
@@ -46,14 +60,16 @@ describe("addressFormSchema", () => {
 
 		expect(result.success).toBe(false);
 		const errors = result.error?.flatten().fieldErrors;
-		expect(errors?.countyCode).toContain("縣市不在台灣行政區清單內");
-		expect(errors?.locality).toContain("鄉鎮市區不在台灣行政區清單內");
+		expect(errors?.countyCode).toContain("account.countyUnknown");
+		expect(errors?.locality).toContain("account.localityUnknown");
 	});
 
 	it("rejects an empty town code instead of sending it", () => {
 		const result = addressFormSchema.safeParse({
 			receiverName: "王小明",
 			receiverPhone: "0912345678",
+			regionCode: "TW",
+			postalCode: "",
 			countyCode: "63000",
 			locality: "",
 			detail: "信義路一段 1 號",
@@ -62,7 +78,7 @@ describe("addressFormSchema", () => {
 
 		expect(result.success).toBe(false);
 		expect(result.error?.flatten().fieldErrors.locality).toContain(
-			"請選擇鄉鎮市區",
+			"account.localityRequired",
 		);
 	});
 
@@ -70,6 +86,8 @@ describe("addressFormSchema", () => {
 		const result = addressFormSchema.safeParse({
 			receiverName: "王小明",
 			receiverPhone: "0912345678",
+			regionCode: "TW",
+			postalCode: "",
 			countyCode: "63000",
 			locality: "63000020",
 			detail: "路".repeat(256),
@@ -78,7 +96,7 @@ describe("addressFormSchema", () => {
 
 		expect(result.success).toBe(false);
 		expect(result.error?.flatten().fieldErrors.detail).toContain(
-			"詳細地址最長 255 字",
+			"account.detailTooLong",
 		);
 	});
 
@@ -86,6 +104,8 @@ describe("addressFormSchema", () => {
 		const result = addressFormSchema.safeParse({
 			receiverName: "王小明",
 			receiverPhone: "0212345678",
+			regionCode: "TW",
+			postalCode: "",
 			countyCode: "63000",
 			locality: "63000020",
 			detail: "信義路一段 1 號",
@@ -94,7 +114,7 @@ describe("addressFormSchema", () => {
 
 		expect(result.success).toBe(false);
 		expect(result.error?.flatten().fieldErrors.receiverPhone).toContain(
-			"請輸入 09 開頭的台灣手機號碼",
+			"account.mobileInvalid",
 		);
 	});
 
@@ -102,6 +122,8 @@ describe("addressFormSchema", () => {
 		const base = {
 			receiverName: "王小明",
 			receiverPhone: "0912345678",
+			regionCode: "TW",
+			postalCode: "",
 			countyCode: "63000",
 			locality: "63000020",
 			isDefault: false,
@@ -113,13 +135,15 @@ describe("addressFormSchema", () => {
 			const result = addressFormSchema.safeParse({ ...base, detail });
 			expect(result.success).toBe(false);
 			expect(result.error?.flatten().fieldErrors.detail).toContain(
-				"請輸入詳細地址",
+				"account.detailRequired",
 			);
 		}
 	});
 	it("accepts one-character and long receiver names; the length cap is the server's", () => {
 		const base = {
 			receiverPhone: "0912-345-678",
+			regionCode: "TW",
+			postalCode: "",
 			countyCode: "63000",
 			locality: "63000020",
 			detail: "信義路一段 1 號",
@@ -139,6 +163,8 @@ describe("addressFormSchema", () => {
 		const base = {
 			receiverName: "王小明",
 			receiverPhone: "0912345678",
+			regionCode: "TW",
+			postalCode: "",
 			countyCode: "63000",
 			locality: "63000020",
 			isDefault: false,
@@ -150,5 +176,30 @@ describe("addressFormSchema", () => {
 			addressFormSchemaFor(long).safeParse({ ...base, detail: `${long}三` })
 				.success,
 		).toBe(false);
+	});
+
+	it("requires only the name, phone and line for a country without a dataset", () => {
+		const base = {
+			receiverName: "佐藤",
+			receiverPhone: "+81 90 1234 5678",
+			regionCode: "JP",
+			countyCode: "",
+			locality: "",
+			postalCode: "",
+			detail: "千代田 1-1",
+			isDefault: false,
+		};
+		const schema = addressFormSchemaFor(undefined, "JP");
+		expect(schema.safeParse(base).success).toBe(true);
+		for (const patch of [
+			{ receiverPhone: "" },
+			{ receiverPhone: "1".repeat(51) },
+			{ countyCode: "字".repeat(101) },
+			{ locality: "字".repeat(101) },
+			{ postalCode: "1".repeat(17) },
+			{ detail: "" },
+		]) {
+			expect(schema.safeParse({ ...base, ...patch }).success).toBe(false);
+		}
 	});
 });

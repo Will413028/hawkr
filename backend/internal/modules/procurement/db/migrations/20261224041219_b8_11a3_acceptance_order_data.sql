@@ -1,0 +1,1 @@
+ALTER TABLE "procurement"."buyer_quote_acceptances" DROP CONSTRAINT "buyer_quote_acceptances_request_hash_check", ADD CONSTRAINT "buyer_quote_acceptances_request_hash_check" CHECK (((request_hash IS NULL) = ((buyer_id IS NULL) OR (order_data_cleared_at IS NOT NULL))) AND (octet_length(request_hash) = 32)), ADD COLUMN "order_data_cleared_at" timestamptz NULL;

@@ -71,6 +71,7 @@ func toAuthorityOrder(o model.AdminAuthorityOrder) *adminpb.AuthorityOrder {
 		CreateTime: timestamppb.New(o.RegisteredAt), Etag: rpc.Etag(o.Version),
 		CanComplete: len(o.Availability.Complete) == 0, CanExtendHold: len(o.Availability.ExtendHold) == 0,
 		CanRevoke: len(o.Availability.Revoke) == 0, RevokeUnavailabilities: authorityUnavailabilities(o.Availability.Revoke),
+		MissingEvidenceProductIds: o.MissingEvidenceProductIDs,
 	}
 	out.Deadline = toDeadline(o.Deadline)
 	if c := o.Completed; c != nil {
@@ -168,7 +169,9 @@ func authorityTargetProductError(ctx context.Context, err error, targets []model
 		return err, false
 	}
 	var id uuid.UUID
-	message := "商品不存在或不屬於目標帳號／店家。"
+	rejected := func(field string) *apperr.Error {
+		return apperr.InvalidInputOn([]string{field}, "商品不存在或不屬於目標帳號／店家。")
+	}
 	var bad *catalog.TakedownContentError
 	var unavailable *catalog.EvidenceImageUnavailableError
 	switch {
@@ -176,7 +179,9 @@ func authorityTargetProductError(ctx context.Context, err error, targets []model
 		id = bad.ID
 	case errors.As(err, &unavailable):
 		id = unavailable.ContentID
-		message = catalog.EvidenceImageUnavailableText(ctx)
+		rejected = func(field string) *apperr.Error {
+			return apperr.ForUser(apperr.KindInvalidInput, catalog.EvidenceImageUnavailableText(ctx)).On(field)
+		}
 	default:
 		return err, false
 	}
@@ -184,7 +189,7 @@ func authorityTargetProductError(ctx context.Context, err error, targets []model
 		productID, parseErr := uuid.Parse(strings.TrimSpace(raw))
 		if parseErr == nil && productID == id {
 			field := apperr.IndexedField("Targets", targetErr.TargetPosition) + ".ProductIDs"
-			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{field}, "%s", message), createAuthorityOrderPaths), true
+			return rpc.WithFieldPaths(rejected(field), createAuthorityOrderPaths), true
 		}
 	}
 	return err, false

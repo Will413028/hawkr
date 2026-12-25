@@ -563,7 +563,10 @@ const ROUTE_CASES: readonly DynamicRouteCase[] = [
 				}),
 			);
 			await page.route(LIST_SHIPPING_ZONE_TEMPLATES_URL, (route) =>
-				fulfillConnect(route, { templates: [] }),
+				fulfillConnect(route, {
+					templates: [],
+					enabledRegionCodes: ["TW"],
+				}),
 			);
 		},
 		requiredRequests: [],

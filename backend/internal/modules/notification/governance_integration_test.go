@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/intake"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -29,9 +30,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type fakeReporters struct {
@@ -78,17 +82,18 @@ func setupGovernance(t *testing.T, reporters CaseReporters) *fixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "notification", Dir: Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
 	clock := func() time.Time { return governanceAt }
 	logs := &syncBuffer{}
 	log := slog.New(slog.NewTextHandler(logs, nil))
 	bus := events.NewBus()
-	id := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: log})
+	id := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: clock, Logger: log})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Media: media.NewFake(), Now: clock, Logger: log})
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	q := nopReportingJobs{}
 	sl := seller.New(seller.Deps{
-		KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), Orders: dirNoOrders{}, ProductStores: dirNoProducts{}, ProfileProducts: dirNoProducts{}, Registry: dirNoRegistry{}, Now: clock, Logger: log,
+		KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: dirNoProducts{}, ProfileProducts: dirNoProducts{}, Registry: dirNoRegistry{}, Now: clock, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: q, Now: clock, Logger: log}),
 	})
 	resolver := NewResolver(buyers, sl, reporters)
@@ -177,10 +182,16 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 		channels []string
 	}{
 		{"停權", func() {
-			emit(t, f, seller.StoreSuspended{StoreID: storeID, AccountID: owner, PeriodID: 1, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+			emit(t, f, seller.StoreSuspended{StoreID: storeID, AccountID: owner, SuspensionID: uuid.NewV7(), EventID: uuid.NewV7(), OccurredAt: governanceAt})
 		}, "store_suspended", []string{"EMAIL", "PUSH"}},
+		{"商店關閉", func() {
+			emit(t, f, seller.StoreClosed{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+		}, "store_closed", []string{"EMAIL", "PUSH"}},
+		{"取消關閉", func() {
+			emit(t, f, seller.StoreResumed{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+		}, "store_resumed", []string{"EMAIL", "PUSH"}},
 		{"解除停權", func() {
-			emit(t, f, seller.StoreUnsuspended{StoreID: storeID, AccountID: owner, PeriodID: 1, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+			emit(t, f, seller.StoreUnsuspended{StoreID: storeID, AccountID: owner, SuspensionID: uuid.NewV7(), EventID: uuid.NewV7(), OccurredAt: governanceAt})
 		}, "store_unsuspended", []string{"EMAIL", "PUSH"}},
 		{"內容下架", func() {
 			emit(t, f, seller.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Kind: seller.MeasureContentTakedown, Contents: make([]seller.ContentRef, 2), OccurredAt: governanceAt})
@@ -233,12 +244,45 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 		t.Errorf("停權措施由 StoreSuspended 通知，不另發：%v → %v", suspension, got)
 	}
 	closedOwner, closedStore := f.storeOwner(t)
-	if _, err := f.sellerMod.CloseCurrent(context.Background(), closedOwner); err != nil {
+	if _, err := sellerfixture.Close(context.Background(), f.db, f.sellerMod, closedOwner); err != nil {
 		t.Fatal(err)
 	}
-	emit(t, f, seller.StoreSuspended{StoreID: closedStore, AccountID: closedOwner, PeriodID: 9, EventID: uuid.NewV7(), OccurredAt: governanceAt})
-	if got := f.inboxTypes(t, closedOwner); len(got) != 0 {
-		t.Errorf("已關閉的店不寫收件匣：%v", got)
+	emit(t, f, seller.StoreSuspended{StoreID: closedStore, AccountID: closedOwner, SuspensionID: uuid.NewV7(), EventID: uuid.NewV7(), OccurredAt: governanceAt})
+	if got := f.inboxTypes(t, closedOwner); !slices.Equal(got, []string{"store_closed"}) {
+		t.Errorf("已關閉的店只收關閉通知，之後的店家通知不寫收件匣：%v", got)
+	}
+}
+
+func TestASuspendedStoreIsNotToldItResumedAfterCancellingOrARevokedTermination(t *testing.T) {
+	f := setupGovernance(t, nil)
+	owner, storeID := f.storeOwner(t)
+	review := governanceAt.Add(7 * 24 * time.Hour)
+	if _, err := f.sellerMod.CreateMeasure(context.Background(), seller.CreateMeasureInput{
+		AdminID: 7, StoreID: storeID, Kind: seller.MeasureSuspension, StatementToSeller: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review,
+		Risk: &seller.RiskBasis{Ground: seller.RiskFraud},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.governanceRun(t)
+	emit(t, f, seller.StoreResumed{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+	emit(t, f, seller.StoreReopened{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+	if got := f.inboxTypes(t, owner); slices.Contains(got, "store_resumed") {
+		t.Errorf("停權中的店不寄恢復營業：%v", got)
+	}
+}
+
+func TestAStoreClosedAfterItsAccountWasDeletedNotifiesNobody(t *testing.T) {
+	f := setupGovernance(t, nil)
+	owner, storeID := f.storeOwner(t)
+	if err := f.identity.DeleteAccount(context.Background(), owner); err != nil {
+		t.Fatal(err)
+	}
+	emit(t, f, seller.StoreClosed{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+	if got := f.inboxTypes(t, owner); len(got) != 0 {
+		t.Errorf("帳號已刪除不寫收件匣：%v", got)
+	}
+	if got := f.channels(t, owner); len(got) != 0 {
+		t.Errorf("帳號已刪除不排投遞：%v", got)
 	}
 }
 
@@ -287,7 +331,7 @@ func TestConfirmationEmailsNeverPutTheAddressInAnyJobParams(t *testing.T) {
 	f.contacts.set(owner, storeAddress, identity.ContactEmailVerified)
 	f.contacts.set(buyerAccount, buyerAddr, identity.ContactEmailVerified)
 
-	emit(t, f, seller.StorePendingDeletion{StoreID: storeID, StoreCode: 7, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
+	emit(t, f, offboarding.StoreDeletionPending{StoreID: storeID, AccountID: owner, EventID: uuid.NewV7(), OccurredAt: governanceAt})
 	emit(t, f, buyer.BuyerDeletionRequested{BuyerID: buyerID, AccountID: buyerAccount, EventID: uuid.NewV7(), OccurredAt: governanceAt})
 
 	for _, account := range []int64{owner, buyerAccount} {

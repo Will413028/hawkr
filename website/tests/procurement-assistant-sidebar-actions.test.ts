@@ -346,8 +346,8 @@ test("agent 分頁把載入／降級／空／搜不到當成四種狀態，不�
 	assert.match(sidebar, /function ConversationListLoading\(\)/);
 	assert.match(sidebar, /<span className="sr-only">載入對話中…<\/span>/);
 	assert.match(block, /!agentAvailable \? \(/);
-	assert.match(block, /Hawkr Agent 對話暫時無法載入/);
-	assert.match(block, /你的對話沒有消失/);
+	assert.match(block, /te\("assistantUnavailable"\)/);
+	assert.match(block, /te\("assistantUnavailableHint"\)/);
 	assert.match(block, /還沒有 Agent 對話/);
 
 	assert.match(

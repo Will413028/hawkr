@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
@@ -40,8 +41,8 @@ func (m *Service) CheckAppVersion(ctx context.Context, appType model.AppType, cl
 	if err := validateAppType(appType); err != nil {
 		return model.VersionCheck{}, err
 	}
-	if err := validation.RequireText("ClientVersion", "App 的版本", clientVersion); err != nil {
-		return model.VersionCheck{}, err
+	if strings.TrimSpace(clientVersion) == "" {
+		return model.VersionCheck{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "client_version is required").On("ClientVersion")
 	}
 	gate, err := m.q(ctx).GetAppVersionGate(ctx, string(appType))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -75,7 +76,7 @@ func (m *Service) AppVersionGate(ctx context.Context, appType model.AppType) (mo
 	}
 	row, err := m.q(ctx).GetAppVersionGate(ctx, string(appType))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.AppVersionGate{}, apperr.NotFound("這組版本門檻不存在")
+		return model.AppVersionGate{}, apperr.ForUser(apperr.KindNotFound, text.AppVersionNotFound())
 	}
 	if err != nil {
 		return model.AppVersionGate{}, fmt.Errorf("content：讀取 %s 的版本門檻：%w", appType, err)
@@ -107,7 +108,7 @@ func (m *Service) CreateAppVersionGate(ctx context.Context, g model.AppVersionGa
 		NoticeBody:     g.NoticeBody,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.AppVersionGate{}, apperr.AlreadyExists("the app version gate already exists").WithReason(apperr.ReasonVersionConflict)
+		return model.AppVersionGate{}, apperr.DeveloperOnly(apperr.KindAlreadyExists, "the app version gate already exists").WithReason(apperr.ReasonVersionConflict)
 	}
 	if err != nil {
 		return model.AppVersionGate{}, fmt.Errorf("content：建立 %s 的版本門檻：%w", g.AppType, err)
@@ -116,7 +117,7 @@ func (m *Service) CreateAppVersionGate(ctx context.Context, g model.AppVersionGa
 }
 
 func (m *Service) UpdateAppVersionGate(ctx context.Context, g model.AppVersionGate, version int64) (model.AppVersionGate, error) {
-	if err := validation.RequireVersion("版本門檻", version); err != nil {
+	if err := validation.RequireVersion("app version gate", version); err != nil {
 		return model.AppVersionGate{}, err
 	}
 	if err := validateGate(g); err != nil {
@@ -134,12 +135,12 @@ func (m *Service) UpdateAppVersionGate(ctx context.Context, g model.AppVersionGa
 	if errors.Is(err, pgx.ErrNoRows) {
 		_, err := q.GetAppVersionGate(ctx, string(g.AppType))
 		if errors.Is(err, pgx.ErrNoRows) {
-			return model.AppVersionGate{}, apperr.NotFound("這組版本門檻不存在")
+			return model.AppVersionGate{}, apperr.ForUser(apperr.KindNotFound, text.AppVersionNotFound())
 		}
 		if err != nil {
 			return model.AppVersionGate{}, fmt.Errorf("content：讀取 %s 的版本門檻：%w", g.AppType, err)
 		}
-		return model.AppVersionGate{}, apperr.VersionConflict("the app version gate was modified by someone else")
+		return model.AppVersionGate{}, apperr.DeveloperOnly(apperr.KindVersionConflict, "the app version gate was modified by someone else")
 	}
 	if err != nil {
 		return model.AppVersionGate{}, fmt.Errorf("content：修改 %s 的版本門檻：%w", g.AppType, err)
@@ -152,17 +153,17 @@ func validateGate(g model.AppVersionGate) error {
 		return err
 	}
 	if _, ok := parseSemver(g.MinimumVersion); !ok {
-		return apperr.InvalidInputOn([]string{"MinimumVersion"}, "最低版本 %q 必須是三段數字，例如 1.2.3", g.MinimumVersion)
+		return apperr.ForUser(apperr.KindInvalidInput, text.AppVersionMinimumVersionFormat(text.AppVersionMinimumVersionFormatArgs{Version: g.MinimumVersion})).On("MinimumVersion")
 	}
 	if !validStoreURL(g.StoreURL) {
-		return apperr.InvalidInputOn([]string{"StoreURL"}, "商店網址只接受 https://、itms-apps:// 開頭")
+		return apperr.ForUser(apperr.KindInvalidInput, text.AppVersionStoreUrlScheme()).On("StoreURL")
 	}
 	return nil
 }
 
 func validateAppType(appType model.AppType) error {
 	if !slices.Contains(model.AppTypes(), appType) {
-		return apperr.InvalidInputOn([]string{"AppType"}, "請選擇買家或賣家 App")
+		return apperr.ForUser(apperr.KindInvalidInput, text.AppVersionAppTypeRequired()).On("AppType")
 	}
 	return nil
 }

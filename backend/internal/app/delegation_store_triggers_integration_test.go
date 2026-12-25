@@ -17,10 +17,10 @@ import (
 func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
 	for name, publish := range map[string]func(ctx context.Context, bus *events.Bus, storeID int64) error{
 		"StoreSuspended": func(ctx context.Context, bus *events.Bus, storeID int64) error {
-			return events.Publish(ctx, bus, seller.StoreSuspended{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, AccountID: storeID + 100, PeriodID: 1})
+			return events.Publish(ctx, bus, seller.StoreSuspended{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, AccountID: storeID + 100, SuspensionID: uuid.NewV7()})
 		},
-		"StorePendingDeletion": func(ctx context.Context, bus *events.Bus, storeID int64) error {
-			return events.Publish(ctx, bus, seller.StorePendingDeletion{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, StoreCode: storeID + 200, AccountID: storeID + 100})
+		"StoreClosing": func(ctx context.Context, bus *events.Bus, storeID int64) error {
+			return events.Publish(ctx, bus, seller.StoreClosing{Reason: seller.ClosedByOwner, EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, StoreCode: storeID + 200, AccountID: storeID + 100})
 		},
 		"StoreClosed": func(ctx context.Context, bus *events.Bus, storeID int64) error {
 			return events.Publish(ctx, bus, seller.StoreClosed{EventID: uuid.NewV7(), OccurredAt: time.Now(), StoreID: storeID, StoreCode: storeID + 200, AccountID: storeID + 100})

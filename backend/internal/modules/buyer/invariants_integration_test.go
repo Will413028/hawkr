@@ -177,31 +177,25 @@ func TestDefaultEntitlementQuota(t *testing.T) {
 	}
 }
 
-func TestDeletionPIIBoundaries(t *testing.T) {
+func TestOnlyReleasedBuyersAreSwept(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
-	boundary := profile(t, fixture, 1)
-	young := profile(t, fixture, 2)
+	released := profile(t, fixture, 1)
+	closed := profile(t, fixture, 2)
 	pending := profile(t, fixture, 3)
-	must(t, fixture.module.BeginDeletion(ctx, boundary.BuyerID))
-	must(t, fixture.module.CloseForDeletion(ctx, boundary.BuyerID))
+	must(t, fixture.module.CloseForDeletion(ctx, released.BuyerID))
+	must(t, fixture.module.CloseForDeletion(ctx, closed.BuyerID))
 	must(t, fixture.module.BeginDeletion(ctx, pending.BuyerID))
-	fixture.now = fixture.now.Add(time.Second)
-	must(t, fixture.module.CloseForDeletion(ctx, young.BuyerID))
-	fixture.now = fixture.now.Add(30*24*time.Hour - time.Second)
+	release(t, fixture, released)
+	fixture.now = fixture.now.AddDate(1, 0, 0)
 	must(t, fixture.module.CleanupPII(ctx))
-	if count(t, fixture, "SELECT count(*) FROM buyer.buyers WHERE buyer_id=$1 AND pii_cleared_at IS NULL", boundary.BuyerID) != 1 {
-		t.Fatal("exactly 30 days must remain retained")
+	if count(t, fixture, "SELECT count(*) FROM buyer.buyers WHERE buyer_id=$1 AND pii_cleared_at IS NOT NULL", released.BuyerID) != 1 {
+		t.Fatal("released buyer not swept")
 	}
-	fixture.now = fixture.now.Add(time.Microsecond)
-	must(t, fixture.module.CleanupPII(ctx))
-	if count(t, fixture, "SELECT count(*) FROM buyer.buyers WHERE buyer_id=$1 AND pii_cleared_at IS NOT NULL", boundary.BuyerID) != 1 {
-		t.Fatal("older than 30 days must be eligible")
-	}
-	for _, buyerID := range []int64{young.BuyerID, pending.BuyerID} {
+	for _, buyerID := range []int64{closed.BuyerID, pending.BuyerID} {
 		if count(t, fixture, "SELECT count(*) FROM buyer.buyers WHERE buyer_id=$1 AND pii_cleared_at IS NULL AND display_name='測試買家'", buyerID) != 1 {
-			t.Fatal("young closed or pending PII cleared", buyerID)
+			t.Fatal("closed but unreleased or pending PII cleared", buyerID)
 		}
 	}
 }

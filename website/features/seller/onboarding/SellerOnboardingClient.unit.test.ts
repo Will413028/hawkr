@@ -19,6 +19,7 @@ import {
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import messages from "@/messages/zh-TW.json";
 import {
 	OPENING_SENTENCE,
 	unavailable,
@@ -445,7 +446,7 @@ it("開店：AGREEMENT_OUTDATED 取消勾選並提示重新整理，重新勾選
 
 	await waitFor(() =>
 		expect(screen.getByRole("alert").textContent).toBe(
-			"條款已更新，請重新整理頁面後再勾選。",
+			messages.errors.agreement.outdated,
 		),
 	);
 	expect(termsCheckbox().checked).toBe(false);

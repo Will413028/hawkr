@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import type { StagedPhoto } from "@/features/after-sales/components/AfterSalePhotoUploader";
 import { AfterSalePhotoUploader } from "@/features/after-sales/components/AfterSalePhotoUploader";
 import { SellerCardGridSkeleton } from "@/features/seller-center/components/SellerSkeletons";
+import type { ErrorRef } from "@/lib/errors/coded";
 import { toast } from "@/lib/feedback/toast";
 import {
 	useAdoptMeasure,
@@ -15,13 +16,18 @@ import {
 	useSubmitSellerAppeal,
 	useSubmitSellerRemediation,
 } from "@/lib/hooks/useSellerMeasures";
-import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
+import {
+	useDefaultErrorText,
+	useErrorRefText,
+	useUiText,
+} from "@/lib/i18n/ui-text";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import {
 	APPEAL_MAX_EVIDENCE,
 	APPEAL_REASON_MAX_LENGTH,
 	appealClosedNotice,
 	fetchMyMeasure,
+	type MeasureNotice,
 	REMEDIATION_SUBMITTED_NOTICE,
 	remediationClosedNotice,
 	type SellerMeasure,
@@ -97,6 +103,7 @@ export default function SellerMeasureRequestPage({
 	kind: MeasureRequestKind;
 	measureId: string;
 }) {
+	const refText = useErrorRefText();
 	const { measure, loading, error, notFound, refetch } =
 		useSellerMeasure(measureId);
 	const title = KIND_TEXT[kind].title;
@@ -109,8 +116,8 @@ export default function SellerMeasureRequestPage({
 			return (
 				<RequestPanel
 					title={title}
-					heading={MEASURE_NOT_FOUND_TITLE}
-					description={MEASURE_NOT_FOUND_DESCRIPTION}
+					heading={refText(MEASURE_NOT_FOUND_TITLE)}
+					description={refText(MEASURE_NOT_FOUND_DESCRIPTION)}
 					action={
 						<Button href={MEASURES_PATH} variant="bordered" color="default">
 							{MEASURE_NOT_FOUND_ACTION}
@@ -123,8 +130,8 @@ export default function SellerMeasureRequestPage({
 			return (
 				<RequestPanel
 					title={title}
-					heading={MEASURE_LOAD_FAILED_TITLE}
-					description={MEASURE_LOAD_FAILED_DESCRIPTION}
+					heading={refText(MEASURE_LOAD_FAILED_TITLE)}
+					description={refText(MEASURE_LOAD_FAILED_DESCRIPTION)}
 					action={
 						<Button
 							variant="bordered"
@@ -151,7 +158,7 @@ export default function SellerMeasureRequestPage({
 		return (
 			<RequestPanel
 				title={title}
-				heading={rules.closedNotice(measure)}
+				heading={noticeText(refText, rules.closedNotice(measure))}
 				description={CLOSED_DESCRIPTION}
 				action={
 					<Button href={MEASURES_PATH} variant="bordered" color="default">
@@ -162,6 +169,13 @@ export default function SellerMeasureRequestPage({
 		);
 	}
 	return <RequestForm kind={kind} latest={measure} />;
+}
+
+function noticeText(
+	refText: (ref: ErrorRef) => string,
+	notice: MeasureNotice,
+): string {
+	return typeof notice === "string" ? notice : refText(notice);
 }
 
 function RequestPanel({
@@ -207,6 +221,7 @@ function RequestForm({
 	const rules = KIND_RULES[kind];
 	const submitRequest =
 		kind === "remediation" ? submitRemediation : submitAppeal;
+	const refText = useErrorRefText();
 	const [measure, setMeasure] = React.useState(latest);
 	const [reason, setReason] = React.useState("");
 	const [photos, setPhotos] = React.useState<StagedPhoto[]>([]);
@@ -257,13 +272,13 @@ function RequestForm({
 			switch (outcome.kind) {
 				case "closed":
 					adoptMeasure(outcome.latest);
-					toast.error(outcome.notice);
+					toast.error(noticeText(refText, outcome.notice));
 					leave();
 					return;
 				case "refreshed":
 					adoptMeasure(outcome.latest);
 					setMeasure(outcome.latest);
-					setNotice(outcome.notice);
+					setNotice(noticeText(refText, outcome.notice));
 					break;
 				case "fields":
 					setReasonError(outcome.fields.reason ?? null);
@@ -281,7 +296,7 @@ function RequestForm({
 					setNotice(outcome.fields.other ?? null);
 					break;
 				case "message":
-					setNotice(outcome.text);
+					setNotice(noticeText(refText, outcome.text));
 					break;
 			}
 		}

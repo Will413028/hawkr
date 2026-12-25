@@ -12,6 +12,7 @@ import {
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";
 import type { BadgeVariant } from "@/components/UI/StatusBadge";
+import { ShownError } from "@/lib/error-text";
 import { categoriesForContentKinds } from "@/lib/policy-category";
 
 export const MATCH_REVIEW_CONFLICT_TEXT =
@@ -98,7 +99,7 @@ export function buildConfirm(
 	form: ConfirmForm,
 ): MessageInitShape<typeof ResolveMatchReviewRequestSchema> {
 	const problem = validateConfirm(review, form);
-	if (problem) throw new Error(problem);
+	if (problem) throw new ShownError(problem);
 	return {
 		id: review.id,
 		etag: review.etag,

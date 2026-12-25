@@ -22,8 +22,8 @@
    "id": "handler-takes-an-event-as-proof-of-payment",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/service.go",
-   "old": "\n\treturn enqueueSync(ctx, s.d.Jobs, row.ID)\n}\n",
-   "new": "\n\t{\n\t\tatts, _ := store.New(s.d.DB.Conn(ctx)).AttemptsOfPayment(ctx, store.AttemptsOfPaymentParams{PaymentID: row.ID, Provider: e.Provider})\n\t\tif len(atts) > 0 {\n\t\t\t_, err := s.applySnapshot(ctx, row.ID, atts[0].ID, e.Provider, Snapshot{ExternalID: e.RouteKey, State: StateSucceeded, Amount: row.Amount, ChargeID: \"ch_forged\", PaidAt: s.d.Now().UTC()}, s.d.Now().UTC())\n\t\t\treturn err\n\t\t}\n\t}\n\treturn enqueueSync(ctx, s.d.Jobs, row.ID)\n}\n",
+   "old": "return routeSynced, enqueueSync(ctx, s.d.Jobs, row.ID)",
+   "new": "{\n\t\tatts, _ := q.AttemptsOfPayment(ctx, store.AttemptsOfPaymentParams{PaymentID: row.ID, Provider: provider})\n\t\tif len(atts) > 0 {\n\t\t\t_, err := s.applySnapshot(ctx, row.ID, atts[0].ID, provider, Snapshot{ExternalID: route, State: StateSucceeded, Amount: row.Amount, ChargeID: \"ch_forged\", PaidAt: s.d.Now().UTC()}, s.d.Now().UTC())\n\t\t\treturn routeSynced, err\n\t\t}\n\t}\n\treturn routeSynced, enqueueSync(ctx, s.d.Jobs, row.ID)",
    "test": "internal/modules/payment ^TestTheEventHandlerNeverTrustsTheEventContent$",
    "why": "inbox handler 收到事件就直接寫入成功、不排同步重讀：偽造或過早的事件會把付款改成 SUCCEEDED。"
   },
@@ -103,8 +103,8 @@
    "id": "create-ignores-order-owner",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/service.go",
-   "old": "order.OrderNo != orderNo || order.BuyerID != buyerID",
-   "new": "order.OrderNo != orderNo",
+   "old": "if order.BuyerID != buyerID {",
+   "new": "if false && order.BuyerID != buyerID {",
    "test": "internal/modules/payment ^TestCreatePaymentRefusesWhatTheOrderOrTheCallerDoesNotAllow$",
    "why": "建立付款不檢查訂單屬於呼叫者：他人的訂單可以替它建立付款。"
   },
@@ -112,7 +112,7 @@
    "id": "order-refusal-skipped",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/service.go",
-   "old": "\tif !order.Payable {\n\t\treturn apperr.FailedPrecondition(\"訂單目前不能付款\")\n\t}\n",
+   "old": "\tif !order.Payable {\n\t\treturn apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOrderNotPayable(l))\n\t}\n",
    "new": "",
    "test": "internal/modules/payment ^TestCreatePaymentRefusesWhatTheOrderOrTheCallerDoesNotAllow$",
    "why": "不檢查訂單是否可付：已取消或過期的訂單也建立付款。"
@@ -147,9 +147,9 @@
   {
    "id": "refund-external-id-only-when-succeeded",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261124035328_payment_refunds.sql",
-   "old": "ADD CONSTRAINT \"refunds_external_state_check\" CHECK ((external_refund_id IS NULL) OR (status = ANY (ARRAY['REFUNDING'::text, 'SUCCEEDED'::text, 'FAILED'::text, 'ANOMALY'::text])))",
-   "new": "ADD CONSTRAINT \"refunds_external_state_check\" CHECK ((external_refund_id IS NULL) OR (status = 'SUCCEEDED'::text))",
+   "file": "backend/internal/modules/payment/db/migrations/20261224055444_refund_obligation.sql",
+   "old": "ADD CONSTRAINT \"refund_attempts_state_external_check\" CHECK ((COALESCE(state, ''::text) <> ALL (ARRAY['REFUNDING'::text, 'SUCCEEDED'::text])) OR (external_refund_id IS NOT NULL))",
+   "new": "ADD CONSTRAINT \"refund_attempts_state_external_check\" CHECK ((external_refund_id IS NULL) OR (COALESCE(state, ''::text) = 'SUCCEEDED'::text))",
    "test": "internal/modules/payment ^TestTheSchemaStoresTheExternalIDOfEveryStateThatHasOne$",
    "why": "外部 ID 只允許在 SUCCEEDED：provider 已回 ID 但還在處理的 REFUNDING、建立後才失敗的 FAILED 與 ANOMALY 存不了 ID。"
   },
@@ -238,8 +238,8 @@
    "id": "sweep-ignores-superseded-event-routes",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/payments.sql.go",
-   "old": "FROM payment.payment_attempts a\nWHERE a.provider = $1 AND a.external_payment_id = ANY($2::text[])\n",
-   "new": "FROM payment.payment_attempts a\nWHERE a.provider = $1 AND a.superseded_at IS NULL AND a.external_payment_id = ANY($2::text[])\n",
+   "old": "JOIN payment.payment_attempts a ON a.payment_id = p.id\nWHERE a.provider = $1 AND a.external_payment_id = $2\n",
+   "new": "JOIN payment.payment_attempts a ON a.payment_id = p.id\nWHERE a.provider = $1 AND a.superseded_at IS NULL AND a.external_payment_id = $2\n",
    "test": "internal/modules/payment ^TestAnEventOfASupersededIntentIsSweptAndFullyProcessed$",
    "why": "R2-2：掃描為舊 PaymentIntent 的未處理事件排不出同步，事件永遠留在 inbox。"
   },

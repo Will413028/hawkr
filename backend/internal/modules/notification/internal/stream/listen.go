@@ -173,10 +173,8 @@ func (h *Hub) resync() {
 		s.mark(func() {
 			s.inboxDirty = true
 			if s.storeID > 0 {
-				for _, c := range []SellerChange{SellerOrder, SellerAfterSale} {
-					if !containsChange(s.changes, c) {
-						s.changes = append(s.changes, c)
-					}
+				if !containsChange(s.changes, SellerOrder) {
+					s.changes = append(s.changes, SellerOrder)
 				}
 			}
 		})

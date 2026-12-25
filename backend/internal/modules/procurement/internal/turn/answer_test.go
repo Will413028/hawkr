@@ -50,7 +50,7 @@ func TestCheckShapeReportsFieldViolationsWithoutAReason(t *testing.T) {
 		"option not on it": {ResumeInput{OptionID: optID(999)}, []string{"OptionID"}},
 		"text too long":    {ResumeInput{FreeText: long}, []string{"FreeText"}},
 	} {
-		err := checkShape(item, tc.in)
+		err := checkShape(uitext.ZhTW, item, tc.in)
 		var ae *apperr.Error
 		if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput {
 			t.Errorf("%s：要 INVALID_ARGUMENT，得到 %v", name, err)
@@ -73,7 +73,7 @@ func TestCheckShapeReportsFieldViolationsWithoutAReason(t *testing.T) {
 		"text":              {FreeText: "蘋果乾"},
 		"text at the limit": {FreeText: strings.Repeat("字", MaxFreeTextRunes)},
 	} {
-		if err := checkShape(item, in); err != nil {
+		if err := checkShape(uitext.ZhTW, item, in); err != nil {
 			t.Errorf("%s：形狀合法：%v", name, err)
 		}
 	}

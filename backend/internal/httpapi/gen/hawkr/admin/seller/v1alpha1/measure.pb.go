@@ -1172,6 +1172,7 @@ type Measure struct {
 	Creator                     *MeasureActor         `protobuf:"bytes,46,opt,name=creator,proto3" json:"creator,omitempty"`
 	RevokedBy                   *MeasureActor         `protobuf:"bytes,47,opt,name=revoked_by,json=revokedBy,proto3" json:"revoked_by,omitempty"`
 	RevokedCascadeFromMeasureId string                `protobuf:"bytes,48,opt,name=revoked_cascade_from_measure_id,json=revokedCascadeFromMeasureId,proto3" json:"revoked_cascade_from_measure_id,omitempty"`
+	CancelUnshippedOrders       bool                  `protobuf:"varint,49,opt,name=cancel_unshipped_orders,json=cancelUnshippedOrders,proto3" json:"cancel_unshipped_orders,omitempty"`
 	unknownFields               protoimpl.UnknownFields
 	sizeCache                   protoimpl.SizeCache
 }
@@ -1528,6 +1529,13 @@ func (x *Measure) GetRevokedCascadeFromMeasureId() string {
 	return ""
 }
 
+func (x *Measure) GetCancelUnshippedOrders() bool {
+	if x != nil {
+		return x.CancelUnshippedOrders
+	}
+	return false
+}
+
 // MeasureContentBody 是內容下架措施的一個對象在建立措施時凍結的本文全文（後台看全文，賣家只看摘要）。
 type MeasureContentBody struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1785,9 +1793,10 @@ type TerminationOption struct {
 	Explanation *errdetails.LocalizedMessage `protobuf:"bytes,3,opt,name=explanation,proto3" json:"explanation,omitempty"`
 	// 建立這個事由的終止時，TerminationInput.violation 的需求；與 CreateMeasure 的驗證是同一個規則（model.TerminationGround.ViolationRequirement）。
 	// REQUIRED 時要引用至少一筆認定，條件寫在 explanation。client 只依它顯示與檢查欄位，不顯示它的文字。
-	ViolationRequirement TerminationViolationRequirement `protobuf:"varint,4,opt,name=violation_requirement,json=violationRequirement,proto3,enum=hawkr.admin.seller.v1alpha1.TerminationViolationRequirement" json:"violation_requirement,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	ViolationRequirement         TerminationViolationRequirement `protobuf:"varint,4,opt,name=violation_requirement,json=violationRequirement,proto3,enum=hawkr.admin.seller.v1alpha1.TerminationViolationRequirement" json:"violation_requirement,omitempty"`
+	CancelUnshippedOrdersDefault bool                            `protobuf:"varint,5,opt,name=cancel_unshipped_orders_default,json=cancelUnshippedOrdersDefault,proto3" json:"cancel_unshipped_orders_default,omitempty"`
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
 }
 
 func (x *TerminationOption) Reset() {
@@ -1846,6 +1855,13 @@ func (x *TerminationOption) GetViolationRequirement() TerminationViolationRequir
 		return x.ViolationRequirement
 	}
 	return TerminationViolationRequirement_TERMINATION_VIOLATION_REQUIREMENT_UNSPECIFIED
+}
+
+func (x *TerminationOption) GetCancelUnshippedOrdersDefault() bool {
+	if x != nil {
+		return x.CancelUnshippedOrdersDefault
+	}
+	return false
 }
 
 var File_hawkr_admin_seller_v1alpha1_measure_proto protoreflect.FileDescriptor
@@ -1933,7 +1949,7 @@ const file_hawkr_admin_seller_v1alpha1_measure_proto_rawDesc = "" +
 	"closeCause\x12B\n" +
 	"\x04kind\x18\v \x01(\x0e2).hawkr.seller.v1alpha1.MeasureRequestKindB\x03\xe0A\x03R\x04kind\x12M\n" +
 	"\x0fdecide_deadline\x18\f \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\x0edecideDeadline\x12H\n" +
-	"\adecider\x18\r \x01(\v2).hawkr.admin.seller.v1alpha1.MeasureActorB\x03\xe0A\x03R\adeciderJ\x04\b\x06\x10\aR\x13decided_by_admin_id\"\xbf\x18\n" +
+	"\adecider\x18\r \x01(\v2).hawkr.admin.seller.v1alpha1.MeasureActorB\x03\xe0A\x03R\adeciderJ\x04\b\x06\x10\aR\x13decided_by_admin_id\"\xfc\x18\n" +
 	"\aMeasure\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\tB\x03\xe0A\bR\x02id\x12\x1e\n" +
 	"\bstore_id\x18\x02 \x01(\tB\x03\xe0A\x03R\astoreId\x12\"\n" +
@@ -1991,7 +2007,8 @@ const file_hawkr_admin_seller_v1alpha1_measure_proto_rawDesc = "" +
 	"\acreator\x18. \x01(\v2).hawkr.admin.seller.v1alpha1.MeasureActorB\x03\xe0A\x03R\acreator\x12M\n" +
 	"\n" +
 	"revoked_by\x18/ \x01(\v2).hawkr.admin.seller.v1alpha1.MeasureActorB\x03\xe0A\x03R\trevokedBy\x12I\n" +
-	"\x1frevoked_cascade_from_measure_id\x180 \x01(\tB\x03\xe0A\x03R\x1brevokedCascadeFromMeasureIdJ\x04\b\r\x10\x0eJ\x04\b\x10\x10\x11R\x13revoked_by_admin_idR\x13created_by_admin_id\"\xa5\x01\n" +
+	"\x1frevoked_cascade_from_measure_id\x180 \x01(\tB\x03\xe0A\x03R\x1brevokedCascadeFromMeasureId\x12;\n" +
+	"\x17cancel_unshipped_orders\x181 \x01(\bB\x03\xe0A\x03R\x15cancelUnshippedOrdersJ\x04\b\r\x10\x0eJ\x04\b\x10\x10\x11R\x13revoked_by_admin_idR\x13created_by_admin_id\"\xa5\x01\n" +
 	"\x12MeasureContentBody\x12;\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\".hawkr.seller.v1alpha1.ContentKindB\x03\xe0A\x03R\x04kind\x12\x13\n" +
 	"\x02id\x18\x02 \x01(\tB\x03\xe0A\x03R\x02id\x12\x17\n" +
@@ -2012,12 +2029,13 @@ const file_hawkr_admin_seller_v1alpha1_measure_proto_rawDesc = "" +
 	"\x1dcan_create_linked_termination\x18\x06 \x01(\bR\x1acanCreateLinkedTermination\x12b\n" +
 	"\x12termination_option\x18\a \x01(\v2..hawkr.admin.seller.v1alpha1.TerminationOptionB\x03\xe0A\x03R\x11terminationOption\x12B\n" +
 	"\x1bshared_bank_account_pending\x18\b \x01(\bB\x03\xe0A\x03R\x18sharedBankAccountPending\x12D\n" +
-	"\rreviewed_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\freviewedTime\"\xdf\x02\n" +
+	"\rreviewed_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\freviewedTime\"\xab\x03\n" +
 	"\x11TerminationOption\x12E\n" +
 	"\x06ground\x18\x01 \x01(\x0e2(.hawkr.seller.v1alpha1.TerminationGroundB\x03\xe0A\x03R\x06ground\x12F\n" +
 	"\x0eeffective_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\reffectiveTime\x12C\n" +
 	"\vexplanation\x18\x03 \x01(\v2\x1c.google.rpc.LocalizedMessageB\x03\xe0A\x03R\vexplanation\x12v\n" +
-	"\x15violation_requirement\x18\x04 \x01(\x0e2<.hawkr.admin.seller.v1alpha1.TerminationViolationRequirementB\x03\xe0A\x03R\x14violationRequirement*\xb1\x01\n" +
+	"\x15violation_requirement\x18\x04 \x01(\x0e2<.hawkr.admin.seller.v1alpha1.TerminationViolationRequirementB\x03\xe0A\x03R\x14violationRequirement\x12J\n" +
+	"\x1fcancel_unshipped_orders_default\x18\x05 \x01(\bB\x03\xe0A\x03R\x1ccancelUnshippedOrdersDefault*\xb1\x01\n" +
 	"\x12MeasureSystemCause\x12$\n" +
 	" MEASURE_SYSTEM_CAUSE_UNSPECIFIED\x10\x00\x12%\n" +
 	"!MEASURE_SYSTEM_CAUSE_STORE_CLOSED\x10\x01\x12&\n" +

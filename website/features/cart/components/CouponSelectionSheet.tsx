@@ -61,6 +61,7 @@ export function CouponSelectionSheet({
 	onClose,
 }: Props) {
 	const tCoupons = useTranslations("coupons");
+	const te = useTranslations("errors.cart");
 	const rows = React.useMemo<CouponRowModel[]>(
 		() =>
 			coupons.map((coupon) => {
@@ -109,7 +110,7 @@ export function CouponSelectionSheet({
 			{error ? (
 				<div className="coupon-dialog__error" role="alert">
 					<div>
-						<strong>優惠券載入失敗</strong>
+						<strong>{te("couponsFailed")}</strong>
 						<p>{error}</p>
 					</div>
 					<Button

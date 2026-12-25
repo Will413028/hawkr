@@ -6,7 +6,7 @@
    "file": "backend/internal/modules/payment/internal/account/service.go",
    "old": "\t\tif err := lockedRowMayBeBlocked(locked, row); err != nil {\n\t\t\treturn err\n\t\t}\n",
    "new": "\t\t_ = lockedRowMayBeBlocked(locked, row)\n",
-   "test": "internal/modules/payment ^TestAPurgeThatIsWaitingForTheRowLockDoesNotBlockARowWhoseExternalIDWasStoredMeanwhile$",
+   "test": "internal/modules/payment ^TestBlockingAPurgeDoesNotBlockARowWhoseExternalIDWasStoredAfterItWasRead$",
    "why": "拿掉 blockPurge 在鎖內的重驗：鎖外判成結果不明、鎖內已有外部 ID 的列會被封鎖成 unresolved_creation"
   },
   {
@@ -15,7 +15,7 @@
    "file": "backend/internal/modules/payment/internal/account/service.go",
    "old": "\tif !sameExternal || !sameCall {",
    "new": "\tif !sameCall || (!sameExternal && false) {",
-   "test": "internal/modules/payment ^TestAPurgeThatIsWaitingForTheRowLockDoesNotBlockARowWhoseExternalIDWasStoredMeanwhile$",
+   "test": "internal/modules/payment ^TestBlockingAPurgeDoesNotBlockARowWhoseExternalIDWasStoredAfterItWasRead$",
    "why": "重驗不看外部 ID 是否變了：並行取回的 ID 不會擋下封鎖"
   },
   {

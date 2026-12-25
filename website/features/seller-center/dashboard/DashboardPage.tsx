@@ -52,6 +52,7 @@ const SELLER_ORDERS_AFTER_SALES_HREF = "/seller-center/orders?tab=after_sales";
 
 export default function DashboardPage() {
 	const storefrontText = useTranslations("content.storefront");
+	const tError = useTranslations("errors.sellerDashboard");
 	const tOrders = useTranslations("sellerOrders");
 	const tAfterSales = useTranslations("afterSales");
 	const identity = useZoneIdentity();
@@ -134,7 +135,7 @@ export default function DashboardPage() {
 			{dashLoadFailed && (
 				<div className="seller-banner">
 					<div className="seller-banner__text">
-						<strong>無法載入總覽資料</strong>
+						<strong>{tError("loadFailed")}</strong>
 					</div>
 					<Button
 						onClick={() => void refreshDashboard()}
@@ -194,8 +195,8 @@ export default function DashboardPage() {
 					)}
 					{todosUnknown && (
 						<div className="seller-empty seller-empty--todos flex flex-col items-center justify-center gap-1">
-							<strong>暫時無法取得待辦</strong>
-							<span>重新整理頁面，或到訂單頁查看</span>
+							<strong>{tError("todosUnavailable")}</strong>
+							<span>{tError("todosUnavailableHint")}</span>
 						</div>
 					)}
 				</section>
@@ -340,7 +341,9 @@ function PendingOrderTable({
 		);
 	}
 
-	const visible = orders.slice(0, 5).map((order) => toDisplayRow(ut, order));
+	const visible = orders
+		.slice(0, 5)
+		.map((order) => toDisplayRow(ut, order, t("removed")));
 
 	return (
 		<>
@@ -448,12 +451,17 @@ function displayRowKey(row: DisplayRow): string {
 	return row.key;
 }
 
-function toDisplayRow(ut: UiText, order: SellerOrderListItem): DisplayRow {
+function toDisplayRow(
+	ut: UiText,
+	order: SellerOrderListItem,
+	removedLabel: string,
+): DisplayRow {
+	const removed = order.personalDataClearedAt !== undefined;
 	return {
 		key: order.orderNo,
 		id: order.orderNo,
-		buyer: order.recipient?.name || "—",
-		buyerPhone: order.recipient?.phone || undefined,
+		buyer: removed ? removedLabel : order.recipient?.name || "—",
+		buyerPhone: removed ? undefined : order.recipient?.phone || undefined,
 		product: orderProductText(order),
 		qty: orderQuantityText(ut, order.lines),
 		amount: formatOrderMoney(order.payableAmount),

@@ -141,14 +141,14 @@ func TestSellerReportResolvedSpawnsExactlyTheReporter(t *testing.T) {
 func TestStoreSideTypesResolveTheStoreOwner(t *testing.T) {
 	r := fakeResolver{stores: map[int64]int64{11: 501}}
 	e := entryOf(t, "store_suspended")
-	x, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: 11, PeriodID: 5, OccurredAt: exampleAt}))
+	x, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: 11, SuspensionID: exampleSuspensionID, OccurredAt: exampleAt}))
 	if err != nil || !ok || x.Recipient != (Recipient{AccountID: 501, StoreID: 11}) {
 		t.Fatalf("存活的店：%+v %v %v", x, ok, err)
 	}
-	if _, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: 12, PeriodID: 5, OccurredAt: exampleAt})); err != nil || ok {
+	if _, ok, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: 12, SuspensionID: exampleSuspensionID, OccurredAt: exampleAt})); err != nil || ok {
 		t.Errorf("已關閉或不存在的店沒有收件人：ok=%v %v", ok, err)
 	}
-	if _, _, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: 0, PeriodID: 5, OccurredAt: exampleAt})); !errors.Is(err, ErrBadParams) {
+	if _, _, err := e.Expand(context.Background(), r, mustJSON(t, StoreSuspendedParams{StoreID: 0, SuspensionID: exampleSuspensionID, OccurredAt: exampleAt})); !errors.Is(err, ErrBadParams) {
 		t.Errorf("店家號碼不合法要是永久錯誤：%v", err)
 	}
 }
@@ -215,7 +215,7 @@ func TestEverySourceAndOutcomeHasText(t *testing.T) {
 }
 
 func TestConfirmationTypesAreEmailOnly(t *testing.T) {
-	for _, name := range []string{"store_pending_deletion", "buyer_deletion_requested"} {
+	for _, name := range []string{"store_deletion_requested", "buyer_deletion_requested"} {
 		spec := entryOf(t, name).Spec()
 		if !slices.Equal(spec.Channels, []model.Channel{model.ChannelEmail}) || spec.Category != model.CategoryAccount {
 			t.Errorf("%s 的渠道或分類：%+v", name, spec)
@@ -224,6 +224,18 @@ func TestConfirmationTypesAreEmailOnly(t *testing.T) {
 	for _, name := range []string{"store_suspended", "kyc_approved", "content_hidden", "report_received"} {
 		if !slices.Contains(entryOf(t, name).Spec().Channels, model.ChannelInbox) {
 			t.Errorf("%s 沒有收件匣", name)
+		}
+	}
+}
+
+func TestAResumedStoreThatIsStillSuspendedIsNotToldItCanTakeOrders(t *testing.T) {
+	e := entryOf(t, "store_resumed")
+	raw := []byte(`{"store_id":11,"event_id":"0190a000-0000-7000-8000-000000000007","occurred_at":"2026-11-23T04:30:00Z"}`)
+	for suspended, want := range map[bool]bool{true: false, false: true} {
+		r := fakeResolver{stores: map[int64]int64{11: 5}, suspended: map[int64]bool{11: suspended}}
+		_, ok, err := e.Expand(context.Background(), r, raw)
+		if err != nil || ok != want {
+			t.Errorf("停權=%v：寄送=%v（%v），預期 %v", suspended, ok, err, want)
 		}
 	}
 }

@@ -31,6 +31,10 @@ func (f *fakeRestockBuyers) FanOut(_ context.Context, input buyer.FanOutInput) (
 	return n, f.more[len(f.inputs)-1], nil
 }
 
+func (f *fakeRestockBuyers) RestockSubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
 func (f *fakeRestockBuyers) PurgeRestockSKUs(_ context.Context, skuIDs []uuid.UUID) error {
 	f.purged = append(f.purged, skuIDs)
 	return nil

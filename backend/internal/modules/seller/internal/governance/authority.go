@@ -17,10 +17,12 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -28,6 +30,7 @@ import (
 
 type Accounts interface {
 	Account(context.Context, int64) (identity.Account, error)
+	LockAccount(context.Context, int64) (bool, error)
 }
 
 const ConflictTargetAuthorityOrder = "authority_order"
@@ -121,6 +124,14 @@ func readAuthorityOrders(ctx context.Context, q *store.Queries, rows []store.Sel
 		}
 		ts.CanCreateMeasure, ts.CanCreateTermination = o.CanCreateMeasureOn(ts), o.CanCreateTerminationOn(ts)
 		t.Stores = append(t.Stores, ts)
+	}
+	missing, err := q.AuthorityOrderMissingEvidence(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range missing {
+		o := &out[index[m.OrderID]]
+		o.MissingEvidenceProductIDs = append(o.MissingEvidenceProductIDs, m.ProductID.String())
 	}
 	if withExtensions {
 		extensions, err := q.AuthorityHoldExtensions(ctx, ids)
@@ -315,7 +326,7 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in model.CreateAutho
 			result = replayed
 			return err
 		}
-		if err := stint.LockAccounts(ctx, q, distinctAccounts(targets)); err != nil {
+		if err := s.lockAccountsAndStores(ctx, q, distinctAccounts(targets)); err != nil {
 			return err
 		}
 		if replayed, ok, err := s.replayAuthorityOrder(ctx, q, in.AdminID, in.RequestID, hash); err != nil || ok {
@@ -377,6 +388,26 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in model.CreateAutho
 		if err := q.InsertAuthorityOrderPrepurgedStores(ctx, row.ID); err != nil {
 			return err
 		}
+		var erased []int64
+		for _, accountID := range distinctAccounts(targets) {
+			account, err := s.d.Identity.Account(ctx, accountID)
+			if err != nil {
+				return err
+			}
+			if account.Erasable {
+				erased = append(erased, accountID)
+			}
+		}
+		if err := q.InsertAuthorityOrderPrepurgedAccounts(ctx, store.InsertAuthorityOrderPrepurgedAccountsParams{OrderID: row.ID, AccountIds: erased}); err != nil {
+			return err
+		}
+		held := make([]retain.OrderTarget, len(targets))
+		for i, t := range targets {
+			held[i] = retain.OrderTarget{AccountID: t.AccountID, StoreID: t.StoreID}
+		}
+		if err := s.retain.OrderRegistered(ctx, row.ID, held, row.HoldUntil); err != nil {
+			return err
+		}
 		view, err := readAuthorityOrder(ctx, q, row.ID, now)
 		result = model.CreateAuthorityOrderResult{Order: view}
 		return err
@@ -429,7 +460,7 @@ func (s *Service) lockedAuthorityOrder(ctx context.Context, q *store.Queries, id
 		for i, t := range targets {
 			accounts[i] = t.AccountID
 		}
-		if err := stint.LockAccounts(ctx, q, accounts); err != nil {
+		if err := s.lockAccountsAndStores(ctx, q, accounts); err != nil {
 			return model.AuthorityOrder{}, err
 		}
 	}
@@ -448,6 +479,33 @@ func (s *Service) lockedAuthorityOrder(ctx context.Context, q *store.Queries, id
 		order.Targets = append(order.Targets, toAuthorityTarget(t))
 	}
 	return order, nil
+}
+
+func (s *Service) lockAccountsAndStores(ctx context.Context, q *store.Queries, accountIDs []int64) error {
+	ids := slices.Clone(accountIDs)
+	slices.Sort(ids)
+	for _, id := range slices.Compact(ids) {
+		if _, err := s.d.Identity.LockAccount(ctx, id); err != nil {
+			return err
+		}
+	}
+	return stint.LockAccounts(ctx, q, accountIDs)
+}
+
+func (s *Service) holdExtended(ctx context.Context, order model.AuthorityOrder, until time.Time) error {
+	var productIDs []uuid.UUID
+	for _, t := range order.Targets {
+		ids, err := uuidIDs(t.ProductIDs)
+		if err != nil {
+			return err
+		}
+		productIDs = append(productIDs, ids...)
+	}
+	slices.SortFunc(productIDs, uuid.UUID.Compare)
+	if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: order.ID, HoldUntil: until, ProductIDs: slices.Compact(productIDs)}, model.AuthorityOrderCatalogSubscriber); err != nil {
+		return err
+	}
+	return s.retain.OrderExtended(ctx, order.ID, until)
 }
 
 type noticeValue struct {
@@ -556,7 +614,7 @@ func (s *Service) CompleteAuthorityOrder(ctx context.Context, in model.CompleteA
 			}); err != nil {
 				return err
 			}
-			if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: hold}, model.AuthorityOrderCatalogSubscriber); err != nil {
+			if err := s.holdExtended(ctx, order, hold); err != nil {
 				return err
 			}
 		}
@@ -629,7 +687,7 @@ func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in model.ExtendA
 		}); err != nil {
 			return err
 		}
-		if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: to}, model.AuthorityOrderCatalogSubscriber); err != nil {
+		if err := s.holdExtended(ctx, order, to); err != nil {
 			return err
 		}
 		result, err = readAuthorityOrder(ctx, q, in.ID, now)
@@ -728,11 +786,21 @@ func (s *Service) RevokeAuthorityOrder(ctx context.Context, in model.RevokeAutho
 		if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderRevoked{OrderID: in.ID}, model.AuthorityOrderCatalogSubscriber); err != nil {
 			return err
 		}
+		if err := s.retain.OrderRevoked(ctx, in.ID); err != nil {
+			return err
+		}
 		view, err := readAuthorityOrder(ctx, q, in.ID, now)
 		result = model.RevokeAuthorityOrderResult{Order: view}
 		return err
 	})
 	return result, err
+}
+
+func (s *Service) RecordAuthorityOrderMissingEvidence(ctx context.Context, orderID uuid.UUID, productIDs []uuid.UUID) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("seller：RecordAuthorityOrderMissingEvidence 必須在 transaction 內呼叫")
+	}
+	return store.New(s.d.DB.Conn(ctx)).InsertAuthorityOrderMissingEvidence(ctx, store.InsertAuthorityOrderMissingEvidenceParams{OrderID: orderID, ProductIds: productIDs})
 }
 
 func (s *Service) AuthorityOrder(ctx context.Context, id uuid.UUID) (model.AdminAuthorityOrder, error) {

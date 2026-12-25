@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import zhTW from "../../messages/zh-TW.json" with { type: "json" };
 import { ABORT_REQUEST } from "./helpers/mock-procurement-connect";
 import {
 	pricePreviewData,
@@ -23,7 +24,9 @@ test.describe("procurement assistant — RFQ price preview recovery", {
 		});
 
 		await expect(
-			page.getByRole("heading", { name: "目前無法完成價格確認" }),
+			page.getByRole("heading", {
+				name: zhTW.errors.procurement.priceConfirmFailedTitle,
+			}),
 		).toBeVisible();
 		responseLost = false;
 		const lostAttempts = bodies.length;
@@ -46,7 +49,9 @@ test.describe("procurement assistant — RFQ price preview recovery", {
 		});
 
 		await expect(
-			page.getByRole("heading", { name: "目前無法完成價格確認" }),
+			page.getByRole("heading", {
+				name: zhTW.errors.procurement.priceConfirmFailedTitle,
+			}),
 		).toBeVisible();
 		await expect(
 			page.getByRole("button", { name: "檢視不可變 RFQ 快照" }),

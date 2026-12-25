@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -40,7 +41,7 @@ type imTestStores struct{}
 func (imTestStores) Store(_ context.Context, id int64) (seller.Store, error) {
 	return seller.Store{
 		StoreID: id, AccountID: 2000 + id, Status: seller.Active, Sanctions: seller.NoSanctions(),
-		Conditions: seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true},
+		Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true},
 	}, nil
 }
 func (imTestStores) StoreBlocksBuyer(context.Context, int64, int64) (bool, error) { return false, nil }
@@ -63,6 +64,7 @@ func TestIMDeletionTimingSubscribesOnlyToBuyerDeleted(t *testing.T) {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "im", Dir: im.Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
 	queue, err := jobs.NewInsertOnly(d)
 	if err != nil {
@@ -94,6 +96,7 @@ func TestIMDeletionTimingSubscribesOnlyToBuyerDeleted(t *testing.T) {
 		return n
 	}
 	const eraseJobs = "SELECT count(*) FROM river.river_job WHERE kind = 'im.erase_party'"
+	const hideJobs = "SELECT count(*) FROM river.river_job WHERE kind = 'im.hide_buyer'"
 	if err := send("before"); err != nil {
 		t.Fatal(err)
 	}
@@ -111,8 +114,8 @@ func TestIMDeletionTimingSubscribesOnlyToBuyerDeleted(t *testing.T) {
 	if err := owner.CloseForDeletion(ctx, buyerID); err != nil {
 		t.Fatal(err)
 	}
-	if n := count(eraseJobs); n != 1 {
-		t.Fatalf("BuyerDeleted 要排 1 個抹除 job：%d", n)
+	if n := count(hideJobs); n != 1 || count(eraseJobs) != 0 {
+		t.Fatalf("BuyerDeleted 要排 1 個隱藏 job、不排抹除：%d", n)
 	}
 	if err := send("after"); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("BuyerDeleted 之後要擋送出：%v", err)

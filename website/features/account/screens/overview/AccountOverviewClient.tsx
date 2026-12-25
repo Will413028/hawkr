@@ -11,6 +11,7 @@ import BuyerOrderRow from "@/features/account/screens/orders/BuyerOrderRow";
 import OrderQuickActionDrawer from "@/features/account/screens/orders/OrderQuickActionDrawer";
 import { orderStatusText } from "@/features/orders/components/orderPresentation";
 import MeasuresAccountEntry from "@/features/seller/measures/MeasuresAccountEntry";
+import PayoutsAccountEntry from "@/features/seller/payouts/PayoutsAccountEntry";
 import { useZoneIdentity } from "@/lib/auth/zone-identity";
 import { actionErrorText } from "@/lib/connect/error-text";
 import { productCardPriceRange } from "@/lib/favorites/price";
@@ -108,6 +109,7 @@ export default function AccountOverviewClient() {
 			</header>
 
 			<MeasuresAccountEntry />
+			<PayoutsAccountEntry />
 
 			<section
 				className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5"

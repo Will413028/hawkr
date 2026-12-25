@@ -10,8 +10,11 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const maxPageSize = 1000
@@ -40,18 +43,11 @@ func (s *Service) q(ctx context.Context) *store.Queries {
 	return store.New(s.d.DB.Conn(ctx))
 }
 
-func notFound(err error) error {
+func notFound(ctx context.Context, err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.ErrOrderNotFound
+		return orderNotFound(ctx)
 	}
 	return err
-}
-
-func pageBounds(page, size int) (limit int32, offset int64, err error) {
-	if page < 1 || size < 1 || size > maxPageSize {
-		return 0, 0, fmt.Errorf("ordering/read: invalid page %d size %d", page, size)
-	}
-	return int32(size), int64(page-1) * int64(size), nil
 }
 
 func (s *Service) HasStoreSpending(ctx context.Context, buyerID, storeID int64) (bool, error) {
@@ -62,7 +58,7 @@ func (s *Service) OrderForReview(ctx context.Context, orderNo string) (model.Rev
 	q := s.q(ctx)
 	row, err := q.GetOrderForReview(ctx, orderNo)
 	if err != nil {
-		return model.ReviewOrder{}, notFound(err)
+		return model.ReviewOrder{}, notFound(ctx, err)
 	}
 	items, err := q.ListReviewItems(ctx, row.ID)
 	if err != nil {
@@ -98,21 +94,21 @@ func (s *Service) BuyerMerchantSummary(ctx context.Context, buyerID int64) ([]mo
 	return out, nil
 }
 
-func (s *Service) BuyerOrdersForSeller(ctx context.Context, buyerID, storeID int64, page, size int) (model.SpendingPage, error) {
-	limit, offset, err := pageBounds(page, size)
+func (s *Service) BuyerOrdersForSeller(ctx context.Context, buyerID, storeID int64, after *model.OrderCursor, size int) (model.SpendingPage, error) {
+	if size < 1 || size > maxPageSize {
+		return model.SpendingPage{}, fmt.Errorf("ordering/read: invalid page size %d", size)
+	}
+	at, id := seek(after)
+	rows, err := s.q(ctx).ListBuyerStoreSpendingOrders(ctx, store.ListBuyerStoreSpendingOrdersParams{BuyerID: buyerID, StoreID: storeID, AfterPlacedAt: at, AfterID: id, PageLimit: int32(size) + 1})
 	if err != nil {
 		return model.SpendingPage{}, err
 	}
-	q := s.q(ctx)
-	total, err := q.CountBuyerStoreSpendingOrders(ctx, store.CountBuyerStoreSpendingOrdersParams{BuyerID: buyerID, StoreID: storeID})
-	if err != nil {
-		return model.SpendingPage{}, err
+	var out model.SpendingPage
+	if len(rows) > size {
+		rows = rows[:size]
+		out.Next = &model.OrderCursor{PlacedAt: rows[size-1].PlacedAt.UTC(), ID: rows[size-1].ID}
 	}
-	rows, err := q.ListBuyerStoreSpendingOrders(ctx, store.ListBuyerStoreSpendingOrdersParams{BuyerID: buyerID, StoreID: storeID, PageLimit: limit, PageOffset: offset})
-	if err != nil {
-		return model.SpendingPage{}, err
-	}
-	out := model.SpendingPage{Total: total, Records: make([]model.SpendingRecord, 0, len(rows))}
+	out.Records = make([]model.SpendingRecord, 0, len(rows))
 	for _, r := range rows {
 		out.Records = append(out.Records, model.SpendingRecord{
 			OrderNo: r.OrderNo, PlacedAt: r.PlacedAt.UTC(), Amount: r.PayableAmount, Refunded: r.Refunded, CouponApplied: r.DiscountAmount > 0,
@@ -125,12 +121,13 @@ func (s *Service) HasOrderBetween(ctx context.Context, buyerID, storeID int64) (
 	return s.q(ctx).HasOrderInProgressBetween(ctx, store.HasOrderInProgressBetweenParams{BuyerID: buyerID, StoreID: storeID})
 }
 
-func (s *Service) HasOpenOrders(ctx context.Context, buyerID int64) (bool, error) {
-	return s.q(ctx).HasOpenBuyerOrders(ctx, buyerID)
+func (s *Service) HasUnsettledOrders(ctx context.Context, buyerID, storeID int64) (bool, error) {
+	n, err := s.CountUnsettledOrders(ctx, buyerID, storeID)
+	return n > 0, err
 }
 
-func (s *Service) HasOpenStoreOrders(ctx context.Context, storeID int64) (bool, error) {
-	return s.q(ctx).HasOpenStoreOrders(ctx, storeID)
+func (s *Service) CountUnsettledOrders(ctx context.Context, buyerID, storeID int64) (int32, error) {
+	return s.q(ctx).CountUnsettledOrders(ctx, store.CountUnsettledOrdersParams{BuyerID: buyerID, StoreID: storeID})
 }
 
 func (s *Service) SellerOrderStatusCounts(ctx context.Context, storeID int64) (model.SellerOrderStatusCounts, error) {
@@ -167,4 +164,12 @@ func (s *Service) StorePeriodOrderStats(ctx context.Context, storeID int64, wind
 		out = append(out, model.PeriodOrderStats(row))
 	}
 	return out, nil
+}
+
+func orderNotFound(ctx context.Context) error {
+	return model.Missing(model.ErrOrderNotFound, apperr.ForUser(apperr.KindNotFound, text.OrderingOrderNotFound(uitext.LocaleFrom(ctx))))
+}
+
+func afterSaleNotFound(ctx context.Context) error {
+	return model.Missing(model.ErrAfterSaleNotFound, apperr.ForUser(apperr.KindNotFound, text.OrderingAfterSaleNotFound(uitext.LocaleFrom(ctx))))
 }

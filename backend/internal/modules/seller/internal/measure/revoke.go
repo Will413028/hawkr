@@ -221,9 +221,14 @@ func (s *Service) lockForRevoke(ctx context.Context, q *store.Queries, measureID
 	scope.lockedAccounts = sortedUniqueAccounts(append(slices.Clone(scope.accounts), initialReopen.accountIDs...))
 	if scope.identity {
 		for _, id := range scope.lockedAccounts {
-			if err := s.d.Identity.LockAccount(ctx, id); err != nil {
+			if _, err := s.d.Identity.LockAccount(ctx, id); err != nil {
 				return revokeScope{}, current, err
 			}
+		}
+	}
+	if scope.identity {
+		if err := s.lockStoreClosures(ctx, q, scope.lockedAccounts); err != nil {
+			return revokeScope{}, current, err
 		}
 	}
 	if err := stint.LockAccounts(ctx, q, scope.lockedAccounts); err != nil {
@@ -418,6 +423,9 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 	if err != nil {
 		return revoked, err
 	}
+	if err := suspension.WriteRestriction(ctx, q, revoked.ID); err != nil {
+		return revoked, err
+	}
 	affected := []store.SellerMeasure{revoked}
 	updates, err := s.publishRevoked(ctx, q, revoked, reason, now)
 	if err != nil {
@@ -437,6 +445,17 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 		}
 		affected = append(affected, done...)
 		updates = append(updates, moreUpdates...)
+	}
+	for _, m := range affected {
+		if m.Kind != string(model.MeasureTermination) {
+			continue
+		}
+		if err := s.d.Closing.ReleaseTermination(ctx, q, m.AccountID, m.ID); err != nil {
+			return revoked, err
+		}
+		if err := s.retain.TerminationRevoked(ctx, m.ID, m.AccountID); err != nil {
+			return revoked, err
+		}
 	}
 	if len(plan.cascadeFindings) > 0 {
 		if _, err := q.RevokeViolations(ctx, store.RevokeViolationsParams{
@@ -529,6 +548,11 @@ func (s *Service) cascadeRevoke(ctx context.Context, q *store.Queries, measures 
 	})
 	if err != nil {
 		return nil, nil, err
+	}
+	for _, m := range cascaded {
+		if err := suspension.WriteRestriction(ctx, q, m.ID); err != nil {
+			return nil, nil, err
+		}
 	}
 	var updates []preservationUpdate
 	for _, m := range cascaded {
@@ -652,4 +676,22 @@ func preservationOwner(owner model.EvidenceOwnerKind) (preservation.Owner, bool)
 	default:
 		return "", false
 	}
+}
+
+func (s *Service) lockStoreClosures(ctx context.Context, q *store.Queries, accountIDs []int64) error {
+	var storeIDs []int64
+	for _, accountID := range accountIDs {
+		latest, err := q.LatestStoreOfAccount(ctx, accountID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		storeIDs = append(storeIDs, latest.StoreID)
+	}
+	if len(storeIDs) == 0 {
+		return nil
+	}
+	return s.d.Payment.LockStoreClosures(ctx, storeIDs)
 }

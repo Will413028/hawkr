@@ -5,7 +5,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 var terminationGroundText = map[seller.TerminationGround]string{
@@ -38,8 +37,7 @@ func risk(ground seller.RiskGround) seller.EffectiveMeasure {
 }
 
 func violation() seller.EffectiveMeasure {
-	category := policy.Fraud
-	return seller.EffectiveMeasure{Kind: seller.MeasureSuspension, MeasureID: uuid.NewV7(), Basis: seller.BasisViolation, LeadCategory: &category}
+	return seller.EffectiveMeasure{Kind: seller.MeasureSuspension, MeasureID: uuid.NewV7(), Basis: seller.BasisViolation}
 }
 
 func TestOfMapsEveryRiskGroundToTheOtherCodeWithItsName(t *testing.T) {
@@ -111,12 +109,7 @@ func TestUnderivedSanctionsAreRejected(t *testing.T) {
 }
 
 func termination(basis seller.MeasureBasis, ground seller.TerminationGround) seller.EffectiveMeasure {
-	m := seller.EffectiveMeasure{Kind: seller.MeasureTermination, MeasureID: uuid.NewV7(), Basis: basis, TerminationGround: &ground}
-	if basis == seller.BasisViolation {
-		category := policy.Fraud
-		m.LeadCategory = &category
-	}
-	return m
+	return seller.EffectiveMeasure{Kind: seller.MeasureTermination, MeasureID: uuid.NewV7(), Basis: basis, TerminationGround: &ground}
 }
 
 func TestTerminationIsTheLegacyAdminSuspensionAndItsGroundIsTheLabel(t *testing.T) {

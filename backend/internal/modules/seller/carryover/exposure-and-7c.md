@@ -27,7 +27,7 @@
 | `ExposableStoreIDs`（Classify，100 家） | 82 ms | 0.64 ms | — |
 | `EffectiveMeasuresAll` | 5.1 ms | 0.54 ms（BitmapOr） | — |
 
-單一 SELECT 的計畫與手寫的對照相同（`measures_enforced_suspension` 上 `account_id = s.account_id` 的 Index Only Scan）；2000 筆的時間主要是 stores、KYC、PayUni 的逐筆探測（2.7 萬個 buffer），不是 measures。數字是合成資料、只當量級；鎖住的是計畫形狀：`TestExposableStoresJoinProbesMeasuresByAccount`（6 萬筆歷史之上，標準 join 的 49、2000 筆兩種外層與 Classify，每個讀 measures 的節點都必須是 `measures_enforced_suspension` 且 Index Cond 有 account_id；改回 UNION ALL 時失敗）。
+單一 SELECT 的計畫與手寫的對照相同（`measures_enforced_suspension` 上 `account_id = s.account_id` 的 Index Only Scan）；2000 筆的時間主要是 stores、KYC、PayUni 的逐筆探測（2.7 萬個 buffer），不是 measures。數字是合成資料、只當量級；鎖住的是計畫形狀：`TestExposableStoresJoinProbesRestrictionsByAccount`（6 萬筆歷史之上，標準 join 的 49、2000 筆兩種外層與 Classify，每個讀 measures 的節點都必須是 `measures_enforced_suspension` 且 Index Cond 有 account_id；改回 UNION ALL 時失敗）。
 
 ## 7c 審查後的結論
 

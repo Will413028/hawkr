@@ -17,7 +17,7 @@ func (f *chargeFixture) paidGroup(t *testing.T) Payment {
 	t.Helper()
 	f.order("PO-A", 11, 7, 100)
 	f.order("PO-B", 11, 8, 250)
-	p, err := f.module.CreatePayment(context.Background(), 11, []string{"PO-A", "PO-B"})
+	p, err := f.pay(context.Background(), 11, "PO-A", "PO-B")
 	must(t, err)
 	must(t, f.fake.Settle(f.externalOf(t, "PO-A"), PaymentStateSucceeded, f.now))
 	f.sync(t, p.ID)
@@ -57,21 +57,21 @@ func TestTheSameOrdersReuseThePaymentAndADifferentSetIsRefused(t *testing.T) {
 	f := setupCharge(t)
 	ctx := context.Background()
 	p := f.paidGroup(t)
-	again, err := f.module.CreatePayment(ctx, 11, []string{"PO-B", "PO-A"})
+	again, err := f.pay(ctx, 11, "PO-B", "PO-A")
 	must(t, err)
 	if again.ID != p.ID || f.fake.Intents() != 1 {
 		t.Fatalf("同一批訂單應該回同一筆付款：%v 與 %v，PaymentIntent %d 個", again.ID, p.ID, f.fake.Intents())
 	}
 	f.order("PO-C", 11, 7, 10)
 	for name, nos := range map[string][]string{"少一張": {"PO-A"}, "混進別筆付款的訂單": {"PO-A", "PO-C"}, "多一張新訂單": {"PO-A", "PO-B", "PO-C"}} {
-		if _, err := f.module.CreatePayment(ctx, 11, nos); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+		if _, err := f.pay(ctx, 11, nos...); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 			t.Errorf("%s：err=%v，預期 FailedPrecondition", name, err)
 		}
 	}
 	if f.fake.Intents() != 1 || f.count(t, "SELECT count(*) FROM payment.payment_orders") != 2 {
 		t.Fatal("被拒絕的呼叫不能留下 PaymentIntent 或訂單應收")
 	}
-	if _, err := f.module.CreatePayment(ctx, 11, []string{"PO-C", "PO-C"}); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.pay(ctx, 11, "PO-C", "PO-C"); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("重複的訂單編號：%v", err)
 	}
 }

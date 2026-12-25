@@ -10,6 +10,8 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 
 	"github.com/jackc/pgx/v5"
 
@@ -113,11 +115,11 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 		return model.StartedDelegation{}, err
 	}
 	if !pre.Allowed {
-		return model.StartedDelegation{}, model.Deny(pre.Denial, "%s", pre.DeniedLabel)
+		return model.StartedDelegation{}, model.Deny(pre.Denial, pre.DeniedLabel)
 	}
 	for _, c := range in.Capabilities {
 		if !slices.Contains(pre.Capabilities, c) {
-			return model.StartedDelegation{}, model.Deny(model.DenialCapabilityDenied, "請求的能力不在本次核發範圍內")
+			return model.StartedDelegation{}, model.Deny(model.DenialCapabilityDenied, text.DelegationAdminCapabilityNotGranted())
 		}
 	}
 
@@ -150,7 +152,7 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 			return fmt.Errorf("delegation：檢查管理員的權限：%w", err)
 		}
 		if !allowed {
-			return model.Deny(model.DenialAdminNotAllowlisted, "此管理員沒有代行權限")
+			return model.Deny(model.DenialAdminNotAllowlisted, text.DelegationAdminDeniedPermission())
 		}
 		if _, err := m.finish(ctx, finishInput{Scope: scopeStale, ActorAdminID: &in.AdminID}); err != nil {
 			return fmt.Errorf("delegation：結束到期的代行：%w", err)
@@ -171,12 +173,12 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 			if taken, err := q.DelegationActorSlotTaken(ctx, in.AdminID); err != nil {
 				return fmt.Errorf("delegation：查詢管理員進行中的代行：%w", err)
 			} else if taken {
-				return model.Deny(model.DenialActorBusy, "%s", model.DeniedLabel(model.DenialActorBusy))
+				return model.Deny(model.DenialActorBusy, model.DeniedLabel(model.DenialActorBusy))
 			}
 			if taken, err := q.DelegationStoreSlotTaken(ctx, pre.Target.StoreID); err != nil {
 				return fmt.Errorf("delegation：查詢店家進行中的代行：%w", err)
 			} else if taken {
-				return model.Deny(model.DenialStoreBusy, "%s", model.DeniedLabel(model.DenialStoreBusy))
+				return model.Deny(model.DenialStoreBusy, model.DeniedLabel(model.DenialStoreBusy))
 			}
 			if attempt == displayCodeAttempts {
 				return errors.New("delegation：代行的 display_code 連續撞號")
@@ -189,9 +191,9 @@ func (m *Module) StartDelegation(ctx context.Context, in model.StartDelegationIn
 func validateStart(in model.StartDelegationInput) error {
 	switch {
 	case in.StoreID <= 0:
-		return model.Deny(model.DenialInvalidCommand, "storeId 不正確")
+		return model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	case in.Reason.Label() == "":
-		return model.Deny(model.DenialInvalidCommand, "reasonCode 不在允許的選項內")
+		return model.DenyDeveloper(model.DenialInvalidCommand, "reasonCode is not an allowed value")
 	}
 	if err := model.ValidateCaseReference(in.CaseReference); err != nil {
 		return err
@@ -200,7 +202,7 @@ func validateStart(in model.StartDelegationInput) error {
 		return err
 	}
 	if in.TTLSeconds < 1 || time.Duration(in.TTLSeconds)*time.Second > model.DelegationTTL {
-		return model.Deny(model.DenialInvalidCommand, "ttlSeconds 必須介於 1 與 %d 之間", int(model.DelegationTTL.Seconds()))
+		return model.Deny(model.DenialInvalidCommand, text.DelegationAdminTtlOutOfRange(text.DelegationAdminTtlOutOfRangeArgs{Max: int(model.DelegationTTL.Seconds())}))
 	}
 	return nil
 }
@@ -255,7 +257,7 @@ func (m *Module) TouchDelegation(ctx context.Context, sessionID uuid.UUID) error
 
 func (m *Module) RevokeDelegation(ctx context.Context, in model.RevokeDelegationInput) (model.DelegationSession, error) {
 	if n := utf8.RuneCountInString(in.Reason); n < 1 || n > 200 {
-		return model.DelegationSession{}, model.Deny(model.DenialInvalidCommand, "revokeReason 必須為 1–200 字")
+		return model.DelegationSession{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminSessionRevokeReasonLength())
 	}
 	var out model.DelegationSession
 	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -281,7 +283,7 @@ func (m *Module) RevokeDelegation(ctx context.Context, in model.RevokeDelegation
 			if errors.Is(err, pgx.ErrNoRows) {
 				row, err = q.GetDelegationSession(ctx, in.SessionID)
 				if errors.Is(err, pgx.ErrNoRows) {
-					return model.Deny(model.DenialSessionNotFound, "找不到指定的代行工作階段")
+					return model.Deny(model.DenialSessionNotFound, text.DelegationSessionNotFound(uitext.LocaleFrom(ctx)))
 				}
 			}
 			if err != nil {

@@ -27,11 +27,18 @@ const (
 
 	ModerationCase Kind = "MODERATION_CASE"
 	ContentMatch   Kind = "CONTENT_MATCH"
+
+	PaymentRefundNeedsAction Kind = "PAYMENT_REFUND_NEEDS_ACTION"
+	PaymentRefundDuplicate   Kind = "PAYMENT_REFUND_DUPLICATE"
+
+	PaymentDisputeNeedsAssignment Kind = "PAYMENT_DISPUTE_NEEDS_ASSIGNMENT"
+	PaymentDisputeDebitUnreadable Kind = "PAYMENT_DISPUTE_DEBIT_UNREADABLE"
 )
 
 var Kinds = []Kind{
 	ReportTriage, CaseDecision, CaseInquiryOverdue, AuthorityOrder, AuthorityTargetNotice,
 	MeasureAppeal, MeasureLiftRequest, MeasureReview, KYCApplication, PaymentAccountCreateFailed, PaymentAccountPurgeStuck, SharedBankAccount, ModerationCase, ContentMatch,
+	PaymentRefundNeedsAction, PaymentRefundDuplicate, PaymentDisputeNeedsAssignment, PaymentDisputeDebitUnreadable,
 }
 
 func (k Kind) Valid() bool { return slices.Contains(Kinds, k) }
@@ -49,6 +56,7 @@ type Item struct {
 	RequestID        *uuid.UUID
 	KYCApplicationID *uuid.UUID
 	MatchReviewID    *uuid.UUID
+	OrderNo          *string
 	StoreID          *int64
 	StoreName        string
 	Start            time.Time

@@ -13,8 +13,11 @@ import (
 )
 
 const claimEvidenceSnapshotsOfAuthor = `-- name: ClaimEvidenceSnapshotsOfAuthor :many
-SELECT id, content FROM im.evidence_snapshots WHERE author_kind = $1 AND author_id = $2 AND id > $3
-ORDER BY id FOR UPDATE SKIP LOCKED LIMIT $4
+SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE 0 END)::bigint AS author_buyer_id, COALESCE(c.buyer_id, 0)::bigint AS conversation_buyer_id
+FROM im.evidence_snapshots s
+LEFT JOIN im.conversations c ON c.id = (s.content ->> 'conversation_id')::uuid
+WHERE s.author_kind = $1 AND s.author_id = $2 AND s.id > $3
+ORDER BY s.id FOR UPDATE OF s SKIP LOCKED LIMIT $4
 `
 
 type ClaimEvidenceSnapshotsOfAuthorParams struct {
@@ -25,8 +28,11 @@ type ClaimEvidenceSnapshotsOfAuthorParams struct {
 }
 
 type ClaimEvidenceSnapshotsOfAuthorRow struct {
-	ID      uuid.UUID
-	Content []byte
+	ID                  uuid.UUID
+	Content             []byte
+	StoreID             int64
+	AuthorBuyerID       int64
+	ConversationBuyerID int64
 }
 
 func (q *Queries) ClaimEvidenceSnapshotsOfAuthor(ctx context.Context, arg ClaimEvidenceSnapshotsOfAuthorParams) ([]ClaimEvidenceSnapshotsOfAuthorRow, error) {
@@ -43,7 +49,13 @@ func (q *Queries) ClaimEvidenceSnapshotsOfAuthor(ctx context.Context, arg ClaimE
 	items := []ClaimEvidenceSnapshotsOfAuthorRow{}
 	for rows.Next() {
 		var i ClaimEvidenceSnapshotsOfAuthorRow
-		if err := rows.Scan(&i.ID, &i.Content); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Content,
+			&i.StoreID,
+			&i.AuthorBuyerID,
+			&i.ConversationBuyerID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -55,8 +67,11 @@ func (q *Queries) ClaimEvidenceSnapshotsOfAuthor(ctx context.Context, arg ClaimE
 }
 
 const claimOldEvidenceSnapshots = `-- name: ClaimOldEvidenceSnapshots :many
-SELECT id, content FROM im.evidence_snapshots WHERE created_at <= $1 AND id > $2
-ORDER BY id FOR UPDATE SKIP LOCKED LIMIT $3
+SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE 0 END)::bigint AS author_buyer_id, COALESCE(c.buyer_id, 0)::bigint AS conversation_buyer_id
+FROM im.evidence_snapshots s
+LEFT JOIN im.conversations c ON c.id = (s.content ->> 'conversation_id')::uuid
+WHERE s.created_at <= $1 AND s.id > $2
+ORDER BY s.id FOR UPDATE OF s SKIP LOCKED LIMIT $3
 `
 
 type ClaimOldEvidenceSnapshotsParams struct {
@@ -66,8 +81,11 @@ type ClaimOldEvidenceSnapshotsParams struct {
 }
 
 type ClaimOldEvidenceSnapshotsRow struct {
-	ID      uuid.UUID
-	Content []byte
+	ID                  uuid.UUID
+	Content             []byte
+	StoreID             int64
+	AuthorBuyerID       int64
+	ConversationBuyerID int64
 }
 
 func (q *Queries) ClaimOldEvidenceSnapshots(ctx context.Context, arg ClaimOldEvidenceSnapshotsParams) ([]ClaimOldEvidenceSnapshotsRow, error) {
@@ -79,7 +97,13 @@ func (q *Queries) ClaimOldEvidenceSnapshots(ctx context.Context, arg ClaimOldEvi
 	items := []ClaimOldEvidenceSnapshotsRow{}
 	for rows.Next() {
 		var i ClaimOldEvidenceSnapshotsRow
-		if err := rows.Scan(&i.ID, &i.Content); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Content,
+			&i.StoreID,
+			&i.AuthorBuyerID,
+			&i.ConversationBuyerID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -325,7 +349,11 @@ func (q *Queries) LockReportTarget(ctx context.Context, id uuid.UUID) (uuid.UUID
 }
 
 const messageForEvidence = `-- name: MessageForEvidence :one
-SELECT m.id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.created_at, m.erased_at, m.conversation_id, c.buyer_id, c.store_id
+SELECT m.id, m.seq, m.sender_kind, m.message_type, m.content, m.image_asset_id, m.created_at, m.erased_at, m.conversation_id, c.buyer_id, c.store_id,
+       CASE WHEN m.sender_kind = 'BUYER'
+            THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
+            ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
+       END::boolean AS author_gone
 FROM im.messages AS m JOIN im.conversations AS c ON c.id = m.conversation_id WHERE m.id = $1
 `
 
@@ -341,6 +369,7 @@ type MessageForEvidenceRow struct {
 	ConversationID uuid.UUID
 	BuyerID        int64
 	StoreID        int64
+	AuthorGone     bool
 }
 
 func (q *Queries) MessageForEvidence(ctx context.Context, id uuid.UUID) (MessageForEvidenceRow, error) {
@@ -358,6 +387,7 @@ func (q *Queries) MessageForEvidence(ctx context.Context, id uuid.UUID) (Message
 		&i.ConversationID,
 		&i.BuyerID,
 		&i.StoreID,
+		&i.AuthorGone,
 	)
 	return i, err
 }

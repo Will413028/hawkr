@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -35,7 +36,15 @@ var now = time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
 
 func newDB(t *testing.T) *db.DB {
 	t.Helper()
-	return pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}))
+	return pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}),
+		testdb.Migrations(migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
+}
+
+func parties() preservation.PartyAccounts {
+	return preservation.PartyAccounts{
+		Buyer: func(_ context.Context, id int64) (int64, error) { return id + 1000, nil },
+		Store: func(_ context.Context, id int64) (int64, error) { return id + 2000, nil },
+	}
 }
 
 func turnOnly(e run.Executor) map[string]run.Executor {
@@ -260,7 +269,7 @@ func TestCursorBelowRetainedRangeIsExpiredAndAheadIsRejected(t *testing.T) {
 	req := seedRequest(ctx, t, d, 1)
 	old := finishedRun(ctx, t, d, req, 1, now.Add(-run.RetentionPeriod-time.Hour), 3)
 	recent := finishedRun(ctx, t, d, req, 1, now.Add(-time.Hour), 3)
-	p := run.Purger{DB: d, Ledger: ledger(d, now)}
+	p := run.Purger{DB: d, Ledger: ledger(d, now), Parties: parties()}
 	if n, err := p.Purge(ctx); err != nil || n != 3 {
 		t.Fatalf("Purge = %d, %v，要刪 3 筆", n, err)
 	}
@@ -392,7 +401,7 @@ func TestSubscriptionsShareOneListenConnection(t *testing.T) {
 	}
 	hub := run.NewHub(d, run.MaxSubscriptions, discard())
 	go func() { _ = hub.Run(ctx) }()
-	probe, err := hub.Subscribe(id)
+	probe, err := hub.Subscribe(uitext.ZhTW, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -423,7 +432,7 @@ func TestSubscriptionsShareOneListenConnection(t *testing.T) {
 	before := connections()
 	var subs []*run.Subscription
 	for i := 0; i < 200; i++ {
-		sub, err := hub.Subscribe(id)
+		sub, err := hub.Subscribe(uitext.ZhTW, id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -480,7 +489,7 @@ func TestPurgeAdvancesMoreRunsThanOneBatch(t *testing.T) {
 	for range runs {
 		finishedRun(ctx, t, d, req, 1, old, 2)
 	}
-	p := run.Purger{DB: d, Ledger: ledger(d, now)}
+	p := run.Purger{DB: d, Ledger: ledger(d, now), Parties: parties()}
 	n, err := p.Purge(ctx)
 	if err != nil || n == 0 {
 		t.Fatalf("Purge = %d, %v", n, err)

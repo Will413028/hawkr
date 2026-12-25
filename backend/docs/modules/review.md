@@ -18,7 +18,7 @@
 
 每個 reason 只有一個原因，句子在 `httpapi/rpc/internal/text`（`docs/adr/2026-12-12-error-sentence-belongs-to-reason.md`）：
 
-- 訂單不是已完成，或已全額退款（含「未收到」同意；事實由 `OrderForReview` 帶出）：`ORDER_NOT_REVIEWABLE`。
+- 訂單不是已完成，或已全額退款（含「未收到」同意；事實由 `OrderForReview` 帶出）：`ORDER_NOT_REVIEWABLE`。這個限制只看送出當下：評價送出後訂單才全額退款的，評價照常顯示並計入評分（買家確實買過；不計分等於讓賣家用退款消掉負評）。
 - 超過評價期限：`REVIEW_WINDOW_EXPIRED`。
 - 訂單項目沒有商品（沒有商品 ID）：`REVIEW_ITEM_HAS_NO_PRODUCT`，不併入 `ORDER_NOT_REVIEWABLE`（訂單已完成時「完成後才能評價」會誤導）。
 - 同一個訂單項目已有評價：`REVIEW_ALREADY_EXISTS`。
@@ -30,3 +30,10 @@
 - 評價回應的 `item_image` 是評價商品此刻的 catalog 主圖，不存下單或評價當下的圖（`docs/adr/2026-12-21-ordering-item-images-read-live-catalog.md`）。
 - 商品目前買家看不到（已刪除、未上架、平台下架、重刊待審、店家不可曝光；條件是 catalog 的可見性定義）或沒有圖時，不帶 `item_image`。
 - 同一頁的評價以商品 ID 批次讀一次 catalog；讀取方法讀不到 catalog 時整個請求失敗。`CreateReview`、`ReplyReview` 的寫入已經成立，讀不到 catalog 時仍回成功、不帶 `item_image`，並記 log。
+
+## 買家刪帳與清除
+
+- 停用（`BuyerDeletionRequested`、`BuyerDeleted`）只隱藏：公開讀取、統計與作者自己的列表立刻排除，評價列不刪；`review.hide_author` job 把附圖改指向加密副本、公開檔標記刪除、重算商品評分並失效快取。`object_key` 保留原值，後台只能經加密副本取圖。
+- 清除只由 `BuyerErasable` 排入 `review.purge_author`；`review.purge_sweep` 只讀 `buyer.pub_erasable_buyers()`。
+- `review.hide_sweep`（每 15 分鐘）重排停用作者中還有附圖沒下架（`review_images.public_withdrawn`）的人；它只列出並排隱藏工作，不刪任何資料。
+- 買家帳號有未到期保留時一則都不刪；店家或店主帳號有保留時不刪那家店的評價，由補清 job 重試。

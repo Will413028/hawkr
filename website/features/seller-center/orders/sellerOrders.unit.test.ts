@@ -426,6 +426,7 @@ describe("seller order detail", () => {
 					name: "王小明",
 					phone: "0912000000",
 				}),
+				recipientRemoved: false,
 				shippingOptionName: "",
 				shipments: [],
 			}),
@@ -552,6 +553,70 @@ describe("seller order detail", () => {
 		mountDetail();
 		expect(await screen.findByText(/NT\$ 620/)).toBeTruthy();
 		expect(screen.getByText(/NT\$ 120/)).toBeTruthy();
+	});
+
+	it.each([
+		[
+			"holds the share of an open dispute",
+			{ status: "PAYMENT_DISPUTE_STATUS_OPEN", amount: money(30) },
+			"買家向銀行提出爭議，爭議金額 NT$ 30。如果買家勝訴，會從這筆訂單扣回，最多扣到你實際收到的金額。",
+		],
+		[
+			"says it is confirming the amount before one is allocated",
+			{ status: "PAYMENT_DISPUTE_STATUS_OPEN" },
+			"買家向銀行提出爭議，平台正在確認金額。",
+		],
+		[
+			"says the money stays with the seller after a win",
+			{ status: "PAYMENT_DISPUTE_STATUS_WON" },
+			"銀行爭議已結束，款項歸你。",
+		],
+		[
+			"says what is deducted after a loss",
+			{ status: "PAYMENT_DISPUTE_STATUS_LOST", amount: money(30) },
+			"銀行爭議已結束，買家勝訴，爭議金額 NT$ 30。款項會從這筆訂單扣回，最多扣到你實際收到的金額。",
+		],
+		[
+			"says it is confirming the amount of a lost dispute without one",
+			{ status: "PAYMENT_DISPUTE_STATUS_LOST" },
+			"買家向銀行提出爭議，平台正在確認金額。",
+		],
+		[
+			"says the platform covers an absorbed dispute and deducts nothing",
+			{ status: "PAYMENT_DISPUTE_STATUS_LOST", platformAbsorbed: true },
+			"銀行爭議由平台承擔，不影響你的撥款。",
+		],
+	])("%s", async (_name, dispute, line) => {
+		serve({
+			GetSellerOrder: () =>
+				connectOk({ order: order("ORDER_STATUS_COMPLETED") }),
+			GetMyOrderEarnings: () =>
+				connectOk({ netAmount: money(0), disputes: [dispute] }),
+		});
+		mountDetail();
+		expect(await screen.findByText(line)).toBeTruthy();
+		if (!line.includes("扣回")) {
+			expect(screen.queryByText(/從這筆訂單扣回/)).toBeNull();
+		}
+	});
+
+	it("shows one line for each dispute even when they read the same", async () => {
+		serve({
+			GetSellerOrder: () =>
+				connectOk({ order: order("ORDER_STATUS_COMPLETED") }),
+			GetMyOrderEarnings: () =>
+				connectOk({
+					netAmount: money(0),
+					disputes: [
+						{ status: "PAYMENT_DISPUTE_STATUS_WON" },
+						{ status: "PAYMENT_DISPUTE_STATUS_WON" },
+					],
+				}),
+		});
+		mountDetail();
+		expect(
+			await screen.findAllByText("銀行爭議已結束，款項歸你。"),
+		).toHaveLength(2);
 	});
 
 	it("a failed net amount read keeps the order and offers retry", async () => {
@@ -985,5 +1050,59 @@ describe("seller-initiated refund", () => {
 		mountDetail();
 		await screen.findByText(/0912000000/);
 		expect(screen.queryByRole("button", { name: "退款給買家" })).toBeNull();
+	});
+});
+
+const RECIPIENT_REMOVED = "收件資料已超過保存期限，已清除。";
+const removedRecipient = {
+	address: {
+		regionCode: "TW",
+		administrativeArea: "63000",
+		locality: "63000030",
+	},
+};
+
+describe("seller views of an order whose personal data was cleared", () => {
+	it("exports the removed label for the name and phone of cleared orders only", async () => {
+		serve({
+			ListSellerOrders: () =>
+				connectOk({
+					orders: [
+						row("O1", "ORDER_STATUS_COMPLETED", {
+							recipient: removedRecipient,
+							personalDataClearedAt: AT,
+						}),
+						row("O2", "ORDER_STATUS_COMPLETED"),
+					],
+				}),
+			GetSellerOrderStatusCounts: counts,
+		});
+		mountList();
+		await screen.findAllByText("O1");
+		fireEvent.click(screen.getByRole("button", { name: /匯出/ }));
+		await waitFor(() => expect(downloadCsv).toHaveBeenCalled());
+		const [, rows] = vi.mocked(downloadCsv).mock.lastCall ?? ["", []];
+		expect(rows[1].slice(2, 4)).toEqual(["已清除", "已清除"]);
+		expect(rows[2].slice(2, 4)).toEqual(["王小明", "0912000000"]);
+	});
+
+	it("keeps the district, says why, and offers no contact actions or note", async () => {
+		serve({
+			GetSellerOrder: () =>
+				connectOk({
+					order: order("ORDER_STATUS_COMPLETED", {
+						recipient: removedRecipient,
+						personalDataClearedAt: AT,
+					}),
+				}),
+			GetMyOrderEarnings: earnings,
+		});
+		mountDetail();
+		expect(await screen.findByText(RECIPIENT_REMOVED)).toBeTruthy();
+		expect(screen.getByText("臺北市大安區")).toBeTruthy();
+		expect(screen.queryByText("收件人")).toBeNull();
+		expect(screen.queryByText("電話")).toBeNull();
+		expect(screen.queryByRole("link", { name: /撥打/ })).toBeNull();
+		expect(screen.queryByText("買家備註")).toBeNull();
 	});
 });

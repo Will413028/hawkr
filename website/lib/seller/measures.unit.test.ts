@@ -9,6 +9,7 @@ import {
 	RemediationUnavailableReason,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { describe, expect, it, vi } from "vitest";
+import { errorRef } from "@/lib/errors/coded";
 import { defaultErrorTextFor } from "@/lib/i18n/ui-text";
 import {
 	appealBlockedReason,
@@ -194,14 +195,16 @@ describe("appealClosedNotice", () => {
 				requests: [{ kind: MeasureRequestKind.APPEAL }],
 				state: MeasureState.REVOKED,
 			}),
-		).toBe("這項措施目前不能提出申覆");
+		).toEqual(errorRef("measure.appealUnavailable"));
 	});
 
 	it("沒有原因、沒有句子或句子是空字串：通用說明，不依 reason 自己組字", () => {
-		expect(noticeOf([])).toBe("這項措施目前不能提出申覆");
-		expect(noticeOf([sentence(AU.REVOKED)])).toBe("這項措施目前不能提出申覆");
-		expect(noticeOf([sentence(AU.UNSPECIFIED, "")])).toBe(
-			"這項措施目前不能提出申覆",
+		expect(noticeOf([])).toEqual(errorRef("measure.appealUnavailable"));
+		expect(noticeOf([sentence(AU.REVOKED)])).toEqual(
+			errorRef("measure.appealUnavailable"),
+		);
+		expect(noticeOf([sentence(AU.UNSPECIFIED, "")])).toEqual(
+			errorRef("measure.appealUnavailable"),
 		);
 	});
 });
@@ -269,7 +272,7 @@ describe("remediationBlockedReason", () => {
 					remediationUnavailabilities: [sentence(RU.NOT_ACTIVE)] as never,
 				}),
 			),
-		).toBe("這項措施目前不能請求解除");
+		).toEqual(errorRef("measure.remediationUnavailable"));
 		expect(
 			remediationClosedNotice(
 				create(MeasureSchema, {

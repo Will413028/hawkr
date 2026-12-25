@@ -3,7 +3,11 @@ import {
 	KYCStatus,
 	StoreStatus,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
-import { townByCode } from "@hawkr/twaddr/lookup";
+import {
+	areaNames,
+	formatArea,
+	hasRegionDataset,
+} from "@hawkr/twaddr/postal-address";
 import { kycStatusText } from "@/lib/kyc-status";
 
 export type BadgeVariant = "success" | "warning" | "danger" | "gray";
@@ -52,17 +56,14 @@ export function rowBadge(item: StoreListItem): {
 	if (item.suspended) {
 		return { label: "停權中", variant: "danger" };
 	}
-	if (item.store?.status === StoreStatus.PENDING_DELETION) {
-		return { label: "等待刪除", variant: "warning" };
+	if (item.store?.status === StoreStatus.CLOSING) {
+		return { label: "關閉中", variant: "warning" };
 	}
 	return kycBadge(item.kycStatus);
 }
 
 export function rowLocation(item: StoreListItem): string {
 	const address = item.store?.address;
-	const town =
-		address?.regionCode === "TW" && address.locality
-			? townByCode(address.locality)
-			: undefined;
-	return town ? `${town.countyName}${town.name}` : "-";
+	if (!address || !hasRegionDataset(address.regionCode)) return "-";
+	return areaNames(address).locality ? formatArea(address, "zh-TW") : "-";
 }

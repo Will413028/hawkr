@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"strconv"
 	"time"
 	"uuid"
 
@@ -30,7 +31,49 @@ const (
 	OwnerReview  Owner = "review"
 	OwnerBuyer   Owner = "buyer"
 	OwnerCatalog Owner = "catalog"
+
+	OwnerSeller   Owner = "seller"
+	OwnerIdentity Owner = "identity"
 )
+
+type SubjectKind string
+
+const (
+	SubjectEvidenceSnapshot SubjectKind = "EVIDENCE_SNAPSHOT"
+	SubjectStore            SubjectKind = "STORE"
+	SubjectAccount          SubjectKind = "ACCOUNT"
+)
+
+type Subject struct {
+	Kind SubjectKind
+	ID   int64
+}
+
+func Store(storeID int64) Subject { return Subject{Kind: SubjectStore, ID: storeID} }
+
+func Account(accountID int64) Subject { return Subject{Kind: SubjectAccount, ID: accountID} }
+
+func (s Subject) owner() (Owner, bool) {
+	switch s.Kind {
+	case SubjectStore:
+		return OwnerSeller, s.ID > 0
+	case SubjectAccount:
+		return OwnerIdentity, s.ID > 0
+	case SubjectEvidenceSnapshot:
+		return "", false
+	default:
+		return "", false
+	}
+}
+
+type Deadline struct {
+	until      time.Time
+	indefinite bool
+}
+
+func Until(t time.Time) Deadline { return Deadline{until: t} }
+
+func Indefinite() Deadline { return Deadline{indefinite: true} }
 
 type HolderKind string
 
@@ -39,6 +82,7 @@ const (
 	HolderReportCase     HolderKind = "REPORT_CASE"
 	HolderAuthorityOrder HolderKind = "AUTHORITY_ORDER"
 	HolderMatchReview    HolderKind = "MATCH_REVIEW"
+	HolderAppeal         HolderKind = "APPEAL"
 )
 
 type Holder struct {
@@ -69,7 +113,7 @@ func (r *Registry) Place(ctx context.Context, owner Owner, snapshotID uuid.UUID,
 	if err := r.requireTx(ctx); err != nil {
 		return err
 	}
-	if !validOwner(owner) || snapshotID == uuid.Nil() || !validHolder(holder) || exists == nil {
+	if !validSnapshotOwner(owner) || snapshotID == uuid.Nil() || !validHolder(holder) || exists == nil {
 		return apperr.InvalidInput("preservation hold is invalid")
 	}
 	found, err := exists(ctx, snapshotID)
@@ -80,8 +124,74 @@ func (r *Registry) Place(ctx context.Context, owner Owner, snapshotID uuid.UUID,
 		return apperr.NotFound("evidence snapshot not found")
 	}
 	return store.New(r.db.Conn(ctx)).PlaceHold(ctx, store.PlaceHoldParams{
-		OwnerModule: string(owner), SnapshotID: snapshotID, HolderKind: string(holder.Kind), HolderID: holder.ID, PlacedAt: r.now().UTC(),
+		SubjectKind: string(SubjectEvidenceSnapshot), OwnerModule: string(owner), SubjectID: snapshotID.String(),
+		HolderKind: string(holder.Kind), HolderID: holder.ID, PlacedAt: r.now().UTC(),
 	})
+}
+
+func (r *Registry) PlaceSubject(ctx context.Context, subject Subject, holder Holder, deadline Deadline) error {
+	if err := r.requireTx(ctx); err != nil {
+		return err
+	}
+	owner, ok := subject.owner()
+	if !ok || !validHolder(holder) || deadline.indefinite != deadline.until.IsZero() {
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation hold is invalid")
+	}
+	return store.New(r.db.Conn(ctx)).PlaceHold(ctx, store.PlaceHoldParams{
+		SubjectKind: string(subject.Kind), OwnerModule: string(owner), SubjectID: strconv.FormatInt(subject.ID, 10),
+		HolderKind: string(holder.Kind), HolderID: holder.ID,
+		Until: pgtype.Timestamptz{Time: deadline.until.UTC(), Valid: !deadline.indefinite}, PlacedAt: r.now().UTC(),
+	})
+}
+
+func (r *Registry) ReleaseSubjectExcept(ctx context.Context, subject Subject, kind HolderKind, keep []uuid.UUID) error {
+	if err := r.requireTx(ctx); err != nil {
+		return err
+	}
+	owner, ok := subject.owner()
+	if !ok {
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation hold is invalid")
+	}
+	if keep == nil {
+		keep = []uuid.UUID{}
+	}
+	return store.New(r.db.Conn(ctx)).ReleaseSubjectExcept(ctx, store.ReleaseSubjectExceptParams{
+		SubjectKind: string(subject.Kind), OwnerModule: string(owner), SubjectID: strconv.FormatInt(subject.ID, 10),
+		HolderKind: string(kind), KeepHolderIds: keep,
+	})
+}
+
+func (r *Registry) HeldSubjects(ctx context.Context, kind SubjectKind, ids []int64, now time.Time, holders ...HolderKind) (map[int64]bool, error) {
+	if err := r.requireTx(ctx); err != nil {
+		return nil, err
+	}
+	owner, ok := Subject{Kind: kind, ID: 1}.owner()
+	if !ok || now.IsZero() {
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation query is invalid")
+	}
+	held := map[int64]bool{}
+	if len(ids) == 0 {
+		return held, nil
+	}
+	params := store.HeldSetParams{SubjectKind: string(kind), OwnerModule: string(owner), SubjectIds: make([]string, len(ids)), NowAt: now.UTC()}
+	for i, id := range ids {
+		params.SubjectIds[i] = strconv.FormatInt(id, 10)
+	}
+	for _, h := range holders {
+		params.HolderKinds = append(params.HolderKinds, string(h))
+	}
+	rows, err := store.New(r.db.Conn(ctx)).HeldSet(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		id, err := strconv.ParseInt(row, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("preservation: subject id %q: %w", row, err)
+		}
+		held[id] = true
+	}
+	return held, nil
 }
 
 func (r *Registry) SetUntil(ctx context.Context, owner Owner, holder Holder, until time.Time) error {
@@ -112,15 +222,27 @@ func (r *Registry) HeldSet(ctx context.Context, owner Owner, ids []uuid.UUID, no
 	if err := r.requireTx(ctx); err != nil {
 		return nil, err
 	}
-	if !validOwner(owner) || now.IsZero() {
+	if !validSnapshotOwner(owner) || now.IsZero() {
 		return nil, apperr.InvalidInput("preservation query is invalid")
 	}
 	if len(ids) == 0 {
 		return []uuid.UUID{}, nil
 	}
-	return store.New(r.db.Conn(ctx)).HeldSet(ctx, store.HeldSetParams{
-		OwnerModule: string(owner), SnapshotIds: ids, NowAt: pgtype.Timestamptz{Time: now.UTC(), Valid: true},
-	})
+	params := store.HeldSetParams{SubjectKind: string(SubjectEvidenceSnapshot), OwnerModule: string(owner), SubjectIds: make([]string, len(ids)), NowAt: now.UTC()}
+	for i, id := range ids {
+		params.SubjectIds[i] = id.String()
+	}
+	rows, err := store.New(r.db.Conn(ctx)).HeldSet(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]uuid.UUID, len(rows))
+	for i, row := range rows {
+		if out[i], err = uuid.Parse(row); err != nil {
+			return nil, fmt.Errorf("preservation: subject id %q: %w", row, err)
+		}
+	}
+	return out, nil
 }
 
 func (r *Registry) Unheld(ctx context.Context, owner Owner, ids []uuid.UUID, now time.Time) ([]uuid.UUID, error) {
@@ -155,14 +277,20 @@ func (r *Registry) requireTx(ctx context.Context) error {
 }
 
 func validOwner(owner Owner) bool {
+	return validSnapshotOwner(owner) || owner == OwnerSeller || owner == OwnerIdentity
+}
+
+func validSnapshotOwner(owner Owner) bool {
 	switch owner {
 	case OwnerSocial, OwnerIM, OwnerReview, OwnerBuyer, OwnerCatalog:
 		return true
+	case OwnerSeller, OwnerIdentity:
+		return false
 	default:
 		return false
 	}
 }
 
 func validHolder(holder Holder) bool {
-	return holder.ID != uuid.Nil() && (holder.Kind == HolderMeasure || holder.Kind == HolderReportCase || holder.Kind == HolderAuthorityOrder || holder.Kind == HolderMatchReview)
+	return holder.ID != uuid.Nil() && (holder.Kind == HolderMeasure || holder.Kind == HolderReportCase || holder.Kind == HolderAuthorityOrder || holder.Kind == HolderMatchReview || holder.Kind == HolderAppeal)
 }

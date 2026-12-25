@@ -88,7 +88,7 @@ func (q *Queries) InsertIntent(ctx context.Context, arg InsertIntentParams) (uui
 }
 
 const intentByID = `-- name: IntentByID :one
-SELECT id, type, idempotency_key, params, occurred_at, created_at FROM notification.intents WHERE id = $1
+SELECT id, type, idempotency_key, params, occurred_at, created_at, kept_account_id, kept_store_id FROM notification.intents WHERE id = $1
 `
 
 func (q *Queries) IntentByID(ctx context.Context, id uuid.UUID) (NotificationIntent, error) {
@@ -101,6 +101,8 @@ func (q *Queries) IntentByID(ctx context.Context, id uuid.UUID) (NotificationInt
 		&i.Params,
 		&i.OccurredAt,
 		&i.CreatedAt,
+		&i.KeptAccountID,
+		&i.KeptStoreID,
 	)
 	return i, err
 }

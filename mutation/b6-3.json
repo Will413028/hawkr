@@ -112,10 +112,10 @@
    "id": "erase-keeps-cart",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/store/lines.sql.go",
-   "old": "DELETE FROM cart.carts WHERE buyer_id = $1",
-   "new": "DELETE FROM cart.cart_lines WHERE buyer_id = $1",
-   "test": "internal/modules/cart ^TestBuyerDeletedErasesOnlyThatBuyersLinesInTheOuterTransaction$",
-   "why": "刪買家只刪列、留下購物車主表那一列（D20）。"
+   "old": "DELETE FROM cart.carts WHERE buyer_id = ANY($1::bigint[])",
+   "new": "DELETE FROM cart.cart_lines WHERE buyer_id = ANY($1::bigint[])",
+   "test": "internal/modules/cart ^TestErasableBuyersCartIsQueuedThenClearedOnlyWhenNotHeld$",
+   "why": "清除可清除買家只刪列、留下購物車主表那一列（D20）。"
   },
   {
    "id": "set-quantity-catalog-before-existence",
@@ -220,7 +220,7 @@
    "id": "out-of-stock-accepted-by-cart",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "\tcase catalog.PurchaseOutOfStock:\n\t\treturn apperr.FailedPrecondition(\"the sku is out of stock\").WithReason(apperr.ReasonOutOfStock)",
+   "old": "\tcase catalog.PurchaseOutOfStock:\n\t\treturn apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the sku is out of stock\").WithReason(apperr.ReasonOutOfStock)",
    "new": "\tcase catalog.PurchaseOutOfStock:\n\t\treturn nil",
    "test": "internal/modules/cart ^TestWritesCheckPurchasabilityAndStockAgainstTheCatalog$",
    "why": "讓 OUT_OF_STOCK SKU 通過購物車寫入；售完 SKU 必須回 OUT_OF_STOCK。"

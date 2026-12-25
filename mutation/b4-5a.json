@@ -94,8 +94,8 @@
    "id": "arch-allowlist-admits-a-buyer-facing-query",
    "stack": "go",
    "file": "backend/internal/arch/catalogvis.go",
-   "old": "\t\"SkuInStore\":                \"SKU 是否屬於某家店（歸屬查詢）\",\n",
-   "new": "\t\"SkuInStore\":                \"SKU 是否屬於某家店（歸屬查詢）\",\n\t\"ListPublicProductsLatest\":  \"x\",\n",
+   "old": "\t\"SkuInStore\":                    \"SKU 是否屬於某家店（歸屬查詢）\",\n",
+   "new": "\t\"SkuInStore\":                    \"SKU 是否屬於某家店（歸屬查詢）\",\n\t\"ListPublicProductsLatest\": \"x\",\n",
    "test": "internal/arch ^TestCatalogVisibilityLintRejectsUnlistedProductQuery$",
    "why": "白名單多放一支買家面的 query（ListPublicProductsLatest）：可見性 lint 的守門測試要紅。"
   },

@@ -121,10 +121,10 @@
    "id": "shipping-basis-hides-a-non-taiwan-default-address",
    "stack": "website",
    "file": "website/features/cart/components/ShippingBasisLine.tsx",
-   "old": ".filter(Boolean)\n\t\t.join(\" \");",
-   "new": ".filter(Boolean)\n\t\t.join(\" \")\n\t\t.slice(0, 0);",
+   "old": "return formatArea(destination, locale);",
+   "new": "return \"\";",
    "test": "features/cart/shippingPreview.unit.test.ts still names the default address when it is outside Taiwan",
-   "why": "非 TW 的預設地址被當成沒有地址；變紅的行是 expect(html).toContain(\"運費依預設地址（JP 13 Shibuya）試算\")。"
+   "why": "非 TW 的預設地址被當成沒有地址；變紅的行是 expect(html).toContain(\"運費依預設地址（Shibuya, 13, 日本）試算\")。"
   },
   {
    "id": "whole-unit-guard-dropped-on-writes",

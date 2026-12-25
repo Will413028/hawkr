@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -14,7 +15,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -39,8 +42,11 @@ type moduleEventWiring struct {
 	ImageAI      *imageai.Module
 	Delegation   *delegation.Module
 	Moderation   *moderation.Retention
+	Assistant    *assistant.Retention
 	Notification *notification.Module
 	Media        procurement.MediaAssets
+	Runs         procurement.JobQueue
+	Ordering     *ordering.Module
 }
 
 type appEventWiring struct {
@@ -48,7 +54,8 @@ type appEventWiring struct {
 	Buyer        *buyer.Module
 	Seller       *seller.Module
 	Catalog      *catalog.Module
-	Ordering     *ordering.Module
+	Payment      *payment.Module
+	Offboarding  *offboarding.Module
 	ContentMatch *contentmatch.Module
 }
 
@@ -64,6 +71,9 @@ func validateAppEventWiring(w appEventWiring) error {
 	}
 	if w.Jobs == nil {
 		return errors.New("app: missing required event dependency Jobs")
+	}
+	if w.Runs == nil {
+		return errors.New("app: missing required event dependency Runs")
 	}
 	if w.Coupon == nil {
 		return errors.New("app: missing required event dependency Coupon")
@@ -92,6 +102,9 @@ func validateAppEventWiring(w appEventWiring) error {
 	if w.Moderation == nil {
 		return errors.New("app: missing required event dependency Moderation")
 	}
+	if w.Assistant == nil {
+		return errors.New("app: missing required event dependency Assistant")
+	}
 	if w.Notification == nil {
 		return errors.New("app: missing required event dependency Notification")
 	}
@@ -103,6 +116,12 @@ func validateAppEventWiring(w appEventWiring) error {
 	}
 	if w.Seller == nil {
 		return errors.New("app: missing required event dependency Seller")
+	}
+	if w.Offboarding == nil {
+		return errors.New("app: missing required event dependency Offboarding")
+	}
+	if w.Payment == nil {
+		return errors.New("app: missing required event dependency Payment")
 	}
 	if w.Catalog == nil {
 		return errors.New("app: missing required event dependency Catalog")
@@ -121,6 +140,7 @@ func subscribeAppEvents(w appEventWiring) error {
 		return err
 	}
 	events.Subscribe(w.Bus, w.Ordering.OnPaymentChanged)
+	events.Subscribe(w.Bus, w.Ordering.OnRefundWaiverVoided)
 	events.Subscribe(w.Bus, w.Ordering.OnStoreSuspended)
 	subscribeBuyerLifecycle(w.Bus, w.Buyer)
 	subscribeCatalogFavorites(w.Bus, w.Catalog)
@@ -129,7 +149,10 @@ func subscribeAppEvents(w appEventWiring) error {
 	subscribeCatalogAuthorityOrders(w.Bus, w.Catalog)
 	subscribeCatalogShippingProfiles(w.Bus, w.Catalog)
 	subscribeSellerPayout(w.Bus, w.Seller)
+	subscribePaymentStoreState(w.Bus, w.Payment)
+	subscribeOffboarding(w.Bus, w.Offboarding)
 	subscribeSellerViews(w.Bus, w.Seller)
+	subscribeSellerBuyerErasure(w.Bus, w.Seller)
 	subscribeModuleEvents(w.moduleEventWiring)
 	subscribeContentMatchMeasures(w.Bus, w.DB, w.ContentMatch)
 	return nil
@@ -138,13 +161,29 @@ func subscribeAppEvents(w appEventWiring) error {
 func subscribeModuleEvents(w moduleEventWiring) {
 	subscribeCartEvents(w.Bus, w.Cart)
 	subscribeCouponEvents(w.Bus, w.Coupon)
+	subscribeOrderingBuyerLifecycle(w.Bus, w.Ordering)
 	subscribeReview(w.Bus, w.Review)
 	subscribeIM(w.Bus, w.IM)
 	subscribeCRM(w.Bus, w.CRM)
 	subscribeSocial(w.Bus, w.Social)
-	subscribeProcurement(w.Bus, w.DB, w.Media, w.Logger)
+	subscribeProcurement(w.Bus, w.DB, w.Jobs, w.Runs, w.Media, w.Logger)
+	subscribeAssistant(w.Bus, w.Assistant)
 	subscribeImageAI(w.Bus, w.ImageAI)
 	subscribeDelegation(w.Bus, w.Delegation)
 	subscribeModeration(w.Bus, w.Moderation)
 	subscribeNotification(w.Bus, w.Notification)
+}
+
+func subscribeOffboarding(bus *events.Bus, m *offboarding.Module) {
+	events.Subscribe(bus, m.OnStoreClosingReasonAdded)
+	events.Subscribe(bus, m.OnOrderPaid)
+	events.Subscribe(bus, m.OnOrderCompleted)
+	events.Subscribe(bus, m.OnOrderCancelled)
+	events.Subscribe(bus, m.OnReturnRequestRejected)
+	events.Subscribe(bus, m.OnReturnReceiptConfirmed)
+	events.Subscribe(bus, m.OnReturnRequestLapsed)
+	events.Subscribe(bus, m.OnAfterSaleWithdrawn)
+	events.Subscribe(bus, m.OnNotReceivedReportApproved)
+	events.Subscribe(bus, m.OnNotReceivedReportRejected)
+	events.Subscribe(bus, m.OnSellerRefundIssued)
 }

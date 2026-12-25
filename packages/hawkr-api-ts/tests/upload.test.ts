@@ -40,8 +40,10 @@ function publicClient(
 	states: Array<{ state: UploadState; reason?: RejectReason }>,
 ) {
 	const calls: string[] = [];
-	const seen: { begin?: { size: bigint; contentType: string; md5: string } } =
-		{};
+	const seen: {
+		begin?: { size: bigint; contentType: string; md5: string };
+		completedToken?: string;
+	} = {};
 	let polls = 0;
 	const transport = createRouterTransport((router) =>
 		router.service(MediaAppService, {
@@ -58,8 +60,9 @@ function publicClient(
 					uploadHeaders: { "Content-MD5": req.md5, "x-oss-meta": "a" },
 				});
 			},
-			completeUpload() {
+			completeUpload(req) {
 				calls.push("complete");
+				seen.completedToken = req.stagedToken;
 				return create(CompleteUploadResponseSchema, {});
 			},
 			getUpload() {
@@ -136,6 +139,7 @@ describe("uploadPublicFile", () => {
 		});
 		expect(out).toEqual({ state: "ready", stagedToken: "tok" });
 		expect(calls).toEqual(["begin", "complete", "get", "get", "get"]);
+		expect(seen.completedToken).toBe("tok");
 		expect(seen.begin).toEqual({
 			size: BigInt(4),
 			contentType: "image/png",
@@ -164,6 +168,18 @@ describe("uploadPublicFile", () => {
 			stagedToken: "tok",
 			reason: RejectReason.CHECKSUM_MISMATCH,
 		});
+	});
+
+	it("passes on the upload error a transport throws", async () => {
+		const { client } = publicClient([{ state: UploadState.READY }]);
+		await expect(
+			uploadPublicFile(client, file, {
+				put: async () => {
+					throw new UploadError("aborted", "stopped by the browser");
+				},
+				sleep: noSleep,
+			}),
+		).rejects.toMatchObject({ kind: "aborted" });
 	});
 
 	it("does not call CompleteUpload when the PUT fails", async () => {
@@ -303,6 +319,19 @@ describe("uploadSecureFile", () => {
 			},
 		});
 		expect(urls).toEqual(["0", "1", "2"]);
+	});
+
+	it("keeps the kind a transport reports and the status and index of a failed chunk", async () => {
+		const { app } = secureClient(4, 3);
+		await expect(
+			uploadSecureFile(app, file, {
+				put: async (r) => (r.url.endsWith("/1") ? ok(413) : ok(204)),
+			}),
+		).rejects.toMatchObject({
+			kind: "chunk_failed",
+			status: 413,
+			chunkIndex: 1,
+		});
 	});
 
 	it("fails on a 409 that does not advance", async () => {

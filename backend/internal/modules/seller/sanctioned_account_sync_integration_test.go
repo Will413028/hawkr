@@ -3,6 +3,7 @@
 package seller_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -45,7 +46,7 @@ func TestTerminatedAccountStillRecordsANewFingerprintOnSync(t *testing.T) {
 	m := f.terminate(t, s.StoreID, GroundFraud)
 	f.tick(time.Hour)
 	f.effect(t, m)
-	if got := f.storeRow(t, s.StoreID); got.Status != Closed || got.Closure == nil || got.Closure.By != ClosedByTermination {
+	if got := f.storeRow(t, s.StoreID); got.Status != Closed || got.Closure == nil || !slices.Contains(got.Closure.Reasons, ClosedByTermination) {
 		t.Fatalf("終止之後要關店：%+v", got)
 	}
 	f.tick(time.Hour)

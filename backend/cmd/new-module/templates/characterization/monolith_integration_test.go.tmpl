@@ -15,7 +15,7 @@ import (
 	"{{.Module}}/internal/httpapi"
 	httpseller "{{.Module}}/internal/httpapi/seller"
 	ch "{{.Module}}/internal/httpapi/characterize"
-	"{{.Module}}/internal/modules/accountdeletion"
+	"{{.Module}}/internal/modules/offboarding"
 	"{{.Module}}/internal/modules/assistant"
 	"{{.Module}}/internal/modules/cart"
 	"{{.Module}}/internal/modules/ordering"
@@ -63,8 +63,8 @@ func monolith(t *testing.T) *connectDriver {
 	del := delegation.New(delegation.Deps{DB: d, Events: events.NewBus(), NewID: uuid.NewV7, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Now: time.Now, Logger: log})
 	h, err := httpapi.NewHandler(httpapi.Deps{
 		Ready: d.Ping, Identity: id, Delegation: del, Idempotency: &idempotency.Store{}, Logger: log,
-		Buyer: &buyer.Module{}, Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}, Discovery: &discovery.Module{},
-		ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, Procurement: &procurement.Module{}, ImageAI: &imageai.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Social: &social.Module{}, Stats: ch.Stats(t), WebOrigin: ch.WebOrigin(t), Images: ch.Images(t), DashboardOrders: noDashboardOrders{},
+		Buyer: &buyer.Module{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Discovery: &discovery.Module{},
+		ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, Procurement: &procurement.Module{}, ImageAI: &imageai.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Social: &social.Module{}, Stats: ch.Stats(t), WebOrigin: ch.WebOrigin(t), Images: ch.Images(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{},
 	})
 	if err != nil {
 		t.Fatal(err)

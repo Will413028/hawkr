@@ -13,6 +13,9 @@ type Dispute struct {
 	PaymentIntentID string
 	Status          string
 	Created         time.Time
+	Amount          int64
+	Currency        string
+	Balance         []BalanceTransaction
 }
 
 func disputeOf(d *sdk.Dispute) (Dispute, error) {
@@ -22,7 +25,14 @@ func disputeOf(d *sdk.Dispute) (Dispute, error) {
 	if d.Status == "" || d.Created <= 0 {
 		return Dispute{}, errors.New("stripe：爭議的回應沒有 status 或 created")
 	}
-	out := Dispute{ID: d.ID, Status: string(d.Status), Created: time.Unix(d.Created, 0).UTC()}
+	out := Dispute{ID: d.ID, Status: string(d.Status), Created: time.Unix(d.Created, 0).UTC(), Amount: d.Amount, Currency: string(d.Currency)}
+	for _, bt := range d.BalanceTransactions {
+		if bt == nil {
+			out.Balance = append(out.Balance, BalanceTransaction{})
+			continue
+		}
+		out.Balance = append(out.Balance, BalanceTransaction{ID: bt.ID, Currency: string(bt.Currency), Amount: bt.Amount, Fee: bt.Fee})
+	}
 	if d.PaymentIntent != nil {
 		out.PaymentIntentID = d.PaymentIntent.ID
 	}

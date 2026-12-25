@@ -222,6 +222,7 @@ private let enumNumbers: [String: Int] = [
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT": 1,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_SELLER_CANCELLED": 5,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_SUSPENDED": 2,
+  "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_TERMINATED": 7,
   "hawkr.ordering.v1alpha1.OrderCancellationReason.ORDER_CANCELLATION_REASON_UNSPECIFIED": 0,
   "hawkr.ordering.v1alpha1.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER": 1,
   "hawkr.ordering.v1alpha1.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SELLER": 2,
@@ -230,6 +231,7 @@ private let enumNumbers: [String: Int] = [
   "hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS": 1,
   "hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED": 3,
   "hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_REFUNDED": 2,
+  "hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_REVOKED": 4,
   "hawkr.ordering.v1alpha1.OrderRefundState.ORDER_REFUND_STATE_UNSPECIFIED": 0,
   "hawkr.ordering.v1alpha1.OrderSource.ORDER_SOURCE_CATALOG": 1,
   "hawkr.ordering.v1alpha1.OrderSource.ORDER_SOURCE_QUOTE": 2,
@@ -279,6 +281,11 @@ private let enumNumbers: [String: Int] = [
   "hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED": 1,
   "hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED": 2,
   "hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_UNSPECIFIED": 0,
+  "hawkr.payment.v1alpha1.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_CLOSED": 4,
+  "hawkr.payment.v1alpha1.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_LOST": 3,
+  "hawkr.payment.v1alpha1.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_OPEN": 1,
+  "hawkr.payment.v1alpha1.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_UNSPECIFIED": 0,
+  "hawkr.payment.v1alpha1.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_WON": 2,
   "hawkr.payment.v1alpha1.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_REVERSAL": 2,
   "hawkr.payment.v1alpha1.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_TRANSFER": 1,
   "hawkr.payment.v1alpha1.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_UNSPECIFIED": 0,
@@ -288,11 +295,14 @@ private let enumNumbers: [String: Int] = [
   "hawkr.payment.v1alpha1.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_SUCCEEDED": 2,
   "hawkr.payment.v1alpha1.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_UNSPECIFIED": 0,
   "hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_ANOMALY": 5,
-  "hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_FAILED": 4,
+  "hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_NEEDS_ACTION": 4,
   "hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_PENDING": 1,
+  "hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE": 7,
+  "hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY": 6,
   "hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDING": 2,
   "hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_SUCCEEDED": 3,
   "hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_UNSPECIFIED": 0,
+  "hawkr.payment.v1alpha1.PaymentRefundStatus.PAYMENT_REFUND_STATUS_WAIVED": 8,
   "hawkr.payment.v1alpha1.PaymentStatus.PAYMENT_STATUS_ANOMALY": 7,
   "hawkr.payment.v1alpha1.PaymentStatus.PAYMENT_STATUS_AWAITING_PAYMENT": 2,
   "hawkr.payment.v1alpha1.PaymentStatus.PAYMENT_STATUS_CANCELED": 5,
@@ -450,7 +460,7 @@ private let enumNumbers: [String: Int] = [
   "hawkr.seller.v1alpha1.RiskGround.RISK_GROUND_UNSPECIFIED": 0,
   "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_ADDRESS": 6,
   "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_LOGO": 5,
-  "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION": 7,
+  "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_NOT_CLOSING": 7,
   "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_NOT_SUSPENDED": 2,
   "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE": 3,
   "hawkr.seller.v1alpha1.SellerRequirement.SELLER_REQUIREMENT_STORE_ACTIVE": 1,
@@ -626,6 +636,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return orderingAfterSaleOpenBadge(locale)
   case "ordering.AfterSale.open_banner":
     return orderingAfterSaleOpenBanner(locale)
+  case "ordering.AfterSale.personal_data_removed_notice":
+    return orderingAfterSalePersonalDataRemovedNotice(locale)
   case "ordering.AfterSale.rejected_notice":
     return orderingAfterSaleRejectedNotice(locale, reason: try golden.string("reason"))
   case "ordering.AfterSale.reply_deadline_notice":
@@ -696,6 +708,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Ordering_V1alpha1_OrderCancellationReason(rawValue: try number("hawkr.ordering.v1alpha1.OrderCancellationReason", golden.value ?? ""))!.uiText(locale)
   case "ordering.OrderCancellationRole":
     return Hawkr_Ordering_V1alpha1_OrderCancellationRole(rawValue: try number("hawkr.ordering.v1alpha1.OrderCancellationRole", golden.value ?? ""))!.uiText(locale)
+  case "ordering.OrderRecipient.removed_notice":
+    return orderingOrderRecipientRemovedNotice(locale)
   case "ordering.OrderRefund.not_completed_notice":
     return orderingOrderRefundNotCompletedNotice(locale)
   case "ordering.OrderRefund.partially_refunded":
@@ -790,6 +804,8 @@ func goldenText(_ golden: GoldenCase, _ locale: UiLocale) throws -> String? {
     return Hawkr_Payment_V1alpha1_PaymentAnomalyOutcome(rawValue: try number("hawkr.payment.v1alpha1.PaymentAnomalyOutcome", golden.value ?? ""))!.uiText(locale)
   case "payment.PaymentAnomalyResolutionReason":
     return Hawkr_Payment_V1alpha1_PaymentAnomalyResolutionReason(rawValue: try number("hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason", golden.value ?? ""))!.uiText(locale)
+  case "payment.PaymentDisputeStatus":
+    return Hawkr_Payment_V1alpha1_PaymentDisputeStatus(rawValue: try number("hawkr.payment.v1alpha1.PaymentDisputeStatus", golden.value ?? ""))!.uiText(locale)
   case "payment.PaymentMovementKind":
     return Hawkr_Payment_V1alpha1_PaymentMovementKind(rawValue: try number("hawkr.payment.v1alpha1.PaymentMovementKind", golden.value ?? ""))!.uiText(locale)
   case "payment.PaymentMovementStatus":

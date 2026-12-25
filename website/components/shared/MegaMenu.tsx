@@ -1,6 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useNavPin } from "@/components/shared/AutoHideNavShell";
 import Link from "@/components/shared/Link";
@@ -60,16 +61,26 @@ function prewarmPanel() {
 	void loadMegaMenuPanel().catch(() => {});
 }
 
+function opensOnTap() {
+	return window.matchMedia("(hover: none), (pointer: coarse)").matches;
+}
+
 export default function MegaMenu({
 	items,
 	triggerClassName,
 	isItemActive,
 	dynamicLinks,
 }: MegaMenuProps) {
+	const te = useTranslations("errors.shell");
 	const pathname = usePathname() ?? "";
 	const router = useObservedRouter("mega_menu");
 	const reduceMotion = useReducedMotion();
-	const [openId, setOpenId] = React.useState<string | null>(null);
+	const [openMenu, setOpenMenu] = React.useState<{
+		id: string;
+		pathname: string;
+	} | null>(null);
+	if (openMenu && openMenu.pathname !== pathname) setOpenMenu(null);
+	const openId = openMenu?.pathname === pathname ? openMenu.id : null;
 	const [Panel, setPanel] = React.useState<PanelComponent | null>(
 		() => cachedPanel,
 	);
@@ -121,32 +132,32 @@ export default function MegaMenu({
 			openTimer.current = setTimeout(
 				() => {
 					prewarmPanel();
-					setOpenId(id);
+					setOpenMenu({ id, pathname });
 					openTimer.current = null;
 				},
 				openId ? OPEN_DELAY_MS / 2 : OPEN_DELAY_MS,
 			);
 		},
-		[cancelClose, cancelOpen, openId],
+		[cancelClose, cancelOpen, openId, pathname],
 	);
 
 	const scheduleClose = React.useCallback(() => {
 		cancelOpen();
 		cancelClose();
-		closeTimer.current = setTimeout(() => setOpenId(null), CLOSE_DELAY_MS);
+		closeTimer.current = setTimeout(() => setOpenMenu(null), CLOSE_DELAY_MS);
 	}, [cancelClose, cancelOpen]);
 
 	const open = (id: string) => {
 		prewarmPanel();
 		cancelOpen();
 		cancelClose();
-		setOpenId(id);
+		setOpenMenu({ id, pathname });
 	};
 
 	const close = React.useCallback(() => {
 		cancelOpen();
 		cancelClose();
-		setOpenId(null);
+		setOpenMenu(null);
 	}, [cancelClose, cancelOpen]);
 
 	const prefetchMainTab = React.useCallback(
@@ -167,11 +178,6 @@ export default function MegaMenu({
 			cancelClose();
 		};
 	}, [cancelClose, cancelOpen]);
-
-	React.useEffect(() => {
-		void pathname;
-		close();
-	}, [pathname, close]);
 
 	React.useEffect(() => {
 		if (!openId) return;
@@ -342,7 +348,7 @@ export default function MegaMenu({
 								onKeyDown={(event) => onTriggerKeyDown(event, isOpen)}
 								onMouseEnter={(event) => {
 									activeTriggerRef.current = event.currentTarget;
-									scheduleOpen(item.label);
+									if (!opensOnTap()) scheduleOpen(item.label);
 								}}
 								onPointerEnter={(event) => {
 									if (event.pointerType !== "touch") {
@@ -364,11 +370,7 @@ export default function MegaMenu({
 								}}
 								onClick={(e) => {
 									cancelMainNavPointerIntent(item.href);
-									if (
-										typeof window !== "undefined" &&
-										window.matchMedia("(hover: none), (pointer: coarse)")
-											.matches
-									) {
+									if (opensOnTap()) {
 										e.preventDefault();
 										if (isOpen) close();
 										else open(item.label);
@@ -421,9 +423,7 @@ export default function MegaMenu({
 										aria-busy={!loadError}
 										className="m-0 text-sm text-foreground-soft"
 									>
-										{loadError
-											? "選單暫時載入失敗，請再試一次。"
-											: "選單載入中…"}
+										{loadError ? te("menuFailed") : "選單載入中…"}
 									</p>
 									{loadError ? (
 										<button

@@ -9,6 +9,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func TestListLiveStoreAccountsPagesByStoreIDAndExcludesRetired(t *testing.T) {
@@ -19,7 +20,7 @@ func TestListLiveStoreAccountsPagesByStoreIDAndExcludesRetired(t *testing.T) {
 	_, pending := f.open(t)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.BeginDeletion(ctx, pending.StoreID) }))
 	retiredAccount, retired := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, retiredAccount)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, retiredAccount)
 	must(t, err)
 	f.now = f.now.Add(StoreRetireAfter + time.Second)
 	_, err = f.module.PurgePII(ctx)

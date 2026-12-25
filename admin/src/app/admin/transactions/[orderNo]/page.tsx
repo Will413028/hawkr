@@ -13,6 +13,7 @@ import {
 	OrderSource,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import { MaterialSymbol } from "@hawkr/icons/material-symbol";
+import { orderingOrderRecipientRemovedNotice } from "@hawkr/ui-text/keys";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
@@ -20,6 +21,8 @@ import { Field, Section } from "@/app/admin/governance/DetailBits";
 import { addressText } from "@/app/admin/merchants/[id]/store-detail";
 import { Button, StatusBadge } from "@/components/UI";
 import { errorMessage } from "@/lib/error-text";
+import { isPersonalDataCleared } from "@/lib/personal-data";
+import { staffTextOrUnknown } from "@/lib/ui-text";
 import { useRevealed } from "@/lib/use-revealed";
 import {
 	amountText,
@@ -87,15 +90,23 @@ function OrderDetail({ orderNo }: { orderNo: string }) {
 		);
 	}
 
-	return <OrderView order={detail.data.order} data={detail.data} />;
+	return (
+		<OrderView
+			order={detail.data.order}
+			data={detail.data}
+			reload={() => void detail.refetch()}
+		/>
+	);
 }
 
 function OrderView({
 	order,
 	data,
+	reload,
 }: {
 	order: AdminOrder;
 	data: GetOrderResponse;
+	reload: () => void;
 }) {
 	return (
 		<div className="certification-detail-page">
@@ -122,7 +133,7 @@ function OrderView({
 					<Lines order={order} />
 				</div>
 				<div className="detail-right-column">
-					<Recipient order={order} />
+					<Recipient order={order} reload={reload} />
 					<Shipments order={order} />
 					<Cancellation order={order} />
 					<Timeline order={order} />
@@ -131,7 +142,7 @@ function OrderView({
 
 			<div className="detail-left-column">
 				<Money data={data} />
-				<AfterSales data={data} />
+				<AfterSales data={data} reload={reload} />
 			</div>
 		</div>
 	);
@@ -207,27 +218,44 @@ function Lines({ order }: { order: AdminOrder }) {
 	);
 }
 
-function Recipient({ order }: { order: AdminOrder }) {
-	const [revealed, setRevealed] = useRevealed<RevealRecipientContactResponse>();
+function Recipient({
+	order,
+	reload,
+}: {
+	order: AdminOrder;
+	reload: () => void;
+}) {
+	const [stored, setRevealed] = useRevealed<RevealRecipientContactResponse>();
 	const [dialogOpen, setDialogOpen] = useState(false);
 
+	const removed = order.personalDataClearedAt !== undefined;
+	const revealed = removed ? null : stored;
 	const recipient = revealed ? revealed.recipient : order.recipient;
 	const address = recipient?.address;
 	return (
 		<Section id="order-recipient" icon="person" title="收件資料">
 			<div className="info-grid">
-				<Field label="收件人">{recipient?.name || "—"}</Field>
-				<Field label="電話">{recipient?.phone || "—"}</Field>
+				{!removed && (
+					<>
+						<Field label="收件人">{recipient?.name || "—"}</Field>
+						<Field label="電話">{recipient?.phone || "—"}</Field>
+					</>
+				)}
 				<Field label="地址" fullWidth>
 					{[address?.postalCode, addressText(address)]
 						.filter(Boolean)
 						.join(" ")}
 				</Field>
-				<Field label="買家備註" fullWidth>
-					{revealed ? revealed.buyerNote || "無" : "已隱藏"}
-				</Field>
+				{!removed && (
+					<Field label="買家備註" fullWidth>
+						{revealed ? revealed.buyerNote || "無" : "已隱藏"}
+					</Field>
+				)}
 			</div>
-			{!revealed && (
+			{removed && (
+				<p>{staffTextOrUnknown(orderingOrderRecipientRemovedNotice())}</p>
+			)}
+			{!removed && !revealed && (
 				<Button variant="outline" onClick={() => setDialogOpen(true)}>
 					查看完整資料
 				</Button>
@@ -236,6 +264,9 @@ function Recipient({ order }: { order: AdminOrder }) {
 				<RevealRecipientDialog
 					orderNo={order.orderNo}
 					onClose={() => setDialogOpen(false)}
+					onError={(error) => {
+						if (isPersonalDataCleared(error)) reload();
+					}}
 					onRevealed={(result) => {
 						setRevealed(result);
 						setDialogOpen(false);

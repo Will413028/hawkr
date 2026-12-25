@@ -3,7 +3,9 @@ package purge
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -44,38 +46,147 @@ func (a RecipientArgs) scope() (audience *string, storeID *int64) {
 	return audience, storeID
 }
 
+type ownedRow struct {
+	id        uuid.UUID
+	accounts  []int64
+	stores    []int64
+	keepsLink bool
+}
+
 func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 	if err := a.validate(); err != nil {
 		return err
 	}
 	audience, storeID := a.scope()
+	var scopeStores []int64
+	if storeID != nil {
+		scopeStores = []int64{*storeID}
+	}
 	steps := []struct {
-		name string
-		run  func(q *store.Queries) (int64, error)
+		name  string
+		lock  func(q *store.Queries, after uuid.UUID) ([]ownedRow, error)
+		apply func(q *store.Queries, rows []ownedRow) error
 	}{
-		{"意圖參數", func(q *store.Queries) (int64, error) {
-			return q.ScrubRecipientIntentParams(ctx, store.ScrubRecipientIntentParamsParams{AccountID: a.AccountID, Audience: audience, StoreID: storeID, MaxRows: batchSize})
-		}},
-		{"投遞紀錄的送出文字", func(q *store.Queries) (int64, error) {
-			return q.ScrubRecipientDeliveryText(ctx, store.ScrubRecipientDeliveryTextParams{AccountID: a.AccountID, Audience: audience, StoreID: storeID, MaxRows: batchSize})
-		}},
-		{"收件匣", func(q *store.Queries) (int64, error) {
-			return q.DeleteRecipientInboxItems(ctx, store.DeleteRecipientInboxItemsParams{AccountID: a.AccountID, Audience: audience, StoreID: storeID, MaxRows: batchSize})
+		{"意圖參數", func(q *store.Queries, after uuid.UUID) ([]ownedRow, error) {
+			rows, err := q.LockRecipientIntents(ctx, store.LockRecipientIntentsParams{AfterID: after, AccountID: a.AccountID, Audience: audience, StoreID: storeID, MaxRows: batchSize})
+			list := make([]ownedRow, len(rows))
+			for i, r := range rows {
+				list[i] = ownedRow{id: r.ID, accounts: r.AccountIds, stores: r.StoreIds}
+			}
+			return list, err
+		}, func(q *store.Queries, rows []ownedRow) error { return q.ScrubIntentsParams(ctx, rowIDs(rows)) }},
+		{"投遞紀錄的送出文字", func(q *store.Queries, after uuid.UUID) ([]ownedRow, error) {
+			rows, err := q.LockRecipientDeliveryText(ctx, store.LockRecipientDeliveryTextParams{AfterID: after, AccountID: a.AccountID, Audience: audience, StoreID: storeID, MaxRows: batchSize})
+			list := make([]ownedRow, len(rows))
+			for i, r := range rows {
+				list[i] = ownedRow{id: r.ID, stores: optionalStore(r.StoreID)}
+			}
+			return list, err
+		}, func(q *store.Queries, rows []ownedRow) error { return q.ScrubDeliveriesText(ctx, rowIDs(rows)) }},
+		{"收件匣列", func(q *store.Queries, after uuid.UUID) ([]ownedRow, error) {
+			rows, err := q.LockRecipientInboxItems(ctx, store.LockRecipientInboxItemsParams{AfterID: after, AccountID: a.AccountID, Audience: audience, StoreID: storeID, MaxRows: batchSize})
+			list := make([]ownedRow, len(rows))
+			for i, r := range rows {
+				list[i] = ownedRow{id: r.ID, stores: optionalStore(r.StoreID), keepsLink: r.KeepsLink}
+			}
+			return list, err
+		}, func(q *store.Queries, rows []ownedRow) error {
+			var keep, drop []ownedRow
+			for _, r := range rows {
+				if r.keepsLink {
+					keep = append(keep, r)
+				} else {
+					drop = append(drop, r)
+				}
+			}
+			if len(keep) > 0 {
+				if err := q.BlankInboxItemsByID(ctx, rowIDs(keep)); err != nil {
+					return err
+				}
+			}
+			_, err := q.DeleteInboxItemsByID(ctx, rowIDs(drop))
+			return err
 		}},
 	}
 	for _, step := range steps {
-		if _, err := s.batches(ctx, step.run); err != nil {
-			return fmt.Errorf("清除%s：%w", step.name, err)
+		var after uuid.UUID
+		for {
+			var listed int
+			var next uuid.UUID
+			err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+				q := store.New(s.d.DB.Conn(ctx))
+				rows, err := step.lock(q, after)
+				if err != nil {
+					return err
+				}
+				if listed = len(rows); listed == 0 {
+					return nil
+				}
+				next = rows[listed-1].id
+				accounts, stores := []int64{a.AccountID}, slices.Clone(scopeStores)
+				for _, r := range rows {
+					accounts = append(accounts, r.accounts...)
+					stores = append(stores, r.stores...)
+				}
+				held, err := s.held(ctx, accounts, stores)
+				if err != nil || held.accounts[a.AccountID] || slices.ContainsFunc(scopeStores, func(id int64) bool { return held.stores[id] }) {
+					return err
+				}
+				var free []ownedRow
+				for _, r := range rows {
+					if !slices.ContainsFunc(r.accounts, func(id int64) bool { return held.accounts[id] }) &&
+						!slices.ContainsFunc(r.stores, func(id int64) bool { return held.stores[id] }) {
+						free = append(free, r)
+					}
+				}
+				if len(free) == 0 {
+					return nil
+				}
+				return step.apply(q, free)
+			})
+			if err != nil {
+				return fmt.Errorf("清除%s：%w", step.name, err)
+			}
+			if listed < batchSize {
+				break
+			}
+			after = next
 		}
 	}
-	if a.StoreID > 0 {
+	if storeID != nil {
 		return nil
 	}
-	err := store.New(s.d.DB.Conn(ctx)).DeleteAccountPreferenceOverrides(ctx, store.DeleteAccountPreferenceOverridesParams{AccountID: a.AccountID, Audience: audience})
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := store.New(s.d.DB.Conn(ctx))
+		rows, err := q.LockAccountPreferenceOverrides(ctx, store.LockAccountPreferenceOverridesParams{AccountID: a.AccountID, Audience: audience})
+		if err != nil || len(rows) == 0 {
+			return err
+		}
+		held, err := s.held(ctx, []int64{a.AccountID}, nil)
+		if err != nil || held.accounts[a.AccountID] {
+			return err
+		}
+		return q.DeleteAccountPreferenceOverrides(ctx, store.DeleteAccountPreferenceOverridesParams{AccountID: a.AccountID, Audience: audience})
+	})
 	if err != nil {
 		return fmt.Errorf("清除偏好：%w", err)
 	}
 	return nil
+}
+
+func rowIDs(rows []ownedRow) []uuid.UUID {
+	ids := make([]uuid.UUID, len(rows))
+	for i, r := range rows {
+		ids[i] = r.id
+	}
+	return ids
+}
+
+func optionalStore(id *int64) []int64 {
+	if id == nil {
+		return nil
+	}
+	return []int64{*id}
 }
 
 type recipientWorker struct {

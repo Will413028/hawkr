@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -26,6 +27,10 @@ type Quota struct {
 
 type QuotaSource interface {
 	TurnQuota(ctx context.Context, buyerID int64) (Quota, error)
+}
+
+type Buyers interface {
+	LockNotClosed(ctx context.Context, buyerID int64) error
 }
 
 type SubmitInput struct {
@@ -45,18 +50,22 @@ type Submitted struct {
 type Submitter struct {
 	Submitter run.Submitter
 	Quota     QuotaSource
+	Buyers    Buyers
 }
 
 func (s Submitter) Submit(ctx context.Context, in SubmitInput) (Submitted, error) {
 	msg := trimtext.Trim(in.Message)
 	switch {
 	case msg == "":
-		return Submitted{}, apperr.InvalidInputOn([]string{"Message"}, "訊息不能是空的")
+		return Submitted{}, apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorMessageEmpty(in.Locale)).On("Message")
 	case utf8.RuneCountInString(msg) > MaxMessageRunes:
-		return Submitted{}, apperr.InvalidInputOn([]string{"Message"}, "訊息不能超過 %d 個字元", MaxMessageRunes)
+		return Submitted{}, apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorMessageTooLong(in.Locale, proctext.ErrorMessageTooLongArgs{Max: MaxMessageRunes})).On("Message")
 	}
 	var out Submitted
 	err := s.Submitter.DB.InTx(ctx, func(ctx context.Context) error {
+		if err := s.Buyers.LockNotClosed(ctx, in.BuyerID); err != nil {
+			return err
+		}
 		q := store.New(s.Submitter.DB.Conn(ctx))
 		if err := q.LockBuyerSubmits(ctx, in.BuyerID); err != nil {
 			return fmt.Errorf("turn：鎖買家的送出：%w", err)
@@ -94,7 +103,7 @@ func (s Submitter) resolve(ctx context.Context, q *store.Queries, in SubmitInput
 	case err == nil && first.ConversationID != nil && (in.RequestID == nil || *in.RequestID == first.RequestID):
 		if _, err := q.GetConversationForBuyer(ctx, store.GetConversationForBuyerParams{ID: *first.ConversationID, BuyerID: in.BuyerID}); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return uuid.UUID{}, uuid.UUID{}, false, apperr.NotFound("找不到這張需求的對話")
+				return uuid.UUID{}, uuid.UUID{}, false, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(in.Locale))
 			}
 			return uuid.UUID{}, uuid.UUID{}, false, fmt.Errorf("turn：讀取重送的對話：%w", err)
 		}
@@ -108,14 +117,14 @@ func (s Submitter) resolve(ctx context.Context, q *store.Queries, in SubmitInput
 	}
 	if _, err := q.GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: *in.RequestID, BuyerID: &in.BuyerID}); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return uuid.UUID{}, uuid.UUID{}, false, apperr.NotFound("找不到這張需求")
+			return uuid.UUID{}, uuid.UUID{}, false, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestNotFound(in.Locale))
 		}
 		return uuid.UUID{}, uuid.UUID{}, false, fmt.Errorf("turn：讀取需求：%w", err)
 	}
 	conv, err := q.GetConversationByRequest(ctx, store.GetConversationByRequestParams{RequestID: *in.RequestID, BuyerID: in.BuyerID})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return uuid.UUID{}, uuid.UUID{}, false, apperr.NotFound("找不到這張需求的對話")
+			return uuid.UUID{}, uuid.UUID{}, false, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(in.Locale))
 		}
 		return uuid.UUID{}, uuid.UUID{}, false, fmt.Errorf("turn：讀取對話：%w", err)
 	}

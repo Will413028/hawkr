@@ -11,15 +11,17 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/riverqueue/river"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -64,6 +66,38 @@ func (c *fakeCatalog) SkuCartInfo(_ context.Context, ids []uuid.UUID) (map[uuid.
 type fakeBuyers struct {
 	mu       sync.Mutex
 	defaults map[int64]buyer.Address
+	accounts map[int64]int64
+	closed   map[int64]bool
+}
+
+func (b *fakeBuyers) AccountIDByBuyerID(_ context.Context, buyerID int64) (int64, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if account, ok := b.accounts[buyerID]; ok {
+		return account, nil
+	}
+	return buyerID + 5000, nil
+}
+
+func (b *fakeBuyers) LockNotClosed(_ context.Context, buyerID int64) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.closed[buyerID] {
+		return apperr.NotFound("買家已關閉")
+	}
+	return nil
+}
+
+type recorder struct {
+	mu   sync.Mutex
+	args []river.JobArgs
+}
+
+func (r *recorder) Enqueue(_ context.Context, args river.JobArgs, _ *river.InsertOpts) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.args = append(r.args, args)
+	return nil
 }
 
 func (b *fakeBuyers) DefaultAddress(_ context.Context, buyerID int64) (buyer.Address, bool, error) {
@@ -134,6 +168,7 @@ type fixture struct {
 	catalog *fakeCatalog
 	stores  *fakeStores
 	buyers  *fakeBuyers
+	jobs    *recorder
 	m       *cart.Module
 	clock   time.Time
 	mu      sync.Mutex
@@ -141,7 +176,11 @@ type fixture struct {
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "cart", Dir: cart.Migrations()}))
+	d := pg.NewDB(t, testdb.Migrations(
+		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
+		migrate.Module{Name: "cart", Dir: cart.Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
+	))
 	f := &fixture{
 		t:       t,
 		db:      d,
@@ -150,10 +189,11 @@ func setup(t *testing.T) *fixture {
 			own:  map[int64][]int64{accountA: {storeOwn}},
 			fees: map[int64][]fakeOption{storeX: {{handle: "4", name: "標準運費", rate: shipzone.Rate{Kind: shipzone.RateFlat, Currency: "TWD", Amount: 60, FreeShippingThreshold: ptr(int64(500))}}}},
 		},
-		buyers: &fakeBuyers{defaults: map[int64]buyer.Address{buyerA: *townAddress("63000010")}},
+		buyers: &fakeBuyers{defaults: map[int64]buyer.Address{buyerA: *townAddress("63000010")}, accounts: map[int64]int64{}, closed: map[int64]bool{}},
+		jobs:   &recorder{},
 		clock:  time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC),
 	}
-	f.m = cart.New(cart.Deps{DB: d, Catalog: f.catalog, Stores: f.stores, Buyers: f.buyers, Now: f.now})
+	f.m = cart.New(cart.Deps{DB: d, Catalog: f.catalog, Stores: f.stores, Buyers: f.buyers, Jobs: f.jobs, Now: f.now})
 	return f
 }
 
@@ -577,43 +617,6 @@ func TestRemoveItemsIgnoresUnknownSkusAndRejectsAnEmptyList(t *testing.T) {
 	wantErr(t, err, apperr.KindInvalidInput, apperr.Reason{})
 }
 
-func TestBuyerDeletedErasesOnlyThatBuyersLinesInTheOuterTransaction(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	id := f.sku(storeX, 10, 50)
-	f.add(ownerA, id, 1)
-	f.add(cart.Owner{BuyerID: buyerB, AccountID: 9002}, id, 1)
-	bus := events.NewBus()
-	events.Subscribe(bus, f.m.OnBuyerDeleted)
-	rollback := errors.New("rollback")
-	publish := func(fail bool) error {
-		return f.db.InTx(context.Background(), func(ctx context.Context) error {
-			if err := events.Publish(ctx, bus, buyer.BuyerDeleted{EventID: uuid.New(), BuyerID: buyerA, AccountID: accountA}); err != nil {
-				return err
-			}
-			if fail {
-				return rollback
-			}
-			return nil
-		})
-	}
-	if err := publish(true); !errors.Is(err, rollback) {
-		t.Fatalf("publish = %v", err)
-	}
-	if len(f.lines(buyerA)) != 1 {
-		t.Fatal("rolled back buyer deletion still erased the cart")
-	}
-	if err := publish(false); err != nil {
-		t.Fatal(err)
-	}
-	if f.hasCart(buyerA) || !f.hasCart(buyerB) {
-		t.Fatalf("carts: A = %v, B = %v; want only buyer A's cart erased", f.hasCart(buyerA), f.hasCart(buyerB))
-	}
-	if len(f.lines(buyerA)) != 0 || len(f.lines(buyerB)) != 1 {
-		t.Fatalf("after delete: A = %v, B = %v", f.lines(buyerA), f.lines(buyerB))
-	}
-}
-
 func TestRemovePurchasedSubtractsTheBoughtQuantityOnlyInTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -692,11 +695,7 @@ func TestEveryWritePathWaitsForTheBuyerLock(t *testing.T) {
 				return f.m.RemovePurchased(ctx, buyerA, []cart.Purchased{{SkuID: id, Quantity: 1}})
 			})
 		},
-		"erase": func(ctx context.Context) error {
-			return f.db.InTx(ctx, func(ctx context.Context) error {
-				return f.m.OnBuyerDeleted(ctx, buyer.BuyerDeleted{EventID: uuid.New(), BuyerID: buyerA, AccountID: accountA})
-			})
-		},
+		"erase": func(ctx context.Context) error { return f.m.Purge(ctx, buyerA) },
 	}
 	for name, write := range writes {
 		f.add(ownerA, id, 1)
@@ -1055,7 +1054,7 @@ func TestShippingSelectionsBelongToTheBuyerAndGoWithTheCart(t *testing.T) {
 	if p := f.previewOf(other.BuyerID, selected); p.SelectedHandle != "4" {
 		t.Fatalf("別的買家不受影響：%+v", p)
 	}
-	if err := f.m.OnBuyerDeleted(context.Background(), buyer.BuyerDeleted{BuyerID: buyerA}); err != nil {
+	if err := f.m.Purge(context.Background(), buyerA); err != nil {
 		t.Fatal(err)
 	}
 	var rows int

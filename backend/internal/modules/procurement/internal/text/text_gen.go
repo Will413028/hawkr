@@ -102,12 +102,466 @@ func ConfirmQuantityUnit(l uitext.Locale, a ConfirmQuantityUnitArgs) uitext.Mess
 	return uitext.Message{Text: "需向賣家確認是否備有 " + strconv.Itoa(a.Quantity) + " " + a.Unit + " 的供應量", Locale: uitext.ZhTW}
 }
 
+func ErrorAnswerBlank(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your answer cannot be blank.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "回答的文字不能是空白", Locale: uitext.ZhTW}
+}
+
+func ErrorAnswerExactlyOne(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Do exactly one of these: select an option, type an answer, or skip.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "要選一個選項、輸入文字，或略過，三者恰好一個", Locale: uitext.ZhTW}
+}
+
+func ErrorAnswerIntegerRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Enter a whole number.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "要輸入整數", Locale: uitext.ZhTW}
+}
+
+type ErrorAnswerTooLongArgs struct {
+	Max int
+}
+
+func ErrorAnswerTooLong(l uitext.Locale, a ErrorAnswerTooLongArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Your answer cannot be longer than " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "回答的文字不能超過 " + strconv.Itoa(a.Max) + " 個字元", Locale: uitext.ZhTW}
+}
+
+func ErrorApprovalNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This publishing confirmation could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這份發布核准", Locale: uitext.ZhTW}
+}
+
+type ErrorBuyerNoteTooLongArgs struct {
+	Max int
+}
+
+func ErrorBuyerNoteTooLong(l uitext.Locale, a ErrorBuyerNoteTooLongArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The note can be at most " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "補充說明最多 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+}
+
+func ErrorCandidateNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This matching store could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這個候選", Locale: uitext.ZhTW}
+}
+
+func ErrorCandidateRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Select at least one store.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "至少要選一個候選", Locale: uitext.ZhTW}
+}
+
+func ErrorCandidateSearchNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This store search could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這次候選搜尋", Locale: uitext.ZhTW}
+}
+
+func ErrorCandidateSetNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This list of matching stores could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這個候選集", Locale: uitext.ZhTW}
+}
+
+func ErrorConversationDeleted(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The conversation you sent this from has been deleted.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這次送出的對話已經刪除", Locale: uitext.ZhTW}
+}
+
+func ErrorConversationNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This conversation could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這個對話", Locale: uitext.ZhTW}
+}
+
+func ErrorDeadlineInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The reply deadline is not a valid date.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "回覆期限不是合法的日期", Locale: uitext.ZhTW}
+}
+
+func ErrorDeadlinePast(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The reply deadline cannot be earlier than today.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "回覆期限不得早於今天", Locale: uitext.ZhTW}
+}
+
+type ErrorDeadlineTooFarArgs struct {
+	Max int
+}
+
+func ErrorDeadlineTooFar(l uitext.Locale, a ErrorDeadlineTooFarArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The reply deadline cannot be more than " + strconv.Itoa(a.Max) + " days from today.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "回覆期限不得晚於 " + strconv.Itoa(a.Max) + " 天後", Locale: uitext.ZhTW}
+}
+
+func ErrorDeliveryAreaRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Select a delivery area.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "要選一個送達地點", Locale: uitext.ZhTW}
+}
+
+type ErrorHandlingDaysRangeArgs struct {
+	Max int
+	Min int
+}
+
+func ErrorHandlingDaysRange(l uitext.Locale, a ErrorHandlingDaysRangeArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Business days to ship must be from " + strconv.Itoa(a.Min) + " to " + strconv.Itoa(a.Max) + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "出貨工作日數必須在 " + strconv.Itoa(a.Min) + " 到 " + strconv.Itoa(a.Max) + " 之間", Locale: uitext.ZhTW}
+}
+
+func ErrorHandlingDaysRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Enter how many business days after payment you will ship.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "請填寫付款後幾個工作日內出貨", Locale: uitext.ZhTW}
+}
+
+func ErrorInquiryNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This quote request could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這筆詢價", Locale: uitext.ZhTW}
+}
+
+func ErrorInterruptNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This question could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這個待回答的問題", Locale: uitext.ZhTW}
+}
+
+func ErrorItemAmbiguous(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "We couldn't match this item to a single category. Describe it in a regular message instead.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個品項說法對不到唯一的分類，請改用一般訊息描述", Locale: uitext.ZhTW}
+}
+
+func ErrorMessageEmpty(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The message cannot be empty.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訊息不能是空的", Locale: uitext.ZhTW}
+}
+
+type ErrorMessageTooLongArgs struct {
+	Max int
+}
+
+func ErrorMessageTooLong(l uitext.Locale, a ErrorMessageTooLongArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The message cannot be longer than " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訊息不能超過 " + strconv.Itoa(a.Max) + " 個字元", Locale: uitext.ZhTW}
+}
+
+func ErrorNothingToRewind(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "There is nothing to undo for this field.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個欄位沒有可以倒回的內容", Locale: uitext.ZhTW}
+}
+
+type ErrorOfferedQuantityRangeArgs struct {
+	Max int
+}
+
+func ErrorOfferedQuantityRange(l uitext.Locale, a ErrorOfferedQuantityRangeArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Supply quantity must be a whole number from 1 to " + strconv.Itoa(a.Max) + ".", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "供貨數量必須是 1 到 " + strconv.Itoa(a.Max) + " 的整數", Locale: uitext.ZhTW}
+}
+
+func ErrorOptionOrTextRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Select an option or type an answer.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "要選一個選項，或輸入文字", Locale: uitext.ZhTW}
+}
+
+func ErrorPriceOverflow(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Quantity times unit price is too large to calculate. Narrow the unit price range.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "數量與單價相乘超出可算的範圍，請縮小單價範圍", Locale: uitext.ZhTW}
+}
+
+func ErrorPriceRangeInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The expected unit price limits must be positive whole numbers, and the lower limit cannot exceed the upper limit.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "預期單價的下界與上界必須是正整數，且下界不大於上界", Locale: uitext.ZhTW}
+}
+
+func ErrorPromisedDateInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The estimated delivery date is not a valid date.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "預計到貨日不是合法的日期", Locale: uitext.ZhTW}
+}
+
+func ErrorPublicationNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This published request could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這次發布", Locale: uitext.ZhTW}
+}
+
+func ErrorQuantityNotSkippable(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Quantity cannot be skipped.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "數量不能略過", Locale: uitext.ZhTW}
+}
+
+func ErrorQuantityOrUnitRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Enter a quantity or select a unit.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "要輸入數量，或選一個單位", Locale: uitext.ZhTW}
+}
+
+func ErrorQuantityRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Enter a quantity.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "要輸入數量", Locale: uitext.ZhTW}
+}
+
+type ErrorQuoteAmountNegativeArgs struct {
+	Field string
+}
+
+func ErrorQuoteAmountNegative(l uitext.Locale, a ErrorQuoteAmountNegativeArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: a.Field + " cannot be negative.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: a.Field + "不可為負數", Locale: uitext.ZhTW}
+}
+
+func ErrorQuoteNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This quote could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這則回價", Locale: uitext.ZhTW}
+}
+
+type ErrorQuoteTextInvalidCharactersArgs struct {
+	Field string
+}
+
+func ErrorQuoteTextInvalidCharacters(l uitext.Locale, a ErrorQuoteTextInvalidCharactersArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: a.Field + " contains characters that cannot be used.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: a.Field + "含有無法使用的字元", Locale: uitext.ZhTW}
+}
+
+type ErrorQuoteTextTooLongArgs struct {
+	Field string
+	Max   int
+}
+
+func ErrorQuoteTextTooLong(l uitext.Locale, a ErrorQuoteTextTooLongArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: a.Field + " can be at most " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: a.Field + "不得超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+}
+
+func ErrorQuoteVersionNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This version of the quote could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這個版本的回價", Locale: uitext.ZhTW}
+}
+
 func ErrorRangeCurrencyMismatch(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "The quote currency differs from the currency of the buyer's requested price range, so the quote cannot be submitted", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "報價的幣別與買家要求的價格範圍幣別不同，無法報價", Locale: uitext.ZhTW}
+}
+
+func ErrorReferenceImageNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This reference image could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這張參考圖", Locale: uitext.ZhTW}
+}
+
+func ErrorReferenceImagesDuplicate(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The same reference image was added twice.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "參考圖重複", Locale: uitext.ZhTW}
+}
+
+func ErrorReferenceImagesSpecOnly(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Reference images can only be attached to the specification.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "只有規格能附參考圖", Locale: uitext.ZhTW}
+}
+
+type ErrorReferenceImagesTooManyArgs struct {
+	Max int
+}
+
+func ErrorReferenceImagesTooMany(l uitext.Locale, a ErrorReferenceImagesTooManyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You can attach up to " + strconv.Itoa(a.Max) + " reference images.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "參考圖最多 " + strconv.Itoa(a.Max) + " 張", Locale: uitext.ZhTW}
+}
+
+func ErrorRequestConversationNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The conversation for this request could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這張需求的對話", Locale: uitext.ZhTW}
+}
+
+func ErrorRequestNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This request could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這張需求", Locale: uitext.ZhTW}
+}
+
+func ErrorRunNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This task could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這次處理", Locale: uitext.ZhTW}
+}
+
+func ErrorSubmitTooFrequent(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You are sending too often. Please try again later.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "送出得太頻繁，請稍後再試", Locale: uitext.ZhTW}
+}
+
+type ErrorTitleInvalidArgs struct {
+	Max int
+}
+
+func ErrorTitleInvalid(l uitext.Locale, a ErrorTitleInvalidArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The title must be 1 to " + strconv.Itoa(a.Max) + " characters with no line breaks.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "標題需為 1 到 " + strconv.Itoa(a.Max) + " 個字元，不含換行", Locale: uitext.ZhTW}
+}
+
+func ErrorTooManyRuns(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You have reached the limit of requests in progress. Wait for one to finish before sending another.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "同時進行中的採購已達上限，請等目前的完成後再送出", Locale: uitext.ZhTW}
+}
+
+func ErrorTooManyWatchers(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Too many people are watching right now. Please try again later.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "目前觀看的人數太多，請稍後再試", Locale: uitext.ZhTW}
+}
+
+func ErrorUnitRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Select a unit.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "要選一個單位", Locale: uitext.ZhTW}
+}
+
+func ErrorValidDaysInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The quote must be valid for 7, 14, 30, 60 or 90 days.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "報價有效天數必須是 7、14、30、60 或 90", Locale: uitext.ZhTW}
 }
 
 type FactPairArgs struct {
@@ -225,6 +679,54 @@ func PromptUnit(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "Which unit should this order use?", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "這批貨要用什麼單位計算？", Locale: uitext.ZhTW}
+}
+
+func QuoteFieldDeviation(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Differences from the request", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "與需求的差異", Locale: uitext.ZhTW}
+}
+
+func QuoteFieldGoodsAmount(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Goods amount", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "貨款", Locale: uitext.ZhTW}
+}
+
+func QuoteFieldShippingAmount(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Shipping fee", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "運費", Locale: uitext.ZhTW}
+}
+
+func QuoteFieldSpecNote(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Specification notes", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "規格說明", Locale: uitext.ZhTW}
+}
+
+func QuoteFieldTermsNote(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Terms", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "交易條件", Locale: uitext.ZhTW}
+}
+
+func QuoteFieldTotalAmount(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Total amount", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "總金額", Locale: uitext.ZhTW}
 }
 
 type RejectBudgetRangeArgs struct {

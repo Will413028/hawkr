@@ -9,6 +9,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/readcache"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/schedule"
@@ -16,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
@@ -34,16 +36,31 @@ type Deps struct {
 
 	Cancel   schedule.Canceler
 	Evidence EvidencePurger
+	Buyers   Buyers
+	Stores   Stores
 	Now      func() time.Time
+}
+
+type Buyers interface {
+	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
+}
+
+type Stores interface {
+	Store(ctx context.Context, storeID int64) (seller.Store, error)
 }
 
 type EvidencePurger interface {
 	PurgeUnheldOfAuthor(ctx context.Context, kind model.ActorKind, authorID int64) (int64, error)
 }
 
-type Service struct{ d Deps }
+type Service struct {
+	d    Deps
+	pres *preservation.Registry
+}
 
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service {
+	return &Service{d: d, pres: preservation.New(d.DB, d.Now)}
+}
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
@@ -97,7 +114,7 @@ func EnqueueStore(ctx context.Context, jc jobs.Enqueuer, storeID int64) error {
 
 func (s *Service) Sweep(ctx context.Context) (int, error) {
 	buyers, err := sweepPages(ctx, s, func(q *store.Queries, after int64) ([]int64, error) {
-		return q.ListInactiveBuyersWithSocialContent(ctx, store.ListInactiveBuyersWithSocialContentParams{AfterID: after, MaxRows: sweepBatch})
+		return q.ListErasableBuyersWithSocialContent(ctx, store.ListErasableBuyersWithSocialContentParams{AfterID: after, MaxRows: sweepBatch})
 	}, func(ctx context.Context, id int64) error { return EnqueueBuyer(ctx, s.d.Jobs, id) })
 	if err != nil {
 		return buyers, err
@@ -163,111 +180,220 @@ func (s *Service) finish(ctx context.Context, b *batch) error {
 	return nil
 }
 
+type buyerCursor struct {
+	comment, entry, like, share, commentLike uuid.UUID
+}
+
 func (s *Service) PurgeBuyer(ctx context.Context, buyerID int64) error {
+	var cursor buyerCursor
+	kept := false
 	for {
 		b := &batch{}
+		var next buyerCursor
+		skipped := false
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-			*b = batch{}
-			q := s.q(ctx)
-			now := s.d.Now().UTC()
-			comments, err := q.LockBuyerCommentBatch(ctx, store.LockBuyerCommentBatchParams{BuyerID: buyerID, MaxRows: batchSize})
-			if err != nil {
-				return fmt.Errorf("social：鎖定買家的留言：%w", err)
-			}
-			entries, err := q.LockBuyerForumEntryBatch(ctx, store.LockBuyerForumEntryBatchParams{BuyerID: buyerID, MaxRows: batchSize})
-			if err != nil {
-				return fmt.Errorf("social：鎖定買家的討論區留言：%w", err)
-			}
-			likes, err := q.ListBuyerLikedPostBatch(ctx, store.ListBuyerLikedPostBatchParams{BuyerID: buyerID, MaxRows: batchSize})
-			if err != nil {
-				return fmt.Errorf("social：列出買家的貼文讚：%w", err)
-			}
-			shares, err := q.ListBuyerSharedPostBatch(ctx, store.ListBuyerSharedPostBatchParams{BuyerID: buyerID, MaxRows: batchSize})
-			if err != nil {
-				return fmt.Errorf("social：列出買家的分享：%w", err)
-			}
-			commentLikes, err := q.ListActorCommentLikeBatch(ctx, store.ListActorCommentLikeBatchParams{ActorKind: string(model.ActorBuyer), ActorID: buyerID, MaxRows: batchSize})
-			if err != nil {
-				return fmt.Errorf("social：列出買家的留言讚：%w", err)
-			}
-			commentIDs := make([]uuid.UUID, len(comments))
-			for i, c := range comments {
-				commentIDs[i] = c.ID
-				b.touch.Posts = append(b.touch.Posts, c.PostID)
-				if c.ParentID != nil {
-					b.touch.Comments = append(b.touch.Comments, *c.ParentID)
-				}
-			}
-			entryIDs := make([]uuid.UUID, len(entries))
-			for i, e := range entries {
-				entryIDs[i] = e.ID
-				b.bustStores = append(b.bustStores, e.StoreID)
-				if e.ParentID != nil {
-					b.touch.ForumEntries = append(b.touch.ForumEntries, *e.ParentID)
-				}
-			}
-			b.touch.Posts = append(append(b.touch.Posts, likes...), shares...)
-			likedIDs := make([]uuid.UUID, len(commentLikes))
-			for i, l := range commentLikes {
-				likedIDs[i] = l.CommentID
-				b.likedComments = append(b.likedComments, l.CommentID)
-				b.bust = append(b.bust, l.PostID)
-			}
-			b.n = len(comments) + len(entries) + len(likes) + len(shares) + len(commentLikes)
-			if b.n == 0 {
-				return nil
-			}
-			if err := s.lock(ctx, b); err != nil {
-				return err
-			}
-			if len(commentIDs) > 0 {
-				if err := q.SoftDeleteCommentBatch(ctx, store.SoftDeleteCommentBatchParams{Ids: commentIDs, Now: &now}); err != nil {
-					return fmt.Errorf("social：刪除買家的留言：%w", err)
-				}
-			}
-			if len(entryIDs) > 0 {
-				if err := q.SoftDeleteForumEntryBatch(ctx, store.SoftDeleteForumEntryBatchParams{Ids: entryIDs, Now: &now}); err != nil {
-					return fmt.Errorf("social：刪除買家的討論區留言：%w", err)
-				}
-			}
-			if err := q.DeleteBuyerPostLikes(ctx, store.DeleteBuyerPostLikesParams{BuyerID: buyerID, PostIds: likes}); err != nil {
-				return fmt.Errorf("social：刪除買家的貼文讚：%w", err)
-			}
-			if err := q.DeleteBuyerPostShares(ctx, store.DeleteBuyerPostSharesParams{BuyerID: buyerID, PostIds: shares}); err != nil {
-				return fmt.Errorf("social：刪除買家的分享：%w", err)
-			}
-			if err := q.DeleteActorCommentLikes(ctx, store.DeleteActorCommentLikesParams{ActorKind: string(model.ActorBuyer), ActorID: buyerID, CommentIds: likedIDs}); err != nil {
-				return fmt.Errorf("social：刪除買家的留言讚：%w", err)
-			}
-			return s.finish(ctx, b)
+			*b, next, skipped = batch{}, cursor, false
+			return s.purgeBuyerBatch(ctx, buyerID, b, &next, &skipped)
 		})
 		if err != nil {
 			return err
 		}
+		cursor, kept = next, kept || skipped
 		if b.n == 0 {
 			break
 		}
 	}
-	if _, err := s.d.Evidence.PurgeUnheldOfAuthor(ctx, model.ActorBuyer, buyerID); err != nil {
-		return fmt.Errorf("social：清除買家未保全的證據快照：%w", err)
+	if !kept {
+		if _, err := s.d.Evidence.PurgeUnheldOfAuthor(ctx, model.ActorBuyer, buyerID); err != nil {
+			return fmt.Errorf("social：清除買家未保全的證據快照：%w", err)
+		}
 	}
 	return s.scrubBodies(ctx, buyerID)
 }
 
+func (s *Service) purgeBuyerBatch(ctx context.Context, buyerID int64, b *batch, cursor *buyerCursor, skipped *bool) error {
+	q := s.q(ctx)
+	now := s.d.Now().UTC()
+	comments, err := q.LockBuyerCommentBatch(ctx, store.LockBuyerCommentBatchParams{BuyerID: buyerID, AfterID: cursor.comment, MaxRows: batchSize})
+	if err != nil {
+		return fmt.Errorf("social：鎖定買家的留言：%w", err)
+	}
+	entries, err := q.LockBuyerForumEntryBatch(ctx, store.LockBuyerForumEntryBatchParams{BuyerID: buyerID, AfterID: cursor.entry, MaxRows: batchSize})
+	if err != nil {
+		return fmt.Errorf("social：鎖定買家的討論區留言：%w", err)
+	}
+	likes, err := q.ListBuyerLikedPostBatch(ctx, store.ListBuyerLikedPostBatchParams{BuyerID: buyerID, AfterID: cursor.like, MaxRows: batchSize})
+	if err != nil {
+		return fmt.Errorf("social：列出買家的貼文讚：%w", err)
+	}
+	shares, err := q.ListBuyerSharedPostBatch(ctx, store.ListBuyerSharedPostBatchParams{BuyerID: buyerID, AfterID: cursor.share, MaxRows: batchSize})
+	if err != nil {
+		return fmt.Errorf("social：列出買家的分享：%w", err)
+	}
+	commentLikes, err := q.ListActorCommentLikeBatch(ctx, store.ListActorCommentLikeBatchParams{ActorKind: string(model.ActorBuyer), ActorID: buyerID, AfterID: cursor.commentLike, MaxRows: batchSize})
+	if err != nil {
+		return fmt.Errorf("social：列出買家的留言讚：%w", err)
+	}
+	b.n = len(comments) + len(entries) + len(likes) + len(shares) + len(commentLikes)
+	if b.n == 0 {
+		return nil
+	}
+	var storeIDs []int64
+	for _, c := range comments {
+		cursor.comment, storeIDs = c.ID, append(storeIDs, c.StoreID)
+	}
+	for _, e := range entries {
+		cursor.entry, storeIDs = e.ID, append(storeIDs, e.StoreID)
+	}
+	for _, l := range likes {
+		cursor.like, storeIDs = l.PostID, append(storeIDs, l.StoreID)
+	}
+	for _, sh := range shares {
+		cursor.share, storeIDs = sh.PostID, append(storeIDs, sh.StoreID)
+	}
+	for _, l := range commentLikes {
+		cursor.commentLike, storeIDs = l.CommentID, append(storeIDs, l.StoreID)
+	}
+	held, err := s.held(ctx, []int64{buyerID}, storeIDs)
+	if err != nil {
+		return err
+	}
+	keep := func(storeID int64) bool {
+		if held.Buyers[buyerID] || held.Stores[storeID] {
+			*skipped = true
+			return true
+		}
+		return false
+	}
+	var commentIDs, entryIDs, likedPosts, sharedPosts, likedComments []uuid.UUID
+	for _, c := range comments {
+		if keep(c.StoreID) {
+			continue
+		}
+		commentIDs = append(commentIDs, c.ID)
+		b.touch.Posts = append(b.touch.Posts, c.PostID)
+		if c.ParentID != nil {
+			b.touch.Comments = append(b.touch.Comments, *c.ParentID)
+		}
+	}
+	for _, e := range entries {
+		if keep(e.StoreID) {
+			continue
+		}
+		entryIDs = append(entryIDs, e.ID)
+		b.bustStores = append(b.bustStores, e.StoreID)
+		if e.ParentID != nil {
+			b.touch.ForumEntries = append(b.touch.ForumEntries, *e.ParentID)
+		}
+	}
+	for _, l := range likes {
+		if !keep(l.StoreID) {
+			likedPosts = append(likedPosts, l.PostID)
+		}
+	}
+	for _, sh := range shares {
+		if !keep(sh.StoreID) {
+			sharedPosts = append(sharedPosts, sh.PostID)
+		}
+	}
+	b.touch.Posts = append(append(b.touch.Posts, likedPosts...), sharedPosts...)
+	for _, l := range commentLikes {
+		if keep(l.StoreID) {
+			continue
+		}
+		likedComments = append(likedComments, l.CommentID)
+		b.likedComments = append(b.likedComments, l.CommentID)
+		b.bust = append(b.bust, l.PostID)
+	}
+	if err := s.lock(ctx, b); err != nil {
+		return err
+	}
+	if len(commentIDs) > 0 {
+		if err := q.SoftDeleteCommentBatch(ctx, store.SoftDeleteCommentBatchParams{Ids: commentIDs, Now: &now}); err != nil {
+			return fmt.Errorf("social：刪除買家的留言：%w", err)
+		}
+	}
+	if len(entryIDs) > 0 {
+		if err := q.SoftDeleteForumEntryBatch(ctx, store.SoftDeleteForumEntryBatchParams{Ids: entryIDs, Now: &now}); err != nil {
+			return fmt.Errorf("social：刪除買家的討論區留言：%w", err)
+		}
+	}
+	if err := q.DeleteBuyerPostLikes(ctx, store.DeleteBuyerPostLikesParams{BuyerID: buyerID, PostIds: likedPosts}); err != nil {
+		return fmt.Errorf("social：刪除買家的貼文讚：%w", err)
+	}
+	if err := q.DeleteBuyerPostShares(ctx, store.DeleteBuyerPostSharesParams{BuyerID: buyerID, PostIds: sharedPosts}); err != nil {
+		return fmt.Errorf("social：刪除買家的分享：%w", err)
+	}
+	if err := q.DeleteActorCommentLikes(ctx, store.DeleteActorCommentLikesParams{ActorKind: string(model.ActorBuyer), ActorID: buyerID, CommentIds: likedComments}); err != nil {
+		return fmt.Errorf("social：刪除買家的留言讚：%w", err)
+	}
+	return s.finish(ctx, b)
+}
+
+func (s *Service) held(ctx context.Context, buyerIDs, storeIDs []int64) (preservation.Parties, error) {
+	held, err := s.pres.HeldParties(ctx, preservation.PartyAccounts{Buyer: s.d.Buyers.AccountIDByBuyerID, Store: s.storeAccount}, buyerIDs, storeIDs, s.d.Now().UTC())
+	if err != nil {
+		return preservation.Parties{}, fmt.Errorf("social：讀取依法保留：%w", err)
+	}
+	return held, nil
+}
+
+func (s *Service) storeAccount(ctx context.Context, storeID int64) (int64, error) {
+	st, err := s.d.Stores.Store(ctx, storeID)
+	return st.AccountID, err
+}
+
 func (s *Service) scrubBodies(ctx context.Context, buyerID int64) error {
+	var comment, entry uuid.UUID
 	for {
-		var n int64
+		var n int
+		var nextComment, nextEntry uuid.UUID
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+			n, nextComment, nextEntry = 0, comment, entry
 			q := s.q(ctx)
-			c, err := q.ScrubBuyerCommentBodyBatch(ctx, store.ScrubBuyerCommentBodyBatchParams{BuyerID: buyerID, MaxRows: batchSize})
+			comments, err := q.LockBuyerDeletedCommentBatch(ctx, store.LockBuyerDeletedCommentBatchParams{BuyerID: buyerID, AfterID: comment, MaxRows: batchSize})
 			if err != nil {
+				return fmt.Errorf("social：鎖定買家已刪除的留言：%w", err)
+			}
+			entries, err := q.LockBuyerDeletedForumEntryBatch(ctx, store.LockBuyerDeletedForumEntryBatchParams{BuyerID: buyerID, AfterID: entry, MaxRows: batchSize})
+			if err != nil {
+				return fmt.Errorf("social：鎖定買家已刪除的討論區留言：%w", err)
+			}
+			n = len(comments) + len(entries)
+			if n == 0 {
+				return nil
+			}
+			var storeIDs []int64
+			for _, c := range comments {
+				nextComment, storeIDs = c.ID, append(storeIDs, c.StoreID)
+			}
+			for _, e := range entries {
+				nextEntry, storeIDs = e.ID, append(storeIDs, e.StoreID)
+			}
+			held, err := s.held(ctx, []int64{buyerID}, storeIDs)
+			if err != nil {
+				return err
+			}
+			if held.Buyers[buyerID] {
+				return nil
+			}
+			var commentIDs, entryIDs []uuid.UUID
+			for _, c := range comments {
+				if !held.Stores[c.StoreID] {
+					commentIDs = append(commentIDs, c.ID)
+				}
+			}
+			for _, e := range entries {
+				if !held.Stores[e.StoreID] {
+					entryIDs = append(entryIDs, e.ID)
+				}
+			}
+			if err := q.ScrubCommentBodies(ctx, commentIDs); err != nil {
 				return fmt.Errorf("social：清除買家留言的內文：%w", err)
 			}
-			e, err := q.ScrubBuyerForumEntryBodyBatch(ctx, store.ScrubBuyerForumEntryBodyBatchParams{BuyerID: buyerID, MaxRows: batchSize})
-			if err != nil {
+			if err := q.ScrubForumEntryBodies(ctx, entryIDs); err != nil {
 				return fmt.Errorf("social：清除買家討論區留言的內文：%w", err)
 			}
-			n = c + e
 			return nil
 		})
 		if err != nil {
@@ -276,59 +402,85 @@ func (s *Service) scrubBodies(ctx context.Context, buyerID int64) error {
 		if n == 0 {
 			return nil
 		}
+		comment, entry = nextComment, nextEntry
 	}
 }
 
+type storeCursor struct {
+	comment, entry, commentLike uuid.UUID
+}
+
 func (s *Service) PurgeStore(ctx context.Context, storeID int64) error {
+	var cursor storeCursor
+	storeHeld := false
 	for {
 		b := &batch{}
+		var next storeCursor
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-			*b = batch{}
+			*b, next = batch{}, cursor
 			q := s.q(ctx)
 			now := s.d.Now().UTC()
 			posts, err := q.LockStorePostBatch(ctx, store.LockStorePostBatchParams{StoreID: storeID, MaxRows: batchSize})
 			if err != nil {
 				return fmt.Errorf("social：鎖定店家的貼文：%w", err)
 			}
-			comments, err := q.LockStoreCommentBatch(ctx, store.LockStoreCommentBatchParams{StoreID: storeID, MaxRows: batchSize})
+			comments, err := q.LockStoreCommentBatch(ctx, store.LockStoreCommentBatchParams{StoreID: storeID, AfterID: cursor.comment, MaxRows: batchSize})
 			if err != nil {
 				return fmt.Errorf("social：鎖定店家身分的留言：%w", err)
 			}
-			entries, err := q.LockStoreForumEntryBatch(ctx, store.LockStoreForumEntryBatchParams{StoreID: storeID, MaxRows: batchSize})
+			entries, err := q.LockStoreForumEntryBatch(ctx, store.LockStoreForumEntryBatchParams{StoreID: storeID, AfterID: cursor.entry, MaxRows: batchSize})
 			if err != nil {
 				return fmt.Errorf("social：鎖定店家的討論區留言：%w", err)
 			}
-			commentLikes, err := q.ListActorCommentLikeBatch(ctx, store.ListActorCommentLikeBatchParams{ActorKind: string(model.ActorStore), ActorID: storeID, MaxRows: batchSize})
+			commentLikes, err := q.ListActorCommentLikeBatch(ctx, store.ListActorCommentLikeBatchParams{ActorKind: string(model.ActorStore), ActorID: storeID, AfterID: cursor.commentLike, MaxRows: batchSize})
 			if err != nil {
 				return fmt.Errorf("social：列出店家身分的留言讚：%w", err)
+			}
+			b.n = len(posts) + len(comments) + len(entries) + len(commentLikes)
+			var buyerIDs []int64
+			for _, e := range entries {
+				if e.ActorKind == string(model.ActorBuyer) {
+					buyerIDs = append(buyerIDs, e.ActorID)
+				}
+			}
+			held, err := s.held(ctx, buyerIDs, []int64{storeID})
+			if err != nil {
+				return err
+			}
+			if storeHeld = held.Stores[storeID]; storeHeld {
+				b.n = 0
+				return nil
 			}
 			postIDs := make([]uuid.UUID, len(posts))
 			for i, p := range posts {
 				postIDs[i] = p.ID
 				b.touch.Posts = append(b.touch.Posts, p.ID)
 			}
-			commentIDs := make([]uuid.UUID, len(comments))
-			for i, c := range comments {
-				commentIDs[i] = c.ID
+			var commentIDs, entryIDs, likedIDs []uuid.UUID
+			for _, c := range comments {
+				next.comment = c.ID
+				commentIDs = append(commentIDs, c.ID)
 				b.touch.Posts = append(b.touch.Posts, c.PostID)
 				if c.ParentID != nil {
 					b.touch.Comments = append(b.touch.Comments, *c.ParentID)
 				}
 			}
-			entryIDs := make([]uuid.UUID, len(entries))
-			for i, e := range entries {
-				entryIDs[i] = e.ID
+			for _, e := range entries {
+				next.entry = e.ID
+				if e.ActorKind == string(model.ActorBuyer) && held.Buyers[e.ActorID] {
+					continue
+				}
+				entryIDs = append(entryIDs, e.ID)
 				if e.ParentID != nil {
 					b.touch.ForumEntries = append(b.touch.ForumEntries, *e.ParentID)
 				}
 			}
-			likedIDs := make([]uuid.UUID, len(commentLikes))
-			for i, l := range commentLikes {
-				likedIDs[i] = l.CommentID
+			for _, l := range commentLikes {
+				next.commentLike = l.CommentID
+				likedIDs = append(likedIDs, l.CommentID)
 				b.likedComments = append(b.likedComments, l.CommentID)
 				b.bust = append(b.bust, l.PostID)
 			}
-			b.n = len(posts) + len(comments) + len(entries) + len(commentLikes)
 			if b.n == 0 {
 				return nil
 			}
@@ -370,7 +522,11 @@ func (s *Service) PurgeStore(ctx context.Context, storeID int64) error {
 		if err != nil {
 			return err
 		}
+		cursor = next
 		if b.n == 0 {
+			if storeHeld {
+				return nil
+			}
 			if _, err := s.d.Evidence.PurgeUnheldOfAuthor(ctx, model.ActorStore, storeID); err != nil {
 				return fmt.Errorf("social：清除店家未保全的證據快照：%w", err)
 			}

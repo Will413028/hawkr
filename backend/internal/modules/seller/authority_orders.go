@@ -135,6 +135,10 @@ func (m *Module) RevokeAuthorityOrder(ctx context.Context, in RevokeAuthorityOrd
 	return m.governance.RevokeAuthorityOrder(ctx, in)
 }
 
+func (m *Module) RecordAuthorityOrderMissingEvidence(ctx context.Context, orderID uuid.UUID, productIDs []uuid.UUID) error {
+	return m.governance.RecordAuthorityOrderMissingEvidence(ctx, orderID, productIDs)
+}
+
 func (m *Module) AuthorityOrder(ctx context.Context, id uuid.UUID) (AdminAuthorityOrder, error) {
 	return m.governance.AuthorityOrder(ctx, id)
 }

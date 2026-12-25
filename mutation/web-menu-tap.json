@@ -1,0 +1,40 @@
+{
+ "mutants": [
+  {
+   "id": "tap-schedules-hover-open",
+   "stack": "website",
+   "file": "website/components/shared/MegaMenu.tsx",
+   "old": "if (!opensOnTap()) scheduleOpen(item.label);",
+   "new": "scheduleOpen(item.label);",
+   "test": "components/shared/MegaMenu.unit.test.ts a tap whose click arrives late still leaves the menu open",
+   "why": "觸控裝置也排滑入開啟，晚到的點擊把選單關掉"
+  },
+  {
+   "id": "mouse-hover-never-opens",
+   "stack": "website",
+   "file": "website/components/shared/MegaMenu.tsx",
+   "old": "if (!opensOnTap()) scheduleOpen(item.label);",
+   "new": "",
+   "test": "components/shared/MegaMenu.unit.test.ts a mouse opens on hover and its click follows the link",
+   "why": "滑鼠滑入不再打開選單"
+  },
+  {
+   "id": "mount-effect-closes-early-tap",
+   "stack": "website",
+   "file": "website/components/shared/MegaMenu.tsx",
+   "old": "\tconst pinNav = useNavPin();",
+   "new": "\tReact.useEffect(() => {\n\t\tvoid pathname;\n\t\tclose();\n\t}, [pathname, close]);\n\tconst pinNav = useNavPin();",
+   "test": "components/shared/MegaMenu.unit.test.ts a tap that lands before the first effects run still opens the menu",
+   "why": "首次載入的關閉步驟把剛點開的選單關掉"
+  },
+  {
+   "id": "route-change-keeps-menu-state",
+   "stack": "website",
+   "file": "website/components/shared/MegaMenu.tsx",
+   "old": "if (openMenu && openMenu.pathname !== pathname) setOpenMenu(null);",
+   "new": "",
+   "test": "components/shared/MegaMenu.unit.test.ts a route change closes the menu and coming back does not reopen it",
+   "why": "換頁後再回來，舊的選單自己打開"
+  }
+ ]
+}

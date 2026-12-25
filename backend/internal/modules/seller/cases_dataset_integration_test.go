@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) allReports(t *testing.T, in ReportListInput) []AdminReport {
@@ -430,7 +431,7 @@ func TestReportAvailabilityIsExactlyWhatTheCommandsAccept(t *testing.T) {
 	}
 	closeStore := func(t *testing.T, f *fixture, accountID int64) {
 		t.Helper()
-		_, err := f.module.CloseCurrent(context.Background(), accountID)
+		_, err := sellerfixture.Close(context.Background(), f.db, f.module, accountID)
 		must(t, err)
 	}
 	scenarios := []scenario{
@@ -631,7 +632,7 @@ func TestCaseAvailabilityIsExactlyWhatTheCommandsAccept(t *testing.T) {
 		{"進行中、店家已關閉", func(t *testing.T, f *fixture) built {
 			a, s := f.open(t)
 			c, _ := f.newCase(t, s.StoreID, policy.FoodSafety, SeverityLow, 1)
-			_, err := f.module.CloseCurrent(context.Background(), a)
+			_, err := sellerfixture.Close(context.Background(), f.db, f.module, a)
 			must(t, err)
 			return built{c.ID, s.StoreID, a}
 		}},
@@ -666,7 +667,7 @@ func TestCaseAvailabilityIsExactlyWhatTheCommandsAccept(t *testing.T) {
 		{"進行中、店家個資已清除", func(t *testing.T, f *fixture) built {
 			a, s := f.open(t)
 			c, _ := f.newCase(t, s.StoreID, policy.FoodSafety, SeverityLow, 1)
-			_, err := f.module.CloseCurrent(context.Background(), a)
+			_, err := sellerfixture.Close(context.Background(), f.db, f.module, a)
 			must(t, err)
 			f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 			_, err = f.module.PurgePII(context.Background())
@@ -848,7 +849,7 @@ func TestRandomCommandSequencesKeepTheInvariantsAndAvailabilityHonest(t *testing
 			}
 		case 10:
 			if i := slices.IndexFunc(stores, func(x Store) bool { return x.StoreID == s.StoreID }); !closed[s.StoreID] && pick(8) == 0 {
-				_, err := f.module.CloseCurrent(ctx, accounts[i])
+				_, err := sellerfixture.Close(ctx, f.db, f.module, accounts[i])
 				must(t, err)
 				closed[s.StoreID] = true
 			}

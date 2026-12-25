@@ -21,7 +21,7 @@ func (m *Module) ownSessionRow(ctx context.Context, q *store.Queries, id uuid.UU
 		}
 		m.d.Logger.WarnContext(ctx, "delegation：讀不到管理員本人的代行工作階段", "security_event", "delegation_session_not_owned",
 			"admin_id", adminID, "session_id", id, "owned_by_another", other)
-		return row, model.SessionNotFound()
+		return row, model.SessionNotFound(ctx)
 	}
 	if err != nil {
 		return row, fmt.Errorf("delegation：讀取代行：%w", err)

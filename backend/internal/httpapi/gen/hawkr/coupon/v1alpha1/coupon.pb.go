@@ -1571,7 +1571,6 @@ func (x *GetCampaignRequest) GetCampaignId() string {
 	return ""
 }
 
-// DesignatedBuyer 是 DESIGNATED 名單裡的一位買家；暱稱由 buyer 補（買家已刪除時不設）。
 type DesignatedBuyer struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	BuyerId       string                 `protobuf:"bytes,1,opt,name=buyer_id,json=buyerId,proto3" json:"buyer_id,omitempty"`

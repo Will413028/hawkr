@@ -11,6 +11,7 @@ import {
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProcurementCandidate } from "@/features/procurement-assistant/types";
+import zhTW from "@/messages/zh-TW.json";
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import RfqDraftFlow from "../RfqDraftFlow";
 import type { RfqCommandResult, RfqPricePreview } from "../rfq-price-contract";
@@ -292,7 +293,9 @@ describe("RfqDraftFlow — A13 execute CTA「確認並送出邀請」", () => {
 		fireEvent.click(screen.getByRole("button", { name: "確認並送出邀請" }));
 
 		await waitFor(() => {
-			expect(screen.getByText("無法送出邀請")).toBeTruthy();
+			expect(
+				screen.getByText(zhTW.errors.procurement.sendFailedTitle),
+			).toBeTruthy();
 		});
 		expect(screen.queryByText("已建立發布，邀請已排入處理")).toBeNull();
 	});
@@ -355,7 +358,7 @@ describe("RfqDraftFlow — A13 發布受眾預設", () => {
 		rerender(React.createElement(RfqDraftFlow, props([]) as never));
 
 		expect(
-			screen.getByText("這筆詢價沒有可指定的對象，無法發布。"),
+			screen.getByText(zhTW.errors.procurement.publishNoRecipients),
 		).toBeTruthy();
 		expect(
 			screen

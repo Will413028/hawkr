@@ -1,14 +1,18 @@
 package model
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Status string
@@ -250,15 +254,21 @@ type BuyerDeleted struct {
 	BuyerID, AccountID int64
 }
 
+type BuyerErasable struct {
+	OccurredAt         time.Time
+	EventID            uuid.UUID
+	BuyerID, AccountID int64
+}
+
 type BuyerDeletionRequested struct {
 	OccurredAt         time.Time
 	EventID            uuid.UUID
 	BuyerID, AccountID int64
 }
 
-func Error(err error) error {
+func Error(ctx context.Context, err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
-		return apperr.NotFound("找不到買家資料")
+		return apperr.ForUser(apperr.KindNotFound, text.BuyerProfileNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return err
 }
@@ -266,7 +276,7 @@ func Error(err error) error {
 func Positive(ids ...int64) error {
 	for _, id := range ids {
 		if id <= 0 {
-			return apperr.InvalidInput("ID 必須為正數")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ids must be positive")
 		}
 	}
 	return nil
@@ -275,7 +285,7 @@ func Positive(ids ...int64) error {
 func NonNil(ids ...uuid.UUID) error {
 	for _, id := range ids {
 		if id == (uuid.UUID{}) {
-			return apperr.InvalidInput("ID 必填")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "ids are required")
 		}
 	}
 	return nil
@@ -307,14 +317,14 @@ const MaxAddresses = 20
 
 func BatchUUIDs(ids []uuid.UUID) error {
 	if len(ids) > MaxBatchSize {
-		return apperr.InvalidInput("批次最多接受 %d 個 ID", MaxBatchSize)
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("a batch accepts at most %d ids", MaxBatchSize))
 	}
 	return NonNil(ids...)
 }
 
 func BatchIDs(ids []int64) error {
 	if len(ids) > MaxBatchSize {
-		return apperr.InvalidInput("批次最多接受 %d 個 ID", MaxBatchSize)
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("a batch accepts at most %d ids", MaxBatchSize))
 	}
 	return Positive(ids...)
 }

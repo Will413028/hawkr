@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import Avatar from "@/components/shared/Avatar";
 import Link from "@/components/shared/Link";
@@ -19,6 +20,7 @@ function formatSpending(raw: string): string {
 export default function WalletClient() {
 	const { cards, loading, error, hasMore, loadMore } = useMemberCards();
 	const storeCardText = useStoreCardText();
+	const te = useTranslations("errors.account");
 	const [loadingMore, setLoadingMore] = React.useState(false);
 	const [loadError, setLoadError] = React.useState<string | null>(null);
 	const onLoadMore = async () => {
@@ -28,7 +30,7 @@ export default function WalletClient() {
 		try {
 			await loadMore();
 		} catch {
-			setLoadError("載入會員卡失敗");
+			setLoadError(te("walletLoadFailed"));
 		} finally {
 			setLoadingMore(false);
 		}

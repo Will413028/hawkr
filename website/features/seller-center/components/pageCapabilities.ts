@@ -35,7 +35,7 @@ const PAGES: readonly PageRule[] = [
 	{ prefix: "/seller-center/rfqs", capability: C.MARKETING },
 	{ prefix: "/seller-center/customers", capability: C.MARKETING },
 	{ prefix: "/seller-center/messages", capability: C.CHAT_READ },
-	{ prefix: "/seller-center/wallet", capability: C.STOREFRONT_WRITE },
+	{ prefix: "/seller-center/wallet", capability: C.PAYOUT_SETUP },
 	{ prefix: "/seller-center/me", exact: true, capability: C.ACCOUNT_CLOSE },
 	{
 		prefix: "/seller-center/me/shipping",
@@ -43,7 +43,7 @@ const PAGES: readonly PageRule[] = [
 	},
 	{
 		prefix: "/seller-center/me/certifications",
-		capability: C.STOREFRONT_WRITE,
+		capability: C.PAYOUT_SETUP,
 	},
 ];
 
@@ -88,7 +88,7 @@ export function isPageAvailable(
 
 const NOTICE_REQUIREMENTS: readonly SellerRequirement[] = [
 	SellerRequirement.NOT_SUSPENDED,
-	SellerRequirement.NOT_PENDING_DELETION,
+	SellerRequirement.NOT_CLOSING,
 	SellerRequirement.STORE_ACTIVE,
 ];
 

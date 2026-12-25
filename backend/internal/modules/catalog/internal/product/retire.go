@@ -3,6 +3,7 @@ package product
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/riverqueue/river"
 
@@ -11,6 +12,12 @@ import (
 )
 
 const retireBatch = 200
+
+const (
+	RetiredSweepInterval = 24 * time.Hour
+
+	retiredSweepBatch = 100
+)
 
 type PurgeRetiredStoreArgs struct {
 	StoreID int64 `json:"store_id" river:"unique"`
@@ -72,6 +79,46 @@ func (s *Service) PurgeRetiredStore(ctx context.Context, storeID int64) (int, er
 	}
 }
 
+func (s *Service) SweepRetiredStores(ctx context.Context) (int, error) {
+	total, after := 0, int64(0)
+	for {
+		stores, err := s.q(ctx).ListRetiredStoresWithProducts(ctx, store.ListRetiredStoresWithProductsParams{AfterStoreID: after, MaxRows: retiredSweepBatch})
+		if err != nil {
+			return total, fmt.Errorf("catalog：找出還有商品的退場店家：%w", err)
+		}
+		for _, id := range stores {
+			if err := EnqueueRetiredStore(ctx, s.d.Jobs, id); err != nil {
+				return total, err
+			}
+			total++
+		}
+		if len(stores) < retiredSweepBatch {
+			return total, nil
+		}
+		after = stores[len(stores)-1]
+	}
+}
+
+type RetiredSweepArgs struct{}
+
+func (RetiredSweepArgs) Kind() string { return "catalog.retired_store_sweep" }
+
+func (RetiredSweepArgs) InsertOpts() river.InsertOpts {
+	o := jobs.SweepOpts(RetiredSweepInterval)
+	o.MaxAttempts = 3
+	return o
+}
+
+type retiredSweepWorker struct {
+	river.WorkerDefaults[RetiredSweepArgs]
+	svc *Service
+}
+
+func (w *retiredSweepWorker) Work(ctx context.Context, _ *river.Job[RetiredSweepArgs]) error {
+	_, err := w.svc.SweepRetiredStores(ctx)
+	return err
+}
+
 type purgeRetiredStoreWorker struct {
 	river.WorkerDefaults[PurgeRetiredStoreArgs]
 	svc *Service
@@ -84,4 +131,15 @@ func (w *purgeRetiredStoreWorker) Work(ctx context.Context, job *river.Job[Purge
 
 func AddRetireWorkers(workers *river.Workers, s *Service) {
 	river.AddWorker(workers, &purgeRetiredStoreWorker{svc: s})
+	river.AddWorker(workers, &retiredSweepWorker{svc: s})
+}
+
+func RetirePeriodicJobs() []*river.PeriodicJob {
+	return []*river.PeriodicJob{
+		river.NewPeriodicJob(
+			river.PeriodicInterval(RetiredSweepInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return RetiredSweepArgs{}, nil },
+			&river.PeriodicJobOpts{ID: "catalog.retired_store_sweep", RunOnStart: true},
+		),
+	}
 }

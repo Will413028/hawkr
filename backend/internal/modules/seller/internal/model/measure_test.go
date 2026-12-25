@@ -396,19 +396,19 @@ func TestCatalogCoversModuleValues(t *testing.T) {
 	}
 	for name, ut := range audiences {
 		for _, g := range TerminationGroundValues() {
-			if text, ok := ut.SellerTerminationGround(string(g)); !ok || text == "" {
+			if text, ok := ut.SellerTerminationGround(string(g)); !ok || text.String() == "" {
 				t.Errorf("%s：目錄沒有終止事由 %s 的名稱", name, g)
 			}
 		}
 		for _, g := range RiskGroundValues() {
-			if text, ok := ut.SellerRiskGround(string(g)); !ok || text == "" {
+			if text, ok := ut.SellerRiskGround(string(g)); !ok || text.String() == "" {
 				t.Errorf("%s：目錄沒有風險類型 %s 的名稱", name, g)
 			}
 		}
-		if text, ok := ut.SellerRiskGround("UNKNOWN"); ok || text != "" {
+		if text, ok := ut.SellerRiskGround("UNKNOWN"); ok || text.String() != "" {
 			t.Errorf("%s：不認得的風險類型不得有名稱：%q", name, text)
 		}
-		if text, ok := ut.SellerTerminationGround("UNKNOWN"); ok || text != "" {
+		if text, ok := ut.SellerTerminationGround("UNKNOWN"); ok || text.String() != "" {
 			t.Errorf("%s：不認得的終止事由不得有名稱：%q", name, text)
 		}
 	}

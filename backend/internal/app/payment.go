@@ -159,7 +159,7 @@ func (o *sellerOwners) OwnerContactEmail(ctx context.Context, storeID int64) (st
 	return o.m.OwnerContactEmail(ctx, storeID)
 }
 
-func (o *sellerOwners) OwnerActive(ctx context.Context, storeID int64) (bool, error) {
+func (o *sellerOwners) storeOpen(ctx context.Context, storeID int64) (bool, error) {
 	s, err := o.m.Store(ctx, storeID)
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return false, nil
@@ -178,9 +178,18 @@ func newIdempotency(d *db.DB) *idempotency.Store {
 	return idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now})
 }
 
-func newPayment(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, box *inbox.Inbox, provider payment.Provider, charge payment.ChargeProvider, orders payment.PaymentOrders, log *slog.Logger) (*payment.Module, *sellerOwners) {
+func newPayment(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, box *inbox.Inbox, provider payment.Provider, charge payment.ChargeProvider, log *slog.Logger) (*payment.Module, *sellerOwners) {
 	owners := &sellerOwners{}
-	return payment.New(payment.Deps{DB: d, Events: bus, Jobs: jc, Inbox: box, Audit: adminaudit.New(d, time.Now), Provider: provider, Charge: charge, PaymentOrders: orders, Owners: owners, Now: time.Now, Logger: log}), owners
+	return payment.New(payment.Deps{DB: d, Events: bus, Jobs: jc, Inbox: box, Audit: adminaudit.New(d, time.Now), Provider: provider, Charge: charge, Owners: owners, Now: time.Now, Logger: log}), owners
+}
+
+func subscribePaymentStoreState(bus *events.Bus, module *payment.Module) {
+	events.Subscribe(bus, func(ctx context.Context, e seller.StoreClosed) error {
+		return module.StoreClosed(ctx, e.StoreID, e.OccurredAt)
+	})
+	events.Subscribe(bus, func(ctx context.Context, e seller.StoreReopened) error {
+		return module.StoreReopened(ctx, e.StoreID)
+	})
 }
 
 func subscribeSellerPayout(bus *events.Bus, module *seller.Module) {
@@ -217,7 +226,7 @@ func seedPaymentAccounts(ctx context.Context, c *sellerCommand, fake *payment.Fa
 		if acct.Status != payment.StatusNotCreated {
 			continue
 		}
-		if active, err := c.Owners.OwnerActive(ctx, id); err != nil {
+		if active, err := c.Owners.storeOpen(ctx, id); err != nil {
 			return err
 		} else if active {
 			return fmt.Errorf("種子店家 %d 的收款帳戶沒有外部帳戶（建立沒有完成）", id)

@@ -28,9 +28,9 @@ func StoreActionUnavailableText(r StoreActionUnavailableReason, a StoreAction) u
 }
 
 const (
-	StoreReasonKYCNotSubmitted      = model.StoreReasonKYCNotSubmitted
-	StoreReasonKYCNotBusiness       = model.StoreReasonKYCNotBusiness
-	StoreReasonStoreClosed          = model.StoreReasonStoreClosed
-	StoreReasonStorePendingDeletion = model.StoreReasonStorePendingDeletion
-	StoreReasonAccountSuspended     = model.StoreReasonAccountSuspended
+	StoreReasonKYCNotSubmitted  = model.StoreReasonKYCNotSubmitted
+	StoreReasonKYCNotBusiness   = model.StoreReasonKYCNotBusiness
+	StoreReasonStoreClosed      = model.StoreReasonStoreClosed
+	StoreReasonStoreClosing     = model.StoreReasonStoreClosing
+	StoreReasonAccountSuspended = model.StoreReasonAccountSuspended
 )

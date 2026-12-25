@@ -12,8 +12,249 @@ import (
 	"uuid"
 )
 
+const adminDisputeOrders = `-- name: AdminDisputeOrders :many
+SELECT d.id AS dispute_id, o.id AS payment_order_id, o.order_no, o.store_id, o.amount AS order_amount, o.currency,
+       (x.dispute_id IS NOT NULL)::boolean AS allocated, x.weight, x.settlement_amount, x.assigned_by,
+       COALESCE(dd.amount, 0)::bigint AS deduction
+FROM payment.disputes d
+JOIN payment.payment_orders o ON o.payment_id = d.payment_id
+LEFT JOIN payment.dispute_orders x ON x.dispute_id = d.id AND x.payment_order_id = o.id
+LEFT JOIN payment.dispute_deductions dd ON dd.dispute_id = d.id AND dd.payment_order_id = o.id
+WHERE d.id = ANY($1::uuid[])
+ORDER BY d.id, o.id
+`
+
+type AdminDisputeOrdersRow struct {
+	DisputeID        uuid.UUID
+	PaymentOrderID   uuid.UUID
+	OrderNo          string
+	StoreID          int64
+	OrderAmount      int64
+	Currency         string
+	Allocated        bool
+	Weight           *int64
+	SettlementAmount *int64
+	AssignedBy       *int64
+	Deduction        int64
+}
+
+func (q *Queries) AdminDisputeOrders(ctx context.Context, disputeIds []uuid.UUID) ([]AdminDisputeOrdersRow, error) {
+	rows, err := q.db.Query(ctx, adminDisputeOrders, disputeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AdminDisputeOrdersRow{}
+	for rows.Next() {
+		var i AdminDisputeOrdersRow
+		if err := rows.Scan(
+			&i.DisputeID,
+			&i.PaymentOrderID,
+			&i.OrderNo,
+			&i.StoreID,
+			&i.OrderAmount,
+			&i.Currency,
+			&i.Allocated,
+			&i.Weight,
+			&i.SettlementAmount,
+			&i.AssignedBy,
+			&i.Deduction,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const adminListDisputes = `-- name: AdminListDisputes :many
+SELECT d.id, d.provider, d.external_dispute_id, d.payment_id, d.external_payment_id, d.status, d.opened_at, d.closed_at, d.fetched_at, d.amount, d.currency, d.settlement_currency, d.settlement_debited, d.platform_absorbed_at, d.allocation, d.debit_unreadable_since, d.allocation_decided_at, s.effective, s.needs_assignment, s.outcome, s.debit_blocked
+FROM payment.disputes d
+JOIN payment.dispute_states s ON s.dispute_id = d.id
+WHERE ($1::text = '' OR EXISTS (SELECT 1 FROM payment.payment_orders o WHERE o.payment_id = d.payment_id AND o.order_no = $1::text))
+  AND (NOT $2::boolean OR s.needs_assignment)
+  AND ($3::uuid IS NULL OR d.id = $3::uuid)
+  AND d.id < $4::uuid
+ORDER BY d.id DESC
+LIMIT $5::int
+`
+
+type AdminListDisputesParams struct {
+	OrderNo             string
+	NeedsAssignmentOnly bool
+	DisputeID           *uuid.UUID
+	AfterID             uuid.UUID
+	MaxRows             int32
+}
+
+type AdminListDisputesRow struct {
+	ID                   uuid.UUID
+	Provider             string
+	ExternalDisputeID    string
+	PaymentID            uuid.UUID
+	ExternalPaymentID    string
+	Status               string
+	OpenedAt             time.Time
+	ClosedAt             *time.Time
+	FetchedAt            time.Time
+	Amount               *int64
+	Currency             *string
+	SettlementCurrency   *string
+	SettlementDebited    *int64
+	PlatformAbsorbedAt   *time.Time
+	Allocation           *string
+	DebitUnreadableSince *time.Time
+	AllocationDecidedAt  *time.Time
+	Effective            bool
+	NeedsAssignment      bool
+	Outcome              string
+	DebitBlocked         bool
+}
+
+func (q *Queries) AdminListDisputes(ctx context.Context, arg AdminListDisputesParams) ([]AdminListDisputesRow, error) {
+	rows, err := q.db.Query(ctx, adminListDisputes,
+		arg.OrderNo,
+		arg.NeedsAssignmentOnly,
+		arg.DisputeID,
+		arg.AfterID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AdminListDisputesRow{}
+	for rows.Next() {
+		var i AdminListDisputesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Provider,
+			&i.ExternalDisputeID,
+			&i.PaymentID,
+			&i.ExternalPaymentID,
+			&i.Status,
+			&i.OpenedAt,
+			&i.ClosedAt,
+			&i.FetchedAt,
+			&i.Amount,
+			&i.Currency,
+			&i.SettlementCurrency,
+			&i.SettlementDebited,
+			&i.PlatformAbsorbedAt,
+			&i.Allocation,
+			&i.DebitUnreadableSince,
+			&i.AllocationDecidedAt,
+			&i.Effective,
+			&i.NeedsAssignment,
+			&i.Outcome,
+			&i.DebitBlocked,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteDisputeOrders = `-- name: DeleteDisputeOrders :exec
+DELETE FROM payment.dispute_orders WHERE dispute_id = $1
+`
+
+func (q *Queries) DeleteDisputeOrders(ctx context.Context, disputeID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteDisputeOrders, disputeID)
+	return err
+}
+
+const disputeByID = `-- name: DisputeByID :one
+SELECT id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at, amount, currency, settlement_currency, settlement_debited, platform_absorbed_at, allocation, debit_unreadable_since, allocation_decided_at
+FROM payment.disputes
+WHERE id = $1
+`
+
+func (q *Queries) DisputeByID(ctx context.Context, id uuid.UUID) (PaymentDispute, error) {
+	row := q.db.QueryRow(ctx, disputeByID, id)
+	var i PaymentDispute
+	err := row.Scan(
+		&i.ID,
+		&i.Provider,
+		&i.ExternalDisputeID,
+		&i.PaymentID,
+		&i.ExternalPaymentID,
+		&i.Status,
+		&i.OpenedAt,
+		&i.ClosedAt,
+		&i.FetchedAt,
+		&i.Amount,
+		&i.Currency,
+		&i.SettlementCurrency,
+		&i.SettlementDebited,
+		&i.PlatformAbsorbedAt,
+		&i.Allocation,
+		&i.DebitUnreadableSince,
+		&i.AllocationDecidedAt,
+	)
+	return i, err
+}
+
+const disputeOrderRows = `-- name: DisputeOrderRows :many
+SELECT dispute_id, payment_order_id, weight, settlement_amount, assigned_by
+FROM payment.dispute_orders
+WHERE dispute_id = $1
+ORDER BY payment_order_id
+`
+
+func (q *Queries) DisputeOrderRows(ctx context.Context, disputeID uuid.UUID) ([]PaymentDisputeOrder, error) {
+	rows, err := q.db.Query(ctx, disputeOrderRows, disputeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PaymentDisputeOrder{}
+	for rows.Next() {
+		var i PaymentDisputeOrder
+		if err := rows.Scan(
+			&i.DisputeID,
+			&i.PaymentOrderID,
+			&i.Weight,
+			&i.SettlementAmount,
+			&i.AssignedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const disputeState = `-- name: DisputeState :one
+SELECT effective, outcome
+FROM payment.dispute_states
+WHERE dispute_id = $1
+`
+
+type DisputeStateRow struct {
+	Effective bool
+	Outcome   string
+}
+
+func (q *Queries) DisputeState(ctx context.Context, disputeID uuid.UUID) (DisputeStateRow, error) {
+	row := q.db.QueryRow(ctx, disputeState, disputeID)
+	var i DisputeStateRow
+	err := row.Scan(&i.Effective, &i.Outcome)
+	return i, err
+}
+
 const disputeStatusesByExternal = `-- name: DisputeStatusesByExternal :many
-SELECT external_dispute_id, status
+SELECT external_dispute_id, status, settlement_debited
 FROM payment.disputes
 WHERE provider = $1 AND external_dispute_id = ANY($2::text[])
 `
@@ -26,6 +267,7 @@ type DisputeStatusesByExternalParams struct {
 type DisputeStatusesByExternalRow struct {
 	ExternalDisputeID string
 	Status            string
+	SettlementDebited *int64
 }
 
 func (q *Queries) DisputeStatusesByExternal(ctx context.Context, arg DisputeStatusesByExternalParams) ([]DisputeStatusesByExternalRow, error) {
@@ -37,7 +279,7 @@ func (q *Queries) DisputeStatusesByExternal(ctx context.Context, arg DisputeStat
 	items := []DisputeStatusesByExternalRow{}
 	for rows.Next() {
 		var i DisputeStatusesByExternalRow
-		if err := rows.Scan(&i.ExternalDisputeID, &i.Status); err != nil {
+		if err := rows.Scan(&i.ExternalDisputeID, &i.Status, &i.SettlementDebited); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -46,6 +288,27 @@ func (q *Queries) DisputeStatusesByExternal(ctx context.Context, arg DisputeStat
 		return nil, err
 	}
 	return items, nil
+}
+
+const disputeTotals = `-- name: DisputeTotals :one
+SELECT COALESCE(SUM(amount), 0)::bigint AS withheld,
+       COALESCE(SUM(amount) FILTER (WHERE closed), 0)::bigint AS accepted,
+       COALESCE(bool_or(awaiting_record), false)::boolean AS awaiting_record
+FROM payment.dispute_deductions
+WHERE payment_order_id = $1
+`
+
+type DisputeTotalsRow struct {
+	Withheld       int64
+	Accepted       int64
+	AwaitingRecord bool
+}
+
+func (q *Queries) DisputeTotals(ctx context.Context, paymentOrderID uuid.UUID) (DisputeTotalsRow, error) {
+	row := q.db.QueryRow(ctx, disputeTotals, paymentOrderID)
+	var i DisputeTotalsRow
+	err := row.Scan(&i.Withheld, &i.Accepted, &i.AwaitingRecord)
+	return i, err
 }
 
 const disputesByOrderNos = `-- name: DisputesByOrderNos :many
@@ -85,10 +348,158 @@ func (q *Queries) DisputesByOrderNos(ctx context.Context, orderNos []string) ([]
 	return items, nil
 }
 
+const putDisputeOrder = `-- name: PutDisputeOrder :exec
+INSERT INTO payment.dispute_orders (dispute_id, payment_order_id, weight, settlement_amount, assigned_by)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (dispute_id, payment_order_id) DO UPDATE
+SET settlement_amount = EXCLUDED.settlement_amount
+`
+
+type PutDisputeOrderParams struct {
+	DisputeID        uuid.UUID
+	PaymentOrderID   uuid.UUID
+	Weight           int64
+	SettlementAmount *int64
+	AssignedBy       *int64
+}
+
+func (q *Queries) PutDisputeOrder(ctx context.Context, arg PutDisputeOrderParams) error {
+	_, err := q.db.Exec(ctx, putDisputeOrder,
+		arg.DisputeID,
+		arg.PaymentOrderID,
+		arg.Weight,
+		arg.SettlementAmount,
+		arg.AssignedBy,
+	)
+	return err
+}
+
+const returnedRefundTotalsOfPayment = `-- name: ReturnedRefundTotalsOfPayment :many
+SELECT r.payment_order_id, SUM(r.amount * (SELECT COUNT(*) FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state = 'SUCCEEDED'))::bigint AS amount
+FROM payment.refunds r
+JOIN payment.payment_orders o ON o.id = r.payment_order_id
+WHERE o.payment_id = $1
+GROUP BY r.payment_order_id
+`
+
+type ReturnedRefundTotalsOfPaymentRow struct {
+	PaymentOrderID uuid.UUID
+	Amount         int64
+}
+
+func (q *Queries) ReturnedRefundTotalsOfPayment(ctx context.Context, paymentID uuid.UUID) ([]ReturnedRefundTotalsOfPaymentRow, error) {
+	rows, err := q.db.Query(ctx, returnedRefundTotalsOfPayment, paymentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReturnedRefundTotalsOfPaymentRow{}
+	for rows.Next() {
+		var i ReturnedRefundTotalsOfPaymentRow
+		if err := rows.Scan(&i.PaymentOrderID, &i.Amount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sellerOrderDisputes = `-- name: SellerOrderDisputes :many
+SELECT s.outcome, d.closed_at, d.settlement_currency, d.settlement_debited, d.allocation,
+       (d.platform_absorbed_at IS NOT NULL)::boolean AS absorbed,
+       (x.dispute_id IS NULL AND EXISTS (SELECT 1 FROM payment.dispute_orders y WHERE y.dispute_id = d.id))::boolean AS assigned_elsewhere,
+       (x.settlement_amount IS NOT NULL)::boolean AS allocated,
+       COALESCE(dd.amount, 0)::bigint AS deduction,
+       COALESCE(dd.awaiting_record, false)::boolean AS awaiting_record
+FROM payment.payment_orders o
+JOIN payment.disputes d ON d.payment_id = o.payment_id
+JOIN payment.dispute_states s ON s.dispute_id = d.id
+LEFT JOIN payment.dispute_orders x ON x.dispute_id = d.id AND x.payment_order_id = o.id
+LEFT JOIN payment.dispute_deductions dd ON dd.dispute_id = d.id AND dd.payment_order_id = o.id
+WHERE o.id = $1 AND s.effective
+ORDER BY d.id DESC
+`
+
+type SellerOrderDisputesRow struct {
+	Outcome            string
+	ClosedAt           *time.Time
+	SettlementCurrency *string
+	SettlementDebited  *int64
+	Allocation         *string
+	Absorbed           bool
+	AssignedElsewhere  bool
+	Allocated          bool
+	Deduction          int64
+	AwaitingRecord     bool
+}
+
+func (q *Queries) SellerOrderDisputes(ctx context.Context, paymentOrderID uuid.UUID) ([]SellerOrderDisputesRow, error) {
+	rows, err := q.db.Query(ctx, sellerOrderDisputes, paymentOrderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SellerOrderDisputesRow{}
+	for rows.Next() {
+		var i SellerOrderDisputesRow
+		if err := rows.Scan(
+			&i.Outcome,
+			&i.ClosedAt,
+			&i.SettlementCurrency,
+			&i.SettlementDebited,
+			&i.Allocation,
+			&i.Absorbed,
+			&i.AssignedElsewhere,
+			&i.Allocated,
+			&i.Deduction,
+			&i.AwaitingRecord,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setDisputeAbsorbed = `-- name: SetDisputeAbsorbed :exec
+UPDATE payment.disputes SET platform_absorbed_at = $1::timestamptz WHERE id = $2
+`
+
+type SetDisputeAbsorbedParams struct {
+	AbsorbedAt *time.Time
+	ID         uuid.UUID
+}
+
+func (q *Queries) SetDisputeAbsorbed(ctx context.Context, arg SetDisputeAbsorbedParams) error {
+	_, err := q.db.Exec(ctx, setDisputeAbsorbed, arg.AbsorbedAt, arg.ID)
+	return err
+}
+
+const setDisputeAllocation = `-- name: SetDisputeAllocation :exec
+UPDATE payment.disputes SET allocation = $1::text, allocation_decided_at = $2::timestamptz WHERE id = $3
+`
+
+type SetDisputeAllocationParams struct {
+	Allocation string
+	DecidedAt  time.Time
+	ID         uuid.UUID
+}
+
+func (q *Queries) SetDisputeAllocation(ctx context.Context, arg SetDisputeAllocationParams) error {
+	_, err := q.db.Exec(ctx, setDisputeAllocation, arg.Allocation, arg.DecidedAt, arg.ID)
+	return err
+}
+
 const staleOpenDisputeIDs = `-- name: StaleOpenDisputeIDs :many
 SELECT external_dispute_id
 FROM payment.disputes
-WHERE provider = $1 AND closed_at IS NULL AND fetched_at < $2 AND external_dispute_id > $3
+WHERE provider = $1 AND (closed_at IS NULL OR (status = 'lost' AND settlement_debited IS NULL) OR debit_unreadable_since IS NOT NULL) AND fetched_at < $2 AND external_dispute_id > $3
 ORDER BY external_dispute_id
 LIMIT $4
 `
@@ -126,25 +537,35 @@ func (q *Queries) StaleOpenDisputeIDs(ctx context.Context, arg StaleOpenDisputeI
 }
 
 const upsertDispute = `-- name: UpsertDispute :execrows
-INSERT INTO payment.disputes AS d (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO payment.disputes AS d (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at, amount, currency, settlement_currency, settlement_debited, debit_unreadable_since)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 ON CONFLICT (provider, external_dispute_id) DO UPDATE
 SET status = EXCLUDED.status,
     closed_at = CASE WHEN d.status = EXCLUDED.status THEN COALESCE(d.closed_at, EXCLUDED.closed_at) ELSE EXCLUDED.closed_at END,
-    fetched_at = EXCLUDED.fetched_at
+    fetched_at = EXCLUDED.fetched_at,
+    amount = COALESCE(EXCLUDED.amount, d.amount),
+    currency = COALESCE(EXCLUDED.currency, d.currency),
+    settlement_currency = COALESCE(EXCLUDED.settlement_currency, d.settlement_currency),
+    settlement_debited = COALESCE(EXCLUDED.settlement_debited, d.settlement_debited),
+    debit_unreadable_since = CASE WHEN EXCLUDED.debit_unreadable_since IS NULL THEN NULL ELSE COALESCE(d.debit_unreadable_since, EXCLUDED.debit_unreadable_since) END
 WHERE d.fetched_at <= EXCLUDED.fetched_at
 `
 
 type UpsertDisputeParams struct {
-	ID                uuid.UUID
-	Provider          string
-	ExternalDisputeID string
-	PaymentID         uuid.UUID
-	ExternalPaymentID string
-	Status            string
-	OpenedAt          time.Time
-	ClosedAt          *time.Time
-	FetchedAt         time.Time
+	ID                   uuid.UUID
+	Provider             string
+	ExternalDisputeID    string
+	PaymentID            uuid.UUID
+	ExternalPaymentID    string
+	Status               string
+	OpenedAt             time.Time
+	ClosedAt             *time.Time
+	FetchedAt            time.Time
+	Amount               *int64
+	Currency             *string
+	SettlementCurrency   *string
+	SettlementDebited    *int64
+	DebitUnreadableSince *time.Time
 }
 
 func (q *Queries) UpsertDispute(ctx context.Context, arg UpsertDisputeParams) (int64, error) {
@@ -158,6 +579,11 @@ func (q *Queries) UpsertDispute(ctx context.Context, arg UpsertDisputeParams) (i
 		arg.OpenedAt,
 		arg.ClosedAt,
 		arg.FetchedAt,
+		arg.Amount,
+		arg.Currency,
+		arg.SettlementCurrency,
+		arg.SettlementDebited,
+		arg.DebitUnreadableSince,
 	)
 	if err != nil {
 		return 0, err

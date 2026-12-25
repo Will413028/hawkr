@@ -39,6 +39,7 @@ type BuyerBuyer struct {
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	DeletedAt     *time.Time
+	ErasableAt    *time.Time
 	PiiClearedAt  *time.Time
 }
 

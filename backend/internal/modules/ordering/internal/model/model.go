@@ -3,16 +3,19 @@ package model
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -196,6 +199,7 @@ type CancellationReason string
 const (
 	CancelReasonPaymentTimeout         CancellationReason = "PAYMENT_TIMEOUT"
 	CancelReasonStoreSuspended         CancellationReason = "STORE_SUSPENDED"
+	CancelReasonStoreTerminated        CancellationReason = "STORE_TERMINATED"
 	CancelReasonCheckoutGroupCancelled CancellationReason = "CHECKOUT_GROUP_CANCELLED"
 	CancelReasonHandlingOverdue        CancellationReason = "HANDLING_OVERDUE"
 	CancelReasonSellerCancelled        CancellationReason = "SELLER_CANCELLED"
@@ -231,6 +235,13 @@ type OrderCancelled struct {
 	GroupOrderNos     []string
 	SuspensionEventID *uuid.UUID
 	Actor             *delegatedactor.Actor
+}
+
+type OrderPersonalDataCleared struct {
+	OrderID           uuid.UUID
+	OrderNo           string
+	QuoteAcceptanceID *uuid.UUID
+	OccurredAt        time.Time
 }
 
 type CheckoutPaid struct {
@@ -289,6 +300,7 @@ const (
 	RefundStateInProgress   RefundState = "IN_PROGRESS"
 	RefundStateRefunded     RefundState = "REFUNDED"
 	RefundStateNotCompleted RefundState = "NOT_COMPLETED"
+	RefundStateRevoked      RefundState = "REVOKED"
 )
 
 type OrderRefund struct {
@@ -414,22 +426,22 @@ type CarrierDetails struct {
 	TrackingNo string
 }
 
-func NewCarrierDetails(carrier Carrier, carrierName, trackingNo string) (CarrierDetails, error) {
+func NewCarrierDetails(l uitext.Locale, carrier Carrier, carrierName, trackingNo string) (CarrierDetails, error) {
 	carrierName, trackingNo = trimtext.Trim(carrierName), trimtext.Trim(trackingNo)
 	if !carrier.Valid() {
-		return CarrierDetails{}, apperr.InvalidInputOn([]string{"carrier"}, "請選擇承運商")
+		return CarrierDetails{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingCarrierRequired(l)).On("carrier")
 	}
 	out := CarrierDetails{Carrier: carrier, TrackingNo: trackingNo}
 	if carrier == CarrierOther {
 		if n := utf8.RuneCountInString(carrierName); n < 1 || n > MaxShipOrderRequestCarrierNameRunes {
-			return CarrierDetails{}, apperr.InvalidInputOn([]string{"carrier_name"}, "選擇「其他」時要填承運商名稱，最多 %d 字", MaxShipOrderRequestCarrierNameRunes)
+			return CarrierDetails{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingCarrierNameRequired(l, text.OrderingCarrierNameRequiredArgs{Max: MaxShipOrderRequestCarrierNameRunes})).On("carrier_name")
 		}
 		out.StoredName = &carrierName
 	} else if carrierName != "" {
-		return CarrierDetails{}, apperr.InvalidInputOn([]string{"carrier_name"}, "只有選擇「其他」時才能填承運商名稱")
+		return CarrierDetails{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingCarrierNameNotAllowed(l)).On("carrier_name")
 	}
 	if n := utf8.RuneCountInString(trackingNo); n < 1 || n > MaxShipOrderRequestTrackingNoRunes {
-		return CarrierDetails{}, apperr.InvalidInputOn([]string{"tracking_no"}, "追蹤號碼必填，最多 %d 字", MaxShipOrderRequestTrackingNoRunes)
+		return CarrierDetails{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingTrackingNoInvalid(l, text.OrderingTrackingNoInvalidArgs{Max: MaxShipOrderRequestTrackingNoRunes})).On("tracking_no")
 	}
 	return out, nil
 }
@@ -539,6 +551,27 @@ func HandlingWarningAt(cal *bizcalendar.Calendar, paidAt, handlingDueAt time.Tim
 
 const maxWarningLookback = 31
 
+const (
+	cancellationRefundPrefix = "cancel"
+	latePaymentRefundPrefix  = "late_pay"
+)
+
 func LatePaymentRefundKey(paymentID uuid.UUID, orderNo string) string {
-	return "late_pay:" + paymentID.String() + ":" + orderNo
+	return latePaymentRefundPrefix + ":" + paymentID.String() + ":" + orderNo
+}
+
+func CancellationRefundKey(cancellationID uuid.UUID) string {
+	return cancellationRefundPrefix + ":" + cancellationID.String()
+}
+
+func RefundCommandSource(requestKey string) (kind string, id uuid.UUID) {
+	kind, raw, found := strings.Cut(requestKey, ":")
+	if !found || kind == latePaymentRefundPrefix {
+		return kind, uuid.Nil()
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return "", uuid.Nil()
+	}
+	return kind, id
 }

@@ -25,6 +25,7 @@ test("三個鍵逐字讀進來", () => {
 			tab: "refunds",
 			storeId: "2685914682",
 			orderNo: "HK260728001",
+			disputeId: null,
 		},
 	);
 });
@@ -35,8 +36,8 @@ test("沒有參數就是一張乾淨的異常監控頁", () => {
 	assert.deepEqual(parseAnomalyHandoff(undefined), EMPTY_ANOMALY_HANDOFF);
 });
 
-test("tab 只收三個合法值，其餘退回 null 讓頁面用自己的預設", () => {
-	for (const key of ["payments", "refunds", "grants"]) {
+test("tab 只收合法值，其餘退回 null 讓頁面用自己的預設", () => {
+	for (const key of ["payments", "refunds", "grants", "disputes"]) {
 		assert.equal(parseAnomalyHandoff(q(`tab=${key}`)).tab, key);
 	}
 	for (const bad of ["shipping", "orders", "PAYMENTS", "", "../"]) {
@@ -45,6 +46,11 @@ test("tab 只收三個合法值，其餘退回 null 讓頁面用自己的預設"
 			null,
 		);
 	}
+});
+
+test("爭議編號的鍵讀成清單的篩選條件", () => {
+	assert.equal(parseAnomalyHandoff(q("dispute_id=d-1")).disputeId, "d-1");
+	assert.match(source(PAGE), /disputeId=\{handoff\.disputeId \?\? ""\}/u);
 });
 
 test("空白字串與純空白一律當成沒帶", () => {

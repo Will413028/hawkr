@@ -106,13 +106,19 @@ const (
 
 	RefundSucceeded RefundStatus = "SUCCEEDED"
 
-	RefundFailed RefundStatus = "FAILED"
-
 	RefundAnomaly RefundStatus = "ANOMALY"
+
+	RefundNeedsAction RefundStatus = "NEEDS_ACTION"
+
+	RefundRefundedExternally RefundStatus = "REFUNDED_EXTERNALLY"
+
+	RefundRecoveredByDispute RefundStatus = "RECOVERED_BY_DISPUTE"
+
+	RefundWaived RefundStatus = "WAIVED"
 )
 
 func RefundStatusValues() []RefundStatus {
-	return []RefundStatus{RefundPending, RefundRefunding, RefundSucceeded, RefundFailed, RefundAnomaly}
+	return []RefundStatus{RefundPending, RefundRefunding, RefundAnomaly, RefundNeedsAction, RefundSucceeded, RefundRefundedExternally, RefundRecoveredByDispute, RefundWaived}
 }
 
 type PaymentOrder struct {
@@ -202,6 +208,32 @@ func AnomalyResolutionReasonValues() []AnomalyResolutionReason {
 
 const ResolutionNoteMaxRunes = 255
 
+type RefundClosureKind string
+
+const (
+	ClosureExternal RefundClosureKind = "REFUNDED_EXTERNALLY"
+	ClosureDispute  RefundClosureKind = "RECOVERED_BY_DISPUTE"
+	ClosureWaived   RefundClosureKind = "WAIVED"
+)
+
+type DuplicateResolution string
+
+const (
+	DuplicateRecovered DuplicateResolution = "RECOVERED"
+	DuplicateAbsorbed  DuplicateResolution = "ABSORBED"
+)
+
+type RefundWaiverVoided struct {
+	OccurredAt time.Time
+	RefundID   uuid.UUID
+	PaymentID  uuid.UUID
+	OrderNo    string
+	StoreID    int64
+	BuyerID    int64
+	Amount     int64
+	RequestKey string
+}
+
 type RefundRequest struct {
 	OrderNo    string
 	Amount     int64
@@ -257,6 +289,12 @@ type AutoRefundCompleted struct {
 	StoreID    int64
 	BuyerID    int64
 	Amount     int64
+}
+
+type OrderRefundClosure struct {
+	OrderNo      string
+	HasOpen      bool
+	LastClosedAt *time.Time
 }
 
 type OrderDisputes struct {

@@ -2,7 +2,7 @@
 
 > 本檔是 gateway 的買家與店家身份解析，以及跨角色自我操作守衛（im、social、cart、coupon、order）的現行規格；這些服務搬進單體時刪除。
 >
-> 賣家身份（`store_id`、`store_code`、stint 的建立與生命週期、`ResolvePrincipals` 與 `GetCurrentStoreID`、`seller.deleted`）由單體的 seller 模組擁有，以 `docs/modules/seller.md` §2.1 為準。單體的帳號與買家不在本文：identity 見 `docs/modules/identity.md`，buyer 見 `docs/modules/buyer.md`，刪帳流程見 `docs/modules/accountdeletion.md`。登入與 session 見 `docs/modules/identity.md`。
+> 賣家身份（`store_id`、`store_code`、stint 的建立與生命週期、`ResolvePrincipals` 與 `GetCurrentStoreID`、`seller.deleted`）由單體的 seller 模組擁有，以 `docs/modules/seller.md` §2.1 為準。單體的帳號與買家不在本文：identity 見 `docs/modules/identity.md`，buyer 見 `docs/modules/buyer.md`，刪帳流程見 `docs/modules/offboarding.md`。登入與 session 見 `docs/modules/identity.md`。
 
 ---
 
@@ -13,7 +13,7 @@
 | 狀態 | `active` |
 | 維護者 | Will |
 | 對應程式碼 | `gateway/internal/{middleware,buyerid,storeid}`（還沒搬的路徑的身份解析）、跨角色守衛 `services/im-service`、`services/social-service`、`services/java/{cart,coupon,order}-service` |
-| 相關 doc | [36 MQ 與事件總覽](36-mq-and-event-catalog.md)；單體模組規格 `docs/modules/{identity,buyer,accountdeletion,seller}.md` |
+| 相關 doc | [36 MQ 與事件總覽](36-mq-and-event-catalog.md)；單體模組規格 `docs/modules/{identity,buyer,offboarding,seller}.md` |
 
 ---
 
@@ -21,7 +21,7 @@
 
 ### 1.1 文件定位
 
-本文描述依賴賣家身份的 gateway 身份解析與跨角色守衛：在「同一個人同時是買家與賣家」時如何避免自己對自己下單／發券／私訊。目標讀者為後端全體。**不涵蓋**登入憑證機制（見 17）、賣家身份本身與 seller 模組的行為（見 `docs/modules/seller.md`）、單體 identity／buyer／accountdeletion 的行為（見上列模組規格）。
+本文描述依賴賣家身份的 gateway 身份解析與跨角色守衛：在「同一個人同時是買家與賣家」時如何避免自己對自己下單／發券／私訊。目標讀者為後端全體。**不涵蓋**登入憑證機制（見 17）、賣家身份本身與 seller 模組的行為（見 `docs/modules/seller.md`）、單體 identity／buyer／offboarding 的行為（見上列模組規格）。
 
 ### 1.2 設計目標 (Goals) 與 非目標 (Non-Goals)
 
@@ -44,18 +44,18 @@
 
 ```mermaid
 flowchart LR
-  Client["買家 / 賣家 App · Web"] -->|HTTPS Connect| MONO["單體<br/>identity · buyer · seller · accountdeletion"]
+  Client["買家 / 賣家 App · Web"] -->|HTTPS Connect| MONO["單體<br/>identity · buyer · seller · offboarding"]
   MONO -->|還沒搬的路徑，帶 X-Buyer-Id／X-Store-Id| GW[Gateway]
   LEGACY["Java 與還沒搬的 Go 服務<br/>im · social · cart · coupon · order 守衛"] -->|legacy gRPC :9941<br/>SellerService.ResolvePrincipals · AccountService · BuyerService 子集| MONO
   MONO -->|MQ account.deleted · seller.deleted · buyer.*（legacy relay）| MQ[(RabbitMQ)]
-  MONO --> DBM[(PG hawkr: identity / buyer / seller / accountdeletion schema)]
+  MONO --> DBM[(PG hawkr: identity / buyer / seller / offboarding schema)]
 ```
 
 ### 2.2 邊界與責任
 
 | | 涵蓋 (In-scope) | 不涵蓋 (Out-of-scope，由誰負責) |
 |---|---|---|
-| 單體 identity、buyer、accountdeletion | （不在本文） | 帳號、角色、買家與刪帳流程：`docs/modules/{identity,buyer,accountdeletion}.md` |
+| 單體 identity、buyer、offboarding | （不在本文） | 帳號、角色、買家與刪帳流程：`docs/modules/{identity,buyer,offboarding}.md` |
 | 單體 seller 模組 | （不在本文） | 賣家身份與 legacy `ResolvePrincipals`、`GetCurrentStoreID`：`docs/modules/seller.md` |
 | 守衛 5 服務 | 呼叫 `ResolvePrincipals` 做 resolve-to-principal 後比對 | 各自的下單 / 發券 / 私訊業務邏輯 |
 | gateway | 還沒搬的路徑的身份解析（`buyerid`／`storeid` resolver）、`requireSeller` 能力檢查、下游 header 注入 | 憑證驗證（見 17） |
@@ -131,7 +131,7 @@ flowchart LR
 
 ### 6.1 對外 API
 
-登入與建帳見 `docs/modules/identity.md`；賣家關店的對外方法 `SellerAppService.CloseMyStore` 見 `docs/modules/seller.md` §2.1；帳號刪除見 `docs/modules/accountdeletion.md`。Admin 面的帳號生命週期端點 SSOT 在 `api/hawkr/admin/identity/v1alpha1/identity.proto`。
+登入與建帳見 `docs/modules/identity.md`；賣家關店的對外方法 `SellerAppService.CloseMyStore` 見 `docs/modules/seller.md` §2.1；帳號刪除見 `docs/modules/offboarding.md`。Admin 面的帳號生命週期端點 SSOT 在 `api/hawkr/admin/identity/v1alpha1/identity.proto`。
 
 ### 6.2 gRPC（服務間）
 
@@ -142,7 +142,7 @@ flowchart LR
 | 項目 | `account.deleted` | `seller.deleted` |
 |---|---|---|
 | Exchange / RK | `hawkr.account` / `account.deleted` | `hawkr.seller` / `seller.deleted` |
-| 發送條件 | 帳號刪除時（只經 accountdeletion）由單體的 legacy relay 發 | stint 退場時（`docs/modules/seller.md` §2.1） |
+| 發送條件 | 帳號刪除時（只經 offboarding）由單體的 legacy relay 發 | stint 退場時（`docs/modules/seller.md` §2.1） |
 | 冪等 key | accountId（consumer 皆冪等） | event_id |
 | 消費端 | buyer 頭像 media 引用釋放 / im / seller / notification scrub PII（coupon 已遷至 `buyer.deleted`；social 由 `buyer.deleted`、`seller.deleted` 依身分種類清理，不消費本事件） | product 下架、social／im／notification 等刪除店家資料 |
 

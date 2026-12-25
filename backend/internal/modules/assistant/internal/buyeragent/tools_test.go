@@ -49,7 +49,7 @@ func fullOrder(status string) Order {
 		return &v
 	}
 	return Order{
-		OrderNo: "A1", Status: status, SellerName: "店", Amount: 580, ShippingFee: 120, ShippingMethod: "冷藏", RecipientName: "王",
+		OrderNo: "A1", Status: status, SellerName: "店", Amount: 580, ShippingFee: 120, ShippingMethod: "冷藏",
 		PlacedAt: *at(1), HandlingDueAt: at(2), CompletedAt: at(5), CancelledAt: at(6),
 		Items:     []OrderItem{{Title: "高麗菜", SKU: "一箱", Quantity: "2", Unit: "箱", Amount: 460}},
 		Shipments: []Shipment{{Carrier: "BLACK_CAT", TrackingNo: "T-1", ShippedAt: *at(3)}},
@@ -72,6 +72,13 @@ func TestEveryOrderOutputFieldIsFilledFromAFullOrder(t *testing.T) {
 		outputs["get_buyer_order_detail"] = append(outputs["get_buyer_order_detail"], asJSON(t, Deps{}.describe(o)))
 		outputs["track_my_package"] = append(outputs["track_my_package"], asJSON(t, Deps{}.track(list)))
 	}
+	canceled := fullOrder(statusShipped)
+	canceled.AfterSale = fullAfterSale(afterSaleReceived)
+	canceled.AfterSale.RefundCanceled = true
+	list := OrderList{Orders: []Order{canceled}, More: true}
+	outputs["get_my_orders"] = append(outputs["get_my_orders"], asJSON(t, summarize(list)))
+	outputs["get_buyer_order_detail"] = append(outputs["get_buyer_order_detail"], asJSON(t, Deps{}.describe(canceled)))
+	outputs["track_my_package"] = append(outputs["track_my_package"], asJSON(t, Deps{}.track(list)))
 	for name, typ := range map[string]reflect.Type{
 		"get_my_orders":          reflect.TypeFor[orderQueryOutput](),
 		"get_buyer_order_detail": reflect.TypeFor[orderDetailOutput](),
@@ -131,6 +138,29 @@ func TestAfterSaleTellsTheUnansweredOutcomeAndWhetherTheItemWasSentBack(t *testi
 	got := describeAfterSale(closed)
 	if got.IfUnanswered != "" || got.ItemSentBack == nil || *got.ItemSentBack {
 		t.Errorf("免寄回結案 = %+v", got)
+	}
+}
+
+func TestAfterSaleSaysARevokedRefundWillNotBePaid(t *testing.T) {
+	amount := int64(40)
+	for kind, status := range map[string]string{"RETURN": "RECEIVED", "NOT_RECEIVED": "APPROVED"} {
+		out, err := json.Marshal(describeAfterSale(&AfterSale{Kind: kind, Status: status, RefundAmount: &amount, RefundCanceled: true}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(out); !strings.Contains(got, `"refund_canceled":true`) || strings.Contains(got, "refund_amount_twd") {
+			t.Errorf("%s = %s", kind, got)
+		}
+	}
+	for name, instruction := range map[string]string{
+		"orders": orderSpecialistInstruction(uitext.ZhTW), "tracking": trackingSpecialistInstruction(uitext.ZhTW), "coordinator": coordinatorInstruction(uitext.ZhTW),
+	} {
+		if strings.Contains(instruction, "after_sale") && !strings.Contains(instruction, "refund_canceled=true 是退款已取消：平台撤銷了這筆退款，不會再退") {
+			t.Errorf("%s 的系統提示沒有說明退款已取消", name)
+		}
+	}
+	if !strings.Contains(afterSaleGuide, "退款已取消：平台撤銷了這筆退款，不會再退") {
+		t.Error("afterSaleGuide 沒有說明退款已取消")
 	}
 }
 

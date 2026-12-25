@@ -43,8 +43,12 @@ func (q *txQuota) TurnQuota(ctx context.Context, buyerID int64) (turn.Quota, err
 }
 
 func newSubmitter(f *fixture, q turn.QuotaSource) turn.Submitter {
-	return turn.Submitter{Submitter: run.Submitter{DB: f.d, Ledger: f.ledger(), Jobs: f.jobs}, Quota: q}
+	return turn.Submitter{Submitter: run.Submitter{DB: f.d, Ledger: f.ledger(), Jobs: f.jobs}, Quota: q, Buyers: openBuyers{}}
 }
+
+type openBuyers struct{}
+
+func (openBuyers) LockNotClosed(context.Context, int64) error { return nil }
 
 func TestSubmitReadsTheQuotaInsideTheTransaction(t *testing.T) {
 	f := newFixture(t)

@@ -39,21 +39,20 @@ func TestMessageTombstones(t *testing.T) {
 }
 
 func TestPreviewOf(t *testing.T) {
-	now := time.Now()
-	if p := PreviewOf("BUYER", "TEXT", ptr("你好"), nil, false); p.Text == nil || *p.Text != "你好" || p.SenderKind != model.PartyBuyer {
+	if p := PreviewOf("BUYER", "TEXT", ptr("你好"), false, false); p.Text == nil || *p.Text != "你好" || p.SenderKind != model.PartyBuyer {
 		t.Fatalf("文字預覽：%+v", p)
 	}
 	long := strings.Repeat("字", model.MaxPreviewRunes+5)
-	if p := PreviewOf("STORE", "TEXT", &long, nil, false); p.Text == nil || len([]rune(*p.Text)) != model.MaxPreviewRunes {
+	if p := PreviewOf("STORE", "TEXT", &long, false, false); p.Text == nil || len([]rune(*p.Text)) != model.MaxPreviewRunes {
 		t.Fatalf("預覽以字元截到 %d：%+v", model.MaxPreviewRunes, p)
 	}
-	if p := PreviewOf("BUYER", "IMAGE", nil, nil, false); p.Text != nil || p.Type != model.TypeImage {
+	if p := PreviewOf("BUYER", "IMAGE", nil, false, false); p.Text != nil || p.Type != model.TypeImage {
 		t.Fatalf("圖片沒有文字：%+v", p)
 	}
-	if p := PreviewOf("BUYER", "TEXT", ptr("秘密"), nil, true); p.Text != nil || !p.Hidden {
+	if p := PreviewOf("BUYER", "TEXT", ptr("秘密"), false, true); p.Text != nil || !p.Hidden {
 		t.Fatalf("隱藏的預覽洩漏內容：%+v", p)
 	}
-	if p := PreviewOf("BUYER", "TEXT", ptr("秘密"), &now, false); p.Text != nil || !p.Erased {
+	if p := PreviewOf("BUYER", "TEXT", ptr("秘密"), true, false); p.Text != nil || !p.Erased {
 		t.Fatalf("抹除的預覽洩漏內容：%+v", p)
 	}
 }

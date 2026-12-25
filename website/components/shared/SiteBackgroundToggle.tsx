@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useId, useSyncExternalStore } from "react";
 import { FOOTER_ICON_LINK } from "@/components/shared/footerChrome";
 import {
@@ -9,8 +10,6 @@ import {
 	toggleSiteBackgroundPaused,
 } from "@/lib/animation/site-background-state";
 import { cn } from "@/lib/utils/cn";
-
-const UNAVAILABLE_HINT = "此裝置不支援動態背景";
 
 export default function SiteBackgroundToggle({
 	variant = "footer",
@@ -22,6 +21,7 @@ export default function SiteBackgroundToggle({
 		getSiteBackgroundState,
 		getServerSiteBackgroundState,
 	);
+	const te = useTranslations("errors.shell");
 	const hintId = `${useId()}-site-background-hint`;
 	const label = !available ? "靜態背景" : paused ? "播放背景" : "暫停背景";
 	return (
@@ -45,7 +45,7 @@ export default function SiteBackgroundToggle({
 						? variant === "icon"
 							? label
 							: undefined
-						: UNAVAILABLE_HINT
+						: te("backgroundUnsupported")
 				}
 				aria-pressed={available ? paused : undefined}
 				onClick={toggleSiteBackgroundPaused}
@@ -75,7 +75,7 @@ export default function SiteBackgroundToggle({
 			</button>
 			{available ? null : (
 				<span id={hintId} className="sr-only">
-					{UNAVAILABLE_HINT}
+					{te("backgroundUnsupported")}
 				</span>
 			)}
 		</div>

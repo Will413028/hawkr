@@ -26,12 +26,15 @@ LIMIT sqlc.arg(max_rows)::int;
 
 -- name: AdminListRefunds :many
 SELECT r.id, o.payment_id, r.payment_order_id, o.order_no, r.request_key, r.amount, r.currency, r.auto, r.status,
-       r.external_refund_id, r.failure_reason, r.created_at
+       c.external_refund_id, c.failure_reason, r.created_at, r.status_changed_at, c.attempt_id AS current_attempt_id,
+       (SELECT a.failure_reason FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state = 'FAILED' ORDER BY a.created_at DESC, a.id DESC LIMIT 1) AS last_failure_reason,
+       EXISTS (SELECT 1 FROM payment.disputes d WHERE d.payment_id = o.payment_id AND d.closed_at IS NULL) AS has_open_dispute
 FROM payment.refunds r
 JOIN payment.payment_orders o ON o.id = r.payment_order_id
+LEFT JOIN payment.refund_current_attempts c ON c.refund_id = r.id
 WHERE (sqlc.arg(status)::text = '' OR r.status = sqlc.arg(status)::text)
   AND (sqlc.arg(order_no)::text = '' OR o.order_no = sqlc.arg(order_no)::text)
-  AND (NOT sqlc.arg(anomaly_only)::boolean OR r.status = 'ANOMALY')
+  AND (NOT sqlc.arg(anomaly_only)::boolean OR r.status IN ('ANOMALY', 'NEEDS_ACTION'))
   AND r.id < sqlc.arg(after_id)::uuid
 ORDER BY r.id DESC
 LIMIT sqlc.arg(max_rows)::int;
@@ -52,14 +55,29 @@ LEFT JOIN LATERAL (
     WHERE x.in_streak
 ) s ON o.settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED')
 WHERE o.settle_blocked_reason IS NOT NULL
-  AND o.settle_blocked_reason <> 'ACCOUNT_INACTIVE'
   AND (
       o.settle_blocked_reason NOT IN ('FACTS_PENDING', 'PLATFORM_BALANCE', 'PROVIDER_THROTTLED')
       OR (o.settle_blocked_reason = 'FACTS_PENDING' AND o.settle_blocked_at < sqlc.arg(waiting_before)::timestamptz)
       OR (o.settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED') AND s.streak_start < sqlc.arg(waiting_before)::timestamptz)
   )
+  AND (
+      o.settle_blocked_reason <> 'ACCOUNT_INACTIVE'
+      OR EXISTS (SELECT 1 FROM payment.closed_stores c WHERE c.store_id = o.store_id)
+  )
   AND (sqlc.arg(reason)::text = '' OR o.settle_blocked_reason = sqlc.arg(reason)::text)
   AND (sqlc.arg(order_no)::text = '' OR o.order_no = sqlc.arg(order_no)::text)
   AND (o.settle_blocked_at, o.id) > (sqlc.arg(after_blocked_at)::timestamptz, sqlc.arg(after_id)::uuid)
 ORDER BY o.settle_blocked_at, o.id
+LIMIT sqlc.arg(max_rows)::int;
+
+-- name: AdminListRefundDuplicates :many
+SELECT d.id, d.refund_id, o.order_no, r.amount, r.currency, a.external_refund_id, d.found_at
+FROM payment.refund_duplicates d
+JOIN payment.refunds r ON r.id = d.refund_id
+JOIN payment.payment_orders o ON o.id = r.payment_order_id
+JOIN payment.refund_attempts a ON a.id = d.attempt_id
+WHERE d.resolution IS NULL
+  AND (sqlc.arg(order_no)::text = '' OR o.order_no = sqlc.arg(order_no)::text)
+  AND d.id < sqlc.arg(after_id)::uuid
+ORDER BY d.id DESC
 LIMIT sqlc.arg(max_rows)::int;

@@ -42,15 +42,17 @@ WHERE buyer_id = $1 AND store_id = ANY($2::bigint[]);
 
 -- name: Subscribers :many
 SELECT *
-FROM buyer.seller_subscriptions
-WHERE store_id = @store_id AND (NOT @has_after::boolean OR (created_at, buyer_id)<(@after_time::timestamptz, @after_id::bigint))
-ORDER BY created_at DESC, buyer_id DESC
+FROM buyer.seller_subscriptions s
+WHERE s.store_id = @store_id AND (NOT @has_after::boolean OR (s.created_at, s.buyer_id)<(@after_time::timestamptz, @after_id::bigint))
+  AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> 'CLOSED')
+ORDER BY s.created_at DESC, s.buyer_id DESC
 LIMIT @page_limit;
 
 -- name: SubscriberCounts :many
-SELECT store_id, count(*)::bigint AS count
-FROM buyer.seller_subscriptions
-WHERE store_id = ANY($1::bigint[]) GROUP BY store_id;
+SELECT s.store_id, count(*)::bigint AS count
+FROM buyer.seller_subscriptions s
+WHERE s.store_id = ANY($1::bigint[]) AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> 'CLOSED')
+GROUP BY s.store_id;
 
 -- name: SubscriberStats :many
 SELECT w.idx::int AS window_index, c.total::bigint AS total, c.new_count::bigint AS new_count
@@ -59,7 +61,7 @@ CROSS JOIN LATERAL (
     SELECT count(*) AS total,
            count(*) FILTER (WHERE s.created_at >= (@window_starts::timestamptz[])[w.idx] AND s.created_at < (@window_ends::timestamptz[])[w.idx]) AS new_count
     FROM buyer.seller_subscriptions s
-    WHERE s.store_id = @store_id
+    WHERE s.store_id = @store_id AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> 'CLOSED')
 ) c
 ORDER BY w.idx;
 

@@ -52,7 +52,7 @@
 
 ## 後續
 
-- 實作在計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 6e（理由與遮罩）與 11a（清除）。
+- 實作在計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 6e（理由與遮罩）與 11a（清除）。
 - 後台紀錄的五年到期清除列在同一份計畫的「延後」。
 
 ## 撤銷條件

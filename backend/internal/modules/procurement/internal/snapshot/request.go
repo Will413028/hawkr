@@ -13,8 +13,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func (r Reader) GetByRequest(ctx context.Context, buyerID int64, requestID uuid.UUID) (model.RequestSnapshot, error) {
@@ -32,13 +34,13 @@ func (r Reader) readRequest(ctx context.Context, buyerID int64, requestID uuid.U
 	owner := buyerID
 	req, err := q.GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: requestID, BuyerID: &owner})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.RequestSnapshot{}, apperr.NotFound("找不到這個需求")
+		return model.RequestSnapshot{}, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return model.RequestSnapshot{}, fmt.Errorf("snapshot：讀取需求：%w", err)
 	}
 	if _, err := q.GetConversationByRequest(ctx, store.GetConversationByRequestParams{RequestID: requestID, BuyerID: buyerID}); errors.Is(err, pgx.ErrNoRows) {
-		return model.RequestSnapshot{}, apperr.NotFound("找不到這個需求")
+		return model.RequestSnapshot{}, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestNotFound(uitext.LocaleFrom(ctx)))
 	} else if err != nil {
 		return model.RequestSnapshot{}, fmt.Errorf("snapshot：讀取需求的對話：%w", err)
 	}
@@ -112,7 +114,7 @@ func (r Reader) Messages(ctx context.Context, buyerID int64, conversationID uuid
 		q := store.New(r.DB.Conn(ctx))
 		conv, err := q.GetConversationForBuyer(ctx, store.GetConversationForBuyerParams{ID: conversationID, BuyerID: buyerID})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這個對話")
+			return apperr.ForUser(apperr.KindNotFound, proctext.ErrorConversationNotFound(uitext.LocaleFrom(ctx)))
 		}
 		if err != nil {
 			return fmt.Errorf("snapshot：讀取對話：%w", err)

@@ -117,6 +117,7 @@ function effectFor(ground: number) {
 		effectiveTime: notice
 			? timestampFromDate(new Date("2099-01-01T19:04:00Z"))
 			: undefined,
+		cancelUnshippedOrdersDefault: ground === TerminationGround.FRAUD,
 		explanation: {
 			locale: "zh-TW",
 			message: notice ? SERVER_NOTICE_SENTENCE : SERVER_IMMEDIATE_SENTENCE,
@@ -375,6 +376,32 @@ test("驗證沒過不送出：沒選事由、沒填理由；補完後送出的�
 	await d.unmount();
 });
 
+test("取消未出貨訂單的勾選：預設跟著事由，手動改過後不再切換，送出的是管理員的值", async () => {
+	const d = openTermination(["ok"]);
+	await d.mount();
+	const box = () =>
+		byId("create-termination-cancel-unshipped") as HTMLInputElement;
+	await fillCommon(TerminationGround.FRAUD);
+	assert.equal(box().checked, true);
+	await fillCommon(TerminationGround.NOTICE);
+	assert.equal(box().checked, false);
+	await React.act(async () => {
+		box().click();
+	});
+	assert.equal(box().checked, true);
+	await fillCommon(TerminationGround.CEASED_BUSINESS);
+	assert.equal(box().checked, true);
+	await click("確認建立");
+	assert.equal(d.requests[0]?.measure?.case, "termination");
+	assert.equal(
+		d.requests[0]?.measure?.value &&
+			"cancelUnshippedOrders" in d.requests[0].measure.value &&
+			d.requests[0].measure.value.cancelUnshippedOrders,
+		true,
+	);
+	await d.unmount();
+});
+
 test("說明文字依事由：第一句是伺服器給的生效時機句，共同說明在；沒有選事由或伺服器沒給該事由的效果時沒有第一句", async () => {
 	const d = openTermination(["ok"]);
 	await d.mount();
@@ -439,14 +466,18 @@ test("重大違約：出現「依據的認定」複選（只列生效中的認�
 	);
 	await m.mount();
 	assert.equal(
-		dom.window.document.querySelectorAll('input[type="checkbox"]').length,
+		dom.window.document.querySelectorAll(
+			'input[type="checkbox"]:not(#create-termination-cancel-unshipped)',
+		).length,
 		0,
 		"其他事由不顯示認定複選",
 	);
 	await fillCommon(TerminationGround.MATERIAL_BREACH);
 	await settle(m);
 	const boxes = [
-		...dom.window.document.querySelectorAll('input[type="checkbox"]'),
+		...dom.window.document.querySelectorAll(
+			'input[type="checkbox"]:not(#create-termination-cancel-unshipped)',
+		),
 	] as HTMLInputElement[];
 	assert.equal(boxes.length, 2);
 	assert.equal(statusSeen, ViolationStatus.ENFORCED);
@@ -493,7 +524,9 @@ test("依據的認定欄位依選項的需求：選填的事由出現欄位、�
 		return { requests, ...m };
 	};
 	const boxes = () =>
-		dom.window.document.querySelectorAll('input[type="checkbox"]');
+		dom.window.document.querySelectorAll(
+			'input[type="checkbox"]:not(#create-termination-cancel-unshipped)',
+		);
 
 	const unpicked = open();
 	await unpicked.mount();

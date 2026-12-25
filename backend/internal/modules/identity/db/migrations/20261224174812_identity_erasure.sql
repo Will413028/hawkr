@@ -1,0 +1,2 @@
+ALTER TABLE "identity"."accounts" DROP CONSTRAINT "accounts_deleted_check", ADD CONSTRAINT "accounts_deleted_check" CHECK ((deleted_at IS NULL) OR (suspended_at IS NULL)), ADD CONSTRAINT "accounts_erasable_check" CHECK ((erasable_at IS NULL) OR ((deleted_at IS NOT NULL) AND (email IS NULL) AND (self_entered_email IS NULL))), ADD COLUMN "erasable_at" timestamptz NULL;
+CREATE INDEX "idx_accounts_awaiting_erasure" ON "identity"."accounts" ("id") WHERE ((deleted_at IS NOT NULL) AND (erasable_at IS NULL));

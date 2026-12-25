@@ -21,7 +21,7 @@ TMP_DIR="$(mktemp -d)"
 MD_FILES=("$MD_DIR/business-status-codes.md" "$MD_DIR/business-type-codes.md" "$MD_DIR/internal-technical-codes.md")
 ERROR_MD_FILE="$MD_DIR/error-codes.md"
 
-GO_LABEL_ENUMS=(ProductStatus PostPublishStatus OrderStatus)
+GO_LABEL_ENUMS=(ProductStatus PostPublishStatus)
 
 GO_REGISTRY_ENUMS=(
     CommonStatus
@@ -30,7 +30,7 @@ GO_REGISTRY_ENUMS=(
     ProcurementLedgerEventType ProcurementArtifactType
     ProcurementRfqPublicationApprovalState ProcurementPublicationAudienceMode ProcurementWishPoolPolicy ProcurementPublicationState
     ProcurementSellerResponseType ProcurementTaxInclusionBasis ProcurementSellerPartyType
-    ProcurementSellerResponseStatus ProcurementQuoteAcceptability ProcurementOrderProvisioningState
+    ProcurementSellerResponseStatus ProcurementQuoteAcceptability
     ReportStatus ReportTargetType ReportReasonCode ReportResolveAction ModerationActionType
     InvoiceDocumentKind InvoiceCarrierType InvoiceCarrierSelectionMode RefundSource
     CommerceModel CollectionModel FulfillmentMode InvoiceModel
@@ -45,14 +45,14 @@ ADMIN_ENUMS=(
     ProcurementPublicationAudienceMode ProcurementPublicationState
     ProcurementSellerResponseType ProcurementTaxInclusionBasis
     ProcurementSellerPartyType ProcurementSellerResponseStatus
-    ProcurementQuoteAcceptability ProcurementOrderProvisioningState
+    ProcurementQuoteAcceptability
     ProcurementWishPoolPolicy
-    OrderStatus AfterSaleAppealState PaymentMethod PaymentTransactionStatus RefundStatus
-    ShippingMethod ShippingFeePayer WeightUnit ShippingStatus
+    PaymentMethod PaymentTransactionStatus RefundStatus
+    ShippingFeePayer WeightUnit ShippingStatus
     CommerceModel CollectionModel FulfillmentMode InvoiceModel
     ShippingType ReceiptStatus
     ProviderSource
-    SellerSuspensionReason AfterSalePlatformDecisionOutcome
+    SellerSuspensionReason
     ProductStatus ProductPublicationState
     ReportStatus ReportTargetType ReportReasonCode ReportResolveAction
     InvoiceDocumentKind InvoiceCarrierType

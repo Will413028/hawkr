@@ -14,7 +14,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type ListInput struct {
@@ -70,7 +72,7 @@ func (s Service) List(ctx context.Context, in ListInput) (model.SellerResponsePa
 	pageSize := in.PageSize
 	switch {
 	case pageSize < 0:
-		return model.SellerResponsePage{}, apperr.InvalidInputOn([]string{"page_size"}, "page_size 不能是負數")
+		return model.SellerResponsePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "page_size must not be negative").On("page_size")
 	case pageSize == 0:
 		pageSize = DefaultPageSize
 	case pageSize > MaxPageSize:
@@ -80,7 +82,7 @@ func (s Service) List(ctx context.Context, in ListInput) (model.SellerResponsePa
 	if in.PageToken != "" {
 		t, ok := DecodeToken(TokenSellerResponses, in.PageToken)
 		if !ok {
-			return model.SellerResponsePage{}, apperr.InvalidInputOn([]string{"page_token"}, "page_token 不是有效的分頁 token")
+			return model.SellerResponsePage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "page_token is not a valid page token").On("page_token")
 		}
 		after, id := time.UnixMicro(t.CreatedAt).UTC(), t.ID
 		params.AfterCreatedAt, params.AfterID = &after, &id
@@ -91,13 +93,13 @@ func (s Service) List(ctx context.Context, in ListInput) (model.SellerResponsePa
 		buyer := in.BuyerID
 		pub, err := q.GetPublication(ctx, store.GetPublicationParams{ID: in.PublicationID, BuyerID: &buyer})
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && pub.RequestID != in.RequestID) {
-			return apperr.NotFound("找不到這次發布")
+			return apperr.ForUser(apperr.KindNotFound, proctext.ErrorPublicationNotFound(uitext.LocaleFrom(ctx)))
 		}
 		if err != nil {
 			return fmt.Errorf("quote：讀取發布：%w", err)
 		}
 		if _, err := q.GetConversationByRequest(ctx, store.GetConversationByRequestParams{RequestID: in.RequestID, BuyerID: buyer}); errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這張需求的對話")
+			return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(uitext.LocaleFrom(ctx)))
 		} else if err != nil {
 			return fmt.Errorf("quote：讀取對話：%w", err)
 		}

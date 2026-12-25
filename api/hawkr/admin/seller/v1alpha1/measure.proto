@@ -227,6 +227,7 @@ message Measure {
   MeasureActor creator = 46 [(google.api.field_behavior) = OUTPUT_ONLY];
   MeasureActor revoked_by = 47 [(google.api.field_behavior) = OUTPUT_ONLY];
   string revoked_cascade_from_measure_id = 48 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool cancel_unshipped_orders = 49 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // MeasureContentBody 是內容下架措施的一個對象在建立措施時凍結的本文全文（後台看全文，賣家只看摘要）。
@@ -315,6 +316,7 @@ message TerminationOption {
   // 建立這個事由的終止時，TerminationInput.violation 的需求；與 CreateMeasure 的驗證是同一個規則（model.TerminationGround.ViolationRequirement）。
   // REQUIRED 時要引用至少一筆認定，條件寫在 explanation。client 只依它顯示與檢查欄位，不顯示它的文字。
   TerminationViolationRequirement violation_requirement = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool cancel_unshipped_orders_default = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // TerminationViolationRequirement 是建立某個事由的終止合作時，依據（TerminationInput.violation）的需求。

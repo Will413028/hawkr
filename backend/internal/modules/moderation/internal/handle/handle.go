@@ -73,9 +73,9 @@ func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d
 func Validate(in model.DecideInput) (model.DecideInput, error) {
 	switch {
 	case in.CaseID == uuid.UUID{}:
-		return in, apperr.InvalidInputOn([]string{"CaseID"}, "%s", text.DecideCaseRequired())
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideCaseRequired()).On("CaseID")
 	case in.Version < 1:
-		return in, apperr.InvalidInputOn([]string{"Version"}, "%s", text.DecideVersionRequired())
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideVersionRequired()).On("Version")
 	case in.Actor.AdminID <= 0:
 		return in, errors.New("moderation：處理案件的 Actor.AdminID 不是正數，handler 沒有帶管理員")
 	case in.Actor.Action == "":
@@ -85,33 +85,33 @@ func Validate(in model.DecideInput) (model.DecideInput, error) {
 	switch in.Decision {
 	case model.DecisionNoViolation:
 		if in.Category != "" || in.Action != "" || in.Text != "" || in.Severity != "" {
-			return in, apperr.InvalidInputOn([]string{"Decision"}, "%s", text.DecideNoViolationShape())
+			return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideNoViolationShape()).On("Decision")
 		}
 	case model.DecisionViolation:
 		if !slices.Contains(model.Actions(), in.Action) {
-			return in, apperr.InvalidInputOn([]string{"Action"}, "%s", text.DecideActionInvalid())
+			return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideActionInvalid()).On("Action")
 		}
 		if in.Action == model.ActionTakedown && !in.Category.Assessable() {
-			return in, apperr.InvalidInputOn([]string{"Category"}, "%s", text.DecideCategoryNotForAction())
+			return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
 		}
 		if in.Action != model.ActionTakedown && !in.Action.BuyerContentCategoryAllowed(in.Category) {
-			return in, apperr.InvalidInputOn([]string{"Category"}, "%s", text.DecideCategoryNotForAction())
+			return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
 		}
 		if in.Text == "" {
-			return in, apperr.InvalidInputOn([]string{"Text"}, "%s", text.DecideReasonRequired())
+			return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideReasonRequired()).On("Text")
 		}
 		if utf8.RuneCountInString(in.Text) > model.MaxTextRunes {
-			return in, apperr.InvalidInputOn([]string{"Text"}, "%s", text.DecideReasonTooLong(text.DecideReasonTooLongArgs{Max: model.MaxTextRunes}))
+			return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideReasonTooLong(text.DecideReasonTooLongArgs{Max: model.MaxTextRunes})).On("Text")
 		}
 		if in.Action == model.ActionTakedown {
 			if !slices.Contains(seller.SeverityValues(), seller.Severity(in.Severity)) {
-				return in, apperr.InvalidInputOn([]string{"Severity"}, "%s", text.DecideSeverityInvalid())
+				return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideSeverityInvalid()).On("Severity")
 			}
 		} else if in.Severity != "" {
-			return in, apperr.InvalidInputOn([]string{"Action"}, "%s", text.DecideStoreOnlyTakedown())
+			return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideStoreOnlyTakedown()).On("Action")
 		}
 	default:
-		return in, apperr.InvalidInputOn([]string{"Decision"}, "%s", text.DecideDecisionInvalid())
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideDecisionInvalid()).On("Decision")
 	}
 	return in, nil
 }
@@ -128,18 +128,18 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 		q := store.New(s.d.DB.Conn(ctx))
 		row, err := q.GetCase(ctx, in.CaseID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("%s", text.CaseNotFound())
+			return apperr.ForUser(apperr.KindNotFound, text.CaseNotFound())
 		}
 		if err != nil {
 			return fmt.Errorf("moderation：讀取案件 %s：%w", in.CaseID, err)
 		}
 		c := view.Case(row)
 		if c.ClosedAt != nil {
-			return apperr.VersionConflict("the case is already closed")
+			return apperr.DeveloperOnly(apperr.KindVersionConflict, "the case is already closed")
 		}
 		if in.Decision == model.DecisionViolation {
 			if !in.Action.AllowedOn(c.Target.Kind) {
-				return apperr.InvalidInputOn([]string{"Action"}, "%s", text.DecideActionNotForTarget())
+				return apperr.ForUser(apperr.KindInvalidInput, text.DecideActionNotForTarget()).On("Action")
 			}
 			var categoryAllowed bool
 			if in.Action == model.ActionTakedown {
@@ -148,7 +148,7 @@ func (s *Service) Decide(ctx context.Context, in model.DecideInput) (model.CaseD
 				categoryAllowed = in.Action.BuyerContentCategoryAllowed(in.Category)
 			}
 			if !categoryAllowed {
-				return apperr.InvalidInputOn([]string{"Category"}, "%s", text.DecideCategoryNotForAction())
+				return apperr.ForUser(apperr.KindInvalidInput, text.DecideCategoryNotForAction()).On("Category")
 			}
 			if err := s.apply(ctx, q, c, in, &res); err != nil {
 				return err
@@ -204,7 +204,7 @@ func (s *Service) close(ctx context.Context, q *store.Queries, in model.DecideIn
 		return fmt.Errorf("moderation：結案 %s：%w", in.CaseID, err)
 	}
 	if n == 0 {
-		return apperr.VersionConflict("the case was modified since it was read")
+		return apperr.DeveloperOnly(apperr.KindVersionConflict, "the case was modified since it was read")
 	}
 	return nil
 }
@@ -248,7 +248,7 @@ func (s *Service) apply(ctx context.Context, q *store.Queries, c model.Case, in 
 	switch in.Action {
 	case model.ActionHide:
 		if author.Kind != social.ActorBuyer {
-			return apperr.FailedPrecondition("%s", text.DecideHideStoreContent())
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideHideStoreContent())
 		}
 		if !owner.Exists {
 			return nil
@@ -256,13 +256,13 @@ func (s *Service) apply(ctx context.Context, q *store.Queries, c model.Case, in 
 		return s.hide(ctx, c, in, ref)
 	case model.ActionWarn:
 		if author.Kind != social.ActorBuyer {
-			return apperr.FailedPrecondition("%s", text.DecideWarnNotBuyer())
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideWarnNotBuyer())
 		}
 		_, err := s.d.Social.Warn(ctx, social.WarnInput{BuyerID: author.ID, Category: string(in.Category), Text: in.Text, SourceRef: ref, AdminID: in.Actor.AdminID})
 		return err
 	case model.ActionBan:
 		if author.Kind != social.ActorBuyer {
-			return apperr.FailedPrecondition("%s", text.DecideBanNotBuyer())
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideBanNotBuyer())
 		}
 		accountID, err := s.d.Buyer.AccountIDByBuyerID(ctx, author.ID)
 		if err != nil {
@@ -273,7 +273,7 @@ func (s *Service) apply(ctx context.Context, q *store.Queries, c model.Case, in 
 	case model.ActionTakedown:
 		return s.takedown(ctx, q, c, owner, in, res)
 	}
-	return apperr.InvalidInputOn([]string{"Action"}, "%s", text.DecideActionInvalid())
+	return apperr.ForUser(apperr.KindInvalidInput, text.DecideActionInvalid()).On("Action")
 }
 
 func (s *Service) author(ctx context.Context, q *store.Queries, c model.Case, res *applied) (social.Actor, social.ContentOwner, error) {
@@ -319,7 +319,7 @@ func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Ca
 		return nil, err
 	}
 	if len(reports) == 0 {
-		return nil, apperr.FailedPrecondition("%s", missing)
+		return nil, apperr.ForUser(apperr.KindFailedPrecondition, missing)
 	}
 	report := reports[len(reports)-1]
 	e := &caseEvidence{ownerKind: report.EvidenceOwnerKind, snapshotID: report.EvidenceSnapshotID, kind: c.Target.Kind, contentID: c.Target.ContentID}
@@ -330,7 +330,7 @@ func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Ca
 			return nil, err
 		}
 		if len(rows) != 1 {
-			return nil, apperr.FailedPrecondition("%s", missing)
+			return nil, apperr.ForUser(apperr.KindFailedPrecondition, missing)
 		}
 		row := rows[0]
 		e.kind, e.contentID, e.storeID = model.TargetKind(row.Kind), row.ContentID, row.StoreID
@@ -341,7 +341,7 @@ func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Ca
 			return nil, err
 		}
 		if len(rows) != 1 {
-			return nil, apperr.FailedPrecondition("%s", missing)
+			return nil, apperr.ForUser(apperr.KindFailedPrecondition, missing)
 		}
 		row := rows[0]
 		e.kind, e.contentID, e.storeID = model.TargetKind(row.Kind), row.ContentID, row.StoreID
@@ -352,7 +352,7 @@ func (s *Service) caseEvidence(ctx context.Context, q *store.Queries, c model.Ca
 			return nil, err
 		}
 		if len(rows) != 1 {
-			return nil, apperr.FailedPrecondition("%s", missing)
+			return nil, apperr.ForUser(apperr.KindFailedPrecondition, missing)
 		}
 		row := rows[0]
 		e.kind, e.contentID, e.storeID = model.TargetKind(row.Kind), row.ContentID, row.StoreID
@@ -383,14 +383,14 @@ func (s *Service) hide(ctx context.Context, c model.Case, in model.DecideInput, 
 			Category: string(in.Category), Text: in.Text, SourceRef: ref, AdminID: in.Actor.AdminID,
 		})
 	case model.TargetPost, model.TargetBuyer, model.TargetReviewReply:
-		return apperr.InvalidInputOn([]string{"Action"}, "%s", text.DecideActionNotForTarget())
+		return apperr.ForUser(apperr.KindInvalidInput, text.DecideActionNotForTarget()).On("Action")
 	}
 	return err
 }
 
 func CheckTakedownStore(owner social.ContentOwner, frozenStoreID int64) error {
 	if frozenStoreID <= 0 || owner.Author.Kind != social.ActorStore || owner.Author.ID != frozenStoreID || owner.StoreID != frozenStoreID {
-		return apperr.FailedPrecondition("%s", text.DecideTakedownWrongStore())
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideTakedownWrongStore())
 	}
 	return nil
 }
@@ -401,7 +401,7 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 		return err
 	}
 	if evidence.kind != c.Target.Kind || evidence.contentID != c.Target.ContentID {
-		return apperr.FailedPrecondition("%s", text.DecideTakedownSnapshotMissing())
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.DecideTakedownSnapshotMissing())
 	}
 	storeID := evidence.storeID
 	if err := CheckTakedownStore(owner, storeID); err != nil {
@@ -459,7 +459,7 @@ func (s *Service) retainCaseEvidence(ctx context.Context, caseID uuid.UUID, at t
 func ValidateReverse(in model.ReverseInput) (model.ReverseInput, error) {
 	switch {
 	case in.CaseID == uuid.UUID{}:
-		return in, apperr.InvalidInputOn([]string{"CaseID"}, "%s", text.ReverseCaseRequired())
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.ReverseCaseRequired()).On("CaseID")
 	case in.Actor.AdminID <= 0:
 		return in, errors.New("moderation：撤銷隱藏的 Actor.AdminID 不是正數，handler 沒有帶管理員")
 	case in.Actor.Action == "":
@@ -467,7 +467,7 @@ func ValidateReverse(in model.ReverseInput) (model.ReverseInput, error) {
 	}
 	in.Reason = trimtext.Trim(in.Reason)
 	if n := utf8.RuneCountInString(in.Reason); n < 1 || n > model.MaxTextRunes {
-		return in, apperr.InvalidInputOn([]string{"Reason"}, "%s", text.ReverseReasonRequired(text.ReverseReasonRequiredArgs{Max: model.MaxTextRunes}))
+		return in, apperr.ForUser(apperr.KindInvalidInput, text.ReverseReasonRequired(text.ReverseReasonRequiredArgs{Max: model.MaxTextRunes})).On("Reason")
 	}
 	return in, nil
 }
@@ -482,17 +482,17 @@ func (s *Service) Reverse(ctx context.Context, in model.ReverseInput) (model.Cas
 		q := store.New(s.d.DB.Conn(ctx))
 		row, err := q.GetCase(ctx, in.CaseID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("%s", text.CaseNotFound())
+			return apperr.ForUser(apperr.KindNotFound, text.CaseNotFound())
 		}
 		if err != nil {
 			return fmt.Errorf("moderation：讀取案件 %s：%w", in.CaseID, err)
 		}
 		c := view.Case(row)
 		if c.ClosedAt == nil || c.Action == nil || *c.Action != model.ActionHide {
-			return apperr.FailedPrecondition("%s", text.ReverseNotHide())
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.ReverseNotHide())
 		}
 		if c.Reversal != nil {
-			return apperr.FailedPrecondition("%s", text.ReverseAlreadyReversed())
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.ReverseAlreadyReversed())
 		}
 		restored, err := s.restore(ctx, c, in)
 		if err != nil {
@@ -504,7 +504,7 @@ func (s *Service) Reverse(ctx context.Context, in model.ReverseInput) (model.Cas
 			return fmt.Errorf("moderation：撤銷案件 %s：%w", in.CaseID, err)
 		}
 		if n == 0 {
-			return apperr.FailedPrecondition("%s", text.ReverseAlreadyReversed())
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.ReverseAlreadyReversed())
 		}
 		if err := s.d.Audit.Record(ctx, adminaudit.Entry{
 			Actor: in.Actor, TargetType: "moderation_case", TargetID: in.CaseID.String(),
@@ -531,7 +531,7 @@ func (s *Service) restore(ctx context.Context, c model.Case, in model.ReverseInp
 			Target: social.Target{Kind: social.TargetKind(c.Target.Kind), ID: c.Target.ContentID}, AdminID: in.Actor.AdminID, Reason: in.Reason, SourceRef: ref,
 		})
 	case model.TargetPost, model.TargetBuyer, model.TargetReviewReply:
-		return false, apperr.FailedPrecondition("%s", text.ReverseNotHide())
+		return false, apperr.ForUser(apperr.KindFailedPrecondition, text.ReverseNotHide())
 	}
 	if apperr.KindOf(err) == apperr.KindNotFound {
 		return false, nil

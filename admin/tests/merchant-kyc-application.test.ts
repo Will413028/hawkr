@@ -158,7 +158,7 @@ const why = (reason: StoreActionUnavailableReason, message?: string) =>
 
 const CLOSED_TEXT =
 	"店家已關閉，這份商家認證申請暫停審核，店家恢復營業後才能審核或重新查詢。";
-const PENDING_DELETION_TEXT = "店家等待刪除，這份商家認證申請不再審核。";
+const CLOSING_TEXT = "店家關閉中，這份商家認證申請暫不審核。";
 const SUSPENDED_TEXT = "帳號停權中，停權解除之後才能核准商家認證。";
 const NOT_SUBMITTED_TEXT = "只有審核中的申請能核准或退回。";
 
@@ -215,10 +215,9 @@ test("停權時伺服器只擋核准：可以退回，原因是停權的那一�
 	assert.equal(reviewBlockedLabel(suspended), SUSPENDED_TEXT);
 });
 
-test("店家已關閉或等待刪除：核准、退回都不能，提示是那一句", () => {
-	for (const text of [CLOSED_TEXT, PENDING_DELETION_TEXT]) {
-		const reason =
-			text === CLOSED_TEXT ? U.STORE_CLOSED : U.STORE_PENDING_DELETION;
+test("店家已關閉或關閉中：核准、退回都不能，提示是那一句", () => {
+	for (const text of [CLOSED_TEXT, CLOSING_TEXT]) {
+		const reason = text === CLOSED_TEXT ? U.STORE_CLOSED : U.STORE_CLOSING;
 		const closed = reviewable({
 			canApprove: false,
 			canReject: false,
@@ -235,10 +234,10 @@ test("店家已關閉或等待刪除：核准、退回都不能，提示是那�
 	}
 });
 
-test("真實的伺服器形狀：終止合作關店（帳號仍有生效中的措施）核准列 [已關閉, 停權]、等待刪除加停權列 [等待刪除, 停權]：只顯示第一句，不會同時說「暫停審核」與「停權解除之後才能核准」", () => {
+test("真實的伺服器形狀：終止合作關店（帳號仍有生效中的措施）核准列 [已關閉, 停權]、關閉中加停權列 [關閉中, 停權]：只顯示第一句，不會同時說「暫停審核」與「停權解除之後才能核准」", () => {
 	for (const [first, text] of [
 		[U.STORE_CLOSED, CLOSED_TEXT],
-		[U.STORE_PENDING_DELETION, PENDING_DELETION_TEXT],
+		[U.STORE_CLOSING, CLOSING_TEXT],
 	] as const) {
 		const app = reviewable({
 			canApprove: false,

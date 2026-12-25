@@ -15,3 +15,4 @@ paths:
 - 把呼叫端從舊 REST 或舊回應形狀搬到新介面時，同一次變更 `rg` `tests/**/*.spec.ts` 與 `tests/e2e/helpers/` 裡的舊路徑與舊欄位名，改成新方法（`catalogPublicMethod` 等）與新回應形狀：Playwright 只在 CI 跑，本機 lint 與 unit 全綠也抓不到過期的 mock。
 - e2e 測 `/cart`、`/orders/…`、`/payment/…` 不要放在掛賣家 session 的 describe：`SellerWorkspaceLock` 會在 hydration 後把 active role 為 seller 的使用者導回賣家中心。其他公開頁（首頁、市集、商品、賣家頁）賣家可以直接看。
 - CI 的 e2e 失敗先下載該 shard 的 playwright report artifact，讀 `error-context.md` 的頁面快照與 trace 的 navigation，再提修法；不從 log 推測時機問題而加 `expect.poll`、`scrollIntoViewIfNeeded`。
+- 狀態要隨路由或 prop 重設時，把狀態和它所屬的路由或 key 存在一起，不符就不算數；不用 `useEffect` 重設，因為它首次載入也會跑，會蓋掉使用者剛做的操作。

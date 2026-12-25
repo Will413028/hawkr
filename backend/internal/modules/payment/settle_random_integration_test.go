@@ -62,7 +62,7 @@ func newRandomWorld(t *testing.T, seed uint64) *randomWorld {
 
 func (w *randomWorld) refundable(t *testing.T, o randomOrder) int64 {
 	t.Helper()
-	taken := w.f.count(t, "SELECT COALESCE(SUM(r.amount), 0)::bigint FROM payment.refunds r JOIN payment.payment_orders o ON o.id = r.payment_order_id WHERE o.order_no = $1 AND r.status <> 'FAILED'", o.no)
+	taken := w.f.count(t, "SELECT COALESCE(SUM(r.amount), 0)::bigint FROM payment.refunds r JOIN payment.payment_orders o ON o.id = r.payment_order_id WHERE o.order_no = $1 AND r.status <> 'WAIVED'", o.no)
 	return o.amount - taken
 }
 
@@ -161,7 +161,7 @@ func (w *randomWorld) progressRefunds(t *testing.T) {
 	t.Helper()
 	f := w.f
 	ctx := context.Background()
-	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT id, status, COALESCE(external_refund_id, '') FROM payment.refunds WHERE status IN ('PENDING', 'REFUNDING') ORDER BY id")
+	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT r.id, r.status, COALESCE(c.external_refund_id, '') FROM payment.refunds r LEFT JOIN payment.refund_current_attempts c ON c.refund_id = r.id WHERE r.status IN ('PENDING', 'REFUNDING') ORDER BY r.id")
 	must(t, err)
 	type r struct {
 		id     uuid.UUID
@@ -199,7 +199,7 @@ func (w *randomWorld) failASucceededRefund(t *testing.T) {
 	ctx := context.Background()
 	var id uuid.UUID
 	var ext string
-	err := f.db.Conn(ctx).QueryRow(ctx, "SELECT id, external_refund_id FROM payment.refunds WHERE status = 'SUCCEEDED' ORDER BY id LIMIT 1 OFFSET $1", w.rng.IntN(3)).Scan(&id, &ext)
+	err := f.db.Conn(ctx).QueryRow(ctx, "SELECT r.id, c.external_refund_id FROM payment.refunds r JOIN payment.refund_current_attempts c ON c.refund_id = r.id WHERE r.status = 'SUCCEEDED' ORDER BY r.id LIMIT 1 OFFSET $1", w.rng.IntN(3)).Scan(&id, &ext)
 	if err != nil {
 		return
 	}
@@ -242,7 +242,7 @@ func (w *randomWorld) invariants(t *testing.T) {
 
 func (w *randomWorld) entitled(t *testing.T, o randomOrder) int64 {
 	t.Helper()
-	return o.amount - w.f.count(t, "SELECT COALESCE(SUM(r.amount), 0)::bigint FROM payment.refunds r JOIN payment.payment_orders o ON o.id = r.payment_order_id WHERE o.order_no = $1 AND r.status <> 'FAILED'", o.no)
+	return o.amount - w.f.count(t, "SELECT COALESCE(SUM(r.amount), 0)::bigint FROM payment.refunds r JOIN payment.payment_orders o ON o.id = r.payment_order_id WHERE o.order_no = $1 AND r.status <> 'WAIVED'", o.no)
 }
 
 func (w *randomWorld) heal(t *testing.T) {

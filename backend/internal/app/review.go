@@ -28,6 +28,7 @@ func newReview(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module
 func subscribeReview(bus *events.Bus, m *review.Module) {
 	events.SubscribeNamed(bus, "review.buyer_deletion_requested", m.OnBuyerDeletionRequested)
 	events.SubscribeNamed(bus, "review.buyer_deleted", m.OnBuyerDeleted)
+	events.SubscribeNamed(bus, "review.buyer_erasable", m.OnBuyerErasable)
 	events.SubscribeNamed(bus, "review.measure_created", m.OnMeasureCreated)
 	events.SubscribeNamed(bus, "review.measure_revoked", m.OnMeasureRevoked)
 }

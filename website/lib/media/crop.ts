@@ -1,3 +1,5 @@
+import { CodedError } from "@/lib/errors/coded";
+
 export interface CropAreaPixels {
 	x: number;
 	y: number;
@@ -20,7 +22,7 @@ export interface CropContainRect {
 
 function assertPositiveDimension(value: number): void {
 	if (!Number.isFinite(value) || value <= 0) {
-		throw new Error("圖片裁切尺寸無效");
+		throw new CodedError("image.processFailed");
 	}
 }
 
@@ -89,7 +91,7 @@ export function loadImageElement(src: string): Promise<HTMLImageElement> {
 	return new Promise((resolve, reject) => {
 		const img = new Image();
 		img.onload = () => resolve(img);
-		img.onerror = () => reject(new Error("圖片載入失敗"));
+		img.onerror = () => reject(new CodedError("image.loadFailed"));
 		img.src = src;
 	});
 }
@@ -127,7 +129,7 @@ export async function cropImageFile(
 		canvas.width = width;
 		canvas.height = height;
 		const ctx = canvas.getContext("2d");
-		if (!ctx) throw new Error("此瀏覽器不支援圖片裁切");
+		if (!ctx) throw new CodedError("image.cropUnsupported");
 		ctx.imageSmoothingEnabled = true;
 		ctx.imageSmoothingQuality = "high";
 		let destination: CropContainRect | null = null;
@@ -170,7 +172,7 @@ export async function cropImageFile(
 		const blob = await new Promise<Blob | null>((resolve) => {
 			canvas.toBlob(resolve, mime, 0.92);
 		});
-		if (!blob) throw new Error("圖片處理失敗，請再試一次");
+		if (!blob) throw new CodedError("image.processFailed");
 
 		const base = file.name.replace(/\.[^.]+$/, "") || "image";
 		const ext = mime === "image/png" ? "png" : "jpg";

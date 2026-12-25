@@ -34,11 +34,11 @@ WHERE payment_id = $1
 ORDER BY id;
 
 -- name: RefundTotals :one
-SELECT COALESCE(SUM(r.amount) FILTER (WHERE r.status <> 'FAILED'), 0)::bigint AS non_failed,
-       COALESCE(SUM(r.amount) FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED')), 0)::bigint AS accepted,
-       COALESCE(SUM(r.settlement_amount) FILTER (WHERE r.status <> 'FAILED'), 0)::bigint AS settle_non_failed,
-       COALESCE(SUM(r.settlement_amount) FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED')), 0)::bigint AS settle_accepted
-FROM payment.refunds r
+SELECT COALESCE(SUM(r.amount) FILTER (WHERE r.status <> 'WAIVED'), 0)::bigint AS withheld,
+       COALESCE(SUM(r.amount) FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS accepted,
+       COALESCE(SUM(r.settlement_amount), 0)::bigint AS settle_withheld,
+       COALESCE(SUM(r.settlement_amount) FILTER (WHERE r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE')), 0)::bigint AS settle_accepted
+FROM payment.refund_deductions r
 WHERE r.payment_order_id = $1;
 
 -- name: ReleasePaymentOrder :one
@@ -76,7 +76,6 @@ WHERE store_id = $1 AND released_at IS NOT NULL AND settle_blocked_reason = 'ACC
 -- name: OrderPaymentHasUnsettledRefund :one
 SELECT EXISTS (
     SELECT 1
-    FROM payment.refunds r
-    JOIN payment.payment_orders o ON o.id = r.payment_order_id
-    WHERE o.payment_id = sqlc.arg(payment_id) AND r.status <> 'FAILED' AND r.settlement_amount IS NULL
+    FROM payment.refund_deductions r
+    WHERE r.payment_id = sqlc.arg(payment_id) AND r.status <> 'WAIVED' AND r.settlement_amount IS NULL
 ) AS found;

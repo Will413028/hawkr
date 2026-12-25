@@ -147,7 +147,6 @@ func (q *queue) outsideTx() bool {
 
 type owners struct {
 	mu     sync.Mutex
-	closed map[int64]bool
 	emails map[int64]string
 }
 
@@ -168,12 +167,6 @@ func (o *owners) OwnerContactEmail(_ context.Context, storeID int64) (string, bo
 	return email, ok, nil
 }
 
-func (o *owners) OwnerActive(_ context.Context, storeID int64) (bool, error) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	return !o.closed[storeID], nil
-}
-
 type fixture struct {
 	db      *db.DB
 	bus     *events.Bus
@@ -184,15 +177,21 @@ type fixture struct {
 	owners  *owners
 	module  *Module
 	now     time.Time
+	onNow   func()
 	changes []PayoutAccountChanged
 	inTx    []bool
 	logs    bytes.Buffer
 }
 
+func (f *fixture) markClosed(t *testing.T, storeID int64) {
+	t.Helper()
+	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error { return f.module.StoreClosed(ctx, storeID, f.now) }))
+}
+
 func setup(t *testing.T, steps ...testdb.Step) *fixture {
 	t.Helper()
 	steps = append(steps, testdb.Migrations(migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: "payment", Dir: Migrations()}))
-	f := &fixture{db: pg.NewDB(t, steps...), bus: events.NewBus(), jobs: &queue{}, fake: NewFake(), owners: &owners{closed: map[int64]bool{}, emails: map[int64]string{}}, now: time.Date(2026, 11, 6, 4, 0, 0, 0, time.UTC)}
+	f := &fixture{db: pg.NewDB(t, steps...), bus: events.NewBus(), jobs: &queue{}, fake: NewFake(), owners: &owners{emails: map[int64]string{}}, now: time.Date(2026, 11, 6, 4, 0, 0, 0, time.UTC)}
 	f.build(t, f.jobs)
 	events.Subscribe(f.bus, func(ctx context.Context, e PayoutAccountChanged) error {
 		_, ok := db.TxFrom(ctx)
@@ -206,7 +205,12 @@ func setup(t *testing.T, steps ...testdb.Step) *fixture {
 func (f *fixture) build(t *testing.T, jc jobs.Enqueuer) {
 	t.Helper()
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
-	clock := func() time.Time { return f.now }
+	clock := func() time.Time {
+		if f.onNow != nil {
+			f.onNow()
+		}
+		return f.now
+	}
 	f.inbox = inbox.New(inbox.Deps{DB: f.db, Jobs: jc, Now: clock, Logger: log})
 	f.audit = adminaudit.New(f.db, clock)
 	f.module = New(Deps{DB: f.db, Events: f.bus, Jobs: jc, Inbox: f.inbox, Audit: f.audit, Provider: f.fake, Owners: f.owners, Now: clock, Logger: log})
@@ -679,7 +683,7 @@ func TestSweepQueuesSyncForOpenAndLiftableStatusesOnly(t *testing.T) {
 	insert(22, "DISABLED", "acct_22", "unsupported_country")
 	insert(24, "DISABLED", "acct_24", ReasonClosed)
 	insert(23, "NOT_CREATED", nil, nil)
-	f.owners.closed[23] = true
+	f.markClosed(t, 23)
 	synced, ensured, err := f.module.SweepAccounts(ctx)
 	must(t, err)
 	want := []int64{byStatus[StatusUnderReview], byStatus[StatusActionRequired], byStatus[StatusDisabled], 20}
@@ -734,7 +738,7 @@ func TestEnsureSkipsAnInactiveOwner(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	s := f.newStore(t)
-	f.owners.closed[s] = true
+	f.markClosed(t, s)
 	must(t, f.module.EnsureAccount(context.Background(), s, true))
 	if ensures, _, _ := f.fake.Calls(); ensures != 0 {
 		t.Fatalf("關閉的擁有者呼叫了 provider：%d 次", ensures)
@@ -1861,9 +1865,7 @@ func TestSweepResolvesACalledRowWithoutAnIDForANonOperatingOwnerWithTheSameKey(t
 	f := setup(t)
 	s, id := f.calledRow(t)
 	key := f.key(t, s)
-	f.owners.mu.Lock()
-	f.owners.closed[s] = true
-	f.owners.mu.Unlock()
+	f.markClosed(t, s)
 	f.now = f.now.Add(createIdleForTest)
 	if _, _, err := f.module.SweepAccounts(ctx); err != nil {
 		t.Fatal(err)
@@ -1995,7 +1997,41 @@ func TestAnUnresolvedCreatePast7DaysReachesTheTerminalStateAndNothingIsEverRepla
 	}
 }
 
-func TestAPurgeThatIsWaitingForTheRowLockDoesNotBlockARowWhoseExternalIDWasStoredMeanwhile(t *testing.T) {
+func TestBlockingAPurgeDoesNotBlockARowWhoseExternalIDWasStoredAfterItWasRead(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	s, id := f.calledRow(t)
+	f.now = f.now.Add(UnresolvedDeadline).Add(time.Hour)
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE payment.accounts SET purge_pending_at = $2 WHERE store_id = $1", s, f.now); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	f.onNow = func() {
+		if calls++; calls != 2 {
+			return
+		}
+		if _, err := f.db.Pool().Exec(ctx, "UPDATE payment.accounts SET external_account_id = $2 WHERE store_id = $1", s, id); err != nil {
+			t.Error(err)
+		}
+	}
+	err := f.module.PurgeAccount(ctx, s, false)
+	f.onNow = nil
+	if err == nil {
+		t.Fatal("鎖外判成結果不明、鎖內發現已有外部 ID 的清理沒有回錯誤讓 job 重試")
+	}
+	var blocked bool
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT purge_blocked_at IS NOT NULL FROM payment.accounts WHERE store_id = $1", s).Scan(&blocked))
+	if blocked {
+		t.Fatal("剛取回外部 ID 的列被封鎖成 unresolved_creation")
+	}
+	must(t, f.module.PurgeAccount(ctx, s, false))
+	if got := f.fake.Closes(); !slices.Equal(got, []string{id}) || f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", s) != 0 {
+		t.Fatalf("重試後 closes=%v，預期關閉 %s 並刪列", got, id)
+	}
+}
+
+func TestAPurgeThatWaitedForTheRowLockClosesTheExternalAccountStoredMeanwhile(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
@@ -2029,17 +2065,9 @@ func TestAPurgeThatIsWaitingForTheRowLockDoesNotBlockARowWhoseExternalIDWasStore
 		_, err := conn.Exec(txCtx, "UPDATE payment.accounts SET external_account_id = $2 WHERE store_id = $1", s, id)
 		return err
 	}))
-	if err := <-purged; err == nil {
-		t.Fatal("鎖外判成結果不明、鎖內發現已有外部 ID 的清理沒有回錯誤讓 job 重試")
-	}
-	var blocked bool
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT purge_blocked_at IS NOT NULL FROM payment.accounts WHERE store_id = $1", s).Scan(&blocked))
-	if blocked {
-		t.Fatal("剛取回外部 ID 的列被封鎖成 unresolved_creation")
-	}
-	must(t, f.module.PurgeAccount(ctx, s, false))
+	must(t, <-purged)
 	if got := f.fake.Closes(); !slices.Equal(got, []string{id}) || f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", s) != 0 {
-		t.Fatalf("重試後 closes=%v，預期關閉 %s 並刪列", got, id)
+		t.Fatalf("closes=%v，預期同一次清理就關閉 %s 並刪列", got, id)
 	}
 }
 

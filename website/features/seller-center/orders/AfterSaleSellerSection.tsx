@@ -11,6 +11,7 @@ import {
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import { formatMoney, minorToMoney } from "@hawkr/api/proto/money";
 import {
+	orderingAfterSalePersonalDataRemovedNotice,
 	orderingAfterSaleSellerDeadlinePassed,
 	orderingAfterSaleSellerSuspended,
 	orderingNotReceivedReportApproveAction,
@@ -29,7 +30,7 @@ import {
 	orderingReturnRequestSellerTitle,
 	orderingReturnRequestShippedBackTitle,
 } from "@hawkr/ui-text/keys";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import { AfterSaleEvidenceGrid } from "@/features/after-sales/components/AfterSaleEvidenceGrid";
@@ -72,6 +73,9 @@ export default function AfterSaleSellerSection({
 	onMutated?: () => void;
 }) {
 	if (order.afterSales.length === 0) return null;
+	const noticeId = order.afterSales.find(
+		(entry) => entry.personalDataClearedAt !== undefined,
+	)?.id;
 	return (
 		<>
 			{order.afterSales.map((entry) => (
@@ -79,6 +83,7 @@ export default function AfterSaleSellerSection({
 					key={entry.id}
 					order={order}
 					entry={entry}
+					showRemovedNotice={entry.id === noticeId}
 					onMutated={onMutated}
 				/>
 			))}
@@ -97,14 +102,17 @@ type OpenDialog =
 function AfterSaleCard({
 	order,
 	entry,
+	showRemovedNotice,
 	onMutated,
 }: {
 	order: SellerOrder;
 	entry: AfterSale;
+	showRemovedNotice: boolean;
 	onMutated?: () => void;
 }) {
 	const t = useTranslations("afterSales");
 	const ut = useUiText();
+	const locale = useLocale();
 	const capability = useAfterSaleCapability();
 	const [dialog, setDialog] = React.useState<OpenDialog>(null);
 	const extend = useExtendReturnConfirmation();
@@ -203,7 +211,7 @@ function AfterSaleCard({
 								{[
 									detail.value.returnAddress.receiverName,
 									detail.value.returnAddress.receiverPhone,
-									addressText(detail.value.returnAddress.address),
+									addressText(detail.value.returnAddress.address, locale),
 								]
 									.filter(Boolean)
 									.join(" ")}
@@ -276,6 +284,11 @@ function AfterSaleCard({
 							<p className="m-0 break-words">{detail.value.rejectReason}</p>
 						) : null}
 					</>
+				) : null}
+				{showRemovedNotice ? (
+					<p className="m-0 text-hk-muted">
+						{ut(orderingAfterSalePersonalDataRemovedNotice())}
+					</p>
 				) : null}
 				{respondExpired ? (
 					<p className="m-0" role="status">

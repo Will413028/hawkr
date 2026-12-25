@@ -77,7 +77,11 @@ func readNotificationProviders(ctx context.Context, e *config.Env, log *slog.Log
 
 func newNotification(d *db.DB, id *identity.Module, b *buyer.Module, sl *seller.Module, coupons *coupon.Module, reporters notification.CaseReporters, jc jobs.Enqueuer, box *inbox.Inbox, p notificationProviders, images rpc.Images, log *slog.Logger) *notification.Module {
 	return notification.New(notification.Deps{
-		DB: d, Identity: id, Buyer: b, Seller: sl, Directory: notification.NewDirectory(b, sl), Resolver: notification.NewResolver(b, sl, reporters), Validity: notification.NewValidity(coupons), StoreCodes: notification.NewStoreCodes(sl), Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log,
+		DB: d, Identity: id, Buyer: b, Seller: sl, Directory: notification.NewDirectory(b, sl), Resolver: notification.NewResolver(b, sl, reporters), Validity: notification.NewValidity(coupons), StoreCodes: notification.NewStoreCodes(sl), Jobs: jc,
+		StoreAccount: func(ctx context.Context, storeID int64) (int64, error) {
+			st, err := sl.Store(ctx, storeID)
+			return st.AccountID, err
+		}, Now: time.Now, NewID: uuid.NewV7, Logger: log,
 		Contacts: id, Locales: id, Push: p.push, Mail: p.mail, ImageURL: pushImageURL(images), SuppressionKeys: p.suppression, Inbox: box, ResendWebhookSecret: p.webhookSecret,
 	})
 }

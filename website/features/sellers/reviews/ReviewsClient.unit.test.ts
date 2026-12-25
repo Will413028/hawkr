@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import messages from "@/messages/zh-TW.json";
 
 const mocks = vi.hoisted(() => ({ fetchStoreReviewsAtPage: vi.fn() }));
 const rejectLater = () =>
@@ -27,6 +28,10 @@ vi.mock("./ReviewList", () => ({
 }));
 
 import ReviewsClient from "./ReviewsClient";
+
+vi.mock("next-intl", async (importOriginal) =>
+	(await import("@/tests/mocks/next-intl-zh-tw")).nextIntlZhTW(importOriginal),
+);
 
 function mount(extra: Record<string, unknown> = {}) {
 	return render(
@@ -51,7 +56,7 @@ describe("ReviewsClient later pages", () => {
 		mount();
 		await waitFor(() =>
 			expect(screen.getByRole("alert").textContent).toBe(
-				"評價暫時載入不到，請稍後再試。",
+				messages.errors.review.unavailable,
 			),
 		);
 		expect(mocks.fetchStoreReviewsAtPage).toHaveBeenCalledWith(

@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -33,19 +34,19 @@ func (g Reader) Get(ctx context.Context, buyerID int64, requestID, runID uuid.UU
 func (g Reader) read(ctx context.Context, buyerID int64, requestID, runID uuid.UUID, locale uitext.Locale) (model.CandidateSearch, error) {
 	q := store.New(g.DB.Conn(ctx))
 	if _, err := q.GetConversationByRequest(ctx, store.GetConversationByRequestParams{RequestID: requestID, BuyerID: buyerID}); errors.Is(err, pgx.ErrNoRows) {
-		return model.CandidateSearch{}, notFound()
+		return model.CandidateSearch{}, notFound(uitext.LocaleFrom(ctx))
 	} else if err != nil {
 		return model.CandidateSearch{}, fmt.Errorf("search：讀取對話：%w", err)
 	}
 	r, err := q.GetRunForBuyer(ctx, store.GetRunForBuyerParams{ID: runID, BuyerID: buyerID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.CandidateSearch{}, notFound()
+		return model.CandidateSearch{}, notFound(uitext.LocaleFrom(ctx))
 	}
 	if err != nil {
 		return model.CandidateSearch{}, fmt.Errorf("search：讀取 run：%w", err)
 	}
 	if r.RunType != run.RunTypeCandidateSearch || r.RequestID != requestID {
-		return model.CandidateSearch{}, notFound()
+		return model.CandidateSearch{}, notFound(uitext.LocaleFrom(ctx))
 	}
 	if r.CandidateSetID == nil {
 		return model.CandidateSearch{}, fmt.Errorf("search：搜尋 run %s 沒有 candidate_set_id", r.ID)
@@ -84,4 +85,6 @@ func (g Reader) read(ctx context.Context, buyerID int64, requestID, runID uuid.U
 	return out, nil
 }
 
-func notFound() error { return apperr.NotFound("找不到這次候選搜尋") }
+func notFound(l uitext.Locale) error {
+	return apperr.ForUser(apperr.KindNotFound, proctext.ErrorCandidateSearchNotFound(l))
+}

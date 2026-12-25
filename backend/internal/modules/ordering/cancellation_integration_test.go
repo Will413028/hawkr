@@ -370,7 +370,7 @@ func TestStep10RefundStateIsReadFromPaymentInOneBatch(t *testing.T) {
 	}
 	payments.amounts[keys[1]], payments.amounts[keys[2]] = orders[1].Amount, orders[2].Amount
 	payments.statuses[keys[1]] = payment.RefundSucceeded
-	payments.statuses[keys[2]] = payment.RefundFailed
+	payments.statuses[keys[2]] = payment.RefundNeedsAction
 	var views []Order
 	for _, o := range append(orders, open) {
 		d, err := f.ordering.BuyerOrderView(ctx, o.Owner.BuyerID, o.No)
@@ -430,7 +430,7 @@ func TestStep10PaymentArrivingAfterTheBuyerCancelledShowsTheRefund(t *testing.T)
 
 	paymentID := uuid.NewV7()
 	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
-		PaymentID: paymentID, Status: payment.PaymentSucceeded,
+		PaymentID: paymentID, Status: payment.PaymentSucceeded, PaidAt: new(f.now),
 		Orders: []payment.PaymentOrderReceivable{{OrderNo: ord.OrderNo, Amount: ord.PayableAmount, Currency: "TWD"}},
 	}); err != nil {
 		t.Fatal(err)

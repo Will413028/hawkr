@@ -3,6 +3,7 @@ package suspension
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 	"uuid"
@@ -62,44 +63,46 @@ func (ReconcileArgs) InsertOpts() river.InsertOpts {
 const reconcileBatch = 100
 
 func (s *Service) Reconcile(ctx context.Context) (int, error) {
+	var errs []error
 	if err := s.pruneIdentities(ctx); err != nil {
-		return 0, err
+		errs = append(errs, err)
 	}
 	effective, err := stint.SuspendedAccounts(ctx, store.New(s.d.DB.Conn(ctx)), s.d.Now().UTC())
 	if err != nil {
-		return 0, err
+		return 0, errors.Join(append(errs, err)...)
 	}
 	scanned := 0
 	var after int64
 	for {
 		ids, err := s.accountsToReconcile(ctx, effective, after)
 		if err != nil {
-			return scanned, err
+			return scanned, errors.Join(append(errs, err)...)
 		}
 		for _, id := range ids {
 			err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 				return Recompute(ctx, store.New(s.d.DB.Conn(ctx)), s.d.Events, s.d.Jobs, id, s.d.Now().UTC())
 			})
+			after = id
 			if err != nil {
-				return scanned, err
+				errs = append(errs, fmt.Errorf("account %d: %w", id, err))
+				continue
 			}
 			scanned++
-			after = id
 		}
 		if len(ids) < reconcileBatch {
-			return scanned, nil
+			return scanned, errors.Join(errs...)
 		}
 	}
 }
 
 func (s *Service) accountsToReconcile(ctx context.Context, effective []int64, after int64) ([]int64, error) {
 	q := store.New(s.d.DB.Conn(ctx))
-	open, err := q.AccountsWithOpenPeriod(ctx, store.AccountsWithOpenPeriodParams{AfterAccountID: after, BatchSize: reconcileBatch})
+	marked, err := q.AccountsWithSuspension(ctx, store.AccountsWithSuspensionParams{AfterAccountID: after, BatchSize: reconcileBatch})
 	if err != nil {
 		return nil, err
 	}
 	start, _ := slices.BinarySearch(effective, after+1)
-	merged := slices.Concat(open, effective[start:min(start+reconcileBatch, len(effective))])
+	merged := slices.Concat(marked, effective[start:min(start+reconcileBatch, len(effective))])
 	slices.Sort(merged)
 	merged = slices.Compact(merged)
 	if len(merged) > reconcileBatch {
@@ -149,6 +152,7 @@ func (s *Service) pruneIdentities(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	var errs []error
 	for _, id := range accounts {
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			q := store.New(s.d.DB.Conn(ctx))
@@ -159,8 +163,8 @@ func (s *Service) pruneIdentities(ctx context.Context) error {
 			return err
 		})
 		if err != nil {
-			return err
+			errs = append(errs, fmt.Errorf("account %d: %w", id, err))
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }

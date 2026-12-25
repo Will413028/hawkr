@@ -72,6 +72,7 @@ type afterSale struct {
 	SellerConfirmBy string `json:"seller_confirm_by,omitempty"`
 	RefundAmountTWD *int64 `json:"refund_amount_twd,omitempty"`
 	ClosedAt        string `json:"closed_at,omitempty"`
+	RefundCanceled  bool   `json:"refund_canceled,omitempty"`
 }
 
 type orderDetailOutput struct {
@@ -82,7 +83,6 @@ type orderDetailOutput struct {
 	AmountTWD      int64       `json:"amount_twd"`
 	ShippingFeeTWD int64       `json:"shipping_fee_twd"`
 	ShippingMethod string      `json:"shipping_method,omitempty"`
-	RecipientName  string      `json:"recipient_name"`
 	PlacedAt       string      `json:"placed_at"`
 	ShipBy         string      `json:"ship_by,omitempty"`
 	Shipments      []shipment  `json:"shipments,omitempty"`
@@ -177,7 +177,7 @@ func (d Deps) myOrdersTool() (*guardedTool, error) {
 }
 
 func (d Deps) orderDetailTool() (*guardedTool, error) {
-	return newTool(d, model.ToolGetBuyerOrderDetail, "get_buyer_order_detail", "以訂單編號查詢這位買家的單筆訂單：狀態碼、商品明細、金額與運費（新台幣元）、店家、配送方式、收件人姓名、下單時間，以及已經發生的出貨（物流商、物流單號、出貨時間）、完成與取消時間；ship_by 是賣家的出貨期限。需要先有訂單編號，沒有時先用 get_my_orders 找。沒有出現的欄位表示還沒發生或沒有資料。after_sale 是最近一次退貨或「未收到」申請的進度。不含付款方式、退款是否已入帳、自動完成時間、配送軌跡與預計送達時間；查不到這筆訂單時回 order_not_found。",
+	return newTool(d, model.ToolGetBuyerOrderDetail, "get_buyer_order_detail", "以訂單編號查詢這位買家的單筆訂單：狀態碼、商品明細、金額與運費（新台幣元）、店家、配送方式、下單時間，以及已經發生的出貨（物流商、物流單號、出貨時間）、完成與取消時間；ship_by 是賣家的出貨期限。需要先有訂單編號，沒有時先用 get_my_orders 找。沒有出現的欄位表示還沒發生或沒有資料。after_sale 是最近一次退貨或「未收到」申請的進度。不含付款方式、退款是否已入帳、自動完成時間、配送軌跡與預計送達時間；查不到這筆訂單時回 order_not_found。",
 		func(ctx context.Context, buyerID int64, in orderDetailInput) (orderDetailOutput, error) {
 			o, err := d.Orders.OrderDetail(ctx, buyerID, in.OrderNo)
 			if err != nil {
@@ -216,7 +216,7 @@ func (d Deps) describe(o Order) orderDetailOutput {
 	}
 	return orderDetailOutput{
 		OrderNo: o.OrderNo, Status: o.Status, SellerName: o.SellerName, Items: items, AmountTWD: o.Amount,
-		ShippingFeeTWD: o.ShippingFee, ShippingMethod: o.ShippingMethod, RecipientName: o.RecipientName,
+		ShippingFeeTWD: o.ShippingFee, ShippingMethod: o.ShippingMethod,
 		PlacedAt: taipeiTime(o.PlacedAt), ShipBy: shipBy(o), Shipments: d.shipments(o),
 		CompletedAt: optionalTaipeiTime(o.CompletedAt), CancelledAt: optionalTaipeiTime(o.CancelledAt),
 		AfterSale: describeAfterSale(o.AfterSale),
@@ -277,7 +277,8 @@ func (d Deps) shipments(o Order) []shipment {
 	for _, s := range o.Shipments {
 		name := s.CarrierName
 		if name == "" {
-			name, _ = uitext.For(d.Locale).OrderingCarrier(s.Carrier)
+			label, _ := uitext.For(d.Locale).OrderingCarrier(s.Carrier)
+			name = label.String()
 		}
 		out = append(out, shipment{Carrier: name, TrackingNo: s.TrackingNo, ShippedAt: taipeiTime(s.ShippedAt)})
 	}
@@ -290,7 +291,10 @@ func describeAfterSale(a *AfterSale) *afterSale {
 	}
 	out := &afterSale{
 		Kind: a.Kind, Status: a.Status, RequestedAt: taipeiTime(a.RequestedAt), RejectReason: a.RejectReason,
-		RefundAmountTWD: a.RefundAmount, ClosedAt: optionalTaipeiTime(a.ClosedAt),
+		RefundAmountTWD: a.RefundAmount, ClosedAt: optionalTaipeiTime(a.ClosedAt), RefundCanceled: a.RefundCanceled,
+	}
+	if a.RefundCanceled {
+		out.RefundAmountTWD = nil
 	}
 	switch a.Status {
 	case afterSaleRequested, afterSaleReported:

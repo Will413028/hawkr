@@ -431,8 +431,8 @@ test("worker composites edits and budgets selected work before decoding", async 
 					responses.some(
 						(message) =>
 							message.type === "error" &&
-							message.code === "resource-limit" &&
-							message.message.includes("180"),
+							message.failure === "resource-limit" &&
+							message.code === "gif.tooManyFrames",
 					),
 				);
 				assert.equal(decodeCalls, 0);
@@ -482,8 +482,8 @@ test("worker composites edits and budgets selected work before decoding", async 
 					responses.some(
 						(message) =>
 							message.type === "error" &&
-							message.code === "resource-limit" &&
-							message.message.includes("解碼"),
+							message.failure === "resource-limit" &&
+							message.code === "gif.decodeTooHeavy",
 					),
 				);
 				assert.equal(parseCalls, 0);

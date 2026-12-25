@@ -11,3 +11,5 @@ func (m *Module) SetRequestHooks(afterPreRead, afterLock func()) {
 }
 
 func (m *Module) SetPurgeBeforePurgeBatch(fn func()) { m.purge.SetBeforePurgeBatch(fn) }
+
+func (m *Module) SetPurgeAfterHashCandidates(fn func()) { m.purge.SetAfterHashCandidates(fn) }

@@ -12,9 +12,11 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func TestDeletionOfClosedBuyerIsNoOp(t *testing.T) {
@@ -239,7 +241,7 @@ func TestMissingAddressNamesCorrectEntity(t *testing.T) {
 	}
 	for _, check := range checks {
 		err := check()
-		if apperr.KindOf(err) != apperr.KindNotFound || !strings.Contains(err.Error(), "地址") || strings.Contains(err.Error(), "買家資料") {
+		if apperr.KindOf(err) != apperr.KindNotFound || !strings.Contains(err.Error(), text.BuyerAddressNotFound(uitext.ZhTW).String()) {
 			t.Fatal(err)
 		}
 	}

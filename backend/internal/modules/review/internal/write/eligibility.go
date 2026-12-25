@@ -11,28 +11,28 @@ import (
 
 func statusRefusal(status string) error {
 	if status != model.OrderStatusCompleted {
-		return model.WithReason(apperr.FailedPrecondition("the order is not completed"), model.ReasonOrderNotReviewable)
+		return model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the order is not completed"), model.ReasonOrderNotReviewable)
 	}
 	return nil
 }
 
 func refundRefusal(fullyRefunded bool) error {
 	if fullyRefunded {
-		return model.WithReason(apperr.FailedPrecondition("the order was fully refunded"), model.ReasonOrderNotReviewable)
+		return model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the order was fully refunded"), model.ReasonOrderNotReviewable)
 	}
 	return nil
 }
 
 func windowRefusal(completedAt, now time.Time) error {
 	if now.After(completedAt.Add(model.ReviewWindow)) {
-		return model.WithReason(apperr.FailedPrecondition("the review period has ended"), model.ReasonWindowExpired)
+		return model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the review period has ended"), model.ReasonWindowExpired)
 	}
 	return nil
 }
 
 func productRefusal(productID uuid.UUID) error {
 	if productID == uuid.Nil() {
-		return model.WithReason(apperr.FailedPrecondition("the order item has no product"), model.ReasonItemHasNoProduct)
+		return model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the order item has no product"), model.ReasonItemHasNoProduct)
 	}
 	return nil
 }

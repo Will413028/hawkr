@@ -1,5 +1,9 @@
 {
   "default": {
+    "ordering.after_sale_not_found": {
+      "message": "找不到這筆售後申請",
+      "description": "售後申請不存在或不屬於呼叫者。"
+    },
     "ordering.buyer_inactive": {
       "message": "帳號狀態目前無法建立訂單。",
       "description": "買家帳號已被刪除或無法鎖定建立訂單。"
@@ -13,9 +17,43 @@
       },
       "description": "結帳送出時，買家備註超過字數上限。"
     },
+    "ordering.cancel_reason_too_long": {
+      "message": "取消原因最多 {max} 個字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "賣家取消訂單的原因超過字數上限。"
+    },
+    "ordering.carrier_name_not_allowed": {
+      "message": "只有選擇「其他」時才能填承運商名稱",
+      "description": "承運商不是其他卻填了名稱。"
+    },
+    "ordering.carrier_name_required": {
+      "message": "選擇「其他」時要填承運商名稱，最多 {max} 個字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "承運商為其他時名稱為空或過長。"
+    },
+    "ordering.carrier_required": {
+      "message": "請選擇承運商",
+      "description": "出貨或寄回時沒有選承運商。"
+    },
     "ordering.currency_mismatch": {
       "message": "結帳商品的幣別不一致，無法合併結帳。",
       "description": "同一筆結帳送出不同幣別的品項或運費幣別與商品幣別不符。"
+    },
+    "ordering.evidence_photo_duplicate": {
+      "message": "照片不可空白或重複",
+      "description": "售後照片的 token 為空或重複。"
+    },
+    "ordering.full_refund_takes_no_deduction": {
+      "message": "全額退款不需要扣款原因與照片",
+      "description": "全額退款卻附了扣款原因或照片。"
     },
     "ordering.idempotency_key_invalid": {
       "message": "結帳請求識別碼格式不正確。",
@@ -34,9 +72,29 @@
       },
       "description": "結帳品項清單為空或超過數量上限。"
     },
+    "ordering.order_no_duplicate": {
+      "message": "訂單編號重複",
+      "description": "同一筆付款重複列了訂單編號。"
+    },
+    "ordering.order_no_length_invalid": {
+      "message": "訂單編號長度不合",
+      "description": "訂單編號為空或過長。"
+    },
+    "ordering.order_not_found": {
+      "message": "找不到這張訂單",
+      "description": "訂單不存在或不屬於呼叫者。"
+    },
     "ordering.own_store_item": {
       "message": "你不能購買自己商店的商品。",
       "description": "買家結帳自己經營的商店的商品。"
+    },
+    "ordering.payment_orders_required": {
+      "message": "至少要有一張訂單",
+      "description": "建立付款時沒有帶訂單。"
+    },
+    "ordering.payment_orders_too_many": {
+      "message": "單筆付款的訂單數超過上限",
+      "description": "建立付款時訂單數超過上限。"
     },
     "ordering.quantity_invalid": {
       "message": "每個規格的數量要在 1 到 {max} 件之間。",
@@ -60,6 +118,42 @@
       "message": "收件人電話格式不正確。",
       "description": "結帳收件人電話無法通過格式驗證。"
     },
+    "ordering.refund_amount_not_positive": {
+      "message": "退款金額必須大於 0",
+      "description": "賣家主動退款金額不是正數。"
+    },
+    "ordering.refund_currency_mismatch": {
+      "message": "退款幣別與訂單不符",
+      "description": "退款金額的幣別與訂單不同。"
+    },
+    "ordering.request_id_required": {
+      "message": "request_id 必填",
+      "description": "售後申請沒有帶請求識別碼。"
+    },
+    "ordering.return_label_not_allowed": {
+      "message": "寄回運費由買家負擔時不收退貨單",
+      "description": "買家負擔運費卻附了退貨單。"
+    },
+    "ordering.return_label_required": {
+      "message": "寄回運費由賣家負擔時要附退貨單",
+      "description": "賣家負擔運費卻沒有附退貨單。"
+    },
+    "ordering.return_reason_required": {
+      "message": "請選擇退貨原因",
+      "description": "退貨申請沒有原因。"
+    },
+    "ordering.return_shipment_fixed_by_label": {
+      "message": "物流資料以退貨單為準，只需確認已寄出",
+      "description": "有退貨單時買家又填了物流資料。"
+    },
+    "ordering.return_shipping_payer_required": {
+      "message": "請選擇寄回運費由誰負擔",
+      "description": "同意退貨時沒有指定寄回運費負擔方。"
+    },
+    "ordering.return_shipping_seller_pays": {
+      "message": "這個退貨原因的寄回運費由賣家負擔",
+      "description": "賣家把應自付的寄回運費指定給買家。"
+    },
     "ordering.shipping_fee_negative": {
       "message": "預期運費不可為負數。",
       "description": "結帳送出的預期運費小於 0。"
@@ -76,9 +170,50 @@
       "message": "商店的寄送方式設定不完整或與結帳商品不符。",
       "description": "store_selections 缺少結帳商店、重複或包含不在本次結帳內的商店。"
     },
+    "ordering.text_required": {
+      "message": "必填，最多 {max} 個字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "必填文字為空或超過字數上限。"
+    },
+    "ordering.text_too_long": {
+      "message": "最多 {max} 個字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "選填文字超過字數上限。"
+    },
+    "ordering.tracking_no_invalid": {
+      "message": "追蹤號碼必填，最多 {max} 個字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "追蹤號碼為空或過長。"
+    },
     "ordering.unit_price_negative": {
       "message": "預期商品單價不可為負數。",
       "description": "結帳送出的預期單價小於 0。"
+    }
+  },
+  "staff": {
+    "ordering.refund_waive_basis_changed": {
+      "message": "退款依據和這筆退款對不起來或已經變動，請重新整理後再試",
+      "description": "後台撤銷退款時，退款依據對不起來或已變動。"
+    },
+    "ordering.refund_waive_not_revocable": {
+      "message": "取消訂單與取消後到帳的退款不能撤銷",
+      "description": "後台撤銷的退款依據是取消訂單。"
+    },
+    "ordering.reveal_reason_required": {
+      "message": "必須選擇揭露理由",
+      "description": "後台揭露收件資料時沒有選理由。"
     }
   }
 }

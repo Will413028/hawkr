@@ -211,7 +211,7 @@
       "id": "address-shows-area-codes",
       "stack": "website",
       "file": "website/features/orders/components/orderPresentation.ts",
-      "old": "formatAddress(address.locality, address.addressLines.join(\" \"))",
+      "old": "formatPostalAddress(address, locale)",
       "new": "address.administrativeArea + address.locality + address.addressLines.join(\" \")",
       "test": "features/account/screens/orders/buyerOrders.unit.test.ts a quote order has no product link or image",
       "why": "地址顯示行政區代碼：預期紅在臺北市大安區的斷言"

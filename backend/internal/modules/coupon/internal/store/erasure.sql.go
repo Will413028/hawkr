@@ -12,16 +12,89 @@ import (
 	"uuid"
 )
 
-const deleteTargetAccountsByBuyer = `-- name: DeleteTargetAccountsByBuyer :execrows
-DELETE FROM coupon.coupon_target_accounts WHERE buyer_id = $1
+const deleteTargetAccounts = `-- name: DeleteTargetAccounts :execrows
+DELETE FROM coupon.coupon_target_accounts
+WHERE buyer_id = $1 AND campaign_id = ANY($2::uuid[])
 `
 
-func (q *Queries) DeleteTargetAccountsByBuyer(ctx context.Context, buyerID int64) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteTargetAccountsByBuyer, buyerID)
+type DeleteTargetAccountsParams struct {
+	BuyerID     int64
+	CampaignIds []uuid.UUID
+}
+
+func (q *Queries) DeleteTargetAccounts(ctx context.Context, arg DeleteTargetAccountsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTargetAccounts, arg.BuyerID, arg.CampaignIds)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const listErasableBuyersWithTargetAccounts = `-- name: ListErasableBuyersWithTargetAccounts :many
+SELECT DISTINCT buyer_id FROM coupon.coupon_target_accounts
+WHERE buyer_id > $1::bigint
+  AND buyer_id IN (SELECT buyer_id FROM buyer.pub_erasable_buyers())
+ORDER BY buyer_id
+LIMIT $2
+`
+
+type ListErasableBuyersWithTargetAccountsParams struct {
+	AfterBuyerID int64
+	MaxRows      int32
+}
+
+func (q *Queries) ListErasableBuyersWithTargetAccounts(ctx context.Context, arg ListErasableBuyersWithTargetAccountsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listErasableBuyersWithTargetAccounts, arg.AfterBuyerID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockTargetAccountsByBuyer = `-- name: LockTargetAccountsByBuyer :many
+SELECT t.campaign_id, c.store_id
+FROM coupon.coupon_target_accounts t
+JOIN coupon.coupon_campaigns c ON c.id = t.campaign_id
+WHERE t.buyer_id = $1
+ORDER BY t.campaign_id
+FOR UPDATE OF t
+`
+
+type LockTargetAccountsByBuyerRow struct {
+	CampaignID uuid.UUID
+	StoreID    *int64
+}
+
+func (q *Queries) LockTargetAccountsByBuyer(ctx context.Context, buyerID int64) ([]LockTargetAccountsByBuyerRow, error) {
+	rows, err := q.db.Query(ctx, lockTargetAccountsByBuyer, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockTargetAccountsByBuyerRow{}
+	for rows.Next() {
+		var i LockTargetAccountsByBuyerRow
+		if err := rows.Scan(&i.CampaignID, &i.StoreID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const voidAvailableVouchersByBuyer = `-- name: VoidAvailableVouchersByBuyer :many

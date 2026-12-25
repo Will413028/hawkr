@@ -53,7 +53,7 @@ func (q *Queries) AddBlockedStore(ctx context.Context, arg AddBlockedStoreParams
 const clearBlockedBuyers = `-- name: ClearBlockedBuyers :exec
 DELETE
 FROM buyer.blocked_buyers
-WHERE blocker_buyer_id = $1 OR blocked_buyer_id = $1
+WHERE blocker_buyer_id = $1
 `
 
 func (q *Queries) ClearBlockedBuyers(ctx context.Context, blockerBuyerID int64) error {
@@ -69,6 +69,22 @@ WHERE blocker_buyer_id = $1
 
 func (q *Queries) ClearBlockedStores(ctx context.Context, blockerBuyerID int64) error {
 	_, err := q.db.Exec(ctx, clearBlockedStores, blockerBuyerID)
+	return err
+}
+
+const deleteBlocksAgainstBuyer = `-- name: DeleteBlocksAgainstBuyer :exec
+DELETE
+FROM buyer.blocked_buyers
+WHERE blocked_buyer_id = $1 AND blocker_buyer_id = ANY($2::bigint[])
+`
+
+type DeleteBlocksAgainstBuyerParams struct {
+	BuyerID         int64
+	BlockerBuyerIds []int64
+}
+
+func (q *Queries) DeleteBlocksAgainstBuyer(ctx context.Context, arg DeleteBlocksAgainstBuyerParams) error {
+	_, err := q.db.Exec(ctx, deleteBlocksAgainstBuyer, arg.BuyerID, arg.BlockerBuyerIds)
 	return err
 }
 
@@ -109,11 +125,12 @@ func (q *Queries) IsBlockingStore(ctx context.Context, arg IsBlockingStoreParams
 }
 
 const listBlockedBuyers = `-- name: ListBlockedBuyers :many
-SELECT blocked_buyer_id, created_at
-FROM buyer.blocked_buyers
-WHERE blocker_buyer_id = $1
-  AND (NOT $2::boolean OR (created_at, blocked_buyer_id) < ($3::timestamptz, $4::bigint))
-ORDER BY created_at DESC, blocked_buyer_id DESC
+SELECT k.blocked_buyer_id, k.created_at
+FROM buyer.blocked_buyers k
+JOIN buyer.buyers b ON b.buyer_id = k.blocked_buyer_id AND b.status <> 'CLOSED'
+WHERE k.blocker_buyer_id = $1
+  AND (NOT $2::boolean OR (k.created_at, k.blocked_buyer_id) < ($3::timestamptz, $4::bigint))
+ORDER BY k.created_at DESC, k.blocked_buyer_id DESC
 LIMIT $5
 `
 
@@ -194,6 +211,74 @@ func (q *Queries) ListBlockedStores(ctx context.Context, arg ListBlockedStoresPa
 	for rows.Next() {
 		var i ListBlockedStoresRow
 		if err := rows.Scan(&i.StoreID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listErasableBlockedBuyers = `-- name: ListErasableBlockedBuyers :many
+SELECT DISTINCT k.blocked_buyer_id
+FROM buyer.blocked_buyers AS k
+JOIN buyer.buyers AS b ON b.buyer_id = k.blocked_buyer_id
+WHERE b.erasable_at IS NOT NULL AND k.blocked_buyer_id > $1
+ORDER BY k.blocked_buyer_id
+LIMIT $2
+`
+
+type ListErasableBlockedBuyersParams struct {
+	AfterBuyerID int64
+	MaxRows      int32
+}
+
+func (q *Queries) ListErasableBlockedBuyers(ctx context.Context, arg ListErasableBlockedBuyersParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listErasableBlockedBuyers, arg.AfterBuyerID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var blocked_buyer_id int64
+		if err := rows.Scan(&blocked_buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, blocked_buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockBlocksAgainstBuyer = `-- name: LockBlocksAgainstBuyer :many
+SELECT k.blocker_buyer_id, b.account_id AS blocker_account_id
+FROM buyer.blocked_buyers AS k
+JOIN buyer.buyers AS b ON b.buyer_id = k.blocker_buyer_id
+WHERE k.blocked_buyer_id = $1
+ORDER BY k.blocker_buyer_id
+FOR UPDATE OF k
+`
+
+type LockBlocksAgainstBuyerRow struct {
+	BlockerBuyerID   int64
+	BlockerAccountID int64
+}
+
+func (q *Queries) LockBlocksAgainstBuyer(ctx context.Context, buyerID int64) ([]LockBlocksAgainstBuyerRow, error) {
+	rows, err := q.db.Query(ctx, lockBlocksAgainstBuyer, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockBlocksAgainstBuyerRow{}
+	for rows.Next() {
+		var i LockBlocksAgainstBuyerRow
+		if err := rows.Scan(&i.BlockerBuyerID, &i.BlockerAccountID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

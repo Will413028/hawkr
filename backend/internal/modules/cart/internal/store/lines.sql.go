@@ -44,36 +44,12 @@ func (q *Queries) DecrementPurchasedLines(ctx context.Context, arg DecrementPurc
 	return result.RowsAffected(), nil
 }
 
-const deleteCart = `-- name: DeleteCart :execrows
-DELETE FROM cart.carts WHERE buyer_id = $1
+const deleteCarts = `-- name: DeleteCarts :execrows
+DELETE FROM cart.carts WHERE buyer_id = ANY($1::bigint[])
 `
 
-func (q *Queries) DeleteCart(ctx context.Context, buyerID int64) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteCart, buyerID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const deleteExpiredCarts = `-- name: DeleteExpiredCarts :execrows
-DELETE FROM cart.carts
-WHERE buyer_id IN (
-    SELECT e.buyer_id FROM cart.carts AS e
-    WHERE e.updated_at < $1
-    ORDER BY e.updated_at, e.buyer_id
-    LIMIT $2
-    FOR UPDATE SKIP LOCKED
-)
-`
-
-type DeleteExpiredCartsParams struct {
-	Cutoff  time.Time
-	MaxRows int32
-}
-
-func (q *Queries) DeleteExpiredCarts(ctx context.Context, arg DeleteExpiredCartsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredCarts, arg.Cutoff, arg.MaxRows)
+func (q *Queries) DeleteCarts(ctx context.Context, buyerIds []int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteCarts, buyerIds)
 	if err != nil {
 		return 0, err
 	}
@@ -131,6 +107,85 @@ func (q *Queries) LineQuantity(ctx context.Context, arg LineQuantityParams) (int
 	var quantity int32
 	err := row.Scan(&quantity)
 	return quantity, err
+}
+
+const listErasableBuyersWithCarts = `-- name: ListErasableBuyersWithCarts :many
+SELECT buyer_id FROM cart.carts
+WHERE buyer_id > $1::bigint
+  AND buyer_id IN (SELECT buyer_id FROM buyer.pub_erasable_buyers())
+ORDER BY buyer_id
+LIMIT $2
+`
+
+type ListErasableBuyersWithCartsParams struct {
+	AfterBuyerID int64
+	MaxRows      int32
+}
+
+func (q *Queries) ListErasableBuyersWithCarts(ctx context.Context, arg ListErasableBuyersWithCartsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listErasableBuyersWithCarts, arg.AfterBuyerID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExpiredCarts = `-- name: ListExpiredCarts :many
+SELECT buyer_id, updated_at FROM cart.carts
+WHERE updated_at < $1
+  AND (updated_at, buyer_id) > ($2::timestamptz, $3::bigint)
+ORDER BY updated_at, buyer_id
+LIMIT $4
+FOR UPDATE SKIP LOCKED
+`
+
+type ListExpiredCartsParams struct {
+	Cutoff         time.Time
+	AfterUpdatedAt time.Time
+	AfterBuyerID   int64
+	MaxRows        int32
+}
+
+type ListExpiredCartsRow struct {
+	BuyerID   int64
+	UpdatedAt time.Time
+}
+
+func (q *Queries) ListExpiredCarts(ctx context.Context, arg ListExpiredCartsParams) ([]ListExpiredCartsRow, error) {
+	rows, err := q.db.Query(ctx, listExpiredCarts,
+		arg.Cutoff,
+		arg.AfterUpdatedAt,
+		arg.AfterBuyerID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListExpiredCartsRow{}
+	for rows.Next() {
+		var i ListExpiredCartsRow
+		if err := rows.Scan(&i.BuyerID, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLines = `-- name: ListLines :many

@@ -54,11 +54,11 @@ export default function SellerCenterShell({
 	const router = useObservedRouter("seller_center_shell");
 	const { signOut } = useAuth();
 	const tSetup = useTranslations("seller.setup");
+	const tClosing = useTranslations("seller.closing");
 	const goShopping = useGoShopping();
 	const tRole = useTranslations("roleSwitch");
 	const {
 		avatar,
-		isPendingDeletion,
 		isSuspended,
 		loading: identityLoading,
 		seller,
@@ -191,7 +191,7 @@ export default function SellerCenterShell({
 			<div className="grid min-h-[60vh] place-items-center px-6 text-center">
 				<div className="flex flex-col items-center gap-3">
 					<p className="text-[0.9375rem] font-medium text-foreground">
-						{isSuspended ? "商店已暫停營業" : "帳號刪除處理中"}
+						{seller?.closing ? tClosing("title") : "商店已暫停營業"}
 					</p>
 					<p className="text-[0.8125rem] text-foreground-soft">
 						{isSuspended ? "正在前往停權公告頁…" : "正在前往公告頁…"}

@@ -69,7 +69,7 @@ func (s *Service) abortDirect(ctx context.Context, uploadID uuid.UUID, finalKey 
 		return nil
 	}
 	if state == model.StateDeleting || state == model.StateDeleted {
-		return apperr.FailedPrecondition("%s", text.MediaUploadExpired(loc(ctx)))
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.MediaUploadExpired(loc(ctx)))
 	}
 	return cause
 }

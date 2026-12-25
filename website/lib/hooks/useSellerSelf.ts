@@ -1,13 +1,14 @@
 "use client";
 
 import type {
+	ClosedStorePayout,
 	GetMyOnboardingResponse,
 	KYCApplication,
 	PaymentAccount,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { accountQueryPending } from "@/lib/auth/account-query";
+import { accountQueryFn, accountQueryPending } from "@/lib/auth/account-query";
 import { useAuth } from "@/lib/auth/context";
 import { queryKeys } from "@/lib/query/keys";
 import { fetchMyKyc } from "@/lib/seller/kyc";
@@ -15,7 +16,11 @@ import {
 	fetchMyOnboarding,
 	refreshMyPaymentAccount,
 } from "@/lib/seller/onboarding-summary";
-import { fetchMyPaymentAccount } from "@/lib/seller/payment-account";
+import {
+	fetchMyClosedStorePayouts,
+	fetchMyPaymentAccount,
+	refreshClosedStorePaymentAccount,
+} from "@/lib/seller/payment-account";
 import { confirmPaymentReturn } from "@/lib/seller/payment-onboarding";
 import { isStoreMissing, type MyStore } from "@/lib/seller/store";
 import { useSellerDataScope, useStorefrontRepo } from "@/lib/seller-data/scope";
@@ -52,6 +57,30 @@ export function useSellerSelf(
 		refresh: async () => {
 			await query.refetch();
 		},
+	};
+}
+
+export function useClosedStorePayouts(): {
+	stores: ClosedStorePayout[] | null;
+	loading: boolean;
+	error: Error | null;
+	refetch: () => Promise<unknown>;
+} {
+	const { status } = useAuth();
+	const scope = useSellerDataScope();
+	const identity = useQueryIdentity();
+	const query = useQuery({
+		queryKey: queryKeys.seller.closedStorePayouts(identity),
+		queryFn: accountQueryFn(status, () => fetchMyClosedStorePayouts()),
+		enabled: scope.hasCapability("account.profile"),
+		staleTime: 30_000,
+		refetchOnWindowFocus: true,
+	});
+	return {
+		stores: query.data ?? null,
+		loading: accountQueryPending(status, query.isLoading),
+		error: query.error,
+		refetch: query.refetch,
 	};
 }
 
@@ -183,23 +212,29 @@ export function useMyOnboarding(options?: {
 
 const skipRefetch = (): Promise<void> => Promise.resolve();
 
-export function useRefreshPaymentAccount(): () => Promise<void> {
+export function useRefreshPaymentAccount(
+	closedStoreId?: string,
+): () => Promise<void> {
 	const queryClient = useQueryClient();
 	const identity = useQueryIdentity();
 	return React.useCallback(
 		() =>
 			confirmPaymentReturn({
-				refreshAccount: () => refreshMyPaymentAccount(),
+				refreshAccount: () =>
+					closedStoreId
+						? refreshClosedStorePaymentAccount(closedStoreId)
+						: refreshMyPaymentAccount(),
 				readAccount: () =>
-					Promise.all([
-						queryClient.invalidateQueries({
-							queryKey: queryKeys.seller.onboarding(identity),
-						}),
-						queryClient.invalidateQueries({
-							queryKey: queryKeys.seller.paymentAccount(identity),
-						}),
-					]),
+					Promise.all(
+						(closedStoreId
+							? [queryKeys.seller.closedStorePayouts(identity)]
+							: [
+									queryKeys.seller.onboarding(identity),
+									queryKeys.seller.paymentAccount(identity),
+								]
+						).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+					),
 			}),
-		[queryClient, identity],
+		[queryClient, identity, closedStoreId],
 	);
 }

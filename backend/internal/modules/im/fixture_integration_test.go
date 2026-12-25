@@ -192,7 +192,7 @@ func (s *stores) blockedAll(ids []int64) (map[int64]bool, error) {
 func activeStore(id, account int64) seller.Store {
 	return seller.Store{
 		StoreID: id, AccountID: account, Status: seller.Active, Sanctions: seller.NoSanctions(),
-		Conditions: seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true},
+		Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true},
 	}
 }
 
@@ -215,11 +215,6 @@ func (noProducts) ProfileUsage(context.Context, int64) (map[int64]int64, error) 
 func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
 	return nil, nil
 }
-
-type noOrders struct{}
-
-func (noOrders) HasOpenOrders(context.Context, int64) (bool, error)      { return false, nil }
-func (noOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return false, nil }
 
 type fixture struct {
 	db     *db.DB
@@ -274,7 +269,7 @@ func setup(t *testing.T) *fixture {
 	f.media = media.New(media.Deps{DB: database, Jobs: f.jobs, Store: media.NewMemoryStore(), Keyring: ring, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
 	bus := f.bus
 	identityModule := identity.New(identity.Deps{DB: database, Events: bus, Now: f.clock, Logger: logger})
-	f.stores.owner = seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: database, Events: bus, Jobs: f.jobs, Identity: identityModule, Media: f.media, Orders: noOrders{}, ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: logger,
+	f.stores.owner = seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: database, Events: bus, Jobs: f.jobs, Identity: identityModule, Media: f.media, ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: logger,
 		Payment: payment.New(payment.Deps{DB: database, Audit: adminaudit.New(database, f.clock), Events: bus, Jobs: f.jobs, Now: f.clock, Logger: logger})})
 	seedBuyers(t, database, []int64{b1, b2, 5, 7})
 	for i := range 2 {

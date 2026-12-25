@@ -282,7 +282,7 @@ func refundSnapshotOf(r stripe.Refund) (RefundSnapshot, error) {
 	if err != nil {
 		return RefundSnapshot{}, err
 	}
-	snap := RefundSnapshot{ExternalID: r.ID, State: refundStateOf(r.Status), Amount: amount, Currency: currency}
+	snap := RefundSnapshot{ExternalID: r.ID, AttemptID: r.Metadata[stripe.MetaAttemptID], State: refundStateOf(r.Status), Amount: amount, Currency: currency}
 	if snap.State == RefundFailed {
 		snap.FailureReason = r.FailureReason
 		if snap.FailureReason == "" {
@@ -416,7 +416,32 @@ func (s *Stripe) ListReversals(ctx context.Context, externalTransferID string) (
 }
 
 func disputeSnapshotOf(d stripe.Dispute) DisputeSnapshot {
-	return DisputeSnapshot{ExternalID: d.ID, ExternalPaymentID: d.PaymentIntentID, Status: DisputeStatus(d.Status), OpenedAt: d.Created}
+	snap := DisputeSnapshot{ExternalID: d.ID, ExternalPaymentID: d.PaymentIntentID, Status: DisputeStatus(d.Status), OpenedAt: d.Created}
+	currency := platformCurrency(d.Currency)
+	if amount, err := fromStripeEcho(currency, d.Amount); err == nil && amount > 0 {
+		snap.Amount, snap.Currency = amount, currency
+	}
+	snap.Debit, snap.DebitErr = disputeDebitOf(d.Balance)
+	return snap
+}
+
+func disputeDebitOf(list []stripe.BalanceTransaction) (*DisputeDebit, error) {
+	if len(list) == 0 {
+		return nil, nil
+	}
+	currency := platformCurrency(list[0].Currency)
+	var sum int64
+	for _, bt := range list {
+		if platformCurrency(bt.Currency) != currency {
+			return nil, fmt.Errorf("charge：爭議的 balance transaction %s 幣別 %q 與 %q 不一致", bt.ID, bt.Currency, currency)
+		}
+		amount, err := settlementMinor(currency, bt.Amount)
+		if err != nil {
+			return nil, err
+		}
+		sum += amount
+	}
+	return &DisputeDebit{Amount: max(-sum, 0), Currency: currency}, nil
 }
 
 func (s *Stripe) GetDispute(ctx context.Context, externalID string) (DisputeSnapshot, error) {

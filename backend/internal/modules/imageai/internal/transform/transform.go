@@ -66,7 +66,7 @@ func (s *Service) Transform(ctx context.Context, in model.TransformInput) (model
 	}
 	release, ok := s.d.Slots.TryAcquire()
 	if !ok {
-		return model.TransformOutput{}, apperr.ResourceExhausted(busyRetryAfter, "%s", text.TransformBusy(l))
+		return model.TransformOutput{}, apperr.ForUser(apperr.KindResourceExhausted, text.TransformBusy(l)).WithRetryAfter(busyRetryAfter)
 	}
 	defer release()
 
@@ -86,25 +86,25 @@ func (s *Service) Transform(ctx context.Context, in model.TransformInput) (model
 
 func validate(l uitext.Locale, in model.TransformInput) (mime, prompt string, err error) {
 	if len(in.Image) == 0 {
-		return "", "", apperr.InvalidInputOn([]string{"Image"}, "%s", text.TransformImageEmpty(l))
+		return "", "", apperr.ForUser(apperr.KindInvalidInput, text.TransformImageEmpty(l)).On("Image")
 	}
 	if len(in.Image) > model.MaxImageBytes {
-		return "", "", apperr.InvalidInputOn([]string{"Image"}, "%s", text.TransformImageTooLarge(l, text.TransformImageTooLargeArgs{Max: model.MaxImageBytes >> 20}))
+		return "", "", apperr.ForUser(apperr.KindInvalidInput, text.TransformImageTooLarge(l, text.TransformImageTooLargeArgs{Max: model.MaxImageBytes >> 20})).On("Image")
 	}
 	prompt = trimtext.Trim(in.Prompt)
 	if n := utf8.RuneCountInString(prompt); n == 0 || n > model.MaxPromptRunes {
-		return "", "", apperr.InvalidInputOn([]string{"Prompt"}, "%s", text.TransformPromptLength(l, text.TransformPromptLengthArgs{Max: model.MaxPromptRunes}))
+		return "", "", apperr.ForUser(apperr.KindInvalidInput, text.TransformPromptLength(l, text.TransformPromptLengthArgs{Max: model.MaxPromptRunes})).On("Prompt")
 	}
 	declared := strings.ToLower(strings.TrimSpace(in.MimeType))
 	if !slices.Contains(allowedMimeTypes, declared) {
-		return "", "", apperr.InvalidInputOn([]string{"MimeType"}, "%s", text.TransformMimeUnsupported(l))
+		return "", "", apperr.ForUser(apperr.KindInvalidInput, text.TransformMimeUnsupported(l)).On("MimeType")
 	}
 	sniffed, _, _ := strings.Cut(http.DetectContentType(in.Image), ";")
 	if !slices.Contains(allowedMimeTypes, sniffed) {
-		return "", "", apperr.InvalidInputOn([]string{"Image"}, "%s", text.TransformMimeUnsupported(l))
+		return "", "", apperr.ForUser(apperr.KindInvalidInput, text.TransformMimeUnsupported(l)).On("Image")
 	}
 	if sniffed != declared {
-		return "", "", apperr.InvalidInputOn([]string{"MimeType"}, "%s", text.TransformMimeMismatch(l))
+		return "", "", apperr.ForUser(apperr.KindInvalidInput, text.TransformMimeMismatch(l)).On("MimeType")
 	}
 	return sniffed, prompt, nil
 }
@@ -123,12 +123,12 @@ func (s *Service) charge(ctx context.Context, l uitext.Locale, storeID int64) (m
 	case err == nil:
 		return usage, nil
 	case errors.Is(err, model.ErrQuotaExhausted):
-		return usage, apperr.ResourceExhausted(0, "the weekly image edit quota is used up").
+		return usage, apperr.DeveloperOnly(apperr.KindResourceExhausted, "the weekly image edit quota is used up").
 			WithReason(apperr.ReasonImageQuotaExceeded).
 			WithMetadata("remaining", "0").
 			WithMetadata("resetTime", usage.ResetTime.UTC().Format(time.RFC3339))
 	case apperr.KindOf(err) == apperr.KindNotFound:
-		return usage, apperr.PermissionDenied("%s", text.TransformStoreUnavailable(l))
+		return usage, apperr.ForUser(apperr.KindPermissionDenied, text.TransformStoreUnavailable(l))
 	}
 	return usage, err
 }
@@ -144,13 +144,13 @@ func (s *Service) generate(ctx context.Context, l uitext.Locale, req llm.ImageRe
 		}
 		switch refusal(res) {
 		case refusalSafety:
-			return llm.ImageResult{}, apperr.InvalidInput("the image or prompt was blocked by the safety check").WithReason(apperr.ReasonImageSafetyBlocked)
+			return llm.ImageResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "the image or prompt was blocked by the safety check").WithReason(apperr.ReasonImageSafetyBlocked)
 		case refusalRecitation:
-			return llm.ImageResult{}, apperr.InvalidInput("the result was blocked as too similar to copyrighted content").WithReason(apperr.ReasonImageRecitationBlocked)
+			return llm.ImageResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "the result was blocked as too similar to copyrighted content").WithReason(apperr.ReasonImageRecitationBlocked)
 		case refusalNone:
 		}
 		if attempt == 2 {
-			return llm.ImageResult{}, apperr.Unavailable("the model produced no image").WithReason(apperr.ReasonImageNotProduced)
+			return llm.ImageResult{}, apperr.DeveloperOnly(apperr.KindUnavailable, "the model produced no image").WithReason(apperr.ReasonImageNotProduced)
 		}
 	}
 }
@@ -160,9 +160,9 @@ func providerError(ctx context.Context, l uitext.Locale, err error) error {
 		return err
 	}
 	if code, ok := llm.HTTPStatus(err); ok && code == http.StatusTooManyRequests {
-		return apperr.WithCause(apperr.ResourceExhausted(providerBusyRetryAfter, "%s", text.TransformProviderBusy(l)), err)
+		return apperr.WithCause(apperr.ForUser(apperr.KindResourceExhausted, text.TransformProviderBusy(l)).WithRetryAfter(providerBusyRetryAfter), err)
 	}
-	return apperr.WithCause(apperr.Unavailable("%s", text.TransformProviderUnavailable(l)), err)
+	return apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.TransformProviderUnavailable(l)), err)
 }
 
 const blockReasonUnspecified = "BLOCKED_REASON_UNSPECIFIED"

@@ -38,7 +38,7 @@ func Render(l uitext.Locale, p planner.Plan, a Args) []Block {
 		for _, r := range p.Adjusted {
 			items = append(items, pair(l, SlotLabel(l, r.Key), RejectionReason(l, r)))
 		}
-		blocks = append(blocks, Block{Warning, text.ReplyAdjustedWarning(l, text.ReplyAdjustedWarningArgs{Items: join(l, items)}).Text})
+		blocks = append(blocks, Block{Warning, text.ReplyAdjustedWarning(l, text.ReplyAdjustedWarningArgs{Items: join(l, items)}).String()})
 	}
 	return blocks
 }
@@ -48,21 +48,21 @@ func render(l uitext.Locale, p planner.Plan, a Args) []Block {
 	case planner.AckAndAskRequired:
 		var blocks []Block
 		if len(p.Salient) > 0 {
-			blocks = append(blocks, Block{Understood, text.ReplyAckRequiredRecorded(l, text.ReplyAckRequiredRecordedArgs{Facts: join(l, facts(l, p.Salient))}).Text})
+			blocks = append(blocks, Block{Understood, text.ReplyAckRequiredRecorded(l, text.ReplyAckRequiredRecordedArgs{Facts: join(l, facts(l, p.Salient))}).String()})
 		} else {
-			blocks = append(blocks, Block{Understood, text.ReplyAckRequiredReceived(l).Text})
+			blocks = append(blocks, Block{Understood, text.ReplyAckRequiredReceived(l).String()})
 		}
 		if len(a.Missing) > 0 {
-			blocks = append(blocks, Block{NextStep, text.ReplyAckRequiredMissing(l, text.ReplyAckRequiredMissingArgs{Missing: join(l, slotLabels(l, a.Missing))}).Text})
+			blocks = append(blocks, Block{NextStep, text.ReplyAckRequiredMissing(l, text.ReplyAckRequiredMissingArgs{Missing: join(l, slotLabels(l, a.Missing))}).String()})
 		}
 		return blocks
 	case planner.AckAndAskOptional:
 		return []Block{
-			{Understood, text.ReplyAckOptionalUnderstood(l).Text},
+			{Understood, text.ReplyAckOptionalUnderstood(l).String()},
 			{NextStep, questionPrompt(l, p)},
 		}
 	case planner.CorrectionApplied:
-		blocks := []Block{{Understood, text.ReplyCorrectionUpdated(l, text.ReplyCorrectionUpdatedArgs{Facts: join(l, facts(l, p.Salient))}).Text}}
+		blocks := []Block{{Understood, text.ReplyCorrectionUpdated(l, text.ReplyCorrectionUpdatedArgs{Facts: join(l, facts(l, p.Salient))}).String()}}
 		if step := nextStep(l, p, a); step != "" {
 			blocks = append(blocks, Block{NextStep, step})
 		}
@@ -75,28 +75,28 @@ func render(l uitext.Locale, p planner.Plan, a Args) []Block {
 			}
 			items = append(items, pair(l, SlotLabel(l, r.Key), RejectionReason(l, r)))
 		}
-		next := text.ReplyRejectedNext(l).Text
+		next := text.ReplyRejectedNext(l).String()
 		if isItemDisambiguation(p) {
 			next = questionPrompt(l, p)
 		}
 		return []Block{
-			{Warning, text.ReplyRejectedWarning(l, text.ReplyRejectedWarningArgs{Items: join(l, items)}).Text},
+			{Warning, text.ReplyRejectedWarning(l, text.ReplyRejectedWarningArgs{Items: join(l, items)}).String()},
 			{NextStep, next},
 		}
 	case planner.RequestBasicsReady:
 		return []Block{
-			{Understood, text.ReplyBasicsReadyUnderstood(l).Text},
-			{NextStep, text.ReplyBasicsReadyNext(l).Text},
+			{Understood, text.ReplyBasicsReadyUnderstood(l).String()},
+			{NextStep, text.ReplyBasicsReadyNext(l).String()},
 		}
 	case planner.RfqReconfirmRequired:
 		return []Block{
-			{Warning, text.ReplyReconfirmWarning(l).Text},
-			{NextStep, text.ReplyReconfirmNext(l).Text},
+			{Warning, text.ReplyReconfirmWarning(l).String()},
+			{NextStep, text.ReplyReconfirmNext(l).String()},
 		}
 	case planner.PublicationApprovalRequired:
 		return []Block{
-			{Complete, text.ReplyApprovalComplete(l).Text},
-			{Rationale, text.ReplyApprovalRationale(l).Text},
+			{Complete, text.ReplyApprovalComplete(l).String()},
+			{Rationale, text.ReplyApprovalRationale(l).String()},
 		}
 	case planner.ItemNeedsDisambiguation:
 		return []Block{{NextStep, questionPrompt(l, p)}}
@@ -105,7 +105,7 @@ func render(l uitext.Locale, p planner.Plan, a Args) []Block {
 }
 
 func ReferenceImages(l uitext.Locale, count int) string {
-	return text.AnswerReferenceImages(l, text.AnswerReferenceImagesArgs{Count: count}).Text
+	return text.AnswerReferenceImages(l, text.AnswerReferenceImagesArgs{Count: count}).String()
 }
 
 func TextFallback(blocks []Block) string {
@@ -121,7 +121,7 @@ func nextStep(l uitext.Locale, p planner.Plan, a Args) string {
 	case isItemDisambiguation(p):
 		return questionPrompt(l, p)
 	case len(a.Missing) > 0:
-		return text.ReplyAckRequiredMissing(l, text.ReplyAckRequiredMissingArgs{Missing: join(l, slotLabels(l, a.Missing))}).Text
+		return text.ReplyAckRequiredMissing(l, text.ReplyAckRequiredMissingArgs{Missing: join(l, slotLabels(l, a.Missing))}).String()
 	case p.Question != nil:
 		return questionPrompt(l, p)
 	}
@@ -156,9 +156,9 @@ func facts(l uitext.Locale, recorded []slots.Recorded) []string {
 }
 
 func pair(l uitext.Locale, label, content string) string {
-	return text.FactPair(l, text.FactPairArgs{Label: label, Content: content}).Text
+	return text.FactPair(l, text.FactPairArgs{Label: label, Content: content}).String()
 }
 
 func join(l uitext.Locale, items []string) string {
-	return strings.Join(items, text.ListSeparator(l).Text)
+	return strings.Join(items, text.ListSeparator(l).String())
 }

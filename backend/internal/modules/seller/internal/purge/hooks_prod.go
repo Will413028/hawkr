@@ -9,3 +9,5 @@ func (hooks) afterCandidates() {}
 func (hooks) afterPurgeCandidates() {}
 
 func (hooks) beforePurgeBatch() {}
+
+func (hooks) afterHashCandidates() {}

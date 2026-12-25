@@ -3,7 +3,7 @@ import type {
 	PreviewCheckoutResponse,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import type { MoneyValue } from "@hawkr/api/proto/money";
-import { twPostalAddress } from "@/lib/addresses/postal";
+import { postalAddressOf } from "@/lib/addresses/postal";
 import type { CartLine } from "@/lib/cart";
 import type { CheckoutDraft, CheckoutRecipient } from "./draft";
 
@@ -36,10 +36,16 @@ function money(value: MoneyValue | undefined) {
 export function destinationOf(
 	recipient: Pick<
 		CheckoutRecipient,
-		"administrativeArea" | "locality" | "addressLines"
+		| "regionCode"
+		| "postalCode"
+		| "administrativeArea"
+		| "locality"
+		| "addressLines"
 	>,
 ) {
-	return twPostalAddress({
+	return postalAddressOf({
+		regionCode: recipient.regionCode,
+		postalCode: recipient.postalCode,
 		administrativeArea: recipient.administrativeArea,
 		locality: recipient.locality,
 		addressLine: recipient.addressLines.join(" "),

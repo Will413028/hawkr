@@ -15,12 +15,13 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
-	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -34,8 +35,7 @@ const (
 type Service struct {
 	DB        *db.DB
 	Now       func() time.Time
-	Canceller run.Canceller
-	Media     refimage.Media
+	Retention *retention.Service
 }
 
 type token struct {
@@ -68,7 +68,7 @@ var minTokenMicro = time.Date(-4712, 1, 2, 0, 0, 0, 0, time.UTC).UnixMicro()
 func (s Service) List(ctx context.Context, buyerID int64, pageSize int32, pageToken string) (model.ConversationPage, error) {
 	switch {
 	case pageSize < 0:
-		return model.ConversationPage{}, apperr.InvalidInputOn([]string{"page_size"}, "page_size 不能是負數")
+		return model.ConversationPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "page_size must not be negative").On("page_size")
 	case pageSize == 0:
 		pageSize = DefaultPageSize
 	case pageSize > MaxPageSize:
@@ -82,7 +82,7 @@ func (s Service) List(ctx context.Context, buyerID int64, pageSize int32, pageTo
 	} else {
 		t, ok := decodeToken(pageToken)
 		if !ok {
-			return model.ConversationPage{}, apperr.InvalidInputOn([]string{"page_token"}, "page_token 不是有效的分頁 token")
+			return model.ConversationPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "page_token is not a valid page token").On("page_token")
 		}
 		rows, err = q.ListConversationsAfter(ctx, store.ListConversationsAfterParams{
 			BuyerID: buyerID, AfterUpdatedAt: time.UnixMicro(t.UpdatedAt).UTC(), AfterID: t.ID, PageSize: pageSize + 1,
@@ -108,10 +108,10 @@ func (s Service) List(ctx context.Context, buyerID int64, pageSize int32, pageTo
 	return out, nil
 }
 
-func ValidTitle(raw string) (string, error) {
+func ValidTitle(l uitext.Locale, raw string) (string, error) {
 	t := trimtext.Trim(raw)
 	if t == "" || utf8.RuneCountInString(t) > MaxTitleRunes || strings.IndexFunc(t, isLineBreakOrControl) >= 0 {
-		return "", apperr.InvalidInputOn([]string{"title"}, "標題需為 1 到 %d 個字元，不含換行", MaxTitleRunes)
+		return "", apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorTitleInvalid(l, proctext.ErrorTitleInvalidArgs{Max: MaxTitleRunes})).On("title")
 	}
 	return t, nil
 }
@@ -119,7 +119,7 @@ func ValidTitle(raw string) (string, error) {
 func isLineBreakOrControl(r rune) bool { return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' }
 
 func (s Service) Rename(ctx context.Context, buyerID int64, id uuid.UUID, title string) error {
-	t, err := ValidTitle(title)
+	t, err := ValidTitle(uitext.LocaleFrom(ctx), title)
 	if err != nil {
 		return err
 	}
@@ -128,7 +128,7 @@ func (s Service) Rename(ctx context.Context, buyerID int64, id uuid.UUID, title 
 		return fmt.Errorf("conversation：改名：%w", err)
 	}
 	if n == 0 {
-		return apperr.NotFound("找不到這個對話")
+		return apperr.ForUser(apperr.KindNotFound, proctext.ErrorConversationNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return nil
 }
@@ -141,7 +141,7 @@ func (s Service) Delete(ctx context.Context, buyerID int64, id uuid.UUID) error 
 		}
 		conv, err := q.GetConversationIncludingDeleted(ctx, store.GetConversationIncludingDeletedParams{ID: id, BuyerID: buyerID})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這個對話")
+			return apperr.ForUser(apperr.KindNotFound, proctext.ErrorConversationNotFound(uitext.LocaleFrom(ctx)))
 		}
 		if err != nil {
 			return fmt.Errorf("conversation：讀取對話：%w", err)
@@ -149,18 +149,6 @@ func (s Service) Delete(ctx context.Context, buyerID int64, id uuid.UUID) error 
 		if conv.DeletedAt != nil {
 			return nil
 		}
-		if err := s.Canceller.CancelAllOfRequest(ctx, buyerID, conv.RequestID); err != nil {
-			return err
-		}
-		n, err := q.SoftDeleteConversation(ctx, store.SoftDeleteConversationParams{ID: id, BuyerID: buyerID, Now: ptr(s.Now())})
-		if err != nil {
-			return fmt.Errorf("conversation：刪除對話：%w", err)
-		}
-		if n != 1 {
-			return fmt.Errorf("conversation：刪除對話 %s 影響 %d 列", id, n)
-		}
-		return refimage.DeleteOfRequest(ctx, q, s.Media, conv.RequestID, s.Now())
+		return s.Retention.PurgeConversation(ctx, conv, nil)
 	})
 }
-
-func ptr[T any](v T) *T { return &v }

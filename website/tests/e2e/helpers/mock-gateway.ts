@@ -137,6 +137,9 @@ export const GET_MY_REPORT_URL =
 	/\/api\/connect\/hawkr\.seller\.v1alpha1\.SellerReportAppService\/GetMyReport(?:\?|$)/;
 export const LIST_BLOCKED_BUYERS_URL = sellerMethod("ListBlockedBuyers");
 export const GET_MY_STORE_OPENING_URL = sellerMethod("GetMyStoreOpening");
+export const GET_MY_CLOSED_STORE_PAYOUTS_URL = sellerMethod(
+	"GetMyClosedStorePayouts",
+);
 
 export const ALL_SELLER_CAPABILITIES = [
 	"ACCOUNT_SELF_READ",
@@ -150,6 +153,7 @@ export const ALL_SELLER_CAPABILITIES = [
 	"CHAT_READ",
 	"NOTIFICATION",
 	"ACCOUNT_CLOSE",
+	"PAYOUT_SETUP",
 ] as const;
 export type MockSellerCapability = (typeof ALL_SELLER_CAPABILITIES)[number];
 
@@ -162,18 +166,19 @@ export const SUSPENDED_SELLER_CAPABILITIES: readonly MockSellerCapability[] = [
 	"NOTIFICATION",
 	"CONTENT_CONTRACT",
 	"ACCOUNT_CLOSE",
+	"PAYOUT_SETUP",
 ];
 
-export const PENDING_DELETION_SELLER_CAPABILITIES: readonly MockSellerCapability[] =
-	[
-		"ACCOUNT_SELF_READ",
-		"ORDER_FULFILL",
-		"ORDER_CONTRACT",
-		"CONTENT_CONTRACT",
-		"CHAT_SEND",
-		"CHAT_READ",
-		"NOTIFICATION",
-	];
+export const CLOSING_SELLER_CAPABILITIES: readonly MockSellerCapability[] = [
+	"ACCOUNT_SELF_READ",
+	"ORDER_FULFILL",
+	"ORDER_CONTRACT",
+	"CONTENT_CONTRACT",
+	"CHAT_SEND",
+	"CHAT_READ",
+	"NOTIFICATION",
+	"PAYOUT_SETUP",
+];
 
 export type MockSellerRequirement =
 	| "STORE_ACTIVE"
@@ -182,7 +187,7 @@ export type MockSellerRequirement =
 	| "STORE_NAME"
 	| "LOGO"
 	| "ADDRESS"
-	| "NOT_PENDING_DELETION";
+	| "NOT_CLOSING";
 
 const SELLER_REQUIREMENT_ORDER: readonly MockSellerRequirement[] = [
 	"STORE_ACTIVE",
@@ -191,7 +196,7 @@ const SELLER_REQUIREMENT_ORDER: readonly MockSellerRequirement[] = [
 	"STORE_NAME",
 	"LOGO",
 	"ADDRESS",
-	"NOT_PENDING_DELETION",
+	"NOT_CLOSING",
 ];
 
 function inRequirementOrder(
@@ -223,7 +228,7 @@ export interface MockStore {
 	websiteUrl?: string;
 
 	onboardingCompleted?: boolean;
-	status?: "ACTIVE" | "PENDING_DELETION";
+	status?: "ACTIVE" | "CLOSING";
 
 	etag?: string;
 	logoUriTemplate?: string;
@@ -238,7 +243,7 @@ export interface MockStore {
 function missingOfInactive(store: MockStore): MockSellerRequirement[] {
 	const missing: MockSellerRequirement[] = [];
 	if (store.suspended) missing.push("NOT_SUSPENDED");
-	if (store.status === "PENDING_DELETION") missing.push("NOT_PENDING_DELETION");
+	if (store.status === "CLOSING") missing.push("NOT_CLOSING");
 	return inRequirementOrder(missing.length > 0 ? missing : ["NOT_SUSPENDED"]);
 }
 
@@ -727,7 +732,10 @@ export async function mockMyKyc(
 		void fulfillConnect(route, { profiles: [] });
 	});
 	await page.route(LIST_SHIPPING_ZONE_TEMPLATES_URL, (route) => {
-		void fulfillConnect(route, { templates: [] });
+		void fulfillConnect(route, {
+			templates: [],
+			enabledRegionCodes: ["TW"],
+		});
 	});
 	await page.route(CREATE_MY_SHIPPING_PROFILE_URL, (route) => {
 		const profile = connectRequestMessage(route).profile;
@@ -988,6 +996,7 @@ export async function mockBuyerAddresses(
 				etag: `etag-${a.id}`,
 			})),
 			nextPageToken: "",
+			enabledRegionCodes: ["TW"],
 		});
 	});
 }
@@ -1031,7 +1040,10 @@ async function mockBuyerDefaults(page: Page, accountId: string) {
 		});
 	});
 	const empty: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
-		["ListAddresses", { addresses: [], nextPageToken: "" }],
+		[
+			"ListAddresses",
+			{ addresses: [], nextPageToken: "", enabledRegionCodes: ["TW"] },
+		],
 		["ListMemberCards", { memberCards: [], nextPageToken: "" }],
 		["ListFavorites", { favorites: [], nextPageToken: "", totalSize: 0 }],
 		["ListFollows", { follows: [], nextPageToken: "", totalSize: 0 }],
@@ -1434,6 +1446,8 @@ export async function setupGatewayMocks(
 				}),
 			);
 		});
+	} else if (!identity.roles.includes("seller")) {
+		await mockMyStore(page, { id: identity.accountId });
 	}
 
 	await mockBuyerDefaults(page, identity.accountId);
@@ -1488,6 +1502,9 @@ export async function setupGatewayMocks(
 	});
 
 	await mockStoreOpening(page, opts.storeOpeningUnavailabilities ?? []);
+	await page.route(GET_MY_CLOSED_STORE_PAYOUTS_URL, (route) => {
+		void fulfillConnect(route, {});
+	});
 
 	await page.route(LIST_LINKED_IDENTITIES_URL, (route) => {
 		void fulfillConnect(route, {

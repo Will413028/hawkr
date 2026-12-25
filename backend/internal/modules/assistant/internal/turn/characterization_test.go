@@ -62,7 +62,6 @@ type fixtureDetail struct {
 	Status         string
 	SellerName     string
 	ShippingMethod string
-	RecipientName  string
 	PaymentMethod  string
 	Amount         int64
 	CreateTimeMs   int64
@@ -248,7 +247,7 @@ func (f fixture) orders() *fakeOrders {
 		if !ok {
 			continue
 		}
-		o.orders[i].ShippingMethod, o.orders[i].RecipientName, o.orders[i].ShippingFee = d.ShippingMethod, d.RecipientName, d.ShippingFee
+		o.orders[i].ShippingMethod, o.orders[i].ShippingFee = d.ShippingMethod, d.ShippingFee
 	}
 	for k, msg := range f.Backend.DetailError {
 		o.detailErrs[k] = errors.New(msg)

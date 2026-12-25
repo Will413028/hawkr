@@ -2,6 +2,7 @@ package seller
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -273,6 +274,9 @@ func TestListShippingZoneTemplatesReturnsTheOffshoreIslands(t *testing.T) {
 	resp, err := profileApp(t, &fakeShippingProfileModule{}).ListShippingZoneTemplates(ctxWithStore(currentStore()), connect.NewRequest(&pb.ListShippingZoneTemplatesRequest{}))
 	if err != nil || len(resp.Msg.GetTemplates()) != 1 || resp.Msg.GetTemplates()[0].GetKey() != shipzone.TemplateTaiwanOffshoreIslands || len(resp.Msg.GetTemplates()[0].GetMembers()) != 6 {
 		t.Fatalf("templates = %+v err=%v", resp, err)
+	}
+	if regions := resp.Msg.GetEnabledRegionCodes(); !slices.Equal(regions, []string{"TW"}) {
+		t.Fatalf("enabled regions = %v", regions)
 	}
 }
 

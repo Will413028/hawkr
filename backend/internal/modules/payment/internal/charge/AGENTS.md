@@ -4,7 +4,7 @@
 
 ## 不變量
 
-- 外部呼叫（provider、訂單 port）不在 transaction 內：先讀訂單，再一個 transaction 寫「建立中」的列、嘗試與補做 job，提交後在請求內帶列上的冪等鍵建立 PaymentIntent。守門：fake 的 `Violations`、`TestCreatePaymentCreatesTheIntentAfterCommitOutsideTheTransactionWithTheStoredKey`。
+- 外部呼叫（provider）不在 transaction 內：訂單內容由 `ordering` 交來，不自己讀；一個 transaction 寫「建立中」的列、嘗試與補做 job，提交後在請求內帶列上的冪等鍵建立 PaymentIntent。守門：fake 的 `Violations`、`TestCreatePaymentCreatesTheIntentAfterCommitOutsideTheTransactionWithTheStoredKey`。
 - 失敗或逾時回 pending（`CREATING`），補做 job 與掃描以同一把鍵重送；呼叫前先記有效嘗試的 `called_at`（獨立提交）；補做 job 延到請求內上限後。守門：`TestCreatePaymentWhenTheProviderFailsReturnsPendingAndTheJobRetriesWithTheSameKey`。
 - 搬錢呼叫的結果三分，查回才收斂（D68）：`ErrPermanent` 終局；一次嘗試一列一把鍵，鍵與呼叫狀態只在嘗試列（`payment_attempts`、`refund_attempts`、`movements`）；429 是 `ErrThrottled`，同鍵同列重試；只有被快取的拒絕（`ErrRetryableRefusal`，如餘額不足）且是這把鍵的第一次呼叫，才關閉目前嘗試、新增一列（付款三條路徑共用 `renewAttempt`）、不計期限；其餘不明，`ResendWindow`（23 小時）內同鍵重送，之後只以目前嘗試的鍵 `Find*` 查回：帶 `created` 下限（第一次呼叫前的時刻減 `ListClockSkew`）、翻到列表結束，查回失敗不算證明不存在（D16）；401／403 仍是不明，記 error log。守門：`TestAfterTheResendWindowAnUnknownCreateIsNeverReplayedWithoutProvenAbsence`。
 - 查回找到收下，查無滿 `NotFoundAfter`才 FAILED；連續查回失敗、與 provider 不符進 `ANOMALY`：佔住唯一索引與退款額度、補掃跳過、寫 error log，由 `ResolveAnomaly` 人工結案（核對證據；原因代碼與備註必填，同 transaction 寫 adminaudit）。守門：`TestAnUnknownMovementNotFoundIsFailedOnlyAfterTheWaitAndThenSentAsANewRow`。
@@ -16,8 +16,8 @@
 - 付款說明存在列上（至多 200 字，無商品名用訂單編號）；client_secret 不存，`GetPayment` 等待付款時向 provider 讀。守門：`TestGetPaymentReturnsTheSecretOnlyWhileAwaitingAndOnlyToTheOwner`。
 - provider 名稱 `stripe_payments` 與收款帳戶不同。Stripe 錯誤三分依 HTTP 狀態，查回用強一致列表、不用 Search。守門：`TestStripeMoneyErrorsAreClassifiedIntoThreeWays`。
 - 補掃：閒置的建立中列、久未讀的未結案付款、被取代又未結案的舊嘗試、有舊的未處理事件的付款。守門：`TestSweepQueuesIdleCreatesStaleReadsAndOldUnprocessedEvents`。
-- 賣家款項：轉帳與收回是同一張 `movements`，一列一次 provider 呼叫；一張訂單同時只有一筆 `CALLING` 或 `ANOMALY`（`movements_unsettled`）。金額由對平函式（`Reconcile`）依「應得 − 已移動」算定：保守應得扣掉 `PENDING`、`REFUNDING`、`SUCCEEDED`、`ANOMALY` 的退款，確認應得只扣 `REFUNDING`、`SUCCEEDED`；兩者之間不動錢（`FACTS_PENDING`）。暫時性拒絕延後重送、不設次數上限；永久拒絕停手到後台重新嘗試。守門：`TestReleaseTransfersTheWholeEntitlementOnceAndIsIdempotent`、`TestRandomEventSequencesSettleEveryOrderOrLeaveItBlockedWithAReason`。
-- 退款：鎖付款列、訂單應收列後以 `(訂單應收, request_key)` 冪等、加總這張訂單的非失敗退款（含 ANOMALY）守累計上限（訂單應收金額，不看移動、不看同付款別張訂單）；`REFUNDING` 由事件或掃描排的同步重讀到終局，發 `RefundChanged`。退款不記收回，建立、被接受、失敗各在同一個 transaction 排對平佇列，收回由對平決定。守門：`TestTwoOrderReceivablesUnderOnePaymentGetIndependentRefundCaps`、`TestARefundAfterTheFullTransferIsOnlyReversedOnceTheProviderAcceptsIt`。鎖順序見規格 §7。
+- 賣家款項：轉帳與收回是同一張 `movements`，一列一次 provider 呼叫；一張訂單同時只有一筆 `CALLING` 或 `ANOMALY`（`movements_unsettled`）。金額由對平函式（`Reconcile`）依「應得 − 已移動」算定：保守應得扣掉未 `WAIVED` 的退款，確認應得不含 `PENDING`、`ANOMALY`；兩者之間不動錢（`FACTS_PENDING`）。暫時性拒絕延後重送、不設次數上限；永久拒絕停手到後台重新嘗試。守門：`TestReleaseTransfersTheWholeEntitlementOnceAndIsIdempotent`、`TestRandomEventSequencesSettleEveryOrderOrLeaveItBlockedWithAReason`。
+- 退款：鎖付款列、訂單應收列後以 `(訂單應收, request_key)` 冪等、加總未 `WAIVED` 的退款守累計上限（訂單應收金額）；`refunds` 是義務、`refund_attempts` 是呼叫，`refunds.status` 只由 `recompute` 寫。退款不記收回，建立、嘗試結果、結案各在同一個 transaction 排對平佇列，收回由對平決定。守門：`TestTwoOrderReceivablesUnderOnePaymentGetIndependentRefundCaps`、`TestARefundAfterTheFullTransferIsOnlyReversedOnceTheProviderAcceptsIt`。鎖順序見規格 §7。
 - schema 守移動與退款的不變量：`TestTheSchemaGuardsTheMovementAndRefundInvariants`；狀態型別與 CHECK 相同：`TestStatusTypesMatchTheSchemaChecks`。
 - 關閉：`CloseForOrder` 排 `payment.charge_close`，`Close` 在 transaction 外取消；建立中先等建立收斂（job snooze）才取消，不留孤兒 PaymentIntent。
 - 不負責：訂單狀態、逾期與自動退款的判斷（訂單一方）。

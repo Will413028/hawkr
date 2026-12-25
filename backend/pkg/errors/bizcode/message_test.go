@@ -4,8 +4,8 @@ import "testing"
 
 func TestMessage_CoversRepresentativeCodes(t *testing.T) {
 	for _, code := range []int32{
-		InsufficientStock,
-		CheckoutLockFailed,
+		CouponNotFound,
+		PaymentAlreadyExists,
 	} {
 		if Message(code) == "" {
 			t.Errorf("Message(%d) 為空，錯誤碼.md 有登記訊息", code)

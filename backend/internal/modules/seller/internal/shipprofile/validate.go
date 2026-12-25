@@ -19,7 +19,7 @@ type collector struct {
 }
 
 func (c *collector) add(field string, message uitext.Message) {
-	c.violations = append(c.violations, apperr.FieldViolation{Field: field, Message: message.Text})
+	c.violations = append(c.violations, apperr.UserViolation(field, message))
 	if c.summary.Text == "" {
 		c.summary = message
 	}

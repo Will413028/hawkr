@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "buyer-user-sentence-locale-pinned-zh-tw",
+      "stack": "go",
+      "file": "backend/internal/modules/buyer/internal/block/block.go",
+      "old": "text.BuyerCannotBlockSelf(uitext.LocaleFrom(ctx))",
+      "new": "text.BuyerCannotBlockSelf(uitext.ZhTW)",
+      "test": "internal/modules/buyer ^TestBlockingYourselfAnswersInTheRequestLocale$",
+      "why": "買家的使用者句固定成 zh-TW"
+    },
+    {
+      "id": "ordering-user-sentence-locale-pinned-zh-tw",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/internal/lifecycle/create_payment.go",
+      "old": "text.OrderingPaymentOrdersRequired(l)",
+      "new": "text.OrderingPaymentOrdersRequired(uitext.ZhTW)",
+      "test": "internal/modules/ordering/internal/lifecycle ^TestCreatePaymentAnswersAnEmptyRequestInTheRequestLocale$",
+      "why": "買家的使用者句固定成 zh-TW"
+    },
+    {
+      "id": "payment-user-sentence-locale-pinned-zh-tw",
+      "stack": "go",
+      "file": "backend/internal/modules/payment/internal/account/sync.go",
+      "old": "func (s *Service) CreateOnboardingSession(ctx context.Context, storeID int64, returnURL, refreshURL string, runtimes []model.EmbeddedRuntime) (model.OnboardingSession, error) {\n\tl := uitext.LocaleFrom(ctx)\n\tif s.d.Provider == nil {\n\t\treturn nil, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOnboardingNotConfigured(l))\n\t}\n\tif err := model.Positive(storeID); err != nil {\n\t\treturn nil, err\n\t}\n\t",
+      "new": "func (s *Service) CreateOnboardingSession(ctx context.Context, storeID int64, returnURL, refreshURL string, runtimes []model.EmbeddedRuntime) (model.OnboardingSession, error) {\n\tl := uitext.LocaleFrom(ctx)\n\tif s.d.Provider == nil {\n\t\treturn nil, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOnboardingNotConfigured(uitext.ZhTW))\n\t}\n\tif err := model.Positive(storeID); err != nil {\n\t\treturn nil, err\n\t}\n\t",
+      "test": "internal/modules/payment/internal/account ^TestOnboardingWithoutAProviderAnswersTheSellerInTheRequestLocale$",
+      "why": "賣家的使用者句固定成 zh-TW"
+    },
+    {
+      "id": "payment-provider-text-shown-to-user",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/charge/service.go",
+      "old": "return model.Payment{}, apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.PaymentPaymentInfoUnavailable(uitext.LocaleFrom(ctx))), err)",
+      "new": "return model.Payment{}, apperr.ForUser(apperr.KindUnavailable, uitext.StoredContent(uitext.LocaleFrom(ctx), err.Error()))",
+      "test": "internal/modules/payment ^TestGetPaymentReturnsTheSecretOnlyWhileAwaitingAndOnlyToTheOwner$",
+      "why": "金流商回傳的原文當成使用者句送出"
+    }
+  ]
+}

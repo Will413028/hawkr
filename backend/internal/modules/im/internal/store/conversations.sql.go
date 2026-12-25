@@ -174,7 +174,11 @@ func (q *Queries) GetConversation(ctx context.Context, id uuid.UUID) (ImConversa
 const getConversationStoreBuyer = `-- name: GetConversationStoreBuyer :one
 SELECT c.id, c.buyer_id, c.store_id, c.last_seq, c.store_last_read_seq AS read_seq, c.buyer_last_read_seq AS peer_read_seq, c.last_message_at,
        m.id AS message_id, m.sender_kind, m.message_type, m.content, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden
+       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden,
+       CASE WHEN m.sender_kind = 'BUYER'
+            THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
+            ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
+       END::boolean AS author_gone
 FROM im.conversations AS c
 JOIN im.messages AS m ON m.conversation_id = c.id AND m.seq = c.last_seq
 LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
@@ -200,6 +204,7 @@ type GetConversationStoreBuyerRow struct {
 	Content       *string
 	ErasedAt      *time.Time
 	Hidden        bool
+	AuthorGone    bool
 }
 
 func (q *Queries) GetConversationStoreBuyer(ctx context.Context, arg GetConversationStoreBuyerParams) (GetConversationStoreBuyerRow, error) {
@@ -219,6 +224,7 @@ func (q *Queries) GetConversationStoreBuyer(ctx context.Context, arg GetConversa
 		&i.Content,
 		&i.ErasedAt,
 		&i.Hidden,
+		&i.AuthorGone,
 	)
 	return i, err
 }
@@ -226,7 +232,11 @@ func (q *Queries) GetConversationStoreBuyer(ctx context.Context, arg GetConversa
 const listConversationsBuyer = `-- name: ListConversationsBuyer :many
 SELECT c.id, c.buyer_id, c.store_id, c.last_seq, c.buyer_last_read_seq AS read_seq, c.store_last_read_seq AS peer_read_seq, c.last_message_at,
        m.id AS message_id, m.sender_kind, m.message_type, m.content, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden
+       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden,
+       CASE WHEN m.sender_kind = 'BUYER'
+            THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
+            ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
+       END::boolean AS author_gone
 FROM im.conversations AS c
 JOIN im.messages AS m ON m.conversation_id = c.id AND m.seq = c.last_seq
 LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
@@ -257,6 +267,7 @@ type ListConversationsBuyerRow struct {
 	Content       *string
 	ErasedAt      *time.Time
 	Hidden        bool
+	AuthorGone    bool
 }
 
 func (q *Queries) ListConversationsBuyer(ctx context.Context, arg ListConversationsBuyerParams) ([]ListConversationsBuyerRow, error) {
@@ -287,6 +298,7 @@ func (q *Queries) ListConversationsBuyer(ctx context.Context, arg ListConversati
 			&i.Content,
 			&i.ErasedAt,
 			&i.Hidden,
+			&i.AuthorGone,
 		); err != nil {
 			return nil, err
 		}
@@ -301,7 +313,11 @@ func (q *Queries) ListConversationsBuyer(ctx context.Context, arg ListConversati
 const listConversationsStore = `-- name: ListConversationsStore :many
 SELECT c.id, c.buyer_id, c.store_id, c.last_seq, c.store_last_read_seq AS read_seq, c.buyer_last_read_seq AS peer_read_seq, c.last_message_at,
        m.id AS message_id, m.sender_kind, m.message_type, m.content, m.erased_at,
-       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden
+       (h.id IS NOT NULL OR EXISTS (SELECT 1 FROM seller.pub_content_takedowns() AS td WHERE td.content_kind = 'CHAT_MESSAGE' AND td.content_id = m.id))::boolean AS hidden,
+       CASE WHEN m.sender_kind = 'BUYER'
+            THEN EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() AS cb WHERE cb.buyer_id = c.buyer_id)
+            ELSE EXISTS (SELECT 1 FROM seller.pub_retired_stores() AS rs WHERE rs.store_id = c.store_id)
+       END::boolean AS author_gone
 FROM im.conversations AS c
 JOIN im.messages AS m ON m.conversation_id = c.id AND m.seq = c.last_seq
 LEFT JOIN im.hides AS h ON h.message_id = m.id AND h.restored_at IS NULL
@@ -332,6 +348,7 @@ type ListConversationsStoreRow struct {
 	Content       *string
 	ErasedAt      *time.Time
 	Hidden        bool
+	AuthorGone    bool
 }
 
 func (q *Queries) ListConversationsStore(ctx context.Context, arg ListConversationsStoreParams) ([]ListConversationsStoreRow, error) {
@@ -362,6 +379,7 @@ func (q *Queries) ListConversationsStore(ctx context.Context, arg ListConversati
 			&i.Content,
 			&i.ErasedAt,
 			&i.Hidden,
+			&i.AuthorGone,
 		); err != nil {
 			return nil, err
 		}

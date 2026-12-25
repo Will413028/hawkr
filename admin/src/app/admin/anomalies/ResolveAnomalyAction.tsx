@@ -53,7 +53,7 @@ export default function ResolveAnomalyAction({
 	if (targets.length === 0) return null;
 
 	const confirm = async (draft: ResolveDraft) => {
-		if (!selected) throw new Error("沒有選定要結案的物件");
+		if (!selected) throw new Error("no target selected to resolve");
 		const result = await runAction(
 			() => mutation.mutateAsync(resolveAnomalyRequest(selected, draft)),
 			{ fallback: RESOLVE_FAILED_TEXT, conflictText: RESOLVE_FAILED_TEXT },

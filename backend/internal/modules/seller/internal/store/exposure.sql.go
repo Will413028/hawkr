@@ -178,20 +178,20 @@ func (q *Queries) StampFirstExposedIfExposableByStore(ctx context.Context, arg S
 }
 
 const storeRequirementFlags = `-- name: StoreRequirementFlags :many
-SELECT f.store_id, f.active, f.not_pending_deletion, f.kyc_approved, f.transfers_active, f.has_store_name, f.has_logo, f.has_address
+SELECT f.store_id, f.active, f.not_closing, f.kyc_approved, f.transfers_active, f.has_store_name, f.has_logo, f.has_address
 FROM seller.store_requirement_flags f
 WHERE f.store_id = ANY($1::bigint[])
 `
 
 type StoreRequirementFlagsRow struct {
-	StoreID            int64
-	Active             bool
-	NotPendingDeletion bool
-	KycApproved        bool
-	TransfersActive    bool
-	HasStoreName       bool
-	HasLogo            bool
-	HasAddress         bool
+	StoreID         int64
+	Active          bool
+	NotClosing      bool
+	KycApproved     bool
+	TransfersActive bool
+	HasStoreName    bool
+	HasLogo         bool
+	HasAddress      bool
 }
 
 func (q *Queries) StoreRequirementFlags(ctx context.Context, storeIds []int64) ([]StoreRequirementFlagsRow, error) {
@@ -206,7 +206,7 @@ func (q *Queries) StoreRequirementFlags(ctx context.Context, storeIds []int64) (
 		if err := rows.Scan(
 			&i.StoreID,
 			&i.Active,
-			&i.NotPendingDeletion,
+			&i.NotClosing,
 			&i.KycApproved,
 			&i.TransfersActive,
 			&i.HasStoreName,

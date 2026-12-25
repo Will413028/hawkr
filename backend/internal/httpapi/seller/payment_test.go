@@ -26,6 +26,8 @@ import (
 )
 
 type paymentModule struct {
+	owed bool
+
 	account       payment.Account
 	configured    bool
 	sessionFor    int64
@@ -269,6 +271,28 @@ func TestGetMyOrderEarningsReturnsTheNetAndTheOutstandingAmount(t *testing.T) {
 	}
 }
 
+func TestGetMyOrderEarningsMapsTheDisputes(t *testing.T) {
+	amount := int64(30)
+	closed := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	m := &paymentModule{order: payment.OrderEarnings{Disputes: []payment.SellerDispute{
+		{Outcome: payment.DisputeOutcomeLost, Amount: &amount, Currency: "USD", ClosedAt: &closed},
+		{Outcome: payment.DisputeOutcomeOpen},
+		{Outcome: payment.DisputeOutcomeOpen, PlatformAbsorbed: true},
+		{Outcome: payment.DisputeOutcomeWon},
+	}}}
+	app := &App{payments: m}
+	got, err := app.GetMyOrderEarnings(ctxWithStore(currentStore()), connect.NewRequest(&pb.GetMyOrderEarningsRequest{OrderNo: "A1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := got.Msg.GetDisputes()
+	if len(d) != 4 || d[0].GetStatus() != paymentpb.PaymentDisputeStatus_PAYMENT_DISPUTE_STATUS_LOST || !proto.Equal(d[0].GetAmount(), usd(30)) || !d[0].GetCloseTime().AsTime().Equal(closed) ||
+		d[1].GetStatus() != paymentpb.PaymentDisputeStatus_PAYMENT_DISPUTE_STATUS_OPEN || d[1].GetAmount() != nil || d[1].GetCloseTime() != nil || d[1].GetPlatformAbsorbed() ||
+		!d[2].GetPlatformAbsorbed() || d[3].GetStatus() != paymentpb.PaymentDisputeStatus_PAYMENT_DISPUTE_STATUS_WON {
+		t.Fatalf("disputes = %v", d)
+	}
+}
+
 func TestGetMyOrderEarningsPassesNotFoundThrough(t *testing.T) {
 	app := &App{payments: &paymentModule{err: apperr.NotFound("找不到這張訂單的入帳")}}
 	_, err := app.GetMyOrderEarnings(ctxWithStore(currentStore()), connect.NewRequest(&pb.GetMyOrderEarningsRequest{OrderNo: "X"}))
@@ -295,4 +319,17 @@ func TestGetMyOrderEarningsOmitsTheNetAmountWhileTheSettlementCurrencyIsUnknown(
 	if got.Msg.GetNetAmount() != nil || got.Msg.GetOutstandingAmount() != nil || got.Msg.GetHoldReason() != paymentpb.EarningsHoldReason_EARNINGS_HOLD_REASON_PROCESSING {
 		t.Fatalf("got=%v", got.Msg)
 	}
+}
+
+func (p *paymentModule) HasUnsettledPayouts(context.Context, int64) (bool, error) {
+	return p.owed, nil
+}
+
+type closingOrders struct {
+	count int32
+	err   error
+}
+
+func (o *closingOrders) CountUnsettledOrders(context.Context, int64, int64) (int32, error) {
+	return o.count, o.err
 }

@@ -36,18 +36,68 @@ type PaymentAccount struct {
 	PurgeReplayRequestedAt *time.Time
 	RequirementsDeadline   *time.Time
 	FirstActivatedAt       *time.Time
+	PurgeDeferredAt        *time.Time
+}
+
+type PaymentClosedStore struct {
+	StoreID  int64
+	ClosedAt time.Time
 }
 
 type PaymentDispute struct {
-	ID                uuid.UUID
-	Provider          string
-	ExternalDisputeID string
-	PaymentID         uuid.UUID
-	ExternalPaymentID string
-	Status            string
-	OpenedAt          time.Time
-	ClosedAt          *time.Time
-	FetchedAt         time.Time
+	ID                   uuid.UUID
+	Provider             string
+	ExternalDisputeID    string
+	PaymentID            uuid.UUID
+	ExternalPaymentID    string
+	Status               string
+	OpenedAt             time.Time
+	ClosedAt             *time.Time
+	FetchedAt            time.Time
+	Amount               *int64
+	Currency             *string
+	SettlementCurrency   *string
+	SettlementDebited    *int64
+	PlatformAbsorbedAt   *time.Time
+	Allocation           *string
+	DebitUnreadableSince *time.Time
+	AllocationDecidedAt  *time.Time
+}
+
+type PaymentDisputeDeduction struct {
+	DisputeID      uuid.UUID
+	PaymentOrderID uuid.UUID
+	Closed         bool
+	AwaitingRecord bool
+	Amount         int64
+}
+
+type PaymentDisputeOrder struct {
+	DisputeID        uuid.UUID
+	PaymentOrderID   uuid.UUID
+	Weight           int64
+	SettlementAmount *int64
+	AssignedBy       *int64
+}
+
+type PaymentDisputeState struct {
+	DisputeID       uuid.UUID
+	Effective       bool
+	Outcome         string
+	AwaitingRecord  bool
+	NeedsAssignment bool
+	DebitBlocked    bool
+}
+
+type PaymentExternalPayout struct {
+	ID             uuid.UUID
+	PaymentOrderID uuid.UUID
+	Amount         int64
+	Currency       string
+	TransferredOn  time.Time
+	Reference      string
+	AdminID        int64
+	CreatedAt      time.Time
 }
 
 type PaymentMovement struct {
@@ -125,32 +175,69 @@ type PaymentPaymentOrder struct {
 }
 
 type PaymentRefund struct {
-	ID                  uuid.UUID
-	PaymentOrderID      uuid.UUID
-	RequestKey          string
-	Amount              int64
-	Currency            string
-	SettlementCurrency  *string
-	SettlementAmount    *int64
-	ExchangeRate        pgtype.Numeric
-	SettlementOverdueAt *time.Time
-	Auto                bool
-	Status              string
-	ExternalRefundID    *string
-	FailureReason       *string
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
+	ID              uuid.UUID
+	PaymentOrderID  uuid.UUID
+	RequestKey      string
+	Amount          int64
+	Currency        string
+	Auto            bool
+	Status          string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	StatusChangedAt time.Time
 }
 
 type PaymentRefundAttempt struct {
-	ID               uuid.UUID
+	ID                  uuid.UUID
+	RefundID            uuid.UUID
+	ExternalRefundID    *string
+	CalledAt            *time.Time
+	LookupFailures      int32
+	State               *string
+	FailureReason       *string
+	ClosedAt            *time.Time
+	CreatedAt           time.Time
+	SettlementAmount    *int64
+	ExchangeRate        pgtype.Numeric
+	SettlementOverdueAt *time.Time
+}
+
+type PaymentRefundClosure struct {
+	ID            uuid.UUID
+	RefundID      uuid.UUID
+	Kind          string
+	AdminID       int64
+	Reason        *string
+	Reference     *string
+	DisputeID     *uuid.UUID
+	TransferredOn *time.Time
+	CreatedAt     time.Time
+	VoidedAt      *time.Time
+}
+
+type PaymentRefundCurrentAttempt struct {
 	RefundID         uuid.UUID
+	AttemptID        uuid.UUID
 	ExternalRefundID *string
-	CalledAt         *time.Time
-	LookupFailures   int32
-	State            *string
-	ClosedAt         *time.Time
-	CreatedAt        time.Time
+	FailureReason    *string
+}
+
+type PaymentRefundDeduction struct {
+	ID               uuid.UUID
+	PaymentOrderID   uuid.UUID
+	PaymentID        uuid.UUID
+	Amount           int64
+	Status           string
+	SettlementAmount *int64
+}
+
+type PaymentRefundDuplicate struct {
+	ID         uuid.UUID
+	RefundID   uuid.UUID
+	AttemptID  uuid.UUID
+	FoundAt    time.Time
+	Resolution *string
+	ResolvedAt *time.Time
 }
 
 type PaymentSettleQueue struct {

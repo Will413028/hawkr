@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
 import { ImageCropDialog } from "@/components/ui/ImageCropDialog";
 import { formatOrderMoney } from "@/features/orders/components/orderPresentation";
+import { actionErrorText } from "@/lib/connect/error-text";
 import {
 	useBuyerOrder,
 	useRefreshBuyerOrders,
@@ -50,6 +51,7 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 		null,
 	);
 	const defaultErrors = useDefaultErrorText();
+	const te = useTranslations("errors.account");
 	const [error, setError] = React.useState<string | null>(null);
 	const [pendingCrop, setPendingCrop] = React.useState<{
 		item: OrderLine;
@@ -102,7 +104,7 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 		if (!draft || draft.submitted || !files || files.length === 0) return;
 		const room = REVIEW_PHOTO_LIMIT - draft.photos.length;
 		if (room <= 0) {
-			setError(`最多只能上傳 ${REVIEW_PHOTO_LIMIT} 張照片`);
+			setError(te("reviewPhotoLimit", { limit: REVIEW_PHOTO_LIMIT }));
 			return;
 		}
 		setError(null);
@@ -137,7 +139,7 @@ export default function ReviewClient({ orderNo }: { orderNo: string }) {
 				},
 			}));
 		} catch (e) {
-			setError(e instanceof Error ? e.message : "照片上傳失敗");
+			setError(actionErrorText(e, defaultErrors));
 			setDrafts((prev) => ({
 				...prev,
 				[key]: { ...prev[key], uploading: false },

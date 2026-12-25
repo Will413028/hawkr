@@ -19,6 +19,6 @@ func newCRM(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module, s
 }
 
 func subscribeCRM(bus *events.Bus, m *crm.Module) {
-	events.SubscribeNamed(bus, "crm.buyer_deleted", m.OnBuyerDeleted)
+	events.SubscribeNamed(bus, "crm.buyer_erasable", m.OnBuyerErasable)
 	events.SubscribeNamed(bus, "crm.store_retired", m.OnStoreRetired)
 }

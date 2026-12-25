@@ -31,7 +31,7 @@ import {
 import { useStoreDetail } from "@/app/admin/merchants/[id]/use-store-detail";
 import { Button, StatusBadge } from "@/components/UI";
 import { type ConflictText, runAction } from "@/lib/connect-action";
-import { connectErrorText } from "@/lib/error-text";
+import { connectErrorText, ShownError } from "@/lib/error-text";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
 import { useScrollToHash } from "@/lib/use-scroll-to-hash";
 import MoveReportDialog from "../../[id]/MoveReportDialog";
@@ -136,7 +136,7 @@ export default function CaseDetailPage() {
 		conflictText: ConflictText = CASE_CONFLICT_TEXT,
 	): Promise<void> => {
 		const result = await runAction(call, { reload, fallback, conflictText });
-		if (!result.ok) throw new Error(result.text);
+		if (!result.ok) throw new ShownError(result.text);
 		setDialog(null);
 		setNotice(null);
 	};

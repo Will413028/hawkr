@@ -49,7 +49,7 @@ func TestSynchronousSubscribersOnlyEnqueue(t *testing.T) {
 		}
 	}
 	if found != 3 {
-		t.Fatalf("subscribers.go 有 %d 個訂閱者，預期 3 個（AccountDeleted、BuyerDeleted、StoreRetired）", found)
+		t.Fatalf("subscribers.go 有 %d 個訂閱者，預期 3 個（AccountErasable、BuyerErasable、StoreRetired）", found)
 	}
 }
 

@@ -16,12 +16,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -31,7 +31,15 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 func newDB(t *testing.T) *db.DB {
 	t.Helper()
-	return pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "procurement", Dir: Migrations()}))
+	return pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "procurement", Dir: Migrations()}),
+		testdb.Migrations(migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
+}
+
+func testParties() preservation.PartyAccounts {
+	return preservation.PartyAccounts{
+		Buyer: func(_ context.Context, id int64) (int64, error) { return id + 1000, nil },
+		Store: func(_ context.Context, id int64) (int64, error) { return id + 2000, nil },
+	}
 }
 
 var epoch = time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC)
@@ -467,7 +475,7 @@ func snap(ctx context.Context, t *testing.T, d *db.DB, c chain) snapshotOfBuyer 
 	return s
 }
 
-func TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T) {
+func TestErasingABuyerRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
@@ -479,11 +487,13 @@ func TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T)
 	}); err != nil || n != 1 {
 		t.Fatalf("未發布的需求也有一張核准（候選集被它引用）：n=%d err=%v", n, err)
 	}
+	unfinishedPreview(ctx, t, d, published)
 	bystander := seed(ctx, t, q, 42, true)
-	m := New(Deps{DB: d, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake()})
+	exec(ctx, t, d, `INSERT INTO procurement.deleted_run_keys (buyer_id, client_request_id, deleted_at) VALUES (41, $1, $3), (42, $2, $3)`, id(), id(), epoch)
+	m := New(Deps{DB: d, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake(), Parties: testParties()})
 
 	deleteBuyer := func() error {
-		return d.InTx(ctx, func(ctx context.Context) error { return m.OnBuyerDeleted(ctx, buyer.BuyerDeleted{BuyerID: 41}) })
+		return m.retention.Erase(ctx, 41)
 	}
 	if err := deleteBuyer(); err != nil {
 		t.Fatal(err)
@@ -512,6 +522,9 @@ func TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T)
 		count(ctx, t, d, "rfq_publication_approvals", "id = $1 AND candidate_set_id = $2", published.approval, published.candidateSet) != 1 {
 		t.Fatalf("發布、接受單與核准要保留：%+v", s)
 	}
+	if n := count(ctx, t, d, "rfq_publication_approvals", "request_id = $1 AND id <> $2", published.request, published.approval); n != 0 {
+		t.Fatalf("已發布需求上沒執行的發布預覽要刪除，還有 %d 列", n)
+	}
 	for _, kept := range []struct{ table, where string }{
 		{"rfq_publication_invites", "id = $1"}, {"seller_responses", "id = $1"}, {"rfq_publication_approval_recipients", "approval_id = $1"},
 	} {
@@ -523,12 +536,15 @@ func TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T)
 	if b := snap(ctx, t, d, bystander); b.requests != 1 || b.conversations != 1 || b.turns != 1 || b.runs != 1 || b.usage != 1 || b.publishedRequestBuyerNull {
 		t.Fatalf("別的買家不受影響：%+v", b)
 	}
+	if mine, others := count(ctx, t, d, "deleted_run_keys", "buyer_id = 41"), count(ctx, t, d, "deleted_run_keys", "buyer_id = 42"); mine != 0 || others != 1 {
+		t.Fatalf("刪掉的送出鍵：本人 %d 列要 0，別人 %d 列要 1", mine, others)
+	}
 	if err := deleteBuyer(); err != nil {
 		t.Fatalf("重送要冪等：%v", err)
 	}
 }
 
-func TestBuyerDeletedIsAtomicWhenALaterStepFails(t *testing.T) {
+func TestErasingABuyerIsAtomicWhenALaterStepFails(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
@@ -538,10 +554,10 @@ func TestBuyerDeletedIsAtomicWhenALaterStepFails(t *testing.T) {
 		CREATE TRIGGER fail_usage_delete BEFORE DELETE ON procurement.usage FOR EACH ROW EXECUTE FUNCTION procurement.fail_usage_delete();`); err != nil {
 		t.Fatal(err)
 	}
-	m := New(Deps{DB: d, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake()})
-	err := d.InTx(ctx, func(ctx context.Context) error { return m.OnBuyerDeleted(ctx, buyer.BuyerDeleted{BuyerID: 51}) })
+	m := New(Deps{DB: d, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake(), Parties: testParties()})
+	err := m.retention.Erase(ctx, 51)
 	if err == nil {
-		t.Fatal("注入的失敗要讓 OnBuyerDeleted 回錯")
+		t.Fatal("注入的失敗要讓清除回錯")
 	}
 	s := snap(ctx, t, d, c)
 	if s.conversations != 1 || s.turns != 1 || s.runs != 1 || s.candidateSets != 1 || s.usage != 1 || s.publishedRequestBuyerNull {
@@ -655,7 +671,7 @@ func TestDeletingACandidateSetReferencedByAnApprovalIsRestricted(t *testing.T) {
 	}
 }
 
-func TestBuyerDeletedDeletesRunsBeforeAnonymizingPublications(t *testing.T) {
+func TestErasingABuyerDeletesRunsBeforeAnonymizingPublications(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
@@ -663,8 +679,8 @@ func TestBuyerDeletedDeletesRunsBeforeAnonymizingPublications(t *testing.T) {
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO procurement.agent_run_events (run_id, seq, event_type, occurred_at, created_at) VALUES ($1, 1, 'text', $2, $2)`, c.run, epoch); err != nil {
 		t.Fatal(err)
 	}
-	m := New(Deps{DB: d, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake()})
-	if err := d.InTx(ctx, func(ctx context.Context) error { return m.OnBuyerDeleted(ctx, buyer.BuyerDeleted{BuyerID: 51}) }); err != nil {
+	m := New(Deps{DB: d, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake(), Parties: testParties()})
+	if err := m.retention.Erase(ctx, 51); err != nil {
 		t.Fatal(err)
 	}
 	for _, tbl := range []string{"agent_runs", "agent_run_inputs", "agent_run_events"} {

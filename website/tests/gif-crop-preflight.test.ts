@@ -80,7 +80,7 @@ test("GIF preflight rejects out-of-bounds frame descriptors before decode", () =
 				gifBytes({ frameWidth: 4096, frameHeight: 4096 }).buffer,
 			),
 		(error: unknown) =>
-			error instanceof GifPreflightError && error.code === "invalid-file",
+			error instanceof GifPreflightError && error.failure === "invalid-file",
 	);
 });
 
@@ -91,12 +91,12 @@ test("GIF preflight bounds extension-object allocation and truncated data", () =
 	assert.throws(
 		() => preflightAnimatedGif(gifBytes({ beforeImage: emptyComments }).buffer),
 		(error: unknown) =>
-			error instanceof GifPreflightError && error.code === "resource-limit",
+			error instanceof GifPreflightError && error.failure === "resource-limit",
 	);
 	assert.throws(
 		() => preflightAnimatedGif(gifBytes({ trailer: false }).buffer),
 		(error: unknown) =>
-			error instanceof GifPreflightError && error.code === "invalid-file",
+			error instanceof GifPreflightError && error.failure === "invalid-file",
 	);
 });
 
@@ -202,7 +202,8 @@ test("metadata keeps hard source-frame and compressed-byte budgets", () => {
 		assert.throws(
 			() => preflightAnimatedGif(buffer),
 			(error: unknown) =>
-				error instanceof GifPreflightError && error.code === "resource-limit",
+				error instanceof GifPreflightError &&
+				error.failure === "resource-limit",
 		);
 	}
 });

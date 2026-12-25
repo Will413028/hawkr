@@ -33,7 +33,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/content/v1alpha1/contentv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -49,6 +48,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -117,7 +117,7 @@ func setup(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Buyer: &buyer.Module{}, Social: &social.Module{}, Ready: d.Ping, Content: m, Identity: id, Deletion: &accountdeletion.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: &seller.Module{}, Social: &social.Module{}, Now: time.Now, Logger: log}), Images: images, Logger: log})
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Buyer: &buyer.Module{}, Social: &social.Module{}, Ready: d.Ping, Content: m, Identity: id, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: &seller.Module{}, Social: &social.Module{}, Now: time.Now, Logger: log}), Images: images, Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,6 +150,7 @@ const mediaOrigin = "https://media.example.test"
 type errorDetails struct {
 	localized string
 	fields    []string
+	sentences []string
 }
 
 func wantError(t *testing.T, err error, code connect.Code, reason string) errorDetails {
@@ -173,6 +174,7 @@ func wantError(t *testing.T, err error, code connect.Code, reason string) errorD
 		case *errdetails.BadRequest:
 			for _, f := range m.GetFieldViolations() {
 				out.fields = append(out.fields, f.GetField())
+				out.sentences = append(out.sentences, f.GetLocalizedMessage().GetMessage())
 			}
 		}
 	}
@@ -191,7 +193,7 @@ func TestErrorsCarryUserTextAndFieldPaths(t *testing.T) {
 	noTitle.Title = " "
 	_, err := f.admin.CreateBanner(ctx, connect.NewRequest(&adminpb.CreateBannerRequest{Banner: noTitle}))
 	d := wantError(t, err, connect.CodeInvalidArgument, "")
-	if d.localized != "標題 必填" || strings.Join(d.fields, ",") != "banner.title" {
+	if d.localized != "標題必填" || strings.Join(d.fields, ",") != "banner.title" {
 		t.Fatalf("標題空白：文字 %q、欄位 %v", d.localized, d.fields)
 	}
 
@@ -245,35 +247,39 @@ func TestEveryModuleFieldMapsToARequestPath(t *testing.T) {
 		return err
 	}
 	cases := []struct {
-		name string
-		err  error
-		want string
+		name      string
+		err       error
+		want      string
+		developer bool
 	}{
-		{"banner 標題", banner(func(b *adminpb.Banner) { b.Title = "" }), "banner.title"},
-		{"banner 按鈕文字", banner(func(b *adminpb.Banner) { b.ButtonText = "一二三四五六七八九十一二三" }), "banner.button_text"},
+		{"banner 標題", banner(func(b *adminpb.Banner) { b.Title = "" }), "banner.title", false},
+		{"banner 按鈕文字", banner(func(b *adminpb.Banner) { b.ButtonText = "一二三四五六七八九十一二三" }), "banner.button_text", false},
 		{"banner 結束時間", banner(func(b *adminpb.Banner) {
 			b.StartTime, b.EndTime = timestamppb.New(time.Now()), timestamppb.New(time.Now().Add(-time.Hour))
-		}), "banner.end_time"},
-		{"banner 沒有點擊行為", banner(func(b *adminpb.Banner) { b.Action = nil }), "banner.action"},
+		}), "banner.end_time", false},
+		{"banner 沒有點擊行為", banner(func(b *adminpb.Banner) { b.Action = nil }), "banner.action", false},
 		{"banner 行為的網址", banner(func(b *adminpb.Banner) {
 			b.Action = &contentpb.BannerAction{Kind: &contentpb.BannerAction_Url{Url: "ftp://x"}}
-		}), "banner.action.url"},
+		}), "banner.action.url", false},
 		{"banner 行為的商品", banner(func(b *adminpb.Banner) {
 			b.Action = &contentpb.BannerAction{Kind: &contentpb.BannerAction_ProductId{}}
-		}), "banner.action.product_id"},
+		}), "banner.action.product_id", false},
 		{"banner 行為的貼文", banner(func(b *adminpb.Banner) {
 			b.Action = &contentpb.BannerAction{Kind: &contentpb.BannerAction_PostId{}}
-		}), "banner.action.post_id"},
-		{"門檻的 App 類型", gate(func(g *adminpb.AppVersionGate) { g.AppType = 0 }), "app_version_gate.app_type"},
-		{"最低版本", gate(func(g *adminpb.AppVersionGate) { g.MinimumVersion = "1.2" }), "app_version_gate.minimum_version"},
-		{"商店網址", gate(func(g *adminpb.AppVersionGate) { g.StoreUrl = "javascript:alert(1)" }), "app_version_gate.store_url"},
-		{"檢查版本的 App 版本", check(func(r *contentpb.CheckAppVersionRequest) { r.ClientVersion = "" }), "client_version"},
+		}), "banner.action.post_id", false},
+		{"門檻的 App 類型", gate(func(g *adminpb.AppVersionGate) { g.AppType = 0 }), "app_version_gate.app_type", false},
+		{"最低版本", gate(func(g *adminpb.AppVersionGate) { g.MinimumVersion = "1.2" }), "app_version_gate.minimum_version", false},
+		{"商店網址", gate(func(g *adminpb.AppVersionGate) { g.StoreUrl = "javascript:alert(1)" }), "app_version_gate.store_url", false},
+		{"檢查版本的 App 版本", check(func(r *contentpb.CheckAppVersionRequest) { r.ClientVersion = "" }), "client_version", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			d := wantError(t, c.err, connect.CodeInvalidArgument, "")
-			if strings.Join(d.fields, ",") != c.want || d.localized == "" {
-				t.Fatalf("欄位 %v、文字 %q，預期 %s", d.fields, d.localized, c.want)
+			if strings.Join(d.fields, ",") != c.want || (d.localized == "") != c.developer {
+				t.Fatalf("欄位 %v、文字 %q，預期 %s、只給開發者 %v", d.fields, d.localized, c.want, c.developer)
+			}
+			if d.sentences[0] == "" || (d.sentences[0] == "參數錯誤") != c.developer {
+				t.Fatalf("欄位的文字 = %q，只給開發者 %v", d.sentences[0], c.developer)
 			}
 		})
 	}

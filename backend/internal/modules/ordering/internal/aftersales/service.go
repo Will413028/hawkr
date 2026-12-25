@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -21,10 +22,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
-)
-
-const (
-	notFoundOrder = "找不到這張訂單"
 )
 
 var (
@@ -110,13 +107,13 @@ func storeIs(id int64) viewer { return func(_, storeID int64) bool { return id >
 func (s *Service) afterSaleRef(ctx context.Context, id uuid.UUID, owns viewer) (store.GetAfterSaleOrderRow, error) {
 	ref, err := s.q(ctx).GetAfterSaleOrder(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ref, model.ErrAfterSaleNotFound
+		return ref, afterSaleNotFound(ctx)
 	}
 	if err != nil {
 		return ref, err
 	}
 	if !owns(ref.BuyerID, ref.StoreID) {
-		return ref, model.ErrAfterSaleNotFound
+		return ref, afterSaleNotFound(ctx)
 	}
 	return ref, nil
 }
@@ -124,13 +121,13 @@ func (s *Service) afterSaleRef(ctx context.Context, id uuid.UUID, owns viewer) (
 func (s *Service) orderRef(ctx context.Context, orderNo string, owns viewer) (store.GetOrderForFulfillmentByOrderNoRow, error) {
 	o, err := s.q(ctx).GetOrderForFulfillmentByOrderNo(ctx, orderNo)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return o, apperr.NotFound(notFoundOrder)
+		return o, orderNotFound(ctx)
 	}
 	if err != nil {
 		return o, err
 	}
 	if !owns(o.BuyerID, o.StoreID) {
-		return o, apperr.NotFound(notFoundOrder)
+		return o, orderNotFound(ctx)
 	}
 	return o, nil
 }
@@ -142,7 +139,7 @@ func (s *Service) lockOrder(ctx context.Context, id uuid.UUID) (order, error) {
 func (s *Service) lockReturn(ctx context.Context, id uuid.UUID) (store.LockReturnRequestRow, error) {
 	r, err := s.q(ctx).LockReturnRequest(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return r, model.ErrAfterSaleNotFound
+		return r, afterSaleNotFound(ctx)
 	}
 	return r, err
 }
@@ -150,7 +147,7 @@ func (s *Service) lockReturn(ctx context.Context, id uuid.UUID) (store.LockRetur
 func (s *Service) lockReport(ctx context.Context, id uuid.UUID) (store.LockNotReceivedReportRow, error) {
 	r, err := s.q(ctx).LockNotReceivedReport(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return r, model.ErrAfterSaleNotFound
+		return r, afterSaleNotFound(ctx)
 	}
 	return r, err
 }
@@ -253,17 +250,25 @@ func (s *Service) transitEnd(ctx context.Context, o order, from time.Time) (time
 }
 
 func statusInvalid() error {
-	return apperr.FailedPrecondition("after-sale status does not allow this operation").WithReason(apperr.ReasonAfterSaleStatusInvalid)
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "after-sale status does not allow this operation").WithReason(apperr.ReasonAfterSaleStatusInvalid)
 }
 
 func notAllowed() error {
-	return apperr.FailedPrecondition("the order does not accept this after-sale request").WithReason(apperr.ReasonAfterSaleNotAllowed)
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the order does not accept this after-sale request").WithReason(apperr.ReasonAfterSaleNotAllowed)
 }
 
 func limitReached() error {
-	return apperr.FailedPrecondition("this order has used all of its after-sale requests").WithReason(apperr.ReasonAfterSaleLimitReached)
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "this order has used all of its after-sale requests").WithReason(apperr.ReasonAfterSaleLimitReached)
 }
 
 func alreadyOpen() error {
-	return apperr.FailedPrecondition("the order already has an open after-sale request").WithReason(apperr.ReasonAfterSaleAlreadyOpen)
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the order already has an open after-sale request").WithReason(apperr.ReasonAfterSaleAlreadyOpen)
+}
+
+func orderNotFound(ctx context.Context) error {
+	return apperr.ForUser(apperr.KindNotFound, text.OrderingOrderNotFound(uitext.LocaleFrom(ctx)))
+}
+
+func afterSaleNotFound(ctx context.Context) error {
+	return model.Missing(model.ErrAfterSaleNotFound, apperr.ForUser(apperr.KindNotFound, text.OrderingAfterSaleNotFound(uitext.LocaleFrom(ctx))))
 }

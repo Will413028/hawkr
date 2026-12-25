@@ -58,7 +58,7 @@ func TestImTakedownSnapshotWrittenByOwnerInMeasureTransaction(t *testing.T) {
 	if len(rows) != 1 || rows[0].ContentID != ids[2] || rows[0].Content.Body != body || rows[0].StoreID != storeID {
 		t.Fatalf("措施提交後訊息的快照是當下的版本、保全中：%+v（原文 %q）", rows, body)
 	}
-	if n := f.count(t, "SELECT count(*) FROM preservation.holds WHERE owner_module = 'im' AND snapshot_id = $1 AND holder_kind = 'MEASURE' AND holder_id = $2 AND until IS NULL", snapshotID, created.Measure.ID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM preservation.holds WHERE owner_module = 'im' AND subject_id = ($1::uuid)::text AND holder_kind = 'MEASURE' AND holder_id = $2 AND until IS NULL", snapshotID, created.Measure.ID); n != 1 {
 		t.Fatalf("措施建立時應放置 indefinite preservation hold：%d", n)
 	}
 }
@@ -98,7 +98,7 @@ func TestReviewTakedownSnapshotWrittenByOwnerInMeasureTransaction(t *testing.T) 
 	if len(rows) != 1 || rows[0].ContentID != r.ID || rows[0].Content.Body != "不實的回覆" || rows[0].StoreID != storeID {
 		t.Fatalf("措施提交後回覆的快照是當下的版本、保全中：%+v", rows)
 	}
-	if n := f.count(t, "SELECT count(*) FROM preservation.holds WHERE owner_module = 'review' AND snapshot_id = $1 AND holder_kind = 'MEASURE' AND holder_id = $2 AND until IS NULL", snapshotID, created.Measure.ID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM preservation.holds WHERE owner_module = 'review' AND subject_id = ($1::uuid)::text AND holder_kind = 'MEASURE' AND holder_id = $2 AND until IS NULL", snapshotID, created.Measure.ID); n != 1 {
 		t.Fatalf("措施建立時應放置 indefinite preservation hold：%d", n)
 	}
 }

@@ -275,11 +275,13 @@ const (
 	// 已呼叫金流商，等結果。
 	PaymentRefundStatus_PAYMENT_REFUND_STATUS_REFUNDING PaymentRefundStatus = 2
 	// 退款成功。
-	PaymentRefundStatus_PAYMENT_REFUND_STATUS_SUCCEEDED PaymentRefundStatus = 3
-	// 退款失敗，不佔累計額度。
-	PaymentRefundStatus_PAYMENT_REFUND_STATUS_FAILED PaymentRefundStatus = 4
+	PaymentRefundStatus_PAYMENT_REFUND_STATUS_SUCCEEDED    PaymentRefundStatus = 3
+	PaymentRefundStatus_PAYMENT_REFUND_STATUS_NEEDS_ACTION PaymentRefundStatus = 4
 	// 與金流商對不起來：仍佔額度，待營運人工結案。
-	PaymentRefundStatus_PAYMENT_REFUND_STATUS_ANOMALY PaymentRefundStatus = 5
+	PaymentRefundStatus_PAYMENT_REFUND_STATUS_ANOMALY              PaymentRefundStatus = 5
+	PaymentRefundStatus_PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY  PaymentRefundStatus = 6
+	PaymentRefundStatus_PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE PaymentRefundStatus = 7
+	PaymentRefundStatus_PAYMENT_REFUND_STATUS_WAIVED               PaymentRefundStatus = 8
 )
 
 // Enum value maps for PaymentRefundStatus.
@@ -289,16 +291,22 @@ var (
 		1: "PAYMENT_REFUND_STATUS_PENDING",
 		2: "PAYMENT_REFUND_STATUS_REFUNDING",
 		3: "PAYMENT_REFUND_STATUS_SUCCEEDED",
-		4: "PAYMENT_REFUND_STATUS_FAILED",
+		4: "PAYMENT_REFUND_STATUS_NEEDS_ACTION",
 		5: "PAYMENT_REFUND_STATUS_ANOMALY",
+		6: "PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY",
+		7: "PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE",
+		8: "PAYMENT_REFUND_STATUS_WAIVED",
 	}
 	PaymentRefundStatus_value = map[string]int32{
-		"PAYMENT_REFUND_STATUS_UNSPECIFIED": 0,
-		"PAYMENT_REFUND_STATUS_PENDING":     1,
-		"PAYMENT_REFUND_STATUS_REFUNDING":   2,
-		"PAYMENT_REFUND_STATUS_SUCCEEDED":   3,
-		"PAYMENT_REFUND_STATUS_FAILED":      4,
-		"PAYMENT_REFUND_STATUS_ANOMALY":     5,
+		"PAYMENT_REFUND_STATUS_UNSPECIFIED":          0,
+		"PAYMENT_REFUND_STATUS_PENDING":              1,
+		"PAYMENT_REFUND_STATUS_REFUNDING":            2,
+		"PAYMENT_REFUND_STATUS_SUCCEEDED":            3,
+		"PAYMENT_REFUND_STATUS_NEEDS_ACTION":         4,
+		"PAYMENT_REFUND_STATUS_ANOMALY":              5,
+		"PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY":  6,
+		"PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE": 7,
+		"PAYMENT_REFUND_STATUS_WAIVED":               8,
 	}
 )
 
@@ -549,6 +557,61 @@ func (EarningsHoldReason) EnumDescriptor() ([]byte, []int) {
 	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{8}
 }
 
+type PaymentDisputeStatus int32
+
+const (
+	PaymentDisputeStatus_PAYMENT_DISPUTE_STATUS_UNSPECIFIED PaymentDisputeStatus = 0
+	PaymentDisputeStatus_PAYMENT_DISPUTE_STATUS_OPEN        PaymentDisputeStatus = 1
+	PaymentDisputeStatus_PAYMENT_DISPUTE_STATUS_WON         PaymentDisputeStatus = 2
+	PaymentDisputeStatus_PAYMENT_DISPUTE_STATUS_LOST        PaymentDisputeStatus = 3
+	PaymentDisputeStatus_PAYMENT_DISPUTE_STATUS_CLOSED      PaymentDisputeStatus = 4
+)
+
+// Enum value maps for PaymentDisputeStatus.
+var (
+	PaymentDisputeStatus_name = map[int32]string{
+		0: "PAYMENT_DISPUTE_STATUS_UNSPECIFIED",
+		1: "PAYMENT_DISPUTE_STATUS_OPEN",
+		2: "PAYMENT_DISPUTE_STATUS_WON",
+		3: "PAYMENT_DISPUTE_STATUS_LOST",
+		4: "PAYMENT_DISPUTE_STATUS_CLOSED",
+	}
+	PaymentDisputeStatus_value = map[string]int32{
+		"PAYMENT_DISPUTE_STATUS_UNSPECIFIED": 0,
+		"PAYMENT_DISPUTE_STATUS_OPEN":        1,
+		"PAYMENT_DISPUTE_STATUS_WON":         2,
+		"PAYMENT_DISPUTE_STATUS_LOST":        3,
+		"PAYMENT_DISPUTE_STATUS_CLOSED":      4,
+	}
+)
+
+func (x PaymentDisputeStatus) Enum() *PaymentDisputeStatus {
+	p := new(PaymentDisputeStatus)
+	*p = x
+	return p
+}
+
+func (x PaymentDisputeStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PaymentDisputeStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[9].Descriptor()
+}
+
+func (PaymentDisputeStatus) Type() protoreflect.EnumType {
+	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[9]
+}
+
+func (x PaymentDisputeStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PaymentDisputeStatus.Descriptor instead.
+func (PaymentDisputeStatus) EnumDescriptor() ([]byte, []int) {
+	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{9}
+}
+
 type PaymentAnomalyKind int32
 
 const (
@@ -585,11 +648,11 @@ func (x PaymentAnomalyKind) String() string {
 }
 
 func (PaymentAnomalyKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[9].Descriptor()
+	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[10].Descriptor()
 }
 
 func (PaymentAnomalyKind) Type() protoreflect.EnumType {
-	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[9]
+	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[10]
 }
 
 func (x PaymentAnomalyKind) Number() protoreflect.EnumNumber {
@@ -598,7 +661,7 @@ func (x PaymentAnomalyKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PaymentAnomalyKind.Descriptor instead.
 func (PaymentAnomalyKind) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{9}
+	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{10}
 }
 
 // PaymentAnomalyOutcome 是人工結案的結果（只給後台）。
@@ -637,11 +700,11 @@ func (x PaymentAnomalyOutcome) String() string {
 }
 
 func (PaymentAnomalyOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[10].Descriptor()
+	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[11].Descriptor()
 }
 
 func (PaymentAnomalyOutcome) Type() protoreflect.EnumType {
-	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[10]
+	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[11]
 }
 
 func (x PaymentAnomalyOutcome) Number() protoreflect.EnumNumber {
@@ -650,7 +713,7 @@ func (x PaymentAnomalyOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PaymentAnomalyOutcome.Descriptor instead.
 func (PaymentAnomalyOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{10}
+	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{11}
 }
 
 // PaymentAnomalyResolutionReason 是人工結案的原因代碼（只給後台）：ANOMALY 結案時管理員必選，與自由文字備註一起寫進後台動作紀錄。
@@ -697,11 +760,11 @@ func (x PaymentAnomalyResolutionReason) String() string {
 }
 
 func (PaymentAnomalyResolutionReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[11].Descriptor()
+	return file_hawkr_payment_v1alpha1_payment_proto_enumTypes[12].Descriptor()
 }
 
 func (PaymentAnomalyResolutionReason) Type() protoreflect.EnumType {
-	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[11]
+	return &file_hawkr_payment_v1alpha1_payment_proto_enumTypes[12]
 }
 
 func (x PaymentAnomalyResolutionReason) Number() protoreflect.EnumNumber {
@@ -710,7 +773,7 @@ func (x PaymentAnomalyResolutionReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PaymentAnomalyResolutionReason.Descriptor instead.
 func (PaymentAnomalyResolutionReason) EnumDescriptor() ([]byte, []int) {
-	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{11}
+	return file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP(), []int{12}
 }
 
 type Payment struct {
@@ -1137,14 +1200,17 @@ const file_hawkr_payment_v1alpha1_payment_proto_rawDesc = "" +
 	"\x1fREQUIREMENT_COLLECTION_PLATFORM\x10\x02*{\n" +
 	"\x19EmbeddedOnboardingRuntime\x12+\n" +
 	"'EMBEDDED_ONBOARDING_RUNTIME_UNSPECIFIED\x10\x00\x121\n" +
-	"-EMBEDDED_ONBOARDING_RUNTIME_STRIPE_CONNECT_JS\x10\x01*\xee\x01\n" +
+	"-EMBEDDED_ONBOARDING_RUNTIME_STRIPE_CONNECT_JS\x10\x01*\xf5\x02\n" +
 	"\x13PaymentRefundStatus\x12%\n" +
 	"!PAYMENT_REFUND_STATUS_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dPAYMENT_REFUND_STATUS_PENDING\x10\x01\x12#\n" +
 	"\x1fPAYMENT_REFUND_STATUS_REFUNDING\x10\x02\x12#\n" +
-	"\x1fPAYMENT_REFUND_STATUS_SUCCEEDED\x10\x03\x12 \n" +
-	"\x1cPAYMENT_REFUND_STATUS_FAILED\x10\x04\x12!\n" +
-	"\x1dPAYMENT_REFUND_STATUS_ANOMALY\x10\x05*\xd5\x01\n" +
+	"\x1fPAYMENT_REFUND_STATUS_SUCCEEDED\x10\x03\x12&\n" +
+	"\"PAYMENT_REFUND_STATUS_NEEDS_ACTION\x10\x04\x12!\n" +
+	"\x1dPAYMENT_REFUND_STATUS_ANOMALY\x10\x05\x12-\n" +
+	")PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY\x10\x06\x12.\n" +
+	"*PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE\x10\a\x12 \n" +
+	"\x1cPAYMENT_REFUND_STATUS_WAIVED\x10\b*\xd5\x01\n" +
 	"\x15PaymentMovementStatus\x12'\n" +
 	"#PAYMENT_MOVEMENT_STATUS_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fPAYMENT_MOVEMENT_STATUS_CALLING\x10\x01\x12%\n" +
@@ -1168,7 +1234,13 @@ const file_hawkr_payment_v1alpha1_payment_proto_rawDesc = "" +
 	" EARNINGS_HOLD_REASON_UNSPECIFIED\x10\x00\x120\n" +
 	",EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE\x10\x01\x12#\n" +
 	"\x1fEARNINGS_HOLD_REASON_PROCESSING\x10\x02\x12,\n" +
-	"(EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED\x10\x03*\xa0\x01\n" +
+	"(EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED\x10\x03*\xc3\x01\n" +
+	"\x14PaymentDisputeStatus\x12&\n" +
+	"\"PAYMENT_DISPUTE_STATUS_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bPAYMENT_DISPUTE_STATUS_OPEN\x10\x01\x12\x1e\n" +
+	"\x1aPAYMENT_DISPUTE_STATUS_WON\x10\x02\x12\x1f\n" +
+	"\x1bPAYMENT_DISPUTE_STATUS_LOST\x10\x03\x12!\n" +
+	"\x1dPAYMENT_DISPUTE_STATUS_CLOSED\x10\x04*\xa0\x01\n" +
 	"\x12PaymentAnomalyKind\x12$\n" +
 	" PAYMENT_ANOMALY_KIND_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cPAYMENT_ANOMALY_KIND_PAYMENT\x10\x01\x12\x1f\n" +
@@ -1202,7 +1274,7 @@ func file_hawkr_payment_v1alpha1_payment_proto_rawDescGZIP() []byte {
 	return file_hawkr_payment_v1alpha1_payment_proto_rawDescData
 }
 
-var file_hawkr_payment_v1alpha1_payment_proto_enumTypes = make([]protoimpl.EnumInfo, 12)
+var file_hawkr_payment_v1alpha1_payment_proto_enumTypes = make([]protoimpl.EnumInfo, 13)
 var file_hawkr_payment_v1alpha1_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_hawkr_payment_v1alpha1_payment_proto_goTypes = []any{
 	(PaymentStatus)(0),                  // 0: hawkr.payment.v1alpha1.PaymentStatus
@@ -1214,31 +1286,32 @@ var file_hawkr_payment_v1alpha1_payment_proto_goTypes = []any{
 	(PaymentMovementKind)(0),            // 6: hawkr.payment.v1alpha1.PaymentMovementKind
 	(SettlementBlockedReason)(0),        // 7: hawkr.payment.v1alpha1.SettlementBlockedReason
 	(EarningsHoldReason)(0),             // 8: hawkr.payment.v1alpha1.EarningsHoldReason
-	(PaymentAnomalyKind)(0),             // 9: hawkr.payment.v1alpha1.PaymentAnomalyKind
-	(PaymentAnomalyOutcome)(0),          // 10: hawkr.payment.v1alpha1.PaymentAnomalyOutcome
-	(PaymentAnomalyResolutionReason)(0), // 11: hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason
-	(*Payment)(nil),                     // 12: hawkr.payment.v1alpha1.Payment
-	(*PaymentSession)(nil),              // 13: hawkr.payment.v1alpha1.PaymentSession
-	(*StripePaymentSession)(nil),        // 14: hawkr.payment.v1alpha1.StripePaymentSession
-	(*CreatePaymentRequest)(nil),        // 15: hawkr.payment.v1alpha1.CreatePaymentRequest
-	(*CreatePaymentResponse)(nil),       // 16: hawkr.payment.v1alpha1.CreatePaymentResponse
-	(*GetPaymentRequest)(nil),           // 17: hawkr.payment.v1alpha1.GetPaymentRequest
-	(*GetPaymentResponse)(nil),          // 18: hawkr.payment.v1alpha1.GetPaymentResponse
-	(*money.Money)(nil),                 // 19: google.type.Money
-	(*timestamppb.Timestamp)(nil),       // 20: google.protobuf.Timestamp
+	(PaymentDisputeStatus)(0),           // 9: hawkr.payment.v1alpha1.PaymentDisputeStatus
+	(PaymentAnomalyKind)(0),             // 10: hawkr.payment.v1alpha1.PaymentAnomalyKind
+	(PaymentAnomalyOutcome)(0),          // 11: hawkr.payment.v1alpha1.PaymentAnomalyOutcome
+	(PaymentAnomalyResolutionReason)(0), // 12: hawkr.payment.v1alpha1.PaymentAnomalyResolutionReason
+	(*Payment)(nil),                     // 13: hawkr.payment.v1alpha1.Payment
+	(*PaymentSession)(nil),              // 14: hawkr.payment.v1alpha1.PaymentSession
+	(*StripePaymentSession)(nil),        // 15: hawkr.payment.v1alpha1.StripePaymentSession
+	(*CreatePaymentRequest)(nil),        // 16: hawkr.payment.v1alpha1.CreatePaymentRequest
+	(*CreatePaymentResponse)(nil),       // 17: hawkr.payment.v1alpha1.CreatePaymentResponse
+	(*GetPaymentRequest)(nil),           // 18: hawkr.payment.v1alpha1.GetPaymentRequest
+	(*GetPaymentResponse)(nil),          // 19: hawkr.payment.v1alpha1.GetPaymentResponse
+	(*money.Money)(nil),                 // 20: google.type.Money
+	(*timestamppb.Timestamp)(nil),       // 21: google.protobuf.Timestamp
 }
 var file_hawkr_payment_v1alpha1_payment_proto_depIdxs = []int32{
 	0,  // 0: hawkr.payment.v1alpha1.Payment.status:type_name -> hawkr.payment.v1alpha1.PaymentStatus
-	19, // 1: hawkr.payment.v1alpha1.Payment.amount:type_name -> google.type.Money
-	20, // 2: hawkr.payment.v1alpha1.Payment.paid_time:type_name -> google.protobuf.Timestamp
-	13, // 3: hawkr.payment.v1alpha1.Payment.session:type_name -> hawkr.payment.v1alpha1.PaymentSession
-	14, // 4: hawkr.payment.v1alpha1.PaymentSession.stripe:type_name -> hawkr.payment.v1alpha1.StripePaymentSession
-	12, // 5: hawkr.payment.v1alpha1.CreatePaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
-	12, // 6: hawkr.payment.v1alpha1.GetPaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
-	15, // 7: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:input_type -> hawkr.payment.v1alpha1.CreatePaymentRequest
-	17, // 8: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:input_type -> hawkr.payment.v1alpha1.GetPaymentRequest
-	16, // 9: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:output_type -> hawkr.payment.v1alpha1.CreatePaymentResponse
-	18, // 10: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:output_type -> hawkr.payment.v1alpha1.GetPaymentResponse
+	20, // 1: hawkr.payment.v1alpha1.Payment.amount:type_name -> google.type.Money
+	21, // 2: hawkr.payment.v1alpha1.Payment.paid_time:type_name -> google.protobuf.Timestamp
+	14, // 3: hawkr.payment.v1alpha1.Payment.session:type_name -> hawkr.payment.v1alpha1.PaymentSession
+	15, // 4: hawkr.payment.v1alpha1.PaymentSession.stripe:type_name -> hawkr.payment.v1alpha1.StripePaymentSession
+	13, // 5: hawkr.payment.v1alpha1.CreatePaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
+	13, // 6: hawkr.payment.v1alpha1.GetPaymentResponse.payment:type_name -> hawkr.payment.v1alpha1.Payment
+	16, // 7: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:input_type -> hawkr.payment.v1alpha1.CreatePaymentRequest
+	18, // 8: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:input_type -> hawkr.payment.v1alpha1.GetPaymentRequest
+	17, // 9: hawkr.payment.v1alpha1.PaymentAppService.CreatePayment:output_type -> hawkr.payment.v1alpha1.CreatePaymentResponse
+	19, // 10: hawkr.payment.v1alpha1.PaymentAppService.GetPayment:output_type -> hawkr.payment.v1alpha1.GetPaymentResponse
 	9,  // [9:11] is the sub-list for method output_type
 	7,  // [7:9] is the sub-list for method input_type
 	7,  // [7:7] is the sub-list for extension type_name
@@ -1259,7 +1332,7 @@ func file_hawkr_payment_v1alpha1_payment_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_payment_v1alpha1_payment_proto_rawDesc), len(file_hawkr_payment_v1alpha1_payment_proto_rawDesc)),
-			NumEnums:      12,
+			NumEnums:      13,
 			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,

@@ -123,9 +123,11 @@ service SellerAppService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // CloseMyStore 關閉店家（帳號與買家身分留著，賣家角色移除）。店家有未結訂單時回 failed_precondition；
-  // 停權中也可以關店；正在隨帳號刪除的店家由刪除流程關閉，回 failed_precondition。
   rpc CloseMyStore(CloseMyStoreRequest) returns (CloseMyStoreResponse);
+
+  rpc CancelMyStoreClosing(CancelMyStoreClosingRequest) returns (CancelMyStoreClosingResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
 
   // SaveKYCDraft 部分更新呼叫者店家的 KYC 草稿（update_mask）。申請是店家的單例資源（沒有 Create，也沒有申請 ID）：
   // 店家還沒有申請時，不帶 etag 的呼叫建立它（subject 必須設定其中一支）；已經有申請時 etag 必填，沒帶 etag 回
@@ -176,6 +178,20 @@ service SellerAppService {
   // 回應沒有 registration；資料來源暫時無法使用回 unavailable，畫面退回手動填寫。每個帳號每分鐘最多查 10 次，超過回
   // resource_exhausted（帶 RetryInfo）。
   rpc LookupBusinessRegistration(LookupBusinessRegistrationRequest) returns (LookupBusinessRegistrationResponse);
+
+  rpc GetMyClosedStorePayouts(GetMyClosedStorePayoutsRequest) returns (GetMyClosedStorePayoutsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc CreateClosedStorePaymentOnboardingSession(CreateClosedStorePaymentOnboardingSessionRequest) returns (CreateClosedStorePaymentOnboardingSessionResponse);
+
+  rpc RefreshClosedStorePaymentAccount(RefreshClosedStorePaymentAccountRequest) returns (RefreshClosedStorePaymentAccountResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  rpc GetClosedStoreOrderEarnings(GetClosedStoreOrderEarningsRequest) returns (GetClosedStoreOrderEarningsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
   // ListMyMeasures 列出呼叫者帳號所有店家上的措施（警告與停權），新到舊。以帳號為範圍，不要求賣家角色。state 篩選措施此刻的
   // 狀態（例如 ACTIVE 是生效中的停權，給停權公告用）；UNSPECIFIED 不篩。
@@ -313,9 +329,7 @@ enum StoreStatus {
   STORE_STATUS_UNSPECIFIED = 0;
   // 營業中。
   STORE_STATUS_ACTIVE = 1;
-  // 隨帳號刪除，等待未結訂單結束；不能做經營類的事。
-  STORE_STATUS_PENDING_DELETION = 2;
-  // 已關閉；只出現在 CloseMyStore 的回應。
+  STORE_STATUS_CLOSING = 2;
   STORE_STATUS_CLOSED = 3;
 }
 
@@ -353,6 +367,7 @@ enum SellerCapability {
   // 店家的狀態：買家看得到店面、可以結帳。缺的條件是公開曝光的全部條件（SellerRequirement）。這是狀態而不是
   // 賣家能做的動作，只出現在 GetMyStore 的 capabilities，沒有任何方法需要它；「至少一個上架商品」由商品的曝光端檢查，不在其中。
   SELLER_CAPABILITY_PUBLIC_LISTING = 15;
+  SELLER_CAPABILITY_PAYOUT_SETUP = 16;
 }
 
 // SellerRequirement 是能力啟用或店家公開的一項條件。CapabilityStatus.missing 依這個數字順序列出還沒滿足的條件。
@@ -371,7 +386,7 @@ enum SellerRequirement {
   // 有地址。
   SELLER_REQUIREMENT_ADDRESS = 6;
   // 店家沒有正在隨帳號刪除。
-  SELLER_REQUIREMENT_NOT_PENDING_DELETION = 7;
+  SELLER_REQUIREMENT_NOT_CLOSING = 7;
 }
 
 // StoreField 是店家上的一個欄位，值與 Store 的欄位一對一。送出 KYC 之前還缺的店家欄位
@@ -504,6 +519,21 @@ message GetMyStoreResponse {
   // 帳號此刻是否停權（任何一個店家的生效中措施都算）。與 capabilities 裡的 NOT_SUSPENDED 缺項來自同一次推導；
   // 停權的內容讀 ListMyMeasures(state=ACTIVE)。
   bool suspended = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  StoreClosing closing = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+enum StoreClosingKind {
+  STORE_CLOSING_KIND_UNSPECIFIED = 0;
+  STORE_CLOSING_KIND_ACCOUNT_OWNER = 1;
+  STORE_CLOSING_KIND_ACCOUNT_DELETION = 2;
+  STORE_CLOSING_KIND_TERMINATION = 3;
+}
+
+message StoreClosing {
+  repeated StoreClosingKind reasons = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 unsettled_order_count = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool can_cancel = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool has_unsettled_payouts = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message GetMyOnboardingRequest {}
@@ -598,6 +628,14 @@ message GetMyOrderEarningsResponse {
   google.type.Money net_amount = 2;
   google.type.Money outstanding_amount = 3;
   hawkr.payment.v1alpha1.EarningsHoldReason hold_reason = 4;
+  repeated OrderDispute disputes = 5;
+}
+
+message OrderDispute {
+  hawkr.payment.v1alpha1.PaymentDisputeStatus status = 1;
+  google.type.Money amount = 2;
+  google.protobuf.Timestamp close_time = 3;
+  bool platform_absorbed = 4;
 }
 
 message RefreshMyPaymentAccountRequest {}
@@ -736,6 +774,7 @@ message ListShippingZoneTemplatesRequest {}
 
 message ListShippingZoneTemplatesResponse {
   repeated ShippingZoneTemplate templates = 1;
+  repeated string enabled_region_codes = 2;
 }
 
 message ListMyFollowersRequest {
@@ -841,7 +880,12 @@ message OrderStatusCounts {
 message CloseMyStoreRequest {}
 
 message CloseMyStoreResponse {
-  // 關閉後的店家：status 是 CLOSED，logo 與封面已清掉。
+  Store store = 1;
+}
+
+message CancelMyStoreClosingRequest {}
+
+message CancelMyStoreClosingResponse {
   Store store = 1;
 }
 
@@ -1018,6 +1062,8 @@ enum OnboardingReturnDestination {
   ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION = 1;
   // 網站給賣家 App 的回跳頁（請回到賣家 App）：完成回到 ?state=done，連結過期回到 ?state=expired。
   ONBOARDING_RETURN_DESTINATION_SELLER_APP = 2;
+  reserved 3;
+  reserved "ONBOARDING_RETURN_DESTINATION_WEBSITE_PAYOUTS";
 }
 
 message CreatePaymentOnboardingSessionRequest {
@@ -1713,4 +1759,47 @@ message ListBlockedBuyersResponse {
 message BlockedBuyer {
   BuyerCard buyer = 1;
   google.protobuf.Timestamp create_time = 2;
+}
+
+message ClosedStorePayout {
+  string store_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string store_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  PaymentAccount payment_account = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OnboardingTask payment_task = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message GetMyClosedStorePayoutsRequest {}
+
+message GetMyClosedStorePayoutsResponse {
+  repeated ClosedStorePayout stores = 1;
+}
+
+message CreateClosedStorePaymentOnboardingSessionRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+  repeated hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime embedded_runtimes = 2;
+}
+
+message CreateClosedStorePaymentOnboardingSessionResponse {
+  oneof session {
+    HostedOnboarding hosted = 1;
+    EmbeddedOnboarding embedded = 2;
+  }
+}
+
+message RefreshClosedStorePaymentAccountRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message RefreshClosedStorePaymentAccountResponse {}
+
+message GetClosedStoreOrderEarningsRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string order_no = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetClosedStoreOrderEarningsResponse {
+  google.type.Money net_amount = 1;
+  google.type.Money outstanding_amount = 2;
+  hawkr.payment.v1alpha1.EarningsHoldReason hold_reason = 3;
+  repeated OrderDispute disputes = 4;
 }

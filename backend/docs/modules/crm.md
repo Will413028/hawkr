@@ -17,7 +17,7 @@
 1. 沒有登入：unauthenticated。
 2. 呼叫者沒有店：not_found。
 3. `store_id` 不是呼叫者的店：permission_denied。
-4. 店家沒有賣家能力 `CAP_MARKETING`：已關閉回 not_found；停權回 permission_denied 與 `SELLER_SUSPENDED`；等待刪除回 failed_precondition 與 `SELLER_REQUIREMENT_MISSING`（規則在 `backend/docs/modules/seller.md`）。
+4. 店家沒有賣家能力 `CAP_MARKETING`：已關閉回 not_found；停權回 permission_denied 與 `SELLER_SUSPENDED`；關閉中回 failed_precondition 與 `SELLER_REQUIREMENT_MISSING`（規則在 `backend/docs/modules/seller.md`）。
 
 請求格式（ID、分頁、`update_mask`）在授權之前檢查，錯誤是 invalid_argument。
 
@@ -79,5 +79,6 @@
 ## 7. 刪帳與退場
 
 - 買家關閉或店家退場後，讀取立刻看不到相關的客戶、標籤與 VIP 狀態，寫入回 not_found，不等資料清除。
-- 買家關閉後刪除該買家在所有店的分類與貼標；店家退場後另刪該店的標籤。訂單由 ordering 保存，crm 不處理。
-- 清除由背景 job 分批執行，每批最多 500 列；每 15 分鐘補排仍有資料的對象。
+- 關閉不刪資料。`BuyerErasable` 後刪除該買家在所有店的分類與貼標；店家退場後另刪該店的標籤。訂單由 ordering 保存，crm 不處理。
+- 依法保留：買家可清除時，買家帳號被保留就整份不清，被保留的店（店家或店主帳號）那家店對他的分類與貼標留著；店家退場的清除，被保留買家的列與仍掛在上面的標籤留著。對外仍看不到，解除後由補清 job 清掉。
+- 清除由背景 job 分批執行，每批最多 500 列；每 15 分鐘補排可清除買家與退場店家中仍有資料的對象。

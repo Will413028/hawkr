@@ -19,10 +19,10 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/post"
@@ -36,6 +36,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -236,7 +237,7 @@ func (e *eventLog) canceledEvents() []social.PostScheduleCanceled {
 type fixture struct {
 	db           *db.DB
 	module       *social.Module
-	deletion     *accountdeletion.Module
+	deletion     *offboarding.Module
 	sellerMod    *seller.Module
 	buyers       *buyer.Module
 	sellers      *seller.Reader
@@ -258,8 +259,17 @@ type fixture struct {
 
 type pendingStoreOrders struct{}
 
-func (pendingStoreOrders) HasOpenOrders(context.Context, int64) (bool, error)      { return false, nil }
-func (pendingStoreOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return true, nil }
+func (pendingStoreOrders) HasUnsettledOrders(_ context.Context, _, storeID int64) (bool, error) {
+	return storeID > 0, nil
+}
+
+func (pendingStoreOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (pendingStoreOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
+	return nil
+}
 
 type syncBuffer struct {
 	mu sync.Mutex
@@ -304,7 +314,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
-		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()},
+		migrate.Module{Name: "offboarding", Dir: offboarding.Migrations()},
 		migrate.Module{Name: "social", Dir: social.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
@@ -349,9 +359,9 @@ func setup(t *testing.T) *fixture {
 		f.events.published = append(f.events.published, e)
 		return nil
 	})
-	f.deletion = accountdeletion.New(accountdeletion.Deps{
-		DB: database, Identity: identity.New(identity.Deps{DB: database, Events: f.bus, Now: f.clock}),
-		Buyer: f.buyers, Seller: f.sellerMod, Orders: pendingStoreOrders{}, Now: f.clock,
+	f.deletion = offboarding.New(offboarding.Deps{
+		DB: database, Identity: identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: database, Events: f.bus, Now: f.clock}),
+		Buyer: f.buyers, Seller: f.sellerMod, Orders: pendingStoreOrders{}, Ordering: pendingStoreOrders{}, Events: f.bus, Jobs: f.jobs, Now: f.clock,
 	})
 	events.Subscribe(f.bus, func(_ context.Context, e social.PostScheduleCanceled) error {
 		f.events.mu.Lock()
@@ -409,8 +419,8 @@ func (f *fixture) beginAccountDeletion(t *testing.T, accountID int64) {
 	if err := f.buyers.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: "店家"}); err != nil {
 		t.Fatal(err)
 	}
-	state, err := f.deletion.Request(ctx, accountdeletion.RequestInput{AccountID: accountID, Requester: accountdeletion.AccountOwner})
-	if err != nil || state != accountdeletion.PendingOrders {
+	state, err := f.deletion.Request(ctx, offboarding.RequestInput{AccountID: accountID, Requester: offboarding.AccountOwner})
+	if err != nil || state != offboarding.PendingOrders {
 		t.Fatalf("刪帳申請 state=%s err=%v，預期等待未完成訂單", state, err)
 	}
 }

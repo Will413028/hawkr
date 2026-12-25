@@ -47,7 +47,7 @@ func (s *Service) LikePost(ctx context.Context, buyerID int64, postID uuid.UUID)
 		q := s.q(ctx)
 		post, err := reads.One[reads.PostRow](ctx, s.d.DB.Conn(ctx), reads.GetPublicPost(postID, now, visibility.Viewer{BuyerID: buyerID}))
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("%s", text.PostNotFound(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindNotFound, text.PostNotFound(uitext.LocaleFrom(ctx)))
 		}
 		if err != nil {
 			return fmt.Errorf("social：讀取貼文 %s：%w", postID, err)
@@ -71,7 +71,7 @@ func (s *Service) LikePost(ctx context.Context, buyerID int64, postID uuid.UUID)
 
 func (s *Service) UnlikePost(ctx context.Context, buyerID int64, postID uuid.UUID) (bool, error) {
 	if buyerID <= 0 {
-		return false, apperr.PermissionDenied("%s", text.CallerBuyerRequired(uitext.LocaleFrom(ctx)))
+		return false, apperr.ForUser(apperr.KindPermissionDenied, text.CallerBuyerRequired(uitext.LocaleFrom(ctx)))
 	}
 	n, err := s.q(ctx).DeletePostLike(ctx, store.DeletePostLikeParams{PostID: postID, BuyerID: buyerID})
 	if err != nil {
@@ -102,7 +102,7 @@ func (s *Service) LikeComment(ctx context.Context, c model.Caller, commentID uui
 		q := s.q(ctx)
 		target, err := q.GetComment(ctx, commentID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("%s", text.CommentNotFound(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindNotFound, text.CommentNotFound(uitext.LocaleFrom(ctx)))
 		}
 		if err != nil {
 			return fmt.Errorf("social：讀取留言 %s：%w", commentID, err)
@@ -110,7 +110,7 @@ func (s *Service) LikeComment(ctx context.Context, c model.Caller, commentID uui
 		storeID := target.PostStoreID
 		_, err = reads.One[reads.StoreIDRow](ctx, s.d.DB.Conn(ctx), reads.ReadableCommentPost(commentID, now, actor.ViewerFor(c, storeID)))
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("%s", text.CommentNotFound(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindNotFound, text.CommentNotFound(uitext.LocaleFrom(ctx)))
 		}
 		if err != nil {
 			return fmt.Errorf("social：讀取留言 %s：%w", commentID, err)
@@ -138,14 +138,14 @@ func (s *Service) UnlikeComment(ctx context.Context, c model.Caller, commentID u
 	q := s.q(ctx)
 	row, err := q.GetComment(ctx, commentID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, apperr.NotFound("%s", text.CommentNotFound(uitext.LocaleFrom(ctx)))
+		return false, apperr.ForUser(apperr.KindNotFound, text.CommentNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return false, fmt.Errorf("social：讀取留言 %s：%w", commentID, err)
 	}
 	a, ok := actor.ForViewer(c, row.PostStoreID)
 	if !ok {
-		return false, apperr.PermissionDenied("%s", text.CallerLoginRequired(uitext.LocaleFrom(ctx)))
+		return false, apperr.ForUser(apperr.KindPermissionDenied, text.CallerLoginRequired(uitext.LocaleFrom(ctx)))
 	}
 	n, err := q.DeleteCommentLike(ctx, store.DeleteCommentLikeParams{CommentID: commentID, ActorKind: string(a.Kind), ActorID: a.ID})
 	if err != nil {
@@ -182,7 +182,7 @@ func (s *Service) RecordShare(ctx context.Context, buyerID int64, postID uuid.UU
 			return fmt.Errorf("social：讀取貼文 %s：%w", postID, err)
 		}
 		if !ok {
-			return apperr.NotFound("%s", text.PostNotFound(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindNotFound, text.PostNotFound(uitext.LocaleFrom(ctx)))
 		}
 		n, err := q.InsertPostShare(ctx, store.InsertPostShareParams{PostID: postID, BuyerID: buyerID, Now: now})
 		if err != nil {

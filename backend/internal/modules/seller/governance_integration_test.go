@@ -138,8 +138,12 @@ func (f *fixture) insertEndedRisk(t *testing.T, storeID, accountID int64, withSn
 			id, f.now.Add(-time.Minute), created); err != nil {
 			return err
 		}
+		if err := writeRestriction(ctx, conn, id); err != nil {
+			return err
+		}
 		if withSnapshot {
-			_, err := conn.Exec(ctx, `INSERT INTO seller.measure_identities (measure_id, kind, key_id, hash) VALUES ($1, 'TAX_ID', 'x', decode(repeat('00', 32), 'hex'))`, id)
+			_, err := conn.Exec(ctx, `INSERT INTO seller.measure_identities (restriction_id, kind, key_id, hash)
+				SELECT r.id, 'TAX_ID', 'x', decode(repeat('00', 32), 'hex') FROM seller.restrictions r WHERE r.source_id = $1::uuid::text`, id)
 			return err
 		}
 		return nil

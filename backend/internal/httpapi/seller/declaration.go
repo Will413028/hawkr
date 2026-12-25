@@ -50,6 +50,7 @@ var declarations = map[string]declaration{
 	sellerv1alpha1connect.SellerAppServiceListMyFollowersProcedure:           requires(model.CapMarketing),
 	sellerv1alpha1connect.SellerAppServiceGetMyDashboardProcedure:            requires(model.CapMarketing),
 	sellerv1alpha1connect.SellerAppServiceCloseMyStoreProcedure:              requires(model.CapAccountClose),
+	sellerv1alpha1connect.SellerAppServiceCancelMyStoreClosingProcedure:      requires(model.CapAccountSelfRead),
 	sellerv1alpha1connect.SellerAppServiceListMyShippingProfilesProcedure:    requires(model.CapAccountSelfRead),
 	sellerv1alpha1connect.SellerAppServiceGetMyShippingProfileProcedure:      requires(model.CapAccountSelfRead),
 	sellerv1alpha1connect.SellerAppServiceListShippingZoneTemplatesProcedure: requires(model.CapAccountSelfRead),
@@ -70,10 +71,15 @@ var declarations = map[string]declaration{
 	sellerv1alpha1connect.SellerAppServiceCancelKYCProcedure:                      requires(model.CapStorefrontWrite),
 	sellerv1alpha1connect.SellerAppServiceGetMyPaymentAccountProcedure:            requires(model.CapAccountSelfRead),
 	sellerv1alpha1connect.SellerAppServiceGetMyOrderEarningsProcedure:             requires(model.CapAccountSelfRead),
-	sellerv1alpha1connect.SellerAppServiceCreatePaymentOnboardingSessionProcedure: requires(model.CapStorefrontWrite),
-	sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure:        requires(model.CapStorefrontWrite),
+	sellerv1alpha1connect.SellerAppServiceCreatePaymentOnboardingSessionProcedure: requires(model.CapPayoutSetup),
+	sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure:        requires(model.CapPayoutSetup),
 	sellerv1alpha1connect.SellerAppServiceSubmitKYCProcedure:                      requires(model.CapStorefrontWrite).limitedTo(5, time.Hour),
 	sellerv1alpha1connect.SellerAppServiceLookupBusinessRegistrationProcedure:     requires(model.CapStorefrontWrite).limitedTo(10, time.Minute),
+
+	sellerv1alpha1connect.SellerAppServiceGetMyClosedStorePayoutsProcedure:                   exempt(closedPayoutReason),
+	sellerv1alpha1connect.SellerAppServiceCreateClosedStorePaymentOnboardingSessionProcedure: exempt(closedPayoutReason),
+	sellerv1alpha1connect.SellerAppServiceRefreshClosedStorePaymentAccountProcedure:          exempt(closedPayoutReason),
+	sellerv1alpha1connect.SellerAppServiceGetClosedStoreOrderEarningsProcedure:               exempt(closedPayoutReason),
 
 	sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure: exempt(appealReason),
 	sellerv1alpha1connect.SellerAppServiceGetMyMeasureProcedure:   exempt(appealReason),
@@ -85,6 +91,8 @@ var declarations = map[string]declaration{
 	sellerv1alpha1connect.SellerAppServiceGetMyInquiryProcedure:    exempt(inquiryReason),
 	sellerv1alpha1connect.SellerAppServiceReplyToInquiryProcedure:  exempt(inquiryReason),
 }
+
+const closedPayoutReason = "以帳號為主體：已關閉的店家沒有賣家角色，方法自己驗證店家屬於帳號、已關閉且平台還欠款"
 
 const inquiryReason = "詢問以帳號為範圍，店家關閉後開放中的詢問仍必須能讀與回覆"
 

@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func TestNotifyIsDeliveredOnlyAfterCommit(t *testing.T) {
@@ -538,7 +539,7 @@ func TestPresence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.stores.owner.CloseCurrent(ctx, store.AccountID); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.stores.owner, store.AccountID); err != nil {
 		t.Fatal(err)
 	}
 	f.advance(seller.StoreRetireAfter + time.Second)

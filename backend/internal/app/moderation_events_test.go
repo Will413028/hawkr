@@ -12,11 +12,11 @@ import (
 func TestConstructedBusRegistersModerationRetentionHandlers(t *testing.T) {
 	bus := events.NewBus()
 	subscribeModeration(bus, new(moderation.Retention))
-	if !events.HasNamed[buyer.BuyerDeletionRequested](bus, "moderation.buyer_deletion_requested") {
-		t.Fatal("moderation does not receive BuyerDeletionRequested")
+	if !events.HasNamed[buyer.BuyerErasable](bus, "moderation.buyer_erasable") {
+		t.Fatal("moderation does not receive BuyerErasable")
 	}
-	if !events.HasNamed[buyer.BuyerDeleted](bus, "moderation.buyer_deleted") {
-		t.Fatal("moderation does not receive BuyerDeleted")
+	if events.HasNamed[buyer.BuyerDeletionRequested](bus, "moderation.buyer_deletion_requested") || events.HasNamed[buyer.BuyerDeleted](bus, "moderation.buyer_deleted") {
+		t.Fatal("moderation must not clear reporter data on deactivation")
 	}
 	if !events.HasNamed[seller.StoreRetired](bus, "moderation.store_retired") {
 		t.Fatal("moderation does not receive StoreRetired")

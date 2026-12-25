@@ -13,6 +13,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -27,7 +28,7 @@ func (s *Service) PaymentByOrderNo(ctx context.Context, orderNo string) (model.O
 	orderNo = strings.TrimSpace(orderNo)
 	row, err := q.PaymentByOrderNo(ctx, orderNo)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.OrderPayment{}, apperr.NotFound("找不到這筆付款")
+		return model.OrderPayment{}, apperr.DeveloperOnly(apperr.KindNotFound, "payment not found")
 	}
 	if err != nil {
 		return model.OrderPayment{}, err
@@ -46,7 +47,7 @@ func (s *Service) PaymentByOrderNo(ctx context.Context, orderNo string) (model.O
 }
 
 func (s *Service) PaymentsByOrderNos(ctx context.Context, orderNos []string) ([]model.OrderPayment, error) {
-	keys, err := batchKeys(orderNos, "訂單編號")
+	keys, err := batchKeys(orderNos, "order numbers")
 	if err != nil || len(keys) == 0 {
 		return nil, err
 	}
@@ -80,15 +81,33 @@ func (s *Service) RefundByRequestKey(ctx context.Context, requestKey string) (mo
 	}
 	switch len(rows) {
 	case 0:
-		return model.Refund{}, apperr.NotFound("找不到這筆退款")
+		return model.Refund{}, apperr.DeveloperOnly(apperr.KindNotFound, "refund not found")
 	case 1:
 		return rows[0], nil
 	}
-	return model.Refund{}, apperr.FailedPrecondition("這把退款鍵對到多張訂單的退款")
+	return model.Refund{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the refund key matches refunds of several orders")
+}
+
+func (s *Service) RefundByID(ctx context.Context, refundID uuid.UUID) (model.Refund, error) {
+	q := store.New(s.d.DB.Conn(ctx))
+	r, err := q.RefundByID(ctx, refundID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.Refund{}, apperr.ForUser(apperr.KindNotFound, text.PaymentAdminRefundMissing())
+	}
+	if err != nil {
+		return model.Refund{}, err
+	}
+	_, order, err := paymentOfOrder(ctx, q, r.PaymentOrderID)
+	if err != nil {
+		return model.Refund{}, err
+	}
+	out := toRefund(r)
+	out.OrderNo = order.OrderNo
+	return out, nil
 }
 
 func (s *Service) RefundsByRequestKeys(ctx context.Context, requestKeys []string) ([]model.Refund, error) {
-	keys, err := batchKeys(requestKeys, "退款冪等鍵")
+	keys, err := batchKeys(requestKeys, "refund request keys")
 	if err != nil || len(keys) == 0 {
 		return nil, err
 	}
@@ -99,14 +118,34 @@ func (s *Service) RefundsByRequestKeys(ctx context.Context, requestKeys []string
 	out := make([]model.Refund, 0, len(rows))
 	for _, r := range rows {
 		v := toRefund(r.PaymentRefund)
-		v.OrderNo = r.OrderNo
+		v.OrderNo, v.FailureReason = r.OrderNo, derefString(r.FailureReason)
 		out = append(out, v)
 	}
 	return out, nil
 }
 
+func (s *Service) RefundClosureByOrderNos(ctx context.Context, orderNos []string) ([]model.OrderRefundClosure, error) {
+	keys, err := batchKeys(orderNos, "order numbers")
+	if err != nil || len(keys) == 0 {
+		return nil, err
+	}
+	rows, err := store.New(s.d.DB.Conn(ctx)).RefundClosureByOrderNos(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.OrderRefundClosure, 0, len(rows))
+	for _, r := range rows {
+		last := r.ClosedAt
+		if last == nil {
+			last = r.SucceededAt
+		}
+		out = append(out, model.OrderRefundClosure{OrderNo: r.OrderNo, HasOpen: r.HasOpen, LastClosedAt: last})
+	}
+	return out, nil
+}
+
 func (s *Service) LatestRefundsByOrderNos(ctx context.Context, orderNos []string) ([]model.Refund, error) {
-	keys, err := batchKeys(orderNos, "訂單編號")
+	keys, err := batchKeys(orderNos, "order numbers")
 	if err != nil || len(keys) == 0 {
 		return nil, err
 	}
@@ -117,7 +156,7 @@ func (s *Service) LatestRefundsByOrderNos(ctx context.Context, orderNos []string
 	out := make([]model.Refund, 0, len(rows))
 	for _, r := range rows {
 		v := toRefund(r.PaymentRefund)
-		v.OrderNo = r.OrderNo
+		v.OrderNo, v.FailureReason = r.OrderNo, derefString(r.FailureReason)
 		out = append(out, v)
 	}
 	return out, nil
@@ -125,14 +164,14 @@ func (s *Service) LatestRefundsByOrderNos(ctx context.Context, orderNos []string
 
 func batchKeys(in []string, what string) ([]string, error) {
 	if len(in) > batchMax {
-		return nil, apperr.InvalidInput(what + "一次最多 500 筆")
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "at most 500 "+what+" per call")
 	}
 	seen := make(map[string]struct{}, len(in))
 	out := make([]string, 0, len(in))
 	for _, k := range in {
 		k = strings.TrimSpace(k)
 		if k == "" {
-			return nil, apperr.InvalidInput(what + "不得為空")
+			return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, what+" must not be empty")
 		}
 		if _, ok := seen[k]; ok {
 			continue
@@ -167,7 +206,7 @@ func (w *closeWorker) Work(ctx context.Context, job *river.Job[CloseArgs]) error
 func (w *closeWorker) Timeout(*river.Job[CloseArgs]) time.Duration { return jobTimeout }
 
 func (s *Service) CloseForOrder(ctx context.Context, orderNo string) (bool, error) {
-	if err := s.requireProvider(); err != nil {
+	if err := s.requireProvider(ctx); err != nil {
 		return false, err
 	}
 	if _, ok := db.TxFrom(ctx); ok {
@@ -175,7 +214,7 @@ func (s *Service) CloseForOrder(ctx context.Context, orderNo string) (bool, erro
 	}
 	orderNo = strings.TrimSpace(orderNo)
 	if orderNo == "" {
-		return false, apperr.InvalidInput("訂單編號不得為空")
+		return false, apperr.DeveloperOnly(apperr.KindInvalidInput, "the order number must not be empty")
 	}
 	queued := false
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -201,7 +240,7 @@ func (s *Service) CloseForOrder(ctx context.Context, orderNo string) (bool, erro
 }
 
 func (s *Service) Close(ctx context.Context, paymentID uuid.UUID) error {
-	if err := s.requireProvider(); err != nil {
+	if err := s.requireProvider(ctx); err != nil {
 		return err
 	}
 	if _, ok := db.TxFrom(ctx); ok {

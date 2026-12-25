@@ -324,6 +324,9 @@ func requestHash(in model.CreateMeasureInput) []byte {
 			source = t.SourceMeasureID.String()
 		}
 		put("TERMINATION", string(t.Ground), source)
+		if t.CancelUnshippedOrders != nil {
+			put("CANCEL_UNSHIPPED_ORDERS", strconv.FormatBool(*t.CancelUnshippedOrders))
+		}
 		if t.Violation != nil {
 			violation(t.Violation)
 		}
@@ -575,6 +578,15 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 			params.Derivation = &derivation
 		}
 		params.StartsAt = model.TerminationStart(t.Ground, now)
+		sourceCancels := false
+		if t.Ground == model.GroundLinkedAccount {
+			source, err := q.MeasureByID(ctx, *t.SourceMeasureID)
+			if err != nil {
+				return model.CreateMeasureResult{}, err
+			}
+			sourceCancels = source.CancelUnshippedOrders
+		}
+		params.CancelUnshippedOrders = t.CancelsUnshippedOrders(sourceCancels)
 	}
 	var row store.SellerMeasure
 	switch {
@@ -710,6 +722,9 @@ func (s *Service) takeEffect(ctx context.Context, q *store.Queries, in model.Cre
 	if !in.Kind.Restrictive() {
 		return nil
 	}
+	if err := suspension.WriteRestriction(ctx, q, row.ID); err != nil {
+		return err
+	}
 	if err := suspension.RecordIdentities(ctx, q, row.ID, locked.AccountID); err != nil {
 		return err
 	}
@@ -721,6 +736,14 @@ func (s *Service) takeEffect(ctx context.Context, q *store.Queries, in model.Cre
 	if in.Kind == model.MeasureTermination {
 		if err := closing.ScheduleTermination(ctx, s.d.Jobs, row.ID, row.StartsAt); err != nil {
 			return err
+		}
+		if err := s.retain.TerminationClosedStores(ctx, locked.AccountID); err != nil {
+			return err
+		}
+		if source := in.Termination.SourceMeasureID; source != nil {
+			if err := s.retain.LinkedTerminationCreated(ctx, *source, locked.AccountID); err != nil {
+				return err
+			}
 		}
 	}
 	immediate := in.Termination == nil || in.Termination.Ground != model.GroundNotice
@@ -748,6 +771,11 @@ func (s *Service) lockStints(ctx context.Context, q *store.Queries, in model.Cre
 			return store.SellerStore{}, err
 		}
 		accounts = append(accounts, source.AccountID)
+	}
+	if in.Kind.Restrictive() {
+		if _, err := s.d.Identity.LockAccount(ctx, owner.AccountID); err != nil {
+			return store.SellerStore{}, err
+		}
 	}
 	if err := stint.LockAccounts(ctx, q, accounts); err != nil {
 		return store.SellerStore{}, err
@@ -988,7 +1016,7 @@ func escalate(ctx context.Context, q *store.Queries, accountID int64, severity m
 
 func groundTextOf(g model.TerminationGround) string {
 	if text, ok := uitext.Staff().SellerTerminationGround(string(g)); ok {
-		return text
+		return text.String()
 	}
 	return string(g)
 }

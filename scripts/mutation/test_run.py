@@ -194,6 +194,20 @@ class ManifestTest(Base):
         (self.repo / "backend").mkdir()
         self.assertIn("repo 之外", run.check_mutant(self.mutant(test="../../x ^T$"), self.repo))
 
+    def test_validate_rejects_a_definition_a_later_migration_replaced(self):
+        d = self.repo / "migrations"
+        d.mkdir()
+        (d / "atlas.sum").write_text("", encoding="utf-8")
+        (d / "1.sql").write_text("CREATE VIEW a.v AS\nSELECT 1 AS one;\nCREATE VIEW a.w AS\nSELECT 2 AS two;\nCREATE INDEX i ON a.t (three);\n", encoding="utf-8")
+        (d / "2.sql").write_text("CREATE OR REPLACE VIEW a.v AS\nSELECT 3 AS one;\nDROP VIEW a.w_old;\n", encoding="utf-8")
+        (self.repo / "backend" / "x").mkdir(parents=True)
+        def problem(file, old):
+            return run.check_mutant(self.mutant(stack="go", file=f"migrations/{file}", old=old, test="x ^T$"), self.repo)
+        self.assertIn("2.sql", problem("1.sql", "1 AS one"))
+        self.assertIsNone(problem("1.sql", "2 AS two"))
+        self.assertIsNone(problem("1.sql", "three"))
+        self.assertIsNone(problem("2.sql", "3 AS one"))
+
     def test_not_json(self):
         p = self.repo / "x.json"
         p.write_text("{", encoding="utf-8")

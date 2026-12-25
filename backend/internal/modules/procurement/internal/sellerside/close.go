@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func (s Service) Withdraw(ctx context.Context, storeID int64, publicationID, responseID uuid.UUID, expectedVersion, reasonCodeRaw string) (model.ResponseClosure, error) {
@@ -21,7 +22,7 @@ func (s Service) Withdraw(ctx context.Context, storeID int64, publicationID, res
 		return model.ResponseClosure{}, err
 	}
 	if expected == 0 {
-		return model.ResponseClosure{}, apperr.InvalidInputOn([]string{"expected_seller_response_version"}, "expected_seller_response_version 不能是空的")
+		return model.ResponseClosure{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected_seller_response_version is required").On("expected_seller_response_version")
 	}
 	reason, err := reasonCode(reasonCodeRaw)
 	if err != nil {
@@ -42,7 +43,7 @@ func (s Service) Withdraw(ctx context.Context, storeID int64, publicationID, res
 			return err
 		}
 		if resp.ID != responseID {
-			return notFound()
+			return notFound(uitext.LocaleFrom(ctx))
 		}
 		if resp.WithdrawnVersion != nil && *resp.WithdrawnVersion == expected {
 			out = closureOf(resp)

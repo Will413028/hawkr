@@ -34,4 +34,4 @@
 
 ## 決策紀錄
 
-沿用盤點在 `CARRYOVER.md`。ADR：`docs/adr/2026-10-29-account-suspension-and-moderation.md`（A7-D14 到 A7-D17 與終態觸發）、`docs/adr/2026-09-30-account-deletion-module.md`（同層編排模組的前例）。
+沿用盤點在 `CARRYOVER.md`。ADR：`docs/adr/2026-10-29-account-suspension-and-moderation.md`（A7-D14 到 A7-D17 與終態觸發）、`docs/adr/2026-12-24-offboarding-process-manager-consolidated.md`（同層編排模組的前例）。

@@ -6,8 +6,8 @@
 | 領域 | fulfillment |
 | 日期 | 2026-12-16 |
 | 影響範圍 | 未來的 `backend/internal/modules/ordering`；`backend/internal/modules/{payment,coupon,catalog}` 的呼叫；admin 訂單頁；`api/` 的 ordering 契約 |
-| 相關 | `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`；`docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md`；`docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md`；修訂 `docs/adr/2026-12-05-coupon-b7-execution-decisions.md` D4、D15；計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` |
-| 簡報 | `backend/docs/plans/2026-12-16-b8-ordering/decision-brief.md`（計畫結束時隨計畫刪除，取回用 git 歷史）；本檔已收錄基準、選項與理由 |
+| 相關 | `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`；`docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md`；`docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md`；修訂 `docs/adr/2026-12-05-coupon-b7-execution-decisions.md` D4、D15；計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` |
+| 簡報 | `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering/decision-brief.md`；本檔已收錄基準、選項與理由 |
 
 ## 脈絡
 

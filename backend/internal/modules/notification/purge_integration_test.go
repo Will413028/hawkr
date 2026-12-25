@@ -3,15 +3,22 @@
 package notification
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type recipient struct {
@@ -113,18 +120,22 @@ func TestPurgeAfterEachDeletionEvent(t *testing.T) {
 	}
 	scenarios := []scenario{
 		{
-			name: "AccountDeleted",
+			name: "AccountErasable",
 			publish: func(t *testing.T, f *fixture, a int64) purge.RecipientArgs {
 				if err := f.identity.DeleteAccount(context.Background(), a); err != nil {
 					t.Fatal(err)
 				}
+				if got := f.jobs.takePurges(); len(got) != 0 {
+					t.Fatalf("停用帳號就排了清除：%+v", got)
+				}
+				publishErasure(t, f, identity.AccountErasable{AccountID: a, ErasableAt: epoch})
 				return purge.RecipientArgs{AccountID: a}
 			},
 			gone:      []string{"A/BUYER", "A/STORE11", "A/STORE12"},
 			prefsGone: []string{"A/BUYER", "A/STORE"},
 		},
 		{
-			name: "BuyerDeleted",
+			name: "BuyerErasable",
 			publish: func(t *testing.T, f *fixture, a int64) purge.RecipientArgs {
 				ctx := context.Background()
 				id, err := f.buyer.CurrentBuyerID(ctx, a)
@@ -137,6 +148,10 @@ func TestPurgeAfterEachDeletionEvent(t *testing.T) {
 				if err := f.buyer.CloseForDeletion(ctx, id); err != nil {
 					t.Fatal(err)
 				}
+				if got := f.jobs.takePurges(); len(got) != 0 {
+					t.Fatalf("停用買家就排了清除：%+v", got)
+				}
+				publishErasure(t, f, buyer.BuyerErasable{EventID: uuid.NewV7(), BuyerID: id, AccountID: a})
 				return purge.RecipientArgs{AccountID: a, Audience: "BUYER"}
 			},
 			gone:      []string{"A/BUYER"},
@@ -287,6 +302,115 @@ func TestIntentProcessedAfterBuyerDeletedOrStoreRetiredCreatesNothing(t *testing
 	})
 }
 
+func publishErasure[E any](t *testing.T, f *fixture, e E) {
+	t.Helper()
+	if err := f.db.InTx(context.Background(), func(ctx context.Context) error { return events.Publish(ctx, f.bus, e) }); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (f *fixture) holdSubject(t *testing.T, subject preservation.Subject) (release func()) {
+	t.Helper()
+	ctx := context.Background()
+	registry := preservation.New(f.db, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, subject, holder, preservation.Indefinite())
+	}); err != nil {
+		t.Fatal(err)
+	}
+	owner := preservation.OwnerIdentity
+	if subject.Kind == preservation.SubjectStore {
+		owner = preservation.OwnerSeller
+	}
+	return func() {
+		if err := f.db.InTx(ctx, func(ctx context.Context) error { return registry.Release(ctx, owner, holder) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestRecipientPurgeKeepsHeldPartiesUntilReleased(t *testing.T) {
+	ctx := context.Background()
+	f := setupIntake(t)
+	a, _, rs := seedRecipients(t, f)
+	buyerSide, store11, store12 := rs["A/BUYER"], rs["A/STORE11"], rs["A/STORE12"]
+	left := func(r recipient) int { return r.inbox(t, f) + r.deliveriesWithText(t, f) }
+	before := map[string]int{"buyer": left(buyerSide), "11": left(store11), "12": left(store12)}
+	purgeAll := func() {
+		t.Helper()
+		if err := f.module.purge.Recipient(ctx, purge.RecipientArgs{AccountID: a}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	releaseAccount := f.holdSubject(t, preservation.Account(a))
+	releaseStore := f.holdSubject(t, preservation.Store(11))
+	purgeAll()
+	if left(buyerSide) != before["buyer"] || left(store11) != before["11"] || left(store12) != before["12"] || prefCount(t, f, a, "BUYER") != 1 {
+		t.Fatal("帳號被保留時一列都不清")
+	}
+	releaseAccount()
+	purgeAll()
+	if left(buyerSide) != 0 || left(store12) != 0 || left(store11) != before["11"] || before["11"] == 0 || prefCount(t, f, a, "BUYER") != 0 {
+		t.Fatalf("只留保留店家的列：buyer=%d 11=%d 12=%d", left(buyerSide), left(store11), left(store12))
+	}
+	if scrubbed, total := store11.scrubbedIntents(t, f); scrubbed != 0 || total == 0 {
+		t.Fatalf("保留店家的意圖參數被清了 %d/%d", scrubbed, total)
+	}
+	releaseStore()
+	releaseOwner := f.holdSubject(t, preservation.Account(7000011))
+	if err := f.module.purge.Recipient(ctx, purge.RecipientArgs{AccountID: a, Audience: "STORE", StoreID: 11}); err != nil {
+		t.Fatal(err)
+	}
+	if left(store11) != before["11"] {
+		t.Fatal("店主帳號被保留時店家範圍的清除要略過")
+	}
+	releaseOwner()
+	purgeAll()
+	if left(store11) != 0 {
+		t.Fatalf("解除後補清：%d", left(store11))
+	}
+}
+
+func TestRetentionSweepKeepsHeldPartiesRowsAndStillReachesTheOnesBehindThem(t *testing.T) {
+	r := newRetentionFixture(t)
+	ctx := context.Background()
+	old := r.ago(300)
+	r.f.mustExec(t, `INSERT INTO notification.inbox_items (id, account_id, audience, type, params, occurred_at, created_at, updated_at)
+		SELECT uuidv7(), 1, 'BUYER', 'test_push', '{}', $1::timestamptz, $1, $1 FROM generate_series(1, 500)`, old)
+	behind := r.inbox(t, 200)
+	r.f.mustExec(t, `UPDATE notification.inbox_items SET account_id = 2 WHERE id = $1`, behind)
+	heldIntent := r.intent(t, "held", 200)
+	heldDelivery := r.delivery(t, heldIntent, 200)
+	storeIntent := r.intent(t, "held-store", 200)
+	storeDelivery := r.delivery(t, storeIntent, 200)
+	r.f.mustExec(t, `UPDATE notification.deliveries SET account_id = 3, audience = 'STORE', store_id = 11 WHERE id = $1`, storeDelivery)
+	releaseAccount := r.f.holdSubject(t, preservation.Account(1))
+	releaseStore := r.f.holdSubject(t, preservation.Store(11))
+	kept := func() int { return r.f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = 1`) }
+
+	if _, err := r.svc.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if kept() != 500 || r.exists(t, "inbox_items", behind) {
+		t.Fatalf("保留的 500 列要留著、後面的要刪掉（剩 %d）", kept())
+	}
+	if !r.exists(t, "deliveries", heldDelivery) || !r.exists(t, "intents", heldIntent) {
+		t.Fatal("被保留帳號的投遞紀錄與意圖被刪了")
+	}
+	if !r.exists(t, "deliveries", storeDelivery) || !r.exists(t, "intents", storeIntent) {
+		t.Fatal("被保留店家的投遞紀錄與意圖被刪了")
+	}
+	releaseAccount()
+	releaseStore()
+	if _, err := r.svc.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if kept() != 0 || r.exists(t, "deliveries", heldDelivery) || r.exists(t, "deliveries", storeDelivery) {
+		t.Fatalf("解除後要刪掉（剩 %d）", kept())
+	}
+}
+
 type retentionFixture struct {
 	f   *fixture
 	now time.Time
@@ -296,7 +420,7 @@ type retentionFixture struct {
 func newRetentionFixture(t *testing.T) *retentionFixture {
 	f := setupIntake(t)
 	now := time.Date(2027, 6, 1, 12, 0, 0, 0, time.UTC)
-	return &retentionFixture{f: f, now: now, svc: purge.New(purge.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return now }})}
+	return &retentionFixture{f: f, now: now, svc: purge.New(purge.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return now }, StoreAccount: fakeStoreAccount})}
 }
 
 func (r *retentionFixture) ago(days int) time.Time {
@@ -373,5 +497,243 @@ func TestRetentionSweepDeletesExpiredRowsOnly(t *testing.T) {
 	again, err := r.svc.Sweep(context.Background())
 	if err != nil || again != (purge.Swept{}) {
 		t.Fatalf("重跑 = %+v、%v，預期什麼都不刪", again, err)
+	}
+}
+
+func departedPage(t *testing.T, f *fixture, c purge.DepartedCursor) *purge.DepartedCursor {
+	t.Helper()
+	next, err := f.module.purge.SweepDepartedPage(context.Background(), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next == nil {
+		return nil
+	}
+	saved, err := json.Marshal(next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restored purge.DepartedCursor
+	if err := json.Unmarshal(saved, &restored); err != nil {
+		t.Fatal(err)
+	}
+	return &restored
+}
+
+func departedSweep(t *testing.T, f *fixture) []purge.RecipientArgs {
+	t.Helper()
+	for c := departedPage(t, f, purge.DepartedCursor{}); c != nil; c = departedPage(t, f, *c) {
+	}
+	got := f.jobs.takePurges()
+	slices.SortFunc(got, func(x, y purge.RecipientArgs) int {
+		return cmp.Or(cmp.Compare(x.AccountID, y.AccountID), cmp.Compare(x.Audience, y.Audience), cmp.Compare(x.StoreID, y.StoreID))
+	})
+	return slices.Compact(got)
+}
+
+func TestDepartedSweepQueuesPurgesForRecipientsThatStillHoldData(t *testing.T) {
+	f := setupIntake(t)
+	ctx := context.Background()
+	a, b, _ := seedRecipients(t, f)
+	owner, err := sellerfixture.NewAccount(ctx, f.db, epoch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storeID, err := sellerfixture.ExposableStore(ctx, f.db, owner, epoch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.accept(t, "test_store_note", storeNoteParams{AccountID: b, StoreID: storeID, EventID: "b-real-store-note"})
+	f.run(t)
+	f.jobs.takePurges()
+	drain := func(want ...purge.RecipientArgs) {
+		t.Helper()
+		got := departedSweep(t, f)
+		if !slices.Equal(got, want) {
+			t.Fatalf("排出的清除 job = %+v，預期 %+v", got, want)
+		}
+		for _, args := range got {
+			if err := f.module.purge.Recipient(ctx, args); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if again := departedSweep(t, f); len(again) != 0 {
+			t.Fatalf("清完之後又排了 %+v", again)
+		}
+	}
+
+	drain()
+
+	id, err := f.buyer.CurrentBuyerID(ctx, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.buyer.BeginDeletion(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.buyer.CloseForDeletion(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	f.mustExec(t, `WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at) VALUES ($1::bigint, $2::timestamptz) RETURNING store_id, closed_at),
+		reason AS (INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders)
+			SELECT store_id, closed_at, 'ACCOUNT_OWNER', '00000000-0000-0000-0000-000000000000', closed_at, FALSE FROM closure)
+		UPDATE seller.stores SET status = 'CLOSED', current_closed_at = $2, description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL, retired_at = $2 WHERE store_id = $1`, storeID, epoch)
+	f.jobs.takePurges()
+	drain(purge.RecipientArgs{AccountID: b, Audience: "STORE", StoreID: storeID})
+
+	if err := f.identity.DeleteAccount(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	f.jobs.takePurges()
+	drain()
+	f.mustExec(t, `UPDATE identity.accounts SET erasable_at = deleted_at WHERE id = $1`, a)
+	drain(purge.RecipientArgs{AccountID: a})
+}
+
+func TestDepartedSweepResumesFromItsSavedCursorOntoTheNextPage(t *testing.T) {
+	f := setupIntake(t)
+	ctx := context.Background()
+	f.mustExec(t, `SELECT setval(pg_get_serial_sequence('identity.accounts', 'id'), 100000)`)
+	gone, stays := f.newAccount(t), f.newAccount(t)
+	f.mustExec(t, `INSERT INTO notification.preference_overrides (account_id, audience, category, channel, enabled, updated_at)
+		SELECT n, 'BUYER', 'LIKE', 'PUSH', false, $1::timestamptz FROM generate_series(1000, 1499) n
+		UNION ALL SELECT n, 'BUYER', 'LIKE', 'PUSH', false, $1::timestamptz FROM unnest(ARRAY[$2::bigint, $3::bigint]) n`, epoch, gone, stays)
+	if err := f.identity.DeleteAccount(ctx, gone); err != nil {
+		t.Fatal(err)
+	}
+	f.mustExec(t, `UPDATE identity.accounts SET erasable_at = deleted_at WHERE id = $1`, gone)
+	f.jobs.takePurges()
+
+	next := departedPage(t, f, purge.DepartedCursor{})
+	if next == nil || next.Stores || next.After != 1499 {
+		t.Fatalf("第一頁的游標 = %+v", next)
+	}
+	if got := f.jobs.takePurges(); len(got) != 0 {
+		t.Fatalf("第一頁排了 %+v", got)
+	}
+	departedPage(t, f, *next)
+	if got, want := f.jobs.takePurges(), []purge.RecipientArgs{{AccountID: gone}}; !slices.Equal(got, want) {
+		t.Fatalf("第二頁排了 %+v，預期 %+v", got, want)
+	}
+}
+
+type sharedIntent struct {
+	f          *fixture
+	intent     uuid.UUID
+	inboxOwner int64
+	other      int64
+}
+
+func newSharedIntent(t *testing.T, ownerHasDelivery bool, otherStore *int64) *sharedIntent {
+	t.Helper()
+	f := setupIntake(t)
+	s := &sharedIntent{f: f, intent: uuid.NewV7(), inboxOwner: f.newAccount(t), other: f.newAccount(t)}
+	f.mustExec(t, `INSERT INTO notification.intents (id, type, idempotency_key, params, occurred_at, created_at) VALUES ($1, 'test_push', 'shared', '{"x":1}', $2, $2)`, s.intent, epoch)
+	item := uuid.NewV7()
+	f.mustExec(t, `INSERT INTO notification.inbox_items (id, account_id, audience, type, params, actor_account_ids, occurred_at, created_at, updated_at)
+		VALUES ($1, $2, 'BUYER', 'test_push', '{"x":1}', '{5}', $3, $3, $3)`, item, s.inboxOwner, epoch)
+	f.mustExec(t, `INSERT INTO notification.inbox_item_intents (intent_id, inbox_item_id) VALUES ($1, $2)`, s.intent, item)
+	sent := func(account int64, audience string, store *int64) {
+		f.mustExec(t, `INSERT INTO notification.deliveries (id, intent_id, account_id, audience, store_id, channel, status, locale, sent_title, sent_body, sent_at, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, 'PUSH', 'SENT', 'zh-TW', 't', 'b', $6, $6, $6)`, uuid.NewV7(), s.intent, account, audience, store, epoch)
+	}
+	if ownerHasDelivery {
+		sent(s.inboxOwner, "BUYER", nil)
+	}
+	audience := "BUYER"
+	if otherStore != nil {
+		audience = "STORE"
+	}
+	sent(s.other, audience, otherStore)
+	return s
+}
+
+func (s *sharedIntent) params(t *testing.T) int {
+	return s.f.count(t, `SELECT count(*) FROM notification.intents WHERE id = $1 AND params <> '{}'::jsonb`, s.intent)
+}
+
+func (s *sharedIntent) ownerContent(t *testing.T) int {
+	return s.f.count(t, `SELECT (SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND (params <> '{}'::jsonb OR actor_account_ids <> '{}'))
+		+ (SELECT count(*) FROM notification.deliveries WHERE account_id = $1 AND sent_title IS NOT NULL)`, s.inboxOwner)
+}
+
+func TestSharedIntentParamsStayWhileAnyLinkedRecipientIsHeld(t *testing.T) {
+	store := int64(11)
+	cases := []struct {
+		name             string
+		ownerHasDelivery bool
+		store            *int64
+		subject          func(s *sharedIntent) preservation.Subject
+	}{
+		{"另一人的帳號被保留，本人只有收件匣連結", false, nil, func(s *sharedIntent) preservation.Subject { return preservation.Account(s.other) }},
+		{"另一人的店家被保留，本人也有投遞紀錄", true, &store, func(*sharedIntent) preservation.Subject { return preservation.Store(11) }},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ctx := context.Background()
+			s := newSharedIntent(t, c.ownerHasDelivery, c.store)
+			if err := s.f.identity.DeleteAccount(ctx, s.inboxOwner); err != nil {
+				t.Fatal(err)
+			}
+			s.f.mustExec(t, `UPDATE identity.accounts SET erasable_at = deleted_at WHERE id = $1`, s.inboxOwner)
+			release := s.f.holdSubject(t, c.subject(s))
+			args := purge.RecipientArgs{AccountID: s.inboxOwner}
+			for range 2 {
+				if err := s.f.module.purge.Recipient(ctx, args); err != nil {
+					t.Fatal(err)
+				}
+				if s.params(t) != 1 {
+					t.Fatal("另一位收件人被保留時共用參數不清")
+				}
+				if n := s.ownerContent(t); n != 0 {
+					t.Fatalf("本人的收件匣內容與投遞文字要照清，還有 %d 筆", n)
+				}
+			}
+			release()
+			s.f.jobs.takePurges()
+			queued := departedSweep(t, s.f)
+			if !slices.Equal(queued, []purge.RecipientArgs{args}) {
+				t.Fatalf("解除後補清要找得到本人：%+v", queued)
+			}
+			if err := s.f.module.purge.Recipient(ctx, queued[0]); err != nil {
+				t.Fatal(err)
+			}
+			if s.params(t) != 0 || s.f.inboxCount(t, s.inboxOwner) != 0 {
+				t.Fatalf("解除後要清掉：參數 %d、收件匣 %d", s.params(t), s.f.inboxCount(t, s.inboxOwner))
+			}
+			if again := departedSweep(t, s.f); len(again) != 0 {
+				t.Fatalf("清完之後又排了 %+v", again)
+			}
+		})
+	}
+}
+
+func TestSharedIntentParamsAreClearedAtOnceWithoutAHold(t *testing.T) {
+	s := newSharedIntent(t, false, nil)
+	if err := s.f.module.purge.Recipient(context.Background(), purge.RecipientArgs{AccountID: s.inboxOwner}); err != nil {
+		t.Fatal(err)
+	}
+	if s.params(t) != 0 || s.f.inboxCount(t, s.inboxOwner) != 0 {
+		t.Fatalf("沒有保留時立即清：參數 %d、收件匣 %d", s.params(t), s.f.inboxCount(t, s.inboxOwner))
+	}
+}
+
+func TestExpiryKeepsASharedIntentWhileAnyLinkedRecipientIsHeld(t *testing.T) {
+	ctx := context.Background()
+	s := newSharedIntent(t, true, nil)
+	svc := purge.New(purge.Deps{DB: s.f.db, Jobs: s.f.jobs, Now: func() time.Time { return epoch.Add(200 * 24 * time.Hour) }, StoreAccount: fakeStoreAccount})
+	release := s.f.holdSubject(t, preservation.Account(s.other))
+	if _, err := svc.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if s.params(t) != 1 {
+		t.Fatal("另一位收件人被保留時到期也不刪共用意圖")
+	}
+	release()
+	if _, err := svc.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if s.params(t) != 0 {
+		t.Fatal("解除後到期清除要刪掉共用意圖")
 	}
 }

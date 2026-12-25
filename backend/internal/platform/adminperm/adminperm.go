@@ -84,6 +84,7 @@ const (
 	OrderingOrdersGet                      Permission = "ordering.orders.get"
 	OrderingRecipientContactsReveal        Permission = "ordering.recipient_contacts.reveal"
 	OrderingReturnDetailsReveal            Permission = "ordering.return_details.reveal"
+	OrderingRefundsWaive                   Permission = "ordering.refunds.waive"
 	PaymentAccountsGet                     Permission = "payment.accounts.get"
 	PaymentAccountsRefresh                 Permission = "payment.accounts.refresh"
 	PaymentAccountsRetryCreate             Permission = "payment.accounts.retry_create"
@@ -93,8 +94,17 @@ const (
 	PaymentMovementsList                   Permission = "payment.movements.list"
 	PaymentSettlementsList                 Permission = "payment.settlements.list"
 	PaymentSettlementsRetry                Permission = "payment.settlements.retry"
+	PaymentSettlementsRecordExternal       Permission = "payment.settlements.record_external"
 	PaymentRefundsList                     Permission = "payment.refunds.list"
 	PaymentAnomaliesResolve                Permission = "payment.anomalies.resolve"
+	PaymentRefundsRetry                    Permission = "payment.refunds.retry"
+	PaymentRefundsRecordExternal           Permission = "payment.refunds.record_external"
+	PaymentRefundsRecordRecovery           Permission = "payment.refunds.record_recovery"
+	PaymentRefundDuplicatesList            Permission = "payment.refund_duplicates.list"
+	PaymentRefundDuplicatesResolve         Permission = "payment.refund_duplicates.resolve"
+	PaymentDisputesList                    Permission = "payment.disputes.list"
+	PaymentDisputesAssign                  Permission = "payment.disputes.assign"
+	PaymentDisputesSetAbsorbed             Permission = "payment.disputes.set_absorbed"
 	ReviewQueueItemsList                   Permission = "reviewqueue.items.list"
 	SellerStoresList                       Permission = "seller.stores.list"
 	SellerStoresGet                        Permission = "seller.stores.get"
@@ -184,9 +194,9 @@ func Catalog() []Permission {
 		LegacyGatewayForward,
 		ModerationCasesList, ModerationCasesGet, ModerationCasesDecide, ModerationCasesReverse,
 		NotificationAnnouncementsList, NotificationAnnouncementsCreate, NotificationDeliveriesResend, NotificationUnreachedNotificationsList,
-		OrderingOrdersList, OrderingOrdersGet, OrderingRecipientContactsReveal, OrderingReturnDetailsReveal,
+		OrderingOrdersList, OrderingOrdersGet, OrderingRecipientContactsReveal, OrderingReturnDetailsReveal, OrderingRefundsWaive,
 		PaymentAccountsGet, PaymentAccountsRefresh, PaymentAccountsRetryCreate, PaymentAccountsRetryPurge, PaymentAccountsDeleteMapping,
-		PaymentPaymentsList, PaymentMovementsList, PaymentSettlementsList, PaymentSettlementsRetry, PaymentRefundsList, PaymentAnomaliesResolve,
+		PaymentPaymentsList, PaymentMovementsList, PaymentSettlementsList, PaymentSettlementsRetry, PaymentSettlementsRecordExternal, PaymentRefundsList, PaymentAnomaliesResolve, PaymentRefundsRetry, PaymentRefundsRecordExternal, PaymentRefundsRecordRecovery, PaymentRefundDuplicatesList, PaymentRefundDuplicatesResolve, PaymentDisputesList, PaymentDisputesAssign, PaymentDisputesSetAbsorbed,
 		ReviewQueueItemsList,
 		SellerStoresList, SellerStoresGet, SellerStoresBatchGet, SellerStoreContactsReveal,
 		SellerStoreStatsGet, SellerStoreOnboardingGet,

@@ -540,28 +540,27 @@ func (q *Queries) LockNotReceivedReport(ctx context.Context, id uuid.UUID) (Lock
 
 const lockReturnRequest = `-- name: LockReturnRequest :one
 SELECT id, order_id, status, reason_code, respond_due_at, responded_at, ship_back_due_at, shipped_back_at, confirm_due_at, confirm_extended_at,
-    received_by, return_address_line1, return_carrier_code, return_carrier_name, return_tracking_no
+    received_by, return_carrier_code, return_carrier_name, return_tracking_no
 FROM ordering.return_requests
 WHERE id = $1
 FOR UPDATE
 `
 
 type LockReturnRequestRow struct {
-	ID                 uuid.UUID
-	OrderID            uuid.UUID
-	Status             string
-	ReasonCode         string
-	RespondDueAt       time.Time
-	RespondedAt        *time.Time
-	ShipBackDueAt      *time.Time
-	ShippedBackAt      *time.Time
-	ConfirmDueAt       *time.Time
-	ConfirmExtendedAt  *time.Time
-	ReceivedBy         *string
-	ReturnAddressLine1 *string
-	ReturnCarrierCode  *string
-	ReturnCarrierName  *string
-	ReturnTrackingNo   *string
+	ID                uuid.UUID
+	OrderID           uuid.UUID
+	Status            string
+	ReasonCode        string
+	RespondDueAt      time.Time
+	RespondedAt       *time.Time
+	ShipBackDueAt     *time.Time
+	ShippedBackAt     *time.Time
+	ConfirmDueAt      *time.Time
+	ConfirmExtendedAt *time.Time
+	ReceivedBy        *string
+	ReturnCarrierCode *string
+	ReturnCarrierName *string
+	ReturnTrackingNo  *string
 }
 
 func (q *Queries) LockReturnRequest(ctx context.Context, id uuid.UUID) (LockReturnRequestRow, error) {
@@ -579,7 +578,6 @@ func (q *Queries) LockReturnRequest(ctx context.Context, id uuid.UUID) (LockRetu
 		&i.ConfirmDueAt,
 		&i.ConfirmExtendedAt,
 		&i.ReceivedBy,
-		&i.ReturnAddressLine1,
 		&i.ReturnCarrierCode,
 		&i.ReturnCarrierName,
 		&i.ReturnTrackingNo,
@@ -620,6 +618,38 @@ func (q *Queries) ReceiveReturnRequest(ctx context.Context, arg ReceiveReturnReq
 	return result.RowsAffected(), nil
 }
 
+const refundBasis = `-- name: RefundBasis :one
+SELECT o.order_no, x.amount
+FROM (
+    SELECT r.order_id, COALESCE(r.refund_amount, 0)::bigint AS amount FROM ordering.return_requests r
+    WHERE $1::text = 'return' AND r.id = $2::uuid AND r.status = 'RECEIVED'
+    UNION ALL
+    SELECT n.order_id, COALESCE(n.refund_amount, 0)::bigint FROM ordering.not_received_reports n
+    WHERE $1::text = 'notreceived' AND n.id = $2::uuid AND n.status = 'APPROVED'
+    UNION ALL
+    SELECT s.order_id, s.amount FROM ordering.seller_refunds s
+    WHERE $1::text = 'sellerrefund' AND s.id = $2::uuid
+) x
+JOIN ordering.orders o ON o.id = x.order_id
+`
+
+type RefundBasisParams struct {
+	Kind string
+	ID   uuid.UUID
+}
+
+type RefundBasisRow struct {
+	OrderNo string
+	Amount  int64
+}
+
+func (q *Queries) RefundBasis(ctx context.Context, arg RefundBasisParams) (RefundBasisRow, error) {
+	row := q.db.QueryRow(ctx, refundBasis, arg.Kind, arg.ID)
+	var i RefundBasisRow
+	err := row.Scan(&i.OrderNo, &i.Amount)
+	return i, err
+}
+
 const rejectNotReceivedReport = `-- name: RejectNotReceivedReport :execrows
 UPDATE ordering.not_received_reports
 SET status = 'REJECTED', responded_at = $1, reject_reason = $2, closed_at = $1
@@ -654,6 +684,99 @@ type RejectReturnRequestParams struct {
 
 func (q *Queries) RejectReturnRequest(ctx context.Context, arg RejectReturnRequestParams) (int64, error) {
 	result, err := q.db.Exec(ctx, rejectReturnRequest, arg.At, arg.RejectReason, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restoreNotReceivedRefund = `-- name: RestoreNotReceivedRefund :exec
+UPDATE ordering.not_received_reports
+SET refund_revoked_at = NULL
+WHERE id = $1
+`
+
+func (q *Queries) RestoreNotReceivedRefund(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, restoreNotReceivedRefund, id)
+	return err
+}
+
+const restoreReturnRefund = `-- name: RestoreReturnRefund :exec
+UPDATE ordering.return_requests
+SET refund_revoked_at = NULL
+WHERE id = $1
+`
+
+func (q *Queries) RestoreReturnRefund(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, restoreReturnRefund, id)
+	return err
+}
+
+const restoreSellerRefund = `-- name: RestoreSellerRefund :exec
+UPDATE ordering.seller_refunds
+SET refund_revoked_at = NULL
+WHERE id = $1
+`
+
+func (q *Queries) RestoreSellerRefund(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, restoreSellerRefund, id)
+	return err
+}
+
+const revokeNotReceivedRefund = `-- name: RevokeNotReceivedRefund :execrows
+UPDATE ordering.not_received_reports
+SET refund_revoked_at = $1::timestamptz
+WHERE id = $2 AND status = 'APPROVED' AND refund_amount = $3::bigint AND refund_revoked_at IS NULL
+`
+
+type RevokeNotReceivedRefundParams struct {
+	RevokedAt time.Time
+	ID        uuid.UUID
+	Amount    int64
+}
+
+func (q *Queries) RevokeNotReceivedRefund(ctx context.Context, arg RevokeNotReceivedRefundParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeNotReceivedRefund, arg.RevokedAt, arg.ID, arg.Amount)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const revokeReturnRefund = `-- name: RevokeReturnRefund :execrows
+UPDATE ordering.return_requests
+SET refund_revoked_at = $1::timestamptz
+WHERE id = $2 AND status = 'RECEIVED' AND refund_amount = $3::bigint AND refund_revoked_at IS NULL
+`
+
+type RevokeReturnRefundParams struct {
+	RevokedAt time.Time
+	ID        uuid.UUID
+	Amount    int64
+}
+
+func (q *Queries) RevokeReturnRefund(ctx context.Context, arg RevokeReturnRefundParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeReturnRefund, arg.RevokedAt, arg.ID, arg.Amount)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const revokeSellerRefund = `-- name: RevokeSellerRefund :execrows
+UPDATE ordering.seller_refunds
+SET refund_revoked_at = $1::timestamptz
+WHERE id = $2 AND amount = $3::bigint AND refund_revoked_at IS NULL
+`
+
+type RevokeSellerRefundParams struct {
+	RevokedAt time.Time
+	ID        uuid.UUID
+	Amount    int64
+}
+
+func (q *Queries) RevokeSellerRefund(ctx context.Context, arg RevokeSellerRefundParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeSellerRefund, arg.RevokedAt, arg.ID, arg.Amount)
 	if err != nil {
 		return 0, err
 	}

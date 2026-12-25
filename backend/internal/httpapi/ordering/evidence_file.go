@@ -26,6 +26,7 @@ var errEvidenceHidden = errors.New("httpapi/ordering: evidence is not visible to
 type EvidenceModule interface {
 	EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (uuid.UUID, int64, int64, error)
 	ReadEvidence(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error)
+	StoreEvidenceHidden(ctx context.Context, evidenceID uuid.UUID) (bool, error)
 }
 
 type EvidenceFiles struct {
@@ -133,6 +134,13 @@ func (h *EvidenceFiles) visibleAsset(ctx context.Context, accountID int64, evide
 		return uuid.UUID{}, err
 	}
 	if st.StoreID != storeID {
+		return uuid.UUID{}, errEvidenceHidden
+	}
+	hidden, err := h.m.StoreEvidenceHidden(ctx, evidenceID)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	if hidden {
 		return uuid.UUID{}, errEvidenceHidden
 	}
 	return assetID, nil

@@ -76,7 +76,7 @@ func (f *fakeStreams) ValidateAudience(_ context.Context, a notification.Audienc
 	return nil
 }
 
-func (f *fakeStreams) Watch(p notification.WatchParams) (notification.Watcher, error) {
+func (f *fakeStreams) Watch(_ context.Context, p notification.WatchParams) (notification.Watcher, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.params = append(f.params, p)
@@ -125,7 +125,6 @@ func TestWatchMapsInboxAndSellerWorkspaceSignals(t *testing.T) {
 	fs.watcher.events <- notification.StreamEvent{Inbox: &notification.InboxSignal{UnreadCount: 3, LatestItemID: &latest, Hints: []notification.StateHint{notification.StateHintOrder, notification.StateHintAfterSale}}}
 	fs.watcher.events <- notification.StreamEvent{Inbox: &notification.InboxSignal{}}
 	fs.watcher.events <- notification.StreamEvent{Workspace: notification.SellerOrderChanged}
-	fs.watcher.events <- notification.StreamEvent{Workspace: notification.SellerAfterSaleChanged}
 	st, err := watch(t, c, account, pb.NotificationAudience_NOTIFICATION_AUDIENCE_STORE)
 	if err != nil {
 		t.Fatal(err)
@@ -148,9 +147,6 @@ func TestWatchMapsInboxAndSellerWorkspaceSignals(t *testing.T) {
 		t.Errorf("空收件匣的訊號不該帶最新 ID 與提示：%v", empty)
 	}
 	if got := recv().GetSellerWorkspace().GetChange(); got != pb.SellerWorkspaceChange_SELLER_WORKSPACE_CHANGE_ORDER {
-		t.Errorf("賣家工作區 = %v", got)
-	}
-	if got := recv().GetSellerWorkspace().GetChange(); got != pb.SellerWorkspaceChange_SELLER_WORKSPACE_CHANGE_AFTER_SALE {
 		t.Errorf("賣家工作區 = %v", got)
 	}
 	fs.mu.Lock()

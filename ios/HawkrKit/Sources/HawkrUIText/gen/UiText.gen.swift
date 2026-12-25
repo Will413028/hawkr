@@ -996,6 +996,10 @@ extension Hawkr_Ordering_V1alpha1_OrderCancellationReason {
       return "買家取消"
     case (.en, 6):
       return "Cancelled by the buyer"
+    case (.zhTw, 7):
+      return "賣家已停止營業"
+    case (.en, 7):
+      return "Seller stopped operating"
     default:
       return nil
     }
@@ -1038,6 +1042,10 @@ extension Hawkr_Ordering_V1alpha1_OrderRefundState {
       return "退款未完成"
     case (.en, 3):
       return "Refund not completed"
+    case (.zhTw, 4):
+      return "退款已取消"
+    case (.en, 4):
+      return "Refund canceled"
     default:
       return nil
     }
@@ -1444,6 +1452,31 @@ extension Hawkr_Payment_V1alpha1_PaymentAnomalyResolutionReason {
   }
 }
 
+extension Hawkr_Payment_V1alpha1_PaymentDisputeStatus {
+  public func uiText(_ locale: UiLocale) -> String? {
+    switch (locale, self.rawValue) {
+    case (.zhTw, 1):
+      return "處理中"
+    case (.en, 1):
+      return "In progress"
+    case (.zhTw, 2):
+      return "賣家勝訴"
+    case (.en, 2):
+      return "Seller won"
+    case (.zhTw, 3):
+      return "買家勝訴"
+    case (.en, 3):
+      return "Buyer won"
+    case (.zhTw, 4):
+      return "已結束"
+    case (.en, 4):
+      return "Closed"
+    default:
+      return nil
+    }
+  }
+}
+
 extension Hawkr_Payment_V1alpha1_PaymentMovementKind {
   public func uiText(_ locale: UiLocale) -> String? {
     switch (locale, self.rawValue) {
@@ -1502,13 +1535,25 @@ extension Hawkr_Payment_V1alpha1_PaymentRefundStatus {
     case (.en, 3):
       return "Refunded"
     case (.zhTw, 4):
-      return "退款失敗"
+      return "退款失敗，待處理"
     case (.en, 4):
-      return "Refund failed"
+      return "Refund failed, action needed"
     case (.zhTw, 5):
       return "待人工處理"
     case (.en, 5):
       return "Needs review"
+    case (.zhTw, 6):
+      return "已用其他方式退款"
+    case (.en, 6):
+      return "Refunded outside the provider"
+    case (.zhTw, 7):
+      return "買家已由爭議取回"
+    case (.en, 7):
+      return "Recovered through dispute"
+    case (.zhTw, 8):
+      return "確定不退"
+    case (.en, 8):
+      return "Waived"
     default:
       return nil
     }
@@ -2341,7 +2386,7 @@ extension Hawkr_Seller_V1alpha1_SellerRequirement {
     case (.zhTw, 6), (.en, 6):
       return "所在地"
     case (.zhTw, 7), (.en, 7):
-      return "店家未在刪除中"
+      return "店家未在關閉中"
     default:
       return nil
     }
@@ -2523,36 +2568,66 @@ public func commonStoreCardClosedStore(_ locale: UiLocale) -> String {
 
 public func commonError(_ code: Code, _ locale: UiLocale) -> String? {
   switch (locale, code) {
-  case (.zhTw, .aborted), (.en, .aborted):
+  case (.zhTw, .aborted):
     return "資源衝突"
-  case (.zhTw, .alreadyExists), (.en, .alreadyExists):
+  case (.en, .aborted):
+    return "This action conflicts with the current state"
+  case (.zhTw, .alreadyExists):
     return "資源衝突"
-  case (.zhTw, .dataLoss), (.en, .dataLoss):
+  case (.en, .alreadyExists):
+    return "This action conflicts with the current state"
+  case (.zhTw, .dataLoss):
     return "系統錯誤"
-  case (.zhTw, .deadlineExceeded), (.en, .deadlineExceeded):
+  case (.en, .dataLoss):
+    return "Something went wrong"
+  case (.zhTw, .deadlineExceeded):
     return "服務暫時不可用"
-  case (.zhTw, .failedPrecondition), (.en, .failedPrecondition):
+  case (.en, .deadlineExceeded):
+    return "Service temporarily unavailable"
+  case (.zhTw, .failedPrecondition):
     return "資源衝突"
-  case (.zhTw, .internalError), (.en, .internalError):
+  case (.en, .failedPrecondition):
+    return "This action conflicts with the current state"
+  case (.zhTw, .internalError):
     return "系統錯誤"
-  case (.zhTw, .invalidArgument), (.en, .invalidArgument):
+  case (.en, .internalError):
+    return "Something went wrong"
+  case (.zhTw, .invalidArgument):
     return "參數錯誤"
-  case (.zhTw, .notFound), (.en, .notFound):
+  case (.en, .invalidArgument):
+    return "Invalid request"
+  case (.zhTw, .notFound):
     return "資源不存在"
-  case (.zhTw, .outOfRange), (.en, .outOfRange):
+  case (.en, .notFound):
+    return "Not found"
+  case (.zhTw, .outOfRange):
     return "參數錯誤"
-  case (.zhTw, .permissionDenied), (.en, .permissionDenied):
+  case (.en, .outOfRange):
+    return "Invalid request"
+  case (.zhTw, .permissionDenied):
     return "無權操作"
-  case (.zhTw, .resourceExhausted), (.en, .resourceExhausted):
+  case (.en, .permissionDenied):
+    return "You don't have permission to do this"
+  case (.zhTw, .resourceExhausted):
     return "操作過於頻繁，請稍後再試"
-  case (.zhTw, .unauthenticated), (.en, .unauthenticated):
+  case (.en, .resourceExhausted):
+    return "Too many requests. Please try again later"
+  case (.zhTw, .unauthenticated):
     return "未登入"
-  case (.zhTw, .unavailable), (.en, .unavailable):
+  case (.en, .unauthenticated):
+    return "You are not signed in"
+  case (.zhTw, .unavailable):
     return "服務暫時不可用"
-  case (.zhTw, .unimplemented), (.en, .unimplemented):
+  case (.en, .unavailable):
+    return "Service temporarily unavailable"
+  case (.zhTw, .unimplemented):
     return "功能暫不支援"
-  case (.zhTw, .unknown), (.en, .unknown):
+  case (.en, .unimplemented):
+    return "This feature isn't supported yet"
+  case (.zhTw, .unknown):
     return "系統錯誤"
+  case (.en, .unknown):
+    return "Something went wrong"
   default:
     return nil
   }
@@ -2616,6 +2691,15 @@ public func orderingAfterSaleOpenBanner(_ locale: UiLocale) -> String {
     return "售後處理中，訂單暫不自動完成。"
   case .en:
     return "A request is open, so the order won't complete yet."
+  }
+}
+
+public func orderingAfterSalePersonalDataRemovedNotice(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "售後內容已超過保存期限，已清除。"
+  case .en:
+    return "The after-sale details were removed after the retention period."
   }
 }
 
@@ -2878,6 +2962,15 @@ public func orderingOrderCancellationStatusChangedNotice(_ locale: UiLocale) -> 
     return "這筆訂單的狀態已經改變，已為你重新整理。"
   case .en:
     return "This order has changed. We've refreshed it."
+  }
+}
+
+public func orderingOrderRecipientRemovedNotice(_ locale: UiLocale) -> String {
+  switch locale {
+  case .zhTw:
+    return "收件資料已超過保存期限，已清除。"
+  case .en:
+    return "The recipient details were removed after the retention period."
   }
 }
 

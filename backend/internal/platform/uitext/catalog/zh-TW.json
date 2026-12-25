@@ -1082,6 +1082,10 @@
       "message": "售後處理中，訂單暫不自動完成。",
       "description": "訂單詳情有未結案售後時的橫幅。"
     },
+    "ordering.AfterSale.personal_data_removed_notice": {
+      "message": "售後內容已超過保存期限，已清除。",
+      "description": "訂單個資依保存期限清除後，取代售後說明、照片與退貨地址的說明。"
+    },
     "ordering.AfterSale.rejected_notice": {
       "message": "賣家拒絕了申請：{reason}。訂單完成前可以再申請。",
       "params": {
@@ -1377,6 +1381,11 @@
       "description": "訂單取消原因：賣家被停權",
       "descriptionOverride": "訂單取消原因：賣家被停權"
     },
+    "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_TERMINATED": {
+      "message": "賣家已停止營業",
+      "description": "訂單取消原因：賣家的合作被平台終止",
+      "descriptionOverride": "訂單取消原因：賣家的合作被平台終止"
+    },
     "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER": {
       "message": "買家",
       "description": "取消訂單的一方：買家",
@@ -1391,6 +1400,10 @@
       "message": "系統",
       "description": "取消訂單的一方：系統",
       "descriptionOverride": "取消訂單的一方：系統"
+    },
+    "ordering.OrderRecipient.removed_notice": {
+      "message": "收件資料已超過保存期限，已清除。",
+      "description": "訂單個資依保存期限清除後，收件資料區塊的說明。"
     },
     "ordering.OrderRefund.not_completed_notice": {
       "message": "退款未完成，請聯絡客服",
@@ -1432,6 +1445,11 @@
       "message": "已退款",
       "description": "退款結果：退款成功",
       "descriptionOverride": "退款結果：退款成功"
+    },
+    "ordering.OrderRefundState.ORDER_REFUND_STATE_REVOKED": {
+      "message": "退款已取消",
+      "description": "退款結果：退款原因已撤銷，這筆不再退款",
+      "descriptionOverride": "退款結果：退款原因已撤銷，這筆不再退款"
     },
     "ordering.OrderSource.ORDER_SOURCE_CATALOG": {
       "message": "商品",
@@ -1926,6 +1944,26 @@
       "message": "金流商沒有執行",
       "description": "金流商沒有執行這次呼叫（只搭配結果 FAILED）。"
     },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_CLOSED": {
+      "message": "已結束",
+      "description": "爭議沒有輸贏就結束，而且沒有實際扣款。",
+      "descriptionOverride": "爭議沒有輸贏就結束，而且沒有實際扣款。"
+    },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_LOST": {
+      "message": "買家勝訴",
+      "description": "買家勝訴，或爭議沒有裁決就結束但款項已被扣走。",
+      "descriptionOverride": "買家勝訴，或爭議沒有裁決就結束但款項已被扣走。"
+    },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_OPEN": {
+      "message": "處理中",
+      "description": "爭議還沒有結果。",
+      "descriptionOverride": "爭議還沒有結果。"
+    },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_WON": {
+      "message": "賣家勝訴",
+      "description": "銀行判定賣家勝訴，款項不退給買家。",
+      "descriptionOverride": "銀行判定賣家勝訴，款項不退給買家。"
+    },
     "payment.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_REVERSAL": {
       "message": "收回",
       "description": "向賣家收回已轉出的款項。",
@@ -1960,13 +1998,24 @@
       "message": "待人工處理",
       "description": "與金流商對不起來：仍佔額度，待營運人工結案。"
     },
-    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_FAILED": {
-      "message": "退款失敗",
-      "description": "退款失敗，不佔累計額度。"
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_NEEDS_ACTION": {
+      "message": "退款失敗，待處理",
+      "description": "退款沒有完成：仍佔額度，待營運處理。",
+      "descriptionOverride": "退款沒有完成：仍佔額度，待營運處理。"
     },
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_PENDING": {
       "message": "待送出",
       "description": "已記錄，還沒呼叫金流商。"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE": {
+      "message": "買家已由爭議取回",
+      "description": "款項已由買家勝訴的爭議取回。",
+      "descriptionOverride": "款項已由買家勝訴的爭議取回。"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY": {
+      "message": "已用其他方式退款",
+      "description": "營運已用金流商以外的方式退款並登錄。",
+      "descriptionOverride": "營運已用金流商以外的方式退款並登錄。"
     },
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDING": {
       "message": "退款中",
@@ -1975,6 +2024,11 @@
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_SUCCEEDED": {
       "message": "已退款",
       "description": "退款成功。"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_WAIVED": {
+      "message": "確定不退",
+      "description": "營運確定這筆不退，不佔額度。",
+      "descriptionOverride": "營運確定這筆不退，不佔額度。"
     },
     "payment.PaymentStatus.PAYMENT_STATUS_ANOMALY": {
       "message": "待人工處理",
@@ -2812,8 +2866,8 @@
       "message": "logo",
       "description": "有 logo。"
     },
-    "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION": {
-      "message": "店家未在刪除中",
+    "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_CLOSING": {
+      "message": "店家未在關閉中",
       "description": "店家沒有正在隨帳號刪除。"
     },
     "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_SUSPENDED": {

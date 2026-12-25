@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/workqueue"
@@ -144,21 +145,25 @@ func retryDelay(n int32) time.Duration {
 }
 
 type entitlement struct {
-	conservative int64
-	confirmed    int64
-	moved        int64
+	conservative     int64
+	confirmed        int64
+	moved            int64
+	external         int64
+	refundsUnsettled bool
 }
 
-func entitlementOf(net int64, refunds store.RefundTotalsRow, moved store.MovedTotalsRow) entitlement {
+func entitlementOf(net int64, refunds store.RefundTotalsRow, disputes store.DisputeTotalsRow, moved store.MovedTotalsRow) entitlement {
 	return entitlement{
-		conservative: max(net-refunds.SettleNonFailed, 0),
-		confirmed:    max(net-refunds.SettleAccepted, 0),
-		moved:        moved.Transferred - moved.Reversed,
+		conservative:     max(net-refunds.SettleWithheld-disputes.Withheld, 0),
+		confirmed:        max(net-refunds.SettleAccepted-disputes.Accepted, 0),
+		moved:            moved.Transferred - moved.Reversed + moved.External,
+		external:         moved.External,
+		refundsUnsettled: refunds.SettleWithheld > refunds.SettleAccepted,
 	}
 }
 
 func outstandingOf(ctx context.Context, q *store.Queries, order store.PaymentPaymentOrder) (*int64, error) {
-	known, err := factsKnown(ctx, q, order)
+	disputes, known, err := factsKnown(ctx, q, order)
 	if err != nil || !known {
 		return nil, err
 	}
@@ -170,19 +175,26 @@ func outstandingOf(ctx context.Context, q *store.Queries, order store.PaymentPay
 	if err != nil {
 		return nil, err
 	}
-	diff := entitlementOf(*order.SettlementNet, refunds, moved).difference()
+	diff := entitlementOf(*order.SettlementNet, refunds, disputes, moved).difference()
 	if diff == 0 {
 		return nil, nil
 	}
 	return &diff, nil
 }
 
-func factsKnown(ctx context.Context, q *store.Queries, order store.PaymentPaymentOrder) (bool, error) {
+func factsKnown(ctx context.Context, q *store.Queries, order store.PaymentPaymentOrder) (store.DisputeTotalsRow, bool, error) {
 	if order.SettlementNet == nil {
-		return false, nil
+		return store.DisputeTotalsRow{}, false, nil
 	}
 	missing, err := q.OrderPaymentHasUnsettledRefund(ctx, order.PaymentID)
-	return !missing, err
+	if err != nil || missing {
+		return store.DisputeTotalsRow{}, false, err
+	}
+	disputes, err := q.DisputeTotals(ctx, order.ID)
+	if err != nil {
+		return store.DisputeTotalsRow{}, false, err
+	}
+	return disputes, !disputes.AwaitingRecord, nil
 }
 
 func (e entitlement) difference() int64 {
@@ -190,13 +202,13 @@ func (e entitlement) difference() int64 {
 	case e.moved < e.conservative:
 		return e.conservative - e.moved
 	case e.moved > e.confirmed:
-		return e.confirmed - e.moved
+		return -min(e.moved-e.confirmed, e.moved-e.external)
 	}
 	return 0
 }
 
 func (e entitlement) waitingForRefunds() bool {
-	return e.difference() == 0 && e.conservative < e.confirmed
+	return e.difference() == 0 && e.conservative < e.confirmed && e.refundsUnsettled
 }
 
 type settleStep int
@@ -243,7 +255,7 @@ func (s *Service) evaluate(ctx context.Context, q *store.Queries, order store.Pa
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return decision{}, err
 	}
-	known, err := factsKnown(ctx, q, order)
+	disputes, known, err := factsKnown(ctx, q, order)
 	if err != nil {
 		return decision{}, err
 	}
@@ -258,7 +270,7 @@ func (s *Service) evaluate(ctx context.Context, q *store.Queries, order store.Pa
 	if err != nil {
 		return decision{}, err
 	}
-	ent := entitlementOf(*order.SettlementNet, refunds, moved)
+	ent := entitlementOf(*order.SettlementNet, refunds, disputes, moved)
 	diff := ent.difference()
 	if diff == 0 {
 		if ent.waitingForRefunds() {
@@ -273,7 +285,7 @@ func (s *Service) evaluate(ctx context.Context, q *store.Queries, order store.Pa
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return decision{}, err
 		}
-		if errors.Is(err, pgx.ErrNoRows) || !acct.TransfersActive || acct.ExternalAccountID == nil {
+		if errors.Is(err, pgx.ErrNoRows) || !acct.TransfersActive || acct.ExternalAccountID == nil || acct.PurgePendingAt != nil {
 			return decision{step: stepAccountInactive}, nil
 		}
 		d.destination = *acct.ExternalAccountID
@@ -406,7 +418,7 @@ func (s *Service) logSourceCapacity(ctx context.Context, order store.PaymentPaym
 }
 
 func (s *Service) ReleaseOrderSettlement(ctx context.Context, orderNo string) (model.SettlementRelease, error) {
-	if err := s.requireProvider(); err != nil {
+	if err := s.requireProvider(ctx); err != nil {
 		return model.SettlementRelease{}, err
 	}
 	if _, ok := db.TxFrom(ctx); ok {
@@ -417,7 +429,7 @@ func (s *Service) ReleaseOrderSettlement(ctx context.Context, orderNo string) (m
 		q := store.New(s.d.DB.Conn(ctx))
 		pay, err := q.LockPaymentByOrderNo(ctx, trimOrderNo(orderNo))
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這筆付款")
+			return apperr.DeveloperOnly(apperr.KindNotFound, "payment not found")
 		}
 		if err != nil {
 			return err
@@ -427,7 +439,7 @@ func (s *Service) ReleaseOrderSettlement(ctx context.Context, orderNo string) (m
 			return err
 		}
 		if pay.Status != string(model.PaymentSucceeded) {
-			return apperr.FailedPrecondition("付款尚未入帳，不能放行撥款")
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the payment has not been captured and the settlement cannot be released")
 		}
 		now := s.d.Now().UTC()
 		fresh := order.ReleasedAt == nil
@@ -439,7 +451,7 @@ func (s *Service) ReleaseOrderSettlement(ctx context.Context, orderNo string) (m
 		if err != nil {
 			return err
 		}
-		out = model.SettlementRelease{Amount: max(order.Amount-refunds.NonFailed, 0), Currency: order.Currency, ReleasedAt: *order.ReleasedAt}
+		out = model.SettlementRelease{Amount: max(order.Amount-refunds.Withheld, 0), Currency: order.Currency, ReleasedAt: *order.ReleasedAt}
 		if fresh {
 			return s.requestSettle(ctx, q, order.ID)
 		}
@@ -460,13 +472,13 @@ func (s *Service) RetryOrderSettlement(ctx context.Context, actor adminActor, or
 		q := store.New(s.d.DB.Conn(ctx))
 		_, order, err := lockOrder(ctx, q, orderID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這張訂單應收")
+			return apperr.ForUser(apperr.KindNotFound, text.PaymentOrderReceivableMissing())
 		}
 		if err != nil {
 			return err
 		}
 		if order.SettleBlockedReason == nil {
-			return apperr.FailedPrecondition("這張訂單沒有卡住的對平，不需要重新嘗試")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentSettlementNotStuck())
 		}
 		now := s.d.Now().UTC()
 		detail := map[string]any{"reason": *order.SettleBlockedReason, "note": note}

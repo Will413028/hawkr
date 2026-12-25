@@ -14,8 +14,10 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func wantKind(t *testing.T, err error, want apperr.Kind) {
@@ -63,7 +65,7 @@ func storeOf(id int64, status seller.Status, suspended bool) seller.Store {
 	var st seller.Store
 	st.StoreID, st.AccountID, st.StoreName, st.Status, st.Sanctions = id, id+7, "梨山盛花園", status, sanctionsOf(suspended)
 	st.Conditions = seller.Conditions{
-		Derived: true, Active: status != seller.Closed, NotPendingDeletion: status != seller.PendingDeletion, KYCApproved: true, TransfersActive: true,
+		Derived: true, Active: status != seller.Closed, NotClosing: status != seller.Closing, KYCApproved: true, TransfersActive: true,
 		StoreName: true, Logo: true, Address: true,
 	}
 	return st
@@ -216,7 +218,7 @@ func TestPreflightDenials(t *testing.T) {
 	}
 	wantDenied := func(p DelegationPreflight, d DelegationDenial) {
 		t.Helper()
-		if p.Allowed || p.Denial != d || p.DeniedLabel == "" || len(p.ReasonOptions) != 3 || len(p.Capabilities) == 0 {
+		if p.Allowed || p.Denial != d || p.DeniedLabel.String() == "" || len(p.ReasonOptions) != 3 || len(p.Capabilities) == 0 {
 			t.Fatalf("= %+v，預期拒絕 %d", p, d)
 		}
 	}
@@ -234,7 +236,7 @@ func TestPreflightDenials(t *testing.T) {
 	f.storeFn = fixedFn(seller.Closed, false)
 	p = preflight(admin, testStore)
 	wantDenied(p, DenialStoreClosed)
-	if p.DeniedLabel != "店家已關閉，無法代行。" || !p.TargetKnown || p.Target.StoreName == "" {
+	if p.DeniedLabel != seller.StoreActionUnavailableText(seller.StoreReasonStoreClosed, seller.StoreActionDelegate) || !p.TargetKnown || p.Target.StoreName == "" {
 		t.Fatalf("已關閉 = %+v", p)
 	}
 	f.storeFn = liveFn
@@ -245,14 +247,14 @@ func TestPreflightDenials(t *testing.T) {
 		fn    func(int64) (seller.Store, error)
 		label string
 	}{
-		"停權":   {fixedFn(seller.Active, true), "帳號停權中，無法代行。"},
-		"等待刪除": {fixedFn(seller.PendingDeletion, false), "店家等待刪除，無法代行。"},
+		"停權":  {fixedFn(seller.Active, true), seller.StoreActionUnavailableText(seller.StoreReasonAccountSuspended, seller.StoreActionDelegate).String()},
+		"關閉中": {fixedFn(seller.Closing, false), seller.StoreActionUnavailableText(seller.StoreReasonStoreClosing, seller.StoreActionDelegate).String()},
 	} {
 		f.storeFn = tc.fn
 		p = preflight(admin, testStore)
 		wantDenied(p, DenialStoreNotOperable)
-		if p.DeniedLabel != tc.label {
-			t.Fatalf("%s：標籤 %q，預期 seller 給的句子 %q", name, p.DeniedLabel, tc.label)
+		if p.DeniedLabel.String() != tc.label {
+			t.Fatalf("%s：標籤 %q，預期 seller 給的句子 %q", name, p.DeniedLabel.String(), tc.label)
 		}
 		if !slices.Equal(p.Capabilities, []Capability{model.CapabilityPostsRead}) {
 			t.Fatalf("%s：不允許時回「會核發的集合」：%v", name, p.Capabilities)
@@ -295,7 +297,7 @@ func TestStartDelegationValidatesAndReevaluatesTheGrant(t *testing.T) {
 
 	_, err := f.m.StartDelegation(ctx, startInput(admin, testStore, "ik-1"))
 	wantDenial(t, err, DenialAuthorizationNotFound)
-	wantMessage(t, err, "此店家尚未開通代行營運")
+	wantMessage(t, err, text.DelegationAdminAuthorizationNotEnabled().String())
 
 	f.grant(t, admin, testStore, model.CapabilityProductsRead)
 	invalid := map[string]func(*StartDelegationInput){
@@ -1038,9 +1040,10 @@ func TestGrantNeedsAStoreThatExists(t *testing.T) {
 	f.storeFn = fixedFn(seller.Closed, false)
 	_, err = f.m.GrantDelegationAuthorization(ctx, change(admin, testStore, "", model.CapabilityPostsRead))
 	wantDenial(t, err, DenialStoreClosed)
-	if d, _ := DelegationDenialOf(err); d == nil || d.Message() != "店家已關閉，無法代行。" {
+	if d, _ := DelegationDenialOf(err); d == nil {
 		t.Fatalf("開通授權對已關閉的店家：%v", err)
 	}
+	wantMessage(t, err, seller.StoreActionUnavailableText(seller.StoreReasonStoreClosed, seller.StoreActionDelegate).String())
 	f.storeFn = downFn
 	_, err = f.m.GrantDelegationAuthorization(ctx, change(admin, testStore, "", model.CapabilityPostsRead))
 	wantSellerError(t, err)
@@ -1172,9 +1175,10 @@ func TestIncompleteCapabilitySetsAreRejectedAtGrantUpdateAndStart(t *testing.T) 
 			Capabilities: caps, OperationReason: "signed",
 		}
 	}
+	label, _ := uitext.Staff().DelegationCapability(string(model.CapabilityProductsRead))
 	wantInvalid := func(what string, err error) {
 		t.Helper()
-		if err == nil || apperr.KindOf(err) != apperr.KindInvalidInput || !strings.Contains(err.Error(), "PRODUCTS_READ") {
+		if err == nil || apperr.KindOf(err) != apperr.KindInvalidInput || !strings.Contains(err.Error(), label.String()) {
 			t.Fatalf("%s: err = %v", what, err)
 		}
 	}

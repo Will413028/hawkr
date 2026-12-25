@@ -9,6 +9,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
+func OrderingAfterSaleNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This after-sales request could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這筆售後申請", Locale: uitext.ZhTW}
+}
+
 func OrderingBuyerInactive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -29,12 +37,68 @@ func OrderingBuyerNoteTooLong(l uitext.Locale, a OrderingBuyerNoteTooLongArgs) u
 	return uitext.Message{Text: "給賣家的備註最多 " + strconv.Itoa(a.Max) + " 個字。", Locale: uitext.ZhTW}
 }
 
+type OrderingCancelReasonTooLongArgs struct {
+	Max int
+}
+
+func OrderingCancelReasonTooLong(l uitext.Locale, a OrderingCancelReasonTooLongArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The cancellation reason can be at most " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "取消原因最多 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+}
+
+func OrderingCarrierNameNotAllowed(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Enter a carrier name only when you choose Other.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "只有選擇「其他」時才能填承運商名稱", Locale: uitext.ZhTW}
+}
+
+type OrderingCarrierNameRequiredArgs struct {
+	Max int
+}
+
+func OrderingCarrierNameRequired(l uitext.Locale, a OrderingCarrierNameRequiredArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Enter the carrier name when you choose Other, up to " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "選擇「其他」時要填承運商名稱，最多 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+}
+
+func OrderingCarrierRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Choose a carrier.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "請選擇承運商", Locale: uitext.ZhTW}
+}
+
 func OrderingCurrencyMismatch(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "Items in this checkout use different currencies and cannot be checked out together.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "結帳商品的幣別不一致，無法合併結帳。", Locale: uitext.ZhTW}
+}
+
+func OrderingEvidencePhotoDuplicate(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Photos cannot be empty or repeated.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "照片不可空白或重複", Locale: uitext.ZhTW}
+}
+
+func OrderingFullRefundTakesNoDeduction(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A full refund takes no deduction reason or photos.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "全額退款不需要扣款原因與照片", Locale: uitext.ZhTW}
 }
 
 func OrderingIdempotencyKeyInvalid(l uitext.Locale) uitext.Message {
@@ -65,12 +129,52 @@ func OrderingItemsInvalid(l uitext.Locale, a OrderingItemsInvalidArgs) uitext.Me
 	return uitext.Message{Text: "請選擇 1 到 " + strconv.Itoa(a.Max) + " 個結帳商品規格。", Locale: uitext.ZhTW}
 }
 
+func OrderingOrderNoDuplicate(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Order numbers cannot repeat.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單編號重複", Locale: uitext.ZhTW}
+}
+
+func OrderingOrderNoLengthInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The order number has an invalid length.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "訂單編號長度不合", Locale: uitext.ZhTW}
+}
+
+func OrderingOrderNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This order could not be found.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "找不到這張訂單", Locale: uitext.ZhTW}
+}
+
 func OrderingOwnStoreItem(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
 		return uitext.Message{Text: "You cannot buy products from your own store.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "你不能購買自己商店的商品。", Locale: uitext.ZhTW}
+}
+
+func OrderingPaymentOrdersRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Select at least one order.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "至少要有一張訂單", Locale: uitext.ZhTW}
+}
+
+func OrderingPaymentOrdersTooMany(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Too many orders for one payment.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "單筆付款的訂單數超過上限", Locale: uitext.ZhTW}
 }
 
 type OrderingQuantityInvalidArgs struct {
@@ -105,6 +209,90 @@ func OrderingReceiverPhoneInvalid(l uitext.Locale) uitext.Message {
 	return uitext.Message{Text: "收件人電話格式不正確。", Locale: uitext.ZhTW}
 }
 
+func OrderingRefundAmountNotPositive(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The refund amount must be greater than 0.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "退款金額必須大於 0", Locale: uitext.ZhTW}
+}
+
+func OrderingRefundCurrencyMismatch(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The refund currency does not match the order.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "退款幣別與訂單不符", Locale: uitext.ZhTW}
+}
+
+func OrderingRefundWaiveBasisChanged() uitext.Message {
+	return uitext.Message{Text: "退款依據和這筆退款對不起來或已經變動，請重新整理後再試", Locale: uitext.ZhTW}
+}
+
+func OrderingRefundWaiveNotRevocable() uitext.Message {
+	return uitext.Message{Text: "取消訂單與取消後到帳的退款不能撤銷", Locale: uitext.ZhTW}
+}
+
+func OrderingRequestIdRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "request_id is required.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "request_id 必填", Locale: uitext.ZhTW}
+}
+
+func OrderingReturnLabelNotAllowed(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A return label is not accepted when the buyer pays the return shipping.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "寄回運費由買家負擔時不收退貨單", Locale: uitext.ZhTW}
+}
+
+func OrderingReturnLabelRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Attach a return label when the seller pays the return shipping.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "寄回運費由賣家負擔時要附退貨單", Locale: uitext.ZhTW}
+}
+
+func OrderingReturnReasonRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Choose a return reason.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "請選擇退貨原因", Locale: uitext.ZhTW}
+}
+
+func OrderingReturnShipmentFixedByLabel(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The return label already sets the shipment details; just confirm that you sent it.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "物流資料以退貨單為準，只需確認已寄出", Locale: uitext.ZhTW}
+}
+
+func OrderingReturnShippingPayerRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Choose who pays the return shipping.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "請選擇寄回運費由誰負擔", Locale: uitext.ZhTW}
+}
+
+func OrderingReturnShippingSellerPays(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "For this return reason the seller pays the return shipping.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "這個退貨原因的寄回運費由賣家負擔", Locale: uitext.ZhTW}
+}
+
+func OrderingRevealReasonRequired() uitext.Message {
+	return uitext.Message{Text: "必須選擇揭露理由", Locale: uitext.ZhTW}
+}
+
 func OrderingShippingFeeNegative(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
@@ -135,6 +323,42 @@ func OrderingStoreSelectionMismatch(l uitext.Locale) uitext.Message {
 		return uitext.Message{Text: "Store shipping selections are incomplete or do not match the checkout items.", Locale: uitext.EN}
 	}
 	return uitext.Message{Text: "商店的寄送方式設定不完整或與結帳商品不符。", Locale: uitext.ZhTW}
+}
+
+type OrderingTextRequiredArgs struct {
+	Max int
+}
+
+func OrderingTextRequired(l uitext.Locale, a OrderingTextRequiredArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Required, at most " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "必填，最多 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+}
+
+type OrderingTextTooLongArgs struct {
+	Max int
+}
+
+func OrderingTextTooLong(l uitext.Locale, a OrderingTextTooLongArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "At most " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "最多 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+}
+
+type OrderingTrackingNoInvalidArgs struct {
+	Max int
+}
+
+func OrderingTrackingNoInvalid(l uitext.Locale, a OrderingTrackingNoInvalidArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A tracking number is required, up to " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+	}
+	return uitext.Message{Text: "追蹤號碼必填，最多 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
 }
 
 func OrderingUnitPriceNegative(l uitext.Locale) uitext.Message {

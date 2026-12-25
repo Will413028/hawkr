@@ -92,6 +92,12 @@ export function authorityCoverageText(
 	return textOf<AuthorityStoreCoverage>(COVERAGE_TEXT, coverage);
 }
 
+export const MISSING_EVIDENCE_TITLE = "部分證據已清除";
+
+export function missingEvidenceText(productIds: readonly string[]): string {
+	return `延長保存期限時，下列商品的證據快照已經清除，無法復原：${productIds.map((id) => `商品 ${id}`).join("、")}`;
+}
+
 export const NO_SELLER_DATA_TEXT =
 	"這個帳號在平台沒有店家資料；買家與帳號資料的保存尚未支援";
 

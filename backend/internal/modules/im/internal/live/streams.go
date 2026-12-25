@@ -42,7 +42,7 @@ func (d DBStreams) Open(ctx context.Context, kind model.PartyKind, partyID int64
 			return err
 		}
 		if n >= int64(max) {
-			return apperr.ResourceExhausted(0, "%s", text.ImStreamLimit(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindResourceExhausted, text.ImStreamLimit(uitext.LocaleFrom(ctx))).WithRetryAfter(0)
 		}
 		return q.InsertPresenceStream(ctx, store.InsertPresenceStreamParams{StreamID: id, Kind: string(kind), PartyID: partyID, TtlMs: ttl.Milliseconds()})
 	})

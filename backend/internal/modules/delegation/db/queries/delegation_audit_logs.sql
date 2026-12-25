@@ -143,15 +143,19 @@ FROM delegation.admin_operation_audit_logs
 WHERE session_id = ANY(sqlc.arg(session_ids)::uuid[])
 GROUP BY session_id;
 
--- name: DeleteExpiredAuditLogs :execrows
-WITH expired AS (
-    SELECT l.id FROM delegation.admin_operation_audit_logs AS l
-    WHERE l.created_at < sqlc.arg(before)::timestamptz
-    ORDER BY l.created_at
-    LIMIT sqlc.arg(row_limit)
-), expired_items AS (
+-- name: ListExpiredAuditLogs :many
+SELECT l.id, l.created_at, l.target_store_id, l.target_seller_account_id
+FROM delegation.admin_operation_audit_logs AS l
+WHERE l.created_at < sqlc.arg(before)::timestamptz
+  AND (l.created_at, l.id) > (sqlc.arg(after_created_at)::timestamptz, sqlc.arg(after_id)::uuid)
+ORDER BY l.created_at, l.id
+LIMIT sqlc.arg(row_limit)::int
+FOR UPDATE OF l SKIP LOCKED;
+
+-- name: DeleteAuditLogs :execrows
+WITH expired_items AS (
     DELETE FROM delegation.admin_operation_audit_log_items
-    WHERE audit_log_id IN (SELECT id FROM expired)
+    WHERE audit_log_id = ANY (sqlc.arg(ids)::uuid[])
 )
 DELETE FROM delegation.admin_operation_audit_logs
-WHERE id IN (SELECT id FROM expired);
+WHERE id = ANY (sqlc.arg(ids)::uuid[]);

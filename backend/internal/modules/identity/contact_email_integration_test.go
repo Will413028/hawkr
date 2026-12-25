@@ -114,6 +114,12 @@ func TestDeletionClearsTheSelfEnteredEmail(t *testing.T) {
 	if err := f.m.DeleteAccount(ctx, id); err != nil {
 		t.Fatal(err)
 	}
+	if v := f.selfEntered(t, id); v == nil {
+		t.Fatal("刪除交易只停用，自填信箱要留到放行清除")
+	}
+	if err := f.m.ReleaseErasure(ctx, id); err != nil {
+		t.Fatal(err)
+	}
 	if v := f.selfEntered(t, id); v != nil {
 		t.Fatalf("刪除之後仍有自填信箱：%v", *v)
 	}
@@ -121,7 +127,7 @@ func TestDeletionClearsTheSelfEnteredEmail(t *testing.T) {
 		t.Fatalf("墓碑的聯絡信箱：ok=%v err=%v", ok, err)
 	}
 	if _, err := f.db.Pool().Exec(ctx, `UPDATE identity.accounts SET self_entered_email = 'x@example.com' WHERE id = $1`, id); err == nil {
-		t.Fatal("accounts_deleted_check 應該擋下墓碑上的自填信箱")
+		t.Fatal("accounts_erasable_check 應該擋下已放行墓碑上的自填信箱")
 	}
 }
 

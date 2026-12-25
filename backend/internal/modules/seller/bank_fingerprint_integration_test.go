@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 const (
@@ -101,7 +102,7 @@ func TestMeasureSnapshotCarriesTheBankFingerprintAsBankAccount(t *testing.T) {
 	f := setup(t)
 	_, s := f.approvedWithFingerprints(t, fpShared)
 	m := f.terminate(t, s.StoreID, GroundFraud)
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities WHERE measure_id = $1 AND kind = 'BANK_ACCOUNT'", m.ID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text AND mi.kind = 'BANK_ACCOUNT'", m.ID); n != 1 {
 		t.Fatalf("快照要有 fingerprint 一列（BANK_ACCOUNT）：%d", n)
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities r WHERE r::text LIKE '%' || $1 || '%'", fpShared); n != 0 {
@@ -114,7 +115,7 @@ func TestBankFingerprintRowsExpireWithTheStint(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	account, s := f.approvedWithFingerprints(t, fpShared)
-	_, err := f.module.CloseCurrent(ctx, account)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, account)
 	must(t, err)
 	closedAt := f.now
 	f.now = closedAt.Add(retention.Period(retention.StoreClosure) + time.Second)
@@ -201,11 +202,11 @@ func TestMeasureIdentityMatchesUsesTheHashIndexes(t *testing.T) {
 		return nil
 	}))
 	f.seedHistory(t, 3000, 0, 6000, 6000, 0, 0)
-	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.measure_identities (measure_id, kind, key_id, hash)
-		SELECT m.id, k.kind, 'test1', decode(md5(m.id::text || k.kind) || md5(k.kind || m.id::text), 'hex')
-		FROM seller.measures m, (VALUES ('TAX_ID'), ('BANK_ACCOUNT')) k(kind) WHERE m.created_by_admin_id = 1`)
+	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.measure_identities (restriction_id, kind, key_id, hash)
+		SELECT r.id, k.kind, 'test1', decode(md5(m.id::text || k.kind) || md5(k.kind || m.id::text), 'hex')
+		FROM seller.measures m JOIN seller.restrictions r ON r.source_id = m.id::text, (VALUES ('TAX_ID'), ('BANK_ACCOUNT')) k(kind) WHERE m.created_by_admin_id = 1`)
 	must(t, err)
-	for _, table := range []string{"stores", "account_identity_hashes", "measures", "measure_identities"} {
+	for _, table := range []string{"stores", "account_identity_hashes", "measures", "restrictions", "measure_identities"} {
 		_, err := f.db.Conn(ctx).Exec(ctx, "ANALYZE seller."+table)
 		must(t, err)
 	}
@@ -222,7 +223,7 @@ func TestMeasureIdentityMatchesUsesTheHashIndexes(t *testing.T) {
 	if !regexp.MustCompile(`Index (Only )?Scan using measure_identities_hash on measure_identities`).MatchString(plan) {
 		t.Errorf("快照那一段要以 measure_identities_hash 索引查找：\n%s", plan)
 	}
-	for _, scan := range []string{"Seq Scan on measures", "Bitmap Heap Scan on measures", "measures_active_open", "measures_active_timed"} {
+	for _, scan := range []string{"Seq Scan on measures", "Bitmap Heap Scan on measures", "Seq Scan on restrictions", "restrictions_active_open", "restrictions_active_timed"} {
 		if strings.Contains(plan, scan) {
 			t.Errorf("措施只能由命中的 hash 驅動探測，不得先掃生效中的措施（%s）：\n%s", scan, plan)
 		}

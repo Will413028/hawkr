@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 func TestRetiredStoreProductsSoftDeletedAndTheirImagesMarkedDeleted(t *testing.T) {
@@ -52,5 +53,42 @@ func TestRetiredStoreProductsSoftDeletedAndTheirImagesMarkedDeleted(t *testing.T
 	again, err := f.m.PurgeRetiredStore(f.ct, retired)
 	if err != nil || again != 0 {
 		t.Fatalf("rerun purged %d, err %v; want 0", again, err)
+	}
+}
+
+func TestRetiredStoreSweepQueuesOnlyRetiredStoresThatStillHaveProducts(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	retired, retiredAcct := f.store()
+	live, liveAcct := f.store()
+	f.create(retired, retiredAcct, f.input("退場"))
+	f.create(live, liveAcct, f.input("營業中"))
+	f.exec(`WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at) VALUES ($1::bigint, $2::timestamptz) RETURNING store_id, closed_at),
+		reason AS (INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders)
+			SELECT store_id, closed_at, 'ACCOUNT_OWNER', '00000000-0000-0000-0000-000000000000', closed_at, FALSE FROM closure)
+		UPDATE seller.stores SET status = 'CLOSED', current_closed_at = $2, description = NULL, prize = NULL, website_url = NULL, logo_key = NULL, logo_asset_id = NULL, cover_key = NULL, cover_asset_id = NULL, retired_at = $2 WHERE store_id = $1`, retired, f.clock())
+	jc, err := jobs.NewInsertOnly(f.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps := f.deps(f.d, f.media)
+	deps.Jobs = jc
+	m := New(deps)
+
+	queued := func() int {
+		return f.count(`SELECT count(*) FROM river.river_job WHERE kind = 'catalog.purge_retired_store' AND (args->>'store_id')::bigint = $1`, retired)
+	}
+	n, err := m.SweepRetiredStores(f.ct)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 || queued() != 1 || f.count(`SELECT count(*) FROM river.river_job WHERE kind = 'catalog.purge_retired_store'`) != 1 {
+		t.Fatalf("swept %d, queued %d; want only the retired store", n, queued())
+	}
+	if _, err := m.PurgeRetiredStore(f.ct, retired); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := m.SweepRetiredStores(f.ct); err != nil || again != 0 {
+		t.Fatalf("after the purge the sweep queued %d, err %v; want 0", again, err)
 	}
 }

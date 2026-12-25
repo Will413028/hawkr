@@ -252,9 +252,10 @@ func (q *Queries) RemoveFollow(ctx context.Context, arg RemoveFollowParams) (int
 }
 
 const subscriberCounts = `-- name: SubscriberCounts :many
-SELECT store_id, count(*)::bigint AS count
-FROM buyer.seller_subscriptions
-WHERE store_id = ANY($1::bigint[]) GROUP BY store_id
+SELECT s.store_id, count(*)::bigint AS count
+FROM buyer.seller_subscriptions s
+WHERE s.store_id = ANY($1::bigint[]) AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> 'CLOSED')
+GROUP BY s.store_id
 `
 
 type SubscriberCountsRow struct {
@@ -289,7 +290,7 @@ CROSS JOIN LATERAL (
     SELECT count(*) AS total,
            count(*) FILTER (WHERE s.created_at >= ($1::timestamptz[])[w.idx] AND s.created_at < ($2::timestamptz[])[w.idx]) AS new_count
     FROM buyer.seller_subscriptions s
-    WHERE s.store_id = $3
+    WHERE s.store_id = $3 AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> 'CLOSED')
 ) c
 ORDER BY w.idx
 `
@@ -328,9 +329,10 @@ func (q *Queries) SubscriberStats(ctx context.Context, arg SubscriberStatsParams
 
 const subscribers = `-- name: Subscribers :many
 SELECT buyer_id, store_id, created_at
-FROM buyer.seller_subscriptions
-WHERE store_id = $1 AND (NOT $2::boolean OR (created_at, buyer_id)<($3::timestamptz, $4::bigint))
-ORDER BY created_at DESC, buyer_id DESC
+FROM buyer.seller_subscriptions s
+WHERE s.store_id = $1 AND (NOT $2::boolean OR (s.created_at, s.buyer_id)<($3::timestamptz, $4::bigint))
+  AND EXISTS (SELECT 1 FROM buyer.buyers b WHERE b.buyer_id = s.buyer_id AND b.status <> 'CLOSED')
+ORDER BY s.created_at DESC, s.buyer_id DESC
 LIMIT $5
 `
 

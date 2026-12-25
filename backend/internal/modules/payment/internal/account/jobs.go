@@ -247,7 +247,7 @@ func (s *Service) Sweep(ctx context.Context) (synced, ensured int, err error) {
 		}
 		for _, id := range ids {
 			after = id
-			active, err := s.d.Owners.OwnerActive(ctx, id)
+			active, err := s.served(ctx, id)
 			if err != nil {
 				return synced, ensured, err
 			}

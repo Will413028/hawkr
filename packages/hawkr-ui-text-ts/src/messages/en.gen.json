@@ -170,21 +170,21 @@
       "UNIT_SET": "set"
     },
     "error": {
-      "ABORTED": "資源衝突",
-      "ALREADY_EXISTS": "資源衝突",
-      "DATA_LOSS": "系統錯誤",
-      "DEADLINE_EXCEEDED": "服務暫時不可用",
-      "FAILED_PRECONDITION": "資源衝突",
-      "INTERNAL": "系統錯誤",
-      "INVALID_ARGUMENT": "參數錯誤",
-      "NOT_FOUND": "資源不存在",
-      "OUT_OF_RANGE": "參數錯誤",
-      "PERMISSION_DENIED": "無權操作",
-      "RESOURCE_EXHAUSTED": "操作過於頻繁，請稍後再試",
-      "UNAUTHENTICATED": "未登入",
-      "UNAVAILABLE": "服務暫時不可用",
-      "UNIMPLEMENTED": "功能暫不支援",
-      "UNKNOWN": "系統錯誤"
+      "ABORTED": "This action conflicts with the current state",
+      "ALREADY_EXISTS": "This action conflicts with the current state",
+      "DATA_LOSS": "Something went wrong",
+      "DEADLINE_EXCEEDED": "Service temporarily unavailable",
+      "FAILED_PRECONDITION": "This action conflicts with the current state",
+      "INTERNAL": "Something went wrong",
+      "INVALID_ARGUMENT": "Invalid request",
+      "NOT_FOUND": "Not found",
+      "OUT_OF_RANGE": "Invalid request",
+      "PERMISSION_DENIED": "You don't have permission to do this",
+      "RESOURCE_EXHAUSTED": "Too many requests. Please try again later",
+      "UNAUTHENTICATED": "You are not signed in",
+      "UNAVAILABLE": "Service temporarily unavailable",
+      "UNIMPLEMENTED": "This feature isn't supported yet",
+      "UNKNOWN": "Something went wrong"
     },
     "unknown": "未知"
   },
@@ -392,6 +392,7 @@
       "not_allowed": "This order isn't eligible for a return or claim.",
       "open_badge": "Return or claim open",
       "open_banner": "A request is open, so the order won't complete yet.",
+      "personal_data_removed_notice": "The after-sale details were removed after the retention period.",
       "rejected_notice": "The seller declined: {reason}. You can request again before the order completes.",
       "reply_deadline_notice": "The seller has until {time} to reply, or the request is approved.",
       "seller_deadline_passed": "The deadline passed, so the request was approved.",
@@ -462,12 +463,16 @@
       "ORDER_CANCELLATION_REASON_HANDLING_OVERDUE": "Seller did not ship in time",
       "ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT": "Payment not completed in time",
       "ORDER_CANCELLATION_REASON_SELLER_CANCELLED": "Cancelled by the seller",
-      "ORDER_CANCELLATION_REASON_STORE_SUSPENDED": "Seller suspended"
+      "ORDER_CANCELLATION_REASON_STORE_SUSPENDED": "Seller suspended",
+      "ORDER_CANCELLATION_REASON_STORE_TERMINATED": "Seller stopped operating"
     },
     "OrderCancellationRole": {
       "ORDER_CANCELLATION_ROLE_BUYER": "Buyer",
       "ORDER_CANCELLATION_ROLE_SELLER": "Seller",
       "ORDER_CANCELLATION_ROLE_SYSTEM": "System"
+    },
+    "OrderRecipient": {
+      "removed_notice": "The recipient details were removed after the retention period."
     },
     "OrderRefund": {
       "not_completed_notice": "Refund not completed. Please contact support.",
@@ -478,7 +483,8 @@
     "OrderRefundState": {
       "ORDER_REFUND_STATE_IN_PROGRESS": "Refund in progress",
       "ORDER_REFUND_STATE_NOT_COMPLETED": "Refund not completed",
-      "ORDER_REFUND_STATE_REFUNDED": "Refunded"
+      "ORDER_REFUND_STATE_REFUNDED": "Refunded",
+      "ORDER_REFUND_STATE_REVOKED": "Refund canceled"
     },
     "OrderSource": {
       "ORDER_SOURCE_CATALOG": "Product",
@@ -613,6 +619,12 @@
       "PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED": "Provider executed it, not recorded locally",
       "PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED": "Provider did not execute the call"
     },
+    "PaymentDisputeStatus": {
+      "PAYMENT_DISPUTE_STATUS_CLOSED": "Closed",
+      "PAYMENT_DISPUTE_STATUS_LOST": "Buyer won",
+      "PAYMENT_DISPUTE_STATUS_OPEN": "In progress",
+      "PAYMENT_DISPUTE_STATUS_WON": "Seller won"
+    },
     "PaymentMovementKind": {
       "PAYMENT_MOVEMENT_KIND_REVERSAL": "Reversal",
       "PAYMENT_MOVEMENT_KIND_TRANSFER": "Transfer"
@@ -625,10 +637,13 @@
     },
     "PaymentRefundStatus": {
       "PAYMENT_REFUND_STATUS_ANOMALY": "Needs review",
-      "PAYMENT_REFUND_STATUS_FAILED": "Refund failed",
+      "PAYMENT_REFUND_STATUS_NEEDS_ACTION": "Refund failed, action needed",
       "PAYMENT_REFUND_STATUS_PENDING": "Pending",
+      "PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE": "Recovered through dispute",
+      "PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY": "Refunded outside the provider",
       "PAYMENT_REFUND_STATUS_REFUNDING": "Refunding",
-      "PAYMENT_REFUND_STATUS_SUCCEEDED": "Refunded"
+      "PAYMENT_REFUND_STATUS_SUCCEEDED": "Refunded",
+      "PAYMENT_REFUND_STATUS_WAIVED": "Waived"
     },
     "PaymentStatus": {
       "PAYMENT_STATUS_ANOMALY": "Needs review",
@@ -900,7 +915,7 @@
     "SellerRequirement": {
       "SELLER_REQUIREMENT_ADDRESS": "所在地",
       "SELLER_REQUIREMENT_LOGO": "logo",
-      "SELLER_REQUIREMENT_NOT_PENDING_DELETION": "店家未在刪除中",
+      "SELLER_REQUIREMENT_NOT_CLOSING": "店家未在關閉中",
       "SELLER_REQUIREMENT_NOT_SUSPENDED": "帳號未停權",
       "SELLER_REQUIREMENT_ONBOARDING_COMPLETE": "Platform review and payout account both completed",
       "SELLER_REQUIREMENT_STORE_ACTIVE": "店家未關閉",

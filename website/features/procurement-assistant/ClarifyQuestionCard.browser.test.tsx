@@ -13,7 +13,11 @@ vi.mock("@/lib/intl/use-router", async (importOriginal) => {
 	return { ...actual, useRouter: () => staticRouter };
 });
 vi.mock("@/lib/hooks/useAddresses", () => ({
-	useAddresses: () => ({ addresses: savedAddresses.list, loading: false }),
+	useAddresses: () => ({
+		addresses: savedAddresses.list,
+		enabledRegionCodes: ["TW"],
+		loading: false,
+	}),
 }));
 
 const savedAddresses = vi.hoisted(() => ({
@@ -136,6 +140,7 @@ describe("ClarifyQuestionCard", () => {
 				receiverName: "王小明",
 				receiverPhone: "0912345678",
 				postalCode: "106",
+				regionCode: "TW",
 				administrativeArea: "63000",
 				locality: "63000030",
 				addressLines: ["和平東路一段 1 號"],

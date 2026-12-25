@@ -18,9 +18,9 @@ type noSuchSession struct {
 	asked []uuid.UUID
 }
 
-func (s *noSuchSession) OwnDelegationSession(_ context.Context, id uuid.UUID, _ int64) (moddelegation.DelegationSession, error) {
+func (s *noSuchSession) OwnDelegationSession(ctx context.Context, id uuid.UUID, _ int64) (moddelegation.DelegationSession, error) {
 	s.asked = append(s.asked, id)
-	return moddelegation.DelegationSession{}, moddelegation.DenySessionNotFound()
+	return moddelegation.DelegationSession{}, moddelegation.DenySessionNotFound(ctx)
 }
 
 func TestAMalformedSessionHeaderIsTheSameDenialAsAMissingSession(t *testing.T) {

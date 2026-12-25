@@ -66,9 +66,9 @@ func TestDispatchRoutesByAccountAudienceAndStore(t *testing.T) {
 	}
 	wantNone(t, st)
 	wantNone(t, other)
-	h.dispatch(payload{V: payloadVersion, Kind: kindWorkspace, Store: 7, Change: int(SellerAfterSale)}.encode())
-	if ev := next(t, st); ev.Workspace != SellerAfterSale {
-		t.Fatalf("店 7 應收到售後變更：%+v", ev)
+	h.dispatch(payload{V: payloadVersion, Kind: kindWorkspace, Store: 7, Change: int(SellerOrder)}.encode())
+	if ev := next(t, st); ev.Workspace != SellerOrder {
+		t.Fatalf("店 7 應收到訂單變更：%+v", ev)
 	}
 	wantNone(t, other)
 	wantNone(t, b)
@@ -129,9 +129,8 @@ func TestRunDeliversNotificationsAndResyncsOnReconnect(t *testing.T) {
 	if ev := next(t, st); ev.Inbox == nil {
 		t.Fatalf("重連後應先收到重讀收件匣的訊號：%+v", ev)
 	}
-	got := []SellerChange{next(t, st).Workspace, next(t, st).Workspace}
-	if !slices.Equal(got, []SellerChange{SellerOrder, SellerAfterSale}) {
-		t.Fatalf("重連後店家訂閱者應收到全部賣家工作區變更：%v", got)
+	if ev := next(t, st); ev.Workspace != SellerOrder {
+		t.Fatalf("重連後店家訂閱者應收到賣家工作區變更：%+v", ev)
 	}
 	wantNone(t, st)
 
@@ -144,7 +143,7 @@ func TestRunDeliversNotificationsAndResyncsOnReconnect(t *testing.T) {
 	if _, err := st.Next(closedCtx); !errors.Is(err, ErrClosed) {
 		t.Fatalf("Run 結束後開著的訂閱應以 ErrClosed 結束：%v", err)
 	}
-	if _, err := h.Subscribe(buyer(1), 0); !errors.Is(err, ErrClosed) {
+	if _, err := h.Subscribe(t.Context(), buyer(1), 0); !errors.Is(err, ErrClosed) {
 		t.Fatalf("Run 結束後不再接受訂閱：%v", err)
 	}
 }

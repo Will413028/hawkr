@@ -10,6 +10,7 @@ import {
 	ReturnRequestStatus,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import {
+	orderingAfterSalePersonalDataRemovedNotice,
 	orderingAfterSaleRejectedNotice,
 	orderingAfterSaleReplyDeadlineNotice,
 	orderingAfterSaleWithdrawAction,
@@ -22,7 +23,7 @@ import {
 	orderingReturnRequestShipByBanner,
 	orderingReturnShippingPayer,
 } from "@hawkr/ui-text/keys";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import { Dialog } from "@/components/ui";
@@ -117,6 +118,12 @@ function Detail({ entry, back }: { entry: AfterSale; back: React.ReactNode }) {
 	const now = Date.now();
 	const actions = buyerActions(entry, now);
 	const detail = entry.detail;
+	const removed = entry.personalDataClearedAt !== undefined;
+	const removedNotice = (
+		<p className="m-0 text-sm text-foreground-soft">
+			{ut(orderingAfterSalePersonalDataRemovedNotice())}
+		</p>
+	);
 
 	return (
 		<SellerPageShell
@@ -151,31 +158,43 @@ function Detail({ entry, back }: { entry: AfterSale; back: React.ReactNode }) {
 								{t("requestReason")}{" "}
 								{optionalText(ut, orderingReturnReason(detail.value.reason))}
 							</p>
-							{detail.value.description ? (
-								<p className="m-0 whitespace-pre-wrap break-words">
-									{detail.value.description}
-								</p>
-							) : null}
-							<AfterSaleEvidenceGrid
-								photos={detail.value.evidence.filter(
-									(photo) => photo.role === AfterSaleEvidenceRole.BUYER_CLAIM,
-								)}
-							/>
-							{detail.value.evidence.some(
-								(photo) =>
-									photo.role === AfterSaleEvidenceRole.SELLER_INSPECTION,
-							) ? (
+							{removed ? (
+								removedNotice
+							) : (
 								<>
-									<p className="m-0 font-semibold">{t("inspectionPhotos")}</p>
+									{detail.value.description ? (
+										<p className="m-0 whitespace-pre-wrap break-words">
+											{detail.value.description}
+										</p>
+									) : null}
 									<AfterSaleEvidenceGrid
 										photos={detail.value.evidence.filter(
 											(photo) =>
-												photo.role === AfterSaleEvidenceRole.SELLER_INSPECTION,
+												photo.role === AfterSaleEvidenceRole.BUYER_CLAIM,
 										)}
 									/>
+									{detail.value.evidence.some(
+										(photo) =>
+											photo.role === AfterSaleEvidenceRole.SELLER_INSPECTION,
+									) ? (
+										<>
+											<p className="m-0 font-semibold">
+												{t("inspectionPhotos")}
+											</p>
+											<AfterSaleEvidenceGrid
+												photos={detail.value.evidence.filter(
+													(photo) =>
+														photo.role ===
+														AfterSaleEvidenceRole.SELLER_INSPECTION,
+												)}
+											/>
+										</>
+									) : null}
 								</>
-							) : null}
+							)}
 						</div>
+					) : detail.case === "notReceivedReport" && removed ? (
+						removedNotice
 					) : detail.case === "notReceivedReport" &&
 						detail.value.description ? (
 						<p className="m-0 whitespace-pre-wrap break-words text-sm">
@@ -315,10 +334,11 @@ function ReturnSections({
 }) {
 	const t = useTranslations("afterSales");
 	const ut = useUiText();
+	const locale = useLocale();
 	const [copied, setCopied] = React.useState(false);
 	const to = request.returnAddress;
 	const toText = to
-		? [to.receiverName, to.receiverPhone, addressText(to.address)]
+		? [to.receiverName, to.receiverPhone, addressText(to.address, locale)]
 				.filter(Boolean)
 				.join(" ")
 		: "";

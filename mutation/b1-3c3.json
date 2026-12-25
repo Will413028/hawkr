@@ -4,8 +4,8 @@
       "id": "authorize-no-capability-check",
       "stack": "go",
       "file": "backend/internal/modules/delegation/delegated.go",
-      "old": "\terr := model.CheckSession(c.Session, c.Method.Capability)\n\tif err != nil {\n\t\tm.recordFailure(ctx, c, DelegatedWrite{}, err)\n\t}\n\treturn err",
-      "new": "\tvar err error\n\t_ = model.CheckSession(c.Session, c.Method.Capability)\n\tif err != nil {\n\t\tm.recordFailure(ctx, c, DelegatedWrite{}, err)\n\t}\n\treturn err",
+      "old": "\terr := model.CheckSession(ctx, c.Session, c.Method.Capability)\n\tif err != nil {\n\t\tm.recordFailure(ctx, c, DelegatedWrite{}, err)\n\t}\n\treturn err",
+      "new": "\tvar err error\n\t_ = model.CheckSession(ctx, c.Session, c.Method.Capability)\n\tif err != nil {\n\t\tm.recordFailure(ctx, c, DelegatedWrite{}, err)\n\t}\n\treturn err",
       "test": "internal/modules/delegation ^TestMediaUploadNeedsItsCapabilityAndLeavesNoSuccessAudit$",
       "why": "AuthorizeDelegated 拿掉能力檢查：缺 media.upload 的代行不再被拒絕、也不寫 FAILED"
     },
@@ -13,8 +13,8 @@
       "id": "delegated-read-no-capability-check",
       "stack": "go",
       "file": "backend/internal/modules/delegation/delegated.go",
-      "old": "\terr := model.CheckSession(c.Session, c.Method.Capability)\n\tvar st seller.Store",
-      "new": "\tvar err error\n\t_ = model.CheckSession(c.Session, c.Method.Capability)\n\tvar st seller.Store",
+      "old": "\terr := model.CheckSession(ctx, c.Session, c.Method.Capability)\n\tvar st seller.Store",
+      "new": "\tvar err error\n\t_ = model.CheckSession(ctx, c.Session, c.Method.Capability)\n\tvar st seller.Store",
       "test": "internal/modules/delegation ^TestMediaUploadNeedsItsCapabilityAndLeavesNoSuccessAudit$",
       "why": "DelegatedRead（公開 API 的縱深防禦）拿掉能力檢查：缺 media.upload 的代行讀得到店家、上傳會執行"
     },

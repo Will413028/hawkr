@@ -50,6 +50,22 @@ func TestOrderTypesGoldenRendering(t *testing.T) {
 			},
 		},
 		{
+			name: "store closed refunds the paid order", typ: "order_store_closed_buyer", locale: uitext.ZhTW,
+			params: `{"buyer_id":9,"order_id":"` + order + `","order_no":"O7K3M9Q2X4ZB","occurred_at":"2026-11-23T04:30:00Z"}`,
+			want: Rendered{
+				Title: "訂單已取消", Body: "訂單 O7K3M9Q2X4ZB 因賣家停止營業而取消，款項會全額退款。", DeepLink: "/account/orders/O7K3M9Q2X4ZB",
+				Presentation: model.PresentationOrder, StateHint: model.StateHintOrder, Locale: uitext.ZhTW,
+			},
+		},
+		{
+			name: "store closed refund in English", typ: "order_store_closed_buyer", locale: uitext.EN,
+			params: `{"buyer_id":9,"order_id":"` + order + `","order_no":"O7K3M9Q2X4ZB","occurred_at":"2026-11-23T04:30:00Z"}`,
+			want: Rendered{
+				Title: "Order cancelled", Body: "Order O7K3M9Q2X4ZB was cancelled because the seller stopped operating. You will receive a full refund.", DeepLink: "/en/account/orders/O7K3M9Q2X4ZB",
+				Presentation: model.PresentationOrder, StateHint: model.StateHintOrder, Locale: uitext.EN,
+			},
+		},
+		{
 			name: "handling overdue buyer is a refund presentation", typ: "order_handling_overdue_buyer", locale: uitext.ZhTW,
 			params: `{"buyer_id":9,"order_id":"` + order + `","order_no":"O7K3M9Q2X4ZB","occurred_at":"2026-11-23T04:30:00Z"}`,
 			want: Rendered{
@@ -182,6 +198,7 @@ func TestOrderTypesIdempotencyKeysFollowTheCatalog(t *testing.T) {
 		{"order_payment_timeout_buyer", `{"buyer_id":9,"order_id":"` + order + `","order_nos":["A"],"occurred_at":"2026-11-23T04:30:00Z"}`, "order_payment_timeout_buyer:order/" + order},
 		{"order_store_suspended_buyer", `{"buyer_id":9,"suspension_event_id":"` + suspension + `","occurred_at":"2026-11-23T04:30:00Z"}`, "order_store_suspended_buyer:" + suspension + "/9"},
 		{"order_store_suspended_buyer", `{"buyer_id":10,"suspension_event_id":"` + suspension + `","occurred_at":"2026-11-23T04:30:00Z"}`, "order_store_suspended_buyer:" + suspension + "/10"},
+		{"order_store_closed_buyer", `{"buyer_id":9,"order_id":"` + order + `","order_no":"A","refunded":true,"occurred_at":"2026-11-23T04:30:00Z"}`, "order_store_closed_buyer:" + order},
 		{"order_new_seller", `{"store_id":7,"order_id":"` + order + `","order_no":"A","occurred_at":"2026-11-23T04:30:00Z"}`, "order_new_seller:" + order},
 		{"order_shipped_buyer", `{"buyer_id":9,"order_id":"` + order + `","order_no":"A","carrier":"ECAN","tracking_no":"T","occurred_at":"2026-11-23T04:30:00Z"}`, "order_shipped_buyer:" + order},
 		{"order_cancelled_by_delegate_seller", `{"store_id":7,"order_id":"` + order + `","order_no":"A","reason":"r","currency":"TWD","refund_amount":1,"occurred_at":"2026-11-23T04:30:00Z"}`, "order_cancelled_by_delegate_seller:" + order},
@@ -209,6 +226,7 @@ func TestOrderTypesAudienceCategoryAndChannelsFollowTheCatalog(t *testing.T) {
 		{"order_paid_buyer", model.AudienceBuyer, model.CategoryOrder, all3, false},
 		{"order_payment_timeout_buyer", model.AudienceBuyer, model.CategoryOrder, inboxPushOnly, false},
 		{"order_store_suspended_buyer", model.AudienceBuyer, model.CategoryOrder, all3, false},
+		{"order_store_closed_buyer", model.AudienceBuyer, model.CategoryOrder, all3, false},
 		{"order_handling_overdue_buyer", model.AudienceBuyer, model.CategoryOrder, all3, false},
 		{"order_shipped_buyer", model.AudienceBuyer, model.CategoryOrder, all3, false},
 		{"order_new_seller", model.AudienceStore, model.CategoryOrder, all3, true},

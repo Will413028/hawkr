@@ -52,6 +52,12 @@ func (w *quoteWorld) deleteBuyer() {
 	w.must(w.d.InTx(w.ctx, func(ctx context.Context) error {
 		return w.procurement.OnBuyerDeleted(ctx, buyer.BuyerDeleted{BuyerID: w.buyerID})
 	}))
+	_, err := w.d.Pool().Exec(w.ctx, `UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = coalesce(deleted_at, now()), erasable_at = coalesce(erasable_at, now()) WHERE buyer_id = $1`, w.buyerID)
+	w.must(err)
+	w.must(w.d.InTx(w.ctx, func(ctx context.Context) error {
+		return w.procurement.OnBuyerErasable(ctx, buyer.BuyerErasable{BuyerID: w.buyerID})
+	}))
+	w.workClearJobs()
 }
 
 func (w *quoteWorld) publishedImageKeys() []string {
@@ -122,7 +128,10 @@ func TestReferenceImagesOfAnAcceptedRequestAreKept(t *testing.T) {
 	w.wantImages(1, 0)
 	w.deleteBuyer()
 	w.wantImages(1, 0)
-	w.wantAssets(false, "first")
+	w.wantAssets(true, "first")
+	if n := w.count("procurement.request_reference_images WHERE request_id = $1 AND public_withdrawn AND asset_id <> $2", w.requestID, media.AssetFor("first")); n != 1 {
+		t.Fatal("公開圖下架後，有成交的需求要留著私有副本")
+	}
 }
 
 func TestPublishedReferenceImagesSurviveReplacementAndRewind(t *testing.T) {

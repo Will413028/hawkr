@@ -4,6 +4,8 @@ import {
 	PaymentAccountStatus,
 } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import {
+	type ClosedStorePayout,
+	type CreatePaymentOnboardingSessionResponse,
 	type GetMyOnboardingResponse,
 	OnboardingReturnDestination,
 	type PaymentAccount,
@@ -43,26 +45,58 @@ export type OnboardingSession =
 			publishableKey: string;
 	  };
 
+export async function fetchMyClosedStorePayouts(
+	client: () => SellerClient = sellerAppClient,
+): Promise<ClosedStorePayout[]> {
+	const res = await client().getMyClosedStorePayouts({});
+	return res.stores;
+}
+
+export async function refreshClosedStorePaymentAccount(
+	storeId: string,
+	client: () => SellerClient = sellerAppClient,
+): Promise<void> {
+	await client().refreshClosedStorePaymentAccount({ storeId });
+}
+
 export async function createPaymentOnboardingSession(
 	client: () => SellerClient = sellerAppClient,
+	destination: OnboardingReturnDestination = OnboardingReturnDestination.WEBSITE_CERTIFICATION,
 ): Promise<OnboardingSession> {
 	const res = await client().createPaymentOnboardingSession({
-		destination: OnboardingReturnDestination.WEBSITE_CERTIFICATION,
+		destination,
 		embeddedRuntimes: [EmbeddedOnboardingRuntime.STRIPE_CONNECT_JS],
 	});
-	const session = res.session;
+	return onboardingSessionOf(res.session);
+}
+
+export async function createClosedStorePaymentOnboardingSession(
+	storeId: string,
+	client: () => SellerClient = sellerAppClient,
+): Promise<OnboardingSession> {
+	const res = await client().createClosedStorePaymentOnboardingSession({
+		storeId,
+		embeddedRuntimes: [EmbeddedOnboardingRuntime.STRIPE_CONNECT_JS],
+	});
+	return onboardingSessionOf(res.session);
+}
+
+function onboardingSessionOf(
+	session: CreatePaymentOnboardingSessionResponse["session"],
+): OnboardingSession {
 	switch (session.case) {
 		case "hosted":
-			if (!session.value.url) throw new Error("開通連結為空");
+			if (!session.value.url) throw new Error("onboarding link is empty");
 			return { kind: "hosted", url: session.value.url };
 		case "embedded": {
 			const provider = session.value.provider;
-			if (provider.case !== "stripe") throw new Error("不認得的金流商");
+			if (provider.case !== "stripe")
+				throw new Error("unknown payment provider");
 			if (!provider.value.clientSecret) {
-				throw new Error("開通 client secret 為空");
+				throw new Error("onboarding client secret is empty");
 			}
 			if (!provider.value.publishableKey) {
-				throw new Error("開通的公開金鑰為空");
+				throw new Error("onboarding publishable key is empty");
 			}
 			return {
 				kind: "embedded",
@@ -72,7 +106,7 @@ export async function createPaymentOnboardingSession(
 			};
 		}
 		default:
-			throw new Error("不認得的開通 session");
+			throw new Error("unknown onboarding session");
 	}
 }
 

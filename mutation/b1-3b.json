@@ -13,8 +13,8 @@
    "id": "begin-no-content-type-allowlist",
    "stack": "go",
    "file": "backend/internal/modules/media/internal/upload/upload.go",
-   "old": "\tif !ok {\n\t\treturn in, apperr.InvalidInputOn([]string{\"content_type\"}",
-   "new": "\tif false && !ok {\n\t\treturn in, apperr.InvalidInputOn([]string{\"content_type\"}",
+   "old": "\tif !ok {\n\t\treturn in, apperr.ForUser(apperr.KindInvalidInput, text.MediaUploadContentTypeUnsupported(loc(ctx))).On(\"content_type\")",
+   "new": "\tif false && !ok {\n\t\treturn in, apperr.ForUser(apperr.KindInvalidInput, text.MediaUploadContentTypeUnsupported(loc(ctx))).On(\"content_type\")",
    "test": "internal/modules/media/internal/upload ^TestCreateUpload_RejectsUnknownMime$",
    "why": "拿掉型別白名單：非 JPEG、PNG、WebP、GIF 的宣告仍會發預簽網址"
   },

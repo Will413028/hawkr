@@ -53,8 +53,8 @@ product-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 - 商品寫入（B4-2b）：整體取代；SKU 以選項值的組合辨識（Java 以 ID），組合在就更新價格、庫存不動；選項軸與值整組重寫。
 - 描述：四種結構化區塊（段落、圖片、清單、表格），圖片區塊只存 `asset_id`（Java 的 `table_json`／`list_json` 是不解析的字串）；上限見 `internal/model/product.go`。
 - hashtag：明確欄位輸入沿用 Java（`CreateProductDTO.hashtags`，上限 10）；變的是正規化在 `platform/hashtag` 與 social 同一份，標籤不再是實體表。
-- 圖片引用：catalog 只釋放自己的媒體引用（編輯移除圖片、店家退場時 `MarkDeleted`）；刪除商品列保留。訂單快照用到的圖片要在結帳時登記訂單自己的媒體引用（ADR `docs/adr/2026-10-03-media-references-owner-side.md`），這是 B8 ordering 的需求，不由 catalog 替訂單保留圖片。
-- 計數與補貨（B4-3b）：`SetRating` 傳絕對值、由 review 的評分 worker 在 `LockProduct` 鎖住商品列的 transaction 內呼叫（D3，B4-4e 起非同步），沒有版本欄；Java 的 `ReviewStatsService` 以事件累計。銷量以 `sales_orders`（`order_no` 去重）冪等，必要條件是 Java order 的 MQ 會重送，B8 之後退場。補貨通知（D26）是新增：Java 只有賣家以外的路徑會通知、賣家補庫存不通知（視為缺陷）；實作是 transactional outbox 的 polling publisher（前例 media 的刪除請求表）：同 transaction 寫 `catalog.restock_queue`，River 週期 worker 經 `platform/workqueue` 以 `SKIP LOCKED` 認領、寫租約與每批的 claim token、在 transaction 外通知，失敗同列退避、5 次後 `failed_at` 停手（不刪）。必要條件：通知 port 不能在寫庫存的 transaction 內呼叫（單體規則 5），又不能因 crash 或下游失敗而漏掉；處理中的新轉換靠 `seq`（遞增序號）加 claim token 比對（完成只在兩者都沒變時刪，否則重新排、`due_at` 設成現在加 `RerunDelay`（restock 5 分鐘、評分 0）、`attempts` 保留），所以不需要 River 唯一鍵、標記或 job id 綁定（先前的每 SKU job 加 `restock_pending` 標記方案已移除）。切成 ACTIVE 對每個沒刪除的 SKU 都排、不讀庫存，避免與另一個 SKU 的 0 到正庫存並行時雙方互相看不到而漏通知。商品與 SKU 刪除的清訂閱不再用佇列表：刪除的 transaction 內插一個依 `sku_id` 唯一的 River job（`catalog.restock_purge_sku`），見下方待補缺口表。不以店家恢復曝光觸發（Will 2026-11-27）。
+- 圖片引用：catalog 只釋放自己的媒體引用（編輯移除圖片、店家退場時 `MarkDeleted`）；刪除商品列保留。訂單不存商品圖，顯示時讀 catalog 目前的封面（ADR `docs/adr/2026-12-21-ordering-item-images-read-live-catalog.md`），catalog 不替訂單保留圖片。
+- 計數與補貨（B4-3b）：`SetRating` 傳絕對值、由 review 的評分 worker 在 `LockProduct` 鎖住商品列的 transaction 內呼叫（D3，B4-4e 起非同步），沒有版本欄；Java 的 `ReviewStatsService` 以事件累計。銷量以 `sales_orders`（`order_no` 去重）冪等，`ordering` 在訂單完成的 transaction 內呼叫。補貨通知（D26）是新增：Java 只有賣家以外的路徑會通知、賣家補庫存不通知（視為缺陷）；實作是 transactional outbox 的 polling publisher（前例 media 的刪除請求表）：同 transaction 寫 `catalog.restock_queue`，River 週期 worker 經 `platform/workqueue` 以 `SKIP LOCKED` 認領、寫租約與每批的 claim token、在 transaction 外通知，失敗同列退避、5 次後 `failed_at` 停手（不刪）。必要條件：通知 port 不能在寫庫存的 transaction 內呼叫（單體規則 5），又不能因 crash 或下游失敗而漏掉；處理中的新轉換靠 `seq`（遞增序號）加 claim token 比對（完成只在兩者都沒變時刪，否則重新排、`due_at` 設成現在加 `RerunDelay`（restock 5 分鐘、評分 0）、`attempts` 保留），所以不需要 River 唯一鍵、標記或 job id 綁定（先前的每 SKU job 加 `restock_pending` 標記方案已移除）。切成 ACTIVE 對每個沒刪除的 SKU 都排、不讀庫存，避免與另一個 SKU 的 0 到正庫存並行時雙方互相看不到而漏通知。商品與 SKU 刪除的清訂閱不再用佇列表：刪除的 transaction 內插一個依 `sku_id` 唯一的 River job（`catalog.restock_purge_sku`），見下方待補缺口表。不以店家恢復曝光觸發（Will 2026-11-27）。
 
 ## 待補的缺口
 
@@ -85,8 +85,3 @@ Java product-service 對外發的事件只有 `ProductEventPublisher` 的五個�
 
 賣家店家狀態事件（`seller.deleted`、`seller.suspended`、`seller.unsuspended`）是 Java 消費的，不是它發的；catalog 改成讀取時查可見性（D7），不裁決為通知。
 
-## 延後到 B8 的殘留
-
-| 項目 | 現況 | 擁有者與移除條件 |
-|---|---|---|
-| `ShippingTemperature`（CodeMeta 與舊 `product.proto` 的 `temperature`） | 已在 B8 步驟 9 刪除 | 無 |

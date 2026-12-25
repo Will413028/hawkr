@@ -32,7 +32,7 @@ type Notifications interface {
 	RegisterDeviceToken(ctx context.Context, accountID int64, app notification.DeviceApp, token string) error
 	DeleteDeviceToken(ctx context.Context, accountID int64, token string) error
 
-	Watch(p notification.WatchParams) (notification.Watcher, error)
+	Watch(ctx context.Context, p notification.WatchParams) (notification.Watcher, error)
 }
 
 type Stores interface {

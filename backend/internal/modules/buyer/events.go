@@ -16,4 +16,6 @@ type FanOutInput = model.FanOutInput
 
 type BuyerDeleted = model.BuyerDeleted
 
+type BuyerErasable = model.BuyerErasable
+
 type BuyerDeletionRequested = model.BuyerDeletionRequested

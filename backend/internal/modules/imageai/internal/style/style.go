@@ -19,7 +19,7 @@ func New(d *db.DB) *Service { return &Service{db: d} }
 
 func (s *Service) List(ctx context.Context, category model.StyleCategory) (model.StyleList, error) {
 	if !slices.Contains([]model.StyleCategory{model.CategoryProduct, model.CategoryPost}, category) {
-		return model.StyleList{}, apperr.InvalidInputOn([]string{"Category"}, "%s", text.StyleCategoryInvalid(uitext.LocaleFrom(ctx)))
+		return model.StyleList{}, apperr.ForUser(apperr.KindInvalidInput, text.StyleCategoryInvalid(uitext.LocaleFrom(ctx))).On("Category")
 	}
 	rows, err := store.New(s.db.Conn(ctx)).ListEnabledStyles(ctx, string(category))
 	if err != nil {

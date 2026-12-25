@@ -15,11 +15,14 @@ import (
 
 	"uuid"
 
+	"github.com/riverqueue/river"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/sellerside"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -114,10 +117,10 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	ctx := t.Context()
 	f.submit(invitedStore, "", f.validQuote())
 	must(t, f.d.InTx(ctx, func(ctx context.Context) error {
-		return retention.New(f.d, media.NewFake(), func() time.Time { return f.now }).OnBuyerDeleted(ctx, f.buyer)
+		return f.stopper().StopBuyer(ctx, f.buyer)
 	}))
-	if n := f.count("procurement.rfq_publications WHERE buyer_id IS NULL AND id = $1", f.publication); n != 1 {
-		t.Fatal("買家刪除後發布列的 buyer_id 要是 NULL")
+	if n := f.count("procurement.rfq_publications WHERE buyer_id = $2 AND requester_deactivated_at IS NOT NULL AND id = $1", f.publication, f.buyer); n != 1 {
+		t.Fatal("買家停用後發布列要標記停用，資料留著")
 	}
 	svc := f.service()
 	d, err := svc.Get(ctx, invitedStore, f.publication)
@@ -127,6 +130,9 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	}
 	page, err := svc.List(ctx, invitedStore, 0, "")
 	must(t, err)
+	if d.WriteClosedReason != model.WriteClosedRequesterDeleted {
+		t.Fatalf("買家停用後不能再回價，原因 %q", d.WriteClosedReason)
+	}
 	if len(page.Items) != 1 {
 		t.Fatalf("買家刪除後清單 %d 筆", len(page.Items))
 	}
@@ -138,6 +144,12 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	wantClosed(t, err, apperr.ReasonRfqRequesterDeleted)
 	if _, err := svc.Decline(ctx, invitedStore, f.publication, "CLOSED"); err != nil {
 		t.Fatalf("買家刪除後仍可婉拒：%v", err)
+	}
+	if _, err := f.d.Pool().Exec(ctx, "UPDATE procurement.rfq_publications SET buyer_id = NULL WHERE id = $1", f.publication); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := svc.Get(ctx, invitedStore, f.publication); err != nil || d.Payload.Item != "帆布袋" {
+		t.Fatalf("買家資料清除後被邀請的店仍要讀得到內容：%+v, %v", d, err)
 	}
 }
 
@@ -702,13 +714,13 @@ func TestBuyerDeletionWaitsForTheSellerWriteTransaction(t *testing.T) {
 	defer func() { _ = seller.Rollback(context.Background()) }()
 	buyerID, err := store.New(seller).LockPublicationBuyer(ctx, f.publication)
 	must(t, err)
-	if buyerID == nil {
-		t.Fatal("買家還在，buyer_id 不該是 NULL")
+	if buyerID.BuyerID == nil || buyerID.RequesterDeactivatedAt != nil {
+		t.Fatal("買家還在，不該是刪除或停用")
 	}
 	deleted := make(chan error, 1)
 	go func() {
 		deleted <- f.d.InTx(ctx, func(ctx context.Context) error {
-			return retention.New(f.d, media.NewFake(), func() time.Time { return f.now }).OnBuyerDeleted(ctx, f.buyer)
+			return f.stopper().StopBuyer(ctx, f.buyer)
 		})
 	}()
 	blocked := func() bool {
@@ -726,15 +738,15 @@ func TestBuyerDeletionWaitsForTheSellerWriteTransaction(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if n := f.count("procurement.rfq_publications WHERE buyer_id IS NULL AND id = $1", f.publication); n != 0 {
-		t.Fatal("賣家寫入交易提交前，buyer_id 不該被改")
+	if n := f.count("procurement.rfq_publications WHERE requester_deactivated_at IS NOT NULL AND id = $1", f.publication); n != 0 {
+		t.Fatal("賣家寫入交易提交前，停用標記不該被寫")
 	}
 	must(t, seller.Commit(ctx))
 	if err := <-deleted; err != nil {
 		t.Fatalf("買家刪除：%v", err)
 	}
-	if n := f.count("procurement.rfq_publications WHERE buyer_id IS NULL AND id = $1", f.publication); n != 1 {
-		t.Fatal("賣家提交後買家刪除要完成")
+	if n := f.count("procurement.rfq_publications WHERE requester_deactivated_at IS NOT NULL AND id = $1", f.publication); n != 1 {
+		t.Fatal("賣家提交後買家停用要完成")
 	}
 }
 
@@ -940,4 +952,14 @@ func TestOnlyTheAcceptedStoreSeesItsAcceptanceUntilTheOrderIsCancelled(t *testin
 	if detail, listed := acceptanceOf(invitedStore); detail != nil || listed != nil {
 		t.Fatalf("訂單取消後不再帶出：詳情 %+v、清單 %+v", detail, listed)
 	}
+}
+
+type acceptedJobs struct{}
+
+func (acceptedJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
+
+func (f *fixture) stopper() *retention.Service {
+	return retention.New(retention.Deps{
+		DB: f.d, Media: media.NewFake(), Jobs: acceptedJobs{}, Canceller: run.Canceller{DB: f.d}, Now: func() time.Time { return f.now },
+	})
 }

@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func toNote(n model.GovernanceNote) *adminpb.GovernanceNote {
@@ -136,6 +137,7 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 			out.Period.EndTime = timestamppb.New(*m.EndsAt)
 		}
 	}
+	out.CancelUnshippedOrders = m.CancelUnshippedOrders
 	if m.TerminationGround != nil {
 		out.TerminationGround = rpc.EnumToProto[pb.TerminationGround](*m.TerminationGround)
 	}
@@ -193,6 +195,8 @@ func toTerminationOption(e model.TerminationEffect) *adminpb.TerminationOption {
 		Ground:               rpc.EnumToProto[pb.TerminationGround](e.Ground),
 		Explanation:          rpc.LocalizedMessage(e.Message()),
 		ViolationRequirement: rpc.EnumToProto[adminpb.TerminationViolationRequirement](e.Ground.ViolationRequirement()),
+
+		CancelUnshippedOrdersDefault: model.TerminationBasis{Ground: e.Ground}.CancelsUnshippedOrders(false),
 	}
 	if e.EffectiveAt != nil {
 		out.EffectiveTime = timestamppb.New(*e.EffectiveAt)
@@ -362,6 +366,10 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 			}
 			t.SourceMeasureID = &source
 		}
+		if input.Termination.CancelUnshippedOrders != nil {
+			cancel := input.Termination.GetCancelUnshippedOrders()
+			t.CancelUnshippedOrders = &cancel
+		}
 		in.Termination = t
 	case *adminpb.CreateMeasureRequest_ContentTakedown:
 		in.Kind, paths = model.MeasureContentTakedown, createTakedownPaths
@@ -460,7 +468,7 @@ func productTakedownContentError(err error, contents []model.TakedownContent) (e
 
 func evidenceImageUnavailableError(ctx context.Context, err error, contents []model.TakedownContent) (error, bool) {
 	var id uuid.UUID
-	message := ""
+	var message uitext.Message
 	var kinds []model.ContentKind
 	var productErr *catalog.EvidenceImageUnavailableError
 	var socialErr *social.EvidenceImageUnavailableError
@@ -477,7 +485,7 @@ func evidenceImageUnavailableError(ctx context.Context, err error, contents []mo
 	}
 	for i, c := range contents {
 		if c.ID == id && slices.Contains(kinds, c.Kind) {
-			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, message), createTakedownPaths), true
+			return rpc.WithFieldPaths(apperr.ForUser(apperr.KindInvalidInput, message).On(apperr.IndexedField("Takedown.Contents", i)), createTakedownPaths), true
 		}
 	}
 	return err, false

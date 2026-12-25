@@ -21,12 +21,12 @@ type Status string
 const (
 	Active Status = "ACTIVE"
 
-	PendingDeletion Status = "PENDING_DELETION"
+	Closing Status = "CLOSING"
 
 	Closed Status = "CLOSED"
 )
 
-func StatusValues() []Status { return []Status{Active, PendingDeletion, Closed} }
+func StatusValues() []Status { return []Status{Active, Closing, Closed} }
 
 type Profile struct {
 	StoreName                                string
@@ -162,9 +162,9 @@ func (s *Sanctions) IDs() []uuid.UUID {
 }
 
 type Conditions struct {
-	Derived            bool
-	Active             bool
-	NotPendingDeletion bool
+	Derived    bool
+	Active     bool
+	NotClosing bool
 
 	KYCApproved     bool
 	TransfersActive bool
@@ -186,7 +186,8 @@ type Store struct {
 	LogoKey, CoverKey             *string
 	CreatedAt, UpdatedAt          time.Time
 
-	Closure *Closure
+	Closure        *Closure
+	ClosingReasons []ClosingReason
 }
 
 func (s Store) Suspended() bool { return s.Sanctions.Suspended() }
@@ -210,12 +211,6 @@ const (
 
 func ClosedByValues() []ClosedBy {
 	return []ClosedBy{ClosedByOwner, ClosedByTermination, ClosedByDeletion}
-}
-
-type Closure struct {
-	ClosedAt  time.Time
-	By        ClosedBy
-	MeasureID *uuid.UUID
 }
 
 type StoreCursor struct {
@@ -297,18 +292,34 @@ type StoreOpened struct {
 }
 
 type StoreSuspended struct {
-	OccurredAt                   time.Time
-	EventID                      uuid.UUID
-	StoreID, AccountID, PeriodID int64
+	OccurredAt         time.Time
+	EventID            uuid.UUID
+	StoreID, AccountID int64
+	SuspensionID       uuid.UUID
 }
 
 type StoreUnsuspended struct {
-	OccurredAt                   time.Time
-	EventID                      uuid.UUID
-	StoreID, AccountID, PeriodID int64
+	OccurredAt         time.Time
+	EventID            uuid.UUID
+	StoreID, AccountID int64
+	SuspensionID       uuid.UUID
 }
 
-type StorePendingDeletion struct {
+type StoreClosing struct {
+	OccurredAt                    time.Time
+	EventID                       uuid.UUID
+	StoreID, StoreCode, AccountID int64
+	Reason                        ClosedBy
+}
+
+type StoreClosingReasonAdded struct {
+	OccurredAt         time.Time
+	EventID            uuid.UUID
+	StoreID, AccountID int64
+	Reason             ClosedBy
+}
+
+type StoreResumed struct {
 	OccurredAt                    time.Time
 	EventID                       uuid.UUID
 	StoreID, StoreCode, AccountID int64

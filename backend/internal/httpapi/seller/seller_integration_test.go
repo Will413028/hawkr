@@ -28,7 +28,6 @@ import (
 	sellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -42,6 +41,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -51,6 +51,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
@@ -58,15 +59,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type orders struct{ open bool }
+type noClosingOrders struct{}
 
-func (o *orders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return o.open, nil }
+func (noClosingOrders) CountUnsettledOrders(context.Context, int64, int64) (int32, error) {
+	return 0, nil
+}
 
 type noDashboardOrders struct{}
 
@@ -101,7 +105,7 @@ type fixture struct {
 	dbText     func(t *testing.T, query string) string
 	inTx       func(context.Context, func(context.Context) error) error
 	accountID  int64
-	orders     *orders
+	db         *db.DB
 	adminTok   string
 	registry   *fakeRegistry
 	otherID    int64
@@ -124,7 +128,7 @@ func clientOptions(token string) []connect.ClientOption {
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "idempotency", Dir: idempotency.Migrations()}))
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "payment", Dir: payment.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "idempotency", Dir: idempotency.Migrations()}))
 	queue, err := jobs.NewInsertOnly(d)
 	if err != nil {
 		t.Fatal(err)
@@ -162,12 +166,11 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	registry := &fakeRegistry{}
-	o := &orders{}
 	kycMAC := sealtest.MAC(t)
 	payments := payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})
 	staged := newStagedMedia()
 	m := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: id, Media: staged, Orders: o, KYCMAC: kycMAC,
+		DB: d, Events: bus, Jobs: queue, Identity: id, Media: staged, KYCMAC: kycMAC,
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: registry, Now: time.Now, Logger: log,
 		Payment: payments,
 	})
@@ -181,7 +184,7 @@ func setup(t *testing.T) *fixture {
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnStoreProfileUpdateRepeated)
 	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now}), Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},
 		Ready: d.Ping, Identity: id, Seller: m, Buyer: buyers, Images: images, Logger: log,
-		Deletion: &accountdeletion.Module{}, Delegation: delegations, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: payments, Moderation: &moderation.Module{}, Notification: &notification.Module{},
+		Deletion: &offboarding.Module{}, Delegation: delegations, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: noClosingOrders{}, DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: payments, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -193,7 +196,7 @@ func setup(t *testing.T) *fixture {
 		other:    sellerconnect.NewSellerAppServiceClient(server.Client(), server.URL, clientOptions(otherToken)...),
 		public:   sellerconnect.NewSellerPublicServiceClient(server.Client(), server.URL, connect.WithHTTPGet()),
 		signedIn: sellerconnect.NewSellerPublicServiceClient(server.Client(), server.URL, append(clientOptions(sellerToken), connect.WithHTTPGet())...),
-		http:     server.Client(), base: server.URL, module: m, id: id, accountID: authenticated.Principal.ID, orders: o, adminTok: adminToken,
+		http:     server.Client(), base: server.URL, module: m, id: id, accountID: authenticated.Principal.ID, db: d, adminTok: adminToken,
 		registry: registry, otherID: otherAuthenticated.Principal.ID, delegation: delegations, media: staged,
 		inTx: d.InTx,
 		dbText: func(t *testing.T, query string) string {
@@ -649,7 +652,14 @@ func TestShippingProfilesRoundTripThroughTheAPI(t *testing.T) {
 	if err != nil || len(tpl.Msg.GetTemplates()) != 1 || len(tpl.Msg.GetTemplates()[0].GetMembers()) != 6 {
 		t.Fatalf("templates = %+v %v", tpl, err)
 	}
+	if regions := tpl.Msg.GetEnabledRegionCodes(); !slices.Equal(regions, []string{"TW"}) {
+		t.Fatalf("enabled regions = %v", regions)
+	}
+	storeID := f.storeID(t)
 	if _, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	if err := sellerfixture.Finish(ctx, f.db, f.module, storeID); err != nil {
 		t.Fatal(err)
 	}
 	_, err = f.app.ListMyShippingProfiles(ctx, connect.NewRequest(&pb.ListMyShippingProfilesRequest{}))
@@ -755,9 +765,13 @@ func TestSuspendedSellerCanReadAndCloseButNotWrite(t *testing.T) {
 		t.Fatalf("public listing=%v", listing)
 	}
 
-	closed, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
-	if err != nil || closed.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_CLOSED || f.isSeller(t) {
-		t.Fatalf("closed=%v err=%v", closed, err)
+	storeID := f.storeID(t)
+	closing, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
+	if err != nil || closing.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_CLOSING {
+		t.Fatalf("closing=%v err=%v", closing, err)
+	}
+	if err := sellerfixture.Finish(ctx, f.db, f.module, storeID); err != nil || f.isSeller(t) {
+		t.Fatalf("finish: %v", err)
 	}
 	_, err = f.app.GetMyStore(ctx, connect.NewRequest(&pb.GetMyStoreRequest{}))
 	wantCode(t, err, connect.CodeNotFound, "")
@@ -799,38 +813,36 @@ func TestStoreWaitingForDeletionRejectsWritesButCanBeRead(t *testing.T) {
 	}
 	_, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{StoreName: "x", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"store_name"}}}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "SELLER_REQUIREMENT_MISSING")
-	if got := errorMetadata(t, err, "missingRequirements"); got != "NOT_PENDING_DELETION" {
-		t.Fatalf("missingRequirements=%q，應為 NOT_PENDING_DELETION", got)
+	if got := errorMetadata(t, err, "missingRequirements"); got != "NOT_CLOSING" {
+		t.Fatalf("missingRequirements=%q，應為 NOT_CLOSING", got)
 	}
 	_, err = f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(), Store: &pb.Store{LogoStagedToken: "t", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"logo_staged_token"}}}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "SELLER_REQUIREMENT_MISSING")
 	_, err = f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
 	wantCode(t, err, connect.CodeFailedPrecondition, "SELLER_REQUIREMENT_MISSING")
 	got := f.get(t)
-	pendingWant := []pb.SellerRequirement{pb.SellerRequirement_SELLER_REQUIREMENT_NOT_PENDING_DELETION}
-	if got.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_PENDING_DELETION || got.GetSuspended() ||
+	pendingWant := []pb.SellerRequirement{pb.SellerRequirement_SELLER_REQUIREMENT_NOT_CLOSING}
+	if got.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_CLOSING || got.GetSuspended() ||
 		capabilityStatus(t, got, pb.SellerCapability_SELLER_CAPABILITY_ACCOUNT_CLOSE).GetActive() ||
 		!slices.Equal(capabilityStatus(t, got, pb.SellerCapability_SELLER_CAPABILITY_STOREFRONT_WRITE).GetMissing(), pendingWant) ||
-		!slices.Contains(capabilityStatus(t, got, pb.SellerCapability_SELLER_CAPABILITY_PUBLIC_LISTING).GetMissing(), pb.SellerRequirement_SELLER_REQUIREMENT_NOT_PENDING_DELETION) {
+		!slices.Contains(capabilityStatus(t, got, pb.SellerCapability_SELLER_CAPABILITY_PUBLIC_LISTING).GetMissing(), pb.SellerRequirement_SELLER_REQUIREMENT_NOT_CLOSING) {
 		t.Fatalf("got=%v", got)
 	}
 }
 
-func TestCloseMyStoreIsRejectedWhileTheStoreHasOpenOrders(t *testing.T) {
+func TestCloseMyStoreStopsOrdersAndLeavesTheStoreClosing(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	f.apply(t)
-	f.orders.open = true
-	_, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
-	wantCode(t, err, connect.CodeFailedPrecondition, "")
-	if f.get(t).GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_ACTIVE {
-		t.Fatal("store closed although it has open orders")
+	closing, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
+	if err != nil || closing.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_CLOSING {
+		t.Fatalf("closing=%v err=%v", closing, err)
 	}
-	f.orders.open = false
-	closed, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
-	if err != nil || closed.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_CLOSED {
-		t.Fatalf("closed=%v err=%v", closed, err)
+	_, err = f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{}))
+	wantCode(t, err, connect.CodeFailedPrecondition, "SELLER_REQUIREMENT_MISSING")
+	if !f.isSeller(t) {
+		t.Fatal("a closing store keeps its seller role")
 	}
 }
 
@@ -844,7 +856,7 @@ func TestGetMyStoreShowsAnEarlierStintMeasureAsEndedAfterReapply(t *testing.T) {
 		t.Fatal(err)
 	}
 	record := f.suspendStore(t, old.StoreID)
-	if _, err := f.module.CloseCurrent(ctx, f.accountID); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.module, f.accountID); err != nil {
 		t.Fatal(err)
 	}
 	_, err = f.app.ApplyStore(ctx, connect.NewRequest(validApply()))

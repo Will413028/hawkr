@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 type Deps struct {
@@ -17,6 +18,8 @@ type Deps struct {
 	Session Sessions
 	NewID   func() uuid.UUID
 	Now     func() time.Time
+
+	Preservation *preservation.Registry
 }
 
 type Sessions interface {

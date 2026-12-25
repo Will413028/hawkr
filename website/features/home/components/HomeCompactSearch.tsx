@@ -43,6 +43,7 @@ export default function HomeCompactSearch({
 	recoveryScope = "navbar",
 }: HomeCompactSearchProps) {
 	const storefrontText = useTranslations("content.storefront");
+	const te = useTranslations("errors.discovery");
 	const router = useObservedRouter("home_search");
 	const searchAction = useLocalizedHref("/search");
 	const pathname = usePathname() ?? "";
@@ -316,10 +317,10 @@ export default function HomeCompactSearch({
 									role="alert"
 								>
 									<strong className="text-hk-heading text-sm">
-										搜尋內容暫時載入失敗
+										{te("searchFailed")}
 									</strong>
 									<p className="m-0 text-hk-muted text-xs">
-										輸入內容已保留，可以重新載入。
+										{te("searchFailedHint")}
 									</p>
 									<button
 										type="button"

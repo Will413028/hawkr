@@ -69,11 +69,49 @@ func (r Reason) String() string { return r.name }
 func Reasons() []Reason { return slices.Clone(allReasons) }
 
 type FieldViolation struct {
-	Field   string
-	Message string
+	Field     string
+	sentence  string
+	locale    uitext.Locale
+	developer string
+	own       bool
+}
+
+func UserViolation(field string, m uitext.Message) FieldViolation {
+	return FieldViolation{Field: field, sentence: m.String(), locale: m.Lang()}
+}
+
+func DeveloperViolation(field, message string) FieldViolation {
+	return FieldViolation{Field: field, developer: message}
+}
+
+func LegacyViolation(field, sentence string) FieldViolation {
+	return FieldViolation{Field: field, sentence: sentence, locale: uitext.ZhTW}
+}
+
+func (v FieldViolation) Sentence() (string, uitext.Locale, bool) {
+	return v.sentence, v.locale, v.sentence != ""
+}
+
+func (v FieldViolation) Message() string {
+	if v.sentence != "" {
+		return v.sentence
+	}
+	return v.developer
+}
+
+func (v FieldViolation) SameText(o FieldViolation) bool {
+	return v.sentence == o.sentence && v.locale == o.locale && v.developer == o.developer
 }
 
 func IndexedField(field string, i int) string { return fmt.Sprintf("%s[%d]", field, i) }
+
+type audience int
+
+const (
+	audienceLegacy audience = iota
+	audienceUser
+	audienceDeveloper
+)
 
 type Error struct {
 	kind       Kind
@@ -83,6 +121,7 @@ type Error struct {
 	RetryAfter time.Duration
 	Metadata   map[string]string
 	locale     uitext.Locale
+	audience   audience
 }
 
 func (e *Error) Locale() uitext.Locale {
@@ -92,11 +131,40 @@ func (e *Error) Locale() uitext.Locale {
 	return e.locale
 }
 
+func (e *Error) UserSentence() (string, uitext.Locale, bool) {
+	switch e.audience {
+	case audienceUser:
+	case audienceLegacy:
+		if e.Reason != (Reason{}) {
+			return "", "", false
+		}
+	case audienceDeveloper:
+		return "", "", false
+	}
+	return e.Message, e.Locale(), e.Message != ""
+}
+
+func ForUser(kind Kind, m uitext.Message) *Error {
+	e := &Error{kind: kind, Message: m.String(), locale: m.Lang(), audience: audienceUser}
+	if kind == KindVersionConflict {
+		e.Reason = ReasonVersionConflict
+	}
+	return e
+}
+
+func DeveloperOnly(kind Kind, message string) *Error {
+	e := &Error{kind: kind, Message: message, audience: audienceDeveloper}
+	if kind == KindVersionConflict {
+		return e.WithReason(ReasonVersionConflict)
+	}
+	return e
+}
+
 func newError(kind Kind, format string, args []any) *Error {
 	e := &Error{kind: kind, Message: fmt.Sprintf(format, args...)}
 	for _, a := range args {
 		if m, ok := a.(uitext.Message); ok {
-			e.locale = m.Locale
+			e.locale = m.Lang()
 			break
 		}
 	}
@@ -110,7 +178,7 @@ func (e *Error) WithReason(r Reason) *Error {
 }
 
 func (e *Error) AssertDeveloperMessage() {
-	if !testing.Testing() || e.Reason == (Reason{}) {
+	if !testing.Testing() || e.Reason == (Reason{}) || e.audience == audienceUser {
 		return
 	}
 	for _, r := range e.Message {
@@ -128,7 +196,50 @@ func (e *Error) WithMetadata(key, value string) *Error {
 	return e
 }
 
-func (e *Error) FieldViolations() []FieldViolation { return slices.Clone(e.violations) }
+func (e *Error) WithRetryAfter(d time.Duration) *Error {
+	e.RetryAfter = d
+	return e
+}
+
+func (e *Error) On(fields ...string) *Error {
+	out := *e
+	out.violations = slices.Clone(e.violations)
+	for _, f := range fields {
+		out.violations = append(out.violations, FieldViolation{Field: f, own: true})
+	}
+	return &out
+}
+
+func (e *Error) WithViolations(violations ...FieldViolation) *Error {
+	out := *e
+	out.violations = append(slices.Clone(e.violations), violations...)
+	return &out
+}
+
+func (e *Error) ViolationFor(field string) FieldViolation {
+	if sentence, locale, ok := e.UserSentence(); ok {
+		return FieldViolation{Field: field, sentence: sentence, locale: locale}
+	}
+	return FieldViolation{Field: field, developer: e.Message}
+}
+
+func (e *Error) ForwardAsInvalidInput(violations ...FieldViolation) *Error {
+	out := &Error{kind: KindInvalidInput, Message: e.Message, locale: e.locale, violations: slices.Clone(violations), audience: audienceDeveloper}
+	if _, _, ok := e.UserSentence(); ok {
+		out.audience = e.audience
+	}
+	return out
+}
+
+func (e *Error) FieldViolations() []FieldViolation {
+	out := slices.Clone(e.violations)
+	for i, v := range out {
+		if v.own {
+			out[i] = e.ViolationFor(v.Field)
+		}
+	}
+	return out
+}
 
 func (e *Error) Kind() Kind { return e.kind }
 
@@ -139,17 +250,11 @@ func InvalidInput(format string, args ...any) *Error {
 }
 
 func InvalidInputOn(fields []string, format string, args ...any) *Error {
-	e := InvalidInput(format, args...)
-	for _, f := range fields {
-		e.violations = append(e.violations, FieldViolation{Field: f, Message: e.Message})
-	}
-	return e
+	return InvalidInput(format, args...).On(fields...)
 }
 
 func InvalidInputFields(violations []FieldViolation, format string, args ...any) *Error {
-	e := InvalidInput(format, args...)
-	e.violations = slices.Clone(violations)
-	return e
+	return InvalidInput(format, args...).WithViolations(violations...)
 }
 
 func NotFound(format string, args ...any) *Error {

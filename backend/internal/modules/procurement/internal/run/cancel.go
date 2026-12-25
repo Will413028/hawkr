@@ -8,8 +8,10 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -52,13 +54,26 @@ func (c Canceller) CancelAllOfRequest(ctx context.Context, buyerID int64, reques
 	return nil
 }
 
+func (c Canceller) CancelAllOfBuyer(ctx context.Context, buyerID int64) error {
+	ids, err := store.New(c.DB.Conn(ctx)).ListBuyerUnfinishedRunIDs(ctx, buyerID)
+	if err != nil {
+		return fmt.Errorf("run：列出買家還沒結束的 run：%w", err)
+	}
+	for _, id := range ids {
+		if _, err := c.cancelLocked(ctx, buyerID, id); err != nil {
+			return fmt.Errorf("run：取消 run %s：%w", id, err)
+		}
+	}
+	return nil
+}
+
 func (c Canceller) cancelLocked(ctx context.Context, buyerID int64, runID uuid.UUID) (CancelOutcome, error) {
 	r, err := c.Ledger.lockRun(ctx, runID)
 	if err != nil {
 		return CancelOutcome{}, err
 	}
 	if r.BuyerID != buyerID {
-		return CancelOutcome{}, apperr.NotFound("找不到這個 run")
+		return CancelOutcome{}, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRunNotFound(uitext.LocaleFrom(ctx)))
 	}
 	var out CancelOutcome
 	switch r.Status {

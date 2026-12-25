@@ -29,32 +29,6 @@ gRPC Response Code 與 API Error Code。所有錯誤文案由本文件集中管�
 
 樂觀鎖的通用衝突原因不在本表：單體與 Connect 契約用 `api/` 的 `hawkr.common.v1alpha1.ErrorReason` 的 `VERSION_CONFLICT`（放在 `google.rpc.ErrorInfo.reason`；版本不符是 `ABORTED`，已經存在是 `ALREADY_EXISTS`；ADR `2026-09-25-optimistic-concurrency-etag.md` D2、`2026-09-25-api-error-model.md`）。各領域既有的 `*_VERSION_CONFLICT`（3026、9234、9266、9308、9322、9343）在該模組搬進單體時改用它（etag ADR 的 D6）。
 
-### Order 業務碼（4001~4099）
-
-| Name | Code | Message |
-|------|------|---------|
-| INSUFFICIENT_STOCK | 4001 | 商品不可購買 — Checkout Preview / Confirm 時若 `data.unavailable_items` 非空，本碼為 envelope code；前端依 `unavailable_items[].reason`（`CartItemUnavailableReason`：DELISTED / OUT_OF_STOCK / INSUFFICIENT_STOCK / LOOKUP_FAILED）區分文案。Name 維持 `INSUFFICIENT_STOCK` 不重構，避免擴大改動範圍 |
-| INVALID_STATUS | 4002 | 狀態不允許此操作 |
-| CHECKOUT_EXPIRED | 4006 | 結帳已過期 |
-| CHECKOUT_VALIDATION_FAILED | 4007 | 結帳驗證失敗：%s |
- 所選配送方式不可用 |
-| SELLER_NOT_ONBOARDED | 4009 | 賣家尚未開通此配送方式 |
- 賣家物流設定不完整，請聯繫賣家 |
-| COUPON_LOCK_FAILED | 4011 | 優惠券鎖定失敗：%s |
-| SKU_NOT_FOUND | 4012 | 商品不存在 |
-| COUPON_NOT_AVAILABLE | 4013 | 優惠券不可用：%s |
-| ORDER_MISSING_TRANSACTION | 4014 | 訂單缺少交易編號，無法退款 |
-| SELF_PURCHASE_NOT_ALLOWED | 4015 | 不可購買自己上架的商品 |
- 商品尺寸或重量超過所有已開通配送方式的限制 |
-| CHECKOUT_PRICE_CHANGED | 4091 | 訂單金額已變動 |
-| ORDER_ALREADY_CREATED | 4092 | 您已有未付款訂單：%s，請先完成付款或取消後再下單 |
-
-### Cart 業務碼（6001~6099）
-
-| Name | Code | Message |
-|------|------|---------|
-| CHECKOUT_LOCK_FAILED | 6005 | 結帳鎖定失敗 |
-
 ### Coupon 業務碼（7001~7099）
 
 | Name | Code | Message |
@@ -280,35 +254,6 @@ AI 圖片美化（`POST /app/image_transformations`）的失敗分類。碼段�
 | Name | Code | Message |
 |------|------|---------|
 | SELLER_INVALID_PLAN_CODE | 9410 | 無此賣家方案代碼 |
-
-### AfterSales 業務碼（9001~9099）
-
-| Name | Code | Message |
-|------|------|---------|
-| AFTERSALE_NOT_FOUND | 9001 | 售後單不存在 |
-| AFTERSALE_DUPLICATE | 9002 | 該訂單已有進行中的售後申請 |
-| AFTERSALE_EXPIRED | 9003 | 已超過售後申請時限 |
-| AFTERSALE_INVALID_STATUS | 9004 | 售後單狀態不允許此操作 |
-| REFUND_AMOUNT_EXCEEDED | 9006 | 退款金額超過可退款上限 |
-| COUPON_RULE_VIOLATED | 9007 | 優惠券不符合發放規則 |
-| CANCEL_NOT_ALLOWED | 9008 | 訂單狀態不允許取消出貨 |
-| CANCEL_DUPLICATE | 9009 | 該訂單已有取消出貨申請 |
-| AFTERSALE_NOT_OWNER | 9010 | 無權操作此售後單 |
- 建立退貨物流失敗：%s |
-| REFUND_PAGE_NOT_AVAILABLE | 9012 | 非 ATM 付款或退款任務狀態不允許 |
- 出貨便代碼已產生，無需重試 |
- 售後案件狀態不允許重試列印（需為 7-11 退貨且處於待退貨 / 退貨運送中狀態） |
-| AFTERSALE_APPEAL_NOT_APPEALABLE | 9015 | 目前狀態無法申訴 |
-| AFTERSALE_APPEAL_ALREADY_SUBMITTED | 9016 | 此案件已提交過申訴 |
-| AFTERSALE_APPEAL_DEADLINE_EXCEEDED | 9017 | 申訴期限已過 |
-| AFTERSALE_CASE_UNDER_APPEAL | 9018 | 案件由平台處理中，無法操作 |
-| AFTERSALE_APPEAL_STATE_MISMATCH | 9019 | 申訴狀態不符預期（可能為並發衝突） |
-| AFTERSALE_PLATFORM_DECISION_INVALID_AMOUNT | 9020 | 裁決金額不合法 |
-| AFTERSALE_CASE_NOT_UNDER_APPEAL | 9021 | 案件未申訴，無仲裁資料 |
-| AFTERSALE_RESOLUTION_NOT_ALLOWED_FOR_ZERO_AMOUNT | 9022 | 零元訂單不允許此退款決議：%s（沒收錢無退款概念，僅允許退貨退款 / 拒絕 / 券補償） |
- 退貨方式須與原出貨方式相同 |
-| AFTERSALE_COUPON_COMPENSATION_FAILED | 9025 | 補償券發放失敗：%s |
-| AFTERSALE_CONFIRM_RECEIPT_BLOCKED | 9026 | 訂單有進行中的退貨 / 退款 / 申訴售後案件，無法確認收貨 |
 
 ### 物流履約業務碼（9500~9699）
 

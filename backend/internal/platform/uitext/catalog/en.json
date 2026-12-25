@@ -144,6 +144,51 @@
     "common.Unit.UNIT_SET": {
       "message": "set"
     },
+    "common.error.ABORTED": {
+      "message": "This action conflicts with the current state"
+    },
+    "common.error.ALREADY_EXISTS": {
+      "message": "This action conflicts with the current state"
+    },
+    "common.error.DATA_LOSS": {
+      "message": "Something went wrong"
+    },
+    "common.error.DEADLINE_EXCEEDED": {
+      "message": "Service temporarily unavailable"
+    },
+    "common.error.FAILED_PRECONDITION": {
+      "message": "This action conflicts with the current state"
+    },
+    "common.error.INTERNAL": {
+      "message": "Something went wrong"
+    },
+    "common.error.INVALID_ARGUMENT": {
+      "message": "Invalid request"
+    },
+    "common.error.NOT_FOUND": {
+      "message": "Not found"
+    },
+    "common.error.OUT_OF_RANGE": {
+      "message": "Invalid request"
+    },
+    "common.error.PERMISSION_DENIED": {
+      "message": "You don't have permission to do this"
+    },
+    "common.error.RESOURCE_EXHAUSTED": {
+      "message": "Too many requests. Please try again later"
+    },
+    "common.error.UNAUTHENTICATED": {
+      "message": "You are not signed in"
+    },
+    "common.error.UNAVAILABLE": {
+      "message": "Service temporarily unavailable"
+    },
+    "common.error.UNIMPLEMENTED": {
+      "message": "This feature isn't supported yet"
+    },
+    "common.error.UNKNOWN": {
+      "message": "Something went wrong"
+    },
     "coupon.CampaignStatus.CAMPAIGN_STATUS_ACTIVE": {
       "message": "Active"
     },
@@ -333,6 +378,9 @@
     "ordering.AfterSale.open_banner": {
       "message": "A request is open, so the order won't complete yet."
     },
+    "ordering.AfterSale.personal_data_removed_notice": {
+      "message": "The after-sale details were removed after the retention period."
+    },
     "ordering.AfterSale.rejected_notice": {
       "message": "The seller declined: {reason}. You can request again before the order completes."
     },
@@ -498,6 +546,9 @@
     "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_SUSPENDED": {
       "message": "Seller suspended"
     },
+    "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_TERMINATED": {
+      "message": "Seller stopped operating"
+    },
     "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER": {
       "message": "Buyer"
     },
@@ -506,6 +557,9 @@
     },
     "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SYSTEM": {
       "message": "System"
+    },
+    "ordering.OrderRecipient.removed_notice": {
+      "message": "The recipient details were removed after the retention period."
     },
     "ordering.OrderRefund.not_completed_notice": {
       "message": "Refund not completed. Please contact support."
@@ -527,6 +581,9 @@
     },
     "ordering.OrderRefundState.ORDER_REFUND_STATE_REFUNDED": {
       "message": "Refunded"
+    },
+    "ordering.OrderRefundState.ORDER_REFUND_STATE_REVOKED": {
+      "message": "Refund canceled"
     },
     "ordering.OrderSource.ORDER_SOURCE_CATALOG": {
       "message": "Product"
@@ -807,6 +864,18 @@
     "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED": {
       "message": "Provider did not execute the call"
     },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_CLOSED": {
+      "message": "Closed"
+    },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_LOST": {
+      "message": "Buyer won"
+    },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_OPEN": {
+      "message": "In progress"
+    },
+    "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_WON": {
+      "message": "Seller won"
+    },
     "payment.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_REVERSAL": {
       "message": "Reversal"
     },
@@ -828,17 +897,26 @@
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_ANOMALY": {
       "message": "Needs review"
     },
-    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_FAILED": {
-      "message": "Refund failed"
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_NEEDS_ACTION": {
+      "message": "Refund failed, action needed"
     },
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_PENDING": {
       "message": "Pending"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE": {
+      "message": "Recovered through dispute"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY": {
+      "message": "Refunded outside the provider"
     },
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDING": {
       "message": "Refunding"
     },
     "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_SUCCEEDED": {
       "message": "Refunded"
+    },
+    "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_WAIVED": {
+      "message": "Waived"
     },
     "payment.PaymentStatus.PAYMENT_STATUS_ANOMALY": {
       "message": "Needs review"

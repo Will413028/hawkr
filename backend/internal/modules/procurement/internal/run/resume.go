@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -40,7 +41,7 @@ func (s Submitter) Resume(ctx context.Context, in ResumeInput) (uuid.UUID, error
 		}
 		irq, err := q.GetInterruptForBuyer(ctx, store.GetInterruptForBuyerParams{ID: in.InterruptID, BuyerID: in.BuyerID})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這個中斷")
+			return apperr.ForUser(apperr.KindNotFound, proctext.ErrorInterruptNotFound(uitext.LocaleFrom(ctx)))
 		}
 		if err != nil {
 			return fmt.Errorf("run：讀取中斷：%w", err)
@@ -54,10 +55,10 @@ func (s Submitter) Resume(ctx context.Context, in ResumeInput) (uuid.UUID, error
 			return fmt.Errorf("run：鎖中斷：%w", err)
 		}
 		if irq.Status == "RESOLVED" {
-			return apperr.FailedPrecondition("interrupt is already resolved").WithReason(apperr.ReasonApprovalAlreadyResolved)
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "interrupt is already resolved").WithReason(apperr.ReasonApprovalAlreadyResolved)
 		}
 		if irq.Status != "PENDING" || asking.Status != StatusWaitingForInput {
-			return apperr.FailedPrecondition("run is not waiting for input").WithReason(apperr.ReasonRunNotActive)
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "run is not waiting for input").WithReason(apperr.ReasonRunNotActive)
 		}
 		now := s.Ledger.Now()
 		if err := s.checkLimits(ctx, q, in.BuyerID, &asking.RequestID, now); err != nil {

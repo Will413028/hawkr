@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -92,19 +93,19 @@ func (s *Service) resendFilter(in ResendInput) (resendFilter, int, error) {
 	maxCount := in.MaxCount
 	switch {
 	case in.FailStart.IsZero():
-		return f, 0, apperr.InvalidInputOn([]string{"FailTimeStart"}, "需要失敗時間窗的起點")
+		return f, 0, apperr.ForUser(apperr.KindInvalidInput, text.ResendAdminStartRequired()).On("FailTimeStart")
 	case in.FailEnd.IsZero():
-		return f, 0, apperr.InvalidInputOn([]string{"FailTimeEnd"}, "需要失敗時間窗的終點")
+		return f, 0, apperr.ForUser(apperr.KindInvalidInput, text.ResendAdminEndRequired()).On("FailTimeEnd")
 	case !in.FailStart.Before(in.FailEnd):
-		return f, 0, apperr.InvalidInputOn([]string{"FailTimeStart", "FailTimeEnd"}, "失敗時間窗的起點必須早於終點")
+		return f, 0, apperr.ForUser(apperr.KindInvalidInput, text.ResendAdminStartNotBeforeEnd()).On("FailTimeStart", "FailTimeEnd")
 	case in.FailEnd.After(now):
-		return f, 0, apperr.InvalidInputOn([]string{"FailTimeEnd"}, "失敗時間窗的終點不可在未來")
+		return f, 0, apperr.ForUser(apperr.KindInvalidInput, text.ResendAdminEndInFuture()).On("FailTimeEnd")
 	case in.FailEnd.Sub(in.FailStart) > MaxResendWindow:
-		return f, 0, apperr.InvalidInputOn([]string{"FailTimeStart", "FailTimeEnd"}, "失敗時間窗不可超過 %d 天", int(MaxResendWindow/(24*time.Hour)))
+		return f, 0, apperr.ForUser(apperr.KindInvalidInput, text.ResendAdminWindowTooLong(text.ResendAdminWindowTooLongArgs{Max: int(MaxResendWindow / (24 * time.Hour))})).On("FailTimeStart", "FailTimeEnd")
 	case in.AccountID < 0:
-		return f, 0, apperr.InvalidInputOn([]string{"AccountID"}, "收件人帳號不可為負數")
+		return f, 0, apperr.DeveloperOnly(apperr.KindInvalidInput, "recipient account id must not be negative").On("AccountID")
 	case maxCount < 0:
-		return f, 0, apperr.InvalidInputOn([]string{"MaxCount"}, "筆數不可為負數")
+		return f, 0, apperr.ForUser(apperr.KindInvalidInput, text.ResendAdminMaxCountNegative()).On("MaxCount")
 	}
 	if maxCount == 0 {
 		maxCount = DefaultMaxCount
@@ -112,7 +113,7 @@ func (s *Service) resendFilter(in ResendInput) (resendFilter, int, error) {
 	maxCount = min(maxCount, MaxMaxCount)
 	if in.Channel != "" {
 		if !model.DeliveryChannel(in.Channel) {
-			return f, 0, apperr.InvalidInputOn([]string{"Channel"}, "渠道只能是推播或 email")
+			return f, 0, apperr.DeveloperOnly(apperr.KindInvalidInput, "channel must be push or email").On("Channel")
 		}
 		ch := string(in.Channel)
 		f.channel = &ch
@@ -121,7 +122,7 @@ func (s *Service) resendFilter(in ResendInput) (resendFilter, int, error) {
 	if len(in.Reasons) > 0 {
 		for _, r := range in.Reasons {
 			if !slices.Contains(resendable, r) {
-				return f, 0, apperr.InvalidInputOn([]string{"Reasons"}, "失敗原因 %q 不可重送", r)
+				return f, 0, apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("failure reason %q cannot be resent", r)).On("Reasons")
 			}
 		}
 		f.reasons = in.Reasons
@@ -131,7 +132,7 @@ func (s *Service) resendFilter(in ResendInput) (resendFilter, int, error) {
 	}
 	if in.Category != "" {
 		if !slices.Contains(model.Categories(), in.Category) {
-			return f, 0, apperr.InvalidInputOn([]string{"Category"}, "不認得的通知分類")
+			return f, 0, apperr.DeveloperOnly(apperr.KindInvalidInput, "unknown notification category").On("Category")
 		}
 		f.types = []string{}
 		for _, e := range s.d.Registry.All() {
@@ -251,7 +252,7 @@ func (s *Service) Unreached(ctx context.Context, in UnreachedInput) (Page, error
 	days := in.Days
 	switch {
 	case days < 0:
-		return Page{}, apperr.InvalidInputOn([]string{"Days"}, "天數不可為負數")
+		return Page{}, apperr.ForUser(apperr.KindInvalidInput, text.ResendAdminDaysNegative()).On("Days")
 	case days == 0:
 		days = DefaultDays
 	}

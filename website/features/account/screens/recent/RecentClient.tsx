@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppImage from "@/components/shared/AppImage";
 import Avatar from "@/components/shared/Avatar";
@@ -51,6 +52,7 @@ function formatVisitedAt(raw?: string): string {
 export default function RecentClient() {
 	const { items, loading, error, clear, hasMore, loadMore } = useHistory();
 	const storeCardText = useStoreCardText();
+	const te = useTranslations("errors.account");
 	const [loadingMore, setLoadingMore] = React.useState(false);
 	const [loadError, setLoadError] = React.useState<string | null>(null);
 	const onLoadMore = async () => {
@@ -60,7 +62,7 @@ export default function RecentClient() {
 		try {
 			await loadMore();
 		} catch {
-			setLoadError("載入瀏覽紀錄失敗");
+			setLoadError(te("recentLoadFailed"));
 		} finally {
 			setLoadingMore(false);
 		}

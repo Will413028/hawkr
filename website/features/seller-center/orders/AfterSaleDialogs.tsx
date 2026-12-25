@@ -31,9 +31,9 @@ import {
 } from "@hawkr/ui-text/limits";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { AddressFields } from "@/components/shared/address/AddressFields";
 import { Dialog, Input, Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
-import { TownFields } from "@/features/account/screens/addresses/TownFields";
 import {
 	AfterSalePhotoUploader,
 	type StagedPhoto,
@@ -67,6 +67,7 @@ import {
 	sellerRefundProblems,
 	shortRefundProblems,
 } from "@/lib/orders/refund-input";
+import { SELLER_COUNTRY_REGION_CODE } from "@/lib/seller/seller-region";
 import { useSellerDataScope } from "@/lib/seller-data/scope";
 import { ReturnLabelFields } from "./ReturnLabelFields";
 import type { RefundLedger } from "./useRefundLedger";
@@ -204,7 +205,9 @@ export function ApproveReturnDialog({
 	const { data: self } = useSellerSelf();
 	const store = self?.store;
 	const stored =
-		store?.address?.regionCode === "TW" ? store.address : undefined;
+		store?.address?.regionCode === SELLER_COUNTRY_REGION_CODE
+			? store.address
+			: undefined;
 	const [edited, setEdited] = React.useState<{
 		name?: string;
 		phone?: string;
@@ -259,7 +262,7 @@ export function ApproveReturnDialog({
 					receiverName: name.trim(),
 					receiverPhone: phone.trim(),
 					address: {
-						regionCode: "TW",
+						regionCode: SELLER_COUNTRY_REGION_CODE,
 						administrativeArea: county,
 						locality: town,
 						addressLines: [line.trim()],
@@ -312,15 +315,16 @@ export function ApproveReturnDialog({
 				}
 				errorMessage={fieldMessage(fields, "return_address.receiver_phone")}
 			/>
-			<TownFields
-				countyCode={county}
+			<AddressFields
+				regionCode={SELLER_COUNTRY_REGION_CODE}
+				administrativeArea={county}
 				locality={town}
-				countyLabel={t("county")}
-				townLabel={t("town")}
-				onChange={(nextCounty, nextTown) =>
+				administrativeAreaLabel={t("county")}
+				localityLabel={t("town")}
+				onChange={(next) =>
 					setEdited((current) => ({
 						...current,
-						area: { county: nextCounty, town: nextTown },
+						area: { county: next.administrativeArea, town: next.locality },
 					}))
 				}
 			/>

@@ -6,7 +6,7 @@
 | 領域 | fulfillment |
 | 日期 | 2026-12-16 |
 | 影響範圍 | 未來的 `backend/internal/modules/ordering`；對 `backend/internal/modules/{payment,seller,coupon}` 的呼叫；`api/` 的 ordering 契約 |
-| 相關 | 延伸 `docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`（D1–D14）；`docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md`；計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 2、3、10、11；規格 `backend/docs/modules/ordering.md` |
+| 相關 | 延伸 `docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`（D1–D14）；`docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md`；計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 2、3、10、11；規格 `backend/docs/modules/ordering.md` |
 
 ## 脈絡
 

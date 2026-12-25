@@ -28,11 +28,11 @@ function money(value: number): string {
 	return `NT$ ${value.toLocaleString("zh-TW")}`;
 }
 
-const CANDIDATE_REASON_COPY: Record<string, string> = {
-	NO_CANDIDATE_SEARCH_RUN: "這份需求還沒跑過候選搜尋，所以沒有收件名單。",
-	NO_SELECTED_CANDIDATE: "候選搜尋跑過了，但買家一家都還沒勾選。",
-	CANDIDATE_FETCH_FAILED: "讀不到那一輪候選搜尋的結果。",
-};
+const CANDIDATE_REASON_KEYS = {
+	NO_CANDIDATE_SEARCH_RUN: "demoReasonNoRun",
+	NO_SELECTED_CANDIDATE: "demoReasonNoSelection",
+	CANDIDATE_FETCH_FAILED: "demoReasonFetchFailed",
+} as const;
 
 function Field({ label, value }: { label: string; value: string | null }) {
 	return (
@@ -48,6 +48,7 @@ function Field({ label, value }: { label: string; value: string | null }) {
 export default function BuyerOfferDemo({ requestId }: { requestId: string }) {
 	const t = useTranslations("procurementAssistant");
 	const ut = useUiText();
+	const te = useTranslations("errors.procurement");
 	const [context, setContext] = React.useState<DemoContext | null>(null);
 	const [loadError, setLoadError] = React.useState<string | null>(null);
 	const [step, setStep] = React.useState<DemoStep>("buyer-offer");
@@ -77,28 +78,32 @@ export default function BuyerOfferDemo({ requestId }: { requestId: string }) {
 				if (cancelled) return;
 				setLoadError(
 					err instanceof DemoRequirementIncompleteError
-						? `這份需求還缺 ${err.missing.join("、")}，請先回對話補齊再回來。`
-						: "載入不到這份需求。確認 request_id 是這個帳號的，且對話還在。",
+						? te("demoMissingFields", {
+								missing: err.missing
+									.map((field) => te(field))
+									.join(te("demoListSeparator")),
+							})
+						: te("demoLoadFailed"),
 				);
 			}
 		})();
 		return () => {
 			cancelled = true;
 		};
-	}, [requestId]);
+	}, [requestId, te]);
 
 	const priceError = React.useMemo(() => {
 		const ideal = Number(idealPrice);
 		const min = Number(minPrice);
 		const max = Number(maxPrice);
-		if (!idealPrice || !minPrice || !maxPrice) return "三個價格都要填。";
-		if (!Number.isInteger(ideal) || ideal <= 0) return "理想價要是正整數。";
-		if (!Number.isInteger(min) || min <= 0) return "可接受下限要是正整數。";
-		if (!Number.isInteger(max) || max <= 0) return "可接受上限要是正整數。";
-		if (min > max) return "下限不能高於上限。";
-		if (ideal < min || ideal > max) return "理想價要落在可接受區間內。";
+		if (!idealPrice || !minPrice || !maxPrice) return te("demoPricesRequired");
+		if (!Number.isInteger(ideal) || ideal <= 0) return te("demoIdealInvalid");
+		if (!Number.isInteger(min) || min <= 0) return te("demoMinInvalid");
+		if (!Number.isInteger(max) || max <= 0) return te("demoMaxInvalid");
+		if (min > max) return te("demoMinAboveMax");
+		if (ideal < min || ideal > max) return te("demoIdealOutside");
 		return null;
-	}, [idealPrice, minPrice, maxPrice]);
+	}, [idealPrice, minPrice, maxPrice, te]);
 
 	if (loadError) {
 		return (
@@ -121,6 +126,10 @@ export default function BuyerOfferDemo({ requestId }: { requestId: string }) {
 		candidatesUnavailableReason,
 		quoteTotalRange,
 	} = context;
+	const reasonKey =
+		CANDIDATE_REASON_KEYS[
+			candidatesUnavailableReason as keyof typeof CANDIDATE_REASON_KEYS
+		];
 	const quantityLabel =
 		requirement.quantity !== null && requirement.unit
 			? `${requirement.quantity} ${unitLabel(ut, requirement.unit)}`
@@ -136,7 +145,9 @@ export default function BuyerOfferDemo({ requestId }: { requestId: string }) {
 				upper: Number(maxPrice),
 			});
 			if (outcome.reason !== null) {
-				setSubmitError(`伺服器沒有回一份可確認的試算（${outcome.reason}）。`);
+				setSubmitError(
+					te("demoPreviewUnconfirmed", { reason: outcome.reason }),
+				);
 				return;
 			}
 			setContext((prev) =>
@@ -249,8 +260,7 @@ export default function BuyerOfferDemo({ requestId }: { requestId: string }) {
 					</>
 				) : (
 					<p className={styles.panelNote}>
-						{CANDIDATE_REASON_COPY[candidatesUnavailableReason ?? ""] ??
-							"目前沒有收件名單。"}
+						{te(reasonKey ?? "demoNoRecipients")}
 					</p>
 				)}
 			</section>

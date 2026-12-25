@@ -35,11 +35,11 @@ import {
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import {
 	ALL_SELLER_CAPABILITIES,
+	CLOSING_SELLER_CAPABILITIES,
 	errorInfoDetail,
 	localizedMessageDetail,
 	measureJson,
 	myStoreJson,
-	PENDING_DELETION_SELLER_CAPABILITIES,
 	SUSPENDED_SELLER_CAPABILITIES,
 } from "./e2e/helpers/mock-gateway";
 
@@ -101,18 +101,16 @@ test("myStoreJson carries `suspended` and pending deletion as the contract names
 		GetMyStoreResponseSchema,
 		myStoreJson({
 			id: "1",
-			status: "PENDING_DELETION",
-			capabilities: PENDING_DELETION_SELLER_CAPABILITIES,
+			status: "CLOSING",
+			capabilities: CLOSING_SELLER_CAPABILITIES,
 		}),
 	);
-	assert.equal(pending.store?.status, StoreStatus.PENDING_DELETION);
+	assert.equal(pending.store?.status, StoreStatus.CLOSING);
 	const storefront = pending.capabilities.find(
 		(status) => status.capability === SellerCapability.STOREFRONT_WRITE,
 	);
 	assert.equal(storefront?.active, false);
-	assert.deepEqual(storefront?.missing, [
-		SellerRequirement.NOT_PENDING_DELETION,
-	]);
+	assert.deepEqual(storefront?.missing, [SellerRequirement.NOT_CLOSING]);
 });
 
 test("every capability the fixture names exists in the contract", () => {

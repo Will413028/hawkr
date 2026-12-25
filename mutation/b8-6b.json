@@ -13,8 +13,8 @@
       "id": "has-open-orders-treats-shipped-as-closed",
       "stack": "go-integration",
       "file": "backend/internal/modules/ordering/internal/store/reads.sql.go",
-      "old": "WHERE o.buyer_id = $1\n      AND (o.status IN ('PENDING_PAYMENT', 'PAID', 'SHIPPED')",
-      "new": "WHERE o.buyer_id = $1\n      AND (o.status IN ('PENDING_PAYMENT', 'PAID')",
+      "old": "WHERE (o.buyer_id = $1 OR o.store_id = $2)\n      AND (o.status IN ('PENDING_PAYMENT', 'PAID', 'SHIPPED')",
+      "new": "WHERE (o.buyer_id = $1 OR o.store_id = $2)\n      AND (o.status IN ('PENDING_PAYMENT', 'PAID')",
       "test": "internal/modules/ordering ^TestOpenOrdersCoverEveryUnfinishedStatusAndOpenAfterSales$",
       "why": "已出貨的訂單被當成已結，買家可在貨還在路上時刪除帳號。"
     },

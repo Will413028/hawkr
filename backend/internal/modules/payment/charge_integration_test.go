@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -23,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -33,19 +36,6 @@ const (
 type chargeOrders struct {
 	mu     sync.Mutex
 	orders map[string]PaymentOrder
-	inTx   []bool
-}
-
-func (o *chargeOrders) OrderForPayment(ctx context.Context, orderNo string) (PaymentOrder, error) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	_, ok := db.TxFrom(ctx)
-	o.inTx = append(o.inTx, ok)
-	order, found := o.orders[orderNo]
-	if !found {
-		return PaymentOrder{}, apperr.NotFound("沒有這張訂單")
-	}
-	return order, nil
 }
 
 func (o *chargeOrders) put(order PaymentOrder) {
@@ -70,6 +60,7 @@ type chargeFixture struct {
 	changes         []PaymentChanged
 	refundChanges   []RefundChanged
 	autoDone        []AutoRefundCompleted
+	waiverVoided    []RefundWaiverVoided
 	transfers       []TransferSucceeded
 	transferInTx    []bool
 	refundEventInTx []bool
@@ -105,6 +96,12 @@ func setupChargeWith(t *testing.T, wrap func(*ChargeFake) ChargeProvider) *charg
 		f.refundEventInTx = append(f.refundEventInTx, ok)
 		return nil
 	})
+	events.Subscribe(bus, func(ctx context.Context, e RefundWaiverVoided) error {
+		_, ok := db.TxFrom(ctx)
+		f.waiverVoided = append(f.waiverVoided, e)
+		f.refundEventInTx = append(f.refundEventInTx, ok)
+		return nil
+	})
 	events.Subscribe(bus, func(ctx context.Context, e TransferSucceeded) error {
 		_, ok := db.TxFrom(ctx)
 		f.transfers = append(f.transfers, e)
@@ -118,10 +115,10 @@ func setupChargeWith(t *testing.T, wrap func(*ChargeFake) ChargeProvider) *charg
 	if wrap != nil {
 		charge = wrap(f.fake)
 	}
-	f.accountFake, f.owners = NewFake(), &owners{closed: map[int64]bool{}, emails: map[int64]string{}}
+	f.accountFake, f.owners = NewFake(), &owners{emails: map[int64]string{}}
 	f.module = New(Deps{
 		DB: f.db, Events: bus, Jobs: f.jobs, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Owners: f.owners,
-		Charge: charge, PaymentOrders: f.orders, Now: clock, Logger: log,
+		Charge: charge, Now: clock, Logger: log,
 	})
 	return f
 }
@@ -132,6 +129,21 @@ func (f *chargeFixture) order(no string, buyerID, storeID, amount int64) {
 
 func (f *chargeFixture) unpayable(no string, buyerID int64) {
 	f.orders.put(PaymentOrder{OrderNo: no, BuyerID: buyerID, StoreID: 7, Amount: 100, Payable: false})
+}
+
+func (f *chargeFixture) pay(ctx context.Context, buyerID int64, orderNos ...string) (Payment, error) {
+	f.orders.mu.Lock()
+	orders := make([]PaymentOrder, len(orderNos))
+	for i, no := range orderNos {
+		order, found := f.orders.orders[no]
+		if !found {
+			f.orders.mu.Unlock()
+			return Payment{}, fmt.Errorf("測試沒有建立訂單 %s", no)
+		}
+		orders[i] = order
+	}
+	f.orders.mu.Unlock()
+	return f.module.CreatePayment(ctx, buyerID, orders)
 }
 
 func (f *chargeFixture) count(t *testing.T, sql string, args ...any) int64 {
@@ -170,7 +182,7 @@ func (f *chargeFixture) keyOf(t *testing.T, orderNo string) string {
 
 func (f *chargeFixture) create(t *testing.T, buyerID int64, orderNo string) Payment {
 	t.Helper()
-	p, err := f.module.CreatePayment(context.Background(), buyerID, []string{orderNo})
+	p, err := f.pay(context.Background(), buyerID, orderNo)
 	must(t, err)
 	return p
 }
@@ -225,13 +237,6 @@ func (f *chargeFixture) noViolations(t *testing.T) {
 	t.Helper()
 	if v := f.fake.Violations(); len(v) != 0 {
 		t.Fatalf("provider 的呼叫違反規則：%v", v)
-	}
-	f.orders.mu.Lock()
-	defer f.orders.mu.Unlock()
-	for _, in := range f.orders.inTx {
-		if in {
-			t.Fatal("訂單 port 在 DB transaction 內被呼叫")
-		}
 	}
 }
 
@@ -376,7 +381,7 @@ func TestASecondCreatePaymentForTheSameOrderProducesNoSecondIntent(t *testing.T)
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := f.module.CreatePayment(context.Background(), 11, []string{"O-6b"}); err != nil {
+			if _, err := f.pay(context.Background(), 11, "O-6b"); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -413,7 +418,7 @@ func TestAnOrderTakenByAConcurrentPaymentIsAdoptedAfterOneRetryNotReportedAsAnEr
 	}
 	done := make(chan result, 1)
 	go func() {
-		p, err := f.module.CreatePayment(ctx, 11, []string{"O-6c"})
+		p, err := f.pay(ctx, 11, "O-6c")
 		done <- result{p, err}
 	}()
 	f.awaitAdvisoryWaiter(t)
@@ -445,11 +450,11 @@ func TestCreatePaymentRefusesWhatTheOrderOrTheCallerDoesNotAllow(t *testing.T) {
 	f.order("O-7o", 12, 7, 100)
 	for _, c := range []struct {
 		buyer int64
-		no    string
+		nos   []string
 		kind  apperr.Kind
-	}{{11, "O-7", apperr.KindFailedPrecondition}, {11, "O-7z", apperr.KindFailedPrecondition}, {11, "O-7o", apperr.KindNotFound}, {11, "missing", apperr.KindNotFound}, {0, "O-7", apperr.KindInvalidInput}} {
-		if _, err := f.module.CreatePayment(ctx, c.buyer, []string{c.no}); apperr.KindOf(err) != c.kind {
-			t.Fatalf("buyer=%d order=%s：%v，預期 %v", c.buyer, c.no, err, c.kind)
+	}{{11, []string{"O-7"}, apperr.KindFailedPrecondition}, {11, []string{"O-7z"}, apperr.KindFailedPrecondition}, {11, []string{"O-7o"}, apperr.KindNotFound}, {11, nil, apperr.KindInvalidInput}, {0, []string{"O-7"}, apperr.KindInvalidInput}} {
+		if _, err := f.pay(ctx, c.buyer, c.nos...); apperr.KindOf(err) != c.kind {
+			t.Fatalf("buyer=%d orders=%v：%v，預期 %v", c.buyer, c.nos, err, c.kind)
 		}
 	}
 	if f.count(t, "SELECT count(*) FROM payment.payments") != 0 || f.fake.Intents() != 0 {
@@ -458,11 +463,11 @@ func TestCreatePaymentRefusesWhatTheOrderOrTheCallerDoesNotAllow(t *testing.T) {
 	f.order("O-7c", 11, 7, 100)
 	f.create(t, 11, "O-7c")
 	f.order("O-7c", 11, 7, 999)
-	if _, err := f.module.CreatePayment(ctx, 11, []string{"O-7c"}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.pay(ctx, 11, "O-7c"); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("訂單金額變動之後再次建立：%v", err)
 	}
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
-		_, err := f.module.CreatePayment(ctx, 11, []string{"O-7c"})
+		_, err := f.pay(ctx, 11, "O-7c")
 		return err
 	})
 	if err == nil {
@@ -488,9 +493,14 @@ func TestGetPaymentReturnsTheSecretOnlyWhileAwaitingAndOnlyToTheOwner(t *testing
 	if _, err := f.module.GetPayment(ctx, 11, "nope"); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("不存在的付款：%v", err)
 	}
-	f.fake.FailGet(errors.New("讀取失敗"))
-	if _, err := f.module.GetPayment(ctx, 11, "O-8"); apperr.KindOf(err) != apperr.KindUnavailable {
+	f.fake.FailGet(errors.New("sk_live_provider_detail"))
+	_, err = f.module.GetPayment(uitext.WithLocale(ctx, uitext.EN), 11, "O-8")
+	var unavailable *apperr.Error
+	if !errors.As(err, &unavailable) || unavailable.Kind() != apperr.KindUnavailable {
 		t.Fatalf("provider 讀取失敗：%v", err)
+	}
+	if sentence, locale, ok := unavailable.UserSentence(); !ok || locale != uitext.EN || sentence != text.PaymentPaymentInfoUnavailable(uitext.EN).String() {
+		t.Fatalf("使用者句 = %q（%s），%v", sentence, locale, ok)
 	}
 	must(t, f.fake.Settle(f.externalOf(t, "O-8"), PaymentStateProcessing, f.now))
 	before := len(f.paymentIDs(t, kindChargeSync))
@@ -723,7 +733,7 @@ func TestPaymentCallsWithoutAChargeProviderAreFailedPrecondition(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	if _, err := f.module.CreatePayment(ctx, 1, []string{"O"}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+	if _, err := f.module.CreatePayment(ctx, 1, []PaymentOrder{{OrderNo: "O", BuyerID: 1, StoreID: 7, Amount: 100, Currency: "TWD", Payable: true}}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("CreatePayment：%v", err)
 	}
 	if _, err := f.module.GetPayment(ctx, 1, "O"); apperr.KindOf(err) != apperr.KindFailedPrecondition {
@@ -780,23 +790,20 @@ VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), 'TRAN
 	if err := exec("UPDATE payment.movements SET send_count = 0 WHERE status = 'SUCCEEDED'"); err == nil {
 		t.Fatal("送過的列的送出次數與呼叫時間不一致")
 	}
-	ptr := func(s string) *string { return &s }
-	insertRefund := func(key, status string, ext *string) error {
-		return exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, external_refund_id, failure_reason, created_at, updated_at, currency)
-VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, $4::text, $5::text, CASE WHEN $4::text IN ('FAILED', 'ANOMALY') THEN 'x' END, now(), now(), 'TWD')`,
-			uuid.NewV7(), p.ID, key, status, ext)
+	insertRefund := func(key, status string) error {
+		return exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, created_at, updated_at, status_changed_at, currency)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, $4::text, now(), now(), now(), 'TWD')`, uuid.NewV7(), p.ID, key, status)
 	}
-	must(t, insertRefund("k1", "PENDING", nil))
-	if err := insertRefund("k1", "PENDING", nil); err == nil {
+	must(t, insertRefund("k1", "PENDING"))
+	if err := insertRefund("k1", "PENDING"); err == nil {
 		t.Fatal("同一把退款冪等鍵寫了兩列")
 	}
-	if err := insertRefund("k8", "REVERSING", nil); err == nil {
+	if err := insertRefund("k8", "REVERSING"); err == nil {
 		t.Fatal("退款狀態不再有 REVERSING")
 	}
-	if err := insertRefund("k9", "SUCCEEDED", nil); err == nil {
-		t.Fatal("退款入帳卻沒有外部 ID")
+	if err := insertRefund("k9", "FAILED"); err == nil {
+		t.Fatal("退款狀態不再有 FAILED")
 	}
-	must(t, insertRefund("k10", "SUCCEEDED", ptr("re_k10")))
 	f.order("O-15u", 11, 7, 100)
 	unpaid := f.create(t, 11, "O-15u")
 	if err := exec("UPDATE payment.payments SET status = 'SUCCEEDED' WHERE id = $1", unpaid.ID); err == nil {
@@ -830,34 +837,37 @@ func TestTheSchemaStoresTheExternalIDOfEveryStateThatHasOne(t *testing.T) {
 		return err
 	}
 	ptr := func(s string) *string { return &s }
-	insertRefund := func(key, status string, ext *string) error {
-		return exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, external_refund_id, failure_reason, created_at, updated_at, currency)
-VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, $4::text, $5::text, CASE WHEN $4::text = 'FAILED' THEN 'x' END, now(), now(), 'TWD')`, uuid.NewV7(), p.ID, key, status, ext)
+	for _, key := range []string{"r1", "r2"} {
+		must(t, exec(`INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, status, created_at, updated_at, status_changed_at, currency)
+VALUES ($1, (SELECT id FROM payment.payment_orders WHERE payment_id = $2), $3, 50, 'PENDING', now(), now(), now(), 'TWD')`, uuid.NewV7(), p.ID, key))
 	}
-	must(t, insertRefund("r1", "REFUNDING", ptr("re_1")))
-	must(t, insertRefund("r2", "FAILED", ptr("re_2")))
-	must(t, insertRefund("r3", "SUCCEEDED", ptr("re_3")))
-	if err := insertRefund("r4", "SUCCEEDED", nil); err == nil {
-		t.Fatal("退款入帳卻沒有外部 ID")
+	insertAttempt := func(key string, external, state, reason *string, calledAt, closed bool) error {
+		return exec(`INSERT INTO payment.refund_attempts (id, refund_id, external_refund_id, state, failure_reason, called_at, closed_at, created_at)
+VALUES ($1, (SELECT id FROM payment.refunds WHERE request_key = $2), $3::text, $4::text, $5::text, CASE WHEN $6::bool THEN now() END, CASE WHEN $7::bool THEN now() END, now())`, uuid.NewV7(), key, external, state, reason, calledAt, closed)
 	}
-	if err := insertRefund("r5", "PENDING", ptr("re_5")); err == nil {
-		t.Fatal("還沒呼叫 provider 的退款有外部 ID")
-	}
-	insertAttempt := func(external, state *string, calledAt bool) error {
-		return exec(`INSERT INTO payment.refund_attempts (id, refund_id, external_refund_id, state, called_at, closed_at, created_at)
-VALUES ($1, (SELECT id FROM payment.refunds WHERE request_key = 'r1'), $2::text, $3::text, CASE WHEN $4::bool THEN now() END, now(), now())`, uuid.NewV7(), external, state, calledAt)
-	}
-	if err := insertAttempt(ptr("re_a1"), nil, false); err == nil {
+	if err := insertAttempt("r1", ptr("re_a1"), nil, nil, false, true); err == nil {
 		t.Fatal("退款嘗試有外部 ID 卻沒有呼叫時刻")
 	}
-	if err := insertAttempt(nil, ptr("REFUNDING"), true); err == nil {
+	if err := insertAttempt("r1", nil, ptr("REFUNDING"), nil, true, true); err == nil {
 		t.Fatal("退款嘗試有結果卻沒有外部 ID")
 	}
-	if err := insertAttempt(ptr("re_a2"), ptr("NONSENSE"), true); err == nil {
+	if err := insertAttempt("r1", ptr("re_a2"), ptr("NONSENSE"), nil, true, true); err == nil {
 		t.Fatal("退款嘗試的結果不在允許的值裡")
 	}
-	must(t, insertAttempt(ptr("re_a3"), ptr("REFUNDING"), true))
-	if err := insertAttempt(ptr("re_a3"), ptr("REFUNDING"), true); err == nil {
+	if err := insertAttempt("r1", nil, ptr("FAILED"), nil, true, true); err == nil {
+		t.Fatal("失敗的嘗試沒有原因")
+	}
+	if err := insertAttempt("r1", nil, nil, ptr("x"), true, true); err == nil {
+		t.Fatal("沒有結果的嘗試卻有原因")
+	}
+	if err := insertAttempt("r1", nil, ptr("FAILED"), ptr("x"), true, false); err == nil {
+		t.Fatal("終局的嘗試沒有關閉")
+	}
+	must(t, insertAttempt("r1", ptr("re_a3"), ptr("REFUNDING"), nil, true, false))
+	if err := insertAttempt("r1", nil, nil, nil, false, false); err == nil {
+		t.Fatal("同一筆退款有兩個開著的嘗試")
+	}
+	if err := insertAttempt("r2", ptr("re_a3"), ptr("REFUNDING"), nil, true, true); err == nil {
 		t.Fatal("同一個外部退款 ID 寫了兩列嘗試")
 	}
 	if f.count(t, "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'payment' AND table_name = 'payment_attempts' AND column_name = 'idempotency_key'") != 0 {
@@ -965,7 +975,7 @@ func TestACanceledPaymentOfAStillPayableOrderGetsANewIntentOnTheSameRow(t *testi
 	f.unpayable("O-F5", 11)
 	must(t, f.fake.Settle(newExt, PaymentStateCanceled, f.now))
 	f.sync(t, p.ID)
-	if _, err := f.module.CreatePayment(context.Background(), 11, []string{"O-F5"}); apperr.KindOf(err) != apperr.KindFailedPrecondition || f.statusOf(t, "O-F5") != PaymentCanceled {
+	if _, err := f.pay(context.Background(), 11, "O-F5"); apperr.KindOf(err) != apperr.KindFailedPrecondition || f.statusOf(t, "O-F5") != PaymentCanceled {
 		t.Fatalf("訂單不可付時不能重設：%v %s", err, f.statusOf(t, "O-F5"))
 	}
 }

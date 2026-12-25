@@ -13,8 +13,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 )
 
-type AppModule interface {
+type Orders interface {
 	CreatePayment(ctx context.Context, buyerID int64, orderNos []string) (payment.Payment, error)
+}
+
+type AppModule interface {
 	GetPayment(ctx context.Context, buyerID int64, orderNo string) (payment.Payment, error)
 }
 
@@ -24,6 +27,7 @@ var (
 )
 
 type App struct {
+	orders         Orders
 	m              AppModule
 	buyers         rpc.BuyerLookup
 	publishableKey string
@@ -31,8 +35,8 @@ type App struct {
 
 var _ paymentv1alpha1connect.PaymentAppServiceHandler = (*App)(nil)
 
-func NewApp(m AppModule, buyers rpc.BuyerLookup, publishableKey string) *App {
-	return &App{m: m, buyers: buyers, publishableKey: publishableKey}
+func NewApp(orders Orders, m AppModule, buyers rpc.BuyerLookup, publishableKey string) *App {
+	return &App{orders: orders, m: m, buyers: buyers, publishableKey: publishableKey}
 }
 
 const providerStripe = "stripe"
@@ -76,7 +80,7 @@ func (h *App) CreatePayment(ctx context.Context, req *connect.Request[paymentpb.
 	if err != nil {
 		return nil, err
 	}
-	p, err := h.m.CreatePayment(ctx, buyerID, req.Msg.GetOrderNos())
+	p, err := h.orders.CreatePayment(ctx, buyerID, req.Msg.GetOrderNos())
 	if err != nil {
 		return nil, err
 	}

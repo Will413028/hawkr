@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import { Button } from "@/components/ui";
@@ -69,6 +69,7 @@ export default function QuoteBatchSummary({
 	onCompareQuotes,
 }: QuoteBatchSummaryProps) {
 	const ut = useUiText();
+	const locale = useLocale();
 	const t = useTranslations("procurementAssistant");
 	const steps = React.useMemo(
 		() =>
@@ -88,7 +89,7 @@ export default function QuoteBatchSummary({
 		.filter(Boolean)
 		.join(" ");
 	const deliveryText = [
-		deliveryAreaText(slots?.deliveryArea),
+		deliveryAreaText(slots?.deliveryArea, locale),
 		slots?.deliveryDate ? formatTaipeiDate(slots.deliveryDate) : "",
 	]
 		.filter(Boolean)

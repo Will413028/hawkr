@@ -438,17 +438,17 @@ func TestOptionalStoreCardFailureDoesNotBlockRequestButBuyerDisplayFailureDoes(t
 	}
 }
 
-func TestDesignatedBuyersDeletedIsEmptyNameAndMissingFailsTheRequest(t *testing.T) {
+func TestDesignatedBuyersDeletedAreOmittedAndMissingFailsTheRequest(t *testing.T) {
 	r := newRig(t)
 	name := "小明"
 	r.module.detail = coupon.CampaignDetail{SellerCampaign: coupon.SellerCampaign{Campaign: campaign()}, TargetBuyers: []int64{9, 10}}
 	r.buyers.displays = []buyer.Display{{BuyerID: 9, DisplayName: &name}, {BuyerID: 10, Deleted: true}}
 	res, err := r.app.GetCampaign(signedIn(), connect.NewRequest(&pb.GetCampaignRequest{CampaignId: campID.String()}))
-	if err != nil || len(res.Msg.GetDesignatedBuyers()) != 2 {
-		t.Fatalf("err=%v %v", err, res.Msg.GetDesignatedBuyers())
+	if err != nil || len(res.Msg.GetDesignatedBuyers()) != 1 {
+		t.Fatalf("已刪除的買家不在名單上：err=%v %v", err, res.Msg.GetDesignatedBuyers())
 	}
-	if b := res.Msg.GetDesignatedBuyers(); b[0].GetName() != "小明" || b[1].GetName() != "" {
-		t.Fatalf("名稱 = %q / %q，預期 小明 與 空（已刪除）", b[0].GetName(), b[1].GetName())
+	if b := res.Msg.GetDesignatedBuyers()[0]; b.GetBuyerId() != "9" || b.GetName() != "小明" {
+		t.Fatalf("名單 = %v，預期只剩 9 小明", b)
 	}
 	r.buyers.displays = []buyer.Display{{BuyerID: 9, DisplayName: &name}}
 	_, err = r.app.GetCampaign(signedIn(), connect.NewRequest(&pb.GetCampaignRequest{CampaignId: campID.String()}))

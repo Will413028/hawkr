@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type SubmitInput struct {
@@ -32,11 +33,11 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 	}
 	switch {
 	case in.ClientRequestID == (uuid.UUID{}):
-		return model.SellerResponseVersion{}, apperr.InvalidInputOn([]string{"client_request_id"}, "client_request_id 不能是空的")
+		return model.SellerResponseVersion{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "client_request_id is required").On("client_request_id")
 	case in.ExpectedPublicationVersion == "":
-		return model.SellerResponseVersion{}, apperr.InvalidInputOn([]string{"expected_publication_version"}, "expected_publication_version 不能是空的")
+		return model.SellerResponseVersion{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected_publication_version is required").On("expected_publication_version")
 	case in.ExpectedSellerFacingHash == "":
-		return model.SellerResponseVersion{}, apperr.InvalidInputOn([]string{"expected_seller_facing_payload_hash"}, "expected_seller_facing_payload_hash 不能是空的")
+		return model.SellerResponseVersion{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected_seller_facing_payload_hash is required").On("expected_seller_facing_payload_hash")
 	}
 	expectedPublication, err := ParseVersion("expected_publication_version", in.ExpectedPublicationVersion)
 	if err != nil {
@@ -46,7 +47,7 @@ func (s Service) Submit(ctx context.Context, in SubmitInput) (model.SellerRespon
 	if err != nil {
 		return model.SellerResponseVersion{}, err
 	}
-	n, err := normalizeQuote(in.Quote)
+	n, err := normalizeQuote(uitext.LocaleFrom(ctx), in.Quote)
 	if err != nil {
 		return model.SellerResponseVersion{}, err
 	}

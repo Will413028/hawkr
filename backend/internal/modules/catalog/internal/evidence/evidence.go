@@ -137,16 +137,18 @@ type Service struct {
 	newID        func() uuid.UUID
 	products     productLocker
 	storeAccount func(context.Context, int64) (int64, error)
+
+	recordMissing func(context.Context, uuid.UUID, []uuid.UUID) error
 }
 
-func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error)) *Service {
+func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error), recordMissing func(context.Context, uuid.UUID, []uuid.UUID) error) *Service {
 	pres := preservation.New(database, now)
-	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, linkedIDs: linkedIDs, pres: pres, now: now, newID: newID, products: products, storeAccount: storeAccount}
+	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, linkedIDs: linkedIDs, pres: pres, now: now, newID: newID, products: products, storeAccount: storeAccount, recordMissing: recordMissing}
 	s.holds = pevidence.Holds{Registry: pres, Owner: preservation.OwnerCatalog, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
 		return err
 	}}
-	s.retention = pevidence.Retention{DB: database, Registry: pres, Owner: preservation.OwnerCatalog, Media: media, Now: now, SecureIDs: secureImageIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
+	s.retention = pevidence.Retention{Accounts: preservation.PartyAccounts{Store: storeAccount}, DB: database, Registry: pres, Owner: preservation.OwnerCatalog, Media: media, Now: now, SecureIDs: secureImageIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
 		return s.q(ctx).DeleteEvidenceSnapshot(ctx, id)
 	}}
 	return s
@@ -604,7 +606,41 @@ func (s *Service) OnAuthorityOrderHoldExtended(ctx context.Context, event seller
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("catalog: AuthorityOrderHoldExtended requires the seller transaction")
 	}
-	return s.pres.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.OrderID}, event.HoldUntil)
+	missing, err := s.lockOrderEvidence(ctx, event.OrderID, event.ProductIDs)
+	if err != nil {
+		return err
+	}
+	if err := s.pres.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.OrderID}, event.HoldUntil); err != nil {
+		return err
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	if s.recordMissing == nil {
+		return errors.New("catalog: missing authority evidence requires a seller record")
+	}
+	return s.recordMissing(ctx, event.OrderID, missing)
+}
+
+func (s *Service) lockOrderEvidence(ctx context.Context, orderID uuid.UUID, productIDs []uuid.UUID) ([]uuid.UUID, error) {
+	if len(productIDs) == 0 {
+		return nil, nil
+	}
+	rows, err := s.q(ctx).LockEvidenceSnapshotsOfCapture(ctx, store.LockEvidenceSnapshotsOfCaptureParams{CaptureID: orderID, ProductIds: productIDs})
+	if err != nil {
+		return nil, err
+	}
+	found := make(map[uuid.UUID]bool, len(rows))
+	for _, r := range rows {
+		found[r.ContentID] = true
+	}
+	var missing []uuid.UUID
+	for _, id := range productIDs {
+		if !found[id] {
+			missing = append(missing, id)
+		}
+	}
+	return missing, nil
 }
 
 func (s *Service) OnAuthorityOrderRevoked(ctx context.Context, event seller.AuthorityOrderRevoked) error {
@@ -637,7 +673,7 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 		rows, err := s.q(ctx).ClaimOldEvidenceSnapshots(ctx, store.ClaimOldEvidenceSnapshotsParams{OlderThan: now, AfterID: after, MaxRows: limit})
 		out := make([]pevidence.Row, len(rows))
 		for i, r := range rows {
-			out[i] = pevidence.Row{ID: r.ID, Content: r.Content}
+			out[i] = pevidence.Row{ID: r.ID, Content: r.Content, Stores: pevidence.Parties(r.StoreID)}
 		}
 		return out, err
 	})

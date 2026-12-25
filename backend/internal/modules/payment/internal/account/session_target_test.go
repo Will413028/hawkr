@@ -7,13 +7,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func TestSessionTargetRequiresAnOpenExistingAccountOfTheConfiguredProvider(t *testing.T) {
 	ext := "acct_1"
 	now := time.Now()
 	ok := store.PaymentAccount{StoreID: 1, Provider: FakeName, ExternalAccountID: &ext, CreateCompletedAt: &now, RequirementCollection: string(model.CollectionPlatform), Status: string(model.PaymentUnderReview)}
-	if got, err := sessionTarget(ok, FakeName); err != nil || got.ExternalAccountID == nil || *got.ExternalAccountID != ext {
+	if got, err := sessionTarget(uitext.ZhTW, ok, FakeName); err != nil || got.ExternalAccountID == nil || *got.ExternalAccountID != ext {
 		t.Fatalf("可開通的列：%+v %v", got, err)
 	}
 	for name, mutate := range map[string]func(*store.PaymentAccount){
@@ -25,7 +26,7 @@ func TestSessionTargetRequiresAnOpenExistingAccountOfTheConfiguredProvider(t *te
 	} {
 		row := ok
 		mutate(&row)
-		if _, err := sessionTarget(row, FakeName); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+		if _, err := sessionTarget(uitext.ZhTW, row, FakeName); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 			t.Errorf("%s：err=%v", name, err)
 		}
 	}

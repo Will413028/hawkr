@@ -36,6 +36,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -63,6 +64,9 @@ type noopRestock struct{}
 
 func (noopRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
 func (noopRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error    { return nil }
+func (noopRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
 
 type checkoutMatchCandidates struct{}
 
@@ -79,11 +83,15 @@ func (s checkoutCouponStores) StoreFacts(ctx context.Context, storeID int64) (co
 	}
 	return coupon.StoreFact{
 		StoreID: facts.StoreID, Currency: facts.Currency, Exists: facts.Exists, Closed: facts.Closed,
-		FirstExposed: facts.FirstExposed, Suspended: facts.Suspended, PendingDeletion: facts.PendingDeletion,
+		FirstExposed: facts.FirstExposed, Suspended: facts.Suspended, Closing: facts.Closing,
 	}, nil
 }
 
 type checkoutCouponBuyers struct{ buyers *buyer.Module }
+
+func (b checkoutCouponBuyers) LockExisting(ctx context.Context, ids []int64) ([]int64, error) {
+	return b.buyers.LockExisting(ctx, ids)
+}
 
 func (b checkoutCouponBuyers) Existing(ctx context.Context, ids []int64) ([]int64, error) {
 	ps, err := b.buyers.BatchMeta(ctx, ids)
@@ -185,7 +193,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		Restock: noopRestock{},
 		Logger:  logger,
 	})
-	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Buyers: buyers, Now: clock})
+	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: clock})
 	coup := coupon.New(coupon.Deps{DB: d, StoreFacts: checkoutCouponStores{sellers}, Spending: NewReader(d, clock), Buyers: checkoutCouponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: clock})
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace

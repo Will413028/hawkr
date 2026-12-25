@@ -33,6 +33,7 @@ type PaymentReader interface {
 
 type Payments interface {
 	PaymentReader
+	HasUnsettledPayouts(ctx context.Context, storeID int64) (bool, error)
 	CreateOnboardingSession(ctx context.Context, storeID int64, returnURL, refreshURL string, runtimes []payment.EmbeddedRuntime) (payment.OnboardingSession, error)
 	SyncAccountUnlessFresh(ctx context.Context, storeID int64) error
 
@@ -51,15 +52,22 @@ func (h *App) GetMyPaymentAccount(ctx context.Context, _ *connect.Request[pb.Get
 	if err != nil {
 		return nil, err
 	}
-	acct, err := h.payments.Account(ctx, current.StoreID)
+	out, err := h.paymentAccount(ctx, current.StoreID)
 	if err != nil {
 		return nil, err
 	}
-	out := &pb.PaymentAccount{
+	return connect.NewResponse(&pb.GetMyPaymentAccountResponse{Account: out}), nil
+}
+
+func (h *App) paymentAccount(ctx context.Context, storeID int64) (*pb.PaymentAccount, error) {
+	acct, err := h.payments.Account(ctx, storeID)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.PaymentAccount{
 		Status:        rpc.EnumToProto[paymentpb.PaymentAccountStatus](acct.Status),
 		PayoutsActive: acct.PayoutsActive, FetchTime: optTimestamp(acct.FetchedAt),
-	}
-	return connect.NewResponse(&pb.GetMyPaymentAccountResponse{Account: out}), nil
+	}, nil
 }
 
 func (h *App) CreatePaymentOnboardingSession(ctx context.Context, req *connect.Request[pb.CreatePaymentOnboardingSessionRequest]) (*connect.Response[pb.CreatePaymentOnboardingSessionResponse], error) {
@@ -131,7 +139,15 @@ func (h *App) GetMyOrderEarnings(ctx context.Context, req *connect.Request[pb.Ge
 	if err != nil {
 		return nil, err
 	}
-	got, err := h.payments.OrderEarnings(ctx, current.StoreID, req.Msg.GetOrderNo())
+	out, err := h.orderEarnings(ctx, current.StoreID, req.Msg.GetOrderNo())
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *App) orderEarnings(ctx context.Context, storeID int64, orderNo string) (*pb.GetMyOrderEarningsResponse, error) {
+	got, err := h.payments.OrderEarnings(ctx, storeID, orderNo)
 	if err != nil {
 		return nil, err
 	}
@@ -140,5 +156,23 @@ func (h *App) GetMyOrderEarnings(ctx context.Context, req *connect.Request[pb.Ge
 	if err := amounts.Err(); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(out), nil
+	if out.Disputes, err = orderDisputes(got.Disputes); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func orderDisputes(in []payment.SellerDispute) ([]*pb.OrderDispute, error) {
+	out := make([]*pb.OrderDispute, len(in))
+	for i, d := range in {
+		amounts := rpc.NewAmounts(d.Currency)
+		out[i] = &pb.OrderDispute{
+			Status: rpc.EnumToProto[paymentpb.PaymentDisputeStatus](d.Outcome), Amount: amounts.Opt(d.Amount),
+			CloseTime: optTimestamp(d.ClosedAt), PlatformAbsorbed: d.PlatformAbsorbed,
+		}
+		if err := amounts.Err(); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }

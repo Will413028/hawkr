@@ -73,18 +73,18 @@ CodeMeta 的目標是把跨服務、跨語言、跨介面的共享值集中定�
 每個 enum 區塊以 `## EnumName` 開頭，接屬性區塊與表格。
 
 ```md
-## OrderStatus
+## ProductStatus
 
 - **類別**: 業務狀態碼
 - **介面**: CodeMeta
 - **前端可見**: Yes
-- **使用服務**: order, cart, payment
-- **DB 儲存欄位**: orders.status（存 Value）
-- **說明**: 訂單生命週期狀態
+- **使用服務**: product
+- **DB 儲存欄位**: product.status（存 Value）
+- **說明**: 商品上架狀態
 
 | Name | Code | Value | Label | Description |
 |------|------|-------|-------|-------------|
-| PENDING_PAYMENT | PENDING_PAYMENT | 0 | 待付款 | 庫存已扣減，等待支付事件 |
+| DRAFT | DRAFT | 4001 | 草稿 | 尚未上架，僅建立者可查看 |
 ```
 
 ### 屬性欄位
@@ -207,22 +207,20 @@ cd docs/codemeta/scripts
 以下是目前 README 內沿用的值段慣例，新增時優先在既有段內延伸，避免衝突。
 
 ⚠️ 本表只管 CodeMeta enum 的 `Value`。`error-codes.md` 的 gRPC Response Code 是**另一個獨立編號空間**
-（號段見「錯誤碼.md」§錯誤碼範圍分配），兩者互不相干、數字重疊不算衝突——例如 `4001~4099` 在本表是
-`ProductStatus` 的 Value 段，在錯誤碼那邊是 Order 業務碼段，各自獨立分配。
+（號段見「錯誤碼.md」§錯誤碼範圍分配），兩者互不相干、數字重疊不算衝突——例如 `7001~7099` 在本表是
+`MediaUploadSessionStatus` 的 Value 段，在錯誤碼那邊是 Coupon 業務碼段，各自獨立分配。
 
 | 範圍 | 用途 |
 |------|------|
 | 0~99 | 訂單與交易流程的小型狀態碼 |
 | 1101~1199 | PaymentStatus |
 | 2001~2099 | PaymentMethod |
-| 3001~3099 | ShippingMethod |
 | 3101~3199 | ShippingFeePayer |
 | 3301~3399 | WeightUnit |
 | 3401~3499 | ShippingArea |
 | 3501~3599 | ShippingRoute |
 | 3601~3699 | OnboardingStatus（3601~3605）／ShippingType（3651~3654）|
 | 4001~4099 | ProductStatus |
-| 5001~5099 | RefundReason |
 | 7001~7099 | MediaUploadSessionStatus |
 | 7101~7199 | AssetReferenceType |
 | 7201~7299 | StagedTokenScope |

@@ -38,7 +38,7 @@ export async function fetchMyInquiries(
 		inquiries.push(...res.inquiries);
 		pendingReplyCount = res.pendingReplyCount;
 		if (res.nextPageToken !== "" && res.nextPageToken === pageToken) {
-			throw new Error("ListMyInquiries 的 next_page_token 沒有前進");
+			throw new Error("ListMyInquiries next_page_token did not advance");
 		}
 		pageToken = res.nextPageToken;
 	} while (pageToken !== "");
@@ -60,7 +60,7 @@ export async function fetchMyInquiry(
 	client: () => SellerClient = sellerAppClient,
 ): Promise<SellerInquiry> {
 	const res = await client().getMyInquiry({ inquiryId });
-	if (!res.inquiry) throw new Error("GetMyInquiry 的回應沒有詢問");
+	if (!res.inquiry) throw new Error("GetMyInquiry response has no inquiry");
 	return res.inquiry;
 }
 
@@ -80,7 +80,7 @@ export async function submitInquiryReply(
 		body: input.body,
 		evidenceStagedTokens: input.evidenceStagedTokens,
 	});
-	if (!res.inquiry) throw new Error("ReplyToInquiry 的回應沒有詢問");
+	if (!res.inquiry) throw new Error("ReplyToInquiry response has no inquiry");
 	return res.inquiry;
 }
 

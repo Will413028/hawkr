@@ -24,7 +24,7 @@ INSERT INTO ordering.orders (
 ) VALUES (
     @id, @source_kind, @checkout_id, @quote_acceptance_id, @order_no, @buyer_id, @store_id,
     @status, @currency, @items_subtotal, @shipping_fee, @discount_amount, @payable_amount, @voucher_id,
-    @receiver_name, @receiver_phone, @region_code, @postal_code, @administrative_area, @locality, @address_line1, @address_line2, @buyer_note,
+    @receiver_name::text, @receiver_phone::text, @region_code, @postal_code::text, @administrative_area, @locality, @address_line1::text, @address_line2, @buyer_note,
     @shipping_option_handle, @shipping_option_name, @shipping_option_combined, @handling_days,
     @placed_at, @payment_due_at, @paid_at, @handling_due_at
 );
@@ -47,7 +47,7 @@ INSERT INTO ordering.order_items (
     @id, @order_id, @sku_id, @product_id, @product_title, @sku_name, @unit_price, @quantity, @unit, @line_total
 );
 
--- name: GetOrderForPayment :one
+-- name: ListOrdersForPayment :many
 SELECT
     o.order_no,
     o.buyer_id,
@@ -64,7 +64,7 @@ SELECT
         LIMIT 1
     ), '')::text AS first_product_title
 FROM ordering.orders o
-WHERE o.order_no = @order_no;
+WHERE o.order_no = ANY(@order_nos::text[]);
 
 -- name: GetOrderForUpdateByOrderNo :one
 SELECT id, order_no, checkout_id, buyer_id, store_id, status, currency, payable_amount, handling_days
@@ -78,16 +78,17 @@ SET status = 'PAID', paid_at = @paid_at, handling_due_at = @handling_due_at
 WHERE id = @id AND status = 'PENDING_PAYMENT';
 
 -- name: ListExpiredPendingOrders :many
-SELECT id, checkout_id, store_id
+SELECT id, checkout_id, store_id, payment_due_at
 FROM ordering.orders
 WHERE status = 'PENDING_PAYMENT' AND payment_due_at <= @now
+  AND (payment_due_at, id) > (@after_payment_due_at::timestamptz, @after_id::uuid)
 ORDER BY payment_due_at ASC, id ASC
 LIMIT @batch_size;
 
 -- name: ListPendingOrdersByStoreID :many
 SELECT id, checkout_id, store_id
 FROM ordering.orders
-WHERE store_id = @store_id AND status = 'PENDING_PAYMENT'
+WHERE store_id = @store_id AND status = 'PENDING_PAYMENT' AND id > @after_id
 ORDER BY id ASC
 LIMIT @batch_size;
 
@@ -123,8 +124,9 @@ WHERE o.id = locked.id
 RETURNING o.id, o.order_no, o.checkout_id, o.buyer_id, o.store_id;
 
 -- name: InsertCancellation :exec
-INSERT INTO ordering.cancellations (id, order_id, role, reason_code, remark, created_at)
-VALUES (@id, @order_id, @role, @reason_code, @remark, @created_at)
+INSERT INTO ordering.cancellations (id, order_id, role, reason_code, remark, created_at, refund_accepted_at)
+VALUES (@id, @order_id, @role, @reason_code, @remark, @created_at,
+    (SELECT CASE WHEN o.payable_amount <= 0 THEN sqlc.arg(created_at)::timestamptz END FROM ordering.orders o WHERE o.id = @order_id))
 ON CONFLICT (order_id) DO NOTHING;
 
 -- name: LockOrderForFulfillmentByOrderNo :one
@@ -192,6 +194,13 @@ WHERE status = 'PAID' AND handling_due_at IS NOT NULL AND handling_due_at <= @no
 ORDER BY id ASC
 LIMIT @batch_size;
 
+-- name: ListPaidStoreOrderIDs :many
+SELECT id
+FROM ordering.orders
+WHERE store_id = @store_id AND status = 'PAID' AND id > @after_id
+ORDER BY id ASC
+LIMIT @batch_size;
+
 -- name: CancelPaidOrder :execrows
 UPDATE ordering.orders
 SET status = 'CANCELLED', cancelled_at = @cancelled_at
@@ -208,36 +217,124 @@ ORDER BY o.id ASC
 LIMIT @batch_size;
 
 -- name: ListTransferResubmitCandidates :many
-SELECT o.id, o.order_no
-FROM ordering.order_refunds o
-WHERE o.status = 'COMPLETED' AND o.payable_amount > 0
+SELECT o.id, o.order_no, r.fully_refunded
+FROM ordering.orders o
+JOIN ordering.order_refunds r ON r.id = o.id
+WHERE o.status = 'COMPLETED' AND o.payable_amount > 0 AND o.transfer_accepted_at IS NULL
   AND o.completed_at <= @completed_until AND o.id < @before_id
-  AND NOT o.fully_refunded
 ORDER BY o.id DESC
 LIMIT @batch_size;
+
+-- name: LockOrdersForTransferMark :many
+SELECT id
+FROM ordering.orders
+WHERE id = ANY(sqlc.arg(order_ids)::uuid[])
+ORDER BY id
+FOR NO KEY UPDATE;
+
+-- name: MarkFullyRefundedTransfers :exec
+UPDATE ordering.orders o
+SET transfer_accepted_at = sqlc.arg(accepted_at)::timestamptz
+WHERE o.id = ANY(sqlc.arg(order_ids)::uuid[]) AND o.transfer_accepted_at IS NULL
+  AND EXISTS (SELECT 1 FROM ordering.order_refunds r WHERE r.id = o.id AND r.fully_refunded);
+
+-- name: MarkTransfersAccepted :exec
+UPDATE ordering.orders
+SET transfer_accepted_at = sqlc.arg(accepted_at)::timestamptz
+WHERE order_no = ANY(sqlc.arg(order_nos)::text[]) AND transfer_accepted_at IS NULL;
+
+-- name: ReopenTransfer :exec
+UPDATE ordering.orders
+SET transfer_accepted_at = NULL
+WHERE order_no = @order_no;
+
+-- name: UnacceptedTransfers :one
+SELECT COUNT(*)::bigint AS total, COALESCE(MIN(completed_at), sqlc.arg(committed_until)::timestamptz)::timestamptz AS oldest
+FROM ordering.orders
+WHERE status = 'COMPLETED' AND payable_amount > 0 AND transfer_accepted_at IS NULL AND completed_at <= sqlc.arg(committed_until)::timestamptz;
 
 -- name: ListPaymentCommandCandidates :many
 SELECT o.id, o.order_no, o.status, o.currency, o.payable_amount, o.paid_at, o.cancelled_at
 FROM ordering.orders o
 WHERE o.id IN (
-    (SELECT c.id FROM ordering.orders c
-     WHERE c.status = 'CANCELLED' AND c.payable_amount > 0 AND c.cancelled_at <= sqlc.arg(committed_until)::timestamptz AND c.id < sqlc.arg(before_id)::uuid
-     ORDER BY c.id DESC LIMIT sqlc.arg(batch_size)::int)
+    (SELECT c.order_id FROM ordering.cancellations c
+     WHERE c.refund_accepted_at IS NULL AND c.created_at <= sqlc.arg(committed_until)::timestamptz AND c.order_id < sqlc.arg(before_id)::uuid
+     ORDER BY c.order_id DESC LIMIT sqlc.arg(batch_size)::int)
     UNION
     (SELECT r.order_id FROM ordering.return_requests r
-     WHERE r.status = 'RECEIVED' AND r.refund_amount > 0 AND r.received_at <= sqlc.arg(committed_until)::timestamptz AND r.order_id < sqlc.arg(before_id)::uuid
+     WHERE r.status = 'RECEIVED' AND r.refund_revoked_at IS NULL AND r.refund_amount > 0 AND r.refund_accepted_at IS NULL AND r.received_at <= sqlc.arg(committed_until)::timestamptz AND r.order_id < sqlc.arg(before_id)::uuid
      ORDER BY r.order_id DESC LIMIT sqlc.arg(batch_size)::int)
     UNION
     (SELECT n.order_id FROM ordering.not_received_reports n
-     WHERE n.status = 'APPROVED' AND n.refund_amount > 0 AND n.closed_at <= sqlc.arg(committed_until)::timestamptz AND n.order_id < sqlc.arg(before_id)::uuid
+     WHERE n.status = 'APPROVED' AND n.refund_revoked_at IS NULL AND n.refund_amount > 0 AND n.refund_accepted_at IS NULL AND n.closed_at <= sqlc.arg(committed_until)::timestamptz AND n.order_id < sqlc.arg(before_id)::uuid
      ORDER BY n.order_id DESC LIMIT sqlc.arg(batch_size)::int)
     UNION
     (SELECT DISTINCT s.order_id FROM ordering.seller_refunds s
-     WHERE s.created_at <= sqlc.arg(committed_until)::timestamptz AND s.order_id < sqlc.arg(before_id)::uuid
+     WHERE s.refund_revoked_at IS NULL AND s.refund_accepted_at IS NULL AND s.created_at <= sqlc.arg(committed_until)::timestamptz AND s.order_id < sqlc.arg(before_id)::uuid
      ORDER BY s.order_id DESC LIMIT sqlc.arg(batch_size)::int)
 )
 ORDER BY o.id DESC
 LIMIT sqlc.arg(batch_size)::int;
+
+-- name: ListUnacceptedRefundSources :many
+SELECT c.id FROM ordering.cancellations c
+WHERE c.order_id = ANY(sqlc.arg(order_ids)::uuid[]) AND c.refund_accepted_at IS NULL
+UNION ALL
+SELECT r.id FROM ordering.return_requests r
+WHERE r.order_id = ANY(sqlc.arg(order_ids)::uuid[]) AND r.status = 'RECEIVED' AND r.refund_revoked_at IS NULL AND r.refund_amount > 0 AND r.refund_accepted_at IS NULL
+UNION ALL
+SELECT n.id FROM ordering.not_received_reports n
+WHERE n.order_id = ANY(sqlc.arg(order_ids)::uuid[]) AND n.status = 'APPROVED' AND n.refund_revoked_at IS NULL AND n.refund_amount > 0 AND n.refund_accepted_at IS NULL
+UNION ALL
+SELECT s.id FROM ordering.seller_refunds s
+WHERE s.order_id = ANY(sqlc.arg(order_ids)::uuid[]) AND s.refund_revoked_at IS NULL AND s.refund_accepted_at IS NULL;
+
+-- name: MarkRefundAccepted :exec
+WITH cancellation AS (
+    UPDATE ordering.cancellations c
+    SET refund_accepted_at = sqlc.arg(accepted_at)::timestamptz
+    WHERE c.refund_accepted_at IS NULL AND (
+        (sqlc.arg(kind)::text = 'cancel' AND c.id = sqlc.arg(id)::uuid)
+        OR (sqlc.arg(kind)::text = 'late_pay' AND c.order_id = (SELECT o.id FROM ordering.orders o WHERE o.order_no = sqlc.arg(order_no)::text AND o.paid_at IS NULL))
+    )
+), returned AS (
+    UPDATE ordering.return_requests r
+    SET refund_accepted_at = sqlc.arg(accepted_at)::timestamptz
+    WHERE sqlc.arg(kind)::text = 'return' AND r.id = sqlc.arg(id)::uuid AND r.refund_accepted_at IS NULL
+), not_received AS (
+    UPDATE ordering.not_received_reports n
+    SET refund_accepted_at = sqlc.arg(accepted_at)::timestamptz
+    WHERE sqlc.arg(kind)::text = 'notreceived' AND n.id = sqlc.arg(id)::uuid AND n.refund_accepted_at IS NULL
+)
+UPDATE ordering.seller_refunds s
+SET refund_accepted_at = sqlc.arg(accepted_at)::timestamptz
+WHERE sqlc.arg(kind)::text = 'sellerrefund' AND s.id = sqlc.arg(id)::uuid AND s.refund_accepted_at IS NULL;
+
+-- name: MarkCancellationClosed :exec
+UPDATE ordering.cancellations
+SET refund_accepted_at = sqlc.arg(accepted_at)::timestamptz
+WHERE order_id = @order_id AND refund_accepted_at IS NULL;
+
+-- name: ReopenCancellationRefund :exec
+UPDATE ordering.cancellations
+SET refund_accepted_at = NULL
+WHERE order_id = @order_id;
+
+-- name: UnacceptedRefunds :one
+SELECT COUNT(*)::bigint AS total, COALESCE(MIN(x.committed_at), sqlc.arg(committed_until)::timestamptz)::timestamptz AS oldest
+FROM (
+    SELECT c.created_at AS committed_at FROM ordering.cancellations c
+    WHERE c.refund_accepted_at IS NULL AND c.created_at <= sqlc.arg(committed_until)::timestamptz
+    UNION ALL
+    SELECT r.received_at FROM ordering.return_requests r
+    WHERE r.status = 'RECEIVED' AND r.refund_revoked_at IS NULL AND r.refund_amount > 0 AND r.refund_accepted_at IS NULL AND r.received_at <= sqlc.arg(committed_until)::timestamptz
+    UNION ALL
+    SELECT n.closed_at FROM ordering.not_received_reports n
+    WHERE n.status = 'APPROVED' AND n.refund_revoked_at IS NULL AND n.refund_amount > 0 AND n.refund_accepted_at IS NULL AND n.closed_at <= sqlc.arg(committed_until)::timestamptz
+    UNION ALL
+    SELECT s.created_at FROM ordering.seller_refunds s
+    WHERE s.refund_revoked_at IS NULL AND s.refund_accepted_at IS NULL AND s.created_at <= sqlc.arg(committed_until)::timestamptz
+) x;
 
 -- name: HasOpenAfterSale :one
 SELECT EXISTS (SELECT 1 FROM ordering.return_requests r WHERE r.order_id = @order_id AND r.status IN ('REQUESTED', 'APPROVED', 'SHIPPED_BACK'))

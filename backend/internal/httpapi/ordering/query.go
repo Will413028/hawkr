@@ -248,6 +248,7 @@ func (h *App) GetOrder(ctx context.Context, req *connect.Request[pb.GetOrderRequ
 		Lines: lines, Amounts: amounts, Recipient: toRecipient(d.Recipient), BuyerNote: d.BuyerNote, ShippingOptionName: d.ShippingOptionName,
 		HandlingDays: d.HandlingDays, Shipments: toShipments(d.Shipments), Cancellation: toCancellation(d.Cancellation), Timeline: toTimeline(d.Order),
 		Refunds: refund, AfterSales: afterSales, SellerRefunds: sellerRefunds,
+		PersonalDataClearedAt: optionalTime(d.PersonalDataClearedAt),
 	}}), nil
 }
 
@@ -383,6 +384,7 @@ func (h *App) ListSellerOrders(ctx context.Context, req *connect.Request[pb.List
 				OrderNo: order.OrderNo, Status: toOrderStatus(order.Status), Buyer: buyers[order.BuyerID], Recipient: recipientFor(order.Recipient, delegated),
 				Lines: lines, PayableAmount: amounts.PayableAmount, PlacedAt: timestamppb.New(order.PlacedAt), HandlingDueAt: optionalTime(order.HandlingDueAt),
 				Refunds: refund, AfterSale: currentSummary(order, afterSales),
+				PersonalDataClearedAt: optionalTime(order.PersonalDataClearedAt),
 			}
 		}
 		return nil
@@ -438,6 +440,7 @@ func (h *App) GetSellerOrder(ctx context.Context, req *connect.Request[pb.GetSel
 			Lines: lines, Amounts: amounts, Recipient: recipientFor(d.Recipient, delegated), BuyerNote: buyerNoteFor(d.BuyerNote, delegated), ShippingOptionName: d.ShippingOptionName,
 			HandlingDays: d.HandlingDays, Shipments: toShipments(d.Shipments), Cancellation: toCancellation(d.Cancellation), Timeline: toTimeline(d.Order),
 			Refunds: refund, AfterSales: afterSales, SellerRefunds: sellerRefunds,
+			PersonalDataClearedAt: optionalTime(d.PersonalDataClearedAt),
 		}
 		return nil
 	})
@@ -479,6 +482,9 @@ func (h *App) RevealRecipientContact(ctx context.Context, req *connect.Request[p
 		d, err := h.m.SellerOrderView(ctx, storeID, orderNo)
 		if err != nil {
 			return err
+		}
+		if d.PersonalDataClearedAt != nil {
+			return modordering.ErrPersonalDataCleared
 		}
 		out.Recipient, out.BuyerNote = toRecipient(d.Recipient), d.BuyerNote
 		return nil

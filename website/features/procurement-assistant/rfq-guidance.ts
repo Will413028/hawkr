@@ -1,3 +1,5 @@
+import { type ErrorRef, errorRef } from "@/lib/errors/coded";
+
 const SERVER_MONEY = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/;
 
 function isServerMoney(value: unknown): value is string {
@@ -7,7 +9,7 @@ function isServerMoney(value: unknown): value is string {
 export function validateBuyerDesiredRange(
 	lower: string,
 	upper: string,
-): string | null {
+): ErrorRef | null {
 	const normalizedLower = lower.trim();
 	const normalizedUpper = upper.trim();
 	if (!normalizedLower && !normalizedUpper) return null;
@@ -17,14 +19,14 @@ export function validateBuyerDesiredRange(
 		(normalizedUpper &&
 			(!isServerMoney(normalizedUpper) || Number(normalizedUpper) <= 0))
 	) {
-		return "請輸入大於 0 的新台幣金額，最多保留兩位小數。";
+		return errorRef("procurement.rangeAmountInvalid");
 	}
 	if (
 		normalizedLower &&
 		normalizedUpper &&
 		Number(normalizedLower) > Number(normalizedUpper)
 	) {
-		return "希望上限不可低於下限。";
+		return errorRef("procurement.rangeOrder");
 	}
 	return null;
 }

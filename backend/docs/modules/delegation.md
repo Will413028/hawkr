@@ -57,7 +57,7 @@ TTL、閒置、分頁與保留天數是 `internal/model` 的常數，不是環�
 - 角色撤銷的 `revoked_by_admin_id` 是 NULL：系統因角色變動而撤銷，沒有操作者；誰撤的在 identity 的 `admin_role_events`。
 - 後台登出是「結束」不是撤銷：`internal/httpapi/identity` 直接呼叫 `EndDelegationsOfAdmin`，結束管理員進行中的 session（寫 `ended_at`，與 `EndOwnDelegationSession` 相同，之後的代行請求立即被拒），不寫 `REVOKED`，也不取消排程。撤銷只留給治理動作（不再信任這個人或授權）。
 - 排程發布的授權重驗與立即取消（A7-D22；社群貼文由 social 擁有，delegation 提供授權實作與取消呼叫）：到點時 social 的 job 鎖貼文列後問 `NewScheduleAuthorizer` 的實作，session 沒被撤銷（已結束或到期不擋）、session 的店家就是排程的店家，加上 `preflight` 與 `StartDelegation` 共用的授權述詞（角色權限、店家可代行、授權有效且含 `posts.publish`；管理員不存在是拒絕不是錯誤），全部用不鎖的讀取（identity 的 `AdminAllowsNow`）；拒絕時排程轉 `AUTHORITY_LOST`。三個觸發點在同一個 transaction 內先取消排程、再改 delegation 的列：撤回店家授權（取消 → 鎖授權列 → 撤銷 session）、撤銷管理員角色（不鎖地列出該管理員未撤銷的 session → 取消 → 撤銷 session）、治理撤銷單一 session（取消 → 改 session）。取消的範圍包含已結束的 session。
-- 第四個授權失效的觸發點（A7-D25）：訂閱 seller 的 `StoreSuspended`、`StoreClosed`、`StorePendingDeletion`，在同一個 transaction 內先取消該店待發布的代行排程（`AUTHORITY_LOST`，social 的列在 delegation 之前鎖），再結束進行中的 session（`EndDelegationsOfStore`，同登出，不寫 `REVOKED`）。請求時發現店家不可代行（不存在、已關閉、等待刪除、停權）只拒絕，不撤銷也不結束 session。
+- 第四個授權失效的觸發點（A7-D25）：訂閱 seller 的 `StoreSuspended`、`StoreClosed`、`StoreClosing`，在同一個 transaction 內先取消該店待發布的代行排程（`AUTHORITY_LOST`，social 的列在 delegation 之前鎖），再結束進行中的 session（`EndDelegationsOfStore`，同登出，不寫 `REVOKED`）。請求時發現店家不可代行（不存在、已關閉、關閉中、停權）只拒絕，不撤銷也不結束 session。店家回到營業（`StoreResumed`）時，結束的授權與取消的排程不恢復。
 - 撤銷管理員角色時，刪除角色列與撤銷進行中的 session 在同一個 transaction，任一處失敗整個回滾。
 - 訂閱 identity 的 `AdminRoleRevoked`（`OnAdminRoleRevoked`，組裝點 `newDelegation` 訂閱）：剩下的角色不再允許 `delegation.sessions.create` 時，在撤銷角色的同一個 transaction 撤銷該管理員進行中的代行。
 - 撤銷保留較早的結束時間。
@@ -77,7 +77,7 @@ TTL、閒置、分頁與保留天數是 `internal/model` 的常數，不是環�
 - 店家狀態由模組直接呼叫 seller 的公開 API 讀取（`Deps.Seller`，根套件的 `storeStateOf`）。`Deps.Seller` 必填，nil 時建構就 panic。
 - 只讀店家的場合（運維子命令 `admin-role` 與 characterization 測試）傳 `seller.NewReader(db, now)`，只要資料庫；`serve` 傳 seller 模組。
 - 只有店家不存在是 `DenialStoreNotDelegable`。已關閉的店家存在，狀態是 `Found` 加 `Closed`，拒絕是 `DenialStoreClosed`。
-- 可營運與原因來自 seller 的 `StoreActionDelegate`（`Store.ActionUnavailableReasons`，由 `CapStorefrontWrite` 缺的條件對應：已關閉、等待刪除、停權）。等待刪除與停權是 `DenialStoreNotOperable`。
+- 可營運與原因來自 seller 的 `StoreActionDelegate`（`Store.ActionUnavailableReasons`，由 `CapStorefrontWrite` 缺的條件對應：已關閉、關閉中、停權）。關閉中與停權是 `DenialStoreNotOperable`。
 - preflight 的標籤與 `StartDelegation` 被拒時的錯誤是 seller 給的句子（`seller.StoreActionUnavailableText`）；delegation 不自己寫這些句子，不可營運而沒有句子是內部錯誤。
 - seller 的其他錯誤原樣傳出：不是拒絕，也沒有「讀不到」的狀態（seller 在行程內）。
 
@@ -92,7 +92,7 @@ TTL、閒置、分頁與保留天數是 `internal/model` 的常數，不是環�
 - 記成功需要可用的工作階段、工作階段擁有的能力與有效輸入（`request_id` 必填）。請求內容的比對只在冪等層，稽核列不存內容雜湊。
 - 商品批次的項目上限 50。
 - 動作（26 個）、原因碼與能力（14 個）都有 DB CHECK。`products.delete`、`posts.delete`、`ORDERS_FULFILL`、`ORDERS_REFUND` 可以授予，但不在預設集合：沒有授權紀錄時 preflight 提供的能力是 `DefaultCapabilities()`（全部能力去掉 `products.delete`、`posts.delete`、`ORDERS_FULFILL` 與 `ORDERS_REFUND`），要代行刪除、出貨或取消退款必須在授權裡明確授予（D75）。
-- 稽核列保留 730 天（`DelegationAuditRetentionDays`，後台畫面顯示同一個常數；ADR `docs/adr/2026-12-23-delegation-audit-retention-job.md`）。river periodic job `delegation.purge_audit_logs` 每日一次（`RunOnStart`）分批（每批 500 列，`AuditPurgeBatch`）刪除 `created_at` 早於 730 天的 `admin_operation_audit_logs` 與其逐項記錄；剛好 730 天的列保留。session、授權與授權治理歷史不刪。開始時間早於保留期截止點（與清理工作同一個常數與時鐘）的 session，賣家的工作階段與後台摘要帶 `records_expired`；畫面以一行保留期說明取代動作數與清單，不把清理後的 0 呈現成沒有動作。天數由回應的 `audit_retention_days` 給 client。
+- 稽核列保留 730 天（`DelegationAuditRetentionDays`，後台畫面顯示同一個常數；ADR `docs/adr/2026-12-23-delegation-audit-retention-job.md`）。river periodic job `delegation.purge_audit_logs` 每日一次（`RunOnStart`）分批（每批 500 列，`AuditPurgeBatch`）刪除 `created_at` 早於 730 天的 `admin_operation_audit_logs` 與其逐項記錄；剛好 730 天的列保留。目標店家、或賣家帳號被依法保留的列也保留，解除後下次清除。session、授權與授權治理歷史不刪。開始時間早於保留期截止點（與清理工作同一個常數與時鐘）的 session，賣家的工作階段與後台摘要帶 `records_expired`；畫面以一行保留期說明取代動作數與清單，不把清理後的 0 呈現成沒有動作。天數由回應的 `audit_retention_days` 給 client。
 - 代行 Connect 只有 API 層的單一冪等層（`platform/idempotency`，catalog 規格第 10 節「request_id」）：重送由冪等紀錄回應，delegation 不存重送回應，也沒有寫入後的資源快照。重播（成功與存下的錯誤都算）在冪等紀錄的 transaction 之外記一列 `REPLAYED` 稽核（`RecordDelegatedReplay`，D86；資源 ID、名稱、版本與批次品項複製自同店同 `request_id` 最早的 `SUCCEEDED` 列，所以庫存與批次的重播列也帶資源；第一次是失敗、沒有 `SUCCEEDED` 列時不複製，列仍寫出），被拒的嘗試與第一次執行的錯誤記 `FAILED`（`RecordDelegatedFailure`，用 `db.WithoutTx` 不隨外層回滾；`failure_reason` 是拒絕的代碼或錯誤的原因）。代行貼文重播的回應是第一次存下的回應，代行寫入的回應不帶稽核列 ID。session 檢查在冪等層之前與寫入內各做一次。
 
 ## 7. 分頁
@@ -104,7 +104,7 @@ TTL、閒置、分頁與保留天數是 `internal/model` 的常數，不是環�
 - 商品寫入事件（catalog 的 `ProductCreated`、`ProductUpdated`、`ProductPublished`、`ProductUnpublished`、`*Repeated`、`ProductsUnpublished`、`ProductDrafted`、`ProductDraftRepeated`、`ProductDeleted`、`ProductStockAdjusted`、`ProductStockSet`）由 `OnProduct*` 訂閱者以 `delegatedactor.AuditHandler` 具名訂閱，同 transaction 寫一列 SUCCEEDED（動作與能力由 `ProductWriteFor` 決定：建立、修改、調整與設定庫存 `products.write`，上下架、批次下架與轉草稿 `products.publish`，刪除 `products.delete`）；稽核列以 `session_id` 取得理由與案件編號，不發逐筆賣家通知。
 - API 入口（B4-6b2a3，D74）：商品的代行走店主的 `SellerCatalogAppService`（catalog 規格第 9a 節）。`rpc.NewInterceptor` 收可代行的 App 方法集合（由各 httpapi 套件的代行宣告表組成）：帶 `X-Delegation-Session` 的 App 請求沒有登入回 `UNAUTHENTICATED`，不在集合內或不是管理員身分回 `PERMISSION_DENIED`，通過才略過帳號檢查；`httpapi/delegation` 的 interceptor 掛在 App service 上時沒有標頭就照店主路徑，有標頭才以 `OwnDelegationSession`、`TouchDelegation`、`AuthorizeDelegated` 解析出代行呼叫者。
 - 店家讀取的代行（D18，ADR `2026-12-10-delegated-access-same-resource-service` 修訂「seller 收斂的觸發」）：`SellerAppService` 也有代行宣告表（`httpapi/seller` 的 `DelegatedDeclaration`，第四個 `httpapi/delegation` interceptor，掛在店主的 `acting` interceptor 之前）。可代行的是 `GetMyStore` 與 `UpdateMyStore`（寫入規則見下一條）。讀取：能力 `STOREFRONT_READ`、稽核動作 `STOREFRONT_READ`、資源種類 `storefront`，店家只取自 session，經 `DelegatedRead` 讀（成功的讀取依讀取稽核規則寫列，被拒絕的寫 `FAILED`），回應不含聯絡人姓名、手機與客服信箱；其餘方法全部登記為不可代行並寫明理由，缺一個方法啟動就失敗（`Declaration.check`），帶代行標頭呼叫不可代行的方法由 `rpc.NewInterceptor` 回 `PERMISSION_DENIED`，不會走到店主的帳號與店家解析。店主的能力表（`httpapi/seller/declaration.go` 的 `declarations`）不動，兩張表並存：前者回答店主帳號需要哪個店家能力，後者回答代行 session 能呼叫哪些方法。目的：代行的商品編輯器讀 `Store.currency_code`。
-- 訂單讀取的代行（B8 步驟 6c）：`OrderingAppService` 的 `ListSellerOrders`、`GetSellerOrder`、`GetSellerOrderStatusCounts`（能力 `ORDERS_READ`、動作 `ORDER_READ`）與代行專用的 `RevealRecipientContact`（`ORDERS_READ`、`ORDER_PII_REVEAL`）可代行；揭露同樣經 `DelegatedRead`，稽核寫不進去就不回資料。查詢或揭露自己失敗（例如別家店的訂單回 `NOT_FOUND`）寫一列帶訂單號的 `FAILED`，原錯誤照樣回傳；所有代行讀取（`*_READ` 與揭露）相同，`MEDIA_UPLOAD` 仍只記拒絕。遮罩規則見 `ordering/contract.md` §8.1。
+- 訂單讀取的代行：`OrderingAppService` 的 `ListSellerOrders`、`GetSellerOrder`、`GetSellerOrderStatusCounts`（能力 `ORDERS_READ`、動作 `ORDER_READ`）與代行專用的 `RevealRecipientContact`（`ORDERS_READ`、`ORDER_PII_REVEAL`）可代行；揭露同樣經 `DelegatedRead`，稽核寫不進去就不回資料。查詢或揭露自己失敗（例如別家店的訂單回 `NOT_FOUND`）寫一列帶訂單號的 `FAILED`，原錯誤照樣回傳；所有代行讀取（`*_READ` 與揭露）相同，`MEDIA_UPLOAD` 仍只記拒絕。遮罩規則見 `ordering/contract.md` §8.1。
 - 批次下架（D29）：一個 `request_id` 一列 `PRODUCT_BATCH_UNPUBLISH`（`resource_id` 為 NULL、`resource_name` 是商品數）；商品逐項記在 `admin_operation_audit_log_items`（`resource_id`、名稱、請求版本、寫入後版本；已下架的項目兩個版本相同）。`DelegatedWriteResult.Items` 在重送時帶回第一次的清單。
 
 

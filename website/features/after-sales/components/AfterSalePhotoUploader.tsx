@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { ImageUploader } from "@/components/ui/ImageUploader";
+import { actionErrorText } from "@/lib/connect/error-text";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { uploadImageFile } from "@/lib/media/upload";
 
 export interface StagedPhoto {
@@ -48,6 +50,7 @@ export function AfterSalePhotoUploader({
 	error,
 	onUploadingChange,
 }: Props) {
+	const defaults = useDefaultErrorText();
 	const t = useTranslations("photoUploader");
 	const [uploading, setUploading] = React.useState(false);
 	const [progress, setProgress] = React.useState(0);
@@ -62,7 +65,7 @@ export function AfterSalePhotoUploader({
 		try {
 			onChange([...value, await upload(file, setProgress)]);
 		} catch (e) {
-			setUploadError(e instanceof Error ? e.message : t("failed"));
+			setUploadError(actionErrorText(e, defaults));
 		} finally {
 			setUploading(false);
 			onUploadingChange?.(false);

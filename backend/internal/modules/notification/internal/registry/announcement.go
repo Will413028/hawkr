@@ -45,8 +45,8 @@ var (
 				return Content{}, fmt.Errorf("公告的文字沒有解析")
 			}
 			return Content{
-				Title: uitext.Message{Text: ld.Announcement.Title, Locale: uitext.EN},
-				Body:  uitext.Message{Text: ld.Announcement.Body, Locale: uitext.EN},
+				Title: uitext.StoredContent(uitext.EN, ld.Announcement.Title),
+				Body:  uitext.StoredContent(uitext.EN, ld.Announcement.Body),
 			}, nil
 		},
 		Example:       AnnouncementParams{AnnouncementID: exampleAnnouncementID},

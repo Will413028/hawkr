@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { wrapTabFocus } from "@/lib/a11y/focusable";
@@ -42,9 +43,6 @@ interface DatePickerProps {
 }
 
 const TAIWAN_WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
-
-const MANUAL_FORMAT_ERROR = "格式不符，請用 YYYY/MM/DD 或民國年 YYY/MM/DD";
-const MANUAL_RANGE_ERROR = "日期超出可選範圍";
 
 function parseDate(value: string | undefined): Date | undefined {
 	if (!value) return undefined;
@@ -229,7 +227,10 @@ export function DatePicker({
 
 	const [autoFocusDay, setAutoFocusDay] = React.useState(false);
 	const [timeFocused, setTimeFocused] = React.useState(false);
-	const [manualError, setManualError] = React.useState<string | null>(null);
+	const te = useTranslations("errors.date");
+	const [manualError, setManualError] = React.useState<
+		"format" | "outOfRange" | null
+	>(null);
 	React.useEffect(() => {
 		onInvalidChange?.(manualError !== null);
 	}, [manualError, onInvalidChange]);
@@ -380,12 +381,12 @@ export function DatePicker({
 				return;
 			}
 			if (!iso) {
-				setManualError(MANUAL_FORMAT_ERROR);
+				setManualError("format");
 				setDraftValue(raw);
 				return;
 			}
 			if (!isWithinDateBounds(iso, minDate, maxDate)) {
-				setManualError(MANUAL_RANGE_ERROR);
+				setManualError("outOfRange");
 				setDraftValue(raw);
 				return;
 			}
@@ -535,7 +536,7 @@ export function DatePicker({
 				id={id}
 				label={label}
 				description={description}
-				errorMessage={manualError ?? errorMessage}
+				errorMessage={manualError ? te(manualError) : errorMessage}
 				variant={variant}
 				size={size}
 				floatingLabel={floatingLabel}

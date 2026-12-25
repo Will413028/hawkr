@@ -6,7 +6,7 @@
 | 領域 | fulfillment |
 | 日期 | 2026-12-21 |
 | 影響範圍 | `backend/internal/modules/ordering`（狀態轉移事件、完成期限）、`backend/internal/modules/notification`（訂單型別）、`backend/internal/modules/payment`（轉帳結果事件）；規格 `backend/docs/modules/ordering.md`、`backend/docs/modules/notification.md` |
-| 相關 | 修訂 `docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md` D5、D6 的未確認收貨完成期限；延伸 `docs/adr/2026-10-05-notification-module.md` 決策 8、`docs/adr/2026-12-21-ordering-multi-store-checkout-coupon-payment.md`（D37）；計畫 `backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 5、11；簡報 `backend/docs/plans/2026-12-16-b8-ordering/step5-notification-brief.md` |
+| 相關 | 修訂 `docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md` D5、D6 的未確認收貨完成期限；延伸 `docs/adr/2026-10-05-notification-module.md` 決策 8、`docs/adr/2026-12-21-ordering-multi-store-checkout-coupon-payment.md`（D37）；計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` 步驟 5、11；簡報 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering/step5-notification-brief.md` |
 
 ## 脈絡
 

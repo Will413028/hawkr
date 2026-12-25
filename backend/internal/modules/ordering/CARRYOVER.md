@@ -1,6 +1,6 @@
 # ordering 模組的沿用盤點
 
-本檔記錄 `order-service` 與 `aftersales-service` 搬進單體 `ordering` 模組時對沿用機制的重新判斷。決定依據：`docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`（D1–D14）、`docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`（發票退場、售後併入 ordering）、`docs/adr/2026-12-16-ordering-aftersales-mainline-rules.md`（N1–N11）、`docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`（D8）、`docs/adr/2026-12-16-international-postal-address-model.md`（國際地址）、`docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md`（D15–D19、D33、D34）。現況盤點見 `backend/docs/plans/2026-12-16-b8-ordering/inventory/`，規格見 `backend/docs/modules/ordering.md`。
+本檔記錄 `order-service` 與 `aftersales-service` 搬進單體 `ordering` 模組時對沿用機制的重新判斷。決定依據：`docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`（D1–D14）、`docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`（發票退場、售後併入 ordering）、`docs/adr/2026-12-16-ordering-aftersales-mainline-rules.md`（N1–N11）、`docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`（D8）、`docs/adr/2026-12-16-international-postal-address-model.md`（國際地址）、`docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md`（D15–D19、D33、D34）。規格見 `backend/docs/modules/ordering.md`。
 
 ## 沿用盤點
 
@@ -22,6 +22,15 @@
 | `order_outbox` 與 RabbitMQ 消費者／發布者 | `order-service` 與 `aftersales`、`invoice`、`review`、`crm` 靠 MQ 溝通 | 不成立：模組都在單體內同庫同交易，`invoice` 已退場，`aftersales` 已併入 | 模組內用 `platform/events` 同交易事件與 River job（單體規則 4） | 刪除 outbox；步驟 3c 僅於 `legacy/paymentrelay` 以 `OwnsOrder` 分流舊系統事件，B8a 全刪（D32） |
 | 舊內部查詢的狀態碼集合（未結 `0,10,20,30,32,35,40`、聯絡放行 `10`–`40`、消費紀錄 `50,60`） | 消費端要知道哪些訂單算未結、成立與消費 | 成立，但代碼與狀態機已換 | 由訂單擁有者依自己的狀態機與子實體定義，回傳布林或已彙總的數字 | 改：消費端不持有狀態集合，口徑寫在規格 §8.2 |
 | 舊查詢回傳商品圖鍵、付款方式字串 | 訂單自己存圖與付款方式 | 不成立：D35 不存圖；付款事實屬 `payment` | 不在訂單讀取複製別人的事實 | 刪除：`OrderForReview` 不含圖鍵，assistant 的 `PaymentMethod` 留空 |
+| 停權時取消該店待付款訂單（`SellerSuspendedConsumer`，逐筆、單筆失敗繼續） | 停權店家的待付款訂單不能再成交 | 成立 | 同庫事件排交易式 job，逐群組各自一個 transaction | 沿用：`seller.StoreSuspended` 排 `ordering.cancel_store_pending_orders`；單一群組失敗記 log、繼續下一個，整輪錯誤合併後由 job 重試 |
+| 付款事件去重表 `payment_event_dedup` 與 `PaymentDedupCleanupJob` | 跨服務訊息至少送達一次，重複事件要靠表擋 | 不成立：付款事件在單體內同庫發布，重複處理由訂單狀態的條件更新擋下 | 狀態轉移用條件更新達成冪等，不另存事件表 | 刪除表與清理排程 |
+| 優惠券核銷與釋放任務（含 `TaskCleanupJob` 清任務表） | 跨服務呼叫失敗要有任務列重試 | 不成立：`coupon` 同庫，`Redeem`／`Release` 與訂單轉移同一個 transaction | 同庫的副作用與業務寫入同交易提交 | 刪除任務表；完成與取消的 transaction 內直接呼叫 `coupon` |
+| `CartCleanupRetryWorker`（建單後每 30 秒重試清購物車） | 購物車在另一個服務，建單後清除可能失敗 | 不成立：`cart` 同庫 | 同庫的副作用與業務寫入同交易提交 | 刪除 worker：`ConfirmCheckout` 的 transaction 內呼叫 `cart.RemovePurchased` |
+| 評價快照（`ReviewEventConsumer` 寫 `is_reviewed`、覆寫 `orders.review`） | 訂單頁不跨服務查詢就要顯示評價狀態 | 不成立：可在讀取時向 `review` 模組查 | 讀取時由傳輸層組裝，不複製另一個模組的事實 | 刪除兩欄與 consumer：`httpapi/ordering` 讀取時查 `review` |
+| 逾期付款掃描每 15 秒一輪，取消前反查 `payment` | 庫存與券要在期限後儘快歸還；不能取消已付款的訂單 | 前者成立，15 秒沒有必要（期限本身 30 分鐘）；後者改由晚到付款退款處理 | 週期掃描讀業務列上的期限；晚到的付款自動退款 | 改：`ordering.cancel_expired_payments` 每分鐘；不反查，取消同 tx 排 `ordering.close_payment`，晚到付款自動退款（N10） |
+| 新增：補送掃描 `ordering.resubmit_payment_commands`、`ordering.resubmit_transfers`（每 10 分鐘） | 交易式 job 重試用完會被丟棄，已提交的取消、完成仍要走到金流終態 | 成立 | 以業務資料對帳補送（reconciliation sweep） | 新增；依據列記「payment 已接受命令」（transactional outbox：業務列就是命令），掃描只讀未標記的列（ADR `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md` 修訂 2；限制見 `backend/docs/modules/ordering/errors-limits.md` §12） |
+| 新增：訂單個資結束滿 180 天清除（`ordering.purge_personal_data`） | 蒐集目的消失後不再保留收件個資 | 成立（ADR `2026-12-22-order-recipient-pii-reveal-reason-masking-retention`、`2026-12-24-order-purge-covers-aftersales-content-and-assistant-chats`） | 定期掃描到期資料並清除 | 新增：每日掃描，鎖後重新判斷結清條件 |
+| 新增：買家端 `return_requests`、`not_received_reports` 以 `UNIQUE (order_id, request_id)` 自己判重 | 重送不能建第二筆售後 | 成立 | 以資源列上的唯一鍵判重 | 新增於模組層：共用冪等層的範圍是被操作的店家（ADR `2026-12-11-single-store-scoped-idempotency-layer`），買家寫入不在其中，售後列本身長期保存 |
 
 ## 傳輸層的沿用盤點
 
@@ -39,7 +48,7 @@
 
 ## 與舊服務的差異
 
-- 系統從未上線，不搬移 `order-service`／`aftersales-service` 資料，建立全新 9 張表的 Atlas baseline schema（`checkouts`、`orders`、`order_shipping_profiles`、`order_items`、`shipments`、`cancellations`、`return_requests`、`not_received_reports`、`after_sale_evidence`）。
+- 系統從未上線，不搬移 `order-service`／`aftersales-service` 資料，建立全新 10 張表的 Atlas baseline schema（`checkouts`、`orders`、`order_shipping_profiles`、`order_items`、`shipments`、`cancellations`、`return_requests`、`not_received_reports`、`after_sale_evidence`、`seller_refunds`）。
 - 發票快照與相關流程全面退場；售後主線併入 `ordering`；平台介入裁決、補償券、倒數暫停、`DELIVERED`／`DELIVERY_FAILED_NO_REFUND` 狀態與獨立金流任務表全部刪除。
 - `order_no` 改為 `O`＋12 碼 Crockford Base32 隨機碼並於 `db.InSavepoint` 重試碰撞；`orders` 支援 `CATALOG`／`QUOTE` 來源、國際地址模型、平台幣別表與運送設定檔快照；`order_items` 存整數數量、不存圖片欄。
 - 新增每日 River periodic job `ordering.calendar_coverage_check` 。
@@ -49,11 +58,12 @@
 | 照搬的機制 | 從零設計 | 結論 |
 |---|---|---|
 | 全額退款的判斷在各 query 各寫一份 | 一個定義，讀取者共用 | 改：view `ordering.order_refunds`，期限 job、統計、消費紀錄與 `pub_store_customers` 共用 |
+| 收件資料的清除起算用 payment 退款列的 `updated_at` 當退款成功的結案時間 | 退款成功後那一列不再寫入 | 不成立：入帳金額與查回次數的寫入也會改它，清除起算會往後移 | 結案時間是獨立的事實欄 | 不沿用：payment 的 `RefundClosureByOrderNos` 改用 `refunds.status_changed_at`（只在狀態改變時寫）與未作廢結案時間的最大值 |
 | `OrderParties`（舊 `GetOrderForAfterSales`） | 沒有呼叫端就不留 | 刪除：唯一呼叫端 `legacy/crmconsumer` 已退場 |
 
-## 步驟 9：CodeMeta 訂單、售後值域的去向
+## CodeMeta 訂單、售後值域與錯誤碼的去向
 
-舊 `order-service`、`aftersales-service` 與舊 gateway 端點刪除後從 CodeMeta 移除。狀態與原因由 `ordering` 的型別與 CHECK、`api/` 的 proto enum 擁有，顯示文字在各 client。
+CodeMeta 沒有訂單與售後的值域與錯誤碼。狀態與原因由 `ordering` 的型別與 CHECK、`api/` 的 proto enum 擁有，顯示文字在各 client。
 
 | CodeMeta 值域 | 去向 |
 |---|---|
@@ -69,7 +79,39 @@
 | `FinancialLogType` | `payment` 的帳務事實 |
 | `ShippingTemperature` | 刪除：不做溫層 |
 | `CartItemUnavailableReason` | `api/` 的 `CartLineUnavailableReason` |
-
-仍被 website、admin 的舊訂單與售後畫面引用、這一步不刪：`OrderStatus`、`AfterSaleAppealState`、`AfterSaleResolutionType`、`AfterSaleRejectReason`、`AfterSalePlatformDecisionOutcome`、`AfterSaleEvidenceType`、`RefundReason`、`ShippingMethod`，步驟 11 換畫面時移除。
+| `OrderStatus` | `ordering` 的訂單狀態與 `api/` 的 proto enum |
+| `AfterSaleAppealState`、`AfterSalePlatformDecisionOutcome` | 刪除：沒有平台介入裁決 |
+| `RefundReason` | 退貨原因是 `api/` 的 `ReturnReason`、取消原因是 `OrderCancellationReason` |
+| `AfterSaleResolutionType` | 刪除：沒有裁決決議類型 |
+| `AfterSaleRejectReason` | 刪除：拒絕理由是賣家填的文字（`reject_reason`） |
+| `AfterSaleEvidenceType` | `ordering.after_sale_evidence` 的 `role` |
+| `ShippingMethod` | 刪除：出貨記承運商與追蹤號，沒有物流方式值域 |
+| `ProcurementOrderProvisioningState` | 刪除：沒有消費端 |
+| 錯誤碼 4001–4099、9001–9099、6005 | Connect 狀態碼與 `api/` 的 `ErrorReason` |
 
 `RefundSource`、`CommerceModel`、`CollectionModel`、`FulfillmentMode`、`InvoiceModel` 與配送域的值域同時掛在 payment、invoice、shipping 名下（`RefundSource` 等五個也在 `GO_REGISTRY_ENUMS`），不屬於只由訂單、售後使用的值域，留到階段 C 隨 CodeMeta 一起刪。
+
+## 公司時期未完成項的處置
+
+| 項目 | 處置 |
+|---|---|
+| #2390 建單不重算金額、沒有守門 | 失效：建單只有 `ConfirmCheckout` 與 `CreateFromAcceptance`，金額由伺服器重算或取自接受單，預期價格不符即拒絕 |
+| #1802 結帳預覽的 Redis 寫入沒有降級 | 失效：沒有 Redis 快照 |
+| #1861 退款鏈的寫入原子性、冪等、worker 復原 | 已處理：業務列與 River job 同 transaction，payment 以 `request_key` 冪等，遺失的 job 由補送掃描重新入列 |
+| #1867 `order_outbox` 唯一約束與建單冪等測試 | 失效：沒有 outbox；建單冪等是 `checkouts` 唯一鍵加請求雜湊（`TestCheckoutIntegrationIdempotencyAndConcurrency`） |
+| #1869 只增不改的訂單狀態轉移稽核表 | 待決。現況：沒有轉移表；訂單列存各轉移時間，取消與售後有自己的列，後台寫入記 `adminaudit`。建議：等出現「查不出某次轉移是誰、何時做的」的客服或爭議案例再加 |
+| #2363 可執行動作由後端回傳 | 待決。現況：訂單回應沒有可執行動作欄位，website 由狀態、售後子實體與期限推導（`website/lib/orders/after-sale.ts`），伺服器在寫入時仍會驗證。建議：第二個 client（iOS 訂單畫面）開工前決定 |
+| #3529 狀態 54（配送失敗未退款）下游沒關閉 | 失效：沒有這個狀態（D3） |
+| #3532 退款補償券沒有自動發放 | 失效：不做補償券（D13、D14） |
+| #3592 付款時間以現在時間後備 | 已處理：成功的付款事件沒有付款時間時回錯誤，不寫入（`OnPaymentChanged`） |
+| #3609 付款成功事件處理失敗仍被 ACK | 失效：沒有訊息佇列；`PaymentChanged` 在付款的同一個 transaction 內處理，訂閱者回錯誤整筆回滾、由 job 重試 |
+| #3526 多賣家結帳第二階段與四項後續 | 失效：結帳整段重寫，多店一次結帳已有（D37）；四項後續針對舊實作 |
+| #3528 異常訂單 API 的狀態值域與後台端點 | 失效：舊金流的異常狀態已隨金流退場；需要人處理的款項在後台待辦與「待補／待收回」清單 |
+| buyer #99 「已完成」分頁混入已取消與全額退款 | 失效：買家分頁依訂單狀態區分，已取消有自己的分頁，全額退款的訂單在列上顯示退款結果；buyer-app 已移除 |
+| #2504 售後申請與訂單完成的競態 | 已處理：完成的 transaction 鎖訂單列後重驗沒有未結案售後與全額退款 |
+| #3293 重開已關閉的申訴窗 | 失效：沒有申訴 |
+| #3489 售後與物流履約的接線缺口 | 失效：物流商退場 |
+| #3491 逆向物流取消後的案件狀態與退款資格 | 失效：退貨由買家自寄，沒有逆向物流單 |
+| #3575 賣家取消原因到不了訂單 | 已處理：`cancellations` 存取消方、原因與說明，買家看得到 |
+| #3607 系統取消暫時性失敗靜默丟單 | 失效：沒有跨服務訊息；取消是同庫 transaction，job 失敗會重試 |
+| #3514 案件時間軸保存滿 5 年 | 失效：發票退場後沒有折讓的法定保存期；售後列保留，個資結束滿 180 天清除 |

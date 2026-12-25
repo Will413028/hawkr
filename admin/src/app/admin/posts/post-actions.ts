@@ -15,6 +15,7 @@ import {
 	STATEMENT_MAX_LENGTH,
 } from "@/app/admin/merchants/[id]/measure";
 import { VIOLATION_SEVERITY_OPTIONS } from "@/app/admin/merchants/[id]/violation-measure";
+import { ShownError } from "@/lib/error-text";
 import { categoriesForContentKinds } from "@/lib/policy-category";
 
 export const POSTS_PAGE_SIZE = 20;
@@ -93,7 +94,7 @@ export function buildTakedown(
 	kind: ContentKind = ContentKind.POST,
 ): MessageInitShape<typeof CreateMeasureRequestSchema> {
 	const invalid = validateTakedown(form, kind);
-	if (invalid) throw new Error(invalid);
+	if (invalid) throw new ShownError(invalid);
 	return {
 		requestId,
 		storeId: content.storeId,

@@ -6,4 +6,6 @@ type AccountCreated = model.AccountCreated
 
 type AccountDeleted = model.AccountDeleted
 
+type AccountErasable = model.AccountErasable
+
 type AdminRoleRevoked = model.AdminRoleRevoked

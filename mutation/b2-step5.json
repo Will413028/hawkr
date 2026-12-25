@@ -4,8 +4,8 @@
    "id": "pay-uses-request-buyer",
    "stack": "go",
    "file": "backend/internal/httpapi/payment/app.go",
-   "old": "p, err := h.m.CreatePayment(ctx, buyerID, req.Msg.GetOrderNos())",
-   "new": "p, err := h.m.CreatePayment(ctx, buyerID*0, req.Msg.GetOrderNos())",
+   "old": "p, err := h.orders.CreatePayment(ctx, buyerID, req.Msg.GetOrderNos())",
+   "new": "p, err := h.orders.CreatePayment(ctx, buyerID*0, req.Msg.GetOrderNos())",
    "test": "internal/httpapi/payment ^TestPaymentAppUsesTheCallersBuyerIDNotAnythingFromTheRequest$",
    "why": "CreatePayment 不再用呼叫者的買家 ID：付款歸屬檢查失效"
   },

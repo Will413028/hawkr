@@ -6,7 +6,6 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
@@ -14,9 +13,9 @@ import (
 func text(v string) *string { return &v }
 
 func TestLifecycleStatus(t *testing.T) {
-	ground, category := seller.RiskFraud, policy.Fraud
+	ground := seller.RiskFraud
 	admin := []seller.EffectiveMeasure{{Kind: seller.MeasureSuspension, Basis: seller.BasisRisk, RiskGround: &ground}}
-	governance := []seller.EffectiveMeasure{{Kind: seller.MeasureSuspension, Basis: seller.BasisViolation, LeadCategory: &category}}
+	governance := []seller.EffectiveMeasure{{Kind: seller.MeasureSuspension, Basis: seller.BasisViolation}}
 	for _, tc := range []struct {
 		name string
 		s    seller.Store
@@ -26,8 +25,8 @@ func TestLifecycleStatus(t *testing.T) {
 		{"風險停權（舊的管理員停權）", seller.Store{Status: seller.Active, Sanctions: seller.SanctionedBy(admin...)}, "suspended"},
 		{"認定停權（舊的違規停權）", seller.Store{Status: seller.Active, Sanctions: seller.SanctionedBy(governance...)}, "suspended_governance"},
 		{"兩種並存：風險優先", seller.Store{Status: seller.Active, Sanctions: seller.SanctionedBy(append(governance[:1:1], admin...)...)}, "suspended"},
-		{"等待刪除", seller.Store{Status: seller.PendingDeletion, Sanctions: seller.NoSanctions()}, "pending_deletion"},
-		{"等待刪除又停權：停權優先", seller.Store{Status: seller.PendingDeletion, Sanctions: seller.SanctionedBy(admin...)}, "suspended"},
+		{"等待刪除", seller.Store{Status: seller.Closing, Sanctions: seller.NoSanctions()}, "pending_deletion"},
+		{"等待刪除又停權：停權優先", seller.Store{Status: seller.Closing, Sanctions: seller.SanctionedBy(admin...)}, "suspended"},
 		{"已關閉（帳號的措施仍在）：已關閉優先", seller.Store{Status: seller.Closed, Sanctions: seller.SanctionedBy(admin...)}, "closed"},
 		{"已關閉", seller.Store{Status: seller.Closed, Sanctions: seller.NoSanctions()}, "closed"},
 	} {
@@ -71,28 +70,28 @@ func TestSellerMetaTruthTable(t *testing.T) {
 	active := seller.Store{Status: seller.Active, Sanctions: seller.NoSanctions(), StoreID: 7, StoreCode: 2600000001, AccountID: 3, LogoKey: text("logo")}
 	active.StoreName = "範例小農"
 	active.Address = twAddress("63000050")
-	active.Conditions = seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, Address: true}
+	active.Conditions = seller.Conditions{Derived: true, Active: true, NotClosing: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, Address: true}
 	ground := seller.RiskFraud
 	with := func(f func(s *seller.Store)) seller.Store { s := active; f(&s); return s }
 	for _, tc := range []struct {
-		name           string
-		store          seller.Store
-		exposable      bool
-		manage, accept bool
+		name      string
+		store     seller.Store
+		exposable bool
+		manage    bool
 	}{
-		{"可曝光", active, true, true, true},
+		{"可曝光", active, true, true},
 		{"停權", with(func(s *seller.Store) {
 			s.Sanctions = seller.SanctionedBy(seller.EffectiveMeasure{Kind: seller.MeasureSuspension, Basis: seller.BasisRisk, RiskGround: &ground})
-		}), false, false, false},
-		{"等待刪除", with(func(s *seller.Store) { s.Status, s.Conditions.NotPendingDeletion = seller.PendingDeletion, false }), false, false, false},
-		{"已關閉", with(func(s *seller.Store) { s.Status, s.Conditions.Active = seller.Closed, false; s.LogoKey = nil }), false, false, false},
-		{"收款帳戶未啟用：可以先上架、不能結帳", with(func(s *seller.Store) { s.Conditions.TransfersActive = false }), false, true, false},
-		{"缺 logo：可以先上架、不能結帳", with(func(s *seller.Store) { s.LogoKey, s.Conditions.Logo = nil, false }), false, true, false},
+		}), false, false},
+		{"等待刪除", with(func(s *seller.Store) { s.Status, s.Conditions.NotClosing = seller.Closing, false }), false, false},
+		{"已關閉", with(func(s *seller.Store) { s.Status, s.Conditions.Active = seller.Closed, false; s.LogoKey = nil }), false, false},
+		{"收款帳戶未啟用：可以先上架、不可公開曝光", with(func(s *seller.Store) { s.Conditions.TransfersActive = false }), false, true},
+		{"缺 logo：可以先上架、不可公開曝光", with(func(s *seller.Store) { s.LogoKey, s.Conditions.Logo = nil, false }), false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := sellerMeta(seller.StoreExposure{Store: tc.store, Exposable: tc.exposable})
-			if m.GetCanManageProducts() != tc.manage || m.GetCanAcceptOrders() != tc.accept {
-				t.Fatalf("manage=%v accept=%v, want %v %v", m.GetCanManageProducts(), m.GetCanAcceptOrders(), tc.manage, tc.accept)
+			if m.GetCanManageProducts() != tc.manage {
+				t.Fatalf("manage=%v, want %v", m.GetCanManageProducts(), tc.manage)
 			}
 		})
 	}
@@ -105,7 +104,7 @@ func TestSellerMetaTruthTable(t *testing.T) {
 	}
 	m := sellerMeta(seller.StoreExposure{Store: active, Exposable: true})
 	want := &pb.SellerMeta{
-		AccountId: 3, SellerName: "範例小農", LogoKey: "logo", ZipCode: "100", CanAcceptOrders: true,
+		AccountId: 3, SellerName: "範例小農", LogoKey: "logo", ZipCode: "100",
 		CanManageProducts: true, City: "台北市", District: "中正區", StoreId: "7", StoreCode: "2600000001",
 	}
 	if m.GetAccountId() != want.AccountId || m.GetSellerName() != want.SellerName || m.GetLogoKey() != want.LogoKey || m.GetZipCode() != want.ZipCode ||

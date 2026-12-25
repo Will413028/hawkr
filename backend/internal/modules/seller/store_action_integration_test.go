@@ -12,13 +12,14 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) beginDeletion(t *testing.T, accountID, storeID int64) {
 	t.Helper()
 	ctx := context.Background()
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		if err := f.identity.LockAccount(ctx, accountID); err != nil {
+		if _, err := f.identity.LockAccount(ctx, accountID); err != nil {
 			return err
 		}
 		return f.module.BeginDeletion(ctx, storeID)
@@ -64,7 +65,7 @@ func (f *fixture) liftedAt(t *testing.T, accountID int64, at time.Time) *time.Ti
 
 func (f *fixture) effectiveAt(t *testing.T, accountID int64, at time.Time) bool {
 	t.Helper()
-	return f.count(t, "SELECT count(*) FROM seller.effective_measures($2::timestamptz) WHERE account_id = $1", accountID, at) > 0
+	return f.count(t, "SELECT count(*) FROM seller.effective_restrictions($2::timestamptz) WHERE account_id = $1", accountID, at) > 0
 }
 
 func TestCreateMeasureOnAClosedStoreIsFailedPreconditionWithOneSentenceEverywhere(t *testing.T) {
@@ -77,7 +78,7 @@ func TestCreateMeasureOnAClosedStoreIsFailedPreconditionWithOneSentenceEverywher
 	if len(open.CreateMeasure) != 0 {
 		t.Fatalf("營運中的店可以建立措施：%v", open.CreateMeasure)
 	}
-	_, err = f.module.CloseCurrent(ctx, accountID)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	closed, err := f.module.StoreWithActiveMeasures(ctx, s.StoreID)
 	must(t, err)
@@ -194,8 +195,8 @@ func TestKYCReviewPausesWhileTheStoreIsPendingDeletion(t *testing.T) {
 	f := setup(t)
 	accountID, s, sub := f.submitted(t)
 	f.beginDeletion(t, accountID, s.StoreID)
-	text := "店家等待刪除，這份商家認證申請不再審核。"
-	pending := []StoreActionUnavailableReason{StoreReasonStorePendingDeletion}
+	text := "店家關閉中，這份商家認證申請暫不審核。"
+	pending := []StoreActionUnavailableReason{StoreReasonStoreClosing}
 	a, r, _ := f.reasonsOf(t, sub)
 	if !slices.Equal(a, pending) || !slices.Equal(r, pending) {
 		t.Fatalf("approve=%v reject=%v", a, r)
@@ -329,7 +330,7 @@ func TestAwaitingReviewIsOneDefinitionAcrossTheQueueTheListAndTheStats(t *testin
 		queue[id] = true
 	}
 	list := map[int64]bool{}
-	page, err := f.module.AdminStores(ctx, StoreListInput{KYCAwaitingReview: true, Statuses: []Status{Active, PendingDeletion, Closed}})
+	page, err := f.module.AdminStores(ctx, StoreListInput{KYCAwaitingReview: true, Statuses: []Status{Active, Closing, Closed}})
 	must(t, err)
 	for _, item := range page.Items {
 		list[item.Store.StoreID] = true

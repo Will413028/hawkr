@@ -1,0 +1,13 @@
+{
+  "mutants": [
+    {
+      "id": "procurement-user-sentence-locale-pinned-zh-tw",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/internal/conversation/conversation.go",
+      "old": "ValidTitle(uitext.LocaleFrom(ctx), title)",
+      "new": "ValidTitle(uitext.ZhTW, title)",
+      "test": "internal/modules/procurement/internal/conversation ^TestRenameRefusalSpeaksTheRequestLocale$",
+      "why": "買家的使用者句固定成 zh-TW"
+    }
+  ]
+}

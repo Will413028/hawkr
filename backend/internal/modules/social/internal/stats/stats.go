@@ -132,18 +132,78 @@ func (s *Service) MarkAuthorInactive(ctx context.Context, buyerID int64, since t
 		if err != nil {
 			return fmt.Errorf("social：鎖定買家的討論區留言：%w", err)
 		}
+		if _, err := q.LockAuthorPostLikes(ctx, buyerID); err != nil {
+			return fmt.Errorf("social：鎖定買家的貼文讚：%w", err)
+		}
+		if _, err := q.LockAuthorPostShares(ctx, buyerID); err != nil {
+			return fmt.Errorf("social：鎖定買家的分享：%w", err)
+		}
+		if _, err := q.LockAuthorCommentLikes(ctx, buyerID); err != nil {
+			return fmt.Errorf("social：鎖定買家的留言讚：%w", err)
+		}
+		engaged, err := q.AuthorEngagement(ctx, buyerID)
+		if err != nil {
+			return fmt.Errorf("social：列出買家的按讚與分享：%w", err)
+		}
+		var touched Set
+		var bust []uuid.UUID
 		commentIDs := make([]uuid.UUID, len(comments))
 		for i, c := range comments {
 			commentIDs[i] = c.ID
+			touched.Posts = append(touched.Posts, c.PostID)
+			if c.ParentID != nil {
+				touched.Comments = append(touched.Comments, *c.ParentID)
+			}
 		}
 		entryIDs := make([]uuid.UUID, len(entries))
 		for i, e := range entries {
 			entryIDs[i] = e.ID
+			if e.ParentID != nil {
+				touched.ForumEntries = append(touched.ForumEntries, *e.ParentID)
+			}
 		}
-		_, err = s.Reevaluate(ctx, commentIDs, entryIDs)
-		return err
+		for _, row := range engaged {
+			if row.PostID != nil {
+				touched.Comments = append(touched.Comments, row.ID)
+				bust = append(bust, *row.PostID)
+				continue
+			}
+			touched.Posts = append(touched.Posts, row.ID)
+		}
+		if err := s.Lock(ctx, touched); err != nil {
+			return err
+		}
+		if err := q.UncountAuthorPostLikes(ctx, buyerID); err != nil {
+			return fmt.Errorf("social：扣除買家的貼文讚：%w", err)
+		}
+		if err := q.UncountAuthorPostShares(ctx, buyerID); err != nil {
+			return fmt.Errorf("social：扣除買家的分享：%w", err)
+		}
+		if err := q.UncountAuthorCommentLikes(ctx, buyerID); err != nil {
+			return fmt.Errorf("social：扣除買家的留言讚：%w", err)
+		}
+		if _, err := s.Reevaluate(ctx, commentIDs, entryIDs); err != nil {
+			return err
+		}
+		return s.bustAuthor(ctx, q, buyerID, append(bust, touched.Posts...))
 	})
 	return inserted, err
+}
+
+func (s *Service) bustAuthor(ctx context.Context, q *store.Queries, buyerID int64, postIDs []uuid.UUID) error {
+	if err := s.d.Cache.BustPosts(ctx, Sorted(postIDs)); err != nil {
+		return err
+	}
+	storeIDs, err := q.AuthorForumStores(ctx, buyerID)
+	if err != nil {
+		return fmt.Errorf("social：列出買家留言的討論區：%w", err)
+	}
+	for _, id := range storeIDs {
+		if err := s.d.Cache.BustStore(ctx, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Service) syncInactiveAuthors(ctx context.Context, rep *Report) error {

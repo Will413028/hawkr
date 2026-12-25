@@ -30,6 +30,10 @@ func (noCatalogSeller) linkedAccountIDs(context.Context, db.DBTX, uuid.UUID, int
 	return nil, errors.New("app test: seller identity lookup is not wired")
 }
 
+func (noCatalogSeller) recordMissingEvidence(context.Context, uuid.UUID, []uuid.UUID) error {
+	return nil
+}
+
 func (noCatalogSeller) storeCurrency(context.Context, int64) (string, error) { return "TWD", nil }
 
 type noCatalogMatcher struct{}
@@ -52,6 +56,9 @@ func withScreenStubs(d catalog.Deps) catalog.Deps {
 	}
 	if d.MatchCandidates == nil {
 		d.MatchCandidates = noCatalogMatcher{}
+	}
+	if d.StoreAccount == nil {
+		d.StoreAccount = func(_ context.Context, storeID int64) (int64, error) { return storeID, nil }
 	}
 	if d.LockStoreNotRetired == nil {
 		d.LockStoreNotRetired = func(context.Context, int64) error { return nil }

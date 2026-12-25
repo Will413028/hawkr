@@ -21,7 +21,7 @@ func (s *Service) AdminList(ctx context.Context, in model.StoreListInput) (model
 	}
 	statuses := in.Statuses
 	if len(statuses) == 0 {
-		statuses = []model.Status{model.Active, model.PendingDeletion}
+		statuses = []model.Status{model.Active, model.Closing}
 	}
 	params := store.AdminStoresParams{PageSize: size + 1, QueryPattern: model.LikePattern(in.Query), KycAwaitingReview: in.KYCAwaitingReview, Now: s.d.Now().UTC()}
 	for _, status := range statuses {

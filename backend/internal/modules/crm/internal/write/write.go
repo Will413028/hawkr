@@ -24,6 +24,7 @@ import (
 
 type Buyers interface {
 	LockNotClosed(ctx context.Context, buyerID int64) error
+	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
 }
 
 type Stores interface {
@@ -54,11 +55,11 @@ func checkIDs(storeID, buyerID int64) error {
 }
 
 func customerNotFound(ctx context.Context) error {
-	return model.WithReason(apperr.NotFound("%s", text.CrmCustomerNotFound(uitext.LocaleFrom(ctx))), model.ReasonCustomerNotFound)
+	return model.WithReason(apperr.ForUser(apperr.KindNotFound, text.CrmCustomerNotFound(uitext.LocaleFrom(ctx))), model.ReasonCustomerNotFound)
 }
 
 func tagNotFound(ctx context.Context) error {
-	return model.WithReason(apperr.NotFound("%s", text.CrmTagNotFound(uitext.LocaleFrom(ctx))), model.ReasonTagNotFound)
+	return model.WithReason(apperr.ForUser(apperr.KindNotFound, text.CrmTagNotFound(uitext.LocaleFrom(ctx))), model.ReasonTagNotFound)
 }
 
 func (s *Service) lockStore(ctx context.Context, storeID int64, notFound func(context.Context) error) error {
@@ -90,13 +91,13 @@ func (s *Service) lockCustomerParties(ctx context.Context, storeID, buyerID int6
 }
 
 func nameTaken(ctx context.Context) error {
-	return model.WithReason(apperr.AlreadyExists("a tag with this name already exists in the store"), model.ReasonTagNameTaken)
+	return model.WithReason(apperr.DeveloperOnly(apperr.KindAlreadyExists, "a tag with this name already exists in the store"), model.ReasonTagNameTaken)
 }
 
 func NormalizeTagName(ctx context.Context, name string) (string, error) {
 	n := trimtext.Trim(name)
 	if r := utf8.RuneCountInString(n); r < 1 || r > model.MaxTagNameRunes {
-		return "", apperr.InvalidInputOn([]string{"Name"}, "%s", text.CrmTagNameInvalid(uitext.LocaleFrom(ctx), text.CrmTagNameInvalidArgs{Max: model.MaxTagNameRunes}))
+		return "", apperr.ForUser(apperr.KindInvalidInput, text.CrmTagNameInvalid(uitext.LocaleFrom(ctx), text.CrmTagNameInvalidArgs{Max: model.MaxTagNameRunes})).On("Name")
 	}
 	return n, nil
 }
@@ -140,7 +141,7 @@ func (s *Service) SetCustomerType(ctx context.Context, storeID, buyerID int64, t
 		return model.Customer{}, err
 	}
 	if !t.Valid() {
-		return model.Customer{}, apperr.InvalidInputOn([]string{"CustomerType"}, "%s", text.CrmCustomerTypeInvalid(uitext.LocaleFrom(ctx)))
+		return model.Customer{}, apperr.ForUser(apperr.KindInvalidInput, text.CrmCustomerTypeInvalid(uitext.LocaleFrom(ctx))).On("CustomerType")
 	}
 	var out model.Customer
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -205,7 +206,7 @@ func (s *Service) checkStoreCap(ctx context.Context, q *store.Queries, storeID i
 		return err
 	}
 	if count+int64(adding) > model.MaxTagsPerStore {
-		return model.WithReason(apperr.FailedPrecondition("the store has reached its tag limit"), model.ReasonStoreTagLimit)
+		return model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the store has reached its tag limit"), model.ReasonStoreTagLimit)
 	}
 	return nil
 }
@@ -272,7 +273,7 @@ func (s *Service) AddCustomerTags(ctx context.Context, storeID, buyerID int64, n
 		return model.Customer{}, err
 	}
 	if len(names) == 0 || len(names) > model.MaxTagsPerCall {
-		return model.Customer{}, apperr.InvalidInputOn([]string{"Names"}, "%s", text.CrmTagNamesInvalid(uitext.LocaleFrom(ctx), text.CrmTagNamesInvalidArgs{Max: model.MaxTagsPerCall}))
+		return model.Customer{}, apperr.ForUser(apperr.KindInvalidInput, text.CrmTagNamesInvalid(uitext.LocaleFrom(ctx), text.CrmTagNamesInvalidArgs{Max: model.MaxTagsPerCall})).On("Names")
 	}
 	uniq := make([]string, 0, len(names))
 	for i, raw := range names {
@@ -280,7 +281,7 @@ func (s *Service) AddCustomerTags(ctx context.Context, storeID, buyerID int64, n
 		if err != nil {
 			var e *apperr.Error
 			if errors.As(err, &e) {
-				return model.Customer{}, apperr.InvalidInputOn([]string{apperr.IndexedField("Names", i)}, "%s", e.Message)
+				return model.Customer{}, e.ForwardAsInvalidInput(e.ViolationFor(apperr.IndexedField("Names", i)))
 			}
 			return model.Customer{}, err
 		}
@@ -338,7 +339,7 @@ func (s *Service) AddCustomerTags(ctx context.Context, storeID, buyerID int64, n
 			return err
 		}
 		if have+int64(len(uniq))-linked > model.MaxTagsPerCustomer {
-			return model.WithReason(apperr.FailedPrecondition("the customer has reached its tag limit"), model.ReasonCustomerTagLimit)
+			return model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the customer has reached its tag limit"), model.ReasonCustomerTagLimit)
 		}
 		now := s.d.Now().UTC()
 		for _, n := range missing {

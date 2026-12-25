@@ -13,7 +13,8 @@ import {
 	type StagedLabel,
 	uploadReturnLabel,
 } from "@/features/after-sales/evidenceUpload";
-import { useUiText } from "@/lib/i18n/ui-text";
+import { actionErrorText } from "@/lib/connect/error-text";
+import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 
 const LABEL_ACCEPT =
 	"image/jpeg,image/png,image/webp,image/gif,application/pdf";
@@ -37,6 +38,7 @@ export function ReturnLabelFields({
 	checked: boolean;
 	fields: Parameters<typeof fieldMessage>[0];
 }) {
+	const defaults = useDefaultErrorText();
 	const t = useTranslations("afterSales");
 	const tPhoto = useTranslations("photoUploader");
 	const ut = useUiText();
@@ -56,7 +58,7 @@ export function ReturnLabelFields({
 		try {
 			onFileChange(await uploadReturnLabel(picked, setProgress));
 		} catch (e) {
-			setUploadError(e instanceof Error ? e.message : tPhoto("failed"));
+			setUploadError(actionErrorText(e, defaults));
 		} finally {
 			onUploadingChange(false);
 		}

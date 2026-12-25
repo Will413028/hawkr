@@ -18,10 +18,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/phone"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Deps struct {
@@ -66,7 +68,7 @@ func (service *Service) Create(ctx context.Context, accountID int64, suggested s
 		CreatedAt:   service.deps.Now().UTC(),
 	})
 	if err != nil {
-		return model.Error(fmt.Errorf("buyer：建立買家：%w", err))
+		return model.Error(ctx, fmt.Errorf("buyer：建立買家：%w", err))
 	}
 	return nil
 }
@@ -77,7 +79,7 @@ func (service *Service) Profile(ctx context.Context, id int64) (model.Profile, e
 	}
 	buyerRow, err := store.New(service.deps.DB.Conn(ctx)).Current(ctx, id)
 	if err != nil {
-		return model.Profile{}, model.Error(err)
+		return model.Profile{}, model.Error(ctx, err)
 	}
 	return stint.Profile(buyerRow), nil
 }
@@ -88,7 +90,7 @@ func (service *Service) CurrentBuyerID(ctx context.Context, accountID int64) (in
 	}
 	id, err := store.New(service.deps.DB.Conn(ctx)).CurrentBuyerID(ctx, accountID)
 	if err != nil {
-		return 0, model.Error(err)
+		return 0, model.Error(ctx, err)
 	}
 	return id, nil
 }
@@ -99,10 +101,10 @@ func (service *Service) ProfileByBuyerID(ctx context.Context, id int64) (model.P
 	}
 	buyerRow, err := store.New(service.deps.DB.Conn(ctx)).ByID(ctx, id)
 	if err == nil && (buyerRow.Status == string(model.Closed) || buyerRow.PiiClearedAt != nil) {
-		return model.Profile{}, apperr.NotFound("買家已關閉")
+		return model.Profile{}, apperr.ForUser(apperr.KindNotFound, text.BuyerClosed(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
-		return model.Profile{}, model.Error(err)
+		return model.Profile{}, model.Error(ctx, err)
 	}
 	return stint.Profile(buyerRow), nil
 }
@@ -115,6 +117,20 @@ func (service *Service) LockActive(ctx context.Context, id int64) error {
 		return errors.New("buyer：LockActive 必須在 transaction 內呼叫")
 	}
 	return stint.RequireActiveShared(ctx, store.New(service.deps.DB.Conn(ctx)), id)
+}
+
+func (service *Service) LockExisting(ctx context.Context, ids []int64) ([]int64, error) {
+	if err := model.BatchIDs(ids); err != nil {
+		return nil, err
+	}
+	if _, ok := db.TxFrom(ctx); !ok {
+		return nil, errors.New("buyer：LockExisting 必須在 transaction 內呼叫")
+	}
+	existing, err := store.New(service.deps.DB.Conn(ctx)).LockExistingShared(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("buyer：鎖定買家：%w", err)
+	}
+	return existing, nil
 }
 
 func (service *Service) LockNotClosed(ctx context.Context, id int64) error {
@@ -136,7 +152,7 @@ func (service *Service) ShareLockByAccount(ctx context.Context, accountID int64)
 	}
 	row, err := store.New(service.deps.DB.Conn(ctx)).LockBuyerSharedByAccount(ctx, accountID)
 	if err != nil {
-		return false, model.Error(err)
+		return false, model.Error(ctx, err)
 	}
 	return row.Status == string(model.Closed) || row.PiiClearedAt != nil, nil
 }
@@ -147,14 +163,14 @@ func (service *Service) AccountIDByBuyerID(ctx context.Context, id int64) (int64
 	}
 	row, err := store.New(service.deps.DB.Conn(ctx)).ByID(ctx, id)
 	if err != nil {
-		return 0, model.Error(err)
+		return 0, model.Error(ctx, err)
 	}
 	return row.AccountID, nil
 }
 
 func (service *Service) ListLiveAccounts(ctx context.Context, afterBuyerID int64, limit int) ([]model.AccountRef, error) {
 	if afterBuyerID < 0 || limit < 1 || limit > model.MaxLiveAccountsPage {
-		return nil, apperr.InvalidInput("買家分頁參數不合法")
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid buyer page parameters")
 	}
 	rows, err := store.New(service.deps.DB.Conn(ctx)).ListLiveAccounts(ctx, store.ListLiveAccountsParams{AfterBuyerID: afterBuyerID, PageSize: int32(limit)}) //nolint:gosec // 上面已限制在 1 到 1000
 	if err != nil {
@@ -239,30 +255,30 @@ func (service *Service) StatsForAdmin(ctx context.Context) (model.AdminStats, er
 	return model.AdminStats{Total: count}, err
 }
 
-func Validate(input *model.UpdateProfileInput, now time.Time) error {
+func Validate(l uitext.Locale, input *model.UpdateProfileInput, now time.Time) error {
 	if input.DisplayName != nil {
 		name := strings.TrimSpace(*input.DisplayName)
 		if name == "" || utf8.RuneCountInString(name) > 100 {
-			return apperr.InvalidInputOn([]string{"DisplayName"}, "暱稱長度不合法")
+			return apperr.ForUser(apperr.KindInvalidInput, text.BuyerDisplayNameInvalid(l)).On("DisplayName")
 		}
 		input.DisplayName = &name
 	}
 	if input.Gender != nil && *input.Gender != "" && *input.Gender != model.Male && *input.Gender != model.Female && *input.Gender != model.Other {
-		return apperr.InvalidInputOn([]string{"Gender"}, "性別不合法")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid gender").On("Gender")
 	}
 	if input.Phone != nil {
 		normalized := phone.NormalizeToLocal(*input.Phone)
 		if normalized != "" && !phone.Valid(normalized) {
-			return apperr.InvalidInputOn([]string{"Phone"}, "電話不合法")
+			return apperr.ForUser(apperr.KindInvalidInput, text.BuyerPhoneInvalid(l)).On("Phone")
 		}
 		input.Phone = &normalized
 	}
 	if input.BirthDate != nil && !input.BirthDate.IsZero() && (input.BirthDate.Year() < 1 || input.BirthDate.After(now)) {
-		return apperr.InvalidInputOn([]string{"BirthDate"}, "生日不合法")
+		return apperr.ForUser(apperr.KindInvalidInput, text.BuyerBirthDateInvalid(l)).On("BirthDate")
 	}
 	for _, value := range []*string{input.City, input.Job} {
 		if value != nil && utf8.RuneCountInString(*value) > 100 {
-			return apperr.InvalidInput("欄位過長")
+			return apperr.ForUser(apperr.KindInvalidInput, text.BuyerFieldTooLong(l))
 		}
 	}
 	return nil
@@ -280,13 +296,13 @@ func (service *Service) UpdateProfile(ctx context.Context, input model.UpdatePro
 		return model.Profile{}, err
 	}
 	if input.ExpectedVersion <= 0 {
-		return model.Profile{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "必須提供讀取時的版本")
+		return model.Profile{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected version is required").On("ExpectedVersion")
 	}
 	var hasAvatar bool
 	var avatarToken string
 	if input.AvatarStagedToken != nil && *input.AvatarStagedToken != "" {
 		if strings.TrimSpace(*input.AvatarStagedToken) == "" {
-			return model.Profile{}, apperr.InvalidInputOn([]string{"AvatarStagedToken"}, "必須提供圖片")
+			return model.Profile{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "an image is required").On("AvatarStagedToken")
 		}
 		hasAvatar = true
 		avatarToken = strings.TrimSpace(*input.AvatarStagedToken)
@@ -300,9 +316,9 @@ func (service *Service) UpdateProfile(ctx context.Context, input model.UpdatePro
 			return err
 		}
 		if current.Version != input.ExpectedVersion {
-			return apperr.VersionConflict("the buyer profile was modified")
+			return apperr.DeveloperOnly(apperr.KindVersionConflict, "the buyer profile was modified")
 		}
-		merged, textChanged, err := service.mergeChecked(stint.Profile(current), input)
+		merged, textChanged, err := service.mergeChecked(ctx, stint.Profile(current), input)
 		if err != nil {
 			return err
 		}
@@ -336,7 +352,7 @@ func (service *Service) UpdateProfile(ctx context.Context, input model.UpdatePro
 				Version:     version,
 			})
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.VersionConflict("the buyer profile was modified")
+				return apperr.DeveloperOnly(apperr.KindVersionConflict, "the buyer profile was modified")
 			}
 			if err != nil {
 				return err
@@ -357,7 +373,7 @@ func (service *Service) UpdateProfile(ctx context.Context, input model.UpdatePro
 				Version:       version,
 			})
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.VersionConflict("the buyer profile was modified")
+				return apperr.DeveloperOnly(apperr.KindVersionConflict, "the buyer profile was modified")
 			}
 			if err != nil {
 				return err
@@ -373,12 +389,12 @@ func (service *Service) UpdateProfile(ctx context.Context, input model.UpdatePro
 		return nil
 	})
 	if err != nil {
-		return model.Profile{}, model.Error(err)
+		return model.Profile{}, model.Error(ctx, err)
 	}
 	return stint.Profile(updated), nil
 }
 
-func (service *Service) mergeChecked(before model.Profile, input model.UpdateProfileInput) (model.Profile, bool, error) {
+func (service *Service) mergeChecked(ctx context.Context, before model.Profile, input model.UpdateProfileInput) (model.Profile, bool, error) {
 	candidate := before
 	if input.DisplayName != nil {
 		candidate.DisplayName = *input.DisplayName
@@ -416,7 +432,7 @@ func (service *Service) mergeChecked(before model.Profile, input model.UpdatePro
 		Job:         candidate.Job,
 	}
 	now := service.deps.Now().UTC()
-	if err := Validate(&mergedInput, now); err != nil {
+	if err := Validate(uitext.LocaleFrom(ctx), &mergedInput, now); err != nil {
 		return model.Profile{}, false, err
 	}
 	candidate.DisplayName = *mergedInput.DisplayName

@@ -16,7 +16,7 @@ im-service 的每個機制，搬進來時都重新判斷過（遷移計畫「模
 | M4 Redis：封鎖讀取（`block:out:`／`block:in:`）、`im:account:deleted:<id>` 標記（fail-open、無 TTL）、同步速率限制、WS ticket | 送出要即時的封鎖與刪帳資料 | 不成立：封鎖在 buyer、seller 的 DB，刪帳與退場的事實在 buyer、seller（A6-3c 起，不再複製進 im），單體同一個資料庫 | 同庫用擁有者的 API；查詢失敗就整個操作失敗（fail-closed） | 改：封鎖用 `buyer.IsBlockingStore`、`seller.StoreBlocksBuyer`；停用用 `buyer.pub_closed_buyers()`、`seller.pub_retired_stores()`（G4 的 `PartyInactive`）與 `Send` 的守門鎖；刪除 Redis 依賴；速率限制與 WS ticket 屬 A6-2b、A6-5 |
 | M5 `buyer_id`、`store_id` 的 `DEFAULT 0` 哨兵 | 舊資料沒有身分的訊息 | 不成立：系統從未上線 | NOT NULL ＋ CHECK > 0 | 改：`conversations.buyer_id`、`store_id` 是 `NOT NULL CHECK > 0` |
 | M6 媒體：送出時 `FinalizeAndLink`、脫敏時 `ReleaseChatReferences` | media 呼叫與業務列寫入要一致，媒體呼叫不得在 DB transaction 內 | 不成立：失敗時留下孤兒 link | 與 review、social 同：transaction 外 `Finalize`，transaction 內寫列＋同步版本＋排同步 job，同步 job 依業務列現況 Link／Unlink | B1-5b：刪除 `mediaref`、`media_ref_sync`、`retired_assets`：送出時在 transaction 內 `Confirm`，抹除時每批同 transaction `MarkDeleted`；`image_asset_id` 是 UUID，舊的圖片訊息由 migration 轉成抹除的墓碑 |
-| M8 MQ 消費者：`buyer.deleted`、`seller.deleted`、`account.deleted`、`seller.suspended` | 刪帳與退場要驅動 im 抹除 | 成立 | 同庫內下層通知上層用同 transaction 的模組事件（單體規則 4） | 改：只訂 `buyer.BuyerDeleted` 與 `seller.StoreRetired`（只排 `im.erase_party` job，不存複本）；不訂 identity 的 `AccountDeleted`（只有帳號鍵，要列舉歷史身分才能用，那是 ID3 的根源），不訂 `BuyerDeletionRequested`（等待刪除的買家仍能登入，為開啟中的訂單聯絡店家，A6-D14 W4；前提 2a1 開工時以 `identity/internal/model/model.go:123` 與 `sessions.sql` 確認）；`seller.StoreSuspended` 的強制斷線屬 2b |
+| M8 MQ 消費者：`buyer.deleted`、`seller.deleted`、`account.deleted`、`seller.suspended` | 刪帳與退場要驅動 im 抹除 | 成立 | 同庫內下層通知上層用同 transaction 的模組事件（單體規則 4） | 改：只訂 `buyer.BuyerDeleted` 與 `seller.StoreRetired`（只排 `im.erase_party` job，不存複本）；不訂 identity 的 `AccountDeleted`（只有帳號鍵，要列舉歷史身分才能用，那是 ID3 的根源），不訂 `BuyerDeletionRequested`（等待刪除的買家仍能登入，為開啟中的訂單聯絡店家，A6-D14 W4；前提 2a1 開工時以 `identity/internal/model/model.go:123` 與 `sessions.sql` 確認）；`seller.StoreSuspended` 的強制斷線屬 2b 帳號清除與刪帳分開後：`BuyerDeleted` 只排 `im.hide_buyer`，`BuyerErasable` 才排抹除 |
 | M9 對話列表讀時補名稱頭像，不存個資 | 列表要顯示對方 | 成立（顯示需要），但不能存快照 | 讀時批次補，已刪帳回旗標不回名稱 | 沿用：模組不存快照；`buyer.BatchDisplay` 由 httpapi 在 A6-5 補 |
 | M11 事件：fat event（`chat.message.sent`）、`go` 協程發送、無 outbox | Java notification 依賴舊 wire | 成立（A6-6e 前仍由舊 im-service 發） | 模組事件只帶領域鍵，同 transaction 發布；relay 在 transaction 外組 wire payload | 改：`MessageSent` 只帶領域鍵、同 transaction 發布（ID7）；`legacy/imrelay` 曾維持舊 wire（A8-3d1 已刪，離線推播由 notification 的 `chat_message_buyer`、`chat_message_store` 承接） |
 | M12 封鎖：`IsBlocked(sender, receiver)` 在送出與列表時，沒有訂單例外；列表過濾有封鎖的對話 | 封鎖要在送出時生效 | 成立，但 A6-D1 要求有進行中的訂單時仍可以聊 | 封鎖時保留進行中交易的溝通 | 改：G3 雙向擋，有進行中的訂單或售後時放行（`Orders` port）；列表不再因封鎖隱藏對話（設計書 §9 第 4 項），由 A6-5 標示無法送出的原因 |
@@ -107,7 +107,7 @@ im-service 的每個機制，搬進來時都重新判斷過（遷移計畫「模
 - 儲存的代碼（`sender_kind`、`message_type`）是 UPPER_SNAKE（`BUYER`、`STORE`、`TEXT`、`IMAGE`），依 ADR 2026-09-25-codemeta-retirement D3 與 `TestStoredCodesInChecksAreUpperSnake`。
 - 送出把寄件人自己那一方標成已讀；讀取方法不改任何狀態。
 - 停業只有 `CLOSED` 算；停權的訂單例外與封鎖的例外是同一個「進行中」判定；首則訊息買家與店家都能開啟（W5）。
-- 刪帳與退場只抹該身分寄出的訊息；等待刪除的買家仍能送出。
+- 清除與退場只抹該身分寄出的訊息（刪帳本身只隱藏）；等待刪除的買家仍能送出。
 - 列表不因封鎖隱藏對話。
 - `chat.message.sent` 的 `conversation_id`、`message_id` 是 UUID 字串。
 

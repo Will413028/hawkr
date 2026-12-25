@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { AddressPickerSheet } from "@/components/shared/AddressPickerSheet";
 import AppIcon from "@/components/shared/AppIcon";
@@ -82,9 +82,11 @@ function sameSelection(
 }
 
 export default function CartClient() {
+	const locale = useLocale();
 	const { status: authStatus } = useAuth();
 	const signedIn = authStatus === "signedIn";
 	const selectionText = useTranslations("cartSelection");
+	const te = useTranslations("errors.cart");
 	const policyText = useTranslations("content.returnPolicy");
 	const storefrontText = useTranslations("content.storefront");
 	const [mounted, setMounted] = React.useState(false);
@@ -503,6 +505,8 @@ export default function CartClient() {
 				addressId: selectedAddress.id,
 				name: selectedAddress.receiverName,
 				phone: selectedAddress.receiverPhone,
+				regionCode: selectedAddress.regionCode,
+				postalCode: selectedAddress.postalCode,
 				administrativeArea: selectedAddress.administrativeArea,
 				locality: selectedAddress.locality,
 				addressLines: selectedAddress.addressLines,
@@ -519,7 +523,7 @@ export default function CartClient() {
 		if (!canCheckout || selectionIsBusy()) {
 			e.preventDefault();
 			if (selectionBusy) {
-				emitCartToast({ message: "購物車更新中，請稍候再試", tone: "error" });
+				emitCartToast({ message: te("updating"), tone: "error" });
 			} else if (selectedPurchasableItems.length === 0) {
 				emitCartToast({
 					message: selectionText("selectFirst"),
@@ -757,7 +761,7 @@ export default function CartClient() {
 									label="收件地址"
 									line={
 										selectedAddress
-											? addressText(selectedAddress)
+											? addressText(selectedAddress, locale)
 											: ADDRESS_PROMPT
 									}
 									missing={!selectedAddress}
@@ -879,7 +883,7 @@ export default function CartClient() {
 						>
 							{signedIn
 								? selectedPurchasableItems.length === 0
-									? "請先選取可購買商品"
+									? te("selectFirst")
 									: selectionBusy
 										? "購物車更新中"
 										: !addressReady

@@ -774,38 +774,6 @@ func (q *Queries) PaymentByOrderNo(ctx context.Context, orderNo string) (Payment
 	return i, err
 }
 
-const paymentIDsByExternal = `-- name: PaymentIDsByExternal :many
-SELECT DISTINCT a.payment_id
-FROM payment.payment_attempts a
-WHERE a.provider = $1 AND a.external_payment_id = ANY($2::text[])
-ORDER BY a.payment_id
-`
-
-type PaymentIDsByExternalParams struct {
-	Provider           string
-	ExternalPaymentIds []string
-}
-
-func (q *Queries) PaymentIDsByExternal(ctx context.Context, arg PaymentIDsByExternalParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, paymentIDsByExternal, arg.Provider, arg.ExternalPaymentIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var payment_id uuid.UUID
-		if err := rows.Scan(&payment_id); err != nil {
-			return nil, err
-		}
-		items = append(items, payment_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const paymentsByOrderNos = `-- name: PaymentsByOrderNos :many
 SELECT p.id, p.buyer_id, p.amount, p.currency, p.settlement_currency, p.settlement_amount, p.settlement_fee, p.exchange_rate, p.settlement_overdue_at, p.provider, p.description, p.status, p.external_payment_id, p.external_charge_id, p.paid_at, p.last_error, p.failure_reason, p.fetched_at, p.created_at, p.updated_at, o.id, o.payment_id, o.order_no, o.store_id, o.amount, o.currency, o.settlement_currency, o.settlement_amount, o.settlement_net, o.created_at, o.released_at, o.settle_blocked_reason, o.settle_blocked_at, o.settle_retry_at
 FROM payment.payment_orders o
@@ -1278,7 +1246,14 @@ func (q *Queries) SettlementMissingPaymentIDs(ctx context.Context, arg Settlemen
 const sourceCapacity = `-- name: SourceCapacity :one
 SELECT (
     p.settlement_amount
-    - COALESCE((SELECT SUM(r.settlement_amount) FROM payment.refunds r JOIN payment.payment_orders o ON o.id = r.payment_order_id WHERE o.payment_id = p.id AND r.status <> 'FAILED'), 0)
+    - COALESCE((SELECT SUM(COALESCE(a.settlement_amount, round(o.settlement_amount::numeric * r.amount / o.amount)::bigint))
+        FROM payment.refund_attempts a
+        JOIN payment.refunds r ON r.id = a.refund_id
+        JOIN payment.payment_orders o ON o.id = r.payment_order_id
+        WHERE o.payment_id = p.id AND a.state IN ('REFUNDING', 'SUCCEEDED')), 0)
+    - COALESCE((SELECT SUM(d.settlement_amount) FROM payment.refund_deductions d
+        WHERE d.payment_id = p.id
+          AND NOT EXISTS (SELECT 1 FROM payment.refund_attempts a WHERE a.refund_id = d.id AND a.state IN ('REFUNDING', 'SUCCEEDED'))), 0)
     - COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'TRANSFER' AND m.status IN ('SUCCEEDED', 'CALLING', 'ANOMALY')), 0)
     + COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'REVERSAL' AND m.status = 'SUCCEEDED'), 0)
 )::bigint AS capacity

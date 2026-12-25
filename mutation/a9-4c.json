@@ -40,7 +40,7 @@
    "id": "no-default-delete-guard",
    "stack": "go",
    "file": "backend/internal/modules/imageai/internal/admin/style.go",
-   "old": "\t\tif old.IsDefault {\n\t\t\treturn apperr.FailedPrecondition(\"%s\", text.AdminStyleDefaultCannotDelete(loc(ctx)))\n\t\t}\n",
+   "old": "\t\tif old.IsDefault {\n\t\t\treturn apperr.ForUser(apperr.KindFailedPrecondition, text.AdminStyleDefaultCannotDelete(loc(ctx)))\n\t\t}\n",
    "new": "",
    "test": "internal/modules/imageai/internal/admin ^TestDeleteStyleRefusesTheDefaultStyle$",
    "why": "拿掉預設風格不可刪的檢查：預設風格被刪除"
@@ -49,7 +49,7 @@
    "id": "no-default-delete-guard-db",
    "stack": "go-integration",
    "file": "backend/internal/modules/imageai/internal/admin/style.go",
-   "old": "\t\tif old.IsDefault {\n\t\t\treturn apperr.FailedPrecondition(\"%s\", text.AdminStyleDefaultCannotDelete(loc(ctx)))\n\t\t}\n",
+   "old": "\t\tif old.IsDefault {\n\t\t\treturn apperr.ForUser(apperr.KindFailedPrecondition, text.AdminStyleDefaultCannotDelete(loc(ctx)))\n\t\t}\n",
    "new": "",
    "test": "internal/modules/imageai ^TestDefaultStyleRulesAgainstTheRealConstraints$",
    "why": "拿掉預設風格不可刪的檢查：真實資料庫的預設風格被刪除"
@@ -103,7 +103,7 @@
    "id": "no-quota-already-exists",
    "stack": "go",
    "file": "backend/internal/modules/imageai/internal/admin/quota.go",
-   "old": "\t\tcase in.Version == 0:\n\t\t\treturn apperr.AlreadyExists(\"the store already has a custom quota\").WithReason(apperr.ReasonVersionConflict)\n",
+   "old": "\t\tcase in.Version == 0:\n\t\t\treturn apperr.DeveloperOnly(apperr.KindAlreadyExists, \"the store already has a custom quota\").WithReason(apperr.ReasonVersionConflict)\n",
    "new": "",
    "test": "internal/modules/imageai/internal/admin ^TestUpdateQuotaWithoutAVersionWhenACustomSettingExistsIsAlreadyExists$",
    "why": "已有個別設定卻沒帶 etag 不回 ALREADY_EXISTS"
@@ -121,7 +121,7 @@
    "id": "no-quota-delete-notfound",
    "stack": "go",
    "file": "backend/internal/modules/imageai/internal/admin/quota.go",
-   "old": "\t\tif notFound(err) {\n\t\t\treturn apperr.NotFound(\"%s\", text.AdminQuotaNotFound(loc(ctx)))\n\t\t}\n",
+   "old": "\t\tif notFound(err) {\n\t\t\treturn apperr.ForUser(apperr.KindNotFound, text.AdminQuotaNotFound(loc(ctx)))\n\t\t}\n",
    "new": "",
    "test": "internal/modules/imageai/internal/admin ^TestDeleteQuotaWithoutACustomSettingIsNotFound$",
    "why": "DeleteAiQuota 沒有個別設定不回 NOT_FOUND"
@@ -175,7 +175,7 @@
    "id": "no-setdefault-disabled-guard",
    "stack": "go",
    "file": "backend/internal/modules/imageai/internal/admin/style.go",
-   "old": "\t\tif !target.Enabled {\n\t\t\treturn apperr.FailedPrecondition(\"%s\", text.AdminStyleDefaultMustBeEnabled(loc(ctx)))\n\t\t}\n",
+   "old": "\t\tif !target.Enabled {\n\t\t\treturn apperr.ForUser(apperr.KindFailedPrecondition, text.AdminStyleDefaultMustBeEnabled(loc(ctx)))\n\t\t}\n",
    "new": "",
    "test": "internal/modules/imageai/internal/admin ^TestSetDefaultRules$",
    "why": "SetDefault 不擋停用的目標"

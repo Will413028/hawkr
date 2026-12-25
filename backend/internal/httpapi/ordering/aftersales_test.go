@@ -249,6 +249,12 @@ func (fakeEvidence) ReadEvidence(context.Context, uuid.UUID) (io.ReadCloser, str
 	return io.NopCloser(strings.NewReader("photo")), "image/jpeg", nil
 }
 
+func (fakeEvidence) StoreEvidenceHidden(context.Context, uuid.UUID) (bool, error) { return false, nil }
+
+type hiddenEvidence struct{ fakeEvidence }
+
+func (hiddenEvidence) StoreEvidenceHidden(context.Context, uuid.UUID) (bool, error) { return true, nil }
+
 func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -276,6 +282,47 @@ func TestEvidenceFileIsOnlyServedToTheOrderBuyerAndStore(t *testing.T) {
 	}
 }
 
+func TestHiddenEvidenceIsNotServedToTheStore(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		account int64
+		want    int
+	}{
+		"store member": {account: 6, want: http.StatusNotFound},
+		"order buyer":  {account: 5, want: http.StatusOK},
+	} {
+		h := NewEvidenceFiles(hiddenEvidence{}, fakeBuyers{5: 50, 6: 60}, &fakeActing{storeID: 700}, nil)
+		r := httptest.NewRequestWithContext(accountCtx(tc.account), http.MethodGet, "/", nil)
+		r.SetPathValue("evidence", uuid.NewV7().String())
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != tc.want {
+			t.Errorf("%s: status %d, want %d", name, w.Code, tc.want)
+		}
+	}
+}
+
+func TestAfterSaleMessagesOfAnOrderWithoutPersonalDataOmitIt(t *testing.T) {
+	at := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	order := modordering.Order{ID: uuid.NewV7(), OrderNo: "O1", Currency: "TWD", PersonalDataClearedAt: &at}
+	evidence := []modordering.AfterSaleEvidence{{ID: uuid.NewV7(), Role: modordering.EvidenceBuyerClaim}}
+	for name, a := range map[string]modordering.AfterSale{
+		"return": {ID: uuid.NewV7(), OrderNo: "O1", Type: modordering.AfterSaleReturn, Return: &modordering.ReturnRequest{
+			Description: "壞了", ReturnAddress: &modordering.ShippingRecipient{ReceiverName: "店"}, Evidence: evidence, Label: &evidence[0],
+		}},
+		"not received": {ID: uuid.NewV7(), OrderNo: "O1", Type: modordering.AfterSaleNotReceived, NotReceived: &modordering.NotReceivedReport{Description: "沒收到"}},
+	} {
+		got, err := toAfterSale(order, a, nil, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, n := got.GetReturnRequest(), got.GetNotReceivedReport()
+		if r.GetDescription() != "" || r.GetReturnAddress() != nil || len(r.GetEvidence()) != 0 || r.GetReturnLabelUrl() != "" || n.GetDescription() != "" {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
 func TestAdminEvidenceFileIsOnlyServedToAnAdmin(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -292,6 +339,24 @@ func TestAdminEvidenceFileIsOnlyServedToAnAdmin(t *testing.T) {
 		NewAdminEvidenceFiles(fakeEvidence{}, nil).ServeHTTP(w, r)
 		if w.Code != tc.status || w.Header().Get("Cache-Control") != "private, no-store" {
 			t.Errorf("%s: status = %d, headers = %v", name, w.Code, w.Header())
+		}
+	}
+}
+
+func TestAfterSaleMessagesSayTheRefundWasRevoked(t *testing.T) {
+	order := modordering.Order{ID: uuid.NewV7(), OrderNo: "O1", Currency: "TWD"}
+	for _, revoked := range []bool{true, false} {
+		for name, a := range map[string]modordering.AfterSale{
+			"return":       {ID: uuid.NewV7(), OrderNo: "O1", Type: modordering.AfterSaleReturn, Return: &modordering.ReturnRequest{Status: modordering.ReturnReceived, RefundRevoked: revoked}},
+			"not received": {ID: uuid.NewV7(), OrderNo: "O1", Type: modordering.AfterSaleNotReceived, NotReceived: &modordering.NotReceivedReport{Status: modordering.NotReceivedApproved, RefundRevoked: revoked}},
+		} {
+			if got := toAfterSaleSummary(a).GetRefundRevoked(); got != revoked {
+				t.Errorf("%s 摘要 refund_revoked = %v，要 %v", name, got, revoked)
+			}
+			full, err := toAfterSale(order, a, nil, false)
+			if err != nil || full.GetRefundRevoked() != revoked {
+				t.Errorf("%s 詳情 refund_revoked = %v，要 %v，err = %v", name, full.GetRefundRevoked(), revoked, err)
+			}
 		}
 	}
 }

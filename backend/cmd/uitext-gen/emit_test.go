@@ -73,16 +73,16 @@ func TestGeneratedGoIsValid(t *testing.T) {
 	}
 	src := string(out["backend/internal/platform/uitext/catalog_gen.go"])
 	for _, want := range []string{
-		"func (t Text) FxColor(v string) (string, bool)",
-		"func (t Text) FxColorLabel(v string, n string) (string, bool)",
-		"func (t Text) FxMode(v string, color string) (string, bool)",
-		"func (t Text) FxBoxTitle(color string) (string, bool)",
-		"func (t Text) FxNoteCount(n int) string",
-		"func (t Text) CommonUnknown() string",
+		"func (t Text) FxColor(v string) (Message, bool)",
+		"func (t Text) FxColorLabel(v string, n string) (Message, bool)",
+		"func (t Text) FxMode(v string, color string) (Message, bool)",
+		"func (t Text) FxBoxTitle(color string) (Message, bool)",
+		"func (t Text) FxNoteCount(n int) Message",
+		"func (t Text) CommonUnknown() Message",
 		"func (t Text) CommonError(code string) (Message, bool)",
 		"return Message{Text: ",
-		"func (t Text) AdminFxLevel(v string) (string, bool)",
-		"func (t Text) FxBoxSize(v string) (string, bool)",
+		"func (t Text) AdminFxLevel(v string) (Message, bool)",
+		"func (t Text) FxBoxSize(v string) (Message, bool)",
 		"if t.staff {",
 		"if t.Locale() == EN {",
 	} {
@@ -278,7 +278,7 @@ func TestNounsHaveNoTextForUnknownValuesInEveryRuntime(t *testing.T) {
 		t.Errorf("common.unknown 只能由 commonUnknown() 回，實際出現 %d 次", strings.Count(ts, `return { key: "common.unknown" }`))
 	}
 	goSrc := string(out["backend/internal/platform/uitext/catalog_gen.go"])
-	if !strings.Contains(goSrc, "func (t Text) FxColor(v string) (string, bool)") {
-		t.Error("Go 的名詞回 (string, bool)")
+	if !strings.Contains(goSrc, "func (t Text) FxColor(v string) (Message, bool)") {
+		t.Error("Go 的名詞回 (Message, bool)")
 	}
 }

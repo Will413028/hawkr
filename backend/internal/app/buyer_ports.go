@@ -96,12 +96,19 @@ func (a buyerOrders) MerchantSummary(ctx context.Context, buyerID int64) ([]http
 	return out, nil
 }
 
-func (a buyerOrders) SpendingRecords(ctx context.Context, buyerID, storeID int64, page, size int) (httpbuyer.SpendingPage, error) {
-	response, err := a.reads.BuyerOrdersForSeller(ctx, buyerID, storeID, page, size)
+func (a buyerOrders) SpendingRecords(ctx context.Context, buyerID, storeID int64, after *httpbuyer.SpendingPosition, size int) (httpbuyer.SpendingPage, error) {
+	var cursor *ordering.OrderCursor
+	if after != nil {
+		cursor = &ordering.OrderCursor{PlacedAt: after.PlacedAt, ID: after.ID}
+	}
+	response, err := a.reads.BuyerOrdersForSeller(ctx, buyerID, storeID, cursor, size)
 	if err != nil {
 		return httpbuyer.SpendingPage{}, err
 	}
-	out := httpbuyer.SpendingPage{Total: response.Total, Records: make([]httpbuyer.SpendingRecord, 0, len(response.Records))}
+	out := httpbuyer.SpendingPage{Records: make([]httpbuyer.SpendingRecord, 0, len(response.Records))}
+	if response.Next != nil {
+		out.Next = &httpbuyer.SpendingPosition{PlacedAt: response.Next.PlacedAt, ID: response.Next.ID}
+	}
 	for _, record := range response.Records {
 		out.Records = append(out.Records, httpbuyer.SpendingRecord{OrderNo: record.OrderNo, OrderTime: record.PlacedAt, Amount: record.Amount, Refunded: record.Refunded, CouponApplied: record.CouponApplied})
 	}

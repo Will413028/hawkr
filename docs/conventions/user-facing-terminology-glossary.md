@@ -90,6 +90,7 @@ admin 只有 zh-TW；en 欄只供契約與文件對照。
 |---|---|---|---|
 | 消費者申訴（發票申訴） | customer complaint | 買家對發票或訂單的申訴，與賣家對措施的請求無關 | 發票申訴流程 |
 | 售後申訴 | dispute | 買家對賣家售後處理結果向平台提出的申訴（英文不用 appeal，避免與申覆撞名） | 售後流程、admin 售後爭議 |
+| 銀行爭議 | card dispute | 買家向發卡銀行對一筆信用卡付款提出的爭議，由銀行裁決；和買家向平台提出的「售後申訴」是兩回事，不稱「申訴」 | admin「異常」頁、賣家訂單撥款卡片 |
 | 補件 | provide additional information；狀態 More information needed | KYC 審核要求賣家補資料 | KYC 流程 |
 | 商家認證 | seller verification | 賣家的身分及資格審核 | KYC 流程 |
 | 身分認證 | identity verification | 商家認證中核對身分的那一部分 | 法律文件、個資說明 |

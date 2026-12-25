@@ -38,7 +38,7 @@ const (
 
 	StoreReasonStoreClosed StoreActionUnavailableReason = "STORE_CLOSED"
 
-	StoreReasonStorePendingDeletion StoreActionUnavailableReason = "STORE_PENDING_DELETION"
+	StoreReasonStoreClosing StoreActionUnavailableReason = "STORE_CLOSING"
 
 	StoreReasonAccountSuspended StoreActionUnavailableReason = "ACCOUNT_SUSPENDED"
 )
@@ -46,7 +46,7 @@ const (
 func StoreActionUnavailableReasonValues() []StoreActionUnavailableReason {
 	return []StoreActionUnavailableReason{
 		StoreReasonKYCNotSubmitted, StoreReasonKYCNotBusiness, StoreReasonStoreClosed,
-		StoreReasonStorePendingDeletion, StoreReasonAccountSuspended,
+		StoreReasonStoreClosing, StoreReasonAccountSuspended,
 	}
 }
 
@@ -68,7 +68,7 @@ type storeActionRule struct {
 
 var (
 	whenStoreClosed = func(f storeActionFacts) bool { return f.Store.Status == Closed }
-	whenPending     = func(f storeActionFacts) bool { return f.Store.Status == PendingDeletion }
+	whenPending     = func(f storeActionFacts) bool { return f.Store.Status == Closing }
 	whenSuspended   = func(f storeActionFacts) bool { return f.Store.Suspended() }
 	whenKYCNotSub   = func(f storeActionFacts) bool { return f.KYC.Status != KYCStatusSubmitted }
 )
@@ -85,25 +85,25 @@ var storeActionRules = map[StoreAction][]storeActionRule{
 	},
 	StoreActionDelegate: {
 		{StoreReasonStoreClosed, missesDelegating(RequirementActive), text.StoreActionUnavailableStoreClosedDelegate},
-		{StoreReasonStorePendingDeletion, missesDelegating(RequirementNotPendingDeletion), text.StoreActionUnavailableStorePendingDeletionDelegate},
+		{StoreReasonStoreClosing, missesDelegating(RequirementNotClosing), text.StoreActionUnavailableStoreClosingDelegate},
 		{StoreReasonAccountSuspended, missesDelegating(RequirementNotSuspended), text.StoreActionUnavailableAccountSuspendedDelegate},
 	},
 	StoreActionApproveKYC: {
 		{StoreReasonKYCNotSubmitted, whenKYCNotSub, text.StoreActionUnavailableKycNotSubmittedReviewKyc},
 		{StoreReasonStoreClosed, whenStoreClosed, text.StoreActionUnavailableStoreClosedReviewKyc},
-		{StoreReasonStorePendingDeletion, whenPending, text.StoreActionUnavailableStorePendingDeletionReviewKyc},
+		{StoreReasonStoreClosing, whenPending, text.StoreActionUnavailableStoreClosingReviewKyc},
 		{StoreReasonAccountSuspended, whenSuspended, text.StoreActionUnavailableAccountSuspendedApproveKyc},
 	},
 	StoreActionRejectKYC: {
 		{StoreReasonKYCNotSubmitted, whenKYCNotSub, text.StoreActionUnavailableKycNotSubmittedReviewKyc},
 		{StoreReasonStoreClosed, whenStoreClosed, text.StoreActionUnavailableStoreClosedReviewKyc},
-		{StoreReasonStorePendingDeletion, whenPending, text.StoreActionUnavailableStorePendingDeletionReviewKyc},
+		{StoreReasonStoreClosing, whenPending, text.StoreActionUnavailableStoreClosingReviewKyc},
 	},
 	StoreActionRequeryKYC: {
 		{StoreReasonKYCNotSubmitted, whenKYCNotSub, text.StoreActionUnavailableKycNotSubmittedRequeryKyc},
 		{StoreReasonKYCNotBusiness, func(f storeActionFacts) bool { return f.KYC.SellerType != KYCCompany }, text.StoreActionUnavailableKycNotBusinessRequeryKyc},
 		{StoreReasonStoreClosed, whenStoreClosed, text.StoreActionUnavailableStoreClosedReviewKyc},
-		{StoreReasonStorePendingDeletion, whenPending, text.StoreActionUnavailableStorePendingDeletionReviewKyc},
+		{StoreReasonStoreClosing, whenPending, text.StoreActionUnavailableStoreClosingReviewKyc},
 	},
 }
 

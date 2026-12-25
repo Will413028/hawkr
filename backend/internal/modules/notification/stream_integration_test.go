@@ -37,7 +37,7 @@ func listen(t *testing.T, m *Module) {
 
 func watch(t *testing.T, f *fixture, p WatchParams) Watcher {
 	t.Helper()
-	s, err := f.module.Watch(p)
+	s, err := f.module.Watch(t.Context(), p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestStreamCapPerAccountIsEnforcedByWatch(t *testing.T) {
 	for range MaxStreamsPerAccount {
 		watch(t, f, WatchParams{AccountID: acct, Audience: AudienceBuyer})
 	}
-	if _, err := f.module.Watch(WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: 7}); apperr.KindOf(err) != apperr.KindResourceExhausted {
+	if _, err := f.module.Watch(t.Context(), WatchParams{AccountID: acct, Audience: AudienceStore, StoreID: 7}); apperr.KindOf(err) != apperr.KindResourceExhausted {
 		t.Fatalf("超過上限應回 resource_exhausted：%v", err)
 	}
 }
@@ -152,7 +152,7 @@ func TestInboxSignalCrossesTheProcessBoundaryThroughTheDatabase(t *testing.T) {
 	listen(t, serve)
 	acct := f.newAccount(t)
 	other := f.newAccount(t)
-	sub, err := serve.Watch(WatchParams{AccountID: acct, Audience: AudienceBuyer})
+	sub, err := serve.Watch(t.Context(), WatchParams{AccountID: acct, Audience: AudienceBuyer})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestSellerWorkspaceNotifyFollowsTheCallersTransaction(t *testing.T) {
 	noEvent(t, sub)
 
 	err = f.db.InTx(context.Background(), func(ctx context.Context) error {
-		if err := f.module.PublishSellerWorkspace(ctx, 7, SellerAfterSaleChanged); err != nil {
+		if err := f.module.PublishSellerWorkspace(ctx, 7, SellerOrderChanged); err != nil {
 			return err
 		}
 		noEvent(t, sub)
@@ -195,8 +195,8 @@ func TestSellerWorkspaceNotifyFollowsTheCallersTransaction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ev := nextEvent(t, sub); ev.Workspace != SellerAfterSaleChanged {
-		t.Fatalf("commit 之後應收到售後變更：%+v", ev)
+	if ev := nextEvent(t, sub); ev.Workspace != SellerOrderChanged {
+		t.Fatalf("commit 之後應收到訂單變更：%+v", ev)
 	}
 }
 
@@ -215,9 +215,8 @@ func TestListenReconnectEmitsAFullRereadSignal(t *testing.T) {
 	if ev := nextEvent(t, sub); ev.Inbox == nil {
 		t.Fatalf("重連後應先收到重讀收件匣的訊號：%+v", ev)
 	}
-	got := []SellerWorkspaceChange{nextEvent(t, sub).Workspace, nextEvent(t, sub).Workspace}
-	if !slices.Equal(got, []SellerWorkspaceChange{SellerOrderChanged, SellerAfterSaleChanged}) {
-		t.Fatalf("重連後店家訂閱者應收到全部賣家工作區變更：%v", got)
+	if ev := nextEvent(t, sub); ev.Workspace != SellerOrderChanged {
+		t.Fatalf("重連後店家訂閱者應收到賣家工作區變更：%+v", ev)
 	}
 	if err := f.module.PublishSellerWorkspace(context.Background(), 7, SellerOrderChanged); err != nil {
 		t.Fatal(err)

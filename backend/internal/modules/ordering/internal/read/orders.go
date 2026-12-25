@@ -106,7 +106,7 @@ func (s *Service) BuyerOrderView(ctx context.Context, buyerID int64, orderNo str
 func (s *Service) StoreOrder(ctx context.Context, storeID int64, orderNo string) (model.Order, error) {
 	r, err := s.q(ctx).GetStoreOrder(ctx, store.GetStoreOrderParams{OrderNo: orderNo, StoreID: storeID})
 	if err != nil {
-		return model.Order{}, notFound(err)
+		return model.Order{}, notFound(ctx, err)
 	}
 	return toOrder(r.OrderingOrder), nil
 }
@@ -123,7 +123,7 @@ func (s *Service) AdminOrderView(ctx context.Context, orderNo string) (model.Adm
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		r, err := s.q(ctx).GetAnyOrder(ctx, orderNo)
 		if err != nil {
-			return notFound(err)
+			return notFound(ctx, err)
 		}
 		if out.OrderDetail, err = s.detailOf(ctx, r.OrderingOrder); err != nil {
 			return err
@@ -155,7 +155,7 @@ func (s *Service) detail(ctx context.Context, load func(context.Context) (store.
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		row, err := load(ctx)
 		if err != nil {
-			return notFound(err)
+			return notFound(ctx, err)
 		}
 		out, err = s.detailOf(ctx, row)
 		return err
@@ -236,6 +236,7 @@ func (s *Service) OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (ma
 			ShortRefundReason: deref(r.ShortRefundReason), ClosedAt: utc(r.ClosedAt),
 			ReturnAddress: returnAddress(r), ShippingPayer: model.ReturnShippingPayer(deref(r.ReturnShippingPayer)),
 			ReturnCarrierName: deref(r.ReturnCarrierName), ConfirmExtendedAt: utc(r.ConfirmExtendedAt), ReceivedBy: model.ReturnReceivedBy(deref(r.ReceivedBy)),
+			RefundRevoked: r.RefundRevoked,
 		})
 		added := &a.ReturnRequests[len(a.ReturnRequests)-1]
 		for _, e := range evidence[r.ID] {
@@ -252,7 +253,7 @@ func (s *Service) OrderAfterSales(ctx context.Context, orderIDs []uuid.UUID) (ma
 		a.NotReceivedReports = append(a.NotReceivedReports, model.NotReceivedReport{
 			ID: r.ID, Status: model.NotReceivedStatus(r.Status), ReasonCode: deref(r.ReasonCode), Description: deref(r.Description),
 			ReportedAt: r.ReportedAt.UTC(), RespondDueAt: r.RespondDueAt.UTC(), RespondedAt: utc(r.RespondedAt),
-			RejectReason: deref(r.RejectReason), ClosedAt: utc(r.ClosedAt), RefundAmount: r.RefundAmount,
+			RejectReason: deref(r.RejectReason), ClosedAt: utc(r.ClosedAt), RefundAmount: r.RefundAmount, RefundRevoked: r.RefundRevoked,
 		})
 		out[r.OrderID] = a
 	}
@@ -331,17 +332,24 @@ func toOrder(r store.OrderingOrder) model.Order {
 		ID: r.ID, OrderNo: r.OrderNo, BuyerID: r.BuyerID, StoreID: r.StoreID, Source: model.SourceKind(r.SourceKind), Status: model.Status(r.Status),
 		Currency: r.Currency, ItemsSubtotal: r.ItemsSubtotal, ShippingFee: r.ShippingFee, DiscountAmount: r.DiscountAmount, PayableAmount: r.PayableAmount,
 		Recipient: model.Recipient{
-			Name: r.ReceiverName, Phone: r.ReceiverPhone,
+			Name: deref(r.ReceiverName), Phone: deref(r.ReceiverPhone),
 			Address: postaladdr.Address{
-				RegionCode: r.RegionCode, PostalCode: r.PostalCode, AdministrativeArea: r.AdministrativeArea, Locality: r.Locality,
-				Lines: addressLines(r.AddressLine1, r.AddressLine2),
+				RegionCode: r.RegionCode, PostalCode: deref(r.PostalCode), AdministrativeArea: r.AdministrativeArea, Locality: r.Locality,
+				Lines: orderAddressLines(r.AddressLine1, r.AddressLine2),
 			},
 		},
 		BuyerNote: r.BuyerNote, ShippingOptionName: deref(r.ShippingOptionName), HandlingDays: r.HandlingDays,
 		PlacedAt: r.PlacedAt.UTC(), PaymentDueAt: r.PaymentDueAt.UTC(), PaidAt: utc(r.PaidAt), HandlingDueAt: utc(r.HandlingDueAt),
 		ShippedAt: utc(r.ShippedAt), ReceiptConfirmedAt: utc(r.ReceiptConfirmedAt), CompletionDueAt: utc(r.CompletionDueAt),
-		CompletedAt: utc(r.CompletedAt), CancelledAt: utc(r.CancelledAt),
+		CompletedAt: utc(r.CompletedAt), CancelledAt: utc(r.CancelledAt), PersonalDataClearedAt: utc(r.PersonalDataClearedAt),
 	}
+}
+
+func orderAddressLines(first, second *string) []string {
+	if first == nil {
+		return nil
+	}
+	return addressLines(*first, second)
 }
 
 func addressLines(first string, second *string) []string {

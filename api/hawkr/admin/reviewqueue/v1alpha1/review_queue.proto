@@ -50,6 +50,10 @@ enum ReviewQueueItemKind {
   // 等待決定的社群檢舉案件（subject 是 moderation_case_id）。
   REVIEW_QUEUE_ITEM_KIND_MODERATION_CASE = 13;
   REVIEW_QUEUE_ITEM_KIND_CONTENT_MATCH = 14;
+  REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_NEEDS_ACTION = 15;
+  REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_DUPLICATE = 16;
+  REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_NEEDS_ASSIGNMENT = 17;
+  REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_DEBIT_UNREADABLE = 18;
 }
 
 message ListReviewQueueRequest {
@@ -86,6 +90,9 @@ message ReviewQueueItem {
     // moderation 的案件 ID（與 case_id 不同：case_id 是 seller 的案件）。
     string moderation_case_id = 15;
     string match_review_id = 16;
+    PaymentRefundRef payment_refund = 17;
+    PaymentRefundDuplicateRef payment_refund_duplicate = 18;
+    PaymentDisputeRef payment_dispute = 19;
   }
 
 
@@ -133,4 +140,19 @@ message SharedBankAccountRef {
 message KYCApplicationRef {
   string store_id = 1;
   string application_id = 2;
+}
+
+message PaymentRefundRef {
+  string refund_id = 1;
+  string order_no = 2;
+}
+
+message PaymentRefundDuplicateRef {
+  string duplicate_id = 1;
+  string order_no = 2;
+}
+
+message PaymentDisputeRef {
+  string dispute_id = 1;
+  string order_no = 2;
 }

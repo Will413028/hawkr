@@ -126,6 +126,11 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in model.
 			if result, err = s.readRow(ctx, q, touched, detailList, now); err != nil {
 				return err
 			}
+			if row.Kind == string(model.MeasureTermination) && spec.kind == model.RequestKindAppeal {
+				if err := s.retain.AppealSubmitted(ctx, row.ID, locked.AccountID, request.ID); err != nil {
+					return err
+				}
+			}
 			return events.Publish(ctx, s.d.Events, model.MeasureRequestSubmitted{
 				EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, RequestID: request.ID, Kind: spec.kind,
 				StoreID: row.StoreID, AccountID: locked.AccountID,
@@ -142,12 +147,12 @@ func (s *Service) closedByTermination(ctx context.Context, q *store.Queries, m s
 	if m.Kind != string(model.MeasureTermination) {
 		return false, nil
 	}
-	closures, err := q.CurrentStoreClosures(ctx, []int64{m.StoreID})
+	reasons, err := q.CurrentStoreClosureReasons(ctx, []int64{m.StoreID})
 	if err != nil {
 		return false, err
 	}
-	for _, c := range closures {
-		if c.ClosedBy == string(model.ClosedByTermination) && c.ClosedByMeasureID != nil && *c.ClosedByMeasureID == m.ID {
+	for _, r := range reasons {
+		if r.Kind == string(model.ClosedByTermination) && r.SourceID == m.ID {
 			return true, nil
 		}
 	}
@@ -171,6 +176,13 @@ func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureI
 		accounts = append(accounts, linked...)
 	}
 	s.hooks.preRead()
+	if current.Kind == string(model.MeasureTermination) {
+		for _, id := range sortedUniqueAccounts(accounts) {
+			if _, err := s.d.Identity.LockAccount(ctx, id); err != nil {
+				return store.SellerStore{}, current, err
+			}
+		}
+	}
 	if err := stint.LockAccounts(ctx, q, accounts); err != nil {
 		return store.SellerStore{}, current, err
 	}
@@ -247,6 +259,11 @@ func (s *Service) DecideAppeal(ctx context.Context, in model.DecideAppealInput) 
 			}
 			if err != nil {
 				return err
+			}
+			if row.Kind == string(model.MeasureTermination) {
+				if err := s.retain.AppealClosed(ctx, decided.ID); err != nil {
+					return err
+				}
 			}
 			var after store.SellerMeasure
 			if in.Outcome == model.RequestAccepted {

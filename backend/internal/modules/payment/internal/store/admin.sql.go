@@ -28,11 +28,14 @@ LEFT JOIN LATERAL (
     WHERE x.in_streak
 ) s ON o.settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED')
 WHERE o.settle_blocked_reason IS NOT NULL
-  AND o.settle_blocked_reason <> 'ACCOUNT_INACTIVE'
   AND (
       o.settle_blocked_reason NOT IN ('FACTS_PENDING', 'PLATFORM_BALANCE', 'PROVIDER_THROTTLED')
       OR (o.settle_blocked_reason = 'FACTS_PENDING' AND o.settle_blocked_at < $1::timestamptz)
       OR (o.settle_blocked_reason IN ('PLATFORM_BALANCE', 'PROVIDER_THROTTLED') AND s.streak_start < $1::timestamptz)
+  )
+  AND (
+      o.settle_blocked_reason <> 'ACCOUNT_INACTIVE'
+      OR EXISTS (SELECT 1 FROM payment.closed_stores c WHERE c.store_id = o.store_id)
   )
   AND ($2::text = '' OR o.settle_blocked_reason = $2::text)
   AND ($3::text = '' OR o.order_no = $3::text)
@@ -236,14 +239,74 @@ func (q *Queries) AdminListPayments(ctx context.Context, arg AdminListPaymentsPa
 	return items, nil
 }
 
+const adminListRefundDuplicates = `-- name: AdminListRefundDuplicates :many
+SELECT d.id, d.refund_id, o.order_no, r.amount, r.currency, a.external_refund_id, d.found_at
+FROM payment.refund_duplicates d
+JOIN payment.refunds r ON r.id = d.refund_id
+JOIN payment.payment_orders o ON o.id = r.payment_order_id
+JOIN payment.refund_attempts a ON a.id = d.attempt_id
+WHERE d.resolution IS NULL
+  AND ($1::text = '' OR o.order_no = $1::text)
+  AND d.id < $2::uuid
+ORDER BY d.id DESC
+LIMIT $3::int
+`
+
+type AdminListRefundDuplicatesParams struct {
+	OrderNo string
+	AfterID uuid.UUID
+	MaxRows int32
+}
+
+type AdminListRefundDuplicatesRow struct {
+	ID               uuid.UUID
+	RefundID         uuid.UUID
+	OrderNo          string
+	Amount           int64
+	Currency         string
+	ExternalRefundID *string
+	FoundAt          time.Time
+}
+
+func (q *Queries) AdminListRefundDuplicates(ctx context.Context, arg AdminListRefundDuplicatesParams) ([]AdminListRefundDuplicatesRow, error) {
+	rows, err := q.db.Query(ctx, adminListRefundDuplicates, arg.OrderNo, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AdminListRefundDuplicatesRow{}
+	for rows.Next() {
+		var i AdminListRefundDuplicatesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RefundID,
+			&i.OrderNo,
+			&i.Amount,
+			&i.Currency,
+			&i.ExternalRefundID,
+			&i.FoundAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const adminListRefunds = `-- name: AdminListRefunds :many
 SELECT r.id, o.payment_id, r.payment_order_id, o.order_no, r.request_key, r.amount, r.currency, r.auto, r.status,
-       r.external_refund_id, r.failure_reason, r.created_at
+       c.external_refund_id, c.failure_reason, r.created_at, r.status_changed_at, c.attempt_id AS current_attempt_id,
+       (SELECT a.failure_reason FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state = 'FAILED' ORDER BY a.created_at DESC, a.id DESC LIMIT 1) AS last_failure_reason,
+       EXISTS (SELECT 1 FROM payment.disputes d WHERE d.payment_id = o.payment_id AND d.closed_at IS NULL) AS has_open_dispute
 FROM payment.refunds r
 JOIN payment.payment_orders o ON o.id = r.payment_order_id
+LEFT JOIN payment.refund_current_attempts c ON c.refund_id = r.id
 WHERE ($1::text = '' OR r.status = $1::text)
   AND ($2::text = '' OR o.order_no = $2::text)
-  AND (NOT $3::boolean OR r.status = 'ANOMALY')
+  AND (NOT $3::boolean OR r.status IN ('ANOMALY', 'NEEDS_ACTION'))
   AND r.id < $4::uuid
 ORDER BY r.id DESC
 LIMIT $5::int
@@ -258,18 +321,22 @@ type AdminListRefundsParams struct {
 }
 
 type AdminListRefundsRow struct {
-	ID               uuid.UUID
-	PaymentID        uuid.UUID
-	PaymentOrderID   uuid.UUID
-	OrderNo          string
-	RequestKey       string
-	Amount           int64
-	Currency         string
-	Auto             bool
-	Status           string
-	ExternalRefundID *string
-	FailureReason    *string
-	CreatedAt        time.Time
+	ID                uuid.UUID
+	PaymentID         uuid.UUID
+	PaymentOrderID    uuid.UUID
+	OrderNo           string
+	RequestKey        string
+	Amount            int64
+	Currency          string
+	Auto              bool
+	Status            string
+	ExternalRefundID  *string
+	FailureReason     *string
+	CreatedAt         time.Time
+	StatusChangedAt   time.Time
+	CurrentAttemptID  *uuid.UUID
+	LastFailureReason *string
+	HasOpenDispute    bool
 }
 
 func (q *Queries) AdminListRefunds(ctx context.Context, arg AdminListRefundsParams) ([]AdminListRefundsRow, error) {
@@ -300,6 +367,10 @@ func (q *Queries) AdminListRefunds(ctx context.Context, arg AdminListRefundsPara
 			&i.ExternalRefundID,
 			&i.FailureReason,
 			&i.CreatedAt,
+			&i.StatusChangedAt,
+			&i.CurrentAttemptID,
+			&i.LastFailureReason,
+			&i.HasOpenDispute,
 		); err != nil {
 			return nil, err
 		}

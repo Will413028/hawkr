@@ -317,6 +317,4 @@ enum SellerWorkspaceChange {
   SELLER_WORKSPACE_CHANGE_UNSPECIFIED = 0;
   // 訂單（含物流與付款狀態）。
   SELLER_WORKSPACE_CHANGE_ORDER = 1;
-  // 售後。
-  SELLER_WORKSPACE_CHANGE_AFTER_SALE = 2;
 }

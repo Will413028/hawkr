@@ -23,14 +23,29 @@ export type UploadErrorKind =
 	| "unexpected_state"
 	| "aborted";
 
+export interface UploadErrorDetail {
+	status?: number;
+	chunkIndex?: number;
+	state?: string;
+	cause?: unknown;
+}
+
 export class UploadError extends Error {
 	readonly kind: UploadErrorKind;
 	readonly status?: number;
-	constructor(kind: UploadErrorKind, message: string, status?: number) {
-		super(message);
+	readonly chunkIndex?: number;
+	readonly state?: string;
+	constructor(
+		kind: UploadErrorKind,
+		message: string,
+		detail: UploadErrorDetail = {},
+	) {
+		super(message, { cause: detail.cause });
 		this.name = "UploadError";
 		this.kind = kind;
-		this.status = status;
+		this.status = detail.status;
+		this.chunkIndex = detail.chunkIndex;
+		this.state = detail.state;
 	}
 }
 
@@ -118,7 +133,7 @@ export const fetchPut: PutTransport = async (req) => {
 };
 
 function throwIfAborted(signal?: AbortSignal) {
-	if (signal?.aborted) throw new UploadError("aborted", "上傳已取消");
+	if (signal?.aborted) throw new UploadError("aborted", "upload aborted");
 }
 
 export function uploadPublicFile(
@@ -163,14 +178,16 @@ async function runPublicUpload(
 		signal: opts.signal,
 		onProgress: opts.onProgress,
 	}).catch((err: unknown) => {
-		if (opts.signal?.aborted) throw new UploadError("aborted", "上傳已取消");
-		throw new UploadError("put_failed", errorText(err));
+		if (opts.signal?.aborted)
+			throw new UploadError("aborted", "upload aborted");
+		if (err instanceof UploadError) throw err;
+		throw new UploadError("put_failed", errorText(err), { cause: err });
 	});
 	if (res.status < 200 || res.status >= 300) {
 		throw new UploadError(
 			"put_failed",
-			`物件儲存回 HTTP ${res.status}`,
-			res.status,
+			`object storage returned HTTP ${res.status}`,
+			{ status: res.status },
 		);
 	}
 	opts.onProgress?.(1);
@@ -197,11 +214,15 @@ async function runPublicUpload(
 			default:
 				throw new UploadError(
 					"unexpected_state",
-					`暫存處於非預期的狀態 ${UploadState[got.state] ?? got.state}`,
+					`staged upload is in unexpected state ${UploadState[got.state] ?? got.state}`,
+					{ state: String(UploadState[got.state] ?? got.state) },
 				);
 		}
 		if (waited >= timeout) {
-			throw new UploadError("poll_timeout", "等待上傳處理逾時");
+			throw new UploadError(
+				"poll_timeout",
+				"timed out waiting for upload processing",
+			);
 		}
 		await sleep(interval);
 		waited += interval;
@@ -272,15 +293,17 @@ async function uploadChunks(
 				next === index ||
 				++resumes > MAX_RESUMES
 			) {
-				throw new UploadError("chunk_failed", "段序號無法續傳", 409);
+				throw new UploadError("chunk_failed", "chunk index cannot be resumed", {
+					status: 409,
+				});
 			}
 			index = next;
 			continue;
 		}
 		throw new UploadError(
 			"chunk_failed",
-			`段 ${index} 上傳回 HTTP ${res.status}`,
-			res.status,
+			`chunk ${index} returned HTTP ${res.status}`,
+			{ status: res.status, chunkIndex: index },
 		);
 	}
 	return { stagedToken: session.stagedToken };
@@ -298,7 +321,7 @@ async function putChunk(
 		try {
 			res = await put(req);
 		} catch (err) {
-			if (signal?.aborted) throw new UploadError("aborted", "上傳已取消");
+			if (signal?.aborted) throw new UploadError("aborted", "upload aborted");
 			failure = err;
 		}
 		const transient =
@@ -306,7 +329,9 @@ async function putChunk(
 		if (!transient) return res as PutResponse;
 		if (attempt >= MAX_CHUNK_RETRIES) {
 			if (res) return res;
-			throw new UploadError("chunk_failed", errorText(failure));
+			throw new UploadError("chunk_failed", errorText(failure), {
+				cause: failure,
+			});
 		}
 		const retryAfter = Number(res?.headers.get("Retry-After"));
 		await sleep(

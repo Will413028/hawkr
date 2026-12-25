@@ -8,6 +8,7 @@ import {
 import { type FormEvent, useRef, useState } from "react";
 import { Button, useToast } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
+import { AdminError, localErrorText } from "@/lib/error-text";
 import {
 	normalizeSourceUrl,
 	type ProspectMediaKind,
@@ -36,8 +37,8 @@ function previewDataUrl(file: File): Promise<string> {
 		reader.onload = () =>
 			typeof reader.result === "string"
 				? resolve(reader.result)
-				: reject(new Error("無法讀取圖片預覽。"));
-		reader.onerror = () => reject(new Error("無法讀取圖片預覽。"));
+				: reject(new AdminError("image.previewUnreadable"));
+		reader.onerror = () => reject(new AdminError("image.previewUnreadable"));
 		reader.readAsDataURL(file);
 	});
 }
@@ -82,9 +83,7 @@ export default function ProspectMediaPanel({
 			});
 			setMessage("圖片已備妥，尚未儲存。請確認預覽與來源頁面。");
 		} catch (caught) {
-			setError(
-				caught instanceof Error ? caught.message : "圖片處理失敗，請重新選擇。",
-			);
+			setError(localErrorText(caught) ?? "圖片處理失敗，請重新選擇。");
 			setMessage("");
 		} finally {
 			setBusy(false);

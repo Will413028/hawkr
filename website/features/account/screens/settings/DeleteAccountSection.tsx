@@ -2,6 +2,7 @@
 
 import { errorText } from "@hawkr/api/connect/errors";
 import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
@@ -23,6 +24,7 @@ export default function DeleteAccountSection() {
 	const { signOut } = useAuth();
 	const { isSeller: hasSeller } = useZoneIdentity();
 	const defaults = useDefaultErrorText();
+	const te = useTranslations("errors.account");
 	const [open, setOpen] = React.useState(false);
 	const [busy, setBusy] = React.useState(false);
 	const [outcome, setOutcome] = React.useState<Outcome>({ kind: "idle" });
@@ -44,7 +46,7 @@ export default function DeleteAccountSection() {
 				return;
 			}
 			if (state !== DeleteAccountResponse_DeletionState.DELETED) {
-				setOutcome({ kind: "error", message: "刪除帳號失敗，請稍後再試" });
+				setOutcome({ kind: "error", message: te("deleteFailed") });
 				return;
 			}
 			try {

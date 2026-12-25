@@ -32,6 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
@@ -94,6 +95,8 @@ type Deps struct {
 
 	StoreCodes StoreCodes
 
+	StoreAccount func(context.Context, int64) (int64, error)
+
 	ListenConnConfig *pgx.ConnConfig
 }
 
@@ -129,7 +132,7 @@ func newModule(d Deps, reg app.Registry) *Module {
 		intake: intake.New(intake.Deps{
 			DB: d.DB, Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller, Registry: reg, Resolver: d.Resolver, Signals: dbSignals{d.DB}, Jobs: d.Jobs, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
 		}),
-		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger}),
+		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger, Erasable: erasableBy(d.Identity), StoreAccount: d.StoreAccount}),
 		app:   appSvc,
 		announce: announce.New(announce.Deps{
 			DB: d.DB, Locks: intake.Locks{Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller}, Directory: d.Directory,
@@ -178,8 +181,7 @@ const (
 type SellerWorkspaceChange = stream.SellerChange
 
 const (
-	SellerOrderChanged     = stream.SellerOrder
-	SellerAfterSaleChanged = stream.SellerAfterSale
+	SellerOrderChanged = stream.SellerOrder
 )
 
 const MaxStreamsPerAccount = stream.MaxPerAccount
@@ -201,8 +203,8 @@ type WatchParams struct {
 	StoreID   int64
 }
 
-func (m *Module) Watch(p WatchParams) (Watcher, error) {
-	sub, err := m.hub.Subscribe(stream.Key{AccountID: p.AccountID, Audience: p.Audience}, p.StoreID)
+func (m *Module) Watch(ctx context.Context, p WatchParams) (Watcher, error) {
+	sub, err := m.hub.Subscribe(ctx, stream.Key{AccountID: p.AccountID, Audience: p.Audience}, p.StoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -281,12 +283,12 @@ func (m *Module) OnMessageSentToStore(ctx context.Context, e im.MessageSent) err
 	return m.intake.OnMessageSentToStore(ctx, e)
 }
 
-func (m *Module) OnAccountDeleted(ctx context.Context, e identity.AccountDeleted) error {
-	return m.purge.OnAccountDeleted(ctx, e)
+func (m *Module) OnAccountErasable(ctx context.Context, e identity.AccountErasable) error {
+	return m.purge.OnAccountErasable(ctx, e)
 }
 
-func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
-	return m.purge.OnBuyerDeleted(ctx, e)
+func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
+	return m.purge.OnBuyerErasable(ctx, e)
 }
 
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
@@ -317,3 +319,13 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob { return purge.PeriodicJobs() }
+
+func erasableBy(accounts Accounts) func(context.Context, int64) (bool, error) {
+	return func(ctx context.Context, accountID int64) (bool, error) {
+		a, err := accounts.Account(ctx, accountID)
+		if apperr.KindOf(err) == apperr.KindNotFound {
+			return false, nil
+		}
+		return a.Erasable, err
+	}
+}

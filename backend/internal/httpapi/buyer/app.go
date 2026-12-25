@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 type Module interface {
@@ -258,7 +259,11 @@ func (h *App) ListAddresses(ctx context.Context, req *connect.Request[pb.ListAdd
 	if err != nil {
 		return nil, err
 	}
-	out := &pb.ListAddressesResponse{Addresses: make([]*pb.Address, len(page.Items)), NextPageToken: encodeAddressCursor(scope, page.Next)}
+	out := &pb.ListAddressesResponse{
+		Addresses:          make([]*pb.Address, len(page.Items)),
+		NextPageToken:      encodeAddressCursor(scope, page.Next),
+		EnabledRegionCodes: postaladdr.EnabledRegions(),
+	}
 	for i, a := range page.Items {
 		out.Addresses[i] = h.toAddress(a)
 	}

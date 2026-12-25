@@ -10,19 +10,19 @@
 
 schema `payment`（`db/schema.sql`）：`accounts`（收款帳戶，擁有者鍵 `store_id`，不建跨 schema FK）。
 
-付款表 `payments`（結帳群組）、`payment_orders`（訂單應收，D13）、`payment_attempts`、`movements`、`settle_queue`、`refunds`、`disputes`（UUIDv7 主鍵）。
+付款表 `payments`（結帳群組）、`payment_orders`（訂單應收，D13）、`payment_attempts`、`movements`、`settle_queue`、`refunds`、`disputes`、退款嘗試、結案、重複待辦（UUIDv7 主鍵）。
 
 管理員的三個寫入（重試建立、重試關閉、刪除對應）在領域變更的同一個 transaction 內寫 platform 的 `adminaudit` 一筆（D62；`Deps.Audit` 必填）。守門：`TestRetryCreateAndRetryPurgeRecordOneRequestedEntryAndRollBackWithTheDomainChange`。view 與函式在 `db/objects.sql`。webhook inbox 由 platform 擁有（D29）。
 
 ## 發布的讀取介面
 
-- `payment.pub_review_items(at)`：後台待辦的 payment 部分（`PAYMENT_ACCOUNT_CREATE_FAILED`、`PAYMENT_ACCOUNT_PURGE_STUCK`），只有店家 ID，給 reviewqueue（契約在 `db/pub.sql`）。規格 §6。
+- `payment.pub_review_items(at)`：後台待辦的 payment 部分（種類見函式），帶店家 ID（多店爭議是空值）與 `order_no`，給 reviewqueue（契約在 `db/pub.sql`）。規格 §6。
 
 ## 模組內部結構
 
-- 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名、事件（`events.go`）與錯誤。
-- `internal/account`：收款帳戶的 use case、port 與 adapter、job（子領域規則見 `internal/account/AGENTS.md`）。`internal/charge`：付款（不變量見 `internal/charge/AGENTS.md`，兩個子領域互不 import）。`internal/model`：對外型別與事件。`internal/store`：sqlc 生成，不得手改。
-- 依賴圖的唯一來源是 `internal/arch/modules.go`：payment 是葉節點，不 import 任何模組；擁有者是否營運中與聯絡信箱經組裝點注入的 `Owners`（信箱建立外部帳戶時才讀，不存副本）。
+- 根套件只保留組裝、轉呼叫、型別別名、事件（`events.go`）與錯誤。
+- `internal/account`：收款帳戶（規則見 `internal/account/AGENTS.md`）。`internal/charge`：付款（規則見 `internal/charge/AGENTS.md`），兩者互不 import。`internal/model`：對外型別與事件。`internal/store`：sqlc 生成，不得手改。`internal/text`：錯誤句（`make uitext`）；金流商回傳的原文只進 log。
+- 依賴圖在 `internal/arch/modules.go`：payment 是葉節點，不 import 任何模組；擁有者的聯絡信箱經組裝點注入的 `Owners`（建立外部帳戶時才讀，不存副本）；店家是否關閉讀自己的副本 `closed_stores`。
 
 ## 不變量
 

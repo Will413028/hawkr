@@ -136,8 +136,8 @@ seller.suspended,hawkr.seller,seller-service,product-service,product.seller.susp
 seller.unsuspended,hawkr.seller,seller-service,coupon-service,coupon.seller.unsuspended,restore seller coupon templates,yes,STATE,removed: coupon does not subscribe to StoreUnsuspended; eligibility resumes from current seller state through the seller port (D8)
 seller.unsuspended,hawkr.seller,seller-service,notification-service,notification.seller,push+inbox notification (seller:visible),yes,SIDE_EFFECT,in-tx-event: notification 訂閱 seller.StoreUnsuspended，型別 store_unsuspended（A8-3c）
 seller.unsuspended,hawkr.seller,seller-service,product-service,product.seller.unsuspended,restore seller products,yes,STATE,removed: 同 seller.deleted（B4 D7）
-seller.after_sale.updated,hawkr.seller_workspace,aftersales-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,
-seller.order.updated,hawkr.seller_workspace,order-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,
+seller.after_sale.updated,hawkr.seller_workspace,aftersales-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,call: ordering 的售後寫入在同一個 transaction 呼叫 notification.PublishSellerWorkspace，只送 SellerOrderChanged，沒有售後專用訊號
+seller.order.updated,hawkr.seller_workspace,order-service,gateway,gateway.sse.<pod> (dynamic),SSE realtime push to web,yes,SIDE_EFFECT,call: ordering 在結帳、接受報價、出貨、取消等寫入的同一個 transaction 呼叫 notification.PublishSellerWorkspace
 fulfillment.responsibility.finalized,hawkr.shipping,payment-service,order-service,order.fulfillment.responsibility_finalized,order -> DELIVERY_FAILED_NO_REFUND(54) + payout task,yes,STATE,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the event producer and consumers are deleted
 fulfillment.responsibility.finalized,hawkr.shipping,payment-service,payment-service,payment.fulfillment.responsibility_finalized,settle seller receivable for logistics leg,yes,STATE,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the event producer and consumers are deleted
 logistics.cost.incurred,hawkr.shipping,shipping-service,payment-service,payment.logistics.cost_incurred,record logistics cost (finance durable join),yes,STATE,removed: seller-managed shipping and the platform no longer collects or bears shipping fees (ADR 2026-11-15 and plan B10) so the event producer and consumers are deleted
@@ -190,19 +190,19 @@ payment.membership.buyer.success,payment.events,payment-service,buyer-service,bu
 payment.membership.seller.failed,payment.events,payment-service,seller-service,seller.membership.payment.result,"apply membership charge result (seller); consumer inferred from queue name, not implemented",producer-only,STATE,removed: 會員計費流程從未上線，程式裡沒有 consumer，payment 不再產生（V17 已 drop 表）
 payment.membership.seller.success,payment.events,payment-service,seller-service,seller.membership.payment.result,"apply membership charge result (seller); consumer inferred from queue name, not implemented",producer-only,STATE,removed: 會員計費流程從未上線，程式裡沒有 consumer，payment 不再產生（V17 已 drop 表）
 coupon.issued,hawkr.marketing,coupon-service,notification-service,notification.marketing,coupon issued push (template enabled; CouponEventPublisher.publishCouponIssued has no caller),consumer-only,SIDE_EFFECT,removed: publisher has no caller and event is not retained; notification template removed (BD27/D6)
-order.cancelled,hawkr.order,order-service,recurring-service,,cancel recurring cycle + refund decision,doc-only,STATE,
-order.completed,hawkr.order,order-service,recurring-service,,recurring cycle linkage on completion,doc-only,STATE,
-order.fulfillment.failed,hawkr.order,order-service,aftersales-service,,system-cancel shipment on fulfillment failure,doc-only,STATE,
-order.fulfillment.failed,hawkr.order,order-service,notification-service,,fulfillment failed push,doc-only,SIDE_EFFECT,
-order.receipt.disputed,hawkr.order,order-service,notification-service,,receipt dispute push,doc-only,SIDE_EFFECT,
-order.refund.finalized,hawkr.order,order-service,recurring-service,,record final refund on recurring cycle,doc-only,STATE,
+order.cancelled,hawkr.order,order-service,recurring-service,,cancel recurring cycle + refund decision,doc-only,STATE,removed: recurring-service 沒有實作，定期配送設計已刪除
+order.completed,hawkr.order,order-service,recurring-service,,recurring cycle linkage on completion,doc-only,STATE,removed: recurring-service 沒有實作，定期配送設計已刪除
+order.fulfillment.failed,hawkr.order,order-service,aftersales-service,,system-cancel shipment on fulfillment failure,doc-only,STATE,removed: 平台物流退場，沒有履約失敗事件；逾期未出貨由 ordering.cancel_overdue_shipments 取消
+order.fulfillment.failed,hawkr.order,order-service,notification-service,,fulfillment failed push,doc-only,SIDE_EFFECT,removed: 平台物流退場，沒有履約失敗事件；逾期未出貨取消走 OrderCancelled 的通知型別
+order.receipt.disputed,hawkr.order,order-service,notification-service,,receipt dispute push,doc-only,SIDE_EFFECT,in-tx-event: ordering.NotReceivedOpened，notification 訂閱
+order.refund.finalized,hawkr.order,order-service,recurring-service,,record final refund on recurring cycle,doc-only,STATE,removed: recurring-service 沒有實作，定期配送設計已刪除
 fulfillment.provider.courier_assigned,hawkr.shipping,shipping-service,gateway,,SSE ETA update,doc-only,SIDE_EFFECT,
 fulfillment.provider.courier_assigned,hawkr.shipping,shipping-service,notification-service,,courier assigned push,doc-only,SIDE_EFFECT,
 fulfillment.provider.pickup_imminent,hawkr.shipping,shipping-service,notification-service,,pickup imminent push,doc-only,SIDE_EFFECT,
 fulfillment.provider.rematch_recovered,hawkr.shipping,shipping-service,gateway,,SSE ETA update,doc-only,SIDE_EFFECT,
 fulfillment.provider.rematching,hawkr.shipping,shipping-service,notification-service,,courier rematching push,doc-only,SIDE_EFFECT,
 fulfillment.seller.ready,hawkr.shipping,shipping-service,notification-service,,ready-for-pickup push,doc-only,SIDE_EFFECT,
-fulfillment.seller.ready,hawkr.shipping,shipping-service,order-service,,seller shipping SLA handled,doc-only,STATE,
+fulfillment.seller.ready,hawkr.shipping,shipping-service,order-service,,seller shipping SLA handled,doc-only,STATE,removed: shipping-service 已刪（B3）；賣家以 ShipOrder 回填出貨，沒有物流商的就緒事件
 shipment.batch.closed,hawkr.shipping,shipping-service,notification-service,,B2C batch status push,doc-only,SIDE_EFFECT,
 shipment.batch.dc_received,hawkr.shipping,shipping-service,notification-service,,B2C batch status push,doc-only,SIDE_EFFECT,
 shipment.batch.dispatched,hawkr.shipping,shipping-service,notification-service,,B2C batch status push,doc-only,SIDE_EFFECT,

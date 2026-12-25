@@ -13,142 +13,66 @@ import (
 	"uuid"
 )
 
-const anomalyRefund = `-- name: AnomalyRefund :one
-UPDATE payment.refunds
-SET status = 'ANOMALY',
-    failure_reason = $1,
-    updated_at = $2
-WHERE id = $3 AND status IN ('PENDING', 'REFUNDING')
-RETURNING id, payment_order_id, request_key, amount, currency, settlement_currency, settlement_amount, exchange_rate, settlement_overdue_at, auto, status, external_refund_id, failure_reason, created_at, updated_at
+const activeRefundClosure = `-- name: ActiveRefundClosure :one
+SELECT id, refund_id, kind, admin_id, reason, reference, dispute_id, transferred_on, created_at, voided_at
+FROM payment.refund_closures
+WHERE refund_id = $1 AND voided_at IS NULL
 `
 
-type AnomalyRefundParams struct {
-	Reason *string
-	Now    time.Time
-	ID     uuid.UUID
-}
-
-func (q *Queries) AnomalyRefund(ctx context.Context, arg AnomalyRefundParams) (PaymentRefund, error) {
-	row := q.db.QueryRow(ctx, anomalyRefund, arg.Reason, arg.Now, arg.ID)
-	var i PaymentRefund
+func (q *Queries) ActiveRefundClosure(ctx context.Context, refundID uuid.UUID) (PaymentRefundClosure, error) {
+	row := q.db.QueryRow(ctx, activeRefundClosure, refundID)
+	var i PaymentRefundClosure
 	err := row.Scan(
 		&i.ID,
-		&i.PaymentOrderID,
-		&i.RequestKey,
-		&i.Amount,
-		&i.Currency,
-		&i.SettlementCurrency,
-		&i.SettlementAmount,
-		&i.ExchangeRate,
-		&i.SettlementOverdueAt,
-		&i.Auto,
-		&i.Status,
-		&i.ExternalRefundID,
-		&i.FailureReason,
+		&i.RefundID,
+		&i.Kind,
+		&i.AdminID,
+		&i.Reason,
+		&i.Reference,
+		&i.DisputeID,
+		&i.TransferredOn,
 		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.VoidedAt,
 	)
 	return i, err
-}
-
-const applyRefundSnapshot = `-- name: ApplyRefundSnapshot :one
-UPDATE payment.refunds
-SET status = $1,
-    external_refund_id = $2,
-    failure_reason = $3,
-    updated_at = $4
-WHERE id = $5 AND status IN ('PENDING', 'REFUNDING')
-  AND (external_refund_id IS NULL OR external_refund_id = $2)
-RETURNING id, payment_order_id, request_key, amount, currency, settlement_currency, settlement_amount, exchange_rate, settlement_overdue_at, auto, status, external_refund_id, failure_reason, created_at, updated_at
-`
-
-type ApplyRefundSnapshotParams struct {
-	Status           string
-	ExternalRefundID *string
-	FailureReason    *string
-	Now              time.Time
-	ID               uuid.UUID
-}
-
-func (q *Queries) ApplyRefundSnapshot(ctx context.Context, arg ApplyRefundSnapshotParams) (PaymentRefund, error) {
-	row := q.db.QueryRow(ctx, applyRefundSnapshot,
-		arg.Status,
-		arg.ExternalRefundID,
-		arg.FailureReason,
-		arg.Now,
-		arg.ID,
-	)
-	var i PaymentRefund
-	err := row.Scan(
-		&i.ID,
-		&i.PaymentOrderID,
-		&i.RequestKey,
-		&i.Amount,
-		&i.Currency,
-		&i.SettlementCurrency,
-		&i.SettlementAmount,
-		&i.ExchangeRate,
-		&i.SettlementOverdueAt,
-		&i.Auto,
-		&i.Status,
-		&i.ExternalRefundID,
-		&i.FailureReason,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const attachFailedRefundExternalID = `-- name: AttachFailedRefundExternalID :execrows
-UPDATE payment.refunds
-SET external_refund_id = $1
-WHERE id = $2 AND status = 'FAILED' AND external_refund_id IS NULL
-`
-
-type AttachFailedRefundExternalIDParams struct {
-	ExternalRefundID *string
-	ID               uuid.UUID
-}
-
-func (q *Queries) AttachFailedRefundExternalID(ctx context.Context, arg AttachFailedRefundExternalIDParams) (int64, error) {
-	result, err := q.db.Exec(ctx, attachFailedRefundExternalID, arg.ExternalRefundID, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const bumpRefundLookupFailures = `-- name: BumpRefundLookupFailures :one
-WITH pending AS (
+WITH touched AS (
     UPDATE payment.refunds AS ref
-    SET updated_at = $1
-    WHERE ref.id = $2 AND ref.status = 'PENDING'
+    SET updated_at = $2
+    WHERE ref.id = $3
     RETURNING ref.id
 )
 UPDATE payment.refund_attempts a
 SET lookup_failures = a.lookup_failures + 1
-FROM pending p
-WHERE a.refund_id = p.id AND a.closed_at IS NULL
+FROM touched t
+WHERE a.id = $1 AND a.refund_id = t.id AND a.state IS NULL
 RETURNING a.lookup_failures
 `
 
 type BumpRefundLookupFailuresParams struct {
-	Now      time.Time
-	RefundID uuid.UUID
+	AttemptID uuid.UUID
+	Now       time.Time
+	RefundID  uuid.UUID
 }
 
 func (q *Queries) BumpRefundLookupFailures(ctx context.Context, arg BumpRefundLookupFailuresParams) (int32, error) {
-	row := q.db.QueryRow(ctx, bumpRefundLookupFailures, arg.Now, arg.RefundID)
+	row := q.db.QueryRow(ctx, bumpRefundLookupFailures, arg.AttemptID, arg.Now, arg.RefundID)
 	var lookup_failures int32
 	err := row.Scan(&lookup_failures)
 	return lookup_failures, err
 }
 
 const callableRefundIDs = `-- name: CallableRefundIDs :many
-SELECT id
-FROM payment.refunds
-WHERE status = 'PENDING' AND updated_at <= $1 AND id > $2
-ORDER BY id
+SELECT r.id
+FROM payment.refunds r
+WHERE EXISTS (
+        SELECT 1 FROM payment.refund_attempts a
+        WHERE a.refund_id = r.id AND a.closed_at IS NULL AND a.state IS NULL AND (r.status = 'PENDING' OR a.called_at IS NOT NULL)
+    )
+    AND r.updated_at <= $1 AND r.id > $2
+ORDER BY r.id
 LIMIT $3
 `
 
@@ -181,11 +105,11 @@ func (q *Queries) CallableRefundIDs(ctx context.Context, arg CallableRefundIDsPa
 const clearRefundLookupFailures = `-- name: ClearRefundLookupFailures :exec
 UPDATE payment.refund_attempts
 SET lookup_failures = 0
-WHERE refund_id = $1 AND closed_at IS NULL AND lookup_failures > 0
+WHERE id = $1 AND lookup_failures > 0
 `
 
-func (q *Queries) ClearRefundLookupFailures(ctx context.Context, refundID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, clearRefundLookupFailures, refundID)
+func (q *Queries) ClearRefundLookupFailures(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearRefundLookupFailures, id)
 	return err
 }
 
@@ -193,7 +117,7 @@ const closeRefundAttempt = `-- name: CloseRefundAttempt :one
 UPDATE payment.refund_attempts
 SET closed_at = $1
 WHERE id = $2 AND refund_id = $3 AND closed_at IS NULL
-RETURNING id, refund_id, external_refund_id, called_at, lookup_failures, state, closed_at, created_at
+RETURNING id, refund_id, external_refund_id, called_at, lookup_failures, state, failure_reason, closed_at, created_at, settlement_amount, exchange_rate, settlement_overdue_at
 `
 
 type CloseRefundAttemptParams struct {
@@ -212,111 +136,76 @@ func (q *Queries) CloseRefundAttempt(ctx context.Context, arg CloseRefundAttempt
 		&i.CalledAt,
 		&i.LookupFailures,
 		&i.State,
+		&i.FailureReason,
 		&i.ClosedAt,
 		&i.CreatedAt,
+		&i.SettlementAmount,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 	)
 	return i, err
 }
 
-const failRefundCall = `-- name: FailRefundCall :one
-UPDATE payment.refunds
-SET status = 'FAILED',
-    failure_reason = $1,
-    updated_at = $2
-WHERE id = $3 AND status = 'PENDING'
-RETURNING id, payment_order_id, request_key, amount, currency, settlement_currency, settlement_amount, exchange_rate, settlement_overdue_at, auto, status, external_refund_id, failure_reason, created_at, updated_at
+const deleteOpenRefundDuplicate = `-- name: DeleteOpenRefundDuplicate :exec
+DELETE FROM payment.refund_duplicates
+WHERE id = $1 AND resolution IS NULL
 `
 
-type FailRefundCallParams struct {
-	FailureReason *string
-	Now           time.Time
-	ID            uuid.UUID
+func (q *Queries) DeleteOpenRefundDuplicate(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteOpenRefundDuplicate, id)
+	return err
 }
 
-func (q *Queries) FailRefundCall(ctx context.Context, arg FailRefundCallParams) (PaymentRefund, error) {
-	row := q.db.QueryRow(ctx, failRefundCall, arg.FailureReason, arg.Now, arg.ID)
-	var i PaymentRefund
+const disputeByExternal = `-- name: DisputeByExternal :one
+SELECT id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at, amount, currency, settlement_currency, settlement_debited, platform_absorbed_at, allocation, debit_unreadable_since, allocation_decided_at
+FROM payment.disputes
+WHERE provider = $1 AND external_dispute_id = $2
+`
+
+type DisputeByExternalParams struct {
+	Provider          string
+	ExternalDisputeID string
+}
+
+func (q *Queries) DisputeByExternal(ctx context.Context, arg DisputeByExternalParams) (PaymentDispute, error) {
+	row := q.db.QueryRow(ctx, disputeByExternal, arg.Provider, arg.ExternalDisputeID)
+	var i PaymentDispute
 	err := row.Scan(
 		&i.ID,
-		&i.PaymentOrderID,
-		&i.RequestKey,
+		&i.Provider,
+		&i.ExternalDisputeID,
+		&i.PaymentID,
+		&i.ExternalPaymentID,
+		&i.Status,
+		&i.OpenedAt,
+		&i.ClosedAt,
+		&i.FetchedAt,
 		&i.Amount,
 		&i.Currency,
 		&i.SettlementCurrency,
-		&i.SettlementAmount,
-		&i.ExchangeRate,
-		&i.SettlementOverdueAt,
-		&i.Auto,
-		&i.Status,
-		&i.ExternalRefundID,
-		&i.FailureReason,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const failSucceededRefund = `-- name: FailSucceededRefund :one
-UPDATE payment.refunds
-SET status = 'FAILED',
-    failure_reason = $1,
-    updated_at = $2
-WHERE id = $3 AND status = 'SUCCEEDED' AND external_refund_id = $4
-RETURNING id, payment_order_id, request_key, amount, currency, settlement_currency, settlement_amount, exchange_rate, settlement_overdue_at, auto, status, external_refund_id, failure_reason, created_at, updated_at
-`
-
-type FailSucceededRefundParams struct {
-	FailureReason    *string
-	Now              time.Time
-	ID               uuid.UUID
-	ExternalRefundID *string
-}
-
-func (q *Queries) FailSucceededRefund(ctx context.Context, arg FailSucceededRefundParams) (PaymentRefund, error) {
-	row := q.db.QueryRow(ctx, failSucceededRefund,
-		arg.FailureReason,
-		arg.Now,
-		arg.ID,
-		arg.ExternalRefundID,
-	)
-	var i PaymentRefund
-	err := row.Scan(
-		&i.ID,
-		&i.PaymentOrderID,
-		&i.RequestKey,
-		&i.Amount,
-		&i.Currency,
-		&i.SettlementCurrency,
-		&i.SettlementAmount,
-		&i.ExchangeRate,
-		&i.SettlementOverdueAt,
-		&i.Auto,
-		&i.Status,
-		&i.ExternalRefundID,
-		&i.FailureReason,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.SettlementDebited,
+		&i.PlatformAbsorbedAt,
+		&i.Allocation,
+		&i.DebitUnreadableSince,
+		&i.AllocationDecidedAt,
 	)
 	return i, err
 }
 
 const insertRefund = `-- name: InsertRefund :one
-INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, currency, auto, settlement_currency, settlement_amount, exchange_rate, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::numeric, $10, $10)
-RETURNING id, payment_order_id, request_key, amount, currency, settlement_currency, settlement_amount, exchange_rate, settlement_overdue_at, auto, status, external_refund_id, failure_reason, created_at, updated_at
+INSERT INTO payment.refunds (id, payment_order_id, request_key, amount, currency, auto, created_at, updated_at, status_changed_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $7)
+RETURNING id, payment_order_id, request_key, amount, currency, auto, status, created_at, updated_at, status_changed_at
 `
 
 type InsertRefundParams struct {
-	ID                 uuid.UUID
-	PaymentOrderID     uuid.UUID
-	RequestKey         string
-	Amount             int64
-	Currency           string
-	Auto               bool
-	SettlementCurrency *string
-	SettlementAmount   *int64
-	ExchangeRate       pgtype.Numeric
-	Now                time.Time
+	ID             uuid.UUID
+	PaymentOrderID uuid.UUID
+	RequestKey     string
+	Amount         int64
+	Currency       string
+	Auto           bool
+	Now            time.Time
 }
 
 func (q *Queries) InsertRefund(ctx context.Context, arg InsertRefundParams) (PaymentRefund, error) {
@@ -327,9 +216,6 @@ func (q *Queries) InsertRefund(ctx context.Context, arg InsertRefundParams) (Pay
 		arg.Amount,
 		arg.Currency,
 		arg.Auto,
-		arg.SettlementCurrency,
-		arg.SettlementAmount,
-		arg.ExchangeRate,
 		arg.Now,
 	)
 	var i PaymentRefund
@@ -339,34 +225,34 @@ func (q *Queries) InsertRefund(ctx context.Context, arg InsertRefundParams) (Pay
 		&i.RequestKey,
 		&i.Amount,
 		&i.Currency,
-		&i.SettlementCurrency,
-		&i.SettlementAmount,
-		&i.ExchangeRate,
-		&i.SettlementOverdueAt,
 		&i.Auto,
 		&i.Status,
-		&i.ExternalRefundID,
-		&i.FailureReason,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StatusChangedAt,
 	)
 	return i, err
 }
 
 const insertRefundAttempt = `-- name: InsertRefundAttempt :one
-INSERT INTO payment.refund_attempts (id, refund_id, created_at)
-VALUES ($1, $2, $3)
-RETURNING id, refund_id, external_refund_id, called_at, lookup_failures, state, closed_at, created_at
+INSERT INTO payment.refund_attempts (id, refund_id, created_at, settlement_amount, exchange_rate)
+SELECT $1, r.id, $2,
+       CASE WHEN o.settlement_currency = o.currency THEN r.amount END,
+       CASE WHEN o.settlement_currency = o.currency THEN 1::numeric END
+FROM payment.refunds r
+JOIN payment.payment_orders o ON o.id = r.payment_order_id
+WHERE r.id = $3
+RETURNING id, refund_id, external_refund_id, called_at, lookup_failures, state, failure_reason, closed_at, created_at, settlement_amount, exchange_rate, settlement_overdue_at
 `
 
 type InsertRefundAttemptParams struct {
 	ID       uuid.UUID
-	RefundID uuid.UUID
 	Now      time.Time
+	RefundID uuid.UUID
 }
 
 func (q *Queries) InsertRefundAttempt(ctx context.Context, arg InsertRefundAttemptParams) (PaymentRefundAttempt, error) {
-	row := q.db.QueryRow(ctx, insertRefundAttempt, arg.ID, arg.RefundID, arg.Now)
+	row := q.db.QueryRow(ctx, insertRefundAttempt, arg.ID, arg.Now, arg.RefundID)
 	var i PaymentRefundAttempt
 	err := row.Scan(
 		&i.ID,
@@ -375,16 +261,76 @@ func (q *Queries) InsertRefundAttempt(ctx context.Context, arg InsertRefundAttem
 		&i.CalledAt,
 		&i.LookupFailures,
 		&i.State,
+		&i.FailureReason,
 		&i.ClosedAt,
 		&i.CreatedAt,
+		&i.SettlementAmount,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 	)
 	return i, err
 }
 
+const insertRefundClosure = `-- name: InsertRefundClosure :exec
+INSERT INTO payment.refund_closures (id, refund_id, kind, admin_id, reason, reference, dispute_id, transferred_on, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+`
+
+type InsertRefundClosureParams struct {
+	ID            uuid.UUID
+	RefundID      uuid.UUID
+	Kind          string
+	AdminID       int64
+	Reason        *string
+	Reference     *string
+	DisputeID     *uuid.UUID
+	TransferredOn *time.Time
+	Now           time.Time
+}
+
+func (q *Queries) InsertRefundClosure(ctx context.Context, arg InsertRefundClosureParams) error {
+	_, err := q.db.Exec(ctx, insertRefundClosure,
+		arg.ID,
+		arg.RefundID,
+		arg.Kind,
+		arg.AdminID,
+		arg.Reason,
+		arg.Reference,
+		arg.DisputeID,
+		arg.TransferredOn,
+		arg.Now,
+	)
+	return err
+}
+
+const insertRefundDuplicate = `-- name: InsertRefundDuplicate :exec
+INSERT INTO payment.refund_duplicates (id, refund_id, attempt_id, found_at)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (attempt_id) DO NOTHING
+`
+
+type InsertRefundDuplicateParams struct {
+	ID        uuid.UUID
+	RefundID  uuid.UUID
+	AttemptID uuid.UUID
+	Now       time.Time
+}
+
+func (q *Queries) InsertRefundDuplicate(ctx context.Context, arg InsertRefundDuplicateParams) error {
+	_, err := q.db.Exec(ctx, insertRefundDuplicate,
+		arg.ID,
+		arg.RefundID,
+		arg.AttemptID,
+		arg.Now,
+	)
+	return err
+}
+
 const latestRefundsByOrderNos = `-- name: LatestRefundsByOrderNos :many
-SELECT DISTINCT ON (o.order_no) r.id, r.payment_order_id, r.request_key, r.amount, r.currency, r.settlement_currency, r.settlement_amount, r.exchange_rate, r.settlement_overdue_at, r.auto, r.status, r.external_refund_id, r.failure_reason, r.created_at, r.updated_at, o.order_no
+SELECT DISTINCT ON (o.order_no) r.id, r.payment_order_id, r.request_key, r.amount, r.currency, r.auto, r.status, r.created_at, r.updated_at, r.status_changed_at, o.order_no, c.failure_reason
 FROM payment.refunds r
 JOIN payment.payment_orders o ON o.id = r.payment_order_id
+LEFT JOIN payment.refund_current_attempts c ON c.refund_id = r.id
 WHERE o.order_no = ANY($1::text[])
 ORDER BY o.order_no, r.created_at DESC, r.id DESC
 `
@@ -392,6 +338,7 @@ ORDER BY o.order_no, r.created_at DESC, r.id DESC
 type LatestRefundsByOrderNosRow struct {
 	PaymentRefund PaymentRefund
 	OrderNo       string
+	FailureReason *string
 }
 
 func (q *Queries) LatestRefundsByOrderNos(ctx context.Context, orderNos []string) ([]LatestRefundsByOrderNosRow, error) {
@@ -409,17 +356,13 @@ func (q *Queries) LatestRefundsByOrderNos(ctx context.Context, orderNos []string
 			&i.PaymentRefund.RequestKey,
 			&i.PaymentRefund.Amount,
 			&i.PaymentRefund.Currency,
-			&i.PaymentRefund.SettlementCurrency,
-			&i.PaymentRefund.SettlementAmount,
-			&i.PaymentRefund.ExchangeRate,
-			&i.PaymentRefund.SettlementOverdueAt,
 			&i.PaymentRefund.Auto,
 			&i.PaymentRefund.Status,
-			&i.PaymentRefund.ExternalRefundID,
-			&i.PaymentRefund.FailureReason,
 			&i.PaymentRefund.CreatedAt,
 			&i.PaymentRefund.UpdatedAt,
+			&i.PaymentRefund.StatusChangedAt,
 			&i.OrderNo,
+			&i.FailureReason,
 		); err != nil {
 			return nil, err
 		}
@@ -432,7 +375,7 @@ func (q *Queries) LatestRefundsByOrderNos(ctx context.Context, orderNos []string
 }
 
 const lockRefund = `-- name: LockRefund :one
-SELECT id, payment_order_id, request_key, amount, currency, settlement_currency, settlement_amount, exchange_rate, settlement_overdue_at, auto, status, external_refund_id, failure_reason, created_at, updated_at
+SELECT id, payment_order_id, request_key, amount, currency, auto, status, created_at, updated_at, status_changed_at
 FROM payment.refunds
 WHERE id = $1
 FOR UPDATE
@@ -447,16 +390,11 @@ func (q *Queries) LockRefund(ctx context.Context, id uuid.UUID) (PaymentRefund, 
 		&i.RequestKey,
 		&i.Amount,
 		&i.Currency,
-		&i.SettlementCurrency,
-		&i.SettlementAmount,
-		&i.ExchangeRate,
-		&i.SettlementOverdueAt,
 		&i.Auto,
 		&i.Status,
-		&i.ExternalRefundID,
-		&i.FailureReason,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StatusChangedAt,
 	)
 	return i, err
 }
@@ -471,8 +409,8 @@ WITH pending AS (
 UPDATE payment.refund_attempts a
 SET called_at = COALESCE(a.called_at, $1::timestamptz)
 FROM pending p
-WHERE a.refund_id = p.id AND a.closed_at IS NULL
-RETURNING a.id, a.refund_id, a.external_refund_id, a.called_at, a.lookup_failures, a.state, a.closed_at, a.created_at
+WHERE a.refund_id = p.id AND a.closed_at IS NULL AND a.state IS NULL
+RETURNING a.id, a.refund_id, a.external_refund_id, a.called_at, a.lookup_failures, a.state, a.failure_reason, a.closed_at, a.created_at, a.settlement_amount, a.exchange_rate, a.settlement_overdue_at
 `
 
 type MarkRefundCalledParams struct {
@@ -490,16 +428,20 @@ func (q *Queries) MarkRefundCalled(ctx context.Context, arg MarkRefundCalledPara
 		&i.CalledAt,
 		&i.LookupFailures,
 		&i.State,
+		&i.FailureReason,
 		&i.ClosedAt,
 		&i.CreatedAt,
+		&i.SettlementAmount,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
 	)
 	return i, err
 }
 
 const markRefundSettlementOverdue = `-- name: MarkRefundSettlementOverdue :one
-UPDATE payment.refunds
+UPDATE payment.refund_attempts
 SET settlement_overdue_at = $1
-WHERE id = $2 AND status IN ('REFUNDING', 'SUCCEEDED') AND settlement_amount IS NULL AND settlement_overdue_at IS NULL
+WHERE id = $2 AND state IN ('REFUNDING', 'SUCCEEDED') AND settlement_amount IS NULL AND settlement_overdue_at IS NULL
 RETURNING id
 `
 
@@ -516,7 +458,7 @@ func (q *Queries) MarkRefundSettlementOverdue(ctx context.Context, arg MarkRefun
 }
 
 const openRefundAttempt = `-- name: OpenRefundAttempt :one
-SELECT id, refund_id, external_refund_id, called_at, lookup_failures, state, closed_at, created_at
+SELECT id, refund_id, external_refund_id, called_at, lookup_failures, state, failure_reason, closed_at, created_at, settlement_amount, exchange_rate, settlement_overdue_at
 FROM payment.refund_attempts
 WHERE refund_id = $1 AND closed_at IS NULL
 `
@@ -531,97 +473,163 @@ func (q *Queries) OpenRefundAttempt(ctx context.Context, refundID uuid.UUID) (Pa
 		&i.CalledAt,
 		&i.LookupFailures,
 		&i.State,
+		&i.FailureReason,
 		&i.ClosedAt,
 		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const recordRefundSettlement = `-- name: RecordRefundSettlement :one
-UPDATE payment.refunds
-SET settlement_currency = $1,
-    settlement_amount = $2,
-    exchange_rate = $3::numeric,
-    updated_at = $4
-WHERE id = $5 AND settlement_amount IS NULL AND status IN ('REFUNDING', 'SUCCEEDED')
-RETURNING id, payment_order_id, request_key, amount, currency, settlement_currency, settlement_amount, exchange_rate, settlement_overdue_at, auto, status, external_refund_id, failure_reason, created_at, updated_at
-`
-
-type RecordRefundSettlementParams struct {
-	SettlementCurrency *string
-	SettlementAmount   *int64
-	ExchangeRate       pgtype.Numeric
-	Now                time.Time
-	ID                 uuid.UUID
-}
-
-func (q *Queries) RecordRefundSettlement(ctx context.Context, arg RecordRefundSettlementParams) (PaymentRefund, error) {
-	row := q.db.QueryRow(ctx, recordRefundSettlement,
-		arg.SettlementCurrency,
-		arg.SettlementAmount,
-		arg.ExchangeRate,
-		arg.Now,
-		arg.ID,
-	)
-	var i PaymentRefund
-	err := row.Scan(
-		&i.ID,
-		&i.PaymentOrderID,
-		&i.RequestKey,
-		&i.Amount,
-		&i.Currency,
-		&i.SettlementCurrency,
 		&i.SettlementAmount,
 		&i.ExchangeRate,
 		&i.SettlementOverdueAt,
-		&i.Auto,
-		&i.Status,
-		&i.ExternalRefundID,
-		&i.FailureReason,
-		&i.CreatedAt,
-		&i.UpdatedAt,
 	)
 	return i, err
 }
 
-const refundByExternal = `-- name: RefundByExternal :one
-SELECT r.id, r.payment_order_id, r.request_key, r.amount, r.currency, r.settlement_currency, r.settlement_amount, r.exchange_rate, r.settlement_overdue_at, r.auto, r.status, r.external_refund_id, r.failure_reason, r.created_at, r.updated_at
-FROM payment.refunds r
-JOIN payment.payment_orders o ON o.id = r.payment_order_id
-JOIN payment.payments p ON p.id = o.payment_id
-WHERE p.provider = $1 AND r.external_refund_id = $2
+const paymentHasOpenDispute = `-- name: PaymentHasOpenDispute :one
+SELECT EXISTS (SELECT 1 FROM payment.disputes WHERE payment_id = $1 AND closed_at IS NULL) AS found
 `
 
-type RefundByExternalParams struct {
+func (q *Queries) PaymentHasOpenDispute(ctx context.Context, paymentID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, paymentHasOpenDispute, paymentID)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
+const recordRefundSettlement = `-- name: RecordRefundSettlement :one
+UPDATE payment.refund_attempts
+SET settlement_amount = $1,
+    exchange_rate = $2::numeric
+WHERE id = $3 AND settlement_amount IS NULL
+RETURNING id, refund_id, external_refund_id, called_at, lookup_failures, state, failure_reason, closed_at, created_at, settlement_amount, exchange_rate, settlement_overdue_at
+`
+
+type RecordRefundSettlementParams struct {
+	SettlementAmount *int64
+	ExchangeRate     pgtype.Numeric
+	ID               uuid.UUID
+}
+
+func (q *Queries) RecordRefundSettlement(ctx context.Context, arg RecordRefundSettlementParams) (PaymentRefundAttempt, error) {
+	row := q.db.QueryRow(ctx, recordRefundSettlement, arg.SettlementAmount, arg.ExchangeRate, arg.ID)
+	var i PaymentRefundAttempt
+	err := row.Scan(
+		&i.ID,
+		&i.RefundID,
+		&i.ExternalRefundID,
+		&i.CalledAt,
+		&i.LookupFailures,
+		&i.State,
+		&i.FailureReason,
+		&i.ClosedAt,
+		&i.CreatedAt,
+		&i.SettlementAmount,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
+	)
+	return i, err
+}
+
+const refundAttemptByExternal = `-- name: RefundAttemptByExternal :one
+SELECT a.id, a.refund_id, a.external_refund_id, a.called_at, a.lookup_failures, a.state, a.failure_reason, a.closed_at, a.created_at, a.settlement_amount, a.exchange_rate, a.settlement_overdue_at
+FROM payment.refund_attempts a
+JOIN payment.refunds r ON r.id = a.refund_id
+JOIN payment.payment_orders o ON o.id = r.payment_order_id
+JOIN payment.payments p ON p.id = o.payment_id
+WHERE p.provider = $1 AND a.external_refund_id = $2
+`
+
+type RefundAttemptByExternalParams struct {
 	Provider         string
 	ExternalRefundID *string
 }
 
-func (q *Queries) RefundByExternal(ctx context.Context, arg RefundByExternalParams) (PaymentRefund, error) {
-	row := q.db.QueryRow(ctx, refundByExternal, arg.Provider, arg.ExternalRefundID)
-	var i PaymentRefund
+func (q *Queries) RefundAttemptByExternal(ctx context.Context, arg RefundAttemptByExternalParams) (PaymentRefundAttempt, error) {
+	row := q.db.QueryRow(ctx, refundAttemptByExternal, arg.Provider, arg.ExternalRefundID)
+	var i PaymentRefundAttempt
 	err := row.Scan(
 		&i.ID,
-		&i.PaymentOrderID,
-		&i.RequestKey,
-		&i.Amount,
-		&i.Currency,
-		&i.SettlementCurrency,
+		&i.RefundID,
+		&i.ExternalRefundID,
+		&i.CalledAt,
+		&i.LookupFailures,
+		&i.State,
+		&i.FailureReason,
+		&i.ClosedAt,
+		&i.CreatedAt,
 		&i.SettlementAmount,
 		&i.ExchangeRate,
 		&i.SettlementOverdueAt,
-		&i.Auto,
-		&i.Status,
-		&i.ExternalRefundID,
-		&i.FailureReason,
-		&i.CreatedAt,
-		&i.UpdatedAt,
 	)
 	return i, err
 }
 
+const refundAttemptByID = `-- name: RefundAttemptByID :one
+SELECT id, refund_id, external_refund_id, called_at, lookup_failures, state, failure_reason, closed_at, created_at, settlement_amount, exchange_rate, settlement_overdue_at
+FROM payment.refund_attempts
+WHERE id = $1
+`
+
+func (q *Queries) RefundAttemptByID(ctx context.Context, id uuid.UUID) (PaymentRefundAttempt, error) {
+	row := q.db.QueryRow(ctx, refundAttemptByID, id)
+	var i PaymentRefundAttempt
+	err := row.Scan(
+		&i.ID,
+		&i.RefundID,
+		&i.ExternalRefundID,
+		&i.CalledAt,
+		&i.LookupFailures,
+		&i.State,
+		&i.FailureReason,
+		&i.ClosedAt,
+		&i.CreatedAt,
+		&i.SettlementAmount,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
+	)
+	return i, err
+}
+
+const refundAttempts = `-- name: RefundAttempts :many
+SELECT id, refund_id, external_refund_id, called_at, lookup_failures, state, failure_reason, closed_at, created_at, settlement_amount, exchange_rate, settlement_overdue_at
+FROM payment.refund_attempts
+WHERE refund_id = $1
+ORDER BY created_at, id
+`
+
+func (q *Queries) RefundAttempts(ctx context.Context, refundID uuid.UUID) ([]PaymentRefundAttempt, error) {
+	rows, err := q.db.Query(ctx, refundAttempts, refundID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PaymentRefundAttempt{}
+	for rows.Next() {
+		var i PaymentRefundAttempt
+		if err := rows.Scan(
+			&i.ID,
+			&i.RefundID,
+			&i.ExternalRefundID,
+			&i.CalledAt,
+			&i.LookupFailures,
+			&i.State,
+			&i.FailureReason,
+			&i.ClosedAt,
+			&i.CreatedAt,
+			&i.SettlementAmount,
+			&i.ExchangeRate,
+			&i.SettlementOverdueAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const refundByID = `-- name: RefundByID :one
-SELECT id, payment_order_id, request_key, amount, currency, settlement_currency, settlement_amount, exchange_rate, settlement_overdue_at, auto, status, external_refund_id, failure_reason, created_at, updated_at
+SELECT id, payment_order_id, request_key, amount, currency, auto, status, created_at, updated_at, status_changed_at
 FROM payment.refunds
 WHERE id = $1
 `
@@ -635,22 +643,17 @@ func (q *Queries) RefundByID(ctx context.Context, id uuid.UUID) (PaymentRefund, 
 		&i.RequestKey,
 		&i.Amount,
 		&i.Currency,
-		&i.SettlementCurrency,
-		&i.SettlementAmount,
-		&i.ExchangeRate,
-		&i.SettlementOverdueAt,
 		&i.Auto,
 		&i.Status,
-		&i.ExternalRefundID,
-		&i.FailureReason,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StatusChangedAt,
 	)
 	return i, err
 }
 
 const refundByRequestKey = `-- name: RefundByRequestKey :one
-SELECT id, payment_order_id, request_key, amount, currency, settlement_currency, settlement_amount, exchange_rate, settlement_overdue_at, auto, status, external_refund_id, failure_reason, created_at, updated_at
+SELECT id, payment_order_id, request_key, amount, currency, auto, status, created_at, updated_at, status_changed_at
 FROM payment.refunds
 WHERE payment_order_id = $1 AND request_key = $2
 `
@@ -669,46 +672,115 @@ func (q *Queries) RefundByRequestKey(ctx context.Context, arg RefundByRequestKey
 		&i.RequestKey,
 		&i.Amount,
 		&i.Currency,
-		&i.SettlementCurrency,
-		&i.SettlementAmount,
-		&i.ExchangeRate,
-		&i.SettlementOverdueAt,
 		&i.Auto,
 		&i.Status,
-		&i.ExternalRefundID,
-		&i.FailureReason,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StatusChangedAt,
 	)
 	return i, err
 }
 
-const refundIDsByExternal = `-- name: RefundIDsByExternal :many
-SELECT r.id
-FROM payment.refunds r
-JOIN payment.payment_orders o ON o.id = r.payment_order_id
-JOIN payment.payments p ON p.id = o.payment_id
-WHERE p.provider = $1 AND r.external_refund_id = ANY($2::text[])
+const refundClosureByOrderNos = `-- name: RefundClosureByOrderNos :many
+SELECT DISTINCT ON (o.order_no)
+       o.order_no,
+       (bool_or(r.status NOT IN ('SUCCEEDED', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE', 'WAIVED')) OVER (PARTITION BY o.order_no))::boolean AS has_open,
+       c.created_at AS closed_at,
+       d.status_changed_at AS succeeded_at
+FROM payment.payment_orders o
+JOIN payment.refunds r ON r.payment_order_id = o.id
+LEFT JOIN payment.refund_closures c ON c.refund_id = r.id AND c.voided_at IS NULL
+LEFT JOIN payment.refunds d ON d.id = r.id AND d.status = 'SUCCEEDED'
+WHERE o.order_no = ANY($1::text[])
+ORDER BY o.order_no, COALESCE(c.created_at, d.status_changed_at) DESC NULLS LAST
 `
 
-type RefundIDsByExternalParams struct {
-	Provider          string
-	ExternalRefundIds []string
+type RefundClosureByOrderNosRow struct {
+	OrderNo     string
+	HasOpen     bool
+	ClosedAt    *time.Time
+	SucceededAt *time.Time
 }
 
-func (q *Queries) RefundIDsByExternal(ctx context.Context, arg RefundIDsByExternalParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, refundIDsByExternal, arg.Provider, arg.ExternalRefundIds)
+func (q *Queries) RefundClosureByOrderNos(ctx context.Context, orderNos []string) ([]RefundClosureByOrderNosRow, error) {
+	rows, err := q.db.Query(ctx, refundClosureByOrderNos, orderNos)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RefundClosureByOrderNosRow{}
+	for rows.Next() {
+		var i RefundClosureByOrderNosRow
+		if err := rows.Scan(
+			&i.OrderNo,
+			&i.HasOpen,
+			&i.ClosedAt,
+			&i.SucceededAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const refundDuplicates = `-- name: RefundDuplicates :many
+SELECT id, refund_id, attempt_id, found_at, resolution, resolved_at
+FROM payment.refund_duplicates
+WHERE refund_id = $1
+ORDER BY found_at, id
+`
+
+func (q *Queries) RefundDuplicates(ctx context.Context, refundID uuid.UUID) ([]PaymentRefundDuplicate, error) {
+	rows, err := q.db.Query(ctx, refundDuplicates, refundID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PaymentRefundDuplicate{}
+	for rows.Next() {
+		var i PaymentRefundDuplicate
+		if err := rows.Scan(
+			&i.ID,
+			&i.RefundID,
+			&i.AttemptID,
+			&i.FoundAt,
+			&i.Resolution,
+			&i.ResolvedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const refundIDsClosedByDispute = `-- name: RefundIDsClosedByDispute :many
+SELECT refund_id
+FROM payment.refund_closures
+WHERE voided_at IS NULL AND dispute_id = $1::uuid
+ORDER BY refund_id
+`
+
+func (q *Queries) RefundIDsClosedByDispute(ctx context.Context, disputeID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, refundIDsClosedByDispute, disputeID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	items := []uuid.UUID{}
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var refund_id uuid.UUID
+		if err := rows.Scan(&refund_id); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, refund_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -717,10 +789,11 @@ func (q *Queries) RefundIDsByExternal(ctx context.Context, arg RefundIDsByExtern
 }
 
 const refundingRefundIDs = `-- name: RefundingRefundIDs :many
-SELECT id
-FROM payment.refunds
-WHERE status = 'REFUNDING' AND updated_at <= $1 AND id > $2
-ORDER BY id
+SELECT r.id
+FROM payment.refunds r
+WHERE EXISTS (SELECT 1 FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state = 'REFUNDING')
+    AND r.updated_at <= $1 AND r.id > $2
+ORDER BY r.id
 LIMIT $3
 `
 
@@ -751,15 +824,17 @@ func (q *Queries) RefundingRefundIDs(ctx context.Context, arg RefundingRefundIDs
 }
 
 const refundsByRequestKeys = `-- name: RefundsByRequestKeys :many
-SELECT r.id, r.payment_order_id, r.request_key, r.amount, r.currency, r.settlement_currency, r.settlement_amount, r.exchange_rate, r.settlement_overdue_at, r.auto, r.status, r.external_refund_id, r.failure_reason, r.created_at, r.updated_at, o.order_no
+SELECT r.id, r.payment_order_id, r.request_key, r.amount, r.currency, r.auto, r.status, r.created_at, r.updated_at, r.status_changed_at, o.order_no, c.failure_reason
 FROM payment.refunds r
 JOIN payment.payment_orders o ON o.id = r.payment_order_id
+LEFT JOIN payment.refund_current_attempts c ON c.refund_id = r.id
 WHERE r.request_key = ANY($1::text[])
 `
 
 type RefundsByRequestKeysRow struct {
 	PaymentRefund PaymentRefund
 	OrderNo       string
+	FailureReason *string
 }
 
 func (q *Queries) RefundsByRequestKeys(ctx context.Context, requestKeys []string) ([]RefundsByRequestKeysRow, error) {
@@ -777,17 +852,13 @@ func (q *Queries) RefundsByRequestKeys(ctx context.Context, requestKeys []string
 			&i.PaymentRefund.RequestKey,
 			&i.PaymentRefund.Amount,
 			&i.PaymentRefund.Currency,
-			&i.PaymentRefund.SettlementCurrency,
-			&i.PaymentRefund.SettlementAmount,
-			&i.PaymentRefund.ExchangeRate,
-			&i.PaymentRefund.SettlementOverdueAt,
 			&i.PaymentRefund.Auto,
 			&i.PaymentRefund.Status,
-			&i.PaymentRefund.ExternalRefundID,
-			&i.PaymentRefund.FailureReason,
 			&i.PaymentRefund.CreatedAt,
 			&i.PaymentRefund.UpdatedAt,
+			&i.PaymentRefund.StatusChangedAt,
 			&i.OrderNo,
+			&i.FailureReason,
 		); err != nil {
 			return nil, err
 		}
@@ -799,162 +870,121 @@ func (q *Queries) RefundsByRequestKeys(ctx context.Context, requestKeys []string
 	return items, nil
 }
 
-const resolveRefundCallFailed = `-- name: ResolveRefundCallFailed :one
-UPDATE payment.refunds
-SET status = 'FAILED',
-    failure_reason = $1,
-    updated_at = $2
-WHERE id = $3 AND status = 'ANOMALY'
-RETURNING id, payment_order_id, request_key, amount, currency, settlement_currency, settlement_amount, exchange_rate, settlement_overdue_at, auto, status, external_refund_id, failure_reason, created_at, updated_at
+const resolveRefundDuplicate = `-- name: ResolveRefundDuplicate :one
+UPDATE payment.refund_duplicates
+SET resolution = $1::text,
+    resolved_at = $2::timestamptz
+WHERE id = $3 AND resolution IS NULL
+RETURNING id, refund_id, attempt_id, found_at, resolution, resolved_at
 `
 
-type ResolveRefundCallFailedParams struct {
-	FailureReason *string
-	Now           time.Time
-	ID            uuid.UUID
+type ResolveRefundDuplicateParams struct {
+	Resolution string
+	Now        time.Time
+	ID         uuid.UUID
 }
 
-func (q *Queries) ResolveRefundCallFailed(ctx context.Context, arg ResolveRefundCallFailedParams) (PaymentRefund, error) {
-	row := q.db.QueryRow(ctx, resolveRefundCallFailed, arg.FailureReason, arg.Now, arg.ID)
-	var i PaymentRefund
+func (q *Queries) ResolveRefundDuplicate(ctx context.Context, arg ResolveRefundDuplicateParams) (PaymentRefundDuplicate, error) {
+	row := q.db.QueryRow(ctx, resolveRefundDuplicate, arg.Resolution, arg.Now, arg.ID)
+	var i PaymentRefundDuplicate
 	err := row.Scan(
 		&i.ID,
-		&i.PaymentOrderID,
-		&i.RequestKey,
-		&i.Amount,
-		&i.Currency,
-		&i.SettlementCurrency,
-		&i.SettlementAmount,
-		&i.ExchangeRate,
-		&i.SettlementOverdueAt,
-		&i.Auto,
-		&i.Status,
-		&i.ExternalRefundID,
-		&i.FailureReason,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.RefundID,
+		&i.AttemptID,
+		&i.FoundAt,
+		&i.Resolution,
+		&i.ResolvedAt,
 	)
 	return i, err
 }
 
-const resolveRefundRefunding = `-- name: ResolveRefundRefunding :one
-UPDATE payment.refunds
-SET status = 'REFUNDING',
-    external_refund_id = $1,
-    failure_reason = NULL,
-    updated_at = $2
-WHERE id = $3 AND status = 'ANOMALY'
-RETURNING id, payment_order_id, request_key, amount, currency, settlement_currency, settlement_amount, exchange_rate, settlement_overdue_at, auto, status, external_refund_id, failure_reason, created_at, updated_at
-`
-
-type ResolveRefundRefundingParams struct {
-	ExternalRefundID *string
-	Now              time.Time
-	ID               uuid.UUID
-}
-
-func (q *Queries) ResolveRefundRefunding(ctx context.Context, arg ResolveRefundRefundingParams) (PaymentRefund, error) {
-	row := q.db.QueryRow(ctx, resolveRefundRefunding, arg.ExternalRefundID, arg.Now, arg.ID)
-	var i PaymentRefund
-	err := row.Scan(
-		&i.ID,
-		&i.PaymentOrderID,
-		&i.RequestKey,
-		&i.Amount,
-		&i.Currency,
-		&i.SettlementCurrency,
-		&i.SettlementAmount,
-		&i.ExchangeRate,
-		&i.SettlementOverdueAt,
-		&i.Auto,
-		&i.Status,
-		&i.ExternalRefundID,
-		&i.FailureReason,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const reviveRefund = `-- name: ReviveRefund :one
-UPDATE payment.refunds
-SET status = $1,
-    external_refund_id = $2,
-    failure_reason = $3,
-    updated_at = $4
-WHERE id = $5 AND status = 'FAILED' AND failure_reason IN ('provider_not_found', 'admin_resolved')
-  AND (external_refund_id IS NULL OR external_refund_id = $2)
-RETURNING id, payment_order_id, request_key, amount, currency, settlement_currency, settlement_amount, exchange_rate, settlement_overdue_at, auto, status, external_refund_id, failure_reason, created_at, updated_at
-`
-
-type ReviveRefundParams struct {
-	Status           string
-	ExternalRefundID *string
-	FailureReason    *string
-	Now              time.Time
-	ID               uuid.UUID
-}
-
-func (q *Queries) ReviveRefund(ctx context.Context, arg ReviveRefundParams) (PaymentRefund, error) {
-	row := q.db.QueryRow(ctx, reviveRefund,
-		arg.Status,
-		arg.ExternalRefundID,
-		arg.FailureReason,
-		arg.Now,
-		arg.ID,
-	)
-	var i PaymentRefund
-	err := row.Scan(
-		&i.ID,
-		&i.PaymentOrderID,
-		&i.RequestKey,
-		&i.Amount,
-		&i.Currency,
-		&i.SettlementCurrency,
-		&i.SettlementAmount,
-		&i.ExchangeRate,
-		&i.SettlementOverdueAt,
-		&i.Auto,
-		&i.Status,
-		&i.ExternalRefundID,
-		&i.FailureReason,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const settleRefundAttempt = `-- name: SettleRefundAttempt :exec
+const setRefundAttemptResult = `-- name: SetRefundAttemptResult :one
 UPDATE payment.refund_attempts
 SET called_at = COALESCE(called_at, $1::timestamptz),
     lookup_failures = 0,
-    external_refund_id = $2,
-    state = $3
-WHERE refund_id = $4 AND closed_at IS NULL
+    external_refund_id = COALESCE(external_refund_id, $2::text),
+    state = $3::text,
+    failure_reason = $4::text,
+    closed_at = COALESCE(closed_at, $5::timestamptz)
+WHERE id = $6
+RETURNING id, refund_id, external_refund_id, called_at, lookup_failures, state, failure_reason, closed_at, created_at, settlement_amount, exchange_rate, settlement_overdue_at
 `
 
-type SettleRefundAttemptParams struct {
-	Now              time.Time
+type SetRefundAttemptResultParams struct {
+	CalledAt         *time.Time
 	ExternalRefundID *string
 	State            *string
-	RefundID         uuid.UUID
+	FailureReason    *string
+	ClosedAt         *time.Time
+	ID               uuid.UUID
 }
 
-func (q *Queries) SettleRefundAttempt(ctx context.Context, arg SettleRefundAttemptParams) error {
-	_, err := q.db.Exec(ctx, settleRefundAttempt,
-		arg.Now,
+func (q *Queries) SetRefundAttemptResult(ctx context.Context, arg SetRefundAttemptResultParams) (PaymentRefundAttempt, error) {
+	row := q.db.QueryRow(ctx, setRefundAttemptResult,
+		arg.CalledAt,
 		arg.ExternalRefundID,
 		arg.State,
-		arg.RefundID,
+		arg.FailureReason,
+		arg.ClosedAt,
+		arg.ID,
 	)
-	return err
+	var i PaymentRefundAttempt
+	err := row.Scan(
+		&i.ID,
+		&i.RefundID,
+		&i.ExternalRefundID,
+		&i.CalledAt,
+		&i.LookupFailures,
+		&i.State,
+		&i.FailureReason,
+		&i.ClosedAt,
+		&i.CreatedAt,
+		&i.SettlementAmount,
+		&i.ExchangeRate,
+		&i.SettlementOverdueAt,
+	)
+	return i, err
+}
+
+const setRefundStatus = `-- name: SetRefundStatus :one
+UPDATE payment.refunds
+SET status = $1,
+    updated_at = CASE WHEN status = $1 THEN updated_at ELSE $2::timestamptz END,
+    status_changed_at = CASE WHEN status = $1 THEN status_changed_at ELSE $2::timestamptz END
+WHERE id = $3
+RETURNING id, payment_order_id, request_key, amount, currency, auto, status, created_at, updated_at, status_changed_at
+`
+
+type SetRefundStatusParams struct {
+	Status string
+	Now    time.Time
+	ID     uuid.UUID
+}
+
+func (q *Queries) SetRefundStatus(ctx context.Context, arg SetRefundStatusParams) (PaymentRefund, error) {
+	row := q.db.QueryRow(ctx, setRefundStatus, arg.Status, arg.Now, arg.ID)
+	var i PaymentRefund
+	err := row.Scan(
+		&i.ID,
+		&i.PaymentOrderID,
+		&i.RequestKey,
+		&i.Amount,
+		&i.Currency,
+		&i.Auto,
+		&i.Status,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.StatusChangedAt,
+	)
+	return i, err
 }
 
 const settlementMissingRefundIDs = `-- name: SettlementMissingRefundIDs :many
-SELECT id
-FROM payment.refunds
-WHERE status = 'SUCCEEDED' AND settlement_amount IS NULL AND external_refund_id IS NOT NULL AND updated_at <= $1::timestamptz AND id > $2
-ORDER BY id
+SELECT r.id
+FROM payment.refunds r
+WHERE EXISTS (SELECT 1 FROM payment.refund_attempts a WHERE a.refund_id = r.id AND a.state = 'SUCCEEDED' AND a.settlement_amount IS NULL)
+    AND r.updated_at <= $1::timestamptz AND r.id > $2
+ORDER BY r.id
 LIMIT $3
 `
 
@@ -997,5 +1027,21 @@ type TouchPendingRefundParams struct {
 
 func (q *Queries) TouchPendingRefund(ctx context.Context, arg TouchPendingRefundParams) error {
 	_, err := q.db.Exec(ctx, touchPendingRefund, arg.Now, arg.ID)
+	return err
+}
+
+const voidRefundClosure = `-- name: VoidRefundClosure :exec
+UPDATE payment.refund_closures
+SET voided_at = $1::timestamptz
+WHERE id = $2 AND voided_at IS NULL
+`
+
+type VoidRefundClosureParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+func (q *Queries) VoidRefundClosure(ctx context.Context, arg VoidRefundClosureParams) error {
+	_, err := q.db.Exec(ctx, voidRefundClosure, arg.Now, arg.ID)
 	return err
 }

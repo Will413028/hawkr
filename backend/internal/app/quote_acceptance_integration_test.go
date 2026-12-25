@@ -586,7 +586,7 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 	}
 	box := newInbox(d, queue, logger)
 	provider := payment.NewFake()
-	payments, owners := newPayment(d, bus, queue, box, provider, nil, nil, logger)
+	payments, owners := newPayment(d, bus, queue, box, provider, nil, logger)
 	registry, err := gcis.New(gcis.Config{BaseURL: "https://example.test"})
 	if err != nil {
 		t.Fatal(err)
@@ -594,29 +594,31 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 	storeLookup := &sellerStoreAccountLookup{}
 	catalogModule := newCatalogWithContentMatch(d, bus, med, buyers, queue, measureLookup, contentMatch, clock, storeLookup.accountID, storeLookup.lockNotRetired)
 	sellers := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: med, Orders: noOrders{},
+		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: med,
 		ProductStores: sellerProducts{catalog: catalogModule}, ProfileProducts: sellerProducts{catalog: catalogModule}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
 	})
 	measureLookup.bind(sellers)
 	storeLookup.bind(sellers)
 	owners.bind(sellers)
-	couponModule := newCoupon(d, sellers, buyers, ordering.NewReader(d, time.Now), bus)
-	cartModule := newCart(d, catalogModule, sellers, buyers)
+	couponModule := newCoupon(d, queue, sellers, buyers, ordering.NewReader(d, time.Now), bus)
+	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
 	workspace := &sellerWorkspace{}
 	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, med, workspace, logger)
 	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
 		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
 	workspace.bind(notificationModule)
-	procurementModule := procurement.New(procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, attachments, bus, logger))
+	procurementDeps := procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, attachments, bus, logger)
+	procurementDeps.Enqueuer, procurementDeps.Parties = queue, accountParties(sellers, buyers)
+	procurementModule := procurement.New(procurementDeps)
 	events.Subscribe(bus, orderingModule.OnStoreSuspended)
-	subscribeProcurement(bus, d, media.NewFake(), logger)
+	subscribeProcurement(bus, d, queue, queue, media.NewFake(), logger)
 	return quoteModules{accounts: accounts, buyers: buyers, sellers: sellers, ordering: orderingModule, procurement: procurementModule, media: attachments, bus: bus}
 }
 
 func paymentSucceeded(orderNo string, amount int64) payment.PaymentChanged {
 	return payment.PaymentChanged{
-		PaymentID: uuid.NewV7(), Status: payment.PaymentSucceeded,
+		PaymentID: uuid.NewV7(), Status: payment.PaymentSucceeded, PaidAt: new(time.Now().UTC()),
 		Orders: []payment.PaymentOrderReceivable{{OrderNo: orderNo, Amount: amount, Currency: "TWD"}},
 	}
 }

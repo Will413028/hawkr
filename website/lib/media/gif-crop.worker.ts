@@ -5,6 +5,7 @@ import {
 	type ParsedGif,
 	parseGIF,
 } from "gifuct-js";
+import { CodedError, type ErrorCode } from "@/lib/errors/coded";
 import {
 	calculateContainedOutputSize,
 	calculateCropContainRect,
@@ -44,12 +45,12 @@ interface PreviousFrameState {
 	restorePatch: ImageData | null;
 }
 
-class WorkerCropError extends Error {
+class WorkerCropError extends CodedError {
 	constructor(
-		readonly code: GifCropErrorCode,
-		message: string,
+		readonly failure: GifCropErrorCode,
+		code: ErrorCode,
 	) {
-		super(message);
+		super(code);
 	}
 }
 
@@ -64,10 +65,7 @@ function assertCanvasContext(
 ): OffscreenCanvasRenderingContext2D {
 	const context = canvas.getContext("2d", { willReadFrequently: true });
 	if (!context) {
-		throw new WorkerCropError(
-			"unsupported-browser",
-			"目前的瀏覽器無法處理 GIF 動畫，請更新瀏覽器後再試。",
-		);
+		throw new WorkerCropError("unsupported-browser", "gif.browserUnsupported");
 	}
 	return context;
 }
@@ -85,7 +83,7 @@ function validateRequest(
 		width <= 0 ||
 		height <= 0
 	) {
-		throw new WorkerCropError("invalid-file", "GIF 圖片尺寸無效，請更換檔案。");
+		throw new WorkerCropError("invalid-file", "gif.sizeInvalid");
 	}
 	const logicalPixels = width * height;
 	if (
@@ -94,13 +92,10 @@ function validateRequest(
 		logicalPixels > GIF_CROP_MAX_LOGICAL_PIXELS ||
 		frames.length > GIF_CROP_MAX_SOURCE_FRAMES
 	) {
-		throw new WorkerCropError(
-			"resource-limit",
-			"這個 GIF 的尺寸或動畫幀數太大，請縮小或縮短動畫後再試。",
-		);
+		throw new WorkerCropError("resource-limit", "gif.tooComplex");
 	}
 	if (frames.length < 1) {
-		throw new WorkerCropError("invalid-file", "GIF 沒有可讀取的動畫畫面。");
+		throw new WorkerCropError("invalid-file", "gif.noFrames");
 	}
 	let decodedPixels = 0;
 	for (const [frameIndex, record] of frames.entries()) {
@@ -122,10 +117,7 @@ function validateRequest(
 			descriptor.left + descriptor.width > width ||
 			descriptor.top + descriptor.height > height
 		) {
-			throw new WorkerCropError(
-				"invalid-file",
-				"GIF 動畫畫面尺寸無效，請更換檔案。",
-			);
+			throw new WorkerCropError("invalid-file", "gif.frameSizeInvalid");
 		}
 		const patchPixels = descriptor.width * descriptor.height;
 		if (
@@ -133,10 +125,7 @@ function validateRequest(
 			(frameIndex <= decodeThroughIndex &&
 				decodedPixels > GIF_CROP_MAX_DECODED_PIXELS - patchPixels)
 		) {
-			throw new WorkerCropError(
-				"resource-limit",
-				"這個 GIF 的尺寸或動畫幀數太大，請縮小或縮短動畫後再試。",
-			);
+			throw new WorkerCropError("resource-limit", "gif.tooComplex");
 		}
 		if (frameIndex <= decodeThroughIndex) decodedPixels += patchPixels;
 	}
@@ -149,7 +138,7 @@ function validateRequest(
 		x + cropWidth > width + 1 ||
 		y + cropHeight > height + 1
 	) {
-		throw new WorkerCropError("invalid-crop", "圖片取景範圍無效，請重新調整。");
+		throw new WorkerCropError("invalid-crop", "gif.cropInvalidAdjust");
 	}
 }
 
@@ -229,17 +218,14 @@ function applyPreviousDisposal(
 
 function processGif(request: GifCropWorkerRequest): ArrayBuffer {
 	if (request.buffer.byteLength > GIF_CROP_MAX_BYTES) {
-		throw new WorkerCropError(
-			"resource-limit",
-			"GIF 超過 10 MB，請先縮小檔案後再試。",
-		);
+		throw new WorkerCropError("resource-limit", "gif.tooLarge");
 	}
 	let preflight: ReturnType<typeof preflightAnimatedGif>;
 	try {
 		preflight = preflightAnimatedGif(request.buffer);
 	} catch (error) {
 		if (error instanceof GifPreflightError) {
-			throw new WorkerCropError(error.code, error.message);
+			throw new WorkerCropError(error.failure, error.code);
 		}
 		throw error;
 	}
@@ -249,7 +235,7 @@ function processGif(request: GifCropWorkerRequest): ArrayBuffer {
 	} catch (error) {
 		throw new WorkerCropError(
 			"invalid-crop",
-			error instanceof Error ? error.message : "GIF 編輯設定無效，請重新調整。",
+			error instanceof CodedError ? error.code : "gif.editInvalid",
 		);
 	}
 	const selectedDecodedPixels =
@@ -258,16 +244,13 @@ function processGif(request: GifCropWorkerRequest): ArrayBuffer {
 		!Number.isFinite(selectedDecodedPixels) ||
 		selectedDecodedPixels > GIF_CROP_MAX_DECODED_PIXELS
 	) {
-		throw new WorkerCropError(
-			"resource-limit",
-			"這段 GIF 的解碼處理量過大，請提早結束時間，或改用尺寸較小的原始 GIF。",
-		);
+		throw new WorkerCropError("resource-limit", "gif.decodeTooHeavy");
 	}
 	let parsed: ParsedGif;
 	try {
 		parsed = parseGIF(request.buffer);
 	} catch {
-		throw new WorkerCropError("invalid-file", "GIF 檔案已損壞或無法讀取。");
+		throw new WorkerCropError("invalid-file", "gif.corrupt");
 	}
 	const width = parsed.lsd.width;
 	const height = parsed.lsd.height;
@@ -277,10 +260,7 @@ function processGif(request: GifCropWorkerRequest): ArrayBuffer {
 		height !== preflight.height ||
 		frames.length !== preflight.frameCount
 	) {
-		throw new WorkerCropError(
-			"invalid-file",
-			"GIF 檔案結構不一致，請更換檔案。",
-		);
+		throw new WorkerCropError("invalid-file", "gif.structureMismatch");
 	}
 	validateRequest(request, width, height, frames, editPlan.decodeThroughIndex);
 	const loopCount = preflight.loopCount;
@@ -292,10 +272,7 @@ function processGif(request: GifCropWorkerRequest): ArrayBuffer {
 			(delay, index) => delay !== preflight.frameDelaysMs[index],
 		)
 	) {
-		throw new WorkerCropError(
-			"invalid-file",
-			"GIF 動畫時間結構不一致，請更換檔案。",
-		);
+		throw new WorkerCropError("invalid-file", "gif.timingMismatch");
 	}
 	const maxOutput = Math.max(4, Math.floor(request.maxOutput));
 	const output = calculateContainedOutputSize(
@@ -317,19 +294,13 @@ function processGif(request: GifCropWorkerRequest): ArrayBuffer {
 		0,
 	);
 	if (encodedFrameCount > GIF_CROP_MAX_FRAMES) {
-		throw new WorkerCropError(
-			"resource-limit",
-			"調整後的 GIF 畫面超過 180 幀，請降低流暢度或縮短動畫後再試。",
-		);
+		throw new WorkerCropError("resource-limit", "gif.tooManyFrames");
 	}
 	if (
 		output.width * output.height * encodedFrameCount >
 		GIF_CROP_MAX_OUTPUT_PIXELS
 	) {
-		throw new WorkerCropError(
-			"output-resource-limit",
-			"GIF 處理量較大，請降低輸出尺寸、流暢度，或縮短動畫後再試。",
-		);
+		throw new WorkerCropError("output-resource-limit", "gif.tooHeavy");
 	}
 	const logicalCanvas = new OffscreenCanvas(width, height);
 	const logicalContext = assertCanvasContext(logicalCanvas);
@@ -351,10 +322,10 @@ function processGif(request: GifCropWorkerRequest): ArrayBuffer {
 		try {
 			frame = decompressFrame(record, parsed.gct, true);
 		} catch {
-			throw new WorkerCropError("invalid-file", "GIF 動畫畫面無法解碼。");
+			throw new WorkerCropError("invalid-file", "gif.frameUndecodable");
 		}
 		if (!frame?.patch) {
-			throw new WorkerCropError("invalid-file", "GIF 動畫畫面內容不完整。");
+			throw new WorkerCropError("invalid-file", "gif.frameIncomplete");
 		}
 		const dims = frame.dims;
 		const restorePatch =
@@ -432,7 +403,7 @@ function processGif(request: GifCropWorkerRequest): ArrayBuffer {
 			if (encoder.bytesView().byteLength > GIF_CROP_MAX_BYTES) {
 				throw new WorkerCropError(
 					"output-too-large",
-					"調整後的 GIF 超過 10 MB，請降低輸出尺寸或流暢度後再試。",
+					"gif.outputTooLargeReduce",
 				);
 			}
 		} while (remainingDelayMs > 0);
@@ -441,10 +412,7 @@ function processGif(request: GifCropWorkerRequest): ArrayBuffer {
 	encoder.finish();
 	const bytes = encoder.bytes();
 	if (bytes.byteLength > GIF_CROP_MAX_BYTES) {
-		throw new WorkerCropError(
-			"output-too-large",
-			"調整後的 GIF 超過 10 MB，請縮短動畫或改用較小的 GIF。",
-		);
+		throw new WorkerCropError("output-too-large", "gif.outputTooLargeShorten");
 	}
 	const outputBuffer = new Uint8Array(bytes.byteLength);
 	outputBuffer.set(bytes);
@@ -457,12 +425,12 @@ workerScope.onmessage = (event) => {
 		const buffer = processGif(event.data);
 		workerScope.postMessage({ type: "done", buffer }, [buffer]);
 	} catch (error) {
+		const failure =
+			error instanceof WorkerCropError ? error.failure : "processing-failed";
 		const code =
-			error instanceof WorkerCropError ? error.code : "processing-failed";
-		const message =
 			error instanceof WorkerCropError
-				? error.message
-				: "GIF 動畫處理失敗，原圖尚未上傳。請重試或更換圖片。";
-		workerScope.postMessage({ type: "error", code, message });
+				? error.code
+				: "gif.processFailedNotUploaded";
+		workerScope.postMessage({ type: "error", failure, code });
 	}
 };

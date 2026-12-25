@@ -25,16 +25,12 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type accounts struct{}
 
-func (accounts) LockAccount(context.Context, int64) error                   { return nil }
+func (accounts) LockAccount(context.Context, int64) (bool, error)           { return false, nil }
 func (accounts) RemoveRole(context.Context, identity.RemoveRoleInput) error { return nil }
 func (accounts) GrantRole(context.Context, identity.GrantRoleInput) error   { return nil }
 func (accounts) Account(_ context.Context, id int64) (identity.Account, error) {
 	return identity.Account{ID: id, Lifecycle: identity.LifecycleActive}, nil
 }
-
-type noOrders struct{}
-
-func (noOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return false, nil }
 
 type queue struct{ args []river.JobArgs }
 
@@ -59,9 +55,21 @@ func TestCloseKeepsTheImagesAndTheirAssets(t *testing.T) {
 	}
 	jobs := &queue{}
 	bus := events.NewBus()
-	s := New(Deps{DB: d, Events: bus, Jobs: jobs, Identity: accounts{}, Orders: noOrders{}, Now: time.Now})
-	closed, err := s.CloseCurrent(ctx, accountID)
-	if err != nil {
+	s := New(Deps{DB: d, Events: bus, Jobs: jobs, Identity: accounts{}, Now: time.Now})
+	if _, err := s.CloseCurrent(ctx, accountID); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.InTx(ctx, func(ctx context.Context) error {
+		_, err := s.CloseIfClosing(ctx, storeID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var closed struct {
+		Status            string
+		LogoKey, CoverKey *string
+	}
+	if err := d.Conn(ctx).QueryRow(ctx, "SELECT status, logo_key, cover_key FROM seller.stores WHERE store_id = $1", storeID).Scan(&closed.Status, &closed.LogoKey, &closed.CoverKey); err != nil {
 		t.Fatal(err)
 	}
 	if closed.Status != "CLOSED" || closed.LogoKey == nil || closed.CoverKey == nil {

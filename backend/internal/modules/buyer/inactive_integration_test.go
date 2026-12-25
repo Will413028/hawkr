@@ -188,6 +188,39 @@ func TestLockNotClosedBlocksBeginDeletionUntilCommit(t *testing.T) {
 	}
 }
 
+func TestLockExistingSkipsClosedBuyersAndBlocksClosingUntilCommit(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	open, closed := profile(t, f, 95), profile(t, f, 96)
+	must(t, f.module.CloseForDeletion(ctx, closed.BuyerID))
+	if _, err := f.module.LockExisting(ctx, []int64{open.BuyerID}); err == nil {
+		t.Fatal("沒有 transaction 時要拒絕")
+	}
+	done := make(chan error, 1)
+	must(t, f.database.InTx(ctx, func(txCtx context.Context) error {
+		got, err := f.module.LockExisting(txCtx, []int64{open.BuyerID, closed.BuyerID, 999999})
+		if err != nil {
+			return err
+		}
+		if len(got) != 1 || got[0] != open.BuyerID {
+			t.Errorf("只回還沒關閉的買家：%v", got)
+		}
+		go func() { done <- f.module.CloseForDeletion(ctx, open.BuyerID) }()
+		if err := waitForBuyerLock(ctx, f); err != nil {
+			return err
+		}
+		select {
+		case err := <-done:
+			t.Errorf("鎖還在時不該關閉完成：%v", err)
+		default:
+		}
+		return nil
+	}))
+	must(t, <-done)
+}
+
 func TestPubClosedBuyersIsInlined(t *testing.T) {
 	t.Parallel()
 	f := setup(t)

@@ -24,13 +24,13 @@ func invalid(l uitext.Locale, err error) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, hashtag.ErrEmpty):
-		return apperr.InvalidInput("%s", text.HashtagEmpty(l))
+		return apperr.ForUser(apperr.KindInvalidInput, text.HashtagEmpty(l))
 	case errors.Is(err, hashtag.ErrInvalidChars):
-		return apperr.InvalidInput("%s", text.HashtagInvalidChars(l))
+		return apperr.ForUser(apperr.KindInvalidInput, text.HashtagInvalidChars(l))
 	case errors.Is(err, hashtag.ErrLength):
-		return apperr.InvalidInput("%s", text.HashtagLength(l, text.HashtagLengthArgs{Max: MaxLength}))
+		return apperr.ForUser(apperr.KindInvalidInput, text.HashtagLength(l, text.HashtagLengthArgs{Max: MaxLength}))
 	case errors.Is(err, hashtag.ErrTooMany):
-		return apperr.InvalidInput("%s", text.HashtagTooMany(l, text.HashtagTooManyArgs{Max: MaxCount}))
+		return apperr.ForUser(apperr.KindInvalidInput, text.HashtagTooMany(l, text.HashtagTooManyArgs{Max: MaxCount}))
 	}
 	return err
 }

@@ -2,6 +2,7 @@ import { createClient } from "@connectrpc/connect";
 import { uploadSecureFile } from "@hawkr/api/connect/upload";
 import { MediaAppService } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb";
 import { authedTransport } from "@/lib/connect/transport";
+import { CodedError } from "@/lib/errors/coded";
 
 export interface SecureUploadResult {
 	stagedToken: string;
@@ -17,12 +18,10 @@ export async function uploadSecureDocument(
 	onProgress?: (ratio: number) => void,
 ): Promise<SecureUploadResult> {
 	if (!file.type.startsWith("image/") && file.type !== "application/pdf") {
-		throw new Error("僅支援圖片或 PDF 檔案");
+		throw new CodedError("upload.imageOrPdfOnly");
 	}
 	if (file.size > DEFAULT_MAX_BYTES) {
-		throw new Error(
-			`檔案太大（${formatBytes(file.size)}），請壓縮到 10 MB 以下再試`,
-		);
+		throw new CodedError("upload.tooLarge", { size: formatBytes(file.size) });
 	}
 	const client = createClient(MediaAppService, authedTransport());
 	const { stagedToken } = await uploadSecureFile(client, file, {

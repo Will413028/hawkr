@@ -737,6 +737,7 @@ message TerminationInput {
   // 而且本措施的帳號與來源的身分快照命中（Measure.linked_accounts 列出命中的帳號，伺服器再驗證一次）；同一個來源對同一個帳號只能有一筆生效中的關聯終止
   // （already_exists）。來源撤銷時這筆一併撤銷。
   string source_measure_id = 3;
+  optional bool cancel_unshipped_orders = 4 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // ViolationBasis 是措施依據的認定：新的認定與引用的既有認定，合計至少一筆。引用的認定必須是同一個帳號、仍生效的。

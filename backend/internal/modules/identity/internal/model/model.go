@@ -80,6 +80,7 @@ type Account struct {
 
 	Lifecycle Lifecycle
 	Deleted   bool
+	Erasable  bool
 	CreatedAt time.Time
 }
 
@@ -222,6 +223,11 @@ type AccountCreated struct {
 type AccountDeleted struct {
 	AccountID int64
 	DeletedAt time.Time
+}
+
+type AccountErasable struct {
+	AccountID  int64
+	ErasableAt time.Time
 }
 
 type AccessConfig struct {

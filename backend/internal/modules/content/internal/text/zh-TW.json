@@ -1,0 +1,91 @@
+{
+  "staff": {
+    "app_version.app_type_required": {
+      "message": "請選擇買家或賣家 App",
+      "description": "版本門檻沒有指定是哪一種 App。"
+    },
+    "app_version.minimum_version_format": {
+      "message": "最低版本 \"{version}\" 必須是三段數字，例如 1.2.3",
+      "params": {
+        "version": {
+          "type": "string"
+        }
+      },
+      "description": "最低版本不是三段數字。version 是管理員輸入的值。"
+    },
+    "app_version.not_found": {
+      "message": "這組版本門檻不存在",
+      "description": "指定 App 的版本門檻還沒有設定。"
+    },
+    "app_version.store_url_scheme": {
+      "message": "商店網址只接受 https://、itms-apps:// 開頭",
+      "description": "商店網址的 scheme 不在允許的範圍。"
+    },
+    "banner.action_required": {
+      "message": "請選擇點擊行為",
+      "description": "沒有選點擊行為。"
+    },
+    "banner.active_limit": {
+      "message": "上架中的 banner 最多 {max} 則，請先下架其他 banner",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "啟用中的 banner 已到上限。max 是上限則數。"
+    },
+    "banner.button_text_too_long": {
+      "message": "按鈕文字不可超過 {max} 個字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "按鈕文字超過上限。max 是上限字數。"
+    },
+    "banner.ends_before_start": {
+      "message": "結束時間必須晚於開始時間",
+      "description": "顯示期間的結束不晚於開始。"
+    },
+    "banner.images_required": {
+      "message": "新增 banner 必須上傳預覽圖與彈窗圖",
+      "description": "建立時缺任一張圖。"
+    },
+    "banner.not_found": {
+      "message": "找不到這則 banner",
+      "description": "指定的 banner 不存在。"
+    },
+    "banner.post_id_format": {
+      "message": "貼文 ID 格式不正確",
+      "description": "管理員輸入的貼文 ID 不是 UUID。"
+    },
+    "banner.post_not_public": {
+      "message": "找不到這則貼文，或貼文目前不公開",
+      "description": "目標貼文不存在或不公開。"
+    },
+    "banner.post_target_required": {
+      "message": "請指定要連到的貼文",
+      "description": "點擊行為是貼文，但沒有填目標。"
+    },
+    "banner.product_id_format": {
+      "message": "商品 ID 格式不正確",
+      "description": "管理員輸入的商品 ID 不是 UUID。"
+    },
+    "banner.product_not_public": {
+      "message": "找不到這個商品，或商品目前不公開",
+      "description": "目標商品不存在或不公開。"
+    },
+    "banner.product_target_required": {
+      "message": "請指定要連到的商品",
+      "description": "點擊行為是商品，但沒有填目標。"
+    },
+    "banner.title_required": {
+      "message": "標題必填",
+      "description": "banner 沒有填標題。"
+    },
+    "banner.url_scheme": {
+      "message": "網址必須是 http:// 或 https:// 開頭",
+      "description": "點擊行為是開網址，但網址不是 http 或 https。"
+    }
+  }
+}

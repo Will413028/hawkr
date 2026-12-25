@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hawkr/admin/reviewqueue/v1alpha1/review_queue.proto.
  */
 export const file_hawkr_admin_reviewqueue_v1alpha1_review_queue: GenFile = /*@__PURE__*/
-  fileDesc("CjNoYXdrci9hZG1pbi9yZXZpZXdxdWV1ZS92MWFscGhhMS9yZXZpZXdfcXVldWUucHJvdG8SIGhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExIoUBChZMaXN0UmV2aWV3UXVldWVSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEkQKBWtpbmRzGAMgAygOMjUuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUmV2aWV3UXVldWVJdGVtS2luZCJ0ChdMaXN0UmV2aWV3UXVldWVSZXNwb25zZRJACgVpdGVtcxgBIAMoCzIxLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlJldmlld1F1ZXVlSXRlbRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkivAYKD1Jldmlld1F1ZXVlSXRlbRJICgRraW5kGAEgASgOMjUuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUmV2aWV3UXVldWVJdGVtS2luZEID4EECEhMKCXJlcG9ydF9pZBgCIAEoCUgAEhEKB2Nhc2VfaWQYAyABKAlIABJICgxjYXNlX2lucXVpcnkYBCABKAsyMC5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5DYXNlSW5xdWlyeVJlZkgAEhwKEmF1dGhvcml0eV9vcmRlcl9pZBgFIAEoCUgAElAKEGF1dGhvcml0eV90YXJnZXQYBiABKAsyNC5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5BdXRob3JpdHlUYXJnZXRSZWZIABJOCg9tZWFzdXJlX3JlcXVlc3QYByABKAsyMy5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5NZWFzdXJlUmVxdWVzdFJlZkgAEhQKCm1lYXN1cmVfaWQYCCABKAlIABJOCg9reWNfYXBwbGljYXRpb24YCSABKAsyMy5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5LWUNBcHBsaWNhdGlvblJlZkgAEk4KD3BheW1lbnRfYWNjb3VudBgKIAEoCzIzLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlBheW1lbnRBY2NvdW50UmVmSAASVQoTc2hhcmVkX2JhbmtfYWNjb3VudBgLIAEoCzI2Lmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlNoYXJlZEJhbmtBY2NvdW50UmVmSAASHAoSbW9kZXJhdGlvbl9jYXNlX2lkGA8gASgJSAASGQoPbWF0Y2hfcmV2aWV3X2lkGBAgASgJSAASEAoIc3RvcmVfaWQYDCABKAkSEgoKc3RvcmVfbmFtZRgNIAEoCRI2CghkZWFkbGluZRgOIAEoCzIfLmhhd2tyLmNvbW1vbi52MWFscGhhMS5EZWFkbGluZUID4EECQgkKB3N1YmplY3QiNQoOQ2FzZUlucXVpcnlSZWYSDwoHY2FzZV9pZBgBIAEoCRISCgppbnF1aXJ5X2lkGAIgASgJIkwKEkF1dGhvcml0eVRhcmdldFJlZhIQCghvcmRlcl9pZBgBIAEoCRIQCghwb3NpdGlvbhgCIAEoBRISCgphY2NvdW50X2lkGAMgASgJIjsKEU1lYXN1cmVSZXF1ZXN0UmVmEhIKCm1lYXN1cmVfaWQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCSIlChFQYXltZW50QWNjb3VudFJlZhIQCghzdG9yZV9pZBgBIAEoCSI+ChRTaGFyZWRCYW5rQWNjb3VudFJlZhISCgptZWFzdXJlX2lkGAEgASgJEhIKCmFjY291bnRfaWQYAiABKAkiPQoRS1lDQXBwbGljYXRpb25SZWYSEAoIc3RvcmVfaWQYASABKAkSFgoOYXBwbGljYXRpb25faWQYAiABKAkqzQUKE1Jldmlld1F1ZXVlSXRlbUtpbmQSJgoiUkVWSUVXX1FVRVVFX0lURU1fS0lORF9VTlNQRUNJRklFRBAAEigKJFJFVklFV19RVUVVRV9JVEVNX0tJTkRfUkVQT1JUX1RSSUFHRRABEigKJFJFVklFV19RVUVVRV9JVEVNX0tJTkRfQ0FTRV9ERUNJU0lPThACEi8KK1JFVklFV19RVUVVRV9JVEVNX0tJTkRfQ0FTRV9JTlFVSVJZX09WRVJEVUUQAxIqCiZSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX0FVVEhPUklUWV9PUkRFUhAEEjIKLlJFVklFV19RVUVVRV9JVEVNX0tJTkRfQVVUSE9SSVRZX1RBUkdFVF9OT1RJQ0UQBRIpCiVSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX01FQVNVUkVfQVBQRUFMEAYSLworUkVWSUVXX1FVRVVFX0lURU1fS0lORF9NRUFTVVJFX0xJRlRfUkVRVUVTVBAHEikKJVJFVklFV19RVUVVRV9JVEVNX0tJTkRfTUVBU1VSRV9SRVZJRVcQCBIqCiZSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX0tZQ19BUFBMSUNBVElPThAJEjgKNFJFVklFV19RVUVVRV9JVEVNX0tJTkRfUEFZTUVOVF9BQ0NPVU5UX0NSRUFURV9GQUlMRUQQChIuCipSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1NIQVJFRF9CQU5LX0FDQ09VTlQQCxI2CjJSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1BBWU1FTlRfQUNDT1VOVF9QVVJHRV9TVFVDSxAMEioKJlJFVklFV19RVUVVRV9JVEVNX0tJTkRfTU9ERVJBVElPTl9DQVNFEA0SKAokUkVWSUVXX1FVRVVFX0lURU1fS0lORF9DT05URU5UX01BVENIEA4ypwEKF1Jldmlld1F1ZXVlQWRtaW5TZXJ2aWNlEosBCg9MaXN0UmV2aWV3UXVldWUSOC5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5MaXN0UmV2aWV3UXVldWVSZXF1ZXN0GjkuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuTGlzdFJldmlld1F1ZXVlUmVzcG9uc2UiA5ACAWIGcHJvdG8z", [file_hawkr_common_v1alpha1_deadline, file_google_api_field_behavior]);
+  fileDesc("CjNoYXdrci9hZG1pbi9yZXZpZXdxdWV1ZS92MWFscGhhMS9yZXZpZXdfcXVldWUucHJvdG8SIGhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExIoUBChZMaXN0UmV2aWV3UXVldWVSZXF1ZXN0EhEKCXBhZ2Vfc2l6ZRgBIAEoBRISCgpwYWdlX3Rva2VuGAIgASgJEkQKBWtpbmRzGAMgAygOMjUuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUmV2aWV3UXVldWVJdGVtS2luZCJ0ChdMaXN0UmV2aWV3UXVldWVSZXNwb25zZRJACgVpdGVtcxgBIAMoCzIxLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlJldmlld1F1ZXVlSXRlbRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiuwgKD1Jldmlld1F1ZXVlSXRlbRJICgRraW5kGAEgASgOMjUuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUmV2aWV3UXVldWVJdGVtS2luZEID4EECEhMKCXJlcG9ydF9pZBgCIAEoCUgAEhEKB2Nhc2VfaWQYAyABKAlIABJICgxjYXNlX2lucXVpcnkYBCABKAsyMC5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5DYXNlSW5xdWlyeVJlZkgAEhwKEmF1dGhvcml0eV9vcmRlcl9pZBgFIAEoCUgAElAKEGF1dGhvcml0eV90YXJnZXQYBiABKAsyNC5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5BdXRob3JpdHlUYXJnZXRSZWZIABJOCg9tZWFzdXJlX3JlcXVlc3QYByABKAsyMy5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5NZWFzdXJlUmVxdWVzdFJlZkgAEhQKCm1lYXN1cmVfaWQYCCABKAlIABJOCg9reWNfYXBwbGljYXRpb24YCSABKAsyMy5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5LWUNBcHBsaWNhdGlvblJlZkgAEk4KD3BheW1lbnRfYWNjb3VudBgKIAEoCzIzLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlBheW1lbnRBY2NvdW50UmVmSAASVQoTc2hhcmVkX2JhbmtfYWNjb3VudBgLIAEoCzI2Lmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlNoYXJlZEJhbmtBY2NvdW50UmVmSAASHAoSbW9kZXJhdGlvbl9jYXNlX2lkGA8gASgJSAASGQoPbWF0Y2hfcmV2aWV3X2lkGBAgASgJSAASTAoOcGF5bWVudF9yZWZ1bmQYESABKAsyMi5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5QYXltZW50UmVmdW5kUmVmSAASXwoYcGF5bWVudF9yZWZ1bmRfZHVwbGljYXRlGBIgASgLMjsuaGF3a3IuYWRtaW4ucmV2aWV3cXVldWUudjFhbHBoYTEuUGF5bWVudFJlZnVuZER1cGxpY2F0ZVJlZkgAEk4KD3BheW1lbnRfZGlzcHV0ZRgTIAEoCzIzLmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLlBheW1lbnREaXNwdXRlUmVmSAASEAoIc3RvcmVfaWQYDCABKAkSEgoKc3RvcmVfbmFtZRgNIAEoCRI2CghkZWFkbGluZRgOIAEoCzIfLmhhd2tyLmNvbW1vbi52MWFscGhhMS5EZWFkbGluZUID4EECQgkKB3N1YmplY3QiNQoOQ2FzZUlucXVpcnlSZWYSDwoHY2FzZV9pZBgBIAEoCRISCgppbnF1aXJ5X2lkGAIgASgJIkwKEkF1dGhvcml0eVRhcmdldFJlZhIQCghvcmRlcl9pZBgBIAEoCRIQCghwb3NpdGlvbhgCIAEoBRISCgphY2NvdW50X2lkGAMgASgJIjsKEU1lYXN1cmVSZXF1ZXN0UmVmEhIKCm1lYXN1cmVfaWQYASABKAkSEgoKcmVxdWVzdF9pZBgCIAEoCSIlChFQYXltZW50QWNjb3VudFJlZhIQCghzdG9yZV9pZBgBIAEoCSI+ChRTaGFyZWRCYW5rQWNjb3VudFJlZhISCgptZWFzdXJlX2lkGAEgASgJEhIKCmFjY291bnRfaWQYAiABKAkiPQoRS1lDQXBwbGljYXRpb25SZWYSEAoIc3RvcmVfaWQYASABKAkSFgoOYXBwbGljYXRpb25faWQYAiABKAkiNwoQUGF5bWVudFJlZnVuZFJlZhIRCglyZWZ1bmRfaWQYASABKAkSEAoIb3JkZXJfbm8YAiABKAkiQwoZUGF5bWVudFJlZnVuZER1cGxpY2F0ZVJlZhIUCgxkdXBsaWNhdGVfaWQYASABKAkSEAoIb3JkZXJfbm8YAiABKAkiOQoRUGF5bWVudERpc3B1dGVSZWYSEgoKZGlzcHV0ZV9pZBgBIAEoCRIQCghvcmRlcl9ubxgCIAEoCSq0BwoTUmV2aWV3UXVldWVJdGVtS2luZBImCiJSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1VOU1BFQ0lGSUVEEAASKAokUkVWSUVXX1FVRVVFX0lURU1fS0lORF9SRVBPUlRfVFJJQUdFEAESKAokUkVWSUVXX1FVRVVFX0lURU1fS0lORF9DQVNFX0RFQ0lTSU9OEAISLworUkVWSUVXX1FVRVVFX0lURU1fS0lORF9DQVNFX0lOUVVJUllfT1ZFUkRVRRADEioKJlJFVklFV19RVUVVRV9JVEVNX0tJTkRfQVVUSE9SSVRZX09SREVSEAQSMgouUkVWSUVXX1FVRVVFX0lURU1fS0lORF9BVVRIT1JJVFlfVEFSR0VUX05PVElDRRAFEikKJVJFVklFV19RVUVVRV9JVEVNX0tJTkRfTUVBU1VSRV9BUFBFQUwQBhIvCitSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX01FQVNVUkVfTElGVF9SRVFVRVNUEAcSKQolUkVWSUVXX1FVRVVFX0lURU1fS0lORF9NRUFTVVJFX1JFVklFVxAIEioKJlJFVklFV19RVUVVRV9JVEVNX0tJTkRfS1lDX0FQUExJQ0FUSU9OEAkSOAo0UkVWSUVXX1FVRVVFX0lURU1fS0lORF9QQVlNRU5UX0FDQ09VTlRfQ1JFQVRFX0ZBSUxFRBAKEi4KKlJFVklFV19RVUVVRV9JVEVNX0tJTkRfU0hBUkVEX0JBTktfQUNDT1VOVBALEjYKMlJFVklFV19RVUVVRV9JVEVNX0tJTkRfUEFZTUVOVF9BQ0NPVU5UX1BVUkdFX1NUVUNLEAwSKgomUkVWSUVXX1FVRVVFX0lURU1fS0lORF9NT0RFUkFUSU9OX0NBU0UQDRIoCiRSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX0NPTlRFTlRfTUFUQ0gQDhI2CjJSRVZJRVdfUVVFVUVfSVRFTV9LSU5EX1BBWU1FTlRfUkVGVU5EX05FRURTX0FDVElPThAPEjMKL1JFVklFV19RVUVVRV9JVEVNX0tJTkRfUEFZTUVOVF9SRUZVTkRfRFVQTElDQVRFEBASOwo3UkVWSUVXX1FVRVVFX0lURU1fS0lORF9QQVlNRU5UX0RJU1BVVEVfTkVFRFNfQVNTSUdOTUVOVBAREjsKN1JFVklFV19RVUVVRV9JVEVNX0tJTkRfUEFZTUVOVF9ESVNQVVRFX0RFQklUX1VOUkVBREFCTEUQEjKnAQoXUmV2aWV3UXVldWVBZG1pblNlcnZpY2USiwEKD0xpc3RSZXZpZXdRdWV1ZRI4Lmhhd2tyLmFkbWluLnJldmlld3F1ZXVlLnYxYWxwaGExLkxpc3RSZXZpZXdRdWV1ZVJlcXVlc3QaOS5oYXdrci5hZG1pbi5yZXZpZXdxdWV1ZS52MWFscGhhMS5MaXN0UmV2aWV3UXVldWVSZXNwb25zZSIDkAIBYgZwcm90bzM", [file_hawkr_common_v1alpha1_deadline, file_google_api_field_behavior]);
 
 /**
  * @generated from message hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueRequest
@@ -167,6 +167,24 @@ export type ReviewQueueItem = Message<"hawkr.admin.reviewqueue.v1alpha1.ReviewQu
      */
     value: string;
     case: "matchReviewId";
+  } | {
+    /**
+     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.PaymentRefundRef payment_refund = 17;
+     */
+    value: PaymentRefundRef;
+    case: "paymentRefund";
+  } | {
+    /**
+     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.PaymentRefundDuplicateRef payment_refund_duplicate = 18;
+     */
+    value: PaymentRefundDuplicateRef;
+    case: "paymentRefundDuplicate";
+  } | {
+    /**
+     * @generated from field: hawkr.admin.reviewqueue.v1alpha1.PaymentDisputeRef payment_dispute = 19;
+     */
+    value: PaymentDisputeRef;
+    case: "paymentDispute";
   } | { case: undefined; value?: undefined };
 
   /**
@@ -347,6 +365,72 @@ export const KYCApplicationRefSchema: GenMessage<KYCApplicationRef> = /*@__PURE_
   messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 8);
 
 /**
+ * @generated from message hawkr.admin.reviewqueue.v1alpha1.PaymentRefundRef
+ */
+export type PaymentRefundRef = Message<"hawkr.admin.reviewqueue.v1alpha1.PaymentRefundRef"> & {
+  /**
+   * @generated from field: string refund_id = 1;
+   */
+  refundId: string;
+
+  /**
+   * @generated from field: string order_no = 2;
+   */
+  orderNo: string;
+};
+
+/**
+ * Describes the message hawkr.admin.reviewqueue.v1alpha1.PaymentRefundRef.
+ * Use `create(PaymentRefundRefSchema)` to create a new message.
+ */
+export const PaymentRefundRefSchema: GenMessage<PaymentRefundRef> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 9);
+
+/**
+ * @generated from message hawkr.admin.reviewqueue.v1alpha1.PaymentRefundDuplicateRef
+ */
+export type PaymentRefundDuplicateRef = Message<"hawkr.admin.reviewqueue.v1alpha1.PaymentRefundDuplicateRef"> & {
+  /**
+   * @generated from field: string duplicate_id = 1;
+   */
+  duplicateId: string;
+
+  /**
+   * @generated from field: string order_no = 2;
+   */
+  orderNo: string;
+};
+
+/**
+ * Describes the message hawkr.admin.reviewqueue.v1alpha1.PaymentRefundDuplicateRef.
+ * Use `create(PaymentRefundDuplicateRefSchema)` to create a new message.
+ */
+export const PaymentRefundDuplicateRefSchema: GenMessage<PaymentRefundDuplicateRef> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 10);
+
+/**
+ * @generated from message hawkr.admin.reviewqueue.v1alpha1.PaymentDisputeRef
+ */
+export type PaymentDisputeRef = Message<"hawkr.admin.reviewqueue.v1alpha1.PaymentDisputeRef"> & {
+  /**
+   * @generated from field: string dispute_id = 1;
+   */
+  disputeId: string;
+
+  /**
+   * @generated from field: string order_no = 2;
+   */
+  orderNo: string;
+};
+
+/**
+ * Describes the message hawkr.admin.reviewqueue.v1alpha1.PaymentDisputeRef.
+ * Use `create(PaymentDisputeRefSchema)` to create a new message.
+ */
+export const PaymentDisputeRefSchema: GenMessage<PaymentDisputeRef> = /*@__PURE__*/
+  messageDesc(file_hawkr_admin_reviewqueue_v1alpha1_review_queue, 11);
+
+/**
  * ReviewQueueItemKind 是待辦的種類。值的順序不是排序依據：排序是期限。
  *
  * @generated from enum hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind
@@ -452,6 +536,26 @@ export enum ReviewQueueItemKind {
    * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_CONTENT_MATCH = 14;
    */
   CONTENT_MATCH = 14,
+
+  /**
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_NEEDS_ACTION = 15;
+   */
+  PAYMENT_REFUND_NEEDS_ACTION = 15,
+
+  /**
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_DUPLICATE = 16;
+   */
+  PAYMENT_REFUND_DUPLICATE = 16,
+
+  /**
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_NEEDS_ASSIGNMENT = 17;
+   */
+  PAYMENT_DISPUTE_NEEDS_ASSIGNMENT = 17,
+
+  /**
+   * @generated from enum value: REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_DEBIT_UNREADABLE = 18;
+   */
+  PAYMENT_DISPUTE_DEBIT_UNREADABLE = 18,
 }
 
 /**

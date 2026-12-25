@@ -16,12 +16,28 @@ WHERE registered_by_admin_id = sqlc.arg(admin_id) AND request_id = sqlc.arg(requ
 INSERT INTO seller.authority_order_targets (order_id, position, account_id, store_id, product_ids)
 VALUES (sqlc.arg(order_id), sqlc.arg(position), sqlc.arg(account_id), sqlc.narg(store_id), sqlc.arg(product_ids)::uuid[]);
 
+-- name: InsertAuthorityOrderPrepurgedAccounts :exec
+INSERT INTO seller.authority_order_prepurged_accounts (order_id, account_id)
+SELECT sqlc.arg(order_id)::uuid, a.account_id
+FROM unnest(sqlc.arg(account_ids)::bigint[]) AS a(account_id);
+
 -- name: InsertAuthorityOrderPrepurgedStores :exec
 INSERT INTO seller.authority_order_prepurged_stores (order_id, store_id)
 SELECT DISTINCT t.order_id, s.store_id
 FROM seller.authority_order_targets t
 JOIN seller.stores s ON s.account_id = t.account_id AND (t.store_id IS NULL OR s.store_id = t.store_id)
 WHERE t.order_id = $1 AND s.pii_purged_at IS NOT NULL;
+
+-- name: InsertAuthorityOrderMissingEvidence :exec
+INSERT INTO seller.authority_order_missing_evidence (order_id, product_id)
+SELECT sqlc.arg(order_id)::uuid, unnest(sqlc.arg(product_ids)::uuid[])
+ON CONFLICT (order_id, product_id) DO NOTHING;
+
+-- name: AuthorityOrderMissingEvidence :many
+SELECT order_id, product_id
+FROM seller.authority_order_missing_evidence
+WHERE order_id = ANY(sqlc.arg(order_ids)::uuid[])
+ORDER BY order_id, product_id;
 
 -- name: AuthorityOrderByID :one
 SELECT *

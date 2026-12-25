@@ -92,6 +92,27 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.admin.payment.v1alpha1.PaymentDisputeAction",
+      "tsName": "PaymentDisputeAction",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.payment.v1alpha1.PaymentRefundAction",
+      "tsName": "PaymentRefundAction",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.admin.payment.v1alpha1.PaymentRefundDuplicateResolution",
+      "tsName": "PaymentRefundDuplicateResolution",
+      "tsModule": "@hawkr/api/gen/hawkr/admin/payment/v1alpha1/payment_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind",
       "tsName": "ReviewQueueItemKind",
       "tsModule": "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb",
@@ -820,6 +841,13 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.payment.v1alpha1.PaymentDisputeStatus",
+      "tsName": "PaymentDisputeStatus",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "inCatalog": true,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.payment.v1alpha1.PaymentMovementKind",
       "tsName": "PaymentMovementKind",
       "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
@@ -1167,6 +1195,13 @@
       "tsName": "ShippingRateKind",
       "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
       "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.seller.v1alpha1.StoreClosingKind",
+      "tsName": "StoreClosingKind",
+      "tsModule": "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb",
+      "inCatalog": false,
       "serverOwned": false
     },
     {

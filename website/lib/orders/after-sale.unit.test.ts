@@ -66,6 +66,21 @@ const enabled = (actions: object) =>
 const seller = (entry: ReturnType<typeof returned>, canHandle = true) =>
 	enabled(sellerActions(entry, { canHandle, now: NOW }));
 
+describe("a refund that was canceled", () => {
+	const revoked = refund(OrderRefundState.REVOKED, 100);
+	const done = refund(OrderRefundState.REFUNDED, 40);
+	const payable = create(OrderRefundSchema, {
+		amount: { currencyCode: "TWD", units: BigInt(100) },
+	}).amount;
+
+	it("is not counted as refunded money", () => {
+		expect(refundableMinor(payable, [revoked, done])).toBe(
+			refundableMinor(payable, [done]),
+		);
+		expect(isFullyRefunded(payable, [revoked])).toBe(false);
+	});
+});
+
 describe("the refund that needs attention", () => {
 	const done = refund(OrderRefundState.REFUNDED);
 	const running = refund(OrderRefundState.IN_PROGRESS);

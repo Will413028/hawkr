@@ -66,16 +66,16 @@ func TestQuoteCurrencyMustEqualTheRangeCurrency(t *testing.T) {
 func TestNormalizeCurrency(t *testing.T) {
 	q := validInput()
 	q.Currency = "USD"
-	_, err := normalizeQuote(q)
+	_, err := normalizeQuote(uitext.ZhTW, q)
 	wantInvalidField(t, err, "Currency")
 	q.Currency = ""
-	_, err = normalizeQuote(q)
+	_, err = normalizeQuote(uitext.ZhTW, q)
 	wantInvalidField(t, err, "Currency")
 	free := validInput()
 	free.Currency, free.GoodsAmount, free.ShippingAmount, free.TotalAmount = "", 0, 0, 0
-	_, err = normalizeQuote(free)
+	_, err = normalizeQuote(uitext.ZhTW, free)
 	wantInvalidField(t, err, "Currency")
-	got, err := normalizeQuote(validInput())
+	got, err := normalizeQuote(uitext.ZhTW, validInput())
 	if err != nil || got.Currency != "TWD" {
 		t.Fatalf("報價的幣別 = %q（%v）", got.Currency, err)
 	}

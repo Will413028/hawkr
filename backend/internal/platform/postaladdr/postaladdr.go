@@ -67,9 +67,9 @@ func Normalize(a Address, p Policy, field string) (Address, error) {
 	out := Address{RegionCode: a.RegionCode}
 	switch {
 	case a.RegionCode == "":
-		v = append(v, apperr.FieldViolation{Field: "region_code", Message: "region_code is required"})
+		v = append(v, apperr.DeveloperViolation("region_code", "region_code is required"))
 	case !slices.Contains(p.regions, a.RegionCode):
-		v = append(v, apperr.FieldViolation{Field: "region_code", Message: "region_code is not an enabled region"})
+		v = append(v, apperr.DeveloperViolation("region_code", "region_code is not an enabled region"))
 	default:
 		out, v = normalizeRegion(a, v)
 	}
@@ -82,7 +82,7 @@ func Normalize(a Address, p Policy, field string) (Address, error) {
 		for i := range v {
 			v[i].Field = field + "." + v[i].Field
 		}
-		return Address{}, apperr.InvalidInputFields(v, "invalid postal address")
+		return Address{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid postal address").WithViolations(v...)
 	}
 	return out, nil
 }
@@ -100,14 +100,14 @@ func normalizeTW(a Address, v []apperr.FieldViolation) (Address, []apperr.FieldV
 	if countyOK {
 		out.AdministrativeArea = county.Code
 	} else {
-		v = append(v, apperr.FieldViolation{Field: "administrative_area", Message: "administrative_area must be a twaddr county code"})
+		v = append(v, apperr.DeveloperViolation("administrative_area", "administrative_area must be a twaddr county code"))
 	}
 	town, townOK := twaddr.TownByCode(a.Locality)
 	switch {
 	case !townOK:
-		v = append(v, apperr.FieldViolation{Field: "locality", Message: "locality must be a twaddr town code"})
+		v = append(v, apperr.DeveloperViolation("locality", "locality must be a twaddr town code"))
 	case countyOK && town.CountyCode != county.Code:
-		v = append(v, apperr.FieldViolation{Field: "locality", Message: "locality does not belong to administrative_area"})
+		v = append(v, apperr.DeveloperViolation("locality", "locality does not belong to administrative_area"))
 	case countyOK:
 		out.Locality = town.Code
 		out.PostalCode = town.PostalCode
@@ -120,13 +120,13 @@ func normalizeFreeText(a Address, v []apperr.FieldViolation) (Address, []apperr.
 	var ok bool
 	var msg string
 	if out.PostalCode, ok, msg = trimmedWithin(a.PostalCode, maxPostalCode); !ok {
-		v = append(v, apperr.FieldViolation{Field: "postal_code", Message: "postal_code " + msg})
+		v = append(v, apperr.DeveloperViolation("postal_code", "postal_code "+msg))
 	}
 	if out.AdministrativeArea, ok, msg = trimmedWithin(a.AdministrativeArea, maxAreaRunes); !ok {
-		v = append(v, apperr.FieldViolation{Field: "administrative_area", Message: "administrative_area " + msg})
+		v = append(v, apperr.DeveloperViolation("administrative_area", "administrative_area "+msg))
 	}
 	if out.Locality, ok, msg = trimmedWithin(a.Locality, maxAreaRunes); !ok {
-		v = append(v, apperr.FieldViolation{Field: "locality", Message: "locality " + msg})
+		v = append(v, apperr.DeveloperViolation("locality", "locality "+msg))
 	}
 	return out, v
 }
@@ -142,14 +142,14 @@ func trimmedWithin(s string, limit int) (string, bool, string) {
 func normalizeLines(lines []string, minLines int) ([]string, []apperr.FieldViolation) {
 	var v []apperr.FieldViolation
 	if len(lines) < minLines || len(lines) > maxLines {
-		v = append(v, apperr.FieldViolation{Field: "address_lines", Message: "address_lines has an invalid number of lines"})
+		v = append(v, apperr.DeveloperViolation("address_lines", "address_lines has an invalid number of lines"))
 		return nil, v
 	}
 	var out []string
 	for i, l := range lines {
 		t := strings.TrimSpace(l)
 		if n := utf8.RuneCountInString(t); n < 1 || n > maxLineRunes {
-			v = append(v, apperr.FieldViolation{Field: apperr.IndexedField("address_lines", i), Message: "address line must be 1 to 255 characters"})
+			v = append(v, apperr.DeveloperViolation(apperr.IndexedField("address_lines", i), "address line must be 1 to 255 characters"))
 			continue
 		}
 		out = append(out, t)

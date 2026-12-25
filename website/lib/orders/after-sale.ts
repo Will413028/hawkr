@@ -37,7 +37,9 @@ function minor(money: MoneyValue | undefined): bigint {
 }
 
 export function refundedMinor(refunds: readonly OrderRefund[]): bigint {
-	return refunds.reduce((sum, refund) => sum + minor(refund.amount), BigInt(0));
+	return refunds
+		.filter((refund) => refund.state !== OrderRefundState.REVOKED)
+		.reduce((sum, refund) => sum + minor(refund.amount), BigInt(0));
 }
 
 export function refundableMinor(

@@ -78,7 +78,7 @@ func currentStore() model.Store {
 			Address: &postaladdr.Address{RegionCode: "TW", PostalCode: "100", AdministrativeArea: "63000", Locality: "63000050"},
 		},
 		StoreID: 11, StoreCode: 2600000001, AccountID: 7, Currency: "TWD", Version: 3, Status: model.Active, Sanctions: model.NoSanctions(),
-		Conditions: model.Conditions{Derived: true, Active: true, NotPendingDeletion: true, StoreName: true, Address: true},
+		Conditions: model.Conditions{Derived: true, Active: true, NotClosing: true, StoreName: true, Address: true},
 	}
 }
 

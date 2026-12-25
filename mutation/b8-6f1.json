@@ -40,7 +40,7 @@
    "id": "quote-list-ignores-deletion",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/quote/list.go",
-   "old": "return apperr.NotFound(\"找不到這張需求的對話\")",
+   "old": "return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(uitext.LocaleFrom(ctx)))",
    "new": "_ = in",
    "test": "internal/modules/procurement/internal/quote ^TestAcceptAndListRefuseARequestWhoseConversationWasDeleted$",
    "why": "報價列表拿掉對話未刪除檢查；預期紅在 List 要 NOT_FOUND"
@@ -49,9 +49,9 @@
    "id": "buyer-deletion-skips-the-request-locks",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/retention/retention.go",
-   "old": "if _, err := q.LockBuyerRevisions(ctx, &b); err != nil {",
+   "old": "if _, err := q.LockBuyerRevisions(ctx, &buyerID); err != nil {",
    "new": "if _, err := q.LockBuyerRevisions(ctx, new(int64)); err != nil {",
-   "test": "internal/modules/procurement ^TestBuyerDeletedWaitsForAPublishingRequestBeforeTouchingItsConversation$",
+   "test": "internal/modules/procurement ^TestErasingABuyerWaitsForAPublishingRequestBeforeTouchingItsConversation$",
    "why": "刪除帳號先鎖對話再等修訂，和發布的順序相反；預期紅在「發布持有修訂時，刪除帳號不能先鎖對話」"
   }
  ]

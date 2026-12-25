@@ -62,15 +62,53 @@ func (q *Queries) BuyersBlockedByStore(ctx context.Context, arg BuyersBlockedByS
 	return items, nil
 }
 
-const clearStoreBlocksAgainstBuyer = `-- name: ClearStoreBlocksAgainstBuyer :exec
+const deleteStoreBlocksOfStores = `-- name: DeleteStoreBlocksOfStores :exec
 DELETE
 FROM seller.store_blocks
-WHERE buyer_id = $1
+WHERE buyer_id = $1 AND store_id = ANY($2::bigint[])
 `
 
-func (q *Queries) ClearStoreBlocksAgainstBuyer(ctx context.Context, buyerID int64) error {
-	_, err := q.db.Exec(ctx, clearStoreBlocksAgainstBuyer, buyerID)
+type DeleteStoreBlocksOfStoresParams struct {
+	BuyerID  int64
+	StoreIds []int64
+}
+
+func (q *Queries) DeleteStoreBlocksOfStores(ctx context.Context, arg DeleteStoreBlocksOfStoresParams) error {
+	_, err := q.db.Exec(ctx, deleteStoreBlocksOfStores, arg.BuyerID, arg.StoreIds)
 	return err
+}
+
+const listBlockedBuyerIDs = `-- name: ListBlockedBuyerIDs :many
+SELECT DISTINCT buyer_id
+FROM seller.store_blocks
+WHERE buyer_id > $1
+ORDER BY buyer_id
+LIMIT $2
+`
+
+type ListBlockedBuyerIDsParams struct {
+	AfterBuyerID int64
+	MaxRows      int32
+}
+
+func (q *Queries) ListBlockedBuyerIDs(ctx context.Context, arg ListBlockedBuyerIDsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listBlockedBuyerIDs, arg.AfterBuyerID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listStoreBlocks = `-- name: ListStoreBlocks :many
@@ -121,6 +159,34 @@ func (q *Queries) ListStoreBlocks(ctx context.Context, arg ListStoreBlocksParams
 	return items, nil
 }
 
+const lockStoreBlocksAgainstBuyer = `-- name: LockStoreBlocksAgainstBuyer :many
+SELECT store_id
+FROM seller.store_blocks
+WHERE buyer_id = $1
+ORDER BY store_id
+FOR UPDATE
+`
+
+func (q *Queries) LockStoreBlocksAgainstBuyer(ctx context.Context, buyerID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, lockStoreBlocksAgainstBuyer, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var store_id int64
+		if err := rows.Scan(&store_id); err != nil {
+			return nil, err
+		}
+		items = append(items, store_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const removeStoreBlock = `-- name: RemoveStoreBlock :execrows
 DELETE
 FROM seller.store_blocks
@@ -138,6 +204,17 @@ func (q *Queries) RemoveStoreBlock(ctx context.Context, arg RemoveStoreBlockPara
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const storeAccountID = `-- name: StoreAccountID :one
+SELECT account_id FROM seller.stores WHERE store_id = $1
+`
+
+func (q *Queries) StoreAccountID(ctx context.Context, storeID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, storeAccountID, storeID)
+	var account_id int64
+	err := row.Scan(&account_id)
+	return account_id, err
 }
 
 const storeBlocksBuyer = `-- name: StoreBlocksBuyer :one

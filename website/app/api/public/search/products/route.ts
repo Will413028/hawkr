@@ -41,7 +41,7 @@ export async function GET(request: Request) {
 		);
 	} catch {
 		return Response.json(
-			{ error: "商品搜尋暫時無法載入" },
+			{ error: "product search unavailable" },
 			{ status: 502, headers: { "cache-control": "no-store" } },
 		);
 	}

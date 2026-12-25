@@ -40,8 +40,8 @@
    "id": "conversation-by-buyer-accepts-buyer-party",
    "stack": "go-integration",
    "file": "backend/internal/modules/im/internal/read/read.go",
-   "old": "\tif p.Kind != model.PartyStore {\n\t\treturn model.Conversation{}, apperr.NotFound(",
-   "new": "\tif p.Kind != model.PartyStore {\n\t\treturn model.Conversation{}, apperr.PermissionDenied(",
+   "old": "\tif p.Kind != model.PartyStore {\n\t\treturn model.Conversation{}, apperr.ForUser(apperr.KindNotFound, ",
+   "new": "\tif p.Kind != model.PartyStore {\n\t\treturn model.Conversation{}, apperr.ForUser(apperr.KindPermissionDenied, ",
    "test": "internal/modules/im ^TestStoreConversationByBuyerIsScopedToTheCallersStore$",
    "why": "A buyer-side party is rejected with permission_denied instead of the indistinguishable not_found."
   },

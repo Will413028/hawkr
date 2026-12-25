@@ -1,3 +1,4 @@
+import { CodedError, type ErrorCode } from "@/lib/errors/coded";
 import {
 	GIF_CROP_MAX_BYTES,
 	GIF_CROP_MAX_DIMENSION,
@@ -7,12 +8,12 @@ import {
 	GIF_CROP_MAX_SUB_BLOCKS,
 } from "@/lib/media/gif-crop-protocol";
 
-export class GifPreflightError extends Error {
+export class GifPreflightError extends CodedError {
 	constructor(
-		readonly code: "invalid-file" | "resource-limit",
-		message: string,
+		readonly failure: "invalid-file" | "resource-limit",
+		code: ErrorCode,
 	) {
-		super(message);
+		super(code);
 		this.name = "GifPreflightError";
 	}
 }
@@ -36,10 +37,7 @@ const LOGICAL_SCREEN_DESCRIPTOR_BYTES = 7;
 
 export function preflightAnimatedGif(buffer: ArrayBuffer): GifPreflightResult {
 	if (buffer.byteLength > GIF_CROP_MAX_BYTES) {
-		throw new GifPreflightError(
-			"resource-limit",
-			"GIF 超過 10 MB，請先縮小檔案後再試。",
-		);
+		throw new GifPreflightError("resource-limit", "gif.tooLarge");
 	}
 	const bytes = new Uint8Array(buffer);
 	let cursor = 0;
@@ -53,14 +51,11 @@ export function preflightAnimatedGif(buffer: ArrayBuffer): GifPreflightResult {
 	const frameDelaysMs: number[] = [];
 	const decodedPixelPrefixes: number[] = [];
 
-	const invalid = (message = "GIF 檔案已損壞或無法讀取。"): never => {
-		throw new GifPreflightError("invalid-file", message);
+	const invalid = (code: ErrorCode = "gif.corrupt"): never => {
+		throw new GifPreflightError("invalid-file", code);
 	};
 	const resourceLimit = (): never => {
-		throw new GifPreflightError(
-			"resource-limit",
-			"這個 GIF 的尺寸或動畫幀數太大，請縮小或縮短動畫後再試。",
-		);
+		throw new GifPreflightError("resource-limit", "gif.tooComplex");
 	};
 	const ensure = (length: number): void => {
 		if (length < 0 || cursor + length > bytes.length) invalid();
@@ -123,7 +118,7 @@ export function preflightAnimatedGif(buffer: ArrayBuffer): GifPreflightResult {
 	const width = readUint16();
 	const height = readUint16();
 	const logicalPixels = width * height;
-	if (width <= 0 || height <= 0) invalid("GIF 圖片尺寸無效，請更換檔案。");
+	if (width <= 0 || height <= 0) invalid("gif.sizeInvalid");
 	if (
 		width > GIF_CROP_MAX_DIMENSION ||
 		height > GIF_CROP_MAX_DIMENSION ||
@@ -199,7 +194,7 @@ export function preflightAnimatedGif(buffer: ArrayBuffer): GifPreflightResult {
 				left + frameWidth > width ||
 				top + frameHeight > height
 			) {
-				invalid("GIF 動畫畫面尺寸無效，請更換檔案。");
+				invalid("gif.frameSizeInvalid");
 			}
 			const framePixels = frameWidth * frameHeight;
 			if (framePixels > GIF_CROP_MAX_LOGICAL_PIXELS) {

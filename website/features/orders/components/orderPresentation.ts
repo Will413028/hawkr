@@ -12,7 +12,7 @@ import {
 	MoneyError,
 	type MoneyValue,
 } from "@hawkr/api/proto/money";
-import { formatAddress } from "@hawkr/twaddr/lookup";
+import { formatPostalAddress } from "@hawkr/twaddr/postal-address";
 import {
 	commonUnknown,
 	orderingCarrier,
@@ -63,9 +63,11 @@ export function carrierText(
 	);
 }
 
-export function addressText(address: PostalAddress | undefined): string {
-	if (!address) return "";
-	return formatAddress(address.locality, address.addressLines.join(" "));
+export function addressText(
+	address: PostalAddress | undefined,
+	locale: string,
+): string {
+	return address ? formatPostalAddress(address, locale) : "";
 }
 
 export function refundStateText(ut: UiText, refund: OrderRefund): string {
@@ -106,6 +108,7 @@ export function refundBadgeStatus(refund: OrderRefund): OrderStatus {
 		case OrderRefundState.REFUNDED:
 			return OrderStatus.COMPLETED;
 		case OrderRefundState.NOT_COMPLETED:
+		case OrderRefundState.REVOKED:
 			return OrderStatus.CANCELLED;
 		default:
 			return OrderStatus.PENDING_PAYMENT;

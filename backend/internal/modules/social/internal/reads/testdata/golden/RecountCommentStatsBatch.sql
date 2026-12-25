@@ -11,7 +11,11 @@ FROM (
                     SELECT l.comment_id AS "key",
                          COUNT(*) AS "n"
                     FROM social.comment_likes AS l
-                    WHERE (l.comment_id > $3::uuid) AND (l.comment_id <= $4::uuid)
+                    WHERE ((l.comment_id > $3::uuid) AND (l.comment_id <= $4::uuid)) AND ((l.actor_kind != 'BUYER') OR (NOT (EXISTS (
+                               SELECT ia.buyer_id AS "ia.buyer_id"
+                               FROM social.inactive_authors AS ia
+                               WHERE ia.buyer_id = l.actor_id
+                          ))))
                     GROUP BY l.comment_id
                ) AS lk ON (lk.key = cs.comment_id)
                LEFT JOIN (

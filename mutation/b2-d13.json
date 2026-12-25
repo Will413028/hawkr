@@ -4,8 +4,8 @@
    "id": "refund-cap-uses-the-payment-total",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "if in.Amount > order.Amount-totals.NonFailed {",
-   "new": "if in.Amount > pay.Amount-totals.NonFailed {",
+   "old": "if in.Amount > order.Amount-totals.Withheld {",
+   "new": "if in.Amount > pay.Amount-totals.Withheld {",
    "test": "internal/modules/payment ^TestTwoOrderReceivablesUnderOnePaymentGetIndependentRefundCaps$",
    "why": "退款上限改用整筆付款的總額而不是這張訂單的應收：A 退滿 100 之後再退 1 元仍通過（總額 350 還沒用完），各訂單的上限不再獨立。"
   },
@@ -67,8 +67,8 @@
    "id": "resolve-note-not-recorded",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
-   "old": ", \"resolution_reason\": string(reason), \"note\": note}",
-   "new": ", \"resolution_reason\": string(reason)}",
+   "old": "string(reason), note\n",
+   "new": "string(reason), \"\"\n",
    "test": "internal/modules/payment ^TestResolvingAnAnomalyRecordsTheReasonAndNoteInTheAuditRowAndRejectsBadOnes$",
    "why": "後台紀錄的 detail 不帶備註：結案留下的紀錄看不到管理員寫的理由。"
   },
@@ -76,8 +76,8 @@
    "id": "resolve-reason-not-recorded",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
-   "old": "\"resolution_reason\": string(reason), ",
-   "new": "",
+   "old": "anomalyReason, string(reason), note",
+   "new": "anomalyReason, \"\", note",
    "test": "internal/modules/payment ^TestResolvingAnAnomalyRecordsTheReasonAndNoteInTheAuditRowAndRejectsBadOnes$",
    "why": "後台紀錄的 detail 不帶原因代碼。"
   },
@@ -94,8 +94,8 @@
    "id": "resolve-note-not-trimmed",
    "stack": "go",
    "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
-   "old": "\tnote = trimtext.Trim(note)\n\tif n := utf8.RuneCountInString(note); n < 1 || n > model.ResolutionNoteMaxRunes {\n\t\treturn \"\", apperr.InvalidInputOn([]string{\"Note\"}, \"結案備註必填",
-   "new": "\tnote = strings.ToUpper(note)\n\t_ = trimtext.Trim\n\tif n := utf8.RuneCountInString(note); n < 1 || n > model.ResolutionNoteMaxRunes {\n\t\treturn \"\", apperr.InvalidInputOn([]string{\"Note\"}, \"結案備註必填",
+   "old": "\tnote = trimtext.Trim(note)\n\tif n := utf8.RuneCountInString(note); n < 1 || n > model.ResolutionNoteMaxRunes {\n\t\treturn \"\", apperr.ForUser(apperr.KindInvalidInput, text.PaymentAnomalyNoteInvalid",
+   "new": "\tnote = strings.ToUpper(note)\n\t_ = trimtext.Trim\n\tif n := utf8.RuneCountInString(note); n < 1 || n > model.ResolutionNoteMaxRunes {\n\t\treturn \"\", apperr.ForUser(apperr.KindInvalidInput, text.PaymentAnomalyNoteInvalid",
    "test": "internal/modules/payment/internal/charge ^TestValidateResolutionChecksTheReasonAgainstTheOutcomeAndBoundsTheNote$",
    "why": "備註沒有去頭尾空白（也不檢查空白備註）。"
   },

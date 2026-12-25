@@ -3,21 +3,6 @@
 package bizcode
 
 const (
-	InsufficientStock        int32 = 4001
-	InvalidStatus            int32 = 4002
-	CheckoutExpired          int32 = 4006
-	CheckoutValidationFailed int32 = 4007
-	SellerNotOnboarded       int32 = 4009
-	CouponLockFailed         int32 = 4011
-	SkuNotFound              int32 = 4012
-	CouponNotAvailable       int32 = 4013
-	OrderMissingTransaction  int32 = 4014
-	SelfPurchaseNotAllowed   int32 = 4015
-	CheckoutPriceChanged     int32 = 4091
-	OrderAlreadyCreated      int32 = 4092
-
-	CheckoutLockFailed int32 = 6005
-
 	CouponNotFound                   int32 = 7001
 	CouponExpired                    int32 = 7002
 	CouponAlreadyUsed                int32 = 7003
@@ -128,27 +113,6 @@ const (
 
 	SellerInvalidPlanCode int32 = 9410
 
-	AftersaleNotFound                          int32 = 9001
-	AftersaleDuplicate                         int32 = 9002
-	AftersaleExpired                           int32 = 9003
-	AftersaleInvalidStatus                     int32 = 9004
-	RefundAmountExceeded                       int32 = 9006
-	CouponRuleViolated                         int32 = 9007
-	CancelNotAllowed                           int32 = 9008
-	CancelDuplicate                            int32 = 9009
-	AftersaleNotOwner                          int32 = 9010
-	RefundPageNotAvailable                     int32 = 9012
-	AftersaleAppealNotAppealable               int32 = 9015
-	AftersaleAppealAlreadySubmitted            int32 = 9016
-	AftersaleAppealDeadlineExceeded            int32 = 9017
-	AftersaleCaseUnderAppeal                   int32 = 9018
-	AftersaleAppealStateMismatch               int32 = 9019
-	AftersalePlatformDecisionInvalidAmount     int32 = 9020
-	AftersaleCaseNotUnderAppeal                int32 = 9021
-	AftersaleResolutionNotAllowedForZeroAmount int32 = 9022
-	AftersaleCouponCompensationFailed          int32 = 9025
-	AftersaleConfirmReceiptBlocked             int32 = 9026
-
 	FulfillmentConsignmentAgreementRequired int32 = 9502
 	FulfillmentProviderNotEnabled           int32 = 9503
 	FulfillmentCommerceModelUnknown         int32 = 9504
@@ -171,19 +135,6 @@ const (
 )
 
 var bizCodeMessages = map[int32]string{
-	4001: "商品不可購買 — Checkout Preview / Confirm 時若 `data.unavailable_items` 非空，本碼為 envelope code；前端依 `unavailable_items[].reason`（`CartItemUnavailableReason`：DELISTED / OUT_OF_STOCK / INSUFFICIENT_STOCK / LOOKUP_FAILED）區分文案。Name 維持 `INSUFFICIENT_STOCK` 不重構，避免擴大改動範圍",
-	4002: "狀態不允許此操作",
-	4006: "結帳已過期",
-	4007: "結帳驗證失敗：%s",
-	4009: "賣家尚未開通此配送方式",
-	4011: "優惠券鎖定失敗：%s",
-	4012: "商品不存在",
-	4013: "優惠券不可用：%s",
-	4014: "訂單缺少交易編號，無法退款",
-	4015: "不可購買自己上架的商品",
-	4091: "訂單金額已變動",
-	4092: "您已有未付款訂單：%s，請先完成付款或取消後再下單",
-	6005: "結帳鎖定失敗",
 	7001: "優惠券不存在",
 	7002: "優惠券已過期",
 	7003: "優惠券已使用",
@@ -281,26 +232,6 @@ var bizCodeMessages = map[int32]string{
 	9326: "賣家於稅務資格審核期間的接單上限已達，暫時無法下單",
 	9400: "無此方案代碼",
 	9410: "無此賣家方案代碼",
-	9001: "售後單不存在",
-	9002: "該訂單已有進行中的售後申請",
-	9003: "已超過售後申請時限",
-	9004: "售後單狀態不允許此操作",
-	9006: "退款金額超過可退款上限",
-	9007: "優惠券不符合發放規則",
-	9008: "訂單狀態不允許取消出貨",
-	9009: "該訂單已有取消出貨申請",
-	9010: "無權操作此售後單",
-	9012: "非 ATM 付款或退款任務狀態不允許",
-	9015: "目前狀態無法申訴",
-	9016: "此案件已提交過申訴",
-	9017: "申訴期限已過",
-	9018: "案件由平台處理中，無法操作",
-	9019: "申訴狀態不符預期（可能為並發衝突）",
-	9020: "裁決金額不合法",
-	9021: "案件未申訴，無仲裁資料",
-	9022: "零元訂單不允許此退款決議：%s（沒收錢無退款概念，僅允許退貨退款 / 拒絕 / 券補償）",
-	9025: "補償券發放失敗：%s",
-	9026: "訂單有進行中的退貨 / 退款 / 申訴售後案件，無法確認收貨",
 	9502: "尚未完成受託代銷附約，暫時無法以此方式結帳",
 	9503: "此配送服務尚未開放",
 	9504: "無法判定履約模式，請稍後再試",

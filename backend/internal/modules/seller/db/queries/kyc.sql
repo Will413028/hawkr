@@ -168,13 +168,13 @@ ORDER BY a.submitted_at, a.application_id
 LIMIT sqlc.arg(page_size);
 
 -- name: SnapshotMeasureIdentities :exec
-INSERT INTO seller.measure_identities (measure_id, kind, key_id, hash)
-SELECT sqlc.arg(measure_id)::uuid,
+INSERT INTO seller.measure_identities (restriction_id, kind, key_id, hash)
+SELECT r.id,
        CASE h.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END,
        h.key_id, h.hash
 FROM seller.account_identity_hashes h
+JOIN seller.restrictions r ON r.source_kind = 'MEASURE' AND r.source_id = sqlc.arg(measure_id)::uuid::text AND r.affects_identity
 WHERE h.account_id = sqlc.arg(account_id)
-  AND EXISTS (SELECT 1 FROM seller.identity_effect_measures i WHERE i.id = sqlc.arg(measure_id)::uuid)
 ON CONFLICT DO NOTHING;
 
 -- name: MeasureIdentityMatches :many
@@ -271,17 +271,19 @@ WHERE a.pii_purged_at IS NULL
 ORDER BY a.store_id, a.application_id
 FOR UPDATE OF a;
 
--- name: DeleteIdentitiesOutside :exec
+-- name: DeleteIneffectiveIdentities :exec
 DELETE FROM seller.measure_identities mi
-USING seller.measures m
-WHERE m.id = mi.measure_id AND m.account_id = sqlc.arg(account_id)
-  AND mi.measure_id <> ALL(sqlc.arg(keep)::uuid[]);
+USING seller.restrictions r
+WHERE r.id = mi.restriction_id AND r.account_id = sqlc.arg(account_id)
+  AND r.id NOT IN (
+    SELECT e.id FROM seller.effective_restrictions(sqlc.arg(now)::timestamptz) e WHERE e.account_id = sqlc.arg(account_id)
+  );
 
 -- name: AccountsWithMeasureSnapshots :many
-SELECT DISTINCT m.account_id
+SELECT DISTINCT r.account_id
 FROM seller.measure_identities mi
-JOIN seller.measures m ON m.id = mi.measure_id
-ORDER BY m.account_id;
+JOIN seller.restrictions r ON r.id = mi.restriction_id
+ORDER BY r.account_id;
 
 -- name: ReferencedKeyIDs :many
 SELECT 'HASH'::text AS kind, k.key_id::text AS key_id

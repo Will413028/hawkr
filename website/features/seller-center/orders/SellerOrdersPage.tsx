@@ -206,8 +206,12 @@ export default function SellerOrdersPage() {
 				...orders.map((order) => [
 					order.orderNo,
 					formatOrderTime(order.placedAt),
-					order.recipient?.name ?? "",
-					order.recipient?.phone ?? "",
+					order.personalDataClearedAt
+						? t("removed")
+						: (order.recipient?.name ?? ""),
+					order.personalDataClearedAt
+						? t("removed")
+						: (order.recipient?.phone ?? ""),
 					orderProductText(order),
 					orderQuantityText(ut, order.lines),
 					String(minorNumber(order.payableAmount)),

@@ -4,6 +4,7 @@ package identity_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -202,7 +203,7 @@ func TestDeletingASuspendedAccountReleasesItsRecord(t *testing.T) {
 	}
 	_, _, err := f.m.SuspendAccount(ctx, SuspendInput{AccountID: id, Category: policy.Spam})
 	wantKind(t, err, apperr.KindNotFound)
-	if kinds := f.jobKinds(t); len(kinds) != 0 {
+	if kinds := f.jobKinds(t); !slices.Equal(kinds, []string{"identity.release_erasure"}) {
 		t.Fatalf("job = %v", kinds)
 	}
 }

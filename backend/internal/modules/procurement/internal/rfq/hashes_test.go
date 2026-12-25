@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfqhash"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -164,7 +165,7 @@ func TestAudienceShape(t *testing.T) {
 		{"empty", PreviewPublicationInput{}, "CandidateSetID"},
 		{"zero deadline", PreviewPublicationInput{ResponseDeadline: &zero}, "ResponseDeadline"},
 	} {
-		err := checkAudienceShape(tc.in)
+		err := checkAudienceShape(uitext.ZhTW, tc.in)
 		if tc.field == "" {
 			if err != nil {
 				t.Errorf("%s：不該有錯：%v", tc.name, err)

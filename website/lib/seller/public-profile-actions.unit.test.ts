@@ -56,9 +56,9 @@ describe("revalidateOwnSellerProfile for a store owner", () => {
 
 	it("a visitor with no session cookie is refused without asking the monolith", async () => {
 		mocks.sessionCookieHeader.mockResolvedValue(null);
-		await expect(revalidateOwnSellerProfile()).rejects.toThrow(
-			"登入狀態已失效",
-		);
+		await expect(revalidateOwnSellerProfile()).rejects.toMatchObject({
+			code: "seller.signedOutPublicPage",
+		});
 		expect(mocks.getMyStore).not.toHaveBeenCalled();
 		expect(mocks.revalidateTag).not.toHaveBeenCalled();
 	});
@@ -67,18 +67,18 @@ describe("revalidateOwnSellerProfile for a store owner", () => {
 		"expires nothing when the monolith refuses or is down (%s)",
 		async (code) => {
 			mocks.getMyStore.mockRejectedValue(new ConnectError("refused", code));
-			await expect(revalidateOwnSellerProfile()).rejects.toThrow(
-				"登入狀態已失效",
-			);
+			await expect(revalidateOwnSellerProfile()).rejects.toMatchObject({
+				code: "seller.signedOutPublicPage",
+			});
 			expect(mocks.revalidateTag).not.toHaveBeenCalled();
 		},
 	);
 
 	it("expires nothing for a login without a store", async () => {
 		mocks.getMyStore.mockResolvedValue({});
-		await expect(revalidateOwnSellerProfile()).rejects.toThrow(
-			"登入狀態已失效",
-		);
+		await expect(revalidateOwnSellerProfile()).rejects.toMatchObject({
+			code: "seller.signedOutPublicPage",
+		});
 		expect(mocks.revalidateTag).not.toHaveBeenCalled();
 	});
 });
@@ -124,7 +124,9 @@ describe("revalidateOwnSellerProfile for a delegated admin", () => {
 		mocks.getSession.mockRejectedValue(
 			new ConnectError("no such session", Code.NotFound),
 		);
-		await expect(refresh()).rejects.toThrow("登入狀態已失效");
+		await expect(refresh()).rejects.toMatchObject({
+			code: "seller.signedOutPublicPage",
+		});
 		expect(mocks.revalidateTag).not.toHaveBeenCalled();
 	});
 
@@ -134,7 +136,9 @@ describe("revalidateOwnSellerProfile for a delegated admin", () => {
 			mocks.getSession.mockResolvedValue({
 				session: { status, target: { storeId: "4" } },
 			});
-			await expect(refresh()).rejects.toThrow("登入狀態已失效");
+			await expect(refresh()).rejects.toMatchObject({
+				code: "seller.signedOutPublicPage",
+			});
 			expect(mocks.revalidateTag).not.toHaveBeenCalled();
 		},
 	);
@@ -142,14 +146,18 @@ describe("revalidateOwnSellerProfile for a delegated admin", () => {
 	it("refuses without an admin identity, even with an owner cookie", async () => {
 		mocks.requestHeaders = new Headers({ host: WORKSPACE_HOST });
 		mocks.sessionCookieHeader.mockResolvedValue("__Host-hk_session=opaque");
-		await expect(refresh()).rejects.toThrow("登入狀態已失效");
+		await expect(refresh()).rejects.toMatchObject({
+			code: "seller.signedOutPublicPage",
+		});
 		expect(mocks.getSession).not.toHaveBeenCalled();
 		expect(mocks.revalidateTag).not.toHaveBeenCalled();
 	});
 
 	it("refuses an admin identity outside the workspace host", async () => {
 		mocks.requestHeaders.set("host", "shop.example");
-		await expect(refresh()).rejects.toThrow("登入狀態已失效");
+		await expect(refresh()).rejects.toMatchObject({
+			code: "seller.signedOutPublicPage",
+		});
 		expect(mocks.getSession).not.toHaveBeenCalled();
 		expect(mocks.revalidateTag).not.toHaveBeenCalled();
 	});

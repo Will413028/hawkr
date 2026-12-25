@@ -10,8 +10,10 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const watchPage = 200
@@ -31,15 +33,15 @@ func (w Watcher) Watch(ctx context.Context, buyerID int64, runID uuid.UUID, curs
 	q := store.New(w.DB.Conn(ctx))
 	r, err := q.GetRunForBuyer(ctx, store.GetRunForBuyerParams{ID: runID, BuyerID: buyerID})
 	if err != nil {
-		return readRunError(err)
+		return readRunError(uitext.LocaleFrom(ctx), err)
 	}
 	if after+1 < r.MinAvailableSeq {
-		return apperr.FailedPrecondition("cursor is older than the retained events").WithReason(apperr.ReasonReplayCursorExpired)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "cursor is older than the retained events").WithReason(apperr.ReasonReplayCursorExpired)
 	}
 	if after > r.LastEventSeq {
-		return apperr.FailedPrecondition("cursor is ahead of the latest event").WithReason(apperr.ReasonReplayCursorAhead)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "cursor is ahead of the latest event").WithReason(apperr.ReasonReplayCursorAhead)
 	}
-	sub, err := w.Hub.Subscribe(runID)
+	sub, err := w.Hub.Subscribe(uitext.LocaleFrom(ctx), runID)
 	if err != nil {
 		return err
 	}
@@ -53,7 +55,7 @@ func (w Watcher) Watch(ctx context.Context, buyerID int64, runID uuid.UUID, curs
 			if ctx.Err() != nil {
 				return nil
 			}
-			return readRunError(err)
+			return readRunError(uitext.LocaleFrom(ctx), err)
 		}
 		ended := IsTerminal(r.Status)
 		events, err := q.ListRunEventsAfter(ctx, store.ListRunEventsAfterParams{RunID: runID, AfterSeq: after, PageSize: watchPage})
@@ -86,9 +88,9 @@ func (w Watcher) Watch(ctx context.Context, buyerID int64, runID uuid.UUID, curs
 	}
 }
 
-func readRunError(err error) error {
+func readRunError(l uitext.Locale, err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
-		return apperr.NotFound("找不到這個 run")
+		return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRunNotFound(l))
 	}
 	return err
 }
@@ -99,7 +101,7 @@ func parseCursor(c string) (int64, error) {
 	}
 	n, err := strconv.ParseInt(c, 10, 64)
 	if err != nil || n < 1 {
-		return 0, apperr.InvalidInputOn([]string{"cursor"}, "cursor 不正確")
+		return 0, apperr.DeveloperOnly(apperr.KindInvalidInput, "cursor is not valid").On("cursor")
 	}
 	return n, nil
 }

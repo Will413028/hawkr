@@ -99,7 +99,7 @@ export function movementResolveTargets(m: PaymentMovement): ResolveTarget[] {
 
 export function refundResolveTargets(r: PaymentRefund): ResolveTarget[] {
 	return r.status === PaymentRefundStatus.ANOMALY
-		? [{ slot: "refund", id: r.id }]
+		? [{ slot: "refund", id: r.currentAttemptId }]
 		: [];
 }
 
@@ -128,7 +128,8 @@ export function resolveAnomalyRequest(
 	target: ResolveTarget,
 	draft: ResolveDraft,
 ) {
-	if (draft.outcome === "") throw new Error("結案前要先選結果");
+	if (draft.outcome === "")
+		throw new Error("an outcome must be selected before resolving");
 	return {
 		kind: KIND_OF_SLOT[target.slot],
 		id: target.id,

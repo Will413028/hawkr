@@ -6,12 +6,12 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
+import { AddressFields } from "@/components/shared/address/AddressFields";
 import BrandLogoLoader from "@/components/shared/BrandLogoLoader";
 import Link from "@/components/shared/Link";
 import { Input, Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { TownFields } from "@/features/account/screens/addresses/TownFields";
 import { AgreementCheckbox } from "@/features/seller/components/AgreementCheckbox";
 import { MEASURES_PATH } from "@/features/seller/measures/measureDisplay";
 import { trackSellerOnboardingCompleted } from "@/lib/analytics/events";
@@ -19,8 +19,10 @@ import { fetchSession, SESSION_UNAVAILABLE } from "@/lib/api/auth";
 import { useAuth } from "@/lib/auth/context";
 import { sellerWorkspaceRedirect } from "@/lib/auth/post-login-redirect";
 import { loginPath } from "@/lib/auth/redirect";
+import { actionErrorText } from "@/lib/connect/error-text";
 import { useHasMeasures } from "@/lib/hooks/useSellerMeasures";
 import { useVersionConflict } from "@/lib/hooks/useVersionConflict";
+import { useDefaultErrorText, useErrorRefText } from "@/lib/i18n/ui-text";
 import { commitDocumentNavigation } from "@/lib/navigation/document-location";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
 import {
@@ -43,6 +45,7 @@ import {
 	fetchStoreOpening,
 	updateMyStore,
 } from "@/lib/seller/repo";
+import { SELLER_COUNTRY_REGION_CODE } from "@/lib/seller/seller-region";
 import {
 	isStoreMissing,
 	needsOnboarding,
@@ -71,6 +74,8 @@ function OnboardingMark() {
 }
 
 export default function SellerOnboardingClient() {
+	const defaults = useDefaultErrorText();
+	const refText = useErrorRefText();
 	const storefrontText = useTranslations("content.storefront");
 	const router = useObservedRouter("seller_onboarding");
 	const searchParams = useSearchParams();
@@ -140,12 +145,12 @@ export default function SellerOnboardingClient() {
 					return;
 				}
 				setSellerLookupState("failed");
-				setError(STORE_STATE_UNKNOWN_MESSAGE);
+				setError(refText(STORE_STATE_UNKNOWN_MESSAGE));
 			});
 		return () => {
 			cancelled = true;
 		};
-	}, [status, step, signedIn, hasSeller, redirect, router]);
+	}, [status, step, signedIn, hasSeller, redirect, router, refText]);
 
 	React.useEffect(() => {
 		if (!signedIn || step !== "store") return;
@@ -244,9 +249,9 @@ export default function SellerOnboardingClient() {
 				await adoptExistingStore();
 			} else if (isAgreementOutdated(e)) {
 				setTermsAccepted(false);
-				setError(AGREEMENT_OUTDATED_NOTICE);
+				setError(refText(AGREEMENT_OUTDATED_NOTICE));
 			} else {
-				setError(e instanceof Error ? e.message : "申請送出失敗，請再試一次");
+				setError(actionErrorText(e, defaults));
 			}
 		} finally {
 			setSubmitting(false);
@@ -340,12 +345,13 @@ export default function SellerOnboardingClient() {
 							description="顯示在買家眼前的商家名稱，之後可以再改"
 						/>
 						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-							<TownFields
-								countyCode={countyCode}
+							<AddressFields
+								regionCode={SELLER_COUNTRY_REGION_CODE}
+								administrativeArea={countyCode}
 								locality={locality}
-								onChange={(nextCounty, nextTown) => {
-									setCountyCode(nextCounty);
-									setLocality(nextTown);
+								onChange={(next) => {
+									setCountyCode(next.administrativeArea);
+									setLocality(next.locality);
 								}}
 							/>
 						</div>

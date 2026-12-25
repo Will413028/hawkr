@@ -11,11 +11,16 @@ import {
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import messages from "@/messages/zh-TW.json";
 import HomeCompactSearchExperience from "./HomeCompactSearchExperience";
 import {
 	homeSearchQueryKeys,
 	useHomeSearchQueries,
 } from "./useHomeSearchQueries";
+
+vi.mock("next-intl", async (importOriginal) =>
+	(await import("@/tests/mocks/next-intl-zh-tw")).nextIntlZhTW(importOriginal),
+);
 
 vi.mock("@/lib/catalog/public", () => ({ trendingHashtags: async () => [] }));
 vi.mock("@/features/procurement-assistant/availability", () => ({
@@ -118,7 +123,9 @@ describe("home search cache reuse", () => {
 		);
 		render(panel(), { wrapper: provider(createClient()) });
 		await advance(270);
-		expect(screen.getByText("商品結果暫時載入失敗")).toBeTruthy();
+		expect(
+			screen.getByText(messages.errors.discovery.productsFailed),
+		).toBeTruthy();
 		expect(screen.queryByText("目前沒有相關商品")).toBeNull();
 		expect(screen.getAllByRole("button", { name: "重新載入" })).toHaveLength(2);
 	});

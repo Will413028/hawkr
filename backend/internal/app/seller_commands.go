@@ -9,10 +9,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -71,9 +70,10 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
 	measureLookup := &sellerMeasureLookup{}
 	storeLookup := &sellerStoreAccountLookup{}
-	catalogModule := newCatalogWithContentMatch(d, bus, med, buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}), jc, measureLookup, contentMatch, time.Now, storeLookup.accountID, storeLookup.lockNotRetired)
-	payments, owners := newPayment(d, bus, jc, newInbox(d, jc, log), paymentProvider, nil, nil, log)
-	module := newSeller(d, bus, jc, id, med, ordering.NewReader(d, time.Now), sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
+	buyerModule := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, jc, measureLookup, contentMatch, time.Now, storeLookup.accountID, storeLookup.lockNotRetired)
+	payments, owners := newPayment(d, bus, jc, newInbox(d, jc, log), paymentProvider, nil, log)
+	module := newSeller(d, bus, jc, buyerModule, id, med, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
 	measureLookup.bind(module)
 	storeLookup.bind(module)
 	subscribeCatalogMeasures(bus, catalogModule)
@@ -82,6 +82,7 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	subscribeContentMatchMeasures(bus, d, contentMatch)
 	owners.bind(module)
 	subscribeSellerPayout(bus, module)
+	subscribePaymentStoreState(bus, payments)
 	return &sellerCommand{DB: d, Bus: bus, Jobs: jc, Identity: id, Seller: module, Owners: owners, Logger: log}, nil
 }
 
@@ -107,12 +108,12 @@ func runDevSeed(ctx context.Context, args []string, out io.Writer) error {
 	stores := devSeedStores()
 	checkAll := func() error {
 		err := module.CheckDevSeed(ctx, stores, devSeedAccountIDs)
-		open, derr := accountdeletion.NewReader(c.DB).AccountsWithOpenRequest(ctx, devSeedAccountIDs)
+		open, derr := offboarding.NewReader(c.DB).AccountsWithOpenRequest(ctx, devSeedAccountIDs)
 		if derr != nil {
 			return errors.Join(err, derr)
 		}
 		if len(open) > 0 {
-			derr = fmt.Errorf("01-account.sql 的種子帳號 %v 有還沒完成的刪帳申請（accountdeletion）：種子不繞過它去還原帳號，也沒有取消申請的 API；請重建本機資料庫", open)
+			derr = fmt.Errorf("01-account.sql 的種子帳號 %v 有還沒完成的刪帳申請（offboarding）：種子不繞過它去還原帳號，也沒有取消申請的 API；請重建本機資料庫", open)
 		}
 		return errors.Join(err, derr)
 	}

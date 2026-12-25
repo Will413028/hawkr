@@ -125,6 +125,7 @@ const STATIC_ANALYTICS_ROUTES = new Set([
 	"/seller-terms",
 	"/seller/measures",
 	"/seller/onboarding",
+	"/seller/payouts",
 	"/seller/pricing",
 	"/terms",
 	"/user-policy",

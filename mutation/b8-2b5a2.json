@@ -58,8 +58,8 @@
       "id": "proc-range-currency-not-checked",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/rfq/price.go",
-      "old": "out, err = quote(rev, model.BuyerCurrency(), in.LowerBoundAmount, in.UpperBoundAmount)",
-      "new": "out, err = quote(rev, \"\", in.LowerBoundAmount, in.UpperBoundAmount)",
+      "old": "out, err = quote(uitext.LocaleFrom(ctx), rev, model.BuyerCurrency(), in.LowerBoundAmount, in.UpperBoundAmount)",
+      "new": "out, err = quote(uitext.LocaleFrom(ctx), rev, \"\", in.LowerBoundAmount, in.UpperBoundAmount)",
       "test": "internal/modules/procurement/internal/rfq ^TestPreviewPriceStampsTheBuyerCurrencyOnTheRangeAndTheTotal$",
       "why": "買家區間試算的幣別不由伺服器補成買家幣別，區間與總額都沒有幣別"
     },
@@ -166,8 +166,8 @@
       "id": "proc-range-currency-mismatch-message-english",
       "stack": "go",
       "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
-      "old": "apperr.FailedPrecondition(\"%s\", proctext.ErrorRangeCurrencyMismatch(uitext.LocaleFrom(ctx)).Text)",
-      "new": "apperr.FailedPrecondition(\"%s\", proctext.ErrorRangeCurrencyMismatch(uitext.LocaleFrom(ctx)).Text[:0]+\"the quote currency differs from the currency of the buyer requested range\")",
+      "old": "apperr.ForUser(apperr.KindFailedPrecondition, proctext.ErrorRangeCurrencyMismatch(uitext.LocaleFrom(ctx)))",
+      "new": "apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the quote currency differs from the currency of the buyer requested range\")",
       "test": "internal/modules/procurement/internal/sellerside ^TestQuoteCurrencyMustEqualTheRangeCurrency$",
       "why": "幣別不符的錯誤改回寫死的英文句子，不走模組文字目錄"
     }

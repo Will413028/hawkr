@@ -154,12 +154,6 @@ WHERE status IN ('AWAITING_PAYMENT', 'PROCESSING') AND COALESCE(fetched_at, crea
 ORDER BY id
 LIMIT sqlc.arg(batch);
 
--- name: PaymentIDsByExternal :many
-SELECT DISTINCT a.payment_id
-FROM payment.payment_attempts a
-WHERE a.provider = sqlc.arg(provider) AND a.external_payment_id = ANY(sqlc.arg(external_payment_ids)::text[])
-ORDER BY a.payment_id;
-
 -- name: EnsureEffectiveAttempt :exec
 INSERT INTO payment.payment_attempts (id, payment_id, provider, created_at)
 SELECT sqlc.arg(id), p.id, p.provider, sqlc.arg(now)
@@ -283,7 +277,14 @@ LIMIT sqlc.arg(batch);
 -- name: SourceCapacity :one
 SELECT (
     p.settlement_amount
-    - COALESCE((SELECT SUM(r.settlement_amount) FROM payment.refunds r JOIN payment.payment_orders o ON o.id = r.payment_order_id WHERE o.payment_id = p.id AND r.status <> 'FAILED'), 0)
+    - COALESCE((SELECT SUM(COALESCE(a.settlement_amount, round(o.settlement_amount::numeric * r.amount / o.amount)::bigint))
+        FROM payment.refund_attempts a
+        JOIN payment.refunds r ON r.id = a.refund_id
+        JOIN payment.payment_orders o ON o.id = r.payment_order_id
+        WHERE o.payment_id = p.id AND a.state IN ('REFUNDING', 'SUCCEEDED')), 0)
+    - COALESCE((SELECT SUM(d.settlement_amount) FROM payment.refund_deductions d
+        WHERE d.payment_id = p.id
+          AND NOT EXISTS (SELECT 1 FROM payment.refund_attempts a WHERE a.refund_id = d.id AND a.state IN ('REFUNDING', 'SUCCEEDED'))), 0)
     - COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'TRANSFER' AND m.status IN ('SUCCEEDED', 'CALLING', 'ANOMALY')), 0)
     + COALESCE((SELECT SUM(m.amount) FROM payment.movements m JOIN payment.payment_orders o ON o.id = m.payment_order_id WHERE o.payment_id = p.id AND m.kind = 'REVERSAL' AND m.status = 'SUCCEEDED'), 0)
 )::bigint AS capacity

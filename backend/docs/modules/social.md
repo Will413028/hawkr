@@ -24,7 +24,7 @@
 - `GetStoreSocialSummary` 對每個貼文狀態回一項（沒有貼文時是 0，已刪除的不算）：`count` 是該狀態的篇數，`scheduled_count` 是其中有待發布排程的篇數（`count` 的子集），兩者由同一個查詢算出。website 列表的分頁互斥：已排程是各狀態 `scheduled_count` 的合計，草稿與已下架是該狀態的 `count` 減 `scheduled_count`，已發布是 `PUBLISHED` 的 `count`。
 - hashtag 隨貼文整批替換；標籤以值的集合 `post_hashtags` 存，沒有 `hashtags` 實體表。
 - 熱門標籤的窗口最長 `model.MaxTrendingWindow`（30 天），超過是 InvalidInput；預設窗口是 `model.DefaultTrendingWindow`。
-- 軟刪保留內容與圖片引用，直到隱私權政策訂出保留期；買家刪帳的清除 job 是例外（見 §6）。
+- 軟刪保留內容與圖片引用，直到隱私權政策訂出保留期；可清除買家的清除 job 是例外（見 §6）。
 
 ## 2a. 店主與代行共用的 `SocialAppService`（B4-7c，D74）
 
@@ -89,12 +89,14 @@
 ## 7. 買家刪帳
 
 - 買家刪帳的事實在 social 有複本 `inactive_authors(buyer_id PK, since)`，只增不刪（`ON CONFLICT DO NOTHING`）。
-- `OnBuyerDeletionRequested` 與 `OnBuyerDeleted` 在買家刪帳的同一個 transaction 呼叫 `stats.MarkAuthorInactive`：插入複本，並讓該作者的全部內容（含已刪除的）集合式重新求值，再排清除 job。沒有開啟中訂單的買家直接從營運中關閉，只發 `BuyerDeleted`。
-- `MarkAuthorInactive` 先依 id 鎖內容列；求值是一次集合呼叫，`reevaluate_*` 在寫入前依同一個順序鎖整批 stats（貼文 stats → 父留言 stats → 討論區 stats，各依 id），不需要 `stats.Service.Lock`。
-- 資料庫與 API 的讀取、計數在申請提交的同一刻改好，沒有 job 的延遲。網站的快取頁不在其內：清除 job 在同 transaction 排入、立即可跑，由它的 `finish` 失效快取，晚秒級，快取 TTL 保底。
+- `OnBuyerDeletionRequested` 與 `OnBuyerDeleted` 在買家刪帳的同一個 transaction 只呼叫 `stats.MarkAuthorInactive`：插入複本，扣掉他的讚與分享，讓該作者的全部內容（含已刪除的）集合式重新求值，不排清除 job、不刪資料。沒有開啟中訂單的買家直接從營運中關閉，只發 `BuyerDeleted`。回覆停用作者的留言回 not_found；店家刪它是不動作的成功（和清除後一樣），作者本人在刪帳申請期間仍可刪自己的留言。
+- 清除只由 `BuyerErasable` 排入；`social.purge_sweep` 只讀 `buyer.pub_erasable_buyers()` 與 `seller.pub_retired_stores()`。
+- 依法保留：買家帳號被保留就整份不清；被保留店家（店家或店主帳號）底下，該買家的留言、討論區內容、讚與分享留著。店家退場的清除保留被保留買家寫的討論區內容；被保留的店整家不清（貼文與圖片一併留著）。對外仍隱藏，解除後由 `social.purge_sweep` 清掉。瀏覽紀錄是匿名雜湊，認不出買家，照原本期限刪。
+- `MarkAuthorInactive` 先依 id 鎖內容列，再以 `FOR UPDATE` 依序鎖該買家的貼文讚、分享、留言讚列，才鎖 stats（與取消讚同為先讚列後 stats，同時取消只扣一次）；求值是一次集合呼叫，`reevaluate_*` 在寫入前依同一個順序鎖整批 stats（貼文 stats → 父留言 stats → 討論區 stats，各依 id），不需要 `stats.Service.Lock`。
+- 資料庫與 API 的讀取、計數在申請提交的同一刻改好，沒有 job 的延遲。網站的快取頁由同一個 transaction 排入的快取失效處理，快取 TTL 保底。
 - `buyer.pub_inactive_buyers` 只給每日對帳的核對查詢（`MissingInactiveAuthors`）。
 - **買家的寫入與刪帳序列化**：讚、分享、留言、編輯在寫入的 transaction 內先 `buyer.LockActive`（買家列的 `FOR KEY SHARE`，持有到提交）；編輯用不加鎖的讀取確認作者，再鎖買家列，最後才鎖內容列。刪帳申請（`BeginDeletion` 的排他鎖）要等它們提交，之後才開始的寫入被擋。鎖的順序：identity → buyer → seller → social。
-- **清除 job**：鎖 stats 列的順序固定為貼文的 stats、留言的 stats、討論區留言的 stats，各自依 ID 由小到大（`stats.Service.Lock`，在這一批的第一個寫入之前），與 trigger 的順序相同。買家刪帳的內容在申請的 transaction 已經不計入，job 的軟刪差額是 0。軟刪做完之後，把他全部已刪除的留言與討論區留言的內文設為 NULL（`scrubBodies`，墓碑列保留；`comments_scrubbed_check`：NULL 只出現在已刪除的列）。
+- **清除 job**：鎖 stats 列的順序固定為貼文的 stats、留言的 stats、討論區留言的 stats，各自依 ID 由小到大（`stats.Service.Lock`，在這一批的第一個寫入之前），與 trigger 的順序相同。停用買家的內容、讚與分享在停用的 transaction 已經不計入（trigger 與重算都排除停用作者），job 的差額是 0。軟刪做完之後，把他全部已刪除的留言與討論區留言的內文設為 NULL（`scrubBodies`，墓碑列保留；`comments_scrubbed_check`：NULL 只出現在已刪除的列）。
 
 ## 8. 隱藏、還原與處分
 

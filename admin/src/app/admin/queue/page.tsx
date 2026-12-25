@@ -96,7 +96,7 @@ export default function ReviewQueuePage() {
 		const href = itemHref(item);
 		const label = queueKindText(item.kind);
 		return (
-			<tr key={`${item.kind}-${href ?? index}`}>
+			<tr key={`${item.kind}-${href}-${index}`}>
 				<td>
 					{href ? (
 						<Link className="merchant-name" href={href}>

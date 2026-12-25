@@ -8,12 +8,14 @@ import UploadLoadingIndicator from "@/components/shared/UploadLoadingIndicator";
 import { DatePicker, Dropdown, Input } from "@/components/ui";
 import Button from "@/components/ui/Button";
 import { ImageCropDialog } from "@/components/ui/ImageCropDialog";
+import { actionErrorText } from "@/lib/connect/error-text";
 import { useProfile } from "@/lib/hooks/useAccount";
-import { useUiText } from "@/lib/i18n/ui-text";
+import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import { uploadImageFile } from "@/lib/media/upload";
 import { genderFromValue, genderOptions } from "./genderOptions";
 
 export default function ProfileClient() {
+	const defaults = useDefaultErrorText();
 	const { profile, loading, saving, error, refresh, save, updateAvatar } =
 		useProfile();
 	const [nickname, setNickname] = React.useState("");
@@ -54,7 +56,7 @@ export default function ProfileClient() {
 			await refresh();
 			setHint("頭像已更新");
 		} catch (err) {
-			setAvatarError(err instanceof Error ? err.message : "頭像更新失敗");
+			setAvatarError(actionErrorText(err, defaults));
 		} finally {
 			setAvatarBusy(false);
 		}

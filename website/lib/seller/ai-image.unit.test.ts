@@ -7,6 +7,8 @@ import {
 	type TransformImageRequest,
 } from "@hawkr/api/gen/hawkr/imageai/v1alpha1/imageai_pb";
 import { describe, expect, it, vi } from "vitest";
+import { actionErrorText } from "@/lib/connect/error-text";
+import { defaultErrorTextFor } from "@/lib/i18n/ui-text";
 import {
 	AiEnhanceError,
 	AiQuotaExceededError,
@@ -42,8 +44,6 @@ vi.mock("../connect/imageai", async () => {
 	};
 });
 
-const defaults = (code: Code) => `default-${code}`;
-
 function failWith(code: Code, reason?: ErrorReason, message = "server text") {
 	return new ConnectError(
 		message,
@@ -67,7 +67,6 @@ describe("enhanceImage reason classification", () => {
 	const run = () =>
 		enhanceImage(new Blob(["x"], { type: "image/png" }), {
 			prompt: "p",
-			defaults,
 		}).catch((e) => e);
 
 	it("IMAGE_QUOTA_EXCEEDED is AiQuotaExceededError, not retryable", async () => {
@@ -113,8 +112,9 @@ describe("enhanceImage reason classification", () => {
 		server.transform = () => {
 			throw failWith(Code.InvalidArgument, ErrorReason.IMAGE_SAFETY_BLOCKED);
 		};
-		expect(((await run()) as Error).message).toBe(
-			`default-${Code.InvalidArgument}`,
+		const texts = defaultErrorTextFor("zh-TW");
+		expect(actionErrorText(await run(), texts)).toBe(
+			texts(Code.InvalidArgument),
 		);
 	});
 
@@ -131,7 +131,6 @@ describe("enhanceImage reason classification", () => {
 		};
 		const out = await enhanceImage(new Blob(["abc"], { type: "image/png" }), {
 			prompt: "  fresh  ",
-			defaults,
 		});
 		expect(out.weeklyUsage).toBe(3);
 		expect(out.weeklyLimit).toBe(10);

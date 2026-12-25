@@ -33,6 +33,13 @@ type OrderStoreSuspendedParams struct {
 	OccurredAt        time.Time `json:"occurred_at"`
 }
 
+type OrderStoreClosedParams struct {
+	BuyerID    int64     `json:"buyer_id"`
+	OrderID    uuid.UUID `json:"order_id"`
+	OrderNo    string    `json:"order_no"`
+	OccurredAt time.Time `json:"occurred_at"`
+}
+
 type OrderShippedParams struct {
 	BuyerID    int64            `json:"buyer_id"`
 	OrderID    uuid.UUID        `json:"order_id"`
@@ -93,7 +100,7 @@ var exampleCheckoutID = uuid.MustParse("0190a000-0000-7000-8000-0000000000e1")
 var exampleDeadline = exampleAt.Add(72 * time.Hour)
 
 var orderTypes = []Entry{
-	orderPaidBuyer, orderPaymentTimeoutBuyer, orderStoreSuspendedBuyer, orderHandlingOverdueBuyer, orderShippedBuyer,
+	orderPaidBuyer, orderPaymentTimeoutBuyer, orderStoreSuspendedBuyer, orderStoreClosedBuyer, orderHandlingOverdueBuyer, orderShippedBuyer,
 	orderNewSeller, orderCancelledByBuyerSeller, orderCancelledBySellerBuyer, orderCancelledByDelegateSeller, orderHandlingDueSoonSeller, orderHandlingOverdueSeller, transferSucceededSeller,
 }
 
@@ -193,6 +200,26 @@ var orderStoreSuspendedBuyer = Define(Definition[OrderStoreSuspendedParams]{
 	Example:  OrderStoreSuspendedParams{BuyerID: exampleBuyerID, SuspensionEventID: exampleEventID, OccurredAt: exampleAt},
 })
 
+var orderStoreClosedBuyer = Define(Definition[OrderStoreClosedParams]{
+	Name:              "order_store_closed_buyer",
+	Audiences:         []model.Audience{model.AudienceBuyer},
+	Category:          model.CategoryOrder,
+	Presentation:      model.PresentationOrder,
+	StateHint:         model.StateHintOrder,
+	Channels:          inboxPushEmail,
+	IdempotencySource: "ordering.OrderCancelled.OrderID",
+	IdempotencyKey:    func(p OrderStoreClosedParams) string { return p.OrderID.String() },
+	OccurredAt:        func(p OrderStoreClosedParams) time.Time { return p.OccurredAt },
+	Expand: func(ctx context.Context, r Resolver, p OrderStoreClosedParams) (*Expansion, error) {
+		return BuyerRecipient(ctx, r, p.BuyerID)
+	},
+	Text: func(l uitext.Locale, p OrderStoreClosedParams) (Content, error) {
+		return Content{Title: text.OrderStoreClosedBuyerTitle(l), Body: text.OrderStoreClosedBuyerPaid(l, text.OrderStoreClosedBuyerPaidArgs{OrderNo: p.OrderNo})}, nil
+	},
+	DeepLink: func(p OrderStoreClosedParams) string { return buyerOrderLink([]string{p.OrderNo}) },
+	Example:  OrderStoreClosedParams{BuyerID: exampleBuyerID, OrderID: exampleObject, OrderNo: exampleOrderNo, OccurredAt: exampleAt},
+})
+
 var orderHandlingOverdueBuyer = Define(Definition[OrderParams]{
 	Name:              "order_handling_overdue_buyer",
 	Audiences:         []model.Audience{model.AudienceBuyer},
@@ -214,12 +241,7 @@ var orderHandlingOverdueBuyer = Define(Definition[OrderParams]{
 })
 
 func carrierLabel(l uitext.Locale, code string) (uitext.Message, bool) {
-	used := uitext.ZhTW
-	if l == uitext.EN {
-		used = uitext.EN
-	}
-	label, ok := uitext.For(used).OrderingCarrier(code)
-	return uitext.Message{Text: label, Locale: used}, ok
+	return uitext.For(l).OrderingCarrier(code)
 }
 
 var orderShippedBuyer = Define(Definition[OrderShippedParams]{
@@ -242,7 +264,7 @@ var orderShippedBuyer = Define(Definition[OrderShippedParams]{
 			if !ok {
 				return Content{}, badParams("承運商代碼 %q 沒有顯示文字", p.Carrier)
 			}
-			return Content{Title: title, Body: text.OrderShippedBuyerBodyCarrier(l, text.OrderShippedBuyerBodyCarrierArgs{OrderNo: p.OrderNo, Carrier: label.Text, TrackingNo: p.TrackingNo})}, nil
+			return Content{Title: title, Body: text.OrderShippedBuyerBodyCarrier(l, text.OrderShippedBuyerBodyCarrierArgs{OrderNo: p.OrderNo, Carrier: label.String(), TrackingNo: p.TrackingNo})}, nil
 		}
 		return Content{Title: title, Body: text.OrderShippedBuyerBodyOther(l, text.OrderShippedBuyerBodyOtherArgs{OrderNo: p.OrderNo, TrackingNo: p.TrackingNo})}, nil
 	},

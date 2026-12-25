@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 const (
@@ -43,6 +44,7 @@ type Deps struct {
 	StoreCurrency    func(context.Context, int64) (string, error)
 
 	Restock *restock.Service
+	Jobs    jobs.Enqueuer
 }
 
 type Service struct{ d Deps }
@@ -304,7 +306,7 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 			return model.Product{}, err
 		}
 		if !configured {
-			return model.Product{}, apperr.FailedPrecondition("shipping fee settings are required to publish a product").WithReason(apperr.ReasonShippingFeeNotConfigured)
+			return model.Product{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "shipping fee settings are required to publish a product").WithReason(apperr.ReasonShippingFeeNotConfigured)
 		}
 	}
 	if err := q.SetProductStatus(ctx, store.SetProductStatusParams{ID: productID, Status: string(to), Now: s.d.Now()}); err != nil {

@@ -53,15 +53,12 @@
 | `seller` | 賣家入駐、KYC、治理、停權、運費設定、報價函式（不含推薦排行） | `identity`, `media`, `payment` |
 | `content` | 首頁內容、banner、App 版本門檻 | `media`, `social`, `catalog` |
 | `catalog` | 商品、規格 SKU、庫存、平台分類（無配送方式／運費） | `seller`, `buyer`, `media` |
-| `invoice` | 電子發票與（B8 移交後的）發票快照 | `payment`, `buyer`, `seller`, `media` |
 | `cart` | 購物車 | `catalog`, `buyer`, `seller` |
 | `coupon` | 優惠券錢包與鎖定核銷 | `identity`, `buyer`, `seller` |
-| `ordering` | 訂單、結帳與賣家自寄出貨記錄／狀態機 | `cart`, `coupon`, `catalog`, `payment`, `invoice`, `buyer`, `seller`, `identity`, `media` |
-| `aftersales` | 買家取消／自寄退貨與退款觸發 | `ordering`, `coupon`, `payment`, `buyer`, `seller`, `media` |
+| `ordering` | 訂單、結帳與賣家自寄出貨記錄／狀態機 | `cart`, `coupon`, `catalog`, `payment`, `buyer`, `seller`, `identity`, `media` |
 | `review` | 訂單商品評價 | `ordering`, `catalog`, `buyer`, `seller`, `media` |
 | `im` | 即時聊天 | `ordering`, `buyer`, `seller`, `media` |
-| `crm` | 賣家顧客標籤與會員投射 | `buyer`, `seller` |
-| `finance` | 過渡期保留（物流財務與責任判定已隨範圍裁切與 B2／B3 退場） | `aftersales`, `ordering`, `payment` |
+| `crm` | 賣家顧客標籤與會員投射 | `buyer`, `seller`, `ordering` |
 | `social` | 店家貼文、留言、討論區 | `buyer`, `seller`, `media` |
 | `discovery` | 推薦賣家排行 | `ordering`, `catalog`, `buyer`, `seller`, `review` |
 | `delegation` | 代行授權、session、稽核與編排（獨立模組，不拆在 identity） | `identity`, `seller`, `ordering`, `catalog`, `social`, `media` |
@@ -69,12 +66,12 @@
 | `accountsuspension` | 帳號層停權單一入口 | `identity`, `seller` |
 | `moderation` | 內容檢舉、案件、處置下架 | `social`, `seller`, `buyer`, `accountsuspension`, `media`, `review`, `im` |
 | `reviewqueue` | 後台審閱佇列（聚合 `seller`/`payment`/`moderation`/`contentmatch` `pub_*`） | `seller`, `payment`, `moderation`（加 `PlatformPubDependencies: contentmatch`） |
-| `procurement` | AI 採購（RFQ 與賣家報價；不含已刪的站外供應商入口） | `ordering`, `catalog`, `buyer`, `seller` |
+| `procurement` | AI 採購（RFQ 與賣家報價；不含已刪的站外供應商入口） | `ordering`, `catalog`, `buyer`, `seller`, `media` |
 | `assistant` | AI 買家助理 | `ordering`, `catalog`, `buyer` |
 | `imageai` | AI 修圖、配額與風格管理 | `seller`, `media` |
-| `notification` | 站內／email／推播通知（顯式訂閱發布方事件） | `identity`, `buyer`, `seller`, `review`, `im`, `social`, `procurement`, `delegation`, `payment`, `accountsuspension`, `moderation`, `coupon` |
+| `notification` | 站內／email／推播通知（顯式訂閱發布方事件） | `identity`, `buyer`, `seller`, `review`, `im`, `social`, `procurement`, `delegation`, `payment`, `accountsuspension`, `moderation`, `coupon`, `ordering` |
 
-- **已裁切或合併而不建的模組**：`pricebook`（`2026-10-27-general-ecommerce-scope-cut.md` D1 刪除）、`productimport`（同 ADR 2026-11-15 修訂刪除）、`fulfillment`（`2026-11-15-fulfillment-seller-managed-shipping.md` 修訂：運費設定歸 `seller`、出貨記錄歸 `ordering`）、`agent`（`2026-11-19-ai-service-monolith-scope.md` 拆為 `procurement`、`assistant`、`imageai` 且刪供應商入口）；定期配送設計書 67 已刪除。
+- **已裁切或合併而不建的模組**：`pricebook`（`2026-10-27-general-ecommerce-scope-cut.md` D1 刪除）、`productimport`（同 ADR 2026-11-15 修訂刪除）、`fulfillment`（`2026-11-15-fulfillment-seller-managed-shipping.md` 修訂：運費設定歸 `seller`、出貨記錄歸 `ordering`）、`agent`（`2026-11-19-ai-service-monolith-scope.md` 拆為 `procurement`、`assistant`、`imageai` 且刪供應商入口）；定期配送設計書 67 已刪除；`invoice` 退場、`aftersales` 併入 `ordering`（`2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`）、`finance` 隨物流財務刪除。
 - **反方向需要三選一**：(1) 單純顯示組裝移到 `httpapi`；(2) 下層通知上層改用同 tx 事件（D4）；(3) 下層需要上層前置檢查改用 port（目前已知僅剩 `accountdeletion` 定義、由 `ordering` 實作的「無未結訂單」檢查；原 seller 貼文前置檢查已於 2026-10-03 刪除）。
 
 ## D3 單一 database、每模組一個 schema、禁止跨 schema SQL

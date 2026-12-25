@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import Link from "@/components/shared/Link";
 import { ProductGridSkeleton } from "@/components/shared/RouteLoadingSkeleton";
 import { Button } from "@/components/ui";
@@ -56,6 +57,7 @@ export default function SearchResultsClient({
 	query: string;
 	sort: string;
 }) {
+	const te = useTranslations("errors.discovery");
 	const { data, isPending, isError, isFetching, isPlaceholderData, refetch } =
 		useQuery<ProductSearchPage>({
 			queryKey: ["search", "products", query, sort, activeLocale()],
@@ -100,7 +102,7 @@ export default function SearchResultsClient({
 					</strong>
 					」
 					{initialError ? (
-						<span> 的結果暫時無法載入</span>
+						<span>{te("resultsUnavailable")}</span>
 					) : isPending ? (
 						<span role="status"> 正在搜尋商品…</span>
 					) : isFetching ? (
@@ -140,7 +142,7 @@ export default function SearchResultsClient({
 					role="alert"
 					className="mb-4 flex flex-wrap items-center gap-3 text-sm text-hk-muted"
 				>
-					<p className="m-0">搜尋結果更新失敗，先顯示上次結果。</p>
+					<p className="m-0">{te("resultsStale")}</p>
 					<Button disabled={isFetching} onClick={() => void refetch()}>
 						重新載入搜尋結果
 					</Button>
@@ -153,10 +155,10 @@ export default function SearchResultsClient({
 				>
 					<div>
 						<strong className="text-[var(--ink-heading)]">
-							搜尋結果暫時載入失敗
+							{te("resultsFailed")}
 						</strong>
 						<p className="mt-2 mb-0 text-[0.9375rem]">
-							你的搜尋文字已保留，重新載入不會改變條件。
+							{te("resultsFailedHint")}
 						</p>
 					</div>
 					<Button disabled={isFetching} onClick={() => void refetch()}>

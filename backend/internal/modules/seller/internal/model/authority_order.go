@@ -180,6 +180,8 @@ type AuthorityOrder struct {
 	Targets             []AuthorityOrderTarget
 	HoldExtensions      []AuthorityHoldExtension
 
+	MissingEvidenceProductIDs []string
+
 	Deadline *Deadline
 }
 
@@ -320,8 +322,9 @@ func (e *AuthorityOrderTargetEventError) Unwrap() error { return e.Err }
 const AuthorityOrderCatalogSubscriber = "catalog.authority_order"
 
 type AuthorityOrderHoldExtended struct {
-	OrderID   uuid.UUID
-	HoldUntil time.Time
+	OrderID    uuid.UUID
+	HoldUntil  time.Time
+	ProductIDs []uuid.UUID
 }
 
 type AuthorityOrderRevoked struct {

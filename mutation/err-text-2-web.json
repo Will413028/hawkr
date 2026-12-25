@@ -1,0 +1,292 @@
+{
+ "mutants": [
+  {
+   "id": "connect-message",
+   "stack": "website",
+   "file": "website/lib/connect/error-text.ts",
+   "old": "return errorText(err, texts);",
+   "new": "return err.message;",
+   "test": "lib/connect/__tests__/error-text.unit.test.ts never the developer message",
+   "why": "Connect 錯誤改回顯示 message"
+  },
+  {
+   "id": "review-photo",
+   "stack": "website",
+   "file": "website/features/account/screens/orders/ReviewClient.tsx",
+   "old": "actionErrorText(e, defaultErrors)",
+   "new": "e instanceof Error ? e.message : \"\"",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "畫面改回顯示 message"
+  },
+  {
+   "id": "address-picker",
+   "stack": "website",
+   "file": "website/features/account/screens/addresses/AddressesClient.tsx",
+   "old": "actionErrorText(e, defaults)",
+   "new": "e instanceof Error ? e.message : \"\"",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "畫面改回顯示 message"
+  },
+  {
+   "id": "address-form",
+   "stack": "website",
+   "file": "website/features/account/screens/addresses/AddressFormClient.tsx",
+   "old": "actionErrorText(e2, defaults)",
+   "new": "e2 instanceof Error ? e2.message : \"\"",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "畫面改回顯示 message"
+  },
+  {
+   "id": "profile-avatar",
+   "stack": "website",
+   "file": "website/features/account/screens/profile/ProfileClient.tsx",
+   "old": "actionErrorText(err, defaults)",
+   "new": "err instanceof Error ? err.message : \"\"",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "畫面改回顯示 message"
+  },
+  {
+   "id": "onboarding",
+   "stack": "website",
+   "file": "website/features/seller/onboarding/SellerOnboardingClient.tsx",
+   "old": "actionErrorText(e, defaults)",
+   "new": "e instanceof Error ? e.message : \"\"",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "畫面改回顯示 message"
+  },
+  {
+   "id": "branding",
+   "stack": "website",
+   "file": "website/features/seller/components/SellerProfileBranding.tsx",
+   "old": "actionErrorText(e, defaults)",
+   "new": "e instanceof Error ? e.message : \"\"",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "畫面改回顯示 message"
+  },
+  {
+   "id": "after-sale-photo",
+   "stack": "website",
+   "file": "website/features/after-sales/components/AfterSalePhotoUploader.tsx",
+   "old": "actionErrorText(e, defaults)",
+   "new": "e instanceof Error ? e.message : \"\"",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "畫面改回顯示 message"
+  },
+  {
+   "id": "return-label",
+   "stack": "website",
+   "file": "website/features/seller-center/orders/ReturnLabelFields.tsx",
+   "old": "actionErrorText(e, defaults)",
+   "new": "e instanceof Error ? e.message : \"\"",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "畫面改回顯示 message"
+  },
+  {
+   "id": "reference-image",
+   "stack": "website",
+   "file": "website/features/procurement-assistant/ReferenceImagesField.tsx",
+   "old": "actionErrorText(cause, defaults)",
+   "new": "cause instanceof Error ? cause.message : \"\"",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "畫面改回顯示 message"
+  },
+  {
+   "id": "ai-dialog",
+   "stack": "website",
+   "file": "website/features/seller/components/AiImageEnhanceDialog.tsx",
+   "old": "actionErrorText(e, defaultErrors)",
+   "new": "e instanceof Error ? e.message : \"\"",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "畫面改回顯示 message"
+  },
+  {
+   "id": "favorite-removal",
+   "stack": "website",
+   "file": "website/features/product/ProductUnavailableView.tsx",
+   "old": "actionErrorText(e, defaults)",
+   "new": "e instanceof Error ? e.message : \"\"",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "畫面改回顯示 message"
+  },
+  {
+   "id": "store-save",
+   "stack": "website",
+   "file": "website/features/seller-center/profile/SellerProfileClient.tsx",
+   "old": "actionErrorText(e2, defaults)",
+   "new": "e2 instanceof Error ? e2.message : \"\"",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "畫面改回顯示 message"
+  },
+  {
+   "id": "store-load",
+   "stack": "website",
+   "file": "website/features/seller-center/profile/SellerProfileClient.tsx",
+   "old": "actionErrorText(selfError, defaults)",
+   "new": "selfError instanceof Error ? selfError.message : \"\"",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "畫面改回顯示 message"
+  },
+  {
+   "id": "kyc-load",
+   "stack": "website",
+   "file": "website/features/seller-center/profile/certifications/CertificationsClient.tsx",
+   "old": "actionErrorText(kycLoadError, defaults)",
+   "new": "kycLoadError instanceof Error ? kycLoadError.message : \"\"",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "畫面改回顯示 message"
+  },
+  {
+   "id": "cert-adopt",
+   "stack": "website",
+   "file": "website/features/seller-center/profile/certifications/CertificationsClient.tsx",
+   "old": "\t\t\tresumeRef.current = resumeSectionOf(latest.missingFields);\n\t\t} catch (e) {\n\t\t\tsetError(actionErrorText(e, defaults));",
+   "new": "\t\t\tresumeRef.current = resumeSectionOf(latest.missingFields);\n\t\t} catch (e) {\n\t\t\tsetError(e instanceof Error ? e.message : \"\");",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "重新載入草稿改回顯示 message"
+  },
+  {
+   "id": "account-favorites",
+   "stack": "website",
+   "file": "website/lib/hooks/useAccount.ts",
+   "old": "optionalErrorText(query.error ?? removeMutation.error, defaults)",
+   "new": "((x: unknown) => (x instanceof Error ? x.message : null))(query.error ?? removeMutation.error)",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "hook 改回回傳 message"
+  },
+  {
+   "id": "account-following",
+   "stack": "website",
+   "file": "website/lib/hooks/useAccount.ts",
+   "old": "optionalErrorText(query.error ?? unfollowMutation.error, defaults)",
+   "new": "((x: unknown) => (x instanceof Error ? x.message : null))(query.error ?? unfollowMutation.error)",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "hook 改回回傳 message"
+  },
+  {
+   "id": "account-profile",
+   "stack": "website",
+   "file": "website/lib/hooks/useAccount.ts",
+   "old": "optionalErrorText(query.error ?? saveMutation.error, defaults)",
+   "new": "((x: unknown) => (x instanceof Error ? x.message : null))(query.error ?? saveMutation.error)",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "hook 改回回傳 message"
+  },
+  {
+   "id": "seller-dashboard",
+   "stack": "website",
+   "file": "website/lib/hooks/useSellerDashboard.ts",
+   "old": "optionalErrorText(query.error, defaults)",
+   "new": "((x: unknown) => (x instanceof Error ? x.message : null))(query.error)",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "hook 改回回傳 message"
+  },
+  {
+   "id": "feed-posts",
+   "stack": "website",
+   "file": "website/lib/hooks/useFeedPosts.ts",
+   "old": "optionalErrorText(query.error, defaults)",
+   "new": "((x: unknown) => (x instanceof Error ? x.message : null))(query.error)",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "hook 改回回傳 message"
+  },
+  {
+   "id": "followed-sellers",
+   "stack": "website",
+   "file": "website/lib/hooks/useFollowedSellers.ts",
+   "old": "optionalErrorText(failed?.error, defaults)",
+   "new": "((x: unknown) => (x instanceof Error ? x.message : null))(failed?.error)",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "hook 改回回傳 message"
+  },
+  {
+   "id": "cert-gate",
+   "stack": "website",
+   "file": "website/lib/seller/cert-gate.ts",
+   "old": "optionalErrorText(error, defaults)",
+   "new": "((x: unknown) => (x instanceof Error ? x.message : null))(error)",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "hook 改回回傳 message"
+  },
+  {
+   "id": "account-history",
+   "stack": "website",
+   "file": "website/lib/hooks/useAccount.ts",
+   "old": "\n\t\titems,\n\t\thasMore: signedIn && Boolean(query.hasNextPage),\n\t\t...cursorListControls(status, query),\n\t\terror: optionalErrorText(query.error, defaults)",
+   "new": "\n\t\titems,\n\t\thasMore: signedIn && Boolean(query.hasNextPage),\n\t\t...cursorListControls(status, query),\n\t\terror: query.error instanceof Error ? query.error.message : null",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "hook 改回回傳 message"
+  },
+  {
+   "id": "account-member-cards",
+   "stack": "website",
+   "file": "website/lib/hooks/useAccount.ts",
+   "old": "\n\t\tcards,\n\t\thasMore: signedIn && Boolean(query.hasNextPage),\n\t\t...cursorListControls(status, query),\n\t\terror: optionalErrorText(query.error, defaults)",
+   "new": "\n\t\tcards,\n\t\thasMore: signedIn && Boolean(query.hasNextPage),\n\t\t...cursorListControls(status, query),\n\t\terror: query.error instanceof Error ? query.error.message : null",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "hook 改回回傳 message"
+  },
+  {
+   "id": "addresses",
+   "stack": "website",
+   "file": "website/lib/hooks/useAddresses.ts",
+   "old": "optionalErrorText(\n\t\taddressesQuery.error ?? mutationError,\n\t\tdefaults,\n\t)",
+   "new": "(addressesQuery.error ?? mutationError)?.message ?? null",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "hook 改回回傳 message"
+  },
+  {
+   "id": "member-card-detail",
+   "stack": "website",
+   "file": "website/features/account/screens/wallet/MemberCardDetailClient.tsx",
+   "old": "\tconst error = optionalErrorText(query.error, defaults);",
+   "new": "\tconst error = query.error instanceof Error ? query.error.message : \"\";",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "畫面改回顯示 message"
+  },
+  {
+   "id": "gif-crop-type",
+   "stack": "website",
+   "file": "website/lib/media/gif-crop.ts",
+   "old": "export class GifCropError extends CodedError {",
+   "new": "export class GifCropError extends Error {",
+   "test": "lib/errors/__tests__/user-facing-sources.unit.test.ts shows GIF crop sentences",
+   "why": "GIF 裁切句變成通用句"
+  },
+  {
+   "id": "ai-error-type",
+   "stack": "website",
+   "file": "website/lib/seller/ai-image.ts",
+   "old": "export class AiEnhanceError extends ServerError {",
+   "new": "export class AiEnhanceError extends Error {",
+   "test": "lib/errors/__tests__/user-facing-sources.unit.test.ts shows the server's sentence behind an image enhancement failure",
+   "why": "AI 修圖句變成通用句"
+  },
+  {
+   "id": "plain-han-throw",
+   "stack": "website",
+   "file": "website/lib/media/crop.ts",
+   "old": "new CodedError(\"image.loadFailed\")",
+   "new": "new Error(\"圖片載入失敗\")",
+   "test": "scripts/check-error-message.unit.test.ts passes on the website as it is",
+   "why": "中文使用者句改用一般 Error"
+  },
+  {
+   "id": "public-upload-wrap",
+   "stack": "website",
+   "file": "website/lib/connect/error-text.ts",
+   "old": "if (ref) return texts.coded(ref);",
+   "new": "if (ref) return texts(Code.Unknown);",
+   "test": "lib/errors/__tests__/user-facing-sources.unit.test.ts shows the sentence for",
+   "why": "共用上傳句變成通用句"
+  },
+  {
+   "id": "secure-upload-browser-message",
+   "stack": "website",
+   "file": "website/lib/errors/upload-error-ref.ts",
+   "old": "return err.chunkIndex !== undefined || err.status === 409\n\t\t\t\t? errorRef(\"upload.failed\")\n\t\t\t\t: undefined;",
+   "new": "return errorRef(\"upload.failed\");",
+   "test": "lib/errors/__tests__/user-facing-sources.unit.test.ts hides the browser's message a secure upload wraps",
+   "why": "沒有 HTTP 狀態的分段失敗被說成無法續傳"
+  }
+ ]
+}

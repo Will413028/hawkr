@@ -308,12 +308,23 @@ func TestEnumsMatchTheModule(t *testing.T) {
 		t.Errorf("契約有 %d 個條件，模組有 %d 個", got, len(model.Requirements()))
 	}
 	for name, mismatches := range map[string][]string{
-		"StoreStatus":       rpc.EnumMismatches[pb.StoreStatus](model.StatusValues()),
 		"SellerRequirement": rpc.EnumMismatches[pb.SellerRequirement](model.Requirements()),
 		"AgreementKind":     rpc.EnumMismatches[pb.AgreementKind](model.AgreementKinds()),
 	} {
 		if len(mismatches) > 0 {
 			t.Errorf("%s：%v", name, mismatches)
 		}
+	}
+}
+
+func TestEveryStoreStatusHasItsOwnProtoValue(t *testing.T) {
+	for _, status := range model.StatusValues() {
+		got := rpc.EnumToProto[pb.StoreStatus](status)
+		if got == pb.StoreStatus_STORE_STATUS_UNSPECIFIED || rpc.EnumFromProto[model.Status](got) != status {
+			t.Errorf("status %q maps to %v and back to %q", status, got, rpc.EnumFromProto[model.Status](got))
+		}
+	}
+	if len(model.StatusValues()) != len(pb.StoreStatus_name)-1 {
+		t.Errorf("the module has %d statuses, the contract has %d", len(model.StatusValues()), len(pb.StoreStatus_name)-1)
 	}
 }

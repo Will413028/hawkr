@@ -83,17 +83,17 @@ type Reader struct{ DB *db.DB }
 func (r Reader) Case(ctx context.Context, id uuid.UUID) (model.CaseDetail, error) {
 	d, err := Detail(ctx, store.New(r.DB.Conn(ctx)), id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.CaseDetail{}, apperr.NotFound("%s", text.CaseNotFound())
+		return model.CaseDetail{}, apperr.ForUser(apperr.KindNotFound, text.CaseNotFound())
 	}
 	return d, err
 }
 
 func (r Reader) Cases(ctx context.Context, f model.CaseFilter, after *model.CaseCursor, size int32) (model.CasePage, error) {
 	if f.State != "" && !slices.Contains(model.CaseStates(), f.State) {
-		return model.CasePage{}, apperr.InvalidInputOn([]string{"State"}, "%s", text.CaseListStateInvalid())
+		return model.CasePage{}, apperr.ForUser(apperr.KindInvalidInput, text.CaseListStateInvalid()).On("State")
 	}
 	if f.TargetKind != "" && !f.TargetKind.Valid() {
-		return model.CasePage{}, apperr.InvalidInputOn([]string{"TargetKind"}, "%s", text.CaseListKindInvalid())
+		return model.CasePage{}, apperr.ForUser(apperr.KindInvalidInput, text.CaseListKindInvalid()).On("TargetKind")
 	}
 	size, err := pagination.PageSize(size, model.DefaultPageSize, model.MaxPageSize)
 	if err != nil {

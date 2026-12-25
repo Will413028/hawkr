@@ -81,7 +81,7 @@ func (s *Service) afterSalePage(ctx context.Context, keys []afterSaleKey, size i
 func (s *Service) AfterSale(ctx context.Context, id uuid.UUID) (model.AfterSaleView, error) {
 	ref, err := s.q(ctx).GetAfterSaleOrder(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.AfterSaleView{}, model.ErrAfterSaleNotFound
+		return model.AfterSaleView{}, afterSaleNotFound(ctx)
 	}
 	if err != nil {
 		return model.AfterSaleView{}, err
@@ -91,7 +91,7 @@ func (s *Service) AfterSale(ctx context.Context, id uuid.UUID) (model.AfterSaleV
 		return model.AfterSaleView{}, err
 	}
 	if len(views) != 1 {
-		return model.AfterSaleView{}, model.ErrAfterSaleNotFound
+		return model.AfterSaleView{}, afterSaleNotFound(ctx)
 	}
 	return views[0], nil
 }
@@ -99,7 +99,7 @@ func (s *Service) AfterSale(ctx context.Context, id uuid.UUID) (model.AfterSaleV
 func (s *Service) BuyerAfterSale(ctx context.Context, buyerID int64, id uuid.UUID) (model.AfterSaleView, error) {
 	v, err := s.AfterSale(ctx, id)
 	if err == nil && v.Order.BuyerID != buyerID {
-		return model.AfterSaleView{}, model.ErrAfterSaleNotFound
+		return model.AfterSaleView{}, afterSaleNotFound(ctx)
 	}
 	return v, err
 }
@@ -107,7 +107,7 @@ func (s *Service) BuyerAfterSale(ctx context.Context, buyerID int64, id uuid.UUI
 func (s *Service) StoreAfterSale(ctx context.Context, storeID int64, id uuid.UUID) (model.AfterSaleView, error) {
 	v, err := s.AfterSale(ctx, id)
 	if err == nil && v.Order.StoreID != storeID {
-		return model.AfterSaleView{}, model.ErrAfterSaleNotFound
+		return model.AfterSaleView{}, afterSaleNotFound(ctx)
 	}
 	return v, err
 }
@@ -148,10 +148,21 @@ func (s *Service) afterSaleViews(ctx context.Context, keys []afterSaleKey) ([]mo
 func (s *Service) EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (assetID uuid.UUID, buyerID, storeID int64, err error) {
 	row, err := s.q(ctx).GetAfterSaleEvidenceOwner(ctx, evidenceID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.UUID{}, 0, 0, model.ErrAfterSaleNotFound
+		return uuid.UUID{}, 0, 0, afterSaleNotFound(ctx)
 	}
 	if err != nil {
 		return uuid.UUID{}, 0, 0, err
 	}
 	return row.AssetID, row.BuyerID, row.StoreID, nil
+}
+
+func (s *Service) EvidenceOrder(ctx context.Context, evidenceID uuid.UUID) (uuid.UUID, error) {
+	row, err := s.q(ctx).GetAfterSaleEvidenceOwner(ctx, evidenceID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.UUID{}, afterSaleNotFound(ctx)
+	}
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	return row.OrderID, nil
 }

@@ -35,438 +35,560 @@ func goldenEnum(name, prefix string) string {
 func goldenCall(t Text, c goldenCase) (string, bool) {
 	switch c.Fn {
 	case "admin.catalog.CollectionKind":
-		return t.AdminCatalogCollectionKind(goldenEnum(c.Value, "COLLECTION_KIND_"))
+		m, ok := t.AdminCatalogCollectionKind(goldenEnum(c.Value, "COLLECTION_KIND_"))
+		return m.String(), ok
 	case "admin.common.ContactRevealReason":
-		return t.AdminCommonContactRevealReason(goldenEnum(c.Value, "CONTACT_REVEAL_REASON_"))
+		m, ok := t.AdminCommonContactRevealReason(goldenEnum(c.Value, "CONTACT_REVEAL_REASON_"))
+		return m.String(), ok
 	case "admin.delegation.AuditOrigin":
-		return t.AdminDelegationAuditOrigin(goldenEnum(c.Value, "AUDIT_ORIGIN_"))
+		m, ok := t.AdminDelegationAuditOrigin(goldenEnum(c.Value, "AUDIT_ORIGIN_"))
+		return m.String(), ok
 	case "admin.delegation.AuthorizationAction":
-		return t.AdminDelegationAuthorizationAction(goldenEnum(c.Value, "AUTHORIZATION_ACTION_"))
+		m, ok := t.AdminDelegationAuthorizationAction(goldenEnum(c.Value, "AUTHORIZATION_ACTION_"))
+		return m.String(), ok
 	case "admin.delegation.AuthorizationSource":
-		return t.AdminDelegationAuthorizationSource(goldenEnum(c.Value, "AUTHORIZATION_SOURCE_"))
+		m, ok := t.AdminDelegationAuthorizationSource(goldenEnum(c.Value, "AUTHORIZATION_SOURCE_"))
+		return m.String(), ok
 	case "admin.delegation.AuthorizationSource.reference_hint":
-		return t.AdminDelegationAuthorizationSourceReferenceHint(goldenEnum(c.Value, "AUTHORIZATION_SOURCE_"))
+		m, ok := t.AdminDelegationAuthorizationSourceReferenceHint(goldenEnum(c.Value, "AUTHORIZATION_SOURCE_"))
+		return m.String(), ok
 	case "admin.delegation.AuthorizationStatusFilter":
-		return t.AdminDelegationAuthorizationStatusFilter(goldenEnum(c.Value, "AUTHORIZATION_STATUS_FILTER_"))
+		m, ok := t.AdminDelegationAuthorizationStatusFilter(goldenEnum(c.Value, "AUTHORIZATION_STATUS_FILTER_"))
+		return m.String(), ok
 	case "admin.delegation.GrantOutcome":
-		return t.AdminDelegationGrantOutcome(goldenEnum(c.Value, "GRANT_OUTCOME_"))
+		m, ok := t.AdminDelegationGrantOutcome(goldenEnum(c.Value, "GRANT_OUTCOME_"))
+		return m.String(), ok
 	case "admin.delegation.GrantOutcome.saved_notice":
-		return t.AdminDelegationGrantOutcomeSavedNotice(goldenEnum(c.Value, "GRANT_OUTCOME_"))
+		m, ok := t.AdminDelegationGrantOutcomeSavedNotice(goldenEnum(c.Value, "GRANT_OUTCOME_"))
+		return m.String(), ok
 	case "admin.delegation.PreflightDenial":
-		return t.AdminDelegationPreflightDenial(goldenEnum(c.Value, "PREFLIGHT_DENIAL_"))
+		m, ok := t.AdminDelegationPreflightDenial(goldenEnum(c.Value, "PREFLIGHT_DENIAL_"))
+		return m.String(), ok
 	case "admin.moderation.CaseReport.outcome_unset":
-		return t.AdminModerationCaseReportOutcomeUnset(), true
+		return t.AdminModerationCaseReportOutcomeUnset().String(), true
 	case "admin.ordering.RecipientRevealReason":
-		return t.AdminOrderingRecipientRevealReason(goldenEnum(c.Value, "RECIPIENT_REVEAL_REASON_"))
+		m, ok := t.AdminOrderingRecipientRevealReason(goldenEnum(c.Value, "RECIPIENT_REVEAL_REASON_"))
+		return m.String(), ok
 	case "admin.ordering.ReturnRequest.refund_needs_handling":
-		return t.AdminOrderingReturnRequestRefundNeedsHandling(), true
+		return t.AdminOrderingReturnRequestRefundNeedsHandling().String(), true
 	case "assistant.AssistantTool":
-		return t.AssistantAssistantTool(goldenEnum(c.Value, "ASSISTANT_TOOL_"))
+		m, ok := t.AssistantAssistantTool(goldenEnum(c.Value, "ASSISTANT_TOOL_"))
+		return m.String(), ok
 	case "buyer.Gender":
-		return t.BuyerGender(goldenEnum(c.Value, "GENDER_"))
+		m, ok := t.BuyerGender(goldenEnum(c.Value, "GENDER_"))
+		return m.String(), ok
 	case "buyer.Profile.deleted_name":
-		return t.BuyerProfileDeletedName(), true
+		return t.BuyerProfileDeletedName().String(), true
 	case "buyer.Profile.gender_unset":
-		return t.BuyerProfileGenderUnset(), true
+		return t.BuyerProfileGenderUnset().String(), true
 	case "catalog.HashtagMatch":
-		return t.CatalogHashtagMatch(goldenEnum(c.Value, "HASHTAG_MATCH_"))
+		m, ok := t.CatalogHashtagMatch(goldenEnum(c.Value, "HASHTAG_MATCH_"))
+		return m.String(), ok
 	case "catalog.Product.discontinued_notice":
-		return t.CatalogProductDiscontinuedNotice(), true
+		return t.CatalogProductDiscontinuedNotice().String(), true
 	case "catalog.ProductAvailability":
-		return t.CatalogProductAvailability(goldenEnum(c.Value, "PRODUCT_AVAILABILITY_"))
+		m, ok := t.CatalogProductAvailability(goldenEnum(c.Value, "PRODUCT_AVAILABILITY_"))
+		return m.String(), ok
 	case "catalog.ProductSort":
-		return t.CatalogProductSort(goldenEnum(c.Value, "PRODUCT_SORT_"))
+		m, ok := t.CatalogProductSort(goldenEnum(c.Value, "PRODUCT_SORT_"))
+		return m.String(), ok
 	case "catalog.ProductStatus":
-		return t.CatalogProductStatus(goldenEnum(c.Value, "PRODUCT_STATUS_"))
+		m, ok := t.CatalogProductStatus(goldenEnum(c.Value, "PRODUCT_STATUS_"))
+		return m.String(), ok
 	case "chat.Message.unsupported_kind":
-		return t.ChatMessageUnsupportedKind(), true
+		return t.ChatMessageUnsupportedKind().String(), true
 	case "chat.Preview.erased":
-		return t.ChatPreviewErased(), true
+		return t.ChatPreviewErased().String(), true
 	case "chat.Preview.hidden":
-		return t.ChatPreviewHidden(), true
+		return t.ChatPreviewHidden().String(), true
 	case "chat.Preview.image":
-		return t.ChatPreviewImage(), true
+		return t.ChatPreviewImage().String(), true
 	case "common.PolicyCategory":
-		return t.CommonPolicyCategory(goldenEnum(c.Value, "POLICY_CATEGORY_"))
+		m, ok := t.CommonPolicyCategory(goldenEnum(c.Value, "POLICY_CATEGORY_"))
+		return m.String(), ok
 	case "common.StoreCard.closed_store":
-		return t.CommonStoreCardClosedStore(), true
+		return t.CommonStoreCardClosedStore().String(), true
 	case "common.StoreCardStatus":
-		return t.CommonStoreCardStatus(goldenEnum(c.Value, "STORE_CARD_STATUS_"))
+		m, ok := t.CommonStoreCardStatus(goldenEnum(c.Value, "STORE_CARD_STATUS_"))
+		return m.String(), ok
 	case "common.Unit":
-		return t.CommonUnit(goldenEnum(c.Value, "UNIT_"))
+		m, ok := t.CommonUnit(goldenEnum(c.Value, "UNIT_"))
+		return m.String(), ok
 	case "common.error":
 		m, ok := t.CommonError(c.Value)
-		return m.Text, ok
+		return m.String(), ok
 	case "common.unknown":
-		return t.CommonUnknown(), true
+		return t.CommonUnknown().String(), true
 	case "coupon.CampaignStatus":
-		return t.CouponCampaignStatus(goldenEnum(c.Value, "CAMPAIGN_STATUS_"))
+		m, ok := t.CouponCampaignStatus(goldenEnum(c.Value, "CAMPAIGN_STATUS_"))
+		return m.String(), ok
 	case "coupon.DiscountType":
-		return t.CouponDiscountType(goldenEnum(c.Value, "DISCOUNT_TYPE_"))
+		m, ok := t.CouponDiscountType(goldenEnum(c.Value, "DISCOUNT_TYPE_"))
+		return m.String(), ok
 	case "coupon.TargetType":
-		return t.CouponTargetType(goldenEnum(c.Value, "TARGET_TYPE_"))
+		m, ok := t.CouponTargetType(goldenEnum(c.Value, "TARGET_TYPE_"))
+		return m.String(), ok
 	case "coupon.VoucherOrigin":
-		return t.CouponVoucherOrigin(goldenEnum(c.Value, "VOUCHER_ORIGIN_"))
+		m, ok := t.CouponVoucherOrigin(goldenEnum(c.Value, "VOUCHER_ORIGIN_"))
+		return m.String(), ok
 	case "coupon.VoucherStatus":
-		return t.CouponVoucherStatus(goldenEnum(c.Value, "VOUCHER_STATUS_"))
+		m, ok := t.CouponVoucherStatus(goldenEnum(c.Value, "VOUCHER_STATUS_"))
+		return m.String(), ok
 	case "crm.CustomerSort":
-		return t.CrmCustomerSort(goldenEnum(c.Value, "CUSTOMER_SORT_"))
+		m, ok := t.CrmCustomerSort(goldenEnum(c.Value, "CUSTOMER_SORT_"))
+		return m.String(), ok
 	case "crm.CustomerType":
-		return t.CrmCustomerType(goldenEnum(c.Value, "CUSTOMER_TYPE_"))
+		m, ok := t.CrmCustomerType(goldenEnum(c.Value, "CUSTOMER_TYPE_"))
+		return m.String(), ok
 	case "delegation.AuditAction":
-		return t.DelegationAuditAction(goldenEnum(c.Value, "AUDIT_ACTION_"))
+		m, ok := t.DelegationAuditAction(goldenEnum(c.Value, "AUDIT_ACTION_"))
+		return m.String(), ok
 	case "delegation.AuditResourceType":
-		return t.DelegationAuditResourceType(goldenEnum(c.Value, "AUDIT_RESOURCE_TYPE_"))
+		m, ok := t.DelegationAuditResourceType(goldenEnum(c.Value, "AUDIT_RESOURCE_TYPE_"))
+		return m.String(), ok
 	case "delegation.AuditResult":
-		return t.DelegationAuditResult(goldenEnum(c.Value, "AUDIT_RESULT_"))
+		m, ok := t.DelegationAuditResult(goldenEnum(c.Value, "AUDIT_RESULT_"))
+		return m.String(), ok
 	case "delegation.AuditResult.diff_summary_empty":
-		return t.DelegationAuditResultDiffSummaryEmpty(goldenEnum(c.Value, "AUDIT_RESULT_"))
+		m, ok := t.DelegationAuditResultDiffSummaryEmpty(goldenEnum(c.Value, "AUDIT_RESULT_"))
+		return m.String(), ok
 	case "delegation.AuditResult.no_diff_notice":
-		return t.DelegationAuditResultNoDiffNotice(goldenEnum(c.Value, "AUDIT_RESULT_"))
+		m, ok := t.DelegationAuditResultNoDiffNotice(goldenEnum(c.Value, "AUDIT_RESULT_"))
+		return m.String(), ok
 	case "delegation.Capability":
-		return t.DelegationCapability(goldenEnum(c.Value, "CAPABILITY_"))
+		m, ok := t.DelegationCapability(goldenEnum(c.Value, "CAPABILITY_"))
+		return m.String(), ok
 	case "delegation.DelegationReason":
-		return t.DelegationDelegationReason(goldenEnum(c.Value, "DELEGATION_REASON_"))
+		m, ok := t.DelegationDelegationReason(goldenEnum(c.Value, "DELEGATION_REASON_"))
+		return m.String(), ok
 	case "delegation.DelegationReason.seller_view":
-		return t.DelegationDelegationReasonSellerView(goldenEnum(c.Value, "DELEGATION_REASON_"))
+		m, ok := t.DelegationDelegationReasonSellerView(goldenEnum(c.Value, "DELEGATION_REASON_"))
+		return m.String(), ok
 	case "delegation.DelegationStatus":
-		return t.DelegationDelegationStatus(goldenEnum(c.Value, "DELEGATION_STATUS_"))
+		m, ok := t.DelegationDelegationStatus(goldenEnum(c.Value, "DELEGATION_STATUS_"))
+		return m.String(), ok
 	case "delegation.DelegationStatus.duration_unknown":
-		return t.DelegationDelegationStatusDurationUnknown(goldenEnum(c.Value, "DELEGATION_STATUS_"))
+		m, ok := t.DelegationDelegationStatusDurationUnknown(goldenEnum(c.Value, "DELEGATION_STATUS_"))
+		return m.String(), ok
 	case "delegation.DelegationStatus.open_end_text":
-		return t.DelegationDelegationStatusOpenEndText(goldenEnum(c.Value, "DELEGATION_STATUS_"))
+		m, ok := t.DelegationDelegationStatusOpenEndText(goldenEnum(c.Value, "DELEGATION_STATUS_"))
+		return m.String(), ok
 	case "delegation.RiskLevel":
-		return t.DelegationRiskLevel(goldenEnum(c.Value, "RISK_LEVEL_"))
+		m, ok := t.DelegationRiskLevel(goldenEnum(c.Value, "RISK_LEVEL_"))
+		return m.String(), ok
 	case "delegation.RiskLevel.operation_badge":
-		return t.DelegationRiskLevelOperationBadge(goldenEnum(c.Value, "RISK_LEVEL_"))
+		m, ok := t.DelegationRiskLevelOperationBadge(goldenEnum(c.Value, "RISK_LEVEL_"))
+		return m.String(), ok
 	case "delegation.SellerDelegationState":
-		return t.DelegationSellerDelegationState(goldenEnum(c.Value, "SELLER_DELEGATION_STATE_"))
+		m, ok := t.DelegationSellerDelegationState(goldenEnum(c.Value, "SELLER_DELEGATION_STATE_"))
+		return m.String(), ok
 	case "discovery.HomeBlockKind":
-		return t.DiscoveryHomeBlockKind(goldenEnum(c.Value, "HOME_BLOCK_KIND_"))
+		m, ok := t.DiscoveryHomeBlockKind(goldenEnum(c.Value, "HOME_BLOCK_KIND_"))
+		return m.String(), ok
 	case "media.RejectReason":
-		return t.MediaRejectReason(goldenEnum(c.Value, "REJECT_REASON_"))
+		m, ok := t.MediaRejectReason(goldenEnum(c.Value, "REJECT_REASON_"))
+		return m.String(), ok
 	case "moderation.CommunityReport.outcome_unset":
-		return t.ModerationCommunityReportOutcomeUnset(), true
+		return t.ModerationCommunityReportOutcomeUnset().String(), true
 	case "moderation.ReportOutcome":
-		return t.ModerationReportOutcome(goldenEnum(c.Value, "REPORT_OUTCOME_"))
+		m, ok := t.ModerationReportOutcome(goldenEnum(c.Value, "REPORT_OUTCOME_"))
+		return m.String(), ok
 	case "moderation.ReportTargetKind":
-		return t.ModerationReportTargetKind(goldenEnum(c.Value, "REPORT_TARGET_KIND_"))
+		m, ok := t.ModerationReportTargetKind(goldenEnum(c.Value, "REPORT_TARGET_KIND_"))
+		return m.String(), ok
 	case "notification.NotificationCategory":
-		return t.NotificationNotificationCategory(goldenEnum(c.Value, "NOTIFICATION_CATEGORY_"))
+		m, ok := t.NotificationNotificationCategory(goldenEnum(c.Value, "NOTIFICATION_CATEGORY_"))
+		return m.String(), ok
 	case "notification.NotificationChannel":
-		return t.NotificationNotificationChannel(goldenEnum(c.Value, "NOTIFICATION_CHANNEL_"))
+		m, ok := t.NotificationNotificationChannel(goldenEnum(c.Value, "NOTIFICATION_CHANNEL_"))
+		return m.String(), ok
 	case "ordering.AfterSale.already_open":
-		return t.OrderingAfterSaleAlreadyOpen(), true
+		return t.OrderingAfterSaleAlreadyOpen().String(), true
 	case "ordering.AfterSale.help_action":
-		return t.OrderingAfterSaleHelpAction(), true
+		return t.OrderingAfterSaleHelpAction().String(), true
 	case "ordering.AfterSale.not_allowed":
-		return t.OrderingAfterSaleNotAllowed(), true
+		return t.OrderingAfterSaleNotAllowed().String(), true
 	case "ordering.AfterSale.open_badge":
-		return t.OrderingAfterSaleOpenBadge(), true
+		return t.OrderingAfterSaleOpenBadge().String(), true
 	case "ordering.AfterSale.open_banner":
-		return t.OrderingAfterSaleOpenBanner(), true
+		return t.OrderingAfterSaleOpenBanner().String(), true
+	case "ordering.AfterSale.personal_data_removed_notice":
+		return t.OrderingAfterSalePersonalDataRemovedNotice().String(), true
 	case "ordering.AfterSale.rejected_notice":
-		return t.OrderingAfterSaleRejectedNotice(goldenString(c, "reason")), true
+		return t.OrderingAfterSaleRejectedNotice(goldenString(c, "reason")).String(), true
 	case "ordering.AfterSale.reply_deadline_notice":
-		return t.OrderingAfterSaleReplyDeadlineNotice(goldenString(c, "time")), true
+		return t.OrderingAfterSaleReplyDeadlineNotice(goldenString(c, "time")).String(), true
 	case "ordering.AfterSale.seller_deadline_passed":
-		return t.OrderingAfterSaleSellerDeadlinePassed(), true
+		return t.OrderingAfterSaleSellerDeadlinePassed().String(), true
 	case "ordering.AfterSale.seller_empty":
-		return t.OrderingAfterSaleSellerEmpty(), true
+		return t.OrderingAfterSaleSellerEmpty().String(), true
 	case "ordering.AfterSale.seller_handle_action":
-		return t.OrderingAfterSaleSellerHandleAction(), true
+		return t.OrderingAfterSaleSellerHandleAction().String(), true
 	case "ordering.AfterSale.seller_reply_badge":
-		return t.OrderingAfterSaleSellerReplyBadge(goldenInt(c, "days")), true
+		return t.OrderingAfterSaleSellerReplyBadge(goldenInt(c, "days")).String(), true
 	case "ordering.AfterSale.seller_suspended":
-		return t.OrderingAfterSaleSellerSuspended(), true
+		return t.OrderingAfterSaleSellerSuspended().String(), true
 	case "ordering.AfterSale.seller_tab":
-		return t.OrderingAfterSaleSellerTab(), true
+		return t.OrderingAfterSaleSellerTab().String(), true
 	case "ordering.AfterSale.window_closed":
-		return t.OrderingAfterSaleWindowClosed(), true
+		return t.OrderingAfterSaleWindowClosed().String(), true
 	case "ordering.AfterSale.withdraw_action":
-		return t.OrderingAfterSaleWithdrawAction(), true
+		return t.OrderingAfterSaleWithdrawAction().String(), true
 	case "ordering.AfterSale.withdraw_confirm":
-		return t.OrderingAfterSaleWithdrawConfirm(), true
+		return t.OrderingAfterSaleWithdrawConfirm().String(), true
 	case "ordering.AfterSale.withdrawn_notice":
-		return t.OrderingAfterSaleWithdrawnNotice(), true
+		return t.OrderingAfterSaleWithdrawnNotice().String(), true
 	case "ordering.AfterSaleType":
-		return t.OrderingAfterSaleType(goldenEnum(c.Value, "AFTER_SALE_TYPE_"))
+		m, ok := t.OrderingAfterSaleType(goldenEnum(c.Value, "AFTER_SALE_TYPE_"))
+		return m.String(), ok
 	case "ordering.BuyerOrder.cancel_action":
-		return t.OrderingBuyerOrderCancelAction(), true
+		return t.OrderingBuyerOrderCancelAction().String(), true
 	case "ordering.BuyerOrder.cancel_after_shipment":
-		return t.OrderingBuyerOrderCancelAfterShipment(), true
+		return t.OrderingBuyerOrderCancelAfterShipment().String(), true
 	case "ordering.BuyerOrder.cancel_already_cancelled":
-		return t.OrderingBuyerOrderCancelAlreadyCancelled(), true
+		return t.OrderingBuyerOrderCancelAlreadyCancelled().String(), true
 	case "ordering.BuyerOrder.cancel_paid_body":
-		return t.OrderingBuyerOrderCancelPaidBody(goldenString(c, "amount")), true
+		return t.OrderingBuyerOrderCancelPaidBody(goldenString(c, "amount")).String(), true
 	case "ordering.BuyerOrder.cancel_pending_note":
-		return t.OrderingBuyerOrderCancelPendingNote(), true
+		return t.OrderingBuyerOrderCancelPendingNote().String(), true
 	case "ordering.BuyerOrder.cancel_quote_notice":
-		return t.OrderingBuyerOrderCancelQuoteNotice(), true
+		return t.OrderingBuyerOrderCancelQuoteNotice().String(), true
 	case "ordering.BuyerOrder.confirm_receipt_action":
-		return t.OrderingBuyerOrderConfirmReceiptAction(), true
+		return t.OrderingBuyerOrderConfirmReceiptAction().String(), true
 	case "ordering.BuyerOrder.paid_banner":
-		return t.OrderingBuyerOrderPaidBanner(goldenString(c, "time")), true
+		return t.OrderingBuyerOrderPaidBanner(goldenString(c, "time")).String(), true
 	case "ordering.BuyerOrder.pay_action":
-		return t.OrderingBuyerOrderPayAction(), true
+		return t.OrderingBuyerOrderPayAction().String(), true
 	case "ordering.BuyerOrder.pending_payment_banner":
-		return t.OrderingBuyerOrderPendingPaymentBanner(goldenString(c, "time")), true
+		return t.OrderingBuyerOrderPendingPaymentBanner(goldenString(c, "time")).String(), true
 	case "ordering.BuyerOrder.receipt_confirmed_banner":
-		return t.OrderingBuyerOrderReceiptConfirmedBanner(goldenString(c, "time"), goldenString(c, "completion")), true
+		return t.OrderingBuyerOrderReceiptConfirmedBanner(goldenString(c, "time"), goldenString(c, "completion")).String(), true
 	case "ordering.BuyerOrder.shipped_banner":
-		return t.OrderingBuyerOrderShippedBanner(goldenString(c, "time")), true
+		return t.OrderingBuyerOrderShippedBanner(goldenString(c, "time")).String(), true
 	case "ordering.Carrier":
-		return t.OrderingCarrier(goldenEnum(c.Value, "CARRIER_"))
+		m, ok := t.OrderingCarrier(goldenEnum(c.Value, "CARRIER_"))
+		return m.String(), ok
 	case "ordering.NotReceivedReport.approve_action":
-		return t.OrderingNotReceivedReportApproveAction(), true
+		return t.OrderingNotReceivedReportApproveAction().String(), true
 	case "ordering.NotReceivedReport.reject_hint":
-		return t.OrderingNotReceivedReportRejectHint(), true
+		return t.OrderingNotReceivedReportRejectHint().String(), true
 	case "ordering.NotReceivedReport.seller_title":
-		return t.OrderingNotReceivedReportSellerTitle(goldenString(c, "time")), true
+		return t.OrderingNotReceivedReportSellerTitle(goldenString(c, "time")).String(), true
 	case "ordering.NotReceivedReport.too_early":
-		return t.OrderingNotReceivedReportTooEarly(goldenString(c, "date")), true
+		return t.OrderingNotReceivedReportTooEarly(goldenString(c, "date")).String(), true
 	case "ordering.NotReceivedReportStatus":
-		return t.OrderingNotReceivedReportStatus(goldenEnum(c.Value, "NOT_RECEIVED_REPORT_STATUS_"))
+		m, ok := t.OrderingNotReceivedReportStatus(goldenEnum(c.Value, "NOT_RECEIVED_REPORT_STATUS_"))
+		return m.String(), ok
 	case "ordering.NotReceivedReportStatus.seller_label":
-		return t.OrderingNotReceivedReportStatusSellerLabel(goldenEnum(c.Value, "NOT_RECEIVED_REPORT_STATUS_"))
+		m, ok := t.OrderingNotReceivedReportStatusSellerLabel(goldenEnum(c.Value, "NOT_RECEIVED_REPORT_STATUS_"))
+		return m.String(), ok
 	case "ordering.OrderCancellation.status_changed_notice":
-		return t.OrderingOrderCancellationStatusChangedNotice(), true
+		return t.OrderingOrderCancellationStatusChangedNotice().String(), true
 	case "ordering.OrderCancellationReason":
-		return t.OrderingOrderCancellationReason(goldenEnum(c.Value, "ORDER_CANCELLATION_REASON_"))
+		m, ok := t.OrderingOrderCancellationReason(goldenEnum(c.Value, "ORDER_CANCELLATION_REASON_"))
+		return m.String(), ok
 	case "ordering.OrderCancellationRole":
-		return t.OrderingOrderCancellationRole(goldenEnum(c.Value, "ORDER_CANCELLATION_ROLE_"))
+		m, ok := t.OrderingOrderCancellationRole(goldenEnum(c.Value, "ORDER_CANCELLATION_ROLE_"))
+		return m.String(), ok
+	case "ordering.OrderRecipient.removed_notice":
+		return t.OrderingOrderRecipientRemovedNotice().String(), true
 	case "ordering.OrderRefund.not_completed_notice":
-		return t.OrderingOrderRefundNotCompletedNotice(), true
+		return t.OrderingOrderRefundNotCompletedNotice().String(), true
 	case "ordering.OrderRefund.partially_refunded":
-		return t.OrderingOrderRefundPartiallyRefunded(), true
+		return t.OrderingOrderRefundPartiallyRefunded().String(), true
 	case "ordering.OrderRefund.refunded_amount":
-		return t.OrderingOrderRefundRefundedAmount(goldenString(c, "amount")), true
+		return t.OrderingOrderRefundRefundedAmount(goldenString(c, "amount")).String(), true
 	case "ordering.OrderRefund.seller_note":
-		return t.OrderingOrderRefundSellerNote(goldenString(c, "reason")), true
+		return t.OrderingOrderRefundSellerNote(goldenString(c, "reason")).String(), true
 	case "ordering.OrderRefundState":
-		return t.OrderingOrderRefundState(goldenEnum(c.Value, "ORDER_REFUND_STATE_"))
+		m, ok := t.OrderingOrderRefundState(goldenEnum(c.Value, "ORDER_REFUND_STATE_"))
+		return m.String(), ok
 	case "ordering.OrderSource":
-		return t.OrderingOrderSource(goldenEnum(c.Value, "ORDER_SOURCE_"))
+		m, ok := t.OrderingOrderSource(goldenEnum(c.Value, "ORDER_SOURCE_"))
+		return m.String(), ok
 	case "ordering.OrderStatus":
-		return t.OrderingOrderStatus(goldenEnum(c.Value, "ORDER_STATUS_"))
+		m, ok := t.OrderingOrderStatus(goldenEnum(c.Value, "ORDER_STATUS_"))
+		return m.String(), ok
 	case "ordering.ReturnReason":
-		return t.OrderingReturnReason(goldenEnum(c.Value, "RETURN_REASON_"))
+		m, ok := t.OrderingReturnReason(goldenEnum(c.Value, "RETURN_REASON_"))
+		return m.String(), ok
 	case "ordering.ReturnReason.buyer_reply_notice":
-		return t.OrderingReturnReasonBuyerReplyNotice(goldenEnum(c.Value, "RETURN_REASON_"), goldenString(c, "time"))
+		m, ok := t.OrderingReturnReasonBuyerReplyNotice(goldenEnum(c.Value, "RETURN_REASON_"), goldenString(c, "time"))
+		return m.String(), ok
 	case "ordering.ReturnReason.buyer_request_notice":
-		return t.OrderingReturnReasonBuyerRequestNotice(goldenEnum(c.Value, "RETURN_REASON_"))
+		m, ok := t.OrderingReturnReasonBuyerRequestNotice(goldenEnum(c.Value, "RETURN_REASON_"))
+		return m.String(), ok
 	case "ordering.ReturnReason.seller_deadline_passed":
-		return t.OrderingReturnReasonSellerDeadlinePassed(goldenEnum(c.Value, "RETURN_REASON_"))
+		m, ok := t.OrderingReturnReasonSellerDeadlinePassed(goldenEnum(c.Value, "RETURN_REASON_"))
+		return m.String(), ok
 	case "ordering.ReturnReason.seller_reply_notice":
-		return t.OrderingReturnReasonSellerReplyNotice(goldenEnum(c.Value, "RETURN_REASON_"), goldenString(c, "time"))
+		m, ok := t.OrderingReturnReasonSellerReplyNotice(goldenEnum(c.Value, "RETURN_REASON_"), goldenString(c, "time"))
+		return m.String(), ok
 	case "ordering.ReturnRequest.approve_action":
-		return t.OrderingReturnRequestApproveAction(), true
+		return t.OrderingReturnRequestApproveAction().String(), true
 	case "ordering.ReturnRequest.confirm_deadline_notice":
-		return t.OrderingReturnRequestConfirmDeadlineNotice(goldenString(c, "time")), true
+		return t.OrderingReturnRequestConfirmDeadlineNotice(goldenString(c, "time")).String(), true
 	case "ordering.ReturnRequest.confirm_deadline_passed":
-		return t.OrderingReturnRequestConfirmDeadlinePassed(), true
+		return t.OrderingReturnRequestConfirmDeadlinePassed().String(), true
 	case "ordering.ReturnRequest.confirm_receipt_action":
-		return t.OrderingReturnRequestConfirmReceiptAction(), true
+		return t.OrderingReturnRequestConfirmReceiptAction().String(), true
 	case "ordering.ReturnRequest.confirm_submit_action":
-		return t.OrderingReturnRequestConfirmSubmitAction(), true
+		return t.OrderingReturnRequestConfirmSubmitAction().String(), true
 	case "ordering.ReturnRequest.confirm_warning":
-		return t.OrderingReturnRequestConfirmWarning(goldenString(c, "amount")), true
+		return t.OrderingReturnRequestConfirmWarning(goldenString(c, "amount")).String(), true
 	case "ordering.ReturnRequest.extend_action":
-		return t.OrderingReturnRequestExtendAction(), true
+		return t.OrderingReturnRequestExtendAction().String(), true
 	case "ordering.ReturnRequest.lapsed_notice":
-		return t.OrderingReturnRequestLapsedNotice(), true
+		return t.OrderingReturnRequestLapsedNotice().String(), true
 	case "ordering.ReturnRequest.refund_without_return_action":
-		return t.OrderingReturnRequestRefundWithoutReturnAction(), true
+		return t.OrderingReturnRequestRefundWithoutReturnAction().String(), true
 	case "ordering.ReturnRequest.reject_action":
-		return t.OrderingReturnRequestRejectAction(), true
+		return t.OrderingReturnRequestRejectAction().String(), true
 	case "ordering.ReturnRequest.request_note":
-		return t.OrderingReturnRequestRequestNote(), true
+		return t.OrderingReturnRequestRequestNote().String(), true
 	case "ordering.ReturnRequest.seller_confirm_deadline":
-		return t.OrderingReturnRequestSellerConfirmDeadline(goldenString(c, "time")), true
+		return t.OrderingReturnRequestSellerConfirmDeadline(goldenString(c, "time")).String(), true
 	case "ordering.ReturnRequest.seller_title":
-		return t.OrderingReturnRequestSellerTitle(goldenString(c, "time")), true
+		return t.OrderingReturnRequestSellerTitle(goldenString(c, "time")).String(), true
 	case "ordering.ReturnRequest.ship_back_action":
-		return t.OrderingReturnRequestShipBackAction(), true
+		return t.OrderingReturnRequestShipBackAction().String(), true
 	case "ordering.ReturnRequest.ship_by_banner":
-		return t.OrderingReturnRequestShipByBanner(goldenString(c, "time"), goldenInt(c, "days")), true
+		return t.OrderingReturnRequestShipByBanner(goldenString(c, "time"), goldenInt(c, "days")).String(), true
 	case "ordering.ReturnRequest.shipped_back_title":
-		return t.OrderingReturnRequestShippedBackTitle(goldenString(c, "carrier"), goldenString(c, "trackingNo"), goldenString(c, "time")), true
+		return t.OrderingReturnRequestShippedBackTitle(goldenString(c, "carrier"), goldenString(c, "trackingNo"), goldenString(c, "time")).String(), true
 	case "ordering.ReturnRequestStatus":
-		return t.OrderingReturnRequestStatus(goldenEnum(c.Value, "RETURN_REQUEST_STATUS_"))
+		m, ok := t.OrderingReturnRequestStatus(goldenEnum(c.Value, "RETURN_REQUEST_STATUS_"))
+		return m.String(), ok
 	case "ordering.ReturnRequestStatus.seller_label":
-		return t.OrderingReturnRequestStatusSellerLabel(goldenEnum(c.Value, "RETURN_REQUEST_STATUS_"))
+		m, ok := t.OrderingReturnRequestStatusSellerLabel(goldenEnum(c.Value, "RETURN_REQUEST_STATUS_"))
+		return m.String(), ok
 	case "ordering.ReturnShippingPayer":
-		return t.OrderingReturnShippingPayer(goldenEnum(c.Value, "RETURN_SHIPPING_PAYER_"))
+		m, ok := t.OrderingReturnShippingPayer(goldenEnum(c.Value, "RETURN_SHIPPING_PAYER_"))
+		return m.String(), ok
 	case "ordering.ReturnShippingPayer.seller_label":
-		return t.OrderingReturnShippingPayerSellerLabel(goldenEnum(c.Value, "RETURN_SHIPPING_PAYER_"))
+		m, ok := t.OrderingReturnShippingPayerSellerLabel(goldenEnum(c.Value, "RETURN_SHIPPING_PAYER_"))
+		return m.String(), ok
 	case "ordering.SellerOrder.cancel_action":
-		return t.OrderingSellerOrderCancelAction(), true
+		return t.OrderingSellerOrderCancelAction().String(), true
 	case "ordering.SellerOrder.cancel_refund_note":
-		return t.OrderingSellerOrderCancelRefundNote(), true
+		return t.OrderingSellerOrderCancelRefundNote().String(), true
 	case "ordering.SellerOrder.carrier_name_label":
-		return t.OrderingSellerOrderCarrierNameLabel(), true
+		return t.OrderingSellerOrderCarrierNameLabel().String(), true
 	case "ordering.SellerOrder.open_ship_form_action":
-		return t.OrderingSellerOrderOpenShipFormAction(), true
+		return t.OrderingSellerOrderOpenShipFormAction().String(), true
 	case "ordering.SellerOrder.ship_action":
-		return t.OrderingSellerOrderShipAction(), true
+		return t.OrderingSellerOrderShipAction().String(), true
 	case "ordering.SellerOrder.ship_by_banner":
-		return t.OrderingSellerOrderShipByBanner(goldenString(c, "time")), true
+		return t.OrderingSellerOrderShipByBanner(goldenString(c, "time")).String(), true
 	case "ordering.SellerOrder.shipping_title":
-		return t.OrderingSellerOrderShippingTitle(), true
+		return t.OrderingSellerOrderShippingTitle().String(), true
 	case "ordering.SellerRefund.action":
-		return t.OrderingSellerRefundAction(), true
+		return t.OrderingSellerRefundAction().String(), true
 	case "ordering.SellerRefund.confirm_action":
-		return t.OrderingSellerRefundConfirmAction(), true
+		return t.OrderingSellerRefundConfirmAction().String(), true
 	case "ordering.SellerRefund.note":
-		return t.OrderingSellerRefundNote(), true
+		return t.OrderingSellerRefundNote().String(), true
 	case "payment.EarningsHoldReason":
-		return t.PaymentEarningsHoldReason(goldenEnum(c.Value, "EARNINGS_HOLD_REASON_"))
+		m, ok := t.PaymentEarningsHoldReason(goldenEnum(c.Value, "EARNINGS_HOLD_REASON_"))
+		return m.String(), ok
 	case "payment.PaymentAccountStatus":
-		return t.PaymentPaymentAccountStatus(goldenEnum(c.Value, "PAYMENT_ACCOUNT_STATUS_"))
+		m, ok := t.PaymentPaymentAccountStatus(goldenEnum(c.Value, "PAYMENT_ACCOUNT_STATUS_"))
+		return m.String(), ok
 	case "payment.PaymentAnomalyKind":
-		return t.PaymentPaymentAnomalyKind(goldenEnum(c.Value, "PAYMENT_ANOMALY_KIND_"))
+		m, ok := t.PaymentPaymentAnomalyKind(goldenEnum(c.Value, "PAYMENT_ANOMALY_KIND_"))
+		return m.String(), ok
 	case "payment.PaymentAnomalyOutcome":
-		return t.PaymentPaymentAnomalyOutcome(goldenEnum(c.Value, "PAYMENT_ANOMALY_OUTCOME_"))
+		m, ok := t.PaymentPaymentAnomalyOutcome(goldenEnum(c.Value, "PAYMENT_ANOMALY_OUTCOME_"))
+		return m.String(), ok
 	case "payment.PaymentAnomalyResolutionReason":
-		return t.PaymentPaymentAnomalyResolutionReason(goldenEnum(c.Value, "PAYMENT_ANOMALY_RESOLUTION_REASON_"))
+		m, ok := t.PaymentPaymentAnomalyResolutionReason(goldenEnum(c.Value, "PAYMENT_ANOMALY_RESOLUTION_REASON_"))
+		return m.String(), ok
+	case "payment.PaymentDisputeStatus":
+		m, ok := t.PaymentPaymentDisputeStatus(goldenEnum(c.Value, "PAYMENT_DISPUTE_STATUS_"))
+		return m.String(), ok
 	case "payment.PaymentMovementKind":
-		return t.PaymentPaymentMovementKind(goldenEnum(c.Value, "PAYMENT_MOVEMENT_KIND_"))
+		m, ok := t.PaymentPaymentMovementKind(goldenEnum(c.Value, "PAYMENT_MOVEMENT_KIND_"))
+		return m.String(), ok
 	case "payment.PaymentMovementStatus":
-		return t.PaymentPaymentMovementStatus(goldenEnum(c.Value, "PAYMENT_MOVEMENT_STATUS_"))
+		m, ok := t.PaymentPaymentMovementStatus(goldenEnum(c.Value, "PAYMENT_MOVEMENT_STATUS_"))
+		return m.String(), ok
 	case "payment.PaymentRefundStatus":
-		return t.PaymentPaymentRefundStatus(goldenEnum(c.Value, "PAYMENT_REFUND_STATUS_"))
+		m, ok := t.PaymentPaymentRefundStatus(goldenEnum(c.Value, "PAYMENT_REFUND_STATUS_"))
+		return m.String(), ok
 	case "payment.PaymentStatus":
-		return t.PaymentPaymentStatus(goldenEnum(c.Value, "PAYMENT_STATUS_"))
+		m, ok := t.PaymentPaymentStatus(goldenEnum(c.Value, "PAYMENT_STATUS_"))
+		return m.String(), ok
 	case "payment.RequirementCollection":
-		return t.PaymentRequirementCollection(goldenEnum(c.Value, "REQUIREMENT_COLLECTION_"))
+		m, ok := t.PaymentRequirementCollection(goldenEnum(c.Value, "REQUIREMENT_COLLECTION_"))
+		return m.String(), ok
 	case "payment.SettlementBlockedReason":
-		return t.PaymentSettlementBlockedReason(goldenEnum(c.Value, "SETTLEMENT_BLOCKED_REASON_"))
+		m, ok := t.PaymentSettlementBlockedReason(goldenEnum(c.Value, "SETTLEMENT_BLOCKED_REASON_"))
+		return m.String(), ok
 	case "procurement.CancelDisposition":
-		return t.ProcurementCancelDisposition(goldenEnum(c.Value, "CANCEL_DISPOSITION_"))
+		m, ok := t.ProcurementCancelDisposition(goldenEnum(c.Value, "CANCEL_DISPOSITION_"))
+		return m.String(), ok
 	case "procurement.QuoteAcceptability":
-		return t.ProcurementQuoteAcceptability(goldenEnum(c.Value, "QUOTE_ACCEPTABILITY_"))
+		m, ok := t.ProcurementQuoteAcceptability(goldenEnum(c.Value, "QUOTE_ACCEPTABILITY_"))
+		return m.String(), ok
 	case "procurement.RejectionReason":
-		return t.ProcurementRejectionReason(goldenEnum(c.Value, "REJECTION_REASON_"))
+		m, ok := t.ProcurementRejectionReason(goldenEnum(c.Value, "REJECTION_REASON_"))
+		return m.String(), ok
 	case "procurement.RunFailureReason":
-		return t.ProcurementRunFailureReason(goldenEnum(c.Value, "RUN_FAILURE_REASON_"))
+		m, ok := t.ProcurementRunFailureReason(goldenEnum(c.Value, "RUN_FAILURE_REASON_"))
+		return m.String(), ok
 	case "procurement.SellerResponseStatus":
-		return t.ProcurementSellerResponseStatus(goldenEnum(c.Value, "SELLER_RESPONSE_STATUS_"))
+		m, ok := t.ProcurementSellerResponseStatus(goldenEnum(c.Value, "SELLER_RESPONSE_STATUS_"))
+		return m.String(), ok
 	case "procurement.SellerResponseStatus.seller_banner":
-		return t.ProcurementSellerResponseStatusSellerBanner(goldenEnum(c.Value, "SELLER_RESPONSE_STATUS_"), goldenString(c, "time"))
+		m, ok := t.ProcurementSellerResponseStatusSellerBanner(goldenEnum(c.Value, "SELLER_RESPONSE_STATUS_"), goldenString(c, "time"))
+		return m.String(), ok
 	case "procurement.WriteClosedReason.seller_banner":
-		return t.ProcurementWriteClosedReasonSellerBanner(goldenEnum(c.Value, "WRITE_CLOSED_REASON_"))
+		m, ok := t.ProcurementWriteClosedReasonSellerBanner(goldenEnum(c.Value, "WRITE_CLOSED_REASON_"))
+		return m.String(), ok
 	case "procurement.WriteClosedReason.seller_banner_open_quote":
-		return t.ProcurementWriteClosedReasonSellerBannerOpenQuote(goldenEnum(c.Value, "WRITE_CLOSED_REASON_"), goldenString(c, "time"))
+		m, ok := t.ProcurementWriteClosedReasonSellerBannerOpenQuote(goldenEnum(c.Value, "WRITE_CLOSED_REASON_"), goldenString(c, "time"))
+		return m.String(), ok
 	case "procurement.WriteClosedReason.seller_label":
-		return t.ProcurementWriteClosedReasonSellerLabel(goldenEnum(c.Value, "WRITE_CLOSED_REASON_"))
+		m, ok := t.ProcurementWriteClosedReasonSellerLabel(goldenEnum(c.Value, "WRITE_CLOSED_REASON_"))
+		return m.String(), ok
 	case "review.Review.rating_label_1":
-		return t.ReviewReviewRatingLabel1(), true
+		return t.ReviewReviewRatingLabel1().String(), true
 	case "review.Review.rating_label_2":
-		return t.ReviewReviewRatingLabel2(), true
+		return t.ReviewReviewRatingLabel2().String(), true
 	case "review.Review.rating_label_3":
-		return t.ReviewReviewRatingLabel3(), true
+		return t.ReviewReviewRatingLabel3().String(), true
 	case "review.Review.rating_label_4":
-		return t.ReviewReviewRatingLabel4(), true
+		return t.ReviewReviewRatingLabel4().String(), true
 	case "review.Review.rating_label_5":
-		return t.ReviewReviewRatingLabel5(), true
+		return t.ReviewReviewRatingLabel5().String(), true
 	case "review.ReviewAuthor.anonymous_name":
-		return t.ReviewReviewAuthorAnonymousName(), true
+		return t.ReviewReviewAuthorAnonymousName().String(), true
 	case "seller.ContentKind":
-		return t.SellerContentKind(goldenEnum(c.Value, "CONTENT_KIND_"))
+		m, ok := t.SellerContentKind(goldenEnum(c.Value, "CONTENT_KIND_"))
+		return m.String(), ok
 	case "seller.InquiryKind":
-		return t.SellerInquiryKind(goldenEnum(c.Value, "INQUIRY_KIND_"))
+		m, ok := t.SellerInquiryKind(goldenEnum(c.Value, "INQUIRY_KIND_"))
+		return m.String(), ok
 	case "seller.InquiryReplyChannel":
-		return t.SellerInquiryReplyChannel(goldenEnum(c.Value, "INQUIRY_REPLY_CHANNEL_"))
+		m, ok := t.SellerInquiryReplyChannel(goldenEnum(c.Value, "INQUIRY_REPLY_CHANNEL_"))
+		return m.String(), ok
 	case "seller.InquiryState":
-		return t.SellerInquiryState(goldenEnum(c.Value, "INQUIRY_STATE_"))
+		m, ok := t.SellerInquiryState(goldenEnum(c.Value, "INQUIRY_STATE_"))
+		return m.String(), ok
 	case "seller.KYCApplication.decide_time":
-		return t.SellerKYCApplicationDecideTime(goldenString(c, "time")), true
+		return t.SellerKYCApplicationDecideTime(goldenString(c, "time")).String(), true
 	case "seller.KYCApplication.submit_time":
-		return t.SellerKYCApplicationSubmitTime(goldenString(c, "time")), true
+		return t.SellerKYCApplicationSubmitTime(goldenString(c, "time")).String(), true
 	case "seller.KYCField":
-		return t.SellerKYCField(goldenEnum(c.Value, "KYC_FIELD_"))
+		m, ok := t.SellerKYCField(goldenEnum(c.Value, "KYC_FIELD_"))
+		return m.String(), ok
 	case "seller.KYCStatus":
-		return t.SellerKYCStatus(goldenEnum(c.Value, "KYC_STATUS_"))
+		m, ok := t.SellerKYCStatus(goldenEnum(c.Value, "KYC_STATUS_"))
+		return m.String(), ok
 	case "seller.Measure.appeal_deadline":
-		return t.SellerMeasureAppealDeadline(goldenString(c, "deadline")), true
+		return t.SellerMeasureAppealDeadline(goldenString(c, "deadline")).String(), true
 	case "seller.Measure.meta_kind":
-		return t.SellerMeasureMetaKind(goldenEnum(goldenString(c, "kind"), "MEASURE_KIND_"))
+		m, ok := t.SellerMeasureMetaKind(goldenEnum(goldenString(c, "kind"), "MEASURE_KIND_"))
+		return m.String(), ok
 	case "seller.Measure.meta_severity":
-		return t.SellerMeasureMetaSeverity(goldenEnum(goldenString(c, "severity"), "VIOLATION_SEVERITY_"))
+		m, ok := t.SellerMeasureMetaSeverity(goldenEnum(goldenString(c, "severity"), "VIOLATION_SEVERITY_"))
+		return m.String(), ok
 	case "seller.Measure.meta_termination_ground":
-		return t.SellerMeasureMetaTerminationGround(goldenEnum(goldenString(c, "ground"), "TERMINATION_GROUND_"))
+		m, ok := t.SellerMeasureMetaTerminationGround(goldenEnum(goldenString(c, "ground"), "TERMINATION_GROUND_"))
+		return m.String(), ok
 	case "seller.Measure.rejection_cooldown_warning":
-		return t.SellerMeasureRejectionCooldownWarning(goldenInt(c, "days")), true
+		return t.SellerMeasureRejectionCooldownWarning(goldenInt(c, "days")).String(), true
 	case "seller.Measure.removed_contents_cleared":
-		return t.SellerMeasureRemovedContentsCleared(), true
+		return t.SellerMeasureRemovedContentsCleared().String(), true
 	case "seller.Measure.removed_contents_heading":
-		return t.SellerMeasureRemovedContentsHeading(), true
+		return t.SellerMeasureRemovedContentsHeading().String(), true
 	case "seller.Measure.suspension_active_open":
-		return t.SellerMeasureSuspensionActiveOpen(), true
+		return t.SellerMeasureSuspensionActiveOpen().String(), true
 	case "seller.Measure.suspension_active_until":
-		return t.SellerMeasureSuspensionActiveUntil(goldenString(c, "end")), true
+		return t.SellerMeasureSuspensionActiveUntil(goldenString(c, "end")).String(), true
 	case "seller.Measure.suspension_ended":
-		return t.SellerMeasureSuspensionEnded(goldenString(c, "end")), true
+		return t.SellerMeasureSuspensionEnded(goldenString(c, "end")).String(), true
 	case "seller.Measure.termination_effective":
-		return t.SellerMeasureTerminationEffective(goldenString(c, "start")), true
+		return t.SellerMeasureTerminationEffective(goldenString(c, "start")).String(), true
 	case "seller.Measure.termination_effective_ended":
-		return t.SellerMeasureTerminationEffectiveEnded(goldenString(c, "start"), goldenString(c, "end")), true
+		return t.SellerMeasureTerminationEffectiveEnded(goldenString(c, "start"), goldenString(c, "end")).String(), true
 	case "seller.Measure.termination_notice":
-		return t.SellerMeasureTerminationNotice(goldenString(c, "start")), true
+		return t.SellerMeasureTerminationNotice(goldenString(c, "start")).String(), true
 	case "seller.Measure.title_fallback":
-		return t.SellerMeasureTitleFallback(), true
+		return t.SellerMeasureTitleFallback().String(), true
 	case "seller.Measure.title_risk":
-		return t.SellerMeasureTitleRisk(goldenEnum(goldenString(c, "ground"), "RISK_GROUND_"))
+		m, ok := t.SellerMeasureTitleRisk(goldenEnum(goldenString(c, "ground"), "RISK_GROUND_"))
+		return m.String(), ok
 	case "seller.Measure.title_risk_fallback":
-		return t.SellerMeasureTitleRiskFallback(), true
+		return t.SellerMeasureTitleRiskFallback().String(), true
 	case "seller.Measure.view_content_link":
-		return t.SellerMeasureViewContentLink(), true
+		return t.SellerMeasureViewContentLink().String(), true
 	case "seller.MeasureBasis":
-		return t.SellerMeasureBasis(goldenEnum(c.Value, "MEASURE_BASIS_"))
+		m, ok := t.SellerMeasureBasis(goldenEnum(c.Value, "MEASURE_BASIS_"))
+		return m.String(), ok
 	case "seller.MeasureKind":
-		return t.SellerMeasureKind(goldenEnum(c.Value, "MEASURE_KIND_"))
+		m, ok := t.SellerMeasureKind(goldenEnum(c.Value, "MEASURE_KIND_"))
+		return m.String(), ok
 	case "seller.MeasureRequest.reply_note":
-		return t.SellerMeasureRequestReplyNote(goldenString(c, "reason")), true
+		return t.SellerMeasureRequestReplyNote(goldenString(c, "reason")).String(), true
 	case "seller.MeasureRequestKind":
-		return t.SellerMeasureRequestKind(goldenEnum(c.Value, "MEASURE_REQUEST_KIND_"))
+		m, ok := t.SellerMeasureRequestKind(goldenEnum(c.Value, "MEASURE_REQUEST_KIND_"))
+		return m.String(), ok
 	case "seller.MeasureRequestKind.submitted_note":
-		return t.SellerMeasureRequestKindSubmittedNote(goldenEnum(c.Value, "MEASURE_REQUEST_KIND_"))
+		m, ok := t.SellerMeasureRequestKindSubmittedNote(goldenEnum(c.Value, "MEASURE_REQUEST_KIND_"))
+		return m.String(), ok
 	case "seller.MeasureRequestState":
-		return t.SellerMeasureRequestState(goldenEnum(c.Value, "MEASURE_REQUEST_STATE_"))
+		m, ok := t.SellerMeasureRequestState(goldenEnum(c.Value, "MEASURE_REQUEST_STATE_"))
+		return m.String(), ok
 	case "seller.MeasureRequestState.with_kind":
-		return t.SellerMeasureRequestStateWithKind(goldenEnum(c.Value, "MEASURE_REQUEST_STATE_"), goldenEnum(goldenString(c, "kind"), "MEASURE_REQUEST_KIND_"))
+		m, ok := t.SellerMeasureRequestStateWithKind(goldenEnum(c.Value, "MEASURE_REQUEST_STATE_"), goldenEnum(goldenString(c, "kind"), "MEASURE_REQUEST_KIND_"))
+		return m.String(), ok
 	case "seller.MeasureState":
-		return t.SellerMeasureState(goldenEnum(c.Value, "MEASURE_STATE_"), goldenEnum(goldenString(c, "kind"), "MEASURE_KIND_"))
+		m, ok := t.SellerMeasureState(goldenEnum(c.Value, "MEASURE_STATE_"), goldenEnum(goldenString(c, "kind"), "MEASURE_KIND_"))
+		return m.String(), ok
 	case "seller.OnboardingAction.button":
-		return t.SellerOnboardingActionButton(goldenEnum(c.Value, "ONBOARDING_ACTION_"))
+		m, ok := t.SellerOnboardingActionButton(goldenEnum(c.Value, "ONBOARDING_ACTION_"))
+		return m.String(), ok
 	case "seller.OnboardingTaskId.description":
-		return t.SellerOnboardingTaskIdDescription(goldenEnum(c.Value, "ONBOARDING_TASK_ID_"))
+		m, ok := t.SellerOnboardingTaskIdDescription(goldenEnum(c.Value, "ONBOARDING_TASK_ID_"))
+		return m.String(), ok
 	case "seller.OnboardingTaskId.panel_description":
-		return t.SellerOnboardingTaskIdPanelDescription(goldenEnum(c.Value, "ONBOARDING_TASK_ID_"))
+		m, ok := t.SellerOnboardingTaskIdPanelDescription(goldenEnum(c.Value, "ONBOARDING_TASK_ID_"))
+		return m.String(), ok
 	case "seller.OnboardingTaskId.panel_title":
-		return t.SellerOnboardingTaskIdPanelTitle(goldenEnum(c.Value, "ONBOARDING_TASK_ID_"))
+		m, ok := t.SellerOnboardingTaskIdPanelTitle(goldenEnum(c.Value, "ONBOARDING_TASK_ID_"))
+		return m.String(), ok
 	case "seller.PaymentAccount.payouts_inactive_note":
-		return t.SellerPaymentAccountPayoutsInactiveNote(), true
+		return t.SellerPaymentAccountPayoutsInactiveNote().String(), true
 	case "seller.ReportOutcome":
-		return t.SellerReportOutcome(goldenEnum(c.Value, "REPORT_OUTCOME_"))
+		m, ok := t.SellerReportOutcome(goldenEnum(c.Value, "REPORT_OUTCOME_"))
+		return m.String(), ok
 	case "seller.RevokeReason":
-		return t.SellerRevokeReason(goldenEnum(c.Value, "REVOKE_REASON_"))
+		m, ok := t.SellerRevokeReason(goldenEnum(c.Value, "REVOKE_REASON_"))
+		return m.String(), ok
 	case "seller.RiskGround":
-		return t.SellerRiskGround(goldenEnum(c.Value, "RISK_GROUND_"))
+		m, ok := t.SellerRiskGround(goldenEnum(c.Value, "RISK_GROUND_"))
+		return m.String(), ok
 	case "seller.SellerRequirement":
-		return t.SellerSellerRequirement(goldenEnum(c.Value, "SELLER_REQUIREMENT_"))
+		m, ok := t.SellerSellerRequirement(goldenEnum(c.Value, "SELLER_REQUIREMENT_"))
+		return m.String(), ok
 	case "seller.ShippingRateKind":
-		return t.SellerShippingRateKind(goldenEnum(c.Value, "SHIPPING_RATE_KIND_"))
+		m, ok := t.SellerShippingRateKind(goldenEnum(c.Value, "SHIPPING_RATE_KIND_"))
+		return m.String(), ok
 	case "seller.StoreField":
-		return t.SellerStoreField(goldenEnum(c.Value, "STORE_FIELD_"))
+		m, ok := t.SellerStoreField(goldenEnum(c.Value, "STORE_FIELD_"))
+		return m.String(), ok
 	case "seller.StoreReport.outcome_unset":
-		return t.SellerStoreReportOutcomeUnset(), true
+		return t.SellerStoreReportOutcomeUnset().String(), true
 	case "seller.TerminationGround":
-		return t.SellerTerminationGround(goldenEnum(c.Value, "TERMINATION_GROUND_"))
+		m, ok := t.SellerTerminationGround(goldenEnum(c.Value, "TERMINATION_GROUND_"))
+		return m.String(), ok
 	case "seller.ViolationSeverity":
-		return t.SellerViolationSeverity(goldenEnum(c.Value, "VIOLATION_SEVERITY_"))
+		m, ok := t.SellerViolationSeverity(goldenEnum(c.Value, "VIOLATION_SEVERITY_"))
+		return m.String(), ok
 	case "social.CommentState.placeholder":
-		return t.SocialCommentStatePlaceholder(goldenEnum(c.Value, "COMMENT_STATE_"))
+		m, ok := t.SocialCommentStatePlaceholder(goldenEnum(c.Value, "COMMENT_STATE_"))
+		return m.String(), ok
 	}
 	return "", false
 }

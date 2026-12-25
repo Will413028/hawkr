@@ -18,7 +18,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, StatusBadge } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
-import { connectErrorText } from "@/lib/error-text";
+import { connectErrorText, ShownError } from "@/lib/error-text";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
 import CreateTerminationDialog from "../../merchants/[id]/CreateTerminationDialog";
 import EndMeasureDialog from "../../merchants/[id]/EndMeasureDialog";
@@ -134,7 +134,7 @@ export default function MeasureDetailPage() {
 			fallback,
 			conflictText: MEASURE_CONFLICT_TEXT,
 		});
-		if (!result.ok) throw new Error(result.text);
+		if (!result.ok) throw new ShownError(result.text);
 		setDialog(null);
 		setNotice(null);
 	};
@@ -192,7 +192,7 @@ export default function MeasureDetailPage() {
 				setNotice({ tone: "error", text: result.text });
 				return;
 			}
-			throw new Error(result.text);
+			throw new ShownError(result.text);
 		}
 		setDialog(null);
 		setNotice(null);
@@ -411,6 +411,7 @@ export default function MeasureDetailPage() {
 					storeId={linkedTarget.account.storeId}
 					accountId={linkedTarget.account.accountId}
 					sourceMeasureId={linkedTarget.sourceMeasureId}
+					sourceCancels={measure?.cancelUnshippedOrders}
 					options={
 						linkedTarget.account.terminationOption
 							? [linkedTarget.account.terminationOption]

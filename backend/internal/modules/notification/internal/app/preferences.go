@@ -64,14 +64,14 @@ func (s *Service) UpdatePreference(ctx context.Context, r Recipient, c model.Pre
 	}
 	l := uitext.LocaleFrom(ctx)
 	if !model.ValidCategoryFor(r.Audience, c) {
-		return Preference{}, apperr.InvalidInputOn([]string{"Category"}, "%s", text.PreferenceNotAvailable(l))
+		return Preference{}, apperr.ForUser(apperr.KindInvalidInput, text.PreferenceNotAvailable(l)).On("Category")
 	}
 	if !registry.Delivered(s.d.Registry.All(), r.Audience, c, ch) {
-		return Preference{}, apperr.InvalidInputOn([]string{"Channel"}, "%s", text.PreferenceNotAvailable(l))
+		return Preference{}, apperr.ForUser(apperr.KindInvalidInput, text.PreferenceNotAvailable(l)).On("Channel")
 	}
 	if !model.Disableable(r.Audience, c, ch) {
 		if !enabled {
-			return Preference{}, apperr.InvalidInputOn([]string{"Enabled"}, "%s", text.PreferenceCannotDisable(l))
+			return Preference{}, apperr.ForUser(apperr.KindInvalidInput, text.PreferenceCannotDisable(l)).On("Enabled")
 		}
 		return Preference{Category: c, Channel: ch, Enabled: true}, nil
 	}

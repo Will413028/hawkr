@@ -56,23 +56,27 @@ var clearChildrenSQL = []string{
 	`DELETE FROM seller.measure_requests WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.match_reviews WHERE store_id = ANY($1) OR source_measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1)) OR measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.measure_linked_reviews WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.measure_identities WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
+	`DELETE FROM seller.measure_identities WHERE restriction_id IN (SELECT id FROM seller.restrictions WHERE source_kind = 'MEASURE' AND source_id IN (SELECT id::text FROM seller.measures WHERE store_id = ANY($1)))`,
+	`DELETE FROM seller.restrictions WHERE source_kind = 'MEASURE' AND source_id IN (SELECT id::text FROM seller.measures WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.governance_notes WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1)) OR case_id IN (SELECT id FROM seller.cases WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.measure_findings WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.measure_revisions WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.measure_contents WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
+	`DELETE FROM seller.store_closure_reasons WHERE store_id = ANY($1) AND measure_id IS NOT NULL`,
 	`DELETE FROM seller.measures WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.finding_authority_orders WHERE violation_id IN (SELECT id FROM seller.violations WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.authority_target_notice_history WHERE order_id IN (SELECT order_id FROM seller.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.stores WHERE store_id = ANY($1)))`,
 	`DELETE FROM seller.authority_order_prepurged_stores WHERE order_id IN (SELECT order_id FROM seller.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.stores WHERE store_id = ANY($1)))`,
+	`DELETE FROM seller.authority_order_prepurged_accounts WHERE order_id IN (SELECT order_id FROM seller.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.stores WHERE store_id = ANY($1)))`,
+	`DELETE FROM seller.authority_order_missing_evidence WHERE order_id IN (SELECT order_id FROM seller.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.stores WHERE store_id = ANY($1)))`,
 	`DELETE FROM seller.authority_order_hold_extensions WHERE order_id IN (SELECT order_id FROM seller.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.stores WHERE store_id = ANY($1)))`,
 	`DELETE FROM seller.authority_order_targets WHERE order_id IN (SELECT order_id FROM seller.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.stores WHERE store_id = ANY($1)))`,
 	`DELETE FROM seller.authority_orders WHERE id NOT IN (SELECT order_id FROM seller.authority_order_targets) AND cardinality($1::bigint[]) >= 0`,
 	`DELETE FROM seller.finding_reports WHERE violation_id IN (SELECT id FROM seller.violations WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.finding_moderation_reports WHERE violation_id IN (SELECT id FROM seller.violations WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.violations WHERE store_id = ANY($1)`,
-	`DELETE FROM seller.suspension_periods WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.store_blocks WHERE store_id = ANY($1)`,
+	`DELETE FROM seller.store_closing_reasons WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.report_case_moves WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.report_evidence WHERE report_id IN (SELECT id FROM seller.reports WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.report_supplements WHERE report_id IN (SELECT id FROM seller.reports WHERE store_id = ANY($1))`,
@@ -171,9 +175,9 @@ const lifecycleStatesSQL = `
 SELECT s.store_id, '店家狀態 ' || s.status || CASE WHEN s.current_closed_at IS NOT NULL THEN '（已有關閉紀錄）' ELSE '' END FROM seller.stores s
 WHERE s.store_id = ANY($1) AND (s.status <> 'ACTIVE' OR s.pii_purged_at IS NOT NULL)
 UNION ALL
-SELECT p.store_id, '進行中的停權期間' FROM seller.suspension_periods p
-WHERE (p.store_id = ANY($1) OR p.store_id IN (SELECT store_id FROM seller.stores WHERE account_id = ANY($2)))
-  AND p.ended_at IS NULL
+SELECT p.store_id, '進行中的停權期間' FROM seller.stores p
+WHERE (p.store_id = ANY($1) OR p.account_id = ANY($2))
+  AND p.suspension_id IS NOT NULL
 ORDER BY 1, 2`
 
 const seedAccountsSQL = `SELECT DISTINCT account_id FROM seller.stores WHERE store_id = ANY($1) ORDER BY 1`
@@ -307,7 +311,7 @@ func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []i
 	if len(states) > 0 {
 		sections = append(sections, "種子店家或種子帳號（含只當買家的種子帳號）名下的店家有還在進行的生命週期狀態；它們有下游消費者（事件、停權期間、刪帳流程），種子不繞過它們去還原。\n"+strings.Join(states, "\n")+"\n"+
 			"處理：種子帳號名下的停權措施用後台 API 結束或撤銷（SellerGovernanceAdminService.EndMeasure、RevokeMeasure 或裁定申覆，"+
-			"到期的停權要等 worker 結束停權期間）；關店與等待刪除沒有還原的 API，請重建本機資料庫")
+			"到期的停權要等 worker 結束停權期間）；賣家自己的關店由賣家撤回（SellerAppService.CancelMyStoreClosing），等待刪除沒有還原的 API，請重建本機資料庫")
 	}
 	if len(mixed) > 0 {
 		sections = append(sections, "下列主管機關來函同時碰到種子店家與非種子的資料；種子只能整份刪除來函，會連帶刪掉不屬於它的資料，所以不清除。\n"+strings.Join(mixed, "\n")+"\n"+

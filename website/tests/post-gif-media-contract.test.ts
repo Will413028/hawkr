@@ -128,7 +128,7 @@ test("GIF crop rejects invalid inputs before allocating a browser worker", async
 			{ containAspect: 4 / 3 },
 		),
 		(error: unknown) =>
-			error instanceof GifCropError && error.code === "invalid-file",
+			error instanceof GifCropError && error.failure === "invalid-file",
 	);
 
 	await assert.rejects(
@@ -140,7 +140,7 @@ test("GIF crop rejects invalid inputs before allocating a browser worker", async
 			{ containAspect: 4 / 3 },
 		),
 		(error: unknown) =>
-			error instanceof GifCropError && error.code === "resource-limit",
+			error instanceof GifCropError && error.failure === "resource-limit",
 	);
 
 	await assert.rejects(
@@ -150,7 +150,7 @@ test("GIF crop rejects invalid inputs before allocating a browser worker", async
 			{ containAspect: 4 / 3 },
 		),
 		(error: unknown) =>
-			error instanceof GifCropError && error.code === "invalid-crop",
+			error instanceof GifCropError && error.failure === "invalid-crop",
 	);
 
 	await assert.rejects(
@@ -160,7 +160,7 @@ test("GIF crop rejects invalid inputs before allocating a browser worker", async
 			{ containAspect: 4 / 3 },
 		),
 		(error: unknown) =>
-			error instanceof GifCropError && error.code === "invalid-file",
+			error instanceof GifCropError && error.failure === "invalid-file",
 	);
 });
 
@@ -252,7 +252,7 @@ test("animated GIF crop runs in an abortable worker and returns one upload file"
 	const worker = source("lib/media/gif-crop.worker.ts");
 	const combined = `${cropper}\n${worker}`;
 
-	assert.match(cropper, /export class GifCropError extends Error/);
+	assert.match(cropper, /export class GifCropError extends CodedError/);
 	assert.match(cropper, /export async function cropAnimatedGifFile\s*\(/);
 	assert.ok(
 		(cropper.match(/export const GIF_[A-Z0-9_]+/g) ?? []).length >= 2,

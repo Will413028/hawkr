@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -49,8 +50,13 @@ type stubBuyers struct{}
 
 func (stubBuyers) LockActive(context.Context, int64) error { return nil }
 
+func (stubBuyers) AccountIDByBuyerID(_ context.Context, buyerID int64) (int64, error) {
+	return buyerID, nil
+}
+
 type stubStores struct{}
 
+func (stubStores) LockOpen(context.Context, []int64) error                   { return nil }
 func (stubStores) StoreIDsByAccount(context.Context, int64) ([]int64, error) { return nil, nil }
 func (stubStores) QuoteStoreShippingFee(context.Context, int64, []seller.ShippingQuoteLine, postaladdr.Address) (seller.ShippingQuote, error) {
 	return seller.ShippingQuote{}, nil
@@ -94,6 +100,17 @@ func (stubJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error
 
 type stubPayments struct{}
 
+func (stubPayments) RefundClosureByOrderNos(context.Context, []string) ([]payment.OrderRefundClosure, error) {
+	return nil, nil
+}
+
+func (stubPayments) DisputesByOrderNos(context.Context, []string) ([]payment.OrderDisputes, error) {
+	return nil, nil
+}
+
+func (stubPayments) CreatePayment(context.Context, int64, []payment.PaymentOrder) (payment.Payment, error) {
+	return payment.Payment{}, nil
+}
 func (stubPayments) CreatePaymentRefund(context.Context, payment.RefundRequest) (payment.PaymentRefund, error) {
 	return payment.PaymentRefund{}, nil
 }
@@ -106,6 +123,12 @@ func (stubPayments) ReleaseOrderSettlement(context.Context, string) (payment.Set
 }
 func (stubPayments) RefundsByRequestKeys(context.Context, []string) ([]payment.PaymentRefund, error) {
 	return nil, nil
+}
+func (stubPayments) RefundByID(context.Context, uuid.UUID) (payment.PaymentRefund, error) {
+	return payment.PaymentRefund{}, nil
+}
+func (stubPayments) WaiveRefund(context.Context, adminaudit.Actor, uuid.UUID, string) error {
+	return nil
 }
 func (stubPayments) CloseOrderPayment(context.Context, string) (bool, error) { return true, nil }
 

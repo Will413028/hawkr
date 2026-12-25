@@ -29,7 +29,7 @@ func TestDueRefundCommandsKeepOnlyCommittedSourcesWithoutARefundRow(t *testing.T
 	subjects := []refundSubject{subject("due", until), late, subject("recent", after), subject("pending", before), subject("failed", before), unpaid}
 	refunds := []payment.PaymentRefund{
 		{RequestKey: "pending", Status: payment.RefundPending},
-		{RequestKey: "failed", Status: payment.RefundFailed},
+		{RequestKey: "failed", Status: payment.RefundNeedsAction},
 	}
 
 	got := dueRefundCommands(subjects, refunds, until)
@@ -63,17 +63,21 @@ func TestLatePaymentSubjectsCarryTheOriginalRefundCommand(t *testing.T) {
 	}
 }
 
-func TestAPaymentThatDoesNotMatchTheOrderIsLeftForAPerson(t *testing.T) {
+func TestAMismatchedPaymentThatArrivedBeforeTheCancellationIsResubmitted(t *testing.T) {
 	t.Parallel()
 	cancelled := time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC)
+	paidAt := cancelled.Add(-time.Minute)
 	order := model.Order{ID: uuid.NewV7(), OrderNo: "O1", PayableAmount: 660, Currency: "TWD", CancelledAt: &cancelled}
 	for name, receivable := range map[string]payment.PaymentOrderReceivable{
 		"amount":   {OrderNo: "O1", Amount: 600, Currency: "TWD"},
 		"currency": {OrderNo: "O1", Amount: 660, Currency: "USD"},
 	} {
-		byOrderNo := map[string]payment.OrderPayment{"O1": {Payment: payment.Payment{ID: uuid.NewV7(), Status: payment.PaymentSucceeded}, Order: receivable}}
-		if got := dueRefundCommands(latePaymentSubjects([]model.Order{order}, byOrderNo), nil, cancelled.Add(time.Hour)); len(got) != 0 {
-			t.Errorf("%s mismatch: commands = %+v, want none", name, got)
+		p := payment.Payment{ID: uuid.NewV7(), Status: payment.PaymentSucceeded, PaidAt: &paidAt}
+		byOrderNo := map[string]payment.OrderPayment{"O1": {Payment: p, Order: receivable}}
+		got := dueRefundCommands(latePaymentSubjects([]model.Order{order}, byOrderNo), nil, cancelled.Add(time.Hour))
+		want := []lifecycle.SubmitRefundArgs{{OrderNo: "O1", Amount: receivable.Amount, RequestKey: model.LatePaymentRefundKey(p.ID, "O1"), Auto: true}}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s mismatch: commands = %+v, want %+v", name, got, want)
 		}
 	}
 }

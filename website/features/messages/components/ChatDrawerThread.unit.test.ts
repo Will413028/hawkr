@@ -9,11 +9,16 @@ import {
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import messages from "@/messages/zh-TW.json";
 import { ChatDrawerThreadBoundary } from "./ChatDrawerThread";
 import {
 	type ChatDrawerThreadProps,
 	createChatDrawerThreadResource,
 } from "./ChatDrawerThreadLoader";
+
+vi.mock("next-intl", async (importOriginal) =>
+	(await import("@/tests/mocks/next-intl-zh-tw")).nextIntlZhTW(importOriginal),
+);
 
 function deferred<T>() {
 	let resolve!: (value: T) => void;
@@ -114,7 +119,7 @@ describe("ChatDrawerThread lazy boundary", () => {
 		);
 
 		expect((await screen.findByRole("alert")).textContent).toContain(
-			"聊天室暫時無法載入",
+			messages.errors.chat.loadFailedTitle,
 		);
 		const dialog = screen.getByRole("dialog");
 		const retry = screen.getByRole("button", { name: "重新載入" });

@@ -649,43 +649,6 @@ func ProcurementQuoteAcceptabilityFromValue(value string) (ProcurementQuoteAccep
 	return ProcurementQuoteAcceptability{}, false
 }
 
-type ProcurementOrderProvisioningState struct {
-	Code        string
-	Value       string
-	Label       string
-	Description string
-}
-
-var (
-	ProcurementOrderProvisioningStateCreatingOrder = ProcurementOrderProvisioningState{Code: "CREATING_ORDER", Value: "CREATING_ORDER", Label: "訂單建立中", Description: "已接受、價格已凍結、**尚未付款**；`orderNo` 與 `paymentDeadline` 為空字串"}
-	ProcurementOrderProvisioningStateOrderCreated  = ProcurementOrderProvisioningState{Code: "ORDER_CREATED", Value: "ORDER_CREATED", Label: "訂單已建立", Description: "order shell 已建；`orderNo` 與 `paymentDeadline` 此時才有值"}
-	ProcurementOrderProvisioningStateOrderFailed   = ProcurementOrderProvisioningState{Code: "ORDER_FAILED", Value: "ORDER_FAILED", Label: "建單失敗", Description: "需要前滾或補償；acceptance 本身仍成立"}
-)
-
-var AllProcurementOrderProvisioningStates = []ProcurementOrderProvisioningState{
-	ProcurementOrderProvisioningStateCreatingOrder,
-	ProcurementOrderProvisioningStateOrderCreated,
-	ProcurementOrderProvisioningStateOrderFailed,
-}
-
-func ProcurementOrderProvisioningStateFromCode(code string) (ProcurementOrderProvisioningState, bool) {
-	for _, v := range AllProcurementOrderProvisioningStates {
-		if v.Code == code {
-			return v, true
-		}
-	}
-	return ProcurementOrderProvisioningState{}, false
-}
-
-func ProcurementOrderProvisioningStateFromValue(value string) (ProcurementOrderProvisioningState, bool) {
-	for _, v := range AllProcurementOrderProvisioningStates {
-		if v.Value == value {
-			return v, true
-		}
-	}
-	return ProcurementOrderProvisioningState{}, false
-}
-
 type ProcurementArtifactType struct {
 	Code        string
 	Value       string

@@ -40,8 +40,8 @@
    "id": "reversal-ignores-the-entitlement",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "confirmed:    max(net-refunds.SettleAccepted, 0),",
-   "new": "confirmed:    net,",
+   "old": "confirmed:        max(net-refunds.SettleAccepted-disputes.Accepted, 0),",
+   "new": "confirmed:        net,",
    "test": "internal/modules/payment ^TestSettlementExample1ARefundAfterTheTransferTakesBackItsSettlementAmount$",
    "why": "已確認應得不扣退款，轉出的款項不會被收回。"
   },
@@ -49,8 +49,8 @@
    "id": "entitlement-uses-gross-instead-of-net",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "ent := entitlementOf(*order.SettlementNet, refunds, moved)",
-   "new": "ent := entitlementOf(*order.SettlementAmount, refunds, moved)",
+   "old": "ent := entitlementOf(*order.SettlementNet, refunds, disputes, moved)",
+   "new": "ent := entitlementOf(*order.SettlementAmount, refunds, disputes, moved)",
    "test": "internal/modules/payment ^TestSettlementExample1ARefundAfterTheTransferTakesBackItsSettlementAmount$",
    "why": "應得以毛額為基數，手續費變成平台付。"
   },
@@ -78,8 +78,8 @@
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
    "old": "\t\t\terr = s.requestSettleWithSiblings(ctx, q, row.PaymentOrderID)",
    "new": "\t\t\terr = s.requestSettle(ctx, q, row.PaymentOrderID)",
-   "test": "internal/modules/payment ^TestACapacityShortfallIsToppedUpWhenAnotherOrdersRefundFails$",
-   "why": "退款被金流商回報失敗時不叫醒同一筆付款的其他訂單，額度回來也不補轉。"
+   "test": "internal/modules/payment ^TestACrossCurrencyRefusedRefundIsEstimatedAndReplacedByTheRealAmount$",
+   "why": "嘗試失敗讓估計值可用時沒有叫醒同一筆付款的其他訂單：它們停在等事實。"
   },
   {
    "id": "refund-call-failure-does-not-wake-the-other-orders",
@@ -112,8 +112,8 @@
    "id": "refund-without-settlement-amount-counts-as-zero",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/store/orders.sql.go",
-   "old": "AND r.status <> 'FAILED' AND r.settlement_amount IS NULL",
-   "new": "AND r.status <> 'FAILED' AND FALSE AND r.settlement_amount IS NULL",
+   "old": "AND r.status <> 'WAIVED' AND r.settlement_amount IS NULL",
+   "new": "AND r.status <> 'WAIVED' AND FALSE AND r.settlement_amount IS NULL",
    "test": "internal/modules/payment ^TestARefundWithoutASettlementAmountMakesTheWholeOrderWaitUntilItArrives$",
    "why": "沒有入帳金額的退款被當成 0 扣，訂單不等就照滿額轉出。"
   },
@@ -211,8 +211,8 @@
    "id": "blocked-list-owes-from-the-order-amount",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settle.go",
-   "old": "diff := entitlementOf(*order.SettlementNet, refunds, moved).difference()\n\tif diff == 0 {\n\t\treturn nil, nil",
-   "new": "diff := entitlementOf(order.Amount, refunds, moved).difference()\n\tif diff == 0 {\n\t\treturn nil, nil",
+   "old": "diff := entitlementOf(*order.SettlementNet, refunds, disputes, moved).difference()\n\tif diff == 0 {\n\t\treturn nil, nil",
+   "new": "diff := entitlementOf(order.Amount, refunds, disputes, moved).difference()\n\tif diff == 0 {\n\t\treturn nil, nil",
    "test": "internal/modules/payment ^TestTheBlockedListOwesFromTheSettlementNetAndStaysEmptyWhileFactsAreIncomplete$",
    "why": "後台清單的待補金額以訂單幣別金額為基數，和入帳幣別的已移動金額相減。"
   },
@@ -309,9 +309,9 @@
   {
    "id": "same-currency-refund-created-without-settlement-fact",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "order.SettlementCurrency != nil && *order.SettlementCurrency == order.Currency",
-   "new": "false",
+   "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
+   "old": "CASE WHEN o.settlement_currency = o.currency THEN r.amount END,\n       CASE WHEN o.settlement_currency = o.currency THEN 1::numeric END",
+   "new": "CASE WHEN false THEN r.amount END,\n       CASE WHEN false THEN 1::numeric END",
    "test": "internal/modules/payment ^TestASameCurrencyRefundCarriesItsSettlementAmountFromCreationAndIsNeverReadOrAlerted$",
    "why": "同幣別退款建立時不寫入帳事實，之後只能等 provider 讀回，對平與告警都被它拖住。"
   },

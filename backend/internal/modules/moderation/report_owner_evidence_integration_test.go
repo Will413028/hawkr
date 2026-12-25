@@ -10,8 +10,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -20,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func TestReportFreezesOwnerSnapshotAndCaseHoldsReference(t *testing.T) {
@@ -42,7 +44,7 @@ func TestReportFreezesOwnerSnapshotAndCaseHoldsReference(t *testing.T) {
 	if n := f.count(t, `SELECT count(*) FROM social.evidence_snapshots WHERE id = $1 AND capture_id = $2`, snapshotID, r.Case.ID); n != 1 {
 		t.Fatalf("owner 模組應在檢舉 transaction 內寫入並保全快照：%d", n)
 	}
-	if n := f.count(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1 AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, snapshotID, r.Case.ID); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, snapshotID, r.Case.ID); n != 1 {
 		t.Fatalf("owner transaction 應為案件 snapshot 放置 indefinite hold：%d", n)
 	}
 	var source, secure uuid.UUID
@@ -75,7 +77,7 @@ func TestStoreRetirementKeepsOpenCaseHold(t *testing.T) {
 	post := f.post(t, storeID, "退場時仍有案件引用的貼文")
 	reporter, _ := f.newBuyer(t)
 	report := f.submit(t, reporter, Target{Kind: TargetPost, ContentID: post.ID}, policy.Spam)
-	if n := f.count(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1 AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, report.Report.EvidenceSnapshotID, report.Case.ID); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, report.Report.EvidenceSnapshotID, report.Case.ID); n != 1 {
 		t.Fatalf("開啟案件應有 indefinite hold：%d", n)
 	}
 	registry := preservation.New(f.db, f.clock)
@@ -86,17 +88,17 @@ func TestStoreRetirementKeepsOpenCaseHold(t *testing.T) {
 			return found, err
 		})
 	}))
-	if _, err := f.seller.CloseCurrent(ctx, storeAccount); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.seller, storeAccount); err != nil {
 		t.Fatalf("關店：%v", err)
 	}
 	f.advance(seller.StoreRetireAfter + time.Second)
 	if _, err := f.seller.PurgePII(ctx); err != nil {
 		t.Fatalf("退場：%v", err)
 	}
-	if n := f.count(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1 AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, report.Report.EvidenceSnapshotID, report.Case.ID); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, report.Report.EvidenceSnapshotID, report.Case.ID); n != 1 {
 		t.Fatalf("店家退場不得設定或縮短開啟案件的 hold：%d", n)
 	}
-	if n := f.count(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1 AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, report.Report.EvidenceSnapshotID, *decision.Case.MeasureID); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2 AND until IS NULL`, report.Report.EvidenceSnapshotID, *decision.Case.MeasureID); n != 1 {
 		t.Fatalf("店家退場不得更新任何 REPORT_CASE hold：%d", n)
 	}
 	if n := f.count(t, `SELECT count(*) FROM social.evidence_snapshots WHERE id = $1`, report.Report.EvidenceSnapshotID); n != 1 {
@@ -155,7 +157,7 @@ func TestExpiredSnapshotIsNotReusedForNewReport(t *testing.T) {
 		CaseID: first.Case.ID, Version: first.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation,
 	}))
 	var firstUntil time.Time
-	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT until FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1 AND holder_kind = 'REPORT_CASE' AND holder_id = $2`, first.Report.EvidenceSnapshotID, first.Case.ID).Scan(&firstUntil); err != nil {
+	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT until FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2`, first.Report.EvidenceSnapshotID, first.Case.ID).Scan(&firstUntil); err != nil {
 		t.Fatal(err)
 	}
 	var original uuid.UUID
@@ -302,7 +304,7 @@ func TestConcurrentSameCaseReportsCopyMediaOnce(t *testing.T) {
 	if n := f.count(t, "SELECT count(*) FROM media.asset_copy_requests WHERE source_asset_id = $1", original); n != 1 {
 		t.Fatalf("same-case concurrent reports must copy media once: %d", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1 AND holder_kind = 'REPORT_CASE' AND holder_id = $2", snapshotID, caseID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2", snapshotID, caseID); n != 1 {
 		t.Fatalf("the shared snapshot must have one case hold and no orphan hold: %d", n)
 	}
 }
@@ -379,7 +381,7 @@ func TestReportEvidenceReceivesCaseClosureRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 	var holdUntil time.Time
-	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT until FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1 AND holder_kind = 'REPORT_CASE' AND holder_id = $2`, r.Report.EvidenceSnapshotID, r.Case.ID).Scan(&holdUntil); err != nil {
+	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT until FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2`, r.Report.EvidenceSnapshotID, r.Case.ID).Scan(&holdUntil); err != nil {
 		t.Fatal(err)
 	}
 	if len(rows) != 1 || !holdUntil.Equal(want.Truncate(time.Microsecond)) {
@@ -401,8 +403,10 @@ func TestBuyerReportSnapshotSurvivesPIIClear(t *testing.T) {
 	}
 	reporter, _ := f.newBuyer(t)
 	r := f.submit(t, reporter, Target{Kind: TargetBuyer, BuyerID: target}, policy.Spam)
-	mustV[accountdeletion.State](t)(f.deletion.Request(ctx, accountdeletion.RequestInput{AccountID: accountID, Requester: accountdeletion.AccountOwner}))
-	f.advance(31 * 24 * time.Hour)
+	mustV[offboarding.State](t)(f.deletion.Request(ctx, offboarding.RequestInput{AccountID: accountID, Requester: offboarding.AccountOwner}))
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.buyer.OnAccountErasable(ctx, identity.AccountErasable{AccountID: accountID})
+	}))
 	must(t, f.buyer.CleanupPII(ctx))
 	if n := f.count(t, "SELECT count(*) FROM buyer.buyers WHERE buyer_id = $1 AND pii_cleared_at IS NOT NULL AND display_name IS NULL", target); n != 1 {
 		t.Fatalf("買家 PII 應已清理：%d", n)
@@ -484,7 +488,7 @@ func TestSharedSnapshotKeepsHoldWhileAnyReferrerActive(t *testing.T) {
 		return registry.SetUntil(ctx, preservation.OwnerSocial, preservation.Holder{Kind: preservation.HolderMeasure, ID: measureTwo}, measureTwoUntil)
 	}))
 	var caseUntil time.Time
-	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT until FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1 AND holder_kind = 'REPORT_CASE' AND holder_id = $2`, first.Report.EvidenceSnapshotID, first.Case.ID).Scan(&caseUntil); err != nil {
+	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT until FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = 'REPORT_CASE' AND holder_id = $2`, first.Report.EvidenceSnapshotID, first.Case.ID).Scan(&caseUntil); err != nil {
 		t.Fatal(err)
 	}
 	if !caseUntil.After(closedAt) {

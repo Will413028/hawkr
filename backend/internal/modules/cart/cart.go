@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -65,6 +66,7 @@ type Deps struct {
 	Catalog Catalog
 	Stores  Stores
 	Buyers  Buyers
+	Jobs    jobs.Enqueuer
 	Now     func() time.Time
 }
 
@@ -82,8 +84,12 @@ func New(d Deps) *Module {
 		panic("cart: missing dependency Stores")
 	case d.Buyers == nil:
 		panic("cart: missing dependency Buyers")
+	case d.Jobs == nil:
+		panic("cart: missing dependency Jobs")
+	case d.Now == nil:
+		panic("cart: missing dependency Now")
 	}
-	return &Module{line: line.New(line.Deps{DB: d.DB, Catalog: d.Catalog, Stores: d.Stores, Buyers: d.Buyers, Now: d.Now})}
+	return &Module{line: line.New(line.Deps{DB: d.DB, Catalog: d.Catalog, Stores: d.Stores, Buyers: d.Buyers, Jobs: d.Jobs, Now: d.Now})}
 }
 
 func (m *Module) Cart(ctx context.Context, buyerID int64, selected []uuid.UUID) (Cart, error) {
@@ -128,9 +134,13 @@ func (m *Module) AddWorkers(workers *river.Workers) { line.AddWorkers(workers, m
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob { return line.PeriodicJobs() }
 
-func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
-	return m.line.EraseBuyer(ctx, e.BuyerID)
+func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
+	return m.line.EnqueuePurge(ctx, e.BuyerID)
 }
+
+func (m *Module) Purge(ctx context.Context, buyerID int64) error { return m.line.Purge(ctx, buyerID) }
+
+func (m *Module) SweepPurge(ctx context.Context) (int, error) { return m.line.SweepPurge(ctx) }
 
 func TextNotPurchasable(l uitext.Locale) uitext.Message { return text.CartNotPurchasable(l) }
 

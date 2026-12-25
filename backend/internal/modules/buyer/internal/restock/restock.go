@@ -9,10 +9,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Deps struct {
@@ -48,7 +50,7 @@ func (service *Service) Subscribe(ctx context.Context, buyerID int64, productID,
 			return err
 		}
 		if !found {
-			return apperr.NotFound("找不到商品規格")
+			return apperr.ForUser(apperr.KindNotFound, text.BuyerSkuNotFound(uitext.LocaleFrom(ctx)))
 		}
 		return queries.SubscribeRestock(ctx, store.SubscribeRestockParams{
 			BuyerID:   buyerID,
@@ -85,18 +87,25 @@ func (service *Service) PurgeSKUs(ctx context.Context, skuIDs []uuid.UUID) error
 	return store.New(service.deps.DB.Conn(ctx)).PurgeRestockSKUs(ctx, skuIDs)
 }
 
+func (service *Service) SubscribedSKUs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	if limit < 1 || limit > model.MaxBatchSize {
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "restock batch size must be 1 to 100")
+	}
+	return store.New(service.deps.DB.Conn(ctx)).ListRestockSubscribedSKUs(ctx, store.ListRestockSubscribedSKUsParams{AfterSkuID: after, MaxRows: int32(limit)}) //nolint:gosec // 上面已限制在 1 到 100
+}
+
 func (service *Service) FanOut(ctx context.Context, input model.FanOutInput) (int, bool, error) {
 	if err := model.NonNil(input.ProductID, input.SKUID); err != nil {
 		return 0, false, err
 	}
 	if input.Limit < 1 || input.Limit > model.MaxBatchSize {
-		return 0, false, apperr.InvalidInput("補貨批次大小必須為 1 到 100")
+		return 0, false, apperr.DeveloperOnly(apperr.KindInvalidInput, "restock batch size must be 1 to 100")
 	}
 	if input.OccurredAt.IsZero() {
-		return 0, false, apperr.InvalidInput("補貨事件的發生時間必填")
+		return 0, false, apperr.DeveloperOnly(apperr.KindInvalidInput, "restock event time is required")
 	}
 	if _, ok := db.TxFrom(ctx); ok {
-		return 0, false, apperr.FailedPrecondition("補貨分批必須在 transaction 外開始")
+		return 0, false, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "restock batching must start outside a transaction")
 	}
 	skuID, limit := input.SKUID, input.Limit
 	var (

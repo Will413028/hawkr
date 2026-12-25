@@ -53,7 +53,7 @@ type Recommendation struct {
 
 func (s *Service) Recommended(ctx context.Context, limit int) (Recommendation, error) {
 	if limit < 1 || limit > MaxLimit {
-		return Recommendation{}, apperr.InvalidInput("limit 必須是 1 到 %d", MaxLimit)
+		return Recommendation{}, apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("limit must be between 1 and %d", MaxLimit))
 	}
 	var rec Recommendation
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {

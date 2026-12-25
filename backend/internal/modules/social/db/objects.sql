@@ -201,9 +201,11 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     IF TG_OP = 'INSERT' THEN
-        UPDATE social.comment_stats SET like_count = like_count + 1 WHERE comment_id = NEW.comment_id;
+        UPDATE social.comment_stats SET like_count = like_count + 1 WHERE comment_id = NEW.comment_id
+            AND NOT (NEW.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM social.inactive_authors AS ia WHERE ia.buyer_id = NEW.actor_id));
     ELSIF TG_OP = 'DELETE' THEN
-        UPDATE social.comment_stats SET like_count = like_count - 1 WHERE comment_id = OLD.comment_id;
+        UPDATE social.comment_stats SET like_count = like_count - 1 WHERE comment_id = OLD.comment_id
+            AND NOT (OLD.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM social.inactive_authors AS ia WHERE ia.buyer_id = OLD.actor_id));
     END IF;
     RETURN NULL;
 END;
@@ -217,9 +219,11 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     IF TG_OP = 'INSERT' THEN
-        UPDATE social.post_stats SET like_count = like_count + 1 WHERE post_id = NEW.post_id;
+        UPDATE social.post_stats SET like_count = like_count + 1 WHERE post_id = NEW.post_id
+            AND NOT EXISTS (SELECT 1 FROM social.inactive_authors AS ia WHERE ia.buyer_id = NEW.buyer_id);
     ELSIF TG_OP = 'DELETE' THEN
-        UPDATE social.post_stats SET like_count = like_count - 1 WHERE post_id = OLD.post_id;
+        UPDATE social.post_stats SET like_count = like_count - 1 WHERE post_id = OLD.post_id
+            AND NOT EXISTS (SELECT 1 FROM social.inactive_authors AS ia WHERE ia.buyer_id = OLD.buyer_id);
     END IF;
     RETURN NULL;
 END;
@@ -233,9 +237,11 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     IF TG_OP = 'INSERT' THEN
-        UPDATE social.post_stats SET share_count = share_count + 1 WHERE post_id = NEW.post_id;
+        UPDATE social.post_stats SET share_count = share_count + 1 WHERE post_id = NEW.post_id
+            AND NOT EXISTS (SELECT 1 FROM social.inactive_authors AS ia WHERE ia.buyer_id = NEW.buyer_id);
     ELSIF TG_OP = 'DELETE' THEN
-        UPDATE social.post_stats SET share_count = share_count - 1 WHERE post_id = OLD.post_id;
+        UPDATE social.post_stats SET share_count = share_count - 1 WHERE post_id = OLD.post_id
+            AND NOT EXISTS (SELECT 1 FROM social.inactive_authors AS ia WHERE ia.buyer_id = OLD.buyer_id);
     END IF;
     RETURN NULL;
 END;

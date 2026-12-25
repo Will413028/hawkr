@@ -30,6 +30,7 @@ import {
 } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import messages from "@/messages/zh-TW.json";
 import {
 	APPEAL_SENTENCE,
 	REMEDIATION_SENTENCE,
@@ -304,7 +305,7 @@ describe.each(KINDS)(
 		it("找不到（not_found、permission_denied）：回到措施與申覆", () => {
 			setQuery({ measure: null, notFound: true, error: "資源不存在" });
 			renderPage(kind);
-			expect(screen.getByText("找不到這項措施")).toBeTruthy();
+			expect(screen.getByText(messages.errors.measure.notFound)).toBeTruthy();
 			expect(
 				screen
 					.getByRole("link", { name: "回到措施與申覆" })
@@ -316,7 +317,7 @@ describe.each(KINDS)(
 			const refetch = vi.fn();
 			setQuery({ measure: null, error: "暫時無法使用", refetch });
 			renderPage(kind);
-			expect(screen.getByText("無法載入措施紀錄")).toBeTruthy();
+			expect(screen.getByText(messages.errors.measure.loadFailed)).toBeTruthy();
 			fireEvent.click(screen.getByRole("button", { name: "重試" }));
 			expect(refetch).toHaveBeenCalledTimes(1);
 		});
@@ -404,7 +405,7 @@ describe("SellerMeasureRequestPage 打開時已不能提出", () => {
 				canAppeal: false,
 				appealUnavailabilities: [unavailable(AppealUnavailableReason.REVOKED)],
 			}),
-			"這項措施目前不能提出申覆",
+			messages.errors.measure.appealUnavailable,
 		],
 	])("申覆（%s）：顯示原因與回措施列表，不畫表單", (_name, data, title) => {
 		setQuery({ measure: data });
@@ -464,7 +465,9 @@ describe("SellerMeasureRequestPage 打開時已不能提出", () => {
 			}),
 		});
 		renderPage("remediation");
-		expect(screen.getByText("這項措施目前不能請求解除")).toBeTruthy();
+		expect(
+			screen.getByText(messages.errors.measure.remediationUnavailable),
+		).toBeTruthy();
 	});
 });
 
@@ -768,7 +771,9 @@ describe("SellerMeasureRequestPage 解除請求頁", () => {
 		type("已補上標示");
 		fireEvent.click(screen.getByText("送出請求"));
 		await waitFor(() =>
-			expect(mocks.toastError).toHaveBeenCalledWith("這項措施目前不能請求解除"),
+			expect(mocks.toastError).toHaveBeenCalledWith(
+				messages.errors.measure.remediationUnavailable,
+			),
 		);
 	});
 });

@@ -1,0 +1,70 @@
+{
+  "default": {
+    "payment.account_closing": {
+      "message": "The payout account is being closed."
+    },
+    "payment.account_disabled": {
+      "message": "The payment provider has disabled this payout account."
+    },
+    "payment.account_missing": {
+      "message": "This store does not have a payout account yet."
+    },
+    "payment.account_not_created": {
+      "message": "The payout account has not been created yet."
+    },
+    "payment.account_other_provider": {
+      "message": "This payout account was not created with the current payment provider."
+    },
+    "payment.account_read_unavailable": {
+      "message": "The payout account cannot be read from the payment provider right now. Please try again later."
+    },
+    "payment.account_refreshing": {
+      "message": "The payout account is being refreshed. Please try again shortly."
+    },
+    "payment.account_unknown_to_provider": {
+      "message": "The payment provider does not have this payout account."
+    },
+    "payment.earnings_not_found": {
+      "message": "No earnings were found for this order."
+    },
+    "payment.mixed_currencies": {
+      "message": "A payment can use only one currency."
+    },
+    "payment.onboarding_not_configured": {
+      "message": "Payout account setup is not available yet."
+    },
+    "payment.onboarding_unavailable": {
+      "message": "The payout account cannot be set up right now."
+    },
+    "payment.order_changed": {
+      "message": "The order changed after the payment was created."
+    },
+    "payment.order_not_found": {
+      "message": "This order could not be found."
+    },
+    "payment.order_not_payable": {
+      "message": "This order cannot be paid right now."
+    },
+    "payment.order_without_currency": {
+      "message": "The order has no currency."
+    },
+    "payment.orders_in_other_payments": {
+      "message": "These orders already belong to different payments."
+    },
+    "payment.orders_payment_mismatch": {
+      "message": "An order already belongs to another payment with a different set of orders."
+    },
+    "payment.payment_info_unavailable": {
+      "message": "Payment information is unavailable right now."
+    },
+    "payment.payment_not_found": {
+      "message": "This payment could not be found."
+    },
+    "payment.provider_not_configured": {
+      "message": "Payments are not available yet."
+    },
+    "payment.zero_amount_order": {
+      "message": "Orders with a zero total do not need a payment."
+    }
+  }
+}

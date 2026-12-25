@@ -118,27 +118,17 @@ func (q *Queries) DelegationAuditSummary(ctx context.Context, arg DelegationAudi
 	return i, err
 }
 
-const deleteExpiredAuditLogs = `-- name: DeleteExpiredAuditLogs :execrows
-WITH expired AS (
-    SELECT l.id FROM delegation.admin_operation_audit_logs AS l
-    WHERE l.created_at < $1::timestamptz
-    ORDER BY l.created_at
-    LIMIT $2
-), expired_items AS (
+const deleteAuditLogs = `-- name: DeleteAuditLogs :execrows
+WITH expired_items AS (
     DELETE FROM delegation.admin_operation_audit_log_items
-    WHERE audit_log_id IN (SELECT id FROM expired)
+    WHERE audit_log_id = ANY ($1::uuid[])
 )
 DELETE FROM delegation.admin_operation_audit_logs
-WHERE id IN (SELECT id FROM expired)
+WHERE id = ANY ($1::uuid[])
 `
 
-type DeleteExpiredAuditLogsParams struct {
-	Before   time.Time
-	RowLimit int32
-}
-
-func (q *Queries) DeleteExpiredAuditLogs(ctx context.Context, arg DeleteExpiredAuditLogsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredAuditLogs, arg.Before, arg.RowLimit)
+func (q *Queries) DeleteAuditLogs(ctx context.Context, ids []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAuditLogs, ids)
 	if err != nil {
 		return 0, err
 	}
@@ -525,6 +515,60 @@ func (q *Queries) ListDelegationAuditLogs(ctx context.Context, arg ListDelegatio
 			&i.DelegationAdminOperationAuditLog.CreatedAt,
 			&i.ReasonCode,
 			&i.CaseReference,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExpiredAuditLogs = `-- name: ListExpiredAuditLogs :many
+SELECT l.id, l.created_at, l.target_store_id, l.target_seller_account_id
+FROM delegation.admin_operation_audit_logs AS l
+WHERE l.created_at < $1::timestamptz
+  AND (l.created_at, l.id) > ($2::timestamptz, $3::uuid)
+ORDER BY l.created_at, l.id
+LIMIT $4::int
+FOR UPDATE OF l SKIP LOCKED
+`
+
+type ListExpiredAuditLogsParams struct {
+	Before         time.Time
+	AfterCreatedAt time.Time
+	AfterID        uuid.UUID
+	RowLimit       int32
+}
+
+type ListExpiredAuditLogsRow struct {
+	ID                    uuid.UUID
+	CreatedAt             time.Time
+	TargetStoreID         int64
+	TargetSellerAccountID int64
+}
+
+func (q *Queries) ListExpiredAuditLogs(ctx context.Context, arg ListExpiredAuditLogsParams) ([]ListExpiredAuditLogsRow, error) {
+	rows, err := q.db.Query(ctx, listExpiredAuditLogs,
+		arg.Before,
+		arg.AfterCreatedAt,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListExpiredAuditLogsRow{}
+	for rows.Next() {
+		var i ListExpiredAuditLogsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CreatedAt,
+			&i.TargetStoreID,
+			&i.TargetSellerAccountID,
 		); err != nil {
 			return nil, err
 		}

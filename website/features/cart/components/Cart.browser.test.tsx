@@ -293,6 +293,7 @@ const addresses: Address[] = [
 		etag: "preview",
 		receiverName: "預覽收件人",
 		receiverPhone: "0900000000",
+		regionCode: "TW",
 		postalCode: "100",
 		administrativeArea: "63000",
 		locality: "63000050",
@@ -304,6 +305,7 @@ const addresses: Address[] = [
 		etag: "preview",
 		receiverName: "預覽辦公室",
 		receiverPhone: "0900000001",
+		regionCode: "TW",
 		postalCode: "220",
 		administrativeArea: "65000",
 		locality: "65000010",
@@ -455,7 +457,7 @@ function AddressPreview() {
 		<>
 			<AddressTargetRow
 				label="收件地址"
-				line={address ? addressText(address) : "請選擇收件地址"}
+				line={address ? addressText(address, "zh-TW") : "請選擇收件地址"}
 				missing={!address}
 				onClick={() => setOpen(true)}
 			/>

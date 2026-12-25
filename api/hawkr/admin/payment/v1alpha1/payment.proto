@@ -9,6 +9,7 @@ import "hawkr/payment/v1alpha1/payment.proto";
 import "google/api/field_behavior.proto";
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
+import "google/type/date.proto";
 import "google/type/money.proto";
 
 // PaymentAdminService 只有管理員能呼叫。
@@ -57,6 +58,8 @@ service PaymentAdminService {
   rpc RetryOrderSettlement(RetryOrderSettlementRequest) returns (RetryOrderSettlementResponse);
 
   // ListPaymentRefunds 列退款，建立時間新的在前。篩選條件都可省略；page_token 只能用在同一組篩選。需要權限 payment.refunds.list。
+  rpc RecordExternalSettlementPayout(RecordExternalSettlementPayoutRequest) returns (RecordExternalSettlementPayoutResponse);
+
   rpc ListPaymentRefunds(ListPaymentRefundsRequest) returns (ListPaymentRefundsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -64,6 +67,26 @@ service PaymentAdminService {
   // ResolvePaymentAnomaly 是對 ANOMALY 的付款、退款或移動（轉帳、收回）的人工結案：管理員核對金流商之後結案成成功（附金流商物件 ID 為證據）或失敗。
   // 必填結案原因代碼（reason）與備註（note，去除首尾空白後 1 到 255 個字元），連同領域變更寫進同一個交易的一筆後台紀錄。物件不存在回 not_found；缺原因、原因與結果不相容、備註空白或過長回 invalid_argument（指到出錯的欄位）；物件不在 ANOMALY 或證據不合回 failed_precondition 或 invalid_argument（依模組）。需要權限 payment.anomalies.resolve。
   rpc ResolvePaymentAnomaly(ResolvePaymentAnomalyRequest) returns (ResolvePaymentAnomalyResponse);
+
+  rpc RetryPaymentRefund(RetryPaymentRefundRequest) returns (RetryPaymentRefundResponse);
+
+  rpc RecordExternalPaymentRefund(RecordExternalPaymentRefundRequest) returns (RecordExternalPaymentRefundResponse);
+
+  rpc RecordPaymentRefundDisputeRecovery(RecordPaymentRefundDisputeRecoveryRequest) returns (RecordPaymentRefundDisputeRecoveryResponse);
+
+  rpc ListPaymentRefundDuplicates(ListPaymentRefundDuplicatesRequest) returns (ListPaymentRefundDuplicatesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc ResolvePaymentRefundDuplicate(ResolvePaymentRefundDuplicateRequest) returns (ResolvePaymentRefundDuplicateResponse);
+
+  rpc ListPaymentDisputes(ListPaymentDisputesRequest) returns (ListPaymentDisputesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc AssignPaymentDispute(AssignPaymentDisputeRequest) returns (AssignPaymentDisputeResponse);
+
+  rpc SetPaymentDisputeAbsorbed(SetPaymentDisputeAbsorbedRequest) returns (SetPaymentDisputeAbsorbedResponse);
 }
 
 // PaymentAccount 是後台看到的店家收款帳戶（payment 模組擁有，擁有者是店家）。
@@ -209,6 +232,25 @@ message PaymentRefund {
   string request_key = 9;
   google.protobuf.Timestamp create_time = 10;
   string payment_order_id = 11;
+  google.protobuf.Timestamp needs_action_time = 12;
+  string current_attempt_id = 13;
+  bool retry_requires_confirmation = 14;
+  bool has_open_dispute = 15;
+  repeated PaymentRefundAction available_actions = 16;
+}
+
+enum PaymentRefundAction {
+  PAYMENT_REFUND_ACTION_UNSPECIFIED = 0;
+  PAYMENT_REFUND_ACTION_RETRY = 1;
+  PAYMENT_REFUND_ACTION_RECORD_EXTERNAL = 2;
+  PAYMENT_REFUND_ACTION_RECORD_DISPUTE_RECOVERY = 3;
+  PAYMENT_REFUND_ACTION_WAIVE = 4;
+}
+
+enum PaymentRefundDuplicateResolution {
+  PAYMENT_REFUND_DUPLICATE_RESOLUTION_UNSPECIFIED = 0;
+  PAYMENT_REFUND_DUPLICATE_RESOLUTION_RECOVERED = 1;
+  PAYMENT_REFUND_DUPLICATE_RESOLUTION_ABSORBED = 2;
 }
 
 message ListPaymentsRequest {
@@ -248,6 +290,7 @@ message BlockedSettlement {
   google.protobuf.Timestamp blocked_time = 6;
   google.type.Money outstanding_amount = 7;
   optional PaymentMovement last_refused_movement = 8;
+  bool can_record_external_payout = 9;
 }
 
 message ListBlockedSettlementsRequest {
@@ -268,6 +311,15 @@ message RetryOrderSettlementRequest {
 }
 
 message RetryOrderSettlementResponse {}
+
+message RecordExternalSettlementPayoutRequest {
+  string payment_order_id = 1 [(google.api.field_behavior) = REQUIRED];
+  google.type.Money expected_amount = 2 [(google.api.field_behavior) = REQUIRED];
+  google.type.Date transferred_on = 3 [(google.api.field_behavior) = REQUIRED];
+  string reference = 4 [(google.api.field_behavior) = REQUIRED];
+}
+
+message RecordExternalSettlementPayoutResponse {}
 
 message ListPaymentRefundsRequest {
   optional hawkr.payment.v1alpha1.PaymentRefundStatus status = 1;
@@ -298,3 +350,115 @@ message ResolvePaymentAnomalyRequest {
 }
 
 message ResolvePaymentAnomalyResponse {}
+
+message RetryPaymentRefundRequest {
+  string refund_id = 1 [(google.api.field_behavior) = REQUIRED];
+  bool confirmed_at_provider = 2 [(google.api.field_behavior) = OPTIONAL];
+  string note = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message RetryPaymentRefundResponse {}
+
+message RecordExternalPaymentRefundRequest {
+  string refund_id = 1 [(google.api.field_behavior) = REQUIRED];
+  google.type.Date transferred_on = 2 [(google.api.field_behavior) = REQUIRED];
+  string reference = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message RecordExternalPaymentRefundResponse {}
+
+message RecordPaymentRefundDisputeRecoveryRequest {
+  string refund_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string external_dispute_id = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message RecordPaymentRefundDisputeRecoveryResponse {}
+
+message PaymentRefundDuplicate {
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string refund_id = 2;
+  string order_no = 3;
+  google.type.Money amount = 4;
+  string external_refund_id = 5;
+  google.protobuf.Timestamp found_time = 6;
+}
+
+message ListPaymentRefundDuplicatesRequest {
+  string order_no = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListPaymentRefundDuplicatesResponse {
+  repeated PaymentRefundDuplicate duplicates = 1;
+  string next_page_token = 2;
+}
+
+message ResolvePaymentRefundDuplicateRequest {
+  string id = 1 [(google.api.field_behavior) = REQUIRED];
+  PaymentRefundDuplicateResolution resolution = 2 [(google.api.field_behavior) = REQUIRED];
+  string note = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message ResolvePaymentRefundDuplicateResponse {}
+
+enum PaymentDisputeAction {
+  PAYMENT_DISPUTE_ACTION_UNSPECIFIED = 0;
+  PAYMENT_DISPUTE_ACTION_ASSIGN = 1;
+  PAYMENT_DISPUTE_ACTION_ABSORB = 2;
+  PAYMENT_DISPUTE_ACTION_CHARGE_SELLER = 3;
+}
+
+message PaymentDisputeOrder {
+  string payment_order_id = 1;
+  string order_no = 2;
+  string store_id = 3;
+  google.type.Money amount = 4;
+  bool allocated = 5;
+  google.type.Money deduction = 6;
+}
+
+message PaymentDispute {
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string external_dispute_id = 2;
+  string payment_id = 3;
+  hawkr.payment.v1alpha1.PaymentDisputeStatus status = 4;
+  google.type.Money amount = 5;
+  google.type.Money debited_amount = 6;
+  google.protobuf.Timestamp open_time = 7;
+  google.protobuf.Timestamp close_time = 8;
+  bool needs_assignment = 9;
+  bool platform_absorbed = 10;
+  repeated PaymentDisputeOrder orders = 11;
+  repeated PaymentDisputeAction available_actions = 12;
+  bool debit_blocked = 13;
+}
+
+message ListPaymentDisputesRequest {
+  string order_no = 1;
+  bool needs_assignment_only = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+  string dispute_id = 5;
+}
+
+message ListPaymentDisputesResponse {
+  repeated PaymentDispute disputes = 1;
+  string next_page_token = 2;
+}
+
+message AssignPaymentDisputeRequest {
+  string dispute_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string payment_order_id = 2 [(google.api.field_behavior) = REQUIRED];
+  string reason = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message AssignPaymentDisputeResponse {}
+
+message SetPaymentDisputeAbsorbedRequest {
+  string dispute_id = 1 [(google.api.field_behavior) = REQUIRED];
+  bool platform_absorbed = 2 [(google.api.field_behavior) = OPTIONAL];
+  string reason = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message SetPaymentDisputeAbsorbedResponse {}

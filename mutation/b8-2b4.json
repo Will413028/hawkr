@@ -4,7 +4,7 @@
    "id": "address-submit-drops-region",
    "stack": "website",
    "file": "website/lib/addresses/repo.ts",
-   "old": "\t\tregionCode: \"TW\",\n\t\tadministrativeArea: body.administrativeArea,",
+   "old": "\t\tregionCode: body.regionCode,\n\t\tadministrativeArea: body.administrativeArea,",
    "new": "\t\tadministrativeArea: body.administrativeArea,",
    "test": "lib/addresses/repo.unit.test.ts writes postal_address as one mask path on update",
    "why": "收貨地址送出時漏帶 regionCode"
@@ -22,7 +22,7 @@
    "id": "tw-address-drops-region",
    "stack": "website",
    "file": "website/lib/addresses/postal.ts",
-   "old": "regionCode: \"TW\",",
+   "old": "regionCode: parts.regionCode,",
    "new": "regionCode: \"\",",
    "test": "lib/addresses/postal.unit.test.ts sends TW with the area codes and one trimmed address line",
    "why": "店家與 KYC 地址的 regionCode 送成空字串"
@@ -40,8 +40,8 @@
    "id": "public-store-location-ignores-region",
    "stack": "website",
    "file": "website/lib/seller/public-store.ts",
-   "old": "store.regionCode === \"TW\" && store.locality",
-   "new": "store.locality",
+   "old": "storeLocation(store);",
+   "new": "storeLocation({ ...store, regionCode: \"TW\" });",
    "test": "lib/seller/public-store.unit.test.ts shows no location for a store outside TW",
    "why": "非 TW 的店家也用 locality 查台灣縣市"
   },
@@ -49,7 +49,7 @@
    "id": "store-location-ignores-region",
    "stack": "website",
    "file": "website/lib/seller/store-location.ts",
-   "old": "if (area.regionCode !== \"TW\") return undefined;",
+   "old": "if (!hasRegionDataset(area.regionCode)) return undefined;",
    "new": "",
    "test": "features/feed/recommendedStories.unit.test.ts leaves the region empty",
    "why": "附近店家與推薦的位置對非 TW 也生效"

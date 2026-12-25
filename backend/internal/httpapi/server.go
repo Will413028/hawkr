@@ -82,7 +82,6 @@ import (
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	httpsellerprocurement "github.com/Will413028/hawkr/backend/internal/httpapi/sellerprocurement"
 	httpsocial "github.com/Will413028/hawkr/backend/internal/httpapi/social"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -98,6 +97,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -117,7 +117,7 @@ type Deps struct {
 	BuyerPorts httpbuyer.Ports
 
 	SocialProducts httpsocial.Products
-	Deletion       *accountdeletion.Module
+	Deletion       *offboarding.Module
 	Delegation     *delegation.Module
 	Idempotency    *idempotency.Store
 	Discovery      *discovery.Module
@@ -168,6 +168,8 @@ type Deps struct {
 
 	DashboardOrders httpseller.DashboardOrders
 
+	ClosingOrders httpseller.ClosingOrders
+
 	DashboardBudget time.Duration
 
 	Images rpc.Images
@@ -215,6 +217,9 @@ func NewHandler(deps Deps) (http.Handler, error) {
 	}
 	if deps.DashboardOrders == nil {
 		return nil, fmt.Errorf("httpapi：SellerAppService.GetMyDashboard 需要 DashboardOrders")
+	}
+	if deps.ClosingOrders == nil {
+		return nil, fmt.Errorf("httpapi：SellerAppService.GetMyStore 需要 ClosingOrders")
 	}
 	if deps.ReviewQueue == nil {
 		return nil, fmt.Errorf("httpapi：ReviewQueueAdminService 需要 ReviewQueue")
@@ -596,7 +601,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	contentSource := httpseller.NewContentSource(deps.Social, deps.IM, deps.Review)
-	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Payment, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Idempotency, deps.Logger)
+	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Payment, deps.ClosingOrders, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Idempotency, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
@@ -619,7 +624,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(sellerconnect.NewSellerReportAppServiceHandler(reports, opts...))
 	add(adminsellerconnect.NewSellerProspectAdminServiceHandler(httpseller.NewProspects(deps.Seller, deps.Images), opts...))
 	add(adminpaymentconnect.NewPaymentAdminServiceHandler(httppayment.NewAdmin(deps.Payment), opts...))
-	add(paymentconnect.NewPaymentAppServiceHandler(httppayment.NewApp(deps.Payment, deps.Buyer, deps.PaymentPublishableKey), opts...))
+	add(paymentconnect.NewPaymentAppServiceHandler(httppayment.NewApp(deps.Ordering, deps.Payment, deps.Buyer, deps.PaymentPublishableKey), opts...))
 	add(adminbizcalendarconnect.NewBizCalendarAdminServiceHandler(httpbizcalendar.NewAdmin(deps.BizCalendar, deps.Now), opts...))
 	add(adminreviewqueueconnect.NewReviewQueueAdminServiceHandler(httpreviewqueue.NewAdmin(deps.ReviewQueue, sellerStoreNames{deps.Seller}, deps.Now), opts...))
 	add(assistantv1alpha1connect.NewAssistantAppServiceHandler(httpassistant.NewApp(deps.Assistant, deps.Buyer, deps.Logger), opts...))

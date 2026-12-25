@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -45,7 +46,7 @@ func (d Direct) attach(ctx context.Context, q *store.Queries, in AnswerSlotInput
 		}
 		for i, image := range images {
 			if image.StagedToken == "" && !owned[image.ID] {
-				return nil, apperr.InvalidInputOn([]string{imageField(i) + ".reference_image_id"}, "找不到這張參考圖")
+				return nil, apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorReferenceImageNotFound(in.Locale)).On(imageField(i) + ".reference_image_id")
 			}
 		}
 	}

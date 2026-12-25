@@ -33,7 +33,6 @@ type Order struct {
 	Amount         int64
 	ShippingFee    int64
 	ShippingMethod string
-	RecipientName  string
 	PlacedAt       time.Time
 	HandlingDueAt  *time.Time
 	CompletedAt    *time.Time
@@ -59,15 +58,16 @@ type Shipment struct {
 }
 
 type AfterSale struct {
-	Kind          string
-	Status        string
-	RequestedAt   time.Time
-	RespondDueAt  time.Time
-	IfUnanswered  string
-	ItemSentBack  bool
-	RejectReason  string
-	ShipBackDueAt *time.Time
-	ConfirmDueAt  *time.Time
-	RefundAmount  *int64
-	ClosedAt      *time.Time
+	Kind           string
+	Status         string
+	RequestedAt    time.Time
+	RespondDueAt   time.Time
+	IfUnanswered   string
+	ItemSentBack   bool
+	RejectReason   string
+	ShipBackDueAt  *time.Time
+	ConfirmDueAt   *time.Time
+	RefundAmount   *int64
+	ClosedAt       *time.Time
+	RefundCanceled bool
 }

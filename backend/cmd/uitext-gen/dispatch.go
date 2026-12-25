@@ -62,12 +62,10 @@ func goldenCall(t Text, c goldenCase) (string, bool) {
 			}
 		}
 		call := fmt.Sprintf("t.%s(%s)", pascal(f.ID), strings.Join(args, ", "))
-		if f.Kind == FuncError {
-			fmt.Fprintf(&b, "m, ok := %s\nreturn m.Text, ok\n", call)
-		} else if goReturnsOK(f) {
-			fmt.Fprintf(&b, "return %s\n", call)
+		if goReturnsOK(f) {
+			fmt.Fprintf(&b, "m, ok := %s\nreturn m.String(), ok\n", call)
 		} else {
-			fmt.Fprintf(&b, "return %s, true\n", call)
+			fmt.Fprintf(&b, "return %s.String(), true\n", call)
 		}
 	}
 	b.WriteString("}\nreturn \"\", false\n}\n")

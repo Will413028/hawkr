@@ -22,6 +22,7 @@ import { useAuth } from "@/lib/auth/context";
 import { orderingAppClient } from "@/lib/connect/ordering";
 import { isResultUnknown } from "@/lib/connect/result-unknown";
 import { sellerAppClient } from "@/lib/connect/seller";
+import { isPersonalDataCleared } from "@/lib/orders/personal-data";
 import { queryKeys } from "@/lib/query/keys";
 import { hasCapability } from "@/lib/seller/store";
 import { useSellerDataScope } from "@/lib/seller-data/scope";
@@ -265,6 +266,7 @@ function idleRecipientReveal(key: string) {
 
 export function useRecipientReveal(orderNo: string) {
 	const scope = useSellerDataScope();
+	const queryClient = useQueryClient();
 	const key = JSON.stringify(scope.keys.order(orderNo));
 	const [stored, setStored] = useState(() => idleRecipientReveal(key));
 	const current = stored.key === key ? stored : idleRecipientReveal(key);
@@ -287,6 +289,11 @@ export function useRecipientReveal(orderNo: string) {
 				settle(token, { pending: false, contact });
 			} catch (error) {
 				settle(token, { pending: false, error });
+				if (isPersonalDataCleared(error)) {
+					await queryClient.invalidateQueries({
+						queryKey: scope.keys.order(orderNo),
+					});
+				}
 			}
 		},
 	};

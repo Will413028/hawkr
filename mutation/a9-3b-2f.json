@@ -202,8 +202,8 @@
       "id": "submit-replay-skips-deleted-conversation-check",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/turn/submit.go",
-      "old": "BuyerID: in.BuyerID}); err != nil {\n\t\t\tif errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, apperr.NotFound(\"找不到這張需求的對話\")\n\t\t\t}\n\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, fmt.Errorf(\"turn：讀取重送的對話",
-      "new": "BuyerID: in.BuyerID}); err != nil && false {\n\t\t\tif errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, apperr.NotFound(\"找不到這張需求的對話\")\n\t\t\t}\n\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, fmt.Errorf(\"turn：讀取重送的對話",
+      "old": "BuyerID: in.BuyerID}); err != nil {\n\t\t\tif errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(in.Locale))\n\t\t\t}\n\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, fmt.Errorf(\"turn：讀取重送的對話",
+      "new": "BuyerID: in.BuyerID}); err != nil && false {\n\t\t\tif errors.Is(err, pgx.ErrNoRows) {\n\t\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(in.Locale))\n\t\t\t}\n\t\t\treturn uuid.UUID{}, uuid.UUID{}, false, fmt.Errorf(\"turn：讀取重送的對話",
       "test": "internal/modules/procurement/internal/turn ^TestReplayOfADeletedConversationIsNotFound$",
       "why": "重送不檢查對話還在：對話刪除後重送仍回第一次的 run"
     },
@@ -238,8 +238,8 @@
       "id": "worker-no-entitlements",
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",
-      "old": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Media, deps.Logger)",
-      "new": "procurementWorkerDeps(deps.DB, deps.Queue, nil, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Media, deps.Logger)",
+      "old": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Events.Jobs, deps.Ordering, deps.Media, deps.Logger)",
+      "new": "procurementWorkerDeps(deps.DB, deps.Queue, nil, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Events.Jobs, deps.Ordering, deps.Media, deps.Logger)",
       "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
       "why": "worker 組採購模組不給 Entitlements"
     }

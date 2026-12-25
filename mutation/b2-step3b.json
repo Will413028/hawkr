@@ -4,8 +4,8 @@
    "id": "resolve-anomaly-skips-audit",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
-   "old": "\t\treturn s.d.Audit.Record(ctx, adminaudit.Entry{Actor: actor, TargetType: \"payment_\" + string(kind), TargetID: id.String(), Detail: detail})",
-   "new": "\t\t_ = detail\n\t\treturn nil",
+   "old": "return s.d.Audit.Record(ctx, adminaudit.Entry{Actor: actor, TargetType: \"payment_\" + string(kind), TargetID: target.String(), Detail: detail})",
+   "new": "_, _ = detail, target\n\t\treturn nil",
    "test": "internal/modules/payment ^TestResolvingAMovementAnomalyContinuesTheSettlementAutomatically$",
    "why": "人工結案不寫 adminaudit：沒有紀錄的後台寫入。"
   },

@@ -1,3 +1,4 @@
+import { CodedError } from "@/lib/errors/coded";
 import { isGifUploadFile } from "@/lib/media/gif";
 import {
 	GifPreflightError,
@@ -39,18 +40,17 @@ export async function inspectGifFile(
 	file: File,
 	signal?: AbortSignal,
 ): Promise<GifEditMetadata> {
-	if (signal?.aborted) throw new DOMException("GIF 處理已取消", "AbortError");
+	if (signal?.aborted)
+		throw new DOMException("gif processing aborted", "AbortError");
 	if (!isGifUploadFile(file)) {
-		throw new GifPreflightError("invalid-file", "選取的檔案不是 GIF 動畫。");
+		throw new GifPreflightError("invalid-file", "gif.notAnimated");
 	}
 	if (file.size > GIF_CROP_MAX_BYTES) {
-		throw new GifPreflightError(
-			"resource-limit",
-			"GIF 超過 10 MB，請先縮小檔案後再試。",
-		);
+		throw new GifPreflightError("resource-limit", "gif.tooLarge");
 	}
 	const buffer = await file.arrayBuffer();
-	if (signal?.aborted) throw new DOMException("GIF 處理已取消", "AbortError");
+	if (signal?.aborted)
+		throw new DOMException("gif processing aborted", "AbortError");
 	const { width, height, frameCount, frameDelaysMs } =
 		preflightAnimatedGif(buffer);
 	const durationMs = frameDelaysMs.reduce(
@@ -91,7 +91,7 @@ function makeHoldsPlayable(
 			next.delayMs += frame.delayMs;
 			playable.splice(index, 1);
 		} else {
-			throw new Error("GIF 至少需保留 0.02 秒，請延長選取範圍。");
+			throw new CodedError("gif.tooShort");
 		}
 	}
 	return playable;
@@ -102,7 +102,7 @@ export function planGifEdits(
 	settings: GifEditSettings = {},
 ): GifEditPlan {
 	if (frameDelaysMs.length === 0) {
-		throw new Error("GIF 動畫時間無效，請更換檔案。");
+		throw new CodedError("gif.timingInvalid");
 	}
 	const playbackDelaysMs = frameDelaysMs.map(getGifPlaybackDelayMs);
 	const { maxFps } = settings;
@@ -110,7 +110,7 @@ export function planGifEdits(
 		maxFps !== undefined &&
 		(!Number.isFinite(maxFps) || maxFps <= 0 || maxFps > 100)
 	) {
-		throw new Error("請選擇有效的 GIF 動畫流暢度。");
+		throw new CodedError("gif.smoothnessInvalid");
 	}
 	const totalDurationMs = playbackDelaysMs.reduce(
 		(sum, delay) => sum + delay,
@@ -124,7 +124,7 @@ export function planGifEdits(
 		requestedStart < 0 ||
 		requestedEnd > totalDurationMs
 	) {
-		throw new Error("請填寫有效的 GIF 開始與結束時間。");
+		throw new CodedError("gif.rangeInvalid");
 	}
 	const startTimeMs = Math.round(requestedStart / 10) * 10;
 	const endTimeMs = Math.round(requestedEnd / 10) * 10;
@@ -133,10 +133,10 @@ export function planGifEdits(
 		endTimeMs > totalDurationMs ||
 		endTimeMs <= startTimeMs
 	) {
-		throw new Error("GIF 結束時間須晚於開始時間，且不能超過原動畫長度。");
+		throw new CodedError("gif.rangeOrder");
 	}
 	if (endTimeMs - startTimeMs < GIF_MIN_PLAYBACK_DELAY_MS) {
-		throw new Error("GIF 至少需保留 0.02 秒，請延長選取範圍。");
+		throw new CodedError("gif.tooShort");
 	}
 	const frames: GifPlannedFrame[] = [];
 	let sourceTimeMs = 0;
@@ -171,7 +171,7 @@ export function planGifEdits(
 		sourceTimeMs += delay;
 	}
 	if (frames.length === 0) {
-		throw new Error("選取的時間範圍沒有 GIF 畫面，請重新調整。");
+		throw new CodedError("gif.emptyRange");
 	}
 	if (maxFps !== undefined) {
 		frames[frames.length - 1].delayMs = endTimeMs - lastRetainedTimeMs;

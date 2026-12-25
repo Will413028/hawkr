@@ -12,7 +12,7 @@ import (
 var errRead = errors.New("來源讀取失敗")
 
 func conds(kyc, transfers, profile bool) Conditions {
-	return Conditions{Derived: true, Active: true, NotPendingDeletion: true, KYCApproved: kyc, TransfersActive: transfers, StoreName: profile, Logo: profile, Address: profile}
+	return Conditions{Derived: true, Active: true, NotClosing: true, KYCApproved: kyc, TransfersActive: transfers, StoreName: profile, Logo: profile, Address: profile}
 }
 
 func storeWith(c Conditions) Store {
@@ -140,10 +140,10 @@ func TestOnboardingTaskStatesAndActions(t *testing.T) {
 	}
 }
 
-func TestOnboardingActionsAreNoneWhenTheStoreCannotWrite(t *testing.T) {
+func TestOnboardingActionsOfAStoreThatCannotWriteKeepOnlyPayoutSetup(t *testing.T) {
 	t.Parallel()
 	suspended := Store{Status: Active, Sanctions: SanctionedBy(EffectiveMeasure{}), Conditions: conds(false, false, false)}
-	pending := Store{Status: PendingDeletion, Sanctions: NoSanctions(), Conditions: Conditions{Derived: true, Active: true, NotPendingDeletion: false, StoreName: false}}
+	pending := Store{Status: Closing, Sanctions: NoSanctions(), Conditions: Conditions{Derived: true, Active: true, NotClosing: false, StoreName: false}}
 	withKYC := func(s Store) Store { s.Conditions.KYCApproved = true; return s }
 	cases := []struct {
 		name  string
@@ -164,8 +164,12 @@ func TestOnboardingActionsAreNoneWhenTheStoreCannotWrite(t *testing.T) {
 		}
 		o := OnboardingTasksOf(uitext.ZhTW, OnboardingInput{Store: tc.store, KYC: tc.kyc, Payment: tc.pay})
 		for _, task := range o.Tasks {
-			if task.Action != OnboardingActionNone {
-				t.Errorf("%s：%s 的下一步是 %s，要 NONE", tc.name, task.ID, task.Action)
+			want := OnboardingActionNone
+			if task.ID == OnboardingPaymentAccount && tc.pay.Status == "ACTION_REQUIRED" {
+				want = OnboardingActionStartPaymentOnboarding
+			}
+			if task.Action != want {
+				t.Errorf("%s：%s 的下一步是 %s，要 %s", tc.name, task.ID, task.Action, want)
 			}
 			if task.State == "" || task.Status.Text == "" {
 				t.Errorf("%s：%s 的狀態或句子被清掉：%+v", tc.name, task.ID, task)
@@ -173,7 +177,7 @@ func TestOnboardingActionsAreNoneWhenTheStoreCannotWrite(t *testing.T) {
 		}
 		writable := tc.store
 		writable.Sanctions, writable.Status = NoSanctions(), Active
-		writable.Conditions.Active, writable.Conditions.NotPendingDeletion = true, true
+		writable.Conditions.Active, writable.Conditions.NotClosing = true, true
 		if !writable.Can(CapStorefrontWrite) {
 			t.Fatalf("%s：對照的店家沒有 CapStorefrontWrite", tc.name)
 		}
@@ -239,7 +243,7 @@ func TestEveryPublicListingRequirementIsCoveredByATaskOrTheNoticePage(t *testing
 			notice = append(notice, r)
 		}
 	}
-	if want := []Requirement{RequirementActive, RequirementNotSuspended, RequirementNotPendingDeletion}; !slices.Equal(notice, want) {
+	if want := []Requirement{RequirementActive, RequirementNotSuspended, RequirementNotClosing}; !slices.Equal(notice, want) {
 		t.Errorf("公告頁處理的條件=%v，要 %v", notice, want)
 	}
 	for r := range requirementCovers {

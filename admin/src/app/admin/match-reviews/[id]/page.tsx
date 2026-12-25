@@ -17,7 +17,7 @@ import { useParams, useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { Button, StatusBadge, useToast } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
-import { connectErrorText } from "@/lib/error-text";
+import { connectErrorText, ShownError } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
 import { measureActorText } from "@/lib/measure-actor";
 import { staffTextOrUnknown } from "@/lib/ui-text";
@@ -130,7 +130,7 @@ export default function MatchReviewDetailPage() {
 				showToast(result.text, "warning");
 				return;
 			}
-			throw new Error(result.text);
+			throw new ShownError(result.text);
 		}
 		setDialog(null);
 		showToast("已送出判定", "success");

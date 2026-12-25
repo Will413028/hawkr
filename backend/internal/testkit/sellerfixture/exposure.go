@@ -6,16 +6,17 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
-	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"io"
 	"log/slog"
 	"strings"
 	"sync/atomic"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 
 	"github.com/riverqueue/river"
 
@@ -37,10 +38,6 @@ func (enqueuer) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error
 func (enqueuer) EnqueueReport(context.Context, river.JobArgs, *river.InsertOpts) (bool, error) {
 	return true, nil
 }
-
-type orders struct{}
-
-func (orders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return false, nil }
 
 type products struct{}
 
@@ -106,7 +103,7 @@ func newModule(d *db.DB, bus *events.Bus, now func() time.Time, storeCode func(t
 		return nil, err
 	}
 	deps := seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: identityModule, Media: media.NewFake(), Orders: orders{},
+		DB: d, Events: bus, Jobs: queue, Identity: identityModule, Media: media.NewFake(),
 		KYCMAC: mac, Payment: payments, ProductStores: products{}, ProfileProducts: products{}, Registry: registry{}, Now: now,
 		StoreCode: storeCode,
 	}

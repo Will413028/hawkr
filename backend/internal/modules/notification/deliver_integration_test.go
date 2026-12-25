@@ -461,6 +461,38 @@ func TestDeliveryToADeletedRecipientFailsWithoutSentText(t *testing.T) {
 	}
 }
 
+func TestAClosedBuyersPendingDeliveriesAreNeverSent(t *testing.T) {
+	ctx := context.Background()
+	f := setupIntake(t)
+	acct := f.newAccount(t)
+	f.addToken(t, acct, "BUYER", "tok-1")
+	f.contacts.set(acct, buyerAddress, identity.ContactEmailVerified)
+	pushID := f.pushDelivery(t, acct, "e1")
+	emailID := f.deliveryID(t, acct, "EMAIL")
+	buyerID, err := f.buyer.CurrentBuyerID(ctx, acct)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.buyer.BeginDeletion(ctx, buyerID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.buyer.CloseForDeletion(ctx, buyerID); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, id := range []uuid.UUID{pushID, emailID} {
+		if err := f.deliver(id, false); err != nil {
+			t.Fatal(err)
+		}
+		if s := f.state(t, id); s.Status != "FAILED_PERMANENT" || s.Reason == nil || *s.Reason != deliver.ReasonRecipientGone {
+			t.Fatalf("已停用的買家：%+v", s)
+		}
+	}
+	if len(f.push.Calls()) != 0 || len(f.mail.Sent()) != 0 {
+		t.Fatalf("已停用的買家仍呼叫了 provider：push=%d mail=%d", len(f.push.Calls()), len(f.mail.Sent()))
+	}
+}
+
 type beforeSend struct {
 	push *fcm.Fake
 	mail *resend.Fake

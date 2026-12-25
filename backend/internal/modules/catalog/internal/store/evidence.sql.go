@@ -13,8 +13,10 @@ import (
 )
 
 const claimOldEvidenceSnapshots = `-- name: ClaimOldEvidenceSnapshots :many
-SELECT id, content FROM catalog.evidence_snapshots WHERE created_at <= $1 AND id > $2
-ORDER BY id FOR UPDATE SKIP LOCKED LIMIT $3
+SELECT s.id, s.content, s.store_id
+FROM catalog.evidence_snapshots s
+WHERE s.created_at <= $1 AND s.id > $2
+ORDER BY s.id FOR UPDATE OF s SKIP LOCKED LIMIT $3
 `
 
 type ClaimOldEvidenceSnapshotsParams struct {
@@ -26,6 +28,7 @@ type ClaimOldEvidenceSnapshotsParams struct {
 type ClaimOldEvidenceSnapshotsRow struct {
 	ID      uuid.UUID
 	Content []byte
+	StoreID int64
 }
 
 func (q *Queries) ClaimOldEvidenceSnapshots(ctx context.Context, arg ClaimOldEvidenceSnapshotsParams) ([]ClaimOldEvidenceSnapshotsRow, error) {
@@ -37,7 +40,7 @@ func (q *Queries) ClaimOldEvidenceSnapshots(ctx context.Context, arg ClaimOldEvi
 	items := []ClaimOldEvidenceSnapshotsRow{}
 	for rows.Next() {
 		var i ClaimOldEvidenceSnapshotsRow
-		if err := rows.Scan(&i.ID, &i.Content); err != nil {
+		if err := rows.Scan(&i.ID, &i.Content, &i.StoreID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -178,4 +181,42 @@ func (q *Queries) LockEvidenceSnapshotByID(ctx context.Context, id uuid.UUID) (L
 	var i LockEvidenceSnapshotByIDRow
 	err := row.Scan(&i.ID, &i.Content)
 	return i, err
+}
+
+const lockEvidenceSnapshotsOfCapture = `-- name: LockEvidenceSnapshotsOfCapture :many
+SELECT id, content_id
+FROM catalog.evidence_snapshots
+WHERE capture_id = $1 AND content_kind = 'PRODUCT' AND content_id = ANY($2::uuid[])
+ORDER BY id
+FOR UPDATE
+`
+
+type LockEvidenceSnapshotsOfCaptureParams struct {
+	CaptureID  uuid.UUID
+	ProductIds []uuid.UUID
+}
+
+type LockEvidenceSnapshotsOfCaptureRow struct {
+	ID        uuid.UUID
+	ContentID uuid.UUID
+}
+
+func (q *Queries) LockEvidenceSnapshotsOfCapture(ctx context.Context, arg LockEvidenceSnapshotsOfCaptureParams) ([]LockEvidenceSnapshotsOfCaptureRow, error) {
+	rows, err := q.db.Query(ctx, lockEvidenceSnapshotsOfCapture, arg.CaptureID, arg.ProductIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockEvidenceSnapshotsOfCaptureRow{}
+	for rows.Next() {
+		var i LockEvidenceSnapshotsOfCaptureRow
+		if err := rows.Scan(&i.ID, &i.ContentID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

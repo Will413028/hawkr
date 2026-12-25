@@ -622,6 +622,19 @@
       "message": "訂單已出貨",
       "description": "收件匣、推播與 email 的標題：賣家已出貨（order_shipped_buyer 型別）。"
     },
+    "order_store_closed_buyer.paid": {
+      "message": "訂單 {orderNo} 因賣家停止營業而取消，款項會全額退款。",
+      "params": {
+        "orderNo": {
+          "type": "string"
+        }
+      },
+      "description": "內文：orderNo 是訂單號；有退款。"
+    },
+    "order_store_closed_buyer.title": {
+      "message": "訂單已取消",
+      "description": "收件匣、推播與 email 的標題：買家的訂單因賣家停止營業被系統取消（order_store_closed_buyer 型別）。"
+    },
     "order_store_suspended_buyer.body": {
       "message": "你尚未付款的訂單，因其中一間賣家的店家被平台停權而取消。請到訂單頁查看。",
       "description": "內文：不列訂單數，因為各結帳群組分別取消，單一通知無法得知整次停權的總數。"
@@ -1045,6 +1058,19 @@
       "message": "平台對你的店家發出詢問",
       "description": "標題：案件詢問（store_case_inquiry 型別）。"
     },
+    "store_closed.body": {
+      "message": "你的商店已於 {time} 關閉。還沒撥出的款項會繼續處理，請到帳號頁面查看。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "內文：time 是關閉時間（台北時間，到分鐘）。"
+    },
+    "store_closed.title": {
+      "message": "商店已關閉",
+      "description": "收件匣、推播與 email 的標題：商店關閉（store_closed 型別）。"
+    },
     "store_content_taken_down.body": {
       "message": "平台已於 {time} 下架你店家的 {count} 項內容。請到賣家中心查看措施詳情與申覆方式。",
       "params": {
@@ -1060,6 +1086,19 @@
     "store_content_taken_down.title": {
       "message": "店家內容已被下架",
       "description": "標題：平台下架店家的內容（store_content_taken_down 型別）。"
+    },
+    "store_deletion_requested.body": {
+      "message": "我們於 {time} 收到你的帳號刪除申請，你的商店已停止接單，訂單與售後全部結束後會關閉。此申請無法撤回。若這不是你的操作，請盡快聯絡客服。",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "email 內文：確認信，地址在寄送時才向 identity 讀，不在任何參數裡。"
+    },
+    "store_deletion_requested.title": {
+      "message": "已收到帳號刪除申請，商店關閉中",
+      "description": "email 標題：帳號刪除申請受理，店家進入關閉中（store_deletion_requested 型別，只寄 email）。"
     },
     "store_followed.body": {
       "message": "有買家開始追蹤你的店家。",
@@ -1189,18 +1228,18 @@
       "message": "店家措施已撤銷",
       "description": "標題：措施撤銷（store_measure_revoked 型別；接受申覆的撤銷由 store_measure_request_decided 通知）。"
     },
-    "store_pending_deletion.body": {
-      "message": "我們於 {time} 收到你的帳號刪除申請，你的店家已停止經營並進入等待刪除，此申請無法撤回。若這不是你的操作，請盡快聯絡客服。",
+    "store_resumed.body": {
+      "message": "你的商店已於 {time} 恢復營業，可以繼續接單。",
       "params": {
         "time": {
           "type": "string"
         }
       },
-      "description": "email 內文：確認信，地址在寄送時才向 identity 讀，不在任何參數裡。"
+      "description": "內文：time 是恢復時間（台北時間，到分鐘）。"
     },
-    "store_pending_deletion.title": {
-      "message": "已收到帳號刪除申請，店家等待刪除",
-      "description": "email 標題：店家隨帳號刪除進入等待（store_pending_deletion 型別，只寄 email）。"
+    "store_resumed.title": {
+      "message": "商店已恢復營業",
+      "description": "收件匣、推播與 email 的標題：商店從關閉中或已關閉恢復營業（store_resumed 型別）。"
     },
     "store_suspended.body": {
       "message": "你的店家已於 {time} 因平台措施被停權，部分功能受到限制。請到賣家中心查看詳情。",
@@ -1228,6 +1267,10 @@
       "message": "店家已解除停權",
       "description": "標題：店家解除停權（store_unsuspended 型別）。"
     },
+    "stream.too_many": {
+      "message": "同時開著的通知串流太多，請關掉不用的分頁後再試",
+      "description": "同一帳號同時開著的即時通知連線超過上限。"
+    },
     "transfer_succeeded_seller.body": {
       "message": "訂單款項已於 {time} 撥入你的收款帳戶，明細請到「錢包」查看。",
       "params": {
@@ -1253,6 +1296,75 @@
     "voucher_expiring.title": {
       "message": "優惠券即將到期",
       "description": "收件匣與推播的標題：優惠券即將到期（voucher_expiring 型別，收件人是買家）。"
+    }
+  },
+  "staff": {
+    "announcement.admin_audience_duplicate": {
+      "message": "受眾不可重複",
+      "description": "公告受眾重複。"
+    },
+    "announcement.admin_audience_required": {
+      "message": "請至少選擇一個受眾",
+      "description": "公告沒有選受眾。"
+    },
+    "announcement.admin_body_required": {
+      "message": "請輸入內文",
+      "description": "公告沒有內文。"
+    },
+    "announcement.admin_body_too_long": {
+      "message": "內文不可超過 {max} 個字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "公告內文過長。"
+    },
+    "announcement.admin_title_required": {
+      "message": "請輸入標題",
+      "description": "公告沒有標題。"
+    },
+    "announcement.admin_title_too_long": {
+      "message": "標題不可超過 {max} 個字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "公告標題過長。"
+    },
+    "resend.admin_days_negative": {
+      "message": "天數不可為負數",
+      "description": "查詢未送達通知的天數不合法。"
+    },
+    "resend.admin_end_in_future": {
+      "message": "失敗時間窗的終點不可在未來",
+      "description": "重送時間窗終點晚於現在。"
+    },
+    "resend.admin_end_required": {
+      "message": "需要失敗時間窗的終點",
+      "description": "重送沒有給終點。"
+    },
+    "resend.admin_max_count_negative": {
+      "message": "筆數不可為負數",
+      "description": "重送筆數不合法。"
+    },
+    "resend.admin_start_not_before_end": {
+      "message": "失敗時間窗的起點必須早於終點",
+      "description": "重送時間窗起訖顛倒。"
+    },
+    "resend.admin_start_required": {
+      "message": "需要失敗時間窗的起點",
+      "description": "重送沒有給起點。"
+    },
+    "resend.admin_window_too_long": {
+      "message": "失敗時間窗不可超過 {max} 天",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "重送時間窗過長。"
     }
   }
 }

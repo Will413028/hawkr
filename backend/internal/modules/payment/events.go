@@ -10,6 +10,8 @@ type RefundChanged = model.RefundChanged
 
 type AutoRefundCompleted = model.AutoRefundCompleted
 
+type RefundWaiverVoided = model.RefundWaiverVoided
+
 type TransferSucceeded = model.TransferSucceeded
 
 type PayoutDeadlineApproaching = model.PayoutDeadlineApproaching

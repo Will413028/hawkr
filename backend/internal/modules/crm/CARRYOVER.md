@@ -18,7 +18,7 @@ crm-service 的每個機制，搬進來時都重新判斷過（遷移計畫「�
 | `customer_type` 字串無 CHECK，註解 `normal, vip, blocklist` | 賣家要區分一般與 VIP；封鎖要在客戶列表裡操作 | 不成立：封鎖只在店家封鎖名單（A6-D2 (i)） | enum＋CHECK | 改：CHECK 只有 `NORMAL`、`VIP`；儲存的代碼是 UPPER_SNAKE（ADR 2026-09-25-codemeta-retirement D3 與 `TestStoredCodesInChecksAreUpperSnake`，設計書寫的小寫與它衝突，以測試強制的為準）；`SetCustomerType` 驗值域與列數 |
 | 標籤：`crm_tags` 無 `UNIQUE(store_id,name)`、`customer_tags` FK 只指 `tags(id)`、`AddCustomerTags` 任何錯誤當不存在而新建、單筆失敗只記 warn 並回成功 | 同店標籤名稱唯一、標籤與客戶同店、批次是原子的 | 成立（舊碼的缺陷） | 唯一鍵＋複合 FK＋單 transaction | 改：`UNIQUE(store_id,name)`；複合 FK `(store_id, tag_id)`；`AddCustomerTags` 單 transaction，名稱不存在才建，任何錯誤整批回滾；加標籤數上限（每店 200、每客戶 20，W4）；刪除 `SearchCustomersByTags` 等沒有呼叫者的 RPC |
 | `page`／`size`＋`COUNT`、`LIMIT/OFFSET`、`ORDER BY` 無次序鍵（M18） | 賣家要翻頁 | 成立，但 OFFSET 隨深度變慢、同值的列跨頁會重複或遺漏 | keyset，不回總數 | 改：`(排序鍵, buyer_id)` keyset；三個排序欄位 × 兩個方向各一句查詢與索引 |
-| `buyer.deleted` 只抹 `nickname`、`phone`，客戶列、標籤、ledger 保留；店家退場沒有處理 | 刪帳後不留對可識別個人的主觀標註 | 不成立：沒有個資欄後只剩標註與統計，標籤是對可識別個人的主觀註記 | 刪帳清除，並關閉「刪後重放舊事件重建」 | 改（A6-D18 W2 (b)）：訂閱 `BuyerDeleted`、`StoreRetired`，同 transaction 只排清除 job（A6-3c 起不存複本）；清除分類與貼標。守門見 `AGENTS.md` |
+| `buyer.deleted` 只抹 `nickname`、`phone`，客戶列、標籤、ledger 保留；店家退場沒有處理 | 刪帳後不留對可識別個人的主觀標註 | 不成立：沒有個資欄後只剩標註與統計，標籤是對可識別個人的主觀註記 | 刪帳清除，並關閉「刪後重放舊事件重建」 | 改（A6-D18 W2 (b)）：訂閱 `BuyerDeleted`、`StoreRetired`，同 transaction 只排清除 job（A6-3c 起不存複本）；清除分類與貼標。守門見 `AGENTS.md` 帳號清除與刪帳分開後：改訂 `BuyerErasable`，停用只靠讀取述詞隱藏 |
 | `first_order_at` 的語意（舊 `created_at`） | 列表預設排序要有「最早成為客戶」的時間 | 成立 | 取事件的完成時間 | 沿用語意：讀 ordering 最早的訂單完成時間 |
 | 客戶累計金額的幣別 | 累計金額要有單一幣別，且與訂單金額同幣別 | 成立：`stores.currency` 只在建店時寫入 | 金額帶自己的幣別 | 改：不存，讀訂單的幣別 |
 

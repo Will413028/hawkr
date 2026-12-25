@@ -7,6 +7,7 @@
 	"exports": {
 		"./gen/*": "./src/gen/*.ts",
 		"./connect/errors": "./src/connect/errors.ts",
+		"./errors/coded": "./src/errors/coded.ts",
 		"./connect/retry": "./src/connect/retry.ts",
 		"./connect/submit": "./src/connect/submit.ts",
 		"./connect/upload": "./src/connect/upload.ts",
@@ -17,7 +18,7 @@
 	},
 	"scripts": {
 		"gen:api": "../../api/generate.sh buf.gen.yaml",
-		"lint": "tsc --noEmit && biome check .",
+		"lint": "tsc --noEmit && biome check . && pnpm --filter hawkr-web exec tsx scripts/check-error-message.ts --han ../packages/hawkr-api-ts/src",
 		"test": "vitest run"
 	},
 	"dependencies": {

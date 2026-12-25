@@ -71,14 +71,14 @@ func (c *capReader) Read(p []byte) (int, error) {
 
 func sniffSecure(ctx context.Context, head []byte) (string, error) {
 	if len(head) == 0 {
-		return "", apperr.InvalidInputOn([]string{"body"}, "%s", text.MediaSecureContentEmpty(loc(ctx)))
+		return "", apperr.ForUser(apperr.KindInvalidInput, text.MediaSecureContentEmpty(loc(ctx))).On("body")
 	}
 	if len(head) >= 5 && string(head[:5]) == "%PDF-" {
 		return pdfContentType, nil
 	}
 	f, err := image.Detect(head)
 	if err != nil {
-		return "", apperr.InvalidInputOn([]string{"body"}, "%s", text.MediaSecureContentUnsupported(loc(ctx)))
+		return "", apperr.ForUser(apperr.KindInvalidInput, text.MediaSecureContentUnsupported(loc(ctx))).On("body")
 	}
 	return f.ContentType(), nil
 }
@@ -108,7 +108,7 @@ func (s *Service) BeginSecureUpload(ctx context.Context, uploader model.Uploader
 		return SecureBeginResult{}, err
 	}
 	if size < 1 || size > model.MaxSecureUploadSize {
-		return SecureBeginResult{}, apperr.InvalidInputOn([]string{"size"}, "%s", text.MediaSecureSizeOutOfRange(loc(ctx), text.MediaSecureSizeOutOfRangeArgs{Max: int(model.MaxSecureUploadSize)}))
+		return SecureBeginResult{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaSecureSizeOutOfRange(loc(ctx), text.MediaSecureSizeOutOfRangeArgs{Max: int(model.MaxSecureUploadSize)})).On("size")
 	}
 	dek, err := secure.NewDEK()
 	if err != nil {
@@ -171,7 +171,7 @@ func (s *Service) putChunk(ctx context.Context, uploader model.Uploader, token s
 	if length != expected {
 		return SecureChunkResult{}, chunkLengthMismatch(ctx, expected)
 	}
-	release, err := acquire(ctx, s.secureSlots, wait, apperr.ResourceExhausted(secureBusyRetryAfter, "%s", text.MediaSecureBusy(loc(ctx))))
+	release, err := acquire(ctx, s.secureSlots, wait, apperr.ForUser(apperr.KindResourceExhausted, text.MediaSecureBusy(loc(ctx))).WithRetryAfter(secureBusyRetryAfter))
 	if err != nil {
 		return SecureChunkResult{}, err
 	}
@@ -346,7 +346,7 @@ func (s *Service) PutSecure(ctx context.Context, uploader model.Uploader, body i
 		return SecureResult{}, err
 	}
 	src := &exactReader{r: body}
-	mismatch := apperr.InvalidInputOn([]string{"body"}, "%s", text.MediaSecureSizeMismatch(loc(ctx), text.MediaSecureSizeMismatchArgs{Size: int(size)}))
+	mismatch := apperr.ForUser(apperr.KindInvalidInput, text.MediaSecureSizeMismatch(loc(ctx), text.MediaSecureSizeMismatchArgs{Size: int(size)})).On("body")
 	var last SecureChunkResult
 	for i := range begin.ChunkCount {
 		n := secureChunkLength(size, begin.ChunkCount, i)
@@ -369,28 +369,28 @@ func chunkSessionOpen(ctx context.Context, row store.MediaStagedUpload, now time
 	switch model.UploadState(row.State) {
 	case model.StateUploading:
 		if !row.ExpiresAt.After(now) {
-			return apperr.FailedPrecondition("%s", text.MediaUploadExpired(loc(ctx)))
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.MediaUploadExpired(loc(ctx)))
 		}
 		return nil
 	case model.StateRejected:
-		return apperr.FailedPrecondition("%s", text.MediaUploadRejected(loc(ctx)))
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.MediaUploadRejected(loc(ctx)))
 	case model.StateReady, model.StateConfirmed:
 		if row.ChunkCount == nil {
 			return fmt.Errorf("media：機敏暫存上傳 %s 沒有段總數", row.ID)
 		}
 		return nextIndexMismatch(ctx, int(*row.ChunkCount))
 	case model.StatePending, model.StateUploaded, model.StateDeleting, model.StateDeleted:
-		return apperr.FailedPrecondition("%s", text.MediaUploadExpired(loc(ctx)))
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.MediaUploadExpired(loc(ctx)))
 	}
-	return apperr.FailedPrecondition("%s", text.MediaUploadExpired(loc(ctx)))
+	return apperr.ForUser(apperr.KindFailedPrecondition, text.MediaUploadExpired(loc(ctx)))
 }
 
 func nextIndexMismatch(ctx context.Context, next int) error {
-	return apperr.FailedPrecondition("%s", text.MediaSecureChunkIndexMismatch(loc(ctx), text.MediaSecureChunkIndexMismatchArgs{Next: next})).WithMetadata(metaNextIndex, strconv.Itoa(next))
+	return apperr.ForUser(apperr.KindFailedPrecondition, text.MediaSecureChunkIndexMismatch(loc(ctx), text.MediaSecureChunkIndexMismatchArgs{Next: next})).WithMetadata(metaNextIndex, strconv.Itoa(next))
 }
 
 func chunkLengthMismatch(ctx context.Context, expected int64) error {
-	return apperr.InvalidInputOn([]string{"length"}, "%s", text.MediaSecureChunkLengthMismatch(loc(ctx), text.MediaSecureChunkLengthMismatchArgs{Expected: int(expected)}))
+	return apperr.ForUser(apperr.KindInvalidInput, text.MediaSecureChunkLengthMismatch(loc(ctx), text.MediaSecureChunkLengthMismatchArgs{Expected: int(expected)})).On("length")
 }
 
 func chunkReadErr(ctx context.Context, err error, expected int64) error {

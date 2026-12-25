@@ -29,13 +29,13 @@ schema `review`（`db/schema.sql`）：`reviews`（`order_item_id` UNIQUE）、`
 - `hides` 同一則評價至多一筆未還原（部分唯一索引）；`Hide`、`Restore` 只鎖評價自己的列，新隱藏與還原在同 transaction 登記商品評分待重算（`rating_recompute_queue`）、發 `ReviewHidden`、`ReviewRestored`（D24，只帶參照與列舉）並排快取失效；重複隱藏不發事件。
 - 店家回覆可被 seller 的內容下架措施（`REVIEW_REPLY`，`content_id` 是評價 ID，A6-D21）下架：review 不存複本，`TakenDownReplyIDs` join `seller.pub_content_takedowns()`，列表與單筆讀取把 `Reply` 設為 nil（店家自己的視圖也一樣），評價照常、統計不變；`OnMeasureCreated`／`OnMeasureRevoked` 同 transaction 依 id 升序鎖評價列並核對評價屬於措施的店家（不符回 `TakedownContentError`），不發事件（回覆不進評分彙總）（`TestReviewReplyTakedownHidesOnlyTheReply`）。
 - 附圖在提交的 transaction 內（買家守門鎖之後）`Confirm`，刪帳清除評價時同 transaction 把附圖 `MarkDeleted`；提交回滾時附圖仍是暫存。守門：`TestRD7AtMostFourImages`、`TestRolledBackSubmitLeavesTheImagesStaged`、`TestSubmitRefusesATokenStagedByAnotherAccount`、`TestRD4PurgeDeletesRowsAndImagesAndMarksTheAssetsDeletedAndIsRerunnable`。
-- 買家刪帳（A6-D6、A6-D9）：`OnBuyerDeletionRequested`／`OnBuyerDeleted` 同 transaction 只排 `review.purge_author`（`EnqueuePurge`）（以買家為唯一鍵），不刪列；列由 job 依 id 升序分批刪（附圖 CASCADE），每批把附圖標記刪除並排 `revalidate`，同 transaction 登記商品評分待重算，可重跑；`review.purge_sweep` 週期掃描補排失敗被丟棄的清除 job（A6-D13）。守門：`TestDeactivationHidesReviewsImmediatelyViaThePubJoin`、`TestRD4PurgeDeletesRowsAndImagesAndMarksTheAssetsDeletedAndIsRerunnable`、`TestDeletionLocksBuyerAndSellerBeforeReviewRows`（accountdeletion）。
+- 買家刪帳：停用事件只排 `review.hide_author`（附圖換加密副本），不刪列；`OnBuyerErasable` 才排 `review.purge_author`，分批刪列與附圖、登記評分重算，任一方有保留的不刪；`review.purge_sweep` 只讀可清除買家（A6-D13）；`review.hide_sweep` 只重排隱藏。守門：`TestDeactivationHidesReviewsImmediatelyViaThePubJoin`、`TestPurgeKeepsReviewsOfHeldPartiesUntilReleased`、`TestDeletionLocksBuyerAndSellerBeforeReviewRows`（offboarding）。
 - `Submit` 的 insert transaction 第一句 `Buyers.LockActive`（買家列 `FOR KEY SHARE`，與買家轉移的 `FOR UPDATE` 互斥），NotFound 與 FailedPrecondition 都回 `ReviewAuthorInactive`；清除 job 的唯一性不含執行中的狀態。守門：`TestSubmitIsRejectedAfterDeletionRequestAndWaitsForTheGuard`。
 - 本步的 transaction 內不呼叫 provider；`Submit` 撞唯一鍵用 `ON CONFLICT DO NOTHING`，不 catch 23505。
 
 ## 不負責
 
-買家名稱與頭像（httpapi 以 `buyer.BatchDisplay` 補）；隱藏的決定與審核（moderation，A6-4）；退款後評價的排除（接受到 ordering 搬遷，A6-D7）。
+買家名稱與頭像（httpapi 以 `buyer.BatchDisplay` 補）；隱藏的決定與審核（moderation，A6-4）；退款後評價的排除（刻意不做：送出後才全額退款的評價照常計分，見規格 §2）。
 
 ## 決策紀錄
 

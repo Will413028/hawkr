@@ -84,8 +84,8 @@ func TestInvalidHolderKindIsRejectedByDatabaseCheck(t *testing.T) {
 	t.Parallel()
 	database := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
 	_, err := database.Pool().Exec(context.Background(), `
-INSERT INTO preservation.holds (owner_module, snapshot_id, holder_kind, holder_id, placed_at)
-VALUES ('social', $1, 'INVALID', $2, now())`, uuid.NewV7(), uuid.NewV7())
+INSERT INTO preservation.holds (subject_kind, owner_module, subject_id, holder_kind, holder_id, placed_at)
+VALUES ('EVIDENCE_SNAPSHOT', 'social', ($1::uuid)::text, 'INVALID', $2, now())`, uuid.NewV7(), uuid.NewV7())
 	if err == nil {
 		t.Fatal("database accepted an invalid holder kind")
 	}

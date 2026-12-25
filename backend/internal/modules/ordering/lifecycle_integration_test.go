@@ -5,7 +5,6 @@ package ordering
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -20,6 +19,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/fulfillment"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -35,33 +36,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-type latePaymentOrders struct {
-	mu  sync.Mutex
-	ord *Module
-}
-
-func (l *latePaymentOrders) bind(ord *Module) {
-	l.mu.Lock()
-	l.ord = ord
-	l.mu.Unlock()
-}
-
-func (l *latePaymentOrders) OrderForPayment(ctx context.Context, orderNo string) (payment.PaymentOrder, error) {
-	l.mu.Lock()
-	ord := l.ord
-	l.mu.Unlock()
-	if ord == nil {
-		return payment.PaymentOrder{}, apperr.NotFound("找不到這張訂單")
-	}
-	return ord.OrderForPayment(ctx, orderNo)
-}
-
 type noopPaymentOwners struct{}
 
-func (noopPaymentOwners) OwnerActive(context.Context, int64) (bool, error) { return true, nil }
 func (noopPaymentOwners) OwnerContactEmail(context.Context, int64) (string, bool, error) {
 	return "", false, nil
 }
@@ -169,23 +149,21 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		Restock: noopRestock{},
 		Logger:  logger,
 	})
-	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Buyers: buyers, Now: clock})
+	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: clock})
 	coup := coupon.New(coupon.Deps{DB: d, StoreFacts: checkoutCouponStores{sellers}, Spending: NewReader(d, clock), Buyers: checkoutCouponBuyers{buyers}, Events: f.bus, NewID: uuid.NewV7, Now: clock})
-	payOrders := &latePaymentOrders{}
 	chargeFake := payment.NewChargeFake()
 	box := inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: clock, Logger: logger})
 	payments := payment.New(payment.Deps{
-		DB:            d,
-		Events:        f.bus,
-		Jobs:          queue,
-		Inbox:         box,
-		Audit:         audit,
-		Provider:      payment.NewFake(),
-		Owners:        noopPaymentOwners{},
-		Charge:        chargeFake,
-		PaymentOrders: payOrders,
-		Now:           clock,
-		Logger:        logger,
+		DB:       d,
+		Events:   f.bus,
+		Jobs:     queue,
+		Inbox:    box,
+		Audit:    audit,
+		Provider: payment.NewFake(),
+		Owners:   noopPaymentOwners{},
+		Charge:   chargeFake,
+		Now:      clock,
+		Logger:   logger,
 	})
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace
@@ -206,8 +184,8 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		Now:       clock,
 		Logger:    logger,
 	})
-	payOrders.bind(ord)
 	events.Subscribe(f.bus, ord.OnPaymentChanged)
+	events.Subscribe(f.bus, ord.OnRefundWaiverVoided)
 	events.Subscribe(f.bus, ord.OnStoreSuspended)
 	events.Subscribe(f.bus, func(_ context.Context, e OrderPaid) error {
 		f.mu.Lock()
@@ -504,7 +482,7 @@ func TestStep4MultiStoreCheckoutPlatformAndStoreCouponAndMixedZeroYuan(t *testin
 	if f.orderVoucherID(t, res.Orders[0].OrderNo) == nil || f.orderVoucherID(t, res.Orders[1].OrderNo) == nil {
 		t.Fatal("expected voucher_id on both allocated orders")
 	}
-	pay, err := f.payments.CreatePayment(ctx, buyerOwner.BuyerID, []string{res.Orders[0].OrderNo, res.Orders[1].OrderNo})
+	pay, err := f.ordering.CreatePayment(ctx, buyerOwner.BuyerID, []string{res.Orders[0].OrderNo, res.Orders[1].OrderNo})
 	if err != nil || pay.Amount != res.PayableTotal || len(pay.Orders) != 2 {
 		t.Fatalf("CreatePayment(2 orders) = %+v err=%v", pay, err)
 	}
@@ -595,20 +573,18 @@ func TestStep4PaymentChangedSuccessMismatchPaidIdempotencyAndCancelledRefund(t *
 	}
 	ordA, ordB := res.Orders[0], res.Orders[1]
 
-	poBefore, err := f.ordering.OrderForPayment(ctx, ordA.OrderNo)
-	if err != nil || !poBefore.Payable {
-		t.Fatalf("before deadline expected Payable=true, got %+v err=%v", poBefore, err)
+	if _, err := f.ordering.CreatePayment(ctx, buyerOwner.BuyerID, []string{ordA.OrderNo, ordB.OrderNo}); err != nil {
+		t.Fatalf("before the deadline the orders must be payable: %v", err)
 	}
 	f.setNow(ordA.PaymentDueAt)
-	poAt, err := f.ordering.OrderForPayment(ctx, ordA.OrderNo)
-	if err != nil || poAt.Payable {
-		t.Fatalf("at exact payment_due_at expected Payable=false, got %+v err=%v", poAt, err)
+	if _, err := f.ordering.CreatePayment(ctx, buyerOwner.BuyerID, []string{ordA.OrderNo, ordB.OrderNo}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
+		t.Fatalf("at exact payment_due_at expected FailedPrecondition, got %v", err)
 	}
 	f.setNow(ordA.PaymentDueAt.Add(-25 * time.Minute))
 
 	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
 		PaymentID: uuid.NewV7(),
-		Status:    payment.PaymentSucceeded,
+		Status:    payment.PaymentSucceeded, PaidAt: new(f.now),
 		Orders: []payment.PaymentOrderReceivable{
 			{OrderNo: ordA.OrderNo, Amount: ordA.PayableAmount, Currency: "TWD"},
 			{OrderNo: ordB.OrderNo, Amount: ordB.PayableAmount - 1, Currency: "TWD"},
@@ -622,13 +598,13 @@ func TestStep4PaymentChangedSuccessMismatchPaidIdempotencyAndCancelledRefund(t *
 
 	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
 		PaymentID: uuid.NewV7(),
-		Status:    payment.PaymentSucceeded,
-		Orders:    []payment.PaymentOrderReceivable{{OrderNo: ordA.OrderNo, Amount: ordA.PayableAmount, Currency: "TWD"}},
+		Status:    payment.PaymentSucceeded, PaidAt: new(f.now),
+		Orders: []payment.PaymentOrderReceivable{{OrderNo: ordA.OrderNo, Amount: ordA.PayableAmount, Currency: "TWD"}},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.jobArgsByKind(t, "ordering.submit_refund"); len(got) != 0 {
-		t.Fatalf("second PaymentSucceeded on PAID must not enqueue refund (D-4): %d jobs", len(got))
+	if got := f.refundCommands(t); len(got) != 1 || got[0].OrderNo != ordB.OrderNo || got[0].Amount != ordB.PayableAmount-1 {
+		t.Fatalf("only the mismatched order is refunded, never the PAID one (D-4): %+v", got)
 	}
 
 	if _, err := f.d.Pool().Exec(ctx, `UPDATE ordering.orders SET status = 'CANCELLED', cancelled_at = $1 WHERE order_no = $2`, f.now, ordB.OrderNo); err != nil {
@@ -636,27 +612,113 @@ func TestStep4PaymentChangedSuccessMismatchPaidIdempotencyAndCancelledRefund(t *
 	}
 	if err := publishInTx(ctx, f.d, f.bus, payment.PaymentChanged{
 		PaymentID: uuid.NewV7(),
-		Status:    payment.PaymentSucceeded,
-		Orders:    []payment.PaymentOrderReceivable{{OrderNo: ordB.OrderNo, Amount: ordB.PayableAmount, Currency: "TWD"}},
+		Status:    payment.PaymentSucceeded, PaidAt: new(f.now),
+		Orders: []payment.PaymentOrderReceivable{{OrderNo: ordB.OrderNo, Amount: ordB.PayableAmount, Currency: "TWD"}},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	refundJobs := f.jobArgsByKind(t, "ordering.submit_refund")
-	if len(refundJobs) != 1 {
-		t.Fatalf("expected 1 ordering.submit_refund for CANCELLED order, got %d", len(refundJobs))
+	refundJobs := f.refundCommands(t)
+	if len(refundJobs) != 2 {
+		t.Fatalf("expected one more ordering.submit_refund for the CANCELLED order, got %+v", refundJobs)
 	}
-	var payload struct {
-		OrderNo string `json:"order_no"`
-		Amount  int64  `json:"amount"`
-		Auto    bool   `json:"auto"`
-	}
-	if err := json.Unmarshal(refundJobs[0], &payload); err != nil {
-		t.Fatal(err)
-	}
-	if payload.OrderNo != ordB.OrderNo || payload.Amount != ordB.PayableAmount || !payload.Auto {
-		t.Fatalf("unexpected refund job payload: %+v", payload)
+	if late := refundJobs[1]; late.OrderNo != ordB.OrderNo || late.Amount != ordB.PayableAmount || !late.Auto {
+		t.Fatalf("unexpected refund job payload: %+v", late)
 	}
 	f.assertLockOrderClean(t)
+}
+
+type mismatchedPayment struct {
+	paid, mismatched CreatedOrder
+	buyerID          int64
+	paymentID        uuid.UUID
+}
+
+func payTwoStoresWithOneMismatch(t *testing.T, f *lifecycleFixture, key string) mismatchedPayment {
+	t.Helper()
+	ctx := context.Background()
+	res, storeA, storeB := f.twoStoreCheckout(t, key)
+	a, b := orderByStore(t, res.Orders, storeA), orderByStore(t, res.Orders, storeB)
+	buyerID := f.orderOwner(t, a.OrderNo)
+	p, err := f.ordering.CreatePayment(ctx, buyerID, []string{a.OrderNo, b.OrderNo})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.d.Pool().Exec(ctx, `UPDATE ordering.orders SET shipping_fee = shipping_fee - 1, payable_amount = payable_amount - 1 WHERE order_no = $1`, b.OrderNo); err != nil {
+		t.Fatal(err)
+	}
+	f.settlePayment(t, fulfillmentOrder{No: a.OrderNo}, p)
+	return mismatchedPayment{paid: a, mismatched: b, buyerID: buyerID, paymentID: p.ID}
+}
+
+func TestAMismatchedOrderOfAMultiStorePaymentIsRefundedAloneAndTimesOut(t *testing.T) {
+	t.Parallel()
+	f := setupLifecycleFixture(t, 2026, 2027)
+	ctx := context.Background()
+	m := payTwoStoresWithOneMismatch(t, f, "mismatch-refund")
+
+	if f.orderStatus(t, m.paid.OrderNo) != string(StatusPaid) || f.orderStatus(t, m.mismatched.OrderNo) != string(StatusPendingPayment) {
+		t.Fatalf("statuses = %s, %s", f.orderStatus(t, m.paid.OrderNo), f.orderStatus(t, m.mismatched.OrderNo))
+	}
+	commands := f.refundCommands(t)
+	if len(commands) != 1 || commands[0].OrderNo != m.mismatched.OrderNo || commands[0].Amount != m.mismatched.PayableAmount || !commands[0].Auto {
+		t.Fatalf("refund commands = %+v", commands)
+	}
+	lifecycleService := f.lifecycleServiceWith(t, f.payments)
+	if err := lifecycleService.SubmitRefund(ctx, commands[0]); err != nil {
+		t.Fatal(err)
+	}
+	refunds, err := f.payments.RefundsByRequestKeys(ctx, []string{commands[0].RequestKey})
+	if err != nil || len(refunds) != 1 {
+		t.Fatalf("refunds = %+v err=%v", refunds, err)
+	}
+	if err := f.payments.RefundPayment(ctx, refunds[0].ID, false); err != nil {
+		t.Fatal(err)
+	}
+
+	f.setNow(m.mismatched.PaymentDueAt.Add(time.Second))
+	if err := f.ordering.CancelExpiredPayments(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if f.orderStatus(t, m.paid.OrderNo) != string(StatusPaid) || f.orderStatus(t, m.mismatched.OrderNo) != string(StatusCancelled) {
+		t.Fatalf("statuses after timeout = %s, %s", f.orderStatus(t, m.paid.OrderNo), f.orderStatus(t, m.mismatched.OrderNo))
+	}
+	if err := lifecycleService.ClosePayment(ctx, m.mismatched.OrderNo); err != nil {
+		t.Fatal(err)
+	}
+	view, err := f.ordering.BuyerOrderView(ctx, m.buyerID, m.mismatched.OrderNo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.ordering.OrderRefunds(ctx, []Order{view.Order})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := got[m.mismatched.OrderID]; len(r) != 1 || r[0].State != RefundStateRefunded || r[0].Amount != m.mismatched.PayableAmount {
+		t.Fatalf("buyer refund = %+v", r)
+	}
+	f.assertLockOrderClean(t)
+}
+
+func TestPaymentCommandSweepRestoresALostMismatchRefund(t *testing.T) {
+	t.Parallel()
+	f := setupLifecycleFixture(t, 2026, 2027)
+	ctx := context.Background()
+	svc := f.fulfillmentService(t)
+	m := payTwoStoresWithOneMismatch(t, f, "mismatch-sweep")
+	lost := f.refundCommands(t)
+	if len(lost) != 1 {
+		t.Fatalf("refund commands = %+v", lost)
+	}
+	f.setNow(m.mismatched.PaymentDueAt.Add(time.Second))
+	if err := f.ordering.CancelExpiredPayments(ctx); err != nil {
+		t.Fatal(err)
+	}
+	f.dropJobs(t, lifecycle.KindSubmitRefund)
+	f.advance(fulfillment.TransferResubmitGrace + time.Minute)
+	resubmit(t, svc)
+	if got := f.refundCommands(t); len(got) != 1 || got[0] != lost[0] {
+		t.Fatalf("requeued = %+v, want %+v", got, lost[0])
+	}
 }
 
 func TestStep4TimeoutBoundaryAndMixedZeroYuanGroupCancellation(t *testing.T) {
@@ -789,16 +851,16 @@ func TestStep4StoreSuspendedCancelsCheckoutGroupAtomicallyWithLockOrder(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.payments.CreatePayment(ctx, buyerOwner.BuyerID, []string{res.Orders[0].OrderNo, res.Orders[1].OrderNo}); err != nil {
+	if _, err := f.ordering.CreatePayment(ctx, buyerOwner.BuyerID, []string{res.Orders[0].OrderNo, res.Orders[1].OrderNo}); err != nil {
 		t.Fatal(err)
 	}
 
 	if err := publishInTx(ctx, f.d, f.bus, seller.StoreSuspended{
-		EventID:    uuid.NewV7(),
-		OccurredAt: f.now,
-		StoreID:    storeA,
-		AccountID:  1,
-		PeriodID:   1,
+		EventID:      uuid.NewV7(),
+		OccurredAt:   f.now,
+		StoreID:      storeA,
+		AccountID:    1,
+		SuspensionID: uuid.NewV7(),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -836,8 +898,8 @@ func TestStep4ModulePeriodicJobsCount(t *testing.T) {
 	t.Parallel()
 	f := setupLifecycleFixture(t, 2026)
 	jobs := f.ordering.PeriodicJobs()
-	if len(jobs) != 10 {
-		t.Fatalf("len(PeriodicJobs()) = %d, want 10", len(jobs))
+	if len(jobs) != 11 {
+		t.Fatalf("len(PeriodicJobs()) = %d, want 11", len(jobs))
 	}
 }
 

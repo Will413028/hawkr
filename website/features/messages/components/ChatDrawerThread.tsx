@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import "@/styles/components/chat-drawer-shell.css";
 import * as React from "react";
 import {
@@ -113,6 +114,7 @@ function ChatDrawerLoadError({
 }: {
 	onRetry: (retryButton: HTMLButtonElement) => void;
 }) {
+	const te = useTranslations("errors.chat");
 	return (
 		<section
 			className="thread-page thread-page--embedded"
@@ -122,7 +124,7 @@ function ChatDrawerLoadError({
 				<div className="thread-page__head-meta">
 					<strong>聊天室</strong>
 					<span className="thread-page__head-status" data-state="offline">
-						暫時無法載入
+						{te("unavailable")}
 					</span>
 				</div>
 			</header>
@@ -130,10 +132,10 @@ function ChatDrawerLoadError({
 				<div className="max-w-sm">
 					<div role="alert">
 						<h2 className="m-0 text-[length:var(--hkui-display-sm)] font-semibold text-[var(--hkui-foreground)] text-balance">
-							聊天室暫時無法載入
+							{te("loadFailedTitle")}
 						</h2>
 						<p className="mb-0 mt-2 text-[length:var(--hkui-text-small)] leading-[var(--hkui-line-small)] text-[var(--hkui-foreground-muted)] text-pretty">
-							可能是網路暫時不穩，請重新載入聊天室。
+							{te("loadFailedDescription")}
 						</p>
 					</div>
 					<button

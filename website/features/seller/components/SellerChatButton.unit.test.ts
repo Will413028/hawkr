@@ -64,6 +64,10 @@ vi.mock("@/lib/state/chat-drawer-store", () => ({
 
 import SellerChatButton from "./SellerChatButton";
 
+vi.mock("next-intl", async (importOriginal) =>
+	(await import("@/tests/mocks/next-intl-zh-tw")).nextIntlZhTW(importOriginal),
+);
+
 describe("SellerChatButton self-store guard", () => {
 	beforeEach(() => {
 		harness.activeRole = "buyer";

@@ -4,10 +4,13 @@ package crm_test
 
 import (
 	"context"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"testing"
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) seedBuyerEverywhere(buyerID int64) {
@@ -22,6 +25,11 @@ func (f *fixture) deleteBuyer(buyerID int64) {
 	f.t.Helper()
 	ctx := context.Background()
 	if err := f.owner.CloseForDeletion(ctx, buyerID); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		return events.Publish(ctx, f.bus, buyer.BuyerErasable{BuyerID: buyerID, OccurredAt: time.Now()})
+	}); err != nil {
 		f.t.Fatal(err)
 	}
 }
@@ -39,7 +47,7 @@ func (f *fixture) retireStoreErr(storeID int64) error {
 	if err != nil {
 		return err
 	}
-	if _, err := f.gate.CloseCurrent(ctx, store.AccountID); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.gate.Module, store.AccountID); err != nil {
 		return err
 	}
 	f.tick.Add(int64((retention.Period(retention.StoreClosure) + time.Second) / time.Second))
@@ -120,5 +128,23 @@ func TestSweepRequeuesPartiesStillHoldingData(t *testing.T) {
 	}
 	if n, err := f.m.SweepErase(context.Background()); err != nil || n != 0 {
 		t.Fatalf("清完後仍掃到 %d 個身分 err=%v", n, err)
+	}
+}
+
+func TestClosingABuyerOnlyHidesCrmDataUntilErasable(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	f.seedBuyerEverywhere(buyer1)
+	before := f.rowsOfBuyer(buyer1)
+	if err := f.owner.CloseForDeletion(ctx, buyer1); err != nil {
+		t.Fatal(err)
+	}
+	n, err := f.m.SweepErase(ctx)
+	if err != nil || n != 0 || f.q.count("crm.erase_party") != 0 {
+		t.Fatalf("只停用、還不可清除時不排清除：n=%d jobs=%d err=%v", n, f.q.count("crm.erase_party"), err)
+	}
+	if got := f.rowsOfBuyer(buyer1); got != before {
+		t.Fatalf("停用不動資料：%d -> %d", before, got)
 	}
 }

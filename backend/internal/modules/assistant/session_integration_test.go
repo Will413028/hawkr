@@ -33,10 +33,12 @@ func TestADKServiceConformance(t *testing.T) {
 	sessiontestsuite.RunServiceTests(t, sessiontestsuite.SuiteOptions{
 		SupportsUserProvidedSessionID: true,
 		ProvidesServerAssignedEventID: false,
-	}, func(t *testing.T) session.Service { return adksession.New(newDB(t)) })
+	}, func(t *testing.T) session.Service { return adksession.New(newDB(t), allowAll) })
 }
 
 const app = "hawkr_ai"
+
+func allowAll(context.Context, string) error { return nil }
 
 func mustCreate(t *testing.T, s *adksession.Service, user string, state map[string]any) session.Session {
 	t.Helper()
@@ -65,7 +67,7 @@ func stateOf(sess session.Session) map[string]any {
 }
 
 func TestLiveSessionReflectsAppendedEventAndTempStaysInMemoryOnly(t *testing.T) {
-	s := adksession.New(newDB(t))
+	s := adksession.New(newDB(t), allowAll)
 	ctx := context.Background()
 	sess := mustCreate(t, s, "u1", nil)
 	ev := &session.Event{Author: "user", InvocationID: "inv", Timestamp: time.Date(2026, 1, 2, 3, 4, 5, 6789, time.UTC),
@@ -97,7 +99,7 @@ func TestLiveSessionReflectsAppendedEventAndTempStaysInMemoryOnly(t *testing.T) 
 }
 
 func TestDuplicateCreateKeepsOriginalAndDoesNotWriteSharedState(t *testing.T) {
-	s := adksession.New(newDB(t))
+	s := adksession.New(newDB(t), allowAll)
 	ctx := context.Background()
 	first, err := s.Create(ctx, &session.CreateRequest{AppName: app, UserID: "u1", SessionID: "s1", State: map[string]any{"k": "orig", "app:a": "1"}})
 	if err != nil {
@@ -118,7 +120,7 @@ func TestDuplicateCreateKeepsOriginalAndDoesNotWriteSharedState(t *testing.T) {
 
 func TestCreateAndAppendRefuseToRunInsideOuterTx(t *testing.T) {
 	d := newDB(t)
-	s := adksession.New(d)
+	s := adksession.New(d, allowAll)
 	ctx := context.Background()
 	sess := mustCreate(t, s, "u1", nil)
 	err := d.InTx(ctx, func(ctx context.Context) error {
@@ -140,7 +142,7 @@ func TestCreateAndAppendRefuseToRunInsideOuterTx(t *testing.T) {
 
 func TestGetReadsInOneSnapshot(t *testing.T) {
 	d := newDB(t)
-	s := adksession.New(d)
+	s := adksession.New(d, allowAll)
 	ctx := context.Background()
 	sess := mustCreate(t, s, "u1", nil)
 	err := d.InTx(ctx, func(ctx context.Context) error {
@@ -156,7 +158,7 @@ func TestGetReadsInOneSnapshot(t *testing.T) {
 }
 
 func TestEventsWithEqualTimestampKeepInsertionOrder(t *testing.T) {
-	s := adksession.New(newDB(t))
+	s := adksession.New(newDB(t), allowAll)
 	ctx := context.Background()
 	sess := mustCreate(t, s, "u1", nil)
 	ts := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
@@ -176,7 +178,7 @@ func TestEventsWithEqualTimestampKeepInsertionOrder(t *testing.T) {
 }
 
 func TestFailedAppendRollsBackStateDelta(t *testing.T) {
-	s := adksession.New(newDB(t))
+	s := adksession.New(newDB(t), allowAll)
 	ctx := context.Background()
 	sess := mustCreate(t, s, "u1", nil)
 	ok := &session.Event{ID: "e1", Author: "user", InvocationID: "i"}
@@ -199,7 +201,7 @@ func TestFailedAppendRollsBackStateDelta(t *testing.T) {
 }
 
 func TestAppendToAnotherUsersSessionIsNotFound(t *testing.T) {
-	s := adksession.New(newDB(t))
+	s := adksession.New(newDB(t), allowAll)
 	sess := mustCreate(t, s, "u1", nil)
 	other := foreignSession{appName: app, userID: "u2", id: sess.ID()}
 	err := s.AppendEvent(context.Background(), other, &session.Event{ID: "e", Author: "user", InvocationID: "i"})
@@ -213,7 +215,7 @@ func TestAppendToAnotherUsersSessionIsNotFound(t *testing.T) {
 
 func TestDeleteCascadesEventsAndOnlyOwnSession(t *testing.T) {
 	d := newDB(t)
-	s := adksession.New(d)
+	s := adksession.New(d, allowAll)
 	ctx := context.Background()
 	a := mustCreate(t, s, "u1", nil)
 	b := mustCreate(t, s, "u1", nil)
@@ -235,7 +237,7 @@ func TestDeleteCascadesEventsAndOnlyOwnSession(t *testing.T) {
 }
 
 func TestConcurrentAppendsKeepEveryStateKey(t *testing.T) {
-	s := adksession.New(newDB(t))
+	s := adksession.New(newDB(t), allowAll)
 	ctx := context.Background()
 	sess := mustCreate(t, s, "u1", nil)
 	const n = 8
@@ -271,7 +273,7 @@ func TestConcurrentAppendsKeepEveryStateKey(t *testing.T) {
 }
 
 func TestListEmptyUserIDListsAllUsersWithTheirOwnUserState(t *testing.T) {
-	s := adksession.New(newDB(t))
+	s := adksession.New(newDB(t), allowAll)
 	mustCreate(t, s, "u1", map[string]any{"user:name": "a"})
 	mustCreate(t, s, "u2", map[string]any{"user:name": "b"})
 	r, err := s.List(context.Background(), &session.ListRequest{AppName: app})

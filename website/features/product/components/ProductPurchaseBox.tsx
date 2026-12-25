@@ -78,6 +78,7 @@ export default function ProductPurchaseBox({
 	const cardT = useTranslations("product.card");
 	const router = useObservedRouter("product_purchase_box");
 	const errorDefaults = useDefaultErrorText();
+	const te = useTranslations("errors.discovery");
 	const { status } = useAuth();
 	const [selectedSkuId, setSelectedSkuId] = React.useState(skus[0]?.id ?? "");
 	const [quantity, setQuantity] = React.useState(1);
@@ -181,9 +182,7 @@ export default function ProductPurchaseBox({
 		} catch {
 			setRestockOn(!next);
 			emitCartToast({
-				message: next
-					? "設定補貨通知失敗，請稍後再試"
-					: "取消補貨通知失敗，請稍後再試",
+				message: next ? te("restockSetFailed") : te("restockCancelFailed"),
 				tone: "error",
 				actionHref: null,
 			});

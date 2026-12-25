@@ -8,13 +8,14 @@ import * as Sentry from "@sentry/nextjs";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { AddressFields } from "@/components/shared/address/AddressFields";
 import UploadLoadingIndicator from "@/components/shared/UploadLoadingIndicator";
 import { Input, Textarea } from "@/components/ui";
 import Button from "@/components/ui/Button";
-import { TownFields } from "@/features/account/screens/addresses/TownFields";
 import { SellerProfileBranding } from "@/features/seller/components/SellerProfileBranding";
 import CloseStoreSection from "@/features/seller-center/profile/CloseStoreSection";
 import SellerShareCardPreview from "@/features/seller-center/profile/SellerShareCardPreview";
+import { actionErrorText } from "@/lib/connect/error-text";
 import { toast } from "@/lib/feedback/toast";
 import { useQueryIdentity } from "@/lib/hooks/useQueryIdentity";
 import {
@@ -22,13 +23,15 @@ import {
 	useSellerSelf,
 } from "@/lib/hooks/useSellerSelf";
 import { useVersionConflict } from "@/lib/hooks/useVersionConflict";
-import { useDefaultErrorText } from "@/lib/i18n/ui-text";
+import { useDefaultErrorText, useErrorRefText } from "@/lib/i18n/ui-text";
 import { fetchProfile } from "@/lib/profile/repo";
 import { queryKeys } from "@/lib/query/keys";
+import { SELLER_COUNTRY_REGION_CODE } from "@/lib/seller/seller-region";
 import { hasCapability, storeImageUrls } from "@/lib/seller/store";
 import {
 	hasStoreContactErrors,
 	type StoreContactErrors,
+	storeContactErrorText,
 	storeContactServerErrors,
 } from "@/lib/seller/store-contact";
 import {
@@ -60,6 +63,8 @@ function formatSaveHint(savedAt: number | null, hasUnsavedChanges: boolean) {
 export default function SellerProfileClient() {
 	const storefrontText = useTranslations("content.storefront");
 	const defaults = useDefaultErrorText();
+	const refText = useErrorRefText();
+	const tError = useTranslations("errors.sellerProfile");
 	const {
 		data: serverSelf,
 		loading: selfLoading,
@@ -102,8 +107,8 @@ export default function SellerProfileClient() {
 			return undefined;
 		},
 		notify: (message) =>
-			toast.error("商店資料已在其他地方更新", { description: message }),
-		notice: "已載入最新版本，你輸入的內容仍保留，請確認後再儲存。",
+			toast.error(tError("changedElsewhere"), { description: message }),
+		notice: tError("conflictReloaded"),
 	});
 	const [saving, setSaving] = React.useState(false);
 	const [uploading, setUploading] = React.useState(false);
@@ -149,6 +154,9 @@ export default function SellerProfileClient() {
 						localContactErrors.emailErr ?? serverContactErrors.errors.emailErr,
 				}
 			: localContactErrors;
+	const nameErr = storeContactErrorText(refText, contactErrors.nameErr);
+	const mobileErr = storeContactErrorText(refText, contactErrors.mobileErr);
+	const emailErr = storeContactErrorText(refText, contactErrors.emailErr);
 	const hasPendingProfileChanges =
 		Object.keys(pendingProfileChanges).length > 0;
 
@@ -168,14 +176,14 @@ export default function SellerProfileClient() {
 		if (!serverStore || etag === null || !hasPendingProfileChanges) return;
 		const websiteUrl = normalizeWebsiteUrl(data.websiteUrl);
 		if (!isValidWebsiteUrl(websiteUrl)) {
-			setWebsiteError("請輸入有效的網站網址，例如 https://example.com");
+			setWebsiteError(tError("websiteInvalid"));
 			return;
 		}
 		setWebsiteError(null);
 		if (hasStoreContactErrors(localContactErrors)) return;
 		const addressMessage = storeFormAddressError(data);
 		if (addressMessage) {
-			setAddressError(addressMessage);
+			setAddressError(refText(addressMessage));
 			return;
 		}
 		setAddressError(null);
@@ -213,10 +221,8 @@ export default function SellerProfileClient() {
 						? (failure.message ?? Object.values(failure.fields)[0])
 						: failure?.kind === "message"
 							? failure.message
-							: e2 instanceof Error
-								? e2.message
-								: errorText(e2, defaults);
-				toast.error("商店資訊儲存失敗", { description: message });
+							: actionErrorText(e2, defaults);
+				toast.error(tError("saveFailed"), { description: message });
 			}
 		} finally {
 			setSaving(false);
@@ -236,7 +242,9 @@ export default function SellerProfileClient() {
 			<div className="seller-profile">
 				<div className="seller-card seller-profile__loading">
 					<p className="seller-profile__error" role="alert">
-						{selfError?.message || "無法載入商店資料"}
+						{selfError
+							? actionErrorText(selfError, defaults)
+							: tError("loadFailed")}
 					</p>
 				</div>
 			</div>
@@ -323,8 +331,8 @@ export default function SellerProfileClient() {
 											label="聯絡人姓名"
 											value={data.contactName}
 											onChange={(e) => update({ contactName: e.target.value })}
-											errorMessage={contactErrors.nameErr ?? undefined}
-											isInvalid={contactErrors.nameErr !== null}
+											errorMessage={nameErr ?? undefined}
+											isInvalid={nameErr !== null}
 											readOnly={!canWrite}
 											maxLength={CONTACT_NAME_MAX_LENGTH}
 										/>
@@ -343,8 +351,8 @@ export default function SellerProfileClient() {
 												})
 											}
 											description="09 開頭的 10 碼手機號碼"
-											errorMessage={contactErrors.mobileErr ?? undefined}
-											isInvalid={contactErrors.mobileErr !== null}
+											errorMessage={mobileErr ?? undefined}
+											isInvalid={mobileErr !== null}
 											readOnly={!canWrite}
 										/>
 										<Input
@@ -355,8 +363,8 @@ export default function SellerProfileClient() {
 											label="客服電子信箱"
 											value={data.supportEmail}
 											onChange={(e) => update({ supportEmail: e.target.value })}
-											errorMessage={contactErrors.emailErr ?? undefined}
-											isInvalid={contactErrors.emailErr !== null}
+											errorMessage={emailErr ?? undefined}
+											isInvalid={emailErr !== null}
 											readOnly={!canWrite}
 											maxLength={SUPPORT_EMAIL_MAX_LENGTH}
 										/>
@@ -367,14 +375,18 @@ export default function SellerProfileClient() {
 									</p>
 								)}
 
-								<TownFields
-									countyCode={data.countyCode}
+								<AddressFields
+									regionCode={SELLER_COUNTRY_REGION_CODE}
+									administrativeArea={data.countyCode}
 									locality={data.locality}
 									disabled={!canWrite}
-									townError={addressError ?? undefined}
-									onChange={(countyCode, locality) => {
+									localityError={addressError ?? undefined}
+									onChange={(next) => {
 										setAddressError(null);
-										update({ countyCode, locality });
+										update({
+											countyCode: next.administrativeArea,
+											locality: next.locality,
+										});
 									}}
 								/>
 								<Input
@@ -457,10 +469,12 @@ export default function SellerProfileClient() {
 								}}
 								onError={async (msg, cause) => {
 									if (submitError(cause, defaults).kind === "conflict") {
-										await adoptLatestStore("已載入最新版本，請重新上傳圖片。");
+										await adoptLatestStore(tError("conflictReupload"));
 										return;
 									}
-									toast.error("圖片上傳失敗", { description: msg });
+									toast.error(tError("imageUploadFailed"), {
+										description: msg,
+									});
 								}}
 								onUploadingChange={setUploading}
 							/>
@@ -483,8 +497,8 @@ export default function SellerProfileClient() {
 					<small className="seller-profile__save-hint">
 						{!canWrite
 							? sessionCanWrite
-								? "商店目前無法編輯，這裡只能檢視"
-								: "本工作階段沒有核發店面編輯權限，這裡只能檢視"
+								? tError("storeReadOnly")
+								: tError("sessionReadOnly")
 							: uploading
 								? "圖片上傳中，請稍候…"
 								: formatSaveHint(savedAt, hasPendingProfileChanges)}

@@ -59,18 +59,19 @@ WHERE i.run_id = @run_id AND a.status IN ('QUEUED', 'RUNNING')
 ORDER BY a.id
 FOR UPDATE OF a;
 
--- name: ExpireRunEvents :one
-WITH due AS (
-    SELECT id FROM procurement.agent_runs
-    WHERE completed_at < @cutoff::timestamptz AND min_available_seq <= last_event_seq
-    ORDER BY completed_at
-    LIMIT @batch::int
-    FOR UPDATE SKIP LOCKED
-), advanced AS (
+-- name: LockExpirableRuns :many
+SELECT id, buyer_id, completed_at::timestamptz AS completed_at FROM procurement.agent_runs
+WHERE completed_at < @cutoff::timestamptz AND min_available_seq <= last_event_seq
+  AND (completed_at, id) > (@after_completed_at::timestamptz, @after_id::uuid)
+ORDER BY completed_at, id
+LIMIT @batch::int
+FOR UPDATE SKIP LOCKED;
+
+-- name: ExpireEventsOfRuns :one
+WITH advanced AS (
     UPDATE procurement.agent_runs r
     SET min_available_seq = r.last_event_seq + 1
-    FROM due
-    WHERE r.id = due.id
+    WHERE r.id = ANY(@run_ids::uuid[])
     RETURNING r.id, r.min_available_seq
 ), deleted AS (
     DELETE FROM procurement.agent_run_events e
@@ -78,7 +79,7 @@ WITH due AS (
     WHERE e.run_id = a.id AND e.seq < a.min_available_seq
     RETURNING e.run_id
 )
-SELECT (SELECT count(*) FROM advanced)::bigint AS runs, (SELECT count(*) FROM deleted)::bigint AS events;
+SELECT count(*)::bigint AS events FROM deleted;
 
 -- name: GetRunByIdempotencyKey :one
 SELECT * FROM procurement.agent_runs WHERE buyer_id = @buyer_id AND client_request_id = @client_request_id;

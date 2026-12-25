@@ -176,19 +176,19 @@ func devMessage(r Reason) string {
 	return strings.ToLower(strings.ReplaceAll(strings.TrimPrefix(string(r), "COUPON_"), "_", " "))
 }
 
-func newError(ctx context.Context, build func(string, ...any) *apperr.Error, r Reason) error {
+func newError(ctx context.Context, kind apperr.Kind, r Reason) error {
 	if f, ok := reasonText[r]; ok {
-		return WithReason(build("%s", f(uitext.LocaleFrom(ctx))), r)
+		return WithReason(apperr.ForUser(kind, f(uitext.LocaleFrom(ctx))), r)
 	}
-	return WithReason(build("%s", "coupon: "+devMessage(r)), r)
+	return WithReason(apperr.DeveloperOnly(kind, "coupon: "+devMessage(r)), r)
 }
 
 func NotFound(ctx context.Context, r Reason) error {
-	return newError(ctx, apperr.NotFound, r)
+	return newError(ctx, apperr.KindNotFound, r)
 }
 
 func Precondition(ctx context.Context, r Reason) error {
-	return newError(ctx, apperr.FailedPrecondition, r)
+	return newError(ctx, apperr.KindFailedPrecondition, r)
 }
 
 type InvalidKey string
@@ -272,7 +272,7 @@ func Invalid(ctx context.Context, field string, key InvalidKey) error {
 	if !ok {
 		panic("coupon：沒有欄位錯誤句子：" + string(key))
 	}
-	return apperr.InvalidInputOn([]string{field}, "%s", f(uitext.LocaleFrom(ctx)))
+	return apperr.ForUser(apperr.KindInvalidInput, f(uitext.LocaleFrom(ctx))).On(field)
 }
 
 type Issuer struct {

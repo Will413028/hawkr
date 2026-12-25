@@ -57,7 +57,9 @@ export const DelegatedSessionContext =
 export function useDelegatedSession(): DelegatedSessionContextValue {
 	const value = React.useContext(DelegatedSessionContext);
 	if (!value) {
-		throw new Error("useDelegatedSession 只能在代行工作區（/adm）之下使用");
+		throw new Error(
+			"useDelegatedSession must be used under the delegated workspace (/adm)",
+		);
 	}
 	return value;
 }

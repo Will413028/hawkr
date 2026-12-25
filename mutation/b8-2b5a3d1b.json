@@ -3,9 +3,9 @@
   {
    "id": "succeeded-to-failed-is-skipped",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
-   "old": "WHERE id = $3 AND status = 'SUCCEEDED' AND external_refund_id = $4",
-   "new": "WHERE id = $3 AND status = 'SUCCEEDED' AND false AND external_refund_id = $4",
+   "file": "backend/internal/modules/payment/internal/charge/refund.go",
+   "old": "return transitionReversed",
+   "new": "return transitionSettled",
    "test": "internal/modules/payment ^TestARefundThatSucceededAndThenFailedBeforeTheTransferIsTheSellerGetsTheFullAmount$",
    "why": "已成功的退款收到失敗快照時被略過：列仍是成功、明細仍列著退款、賣家少拿錢。"
   },
@@ -13,26 +13,17 @@
    "id": "a-succeeded-refund-is-not-reread-by-the-sync",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "if row.Status == string(model.RefundRefunding) || row.Status == string(model.RefundSucceeded) {",
-   "new": "if row.Status == string(model.RefundRefunding) {",
+   "old": "if state != stateRefunding && state != stateSucceeded && !revivable(a) {",
+   "new": "if state != stateRefunding && !revivable(a) {",
    "test": "internal/modules/payment ^TestARefundThatSucceededAndThenFailsIsToppedUpAutomaticallyAndPublishesTheTransitionOnce$",
    "why": "退款同步不重讀已成功的列：事件排了同步、卻永遠讀不到後來的失敗。"
-  },
-  {
-   "id": "succeeded-to-failed-does-not-queue-the-settlement",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\tif target == model.RefundFailed {\n\t\t\terr = s.requestSettleWithSiblings(ctx, q, row.PaymentOrderID)\n\t\t} else {\n\t\t\terr = s.requestSettle(ctx, q, row.PaymentOrderID)\n\t\t}\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := recordSettlement(written); err != nil {",
-   "new": "\t\tif !reversed {\n\t\t\tif target == model.RefundFailed {\n\t\t\t\terr = s.requestSettleWithSiblings(ctx, q, row.PaymentOrderID)\n\t\t\t} else {\n\t\t\t\terr = s.requestSettle(ctx, q, row.PaymentOrderID)\n\t\t\t}\n\t\t\tif err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t}\n\t\tif err := recordSettlement(written); err != nil {",
-   "test": "internal/modules/payment ^TestARefundThatSucceededAndThenFailedAfterTheReversalIsTransferredBack$",
-   "why": "已成功的退款後來失敗時沒有把訂單排進對平佇列：賣家少收的錢沒有補轉。"
   },
   {
    "id": "succeeded-to-failed-does-not-publish",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\treturn s.publishRefundResult(ctx, q, written, model.RefundStatus(locked.Status))",
-   "new": "\t\tif reversed {\n\t\t\treturn nil\n\t\t}\n\t\treturn s.publishRefundResult(ctx, q, written, model.RefundStatus(locked.Status))",
+   "old": "status != model.RefundNeedsAction) {\n\t\t\treturn nil\n\t\t}\n\t\treturn s.publishRefundResult(ctx, q, updated, model.RefundStatus(locked.Status), reason)",
+   "new": "status != model.RefundNeedsAction) {\n\t\t\treturn nil\n\t\t}\n\t\tif reversed {\n\t\t\treturn nil\n\t\t}\n\t\treturn s.publishRefundResult(ctx, q, updated, model.RefundStatus(locked.Status), reason)",
    "test": "internal/modules/payment ^TestARefundThatSucceededAndThenFailsIsToppedUpAutomaticallyAndPublishesTheTransitionOnce$",
    "why": "已成功的退款後來失敗時沒有發 RefundChanged：訂單與售後一方不知道退款其實失敗了。"
   },

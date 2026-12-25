@@ -11,7 +11,7 @@ import type {
 	ProcurementSlots,
 } from "@/features/procurement-assistant/types";
 import { formatTaipeiDateTime, formatTaipeiIsoDate } from "@/lib/date/taipei";
-import { useUiText } from "@/lib/i18n/ui-text";
+import { useErrorRefText, useUiText } from "@/lib/i18n/ui-text";
 import {
 	buyerCurrencyName,
 	buyerCurrencySymbol,
@@ -169,6 +169,8 @@ export default function RfqDraftFlow({
 	referenceImagesChange,
 }: RfqDraftFlowProps) {
 	const t = useTranslations("procurementAssistant");
+	const te = useTranslations("errors.procurement");
+	const errorRefText = useErrorRefText();
 	const ut = useUiText();
 	const locale = useLocale();
 	const [step, setStep] = React.useState(0);
@@ -230,7 +232,7 @@ export default function RfqDraftFlow({
 
 	const quantity = slots.quantity ? String(slots.quantity) : "";
 	const unit = unitLabel(ut, slots.unit);
-	const deliveryArea = deliveryAreaText(slots.deliveryArea);
+	const deliveryArea = deliveryAreaText(slots.deliveryArea, locale);
 	const deliveryDate = slots.deliveryDate ?? "";
 	const subject = slots.item ? `${slots.item}採購詢價` : "採購詢價";
 	const itemResolution = slots.itemResolution;
@@ -253,6 +255,7 @@ export default function RfqDraftFlow({
 		currencyCode,
 		locale,
 		t,
+		errorRefText,
 	);
 	const todayTaipei = formatTaipeiIsoDate(Date.now());
 	const latestDeadlineTaipei = formatTaipeiIsoDate(
@@ -260,7 +263,7 @@ export default function RfqDraftFlow({
 	);
 	const responseDeadlineError =
 		responseDeadline && todayTaipei && responseDeadline < todayTaipei
-			? "回覆期限不能早於今天"
+			? te("responseDeadlinePast")
 			: responseDeadline &&
 					latestDeadlineTaipei &&
 					responseDeadline > latestDeadlineTaipei
@@ -346,7 +349,7 @@ export default function RfqDraftFlow({
 					status: "error",
 					error: {
 						code: "INVALID_RESPONSE",
-						detail: "取得的區間與本次設定不一致，請重試。",
+						detail: te("priceRangeMismatch"),
 						retryable: true,
 					},
 				});
@@ -368,6 +371,7 @@ export default function RfqDraftFlow({
 		desiredPriceUpper,
 		desiredRangeBlocking,
 		invalidatePublicationApproval,
+		te,
 		onPreviewRfqPrice,
 		publicationLocked,
 		quantity,
@@ -800,7 +804,7 @@ export default function RfqDraftFlow({
 							{activeError ? (
 								<div className="assistant-rfq-guidance__error" role="alert">
 									<h3 ref={resultHeadingRef} tabIndex={-1}>
-										目前無法完成價格確認
+										{te("priceConfirmFailedTitle")}
 									</h3>
 									<p>{activeError.detail}</p>
 									<div>
@@ -1131,7 +1135,7 @@ export default function RfqDraftFlow({
 								<p>
 									{hasRecipients
 										? "只有這份名單上的候選會收到這筆詢價"
-										: "這筆詢價沒有可指定的對象，無法發布。"}
+										: te("publishNoRecipients")}
 								</p>
 							</section>
 
@@ -1242,7 +1246,7 @@ export default function RfqDraftFlow({
 							>
 								<AppIcon name="warning" size={18} aria-hidden="true" />
 								<div>
-									<strong>無法取得發布核准</strong>
+									<strong>{te("approvalFailedTitle")}</strong>
 									<p>{publicationState.error.detail}</p>
 									{isStaleRevision(publicationState.error) ? (
 										<RefreshSnapshotButton
@@ -1286,7 +1290,7 @@ export default function RfqDraftFlow({
 							>
 								<AppIcon name="warning" size={18} aria-hidden="true" />
 								<div>
-									<strong>無法送出邀請</strong>
+									<strong>{te("sendFailedTitle")}</strong>
 									<p>{executionState.error.detail}</p>
 									{isStaleRevision(executionState.error) ? (
 										<RefreshSnapshotButton
@@ -1314,7 +1318,7 @@ export default function RfqDraftFlow({
 										? t("priceConfirmedNext")
 										: "先取得並確認價格試算"}
 					</strong>
-					<small>重新整理後目前無法還原價格確認，需要重新核對。</small>
+					<small>{te("priceRestoreUnavailable")}</small>
 				</div>
 				<div className="assistant-rfq-draft__footer-actions">
 					{step === 0 ? (

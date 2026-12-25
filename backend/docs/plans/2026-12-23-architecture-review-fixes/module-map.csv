@@ -1,0 +1,302 @@
+kind,object,current,writers,same_transaction,destination,basis
+table,seller.stores,seller,onboarding、profile、closing、purge、stint,store_closures、agreement_acceptances（開店）、payout_capabilities（首次公開時間）,留在 seller,店家身分；五個寫入套件都在 seller 內，關店流程模組只經 seller 的狀態轉移方法寫
+table,seller.store_closures,seller,closing,stores（關店、重開同一筆）,留在 seller,狀態轉移的一半；步驟 6a-4 起關閉當時的原因移到子表 store_closure_reasons
+table,seller.store_closing_reasons,seller,closing,stores（進入與解除關閉中）,留在 seller,步驟 6a-1 新增：每個關閉來源一列；關閉時移進 store_closure_reasons
+table,seller.store_closure_reasons,seller,closing,store_closures（關閉的同一筆）,留在 seller,步驟 6a-4 新增：關店紀錄的原因一列一個，外鍵指向措施
+table,seller.cases,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
+table,seller.reports,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
+table,seller.report_supplements,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
+table,seller.report_evidence,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
+table,seller.report_case_moves,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
+table,seller.case_inquiries,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
+table,seller.case_inquiry_reply_evidence,seller,governance,彼此（檢舉歸案、結案）,moderation,治理案件；只有 governance 寫；對 stores 的外鍵依規則 2 改成識別碼
+table,seller.authority_orders,seller,governance,彼此；catalog 證據快照的保存（authority.go:312）,moderation,主管機關來函；prepurged_stores 讀 stores.pii_purged_at 改問 seller 的方法
+table,seller.authority_order_targets,seller,governance,彼此；catalog 證據快照的保存（authority.go:312）,moderation,主管機關來函；prepurged_stores 讀 stores.pii_purged_at 改問 seller 的方法
+table,seller.authority_order_prepurged_stores,seller,governance,彼此；catalog 證據快照的保存（authority.go:312）,moderation,主管機關來函；prepurged_stores 讀 stores.pii_purged_at 改問 seller 的方法
+table,seller.authority_target_notice_history,seller,governance,彼此；catalog 證據快照的保存（authority.go:312）,moderation,主管機關來函；prepurged_stores 讀 stores.pii_purged_at 改問 seller 的方法
+table,seller.authority_order_hold_extensions,seller,governance,彼此；catalog 證據快照的保存（authority.go:312）,moderation,主管機關來函；prepurged_stores 讀 stores.pii_purged_at 改問 seller 的方法
+table,seller.finding_reports,seller,measure,violations、measures（create.go:356）,moderation,認定與檢舉、來函的關聯；finding_moderation_reports 併入後可補真的外鍵
+table,seller.finding_moderation_reports,seller,measure,violations、measures（create.go:356）,moderation,認定與檢舉、來函的關聯；finding_moderation_reports 併入後可補真的外鍵
+table,seller.finding_authority_orders,seller,measure,violations、measures（create.go:356）,moderation,認定與檢舉、來函的關聯；finding_moderation_reports 併入後可補真的外鍵
+table,seller.evidence_accesses,seller,governance,無,moderation,同時以外鍵指向三張證據表，三張都搬
+table,seller.governance_notes,seller,governance、measure,measures、cases,moderation,兩個寫入套件都搬
+table,seller.violations,seller,measure（measures 與 measure_revisions 另有 closing.go:250 寫入）,彼此；seller 的帳號限制；內容擁有者的下架；preservation.holds；contentmatch.bank_entries,moderation,處分；closing 的寫入改成 moderation 訂閱 StoreClosed 自己結束預告中的終止；measure_contents 的類型列舉不留在 seller
+table,seller.measures,seller,measure（measures 與 measure_revisions 另有 closing.go:250 寫入）,彼此；seller 的帳號限制；內容擁有者的下架；preservation.holds；contentmatch.bank_entries,moderation,處分；closing 的寫入改成 moderation 訂閱 StoreClosed 自己結束預告中的終止；measure_contents 的類型列舉不留在 seller
+table,seller.measure_findings,seller,measure（measures 與 measure_revisions 另有 closing.go:250 寫入）,彼此；seller 的帳號限制；內容擁有者的下架；preservation.holds；contentmatch.bank_entries,moderation,處分；closing 的寫入改成 moderation 訂閱 StoreClosed 自己結束預告中的終止；measure_contents 的類型列舉不留在 seller
+table,seller.measure_contents,seller,measure（measures 與 measure_revisions 另有 closing.go:250 寫入）,彼此；seller 的帳號限制；內容擁有者的下架；preservation.holds；contentmatch.bank_entries,moderation,處分；closing 的寫入改成 moderation 訂閱 StoreClosed 自己結束預告中的終止；measure_contents 的類型列舉不留在 seller
+table,seller.measure_revisions,seller,measure（measures 與 measure_revisions 另有 closing.go:250 寫入）,彼此；seller 的帳號限制；內容擁有者的下架；preservation.holds；contentmatch.bank_entries,moderation,處分；closing 的寫入改成 moderation 訂閱 StoreClosed 自己結束預告中的終止；measure_contents 的類型列舉不留在 seller
+table,seller.measure_requests,seller,measure（measures 與 measure_revisions 另有 closing.go:250 寫入）,彼此；seller 的帳號限制；內容擁有者的下架；preservation.holds；contentmatch.bank_entries,moderation,處分；closing 的寫入改成 moderation 訂閱 StoreClosed 自己結束預告中的終止；measure_contents 的類型列舉不留在 seller
+table,seller.measure_request_evidence,seller,measure（measures 與 measure_revisions 另有 closing.go:250 寫入）,彼此；seller 的帳號限制；內容擁有者的下架；preservation.holds；contentmatch.bank_entries,moderation,處分；closing 的寫入改成 moderation 訂閱 StoreClosed 自己結束預告中的終止；measure_contents 的類型列舉不留在 seller
+table,seller.match_reviews,seller,measure（purge.go:128 另作廢退場店家的）,contentmatch.match_events、measures,moderation,purge 的寫入改成訂閱 StoreRetired
+table,seller.measure_linked_reviews,seller,measure,無,moderation,處分的關聯帳號審閱紀錄；查關聯帳號改問 seller 的方法
+table,seller.suspension_periods,seller,suspension,帳號限制（同一次重算）,步驟 6c：併入 seller.restrictions,只記停權起訖，可由限制列推得
+table,seller.measure_identities,seller,suspension（寫）、stint（刪）,帳號限制（同一次重算）,留在 seller，改掛在帳號限制上,受限制帳號的身分雜湊快照；INSERT 直接讀 account_identity_hashes（kyc.sql:170-178），KYC 送件與核准要比對它（kyc.go:351、admin.go:319），搬上去會讓 seller 反向依賴
+table,seller.kyc_applications,seller,kyc（purge 清個資）,彼此；stores（清個資 purge.go:241）,留在 seller,KYC；清個資和店家清除同一個交易
+table,seller.account_identity_hashes,seller,kyc（purge 清個資）,彼此；stores（清個資 purge.go:241）,留在 seller,KYC；清個資和店家清除同一個交易
+table,seller.kyc_documents,seller,kyc（purge 清個資）,彼此；stores（清個資 purge.go:241）,留在 seller,KYC；清個資和店家清除同一個交易
+table,seller.kyc_registration_checks,seller,kyc（purge 清個資）,彼此；stores（清個資 purge.go:241）,留在 seller,KYC；清個資和店家清除同一個交易
+table,seller.kyc_reviews,seller,kyc（purge 清個資）,彼此；stores（清個資 purge.go:241）,留在 seller,KYC；清個資和店家清除同一個交易
+table,seller.kyc_review_issues,seller,kyc（purge 清個資）,彼此；stores（清個資 purge.go:241）,留在 seller,KYC；清個資和店家清除同一個交易
+table,seller.kyc_document_accesses,seller,kyc（purge 清個資）,彼此；stores（清個資 purge.go:241）,留在 seller,KYC；清個資和店家清除同一個交易
+table,seller.agreement_acceptances,seller,agreement（purge 清個資）,stores（開店 onboarding.go:79）、kyc_reviews（送件 kyc.go:317）,留在 seller,條款同意和開店、KYC 送件要一起成敗
+table,seller.store_blocks,seller,block,無,留在 seller,店家封鎖買家的名單（計畫說的封鎖名單就是這張）；多個模組讀
+table,seller.payout_capabilities,seller,payout,account_identity_hashes（銀行指紋）、stores.first_exposed_at,留在 seller,店家可否公開由它決定（store_requirement_flags）
+table,seller.prospects,seller,prospect,彼此,prospect,只有 prospect 寫、和 seller 其他表沒有同交易寫入；轉換只讀店家是否存在（lifecycle.go:236）；以統編找既有店家（prospects.sql:299-312）改由 seller 提供比對方法
+table,seller.prospect_contacts,seller,prospect,彼此,prospect,只有 prospect 寫、和 seller 其他表沒有同交易寫入；轉換只讀店家是否存在（lifecycle.go:236）；以統編找既有店家（prospects.sql:299-312）改由 seller 提供比對方法
+table,seller.prospect_distinct_pairs,seller,prospect,彼此,prospect,只有 prospect 寫、和 seller 其他表沒有同交易寫入；轉換只讀店家是否存在（lifecycle.go:236）；以統編找既有店家（prospects.sql:299-312）改由 seller 提供比對方法
+table,seller.prospect_categories,seller,prospect,彼此,prospect,只有 prospect 寫、和 seller 其他表沒有同交易寫入；轉換只讀店家是否存在（lifecycle.go:236）；以統編找既有店家（prospects.sql:299-312）改由 seller 提供比對方法
+table,seller.product_view_events,seller,views,彼此（rollup.go:54）,catalog,只靠一條外鍵連到店家；搬進去後不必再問 catalog 商品屬於哪家店
+table,seller.product_views_daily,seller,views,彼此（rollup.go:54）,catalog,只靠一條外鍵連到店家；搬進去後不必再問 catalog 商品屬於哪家店
+table,seller.shipping_profiles,seller,shipprofile,彼此,shipping,只有 shipprofile 寫；店家開店狀態改問 seller 的方法
+table,seller.shipping_zones,seller,shipprofile,彼此,shipping,只有 shipprofile 寫；店家開店狀態改問 seller 的方法
+table,seller.shipping_zone_members,seller,shipprofile,彼此,shipping,只有 shipprofile 寫；店家開店狀態改問 seller 的方法
+table,seller.shipping_rates,seller,shipprofile,彼此,shipping,只有 shipprofile 寫；店家開店狀態改問 seller 的方法
+table,seller.store_shipping_options,seller,shipprofile、onboarding（開店建預設選項 onboarding.go:172）,shipping_rates；開店,shipping,開店的預設選項改由 shipping 訂閱同交易的 StoreOpened 建立；這是計畫沒寫到的第二個寫入者
+table,buyer.restock_subscriptions,buyer,restock（刪帳時 deletion.go:116 清除）,無,catalog,對 product_skus 建真的外鍵；刪帳清除改成 catalog 訂閱 BuyerDeleted，補貨通知改由 catalog 發，notification 要登記對 catalog 的依賴
+table,seller.restrictions,（新）,seller（只經 moderation 呼叫的方法）,measure_identities,seller（新表）,現在的能力判斷直接讀 measures（suspensions.sql:1、objects.sql:87），suspension_periods 以店為單位、沒開店就沒有列，表達不了「被終止的帳號不能再開店」（suspension.go:97）；欄位：帳號、種類、生效起訖、來源識別、原因碼、是否影響身分比對（預告終止不影響，objects.sql:47）；KYC 審查佇列的解除時間（objects.sql:221-228）讀生效迄
+table,moderation.cases,moderation,report、handle,處分（handle.go:126 同交易建立措施）,留在 moderation,檢舉處理和處分同一個交易
+table,moderation.reports,moderation,report、retention,處分（handle.go:126 同交易建立措施）,留在 moderation,檢舉處理和處分同一個交易
+table,moderation.report_requests,moderation,report、retention,處分（handle.go:126 同交易建立措施）,留在 moderation,檢舉處理和處分同一個交易
+table,moderation.reporter_daily_counts,moderation,report、retention,處分（handle.go:126 同交易建立措施）,留在 moderation,檢舉處理和處分同一個交易
+table,contentmatch.bank_entries,platform/contentmatch,contentmatch（catalog、social、措施事件呼叫）,處分的狀態,contentmatch（一般模組）,有自己的資料與規則；沒有依賴任何模組
+table,contentmatch.match_events,platform/contentmatch,contentmatch（措施比對呼叫）,match_reviews,contentmatch（一般模組）,同上
+table,preservation.holds,platform/preservation,preservation（證據擁有者與處分呼叫）,呼叫端的證據快照,preservation（一般模組）；步驟 6c 把對象擴大到店家與帳號,有自己的資料；最後一鎖
+package,seller/internal/agreement,seller,,,留在 seller,條款同意
+package,seller/internal/block,seller,,,留在 seller,封鎖名單
+package,seller/internal/closing,seller,,,步驟 6a：進入與取消關閉中、關閉、重開留在 seller；了結條件搬到 offboarding。結束預告中的終止在步驟 11 搬到 moderation,現在同時負責三件事（closing.go:111-262、termination.go:49-92）
+package,seller/internal/devseed,seller,,,各模組種自己的表,手寫 SQL 直接寫多群的表（devseed.go:54-134）
+package,seller/internal/exposure,seller,,,留在 seller,判斷店家可否公開，改讀帳號限制
+package,seller/internal/governance,seller,,,moderation,治理案件
+package,seller/internal/kyc,seller,,,留在 seller,KYC
+package,seller/internal/measure,seller,,,moderation,處分
+package,seller/internal/model,seller,,,隨各自的能力拆,型別
+package,seller/internal/onboarding,seller,,,留在 seller,開店
+package,seller/internal/payout,seller,,,留在 seller,收款能力
+package,seller/internal/profile,seller,,,留在 seller,店家資料
+package,seller/internal/prospect,seller,,,prospect,潛在賣家名單
+package,seller/internal/purge,seller,,,留在 seller；保留條件改讀 preservation 的店家保留（步驟 6c），申覆期改讀限制的生效起；作廢待審比對改成 moderation 訂閱 StoreRetired,purge.sql:13-14、21-42 讀 measures、measure_requests、authority_order_targets；purge.go:128、165、208
+package,seller/internal/shipprofile,seller,,,shipping,運送設定
+package,seller/internal/stint,seller,,,留在 seller,推導店家狀態，改讀帳號限制
+package,seller/internal/store,seller,,,隨 sqlc 重生,生成碼
+package,seller/internal/suspension,seller,,,留在 seller,由帳號限制重算停權期間；到期改讀帳號限制
+package,seller/internal/text,seller,,,隨各自的能力拆,文案
+package,seller/internal/views,seller,,,catalog,瀏覽統計
+package,moderation/internal/handle,moderation,,,留在 moderation,moderation 擴大
+package,moderation/internal/model,moderation,,,留在 moderation,moderation 擴大
+package,moderation/internal/report,moderation,,,留在 moderation,moderation 擴大
+package,moderation/internal/retention,moderation,,,留在 moderation,moderation 擴大
+package,moderation/internal/store,moderation,,,留在 moderation,moderation 擴大
+package,moderation/internal/text,moderation,,,留在 moderation,moderation 擴大
+package,moderation/internal/view,moderation,,,留在 moderation,moderation 擴大
+port,buyer.Media,實作者：media,,正向且已在表,不變,
+port,buyer.SKUs,實作者：catalog,,反向要消除,步驟 9：restock_subscriptions 搬進 catalog,唯一會上鎖的反向 port（restock.go:46）
+port,catalog.Media,實作者：media,,正向且已在表,不變,
+port,catalog.Fingerprints,實作者：media,,正向且已在表,步驟 11b：指紋由內容模組取得後交給 contentmatch,只有 screen 用
+port,catalog.ContentMatch,實作者：contentmatch,,正向但漏登記,步驟 11：contentmatch 成為一般模組後登記,catalog 的證據登記比對庫
+port,catalog.MatchCandidates,實作者：contentmatch,,正向但漏登記,步驟 11b：併入 contentmatch 的單一比對入口,screen.go
+port,catalog.MeasureLinkedAccountIDs,實作者：seller,,正向且已在表,保留（內容模組往下問 seller 關聯帳號）,seller 在內容模組之下
+port,catalog.HasActiveMeasure,實作者：seller,,正向且已在表,步驟 11：讀 catalog 自己的下架狀態,搬完後會變成反向
+port,catalog.HasOpenMatchReview,實作者：seller,,正向且已在表,步驟 11：讀 catalog 自己的審查中狀態,搬完後會變成反向；MatchReviewOpened／Closed 已經送到 catalog
+port,catalog.AssessRepost,實作者：seller,,正向且已在表,步驟 11：改成事件，由 moderation 訂閱後建立待審或處分,處分搬走後會變成往上寫入
+port,catalog.ShippingFeeConfigured,實作者：seller,,正向且已在表,步驟 9：改由 shipping 實作,
+port,catalog.ShippingProfileInStore,實作者：seller,,正向且已在表,步驟 9：改由 shipping 實作,
+port,catalog.StoreAccount,實作者：seller,,正向且已在表,不變,
+port,catalog.StoreCurrency,實作者：seller,,正向且已在表,不變,
+port,catalog.LockStoreNotRetired,實作者：seller,,正向且已在表,步驟 12：拿掉鎖,見鎖呼叫點
+port,catalog.Restock,實作者：buyer,,正向且已在表,步驟 9：訂閱搬進 catalog 後刪除,
+port,cart.Catalog,實作者：catalog,,正向且已在表,不變,
+port,cart.Stores,實作者：seller,,正向且已在表,步驟 9：運費報價改由 shipping 實作,
+port,cart.Buyers,實作者：buyer,,正向且已在表,不變,
+port,coupon.StoreFacts,實作者：seller,,正向且已在表,不變,
+port,coupon.Buyers,實作者：buyer,,正向且已在表,不變,
+port,coupon.Spending,實作者：ordering,,反向保留,保留（唯讀：消費紀錄）,在領券交易內讀（qualify.go:174），不寫入
+port,ordering.Buyers,實作者：buyer,,正向且已在表,不變,
+port,ordering.Stores,實作者：seller,,正向且已在表,步驟 9：運費報價改由 shipping 實作；步驟 6a-1 已加上 LockOpen,結帳在鎖買家後鎖店家（F18）
+port,ordering.Catalog,實作者：catalog,,正向且已在表,不變,
+port,ordering.Cart,實作者：cart,,正向且已在表,不變,
+port,ordering.Coupon,實作者：coupon,,正向且已在表,不變,
+port,ordering.Payments,實作者：payment,,正向且已在表,不變,
+port,ordering.Media,實作者：media,,正向且已在表,不變,
+port,ordering.Workspace,實作者：notification,,反向要消除,步驟 7：改成 ordering 發事件、notification 訂閱,交易內的 pg_notify，是寫入
+port,review.Media,實作者：media,,正向且已在表,不變,
+port,review.Buyers,實作者：buyer,,正向且已在表,不變,
+port,review.Stores,實作者：seller,,正向且已在表,不變,
+port,review.Orders,實作者：ordering,,正向且已在表,不變,
+port,review.Catalog,實作者：catalog,,正向且已在表,不變,
+port,im.Media,實作者：media,,正向且已在表,不變,
+port,im.Buyers,實作者：buyer,,正向且已在表,不變,
+port,im.Stores,實作者：seller,,正向且已在表,不變,
+port,im.Orders,實作者：ordering,,正向且已在表,不變,
+port,crm.Buyers,實作者：buyer,,正向且已在表,不變,
+port,crm.Stores,實作者：seller,,正向且已在表,不變,
+port,social.Media,實作者：media,,正向且已在表,不變,
+port,social.Fingerprints,實作者：media,,正向且已在表,步驟 11b：指紋由內容模組取得後交給 contentmatch,
+port,social.ContentMatch,實作者：contentmatch,,正向但漏登記,步驟 11：contentmatch 成為一般模組後登記,
+port,social.MatchCandidates,實作者：contentmatch,,正向但漏登記,步驟 11b：併入 contentmatch 的單一比對入口,
+port,social.MeasureLinkedAccountIDs,實作者：seller,,正向且已在表,保留（內容模組往下問 seller 關聯帳號）,seller 在內容模組之下
+port,social.HasOpenMatchReview,實作者：seller,,正向且已在表,步驟 11：讀 social 自己的審查中狀態,搬完後會變成反向
+port,social.AssessRepost,實作者：seller,,正向且已在表,步驟 11：改成事件，由 moderation 訂閱後建立待審或處分,處分搬走後會變成往上寫入
+port,social.StoreAccount,實作者：seller,,正向且已在表,不變,
+port,social.Buyers,實作者：buyer,,正向且已在表,不變,
+port,social.Stores,實作者：seller,,正向且已在表,不變,
+port,social.StoreBlocks,實作者：seller,,正向且已在表,不變,
+port,social.Products,實作者：catalog,,正向但漏登記,步驟 7：登記，判斷搬進 catalog 的方法,post.go:221、339，都在交易前
+port,social.ScheduleAuthorizers,實作者：delegation,,反向保留,保留（策略注入：排程授權）,在發布交易內讀，不寫入
+port,content.Social,實作者：social,,正向且已在表,不變,
+port,content.Products,實作者：catalog,,正向且已在表,不變,
+port,content.Media,實作者：media,,正向且已在表,不變,
+port,discovery.Orders,實作者：ordering,,正向且已在表,不變,
+port,discovery.Products,實作者：catalog,,正向且已在表,不變,
+port,discovery.Reviews,實作者：review,,正向且已在表,不變,
+port,discovery.Stores,實作者：seller,,正向且已在表,不變,
+port,discovery.Collections,實作者：catalog,,正向且已在表,不變,
+port,delegation.Identity,實作者：identity,,正向且已在表,不變,
+port,delegation.Seller,實作者：seller,,正向且已在表,不變,
+port,delegation.Social,實作者：social,,正向且已在表,不變,
+port,accountsuspension.Identity,實作者：identity,,正向且已在表,步驟 11：隨 accountsuspension 刪除，由 moderation 呼叫 identity,
+port,accountsuspension.Seller,實作者：seller,,正向且已在表,步驟 11：隨 accountsuspension 刪除，由 moderation 呼叫 identity,
+port,moderation.Social,實作者：social,,正向且已在表,步驟 11：保留在擴大後的 moderation,
+port,moderation.Review,實作者：review,,正向且已在表,步驟 11：保留在擴大後的 moderation,
+port,moderation.IM,實作者：im,,正向且已在表,步驟 11：保留在擴大後的 moderation,
+port,moderation.Seller,實作者：seller,,正向且已在表,步驟 11：保留在擴大後的 moderation,
+port,moderation.Buyer,實作者：buyer,,正向且已在表,步驟 11：保留在擴大後的 moderation,
+port,moderation.Suspension,實作者：accountsuspension,,正向且已在表,步驟 11：保留在擴大後的 moderation,
+port,seller.Identity,實作者：identity,,正向且已在表,不變,
+port,seller.Media,實作者：media,,正向且已在表,不變,
+port,seller.Payment,實作者：payment,,正向且已在表,不變,
+port,seller.ProductStores,實作者：catalog,,反向要消除,步驟 9：瀏覽統計搬進 catalog,rollup.go:48
+port,seller.ProfileProducts,實作者：catalog,,反向要消除,步驟 7：改由 httpapi/seller 問 catalog,shipprofile.go:83
+port,seller.ContentMatch,實作者：contentmatch,,正向但漏登記,步驟 11：改由 moderation 呼叫,match_review.go:125、revoke.go:161
+port,seller.Calendar,實作者：platform/bizcalendar,,platform,不變；治理搬走後由 moderation 注入,measure 用
+port,ordering.Calendar,實作者：platform/bizcalendar,,platform,不變,
+port,payment.Owners,實作者：seller,,反向保留,保留（唯讀：帳戶擁有者）,account/service.go:180，不在交易內
+port,procurement.Sellers,實作者：seller,,正向且已在表,不變,
+port,procurement.Stores,實作者：seller,,正向且已在表,不變,
+port,procurement.Buyers,實作者：buyer,,正向且已在表,不變,
+port,procurement.Entitlements,實作者：buyer,,正向且已在表,不變,
+port,procurement.Orders,實作者：ordering,,正向且已在表,不變,
+port,procurement.Search,實作者：catalog,,正向且已在表,不變,
+port,procurement.Taxonomy,實作者：catalog,,正向且已在表,不變,
+port,procurement.Media,實作者：media,,正向且已在表,不變,
+port,procurement.Enqueuer,實作者：平台 jobs,,不是跨模組依賴,不變,B8 步驟 11a 新增；清除驗收個資的背景工作入列
+port,imageai.Seller,實作者：seller,,正向且已在表,不變,
+port,imageai.Stores,實作者：seller,,正向且已在表,不變,
+port,imageai.Media,實作者：media,,正向且已在表,不變,
+port,notification.Identity,實作者：identity,,正向且已在表,不變,
+port,notification.Contacts,實作者：identity,,正向且已在表,不變,
+port,notification.Locales,實作者：identity,,正向且已在表,不變,
+port,notification.Buyer,實作者：buyer,,正向且已在表,不變,
+port,notification.Seller,實作者：seller,,正向且已在表,不變,
+port,notification.StoreCodes,實作者：seller,,正向且已在表,不變,
+port,notification.Validity,實作者：coupon,,正向且已在表,不變,
+port,notification.Directory,實作者：buyer、seller,,正向且已在表,不變,
+port,notification.Resolver,實作者：buyer、seller、moderation,,正向且已在表,步驟 11：檢舉人改問 moderation,
+port,offboarding.Identity,實作者：identity,,正向且已在表,不變,
+port,offboarding.Buyer,實作者：buyer,,正向且已在表,不變,
+port,offboarding.Seller,實作者：seller,,正向且已在表,步驟 6a：隨模組改名為 offboarding,
+port,offboarding.Orders,實作者：ordering,,正向但漏登記,步驟 6a：隨模組改名為 offboarding；步驟 7 登記,request.go:146-148，在交易外
+port,offboarding.Ordering,實作者：ordering,,正向,步驟 6a-4：列出並逐筆取消終止店家已付款未出貨的訂單,offboarding 的 transaction 內呼叫 CancelTerminatedStoreOrder
+port,assistant.Orders,實作者：ordering、seller（StoreCards）,,ordering 正向且已在表；seller 正向但漏登記,步驟 7：登記 assistant→seller,A/assistant.go:23-49
+port,assistant.Buyers,實作者：buyer,,正向且已在表,不變,
+lock,offboarding/internal/request/request.go:Service.lockAccount#Identity.LockAccount,identity.LockAccount,,違反時：刪帳號期間又開店或停權，留下沒有帳號的店,保留同步鎖,法律義務
+lock,offboarding/internal/request/request.go:Service.lockParticipants#Buyer.LockForDeletion,buyer.LockForDeletion,,違反時：刪除與買家的寫入交錯（共享鎖的另一側）,保留同步鎖,法律義務
+lock,offboarding/internal/request/request.go:Service.lockParticipants#Seller.LockForDeletion,seller.LockForDeletion,,違反時：刪除與關店、成交交錯,保留同步鎖,法律義務
+lock,offboarding/internal/request/closing.go:Service.AdvanceClosingStore#Seller.LockForDeletion,seller.LockForDeletion,,違反時：關閉時條件已不成立,保留同步鎖,資料一致
+lock,offboarding/internal/request/closing.go:Service.cancelOne#Seller.LockForDeletion,seller.LockForDeletion,,違反時：撤銷終止與取消訂單交錯,保留同步鎖,資料一致
+lock,accountsuspension/accountsuspension.go:Module.Suspend#Identity.LockAccount,identity.LockAccount,,違反時：停權中又開出店,保留同步鎖（步驟 11 搬到 moderation）,法律義務
+lock,accountsuspension/accountsuspension.go:Module.Unsuspend#Identity.LockAccount,identity.LockAccount,,違反時：對已刪帳號寫解除紀錄,保留同步鎖（步驟 11 搬到 moderation）,法律義務
+lock,seller/internal/onboarding/onboarding.go:Service.Apply#Identity.LockAccount,identity.LockAccount,,違反時：已刪或停權中的帳號拿到店家,保留同步鎖,法律義務
+lock,seller/internal/closing/closing.go:Service.changeOwnStore#Identity.LockAccount,identity.LockAccount,,違反時：賣家角色與店家狀態不一致,保留同步鎖（隨入口搬到 offboarding）,法律義務
+lock,seller/internal/closing/closing.go:Service.CloseIfClosing#Identity.LockAccount,identity.LockAccount,,違反時：關閉與帳號角色異動交錯,保留同步鎖（隨入口搬到 offboarding）,法律義務
+lock,seller/internal/measure/match_review.go:Service.ResolveMatchReview#Identity.LockAccount,identity.LockAccount,,違反時：對已刪帳號重開店,保留同步鎖（搬到 moderation）,法律義務
+lock,seller/internal/measure/revoke.go:Service.lockForRevoke#Identity.LockAccount,identity.LockAccount,,違反時：對已刪帳號重開店,保留同步鎖（搬到 moderation）,法律義務
+lock,seller/internal/measure/revoke.go:Service.lockStoreClosures#Payment.LockStoreClosures,payment.LockStoreClosures,,違反時：撤銷措施重開店與登記其他方式撥付以相反順序上鎖而互卡,保留同步鎖（搬到 moderation）,資料一致
+lock,notification/internal/app/devices.go:Service.lockAccount#Accounts.ShareLockAccount,identity.ShareLockAccount,,違反時：已刪帳號留下推播 token、偏好（個資）,步驟 12：寫入時檢查加退場清理；要新增定期補掃,其餘
+lock,notification/notification.go:departedBy#Accounts.ShareLockAccount,identity.ShareLockAccount,,違反時：補掃把刪除中的帳號判成還在，下一輪才清,步驟 12：補掃改讀帳號狀態，不需要鎖,其餘
+lock,notification/internal/intake/locks.go:LockRecipient#Accounts.ShareLockAccount,identity.ShareLockAccount,,違反時：退場後留下通知列，或把內文寫回已清空的投遞（deliver.go:347）,步驟 12：寫入時檢查加退場清理；要新增定期補掃；結算時在 UPDATE 條件檢查,其餘
+lock,notification/internal/intake/locks.go:LockRecipient#Buyers.ShareLockByAccount,buyer.ShareLockByAccount,,違反時：退場後留下通知列，或把內文寫回已清空的投遞（deliver.go:347）,步驟 12：寫入時檢查加退場清理；要新增定期補掃；結算時在 UPDATE 條件檢查,其餘
+lock,notification/internal/intake/locks.go:LockRecipient#Stores.LockNotRetired,seller.LockNotRetired,,違反時：退場後留下通知列，或把內文寫回已清空的投遞（deliver.go:347）,步驟 12：寫入時檢查加退場清理；要新增定期補掃；結算時在 UPDATE 條件檢查,其餘
+lock,ordering/internal/checkout/checkout.go:Service.Confirm#Buyers.LockActive,buyer.LockActive,,違反時：已刪買家成立可付款的訂單,保留同步鎖,金錢
+lock,ordering/internal/checkout/checkout.go:Service.Confirm#Stores.LockOpen,seller.LockOpen,,違反時：關閉中或停權的店成立訂單,保留同步鎖,金錢
+lock,ordering/internal/checkout/checkout.go:Service.Confirm#Coupon.Lock,coupon.Lock,,違反時：同一張券重複折抵,不在分級內：是改券狀態的寫入，不是狀態檢查,金錢
+lock,procurement/internal/quote/accept.go:Service.lockParties#Buyers.LockActive,buyer.LockActive,,違反時：已刪買家成立訂單,保留同步鎖；結帳預覽（checkout.go:32）拆出來改成不鎖的讀取,金錢
+lock,procurement/internal/quote/accept.go:Service.lockParties#Stores.LockOpen,seller.LockOpen,,違反時：已關或停權的店成立訂單,保留同步鎖；結帳預覽同上,金錢
+lock,procurement/internal/sellerside/sellerside.go:Service.guardWrite#Stores.LockNotRetired,seller.LockNotRetired,,違反時：退場店家留下回價；接受時仍被 LockOpen 擋,步驟 12：寫入時檢查加退場清理；procurement 要新增 StoreRetired 訂閱,其餘
+lock,review/internal/write/write.go:Service.Submit#Buyers.LockActive,buyer.LockActive,,違反時：已關閉買家留下評價；已有對帳 purge.sql:13,步驟 12：寫入時檢查加退場清理,其餘
+lock,review/internal/rating/rating.go:Service.project#Catalog.LockProduct,catalog.LockProduct,,違反時：並行重算互相覆蓋，評分過時,步驟 12：不是狀態檢查而是把重算排隊；改成在 catalog 的方法內鎖自己的列並重算,其餘
+lock,social/internal/actor/actor.go:Resolver.requireBuyer#Buyers.LockActive,buyer.LockActive,,違反時：已刪買家留下留言、按讚；已有對帳 purge.sql:95（八個流程都走這裡）,步驟 12：寫入時檢查加退場清理,其餘
+lock,crm/internal/write/write.go:Service.lockStore#Stores.LockNotRetired,seller.LockNotRetired,,違反時：退場店家留下標籤；write.go:351 依賴這個鎖排隊,步驟 12：寫入時檢查加退場清理；同店標籤改用唯一鍵排隊,其餘
+lock,assistant/assistant.go:openBuyerGuard#buyers.LockNotClosed,buyer.LockNotClosed,,違反時：已關閉買家多留一份對話；閒置 90 天的清除會刪掉,步驟 12：寫入時檢查加退場清理,其餘
+lock,procurement/internal/turn/submit.go:Submitter.Submit#Buyers.LockNotClosed,buyer.LockNotClosed,,違反時：已關閉買家多留一輪採購對話,步驟 12：寫入時檢查加退場清理,其餘
+lock,crm/internal/write/write.go:Service.lockCustomerParties#Buyers.LockNotClosed,buyer.LockNotClosed,,違反時：已關閉買家留下顧客列；已有對帳 purge.sql:19,步驟 12：寫入時檢查加退場清理,其餘
+lock,im/internal/write/send.go:Service.Send#Buyers.LockNotClosed,buyer.LockNotClosed,,違反時：多一則訊息；已有對帳 messages.sql:79,步驟 12：寫入時檢查加退場清理,其餘
+lock,im/internal/write/send.go:Service.Send#Stores.LockNotRetired,seller.LockNotRetired,,違反時：多一則訊息；已有對帳 messages.sql:84,步驟 12：寫入時檢查加退場清理,其餘
+lock,moderation/internal/report/report.go:Service.lockReporter#Seller.LockNotRetired,seller.LockNotRetired,,違反時：退場清理後又留下檢舉人資料與證據,保留同步鎖,法律義務
+lock,moderation/internal/report/report.go:Service.lockReporter#Buyer.LockNotClosed,buyer.LockNotClosed,,違反時：同上,保留同步鎖,法律義務
+lock,moderation/internal/report/report.go:Service.lockReportParticipants#Buyer.LockNotClosed,buyer.LockNotClosed,,違反時：被檢舉人已刪，證據凍結到空資料,保留同步鎖,法律義務
+lock,imageai/internal/transform/transform.go:Service.charge#Guard.LockNotRetired,seller.LockNotRetired,,違反時：退場店家留下用量列,步驟 12：寫入時檢查加退場清理；要新增定期補掃,其餘
+lock,imageai/internal/admin/quota.go:Service.UpdateQuota#Stores.LockNotRetired,seller.LockNotRetired,,違反時：退場店家留下額度列,步驟 12：寫入時檢查加退場清理；要新增定期補掃,其餘
+lock,imageai/internal/admin/quota.go:Service.DeleteQuota#Stores.LockNotRetired,seller.LockNotRetired,,違反時：只刪除，沒有殘留,步驟 12：直接拿掉,其餘
+lock,buyer/internal/restock/restock.go:Service.Subscribe#SKUs.LockForSubscription,catalog.LockSKUForSubscription,,違反時：留下指向已刪 SKU 的訂閱,步驟 9：改成真的外鍵,其餘
+lock,catalog/internal/product/product.go:Service.Create#LockStore,seller.LockNotRetired,,違反時：退場清理後又多一個商品,步驟 12：寫入時檢查加退場清理,其餘
+lock,social/db/queries/takedowns.sql#pub_lock_content_takedowns,seller.pub_lock_content_takedowns,,違反時：已撤銷的下架被補回,步驟 11：下架狀態歸 social 後刪除,法律義務
+test_import,accountdeletion->catalog,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountdeletion_lockorder 與 accountdeletion_integration_test.go
+test_import,accountdeletion->crm,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountdeletion_lockorder 與 accountdeletion_integration_test.go
+test_import,accountdeletion->im,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountdeletion_lockorder 與 accountdeletion_integration_test.go
+test_import,accountdeletion->media,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountdeletion_lockorder 與 accountdeletion_integration_test.go
+test_import,accountdeletion->payment,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountdeletion_lockorder 與 accountdeletion_integration_test.go
+test_import,accountdeletion->review,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountdeletion_lockorder 與 accountdeletion_integration_test.go
+test_import,accountdeletion->social,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountdeletion_lockorder 與 accountdeletion_integration_test.go
+test_import,accountsuspension->accountdeletion,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountsuspension_integration_test.go
+test_import,accountsuspension->buyer,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountsuspension_integration_test.go
+test_import,accountsuspension->media,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountsuspension_integration_test.go
+test_import,accountsuspension->payment,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountsuspension_integration_test.go
+test_import,catalog->identity,integration 測試,,,由 internal/testkit/sellerfixture 包住 identity、payment、media，測試不再直接 import,product_integration_test.go
+test_import,crm->identity,integration 測試,,,由 internal/testkit/sellerfixture 包住 identity、payment、media，測試不再直接 import,fixture_integration_test.go
+test_import,crm->media,integration 測試,,,由 internal/testkit/sellerfixture 包住 identity、payment、media，測試不再直接 import,fixture_integration_test.go
+test_import,crm->payment,integration 測試,,,由 internal/testkit/sellerfixture 包住 identity、payment、media，測試不再直接 import,fixture_integration_test.go
+test_import,delegation->buyer,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,delegation_integration_test.go
+test_import,im->identity,integration 測試,,,由 internal/testkit/sellerfixture 包住 identity、payment、media，測試不再直接 import,fixture_integration_test.go
+test_import,im->payment,integration 測試,,,由 internal/testkit/sellerfixture 包住 identity、payment、media，測試不再直接 import,fixture_integration_test.go
+test_import,moderation->accountdeletion,integration 測試,,,用到刪帳號的案例搬到 internal/app,decide、lifecycle、report_owner_evidence
+test_import,moderation->catalog,integration 測試,,,步驟 11：合併後 moderation 依賴 catalog，成為表內,fixture_integration_test.go
+test_import,moderation->identity,integration 測試,,,由 internal/testkit/sellerfixture 包住 identity、payment、media，測試不再直接 import,fixture_integration_test.go
+test_import,moderation->payment,integration 測試,,,由 internal/testkit/sellerfixture 包住 identity、payment、media，測試不再直接 import,fixture_integration_test.go
+test_import,notification->media,integration 測試,,,由 internal/testkit/sellerfixture 包住 identity、payment、media，測試不再直接 import,8 個檔
+test_import,review->identity,integration 測試,,,由 internal/testkit/sellerfixture 包住 identity、payment、media，測試不再直接 import,fixture_integration_test.go
+test_import,reviewqueue->buyer,integration 測試,,,整個檔搬到 internal/app（讀三個模組的待審項目）,reviewqueue_integration_test.go
+test_import,reviewqueue->identity,integration 測試,,,整個檔搬到 internal/app（讀三個模組的待審項目）,reviewqueue_integration_test.go
+test_import,reviewqueue->social,integration 測試,,,整個檔搬到 internal/app（讀三個模組的待審項目）,reviewqueue_integration_test.go
+test_import,seller->buyer,integration 測試,,,改用測試內的假買家或搬到 internal/app,views、purge、kyc 的 rerun 測試；views 隨步驟 9 進 catalog
+test_import,social->accountdeletion,integration 測試,,,用到刪帳號的案例搬到 internal/app,fixture_integration_test.go
+test_import,social->identity,integration 測試,,,由 internal/testkit/sellerfixture 包住 identity、payment、media，測試不再直接 import,fixture_integration_test.go
+platform,internal/platform/contentmatch,platform,,,一般模組 contentmatch，沒有依賴,有自己的 schema 與規則
+platform,internal/platform/preservation,platform,,,一般模組 preservation，沒有依賴；仍是最後一鎖,有自己的 schema
+platform,internal/platform/evidence,platform,,,併入 preservation 的根套件,只包 preservation 的登記簿（evidence.go:14）；五個使用者也都 import preservation
+platform,internal/platform/contentkind,platform,,,留在 platform，只當共用字彙；seller 不再使用,platform/policy 與 contentmatch 也用它
+platform,internal/platform/bizcalendar,platform,,,留在 platform,行事曆是跨模組的參考資料，沒有業務規則，也不依賴模組
+platform,platform schema 清單測試,platform,,,拿掉 contentmatch、preservation 兩項；它們改登記在 modules(),internal/app/modules.go:63
+transaction,offboarding/internal/request/request.go:193,單一交易最多鎖 10 個模組,鎖：accountdeletion、buyer、cart、coupon、delegation、identity、moderation、notification、procurement、seller、social,只新增：media,不是切錯：退場通知各擁有者清自己的資料，由編排模組發起,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,offboarding/internal/request/request.go:287,單一交易最多鎖 4 個模組,鎖：accountdeletion、buyer、identity、seller,只新增：無,不是切錯：退場通知各擁有者清自己的資料，由編排模組發起,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,buyer/internal/deletion/deletion.go:43,單一交易最多鎖 3 個模組,鎖：buyer、moderation、social,只新增：無,不是切錯：退場通知各擁有者清自己的資料，由編排模組發起,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,crm/internal/write/write.go:146,單一交易最多鎖 3 個模組,鎖：buyer、crm、seller,只新增：無,不是切錯：多出來的鎖是父列狀態檢查，步驟 12 拿掉,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,crm/internal/write/write.go:292,單一交易最多鎖 3 個模組,鎖：buyer、crm、seller,只新增：無,不是切錯：多出來的鎖是父列狀態檢查，步驟 12 拿掉,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,crm/internal/write/write.go:369,單一交易最多鎖 3 個模組,鎖：buyer、crm、seller,只新增：無,不是切錯：多出來的鎖是父列狀態檢查，步驟 12 拿掉,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,identity/internal/admin/roles.go:57,單一交易最多鎖 3 個模組,鎖：delegation、identity、social,只新增：無,不是切錯：撤銷角色要同時停掉它的代理與排程,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,im/internal/write/write.go:74,單一交易最多鎖 3 個模組,鎖：buyer、im、seller,只新增：media、notification,不是切錯：多出來的鎖是父列狀態檢查，步驟 12 拿掉,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,moderation/internal/handle/handle.go:126,單一交易最多鎖 4 個模組,鎖：identity、im、moderation、preservation、review、seller、social,只新增：無,步驟 11：處分、內容下架、保存期限的歸屬重切後，由 moderation 往下呼叫,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,moderation/internal/report/report.go:105,單一交易最多鎖 3 個模組,鎖：buyer、im、moderation、review、seller、social,只新增：media、notification、preservation,步驟 11：處分、內容下架、保存期限的歸屬重切後，由 moderation 往下呼叫,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,notification/internal/announce/fanout.go:168,單一交易最多鎖 3 個模組,鎖：buyer、identity、notification,只新增：無,不是切錯：多出來的鎖是父列狀態檢查，步驟 12 拿掉,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,notification/internal/deliver/deliver.go:121,單一交易最多鎖 3 個模組,鎖：buyer、identity、notification、seller,只新增：無,不是切錯：多出來的鎖是父列狀態檢查，步驟 12 拿掉,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,notification/internal/deliver/deliver.go:325,單一交易最多鎖 3 個模組,鎖：buyer、identity、notification、seller,只新增：無,不是切錯：多出來的鎖是父列狀態檢查，步驟 12 拿掉,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,notification/internal/intake/intake.go:143,單一交易最多鎖 3 個模組,鎖：buyer、identity、notification、seller,只新增：無,不是切錯：多出來的鎖是父列狀態檢查，步驟 12 拿掉,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,ordering/internal/checkout/checkout.go:107,單一交易最多鎖 5 個模組,鎖：buyer、cart、catalog、coupon、ordering,只新增：無,不是切錯：訂單、庫存、券要一起成敗，保留在同一個交易,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,ordering/internal/fulfillment/cancel.go:163,單一交易最多鎖 3 個模組,鎖：catalog、coupon、ordering、procurement,只新增：notification,不是切錯：訂單、庫存、券要一起成敗，保留在同一個交易,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,ordering/internal/fulfillment/fulfillment.go:429,單一交易最多鎖 3 個模組,鎖：catalog、coupon、ordering,只新增：無,不是切錯：訂單、庫存、券要一起成敗，保留在同一個交易,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,ordering/internal/lifecycle/lifecycle.go:93,單一交易最多鎖 3 個模組,鎖：catalog、coupon、ordering、procurement,只新增：notification,不是切錯：訂單、庫存、券要一起成敗，保留在同一個交易,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,procurement/internal/quote/accept.go:71,單一交易最多鎖 3 個模組,鎖：buyer、procurement、seller,只新增：ordering,不是切錯：訂單、庫存、券要一起成敗，保留在同一個交易,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,procurement/internal/quote/checkout.go:31,單一交易最多鎖 3 個模組,鎖：buyer、procurement、seller,只新增：無,不是切錯：唯讀預覽，步驟 12 改成不鎖的讀取,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,seller/internal/governance/authority.go:312,單一交易最多鎖 3 個模組,鎖：catalog、preservation、seller,只新增：無,步驟 11：處分、內容下架、保存期限的歸屬重切後，由 moderation 往下呼叫,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,seller/internal/measure/match_review.go:345,單一交易最多鎖 4 個模組,鎖：catalog、contentmatch、preservation、seller、social,只新增：notification,步驟 11：處分、內容下架、保存期限的歸屬重切後，由 moderation 往下呼叫,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,seller/internal/measure/revoke.go:52,單一交易最多鎖 4 個模組,鎖：catalog、contentmatch、identity、im、preservation、review、seller、social,只新增：notification,步驟 11：處分、內容下架、保存期限的歸屬重切後，由 moderation 往下呼叫,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+transaction,seller/internal/purge/purge.go:81,單一交易最多鎖 5 個模組,鎖：catalog、imageai、moderation、preservation、seller,只新增：media,步驟 11：處分、內容下架、保存期限的歸屬重切後，由 moderation 往下呼叫,CI run 51501371597，程式 788732778；同一起點所有交易的聯集

@@ -8,14 +8,16 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"uuid"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -34,9 +36,9 @@ var errAcceptanceConflict = errors.New("quote：接受單撞到既有的接受�
 func (s Service) Accept(ctx context.Context, in AcceptInput) (model.Acceptance, error) {
 	switch {
 	case in.ExpectedVersion <= 0:
-		return model.Acceptance{}, apperr.InvalidInputOn([]string{"expected_seller_response_version"}, "expected_seller_response_version 必須是正整數")
+		return model.Acceptance{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected_seller_response_version must be a positive integer").On("expected_seller_response_version")
 	case in.ExpectedSellerFacingHash == "":
-		return model.Acceptance{}, apperr.InvalidInputOn([]string{"expected_seller_facing_hash"}, "expected_seller_facing_hash 不能是空的")
+		return model.Acceptance{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected_seller_facing_hash is required").On("expected_seller_facing_hash")
 	case s.Buyers == nil || s.Stores == nil || s.Orders == nil:
 		return model.Acceptance{}, errors.New("quote：Service.Buyers、Stores、Orders 必填：接受報價要在同一個 transaction 建單")
 	}
@@ -92,7 +94,7 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput, hash []byte) (m
 		}
 		resp, version, published := j.response, j.version, j.published
 		if !sameArea(published, in.Recipient) {
-			return apperr.FailedPrecondition("the delivery address is outside the area the rfq was published for").WithReason(apperr.ReasonRfqDestinationMismatch)
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the delivery address is outside the area the rfq was published for").WithReason(apperr.ReasonRfqDestinationMismatch)
 		}
 		payloadHash, err := PayloadHash(QuoteOf(version))
 		if err != nil {
@@ -135,13 +137,13 @@ func (s Service) acceptOnce(ctx context.Context, in AcceptInput, hash []byte) (m
 func (s Service) lockParties(ctx context.Context, buyerID, storeID int64) error {
 	if err := s.Buyers.LockActive(ctx, buyerID); err != nil {
 		if unavailable(err) {
-			return apperr.FailedPrecondition("the buyer cannot place orders").WithReason(apperr.ReasonRfqBuyerInactive)
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the buyer cannot place orders").WithReason(apperr.ReasonRfqBuyerInactive)
 		}
 		return err
 	}
-	if err := s.Stores.LockOpen(ctx, storeID); err != nil {
+	if err := s.Stores.LockOpen(ctx, []int64{storeID}); err != nil {
 		if unavailable(err) {
-			return apperr.FailedPrecondition("the store is not open").WithReason(apperr.ReasonRfqStoreNotOpen)
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the store is not open").WithReason(apperr.ReasonRfqStoreNotOpen)
 		}
 		return err
 	}
@@ -172,7 +174,7 @@ func lockLiveConversation(ctx context.Context, q *store.Queries, requestID uuid.
 		return fmt.Errorf("quote：鎖需求 %s 的對話列：%w", requestID, err)
 	}
 	if deleted || err != nil {
-		return apperr.NotFound("找不到這張需求的對話")
+		return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return nil
 }
@@ -247,7 +249,7 @@ func replayOrCollide(ctx context.Context, q *store.Queries, in AcceptInput, hash
 }
 
 func liveCollision(ctx context.Context, q *store.Queries, in AcceptInput) error {
-	e := apperr.FailedPrecondition("request already has an active acceptance").WithReason(apperr.ReasonRfqCheckoutAlreadyActive)
+	e := apperr.DeveloperOnly(apperr.KindFailedPrecondition, "request already has an active acceptance").WithReason(apperr.ReasonRfqCheckoutAlreadyActive)
 	live, err := q.GetLiveAcceptance(ctx, store.GetLiveAcceptanceParams{RequestID: in.RequestID, BuyerID: &in.BuyerID})
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("quote：讀取進行中的成交：%w", err)

@@ -6,6 +6,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useState } from "react";
 import AppImage from "@/components/shared/AppImage";
 import Avatar from "@/components/shared/Avatar";
@@ -199,6 +200,7 @@ export default function ProductReviewsPanel({
 		initialPageParam: "",
 		getNextPageParam: (lastPage) => lastPage.nextPageToken || undefined,
 	});
+	const tError = useTranslations("errors.review");
 	const statsQuery = useQuery({
 		queryKey: [...queryKeys.products.reviews(productId), "stats"],
 		queryFn: () => fetchProductReviewStats(productId),
@@ -220,7 +222,7 @@ export default function ProductReviewsPanel({
 		return (
 			<div className="flex flex-col items-center gap-[var(--space-3)] py-[var(--space-8)]">
 				<p className="text-[length:var(--text-sm)] text-[var(--color-gray-mid)]">
-					評論載入失敗
+					{tError("commentsLoadFailed")}
 				</p>
 				<Button
 					variant="bordered"

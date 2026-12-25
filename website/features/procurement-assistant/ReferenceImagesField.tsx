@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { ImageUploader } from "@/components/ui/ImageUploader";
+import { actionErrorText } from "@/lib/connect/error-text";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { uploadImageFile } from "@/lib/media/upload";
 import { type AttachedImage, MAX_REFERENCE_IMAGES } from "./reference-images";
 
@@ -23,6 +25,7 @@ export default function ReferenceImagesField({
 	upload = uploadImageFile,
 	onUploadingChange,
 }: Props) {
+	const defaults = useDefaultErrorText();
 	const t = useTranslations("procurementAssistant");
 	const [uploading, setUploading] = React.useState<number | null>(null);
 	const [progress, setProgress] = React.useState(0);
@@ -45,11 +48,7 @@ export default function ReferenceImagesField({
 			};
 			onChange(next);
 		} catch (cause) {
-			setError(
-				cause instanceof Error
-					? cause.message
-					: t("referenceImageUploadFailed"),
-			);
+			setError(actionErrorText(cause, defaults));
 		} finally {
 			setUploading(null);
 			onUploadingChange?.(false);
@@ -68,31 +67,25 @@ export default function ReferenceImagesField({
 				{t("referenceImagesHint")}
 			</span>
 			<div className="flex flex-wrap gap-3">
-				{slots.map((image, index) =>
-					image && !image.url ? (
-						<span key={image.key} className="text-xs text-foreground-soft">
-							{t("referenceImageRemoved")}
-						</span>
-					) : (
-						<ImageUploader
-							key={image?.key ?? "add"}
-							variant="compact"
-							size="md"
-							value={image?.url ?? null}
-							onPick={(file) => void pick(index, file)}
-							onClear={() => onChange(value.filter((_, i) => i !== index))}
-							uploading={uploading === index}
-							progress={progress}
-							disabled={locked}
-							accept="image/*"
-							aria-label={
-								image
-									? t("referenceImageAlt", { index: index + 1 })
-									: t("referenceImageAdd")
-							}
-						/>
-					),
-				)}
+				{slots.map((image, index) => (
+					<ImageUploader
+						key={image?.key ?? "add"}
+						variant="compact"
+						size="md"
+						value={image?.url ?? null}
+						onPick={(file) => void pick(index, file)}
+						onClear={() => onChange(value.filter((_, i) => i !== index))}
+						uploading={uploading === index}
+						progress={progress}
+						disabled={locked}
+						accept="image/*"
+						aria-label={
+							image
+								? t("referenceImageAlt", { index: index + 1 })
+								: t("referenceImageAdd")
+						}
+					/>
+				))}
 			</div>
 			{error ? (
 				<p className="text-xs text-danger-700 font-semibold" role="alert">

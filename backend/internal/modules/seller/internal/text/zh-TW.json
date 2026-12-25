@@ -733,13 +733,13 @@
       "message": "店家已關閉，這份商家認證申請暫停審核，店家恢復營業後才能審核或重新查詢。",
       "description": "admin 不能核准、退回或重新查詢商家認證：店家已關閉（STORE_CLOSED，動作是核准、退回、重新查詢，同一句）；申請維持審核中，不在後台待辦，店家恢復營業後回到待辦。"
     },
-    "store_action.unavailable.store_pending_deletion.delegate": {
-      "message": "店家等待刪除，無法代行。",
-      "description": "admin 不能代行營運：店家等待刪除（STORE_PENDING_DELETION，動作是代行）。"
+    "store_action.unavailable.store_closing.delegate": {
+      "message": "店家關閉中，無法代行。",
+      "description": "admin 不能代行營運：店家關閉中（STORE_CLOSING，動作是代行）。"
     },
-    "store_action.unavailable.store_pending_deletion.review_kyc": {
-      "message": "店家等待刪除，這份商家認證申請不再審核。",
-      "description": "admin 不能核准、退回或重新查詢商家認證：店家等待刪除（STORE_PENDING_DELETION，動作是核准、退回、重新查詢，同一句）；等待刪除只會走向關閉。"
+    "store_action.unavailable.store_closing.review_kyc": {
+      "message": "店家關閉中，這份商家認證申請暫不審核。",
+      "description": "admin 不能核准、退回或重新查詢商家認證：店家關閉中（STORE_CLOSING，動作是核准、退回、重新查詢，同一句）；恢復營業後可以繼續審核。"
     },
     "termination.effect.immediate": {
       "message": "立即生效：店家暫停營業。",

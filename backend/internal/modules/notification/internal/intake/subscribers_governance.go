@@ -8,6 +8,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
@@ -16,11 +17,11 @@ import (
 )
 
 func (s *Service) OnStoreSuspended(ctx context.Context, e seller.StoreSuspended) error {
-	return s.Accept(ctx, "store_suspended", registry.StoreSuspendedParams{StoreID: e.StoreID, PeriodID: e.PeriodID, OccurredAt: e.OccurredAt})
+	return s.Accept(ctx, "store_suspended", registry.StoreSuspendedParams{StoreID: e.StoreID, SuspensionID: e.SuspensionID, OccurredAt: e.OccurredAt})
 }
 
 func (s *Service) OnStoreUnsuspended(ctx context.Context, e seller.StoreUnsuspended) error {
-	return s.Accept(ctx, "store_unsuspended", registry.StoreUnsuspendedParams{StoreID: e.StoreID, PeriodID: e.PeriodID, OccurredAt: e.OccurredAt})
+	return s.Accept(ctx, "store_unsuspended", registry.StoreUnsuspendedParams{StoreID: e.StoreID, SuspensionID: e.SuspensionID, OccurredAt: e.OccurredAt})
 }
 
 func (s *Service) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) error {
@@ -71,8 +72,20 @@ func (s *Service) OnCaseInquiryCreated(ctx context.Context, e seller.CaseInquiry
 	})
 }
 
-func (s *Service) OnStorePendingDeletion(ctx context.Context, e seller.StorePendingDeletion) error {
-	return s.Accept(ctx, "store_pending_deletion", registry.StorePendingDeletionParams{StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
+func (s *Service) OnAccountDeletionPending(ctx context.Context, e offboarding.StoreDeletionPending) error {
+	return s.Accept(ctx, "store_deletion_requested", registry.StoreDeletionRequestedParams{StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnStoreClosed(ctx context.Context, e seller.StoreClosed) error {
+	return s.Accept(ctx, "store_closed", registry.StoreClosedParams{AccountID: e.AccountID, StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnStoreResumed(ctx context.Context, e seller.StoreResumed) error {
+	return s.Accept(ctx, "store_resumed", registry.StoreResumedParams{StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
+}
+
+func (s *Service) OnStoreReopened(ctx context.Context, e seller.StoreReopened) error {
+	return s.Accept(ctx, "store_resumed", registry.StoreResumedParams{StoreID: e.StoreID, EventID: e.EventID, OccurredAt: e.OccurredAt})
 }
 
 func (s *Service) OnBuyerDeletionRequested(ctx context.Context, e buyer.BuyerDeletionRequested) error {

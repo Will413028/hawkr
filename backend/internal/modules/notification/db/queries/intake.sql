@@ -5,7 +5,7 @@ ON CONFLICT ON CONSTRAINT intents_idempotency_key_key DO NOTHING
 RETURNING id;
 
 -- name: IntentByID :one
-SELECT id, type, idempotency_key, params, occurred_at, created_at FROM notification.intents WHERE id = sqlc.arg(id);
+SELECT id, type, idempotency_key, params, occurred_at, created_at, kept_account_id, kept_store_id FROM notification.intents WHERE id = sqlc.arg(id);
 
 -- name: PreferenceOverrides :many
 SELECT channel, enabled FROM notification.preference_overrides

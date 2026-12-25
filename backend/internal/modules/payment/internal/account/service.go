@@ -13,12 +13,14 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -46,8 +48,6 @@ const (
 const _ = uint64(IdempotencyRetention - UnresolvedDeadline - 1)
 
 type Owners interface {
-	OwnerActive(ctx context.Context, storeID int64) (bool, error)
-
 	OwnerContactEmail(ctx context.Context, storeID int64) (email string, ok bool, err error)
 }
 
@@ -115,7 +115,7 @@ func (s *Service) RequestAccount(ctx context.Context, storeID int64, now time.Ti
 
 func requestOutcome(row store.PaymentAccount) (enqueue bool, err error) {
 	if row.PurgePendingAt != nil {
-		return false, apperr.FailedPrecondition("店家的收款帳戶正在清理中，等清理完成後才能核准")
+		return false, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentApprovalPurgePending())
 	}
 	return createWanted(row), nil
 }
@@ -151,7 +151,7 @@ func (s *Service) Account(ctx context.Context, storeID int64) (model.PaymentAcco
 	}
 	row, err := store.New(s.d.DB.Conn(ctx)).PaymentAccountByStore(ctx, storeID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.PaymentAccount{}, apperr.NotFound("店家還沒有收款帳戶")
+		return model.PaymentAccount{}, apperr.ForUser(apperr.KindNotFound, text.PaymentAccountMissing(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return model.PaymentAccount{}, err
@@ -177,7 +177,7 @@ func (s *Service) Ensure(ctx context.Context, storeID int64, final bool) error {
 	if unresolvedExpired(row, s.d.Now().UTC()) {
 		return s.createFailed(ctx, storeID, fmt.Errorf("%w：建立結果不明，超過 %s 仍沒有取回外部 ID", ErrPermanent, UnresolvedDeadline), final)
 	}
-	active, err := s.d.Owners.OwnerActive(ctx, storeID)
+	active, err := s.served(ctx, storeID)
 	if err != nil {
 		return err
 	}
@@ -583,15 +583,14 @@ func (s *Service) Purge(ctx context.Context, storeID int64, final bool) error {
 	if s.d.Provider != nil {
 		provider = s.d.Provider.Name()
 	}
-	if row.PurgePendingAt == nil {
-		if err := s.markPurgePending(ctx, storeID); err != nil {
-			return err
-		}
-		if row, err = q.PaymentAccountByStore(ctx, storeID); errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		} else if err != nil {
-			return err
-		}
+	marked, err := s.markPurgePendingIfSettled(ctx, storeID)
+	if err != nil || !marked {
+		return err
+	}
+	if row, err = q.PaymentAccountByStore(ctx, storeID); errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	} else if err != nil {
+		return err
 	}
 	now := s.d.Now().UTC()
 	expired := row.PurgePendingAt != nil && now.After(row.PurgePendingAt.Add(PurgeDeadline))
@@ -708,23 +707,30 @@ func (s *Service) RetryPurge(ctx context.Context, actor adminaudit.Actor, storeI
 	var out store.PaymentAccount
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
+		outstanding, err := s.lockMoneyOutstanding(ctx, q, storeID)
+		if err != nil {
+			return err
+		}
 		locked, err := q.LockPaymentAccount(ctx, storeID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("店家還沒有收款帳戶")
+			return apperr.ForUser(apperr.KindNotFound, text.PaymentAdminAccountMissing())
 		}
 		if err != nil {
 			return err
 		}
 		if locked.PurgeBlockedAt == nil {
-			return apperr.FailedPrecondition("收款帳戶的清理不在無法關閉的狀態")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentPurgeNotClosable())
 		}
 		if locked.PurgeReplayRequestedAt != nil {
-			return apperr.FailedPrecondition("正在以同一把鍵向金流商取回外部帳戶，請稍後重新整理")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentPurgeRecoveringRetry())
+		}
+		if outstanding {
+			return errMoneyOutstanding
 		}
 		now := s.d.Now().UTC()
 		replay := blockedAsUnresolved(locked) && calledWithoutID(locked)
 		if replay && keyExpired(locked, now) {
-			return apperr.FailedPrecondition("建立結果不明且已超過金流商保存冪等鍵的期限（30 天），無法再以同一把鍵向金流商查回；請先到金流商後台確認，再刪除對應")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentPurgeKeyExpired())
 		}
 		if err := s.audit(ctx, actor, storeID, map[string]any{"outcome": "requested", "blocked_reason": codeOf(locked.PurgeBlockedReason), "replayed_same_key": replay}); err != nil {
 			return err
@@ -758,18 +764,25 @@ func (s *Service) DeleteMapping(ctx context.Context, actor adminaudit.Actor, sto
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
+		outstanding, err := s.lockMoneyOutstanding(ctx, q, storeID)
+		if err != nil {
+			return err
+		}
 		locked, err := q.LockPaymentAccount(ctx, storeID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("店家還沒有收款帳戶")
+			return apperr.ForUser(apperr.KindNotFound, text.PaymentAdminAccountMissing())
 		}
 		if err != nil {
 			return err
 		}
 		if locked.PurgeBlockedAt == nil {
-			return apperr.FailedPrecondition("收款帳戶的清理不在無法關閉的狀態")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentPurgeNotClosable())
 		}
 		if locked.PurgeReplayRequestedAt != nil {
-			return apperr.FailedPrecondition("正在以同一把鍵向金流商取回外部帳戶，完成前不能刪除對應；請稍後重新整理")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentPurgeRecoveringDelete())
+		}
+		if outstanding {
+			return errMoneyOutstanding
 		}
 		detail := map[string]any{"provider": locked.Provider, "blocked_reason": codeOf(locked.PurgeBlockedReason)}
 		if locked.ExternalAccountID != nil {
@@ -850,20 +863,4 @@ func (s *Service) deleteLocked(ctx context.Context, q *store.Queries, storeID in
 		}
 	}
 	return nil
-}
-
-func (s *Service) markPurgePending(ctx context.Context, storeID int64) error {
-	wctx, cancel := detachedWrite(ctx)
-	defer cancel()
-	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
-		q := store.New(s.d.DB.Conn(ctx))
-		if _, err := q.LockPaymentAccount(ctx, storeID); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return nil
-			}
-			return err
-		}
-		_, err := q.MarkPaymentAccountPurgePending(ctx, store.MarkPaymentAccountPurgePendingParams{StoreID: storeID, Now: s.d.Now().UTC()})
-		return err
-	})
 }

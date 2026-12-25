@@ -44,7 +44,7 @@ SELECT (deleted_at IS NOT NULL)::boolean AS deleted FROM procurement.conversatio
 SELECT request_id FROM procurement.conversations WHERE request_id = ANY(@request_ids::uuid[]) AND deleted_at IS NOT NULL;
 
 -- name: LockPublicationBuyer :one
-SELECT buyer_id FROM procurement.rfq_publications WHERE id = @id FOR SHARE;
+SELECT buyer_id, requester_deactivated_at FROM procurement.rfq_publications WHERE id = @id FOR SHARE;
 
 -- name: HasActiveAcceptance :one
 SELECT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances WHERE request_id = @request_id AND state = 'ACTIVE') AS active;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import AppIcon from "@/components/shared/AppIcon";
 import { cn } from "@/lib/utils/cn";
 
@@ -19,8 +20,10 @@ export default function ImageFallback({
 	fill,
 	width,
 	height,
-	label = "圖片無法顯示",
+	label: labelProp,
 }: ImageFallbackProps) {
+	const te = useTranslations("errors.shell");
+	const label = labelProp ?? te("imageUnavailable");
 	const box = Math.min(width || Infinity, height || Infinity);
 	const finiteBox = Number.isFinite(box) ? box : 0;
 	const iconSize = fill

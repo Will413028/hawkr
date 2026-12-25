@@ -12,6 +12,7 @@ import {
 	VendorType,
 } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/prospect_pb";
 import { goTrimmedRuneCount, trimGoSpace } from "@hawkr/api/text/server-text";
+import { ShownError } from "@/lib/error-text";
 import { unknownText } from "./ui-text";
 
 function textOf<E extends number>(
@@ -533,9 +534,9 @@ export function prospectInit(
 	options: { includeOutreach: boolean },
 ): MessageInitShape<typeof ProspectSchema> {
 	const contacts = buildContacts(form.contacts);
-	if (!contacts.ok) throw new Error(contacts.error);
+	if (!contacts.ok) throw new ShownError(contacts.error);
 	const stars = parsePriorityStars(form.priorityStars);
-	if (stars === null) throw new Error("priority_stars 不是有效的整數");
+	if (stars === null) throw new Error("priority_stars is not a valid integer");
 	return {
 		displayName: trimGoSpace(form.displayName),
 		vendorType: form.vendorType,

@@ -90,3 +90,41 @@ func TestShareLockAccountAllowsOtherReadersButBlocksDeletion(t *testing.T) {
 		t.Fatal("共享鎖釋放後刪帳號沒有完成")
 	}
 }
+
+func TestLockAccountOfADeletedAccountBlocksAnotherTransaction(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	id := f.account(t, "user_gone")
+	if err := f.m.DeleteAccount(ctx, id); err != nil {
+		t.Fatalf("DeleteAccount: %v", err)
+	}
+
+	holding, release, holderDone := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	go func() {
+		holderDone <- f.db.InTx(ctx, func(ctx context.Context) error {
+			deleted, err := f.m.LockAccount(ctx, id)
+			if err != nil || !deleted {
+				t.Errorf("已刪除的帳號 = %v, %v", deleted, err)
+			}
+			close(holding)
+			<-release
+			return nil
+		})
+	}()
+	<-holding
+
+	blockedCtx, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
+	defer cancel()
+	err := f.db.InTx(blockedCtx, func(ctx context.Context) error {
+		_, err := f.m.LockAccount(ctx, id)
+		return err
+	})
+	close(release)
+	if err == nil {
+		t.Fatal("鎖住已刪除的帳號時，另一個交易不能拿到鎖")
+	}
+	if err := <-holderDone; err != nil {
+		t.Fatal(err)
+	}
+}

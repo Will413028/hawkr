@@ -52,10 +52,6 @@ func Migrations() fs.FS {
 	return sub
 }
 
-type Orders interface {
-	HasOpenStoreOrders(ctx context.Context, storeID int64) (bool, error)
-}
-
 type Calendar interface {
 	Load(context.Context) (*bizcalendar.Calendar, error)
 }
@@ -73,8 +69,9 @@ type Deps struct {
 	Identity *identity.Module
 
 	Media  model.Media
-	Orders Orders
 	KYCMAC *seal.MAC
+
+	ErasableBuyers func(context.Context, []int64) ([]int64, error)
 
 	Payment *payment.Module
 
@@ -108,7 +105,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Identity == nil || d.Media == nil || d.Orders == nil || d.KYCMAC == nil || d.ProductStores == nil || d.ProfileProducts == nil || d.Registry == nil || d.Payment == nil {
+	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Identity == nil || d.Media == nil || d.KYCMAC == nil || d.ProductStores == nil || d.ProfileProducts == nil || d.Registry == nil || d.Payment == nil {
 		panic("seller: missing dependency")
 	}
 	if d.Now == nil {
@@ -123,7 +120,7 @@ func New(d Deps) *Module {
 	exposures := exposure.New()
 	suspensions := suspension.New(suspension.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Now: d.Now})
 	closings := closing.New(closing.Deps{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Orders: d.Orders, Now: d.Now,
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Now: d.Now,
 	})
 	kycService := kyc.New(kyc.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Identity: d.Identity, MAC: d.KYCMAC, Registry: d.Registry, Now: d.Now, Logger: d.Logger,
@@ -143,7 +140,7 @@ func New(d Deps) *Module {
 		}),
 		measure: measure.New(measure.Deps{
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: kycService, Closing: closings, Now: d.Now,
-			Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit,
+			Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
 		}),
 		kyc:    kycService,
 		payout: payout.New(payout.Deps{DB: d.DB, Jobs: d.Jobs, Identities: kyc.NewFingerprints(d.KYCMAC)}),
@@ -151,7 +148,7 @@ func New(d Deps) *Module {
 		prospect: prospect.New(prospect.Deps{
 			DB: d.DB, Events: d.Events, Media: d.Media, Now: d.Now,
 		}),
-		block:       block.New(block.Deps{DB: d.DB, Now: d.Now}),
+		block:       block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, ErasableBuyers: d.ErasableBuyers}),
 		shipProfile: shipprofile.New(shipprofile.Deps{DB: d.DB, Events: d.Events, Products: d.ProfileProducts, Now: d.Now}),
 		views:       views.New(views.Deps{DB: d.DB, ProductStores: d.ProductStores, Now: d.Now}),
 		devSeed:     devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
@@ -224,7 +221,7 @@ const (
 
 	RequirementAddress = model.RequirementAddress
 
-	RequirementNotPendingDeletion = model.RequirementNotPendingDeletion
+	RequirementNotClosing = model.RequirementNotClosing
 )
 
 func Requirements() []Requirement { return model.Requirements() }
@@ -276,6 +273,12 @@ type UpdateProfileInput = model.UpdateProfileInput
 type ClosedBy = model.ClosedBy
 
 type Closure = model.Closure
+
+type ClosingReason = model.ClosingReason
+
+func WithdrawableByOwner(status Status, reasons []ClosingReason) bool {
+	return model.WithdrawableByOwner(status, reasons)
+}
 
 type StoreOpening = model.StoreOpening
 
@@ -352,7 +355,7 @@ func ClosedByValues() []ClosedBy { return model.ClosedByValues() }
 const (
 	Active = model.Active
 
-	PendingDeletion = model.PendingDeletion
+	Closing = model.Closing
 
 	Closed = model.Closed
 )
@@ -389,6 +392,7 @@ const (
 	CapChatRead        = model.CapChatRead
 	CapNotification    = model.CapNotification
 	CapAccountClose    = model.CapAccountClose
+	CapPayoutSetup     = model.CapPayoutSetup
 	CapPublicListing   = model.CapPublicListing
 )
 
@@ -478,6 +482,34 @@ func (m *Module) CloseCurrent(ctx context.Context, accountID int64) (Store, erro
 	return m.closing.CloseCurrent(ctx, accountID)
 }
 
+func (m *Module) CancelClosing(ctx context.Context, accountID int64) (Store, error) {
+	return m.closing.CancelClosing(ctx, accountID)
+}
+
+func (m *Module) ListClosingStores(ctx context.Context, afterStoreID int64, limit int) ([]StoreAccount, error) {
+	return m.closing.ListClosingStores(ctx, afterStoreID, limit)
+}
+
+func (m *Module) StoreIsClosing(ctx context.Context, storeID int64) (bool, error) {
+	return m.closing.StoreIsClosing(ctx, storeID)
+}
+
+func (m *Module) CancelsUnshippedOrders(ctx context.Context, storeID int64) (bool, error) {
+	return m.closing.CancelsUnshippedOrders(ctx, storeID)
+}
+
+func ClosedStorePaymentTask(l uitext.Locale, s Store, p OnboardingPaymentRead) OnboardingTask {
+	return model.ClosedStorePaymentTask(l, s, p)
+}
+
+func (m *Module) ClosedStores(ctx context.Context, accountID int64) ([]Store, error) {
+	return m.profile.ClosedStores(ctx, accountID)
+}
+
+func (m *Module) CloseIfClosing(ctx context.Context, storeID int64) (bool, error) {
+	return m.closing.CloseIfClosing(ctx, storeID)
+}
+
 func (m *Module) EffectTermination(ctx context.Context, measureID uuid.UUID) error {
 	return m.closing.EffectTermination(ctx, measureID)
 }
@@ -506,8 +538,8 @@ func (m *Module) LockNotRetired(ctx context.Context, storeID int64) error {
 	return m.closing.LockNotRetired(ctx, storeID)
 }
 
-func (m *Module) LockOpen(ctx context.Context, storeID int64) error {
-	return m.profile.LockOpen(ctx, storeID)
+func (m *Module) LockOpen(ctx context.Context, storeIDs []int64) error {
+	return m.profile.LockOpen(ctx, storeIDs)
 }
 
 type StoreAccount = model.StoreAccount
@@ -534,6 +566,7 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 	m.purge.AddWorkers(workers)
 	m.profile.AddWorkers(workers)
 	m.views.AddWorkers(workers)
+	m.block.AddWorkers(workers)
 }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
@@ -542,6 +575,7 @@ func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 	jobs = append(jobs, m.purge.PeriodicJobs()...)
 	jobs = append(jobs, m.profile.PeriodicJobs()...)
 	jobs = append(jobs, m.views.PeriodicJobs()...)
+	jobs = append(jobs, m.block.PeriodicJobs()...)
 	jobs = append(jobs, m.kyc.PeriodicJobs()...)
 	return jobs
 }

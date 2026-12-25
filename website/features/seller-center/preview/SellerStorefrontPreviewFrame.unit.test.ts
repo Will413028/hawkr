@@ -2,6 +2,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import messages from "@/messages/zh-TW.json";
 
 const mocks = vi.hoisted(() => ({ useSellerSelf: vi.fn() }));
 vi.mock("@/lib/hooks/useSellerSelf", () => ({
@@ -24,6 +25,10 @@ vi.mock("./StorefrontPreviewBoundary", () => ({
 }));
 
 import SellerStorefrontPreviewFrame from "./SellerStorefrontPreviewFrame";
+
+vi.mock("next-intl", async (importOriginal) =>
+	(await import("@/tests/mocks/next-intl-zh-tw")).nextIntlZhTW(importOriginal),
+);
 
 function html(): string {
 	return renderToStaticMarkup(
@@ -54,7 +59,7 @@ describe("preview frame", () => {
 			loading: false,
 			error: new ConnectError("down", Code.Unavailable),
 		});
-		expect(html()).toContain("店面預覽暫時載入不到，請稍後再試。");
+		expect(html()).toContain(messages.errors.storefront.previewUnavailable);
 	});
 
 	it("links the app banner by store code", () => {

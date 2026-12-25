@@ -9,14 +9,16 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) deleteComment(t *testing.T, buyerID int64, id uuid.UUID) {
@@ -200,9 +202,13 @@ func TestReporterDeletionClearsDescriptionsAndDailyCountButKeepsTheReports(t *te
 	if n := f.count(t, "SELECT count(*) FROM moderation.reporter_daily_counts WHERE reporter_buyer_id = $1", reporter); n != 1 {
 		t.Fatalf("送出之後有每日計數列：%d", n)
 	}
-	mustV[accountdeletion.State](t)(f.deletion.Request(ctx, accountdeletion.RequestInput{AccountID: reporterAccount, Requester: accountdeletion.AccountOwner}))
+	mustV[offboarding.State](t)(f.deletion.Request(ctx, offboarding.RequestInput{AccountID: reporterAccount, Requester: offboarding.AccountOwner}))
+	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE id = $1 AND description = '我的說明'", mine.Report.ID); n != 1 {
+		t.Fatal("只刪帳、還不可清除時說明要留著")
+	}
+	must(t, f.module.Retention().EraseReporter(ctx, reporter, reporterAccount))
 	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE id = $1 AND reporter_buyer_id = $2 AND description IS NULL", mine.Report.ID, reporter); n != 1 {
-		t.Fatal("刪帳之後說明要清掉，檢舉列與 reporter_buyer_id 留著")
+		t.Fatal("清除之後說明要清掉，檢舉列與 reporter_buyer_id 留著")
 	}
 	if n := f.count(t, "SELECT count(*) FROM moderation.reporter_daily_counts WHERE reporter_buyer_id = $1", reporter); n != 0 {
 		t.Fatalf("每日計數列要刪：%d", n)
@@ -377,7 +383,7 @@ func TestRetiredStoreCannotSubmitAsReporter(t *testing.T) {
 	if wantReports != 1 || wantRequests != 1 || wantSubmitted != 1 {
 		t.Fatalf("退場前各有一筆：%d %d %d", wantReports, wantRequests, wantSubmitted)
 	}
-	if _, err := f.seller.CloseCurrent(ctx, storeAccount); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.seller, storeAccount); err != nil {
 		t.Fatalf("關店：%v", err)
 	}
 	f.advance(retention.Period(retention.StoreClosure) + time.Second)
@@ -461,5 +467,73 @@ func TestMyStoreReportsListsOnlyTheStoresOwnReportsPaged(t *testing.T) {
 	must(t, err)
 	if len(none.Items) != 0 {
 		t.Fatalf("沒送過檢舉的店：%+v", none)
+	}
+}
+
+func TestReporterSweepRequeuesErasableReportersWithDataLeft(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	w := f.world(t)
+	ctx := context.Background()
+	reporter, reporterAccount := f.newBuyer(t)
+	bystander, _ := f.newBuyer(t)
+	for _, id := range []int64{reporter, bystander} {
+		rid := uuid.New()
+		mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: id, Target: commentTarget(w.comment), Category: policy.Spam, Description: "說明", RequestID: &rid}))
+	}
+	mustV[offboarding.State](t)(f.deletion.Request(ctx, offboarding.RequestInput{AccountID: reporterAccount, Requester: offboarding.AccountOwner}))
+	sweep := func(want int) {
+		t.Helper()
+		n, err := f.module.SweepReporters(ctx)
+		if err != nil || n != want {
+			t.Fatalf("補清排了 %d 個 err=%v，預期 %d", n, err, want)
+		}
+		queued := 0
+		f.jobs.mu.Lock()
+		for _, args := range f.jobs.args {
+			if args.Kind() == "moderation.erase_reporter" {
+				queued++
+			}
+		}
+		f.jobs.args = nil
+		f.jobs.mu.Unlock()
+		if queued != want {
+			t.Fatalf("清除 job 入列 %d 個，預期 %d", queued, want)
+		}
+	}
+	sweep(0)
+	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE buyer.buyers SET erasable_at = now() WHERE buyer_id = $1", reporter); err != nil {
+		t.Fatal(err)
+	}
+	sweep(1)
+	must(t, f.module.Retention().EraseReporter(ctx, reporter, reporterAccount))
+	sweep(0)
+}
+
+func TestExpiredReportDataStaysWhileTheReporterIsHeld(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	w := f.world(t)
+	ctx := context.Background()
+	reporter, account := f.newBuyer(t)
+	rid := uuid.New()
+	submitted := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "已結案的說明", RequestID: &rid}))
+	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: submitted.Case.ID, Version: submitted.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
+	f.advance(retention.Period(retention.Appeal) + time.Hour)
+	registry := preservation.New(f.db, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.New()}
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Subject{Kind: preservation.SubjectAccount, ID: account}, holder, preservation.Indefinite())
+	}))
+	must(t, f.module.PurgeExpiredReports(ctx))
+	const kept = "SELECT count(*) FROM moderation.reports WHERE id = $1 AND description IS NOT NULL"
+	const requests = "SELECT count(*) FROM moderation.report_requests WHERE report_id = $1"
+	if f.count(t, kept, submitted.Report.ID) != 1 || f.count(t, requests, submitted.Report.ID) != 1 {
+		t.Fatal("檢舉人被保留時說明與冪等紀錄要留著")
+	}
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return registry.Release(ctx, preservation.OwnerIdentity, holder) }))
+	must(t, f.module.PurgeExpiredReports(ctx))
+	if f.count(t, kept, submitted.Report.ID) != 0 || f.count(t, requests, submitted.Report.ID) != 0 {
+		t.Fatal("解除後要清掉")
 	}
 }

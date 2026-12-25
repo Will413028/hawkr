@@ -1,5 +1,7 @@
 import { StoreField } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { describe, expect, it } from "vitest";
+import { type ErrorRef, errorRef } from "@/lib/errors/coded";
+import { errorRefTextFor } from "@/lib/i18n/error-ref-text";
 import { uiTextFor } from "@/lib/i18n/ui-text";
 import {
 	EMPTY_STORE_CONTACT,
@@ -16,6 +18,7 @@ import {
 } from "./validators";
 
 const ut = uiTextFor("zh-TW");
+const refText = (ref: ErrorRef) => errorRefTextFor("zh-TW", ref);
 
 describe("storeMissingItemsOf", () => {
 	it("只依伺服器的清單列出，帶區塊與名稱，不依本機輸入增減", () => {
@@ -43,13 +46,20 @@ describe("submitPreconditionMessage", () => {
 		expect(
 			submitPreconditionMessage(
 				ut,
+				refText,
 				[StoreField.CONTACT_MOBILE, StoreField.ADDRESS],
 				"x",
 			),
-		).toBe("下列欄位尚未填寫：聯絡人手機、店家地址");
-		expect(submitPreconditionMessage(ut, [], "無法通過認證，請聯絡客服")).toBe(
-			"無法通過認證，請聯絡客服",
+		).toBe(
+			refText(
+				errorRef("certification.missingFields", {
+					fields: "聯絡人手機、店家地址",
+				}),
+			),
 		);
+		expect(
+			submitPreconditionMessage(ut, refText, [], "無法通過認證，請聯絡客服"),
+		).toBe("無法通過認證，請聯絡客服");
 	});
 });
 

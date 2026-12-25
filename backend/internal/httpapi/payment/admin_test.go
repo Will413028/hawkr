@@ -3,19 +3,22 @@ package payment
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/genproto/googleapis/type/date"
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 	"google.golang.org/protobuf/proto"
-	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/adminauth"
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1/paymentv1alpha1connect"
 	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
@@ -27,6 +30,8 @@ import (
 )
 
 type paymentAdminModule struct {
+	payoutOrder      uuid.UUID
+	payout           payment.ExternalPayout
 	paymentFilter    payment.PaymentFilter
 	refundFilter     payment.RefundFilter
 	movementFilter   payment.MovementFilter
@@ -42,6 +47,9 @@ type paymentAdminModule struct {
 	movements        payment.MovementRecordPage
 	refunds          payment.RefundRecordPage
 	resolved         []resolveCall
+	refundCalls      []refundCall
+	duplicates       payment.RefundDuplicatePage
+	duplicateOrderNo string
 	account          payment.Account
 	refreshedAccount payment.Account
 	refreshed        int64
@@ -51,6 +59,32 @@ type paymentAdminModule struct {
 	mappingDeleted   int64
 	actors           []payment.AdminActor
 	err              error
+	disputes         payment.DisputeRecordPage
+	disputeFilter    payment.DisputeFilter
+	disputeCalls     []disputeCall
+}
+
+type disputeCall struct {
+	actor    payment.AdminActor
+	id       uuid.UUID
+	orderID  uuid.UUID
+	absorbed bool
+	reason   string
+}
+
+func (m *paymentAdminModule) ListDisputes(_ context.Context, f payment.DisputeFilter, after *payment.RecordCursor, size int32) (payment.DisputeRecordPage, error) {
+	m.disputeFilter, m.gotAfter, m.gotSize = f, after, size
+	return m.disputes, m.err
+}
+
+func (m *paymentAdminModule) AssignDispute(_ context.Context, actor payment.AdminActor, id, orderID uuid.UUID, reason string) error {
+	m.disputeCalls = append(m.disputeCalls, disputeCall{actor: actor, id: id, orderID: orderID, reason: reason})
+	return m.err
+}
+
+func (m *paymentAdminModule) SetDisputeAbsorbed(_ context.Context, actor payment.AdminActor, id uuid.UUID, absorbed bool, reason string) error {
+	m.disputeCalls = append(m.disputeCalls, disputeCall{actor: actor, id: id, absorbed: absorbed, reason: reason})
+	return m.err
 }
 
 func (m *paymentAdminModule) RetryAccountPurge(_ context.Context, actor payment.AdminActor, id int64) (payment.Account, error) {
@@ -213,6 +247,12 @@ func (m *paymentAdminModule) ListBlockedSettlements(_ context.Context, f payment
 
 func (m *paymentAdminModule) RetryOrderSettlement(_ context.Context, actor payment.AdminActor, id uuid.UUID, note string) error {
 	m.retriedOrder, m.retriedNote = id, note
+	m.actors = append(m.actors, actor)
+	return m.err
+}
+
+func (m *paymentAdminModule) RecordExternalPayout(_ context.Context, actor payment.AdminActor, id uuid.UUID, in payment.ExternalPayout) error {
+	m.payoutOrder, m.payout = id, in
 	m.actors = append(m.actors, actor)
 	return m.err
 }
@@ -446,6 +486,21 @@ func TestResolvePaymentAnomalyPassesKindIDOutcomeReasonNoteAndTheCallingAdmin(t 
 	}
 }
 
+func TestResolvingARefundAnomalyTargetsTheAttemptTheAdminSaw(t *testing.T) {
+	attempt := uuid.MustParse("01930000-0000-7000-8000-0000000000a2")
+	m := &paymentAdminModule{}
+	if _, err := NewAdmin(m).ResolvePaymentAnomaly(adminCtx(1), connect.NewRequest(&adminpb.ResolvePaymentAnomalyRequest{
+		Kind: paymentpb.PaymentAnomalyKind_PAYMENT_ANOMALY_KIND_REFUND, Id: attempt.String(),
+		Outcome: paymentpb.PaymentAnomalyOutcome_PAYMENT_ANOMALY_OUTCOME_FAILED,
+		Reason:  paymentpb.PaymentAnomalyResolutionReason_PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED, Note: "後台查無",
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.resolved) != 1 || m.resolved[0].kind != payment.AnomalyRefund || m.resolved[0].id != attempt {
+		t.Fatalf("calls=%+v", m.resolved)
+	}
+}
+
 func TestResolvePaymentAnomalyRequiresAReasonAndANonBlankBoundedNote(t *testing.T) {
 	id := uuid.MustParse("01930000-0000-7000-8000-0000000000a1").String()
 	ok := paymentpb.PaymentAnomalyResolutionReason_PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED
@@ -524,4 +579,184 @@ func moneyOf(currency string, minor int64) *moneypb.Money {
 		panic(err)
 	}
 	return m
+}
+
+type refundCall struct {
+	name      string
+	actor     payment.AdminActor
+	id        uuid.UUID
+	confirmed bool
+	on        time.Time
+	text      string
+	decision  payment.DuplicateResolution
+}
+
+func (m *paymentAdminModule) RetryRefund(_ context.Context, actor payment.AdminActor, id uuid.UUID, confirmed bool, note string) error {
+	m.refundCalls = append(m.refundCalls, refundCall{name: "retry", actor: actor, id: id, confirmed: confirmed, text: note})
+	return m.err
+}
+
+func (m *paymentAdminModule) RecordExternalRefund(_ context.Context, actor payment.AdminActor, id uuid.UUID, on time.Time, reference string) error {
+	m.refundCalls = append(m.refundCalls, refundCall{name: "external", actor: actor, id: id, on: on, text: reference})
+	return m.err
+}
+
+func (m *paymentAdminModule) RecordDisputeRecovery(_ context.Context, actor payment.AdminActor, id uuid.UUID, dispute string) error {
+	m.refundCalls = append(m.refundCalls, refundCall{name: "dispute", actor: actor, id: id, text: dispute})
+	return m.err
+}
+
+func (m *paymentAdminModule) ResolveDuplicateRefund(_ context.Context, actor payment.AdminActor, id uuid.UUID, resolution payment.DuplicateResolution, note string) error {
+	m.refundCalls = append(m.refundCalls, refundCall{name: "duplicate", actor: actor, id: id, decision: resolution, text: note})
+	return m.err
+}
+
+func (m *paymentAdminModule) ListPaymentRefundDuplicates(_ context.Context, orderNo string, _ *payment.RecordCursor, _ int32) (payment.RefundDuplicatePage, error) {
+	m.duplicateOrderNo = orderNo
+	return m.duplicates, m.err
+}
+
+func TestRefundActionHandlersPassTheInputAndTheCallingAdmin(t *testing.T) {
+	id := uuid.MustParse("01930000-0000-7000-8000-0000000000a1")
+	m := &paymentAdminModule{}
+	h := NewAdmin(m)
+	ctx := adminCtx(77)
+	_, err := h.RetryPaymentRefund(ctx, connect.NewRequest(&adminpb.RetryPaymentRefundRequest{RefundId: id.String(), ConfirmedAtProvider: true, Note: "核對過"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = h.RecordExternalPaymentRefund(ctx, connect.NewRequest(&adminpb.RecordExternalPaymentRefundRequest{
+		RefundId: id.String(), TransferredOn: &date.Date{Year: 2026, Month: 12, Day: 24}, Reference: "TX-1",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = h.RecordPaymentRefundDisputeRecovery(ctx, connect.NewRequest(&adminpb.RecordPaymentRefundDisputeRecoveryRequest{RefundId: id.String(), ExternalDisputeId: "dp_1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = h.ResolvePaymentRefundDuplicate(ctx, connect.NewRequest(&adminpb.ResolvePaymentRefundDuplicateRequest{
+		Id: id.String(), Resolution: adminpb.PaymentRefundDuplicateResolution_PAYMENT_REFUND_DUPLICATE_RESOLUTION_ABSORBED, Note: "平台承擔",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin := payment.AdminActor{AdminID: 77}
+	want := []refundCall{
+		{name: "retry", actor: admin, id: id, confirmed: true, text: "核對過"},
+		{name: "external", actor: admin, id: id, on: time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC), text: "TX-1"},
+		{name: "dispute", actor: admin, id: id, text: "dp_1"},
+		{name: "duplicate", actor: admin, id: id, decision: payment.DuplicateAbsorbed, text: "平台承擔"},
+	}
+	for i := range m.refundCalls {
+		m.refundCalls[i].actor.Action = ""
+	}
+	if !slices.Equal(m.refundCalls, want) {
+		t.Fatalf("calls = %+v，預期 %+v", m.refundCalls, want)
+	}
+}
+
+func TestRefundActionHandlersRejectBadInputBeforeTheModule(t *testing.T) {
+	id := uuid.MustParse("01930000-0000-7000-8000-0000000000a1").String()
+	m := &paymentAdminModule{}
+	h := NewAdmin(m)
+	ctx := adminCtx(1)
+	_, badID := h.RetryPaymentRefund(ctx, connect.NewRequest(&adminpb.RetryPaymentRefundRequest{RefundId: "1", Note: "n"}))
+	_, badDate := h.RecordExternalPaymentRefund(ctx, connect.NewRequest(&adminpb.RecordExternalPaymentRefundRequest{
+		RefundId: id, TransferredOn: &date.Date{Year: 2026, Month: 2, Day: 30}, Reference: "TX",
+	}))
+	_, noDate := h.RecordExternalPaymentRefund(ctx, connect.NewRequest(&adminpb.RecordExternalPaymentRefundRequest{RefundId: id, Reference: "TX"}))
+	_, noDecision := h.ResolvePaymentRefundDuplicate(ctx, connect.NewRequest(&adminpb.ResolvePaymentRefundDuplicateRequest{Id: id, Note: "n"}))
+	for name, err := range map[string]error{"refund id": badID, "date": badDate, "missing date": noDate, "resolution": noDecision} {
+		if codeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s：err = %v", name, err)
+		}
+	}
+	if len(m.refundCalls) != 0 || len(m.resolved) != 0 {
+		t.Fatalf("模組不該被呼叫：%+v %+v", m.refundCalls, m.resolved)
+	}
+}
+
+func TestListRefundsOffersOnlyTheActionsTheRefundAccepts(t *testing.T) {
+	since := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
+	attempt := uuid.MustParse("01930000-0000-7000-8000-0000000000a2")
+	row := func(status payment.PaymentRefundStatus, key string, dispute bool) payment.RefundRecord {
+		return payment.RefundRecord{
+			Refund:           payment.PaymentRefund{ID: uuid.NewV7(), RequestKey: key, Amount: 50, Currency: "USD", Status: status, CreatedAt: since},
+			NeedsActionSince: &since, CurrentAttemptID: attempt, RetryRequiresConfirmation: true, HasOpenDispute: dispute,
+		}
+	}
+	returned := "return:" + uuid.NewV7().String()
+	m := &paymentAdminModule{refunds: payment.RefundRecordPage{Records: []payment.RefundRecord{
+		row(payment.RefundNeedsAction, returned, false),
+		row(payment.RefundNeedsAction, returned, true),
+		row(payment.RefundNeedsAction, "cancel:"+uuid.NewV7().String(), false),
+		row(payment.RefundSucceeded, returned, false),
+	}}}
+	got, err := NewAdmin(m).ListPaymentRefunds(adminCtx(1), connect.NewRequest(&adminpb.ListPaymentRefundsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const (
+		retry    = adminpb.PaymentRefundAction_PAYMENT_REFUND_ACTION_RETRY
+		external = adminpb.PaymentRefundAction_PAYMENT_REFUND_ACTION_RECORD_EXTERNAL
+		dispute  = adminpb.PaymentRefundAction_PAYMENT_REFUND_ACTION_RECORD_DISPUTE_RECOVERY
+		waive    = adminpb.PaymentRefundAction_PAYMENT_REFUND_ACTION_WAIVE
+	)
+	for i, want := range [][]adminpb.PaymentRefundAction{{retry, external, dispute, waive}, {dispute, waive}, {retry, external, dispute}, nil} {
+		if r := got.Msg.GetRefunds()[i]; !slices.Equal(r.GetAvailableActions(), want) {
+			t.Errorf("row %d：actions = %v，預期 %v", i, r.GetAvailableActions(), want)
+		}
+	}
+	first := got.Msg.GetRefunds()[0]
+	if !first.GetNeedsActionTime().AsTime().Equal(since) || first.GetCurrentAttemptId() != attempt.String() || !first.GetRetryRequiresConfirmation() || first.GetHasOpenDispute() {
+		t.Fatalf("refund = %v", first)
+	}
+	if !got.Msg.GetRefunds()[1].GetHasOpenDispute() {
+		t.Fatal("has_open_dispute 沒帶出來")
+	}
+}
+
+func TestListRefundDuplicatesMapsEveryField(t *testing.T) {
+	id := uuid.MustParse("01930000-0000-7000-8000-0000000000f1")
+	refund := uuid.MustParse("01930000-0000-7000-8000-0000000000a1")
+	at := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
+	m := &paymentAdminModule{duplicates: payment.RefundDuplicatePage{Records: []payment.RefundDuplicateRecord{{
+		ID: id, RefundID: refund, OrderNo: "O1", Amount: 50, Currency: "USD", ExternalRefundID: "re_2", FoundAt: at,
+	}}}}
+	got, err := NewAdmin(m).ListPaymentRefundDuplicates(adminCtx(1), connect.NewRequest(&adminpb.ListPaymentRefundDuplicatesRequest{OrderNo: "O1"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := got.Msg.GetDuplicates()[0]
+	if m.duplicateOrderNo != "O1" || d.GetId() != id.String() || d.GetRefundId() != refund.String() || d.GetOrderNo() != "O1" ||
+		!proto.Equal(d.GetAmount(), moneyOf("USD", 50)) || d.GetExternalRefundId() != "re_2" || !d.GetFoundTime().AsTime().Equal(at) {
+		t.Fatalf("duplicate = %v", d)
+	}
+}
+
+func TestRefundActionsRefuseAnAdminWithoutARole(t *testing.T) {
+	t.Parallel()
+	path, handler := paymentv1alpha1connect.NewPaymentAdminServiceHandler(NewAdmin(nil), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)), adminauth.NewInterceptor(slog.New(slog.DiscardHandler))))
+	mux := http.NewServeMux()
+	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler.ServeHTTP(w, r.WithContext(rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 78})))
+	}))
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	client := paymentv1alpha1connect.NewPaymentAdminServiceClient(srv.Client(), srv.URL)
+	ctx := context.Background()
+	_, retry := client.RetryPaymentRefund(ctx, connect.NewRequest(&adminpb.RetryPaymentRefundRequest{}))
+	_, external := client.RecordExternalPaymentRefund(ctx, connect.NewRequest(&adminpb.RecordExternalPaymentRefundRequest{}))
+	_, dispute := client.RecordPaymentRefundDisputeRecovery(ctx, connect.NewRequest(&adminpb.RecordPaymentRefundDisputeRecoveryRequest{}))
+	_, resolve := client.ResolvePaymentRefundDuplicate(ctx, connect.NewRequest(&adminpb.ResolvePaymentRefundDuplicateRequest{}))
+	_, list := client.ListPaymentRefundDuplicates(ctx, connect.NewRequest(&adminpb.ListPaymentRefundDuplicatesRequest{}))
+	_, disputes := client.ListPaymentDisputes(ctx, connect.NewRequest(&adminpb.ListPaymentDisputesRequest{}))
+	_, assign := client.AssignPaymentDispute(ctx, connect.NewRequest(&adminpb.AssignPaymentDisputeRequest{}))
+	_, absorb := client.SetPaymentDisputeAbsorbed(ctx, connect.NewRequest(&adminpb.SetPaymentDisputeAbsorbedRequest{}))
+	for name, err := range map[string]error{"retry": retry, "external": external, "dispute": dispute, "resolve": resolve, "list": list, "disputes": disputes, "assign": assign, "absorb": absorb} {
+		if connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Errorf("%s = %v", name, err)
+		}
+	}
 }

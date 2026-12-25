@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func TestStaleBeforeIsOneDebounceWindowBack(t *testing.T) {
@@ -56,12 +57,12 @@ func TestBusyOutcomeCarriesTheRetryDelay(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 11, 12, 0, 10, 0, time.UTC)
 	claimed := time.Date(2026, 11, 11, 12, 0, 5, 0, time.UTC)
-	err := busyOutcome(&claimed, nil, now)
+	err := busyOutcome(uitext.ZhTW, &claimed, nil, now)
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindResourceExhausted || ae.RetryAfter != 5*time.Second {
 		t.Fatalf("busyOutcome = %v，要帶 5 秒的 ResourceExhausted", err)
 	}
-	if err := busyOutcome(&claimed, &claimed, now); err != nil {
+	if err := busyOutcome(uitext.ZhTW, &claimed, &claimed, now); err != nil {
 		t.Fatalf("快取已涵蓋占名額的讀取卻回 %v", err)
 	}
 }

@@ -39,6 +39,13 @@ var orderingOrderTrimExtra = map[string]any{
 	"shipping_option_combined": false,
 }
 
+func orderingOrderTrim(others map[string]any) map[string]any {
+	out := map[string]any{"postal_code": "100", "address_line1": "一號"}
+	maps.Copy(out, orderingOrderTrimExtra)
+	maps.Copy(out, others)
+	return out
+}
+
 var trimmedColumns = []trimmedColumn{
 	{table: "bizcalendar.days", column: "note", constraint: "days_note_check"},
 	{table: "identity.admin_role_events", column: "reason", constraint: "admin_role_events_reason_check"},
@@ -46,7 +53,7 @@ var trimmedColumns = []trimmedColumn{
 	{table: "identity.account_suspensions", column: "source_ref", constraint: "account_suspensions_source_ref_check"},
 	{table: "identity.account_suspensions", column: "release_reason", constraint: "account_suspensions_release_reason_check",
 		extra: map[string]any{"released_at": sellerEpoch, "suspended_at": sellerEpoch}},
-	{table: "accountdeletion.request_attempts", column: "reason", constraint: "request_attempts_reason_check",
+	{table: "offboarding.request_attempts", column: "reason", constraint: "request_attempts_reason_check",
 		extra: map[string]any{"requester": "ADMIN", "operator_admin_id": 1}},
 	{table: "catalog.products", column: "title", constraint: "products_title_check"},
 	{table: "catalog.product_option_axes", column: "name", constraint: "option_axes_name_check"},
@@ -117,9 +124,9 @@ var trimmedColumns = []trimmedColumn{
 		extra: map[string]any{"write_closed_reason": "DECLINED", "write_closed_at": sellerEpoch}},
 	{table: "procurement.agent_run_inputs", column: "buyer_message", constraint: "agent_run_inputs_message_check"},
 	{table: "procurement.agent_run_inputs", column: "option_id", constraint: "agent_run_inputs_option_check"},
-	{table: "ordering.orders", column: "receiver_name", constraint: "orders_receiver_name_check", extra: orderingOrderTrimExtra},
-	{table: "ordering.orders", column: "receiver_phone", constraint: "orders_receiver_phone_check", extra: orderingOrderTrimExtra},
-	{table: "ordering.orders", column: "buyer_note", constraint: "orders_buyer_note_check", extra: orderingOrderTrimExtra},
+	{table: "ordering.orders", column: "receiver_name", constraint: "orders_receiver_name_check", extra: orderingOrderTrim(map[string]any{"receiver_phone": "0912345678"})},
+	{table: "ordering.orders", column: "receiver_phone", constraint: "orders_receiver_phone_check", extra: orderingOrderTrim(map[string]any{"receiver_name": "王小明"})},
+	{table: "ordering.orders", column: "buyer_note", constraint: "orders_buyer_note_check", extra: orderingOrderTrim(map[string]any{"receiver_name": "王小明", "receiver_phone": "0912345678"})},
 }
 
 func TestTrimmedTextChecksUseTheCanonicalPattern(t *testing.T) {

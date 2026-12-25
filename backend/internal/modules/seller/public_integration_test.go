@@ -12,6 +12,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) stampFirstExposed(t *testing.T) int {
@@ -66,7 +67,7 @@ func TestPublicStoreByCodeHidesEveryStoreThatIsNotExposable(t *testing.T) {
 	cases := map[string]func(t *testing.T, f *fixture) Store{
 		"closed": func(t *testing.T, f *fixture) Store {
 			accountID, s := f.exposable(t)
-			_, err := f.module.CloseCurrent(ctx, accountID)
+			_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 			must(t, err)
 			return s
 		},
@@ -146,7 +147,7 @@ func TestPublicStoresSelectTheSameStoresAsExposableStores(t *testing.T) {
 	f := setup(t)
 	_, a := f.exposable(t)
 	accountID, closed := f.exposable(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	_, b := f.exposable(t)
 	_, unfinished := f.open(t)
@@ -177,7 +178,7 @@ func TestStoreCardsReturnEveryEverExposedStoreWithItsStatus(t *testing.T) {
 	f.stampFirstExposed(t)
 	f.suspend(t, suspended.StoreID)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.BeginDeletion(ctx, deleting.StoreID) }))
-	_, err := f.module.CloseCurrent(ctx, closer)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, closer)
 	must(t, err)
 	f.now = f.now.Add(time.Hour)
 	f.setPayment(t, rejected.StoreID, rejectedSnapshot)
@@ -214,7 +215,7 @@ func TestStoreCardsHaveNoTownOrNameAfterThePersonalDataIsPurged(t *testing.T) {
 	if before := f.card(t, s.StoreID); before.Locality == nil || before.Name == nil {
 		t.Fatalf("清除之前卡片有所在地與店名：%+v", before)
 	}
-	_, err := f.module.CloseCurrent(ctx, closer)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, closer)
 	must(t, err)
 	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
 	n, err := f.module.PurgePII(ctx)
@@ -332,7 +333,7 @@ func TestStoreCardHasNoNameAfterThePIIPurge(t *testing.T) {
 	f := setup(t)
 	accountID, s := f.exposable(t)
 	f.stampFirstExposed(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	if got := f.card(t, s.StoreID); got.Name == nil {
 		t.Fatalf("清除之前應該有店名：%+v", got)
@@ -434,7 +435,7 @@ func (f *fixture) hiddenWorld(t *testing.T) (visible, hidden []int64) {
 	ctx := context.Background()
 	_, a := f.exposable(t)
 	closer, closed := f.exposable(t)
-	_, err := f.module.CloseCurrent(ctx, closer)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, closer)
 	must(t, err)
 	_, deleting := f.exposable(t)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.BeginDeletion(ctx, deleting.StoreID) }))
@@ -513,7 +514,7 @@ func TestListPublicStoresFillsEveryPageBecauseTheRuleFiltersInSQL(t *testing.T) 
 	_, a := f.exposable(t)
 	_, b := f.exposable(t)
 	_, c := f.exposable(t)
-	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET status='PENDING_DELETION' WHERE store_id=$1", b.StoreID)
+	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE seller.stores SET status='CLOSING' WHERE store_id=$1", b.StoreID)
 	must(t, err)
 	if len(f.exposed(t, b.StoreID)) != 0 {
 		t.Fatal("測試前提：b 現在不可曝光")
@@ -735,7 +736,7 @@ func TestStoreCardsAndStoresWithExposureAgreeOnTheSameStores(t *testing.T) {
 		if e.HasPublicCard != hasCard || e.Exposable != (hasCard && card.Status == CardOpen) {
 			t.Errorf("store %d：HasPublicCard=%v Exposable=%v，card=%+v（有卡片 %v）", e.Store.StoreID, e.HasPublicCard, e.Exposable, card, hasCard)
 		}
-		if !facts.Exists || facts.Closed != (e.Store.Status == Closed) || facts.Suspended != e.Store.Suspended() || facts.PendingDeletion != !e.Store.Conditions.NotPendingDeletion || facts.FirstExposed != hasCard {
+		if !facts.Exists || facts.Closed != (e.Store.Status == Closed) || facts.Suspended != e.Store.Suspended() || facts.Closing != !e.Store.Conditions.NotClosing || facts.FirstExposed != hasCard {
 			t.Errorf("store %d：facts=%+v，exposure=%+v card=%v", e.Store.StoreID, facts, e, hasCard)
 		}
 		if hasCard {
@@ -762,7 +763,7 @@ func TestStoreFactsReportsPendingDeletion(t *testing.T) {
 	f.beginDeletion(t, accountID, st.StoreID)
 	facts, err := f.module.StoreFacts(ctx, st.StoreID)
 	must(t, err)
-	if !facts.Exists || !facts.PendingDeletion || facts.Suspended {
+	if !facts.Exists || !facts.Closing || facts.Suspended {
 		t.Fatalf("pending-deletion store facts = %+v", facts)
 	}
 }

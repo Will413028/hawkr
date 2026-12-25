@@ -15,9 +15,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type CancelResult struct {
@@ -43,10 +46,32 @@ type paidCancel struct {
 	actor     *delegatedactor.Actor
 }
 
+func (s *Service) ListPaidStoreOrderIDs(ctx context.Context, storeID int64, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	if storeID <= 0 || limit < 1 || limit > sweepBatchSize {
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid store id or batch size")
+	}
+	return s.q(ctx).ListPaidStoreOrderIDs(ctx, store.ListPaidStoreOrderIDsParams{StoreID: storeID, AfterID: after, BatchSize: int32(limit)})
+}
+
+func (s *Service) CancelTerminatedStoreOrder(ctx context.Context, storeID int64, orderID uuid.UUID) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("ordering：CancelTerminatedStoreOrder 必須在 transaction 內呼叫")
+	}
+	raw, err := s.q(ctx).GetOrderForFulfillmentByID(ctx, orderID)
+	if err != nil {
+		return err
+	}
+	o := order(raw)
+	if o.StoreID != storeID || model.Status(o.Status) != model.StatusPaid {
+		return nil
+	}
+	return s.cancelPaid(ctx, o, paidCancel{role: model.RoleSystem, reason: model.CancelReasonStoreTerminated, at: s.d.Now().UTC()})
+}
+
 func (s *Service) CancelOrder(ctx context.Context, buyerID int64, orderNo string) (CancelResult, error) {
 	orderNo = trimtext.Trim(orderNo)
 	if buyerID <= 0 || orderNo == "" {
-		return CancelResult{}, apperr.NotFound(notFoundOrder)
+		return CancelResult{}, orderNotFound(ctx)
 	}
 	owned := func(o order) bool { return o.BuyerID == buyerID }
 	o, err := s.ownedOrder(ctx, orderNo, owned)
@@ -58,7 +83,7 @@ func (s *Service) CancelOrder(ctx context.Context, buyerID int64, orderNo string
 		err = s.d.Pending.CancelPendingByBuyer(ctx, o.CheckoutID, o.ID)
 	case model.StatusPaid:
 		if model.SourceKind(o.SourceKind) == model.SourceQuote {
-			return CancelResult{}, apperr.FailedPrecondition("a paid quote order can only be cancelled by the seller").
+			return CancelResult{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "a paid quote order can only be cancelled by the seller").
 				WithReason(apperr.ReasonQuoteOrderCancelBySellerOnly)
 		}
 		err = s.cancelPaid(ctx, o, paidCancel{role: model.RoleBuyer, reason: model.CancelReasonBuyerRequested, at: s.d.Now().UTC()})
@@ -73,15 +98,15 @@ func (s *Service) CancelOrder(ctx context.Context, buyerID int64, orderNo string
 func (s *Service) CancelSellerOrder(ctx context.Context, in SellerCancelInput) (CancelResult, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
 	if in.StoreID <= 0 || orderNo == "" {
-		return CancelResult{}, apperr.NotFound(notFoundOrder)
+		return CancelResult{}, orderNotFound(ctx)
 	}
 	remark := trimtext.Trim(in.Remark)
 	if remark == "" {
-		return CancelResult{}, apperr.InvalidInputOn([]string{"remark"}, "a cancellation reason is required").
+		return CancelResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "a cancellation reason is required").On("remark").
 			WithReason(apperr.ReasonCancelReasonRequired)
 	}
 	if utf8.RuneCountInString(remark) > model.MaxCancelSellerOrderRequestRemarkRunes {
-		return CancelResult{}, apperr.InvalidInputOn([]string{"remark"}, "取消原因最多 %d 字", model.MaxCancelSellerOrderRequestRemarkRunes)
+		return CancelResult{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingCancelReasonTooLong(uitext.LocaleFrom(ctx), text.OrderingCancelReasonTooLongArgs{Max: model.MaxCancelSellerOrderRequestRemarkRunes})).On("remark")
 	}
 	owned := func(o order) bool { return o.StoreID == in.StoreID }
 	o, err := s.ownedOrder(ctx, orderNo, owned)
@@ -105,14 +130,14 @@ func (s *Service) CancelSellerOrder(ctx context.Context, in SellerCancelInput) (
 func (s *Service) ownedOrder(ctx context.Context, orderNo string, owned func(order) bool) (order, error) {
 	raw, err := s.q(ctx).GetOrderForFulfillmentByOrderNo(ctx, orderNo)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return order{}, apperr.NotFound(notFoundOrder)
+		return order{}, orderNotFound(ctx)
 	}
 	if err != nil {
 		return order{}, err
 	}
 	o := order(raw)
 	if !owned(o) {
-		return order{}, apperr.NotFound(notFoundOrder)
+		return order{}, orderNotFound(ctx)
 	}
 	return o, nil
 }
@@ -220,7 +245,7 @@ func (s *Service) cancelPaid(ctx context.Context, o order, c paidCancel) error {
 		args := lifecycle.SubmitRefundArgs{
 			OrderNo:    o.OrderNo,
 			Amount:     o.PayableAmount,
-			RequestKey: cancelRefundKey(cancellationID),
+			RequestKey: model.CancellationRefundKey(cancellationID),
 		}
 		opts := args.InsertOpts()
 		return s.d.Jobs.Enqueue(ctx, args, &opts)

@@ -32,9 +32,11 @@ type Module interface {
 	Apply(context.Context, model.ApplyInput) (model.Store, error)
 	StoreOpening(ctx context.Context, accountID int64) (model.StoreOpening, error)
 	Store(ctx context.Context, storeID int64) (model.Store, error)
+	ClosedStores(ctx context.Context, accountID int64) ([]model.Store, error)
 	UpdateProfile(context.Context, model.UpdateProfileInput, *delegatedactor.Actor) (model.Store, error)
 	CompleteOnboarding(ctx context.Context, storeID, expectedVersion int64) (model.Store, error)
 	CloseCurrent(context.Context, int64) (model.Store, error)
+	CancelClosing(context.Context, int64) (model.Store, error)
 	SaveKYCDraft(context.Context, model.KYCDraftInput) (model.KYCApplication, error)
 	MyKYC(ctx context.Context, accountID int64) (model.KYCApplication, error)
 	SubmitKYC(context.Context, model.SubmitKYCInput) (model.KYCApplication, error)
@@ -65,9 +67,14 @@ type Followers interface {
 	BatchDisplay(context.Context, []int64) ([]buyer.Display, error)
 }
 
+type ClosingOrders interface {
+	CountUnsettledOrders(ctx context.Context, buyerID, storeID int64) (int32, error)
+}
+
 type App struct {
 	m         Module
 	payments  Payments
+	orders    ClosingOrders
 	followers Followers
 	blocking  blocks.Sources
 	images    rpc.Images
@@ -88,11 +95,13 @@ var ErrIdempotencyRequired = errors.New("httpapi/seller：UpdateMyStore 要防�
 
 var ErrPaymentsRequired = errors.New("httpapi/seller：需要收款帳戶的來源（payment 模組）")
 
+var ErrClosingOrdersRequired = errors.New("httpapi/seller：GetMyStore 需要未結訂單筆數的來源（ordering 模組）")
+
 var ErrBlockingRequired = errors.New("httpapi/seller：封鎖需要內容作者的來源與跨身分規則的身分來源")
 
 var ErrLinksRequired = errors.New("httpapi/seller：需要內容快照連結目標是否還在的查詢來源（social 模組）")
 
-func NewApp(m Module, payments Payments, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource, links ContentSource, web rpc.WebOrigin, blocking blocks.Sources, runner httpdelegation.Runner, idem rpc.IdempotencyStore, log *slog.Logger) (*App, error) {
+func NewApp(m Module, payments Payments, orders ClosingOrders, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource, links ContentSource, web rpc.WebOrigin, blocking blocks.Sources, runner httpdelegation.Runner, idem rpc.IdempotencyStore, log *slog.Logger) (*App, error) {
 	if links == nil {
 		return nil, ErrLinksRequired
 	}
@@ -108,6 +117,9 @@ func NewApp(m Module, payments Payments, followers Followers, images rpc.Images,
 	if payments == nil {
 		return nil, ErrPaymentsRequired
 	}
+	if orders == nil {
+		return nil, ErrClosingOrdersRequired
+	}
 	if web.IsZero() {
 		return nil, ErrWebOriginRequired
 	}
@@ -117,7 +129,7 @@ func NewApp(m Module, payments Payments, followers Followers, images rpc.Images,
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &App{m: m, payments: payments, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, runner: runner, idem: idem, log: log}, nil
+	return &App{m: m, payments: payments, orders: orders, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, runner: runner, idem: idem, log: log}, nil
 }
 
 func deref(s *string) string {
@@ -220,8 +232,9 @@ func (h *App) GetMyStore(ctx context.Context, _ *connect.Request[pb.GetMyStoreRe
 	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
 		var out *pb.GetMyStoreResponse
 		err := h.runner.DelegatedRead(ctx, c, strconv.FormatInt(c.Session.Target.StoreID, 10), func(ctx context.Context, st model.Store) error {
-			out = h.storeResponse(ctx, st)
-			return nil
+			response, err := h.storeResponse(ctx, st)
+			out = response
+			return err
 		})
 		if err != nil {
 			return nil, err
@@ -233,11 +246,45 @@ func (h *App) GetMyStore(ctx context.Context, _ *connect.Request[pb.GetMyStoreRe
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(h.storeResponse(ctx, current)), nil
+	out, err := h.storeResponse(ctx, current)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
 }
 
-func (h *App) storeResponse(ctx context.Context, current model.Store) *pb.GetMyStoreResponse {
-	out := &pb.GetMyStoreResponse{Store: h.toStore(current), Stats: h.stats.Store(ctx, current.StoreID), Suspended: current.Suspended()}
+func (h *App) storeClosing(ctx context.Context, current model.Store) (*pb.StoreClosing, error) {
+	if current.Status != model.Closing && current.Status != model.Closed {
+		return nil, nil
+	}
+	count, err := h.orders.CountUnsettledOrders(ctx, 0, current.StoreID)
+	if err != nil {
+		return nil, err
+	}
+	owed, err := h.payments.HasUnsettledPayouts(ctx, current.StoreID)
+	if err != nil {
+		return nil, err
+	}
+	out := &pb.StoreClosing{
+		UnsettledOrderCount: count,
+		CanCancel:           model.WithdrawableByOwner(current.Status, current.ClosingReasons),
+		HasUnsettledPayouts: owed,
+	}
+	for _, r := range current.ClosingReasons {
+		kind := rpc.EnumToProto[pb.StoreClosingKind](r.Kind)
+		if !slices.Contains(out.Reasons, kind) {
+			out.Reasons = append(out.Reasons, kind)
+		}
+	}
+	return out, nil
+}
+
+func (h *App) storeResponse(ctx context.Context, current model.Store) (*pb.GetMyStoreResponse, error) {
+	closing, err := h.storeClosing(ctx, current)
+	if err != nil {
+		return nil, err
+	}
+	out := &pb.GetMyStoreResponse{Closing: closing, Store: h.toStore(current), Stats: h.stats.Store(ctx, current.StoreID), Suspended: current.Suspended()}
 	statuses := model.CapabilitiesOf(current)
 	out.Capabilities = make([]*pb.CapabilityStatus, 0, len(statuses))
 	for _, st := range statuses {
@@ -247,7 +294,7 @@ func (h *App) storeResponse(ctx context.Context, current model.Store) *pb.GetMyS
 		}
 		out.Capabilities = append(out.Capabilities, status)
 	}
-	return out
+	return out, nil
 }
 
 func (h *App) UpdateMyStore(ctx context.Context, req *connect.Request[pb.UpdateMyStoreRequest]) (*connect.Response[pb.UpdateMyStoreResponse], error) {
@@ -445,6 +492,18 @@ func (h *App) CloseMyStore(ctx context.Context, _ *connect.Request[pb.CloseMySto
 		return nil, err
 	}
 	return connect.NewResponse(&pb.CloseMyStoreResponse{Store: h.toStore(closed)}), nil
+}
+
+func (h *App) CancelMyStoreClosing(ctx context.Context, _ *connect.Request[pb.CancelMyStoreClosingRequest]) (*connect.Response[pb.CancelMyStoreClosingResponse], error) {
+	current, err := storeFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resumed, err := h.m.CancelClosing(ctx, current.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&pb.CancelMyStoreClosingResponse{Store: h.toStore(resumed)}), nil
 }
 
 func capabilityPB(c model.Capability) pb.SellerCapability {

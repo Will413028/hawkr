@@ -58,8 +58,8 @@
    "id": "cart-sold-out-uses-insufficient-stock",
    "stack": "go-integration",
    "file": "backend/internal/modules/cart/internal/line/line.go",
-   "old": "apperr.FailedPrecondition(\"the sku is out of stock\").WithReason(apperr.ReasonOutOfStock)",
-   "new": "apperr.FailedPrecondition(\"the sku is out of stock\").WithReason(apperr.ReasonInsufficientStock)",
+   "old": "apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the sku is out of stock\").WithReason(apperr.ReasonOutOfStock)",
+   "new": "apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the sku is out of stock\").WithReason(apperr.ReasonInsufficientStock)",
    "test": "internal/modules/cart ^TestWritesCheckPurchasabilityAndStockAgainstTheCatalog$",
    "why": "已售完又回 INSUFFICIENT_STOCK：一個 reason 兩種原因（D90）。"
   },

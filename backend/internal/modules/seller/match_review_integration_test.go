@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) contentMatchRoot(t *testing.T, storeID int64, ref ContentRef, category policy.Category, severity Severity) Measure {
@@ -465,7 +466,7 @@ func TestLowConfidenceConfirmationChecksStoreAndExistingTakedown(t *testing.T) {
 			result, err := f.assessMatch(t, AssessRepostInput{StoreID: store.StoreID, Content: content, Candidate: candidate, PDQDistance: 18, TitleJaccard: 0.5})
 			must(t, err)
 			if closed {
-				_, err = f.module.CloseCurrent(context.Background(), store.AccountID)
+				_, err = sellerfixture.Close(context.Background(), f.db, f.module, store.AccountID)
 				must(t, err)
 			} else {
 				input := f.takedownFrom(store.StoreID, []ContentRef{content})

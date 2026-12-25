@@ -1,0 +1,22 @@
+{
+  "default": {
+    "delegation.capability_missing": {
+      "message": "This delegated operation is not allowed to do that."
+    },
+    "delegation.record_not_found": {
+      "message": "This delegated operation record could not be found."
+    },
+    "delegation.session_expired": {
+      "message": "This delegated operation has expired."
+    },
+    "delegation.session_not_found": {
+      "message": "This delegated operation could not be found."
+    },
+    "delegation.session_revoked": {
+      "message": "This delegated operation has been revoked."
+    },
+    "delegation.store_not_found": {
+      "message": "This store does not exist."
+    }
+  }
+}

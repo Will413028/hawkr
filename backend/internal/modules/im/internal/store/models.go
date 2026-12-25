@@ -24,6 +24,10 @@ type BuyerPubClosedBuyer struct {
 	BuyerID int64
 }
 
+type BuyerPubErasableBuyer struct {
+	BuyerID int64
+}
+
 type BuyerPubInactiveBuyer struct {
 	BuyerID int64
 }
@@ -76,6 +80,7 @@ type ImMessage struct {
 	Content        *string
 	ImageAssetID   *uuid.UUID
 	ImageObjectKey *string
+	ImageWithdrawn bool
 	CreatedAt      time.Time
 	ErasedAt       *time.Time
 }

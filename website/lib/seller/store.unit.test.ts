@@ -12,7 +12,7 @@ import {
 	activeCapabilities,
 	hasCapability,
 	isStoreCertified,
-	isStorePendingDeletion,
+	isStoreClosing,
 	isStoreSuspended,
 	missingRequirements,
 	needsOnboarding,
@@ -59,21 +59,17 @@ describe("isStoreCertified", () => {
 });
 
 describe("store lifecycle", () => {
-	it("pending deletion only for STORE_STATUS_PENDING_DELETION", () => {
+	it("closing only for STORE_STATUS_CLOSING", () => {
+		expect(isStoreClosing(my({ store: { status: StoreStatus.CLOSING } }))).toBe(
+			true,
+		);
+		expect(isStoreClosing(my({ store: { status: StoreStatus.ACTIVE } }))).toBe(
+			false,
+		);
 		expect(
-			isStorePendingDeletion(
-				my({ store: { status: StoreStatus.PENDING_DELETION } }),
-			),
-		).toBe(true);
-		expect(
-			isStorePendingDeletion(my({ store: { status: StoreStatus.ACTIVE } })),
+			isStoreClosing(my({ store: { status: StoreStatus.UNSPECIFIED } })),
 		).toBe(false);
-		expect(
-			isStorePendingDeletion(
-				my({ store: { status: StoreStatus.UNSPECIFIED } }),
-			),
-		).toBe(false);
-		expect(isStorePendingDeletion(null)).toBe(false);
+		expect(isStoreClosing(null)).toBe(false);
 	});
 
 	it("suspended only when the server says so (GetMyStoreResponse.suspended)", () => {

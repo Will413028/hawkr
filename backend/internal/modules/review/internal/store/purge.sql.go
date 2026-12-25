@@ -23,21 +23,57 @@ func (q *Queries) DeleteReviewsByID(ctx context.Context, ids []uuid.UUID) (int64
 	return result.RowsAffected(), nil
 }
 
-const listInactiveBuyersWithReviews = `-- name: ListInactiveBuyersWithReviews :many
+const listDeactivatedBuyersWithPublicImages = `-- name: ListDeactivatedBuyersWithPublicImages :many
 SELECT ib.buyer_id FROM buyer.pub_inactive_buyers() AS ib
 WHERE ib.buyer_id > $1::bigint
-  AND EXISTS (SELECT 1 FROM review.reviews AS r WHERE r.buyer_id = ib.buyer_id)
+  AND EXISTS (
+    SELECT 1 FROM review.reviews r JOIN review.review_images i ON i.review_id = r.id
+    WHERE r.buyer_id = ib.buyer_id AND NOT i.public_withdrawn
+  )
 ORDER BY ib.buyer_id
 LIMIT $2
 `
 
-type ListInactiveBuyersWithReviewsParams struct {
+type ListDeactivatedBuyersWithPublicImagesParams struct {
 	AfterID int64
 	MaxRows int32
 }
 
-func (q *Queries) ListInactiveBuyersWithReviews(ctx context.Context, arg ListInactiveBuyersWithReviewsParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, listInactiveBuyersWithReviews, arg.AfterID, arg.MaxRows)
+func (q *Queries) ListDeactivatedBuyersWithPublicImages(ctx context.Context, arg ListDeactivatedBuyersWithPublicImagesParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listDeactivatedBuyersWithPublicImages, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listErasableBuyersWithReviews = `-- name: ListErasableBuyersWithReviews :many
+SELECT eb.buyer_id FROM buyer.pub_erasable_buyers() AS eb
+WHERE eb.buyer_id > $1::bigint
+  AND EXISTS (SELECT 1 FROM review.reviews AS r WHERE r.buyer_id = eb.buyer_id)
+ORDER BY eb.buyer_id
+LIMIT $2
+`
+
+type ListErasableBuyersWithReviewsParams struct {
+	AfterID int64
+	MaxRows int32
+}
+
+func (q *Queries) ListErasableBuyersWithReviews(ctx context.Context, arg ListErasableBuyersWithReviewsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listErasableBuyersWithReviews, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -58,14 +94,15 @@ func (q *Queries) ListInactiveBuyersWithReviews(ctx context.Context, arg ListIna
 
 const lockBuyerReviewBatch = `-- name: LockBuyerReviewBatch :many
 SELECT id, store_id, product_id FROM review.reviews
-WHERE buyer_id = $1
+WHERE buyer_id = $1 AND id > $2::uuid
 ORDER BY id
-LIMIT $2
+LIMIT $3
 FOR NO KEY UPDATE
 `
 
 type LockBuyerReviewBatchParams struct {
 	BuyerID int64
+	AfterID uuid.UUID
 	MaxRows int32
 }
 
@@ -76,7 +113,7 @@ type LockBuyerReviewBatchRow struct {
 }
 
 func (q *Queries) LockBuyerReviewBatch(ctx context.Context, arg LockBuyerReviewBatchParams) ([]LockBuyerReviewBatchRow, error) {
-	rows, err := q.db.Query(ctx, lockBuyerReviewBatch, arg.BuyerID, arg.MaxRows)
+	rows, err := q.db.Query(ctx, lockBuyerReviewBatch, arg.BuyerID, arg.AfterID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
@@ -93,4 +130,35 @@ func (q *Queries) LockBuyerReviewBatch(ctx context.Context, arg LockBuyerReviewB
 		return nil, err
 	}
 	return items, nil
+}
+
+const markReviewImageWithdrawn = `-- name: MarkReviewImageWithdrawn :exec
+UPDATE review.review_images SET public_withdrawn = TRUE
+WHERE review_id = $1 AND asset_id = $2::uuid
+`
+
+type MarkReviewImageWithdrawnParams struct {
+	ReviewID uuid.UUID
+	AssetID  uuid.UUID
+}
+
+func (q *Queries) MarkReviewImageWithdrawn(ctx context.Context, arg MarkReviewImageWithdrawnParams) error {
+	_, err := q.db.Exec(ctx, markReviewImageWithdrawn, arg.ReviewID, arg.AssetID)
+	return err
+}
+
+const repointReviewImage = `-- name: RepointReviewImage :exec
+UPDATE review.review_images SET asset_id = $1::uuid, public_withdrawn = TRUE
+WHERE review_id = $2 AND asset_id = $3::uuid
+`
+
+type RepointReviewImageParams struct {
+	KeptAssetID uuid.UUID
+	ReviewID    uuid.UUID
+	AssetID     uuid.UUID
+}
+
+func (q *Queries) RepointReviewImage(ctx context.Context, arg RepointReviewImageParams) error {
+	_, err := q.db.Exec(ctx, repointReviewImage, arg.KeptAssetID, arg.ReviewID, arg.AssetID)
+	return err
 }

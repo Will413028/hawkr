@@ -14,10 +14,12 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -61,6 +63,17 @@ type fakeBuyers struct {
 	mu      sync.Mutex
 	missing map[int64]bool
 	calls   [][]int64
+	onLock  func(ctx context.Context)
+}
+
+func (f *fakeBuyers) LockExisting(ctx context.Context, ids []int64) ([]int64, error) {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return nil, errors.New("LockExisting outside transaction")
+	}
+	if f.onLock != nil {
+		f.onLock(ctx)
+	}
+	return f.Existing(ctx, ids)
 }
 
 func (f *fakeBuyers) Existing(_ context.Context, ids []int64) ([]int64, error) {
@@ -93,7 +106,7 @@ func (f *fakeDirectory) facts(id int64) coupon.StoreFact {
 		currency = c
 	}
 	return coupon.StoreFact{
-		StoreID: id, Currency: currency, Exists: !f.missing[id], Closed: f.closed[id], FirstExposed: !f.firstExposed[id], PendingDeletion: f.pendingDeletion[id],
+		StoreID: id, Currency: currency, Exists: !f.missing[id], Closed: f.closed[id], FirstExposed: !f.firstExposed[id], Closing: f.pendingDeletion[id],
 	}
 }
 
@@ -139,6 +152,7 @@ type fixture struct {
 	buyers *fakeBuyers
 	dir    *fakeDirectory
 	spent  *fakeSpending
+	jobs   *recorder
 	clock  atomic.Int64
 }
 
@@ -157,12 +171,15 @@ func setup(t *testing.T) *fixture {
 	f := &fixture{t: t, stores: &fakeStores{suspended: map[int64]bool{}},
 		buyers: &fakeBuyers{missing: map[int64]bool{}}, dir: &fakeDirectory{missing: map[int64]bool{}, closed: map[int64]bool{}, firstExposed: map[int64]bool{}, pendingDeletion: map[int64]bool{}, currency: map[int64]string{}}}
 	f.spent = &fakeSpending{members: map[[2]int64]bool{}}
+	f.jobs = &recorder{}
 	f.clock.Store(base.UnixNano())
 	f.db = pg.NewDB(t, testdb.Migrations(
 		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
+		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
-	f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: f.spent, Buyers: f.buyers, NewID: uuid.NewV7, Now: f.now})
+	f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: f.spent, Buyers: f.buyers, Jobs: f.jobs, Parties: testParties(), NewID: uuid.NewV7, Now: f.now})
 	return f
 }
 

@@ -17,12 +17,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 const (
@@ -168,7 +170,7 @@ func TestCreateInquiryIsBlockedOnlyOnceTheStoreWasPurged(t *testing.T) {
 	open := f.mustInquire(t, waiting.ID)
 	idle, _ := f.newCase(t, s.StoreID, policy.Fraud, SeverityLow, 1)
 
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	if got := f.caseOf(t, idle.ID); len(got.Availability.CreateInquiry) != 0 || !f.caseOf(t, waiting.ID).AwaitingSeller() {
 		t.Fatalf("只是關店不擋：%v", got.Availability.CreateInquiry)

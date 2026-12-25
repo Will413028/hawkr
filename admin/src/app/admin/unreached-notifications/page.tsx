@@ -10,7 +10,7 @@ import { notificationNotificationCategory } from "@hawkr/ui-text/keys";
 import { useState } from "react";
 import { Button, StateRow } from "@/components/UI";
 import { audienceText } from "@/lib/announcement";
-import { connectErrorText } from "@/lib/error-text";
+import { connectErrorText, ShownError } from "@/lib/error-text";
 import { formatDateTimeShort } from "@/lib/format";
 import {
 	currentPage,
@@ -103,7 +103,7 @@ export default function UnreachedNotificationsPage() {
 							loading={list.isLoading}
 							error={
 								list.isError
-									? new Error(
+									? new ShownError(
 											connectErrorText(list.error, "載入失敗，請稍後重試。"),
 										)
 									: null

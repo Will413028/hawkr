@@ -8,8 +8,8 @@ import {
 	MeasureSchema,
 } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/measure_pb";
 import {
-	ClosureSchema,
 	StoreCloser,
+	StoreClosingReasonSchema,
 } from "@hawkr/api/gen/hawkr/admin/seller/v1alpha1/seller_pb";
 import { PostalAddressSchema } from "@hawkr/api/gen/hawkr/common/v1alpha1/postal_address_pb";
 import { DeleteAccountResponse_DeletionState } from "@hawkr/api/gen/hawkr/identity/v1alpha1/identity_pb";
@@ -23,7 +23,7 @@ import {
 import {
 	accountEmailOf,
 	addressText,
-	closerLabel,
+	closingReasonsText,
 	DELETE_ACCOUNT_WARNING_TEXT,
 	deletionOutcome,
 	END_HINT_TEXT,
@@ -54,35 +54,30 @@ function measure(patch: MessageInitShape<typeof MeasureSchema> = {}): Measure {
 	});
 }
 
-test("生命週期徽章：已關閉、等待刪除有徽章，營運中沒有", () => {
+test("生命週期徽章：已關閉、關閉中有徽章，營運中沒有", () => {
 	assert.deepEqual(lifecycleBadge(StoreStatus.CLOSED), {
 		label: "已關閉",
 		variant: "gray",
 	});
-	assert.deepEqual(lifecycleBadge(StoreStatus.PENDING_DELETION), {
-		label: "等待刪除",
+	assert.deepEqual(lifecycleBadge(StoreStatus.CLOSING), {
+		label: "關閉中",
 		variant: "warning",
 	});
 	assert.equal(lifecycleBadge(StoreStatus.ACTIVE), undefined);
 });
 
-test("關店的原因：賣家自己、終止合作（附措施 ID）、隨帳號刪除；沒有紀錄、終止卻沒有措施 ID 回 -", () => {
-	const closure = (patch: MessageInitShape<typeof ClosureSchema>) =>
-		create(ClosureSchema, { closer: StoreCloser.UNSPECIFIED, ...patch });
+test("關閉原因：每一列都列出，終止附措施 ID；沒有原因回 -", () => {
+	const reason = (patch: MessageInitShape<typeof StoreClosingReasonSchema>) =>
+		create(StoreClosingReasonSchema, patch);
 	assert.equal(
-		closerLabel(closure({ closer: StoreCloser.ACCOUNT_OWNER })),
-		"賣家自己關店",
+		closingReasonsText([
+			reason({ closer: StoreCloser.ACCOUNT_OWNER }),
+			reason({ closer: StoreCloser.TERMINATION, measureId: "77" }),
+			reason({ closer: StoreCloser.ACCOUNT_DELETION }),
+		]),
+		"賣家關店、終止合作（措施 77）、刪除帳號",
 	);
-	assert.equal(
-		closerLabel(closure({ closer: StoreCloser.TERMINATION, measureId: "77" })),
-		"終止合作（措施 77）",
-	);
-	assert.equal(closerLabel(closure({ closer: StoreCloser.TERMINATION })), "-");
-	assert.equal(
-		closerLabel(closure({ closer: StoreCloser.ACCOUNT_DELETION })),
-		"隨帳號刪除",
-	);
-	assert.equal(closerLabel(undefined), "-");
+	assert.equal(closingReasonsText([]), "-");
 });
 
 test("地址：縣市＋鄉鎮市區＋明細；沒有地址回 -", () => {
@@ -95,6 +90,20 @@ test("地址：縣市＋鄉鎮市區＋明細；沒有地址回 -", () => {
 	assert.equal(addressText(address), "臺北市中正區重慶南路一段 1 號");
 	assert.equal(addressText(undefined), "-");
 	assert.equal(addressText(create(PostalAddressSchema, {})), "-");
+});
+
+test("沒有資料集的國家依地址行、城市、行政區、郵遞區號、國家名顯示", () => {
+	const address = create(PostalAddressSchema, {
+		regionCode: "JP",
+		administrativeArea: "東京都",
+		locality: "千代田区",
+		postalCode: "100-0001",
+		addressLines: ["千代田 1-1"],
+	});
+	assert.equal(
+		addressText(address),
+		"千代田 1-1, 千代田区, 東京都, 100-0001, 日本",
+	);
 });
 
 test("關店與刪帳號的理由：去掉空白後必填，上限 1000 字", () => {
@@ -247,7 +256,7 @@ test("結束遇到版本衝突：關掉對話框並在頁首說明（店家已�
 	const page = await readFile("src/app/admin/merchants/[id]/page.tsx", "utf8");
 	assert.match(
 		page,
-		/result\.kind === "conflict"\) \{\s*setEndTargetId\(null\);\s*setNotice\(\{ tone: "error", text: result\.text \}\);\s*return;\s*\}\s*throw new Error\(result\.text\);/u,
+		/result\.kind === "conflict"\) \{\s*setEndTargetId\(null\);\s*setNotice\(\{ tone: "error", text: result\.text \}\);\s*return;\s*\}\s*throw new ShownError\(result\.text\);/u,
 	);
 });
 

@@ -187,17 +187,16 @@ func (h *App) designated(ctx context.Context, ids []int64) ([]*pb.DesignatedBuye
 			displays[d.BuyerID] = d
 		}
 	}
-	out := make([]*pb.DesignatedBuyer, len(ids))
-	for i, id := range ids {
+	out := make([]*pb.DesignatedBuyer, 0, len(ids))
+	for _, id := range ids {
 		d, ok := displays[id]
 		if !ok {
 			return nil, fmt.Errorf("httpapi/coupon：名單裡的買家 %d 在 buyer 模組沒有資料", id)
 		}
-		b := &pb.DesignatedBuyer{BuyerId: rpc.FormatID(id)}
-		if !d.Deleted {
-			b.Name = d.DisplayName
+		if d.Deleted {
+			continue
 		}
-		out[i] = b
+		out = append(out, &pb.DesignatedBuyer{BuyerId: rpc.FormatID(id), Name: d.DisplayName})
 	}
 	return out, nil
 }

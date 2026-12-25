@@ -38,7 +38,7 @@ func New(d Deps) *Service { return &Service{d: d} }
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
 func entryNotFound(ctx context.Context) error {
-	return apperr.NotFound("%s", text.ForumEntryNotFound(uitext.LocaleFrom(ctx)))
+	return apperr.ForUser(apperr.KindNotFound, text.ForumEntryNotFound(uitext.LocaleFrom(ctx)))
 }
 
 func authorOf(e store.SocialForumEntry) model.Actor {
@@ -53,7 +53,7 @@ func visible(e store.SocialForumEntry) model.ForumEntry {
 }
 
 func versionConflict(ctx context.Context) error {
-	return apperr.VersionConflict("the comment was modified since it was read")
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, "the comment was modified since it was read")
 }
 
 func withStats(ctx context.Context, q *store.Queries, out model.ForumEntry) (model.ForumEntry, error) {
@@ -91,7 +91,7 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.ForumInpu
 		return model.ForumEntry{}, err
 	}
 	if in.ReplyToID != nil && in.ParentID == nil {
-		return model.ForumEntry{}, apperr.InvalidInputOn([]string{"ReplyToID"}, "%s", text.ReplyParentRequired(uitext.LocaleFrom(ctx)))
+		return model.ForumEntry{}, apperr.ForUser(apperr.KindInvalidInput, text.ReplyParentRequired(uitext.LocaleFrom(ctx))).On("ReplyToID")
 	}
 	now := s.d.Now().UTC()
 	var created store.SocialForumEntry
@@ -109,7 +109,7 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.ForumInpu
 			return err
 		}
 		if !readable {
-			return apperr.NotFound("%s", text.ForumStoreNotFound(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindNotFound, text.ForumStoreNotFound(uitext.LocaleFrom(ctx)))
 		}
 		a, err := s.d.Actors.ForWrite(ctx, c, in.StoreID, seller.CapMarketing)
 		if err != nil {
@@ -131,6 +131,11 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.ForumInpu
 			if err != nil {
 				return fmt.Errorf("social：讀取討論區留言 %s：%w", *in.ParentID, err)
 			}
+			if gone, err := q.AuthorIsInactive(ctx, store.AuthorIsInactiveParams{ActorKind: parent.ActorKind, ActorID: parent.ActorID}); err != nil {
+				return fmt.Errorf("social：讀取作者是否停用：%w", err)
+			} else if gone {
+				return entryNotFound(ctx)
+			}
 			top := parent.ID
 			if parent.ParentID != nil {
 				top = *parent.ParentID
@@ -145,7 +150,7 @@ func (s *Service) Create(ctx context.Context, c model.Caller, in model.ForumInpu
 				return fmt.Errorf("social：讀取討論區留言 %s：%w", target, err)
 			}
 			if !ok {
-				return apperr.InvalidInputOn([]string{"ReplyToID"}, "%s", text.ReplySameThreadOnly(uitext.LocaleFrom(ctx)))
+				return apperr.ForUser(apperr.KindInvalidInput, text.ReplySameThreadOnly(uitext.LocaleFrom(ctx))).On("ReplyToID")
 			}
 			replyToID = &target
 		}
@@ -194,7 +199,7 @@ func (s *Service) replay(ctx context.Context, q *store.Queries, a model.Actor, r
 		return store.SocialForumEntry{}, false, fmt.Errorf("social：讀取討論區留言的 request_id %s：%w", requestID, err)
 	}
 	if !bytes.Equal(row.RequestHash, hash) {
-		return store.SocialForumEntry{}, false, apperr.InvalidInputOn([]string{"RequestID"}, "%s", text.RequestIdReused(uitext.LocaleFrom(ctx)))
+		return store.SocialForumEntry{}, false, apperr.ForUser(apperr.KindInvalidInput, text.RequestIdReused(uitext.LocaleFrom(ctx))).On("RequestID")
 	}
 	return row, true, nil
 }
@@ -219,7 +224,7 @@ func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, vers
 		}
 		author := authorOf(pre)
 		if !c.IsAuthor(author) {
-			return apperr.PermissionDenied("%s", text.CommentEditAuthorOnly(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindPermissionDenied, text.CommentEditAuthorOnly(uitext.LocaleFrom(ctx)))
 		}
 		if err := s.d.Actors.ForAuthor(ctx, c, author, pre.StoreID, seller.CapMarketing); err != nil {
 			return err
@@ -236,7 +241,7 @@ func (s *Service) Update(ctx context.Context, c model.Caller, id uuid.UUID, vers
 			return fmt.Errorf("social：讀取討論區留言的隱藏 %s：%w", id, err)
 		}
 		if hidden {
-			return apperr.FailedPrecondition("%s", text.CommentEditHidden(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.CommentEditHidden(uitext.LocaleFrom(ctx)))
 		}
 		if row.Version != version {
 			return versionConflict(ctx)
@@ -272,7 +277,12 @@ func (s *Service) Delete(ctx context.Context, c model.Caller, id uuid.UUID, vers
 		isAuthor := c.IsAuthor(authorOf(row))
 		ownsStore := c.OwnsStore(row.StoreID)
 		if !isAuthor && !ownsStore {
-			return apperr.PermissionDenied("%s", text.ForumDeleteAuthorOrStoreOnly(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindPermissionDenied, text.ForumDeleteAuthorOrStoreOnly(uitext.LocaleFrom(ctx)))
+		}
+		if gone, err := q.AuthorIsInactive(ctx, store.AuthorIsInactiveParams{ActorKind: row.ActorKind, ActorID: row.ActorID}); err != nil {
+			return fmt.Errorf("social：讀取作者是否停用：%w", err)
+		} else if gone && !isAuthor {
+			return nil
 		}
 		if row.DeletedAt != nil {
 			return nil

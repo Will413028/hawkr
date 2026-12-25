@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import ToastIcon from "@/components/shared/ToastIcon";
 import { markToastViewportReady } from "@/lib/feedback/toast";
@@ -24,6 +25,7 @@ export default function AppToaster({
 	id,
 	containerAriaLabel = "系統通知",
 }: AppToasterProps) {
+	const te = useTranslations("errors.shell");
 	const [Toaster, setToaster] = React.useState<SonnerToaster | null>(null);
 	const [loadFailed, setLoadFailed] = React.useState(false);
 
@@ -68,7 +70,7 @@ export default function AppToaster({
 				aria-live="polite"
 				className="fixed inset-x-3 bottom-3 z-[var(--z-toast)] mx-auto block w-fit max-w-[calc(100vw-1.5rem)] rounded-hk-pill border border-hk-border-soft bg-hk-surface-card px-4 py-2 text-xs text-hk-body"
 			>
-				通知元件載入失敗，操作結果可能不會顯示，請重新整理頁面。
+				{te("toasterFailed")}
 			</output>
 		);
 	}

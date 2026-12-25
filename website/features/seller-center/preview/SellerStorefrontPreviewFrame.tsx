@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import { TruckMark } from "@/components/shared/TruckSpinner";
 import AppDownloadBannerV2 from "@/features/seller/components/AppDownloadBannerV2";
@@ -59,6 +60,7 @@ export default function SellerStorefrontPreviewFrame({
 }: {
 	children: React.ReactNode;
 }) {
+	const tError = useTranslations("errors.storefront");
 	const { data, loading } = useSellerSelf();
 	const view = React.useMemo(() => storefrontViewOfMyStore(data), [data]);
 	const canBePublic = storeCanBePublic(data);
@@ -71,9 +73,7 @@ export default function SellerStorefrontPreviewFrame({
 		return (
 			<PreviewStatus
 				loading={loading}
-				message={
-					loading ? "正在載入店面預覽…" : "店面預覽暫時載入不到，請稍後再試。"
-				}
+				message={loading ? "正在載入店面預覽…" : tError("previewUnavailable")}
 			/>
 		);
 	}

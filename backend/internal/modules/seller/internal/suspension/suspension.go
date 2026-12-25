@@ -44,6 +44,13 @@ func (s *Service) ActingStore(ctx context.Context, accountID int64, c model.Capa
 	return current, nil
 }
 
+func WriteRestriction(ctx context.Context, q *store.Queries, measureID uuid.UUID) error {
+	if err := q.WriteMeasureRestriction(ctx, store.WriteMeasureRestrictionParams{ID: uuid.NewV7(), MeasureID: measureID}); err != nil {
+		return fmt.Errorf("seller：寫入限制：%w", err)
+	}
+	return nil
+}
+
 func RecordIdentities(ctx context.Context, q *store.Queries, measureID uuid.UUID, accountID int64) error {
 	return q.SnapshotMeasureIdentities(ctx, store.SnapshotMeasureIdentitiesParams{MeasureID: measureID, AccountID: accountID})
 }
@@ -56,53 +63,53 @@ func Recompute(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer 
 	if len(stores) == 0 {
 		return nil
 	}
-	if err := recomputePeriods(ctx, q, bus, enqueuer, stores, accountID, now); err != nil {
+	if err := recomputeSuspension(ctx, q, bus, enqueuer, stores, accountID, now); err != nil {
 		return err
 	}
 	return stint.StampFirstExposedByAccount(ctx, q, accountID, now)
 }
 
-func recomputePeriods(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer jobs.Enqueuer, stores []store.SellerStore, accountID int64, now time.Time) error {
+func recomputeSuspension(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer jobs.Enqueuer, stores []store.SellerStore, accountID int64, now time.Time) error {
 	sanctions, err := stint.PruneIdentities(ctx, q, accountID, now)
 	if err != nil {
 		return err
 	}
 	suspended := sanctions.Suspended()
-	open, err := q.OpenSuspensionPeriods(ctx, accountID)
-	if err != nil {
-		return err
-	}
-	byID := make(map[int64]store.SellerStore, len(stores))
-	var holder *store.SellerStore
+	var current, marked *store.SellerStore
 	for i, row := range stores {
-		byID[row.StoreID] = row
 		if row.Status != string(model.Closed) {
-			holder = &stores[i]
+			current = &stores[i]
+		}
+		if row.SuspensionID != nil && marked == nil {
+			marked = &stores[i]
 		}
 	}
-	if suspended && holder == nil && len(open) > 0 {
-		kept := byID[open[0].StoreID]
-		holder = &kept
+	holder := current
+	if holder == nil {
+		holder = marked
 	}
-	hasOpen := false
-	for _, period := range open {
-		if suspended && holder != nil && period.StoreID == holder.StoreID {
-			hasOpen = true
+	held := false
+	for _, row := range stores {
+		if row.SuspensionID == nil {
 			continue
 		}
-		if err := endPeriod(ctx, q, bus, enqueuer, byID[period.StoreID], period, now); err != nil {
+		if suspended && holder != nil && row.StoreID == holder.StoreID {
+			held = true
+			continue
+		}
+		if err := endSuspension(ctx, q, bus, enqueuer, row, *row.SuspensionID, now); err != nil {
 			return err
 		}
 	}
-	if !suspended || holder == nil || hasOpen {
+	if !suspended || holder == nil || held {
 		return nil
 	}
-	period, err := q.StartSuspensionPeriod(ctx, store.StartSuspensionPeriodParams{StoreID: holder.StoreID, Now: now})
-	if err != nil {
-		return fmt.Errorf("seller：開始停權期間：%w", err)
+	suspensionID := uuid.NewV7()
+	if err := q.SetStoreSuspension(ctx, store.SetStoreSuspensionParams{StoreID: holder.StoreID, SuspensionID: &suspensionID, Now: now}); err != nil {
+		return fmt.Errorf("seller：記錄停權：%w", err)
 	}
 	err = events.Publish(ctx, bus, model.StoreSuspended{
-		EventID: uuid.NewV7(), OccurredAt: now, StoreID: holder.StoreID, AccountID: holder.AccountID, PeriodID: period.PeriodID,
+		EventID: uuid.NewV7(), OccurredAt: now, StoreID: holder.StoreID, AccountID: holder.AccountID, SuspensionID: suspensionID,
 	})
 	if err != nil {
 		return err
@@ -110,13 +117,12 @@ func recomputePeriods(ctx context.Context, q *store.Queries, bus *events.Bus, en
 	return stint.Invalidate(ctx, enqueuer, *holder)
 }
 
-func endPeriod(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer jobs.Enqueuer, row store.SellerStore, period store.SellerSuspensionPeriod, now time.Time) error {
-	ended, err := q.EndSuspensionPeriod(ctx, store.EndSuspensionPeriodParams{PeriodID: period.PeriodID, Now: &now})
-	if err != nil {
-		return fmt.Errorf("seller：結束停權期間：%w", err)
+func endSuspension(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer jobs.Enqueuer, row store.SellerStore, suspensionID uuid.UUID, now time.Time) error {
+	if err := q.SetStoreSuspension(ctx, store.SetStoreSuspensionParams{StoreID: row.StoreID, Now: now}); err != nil {
+		return fmt.Errorf("seller：清除停權紀錄：%w", err)
 	}
-	err = events.Publish(ctx, bus, model.StoreUnsuspended{
-		EventID: uuid.NewV7(), OccurredAt: now, StoreID: row.StoreID, AccountID: row.AccountID, PeriodID: ended.PeriodID,
+	err := events.Publish(ctx, bus, model.StoreUnsuspended{
+		EventID: uuid.NewV7(), OccurredAt: now, StoreID: row.StoreID, AccountID: row.AccountID, SuspensionID: suspensionID,
 	})
 	if err != nil {
 		return err

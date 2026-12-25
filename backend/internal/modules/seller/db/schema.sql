@@ -36,7 +36,8 @@ CREATE TABLE seller.stores (
     first_exposed_at     TIMESTAMPTZ,
     current_closed_at    TIMESTAMPTZ,
     retired_at           TIMESTAMPTZ,
-    CONSTRAINT stores_status_check CHECK (status IN ('ACTIVE', 'PENDING_DELETION', 'CLOSED')),
+    suspension_id        UUID,
+    CONSTRAINT stores_status_check CHECK (status IN ('ACTIVE', 'CLOSING', 'CLOSED')),
     CONSTRAINT stores_closed_images_check CHECK (retired_at IS NULL OR (logo_key IS NULL AND cover_key IS NULL)),
     CONSTRAINT stores_retired_check CHECK (
         retired_at IS NULL OR (status = 'CLOSED' AND description IS NULL AND prize IS NULL AND website_url IS NULL)
@@ -79,6 +80,7 @@ CREATE TABLE seller.stores (
     CONSTRAINT stores_prize_check CHECK (char_length(prize) BETWEEN 1 AND 255),
     CONSTRAINT stores_website_url_check CHECK (website_url ~ '^https?://[^/?#]+' AND char_length(website_url) <= 500)
 );
+CREATE INDEX stores_suspended ON seller.stores (account_id) WHERE suspension_id IS NOT NULL;
 ALTER TABLE seller.stores ADD CONSTRAINT stores_store_account_key UNIQUE (store_id, account_id);
 ALTER TABLE seller.stores ADD CONSTRAINT stores_current_closure_key UNIQUE (store_id, current_closed_at);
 CREATE UNIQUE INDEX stores_store_code ON seller.stores (store_code);
@@ -91,18 +93,40 @@ CREATE INDEX stores_purge_pending ON seller.stores (store_id) WHERE retired_at I
 CREATE TABLE seller.store_closures (
     store_id             BIGINT NOT NULL REFERENCES seller.stores (store_id),
     closed_at            TIMESTAMPTZ NOT NULL,
-    closed_by            TEXT NOT NULL,
-    closed_by_measure_id UUID,
     reopened_at          TIMESTAMPTZ,
     open_closed_at       TIMESTAMPTZ GENERATED ALWAYS AS (CASE WHEN reopened_at IS NULL THEN closed_at END) STORED,
     PRIMARY KEY (store_id, closed_at),
     CONSTRAINT store_closures_open_key UNIQUE (store_id, open_closed_at),
-    CONSTRAINT store_closures_closed_by_check CHECK (closed_by IN ('ACCOUNT_OWNER', 'TERMINATION', 'ACCOUNT_DELETION')),
-    CONSTRAINT store_closures_measure_check CHECK ((closed_by = 'TERMINATION') = (closed_by_measure_id IS NOT NULL)),
     CONSTRAINT store_closures_reopened_check CHECK (reopened_at IS NULL OR reopened_at >= closed_at)
 );
 CREATE UNIQUE INDEX store_closures_current ON seller.store_closures (store_id) WHERE reopened_at IS NULL;
-CREATE INDEX store_closures_measure ON seller.store_closures (closed_by_measure_id) WHERE closed_by_measure_id IS NOT NULL;
+
+CREATE TABLE seller.store_closure_reasons (
+    store_id     BIGINT NOT NULL,
+    closed_at    TIMESTAMPTZ NOT NULL,
+    kind         TEXT NOT NULL,
+    source_id    UUID NOT NULL,
+    requested_at TIMESTAMPTZ NOT NULL,
+    measure_id   UUID GENERATED ALWAYS AS (CASE WHEN kind = 'TERMINATION' THEN source_id END) STORED,
+    cancel_unshipped_orders BOOLEAN NOT NULL,
+    PRIMARY KEY (store_id, closed_at, kind, source_id),
+    CONSTRAINT store_closure_reasons_kind_check CHECK (kind IN ('ACCOUNT_OWNER', 'TERMINATION', 'ACCOUNT_DELETION')),
+    CONSTRAINT store_closure_reasons_source_check CHECK ((kind = 'TERMINATION') = (source_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
+    CONSTRAINT store_closure_reasons_cancel_check CHECK (kind = 'TERMINATION' OR NOT cancel_unshipped_orders)
+);
+
+CREATE TABLE seller.store_closing_reasons (
+    store_id   BIGINT NOT NULL REFERENCES seller.stores (store_id),
+    kind       TEXT NOT NULL,
+    source_id  UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    measure_id UUID GENERATED ALWAYS AS (CASE WHEN kind = 'TERMINATION' THEN source_id END) STORED,
+    cancel_unshipped_orders BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (store_id, kind, source_id),
+    CONSTRAINT store_closing_reasons_kind_check CHECK (kind IN ('ACCOUNT_OWNER', 'TERMINATION', 'ACCOUNT_DELETION')),
+    CONSTRAINT store_closing_reasons_source_check CHECK ((kind = 'TERMINATION') = (source_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
+    CONSTRAINT store_closing_reasons_cancel_check CHECK (kind = 'TERMINATION' OR NOT cancel_unshipped_orders)
+);
 
 CREATE TABLE seller.cases (
     id                 UUID PRIMARY KEY,
@@ -432,6 +456,19 @@ CREATE TABLE seller.authority_order_prepurged_stores (
     PRIMARY KEY (order_id, store_id)
 );
 
+CREATE TABLE seller.authority_order_prepurged_accounts (
+    order_id   UUID NOT NULL REFERENCES seller.authority_orders (id),
+    account_id BIGINT NOT NULL,
+    PRIMARY KEY (order_id, account_id),
+    CONSTRAINT authority_order_prepurged_accounts_account_check CHECK (account_id > 0)
+);
+
+CREATE TABLE seller.authority_order_missing_evidence (
+    order_id UUID NOT NULL REFERENCES seller.authority_orders (id),
+    product_id UUID NOT NULL,
+    PRIMARY KEY (order_id, product_id)
+);
+
 CREATE TABLE seller.authority_target_notice_history (
     order_id             UUID NOT NULL,
     position             SMALLINT NOT NULL,
@@ -505,6 +542,7 @@ CREATE TABLE seller.measures (
     revoked_at          TIMESTAMPTZ,
     revoked_cascade_from_measure_id UUID REFERENCES seller.measures (id),
     source_authority_order_id UUID REFERENCES seller.authority_orders (id),
+    cancel_unshipped_orders BOOLEAN NOT NULL DEFAULT FALSE,
     CONSTRAINT measures_store_account_fkey FOREIGN KEY (store_id, account_id) REFERENCES seller.stores (store_id, account_id),
     CONSTRAINT measures_source_case_fkey FOREIGN KEY (source_case_id, store_id) REFERENCES seller.cases (id, store_id),
     CONSTRAINT measures_kind_check CHECK (kind IN ('WARNING', 'SUSPENSION', 'TERMINATION', 'CONTENT_TAKEDOWN')),
@@ -575,7 +613,8 @@ CREATE TABLE seller.measures (
         (revoked_by_admin_id IS NULL OR revoked_by_admin_id > 0) AND
         revoked_by_system_cause IN ('STORE_CLOSED', 'CONTENT_MATCH', 'MEASURE_ENDED')
     ),
-    CONSTRAINT measures_id_basis_key UNIQUE (id, basis)
+    CONSTRAINT measures_id_basis_key UNIQUE (id, basis),
+    CONSTRAINT measures_cancel_unshipped_check CHECK (kind = 'TERMINATION' OR NOT cancel_unshipped_orders)
 );
 CREATE UNIQUE INDEX measures_request_admin ON seller.measures (created_by_admin_id, request_id) WHERE system_cause IS NULL;
 CREATE UNIQUE INDEX measures_request_system ON seller.measures (system_cause, request_id) WHERE system_cause IS NOT NULL;
@@ -649,8 +688,13 @@ ALTER TABLE seller.violations
     ADD CONSTRAINT violations_revoked_cascade_from_measure_fkey FOREIGN KEY (revoked_cascade_from_measure_id)
         REFERENCES seller.measures (id);
 ALTER TABLE seller.store_closures
-    ADD CONSTRAINT store_closures_measure_fkey FOREIGN KEY (closed_by_measure_id) REFERENCES seller.measures (id),
     ADD CONSTRAINT store_closures_current_fkey FOREIGN KEY (store_id, open_closed_at) REFERENCES seller.stores (store_id, current_closed_at) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE seller.store_closure_reasons
+    ADD CONSTRAINT store_closure_reasons_closure_fkey FOREIGN KEY (store_id, closed_at) REFERENCES seller.store_closures (store_id, closed_at);
+ALTER TABLE seller.store_closure_reasons
+    ADD CONSTRAINT store_closure_reasons_measure_fkey FOREIGN KEY (measure_id) REFERENCES seller.measures (id);
+ALTER TABLE seller.store_closing_reasons
+    ADD CONSTRAINT store_closing_reasons_measure_fkey FOREIGN KEY (measure_id) REFERENCES seller.measures (id);
 ALTER TABLE seller.stores
     ADD CONSTRAINT stores_current_closure_fkey FOREIGN KEY (store_id, current_closed_at) REFERENCES seller.store_closures (store_id, open_closed_at) DEFERRABLE INITIALLY DEFERRED;
 
@@ -792,21 +836,35 @@ CREATE INDEX evidence_accesses_report ON seller.evidence_accesses (report_id, ac
 CREATE INDEX evidence_accesses_request ON seller.evidence_accesses (request_id, accessed_at DESC) WHERE request_id IS NOT NULL;
 CREATE INDEX evidence_accesses_inquiry ON seller.evidence_accesses (inquiry_id, accessed_at DESC) WHERE inquiry_id IS NOT NULL;
 
-CREATE TABLE seller.suspension_periods (
-    period_id  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    store_id   BIGINT NOT NULL REFERENCES seller.stores (store_id),
-    started_at TIMESTAMPTZ NOT NULL,
-    ended_at   TIMESTAMPTZ,
-    CONSTRAINT suspension_periods_ended_check CHECK (ended_at IS NULL OR ended_at >= started_at)
+CREATE TABLE seller.restrictions (
+    id                        UUID PRIMARY KEY,
+    account_id                BIGINT NOT NULL,
+    kind                      TEXT NOT NULL,
+    source_kind               TEXT NOT NULL,
+    source_id                 TEXT NOT NULL,
+    affects_identity          BOOLEAN NOT NULL,
+    starts_at                 TIMESTAMPTZ NOT NULL,
+    ends_at                   TIMESTAMPTZ,
+    lifted_at                 TIMESTAMPTZ,
+    legacy_basis              TEXT,
+    legacy_termination_ground TEXT,
+    legacy_risk_ground        TEXT,
+    CONSTRAINT restrictions_source_key UNIQUE (source_kind, source_id, kind),
+    CONSTRAINT restrictions_kind_check CHECK (kind IN ('SUSPENDED', 'TERMINATED')),
+    CONSTRAINT restrictions_source_kind_check CHECK (source_kind IN ('MEASURE')),
+    CONSTRAINT restrictions_source_id_check CHECK (source_id <> ''),
+    CONSTRAINT restrictions_account_check CHECK (account_id > 0)
 );
-CREATE UNIQUE INDEX suspension_periods_open ON seller.suspension_periods (store_id) WHERE ended_at IS NULL;
+CREATE INDEX restrictions_account ON seller.restrictions (account_id, starts_at, ends_at);
+CREATE INDEX restrictions_active_timed ON seller.restrictions (ends_at, starts_at) WHERE lifted_at IS NULL AND ends_at IS NOT NULL;
+CREATE INDEX restrictions_active_open ON seller.restrictions (starts_at) WHERE lifted_at IS NULL AND ends_at IS NULL;
 
 CREATE TABLE seller.measure_identities (
-    measure_id UUID NOT NULL REFERENCES seller.measures (id),
-    kind       TEXT NOT NULL,
-    key_id     TEXT NOT NULL,
-    hash       BYTEA NOT NULL,
-    PRIMARY KEY (measure_id, kind, hash),
+    restriction_id UUID NOT NULL REFERENCES seller.restrictions (id),
+    kind           TEXT NOT NULL,
+    key_id         TEXT NOT NULL,
+    hash           BYTEA NOT NULL,
+    PRIMARY KEY (restriction_id, kind, hash),
     CONSTRAINT measure_identities_kind_check CHECK (kind IN ('TAX_ID', 'BANK_ACCOUNT')),
     CONSTRAINT measure_identities_key_check CHECK (key_id <> ''),
     CONSTRAINT measure_identities_hash_check CHECK (octet_length(hash) = 32)

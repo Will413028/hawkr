@@ -27,12 +27,18 @@ FROM review.evidence_snapshots WHERE id = ANY(sqlc.arg(ids)::uuid[]) ORDER BY id
 SELECT id, content FROM review.evidence_snapshots WHERE id = sqlc.arg(id) FOR UPDATE;
 
 -- name: ClaimOldEvidenceSnapshots :many
-SELECT id, content FROM review.evidence_snapshots WHERE created_at <= sqlc.arg(older_than) AND id > sqlc.arg(after_id)
-ORDER BY id FOR UPDATE SKIP LOCKED LIMIT sqlc.arg(max_rows);
+SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE 0 END)::bigint AS author_buyer_id, COALESCE(r.buyer_id, 0)::bigint AS review_buyer_id
+FROM review.evidence_snapshots s
+LEFT JOIN review.reviews r ON r.id = s.content_id
+WHERE s.created_at <= sqlc.arg(older_than) AND s.id > sqlc.arg(after_id)
+ORDER BY s.id FOR UPDATE OF s SKIP LOCKED LIMIT sqlc.arg(max_rows);
 
 -- name: ClaimEvidenceSnapshotsOfAuthor :many
-SELECT id, content FROM review.evidence_snapshots WHERE author_kind = 'BUYER' AND author_id = sqlc.arg(author_id) AND id > sqlc.arg(after_id)
-ORDER BY id FOR UPDATE SKIP LOCKED LIMIT sqlc.arg(max_rows);
+SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE 0 END)::bigint AS author_buyer_id, COALESCE(r.buyer_id, 0)::bigint AS review_buyer_id
+FROM review.evidence_snapshots s
+LEFT JOIN review.reviews r ON r.id = s.content_id
+WHERE s.author_kind = 'BUYER' AND s.author_id = sqlc.arg(author_id) AND s.id > sqlc.arg(after_id)
+ORDER BY s.id FOR UPDATE OF s SKIP LOCKED LIMIT sqlc.arg(max_rows);
 
 -- name: DeleteEvidenceSnapshot :exec
 DELETE FROM review.evidence_snapshots WHERE id = sqlc.arg(id);

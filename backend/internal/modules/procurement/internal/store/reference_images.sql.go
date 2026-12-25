@@ -14,18 +14,19 @@ import (
 
 const deleteBuyerReferenceImages = `-- name: DeleteBuyerReferenceImages :many
 UPDATE procurement.request_reference_images i SET deleted_at = $1
-WHERE i.request_id IN (SELECT r.id FROM procurement.requests r WHERE r.buyer_id = $2) AND i.deleted_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id)
+WHERE i.request_id IN (SELECT r.id FROM procurement.requests r WHERE r.buyer_id = $2) AND i.request_id <> ALL($3::uuid[]) AND i.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL)
 RETURNING i.asset_id
 `
 
 type DeleteBuyerReferenceImagesParams struct {
-	Now     *time.Time
-	BuyerID *int64
+	Now          *time.Time
+	BuyerID      *int64
+	KeptRequests []uuid.UUID
 }
 
 func (q *Queries) DeleteBuyerReferenceImages(ctx context.Context, arg DeleteBuyerReferenceImagesParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, deleteBuyerReferenceImages, arg.Now, arg.BuyerID)
+	rows, err := q.db.Query(ctx, deleteBuyerReferenceImages, arg.Now, arg.BuyerID, arg.KeptRequests)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +48,7 @@ func (q *Queries) DeleteBuyerReferenceImages(ctx context.Context, arg DeleteBuye
 const deleteRequestReferenceImages = `-- name: DeleteRequestReferenceImages :many
 UPDATE procurement.request_reference_images i SET deleted_at = $1
 WHERE i.request_id = $2 AND i.deleted_at IS NULL
-  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id)
+  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL)
 RETURNING i.asset_id
 `
 
@@ -103,7 +104,7 @@ func (q *Queries) InsertReferenceImage(ctx context.Context, arg InsertReferenceI
 }
 
 const listBuyerReferenceImages = `-- name: ListBuyerReferenceImages :many
-SELECT i.id, i.request_id, i.asset_id, i.object_key, i.upload_digest, i.created_at, i.deleted_at FROM procurement.request_reference_images i JOIN procurement.requests r ON r.id = i.request_id
+SELECT i.id, i.request_id, i.asset_id, i.object_key, i.upload_digest, i.created_at, i.deleted_at, i.public_withdrawn FROM procurement.request_reference_images i JOIN procurement.requests r ON r.id = i.request_id
 WHERE i.id = ANY($1::uuid[]) AND r.buyer_id = $2
 `
 
@@ -129,6 +130,7 @@ func (q *Queries) ListBuyerReferenceImages(ctx context.Context, arg ListBuyerRef
 			&i.UploadDigest,
 			&i.CreatedAt,
 			&i.DeletedAt,
+			&i.PublicWithdrawn,
 		); err != nil {
 			return nil, err
 		}
@@ -140,8 +142,43 @@ func (q *Queries) ListBuyerReferenceImages(ctx context.Context, arg ListBuyerRef
 	return items, nil
 }
 
+const listDeactivatedBuyersWithPublicImages = `-- name: ListDeactivatedBuyersWithPublicImages :many
+SELECT DISTINCT r.buyer_id::bigint AS buyer_id
+FROM procurement.requests r JOIN procurement.request_reference_images i ON i.request_id = r.id
+WHERE r.buyer_id > $1::bigint
+  AND r.buyer_id IN (SELECT c.buyer_id FROM buyer.pub_closed_buyers() c)
+  AND i.deleted_at IS NULL AND NOT i.public_withdrawn
+ORDER BY buyer_id
+LIMIT $2::int
+`
+
+type ListDeactivatedBuyersWithPublicImagesParams struct {
+	AfterID int64
+	MaxRows int32
+}
+
+func (q *Queries) ListDeactivatedBuyersWithPublicImages(ctx context.Context, arg ListDeactivatedBuyersWithPublicImagesParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listDeactivatedBuyersWithPublicImages, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReferenceImages = `-- name: ListReferenceImages :many
-SELECT id, request_id, asset_id, object_key, upload_digest, created_at, deleted_at FROM procurement.request_reference_images WHERE id = ANY($1::uuid[])
+SELECT id, request_id, asset_id, object_key, upload_digest, created_at, deleted_at, public_withdrawn FROM procurement.request_reference_images WHERE id = ANY($1::uuid[])
 `
 
 func (q *Queries) ListReferenceImages(ctx context.Context, ids []uuid.UUID) ([]ProcurementRequestReferenceImage, error) {
@@ -161,6 +198,7 @@ func (q *Queries) ListReferenceImages(ctx context.Context, ids []uuid.UUID) ([]P
 			&i.UploadDigest,
 			&i.CreatedAt,
 			&i.DeletedAt,
+			&i.PublicWithdrawn,
 		); err != nil {
 			return nil, err
 		}
@@ -170,4 +208,59 @@ func (q *Queries) ListReferenceImages(ctx context.Context, ids []uuid.UUID) ([]P
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockBuyerPublicReferenceImages = `-- name: LockBuyerPublicReferenceImages :many
+SELECT i.id, i.asset_id FROM procurement.request_reference_images i JOIN procurement.requests r ON r.id = i.request_id
+WHERE r.buyer_id = $1 AND i.deleted_at IS NULL AND NOT i.public_withdrawn
+ORDER BY i.id
+FOR UPDATE OF i
+`
+
+type LockBuyerPublicReferenceImagesRow struct {
+	ID      uuid.UUID
+	AssetID uuid.UUID
+}
+
+func (q *Queries) LockBuyerPublicReferenceImages(ctx context.Context, buyerID *int64) ([]LockBuyerPublicReferenceImagesRow, error) {
+	rows, err := q.db.Query(ctx, lockBuyerPublicReferenceImages, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockBuyerPublicReferenceImagesRow{}
+	for rows.Next() {
+		var i LockBuyerPublicReferenceImagesRow
+		if err := rows.Scan(&i.ID, &i.AssetID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markReferenceImageWithdrawn = `-- name: MarkReferenceImageWithdrawn :exec
+UPDATE procurement.request_reference_images SET public_withdrawn = TRUE WHERE id = $1
+`
+
+func (q *Queries) MarkReferenceImageWithdrawn(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, markReferenceImageWithdrawn, id)
+	return err
+}
+
+const repointReferenceImage = `-- name: RepointReferenceImage :exec
+UPDATE procurement.request_reference_images SET asset_id = $1, public_withdrawn = TRUE WHERE id = $2
+`
+
+type RepointReferenceImageParams struct {
+	KeptAssetID uuid.UUID
+	ID          uuid.UUID
+}
+
+func (q *Queries) RepointReferenceImage(ctx context.Context, arg RepointReferenceImageParams) error {
+	_, err := q.db.Exec(ctx, repointReferenceImage, arg.KeptAssetID, arg.ID)
+	return err
 }

@@ -5,6 +5,8 @@ import {
 	createRouterTransport,
 } from "@connectrpc/connect";
 import { BuyerProcurementAppService } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
+import type { ErrorRef } from "@/lib/errors/coded";
+import { errorRefTextFor } from "@/lib/i18n/error-ref-text";
 
 export type ProcurementHandlers = Record<
 	string,
@@ -47,7 +49,9 @@ export function fakeProcurementClient(handlers: ProcurementHandlers) {
 }
 
 const closedStoreText = () => "已關閉的店家";
-const defaultErrorText = (code: number) => `default-${code}`;
+const defaultErrorText = Object.assign((code: number) => `default-${code}`, {
+	coded: (ref: ErrorRef) => errorRefTextFor("zh-TW", ref),
+});
 
 export const uiTextStub = {
 	useUiText: () => closedStoreText,

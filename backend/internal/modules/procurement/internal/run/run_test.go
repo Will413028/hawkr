@@ -18,6 +18,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func newTestHub(max int) *Hub {
@@ -29,13 +30,13 @@ func TestSubscribeRejectsBeyondTheCap(t *testing.T) {
 	runID := uuid.NewV7()
 	var subs []*Subscription
 	for i := 0; i < MaxSubscriptions; i++ {
-		s, err := h.Subscribe(runID)
+		s, err := h.Subscribe(uitext.ZhTW, runID)
 		if err != nil {
 			t.Fatalf("第 %d 條訂閱不該被拒：%v", i+1, err)
 		}
 		subs = append(subs, s)
 	}
-	_, err := h.Subscribe(runID)
+	_, err := h.Subscribe(uitext.ZhTW, runID)
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindResourceExhausted {
 		t.Fatalf("超過上限要回 RESOURCE_EXHAUSTED，實際 %v", err)
@@ -45,7 +46,7 @@ func TestSubscribeRejectsBeyondTheCap(t *testing.T) {
 	if h.Count() != MaxSubscriptions-1 {
 		t.Fatalf("Close 要釋放一個名額且可重複呼叫，Count = %d", h.Count())
 	}
-	if _, err := h.Subscribe(runID); err != nil {
+	if _, err := h.Subscribe(uitext.ZhTW, runID); err != nil {
 		t.Fatalf("釋放名額之後要能再訂閱：%v", err)
 	}
 }
@@ -53,9 +54,9 @@ func TestSubscribeRejectsBeyondTheCap(t *testing.T) {
 func TestNotifyWakesOnlyTheSubscribersOfThatRun(t *testing.T) {
 	h := newTestHub(10)
 	a, b := uuid.NewV7(), uuid.NewV7()
-	sa1, _ := h.Subscribe(a)
-	sa2, _ := h.Subscribe(a)
-	sb, _ := h.Subscribe(b)
+	sa1, _ := h.Subscribe(uitext.ZhTW, a)
+	sa2, _ := h.Subscribe(uitext.ZhTW, a)
+	sb, _ := h.Subscribe(uitext.ZhTW, b)
 	h.notify(a)
 	h.notify(a)
 	for _, s := range []*Subscription{sa1, sa2} {
@@ -272,13 +273,13 @@ func TestRunLockingPathsGoThroughTheOrderedLockHelpers(t *testing.T) {
 }
 
 func TestLockErrMapsAMissingRowToNotFound(t *testing.T) {
-	if apperr.KindOf(lockErr(pgx.ErrNoRows, "鎖提問的 run")) != apperr.KindNotFound {
+	if apperr.KindOf(lockErr(uitext.ZhTW, pgx.ErrNoRows, "鎖提問的 run")) != apperr.KindNotFound {
 		t.Fatal("ErrNoRows 要對應 NOT_FOUND")
 	}
-	if claimed, err := claimResult(lockErr(pgx.ErrNoRows, "鎖被回答的中斷")); claimed || err != nil {
+	if claimed, err := claimResult(lockErr(uitext.ZhTW, pgx.ErrNoRows, "鎖被回答的中斷")); claimed || err != nil {
 		t.Fatalf("NOT_FOUND 要讓領取略過：%v %v", claimed, err)
 	}
-	if apperr.KindOf(lockErr(errors.New("boom"), "x")) == apperr.KindNotFound {
+	if apperr.KindOf(lockErr(uitext.ZhTW, errors.New("boom"), "x")) == apperr.KindNotFound {
 		t.Fatal("其他錯誤不是 NOT_FOUND")
 	}
 }

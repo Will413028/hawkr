@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -21,33 +22,62 @@ import (
 const (
 	requestKeyMax  = 128
 	failedProvider = "provider_failed"
+
+	stateRefunding = "REFUNDING"
+	stateSucceeded = "SUCCEEDED"
+	stateFailed    = "FAILED"
+	stateAnomaly   = "ANOMALY"
 )
 
 var errUnknownRefundState = errors.New("charge: provider 回了不認得的退款狀態")
 
-func refundTarget(state RefundState) (model.RefundStatus, bool) {
+func refundTarget(state RefundState) (string, bool) {
 	switch state {
 	case RefundPending:
-		return model.RefundRefunding, true
+		return stateRefunding, true
 	case RefundSucceeded:
-		return model.RefundSucceeded, true
+		return stateSucceeded, true
 	case RefundFailed:
-		return model.RefundFailed, true
+		return stateFailed, true
 	case RefundUnknown:
 		return "", false
 	}
 	return "", false
 }
 
-func refundSettled(cur store.PaymentRefund, externalID string, target model.RefundStatus) bool {
-	if cur.ExternalRefundID == nil || *cur.ExternalRefundID != externalID {
-		return false
+type transition int
+
+const (
+	transitionWrite transition = iota
+	transitionSettled
+	transitionLate
+	transitionReversed
+	transitionAttach
+	transitionOrphan
+	transitionIgnore
+)
+
+func transitionOf(a store.PaymentRefundAttempt, target string) transition {
+	current, linked := derefString(a.State), a.ExternalRefundID != nil
+	switch {
+	case current == target && linked:
+		return transitionSettled
+	case revivable(a) && target != stateFailed:
+		return transitionLate
+	case (current == stateSucceeded || current == stateFailed) && target == stateRefunding && linked:
+		return transitionSettled
+	case current == stateFailed && target == stateFailed:
+		return transitionAttach
+	case current == stateFailed:
+		return transitionOrphan
+	case current == stateAnomaly && target == stateFailed:
+		return transitionIgnore
+	case current == stateAnomaly:
+		return transitionOrphan
+	case current == stateSucceeded && target == stateFailed:
+		return transitionReversed
 	}
-	if cur.Status == string(target) {
-		return true
-	}
-	terminal := cur.Status == string(model.RefundSucceeded) || cur.Status == string(model.RefundFailed)
-	return terminal && target == model.RefundRefunding
+	return transitionWrite
 }
 
 func providerFailureReason(code string) string {
@@ -63,7 +93,7 @@ func providerFailureReason(code string) string {
 }
 
 func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (model.Refund, error) {
-	if err := s.requireProvider(); err != nil {
+	if err := s.requireProvider(ctx); err != nil {
 		return model.Refund{}, err
 	}
 	if _, ok := db.TxFrom(ctx); ok {
@@ -71,20 +101,20 @@ func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (mod
 	}
 	orderNo, key := strings.TrimSpace(in.OrderNo), strings.TrimSpace(in.RequestKey)
 	if n := utf8.RuneCountInString(orderNo); n < 1 || n > 64 {
-		return model.Refund{}, apperr.InvalidInput("訂單編號長度不合")
+		return model.Refund{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid order number length")
 	}
 	if n := utf8.RuneCountInString(key); n < 1 || n > requestKeyMax {
-		return model.Refund{}, apperr.InvalidInput("退款冪等鍵長度不合")
+		return model.Refund{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid refund request key length")
 	}
 	if in.Amount <= 0 {
-		return model.Refund{}, apperr.InvalidInput("退款金額必須大於零")
+		return model.Refund{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "the refund amount must be positive")
 	}
 	var out store.PaymentRefund
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		pay, err := q.LockPaymentByOrderNo(ctx, orderNo)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這筆付款")
+			return apperr.DeveloperOnly(apperr.KindNotFound, "payment not found")
 		}
 		if err != nil {
 			return err
@@ -96,7 +126,7 @@ func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (mod
 		existing, err := q.RefundByRequestKey(ctx, store.RefundByRequestKeyParams{PaymentOrderID: order.ID, RequestKey: key})
 		if err == nil {
 			if existing.Amount != in.Amount || existing.Auto != in.Auto {
-				return apperr.FailedPrecondition("這把退款冪等鍵已用於內容不同的退款")
+				return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the refund request key was used for a different refund")
 			}
 			out = existing
 			return nil
@@ -105,27 +135,20 @@ func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (mod
 			return err
 		}
 		if pay.Status != string(model.PaymentSucceeded) {
-			return apperr.FailedPrecondition("付款尚未入帳，不能退款")
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the payment has not been captured and cannot be refunded")
 		}
 		totals, err := q.RefundTotals(ctx, order.ID)
 		if err != nil {
 			return err
 		}
-		if in.Amount > order.Amount-totals.NonFailed {
-			return apperr.FailedPrecondition("退款總額超過這張訂單的應收金額")
+		if in.Amount > order.Amount-totals.Withheld {
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the refund total exceeds the order receivable")
 		}
 		if !s.refundable(pay) {
-			return apperr.FailedPrecondition("付款目前不能退款（沒有外部付款或屬於別的付款服務）")
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the payment cannot be refunded by the current provider")
 		}
 		insert := store.InsertRefundParams{
 			ID: s.d.NewID(), PaymentOrderID: order.ID, RequestKey: key, Amount: in.Amount, Currency: order.Currency, Auto: in.Auto, Now: s.d.Now().UTC(),
-		}
-		if order.SettlementCurrency != nil && *order.SettlementCurrency == order.Currency {
-			one, err := numericOf("1")
-			if err != nil {
-				return err
-			}
-			insert.SettlementCurrency, insert.SettlementAmount, insert.ExchangeRate = order.SettlementCurrency, &in.Amount, one
 		}
 		row, err := q.InsertRefund(ctx, insert)
 		if err != nil {
@@ -148,19 +171,23 @@ func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (mod
 	return view, nil
 }
 
+const refundRoutePrefix = "refund/"
+
+func refundRouteKey(externalID string) string { return refundRoutePrefix + externalID }
+
+func refundOfRoute(routeKey string) (externalID string, ok bool) {
+	return strings.CutPrefix(routeKey, refundRoutePrefix)
+}
+
 func (s *Service) refundable(pay store.PaymentPayment) bool {
 	return pay.ExternalPaymentID != nil && pay.Status == string(model.PaymentSucceeded) && pay.Provider == s.d.Provider.Name()
 }
 
 func toRefund(r store.PaymentRefund) model.Refund {
-	out := model.Refund{
+	return model.Refund{
 		ID: r.ID, PaymentOrderID: r.PaymentOrderID, RequestKey: r.RequestKey, Amount: r.Amount, Currency: r.Currency, Auto: r.Auto,
 		Status: model.RefundStatus(r.Status), CreatedAt: r.CreatedAt,
 	}
-	if r.FailureReason != nil {
-		out.FailureReason = *r.FailureReason
-	}
-	return out
 }
 
 func (s *Service) Refund(ctx context.Context, refundID uuid.UUID, final bool) error {
@@ -176,7 +203,7 @@ func (s *Service) Refund(ctx context.Context, refundID uuid.UUID, final bool) er
 }
 
 func (s *Service) refund(ctx context.Context, refundID uuid.UUID) error {
-	if err := s.requireProvider(); err != nil {
+	if err := s.requireProvider(ctx); err != nil {
 		return err
 	}
 	q := store.New(s.d.DB.Conn(ctx))
@@ -187,7 +214,18 @@ func (s *Service) refund(ctx context.Context, refundID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	if row.Status != string(model.RefundPending) {
+	pending := row.Status == string(model.RefundPending)
+	current, err := q.OpenRefundAttempt(ctx, refundID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		if pending {
+			return fmt.Errorf("charge: 退款 %s 待呼叫卻沒有開著的嘗試：%w", refundID, err)
+		}
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if current.State != nil || (!pending && current.CalledAt == nil) {
 		return nil
 	}
 	pay, order, err := paymentOfOrder(ctx, q, row.PaymentOrderID)
@@ -195,14 +233,10 @@ func (s *Service) refund(ctx context.Context, refundID uuid.UUID) error {
 		return err
 	}
 	if !s.refundable(pay) {
-		return s.anomalyRefund(ctx, row, "payment_not_refundable", "")
+		return s.anomalyRefund(ctx, row.ID, current.ID, "payment_not_refundable", "")
 	}
 	now := s.d.Now().UTC()
-	current, err := q.OpenRefundAttempt(ctx, refundID)
-	if err != nil {
-		return fmt.Errorf("charge: 退款 %s 待呼叫卻沒有開著的嘗試：%w", refundID, err)
-	}
-	if !inResendWindow(current.CalledAt, now) {
+	if !pending || !inResendWindow(current.CalledAt, now) {
 		return s.lookupRefund(ctx, row, current, pay, order, now)
 	}
 	called, err := s.markRefundCalled(ctx, refundID, now)
@@ -215,7 +249,7 @@ func (s *Service) refund(ctx context.Context, refundID uuid.UUID) error {
 	switch s.classify(ctx, "create_refund", err) {
 	case callRefused:
 		s.d.Logger.WarnContext(ctx, "payment：provider 永久拒絕建立退款", "refund_id", refundID.String(), "order_no", order.OrderNo, "err", err)
-		return s.failRefund(ctx, refundID, failedRefused)
+		return s.failRefund(ctx, refundID, called.ID, failedRefused)
 	case callRetryable:
 		if !firstCall(current.CalledAt, called.CalledAt, now) {
 			s.d.Logger.WarnContext(ctx, "payment：重送退款被拒絕，但這把鍵之前的呼叫結果不明，不換鍵", "refund_id", refundID.String(), "order_no", order.OrderNo, "err", err)
@@ -233,7 +267,7 @@ func (s *Service) refund(ctx context.Context, refundID uuid.UUID) error {
 		return err
 	case callSucceeded:
 	}
-	return s.acceptRefund(ctx, row, snap)
+	return s.acceptRefund(ctx, row, called.ID, snap)
 }
 
 func (s *Service) lookupRefund(ctx context.Context, row store.PaymentRefund, attempt store.PaymentRefundAttempt, pay store.PaymentPayment, order store.PaymentPaymentOrder, now time.Time) error {
@@ -241,39 +275,38 @@ func (s *Service) lookupRefund(ctx context.Context, row store.PaymentRefund, att
 	defer cancel()
 	snap, found, err := s.d.Provider.FindRefund(callCtx, *pay.ExternalPaymentID, attempt.ID.String(), lookupLowerBound(attempt.CalledAt, attempt.CreatedAt))
 	if err != nil {
-		return s.refundLookupFailed(ctx, row, err)
+		return s.refundLookupFailed(ctx, row, attempt, err)
 	}
-	if err := s.clearRefundLookupFailures(ctx, row, attempt); err != nil {
+	if err := s.clearRefundLookupFailures(ctx, attempt); err != nil {
 		return err
 	}
 	if found {
-		return s.acceptRefund(ctx, row, snap)
+		return s.acceptRefund(ctx, row, attempt.ID, snap)
 	}
 	if now.Sub(*attempt.CalledAt) < NotFoundAfter {
 		return fmt.Errorf("%w：退款 %s", errNotFoundYet, row.ID)
 	}
-	s.d.Logger.WarnContext(ctx, "payment：查回證明 provider 沒有這筆退款，進 FAILED", "refund_id", row.ID.String(), "order_no", order.OrderNo)
-	return s.failRefund(ctx, row.ID, failedNotFound)
+	s.d.Logger.WarnContext(ctx, "payment：查回證明 provider 沒有這筆退款，這次嘗試判失敗", "refund_id", row.ID.String(), "order_no", order.OrderNo)
+	return s.failRefund(ctx, row.ID, attempt.ID, failedNotFound)
 }
 
-func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, snap RefundSnapshot) error {
-	if snap.ExternalID == "" || snap.Amount != row.Amount || snap.Currency != row.Currency || (row.ExternalRefundID != nil && *row.ExternalRefundID != snap.ExternalID) {
-		return s.anomalyRefund(ctx, row, "reply_mismatch", snap.ExternalID)
+func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, attemptID uuid.UUID, snap RefundSnapshot) error {
+	if snap.ExternalID == "" || snap.Amount != row.Amount || snap.Currency != row.Currency {
+		return s.anomalyRefund(ctx, row.ID, attemptID, "reply_mismatch", snap.ExternalID)
 	}
 	target, ok := refundTarget(snap.State)
 	if !ok {
 		return fmt.Errorf("%w：退款 %s", errUnknownRefundState, row.ID)
 	}
-	var reason *string
-	if target == model.RefundFailed {
-		r := providerFailureReason(snap.FailureReason)
-		reason = &r
+	var reason string
+	if target == stateFailed {
+		reason = providerFailureReason(snap.FailureReason)
 	}
 	wctx, cancelWrite := detachedWrite(ctx)
 	defer cancelWrite()
-	orphan, late, reversed := false, false, false
+	mismatch, orphan, late, reversed, duplicated := false, false, false, false, false
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
-		reversed, orphan, late = false, false, false
+		mismatch, orphan, late, reversed, duplicated = false, false, false, false, false
 		q := store.New(s.d.DB.Conn(ctx))
 		_, order, err := lockOrder(ctx, q, row.PaymentOrderID)
 		if err != nil {
@@ -283,55 +316,66 @@ func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, sna
 		if err != nil {
 			return err
 		}
+		attempt, err := q.RefundAttemptByID(ctx, attemptID)
+		if err != nil {
+			return err
+		}
+		if attempt.ExternalRefundID != nil && *attempt.ExternalRefundID != snap.ExternalID {
+			mismatch = true
+			return nil
+		}
 		now := s.d.Now().UTC()
-		recordSettlement := func(r store.PaymentRefund) error {
-			if target == model.RefundFailed {
+		recordSettlement := func() error {
+			if target == stateFailed {
 				return nil
 			}
-			ok, err := s.recordRefundSettlement(ctx, q, r, order, snap)
+			ok, err := s.recordRefundSettlement(ctx, q, row.Currency, attempt, order, snap)
 			if err != nil || !ok {
 				return err
 			}
 			return s.requestSettleOfPayment(ctx, q, order.PaymentID)
 		}
-		written, err := q.ApplyRefundSnapshot(ctx, store.ApplyRefundSnapshotParams{
-			ID: row.ID, Status: string(target), ExternalRefundID: &snap.ExternalID, FailureReason: reason, Now: now,
-		})
-		if errors.Is(err, pgx.ErrNoRows) {
-			if refundSettled(locked, snap.ExternalID, target) {
-				return recordSettlement(locked)
+		switch transitionOf(attempt, target) {
+		case transitionSettled:
+			return recordSettlement()
+		case transitionAttach:
+			_, err = q.SetRefundAttemptResult(ctx, store.SetRefundAttemptResultParams{
+				ID: attempt.ID, CalledAt: &now, ExternalRefundID: &snap.ExternalID, State: attempt.State, FailureReason: attempt.FailureReason, ClosedAt: &now,
+			})
+			return err
+		case transitionOrphan:
+			orphan = true
+			return nil
+		case transitionIgnore:
+			return nil
+		case transitionLate:
+			late = true
+		case transitionReversed:
+			reversed = true
+		case transitionWrite:
+		}
+		write := store.SetRefundAttemptResultParams{ID: attempt.ID, CalledAt: &now, ExternalRefundID: &snap.ExternalID, State: &target}
+		if target != stateRefunding {
+			write.ClosedAt = &now
+		}
+		if target == stateFailed {
+			write.FailureReason = &reason
+		}
+		if _, err := q.SetRefundAttemptResult(ctx, write); err != nil {
+			return conflictOrErr(err)
+		}
+		voided := false
+		if target == stateSucceeded {
+			voided, duplicated, err = s.recordLateSuccess(ctx, q, row.ID, attempt.ID, now)
+			if err != nil {
+				return err
 			}
-			if target == model.RefundFailed {
-				written, err = q.FailSucceededRefund(ctx, store.FailSucceededRefundParams{ID: row.ID, FailureReason: reason, ExternalRefundID: &snap.ExternalID, Now: now})
-				if errors.Is(err, pgx.ErrNoRows) {
-					attached, err := q.AttachFailedRefundExternalID(ctx, store.AttachFailedRefundExternalIDParams{ID: row.ID, ExternalRefundID: &snap.ExternalID})
-					if err != nil || attached == 0 {
-						return err
-					}
-					return q.SettleRefundAttempt(ctx, store.SettleRefundAttemptParams{RefundID: row.ID, Now: now, ExternalRefundID: &snap.ExternalID, State: ptr(string(target))})
-				}
-				if err != nil {
-					return err
-				}
-				reversed = true
-			} else {
-				written, err = q.ReviveRefund(ctx, store.ReviveRefundParams{ID: row.ID, Status: string(target), ExternalRefundID: &snap.ExternalID, FailureReason: reason, Now: now})
-				if errors.Is(err, pgx.ErrNoRows) {
-					orphan = true
-					return nil
-				}
-				if err != nil {
-					return err
-				}
-				late = true
-			}
-		} else if err != nil {
+		}
+		updated, err := s.recompute(ctx, q, row.ID)
+		if err != nil {
 			return err
 		}
-		if err := q.SettleRefundAttempt(ctx, store.SettleRefundAttemptParams{RefundID: row.ID, Now: now, ExternalRefundID: &snap.ExternalID, State: ptr(string(target))}); err != nil {
-			return err
-		}
-		if target == model.RefundFailed {
+		if target == stateFailed || voided || duplicated {
 			err = s.requestSettleWithSiblings(ctx, q, row.PaymentOrderID)
 		} else {
 			err = s.requestSettle(ctx, q, row.PaymentOrderID)
@@ -339,37 +383,50 @@ func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, sna
 		if err != nil {
 			return err
 		}
-		if err := recordSettlement(written); err != nil {
+		if err := recordSettlement(); err != nil {
 			return err
 		}
-		if target == model.RefundRefunding {
+		if voided {
+			if err := s.publishWaiverVoided(ctx, q, updated); err != nil {
+				return err
+			}
+		}
+		status := model.RefundStatus(updated.Status)
+		if updated.Status == locked.Status || (status != model.RefundSucceeded && status != model.RefundNeedsAction) {
 			return nil
 		}
-		return s.publishRefundResult(ctx, q, written, model.RefundStatus(locked.Status))
+		return s.publishRefundResult(ctx, q, updated, model.RefundStatus(locked.Status), reason)
 	})
+	if err == nil && mismatch {
+		return s.anomalyRefund(ctx, row.ID, attemptID, "reply_mismatch", snap.ExternalID)
+	}
 	if err == nil && orphan {
-		s.d.Logger.ErrorContext(ctx, "payment：provider 已建立退款，退款列卻不在可接收的狀態，待人工核對",
+		s.d.Logger.ErrorContext(ctx, "payment：provider 已建立退款，嘗試卻不在可接收的狀態，待人工核對",
 			"refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "refund_external_id", snap.ExternalID)
 	}
 	if err == nil && reversed {
-		s.d.Logger.ErrorContext(ctx, "payment：已成功的退款後來被 provider 回報失敗，列已改記成失敗並排進對平",
+		s.d.Logger.ErrorContext(ctx, "payment：已成功的退款後來被 provider 回報失敗，嘗試已改記成失敗並排進對平",
 			"refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "refund_external_id", snap.ExternalID)
 	}
 	if err == nil && late {
-		s.d.Logger.ErrorContext(ctx, "payment：provider 其實執行了這筆退款，列已改記成接受並排進對平",
+		s.d.Logger.ErrorContext(ctx, "payment：provider 其實執行了這筆退款，嘗試已改記成接受並排進對平",
+			"refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "refund_external_id", snap.ExternalID)
+	}
+	if err == nil && duplicated {
+		s.d.Logger.ErrorContext(ctx, "payment：義務已了結卻又有一次退款成功，記重複退款待辦",
 			"refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "refund_external_id", snap.ExternalID)
 	}
 	return err
 }
 
-func (s *Service) publishRefundResult(ctx context.Context, q *store.Queries, r store.PaymentRefund, previous model.RefundStatus) error {
+func (s *Service) publishRefundResult(ctx context.Context, q *store.Queries, r store.PaymentRefund, previous model.RefundStatus, failureReason string) error {
 	pay, order, err := paymentOfOrder(ctx, q, r.PaymentOrderID)
 	if err != nil {
 		return err
 	}
 	if err := events.Publish(ctx, s.d.Events, model.RefundChanged{
 		OccurredAt: r.UpdatedAt, RefundID: r.ID, PaymentID: pay.ID, OrderNo: order.OrderNo, StoreID: order.StoreID, BuyerID: pay.BuyerID, Amount: r.Amount, Currency: r.Currency,
-		Auto: r.Auto, RequestKey: r.RequestKey, Status: model.RefundStatus(r.Status), Previous: previous, FailureReason: derefString(r.FailureReason),
+		Auto: r.Auto, RequestKey: r.RequestKey, Status: model.RefundStatus(r.Status), Previous: previous, FailureReason: failureReason,
 	}); err != nil {
 		return err
 	}
@@ -396,41 +453,106 @@ func (s *Service) SyncRefund(ctx context.Context, refundID uuid.UUID) (again boo
 	if err != nil {
 		return false, err
 	}
-	if row.ExternalRefundID == nil {
+	attempts, err := q.RefundAttempts(ctx, refundID)
+	if err != nil {
+		return false, err
+	}
+	attempts = slices.DeleteFunc(attempts, func(a store.PaymentRefundAttempt) bool { return a.ExternalRefundID == nil })
+	if len(attempts) == 0 {
 		return false, nil
 	}
 	pay, _, err := paymentOfOrder(ctx, q, row.PaymentOrderID)
 	if err != nil {
 		return false, err
 	}
-	if pay.Provider != s.d.Provider.Name() {
+	p := s.d.Provider
+	if pay.Provider != p.Name() {
 		return false, nil
 	}
-	external, p := *row.ExternalRefundID, s.d.Provider
 	startedAt := s.d.Now().UTC()
-	if row.Status == string(model.RefundRefunding) || row.Status == string(model.RefundSucceeded) {
-		callCtx, cancel := context.WithTimeout(ctx, callTimeout)
-		snap, err := p.GetRefund(callCtx, external)
-		cancel()
-		switch {
-		case errors.Is(err, ErrPermanent) && row.Status == string(model.RefundSucceeded):
-			s.d.Logger.ErrorContext(ctx, "payment：已成功的退款在 provider 查不到，待人工核對", "refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "external_id", external)
-		case errors.Is(err, ErrPermanent):
-			if aerr := s.anomalyRefund(ctx, row, "refund_missing_at_provider", external); aerr != nil {
-				return false, aerr
-			}
-		case err != nil:
+	for _, a := range attempts {
+		if err := s.syncRefundAttempt(ctx, row, a); err != nil {
 			return false, err
-		default:
-			if err := s.acceptRefund(ctx, row, snap); err != nil {
-				return false, err
-			}
 		}
 	}
-	if err := s.markEventsProcessed(ctx, p.Name(), external, startedAt); err != nil {
-		return false, err
+	for _, a := range attempts {
+		if err := s.markEventsProcessed(ctx, p.Name(), refundRouteKey(*a.ExternalRefundID), startedAt); err != nil {
+			return false, err
+		}
+		pending, err := s.d.Inbox.RoutePending(ctx, p.Name(), refundRouteKey(*a.ExternalRefundID))
+		if err != nil {
+			return false, err
+		}
+		again = again || pending
 	}
-	return s.d.Inbox.RoutePending(ctx, p.Name(), external)
+	return again, nil
+}
+
+func (s *Service) syncRefundAttempt(ctx context.Context, row store.PaymentRefund, a store.PaymentRefundAttempt) error {
+	state := derefString(a.State)
+	if state != stateRefunding && state != stateSucceeded && !revivable(a) {
+		return nil
+	}
+	external := *a.ExternalRefundID
+	callCtx, cancel := context.WithTimeout(ctx, callTimeout)
+	snap, err := s.d.Provider.GetRefund(callCtx, external)
+	cancel()
+	switch {
+	case errors.Is(err, ErrPermanent) && state == stateRefunding:
+		return s.anomalyRefund(ctx, row.ID, a.ID, "refund_missing_at_provider", external)
+	case errors.Is(err, ErrPermanent):
+		s.d.Logger.ErrorContext(ctx, "payment：這次退款嘗試在 provider 查不到，待人工核對", "refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "external_id", external)
+		return nil
+	case err != nil:
+		return err
+	}
+	return s.acceptRefund(ctx, row, a.ID, snap)
+}
+
+func (s *Service) AdoptRefund(ctx context.Context, externalID string) error {
+	if s.d.Provider == nil {
+		return nil
+	}
+	if _, ok := db.TxFrom(ctx); ok {
+		return errInTransaction
+	}
+	p := s.d.Provider
+	startedAt := s.d.Now().UTC()
+	callCtx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	snap, err := p.GetRefund(callCtx, externalID)
+	if errors.Is(err, ErrPermanent) {
+		return s.markEventsProcessed(ctx, p.Name(), refundRouteKey(externalID), startedAt)
+	}
+	if err != nil {
+		return err
+	}
+	attemptID, err := uuid.Parse(snap.AttemptID)
+	if err != nil {
+		return s.markEventsProcessed(ctx, p.Name(), refundRouteKey(externalID), startedAt)
+	}
+	q := store.New(s.d.DB.Conn(ctx))
+	attempt, err := q.RefundAttemptByID(ctx, attemptID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return s.markEventsProcessed(ctx, p.Name(), refundRouteKey(externalID), startedAt)
+	}
+	if err != nil {
+		return err
+	}
+	row, err := q.RefundByID(ctx, attempt.RefundID)
+	if err != nil {
+		return err
+	}
+	pay, _, err := paymentOfOrder(ctx, q, row.PaymentOrderID)
+	if err != nil {
+		return err
+	}
+	if pay.Provider == p.Name() {
+		if err := s.acceptRefund(ctx, row, attempt.ID, snap); err != nil {
+			return err
+		}
+	}
+	return s.markEventsProcessed(ctx, p.Name(), refundRouteKey(externalID), startedAt)
 }
 
 func (s *Service) markRefundCalled(ctx context.Context, refundID uuid.UUID, now time.Time) (*store.PaymentRefundAttempt, error) {
@@ -477,13 +599,13 @@ func (s *Service) rotateRefundAttempt(ctx context.Context, refundID, attemptID u
 	})
 }
 
-func (s *Service) refundLookupFailed(ctx context.Context, row store.PaymentRefund, cause error) error {
+func (s *Service) refundLookupFailed(ctx context.Context, row store.PaymentRefund, attempt store.PaymentRefundAttempt, cause error) error {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	var n int32
 	err := s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		var err error
-		n, err = store.New(s.d.DB.Conn(ctx)).BumpRefundLookupFailures(ctx, store.BumpRefundLookupFailuresParams{RefundID: row.ID, Now: s.d.Now().UTC()})
+		n, err = store.New(s.d.DB.Conn(ctx)).BumpRefundLookupFailures(ctx, store.BumpRefundLookupFailuresParams{RefundID: row.ID, AttemptID: attempt.ID, Now: s.d.Now().UTC()})
 		if errors.Is(err, pgx.ErrNoRows) {
 			n = 0
 			return nil
@@ -494,39 +616,52 @@ func (s *Service) refundLookupFailed(ctx context.Context, row store.PaymentRefun
 		return errors.Join(cause, err)
 	}
 	if n >= LookupFailureLimit {
-		return s.anomalyRefund(ctx, row, "lookup_failed", "")
+		return s.anomalyRefund(ctx, row.ID, attempt.ID, "lookup_failed", "")
 	}
 	return fmt.Errorf("charge: 退款 %s 查回失敗：%w", row.ID, cause)
 }
 
-func (s *Service) clearRefundLookupFailures(ctx context.Context, row store.PaymentRefund, attempt store.PaymentRefundAttempt) error {
+func (s *Service) clearRefundLookupFailures(ctx context.Context, attempt store.PaymentRefundAttempt) error {
 	if attempt.LookupFailures == 0 {
 		return nil
 	}
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
-		return store.New(s.d.DB.Conn(ctx)).ClearRefundLookupFailures(ctx, row.ID)
+		return store.New(s.d.DB.Conn(ctx)).ClearRefundLookupFailures(ctx, attempt.ID)
 	})
 }
 
-func (s *Service) anomalyRefund(ctx context.Context, row store.PaymentRefund, reason, detail string) error {
+func (s *Service) anomalyRefund(ctx context.Context, refundID, attemptID uuid.UUID, reason, detail string) error {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
-		_, err := store.New(s.d.DB.Conn(ctx)).AnomalyRefund(ctx, store.AnomalyRefundParams{ID: row.ID, Reason: &reason, Now: s.d.Now().UTC()})
-		if errors.Is(err, pgx.ErrNoRows) {
-			s.d.Logger.ErrorContext(ctx, "payment：退款與 provider 對不起來，但列不在可進 ANOMALY 的狀態，列不變，待人工核對 provider", "refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "reason", reason, "external_id", detail)
+		q := store.New(s.d.DB.Conn(ctx))
+		locked, err := q.LockRefund(ctx, refundID)
+		if err != nil {
+			return err
+		}
+		attempt, err := q.RefundAttemptByID(ctx, attemptID)
+		if err != nil {
+			return err
+		}
+		if current := derefString(attempt.State); current != "" && current != stateRefunding {
+			s.d.Logger.ErrorContext(ctx, "payment：退款與 provider 對不起來，但嘗試不在可進 ANOMALY 的狀態，列不變，待人工核對 provider", "refund_id", refundID.String(), "payment_order_id", locked.PaymentOrderID.String(), "reason", reason, "external_id", detail)
 			return nil
 		}
-		if err == nil {
-			s.d.Logger.ErrorContext(ctx, "payment：退款進 ANOMALY，待人工核對 provider", "refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "reason", reason, "external_id", detail)
+		state := stateAnomaly
+		if _, err := q.SetRefundAttemptResult(ctx, store.SetRefundAttemptResultParams{ID: attemptID, State: &state, FailureReason: &reason}); err != nil {
+			return err
 		}
-		return err
+		if _, err := s.recompute(ctx, q, refundID); err != nil {
+			return err
+		}
+		s.d.Logger.ErrorContext(ctx, "payment：退款進 ANOMALY，待人工核對 provider", "refund_id", refundID.String(), "payment_order_id", locked.PaymentOrderID.String(), "reason", reason, "external_id", detail)
+		return nil
 	})
 }
 
-func (s *Service) failRefund(ctx context.Context, refundID uuid.UUID, reason string) error {
+func (s *Service) failRefund(ctx context.Context, refundID, attemptID uuid.UUID, reason string) error {
 	wctx, cancel := detachedWrite(ctx)
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
@@ -538,19 +673,32 @@ func (s *Service) failRefund(ctx context.Context, refundID uuid.UUID, reason str
 		if _, _, err := lockOrder(ctx, q, prev.PaymentOrderID); err != nil {
 			return err
 		}
-		if _, err := q.LockRefund(ctx, refundID); err != nil {
+		locked, err := q.LockRefund(ctx, refundID)
+		if err != nil {
 			return err
 		}
-		r, err := q.FailRefundCall(ctx, store.FailRefundCallParams{ID: refundID, FailureReason: &reason, Now: s.d.Now().UTC()})
-		if errors.Is(err, pgx.ErrNoRows) {
+		attempt, err := q.RefundAttemptByID(ctx, attemptID)
+		if err != nil {
+			return err
+		}
+		if attempt.State != nil {
 			return nil
 		}
+		now := s.d.Now().UTC()
+		state := stateFailed
+		if _, err := q.SetRefundAttemptResult(ctx, store.SetRefundAttemptResultParams{ID: attemptID, State: &state, FailureReason: &reason, ClosedAt: &now}); err != nil {
+			return err
+		}
+		updated, err := s.recompute(ctx, q, refundID)
 		if err != nil {
 			return err
 		}
 		if err := s.requestSettleWithSiblings(ctx, q, prev.PaymentOrderID); err != nil {
 			return err
 		}
-		return s.publishRefundResult(ctx, q, r, model.RefundStatus(prev.Status))
+		if updated.Status == locked.Status || updated.Status != string(model.RefundNeedsAction) {
+			return nil
+		}
+		return s.publishRefundResult(ctx, q, updated, model.RefundStatus(locked.Status), reason)
 	})
 }

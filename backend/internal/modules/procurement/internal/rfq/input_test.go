@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func directRecipients() PreviewPublicationInput {
@@ -32,7 +33,7 @@ func TestCheckInputReportsEachInvalidInputOnItsField(t *testing.T) {
 	} {
 		in := directRecipients()
 		tc.edit(&in)
-		_, err := checkInput(in)
+		_, err := checkInput(uitext.ZhTW, in)
 		if tc.field == "" {
 			if err != nil {
 				t.Errorf("%s：不該有錯：%v", tc.name, err)
@@ -49,7 +50,7 @@ func TestCheckInputReportsEachInvalidInputOnItsField(t *testing.T) {
 func TestCheckInputReturnsTheTrimmedNote(t *testing.T) {
 	in := directRecipients()
 	in.BuyerNote = "  請盡快 \n"
-	note, err := checkInput(in)
+	note, err := checkInput(uitext.ZhTW, in)
 	if err != nil || note != "請盡快" {
 		t.Fatalf("note = %q err = %v", note, err)
 	}

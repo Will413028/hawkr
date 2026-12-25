@@ -59,7 +59,7 @@ func New(d Deps) *Service { return &Service{d: d} }
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
 func orderNotFound(l uitext.Locale) error {
-	return model.WithReason(apperr.NotFound("%s", text.ReviewOrderNotFound(l)), model.ReasonOrderNotFound)
+	return model.WithReason(apperr.ForUser(apperr.KindNotFound, text.ReviewOrderNotFound(l)), model.ReasonOrderNotFound)
 }
 
 func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Review, error) {
@@ -74,7 +74,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 	case errors.Is(err, model.ErrOrderNotFound):
 		return model.Review{}, orderNotFound(l)
 	case err != nil:
-		return model.Review{}, apperr.WithCause(apperr.Unavailable("%s", text.ReviewOrderUnavailable(l)), err)
+		return model.Review{}, apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.ReviewOrderUnavailable(l)), err)
 	}
 	if order.BuyerID != in.BuyerID {
 		return model.Review{}, orderNotFound(l)
@@ -90,14 +90,14 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 		return model.Review{}, err
 	}
 	if inactive {
-		return model.Review{}, apperr.FailedPrecondition("%s", text.ReviewAuthorInactive(l))
+		return model.Review{}, apperr.ForUser(apperr.KindFailedPrecondition, text.ReviewAuthorInactive(l))
 	}
 	if err := windowRefusal(order.CompletedAt, s.d.Now()); err != nil {
 		return model.Review{}, err
 	}
 	item, ok := findItem(order.Items, in.OrderItemID)
 	if !ok {
-		return model.Review{}, apperr.InvalidInputOn([]string{"OrderItemID"}, "%s", text.ReviewItemNotInOrder(l))
+		return model.Review{}, apperr.ForUser(apperr.KindInvalidInput, text.ReviewItemNotInOrder(l)).On("OrderItemID")
 	}
 	if err := productRefusal(item.ProductID); err != nil {
 		return model.Review{}, err
@@ -105,7 +105,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 
 	orderStore, err := s.d.Stores.Store(ctx, order.StoreID)
 	if err != nil {
-		return model.Review{}, apperr.WithCause(apperr.Unavailable("%s", text.ReviewOrderUnavailable(l)), err)
+		return model.Review{}, apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.ReviewOrderUnavailable(l)), err)
 	}
 
 	var uploader media.Uploader
@@ -122,7 +122,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 		q := s.q(ctx)
 		if err := s.d.Buyers.LockActive(ctx, in.BuyerID); err != nil {
 			if k := apperr.KindOf(err); k == apperr.KindFailedPrecondition || k == apperr.KindNotFound {
-				return apperr.FailedPrecondition("%s", text.ReviewAuthorInactive(l))
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.ReviewAuthorInactive(l))
 			}
 			return err
 		}
@@ -133,7 +133,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 			Rating: rating, Content: optional(content), SkuName: item.SkuName, Price: item.Price, Currency: orderStore.Currency, CreatedAt: now,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return model.WithReason(apperr.AlreadyExists("the order item has already been reviewed"), model.ReasonAlreadyExists)
+			return model.WithReason(apperr.DeveloperOnly(apperr.KindAlreadyExists, "the order item has already been reviewed"), model.ReasonAlreadyExists)
 		}
 		if err != nil {
 			return err
@@ -170,16 +170,16 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitInput) (model.Revie
 
 func (s *Service) checkSubmit(l uitext.Locale, in *model.SubmitInput) (string, int16, error) {
 	if in.OrderNo == "" {
-		return "", 0, apperr.InvalidInputOn([]string{"OrderNo"}, "%s", text.ReviewOrderRequired(l))
+		return "", 0, apperr.ForUser(apperr.KindInvalidInput, text.ReviewOrderRequired(l)).On("OrderNo")
 	}
 	if in.OrderItemID == uuid.Nil() {
-		return "", 0, apperr.InvalidInputOn([]string{"OrderItemID"}, "%s", text.ReviewOrderItemInvalid(l))
+		return "", 0, apperr.ForUser(apperr.KindInvalidInput, text.ReviewOrderItemInvalid(l)).On("OrderItemID")
 	}
 	if in.Rating < model.MinRating || in.Rating > model.MaxRating {
-		return "", 0, apperr.InvalidInputOn([]string{"Rating"}, "%s", text.ReviewRatingInvalid(l))
+		return "", 0, apperr.ForUser(apperr.KindInvalidInput, text.ReviewRatingInvalid(l)).On("Rating")
 	}
 	if len(in.StagedTokens) > model.MaxImages {
-		return "", 0, apperr.InvalidInputOn([]string{"StagedTokens"}, "%s", text.ReviewTooManyImages(l, text.ReviewTooManyImagesArgs{Max: model.MaxImages}))
+		return "", 0, apperr.ForUser(apperr.KindInvalidInput, text.ReviewTooManyImages(l, text.ReviewTooManyImagesArgs{Max: model.MaxImages})).On("StagedTokens")
 	}
 	tokens := make([]string, len(in.StagedTokens))
 	seen := make(map[string]struct{}, len(tokens))
@@ -187,24 +187,24 @@ func (s *Service) checkSubmit(l uitext.Locale, in *model.SubmitInput) (string, i
 		t = strings.TrimSpace(t)
 		field := apperr.IndexedField("StagedTokens", i)
 		if t == "" {
-			return "", 0, apperr.InvalidInputOn([]string{field}, "%s", text.ReviewStagedTokenBlank(l))
+			return "", 0, apperr.ForUser(apperr.KindInvalidInput, text.ReviewStagedTokenBlank(l)).On(field)
 		}
 		if _, dup := seen[t]; dup {
-			return "", 0, apperr.InvalidInputOn([]string{field}, "%s", text.ReviewStagedTokenDuplicate(l))
+			return "", 0, apperr.ForUser(apperr.KindInvalidInput, text.ReviewStagedTokenDuplicate(l)).On(field)
 		}
 		seen[t] = struct{}{}
 		tokens[i] = t
 	}
 	in.StagedTokens = tokens
 	if !utf8.ValidString(in.Content) {
-		return "", 0, apperr.InvalidInputOn([]string{"Content"}, "%s", text.ReviewContentInvalidText(l))
+		return "", 0, apperr.ForUser(apperr.KindInvalidInput, text.ReviewContentInvalidText(l)).On("Content")
 	}
 	content := trimtext.Trim(in.Content)
 	if utf8.RuneCountInString(content) > model.MaxContentRunes {
-		return "", 0, apperr.InvalidInputOn([]string{"Content"}, "%s", text.ReviewContentTooLong(l, text.ReviewContentTooLongArgs{Max: model.MaxContentRunes}))
+		return "", 0, apperr.ForUser(apperr.KindInvalidInput, text.ReviewContentTooLong(l, text.ReviewContentTooLongArgs{Max: model.MaxContentRunes})).On("Content")
 	}
 	if hit, _ := textfilter.Check(content); hit {
-		return "", 0, model.WithReason(apperr.InvalidInputOn([]string{"Content"}, "%s", text.ReviewModerationRejected(l)), model.ReasonModerationRejected)
+		return "", 0, model.WithReason(apperr.ForUser(apperr.KindInvalidInput, text.ReviewModerationRejected(l)).On("Content"), model.ReasonModerationRejected)
 	}
 	return content, int16(in.Rating), nil
 }
@@ -237,17 +237,17 @@ func (s *Service) Reply(ctx context.Context, in model.ReplyInput) (model.Review,
 		return model.Review{}, err
 	}
 	if !utf8.ValidString(in.Content) {
-		return model.Review{}, apperr.InvalidInputOn([]string{"Content"}, "%s", text.ReviewReplyInvalidText(l))
+		return model.Review{}, apperr.ForUser(apperr.KindInvalidInput, text.ReviewReplyInvalidText(l)).On("Content")
 	}
 	content := trimtext.Trim(in.Content)
 	if content == "" {
-		return model.Review{}, apperr.InvalidInputOn([]string{"Content"}, "%s", text.ReviewReplyRequired(l))
+		return model.Review{}, apperr.ForUser(apperr.KindInvalidInput, text.ReviewReplyRequired(l)).On("Content")
 	}
 	if utf8.RuneCountInString(content) > model.MaxContentRunes {
-		return model.Review{}, apperr.InvalidInputOn([]string{"Content"}, "%s", text.ReviewReplyTooLong(l, text.ReviewReplyTooLongArgs{Max: model.MaxContentRunes}))
+		return model.Review{}, apperr.ForUser(apperr.KindInvalidInput, text.ReviewReplyTooLong(l, text.ReviewReplyTooLongArgs{Max: model.MaxContentRunes})).On("Content")
 	}
 	if hit, _ := textfilter.Check(content); hit {
-		return model.Review{}, model.WithReason(apperr.InvalidInputOn([]string{"Content"}, "%s", text.ReviewModerationRejected(l)), model.ReasonModerationRejected)
+		return model.Review{}, model.WithReason(apperr.ForUser(apperr.KindInvalidInput, text.ReviewModerationRejected(l)).On("Content"), model.ReasonModerationRejected)
 	}
 
 	var out model.Review
@@ -255,7 +255,7 @@ func (s *Service) Reply(ctx context.Context, in model.ReplyInput) (model.Review,
 		q := s.q(ctx)
 		if _, err := q.LockReview(ctx, in.ReviewID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.NotFound("%s", text.ReviewNotFound(l))
+				return apperr.ForUser(apperr.KindNotFound, text.ReviewNotFound(l))
 			}
 			return err
 		}
@@ -295,17 +295,17 @@ func (s *Service) diagnoseReply(ctx context.Context, q *store.Queries, in model.
 	existing, err := q.GetReviewForDiagnosis(ctx, in.ReviewID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return apperr.NotFound("%s", text.ReviewNotFound(l))
+		return apperr.ForUser(apperr.KindNotFound, text.ReviewNotFound(l))
 	case err != nil:
 		return err
 	case existing.StoreID != in.Store.StoreID:
-		return apperr.PermissionDenied("%s", text.ReviewNotYourReview(l))
+		return apperr.ForUser(apperr.KindPermissionDenied, text.ReviewNotYourReview(l))
 	case existing.AuthorInactive:
-		return apperr.NotFound("%s", text.ReviewNotFound(l))
+		return apperr.ForUser(apperr.KindNotFound, text.ReviewNotFound(l))
 	case existing.Hidden:
-		return model.WithReason(apperr.FailedPrecondition("the review is hidden"), model.ReasonHidden)
+		return model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the review is hidden"), model.ReasonHidden)
 	case existing.ReplyTakenDown:
-		return model.WithReason(apperr.FailedPrecondition("the reply to the review was taken down"), model.ReasonReplyTakenDown)
+		return model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the reply to the review was taken down"), model.ReasonReplyTakenDown)
 	}
 	return errReplyRefusalUnexplained
 }
@@ -320,7 +320,7 @@ func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, err
 		q := s.q(ctx)
 		r, err := q.LockReview(ctx, in.ReviewID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("%s", text.HideReviewNotFound())
+			return apperr.ForUser(apperr.KindNotFound, text.HideReviewNotFound())
 		}
 		if err != nil {
 			return err
@@ -350,20 +350,20 @@ func (s *Service) Hide(ctx context.Context, in model.HideInput) (model.Hide, err
 func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hide, error) {
 	in.Reason = trimtext.Trim(in.Reason)
 	if in.AdminID <= 0 {
-		return model.Hide{}, apperr.InvalidInputOn([]string{"AdminID"}, "%s", text.HideAdminRequired())
+		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideAdminRequired()).On("AdminID")
 	}
 	if !utf8.ValidString(in.Reason) {
-		return model.Hide{}, apperr.InvalidInputOn([]string{"Reason"}, "%s", text.HideTextInvalid())
+		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideTextInvalid()).On("Reason")
 	}
 	if n := utf8.RuneCountInString(in.Reason); n < 1 || n > model.MaxHideReasonRunes {
-		return model.Hide{}, apperr.InvalidInputOn([]string{"Reason"}, "%s", text.HideRestoreReason(text.HideRestoreReasonArgs{Max: model.MaxHideReasonRunes}))
+		return model.Hide{}, apperr.ForUser(apperr.KindInvalidInput, text.HideRestoreReason(text.HideRestoreReasonArgs{Max: model.MaxHideReasonRunes})).On("Reason")
 	}
 	var out model.Hide
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		r, err := q.LockReview(ctx, in.ReviewID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("%s", text.HideReviewNotFound())
+			return apperr.ForUser(apperr.KindNotFound, text.HideReviewNotFound())
 		}
 		if err != nil {
 			return err
@@ -374,9 +374,9 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreInput) (model.Hid
 			if active, aerr := q.HasActiveHide(ctx, in.ReviewID); aerr != nil {
 				return aerr
 			} else if active {
-				return apperr.FailedPrecondition("%s", text.HideSourceMismatch())
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.HideSourceMismatch())
 			}
-			return apperr.FailedPrecondition("%s", text.HideNotHidden())
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.HideNotHidden())
 		}
 		if err != nil {
 			return err
@@ -402,23 +402,23 @@ func (s *Service) aggregateChanged(ctx context.Context, q *store.Queries, storeI
 
 func checkReason(in model.HideInput) error {
 	if in.AdminID <= 0 {
-		return apperr.InvalidInputOn([]string{"AdminID"}, "%s", text.HideAdminRequired())
+		return apperr.ForUser(apperr.KindInvalidInput, text.HideAdminRequired()).On("AdminID")
 	}
 	valid := false
 	for _, c := range policy.CommunityAssessable() {
 		valid = valid || string(c) == in.Category
 	}
 	if !valid {
-		return apperr.InvalidInputOn([]string{"Category"}, "%s", text.HideCategoryInvalid())
+		return apperr.ForUser(apperr.KindInvalidInput, text.HideCategoryInvalid()).On("Category")
 	}
 	if !utf8.ValidString(in.Text) || !utf8.ValidString(in.SourceRef) {
-		return apperr.InvalidInputOn([]string{"Text"}, "%s", text.HideTextInvalid())
+		return apperr.ForUser(apperr.KindInvalidInput, text.HideTextInvalid()).On("Text")
 	}
 	if utf8.RuneCountInString(in.Text) > model.MaxHideReasonRunes {
-		return apperr.InvalidInputOn([]string{"Text"}, "%s", text.HideReasonTooLong(text.HideReasonTooLongArgs{Max: model.MaxHideReasonRunes}))
+		return apperr.ForUser(apperr.KindInvalidInput, text.HideReasonTooLong(text.HideReasonTooLongArgs{Max: model.MaxHideReasonRunes})).On("Text")
 	}
 	if utf8.RuneCountInString(in.SourceRef) > model.MaxSourceRefRunes {
-		return apperr.InvalidInputOn([]string{"SourceRef"}, "%s", text.HideSourceRefTooLong(text.HideSourceRefTooLongArgs{Max: model.MaxSourceRefRunes}))
+		return apperr.ForUser(apperr.KindInvalidInput, text.HideSourceRefTooLong(text.HideSourceRefTooLongArgs{Max: model.MaxSourceRefRunes})).On("SourceRef")
 	}
 	return nil
 }

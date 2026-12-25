@@ -69,9 +69,274 @@
       },
       "description": "賣家需確認的事項：買家填了數量與單位。"
     },
+    "error.answer_blank": {
+      "message": "回答的文字不能是空白",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.answer_exactly_one": {
+      "message": "要選一個選項、輸入文字，或略過，三者恰好一個",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.answer_integer_required": {
+      "message": "要輸入整數",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.answer_too_long": {
+      "message": "回答的文字不能超過 {max} 個字元",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.approval_not_found": {
+      "message": "找不到這份發布核准",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.buyer_note_too_long": {
+      "message": "補充說明最多 {max} 個字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.candidate_not_found": {
+      "message": "找不到這個候選",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.candidate_required": {
+      "message": "至少要選一個候選",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.candidate_search_not_found": {
+      "message": "找不到這次候選搜尋",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.candidate_set_not_found": {
+      "message": "找不到這個候選集",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.conversation_deleted": {
+      "message": "這次送出的對話已經刪除",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.conversation_not_found": {
+      "message": "找不到這個對話",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.deadline_invalid": {
+      "message": "回覆期限不是合法的日期",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.deadline_past": {
+      "message": "回覆期限不得早於今天",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.deadline_too_far": {
+      "message": "回覆期限不得晚於 {max} 天後",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.delivery_area_required": {
+      "message": "要選一個送達地點",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.handling_days_range": {
+      "message": "出貨工作日數必須在 {min} 到 {max} 之間",
+      "params": {
+        "max": {
+          "type": "integer"
+        },
+        "min": {
+          "type": "integer"
+        }
+      },
+      "description": "賣家回價時的錯誤。"
+    },
+    "error.handling_days_required": {
+      "message": "請填寫付款後幾個工作日內出貨",
+      "description": "賣家回價時的錯誤。"
+    },
+    "error.inquiry_not_found": {
+      "message": "找不到這筆詢價",
+      "description": "賣家回價時的錯誤。"
+    },
+    "error.interrupt_not_found": {
+      "message": "找不到這個待回答的問題",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.item_ambiguous": {
+      "message": "這個品項說法對不到唯一的分類，請改用一般訊息描述",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.message_empty": {
+      "message": "訊息不能是空的",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.message_too_long": {
+      "message": "訊息不能超過 {max} 個字元",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.nothing_to_rewind": {
+      "message": "這個欄位沒有可以倒回的內容",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.offered_quantity_range": {
+      "message": "供貨數量必須是 1 到 {max} 的整數",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "賣家回價時的錯誤。"
+    },
+    "error.option_or_text_required": {
+      "message": "要選一個選項，或輸入文字",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.price_overflow": {
+      "message": "數量與單價相乘超出可算的範圍，請縮小單價範圍",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.price_range_invalid": {
+      "message": "預期單價的下界與上界必須是正整數，且下界不大於上界",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.promised_date_invalid": {
+      "message": "預計到貨日不是合法的日期",
+      "description": "賣家回價時的錯誤。"
+    },
+    "error.publication_not_found": {
+      "message": "找不到這次發布",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.quantity_not_skippable": {
+      "message": "數量不能略過",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.quantity_or_unit_required": {
+      "message": "要輸入數量，或選一個單位",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.quantity_required": {
+      "message": "要輸入數量",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.quote_amount_negative": {
+      "message": "{field}不可為負數",
+      "params": {
+        "field": {
+          "type": "string"
+        }
+      },
+      "description": "賣家回價時的錯誤。"
+    },
+    "error.quote_not_found": {
+      "message": "找不到這則回價",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.quote_text_invalid_characters": {
+      "message": "{field}含有無法使用的字元",
+      "params": {
+        "field": {
+          "type": "string"
+        }
+      },
+      "description": "賣家回價時的錯誤。"
+    },
+    "error.quote_text_too_long": {
+      "message": "{field}不得超過 {max} 個字",
+      "params": {
+        "field": {
+          "type": "string"
+        },
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "賣家回價時的錯誤。"
+    },
+    "error.quote_version_not_found": {
+      "message": "找不到這個版本的回價",
+      "description": "買家操作採購時的錯誤。"
+    },
     "error.range_currency_mismatch": {
       "message": "報價的幣別與買家要求的價格範圍幣別不同，無法報價",
       "description": "報價被擋的原因：報價幣別與買家價格範圍的幣別不一致，不換算。"
+    },
+    "error.reference_image_not_found": {
+      "message": "找不到這張參考圖",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.reference_images_duplicate": {
+      "message": "參考圖重複",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.reference_images_spec_only": {
+      "message": "只有規格能附參考圖",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.reference_images_too_many": {
+      "message": "參考圖最多 {max} 張",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.request_conversation_not_found": {
+      "message": "找不到這張需求的對話",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.request_not_found": {
+      "message": "找不到這張需求",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.run_not_found": {
+      "message": "找不到這次處理",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.submit_too_frequent": {
+      "message": "送出得太頻繁，請稍後再試",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.title_invalid": {
+      "message": "標題需為 1 到 {max} 個字元，不含換行",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.too_many_runs": {
+      "message": "同時進行中的採購已達上限，請等目前的完成後再送出",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.too_many_watchers": {
+      "message": "目前觀看的人數太多，請稍後再試",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.unit_required": {
+      "message": "要選一個單位",
+      "description": "買家操作採購時的錯誤。"
+    },
+    "error.valid_days_invalid": {
+      "message": "報價有效天數必須是 7、14、30、60 或 90",
+      "description": "賣家回價時的錯誤。"
     },
     "fact.pair": {
       "message": "{label}：{content}",
@@ -136,6 +401,30 @@
     "prompt.unit": {
       "message": "這批貨要用什麼單位計算？",
       "description": "問題卡問句：數量已知而單位未知時的單位追問。"
+    },
+    "quote.field.deviation": {
+      "message": "與需求的差異",
+      "description": "賣家報價表單的欄位名稱，嵌在錯誤句裡。"
+    },
+    "quote.field.goods_amount": {
+      "message": "貨款",
+      "description": "賣家報價表單的欄位名稱，嵌在錯誤句裡。"
+    },
+    "quote.field.shipping_amount": {
+      "message": "運費",
+      "description": "賣家報價表單的欄位名稱，嵌在錯誤句裡。"
+    },
+    "quote.field.spec_note": {
+      "message": "規格說明",
+      "description": "賣家報價表單的欄位名稱，嵌在錯誤句裡。"
+    },
+    "quote.field.terms_note": {
+      "message": "交易條件",
+      "description": "賣家報價表單的欄位名稱，嵌在錯誤句裡。"
+    },
+    "quote.field.total_amount": {
+      "message": "總金額",
+      "description": "賣家報價表單的欄位名稱，嵌在錯誤句裡。"
     },
     "reject.budget_range": {
       "message": "單價預算需介於 1 與 {max} 元之間",

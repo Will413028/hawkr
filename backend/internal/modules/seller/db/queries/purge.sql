@@ -6,39 +6,10 @@ WHERE s.status = 'CLOSED'
   AND CASE WHEN sqlc.arg(second_stage)::boolean THEN s.retired_at IS NOT NULL AND s.pii_purged_at IS NULL ELSE s.retired_at IS NULL END
   AND (sqlc.narg(store_ids)::bigint[] IS NULL OR s.store_id = ANY(sqlc.narg(store_ids)::bigint[]))
   AND (sqlc.narg(after_store_id)::bigint IS NULL OR s.store_id > sqlc.narg(after_store_id)::bigint)
-  AND sqlc.arg(now)::timestamptz > CASE
-        WHEN c.closed_by = 'TERMINATION'
-        THEN GREATEST(
-          c.closed_at + make_interval(hours => sqlc.arg(hours)::int),
-          (SELECT max(lt.starts_at) FROM seller.measures lt
-           WHERE lt.account_id = s.account_id AND lt.kind = 'TERMINATION' AND lt.status = 'ENFORCED') + make_interval(hours => sqlc.arg(appeal_window_hours)::int))
-        ELSE c.closed_at + make_interval(hours => sqlc.arg(hours)::int)
-      END
+  AND sqlc.arg(now)::timestamptz > c.closed_at + make_interval(hours => sqlc.arg(hours)::int)
 ORDER BY s.store_id
 LIMIT sqlc.arg(batch_limit)
 FOR UPDATE OF s SKIP LOCKED;
-
--- name: StoreHolds :many
-SELECT s.store_id,
-       EXISTS (
-         SELECT 1
-         FROM seller.measures tm
-         WHERE tm.account_id = s.account_id AND tm.kind = 'TERMINATION' AND tm.status = 'ENFORCED'
-           AND EXISTS (
-             SELECT 1 FROM seller.measure_requests r
-             WHERE r.state = 'PENDING' AND r.measure_id IN (tm.id, tm.derived_from_measure_id)
-           )
-       )::boolean AS appeal_hold,
-       EXISTS (
-         SELECT 1
-         FROM seller.authority_order_targets pt
-         JOIN seller.authority_orders po ON po.id = pt.order_id
-         WHERE pt.account_id = s.account_id AND (pt.store_id IS NULL OR pt.store_id = s.store_id)
-           AND po.revoked_at IS NULL AND po.hold_until > sqlc.arg(now)::timestamptz
-       )::boolean AS preservation_hold
-FROM seller.stores s
-WHERE s.store_id = ANY(sqlc.arg(store_ids)::bigint[])
-ORDER BY s.store_id;
 
 -- name: RetireStores :many
 UPDATE seller.stores
@@ -91,13 +62,19 @@ WHERE a.store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND s.store_id = a.store_i
 RETURNING a.application_id;
 
 -- name: ExpiredIdentityHashStores :many
-SELECT DISTINCT a.source_store_id AS store_id
-FROM seller.account_identity_hashes a
-JOIN seller.store_closures c ON c.store_id = a.source_store_id AND c.reopened_at IS NULL
-WHERE sqlc.arg(now)::timestamptz > c.closed_at + make_interval(hours => sqlc.arg(hours)::int)
-  AND (sqlc.narg(after_store_id)::bigint IS NULL OR a.source_store_id > sqlc.narg(after_store_id)::bigint)
-ORDER BY a.source_store_id
-LIMIT sqlc.arg(batch_limit);
+SELECT s.store_id, s.account_id
+FROM seller.stores s
+WHERE EXISTS (
+    SELECT 1
+    FROM seller.account_identity_hashes a
+    JOIN seller.store_closures c ON c.store_id = a.source_store_id AND c.reopened_at IS NULL
+    WHERE a.source_store_id = s.store_id
+      AND sqlc.arg(now)::timestamptz > c.closed_at + make_interval(hours => sqlc.arg(hours)::int)
+  )
+  AND (sqlc.narg(after_store_id)::bigint IS NULL OR s.store_id > sqlc.narg(after_store_id)::bigint)
+ORDER BY s.store_id
+LIMIT sqlc.arg(batch_limit)
+FOR UPDATE OF s SKIP LOCKED;
 
 -- name: DeleteExpiredAccountIdentityHashes :execrows
 DELETE FROM seller.account_identity_hashes a

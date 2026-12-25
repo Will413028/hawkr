@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type purgeHold struct {
@@ -97,7 +99,7 @@ func TestPurgeRechecksTheAppealHoldAfterLockingTheCandidates(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, old := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	closedAt := f.now
 	f.now = closedAt.Add(10 * 24 * time.Hour)
@@ -113,6 +115,9 @@ func TestPurgeRechecksTheAppealHoldAfterLockingTheCandidates(t *testing.T) {
 	_, err = writer.Exec(ctx, `INSERT INTO seller.measure_requests (id, measure_id, kind, state, reason, revision, submitted_at, basis)
 		SELECT gen_random_uuid(), id, 'APPEAL', 'PENDING', '異議', current_revision, $2, basis FROM seller.measures WHERE id = $1`, m.ID, f.now)
 	must(t, err)
+	_, err = writer.Exec(ctx, `INSERT INTO preservation.holds (subject_kind, owner_module, subject_id, holder_kind, holder_id, placed_at)
+		VALUES ('STORE', 'seller', ($1::bigint)::text, 'APPEAL', gen_random_uuid(), $2)`, old.StoreID, f.now)
+	must(t, err)
 
 	h := f.holdPurgeAfterCandidates(t)
 	must(t, writer.Commit(ctx))
@@ -122,38 +127,42 @@ func TestPurgeRechecksTheAppealHoldAfterLockingTheCandidates(t *testing.T) {
 	}
 }
 
-func (f *fixture) pushBackAppealDeadline(t *testing.T, measureID any) {
+func (f *fixture) holdTerminationLonger(t *testing.T, storeID int64, measureID uuid.UUID) {
 	t.Helper()
-	_, err := f.db.Pool().Exec(context.Background(), "UPDATE seller.measures SET starts_at = $2, created_at = $2 WHERE id = $1", measureID, f.now)
+	tag, err := f.db.Pool().Exec(context.Background(), `UPDATE preservation.holds SET until = $3
+		WHERE subject_kind = 'STORE' AND subject_id = ($1::bigint)::text AND holder_id = $2`, storeID, measureID, f.now.Add(time.Hour))
 	must(t, err)
+	if tag.RowsAffected() != 1 {
+		t.Fatalf("要有終止的保留列：%d", tag.RowsAffected())
+	}
 }
 
-func TestRetireRechecksTheDueTimeAfterLockingTheCandidates(t *testing.T) {
+func TestRetireRechecksTheTerminationHoldAfterLockingTheCandidates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	_, s, m := f.terminated(t, GroundCeasedBusiness)
 	f.now = m.StartsAt.Add(4416*time.Hour + time.Hour)
 	h := f.holdPurgeAfterCandidates(t)
-	f.pushBackAppealDeadline(t, m.ID)
+	f.holdTerminationLonger(t, s.StoreID, m.ID)
 	h.release(t)
 	if f.retired(t, s.StoreID) {
-		t.Fatal("再判斷看到申覆期限往後，這一輪不能退場")
+		t.Fatal("鎖住之後看到保留，這一輪不能退場")
 	}
 }
 
-func TestPurgeRechecksTheDueTimeAfterLockingTheCandidates(t *testing.T) {
+func TestPurgeRechecksTheTerminationHoldAfterLockingTheCandidates(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	_, s, m := f.terminated(t, GroundCeasedBusiness)
 	f.now = m.StartsAt.Add(4416*time.Hour + time.Hour)
 	h := f.holdPurgeStageTwoAfterCandidates(t)
-	f.pushBackAppealDeadline(t, m.ID)
+	f.holdTerminationLonger(t, s.StoreID, m.ID)
 	h.release(t)
 	if !f.retired(t, s.StoreID) {
 		t.Fatal("第一段已退場")
 	}
 	if f.purged(t, s.StoreID) {
-		t.Fatal("再判斷看到申覆期限往後，這一輪不能清個資")
+		t.Fatal("鎖住之後看到保留，這一輪不能清個資")
 	}
 }
 
@@ -195,7 +204,7 @@ func TestAppealStillWorksWhenAnOlderStintOfTheAccountWasRetired(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	accountID, old := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	f.now = f.now.Add(StoreRetireAfter + time.Second)
 	_, err = f.module.PurgePII(ctx)
@@ -220,7 +229,7 @@ func TestSuspensionAppealStillWorksAfterTheSelfClosedStoreWasRetired(t *testing.
 	ctx := context.Background()
 	accountID, s := f.open(t)
 	m := f.suspend(t, s.StoreID)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	f.now = f.now.Add(StoreRetireAfter + time.Second)
 	_, err = f.module.PurgePII(ctx)
@@ -245,7 +254,7 @@ func TestNoticeTerminationAppealStillWorksAfterTheSelfClosedStoreWasRetired(t *t
 	accountID, s := f.open(t)
 	notice := f.terminate(t, s.StoreID, GroundNotice)
 	f.now = f.now.Add(time.Hour)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	f.now = f.now.Add(StoreRetireAfter + time.Second)
 	_, err = f.module.PurgePII(ctx)
@@ -269,7 +278,7 @@ func TestLinkedSourceAppealBlocksThePurgeOfTheLinkedAccount(t *testing.T) {
 	ctx := context.Background()
 	accountA, sA, _ := f.submittedCompany(t, taxIDOne)
 	accountB, sB, _ := f.submittedCompany(t, taxIDOne)
-	_, err := f.module.CloseCurrent(ctx, accountB)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountB)
 	must(t, err)
 	closedAt := f.now
 	f.now = closedAt.Add(10 * 24 * time.Hour)
@@ -315,7 +324,7 @@ func TestLinkedSourceAppealLockedFirstMakesThePurgeSkipTheLinkedAccount(t *testi
 	ctx := context.Background()
 	accountA, sA, _ := f.submittedCompany(t, taxIDOne)
 	accountB, sB, _ := f.submittedCompany(t, taxIDOne)
-	_, err := f.module.CloseCurrent(ctx, accountB)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountB)
 	must(t, err)
 	closedAt := f.now
 	f.now = closedAt.Add(10 * 24 * time.Hour)

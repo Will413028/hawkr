@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import BrandLogoLoader from "@/components/shared/BrandLogoLoader";
 import Button from "@/components/ui/Button";
@@ -130,6 +131,7 @@ export function SellerHeaderLoader({
 	resource?: SellerNavbarResource;
 	onboarding?: boolean;
 }) {
+	const te = useTranslations("errors.shell");
 	const { signOut } = useAuth();
 	const { state, retry } = useSellerNavbarModule(resource);
 	const [isSigningOut, setIsSigningOut] = React.useState(false);
@@ -169,7 +171,7 @@ export function SellerHeaderLoader({
 		>
 			{isError ? (
 				<span className="mr-auto text-sm text-hk-muted" role="alert">
-					賣家導覽載入失敗
+					{te("sellerNavFailed")}
 				</span>
 			) : (
 				<span
@@ -211,6 +213,7 @@ export function SellerMenuLoader({
 	chrome,
 	resource = sellerNavbarResource,
 }: SellerMenuProps & { resource?: SellerNavbarResource }) {
+	const te = useTranslations("errors.shell");
 	const { state, retry } = useSellerNavbarModule(resource);
 	const [isSigningOut, setIsSigningOut] = React.useState(false);
 	const signOutPendingRef = React.useRef(false);
@@ -244,7 +247,7 @@ export function SellerMenuLoader({
 			{isError ? (
 				<>
 					<span role="alert" className="sr-only">
-						賣家選單載入失敗
+						{te("sellerMenuFailed")}
 					</span>
 					<Button
 						data-seller-menu-retry

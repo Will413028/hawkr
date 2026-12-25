@@ -6,6 +6,7 @@ import type {
 } from "@hawkr/api/gen/hawkr/buyer/v1alpha1/buyer_pb";
 import { ProductAvailability } from "@hawkr/api/gen/hawkr/catalog/v1alpha1/catalog_pb";
 import { catalogProductAvailability } from "@hawkr/ui-text/keys";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppImage from "@/components/shared/AppImage";
 import Avatar from "@/components/shared/Avatar";
@@ -19,13 +20,14 @@ import {
 import { SellerPageShell } from "@/components/shared/SellerPageShell";
 import Button from "@/components/ui/Button";
 import { AccountEmptyStateIcon } from "@/features/account/components/AccountEmptyIcon";
+import { errorRef } from "@/lib/errors/coded";
 import { productCardPriceRange } from "@/lib/favorites/price";
 import {
 	browsableFavorites,
 	isUnreachableFavorite,
 } from "@/lib/favorites/visible";
 import { useFavorites, useFollowing } from "@/lib/hooks/useAccount";
-import { useUiText } from "@/lib/i18n/ui-text";
+import { useErrorRefText, useUiText } from "@/lib/i18n/ui-text";
 import { imageUri } from "@/lib/media/image";
 import { storeCardView } from "@/lib/seller/storeCardView";
 import { useStoreCardText } from "@/lib/seller/useStoreCardViews";
@@ -34,9 +36,6 @@ const TAB_LABELS: Record<string, string> = {
 	products: "商品",
 	sellers: "追蹤賣家",
 };
-
-const SELLER_DEGRADED_MESSAGE =
-	"部分追蹤的賣家資訊暫時載入不到，稍後重新整理即可；你的追蹤並沒有異動。";
 
 function formatPriceRange(min?: number, max?: number): string {
 	const hasMin = typeof min === "number" && min > 0;
@@ -55,6 +54,8 @@ export default function FavoritesClient() {
 	const [actionError, setActionError] = React.useState<string | null>(null);
 	const pendingActionRef = React.useRef<string | null>(null);
 	const ut = useUiText();
+	const errorRefText = useErrorRefText();
+	const te = useTranslations("errors.account");
 	const favorites = useFavorites({ enabled: tab === "products" });
 	const following = useFollowing({ enabled: tab === "sellers" });
 
@@ -69,7 +70,7 @@ export default function FavoritesClient() {
 		try {
 			await request();
 		} catch {
-			setActionError("操作失敗，請稍後再試");
+			setActionError(errorRefText(errorRef("common.actionFailed")));
 		} finally {
 			pendingActionRef.current = null;
 			setPendingAction(null);
@@ -270,7 +271,7 @@ export default function FavoritesClient() {
 							<p role="alert">{following.error || actionError}</p>
 						)}
 						{!following.error && hasUnloadableSellers ? (
-							<p role="alert">{SELLER_DEGRADED_MESSAGE}</p>
+							<p role="alert">{te("followedSellersDegraded")}</p>
 						) : null}
 						{following.loading && visibleSellers.length === 0 ? (
 							<p>載入中…</p>

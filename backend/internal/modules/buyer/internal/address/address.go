@@ -3,20 +3,23 @@ package address
 import (
 	"context"
 	"errors"
-	"github.com/jackc/pgx/v5"
 	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/phone"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Deps struct {
@@ -30,14 +33,16 @@ type Service struct {
 
 func New(deps Deps) *Service { return &Service{deps: deps} }
 
-func Validate(input *model.AddressInput) error {
+const maxReceiverName = 100
+
+func Validate(l uitext.Locale, input *model.AddressInput) error {
 	input.ReceiverName = strings.TrimSpace(input.ReceiverName)
-	if n := utf8.RuneCountInString(input.ReceiverName); n < 1 || n > 100 {
-		return apperr.InvalidInputOn([]string{"ReceiverName"}, "收件人姓名長度必須為 1 到 100 個字")
+	if n := utf8.RuneCountInString(input.ReceiverName); n < 1 || n > maxReceiverName {
+		return apperr.ForUser(apperr.KindInvalidInput, text.BuyerReceiverNameInvalid(l, text.BuyerReceiverNameInvalidArgs{Max: maxReceiverName})).On("ReceiverName")
 	}
 	input.ReceiverPhone = phone.NormalizeToLocal(input.ReceiverPhone)
 	if !phone.Valid(input.ReceiverPhone) {
-		return apperr.InvalidInputOn([]string{"ReceiverPhone"}, "收件人電話不合法")
+		return apperr.ForUser(apperr.KindInvalidInput, text.BuyerReceiverPhoneInvalid(l)).On("ReceiverPhone")
 	}
 	postal, err := postaladdr.Normalize(input.Postal, postaladdr.ForShipping(), "address.postal_address")
 	if err != nil {
@@ -152,16 +157,17 @@ func (service *Service) Get(ctx context.Context, buyerID, addressID int64) (mode
 	}
 	addressRow, err := store.New(service.deps.DB.Conn(ctx)).Address(ctx, store.AddressParams{BuyerID: buyerID, AddressID: addressID})
 	if err != nil {
-		return model.Address{}, addressError(err)
+		return model.Address{}, addressError(ctx, err)
 	}
 	return toAddress(addressRow), nil
 }
 
 func (service *Service) Add(ctx context.Context, input model.AddressInput) (model.Address, error) {
+	l := uitext.LocaleFrom(ctx)
 	if err := model.Positive(input.BuyerID); err != nil {
 		return model.Address{}, err
 	}
-	if err := Validate(&input); err != nil {
+	if err := Validate(l, &input); err != nil {
 		return model.Address{}, err
 	}
 	var result store.BuyerShippingAddress
@@ -175,7 +181,7 @@ func (service *Service) Add(ctx context.Context, input model.AddressInput) (mode
 			return err
 		}
 		if len(rows) >= model.MaxAddresses {
-			return apperr.FailedPrecondition("收貨地址最多 %d 筆，請先刪除不用的地址", model.MaxAddresses)
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.BuyerAddressLimit(l, text.BuyerAddressLimitArgs{Max: model.MaxAddresses}))
 		}
 		def := input.IsDefault || len(rows) == 0
 		if def {
@@ -199,7 +205,7 @@ func (service *Service) Add(ctx context.Context, input model.AddressInput) (mode
 		return err
 	})
 	if err != nil {
-		return model.Address{}, addressError(err)
+		return model.Address{}, addressError(ctx, err)
 	}
 	return toAddress(result), nil
 }
@@ -209,9 +215,9 @@ func (service *Service) Update(ctx context.Context, input model.AddressInput) (m
 		return model.Address{}, err
 	}
 	if input.ExpectedVersion <= 0 {
-		return model.Address{}, apperr.InvalidInputOn([]string{"ExpectedVersion"}, "必須提供讀取時的版本")
+		return model.Address{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "expected version is required").On("ExpectedVersion")
 	}
-	if err := Validate(&input); err != nil {
+	if err := Validate(uitext.LocaleFrom(ctx), &input); err != nil {
 		return model.Address{}, err
 	}
 	var result store.BuyerShippingAddress
@@ -222,10 +228,10 @@ func (service *Service) Update(ctx context.Context, input model.AddressInput) (m
 		}
 		old, err := queries.Address(ctx, store.AddressParams{BuyerID: input.BuyerID, AddressID: input.AddressID})
 		if err != nil {
-			return addressError(err)
+			return addressError(ctx, err)
 		}
 		if old.Version != input.ExpectedVersion {
-			return apperr.VersionConflict("the address was modified")
+			return apperr.DeveloperOnly(apperr.KindVersionConflict, "the address was modified")
 		}
 		def := input.IsDefault || old.IsDefault
 		changed := old.ReceiverName != input.ReceiverName ||
@@ -257,12 +263,12 @@ func (service *Service) Update(ctx context.Context, input model.AddressInput) (m
 			Version:            input.ExpectedVersion,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.VersionConflict("the address was modified")
+			return apperr.DeveloperOnly(apperr.KindVersionConflict, "the address was modified")
 		}
 		return err
 	})
 	if err != nil {
-		return model.Address{}, addressError(err)
+		return model.Address{}, addressError(ctx, err)
 	}
 	return toAddress(result), nil
 }
@@ -278,11 +284,11 @@ func (service *Service) Delete(ctx context.Context, buyerID, addressID, expected
 		}
 		_, err := queries.Address(ctx, store.AddressParams{BuyerID: buyerID, AddressID: addressID})
 		if err != nil {
-			return addressError(err)
+			return addressError(ctx, err)
 		}
 		if _, err := queries.DeleteAddress(ctx, store.DeleteAddressParams{BuyerID: buyerID, AddressID: addressID, CheckVersion: expectedVersion != 0, ExpectedVersion: expectedVersion}); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return apperr.VersionConflict("the address was modified")
+				return apperr.DeveloperOnly(apperr.KindVersionConflict, "the address was modified")
 			}
 			return err
 		}
@@ -290,9 +296,9 @@ func (service *Service) Delete(ctx context.Context, buyerID, addressID, expected
 	})
 }
 
-func addressError(err error) error {
+func addressError(ctx context.Context, err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
-		return apperr.NotFound("找不到地址")
+		return apperr.ForUser(apperr.KindNotFound, text.BuyerAddressNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return err
 }

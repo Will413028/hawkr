@@ -79,38 +79,38 @@ func TestGoldenCoversAudiencesAndLocales(t *testing.T) {
 func TestMissingEnglishFallsBackToChinese(t *testing.T) {
 	zh, _ := For(ZhTW).SellerMeasureKind("WARNING")
 	en, ok := For(EN).SellerMeasureKind("WARNING")
-	if !ok || en != zh || zh != "警告" {
+	if !ok || en.String() != zh.String() || zh.String() != "警告" {
 		t.Errorf("en=%q zh=%q ok=%v", en, zh, ok)
 	}
-	if got := For(EN).CommonUnknown(); got != "未知" {
+	if got := For(EN).CommonUnknown().String(); got != "未知" {
 		t.Errorf("CommonUnknown(en)=%q", got)
 	}
 }
 
 func TestUnknownValuesHaveNoText(t *testing.T) {
 	for _, v := range []string{"", "NOPE", "UNSPECIFIED", "MEASURE_KIND_WARNING"} {
-		if got, ok := For(ZhTW).SellerMeasureKind(v); ok || got != "" {
+		if got, ok := For(ZhTW).SellerMeasureKind(v); ok || got.String() != "" {
 			t.Errorf("SellerMeasureKind(%q) = %q, %v", v, got, ok)
 		}
 	}
-	if got, ok := For(ZhTW).SellerMeasureTitleRisk("NOPE"); ok || got != "" {
+	if got, ok := For(ZhTW).SellerMeasureTitleRisk("NOPE"); ok || got.String() != "" {
 		t.Errorf("SellerMeasureTitleRisk(NOPE) = %q, %v", got, ok)
 	}
-	if got, ok := For(ZhTW).SellerMeasureTitleRisk("FRAUD"); !ok || got != "風險：詐欺" {
+	if got, ok := For(ZhTW).SellerMeasureTitleRisk("FRAUD"); !ok || got.String() != "風險：詐欺" {
 		t.Errorf("SellerMeasureTitleRisk(FRAUD) = %q, %v", got, ok)
 	}
 	for kind, want := range map[string]string{"SUSPENSION": "停權中", "TERMINATION": "合作已終止", "NOPE": "生效中", "": "生效中", "CONTENT_TAKEDOWN": "生效中"} {
-		if got, _ := For(ZhTW).SellerMeasureState("ACTIVE", kind); got != want {
+		if got, _ := For(ZhTW).SellerMeasureState("ACTIVE", kind); got.String() != want {
 			t.Errorf("ACTIVE + %q = %q，要 %q", kind, got, want)
 		}
 	}
-	if got, _ := For(ZhTW).SellerMeasureState("ISSUED", "CONTENT_TAKEDOWN"); got != "已發出" {
+	if got, _ := For(ZhTW).SellerMeasureState("ISSUED", "CONTENT_TAKEDOWN"); got.String() != "已發出" {
 		t.Errorf("ISSUED + CONTENT_TAKEDOWN = %q", got)
 	}
-	if got, ok := For(ZhTW).SellerMeasureKind("CONTENT_TAKEDOWN"); !ok || got != "內容下架" {
+	if got, ok := For(ZhTW).SellerMeasureKind("CONTENT_TAKEDOWN"); !ok || got.String() != "內容下架" {
 		t.Errorf("CONTENT_TAKEDOWN 的名稱 = %q, %v", got, ok)
 	}
-	if got, ok := For(ZhTW).CommonError("CANCELED"); ok || got.Text != "" {
+	if got, ok := For(ZhTW).CommonError("CANCELED"); ok || got.String() != "" {
 		t.Errorf("CANCELED 不顯示文字：%q, %v", got, ok)
 	}
 }
@@ -119,23 +119,23 @@ func TestEveryPolicyCategoryHasACatalogName(t *testing.T) {
 	names := map[policy.Category]string{}
 	for _, c := range policy.Values() {
 		name, ok := For(ZhTW).CommonPolicyCategory(string(c))
-		if !ok || name == "" {
+		if !ok || name.String() == "" {
 			t.Errorf("政策分類 %q 在目錄沒有名稱", c)
 		}
 		for other, taken := range names {
-			if taken == name {
+			if taken == name.String() {
 				t.Errorf("%q 與 %q 的名稱相同：%q", c, other, name)
 			}
 		}
-		names[c] = name
+		names[c] = name.String()
 	}
 	if got := names[policy.Privacy]; got != "不當使用個人資料" {
 		t.Errorf("PRIVACY 的名稱 = %q，術語表是「不當使用個人資料」", got)
 	}
-	if got, ok := For(ZhTW).CommonPolicyCategory("UNAUTHORIZED_SALE"); ok || got != "" {
+	if got, ok := For(ZhTW).CommonPolicyCategory("UNAUTHORIZED_SALE"); ok || got.String() != "" {
 		t.Errorf("改名之前的 UNAUTHORIZED_SALE 不該有名稱：%q, %v", got, ok)
 	}
-	if got, ok := For(ZhTW).CommonPolicyCategory(""); ok || got != "" {
+	if got, ok := For(ZhTW).CommonPolicyCategory(""); ok || got.String() != "" {
 		t.Errorf("空字串（UNSPECIFIED）不該有名稱：%q, %v", got, ok)
 	}
 }
@@ -144,7 +144,7 @@ func TestOmitByAudience(t *testing.T) {
 	if got, ok := For(ZhTW).SellerMeasureRequestStateWithKind("CLOSED", "APPEAL"); ok {
 		t.Errorf("賣家端不顯示 CLOSED，得到 %q", got)
 	}
-	if got, ok := Staff().SellerMeasureRequestStateWithKind("CLOSED", "APPEAL"); !ok || got != "申覆已結案" {
+	if got, ok := Staff().SellerMeasureRequestStateWithKind("CLOSED", "APPEAL"); !ok || got.String() != "申覆已結案" {
 		t.Errorf("staff CLOSED = %q, %v", got, ok)
 	}
 }
@@ -152,10 +152,10 @@ func TestOmitByAudience(t *testing.T) {
 func TestStaffAudience(t *testing.T) {
 	d, _ := For(ZhTW).SellerKYCStatus("SUBMITTED")
 	s, _ := Staff().SellerKYCStatus("SUBMITTED")
-	if d != "審核中" || s != "待審核" {
+	if d.String() != "審核中" || s.String() != "待審核" {
 		t.Errorf("default=%q staff=%q", d, s)
 	}
-	if got, _ := Staff().SellerMeasureKind("WARNING"); got != "警告" {
+	if got, _ := Staff().SellerMeasureKind("WARNING"); got.String() != "警告" {
 		t.Errorf("沒有 staff 的 enum 退回預設受眾：%q", got)
 	}
 	if Staff().Locale() != ZhTW {
@@ -165,7 +165,7 @@ func TestStaffAudience(t *testing.T) {
 
 func TestIntegerIsPlainDecimal(t *testing.T) {
 	got := For(ZhTW).SellerMeasureRejectionCooldownWarning(1234)
-	if !strings.Contains(got, " 1234 日") {
+	if !strings.Contains(got.String(), " 1234 日") {
 		t.Errorf("got %q", got)
 	}
 }

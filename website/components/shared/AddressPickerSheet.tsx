@@ -2,6 +2,7 @@
 
 import "@/styles/features/cart-typography.css";
 
+import { useLocale } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import Button from "@/components/ui/Button";
@@ -14,7 +15,11 @@ interface Props {
 	selectedId: string | null;
 	loading?: boolean;
 	returnPath: string;
-	newAddressArea?: { administrativeArea: string; locality: string };
+	newAddressArea?: {
+		regionCode: string;
+		administrativeArea: string;
+		locality: string;
+	};
 	onSelect: (id: string) => void;
 	onClose: () => void;
 }
@@ -29,10 +34,12 @@ export function AddressPickerSheet({
 	onSelect,
 	onClose,
 }: Props) {
+	const locale = useLocale();
 	const lockedArea = newAddressArea
 		? `&${new URLSearchParams({
 				county: newAddressArea.administrativeArea,
 				town: newAddressArea.locality,
+				region: newAddressArea.regionCode,
 			})}`
 		: "";
 	const newAddressHref = `/account/addresses/new?redirect=${encodeURIComponent(returnPath).replaceAll("%2F", "/")}${lockedArea}`;
@@ -121,7 +128,7 @@ export function AddressPickerSheet({
 														) : null}
 													</strong>
 													<span>{addr.receiverPhone}</span>
-													<span>{addressText(addr)}</span>
+													<span>{addressText(addr, locale)}</span>
 												</div>
 											</button>
 										</li>

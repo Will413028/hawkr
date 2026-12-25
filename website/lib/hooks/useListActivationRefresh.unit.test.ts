@@ -29,6 +29,14 @@ vi.mock("@/lib/auth/context", () => ({
 vi.mock("@/lib/api/main-tab-pages", () => ({
 	fetchCanonicalFeedPage: vi.fn(),
 }));
+vi.mock("@/lib/i18n/ui-text", async (importOriginal) => {
+	const defaults = () => "default-error";
+	return {
+		...(await importOriginal<typeof import("@/lib/i18n/ui-text")>()),
+		useDefaultErrorText: () => defaults,
+	};
+});
+
 const identity = vi.hoisted(() => ({
 	accountId: null as string | null,
 	activeRole: "buyer" as const,

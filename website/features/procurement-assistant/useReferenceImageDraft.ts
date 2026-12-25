@@ -1,5 +1,5 @@
 import * as React from "react";
-import type { AttachedImage } from "./reference-images";
+import { type AttachedImage, withoutRemovedImages } from "./reference-images";
 
 export type ReferenceImageDraft = ReturnType<typeof useReferenceImageDraft>;
 
@@ -14,7 +14,7 @@ export function useReferenceImageDraft(
 	const [uploading, setUploading] = React.useState(false);
 	const changed = draft !== null && draft.revisionId === revisionId;
 	return {
-		images: changed ? draft.images : (saved ?? []),
+		images: changed ? draft.images : withoutRemovedImages(saved ?? []),
 		changed,
 		uploading,
 		setUploading,

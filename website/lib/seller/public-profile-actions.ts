@@ -11,6 +11,7 @@ import { readAdminIdentity } from "@/lib/auth/admin-identity.server";
 import { sessionCookieHeader } from "@/lib/auth/session-cookie.server";
 import { servesWorkspace } from "@/lib/config/workspace-host";
 import { authedTransport, publicTransport } from "@/lib/connect/transport";
+import { CodedError } from "@/lib/errors/coded";
 import { defaultLocale } from "@/lib/intl/locales";
 import { sellerTag } from "@/lib/seo/tags";
 
@@ -60,12 +61,12 @@ export async function revalidateOwnSellerProfile(
 			? await ownStoreIds()
 			: await delegatedStoreIds(delegationSessionId);
 	if (!candidates) {
-		throw new Error("登入狀態已失效，無法更新公開商店頁");
+		throw new CodedError("seller.signedOutPublicPage");
 	}
 
 	const ids = new Set(candidates.filter(validSellerCacheId));
 	if (ids.size === 0) {
-		throw new Error("缺少可更新的商店識別碼");
+		throw new Error("no store identifier to revalidate");
 	}
 
 	for (const id of ids) {

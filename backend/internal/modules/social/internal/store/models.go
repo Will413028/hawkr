@@ -24,6 +24,10 @@ type BuyerPubClosedBuyer struct {
 	BuyerID int64
 }
 
+type BuyerPubErasableBuyer struct {
+	BuyerID int64
+}
+
 type BuyerPubInactiveBuyer struct {
 	BuyerID int64
 }

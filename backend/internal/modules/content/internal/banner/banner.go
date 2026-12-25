@@ -19,6 +19,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -67,22 +68,22 @@ func validateAction(a model.BannerAction) error {
 	case model.BannerActionURL:
 		u, err := url.Parse(a.Target)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return apperr.InvalidInputOn([]string{"Action.Target"}, "網址必須是 http:// 或 https:// 開頭")
+			return apperr.ForUser(apperr.KindInvalidInput, text.BannerUrlScheme()).On("Action.Target")
 		}
 		return nil
 	case model.BannerActionProduct, model.BannerActionPost:
 		if strings.TrimSpace(a.Target) == "" {
-			what := "商品"
+			required := text.BannerProductTargetRequired()
 			if a.Type == model.BannerActionPost {
-				what = "貼文"
+				required = text.BannerPostTargetRequired()
 			}
-			return apperr.InvalidInputOn([]string{"Action.Target"}, "請指定要連到的%s", what)
+			return apperr.ForUser(apperr.KindInvalidInput, required).On("Action.Target")
 		}
 		return nil
 	case "":
-		return apperr.InvalidInputOn([]string{"Action.Type"}, "請選擇點擊行為")
+		return apperr.ForUser(apperr.KindInvalidInput, text.BannerActionRequired()).On("Action.Type")
 	default:
-		return apperr.InvalidInputOn([]string{"Action.Type"}, "不認得的點擊行為")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "unknown banner action type").On("Action.Type")
 	}
 }
 
@@ -96,11 +97,11 @@ func canonicalEntityTarget(a model.BannerAction) (model.BannerAction, uuid.UUID,
 	}
 	id, err := uuid.Parse(strings.TrimSpace(a.Target))
 	if err != nil {
-		what := "商品"
+		invalid := text.BannerProductIdFormat()
 		if a.Type == model.BannerActionPost {
-			what = "貼文"
+			invalid = text.BannerPostIdFormat()
 		}
-		return a, uuid.UUID{}, apperr.InvalidInputOn([]string{"Action.Target"}, "%s ID 格式不正確", what)
+		return a, uuid.UUID{}, apperr.ForUser(apperr.KindInvalidInput, invalid).On("Action.Target")
 	}
 	a.Target = id.String()
 	return a, id, nil
@@ -116,7 +117,7 @@ func (m *Service) checkEntityTarget(ctx context.Context, a model.BannerAction, i
 func (m *Service) checkProductTarget(ctx context.Context, id uuid.UUID) error {
 	if _, err := m.d.Products.PublicProduct(ctx, id, m.d.Now()); err != nil {
 		if errors.Is(err, catalog.ErrProductNotFound) {
-			return apperr.InvalidInputOn([]string{"Action.Target"}, "找不到這個商品，或商品目前不公開")
+			return apperr.ForUser(apperr.KindInvalidInput, text.BannerProductNotPublic()).On("Action.Target")
 		}
 		return fmt.Errorf("content：確認 banner 的商品目標 %s：%w", id, err)
 	}
@@ -129,7 +130,7 @@ func (m *Service) checkPostTarget(ctx context.Context, id uuid.UUID) error {
 		return fmt.Errorf("content：確認 banner 的貼文目標 %s：%w", id, err)
 	}
 	if !readable[id] {
-		return apperr.InvalidInputOn([]string{"Action.Target"}, "找不到這則貼文，或貼文目前不公開")
+		return apperr.ForUser(apperr.KindInvalidInput, text.BannerPostNotPublic()).On("Action.Target")
 	}
 	return nil
 }
@@ -150,14 +151,14 @@ const (
 )
 
 func validateInput(in model.BannerInput) error {
-	if err := validation.RequireText("Title", "標題", in.Title); err != nil {
-		return err
+	if strings.TrimSpace(in.Title) == "" {
+		return apperr.ForUser(apperr.KindInvalidInput, text.BannerTitleRequired()).On("Title")
 	}
 	if utf8.RuneCountInString(in.ButtonText) > maxButtonTextRunes {
-		return apperr.InvalidInputOn([]string{"ButtonText"}, "按鈕文字不可超過 %d 個字", maxButtonTextRunes)
+		return apperr.ForUser(apperr.KindInvalidInput, text.BannerButtonTextTooLong(text.BannerButtonTextTooLongArgs{Max: maxButtonTextRunes})).On("ButtonText")
 	}
 	if in.StartsAt != nil && in.EndsAt != nil && !in.EndsAt.After(*in.StartsAt) {
-		return apperr.InvalidInputOn([]string{"EndsAt"}, "結束時間必須晚於開始時間")
+		return apperr.ForUser(apperr.KindInvalidInput, text.BannerEndsBeforeStart()).On("EndsAt")
 	}
 	return validateAction(in.Action)
 }
@@ -246,7 +247,7 @@ func toBannerPage(rows []store.ContentBanner, size int32) model.BannerPage {
 func (m *Service) Banner(ctx context.Context, id uuid.UUID) (model.Banner, error) {
 	row, err := m.q(ctx).GetBanner(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.Banner{}, apperr.NotFound("找不到這則 banner")
+		return model.Banner{}, apperr.ForUser(apperr.KindNotFound, text.BannerNotFound())
 	}
 	if err != nil {
 		return model.Banner{}, fmt.Errorf("content：讀取 banner %s：%w", id, err)
@@ -263,7 +264,7 @@ func (m *Service) CreateBanner(ctx context.Context, adminID int64, in model.Bann
 		if in.PopupImageToken == "" {
 			fields = append(fields, "PopupImageToken")
 		}
-		return model.Banner{}, apperr.InvalidInputOn(fields, "新增 banner 必須上傳預覽圖與彈窗圖")
+		return model.Banner{}, apperr.ForUser(apperr.KindInvalidInput, text.BannerImagesRequired()).On(fields...)
 	}
 	if err := validateInput(in); err != nil {
 		return model.Banner{}, err
@@ -321,7 +322,7 @@ func (m *Service) CreateBanner(ctx context.Context, adminID int64, in model.Bann
 }
 
 func (m *Service) UpdateBanner(ctx context.Context, input model.UpdateBannerInput) (model.Banner, error) {
-	if err := validation.RequireVersion(" banner ", input.Version); err != nil {
+	if err := validation.RequireVersion("banner", input.Version); err != nil {
 		return model.Banner{}, err
 	}
 	if err := validateInput(input.Banner); err != nil {
@@ -443,13 +444,13 @@ func (m *Service) checkActiveBannerLimit(ctx context.Context, except uuid.UUID) 
 		return fmt.Errorf("content：計算上架中的 banner：%w", err)
 	}
 	if n >= maxActiveBanners {
-		return apperr.FailedPrecondition("上架中的 banner 最多 %d 則，請先下架其他 banner", maxActiveBanners)
+		return apperr.ForUser(apperr.KindFailedPrecondition, text.BannerActiveLimit(text.BannerActiveLimitArgs{Max: maxActiveBanners}))
 	}
 	return nil
 }
 
 func bannerConflict() error {
-	return apperr.VersionConflict("the banner was modified by someone else")
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, "the banner was modified by someone else")
 }
 
 func toBanner(r store.ContentBanner) model.Banner {

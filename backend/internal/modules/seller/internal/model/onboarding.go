@@ -111,11 +111,9 @@ func OnboardingTasksOf(l uitext.Locale, in OnboardingInput) Onboarding {
 		paymentAccountTask(l, in.Store.Conditions, in.Payment),
 		shippingFeeTask(l, in.ShippingFee),
 	}
-	if !in.Store.Can(CapStorefrontWrite) {
-		for i := range tasks {
-			if actionNeedsStorefrontWrite(tasks[i].Action) {
-				tasks[i].Action = OnboardingActionNone
-			}
+	for i := range tasks {
+		if c, ok := capabilityOfAction(tasks[i].Action); ok && !in.Store.Can(c) {
+			tasks[i].Action = OnboardingActionNone
 		}
 	}
 	return Onboarding{Tasks: tasks, Complete: in.Store.Conditions.OnboardingComplete()}
@@ -135,8 +133,20 @@ func shippingFeeTask(l uitext.Locale, read OnboardingShippingFeeRead) Onboarding
 	return t
 }
 
-func actionNeedsStorefrontWrite(a OnboardingAction) bool {
-	return a != OnboardingActionNone && a != OnboardingActionContactSupport
+func capabilityOfAction(a OnboardingAction) (Capability, bool) {
+	switch a {
+	case OnboardingActionNone, OnboardingActionContactSupport:
+		return "", false
+	case OnboardingActionStartPaymentOnboarding:
+		return CapPayoutSetup, true
+	case OnboardingActionEditProfile, OnboardingActionSubmitCertification, OnboardingActionEditShippingFee:
+		return CapStorefrontWrite, true
+	}
+	return CapStorefrontWrite, true
+}
+
+func ClosedStorePaymentTask(l uitext.Locale, s Store, p OnboardingPaymentRead) OnboardingTask {
+	return paymentAccountTask(l, s.Conditions, p)
 }
 
 type onboardingCover struct {
@@ -151,7 +161,7 @@ var requirementCovers = map[Requirement]onboardingCover{
 	RequirementOnboardingComplete: {tasks: []OnboardingTaskID{OnboardingPlatformReview, OnboardingPaymentAccount}},
 	RequirementActive:             {notice: true},
 	RequirementNotSuspended:       {notice: true},
-	RequirementNotPendingDeletion: {notice: true},
+	RequirementNotClosing:         {notice: true},
 }
 
 func requirementsOf(id OnboardingTaskID) []Requirement {
@@ -172,7 +182,7 @@ func profileTask(l uitext.Locale, s Store) OnboardingTask {
 			continue
 		}
 		noun, _ := uitext.For(l).SellerSellerRequirement(string(r))
-		missing = append(missing, noun)
+		missing = append(missing, noun.String())
 	}
 	if len(missing) == 0 {
 		t.State, t.Action, t.Status = OnboardingCompleted, OnboardingActionNone, text.OnboardingProfileCompleted(l)

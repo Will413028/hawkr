@@ -11,7 +11,7 @@ import (
 
 func storeIn(status Status, suspended bool) Store {
 	s := Store{Status: status, Sanctions: NoSanctions(), Conditions: Conditions{
-		Derived: true, Active: status != Closed, NotPendingDeletion: status != PendingDeletion,
+		Derived: true, Active: status != Closed, NotClosing: status != Closing,
 	}}
 	if suspended {
 		s.Sanctions = SanctionedBy(EffectiveMeasure{Kind: MeasureSuspension})
@@ -19,7 +19,7 @@ func storeIn(status Status, suspended bool) Store {
 	return s
 }
 
-var allStatuses = []Status{Active, PendingDeletion, Closed}
+var allStatuses = []Status{Active, Closing, Closed}
 
 func reasonsEqual(got []StoreActionUnavailableReason, want ...StoreActionUnavailableReason) bool {
 	return slices.Equal(got, want)
@@ -47,11 +47,11 @@ func TestStoreActionTextCoversExactlyTheBlockingCombinations(t *testing.T) {
 }
 
 func TestDelegateReasonsFollowTheConditionsNotTheStatus(t *testing.T) {
-	s := Store{Status: Active, Sanctions: NoSanctions(), Conditions: Conditions{Derived: true, Active: false, NotPendingDeletion: true}}
+	s := Store{Status: Active, Sanctions: NoSanctions(), Conditions: Conditions{Derived: true, Active: false, NotClosing: true}}
 	if got := s.ActionUnavailableReasons(StoreActionDelegate); !reasonsEqual(got, StoreReasonStoreClosed) || s.Can(CapStorefrontWrite) {
 		t.Fatalf("Active 但條件說已關閉：%v", got)
 	}
-	s = Store{Status: Closed, Sanctions: NoSanctions(), Conditions: Conditions{Derived: true, Active: true, NotPendingDeletion: true}}
+	s = Store{Status: Closed, Sanctions: NoSanctions(), Conditions: Conditions{Derived: true, Active: true, NotClosing: true}}
 	if got := s.ActionUnavailableReasons(StoreActionDelegate); len(got) != 0 || !s.Can(CapStorefrontWrite) {
 		t.Fatalf("Closed 但條件都滿足：%v", got)
 	}
@@ -65,14 +65,14 @@ func TestStoreActionTextIsTheApprovedCopy(t *testing.T) {
 	}{
 		{StoreReasonStoreClosed, StoreActionCreateMeasure, "店家已關閉，不能建立警告、停權或風險措施。"},
 		{StoreReasonStoreClosed, StoreActionDelegate, "店家已關閉，無法代行。"},
-		{StoreReasonStorePendingDeletion, StoreActionDelegate, "店家等待刪除，無法代行。"},
+		{StoreReasonStoreClosing, StoreActionDelegate, "店家關閉中，無法代行。"},
 		{StoreReasonAccountSuspended, StoreActionDelegate, "帳號停權中，無法代行。"},
 		{StoreReasonStoreClosed, StoreActionApproveKYC, "店家已關閉，這份商家認證申請暫停審核，店家恢復營業後才能審核或重新查詢。"},
 		{StoreReasonStoreClosed, StoreActionRejectKYC, "店家已關閉，這份商家認證申請暫停審核，店家恢復營業後才能審核或重新查詢。"},
 		{StoreReasonStoreClosed, StoreActionRequeryKYC, "店家已關閉，這份商家認證申請暫停審核，店家恢復營業後才能審核或重新查詢。"},
-		{StoreReasonStorePendingDeletion, StoreActionApproveKYC, "店家等待刪除，這份商家認證申請不再審核。"},
-		{StoreReasonStorePendingDeletion, StoreActionRejectKYC, "店家等待刪除，這份商家認證申請不再審核。"},
-		{StoreReasonStorePendingDeletion, StoreActionRequeryKYC, "店家等待刪除，這份商家認證申請不再審核。"},
+		{StoreReasonStoreClosing, StoreActionApproveKYC, "店家關閉中，這份商家認證申請暫不審核。"},
+		{StoreReasonStoreClosing, StoreActionRejectKYC, "店家關閉中，這份商家認證申請暫不審核。"},
+		{StoreReasonStoreClosing, StoreActionRequeryKYC, "店家關閉中，這份商家認證申請暫不審核。"},
 		{StoreReasonAccountSuspended, StoreActionApproveKYC, "帳號停權中，停權解除之後才能核准商家認證。"},
 		{StoreReasonKYCNotSubmitted, StoreActionApproveKYC, "只有審核中的申請能核准或退回。"},
 		{StoreReasonKYCNotSubmitted, StoreActionRejectKYC, "只有審核中的申請能核准或退回。"},
@@ -94,8 +94,8 @@ func TestDelegateReasonsAreTheMissingStorefrontWriteRequirements(t *testing.T) {
 				switch r {
 				case RequirementActive:
 					want = append(want, StoreReasonStoreClosed)
-				case RequirementNotPendingDeletion:
-					want = append(want, StoreReasonStorePendingDeletion)
+				case RequirementNotClosing:
+					want = append(want, StoreReasonStoreClosing)
 				case RequirementNotSuspended:
 					want = append(want, StoreReasonAccountSuspended)
 				case RequirementOnboardingComplete, RequirementStoreName, RequirementLogo, RequirementAddress:
@@ -144,8 +144,8 @@ func TestKYCReviewReasonsPerState(t *testing.T) {
 		{"營運中、審核中", storeIn(Active, false), submitted, nil, nil, nil, true},
 		{"已關閉", storeIn(Closed, false), submitted,
 			[]StoreActionUnavailableReason{StoreReasonStoreClosed}, []StoreActionUnavailableReason{StoreReasonStoreClosed}, []StoreActionUnavailableReason{StoreReasonStoreClosed}, false},
-		{"等待刪除", storeIn(PendingDeletion, false), submitted,
-			[]StoreActionUnavailableReason{StoreReasonStorePendingDeletion}, []StoreActionUnavailableReason{StoreReasonStorePendingDeletion}, []StoreActionUnavailableReason{StoreReasonStorePendingDeletion}, false},
+		{"關閉中", storeIn(Closing, false), submitted,
+			[]StoreActionUnavailableReason{StoreReasonStoreClosing}, []StoreActionUnavailableReason{StoreReasonStoreClosing}, []StoreActionUnavailableReason{StoreReasonStoreClosing}, false},
 		{"停權：核准不行、退回與重新查詢照舊", storeIn(Active, true), submitted,
 			[]StoreActionUnavailableReason{StoreReasonAccountSuspended}, nil, nil, false},
 		{"已關閉而且停權：第一個是已關閉，停權不擋退回", storeIn(Closed, true), submitted,
@@ -174,7 +174,7 @@ func TestKYCReviewReasonsPerState(t *testing.T) {
 }
 
 func TestErrStoreActionUnavailable(t *testing.T) {
-	err := ErrStoreActionUnavailable([]StoreActionUnavailableReason{StoreReasonStoreClosed, StoreReasonStorePendingDeletion}, StoreActionDelegate)
+	err := ErrStoreActionUnavailable([]StoreActionUnavailableReason{StoreReasonStoreClosed, StoreReasonStoreClosing}, StoreActionDelegate)
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || err == nil || !strings.Contains(err.Error(), "店家已關閉，無法代行。") {
 		t.Fatalf("err=%v", err)
 	}

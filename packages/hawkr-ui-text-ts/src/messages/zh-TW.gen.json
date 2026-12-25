@@ -392,6 +392,7 @@
       "not_allowed": "這筆訂單目前不能申請售後。",
       "open_badge": "售後處理中",
       "open_banner": "售後處理中，訂單暫不自動完成。",
+      "personal_data_removed_notice": "售後內容已超過保存期限，已清除。",
       "rejected_notice": "賣家拒絕了申請：{reason}。訂單完成前可以再申請。",
       "reply_deadline_notice": "賣家要在 {time} 前回覆，逾時視為同意。",
       "seller_deadline_passed": "超過回覆期限，系統已視為同意。",
@@ -462,12 +463,16 @@
       "ORDER_CANCELLATION_REASON_HANDLING_OVERDUE": "賣家逾期未出貨",
       "ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT": "逾時未付款",
       "ORDER_CANCELLATION_REASON_SELLER_CANCELLED": "賣家取消",
-      "ORDER_CANCELLATION_REASON_STORE_SUSPENDED": "賣家已停權"
+      "ORDER_CANCELLATION_REASON_STORE_SUSPENDED": "賣家已停權",
+      "ORDER_CANCELLATION_REASON_STORE_TERMINATED": "賣家已停止營業"
     },
     "OrderCancellationRole": {
       "ORDER_CANCELLATION_ROLE_BUYER": "買家",
       "ORDER_CANCELLATION_ROLE_SELLER": "賣家",
       "ORDER_CANCELLATION_ROLE_SYSTEM": "系統"
+    },
+    "OrderRecipient": {
+      "removed_notice": "收件資料已超過保存期限，已清除。"
     },
     "OrderRefund": {
       "not_completed_notice": "退款未完成，請聯絡客服",
@@ -478,7 +483,8 @@
     "OrderRefundState": {
       "ORDER_REFUND_STATE_IN_PROGRESS": "退款處理中",
       "ORDER_REFUND_STATE_NOT_COMPLETED": "退款未完成",
-      "ORDER_REFUND_STATE_REFUNDED": "已退款"
+      "ORDER_REFUND_STATE_REFUNDED": "已退款",
+      "ORDER_REFUND_STATE_REVOKED": "退款已取消"
     },
     "OrderSource": {
       "ORDER_SOURCE_CATALOG": "商品",
@@ -613,6 +619,12 @@
       "PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED": "金流商已執行、本地沒記到",
       "PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED": "金流商沒有執行"
     },
+    "PaymentDisputeStatus": {
+      "PAYMENT_DISPUTE_STATUS_CLOSED": "已結束",
+      "PAYMENT_DISPUTE_STATUS_LOST": "買家勝訴",
+      "PAYMENT_DISPUTE_STATUS_OPEN": "處理中",
+      "PAYMENT_DISPUTE_STATUS_WON": "賣家勝訴"
+    },
     "PaymentMovementKind": {
       "PAYMENT_MOVEMENT_KIND_REVERSAL": "收回",
       "PAYMENT_MOVEMENT_KIND_TRANSFER": "轉帳"
@@ -625,10 +637,13 @@
     },
     "PaymentRefundStatus": {
       "PAYMENT_REFUND_STATUS_ANOMALY": "待人工處理",
-      "PAYMENT_REFUND_STATUS_FAILED": "退款失敗",
+      "PAYMENT_REFUND_STATUS_NEEDS_ACTION": "退款失敗，待處理",
       "PAYMENT_REFUND_STATUS_PENDING": "待送出",
+      "PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE": "買家已由爭議取回",
+      "PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY": "已用其他方式退款",
       "PAYMENT_REFUND_STATUS_REFUNDING": "退款中",
-      "PAYMENT_REFUND_STATUS_SUCCEEDED": "已退款"
+      "PAYMENT_REFUND_STATUS_SUCCEEDED": "已退款",
+      "PAYMENT_REFUND_STATUS_WAIVED": "確定不退"
     },
     "PaymentStatus": {
       "PAYMENT_STATUS_ANOMALY": "待人工處理",
@@ -900,7 +915,7 @@
     "SellerRequirement": {
       "SELLER_REQUIREMENT_ADDRESS": "所在地",
       "SELLER_REQUIREMENT_LOGO": "logo",
-      "SELLER_REQUIREMENT_NOT_PENDING_DELETION": "店家未在刪除中",
+      "SELLER_REQUIREMENT_NOT_CLOSING": "店家未在關閉中",
       "SELLER_REQUIREMENT_NOT_SUSPENDED": "帳號未停權",
       "SELLER_REQUIREMENT_ONBOARDING_COMPLETE": "平台審核與收款帳戶都完成",
       "SELLER_REQUIREMENT_STORE_ACTIVE": "店家未關閉",

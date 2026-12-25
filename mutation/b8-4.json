@@ -31,8 +31,8 @@
       "id": "ordering-payment-changed-skips-cancelled-refund",
       "stack": "go",
       "file": "backend/internal/modules/ordering/internal/lifecycle/lifecycle.go",
-      "old": "\t\t\tcase model.StatusCancelled:\n\t\t\t\targs := SubmitRefundArgs{",
-      "new": "\t\t\tcase model.StatusCancelled:\n\t\t\t\tcontinue\n\t\t\t\targs := SubmitRefundArgs{",
+      "old": "\t\t\tcase model.StatusCancelled:\n\t\t\t\tif err := s.repo.ReopenCancellationRefund(",
+      "new": "\t\t\tcase model.StatusCancelled:\n\t\t\t\tcontinue\n\t\t\t\tif err := s.repo.ReopenCancellationRefund(",
       "test": "internal/modules/ordering/internal/lifecycle ^TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund$",
       "why": "已取消訂單收到 PAYMENT_SUCCEEDED 時不再入列自動退款（N10），測試要紅。"
     },
@@ -64,13 +64,13 @@
       "why": "舊 lock_key 的 Release 不先核對券目前的 lock_key，讓舊結帳殘留重放誤傷新結帳鎖中的券，測試要紅。"
     },
     {
-      "id": "payment-create-skips-max-orders-cap",
+      "id": "ordering-create-payment-skips-max-orders-cap",
       "stack": "go",
-      "file": "backend/internal/modules/payment/internal/charge/service.go",
-      "old": "\tif len(in) > MaxPaymentOrders {",
-      "new": "\tif false && len(in) > MaxPaymentOrders {",
-      "test": "internal/modules/payment/internal/charge ^TestNormalizeOrderNosEnforcesMaxPaymentOrders$",
-      "why": "CreatePayment 的 normalizeOrderNos 拿掉 100 筆訂單上限檢查，測試要紅。"
+      "file": "backend/internal/modules/ordering/internal/lifecycle/create_payment.go",
+      "old": "\tif len(in) > payment.MaxPaymentOrders {",
+      "new": "\tif false && len(in) > payment.MaxPaymentOrders {",
+      "test": "internal/modules/ordering/internal/lifecycle ^TestCreatePaymentRefusesABadOrderNumberListBeforeReadingOrders$/^over_the_limit$",
+      "why": "ordering.CreatePayment 的 normalizeOrderNos 拿掉 100 筆訂單上限檢查，測試要紅。"
     }
   ]
 }

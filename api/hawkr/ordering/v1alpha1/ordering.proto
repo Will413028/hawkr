@@ -342,6 +342,7 @@ enum OrderCancellationReason {
   ORDER_CANCELLATION_REASON_HANDLING_OVERDUE = 4;
   ORDER_CANCELLATION_REASON_SELLER_CANCELLED = 5;
   ORDER_CANCELLATION_REASON_BUYER_REQUESTED = 6;
+  ORDER_CANCELLATION_REASON_STORE_TERMINATED = 7;
 }
 
 enum OrderRefundState {
@@ -349,6 +350,7 @@ enum OrderRefundState {
   ORDER_REFUND_STATE_IN_PROGRESS = 1;
   ORDER_REFUND_STATE_REFUNDED = 2;
   ORDER_REFUND_STATE_NOT_COMPLETED = 3;
+  ORDER_REFUND_STATE_REVOKED = 4;
 }
 
 message OrderRefund {
@@ -444,6 +446,7 @@ message BuyerOrder {
   repeated OrderRefund refunds = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated AfterSale after_sales = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated SellerRefund seller_refunds = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp personal_data_cleared_at = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SellerOrderListItem {
@@ -457,6 +460,7 @@ message SellerOrderListItem {
   google.protobuf.Timestamp handling_due_at = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated OrderRefund refunds = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   AfterSaleSummary after_sale = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp personal_data_cleared_at = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message SellerOrder {
@@ -476,6 +480,7 @@ message SellerOrder {
   repeated OrderRefund refunds = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated AfterSale after_sales = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated SellerRefund seller_refunds = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp personal_data_cleared_at = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message ListOrdersRequest {
@@ -613,6 +618,7 @@ message AfterSaleSummary {
   }
   google.protobuf.Timestamp next_due_at = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp created_at = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool refund_revoked = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message AfterSale {
@@ -625,6 +631,8 @@ message AfterSale {
     ReturnRequest return_request = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
     NotReceivedReport not_received_report = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   }
+  google.protobuf.Timestamp personal_data_cleared_at = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool refund_revoked = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message AfterSaleEvidence {

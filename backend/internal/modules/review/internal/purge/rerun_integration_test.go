@@ -14,8 +14,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -27,10 +27,16 @@ type noJobs struct{}
 
 func (noJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
 
-type noStores struct{}
+type ownStores struct{}
 
-func (noStores) Store(context.Context, int64) (seller.Store, error) {
-	return seller.Store{}, apperr.NotFound("no store")
+func (ownStores) Store(_ context.Context, id int64) (seller.Store, error) {
+	return seller.Store{StoreID: id, AccountID: id + 1000}, nil
+}
+
+type ownBuyers struct{}
+
+func (ownBuyers) AccountIDByBuyerID(_ context.Context, id int64) (int64, error) {
+	return id + 2000, nil
 }
 
 func TestPurgeBatchCountsNothingWhenTheRerunFindsTheReviewsDeleted(t *testing.T) {
@@ -39,13 +45,14 @@ func TestPurgeBatchCountsNothingWhenTheRerunFindsTheReviewsDeleted(t *testing.T)
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
 		migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: "review", Dir: review.Migrations()},
+		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
 	))
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	if _, err := d.Conn(ctx).Exec(ctx, `INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, sku_name, price, created_at, currency)
 		VALUES ($1, 'N1', $2, 7, 8, $3, 5, 'sku', 100, $4, 'TWD')`, uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), now); err != nil {
 		t.Fatal(err)
 	}
-	s := purge.New(purge.Deps{DB: d, Jobs: noJobs{}, Media: media.NewFake(), Stores: noStores{}, NewID: uuid.NewV7, Now: func() time.Time { return now }})
+	s := purge.New(purge.Deps{DB: d, Jobs: noJobs{}, Media: media.NewFake(), Stores: ownStores{}, Buyers: ownBuyers{}, NewID: uuid.NewV7, Now: func() time.Time { return now }})
 	testdb.BetweenAttempts(t, d, "review.reviews", "40001", func() {
 		if n, err := s.PurgeBatchForTest(ctx, 7); err != nil || n != 1 {
 			t.Errorf("另一個 worker 應刪掉這一則：%d %v", n, err)

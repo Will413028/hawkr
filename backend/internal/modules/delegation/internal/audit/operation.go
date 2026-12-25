@@ -34,7 +34,7 @@ func (m *Module) recordOperation(ctx context.Context, in model.OperationAuditInp
 	if err != nil {
 		return err
 	}
-	if err := model.CheckSession(s, in.Capability); err != nil {
+	if err := model.CheckSession(ctx, s, in.Capability); err != nil {
 		return err
 	}
 	q := m.q(ctx)
@@ -130,13 +130,13 @@ func (m *Module) RecordReplay(ctx context.Context, in model.OperationAuditInput)
 func validateOperation(in model.OperationAuditInput) error {
 	switch {
 	case !in.Action.Known() || in.Action.DenialOnly():
-		return model.Deny(model.DenialInvalidCommand, "action 不是代行可記成功的動作")
+		return model.DenyDeveloper(model.DenialInvalidCommand, "action cannot be recorded as a delegated success")
 	case !in.ResourceType.Valid():
-		return model.Deny(model.DenialInvalidCommand, "resourceType 不正確")
+		return model.DenyDeveloper(model.DenialInvalidCommand, "resourceType is invalid")
 	case !in.Capability.Valid():
-		return model.Deny(model.DenialInvalidCommand, "capability 不正確")
+		return model.DenyDeveloper(model.DenialInvalidCommand, "capability is invalid")
 	case in.RequestID == "":
-		return model.Deny(model.DenialInvalidCommand, "requestId 為必填")
+		return model.DenyDeveloper(model.DenialInvalidCommand, "requestId is required")
 	}
 	return nil
 }

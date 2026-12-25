@@ -145,7 +145,7 @@ func (s *Service) render(l uitext.Locale, row store.ListInboxItemsRow, loaded re
 
 func (s *Service) types(ctx context.Context, r Recipient, category *model.PrefCategory) ([]string, error) {
 	if category != nil && !model.ValidCategoryFor(r.Audience, *category) {
-		return nil, apperr.InvalidInputOn([]string{"Category"}, "%s", text.PreferenceNotAvailable(uitext.LocaleFrom(ctx)))
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.PreferenceNotAvailable(uitext.LocaleFrom(ctx))).On("Category")
 	}
 	return registry.TypeNames(s.d.Registry.All(), r.Audience, category), nil
 }
@@ -217,14 +217,14 @@ func (s *Service) MarkAllRead(ctx context.Context, r Recipient) (int64, error) {
 
 func (s *Service) BatchDelete(ctx context.Context, accountID int64, ids []uuid.UUID) error {
 	if len(ids) == 0 || len(ids) > MaxBatchDelete {
-		return apperr.InvalidInputOn([]string{"Ids"}, "%s", text.InboxItemBatchInvalid(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindInvalidInput, text.InboxItemBatchInvalid(uitext.LocaleFrom(ctx))).On("Ids")
 	}
 	distinct := make(map[uuid.UUID]struct{}, len(ids))
 	for _, id := range ids {
 		distinct[id] = struct{}{}
 	}
 	if len(distinct) != len(ids) {
-		return apperr.InvalidInputOn([]string{"Ids"}, "%s", text.InboxItemBatchInvalid(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindInvalidInput, text.InboxItemBatchInvalid(uitext.LocaleFrom(ctx))).On("Ids")
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		rows, err := store.New(s.d.DB.Conn(ctx)).DeleteInboxItems(ctx, store.DeleteInboxItemsParams{Ids: ids, AccountID: accountID})

@@ -20,6 +20,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	admincommonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/common/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -58,11 +59,11 @@ import (
 	identitypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -75,6 +76,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type adminOrders struct {
@@ -93,18 +95,24 @@ func (o *adminOrders) OpenOrderBetween(context.Context, int64, int64) (bool, err
 	return false, nil
 }
 
-func (o *adminOrders) HasOpenOrders(_ context.Context, buyerID int64) (bool, error) {
+func (o *adminOrders) HasUnsettledOrders(_ context.Context, buyerID, storeID int64) (bool, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.buyerAsks = append(o.buyerAsks, buyerID)
-	return o.buyerOpen, nil
+	if buyerID > 0 {
+		o.buyerAsks = append(o.buyerAsks, buyerID)
+	}
+	if storeID > 0 {
+		o.storeAsked = append(o.storeAsked, storeID)
+	}
+	return buyerID > 0 && o.buyerOpen || storeID > 0 && o.storeOpen, nil
 }
 
-func (o *adminOrders) HasOpenStoreOrders(_ context.Context, storeID int64) (bool, error) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.storeAsked = append(o.storeAsked, storeID)
-	return o.storeOpen, nil
+func (*adminOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (*adminOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
+	return nil
 }
 
 type adminFixture struct {
@@ -124,7 +132,7 @@ type adminFixture struct {
 	matcher            *contentmatch.Module
 	social             *social.Module
 	id                 *identity.Module
-	deletion           *accountdeletion.Module
+	deletion           *offboarding.Module
 	db                 *db.DB
 	bus                *events.Bus
 	orders             *adminOrders
@@ -148,9 +156,9 @@ func setupAdmin(t *testing.T) *adminFixture {
 	f := &adminFixture{registry: &moduleRegistry{}}
 	ctx := context.Background()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
-		migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "payment", Dir: payment.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
-		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()}, migrate.Module{Name: "social", Dir: social.Migrations()},
+		migrate.Module{Name: "offboarding", Dir: offboarding.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()}, migrate.Module{Name: "social", Dir: social.Migrations()},
 		migrate.Module{Name: "moderation", Dir: moderation.Migrations()}, migrate.Module{Name: "review", Dir: review.Migrations()}, migrate.Module{Name: "im", Dir: im.Migrations()},
 	))
 	queue, err := jobs.NewInsertOnly(d)
@@ -173,18 +181,18 @@ SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
 FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart, calendarEnd); err != nil {
 		t.Fatal(err)
 	}
-	id := identity.New(identity.Deps{DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: time.Now, Logger: log})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	orders := &adminOrders{}
 	kycMAC := sealtest.MAC(t)
 	sellerMedia := newStagedMedia()
 	m := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: id, Media: sellerMedia, Orders: orders, KYCMAC: kycMAC,
+		DB: d, Events: bus, Jobs: queue, Identity: id, Media: sellerMedia, KYCMAC: kycMAC,
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: f.registry, Now: f.now, Logger: log, Calendar: calendar, ContentMatch: matcher, Audit: audit,
 		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: f.now, Logger: log}),
 	})
-	deletion := accountdeletion.New(accountdeletion.Deps{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Now: time.Now, Logger: log})
+	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
 	delegationDeps := delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: m, Now: time.Now, Logger: log}
 	socialModule := social.New(social.Deps{
 		DB: d, Events: bus, Media: sellerMedia, Fingerprints: media.NewFake(), Jobs: queue, Buyers: buyers, Stores: m, StoreBlocks: m, NewID: uuid.NewV7, Now: f.now, Logger: log,
@@ -199,7 +207,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	}
 	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Ready: d.Ping, Identity: id, Seller: m, Social: socialModule, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
-		Delegation: delegation.New(delegationDeps), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: im.New(im.Deps{DB: d, Orders: orders, Buyers: buyers, Stores: m, Now: f.now, NewID: uuid.NewV7}), BizCalendar: calendar, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
+		Delegation: delegation.New(delegationDeps), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: noClosingOrders{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: im.New(im.Deps{DB: d, Orders: orders, Buyers: buyers, Stores: m, Now: f.now, NewID: uuid.NewV7}), BizCalendar: calendar, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -332,7 +340,7 @@ func TestAdminServicesRejectCustomersAndVisitorsAndWriteNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	var requests int64
-	f.scan(t, &requests, "SELECT count(*) FROM accountdeletion.deletion_requests")
+	f.scan(t, &requests, "SELECT count(*) FROM offboarding.deletion_requests")
 	if got.Status != seller.Active || got.Version != victim.Version || got.Suspended() || got.Closure != nil || account.Deleted || requests != 0 {
 		t.Fatalf("store=%+v account=%+v requests=%d", got, account, requests)
 	}
@@ -350,16 +358,9 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.orders.set(false, true)
-	if err := f.module.EffectTermination(ctx, created.Measure.ID); err != nil {
-		t.Fatal(err)
-	}
 	got, err := f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: sid(s.StoreID)}))
 	if err != nil {
 		t.Fatal(err)
-	}
-	if got.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_ACTIVE || got.Msg.GetStore().GetClosure() != nil {
-		t.Fatalf("有未結訂單不關店：%+v", got.Msg.GetStore())
 	}
 	if grounds := terminationGrounds(got.Msg); !got.Msg.GetCanCreateTermination() || !slices.Contains(grounds, pb.TerminationGround_TERMINATION_GROUND_NOTICE) ||
 		slices.Contains(grounds, pb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT) {
@@ -405,8 +406,17 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	if !seen[pb.TerminationGround_TERMINATION_GROUND_NOTICE] {
 		t.Fatalf("沒有預告終止：%v", got.Msg.GetAvailableTerminations())
 	}
-	f.orders.set(false, false)
 	if err := f.module.EffectTermination(ctx, created.Measure.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err = f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: sid(s.StoreID)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_CLOSING || len(got.Msg.GetStore().GetClosingReasons()) != 1 || got.Msg.GetStore().GetClosingReasons()[0].GetMeasureId() != created.Measure.ID.String() {
+		t.Fatalf("終止生效只進入關閉中：%+v", got.Msg.GetStore())
+	}
+	if err := sellerfixture.Terminate(ctx, f.db, f.module, created.Measure.ID, s.StoreID); err != nil {
 		t.Fatal(err)
 	}
 	got, err = f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: sid(s.StoreID)}))
@@ -415,7 +425,7 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	}
 	st := got.Msg.GetStore()
 	if st.GetStatus() != pb.StoreStatus_STORE_STATUS_CLOSED || st.GetCloseTime() == nil ||
-		st.GetClosure().GetCloser() != adminsellerpb.StoreCloser_STORE_CLOSER_TERMINATION || st.GetClosure().GetMeasureId() != created.Measure.ID.String() {
+		len(st.GetClosingReasons()) != 1 || st.GetClosingReasons()[0].GetCloser() != adminsellerpb.StoreCloser_STORE_CLOSER_TERMINATION || st.GetClosingReasons()[0].GetMeasureId() != created.Measure.ID.String() {
 		t.Fatalf("store=%+v", st)
 	}
 	if len(got.Msg.GetActiveMeasures()) != 1 || got.Msg.GetActiveMeasures()[0].GetKind() != pb.MeasureKind_MEASURE_KIND_TERMINATION {
@@ -445,7 +455,7 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Msg.GetStores()) != 1 || list.Msg.GetStores()[0].GetStore().GetClosure().GetMeasureId() != created.Measure.ID.String() {
+	if len(list.Msg.GetStores()) != 1 || len(list.Msg.GetStores()[0].GetStore().GetClosingReasons()) != 1 || list.Msg.GetStores()[0].GetStore().GetClosingReasons()[0].GetMeasureId() != created.Measure.ID.String() {
 		t.Fatalf("closed list=%+v", list.Msg.GetStores())
 	}
 }
@@ -567,8 +577,8 @@ func (f *adminFixture) deletionState(t *testing.T, accountID, storeID int64) del
 	}
 	out := deletionState{accountDeleted: account.Deleted, storeStatus: st.Status, sellerRole: slices.Contains(account.Roles, identity.RoleSeller)}
 	f.scan(t, &out.buyerStatus, "SELECT status FROM buyer.buyers WHERE account_id = $1", accountID)
-	f.scan(t, &out.requests, "SELECT count(*) FROM accountdeletion.deletion_requests WHERE account_id = $1", accountID)
-	f.scan(t, &out.attempts, "SELECT count(*) FROM accountdeletion.request_attempts a JOIN accountdeletion.deletion_requests r ON r.id = a.request_id WHERE r.account_id = $1", accountID)
+	f.scan(t, &out.requests, "SELECT count(*) FROM offboarding.deletion_requests WHERE account_id = $1", accountID)
+	f.scan(t, &out.attempts, "SELECT count(*) FROM offboarding.request_attempts a JOIN offboarding.deletion_requests r ON r.id = a.request_id WHERE r.account_id = $1", accountID)
 	return out
 }
 
@@ -591,14 +601,14 @@ func TestDeleteAccountClosesBuyerStoreAndAccountTogetherAndRecordsTheAdmin(t *te
 	}
 	var requester, reason string
 	var operator int64
-	f.scan(t, &requester, "SELECT requester FROM accountdeletion.request_attempts ORDER BY attempted_at DESC LIMIT 1")
-	f.scan(t, &operator, "SELECT operator_admin_id FROM accountdeletion.request_attempts ORDER BY attempted_at DESC LIMIT 1")
-	f.scan(t, &reason, "SELECT reason FROM accountdeletion.request_attempts ORDER BY attempted_at DESC LIMIT 1")
+	f.scan(t, &requester, "SELECT requester FROM offboarding.request_attempts ORDER BY attempted_at DESC LIMIT 1")
+	f.scan(t, &operator, "SELECT operator_admin_id FROM offboarding.request_attempts ORDER BY attempted_at DESC LIMIT 1")
+	f.scan(t, &reason, "SELECT reason FROM offboarding.request_attempts ORDER BY attempted_at DESC LIMIT 1")
 	if requester != "ADMIN" || operator != f.adminID || reason != "使用者要求" {
 		t.Fatalf("attempt: requester=%s operator=%d reason=%q", requester, operator, reason)
 	}
 	closed, err := f.module.Store(ctx, s.StoreID)
-	if err != nil || closed.Closure == nil || closed.Closure.By != seller.ClosedByDeletion {
+	if err != nil || closed.Closure == nil || !slices.Contains(closed.Closure.Reasons, seller.ClosedByDeletion) {
 		t.Fatalf("closure=%+v err=%v", closed.Closure, err)
 	}
 	again, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: "重送"}))
@@ -622,7 +632,7 @@ func TestDeleteAccountWaitsForOpenStoreOrdersEvenForAnAdmin(t *testing.T) {
 		t.Fatalf("state=%v", resp.Msg.GetState())
 	}
 	got := f.deletionState(t, accountID, s.StoreID)
-	if got.accountDeleted || got.storeStatus != seller.PendingDeletion || !got.sellerRole || got.buyerStatus == "CLOSED" || got.requests != 1 || got.attempts != 1 {
+	if got.accountDeleted || got.storeStatus != seller.Closing || !got.sellerRole || got.buyerStatus == "CLOSED" || got.requests != 1 || got.attempts != 1 {
 		t.Fatalf("state=%+v", got)
 	}
 	again, err := f.identityAdmin.DeleteAccount(ctx, connect.NewRequest(&adminpb.DeleteAccountRequest{AccountId: sid(accountID), Reason: "再試"}))
@@ -634,7 +644,7 @@ func TestDeleteAccountWaitsForOpenStoreOrdersEvenForAnAdmin(t *testing.T) {
 	}
 	f.orders.set(false, false)
 	state, err := f.deletion.CompletePending(ctx, accountID)
-	if err != nil || state != accountdeletion.Completed {
+	if err != nil || state != offboarding.Completed {
 		t.Fatalf("state=%v err=%v", state, err)
 	}
 	if got := f.deletionState(t, accountID, s.StoreID); !got.accountDeleted || got.storeStatus != seller.Closed || got.buyerStatus != "CLOSED" {
@@ -754,7 +764,7 @@ func TestGetStoreAndListStoresShowNoSuspensionAfterAnEarlierStintMeasureEnds(t *
 	accountID, old := f.newSeller(t, "舊店")
 	_, bystander := f.newSeller(t, "旁人的店")
 	id := f.suspendWithRisk(t, old.StoreID)
-	if _, err := f.module.CloseCurrent(ctx, accountID); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.module, accountID); err != nil {
 		t.Fatal(err)
 	}
 	_, err := f.module.Apply(ctx, seller.ApplyInput{

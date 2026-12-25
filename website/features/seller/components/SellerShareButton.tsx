@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import "@/styles/features/seller-profile.css";
 import "@/styles/features/seller-share-card.css";
 import * as React from "react";
@@ -32,6 +33,7 @@ export default function SellerShareButton({
 	label = "名片",
 }: SellerShareButtonProps) {
 	const [open, setOpen] = React.useState(false);
+	const tError = useTranslations("errors.sellerShare");
 	const [notice, setNotice] = React.useState("");
 	const [pendingAction, setPendingAction] =
 		React.useState<SellerSharePendingAction | null>(null);
@@ -87,9 +89,9 @@ export default function SellerShareButton({
 				return;
 			}
 			await copyText(data.shareUrl);
-			flash("此瀏覽器不支援分享，已複製網址");
+			flash(tError("shareUnsupported"));
 		} catch {
-			flash("無法分享名片，請改用複製網址");
+			flash(tError("shareFailed"));
 		} finally {
 			setPendingAction(null);
 		}
@@ -100,13 +102,13 @@ export default function SellerShareButton({
 			await copyText(data.shareUrl);
 			flash("網址已複製");
 		} catch {
-			flash("無法複製，請手動複製網址");
+			flash(tError("copyFailed"));
 		}
 	};
 
 	const downloadCard = async () => {
 		if (!cardRef.current || exporting) {
-			flash("名片尚未載入，請稍後再試");
+			flash(tError("cardNotReady"));
 			return;
 		}
 		setPendingAction("download");
@@ -115,7 +117,7 @@ export default function SellerShareButton({
 			downloadSellerShareCardBlob(blob, `hawkr-seller-${data.sellerId}.png`);
 			flash("名片圖片已產生");
 		} catch {
-			flash("名片圖片產生失敗，請稍後再試");
+			flash(tError("cardImageFailed"));
 		} finally {
 			setPendingAction(null);
 		}

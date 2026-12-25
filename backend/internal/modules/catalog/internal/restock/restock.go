@@ -36,6 +36,10 @@ const (
 	failTimeout = 10 * time.Second
 
 	purgeAttempts = 10
+
+	OrphanSweepInterval = 24 * time.Hour
+
+	orphanBatch = 100
 )
 
 var queueConfig = workqueue.Config{
@@ -199,6 +203,56 @@ func (w *runWorker) Work(ctx context.Context, _ *river.Job[RunArgs]) error { ret
 
 func (w *runWorker) Timeout(*river.Job[RunArgs]) time.Duration { return runTimeout }
 
+func (s *Service) SweepDeletedSKUs(ctx context.Context) (int, error) {
+	total, after := 0, uuid.Nil()
+	for {
+		subscribed, err := s.d.Notifier.SubscribedSKUs(ctx, after, orphanBatch)
+		if err != nil {
+			return total, err
+		}
+		if len(subscribed) == 0 {
+			return total, nil
+		}
+		deleted, err := s.q(ctx).ListDeletedSkuIDs(ctx, subscribed)
+		if err != nil {
+			return total, err
+		}
+		opts := PurgeSKUArgs{}.InsertOpts()
+		for _, sku := range deleted {
+			if err := s.d.Jobs.Enqueue(ctx, PurgeSKUArgs{SkuID: sku}, &opts); err != nil {
+				return total, err
+			}
+			total++
+		}
+		if len(subscribed) < orphanBatch {
+			return total, nil
+		}
+		after = subscribed[len(subscribed)-1]
+	}
+}
+
+type OrphanSweepArgs struct{}
+
+func (OrphanSweepArgs) Kind() string { return "catalog.restock_orphan_sweep" }
+
+func (OrphanSweepArgs) InsertOpts() river.InsertOpts {
+	o := jobs.SweepOpts(OrphanSweepInterval)
+	o.MaxAttempts = 3
+	return o
+}
+
+type orphanSweepWorker struct {
+	river.WorkerDefaults[OrphanSweepArgs]
+	svc *Service
+}
+
+func (w *orphanSweepWorker) Work(ctx context.Context, _ *river.Job[OrphanSweepArgs]) error {
+	_, err := w.svc.SweepDeletedSKUs(ctx)
+	return err
+}
+
+func (w *orphanSweepWorker) Timeout(*river.Job[OrphanSweepArgs]) time.Duration { return runTimeout }
+
 type PurgeSKUArgs struct {
 	SkuID uuid.UUID `json:"sku_id" river:"unique"`
 }
@@ -219,6 +273,7 @@ func (w *purgeWorker) Work(ctx context.Context, job *river.Job[PurgeSKUArgs]) er
 func AddWorkers(workers *river.Workers, s *Service) {
 	river.AddWorker(workers, &runWorker{svc: s})
 	river.AddWorker(workers, &purgeWorker{svc: s})
+	river.AddWorker(workers, &orphanSweepWorker{svc: s})
 }
 
 func PeriodicJobs() []*river.PeriodicJob {
@@ -227,6 +282,11 @@ func PeriodicJobs() []*river.PeriodicJob {
 			river.PeriodicInterval(Interval),
 			func() (river.JobArgs, *river.InsertOpts) { return RunArgs{}, nil },
 			&river.PeriodicJobOpts{ID: "catalog.restock_run", RunOnStart: true},
+		),
+		river.NewPeriodicJob(
+			river.PeriodicInterval(OrphanSweepInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return OrphanSweepArgs{}, nil },
+			&river.PeriodicJobOpts{ID: "catalog.restock_orphan_sweep", RunOnStart: true},
 		),
 	}
 }

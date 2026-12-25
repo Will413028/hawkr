@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import zhTW from "../../messages/zh-TW.json" with { type: "json" };
 import {
 	fulfillConnect,
 	seedStoredActiveRole,
@@ -93,7 +94,7 @@ test.describe("procurement composer — 執行中的停用態", { tag: ["@ui"] }
 		await expect(stop).toContainText("停止處理");
 		await expect(stop).not.toContainText("規劃中");
 		await expect(
-			page.getByText("目前無法確認這一輪的執行狀態，暫時不能停止"),
+			page.getByText(zhTW.errors.procurement.stopUnavailable),
 		).toBeAttached();
 
 		const box = await stop.boundingBox();

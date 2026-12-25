@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -68,6 +69,7 @@ func build(t *testing.T, withSocial bool) *fixture {
 	modules := []migrate.Module{
 		{Name: "identity", Dir: identity.Migrations()},
 		{Name: "delegation", Dir: Migrations()},
+		{Name: preservation.Schema, Dir: preservation.Migrations()},
 	}
 	if withSocial {
 		modules = append(modules,
@@ -201,3 +203,6 @@ type noRestock struct{}
 func (noRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
 
 func (noRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error { return nil }
+func (noRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}

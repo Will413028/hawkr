@@ -32,6 +32,7 @@ CREATE TABLE im.messages (
     content          TEXT,
     image_asset_id   UUID,
     image_object_key TEXT,
+    image_withdrawn  BOOLEAN     NOT NULL DEFAULT FALSE,
     created_at       TIMESTAMPTZ NOT NULL,
     erased_at        TIMESTAMPTZ,
     CONSTRAINT messages_seq_key UNIQUE (conversation_id, seq),

@@ -505,7 +505,7 @@ func complete(row store.SellerKycApplication) error {
 	violations := make([]apperr.FieldViolation, 0, len(missing))
 	for _, field := range missing {
 		i := slices.IndexFunc(requirements, func(r requirement) bool { return r.field == field })
-		violations = append(violations, apperr.FieldViolation{Field: field, Message: requirements[i].message})
+		violations = append(violations, apperr.LegacyViolation(field, requirements[i].message))
 	}
 	return apperr.InvalidInputFields(violations, "申請資料不完整")
 }

@@ -104,6 +104,8 @@ async function seedBuyerData(ownerId: string) {
 			addressId: "a1",
 			name: "王小明",
 			phone: "0912000000",
+			regionCode: "TW",
+			postalCode: "100",
 			administrativeArea: "63000",
 			locality: "63000030",
 			addressLines: ["信義路 1 號"],

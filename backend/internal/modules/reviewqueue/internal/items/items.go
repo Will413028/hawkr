@@ -21,12 +21,12 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) List(ctx context.Context, now time.Time, kinds []model.Kind, after *model.Cursor, limit int32) ([]model.Item, error) {
 	if limit <= 0 {
-		return nil, apperr.InvalidInput("limit 必須是正數")
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "limit must be positive")
 	}
 	names := make([]string, 0, len(kinds))
 	for _, k := range kinds {
 		if !k.Valid() {
-			return nil, apperr.InvalidInput("不認得的待辦種類 %q", string(k))
+			return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("unknown review item kind %q", string(k)))
 		}
 		names = append(names, string(k))
 	}
@@ -35,7 +35,7 @@ func (s *Service) List(ctx context.Context, now time.Time, kinds []model.Kind, a
 	}
 	if after != nil {
 		if !after.Valid() {
-			return nil, apperr.InvalidInput("游標不是有效的位置")
+			return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "cursor is not a valid position")
 		}
 		kind := string(after.Kind)
 		arg.AfterDue, arg.AfterStart, arg.AfterKind, arg.AfterID = &after.Due, &after.Start, &kind, &after.ID
@@ -51,7 +51,7 @@ func (s *Service) List(ctx context.Context, now time.Time, kinds []model.Kind, a
 			Kind: kind, ItemID: r.ItemID,
 			ReportID: r.ReportID, CaseID: r.CaseID, InquiryID: r.InquiryID, AuthorityOrderID: r.AuthorityOrderID,
 			TargetPosition: r.TargetPosition, AccountID: r.AccountID, MeasureID: r.MeasureID, RequestID: r.RequestID,
-			KYCApplicationID: r.KycApplicationID, MatchReviewID: r.MatchReviewID,
+			KYCApplicationID: r.KycApplicationID, MatchReviewID: r.MatchReviewID, OrderNo: r.OrderNo,
 			StoreID: r.StoreID, Start: r.StartAt, Due: r.DueAt,
 		}
 		if r.StoreName != nil {

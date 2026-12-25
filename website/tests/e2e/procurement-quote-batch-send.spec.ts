@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import zhTW from "../../messages/zh-TW.json" with { type: "json" };
 import { ABORT_REQUEST } from "./helpers/mock-procurement-connect";
 import {
 	publicationApprovalJson,
@@ -43,7 +44,9 @@ test.describe("procurement assistant — RFQ publication approval recovery", {
 			})
 			.check();
 		await page.getByRole("button", { name: "確認並準備發布" }).click();
-		await expect(page.getByText("無法取得發布核准")).toBeVisible();
+		await expect(
+			page.getByText(zhTW.errors.procurement.approvalFailedTitle),
+		).toBeVisible();
 
 		responseLost = false;
 		const lostAttempts = bodies.length;

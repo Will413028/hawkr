@@ -76,8 +76,8 @@
       "id": "catalog-cleanup-ignores-preservation-holds",
       "stack": "go-integration",
       "file": "backend/internal/platform/evidence/evidence.go",
-      "old": "if _, ok := free[row.ID]; !ok {",
-      "new": "if _, ok := free[row.ID]; ok && false {",
+      "old": "if _, ok := free[row.ID]; !ok || heldParty(row, parties) {",
+      "new": "if _, ok := free[row.ID]; (ok && false) || heldParty(row, parties) {",
       "test": "internal/app ^TestCleanupDeletesOnlySnapshotsWithoutActivePreservationHolds$",
       "why": "清理略過 active preservation hold，會刪除仍在保全的快照"
     },
@@ -166,7 +166,7 @@
       "id": "authority-order-hold-extension-event-omitted",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/governance/authority.go",
-      "old": "if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: to}, model.AuthorityOrderCatalogSubscriber); err != nil {",
+      "old": "if err := s.holdExtended(ctx, order, to); err != nil {",
       "new": "if err := error(nil); err != nil {",
       "test": "internal/app ^TestHoldExtendsWithAuthorityHoldUntil$",
       "why": "延長來函期限但不通知 catalog，保全 holder 仍使用舊期限。"
@@ -175,7 +175,7 @@
       "id": "authority-order-completion-extension-event-omitted",
       "stack": "go-integration",
       "file": "backend/internal/modules/seller/internal/governance/authority.go",
-      "old": "if err := events.PublishRequired(ctx, s.d.Events, model.AuthorityOrderHoldExtended{OrderID: in.ID, HoldUntil: hold}, model.AuthorityOrderCatalogSubscriber); err != nil {",
+      "old": "if err := s.holdExtended(ctx, order, hold); err != nil {",
       "new": "if err := error(nil); err != nil {",
       "test": "internal/app ^TestCompletingProviderOrderExtendsHold$",
       "why": "完成調取資料時不通知 catalog，保全期限沒有延到實際提供資料後。"
@@ -291,7 +291,7 @@
     {
       "id": "seller-measure-hits-pushdown-preserves-hash-index",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/db/migrations/20261206000000_seller_identity_hash_hit_reuse.sql",
+      "file": "backend/internal/modules/seller/db/migrations/20261224164111_seller_restrictions_objects.sql",
       "old": "    SELECT s.measure_id, f.account_id, f.field, GREATEST(f.created_at, s.created_at)\n    FROM seller.measure_identity_sources(at) s\n    JOIN seller.account_identity_hashes f ON f.hash = s.hash AND f.key_id = s.key_id\n    WHERE s.kind = CASE f.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END;",
       "new": "    SELECT h.*\n    FROM seller.identity_hash_hits(ARRAY(\n        SELECT ROW(s.measure_id, s.account_id, s.kind, s.key_id, s.hash, s.created_at)::seller.measure_identity_source\n        FROM seller.measure_identity_sources(at) s\n    )) h;",
       "test": "internal/modules/seller ^TestLinkedAccountLookupUsesTheFingerprintHashIndex$",
@@ -985,9 +985,9 @@
       "id": "b4-5g2-website-connect-error-prefix",
       "stack": "website",
       "file": "website/lib/connect/error-text.ts",
-      "old": "if (err instanceof ConnectError) return errorText(err, defaults);",
+      "old": "if (err instanceof ConnectError) return errorText(err, texts);",
       "new": "",
-      "test": "lib/connect/__tests__/error-text.unit.test.ts Connect 錯誤顯示伺服器的在地化訊息",
+      "test": "lib/connect/__tests__/error-text.unit.test.ts shows the server's localized sentence without a code prefix",
       "why": "Connect 錯誤要顯示伺服器的在地化訊息，不顯示帶代碼前綴的 message。"
     },
     {
@@ -998,15 +998,6 @@
       "new": "if (result.kind === \"conflict\") {",
       "test": "tests/match-review-page.test.ts ^版本衝突而重讀後仍可判定",
       "why": "版本衝突但待審仍可判定時，對話框與輸入要留著。"
-    },
-    {
-      "id": "b4-5g2-website-empty-message-default",
-      "stack": "website",
-      "file": "website/lib/connect/error-text.ts",
-      "old": "return err instanceof Error && err.message",
-      "new": "return err instanceof Error",
-      "test": "lib/connect/__tests__/error-text.unit.test.ts 非 Connect 錯誤沿用原本的訊息",
-      "why": "沒有訊息的錯誤要顯示預設文字，不顯示空白。"
     },
     {
       "id": "b4-5g2-resolve-skips-product-invalidation",

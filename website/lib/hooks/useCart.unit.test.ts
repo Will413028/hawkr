@@ -23,7 +23,11 @@ const identity = vi.hoisted(() => ({
 	accountId: "buyer-1",
 	activeRole: null,
 }));
-const defaultError = vi.hoisted(() => () => "default-error");
+const defaultError = vi.hoisted(() =>
+	Object.assign(() => "default-error", {
+		coded: (ref: { code: string }) => ref.code,
+	}),
+);
 
 vi.mock("@/lib/cart", () => ({
 	...cartRepo,
@@ -39,6 +43,7 @@ vi.mock("@/lib/i18n/ui-text", () => ({
 	useDefaultErrorText: () => defaultError,
 }));
 
+import { CodedError } from "@/lib/errors/coded";
 import { minorUnitsOrZero } from "@/lib/money/minor-units";
 import { twd } from "@/tests/helpers/money";
 import { useCart } from "./useCart";
@@ -199,7 +204,7 @@ describe("useCart write and preview behavior", () => {
 	it("returns success and exposes a failed preview read after a quantity write", async () => {
 		cartRepo.loadCart
 			.mockResolvedValueOnce(cart("before"))
-			.mockRejectedValueOnce(new Error("preview failed"));
+			.mockRejectedValueOnce(new CodedError("common.actionFailed"));
 		cartRepo.setCartQuantity.mockResolvedValue(cart("write-response"));
 		const { Wrapper } = queryWrapper();
 		const { result } = renderHook(() => useCart(["sku-1"]), {
@@ -216,7 +221,9 @@ describe("useCart write and preview behavior", () => {
 
 		expect(outcome?.ok).toBe(true);
 		expect(cartRepo.setCartQuantity).toHaveBeenCalledTimes(1);
-		await waitFor(() => expect(result.current.error).toBe("preview failed"));
+		await waitFor(() =>
+			expect(result.current.error).toBe("common.actionFailed"),
+		);
 		expect(result.current.selectionPreviewReady).toBe(false);
 	});
 
@@ -311,7 +318,7 @@ describe("useCart write and preview behavior", () => {
 
 	it("keeps a ready preview after a rejected write", async () => {
 		cartRepo.loadCart.mockResolvedValue(cart("before"));
-		cartRepo.addToCart.mockRejectedValue(new Error("write failed"));
+		cartRepo.addToCart.mockRejectedValue(new CodedError("upload.cancelled"));
 		const { Wrapper } = queryWrapper();
 		const { result } = renderHook(() => useCart(["sku-1"]), {
 			wrapper: Wrapper,
@@ -324,7 +331,7 @@ describe("useCart write and preview behavior", () => {
 			await result.current.add("sku-2", 1);
 		});
 
-		expect(result.current.error).toBe("write failed");
+		expect(result.current.error).toBe("upload.cancelled");
 		expect(result.current.selectionPreviewReady).toBe(true);
 		expect(result.current.groups[0]?.selectedSubtotal?.units).toBe(BigInt(17));
 	});

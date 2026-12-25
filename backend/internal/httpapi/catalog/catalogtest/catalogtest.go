@@ -31,6 +31,9 @@ type Notifier struct{}
 func (Notifier) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
 
 func (Notifier) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error { return nil }
+func (Notifier) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
 
 type World struct {
 	T      *testing.T

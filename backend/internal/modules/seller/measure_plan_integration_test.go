@@ -12,11 +12,12 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type recorder struct {
@@ -122,9 +123,11 @@ func (f *fixture) seedHistory(t *testing.T, accounts, historical, timed, open, e
 				return err
 			}
 		}
-		return nil
+		_, err := c.Exec(ctx, `INSERT INTO seller.restrictions (id, account_id, kind, source_kind, source_id, affects_identity, starts_at, ends_at, lifted_at, legacy_basis, legacy_risk_ground)
+			SELECT uuidv7(), account_id, 'SUSPENDED', 'MEASURE', id::text, TRUE, starts_at, ends_at, revoked_at, basis, risk_ground FROM seller.measures`)
+		return err
 	}))
-	for _, table := range []string{"stores", "violations", "measures", "measure_findings", "measure_revisions"} {
+	for _, table := range []string{"stores", "violations", "measures", "measure_findings", "measure_revisions", "restrictions"} {
 		if _, err := f.db.Conn(ctx).Exec(ctx, "ANALYZE seller."+table); err != nil {
 			t.Fatal(err)
 		}
@@ -146,10 +149,10 @@ func TestEffectiveMeasuresReadsScaleWithTheEffectiveSetNotTheHistory(t *testing.
 		t.Fatal("seed 沒有生效中的停權")
 	}
 	plan := f.explain(t, rec)
-	t.Logf("EffectiveMeasuresAll（對帳、停權篩選、措施列表的 state 篩選共用）：\n%s", plan)
+	t.Logf("EffectiveRestrictionsAll（對帳與停權篩選共用）：\n%s", plan)
 	for leg, pattern := range map[string]string{
-		"結束時間在未來的那一段要以 ends_at > now 作為 Index Cond（不是 Filter）":                                 `measures_active_timed[^\n]*\n\s*Index Cond: [^\n]*ends_at > [^\n]*starts_at <= `,
-		"沒有固定期間的那一段要走只含生效中列的 measures_active_open，以 starts_at <= now 作為 Index Cond（不是 Filter）": `measures_active_open[^\n]*\n\s*Index Cond: [^\n]*starts_at <= `,
+		"結束時間在未來的那一段要以 ends_at > now 作為 Index Cond（不是 Filter）":                                     `restrictions_active_timed[^\n]*\n\s*Index Cond: [^\n]*ends_at > [^\n]*starts_at <= `,
+		"沒有固定期間的那一段要走只含生效中列的 restrictions_active_open，以 starts_at <= now 作為 Index Cond（不是 Filter）": `restrictions_active_open[^\n]*\n\s*Index Cond: [^\n]*starts_at <= `,
 	} {
 		if !regexp.MustCompile(pattern).MatchString(plan) {
 			t.Errorf("%s：\n%s", leg, plan)
@@ -157,15 +160,15 @@ func TestEffectiveMeasuresReadsScaleWithTheEffectiveSetNotTheHistory(t *testing.
 	}
 	for _, gone := range []string{"measure_revisions", "measures_review"} {
 		if strings.Contains(plan, gone) {
-			t.Errorf("EffectiveMeasuresAll 的計畫不得出現 %s（目前值只讀 measures）：\n%s", gone, plan)
+			t.Errorf("EffectiveRestrictionsAll 的計畫不得出現 %s（生效判斷只讀 restrictions）：\n%s", gone, plan)
 		}
 	}
-	if m := regexp.MustCompile(`Filter: [^\n]*(ends_at|starts_at|status)`).FindString(plan); m != "" {
-		t.Errorf("EffectiveMeasuresAll 不得以 Filter 排除已結束或已撤銷的列（%s）：\n%s", m, plan)
+	if m := regexp.MustCompile(`Filter: [^\n]*(ends_at|starts_at|lifted_at)`).FindString(plan); m != "" {
+		t.Errorf("EffectiveRestrictionsAll 不得以 Filter 排除已結束或已撤銷的列（%s）：\n%s", m, plan)
 	}
-	for _, seq := range []string{"Seq Scan on measures"} {
+	for _, seq := range []string{"Seq Scan on restrictions", "Seq Scan on measures"} {
 		if strings.Contains(plan, seq) {
-			t.Errorf("EffectiveMeasuresAll 不得掃描整張表（%s）：\n%s", seq, plan)
+			t.Errorf("EffectiveRestrictionsAll 不得掃描整張表（%s）：\n%s", seq, plan)
 		}
 	}
 
@@ -181,15 +184,15 @@ func TestEffectiveMeasuresReadsScaleWithTheEffectiveSetNotTheHistory(t *testing.
 		perAccount += len(s.Measures)
 	}
 	if perAccount != len(ids) {
-		t.Fatalf("逐帳號的 EffectiveMeasures 回傳 %d 筆，EffectiveMeasuresAll 回傳 %d 筆：兩條路徑的定義要一致", perAccount, len(ids))
+		t.Fatalf("逐帳號的 EffectiveRestrictions 回傳 %d 筆，EffectiveRestrictionsAll 回傳 %d 筆：兩條路徑的定義要一致", perAccount, len(ids))
 	}
 	if _, err := stint.Effective(ctx, q, suspended[0], f.now); err != nil {
 		t.Fatal(err)
 	}
 	plan = f.explain(t, rec)
-	t.Logf("EffectiveMeasures（單一帳號）：\n%s", plan)
-	if !strings.Contains(plan, "measures_enforced_suspension") {
-		t.Errorf("單一帳號的 EffectiveMeasures 要走 measures_enforced_suspension：\n%s", plan)
+	t.Logf("EffectiveRestrictions（單一帳號）：\n%s", plan)
+	if !strings.Contains(plan, "restrictions_account") {
+		t.Errorf("單一帳號的 EffectiveRestrictions 要走 restrictions_account：\n%s", plan)
 	}
 
 	scheduled, err := stint.ScheduledMeasureIDs(ctx, q, 0, f.now)
@@ -205,11 +208,11 @@ func TestEffectiveMeasuresReadsScaleWithTheEffectiveSetNotTheHistory(t *testing.
 		}
 	}
 
-	if _, err := q.AccountsWithOpenPeriod(ctx, store.AccountsWithOpenPeriodParams{AfterAccountID: 0, BatchSize: 100}); err != nil {
+	if _, err := q.AccountsWithSuspension(ctx, store.AccountsWithSuspensionParams{AfterAccountID: 0, BatchSize: 100}); err != nil {
 		t.Fatal(err)
 	}
 	plan = f.explain(t, rec)
-	t.Logf("AccountsWithOpenPeriod：\n%s", plan)
+	t.Logf("AccountsWithSuspension：\n%s", plan)
 }
 
 type shapedMeasure struct {
@@ -305,6 +308,9 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 					return err
 				}
 			}
+			if err := writeRestriction(ctx, c, uuid.MustParse(ids[i])); err != nil {
+				return err
+			}
 		}
 		return nil
 	}))
@@ -323,13 +329,13 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 		}
 	}
 	allAccounts := map[string]bool{}
-	all, err := q.EffectiveMeasuresAll(ctx, now)
+	all, err := q.EffectiveRestrictionsAll(ctx, now)
 	must(t, err)
 	for _, r := range all {
 		allAccounts[r.MeasureID.String()] = true
 	}
 	if len(all) != len(allAccounts) {
-		t.Fatalf("EffectiveMeasuresAll 回傳重複的措施：%d 列、%d 筆不同", len(all), len(allAccounts))
+		t.Fatalf("EffectiveRestrictionsAll 回傳重複的措施：%d 列、%d 筆不同", len(all), len(allAccounts))
 	}
 	stored, err := q.MeasuresByIDs(ctx, uuidsOf(t, ids))
 	must(t, err)
@@ -355,8 +361,14 @@ func TestEffectiveMeasuresPerAccountAllAccountsAndStateOfAgreeOnADataset(t *test
 		slices.Sort(out)
 		return out
 	}
+	activeIDs, err := stint.ActiveMeasureIDs(ctx, q, 0, now)
+	must(t, err)
+	active := map[string]bool{}
+	for _, id := range activeIDs {
+		active[id.String()] = true
+	}
 	f.assertCurrentValuesMatchHistory(t)
-	for name, got := range map[string]map[string]bool{"逐帳號 EffectiveMeasures": perAccount, "EffectiveMeasuresAll": allAccounts, "StateOf": stateOf} {
+	for name, got := range map[string]map[string]bool{"逐帳號 EffectiveRestrictions": perAccount, "EffectiveRestrictionsAll": allAccounts, "處分 ActiveMeasureIDs": active, "StateOf": stateOf} {
 		if !slices.Equal(keys(got), keys(want)) {
 			t.Errorf("%s 的生效中集合與預期不同\n實際 %v\n預期 %v", name, labelled(cases, ids, got), labelled(cases, ids, want))
 		}

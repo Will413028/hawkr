@@ -29,8 +29,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 )
 
 type steppingClock struct {
@@ -139,11 +141,12 @@ func setupAnnounce(t *testing.T, chunk int) *announceFixture {
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "notification", Dir: Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
 	log := slog.New(slog.DiscardHandler)
 	clock := newSteppingClock()
 	bus := events.NewBus()
-	id := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: time.Now, Logger: log})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Media: media.NewFake(), Now: time.Now, Logger: log})
 	events.Subscribe[identity.AccountCreated](bus, buyers.OnAccountCreated)
 	stores := &fakeStores{retired: map[int64]bool{}}
@@ -610,7 +613,7 @@ func TestAnnouncementFanOutSignalsTheRecipientsStream(t *testing.T) {
 		t.Fatal("LISTEN 連線沒有建立")
 	}
 	acct := f.newAccount(t)
-	sub, err := hub.Subscribe(stream.Key{AccountID: acct, Audience: model.AudienceBuyer}, 0)
+	sub, err := hub.Subscribe(t.Context(), stream.Key{AccountID: acct, Audience: model.AudienceBuyer}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

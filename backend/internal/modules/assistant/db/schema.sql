@@ -15,6 +15,8 @@ CREATE TABLE assistant.sessions (
     CONSTRAINT sessions_state_check CHECK (jsonb_typeof(state) = 'object')
 );
 
+CREATE INDEX sessions_updated ON assistant.sessions (updated_at);
+
 CREATE TABLE assistant.events (
     app_name TEXT NOT NULL,
     user_id TEXT NOT NULL,

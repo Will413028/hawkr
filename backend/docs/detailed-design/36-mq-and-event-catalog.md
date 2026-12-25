@@ -446,7 +446,7 @@ docker exec hawkr-rabbitmq rabbitmqctl list_queues name messages \
 
 **設計參考**：
 - favorite 事件：`docs/modules/buyer.md` + [02-產品微服務（Product Service）詳細設計書](02-product-service-detailed-design.md) §5.14。
-- `buyer.deleted` 的觸發：`docs/modules/buyer.md` 與 `docs/modules/accountdeletion.md`。
+- `buyer.deleted` 的觸發：`docs/modules/buyer.md` 與 `docs/modules/offboarding.md`。
 - coupon-service 消費邏輯：[07 號設計書 §5.19](07-coupon-service-detailed-design.md#519-買家刪除自動作廢-unused-couponbuyerdeletedconsumer)。
 - coupon 作廢綁 `buyer.deleted`，不綁 `account.deleted`：`buyer.deleted` 在買家關閉時發（見 `docs/modules/buyer.md`）。同 pattern 見 §3.6f `seller.deleted`。
 
@@ -461,7 +461,7 @@ docker exec hawkr-rabbitmq rabbitmqctl list_queues name messages \
 | `account.deleted` | 單體 identity 模組（刪帳號時發 `AccountDeleted`，同一個 transaction 排入，`internal/legacy/accountservice` 送出）| ① im-service（queue `im.account.deleted`）<br/>② notification-service（queue `notification.account.deleted`）| `AccountDeletedEvent { eventId(BaseEvent), eventType=ACCOUNT_DELETED, accountId }`（`pkg/mq/events.go`）| ✅ 各 queue 對應 `.dlq`（Go 端由 `topology.yaml` `retry:` 展開，§2.2 註） | 各端刪除 / soft-delete / 引用釋放類操作天然冪等；無 dedup 表 |
 
 **設計參考**：
-- 刪帳觸發鏈：`docs/modules/accountdeletion.md`（買家與店家都結清後由 identity 刪帳號，發 `account.deleted`）
+- 刪帳觸發鏈：`docs/modules/offboarding.md`（買家與店家都結清後由 identity 刪帳號，發 `account.deleted`）
 - coupon 作廢**不在本事件**：綁 `buyer.deleted`（§3.6a）
 
 ---

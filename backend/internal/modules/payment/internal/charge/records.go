@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
@@ -22,7 +23,7 @@ func pageWindow(size int32, after *model.RecordCursor, orderNo string) (int32, u
 		return 0, uuid.UUID{}, err
 	}
 	if len(orderNo) > 64 {
-		return 0, uuid.UUID{}, apperr.InvalidInputOn([]string{"OrderNo"}, "訂單編號長度不合")
+		return 0, uuid.UUID{}, apperr.ForUser(apperr.KindInvalidInput, text.PaymentAdminOrderNoLength()).On("OrderNo")
 	}
 	start := maxCursor
 	if after != nil {
@@ -40,7 +41,7 @@ func next(more bool, lastID uuid.UUID) *model.RecordCursor {
 
 func (s *Service) ListPayments(ctx context.Context, f model.PaymentFilter, after *model.RecordCursor, size int32) (model.PaymentRecordPage, error) {
 	if f.Status != "" && !slices.Contains(model.PaymentStatusValues(), f.Status) {
-		return model.PaymentRecordPage{}, apperr.InvalidInputOn([]string{"Status"}, "付款狀態不合")
+		return model.PaymentRecordPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid payment status").On("Status")
 	}
 	size, start, err := pageWindow(size, after, f.OrderNo)
 	if err != nil {
@@ -85,10 +86,10 @@ func (s *Service) ListPayments(ctx context.Context, f model.PaymentFilter, after
 
 func (s *Service) ListMovements(ctx context.Context, f model.MovementFilter, after *model.RecordCursor, size int32) (model.MovementRecordPage, error) {
 	if f.Status != "" && !slices.Contains(model.MovementStatusValues(), f.Status) {
-		return model.MovementRecordPage{}, apperr.InvalidInputOn([]string{"Status"}, "移動狀態不合")
+		return model.MovementRecordPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid movement status").On("Status")
 	}
 	if f.Kind != "" && !slices.Contains(model.MovementKindValues(), f.Kind) {
-		return model.MovementRecordPage{}, apperr.InvalidInputOn([]string{"Kind"}, "移動種類不合")
+		return model.MovementRecordPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid movement kind").On("Kind")
 	}
 	size, start, err := pageWindow(size, after, f.OrderNo)
 	if err != nil {
@@ -127,13 +128,10 @@ func toMovement(m store.PaymentMovement, storeID int64) model.Movement {
 
 func (s *Service) ListBlockedSettlements(ctx context.Context, f model.BlockedSettlementFilter, after *model.BlockedCursor, size int32) (model.BlockedSettlementPage, error) {
 	if f.Reason != "" && !slices.Contains(model.SettleBlockedReasonValues(), f.Reason) {
-		return model.BlockedSettlementPage{}, apperr.InvalidInputOn([]string{"Reason"}, "原因不合")
-	}
-	if f.Reason == model.SettleAccountInactive {
-		return model.BlockedSettlementPage{}, apperr.InvalidInputOn([]string{"Reason"}, "收款帳戶未開通的訂單不列在這張清單")
+		return model.BlockedSettlementPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid blocked reason").On("Reason")
 	}
 	if len(f.OrderNo) > 64 {
-		return model.BlockedSettlementPage{}, apperr.InvalidInputOn([]string{"OrderNo"}, "訂單編號長度不合")
+		return model.BlockedSettlementPage{}, apperr.ForUser(apperr.KindInvalidInput, text.PaymentAdminOrderNoLength()).On("OrderNo")
 	}
 	size, err := pagination.PageSize(size, model.DefaultRecordPageSize, model.MaxRecordPageSize)
 	if err != nil {
@@ -185,6 +183,11 @@ func (s *Service) ListBlockedSettlements(ctx context.Context, f model.BlockedSet
 			return model.BlockedSettlementPage{}, err
 		}
 		item.Outstanding = outstanding
+		payable, err := s.externalPayable(ctx, q, order)
+		if err != nil {
+			return model.BlockedSettlementPage{}, err
+		}
+		item.CanRecordExternalPayout = payable > 0
 		if outstanding != nil {
 			item.SettlementCurrency = derefString(order.SettlementCurrency)
 		}
@@ -206,7 +209,7 @@ func derefTime(t *time.Time) time.Time {
 
 func (s *Service) ListRefunds(ctx context.Context, f model.RefundFilter, after *model.RecordCursor, size int32) (model.RefundRecordPage, error) {
 	if f.Status != "" && !slices.Contains(model.RefundStatusValues(), f.Status) {
-		return model.RefundRecordPage{}, apperr.InvalidInputOn([]string{"Status"}, "退款狀態不合")
+		return model.RefundRecordPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid refund status").On("Status")
 	}
 	size, start, err := pageWindow(size, after, f.OrderNo)
 	if err != nil {
@@ -237,7 +240,42 @@ func (s *Service) ListRefunds(ctx context.Context, f model.RefundFilter, after *
 		if r.ExternalRefundID != nil {
 			rec.ExternalRefundID = *r.ExternalRefundID
 		}
+		if r.CurrentAttemptID != nil {
+			rec.CurrentAttemptID = *r.CurrentAttemptID
+		}
+		if rec.Status == model.RefundNeedsAction {
+			since := r.StatusChangedAt.UTC()
+			failed := stateFailed
+			rec.NeedsActionSince = &since
+			rec.RetryRequiresConfirmation = revivable(store.PaymentRefundAttempt{State: &failed, FailureReason: r.LastFailureReason})
+		}
+		rec.HasOpenDispute = r.HasOpenDispute
 		out.Records[i] = rec
+	}
+	if len(rows) > 0 {
+		out.Next = next(more, rows[len(rows)-1].ID)
+	}
+	return out, nil
+}
+
+func (s *Service) ListRefundDuplicates(ctx context.Context, orderNo string, after *model.RecordCursor, size int32) (model.RefundDuplicatePage, error) {
+	size, start, err := pageWindow(size, after, orderNo)
+	if err != nil {
+		return model.RefundDuplicatePage{}, err
+	}
+	rows, err := store.New(s.d.DB.Conn(ctx)).AdminListRefundDuplicates(ctx, store.AdminListRefundDuplicatesParams{OrderNo: orderNo, AfterID: start, MaxRows: size + 1})
+	if err != nil {
+		return model.RefundDuplicatePage{}, fmt.Errorf("charge：列出重複退款：%w", err)
+	}
+	more := len(rows) > int(size)
+	if more {
+		rows = rows[:size]
+	}
+	out := model.RefundDuplicatePage{Records: make([]model.RefundDuplicateRecord, len(rows))}
+	for i, r := range rows {
+		out.Records[i] = model.RefundDuplicateRecord{
+			ID: r.ID, RefundID: r.RefundID, OrderNo: r.OrderNo, Amount: r.Amount, Currency: r.Currency, ExternalRefundID: derefString(r.ExternalRefundID), FoundAt: r.FoundAt.UTC(),
+		}
 	}
 	if len(rows) > 0 {
 		out.Next = next(more, rows[len(rows)-1].ID)

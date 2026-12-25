@@ -20,13 +20,13 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -40,6 +40,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -84,8 +85,17 @@ func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, e
 
 type noOrders struct{}
 
-func (noOrders) HasOpenOrders(context.Context, int64) (bool, error)      { return false, nil }
-func (noOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return false, nil }
+func (noOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, error) {
+	return false, nil
+}
+
+func (noOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (noOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
+	return nil
+}
 
 type noProductVerifier struct{}
 
@@ -128,7 +138,7 @@ func (s chatStores) Store(ctx context.Context, id int64) (seller.Store, error) {
 		return seller.Store{}, err
 	}
 	st.Status, st.Sanctions = seller.Active, seller.NoSanctions()
-	st.Conditions = seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true}
+	st.Conditions = seller.Conditions{Derived: true, Active: true, NotClosing: true}
 	return st, nil
 }
 
@@ -142,7 +152,7 @@ type fixture struct {
 	seller    *seller.Module
 	sellerRd  *seller.Reader
 	social    *social.Module
-	deletion  *accountdeletion.Module
+	deletion  *offboarding.Module
 	suspend   *accountsuspension.Module
 	module    *Module
 	media     *media.Module
@@ -174,11 +184,11 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
-		migrate.Module{Name: "seller", Dir: seller.Migrations()},
+		migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "payment", Dir: payment.Migrations()},
 		migrate.Module{Name: "social", Dir: social.Migrations()},
 		migrate.Module{Name: "review", Dir: review.Migrations()},
 		migrate.Module{Name: "im", Dir: im.Migrations()},
-		migrate.Module{Name: "accountdeletion", Dir: accountdeletion.Migrations()},
+		migrate.Module{Name: "offboarding", Dir: offboarding.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: "moderation", Dir: Migrations()},
 	))
@@ -196,9 +206,9 @@ func setup(t *testing.T) *fixture {
 	fm := media.New(media.Deps{DB: d, Jobs: q, Store: f.objects, Keyring: ring, NewID: uuid.NewV7, Now: f.clock, Logger: log})
 	f.media = fm
 	owner := ownerMedia{m: fm}
-	f.identity = identity.New(identity.Deps{DB: d, Events: bus, Now: f.clock, Logger: log})
-	f.buyer = buyer.New(buyer.Deps{DB: d, Events: bus, Media: owner, Now: f.clock, Logger: log})
-	f.seller = seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: f.identity, Media: owner, Orders: noOrders{}, ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: log,
+	f.identity = identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: f.clock, Logger: log})
+	f.buyer = buyer.New(buyer.Deps{DB: d, Events: bus, Media: owner, Jobs: q, Now: f.clock, Logger: log})
+	f.seller = seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: f.identity, Media: owner, ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, f.clock), Events: bus, Jobs: q, Now: f.clock, Logger: log})})
 	f.sellerRd = seller.NewReader(d, f.clock)
 	f.social = social.New(social.Deps{
@@ -206,12 +216,12 @@ func setup(t *testing.T) *fixture {
 		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied })},
 		NewID:               uuid.NewV7, Now: f.clock, Logger: log,
 	})
-	f.deletion = accountdeletion.New(accountdeletion.Deps{DB: d, Identity: f.identity, Buyer: f.buyer, Seller: f.seller, Orders: noOrders{}, Now: f.clock})
+	f.deletion = offboarding.New(offboarding.Deps{DB: d, Identity: f.identity, Buyer: f.buyer, Seller: f.seller, Orders: noOrders{}, Ordering: noOrders{}, Events: bus, Jobs: q, Now: f.clock})
 	f.suspend = accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: f.identity, Seller: f.seller, Logger: log})
 	f.orders = &reviewOrders{byNo: map[string]review.OrderForReview{}}
 	f.review = review.New(review.Deps{DB: d, Events: bus, Media: owner, Jobs: q, Buyers: f.buyer, Stores: f.sellerRd, Orders: f.orders, Catalog: ratingSink{}, NewID: uuid.NewV7, Now: f.clock, Logger: log})
 	f.im = im.New(im.Deps{DB: d, Events: bus, Jobs: q, Media: owner, Buyers: f.buyer, Stores: chatStores{f.seller}, Orders: chatOrders{}, NewID: uuid.NewV7, Now: f.clock, Logger: log})
-	f.module = New(Deps{DB: d, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, Suspension: f.suspend, NewID: uuid.NewV7, Now: f.clock, Logger: log})
+	f.module = New(Deps{DB: d, Jobs: q, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, Suspension: f.suspend, NewID: uuid.NewV7, Now: f.clock, Logger: log})
 	events.Subscribe(bus, f.buyer.OnAccountCreated)
 	events.Subscribe(bus, f.social.OnBuyerDeletionRequested)
 	events.Subscribe(bus, f.social.OnBuyerDeleted)
@@ -222,8 +232,7 @@ func setup(t *testing.T) *fixture {
 	events.Subscribe(bus, f.im.OnMeasureRevoked)
 	events.Subscribe(bus, f.review.OnMeasureCreated)
 	events.Subscribe(bus, f.review.OnMeasureRevoked)
-	events.Subscribe(bus, f.module.Retention().OnBuyerDeletionRequested)
-	events.Subscribe(bus, f.module.Retention().OnBuyerDeleted)
+	events.Subscribe(bus, f.module.Retention().OnBuyerErasable)
 	events.Subscribe(bus, f.module.Retention().OnStoreRetired)
 	return f
 }

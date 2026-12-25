@@ -112,7 +112,8 @@ func TestCheckRefusesMixedAuthorityOrdersAndListsTheirIDs(t *testing.T) {
 		now).Scan(&oldStore); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := closeTx.Exec(ctx, `INSERT INTO seller.store_closures (store_id, closed_at, closed_by) VALUES ($1, $2, 'ACCOUNT_OWNER')`, oldStore, now); err != nil {
+	if _, err := closeTx.Exec(ctx, `WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at) VALUES ($1, $2))
+		INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders) VALUES ($1, $2, 'ACCOUNT_OWNER', '00000000-0000-0000-0000-000000000000', $2, false)`, oldStore, now); err != nil {
 		t.Fatal(err)
 	}
 	if err := closeTx.Commit(ctx); err != nil {

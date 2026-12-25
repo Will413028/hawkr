@@ -43,8 +43,8 @@ import (
 
 type EvidenceImageUnavailableError = evidence.EvidenceImageUnavailableError
 
-func EvidenceImageUnavailableText(ctx context.Context) string {
-	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx)).Text
+func EvidenceImageUnavailableText(ctx context.Context) uitext.Message {
+	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx))
 }
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -276,7 +276,7 @@ func New(d Deps) *Module {
 	cancel := schedule.Canceler{DB: d.DB, Events: d.Events}
 	st := stats.New(stats.Deps{DB: d.DB, Logger: d.Logger, Now: d.Now, Cache: cache, Cancel: cancel})
 	sanctions := sanction.New(sanction.Deps{DB: d.DB, Events: d.Events, Cache: cache, NewID: d.NewID, Now: d.Now})
-	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, sanctions, d.Now, d.NewID)
+	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, sanctions, evidenceParties(d.Buyers, d.Stores), d.Now, d.NewID)
 	sc := screen.New(screen.Deps{DB: d.DB, Jobs: d.Jobs, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Unchanged: ev.Unchanged, Now: d.Now})
 	return &Module{
 		post: post.New(post.Deps{
@@ -291,7 +291,7 @@ func New(d Deps) *Module {
 		sanction: sanctions,
 		evidence: ev,
 		stats:    st,
-		purge:    purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Stats: st, Cache: cache, Cancel: cancel, Evidence: ev, Now: d.Now}),
+		purge:    purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Stats: st, Cache: cache, Cancel: cancel, Evidence: ev, Buyers: d.Buyers, Stores: d.Stores, Now: d.Now}),
 		jobs:     d.Jobs,
 		cancel:   cancel,
 		now:      d.Now,
@@ -553,16 +553,16 @@ func (m *Module) SweepPurge(ctx context.Context) (int, error) { return m.purge.S
 func (m *Module) CleanupViews(ctx context.Context) error { return m.purge.CleanupViews(ctx) }
 
 func (m *Module) OnBuyerDeletionRequested(ctx context.Context, e buyer.BuyerDeletionRequested) error {
-	if _, err := m.stats.MarkAuthorInactive(ctx, e.BuyerID, e.OccurredAt); err != nil {
-		return err
-	}
-	return purge.EnqueueBuyer(ctx, m.jobs, e.BuyerID)
+	_, err := m.stats.MarkAuthorInactive(ctx, e.BuyerID, e.OccurredAt)
+	return err
 }
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
-	if _, err := m.stats.MarkAuthorInactive(ctx, e.BuyerID, e.OccurredAt); err != nil {
-		return err
-	}
+	_, err := m.stats.MarkAuthorInactive(ctx, e.BuyerID, e.OccurredAt)
+	return err
+}
+
+func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
 	return purge.EnqueueBuyer(ctx, m.jobs, e.BuyerID)
 }
 
@@ -622,7 +622,7 @@ func (m *Module) FreezeEvidenceSnapshots(ctx context.Context, in EvidenceFreezeI
 
 func evidenceFreezeError(ctx context.Context, err error) error {
 	if errors.Is(err, evidence.ErrReportTargetNotFound) {
-		return apperr.NotFound("%s", text.HideContentNotFound())
+		return apperr.ForUser(apperr.KindNotFound, text.HideContentNotFound())
 	}
 	return err
 }
@@ -725,4 +725,16 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 	return slices.Concat(purge.PeriodicJobs(), stats.PeriodicJobs(), evidence.PeriodicJobs())
+}
+
+func evidenceParties(buyers Buyers, stores Stores) preservation.PartyAccounts {
+	return preservation.PartyAccounts{
+		Buyer: func(ctx context.Context, buyerID int64) (int64, error) {
+			return buyers.AccountIDByBuyerID(ctx, buyerID)
+		},
+		Store: func(ctx context.Context, storeID int64) (int64, error) {
+			st, err := stores.Store(ctx, storeID)
+			return st.AccountID, err
+		},
+	}
 }

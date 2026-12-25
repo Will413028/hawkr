@@ -8,7 +8,9 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type PriceInput struct {
@@ -18,7 +20,7 @@ type PriceInput struct {
 }
 
 func (s Service) PreviewPrice(ctx context.Context, in PriceInput) (model.PriceQuote, error) {
-	if err := checkRange(in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
+	if err := checkRange(uitext.LocaleFrom(ctx), in.LowerBoundAmount, in.UpperBoundAmount); err != nil {
 		return model.PriceQuote{}, err
 	}
 	var out model.PriceQuote
@@ -27,19 +29,19 @@ func (s Service) PreviewPrice(ctx context.Context, in PriceInput) (model.PriceQu
 		if err != nil {
 			return err
 		}
-		out, err = quote(rev, model.BuyerCurrency(), in.LowerBoundAmount, in.UpperBoundAmount)
+		out, err = quote(uitext.LocaleFrom(ctx), rev, model.BuyerCurrency(), in.LowerBoundAmount, in.UpperBoundAmount)
 		return err
 	})
 	return out, err
 }
 
-func quote(rev store.ProcurementRequestRevision, currency string, lower, upper int64) (model.PriceQuote, error) {
+func quote(l uitext.Locale, rev store.ProcurementRequestRevision, currency string, lower, upper int64) (model.PriceQuote, error) {
 	if rev.Unit == nil || rev.Quantity == nil {
 		return model.PriceQuote{}, notReady("request has no quantity and unit to price against")
 	}
 	lo, up, ok := Total(lower, upper, *rev.Quantity)
 	if !ok {
-		return model.PriceQuote{}, apperr.FailedPrecondition("數量與單價相乘超出可算的範圍，請縮小單價範圍")
+		return model.PriceQuote{}, apperr.ForUser(apperr.KindFailedPrecondition, proctext.ErrorPriceOverflow(l))
 	}
 	return model.PriceQuote{
 		Currency: currency, LowerBoundAmount: lower, UpperBoundAmount: upper,
@@ -47,9 +49,9 @@ func quote(rev store.ProcurementRequestRevision, currency string, lower, upper i
 	}, nil
 }
 
-func checkRange(lower, upper int64) error {
+func checkRange(l uitext.Locale, lower, upper int64) error {
 	if !ValidRange(lower, upper) {
-		return apperr.InvalidInputOn([]string{"LowerBoundAmount", "UpperBoundAmount"}, "預期單價的下界與上界必須是正整數，且下界不大於上界")
+		return apperr.ForUser(apperr.KindInvalidInput, proctext.ErrorPriceRangeInvalid(l)).On("LowerBoundAmount", "UpperBoundAmount")
 	}
 	return nil
 }

@@ -924,13 +924,10 @@ type SellerMeta struct {
 	LogoKey     string                 `protobuf:"bytes,3,opt,name=logo_key,json=logoKey,proto3" json:"logo_key,omitempty"`               // 商家 logo objectKey（49 §6.6 GW組：內部欄，product 端經 Gateway 組 logoUrl）
 	ZipCode     string                 `protobuf:"bytes,6,opt,name=zip_code,json=zipCode,proto3" json:"zip_code,omitempty"`               // 賣家郵遞區號（運費路線推導用）
 	PayuniMerId string                 `protobuf:"bytes,7,opt,name=payuni_mer_id,json=payuniMerId,proto3" json:"payuni_mer_id,omitempty"` // PayUni 商家編號（該 stint 自己的 MerID — 歷史 stint 回歷史值）
-	// 店家此刻是否可以公開曝光、結帳可以下單（單體的 seller.pub_exposable_stores，經 exposure.Classify：營運中、沒有停權、KYC 流程核准含 PayUni、店名、logo 與
-	// 鄉鎮市區代碼齊全；ADR 2026-10-05-store-exposure-to-legacy 決策 3）。給 order-service 的結帳閘（9241）。
-	CanAcceptOrders bool   `protobuf:"varint,8,opt,name=can_accept_orders,json=canAcceptOrders,proto3" json:"can_accept_orders,omitempty"`
-	City            string `protobuf:"bytes,9,opt,name=city,proto3" json:"city,omitempty"`                             // 賣家城市（如「台北市」，商品列表/詳情用）
-	District        string `protobuf:"bytes,10,opt,name=district,proto3" json:"district,omitempty"`                    // 賣家地區（如「大安區」，商品列表/詳情用）
-	StoreId         string `protobuf:"bytes,11,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`       // 賣家目前的 store-stint surrogate（② re-key；grandfather 期間 = account_id，delete+re-onboard 後與 account_id 分岔；數字字串，§6 響應側禁 int64，protonumericlint gate）
-	StoreCode       string `protobuf:"bytes,12,opt,name=store_code,json=storeCode,proto3" json:"store_code,omitempty"` // 對外顯示碼（YY+8 位亂數，10 碼），2026-07-21 起取代直接曝露 store_id
+	City        string                 `protobuf:"bytes,9,opt,name=city,proto3" json:"city,omitempty"`                                    // 賣家城市（如「台北市」，商品列表/詳情用）
+	District    string                 `protobuf:"bytes,10,opt,name=district,proto3" json:"district,omitempty"`                           // 賣家地區（如「大安區」，商品列表/詳情用）
+	StoreId     string                 `protobuf:"bytes,11,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`              // 賣家目前的 store-stint surrogate（② re-key；grandfather 期間 = account_id，delete+re-onboard 後與 account_id 分岔；數字字串，§6 響應側禁 int64，protonumericlint gate）
+	StoreCode   string                 `protobuf:"bytes,12,opt,name=store_code,json=storeCode,proto3" json:"store_code,omitempty"`        // 對外顯示碼（YY+8 位亂數，10 碼），2026-07-21 起取代直接曝露 store_id
 	// 店家此刻是否可以管理商品、把商品轉成 ACTIVE（單體的 CapProductManage：營運中且沒有停權，不要求 KYC 或 PayUni 核准，
 	// 賣家可以在可曝光之前先準備商品；ADR 2026-10-05-store-exposure-to-legacy 決策 3）。給 product-service 的上架閘（9240）。
 	CanManageProducts bool `protobuf:"varint,13,opt,name=can_manage_products,json=canManageProducts,proto3" json:"can_manage_products,omitempty"`
@@ -1004,13 +1001,6 @@ func (x *SellerMeta) GetPayuniMerId() string {
 		return x.PayuniMerId
 	}
 	return ""
-}
-
-func (x *SellerMeta) GetCanAcceptOrders() bool {
-	if x != nil {
-		return x.CanAcceptOrders
-	}
-	return false
 }
 
 func (x *SellerMeta) GetCity() string {
@@ -2317,7 +2307,7 @@ const file_seller_seller_proto_rawDesc = "" +
 	"\tfollowers\x18\x06 \x01(\x05R\tfollowers\x12!\n" +
 	"\freview_count\x18\a \x01(\x05R\vreviewCountJ\x04\b\x14\x10\x15\"8\n" +
 	"\x19BatchGetSellerMetaRequest\x12\x1b\n" +
-	"\tstore_ids\x18\x01 \x03(\x03R\bstoreIds\"\xa0\x03\n" +
+	"\tstore_ids\x18\x01 \x03(\x03R\bstoreIds\"\xfa\x02\n" +
 	"\n" +
 	"SellerMeta\x12\x1d\n" +
 	"\n" +
@@ -2326,8 +2316,7 @@ const file_seller_seller_proto_rawDesc = "" +
 	"sellerName\x12\x19\n" +
 	"\blogo_key\x18\x03 \x01(\tR\alogoKey\x12\x19\n" +
 	"\bzip_code\x18\x06 \x01(\tR\azipCode\x12\"\n" +
-	"\rpayuni_mer_id\x18\a \x01(\tR\vpayuniMerId\x12*\n" +
-	"\x11can_accept_orders\x18\b \x01(\bR\x0fcanAcceptOrders\x12\x12\n" +
+	"\rpayuni_mer_id\x18\a \x01(\tR\vpayuniMerId\x12\x12\n" +
 	"\x04city\x18\t \x01(\tR\x04city\x12\x1a\n" +
 	"\bdistrict\x18\n" +
 	" \x01(\tR\bdistrict\x12\x19\n" +
@@ -2335,7 +2324,7 @@ const file_seller_seller_proto_rawDesc = "" +
 	"\n" +
 	"store_code\x18\f \x01(\tR\tstoreCode\x12.\n" +
 	"\x13can_manage_products\x18\r \x01(\bR\x11canManageProducts\x12&\n" +
-	"\x0fhas_public_card\x18\x0e \x01(\bR\rhasPublicCardJ\x04\b\x05\x10\x06J\x04\b\x04\x10\x05\"\xf1\x01\n" +
+	"\x0fhas_public_card\x18\x0e \x01(\bR\rhasPublicCardJ\x04\b\x05\x10\x06J\x04\b\x04\x10\x05J\x04\b\b\x10\t\"\xf1\x01\n" +
 	"\x1aBatchGetSellerMetaResponse\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\x05R\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12O\n" +

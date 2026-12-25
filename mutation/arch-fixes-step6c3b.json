@@ -1,0 +1,535 @@
+{
+  "mutants": [
+    {
+      "id": "review-deactivation-purges",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/review.go",
+      "old": "func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {\n\treturn m.purge.EnqueueHide(ctx, e.BuyerID)",
+      "new": "func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {\n\treturn m.purge.EnqueuePurge(ctx, e.BuyerID)",
+      "test": "internal/modules/review ^TestSubscribersHideOnDeactivationAndPurgeOnlyWhenErasable$",
+      "why": "停用事件排清除 job"
+    },
+    {
+      "id": "review-purge-ignores-held-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/purge/purge.go",
+      "old": "if held.Buyers[buyerID] {",
+      "new": "if held.Buyers[buyerID] && false {",
+      "test": "internal/modules/review ^TestPurgeKeepsReviewsOfHeldPartiesUntilReleased$",
+      "why": "買家帳號被保留仍刪評價"
+    },
+    {
+      "id": "review-purge-ignores-held-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/purge/purge.go",
+      "old": "return held.Stores[r.StoreID] })",
+      "new": "return held.Stores[r.StoreID] && false })",
+      "test": "internal/modules/review ^TestPurgeKeepsReviewsOfHeldPartiesUntilReleased$",
+      "why": "店家被保留仍刪評價"
+    },
+    {
+      "id": "review-hide-keeps-public-image",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/purge/hide.go",
+      "old": "return s.d.Media.MarkDeleted(ctx, published)",
+      "new": "_ = published\n\treturn nil",
+      "test": "internal/modules/review ^TestHidingAClosedAuthorWithdrawsImagesAndKeepsTheReview$",
+      "why": "公開附圖沒有撤下"
+    },
+    {
+      "id": "review-sweep-reads-inactive",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/store/purge.sql.go",
+      "old": "buyer.pub_erasable_buyers() AS eb",
+      "new": "buyer.pub_inactive_buyers() AS eb",
+      "test": "internal/modules/review ^TestSweepPurgeEnqueuesOnlyErasableBuyersWithReviewsLeft$",
+      "why": "補清讀停用買家"
+    },
+    {
+      "id": "review-mine-shows-deactivated",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/store/own.sql.go",
+      "old": "  AND NOT EXISTS (SELECT 1 FROM buyer.pub_inactive_buyers() AS ib WHERE ib.buyer_id = r.buyer_id)\n  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)\n  AND ($3::timestamptz IS NULL",
+      "new": "  AND NOT EXISTS (SELECT 1 FROM review.hides AS h WHERE h.review_id = r.id AND h.restored_at IS NULL)\n  AND ($3::timestamptz IS NULL",
+      "test": "internal/modules/review ^TestHidingAClosedAuthorWithdrawsImagesAndKeepsTheReview$",
+      "why": "停用後作者列表仍回評價"
+    },
+    {
+      "id": "im-deactivation-erases",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/im.go",
+      "old": "func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {\n\treturn m.purge.EnqueueHide(ctx, e.BuyerID)",
+      "new": "func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {\n\treturn m.purge.EnqueueErase(ctx, model.PartyBuyer, e.BuyerID)",
+      "test": "internal/modules/im ^TestSubscriberEnqueuesTheHideThenTheEraseJob$",
+      "why": "停用事件排抹除 job"
+    },
+    {
+      "id": "im-hide-keeps-public-image",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/internal/purge/hide.go",
+      "old": "return s.d.Media.MarkDeleted(ctx, published)",
+      "new": "_ = published\n\treturn nil",
+      "test": "internal/modules/im ^TestHidingAClosedBuyerWithdrawsImagesAndKeepsTheMessages$",
+      "why": "公開圖沒有撤下"
+    },
+    {
+      "id": "im-reads-show-closed-author",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/internal/rows/rows.go",
+      "old": "Erased: r.ErasedAt != nil || r.AuthorGone,",
+      "new": "Erased: r.ErasedAt != nil,",
+      "test": "internal/modules/im ^TestHidingAClosedBuyerWithdrawsImagesAndKeepsTheMessages$",
+      "why": "停用寄件人的訊息仍讀得到"
+    },
+    {
+      "id": "im-erase-ignores-holds",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/internal/purge/purge.go",
+      "old": "if held.Buyers[m.buyerID] || held.Stores[m.storeID] {",
+      "new": "if (held.Buyers[m.buyerID] || held.Stores[m.storeID]) && false {",
+      "test": "internal/modules/im ^TestErasureKeepsConversationsOfAHeldCounterpartUntilReleased$",
+      "why": "對方被保留仍抹除"
+    },
+    {
+      "id": "im-held-image-stays-public",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/internal/purge/purge.go",
+      "old": "if len(keptImages) > 0 {",
+      "new": "if len(keptImages) > 0 && false {",
+      "test": "internal/modules/im ^TestErasureKeepsConversationsOfAHeldCounterpartUntilReleased$",
+      "why": "保留中的訊息圖仍公開"
+    },
+    {
+      "id": "im-sweep-reads-closed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/internal/store/messages.sql.go",
+      "old": "buyer.pub_erasable_buyers() AS eb",
+      "new": "buyer.pub_closed_buyers() AS eb",
+      "test": "internal/modules/im ^TestSweepRequeuesDroppedEraseJobs$",
+      "why": "補清讀已關閉買家"
+    },
+    {
+      "id": "social-deactivation-purges",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/social.go",
+      "old": "func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {\n\t_, err := m.stats.MarkAuthorInactive(ctx, e.BuyerID, e.OccurredAt)\n\treturn err",
+      "new": "func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {\n\tif _, err := m.stats.MarkAuthorInactive(ctx, e.BuyerID, e.OccurredAt); err != nil {\n\t\treturn err\n\t}\n\treturn m.OnBuyerErasable(ctx, buyer.BuyerErasable{BuyerID: e.BuyerID})",
+      "test": "internal/modules/social ^TestDirectCloseStillHidesUncountsAndPurges$",
+      "why": "停用事件排清除 job"
+    },
+    {
+      "id": "social-keeps-likes-counted",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/stats/stats.go",
+      "old": "if err := q.UncountAuthorPostLikes(ctx, buyerID); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/social ^TestBuyerDeletionOnlyHidesAndErasablePurgesOnce$",
+      "why": "停用者的讚仍計數"
+    },
+    {
+      "id": "social-reply-to-gone-author",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/comment/comment.go",
+      "old": "} else if gone {\n\t\t\t\treturn commentNotFound(ctx)",
+      "new": "} else if gone && false {\n\t\t\t\treturn commentNotFound(ctx)",
+      "test": "internal/modules/social ^TestDirectCloseStillHidesUncountsAndPurges$",
+      "why": "可回覆停用作者的留言"
+    },
+    {
+      "id": "social-sweep-reads-inactive",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/store/purge.sql.go",
+      "old": "buyer.pub_erasable_buyers() AS ib",
+      "new": "buyer.pub_inactive_buyers() AS ib",
+      "test": "internal/modules/social ^TestSweepPurgeEnqueuesOnlyInactiveBuyersWithContentLeft$",
+      "why": "補清讀停用買家"
+    },
+    {
+      "id": "crm-sweep-reads-closed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/crm/internal/store/purge.sql.go",
+      "old": "buyer.pub_erasable_buyers() AS eb",
+      "new": "buyer.pub_closed_buyers() AS eb",
+      "test": "internal/modules/crm ^TestClosingABuyerOnlyHidesCrmDataUntilErasable$",
+      "why": "補清讀已關閉買家"
+    },
+    {
+      "id": "moderation-erasure-does-nothing",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/retention/retention.go",
+      "old": "return s.clearReporter(ctx, buyerID, accountID)\n\t})",
+      "new": "_, _ = buyerID, accountID\n\t\treturn nil\n\t})",
+      "test": "internal/modules/moderation ^TestReporterDeletionClearsDescriptionsAndDailyCountButKeepsTheReports$",
+      "why": "可清除後沒清檢舉人資料"
+    },
+    {
+      "id": "seller-blocks-ignore-holds",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/block/clear.go",
+      "old": "if !held.Stores[id] {",
+      "new": "if !held.Stores[id] || true {",
+      "test": "internal/modules/seller ^TestClearingBuyerBlocksSkipsHeldStoresAndSweepRetries$",
+      "why": "被保留的店仍刪封鎖"
+    },
+    {
+      "id": "seller-hold-ignores-owner-account",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/preservation/parties.go",
+      "old": "if byStore[id] || byAccount[storeAccounts[i]] {",
+      "new": "if byStore[id] || byAccount[storeAccounts[i]] && false {",
+      "test": "internal/modules/seller ^TestClearingBuyerBlocksSkipsHeldStoresAndSweepRetries$",
+      "why": "只看店家保留、不看店主帳號"
+    },
+    {
+      "id": "seller-sweep-skips-erasable-check",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/block/clear.go",
+      "old": "for _, buyerID := range erasable {",
+      "new": "_ = erasable\n\t\tfor _, buyerID := range buyerIDs {",
+      "test": "internal/modules/seller ^TestClearingBuyerBlocksSkipsHeldStoresAndSweepRetries$",
+      "why": "補清清到不可清除的買家"
+    },
+    {
+      "id": "seller-block-list-shows-closed",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/blocks.go",
+      "old": "if v.Deleted {\n\t\t\t\tcontinue",
+      "new": "if v.Deleted && false {\n\t\t\t\tcontinue",
+      "test": "internal/httpapi/seller ^TestListBlockedBuyersLeavesClosedBuyersOut$",
+      "why": "名單仍列已關閉買家"
+    },
+    {
+      "id": "buyer-blocks-ignore-held-blocker",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
+      "old": "if !held[b.BlockerAccountID] {",
+      "new": "if !held[b.BlockerAccountID] || true {",
+      "test": "internal/modules/buyer ^TestErasureKeepsBlocksOfAHeldBlockerUntilReleased$",
+      "why": "封鎖者被保留仍刪"
+    },
+    {
+      "id": "buyer-blocks-sweep-missing",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
+      "old": "return errors.Join(append(failures, service.sweepBlocksAgainst(ctx)...)...)",
+      "new": "return errors.Join(failures...)",
+      "test": "internal/modules/buyer ^TestErasureKeepsBlocksOfAHeldBlockerUntilReleased$",
+      "why": "解除後沒有補清"
+    },
+    {
+      "id": "app-review-erasure-unsubscribed",
+      "stack": "go",
+      "file": "backend/internal/app/review.go",
+      "old": "events.SubscribeNamed(bus, \"review.buyer_erasable\", m.OnBuyerErasable)",
+      "new": "_ = m.OnBuyerErasable",
+      "test": "internal/app ^TestConstructedBusRegistersBuyerErasureHandlers$",
+      "why": "review 沒接可清除事件"
+    },
+    {
+      "id": "arch-guard-misses-purge-dir",
+      "stack": "go",
+      "file": "backend/internal/arch/erasure_guard_test.go",
+      "old": "dir == \"purge\" || ",
+      "new": "",
+      "test": "internal/arch ^TestDeactivatedBuyerReadGuardFlagsSweepsAndPurges$",
+      "why": "守門漏掉 purge 套件"
+    },
+    {
+      "id": "crm-erase-ignores-held-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/crm/internal/purge/purge.go",
+      "old": "held.Buyers[id] {",
+      "new": "held.Buyers[id] && false {",
+      "test": "internal/modules/crm ^TestBuyerErasureKeepsRowsAtHeldStoresUntilReleased$",
+      "why": "買家帳號被保留仍清 crm"
+    },
+    {
+      "id": "crm-erase-ignores-held-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/crm/internal/purge/purge.go",
+      "old": "return held.Stores[storeID] })",
+      "new": "return held.Stores[storeID] && false })",
+      "test": "internal/modules/crm ^TestBuyerErasureKeepsRowsAtHeldStoresUntilReleased$",
+      "why": "店家被保留仍清那家店的註記"
+    },
+    {
+      "id": "crm-store-erase-ignores-held-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/crm/internal/purge/purge.go",
+      "old": "return held.Buyers[buyerID] })",
+      "new": "return held.Buyers[buyerID] && false })",
+      "test": "internal/modules/crm ^TestStoreErasureKeepsRowsAndTagsOfHeldBuyers$",
+      "why": "店家退場清掉被保留買家的列"
+    },
+    {
+      "id": "crm-drops-tags-still-used",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/crm/internal/store/purge.sql.go",
+      "old": "ct.tag_id = t.id)",
+      "new": "ct.tag_id = t.id AND FALSE)",
+      "test": "internal/modules/crm ^TestStoreErasureKeepsRowsAndTagsOfHeldBuyers$",
+      "why": "刪掉保留列還在用的標籤"
+    },
+    {
+      "id": "social-purge-ignores-held-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/purge/purge.go",
+      "old": "if held.Buyers[buyerID] || held.Stores[storeID] {",
+      "new": "if held.Stores[storeID] {",
+      "test": "internal/modules/social ^TestBuyerPurgeKeepsContentUnderHeldStoresUntilReleased$",
+      "why": "買家帳號被保留仍清"
+    },
+    {
+      "id": "social-purge-ignores-held-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/purge/purge.go",
+      "old": "if held.Buyers[buyerID] || held.Stores[storeID] {",
+      "new": "if held.Buyers[buyerID] {",
+      "test": "internal/modules/social ^TestBuyerPurgeKeepsContentUnderHeldStoresUntilReleased$",
+      "why": "店家被保留仍清"
+    },
+    {
+      "id": "social-scrubs-comment-under-held-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/purge/purge.go",
+      "old": "if !held.Stores[c.StoreID] {",
+      "new": "if !held.Stores[c.StoreID] || true {",
+      "test": "internal/modules/social ^TestBuyerPurgeKeepsContentUnderHeldStoresUntilReleased$",
+      "why": "清掉保留店家底下自刪留言的內文"
+    },
+    {
+      "id": "social-scrubs-forum-under-held-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/purge/purge.go",
+      "old": "if !held.Stores[e.StoreID] {",
+      "new": "if !held.Stores[e.StoreID] || true {",
+      "test": "internal/modules/social ^TestBuyerPurgeKeepsContentUnderHeldStoresUntilReleased$",
+      "why": "清掉保留店家底下自刪討論的內文"
+    },
+    {
+      "id": "social-store-purge-ignores-held-buyer",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/purge/purge.go",
+      "old": "e.ActorKind == string(model.ActorBuyer) && held.Buyers[e.ActorID]",
+      "new": "e.ActorKind == string(model.ActorBuyer) && held.Buyers[e.ActorID] && false",
+      "test": "internal/modules/social ^TestStorePurgeKeepsContentOfHeldBuyers$",
+      "why": "店家退場清掉被保留買家寫的內容"
+    },
+    {
+      "id": "review-hide-sweep-rescans-withdrawn",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/store/purge.sql.go",
+      "old": "AND NOT i.public_withdrawn",
+      "new": "AND (NOT i.public_withdrawn OR TRUE)",
+      "test": "internal/modules/review ^TestHideSweepFindsOnlyInactiveAuthorsWithPublicImages$",
+      "why": "隱藏補跑重掃已下架的圖"
+    },
+    {
+      "id": "im-hide-sweep-rescans-withdrawn",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/internal/store/messages.sql.go",
+      "old": "AND NOT m.image_withdrawn",
+      "new": "AND (NOT m.image_withdrawn OR TRUE)",
+      "test": "internal/modules/im ^TestHideSweepFindsOnlyClosedBuyersWithPublicImages$",
+      "why": "隱藏補跑重掃已下架的圖"
+    },
+    {
+      "id": "review-repoint-leaves-unmarked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/store/purge.sql.go",
+      "old": "uuid, public_withdrawn = TRUE",
+      "new": "uuid, public_withdrawn = public_withdrawn",
+      "test": "internal/modules/review ^TestHideSweepFindsOnlyInactiveAuthorsWithPublicImages$",
+      "why": "撤下後沒有記號"
+    },
+    {
+      "id": "im-repoint-leaves-unmarked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/internal/store/messages.sql.go",
+      "old": "uuid, image_withdrawn = TRUE",
+      "new": "uuid, image_withdrawn = image_withdrawn",
+      "test": "internal/modules/im ^TestHideSweepFindsOnlyClosedBuyersWithPublicImages$",
+      "why": "撤下後沒有記號"
+    },
+    {
+      "id": "review-gone-image-not-marked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/review/internal/purge/hide.go",
+      "old": "if err := q.MarkReviewImageWithdrawn(ctx, store.MarkReviewImageWithdrawnParams{ReviewID: id, AssetID: image.AssetID}); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/review ^TestHideSweepStopsAfterAnImageThatIsNoLongerPublic$",
+      "why": "公開檔不在的圖每輪重排"
+    },
+    {
+      "id": "im-gone-image-not-marked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/im/internal/purge/hide.go",
+      "old": "if err := q.MarkMessageImageWithdrawn(ctx, store.MarkMessageImageWithdrawnParams{ID: img.messageID, AssetID: img.assetID}); err != nil {",
+      "new": "if err := error(nil); err != nil {",
+      "test": "internal/modules/im ^TestHideSweepStopsAfterAnImageThatIsNoLongerPublic$",
+      "why": "公開檔不在的圖每輪重排"
+    },
+    {
+      "id": "arch-hide-sweep-may-call-anything",
+      "stack": "go",
+      "file": "backend/internal/arch/erasure_guard_test.go",
+      "old": "!slices.Contains(hideSweepCalls, name) && !slices.Contains(listings, name)",
+      "new": "!slices.Contains(hideSweepCalls, name) && !slices.Contains(listings, name) && false",
+      "test": "internal/arch ^TestHideSweepGuardAllowsOnlyListingAndHiding$",
+      "why": "隱藏補跑可以呼叫刪除"
+    },
+    {
+      "id": "arch-hide-sweep-listing-may-write",
+      "stack": "go",
+      "file": "backend/internal/arch/erasure_guard_test.go",
+      "old": "deactivatedViews.MatchString(body) && !writingSQL.MatchString(body)",
+      "new": "deactivatedViews.MatchString(body)",
+      "test": "internal/arch ^TestHideSweepGuardAllowsOnlyListingAndHiding$",
+      "why": "刪除查詢被當成列表查詢"
+    },
+    {
+      "id": "social-trigger-like-delete-counts-inactive",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/db/migrations/20261225120000_social_uncount_inactive_engagement.sql",
+      "old": "UPDATE social.post_stats SET like_count = like_count - 1 WHERE post_id = OLD.post_id\n            AND NOT EXISTS (SELECT 1 FROM social.inactive_authors AS ia WHERE ia.buyer_id = OLD.buyer_id);",
+      "new": "UPDATE social.post_stats SET like_count = like_count - 1 WHERE post_id = OLD.post_id;",
+      "test": "internal/modules/social ^TestRowsOfAnInactiveAuthorNeverChangeTheCounts$",
+      "why": "停用作者的列仍改動計數"
+    },
+    {
+      "id": "social-trigger-share-delete-counts-inactive",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/db/migrations/20261225120000_social_uncount_inactive_engagement.sql",
+      "old": "UPDATE social.post_stats SET share_count = share_count - 1 WHERE post_id = OLD.post_id\n            AND NOT EXISTS (SELECT 1 FROM social.inactive_authors AS ia WHERE ia.buyer_id = OLD.buyer_id);",
+      "new": "UPDATE social.post_stats SET share_count = share_count - 1 WHERE post_id = OLD.post_id;",
+      "test": "internal/modules/social ^TestRowsOfAnInactiveAuthorNeverChangeTheCounts$",
+      "why": "停用作者的列仍改動計數"
+    },
+    {
+      "id": "social-trigger-like-insert-counts-inactive",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/db/migrations/20261225120000_social_uncount_inactive_engagement.sql",
+      "old": "UPDATE social.post_stats SET like_count = like_count + 1 WHERE post_id = NEW.post_id\n            AND NOT EXISTS (SELECT 1 FROM social.inactive_authors AS ia WHERE ia.buyer_id = NEW.buyer_id);",
+      "new": "UPDATE social.post_stats SET like_count = like_count + 1 WHERE post_id = NEW.post_id;",
+      "test": "internal/modules/social ^TestRowsOfAnInactiveAuthorNeverChangeTheCounts$",
+      "why": "停用作者的列仍改動計數"
+    },
+    {
+      "id": "social-trigger-share-insert-counts-inactive",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/db/migrations/20261225120000_social_uncount_inactive_engagement.sql",
+      "old": "UPDATE social.post_stats SET share_count = share_count + 1 WHERE post_id = NEW.post_id\n            AND NOT EXISTS (SELECT 1 FROM social.inactive_authors AS ia WHERE ia.buyer_id = NEW.buyer_id);",
+      "new": "UPDATE social.post_stats SET share_count = share_count + 1 WHERE post_id = NEW.post_id;",
+      "test": "internal/modules/social ^TestRowsOfAnInactiveAuthorNeverChangeTheCounts$",
+      "why": "停用作者的列仍改動計數"
+    },
+    {
+      "id": "social-trigger-comment-like-delete-counts-inactive",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/db/migrations/20261225120000_social_uncount_inactive_engagement.sql",
+      "old": "UPDATE social.comment_stats SET like_count = like_count - 1 WHERE comment_id = OLD.comment_id\n            AND NOT (OLD.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM social.inactive_authors AS ia WHERE ia.buyer_id = OLD.actor_id));",
+      "new": "UPDATE social.comment_stats SET like_count = like_count - 1 WHERE comment_id = OLD.comment_id;",
+      "test": "internal/modules/social ^TestRowsOfAnInactiveAuthorNeverChangeTheCounts$",
+      "why": "停用作者的留言讚仍改動計數"
+    },
+    {
+      "id": "social-trigger-comment-like-insert-counts-inactive",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/db/migrations/20261225120000_social_uncount_inactive_engagement.sql",
+      "old": "UPDATE social.comment_stats SET like_count = like_count + 1 WHERE comment_id = NEW.comment_id\n            AND NOT (NEW.actor_kind = 'BUYER' AND EXISTS (SELECT 1 FROM social.inactive_authors AS ia WHERE ia.buyer_id = NEW.actor_id));",
+      "new": "UPDATE social.comment_stats SET like_count = like_count + 1 WHERE comment_id = NEW.comment_id;",
+      "test": "internal/modules/social ^TestRowsOfAnInactiveAuthorNeverChangeTheCounts$",
+      "why": "停用作者的留言讚仍改動計數"
+    },
+    {
+      "id": "social-backfill-keeps-likes",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/db/migrations/20261225120000_social_uncount_inactive_engagement.sql",
+      "old": "like_count = s.like_count - d.n\nFROM (SELECT l.post_id",
+      "new": "like_count = s.like_count - d.n * 0\nFROM (SELECT l.post_id",
+      "test": "internal/modules/social ^TestInactiveEngagementMigrationUncountsExistingRows$",
+      "why": "既有資料沒有扣掉"
+    },
+    {
+      "id": "social-backfill-keeps-shares",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/db/migrations/20261225120000_social_uncount_inactive_engagement.sql",
+      "old": "share_count = s.share_count - d.n",
+      "new": "share_count = s.share_count - d.n * 0",
+      "test": "internal/modules/social ^TestInactiveEngagementMigrationUncountsExistingRows$",
+      "why": "既有資料沒有扣掉"
+    },
+    {
+      "id": "social-backfill-keeps-comment-likes",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/db/migrations/20261225120000_social_uncount_inactive_engagement.sql",
+      "old": "like_count = s.like_count - d.n\nFROM (SELECT l.comment_id",
+      "new": "like_count = s.like_count - d.n * 0\nFROM (SELECT l.comment_id",
+      "test": "internal/modules/social ^TestInactiveEngagementMigrationUncountsExistingRows$",
+      "why": "既有資料沒有扣掉"
+    },
+    {
+      "id": "social-held-store-posts-purged",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/purge/purge.go",
+      "old": "if storeHeld = held.Stores[storeID]; storeHeld {",
+      "new": "if storeHeld = held.Stores[storeID]; storeHeld && len(posts) == 0 {",
+      "test": "internal/modules/social ^TestStorePurgeLeavesAHeldStoreUntouchedUntilReleased$",
+      "why": "被保留店家的貼文與圖片仍清"
+    },
+    {
+      "id": "social-deactivation-leaves-post-likes-unlocked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/store/inactive.sql.go",
+      "old": "post_likes WHERE buyer_id = $1 ORDER BY post_id FOR UPDATE",
+      "new": "post_likes WHERE buyer_id = $1 ORDER BY post_id",
+      "test": "internal/modules/social ^TestUnlikingWhileTheBuyerIsBeingDeactivatedUncountsOnce$",
+      "why": "與取消同時進行時重複扣"
+    },
+    {
+      "id": "social-deactivation-leaves-post-shares-unlocked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/store/inactive.sql.go",
+      "old": "post_shares WHERE buyer_id = $1 ORDER BY post_id FOR UPDATE",
+      "new": "post_shares WHERE buyer_id = $1 ORDER BY post_id",
+      "test": "internal/modules/social ^TestUnlikingWhileTheBuyerIsBeingDeactivatedUncountsOnce$",
+      "why": "與取消同時進行時重複扣"
+    },
+    {
+      "id": "social-deactivation-leaves-comment-likes-unlocked",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/store/inactive.sql.go",
+      "old": "comment_likes WHERE actor_kind = 'BUYER' AND actor_id = $1 ORDER BY comment_id FOR UPDATE",
+      "new": "comment_likes WHERE actor_kind = 'BUYER' AND actor_id = $1 ORDER BY comment_id",
+      "test": "internal/modules/social ^TestUnlikingWhileTheBuyerIsBeingDeactivatedUncountsOnce$",
+      "why": "與取消同時進行時重複扣"
+    },
+    {
+      "id": "moderation-reporter-sweep-enqueues-nothing",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/retention/retention.go",
+      "old": "return s.OnBuyerErasable(ctx, buyer.BuyerErasable{BuyerID: buyerID, AccountID: accountID})",
+      "new": "_ = accountID\n\t\treturn nil",
+      "test": "internal/modules/moderation ^TestReporterSweepRequeuesErasableReportersWithDataLeft$",
+      "why": "補清沒有重新入列"
+    },
+    {
+      "id": "moderation-reporter-sweep-reads-closed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/moderation/internal/store/moderation.sql.go",
+      "old": "buyer.pub_erasable_buyers() AS eb",
+      "new": "buyer.pub_closed_buyers() AS eb",
+      "test": "internal/modules/moderation ^TestReporterSweepRequeuesErasableReportersWithDataLeft$",
+      "why": "補清讀已關閉買家"
+    },
+    {
+      "id": "social-store-deletes-gone-authors-comment",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/social/internal/comment/comment.go",
+      "old": "} else if gone && !isAuthor {",
+      "new": "} else if gone && !isAuthor && false {",
+      "test": "internal/modules/social ^TestDirectCloseStillHidesUncountsAndPurges$",
+      "why": "店家可以刪掉停用作者還在保留的留言"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import { Button, Dialog } from "@/components/ui";
@@ -157,15 +158,16 @@ function primaryActionLabel(platform: InAppBrowserInfo["platform"]): string {
 function guideCopy(
 	browser: InAppBrowserInfo,
 	nativeMenuGuide: InAppBrowserNativeMenuGuide,
+	te: ReturnType<typeof useTranslations<"errors.auth">>,
 ) {
 	const targetBrowser = browserLabel(browser.platform);
-	const source = browser.appName ?? "目前的 App";
+	const source = browser.appName ?? te("currentApp");
 
 	return {
 		title: `用 ${targetBrowser} 完成 Google 登入`,
 		description: browser.isInApp
-			? `${source} 的內建瀏覽器不支援 Google 登入，也可直接改用 LINE 登入。`
-			: "Google 登入目前無法在此瀏覽器啟動，請改用其他瀏覽器開啟本頁。",
+			? te("webViewUnsupported", { source })
+			: te("googleUnavailable"),
 		instruction: `點${nativeMenuGuide.cornerLabel}「${nativeMenuGuide.menuSymbol}」，再選「${nativeMenuGuide.actionLabel}」。`,
 	};
 }
@@ -178,6 +180,7 @@ export default function WebViewBrowserGuide({
 	open = true,
 	onClose,
 }: WebViewBrowserGuideProps) {
+	const te = useTranslations("errors.auth");
 	const [activeAction, setActiveAction] = React.useState<ActiveAction>(null);
 	const [feedback, setFeedback] = React.useState("");
 	const [externalBrowserHref, setExternalBrowserHref] = React.useState("");
@@ -185,7 +188,7 @@ export default function WebViewBrowserGuide({
 	const nativeMenuGuide = getInAppBrowserNativeMenuGuide(browser);
 	const isTopMenuGuide = nativeMenuGuide.corner.startsWith("top");
 	const isLeftMenuGuide = nativeMenuGuide.corner.endsWith("left");
-	const copy = guideCopy(browser, nativeMenuGuide);
+	const copy = guideCopy(browser, nativeMenuGuide, te);
 
 	React.useEffect(() => {
 		const handoffUrl = buildLoginBrowserHandoffUrl(window.location.href, role);
@@ -221,13 +224,13 @@ export default function WebViewBrowserGuide({
 				setFeedback(
 					copied
 						? "登入連結已複製，請貼到 Safari 或 Chrome 網址列。"
-						: "無法自動複製，請使用 App 選單分享本頁。",
+						: te("copyFailed"),
 				);
 			} finally {
 				setActiveAction(null);
 			}
 		},
-		[handoffUrl],
+		[handoffUrl, te],
 	);
 
 	const closeSheet = React.useCallback(() => {
@@ -382,8 +385,9 @@ export default function WebViewBrowserGuide({
 									請使用外部瀏覽器完成登入
 								</h2>
 								<p className="m-0 text-[length:var(--hkui-text-small)] leading-6 text-hk-cream/78">
-									{browser.appName ?? "目前的 App"} 內建瀏覽器不支援 Google
-									登入，可使用 Chrome 或 LINE 繼續。
+									{te("webViewSheetUnsupported", {
+										source: browser.appName ?? te("currentApp"),
+									})}
 								</p>
 							</div>
 						</section>

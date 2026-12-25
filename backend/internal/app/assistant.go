@@ -4,14 +4,27 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
+	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
+
+func newAssistantRetention(d *db.DB, jc jobs.Enqueuer, buyers assistant.BuyerAccounts, log *slog.Logger) *assistant.Retention {
+	return assistant.NewRetention(assistant.RetentionDeps{DB: d, Jobs: jc, Buyers: buyers, Now: time.Now, Logger: log})
+}
+
+func subscribeAssistant(bus *events.Bus, r *assistant.Retention) {
+	events.SubscribeNamed(bus, "assistant.buyer_erasable", r.OnBuyerErasable)
+}
 
 type assistantOrderReads interface {
 	ListOrders(ctx context.Context, buyerID int64, f ordering.OrderFilter, after *ordering.OrderCursor, size int32) (ordering.OrderPage, error)
@@ -104,7 +117,7 @@ func (a assistantOrders) OrderDetail(ctx context.Context, buyerID int64, orderNo
 func assistantOrder(o ordering.Order, shipments []ordering.OrderShipment, afterSales ordering.AfterSales, sellerName string, text uitext.Text) assistant.BuyerOrder {
 	out := assistant.BuyerOrder{
 		OrderNo: o.OrderNo, Status: string(o.Status), SellerName: sellerName, Amount: o.PayableAmount, ShippingFee: o.ShippingFee,
-		ShippingMethod: o.ShippingOptionName, RecipientName: o.Recipient.Name, PlacedAt: o.PlacedAt, HandlingDueAt: o.HandlingDueAt,
+		ShippingMethod: o.ShippingOptionName, PlacedAt: o.PlacedAt, HandlingDueAt: o.HandlingDueAt,
 		CompletedAt: o.CompletedAt, CancelledAt: o.CancelledAt,
 		AfterSale: latestAfterSale(afterSales),
 	}
@@ -119,7 +132,7 @@ func assistantOrder(o ordering.Order, shipments []ordering.OrderShipment, afterS
 
 func unitName(text uitext.Text, code string) string {
 	label, _ := text.CommonUnit(code)
-	return label
+	return label.String()
 }
 
 func returnIfUnanswered(reason ordering.ReturnReasonCode) string {
@@ -136,7 +149,10 @@ func latestAfterSale(a ordering.AfterSales) *assistant.BuyerAfterSale {
 			latest = &assistant.BuyerAfterSale{
 				Kind: assistant.AfterSaleReturn, Status: string(r.Status), RequestedAt: r.RequestedAt, RespondDueAt: r.RespondDueAt, RejectReason: r.RejectReason,
 				IfUnanswered: returnIfUnanswered(r.Reason), ItemSentBack: r.ShippedBackAt != nil,
-				ShipBackDueAt: r.ShipBackDueAt, ConfirmDueAt: r.ConfirmDueAt, RefundAmount: r.RefundAmount, ClosedAt: r.ClosedAt,
+				ShipBackDueAt: r.ShipBackDueAt, ConfirmDueAt: r.ConfirmDueAt, RefundAmount: r.RefundAmount, ClosedAt: r.ClosedAt, RefundCanceled: r.RefundRevoked,
+			}
+			if r.RefundRevoked {
+				latest.RefundAmount = nil
 			}
 		}
 	}
@@ -144,7 +160,7 @@ func latestAfterSale(a ordering.AfterSales) *assistant.BuyerAfterSale {
 		if latest == nil || r.ReportedAt.After(latest.RequestedAt) {
 			latest = &assistant.BuyerAfterSale{
 				Kind: assistant.AfterSaleNotReceived, Status: string(r.Status), RequestedAt: r.ReportedAt, RespondDueAt: r.RespondDueAt,
-				IfUnanswered: assistant.UnansweredRefunds, RejectReason: r.RejectReason, ClosedAt: r.ClosedAt,
+				IfUnanswered: assistant.UnansweredRefunds, RejectReason: r.RejectReason, ClosedAt: r.ClosedAt, RefundCanceled: r.RefundRevoked,
 			}
 		}
 	}

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -344,7 +344,7 @@ func TestTakedownAndAccountDeletionRunConcurrentlyWithoutDeadlock(t *testing.T) 
 	go func() {
 		defer wg.Done()
 		<-start
-		_, deleteErr = f.deletion.Request(context.Background(), accountdeletion.RequestInput{AccountID: w.storeAccount, Requester: accountdeletion.AccountOwner})
+		_, deleteErr = f.deletion.Request(context.Background(), offboarding.RequestInput{AccountID: w.storeAccount, Requester: offboarding.AccountOwner})
 	}()
 	close(start)
 	wg.Wait()

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/closing"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -25,7 +26,7 @@ import (
 )
 
 type Identity interface {
-	LockAccount(context.Context, int64) error
+	LockAccount(context.Context, int64) (bool, error)
 }
 
 type LinkedIdentities interface {
@@ -54,15 +55,23 @@ type Deps struct {
 	Calendar     Calendar
 	ContentMatch ContentMatch
 	Audit        *adminaudit.Log
+	Payment      StoreClosures
+}
+
+type StoreClosures interface {
+	LockStoreClosures(context.Context, []int64) error
 }
 
 type Service struct {
-	d     Deps
-	pres  *preservation.Registry
-	hooks requestHooks
+	d      Deps
+	pres   *preservation.Registry
+	retain *retain.Retainer
+	hooks  requestHooks
 }
 
-func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
+func New(d Deps) *Service {
+	return &Service{d: d, pres: preservation.New(d.DB, d.Now), retain: retain.New(d.DB, d.Now)}
+}
 
 func (s *Service) now() time.Time { return s.d.Now().UTC().Truncate(time.Microsecond) }
 
@@ -248,6 +257,7 @@ func toMeasure(row store.SellerMeasure, now time.Time) model.Measure {
 		RevokedBy: measureActor(row.RevokedByAdminID, row.RevokedBySystemCause), RevokedAt: row.RevokedAt,
 		RevokedCascadeFromMeasureID: row.RevokedCascadeFromMeasureID,
 		StatementToSeller:           row.StatementToSeller, StartsAt: row.StartsAt, EndsAt: row.EndsAt, DerivedFromMeasureID: row.DerivedFromMeasureID,
+		CancelUnshippedOrders: row.CancelUnshippedOrders,
 	}
 	if row.Derivation != nil {
 		derivation := model.MeasureDerivation(*row.Derivation)

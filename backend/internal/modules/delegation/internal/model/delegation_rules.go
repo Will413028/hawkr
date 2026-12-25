@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"maps"
@@ -9,8 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/auditreason"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -210,24 +213,24 @@ const (
 	DenialStoreClosed
 )
 
-func (d DelegationDenial) newError(format string, args ...any) *apperr.Error {
+func (d DelegationDenial) kind() apperr.Kind {
 	switch d {
 	case DenialInvalidCommand:
-		return apperr.InvalidInput(format, args...)
+		return apperr.KindInvalidInput
 	case DenialAdminRequired:
-		return apperr.Unauthenticated(format, args...)
+		return apperr.KindUnauthenticated
 	case DenialCapabilityDenied, DenialAdminNotAllowlisted:
-		return apperr.PermissionDenied(format, args...)
+		return apperr.KindPermissionDenied
 	case DenialSessionNotFound, DenialAuthorizationNotFound:
-		return apperr.NotFound(format, args...)
+		return apperr.KindNotFound
 	case DenialAuthorizationAlreadyActive:
-		return apperr.AlreadyExists(format, args...)
+		return apperr.KindAlreadyExists
 	case DenialAuthorizationRevoked, DenialStoreNotDelegable, DenialStoreClosed,
 		DenialActorBusy, DenialStoreBusy, DenialSessionExpired, DenialSessionRevoked,
 		DenialStoreNotOperable:
-		return apperr.FailedPrecondition(format, args...)
+		return apperr.KindFailedPrecondition
 	default:
-		return apperr.FailedPrecondition(format, args...)
+		return apperr.KindFailedPrecondition
 	}
 }
 
@@ -239,47 +242,45 @@ type DelegationError struct {
 func (e *DelegationError) Error() string { return e.err.Error() }
 func (e *DelegationError) Unwrap() error { return e.err }
 
-func (e *DelegationError) Message() string { return e.err.Message }
-
 func DelegationDenialOf(err error) (*DelegationError, bool) {
 	var e *DelegationError
 	ok := errors.As(err, &e)
 	return e, ok
 }
 
-func DenyWithReason(d DelegationDenial, reason apperr.Reason, format string, args ...any) error {
-	return &DelegationError{Denial: d, err: apperr.FailedPrecondition(format, args...).WithReason(reason)}
+func SessionNotFound(ctx context.Context) error {
+	return Deny(DenialSessionNotFound, text.DelegationSessionNotFound(uitext.LocaleFrom(ctx)))
 }
 
-func SessionNotFound() error {
-	return Deny(DenialSessionNotFound, "找不到指定的代行工作階段")
+func Deny(d DelegationDenial, m uitext.Message) error {
+	return &DelegationError{Denial: d, err: apperr.ForUser(d.kind(), m)}
 }
 
-func Deny(d DelegationDenial, format string, args ...any) error {
-	return &DelegationError{Denial: d, err: d.newError(format, args...)}
+func DenyDeveloper(d DelegationDenial, message string) error {
+	return &DelegationError{Denial: d, err: apperr.DeveloperOnly(d.kind(), message)}
 }
 
-func DeniedLabel(d DelegationDenial) string {
+func DeniedLabel(d DelegationDenial) uitext.Message {
 	switch d {
 	case DenialStoreNotDelegable:
-		return "此店家目前不可代行"
+		return text.DelegationAdminDeniedStore()
 	case DenialAdminNotAllowlisted:
-		return "此管理員沒有代行權限"
+		return text.DelegationAdminDeniedPermission()
 	case DenialAuthorizationNotFound:
-		return "此店家尚未開通代行營運"
+		return text.DelegationAdminAuthorizationNotEnabled()
 	case DenialAuthorizationRevoked:
-		return "此店家的代行營運授權已撤回或已到期，請重新開通"
+		return text.DelegationAdminAuthorizationLapsed()
 	case DenialActorBusy:
-		return "您已有進行中的代行工作階段，請先結束"
+		return text.DelegationAdminSessionActorBusy()
 	case DenialStoreBusy:
-		return "此店家已有其他管理員正在代行"
+		return text.DelegationAdminSessionStoreBusy()
 	case DenialInvalidCommand, DenialAdminRequired, DenialCapabilityDenied,
 		DenialSessionExpired, DenialSessionRevoked,
 		DenialSessionNotFound, DenialAuthorizationAlreadyActive,
 		DenialStoreNotOperable, DenialStoreClosed:
-		return "目前不可代行"
+		return text.DelegationAdminDeniedUnavailable()
 	default:
-		return "目前不可代行"
+		return text.DelegationAdminDeniedUnavailable()
 	}
 }
 
@@ -294,7 +295,7 @@ type StoreState struct {
 
 	Closed bool
 
-	UnavailableText string
+	UnavailableText uitext.Message
 }
 
 type PageKey struct {
@@ -323,37 +324,42 @@ func (p DelegationPaging) Normalize() (DelegationPaging, error) {
 		p.PageSize = delegationDefaultPageSize
 	}
 	if p.PageSize < 1 || p.PageSize > delegationMaxPageSize {
-		return p, Deny(DenialInvalidCommand, "分頁參數超出範圍")
+		return p, DenyDeveloper(DenialInvalidCommand, "page size is out of range")
 	}
 	return p, nil
 }
 
 func ValidateCaseReference(ref string) error {
 	if problem := auditreason.CaseReferenceProblem(ref); problem != "" {
-		return Deny(DenialInvalidCommand, "caseReference %s", problem)
+		return Deny(DenialInvalidCommand, text.DelegationAdminCaseReferenceInvalid(text.DelegationAdminCaseReferenceInvalidArgs{Problem: problem}))
 	}
 	return nil
 }
 
 func ValidateCapabilities(field string, caps []Capability) error {
 	if len(caps) == 0 {
-		return Deny(DenialInvalidCommand, "%s 不得為空", field)
+		return Deny(DenialInvalidCommand, text.DelegationAdminCapabilitiesEmpty())
 	}
 	if len(caps) > len(Capabilities()) {
-		return Deny(DenialInvalidCommand, "%s 超出可授權的能力數量", field)
+		return DenyDeveloper(DenialInvalidCommand, field+" has more values than there are capabilities")
 	}
 	seen := make(map[Capability]bool, len(caps))
 	for _, c := range caps {
 		if !c.Valid() {
-			return Deny(DenialInvalidCommand, "%s 含未知的能力值", field)
+			return DenyDeveloper(DenialInvalidCommand, field+" contains an unknown capability")
 		}
 		if seen[c] {
-			return Deny(DenialInvalidCommand, "%s 不得重複", field)
+			return DenyDeveloper(DenialInvalidCommand, field+" must not repeat a capability")
 		}
 		seen[c] = true
 	}
 	if missing := MissingCapabilityDependencies(caps); len(missing) > 0 {
-		return Deny(DenialInvalidCommand, "%s must include its dependencies: %s", field, strings.Join(FromCapabilities(missing), ", "))
+		names := make([]string, len(missing))
+		for i, c := range missing {
+			label, _ := uitext.Staff().DelegationCapability(string(c))
+			names[i] = label.String()
+		}
+		return Deny(DenialInvalidCommand, text.DelegationAdminCapabilityDependencies(text.DelegationAdminCapabilityDependenciesArgs{Missing: strings.Join(names, "、")}))
 	}
 	return nil
 }
@@ -455,16 +461,16 @@ func FailureReasonOf(err error) string {
 	return FailureReasonInternal
 }
 
-func CheckSession(s DelegationSession, c Capability) error {
+func CheckSession(ctx context.Context, s DelegationSession, c Capability) error {
 	switch s.Status {
 	case DelegationRevoked:
-		return Deny(DenialSessionRevoked, "代行工作階段已被撤銷")
+		return Deny(DenialSessionRevoked, text.DelegationSessionRevoked(uitext.LocaleFrom(ctx)))
 	case DelegationExpired:
-		return Deny(DenialSessionExpired, "代行工作階段已逾時")
+		return Deny(DenialSessionExpired, text.DelegationSessionExpired(uitext.LocaleFrom(ctx)))
 	case DelegationActive:
 	}
 	if !slices.Contains(s.Capabilities, c) {
-		return Deny(DenialCapabilityDenied, "此工作階段未取得執行該操作的能力")
+		return Deny(DenialCapabilityDenied, text.DelegationCapabilityMissing(uitext.LocaleFrom(ctx)))
 	}
 	return nil
 }

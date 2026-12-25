@@ -12,12 +12,14 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
+
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
-	"github.com/jackc/pgx/v5"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 const (
@@ -69,7 +71,7 @@ func (f *fixture) completeOrder(o AdminAuthorityOrder, provide *time.Time, notic
 func (f *fixture) closedStore(t *testing.T) (int64, Store) {
 	t.Helper()
 	accountID, s := f.open(t)
-	_, err := f.module.CloseCurrent(context.Background(), accountID)
+	_, err := sellerfixture.Close(context.Background(), f.db, f.module, accountID)
 	must(t, err)
 	return accountID, s
 }
@@ -213,7 +215,7 @@ func TestAuthorityHoldStopsThePurgeOnlyForTheNamedStoreOrAccount(t *testing.T) {
 	secondStint, err := f.module.Apply(ctx, validApply(storeAccount))
 	must(t, err)
 	f.setContact(t, secondStint.StoreID)
-	_, err = f.module.CloseCurrent(ctx, storeAccount)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, storeAccount)
 	must(t, err)
 	_, free := f.closedStore(t)
 	expiredAccount, expiredStore := f.closedStore(t)
@@ -321,8 +323,12 @@ func TestPurgeStageTwoRechecksTheAppealHoldAfterLockingTheCandidates(t *testing.
 	writer, err := f.db.Pool().Begin(ctx)
 	must(t, err)
 	defer func() { _ = writer.Rollback(ctx) }()
+	requestID := uuid.NewV7()
 	_, err = writer.Exec(ctx, `INSERT INTO seller.measure_requests (id, measure_id, kind, basis, state, reason, revision, submitted_at)
-		SELECT $1, id, 'APPEAL', basis, 'PENDING', '異議', current_revision, $2 FROM seller.measures WHERE id = $3`, uuid.NewV7(), f.now, m.ID)
+		SELECT $1, id, 'APPEAL', basis, 'PENDING', '異議', current_revision, $2 FROM seller.measures WHERE id = $3`, requestID, f.now, m.ID)
+	must(t, err)
+	_, err = writer.Exec(ctx, `INSERT INTO preservation.holds (subject_kind, owner_module, subject_id, holder_kind, holder_id, placed_at)
+		VALUES ('STORE', 'seller', ($1::bigint)::text, 'APPEAL', $2, $3)`, s.StoreID, requestID, f.now)
 	must(t, err)
 
 	h := f.holdPurgeStageTwoAfterCandidates(t)
@@ -341,6 +347,9 @@ func (f *fixture) insertRawOrder(t *testing.T, tx pgx.Tx, accountID int64, holdU
 		VALUES ($1, 'x', 'y', $2, 'DATA_REQUEST', 's', $3, $4, $2, 31)`, id, f.now, f.now.Add(time.Hour), holdUntil)
 	must(t, err)
 	_, err = tx.Exec(ctx, `INSERT INTO seller.authority_order_targets (order_id, position, account_id) VALUES ($1, 0, $2)`, id, accountID)
+	must(t, err)
+	_, err = tx.Exec(ctx, `INSERT INTO preservation.holds (subject_kind, owner_module, subject_id, holder_kind, holder_id, until, placed_at)
+		VALUES ('ACCOUNT', 'identity', ($1::bigint)::text, 'AUTHORITY_ORDER', $2, $3, $4)`, accountID, id, holdUntil, f.now)
 	must(t, err)
 }
 
@@ -742,7 +751,7 @@ func TestMeasureSourceAuthorityOrderNamingAndListFilter(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	account, s1 := f.open(t)
-	_, err := f.module.CloseCurrent(ctx, account)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, account)
 	must(t, err)
 	s2, err := f.module.Apply(ctx, validApply(account))
 	must(t, err)
@@ -878,7 +887,7 @@ func TestPreservationPredicateDecidesWhichOrdersCount(t *testing.T) {
 	}
 	for _, sc := range scenarios {
 		sc.account, sc.store = f.open(t)
-		_, err := f.module.CloseCurrent(ctx, sc.account)
+		_, err := sellerfixture.Close(ctx, f.db, f.module, sc.account)
 		must(t, err)
 	}
 	closedAt := f.now
@@ -1182,5 +1191,28 @@ func TestTwoAdminsRevokingConcurrentlyGetOneSuccessAndOneFailedPrecondition(t *t
 	}
 	if ok != 1 || blocked != 1 {
 		t.Fatalf("成功 %d、failed_precondition %d：%v", ok, blocked, errs)
+	}
+}
+
+func TestAuthorityOrderRecordsAccountsAlreadyErasableAtRegistration(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	erased, live := f.account(t), f.account(t)
+	_, err := f.db.Conn(ctx).Exec(ctx, "UPDATE identity.accounts SET deleted_at = $2, erasable_at = $2, self_entered_email = NULL WHERE id = $1", erased, f.now)
+	must(t, err)
+	o := f.createOrder(t, f.orderIn(AuthorityDataRequest, AuthorityTargetInput{AccountID: erased}, AuthorityTargetInput{AccountID: live}))
+	var recorded []int64
+	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT account_id FROM seller.authority_order_prepurged_accounts WHERE order_id = $1", o.ID)
+	must(t, err)
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		must(t, rows.Scan(&id))
+		recorded = append(recorded, id)
+	}
+	must(t, rows.Err())
+	if len(recorded) != 1 || recorded[0] != erased {
+		t.Fatalf("登記時已清除 = %v，預期只有 %d", recorded, erased)
 	}
 }

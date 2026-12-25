@@ -11,10 +11,11 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func takedownContents(n int) []ContentRef {
@@ -131,7 +132,7 @@ func TestCreateContentTakedownStoresTargetsAndDoesNotRestrictTheAccount(t *testi
 		t.Fatalf("MeasureCreated 要帶對象：%+v", events)
 	}
 	f.wantSuspended(t, "內容下架不影響能力與曝光", accountID, s.StoreID, false)
-	if n := f.count(t, "SELECT count(*) FROM seller.suspension_periods"); n != 0 {
+	if n := f.count(t, "SELECT count(*) FROM seller.stores WHERE suspension_id IS NOT NULL"); n != 0 {
 		t.Fatalf("內容下架不開停權期間：%d", n)
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities"); n != 0 {

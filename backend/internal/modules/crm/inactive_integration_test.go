@@ -11,13 +11,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) markInactive(kind string, id int64) {
 	f.t.Helper()
 	ctx := context.Background()
 	if kind == "BUYER" {
-		f.exec("UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now() WHERE buyer_id = $1", id)
+		f.exec("UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now(), erasable_at = now() WHERE buyer_id = $1", id)
 		return
 	}
 	if err := f.retireLocked(ctx, id); err != nil {
@@ -30,7 +31,7 @@ func (f *fixture) retireLocked(ctx context.Context, storeID int64) error {
 	if err != nil {
 		return err
 	}
-	if _, err := f.gate.CloseCurrent(ctx, store.AccountID); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.gate.Module, store.AccountID); err != nil {
 		return err
 	}
 	f.tick.Add(int64((retention.Period(retention.StoreClosure) + time.Second) / time.Second))
@@ -154,8 +155,8 @@ func TestSweepReachesPartiesBeyondOneBatch(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	const parties = 230
-	f.exec(`INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at)
-		OVERRIDING SYSTEM VALUE SELECT g, 1000000 + g, 'CLOSED', 'b', $1, $1, $1 FROM generate_series(1000, $2::int) AS g`, epoch, 1000+parties-1)
+	f.exec(`INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
+		OVERRIDING SYSTEM VALUE SELECT g, 1000000 + g, 'CLOSED', 'b', $1, $1, $1, $1 FROM generate_series(1000, $2::int) AS g`, epoch, 1000+parties-1)
 	f.exec("INSERT INTO crm.customers (store_id, buyer_id, updated_at) SELECT 5, g, $1 FROM generate_series(1000, $2::int) AS g", epoch, 1000+parties-1)
 	seen := func() map[int64]int {
 		f.q.mu.Lock()

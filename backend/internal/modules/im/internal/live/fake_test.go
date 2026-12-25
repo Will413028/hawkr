@@ -125,7 +125,7 @@ func buyerParty(id int64) model.Party { return model.Party{Kind: model.PartyBuye
 func storeParty(id int64) model.Party {
 	st := seller.Store{
 		StoreID: id, AccountID: 2000 + id, Status: seller.Active, Sanctions: seller.NoSanctions(),
-		Conditions: seller.Conditions{Derived: true, Active: true, NotPendingDeletion: true},
+		Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true},
 	}
 	return model.Party{Kind: model.PartyStore, Store: &st}
 }

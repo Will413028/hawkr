@@ -1,0 +1,76 @@
+{
+  "mutants": [
+    {
+      "id": "field-without-sentence-loses-generic",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/errors.go",
+      "old": "lm = LocalizedMessage(CommonText(ctx, code))",
+      "new": "lm = &errdetails.LocalizedMessage{}",
+      "test": "internal/httpapi/rpc ^TestADeveloperErrorHasNoUserSentenceAndItsFieldsGetTheGenericOne$",
+      "why": "沒有使用者句的欄位違規不再帶通用句"
+    },
+    {
+      "id": "user-sentence-locale-pinned-zh-tw",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/errors.go",
+      "old": "return &errdetails.LocalizedMessage{Locale: string(locale), Message: sentence}",
+      "new": "_ = locale\n\treturn &errdetails.LocalizedMessage{Locale: string(uitext.ZhTW), Message: sentence}",
+      "test": "internal/httpapi/rpc ^TestAUserSentenceKeepsItsOwnLocale$",
+      "why": "使用者句的語系固定成 zh-TW"
+    },
+    {
+      "id": "developer-message-shown-to-user",
+      "stack": "go",
+      "file": "backend/internal/platform/apperr/apperr.go",
+      "old": "case audienceDeveloper:\n\t\treturn \"\", \"\", false",
+      "new": "case audienceDeveloper:\n\t\treturn e.Message, e.Locale(), e.Message != \"\"",
+      "test": "internal/httpapi/rpc ^TestADeveloperErrorHasNoUserSentenceAndItsFieldsGetTheGenericOne$",
+      "why": "頂層把開發者訊息當使用者句送出"
+    },
+    {
+      "id": "forwarded-developer-error-becomes-user",
+      "stack": "go",
+      "file": "backend/internal/platform/apperr/apperr.go",
+      "old": "violations: slices.Clone(violations), audience: audienceDeveloper}",
+      "new": "violations: slices.Clone(violations), audience: audienceLegacy}",
+      "test": "internal/httpapi/rpc ^TestAForwardedDeveloperErrorNeverBecomesAUserSentence$",
+      "why": "轉送開發者錯誤時變成使用者句"
+    },
+    {
+      "id": "reason-field-gets-generic-instead-of-reason",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/errors.go",
+      "old": "case reasonText != nil:",
+      "new": "case false && reasonText != nil:",
+      "test": "internal/httpapi/rpc ^TestAReasonErrorWithFieldsUsesTheReasonSentenceOnEveryField$",
+      "why": "帶 reason 的錯誤欄位不再用 reason 的句子"
+    },
+    {
+      "id": "guard-accepts-han-developer-message",
+      "stack": "go",
+      "file": "backend/internal/arch/errtext.go",
+      "old": "userSentence := errTextHasHan(",
+      "new": "userSentence := false && errTextHasHan(",
+      "test": "internal/arch ^TestErrTextLedgerForbidsUserSentencesInDeveloperEntries$",
+      "why": "開發者入口收漢字不再變紅"
+    },
+    {
+      "id": "guard-ignores-message-literal",
+      "stack": "go",
+      "file": "backend/internal/arch/errtext.go",
+      "old": "add(s, ErrTextUsage{Hardcoded: 1})",
+      "new": "add(s, ErrTextUsage{})",
+      "test": "internal/arch ^TestErrTextLedgerCountsEveryWayToBypassTheCatalog$",
+      "why": "手寫 uitext.Message 不再計入"
+    },
+    {
+      "id": "guard-ignores-locale-reads",
+      "stack": "go",
+      "file": "backend/internal/arch/errtext.go",
+      "old": "for _, s := range res.LocaleReads {",
+      "new": "for _, s := range res.LocaleReads[:0] {",
+      "test": "internal/arch ^TestErrTextLedgerCountsEveryWayToBypassTheCatalog$",
+      "why": "直接讀 .Locale 不再計入"
+    }
+  ]
+}

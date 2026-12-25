@@ -133,6 +133,17 @@ func TestAuthorityFieldPathsExistInTheRequests(t *testing.T) {
 	}
 }
 
+func TestAuthorityOrderCarriesTheProductsWithMissingEvidence(t *testing.T) {
+	o := authorityFixture(false)
+	if got := toAuthorityOrder(o).GetMissingEvidenceProductIds(); len(got) != 0 {
+		t.Fatalf("沒有缺漏時是空的：%v", got)
+	}
+	o.MissingEvidenceProductIDs = []string{"p-1", "p-2"}
+	if got := toAuthorityOrder(o).GetMissingEvidenceProductIds(); len(got) != 2 || got[0] != "p-1" || got[1] != "p-2" {
+		t.Fatalf("缺漏的商品要逐筆帶出：%v", got)
+	}
+}
+
 func TestAuthorityOrderCarriesDueCoverageAndNotice(t *testing.T) {
 	open := toAuthorityOrder(authorityFixture(false))
 	if open.GetState() != adminpb.AuthorityOrderState_AUTHORITY_ORDER_STATE_OPEN || !open.GetDeadline().GetStartTime().AsTime().Equal(governanceNow) ||

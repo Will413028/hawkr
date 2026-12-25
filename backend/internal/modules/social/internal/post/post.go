@@ -63,29 +63,35 @@ func New(d Deps) *Service { return &Service{d: d} }
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
 func versionConflict(ctx context.Context) error {
-	return apperr.VersionConflict("the post was modified since it was read")
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, "the post was modified since it was read")
 }
 
 func notFound(ctx context.Context) error {
-	return apperr.NotFound("%s", text.PostNotFound(uitext.LocaleFrom(ctx)))
+	return apperr.ForUser(apperr.KindNotFound, text.PostNotFound(uitext.LocaleFrom(ctx)))
+}
+
+func publishGap(ctx context.Context, body string, hasImage bool) (uitext.Message, string, bool) {
+	if !hasImage {
+		return text.PostPublishImageRequired(uitext.LocaleFrom(ctx)), "ImageToken", true
+	}
+	if body == "" {
+		return text.PostPublishBodyRequired(uitext.LocaleFrom(ctx)), "Body", true
+	}
+	return uitext.Message{}, "", false
 }
 
 func checkPublishable(ctx context.Context, body string, hasImage bool) error {
-	if !hasImage {
-		return apperr.InvalidInputOn([]string{"ImageToken"}, "%s", text.PostPublishImageRequired(uitext.LocaleFrom(ctx)))
-	}
-	if body == "" {
-		return apperr.InvalidInputOn([]string{"Body"}, "%s", text.PostPublishBodyRequired(uitext.LocaleFrom(ctx)))
+	if m, field, ok := publishGap(ctx, body, hasImage); ok {
+		return apperr.ForUser(apperr.KindInvalidInput, m).On(field)
 	}
 	return nil
 }
 
 func requirePublishable(ctx context.Context, body string, hasImage bool) error {
-	err := checkPublishable(ctx, body, hasImage)
-	if err == nil {
-		return nil
+	if m, _, ok := publishGap(ctx, body, hasImage); ok {
+		return apperr.ForUser(apperr.KindFailedPrecondition, m)
 	}
-	return apperr.FailedPrecondition("%s", err.Error())
+	return nil
 }
 
 func (s *Service) verifyProduct(ctx context.Context, productID *uuid.UUID, storeID int64) error {
@@ -93,18 +99,18 @@ func (s *Service) verifyProduct(ctx context.Context, productID *uuid.UUID, store
 		return nil
 	}
 	if *productID == uuid.Nil() {
-		return apperr.InvalidInputOn([]string{"ProductID"}, "%s", text.PostProductInvalid(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindInvalidInput, text.PostProductInvalid(uitext.LocaleFrom(ctx))).On("ProductID")
 	}
 	err := s.d.Products.VerifyProduct(ctx, *productID, storeID)
 	switch {
 	case err == nil:
 		return nil
 	case errors.Is(err, ErrProductNotAvailable):
-		return apperr.InvalidInputOn([]string{"ProductID"}, "%s", text.PostProductNotAvailable(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindInvalidInput, text.PostProductNotAvailable(uitext.LocaleFrom(ctx))).On("ProductID")
 	case errors.Is(err, ErrProductNotOwned):
-		return apperr.InvalidInputOn([]string{"ProductID"}, "%s", text.PostProductNotOwned(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindInvalidInput, text.PostProductNotOwned(uitext.LocaleFrom(ctx))).On("ProductID")
 	default:
-		return apperr.WithCause(apperr.Unavailable("%s", text.PostProductUnverifiable(uitext.LocaleFrom(ctx))), err)
+		return apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.PostProductUnverifiable(uitext.LocaleFrom(ctx))), err)
 	}
 }
 
@@ -182,7 +188,7 @@ func (s *Service) rejectIfUnderReview(ctx context.Context, postID uuid.UUID) err
 		return fmt.Errorf("social：讀取貼文的重刊比對待審 %s：%w", postID, err)
 	}
 	if pending {
-		return apperr.FailedPrecondition("the post has a pending content match review").WithReason(apperr.ReasonContentMatchReviewPending)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the post has a pending content match review").WithReason(apperr.ReasonContentMatchReviewPending)
 	}
 	return nil
 }
@@ -294,7 +300,7 @@ func rejectIfTakenDown(ctx context.Context, q *store.Queries, postID uuid.UUID, 
 		return fmt.Errorf("social：讀取貼文的下架 %s：%w", postID, err)
 	}
 	if down {
-		return apperr.FailedPrecondition("%s", msg)
+		return apperr.ForUser(apperr.KindFailedPrecondition, msg)
 	}
 	return nil
 }
@@ -305,7 +311,7 @@ func (s *Service) foreignWriteError(ctx context.Context, id uuid.UUID) error {
 		return fmt.Errorf("social：判斷貼文 %s 是否公開：%w", id, err)
 	}
 	if pub.Value {
-		return apperr.PermissionDenied("%s", text.PostOwnerOnly(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindPermissionDenied, text.PostOwnerOnly(uitext.LocaleFrom(ctx)))
 	}
 	return notFound(ctx)
 }
@@ -315,7 +321,7 @@ func (s *Service) Update(ctx context.Context, st seller.Store, in model.UpdatePo
 		return model.Post{}, err
 	}
 	if in.Version <= 0 {
-		return model.Post{}, apperr.InvalidInput("%s", text.PostUpdateEtagRequired(uitext.LocaleFrom(ctx)))
+		return model.Post{}, apperr.ForUser(apperr.KindInvalidInput, text.PostUpdateEtagRequired(uitext.LocaleFrom(ctx)))
 	}
 	var newBody *string
 	if in.Body != nil {
@@ -333,7 +339,7 @@ func (s *Service) Update(ctx context.Context, st seller.Store, in model.UpdatePo
 		}
 	}
 	if in.ClearImage && in.ImageToken != "" {
-		return model.Post{}, apperr.InvalidInputOn([]string{"ClearImage"}, "%s", text.PostImageReplaceAndClear(uitext.LocaleFrom(ctx)))
+		return model.Post{}, apperr.ForUser(apperr.KindInvalidInput, text.PostImageReplaceAndClear(uitext.LocaleFrom(ctx))).On("ClearImage")
 	}
 	if in.SetProduct {
 		if err := s.verifyProduct(ctx, in.ProductID, st.StoreID); err != nil {
@@ -429,7 +435,7 @@ func (s *Service) Publish(ctx context.Context, st seller.Store, postID uuid.UUID
 		return model.Post{}, err
 	}
 	if version <= 0 {
-		return model.Post{}, apperr.InvalidInput("%s", text.PostPublishEtagRequired(uitext.LocaleFrom(ctx)))
+		return model.Post{}, apperr.ForUser(apperr.KindInvalidInput, text.PostPublishEtagRequired(uitext.LocaleFrom(ctx)))
 	}
 	now := s.d.Now().UTC()
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -470,7 +476,7 @@ func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UU
 		return model.Post{}, err
 	}
 	if version <= 0 {
-		return model.Post{}, apperr.InvalidInput("%s", text.PostUnpublishEtagRequired(uitext.LocaleFrom(ctx)))
+		return model.Post{}, apperr.ForUser(apperr.KindInvalidInput, text.PostUnpublishEtagRequired(uitext.LocaleFrom(ctx)))
 	}
 	now := s.d.Now().UTC()
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -484,7 +490,7 @@ func (s *Service) Unpublish(ctx context.Context, st seller.Store, postID uuid.UU
 			w := s.rowWritten(row, actor)
 			return delegatedactor.Publish(ctx, s.d.Events, model.PostUnpublishRepeated{PostWritten: w}, actor)
 		case model.StatusDraft:
-			return apperr.FailedPrecondition("%s", text.PostUnpublishDraft(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PostUnpublishDraft(uitext.LocaleFrom(ctx)))
 		case model.StatusPublished:
 		}
 		if row.Version != version {
@@ -547,14 +553,14 @@ func validStatus(s model.PostStatus) bool {
 }
 
 func errInvalidStatus(ctx context.Context) error {
-	return apperr.InvalidInputOn([]string{"Status"}, "%s", text.PostStatusInvalid(uitext.LocaleFrom(ctx)))
+	return apperr.ForUser(apperr.KindInvalidInput, text.PostStatusInvalid(uitext.LocaleFrom(ctx))).On("Status")
 }
 func errNegative(ctx context.Context) error {
-	return apperr.InvalidInput("%s", text.QueryCountNegative(uitext.LocaleFrom(ctx)))
+	return apperr.ForUser(apperr.KindInvalidInput, text.QueryCountNegative(uitext.LocaleFrom(ctx)))
 }
 func errBadWindow(ctx context.Context) error {
-	return apperr.InvalidInput("%s", text.QueryWindowOrder(uitext.LocaleFrom(ctx)))
+	return apperr.ForUser(apperr.KindInvalidInput, text.QueryWindowOrder(uitext.LocaleFrom(ctx)))
 }
 func errWindowTooLong(ctx context.Context) error {
-	return apperr.InvalidInput("%s", text.QueryWindowTooLong(uitext.LocaleFrom(ctx), text.QueryWindowTooLongArgs{Days: int(model.MaxTrendingWindow / (24 * time.Hour))}))
+	return apperr.ForUser(apperr.KindInvalidInput, text.QueryWindowTooLong(uitext.LocaleFrom(ctx), text.QueryWindowTooLongArgs{Days: int(model.MaxTrendingWindow / (24 * time.Hour))}))
 }

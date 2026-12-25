@@ -14,33 +14,43 @@ import (
 )
 
 const heldSet = `-- name: HeldSet :many
-SELECT DISTINCT snapshot_id
+SELECT DISTINCT subject_id
 FROM preservation.holds
-WHERE owner_module = $1
-  AND snapshot_id = ANY($2::uuid[])
-  AND (until IS NULL OR until > $3)
-ORDER BY snapshot_id
+WHERE subject_kind = $1
+  AND owner_module = $2
+  AND subject_id = ANY($3::text[])
+  AND ($4::text[] IS NULL OR holder_kind = ANY($4::text[]))
+  AND (until IS NULL OR until > $5::timestamptz)
+ORDER BY subject_id
 `
 
 type HeldSetParams struct {
+	SubjectKind string
 	OwnerModule string
-	SnapshotIds []uuid.UUID
-	NowAt       pgtype.Timestamptz
+	SubjectIds  []string
+	HolderKinds []string
+	NowAt       time.Time
 }
 
-func (q *Queries) HeldSet(ctx context.Context, arg HeldSetParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, heldSet, arg.OwnerModule, arg.SnapshotIds, arg.NowAt)
+func (q *Queries) HeldSet(ctx context.Context, arg HeldSetParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, heldSet,
+		arg.SubjectKind,
+		arg.OwnerModule,
+		arg.SubjectIds,
+		arg.HolderKinds,
+		arg.NowAt,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []string{}
 	for rows.Next() {
-		var snapshot_id uuid.UUID
-		if err := rows.Scan(&snapshot_id); err != nil {
+		var subject_id string
+		if err := rows.Scan(&subject_id); err != nil {
 			return nil, err
 		}
-		items = append(items, snapshot_id)
+		items = append(items, subject_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -49,25 +59,29 @@ func (q *Queries) HeldSet(ctx context.Context, arg HeldSetParams) ([]uuid.UUID, 
 }
 
 const placeHold = `-- name: PlaceHold :exec
-INSERT INTO preservation.holds (owner_module, snapshot_id, holder_kind, holder_id, until, placed_at)
-VALUES ($1, $2, $3, $4, NULL, $5)
-ON CONFLICT (owner_module, snapshot_id, holder_kind, holder_id) DO NOTHING
+INSERT INTO preservation.holds (subject_kind, owner_module, subject_id, holder_kind, holder_id, until, placed_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (subject_kind, owner_module, subject_id, holder_kind, holder_id) DO NOTHING
 `
 
 type PlaceHoldParams struct {
+	SubjectKind string
 	OwnerModule string
-	SnapshotID  uuid.UUID
+	SubjectID   string
 	HolderKind  string
 	HolderID    uuid.UUID
+	Until       pgtype.Timestamptz
 	PlacedAt    time.Time
 }
 
 func (q *Queries) PlaceHold(ctx context.Context, arg PlaceHoldParams) error {
 	_, err := q.db.Exec(ctx, placeHold,
+		arg.SubjectKind,
 		arg.OwnerModule,
-		arg.SnapshotID,
+		arg.SubjectID,
 		arg.HolderKind,
 		arg.HolderID,
+		arg.Until,
 		arg.PlacedAt,
 	)
 	return err
@@ -89,25 +103,50 @@ func (q *Queries) ReleaseHolder(ctx context.Context, arg ReleaseHolderParams) er
 	return err
 }
 
+const releaseSubjectExcept = `-- name: ReleaseSubjectExcept :exec
+DELETE FROM preservation.holds
+WHERE subject_kind = $1 AND owner_module = $2 AND subject_id = $3
+  AND holder_kind = $4 AND NOT (holder_id = ANY($5::uuid[]))
+`
+
+type ReleaseSubjectExceptParams struct {
+	SubjectKind   string
+	OwnerModule   string
+	SubjectID     string
+	HolderKind    string
+	KeepHolderIds []uuid.UUID
+}
+
+func (q *Queries) ReleaseSubjectExcept(ctx context.Context, arg ReleaseSubjectExceptParams) error {
+	_, err := q.db.Exec(ctx, releaseSubjectExcept,
+		arg.SubjectKind,
+		arg.OwnerModule,
+		arg.SubjectID,
+		arg.HolderKind,
+		arg.KeepHolderIds,
+	)
+	return err
+}
+
 const setHoldUntil = `-- name: SetHoldUntil :exec
 UPDATE preservation.holds
-SET until = $4
-WHERE owner_module = $1 AND holder_kind = $2 AND holder_id = $3
+SET until = $1
+WHERE owner_module = $2 AND holder_kind = $3 AND holder_id = $4
 `
 
 type SetHoldUntilParams struct {
+	Until       pgtype.Timestamptz
 	OwnerModule string
 	HolderKind  string
 	HolderID    uuid.UUID
-	Until       pgtype.Timestamptz
 }
 
 func (q *Queries) SetHoldUntil(ctx context.Context, arg SetHoldUntilParams) error {
 	_, err := q.db.Exec(ctx, setHoldUntil,
+		arg.Until,
 		arg.OwnerModule,
 		arg.HolderKind,
 		arg.HolderID,
-		arg.Until,
 	)
 	return err
 }

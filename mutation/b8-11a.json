@@ -1,0 +1,355 @@
+{
+ "mutants": [
+  {
+   "id": "unfinished-order-settles",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "case model.StatusPendingPayment, model.StatusPaid, model.StatusShipped:\n\t\treturn time.Time{}, false\n",
+   "new": "case model.StatusPendingPayment, model.StatusPaid, model.StatusShipped:\n\t\tended = o.CompletedAt\n",
+   "test": "internal/modules/ordering/internal/purge ^TestSettledAtBlocksOnAnythingUnfinished$",
+   "why": "未結束的訂單也可清除"
+  },
+  {
+   "id": "open-after-sale-ignored",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "if f.openAfterSale {",
+   "new": "if false && f.openAfterSale {",
+   "test": "internal/modules/ordering/internal/purge ^TestSettledAtBlocksOnAnythingUnfinished$",
+   "why": "售後未結案不再擋"
+  },
+  {
+   "id": "unrefunded-ignored",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "return r.State != model.RefundStateRefunded && r.State != model.RefundStateRevoked\n",
+   "new": "return false && r.State != model.RefundStateRefunded && r.State != model.RefundStateRevoked\n",
+   "test": "internal/modules/ordering/internal/purge ^TestSettledAtBlocksOnAnythingUnfinished$",
+   "why": "應退未退不再擋"
+  },
+  {
+   "id": "open-refund-row-ignored",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "if f.closure.HasOpen {",
+   "new": "if false && f.closure.HasOpen {",
+   "test": "internal/modules/ordering/internal/purge ^TestSettledAtBlocksOnAnythingUnfinished$",
+   "why": "payment 未成功的退款列不再擋"
+  },
+  {
+   "id": "open-dispute-ignored",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "if f.dispute.HasOpen {",
+   "new": "if false && f.dispute.HasOpen {",
+   "test": "internal/modules/ordering/internal/purge ^TestSettledAtBlocksOnAnythingUnfinished$",
+   "why": "未結束爭議不再擋"
+  },
+  {
+   "id": "start-completed",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "ended = o.CompletedAt\n\tcase model.StatusCancelled",
+   "new": "ended = o.CancelledAt\n\tcase model.StatusCancelled",
+   "test": "internal/modules/ordering/internal/purge ^TestSettledAtTakesTheLatestEnd$",
+   "why": "完成時間不是起算點"
+  },
+  {
+   "id": "start-cancelled",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "ended = o.CancelledAt",
+   "new": "ended = o.CompletedAt",
+   "test": "internal/modules/ordering/internal/purge ^TestSettledAtTakesTheLatestEnd$",
+   "why": "取消時間不是起算點"
+  },
+  {
+   "id": "start-paid",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "later(o.PaidAt)",
+   "new": "later(nil)",
+   "test": "internal/modules/ordering/internal/purge ^TestSettledAtTakesTheLatestEnd$",
+   "why": "付款時間不推遲起算點"
+  },
+  {
+   "id": "start-after-sale",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "later(&t)",
+   "new": "_ = t",
+   "test": "internal/modules/ordering/internal/purge ^TestSettledAtTakesTheLatestEnd$",
+   "why": "售後結束時間不推遲起算點"
+  },
+  {
+   "id": "start-refund-closed",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "later(f.closure.LastClosedAt)",
+   "new": "later(nil)",
+   "test": "internal/modules/ordering/internal/purge ^TestSettledAtTakesTheLatestEnd$",
+   "why": "退款結束時間不推遲起算點"
+  },
+  {
+   "id": "start-dispute-closed",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "later(f.dispute.LastClosedAt)",
+   "new": "later(nil)",
+   "test": "internal/modules/ordering/internal/purge ^TestSettledAtTakesTheLatestEnd$",
+   "why": "爭議結束時間不推遲起算點"
+  },
+  {
+   "id": "fact-return-closed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "for _, r := range returns {\n\t\tended(r.OrderID, r.ClosedAt)",
+   "new": "for _, r := range returns {\n\t\tended(r.OrderID, nil)",
+   "test": "internal/modules/ordering ^TestPurgeCountsFromTheLatestEnd$",
+   "why": "不讀退貨結案時間"
+  },
+  {
+   "id": "fact-not-received-closed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "for _, r := range reports {\n\t\tended(r.OrderID, r.ClosedAt)",
+   "new": "for _, r := range reports {\n\t\tended(r.OrderID, nil)",
+   "test": "internal/modules/ordering ^TestPurgeCountsFromTheLatestEnd$",
+   "why": "不讀未收到回報結案時間"
+  },
+  {
+   "id": "fact-seller-refund",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "ended(r.OrderID, &r.CreatedAt)",
+   "new": "ended(r.OrderID, nil)",
+   "test": "internal/modules/ordering ^TestPurgeCountsFromTheLatestEnd$",
+   "why": "不讀賣家退款時間"
+  },
+  {
+   "id": "fact-refund-closure",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "f.closure = c }",
+   "new": "_ = c }",
+   "test": "internal/modules/ordering ^TestPurgeCountsFromTheLatestEnd$",
+   "why": "不讀 payment 退款結束"
+  },
+  {
+   "id": "fact-dispute",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "f.dispute = d }",
+   "new": "_ = d }",
+   "test": "internal/modules/ordering ^TestPurgeCountsFromTheLatestEnd$",
+   "why": "不讀爭議"
+  },
+  {
+   "id": "fact-open-after-sale",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "f.openAfterSale = true }",
+   "new": "f.openAfterSale = false }",
+   "test": "internal/modules/ordering ^TestPurgeRechecksEverythingUnderTheOrderLock$",
+   "why": "鎖內重查看不到新開的售後"
+  },
+  {
+   "id": "fact-order-refunds",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "f.refunds = states }",
+   "new": "_ = states }",
+   "test": "internal/modules/ordering ^TestPurgeIsBlockedByEveryUnfinishedMatter$",
+   "why": "不看訂單應有的退款"
+  },
+  {
+   "id": "retention-boundary",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "!now.Before(at.Add(Retention))",
+   "new": "now.After(at.Add(Retention))",
+   "test": "internal/modules/ordering ^TestPurgeClearsOnlyPersonalFieldsAfterExactly180Days$",
+   "why": "滿 180 天當下不清"
+  },
+  {
+   "id": "buyer-deleted-waits",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "erasable[o.BuyerID] || ",
+   "new": "false && erasable[o.BuyerID] || ",
+   "test": "internal/modules/ordering ^TestAnErasableBuyerSkipsTheWaitButNotTheConditions$",
+   "why": "刪帳後仍等 180 天"
+  },
+  {
+   "id": "no-recheck-in-tx",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/purge/purge.go",
+   "old": "if len(due) == 0 {",
+   "new": "if false && len(due) == 0 {",
+   "test": "internal/modules/ordering ^TestPurgeRechecksEverythingUnderTheOrderLock$",
+   "why": "鎖後不重查條件"
+  },
+  {
+   "id": "keep-recipient",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/purge.sql.go",
+   "old": "SET receiver_name = NULL, receiver_phone = NULL, postal_code = NULL, address_line1 = NULL, address_line2 = NULL, buyer_note = '',",
+   "new": "SET receiver_name = receiver_name, receiver_phone = receiver_phone, postal_code = postal_code, address_line1 = address_line1, address_line2 = address_line2, buyer_note = '',",
+   "test": "internal/modules/ordering ^TestPurgeClearsOnlyPersonalFieldsAfterExactly180Days$",
+   "why": "漏清收件人"
+  },
+  {
+   "id": "keep-buyer-note",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/purge.sql.go",
+   "old": "address_line2 = NULL, buyer_note = '',",
+   "new": "address_line2 = NULL, buyer_note = buyer_note,",
+   "test": "internal/modules/ordering ^TestPurgeClearsOnlyPersonalFieldsAfterExactly180Days$",
+   "why": "漏清買家備註"
+  },
+  {
+   "id": "keep-return-description",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/purge.sql.go",
+   "old": "SET description = NULL, return_receiver_name",
+   "new": "SET description = description, return_receiver_name",
+   "test": "internal/modules/ordering ^TestPurgeClearsOnlyPersonalFieldsAfterExactly180Days$",
+   "why": "漏清退貨說明"
+  },
+  {
+   "id": "keep-return-receiver",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/purge.sql.go",
+   "old": "return_receiver_name = NULL, return_receiver_phone = NULL,",
+   "new": "return_receiver_name = return_receiver_name, return_receiver_phone = return_receiver_phone,",
+   "test": "internal/modules/ordering ^TestPurgeClearsOnlyPersonalFieldsAfterExactly180Days$",
+   "why": "漏清退貨收件人"
+  },
+  {
+   "id": "keep-return-address",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/purge.sql.go",
+   "old": "return_address_line1 = NULL, return_address_line2 = NULL",
+   "new": "return_address_line1 = return_address_line1, return_address_line2 = return_address_line2",
+   "test": "internal/modules/ordering ^TestPurgeClearsOnlyPersonalFieldsAfterExactly180Days$",
+   "why": "漏清退貨地址"
+  },
+  {
+   "id": "keep-not-received-description",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/purge.sql.go",
+   "old": "SET description = NULL\nWHERE order_id = $1",
+   "new": "SET description = description\nWHERE order_id = $1",
+   "test": "internal/modules/ordering ^TestPurgeClearsOnlyPersonalFieldsAfterExactly180Days$",
+   "why": "漏清未收到說明"
+  },
+  {
+   "id": "keep-evidence",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/purge/purge.go",
+   "old": "if err := s.d.Evidence.ReleaseOrderEvidence(ctx, o.ID); err != nil {",
+   "new": "if err := error(nil); err != nil {",
+   "test": "internal/modules/ordering ^TestPurgeClearsOnlyPersonalFieldsAfterExactly180Days$",
+   "why": "不釋放售後照片與退貨單"
+  },
+  {
+   "id": "hash-dropped-on-partial",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/purge.sql.go",
+   "old": "AND o.personal_data_cleared_at IS NULL)\n",
+   "new": "AND o.personal_data_cleared_at IS NULL AND false)\n",
+   "test": "internal/modules/ordering ^TestPurgeDropsTheCheckoutHashOnlyWhenEveryOrderOfItIsCleared$",
+   "why": "部分清除就清掉 request_hash"
+  },
+  {
+   "id": "hash-kept",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/store/purge.sql.go",
+   "old": "SET request_hash = NULL",
+   "new": "SET request_hash = c.request_hash",
+   "test": "internal/modules/ordering ^TestPurgeDropsTheCheckoutHashOnlyWhenEveryOrderOfItIsCleared$",
+   "why": "全部清除後仍保留 request_hash"
+  },
+  {
+   "id": "admin-reveal-recipient-unchecked",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/read/reveal.go",
+   "old": "if order.PersonalDataClearedAt != nil {",
+   "new": "if false && order.PersonalDataClearedAt != nil {",
+   "test": "internal/modules/ordering ^TestClearedOrdersReadAsClearedAndCannotBeRevealed$",
+   "why": "已清除仍可揭露收件資料"
+  },
+  {
+   "id": "admin-reveal-return-unchecked",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/read/reveal.go",
+   "old": "if order.OrderingOrder.PersonalDataClearedAt != nil {",
+   "new": "if false && order.OrderingOrder.PersonalDataClearedAt != nil {",
+   "test": "internal/modules/ordering ^TestClearedOrdersReadAsClearedAndCannotBeRevealed$",
+   "why": "已清除仍可揭露退貨資料"
+  },
+  {
+   "id": "delegated-reveal-unchecked",
+   "stack": "go",
+   "file": "backend/internal/httpapi/ordering/query.go",
+   "old": "if d.PersonalDataClearedAt != nil {",
+   "new": "if false && d.PersonalDataClearedAt != nil {",
+   "test": "internal/httpapi/ordering ^TestDelegatedRevealOfAClearedOrderIsRefused$",
+   "why": "代管揭露不檢查已清除"
+  },
+  {
+   "id": "closure-only-pending-open",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
+   "old": "bool_or(r.status NOT IN ('SUCCEEDED', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE', 'WAIVED'))",
+   "new": "bool_or(r.status = 'PENDING')",
+   "test": "internal/modules/payment ^TestRefundClosureStaysOpenUntilEveryRefundOfTheOrderSucceeded$",
+   "why": "只有 PENDING 算未結束"
+  },
+  {
+   "id": "closure-time-from-unfinished",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/refunds.sql.go",
+   "old": "AND d.status = 'SUCCEEDED'",
+   "new": "AND d.status <> 'SUCCEEDED'",
+   "test": "internal/modules/payment ^TestRefundClosureStaysOpenUntilEveryRefundOfTheOrderSucceeded$",
+   "why": "結束時間取自未成功的列"
+  },
+  {
+   "id": "open-payment-ignored",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "if f.openPayment {",
+   "new": "if f.openPayment && f.openAfterSale {",
+   "test": "internal/modules/ordering/internal/purge ^TestSettledAtBlocksOnAnythingUnfinished$",
+   "why": "付款還沒有最後結果就清除：之後入帳要退款時已沒有買家資料。"
+  },
+  {
+   "id": "payment-facts-not-read",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "if !paymentEnded(p.Status) {",
+   "new": "if !paymentEnded(p.Status) && p.Status == \"\" {",
+   "test": "internal/modules/ordering ^TestPurgeIsBlockedByEveryUnfinishedMatter$",
+   "why": "沒有把付款狀態帶進結清條件。"
+  },
+  {
+   "id": "payment-anomaly-counts-as-ended",
+   "stack": "go",
+   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "old": "payment.PaymentProcessing, payment.PaymentAnomaly:\n\t\treturn false",
+   "new": "payment.PaymentProcessing, payment.PaymentAnomaly:\n\t\treturn status == payment.PaymentAnomaly",
+   "test": "internal/modules/ordering/internal/purge ^TestOnlyFinalPaymentStatusesCountAsEnded$",
+   "why": "異常付款被當成已有最後結果。"
+  },
+  {
+   "id": "approval-replay-forgotten-after-purge",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/ordering/internal/aftersales/seller.go",
+   "old": "!= model.ReturnRejected && r.ShipBackDueAt != nil",
+   "new": "!= model.ReturnRejected && r.ShipBackDueAt == nil",
+   "test": "internal/modules/ordering ^TestClearedOrdersReadAsClearedAndCannotBeRevealed$",
+   "why": "清除退貨地址後，重送的同意請求要仍被認出是已同意過。"
+  }
+ ]
+}

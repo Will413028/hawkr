@@ -84,7 +84,7 @@ func (q *Queries) EnsureSellerResponse(ctx context.Context, arg EnsureSellerResp
 }
 
 const getSellerPublicationView = `-- name: GetSellerPublicationView :one
-SELECT p.id, p.version, p.buyer_id, p.request_id, p.request_revision_id, p.approval_id, p.approval_version, p.state, p.schema_version, p.client_request_id, p.published_at, p.created_at, p.updated_at, a.id, a.version, a.buyer_id, a.request_id, a.request_revision_id, a.currency, a.range_lower_amount, a.range_upper_amount, a.buyer_note, a.candidate_set_id, a.response_deadline, a.exact_match_required, a.state, a.schema_version, a.client_request_id, a.generated_at, a.expires_at, a.created_at, a.updated_at, rev.id, rev.request_id, rev.revision_no, rev.parent_revision_id, rev.status, rev.item, rev.item_resolution_kind, rev.item_resolution_label, rev.item_resolution_category_id, rev.quantity, rev.unit, rev.budget_per_unit, rev.currency, rev.region_code, rev.administrative_area, rev.locality, rev.delivery_date, rev.spec, rev.reference_image_ids, rev.created_at
+SELECT p.id, p.version, p.buyer_id, p.request_id, p.request_revision_id, p.approval_id, p.approval_version, p.state, p.schema_version, p.client_request_id, p.published_at, p.created_at, p.updated_at, p.requester_deactivated_at, a.id, a.version, a.buyer_id, a.request_id, a.request_revision_id, a.currency, a.range_lower_amount, a.range_upper_amount, a.buyer_note, a.candidate_set_id, a.response_deadline, a.exact_match_required, a.state, a.schema_version, a.client_request_id, a.generated_at, a.expires_at, a.created_at, a.updated_at, rev.id, rev.request_id, rev.revision_no, rev.parent_revision_id, rev.status, rev.item, rev.item_resolution_kind, rev.item_resolution_label, rev.item_resolution_category_id, rev.quantity, rev.unit, rev.budget_per_unit, rev.currency, rev.region_code, rev.administrative_area, rev.locality, rev.delivery_date, rev.spec, rev.reference_image_ids, rev.created_at
 FROM procurement.rfq_publication_invites i
 JOIN procurement.rfq_publications p ON p.id = i.publication_id
 JOIN procurement.rfq_publication_approvals a ON a.id = p.approval_id
@@ -120,6 +120,7 @@ func (q *Queries) GetSellerPublicationView(ctx context.Context, arg GetSellerPub
 		&i.ProcurementRfqPublication.PublishedAt,
 		&i.ProcurementRfqPublication.CreatedAt,
 		&i.ProcurementRfqPublication.UpdatedAt,
+		&i.ProcurementRfqPublication.RequesterDeactivatedAt,
 		&i.ProcurementRfqPublicationApproval.ID,
 		&i.ProcurementRfqPublicationApproval.Version,
 		&i.ProcurementRfqPublicationApproval.BuyerID,
@@ -381,7 +382,7 @@ func (q *Queries) ListDeletedConversationRequests(ctx context.Context, requestId
 }
 
 const listSellerPublicationViews = `-- name: ListSellerPublicationViews :many
-SELECT p.id, p.version, p.buyer_id, p.request_id, p.request_revision_id, p.approval_id, p.approval_version, p.state, p.schema_version, p.client_request_id, p.published_at, p.created_at, p.updated_at, a.id, a.version, a.buyer_id, a.request_id, a.request_revision_id, a.currency, a.range_lower_amount, a.range_upper_amount, a.buyer_note, a.candidate_set_id, a.response_deadline, a.exact_match_required, a.state, a.schema_version, a.client_request_id, a.generated_at, a.expires_at, a.created_at, a.updated_at, rev.id, rev.request_id, rev.revision_no, rev.parent_revision_id, rev.status, rev.item, rev.item_resolution_kind, rev.item_resolution_label, rev.item_resolution_category_id, rev.quantity, rev.unit, rev.budget_per_unit, rev.currency, rev.region_code, rev.administrative_area, rev.locality, rev.delivery_date, rev.spec, rev.reference_image_ids, rev.created_at
+SELECT p.id, p.version, p.buyer_id, p.request_id, p.request_revision_id, p.approval_id, p.approval_version, p.state, p.schema_version, p.client_request_id, p.published_at, p.created_at, p.updated_at, p.requester_deactivated_at, a.id, a.version, a.buyer_id, a.request_id, a.request_revision_id, a.currency, a.range_lower_amount, a.range_upper_amount, a.buyer_note, a.candidate_set_id, a.response_deadline, a.exact_match_required, a.state, a.schema_version, a.client_request_id, a.generated_at, a.expires_at, a.created_at, a.updated_at, rev.id, rev.request_id, rev.revision_no, rev.parent_revision_id, rev.status, rev.item, rev.item_resolution_kind, rev.item_resolution_label, rev.item_resolution_category_id, rev.quantity, rev.unit, rev.budget_per_unit, rev.currency, rev.region_code, rev.administrative_area, rev.locality, rev.delivery_date, rev.spec, rev.reference_image_ids, rev.created_at
 FROM procurement.rfq_publication_invites i
 JOIN procurement.rfq_publications p ON p.id = i.publication_id
 JOIN procurement.rfq_publication_approvals a ON a.id = p.approval_id
@@ -435,6 +436,7 @@ func (q *Queries) ListSellerPublicationViews(ctx context.Context, arg ListSeller
 			&i.ProcurementRfqPublication.PublishedAt,
 			&i.ProcurementRfqPublication.CreatedAt,
 			&i.ProcurementRfqPublication.UpdatedAt,
+			&i.ProcurementRfqPublication.RequesterDeactivatedAt,
 			&i.ProcurementRfqPublicationApproval.ID,
 			&i.ProcurementRfqPublicationApproval.Version,
 			&i.ProcurementRfqPublicationApproval.BuyerID,
@@ -568,14 +570,19 @@ func (q *Queries) ListStoreAcceptances(ctx context.Context, arg ListStoreAccepta
 }
 
 const lockPublicationBuyer = `-- name: LockPublicationBuyer :one
-SELECT buyer_id FROM procurement.rfq_publications WHERE id = $1 FOR SHARE
+SELECT buyer_id, requester_deactivated_at FROM procurement.rfq_publications WHERE id = $1 FOR SHARE
 `
 
-func (q *Queries) LockPublicationBuyer(ctx context.Context, id uuid.UUID) (*int64, error) {
+type LockPublicationBuyerRow struct {
+	BuyerID                *int64
+	RequesterDeactivatedAt *time.Time
+}
+
+func (q *Queries) LockPublicationBuyer(ctx context.Context, id uuid.UUID) (LockPublicationBuyerRow, error) {
 	row := q.db.QueryRow(ctx, lockPublicationBuyer, id)
-	var buyer_id *int64
-	err := row.Scan(&buyer_id)
-	return buyer_id, err
+	var i LockPublicationBuyerRow
+	err := row.Scan(&i.BuyerID, &i.RequesterDeactivatedAt)
+	return i, err
 }
 
 const lockRequestConversationDeleted = `-- name: LockRequestConversationDeleted :one

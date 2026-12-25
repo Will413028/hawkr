@@ -19,6 +19,8 @@ const BatchSize = 100
 type Row struct {
 	ID      uuid.UUID
 	Content []byte
+	Buyers  []int64
+	Stores  []int64
 }
 
 type Claim func(ctx context.Context, now time.Time, after uuid.UUID, limit int32) ([]Row, error)
@@ -54,6 +56,7 @@ type Retention struct {
 	Now       func() time.Time
 	SecureIDs func([]byte) ([]uuid.UUID, error)
 	Delete    func(context.Context, uuid.UUID) error
+	Accounts  preservation.PartyAccounts
 }
 
 func (r Retention) Sweep(ctx context.Context, claim Claim) (int64, error) {
@@ -87,6 +90,15 @@ func (r Retention) sweep(ctx context.Context, claim Claim, run func(context.Cont
 	}
 }
 
+func heldParty(row Row, held preservation.Parties) bool {
+	return slices.ContainsFunc(row.Buyers, func(id int64) bool { return held.Buyers[id] }) ||
+		slices.ContainsFunc(row.Stores, func(id int64) bool { return held.Stores[id] })
+}
+
+func Parties(ids ...int64) []int64 {
+	return slices.DeleteFunc(ids, func(id int64) bool { return id <= 0 })
+}
+
 func (r Retention) batch(ctx context.Context, claim Claim, after *uuid.UUID) (int, int, error) {
 	now := r.Now().UTC()
 	rows, err := claim(ctx, now, *after, BatchSize)
@@ -109,10 +121,18 @@ func (r Retention) batch(ctx context.Context, claim Claim, after *uuid.UUID) (in
 	for _, id := range unheld {
 		free[id] = struct{}{}
 	}
+	var buyers, stores []int64
+	for _, row := range rows {
+		buyers, stores = append(buyers, row.Buyers...), append(stores, row.Stores...)
+	}
+	parties, err := r.Registry.HeldParties(ctx, r.Accounts, buyers, stores, now)
+	if err != nil {
+		return 0, 0, err
+	}
 	eligible := make([]Row, 0, len(unheld))
 	var copies []uuid.UUID
 	for _, row := range rows {
-		if _, ok := free[row.ID]; !ok {
+		if _, ok := free[row.ID]; !ok || heldParty(row, parties) {
 			continue
 		}
 		secure, err := r.SecureIDs(row.Content)

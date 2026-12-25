@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
@@ -20,32 +21,34 @@ import (
 )
 
 type fakeOrders struct {
-	summaries   []MerchantSummary
-	records     map[int64][]SpendingRecord
-	calls       int
-	changeTotal bool
+	summaries []MerchantSummary
+	records   map[int64][]SpendingRecord
+	calls     int
+	stuck     bool
 }
 
 func (f *fakeOrders) MerchantSummary(context.Context, int64) ([]MerchantSummary, error) {
 	return append([]MerchantSummary(nil), f.summaries...), nil
 }
 
-func (f *fakeOrders) SpendingRecords(_ context.Context, _, storeID int64, page, size int) (SpendingPage, error) {
+func (f *fakeOrders) SpendingRecords(_ context.Context, _, storeID int64, after *SpendingPosition, size int) (SpendingPage, error) {
 	f.calls++
+	if f.stuck {
+		return SpendingPage{Next: &SpendingPosition{}}, nil
+	}
 	all := f.records[storeID]
-	start := (page - 1) * size
-	if start > len(all) {
-		start = len(all)
+	start := 0
+	if after != nil {
+		start = int(after.ID[14])<<8 | int(after.ID[15])
 	}
-	end := start + size
-	if end > len(all) {
-		end = len(all)
+	end := min(start+size, len(all))
+	page := SpendingPage{Records: all[start:end]}
+	if end < len(all) {
+		var id uuid.UUID
+		id[14], id[15] = byte(end>>8), byte(end)
+		page.Next = &SpendingPosition{ID: id}
 	}
-	total := int64(len(all))
-	if f.changeTotal && page > 1 {
-		total++
-	}
-	return SpendingPage{Records: all[start:end], Total: total}, nil
+	return page, nil
 }
 
 type fakeCRM struct{}
@@ -136,15 +139,12 @@ func TestSpendingRecordsWalkAndKeyset(t *testing.T) {
 	}
 }
 
-func TestSpendingRecordsRejectsChangedTotal(t *testing.T) {
-	all := make([]SpendingRecord, 101)
-	for i := range all {
-		all[i] = SpendingRecord{OrderNo: fmt.Sprintf("O%d", i), OrderTime: time.Now(), Amount: 1}
-	}
-	h, ctx := membershipFixture(t, &fakeOrders{records: map[int64][]SpendingRecord{3: all}, changeTotal: true}, nil)
+func TestSpendingRecordsRejectsACursorThatReturnsNothing(t *testing.T) {
+	orders := &fakeOrders{stuck: true}
+	h, ctx := membershipFixture(t, orders, nil)
 	_, err := h.ListSpendingRecords(ctx, connect.NewRequest(&pb.ListSpendingRecordsRequest{StoreId: "3"}))
-	if apperr.KindOf(err) != apperr.KindUnavailable {
-		t.Fatalf("changed total: %v", err)
+	if apperr.KindOf(err) != apperr.KindUnavailable || orders.calls != 1 {
+		t.Fatalf("empty page with a next cursor: calls = %d, err = %v", orders.calls, err)
 	}
 }
 

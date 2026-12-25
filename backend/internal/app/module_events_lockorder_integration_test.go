@@ -11,7 +11,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -24,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -60,12 +60,16 @@ type lifecycleReviewOrders struct {
 
 type lifecycleDeletionOrders struct{}
 
-func (lifecycleDeletionOrders) HasOpenOrders(context.Context, int64) (bool, error) {
+func (lifecycleDeletionOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, error) {
 	return false, nil
 }
 
-func (lifecycleDeletionOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) {
-	return false, nil
+func (lifecycleDeletionOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (lifecycleDeletionOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
+	return nil
 }
 
 func (o *lifecycleReviewOrders) OrderForReview(_ context.Context, orderNo string) (ordering.ReviewOrder, error) {
@@ -86,8 +90,8 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	now := time.Now().UTC()
 	clock := func() time.Time { return now }
-	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
+	accounts := identity.New(identity.Deps{Jobs: queue, DB: d, Events: bus, Now: clock, Logger: logger})
+	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: media.NewFake(), Now: clock, Logger: logger})
 	med := media.NewFake()
 	measureLookup := &sellerMeasureLookup{}
 	contentMatch := contentmatch.New(d, clock, uuid.NewV7)
@@ -104,13 +108,13 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	box := newInbox(d, queue, logger)
 	provider := payment.NewFake()
 	provider.AutoActive = true
-	payments, owners := newPayment(d, bus, queue, box, provider, nil, nil, logger)
+	payments, owners := newPayment(d, bus, queue, box, provider, nil, logger)
 	registry, err := gcis.New(gcis.Config{BaseURL: "https://example.test"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	sellers := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: med, Orders: noOrders{},
+		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: med, ErasableBuyers: buyers.ErasableBuyerIDs,
 		ProductStores: sellerProducts{catalog: catalogModule}, ProfileProducts: sellerProducts{catalog: catalogModule}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
 	})
 	measureLookup.bind(sellers)
@@ -121,30 +125,34 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	reviewModule := newReview(d, bus, queue, buyers, sellers, catalogModule, med, orders, logger)
 	imModule := newIM(d, bus, queue, buyers, sellers, med, imNoOrders{}, logger)
 	crmModule := newCRM(d, bus, queue, buyers, sellers, logger)
-	couponModule := newCoupon(d, sellers, buyers, ordering.NewReader(d, time.Now), bus)
-	cartModule := newCart(d, catalogModule, sellers, buyers)
+	couponModule := newCoupon(d, queue, sellers, buyers, ordering.NewReader(d, time.Now), bus)
+	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
 	orderingWorkspace := &sellerWorkspace{}
 	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, med, orderingWorkspace, logger)
 	delegationDeps := delegation.Deps{Events: events.NewBus(), DB: d, Identity: accounts, Seller: sellers, Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
-	moderationModule := newModeration(d, bus, socialModule, reviewModule, imModule, sellers, buyers, suspension, logger)
-	deletion := accountdeletion.New(accountdeletion.Deps{
-		DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: lifecycleDeletionOrders{}, Now: clock, NewID: uuid.NewV7, Logger: logger,
+	moderationModule := newModeration(d, bus, queue, socialModule, reviewModule, imModule, sellers, buyers, suspension, logger)
+	deletion := offboarding.New(offboarding.Deps{
+		DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: lifecycleDeletionOrders{}, Ordering: lifecycleDeletionOrders{}, Events: bus, Jobs: queue, Now: clock, NewID: uuid.NewV7, Logger: logger,
 	})
 	imageAIModule := newImageAI(d, imageai.Config{}, sellers, llm.DisabledImage().Generator(), nil, logger)
 	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
 		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
 	orderingWorkspace.bind(notificationModule)
-	procurementModule := procurement.New(procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, med, logger))
+	procurementDeps := procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, queue, orderingModule, med, logger)
+	procurementDeps.Buyers = buyers
+	procurementDeps.Parties = accountParties(sellers, buyers)
+	procurementModule := procurement.New(procurementDeps)
+	assistantRetention := newAssistantRetention(d, queue, buyers, logger)
 	if err := subscribeAppEvents(appEventWiring{
 		moduleEventWiring: moduleEventWiring{
-			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Cart: newCart(d, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,
+			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Cart: newCart(d, queue, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Notification: notificationModule, Media: med,
+			Moderation: moderationModule.Retention(), Assistant: assistantRetention, Notification: notificationModule, Media: med, Ordering: orderingModule, Runs: queue,
 		},
-		Buyer: buyers, Seller: sellers, Catalog: catalogModule, Ordering: orderingModule, ContentMatch: contentMatch,
+		Buyer: buyers, Seller: sellers, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -408,14 +416,33 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	if state := quotes.acceptanceState(reaccepted.ID); state != "CANCELLED" {
 		t.Fatalf("取消訂單後接受單 state = %s", state)
 	}
-	if _, err := deletion.Request(ctx, accountdeletion.RequestInput{AccountID: buyerAccount, Requester: accountdeletion.AccountOwner}); err != nil {
+	quotes.exec(`INSERT INTO assistant.sessions (app_name, user_id, id, created_at, updated_at) VALUES ('hawkr_ai', $1::bigint::text, 'lock-order', now(), now())`, buyerProfile.BuyerID)
+	if _, err := deletion.Request(ctx, offboarding.RequestInput{AccountID: buyerAccount, Requester: offboarding.AccountOwner}); err != nil {
 		t.Fatal(err)
 	}
 
+	quotes.must(d.InTx(ctx, func(ctx context.Context) error { return buyers.CloseForDeletion(ctx, buyerProfile.BuyerID) }))
+	if n := quotes.count(`assistant.sessions WHERE id = 'lock-order'`); n != 1 {
+		t.Fatalf("停用帳號時訂單助理對話要留到可清除，有 %d 段", n)
+	}
+
+	if err := accounts.ReleaseErasure(ctx, buyerAccount); err != nil {
+		t.Fatal(err)
+	}
+	if n := quotes.count(`buyer.pub_erasable_buyers() b JOIN buyer.buyers a ON a.buyer_id = b.buyer_id WHERE a.pii_cleared_at IS NULL`); n != 1 {
+		t.Fatalf("放行後可清除而未清的買家 = %d", n)
+	}
+	if err := buyers.EraseBuyer(ctx, buyerProfile.BuyerID); err != nil {
+		t.Fatal(err)
+	}
+	quotes.must(assistantRetention.Erase(ctx, buyerProfile.BuyerID))
+	if n := quotes.count(`assistant.sessions WHERE id = 'lock-order'`); n != 0 {
+		t.Fatalf("可清除後訂單助理對話還有 %d 段", n)
+	}
 	if _, err := imageAIModule.ConsumeQuota(ctx, store.StoreID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := deletion.Request(ctx, accountdeletion.RequestInput{AccountID: sellerAccount, Requester: accountdeletion.AccountOwner}); err != nil {
+	if _, err := deletion.Request(ctx, offboarding.RequestInput{AccountID: sellerAccount, Requester: offboarding.AccountOwner}); err != nil {
 		t.Fatal(err)
 	}
 	now = now.Add(retention.Period(retention.StoreClosure) + time.Second)

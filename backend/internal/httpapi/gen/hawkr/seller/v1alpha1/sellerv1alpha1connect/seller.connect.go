@@ -102,6 +102,9 @@ const (
 	// SellerAppServiceCloseMyStoreProcedure is the fully-qualified name of the SellerAppService's
 	// CloseMyStore RPC.
 	SellerAppServiceCloseMyStoreProcedure = "/hawkr.seller.v1alpha1.SellerAppService/CloseMyStore"
+	// SellerAppServiceCancelMyStoreClosingProcedure is the fully-qualified name of the
+	// SellerAppService's CancelMyStoreClosing RPC.
+	SellerAppServiceCancelMyStoreClosingProcedure = "/hawkr.seller.v1alpha1.SellerAppService/CancelMyStoreClosing"
 	// SellerAppServiceSaveKYCDraftProcedure is the fully-qualified name of the SellerAppService's
 	// SaveKYCDraft RPC.
 	SellerAppServiceSaveKYCDraftProcedure = "/hawkr.seller.v1alpha1.SellerAppService/SaveKYCDraft"
@@ -126,6 +129,18 @@ const (
 	// SellerAppServiceLookupBusinessRegistrationProcedure is the fully-qualified name of the
 	// SellerAppService's LookupBusinessRegistration RPC.
 	SellerAppServiceLookupBusinessRegistrationProcedure = "/hawkr.seller.v1alpha1.SellerAppService/LookupBusinessRegistration"
+	// SellerAppServiceGetMyClosedStorePayoutsProcedure is the fully-qualified name of the
+	// SellerAppService's GetMyClosedStorePayouts RPC.
+	SellerAppServiceGetMyClosedStorePayoutsProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyClosedStorePayouts"
+	// SellerAppServiceCreateClosedStorePaymentOnboardingSessionProcedure is the fully-qualified name of
+	// the SellerAppService's CreateClosedStorePaymentOnboardingSession RPC.
+	SellerAppServiceCreateClosedStorePaymentOnboardingSessionProcedure = "/hawkr.seller.v1alpha1.SellerAppService/CreateClosedStorePaymentOnboardingSession"
+	// SellerAppServiceRefreshClosedStorePaymentAccountProcedure is the fully-qualified name of the
+	// SellerAppService's RefreshClosedStorePaymentAccount RPC.
+	SellerAppServiceRefreshClosedStorePaymentAccountProcedure = "/hawkr.seller.v1alpha1.SellerAppService/RefreshClosedStorePaymentAccount"
+	// SellerAppServiceGetClosedStoreOrderEarningsProcedure is the fully-qualified name of the
+	// SellerAppService's GetClosedStoreOrderEarnings RPC.
+	SellerAppServiceGetClosedStoreOrderEarningsProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetClosedStoreOrderEarnings"
 	// SellerAppServiceListMyMeasuresProcedure is the fully-qualified name of the SellerAppService's
 	// ListMyMeasures RPC.
 	SellerAppServiceListMyMeasuresProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ListMyMeasures"
@@ -222,9 +237,8 @@ type SellerAppServiceClient interface {
 	// 需要行銷經營的能力（CAP_MARKETING），所以停權或等待刪除的店家回 permission_denied（SELLER_SUSPENDED）或
 	// failed_precondition。
 	GetMyDashboard(context.Context, *connect.Request[v1alpha1.GetMyDashboardRequest]) (*connect.Response[v1alpha1.GetMyDashboardResponse], error)
-	// CloseMyStore 關閉店家（帳號與買家身分留著，賣家角色移除）。店家有未結訂單時回 failed_precondition；
-	// 停權中也可以關店；正在隨帳號刪除的店家由刪除流程關閉，回 failed_precondition。
 	CloseMyStore(context.Context, *connect.Request[v1alpha1.CloseMyStoreRequest]) (*connect.Response[v1alpha1.CloseMyStoreResponse], error)
+	CancelMyStoreClosing(context.Context, *connect.Request[v1alpha1.CancelMyStoreClosingRequest]) (*connect.Response[v1alpha1.CancelMyStoreClosingResponse], error)
 	// SaveKYCDraft 部分更新呼叫者店家的 KYC 草稿（update_mask）。申請是店家的單例資源（沒有 Create，也沒有申請 ID）：
 	// 店家還沒有申請時，不帶 etag 的呼叫建立它（subject 必須設定其中一支）；已經有申請時 etag 必填，沒帶 etag 回
 	// already_exists、與目前的版本不符回 aborted，兩者的 ErrorInfo.reason 都是 VERSION_CONFLICT（client 的處理相同：
@@ -261,6 +275,10 @@ type SellerAppServiceClient interface {
 	// 回應沒有 registration；資料來源暫時無法使用回 unavailable，畫面退回手動填寫。每個帳號每分鐘最多查 10 次，超過回
 	// resource_exhausted（帶 RetryInfo）。
 	LookupBusinessRegistration(context.Context, *connect.Request[v1alpha1.LookupBusinessRegistrationRequest]) (*connect.Response[v1alpha1.LookupBusinessRegistrationResponse], error)
+	GetMyClosedStorePayouts(context.Context, *connect.Request[v1alpha1.GetMyClosedStorePayoutsRequest]) (*connect.Response[v1alpha1.GetMyClosedStorePayoutsResponse], error)
+	CreateClosedStorePaymentOnboardingSession(context.Context, *connect.Request[v1alpha1.CreateClosedStorePaymentOnboardingSessionRequest]) (*connect.Response[v1alpha1.CreateClosedStorePaymentOnboardingSessionResponse], error)
+	RefreshClosedStorePaymentAccount(context.Context, *connect.Request[v1alpha1.RefreshClosedStorePaymentAccountRequest]) (*connect.Response[v1alpha1.RefreshClosedStorePaymentAccountResponse], error)
+	GetClosedStoreOrderEarnings(context.Context, *connect.Request[v1alpha1.GetClosedStoreOrderEarningsRequest]) (*connect.Response[v1alpha1.GetClosedStoreOrderEarningsResponse], error)
 	// ListMyMeasures 列出呼叫者帳號所有店家上的措施（警告與停權），新到舊。以帳號為範圍，不要求賣家角色。state 篩選措施此刻的
 	// 狀態（例如 ACTIVE 是生效中的停權，給停權公告用）；UNSPECIFIED 不篩。
 	ListMyMeasures(context.Context, *connect.Request[v1alpha1.ListMyMeasuresRequest]) (*connect.Response[v1alpha1.ListMyMeasuresResponse], error)
@@ -443,6 +461,13 @@ func NewSellerAppServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(sellerAppServiceMethods.ByName("CloseMyStore")),
 			connect.WithClientOptions(opts...),
 		),
+		cancelMyStoreClosing: connect.NewClient[v1alpha1.CancelMyStoreClosingRequest, v1alpha1.CancelMyStoreClosingResponse](
+			httpClient,
+			baseURL+SellerAppServiceCancelMyStoreClosingProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("CancelMyStoreClosing")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
 		saveKYCDraft: connect.NewClient[v1alpha1.SaveKYCDraftRequest, v1alpha1.SaveKYCDraftResponse](
 			httpClient,
 			baseURL+SellerAppServiceSaveKYCDraftProcedure,
@@ -492,6 +517,33 @@ func NewSellerAppServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			httpClient,
 			baseURL+SellerAppServiceLookupBusinessRegistrationProcedure,
 			connect.WithSchema(sellerAppServiceMethods.ByName("LookupBusinessRegistration")),
+			connect.WithClientOptions(opts...),
+		),
+		getMyClosedStorePayouts: connect.NewClient[v1alpha1.GetMyClosedStorePayoutsRequest, v1alpha1.GetMyClosedStorePayoutsResponse](
+			httpClient,
+			baseURL+SellerAppServiceGetMyClosedStorePayoutsProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("GetMyClosedStorePayouts")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		createClosedStorePaymentOnboardingSession: connect.NewClient[v1alpha1.CreateClosedStorePaymentOnboardingSessionRequest, v1alpha1.CreateClosedStorePaymentOnboardingSessionResponse](
+			httpClient,
+			baseURL+SellerAppServiceCreateClosedStorePaymentOnboardingSessionProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("CreateClosedStorePaymentOnboardingSession")),
+			connect.WithClientOptions(opts...),
+		),
+		refreshClosedStorePaymentAccount: connect.NewClient[v1alpha1.RefreshClosedStorePaymentAccountRequest, v1alpha1.RefreshClosedStorePaymentAccountResponse](
+			httpClient,
+			baseURL+SellerAppServiceRefreshClosedStorePaymentAccountProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("RefreshClosedStorePaymentAccount")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		getClosedStoreOrderEarnings: connect.NewClient[v1alpha1.GetClosedStoreOrderEarningsRequest, v1alpha1.GetClosedStoreOrderEarningsResponse](
+			httpClient,
+			baseURL+SellerAppServiceGetClosedStoreOrderEarningsProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("GetClosedStoreOrderEarnings")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		listMyMeasures: connect.NewClient[v1alpha1.ListMyMeasuresRequest, v1alpha1.ListMyMeasuresResponse](
@@ -566,44 +618,49 @@ func NewSellerAppServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // sellerAppServiceClient implements SellerAppServiceClient.
 type sellerAppServiceClient struct {
-	applyStore                     *connect.Client[v1alpha1.ApplyStoreRequest, v1alpha1.ApplyStoreResponse]
-	getMyStoreOpening              *connect.Client[v1alpha1.GetMyStoreOpeningRequest, v1alpha1.GetMyStoreOpeningResponse]
-	getMyStore                     *connect.Client[v1alpha1.GetMyStoreRequest, v1alpha1.GetMyStoreResponse]
-	getMyOnboarding                *connect.Client[v1alpha1.GetMyOnboardingRequest, v1alpha1.GetMyOnboardingResponse]
-	refreshMyPaymentAccount        *connect.Client[v1alpha1.RefreshMyPaymentAccountRequest, v1alpha1.RefreshMyPaymentAccountResponse]
-	updateMyStore                  *connect.Client[v1alpha1.UpdateMyStoreRequest, v1alpha1.UpdateMyStoreResponse]
-	completeMyStoreOnboarding      *connect.Client[v1alpha1.CompleteMyStoreOnboardingRequest, v1alpha1.CompleteMyStoreOnboardingResponse]
-	listMyShippingProfiles         *connect.Client[v1alpha1.ListMyShippingProfilesRequest, v1alpha1.ListMyShippingProfilesResponse]
-	getMyShippingProfile           *connect.Client[v1alpha1.GetMyShippingProfileRequest, v1alpha1.GetMyShippingProfileResponse]
-	createMyShippingProfile        *connect.Client[v1alpha1.CreateMyShippingProfileRequest, v1alpha1.CreateMyShippingProfileResponse]
-	updateMyShippingProfile        *connect.Client[v1alpha1.UpdateMyShippingProfileRequest, v1alpha1.UpdateMyShippingProfileResponse]
-	deleteMyShippingProfile        *connect.Client[v1alpha1.DeleteMyShippingProfileRequest, v1alpha1.DeleteMyShippingProfileResponse]
-	listShippingZoneTemplates      *connect.Client[v1alpha1.ListShippingZoneTemplatesRequest, v1alpha1.ListShippingZoneTemplatesResponse]
-	listMyShippingOptions          *connect.Client[v1alpha1.ListMyShippingOptionsRequest, v1alpha1.ListMyShippingOptionsResponse]
-	createMyShippingOption         *connect.Client[v1alpha1.CreateMyShippingOptionRequest, v1alpha1.CreateMyShippingOptionResponse]
-	updateMyShippingOption         *connect.Client[v1alpha1.UpdateMyShippingOptionRequest, v1alpha1.UpdateMyShippingOptionResponse]
-	deleteMyShippingOption         *connect.Client[v1alpha1.DeleteMyShippingOptionRequest, v1alpha1.DeleteMyShippingOptionResponse]
-	listMyFollowers                *connect.Client[v1alpha1.ListMyFollowersRequest, v1alpha1.ListMyFollowersResponse]
-	getMyDashboard                 *connect.Client[v1alpha1.GetMyDashboardRequest, v1alpha1.GetMyDashboardResponse]
-	closeMyStore                   *connect.Client[v1alpha1.CloseMyStoreRequest, v1alpha1.CloseMyStoreResponse]
-	saveKYCDraft                   *connect.Client[v1alpha1.SaveKYCDraftRequest, v1alpha1.SaveKYCDraftResponse]
-	getMyKYC                       *connect.Client[v1alpha1.GetMyKYCRequest, v1alpha1.GetMyKYCResponse]
-	submitKYC                      *connect.Client[v1alpha1.SubmitKYCRequest, v1alpha1.SubmitKYCResponse]
-	cancelKYC                      *connect.Client[v1alpha1.CancelKYCRequest, v1alpha1.CancelKYCResponse]
-	getMyPaymentAccount            *connect.Client[v1alpha1.GetMyPaymentAccountRequest, v1alpha1.GetMyPaymentAccountResponse]
-	getMyOrderEarnings             *connect.Client[v1alpha1.GetMyOrderEarningsRequest, v1alpha1.GetMyOrderEarningsResponse]
-	createPaymentOnboardingSession *connect.Client[v1alpha1.CreatePaymentOnboardingSessionRequest, v1alpha1.CreatePaymentOnboardingSessionResponse]
-	lookupBusinessRegistration     *connect.Client[v1alpha1.LookupBusinessRegistrationRequest, v1alpha1.LookupBusinessRegistrationResponse]
-	listMyMeasures                 *connect.Client[v1alpha1.ListMyMeasuresRequest, v1alpha1.ListMyMeasuresResponse]
-	getMyMeasure                   *connect.Client[v1alpha1.GetMyMeasureRequest, v1alpha1.GetMyMeasureResponse]
-	submitAppeal                   *connect.Client[v1alpha1.SubmitAppealRequest, v1alpha1.SubmitAppealResponse]
-	requestRemediation             *connect.Client[v1alpha1.RequestRemediationRequest, v1alpha1.RequestRemediationResponse]
-	listMyInquiries                *connect.Client[v1alpha1.ListMyInquiriesRequest, v1alpha1.ListMyInquiriesResponse]
-	getMyInquiry                   *connect.Client[v1alpha1.GetMyInquiryRequest, v1alpha1.GetMyInquiryResponse]
-	replyToInquiry                 *connect.Client[v1alpha1.ReplyToInquiryRequest, v1alpha1.ReplyToInquiryResponse]
-	blockBuyer                     *connect.Client[v1alpha1.BlockBuyerRequest, v1alpha1.BlockBuyerResponse]
-	unblockBuyer                   *connect.Client[v1alpha1.UnblockBuyerRequest, v1alpha1.UnblockBuyerResponse]
-	listBlockedBuyers              *connect.Client[v1alpha1.ListBlockedBuyersRequest, v1alpha1.ListBlockedBuyersResponse]
+	applyStore                                *connect.Client[v1alpha1.ApplyStoreRequest, v1alpha1.ApplyStoreResponse]
+	getMyStoreOpening                         *connect.Client[v1alpha1.GetMyStoreOpeningRequest, v1alpha1.GetMyStoreOpeningResponse]
+	getMyStore                                *connect.Client[v1alpha1.GetMyStoreRequest, v1alpha1.GetMyStoreResponse]
+	getMyOnboarding                           *connect.Client[v1alpha1.GetMyOnboardingRequest, v1alpha1.GetMyOnboardingResponse]
+	refreshMyPaymentAccount                   *connect.Client[v1alpha1.RefreshMyPaymentAccountRequest, v1alpha1.RefreshMyPaymentAccountResponse]
+	updateMyStore                             *connect.Client[v1alpha1.UpdateMyStoreRequest, v1alpha1.UpdateMyStoreResponse]
+	completeMyStoreOnboarding                 *connect.Client[v1alpha1.CompleteMyStoreOnboardingRequest, v1alpha1.CompleteMyStoreOnboardingResponse]
+	listMyShippingProfiles                    *connect.Client[v1alpha1.ListMyShippingProfilesRequest, v1alpha1.ListMyShippingProfilesResponse]
+	getMyShippingProfile                      *connect.Client[v1alpha1.GetMyShippingProfileRequest, v1alpha1.GetMyShippingProfileResponse]
+	createMyShippingProfile                   *connect.Client[v1alpha1.CreateMyShippingProfileRequest, v1alpha1.CreateMyShippingProfileResponse]
+	updateMyShippingProfile                   *connect.Client[v1alpha1.UpdateMyShippingProfileRequest, v1alpha1.UpdateMyShippingProfileResponse]
+	deleteMyShippingProfile                   *connect.Client[v1alpha1.DeleteMyShippingProfileRequest, v1alpha1.DeleteMyShippingProfileResponse]
+	listShippingZoneTemplates                 *connect.Client[v1alpha1.ListShippingZoneTemplatesRequest, v1alpha1.ListShippingZoneTemplatesResponse]
+	listMyShippingOptions                     *connect.Client[v1alpha1.ListMyShippingOptionsRequest, v1alpha1.ListMyShippingOptionsResponse]
+	createMyShippingOption                    *connect.Client[v1alpha1.CreateMyShippingOptionRequest, v1alpha1.CreateMyShippingOptionResponse]
+	updateMyShippingOption                    *connect.Client[v1alpha1.UpdateMyShippingOptionRequest, v1alpha1.UpdateMyShippingOptionResponse]
+	deleteMyShippingOption                    *connect.Client[v1alpha1.DeleteMyShippingOptionRequest, v1alpha1.DeleteMyShippingOptionResponse]
+	listMyFollowers                           *connect.Client[v1alpha1.ListMyFollowersRequest, v1alpha1.ListMyFollowersResponse]
+	getMyDashboard                            *connect.Client[v1alpha1.GetMyDashboardRequest, v1alpha1.GetMyDashboardResponse]
+	closeMyStore                              *connect.Client[v1alpha1.CloseMyStoreRequest, v1alpha1.CloseMyStoreResponse]
+	cancelMyStoreClosing                      *connect.Client[v1alpha1.CancelMyStoreClosingRequest, v1alpha1.CancelMyStoreClosingResponse]
+	saveKYCDraft                              *connect.Client[v1alpha1.SaveKYCDraftRequest, v1alpha1.SaveKYCDraftResponse]
+	getMyKYC                                  *connect.Client[v1alpha1.GetMyKYCRequest, v1alpha1.GetMyKYCResponse]
+	submitKYC                                 *connect.Client[v1alpha1.SubmitKYCRequest, v1alpha1.SubmitKYCResponse]
+	cancelKYC                                 *connect.Client[v1alpha1.CancelKYCRequest, v1alpha1.CancelKYCResponse]
+	getMyPaymentAccount                       *connect.Client[v1alpha1.GetMyPaymentAccountRequest, v1alpha1.GetMyPaymentAccountResponse]
+	getMyOrderEarnings                        *connect.Client[v1alpha1.GetMyOrderEarningsRequest, v1alpha1.GetMyOrderEarningsResponse]
+	createPaymentOnboardingSession            *connect.Client[v1alpha1.CreatePaymentOnboardingSessionRequest, v1alpha1.CreatePaymentOnboardingSessionResponse]
+	lookupBusinessRegistration                *connect.Client[v1alpha1.LookupBusinessRegistrationRequest, v1alpha1.LookupBusinessRegistrationResponse]
+	getMyClosedStorePayouts                   *connect.Client[v1alpha1.GetMyClosedStorePayoutsRequest, v1alpha1.GetMyClosedStorePayoutsResponse]
+	createClosedStorePaymentOnboardingSession *connect.Client[v1alpha1.CreateClosedStorePaymentOnboardingSessionRequest, v1alpha1.CreateClosedStorePaymentOnboardingSessionResponse]
+	refreshClosedStorePaymentAccount          *connect.Client[v1alpha1.RefreshClosedStorePaymentAccountRequest, v1alpha1.RefreshClosedStorePaymentAccountResponse]
+	getClosedStoreOrderEarnings               *connect.Client[v1alpha1.GetClosedStoreOrderEarningsRequest, v1alpha1.GetClosedStoreOrderEarningsResponse]
+	listMyMeasures                            *connect.Client[v1alpha1.ListMyMeasuresRequest, v1alpha1.ListMyMeasuresResponse]
+	getMyMeasure                              *connect.Client[v1alpha1.GetMyMeasureRequest, v1alpha1.GetMyMeasureResponse]
+	submitAppeal                              *connect.Client[v1alpha1.SubmitAppealRequest, v1alpha1.SubmitAppealResponse]
+	requestRemediation                        *connect.Client[v1alpha1.RequestRemediationRequest, v1alpha1.RequestRemediationResponse]
+	listMyInquiries                           *connect.Client[v1alpha1.ListMyInquiriesRequest, v1alpha1.ListMyInquiriesResponse]
+	getMyInquiry                              *connect.Client[v1alpha1.GetMyInquiryRequest, v1alpha1.GetMyInquiryResponse]
+	replyToInquiry                            *connect.Client[v1alpha1.ReplyToInquiryRequest, v1alpha1.ReplyToInquiryResponse]
+	blockBuyer                                *connect.Client[v1alpha1.BlockBuyerRequest, v1alpha1.BlockBuyerResponse]
+	unblockBuyer                              *connect.Client[v1alpha1.UnblockBuyerRequest, v1alpha1.UnblockBuyerResponse]
+	listBlockedBuyers                         *connect.Client[v1alpha1.ListBlockedBuyersRequest, v1alpha1.ListBlockedBuyersResponse]
 }
 
 // ApplyStore calls hawkr.seller.v1alpha1.SellerAppService.ApplyStore.
@@ -706,6 +763,11 @@ func (c *sellerAppServiceClient) CloseMyStore(ctx context.Context, req *connect.
 	return c.closeMyStore.CallUnary(ctx, req)
 }
 
+// CancelMyStoreClosing calls hawkr.seller.v1alpha1.SellerAppService.CancelMyStoreClosing.
+func (c *sellerAppServiceClient) CancelMyStoreClosing(ctx context.Context, req *connect.Request[v1alpha1.CancelMyStoreClosingRequest]) (*connect.Response[v1alpha1.CancelMyStoreClosingResponse], error) {
+	return c.cancelMyStoreClosing.CallUnary(ctx, req)
+}
+
 // SaveKYCDraft calls hawkr.seller.v1alpha1.SellerAppService.SaveKYCDraft.
 func (c *sellerAppServiceClient) SaveKYCDraft(ctx context.Context, req *connect.Request[v1alpha1.SaveKYCDraftRequest]) (*connect.Response[v1alpha1.SaveKYCDraftResponse], error) {
 	return c.saveKYCDraft.CallUnary(ctx, req)
@@ -746,6 +808,29 @@ func (c *sellerAppServiceClient) CreatePaymentOnboardingSession(ctx context.Cont
 // hawkr.seller.v1alpha1.SellerAppService.LookupBusinessRegistration.
 func (c *sellerAppServiceClient) LookupBusinessRegistration(ctx context.Context, req *connect.Request[v1alpha1.LookupBusinessRegistrationRequest]) (*connect.Response[v1alpha1.LookupBusinessRegistrationResponse], error) {
 	return c.lookupBusinessRegistration.CallUnary(ctx, req)
+}
+
+// GetMyClosedStorePayouts calls hawkr.seller.v1alpha1.SellerAppService.GetMyClosedStorePayouts.
+func (c *sellerAppServiceClient) GetMyClosedStorePayouts(ctx context.Context, req *connect.Request[v1alpha1.GetMyClosedStorePayoutsRequest]) (*connect.Response[v1alpha1.GetMyClosedStorePayoutsResponse], error) {
+	return c.getMyClosedStorePayouts.CallUnary(ctx, req)
+}
+
+// CreateClosedStorePaymentOnboardingSession calls
+// hawkr.seller.v1alpha1.SellerAppService.CreateClosedStorePaymentOnboardingSession.
+func (c *sellerAppServiceClient) CreateClosedStorePaymentOnboardingSession(ctx context.Context, req *connect.Request[v1alpha1.CreateClosedStorePaymentOnboardingSessionRequest]) (*connect.Response[v1alpha1.CreateClosedStorePaymentOnboardingSessionResponse], error) {
+	return c.createClosedStorePaymentOnboardingSession.CallUnary(ctx, req)
+}
+
+// RefreshClosedStorePaymentAccount calls
+// hawkr.seller.v1alpha1.SellerAppService.RefreshClosedStorePaymentAccount.
+func (c *sellerAppServiceClient) RefreshClosedStorePaymentAccount(ctx context.Context, req *connect.Request[v1alpha1.RefreshClosedStorePaymentAccountRequest]) (*connect.Response[v1alpha1.RefreshClosedStorePaymentAccountResponse], error) {
+	return c.refreshClosedStorePaymentAccount.CallUnary(ctx, req)
+}
+
+// GetClosedStoreOrderEarnings calls
+// hawkr.seller.v1alpha1.SellerAppService.GetClosedStoreOrderEarnings.
+func (c *sellerAppServiceClient) GetClosedStoreOrderEarnings(ctx context.Context, req *connect.Request[v1alpha1.GetClosedStoreOrderEarningsRequest]) (*connect.Response[v1alpha1.GetClosedStoreOrderEarningsResponse], error) {
+	return c.getClosedStoreOrderEarnings.CallUnary(ctx, req)
 }
 
 // ListMyMeasures calls hawkr.seller.v1alpha1.SellerAppService.ListMyMeasures.
@@ -848,9 +933,8 @@ type SellerAppServiceHandler interface {
 	// 需要行銷經營的能力（CAP_MARKETING），所以停權或等待刪除的店家回 permission_denied（SELLER_SUSPENDED）或
 	// failed_precondition。
 	GetMyDashboard(context.Context, *connect.Request[v1alpha1.GetMyDashboardRequest]) (*connect.Response[v1alpha1.GetMyDashboardResponse], error)
-	// CloseMyStore 關閉店家（帳號與買家身分留著，賣家角色移除）。店家有未結訂單時回 failed_precondition；
-	// 停權中也可以關店；正在隨帳號刪除的店家由刪除流程關閉，回 failed_precondition。
 	CloseMyStore(context.Context, *connect.Request[v1alpha1.CloseMyStoreRequest]) (*connect.Response[v1alpha1.CloseMyStoreResponse], error)
+	CancelMyStoreClosing(context.Context, *connect.Request[v1alpha1.CancelMyStoreClosingRequest]) (*connect.Response[v1alpha1.CancelMyStoreClosingResponse], error)
 	// SaveKYCDraft 部分更新呼叫者店家的 KYC 草稿（update_mask）。申請是店家的單例資源（沒有 Create，也沒有申請 ID）：
 	// 店家還沒有申請時，不帶 etag 的呼叫建立它（subject 必須設定其中一支）；已經有申請時 etag 必填，沒帶 etag 回
 	// already_exists、與目前的版本不符回 aborted，兩者的 ErrorInfo.reason 都是 VERSION_CONFLICT（client 的處理相同：
@@ -887,6 +971,10 @@ type SellerAppServiceHandler interface {
 	// 回應沒有 registration；資料來源暫時無法使用回 unavailable，畫面退回手動填寫。每個帳號每分鐘最多查 10 次，超過回
 	// resource_exhausted（帶 RetryInfo）。
 	LookupBusinessRegistration(context.Context, *connect.Request[v1alpha1.LookupBusinessRegistrationRequest]) (*connect.Response[v1alpha1.LookupBusinessRegistrationResponse], error)
+	GetMyClosedStorePayouts(context.Context, *connect.Request[v1alpha1.GetMyClosedStorePayoutsRequest]) (*connect.Response[v1alpha1.GetMyClosedStorePayoutsResponse], error)
+	CreateClosedStorePaymentOnboardingSession(context.Context, *connect.Request[v1alpha1.CreateClosedStorePaymentOnboardingSessionRequest]) (*connect.Response[v1alpha1.CreateClosedStorePaymentOnboardingSessionResponse], error)
+	RefreshClosedStorePaymentAccount(context.Context, *connect.Request[v1alpha1.RefreshClosedStorePaymentAccountRequest]) (*connect.Response[v1alpha1.RefreshClosedStorePaymentAccountResponse], error)
+	GetClosedStoreOrderEarnings(context.Context, *connect.Request[v1alpha1.GetClosedStoreOrderEarningsRequest]) (*connect.Response[v1alpha1.GetClosedStoreOrderEarningsResponse], error)
 	// ListMyMeasures 列出呼叫者帳號所有店家上的措施（警告與停權），新到舊。以帳號為範圍，不要求賣家角色。state 篩選措施此刻的
 	// 狀態（例如 ACTIVE 是生效中的停權，給停權公告用）；UNSPECIFIED 不篩。
 	ListMyMeasures(context.Context, *connect.Request[v1alpha1.ListMyMeasuresRequest]) (*connect.Response[v1alpha1.ListMyMeasuresResponse], error)
@@ -1065,6 +1153,13 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 		connect.WithSchema(sellerAppServiceMethods.ByName("CloseMyStore")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sellerAppServiceCancelMyStoreClosingHandler := connect.NewUnaryHandler(
+		SellerAppServiceCancelMyStoreClosingProcedure,
+		svc.CancelMyStoreClosing,
+		connect.WithSchema(sellerAppServiceMethods.ByName("CancelMyStoreClosing")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
 	sellerAppServiceSaveKYCDraftHandler := connect.NewUnaryHandler(
 		SellerAppServiceSaveKYCDraftProcedure,
 		svc.SaveKYCDraft,
@@ -1114,6 +1209,33 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 		SellerAppServiceLookupBusinessRegistrationProcedure,
 		svc.LookupBusinessRegistration,
 		connect.WithSchema(sellerAppServiceMethods.ByName("LookupBusinessRegistration")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceGetMyClosedStorePayoutsHandler := connect.NewUnaryHandler(
+		SellerAppServiceGetMyClosedStorePayoutsProcedure,
+		svc.GetMyClosedStorePayouts,
+		connect.WithSchema(sellerAppServiceMethods.ByName("GetMyClosedStorePayouts")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceCreateClosedStorePaymentOnboardingSessionHandler := connect.NewUnaryHandler(
+		SellerAppServiceCreateClosedStorePaymentOnboardingSessionProcedure,
+		svc.CreateClosedStorePaymentOnboardingSession,
+		connect.WithSchema(sellerAppServiceMethods.ByName("CreateClosedStorePaymentOnboardingSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceRefreshClosedStorePaymentAccountHandler := connect.NewUnaryHandler(
+		SellerAppServiceRefreshClosedStorePaymentAccountProcedure,
+		svc.RefreshClosedStorePaymentAccount,
+		connect.WithSchema(sellerAppServiceMethods.ByName("RefreshClosedStorePaymentAccount")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceGetClosedStoreOrderEarningsHandler := connect.NewUnaryHandler(
+		SellerAppServiceGetClosedStoreOrderEarningsProcedure,
+		svc.GetClosedStoreOrderEarnings,
+		connect.WithSchema(sellerAppServiceMethods.ByName("GetClosedStoreOrderEarnings")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	sellerAppServiceListMyMeasuresHandler := connect.NewUnaryHandler(
@@ -1225,6 +1347,8 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 			sellerAppServiceGetMyDashboardHandler.ServeHTTP(w, r)
 		case SellerAppServiceCloseMyStoreProcedure:
 			sellerAppServiceCloseMyStoreHandler.ServeHTTP(w, r)
+		case SellerAppServiceCancelMyStoreClosingProcedure:
+			sellerAppServiceCancelMyStoreClosingHandler.ServeHTTP(w, r)
 		case SellerAppServiceSaveKYCDraftProcedure:
 			sellerAppServiceSaveKYCDraftHandler.ServeHTTP(w, r)
 		case SellerAppServiceGetMyKYCProcedure:
@@ -1241,6 +1365,14 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 			sellerAppServiceCreatePaymentOnboardingSessionHandler.ServeHTTP(w, r)
 		case SellerAppServiceLookupBusinessRegistrationProcedure:
 			sellerAppServiceLookupBusinessRegistrationHandler.ServeHTTP(w, r)
+		case SellerAppServiceGetMyClosedStorePayoutsProcedure:
+			sellerAppServiceGetMyClosedStorePayoutsHandler.ServeHTTP(w, r)
+		case SellerAppServiceCreateClosedStorePaymentOnboardingSessionProcedure:
+			sellerAppServiceCreateClosedStorePaymentOnboardingSessionHandler.ServeHTTP(w, r)
+		case SellerAppServiceRefreshClosedStorePaymentAccountProcedure:
+			sellerAppServiceRefreshClosedStorePaymentAccountHandler.ServeHTTP(w, r)
+		case SellerAppServiceGetClosedStoreOrderEarningsProcedure:
+			sellerAppServiceGetClosedStoreOrderEarningsHandler.ServeHTTP(w, r)
 		case SellerAppServiceListMyMeasuresProcedure:
 			sellerAppServiceListMyMeasuresHandler.ServeHTTP(w, r)
 		case SellerAppServiceGetMyMeasureProcedure:
@@ -1350,6 +1482,10 @@ func (UnimplementedSellerAppServiceHandler) CloseMyStore(context.Context, *conne
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.CloseMyStore is not implemented"))
 }
 
+func (UnimplementedSellerAppServiceHandler) CancelMyStoreClosing(context.Context, *connect.Request[v1alpha1.CancelMyStoreClosingRequest]) (*connect.Response[v1alpha1.CancelMyStoreClosingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.CancelMyStoreClosing is not implemented"))
+}
+
 func (UnimplementedSellerAppServiceHandler) SaveKYCDraft(context.Context, *connect.Request[v1alpha1.SaveKYCDraftRequest]) (*connect.Response[v1alpha1.SaveKYCDraftResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.SaveKYCDraft is not implemented"))
 }
@@ -1380,6 +1516,22 @@ func (UnimplementedSellerAppServiceHandler) CreatePaymentOnboardingSession(conte
 
 func (UnimplementedSellerAppServiceHandler) LookupBusinessRegistration(context.Context, *connect.Request[v1alpha1.LookupBusinessRegistrationRequest]) (*connect.Response[v1alpha1.LookupBusinessRegistrationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.LookupBusinessRegistration is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) GetMyClosedStorePayouts(context.Context, *connect.Request[v1alpha1.GetMyClosedStorePayoutsRequest]) (*connect.Response[v1alpha1.GetMyClosedStorePayoutsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.GetMyClosedStorePayouts is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) CreateClosedStorePaymentOnboardingSession(context.Context, *connect.Request[v1alpha1.CreateClosedStorePaymentOnboardingSessionRequest]) (*connect.Response[v1alpha1.CreateClosedStorePaymentOnboardingSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.CreateClosedStorePaymentOnboardingSession is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) RefreshClosedStorePaymentAccount(context.Context, *connect.Request[v1alpha1.RefreshClosedStorePaymentAccountRequest]) (*connect.Response[v1alpha1.RefreshClosedStorePaymentAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.RefreshClosedStorePaymentAccount is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) GetClosedStoreOrderEarnings(context.Context, *connect.Request[v1alpha1.GetClosedStoreOrderEarningsRequest]) (*connect.Response[v1alpha1.GetClosedStoreOrderEarningsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.GetClosedStoreOrderEarnings is not implemented"))
 }
 
 func (UnimplementedSellerAppServiceHandler) ListMyMeasures(context.Context, *connect.Request[v1alpha1.ListMyMeasuresRequest]) (*connect.Response[v1alpha1.ListMyMeasuresResponse], error) {

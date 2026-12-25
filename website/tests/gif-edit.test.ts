@@ -117,7 +117,9 @@ test("invalid controls and selections shorter than 20 ms fail closed", () => {
 	]) {
 		assert.throws(() => planGifEdits([50, 50], settings));
 	}
-	assert.throws(() => planGifEdits([100], { endTimeMs: 10 }), /0\.02 秒/);
+	assert.throws(() => planGifEdits([100], { endTimeMs: 10 }), {
+		code: "gif.tooShort",
+	});
 	assert.equal(planGifEdits([100], { endTimeMs: 20 }).durationMs, 20);
 });
 

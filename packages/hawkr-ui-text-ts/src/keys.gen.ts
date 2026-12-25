@@ -19,7 +19,7 @@ import type { RejectReason } from "@hawkr/api/gen/hawkr/media/v1alpha1/media_pb"
 import type { ReportOutcome, ReportTargetKind } from "@hawkr/api/gen/hawkr/moderation/v1alpha1/moderation_pb";
 import type { NotificationCategory, NotificationChannel } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
 import type { AfterSaleType, Carrier, NotReceivedReportStatus, OrderCancellationReason, OrderCancellationRole, OrderRefundState, OrderSource, OrderStatus, ReturnReason, ReturnRequestStatus, ReturnShippingPayer } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
-import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
+import type { EarningsHoldReason, PaymentAccountStatus, PaymentAnomalyKind, PaymentAnomalyOutcome, PaymentAnomalyResolutionReason, PaymentDisputeStatus, PaymentMovementKind, PaymentMovementStatus, PaymentRefundStatus, PaymentStatus, RequirementCollection, SettlementBlockedReason } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import type { CancelDisposition, QuoteAcceptability, RejectionReason, RunFailureReason, SellerResponseStatus, WriteClosedReason } from "@hawkr/api/gen/hawkr/procurement/v1alpha1/procurement_pb";
 import type { ReportOutcome as SellerReportOutcome } from "@hawkr/api/gen/hawkr/seller/v1alpha1/report_pb";
 import type { ContentKind, InquiryKind, InquiryReplyChannel, InquiryState, KYCField, KYCStatus, MeasureBasis, MeasureKind, MeasureRequestKind, MeasureRequestState, MeasureState, OnboardingAction, OnboardingTaskId, RevokeReason, RiskGround, SellerRequirement, ShippingRateKind, StoreField, TerminationGround, ViolationSeverity } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
@@ -272,6 +272,7 @@ export type UiTextKey =
 	| "ordering.AfterSale.not_allowed"
 	| "ordering.AfterSale.open_badge"
 	| "ordering.AfterSale.open_banner"
+	| "ordering.AfterSale.personal_data_removed_notice"
 	| "ordering.AfterSale.rejected_notice"
 	| "ordering.AfterSale.reply_deadline_notice"
 	| "ordering.AfterSale.seller_deadline_passed"
@@ -327,9 +328,11 @@ export type UiTextKey =
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_PAYMENT_TIMEOUT"
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_SELLER_CANCELLED"
 	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_SUSPENDED"
+	| "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_TERMINATED"
 	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_BUYER"
 	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SELLER"
 	| "ordering.OrderCancellationRole.ORDER_CANCELLATION_ROLE_SYSTEM"
+	| "ordering.OrderRecipient.removed_notice"
 	| "ordering.OrderRefund.not_completed_notice"
 	| "ordering.OrderRefund.partially_refunded"
 	| "ordering.OrderRefund.refunded_amount"
@@ -337,6 +340,7 @@ export type UiTextKey =
 	| "ordering.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS"
 	| "ordering.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED"
 	| "ordering.OrderRefundState.ORDER_REFUND_STATE_REFUNDED"
+	| "ordering.OrderRefundState.ORDER_REFUND_STATE_REVOKED"
 	| "ordering.OrderSource.ORDER_SOURCE_CATALOG"
 	| "ordering.OrderSource.ORDER_SOURCE_QUOTE"
 	| "ordering.OrderStatus.ORDER_STATUS_CANCELLED"
@@ -430,6 +434,10 @@ export type UiTextKey =
 	| "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_OTHER"
 	| "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_EXECUTED_NOT_RECORDED"
 	| "payment.PaymentAnomalyResolutionReason.PAYMENT_ANOMALY_RESOLUTION_REASON_PROVIDER_NOT_EXECUTED"
+	| "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_CLOSED"
+	| "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_LOST"
+	| "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_OPEN"
+	| "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_WON"
 	| "payment.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_REVERSAL"
 	| "payment.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_TRANSFER"
 	| "payment.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_ANOMALY"
@@ -437,10 +445,13 @@ export type UiTextKey =
 	| "payment.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_FAILED"
 	| "payment.PaymentMovementStatus.PAYMENT_MOVEMENT_STATUS_SUCCEEDED"
 	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_ANOMALY"
-	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_FAILED"
+	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_NEEDS_ACTION"
 	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_PENDING"
+	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE"
+	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY"
 	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDING"
 	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_SUCCEEDED"
+	| "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_WAIVED"
 	| "payment.PaymentStatus.PAYMENT_STATUS_ANOMALY"
 	| "payment.PaymentStatus.PAYMENT_STATUS_AWAITING_PAYMENT"
 	| "payment.PaymentStatus.PAYMENT_STATUS_CANCELED"
@@ -623,7 +634,7 @@ export type UiTextKey =
 	| "seller.RiskGround.RISK_GROUND_TRANSACTION"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_ADDRESS"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_LOGO"
-	| "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION"
+	| "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_CLOSING"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_SUSPENDED"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_ONBOARDING_COMPLETE"
 	| "seller.SellerRequirement.SELLER_REQUIREMENT_STORE_ACTIVE"
@@ -1392,6 +1403,10 @@ export function orderingAfterSaleOpenBanner(): UiMessage {
 	return { key: "ordering.AfterSale.open_banner" };
 }
 
+export function orderingAfterSalePersonalDataRemovedNotice(): UiMessage {
+	return { key: "ordering.AfterSale.personal_data_removed_notice" };
+}
+
 export function orderingAfterSaleRejectedNotice(a: { reason: string }): UiMessage {
 	return { key: "ordering.AfterSale.rejected_notice", values: { reason: a.reason } };
 }
@@ -1571,6 +1586,7 @@ const ORDERING_ORDER_CANCELLATION_REASON: Readonly<Partial<Record<number, UiText
 	4: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_HANDLING_OVERDUE",
 	5: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_SELLER_CANCELLED",
 	6: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_BUYER_REQUESTED",
+	7: "ordering.OrderCancellationReason.ORDER_CANCELLATION_REASON_STORE_TERMINATED",
 };
 
 export function orderingOrderCancellationReason(v: OrderCancellationReason): UiMessage | undefined {
@@ -1589,6 +1605,10 @@ export function orderingOrderCancellationRole(v: OrderCancellationRole): UiMessa
 	const key = ORDERING_ORDER_CANCELLATION_ROLE[v];
 	if (key === undefined) return undefined;
 	return { key };
+}
+
+export function orderingOrderRecipientRemovedNotice(): UiMessage {
+	return { key: "ordering.OrderRecipient.removed_notice" };
 }
 
 export function orderingOrderRefundNotCompletedNotice(): UiMessage {
@@ -1611,6 +1631,7 @@ const ORDERING_ORDER_REFUND_STATE: Readonly<Partial<Record<number, UiTextKey>>> 
 	1: "ordering.OrderRefundState.ORDER_REFUND_STATE_IN_PROGRESS",
 	2: "ordering.OrderRefundState.ORDER_REFUND_STATE_REFUNDED",
 	3: "ordering.OrderRefundState.ORDER_REFUND_STATE_NOT_COMPLETED",
+	4: "ordering.OrderRefundState.ORDER_REFUND_STATE_REVOKED",
 };
 
 export function orderingOrderRefundState(v: OrderRefundState): UiMessage | undefined {
@@ -1934,6 +1955,19 @@ export function paymentPaymentAnomalyResolutionReason(v: PaymentAnomalyResolutio
 	return { key };
 }
 
+const PAYMENT_PAYMENT_DISPUTE_STATUS: Readonly<Partial<Record<number, UiTextKey>>> = {
+	1: "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_OPEN",
+	2: "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_WON",
+	3: "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_LOST",
+	4: "payment.PaymentDisputeStatus.PAYMENT_DISPUTE_STATUS_CLOSED",
+};
+
+export function paymentPaymentDisputeStatus(v: PaymentDisputeStatus): UiMessage | undefined {
+	const key = PAYMENT_PAYMENT_DISPUTE_STATUS[v];
+	if (key === undefined) return undefined;
+	return { key };
+}
+
 const PAYMENT_PAYMENT_MOVEMENT_KIND: Readonly<Partial<Record<number, UiTextKey>>> = {
 	1: "payment.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_TRANSFER",
 	2: "payment.PaymentMovementKind.PAYMENT_MOVEMENT_KIND_REVERSAL",
@@ -1962,8 +1996,11 @@ const PAYMENT_PAYMENT_REFUND_STATUS: Readonly<Partial<Record<number, UiTextKey>>
 	1: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_PENDING",
 	2: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDING",
 	3: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_SUCCEEDED",
-	4: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_FAILED",
+	4: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_NEEDS_ACTION",
 	5: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_ANOMALY",
+	6: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_REFUNDED_EXTERNALLY",
+	7: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_RECOVERED_BY_DISPUTE",
+	8: "payment.PaymentRefundStatus.PAYMENT_REFUND_STATUS_WAIVED",
 };
 
 export function paymentPaymentRefundStatus(v: PaymentRefundStatus): UiMessage | undefined {
@@ -2535,7 +2572,7 @@ const SELLER_SELLER_REQUIREMENT: Readonly<Partial<Record<number, UiTextKey>>> = 
 	4: "seller.SellerRequirement.SELLER_REQUIREMENT_STORE_NAME",
 	5: "seller.SellerRequirement.SELLER_REQUIREMENT_LOGO",
 	6: "seller.SellerRequirement.SELLER_REQUIREMENT_ADDRESS",
-	7: "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_PENDING_DELETION",
+	7: "seller.SellerRequirement.SELLER_REQUIREMENT_NOT_CLOSING",
 };
 
 export function sellerSellerRequirement(v: SellerRequirement): UiMessage | undefined {

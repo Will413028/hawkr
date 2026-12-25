@@ -101,6 +101,7 @@ type RefundSettlement struct {
 
 type RefundSnapshot struct {
 	ExternalID string
+	AttemptID  string
 	State      RefundState
 	Amount     int64
 	Currency   string
@@ -188,6 +189,15 @@ type DisputeSnapshot struct {
 	ExternalPaymentID string
 	Status            DisputeStatus
 	OpenedAt          time.Time
+	Amount            int64
+	Currency          string
+	Debit             *DisputeDebit
+	DebitErr          error
+}
+
+type DisputeDebit struct {
+	Amount   int64
+	Currency string
 }
 
 type EventKind string
@@ -290,8 +300,4 @@ type Order struct {
 	Payable bool
 
 	Description string
-}
-
-type Orders interface {
-	OrderForPayment(ctx context.Context, orderNo string) (Order, error)
 }

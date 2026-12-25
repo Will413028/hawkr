@@ -25,7 +25,7 @@ export async function GET(request: Request) {
 		});
 	} catch {
 		return Response.json(
-			{ error: "搜尋建議暫時無法載入" },
+			{ error: "search suggestions unavailable" },
 			{ status: 502, headers: { "cache-control": "no-store" } },
 		);
 	}

@@ -72,6 +72,7 @@ CREATE TABLE procurement.request_reference_images (
     upload_digest BYTEA NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     deleted_at TIMESTAMPTZ,
+    public_withdrawn BOOLEAN NOT NULL DEFAULT FALSE,
     CONSTRAINT request_reference_images_asset_check CHECK (asset_id <> '00000000-0000-0000-0000-000000000000'),
     CONSTRAINT request_reference_images_key_check CHECK (object_key <> ''),
     CONSTRAINT request_reference_images_digest_check CHECK (octet_length(upload_digest) = 32)
@@ -95,6 +96,7 @@ CREATE TABLE procurement.conversations (
     CONSTRAINT conversations_preview_check CHECK (char_length(last_message_preview) <= 200 AND last_message_preview !~ '^[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000]$')
 );
 CREATE UNIQUE INDEX conversations_request ON procurement.conversations (request_id);
+CREATE INDEX conversations_expiry ON procurement.conversations (updated_at, id) WHERE deleted_at IS NULL;
 CREATE INDEX conversations_buyer_active ON procurement.conversations (buyer_id, updated_at DESC, id DESC) WHERE deleted_at IS NULL;
 
 CREATE TABLE procurement.turns (
@@ -213,6 +215,7 @@ CREATE TABLE procurement.rfq_publications (
     published_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
+    requester_deactivated_at TIMESTAMPTZ,
     CONSTRAINT rfq_publications_buyer_check CHECK (buyer_id > 0),
     CONSTRAINT rfq_publications_version_check CHECK (version >= 1),
     CONSTRAINT rfq_publications_state_check CHECK (state IN ('PUBLISHED')),
@@ -330,6 +333,7 @@ CREATE TABLE procurement.buyer_quote_acceptances (
     client_request_id UUID NOT NULL,
     accepted_at TIMESTAMPTZ NOT NULL,
     request_hash BYTEA,
+    order_data_cleared_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT buyer_quote_acceptances_buyer_check CHECK (buyer_id > 0),
@@ -339,11 +343,12 @@ CREATE TABLE procurement.buyer_quote_acceptances (
     CONSTRAINT buyer_quote_acceptances_currency_check CHECK (currency IN ('TWD')),
     CONSTRAINT buyer_quote_acceptances_amounts_check CHECK (goods_amount >= 0 AND shipping_amount >= 0),
     CONSTRAINT buyer_quote_acceptances_price_check CHECK (accepted_deal_price = goods_amount + shipping_amount),
-    CONSTRAINT buyer_quote_acceptances_request_hash_check CHECK ((request_hash IS NULL) = (buyer_id IS NULL) AND octet_length(request_hash) = 32)
+    CONSTRAINT buyer_quote_acceptances_request_hash_check CHECK ((request_hash IS NULL) = (buyer_id IS NULL OR order_data_cleared_at IS NOT NULL) AND octet_length(request_hash) = 32)
 );
 CREATE UNIQUE INDEX buyer_quote_acceptances_idempotency ON procurement.buyer_quote_acceptances (buyer_id, client_request_id);
 CREATE UNIQUE INDEX buyer_quote_acceptances_live ON procurement.buyer_quote_acceptances (request_id) WHERE state = 'ACTIVE';
 CREATE UNIQUE INDEX buyer_quote_acceptances_order_no ON procurement.buyer_quote_acceptances (order_no);
+CREATE INDEX buyer_quote_acceptances_uncleared ON procurement.buyer_quote_acceptances (id) WHERE order_data_cleared_at IS NULL;
 CREATE INDEX buyer_quote_acceptances_response ON procurement.buyer_quote_acceptances (seller_response_id, seller_response_version);
 
 CREATE TABLE procurement.agent_runs (
@@ -425,6 +430,15 @@ CREATE TABLE procurement.agent_run_interrupts (
 CREATE INDEX agent_run_interrupts_run ON procurement.agent_run_interrupts (run_id);
 CREATE UNIQUE INDEX agent_run_interrupts_pending ON procurement.agent_run_interrupts (request_id) WHERE status = 'PENDING';
 ALTER TABLE procurement.agent_runs ADD CONSTRAINT agent_runs_interrupt_fkey FOREIGN KEY (interrupt_id) REFERENCES procurement.agent_run_interrupts (id) ON DELETE CASCADE;
+
+CREATE TABLE procurement.deleted_run_keys (
+    buyer_id BIGINT NOT NULL,
+    client_request_id UUID NOT NULL,
+    deleted_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (buyer_id, client_request_id),
+    CONSTRAINT deleted_run_keys_buyer_check CHECK (buyer_id > 0)
+);
+CREATE INDEX deleted_run_keys_deleted_at ON procurement.deleted_run_keys (deleted_at);
 
 CREATE TABLE procurement.usage (
     buyer_id BIGINT NOT NULL,

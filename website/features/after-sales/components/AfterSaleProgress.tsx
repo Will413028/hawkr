@@ -8,6 +8,8 @@ import {
 	ReturnRequestStatus,
 } from "@hawkr/api/gen/hawkr/ordering/v1alpha1/ordering_pb";
 import { useTranslations } from "next-intl";
+import { useUiText } from "@/lib/i18n/ui-text";
+import { afterSaleStatusText } from "../presentation";
 
 export type AfterSaleStepState = "done" | "current" | "upcoming" | "failed";
 
@@ -59,7 +61,8 @@ function settledSteps(
 	return stepsUpTo(
 		keys,
 		keys.length - 1,
-		refund?.state === OrderRefundState.NOT_COMPLETED,
+		refund?.state === OrderRefundState.NOT_COMPLETED ||
+			refund?.state === OrderRefundState.REVOKED,
 	);
 }
 
@@ -79,7 +82,7 @@ export function afterSaleSteps(entry: AfterSale): AfterSaleStep[] {
 	if (detail.case !== "returnRequest") return [];
 	const { status, approved } = {
 		status: detail.value.status,
-		approved: detail.value.returnAddress !== undefined,
+		approved: detail.value.shipBackDueAt !== undefined,
 	};
 	switch (status) {
 		case ReturnRequestStatus.REQUESTED:
@@ -116,6 +119,7 @@ const LABEL_CLASS: Record<AfterSaleStepState, string> = {
 
 export function AfterSaleProgress({ entry }: { entry: AfterSale }) {
 	const t = useTranslations("afterSales");
+	const ut = useUiText();
 	const steps = afterSaleSteps(entry);
 	return (
 		<ol className="m-0 flex list-none items-start p-0">
@@ -138,7 +142,9 @@ export function AfterSaleProgress({ entry }: { entry: AfterSale }) {
 					<span
 						className={`mt-1.5 max-w-full truncate px-1 text-center text-xs ${LABEL_CLASS[step.state]}`}
 					>
-						{t(step.key)}
+						{entry.refundRevoked && step.key === "progressRefunded"
+							? afterSaleStatusText(ut, entry, "buyer")
+							: t(step.key)}
 					</span>
 				</li>
 			))}

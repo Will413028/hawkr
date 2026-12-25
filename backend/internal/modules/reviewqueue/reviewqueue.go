@@ -42,9 +42,14 @@ const (
 	KYCApplication             = model.KYCApplication
 	PaymentAccountCreateFailed = model.PaymentAccountCreateFailed
 	PaymentAccountPurgeStuck   = model.PaymentAccountPurgeStuck
+	PaymentRefundNeedsAction   = model.PaymentRefundNeedsAction
+	PaymentRefundDuplicate     = model.PaymentRefundDuplicate
 	SharedBankAccount          = model.SharedBankAccount
 	ModerationCase             = model.ModerationCase
 	ContentMatch               = model.ContentMatch
+
+	PaymentDisputeNeedsAssignment = model.PaymentDisputeNeedsAssignment
+	PaymentDisputeDebitUnreadable = model.PaymentDisputeDebitUnreadable
 )
 
 func Kinds() []Kind { return append([]Kind(nil), model.Kinds...) }

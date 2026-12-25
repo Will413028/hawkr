@@ -192,6 +192,30 @@ func (q *Queries) GetSkuRestockState(ctx context.Context, arg GetSkuRestockState
 	return i, err
 }
 
+const listDeletedSkuIDs = `-- name: ListDeletedSkuIDs :many
+SELECT id FROM catalog.product_skus WHERE id = ANY($1::uuid[]) AND deleted_at IS NOT NULL ORDER BY id
+`
+
+func (q *Queries) ListDeletedSkuIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listDeletedSkuIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockSkuForSubscription = `-- name: LockSkuForSubscription :one
 SELECT s.id FROM catalog.product_skus s
 WHERE s.id = $1 AND s.product_id = $2 AND s.deleted_at IS NULL

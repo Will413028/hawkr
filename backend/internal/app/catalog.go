@@ -26,7 +26,7 @@ func newCatalogWithContentMatch(d *db.DB, bus *events.Bus, med interface {
 		DB: d, Events: bus, NewID: uuid.NewV7, Now: now, Media: med, Fingerprints: med, Jobs: jc,
 		ContentMatch: matcher, MatchCandidates: matcher, MeasureLinkedAccountIDs: lookup.linkedAccountIDs, Restock: catalogRestock{buyer: buyers},
 		HasActiveMeasure: lookup.hasActive, HasOpenMatchReview: lookup.hasOpenReview, ShippingFeeConfigured: lookup.shippingFeeConfigured, ShippingProfileInStore: lookup.shippingProfileInStore, AssessRepost: lookup.assessRepost, StoreCurrency: lookup.storeCurrency,
-		StoreAccount: storeAccount, LockStoreNotRetired: lockStore,
+		StoreAccount: storeAccount, LockStoreNotRetired: lockStore, RecordMissingEvidence: lookup.recordMissingEvidence,
 	})
 }
 
@@ -38,6 +38,7 @@ type catalogSeller interface {
 	assessRepost(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
 	linkedAccountIDs(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
 	storeCurrency(context.Context, int64) (string, error)
+	recordMissingEvidence(context.Context, uuid.UUID, []uuid.UUID) error
 }
 
 type sellerMeasureLookup struct{ module *seller.Module }
@@ -87,6 +88,13 @@ func (l *sellerMeasureLookup) storeCurrency(ctx context.Context, storeID int64) 
 	return l.module.StoreCurrency(ctx, storeID)
 }
 
+func (l *sellerMeasureLookup) recordMissingEvidence(ctx context.Context, orderID uuid.UUID, productIDs []uuid.UUID) error {
+	if l.module == nil {
+		return errors.New("catalog: seller missing evidence record is not bound")
+	}
+	return l.module.RecordAuthorityOrderMissingEvidence(ctx, orderID, productIDs)
+}
+
 func (l *sellerMeasureLookup) linkedAccountIDs(ctx context.Context, q db.DBTX, measureID uuid.UUID, accountID int64) ([]int64, error) {
 	if l.module == nil {
 		return nil, errors.New("catalog: seller identity lookup is not bound")
@@ -119,6 +127,7 @@ func (l *sellerStoreAccountLookup) lockNotRetired(ctx context.Context, storeID i
 type restockBuyers interface {
 	FanOut(ctx context.Context, input buyer.FanOutInput) (int, bool, error)
 	PurgeRestockSKUs(ctx context.Context, skuIDs []uuid.UUID) error
+	RestockSubscribedSKUs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 }
 
 var errNoRestockProgress = errors.New("補貨通知這一批沒有進展")
@@ -142,6 +151,10 @@ func (r catalogRestock) NotifyRestocked(ctx context.Context, sku catalog.Restock
 
 func (r catalogRestock) PurgeSKUSubscriptions(ctx context.Context, skuIDs []uuid.UUID) error {
 	return r.buyer.PurgeRestockSKUs(ctx, skuIDs)
+}
+
+func (r catalogRestock) SubscribedSKUs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
+	return r.buyer.RestockSubscribedSKUs(ctx, after, limit)
 }
 
 func subscribeCatalogFavorites(bus *events.Bus, module *catalog.Module) {

@@ -37,13 +37,14 @@
 - `UnsuspendAccount(accountID, reason)`：reason 必填；同一個 transaction 清 `suspended_at`、在目前的紀錄記解除時間與原因；沒有停權時成功並回傳 `released=false`。解除留列不刪，之後可以再停權（新的一筆）。`CurrentSuspension(accountID)` 回傳目前未解除的紀錄，給 A7-2 的「讀自己的停權」。
 - 停權、解除入口只允許 `accountsuspension` 呼叫（`internal/arch` 的 `TestSuspensionEntriesAreOnlyCalledByAccountsuspension` 掃非測試程式）：「擁有商店的帳號不能停權」在那裡檢查，identity 是葉節點、不查店家。刪帳號時未解除的紀錄以 `release_reason = ACCOUNT_DELETED` 解除。手動解除（`UnsuspendAccount`）拒絕這個值，只有帳號刪除路徑能寫。
 - 受限登入（ADR `2026-10-29-account-suspension-and-moderation.md`）：認證不因停權回錯誤。入口 `withSession` 依 `customerEffects` 的宣告（讀取、寫入、自助）處理：公開與受邀供應商的 service 以訪客執行，讀取與自助放行，寫入回 `PermissionDenied` 與 `ACCOUNT_SUSPENDED`，舊 gateway 的 REST 依 HTTP method；`GetSession` 回 `suspension.suspended_at`。守門：`TestSuspendedAccountIsAuthorizedByTheNatureOfTheAction`、`TestSuspendedAccountStillAuthenticatesAndCarriesTheSuspensionTime`、`TestSuspendedAccountHasRestrictedAccess`。
-- 刪帳號留下帳號墓碑，`account_identities` 的列也留作墓碑（保留 provider 與 subject，清掉 email），同一個登入身分不會再建一個帳號，以它登入回 `Unauthenticated`；`email` 清為 NULL（`accounts_deleted_check`）。刪帳同時發出 `AccountDeleted`。
+- 刪帳號只做停用：同一個 transaction 解除停權紀錄、刪角色與 session、設 `deleted_at`、排 `identity.release_erasure` job、發 `AccountDeleted`。`email`、`self_entered_email` 與登入身分的 email 留著；已刪除的帳號對外不回 email、不參與自動連結與後台搜尋，以同一個登入身分登入回 `Unauthenticated`、不會再建帳號。
+- 放行清除（`ReleaseErasure`，job 與定期 `identity.release_erasure_sweep` 共用）：自己的 transaction 鎖帳號列，再不上鎖讀該帳號的保留（`platform/preservation`，`ACCOUNT`）。有任一有效保留就不動；沒有才寫 `erasable_at`、清 `email`、`self_entered_email` 與登入身分的 email、發 `AccountErasable`（帳號 ID、時間）。`account_identities` 的列留作墓碑（保留 provider 與 subject）；`accounts_erasable_check` 保證放行後帳號列沒有 email。登記保留的一方持有同一把帳號列鎖，兩者不會同時成立。重跑不重複發事件。定期 job 以帳號 ID 游標掃已刪除且 `erasable_at` 為空的帳號，一個失敗不擋其他。守門：`TestReleaseClearsIdentityDataAndPublishesOnce`、`TestHeldAccountIsReleasedOnlyAfterEveryHoldEnds`、`TestReleaseAndHoldRegistrationSerializeOnTheAccountRow`、`TestSweepContinuesPastAFailingAccount`、`TestDeletedAccountWithHoldDoesNotBlockNewRegistration`。
 - 帳號的生命週期是 ACTIVE → PENDING_DELETION → DELETED（`Account.Lifecycle`；欄位 `deletion_pending_at`、`deleted_at`）。
-  - `BeginDeletion` 只由 accountdeletion 在受理會等待未結訂單的申請時呼叫。
+  - `BeginDeletion` 只由 offboarding 在受理會等待未結訂單的申請時呼叫。
   - 等待刪除時仍可登入，但 `GrantRole` 回 FailedPrecondition。
   - `DeleteAccount` 清掉等待的狀態；`accounts_deletion_pending_check` 保證已刪除的帳號沒有等待狀態。
-  - 狀態在 identity，流程在 accountdeletion（ADR `docs/adr/2026-09-30-account-deletion-module.md` 的修訂）。
-- 跨模組的刪帳流程（accountdeletion 刪帳並關閉買家）在自己的 transaction 內以 `LockAccount` 取同一把帳號列鎖，再讀角色或呼叫參與者。`DeleteAccount` 只由 accountdeletion 呼叫，其他入口不得直接刪帳號。
+  - 狀態在 identity，流程在 offboarding（ADR `docs/adr/2026-12-24-offboarding-process-manager-consolidated.md` 的修訂）。
+- 跨模組的刪帳流程（offboarding 刪帳並關閉買家）在自己的 transaction 內以 `LockAccount` 取同一把帳號列鎖，再讀角色或呼叫參與者。`LockAccount`／`ShareLockAccount` 對已刪除的帳號也鎖到列，是否已刪除由回傳值表示。`DeleteAccount` 只由 offboarding 呼叫，其他入口不得直接刪帳號。
 - Google 或 LINE 停擺時新登入失敗；已登入的使用者不受影響，session 只靠我方資料庫。
 
 ## 5. 管理員與管理員角色
@@ -108,7 +109,7 @@ schema `identity`（`db/schema.sql`）：
 - `admin_roles`：`(admin_id, role)`，role 的 CHECK 只允許 `OWNER`。
 - `admin_role_events`：角色授予與撤銷的歷史，只追加；`admin_role_events_*_check` 限定 role、action、reason（1 到 1000 字且不能全是空白）與 source。
 - `account_suspensions`：停權紀錄。
-- `account_identities`：provider 身分，`(provider, subject)` 為主鍵；帳號刪除時留作墓碑並清掉 email。
+- `account_identities`：provider 身分，`(provider, subject)` 為主鍵；帳號刪除時留作墓碑，放行清除時清掉 email。
 - `sessions`：opaque session，只存 token 的 SHA-256。
 - `login_flows`：web 登入流程的單次暫存。
 - `app_login_nonces`：App 登入的單次 nonce。
@@ -140,7 +141,7 @@ schema `identity`（`db/schema.sql`）：
 - Google 自動連結只在 `email_verified` 為真、email 網域是 `gmail.com` 或帶 `hd`、而且恰好一個存活帳號上有「符合自動連結資格的 Google 身分」（`auto_link_eligible`：Google、已驗證、gmail.com 或帶 `hd`）的 email 相符時發生；比對的是身分的 email，不是 `accounts.email`；LINE 從不自動連結，LINE 的已驗證 email 也不是目標：`TestAutoLinking`、`TestLineVerifiedEmailIsNotAnAutoLinkAnchor`、`TestAutoLinkIgnoresTombstones`、`TestConcurrentFirstLoginsShareOneAccount`、`TestLoginIsAtomic`
 - 登入流程的 `state` 與 App 的 nonce 單次使用，驗證失敗也已作廢，10 分鐘與 5 分鐘逾時；返回網址只收站內相對路徑：`TestLoginFlowIsSingleUse`、`TestLoginFlowRefusesUnsafeReturnPathsAndUnknownProviders`、`TestAppNonceIsSingleUseAndShortLived`
 - 新帳號不授予角色（買家由 buyer 訂閱 `AccountCreated` 建立）：`TestLoginCreatesAnAccountForEachProvider`
-- 刪帳留下墓碑（登入身分的列保留，同一個身分不會再建帳號）並發出 `AccountDeleted`，不排任何 job；停權不排 job，認證結果帶 `SuspendedAt`、不回錯誤：`TestSuspendedAccountStillAuthenticatesAndCarriesTheSuspensionTime`、`TestDeletionLeavesATombstoneAndKeepsTheLoginIdentity`；`accounts_deleted_check`
+- 刪帳留下墓碑（登入身分的列保留，同一個身分不會再建帳號）並發出 `AccountDeleted`，只排放行清除的 job；停權不排 job，認證結果帶 `SuspendedAt`、不回錯誤：`TestSuspendedAccountStillAuthenticatesAndCarriesTheSuspensionTime`、`TestDeletionLeavesATombstoneAndKeepsTheLoginIdentity`；`accounts_deleted_check`、`accounts_erasable_check`
 - 停權紀錄與 `suspended_at` 同一個 transaction，未解除的紀錄最多一筆；停權、解除入口只由 `accountsuspension` 呼叫：`TestFailureAfterTheRecordRollsTheRecordBack`、`TestRepeatedSuspendKeepsTheFirstRecord`、arch 的 `TestSuspensionEntriesAreOnlyCalledByAccountsuspension`
 - 帳號生命週期 ACTIVE → PENDING_DELETION → DELETED；等待刪除時 `GrantRole` 回 FailedPrecondition：`TestDeletionPendingRefusesGrantRole`；`accounts_deletion_pending_check`
 - 不是角色的值（例如 `BUYER`）授予或移除回 InvalidInput：`TestRemoveRole`；`account_roles_role_check`

@@ -19,6 +19,7 @@ type fakeResolver struct {
 	buyers    map[int64]int64
 	stores    map[int64]int64
 	followers []FollowerRef
+	suspended map[int64]bool
 	reporters map[uuid.UUID]map[model.Audience][]ReporterRef
 }
 
@@ -40,6 +41,10 @@ func (f fakeResolver) StoreAccounts(_ context.Context, ids []int64) (map[int64]i
 		}
 	}
 	return out, nil
+}
+
+func (f fakeResolver) StoreSuspended(_ context.Context, id int64) (bool, error) {
+	return f.suspended[id], nil
 }
 
 func (fakeResolver) BuyersBlockedBetween(context.Context, int64, int64) (bool, error) {

@@ -1,0 +1,184 @@
+package arch
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"maps"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+var errTextAllowed = map[string]ErrTextUsage{
+	"backend/internal/app":                                  {Hardcoded: 1, Legacy: 1},
+	"backend/internal/httpapi":                              {Legacy: 1},
+	"backend/internal/httpapi/adminauth":                    {Legacy: 1, Reads: 2},
+	"backend/internal/httpapi/assistant":                    {Hardcoded: 12, Legacy: 14, Reads: 2},
+	"backend/internal/httpapi/blocks":                       {Hardcoded: 5, Legacy: 5},
+	"backend/internal/httpapi/buyer":                        {Hardcoded: 32, Legacy: 34},
+	"backend/internal/httpapi/buyerprocurement":             {Hardcoded: 16, Legacy: 16},
+	"backend/internal/httpapi/cart":                         {Hardcoded: 1, Legacy: 1},
+	"backend/internal/httpapi/catalog":                      {Hardcoded: 26, Legacy: 38},
+	"backend/internal/httpapi/chat":                         {Hardcoded: 20, Legacy: 21},
+	"backend/internal/httpapi/content":                      {Hardcoded: 1, Legacy: 1},
+	"backend/internal/httpapi/coupon":                       {Hardcoded: 29, Legacy: 29},
+	"backend/internal/httpapi/crm":                          {Hardcoded: 8, Legacy: 8},
+	"backend/internal/httpapi/delegation":                   {Hardcoded: 5, Legacy: 5},
+	"backend/internal/httpapi/discovery":                    {Hardcoded: 6, Legacy: 7},
+	"backend/internal/httpapi/identity":                     {Hardcoded: 12, Legacy: 13},
+	"backend/internal/httpapi/imageai":                      {Hardcoded: 1, Legacy: 1},
+	"backend/internal/httpapi/media":                        {Hardcoded: 3, Legacy: 3},
+	"backend/internal/httpapi/moderation":                   {Hardcoded: 2, Legacy: 2},
+	"backend/internal/httpapi/notification":                 {Hardcoded: 1, Legacy: 1},
+	"backend/internal/httpapi/ordering":                     {Hardcoded: 7, Legacy: 7},
+	"backend/internal/httpapi/payment":                      {Hardcoded: 12, Legacy: 12},
+	"backend/internal/httpapi/review":                       {Hardcoded: 3, Legacy: 3},
+	"backend/internal/httpapi/reviewqueue":                  {Hardcoded: 1, Legacy: 1},
+	"backend/internal/httpapi/rpc":                          {Hardcoded: 29, Legacy: 36, Reads: 4},
+	"backend/internal/httpapi/seller":                       {Hardcoded: 50, Legacy: 50, Reads: 1},
+	"backend/internal/httpapi/sellerprocurement":            {Hardcoded: 6, Legacy: 6},
+	"backend/internal/httpapi/social":                       {Hardcoded: 14, Legacy: 14},
+	"backend/internal/legacy/accountservice":                {Hardcoded: 1, Legacy: 1},
+	"backend/internal/legacy/buyerserver":                   {Hardcoded: 1, Legacy: 1},
+	"backend/internal/legacy/sellerserver":                  {Hardcoded: 4, Legacy: 4},
+	"backend/internal/modules/offboarding/internal/request": {Hardcoded: 10, Legacy: 10, Reads: 0},
+	"backend/internal/modules/identity/internal/account":    {Hardcoded: 12, Legacy: 12},
+	"backend/internal/modules/identity/internal/admin":      {Hardcoded: 9, Legacy: 9},
+	"backend/internal/modules/identity/internal/login":      {Hardcoded: 6, Legacy: 7},
+	"backend/internal/modules/identity/internal/session":    {Hardcoded: 5, Legacy: 5},
+	"backend/internal/modules/seller":                       {Hardcoded: 1, Legacy: 1},
+	"backend/internal/modules/seller/internal/block":        {Hardcoded: 2, Legacy: 2},
+	"backend/internal/modules/seller/internal/closing":      {Hardcoded: 4, Legacy: 4, Reads: 0},
+	"backend/internal/modules/seller/internal/governance":   {Hardcoded: 7, Legacy: 31, Reads: 19},
+	"backend/internal/modules/seller/internal/kyc":          {Hardcoded: 44, Legacy: 53},
+	"backend/internal/modules/seller/internal/measure":      {Hardcoded: 93, Legacy: 118, Reads: 20},
+	"backend/internal/modules/seller/internal/model":        {Hardcoded: 47, Legacy: 60, Reads: 7},
+	"backend/internal/modules/seller/internal/profile":      {Hardcoded: 14, Legacy: 15, Reads: 0},
+	"backend/internal/modules/seller/internal/prospect":     {Hardcoded: 25, Legacy: 30},
+	"backend/internal/modules/seller/internal/shipprofile":  {Hardcoded: 2, Legacy: 23, Reads: 2},
+	"backend/internal/modules/seller/internal/stint":        {Hardcoded: 4, Legacy: 4},
+	"backend/internal/modules/seller/internal/views":        {Hardcoded: 1, Legacy: 1},
+	"backend/internal/platform/adminaudit":                  {Hardcoded: 8, Legacy: 8},
+	"backend/internal/platform/auditreason":                 {Hardcoded: 3, Legacy: 3},
+	"backend/internal/platform/bizcalendar":                 {Hardcoded: 5, Legacy: 5},
+	"backend/internal/platform/llm":                         {Hardcoded: 2, Legacy: 2},
+	"backend/internal/platform/pagination":                  {Hardcoded: 1, Legacy: 1},
+	"backend/internal/platform/preservation":                {Hardcoded: 5, Legacy: 5},
+	"backend/internal/platform/reveal":                      {Hardcoded: 2, Legacy: 2},
+	"backend/internal/platform/shipzone":                    {Legacy: 1},
+}
+
+func TestUserErrorEntriesOnlyShrink(t *testing.T) {
+	root := moduleRoot(t)
+	fset := token.NewFileSet()
+	res := AnalyzeErrText(fset, filepath.Dir(root), loadErrTextPackages(t, fset))
+	if res.Constructs+res.Entries < 1000 {
+		t.Fatalf("只掃到 %d 個舊入口、%d 個新入口：檢查範圍不對", res.Constructs, res.Entries)
+	}
+	usage, forbidden := ErrTextLedger(res)
+	for _, f := range forbidden {
+		t.Error(f)
+	}
+	for _, dir := range slices.Sorted(maps.Keys(usage)) {
+		got, allowed := usage[dir], errTextAllowed[dir]
+		if got.Hardcoded > allowed.Hardcoded || got.Legacy > allowed.Legacy || got.Reads > allowed.Reads {
+			t.Errorf("%q: {Hardcoded: %d, Legacy: %d, Reads: %d},（清單是 %+v）：不得增加舊入口、寫死的句子或直接讀取 .Text／.Locale；使用者句用 apperr.ForUser、開發者訊息用 apperr.DeveloperOnly", dir, got.Hardcoded, got.Legacy, got.Reads, allowed)
+		}
+	}
+	for _, dir := range slices.Sorted(maps.Keys(errTextAllowed)) {
+		got, allowed := usage[dir], errTextAllowed[dir]
+		if got.Hardcoded < allowed.Hardcoded || got.Legacy < allowed.Legacy || got.Reads < allowed.Reads {
+			t.Errorf("%q: {Hardcoded: %d, Legacy: %d, Reads: %d},（清單是 %+v）：用量減少了，清單跟著調低（整列歸零就刪掉）", dir, got.Hardcoded, got.Legacy, got.Reads, allowed)
+		}
+	}
+}
+
+func analyzeErrTextSource(t *testing.T, dir, body string) (map[string]ErrTextUsage, []string) {
+	t.Helper()
+	sources := listSources(t)
+	fset := token.NewFileSet()
+	src := `package x
+
+import (
+	"fmt"
+
+	"` + ModulePath + `/internal/httpapi/rpc"
+	"` + ModulePath + `/internal/platform/apperr"
+	"` + ModulePath + `/internal/platform/uitext"
+)
+
+var (
+	_ = fmt.Sprintf
+	_ = rpc.Error
+	_ = apperr.NotFound
+	_ uitext.Message
+)
+
+` + body
+	file, err := parser.ParseFile(fset, "/x/"+dir+"/x.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := checkTypes(fset, exportImporter(fset, sources), "x", []*ast.File{file}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ErrTextLedger(AnalyzeErrText(fset, "/x", []*ErrTextPackage{{Path: "x", Files: []*ast.File{file}, Info: info, Generated: map[*ast.File]bool{}}}))
+}
+
+func TestErrTextLedgerCountsEveryWayToBypassTheCatalog(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		want ErrTextUsage
+	}{
+		{"變數先組字", `func f() { s := "甲"; s += "乙"; _ = apperr.NotFound("%s", s) }`, ErrTextUsage{Hardcoded: 2, Legacy: 2}},
+		{"包裝函式", `func w(m string) error { return apperr.InvalidInput("%s", m) }; func f() { _ = w("甲") }`, ErrTextUsage{Hardcoded: 2, Legacy: 2}},
+		{"Message 字面值", `func f() { _ = apperr.ForUser(apperr.KindNotFound, uitext.Message{Text: "甲", Locale: uitext.ZhTW}) }`, ErrTextUsage{Hardcoded: 1}},
+		{"英文寫死在舊入口", `func f() { _ = apperr.NotFound("not found") }`, ErrTextUsage{Hardcoded: 1, Legacy: 1}},
+		{"舊入口帶目錄句", `func f(m uitext.Message) { _ = apperr.NotFound("%s", m) }`, ErrTextUsage{Legacy: 1}},
+		{"讀 .Text", `func f(m uitext.Message) string { return m.Text }`, ErrTextUsage{Reads: 1}},
+		{"讀 .Locale", `func f(m uitext.Message) uitext.Locale { return m.Locale }`, ErrTextUsage{Reads: 1}},
+		{"讀出 .Text 再包", `func f(m uitext.Message) { _ = apperr.NotFound("%s", m.Text) }`, ErrTextUsage{Legacy: 1, Reads: 1}},
+		{"新入口", `func f(m uitext.Message) { _ = apperr.ForUser(apperr.KindNotFound, m).On("A"); _ = apperr.DeveloperOnly(apperr.KindNotFound, "bad "+fmt.Sprintf("%d", 1)); _ = rpc.DeveloperFieldError("id", "id is invalid") }`, ErrTextUsage{}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			usage, forbidden := analyzeErrTextSource(t, "p", c.body)
+			if len(forbidden) != 0 {
+				t.Errorf("forbidden = %v", forbidden)
+			}
+			if usage["p"] != c.want {
+				t.Errorf("得到 %+v，預期 %+v", usage["p"], c.want)
+			}
+		})
+	}
+}
+
+func TestErrTextLedgerForbidsUserSentencesInDeveloperEntries(t *testing.T) {
+	cases := map[string]string{
+		"漢字字面值":          `func f() { _ = apperr.DeveloperOnly(apperr.KindNotFound, "找不到") }`,
+		"變數帶漢字":          `func f() { s := "找不到"; _ = rpc.DeveloperError(1, s) }`,
+		"包裝函式帶漢字":        `func w(m string) error { return apperr.DeveloperOnly(apperr.KindNotFound, m) }; func f() { _ = w("找不到") }`,
+		"欄位違規帶漢字":        `func f() { _ = apperr.DeveloperViolation("a", "必填") }`,
+		"目錄句轉成字串":        `func f(m uitext.Message) { _ = apperr.DeveloperOnly(apperr.KindNotFound, m.String()) }`,
+		"讀出 .Text":       `func f(m uitext.Message) { _ = rpc.DeveloperFieldError("a", m.Text) }`,
+		"讀出 Message 再轉送": `func f(e *apperr.Error) { _ = apperr.DeveloperOnly(apperr.KindNotFound, e.Message) }`,
+		"生產程式自建測試訊息":     `func f() { _ = uitext.TestMessage(uitext.ZhTW, "甲") }`,
+		"公告以外建立資料庫訊息":    `func f(s string) { _ = uitext.StoredContent(uitext.ZhTW, s) }`,
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, forbidden := analyzeErrTextSource(t, "p", body)
+			if len(forbidden) != 1 {
+				t.Errorf("forbidden = %v，預期 1 筆", forbidden)
+			}
+		})
+	}
+	const registry = "backend/internal/modules/notification/internal/registry"
+	_, forbidden := analyzeErrTextSource(t, registry, `func f(s string) { _ = uitext.StoredContent(uitext.EN, s) }`)
+	if len(forbidden) != 0 {
+		t.Errorf("公告可以建立：%v", forbidden)
+	}
+}

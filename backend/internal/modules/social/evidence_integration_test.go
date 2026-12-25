@@ -32,7 +32,7 @@ func (f *fixture) retainUntil(t *testing.T, snapshotID uuid.UUID, holderKind pre
 	t.Helper()
 	var got *time.Time
 	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(),
-		"SELECT until FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = $1 AND holder_kind = $2 AND holder_id = $3", snapshotID, holderKind, holderID).Scan(&got))
+		"SELECT until FROM preservation.holds WHERE owner_module = 'social' AND subject_id = ($1::uuid)::text AND holder_kind = $2 AND holder_id = $3", snapshotID, holderKind, holderID).Scan(&got))
 	return got
 }
 
@@ -289,7 +289,7 @@ func TestFreezeEvidenceForReportRunsInTheCallersTransaction(t *testing.T) {
 	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE capture_id = $1", reportID); n != 1 {
 		t.Fatalf("同一 capture 的相同版本重複凍結只有一份：%d", n)
 	}
-	if n := f.scalar(t, "SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND snapshot_id = (SELECT id FROM social.evidence_snapshots WHERE capture_id = $1) AND holder_kind = 'REPORT_CASE' AND holder_id = $1", reportID); n != 1 {
+	if n := f.scalar(t, "SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND subject_id = (SELECT id::text FROM social.evidence_snapshots WHERE capture_id = $1) AND holder_kind = 'REPORT_CASE' AND holder_id = $1", reportID); n != 1 {
 		t.Fatalf("快照提交時必須同時有第一個 REPORT_CASE hold：%d", n)
 	}
 	if err := freeze(ctx); err == nil {

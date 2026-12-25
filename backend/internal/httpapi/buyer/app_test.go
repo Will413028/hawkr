@@ -3,6 +3,7 @@ package buyer
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -431,4 +432,21 @@ func openStoreCard(id int64, name, logo string) seller.StoreCard {
 
 func isInvalidArgument(err error) bool {
 	return err != nil && strings.HasPrefix(err.Error(), connect.CodeInvalidArgument.String()+":")
+}
+
+type addressPageModule struct {
+	fakeModule
+}
+
+func (addressPageModule) PageAddresses(context.Context, model.AddressListInput) (model.AddressPage, error) {
+	return model.AddressPage{}, nil
+}
+
+func TestListAddressesReturnsTheEnabledRegions(t *testing.T) {
+	ctx := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
+	h := mustApp(t, addressPageModule{fakeModule{profile: model.Profile{BuyerID: 5007}}}, rpc.Images{}, Ports{})
+	resp, err := h.ListAddresses(ctx, connect.NewRequest(&pb.ListAddressesRequest{}))
+	if err != nil || !slices.Equal(resp.Msg.GetEnabledRegionCodes(), []string{"TW"}) {
+		t.Fatalf("enabled regions = %v err=%v", resp.Msg.GetEnabledRegionCodes(), err)
+	}
 }

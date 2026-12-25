@@ -76,13 +76,13 @@ WITH created AS (
     INSERT INTO seller.measures (
         id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at,
         termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
-        created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at
+        created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, cancel_unshipped_orders
     )
     VALUES (
         sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
         sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement_to_seller), sqlc.arg(starts_at), sqlc.narg(ends_at),
         sqlc.narg(termination_ground), sqlc.narg(derived_from_measure_id), sqlc.narg(derivation), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
-        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated_detection), sqlc.arg(automated_decision), sqlc.arg(now), sqlc.arg(now)
+        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated_detection), sqlc.arg(automated_decision), sqlc.arg(now), sqlc.arg(now), sqlc.arg(cancel_unshipped_orders)
     )
     RETURNING *
 ), history AS (
@@ -96,13 +96,13 @@ WITH created AS (
     INSERT INTO seller.measures (
         id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at,
         termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
-        created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at
+        created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, cancel_unshipped_orders
     )
     VALUES (
         sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
         sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement_to_seller), sqlc.arg(starts_at), sqlc.narg(ends_at),
         sqlc.narg(termination_ground), sqlc.narg(derived_from_measure_id), sqlc.narg(derivation), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
-        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated_detection), sqlc.arg(automated_decision), sqlc.arg(now), sqlc.arg(now)
+        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated_detection), sqlc.arg(automated_decision), sqlc.arg(now), sqlc.arg(now), sqlc.arg(cancel_unshipped_orders)
     )
     ON CONFLICT (created_by_admin_id, request_id) WHERE system_cause IS NULL DO NOTHING
     RETURNING *
@@ -117,13 +117,13 @@ WITH created AS (
     INSERT INTO seller.measures (
         id, account_id, store_id, kind, basis, risk_ground, lead_finding_id, review_by, statement_to_seller, starts_at, ends_at,
         termination_ground, derived_from_measure_id, derivation, source_case_id, source_authority_order_id, current_revision, request_id, request_hash,
-        created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at
+        created_by_admin_id, system_cause, automated_detection, automated_decision, created_at, updated_at, cancel_unshipped_orders
     )
     VALUES (
         sqlc.arg(id), sqlc.arg(account_id), sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(basis), sqlc.narg(risk_ground),
         sqlc.narg(lead_finding_id), sqlc.narg(review_by), sqlc.arg(statement_to_seller), sqlc.arg(starts_at), sqlc.narg(ends_at),
         sqlc.narg(termination_ground), sqlc.narg(derived_from_measure_id), sqlc.narg(derivation), sqlc.narg(source_case_id), sqlc.narg(source_authority_order_id),
-        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated_detection), sqlc.arg(automated_decision), sqlc.arg(now), sqlc.arg(now)
+        1, sqlc.narg(request_id), sqlc.narg(request_hash), sqlc.narg(admin_id), sqlc.narg(system_cause), sqlc.arg(automated_detection), sqlc.arg(automated_decision), sqlc.arg(now), sqlc.arg(now), sqlc.arg(cancel_unshipped_orders)
     )
     ON CONFLICT (system_cause, request_id) WHERE system_cause IS NOT NULL DO NOTHING
     RETURNING *

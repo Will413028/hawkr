@@ -24,7 +24,7 @@ schema `crm`（`db/schema.sql`）：`customers`（賣家寫的分類註記，主
 - `Customer` 型別沒有任何聯絡或個資欄位（A6-D8）。守門：`TestCustomerHasNoContactFields`。
 - 標籤名稱經 `trimtext.Trim`、1–50 字元，`UNIQUE (store_id, name)`；`customer_tags` 以複合 FK 保證標籤與客戶同店。每店 200 個、每位客戶 20 個（先建立並鎖註記列，再鎖店家標籤鎖 `LockStoreTags`；建立、貼標、改名、刪除標籤都持這把鎖，名稱到 ID 的解析與檢查、插入串行）。`AddCustomerTags` 單 transaction，任何一步失敗整批回滾。守門：`TestTagLimits`、`TestTagLimitHoldsUnderConcurrentAdds`。
 - 客戶與消費統計讀取時由 `ordering.pub_store_customers(store_id)` 加總，沒有註記列就是 `NORMAL`。註記列只在設分類或貼標時建立，寫入前確認是客戶，否則回 NotFound 且不建列。守門：`TestOnlyCompletedOrdersMakeACustomerWhoStartsAsNormal`、`TestWritesForNonCustomersAreNotFoundAndCreateNoRow`、`TestStoreConditionIsPushedIntoThePublishedFunction`。
-- 刪帳與退場：訂閱者同 transaction 只排 `crm.erase_party`（`EnqueueErase`，不存複本）。標籤與客戶寫入先取守門：店家層只取 `LockNotRetired`，客戶層先 `LockNotClosed` 再 `LockNotRetired`（`FOR KEY SHARE`），之後才是註記列與 `LockStoreTags`。清除 job 刪 `customers`（`customer_tags` cascade），店家另刪 `tags`；`crm.erase_sweep` 每 15 分鐘補排。
+- 清除與退場：訂閱 `BuyerErasable`、`StoreRetired`（不訂停用事件），同 transaction 只排 `crm.erase_party`（`EnqueueErase`，不存複本）。標籤與客戶寫入先取守門：店家層只取 `LockNotRetired`，客戶層先 `LockNotClosed` 再 `LockNotRetired`（`FOR KEY SHARE`），之後才是註記列與 `LockStoreTags`。清除 job 刪 `customers`（`customer_tags` cascade），店家另刪 `tags`；`crm.erase_sweep` 每 15 分鐘補排。依法保留（`preservation.HeldParties`）的買家或店家那幾列與其標籤不刪。
 - 可見性：已關閉的買家（`buyer.pub_closed_buyers()`）與已退場的店家（`seller.pub_retired_stores()`），讀取（列表、詳情、標籤、`VIPStatuses`）看不到，賣家寫入回 NotFound（客戶不存在、標籤不存在），不等清除 job 跑完。守門：`TestInactiveBuyerIsInvisibleAndReadOnlyToSellers`、`TestInactiveStoreIsInvisibleAndReadOnlyToSellers`、`TestTagWriteInFlightAcrossStoreRetirementLeavesNothing`。
 - 儲存的代碼是 UPPER_SNAKE。
 

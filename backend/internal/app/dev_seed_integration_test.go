@@ -19,11 +19,11 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
@@ -31,6 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -70,7 +71,7 @@ func devSeedEnv(t *testing.T) *db.DB {
 			t.Fatal(err)
 		}
 	}
-	identityModule := identity.New(identity.Deps{DB: d, Events: events.NewBus(), Now: time.Now})
+	identityModule := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: events.NewBus(), Now: time.Now})
 	for _, id := range []int64{9, 4} {
 		if err := identityModule.GrantRole(ctx, identity.GrantRoleInput{AccountID: id, Role: identity.RoleSeller}); err != nil {
 			t.Fatal(err)
@@ -90,9 +91,16 @@ func count(t *testing.T, d *db.DB, query string, args ...any) int {
 
 type pendingDeletionOrders struct{}
 
-func (pendingDeletionOrders) HasOpenOrders(context.Context, int64) (bool, error) { return true, nil }
-func (pendingDeletionOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) {
+func (pendingDeletionOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, error) {
 	return true, nil
+}
+
+func (pendingDeletionOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (pendingDeletionOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
+	return nil
 }
 
 func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
@@ -100,7 +108,7 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
 	ctx := context.Background()
 	bus := events.NewBus()
 	clock := time.Now
-	identityModule := identity.New(identity.Deps{DB: d, Events: bus, Now: clock})
+	identityModule := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: clock})
 	buyerModule := buyer.New(buyer.Deps{DB: d, Events: bus, Media: media.NewFake(), Now: clock})
 	if err := buyerModule.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: "測試帳號"}); err != nil {
 		t.Fatal(err)
@@ -109,11 +117,11 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deletion := accountdeletion.New(accountdeletion.Deps{
-		DB: d, Identity: identityModule, Buyer: buyerModule, Seller: sellerModule, Orders: pendingDeletionOrders{}, Now: clock,
+	deletion := offboarding.New(offboarding.Deps{
+		DB: d, Identity: identityModule, Buyer: buyerModule, Seller: sellerModule, Orders: pendingDeletionOrders{}, Ordering: pendingDeletionOrders{}, Events: bus, Jobs: discardJobs{}, Now: clock,
 	})
-	state, err := deletion.Request(ctx, accountdeletion.RequestInput{AccountID: accountID, Requester: accountdeletion.AccountOwner})
-	if err != nil || state != accountdeletion.PendingOrders {
+	state, err := deletion.Request(ctx, offboarding.RequestInput{AccountID: accountID, Requester: offboarding.AccountOwner})
+	if err != nil || state != offboarding.PendingOrders {
 		t.Fatalf("刪帳申請 state=%s err=%v，預期等待未完成訂單", state, err)
 	}
 }
@@ -122,6 +130,9 @@ type seedRestock struct{}
 
 func (seedRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
 func (seedRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error    { return nil }
+func (seedRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
 
 func recordSeedProductView(t *testing.T, d *db.DB, storeID int64) {
 	t.Helper()
@@ -433,7 +444,7 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 	if n := count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = $1 AND (prize IS NOT NULL OR locality <> '67000180')`, ids[0]) + count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = $1 AND (prize IS NOT NULL OR locality <> '10016010')`, ids[1]); n != 0 {
 		t.Errorf("種子店家的欄位沒有回到 fixture（%d 家）", n)
 	}
-	if n := count(t, d, `SELECT count(*) FROM seller.measures WHERE store_id = ANY($1)`, ids) + count(t, d, `SELECT count(*) FROM seller.suspension_periods WHERE store_id = ANY($1)`, ids); n != 0 {
+	if n := count(t, d, `SELECT count(*) FROM seller.measures WHERE store_id = ANY($1)`, ids) + count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = ANY($1) AND suspension_id IS NOT NULL`, ids); n != 0 {
 		t.Errorf("種子店家的停權沒有清掉（%d 列）", n)
 	}
 	if now := rowJSON(t, d, `SELECT to_jsonb(s)::text FROM seller.stores s WHERE store_id = $1`, userStore); now != userBefore {
@@ -651,7 +662,7 @@ func TestDevSeedRefusesLifecycleStateItWouldHaveToRevert(t *testing.T) {
 		}, []string{"種子帳號名下的店家 1009", "進行中的停權期間"}},
 		{"等待刪除", func(t *testing.T, d *db.DB) {
 			requestPendingDeletion(t, d, 4)
-		}, []string{"種子帳號名下的店家 1004", "店家狀態 PENDING_DELETION", "重建本機資料庫"}},
+		}, []string{"種子帳號名下的店家 1004", "店家狀態 CLOSING", "重建本機資料庫"}},
 		{"已關閉", func(t *testing.T, d *db.DB) {
 			closeSeedStore(t, d, ids[0])
 		}, []string{"種子帳號名下的店家 1009", "店家狀態 CLOSED"}},
@@ -734,7 +745,7 @@ func closeSeedStore(t *testing.T, d *db.DB, storeID int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := module.CloseCurrent(context.Background(), store.AccountID); err != nil {
+	if _, err := sellerfixture.Close(context.Background(), d, module, store.AccountID); err != nil {
 		t.Fatal(err)
 	}
 }

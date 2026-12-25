@@ -11,7 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 )
@@ -77,7 +76,7 @@ func Effective(ctx context.Context, q *store.Queries, accountID int64, now time.
 }
 
 func EffectiveMany(ctx context.Context, q *store.Queries, accountIDs []int64, now time.Time) (map[int64]*model.Sanctions, error) {
-	rows, err := q.EffectiveMeasures(ctx, store.EffectiveMeasuresParams{AccountIds: accountIDs, Now: now})
+	rows, err := q.EffectiveRestrictions(ctx, store.EffectiveRestrictionsParams{AccountIds: accountIDs, Now: now})
 	if err != nil {
 		return nil, err
 	}
@@ -86,47 +85,42 @@ func EffectiveMany(ctx context.Context, q *store.Queries, accountIDs []int64, no
 		out[id] = model.NoSanctions()
 	}
 	for _, r := range rows {
-		add(out, r.AccountID, r.MeasureID, r.Kind, r.TerminationGround, r.Basis, r.RiskGround, r.LeadCategory)
+		add(out, store.EffectiveRestrictionsAllRow(r))
 	}
 	return out, nil
 }
 
-func effectiveAll(ctx context.Context, q *store.Queries, now time.Time) (map[int64]*model.Sanctions, error) {
-	rows, err := q.EffectiveMeasuresAll(ctx, now)
+func EffectiveAll(ctx context.Context, q *store.Queries, now time.Time) (map[int64]*model.Sanctions, error) {
+	rows, err := q.EffectiveRestrictionsAll(ctx, now)
 	if err != nil {
 		return nil, err
 	}
 	out := map[int64]*model.Sanctions{}
 	for _, r := range rows {
-		add(out, r.AccountID, r.MeasureID, r.Kind, r.TerminationGround, r.Basis, r.RiskGround, r.LeadCategory)
+		add(out, r)
 	}
 	return out, nil
 }
 
-func add(out map[int64]*model.Sanctions, accountID int64, measureID uuid.UUID, kind string, terminationGround *string, basis string, riskGround, leadCategory *string) {
-	entry := model.EffectiveMeasure{MeasureID: measureID, Kind: model.MeasureKind(kind), Basis: model.Basis(basis)}
-	if terminationGround != nil {
-		ground := model.TerminationGround(*terminationGround)
+func add(out map[int64]*model.Sanctions, r store.EffectiveRestrictionsAllRow) {
+	entry := model.EffectiveMeasure{MeasureID: r.MeasureID, Kind: model.RestrictionKind(r.Kind).MeasureKind()}
+	if r.LegacyBasis != nil {
+		entry.Basis = model.Basis(*r.LegacyBasis)
+	}
+	if r.LegacyTerminationGround != nil {
+		ground := model.TerminationGround(*r.LegacyTerminationGround)
 		entry.TerminationGround = &ground
 	}
-	if riskGround != nil {
-		ground := model.RiskGround(*riskGround)
+	if r.LegacyRiskGround != nil {
+		ground := model.RiskGround(*r.LegacyRiskGround)
 		entry.RiskGround = &ground
 	}
-	if leadCategory != nil {
-		category := policy.Category(*leadCategory)
-		entry.LeadCategory = &category
-	}
-	sanctions, ok := out[accountID]
+	sanctions, ok := out[r.AccountID]
 	if !ok {
 		sanctions = model.NoSanctions()
 	}
 	sanctions.Measures = append(sanctions.Measures, entry)
-	out[accountID] = sanctions
-}
-
-func EffectiveAll(ctx context.Context, q *store.Queries, now time.Time) (map[int64]*model.Sanctions, error) {
-	return effectiveAll(ctx, q, now)
+	out[r.AccountID] = sanctions
 }
 
 func LockAccounts(ctx context.Context, q *store.Queries, accountIDs []int64) error {
@@ -141,7 +135,7 @@ func LockAccounts(ctx context.Context, q *store.Queries, accountIDs []int64) err
 }
 
 func SuspendedAccounts(ctx context.Context, q *store.Queries, now time.Time) ([]int64, error) {
-	byAccount, err := effectiveAll(ctx, q, now)
+	byAccount, err := EffectiveAll(ctx, q, now)
 	if err != nil {
 		return nil, err
 	}
@@ -154,21 +148,15 @@ func SuspendedAccounts(ctx context.Context, q *store.Queries, now time.Time) ([]
 }
 
 func ActiveMeasureIDs(ctx context.Context, q *store.Queries, accountID int64, now time.Time) ([]uuid.UUID, error) {
-	var byAccount map[int64]*model.Sanctions
-	var err error
-	if accountID == 0 {
-		byAccount, err = effectiveAll(ctx, q, now)
-	} else {
-		byAccount, err = EffectiveMany(ctx, q, []int64{accountID}, now)
+	var account *int64
+	if accountID != 0 {
+		account = &accountID
 	}
-	if err != nil {
-		return nil, err
+	ids, err := q.ActiveMeasureIDs(ctx, store.ActiveMeasureIDsParams{Now: now, AccountID: account})
+	if ids == nil {
+		ids = []uuid.UUID{}
 	}
-	ids := []uuid.UUID{}
-	for _, sanctions := range byAccount {
-		ids = append(ids, sanctions.IDs()...)
-	}
-	return ids, nil
+	return ids, err
 }
 
 func ScheduledMeasureIDs(ctx context.Context, q *store.Queries, accountID int64, now time.Time) ([]uuid.UUID, error) {
@@ -193,7 +181,7 @@ func PruneIdentities(ctx context.Context, q *store.Queries, accountID int64, now
 	if err != nil {
 		return sanctions, err
 	}
-	err = q.DeleteIdentitiesOutside(ctx, store.DeleteIdentitiesOutsideParams{AccountID: accountID, Keep: sanctions.IDs()})
+	err = q.DeleteIneffectiveIdentities(ctx, store.DeleteIneffectiveIdentitiesParams{AccountID: accountID, Now: now})
 	return sanctions, err
 }
 
@@ -268,7 +256,7 @@ func WithConditions(ctx context.Context, q *store.Queries, stores []model.Store)
 	byStore := make(map[int64]model.Conditions, len(rows))
 	for _, r := range rows {
 		byStore[r.StoreID] = model.Conditions{
-			Derived: true, Active: r.Active, NotPendingDeletion: r.NotPendingDeletion, KYCApproved: r.KycApproved, TransfersActive: r.TransfersActive,
+			Derived: true, Active: r.Active, NotClosing: r.NotClosing, KYCApproved: r.KycApproved, TransfersActive: r.TransfersActive,
 			StoreName: r.HasStoreName, Logo: r.HasLogo, Address: r.HasAddress,
 		}
 	}
@@ -283,18 +271,45 @@ func WithConditions(ctx context.Context, q *store.Queries, stores []model.Store)
 }
 
 func WithClosures(ctx context.Context, q *store.Queries, stores []model.Store) error {
-	var ids []int64
+	var closed, closing []int64
 	for _, s := range stores {
-		if s.Status == model.Closed {
-			ids = append(ids, s.StoreID)
+		switch s.Status {
+		case model.Closed:
+			closed = append(closed, s.StoreID)
+		case model.Closing:
+			closing = append(closing, s.StoreID)
+		case model.Active:
 		}
 	}
-	if len(ids) == 0 {
+	if len(closing) > 0 {
+		rows, err := q.ClosingReasons(ctx, closing)
+		if err != nil {
+			return err
+		}
+		byStore := make(map[int64][]model.ClosingReason, len(closing))
+		for _, r := range rows {
+			byStore[r.StoreID] = append(byStore[r.StoreID], model.ClosingReason{Kind: model.ClosedBy(r.Kind), SourceID: r.SourceID, CancelUnshippedOrders: r.CancelUnshippedOrders})
+		}
+		for i := range stores {
+			if stores[i].Status == model.Closing {
+				stores[i].ClosingReasons = byStore[stores[i].StoreID]
+			}
+		}
+	}
+	if len(closed) == 0 {
 		return nil
 	}
-	rows, err := q.CurrentStoreClosures(ctx, ids)
+	rows, err := q.CurrentStoreClosures(ctx, closed)
 	if err != nil {
 		return err
+	}
+	reasonRows, err := q.CurrentStoreClosureReasons(ctx, closed)
+	if err != nil {
+		return err
+	}
+	reasonsByStore := make(map[int64][]store.SellerStoreClosureReason, len(closed))
+	for _, r := range reasonRows {
+		reasonsByStore[r.StoreID] = append(reasonsByStore[r.StoreID], r)
 	}
 	byStore := make(map[int64]store.SellerStoreClosure, len(rows))
 	for _, r := range rows {
@@ -308,9 +323,25 @@ func WithClosures(ctx context.Context, q *store.Queries, stores []model.Store) e
 		if !ok {
 			return fmt.Errorf("seller：已關閉的 stint %d 沒有目前的關店紀錄", stores[i].StoreID)
 		}
-		stores[i].Closure = &model.Closure{ClosedAt: r.ClosedAt, By: model.ClosedBy(r.ClosedBy), MeasureID: r.ClosedByMeasureID}
+		closure := ToClosure(r, reasonsByStore[stores[i].StoreID])
+		stores[i].Closure = &closure
+		stores[i].ClosingReasons = closure.ReasonList()
 	}
 	return nil
+}
+
+func ToClosure(r store.SellerStoreClosure, rows []store.SellerStoreClosureReason) model.Closure {
+	closure := model.Closure{ClosedAt: r.ClosedAt}
+	for _, row := range rows {
+		kind := model.ClosedBy(row.Kind)
+		if !slices.Contains(closure.Reasons, kind) {
+			closure.Reasons = append(closure.Reasons, kind)
+		}
+		if kind == model.ClosedByTermination {
+			closure.TerminationMeasureIDs = append(closure.TerminationMeasureIDs, row.SourceID)
+		}
+	}
+	return closure
 }
 
 func Invalidate(ctx context.Context, enqueuer jobs.Enqueuer, row store.SellerStore) error {

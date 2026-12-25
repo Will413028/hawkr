@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -9,6 +8,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
+	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -102,7 +104,7 @@ func TestClaimableCampaignsAreNotSharedCachedWithCredentials(t *testing.T) {
 }
 
 func TestPublicViewerDependenceIsDeclaredForEveryProcedure(t *testing.T) {
-	services, err := connectServices(Deps{Catalog: &modcatalog.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
+	services, err := connectServices(Deps{Catalog: &modcatalog.Module{}, ClosingOrders: struct{ httpseller.ClosingOrders }{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatalf("connectServices：%v", err)
 	}

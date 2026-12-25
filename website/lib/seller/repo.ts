@@ -18,7 +18,7 @@ import {
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { MoneyError, minorToMoney } from "@hawkr/api/proto/money";
-import { type TwAddressParts, twPostalAddress } from "../addresses/postal";
+import { type PostalParts, postalAddressOf } from "../addresses/postal";
 import { type ApiEnvelope, authedFetch } from "../api/client";
 import type { MyPostDetail, PostListItem } from "../api/openapi-types";
 import {
@@ -44,8 +44,19 @@ import {
 	type PostListPage,
 } from "../posts/owner";
 import type { AgreementAcceptanceInput } from "./agreements";
+import { SELLER_COUNTRY_REGION_CODE } from "./seller-region";
 
-export type StoreAddress = TwAddressParts;
+export type StoreAddress = Pick<
+	PostalParts,
+	"administrativeArea" | "locality" | "addressLine"
+>;
+
+function sellerPostalAddress(address: StoreAddress) {
+	return postalAddressOf({
+		...address,
+		regionCode: SELLER_COUNTRY_REGION_CODE,
+	});
+}
 
 export type StoreUpdate = Pick<
 	MessageInitShape<typeof StoreSchema>,
@@ -88,7 +99,7 @@ export function buildUpdateMyStoreRequest(
 ): UpdateMyStoreRequest {
 	const { etag, address, ...changes } = update;
 	if (!etag) {
-		throw new Error("UpdateMyStore 需要店家的 etag");
+		throw new Error("UpdateMyStore requires the store etag");
 	}
 	const fields: MessageInitShape<typeof StoreSchema> = { etag };
 	const paths: string[] = [];
@@ -99,7 +110,7 @@ export function buildUpdateMyStoreRequest(
 		paths.push(StoreSchema.field[key].name);
 	}
 	if (address !== undefined) {
-		if (address !== null) fields.address = twPostalAddress(address);
+		if (address !== null) fields.address = sellerPostalAddress(address);
 		paths.push("address");
 	}
 	return create(UpdateMyStoreRequestSchema, {
@@ -143,7 +154,8 @@ export const updateMyStore: SellerStorefrontRepo["updateMyStore"] = (update) =>
 
 export async function completeOnboarding(etag: string): Promise<Store> {
 	const res = await sellerAppClient().completeMyStoreOnboarding({ etag });
-	if (!res.store) throw new Error("CompleteMyStoreOnboarding 的回應沒有店家");
+	if (!res.store)
+		throw new Error("CompleteMyStoreOnboarding response has no store");
 	return res.store;
 }
 
@@ -160,13 +172,13 @@ export async function applyStore(input: ApplyStoreInput): Promise<Store> {
 		storeName: input.storeName,
 		description: input.description ?? "",
 		contactPhone: input.contactPhone ?? "",
-		address: input.address ? twPostalAddress(input.address) : undefined,
+		address: input.address ? sellerPostalAddress(input.address) : undefined,
 		acceptedAgreements: input.acceptedAgreements.map((a) => ({
 			kind: a.kind,
 			version: a.version,
 		})),
 	});
-	if (!res.store) throw new Error("ApplyStore 的回應沒有店家");
+	if (!res.store) throw new Error("ApplyStore response has no store");
 	return res.store;
 }
 
@@ -174,9 +186,13 @@ export async function fetchStoreOpening(): Promise<GetMyStoreOpeningResponse> {
 	return sellerAppClient().getMyStoreOpening({});
 }
 
+export async function cancelMyStoreClosing(): Promise<void> {
+	await sellerAppClient().cancelMyStoreClosing({});
+}
+
 export async function closeMyStore(): Promise<Store> {
 	const res = await sellerAppClient().closeMyStore({});
-	if (!res.store) throw new Error("CloseMyStore 的回應沒有店家");
+	if (!res.store) throw new Error("CloseMyStore response has no store");
 	return res.store;
 }
 

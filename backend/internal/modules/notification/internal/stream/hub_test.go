@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+	"unicode"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func fakeRead(_ context.Context, key Key, storeID int64) (Inbox, error) {
@@ -41,7 +44,7 @@ func wantNone(t *testing.T, s *Subscription) {
 
 func subscribe(t *testing.T, h *Hub, key Key, storeID int64) *Subscription {
 	t.Helper()
-	s, err := h.Subscribe(key, storeID)
+	s, err := h.Subscribe(t.Context(), key, storeID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,18 +110,18 @@ func TestStreamCapPerAccountRejectsWithResourceExhausted(t *testing.T) {
 	h := newHub(fakeRead, 2)
 	subscribe(t, h, buyer(1), 0)
 	subscribe(t, h, storeKey(1), 7)
-	_, err := h.Subscribe(buyer(1), 0)
+	_, err := h.Subscribe(t.Context(), buyer(1), 0)
 	if apperr.KindOf(err) != apperr.KindResourceExhausted {
 		t.Fatalf("超過上限應回 resource_exhausted：%v", err)
 	}
-	if _, err := h.Subscribe(buyer(2), 0); err != nil {
+	if _, err := h.Subscribe(t.Context(), buyer(2), 0); err != nil {
 		t.Fatalf("別的帳號不受影響：%v", err)
 	}
 }
 
 func TestClosingASubscriptionFreesItsSlot(t *testing.T) {
 	h := newHub(fakeRead, 1)
-	s, err := h.Subscribe(buyer(1), 0)
+	s, err := h.Subscribe(t.Context(), buyer(1), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +130,7 @@ func TestClosingASubscriptionFreesItsSlot(t *testing.T) {
 	if _, err := s.Next(context.Background()); !errors.Is(err, ErrClosed) {
 		t.Fatalf("關閉後 Next 應回 ErrClosed：%v", err)
 	}
-	if _, err := h.Subscribe(buyer(1), 0); err != nil {
+	if _, err := h.Subscribe(t.Context(), buyer(1), 0); err != nil {
 		t.Fatalf("關閉後應能再開：%v", err)
 	}
 }
@@ -142,12 +145,8 @@ func TestSellerWorkspaceReachesOnlyThatStoresSubscribers(t *testing.T) {
 	}
 	h.workspaceChanged(7, SellerOrder)
 	h.workspaceChanged(7, SellerOrder)
-	h.workspaceChanged(7, SellerAfterSale)
 	if ev := next(t, mine); ev.Workspace != SellerOrder || ev.Inbox != nil {
 		t.Fatalf("應先收到訂單訊號：%+v", ev)
-	}
-	if ev := next(t, mine); ev.Workspace != SellerAfterSale {
-		t.Fatalf("再收到售後訊號：%+v", ev)
 	}
 	wantNone(t, mine)
 	wantNone(t, otherStore)
@@ -165,7 +164,7 @@ func TestSubscribeValidatesAudienceAndStore(t *testing.T) {
 		"沒有帳號":      {buyer(0), 0},
 		"未知受眾":      {Key{AccountID: 1, Audience: "X"}, 0},
 	} {
-		if _, err := h.Subscribe(tc.key, tc.storeID); err == nil {
+		if _, err := h.Subscribe(t.Context(), tc.key, tc.storeID); err == nil {
 			t.Errorf("%s：應被拒絕", name)
 		}
 	}
@@ -309,5 +308,19 @@ func TestRestoreOverTheCapBecomesTruncated(t *testing.T) {
 	fail = false
 	if ev := next(t, s); !ev.Inbox.NewItemsTruncated || len(ev.Inbox.NewItemIDs) != 0 {
 		t.Fatalf("放回的 ID 加上新來的超過上限應標 truncated：%+v", ev.Inbox)
+	}
+}
+
+func TestStreamCapAnswersInTheRequestLocale(t *testing.T) {
+	h := newHub(fakeRead, 1)
+	subscribe(t, h, buyer(1), 0)
+	_, err := h.Subscribe(uitext.WithLocale(t.Context(), uitext.EN), buyer(1), 0)
+	var ae *apperr.Error
+	if !errors.As(err, &ae) {
+		t.Fatalf("err = %v", err)
+	}
+	sentence, locale, ok := ae.UserSentence()
+	if !ok || locale != uitext.EN || strings.ContainsFunc(sentence, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+		t.Fatalf("sentence = %q %q %v", sentence, locale, ok)
 	}
 }

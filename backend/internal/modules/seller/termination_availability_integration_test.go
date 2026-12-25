@@ -14,6 +14,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func TestTerminationAvailabilityIsTheSameRuleAsCreateMeasure(t *testing.T) {
@@ -51,7 +52,7 @@ func TestTerminationAvailabilityIsTheSameRuleAsCreateMeasure(t *testing.T) {
 
 	ownerAccount, owner := f.open(t)
 	cited = finding(owner.StoreID)
-	_, err := f.module.CloseCurrent(ctx, ownerAccount)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, ownerAccount)
 	must(t, err)
 	scenes = append(scenes, scene{"賣家自己關閉、帳號最近的店", owner.StoreID, withoutNotice, cited})
 
@@ -62,7 +63,7 @@ func TestTerminationAvailabilityIsTheSameRuleAsCreateMeasure(t *testing.T) {
 
 	oldAccount, oldStore := f.open(t)
 	cited = finding(oldStore.StoreID)
-	_, err = f.module.CloseCurrent(ctx, oldAccount)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, oldAccount)
 	must(t, err)
 	newer, err := f.module.Apply(ctx, validApply(oldAccount))
 	must(t, err)
@@ -178,7 +179,7 @@ func TestLinkedTerminationAvailabilityIsTheSameRuleAsCreateMeasure(t *testing.T)
 		t.Fatalf("關聯終止撤銷之後回到可建立：%+v", got)
 	}
 
-	_, err = f.module.CloseCurrent(ctx, accountB)
+	_, err = sellerfixture.Close(ctx, f.db, f.module, accountB)
 	must(t, err)
 	parity("目標店家已關閉", source, map[int64]bool{accountB: true})
 }
@@ -199,7 +200,7 @@ func TestApplyStoreSeparatesSuspensionFromTermination(t *testing.T) {
 
 	suspendedAccount, s := f.open(t)
 	f.suspend(t, s.StoreID)
-	_, err := f.module.CloseCurrent(ctx, suspendedAccount)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, suspendedAccount)
 	must(t, err)
 	_, err = f.module.Apply(ctx, validApply(suspendedAccount))
 	check("停權", err, apperr.ReasonStoreOpeningSuspended, suspendedText)
@@ -259,10 +260,10 @@ func TestTwoTerminationsKeepTheStoreClosedUntilTheLastOneIsRevoked(t *testing.T)
 			if back.Status != Active || back.Closure != nil || len(reopened.all()) != 1 || f.storeClosures(t, s.StoreID) != 1 {
 				t.Fatalf("最後一筆撤銷要恢復：%+v reopened=%d", back, len(reopened.all()))
 			}
-			var closedMeasure uuid.UUID
-			must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT closed_by_measure_id FROM seller.store_closures WHERE store_id=$1 AND reopened_at IS NOT NULL", s.StoreID).Scan(&closedMeasure))
-			if closedMeasure != closing.ID {
-				t.Fatalf("關店歷史要記當初關店的那一筆：%s，期望 %s", closedMeasure, closing.ID)
+			var closedMeasures string
+			must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT string_agg(r.measure_id::text, ',') FROM seller.store_closure_reasons r JOIN seller.store_closures c USING (store_id, closed_at) WHERE c.store_id=$1 AND c.reopened_at IS NOT NULL", s.StoreID).Scan(&closedMeasures))
+			if closedMeasures != closing.ID.String() {
+				t.Fatalf("關店歷史要記當初關店的那一筆：%s，期望 %s", closedMeasures, closing.ID)
 			}
 			if f.isSuspended(t, s.StoreID) {
 				t.Fatal("全部撤銷之後帳號恢復")
@@ -332,9 +333,9 @@ func TestRetentionFollowsTheLatestAppealDeadlineAmongAllTerminations(t *testing.
 	if purge() != 0 || f.purged(t, s.StoreID) {
 		t.Fatal("關店那筆的申覆期限已過，但帳號上還有申覆期限更晚的終止：不清")
 	}
-	f.now = secondDeadline
+	f.now = secondDeadline.Add(-time.Microsecond)
 	if purge() != 0 {
-		t.Fatal("剛好是最晚的申覆期限不清（要嚴格超過）")
+		t.Fatal("最晚的申覆期限之前不清")
 	}
 
 	f.now = secondDeadline.Add(-time.Hour)
@@ -400,7 +401,7 @@ func TestRevokingATerminationThatDidNotCloseTheStoreNeverReopensIt(t *testing.T)
 			f.now = notice.StartsAt.Add(time.Hour)
 			f.effect(t, notice)
 			closed := f.storeRow(t, s.StoreID)
-			if closed.Status != Closed || closed.Closure == nil || closed.Closure.MeasureID == nil || *closed.Closure.MeasureID != notice.ID {
+			if closed.Status != Closed || closed.Closure == nil || !slices.Contains(closed.Closure.TerminationMeasureIDs, notice.ID) {
 				t.Fatalf("預告終止生效後關店，關店的措施是預告：%+v", closed.Closure)
 			}
 			f.now = f.now.Add(24 * time.Hour)
@@ -436,7 +437,7 @@ func TestARevokedLaterTerminationDoesNotExtendTheRetention(t *testing.T) {
 	_, s := f.open(t)
 	closing := f.terminate(t, s.StoreID, GroundCeasedBusiness)
 	f.effect(t, closing)
-	if got := f.storeRow(t, s.StoreID); got.Status != Closed || got.Closure == nil || *got.Closure.MeasureID != closing.ID {
+	if got := f.storeRow(t, s.StoreID); got.Status != Closed || got.Closure == nil || !slices.Contains(got.Closure.TerminationMeasureIDs, closing.ID) {
 		t.Fatalf("關店的是第一筆：%+v", got.Closure)
 	}
 	f.now = f.now.Add(10 * 24 * time.Hour)
@@ -460,7 +461,7 @@ func TestARevokedLaterTerminationDoesNotExtendTheRetention(t *testing.T) {
 	}
 }
 
-func TestTerminationEffectDoesNothingWhileTheAccountIsBeingDeleted(t *testing.T) {
+func TestTerminationOfADeletingAccountSuspendsItAndLeavesTheClosingToTheDeletion(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -470,11 +471,11 @@ func TestTerminationEffectDoesNothingWhileTheAccountIsBeingDeleted(t *testing.T)
 	notice := f.terminate(t, s.StoreID, GroundNotice)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.BeginDeletion(ctx, s.StoreID) }))
 	f.now = notice.StartsAt.Add(time.Hour)
-	f.effect(t, notice)
-	if len(suspended.all()) != 0 || len(closed.all()) != 0 || f.count(t, "SELECT count(*) FROM seller.suspension_periods WHERE store_id=$1", s.StoreID) != 0 {
-		t.Fatalf("等待刪除的帳號不重算停權：suspended=%d closed=%d", len(suspended.all()), len(closed.all()))
+	f.enterClosing(t, notice)
+	if len(suspended.all()) != 1 || len(closed.all()) != 0 {
+		t.Fatalf("停權要生效、店家不由終止關閉：suspended=%d closed=%d", len(suspended.all()), len(closed.all()))
 	}
-	if got := f.storeRow(t, s.StoreID); got.Status != PendingDeletion {
+	if got := f.storeRow(t, s.StoreID); got.Status != Closing {
 		t.Fatalf("店家維持等待刪除：%s", got.Status)
 	}
 }
@@ -500,7 +501,7 @@ func TestStoreOpeningAvailabilityIsTheSameRuleAsApplyStore(t *testing.T) {
 		{"停權中、店已關閉", func() int64 {
 			id, s := f.open(t)
 			f.suspend(t, s.StoreID)
-			_, err := f.module.CloseCurrent(ctx, id)
+			_, err := sellerfixture.Close(ctx, f.db, f.module, id)
 			must(t, err)
 			return id
 		}, []OpeningBlocker{OpeningSuspended}, apperr.ReasonStoreOpeningSuspended, apperr.KindFailedPrecondition},
@@ -518,7 +519,7 @@ func TestStoreOpeningAvailabilityIsTheSameRuleAsApplyStore(t *testing.T) {
 			id, s := f.open(t)
 			f.terminate(t, s.StoreID, GroundNotice)
 			f.now = f.now.Add(time.Hour)
-			_, err := f.module.CloseCurrent(ctx, id)
+			_, err := sellerfixture.Close(ctx, f.db, f.module, id)
 			must(t, err)
 			return id
 		}, nil, apperr.Reason{}, 0},
@@ -555,7 +556,7 @@ func TestStoreOpeningAvailabilityIsTheSameRuleAsApplyStore(t *testing.T) {
 	accountID, s := f.open(t)
 	ends := f.now.Add(time.Hour)
 	f.violate(t, s.StoreID, SeverityLow, MeasureSuspension, &ends)
-	_, err := f.module.CloseCurrent(ctx, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
 	if got, err := f.module.StoreOpening(ctx, accountID); err != nil || got.CanApply || !slices.Equal(openingBlockers(got), []OpeningBlocker{OpeningSuspended}) {
 		t.Fatalf("停權期間：%+v %v", got, err)

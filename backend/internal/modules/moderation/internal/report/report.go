@@ -80,17 +80,17 @@ func Validate(ctx context.Context, in model.SubmitInput) (model.SubmitInput, err
 		case in.ReporterStoreID < 0 && in.ReporterBuyerID <= 0:
 			fields = fields[1:]
 		}
-		return in, apperr.InvalidInputOn(fields, "%s", moderationtext.ReportReporterRequired(l))
+		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportReporterRequired(l)).On(fields...)
 	}
 	if !in.Target.Validate() || (in.ReporterStoreID > 0 && in.Target.Kind != model.TargetChatMessage) {
-		return in, apperr.InvalidInputOn([]string{"Target"}, "%s", moderationtext.ReportTargetInvalid(l))
+		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportTargetInvalid(l)).On("Target")
 	}
 	if !in.Category.CommunityReporterSelectable() {
-		return in, apperr.InvalidInputOn([]string{"Category"}, "%s", moderationtext.ReportCategoryInvalid(l))
+		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportCategoryInvalid(l)).On("Category")
 	}
 	in.Description = trimtext.Trim(in.Description)
 	if utf8.RuneCountInString(in.Description) > model.MaxDescriptionRunes {
-		return in, apperr.InvalidInputOn([]string{"Description"}, "%s", moderationtext.ReportDescriptionTooLong(l, moderationtext.ReportDescriptionTooLongArgs{Max: model.MaxDescriptionRunes}))
+		return in, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportDescriptionTooLong(l, moderationtext.ReportDescriptionTooLongArgs{Max: model.MaxDescriptionRunes})).On("Description")
 	}
 	return in, nil
 }
@@ -136,7 +136,7 @@ func (s *Service) lockReporter(ctx context.Context, in model.SubmitInput) error 
 		err = s.d.Buyer.LockNotClosed(ctx, in.ReporterBuyerID)
 	}
 	if apperr.KindOf(err) == apperr.KindNotFound {
-		return apperr.NotFound("%s", moderationtext.ReportReporterNotFound(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindNotFound, moderationtext.ReportReporterNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return err
 }
@@ -150,7 +150,7 @@ func (s *Service) attempt(ctx context.Context, in model.SubmitInput) (model.Subm
 		switch {
 		case err == nil:
 			if !bytes.Equal(first.RequestHash, hash) {
-				return model.SubmitResult{}, apperr.InvalidInputOn([]string{"RequestID"}, "%s", moderationtext.ReportRequestIdReused(uitext.LocaleFrom(ctx)))
+				return model.SubmitResult{}, apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportRequestIdReused(uitext.LocaleFrom(ctx))).On("RequestID")
 			}
 			if err := s.lockReporter(ctx, in); err != nil {
 				return model.SubmitResult{}, err
@@ -257,8 +257,7 @@ func (s *Service) checkQuota(ctx context.Context, q *store.Queries, in model.Sub
 }
 
 func (s *Service) quotaExceeded(ctx context.Context, now time.Time) error {
-	return apperr.ResourceExhausted(twtime.Midnight(now).AddDate(0, 0, 1).Sub(now), "%s",
-		moderationtext.ReportDailyLimit(uitext.LocaleFrom(ctx), moderationtext.ReportDailyLimitArgs{Max: model.DailyReportLimit}))
+	return apperr.ForUser(apperr.KindResourceExhausted, moderationtext.ReportDailyLimit(uitext.LocaleFrom(ctx), moderationtext.ReportDailyLimitArgs{Max: model.DailyReportLimit})).WithRetryAfter(twtime.Midnight(now).AddDate(0, 0, 1).Sub(now))
 }
 
 func (s *Service) lockReportParticipants(ctx context.Context, in model.SubmitInput) error {
@@ -271,9 +270,9 @@ func (s *Service) lockReportParticipants(ctx context.Context, in model.SubmitInp
 	for _, id := range ids {
 		if err := s.d.Buyer.LockNotClosed(ctx, id); apperr.KindOf(err) == apperr.KindNotFound {
 			if id == in.ReporterBuyerID {
-				return apperr.NotFound("%s", moderationtext.ReportReporterNotFound(uitext.LocaleFrom(ctx)))
+				return apperr.ForUser(apperr.KindNotFound, moderationtext.ReportReporterNotFound(uitext.LocaleFrom(ctx)))
 			}
-			return apperr.NotFound("%s", moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))
+			return apperr.ForUser(apperr.KindNotFound, moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))
 		} else if err != nil {
 			return err
 		}
@@ -420,7 +419,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		return "", uuid.Nil(), err
 	}
 	missing := func() (string, uuid.UUID, error) {
-		return "", uuid.Nil(), apperr.NotFound("%s", moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
+		return "", uuid.Nil(), apperr.ForUser(apperr.KindNotFound, moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
 	}
 	switch in.Target.Kind {
 	case model.TargetBuyer:
@@ -429,7 +428,7 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 			return "", uuid.Nil(), err
 		}
 		if same {
-			return "", uuid.Nil(), apperr.InvalidInputOn([]string{"Target"}, "%s", moderationtext.ReportSelfBuyer(uitext.LocaleFrom(ctx)))
+			return "", uuid.Nil(), apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportSelfBuyer(uitext.LocaleFrom(ctx))).On("Target")
 		}
 		snap, err := s.d.Buyer.FreezeReportEvidence(ctx, buyer.EvidenceFreezeInput{BuyerID: in.Target.BuyerID, AccountID: accountID, CapturedAt: now, PrepareCapture: prepareCapture})
 		if err != nil {
@@ -513,17 +512,17 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		}
 		return "IM", snap.ID, nil
 	default:
-		return "", uuid.Nil(), apperr.InvalidInputOn([]string{"Target"}, "%s", moderationtext.ReportTargetInvalid(uitext.LocaleFrom(ctx)))
+		return "", uuid.Nil(), apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportTargetInvalid(uitext.LocaleFrom(ctx))).On("Target")
 	}
 }
 
 func buyerEvidenceError(ctx context.Context, err error) error {
 	var image *buyer.EvidenceImageUnavailableError
 	if errors.As(err, &image) {
-		return apperr.NotFound("%s", moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindNotFound, moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if apperr.KindOf(err) == apperr.KindNotFound {
-		return apperr.NotFound("%s", moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindNotFound, moderationtext.ReportBuyerNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return err
 }
@@ -533,7 +532,7 @@ func reportEvidenceError(ctx context.Context, err error) error {
 	var imImage *im.EvidenceImageUnavailableError
 	var buyerImage *buyer.EvidenceImageUnavailableError
 	if errors.As(err, &socialImage) || errors.As(err, &imImage) || errors.As(err, &buyerImage) || apperr.KindOf(err) == apperr.KindNotFound {
-		return apperr.NotFound("%s", moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindNotFound, moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return err
 }
@@ -544,14 +543,14 @@ func (s *Service) notSelf(ctx context.Context, in model.SubmitInput, author soci
 		return err
 	}
 	if same {
-		return apperr.InvalidInputOn([]string{"Target"}, "%s", moderationtext.ReportSelfContent(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportSelfContent(uitext.LocaleFrom(ctx))).On("Target")
 	}
 	return nil
 }
 
 func contentNotFound(ctx context.Context, err error) error {
 	if apperr.KindOf(err) == apperr.KindNotFound {
-		return apperr.NotFound("%s", moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
+		return apperr.ForUser(apperr.KindNotFound, moderationtext.ReportContentNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return err
 }

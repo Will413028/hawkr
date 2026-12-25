@@ -33,7 +33,7 @@ func (s *Service) Create(ctx context.Context, paymentID uuid.UUID, final bool) e
 }
 
 func (s *Service) create(ctx context.Context, paymentID uuid.UUID, timeout time.Duration) (createResult, error) {
-	if err := s.requireProvider(); err != nil {
+	if err := s.requireProvider(ctx); err != nil {
 		return createResult{}, err
 	}
 	p := s.d.Provider

@@ -21,7 +21,7 @@ func (h *App) WatchNotifications(ctx context.Context, req *connect.Request[pb.Wa
 		return err
 	}
 	params := notification.WatchParams{AccountID: r.AccountID, Audience: r.Audience, StoreID: r.StoreID}
-	sub, err := h.notifications.Watch(params)
+	sub, err := h.notifications.Watch(ctx, params)
 	if err != nil {
 		return classifyEnd(err)
 	}
@@ -77,8 +77,6 @@ func toResponse(ev notification.StreamEvent) (*pb.WatchNotificationsResponse, er
 	switch ev.Workspace {
 	case notification.SellerOrderChanged:
 		change = pb.SellerWorkspaceChange_SELLER_WORKSPACE_CHANGE_ORDER
-	case notification.SellerAfterSaleChanged:
-		change = pb.SellerWorkspaceChange_SELLER_WORKSPACE_CHANGE_AFTER_SALE
 	default:
 		return nil, fmt.Errorf("httpapi/notification：不認得的賣家工作區變更 %d", int(ev.Workspace))
 	}

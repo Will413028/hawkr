@@ -24,6 +24,10 @@ type BuyerPubClosedBuyer struct {
 	BuyerID int64
 }
 
+type BuyerPubErasableBuyer struct {
+	BuyerID int64
+}
+
 type BuyerPubInactiveBuyer struct {
 	BuyerID int64
 }
@@ -85,8 +89,9 @@ type ReviewReview struct {
 }
 
 type ReviewReviewImage struct {
-	ReviewID  uuid.UUID
-	Position  int16
-	AssetID   uuid.UUID
-	ObjectKey string
+	ReviewID        uuid.UUID
+	Position        int16
+	AssetID         uuid.UUID
+	ObjectKey       string
+	PublicWithdrawn bool
 }

@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "notification-user-sentence-locale-pinned-zh-tw",
+      "stack": "go",
+      "file": "backend/internal/modules/notification/internal/stream/hub.go",
+      "old": "text.StreamTooMany(uitext.LocaleFrom(ctx))",
+      "new": "text.StreamTooMany(uitext.ZhTW)",
+      "test": "internal/modules/notification/internal/stream ^TestStreamCapAnswersInTheRequestLocale$",
+      "why": "通知串流上限的使用者句固定成 zh-TW"
+    },
+    {
+      "id": "delegation-user-sentence-locale-pinned-zh-tw",
+      "stack": "go",
+      "file": "backend/internal/modules/delegation/internal/model/delegation_rules.go",
+      "old": "text.DelegationSessionRevoked(uitext.LocaleFrom(ctx))",
+      "new": "text.DelegationSessionRevoked(uitext.ZhTW)",
+      "test": "internal/modules/delegation/internal/model ^TestSessionDenialAnswersInTheRequestLocale$",
+      "why": "代行的使用者句固定成 zh-TW"
+    },
+    {
+      "id": "media-user-sentence-locale-pinned-zh-tw",
+      "stack": "go",
+      "file": "backend/internal/modules/media/internal/upload/upload.go",
+      "old": "text.MediaUploadContentTypeUnsupported(loc(ctx))",
+      "new": "text.MediaUploadContentTypeUnsupported(uitext.ZhTW)",
+      "test": "internal/modules/media/internal/upload ^TestValidate_MessageFollowsLocale$",
+      "why": "上傳的使用者句固定成 zh-TW"
+    },
+    {
+      "id": "imageai-user-sentence-locale-pinned-zh-tw",
+      "stack": "go",
+      "file": "backend/internal/modules/imageai/internal/transform/transform.go",
+      "old": "text.TransformImageEmpty(l)",
+      "new": "text.TransformImageEmpty(uitext.ZhTW)",
+      "test": "internal/modules/imageai/internal/transform ^TestAnEmptyImageAnswersInTheRequestLocale$",
+      "why": "修圖的使用者句固定成 zh-TW"
+    }
+  ]
+}

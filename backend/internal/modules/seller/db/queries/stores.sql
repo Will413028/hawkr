@@ -110,11 +110,63 @@ SET cover_key = sqlc.arg(cover_key),
 WHERE store_id = sqlc.arg(store_id) AND version = sqlc.arg(expected_version) AND status <> 'CLOSED'
 RETURNING *;
 
--- name: MarkPendingDeletion :exec
+-- name: MarkClosing :exec
 UPDATE seller.stores
-SET status = 'PENDING_DELETION',
+SET status = 'CLOSING',
     updated_at = sqlc.arg(now)
 WHERE store_id = sqlc.arg(store_id) AND status = 'ACTIVE';
+
+-- name: AddClosingReason :execrows
+INSERT INTO seller.store_closing_reasons (store_id, kind, source_id, created_at, cancel_unshipped_orders)
+VALUES (sqlc.arg(store_id), sqlc.arg(kind), sqlc.arg(source_id), sqlc.arg(now), sqlc.arg(cancel_unshipped_orders))
+ON CONFLICT (store_id, kind, source_id) DO NOTHING;
+
+-- name: ListClosingStoreAccounts :many
+SELECT store_id, account_id
+FROM seller.stores
+WHERE status = 'CLOSING' AND store_id > sqlc.arg(after_store_id)::bigint
+ORDER BY store_id
+LIMIT sqlc.arg(page_size)::int;
+
+-- name: ClosingCancelsUnshippedOrders :one
+SELECT EXISTS (
+    SELECT 1 FROM seller.store_closing_reasons
+    WHERE store_id = sqlc.arg(store_id)::bigint AND cancel_unshipped_orders
+) AS found;
+
+-- name: StoreIsClosing :one
+SELECT EXISTS (
+    SELECT 1 FROM seller.stores
+    WHERE store_id = sqlc.arg(store_id)::bigint AND status = 'CLOSING'
+) AS found;
+
+-- name: DeleteClosingReason :exec
+DELETE FROM seller.store_closing_reasons
+WHERE store_id = sqlc.arg(store_id) AND kind = sqlc.arg(kind) AND source_id = sqlc.arg(source_id);
+
+-- name: ResumeStore :one
+UPDATE seller.stores s
+SET status = 'ACTIVE',
+    updated_at = sqlc.arg(now)
+WHERE s.store_id = sqlc.arg(store_id) AND s.status = 'CLOSING'
+  AND NOT EXISTS (SELECT 1 FROM seller.store_closing_reasons r WHERE r.store_id = s.store_id)
+RETURNING *;
+
+-- name: ArchiveClosingReasons :execrows
+WITH taken AS (
+    DELETE FROM seller.store_closing_reasons r
+    WHERE r.store_id = sqlc.arg(store_id)::bigint
+    RETURNING r.*
+)
+INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders)
+SELECT t.store_id, sqlc.arg(now)::timestamptz, t.kind, t.source_id, t.created_at, t.cancel_unshipped_orders
+FROM taken t;
+
+-- name: ClosingReasons :many
+SELECT *
+FROM seller.store_closing_reasons
+WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[])
+ORDER BY store_id, kind, source_id;
 
 -- name: CloseStore :exec
 UPDATE seller.stores
@@ -125,8 +177,8 @@ SET status = 'CLOSED',
 WHERE store_id = sqlc.arg(store_id) AND status <> 'CLOSED';
 
 -- name: OpenStoreClosure :exec
-INSERT INTO seller.store_closures (store_id, closed_at, closed_by, closed_by_measure_id)
-VALUES (sqlc.arg(store_id), sqlc.arg(now), sqlc.arg(closed_by), sqlc.narg(closed_by_measure_id));
+INSERT INTO seller.store_closures (store_id, closed_at)
+VALUES (sqlc.arg(store_id), sqlc.arg(now));
 
 -- name: ReopenStore :one
 UPDATE seller.stores
@@ -152,6 +204,19 @@ SELECT *
 FROM seller.store_closures
 WHERE store_id = $1
 ORDER BY closed_at;
+
+-- name: CurrentStoreClosureReasons :many
+SELECT r.*
+FROM seller.store_closure_reasons r
+JOIN seller.store_closures c ON c.store_id = r.store_id AND c.closed_at = r.closed_at
+WHERE r.store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND c.reopened_at IS NULL
+ORDER BY r.store_id, r.kind, r.source_id;
+
+-- name: ClosedStoresOfAccount :many
+SELECT *
+FROM seller.stores
+WHERE account_id = $1 AND status = 'CLOSED'
+ORDER BY store_id DESC;
 
 -- name: LatestStoreOfAccount :one
 SELECT *

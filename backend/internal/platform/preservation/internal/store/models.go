@@ -12,8 +12,9 @@ import (
 )
 
 type PreservationHold struct {
+	SubjectKind string
 	OwnerModule string
-	SnapshotID  uuid.UUID
+	SubjectID   string
 	HolderKind  string
 	HolderID    uuid.UUID
 	Until       pgtype.Timestamptz

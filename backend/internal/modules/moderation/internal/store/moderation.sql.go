@@ -141,24 +141,12 @@ func (q *Queries) BuyerReportersOfCase(ctx context.Context, arg BuyerReportersOf
 	return items, nil
 }
 
-const clearExpiredDescriptionsBatch = `-- name: ClearExpiredDescriptionsBatch :execrows
-UPDATE moderation.reports SET description = NULL
-WHERE id IN (
-    SELECT r.id FROM moderation.reports r
-    JOIN moderation.cases c ON c.id = r.case_id
-    WHERE r.description IS NOT NULL AND c.closed_at IS NOT NULL AND c.closed_at < $1
-    ORDER BY r.id
-    LIMIT $2::int
-)
+const clearDescriptionsByID = `-- name: ClearDescriptionsByID :execrows
+UPDATE moderation.reports SET description = NULL WHERE id = ANY ($1::uuid[])
 `
 
-type ClearExpiredDescriptionsBatchParams struct {
-	Cutoff  *time.Time
-	MaxRows int32
-}
-
-func (q *Queries) ClearExpiredDescriptionsBatch(ctx context.Context, arg ClearExpiredDescriptionsBatchParams) (int64, error) {
-	result, err := q.db.Exec(ctx, clearExpiredDescriptionsBatch, arg.Cutoff, arg.MaxRows)
+func (q *Queries) ClearDescriptionsByID(ctx context.Context, ids []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, clearDescriptionsByID, ids)
 	if err != nil {
 		return 0, err
 	}
@@ -235,25 +223,12 @@ func (q *Queries) CountReportsOfCase(ctx context.Context, caseID uuid.UUID) (int
 	return count, err
 }
 
-const deleteExpiredReportRequestsBatch = `-- name: DeleteExpiredReportRequestsBatch :execrows
-DELETE FROM moderation.report_requests
-WHERE report_id IN (
-    SELECT q.report_id
-    FROM moderation.report_requests q
-    JOIN moderation.reports r ON r.id = q.report_id
-    JOIN moderation.cases c ON c.id = r.case_id
-    WHERE c.closed_at IS NOT NULL AND c.closed_at < $1
-    LIMIT $2::int
-)
+const deleteReportRequestsByReport = `-- name: DeleteReportRequestsByReport :execrows
+DELETE FROM moderation.report_requests WHERE report_id = ANY ($1::uuid[])
 `
 
-type DeleteExpiredReportRequestsBatchParams struct {
-	Cutoff  *time.Time
-	MaxRows int32
-}
-
-func (q *Queries) DeleteExpiredReportRequestsBatch(ctx context.Context, arg DeleteExpiredReportRequestsBatchParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredReportRequestsBatch, arg.Cutoff, arg.MaxRows)
+func (q *Queries) DeleteReportRequestsByReport(ctx context.Context, reportIds []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteReportRequestsByReport, reportIds)
 	if err != nil {
 		return 0, err
 	}
@@ -664,6 +639,127 @@ func (q *Queries) ListClosedCases(ctx context.Context, arg ListClosedCasesParams
 			&i.ReversedByAdminID,
 			&i.ReverseReason,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listErasableBuyersWithReporterData = `-- name: ListErasableBuyersWithReporterData :many
+SELECT eb.buyer_id FROM buyer.pub_erasable_buyers() AS eb
+WHERE eb.buyer_id > $1::bigint
+  AND (
+    EXISTS (SELECT 1 FROM moderation.reports r WHERE r.reporter_buyer_id = eb.buyer_id AND r.description IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM moderation.report_requests q WHERE q.reporter_buyer_id = eb.buyer_id)
+    OR EXISTS (SELECT 1 FROM moderation.reporter_daily_counts c WHERE c.reporter_buyer_id = eb.buyer_id)
+  )
+ORDER BY eb.buyer_id
+LIMIT $2::int
+`
+
+type ListErasableBuyersWithReporterDataParams struct {
+	AfterID int64
+	MaxRows int32
+}
+
+func (q *Queries) ListErasableBuyersWithReporterData(ctx context.Context, arg ListErasableBuyersWithReporterDataParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listErasableBuyersWithReporterData, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExpiredDescriptions = `-- name: ListExpiredDescriptions :many
+SELECT r.id, r.reporter_buyer_id, r.reporter_store_id FROM moderation.reports r
+JOIN moderation.cases c ON c.id = r.case_id
+WHERE r.description IS NOT NULL AND c.closed_at IS NOT NULL AND c.closed_at < $1
+  AND r.id > $2::uuid
+ORDER BY r.id
+LIMIT $3::int
+FOR UPDATE OF r
+`
+
+type ListExpiredDescriptionsParams struct {
+	Cutoff  *time.Time
+	AfterID uuid.UUID
+	MaxRows int32
+}
+
+type ListExpiredDescriptionsRow struct {
+	ID              uuid.UUID
+	ReporterBuyerID *int64
+	ReporterStoreID *int64
+}
+
+func (q *Queries) ListExpiredDescriptions(ctx context.Context, arg ListExpiredDescriptionsParams) ([]ListExpiredDescriptionsRow, error) {
+	rows, err := q.db.Query(ctx, listExpiredDescriptions, arg.Cutoff, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListExpiredDescriptionsRow{}
+	for rows.Next() {
+		var i ListExpiredDescriptionsRow
+		if err := rows.Scan(&i.ID, &i.ReporterBuyerID, &i.ReporterStoreID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExpiredReportRequests = `-- name: ListExpiredReportRequests :many
+SELECT q.report_id, q.reporter_buyer_id, q.reporter_store_id FROM moderation.report_requests q
+JOIN moderation.reports r ON r.id = q.report_id
+JOIN moderation.cases c ON c.id = r.case_id
+WHERE c.closed_at IS NOT NULL AND c.closed_at < $1 AND q.report_id > $2::uuid
+ORDER BY q.report_id
+LIMIT $3::int
+FOR UPDATE OF q
+`
+
+type ListExpiredReportRequestsParams struct {
+	Cutoff  *time.Time
+	AfterID uuid.UUID
+	MaxRows int32
+}
+
+type ListExpiredReportRequestsRow struct {
+	ReportID        uuid.UUID
+	ReporterBuyerID *int64
+	ReporterStoreID *int64
+}
+
+func (q *Queries) ListExpiredReportRequests(ctx context.Context, arg ListExpiredReportRequestsParams) ([]ListExpiredReportRequestsRow, error) {
+	rows, err := q.db.Query(ctx, listExpiredReportRequests, arg.Cutoff, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListExpiredReportRequestsRow{}
+	for rows.Next() {
+		var i ListExpiredReportRequestsRow
+		if err := rows.Scan(&i.ReportID, &i.ReporterBuyerID, &i.ReporterStoreID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

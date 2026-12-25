@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
@@ -478,7 +479,36 @@ type EffectiveMeasure struct {
 	TerminationGround *TerminationGround
 	Basis             Basis
 	RiskGround        *RiskGround
-	LeadCategory      *policy.Category
+}
+
+type RestrictionKind string
+
+const (
+	RestrictionSuspended RestrictionKind = "SUSPENDED"
+
+	RestrictionTerminated RestrictionKind = "TERMINATED"
+)
+
+func RestrictionKindValues() []RestrictionKind {
+	return []RestrictionKind{RestrictionSuspended, RestrictionTerminated}
+}
+
+func (k RestrictionKind) MeasureKind() MeasureKind {
+	switch k {
+	case RestrictionSuspended:
+		return MeasureSuspension
+	case RestrictionTerminated:
+		return MeasureTermination
+	}
+	panic("seller/model：不認得的限制種類 " + string(k))
+}
+
+type RestrictionSource string
+
+const RestrictionFromMeasure RestrictionSource = "MEASURE"
+
+func RestrictionSourceValues() []RestrictionSource {
+	return []RestrictionSource{RestrictionFromMeasure}
 }
 
 type Measure struct {
@@ -504,6 +534,7 @@ type Measure struct {
 	EndsAt                      *time.Time
 	TerminationGround           *TerminationGround
 	DerivedFromMeasureID        *uuid.UUID
+	CancelUnshippedOrders       bool
 	Derivation                  *MeasureDerivation
 	State                       MeasureState
 	ReadAt                      time.Time
@@ -1209,9 +1240,20 @@ type CreateContentMatchMeasureInput struct {
 type ContentTakedown struct{ Contents []TakedownContent }
 
 type TerminationBasis struct {
-	Ground          TerminationGround
-	Violation       *ViolationBasis
-	SourceMeasureID *uuid.UUID
+	Ground                TerminationGround
+	Violation             *ViolationBasis
+	SourceMeasureID       *uuid.UUID
+	CancelUnshippedOrders *bool
+}
+
+func (t TerminationBasis) CancelsUnshippedOrders(sourceCancels bool) bool {
+	switch {
+	case t.CancelUnshippedOrders != nil:
+		return *t.CancelUnshippedOrders
+	case t.Ground == GroundLinkedAccount:
+		return sourceCancels
+	}
+	return slices.Contains([]TerminationGround{GroundFraud, GroundFoodSafetyIncident, GroundPlatformSecurity, GroundLicenseRevoked}, t.Ground)
 }
 
 type CreateMeasureResult struct {

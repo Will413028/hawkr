@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func TestProfileValidation(t *testing.T) {
@@ -12,7 +13,7 @@ func TestProfileValidation(t *testing.T) {
 	for _, gender := range []model.Gender{model.Male, model.Female, model.Other, "invalid"} {
 		phone := "+886912345678"
 		input := model.UpdateProfileInput{DisplayName: ptr("測試"), Gender: &gender, Phone: &phone}
-		err := Validate(&input, now)
+		err := Validate(uitext.ZhTW, &input, now)
 		if (err == nil) != (gender != "invalid") {
 			t.Fatal(gender, err)
 		}
@@ -22,12 +23,12 @@ func TestProfileValidation(t *testing.T) {
 	}
 	future := now.AddDate(0, 0, 1)
 	input := model.UpdateProfileInput{DisplayName: ptr("測試"), BirthDate: &future}
-	if Validate(&input, now) == nil {
+	if Validate(uitext.ZhTW, &input, now) == nil {
 		t.Fatal("future birth accepted")
 	}
 	bad := "abc"
 	input = model.UpdateProfileInput{DisplayName: ptr("測試"), Phone: &bad}
-	if Validate(&input, now) == nil {
+	if Validate(uitext.ZhTW, &input, now) == nil {
 		t.Fatal("invalid phone accepted")
 	}
 }

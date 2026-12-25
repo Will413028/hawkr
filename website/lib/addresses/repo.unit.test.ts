@@ -13,6 +13,7 @@ import {
 	addressText,
 	changedAddressArea,
 	createAddress,
+	fetchAddressBook,
 	fetchAddresses,
 	setDefaultAddress,
 	updateAddress,
@@ -28,6 +29,7 @@ describe("address etag", () => {
 				receiverPhone: "0912345678",
 				isDefault: false,
 				address: {
+					regionCode: "TW",
 					administrativeArea: "63000",
 					locality: "63000050",
 					addressLines: ["一號"],
@@ -88,6 +90,7 @@ describe("address wire shape", () => {
 	const input = {
 		receiverName: "甲",
 		receiverPhone: "0912345678",
+		regionCode: "TW",
 		administrativeArea: "63000",
 		locality: "63000050",
 		addressLines: ["一號"],
@@ -99,6 +102,7 @@ describe("address wire shape", () => {
 		receiverPhone: input.receiverPhone,
 		isDefault: false,
 		address: {
+			regionCode: "TW",
 			administrativeArea: input.administrativeArea,
 			locality: input.locality,
 			addressLines: input.addressLines,
@@ -152,12 +156,14 @@ describe("address wire shape", () => {
 			locality: "63000050",
 			addressLines: ["一號"],
 		});
-		expect(created && addressText(created)).toBe("臺北市中正區一號");
+		expect(created && addressText(created, "zh-TW")).toBe("臺北市中正區一號");
 	});
 });
 
 describe("unchanged address on update", () => {
 	const loaded = {
+		regionCode: "TW",
+		postalCode: "100",
 		administrativeArea: "63000",
 		locality: "63000050",
 		addressLines: ["一號", "二樓"],
@@ -166,6 +172,7 @@ describe("unchanged address on update", () => {
 	it("keeps postal_address out of the mask and the request when only the receiver changes", async () => {
 		rpc.updateAddress.mockReset().mockResolvedValue({});
 		const address = changedAddressArea(loaded, {
+			regionCode: "TW",
 			administrativeArea: "63000",
 			locality: "63000050",
 			detail: "一號 二樓",
@@ -184,6 +191,7 @@ describe("unchanged address on update", () => {
 	it("sends one line and lists postal_address once the detail changes", async () => {
 		rpc.updateAddress.mockReset().mockResolvedValue({});
 		const address = changedAddressArea(loaded, {
+			regionCode: "TW",
 			administrativeArea: "63000",
 			locality: "63000050",
 			detail: "一號 三樓",
@@ -207,10 +215,57 @@ describe("unchanged address on update", () => {
 	it("treats a changed county or town as a change", () => {
 		expect(
 			changedAddressArea(loaded, {
+				regionCode: "TW",
 				administrativeArea: "63000",
 				locality: "63000010",
 				detail: "一號 二樓",
 			}),
 		).toBeDefined();
+	});
+});
+
+describe("address of a country without a dataset", () => {
+	const body = {
+		regionCode: "JP",
+		administrativeArea: "東京都",
+		locality: "千代田区",
+		postalCode: "100-0001",
+		addressLines: ["千代田 1-1"],
+	};
+	const loaded = { ...body };
+
+	it("sends the typed postal code on create", async () => {
+		rpc.createAddress.mockReset().mockResolvedValue({});
+		await createAddress({
+			receiverName: "佐藤",
+			receiverPhone: "09012345678",
+			isDefault: false,
+			...body,
+		});
+		expect(rpc.createAddress.mock.calls[0][0].address.postalAddress).toEqual(
+			body,
+		);
+	});
+
+	it("treats a changed postal code or country as a change", () => {
+		const same = { ...body, detail: "千代田 1-1" };
+		expect(changedAddressArea(loaded, same)).toBeUndefined();
+		expect(
+			changedAddressArea(loaded, { ...same, postalCode: "100-0002" }),
+		).toMatchObject({ postalCode: "100-0002" });
+		expect(
+			changedAddressArea(loaded, { ...same, regionCode: "US" }),
+		).toMatchObject({ regionCode: "US" });
+	});
+
+	it("reads the country and the enabled countries from the list", async () => {
+		rpc.listAddresses.mockReset().mockResolvedValue({
+			addresses: [{ id: "1", etag: "v1", postalAddress: body }],
+			nextPageToken: "",
+			enabledRegionCodes: ["TW", "JP"],
+		});
+		const book = await fetchAddressBook();
+		expect(book.enabledRegionCodes).toEqual(["TW", "JP"]);
+		expect(book.addresses[0]?.regionCode).toBe("JP");
 	});
 });

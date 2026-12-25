@@ -4,12 +4,15 @@ import {
 	cleanup,
 	fireEvent,
 	render,
+	renderHook,
 	screen,
 	waitFor,
 } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CodedError, errorRef } from "@/lib/errors/coded";
+import { errorRefTextFor } from "@/lib/i18n/error-ref-text";
 import messages from "@/messages/zh-TW.json";
 import ClarifyQuestionCard from "./ClarifyQuestionCard";
 import ReferenceImagesField, {
@@ -20,6 +23,7 @@ import {
 	referenceImagesAnswerText,
 	referenceImagesToProto,
 } from "./reference-images";
+import { useReferenceImageDraft } from "./useReferenceImageDraft";
 
 function image(n: number): AttachedImage {
 	return {
@@ -51,7 +55,11 @@ function mount(value: AttachedImage[], upload?: ReferenceImageUpload) {
 }
 
 vi.mock("@/lib/hooks/useAddresses", () => ({
-	useAddresses: () => ({ addresses: [], loading: false }),
+	useAddresses: () => ({
+		addresses: [],
+		enabledRegionCodes: ["TW"],
+		loading: false,
+	}),
 }));
 
 function mountSpecQuestion(images: AttachedImage[], changed: boolean) {
@@ -122,17 +130,23 @@ describe("參考圖欄位", () => {
 
 	it("上傳失敗顯示錯誤，已附的圖不動", async () => {
 		const upload = vi.fn<ReferenceImageUpload>(async () => {
-			throw new Error("檔案太大");
+			throw new CodedError("upload.imageUnreadable");
 		});
 		const { onChange, pick, inputs } = mount([image(1)], upload);
 		pick(inputs()[1]);
-		expect((await screen.findByRole("alert")).textContent).toBe("檔案太大");
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			errorRefTextFor("zh-TW", errorRef("upload.imageUnreadable")),
+		);
 		expect(onChange).not.toHaveBeenCalled();
 	});
 
-	it("沒有網址的圖顯示買家已移除", () => {
-		mount([{ key: "gone", referenceImageId: "gone" }]);
-		expect(screen.getByText("買家已移除")).toBeTruthy();
+	it("規格問題的草稿從還在的圖開始", () => {
+		const gone = { key: "gone", referenceImageId: "gone" };
+		const { result } = renderHook(() =>
+			useReferenceImageDraft("1", [gone, image(1)]),
+		);
+		expect(result.current.images).toEqual([image(1)]);
+		expect(result.current.changed).toBe(false);
 	});
 });
 

@@ -109,6 +109,7 @@ export default function StorefrontProductPreviewDrawer({
 	onClose,
 }: StorefrontProductPreviewDrawerProps) {
 	const t = useTranslations("seller.storefront");
+	const tError = useTranslations("errors.storefront");
 	const repo = useProductRepo();
 	const categories = useQuery({
 		queryKey: queryKeys.categories.publicTree(),
@@ -218,10 +219,10 @@ export default function StorefrontProductPreviewDrawer({
 				>
 					<div className="max-w-sm">
 						<h3 className="m-0 text-lg font-bold text-hk-heading">
-							商品資料載入失敗
+							{tError("productLoadFailed")}
 						</h3>
 						<p className="mb-5 mt-2 text-sm leading-6 text-hk-muted">
-							請確認網路連線後再試一次。
+							{tError("productLoadFailedHint")}
 						</p>
 						<Button
 							type="button"

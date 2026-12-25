@@ -152,30 +152,30 @@ func (s *Service) SettlementWait(ctx context.Context, paymentID uuid.UUID) (time
 	return settlementOverdueDelay, nil
 }
 
-func (s *Service) recordRefundSettlement(ctx context.Context, q *store.Queries, row store.PaymentRefund, order store.PaymentPaymentOrder, snap RefundSnapshot) (bool, error) {
+func (s *Service) recordRefundSettlement(ctx context.Context, q *store.Queries, refundCurrency string, attempt store.PaymentRefundAttempt, order store.PaymentPaymentOrder, snap RefundSnapshot) (bool, error) {
 	st := snap.Settlement
-	if st == nil && snap.SettlementErr != nil && row.SettlementAmount == nil {
-		s.d.Logger.WarnContext(ctx, "payment：provider 的退款入帳金額無法解析，退款照常處理，對平等入帳金額", "refund_id", row.ID.String(), "err", snap.SettlementErr)
+	if st == nil && snap.SettlementErr != nil && attempt.SettlementAmount == nil {
+		s.d.Logger.WarnContext(ctx, "payment：provider 的退款入帳金額無法解析，退款照常處理，對平等入帳金額", "refund_id", attempt.RefundID.String(), "attempt_id", attempt.ID.String(), "err", snap.SettlementErr)
 	}
-	if st == nil || row.SettlementAmount != nil || order.SettlementCurrency == nil {
+	if st == nil || attempt.SettlementAmount != nil || order.SettlementCurrency == nil {
 		return false, nil
 	}
 	if st.Currency == "" || st.Currency != *order.SettlementCurrency || st.Amount < 0 {
-		s.d.Logger.WarnContext(ctx, "payment：退款的入帳事實與付款的入帳幣別不符，不寫入", "refund_id", row.ID.String(), "payment_order_id", row.PaymentOrderID.String(), "refund_currency", st.Currency)
+		s.d.Logger.WarnContext(ctx, "payment：退款的入帳事實與付款的入帳幣別不符，不寫入", "refund_id", attempt.RefundID.String(), "payment_order_id", order.ID.String(), "refund_currency", st.Currency)
 		return false, nil
 	}
-	literal, err := rateOrIdentity(st.ExchangeRate, row.Currency, st.Currency)
+	literal, err := rateOrIdentity(st.ExchangeRate, refundCurrency, st.Currency)
 	if err != nil {
-		s.d.Logger.WarnContext(ctx, "payment：退款的入帳事實沒有匯率，不寫入", "refund_id", row.ID.String(), "err", err)
+		s.d.Logger.WarnContext(ctx, "payment：退款的入帳事實沒有匯率，不寫入", "refund_id", attempt.RefundID.String(), "err", err)
 		return false, nil
 	}
 	rate, err := numericOf(literal)
 	if err != nil {
-		s.d.Logger.WarnContext(ctx, "payment：退款的匯率不是十進位數字，不寫入", "refund_id", row.ID.String(), "err", err)
+		s.d.Logger.WarnContext(ctx, "payment：退款的匯率不是十進位數字，不寫入", "refund_id", attempt.RefundID.String(), "err", err)
 		return false, nil
 	}
 	_, err = q.RecordRefundSettlement(ctx, store.RecordRefundSettlementParams{
-		ID: row.ID, SettlementCurrency: &st.Currency, SettlementAmount: &st.Amount, ExchangeRate: rate, Now: s.d.Now().UTC(),
+		ID: attempt.ID, SettlementAmount: &st.Amount, ExchangeRate: rate,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
@@ -187,24 +187,40 @@ func (s *Service) RefundSettlementWait(ctx context.Context, refundID uuid.UUID) 
 	if s.d.Provider == nil {
 		return 0, nil
 	}
-	row, err := store.New(s.d.DB.Conn(ctx)).RefundByID(ctx, refundID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, nil
-	}
+	attempts, err := store.New(s.d.DB.Conn(ctx)).RefundAttempts(ctx, refundID)
 	if err != nil {
 		return 0, err
 	}
-	if row.ExternalRefundID == nil || row.SettlementAmount != nil || (row.Status != string(model.RefundRefunding) && row.Status != string(model.RefundSucceeded)) {
-		return 0, nil
-	}
 	now := s.d.Now().UTC()
-	if now.Sub(row.CreatedAt) < SettlementOverdueAfter {
-		return settlementWaitDelay, nil
+	var wait time.Duration
+	for _, a := range attempts {
+		state := derefString(a.State)
+		if a.SettlementAmount != nil || (state != stateRefunding && state != stateSucceeded) {
+			continue
+		}
+		since := a.CreatedAt
+		if a.CalledAt != nil {
+			since = *a.CalledAt
+		}
+		if now.Sub(since) < SettlementOverdueAfter {
+			wait = settlementWaitDelay
+			continue
+		}
+		if err := s.markRefundSettlementOverdue(ctx, refundID, a.ID, now); err != nil {
+			return 0, err
+		}
+		if wait == 0 {
+			wait = settlementOverdueDelay
+		}
 	}
+	return wait, nil
+}
+
+func (s *Service) markRefundSettlementOverdue(ctx context.Context, refundID, attemptID uuid.UUID, now time.Time) error {
 	var marked bool
-	err = s.inShortTx(ctx, func(ctx context.Context) error {
+	err := s.inShortTx(ctx, func(ctx context.Context) error {
 		marked = false
-		_, err := store.New(s.d.DB.Conn(ctx)).MarkRefundSettlementOverdue(ctx, store.MarkRefundSettlementOverdueParams{ID: refundID, Now: &now})
+		_, err := store.New(s.d.DB.Conn(ctx)).MarkRefundSettlementOverdue(ctx, store.MarkRefundSettlementOverdueParams{ID: attemptID, Now: &now})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -212,12 +228,12 @@ func (s *Service) RefundSettlementWait(ctx context.Context, refundID uuid.UUID) 
 		return err
 	})
 	if err != nil {
-		return 0, err
+		return err
 	}
 	if marked {
-		s.d.Logger.ErrorContext(ctx, "payment：退款超過 24 小時仍讀不到入帳金額，改為每小時重讀", "refund_id", refundID.String())
+		s.d.Logger.ErrorContext(ctx, "payment：退款超過 24 小時仍讀不到入帳金額，改為每小時重讀", "refund_id", refundID.String(), "attempt_id", attemptID.String())
 	}
-	return settlementOverdueDelay, nil
+	return nil
 }
 
 func (s *Service) SyncJob(ctx context.Context, paymentID uuid.UUID) (time.Duration, error) {

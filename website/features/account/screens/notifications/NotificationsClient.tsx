@@ -6,6 +6,7 @@ import {
 	type NotificationCategory,
 } from "@hawkr/api/gen/hawkr/notification/v1alpha1/notification_pb";
 import { gsap } from "gsap";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon, { type AppIconName } from "@/components/shared/AppIcon";
 import Link from "@/components/shared/Link";
@@ -122,6 +123,7 @@ function NotificationsContent({
 	const streamStatus = useNotificationStreamStatus();
 
 	const ut = useUiText();
+	const te = useTranslations("errors.account");
 	const { entries } = useNotificationPreferences(role);
 	const filterOptions = React.useMemo(
 		() => buildNotificationFilters(ut, entries ?? []),
@@ -233,8 +235,8 @@ function NotificationsContent({
 						role="status"
 					>
 						{streamStatus === "offline"
-							? "網路連線中斷，即時通知已暫停；恢復連線後會自動繼續同步。"
-							: "即時通知暫時中斷，我們正在重新讀取最新內容；若畫面仍未更新，請重新整理頁面。"}
+							? te("notificationsOffline")
+							: te("notificationsInterrupted")}
 					</p>
 				)}
 				{list.error && (

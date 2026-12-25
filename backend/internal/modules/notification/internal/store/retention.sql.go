@@ -12,6 +12,16 @@ import (
 	"uuid"
 )
 
+const blankInboxItemsByID = `-- name: BlankInboxItemsByID :exec
+UPDATE notification.inbox_items SET params = '{}'::jsonb, actor_account_ids = '{}', aggregation_key = NULL
+WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) BlankInboxItemsByID(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, blankInboxItemsByID, ids)
+	return err
+}
+
 const deleteAccountPreferenceOverrides = `-- name: DeleteAccountPreferenceOverrides :exec
 DELETE FROM notification.preference_overrides
 WHERE account_id = $1
@@ -28,105 +38,609 @@ func (q *Queries) DeleteAccountPreferenceOverrides(ctx context.Context, arg Dele
 	return err
 }
 
-const deleteExpiredDeliveries = `-- name: DeleteExpiredDeliveries :execrows
-DELETE FROM notification.deliveries
-WHERE id IN (
-    SELECT d.id FROM notification.deliveries d
-    WHERE d.created_at < $1
-    ORDER BY d.created_at, d.id
-    LIMIT $2
-)
+const deleteDeliveriesByID = `-- name: DeleteDeliveriesByID :execrows
+DELETE FROM notification.deliveries WHERE id = ANY($1::uuid[])
 `
 
-type DeleteExpiredDeliveriesParams struct {
-	Cutoff  time.Time
-	MaxRows int32
-}
-
-func (q *Queries) DeleteExpiredDeliveries(ctx context.Context, arg DeleteExpiredDeliveriesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredDeliveries, arg.Cutoff, arg.MaxRows)
+func (q *Queries) DeleteDeliveriesByID(ctx context.Context, ids []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDeliveriesByID, ids)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
 }
 
-const deleteExpiredInboxItems = `-- name: DeleteExpiredInboxItems :execrows
-DELETE FROM notification.inbox_items
-WHERE id IN (
-    SELECT x.id FROM notification.inbox_items x
-    WHERE x.updated_at < $1
-    ORDER BY x.updated_at, x.id
-    LIMIT $2
-)
+const deleteInboxItemsByID = `-- name: DeleteInboxItemsByID :execrows
+DELETE FROM notification.inbox_items WHERE id = ANY($1::uuid[])
 `
 
-type DeleteExpiredInboxItemsParams struct {
-	Cutoff  time.Time
-	MaxRows int32
-}
-
-func (q *Queries) DeleteExpiredInboxItems(ctx context.Context, arg DeleteExpiredInboxItemsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredInboxItems, arg.Cutoff, arg.MaxRows)
+func (q *Queries) DeleteInboxItemsByID(ctx context.Context, ids []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteInboxItemsByID, ids)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
 }
 
-const deleteExpiredIntents = `-- name: DeleteExpiredIntents :execrows
-DELETE FROM notification.intents
-WHERE id IN (
-    SELECT i.id FROM notification.intents i
-    WHERE i.created_at < $1
-      AND NOT EXISTS (SELECT 1 FROM notification.deliveries d WHERE d.intent_id = i.id)
-    ORDER BY i.created_at, i.id
-    LIMIT $2
-)
+const deleteIntentsByID = `-- name: DeleteIntentsByID :execrows
+DELETE FROM notification.intents WHERE id = ANY($1::uuid[])
 `
 
-type DeleteExpiredIntentsParams struct {
-	Cutoff  time.Time
-	MaxRows int32
-}
-
-func (q *Queries) DeleteExpiredIntents(ctx context.Context, arg DeleteExpiredIntentsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredIntents, arg.Cutoff, arg.MaxRows)
+func (q *Queries) DeleteIntentsByID(ctx context.Context, ids []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteIntentsByID, ids)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
 }
 
-const deleteRecipientInboxItems = `-- name: DeleteRecipientInboxItems :execrows
-DELETE FROM notification.inbox_items
-WHERE id IN (
-    SELECT x.id FROM notification.inbox_items x
-    WHERE x.account_id = $1
-      AND ($2::text IS NULL OR x.audience = $2::text)
-      AND ($3::bigint IS NULL OR x.store_id = $3::bigint)
-    LIMIT $4
-)
+const keepIntentForRecipient = `-- name: KeepIntentForRecipient :exec
+UPDATE notification.intents
+SET kept_account_id = $1, kept_store_id = $2
+WHERE id = $3
 `
 
-type DeleteRecipientInboxItemsParams struct {
+type KeepIntentForRecipientParams struct {
+	AccountID *int64
+	StoreID   *int64
+	ID        uuid.UUID
+}
+
+func (q *Queries) KeepIntentForRecipient(ctx context.Context, arg KeepIntentForRecipientParams) error {
+	_, err := q.db.Exec(ctx, keepIntentForRecipient, arg.AccountID, arg.StoreID, arg.ID)
+	return err
+}
+
+const listAccountsHoldingData = `-- name: ListAccountsHoldingData :many
+SELECT h.account_id
+FROM (
+    (SELECT account_id
+    FROM notification.inbox_items
+    WHERE account_id > $1::bigint
+    GROUP BY account_id
+    ORDER BY account_id
+    LIMIT $2)
+    UNION ALL
+    (SELECT d.account_id
+    FROM notification.deliveries d
+    JOIN notification.intents i ON i.id = d.intent_id
+    WHERE d.account_id > $1::bigint
+      AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
+        OR (i.type <> 'announcement' AND i.params <> '{}'::jsonb))
+    GROUP BY d.account_id
+    ORDER BY d.account_id
+    LIMIT $2)
+    UNION ALL
+    (SELECT kept_account_id AS account_id
+    FROM notification.intents
+    WHERE kept_account_id > $1::bigint AND params <> '{}'::jsonb
+    GROUP BY kept_account_id
+    ORDER BY kept_account_id
+    LIMIT $2)
+    UNION ALL
+    (SELECT account_id
+    FROM notification.preference_overrides
+    WHERE account_id > $1::bigint
+    GROUP BY account_id
+    ORDER BY account_id
+    LIMIT $2)
+) h
+GROUP BY h.account_id
+ORDER BY h.account_id
+LIMIT $2
+`
+
+type ListAccountsHoldingDataParams struct {
+	AfterAccountID int64
+	MaxRows        int32
+}
+
+func (q *Queries) ListAccountsHoldingData(ctx context.Context, arg ListAccountsHoldingDataParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listAccountsHoldingData, arg.AfterAccountID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var account_id int64
+		if err := rows.Scan(&account_id); err != nil {
+			return nil, err
+		}
+		items = append(items, account_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRetiredStoresAfter = `-- name: ListRetiredStoresAfter :many
+SELECT r.store_id
+FROM seller.pub_retired_stores() r
+WHERE r.store_id > $1::bigint
+ORDER BY r.store_id
+LIMIT $2
+`
+
+type ListRetiredStoresAfterParams struct {
+	AfterStoreID int64
+	MaxRows      int32
+}
+
+func (q *Queries) ListRetiredStoresAfter(ctx context.Context, arg ListRetiredStoresAfterParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listRetiredStoresAfter, arg.AfterStoreID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var store_id int64
+		if err := rows.Scan(&store_id); err != nil {
+			return nil, err
+		}
+		items = append(items, store_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStoreRecipientsHoldingData = `-- name: ListStoreRecipientsHoldingData :many
+SELECT inbox_items.account_id, inbox_items.store_id::bigint AS store_id
+FROM notification.inbox_items
+WHERE inbox_items.audience = 'STORE' AND inbox_items.store_id = ANY($1::bigint[])
+UNION
+SELECT d.account_id, d.store_id::bigint AS store_id
+FROM notification.deliveries d
+JOIN notification.intents i ON i.id = d.intent_id
+WHERE d.audience = 'STORE' AND d.store_id = ANY($1::bigint[])
+  AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
+    OR (i.type <> 'announcement' AND i.params <> '{}'::jsonb))
+UNION
+SELECT k.kept_account_id::bigint AS account_id, k.kept_store_id::bigint AS store_id
+FROM notification.intents k
+WHERE k.kept_store_id = ANY($1::bigint[]) AND k.params <> '{}'::jsonb
+ORDER BY store_id, account_id
+`
+
+type ListStoreRecipientsHoldingDataRow struct {
+	AccountID int64
+	StoreID   int64
+}
+
+func (q *Queries) ListStoreRecipientsHoldingData(ctx context.Context, storeIds []int64) ([]ListStoreRecipientsHoldingDataRow, error) {
+	rows, err := q.db.Query(ctx, listStoreRecipientsHoldingData, storeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStoreRecipientsHoldingDataRow{}
+	for rows.Next() {
+		var i ListStoreRecipientsHoldingDataRow
+		if err := rows.Scan(&i.AccountID, &i.StoreID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockAccountPreferenceOverrides = `-- name: LockAccountPreferenceOverrides :many
+SELECT category FROM notification.preference_overrides
+WHERE account_id = $1
+  AND ($2::text IS NULL OR audience = $2::text)
+ORDER BY audience, category, channel
+FOR UPDATE
+`
+
+type LockAccountPreferenceOverridesParams struct {
+	AccountID int64
+	Audience  *string
+}
+
+func (q *Queries) LockAccountPreferenceOverrides(ctx context.Context, arg LockAccountPreferenceOverridesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, lockAccountPreferenceOverrides, arg.AccountID, arg.Audience)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var category string
+		if err := rows.Scan(&category); err != nil {
+			return nil, err
+		}
+		items = append(items, category)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockExpiredDeliveries = `-- name: LockExpiredDeliveries :many
+SELECT id, account_id, store_id, created_at FROM notification.deliveries
+WHERE created_at < $1
+  AND (created_at, id) > ($2::timestamptz, $3::uuid)
+ORDER BY created_at, id
+LIMIT $4
+FOR UPDATE SKIP LOCKED
+`
+
+type LockExpiredDeliveriesParams struct {
+	Cutoff  time.Time
+	AfterAt time.Time
+	AfterID uuid.UUID
+	MaxRows int32
+}
+
+type LockExpiredDeliveriesRow struct {
+	ID        uuid.UUID
+	AccountID int64
+	StoreID   *int64
+	CreatedAt time.Time
+}
+
+func (q *Queries) LockExpiredDeliveries(ctx context.Context, arg LockExpiredDeliveriesParams) ([]LockExpiredDeliveriesRow, error) {
+	rows, err := q.db.Query(ctx, lockExpiredDeliveries,
+		arg.Cutoff,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockExpiredDeliveriesRow{}
+	for rows.Next() {
+		var i LockExpiredDeliveriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.StoreID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockExpiredInboxItems = `-- name: LockExpiredInboxItems :many
+SELECT id, account_id, store_id, updated_at FROM notification.inbox_items
+WHERE updated_at < $1
+  AND (updated_at, id) > ($2::timestamptz, $3::uuid)
+ORDER BY updated_at, id
+LIMIT $4
+FOR UPDATE SKIP LOCKED
+`
+
+type LockExpiredInboxItemsParams struct {
+	Cutoff  time.Time
+	AfterAt time.Time
+	AfterID uuid.UUID
+	MaxRows int32
+}
+
+type LockExpiredInboxItemsRow struct {
+	ID        uuid.UUID
+	AccountID int64
+	StoreID   *int64
+	UpdatedAt time.Time
+}
+
+func (q *Queries) LockExpiredInboxItems(ctx context.Context, arg LockExpiredInboxItemsParams) ([]LockExpiredInboxItemsRow, error) {
+	rows, err := q.db.Query(ctx, lockExpiredInboxItems,
+		arg.Cutoff,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockExpiredInboxItemsRow{}
+	for rows.Next() {
+		var i LockExpiredInboxItemsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.StoreID,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockExpiredIntents = `-- name: LockExpiredIntents :many
+SELECT i.id, x.account_id, x.store_id, i.kept_account_id, i.kept_store_id, i.created_at
+FROM notification.intents i
+LEFT JOIN notification.inbox_item_intents l ON l.intent_id = i.id
+LEFT JOIN notification.inbox_items x ON x.id = l.inbox_item_id
+WHERE i.created_at < $1
+  AND NOT EXISTS (SELECT 1 FROM notification.deliveries d WHERE d.intent_id = i.id)
+  AND (i.created_at, i.id) > ($2::timestamptz, $3::uuid)
+ORDER BY i.created_at, i.id
+LIMIT $4
+FOR UPDATE OF i SKIP LOCKED
+`
+
+type LockExpiredIntentsParams struct {
+	Cutoff  time.Time
+	AfterAt time.Time
+	AfterID uuid.UUID
+	MaxRows int32
+}
+
+type LockExpiredIntentsRow struct {
+	ID            uuid.UUID
+	AccountID     *int64
+	StoreID       *int64
+	KeptAccountID *int64
+	KeptStoreID   *int64
+	CreatedAt     time.Time
+}
+
+func (q *Queries) LockExpiredIntents(ctx context.Context, arg LockExpiredIntentsParams) ([]LockExpiredIntentsRow, error) {
+	rows, err := q.db.Query(ctx, lockExpiredIntents,
+		arg.Cutoff,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockExpiredIntentsRow{}
+	for rows.Next() {
+		var i LockExpiredIntentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.StoreID,
+			&i.KeptAccountID,
+			&i.KeptStoreID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockRecipientDeliveryText = `-- name: LockRecipientDeliveryText :many
+SELECT d.id, d.store_id
+FROM notification.deliveries d
+WHERE d.id > $1::uuid
+  AND d.account_id = $2
+  AND ($3::text IS NULL OR d.audience = $3::text)
+  AND ($4::bigint IS NULL OR d.store_id = $4::bigint)
+  AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL)
+ORDER BY d.id
+LIMIT $5
+FOR UPDATE
+`
+
+type LockRecipientDeliveryTextParams struct {
+	AfterID   uuid.UUID
 	AccountID int64
 	Audience  *string
 	StoreID   *int64
 	MaxRows   int32
 }
 
-func (q *Queries) DeleteRecipientInboxItems(ctx context.Context, arg DeleteRecipientInboxItemsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteRecipientInboxItems,
+type LockRecipientDeliveryTextRow struct {
+	ID      uuid.UUID
+	StoreID *int64
+}
+
+func (q *Queries) LockRecipientDeliveryText(ctx context.Context, arg LockRecipientDeliveryTextParams) ([]LockRecipientDeliveryTextRow, error) {
+	rows, err := q.db.Query(ctx, lockRecipientDeliveryText,
+		arg.AfterID,
 		arg.AccountID,
 		arg.Audience,
 		arg.StoreID,
 		arg.MaxRows,
 	)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected(), nil
+	defer rows.Close()
+	items := []LockRecipientDeliveryTextRow{}
+	for rows.Next() {
+		var i LockRecipientDeliveryTextRow
+		if err := rows.Scan(&i.ID, &i.StoreID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockRecipientInboxItems = `-- name: LockRecipientInboxItems :many
+SELECT x.id, x.store_id, EXISTS (
+    SELECT 1
+    FROM notification.inbox_item_intents l
+    JOIN notification.intents i ON i.id = l.intent_id
+    WHERE l.inbox_item_id = x.id AND i.params <> '{}'::jsonb
+      AND NOT EXISTS (SELECT 1 FROM notification.announcements an WHERE an.id = i.id)
+) AS keeps_link
+FROM notification.inbox_items x
+WHERE x.id > $1::uuid
+  AND x.account_id = $2
+  AND ($3::text IS NULL OR x.audience = $3::text)
+  AND ($4::bigint IS NULL OR x.store_id = $4::bigint)
+ORDER BY x.id
+LIMIT $5
+FOR UPDATE
+`
+
+type LockRecipientInboxItemsParams struct {
+	AfterID   uuid.UUID
+	AccountID int64
+	Audience  *string
+	StoreID   *int64
+	MaxRows   int32
+}
+
+type LockRecipientInboxItemsRow struct {
+	ID        uuid.UUID
+	StoreID   *int64
+	KeepsLink bool
+}
+
+func (q *Queries) LockRecipientInboxItems(ctx context.Context, arg LockRecipientInboxItemsParams) ([]LockRecipientInboxItemsRow, error) {
+	rows, err := q.db.Query(ctx, lockRecipientInboxItems,
+		arg.AfterID,
+		arg.AccountID,
+		arg.Audience,
+		arg.StoreID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockRecipientInboxItemsRow{}
+	for rows.Next() {
+		var i LockRecipientInboxItemsRow
+		if err := rows.Scan(&i.ID, &i.StoreID, &i.KeepsLink); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockRecipientIntents = `-- name: LockRecipientIntents :many
+SELECT s.id, ARRAY(
+    SELECT x.account_id
+    FROM notification.inbox_item_intents l
+    JOIN notification.inbox_items x ON x.id = l.inbox_item_id
+    WHERE l.intent_id = s.id
+    UNION
+    SELECT d.account_id
+    FROM notification.deliveries d
+    WHERE d.intent_id = s.id
+    UNION
+    SELECT s.kept_account_id WHERE s.kept_account_id IS NOT NULL
+)::bigint[] AS account_ids, ARRAY(
+    SELECT x.store_id
+    FROM notification.inbox_item_intents l
+    JOIN notification.inbox_items x ON x.id = l.inbox_item_id
+    WHERE l.intent_id = s.id AND x.store_id IS NOT NULL
+    UNION
+    SELECT d.store_id
+    FROM notification.deliveries d
+    WHERE d.intent_id = s.id AND d.store_id IS NOT NULL
+    UNION
+    SELECT s.kept_store_id WHERE s.kept_store_id IS NOT NULL
+)::bigint[] AS store_ids
+FROM notification.intents s
+WHERE s.id > $1::uuid
+  AND s.params <> '{}'::jsonb
+  AND NOT EXISTS (SELECT 1 FROM notification.announcements an WHERE an.id = s.id)
+  AND s.id IN (
+    SELECT l.intent_id
+    FROM notification.inbox_item_intents l
+    JOIN notification.inbox_items x ON x.id = l.inbox_item_id
+    WHERE x.account_id = $2
+      AND ($3::text IS NULL OR x.audience = $3::text)
+      AND ($4::bigint IS NULL OR x.store_id = $4::bigint)
+    UNION
+    SELECT d.intent_id
+    FROM notification.deliveries d
+    WHERE d.account_id = $2
+      AND ($3::text IS NULL OR d.audience = $3::text)
+      AND ($4::bigint IS NULL OR d.store_id = $4::bigint)
+    UNION
+    SELECT k.id
+    FROM notification.intents k
+    WHERE k.kept_account_id = $2
+      AND ($3::text IS NULL OR (k.kept_store_id IS NOT NULL) = ($3::text = 'STORE'))
+      AND ($4::bigint IS NULL OR k.kept_store_id = $4::bigint)
+  )
+ORDER BY s.id
+LIMIT $5
+FOR UPDATE OF s
+`
+
+type LockRecipientIntentsParams struct {
+	AfterID   uuid.UUID
+	AccountID int64
+	Audience  *string
+	StoreID   *int64
+	MaxRows   int32
+}
+
+type LockRecipientIntentsRow struct {
+	ID         uuid.UUID
+	AccountIds []int64
+	StoreIds   []int64
+}
+
+func (q *Queries) LockRecipientIntents(ctx context.Context, arg LockRecipientIntentsParams) ([]LockRecipientIntentsRow, error) {
+	rows, err := q.db.Query(ctx, lockRecipientIntents,
+		arg.AfterID,
+		arg.AccountID,
+		arg.Audience,
+		arg.StoreID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockRecipientIntentsRow{}
+	for rows.Next() {
+		var i LockRecipientIntentsRow
+		if err := rows.Scan(&i.ID, &i.AccountIds, &i.StoreIds); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const scrubDeliveriesText = `-- name: ScrubDeliveriesText :exec
+UPDATE notification.deliveries SET locale = NULL, sent_title = NULL, sent_body = NULL WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) ScrubDeliveriesText(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, scrubDeliveriesText, ids)
+	return err
 }
 
 const scrubIntentParams = `-- name: ScrubIntentParams :exec
@@ -140,80 +654,11 @@ func (q *Queries) ScrubIntentParams(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
-const scrubRecipientDeliveryText = `-- name: ScrubRecipientDeliveryText :execrows
-UPDATE notification.deliveries
-SET locale = NULL, sent_title = NULL, sent_body = NULL
-WHERE id IN (
-    SELECT d.id FROM notification.deliveries d
-    WHERE d.account_id = $1
-      AND ($2::text IS NULL OR d.audience = $2::text)
-      AND ($3::bigint IS NULL OR d.store_id = $3::bigint)
-      AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL)
-    LIMIT $4
-)
+const scrubIntentsParams = `-- name: ScrubIntentsParams :exec
+UPDATE notification.intents SET params = '{}'::jsonb WHERE id = ANY($1::uuid[])
 `
 
-type ScrubRecipientDeliveryTextParams struct {
-	AccountID int64
-	Audience  *string
-	StoreID   *int64
-	MaxRows   int32
-}
-
-func (q *Queries) ScrubRecipientDeliveryText(ctx context.Context, arg ScrubRecipientDeliveryTextParams) (int64, error) {
-	result, err := q.db.Exec(ctx, scrubRecipientDeliveryText,
-		arg.AccountID,
-		arg.Audience,
-		arg.StoreID,
-		arg.MaxRows,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const scrubRecipientIntentParams = `-- name: ScrubRecipientIntentParams :execrows
-UPDATE notification.intents
-SET params = '{}'::jsonb
-WHERE id IN (
-    SELECT s.id FROM notification.intents s
-    WHERE s.params <> '{}'::jsonb
-      AND NOT EXISTS (SELECT 1 FROM notification.announcements an WHERE an.id = s.id)
-      AND s.id IN (
-        SELECT l.intent_id
-        FROM notification.inbox_item_intents l
-        JOIN notification.inbox_items x ON x.id = l.inbox_item_id
-        WHERE x.account_id = $1
-          AND ($2::text IS NULL OR x.audience = $2::text)
-          AND ($3::bigint IS NULL OR x.store_id = $3::bigint)
-        UNION
-        SELECT d.intent_id
-        FROM notification.deliveries d
-        WHERE d.account_id = $1
-          AND ($2::text IS NULL OR d.audience = $2::text)
-          AND ($3::bigint IS NULL OR d.store_id = $3::bigint)
-      )
-    LIMIT $4
-)
-`
-
-type ScrubRecipientIntentParamsParams struct {
-	AccountID int64
-	Audience  *string
-	StoreID   *int64
-	MaxRows   int32
-}
-
-func (q *Queries) ScrubRecipientIntentParams(ctx context.Context, arg ScrubRecipientIntentParamsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, scrubRecipientIntentParams,
-		arg.AccountID,
-		arg.Audience,
-		arg.StoreID,
-		arg.MaxRows,
-	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) ScrubIntentsParams(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, scrubIntentsParams, ids)
+	return err
 }

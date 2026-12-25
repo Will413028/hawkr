@@ -33,6 +33,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var pg *testdb.Server
@@ -46,10 +47,6 @@ func (noJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error {
 func (noJobs) EnqueueReport(context.Context, river.JobArgs, *river.InsertOpts) (bool, error) {
 	return true, nil
 }
-
-type noOrders struct{}
-
-func (noOrders) HasOpenStoreOrders(context.Context, int64) (bool, error) { return false, nil }
 
 type noRegistry struct{}
 
@@ -131,13 +128,10 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 	clock := func() time.Time { return now }
 	payments := payment.New(payment.Deps{
 		DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: noJobs{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: noJobs{}, Now: clock, Logger: log}), Provider: provider,
-		Owners: ownerFunc(func(ctx context.Context, storeID int64) (bool, error) {
-			s, err := m.Store(ctx, storeID)
-			return err == nil && s.Status != seller.Closed, err
-		}), Now: clock, Logger: log,
+		Owners: emailOwners{}, Now: clock, Logger: log,
 	})
 	m = seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: noJobs{}, Identity: id, Media: fake, Orders: noOrders{}, KYCMAC: mac,
+		DB: d, Events: bus, Jobs: noJobs{}, Identity: id, Media: fake, KYCMAC: mac,
 		Payment: payments, ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{},
 		Now: func() time.Time { return now }, Logger: log,
 	})
@@ -224,7 +218,7 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 	}
 	inheritedAccount, inheritedOld := exposable("舊店")
 	inheritedMeasure := riskSuspend(inheritedOld.StoreID, seller.RiskSecurity)
-	if _, err := m.CloseCurrent(ctx, inheritedAccount); err != nil {
+	if _, err := sellerfixture.Close(ctx, d, m, inheritedAccount); err != nil {
 		t.Fatal(err)
 	}
 	_, err := m.Apply(ctx, seller.ApplyInput{
@@ -254,7 +248,7 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 		t.Fatal(err)
 	}
 	closedAccount, closed := exposable("已關店")
-	if _, err := m.CloseCurrent(ctx, closedAccount); err != nil {
+	if _, err := sellerfixture.Close(ctx, d, m, closedAccount); err != nil {
 		t.Fatal(err)
 	}
 	reopened, err := m.Apply(ctx, seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: closedAccount, StoreName: "重新入駐", ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路二號"}}})
@@ -331,13 +325,13 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 		if e != nil || len(r.Msg.GetSellers()) != 4 {
 			t.Fatalf("%v %v", r, e)
 		}
-		type truth struct{ manage, accept, card bool }
+		type truth struct{ manage, card bool }
 		for storeID, want := range map[int64]truth{
-			exposed.StoreID: {true, true, true}, pending.StoreID: {true, false, false}, suspended.StoreID: {false, false, true}, closed.StoreID: {false, false, true},
+			exposed.StoreID: {true, true}, pending.StoreID: {true, false}, suspended.StoreID: {false, true}, closed.StoreID: {false, true},
 		} {
 			got := r.Msg.GetSellers()[storeID]
-			if got.GetCanManageProducts() != want.manage || got.GetCanAcceptOrders() != want.accept || got.GetHasPublicCard() != want.card {
-				t.Errorf("store %d: manage=%v accept=%v card=%v, want %+v", storeID, got.GetCanManageProducts(), got.GetCanAcceptOrders(), got.GetHasPublicCard(), want)
+			if got.GetCanManageProducts() != want.manage || got.GetHasPublicCard() != want.card {
+				t.Errorf("store %d: manage=%v card=%v, want %+v", storeID, got.GetCanManageProducts(), got.GetHasPublicCard(), want)
 			}
 		}
 		e1 := r.Msg.GetSellers()[exposed.StoreID]
@@ -495,12 +489,8 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 	})
 }
 
-type ownerFunc func(ctx context.Context, storeID int64) (bool, error)
+type emailOwners struct{}
 
-func (f ownerFunc) OwnerActive(ctx context.Context, storeID int64) (bool, error) {
-	return f(ctx, storeID)
-}
-
-func (ownerFunc) OwnerContactEmail(context.Context, int64) (string, bool, error) {
+func (emailOwners) OwnerContactEmail(context.Context, int64) (string, bool, error) {
 	return "owner@example.com", true, nil
 }

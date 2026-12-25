@@ -3,12 +3,14 @@ import type {
 	KYCApplication,
 	PaymentAccount,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
+import { optionalErrorText } from "@/lib/connect/error-text";
 import {
 	useMyKyc,
 	useMyOnboarding,
 	useMyPaymentAccount,
 	useSellerSelf,
 } from "@/lib/hooks/useSellerSelf";
+import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import {
 	paymentAccountCompleted,
 	platformReviewCompleted,
@@ -36,6 +38,7 @@ export interface CertGate {
 }
 
 export function useCertGate(): CertGate {
+	const defaults = useDefaultErrorText();
 	const { data: seller, loading, error, refresh } = useSellerSelf();
 	const { application, loading: kycLoading } = useMyKyc();
 	const { onboarding, loading: onboardingLoading } = useMyOnboarding();
@@ -70,7 +73,7 @@ export function useCertGate(): CertGate {
 			application: null,
 			paymentAccount: null,
 			seller: null,
-			error: error ? error.message : null,
+			error: optionalErrorText(error, defaults),
 			refresh: reload,
 		};
 	}

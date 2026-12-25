@@ -11,6 +11,28 @@ import (
 	"uuid"
 )
 
+type BuyerPubBlockedBuyer struct {
+	BlockerBuyerID int64
+	BlockedBuyerID int64
+}
+
+type BuyerPubBlockedStore struct {
+	BlockerBuyerID int64
+	StoreID        int64
+}
+
+type BuyerPubClosedBuyer struct {
+	BuyerID int64
+}
+
+type BuyerPubErasableBuyer struct {
+	BuyerID int64
+}
+
+type BuyerPubInactiveBuyer struct {
+	BuyerID int64
+}
+
 type CouponCouponCampaign struct {
 	ID                uuid.UUID
 	Title             string

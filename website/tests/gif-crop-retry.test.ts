@@ -75,8 +75,8 @@ class StubWorker {
 	send(data: GifCropWorkerResponse) {
 		this.onmessage?.({ data });
 	}
-	fail(code: GifCropErrorCode) {
-		this.send({ type: "error", code, message: code });
+	fail(failure: GifCropErrorCode) {
+		this.send({ type: "error", failure, code: "gif.processFailed" });
 	}
 	done() {
 		this.send({ type: "done", buffer: sourceBytes.slice().buffer });
@@ -128,7 +128,7 @@ test("automatic fitting has a finite retry budget and surfaces final output fail
 		(worker) => worker.fail("output-resource-limit"),
 		async (workers) => {
 			await assert.rejects(cropAnimatedGifFile(file(), area, options), {
-				code: "output-resource-limit",
+				failure: "output-resource-limit",
 			});
 			assert.deepEqual(
 				workers.map((worker) => worker.request.maxOutput),
@@ -171,7 +171,7 @@ test("manual dimensions and non-output failures never silently downgrade or retr
 						...options,
 						autoFit: code !== "output-too-large",
 					}),
-					(error) => error instanceof GifCropError && error.code === code,
+					(error) => error instanceof GifCropError && error.failure === code,
 				);
 				assert.equal(workers.length, 1);
 			},
@@ -226,7 +226,7 @@ test("posting failures clean up workers and presentation exceptions cannot stran
 		},
 		async (workers) => {
 			await assert.rejects(cropAnimatedGifFile(file(), area, options), {
-				code: "processing-failed",
+				failure: "processing-failed",
 			});
 			assert.equal(workers.length, 1);
 		},

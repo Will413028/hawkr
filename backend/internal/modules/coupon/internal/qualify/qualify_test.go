@@ -30,7 +30,7 @@ func TestCheckMissingIssuerStoreHasReason(t *testing.T) {
 func TestCheckPendingDeletionActsLikeSuspension(t *testing.T) {
 	now := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
 	storeID := int64(17)
-	err := New(Deps{StoreFacts: testStoreFacts{fact: StoreFact{StoreID: storeID, Exists: true, PendingDeletion: true}}}).Check(context.Background(), model.Campaign{
+	err := New(Deps{StoreFacts: testStoreFacts{fact: StoreFact{StoreID: storeID, Exists: true, Closing: true}}}).Check(context.Background(), model.Campaign{
 		Status: model.StatusActive, IssuerStoreID: &storeID, TargetType: model.TargetAll,
 		StartAt: now.Add(-time.Hour), EndAt: now.Add(time.Hour),
 	}, 23, now)

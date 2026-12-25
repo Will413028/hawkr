@@ -7,9 +7,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-var ErrOrderNotFound = apperr.NotFound("找不到這張訂單")
+var ErrOrderNotFound = apperr.DeveloperOnly(apperr.KindNotFound, "order not found")
 
-var ErrAfterSaleNotFound = apperr.NotFound("找不到這筆售後申請")
+var ErrAfterSaleNotFound = apperr.DeveloperOnly(apperr.KindNotFound, "after-sale not found")
 
 type ReviewOrder struct {
 	OrderNo       string
@@ -45,7 +45,7 @@ type SpendingRecord struct {
 
 type SpendingPage struct {
 	Records []SpendingRecord
-	Total   int64
+	Next    *OrderCursor
 }
 
 type SellerOrderStatusCounts struct {
@@ -72,3 +72,13 @@ type PeriodOrderStats struct {
 	DistinctBuyers   int64
 	Revenue          int64
 }
+
+func Missing(sentinel, public *apperr.Error) error {
+	return &missing{public: public, sentinel: sentinel}
+}
+
+type missing struct{ public, sentinel *apperr.Error }
+
+func (m *missing) Error() string { return m.public.Error() }
+
+func (m *missing) Unwrap() []error { return []error{m.public, m.sentinel} }

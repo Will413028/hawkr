@@ -6,7 +6,7 @@
 | 領域 | payment |
 | 日期 | 2026-12-18 |
 | 影響範圍 | `backend/internal/modules/payment`（port、Stripe adapter、付款、退款、轉帳、撤回、補差額、賣家收入、schema）、`backend/internal/platform/stripe`、`api/` 的 payment 金額與錯誤原因、seller 的收入、website、admin |
-| 相關 | 取代 `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md` 的 D67「付款與轉帳的幣別」及其在 2026-12-17 的三段修訂；金額帶幣別、平台幣別表見 `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md` S4；退款先退買家再撤回見 `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md` D69；計畫決定 D20、D22 至 D26 在 `backend/docs/plans/2026-12-16-b8-ordering.md` |
+| 相關 | 取代 `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md` 的 D67「付款與轉帳的幣別」及其在 2026-12-17 的三段修訂；金額帶幣別、平台幣別表見 `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md` S4；退款先退買家再撤回見 `docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md` D69；計畫決定 D20、D22 至 D26 在 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md` |
 
 ## 脈絡
 
@@ -14,7 +14,7 @@ D67 讓 Stripe adapter 一律以 USD 收付、訂單整數金額照搬成 cent�
 
 用語：訂單幣別是買家付的幣別；入帳幣別是金流商把錢記進平台餘額的幣別；入帳金額是某筆收款或退款在平台餘額上實際增減的金額；來源額度是以某筆收款為來源還能轉出的金額。
 
-約束（sandbox 實測都在 `backend/docs/plans/2026-12-16-b8-ordering/stripe-cross-currency-spike.md`）：
+約束（sandbox 實測都在 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering/stripe-cross-currency-spike.md`）：
 
 - Stripe 測試平台是 US、以 USD 入帳；轉帳必須是入帳幣別（external；實測 F3）。
 - Stripe 對 TWD 的收款金額是兩位小數的表示法，與平台幣別表的小數位 0 不同（external；實測 F1）。
@@ -74,4 +74,4 @@ D67 讓 Stripe adapter 一律以 USD 收付、訂單整數金額照搬成 cent�
 - 幣別表加入第二種幣別（S2 的分開結帳）。
 - 商品價格顯示相當比例的訂單低於最低收款額（加結帳前的提示）。
 
-比較與審查清單見 `backend/docs/plans/2026-12-16-b8-ordering/payment-currency-brief.md` 與 `backend/docs/plans/2026-12-16-b8-ordering/cross-currency-settlement-design.md`。
+比較與審查清單見 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering/payment-currency-brief.md` 與 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering/cross-currency-settlement-design.md`。

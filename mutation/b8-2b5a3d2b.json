@@ -112,8 +112,8 @@
    "id": "earnings-net-falls-back-to-the-order-currency",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/earnings.go",
-   "old": "\tvar out model.OrderEarnings\n\tif row.SettlementCurrency != nil {\n\t\tnet := moved.Transferred - moved.Reversed\n\t\tout = model.OrderEarnings{NetAmount: &net, Currency: *row.SettlementCurrency}\n\t}\n",
-   "new": "\tnet := moved.Transferred - moved.Reversed\n\tout := model.OrderEarnings{NetAmount: &net, Currency: row.Currency}\n\tif row.SettlementCurrency != nil {\n\t\tout.Currency = *row.SettlementCurrency\n\t}\n",
+   "old": "\tvar out model.OrderEarnings\n\tif row.SettlementCurrency != nil {\n\t\tnet := moved.Transferred - moved.Reversed + moved.External\n\t\tout = model.OrderEarnings{NetAmount: &net, Currency: *row.SettlementCurrency}\n\t}\n",
+   "new": "\tnet := moved.Transferred - moved.Reversed + moved.External\n\tout := model.OrderEarnings{NetAmount: &net, Currency: row.Currency}\n\tif row.SettlementCurrency != nil {\n\t\tout.Currency = *row.SettlementCurrency\n\t}\n",
    "test": "internal/modules/payment ^TestTheOrderEarningsHaveNoNetAmountBeforeTheSettlementFactsArrive$",
    "why": "入帳幣別未定時又退用訂單幣別帶出 net_amount；變紅的行是 got.NetAmount != nil || got.Currency != \"\" 的 t.Fatalf。"
   }

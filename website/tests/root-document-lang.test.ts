@@ -33,9 +33,14 @@ test("every root layout renders the shared document with a locale", async () => 
 	}
 });
 
-test("the last-resort error boundary (no locale available) is zh-TW, not zh-Hant", async () => {
+test("the last-resort error boundary takes its lang from the URL, falling back to the default locale", async () => {
 	const globalError = await read("app/global-error.tsx");
-	assert.match(globalError, /<html lang="zh-TW">/);
+	assert.match(globalError, /<html lang=\{locale\}>/);
+	assert.match(
+		globalError,
+		/splitLocale\(window\.location\.pathname\)\.locale \?\? defaultLocale/,
+	);
+	assert.doesNotMatch(globalError, /lang="zh-Hant"/);
 });
 
 test("there is no root app/layout.tsx: the document lives in the two root layouts", async () => {

@@ -261,6 +261,12 @@
     "order_shipped_buyer.title": {
       "message": "Your order has shipped"
     },
+    "order_store_closed_buyer.paid": {
+      "message": "Order {orderNo} was cancelled because the seller stopped operating. You will receive a full refund."
+    },
+    "order_store_closed_buyer.title": {
+      "message": "Order cancelled"
+    },
     "order_store_suspended_buyer.body": {
       "message": "Your unpaid orders were cancelled because one of the sellers' stores was suspended by the platform. See your orders for details."
     },
@@ -444,11 +450,23 @@
     "store_case_inquiry.title": {
       "message": "The platform has sent your store an inquiry"
     },
+    "store_closed.body": {
+      "message": "Your store closed on {time}. Payments that haven't been paid out yet will still be processed. See your account page for details."
+    },
+    "store_closed.title": {
+      "message": "Your store is closed"
+    },
     "store_content_taken_down.body": {
       "message": "The platform took down {count} item(s) of your store's content on {time}. See the seller center for the measure and how to appeal."
     },
     "store_content_taken_down.title": {
       "message": "Content from your store was taken down"
+    },
+    "store_deletion_requested.body": {
+      "message": "We received your account deletion request on {time}. Your store has stopped taking orders and will close once all orders and after-sales cases are finished. This request cannot be withdrawn. If this was not you, please contact support as soon as possible."
+    },
+    "store_deletion_requested.title": {
+      "message": "We received your account deletion request; your store is closing"
     },
     "store_followed.body": {
       "message": "A buyer started following your store."
@@ -510,11 +528,11 @@
     "store_measure_revoked.title": {
       "message": "A measure on your store has been revoked"
     },
-    "store_pending_deletion.body": {
-      "message": "We received your account deletion request on {time}. Your store has stopped operating and is waiting to be deleted. This request cannot be withdrawn. If this was not you, please contact support as soon as possible."
+    "store_resumed.body": {
+      "message": "Your store reopened on {time} and can take orders again."
     },
-    "store_pending_deletion.title": {
-      "message": "We received your account deletion request"
+    "store_resumed.title": {
+      "message": "Your store is open again"
     },
     "store_suspended.body": {
       "message": "Your store was suspended on {time} because of a platform measure, and some features are restricted. See the seller center for details."
@@ -527,6 +545,9 @@
     },
     "store_unsuspended.title": {
       "message": "Your store suspension has been lifted"
+    },
+    "stream.too_many": {
+      "message": "Too many tabs are receiving notifications. Close the ones you are not using and try again."
     },
     "transfer_succeeded_seller.body": {
       "message": "Order proceeds were sent to your payout account at {time}. See the Wallet for details."

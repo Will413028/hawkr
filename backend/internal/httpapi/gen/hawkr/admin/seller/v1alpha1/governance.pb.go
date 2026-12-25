@@ -3461,9 +3461,10 @@ type TerminationInput struct {
 	// LINKED_ACCOUNT 必填、其他事由不可以設：來源措施的 id。來源必須是另一個帳號、未撤銷、事由不是 NOTICE 或 LINKED_ACCOUNT 的終止合作，
 	// 而且本措施的帳號與來源的身分快照命中（Measure.linked_accounts 列出命中的帳號，伺服器再驗證一次）；同一個來源對同一個帳號只能有一筆生效中的關聯終止
 	// （already_exists）。來源撤銷時這筆一併撤銷。
-	SourceMeasureId string `protobuf:"bytes,3,opt,name=source_measure_id,json=sourceMeasureId,proto3" json:"source_measure_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	SourceMeasureId       string `protobuf:"bytes,3,opt,name=source_measure_id,json=sourceMeasureId,proto3" json:"source_measure_id,omitempty"`
+	CancelUnshippedOrders *bool  `protobuf:"varint,4,opt,name=cancel_unshipped_orders,json=cancelUnshippedOrders,proto3,oneof" json:"cancel_unshipped_orders,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *TerminationInput) Reset() {
@@ -3515,6 +3516,13 @@ func (x *TerminationInput) GetSourceMeasureId() string {
 		return x.SourceMeasureId
 	}
 	return ""
+}
+
+func (x *TerminationInput) GetCancelUnshippedOrders() bool {
+	if x != nil && x.CancelUnshippedOrders != nil {
+		return *x.CancelUnshippedOrders
+	}
+	return false
 }
 
 // ViolationBasis 是措施依據的認定：新的認定與引用的既有認定，合計至少一筆。引用的認定必須是同一個帳號、仍生效的。
@@ -6037,11 +6045,13 @@ const file_hawkr_admin_seller_v1alpha1_governance_proto_rawDesc = "" +
 	"\x05basis\"\xaa\x01\n" +
 	"\x14ContentTakedownInput\x12B\n" +
 	"\bcontents\x18\x01 \x03(\v2!.hawkr.seller.v1alpha1.ContentRefB\x03\xe0A\x02R\bcontents\x12N\n" +
-	"\tviolation\x18\x02 \x01(\v2+.hawkr.admin.seller.v1alpha1.ViolationBasisB\x03\xe0A\x02R\tviolation\"\xd0\x01\n" +
+	"\tviolation\x18\x02 \x01(\v2+.hawkr.admin.seller.v1alpha1.ViolationBasisB\x03\xe0A\x02R\tviolation\"\xae\x02\n" +
 	"\x10TerminationInput\x12E\n" +
 	"\x06ground\x18\x01 \x01(\x0e2(.hawkr.seller.v1alpha1.TerminationGroundB\x03\xe0A\x02R\x06ground\x12I\n" +
 	"\tviolation\x18\x02 \x01(\v2+.hawkr.admin.seller.v1alpha1.ViolationBasisR\tviolation\x12*\n" +
-	"\x11source_measure_id\x18\x03 \x01(\tR\x0fsourceMeasureId\"\x7f\n" +
+	"\x11source_measure_id\x18\x03 \x01(\tR\x0fsourceMeasureId\x12@\n" +
+	"\x17cancel_unshipped_orders\x18\x04 \x01(\bB\x03\xe0A\x01H\x00R\x15cancelUnshippedOrders\x88\x01\x01B\x1a\n" +
+	"\x18_cancel_unshipped_orders\"\x7f\n" +
 	"\x0eViolationBasis\x12A\n" +
 	"\afinding\x18\x01 \x01(\v2'.hawkr.admin.seller.v1alpha1.NewFindingR\afinding\x12*\n" +
 	"\x11cited_finding_ids\x18\x02 \x03(\tR\x0fcitedFindingIds\"\x88\x02\n" +
@@ -6638,6 +6648,7 @@ func file_hawkr_admin_seller_v1alpha1_governance_proto_init() {
 		(*SuspensionInput_Violation)(nil),
 		(*SuspensionInput_Risk)(nil),
 	}
+	file_hawkr_admin_seller_v1alpha1_governance_proto_msgTypes[42].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

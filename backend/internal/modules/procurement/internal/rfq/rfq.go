@@ -13,9 +13,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/search"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -51,15 +53,15 @@ func audienceUnavailable() error {
 }
 
 func versionConflict(msg, target string) error {
-	return apperr.VersionConflict("%s", msg).WithMetadata("conflictTarget", target)
+	return apperr.DeveloperOnly(apperr.KindVersionConflict, msg).WithMetadata("conflictTarget", target)
 }
 
 func idempotencyMismatch() error {
-	return apperr.InvalidInputOn([]string{"client_request_id"}, "同一個 client_request_id 的內容不同")
+	return apperr.DeveloperOnly(apperr.KindInvalidInput, "client_request_id was already used with different content").On("client_request_id")
 }
 
 func notReady(msg string) error {
-	return apperr.FailedPrecondition("%s", msg).WithReason(apperr.ReasonRequirementNotReady)
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, msg).WithReason(apperr.ReasonRequirementNotReady)
 }
 
 func checkPublishable(req store.ProcurementRequest) error {
@@ -76,21 +78,21 @@ func checkDestination(rev store.ProcurementRequestRevision) error {
 	return nil
 }
 
-func conversationGone() error {
-	return apperr.NotFound("找不到這張需求的對話")
+func conversationGone(l uitext.Locale) error {
+	return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(l))
 }
 
 func checkOwner(ctx context.Context, q *store.Queries, buyerID int64, requestID uuid.UUID) (store.ProcurementRequest, error) {
 	buyer := buyerID
 	req, err := q.GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: requestID, BuyerID: &buyer})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return store.ProcurementRequest{}, apperr.NotFound("找不到這張需求")
+		return store.ProcurementRequest{}, apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return store.ProcurementRequest{}, fmt.Errorf("rfq：讀取需求：%w", err)
 	}
 	if _, err := q.GetConversationByRequest(ctx, store.GetConversationByRequestParams{RequestID: requestID, BuyerID: buyerID}); errors.Is(err, pgx.ErrNoRows) {
-		return store.ProcurementRequest{}, conversationGone()
+		return store.ProcurementRequest{}, conversationGone(uitext.LocaleFrom(ctx))
 	} else if err != nil {
 		return store.ProcurementRequest{}, fmt.Errorf("rfq：讀取對話：%w", err)
 	}
@@ -139,7 +141,7 @@ func lockRequest(ctx context.Context, q *store.Queries, buyerID int64, requestID
 		return store.ProcurementRequest{}, store.ProcurementRequestRevision{}, fmt.Errorf("rfq：鎖對話列：%w", err)
 	}
 	if deleted || err != nil {
-		return store.ProcurementRequest{}, store.ProcurementRequestRevision{}, conversationGone()
+		return store.ProcurementRequest{}, store.ProcurementRequestRevision{}, conversationGone(uitext.LocaleFrom(ctx))
 	}
 	return settle(req, active, hasActive, expected)
 }

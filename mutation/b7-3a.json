@@ -22,8 +22,8 @@
       "id": "error-locale-label-fixed-zh",
       "stack": "go",
       "file": "backend/internal/httpapi/rpc/errors.go",
-      "old": "addDetail(ce, LocalizedMessage(uitext.Message{Text: ae.Message, Locale: ae.Locale()}))",
-      "new": "addDetail(ce, LocalizedMessage(uitext.Message{Text: ae.Message, Locale: uitext.ZhTW}))",
+      "old": "addDetail(ce, localized(sentence, locale))",
+      "new": "_ = locale\n\t\taddDetail(ce, localized(sentence, uitext.ZhTW))",
       "test": "internal/httpapi/coupon ^TestErrorLocaleFollowsTheRequestLocale$",
       "why": "LocalizedMessage.locale 一律標 zh-TW（B7-2 審查 R2-f）：en 請求拿到 en 句子卻標 zh-TW，測試要紅。"
     },
@@ -31,8 +31,8 @@
       "id": "module-sentence-ignores-request-locale",
       "stack": "go",
       "file": "backend/internal/modules/coupon/internal/model/model.go",
-      "old": "build(\"%s\", f(uitext.LocaleFrom(ctx))), r)",
-      "new": "build(\"%s\", f(uitext.ZhTW)), r)",
+      "old": "apperr.ForUser(kind, f(uitext.LocaleFrom(ctx))), r)",
+      "new": "apperr.ForUser(kind, f(uitext.ZhTW)), r)",
       "test": "internal/modules/coupon/internal/model ^TestErrorsCarryTheLocaleTheSentenceWasProducedIn$",
       "why": "模組的句子不依請求語系產生，en 請求拿到 zh-TW 句子，測試要紅。"
     },
@@ -40,8 +40,8 @@
       "id": "seller-suspension-adapter-always-open",
       "stack": "go",
       "file": "backend/internal/app/coupon.go",
-      "old": "\t\tFirstExposed: facts.FirstExposed, Suspended: facts.Suspended, PendingDeletion: facts.PendingDeletion,\n",
-      "new": "\t\tFirstExposed: facts.FirstExposed, Suspended: false, PendingDeletion: facts.PendingDeletion,\n",
+      "old": "\t\tFirstExposed: facts.FirstExposed, Suspended: facts.Suspended, Closing: facts.Closing,\n",
+      "new": "\t\tFirstExposed: facts.FirstExposed, Suspended: false, Closing: facts.Closing,\n",
       "test": "internal/app ^TestCouponStoreFactsComposesSellerStateAndSuspension$",
       "why": "coupon adapter 丟棄 seller facts 的停權事實：停權店家的活動仍領得到、鎖得到（D8 修訂），測試要紅。"
     },
@@ -58,8 +58,8 @@
       "id": "qualify-ignores-store-suspension",
       "stack": "go-integration",
       "file": "backend/internal/modules/coupon/internal/qualify/qualify.go",
-      "old": "\t\tif fact.Suspended || fact.PendingDeletion {\n\t\t\treturn model.Precondition(ctx, model.ReasonStoreSuspended)\n\t\t}\n",
-      "new": "\t\tif fact.Suspended || fact.PendingDeletion {\n\t\t\t_ = fact.Suspended\n\t\t\t_ = fact.PendingDeletion\n\t\t}\n",
+      "old": "\t\tif fact.Suspended || fact.Closing {\n\t\t\treturn model.Precondition(ctx, model.ReasonStoreSuspended)\n\t\t}\n",
+      "new": "\t\tif fact.Suspended || fact.Closing {\n\t\t\t_ = fact.Suspended\n\t\t\t_ = fact.Closing\n\t\t}\n",
       "test": "internal/modules/coupon ^TestSuspendedStoreBlocksClaimAndLockButNotRedeem$",
       "why": "判定看到停權卻不擋：賣家發行的活動在店家停權期間仍可領、可鎖，測試要紅。"
     },
@@ -204,7 +204,7 @@
       "file": "backend/internal/httpapi/coupon/convert.go",
       "old": "if !ok {\n\t\t\treturn nil, fmt.Errorf(\"httpapi/coupon：名單裡的買家 %d 在 buyer 模組沒有資料\", id)\n\t\t}\n",
       "new": "_ = ok\n\t\t_ = fmt.Sprint\n",
-      "test": "internal/httpapi/coupon ^TestDesignatedBuyersDeletedIsEmptyNameAndMissingFailsTheRequest$",
+      "test": "internal/httpapi/coupon ^TestDesignatedBuyersDeletedAreOmittedAndMissingFailsTheRequest$",
       "why": "buyer 沒回的名單買家被補成空名稱，與已刪除無法分辨，測試要紅。"
     },
     {

@@ -12,4 +12,4 @@ payment 是收款與付款的模組（ADR `docs/adr/2026-12-06-go-modular-monoli
 | `backend/docs/modules/payment/charges.md` | 付款、移動與對平 | §9 付款、§10 移動與訂單層級對平 |
 | `backend/docs/modules/payment/refunds.md` | 結果不明的收斂、退款 | §11 結果不明的收斂（ADR D68、計畫 D10）、§12 退款（計畫 3c；D4、D5 修訂、D10） |
 | `backend/docs/modules/payment/internals.md` | 發布的讀取介面、鎖順序、已知限制、過渡期介面 | §6 發布的讀取介面、§7 鎖順序、§8 已知限制、§13 過渡期給舊服務的介面（計畫 B2 步驟 4） |
-| `backend/docs/modules/payment/disputes.md` | 信用卡爭議（B8 步驟 11f） | §14 爭議 |
+| `backend/docs/modules/payment/disputes.md` | 信用卡爭議 | §14 爭議 |

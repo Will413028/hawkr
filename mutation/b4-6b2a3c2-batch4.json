@@ -31,8 +31,8 @@
       "id": "review-diagnosis-hidden-and-taken-down-swapped",
       "stack": "go-integration",
       "file": "backend/internal/modules/review/internal/write/write.go",
-      "old": "case existing.Hidden:\n\t\treturn model.WithReason(apperr.FailedPrecondition(\"the review is hidden\"), model.ReasonHidden)\n\tcase existing.ReplyTakenDown:",
-      "new": "case existing.ReplyTakenDown:\n\t\treturn model.WithReason(apperr.FailedPrecondition(\"the review is hidden\"), model.ReasonHidden)\n\tcase existing.Hidden:",
+      "old": "case existing.Hidden:\n\t\treturn model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the review is hidden\"), model.ReasonHidden)\n\tcase existing.ReplyTakenDown:",
+      "new": "case existing.ReplyTakenDown:\n\t\treturn model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the review is hidden\"), model.ReasonHidden)\n\tcase existing.Hidden:",
       "test": "internal/modules/review ^TestReplyRefusalIsDiagnosedAuthorInactiveThenHiddenThenReplyTakenDown$",
       "why": "判斷順序顛倒：隱藏與回覆下架同時成立時回覆下架被排在隱藏前面"
     },
@@ -40,8 +40,8 @@
       "id": "review-author-inactive-returns-hidden",
       "stack": "go-integration",
       "file": "backend/internal/modules/review/internal/write/write.go",
-      "old": "case existing.AuthorInactive:\n\t\treturn apperr.NotFound(\"%s\", text.ReviewNotFound(l))",
-      "new": "case existing.AuthorInactive:\n\t\treturn model.WithReason(apperr.FailedPrecondition(\"the review is hidden\"), model.ReasonHidden)",
+      "old": "case existing.AuthorInactive:\n\t\treturn apperr.ForUser(apperr.KindNotFound, text.ReviewNotFound(l))",
+      "new": "case existing.AuthorInactive:\n\t\treturn model.WithReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, \"the review is hidden\"), model.ReasonHidden)",
       "test": "internal/modules/review ^TestReplyRefusalIsDiagnosedAuthorInactiveThenHiddenThenReplyTakenDown$",
       "why": "作者已停用回 REVIEW_HIDDEN 而不是 not_found"
     },
@@ -148,8 +148,8 @@
       "id": "im-evidence-notfound-kind-changed",
       "stack": "go-integration",
       "file": "backend/internal/modules/im/im.go",
-      "old": "return apperr.NotFound(\"%s\", text.HideMessageNotFound())",
-      "new": "return apperr.FailedPrecondition(\"%s\", text.HideMessageNotFound())",
+      "old": "return apperr.ForUser(apperr.KindNotFound, text.HideMessageNotFound())",
+      "new": "return apperr.ForUser(apperr.KindFailedPrecondition, text.HideMessageNotFound())",
       "test": "internal/modules/im ^TestReportEvidenceFreezeMissingMessageReturnsCatalogNotFound$",
       "why": "聊天證據目標不存在不再是 NotFound，moderation 的 reportEvidenceError 就認不出來"
     },
@@ -157,8 +157,8 @@
       "id": "im-evidence-notfound-sentence-swapped",
       "stack": "go-integration",
       "file": "backend/internal/modules/im/im.go",
-      "old": "return apperr.NotFound(\"%s\", text.HideMessageNotFound())",
-      "new": "return apperr.NotFound(\"%s\", text.HideNotHidden())",
+      "old": "return apperr.ForUser(apperr.KindNotFound, text.HideMessageNotFound())",
+      "new": "return apperr.ForUser(apperr.KindNotFound, text.HideNotHidden())",
       "test": "internal/modules/im ^TestReportEvidenceFreezeMissingMessageReturnsCatalogNotFound$",
       "why": "聊天證據目標不存在換成別的目錄句子"
     },
@@ -193,8 +193,8 @@
       "id": "review-evidence-notfound-kind-changed",
       "stack": "go-integration",
       "file": "backend/internal/modules/review/review.go",
-      "old": "return apperr.NotFound(\"%s\", text.HideReviewNotFound())",
-      "new": "return apperr.FailedPrecondition(\"%s\", text.HideReviewNotFound())",
+      "old": "return apperr.ForUser(apperr.KindNotFound, text.HideReviewNotFound())",
+      "new": "return apperr.ForUser(apperr.KindFailedPrecondition, text.HideReviewNotFound())",
       "test": "internal/modules/review ^TestReportEvidenceFreezeMissingTargetReturnsTypedNotFound$",
       "why": "評價證據目標不存在不再是 NotFound"
     },
@@ -202,8 +202,8 @@
       "id": "review-evidence-notfound-sentence-swapped",
       "stack": "go-integration",
       "file": "backend/internal/modules/review/review.go",
-      "old": "return apperr.NotFound(\"%s\", text.HideReviewNotFound())",
-      "new": "return apperr.NotFound(\"%s\", text.HideNotHidden())",
+      "old": "return apperr.ForUser(apperr.KindNotFound, text.HideReviewNotFound())",
+      "new": "return apperr.ForUser(apperr.KindNotFound, text.HideNotHidden())",
       "test": "internal/modules/review ^TestReportEvidenceFreezeMissingTargetReturnsTypedNotFound$",
       "why": "評價證據目標不存在換成別的目錄句子"
     },
@@ -233,24 +233,6 @@
       "new": "return nil, nil",
       "test": "internal/modules/review ^TestEvidenceFreezeInvalidCaptureIsPlainError$",
       "why": "無效的 capture 不再被拒絕，凍結在沒有持有者的情況下繼續"
-    },
-    {
-      "id": "arch-guard-drops-function-form-with-reason-exemption",
-      "stack": "go",
-      "file": "backend/internal/arch/apperr_literals.go",
-      "old": "if len(call.Args) == 2 {",
-      "new": "if false && len(call.Args) == 2 {",
-      "test": "internal/arch ^TestCheckApperrLiteralsFlagsSentencesOnly$",
-      "why": "model.WithReason(apperr.X(\"...\"), reason) 的函式形式不再被豁免，守門誤抓帶 reason 的呼叫"
-    },
-    {
-      "id": "arch-guard-drops-indexedfield-exemption",
-      "stack": "go",
-      "file": "backend/internal/arch/apperr_literals.go",
-      "old": " || sel.Sel.Name == \"IndexedField\"",
-      "new": "",
-      "test": "internal/arch ^TestCheckApperrLiteralsFlagsSentencesOnly$",
-      "why": "apperr.IndexedField 的欄位路徑字串不再被豁免，守門誤抓欄位路徑"
     }
   ]
 }

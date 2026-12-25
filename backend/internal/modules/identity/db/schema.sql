@@ -10,16 +10,20 @@ CREATE TABLE identity.accounts (
     suspended_at  TIMESTAMPTZ,
     deleted_at    TIMESTAMPTZ,
     deletion_pending_at TIMESTAMPTZ,
+    erasable_at   TIMESTAMPTZ,
     preferred_locale TEXT      NOT NULL DEFAULT 'zh-TW',
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     CONSTRAINT accounts_preferred_locale_check CHECK (preferred_locale IN ('zh-TW', 'en')),
-    CONSTRAINT accounts_deleted_check CHECK (deleted_at IS NULL OR (email IS NULL AND self_entered_email IS NULL AND suspended_at IS NULL)),
+    CONSTRAINT accounts_deleted_check CHECK (deleted_at IS NULL OR suspended_at IS NULL),
+    CONSTRAINT accounts_erasable_check CHECK (erasable_at IS NULL OR (deleted_at IS NOT NULL AND email IS NULL AND self_entered_email IS NULL)),
     CONSTRAINT accounts_self_entered_email_check CHECK (
         self_entered_email = lower(self_entered_email) AND char_length(self_entered_email) <= 254 AND self_entered_email ~ '^[^@[:space:]]+@[^@[:space:]]+$'
     ),
     CONSTRAINT accounts_deletion_pending_check CHECK (deleted_at IS NULL OR deletion_pending_at IS NULL)
 );
+
+CREATE INDEX idx_accounts_awaiting_erasure ON identity.accounts (id) WHERE deleted_at IS NOT NULL AND erasable_at IS NULL;
 
 CREATE TABLE identity.account_identities (
     provider       TEXT         NOT NULL,

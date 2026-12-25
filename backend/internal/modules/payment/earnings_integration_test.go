@@ -106,9 +106,10 @@ func TestARefundThatSucceededAndThenFailedBeforeTheTransferIsTheSellerGetsTheFul
 		t.Fatalf("退款狀態=%s", f.refundText(t, "status", r))
 	}
 	f.finishRefund(t, r, ChargeRefundFailed, "declined")
-	if f.refundText(t, "status", r) != "FAILED" || f.refundText(t, "failure_reason", r) != "provider_failed:declined" {
+	if f.refundText(t, "status", r) != "NEEDS_ACTION" || f.refundText(t, "failure_reason", r) != "provider_failed:declined" {
 		t.Fatalf("退款狀態=%s，原因=%s", f.refundText(t, "status", r), f.refundText(t, "failure_reason", r))
 	}
+	f.waive(t, r)
 	f.settle(t)
 	wantShape(t, f.movements(t, "E-12"), "TRANSFER:SUCCEEDED:100")
 	earn, err := f.module.OrderEarnings(ctx, 7, "E-12")
@@ -129,6 +130,7 @@ func TestARefundThatSucceededAndThenFailedAfterTheReversalIsTransferredBack(t *t
 	f.settle(t)
 	wantShape(t, f.movements(t, "E-13"), "TRANSFER:SUCCEEDED:100", "REVERSAL:SUCCEEDED:30")
 	f.finishRefund(t, r, ChargeRefundFailed, "declined")
+	f.waive(t, r)
 	f.settle(t)
 	wantShape(t, f.movements(t, "E-13"), "TRANSFER:SUCCEEDED:100", "REVERSAL:SUCCEEDED:30", "TRANSFER:SUCCEEDED:30")
 	earn, err := f.module.OrderEarnings(ctx, 7, "E-13")

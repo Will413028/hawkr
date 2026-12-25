@@ -10,8 +10,10 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
+	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type SelectInput struct {
@@ -31,18 +33,18 @@ func (s Selector) Select(ctx context.Context, in SelectInput) error {
 		buyer := in.BuyerID
 		req, err := q.LockRequestForBuyer(ctx, store.LockRequestForBuyerParams{ID: in.RequestID, BuyerID: &buyer})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這張需求")
+			return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestNotFound(uitext.LocaleFrom(ctx)))
 		}
 		if err != nil {
 			return fmt.Errorf("search：鎖需求：%w", err)
 		}
 		if _, err := q.GetConversationByRequest(ctx, store.GetConversationByRequestParams{RequestID: in.RequestID, BuyerID: in.BuyerID}); errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這張需求的對話")
+			return apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestConversationNotFound(uitext.LocaleFrom(ctx)))
 		} else if err != nil {
 			return fmt.Errorf("search：讀取對話：%w", err)
 		}
 		if _, err := q.GetCandidateSetForBuyer(ctx, store.GetCandidateSetForBuyerParams{ID: in.CandidateSetID, RequestID: in.RequestID, BuyerID: in.BuyerID}); errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這個候選集")
+			return apperr.ForUser(apperr.KindNotFound, proctext.ErrorCandidateSetNotFound(uitext.LocaleFrom(ctx)))
 		} else if err != nil {
 			return fmt.Errorf("search：讀取候選集：%w", err)
 		}
@@ -51,7 +53,7 @@ func (s Selector) Select(ctx context.Context, in SelectInput) error {
 			return err
 		}
 		if !effective {
-			return apperr.VersionConflict("the candidate set is no longer valid").WithMetadata("conflictTarget", "candidate_set")
+			return apperr.DeveloperOnly(apperr.KindVersionConflict, "the candidate set is no longer valid").WithMetadata("conflictTarget", "candidate_set")
 		}
 		n, err := q.SetCandidateSelected(ctx, store.SetCandidateSelectedParams{
 			ID: in.CandidateID, Selected: in.Selected, Now: s.Now(), CandidateSetID: in.CandidateSetID, RequestID: in.RequestID, BuyerID: in.BuyerID,
@@ -60,7 +62,7 @@ func (s Selector) Select(ctx context.Context, in SelectInput) error {
 			return fmt.Errorf("search：設定勾選：%w", err)
 		}
 		if n == 0 {
-			return apperr.NotFound("找不到這個候選")
+			return apperr.ForUser(apperr.KindNotFound, proctext.ErrorCandidateNotFound(uitext.LocaleFrom(ctx)))
 		}
 		return nil
 	})

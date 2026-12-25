@@ -325,6 +325,7 @@ message ListAddressesRequest {
 message ListAddressesResponse {
   repeated Address addresses = 1;
   string next_page_token = 2;
+  repeated string enabled_region_codes = 3;
 }
 
 message GetAddressRequest {

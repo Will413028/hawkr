@@ -6,6 +6,7 @@ export const DELEGATED_HIDDEN_HREFS: ReadonlySet<string> = new Set([
 	"/seller-center/preview",
 	"/seller-center/notifications",
 	"/seller/measures",
+	"/seller/payouts",
 	"/seller/inquiries",
 	"/seller-center/blocked-buyers",
 	"/seller-center/delegation-activity",

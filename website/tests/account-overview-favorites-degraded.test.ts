@@ -84,6 +84,9 @@ async function renderOverview(items: Favorite[]): Promise<string> {
 	mock.module("@/features/account/screens/orders/OrderQuickActionDrawer", {
 		exports: { default: () => null },
 	});
+	mock.module("@/features/seller/payouts/PayoutsAccountEntry", {
+		exports: { default: () => null },
+	});
 	mock.module("@/features/seller/measures/MeasuresAccountEntry", {
 		exports: { default: () => null },
 	});

@@ -1,6 +1,7 @@
 "use client";
 
 import { catalogProductAvailability } from "@hawkr/ui-text/keys";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import AppIcon from "@/components/shared/AppIcon";
 import AppImage from "@/components/shared/AppImage";
@@ -25,6 +26,7 @@ export default function SellerCardProductRail({
 	status,
 }: SellerCardProductRailProps) {
 	const ut = useUiText();
+	const tError = useTranslations("errors.storefront");
 	const railRef = React.useRef<HTMLOListElement | null>(null);
 	useDragScroll(railRef);
 
@@ -71,7 +73,7 @@ export default function SellerCardProductRail({
 			{status === "unavailable" ? (
 				<div className="seller-card-products__empty">
 					<AppIcon name="bag" size={22} />
-					<p>商品暫時無法載入。</p>
+					<p>{tError("productsUnavailable")}</p>
 				</div>
 			) : products.length > 0 ? (
 				<ol ref={railRef} className="seller-card-products__rail">

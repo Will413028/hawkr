@@ -18,15 +18,19 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/intake"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func setupResolution(t *testing.T) *fixture {
@@ -37,16 +41,17 @@ func setupResolution(t *testing.T) *fixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "notification", Dir: Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
 	logs := &syncBuffer{}
 	log := slog.New(slog.NewTextHandler(logs, nil))
 	bus := events.NewBus()
-	id := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: time.Now, Logger: log})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Media: media.NewFake(), Now: time.Now, Logger: log})
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	q := nopReportingJobs{}
 	sl := seller.New(seller.Deps{
-		KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), Orders: dirNoOrders{}, ProductStores: dirNoProducts{}, ProfileProducts: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
+		KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: dirNoProducts{}, ProfileProducts: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log}),
 	})
 	resolver := NewResolver(buyers, sl, &fakeReporters{})
@@ -260,7 +265,7 @@ func TestStoreEventResolvesToTheOwnerAccountAndStore(t *testing.T) {
 
 	closedOwner, _ := f.newBuyer(t)
 	closedStore := f.openStore(t, closedOwner)
-	if _, err := f.sellerMod.CloseCurrent(ctx, closedOwner); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.sellerMod, closedOwner); err != nil {
 		t.Fatal(err)
 	}
 	f.accept(t, "test_store_comment", storeCommentParams{EventID: "closed", StoreID: closedStore, ActorBuyerID: actorBuyer})
@@ -281,7 +286,7 @@ func TestNewResolverReadsStoresAndStoreBlocksFromTheRealSeller(t *testing.T) {
 	_, blockedBuyer := f.newBuyer(t)
 	_, otherBuyer := f.newBuyer(t)
 	open, closed := f.openStore(t, openOwner), f.openStore(t, closedOwner)
-	if _, err := f.sellerMod.CloseCurrent(ctx, closedOwner); err != nil {
+	if _, err := sellerfixture.Close(ctx, f.db, f.sellerMod, closedOwner); err != nil {
 		t.Fatal(err)
 	}
 
@@ -538,5 +543,57 @@ func TestFanoutSkipsLateFollowersAndClampsAnOversizedChunk(t *testing.T) {
 	}
 	if n := f.inboxCount(t, lateAccount); n != 0 {
 		t.Fatalf("事件後才追蹤的買家有 %d 列，預期 0", n)
+	}
+}
+
+func TestAnIntentForAHeldDepartedRecipientKeepsItsParamsUntilReleased(t *testing.T) {
+	f := setupResolution(t)
+	ctx := context.Background()
+	_, actorBuyer := f.newBuyer(t)
+	owner, _ := f.newBuyer(t)
+	storeID := f.openStore(t, owner)
+	if _, err := sellerfixture.Close(ctx, f.db, f.sellerMod, owner); err != nil {
+		t.Fatal(err)
+	}
+	registry := preservation.New(f.db, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
+	if err := f.db.InTx(ctx, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Subject{Kind: preservation.SubjectStore, ID: storeID}, holder, preservation.Indefinite())
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.accept(t, "test_store_comment", storeCommentParams{EventID: "held", StoreID: storeID, ActorBuyerID: actorBuyer})
+	f.run(t)
+	const kept = `SELECT count(*) FROM notification.intents WHERE idempotency_key = 'test_store_comment:held' AND params <> '{}'::jsonb`
+	if f.inboxCount(t, owner) != 0 || f.count(t, `SELECT count(*) FROM notification.deliveries`) != 0 {
+		t.Fatal("已停用的收件人不送也不建收件匣")
+	}
+	if n := f.count(t, kept+` AND kept_account_id = $1 AND kept_store_id = $2`, owner, storeID); n != 1 {
+		t.Fatalf("保留中的意圖參數要留著並記下收件人：%d", n)
+	}
+	sweeper := purge.New(purge.Deps{DB: f.db, Jobs: f.jobs, Now: time.Now, StoreAccount: func(context.Context, int64) (int64, error) { return owner, nil }})
+	if err := sweeper.Recipient(ctx, purge.RecipientArgs{AccountID: owner}); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count(t, kept); n != 1 {
+		t.Fatal("解除前清除路徑也要留著")
+	}
+	if _, err := f.db.Pool().Exec(ctx, `UPDATE notification.intents SET created_at = now() - interval '200 days' WHERE idempotency_key = 'test_store_comment:held'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sweeper.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count(t, kept); n != 1 {
+		t.Fatal("保留中的意圖過期也不刪")
+	}
+	if err := f.db.InTx(ctx, func(ctx context.Context) error { return registry.Release(ctx, preservation.OwnerSeller, holder) }); err != nil {
+		t.Fatal(err)
+	}
+	if err := sweeper.Recipient(ctx, purge.RecipientArgs{AccountID: owner}); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count(t, kept); n != 0 {
+		t.Fatal("解除後要清掉參數")
 	}
 }

@@ -17,10 +17,7 @@ import {
 	type SubmitQuoteInput,
 	useSellerRfqCommands,
 } from "@/lib/hooks/useSellerRfqs";
-import {
-	useVersionConflict,
-	VERSION_CONFLICT_RELOAD_FAILED,
-} from "@/lib/hooks/useVersionConflict";
+import { useVersionConflict } from "@/lib/hooks/useVersionConflict";
 import { useDefaultErrorText } from "@/lib/i18n/ui-text";
 import { useNotificationToast } from "@/lib/notifications/toast-context";
 import { isUnknownOutcome, provesNotApplied } from "./outcome";
@@ -149,13 +146,9 @@ export default function QuoteForm({
 			setBasis(basisOf(latest));
 			return undefined;
 		},
-		notify: (message) =>
-			onNotice(
-				message === VERSION_CONFLICT_RELOAD_FAILED
-					? t("reloadFailed")
-					: message,
-			),
+		notify: onNotice,
 		notice: t("versionConflict"),
+		reloadFailed: t("reloadFailed"),
 	});
 
 	const finish = () => {

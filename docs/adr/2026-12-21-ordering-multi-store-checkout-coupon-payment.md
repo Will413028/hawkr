@@ -6,7 +6,7 @@
 | 領域 | fulfillment |
 | 日期 | 2026-12-21 |
 | 影響範圍 | `backend/internal/modules/{ordering,coupon,payment}`、`api/hawkr/{payment,admin/coupon}`、`backend/internal/httpapi/{ordering,payment,coupon}`、`backend/internal/app`、`website/lib/payments`、`admin/src/app/admin/coupons` |
-| 相關 | `docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`（D1–D14）；`docs/adr/2026-12-16-ordering-aftersales-mainline-rules.md`（N10、N11）；修訂 `docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md` D14 與 Followup；計畫 `backend/docs/plans/2026-12-16-b8-ordering.md`（D37、步驟 4） |
+| 相關 | `docs/adr/2026-12-16-ordering-b8-checkout-lifecycle-decisions.md`（D1–D14）；`docs/adr/2026-12-16-ordering-aftersales-mainline-rules.md`（N10、N11）；修訂 `docs/adr/2026-11-23-payment-module-charges-refunds-transfers.md` D14 與 Followup；計畫 `git show 92354b7f5:./backend/docs/plans/2026-12-16-b8-ordering.md`（D37、步驟 4） |
 
 ## 脈絡
 

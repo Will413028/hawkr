@@ -145,7 +145,7 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	return &Module{
-		evidence: evidence.New(d.DB, d.Media, d.Now, d.NewID),
+		evidence: evidence.New(d.DB, d.Media, evidenceParties(d.Buyers, d.Stores), d.Now, d.NewID),
 		write: write.New(write.Deps{
 			DB: d.DB, Events: d.Events, Media: d.Media, Jobs: d.Jobs, Buyers: d.Buyers, Stores: d.Stores, Orders: d.Orders,
 			NewID: d.NewID, Now: d.Now, Logger: d.Logger,
@@ -153,7 +153,7 @@ func New(d Deps) *Module {
 		read:   read.New(read.Deps{DB: d.DB}),
 		rating: rating.New(rating.Deps{DB: d.DB, Jobs: d.Jobs, Catalog: d.Catalog, Stores: d.Stores, NewID: d.NewID, Now: d.Now, Logger: d.Logger}),
 		purge: purge.New(purge.Deps{
-			DB: d.DB, Jobs: d.Jobs, Media: d.Media, Stores: d.Stores, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+			DB: d.DB, Jobs: d.Jobs, Media: d.Media, Stores: d.Stores, Buyers: d.Buyers, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		}),
 	}
 }
@@ -214,12 +214,22 @@ func (m *Module) StoreRatingStats(ctx context.Context, storeIDs []int64) (map[in
 
 func (m *Module) SweepPurge(ctx context.Context) (int, error) { return m.purge.Sweep(ctx) }
 
+func (m *Module) SweepHidden(ctx context.Context) (int, error) { return m.purge.SweepHide(ctx) }
+
 func (m *Module) OnBuyerDeletionRequested(ctx context.Context, e buyer.BuyerDeletionRequested) error {
-	return m.purge.EnqueuePurge(ctx, e.BuyerID)
+	return m.purge.EnqueueHide(ctx, e.BuyerID)
 }
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
+	return m.purge.EnqueueHide(ctx, e.BuyerID)
+}
+
+func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
 	return m.purge.EnqueuePurge(ctx, e.BuyerID)
+}
+
+func (m *Module) HideAuthor(ctx context.Context, buyerID int64) error {
+	return m.purge.Hide(ctx, buyerID)
 }
 
 func (m *Module) PurgeAuthor(ctx context.Context, buyerID int64) error {
@@ -321,7 +331,19 @@ func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) 
 
 func evidenceFreezeError(err error) error {
 	if errors.Is(err, evidence.ErrEvidenceTargetNotFound) {
-		return apperr.NotFound("%s", text.HideReviewNotFound())
+		return apperr.ForUser(apperr.KindNotFound, text.HideReviewNotFound())
 	}
 	return err
+}
+
+func evidenceParties(buyers Buyers, stores Stores) preservation.PartyAccounts {
+	return preservation.PartyAccounts{
+		Buyer: func(ctx context.Context, buyerID int64) (int64, error) {
+			return buyers.AccountIDByBuyerID(ctx, buyerID)
+		},
+		Store: func(ctx context.Context, storeID int64) (int64, error) {
+			st, err := stores.Store(ctx, storeID)
+			return st.AccountID, err
+		},
+	}
 }

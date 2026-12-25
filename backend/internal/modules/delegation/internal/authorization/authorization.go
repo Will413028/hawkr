@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/text"
 
 	"github.com/jackc/pgx/v5"
 
@@ -78,7 +79,7 @@ func toAuthorizationAuditEntry(e store.DelegationDelegationAuthorizationAuditLog
 
 func (m *Module) governingAdmin(ctx context.Context, adminID int64) (identity.Admin, error) {
 	if adminID <= 0 {
-		return identity.Admin{}, model.Deny(model.DenialAdminRequired, "缺少管理員身分")
+		return identity.Admin{}, model.DenyDeveloper(model.DenialAdminRequired, "admin identity is missing")
 	}
 	a, err := m.d.Identity.Admin(ctx, adminID)
 	if err != nil {
@@ -111,10 +112,10 @@ func (m *Module) DelegationAuthorizations(ctx context.Context, in model.ListDele
 	switch f.Status {
 	case model.AuthorizationAny, model.AuthorizationEffective, model.AuthorizationIneffective:
 	default:
-		return model.DelegationAuthorizationPage{}, model.Deny(model.DenialInvalidCommand, "status 篩選值不正確")
+		return model.DelegationAuthorizationPage{}, model.DenyDeveloper(model.DenialInvalidCommand, "status filter is invalid")
 	}
 	if f.StoreID != nil && *f.StoreID <= 0 {
-		return model.DelegationAuthorizationPage{}, model.Deny(model.DenialInvalidCommand, "storeId 不正確")
+		return model.DelegationAuthorizationPage{}, model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	}
 	p, err := p.Normalize()
 	if err != nil {
@@ -154,7 +155,7 @@ func (m *Module) DelegationAuthorizationOfStore(ctx context.Context, adminID, st
 		return model.DelegationAuthorizationPanel{}, err
 	}
 	if storeID <= 0 {
-		return model.DelegationAuthorizationPanel{}, model.Deny(model.DenialInvalidCommand, "storeId 不正確")
+		return model.DelegationAuthorizationPanel{}, model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	}
 	now := m.d.Now()
 	count, err := m.d.Session.ActiveSessionsOfStore(ctx, storeID, now)
@@ -186,24 +187,24 @@ func (m *Module) authorizationOfStore(ctx context.Context, q *store.Queries, sto
 func validateAuthorizationChange(in model.DelegationAuthorizationChange) error {
 	switch {
 	case in.StoreID <= 0:
-		return model.Deny(model.DenialInvalidCommand, "storeId 不正確")
+		return model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	case !in.Source.Valid():
-		return model.Deny(model.DenialInvalidCommand, "source 不在允許的選項內")
+		return model.DenyDeveloper(model.DenialInvalidCommand, "source is not an allowed value")
 	}
 	if n := utf8.RuneCountInString(in.SourceReference); n < 4 || n > 200 {
-		return model.Deny(model.DenialInvalidCommand, "sourceReference 長度必須介於 4 與 200 之間")
+		return model.Deny(model.DenialInvalidCommand, text.DelegationAdminSourceReferenceLength())
 	}
 	if !strings.ContainsAny(in.SourceReference, "0123456789") {
-		return model.Deny(model.DenialInvalidCommand, "sourceReference 必須包含至少一個數字")
+		return model.Deny(model.DenialInvalidCommand, text.DelegationAdminSourceReferenceDigit())
 	}
 	if n := utf8.RuneCountInString(in.OperationReason); n < 1 || n > 200 {
-		return model.Deny(model.DenialInvalidCommand, "operationReason 必須為 1–200 字")
+		return model.Deny(model.DenialInvalidCommand, text.DelegationAdminOperationReasonLength())
 	}
 	if err := model.ValidateCapabilities("grantedCapabilities", in.Capabilities); err != nil {
 		return err
 	}
 	if slices.Contains(in.Capabilities, model.CapabilityOrdersRefund) && !in.Source.SellerConsented() {
-		return model.Deny(model.DenialInvalidCommand, "授予 %s 時 source 必須是賣家同意的依據（合約或工單）", model.CapabilityOrdersRefund)
+		return model.Deny(model.DenialInvalidCommand, text.DelegationAdminAuthorizationConsentRequired())
 	}
 	return nil
 }
@@ -218,16 +219,16 @@ func (m *Module) GrantDelegationAuthorization(ctx context.Context, in model.Dele
 	}
 	now := m.d.Now()
 	if in.EffectiveUntil != nil && !in.EffectiveUntil.After(now) {
-		return model.GrantedAuthorization{}, model.Deny(model.DenialInvalidCommand, "effectiveUntil 必須晚於現在")
+		return model.GrantedAuthorization{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminEffectiveUntilPast())
 	}
 	st, err := m.d.StoreState(ctx, in.StoreID)
 	switch {
 	case err != nil:
 		return model.GrantedAuthorization{}, err
 	case !st.Found:
-		return model.GrantedAuthorization{}, model.Deny(model.DenialStoreNotDelegable, "此店家不存在或已刪除，無法開通代行營運")
+		return model.GrantedAuthorization{}, model.Deny(model.DenialStoreNotDelegable, text.DelegationAdminStoreGone())
 	case st.Closed:
-		return model.GrantedAuthorization{}, model.Deny(model.DenialStoreClosed, "%s", st.UnavailableText)
+		return model.GrantedAuthorization{}, model.Deny(model.DenialStoreClosed, st.UnavailableText)
 	}
 
 	var out model.GrantedAuthorization
@@ -244,7 +245,7 @@ func (m *Module) GrantDelegationAuthorization(ctx context.Context, in model.Dele
 			ApprovedByAdminID: in.AdminID,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return model.Deny(model.DenialAuthorizationAlreadyActive, "此店家已開通代行營運授權")
+			return model.Deny(model.DenialAuthorizationAlreadyActive, text.DelegationAdminAuthorizationActive())
 		}
 		if err != nil {
 			return fmt.Errorf("delegation：開通代行授權：%w", err)
@@ -283,11 +284,11 @@ func (m *Module) UpdateDelegationAuthorization(ctx context.Context, in model.Del
 		case err != nil:
 			return err
 		case !found:
-			return model.Deny(model.DenialAuthorizationNotFound, "找不到此店家的代行營運授權設定")
+			return model.Deny(model.DenialAuthorizationNotFound, text.DelegationAdminAuthorizationNotFound())
 		case before.RevokedAt != nil:
-			return model.Deny(model.DenialAuthorizationRevoked, "此店家的代行營運授權已撤回，請改用重新開通")
+			return model.Deny(model.DenialAuthorizationRevoked, text.DelegationAdminAuthorizationRevoked())
 		case in.EffectiveUntil != nil && !in.EffectiveUntil.After(before.EffectiveFrom):
-			return model.Deny(model.DenialInvalidCommand, "effectiveUntil 必須晚於授權生效時間")
+			return model.Deny(model.DenialInvalidCommand, text.DelegationAdminEffectiveUntilBeforeStart())
 		}
 		updated, err := q.UpdateDelegationAuthorization(ctx, store.UpdateDelegationAuthorizationParams{
 			Source: string(in.Source), SourceReference: in.SourceReference, GrantedCapabilities: model.FromCapabilities(in.Capabilities),
@@ -314,10 +315,10 @@ func (m *Module) RevokeDelegationAuthorization(ctx context.Context, in model.Del
 		return model.RevokedAuthorization{}, err
 	}
 	if in.StoreID <= 0 {
-		return model.RevokedAuthorization{}, model.Deny(model.DenialInvalidCommand, "storeId 不正確")
+		return model.RevokedAuthorization{}, model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	}
 	if n := utf8.RuneCountInString(in.Reason); n < 1 || n > 200 {
-		return model.RevokedAuthorization{}, model.Deny(model.DenialInvalidCommand, "revokeReason 必須為 1–200 字")
+		return model.RevokedAuthorization{}, model.Deny(model.DenialInvalidCommand, text.DelegationAdminAuthorizationRevokeReasonLength())
 	}
 	now := m.d.Now()
 	var out model.RevokedAuthorization
@@ -331,7 +332,7 @@ func (m *Module) RevokeDelegationAuthorization(ctx context.Context, in model.Del
 			return err
 		}
 		if !found {
-			return model.Deny(model.DenialAuthorizationNotFound, "找不到此店家的代行營運授權設定")
+			return model.Deny(model.DenialAuthorizationNotFound, text.DelegationAdminAuthorizationNotFound())
 		}
 		revoked, err := q.RevokeDelegationAuthorization(ctx, store.RevokeDelegationAuthorizationParams{
 			Now: now, RevokedByAdminID: in.AdminID, RevokeReason: in.Reason, TargetStoreID: in.StoreID,
@@ -368,7 +369,7 @@ func (m *Module) DelegationAuthorizationHistory(ctx context.Context, in model.De
 		return model.AuthorizationHistoryPage{}, err
 	}
 	if storeID <= 0 {
-		return model.AuthorizationHistoryPage{}, model.Deny(model.DenialInvalidCommand, "storeId 不正確")
+		return model.AuthorizationHistoryPage{}, model.DenyDeveloper(model.DenialInvalidCommand, "storeId is invalid")
 	}
 	p, err := p.Normalize()
 	if err != nil {
@@ -377,7 +378,7 @@ func (m *Module) DelegationAuthorizationHistory(ctx context.Context, in model.De
 	if _, ok, err := m.authorizationOfStore(ctx, q, storeID, m.d.Now()); err != nil {
 		return model.AuthorizationHistoryPage{}, err
 	} else if !ok {
-		return model.AuthorizationHistoryPage{}, model.Deny(model.DenialAuthorizationNotFound, "找不到此店家的代行營運授權設定")
+		return model.AuthorizationHistoryPage{}, model.Deny(model.DenialAuthorizationNotFound, text.DelegationAdminAuthorizationNotFound())
 	}
 	rows, err := q.ListDelegationAuthorizationAuditLogs(ctx, store.ListDelegationAuthorizationAuditLogsParams{
 		TargetStoreID: storeID, AfterCreatedAt: afterTime(p.After), AfterID: afterUUID(p.After),

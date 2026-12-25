@@ -65,7 +65,7 @@ func Of(sanctions *seller.Sanctions) (code, label string, err error) {
 		if !ok {
 			return "", "", fmt.Errorf("sellerreason：不認得的終止事由 %q", *m.TerminationGround)
 		}
-		return adminCode, label, nil
+		return adminCode, label.String(), nil
 	}
 	for _, m := range sanctions.Measures {
 		if m.Basis != seller.BasisRisk {
@@ -78,7 +78,7 @@ func Of(sanctions *seller.Sanctions) (code, label string, err error) {
 		if !ok {
 			return "", "", fmt.Errorf("sellerreason：不認得的風險類型 %q", *m.RiskGround)
 		}
-		return adminCode, label, nil
+		return adminCode, label.String(), nil
 	}
 	return "", "", nil
 }

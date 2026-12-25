@@ -164,7 +164,8 @@ func TestAssistantOrdersFillsEveryFieldTheAssistantDeclares(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if empty := emptyFields(reflect.ValueOf(got), "BuyerOrder"); len(empty) != 0 {
+	empty := slices.DeleteFunc(emptyFields(reflect.ValueOf(got), "BuyerOrder"), func(path string) bool { return path == "BuyerOrder.AfterSale.RefundCanceled" })
+	if len(empty) != 0 {
 		t.Fatalf("資料齊全時仍是空的欄位（接上資料或刪掉欄位）：%v", empty)
 	}
 	from := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
@@ -177,5 +178,18 @@ func TestAssistantOrdersFillsEveryFieldTheAssistantDeclares(t *testing.T) {
 	}
 	if got.SellerName != "店" || got.Shipments[0].TrackingNo != "T1" || got.Items[0].Title != "高麗菜" || got.Amount != 5 || got.ShippingFee != 9 {
 		t.Fatalf("OrderDetail = %+v", got)
+	}
+}
+
+func TestLatestAfterSaleGivesNoRefundAmountOnceTheRefundIsRevoked(t *testing.T) {
+	amount := int64(40)
+	for name, in := range map[string]ordering.AfterSales{
+		"return":       {ReturnRequests: []ordering.ReturnRequest{{Status: ordering.ReturnReceived, RefundAmount: &amount, RefundRevoked: true}}},
+		"not received": {NotReceivedReports: []ordering.NotReceivedReport{{Status: ordering.NotReceivedApproved, RefundAmount: &amount, RefundRevoked: true}}},
+	} {
+		got := latestAfterSale(in)
+		if got == nil || !got.RefundCanceled || got.RefundAmount != nil {
+			t.Errorf("%s = %+v", name, got)
+		}
 	}
 }

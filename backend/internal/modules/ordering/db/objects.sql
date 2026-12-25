@@ -9,11 +9,11 @@ FROM ordering.orders o
 CROSS JOIN LATERAL (
     SELECT SUM(x.amount)::bigint AS amount
     FROM (
-        SELECT r.refund_amount AS amount FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status = 'RECEIVED'
+        SELECT r.refund_amount AS amount FROM ordering.return_requests r WHERE r.order_id = o.id AND r.status = 'RECEIVED' AND r.refund_revoked_at IS NULL
         UNION ALL
-        SELECT n.refund_amount FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED'
+        SELECT n.refund_amount FROM ordering.not_received_reports n WHERE n.order_id = o.id AND n.status = 'APPROVED' AND n.refund_revoked_at IS NULL
         UNION ALL
-        SELECT s.amount FROM ordering.seller_refunds s WHERE s.order_id = o.id
+        SELECT s.amount FROM ordering.seller_refunds s WHERE s.order_id = o.id AND s.refund_revoked_at IS NULL
     ) x
 ) refunds;
 

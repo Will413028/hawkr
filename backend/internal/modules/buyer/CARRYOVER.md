@@ -20,7 +20,7 @@
 | goroutine 與 best effort 事件 | 容許丟事件 | 收藏計數不允許 | 同 transaction publish | 收藏、追蹤、瀏覽皆原子發布 |
 | AMQP confirm／tx 內 fan-out | 跨服務通知 | 模組內不成立 | tx 事件與持久 job | FanOut 有界 DELETE RETURNING 加事件；relay 步驟 4 |
 | restock dedup 表 | 重送 MQ | 狀態與 job 已可去重 | River unique job 加業務狀態 claim | B4-4c 起補貨由 catalog 的佇列 worker 直接呼叫 `FanOut`（`product.restock` 的 consumer 與 River job 已刪），冪等由 FanOut 的訂閱刪除 claim 保證（一次性訂閱，重送是 no-op）。relay 排入的送出 job（`legacy.rabbitmq_publish`）以 event_id 做 River unique：relay job 排入後才失敗而重跑時不重複送出（同樣的 24 小時窗；排入是 relay 的最後一步，重跑緊接在失敗之後） |
-| 每日一次 100 筆 PII cron | 過期資料清理 | 成立，單批不足且重啟不能重置等待 | 啟動補跑、時間窗去重、有序分批至耗盡 | River 每小時加 RunOnStart、ByPeriod=time.Hour；CLOSED 嚴格超過 30 天、buyer_id、注入 clock |
+| 每日一次 100 筆 PII cron | 過期資料清理 | 30 天等待期不成立：清除改由 identity 的放行事件決定（ADR `2026-12-25-account-erasure-separate-from-deletion.md`） | 放行事件排清除 job，定期掃描補跑 | `buyer.erase` 清一位；`buyer.cleanup_pii` 每小時加 RunOnStart、ByPeriod=time.Hour，以 buyer_id 游標掃 `erasable_at` 有值而未清的列 |
 | 地址筆數不設上限，client 讀到底 | 舊 REST 回整份清單 | 不成立：Connect 清單分頁，client 讀到底要靠「地址很少」的假設 | 設明確上限，清單一頁完整 | 每個買家最多 20 筆（W4），新增時在買家列鎖內檢查、超過回 failed_precondition（要先刪掉一筆，〈API 設計規範（Connect）〉§八）；上限寫在 proto 的 CreateAddress／ListAddresses 說明；清單預設頁大小 20，client 照 next_page_token 讀到底，上限調整時不會被截斷 |
 | 地址平鋪中文行政區字串（city、district、detail_address） | 儲存使用者自由輸入之縣市與行政區字串 | 不成立：中文行政區字串存在異體字（台／臺）、同名與改制問題，且無法精確關聯統計與地理資訊 | 結構化行政區代碼（如內政部代碼）加明細字串 | 改存國際地址欄組（region_code、postal_code、administrative_area、locality、address_line1、address_line2），台灣的縣市與鄉鎮市區存內政部 5 碼與 8 碼代碼並由 platform/postaladdr 驗證與推導郵遞區號；對外 API 共用 PostalAddress 訊息；legacy 邊界轉為中文回傳（ADR 2026-12-16-international-postal-address-model） |
 | 地址驗證（twaddr 的鄉鎮市區代碼檢查與明細長度，寫在 address 套件） | 收貨地址要擋掉不存在的地區與過長明細 | 成立；但國家不再只有台灣，規則依國家分派 | 單一驗證入口依國家資料驅動（libaddressinput、Stripe 地址欄） | 改由 platform/postaladdr 的 `Normalize(…, ForShipping(), …)` 驗證並正規化（台灣由縣市與鄉鎮市區推導郵遞區號），address 套件不再直接呼叫 twaddr |
@@ -63,7 +63,7 @@
 | 每次瀏覽發 ProductViewed | 商品瀏覽原始計數與通知來源 | 成立；visit 事件、13 的「瀏覽您的商品」，以及 seller A3b 計數均需要 | buyer 發原始事件，下游各自聚合 | 每次 RecordVisit 都發，事件不帶店家（商品所屬的店家不在請求路徑上解析：RecordVisit 因此不依賴商品服務；seller 7c 的重做，取代階段 4 把 `StoreID` 經入口帶進事件的做法）；seller 以事件追加原始瀏覽事件，店家由它的背景 job 解析（見 seller 的 CARRYOVER）；seller 通知節流／聚合屬 notification A8，依下列設計書 |
 | visit_history 不設筆數或期限 | 每個 buyer×product 僅需最後瀏覽時間 | 成立；upsert 使每 stint 筆數受 catalog 大小限制 | 複合鍵保留最後時間；以量測決定 cap／TTL | 維持無 cap／retention。觸發條件：單一買家超過 1,000 列，或 `ListVisits` 的 p95 超過 200 ms；量測要等部署後的監控（見第 19 列），第一次部署時一併加上這兩個指標 |
 | 地址標籤（label：HOME／COMPANY／OTHER，REQUIRED＋CHECK） | 有人設定（使用者選）或有人讀（畫面或下游） | 不成立：沒有畫面設定也沒有讀者，buyer-app 的選擇器 2026-07-16 品牌改版刪除（`d09f9fa61`），值全由 client 編造；legacy gRPC 轉送但沒有讀者 | ［外部，未查證］零售平台的地址標籤是使用者選的選填欄位；沒有功能就不存欄位 | 刪除（5c F1 α）；產品要讓買家替地址分類時以選填加回，同時做選擇器與顯示 |
-| buyer-app 地址 ID 以 `int` 保存（`address_repository.dart` 的 `int.parse`） | 契約的地址 `id` 是整數 | 不成立：契約 `id` 是不透明字串（AIP-122），`int` 是舊 REST 時期的形狀 | ［外部，AIP-122，本次未重新查證］業界把資源 ID 當不透明字串，client 不解析 | 保留；buyer-app 結帳改走 Connect（ordering 搬進單體）時改成 `String` |
+| buyer-app 地址 ID 以 `int` 保存（`address_repository.dart` 的 `int.parse`） | 契約的地址 `id` 是整數 | 不成立：契約 `id` 是不透明字串（AIP-122），`int` 是舊 REST 時期的形狀 | ［外部，AIP-122，本次未重新查證］業界把資源 ID 當不透明字串，client 不解析 | 不適用：buyer-app 已移除 |
 | 性別的「沒有填」（`GENDER_UNSPECIFIED` 當清除） | 契約要能表達沒有填 | 成立，但零值承載意義，與 Q4 相反 | AIP-126 零值不使用、AIP-149 只建議數值用 `optional`［外部］；本庫依 Q4 以欄位有沒有設值表達（`api-design-guidelines-connect.md` 的 `optional` 條） | 改 `optional`，`UNSPECIFIED` 回 `invalid_argument`（5d G1 α） |
 | 封鎖主鍵 tsid（舊 `social-service` 的 `user_blocks`） | 多服務各自發號 | 不成立；封鎖沒有 Java 消費端的 BIGINT 主鍵 | row-identity ADR：關聯用自然鍵的複合主鍵 | 複合主鍵：`blocked_buyers` (blocker_buyer_id, blocked_buyer_id)、`blocked_stores` (blocker_buyer_id, store_id)，加反向索引；沒有代理主鍵 |
 | 封鎖名單 OFFSET 分頁（`ListBlocks(limit, offset)`） | 名單可能很長，翻頁不重不漏 | 不成立：OFFSET 隨頁數變慢，翻頁中新增或解除會重複或漏列 | AIP-158 的 page token（keyset） | `ListBlockedBuyers`、`ListBlockedStores` 以 (created_at, 對象 ID) 降冪 keyset 分頁，cursor 驗證合法性 |
@@ -84,8 +84,8 @@
 | auth 與 business ID resolver | 入口驗證 | 成立，Redis 不成立 | 入口解一次身分 | 共用入口解析身分；步驟 4 將業務 ID 來源切至模組 |
 | envelope bizcode | 舊 client | 僅過渡成立 | Connect code/ErrorReason | 步驟 3 新契約、5 client |
 | offset page | REST 頁碼 | 新契約不成立 | AIP-158 | 模組關聯與地址 keyset，Connect 封裝 token；訂單過渡期讀完舊 RPC 的 offset 頁、排序後以雙欄 keyset 對外分頁 |
-| 未結訂單的狀態集合 | ordering 擁有訂單狀態與刪帳阻擋規則 | 過渡期成立 | 由 ordering 公開 API 判斷 | 暫讀 CodeMeta 的 OrderStatus 投影；ordering 搬進單體時重新評估，由其公開 API 提供規則，檢查移入刪帳 transaction |
-| 會員卡消費排序分頁 | 訂單仍在舊服務 | 過渡期成立 | 由擁有者提供穩定快照或 cursor | 每次請求讀取快照，依淨消費額降序、store_id 降序分頁；跨頁消費額變動可能造成重複或漏項。店家集合有界且 client 下拉刷新，接受此限制；ordering 搬進單體時重新評估 |
+| 未結訂單的狀態集合 | ordering 擁有訂單狀態與刪帳阻擋規則 | 成立 | 由 ordering 公開 API 判斷 | 沿用擁有者判斷：`accountdeletion` 經 `ordering.Reader` 的 `HasOpenOrders` 判斷，不讀 CodeMeta |
+| 會員卡消費排序分頁 | 排序鍵是跨模組彙總的淨消費額 | 成立 | 由擁有者提供穩定快照或 cursor | 每次請求讀取快照，依淨消費額降序、store_id 降序分頁；跨頁消費額變動可能造成重複或漏項。店家集合有界且 client 下拉刷新，接受此限制；重新評估條件：使用者回報重複或漏項，或量到讀取太慢 |
 | 資源版本與 etag | 前台並行編輯 profile、地址 | 成立 | 各 aggregate root 獨立版本，SQL CAS | buyer／address 分別比對；預設地址切換遞增兩側版本；頭像轉正前預檢且寫入時 CAS |
 | Redis caching | 跨服務延遲 | 未量測，單體不成立 | 索引查詢 | buyer 模組不加快取 |
 | request size／rate limit／trace | 外部入口 | 成立 | 共用 rpc middleware | 步驟 3 使用單體入口 |

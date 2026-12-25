@@ -1,5 +1,6 @@
 import type { StoreField } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { sellerStoreField } from "@hawkr/ui-text/keys";
+import { type ErrorRef, errorRef } from "../errors/coded";
 import { optionalText, type UiText } from "../i18n/ui-text";
 import type { CertificationSectionId, MissingItem } from "./kyc";
 import {
@@ -20,10 +21,19 @@ export const EMPTY_STORE_CONTACT: StoreContact = {
 	supportEmail: "",
 };
 
+export type StoreContactError = ErrorRef | string | null;
+
 export interface StoreContactErrors {
-	nameErr: string | null;
-	mobileErr: string | null;
-	emailErr: string | null;
+	nameErr: StoreContactError;
+	mobileErr: StoreContactError;
+	emailErr: StoreContactError;
+}
+
+export function storeContactErrorText(
+	refText: (ref: ErrorRef) => string,
+	error: StoreContactError,
+): string | null {
+	return error === null || typeof error === "string" ? error : refText(error);
 }
 
 export function storeContactErrors(contact: StoreContact): StoreContactErrors {
@@ -93,11 +103,18 @@ export function storeMissingItemsOf(
 
 export function submitPreconditionMessage(
 	ut: UiText,
+	refText: (ref: ErrorRef) => string,
 	missing: readonly StoreField[],
 	serverMessage: string,
 ): string {
 	const items = storeMissingItemsOf(ut, missing);
 	return items.length > 0
-		? `下列欄位尚未填寫：${items.map((item) => item.label).join("、")}`
+		? refText(
+				errorRef("certification.missingFields", {
+					fields: items
+						.map((item) => item.label)
+						.join(refText(errorRef("certification.listSeparator"))),
+				}),
+			)
 		: serverMessage;
 }

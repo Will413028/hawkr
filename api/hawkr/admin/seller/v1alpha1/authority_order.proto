@@ -134,6 +134,7 @@ message AuthorityOrder {
   repeated AuthorityOrderUnavailability revoke_unavailabilities = 24 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 處理來函的期限，只在 OPEN 時設（義務還在時才輸出）：開始時間是 receive_time，期限是登記時存下的 due_at。
   hawkr.common.v1alpha1.Deadline deadline = 25 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string missing_evidence_product_ids = 26 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // AuthorityOrderTarget 是來函指名的對象：帳號（任何帳號，不一定是賣家），選填店家與商品。

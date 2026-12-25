@@ -4,7 +4,7 @@
       "id": "secure-no-magic-byte-check",
       "stack": "go-integration",
       "file": "backend/internal/modules/media/internal/upload/secure_upload.go",
-      "old": "\tf, err := image.Detect(head)\n\tif err != nil {\n\t\treturn \"\", apperr.InvalidInputOn([]string{\"body\"}, \"%s\", text.MediaSecureContentUnsupported(loc(ctx)))\n\t}\n\treturn f.ContentType(), nil\n",
+      "old": "\tf, err := image.Detect(head)\n\tif err != nil {\n\t\treturn \"\", apperr.ForUser(apperr.KindInvalidInput, text.MediaSecureContentUnsupported(loc(ctx))).On(\"body\")\n\t}\n\treturn f.ContentType(), nil\n",
       "new": "\t_ = image.Detect\n\treturn pdfContentType, nil\n",
       "test": "internal/httpapi/media/characterization ^TestMonolithSecure$/^declared_pdf_that_is_arbitrary_bytes_is_rejected$",
       "why": "第 0 段不再依 magic bytes 辨認，任何位元組都當成 PDF：宣告 PDF 實為任意位元組的機敏上傳不再回 400"

@@ -29,7 +29,7 @@ func (s Service) List(ctx context.Context, storeID int64, pageSize int32, pageTo
 	if pageToken != "" {
 		t, ok := quote.DecodeToken(quote.TokenSellerPublications, pageToken)
 		if !ok {
-			return model.SellerPublicationPage{}, apperr.InvalidInputOn([]string{"page_token"}, "page_token 不是有效的分頁 token")
+			return model.SellerPublicationPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "page_token is not a valid page token").On("page_token")
 		}
 		after, id := time.UnixMicro(t.CreatedAt).UTC(), t.ID
 		params.AfterPublishedAt, params.AfterID = &after, &id
@@ -97,7 +97,7 @@ func (s Service) List(ctx context.Context, storeID int64, pageSize int32, pageTo
 			}
 			item := model.SellerPublicationItem{Summary: v.summary(), Payload: v.payload, Acceptance: mine[v.pub.ID]}
 			images = append(images, item.Payload.ReferenceImages)
-			facts := closureFacts{RequesterDeleted: v.pub.BuyerID == nil, RequestClosed: closed[v.pub.RequestID], DeadlinePassed: deadlinePassed(v.payload, now), ActiveAcceptance: activeAcceptance[v.pub.RequestID], RequestChanged: changed}
+			facts := closureFacts{RequesterDeleted: requesterGone(v.pub.BuyerID, v.pub.RequesterDeactivatedAt), RequestClosed: closed[v.pub.RequestID], DeadlinePassed: deadlinePassed(v.payload, now), ActiveAcceptance: activeAcceptance[v.pub.RequestID], RequestChanged: changed}
 			if st, ok := byPublication[v.pub.ID]; ok {
 				facts.Declined = st.WriteClosedAt != nil
 				if st.LatestVersion > 0 && st.ValidUntil != nil {
@@ -159,7 +159,7 @@ func (s Service) Get(ctx context.Context, storeID int64, publicationID uuid.UUID
 		if err != nil {
 			return err
 		}
-		facts := closureFacts{RequesterDeleted: v.pub.BuyerID == nil, RequestClosed: closed[v.pub.RequestID], DeadlinePassed: deadlinePassed(v.payload, s.Now()), ActiveAcceptance: active, RequestChanged: changed}
+		facts := closureFacts{RequesterDeleted: requesterGone(v.pub.BuyerID, v.pub.RequesterDeactivatedAt), RequestClosed: closed[v.pub.RequestID], DeadlinePassed: deadlinePassed(v.payload, s.Now()), ActiveAcceptance: active, RequestChanged: changed}
 		resp, err := q.GetSellerResponse(ctx, store.GetSellerResponseParams{PublicationID: publicationID, StoreID: storeID})
 		if errors.Is(err, pgx.ErrNoRows) {
 			out.WriteClosedReason = facts.cause()

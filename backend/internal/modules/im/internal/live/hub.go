@@ -126,7 +126,7 @@ func (h *Hub) Subscribe(ctx context.Context, p model.Party, cursors map[uuid.UUI
 		return nil, err
 	}
 	if len(cursors) > h.cfg.MaxCursors {
-		return nil, apperr.InvalidInputOn([]string{"Cursors"}, "%s", text.ImTooManyCursors(uitext.LocaleFrom(ctx)))
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.ImTooManyCursors(uitext.LocaleFrom(ctx))).On("Cursors")
 	}
 	h.mu.RLock()
 	down := h.down

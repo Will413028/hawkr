@@ -21,9 +21,12 @@ import (
 	adkmodel "google.golang.org/adk/v2/model"
 	"google.golang.org/genai"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/conversation"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/extract"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/resolver"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
@@ -705,3 +708,31 @@ func hasCJK(s string) bool {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+type deletingExtractor struct{ f *fixture }
+
+func (e deletingExtractor) Extract(context.Context, string, slots.Set) (slots.Patch, error) {
+	purger := retention.New(retention.Deps{
+		DB: e.f.d, Media: media.NewFake(), Canceller: run.Canceller{DB: e.f.d, Ledger: e.f.ledger(), Jobs: e.f.jobs},
+		Now: func() time.Time { return now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	conversations := conversation.Service{DB: e.f.d, Now: func() time.Time { return now }, Retention: purger}
+	if err := conversations.Delete(context.Background(), buyer, e.f.conversation); err != nil {
+		return slots.Patch{}, err
+	}
+	item := "帆布袋"
+	return slots.Patch{Item: &item}, nil
+}
+
+func TestDeletingTheConversationWhileTheModelRunsWritesNothingBack(t *testing.T) {
+	f := newFixture(t)
+	id := f.submit("我的電話是 0912345678", uitext.ZhTW)
+	if err := f.runWith(context.Background(), id, f.executor(deletingExtractor{f: f})); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"turns", "agent_runs", "agent_run_inputs", "agent_run_events", "conversations", "request_revisions"} {
+		if n := f.count("SELECT count(*) FROM procurement." + table); n != 0 {
+			t.Errorf("刪除後執行中的回覆寫回了 %s：%d 列", table, n)
+		}
+	}
+}

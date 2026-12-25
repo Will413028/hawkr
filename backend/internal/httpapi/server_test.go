@@ -3,14 +3,15 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountdeletion"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
@@ -52,7 +53,7 @@ func TestNewHandlerRequiresDelegation(t *testing.T) {
 }
 
 func TestNewHandlerRequiresSeller(t *testing.T) {
-	if _, err := NewHandler(Deps{Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}}), Deletion: &accountdeletion.Module{}}); err == nil {
+	if _, err := NewHandler(Deps{Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}}), Deletion: &offboarding.Module{}}); err == nil {
 		t.Fatal("缺少 Seller 時應回傳組裝錯誤")
 	}
 }

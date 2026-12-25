@@ -110,6 +110,11 @@ func (entitlements) Entitlement(context.Context, int64) (buyer.Entitlement, erro
 	return buyer.Entitlement{MonthlyAnswerLimit: 10, PeriodStart: start, PeriodEnd: start.AddDate(0, 1, 0)}, nil
 }
 
+type openBuyers struct{}
+
+func (openBuyers) LockNotClosed(context.Context, int64) error { return nil }
+func (openBuyers) LockActive(context.Context, int64) error    { return nil }
+
 type lateQueue struct{ q procurement.JobQueue }
 
 func (l *lateQueue) EnqueueJob(ctx context.Context, a river.JobArgs, o *river.InsertOpts) (int64, error) {
@@ -127,7 +132,7 @@ func newClient(t *testing.T, l *stubLLM) procurementv1alpha1connect.BuyerProcure
 	lq := &lateQueue{}
 	m := procurement.New(procurement.Deps{
 		DB: d, Now: time.Now, Logger: log, Jobs: lq, LLM: llm.NewModel(l, "stub", llm.Gemini), Taxonomy: taxonomy{},
-		Search: products{}, Sellers: stores{}, Entitlements: entitlements{}, Events: events.NewBus(), Media: media.NewFake(),
+		Search: products{}, Sellers: stores{}, Entitlements: entitlements{}, Events: events.NewBus(), Media: media.NewFake(), Buyers: openBuyers{},
 	})
 	workers := river.NewWorkers()
 	m.AddWorkers(workers)

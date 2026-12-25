@@ -1,0 +1,58 @@
+{
+ "mutants": [
+  {
+   "id": "capacity-uses-one-settlement-per-refund",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/payments.sql.go",
+   "old": "SUM(COALESCE(a.settlement_amount, round",
+   "new": "SUM(COALESCE((SELECT f.settlement_amount FROM payment.refund_attempts f WHERE f.refund_id = r.id ORDER BY f.created_at, f.id LIMIT 1), round",
+   "test": "internal/modules/payment ^TestACrossCurrencyDuplicateRefundTakesBothRealAmountsFromTheChargeCapacity$",
+   "why": "來源額度沒有逐次嘗試取入帳金額"
+  },
+  {
+   "id": "retry-erases-earlier-settlement",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/obligation.go",
+   "old": "attempt, err := q.InsertRefundAttempt(ctx, store.InsertRefundAttemptParams{ID: s.d.NewID(), RefundID: refundID, Now: now})",
+   "new": "if _, err := s.d.DB.Conn(ctx).Exec(ctx, \"UPDATE payment.refund_attempts SET settlement_amount = NULL, exchange_rate = NULL WHERE refund_id = $1\", refundID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tattempt, err := q.InsertRefundAttempt(ctx, store.InsertRefundAttemptParams{ID: s.d.NewID(), RefundID: refundID, Now: now})",
+   "test": "internal/modules/payment ^TestARetryKeepsTheSettlementAmountOfTheEarlierAttempt$",
+   "why": "重試清掉前一次嘗試的入帳金額"
+  },
+  {
+   "id": "ruling-change-voids-by-external-id",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/obligation.go",
+   "old": "ids, err := q.RefundIDsClosedByDispute(ctx, dispute.ID)\n\tif err != nil {\n\t\treturn err\n\t}\n\tfor _, id := range ids {\n\t\tr, err := q.RefundByID(ctx, id)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif _, _, err := lockOrder(ctx, q, r.PaymentOrderID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif _, err := q.LockRefund(ctx, id); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tclosure, err := activeClosure(ctx, q, id)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif closure == nil || closure.DisputeID == nil || *closure.DisputeID != dispute.ID {",
+   "new": "rows, err := s.d.DB.Conn(ctx).Query(ctx, \"SELECT c.refund_id FROM payment.refund_closures c JOIN payment.disputes d ON d.id = c.dispute_id WHERE c.voided_at IS NULL AND d.external_dispute_id = $1\", dispute.ExternalDisputeID)\n\tif err != nil {\n\t\treturn err\n\t}\n\tids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])\n\tif err != nil {\n\t\treturn err\n\t}\n\tfor _, id := range ids {\n\t\tr, err := q.RefundByID(ctx, id)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif _, _, err := lockOrder(ctx, q, r.PaymentOrderID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif _, err := q.LockRefund(ctx, id); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tclosure, err := activeClosure(ctx, q, id)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif closure == nil {",
+   "test": "internal/modules/payment ^TestAChangedRulingOnlyVoidsTheRecoveryOfThatDisputeRow$",
+   "why": "改判只比對金流商的爭議編號、不比對爭議列"
+  },
+  {
+   "id": "swept-payment-event-queues-refund-adopt",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/service.go",
+   "old": "\t\treturn routeUnknown, nil\n",
+   "new": "\t\treturn routeAdopted, enqueueRefundAdopt(ctx, s.d.Jobs, route)\n",
+   "test": "internal/modules/payment ^TestAnEventForAnUnknownPaymentEndsTheSameWhetherHandledOrSwept$",
+   "why": "對不回付款的付款事件被當成退款去對回"
+  },
+  {
+   "id": "handled-duplicate-stays-in-queue",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
+   "old": "WHERE d.resolution IS NULL",
+   "new": "WHERE d.id IS NOT NULL",
+   "test": "internal/modules/reviewqueue ^TestRefundsWaitingForActionAndOpenDuplicatesAreInTheQueueUntilHandled$",
+   "why": "處理過的重複退款仍在待辦"
+  },
+  {
+   "id": "refund-queue-wrong-due",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
+   "old": "r.status_changed_at + INTERVAL '24 hours', o.order_no",
+   "new": "r.status_changed_at + INTERVAL '48 hours', o.order_no",
+   "test": "internal/modules/reviewqueue ^TestRefundsWaitingForActionAndOpenDuplicatesAreInTheQueueUntilHandled$",
+   "why": "退款待辦期限不是 24 小時"
+  }
+ ]
+}

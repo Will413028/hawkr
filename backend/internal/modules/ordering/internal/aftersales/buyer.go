@@ -3,6 +3,7 @@ package aftersales
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 	"unicode/utf8"
@@ -13,8 +14,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type CreateReturnInput struct {
@@ -41,10 +44,10 @@ type ShipReturnInput struct {
 	TrackingNo  string
 }
 
-func optionalText(field, v string, limit int) (*string, error) {
+func optionalText(l uitext.Locale, field, v string, limit int) (*string, error) {
 	v = trimtext.Trim(v)
 	if utf8.RuneCountInString(v) > limit {
-		return nil, apperr.InvalidInputOn([]string{field}, "最多 %d 字", limit)
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.OrderingTextTooLong(l, text.OrderingTextTooLongArgs{Max: limit})).On(field)
 	}
 	if v == "" {
 		return nil, nil
@@ -52,14 +55,14 @@ func optionalText(field, v string, limit int) (*string, error) {
 	return &v, nil
 }
 
-func checkEvidenceTokens(tokens []string) error {
+func checkEvidenceTokens(l uitext.Locale, tokens []string) error {
 	if len(tokens) > model.MaxAfterSaleEvidence {
-		return apperr.InvalidInputOn([]string{"evidence_staged_tokens"}, "at most %d photos", model.MaxAfterSaleEvidence).
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("at most %d photos", model.MaxAfterSaleEvidence)).On("evidence_staged_tokens").
 			WithReason(apperr.ReasonAfterSaleEvidenceLimit)
 	}
 	for i, token := range tokens {
 		if trimtext.Trim(token) == "" || slices.Contains(tokens[:i], token) {
-			return apperr.InvalidInputOn([]string{apperr.IndexedField("evidence_staged_tokens", i)}, "照片不可空白或重複")
+			return apperr.ForUser(apperr.KindInvalidInput, text.OrderingEvidencePhotoDuplicate(l)).On(apperr.IndexedField("evidence_staged_tokens", i))
 		}
 	}
 	return nil
@@ -128,19 +131,19 @@ func (s *Service) replayedReport(ctx context.Context, orderID, requestID uuid.UU
 func (s *Service) CreateReturnRequest(ctx context.Context, in CreateReturnInput) (uuid.UUID, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
 	if in.Owner.BuyerID <= 0 || orderNo == "" {
-		return uuid.UUID{}, apperr.NotFound(notFoundOrder)
+		return uuid.UUID{}, orderNotFound(ctx)
 	}
 	if !in.Reason.Valid() {
-		return uuid.UUID{}, apperr.InvalidInputOn([]string{"reason"}, "請選擇退貨原因")
+		return uuid.UUID{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingReturnReasonRequired(uitext.LocaleFrom(ctx))).On("reason")
 	}
 	if in.RequestID == (uuid.UUID{}) {
-		return uuid.UUID{}, apperr.InvalidInputOn([]string{"request_id"}, "request_id 必填")
+		return uuid.UUID{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingRequestIdRequired(uitext.LocaleFrom(ctx))).On("request_id")
 	}
-	description, err := optionalText("description", in.Description, model.MaxCreateReturnRequestRequestDescriptionRunes)
+	description, err := optionalText(uitext.LocaleFrom(ctx), "description", in.Description, model.MaxCreateReturnRequestRequestDescriptionRunes)
 	if err != nil {
 		return uuid.UUID{}, err
 	}
-	if err := checkEvidenceTokens(in.EvidenceTokens); err != nil {
+	if err := checkEvidenceTokens(uitext.LocaleFrom(ctx), in.EvidenceTokens); err != nil {
 		return uuid.UUID{}, err
 	}
 	ref, err := s.orderRef(ctx, orderNo, buyerIs(in.Owner.BuyerID))
@@ -204,12 +207,12 @@ func (s *Service) CreateReturnRequest(ctx context.Context, in CreateReturnInput)
 func (s *Service) ReportNotReceived(ctx context.Context, in ReportNotReceivedInput) (uuid.UUID, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
 	if in.Owner.BuyerID <= 0 || orderNo == "" {
-		return uuid.UUID{}, apperr.NotFound(notFoundOrder)
+		return uuid.UUID{}, orderNotFound(ctx)
 	}
 	if in.RequestID == (uuid.UUID{}) {
-		return uuid.UUID{}, apperr.InvalidInputOn([]string{"request_id"}, "request_id 必填")
+		return uuid.UUID{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingRequestIdRequired(uitext.LocaleFrom(ctx))).On("request_id")
 	}
-	description, err := optionalText("description", in.Description, model.MaxReportNotReceivedRequestDescriptionRunes)
+	description, err := optionalText(uitext.LocaleFrom(ctx), "description", in.Description, model.MaxReportNotReceivedRequestDescriptionRunes)
 	if err != nil {
 		return uuid.UUID{}, err
 	}
@@ -247,7 +250,7 @@ func (s *Service) ReportNotReceived(ctx context.Context, in ReportNotReceivedInp
 		}
 		now := s.now()
 		if now.Before(reportable) {
-			return apperr.FailedPrecondition("the parcel is not overdue yet").
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the parcel is not overdue yet").
 				WithReason(apperr.ReasonNotReceivedTooEarly).
 				WithMetadata("reportableAt", reportable.UTC().Format(time.RFC3339))
 		}
@@ -322,9 +325,9 @@ func (s *Service) WithdrawAfterSale(ctx context.Context, buyerID int64, id uuid.
 	})
 }
 
-func returnShipment(r store.LockReturnRequestRow, in ShipReturnInput) (store.ShipReturnRequestParams, error) {
+func returnShipment(l uitext.Locale, r store.LockReturnRequestRow, in ShipReturnInput) (store.ShipReturnRequestParams, error) {
 	if r.ReturnCarrierCode == nil {
-		details, err := model.NewCarrierDetails(in.Carrier, in.CarrierName, in.TrackingNo)
+		details, err := model.NewCarrierDetails(l, in.Carrier, in.CarrierName, in.TrackingNo)
 		if err != nil {
 			return store.ShipReturnRequestParams{}, err
 		}
@@ -342,7 +345,7 @@ func returnShipment(r store.LockReturnRequestRow, in ShipReturnInput) (store.Shi
 		given = append(given, "tracking_no")
 	}
 	if len(given) > 0 {
-		return store.ShipReturnRequestParams{}, apperr.InvalidInputOn(given, "物流資料以退貨單為準，只需確認已寄出")
+		return store.ShipReturnRequestParams{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingReturnShipmentFixedByLabel(l)).On(given...)
 	}
 	return store.ShipReturnRequestParams{CarrierCode: r.ReturnCarrierCode, CarrierName: r.ReturnCarrierName, TrackingNo: r.ReturnTrackingNo}, nil
 }
@@ -356,7 +359,7 @@ func (s *Service) ShipReturn(ctx context.Context, in ShipReturnInput) error {
 		if model.ReturnStatus(r.Status) != model.ReturnApproved || r.ShipBackDueAt == nil || !now.Before(*r.ShipBackDueAt) {
 			return statusInvalid()
 		}
-		params, err := returnShipment(r, in)
+		params, err := returnShipment(uitext.LocaleFrom(ctx), r, in)
 		if err != nil {
 			return err
 		}

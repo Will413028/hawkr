@@ -33,8 +33,8 @@ import (
 
 type EvidenceImageUnavailableError = evidence.EvidenceImageUnavailableError
 
-func EvidenceImageUnavailableText(ctx context.Context) string {
-	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx)).Text
+func EvidenceImageUnavailableText(ctx context.Context) uitext.Message {
+	return text.EvidenceImageUnavailable(uitext.LocaleFrom(ctx))
 }
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -192,7 +192,7 @@ func New(d Deps) *Module {
 	if lc.Logger == nil {
 		lc.Logger = d.Logger
 	}
-	ev := evidence.New(d.DB, d.Media, d.Now, d.NewID)
+	ev := evidence.New(d.DB, d.Media, evidenceParties(d.Buyers, d.Stores), d.Now, d.NewID)
 	return &Module{
 		evidence: ev,
 		hub:      live.NewHub(rd, live.DBStreams{DB: d.DB}, lc), listenCfg: d.ListenConnConfig, pool: d.DB,
@@ -201,7 +201,7 @@ func New(d Deps) *Module {
 			NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		}),
 		read:  rd,
-		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Evidence: ev, NewID: d.NewID, Now: d.Now, Logger: d.Logger}),
+		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Evidence: ev, Buyers: d.Buyers, Stores: d.Stores, NewID: d.NewID, Now: d.Now, Logger: d.Logger}),
 	}
 }
 
@@ -295,7 +295,15 @@ func (m *Module) MessageParties(ctx context.Context, messageID uuid.UUID) (Conve
 }
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error {
+	return m.purge.EnqueueHide(ctx, e.BuyerID)
+}
+
+func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
 	return m.purge.EnqueueErase(ctx, PartyBuyer, e.BuyerID)
+}
+
+func (m *Module) HideBuyerMessages(ctx context.Context, buyerID int64) error {
+	return m.purge.Hide(ctx, buyerID)
 }
 
 func (m *Module) OnStoreRetired(ctx context.Context, e seller.StoreRetired) error {
@@ -307,6 +315,8 @@ func (m *Module) ErasePartyMessages(ctx context.Context, kind PartyKind, id int6
 }
 
 func (m *Module) SweepErase(ctx context.Context) (int, error) { return m.purge.Sweep(ctx) }
+
+func (m *Module) SweepHidden(ctx context.Context) (int, error) { return m.purge.SweepHide(ctx) }
 
 func (m *Module) AddWorkers(workers *river.Workers) {
 	purge.AddWorkers(workers, m.purge)
@@ -395,7 +405,19 @@ func (m *Module) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) 
 
 func evidenceFreezeError(err error) error {
 	if errors.Is(err, evidence.ErrReportTargetNotFound) {
-		return apperr.NotFound("%s", text.HideMessageNotFound())
+		return apperr.ForUser(apperr.KindNotFound, text.HideMessageNotFound())
 	}
 	return err
+}
+
+func evidenceParties(buyers Buyers, stores Stores) preservation.PartyAccounts {
+	return preservation.PartyAccounts{
+		Buyer: func(ctx context.Context, buyerID int64) (int64, error) {
+			return buyers.AccountIDByBuyerID(ctx, buyerID)
+		},
+		Store: func(ctx context.Context, storeID int64) (int64, error) {
+			st, err := stores.Store(ctx, storeID)
+			return st.AccountID, err
+		},
+	}
 }

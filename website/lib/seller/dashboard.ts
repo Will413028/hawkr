@@ -15,7 +15,8 @@ export async function fetchSellerDashboard(
 	client: () => SellerClient = sellerAppClient,
 ): Promise<SellerDashboard> {
 	const res = await client().getMyDashboard({});
-	if (!res.dashboard) throw new Error("GetMyDashboard 的回應沒有儀表板");
+	if (!res.dashboard)
+		throw new Error("GetMyDashboard response has no dashboard");
 	return res.dashboard;
 }
 

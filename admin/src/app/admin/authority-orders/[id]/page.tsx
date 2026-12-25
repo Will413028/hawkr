@@ -41,7 +41,7 @@ import { useAllMeasures } from "@/app/admin/violation-reports/use-all-measures";
 import { Button, DeadlineText, StatusBadge } from "@/components/UI";
 import { runAction } from "@/lib/connect-action";
 import { deadlineView } from "@/lib/deadline";
-import { connectErrorText } from "@/lib/error-text";
+import { connectErrorText, ShownError } from "@/lib/error-text";
 import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
 import { useScrollToHash } from "@/lib/use-scroll-to-hash";
 import {
@@ -56,7 +56,9 @@ import {
 	authorityStateText,
 	holdExtensionText,
 	holdUntilText,
+	MISSING_EVIDENCE_TITLE,
 	measureStoreOptions,
+	missingEvidenceText,
 	NO_SELLER_DATA_TEXT,
 	revokedText,
 	targetLabel,
@@ -144,7 +146,7 @@ export default function AuthorityOrderDetailPage() {
 			fallback: AUTHORITY_FAILED_TEXT,
 			conflictText: AUTHORITY_CONFLICT_TEXT,
 		});
-		if (!result.ok) throw new Error(result.text);
+		if (!result.ok) throw new ShownError(result.text);
 		setDialog(null);
 		setNotice(null);
 	};
@@ -386,6 +388,12 @@ export default function AuthorityOrderDetailPage() {
 						</li>
 					))}
 				</ul>
+				{order.missingEvidenceProductIds.length > 0 && (
+					<div role="status">
+						<strong>{MISSING_EVIDENCE_TITLE}</strong>
+						<p>{missingEvidenceText(order.missingEvidenceProductIds)}</p>
+					</div>
+				)}
 			</Section>
 
 			<Section id="authority-handling-title" icon="account_tree" title="處理">

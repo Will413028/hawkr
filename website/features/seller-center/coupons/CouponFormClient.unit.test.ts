@@ -92,6 +92,7 @@ vi.mock("@/lib/hooks/useHydrationSafeClientRender", () => ({
 }));
 vi.mock("@/lib/i18n/ui-text", () => ({
 	useDefaultErrorText: () => ({}),
+	useErrorRefText: () => (ref: { code: string }) => ref.code,
 }));
 vi.mock("@/lib/navigation/use-observed-router", () => ({
 	useObservedRouter: () => ({ push: mocks.push }),
@@ -105,6 +106,10 @@ vi.mock("./CouponRulesButton", () => ({ default: () => null }));
 
 import { IntlTestWrapper } from "@/tests/mocks/intl-test-wrapper";
 import CouponFormClient from "./CouponFormClient";
+
+vi.mock("next-intl", async (importOriginal) =>
+	(await import("@/tests/mocks/next-intl-zh-tw")).nextIntlZhTW(importOriginal),
+);
 
 beforeEach(() => {
 	mocks.createSellerCoupon.mockReset();

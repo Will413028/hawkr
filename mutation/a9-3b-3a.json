@@ -84,20 +84,11 @@
   {
    "id": "delete-skips-run-cancel",
    "stack": "go-integration",
-   "file": "backend/internal/modules/procurement/internal/conversation/conversation.go",
-   "old": "if err := s.Canceller.CancelAllOfRequest(ctx, buyerID, conv.RequestID); err != nil {",
+   "file": "backend/internal/modules/procurement/internal/retention/conversation.go",
+   "old": "if err := s.canceller.CancelAllOfRequest(ctx, conv.BuyerID, conv.RequestID); err != nil {",
    "new": "if err := error(nil); err != nil {",
-   "test": "internal/modules/procurement ^(TestDeleteConversationCancelsRunsIsIdempotentAndKeepsPublishedRfqs|TestDeleteConversationCancelsAWaitingRunAndItsInterrupt)$",
+   "test": "internal/modules/procurement ^(TestDeleteConversationCancelsRunsIsIdempotentAndKeepsPublishedRfqs|TestDeleteConversationRemovesAWaitingRunAndItsInterrupt)$",
    "why": "刪除對話不取消進行中與等待輸入的 run"
-  },
-  {
-   "id": "delete-waiting-runs-not-listed",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/procurement/internal/store/runs.sql.go",
-   "old": "status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED', 'WAITING_FOR_INPUT')",
-   "new": "status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED')",
-   "test": "internal/modules/procurement ^TestDeleteConversationCancelsAWaitingRunAndItsInterrupt$",
-   "why": "刪除對話漏掉等待輸入的 run，它的 PENDING 中斷留著"
   },
   {
    "id": "delete-owner-check-removed",
@@ -202,8 +193,8 @@
    "id": "start-search-ignores-deleted-conversation",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/search/start.go",
-   "old": "RequestID: in.RequestID, BuyerID: in.BuyerID}); errors.Is(err, pgx.ErrNoRows) {\n\t\treturn apperr.NotFound(\"找不到這個需求\")",
-   "new": "RequestID: in.RequestID, BuyerID: in.BuyerID}); false && errors.Is(err, pgx.ErrNoRows) {\n\t\treturn apperr.NotFound(\"找不到這個需求\")",
+   "old": "RequestID: in.RequestID, BuyerID: in.BuyerID}); errors.Is(err, pgx.ErrNoRows) {\n\t\treturn apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestNotFound(uitext.LocaleFrom(ctx)))",
+   "new": "RequestID: in.RequestID, BuyerID: in.BuyerID}); false && errors.Is(err, pgx.ErrNoRows) {\n\t\treturn apperr.ForUser(apperr.KindNotFound, proctext.ErrorRequestNotFound(uitext.LocaleFrom(ctx)))",
    "test": "internal/modules/procurement/internal/search ^TestStartIsNotFoundOnceTheConversationIsDeleted$",
    "why": "對話刪除後仍可開始候選搜尋"
   },
@@ -211,8 +202,8 @@
    "id": "candidate-search-read-ignores-deleted-conversation",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/search/read.go",
-   "old": "BuyerID: buyerID}); errors.Is(err, pgx.ErrNoRows) {\n\t\treturn model.CandidateSearch{}, notFound()",
-   "new": "BuyerID: buyerID}); false && errors.Is(err, pgx.ErrNoRows) {\n\t\treturn model.CandidateSearch{}, notFound()",
+   "old": "BuyerID: buyerID}); errors.Is(err, pgx.ErrNoRows) {\n\t\treturn model.CandidateSearch{}, notFound(uitext.LocaleFrom(ctx))",
+   "new": "BuyerID: buyerID}); false && errors.Is(err, pgx.ErrNoRows) {\n\t\treturn model.CandidateSearch{}, notFound(uitext.LocaleFrom(ctx))",
    "test": "internal/modules/procurement/internal/search ^TestGetCandidateSearchIsNotFoundOnceTheConversationIsDeleted$",
    "why": "對話刪除後仍讀得到候選搜尋結果"
   },

@@ -637,8 +637,6 @@ export const GetCampaignRequestSchema: GenMessage<GetCampaignRequest> = /*@__PUR
   messageDesc(file_hawkr_coupon_v1alpha1_coupon, 18);
 
 /**
- * DesignatedBuyer 是 DESIGNATED 名單裡的一位買家；暱稱由 buyer 補（買家已刪除時不設）。
- *
  * @generated from message hawkr.coupon.v1alpha1.DesignatedBuyer
  */
 export type DesignatedBuyer = Message<"hawkr.coupon.v1alpha1.DesignatedBuyer"> & {

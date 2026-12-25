@@ -344,6 +344,18 @@
 		"setup": {
 			"shellNotice": "請先建立賣場",
 			"menuNotice": "建立賣場後，即可使用賣家中心功能。"
+		},
+		"closing": {
+			"title": "商店關閉中",
+			"ownerNotice": "已停止接單。還有 {count} 筆訂單或售後未結束，全部結束後商店會自動關閉。",
+			"cancel": "取消關閉",
+			"cancelled": "已取消關閉，商店恢復營業。",
+			"terminationNotice": "合作已終止，已停止接單。訂單與售後全部結束後商店會關閉。終止生效後 6 個月內申覆成立，可恢復同一家店。",
+			"deletionNotice": "帳號刪除處理中，已停止接單。訂單與售後全部結束後會繼續刪除。",
+			"payoutNotice": "還有款項尚未撥出，請確認收款帳戶可以收款。",
+			"viewEarnings": "查看收入",
+			"closedTitle": "商店已關閉",
+			"dialog": "確認後立即停止接單，商店與商品不再公開。既有訂單與售後都結束後，商店才會正式關閉；在那之前可以取消關閉。正式關閉後無法復原，要再販售需重新申請開店。"
 		}
 	},
 	"home": {
@@ -1432,6 +1444,7 @@
 		"retry": "重試",
 		"noMatch": "找不到符合的訂單",
 		"deletedBuyer": "已刪除帳號",
+		"removed": "已清除",
 		"detail": {
 			"title": "訂單 #{orderNo}",
 			"back": "返回",
@@ -1466,7 +1479,12 @@
 			"toRecover": "待收回 {amount}",
 			"loading": "載入中…",
 			"failed": "無法讀取撥款資料",
-			"retry": "重試"
+			"retry": "重試",
+			"disputeOpen": "買家向銀行提出爭議，爭議金額 {amount}。如果買家勝訴，會從這筆訂單扣回，最多扣到你實際收到的金額。",
+			"disputePending": "買家向銀行提出爭議，平台正在確認金額。",
+			"disputeWon": "銀行爭議已結束，款項歸你。",
+			"disputeLost": "銀行爭議已結束，買家勝訴，爭議金額 {amount}。款項會從這筆訂單扣回，最多扣到你實際收到的金額。",
+			"disputeAbsorbed": "銀行爭議由平台承擔，不影響你的撥款。"
 		}
 	},
 	"checkout": {
@@ -1795,5 +1813,353 @@
 		"switchToBuyer": "切換到買家身分",
 		"goShopping": "前往賣場購物",
 		"sellerCenter": "賣家中心"
+	},
+	"addressFields": {
+		"country": "國家或地區",
+		"administrativeArea": "州／省／行政區",
+		"locality": "城市",
+		"postalCode": "郵遞區號"
+	},
+	"errors": {
+		"common": {
+			"actionFailed": "操作失敗，請稍後再試",
+			"versionReloadFailed": "無法載入最新版本，請重新整理後再試。",
+			"versionConflictApplication": "申請資料已在其他地方更新，已載入最新版本，你輸入的內容仍保留，請確認後再儲存。",
+			"versionConflictStore": "店家資料已在其他地方更新，已載入最新版本，你輸入的內容仍保留，請確認後再儲存。"
+		},
+		"upload": {
+			"cancelled": "上傳已取消",
+			"networkFailed": "上傳失敗，請檢查網路連線後再試",
+			"failed": "上傳失敗，請稍後再試",
+			"pollTimeout": "上傳處理逾時，請再試一次",
+			"imageOnly": "僅支援圖片檔案 (JPEG / PNG / WebP)",
+			"imageOrPdfOnly": "僅支援圖片或 PDF 檔案",
+			"tooLarge": "檔案太大（{size}），請壓縮到 10 MB 以下再試",
+			"imageUnreadable": "圖片讀取失敗"
+		},
+		"image": {
+			"loadFailed": "圖片載入失敗",
+			"cropUnsupported": "此瀏覽器不支援圖片裁切",
+			"processFailed": "圖片處理失敗，請再試一次",
+			"alphaUnsupported": "此瀏覽器不支援透明背景分析",
+			"avatarUnsupported": "此瀏覽器不支援頭像圖片處理",
+			"avatarFailed": "頭像圖片處理失敗，請再試一次",
+			"productSizeInvalid": "商品圖片尺寸無效",
+			"productFramingInvalid": "商品圖片取景設定無效",
+			"productUnsupported": "此瀏覽器不支援商品圖片處理",
+			"productFailed": "商品圖片處理失敗，請再試一次",
+			"coverUnsupported": "此瀏覽器不支援封面圖片處理",
+			"coverFailed": "封面圖片處理失敗，請再試一次"
+		},
+		"gif": {
+			"tooLarge": "GIF 超過 10 MB，請先縮小檔案後再試。",
+			"corrupt": "GIF 檔案已損壞或無法讀取。",
+			"tooComplex": "這個 GIF 的尺寸或動畫幀數太大，請縮小或縮短動畫後再試。",
+			"sizeInvalid": "GIF 圖片尺寸無效，請更換檔案。",
+			"frameSizeInvalid": "GIF 動畫畫面尺寸無效，請更換檔案。",
+			"cropInvalidRetry": "圖片取景範圍無效，請重試。",
+			"cropInvalidAdjust": "圖片取景範圍無效，請重新調整。",
+			"notAnimated": "選取的檔案不是 GIF 動畫。",
+			"ratioInvalid": "圖片輸出比例無效，請重試。",
+			"outputSizeInvalid": "圖片輸出尺寸無效，請重試。",
+			"browserUnsupported": "目前的瀏覽器無法處理 GIF 動畫，請更新瀏覽器後再試。",
+			"processFailed": "GIF 動畫處理失敗，請重試。",
+			"processFailedNotUploaded": "GIF 動畫處理失敗，原圖尚未上傳。請重試或更換圖片。",
+			"outputTooLargeShorten": "調整後的 GIF 超過 10 MB，請縮短動畫或改用較小的 GIF。",
+			"outputTooLargeReduce": "調整後的 GIF 超過 10 MB，請降低輸出尺寸或流暢度後再試。",
+			"noFrames": "GIF 沒有可讀取的動畫畫面。",
+			"editInvalid": "GIF 編輯設定無效，請重新調整。",
+			"decodeTooHeavy": "這段 GIF 的解碼處理量過大，請提早結束時間，或改用尺寸較小的原始 GIF。",
+			"structureMismatch": "GIF 檔案結構不一致，請更換檔案。",
+			"timingMismatch": "GIF 動畫時間結構不一致，請更換檔案。",
+			"tooManyFrames": "調整後的 GIF 畫面超過 180 幀，請降低流暢度或縮短動畫後再試。",
+			"tooHeavy": "GIF 處理量較大，請降低輸出尺寸、流暢度，或縮短動畫後再試。",
+			"frameUndecodable": "GIF 動畫畫面無法解碼。",
+			"frameIncomplete": "GIF 動畫畫面內容不完整。",
+			"tooShort": "GIF 至少需保留 0.02 秒，請延長選取範圍。",
+			"timingInvalid": "GIF 動畫時間無效，請更換檔案。",
+			"smoothnessInvalid": "請選擇有效的 GIF 動畫流暢度。",
+			"rangeInvalid": "請填寫有效的 GIF 開始與結束時間。",
+			"rangeOrder": "GIF 結束時間須晚於開始時間，且不能超過原動畫長度。",
+			"emptyRange": "選取的時間範圍沒有 GIF 畫面，請重新調整。"
+		},
+		"account": {
+			"addressVersionMissing": "地址資料不完整，請重新載入",
+			"birthDateInvalid": "生日格式不正確",
+			"buyerProfileMissing": "買家資料不存在",
+			"avatarUploadIncomplete": "頭像上傳尚未完成",
+			"addressMissing": "找不到要編輯的地址，請返回地址列表後重新進入",
+			"phoneRequired": "請輸入聯絡電話",
+			"receiverNameRequired": "請輸入收件人姓名",
+			"mobileInvalid": "請輸入 09 開頭的台灣手機號碼",
+			"countyRequired": "請選擇縣市",
+			"localityRequired": "請選擇鄉鎮市區",
+			"detailRequired": "請輸入詳細地址",
+			"detailTooLong": "詳細地址最長 255 字",
+			"countyUnknown": "縣市不在台灣行政區清單內",
+			"localityUnknown": "鄉鎮市區不在台灣行政區清單內",
+			"localityOutsideCounty": "「{town}」不屬於「{county}」",
+			"fieldTooLong": "內容太長，請縮短後再試",
+			"followedSellersDegraded": "部分追蹤的賣家資訊暫時載入不到，稍後重新整理即可；你的追蹤並沒有異動。",
+			"reviewPhotoLimit": "最多只能上傳 {limit} 張照片",
+			"recentLoadFailed": "載入瀏覽紀錄失敗",
+			"walletLoadFailed": "載入會員卡失敗",
+			"reviewsLoadFailed": "載入評價失敗，請稍後再試。",
+			"deleteFailed": "刪除帳號失敗，請稍後再試",
+			"notificationsOffline": "網路連線中斷，即時通知已暫停；恢復連線後會自動繼續同步。",
+			"notificationsInterrupted": "即時通知暫時中斷，我們正在重新讀取最新內容；若畫面仍未更新，請重新整理頁面。"
+		},
+		"seller": {
+			"signedOutPublicPage": "登入狀態已失效，無法更新公開商店頁",
+			"onboardingNotEmbedded": "收款開通頁面無法載入，請稍後再試",
+			"certificationDraftFailed": "無法建立認證草稿"
+		},
+		"procurement": {
+			"candidateSearchFailedTitle": "候選搜尋失敗",
+			"candidateSearchRetryHint": "請重新搜尋一次候選。",
+			"candidatesChangedTitle": "候選資料已更新",
+			"candidatesChangedHint": "請重新搜尋候選後再勾選。",
+			"searchPollTitle": "連線異常",
+			"searchPollHint": "暫時無法確認搜尋進度，請檢查網路連線後重試。",
+			"stopUnavailable": "目前無法確認這一輪的執行狀態，暫時不能停止",
+			"responseDeadlinePast": "回覆期限不能早於今天",
+			"priceRangeMismatch": "取得的區間與本次設定不一致，請重試。",
+			"priceConfirmFailedTitle": "目前無法完成價格確認",
+			"publishNoRecipients": "這筆詢價沒有可指定的對象，無法發布。",
+			"approvalFailedTitle": "無法取得發布核准",
+			"sendFailedTitle": "無法送出邀請",
+			"answerEmpty": "請先輸入答案。",
+			"answerTooLong": "單一條件最多 {max} 字。",
+			"answerDigitsOnly": "{field, select, quantity {數量} other {單價預算}}請只輸入數字，例如 50。",
+			"answerOutOfRange": "{field, select, quantity {數量} other {單價預算}}需介於 1 與 {max, number} 之間。",
+			"rangeAmountInvalid": "請輸入大於 0 的新台幣金額，最多保留兩位小數。",
+			"rangeOrder": "希望上限不可低於下限。",
+			"rangeIncomplete": "請完整填寫希望下限與上限。",
+			"noComparableRfq": "目前沒有可比較的詢價，請回到對話重新開始。",
+			"turnIdentityMismatch": "伺服器回應不屬於目前這筆需求，已停止套用。請重新整理後再試。",
+			"turnResultInvalid": "伺服器回應格式不完整，未套用這次結果。請保留原訊息後再試。",
+			"selectionUnconfirmed": "無法確認這筆候選的選取狀態，請重新搜尋後再操作。",
+			"restoreFailed": "無法讀取先前的需求，請重新開始。",
+			"refreshFailed": "無法重新讀取最新需求，請稍後再試",
+			"messageTooLong": "單則訊息上限 {max} 字",
+			"messageTooLongCount": "單則訊息上限 {max} 字，目前 {count} 字。",
+			"viewRevisionMismatch": "目前畫面不是這份需求版本，請回到對話重新整理。",
+			"previewSwitched": "需求已切換，舊的價格試算未套用。",
+			"approvalSwitched": "需求已切換，舊的核准結果未套用。",
+			"publishSwitched": "需求已切換，舊的發布結果未套用。",
+			"demoReasonNoRun": "這份需求還沒跑過候選搜尋，所以沒有收件名單。",
+			"demoReasonNoSelection": "候選搜尋跑過了，但買家一家都還沒勾選。",
+			"demoReasonFetchFailed": "讀不到那一輪候選搜尋的結果。",
+			"demoNoRecipients": "目前沒有收件名單。",
+			"demoMissingFields": "這份需求還缺 {missing}，請先回對話補齊再回來。",
+			"demoFieldItem": "品項",
+			"demoFieldQuantity": "數量",
+			"demoFieldUnit": "單位",
+			"demoListSeparator": "、",
+			"demoLoadFailed": "載入不到這份需求。確認 request_id 是這個帳號的，且對話還在。",
+			"demoPricesRequired": "三個價格都要填。",
+			"demoIdealInvalid": "理想價要是正整數。",
+			"demoMinInvalid": "可接受下限要是正整數。",
+			"demoMaxInvalid": "可接受上限要是正整數。",
+			"demoMinAboveMax": "下限不能高於上限。",
+			"demoIdealOutside": "理想價要落在可接受區間內。",
+			"demoPreviewUnconfirmed": "伺服器沒有回一份可確認的試算（{reason}）。",
+			"priceRestoreUnavailable": "重新整理後目前無法還原價格確認，需要重新核對。"
+		},
+		"coupon": {
+			"notFound": "找不到此優惠券，可能已被刪除或已失效。",
+			"nameRequired": "請輸入優惠券名稱。",
+			"minSpendInvalid": "最低消費門檻需為 0 或正整數。",
+			"percentInvalid": "折扣百分比需為 1–99 的整數。",
+			"percentCapRequired": "折扣百分比券必須設定大於 0 的單次折抵上限。",
+			"amountInvalid": "折抵金額需為大於 0 的整數。",
+			"startRequired": "請選擇開始時間。",
+			"expiryRequired": "請選擇到期時間。",
+			"startAfterExpiry": "開始時間不可晚於到期時間。",
+			"buyerRequired": "指定買家需至少選擇 1 位。"
+		},
+		"sellerDashboard": {
+			"loadFailed": "無法載入總覽資料",
+			"todosUnavailable": "暫時無法取得待辦",
+			"todosUnavailableHint": "重新整理頁面，或到訂單頁查看"
+		},
+		"storefront": {
+			"postImageUnavailable": "動態圖片無法顯示",
+			"postsUnavailable": "貼文暫時載入不到，請稍後再試。",
+			"previewUnavailable": "店面預覽暫時載入不到，請稍後再試。",
+			"productLoadFailed": "商品資料載入失敗",
+			"productLoadFailedHint": "請確認網路連線後再試一次。",
+			"productsUnavailable": "商品暫時無法載入。"
+		},
+		"review": {
+			"unavailable": "評價暫時載入不到，請稍後再試。",
+			"commentsLoadFailed": "評論載入失敗"
+		},
+		"sellerProfile": {
+			"changedElsewhere": "商店資料已在其他地方更新",
+			"conflictReloaded": "已載入最新版本，你輸入的內容仍保留，請確認後再儲存。",
+			"conflictReupload": "已載入最新版本，請重新上傳圖片。",
+			"websiteInvalid": "請輸入有效的網站網址，例如 https://example.com",
+			"saveFailed": "商店資訊儲存失敗",
+			"loadFailed": "無法載入商店資料",
+			"imageUploadFailed": "圖片上傳失敗",
+			"storeReadOnly": "商店目前無法編輯，這裡只能檢視",
+			"sessionReadOnly": "本工作階段沒有核發店面編輯權限，這裡只能檢視"
+		},
+		"certification": {
+			"cancelled": "認證申請已取消，請重新開始。",
+			"fieldsInvalid": "下列欄位格式不正確：{fields}",
+			"someFieldInvalid": "有欄位格式不正確，請檢查後再試。",
+			"draftCreateFailed": "建立認證草稿失敗",
+			"taxIdInvalid": "統一編號需為 8 位數字",
+			"registrationNotFound": "Hawkr 系統查無此統編資料，請手動填入公司資訊。",
+			"contactInvalid": "聯絡資料格式不正確，請檢查後再試。",
+			"notSaved": "認證資料尚未儲存完成，請稍後再試。",
+			"missingFields": "下列欄位尚未填寫：{fields}",
+			"contactEmailMissing": "下列欄位尚未填寫：金流商聯絡信箱",
+			"submitFailed": "送出認證失敗",
+			"listSeparator": "、",
+			"sentenceSeparator": "；"
+		},
+		"wallet": {
+			"transactionsLoadFailed": "交易明細載入失敗，請稍後再試。"
+		},
+		"aiImage": {
+			"promptRequired": "請先輸入提示詞"
+		},
+		"sellerChat": {
+			"ownStore": "這是你的商店，無法傳訊息給自己。",
+			"checkingIdentity": "正在確認商家身分，請稍候再試。",
+			"identityUnavailable": "目前無法確認商家身分，請稍後再試。"
+		},
+		"sellerShare": {
+			"shareUnsupported": "此瀏覽器不支援分享，已複製網址",
+			"shareFailed": "無法分享名片，請改用複製網址",
+			"copyFailed": "無法複製，請手動複製網址",
+			"cardNotReady": "名片尚未載入，請稍後再試",
+			"cardImageFailed": "名片圖片產生失敗，請稍後再試"
+		},
+		"subscribe": {
+			"unavailable": "訂閱暫時無法使用，請稍後再試。"
+		},
+		"measure": {
+			"loadFailed": "無法載入措施紀錄",
+			"loadFailedHint": "請檢查網路後再試一次。",
+			"notFound": "找不到這項措施",
+			"notFoundHint": "這項措施不存在，或不屬於目前的帳號。",
+			"appealConflict": "這項措施已更新，已載入最新內容，請確認後再送出申覆",
+			"appealUnavailable": "這項措施目前不能提出申覆",
+			"reloadFailed": "無法載入最新版本，請稍後再試。",
+			"remediationConflict": "這項措施已更新，已載入最新內容，請確認後再送出請求",
+			"remediationUnavailable": "這項措施目前不能請求解除"
+		},
+		"sellerLead": {
+			"phoneFormat": "請輸入至少 8 碼，可使用數字、加號、減號、括號或空格",
+			"submitFailed": "目前無法送出聯絡需求，請稍後再試，或改用<contact>聯繫合作顧問</contact>。"
+		},
+		"agreement": {
+			"outdated": "條款已更新，請重新整理頁面後再勾選。"
+		},
+		"contact": {
+			"paymentEmailRequired": "請輸入金流商聯絡信箱",
+			"emailInvalid": "Email 格式不正確",
+			"emailTooLong": "信箱最多 {max} 字",
+			"supportEmailRequired": "請輸入客服電子信箱",
+			"supportEmailTooLong": "客服電子信箱最多 {max} 字",
+			"phoneRequired": "請輸入聯絡電話",
+			"phoneInvalid": "電話格式不正確",
+			"mobileInvalid": "請輸入 09 開頭的 10 碼手機號碼",
+			"nameTooLong": "聯絡人姓名最多 {max} 字"
+		},
+		"store": {
+			"addressIncomplete": "請選擇縣市與鄉鎮市區",
+			"stateUnknown": "目前無法確認商店狀態，請重新整理後再試一次"
+		},
+		"shell": {
+			"assistantLoadTitle": "Hawkr Agent 暫時無法載入",
+			"assistantLoadDescription": "你的操作沒有送出。可以重新載入；若仍失敗，先返回訊息再試一次。",
+			"assistantReload": "重新載入",
+			"assistantBackToMessages": "返回訊息",
+			"assistantNotFoundTitle": "找不到這個 Hawkr Agent 紀錄",
+			"assistantNotFoundDescription": "這個對話網址無法載入。你可以開始新的對話，或回到訊息列表。",
+			"assistantStartNew": "開始新的對話",
+			"commerceTitle": "結帳路上出了點狀況",
+			"commerceDescription": "剛剛的頁面沒有載入成功——放心，不會因此重複扣款。",
+			"commerceHint": "再試一次，或回購物車確認商品後重新結帳。",
+			"commerceHome": "回購物車",
+			"sellerCenterTitle": "賣家後台載入時出了點狀況",
+			"sellerCenterDescription": "這個頁面沒有載入成功，你的商品與訂單資料都安全。再試一次，或回到後台首頁。",
+			"sellerCenterHome": "回後台首頁",
+			"measuresTitle": "措施與申覆載入時出了點狀況",
+			"measuresDescription": "這個頁面沒有載入成功，你的帳號資料都安全。再試一次，或回到措施與申覆。",
+			"measuresHome": "回措施與申覆",
+			"errorEyebrow": "暫時迷航",
+			"errorTitle": "糟糕，火箭偏離了航道",
+			"errorDescription": "頁面在路上出了點狀況，多半是暫時的。",
+			"errorHint": "再試一次，或先回首頁看看今天的新鮮事。",
+			"errorRetry": "再試一次",
+			"errorHome": "回到首頁",
+			"errorDigest": "錯誤代碼 {digest}",
+			"globalTitle": "糟糕，Hawkr 暫時迷航了",
+			"globalDescription": "頁面發生未預期的錯誤，多半是暫時的。",
+			"globalReload": "重新載入",
+			"imageUnavailable": "圖片無法顯示",
+			"toasterFailed": "通知元件載入失敗，操作結果可能不會顯示，請重新整理頁面。",
+			"menuFailed": "選單暫時載入失敗，請再試一次。",
+			"sellerNavFailed": "賣家導覽載入失敗",
+			"sellerMenuFailed": "賣家選單載入失敗",
+			"backgroundUnsupported": "此裝置不支援動態背景"
+		},
+		"date": {
+			"format": "格式不符，請用 YYYY/MM/DD 或民國年 YYY/MM/DD",
+			"outOfRange": "日期超出可選範圍"
+		},
+		"auth": {
+			"webViewUnsupported": "{source} 的內建瀏覽器不支援 Google 登入，也可直接改用 LINE 登入。",
+			"googleUnavailable": "Google 登入目前無法在此瀏覽器啟動，請改用其他瀏覽器開啟本頁。",
+			"currentApp": "目前的 App",
+			"webViewSheetUnsupported": "{source} 內建瀏覽器不支援 Google 登入，可使用 Chrome 或 LINE 繼續。",
+			"copyFailed": "無法自動複製，請使用 App 選單分享本頁。"
+		},
+		"chat": {
+			"imageFailed": "圖片無法載入",
+			"unavailable": "暫時無法載入",
+			"loadFailedTitle": "聊天室暫時無法載入",
+			"loadFailedDescription": "可能是網路暫時不穩，請重新載入聊天室。",
+			"assistantUnavailable": "Hawkr Agent 對話暫時無法載入",
+			"assistantUnavailableHint": "服務恢復後就會回來，你的對話沒有消失。"
+		},
+		"cart": {
+			"updating": "購物車更新中，請稍候再試",
+			"selectFirst": "請先選取可購買商品",
+			"couponsFailed": "優惠券載入失敗"
+		},
+		"discovery": {
+			"locationDenied": "無法取得定位權限，因此暫時不能排序附近商家。",
+			"feedFailedTitle": "動態暫時載入不到",
+			"feedFailedDescription": "目前畫面會保留，請稍後再試；資料恢復後會直接在這裡更新。",
+			"shareUnsupported": "分享連結尚未支援，請手動複製網址列",
+			"searchFailed": "搜尋內容暫時載入失敗",
+			"searchFailedHint": "輸入內容已保留，可以重新載入。",
+			"productsStale": "商品結果更新失敗，先顯示上次結果。",
+			"productsFailed": "商品結果暫時載入失敗",
+			"queryKeptHint": "搜尋文字已保留，可以重新載入。",
+			"suggestionsStale": "關鍵字建議更新失敗，先顯示上次結果。",
+			"suggestionsFailed": "關鍵字建議暫時載入失敗。",
+			"hashtagsFailed": "熱門標籤暫時無法載入，仍可直接輸入商品名稱搜尋。",
+			"postFailedTitle": "貼文暫時無法載入",
+			"postFailedDescription": "可能是網路暫時不穩，請再試一次。",
+			"categoryFailed": "分類更新失敗，請再試一次",
+			"priceRange": "最高價不可低於最低價",
+			"productDelisted": "商品已下架",
+			"delistedFromRecent": "這個商品目前已經下架或無法購買。你可以回到瀏覽紀錄看看其他商品。",
+			"delistedFromFavorite": "這個商品目前已經下架或無法購買。如果它原本在你的收藏清單裡，你可以一鍵移除這筆死連結。",
+			"restockSetFailed": "設定補貨通知失敗，請稍後再試",
+			"restockCancelFailed": "取消補貨通知失敗，請稍後再試",
+			"resultsUnavailable": " 的結果暫時無法載入",
+			"resultsStale": "搜尋結果更新失敗，先顯示上次結果。",
+			"resultsFailed": "搜尋結果暫時載入失敗",
+			"resultsFailedHint": "你的搜尋文字已保留，重新載入不會改變條件。"
+		}
 	}
 }

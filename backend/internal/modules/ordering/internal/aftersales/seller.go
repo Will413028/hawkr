@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
@@ -51,16 +52,16 @@ type SellerRefundInput struct {
 	Actor    *delegatedactor.Actor
 }
 
-func requiredText(field, v string, limit int) (string, error) {
+func requiredText(l uitext.Locale, field, v string, limit int) (string, error) {
 	v = trimtext.Trim(v)
 	if n := utf8.RuneCountInString(v); n < 1 || n > limit {
-		return "", apperr.InvalidInputOn([]string{field}, "必填，最多 %d 字", limit)
+		return "", apperr.ForUser(apperr.KindInvalidInput, text.OrderingTextRequired(l, text.OrderingTextRequiredArgs{Max: limit})).On(field)
 	}
 	return v, nil
 }
 
 func amountExceeded(currency string, limit int64) error {
-	return apperr.InvalidInputOn([]string{"refund_amount"}, "refund exceeds the refundable amount").
+	return apperr.DeveloperOnly(apperr.KindInvalidInput, "refund exceeds the refundable amount").On("refund_amount").
 		WithReason(apperr.ReasonRefundAmountExceeded).
 		WithMetadata("maxAmountMinor", strconv.FormatInt(limit, 10)).
 		WithMetadata("currency", currency)
@@ -138,7 +139,7 @@ func (s *Service) refundable(ctx context.Context, o order) (int64, error) {
 }
 
 func approvedBySeller(r store.LockReturnRequestRow) bool {
-	return r.RespondedAt != nil && model.ReturnStatus(r.Status) != model.ReturnRejected && r.ReturnAddressLine1 != nil
+	return r.RespondedAt != nil && model.ReturnStatus(r.Status) != model.ReturnRejected && r.ShipBackDueAt != nil
 }
 
 func underReturnLabel(err error) error {
@@ -150,28 +151,28 @@ func underReturnLabel(err error) error {
 	for i := range violations {
 		violations[i].Field = "return_label." + violations[i].Field
 	}
-	return apperr.InvalidInputFields(violations, "%s", e.Message)
+	return e.ForwardAsInvalidInput(violations...)
 }
 
-func returnShippingPayer(reason model.ReturnReasonCode, chosen model.ReturnShippingPayer) (model.ReturnShippingPayer, error) {
+func returnShippingPayer(l uitext.Locale, reason model.ReturnReasonCode, chosen model.ReturnShippingPayer) (model.ReturnShippingPayer, error) {
 	if reason.SellerPaysShipping() {
 		if chosen == model.ShippingPaidByBuyer {
-			return "", apperr.InvalidInputOn([]string{"shipping_payer"}, "這個退貨原因的寄回運費由賣家負擔")
+			return "", apperr.ForUser(apperr.KindInvalidInput, text.OrderingReturnShippingSellerPays(l)).On("shipping_payer")
 		}
 		return model.ShippingPaidBySeller, nil
 	}
 	if chosen != model.ShippingPaidByBuyer && chosen != model.ShippingPaidBySeller {
-		return "", apperr.InvalidInputOn([]string{"shipping_payer"}, "請選擇寄回運費由誰負擔")
+		return "", apperr.ForUser(apperr.KindInvalidInput, text.OrderingReturnShippingPayerRequired(l)).On("shipping_payer")
 	}
 	return chosen, nil
 }
 
-func checkReturnLabelPresence(payer model.ReturnShippingPayer, label *ReturnLabelInput) error {
+func checkReturnLabelPresence(l uitext.Locale, payer model.ReturnShippingPayer, label *ReturnLabelInput) error {
 	if payer == model.ShippingPaidBySeller && label == nil {
-		return apperr.InvalidInputOn([]string{"return_label"}, "寄回運費由賣家負擔時要附退貨單")
+		return apperr.ForUser(apperr.KindInvalidInput, text.OrderingReturnLabelRequired(l)).On("return_label")
 	}
 	if payer == model.ShippingPaidByBuyer && label != nil {
-		return apperr.InvalidInputOn([]string{"return_label"}, "寄回運費由買家負擔時不收退貨單")
+		return apperr.ForUser(apperr.KindInvalidInput, text.OrderingReturnLabelNotAllowed(l)).On("return_label")
 	}
 	return nil
 }
@@ -180,7 +181,7 @@ func (s *Service) ApproveReturnRequest(ctx context.Context, in ApproveReturnInpu
 	var details model.CarrierDetails
 	if in.Label != nil {
 		var err error
-		if details, err = model.NewCarrierDetails(in.Label.Carrier, in.Label.CarrierName, in.Label.TrackingNo); err != nil {
+		if details, err = model.NewCarrierDetails(uitext.LocaleFrom(ctx), in.Label.Carrier, in.Label.CarrierName, in.Label.TrackingNo); err != nil {
 			return underReturnLabel(err)
 		}
 	}
@@ -212,11 +213,11 @@ func (s *Service) ApproveReturnRequest(ctx context.Context, in ApproveReturnInpu
 		if model.ReturnStatus(r.Status) != model.ReturnRequested || !s.now().Before(r.RespondDueAt) {
 			return statusInvalid()
 		}
-		payer, err := returnShippingPayer(model.ReturnReasonCode(r.ReasonCode), in.Payer)
+		payer, err := returnShippingPayer(uitext.LocaleFrom(ctx), model.ReturnReasonCode(r.ReasonCode), in.Payer)
 		if err != nil {
 			return err
 		}
-		if err := checkReturnLabelPresence(payer, in.Label); err != nil {
+		if err := checkReturnLabelPresence(uitext.LocaleFrom(ctx), payer, in.Label); err != nil {
 			return err
 		}
 		address, err := s.d.Normalize(uitext.LocaleFrom(ctx), in.Address)
@@ -243,7 +244,7 @@ func (s *Service) ApproveReturnRequest(ctx context.Context, in ApproveReturnInpu
 }
 
 func (s *Service) RejectReturnRequest(ctx context.Context, storeID int64, id uuid.UUID, reason string) error {
-	reason, err := requiredText("reason", reason, model.MaxRejectReturnRequestRequestReasonRunes)
+	reason, err := requiredText(uitext.LocaleFrom(ctx), "reason", reason, model.MaxRejectReturnRequestRequestReasonRunes)
 	if err != nil {
 		return err
 	}
@@ -256,7 +257,7 @@ func (s *Service) RejectReturnRequest(ctx context.Context, storeID int64, id uui
 			return statusInvalid()
 		}
 		if !model.ReturnReasonCode(r.ReasonCode).Rejectable() {
-			return apperr.FailedPrecondition("this return reason cannot be rejected").WithReason(apperr.ReasonReturnRejectionNotAllowed)
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "this return reason cannot be rejected").WithReason(apperr.ReasonReturnRejectionNotAllowed)
 		}
 		if err := changed(s.q(ctx).RejectReturnRequest(ctx, store.RejectReturnRequestParams{ID: id, At: &now, RejectReason: &reason})); err != nil {
 			return err
@@ -304,9 +305,9 @@ func confirmedBySeller(r store.LockReturnRequestRow) bool {
 func (s *Service) ConfirmReturnReceipt(ctx context.Context, in ConfirmReturnInput) error {
 	reason := trimtext.Trim(in.Reason)
 	if utf8.RuneCountInString(reason) > model.MaxConfirmReturnReceiptRequestShortRefundReasonRunes {
-		return apperr.InvalidInputOn([]string{"short_refund_reason"}, "最多 %d 字", model.MaxConfirmReturnReceiptRequestShortRefundReasonRunes)
+		return apperr.ForUser(apperr.KindInvalidInput, text.OrderingTextTooLong(uitext.LocaleFrom(ctx), text.OrderingTextTooLongArgs{Max: model.MaxConfirmReturnReceiptRequestShortRefundReasonRunes})).On("short_refund_reason")
 	}
-	if err := checkEvidenceTokens(in.EvidenceTokens); err != nil {
+	if err := checkEvidenceTokens(uitext.LocaleFrom(ctx), in.EvidenceTokens); err != nil {
 		return err
 	}
 	ref, err := s.afterSaleRef(ctx, in.ReturnID, storeIs(in.StoreID))
@@ -333,13 +334,13 @@ func (s *Service) ConfirmReturnReceipt(ctx context.Context, in ConfirmReturnInpu
 			return statusInvalid()
 		}
 		if in.Currency != o.Currency {
-			return apperr.InvalidInputOn([]string{"refund_amount"}, "退款幣別與訂單不符")
+			return apperr.ForUser(apperr.KindInvalidInput, text.OrderingRefundCurrencyMismatch(uitext.LocaleFrom(ctx))).On("refund_amount")
 		}
 		limit, err := s.refundable(ctx, o)
 		if err != nil {
 			return err
 		}
-		if err := checkReturnRefund(o.Currency, in.Amount, limit, reason, assets); err != nil {
+		if err := checkReturnRefund(uitext.LocaleFrom(ctx), o.Currency, in.Amount, limit, reason, assets); err != nil {
 			return err
 		}
 		if err := s.insertEvidence(ctx, r.ID, model.EvidenceSellerInspection, assets); err != nil {
@@ -356,27 +357,27 @@ func (s *Service) ConfirmReturnReceipt(ctx context.Context, in ConfirmReturnInpu
 	return err
 }
 
-func checkReturnRefund(currency string, amount, limit int64, reason string, assets []media.ConfirmedAsset) error {
+func checkReturnRefund(l uitext.Locale, currency string, amount, limit int64, reason string, assets []media.ConfirmedAsset) error {
 	if amount > limit {
 		return amountExceeded(currency, limit)
 	}
 	if minimum := model.MinimumReturnRefund(limit); amount < minimum {
-		return apperr.InvalidInputOn([]string{"refund_amount"}, "refund is below the floor").
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "refund is below the floor").On("refund_amount").
 			WithReason(apperr.ReasonRefundAmountTooLow).
 			WithMetadata("minAmountMinor", strconv.FormatInt(minimum, 10)).
 			WithMetadata("currency", currency)
 	}
 	if amount == limit {
 		if reason != "" || len(assets) > 0 {
-			return apperr.InvalidInputOn([]string{"short_refund_reason"}, "全額退款不需要扣款原因與照片")
+			return apperr.ForUser(apperr.KindInvalidInput, text.OrderingFullRefundTakesNoDeduction(l)).On("short_refund_reason")
 		}
 		return nil
 	}
 	if reason == "" {
-		return apperr.InvalidInputOn([]string{"short_refund_reason"}, "a deduction needs a reason").WithReason(apperr.ReasonRefundShortReasonRequired)
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "a deduction needs a reason").On("short_refund_reason").WithReason(apperr.ReasonRefundShortReasonRequired)
 	}
 	if len(assets) == 0 {
-		return apperr.InvalidInputOn([]string{"evidence_staged_tokens"}, "a deduction needs a photo").WithReason(apperr.ReasonAfterSaleEvidenceRequired)
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "a deduction needs a photo").On("evidence_staged_tokens").WithReason(apperr.ReasonAfterSaleEvidenceRequired)
 	}
 	return nil
 }
@@ -441,7 +442,7 @@ func (s *Service) ApproveNotReceivedReport(ctx context.Context, storeID int64, i
 }
 
 func (s *Service) RejectNotReceivedReport(ctx context.Context, storeID int64, id uuid.UUID, reason string) error {
-	reason, err := requiredText("reason", reason, model.MaxRejectNotReceivedReportRequestReasonRunes)
+	reason, err := requiredText(uitext.LocaleFrom(ctx), "reason", reason, model.MaxRejectNotReceivedReportRequestReasonRunes)
 	if err != nil {
 		return err
 	}
@@ -472,14 +473,14 @@ func (s *Service) RejectNotReceivedReport(ctx context.Context, storeID int64, id
 func (s *Service) RefundSellerOrder(ctx context.Context, in SellerRefundInput) (model.SellerRefund, error) {
 	orderNo := trimtext.Trim(in.OrderNo)
 	if in.StoreID <= 0 || orderNo == "" {
-		return model.SellerRefund{}, apperr.NotFound(notFoundOrder)
+		return model.SellerRefund{}, orderNotFound(ctx)
 	}
-	reason, err := requiredText("reason", in.Reason, model.MaxRefundSellerOrderRequestReasonRunes)
+	reason, err := requiredText(uitext.LocaleFrom(ctx), "reason", in.Reason, model.MaxRefundSellerOrderRequestReasonRunes)
 	if err != nil {
 		return model.SellerRefund{}, err
 	}
 	if in.Amount <= 0 {
-		return model.SellerRefund{}, apperr.InvalidInputOn([]string{"amount"}, "退款金額必須大於 0")
+		return model.SellerRefund{}, apperr.ForUser(apperr.KindInvalidInput, text.OrderingRefundAmountNotPositive(uitext.LocaleFrom(ctx))).On("amount")
 	}
 	ref, err := s.orderRef(ctx, orderNo, storeIs(in.StoreID))
 	if err != nil {
@@ -493,7 +494,7 @@ func (s *Service) RefundSellerOrder(ctx context.Context, in SellerRefundInput) (
 		}
 		q := s.q(ctx)
 		if model.Status(o.Status) != model.StatusShipped {
-			return apperr.FailedPrecondition("only a shipped, unfinished order can be refunded").WithReason(apperr.ReasonOrderStatusInvalid)
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "only a shipped, unfinished order can be refunded").WithReason(apperr.ReasonOrderStatusInvalid)
 		}
 		open, err := q.HasOpenAfterSale(ctx, o.ID)
 		if err != nil {
@@ -503,7 +504,7 @@ func (s *Service) RefundSellerOrder(ctx context.Context, in SellerRefundInput) (
 			return alreadyOpen()
 		}
 		if in.Currency != o.Currency {
-			return apperr.InvalidInputOn([]string{"amount"}, "退款幣別與訂單不符")
+			return apperr.ForUser(apperr.KindInvalidInput, text.OrderingRefundCurrencyMismatch(uitext.LocaleFrom(ctx))).On("amount")
 		}
 		limit, err := s.refundable(ctx, o)
 		if err != nil {

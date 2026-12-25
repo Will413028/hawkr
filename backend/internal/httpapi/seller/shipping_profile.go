@@ -12,6 +12,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 )
 
@@ -270,7 +271,7 @@ func (h *App) DeleteMyShippingProfile(ctx context.Context, req *connect.Request[
 }
 
 func (h *App) ListShippingZoneTemplates(_ context.Context, _ *connect.Request[pb.ListShippingZoneTemplatesRequest]) (*connect.Response[pb.ListShippingZoneTemplatesResponse], error) {
-	out := &pb.ListShippingZoneTemplatesResponse{Templates: []*pb.ShippingZoneTemplate{}}
+	out := &pb.ListShippingZoneTemplatesResponse{Templates: []*pb.ShippingZoneTemplate{}, EnabledRegionCodes: postaladdr.EnabledRegions()}
 	for _, t := range model.ShippingTemplates() {
 		tpl := &pb.ShippingZoneTemplate{Key: t.Key}
 		for _, m := range t.Members {

@@ -485,6 +485,7 @@ export default function CandidateBrowser({
 	headingRef,
 }: CandidateBrowserProps) {
 	const ut = useUiText();
+	const te = useTranslations("errors.procurement");
 	const [query, setQuery] = React.useState("");
 
 	if (candidateSet.status === "FAILED") {
@@ -495,7 +496,7 @@ export default function CandidateBrowser({
 			>
 				<header className="assistant-artifact__head">
 					<h3 id="candidate-title" ref={headingRef} tabIndex={-1}>
-						候選搜尋失敗
+						{te("candidateSearchFailedTitle")}
 					</h3>
 				</header>
 				<div className="assistant-invalidated" role="alert">
@@ -507,7 +508,7 @@ export default function CandidateBrowser({
 								procurementRunFailureReason(candidateSet.failureReason),
 							) ?? null}
 						</strong>
-						<p>請重新搜尋一次候選。</p>
+						<p>{te("candidateSearchRetryHint")}</p>
 					</div>
 				</div>
 				<Button onClick={onRetrySearch}>重新搜尋</Button>
@@ -540,8 +541,8 @@ export default function CandidateBrowser({
 				<div className="assistant-invalidated" role="alert">
 					<AppIcon name="warning" size={20} aria-hidden="true" />
 					<div>
-						<strong>候選資料已更新</strong>
-						<p>請重新搜尋候選後再勾選。</p>
+						<strong>{te("candidatesChangedTitle")}</strong>
+						<p>{te("candidatesChangedHint")}</p>
 					</div>
 					<Button variant="bordered" color="default" onClick={onRetrySearch}>
 						重新搜尋

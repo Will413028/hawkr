@@ -40,7 +40,7 @@ func ParseVersion(field, raw string) (int32, error) {
 	}
 	v, err := strconv.ParseInt(raw, 10, 32)
 	if err != nil || v <= 0 {
-		return 0, apperr.InvalidInputOn([]string{field}, "%s 不是有效的版本", field)
+		return 0, apperr.DeveloperOnly(apperr.KindInvalidInput, field+" is not a valid version").On(field)
 	}
 	return int32(v), nil
 }
@@ -85,19 +85,25 @@ func (s Service) checkQuoteCurrency(ctx context.Context, storeID int64, currency
 		return err
 	}
 	if currency != storeCurrency {
-		return apperr.InvalidInputOn([]string{"Currency"}, "報價的幣別必須是店家的幣別 %s", storeCurrency)
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "the quote currency must be the store currency "+storeCurrency).On("Currency")
 	}
 	return nil
 }
 
 func checkRangeCurrency(ctx context.Context, quoteCurrency string, payload model.SellerFacing) error {
 	if quoteCurrency != payload.Currency {
-		return apperr.FailedPrecondition("%s", proctext.ErrorRangeCurrencyMismatch(uitext.LocaleFrom(ctx)).Text)
+		return apperr.ForUser(apperr.KindFailedPrecondition, proctext.ErrorRangeCurrencyMismatch(uitext.LocaleFrom(ctx)))
 	}
 	return nil
 }
 
-func notFound() error { return apperr.NotFound("找不到這筆詢價") }
+func notFound(l uitext.Locale) error {
+	return apperr.ForUser(apperr.KindNotFound, proctext.ErrorInquiryNotFound(l))
+}
+
+func requesterGone(buyerID *int64, deactivatedAt *time.Time) bool {
+	return buyerID == nil || deactivatedAt != nil
+}
 
 type closureFacts struct {
 	Declined         bool
@@ -129,17 +135,17 @@ func (f closureFacts) cause() string {
 func closedError(cause string) error {
 	switch cause {
 	case model.WriteClosedDeclined:
-		return apperr.FailedPrecondition("the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the seller declined this quote request").WithReason(apperr.ReasonRfqDeclinedBySeller)
 	case model.WriteClosedRequesterDeleted:
-		return apperr.FailedPrecondition("the buyer who sent this quote request was deleted").WithReason(apperr.ReasonRfqRequesterDeleted)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the buyer who sent this quote request was deleted").WithReason(apperr.ReasonRfqRequesterDeleted)
 	case model.WriteClosedRequestClosed:
-		return apperr.FailedPrecondition("the buyer closed this quote request").WithReason(apperr.ReasonRfqRequestClosed)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the buyer closed this quote request").WithReason(apperr.ReasonRfqRequestClosed)
 	case model.WriteClosedDeadlinePassed:
-		return apperr.FailedPrecondition("the response deadline of this quote request has passed").WithReason(apperr.ReasonRfqResponseDeadlinePassed)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the response deadline of this quote request has passed").WithReason(apperr.ReasonRfqResponseDeadlinePassed)
 	case model.WriteClosedActiveAcceptance:
-		return apperr.FailedPrecondition("a quote has already been accepted for this request").WithReason(apperr.ReasonRfqCheckoutAlreadyActive)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "a quote has already been accepted for this request").WithReason(apperr.ReasonRfqCheckoutAlreadyActive)
 	case model.WriteClosedRequestChanged:
-		return apperr.FailedPrecondition("the request behind this quote request has changed").WithReason(apperr.ReasonRfqRequestChanged)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the request behind this quote request has changed").WithReason(apperr.ReasonRfqRequestChanged)
 	}
 	return nil
 }
@@ -197,7 +203,7 @@ func (v view) summary() model.SellerPublicationSummary {
 func loadView(ctx context.Context, q *store.Queries, storeID int64, publicationID uuid.UUID) (view, error) {
 	row, err := q.GetSellerPublicationView(ctx, store.GetSellerPublicationViewParams{PublicationID: publicationID, StoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return view{}, notFound()
+		return view{}, notFound(uitext.LocaleFrom(ctx))
 	}
 	if err != nil {
 		return view{}, fmt.Errorf("sellerside：讀取詢價 %s：%w", publicationID, err)
@@ -244,7 +250,7 @@ func (s Service) ensureAndLock(ctx context.Context, q *store.Queries, storeID in
 func (s Service) lock(ctx context.Context, q *store.Queries, storeID int64, publicationID uuid.UUID) (store.ProcurementSellerResponse, error) {
 	r, err := q.LockSellerResponseForStore(ctx, store.LockSellerResponseForStoreParams{PublicationID: publicationID, StoreID: storeID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return store.ProcurementSellerResponse{}, notFound()
+		return store.ProcurementSellerResponse{}, notFound(uitext.LocaleFrom(ctx))
 	}
 	if err != nil {
 		return store.ProcurementSellerResponse{}, fmt.Errorf("sellerside：鎖回價身分列：%w", err)
@@ -280,7 +286,7 @@ func lockClosureFacts(ctx context.Context, q *store.Queries, resp store.Procurem
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return none(fmt.Errorf("sellerside：鎖需求 %s 的對話列：%w", resp.RequestID, err))
 	}
-	buyerID, err := q.LockPublicationBuyer(ctx, v.pub.ID)
+	requester, err := q.LockPublicationBuyer(ctx, v.pub.ID)
 	if err != nil {
 		return none(fmt.Errorf("sellerside：鎖發布列 %s：%w", v.pub.ID, err))
 	}
@@ -299,7 +305,7 @@ func lockClosureFacts(ctx context.Context, q *store.Queries, resp store.Procurem
 	}
 	return closureFacts{
 		Declined:         resp.WriteClosedAt != nil,
-		RequesterDeleted: buyerID == nil,
+		RequesterDeleted: requesterGone(requester.BuyerID, requester.RequesterDeactivatedAt),
 		RequestClosed:    closed,
 		DeadlinePassed:   deadlinePassed(v.payload, now),
 		ActiveAcceptance: active,

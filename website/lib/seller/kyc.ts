@@ -14,10 +14,11 @@ import {
 import { formatDate, parseDate } from "@hawkr/api/proto/date";
 import { fieldMask } from "@hawkr/api/proto/field-mask";
 import { sellerKYCField } from "@hawkr/ui-text/keys";
-import { addressLineOf, twPostalAddress } from "../addresses/postal";
+import { addressLineOf, postalAddressOf } from "../addresses/postal";
 import { sellerAppClient } from "../connect/seller";
 import { optionalText, type UiText } from "../i18n/ui-text";
 import type { AgreementAcceptanceInput } from "./agreements";
+import { SELLER_COUNTRY_REGION_CODE } from "./seller-region";
 import type { StatusBannerTone } from "./status-tone";
 
 export type SellerType = "individual" | "business";
@@ -228,7 +229,8 @@ export function buildSaveKycDraftRequest(
 		if (addressChanged) {
 			if (form.companyLocality) {
 				paths.push(bizPath("companyAddress"));
-				biz.companyAddress = twPostalAddress({
+				biz.companyAddress = postalAddressOf({
+					regionCode: SELLER_COUNTRY_REGION_CODE,
 					administrativeArea: form.companyCountyCode,
 					locality: form.companyLocality,
 					addressLine: form.companyAddressLine,
@@ -510,7 +512,8 @@ export async function saveKycDraft(
 	client: () => SellerClient = sellerAppClient,
 ): Promise<KYCApplication> {
 	const res = await client().saveKYCDraft(request);
-	if (!res.application) throw new Error("SaveKYCDraft 的回應沒有申請");
+	if (!res.application)
+		throw new Error("SaveKYCDraft response has no application");
 	return res.application;
 }
 
@@ -519,7 +522,7 @@ export async function submitKyc(
 	acceptedAgreements: readonly AgreementAcceptanceInput[],
 	client: () => SellerClient = sellerAppClient,
 ): Promise<KYCApplication> {
-	if (!etag) throw new Error("SubmitKYC 需要申請的 etag");
+	if (!etag) throw new Error("SubmitKYC requires the application etag");
 	const res = await client().submitKYC({
 		etag,
 		acceptedAgreements: acceptedAgreements.map((a) => ({
@@ -527,7 +530,8 @@ export async function submitKyc(
 			version: a.version,
 		})),
 	});
-	if (!res.application) throw new Error("SubmitKYC 的回應沒有申請");
+	if (!res.application)
+		throw new Error("SubmitKYC response has no application");
 	return res.application;
 }
 
@@ -535,7 +539,7 @@ export async function cancelKyc(
 	etag: string,
 	client: () => SellerClient = sellerAppClient,
 ): Promise<CancelKYCResponse> {
-	if (!etag) throw new Error("CancelKYC 需要申請的 etag");
+	if (!etag) throw new Error("CancelKYC requires the application etag");
 	return client().cancelKYC({ etag });
 }
 

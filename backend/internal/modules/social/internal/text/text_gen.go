@@ -10,46 +10,90 @@ import (
 )
 
 func BlockStoreBlockedBuyer(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This store has restricted your interactions here, so you can't comment, post or like.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "這家店已限制你在此互動，無法留言、發言或按讚", Locale: uitext.ZhTW}
 }
 
 func CallerBuyerRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You need a buyer account to do this.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "需要買家身分", Locale: uitext.ZhTW}
 }
 
 func CallerLoginRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Sign in to continue.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "需要登入", Locale: uitext.ZhTW}
 }
 
 func CommentDeleteAuthorOrStoreOnly(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Only the author or the store that owns the post can delete this comment.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "只有作者或貼文所屬的店家能刪除留言", Locale: uitext.ZhTW}
 }
 
 func CommentEditAuthorOnly(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Only the author can edit this comment.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "只有作者能修改留言", Locale: uitext.ZhTW}
 }
 
 func CommentEditHidden(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This comment has been hidden and can't be edited.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "這則留言已被隱藏，不能修改", Locale: uitext.ZhTW}
 }
 
 func CommentNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This comment could not be found.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "找不到這則留言", Locale: uitext.ZhTW}
 }
 
 func CommentReplyStoreOnly(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Only the store that owns the post can reply to comments.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "只有貼文所屬的店家能回覆留言", Locale: uitext.ZhTW}
 }
 
 func CommentBodyCommunityRules(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This comment doesn't follow the community guidelines.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "留言不符社群守則", Locale: uitext.ZhTW}
 }
 
 func CommentBodyInvalidText(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This comment isn't valid text.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "留言不是有效的文字", Locale: uitext.ZhTW}
 }
 
 func CommentBodyRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Enter a comment.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "留言必填", Locale: uitext.ZhTW}
 }
 
@@ -58,6 +102,17 @@ type CommentBodyTooLongArgs struct {
 }
 
 func CommentBodyTooLong(l uitext.Locale, a CommentBodyTooLongArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Comments can't be longer than " + func() string {
+			switch uitext.PluralCategory(uitext.EN, a.Max) {
+			case "one":
+				return strconv.Itoa(a.Max) + " character"
+			default:
+				return strconv.Itoa(a.Max) + " characters"
+			}
+		}() + ".", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "留言不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
 }
 
@@ -70,22 +125,42 @@ func EvidenceImageUnavailable(l uitext.Locale) uitext.Message {
 }
 
 func ForumDeleteAuthorOrStoreOnly(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Only the author or the store can delete this forum entry.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "只有作者或該店能刪除討論區留言", Locale: uitext.ZhTW}
 }
 
 func ForumEntryNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This forum entry could not be found.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "找不到這則討論區留言", Locale: uitext.ZhTW}
 }
 
 func ForumStoreNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This store's forum could not be found.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "找不到這家店的討論區", Locale: uitext.ZhTW}
 }
 
 func HashtagEmpty(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Hashtags can't be empty.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "標籤不可是空的", Locale: uitext.ZhTW}
 }
 
 func HashtagInvalidChars(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Hashtags can only contain Chinese characters, English letters and numbers, with no spaces, number signs, emoji or punctuation.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "標籤只接受中文、英文與數字，不可含空白、井字號、emoji 或標點", Locale: uitext.ZhTW}
 }
 
@@ -94,6 +169,17 @@ type HashtagLengthArgs struct {
 }
 
 func HashtagLength(l uitext.Locale, a HashtagLengthArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Each hashtag must be 1 to " + func() string {
+			switch uitext.PluralCategory(uitext.EN, a.Max) {
+			case "one":
+				return strconv.Itoa(a.Max) + " character"
+			default:
+				return strconv.Itoa(a.Max) + " characters"
+			}
+		}() + " long.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "每個標籤須為 1 到 " + strconv.Itoa(a.Max) + " 個字元", Locale: uitext.ZhTW}
 }
 
@@ -102,6 +188,17 @@ type HashtagTooManyArgs struct {
 }
 
 func HashtagTooMany(l uitext.Locale, a HashtagTooManyArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Each post can have up to " + func() string {
+			switch uitext.PluralCategory(uitext.EN, a.Max) {
+			case "one":
+				return strconv.Itoa(a.Max) + " hashtag"
+			default:
+				return strconv.Itoa(a.Max) + " hashtags"
+			}
+		}() + ".", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "每篇貼文最多 " + strconv.Itoa(a.Max) + " 個標籤", Locale: uitext.ZhTW}
 }
 
@@ -162,62 +259,122 @@ func HideTargetNotHideable() uitext.Message {
 }
 
 func PostImageReplaceAndClear(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You can't replace and remove the photo at the same time.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "不能同時換圖與清圖", Locale: uitext.ZhTW}
 }
 
 func PostNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This post could not be found.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "找不到這篇貼文", Locale: uitext.ZhTW}
 }
 
 func PostOwnerOnly(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This post belongs to another store and can't be changed.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "這篇貼文屬於其他店家，無法修改", Locale: uitext.ZhTW}
 }
 
 func PostProductInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This product isn't valid.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "商品不合法", Locale: uitext.ZhTW}
 }
 
 func PostProductNotAvailable(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This product doesn't exist or isn't listed.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "商品不存在或沒有上架", Locale: uitext.ZhTW}
 }
 
 func PostProductNotOwned(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You can only tag products from your own store.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "只能帶自己店裡的商品", Locale: uitext.ZhTW}
 }
 
 func PostProductUnverifiable(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "We couldn't verify the product right now. Please try again later.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "暫時無法確認商品，請稍後再試", Locale: uitext.ZhTW}
 }
 
 func PostPublishBodyRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Add some text before publishing the post.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "發布的貼文內文必填", Locale: uitext.ZhTW}
 }
 
 func PostPublishEtagRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Publishing a post requires the version you loaded (etag).", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "發布貼文必須帶讀取時的版本（etag）", Locale: uitext.ZhTW}
 }
 
 func PostPublishImageRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A published post needs 1 photo.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "發布的貼文需要 1 張照片", Locale: uitext.ZhTW}
 }
 
 func PostPublishTakenDown(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A post removed by content takedown can't be published.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "被內容下架的貼文不能發布", Locale: uitext.ZhTW}
 }
 
 func PostScheduleCancelEtagRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Canceling a schedule requires the version you loaded (etag).", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "取消排程必須帶讀取時的版本（etag）", Locale: uitext.ZhTW}
 }
 
 func PostScheduleEtagRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Scheduling a post requires the version you loaded (etag).", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "排程發布必須帶讀取時的版本（etag）", Locale: uitext.ZhTW}
 }
 
 func PostScheduleStatusInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A published post can't be scheduled.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "已發布的貼文不能排程", Locale: uitext.ZhTW}
 }
 
 func PostScheduleTakenDown(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A post removed by content takedown can't be scheduled.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "被內容下架的貼文不能排程", Locale: uitext.ZhTW}
 }
 
@@ -227,38 +384,88 @@ type PostScheduleTimeOutOfRangeArgs struct {
 }
 
 func PostScheduleTimeOutOfRange(l uitext.Locale, a PostScheduleTimeOutOfRangeArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The publish time must be between " + func() string {
+			switch uitext.PluralCategory(uitext.EN, a.Minutes) {
+			case "one":
+				return strconv.Itoa(a.Minutes) + " minute"
+			default:
+				return strconv.Itoa(a.Minutes) + " minutes"
+			}
+		}() + " and " + func() string {
+			switch uitext.PluralCategory(uitext.EN, a.Days) {
+			case "one":
+				return strconv.Itoa(a.Days) + " day"
+			default:
+				return strconv.Itoa(a.Days) + " days"
+			}
+		}() + " from now.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "排程的發布時間要在 " + strconv.Itoa(a.Minutes) + " 分鐘到 " + strconv.Itoa(a.Days) + " 天之後之間", Locale: uitext.ZhTW}
 }
 
 func PostStatusInvalid(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This post status isn't valid.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "貼文狀態不合法", Locale: uitext.ZhTW}
 }
 
 func PostUnpublishDraft(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A draft hasn't been published yet, so it can't be unpublished.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "草稿還沒發布，不能下架", Locale: uitext.ZhTW}
 }
 
 func PostUnpublishEtagRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Unpublishing a post requires the version you loaded (etag).", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "下架貼文必須帶讀取時的版本（etag）", Locale: uitext.ZhTW}
 }
 
 func PostUpdateEtagRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Editing a post requires the version you loaded (etag).", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "修改貼文必須帶讀取時的版本（etag）", Locale: uitext.ZhTW}
 }
 
 func PostUpdateTakenDown(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A post removed by content takedown can't be edited.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "被內容下架的貼文不能修改", Locale: uitext.ZhTW}
 }
 
 func PostBodyCommunityRules(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The text doesn't follow the community guidelines.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "內文不符社群守則", Locale: uitext.ZhTW}
 }
 
 func PostBodyInvalidText(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The post text isn't valid text.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "內文不是有效的文字", Locale: uitext.ZhTW}
 }
 
 func PostBodyRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "Enter the post text.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "內文必填", Locale: uitext.ZhTW}
 }
 
@@ -267,14 +474,33 @@ type PostBodyTooLongArgs struct {
 }
 
 func PostBodyTooLong(l uitext.Locale, a PostBodyTooLongArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The text can't be longer than " + func() string {
+			switch uitext.PluralCategory(uitext.EN, a.Max) {
+			case "one":
+				return strconv.Itoa(a.Max) + " character"
+			default:
+				return strconv.Itoa(a.Max) + " characters"
+			}
+		}() + ".", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "內文不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
 }
 
 func QueryCountNegative(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The number of results can't be negative.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "筆數不可為負數", Locale: uitext.ZhTW}
 }
 
 func QueryWindowOrder(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The end time must be after the start time.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "結束時間必須晚於開始時間", Locale: uitext.ZhTW}
 }
 
@@ -283,18 +509,41 @@ type QueryWindowTooLongArgs struct {
 }
 
 func QueryWindowTooLong(l uitext.Locale, a QueryWindowTooLongArgs) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "The time range can be at most " + func() string {
+			switch uitext.PluralCategory(uitext.EN, a.Days) {
+			case "one":
+				return strconv.Itoa(a.Days) + " day"
+			default:
+				return strconv.Itoa(a.Days) + " days"
+			}
+		}() + ".", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "時間範圍最長 " + strconv.Itoa(a.Days) + " 天", Locale: uitext.ZhTW}
 }
 
 func ReplyParentRequired(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "A reply must specify the comment it replies to.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "回覆的對象要帶父留言", Locale: uitext.ZhTW}
 }
 
 func ReplySameThreadOnly(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "You can only reply to a comment you can see in the same thread.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "只能回覆同一串裡看得到的留言", Locale: uitext.ZhTW}
 }
 
 func RequestIdReused(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.Message{Text: "This submission differs from an earlier one with the same request. Please refresh the page and try again.", Locale: uitext.EN}
+	}
 	return uitext.Message{Text: "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。", Locale: uitext.ZhTW}
 }
 

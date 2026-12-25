@@ -1,8 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
 	classifyError,
-	type DefaultErrorText,
-	errorText,
 	factsFromError,
 	isNoResponse,
 } from "@hawkr/api/connect/errors";
@@ -11,6 +9,7 @@ import {
 	ImageAiAppService,
 	AiStyleCategory as ProtoAiStyleCategory,
 } from "@hawkr/api/gen/hawkr/imageai/v1alpha1/imageai_pb";
+import { ServerError } from "@/lib/errors/server-error";
 import { messagesFor } from "@/lib/intl/config";
 import type { AppLocale } from "@/lib/intl/locales";
 import { imageAiAppClient } from "../connect/imageai";
@@ -38,16 +37,15 @@ export interface AiEnhanceResult {
 	weeklyUsage?: number;
 }
 
-export class AiEnhanceError extends Error {
+export class AiEnhanceError extends ServerError {
 	readonly reason: ErrorReason | null;
 	readonly retryable: boolean;
 	constructor(
-		message: string,
+		connect: ConnectError,
 		reason: ErrorReason | null,
 		retryable: boolean,
-		options?: { cause?: unknown },
 	) {
-		super(message, options);
+		super(connect);
 		this.name = "AiEnhanceError";
 		this.reason = reason;
 		this.retryable = retryable;
@@ -55,8 +53,8 @@ export class AiEnhanceError extends Error {
 }
 
 export class AiQuotaExceededError extends AiEnhanceError {
-	constructor(message: string, options?: { cause?: unknown }) {
-		super(message, ErrorReason.IMAGE_QUOTA_EXCEEDED, false, options);
+	constructor(connect: ConnectError) {
+		super(connect, ErrorReason.IMAGE_QUOTA_EXCEEDED, false);
 		this.name = "AiQuotaExceededError";
 	}
 }
@@ -65,24 +63,20 @@ const RETRYABLE_REASONS: ReadonlySet<ErrorReason> = new Set([
 	ErrorReason.IMAGE_NOT_PRODUCED,
 ]);
 
-export function toEnhanceError(
-	caught: unknown,
-	defaults: DefaultErrorText,
-): AiEnhanceError {
+export function toEnhanceError(caught: unknown): AiEnhanceError {
 	const err = ConnectError.from(caught);
-	const message = errorText(err, defaults);
 	const decision = classifyError(
 		factsFromError(err, ImageAiAppService.method.transformImage),
 	);
 	const reason =
 		decision.action === "reason" ? (decision.reason ?? null) : null;
 	if (reason === ErrorReason.IMAGE_QUOTA_EXCEEDED) {
-		return new AiQuotaExceededError(message, { cause: err });
+		return new AiQuotaExceededError(err);
 	}
 	const retryable =
 		(reason !== null && RETRYABLE_REASONS.has(reason)) ||
 		(reason === null && (err.code === Code.Unavailable || isNoResponse(err)));
-	return new AiEnhanceError(message, reason, retryable, { cause: err });
+	return new AiEnhanceError(err, reason, retryable);
 }
 
 const PRODUCT_STYLE_IDS = [
@@ -187,7 +181,6 @@ export async function enhanceImage(
 	opts: {
 		prompt?: string;
 		signal?: AbortSignal;
-		defaults: DefaultErrorText;
 	},
 ): Promise<AiEnhanceResult> {
 	const prompt = opts.prompt?.trim() ?? "";
@@ -210,6 +203,6 @@ export async function enhanceImage(
 		};
 	} catch (e) {
 		if (opts.signal?.aborted) throw e;
-		throw toEnhanceError(e, opts.defaults);
+		throw toEnhanceError(e);
 	}
 }
