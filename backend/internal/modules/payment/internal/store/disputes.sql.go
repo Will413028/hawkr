@@ -71,7 +71,7 @@ func (q *Queries) AdminDisputeOrders(ctx context.Context, disputeIds []uuid.UUID
 }
 
 const adminListDisputes = `-- name: AdminListDisputes :many
-SELECT d.id, d.provider, d.external_dispute_id, d.payment_id, d.external_payment_id, d.status, d.opened_at, d.closed_at, d.fetched_at, d.amount, d.currency, d.settlement_currency, d.settlement_debited, d.platform_absorbed_at, d.allocation, d.debit_unreadable_since, d.allocation_decided_at, s.effective, s.needs_assignment, s.outcome, s.debit_blocked
+SELECT d.id, d.provider, d.external_dispute_id, d.payment_id, d.external_payment_id, d.status, d.opened_at, d.closed_at, d.fetched_at, d.amount, d.currency, d.settlement_currency, d.settlement_debited, d.platform_absorbed_at, d.allocation, d.debit_unreadable_since, d.allocation_decided_at, d.first_closed_at, s.effective, s.needs_assignment, s.outcome, s.debit_blocked
 FROM payment.disputes d
 JOIN payment.dispute_states s ON s.dispute_id = d.id
 WHERE ($1::text = '' OR EXISTS (SELECT 1 FROM payment.payment_orders o WHERE o.payment_id = d.payment_id AND o.order_no = $1::text))
@@ -108,6 +108,7 @@ type AdminListDisputesRow struct {
 	Allocation           *string
 	DebitUnreadableSince *time.Time
 	AllocationDecidedAt  *time.Time
+	FirstClosedAt        *time.Time
 	Effective            bool
 	NeedsAssignment      bool
 	Outcome              string
@@ -147,6 +148,7 @@ func (q *Queries) AdminListDisputes(ctx context.Context, arg AdminListDisputesPa
 			&i.Allocation,
 			&i.DebitUnreadableSince,
 			&i.AllocationDecidedAt,
+			&i.FirstClosedAt,
 			&i.Effective,
 			&i.NeedsAssignment,
 			&i.Outcome,
@@ -172,7 +174,7 @@ func (q *Queries) DeleteDisputeOrders(ctx context.Context, disputeID uuid.UUID) 
 }
 
 const disputeByID = `-- name: DisputeByID :one
-SELECT id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at, amount, currency, settlement_currency, settlement_debited, platform_absorbed_at, allocation, debit_unreadable_since, allocation_decided_at
+SELECT id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at, amount, currency, settlement_currency, settlement_debited, platform_absorbed_at, allocation, debit_unreadable_since, allocation_decided_at, first_closed_at
 FROM payment.disputes
 WHERE id = $1
 `
@@ -198,6 +200,7 @@ func (q *Queries) DisputeByID(ctx context.Context, id uuid.UUID) (PaymentDispute
 		&i.Allocation,
 		&i.DebitUnreadableSince,
 		&i.AllocationDecidedAt,
+		&i.FirstClosedAt,
 	)
 	return i, err
 }
@@ -516,11 +519,12 @@ func (q *Queries) StaleOpenDisputeIDs(ctx context.Context, arg StaleOpenDisputeI
 }
 
 const upsertDispute = `-- name: UpsertDispute :execrows
-INSERT INTO payment.disputes AS d (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at, amount, currency, settlement_currency, settlement_debited, debit_unreadable_since)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+INSERT INTO payment.disputes AS d (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at, amount, currency, settlement_currency, settlement_debited, debit_unreadable_since, first_closed_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $8)
 ON CONFLICT (provider, external_dispute_id) DO UPDATE
 SET status = EXCLUDED.status,
     closed_at = CASE WHEN d.status = EXCLUDED.status THEN COALESCE(d.closed_at, EXCLUDED.closed_at) ELSE EXCLUDED.closed_at END,
+    first_closed_at = COALESCE(d.first_closed_at, EXCLUDED.closed_at),
     fetched_at = EXCLUDED.fetched_at,
     amount = COALESCE(EXCLUDED.amount, d.amount),
     currency = COALESCE(EXCLUDED.currency, d.currency),

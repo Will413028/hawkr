@@ -375,15 +375,44 @@ func TestTheDailyCheckRejectsAnAmountThatNoSentAttemptOfAnUnsettledRefundHad(t *
 	f.checkEarnings(t, 1)
 }
 
-func TestTheDailyCheckRejectsAnAmountThatAnOpenDisputeDoesNotWithhold(t *testing.T) {
+func TestTheDailyCheckRejectsAnyAmountOfADisputeThatNeverClosed(t *testing.T) {
+	t.Parallel()
+	for name, net := range map[string]int64{"part of the deduction": -1, "the whole deduction": -30} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := setupRecovery(t)
+			f.paidPayment(t, "L-19", 100)
+			f.disputeOf(t, "L-19", ChargeDisputeNeedsResponse, 30, 30)
+			f.checkEarnings(t, 0)
+
+			f.addSourceEntry(t, "L-19", "DISPUTE", 1, net)
+			f.checkEarnings(t, 1)
+		})
+	}
+}
+
+func TestADisputeReopenedAfterAPartialRecoveryIsNotAMismatch(t *testing.T) {
 	t.Parallel()
 	f := setupRecovery(t)
-	f.paidPayment(t, "L-19", 100)
-	f.disputeOf(t, "L-19", ChargeDisputeNeedsResponse, 30, 30)
+	f.sold(t, "L-24")
+	r := f.refusedRefund(t, "L-24", "k", 20)
+	id := f.disputeOf(t, "L-24", ChargeDisputeLost, 30, 30)
+	must(t, f.module.RecordDisputeRecovery(context.Background(), f.admin(), r, id))
+	f.checkEarnings(t, 0)
+	if got := f.deductions(t, id)["L-24"]; got != 10 {
+		t.Fatalf("登記追回後的扣項=%d，預期 10", got)
+	}
+
+	f.now = f.now.Add(time.Hour)
+	f.ruled(t, id, ChargeDisputeAppealNeedsResponse)
+	if got := f.deductions(t, id)["L-24"]; got != 30 {
+		t.Fatalf("重開後的扣項=%d，預期 30", got)
+	}
 	f.checkEarnings(t, 0)
 
-	f.addSourceEntry(t, "L-19", "DISPUTE", 1, -1)
-	f.checkEarnings(t, 1)
+	f.now = f.now.Add(time.Hour)
+	f.ruled(t, id, ChargeDisputeLost)
+	f.checkEarnings(t, 0)
 }
 
 func TestAReleasedOrderWaitingForItsAccountIsPendingUntilPaidOffPlatform(t *testing.T) {

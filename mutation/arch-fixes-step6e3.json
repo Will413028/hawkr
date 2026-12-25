@@ -157,9 +157,9 @@
       "id": "any-recorded-dispute-amount-is-expected",
       "stack": "go-integration",
       "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
-      "old": "WHEN -b.net = d.amount THEN d.amount",
+      "old": "WHEN p.first_closed_at IS NOT NULL AND b.net <= 0 THEN -b.net",
       "new": "WHEN TRUE THEN -b.net",
-      "test": "internal/modules/payment ^TestTheDailyCheckRejectsAnAmountThatAnOpenDisputeDoesNotWithhold$",
+      "test": "internal/modules/payment ^TestTheDailyCheckRejectsAnyAmountOfADisputeThatNeverClosed$",
       "why": "未結束的爭議回到拿明細比明細。"
     },
     {
@@ -247,7 +247,7 @@
       "id": "earnings-page-review-4",
       "stack": "website",
       "file": "website/lib/seller/earnings-path.ts",
-      "old": "status !== \"unknown\" &&",
+      "old": "(status === \"signedIn\" || status === \"guest\") &&",
       "new": "status === \"unknown\" &&",
       "test": "components/shared/MobileBottomNav.unit.test.ts 沒有營業中店的帳號：顯示買家底部導覽",
       "why": "收入頁審查修正的行為：沒有營業中店的帳號：顯示買家底部導覽。"
@@ -323,6 +323,24 @@
       "new": "setLoadFailed(false);\n\t\tawait refetch();",
       "test": "features/seller-center/earnings/EarningsPage.unit.test.ts 元件載入失敗後重試：用新的 session，不重用已經給出去的 client secret",
       "why": "重試時先用已給出去的一次性 client secret 掛載元件。"
+    },
+    {
+      "id": "a-reopened-dispute-forgets-it-closed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/store/disputes.sql.go",
+      "old": "first_closed_at = COALESCE(d.first_closed_at, EXCLUDED.closed_at)",
+      "new": "first_closed_at = EXCLUDED.closed_at",
+      "test": "internal/modules/payment ^TestADisputeReopenedAfterAPartialRecoveryIsNotAMismatch$",
+      "why": "重開的爭議忘記曾結案，正確的明細被報成不一致。"
+    },
+    {
+      "id": "earnings-page-while-the-session-is-unavailable",
+      "stack": "website",
+      "file": "website/lib/seller/earnings-path.ts",
+      "old": "(status === \"signedIn\" || status === \"guest\") &&",
+      "new": "status !== \"unknown\" &&",
+      "test": "components/shared/MobileBottomNav.unit.test.ts 登入狀態讀取失敗：不顯示",
+      "why": "登入狀態讀不到時把賣家當成沒有店的帳號。"
     }
   ]
 }

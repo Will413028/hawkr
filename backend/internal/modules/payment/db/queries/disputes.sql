@@ -1,9 +1,10 @@
 -- name: UpsertDispute :execrows
-INSERT INTO payment.disputes AS d (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at, amount, currency, settlement_currency, settlement_debited, debit_unreadable_since)
-VALUES (sqlc.arg(id), sqlc.arg(provider), sqlc.arg(external_dispute_id), sqlc.arg(payment_id), sqlc.arg(external_payment_id), sqlc.arg(status), sqlc.arg(opened_at), sqlc.narg(closed_at), sqlc.arg(fetched_at), sqlc.narg(amount), sqlc.narg(currency), sqlc.narg(settlement_currency), sqlc.narg(settlement_debited), sqlc.narg(debit_unreadable_since))
+INSERT INTO payment.disputes AS d (id, provider, external_dispute_id, payment_id, external_payment_id, status, opened_at, closed_at, fetched_at, amount, currency, settlement_currency, settlement_debited, debit_unreadable_since, first_closed_at)
+VALUES (sqlc.arg(id), sqlc.arg(provider), sqlc.arg(external_dispute_id), sqlc.arg(payment_id), sqlc.arg(external_payment_id), sqlc.arg(status), sqlc.arg(opened_at), sqlc.narg(closed_at), sqlc.arg(fetched_at), sqlc.narg(amount), sqlc.narg(currency), sqlc.narg(settlement_currency), sqlc.narg(settlement_debited), sqlc.narg(debit_unreadable_since), sqlc.narg(closed_at))
 ON CONFLICT (provider, external_dispute_id) DO UPDATE
 SET status = EXCLUDED.status,
     closed_at = CASE WHEN d.status = EXCLUDED.status THEN COALESCE(d.closed_at, EXCLUDED.closed_at) ELSE EXCLUDED.closed_at END,
+    first_closed_at = COALESCE(d.first_closed_at, EXCLUDED.closed_at),
     fetched_at = EXCLUDED.fetched_at,
     amount = COALESCE(EXCLUDED.amount, d.amount),
     currency = COALESCE(EXCLUDED.currency, d.currency),

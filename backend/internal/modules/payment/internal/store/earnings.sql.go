@@ -271,10 +271,11 @@ WITH found AS (
     CROSS JOIN LATERAL (
         SELECT COALESCE(SUM(CASE
             WHEN d.closed AND NOT d.awaiting_record THEN d.amount
-            WHEN -b.net = d.amount THEN d.amount
+            WHEN p.first_closed_at IS NOT NULL AND b.net <= 0 THEN -b.net
             ELSE 0
         END), 0) AS total
         FROM payment.dispute_deductions d
+        JOIN payment.disputes p ON p.id = d.dispute_id
         CROSS JOIN LATERAL (
             SELECT COALESCE(SUM(e.net), 0) AS net
             FROM payment.earnings_entries e

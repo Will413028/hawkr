@@ -62,6 +62,7 @@ type PaymentDispute struct {
 	Allocation           *string
 	DebitUnreadableSince *time.Time
 	AllocationDecidedAt  *time.Time
+	FirstClosedAt        *time.Time
 }
 
 type PaymentDisputeDeduction struct {

@@ -11,7 +11,7 @@ export function isStorelessEarnings(
 ): boolean {
 	return (
 		stripLocale(pathname) === EARNINGS_PATH &&
-		status !== "unknown" &&
+		(status === "signedIn" || status === "guest") &&
 		!hasSeller
 	);
 }

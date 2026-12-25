@@ -318,6 +318,7 @@ describe("收入頁的底部導覽", () => {
 	it.each([
 		["賣家", "/seller-center/earnings", "signedIn", true],
 		["登入狀態未知", "/seller-center/earnings", "unknown", false],
+		["登入狀態讀取失敗", "/seller-center/earnings", "unavailable", false],
 		["賣家中心其他頁", "/seller-center/orders", "signedIn", false],
 	])("%s：不顯示", (_name, pathname, status, hasSeller) => {
 		mocks.pathname = pathname;

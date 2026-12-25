@@ -317,6 +317,7 @@ CREATE TABLE payment.disputes (
     allocation          TEXT,
     debit_unreadable_since TIMESTAMPTZ,
     allocation_decided_at TIMESTAMPTZ,
+    first_closed_at     TIMESTAMPTZ,
     CONSTRAINT disputes_allocation_check CHECK (allocation IS NULL OR allocation IN ('AUTO', 'MANUAL')),
     CONSTRAINT disputes_allocation_decided_check CHECK ((allocation IS NULL) = (allocation_decided_at IS NULL)),
     CONSTRAINT disputes_amount_check CHECK ((amount IS NULL) = (currency IS NULL) AND (amount IS NULL OR amount > 0)),
