@@ -260,7 +260,7 @@
   - B：等 B8 步驟 11g 做完再開放，期間停在待處理。
 - **D10 終止時哪些情況預設取消未出貨訂單**（已決 2026-12-24，Will）：管理員每次可改，只決定預設值。預設取消：`FRAUD`、`FOOD_SAFETY_INCIDENT`、`PLATFORM_SECURITY`、`LICENSE_REVOKED`；`LINKED_ACCOUNT` 跟隨它所關聯的處分；其餘讓賣家出貨，逾期未出貨會自動取消。
 - **D12 賣家怎麼看收入與未撥付的錢**（已決 2026-12-25，Will）：做一個所有店家狀態共用的收入頁與逐筆明細（步驟 6e），不在關店頁補一行總額。ADR：`docs/adr/2026-12-25-seller-earnings-ledger-account-scoped.md`。
-- **D13 主管機關來函要求保留帳號時，刪帳號後留哪些資料**（已決 2026-12-25，Will：A）：A 這個帳號的所有資料都留到保留全部解除（採用）；B 只留登入身分、訂單與聊天，要維護清單、新功能容易漏掉。只影響被來函指名的帳號，以及和它共有的訂單、對話、評價（雙方任一方被保留就不清）；使用者自己刪改的資料不另存舊版本。上線前由法律專業人員確認，並寫進隱私權政策。ADR：`docs/adr/2026-12-25-account-erasure-separate-from-deletion.md`。
+- **D13 主管機關來函要求保留帳號時，刪帳號後留哪些資料**（已決 2026-12-25，Will：A）：A 這個帳號的所有資料都留到保留全部解除（採用）；B 只留登入身分、訂單與聊天，要維護清單、新功能容易漏掉。只影響被來函指名的帳號，以及和它共有的訂單、對話、評價（雙方任一方被保留就不清）；使用者自己刪改的資料不另存舊版本。上線前由法律專業人員確認，並寫進隱私權政策。放行後才收到的來函，還沒清掉的資料照留；共有資料與到期清除不為同時發生的登記加鎖；session、角色與裝置 token 不算（Will 2026-12-25 照建議）。ADR：`docs/adr/2026-12-25-account-erasure-separate-from-deletion.md`。
 - **D11 被擋下的內容怎麼覆核**（未決；只擋 11b，開工前交簡報）：被擋的內容存在哪、通過後怎麼放行、可接受的延遲。
 - **D5 守門要砍哪些**（未決；不擋其他步驟；需要的事實：步驟 16 的 `gates.csv`）。
 
@@ -280,7 +280,7 @@
 | 6 spike：目標模組地圖 | 完成 | `check-module-map.py` 通過，拿掉任一列或清空去向會失敗；鎖追蹤器單元測試、lint（含 integration tag）0 issues；量測用的 CI integration run 51501371597 通過；簡報獨立審查 | 無 | `788732778` |
 | 6b 退款義務和嘗試分開 | 完成 | 6b-1：單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 5 個發現皆已修；CI（`b1f72585e`）的 backend monolith（含 integration）與 mutation 通過，補跑的 mutation run 51536049641 皆 KILLED。6b-2：本機檢查全過；`/code-review` 4 個發現，3 個已修、1 個由 Will 決定不補；CI 的 backend monolith（含 integration，`294859573`）、admin、website（含 e2e）與 mutation（run 51556735844）通過。設計審查：10 個發現（blocking 0），9 個排進 6b-3，1 個由 Will 決定後也排進 6b-3。6b-3：本機檢查全過；`/code-review` 0 個發現；CI 的 backend monolith（含 integration）與 mutation（`bcbd43fc9`，加手動補跑的 run 51576149355）、admin、website（含 e2e，`6d66789a7`）通過 | 6b-2 的 iOS CI：GitHub 兩次都沒分配到機器，Will 同意不等（只改生成檔）；6b-3 的 iOS CI 同樣不列驗收條件 | `1e45fcade` 到 `bcbd43fc9` |
 | 6a 先停止接單、了結後才關 | 完成 | 本機檢查全過；完成時 `/code-review` 2 個發現皆已修；設計審查兩輪：第 1 輪 12 個發現（blocking 1）全修，第 2 輪 8 個（blocking 0），7 個已修、1 個由 Will 決定另成步驟 6e（已關閉店家的賣家看不到未撥付金額）；CI（`e83353565`）的 backend monolith（含 integration）、website（含 e2e）、admin 通過；mutation：`4317fb80c` 的 run 51611813715 跑全部改到的清單，當中存活、編譯失敗或沒驗到的由 run 51618081801 補跑，64 個皆 KILLED | iOS CI 不列驗收條件（只改生成檔） | `db2074f79` 到 `e83353565` |
-| 6c 限制與保留每個來源一列 | 未開始 | | | |
+| 6c 限制與保留每個來源一列 | 進行中：6c-1、6c-2、6c-3a 到 3c 完成，6c-3d 與審查收斂（6c-4）未完 | | | |
 | 6e 賣家收入頁與逐筆明細 | 未開始 | | | |
 | 6d 收不回來的款項認列損失 | 未開始 | | | |
 | 7 依賴表等於執行期呼叫方向 | 未開始 | | | |

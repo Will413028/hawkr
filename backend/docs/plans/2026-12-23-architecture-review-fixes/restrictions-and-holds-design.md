@@ -97,6 +97,8 @@
 | 證據清除以 `SKIP LOCKED` 認領 | 保留：清除可以跳過正在被保存的快照 |
 | `owner_module` 欄 | 保留：同一個快照識別碼空間分屬五個模組；店家與帳號由 CHECK 固定 |
 | 處分與限制各存一份起訖 | 保留到步驟 11：決定與效果分屬兩個模組；測試比對一致 |
+| `db.BeforeCommit`（只供 `seller` 寫入 `preservation`） | 新增：`preservation` 是最後一個鎖，處分、關店與申覆在同一個交易巢狀呼叫，內層不知道外層還會不會發事件；同型機制是 Spring 的 `TransactionSynchronization.beforeCommit` |
+| 停用時刪 session、角色與裝置 token | 保留：憑證與權限不算保留的資料（Will 2026-12-25） |
 | 刪帳號前就清除（`BuyerDeletionRequested`） | 不沿用：這時還不能確定會刪除，也沒檢查保留 |
 | `buyer` 關閉後再等 30 天清除 | 不沿用：找不到理由，清除只留一個起點 |
 | 清除與刪除同交易 | 不沿用：違反鎖順序，且延後清除本來就要有工作 |

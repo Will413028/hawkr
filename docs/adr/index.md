@@ -49,7 +49,7 @@
 
 | 日期 | ADR | 備註 |
 |---|---|---|
-| 2026-12-25 | [刪除帳號與清除資料分開；依法保留只在清除前檢查一次](2026-12-25-account-erasure-separate-from-deletion.md) |  |
+| 2026-12-25 | [刪除帳號與清除資料分開；依法保留在放行與動手清除時檢查](2026-12-25-account-erasure-separate-from-deletion.md) |  |
 | 2026-12-24 | [含退款的代行授權必須有賣家同意的依據](2026-12-24-refund-grants-need-seller-consent.md) |  |
 | 2026-12-24 | [關店與刪除帳號由 offboarding 流程模組推進（整合版）](2026-12-24-offboarding-process-manager-consolidated.md) | accepted；已關閉店家收款的 API 與頁面形狀由… |
 | 2026-12-23 | [共用頁可讀 scope 提供的代行說明，仍不得判斷代行模式](2026-12-23-shared-pages-acting-notice.md) |  |
