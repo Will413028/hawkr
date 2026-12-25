@@ -168,7 +168,7 @@
   - 範圍：後台對「要向賣家收回、金流商拒絕」的訂單應收新增「認列損失」，必填原因、留操作紀錄；之後不再重試收回，收款帳戶的清除不再被它擋住。文案先給 Will 看過。
   - 不能動：平台還欠賣家的款項不能用這個動作結案。
   - 驗收：認列後帳戶可清除、不再送收回；欠賣家的應收被拒；有進行中的收回嘗試時被拒。mutation：不檢查方向、不檢查進行中嘗試。
-- [ ] **6e. 賣家收入頁與逐筆明細**（被擋於：6c；畫面與文案經 Will 同意；另一個 session 的錯誤訊息計畫第 5 步進 `dev`，兩邊都改 `payment`；上線前完成；D12；ADR `docs/adr/2026-12-25-seller-earnings-single-posting-function.md`）
+- [x] **6e. 賣家收入頁與逐筆明細**（被擋於：6c；畫面與文案經 Will 同意；另一個 session 的錯誤訊息計畫第 5 步進 `dev`，兩邊都改 `payment`；上線前完成；D12；ADR `docs/adr/2026-12-25-seller-earnings-single-posting-function.md`）
   - 設計：`2026-12-23-architecture-review-fixes/earnings-design-brief.md`；畫面與文案：同目錄 `earnings-page-copy.md`（Will 2026-12-25 同意）。
   - 6e-1 記帳：`payment` 的明細表、以付款為單位的唯一入口（取代事實寫入點的 `requestSettle…`）、退款結果不明改為先鎖付款列、每日核對、架構測試。驗收：隨機事件測試每一步都檢查明細合計等於已確定應得；併發不重複記。mutation：漏記未放行的訂單、把預扣記進明細、待送的退款沖回、不記平台負擔。
   - 6e-2 API：四個餘額、每月摘要、收入明細、轉入紀錄；以帳號擁有的店家為主體的收款方法；現有的收款方法加店家識別碼。驗收：E8 的恆等式以含部分退款、爭議、跨幣別的情境測試；別人的店家被拒。
@@ -282,7 +282,7 @@
 | 6b 退款義務和嘗試分開 | 完成 | 6b-1：單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 5 個發現皆已修；CI（`b1f72585e`）的 backend monolith（含 integration）與 mutation 通過，補跑的 mutation run 51536049641 皆 KILLED。6b-2：本機檢查全過；`/code-review` 4 個發現，3 個已修、1 個由 Will 決定不補；CI 的 backend monolith（含 integration，`294859573`）、admin、website（含 e2e）與 mutation（run 51556735844）通過。設計審查：10 個發現（blocking 0），9 個排進 6b-3，1 個由 Will 決定後也排進 6b-3。6b-3：本機檢查全過；`/code-review` 0 個發現；CI 的 backend monolith（含 integration）與 mutation（`bcbd43fc9`，加手動補跑的 run 51576149355）、admin、website（含 e2e，`6d66789a7`）通過 | 6b-2 的 iOS CI：GitHub 兩次都沒分配到機器，Will 同意不等（只改生成檔）；6b-3 的 iOS CI 同樣不列驗收條件 | `1e45fcade` 到 `bcbd43fc9` |
 | 6a 先停止接單、了結後才關 | 完成 | 本機檢查全過；完成時 `/code-review` 2 個發現皆已修；設計審查兩輪：第 1 輪 12 個發現（blocking 1）全修，第 2 輪 8 個（blocking 0），7 個已修、1 個由 Will 決定另成步驟 6e（已關閉店家的賣家看不到未撥付金額）；CI（`e83353565`）的 backend monolith（含 integration）、website（含 e2e）、admin 通過；mutation：`4317fb80c` 的 run 51611813715 跑全部改到的清單，當中存活、編譯失敗或沒驗到的由 run 51618081801 補跑，64 個皆 KILLED | iOS CI 不列驗收條件（只改生成檔） | `db2074f79` 到 `e83353565` |
 | 6c 限制與保留每個來源一列 | 完成 | 本機檢查全過；每一段各一輪 `/code-review`，發現皆已修；設計審查：開工時兩輪，完成時兩輪：第 1 輪 10 個發現（blocking 1），7 個已修、2 個由 Will 決定接受並寫進 ADR、1 個分兩批修完；第 2 輪 5 個（blocking 0），皆已修；CI（`6d25debd8`）的 backend monolith（含 integration）通過；mutation：`6be89cabf` 的 push 與手動補跑的 run 51732871646 通過；admin、website（含 e2e）與 API 契約在 `145ec9a9d` 通過 | 無 | `0d4a95227` 到 `6d25debd8` |
-| 6e 賣家收入頁與逐筆明細 | 未開始 | | | |
+| 6e 賣家收入頁與逐筆明細 | 完成 | 本機檢查全過；每一段各一輪 `/code-review`（發現 0、3、4、2，blocking 0，皆已修）；完成時的設計審查 10 個發現（blocking 0），9 個已修、1 個記錄（查詢成本隨歷史成長，觸發條件寫在 `payment` 的 `CARRYOVER.md`）；CI（`f56084d62`）的 backend monolith（含 integration）、mutation、website（含 e2e）通過；admin 與 API 契約在 `ec3de5bf4` 通過 | iOS 只改生成碼，CI 沒有結果；Stripe 的餘額與撥款元件沒有對真的測試帳戶載入過 | `88c43adea` 到 `f56084d62` |
 | 6d 收不回來的款項認列損失 | 未開始 | | | |
 | 7 依賴表等於執行期呼叫方向 | 未開始 | | | |
 | 8 付款建立不再回頭拉資料 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 0 個發現；CI（`5641a246c`）的 backend monolith（含 integration）與 mutation 通過，六個新 mutant 皆 KILLED | 無 | `be0c203dc`、`5641a246c` |
