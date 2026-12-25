@@ -13,8 +13,8 @@
       "id": "delegate-reads-earnings",
       "stack": "website",
       "file": "website/lib/hooks/useSellerOrders.ts",
-      "old": "scope.hasCapability(\"orders.earnings\") &&\n\t\torderStatus",
-      "new": "orderStatus",
+      "old": "const allowed = scope.hasCapability(\"orders.earnings\");",
+      "new": "const allowed = true;",
       "test": "features/delegated-operations/delegated-orders.unit.test.ts keeps the recipient masked and reads no owner-only data",
       "why": "代行者呼叫 GetMyOrderEarnings"
     },

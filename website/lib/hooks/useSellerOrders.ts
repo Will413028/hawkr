@@ -226,13 +226,10 @@ export function useSellerOrderEarnings(
 	orderStatus: OrderStatus,
 ) {
 	const scope = useSellerDataScope();
-	const self = useSellerSelf({
-		enabled: scope.hasCapability("orders.earnings"),
-	});
+	const allowed = scope.hasCapability("orders.earnings");
+	const self = useSellerSelf({ enabled: allowed });
 	const storeId = storeIdOf(self.data);
-	const wanted =
-		scope.hasCapability("orders.earnings") &&
-		orderStatus !== OrderStatus.PENDING_PAYMENT;
+	const wanted = allowed && orderStatus !== OrderStatus.PENDING_PAYMENT;
 	const awaitingStore = wanted && storeId === undefined;
 	const enabled = wanted && storeId !== undefined;
 	const query = useQuery({
