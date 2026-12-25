@@ -9,10 +9,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type blockModule interface {
@@ -32,10 +34,10 @@ func (h *App) BlockBuyer(ctx context.Context, req *connect.Request[pb.BlockBuyer
 		return nil, err
 	}
 	if author.StoreID != current.StoreID {
-		return nil, apperr.NotFound("找不到這則內容")
+		return nil, apperr.ForUser(apperr.KindNotFound, text.CommonContentNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if author.Author.Kind != social.ActorBuyer {
-		return nil, apperr.InvalidInput("只能封鎖買家")
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "only buyers can be blocked")
 	}
 	buyerID := author.Author.ID
 	if err := blocks.LiveBuyer(ctx, h.followers, buyerID); err != nil {

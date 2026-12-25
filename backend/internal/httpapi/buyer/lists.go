@@ -11,11 +11,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
 	catalogpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Ports struct {
@@ -63,7 +65,7 @@ func encodeCursor[C any](scope string, c *C) string {
 func (h *App) storeCards(ctx context.Context, storeIDs []int64) (map[int64]*commonpb.StoreCard, error) {
 	cards, err := h.ports.Stores.StoreCards(ctx, storeIDs)
 	if err != nil {
-		return nil, apperr.WithCause(apperr.Unavailable("暫時無法讀取店家"), err)
+		return nil, apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.CommonStoreUnavailable(uitext.LocaleFrom(ctx))), err)
 	}
 	out := make(map[int64]*commonpb.StoreCard, len(cards))
 	cardIDs := make([]int64, len(cards))
@@ -98,7 +100,7 @@ func (h *App) productCards(ctx context.Context, buyerID int64, items []model.Pro
 	productIDs := productIDs(items)
 	products, err := h.ports.Products.Cards(ctx, productIDs, includeInactive)
 	if err != nil {
-		return nil, apperr.Unavailable("暫時無法讀取商品")
+		return nil, apperr.ForUser(apperr.KindUnavailable, text.CommonProductsUnavailable(uitext.LocaleFrom(ctx)))
 	}
 	storeSet := map[int64]bool{}
 	for _, p := range products {
@@ -106,7 +108,7 @@ func (h *App) productCards(ctx context.Context, buyerID int64, items []model.Pro
 			continue
 		}
 		if p.StoreID <= 0 {
-			return nil, apperr.Unavailable("商品的店家資料不完整")
+			return nil, apperr.DeveloperOnly(apperr.KindUnavailable, "the store data of a product is incomplete")
 		}
 		storeSet[p.StoreID] = true
 	}
@@ -155,7 +157,7 @@ func (h *App) productCards(ctx context.Context, buyerID int64, items []model.Pro
 
 func size32(n int64) (int32, error) {
 	if n < 0 || n > int64(^uint32(0)>>1) {
-		return 0, apperr.FailedPrecondition("清單總數超過對外契約的範圍")
+		return 0, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the list total exceeds the range of the API contract")
 	}
 	return int32(n), nil
 }
@@ -367,17 +369,17 @@ func (h *App) FollowStore(ctx context.Context, req *connect.Request[pb.FollowSto
 	}
 	public, err := h.ports.Stores.PublicStores(ctx, []int64{id})
 	if err != nil {
-		return nil, apperr.Unavailable("暫時無法查詢店家")
+		return nil, apperr.ForUser(apperr.KindUnavailable, text.BuyerStoreLookupUnavailable(uitext.LocaleFrom(ctx)))
 	}
 	if len(public) == 0 {
-		return nil, apperr.NotFound("找不到公開店家")
+		return nil, apperr.ForUser(apperr.KindNotFound, text.BuyerPublicStoreNotFound(uitext.LocaleFrom(ctx)))
 	}
 	account, err := rpc.RequireAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if public[0].AccountID == account.ID {
-		return nil, apperr.InvalidInput("不能追蹤自己的店家")
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.BuyerFollowOwnStore(uitext.LocaleFrom(ctx)))
 	}
 	if err := h.lists().Follow(ctx, buyerID, id); err != nil {
 		return nil, err
@@ -495,16 +497,16 @@ func (h *App) SubscribeRestock(ctx context.Context, req *connect.Request[pb.Subs
 	}
 	sku, found, err := h.ports.Skus.RestockSku(ctx, skuID)
 	if err != nil {
-		return nil, apperr.Unavailable("暫時無法讀取商品")
+		return nil, apperr.ForUser(apperr.KindUnavailable, text.CommonProductsUnavailable(uitext.LocaleFrom(ctx)))
 	}
 	if !found || sku.ProductID != productID {
-		return nil, apperr.NotFound("找不到商品規格")
+		return nil, apperr.ForUser(apperr.KindNotFound, text.BuyerSkuNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if sku.Availability == catalog.AvailabilityDiscontinued {
-		return nil, apperr.FailedPrecondition("restock notifications are not accepted for a discontinued product").WithReason(apperr.ReasonRestockProductDiscontinued)
+		return nil, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "restock notifications are not accepted for a discontinued product").WithReason(apperr.ReasonRestockProductDiscontinued)
 	}
 	if sku.Availability == catalog.AvailabilityInStock {
-		return nil, apperr.FailedPrecondition("the sku is in stock, so a restock notification is not needed").WithReason(apperr.ReasonRestockSKUInStock)
+		return nil, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the sku is in stock, so a restock notification is not needed").WithReason(apperr.ReasonRestockSKUInStock)
 	}
 	if err := h.lists().SubscribeRestock(ctx, buyerID, productID, skuID); err != nil {
 		return nil, err

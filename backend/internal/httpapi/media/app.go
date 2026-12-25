@@ -11,11 +11,13 @@ import (
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1/mediav1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Uploads interface {
@@ -73,7 +75,7 @@ func (h *App) withUploader(ctx context.Context, fn func(ctx context.Context, u m
 	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
 		return h.runner.DelegatedRead(ctx, c, "", func(ctx context.Context, st seller.Store) error {
 			if h.uploads == nil {
-				return rpc.Error(connect.CodeUnavailable, "media 模組尚未接上")
+				return rpc.DeveloperError(connect.CodeUnavailable, "the media module is not wired")
 			}
 			return fn(ctx, media.Uploader{ID: c.Session.Actor.AdminID, Admin: true, Store: st.StoreID}, h.uploads)
 		})
@@ -83,7 +85,7 @@ func (h *App) withUploader(ctx context.Context, fn func(ctx context.Context, u m
 		return err
 	}
 	if h.uploads == nil {
-		return rpc.Error(connect.CodeUnavailable, "media 模組尚未接上")
+		return rpc.DeveloperError(connect.CodeUnavailable, "the media module is not wired")
 	}
 	return fn(ctx, media.Uploader{ID: p.ID}, h.uploads)
 }
@@ -143,7 +145,7 @@ func (h *App) BeginSecureUpload(ctx context.Context, req *connect.Request[pb.Beg
 	})
 	if errors.Is(err, media.ErrNoKeyring) {
 		h.log.ErrorContext(ctx, "media：機敏上傳需要 KEK 但模組沒有設定", "error", err)
-		return nil, apperr.Unavailable("服務暫時無法使用")
+		return nil, apperr.ForUser(apperr.KindUnavailable, text.CommonServiceUnavailable(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return nil, err

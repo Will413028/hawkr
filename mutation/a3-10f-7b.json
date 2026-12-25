@@ -67,8 +67,8 @@
       "id": "parse-header-unchecked",
       "stack": "go",
       "file": "backend/internal/platform/bizcalendar/parse.go",
-      "old": "\tif strings.Join(header, \",\") != officeCalendarHeader {",
-      "new": "\tif false && strings.Join(header, \",\") != officeCalendarHeader {",
+      "old": "\tif strings.Join(header, \",\") != OfficeCalendarHeader {",
+      "new": "\tif false && strings.Join(header, \",\") != OfficeCalendarHeader {",
       "test": "internal/platform/bizcalendar ^TestParseRejects$/^表頭不符$",
       "why": "A file with a different header is accepted."
     },
@@ -76,8 +76,8 @@
       "id": "parse-quote-error-last-line",
       "stack": "go",
       "file": "backend/internal/platform/bizcalendar/parse.go",
-      "old": "return bad(line, \"引號格式不正確\")",
-      "new": "return bad(pe.Line, \"引號格式不正確\")",
+      "old": "rejected(ParseError{Problem: QuoteFormat, Line: line}",
+      "new": "rejected(ParseError{Problem: QuoteFormat, Line: pe.Line}",
       "test": "internal/platform/bizcalendar ^TestParseRejects$/^引號沒有結尾$",
       "why": "A quote error reports the last line read instead of the line where the record starts."
     },
@@ -85,8 +85,8 @@
       "id": "parse-header-line-fixed-1",
       "stack": "go",
       "file": "backend/internal/platform/bizcalendar/parse.go",
-      "old": "line, _ := r.FieldPos(0)\n\t\treturn nil, bad(line, \"表頭必須是 %s\", officeCalendarHeader)",
-      "new": "return nil, bad(1, \"表頭必須是 %s\", officeCalendarHeader)",
+      "old": "line, _ := r.FieldPos(0)\n\t\treturn nil, rejected(ParseError{Problem: HeaderMismatch, Line: line}",
+      "new": "return nil, rejected(ParseError{Problem: HeaderMismatch, Line: 1}",
       "test": "internal/platform/bizcalendar ^TestParseRejects$/^表頭不符且前有空行$",
       "why": "A header mismatch always reports line 1 even after blank lines."
     },
@@ -94,8 +94,8 @@
       "id": "parse-field-count-detail-dropped",
       "stack": "go",
       "file": "backend/internal/platform/bizcalendar/parse.go",
-      "old": "\"應有 %d 欄，實際 %d 欄\", fieldsPerRecord, len(record)",
-      "new": "\"應有 %d 欄\", fieldsPerRecord",
+      "old": "fmt.Sprintf(\"expected %d columns, got %d\", fieldsPerRecord, len(record))",
+      "new": "fmt.Sprintf(\"expected %d columns\", fieldsPerRecord)",
       "test": "internal/platform/bizcalendar ^TestParseRejects$/^欄數不足$",
       "why": "The field-count error no longer says the actual count."
     },

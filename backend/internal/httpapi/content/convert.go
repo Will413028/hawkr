@@ -116,5 +116,5 @@ func decodeBannerCursor(scope, token string) (*content.BannerCursor, error) {
 }
 
 func badPageToken() error {
-	return rpc.Error(connect.CodeInvalidArgument, "%s", "page_token 無法使用，請從第一頁重新讀取")
+	return rpc.DeveloperError(connect.CodeInvalidArgument, "page_token cannot be used; reload from the first page")
 }

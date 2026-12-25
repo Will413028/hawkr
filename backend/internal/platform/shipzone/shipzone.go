@@ -90,5 +90,5 @@ func Resolve(p Profile, dest postaladdr.Address) (Zone, error) {
 	if rest != nil {
 		return *rest, nil
 	}
-	return Zone{}, apperr.FailedPrecondition("destination is not served by the shipping profile").WithReason(apperr.ReasonDestinationNotServed)
+	return Zone{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "destination is not served by the shipping profile").WithReason(apperr.ReasonDestinationNotServed)
 }

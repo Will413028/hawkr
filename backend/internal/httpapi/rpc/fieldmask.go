@@ -1,6 +1,7 @@
 package rpc
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -23,7 +24,7 @@ func ApplyUpdateMask(dst, src proto.Message, mask *fieldmaskpb.FieldMask) error 
 			continue
 		case HasBehavior(fd, annotations.FieldBehavior_IMMUTABLE):
 			if !s.Get(fd).Equal(d.Get(fd)) {
-				return Error(connect.CodeInvalidArgument, "%s 建立後不能修改", fd.Name())
+				return DeveloperError(connect.CodeInvalidArgument, fmt.Sprintf("%s cannot be changed after creation", fd.Name()))
 			}
 			continue
 		}
@@ -117,12 +118,12 @@ func explicitWritable(desc protoreflect.MessageDescriptor, path string) ([]strin
 	for i, name := range segments {
 		fd := desc.Fields().ByName(protoreflect.Name(name))
 		if fd == nil {
-			return nil, Error(connect.CodeInvalidArgument, "update_mask 的 %q 不是可以修改的欄位", path)
+			return nil, DeveloperError(connect.CodeInvalidArgument, fmt.Sprintf("update_mask path %q is not a writable field", path))
 		}
 		last := i == len(segments)-1
 		switch {
 		case !last && !isBranch(fd):
-			return nil, Error(connect.CodeInvalidArgument, "update_mask 的 %q 不支援：巢狀路徑只能下到 oneof 的子訊息，其他子訊息整個換掉", path)
+			return nil, DeveloperError(connect.CodeInvalidArgument, fmt.Sprintf("update_mask path %q is not supported: a nested path may only reach into a oneof message; replace other messages as a whole", path))
 		case !last:
 			desc = fd.Message()
 			prefix += name + "."
@@ -130,7 +131,7 @@ func explicitWritable(desc protoreflect.MessageDescriptor, path string) ([]strin
 		case notWritable(fd):
 			return nil, nil
 		case HasBehavior(fd, annotations.FieldBehavior_IMMUTABLE):
-			return nil, Error(connect.CodeInvalidArgument, "%s 建立後不能修改", path)
+			return nil, DeveloperError(connect.CodeInvalidArgument, fmt.Sprintf("%s cannot be changed after creation", path))
 		case !isBranch(fd):
 			return []string{prefix + name}, nil
 		}
@@ -142,7 +143,7 @@ func explicitWritable(desc protoreflect.MessageDescriptor, path string) ([]strin
 				continue
 			}
 			if HasBehavior(child, annotations.FieldBehavior_IMMUTABLE) {
-				return nil, Error(connect.CodeInvalidArgument, "%s.%s 建立後不能修改", path, child.Name())
+				return nil, DeveloperError(connect.CodeInvalidArgument, fmt.Sprintf("%s.%s cannot be changed after creation", path, child.Name()))
 			}
 			out = append(out, prefix+name+"."+string(child.Name()))
 		}
@@ -169,7 +170,7 @@ func updateMaskFields(src proto.Message, mask *fieldmaskpb.FieldMask) ([]protore
 		for _, p := range paths {
 			fd := fields.ByName(protoreflect.Name(p))
 			if fd == nil {
-				return nil, Error(connect.CodeInvalidArgument, "update_mask 的 %q 不是可以修改的欄位（只支援最上層的欄位）", p)
+				return nil, DeveloperError(connect.CodeInvalidArgument, fmt.Sprintf("update_mask path %q is not a writable field (only top-level fields are supported)", p))
 			}
 			targets = append(targets, fd)
 		}

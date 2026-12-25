@@ -14,7 +14,7 @@ func kycAdminEtag(version, checkSeq int64) string {
 
 func parseKYCAdminEtag(s, path string) (version, checkSeq int64, err error) {
 	if s == "" {
-		return 0, 0, rpc.WithFieldPaths(apperr.InvalidInputOn([]string{path}, "必須提供 etag"), rpc.FieldPaths{path: path})
+		return 0, 0, rpc.WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "etag is required").On(path), rpc.FieldPaths{path: path})
 	}
 	v, c, ok := strings.Cut(s, ".")
 	if ok {
@@ -24,7 +24,7 @@ func parseKYCAdminEtag(s, path string) (version, checkSeq int64, err error) {
 		}
 	}
 	if !ok || err != nil || version <= 0 || checkSeq < 0 || v != strconv.FormatInt(version, 10) || c != strconv.FormatInt(checkSeq, 10) {
-		return 0, 0, rpc.WithFieldPaths(apperr.InvalidInputOn([]string{path}, "etag 的格式不正確，請重新讀取後再送出"), rpc.FieldPaths{path: path})
+		return 0, 0, rpc.WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "etag is malformed; read again before resubmitting").On(path), rpc.FieldPaths{path: path})
 	}
 	return version, checkSeq, nil
 }

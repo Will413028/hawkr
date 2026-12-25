@@ -74,7 +74,7 @@ func GuardLegacy(next http.Handler, log *slog.Logger) http.Handler {
 			body, _ := json.Marshal(struct {
 				Code    int    `json:"code"`
 				Message string `json:"message"`
-			}{http.StatusForbidden, rpc.CommonText(ctx, connect.CodePermissionDenied).Text})
+			}{http.StatusForbidden, rpc.CommonText(ctx, connect.CodePermissionDenied).String()})
 			_, _ = w.Write(body)
 			return
 		}

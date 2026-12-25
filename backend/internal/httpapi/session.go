@@ -55,7 +55,7 @@ func withSession(auth Authenticator, log *slog.Logger, next http.Handler) http.H
 				next.ServeHTTP(w, r)
 				return
 			case accessDenied:
-				writePermissionDenied(w, r, apperr.PermissionDenied("the account is suspended and cannot perform this action").WithReason(apperr.ReasonAccountSuspended))
+				writePermissionDenied(w, r, apperr.DeveloperOnly(apperr.KindPermissionDenied, "the account is suspended and cannot perform this action").WithReason(apperr.ReasonAccountSuspended))
 				return
 			case accessAllowed:
 				ctx = rpc.WithSuspension(ctx, *a.SuspendedAt)

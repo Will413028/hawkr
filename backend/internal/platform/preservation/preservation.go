@@ -114,14 +114,14 @@ func (r *Registry) Place(ctx context.Context, owner Owner, snapshotID uuid.UUID,
 		return err
 	}
 	if !validSnapshotOwner(owner) || snapshotID == uuid.Nil() || !validHolder(holder) || exists == nil {
-		return apperr.InvalidInput("preservation hold is invalid")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation hold is invalid")
 	}
 	found, err := exists(ctx, snapshotID)
 	if err != nil {
 		return fmt.Errorf("preservation: verify snapshot: %w", err)
 	}
 	if !found {
-		return apperr.NotFound("evidence snapshot not found")
+		return apperr.DeveloperOnly(apperr.KindNotFound, "evidence snapshot not found")
 	}
 	return store.New(r.db.Conn(ctx)).PlaceHold(ctx, store.PlaceHoldParams{
 		SubjectKind: string(SubjectEvidenceSnapshot), OwnerModule: string(owner), SubjectID: snapshotID.String(),
@@ -199,7 +199,7 @@ func (r *Registry) SetUntil(ctx context.Context, owner Owner, holder Holder, unt
 		return err
 	}
 	if !validOwner(owner) || !validHolder(holder) || until.IsZero() {
-		return apperr.InvalidInput("preservation hold is invalid")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation hold is invalid")
 	}
 	return store.New(r.db.Conn(ctx)).SetHoldUntil(ctx, store.SetHoldUntilParams{
 		OwnerModule: string(owner), HolderKind: string(holder.Kind), HolderID: holder.ID, Until: pgtype.Timestamptz{Time: until.UTC(), Valid: true},
@@ -211,7 +211,7 @@ func (r *Registry) Release(ctx context.Context, owner Owner, holder Holder) erro
 		return err
 	}
 	if !validOwner(owner) || !validHolder(holder) {
-		return apperr.InvalidInput("preservation hold is invalid")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation hold is invalid")
 	}
 	return store.New(r.db.Conn(ctx)).ReleaseHolder(ctx, store.ReleaseHolderParams{
 		OwnerModule: string(owner), HolderKind: string(holder.Kind), HolderID: holder.ID,
@@ -223,7 +223,7 @@ func (r *Registry) HeldSet(ctx context.Context, owner Owner, ids []uuid.UUID, no
 		return nil, err
 	}
 	if !validSnapshotOwner(owner) || now.IsZero() {
-		return nil, apperr.InvalidInput("preservation query is invalid")
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "preservation query is invalid")
 	}
 	if len(ids) == 0 {
 		return []uuid.UUID{}, nil

@@ -13,6 +13,7 @@ import (
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1/catalogv1alpha1connect"
+	httptext "github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -21,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type App struct {
@@ -136,9 +138,9 @@ func idempotentWrite[Resp proto.Message](ctx context.Context, h *App, wc writeCa
 	return out, err
 }
 
-func sellerFilter(in *pb.MyProductFilter) (catalog.SellerFilter, error) {
+func sellerFilter(l uitext.Locale, in *pb.MyProductFilter) (catalog.SellerFilter, error) {
 	query := normalizeQuery(in.GetQuery())
-	if err := tooLong("filter.query", query, maxMyQueryRunes); err != nil {
+	if err := tooLong(l, "filter.query", query, maxMyQueryRunes); err != nil {
 		return catalog.SellerFilter{}, err
 	}
 	return catalog.SellerFilter{
@@ -153,7 +155,7 @@ func (h *App) ListMyProducts(ctx context.Context, req *connect.Request[pb.ListMy
 	if err := checkPageSize(msg.GetPageSize()); err != nil {
 		return nil, err
 	}
-	f, err := sellerFilter(msg.GetFilter())
+	f, err := sellerFilter(uitext.LocaleFrom(ctx), msg.GetFilter())
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +207,7 @@ func (h *App) GetMyProduct(ctx context.Context, req *connect.Request[pb.GetMyPro
 }
 
 func (h *App) CountMyProducts(ctx context.Context, req *connect.Request[pb.CountMyProductsRequest]) (*connect.Response[pb.CountMyProductsResponse], error) {
-	f, err := sellerFilter(req.Msg.GetFilter())
+	f, err := sellerFilter(uitext.LocaleFrom(ctx), req.Msg.GetFilter())
 	if err != nil {
 		return nil, err
 	}
@@ -227,7 +229,7 @@ func (h *App) CountMyProducts(ctx context.Context, req *connect.Request[pb.Count
 func (h *App) CreateProduct(ctx context.Context, req *connect.Request[pb.CreateProductRequest]) (*connect.Response[pb.CreateProductResponse], error) {
 	msg := req.Msg
 	if msg.GetProduct() == nil {
-		return nil, rpc.RequiredField("product", "product 必填")
+		return nil, rpc.DeveloperFieldError("product", "product is required")
 	}
 	rid, err := requestID(msg.GetRequestId())
 	if err != nil {
@@ -272,7 +274,7 @@ func (h *App) UpdateProduct(ctx context.Context, req *connect.Request[pb.UpdateP
 		return nil, err
 	}
 	if msg.GetProduct() == nil {
-		return nil, rpc.RequiredField("product", "product 必填")
+		return nil, rpc.DeveloperFieldError("product", "product is required")
 	}
 	in, err := toInput(msg.GetProduct())
 	if err != nil {
@@ -315,7 +317,7 @@ func (h *App) SetProductStatus(ctx context.Context, req *connect.Request[pb.SetP
 	to := rpc.EnumFromProto[catalog.ProductStatus](msg.GetStatus())
 	method, ok := statusMethods[to]
 	if !ok {
-		return nil, fieldError("status", "status 必填")
+		return nil, rpc.DeveloperFieldError("status", "status is required")
 	}
 	out, err := idempotentWrite(ctx, h, writeCall{
 		procedure: catalogv1alpha1connect.SellerCatalogAppServiceSetProductStatusProcedure, method: &method, request: msg,
@@ -389,7 +391,7 @@ func (h *App) AdjustStock(ctx context.Context, req *connect.Request[pb.AdjustSto
 		return nil, err
 	}
 	if msg.GetDelta() == 0 {
-		return nil, fieldError("delta", "調整的數量不得為 0")
+		return nil, rpc.UserFieldError("delta", httptext.CatalogDeltaZero(uitext.LocaleFrom(ctx)))
 	}
 	out, err := idempotentWrite(ctx, h, writeCall{
 		procedure: catalogv1alpha1connect.SellerCatalogAppServiceAdjustStockProcedure, request: msg,
@@ -421,10 +423,10 @@ func (h *App) SetStock(ctx context.Context, req *connect.Request[pb.SetStockRequ
 		return nil, err
 	}
 	if msg.GetQuantity() < 0 {
-		return nil, fieldError("quantity", "庫存不得為負數")
+		return nil, rpc.UserFieldError("quantity", httptext.CatalogStockNegative(uitext.LocaleFrom(ctx)))
 	}
 	if msg.GetExpectedQuantity() < 0 {
-		return nil, fieldError("expected_quantity", "預期的庫存不得為負數")
+		return nil, rpc.UserFieldError("expected_quantity", httptext.CatalogExpectedStockNegative(uitext.LocaleFrom(ctx)))
 	}
 	out, err := idempotentWrite(ctx, h, writeCall{
 		procedure: catalogv1alpha1connect.SellerCatalogAppServiceSetStockProcedure, request: msg,
@@ -453,9 +455,9 @@ func (h *App) stockResult(ctx context.Context, storeID int64, sku uuid.UUID) (*p
 	return sellerSku(st)
 }
 
-func batchItems(in []*pb.BatchArchiveItem) ([]catalog.VersionedProduct, error) {
+func batchItems(l uitext.Locale, in []*pb.BatchArchiveItem) ([]catalog.VersionedProduct, error) {
 	if len(in) == 0 || len(in) > moddelegation.DelegationMaxBatch {
-		return nil, rpc.RequiredField("items", fmt.Sprintf("items 必須是 1 到 %d 項", moddelegation.DelegationMaxBatch))
+		return nil, rpc.UserFieldError("items", httptext.CatalogBatchSize(l, httptext.CatalogBatchSizeArgs{Max: moddelegation.DelegationMaxBatch}))
 	}
 	out := make([]catalog.VersionedProduct, len(in))
 	seen := make(map[uuid.UUID]bool, len(in))
@@ -465,7 +467,7 @@ func batchItems(in []*pb.BatchArchiveItem) ([]catalog.VersionedProduct, error) {
 			return nil, err
 		}
 		if seen[id] {
-			return nil, rpc.RequiredField(fmt.Sprintf("items[%d].product_id", i), "items 的商品不得重複")
+			return nil, rpc.DeveloperFieldError(fmt.Sprintf("items[%d].product_id", i), "a product must not repeat in items")
 		}
 		seen[id] = true
 		version, err := rpc.RequiredVersionField(it.GetEtag(), fmt.Sprintf("items[%d].etag", i))
@@ -482,7 +484,7 @@ func (h *App) BatchArchiveProducts(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	items, err := batchItems(req.Msg.GetItems())
+	items, err := batchItems(uitext.LocaleFrom(ctx), req.Msg.GetItems())
 	if err != nil {
 		return nil, err
 	}

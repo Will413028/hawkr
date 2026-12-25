@@ -94,7 +94,7 @@
    "id": "external-date-optional",
    "stack": "go",
    "file": "backend/internal/httpapi/payment/admin.go",
-   "old": "if on == nil {\n\t\treturn nil, rpc.RequiredField(\"transferred_on\", \"transferred_on 必填\")\n\t}",
+   "old": "if on == nil {\n\t\treturn nil, rpc.UserFieldError(\"transferred_on\", text.PaymentTransferredOnRequired())\n\t}",
    "new": "if on == nil {\n\t\ton = new(time.Time)\n\t}",
    "test": "internal/httpapi/payment ^TestRefundActionHandlersRejectBadInputBeforeTheModule$",
    "why": "匯款日期可不填"

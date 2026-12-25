@@ -57,11 +57,11 @@ func Idempotent[Resp proto.Message](ctx context.Context, s IdempotencyStore, key
 	})
 	switch {
 	case errors.Is(err, idempotency.ErrInProgress):
-		e := apperr.VersionConflict("the same request_id is still being processed").WithReason(apperr.ReasonRequestInProgress)
+		e := apperr.DeveloperOnly(apperr.KindVersionConflict, "the same request_id is still being processed").WithReason(apperr.ReasonRequestInProgress)
 		e.RetryAfter = inProgressRetry
 		return zero, Idempotency{Err: e}, e
 	case errors.Is(err, idempotency.ErrKeyReused):
-		e := apperr.InvalidInput("the same request_id was sent with different content").WithReason(apperr.ReasonIdempotencyKeyReused)
+		e := apperr.DeveloperOnly(apperr.KindInvalidInput, "the same request_id was sent with different content").WithReason(apperr.ReasonIdempotencyKeyReused)
 		return zero, Idempotency{Err: e}, e
 	case err != nil:
 		return zero, Idempotency{Err: err}, err
@@ -163,7 +163,8 @@ func decodeError(ctx context.Context, b []byte) (error, error) {
 	if err := proto.Unmarshal(b, &st); err != nil {
 		return nil, err
 	}
-	ce := connect.NewError(connect.Code(st.GetCode()), errors.New(st.GetMessage())) //nolint:gosec // 存入時就是 connect.Code
+	stored := errors.New(st.GetMessage())
+	ce := connect.NewError(connect.Code(st.GetCode()), stored) //nolint:gosec // 存入時就是 connect.Code
 	for _, a := range st.GetDetails() {
 		d, err := connect.NewErrorDetail(a)
 		if err != nil {

@@ -116,26 +116,26 @@ func (s *Service) ReplaceLayout(ctx context.Context, actor adminaudit.Actor, exp
 
 func (s *Service) normalize(ctx context.Context, input []model.HomeBlockInput) ([]model.HomeBlock, error) {
 	if len(input) > model.MaxHomeBlocks {
-		return nil, &LayoutInputError{Index: -1, Field: "blocks", Message: fmt.Sprintf("首頁區塊最多 %d 段", model.MaxHomeBlocks)}
+		return nil, &LayoutInputError{Index: -1, Field: "blocks", Problem: LayoutTooManyBlocks}
 	}
 	out := make([]model.HomeBlock, len(input))
 	for i, block := range input {
 		if !block.Kind.Valid() {
-			return nil, inputError(i, "kind", "區塊種類不正確")
+			return nil, inputError(i, "kind", LayoutKindInvalid)
 		}
 		if block.Kind == model.HomeBlockCollection {
 			if block.CollectionID == nil || *block.CollectionID == (uuid.UUID{}) {
-				return nil, inputError(i, "collection_id", "商品集合必填")
+				return nil, inputError(i, "collection_id", LayoutCollectionRequired)
 			}
 			exists, err := s.d.Collections.CollectionExists(ctx, *block.CollectionID)
 			if err != nil {
 				return nil, err
 			}
 			if !exists {
-				return nil, inputError(i, "collection_id", "找不到這個商品集合")
+				return nil, inputError(i, "collection_id", LayoutCollectionNotFound)
 			}
 		} else if block.CollectionID != nil {
-			return nil, inputError(i, "collection_id", "這種區塊不能指定商品集合")
+			return nil, inputError(i, "collection_id", LayoutCollectionNotAllowed)
 		}
 		titleZhTW, err := normalizeText(i, "title_zh_tw", block.TitleZhTW, true)
 		if err != nil {
@@ -165,16 +165,16 @@ func normalizeText(index int, field, value string, required bool) (string, error
 	value = trimtext.Trim(value)
 	runes := utf8.RuneCountInString(value)
 	if required && runes == 0 {
-		return "", inputError(index, field, "標題必填")
+		return "", inputError(index, field, LayoutTitleRequired)
 	}
 	if runes > model.MaxHomeBlockTextRunes {
-		return "", inputError(index, field, fmt.Sprintf("文字最多 %d 字", model.MaxHomeBlockTextRunes))
+		return "", inputError(index, field, LayoutTextTooLong)
 	}
 	return value, nil
 }
 
-func inputError(index int, field, message string) error {
-	return &LayoutInputError{Index: index, Field: field, Message: message}
+func inputError(index int, field string, problem LayoutProblem) error {
+	return &LayoutInputError{Index: index, Field: field, Problem: problem}
 }
 
 type auditBlock struct {

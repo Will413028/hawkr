@@ -193,12 +193,12 @@ func (s *Server) GetSeller(ctx context.Context, req *connect.Request[pb.GetSelle
 	case !byAccount:
 		st, err = s.seller.Store(ctx, req.Msg.GetStoreId())
 	case req.Msg.GetAccountId() <= 0:
-		err = apperr.NotFound("找不到目前的店家")
+		err = apperr.DeveloperOnly(apperr.KindNotFound, "no current store")
 	default:
 		st, err = s.seller.CurrentStore(ctx, req.Msg.GetAccountId())
 	}
 	if err == nil && st.Status == seller.Closed {
-		err = apperr.NotFound("商家不存在或已關閉")
+		err = apperr.DeveloperOnly(apperr.KindNotFound, "the store does not exist or is closed")
 	}
 	if err != nil {
 		if byAccount && apperr.KindOf(err) == apperr.KindNotFound {
@@ -222,9 +222,11 @@ func (s *Server) GetSeller(ctx context.Context, req *connect.Request[pb.GetSelle
 	return connect.NewResponse(&pb.SellerResponse{Data: info}), nil
 }
 
+var errSellerNotFound = errors.New("seller not found for store_id")
+
 func (s *Server) currentStore(ctx context.Context, accountID int64) (seller.Store, error) {
 	if accountID <= 0 {
-		return seller.Store{}, apperr.NotFound("找不到目前的店家")
+		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no current store")
 	}
 	return s.seller.CurrentStore(ctx, accountID)
 }
@@ -241,7 +243,7 @@ func positive(ids []int64) []int64 {
 
 func (s *Server) ResolveSellerAccountID(ctx context.Context, req *connect.Request[pb.ResolveSellerAccountIDRequest]) (*connect.Response[pb.ResolveSellerAccountIDResponse], error) {
 	if req.Msg.GetStoreId() <= 0 {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("seller not found for store_id"))
+		return nil, connect.NewError(connect.CodeNotFound, errSellerNotFound)
 	}
 	st, err := s.seller.Store(ctx, req.Msg.GetStoreId())
 	if err != nil {

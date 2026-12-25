@@ -1,4 +1,312 @@
 {
+  "default": {
+    "assistant_message_required": {
+      "message": "Enter a message."
+    },
+    "assistant_restarting": {
+      "message": "The service is restarting. Try again later."
+    },
+    "assistant_session_not_found": {
+      "message": "This conversation was not found."
+    },
+    "assistant_too_many_messages": {
+      "message": "You are sending messages too quickly. Try again later."
+    },
+    "assistant_turn_not_found": {
+      "message": "This reply was not found. Send your message again."
+    },
+    "blocks_buyer_not_found": {
+      "message": "We could not find this buyer."
+    },
+    "blocks_self": {
+      "message": "You cannot block yourself."
+    },
+    "buyer_follow_own_store": {
+      "message": "You cannot follow your own store."
+    },
+    "buyer_membership_unavailable": {
+      "message": "We cannot load your membership status right now."
+    },
+    "buyer_public_store_not_found": {
+      "message": "We could not find this store."
+    },
+    "buyer_sku_not_found": {
+      "message": "We could not find this product option."
+    },
+    "buyer_spending_records_unavailable": {
+      "message": "We cannot load your spending history right now."
+    },
+    "buyer_spending_summary_unavailable": {
+      "message": "We cannot load your spending summary right now."
+    },
+    "buyer_store_currency_unavailable": {
+      "message": "We cannot load the store currency right now."
+    },
+    "buyer_store_lookup_unavailable": {
+      "message": "We cannot look up the store right now."
+    },
+    "buyerprocurement_budget_required": {
+      "message": "Please enter a budget range."
+    },
+    "catalog_batch_size": {
+      "message": "Select 1 to {max} products at a time."
+    },
+    "catalog_collection_changed": {
+      "message": "The collection has changed. Please reload from the first page."
+    },
+    "catalog_collection_not_found": {
+      "message": "We could not find this collection."
+    },
+    "catalog_delta_zero": {
+      "message": "The adjustment cannot be 0."
+    },
+    "catalog_evidence_not_found": {
+      "message": "We could not find the product evidence snapshot."
+    },
+    "catalog_expected_stock_negative": {
+      "message": "The expected stock cannot be negative."
+    },
+    "catalog_field_axes": {
+      "message": "Option types"
+    },
+    "catalog_field_category": {
+      "message": "Category"
+    },
+    "catalog_field_collection_kind": {
+      "message": "Collection type"
+    },
+    "catalog_field_collection_name": {
+      "message": "Collection name"
+    },
+    "catalog_field_collection_products": {
+      "message": "Collection products"
+    },
+    "catalog_field_collection_rule": {
+      "message": "Collection rule"
+    },
+    "catalog_field_description": {
+      "message": "Description"
+    },
+    "catalog_field_gallery": {
+      "message": "Main images"
+    },
+    "catalog_field_hashtags": {
+      "message": "Hashtags"
+    },
+    "catalog_field_low_stock": {
+      "message": "Low stock threshold"
+    },
+    "catalog_field_other": {
+      "message": "This field"
+    },
+    "catalog_field_price": {
+      "message": "Price range"
+    },
+    "catalog_field_shipping_profile": {
+      "message": "Shipping profile"
+    },
+    "catalog_field_skus": {
+      "message": "Product options"
+    },
+    "catalog_field_sort": {
+      "message": "Sort order"
+    },
+    "catalog_field_status": {
+      "message": "Status"
+    },
+    "catalog_field_store": {
+      "message": "Store"
+    },
+    "catalog_field_title": {
+      "message": "Product title"
+    },
+    "catalog_field_version": {
+      "message": "Data version"
+    },
+    "catalog_invalid_currency": {
+      "message": "The currency of {field} does not match the store currency."
+    },
+    "catalog_invalid_duplicate": {
+      "message": "{field} has a duplicate."
+    },
+    "catalog_invalid_format": {
+      "message": "{field} is not in the right format."
+    },
+    "catalog_invalid_other": {
+      "message": "{field} is not valid."
+    },
+    "catalog_invalid_out_of_range": {
+      "message": "{field} is outside the allowed range."
+    },
+    "catalog_invalid_required": {
+      "message": "{field} is required."
+    },
+    "catalog_invalid_too_long": {
+      "message": "{field} is too long."
+    },
+    "catalog_invalid_too_many": {
+      "message": "{field} has too many items."
+    },
+    "catalog_invalid_unknown": {
+      "message": "{field} is not one of the available options."
+    },
+    "catalog_product_not_found": {
+      "message": "We could not find this product."
+    },
+    "catalog_sku_not_found": {
+      "message": "We could not find this product option."
+    },
+    "catalog_stock_negative": {
+      "message": "Stock cannot be negative."
+    },
+    "chat_conversation_not_found": {
+      "message": "We could not find this conversation."
+    },
+    "common_amount_currency_unsupported": {
+      "message": "This currency is not supported."
+    },
+    "common_amount_invalid": {
+      "message": "The amount is not valid."
+    },
+    "common_amount_out_of_range": {
+      "message": "The amount is out of range."
+    },
+    "common_amount_required": {
+      "message": "Enter an amount."
+    },
+    "common_amount_too_precise": {
+      "message": "The amount has more decimal places than this currency allows."
+    },
+    "common_buyers_unavailable": {
+      "message": "We cannot load buyers right now."
+    },
+    "common_case_reference_control_character": {
+      "message": "The case reference cannot contain control characters."
+    },
+    "common_case_reference_digit_required": {
+      "message": "The case reference must contain at least one digit."
+    },
+    "common_case_reference_edge_space": {
+      "message": "The case reference cannot start or end with a space."
+    },
+    "common_case_reference_length": {
+      "message": "The case reference must be {min} to {max} characters."
+    },
+    "common_content_not_found": {
+      "message": "We could not find this content."
+    },
+    "common_content_required": {
+      "message": "Please enter the content."
+    },
+    "common_date_invalid": {
+      "message": "Enter a valid date."
+    },
+    "common_end_before_start": {
+      "message": "The end time must be after the start time."
+    },
+    "common_end_time_required": {
+      "message": "Please set an end time."
+    },
+    "common_not_your_store": {
+      "message": "This is not your store."
+    },
+    "common_note_too_long": {
+      "message": "The note can be at most {max} characters."
+    },
+    "common_products_unavailable": {
+      "message": "We cannot load products right now."
+    },
+    "common_reason_required": {
+      "message": "Enter a reason."
+    },
+    "common_reason_too_long": {
+      "message": "The reason can be at most {max} characters."
+    },
+    "common_server_restarting": {
+      "message": "The service is restarting. Please reconnect shortly."
+    },
+    "common_service_unavailable": {
+      "message": "The service is temporarily unavailable."
+    },
+    "common_sign_in_required": {
+      "message": "Please sign in to continue."
+    },
+    "common_start_time_required": {
+      "message": "Please set a start time."
+    },
+    "common_store_not_found": {
+      "message": "We could not find this store."
+    },
+    "common_store_unavailable": {
+      "message": "We cannot load the store right now."
+    },
+    "common_too_frequent": {
+      "message": "Too many attempts. Try again later."
+    },
+    "common_too_long": {
+      "message": "Use no more than {max} characters."
+    },
+    "common_too_many_items": {
+      "message": "Choose no more than {max}."
+    },
+    "coupon_customers_only": {
+      "message": "Only customers of this store can be on the list: {buyer}"
+    },
+    "coupon_designated_max": {
+      "message": "The list can have at most {max} buyers."
+    },
+    "coupon_designated_self": {
+      "message": "You cannot add your own buyer account."
+    },
+    "coupon_total_limit_min": {
+      "message": "The total issue limit must be at least 1. Leave it empty for no limit."
+    },
+    "discovery_home_products_unavailable": {
+      "message": "We cannot load the home page products right now."
+    },
+    "identity_credential_invalid": {
+      "message": "We could not verify your sign-in. Sign in again."
+    },
+    "identity_provider_unavailable": {
+      "message": "This sign-in method is currently unavailable."
+    },
+    "identity_provider_unreachable": {
+      "message": "We cannot reach the sign-in service right now. Try again later."
+    },
+    "identity_signed_out": {
+      "message": "Your sign-in has expired. Sign in again."
+    },
+    "moderation_message_not_found": {
+      "message": "This message was not found."
+    },
+    "ordering_order_no_required": {
+      "message": "Please enter an order number of up to {max} characters."
+    },
+    "ordering_return_address_required": {
+      "message": "Please enter a return address."
+    },
+    "review_not_found": {
+      "message": "We could not find this review."
+    },
+    "review_not_your_store": {
+      "message": "This review is not for your store."
+    },
+    "review_rating_range": {
+      "message": "The rating must be between 1 and 5."
+    },
+    "seller_contact_owner_only": {
+      "message": "Only the store owner can change the contact name, mobile number and support email."
+    },
+    "seller_report_too_frequent": {
+      "message": "You are reporting too often. Try again later."
+    },
+    "seller_tax_id_invalid": {
+      "message": "The business ID number is not valid. It must be 8 digits with a correct check digit."
+    },
+    "social_publish_time_required": {
+      "message": "Please choose a valid publish time."
+    }
+  },
   "reasons": {
     "ACCOUNT_HAS_STORE": {
       "message": "This account owns a store and cannot be suspended. Handle the store first (an enforcement action or closing it), then suspend the account."

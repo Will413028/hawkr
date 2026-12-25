@@ -16,6 +16,7 @@ import (
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -25,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Module interface {
@@ -304,7 +306,7 @@ func (h *App) UpdateMyStore(ctx context.Context, req *connect.Request[pb.UpdateM
 	}
 	msg := req.Msg.GetStore()
 	if msg == nil {
-		return nil, rpc.RequiredField("store", "store 必填")
+		return nil, rpc.DeveloperFieldError("store", "store is required")
 	}
 	v, err := rpc.RequiredVersionField(msg.GetEtag(), "store.etag")
 	if err != nil {
@@ -314,7 +316,7 @@ func (h *App) UpdateMyStore(ctx context.Context, req *connect.Request[pb.UpdateM
 		{"logo_staged_token", msg.GetLogoStagedToken()}, {"cover_staged_token", msg.GetCoverStagedToken()},
 	} {
 		if t.token == "" && slices.Contains(req.Msg.GetUpdateMask().GetPaths(), t.path) {
-			return nil, rpc.RequiredField("store."+t.path, t.path+" 在 update_mask 裡時必須提供 staged token（沒有清除 logo 或封面的操作）")
+			return nil, rpc.DeveloperFieldError("store."+t.path, t.path+" in update_mask needs a staged token; a logo or cover cannot be cleared")
 		}
 	}
 	paths, err := rpc.WritableFields(msg, req.Msg.GetUpdateMask())
@@ -387,7 +389,7 @@ func (h *App) delegatedUpdate(ctx context.Context, c httpdelegation.Caller, req 
 		},
 		func(ctx context.Context, _ model.Store, actor *delegatedactor.Actor) (*pb.UpdateMyStoreResponse, error) {
 			if slices.ContainsFunc(paths, ownerOnlyPath) {
-				return nil, apperr.PermissionDenied("聯絡人姓名、手機與客服信箱只能由店主維護")
+				return nil, apperr.ForUser(apperr.KindPermissionDenied, text.SellerContactOwnerOnly(uitext.LocaleFrom(ctx)))
 			}
 			return h.updateStore(ctx, in, actor)
 		})
@@ -465,7 +467,7 @@ func (h *App) ListMyFollowers(ctx context.Context, req *connect.Request[pb.ListM
 	for i, item := range page.Items {
 		d, ok := displayOf[item.ID]
 		if !ok {
-			return nil, apperr.Unavailable("買家顯示資料不完整")
+			return nil, apperr.DeveloperOnly(apperr.KindUnavailable, "buyer display data is incomplete")
 		}
 		card := &pb.BuyerCard{Id: rpc.FormatID(item.ID), Deleted: d.Deleted}
 		if !d.Deleted {

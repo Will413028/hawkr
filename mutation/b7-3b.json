@@ -112,8 +112,8 @@
       "id": "list-status-filter-ignored",
       "stack": "go",
       "file": "backend/internal/httpapi/coupon/admin.go",
-      "old": "\t\tin.Status = rpc.EnumFromProto[coupon.CampaignStatus](msg.GetStatus())\n\t\tif in.Status != coupon.StatusDraft && in.Status != coupon.StatusActive && in.Status != coupon.StatusEnded {\n\t\t\treturn nil, rpc.RequiredField(\"status\", \"status 必須是已知的活動狀態\")\n\t\t}\n\t\tstatusKey = string(in.Status)",
-      "new": "\t\tstatus := rpc.EnumFromProto[coupon.CampaignStatus](msg.GetStatus())\n\t\tif status != coupon.StatusDraft && status != coupon.StatusActive && status != coupon.StatusEnded {\n\t\t\treturn nil, rpc.RequiredField(\"status\", \"status 必須是已知的活動狀態\")\n\t\t}\n\t\tstatusKey = string(status)",
+      "old": "\t\tin.Status = rpc.EnumFromProto[coupon.CampaignStatus](msg.GetStatus())\n\t\tif in.Status != coupon.StatusDraft && in.Status != coupon.StatusActive && in.Status != coupon.StatusEnded {\n\t\t\treturn nil, rpc.DeveloperFieldError(\"status\", \"status must be a known campaign status\")\n\t\t}\n\t\tstatusKey = string(in.Status)",
+      "new": "\t\tstatus := rpc.EnumFromProto[coupon.CampaignStatus](msg.GetStatus())\n\t\tif status != coupon.StatusDraft && status != coupon.StatusActive && status != coupon.StatusEnded {\n\t\t\treturn nil, rpc.DeveloperFieldError(\"status\", \"status must be a known campaign status\")\n\t\t}\n\t\tstatusKey = string(status)",
       "test": "internal/httpapi/coupon ^TestAdminListCampaignsFiltersAndBindsThePageTokenToThem$",
       "why": "ListCampaigns 的狀態條件沒有交給模組，篩選失效，測試要紅。"
     },

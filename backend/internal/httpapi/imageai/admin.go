@@ -11,6 +11,7 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/imageai/v1alpha1/imageaiv1alpha1connect"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/imageai/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 )
@@ -211,7 +212,7 @@ func (h *Admin) UpdateAiQuota(ctx context.Context, req *connect.Request[adminpb.
 			return nil, err
 		}
 		if !slices.Contains(fields, "weekly_limit") {
-			return nil, rpc.RequiredField("ai_quota.weekly_limit", "建立個別額度必須提供 weekly_limit")
+			return nil, rpc.UserFieldError("ai_quota.weekly_limit", text.ImageaiWeeklyLimitRequired())
 		}
 	}
 	q, err := h.m.UpdateQuota(ctx, imageai.UpdateQuotaInput{

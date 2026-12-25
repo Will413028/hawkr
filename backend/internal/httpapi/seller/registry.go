@@ -7,15 +7,17 @@ import (
 	"google.golang.org/genproto/googleapis/type/date"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func (h *App) LookupBusinessRegistration(ctx context.Context, req *connect.Request[pb.LookupBusinessRegistrationRequest]) (*connect.Response[pb.LookupBusinessRegistrationResponse], error) {
 	taxID, ok := model.NormalizeTaxID(req.Msg.GetTaxId())
 	if !ok {
-		return nil, rpc.RequiredField("tax_id", "統一編號不正確：必須是 8 碼數字，而且檢查碼要符合規則")
+		return nil, rpc.UserFieldError("tax_id", text.SellerTaxIdInvalid(uitext.LocaleFrom(ctx)))
 	}
 	reg, found, err := h.m.LookupBusinessRegistration(ctx, taxID)
 	switch {

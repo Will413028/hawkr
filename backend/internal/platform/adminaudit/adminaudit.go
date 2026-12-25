@@ -86,13 +86,13 @@ func (l *Log) Record(ctx context.Context, e Entry) error {
 	if len(e.Detail) > 0 {
 		var err error
 		if detail, err = json.Marshal(e.Detail); err != nil {
-			return apperr.InvalidInput("後台紀錄的 detail 不是有效的 JSON")
+			return apperr.DeveloperOnly(apperr.KindInvalidInput, "admin audit detail is not valid JSON")
 		}
 	}
 	_, err := l.db.Conn(ctx).Exec(ctx, insertSQL, l.now().UTC(), e.Actor.AdminID, e.Actor.Action, e.TargetType, e.TargetID, detail)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23514" && pgErr.ConstraintName == detailCheckConstraint {
-		return apperr.InvalidInput("後台紀錄的 detail 超過 %d 位元組", MaxDetailBytes)
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("admin audit detail is larger than %d bytes", MaxDetailBytes))
 	}
 	return err
 }
@@ -100,13 +100,13 @@ func (l *Log) Record(ctx context.Context, e Entry) error {
 func (e Entry) validate() error {
 	switch {
 	case e.Actor.AdminID <= 0:
-		return apperr.InvalidInput("後台紀錄需要管理員 ID")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "admin audit entry needs an admin ID")
 	case e.Actor.Action == "" || len(e.Actor.Action) > 200:
-		return apperr.InvalidInput("後台紀錄需要動作（1 到 200 位元組）")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "admin audit entry needs an action of 1 to 200 bytes")
 	case !targetTypePattern.MatchString(e.TargetType):
-		return apperr.InvalidInput("後台紀錄的對象種類不合")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "admin audit entry has an invalid target type")
 	case e.TargetID == "" || len(e.TargetID) > 255:
-		return apperr.InvalidInput("後台紀錄需要對象 ID（1 到 255 位元組）")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "admin audit entry needs a target ID of 1 to 255 bytes")
 	}
 	return nil
 }
@@ -142,11 +142,11 @@ func (l *Log) List(ctx context.Context, f Filter) ([]Record, error) {
 	limit := f.Limit
 	switch {
 	case limit < 0:
-		return nil, apperr.InvalidInput("limit 不得為負")
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, "limit must not be negative")
 	case limit == 0:
 		limit = defaultLimit
 	case limit > maxLimit:
-		return nil, apperr.InvalidInput("limit 不得超過 %d", maxLimit)
+		return nil, apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("limit must not exceed %d", maxLimit))
 	}
 	rows, err := l.db.Conn(ctx).Query(ctx, listSQL, f.AdminID, f.Action, f.TargetType, f.TargetID, nullTime(f.Since), nullTime(f.Until), limit)
 	if err != nil {

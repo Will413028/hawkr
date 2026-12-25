@@ -77,7 +77,7 @@ func SuspensionFrom(ctx context.Context) (at time.Time, ok bool) {
 func authorize(ctx context.Context, procedure string) error {
 	audience, ok := AudienceOf(procedure)
 	if !ok {
-		return Error(connect.CodePermissionDenied, "%s", "這個方法不對外開放")
+		return DeveloperError(connect.CodePermissionDenied, "this method is not exposed")
 	}
 	if audience == AudiencePublic {
 		return nil
@@ -126,7 +126,7 @@ func RequireAccount(ctx context.Context) (identity.Principal, error) {
 		return identity.Principal{}, ErrNoPrincipal
 	}
 	if p.Kind != identity.PrincipalAccount {
-		return identity.Principal{}, Error(connect.CodePermissionDenied, "%s", "需要顧客帳號")
+		return identity.Principal{}, DeveloperError(connect.CodePermissionDenied, "a customer account is required")
 	}
 	return p, nil
 }
@@ -137,7 +137,7 @@ func RequireAdmin(ctx context.Context) (int64, error) {
 		return 0, ErrNoPrincipal
 	}
 	if p.Kind != identity.PrincipalAdmin {
-		return 0, Error(connect.CodePermissionDenied, "%s", "需要管理員")
+		return 0, DeveloperError(connect.CodePermissionDenied, "an administrator is required")
 	}
 	return p.ID, nil
 }

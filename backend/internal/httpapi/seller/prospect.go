@@ -119,7 +119,7 @@ func confirmedDistinct(raw []string, path string) ([]int64, error) {
 		id, err := strconv.ParseInt(s, 10, 64)
 		if err != nil || id <= 0 {
 			element := fmt.Sprintf("%s[%d]", path, i)
-			return nil, rpc.WithFieldPaths(apperr.InvalidInputOn([]string{element}, "%s 必須是有效的 ID", element), rpc.FieldPaths{path + "[]": path + "[]"})
+			return nil, rpc.WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, element+" must be a valid ID").On(element), rpc.FieldPaths{path + "[]": path + "[]"})
 		}
 		out = append(out, id)
 	}
@@ -152,7 +152,7 @@ func (h *Prospects) ListProspects(ctx context.Context, req *connect.Request[admi
 		return nil, err
 	}
 	if after != nil && (after.ProspectID <= 0 || after.UpdatedAt.IsZero()) {
-		return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "page_token 不合法")
+		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	in.After = after
 	page, err := h.m.Prospects(ctx, in)
@@ -178,14 +178,14 @@ func (h *Prospects) CreateProspect(ctx context.Context, req *connect.Request[adm
 	}
 	msg := req.Msg.GetProspect()
 	if msg == nil {
-		return nil, rpc.RequiredField("prospect", "prospect 必填")
+		return nil, rpc.DeveloperFieldError("prospect", "prospect is required")
 	}
 	for _, upload := range []struct {
 		path string
 		set  bool
 	}{{"prospect.logo_upload", msg.GetLogoUpload() != nil}, {"prospect.cover_upload", msg.GetCoverUpload() != nil}} {
 		if upload.set {
-			return nil, rpc.RequiredField(upload.path, "建立時不能換圖，建立後以 UpdateProspect 換圖")
+			return nil, rpc.DeveloperFieldError(upload.path, "images cannot be replaced on create; use UpdateProspect afterwards")
 		}
 	}
 	confirmed, err := confirmedDistinct(req.Msg.GetConfirmedDistinctProspectIds(), "confirmed_distinct_prospect_ids")
@@ -253,7 +253,7 @@ func (h *Prospects) UpdateProspect(ctx context.Context, req *connect.Request[adm
 	}
 	msg := req.Msg.GetProspect()
 	if msg == nil {
-		return nil, rpc.RequiredField("prospect", "prospect 必填")
+		return nil, rpc.DeveloperFieldError("prospect", "prospect is required")
 	}
 	id, err := rpc.ParseID("prospect.id", msg.GetId())
 	if err != nil {
@@ -286,7 +286,7 @@ func (h *Prospects) UpdateProspect(ctx context.Context, req *connect.Request[adm
 	if has("outreach_status") {
 		v := rpc.EnumFromProto[model.OutreachStatus](msg.GetOutreachStatus())
 		if v == "" {
-			return nil, rpc.RequiredField("prospect.outreach_status", "update_mask 列了 outreach_status，必須設定它的值")
+			return nil, rpc.DeveloperFieldError("prospect.outreach_status", "update_mask names outreach_status, so it must be set")
 		}
 		in.OutreachStatus = &v
 	}
@@ -321,7 +321,7 @@ func (h *Prospects) UpdateProspect(ctx context.Context, req *connect.Request[adm
 			continue
 		}
 		if image.upload == nil {
-			return nil, rpc.RequiredField("prospect."+image.path, "update_mask 列了 "+image.path+"，必須帶上傳的 staged_token")
+			return nil, rpc.DeveloperFieldError("prospect."+image.path, "update_mask names "+image.path+", so it needs an uploaded staged_token")
 		}
 		*image.dst = &model.ProspectImageUpload{StagedToken: image.upload.GetStagedToken(), SourceURL: image.upload.GetSourceUrl()}
 	}
@@ -454,7 +454,7 @@ func (h *Prospects) ListProspectDuplicates(ctx context.Context, req *connect.Req
 		return nil, err
 	}
 	if after != nil && (after.LeftID <= 0 || after.RightID <= 0) {
-		return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "page_token 不合法")
+		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	page, err := h.m.DuplicateProspects(ctx, req.Msg.GetPageSize(), after)
 	if err != nil {
@@ -485,7 +485,7 @@ func (h *Prospects) ListProspectTaxIDMatches(ctx context.Context, req *connect.R
 		return nil, err
 	}
 	if after != nil && (after.ProspectID <= 0 || after.StoreID <= 0) {
-		return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "page_token 不合法")
+		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	page, err := h.m.ProspectTaxIDMatches(ctx, req.Msg.GetPageSize(), after)
 	if err != nil {

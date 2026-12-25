@@ -166,7 +166,7 @@ func (h *App) SetShippingSelection(ctx context.Context, req *connect.Request[pb.
 		return nil, err
 	}
 	if req.Msg.GetOptionHandle() == "" {
-		return nil, rpc.RequiredField("option_handle", "option_handle 必填")
+		return nil, rpc.DeveloperFieldError("option_handle", "option_handle is required")
 	}
 	selected, err := parseSkuIDs("selected_sku_ids", req.Msg.GetSelectedSkuIds())
 	if err != nil {

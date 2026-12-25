@@ -11,6 +11,7 @@ import (
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -20,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/redact"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type AfterSales interface {
@@ -272,7 +274,7 @@ func (h *App) CreateReturnRequest(ctx context.Context, req *connect.Request[pb.C
 		return nil, err
 	}
 	msg := req.Msg
-	orderNo, err := parseOrderNo(msg.GetOrderNo())
+	orderNo, err := parseOrderNo(uitext.LocaleFrom(ctx), msg.GetOrderNo())
 	if err != nil {
 		return nil, err
 	}
@@ -300,7 +302,7 @@ func (h *App) ReportNotReceived(ctx context.Context, req *connect.Request[pb.Rep
 		return nil, err
 	}
 	msg := req.Msg
-	orderNo, err := parseOrderNo(msg.GetOrderNo())
+	orderNo, err := parseOrderNo(uitext.LocaleFrom(ctx), msg.GetOrderNo())
 	if err != nil {
 		return nil, err
 	}
@@ -484,7 +486,7 @@ func (h *App) ApproveReturnRequest(ctx context.Context, req *connect.Request[pb.
 	out, err := h.sellerAction(ctx, "return_request_id", msg.GetReturnRequestId(), approveReturnPaths, func(st seller.Store, accountID int64, id uuid.UUID) error {
 		address := msg.GetReturnAddress()
 		if address.GetAddress() == nil {
-			return rpc.RequiredField("return_address.address", "請填寫退貨地址")
+			return rpc.UserFieldError("return_address.address", text.OrderingReturnAddressRequired(uitext.LocaleFrom(ctx)))
 		}
 		return h.m.ApproveReturnRequest(ctx, modordering.ApproveReturnRequestInput{
 			StoreID: st.StoreID, AccountID: accountID, ReturnID: id, Label: fromReturnLabel(msg.GetReturnLabel()),
@@ -570,7 +572,7 @@ func (h *App) RejectNotReceivedReport(ctx context.Context, req *connect.Request[
 
 func (h *App) RefundSellerOrder(ctx context.Context, req *connect.Request[pb.RefundSellerOrderRequest]) (*connect.Response[pb.RefundSellerOrderResponse], error) {
 	msg := req.Msg
-	orderNo, err := parseOrderNo(msg.GetOrderNo())
+	orderNo, err := parseOrderNo(uitext.LocaleFrom(ctx), msg.GetOrderNo())
 	if err != nil {
 		return nil, err
 	}

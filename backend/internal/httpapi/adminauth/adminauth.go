@@ -291,7 +291,7 @@ type interceptor struct {
 }
 
 func errDenied(ctx context.Context) error {
-	return apperr.PermissionDenied("%s", rpc.CommonText(ctx, connect.CodePermissionDenied).Text)
+	return apperr.ForUser(apperr.KindPermissionDenied, rpc.CommonText(ctx, connect.CodePermissionDenied))
 }
 
 func (i *interceptor) enter(ctx context.Context, procedure string) error {

@@ -13,6 +13,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Admin struct {
@@ -38,7 +39,7 @@ func (h *Admin) ListProducts(ctx context.Context, req *connect.Request[adminpb.L
 		return nil, err
 	}
 	query := normalizeQuery(msg.GetQuery())
-	if err := tooLong("query", query, maxAdminQueryRunes); err != nil {
+	if err := tooLong(uitext.LocaleFrom(ctx), "query", query, maxAdminQueryRunes); err != nil {
 		return nil, err
 	}
 	f := catalog.AdminFilter{Query: query}

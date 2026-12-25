@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"encoding/binary"
+	"fmt"
 	"time"
 
 	"connectrpc.com/connect"
@@ -11,6 +12,7 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/identity/v1alpha1/identityv1alpha1connect"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -63,7 +65,7 @@ func adminSession(a identity.Admin) *adminpb.GetSessionResponse {
 func (h *Admin) ListAccounts(ctx context.Context, req *connect.Request[adminpb.ListAccountsRequest]) (*connect.Response[adminpb.ListAccountsResponse], error) {
 	role := rpc.EnumFromProto[identity.Role](req.Msg.GetRole())
 	if role != "" && role != identity.RoleSeller {
-		return nil, rpc.Error(connect.CodeInvalidArgument, "role %s 不是已知的角色", req.Msg.GetRole())
+		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, fmt.Sprintf("role %s is not a known role", req.Msg.GetRole()))
 	}
 	f := identity.AccountFilter{Role: role, Query: req.Msg.GetQuery(), Email: req.Msg.GetEmail()}
 	scope := rpc.FilterScope(identityv1alpha1connect.IdentityAdminServiceListAccountsProcedure, string(f.Role), f.Query, f.Email)
@@ -113,7 +115,7 @@ func (h *Admin) GetAccount(ctx context.Context, req *connect.Request[adminpb.Get
 		return nil, err
 	}
 	if a.Deleted {
-		return nil, apperr.NotFound("帳號 %d 不存在", id)
+		return nil, apperr.ForUser(apperr.KindNotFound, text.IdentityAccountNotFound(text.IdentityAccountNotFoundArgs{Id: int(id)}))
 	}
 	return connect.NewResponse(&adminpb.GetAccountResponse{Account: accountProto(a)}), nil
 }
@@ -185,7 +187,7 @@ func encodeAccountCursor(c *identity.AccountCursor) []byte {
 
 func decodeAccountCursor(b []byte) (*identity.AccountCursor, error) {
 	if len(b) != 16 {
-		return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "page_token 無法使用，請從第一頁重新讀取")
+		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token cannot be used; start from the first page")
 	}
 	return &identity.AccountCursor{
 		CreatedAt: time.Unix(0, int64(binary.BigEndian.Uint64(b[:8]))).UTC(), //nolint:gosec // cursor restores the original signed bits

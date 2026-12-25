@@ -37,6 +37,8 @@ func (s *Server) logger() *slog.Logger {
 	return slog.Default()
 }
 
+var errUnknownTown = errors.New("unknown town code")
+
 func failure(err error) (int32, string, error) {
 	switch apperr.KindOf(err) {
 	case apperr.KindNotFound:
@@ -77,7 +79,7 @@ func (s *Server) address(ctx context.Context, a buyer.Address) (*pb.AddressInfo,
 	town, ok := twaddr.TownByCode(a.Postal.Locality)
 	if !ok || a.Postal.RegionCode != "TW" {
 		s.logger().ErrorContext(ctx, "buyerserver：舊契約只能表達台灣的鄉鎮市區", "region_code", a.Postal.RegionCode, "locality", a.Postal.Locality, "address_id", a.AddressID)
-		return nil, connect.NewError(connect.CodeInternal, errors.New("未知鄉鎮市區代碼"))
+		return nil, connect.NewError(connect.CodeInternal, errUnknownTown)
 	}
 	return &pb.AddressInfo{
 		Id:            format(a.AddressID),

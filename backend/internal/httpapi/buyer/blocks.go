@@ -9,10 +9,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type blockModule interface {
@@ -46,7 +48,7 @@ func (h *App) BlockAuthor(ctx context.Context, req *connect.Request[pb.BlockAuth
 			changed, err = h.blockStore(ctx, buyerID, author.Author.ID)
 		}
 	default:
-		return nil, apperr.NotFound("找不到這則內容")
+		return nil, apperr.ForUser(apperr.KindNotFound, text.CommonContentNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
 		return nil, err
@@ -76,7 +78,7 @@ func (h *App) blockStore(ctx context.Context, buyerID, storeID int64) (bool, err
 		return false, err
 	}
 	if cards[storeID] == nil {
-		return false, apperr.NotFound("找不到店家")
+		return false, apperr.ForUser(apperr.KindNotFound, text.CommonStoreNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return h.blockKnownStore(ctx, buyerID, storeID)
 }

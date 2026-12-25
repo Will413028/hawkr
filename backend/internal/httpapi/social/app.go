@@ -13,8 +13,10 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Writes interface {
@@ -90,9 +92,9 @@ func optionalUUID(path string, raw *string) (*uuid.UUID, error) {
 	return &id, nil
 }
 
-func bodyUpdate(field string, resource proto.Message, mask *fieldmaskpb.FieldMask, id, etag, body string) (uuid.UUID, int64, string, error) {
+func bodyUpdate(l uitext.Locale, field string, resource proto.Message, mask *fieldmaskpb.FieldMask, id, etag, body string) (uuid.UUID, int64, string, error) {
 	if !resource.ProtoReflect().IsValid() {
-		return uuid.UUID{}, 0, "", rpc.RequiredField(field, field+" 必填")
+		return uuid.UUID{}, 0, "", rpc.UserFieldError(field, text.CommonContentRequired(l))
 	}
 	uid, err := rpc.ParseUUID(field+".id", id)
 	if err != nil {
@@ -107,7 +109,7 @@ func bodyUpdate(field string, resource proto.Message, mask *fieldmaskpb.FieldMas
 		return uuid.UUID{}, 0, "", err
 	}
 	if !slices.Contains(paths, "body") {
-		return uuid.UUID{}, 0, "", rpc.RequiredField("update_mask", "update_mask 必須列 body（內文是唯一可以修改的欄位）")
+		return uuid.UUID{}, 0, "", rpc.DeveloperFieldError("update_mask", "update_mask must list body (the only field that can be changed)")
 	}
 	return uid, version, body, nil
 }
@@ -222,7 +224,7 @@ func (h *App) CreateComment(ctx context.Context, req *connect.Request[pb.CreateC
 
 func (h *App) UpdateComment(ctx context.Context, req *connect.Request[pb.UpdateCommentRequest]) (*connect.Response[pb.UpdateCommentResponse], error) {
 	msg := req.Msg.GetComment()
-	id, version, body, err := bodyUpdate("comment", msg, req.Msg.GetUpdateMask(), msg.GetId(), msg.GetEtag(), msg.GetBody())
+	id, version, body, err := bodyUpdate(uitext.LocaleFrom(ctx), "comment", msg, req.Msg.GetUpdateMask(), msg.GetId(), msg.GetEtag(), msg.GetBody())
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +301,7 @@ func (h *App) CreateForumEntry(ctx context.Context, req *connect.Request[pb.Crea
 
 func (h *App) UpdateForumEntry(ctx context.Context, req *connect.Request[pb.UpdateForumEntryRequest]) (*connect.Response[pb.UpdateForumEntryResponse], error) {
 	msg := req.Msg.GetEntry()
-	id, version, body, err := bodyUpdate("entry", msg, req.Msg.GetUpdateMask(), msg.GetId(), msg.GetEtag(), msg.GetBody())
+	id, version, body, err := bodyUpdate(uitext.LocaleFrom(ctx), "entry", msg, req.Msg.GetUpdateMask(), msg.GetId(), msg.GetEtag(), msg.GetBody())
 	if err != nil {
 		return nil, err
 	}

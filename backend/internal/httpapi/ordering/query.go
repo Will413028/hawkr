@@ -2,7 +2,6 @@ package ordering
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -15,12 +14,14 @@ import (
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1/orderingv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Reads interface {
@@ -72,7 +73,7 @@ func parseStatuses(in []pb.OrderStatus) ([]modordering.Status, error) {
 	for _, s := range in {
 		status := rpc.EnumFromProto[modordering.Status](s)
 		if toOrderStatus(status) == pb.OrderStatus_ORDER_STATUS_UNSPECIFIED {
-			return nil, rpc.RequiredField("statuses", "statuses 含有不合法的訂單狀態")
+			return nil, rpc.DeveloperFieldError("statuses", "statuses contains an invalid order status")
 		}
 		if !slices.Contains(out, status) {
 			out = append(out, status)
@@ -97,9 +98,9 @@ func parseOptionalID(path, raw string) (int64, error) {
 	return rpc.ParseID(path, raw)
 }
 
-func parseOrderNo(raw string) (string, error) {
+func parseOrderNo(l uitext.Locale, raw string) (string, error) {
 	if raw == "" || utf8.RuneCountInString(raw) > modordering.MaxOrderNoRunes || !utf8.ValidString(raw) || strings.ContainsRune(raw, 0) {
-		return "", rpc.RequiredField("order_no", "order_no 必填，最多 64 個字元")
+		return "", rpc.UserFieldError("order_no", text.OrderingOrderNoRequired(l, text.OrderingOrderNoRequiredArgs{Max: 64}))
 	}
 	return raw, nil
 }
@@ -109,7 +110,7 @@ func parseTime(path string, t *timestamppb.Timestamp) (time.Time, error) {
 		return time.Time{}, nil
 	}
 	if err := t.CheckValid(); err != nil {
-		return time.Time{}, rpc.RequiredField(path, path+" 不是有效的時間")
+		return time.Time{}, rpc.DeveloperFieldError(path, path+" is not a valid time")
 	}
 	return t.AsTime(), nil
 }
@@ -202,7 +203,7 @@ func (h *App) GetOrder(ctx context.Context, req *connect.Request[pb.GetOrderRequ
 	if err != nil {
 		return nil, err
 	}
-	orderNo, err := parseOrderNo(req.Msg.GetOrderNo())
+	orderNo, err := parseOrderNo(uitext.LocaleFrom(ctx), req.Msg.GetOrderNo())
 	if err != nil {
 		return nil, err
 	}
@@ -329,11 +330,11 @@ func (h *App) ListSellerOrders(ctx context.Context, req *connect.Request[pb.List
 		return nil, err
 	}
 	if !from.IsZero() && !to.IsZero() && !from.Before(to) {
-		return nil, rpc.RequiredField("placed_to", "placed_to 必須晚於 placed_from")
+		return nil, rpc.UserFieldError("placed_to", text.CommonEndBeforeStart(uitext.LocaleFrom(ctx)))
 	}
 	keyword := trimtext.Trim(msg.GetKeyword())
 	if utf8.RuneCountInString(keyword) > modordering.MaxOrderKeywordRunes || strings.ContainsRune(keyword, 0) {
-		return nil, rpc.RequiredField("keyword", fmt.Sprintf("keyword 最多 %d 個字元", modordering.MaxOrderKeywordRunes))
+		return nil, rpc.UserFieldError("keyword", text.CommonTooLong(uitext.LocaleFrom(ctx), text.CommonTooLongArgs{Max: modordering.MaxOrderKeywordRunes}))
 	}
 	filter := modordering.SellerOrderFilter{Statuses: statuses, BuyerID: buyerID, PlacedFrom: from, PlacedTo: to, Keyword: keyword}
 	out := &pb.ListSellerOrdersResponse{}
@@ -396,7 +397,7 @@ func (h *App) ListSellerOrders(ctx context.Context, req *connect.Request[pb.List
 }
 
 func (h *App) GetSellerOrder(ctx context.Context, req *connect.Request[pb.GetSellerOrderRequest]) (*connect.Response[pb.GetSellerOrderResponse], error) {
-	orderNo, err := parseOrderNo(req.Msg.GetOrderNo())
+	orderNo, err := parseOrderNo(uitext.LocaleFrom(ctx), req.Msg.GetOrderNo())
 	if err != nil {
 		return nil, err
 	}
@@ -473,7 +474,7 @@ func (h *App) RevealRecipientContact(ctx context.Context, req *connect.Request[p
 		}
 		return nil, rpc.CommonFailure(ctx, connect.CodePermissionDenied)
 	}
-	orderNo, err := parseOrderNo(req.Msg.GetOrderNo())
+	orderNo, err := parseOrderNo(uitext.LocaleFrom(ctx), req.Msg.GetOrderNo())
 	if err != nil {
 		return nil, err
 	}

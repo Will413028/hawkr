@@ -242,7 +242,7 @@ func TestSaveKYCDraftRejectsTheRemovedPIIPaths(t *testing.T) {
 func TestSaveKYCDraftRejectsTheRetiredCompanyTypePath(t *testing.T) {
 	m := &kycModule{}
 	_, err := saveKYC(t, m, &pb.KYCApplication{Etag: "1", Subject: businessOf(&pb.BusinessKYC{CompanyName: "某某公司"})}, "business.company_type")
-	if err == nil || !strings.Contains(err.Error(), "不是可以修改的欄位") {
+	if err == nil || !strings.Contains(err.Error(), "is not a writable field") {
 		t.Fatalf("err=%v，預期 update_mask 不是可以修改的欄位", err)
 	}
 	if m.draft.CompanyName != nil {

@@ -58,7 +58,7 @@
    "id": "membership-swallows-a-failed-store-currency-read",
    "stack": "go",
    "file": "backend/internal/httpapi/buyer/membership.go",
-   "old": "return \"\", apperr.WithCause(apperr.Unavailable(\"暫時無法讀取店家幣別\"), err)",
+   "old": "return \"\", apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.BuyerStoreCurrencyUnavailable(uitext.LocaleFrom(ctx))), err)",
    "new": "return \"TWD\", nil",
    "test": "internal/httpapi/buyer ^TestMembershipFailsWhenTheStoreCurrencyCannotBeRead$",
    "why": "店家幣別讀不到時默默補 TWD；變紅的行是 apperr.KindOf(err) != apperr.KindUnavailable。"

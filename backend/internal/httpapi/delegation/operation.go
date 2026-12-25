@@ -18,7 +18,7 @@ import (
 func ParseRequestID(requestID string) (uuid.UUID, error) {
 	id, err := rpc.ParseRequestID(requestID)
 	if err != nil || id == nil {
-		return uuid.UUID{}, rpc.RequiredField("request_id", "request_id 必填，而且必須是 UUIDv4")
+		return uuid.UUID{}, rpc.DeveloperFieldError("request_id", "request_id is required and must be a UUIDv4")
 	}
 	return *id, nil
 }

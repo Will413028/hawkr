@@ -83,7 +83,7 @@ func TestParseLeapYear(t *testing.T) {
 		}
 		return line
 	}))
-	if err == nil || !strings.Contains(err.Error(), "2028-02-29") || !strings.Contains(err.Error(), "應有 366 天，實際 365 天") {
+	if err == nil || !strings.Contains(err.Error(), "2028-02-29") || !strings.Contains(err.Error(), "needs 366 days, got 365") {
 		t.Fatalf("少 2 月 29 日要被擋下並指出日期：%v", err)
 	}
 	if _, err := ParseOfficeCalendar(2027, csvOf(2027, func(date, line string) string {
@@ -91,7 +91,7 @@ func TestParseLeapYear(t *testing.T) {
 			return line + "\r\n20270229,?,0,"
 		}
 		return line
-	})); err == nil || !strings.Contains(err.Error(), "第 61 行") {
+	})); err == nil || !strings.Contains(err.Error(), "line 61") {
 		t.Fatalf("平年的 2 月 29 日不是日期：%v", err)
 	}
 }
@@ -105,84 +105,84 @@ func TestParseRejects(t *testing.T) {
 		field   string
 		want    string
 	}{
-		{"空內容", 2026, "", "CSVContent", "空的"},
-		{"只有 BOM", 2026, "\uFEFF", "CSVContent", "空的"},
-		{"表頭不符", 2026, strings.Replace(full, header, "date,weekday,flag,note", 1), "CSVContent", "第 1 行：表頭"},
-		{"沒有表頭", 2026, strings.Join(strings.Split(full, "\r\n")[1:], "\r\n"), "CSVContent", "第 1 行：表頭"},
-		{"旗標 1", 2026, csvOf(2026, func(d, l string) string { return strings.Replace(l, ",?,0,", ",?,1,", 1) }), "CSVContent", "第 2 行：是否放假必須是 0 或 2，實際是 \"1\""},
+		{"空內容", 2026, "", "CSVContent", "is empty"},
+		{"只有 BOM", 2026, "\uFEFF", "CSVContent", "is empty"},
+		{"表頭不符", 2026, strings.Replace(full, header, "date,weekday,flag,note", 1), "CSVContent", "line 1: header"},
+		{"沒有表頭", 2026, strings.Join(strings.Split(full, "\r\n")[1:], "\r\n"), "CSVContent", "line 1: header"},
+		{"旗標 1", 2026, csvOf(2026, func(d, l string) string { return strings.Replace(l, ",?,0,", ",?,1,", 1) }), "CSVContent", "line 2: holiday flag must be 0 or 2"},
 		{"旗標空", 2026, csvOf(2026, func(d, l string) string {
 			if d == "20260105" {
 				return "20260105,一,,"
 			}
 			return l
-		}), "CSVContent", "第 6 行"},
+		}), "CSVContent", "line 6"},
 		{"欄數不足", 2026, csvOf(2026, func(d, l string) string {
 			if d == "20260103" {
 				return "20260103,六,2"
 			}
 			return l
-		}), "CSVContent", "第 4 行：應有 4 欄，實際 3 欄"},
+		}), "CSVContent", "line 4: expected 4 columns, got 3"},
 		{"欄數過多", 2026, csvOf(2026, func(d, l string) string {
 			if d == "20260103" {
 				return "20260103,六,2,a,b"
 			}
 			return l
-		}), "CSVContent", "第 4 行：應有 4 欄，實際 5 欄"},
+		}), "CSVContent", "line 4: expected 4 columns, got 5"},
 		{"日期不是 8 位", 2026, csvOf(2026, func(d, l string) string {
 			if d == "20260103" {
 				return "2026/1/3,六,2,"
 			}
 			return l
-		}), "CSVContent", "第 4 行：日期"},
+		}), "CSVContent", "line 4: the date"},
 		{"不存在的日期", 2026, csvOf(2026, func(d, l string) string {
 			if d == "20260103" {
 				return "20260230,六,2,"
 			}
 			return l
-		}), "CSVContent", "第 4 行：日期"},
-		{"年份不符", 2027, full, "CSVContent", "第 2 行：日期 2026-01-01 不在 2027 年"},
+		}), "CSVContent", "line 4: the date"},
+		{"年份不符", 2027, full, "CSVContent", "line 2: date 2026-01-01 is not in year 2027"},
 		{"夾別年的一列", 2026, csvOf(2026, func(d, l string) string {
 			if d == "20260103" {
 				return "20270103,日,2,"
 			}
 			return l
-		}), "CSVContent", "第 4 行：日期 2027-01-03 不在 2026 年"},
+		}), "CSVContent", "line 4: date 2027-01-03 is not in year 2026"},
 		{"重複的一天", 2026, csvOf(2026, func(d, l string) string {
 			if d == "20260103" {
 				return l + "\r\n" + l
 			}
 			return l
-		}), "CSVContent", "第 5 行：日期 2026-01-03 與第 4 行重複"},
+		}), "CSVContent", "line 5: date 2026-01-03 repeats line 4"},
 		{"缺一天", 2026, csvOf(2026, func(d, l string) string {
 			if d == "20260610" {
 				return ""
 			}
 			return l
-		}), "CSVContent", "缺 2026-06-10"},
+		}), "CSVContent", "missing 2026-06-10"},
 		{"缺最後一天", 2026, csvOf(2026, func(d, l string) string {
 			if d == "20261231" {
 				return ""
 			}
 			return l
-		}), "CSVContent", "應有 365 天，實際 364 天，缺 2026-12-31"},
+		}), "CSVContent", "needs 365 days, got 364, missing 2026-12-31"},
 		{"缺第一天", 2026, csvOf(2026, func(d, l string) string {
 			if d == "20260101" {
 				return ""
 			}
 			return l
-		}), "CSVContent", "缺 2026-01-01"},
-		{"欄數不足", 2026, lineOf("20260103,?,2"), "CSVContent", "第 4 行：應有 4 欄，實際 3 欄"},
-		{"欄數過多", 2026, lineOf("20260103,?,2,,x"), "CSVContent", "第 4 行：應有 4 欄，實際 5 欄"},
-		{"引號沒有結尾", 2026, lineOf(`20260103,?,2,"abc`), "CSVContent", "第 4 行：引號格式不正確"},
-		{"欄位中間的引號", 2026, lineOf(`20260103,?,2,a"b`), "CSVContent", "第 4 行：引號格式不正確"},
-		{"表頭前有空行", 2026, "\n\n西元日期,星期,是否放假\n", "CSVContent", "第 3 行：表頭必須是"},
-		{"表頭不符且前有空行", 2026, "\n\ndate,weekday,flag,note\n", "CSVContent", "第 3 行：表頭必須是"},
-		{"備註含 NUL", 2026, lineOf("20260103,?,2,a\x00b"), "CSVContent", "第 4 行：欄位不得包含 NUL 字元"},
-		{"日期欄含 NUL", 2026, lineOf("2026\x00103,?,2,"), "CSVContent", "第 4 行：欄位不得包含 NUL 字元"},
-		{"只有空行", 2026, "\n\n", "CSVContent", "CSV 內容是空的"},
-		{"表頭欄數不對", 2026, "西元日期,星期,是否放假\n", "CSVContent", "第 1 行：表頭必須是"},
-		{"年份太小", 0, full, "Year", "年份必須在"},
-		{"年份太大", 10000, full, "Year", "年份必須在"},
+		}), "CSVContent", "missing 2026-01-01"},
+		{"欄數不足", 2026, lineOf("20260103,?,2"), "CSVContent", "line 4: expected 4 columns, got 3"},
+		{"欄數過多", 2026, lineOf("20260103,?,2,,x"), "CSVContent", "line 4: expected 4 columns, got 5"},
+		{"引號沒有結尾", 2026, lineOf(`20260103,?,2,"abc`), "CSVContent", "line 4: quotes are malformed"},
+		{"欄位中間的引號", 2026, lineOf(`20260103,?,2,a"b`), "CSVContent", "line 4: quotes are malformed"},
+		{"表頭前有空行", 2026, "\n\n西元日期,星期,是否放假\n", "CSVContent", "line 3: header"},
+		{"表頭不符且前有空行", 2026, "\n\ndate,weekday,flag,note\n", "CSVContent", "line 3: header"},
+		{"備註含 NUL", 2026, lineOf("20260103,?,2,a\x00b"), "CSVContent", "line 4: a field contains a NUL character"},
+		{"日期欄含 NUL", 2026, lineOf("2026\x00103,?,2,"), "CSVContent", "line 4: a field contains a NUL character"},
+		{"只有空行", 2026, "\n\n", "CSVContent", "CSV content is empty"},
+		{"表頭欄數不對", 2026, "西元日期,星期,是否放假\n", "CSVContent", "line 1: header"},
+		{"年份太小", 0, full, "Year", "year must be between"},
+		{"年份太大", 10000, full, "Year", "year must be between"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -254,7 +254,7 @@ func TestParseAcceptsQuotedFieldWithComma(t *testing.T) {
 }
 
 func TestParseAcceptsQuotedHeader(t *testing.T) {
-	content := strings.Replace(csvOf(2026, nil), officeCalendarHeader, `"西元日期","星期","是否放假","備註"`, 1)
+	content := strings.Replace(csvOf(2026, nil), OfficeCalendarHeader, `"西元日期","星期","是否放假","備註"`, 1)
 	mustParse(t, 2026, content)
 }
 
@@ -276,7 +276,7 @@ func TestParseReportsTheRealLineAfterAMultiLineQuotedField(t *testing.T) {
 		return l
 	})
 	_, err := ParseOfficeCalendar(2026, content)
-	if err == nil || !strings.Contains(err.Error(), "第 7 行：是否放假必須是") {
+	if err == nil || !strings.Contains(err.Error(), "line 7: holiday flag must be") {
 		t.Fatalf("err = %v", err)
 	}
 }

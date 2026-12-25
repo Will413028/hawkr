@@ -31,7 +31,7 @@ func fieldError(path string, err error) error {
 func ParseID(path, raw string) (int64, error) {
 	id, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || id <= 0 {
-		return 0, RequiredField(path, path+" 必須是有效的 ID")
+		return 0, DeveloperFieldError(path, path+" must be a valid ID")
 	}
 	return id, nil
 }
@@ -39,7 +39,7 @@ func ParseID(path, raw string) (int64, error) {
 func ParseUUID(path, raw string) (uuid.UUID, error) {
 	id, err := uuid.Parse(raw)
 	if err != nil || len(raw) != 36 {
-		return uuid.UUID{}, RequiredField(path, path+" 必須是有效的 ID")
+		return uuid.UUID{}, DeveloperFieldError(path, path+" must be a valid ID")
 	}
 	return id, nil
 }
@@ -50,7 +50,7 @@ func ParseRequestID(raw string) (*uuid.UUID, error) {
 	}
 	id, err := uuid.Parse(raw)
 	if err != nil || len(raw) != 36 || !requestid.IsV4(id) {
-		return nil, RequiredField("request_id", "request_id 必須是 UUIDv4")
+		return nil, DeveloperFieldError("request_id", "request_id must be a UUIDv4")
 	}
 	return &id, nil
 }

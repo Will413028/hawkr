@@ -16,12 +16,14 @@ import (
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Owner interface {
@@ -110,7 +112,7 @@ func postStatusFilter(s pb.PostStatus) (social.PostStatus, error) {
 	}
 	status := rpc.EnumFromProto[social.PostStatus](s)
 	if !slices.Contains(social.PostStatusValues(), status) {
-		return "", rpc.RequiredField("status", "status 不是有效的貼文狀態")
+		return "", rpc.DeveloperFieldError("status", "status is not a valid post status")
 	}
 	return status, nil
 }
@@ -123,11 +125,11 @@ func updatePostInput(msg *pb.Post, mask *fieldmaskpb.FieldMask, id uuid.UUID, ve
 	paths = slices.DeleteFunc(paths, func(p string) bool { return p == "etag" })
 	for _, p := range paths {
 		if !slices.Contains(updatablePostFields, p) {
-			return social.UpdatePostInput{}, rpc.RequiredField("update_mask", "update_mask 的 "+p+" 不是可以修改的欄位（可以修改：body、image_staged_token、product_id、hashtag_inputs）")
+			return social.UpdatePostInput{}, rpc.DeveloperFieldError("update_mask", "update_mask field "+p+" cannot be changed (changeable: body, image_staged_token, product_id, hashtag_inputs)")
 		}
 	}
 	if len(paths) == 0 {
-		return social.UpdatePostInput{}, rpc.RequiredField("update_mask", "update_mask 必須列至少一個可以修改的欄位（body、image_staged_token、product_id、hashtag_inputs）")
+		return social.UpdatePostInput{}, rpc.DeveloperFieldError("update_mask", "update_mask must list at least one changeable field (body, image_staged_token, product_id, hashtag_inputs)")
 	}
 	has := func(p string) bool { return slices.Contains(paths, p) }
 	var productID *uuid.UUID
@@ -273,7 +275,7 @@ func (h *App) CreatePost(ctx context.Context, req *connect.Request[pb.CreatePost
 		publishNow = true
 	case *pb.CreatePostRequest_PublishTime:
 		if r.PublishTime == nil || r.PublishTime.CheckValid() != nil {
-			return nil, rpc.RequiredField("publish_time", "publish_time 必須是有效的時間")
+			return nil, rpc.DeveloperFieldError("publish_time", "publish_time must be a valid time")
 		}
 		at := r.PublishTime.AsTime()
 		publishAt = &at
@@ -371,7 +373,7 @@ func (h *App) UpdatePost(ctx context.Context, req *connect.Request[pb.UpdatePost
 	}
 	msg := req.Msg.GetPost()
 	if !msg.ProtoReflect().IsValid() {
-		return nil, rpc.RequiredField("post", "post 必填")
+		return nil, rpc.DeveloperFieldError("post", "post is required")
 	}
 	id, err := rpc.ParseUUID("post.id", msg.GetId())
 	if err != nil {
@@ -510,7 +512,7 @@ func (h *App) SchedulePost(ctx context.Context, req *connect.Request[pb.Schedule
 		return nil, err
 	}
 	if msg.GetPublishTime() == nil || msg.GetPublishTime().CheckValid() != nil {
-		return nil, rpc.RequiredField("publish_time", "publish_time 必填，而且必須是有效的時間")
+		return nil, rpc.UserFieldError("publish_time", text.SocialPublishTimeRequired(uitext.LocaleFrom(ctx)))
 	}
 	publishAt := msg.GetPublishTime().AsTime()
 	by := scheduledBy(ctx)

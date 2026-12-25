@@ -10,10 +10,12 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	httptext "github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Presenter struct {
@@ -38,7 +40,7 @@ func (p *Presenter) storeCards(ctx context.Context, storeIDs []int64) (map[int64
 	}
 	cards, err := p.stores.StoreCards(ctx, storeIDs)
 	if err != nil {
-		return nil, apperr.WithCause(apperr.Unavailable("暫時無法讀取店家"), err)
+		return nil, apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, httptext.CommonStoreUnavailable(uitext.LocaleFrom(ctx))), err)
 	}
 	out := make(map[int64]*commonpb.StoreCard, len(cards))
 	ids := make([]int64, len(cards))

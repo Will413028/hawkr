@@ -45,7 +45,7 @@ func quoteAmountsFromProto(q *pb.SellerQuote, prefix string) (currency string, g
 			continue
 		}
 		if currency != "" && c != currency {
-			return "", 0, 0, 0, rpc.RequiredField(f.path, f.path+" 的幣別必須與同一份報價的其他金額相同")
+			return "", 0, 0, 0, rpc.DeveloperFieldError(f.path, f.path+" must use the same currency as the other amounts in the quote")
 		}
 		currency, *f.dst = c, *minor
 	}

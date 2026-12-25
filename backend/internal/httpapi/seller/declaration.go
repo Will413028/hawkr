@@ -14,10 +14,12 @@ import (
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type declaration struct {
@@ -207,7 +209,7 @@ func (i *interceptor) enter(ctx context.Context, procedure string) (context.Cont
 		if d.limit != nil && !ok {
 			return ctx, errNoPrincipal
 		}
-		return ctx, i.count(p.ID, procedure, d)
+		return ctx, i.count(ctx, p.ID, procedure, d)
 	}
 	if !ok {
 		return ctx, errNoPrincipal
@@ -216,19 +218,19 @@ func (i *interceptor) enter(ctx context.Context, procedure string) (context.Cont
 	if err != nil {
 		return ctx, err
 	}
-	if err := i.count(p.ID, procedure, d); err != nil {
+	if err := i.count(ctx, p.ID, procedure, d); err != nil {
 		return ctx, err
 	}
 	return context.WithValue(ctx, storeKey{}, s), nil
 }
 
-func (i *interceptor) count(accountID int64, procedure string, d declaration) error {
+func (i *interceptor) count(ctx context.Context, accountID int64, procedure string, d declaration) error {
 	if d.limit == nil {
 		return nil
 	}
 	key := "seller|" + procedure + "|" + strconv.FormatInt(accountID, 10)
 	if ok, wait := i.limiter.Allow(Limit{Key: key, Quota: d.limit.quota, Window: d.limit.window}); !ok {
-		return apperr.ResourceExhausted(wait, "操作太頻繁，請稍後再試")
+		return apperr.ForUser(apperr.KindResourceExhausted, text.CommonTooFrequent(uitext.LocaleFrom(ctx))).WithRetryAfter(wait)
 	}
 	return nil
 }

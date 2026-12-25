@@ -14,6 +14,7 @@ import (
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -21,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Reads interface {
@@ -115,9 +117,9 @@ func boolKey(b bool) string {
 	return "0"
 }
 
-func filterOf(rating *int32, withImages bool) (review.Filter, error) {
+func filterOf(l uitext.Locale, rating *int32, withImages bool) (review.Filter, error) {
 	if rating != nil && (*rating < 1 || *rating > 5) {
-		return review.Filter{}, rpc.RequiredField("rating", "rating 必須在 1 到 5")
+		return review.Filter{}, rpc.UserFieldError("rating", text.ReviewRatingRange(l))
 	}
 	return review.Filter{Rating: ratingOf(rating), WithImages: withImages}, nil
 }

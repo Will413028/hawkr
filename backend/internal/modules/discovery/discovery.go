@@ -75,6 +75,7 @@ type (
 	HomeBlock        = model.HomeBlock
 	HomeLayout       = model.HomeLayout
 	LayoutInputError = home.LayoutInputError
+	LayoutProblem    = home.LayoutProblem
 )
 
 const (
@@ -82,6 +83,15 @@ const (
 	HomeBlockRecommendedSellers = model.HomeBlockRecommendedSellers
 	HomeBlockPosts              = model.HomeBlockPosts
 	MaxHomeBlocks               = model.MaxHomeBlocks
+	MaxHomeBlockTextRunes       = model.MaxHomeBlockTextRunes
+
+	LayoutTooManyBlocks        = home.LayoutTooManyBlocks
+	LayoutKindInvalid          = home.LayoutKindInvalid
+	LayoutCollectionRequired   = home.LayoutCollectionRequired
+	LayoutCollectionNotFound   = home.LayoutCollectionNotFound
+	LayoutCollectionNotAllowed = home.LayoutCollectionNotAllowed
+	LayoutTitleRequired        = home.LayoutTitleRequired
+	LayoutTextTooLong          = home.LayoutTextTooLong
 )
 
 var ErrHomeLayoutVersionConflict = model.ErrHomeLayoutVersionConflict

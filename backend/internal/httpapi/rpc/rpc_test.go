@@ -582,7 +582,7 @@ func TestRequireAccount(t *testing.T) {
 	}
 	admin := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
 	_, err := RequireAccount(admin)
-	if connect.CodeOf(toConnect(admin, err).err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "需要顧客帳號") {
+	if connect.CodeOf(toConnect(admin, err).err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "a customer account is required") {
 		t.Errorf("管理員：err = %v，預期 PermissionDenied「需要顧客帳號」", err)
 	}
 	acct := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, ID: 7})
@@ -598,7 +598,7 @@ func TestRequireAdmin(t *testing.T) {
 	}
 	acct := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAccount, ID: 7})
 	_, err := RequireAdmin(acct)
-	if connect.CodeOf(toConnect(acct, err).err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "需要管理員") {
+	if connect.CodeOf(toConnect(acct, err).err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "an administrator is required") {
 		t.Errorf("顧客帳號：err = %v，預期 PermissionDenied「需要管理員」", err)
 	}
 	admin := WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})

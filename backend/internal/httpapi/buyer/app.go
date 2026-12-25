@@ -143,7 +143,7 @@ func genderModel(g pb.Gender) (model.Gender, error) {
 		return model.Other, nil
 	case pb.Gender_GENDER_UNSPECIFIED:
 	}
-	return "", rpc.Error(connect.CodeInvalidArgument, "%s", "gender 不合法")
+	return "", rpc.DeveloperError(connect.CodeInvalidArgument, "gender is not valid")
 }
 
 func addressInput(buyerID, addressID, expected int64, a *pb.Address) model.AddressInput {
@@ -187,14 +187,14 @@ func (h *App) UpdateProfile(ctx context.Context, req *connect.Request[pb.UpdateP
 	}
 	msg := req.Msg.GetProfile()
 	if msg == nil {
-		return nil, rpc.RequiredField("profile", "profile 必填")
+		return nil, rpc.DeveloperFieldError("profile", "profile is required")
 	}
 	v, err := rpc.RequiredVersionField(msg.GetEtag(), "profile.etag")
 	if err != nil {
 		return nil, err
 	}
 	if slices.Contains(req.Msg.GetUpdateMask().GetPaths(), "avatar_staged_token") && strings.TrimSpace(msg.GetAvatarStagedToken()) == "" {
-		return nil, rpc.RequiredField("profile.avatar_staged_token", "avatar_staged_token 在 update_mask 裡時必須提供 staged token（沒有清除頭像的操作）")
+		return nil, rpc.DeveloperFieldError("profile.avatar_staged_token", "avatar_staged_token needs a staged token when it is in update_mask (there is no operation to clear the avatar)")
 	}
 	paths, err := rpc.WritableFields(msg, req.Msg.GetUpdateMask())
 	if err != nil {
@@ -283,7 +283,7 @@ func addressCursor(scope, token string) (*model.AddressCursor, error) {
 		return nil, err
 	}
 	if c.ID <= 0 || c.Time.IsZero() {
-		return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "page_token 不合法")
+		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	return c, nil
 }
@@ -310,10 +310,10 @@ func (h *App) CreateAddress(ctx context.Context, req *connect.Request[pb.CreateA
 		return nil, err
 	}
 	if req.Msg.GetAddress() == nil {
-		return nil, rpc.RequiredField("address", "address 必填")
+		return nil, rpc.DeveloperFieldError("address", "address is required")
 	}
 	if req.Msg.GetAddress().GetPostalAddress() == nil {
-		return nil, rpc.RequiredField("address.postal_address", "address.postal_address 必填")
+		return nil, rpc.DeveloperFieldError("address.postal_address", "address.postal_address is required")
 	}
 	a, err := h.m.AddAddress(ctx, addressInput(buyerID, 0, 0, req.Msg.GetAddress()))
 	if err != nil {
@@ -329,7 +329,7 @@ func (h *App) UpdateAddress(ctx context.Context, req *connect.Request[pb.UpdateA
 	}
 	msg := req.Msg.GetAddress()
 	if msg == nil {
-		return nil, rpc.RequiredField("address", "address 必填")
+		return nil, rpc.DeveloperFieldError("address", "address is required")
 	}
 	id, err := rpc.ParseID("id", msg.GetId())
 	if err != nil {
@@ -348,7 +348,7 @@ func (h *App) UpdateAddress(ctx context.Context, req *connect.Request[pb.UpdateA
 		return nil, err
 	}
 	if merged.GetPostalAddress() == nil {
-		return nil, rpc.RequiredField("address.postal_address", "address.postal_address 必填")
+		return nil, rpc.DeveloperFieldError("address.postal_address", "address.postal_address is required")
 	}
 	a, err := h.m.UpdateAddress(ctx, addressInput(buyerID, id, v, merged))
 	if err != nil {

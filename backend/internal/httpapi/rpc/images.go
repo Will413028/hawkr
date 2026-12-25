@@ -53,7 +53,7 @@ func (i Images) URL(key, preset string) string {
 
 func ObjectKey(key string) error {
 	if strings.HasPrefix(key, "http://") || strings.HasPrefix(key, "https://") {
-		return apperr.Unavailable("圖片來源沒有提供 object key")
+		return apperr.DeveloperOnly(apperr.KindUnavailable, "the image source returned no object key")
 	}
 	return nil
 }

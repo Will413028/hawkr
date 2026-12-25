@@ -11,7 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-var ErrImageDisabled = apperr.Unavailable("AI 修圖尚未開通，請稍後再試")
+var ErrImageDisabled = apperr.DeveloperOnly(apperr.KindUnavailable, "AI image editing is not enabled")
 
 const imageCallTimeout = 60 * time.Second
 

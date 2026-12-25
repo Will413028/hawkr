@@ -43,11 +43,11 @@ func issuesFromPB(issues []*pb.KYCIssue) ([]model.KYCIssue, error) {
 	for i, issue := range issues {
 		field, ok := kycFieldNames[issue.GetField()]
 		if !ok {
-			return nil, rpc.WithFieldPaths(apperr.InvalidInputOn([]string{fmt.Sprintf("Issues[%d].Field", i)}, "issues 有不認得的欄位"), rejectKYCPaths)
+			return nil, rpc.WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "issues has an unknown field").On(fmt.Sprintf("Issues[%d].Field", i)), rejectKYCPaths)
 		}
 		code := rpc.EnumFromProto[model.KYCIssueCode](issue.GetCode())
 		if !slices.Contains(model.KYCIssueCodeValues(), code) {
-			return nil, rpc.WithFieldPaths(apperr.InvalidInputOn([]string{fmt.Sprintf("Issues[%d].Code", i)}, "issues 有不認得的原因碼"), rejectKYCPaths)
+			return nil, rpc.WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "issues has an unknown reason code").On(fmt.Sprintf("Issues[%d].Code", i)), rejectKYCPaths)
 		}
 		out[i] = model.KYCIssue{Field: field, DocumentAssetID: issue.GetDocumentAssetId(), Code: code, Message: issue.GetMessage()}
 	}

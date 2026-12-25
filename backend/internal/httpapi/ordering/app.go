@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Module interface {
@@ -229,7 +230,7 @@ func (h *App) shipDelegated(ctx context.Context, c moddelegation.DelegatedCaller
 	if err != nil {
 		return nil, err
 	}
-	orderNo, err := parseOrderNo(msg.GetOrderNo())
+	orderNo, err := parseOrderNo(uitext.LocaleFrom(ctx), msg.GetOrderNo())
 	if err != nil {
 		return nil, err
 	}
@@ -337,7 +338,7 @@ func (h *App) cancelDelegated(ctx context.Context, c moddelegation.DelegatedCall
 	if err != nil {
 		return nil, err
 	}
-	orderNo, err := parseOrderNo(msg.GetOrderNo())
+	orderNo, err := parseOrderNo(uitext.LocaleFrom(ctx), msg.GetOrderNo())
 	if err != nil {
 		return nil, err
 	}

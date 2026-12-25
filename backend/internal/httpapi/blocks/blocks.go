@@ -4,6 +4,7 @@ import (
 	"context"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
@@ -11,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type BuyerAccounts interface {
@@ -36,7 +38,7 @@ func (i Identities) RejectSamePerson(ctx context.Context, buyerID, storeID int64
 		return err
 	}
 	if owner == store.AccountID {
-		return apperr.InvalidInput("不能封鎖自己")
+		return apperr.ForUser(apperr.KindInvalidInput, text.BlocksSelf(uitext.LocaleFrom(ctx)))
 	}
 	return nil
 }
@@ -93,10 +95,10 @@ func (r Ref) socialTarget() (social.Target, error) {
 func (s Sources) ResolveAuthor(ctx context.Context, c social.Caller, ref Ref) (social.ContentAuthor, error) {
 	switch ref.set() {
 	case 0:
-		return social.ContentAuthor{}, rpc.RequiredField("source", "必須設 comment_id、forum_entry_id、review_id 或 message_id")
+		return social.ContentAuthor{}, rpc.DeveloperFieldError("source", "one of comment_id, forum_entry_id, review_id or message_id is required")
 	case 1:
 	default:
-		return social.ContentAuthor{}, rpc.RequiredField("source", "comment_id、forum_entry_id、review_id 與 message_id 只能設一個")
+		return social.ContentAuthor{}, rpc.DeveloperFieldError("source", "only one of comment_id, forum_entry_id, review_id and message_id may be set")
 	}
 	var got social.ContentAuthor
 	var err error
@@ -116,7 +118,7 @@ func (s Sources) ResolveAuthor(ctx context.Context, c social.Caller, ref Ref) (s
 		return social.ContentAuthor{}, err
 	}
 	if !got.Found {
-		return social.ContentAuthor{}, apperr.NotFound("找不到這則內容")
+		return social.ContentAuthor{}, apperr.ForUser(apperr.KindNotFound, text.CommonContentNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return got, nil
 }
@@ -211,7 +213,7 @@ func LiveBuyer(ctx context.Context, d BuyerDisplays, buyerID int64) error {
 		return err
 	}
 	if views[buyerID].Deleted {
-		return apperr.NotFound("找不到這位買家")
+		return apperr.ForUser(apperr.KindNotFound, text.BlocksBuyerNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return nil
 }

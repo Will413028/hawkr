@@ -105,10 +105,10 @@ func runStream[E any](ctx context.Context, s streamSpec[E]) error {
 
 	write := func(f func() error) error {
 		if err := s.SetWriteDeadline(s.Clock.Now().Add(cfg.WriteTimeout)); err != nil {
-			return apperr.WithCause(apperr.Unavailable("串流無法設定寫入期限"), err)
+			return apperr.WithCause(apperr.DeveloperOnly(apperr.KindUnavailable, "the stream cannot set a write deadline"), err)
 		}
 		if err := f(); err != nil {
-			return apperr.WithCause(apperr.Unavailable("串流寫入失敗或逾時"), err)
+			return apperr.WithCause(apperr.DeveloperOnly(apperr.KindUnavailable, "the stream write failed or timed out"), err)
 		}
 		_ = s.SetWriteDeadline(time.Time{})
 		idle.Reset(cfg.HeartbeatEvery)
@@ -143,7 +143,7 @@ func runStream[E any](ctx context.Context, s streamSpec[E]) error {
 				}
 				failures++
 				if failures >= cfg.MaxGuardFailures {
-					return apperr.WithCause(apperr.Unavailable("串流重新驗證連續失敗"), fmt.Errorf("連續 %d 次：%w", failures, err))
+					return apperr.WithCause(apperr.DeveloperOnly(apperr.KindUnavailable, "the stream failed revalidation repeatedly"), fmt.Errorf("連續 %d 次：%w", failures, err))
 				}
 			}
 		case r := <-events:
@@ -154,7 +154,7 @@ func runStream[E any](ctx context.Context, s streamSpec[E]) error {
 				if end, ok := s.Classify(r.err); ok {
 					return end
 				}
-				return apperr.WithCause(apperr.Unavailable("串流中斷"), r.err)
+				return apperr.WithCause(apperr.DeveloperOnly(apperr.KindUnavailable, "the stream was interrupted"), r.err)
 			}
 			if err := write(func() error { return s.Write(r.ev, info) }); err != nil {
 				return err

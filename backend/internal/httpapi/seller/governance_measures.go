@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
@@ -349,7 +350,7 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 		case *adminpb.SuspensionInput_Risk:
 			in.Risk = &model.RiskBasis{Ground: rpc.EnumFromProto[model.RiskGround](basis.Risk.GetGround())}
 		default:
-			return nil, rpc.RequiredField("suspension.violation", "停權必須指定依據（violation 或 risk）")
+			return nil, rpc.UserFieldError("suspension.violation", text.SellerSuspensionBasisRequired())
 		}
 	case *adminpb.CreateMeasureRequest_Termination:
 		in.Kind, paths = model.MeasureTermination, createTerminationPaths
@@ -384,7 +385,7 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 			}
 			kind := rpc.EnumFromProto[model.ContentKind](ref.GetKind())
 			if k := contentkind.Kind(kind); k.Valid() && !k.Social() && k != contentkind.Product {
-				return nil, apperr.InvalidInputOn([]string{apperr.IndexedField("content_takedown.contents", i) + ".kind"}, "只有貼文、留言、討論區留言與商品可以從這裡建立下架；聊天訊息與評價回覆只經檢舉案件")
+				return nil, apperr.ForUser(apperr.KindInvalidInput, text.SellerMeasureTakedownKind()).On(apperr.IndexedField("content_takedown.contents", i) + ".kind")
 			}
 			refs = append(refs, model.ContentRef{Kind: kind, ID: id})
 		}
@@ -394,7 +395,7 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 		}
 		in.Takedown = &model.ContentTakedown{Contents: contents}
 	default:
-		return nil, rpc.RequiredField("warning", "必須指定措施種類（warning、suspension、termination 或 content_takedown）")
+		return nil, rpc.UserFieldError("warning", text.SellerMeasureKindRequired())
 	}
 	result, err := h.m.CreateMeasure(ctx, in)
 	if err != nil {
@@ -433,7 +434,7 @@ func (h *Governance) takedownContents(ctx context.Context, storeID int64, refs [
 			return nil, err
 		}
 		if !sn.Exists || sn.StoreID != storeID || sn.Author.Kind != social.ActorStore || sn.Author.ID != storeID {
-			return nil, rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, "內容不存在、已刪除，或不是這家店自己寫的"), createTakedownPaths)
+			return nil, rpc.WithFieldPaths(apperr.ForUser(apperr.KindInvalidInput, text.SellerTakedownContentUnavailable()).On(apperr.IndexedField("Takedown.Contents", i)), createTakedownPaths)
 		}
 		out = append(out, model.TakedownContent{ContentRef: c})
 	}
@@ -447,7 +448,7 @@ func takedownContentError(err error, contents []model.TakedownContent) (error, b
 	}
 	for i, c := range contents {
 		if c.Kind == bad.Kind && c.ID == bad.ID {
-			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, "內容不存在、已刪除，或不是這家店自己寫的"), createTakedownPaths), true
+			return rpc.WithFieldPaths(apperr.ForUser(apperr.KindInvalidInput, text.SellerTakedownContentUnavailable()).On(apperr.IndexedField("Takedown.Contents", i)), createTakedownPaths), true
 		}
 	}
 	return err, false
@@ -460,7 +461,7 @@ func productTakedownContentError(err error, contents []model.TakedownContent) (e
 	}
 	for i, c := range contents {
 		if bad.Kind == contentkind.Product && c.Kind == model.ContentProduct && c.ID == bad.ID {
-			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("Takedown.Contents", i)}, "商品不存在、已刪除，或不屬於這家店"), createTakedownPaths), true
+			return rpc.WithFieldPaths(apperr.ForUser(apperr.KindInvalidInput, text.SellerTakedownProductUnavailable()).On(apperr.IndexedField("Takedown.Contents", i)), createTakedownPaths), true
 		}
 	}
 	return err, false
@@ -584,7 +585,7 @@ func (h *Governance) UpdateMeasure(ctx context.Context, req *connect.Request[adm
 	}
 	msg := req.Msg.GetMeasure()
 	if msg == nil {
-		return nil, rpc.RequiredField("measure", "measure 必填")
+		return nil, rpc.DeveloperFieldError("measure", "measure is required")
 	}
 	id, err := rpc.ParseUUID("measure.id", msg.GetId())
 	if err != nil {
@@ -690,7 +691,7 @@ func (h *Governance) ScheduleMeasureReview(ctx context.Context, req *connect.Req
 		return nil, err
 	}
 	if req.Msg.GetReviewBy() == nil {
-		return nil, rpc.RequiredField("review_by", "review_by 必填")
+		return nil, rpc.UserFieldError("review_by", text.SellerReviewByRequired())
 	}
 	m, err := h.m.ScheduleMeasureReview(ctx, model.ScheduleReviewInput{
 		MeasureID: id, AdminID: adminID, ExpectedVersion: version, ReviewBy: req.Msg.GetReviewBy().AsTime(), Note: req.Msg.GetNote(),

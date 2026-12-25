@@ -245,6 +245,8 @@ func (e *Error) Kind() Kind { return e.kind }
 
 func (e *Error) Error() string { return e.kind.String() + ": " + e.Message }
 
+func (e *Error) Cause() error { return errors.New(e.Message) }
+
 func InvalidInput(format string, args ...any) *Error {
 	return newError(KindInvalidInput, format, args)
 }

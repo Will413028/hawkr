@@ -9,8 +9,10 @@ import (
 	"connectrpc.com/connect"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const streamLifetime = 15 * time.Minute
@@ -23,7 +25,7 @@ func (h *App) WatchNotifications(ctx context.Context, req *connect.Request[pb.Wa
 	params := notification.WatchParams{AccountID: r.AccountID, Audience: r.Audience, StoreID: r.StoreID}
 	sub, err := h.notifications.Watch(ctx, params)
 	if err != nil {
-		return classifyEnd(err)
+		return classifyEnd(uitext.LocaleFrom(ctx), err)
 	}
 	defer sub.Close()
 	ctx, cancel := context.WithTimeout(ctx, h.lifetime())
@@ -34,7 +36,7 @@ func (h *App) WatchNotifications(ctx context.Context, req *connect.Request[pb.Wa
 			if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 				return nil
 			}
-			return classifyEnd(err)
+			return classifyEnd(uitext.LocaleFrom(ctx), err)
 		}
 		out, err := toResponse(ev)
 		if err != nil {
@@ -46,9 +48,9 @@ func (h *App) WatchNotifications(ctx context.Context, req *connect.Request[pb.Wa
 	}
 }
 
-func classifyEnd(err error) error {
+func classifyEnd(l uitext.Locale, err error) error {
 	if errors.Is(err, notification.ErrClosed) {
-		return apperr.WithCause(apperr.Unavailable("服務重新啟動中，請稍後重連"), err)
+		return apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.CommonServerRestarting(l)), err)
 	}
 	return err
 }

@@ -19,6 +19,7 @@ import (
 	modordering "github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type AdminReads interface {
@@ -82,7 +83,7 @@ func (h *Admin) SearchOrders(ctx context.Context, req *connect.Request[adminpb.S
 	}
 	orderNo := msg.GetOrderNo()
 	if orderNo != "" {
-		if orderNo, err = parseOrderNo(orderNo); err != nil {
+		if orderNo, err = parseOrderNo(uitext.LocaleFrom(ctx), orderNo); err != nil {
 			return nil, err
 		}
 	}
@@ -121,7 +122,7 @@ func (h *Admin) GetOrder(ctx context.Context, req *connect.Request[adminpb.GetOr
 	if _, err := rpc.RequireAdmin(ctx); err != nil {
 		return nil, err
 	}
-	orderNo, err := parseOrderNo(req.Msg.GetOrderNo())
+	orderNo, err := parseOrderNo(uitext.LocaleFrom(ctx), req.Msg.GetOrderNo())
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +188,7 @@ func (h *Admin) RevealRecipientContact(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, err
 	}
-	orderNo, err := parseOrderNo(req.Msg.GetOrderNo())
+	orderNo, err := parseOrderNo(uitext.LocaleFrom(ctx), req.Msg.GetOrderNo())
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +210,7 @@ func (h *Admin) RevealReturnDetails(ctx context.Context, req *connect.Request[ad
 	}
 	id, err := uuid.Parse(req.Msg.GetReturnRequestId())
 	if err != nil {
-		return nil, rpc.RequiredField("return_request_id", "return_request_id 不是有效的 ID")
+		return nil, rpc.DeveloperFieldError("return_request_id", "return_request_id is not a valid ID")
 	}
 	grounds := modordering.RevealGrounds{
 		Reason:        rpc.EnumFromProto[modordering.RevealReason](req.Msg.GetReason()),

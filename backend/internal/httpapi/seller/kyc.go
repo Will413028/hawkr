@@ -55,7 +55,7 @@ func (h *App) SaveKYCDraft(ctx context.Context, req *connect.Request[pb.SaveKYCD
 	}
 	app := req.Msg.GetApplication()
 	if app == nil {
-		return nil, rpc.RequiredField("application", "application 必填")
+		return nil, rpc.DeveloperFieldError("application", "application is required")
 	}
 	version, err := rpc.VersionFromEtag(app.GetEtag())
 	if err != nil {
@@ -92,12 +92,12 @@ func kycDraftInput(app *pb.KYCApplication, mask *fieldmaskpb.FieldMask, create b
 	switch {
 	case touchesBranch("individual") && business != nil,
 		touchesBranch("business") && individual != nil:
-		return in, rpc.Error(connect.CodeInvalidArgument, "update_mask 列到的欄位與設定的 individual 或 business 不一致")
+		return in, rpc.DeveloperError(connect.CodeInvalidArgument, "update_mask paths do not match the individual or business that is set")
 	case touchesBranch("individual") && individual == nil,
 		touchesBranch("business") && business == nil:
-		return in, rpc.Error(connect.CodeInvalidArgument, "update_mask 列到的 individual 或 business 沒有設定")
+		return in, rpc.DeveloperError(connect.CodeInvalidArgument, "update_mask names an individual or business that is not set")
 	case touchesBranch("individual") && touchesBranch("business"):
-		return in, rpc.Error(connect.CodeInvalidArgument, "update_mask 不能同時列到 individual 與 business 的欄位")
+		return in, rpc.DeveloperError(connect.CodeInvalidArgument, "update_mask cannot name both individual and business fields")
 	}
 	switch {
 	case individual != nil && (create || selected("individual")):
@@ -107,7 +107,7 @@ func kycDraftInput(app *pb.KYCApplication, mask *fieldmaskpb.FieldMask, create b
 		t := model.KYCCompany
 		in.SellerType = &t
 	case create:
-		return in, rpc.RequiredField("application.individual", "建立申請時 individual 或 business 必須設定其中一支")
+		return in, rpc.DeveloperFieldError("application.individual", "creating an application needs exactly one of individual or business")
 	}
 	text := func(path string, dst **string, v string) {
 		if has(path) {

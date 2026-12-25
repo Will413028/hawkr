@@ -40,14 +40,14 @@ func (h *Public) SearchProducts(ctx context.Context, req *connect.Request[pb.Sea
 	if err := checkPageSize(msg.GetPageSize()); err != nil {
 		return nil, err
 	}
-	f, parts, err := searchInput(msg.GetQuery(), msg.GetFilter())
+	f, parts, err := searchInput(uitext.LocaleFrom(ctx), msg.GetQuery(), msg.GetFilter())
 	if err != nil {
 		return nil, err
 	}
 	sort := rpc.EnumFromProto[catalog.ProductSort](msg.GetSort())
 	switch {
 	case f.Query == "" && sort == catalog.SortRelevance:
-		return nil, fieldError("sort", "沒有關鍵字時不能依相關度排序")
+		return nil, rpc.DeveloperFieldError("sort", "relevance sorting needs a query")
 	case f.Query == "" && sort == "":
 		sort = catalog.SortLatest
 	case sort == "":
@@ -81,7 +81,7 @@ func (h *Public) SearchProducts(ctx context.Context, req *connect.Request[pb.Sea
 }
 
 func (h *Public) GetProductFilterOptions(ctx context.Context, req *connect.Request[pb.GetProductFilterOptionsRequest]) (*connect.Response[pb.GetProductFilterOptionsResponse], error) {
-	f, _, err := searchInput(req.Msg.GetQuery(), req.Msg.GetFilter())
+	f, _, err := searchInput(uitext.LocaleFrom(ctx), req.Msg.GetQuery(), req.Msg.GetFilter())
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +139,7 @@ func (h *Public) SuggestProductNames(ctx context.Context, req *connect.Request[p
 		return nil, err
 	}
 	query := normalizeQuery(msg.GetQuery())
-	if err := tooLong("query", query, maxSuggestRunes); err != nil {
+	if err := tooLong(uitext.LocaleFrom(ctx), "query", query, maxSuggestRunes); err != nil {
 		return nil, err
 	}
 	names, err := h.m.SuggestProductNames(ctx, h.now(), query, msg.GetMaxResults())

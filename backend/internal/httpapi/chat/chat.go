@@ -12,12 +12,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/blocks"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	httptext "github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Reads interface {
@@ -70,7 +72,7 @@ func nextToken(scope string, next *im.Cursor) string {
 
 func pageSize(n int32) (int32, error) {
 	if n < 0 {
-		return 0, rpc.RequiredField("page_size", "page_size 不能是負數")
+		return 0, rpc.DeveloperFieldError("page_size", "page_size must not be negative")
 	}
 	return n, nil
 }
@@ -143,7 +145,9 @@ func (h *App) storePartyOf(ctx context.Context, accountID int64) (im.Party, erro
 	return im.Party{Kind: im.PartyStore, Store: &st}, nil
 }
 
-func conversationNotFound() error { return apperr.NotFound("找不到這個對話") }
+func conversationNotFound(l uitext.Locale) error {
+	return apperr.ForUser(apperr.KindNotFound, httptext.ChatConversationNotFound(l))
+}
 
 func (h *App) partyOf(ctx context.Context, conversationID uuid.UUID) (im.Party, error) {
 	acct, err := rpc.RequireAccount(ctx)
@@ -164,7 +168,7 @@ func (h *App) partyOf(ctx context.Context, conversationID uuid.UUID) (im.Party, 
 	parties, err := h.reads.ConversationParties(ctx, conversationID)
 	if err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {
-			return im.Party{}, conversationNotFound()
+			return im.Party{}, conversationNotFound(uitext.LocaleFrom(ctx))
 		}
 		return im.Party{}, err
 	}
@@ -174,7 +178,7 @@ func (h *App) partyOf(ctx context.Context, conversationID uuid.UUID) (im.Party, 
 		h.log.Error("聊天對話的兩方是同一個帳號（不變量被破壞）", "accountID", acct.ID, "conversationID", conversationID.String())
 		return im.Party{}, fmt.Errorf("對話 %s 的買家方與店家方都是帳號 %d（不變量被破壞）", conversationID, acct.ID)
 	case errors.Is(err, rpc.ErrNotChatParty):
-		return im.Party{}, conversationNotFound()
+		return im.Party{}, conversationNotFound(uitext.LocaleFrom(ctx))
 	case err != nil:
 		return im.Party{}, err
 	}

@@ -186,7 +186,7 @@ func (h *Public) ListPosts(ctx context.Context, req *connect.Request[pb.ListPost
 		scopeStore = rpc.FormatID(storeID)
 	}
 	if msg.Hashtag != nil && msg.StoreId != nil {
-		return nil, rpc.RequiredField("hashtag", "hashtag 與 store_id 不能同時設")
+		return nil, rpc.DeveloperFieldError("hashtag", "hashtag and store_id cannot both be set")
 	}
 	scopeTag := ""
 	if msg.Hashtag != nil {
@@ -281,7 +281,7 @@ func (h *Public) SuggestTrendingPosts(ctx context.Context, req *connect.Request[
 	case n == 0:
 		n = DefaultTrending
 	case n < 0:
-		return nil, rpc.RequiredField("max_results", "max_results 不可以是負數")
+		return nil, rpc.DeveloperFieldError("max_results", "max_results must not be negative")
 	case n > social.MaxTopPosts:
 		n = social.MaxTopPosts
 	}
@@ -303,7 +303,7 @@ func (h *Public) SuggestTrendingPosts(ctx context.Context, req *connect.Request[
 func (h *Public) SuggestTags(ctx context.Context, req *connect.Request[pb.SuggestTagsRequest]) (*connect.Response[pb.SuggestTagsResponse], error) {
 	n := req.Msg.GetMaxResults()
 	if n < 0 {
-		return nil, rpc.RequiredField("max_results", "max_results 不可以是負數")
+		return nil, rpc.DeveloperFieldError("max_results", "max_results must not be negative")
 	}
 	tags, err := h.reads.SuggestHashtags(ctx, req.Msg.GetQuery(), req.Msg.GetContains(), n)
 	if err != nil {
@@ -315,7 +315,7 @@ func (h *Public) SuggestTags(ctx context.Context, req *connect.Request[pb.Sugges
 func (h *Public) SuggestTrendingTags(ctx context.Context, req *connect.Request[pb.SuggestTrendingTagsRequest]) (*connect.Response[pb.SuggestTrendingTagsResponse], error) {
 	msg := req.Msg
 	if msg.GetMaxResults() < 0 {
-		return nil, rpc.RequiredField("max_results", "max_results 不可以是負數")
+		return nil, rpc.DeveloperFieldError("max_results", "max_results must not be negative")
 	}
 	to := h.now().UTC()
 	if msg.EndTime != nil {

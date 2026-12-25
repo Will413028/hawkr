@@ -2,7 +2,6 @@ package buyer
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"connectrpc.com/connect"
@@ -31,7 +30,7 @@ func (f FollowedProducts) Complete() bool {
 	return f.Follows != nil && f.Catalog != nil && f.Cards != nil && f.Now != nil
 }
 
-var errFollowedNotWired = connect.NewError(connect.CodeUnimplemented, errors.New("buyer: ListFollowedStoreProducts is not wired yet"))
+var errFollowedNotWired = rpc.ConnectError(context.Background(), rpc.DeveloperError(connect.CodeUnimplemented, "buyer: ListFollowedStoreProducts is not wired yet"))
 
 func (a *App) ListFollowedStoreProducts(ctx context.Context, req *connect.Request[pb.ListFollowedStoreProductsRequest]) (*connect.Response[pb.ListFollowedStoreProductsResponse], error) {
 	f := a.ports.Followed
@@ -44,7 +43,7 @@ func (a *App) ListFollowedStoreProducts(ctx context.Context, req *connect.Reques
 	}
 	msg := req.Msg
 	if msg.GetPageSize() < 0 {
-		return nil, rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"page_size"}, "page_size 不得為負數"), rpc.FieldPaths{"page_size": "page_size"})
+		return nil, rpc.WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "page_size must not be negative").On("page_size"), rpc.FieldPaths{"page_size": "page_size"})
 	}
 	scope := rpc.PageScope(buyerv1alpha1connect.BuyerAppServiceListFollowedStoreProductsProcedure, buyerID)
 	after, err := httpcatalog.DecodeCursor(scope, msg.GetPageToken())

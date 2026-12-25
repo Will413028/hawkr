@@ -13,6 +13,7 @@ import (
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -170,7 +171,7 @@ func authorityTargetProductError(ctx context.Context, err error, targets []model
 	}
 	var id uuid.UUID
 	rejected := func(field string) *apperr.Error {
-		return apperr.InvalidInputOn([]string{field}, "商品不存在或不屬於目標帳號／店家。")
+		return apperr.ForUser(apperr.KindInvalidInput, text.SellerAuthorityProductMismatch()).On(field)
 	}
 	var bad *catalog.TakedownContentError
 	var unavailable *catalog.EvidenceImageUnavailableError
@@ -283,7 +284,7 @@ func (h *Governance) ExtendAuthorityOrderHold(ctx context.Context, req *connect.
 	}
 	until := optionalTime(msg.GetHoldUntil())
 	if until == nil {
-		return nil, rpc.RequiredField("hold_until", "hold_until 必填")
+		return nil, rpc.UserFieldError("hold_until", text.SellerHoldUntilRequired())
 	}
 	order, err := h.m.ExtendAuthorityOrderHold(ctx, model.ExtendAuthorityOrderHoldInput{
 		ID: id, AdminID: adminID, ExpectedVersion: version, HoldUntil: *until, Reason: msg.GetReason(),

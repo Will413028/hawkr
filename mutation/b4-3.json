@@ -364,8 +364,8 @@
    "id": "suggest-query-not-normalized",
    "stack": "go",
    "file": "backend/internal/httpapi/catalog/public.go",
-   "old": "\tquery := normalizeQuery(msg.GetQuery())\n\tif err := tooLong(\"query\", query, maxSuggestRunes); err != nil {",
-   "new": "\tquery := msg.GetQuery()\n\tif err := tooLong(\"query\", query, maxSuggestRunes); err != nil {",
+   "old": "\tquery := normalizeQuery(msg.GetQuery())\n\tif err := tooLong(uitext.LocaleFrom(ctx), \"query\", query, maxSuggestRunes); err != nil {",
+   "new": "\tquery := msg.GetQuery()\n\tif err := tooLong(uitext.LocaleFrom(ctx), \"query\", query, maxSuggestRunes); err != nil {",
    "test": "internal/httpapi/catalog ^TestSuggestProductNamesNormalizesTheQueryBeforeCheckingAndPassingIt$",
    "why": "名稱建議不先去頭尾空白：頭尾空白佔長度上限、模組收到帶空白的關鍵字，去空白後剛好是上限的關鍵字會被拒，測試要紅。"
   }

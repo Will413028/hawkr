@@ -49,18 +49,18 @@ func CommonFailure(ctx context.Context, code connect.Code) error {
 
 type transportError struct {
 	code      connect.Code
-	message   string
+	cause     error
 	localized uitext.Message
 }
 
-func (e *transportError) Error() string { return e.code.String() + ": " + e.message }
+func (e *transportError) Error() string { return e.code.String() + ": " + e.cause.Error() }
 
 func Error(code connect.Code, format string, args ...any) error {
-	return &transportError{code: code, message: fmt.Sprintf(format, args...)}
+	return &transportError{code: code, cause: errors.New(fmt.Sprintf(format, args...))}
 }
 
 func DeveloperError(code connect.Code, message string) error {
-	return &transportError{code: code, message: message}
+	return &transportError{code: code, cause: errors.New(message)}
 }
 
 func UserError(code connect.Code, m uitext.Message) *connect.Error {
@@ -78,7 +78,7 @@ func RetryLater(ctx context.Context, wait time.Duration) *connect.Error {
 }
 
 func userError(code connect.Code, m uitext.Message) error {
-	return &transportError{code: code, message: m.String(), localized: m}
+	return &transportError{code: code, cause: errors.New(m.String()), localized: m}
 }
 
 var kindCodes = map[apperr.Kind]connect.Code{
@@ -113,7 +113,7 @@ func toConnect(ctx context.Context, err error) converted {
 	}
 	var te *transportError
 	if errors.As(err, &te) {
-		ce := connect.NewError(te.code, errors.New(te.message))
+		ce := connect.NewError(te.code, te.cause)
 		if te.localized.String() != "" {
 			addDetail(ce, LocalizedMessage(te.localized))
 		}
@@ -121,6 +121,9 @@ func toConnect(ctx context.Context, err error) converted {
 	}
 	var ae *apperr.Error
 	if errors.As(err, &ae) {
+		if m, ok := typedSentence(uitext.LocaleFrom(ctx), err); ok {
+			ae = userCopy(ae, m)
+		}
 		if code, ok := kindCodes[ae.Kind()]; ok {
 			var fp *fieldPathsError
 			var paths FieldPaths
@@ -140,21 +143,17 @@ func toConnect(ctx context.Context, err error) converted {
 	case errors.Is(err, context.Canceled):
 		return converted{err: connect.NewError(connect.CodeCanceled, err)}
 	case errors.Is(err, context.DeadlineExceeded):
-		m := CommonText(ctx, connect.CodeDeadlineExceeded)
-		ce := connect.NewError(connect.CodeDeadlineExceeded, errors.New(m.String()))
-		addDetail(ce, LocalizedMessage(m))
-		return converted{err: ce}
+		return converted{err: CommonError(ctx, connect.CodeDeadlineExceeded)}
 	case db.IsTimeLimit(err):
-		m := CommonText(ctx, connect.CodeUnavailable)
-		ce := connect.NewError(connect.CodeUnavailable, errors.New(m.String()))
-		addDetail(ce, LocalizedMessage(m))
-		return converted{err: ce, dbTimeLimit: true}
+		return converted{err: CommonError(ctx, connect.CodeUnavailable), dbTimeLimit: true}
 	}
-	return converted{err: connect.NewError(connect.CodeInternal, errors.New(CommonText(ctx, connect.CodeInternal).String())), internal: true}
+	m := CommonText(ctx, connect.CodeInternal)
+	unlocalized := &transportError{code: connect.CodeInternal, cause: errors.New(m.String())}
+	return converted{err: toConnect(ctx, unlocalized).err, internal: true}
 }
 
 func fromAppErr(ctx context.Context, code connect.Code, ae *apperr.Error, paths FieldPaths, request protoreflect.MessageDescriptor) (*connect.Error, []string, apperr.Reason) {
-	ce := connect.NewError(code, errors.New(ae.Message))
+	ce := connect.NewError(code, ae.Cause())
 	var unrendered apperr.Reason
 	var reasonText *errdetails.LocalizedMessage
 	if ae.Reason != (apperr.Reason{}) {

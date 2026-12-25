@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 	"uuid"
 
 	"connectrpc.com/connect"
@@ -20,6 +21,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
+	httptext "github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
@@ -881,5 +883,38 @@ func TestMalformedIDsAreRejectedNotSwallowed(t *testing.T) {
 	}
 	if len(r.module.calls) != 0 {
 		t.Fatalf("不能呼叫模組：%v", r.module.calls)
+	}
+}
+
+func TestCreateCampaignRefusalAnswersInEnglish(t *testing.T) {
+	r := newRig(t)
+	path, h := couponv1alpha1connect.NewCouponAppServiceHandler(r.app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	mux := http.NewServeMux()
+	mux.Handle(path, h)
+	srv := httptest.NewServer(withAccount(mux))
+	defer srv.Close()
+	in := cashInput()
+	zero := int32(0)
+	in.TotalIssueLimit = &zero
+	req := connect.NewRequest(&pb.CreateCampaignRequest{Campaign: in})
+	req.Header().Set("Accept-Language", "en")
+	_, err := couponv1alpha1connect.NewCouponAppServiceClient(srv.Client(), srv.URL).CreateCampaign(context.Background(), req)
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument {
+		t.Fatalf("err = %v", err)
+	}
+	var got []string
+	for _, d := range ce.Details() {
+		v, e := d.Value()
+		if e != nil {
+			t.Fatal(e)
+		}
+		if m, ok := v.(*errdetails.LocalizedMessage); ok {
+			got = append(got, m.GetLocale()+"|"+m.GetMessage())
+		}
+	}
+	want := "en|" + httptext.CouponTotalLimitMin(uitext.EN).String()
+	if len(got) != 1 || got[0] != want || strings.ContainsFunc(got[0], func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+		t.Fatalf("localized = %q，預期 %q", got, want)
 	}
 }

@@ -146,7 +146,7 @@ func parseShippingRate(i, j int, rate *pb.ShippingRate) (shipzone.Rate, error) {
 			return shipzone.Rate{}, err
 		}
 		if cur != currency {
-			return shipzone.Rate{}, rpc.RequiredField(at(c.path), at(c.path)+" 的幣別必須與 amount 相同")
+			return shipzone.Rate{}, rpc.DeveloperFieldError(at(c.path), at(c.path)+" must use the same currency as amount")
 		}
 		if c.set != nil {
 			c.set(v)
@@ -201,7 +201,7 @@ func (h *App) CreateMyShippingProfile(ctx context.Context, req *connect.Request[
 	}
 	msg := req.Msg.GetProfile()
 	if msg == nil {
-		return nil, rpc.RequiredField("profile", "profile 必填")
+		return nil, rpc.DeveloperFieldError("profile", "profile is required")
 	}
 	in, err := parseShippingProfileInput(current.StoreID, msg)
 	if err != nil {
@@ -225,7 +225,7 @@ func (h *App) UpdateMyShippingProfile(ctx context.Context, req *connect.Request[
 	}
 	msg := req.Msg.GetProfile()
 	if msg == nil {
-		return nil, rpc.RequiredField("profile", "profile 必填")
+		return nil, rpc.DeveloperFieldError("profile", "profile is required")
 	}
 	profileID, err := rpc.ParseID("profile.profile_id", msg.GetProfileId())
 	if err != nil {
@@ -309,7 +309,7 @@ func (h *App) CreateMyShippingOption(ctx context.Context, req *connect.Request[p
 	}
 	msg := req.Msg.GetOption()
 	if msg == nil {
-		return nil, rpc.RequiredField("option", "option 必填")
+		return nil, rpc.DeveloperFieldError("option", "option is required")
 	}
 	saved, err := h.m.CreateShippingOption(ctx, model.ShippingOptionInput{StoreID: current.StoreID, Name: msg.GetName()})
 	if err != nil {
@@ -325,7 +325,7 @@ func (h *App) UpdateMyShippingOption(ctx context.Context, req *connect.Request[p
 	}
 	msg := req.Msg.GetOption()
 	if msg == nil {
-		return nil, rpc.RequiredField("option", "option 必填")
+		return nil, rpc.DeveloperFieldError("option", "option is required")
 	}
 	optionID, err := rpc.ParseID("option.option_id", msg.GetOptionId())
 	if err != nil {

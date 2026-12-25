@@ -15,6 +15,7 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1/moderationv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
@@ -23,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Reports interface {
@@ -68,7 +70,7 @@ var submitPaths = rpc.FieldPaths{
 func target(t *pb.ReportTarget) (moderation.Target, error) {
 	kind := rpc.EnumFromProto[moderation.TargetKind](t.GetKind())
 	if kind == "" {
-		return moderation.Target{}, rpc.RequiredField("target.kind", "target.kind 必須是有效的對象種類")
+		return moderation.Target{}, rpc.DeveloperFieldError("target.kind", "target.kind must be a valid target kind")
 	}
 	if kind == moderation.TargetBuyer {
 		id, err := rpc.ParseID("target.id", t.GetId())
@@ -137,7 +139,7 @@ func (h *App) chatReporter(ctx context.Context, messageID uuid.UUID) (moderation
 	parties, err := h.messages.MessageParties(ctx, messageID)
 	if err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {
-			return moderation.SubmitInput{}, chatMessageNotFound()
+			return moderation.SubmitInput{}, chatMessageNotFound(ctx)
 		}
 		return moderation.SubmitInput{}, err
 	}
@@ -147,7 +149,7 @@ func (h *App) chatReporter(ctx context.Context, messageID uuid.UUID) (moderation
 		h.log.Error("聊天對話的兩方是同一個帳號（不變量被破壞）", "accountID", acct.ID, "messageID", messageID.String())
 		return moderation.SubmitInput{}, fmt.Errorf("訊息 %s 所屬對話的買家方與店家方都是帳號 %d（不變量被破壞）", messageID, acct.ID)
 	case errors.Is(err, rpc.ErrNotChatParty):
-		return moderation.SubmitInput{}, chatMessageNotFound()
+		return moderation.SubmitInput{}, chatMessageNotFound(ctx)
 	case err != nil:
 		return moderation.SubmitInput{}, err
 	}
@@ -157,7 +159,9 @@ func (h *App) chatReporter(ctx context.Context, messageID uuid.UUID) (moderation
 	return moderation.SubmitInput{ReporterBuyerID: party.BuyerID}, nil
 }
 
-func chatMessageNotFound() error { return apperr.NotFound("找不到這則訊息") }
+func chatMessageNotFound(ctx context.Context) error {
+	return apperr.ForUser(apperr.KindNotFound, text.ModerationMessageNotFound(uitext.LocaleFrom(ctx)))
+}
 
 const (
 	defaultPageSize int32 = 20

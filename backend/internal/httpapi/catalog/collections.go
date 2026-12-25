@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func (h *Admin) ListCollections(ctx context.Context, req *connect.Request[adminpb.ListCollectionsRequest]) (*connect.Response[adminpb.ListCollectionsResponse], error) {
@@ -64,7 +65,7 @@ func (h *Admin) CreateCollection(ctx context.Context, req *connect.Request[admin
 	if err != nil {
 		return nil, err
 	}
-	in, err := collectionInput(req.Msg.GetCollection())
+	in, err := collectionInput(uitext.LocaleFrom(ctx), req.Msg.GetCollection())
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +93,7 @@ func (h *Admin) UpdateCollection(ctx context.Context, req *connect.Request[admin
 	if err != nil {
 		return nil, err
 	}
-	in, err := collectionInput(req.Msg.GetCollection())
+	in, err := collectionInput(uitext.LocaleFrom(ctx), req.Msg.GetCollection())
 	if err != nil {
 		return nil, err
 	}
@@ -126,23 +127,23 @@ func (h *Admin) DeleteCollection(ctx context.Context, req *connect.Request[admin
 	return connect.NewResponse(&adminpb.DeleteCollectionResponse{}), nil
 }
 
-func collectionInput(in *adminpb.CollectionInput) (catalog.CollectionInput, error) {
+func collectionInput(l uitext.Locale, in *adminpb.CollectionInput) (catalog.CollectionInput, error) {
 	if in == nil {
-		return catalog.CollectionInput{}, fieldError("collection", "collection 必填")
+		return catalog.CollectionInput{}, rpc.DeveloperFieldError("collection", "collection is required")
 	}
-	if err := tooLong("collection.name", normalizeQuery(in.GetName()), maxCollectionName); err != nil {
+	if err := tooLong(l, "collection.name", normalizeQuery(in.GetName()), maxCollectionName); err != nil {
 		return catalog.CollectionInput{}, err
 	}
-	if err := tooMany("collection.product_ids", len(in.GetProductIds()), maxCollectionProducts); err != nil {
+	if err := tooMany(l, "collection.product_ids", len(in.GetProductIds()), maxCollectionProducts); err != nil {
 		return catalog.CollectionInput{}, err
 	}
 	out := catalog.CollectionInput{Kind: rpc.EnumFromProto[catalog.CollectionKind](in.GetKind()), Name: in.GetName()}
 	if in.GetRuleSort() == pb.ProductSort_PRODUCT_SORT_RELEVANCE {
-		return catalog.CollectionInput{}, fieldError("collection.rule_sort", "商品集合不接受相關度排序")
+		return catalog.CollectionInput{}, rpc.DeveloperFieldError("collection.rule_sort", "a collection cannot be sorted by relevance")
 	}
 	out.Sort = rpc.EnumFromProto[catalog.ProductSort](in.GetRuleSort())
 	if in.GetRuleFilter() != nil {
-		f, err := ruleFilter("collection.rule_filter", in.GetRuleFilter())
+		f, err := ruleFilter(l, "collection.rule_filter", in.GetRuleFilter())
 		if err != nil {
 			return catalog.CollectionInput{}, err
 		}

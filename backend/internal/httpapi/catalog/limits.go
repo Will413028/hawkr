@@ -8,7 +8,9 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	httptext "github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const searchTotalCap int32 = 1000
@@ -37,20 +39,16 @@ func limitOf(m proto.Message, field string) *commonpb.Limits {
 	return l
 }
 
-func tooMany(path string, n int, max int32) error {
+func tooMany(l uitext.Locale, path string, n int, max int32) error {
 	if int32(n) <= max { //nolint:gosec // n 是請求裡 repeated 欄位的長度，遠小於 int32
 		return nil
 	}
-	return fieldError(path, "最多 %d 個", max)
+	return rpc.UserFieldError(path, httptext.CommonTooManyItems(l, httptext.CommonTooManyItemsArgs{Max: int(max)}))
 }
 
-func tooLong(path, s string, max int32) error {
+func tooLong(l uitext.Locale, path, s string, max int32) error {
 	if int32(utf8.RuneCountInString(s)) <= max { //nolint:gosec // 請求大小有上限（maxRequestBytes）
 		return nil
 	}
-	return fieldError(path, "最多 %d 個字元", max)
-}
-
-func fieldError(path, format string, args ...any) error {
-	return withPaths(apperr.InvalidInputOn([]string{path}, format, args...), path)
+	return rpc.UserFieldError(path, httptext.CommonTooLong(l, httptext.CommonTooLongArgs{Max: int(max)}))
 }

@@ -85,7 +85,7 @@
    "id": "handler-resolve-reason-unchecked",
    "stack": "go",
    "file": "backend/internal/httpapi/payment/admin.go",
-   "old": "\tif reason == \"\" {\n\t\treturn nil, rpc.RequiredField(\"reason\", \"reason 必填\")\n\t}\n",
+   "old": "\tif reason == \"\" {\n\t\treturn nil, rpc.UserFieldError(\"reason\", text.PaymentResolutionReasonRequired())\n\t}\n",
    "new": "",
    "test": "internal/httpapi/payment ^TestResolvePaymentAnomalyRequiresAReasonAndANonBlankBoundedNote$",
    "why": "handler 不檢查 reason：沒設原因的請求進到模組。"
@@ -103,7 +103,7 @@
    "id": "handler-resolve-note-unchecked",
    "stack": "go",
    "file": "backend/internal/httpapi/payment/admin.go",
-   "old": "\tif note == \"\" {\n\t\treturn \"\", rpc.RequiredField(\"note\", \"note 必填\")\n\t}\n",
+   "old": "\tif note == \"\" {\n\t\treturn \"\", rpc.UserFieldError(\"note\", text.PaymentNoteRequired())\n\t}\n",
    "new": "",
    "test": "internal/httpapi/payment ^TestResolvePaymentAnomalyRequiresAReasonAndANonBlankBoundedNote$",
    "why": "handler 不檢查 note：空白備註的請求進到模組。"

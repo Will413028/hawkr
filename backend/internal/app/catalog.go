@@ -162,7 +162,7 @@ func subscribeCatalogFavorites(bus *events.Bus, module *catalog.Module) {
 	events.Subscribe(bus, func(ctx context.Context, e buyer.FavoriteAdded) error {
 		err := module.AddFavorite(ctx, e.ProductID)
 		if errors.Is(err, catalog.ErrProductNotFound) {
-			return apperr.NotFound("找不到商品")
+			return apperr.DeveloperOnly(apperr.KindNotFound, "product not found")
 		}
 		return err
 	})

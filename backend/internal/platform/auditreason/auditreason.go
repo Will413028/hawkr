@@ -9,13 +9,33 @@ import (
 
 const MaxRunes = 1000
 
+type Problem int
+
+const (
+	ReasonMissing Problem = iota + 1
+	ReasonTooLong
+	CommentTooLong
+)
+
+type Error struct {
+	Problem Problem
+	err     *apperr.Error
+}
+
+func (e *Error) Error() string { return e.err.Error() }
+func (e *Error) Unwrap() error { return e.err }
+
+func invalid(p Problem, field, developer string) error {
+	return &Error{Problem: p, err: apperr.DeveloperOnly(apperr.KindInvalidInput, developer).On(field)}
+}
+
 func Required(raw, field string) (string, error) {
 	reason := trimtext.Trim(raw)
 	switch {
 	case reason == "":
-		return "", apperr.InvalidInputOn([]string{field}, "必須說明理由")
+		return "", invalid(ReasonMissing, field, "a reason is required")
 	case utf8.RuneCountInString(reason) > MaxRunes:
-		return "", apperr.InvalidInputOn([]string{field}, "理由不可超過 1000 字")
+		return "", invalid(ReasonTooLong, field, "the reason is too long")
 	}
 	return reason, nil
 }
@@ -23,7 +43,7 @@ func Required(raw, field string) (string, error) {
 func Optional(raw, field string) (string, error) {
 	text := trimtext.Trim(raw)
 	if utf8.RuneCountInString(text) > MaxRunes {
-		return "", apperr.InvalidInputOn([]string{field}, "說明不可超過 1000 字")
+		return "", invalid(CommentTooLong, field, "the comment is too long")
 	}
 	return text, nil
 }

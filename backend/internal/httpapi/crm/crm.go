@@ -16,11 +16,13 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/crm/v1alpha1/crmv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Reads interface {
@@ -89,7 +91,7 @@ func (h *App) ownStore(ctx context.Context, storeID int64) error {
 		return err
 	}
 	if st.StoreID != storeID {
-		return apperr.PermissionDenied("不是你的店")
+		return apperr.ForUser(apperr.KindPermissionDenied, text.CommonNotYourStore(uitext.LocaleFrom(ctx)))
 	}
 	return nil
 }
@@ -152,12 +154,12 @@ func sortOf(s pb.CustomerSort) (crm.SortBy, error) {
 	case pb.CustomerSort_CUSTOMER_SORT_ORDER_COUNT:
 		return crm.SortOrderCount, nil
 	}
-	return 0, rpc.RequiredField("sort", "sort 不是已知的排序欄位")
+	return 0, rpc.DeveloperFieldError("sort", "sort is not a known sort field")
 }
 
 func pageSize(n int32) (int32, error) {
 	if n < 0 {
-		return 0, rpc.RequiredField("page_size", "page_size 不能是負數")
+		return 0, rpc.DeveloperFieldError("page_size", "page_size must not be negative")
 	}
 	return n, nil
 }
@@ -182,7 +184,7 @@ func (h *App) ListCustomers(ctx context.Context, req *connect.Request[pb.ListCus
 	if msg.Type != nil {
 		t := rpc.EnumFromProto[crm.CustomerType](msg.GetType())
 		if !t.Valid() {
-			return nil, rpc.RequiredField("type", "type 必須是 NORMAL 或 VIP")
+			return nil, rpc.DeveloperFieldError("type", "type must be NORMAL or VIP")
 		}
 		in.Type, typeKey = &t, string(t)
 	}
@@ -238,14 +240,14 @@ func (h *App) UpdateCustomer(ctx context.Context, req *connect.Request[pb.Update
 	}
 	c := msg.GetCustomer()
 	if c == nil {
-		return nil, rpc.RequiredField("customer", "customer 必填")
+		return nil, rpc.DeveloperFieldError("customer", "customer is required")
 	}
 	buyerID, err := rpc.ParseID("customer.buyer_id", c.GetBuyerId())
 	if err != nil {
 		return nil, err
 	}
 	if !lists(msg.GetUpdateMask(), "type") {
-		return nil, rpc.RequiredField("update_mask", "update_mask 必須列 type（分類是唯一可以修改的欄位）")
+		return nil, rpc.DeveloperFieldError("update_mask", "update_mask must list type (the only field that can be changed)")
 	}
 	merged := &pb.Customer{}
 	if err := rpc.ApplyUpdateMask(merged, c, msg.GetUpdateMask()); err != nil {
@@ -303,14 +305,14 @@ func (h *App) UpdateTag(ctx context.Context, req *connect.Request[pb.UpdateTagRe
 	}
 	t := msg.GetTag()
 	if t == nil {
-		return nil, rpc.RequiredField("tag", "tag 必填")
+		return nil, rpc.DeveloperFieldError("tag", "tag is required")
 	}
 	id, err := rpc.ParseUUID("tag.id", t.GetId())
 	if err != nil {
 		return nil, err
 	}
 	if !lists(msg.GetUpdateMask(), "name") {
-		return nil, rpc.RequiredField("update_mask", "update_mask 必須列 name（名稱是唯一可以修改的欄位）")
+		return nil, rpc.DeveloperFieldError("update_mask", "update_mask must list name (the only field that can be changed)")
 	}
 	merged := &pb.Tag{}
 	if err := rpc.ApplyUpdateMask(merged, t, msg.GetUpdateMask()); err != nil {

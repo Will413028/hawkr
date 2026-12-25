@@ -2,6 +2,7 @@ package accountservice
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 
 	"connectrpc.com/connect"
@@ -59,7 +60,7 @@ func accountInfo(a identity.Account) *pb.AccountInfo {
 func (s *Server) GetAccountInfo(ctx context.Context, req *connect.Request[pb.GetAccountInfoRequest]) (*connect.Response[pb.AccountInfoResponse], error) {
 	a, err := s.m.Account(ctx, req.Msg.GetAccountId())
 	if err == nil && a.Deleted {
-		err = apperr.NotFound("帳號 %d 已刪除", a.ID)
+		err = apperr.DeveloperOnly(apperr.KindNotFound, fmt.Sprintf("account %d is deleted", a.ID))
 	}
 	if err != nil {
 		code, msg, err := businessCode(err)

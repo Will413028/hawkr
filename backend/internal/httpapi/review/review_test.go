@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 	"uuid"
 
 	"connectrpc.com/connect"
@@ -17,6 +20,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1/reviewv1alpha1connect"
+	httptext "github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -1018,5 +1022,36 @@ func TestPublicReviewListsMarkOnlyTheSignedInAuthorsOwnReviewsAsMine(t *testing.
 	}
 	if got := flags(context.Background()); !slices.Equal(got, []bool{false, false, false, false}) {
 		t.Errorf("訪客：%v", got)
+	}
+}
+
+func TestRatingFilterRefusalAnswersInEnglish(t *testing.T) {
+	e := newEnv(t, nil)
+	path, h := reviewv1alpha1connect.NewReviewPublicServiceHandler(e.public, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
+	mux := http.NewServeMux()
+	mux.Handle(path, h)
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	rating := int32(6)
+	req := connect.NewRequest(&pb.ListProductReviewsRequest{ProductId: pid(31), Rating: &rating})
+	req.Header().Set("Accept-Language", "en")
+	_, err := reviewv1alpha1connect.NewReviewPublicServiceClient(srv.Client(), srv.URL).ListProductReviews(context.Background(), req)
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument {
+		t.Fatalf("err = %v", err)
+	}
+	var got []string
+	for _, d := range ce.Details() {
+		v, e := d.Value()
+		if e != nil {
+			t.Fatal(e)
+		}
+		if m, ok := v.(*errdetails.LocalizedMessage); ok {
+			got = append(got, m.GetLocale()+"|"+m.GetMessage())
+		}
+	}
+	want := "en|" + httptext.ReviewRatingRange(uitext.EN).String()
+	if len(got) != 1 || got[0] != want || strings.ContainsFunc(got[0], func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+		t.Fatalf("localized = %q，預期 %q", got, want)
 	}
 }

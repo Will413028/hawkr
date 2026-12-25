@@ -405,7 +405,7 @@ func TestSellerMethodsUseTheActingStoreForEveryCall(t *testing.T) {
 func TestSellerMethodsStopBeforeTheModuleWhenTheStoreCannotBeResolved(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	r.acting.err = rpc.Error(connect.CodePermissionDenied, "%s", "店家停權中")
+	r.acting.err = rpc.DeveloperError(connect.CodePermissionDenied, "the store is suspended")
 	_, err := r.app.AdjustStock(signedIn(), connect.NewRequest(&pb.AdjustStockRequest{SkuId: uuid.UUID{3}.String(), Delta: 1, RequestId: validRequestID()}))
 	if codeOf(err) != connect.CodePermissionDenied || len(r.m.calls) != 0 {
 		t.Fatalf("停權：code=%v 呼叫=%v", codeOf(err), r.m.calls)

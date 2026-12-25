@@ -14,34 +14,71 @@ import (
 )
 
 const (
-	officeCalendarHeader = "西元日期,星期,是否放假,備註"
+	OfficeCalendarHeader = "西元日期,星期,是否放假,備註"
 	fieldsPerRecord      = 4
-	flagWorking          = "0"
-	flagHoliday          = "2"
+	FlagWorking          = "0"
+	FlagHoliday          = "2"
 
 	MinYear = 1
 	MaxYear = 9999
 )
 
+type ParseProblem int
+
+const (
+	YearOutOfRange ParseProblem = iota + 1
+	ContentEmpty
+	ContentUnreadable
+	HeaderMismatch
+	NULCharacter
+	DateInvalid
+	DateOutsideYear
+	DateDuplicate
+	HolidayFlag
+	DaysMissing
+	ColumnCount
+	QuoteFormat
+)
+
+type ParseError struct {
+	Problem   ParseProblem
+	Line      int
+	FirstLine int
+	Year      int
+	Expected  int
+	Actual    int
+	Input     string
+	Date      string
+	err       *apperr.Error
+}
+
+func (e *ParseError) Error() string { return e.err.Error() }
+func (e *ParseError) Unwrap() error { return e.err }
+
+func rejected(e ParseError, field, developer string) error {
+	if e.Line > 0 {
+		developer = fmt.Sprintf("line %d: %s", e.Line, developer)
+	}
+	e.err = apperr.DeveloperOnly(apperr.KindInvalidInput, developer).On(field)
+	return &e
+}
+
 func ParseOfficeCalendar(year int, content string) ([]Day, error) {
 	if year < MinYear || year > MaxYear {
-		return nil, apperr.InvalidInputOn([]string{"Year"}, "年份必須在 %d 到 %d 之間", MinYear, MaxYear)
-	}
-	bad := func(line int, format string, args ...any) error {
-		return apperr.InvalidInputOn([]string{"CSVContent"}, "第 %d 行：%s", line, fmt.Sprintf(format, args...))
+		return nil, rejected(ParseError{Problem: YearOutOfRange}, "Year", fmt.Sprintf("year must be between %d and %d", MinYear, MaxYear))
 	}
 	r := csv.NewReader(strings.NewReader(strings.TrimPrefix(content, "\uFEFF")))
 	r.FieldsPerRecord = fieldsPerRecord
 	header, err := r.Read()
 	if errors.Is(err, io.EOF) {
-		return nil, apperr.InvalidInputOn([]string{"CSVContent"}, "CSV 內容是空的")
+		return nil, rejected(ParseError{Problem: ContentEmpty}, "CSVContent", "CSV content is empty")
 	}
 	if err != nil {
-		return nil, readError(err, header, bad, true)
+		return nil, readError(err, header, true)
 	}
-	if strings.Join(header, ",") != officeCalendarHeader {
+	if strings.Join(header, ",") != OfficeCalendarHeader {
 		line, _ := r.FieldPos(0)
-		return nil, bad(line, "表頭必須是 %s", officeCalendarHeader)
+		return nil, rejected(ParseError{Problem: HeaderMismatch, Line: line}, "CSVContent", "header does not match the office calendar header")
 	}
 	out := make([]Day, 0, daysInYear(year))
 	seen := make(map[int64]int, daysInYear(year))
@@ -51,54 +88,57 @@ func ParseOfficeCalendar(year int, content string) ([]Day, error) {
 			break
 		}
 		if err != nil {
-			return nil, readError(err, cols, bad, false)
+			return nil, readError(err, cols, false)
 		}
 		n, _ := r.FieldPos(0)
 		if slices.ContainsFunc(cols, func(f string) bool { return strings.ContainsRune(f, 0) }) {
-			return nil, bad(n, "欄位不得包含 NUL 字元")
+			return nil, rejected(ParseError{Problem: NULCharacter, Line: n}, "CSVContent", "a field contains a NUL character")
 		}
 		date, err := parseCompactDate(cols[0])
 		if err != nil {
-			return nil, bad(n, "日期 %q 不是 YYYYMMDD 的有效日期", cols[0])
+			return nil, rejected(ParseError{Problem: DateInvalid, Line: n, Input: cols[0]}, "CSVContent", "the date is not a valid YYYYMMDD date")
 		}
 		if date.Year() != year {
-			return nil, bad(n, "日期 %s 不在 %d 年", date.Format(time.DateOnly), year)
+			on := date.Format(time.DateOnly)
+			return nil, rejected(ParseError{Problem: DateOutsideYear, Line: n, Date: on, Year: year}, "CSVContent", fmt.Sprintf("date %s is not in year %d", on, year))
 		}
 		if first, dup := seen[dayNumber(date)]; dup {
-			return nil, bad(n, "日期 %s 與第 %d 行重複", date.Format(time.DateOnly), first)
+			on := date.Format(time.DateOnly)
+			return nil, rejected(ParseError{Problem: DateDuplicate, Line: n, Date: on, FirstLine: first}, "CSVContent", fmt.Sprintf("date %s repeats line %d", on, first))
 		}
 		seen[dayNumber(date)] = n
 		var holiday bool
 		switch cols[2] {
-		case flagHoliday:
+		case FlagHoliday:
 			holiday = true
-		case flagWorking:
+		case FlagWorking:
 		default:
-			return nil, bad(n, "是否放假必須是 %s 或 %s，實際是 %q", flagWorking, flagHoliday, cols[2])
+			return nil, rejected(ParseError{Problem: HolidayFlag, Line: n, Input: cols[2]}, "CSVContent", fmt.Sprintf("holiday flag must be %s or %s", FlagWorking, FlagHoliday))
 		}
 		out = append(out, Day{Date: date, Holiday: holiday, Note: trimtext.Trim(cols[3])})
 	}
 	for d := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC); d.Year() == year; d = d.AddDate(0, 0, 1) {
 		if _, ok := seen[dayNumber(d)]; !ok {
-			return nil, apperr.InvalidInputOn([]string{"CSVContent"}, "%d 年應有 %d 天，實際 %d 天，缺 %s", year, daysInYear(year), len(out), d.Format(time.DateOnly))
+			on := d.Format(time.DateOnly)
+			return nil, rejected(ParseError{Problem: DaysMissing, Year: year, Expected: daysInYear(year), Actual: len(out), Date: on}, "CSVContent", fmt.Sprintf("year %d needs %d days, got %d, missing %s", year, daysInYear(year), len(out), on))
 		}
 	}
 	return out, nil
 }
 
-func readError(err error, record []string, bad func(int, string, ...any) error, isHeader bool) error {
+func readError(err error, record []string, isHeader bool) error {
 	var pe *csv.ParseError
 	if !errors.As(err, &pe) {
-		return apperr.InvalidInputOn([]string{"CSVContent"}, "CSV 內容無法讀取")
+		return rejected(ParseError{Problem: ContentUnreadable}, "CSVContent", "CSV content cannot be read")
 	}
 	line := pe.StartLine
 	switch {
 	case errors.Is(err, csv.ErrFieldCount) && isHeader:
-		return bad(line, "表頭必須是 %s", officeCalendarHeader)
+		return rejected(ParseError{Problem: HeaderMismatch, Line: line}, "CSVContent", "header does not match the office calendar header")
 	case errors.Is(err, csv.ErrFieldCount):
-		return bad(line, "應有 %d 欄，實際 %d 欄", fieldsPerRecord, len(record))
+		return rejected(ParseError{Problem: ColumnCount, Line: line, Expected: fieldsPerRecord, Actual: len(record)}, "CSVContent", fmt.Sprintf("expected %d columns, got %d", fieldsPerRecord, len(record)))
 	default:
-		return bad(line, "引號格式不正確")
+		return rejected(ParseError{Problem: QuoteFormat, Line: line}, "CSVContent", "quotes are malformed")
 	}
 }
 

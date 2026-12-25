@@ -10,6 +10,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1/reviewv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Public struct {
@@ -33,7 +34,7 @@ func (h *Public) ListProductReviews(ctx context.Context, req *connect.Request[pb
 	if err != nil {
 		return nil, err
 	}
-	f, err := filterOf(msg.Rating, msg.GetWithImages())
+	f, err := filterOf(uitext.LocaleFrom(ctx), msg.Rating, msg.GetWithImages())
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +62,7 @@ func (h *Public) ListStoreReviews(ctx context.Context, req *connect.Request[pb.L
 	if err != nil {
 		return nil, err
 	}
-	f, err := filterOf(msg.Rating, msg.GetWithImages())
+	f, err := filterOf(uitext.LocaleFrom(ctx), msg.Rating, msg.GetWithImages())
 	if err != nil {
 		return nil, err
 	}

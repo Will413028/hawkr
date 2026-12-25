@@ -58,8 +58,8 @@
    "id": "parse-accepts-flag-1",
    "stack": "go",
    "file": "backend/internal/platform/bizcalendar/parse.go",
-   "old": "\tcase flagHoliday:",
-   "new": "\tcase flagHoliday, \"1\":",
+   "old": "\tcase FlagHoliday:",
+   "new": "\tcase FlagHoliday, \"1\":",
    "test": "internal/platform/bizcalendar ^TestParseRejects$/^旗標_1$",
    "why": "Flag 1 is accepted as a holiday instead of being rejected."
   },

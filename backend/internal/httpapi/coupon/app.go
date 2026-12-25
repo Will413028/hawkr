@@ -15,11 +15,13 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1/couponv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Module interface {
@@ -160,7 +162,7 @@ func (h *App) requireCustomers(ctx context.Context, storeID int64, raw []string,
 	}
 	for i, id := range ids {
 		if !have[id] {
-			return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("TargetBuyers", i)}, "名單只能是這家店的客戶：%s", raw[i]), createPaths)
+			return rpc.WithFieldPaths(apperr.ForUser(apperr.KindInvalidInput, text.CouponCustomersOnly(uitext.LocaleFrom(ctx), text.CouponCustomersOnlyArgs{Buyer: raw[i]})).On(apperr.IndexedField("TargetBuyers", i)), createPaths)
 		}
 	}
 	return nil
@@ -190,7 +192,7 @@ func nextToken(scope string, next *coupon.Cursor) string {
 
 func pageSize(n int32) (int32, error) {
 	if n < 0 {
-		return 0, rpc.RequiredField("page_size", "page_size 不能是負數")
+		return 0, rpc.DeveloperFieldError("page_size", "page_size must not be negative")
 	}
 	return n, nil
 }
@@ -198,7 +200,7 @@ func pageSize(n int32) (int32, error) {
 func parseCheckout(co *pb.Checkout) (coupon.Checkout, string, error) {
 	stores := co.GetStores()
 	if len(stores) == 0 || len(stores) > coupon.MaxCheckoutStores {
-		return coupon.Checkout{}, "", rpc.RequiredField("checkout.stores", fmt.Sprintf("stores 至少 1 筆，最多 %d 筆", coupon.MaxCheckoutStores))
+		return coupon.Checkout{}, "", rpc.DeveloperFieldError("checkout.stores", fmt.Sprintf("stores needs 1 to %d entries", coupon.MaxCheckoutStores))
 	}
 	out := coupon.Checkout{Stores: make([]coupon.StoreAmount, 0, len(stores))}
 	seen := make(map[int64]struct{}, len(stores))
@@ -211,7 +213,7 @@ func parseCheckout(co *pb.Checkout) (coupon.Checkout, string, error) {
 			return coupon.Checkout{}, "", err
 		}
 		if _, dup := seen[storeID]; dup {
-			return coupon.Checkout{}, "", rpc.RequiredField(idPath, "stores 的 store_id 不能重複")
+			return coupon.Checkout{}, "", rpc.DeveloperFieldError(idPath, "store_id must not repeat in stores")
 		}
 		seen[storeID] = struct{}{}
 		currency, amount, err := rpc.ParseMoney(amountPath, st.GetOrderAmount())
@@ -219,10 +221,10 @@ func parseCheckout(co *pb.Checkout) (coupon.Checkout, string, error) {
 			return coupon.Checkout{}, "", err
 		}
 		if i > 0 && currency != out.OrderCurrency {
-			return coupon.Checkout{}, "", rpc.RequiredField(amountPath, "各店的幣別必須一致")
+			return coupon.Checkout{}, "", rpc.DeveloperFieldError(amountPath, "all stores must use the same currency")
 		}
 		if amount < 1 || amount > coupon.MaxOrderAmount-total {
-			return coupon.Checkout{}, "", rpc.RequiredField(amountPath, "order_amount 必須大於 0，而且各店合計不能超過上限")
+			return coupon.Checkout{}, "", rpc.DeveloperFieldError(amountPath, "order_amount must be greater than 0 and the total across stores must not exceed the limit")
 		}
 		total += amount
 		out.OrderCurrency = currency
@@ -248,7 +250,7 @@ func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMy
 	for _, s := range msg.GetStatuses() {
 		v := rpc.EnumFromProto[coupon.VoucherStatus](s)
 		if v != coupon.VoucherAvailable && v != coupon.VoucherLocked && v != coupon.VoucherRedeemed && v != coupon.VoucherVoided {
-			return nil, rpc.RequiredField("statuses", "statuses 的值必須是已知的券狀態")
+			return nil, rpc.DeveloperFieldError("statuses", "statuses must contain only known voucher statuses")
 		}
 		if !slices.Contains(in.Statuses, v) {
 			in.Statuses = append(in.Statuses, v)
@@ -265,7 +267,7 @@ func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMy
 			return nil, err
 		}
 		if len(in.Statuses) > 1 || (len(in.Statuses) == 1 && in.Statuses[0] != coupon.VoucherAvailable) {
-			return nil, rpc.RequiredField("statuses", "帶 checkout 時 statuses 必須為空或只含 AVAILABLE")
+			return nil, rpc.DeveloperFieldError("statuses", "statuses must be empty or contain only AVAILABLE when checkout is set")
 		}
 		in.Checkout, checkoutKey = &checkout, key
 	}
@@ -324,16 +326,16 @@ func (h *App) CreateCampaign(ctx context.Context, req *connect.Request[pb.Create
 	const procedure = couponv1alpha1connect.CouponAppServiceCreateCampaignProcedure
 	in := req.Msg.GetCampaign()
 	if in == nil {
-		return nil, rpc.RequiredField("campaign", "campaign 必填")
+		return nil, rpc.DeveloperFieldError("campaign", "campaign is required")
 	}
 	if len(in.GetDesignatedBuyerIds()) > coupon.MaxTargetBuyers {
-		return nil, rpc.RequiredField("campaign.designated_buyer_ids", fmt.Sprintf("指定名單最多 %d 位買家", coupon.MaxTargetBuyers))
+		return nil, rpc.UserFieldError("campaign.designated_buyer_ids", text.CouponDesignatedMax(uitext.LocaleFrom(ctx), text.CouponDesignatedMaxArgs{Max: coupon.MaxTargetBuyers}))
 	}
 	buyers, err := parseBuyerIDs(in.GetDesignatedBuyerIds())
 	if err != nil {
 		return nil, err
 	}
-	spec, currency, err := specOf(in)
+	spec, currency, err := specOf(uitext.LocaleFrom(ctx), in)
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +349,7 @@ func (h *App) CreateCampaign(ctx context.Context, req *connect.Request[pb.Create
 			return nil, err
 		}
 		if slices.Contains(buyers, own) {
-			return nil, rpc.RequiredField("campaign.designated_buyer_ids", "不能指定自己的買家身分")
+			return nil, rpc.UserFieldError("campaign.designated_buyer_ids", text.CouponDesignatedSelf(uitext.LocaleFrom(ctx)))
 		}
 		if err := h.requireCustomers(ctx, st.StoreID, in.GetDesignatedBuyerIds(), buyers); err != nil {
 			return nil, err
@@ -359,7 +361,7 @@ func (h *App) CreateCampaign(ctx context.Context, req *connect.Request[pb.Create
 	}
 	if in.TotalIssueLimit != nil {
 		if in.GetTotalIssueLimit() < 1 {
-			return nil, rpc.RequiredField("campaign.total_issue_limit", "total_issue_limit 至少是 1；不設表示不限量")
+			return nil, rpc.UserFieldError("campaign.total_issue_limit", text.CouponTotalLimitMin(uitext.LocaleFrom(ctx)))
 		}
 		create.TotalLimit = in.GetTotalIssueLimit()
 	}
@@ -390,7 +392,7 @@ func (h *App) ListCampaigns(ctx context.Context, req *connect.Request[pb.ListCam
 	if msg.Status != nil {
 		in.Status = rpc.EnumFromProto[coupon.CampaignStatus](msg.GetStatus())
 		if in.Status != coupon.StatusDraft && in.Status != coupon.StatusActive && in.Status != coupon.StatusEnded {
-			return nil, rpc.RequiredField("status", "status 必須是已知的活動狀態")
+			return nil, rpc.DeveloperFieldError("status", "status must be a known campaign status")
 		}
 		statusKey = string(in.Status)
 	}

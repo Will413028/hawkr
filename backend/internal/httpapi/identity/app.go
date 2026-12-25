@@ -15,12 +15,14 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type appIdentity interface {
@@ -180,7 +182,7 @@ func (h *App) ListSessions(ctx context.Context, req *connect.Request[pb.ListSess
 	}
 	size, err := pagination.PageSize(req.Msg.GetPageSize(), defaultSessionPageSize, maxSessionPageSize)
 	if err != nil {
-		return nil, rpc.RequiredField("page_size", "page_size 不可為負數")
+		return nil, rpc.DeveloperFieldError("page_size", "page_size must not be negative")
 	}
 	scope := rpc.PageScope(identityv1alpha1connect.IdentityAppServiceListSessionsProcedure, p.ID)
 	after, err := rpc.ValidCursor[sessionCursor](scope, req.Msg.GetPageToken())
@@ -246,7 +248,7 @@ func (h *App) RevokeSession(ctx context.Context, req *connect.Request[pb.RevokeS
 	}
 	i := slices.IndexFunc(all, func(s identity.SessionInfo) bool { return s.ID == cur.ID })
 	if i < 0 {
-		return nil, apperr.Unauthenticated("登入已失效，請重新登入")
+		return nil, apperr.ForUser(apperr.KindUnauthenticated, text.IdentitySignedOut(uitext.LocaleFrom(ctx)))
 	}
 	if err := requireRecentAuthentication(all[i].AuthTime, h.now()); err != nil {
 		return nil, err
@@ -303,7 +305,7 @@ func contactEmail(c identity.ContactEmail) (*pb.ContactEmail, error) {
 
 func requireRecentAuthentication(authTime, now time.Time) error {
 	if now.Sub(authTime) > identity.ReauthWindow {
-		return apperr.FailedPrecondition("recent reauthentication is required").WithReason(apperr.ReasonReauthenticationRequired)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "recent reauthentication is required").WithReason(apperr.ReasonReauthenticationRequired)
 	}
 	return nil
 }

@@ -67,11 +67,11 @@ func slotKeyToProto(k procurement.SlotKey) (pb.SlotKey, error) {
 
 func slotKeyFromProto(k pb.SlotKey) (procurement.SlotKey, error) {
 	if k == pb.SlotKey_SLOT_KEY_UNSPECIFIED {
-		return "", rpc.RequiredField("slot_key", "slot_key 不能是空的")
+		return "", rpc.DeveloperFieldError("slot_key", "slot_key must not be empty")
 	}
 	name, ok := strings.CutPrefix(k.String(), "SLOT_KEY_")
 	if !ok {
-		return "", rpc.RequiredField("slot_key", "slot_key 不認得")
+		return "", rpc.DeveloperFieldError("slot_key", "slot_key is not recognized")
 	}
 	return procurement.SlotKey(name), nil
 }

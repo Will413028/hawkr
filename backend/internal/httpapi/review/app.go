@@ -10,10 +10,12 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/review/v1alpha1/reviewv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type App struct {
@@ -78,9 +80,9 @@ func (h *App) replyStore(ctx context.Context, reviewID uuid.UUID) (seller.Store,
 	}
 	if st.AccountID != p.ID {
 		if !ref.Public {
-			return seller.Store{}, apperr.NotFound("找不到這則評價")
+			return seller.Store{}, apperr.ForUser(apperr.KindNotFound, text.ReviewNotFound(uitext.LocaleFrom(ctx)))
 		}
-		return seller.Store{}, apperr.PermissionDenied("不是你的店的評價")
+		return seller.Store{}, apperr.ForUser(apperr.KindPermissionDenied, text.ReviewNotYourStore(uitext.LocaleFrom(ctx)))
 	}
 	return st, nil
 }
@@ -184,7 +186,7 @@ func (h *App) ListOwnStoreReviews(ctx context.Context, req *connect.Request[pb.L
 	if err != nil {
 		return nil, err
 	}
-	f, err := filterOf(msg.Rating, msg.GetWithImages())
+	f, err := filterOf(uitext.LocaleFrom(ctx), msg.Rating, msg.GetWithImages())
 	if err != nil {
 		return nil, err
 	}

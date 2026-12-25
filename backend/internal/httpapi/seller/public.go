@@ -139,10 +139,10 @@ func (h *Public) ListStores(ctx context.Context, req *connect.Request[pb.ListSto
 func (h *Public) BatchGetStores(ctx context.Context, req *connect.Request[pb.BatchGetStoresRequest]) (*connect.Response[pb.BatchGetStoresResponse], error) {
 	raw := req.Msg.GetIds()
 	if len(raw) == 0 {
-		return nil, rpc.RequiredField("ids", "ids 至少要有一個店家 id")
+		return nil, rpc.DeveloperFieldError("ids", "ids needs at least one store id")
 	}
 	if len(raw) > maxBatchStores {
-		return nil, rpc.RequiredField("ids", "ids 最多 "+strconv.Itoa(maxBatchStores)+" 個")
+		return nil, rpc.DeveloperFieldError("ids", "ids accepts at most "+strconv.Itoa(maxBatchStores))
 	}
 	ids := make([]int64, len(raw))
 	for i, s := range raw {

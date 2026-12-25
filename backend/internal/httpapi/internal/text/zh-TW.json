@@ -1,4 +1,784 @@
 {
+  "default": {
+    "assistant_message_required": {
+      "message": "請輸入訊息。",
+      "description": "採購助理：送出的訊息是空的。"
+    },
+    "assistant_restarting": {
+      "message": "服務正在重新啟動，請稍後再試",
+      "description": "伺服器關閉中，不接新的助理回覆。"
+    },
+    "assistant_session_not_found": {
+      "message": "找不到這個對話",
+      "description": "助理對話不存在。"
+    },
+    "assistant_too_many_messages": {
+      "message": "送出得太頻繁，請稍後再試",
+      "description": "助理訊息超過頻率限制。"
+    },
+    "assistant_turn_not_found": {
+      "message": "找不到這一輪回覆，請重新送出",
+      "description": "要接續的助理回覆不存在。"
+    },
+    "blocks_buyer_not_found": {
+      "message": "找不到這位買家",
+      "description": "指定的買家不存在或已停用。"
+    },
+    "blocks_self": {
+      "message": "不能封鎖自己",
+      "description": "封鎖的對象是自己。"
+    },
+    "buyer_follow_own_store": {
+      "message": "不能追蹤自己的店家",
+      "description": "追蹤的對象是自己的店。"
+    },
+    "buyer_membership_unavailable": {
+      "message": "暫時無法讀取會員狀態",
+      "description": "讀取會員狀態失敗。"
+    },
+    "buyer_public_store_not_found": {
+      "message": "找不到公開店家",
+      "description": "要追蹤的店家不存在或未公開。"
+    },
+    "buyer_sku_not_found": {
+      "message": "找不到商品規格",
+      "description": "訂閱到貨通知的規格不存在。"
+    },
+    "buyer_spending_records_unavailable": {
+      "message": "暫時無法讀取消費紀錄",
+      "description": "讀取消費紀錄失敗。"
+    },
+    "buyer_spending_summary_unavailable": {
+      "message": "暫時無法讀取消費摘要",
+      "description": "讀取消費摘要失敗。"
+    },
+    "buyer_store_currency_unavailable": {
+      "message": "暫時無法讀取店家幣別",
+      "description": "讀取店家幣別失敗。"
+    },
+    "buyer_store_lookup_unavailable": {
+      "message": "暫時無法查詢店家",
+      "description": "追蹤店家前查詢店家失敗。"
+    },
+    "buyerprocurement_budget_required": {
+      "message": "請填寫預算範圍",
+      "description": "發布詢價預覽或送出時沒有預算範圍。"
+    },
+    "catalog_batch_size": {
+      "message": "一次需選 1 到 {max} 件商品",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "批次操作的商品數不在範圍內。"
+    },
+    "catalog_collection_changed": {
+      "message": "商品集合已經變更，請從第一頁重新讀取",
+      "description": "翻頁期間集合已變更。"
+    },
+    "catalog_collection_not_found": {
+      "message": "找不到這個商品集合",
+      "description": "商品集合不存在。"
+    },
+    "catalog_delta_zero": {
+      "message": "調整的數量不得為 0",
+      "description": "庫存調整量是 0。"
+    },
+    "catalog_evidence_not_found": {
+      "message": "找不到商品證據快照",
+      "description": "證據快照不存在。"
+    },
+    "catalog_expected_stock_negative": {
+      "message": "預期的庫存不得為負數",
+      "description": "預期庫存是負數。"
+    },
+    "catalog_field_axes": {
+      "message": "選項軸",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_category": {
+      "message": "分類",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_collection_kind": {
+      "message": "集合種類",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_collection_name": {
+      "message": "集合名稱",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_collection_products": {
+      "message": "集合商品",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_collection_rule": {
+      "message": "集合規則",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_description": {
+      "message": "描述",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_gallery": {
+      "message": "主圖",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_hashtags": {
+      "message": "標籤",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_low_stock": {
+      "message": "低庫存門檻",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_other": {
+      "message": "欄位",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_price": {
+      "message": "價格區間",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_shipping_profile": {
+      "message": "運送設定檔",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_skus": {
+      "message": "規格",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_sort": {
+      "message": "排序",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_status": {
+      "message": "狀態",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_store": {
+      "message": "店家",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_title": {
+      "message": "商品標題",
+      "description": "欄位名稱。"
+    },
+    "catalog_field_version": {
+      "message": "資料版本",
+      "description": "欄位名稱。"
+    },
+    "catalog_invalid_currency": {
+      "message": "{field}的幣別與店家幣別不符",
+      "params": {
+        "field": {
+          "type": "string"
+        }
+      },
+      "description": "金額幣別與店家不同。field 是欄位名稱。"
+    },
+    "catalog_invalid_duplicate": {
+      "message": "{field}重複",
+      "params": {
+        "field": {
+          "type": "string"
+        }
+      },
+      "description": "欄位的值重複。field 是欄位名稱。"
+    },
+    "catalog_invalid_format": {
+      "message": "{field}格式不正確",
+      "params": {
+        "field": {
+          "type": "string"
+        }
+      },
+      "description": "欄位格式不對。field 是欄位名稱。"
+    },
+    "catalog_invalid_other": {
+      "message": "{field}不合法",
+      "params": {
+        "field": {
+          "type": "string"
+        }
+      },
+      "description": "沒有更細的原因。field 是欄位名稱。"
+    },
+    "catalog_invalid_out_of_range": {
+      "message": "{field}超出允許的範圍",
+      "params": {
+        "field": {
+          "type": "string"
+        }
+      },
+      "description": "欄位的值超出範圍。field 是欄位名稱。"
+    },
+    "catalog_invalid_required": {
+      "message": "{field}必填",
+      "params": {
+        "field": {
+          "type": "string"
+        }
+      },
+      "description": "商品或集合的欄位沒有填。field 是欄位名稱。"
+    },
+    "catalog_invalid_too_long": {
+      "message": "{field}太長",
+      "params": {
+        "field": {
+          "type": "string"
+        }
+      },
+      "description": "欄位太長。field 是欄位名稱。"
+    },
+    "catalog_invalid_too_many": {
+      "message": "{field}數量超過上限",
+      "params": {
+        "field": {
+          "type": "string"
+        }
+      },
+      "description": "欄位的項目超過上限。field 是欄位名稱。"
+    },
+    "catalog_invalid_unknown": {
+      "message": "{field}不在可選的範圍內",
+      "params": {
+        "field": {
+          "type": "string"
+        }
+      },
+      "description": "欄位的值不在可選範圍。field 是欄位名稱。"
+    },
+    "catalog_product_not_found": {
+      "message": "找不到這個商品",
+      "description": "商品不存在。"
+    },
+    "catalog_sku_not_found": {
+      "message": "找不到這個規格",
+      "description": "規格不存在。"
+    },
+    "catalog_stock_negative": {
+      "message": "庫存不得為負數",
+      "description": "庫存設成負數。"
+    },
+    "chat_conversation_not_found": {
+      "message": "找不到這個對話",
+      "description": "對話不存在或不是參與者。"
+    },
+    "common_amount_currency_unsupported": {
+      "message": "不支援這個幣別。",
+      "description": "金額的幣別不在平台支援的範圍。"
+    },
+    "common_amount_invalid": {
+      "message": "金額格式不正確。",
+      "description": "金額的整數與小數部分正負號不一致。"
+    },
+    "common_amount_out_of_range": {
+      "message": "金額超出可接受的範圍。",
+      "description": "金額大到無法表示。"
+    },
+    "common_amount_required": {
+      "message": "請輸入金額。",
+      "description": "金額欄位沒有值。"
+    },
+    "common_amount_too_precise": {
+      "message": "金額的小數位數超過這個幣別的上限。",
+      "description": "金額的小數位超過幣別的最小單位。"
+    },
+    "common_buyers_unavailable": {
+      "message": "暫時無法讀取買家",
+      "description": "讀取買家資料失敗。"
+    },
+    "common_case_reference_control_character": {
+      "message": "案件編號不得含控制字元",
+      "description": "案件編號含控制字元。"
+    },
+    "common_case_reference_digit_required": {
+      "message": "案件編號至少需含一個數字",
+      "description": "案件編號沒有數字。"
+    },
+    "common_case_reference_edge_space": {
+      "message": "案件編號不得有首尾空白",
+      "description": "案件編號前後有空白。"
+    },
+    "common_case_reference_length": {
+      "message": "案件編號長度必須介於 {min} 與 {max} 之間",
+      "params": {
+        "max": {
+          "type": "integer"
+        },
+        "min": {
+          "type": "integer"
+        }
+      },
+      "description": "案件編號長度不合。"
+    },
+    "common_content_not_found": {
+      "message": "找不到這則內容",
+      "description": "封鎖作者時，指定的內容不存在。"
+    },
+    "common_content_required": {
+      "message": "請填寫內容",
+      "description": "更新內文時沒有帶內容。"
+    },
+    "common_date_invalid": {
+      "message": "請輸入正確的日期。",
+      "description": "日期欄位不是存在的日期。"
+    },
+    "common_end_before_start": {
+      "message": "結束時間必須晚於開始時間",
+      "description": "日期範圍的結束不晚於開始。"
+    },
+    "common_end_time_required": {
+      "message": "結束時間必填",
+      "description": "沒有填結束時間。"
+    },
+    "common_not_your_store": {
+      "message": "不是你的店",
+      "description": "呼叫者不是這家店的擁有者。"
+    },
+    "common_note_too_long": {
+      "message": "說明不可超過 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "說明過長。max 是字數上限。"
+    },
+    "common_products_unavailable": {
+      "message": "暫時無法讀取商品",
+      "description": "讀取商品資料失敗。"
+    },
+    "common_reason_required": {
+      "message": "必須說明理由",
+      "description": "需要理由的操作沒有填理由。"
+    },
+    "common_reason_too_long": {
+      "message": "理由不可超過 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "理由過長。max 是字數上限。"
+    },
+    "common_server_restarting": {
+      "message": "服務重新啟動中，請稍後重連",
+      "description": "串流因伺服器重啟而結束。"
+    },
+    "common_service_unavailable": {
+      "message": "服務暫時無法使用",
+      "description": "需要的服務暫時無法使用。"
+    },
+    "common_sign_in_required": {
+      "message": "需要登入",
+      "description": "串流期間登入狀態失效。"
+    },
+    "common_start_time_required": {
+      "message": "開始時間必填",
+      "description": "沒有填開始時間。"
+    },
+    "common_store_not_found": {
+      "message": "找不到店家",
+      "description": "指定的店家不存在。"
+    },
+    "common_store_unavailable": {
+      "message": "暫時無法讀取店家",
+      "description": "讀取店家資料失敗。"
+    },
+    "common_too_frequent": {
+      "message": "操作太頻繁，請稍後再試",
+      "description": "超過每個帳號的操作次數額度。"
+    },
+    "common_too_long": {
+      "message": "最多 {max} 個字元",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "文字超過字元上限。"
+    },
+    "common_too_many_items": {
+      "message": "最多 {max} 個",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "選取的項目超過數量上限。"
+    },
+    "coupon_customers_only": {
+      "message": "名單只能是這家店的客戶：{buyer}",
+      "params": {
+        "buyer": {
+          "type": "string"
+        }
+      },
+      "description": "指定名單裡有不是本店客戶的買家。buyer 是那一筆的值。"
+    },
+    "coupon_designated_max": {
+      "message": "指定名單最多 {max} 位買家",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "指定名單超過上限。"
+    },
+    "coupon_designated_self": {
+      "message": "不能指定自己的買家身分",
+      "description": "指定名單含自己。"
+    },
+    "coupon_total_limit_min": {
+      "message": "發行總量至少是 1；不設表示不限量",
+      "description": "發行總量小於 1。"
+    },
+    "discovery_home_products_unavailable": {
+      "message": "首頁商品暫時無法讀取",
+      "description": "讀取首頁區塊商品失敗。"
+    },
+    "identity_credential_invalid": {
+      "message": "登入憑證無效，請重新登入",
+      "description": "登入服務給的憑證驗不過。"
+    },
+    "identity_provider_unavailable": {
+      "message": "這個登入方式目前無法使用",
+      "description": "沒有設定這個登入方式。"
+    },
+    "identity_provider_unreachable": {
+      "message": "暫時無法向登入服務驗證，請稍後再試",
+      "description": "無法向登入服務驗證。"
+    },
+    "identity_signed_out": {
+      "message": "登入已失效，請重新登入",
+      "description": "目前的登入已不存在。"
+    },
+    "moderation_message_not_found": {
+      "message": "找不到這則訊息",
+      "description": "檢舉的聊天訊息不存在或看不到。"
+    },
+    "ordering_order_no_required": {
+      "message": "訂單編號必填，最多 {max} 個字元",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "訂單編號空白或太長。"
+    },
+    "ordering_return_address_required": {
+      "message": "請填寫退貨地址",
+      "description": "同意退貨時沒有退貨地址。"
+    },
+    "review_not_found": {
+      "message": "找不到這則評價",
+      "description": "回覆的評價不存在。"
+    },
+    "review_not_your_store": {
+      "message": "不是你的店的評價",
+      "description": "回覆的評價不屬於呼叫者的店。"
+    },
+    "review_rating_range": {
+      "message": "評分必須在 1 到 5",
+      "description": "評分篩選超出範圍。"
+    },
+    "seller_contact_owner_only": {
+      "message": "聯絡人姓名、手機與客服信箱只能由店主維護",
+      "description": "代行時不能改店家聯絡資料。"
+    },
+    "seller_report_too_frequent": {
+      "message": "檢舉太頻繁，請稍後再試",
+      "description": "店家檢舉超過頻率限制。"
+    },
+    "seller_tax_id_invalid": {
+      "message": "統一編號不正確：必須是 8 碼數字，而且檢查碼要符合規則",
+      "description": "查商業登記時統一編號格式錯。"
+    },
+    "social_publish_time_required": {
+      "message": "請選擇有效的發布時間",
+      "description": "排程發布沒有有效時間。"
+    }
+  },
+  "staff": {
+    "bizcalendar_column_count": {
+      "message": "第 {line} 行：應有 {expected} 欄，實際 {actual} 欄",
+      "params": {
+        "actual": {
+          "type": "integer"
+        },
+        "expected": {
+          "type": "integer"
+        },
+        "line": {
+          "type": "integer"
+        }
+      },
+      "description": "欄數不符。"
+    },
+    "bizcalendar_date_duplicate": {
+      "message": "第 {line} 行：日期 {date} 與第 {first} 行重複",
+      "params": {
+        "date": {
+          "type": "string"
+        },
+        "first": {
+          "type": "integer"
+        },
+        "line": {
+          "type": "integer"
+        }
+      },
+      "description": "同一天出現兩次。"
+    },
+    "bizcalendar_date_invalid": {
+      "message": "第 {line} 行：日期 {input} 不是 YYYYMMDD 的有效日期",
+      "params": {
+        "input": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        }
+      },
+      "description": "日期欄無法解析。value 是加引號的原始值。"
+    },
+    "bizcalendar_date_wrong_year": {
+      "message": "第 {line} 行：日期 {date} 不在 {year} 年",
+      "params": {
+        "date": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "year": {
+          "type": "integer"
+        }
+      },
+      "description": "日期不屬於指定年份。"
+    },
+    "bizcalendar_days_missing": {
+      "message": "{year} 年應有 {expected} 天，實際 {actual} 天，缺 {date}",
+      "params": {
+        "actual": {
+          "type": "integer"
+        },
+        "date": {
+          "type": "string"
+        },
+        "expected": {
+          "type": "integer"
+        },
+        "year": {
+          "type": "integer"
+        }
+      },
+      "description": "缺少日期。"
+    },
+    "bizcalendar_empty": {
+      "message": "CSV 內容是空的",
+      "description": "辦公日曆表沒有內容。"
+    },
+    "bizcalendar_header_mismatch": {
+      "message": "第 {line} 行：表頭必須是 {header}",
+      "params": {
+        "header": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        }
+      },
+      "description": "表頭不符。"
+    },
+    "bizcalendar_holiday_flag": {
+      "message": "第 {line} 行：是否放假必須是 {working} 或 {holiday}，實際是 {input}",
+      "params": {
+        "holiday": {
+          "type": "string"
+        },
+        "input": {
+          "type": "string"
+        },
+        "line": {
+          "type": "integer"
+        },
+        "working": {
+          "type": "string"
+        }
+      },
+      "description": "是否放假欄的值不合。"
+    },
+    "bizcalendar_nul_character": {
+      "message": "第 {line} 行：欄位不得包含 NUL 字元",
+      "params": {
+        "line": {
+          "type": "integer"
+        }
+      },
+      "description": "欄位含 NUL 字元。"
+    },
+    "bizcalendar_quote_format": {
+      "message": "第 {line} 行：引號格式不正確",
+      "params": {
+        "line": {
+          "type": "integer"
+        }
+      },
+      "description": "CSV 引號錯誤。"
+    },
+    "bizcalendar_unreadable": {
+      "message": "CSV 內容無法讀取",
+      "description": "辦公日曆表讀取失敗。"
+    },
+    "bizcalendar_year_range": {
+      "message": "年份必須在 {min} 到 {max} 之間",
+      "params": {
+        "max": {
+          "type": "integer"
+        },
+        "min": {
+          "type": "integer"
+        }
+      },
+      "description": "辦公日曆表的年份超出範圍。"
+    },
+    "common_reveal_reason_required": {
+      "message": "必須選擇揭露理由",
+      "description": "後台查看聯絡資料沒有選理由。"
+    },
+    "coupon_campaign_quota_min": {
+      "message": "同時進行的活動上限至少是 1",
+      "description": "賣家活動額度小於 1。"
+    },
+    "coupon_grant_buyer_count": {
+      "message": "一次要指定 1 到 {ids} 個買家編號（去除重複後最多 {buyers} 位）",
+      "params": {
+        "buyers": {
+          "type": "integer"
+        },
+        "ids": {
+          "type": "integer"
+        }
+      },
+      "description": "發券的買家數不在範圍內。"
+    },
+    "coupon_void_reason_required": {
+      "message": "請填寫原因",
+      "description": "作廢券沒有填原因。"
+    },
+    "discovery_block_kind_invalid": {
+      "message": "區塊種類不正確",
+      "description": "區塊種類不是已知值。"
+    },
+    "discovery_blocks_max": {
+      "message": "首頁區塊最多 {max} 段",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "首頁區塊超過上限。"
+    },
+    "discovery_collection_not_allowed": {
+      "message": "這種區塊不能指定商品集合",
+      "description": "非集合區塊帶了集合。"
+    },
+    "discovery_collection_not_found": {
+      "message": "找不到這個商品集合",
+      "description": "選的商品集合不存在。"
+    },
+    "discovery_collection_required": {
+      "message": "商品集合必填",
+      "description": "商品集合區塊沒有選集合。"
+    },
+    "discovery_text_too_long": {
+      "message": "文字最多 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "區塊文字太長。"
+    },
+    "discovery_title_required": {
+      "message": "標題必填",
+      "description": "區塊標題空白。"
+    },
+    "identity_account_not_found": {
+      "message": "帳號 {id} 不存在",
+      "params": {
+        "id": {
+          "type": "integer"
+        }
+      },
+      "description": "後台讀取的帳號不存在或已刪除。"
+    },
+    "imageai_weekly_limit_required": {
+      "message": "建立個別額度必須填寫每週上限",
+      "description": "建立個別額度時沒有每週上限。"
+    },
+    "payment_note_required": {
+      "message": "請填寫備註",
+      "description": "後台付款處理沒有填備註。"
+    },
+    "payment_note_too_long": {
+      "message": "備註不得超過 {max} 個字元",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "後台付款處理的備註過長。"
+    },
+    "payment_resolution_reason_required": {
+      "message": "請選擇結案原因",
+      "description": "結清付款異常沒有選原因。"
+    },
+    "payment_resolution_required": {
+      "message": "請選擇處理方式",
+      "description": "處理重複退款沒有選處理方式。"
+    },
+    "payment_transferred_on_required": {
+      "message": "請填寫匯款日期",
+      "description": "記錄平台外退款沒有填匯款日期。"
+    },
+    "seller_authority_product_mismatch": {
+      "message": "商品不存在或不屬於目標帳號／店家。",
+      "description": "機關通知指定的商品不屬於目標。"
+    },
+    "seller_hold_until_required": {
+      "message": "請填寫保全期限",
+      "description": "延長訂單保全沒有填期限。"
+    },
+    "seller_measure_kind_required": {
+      "message": "必須指定措施種類（警告、停權、終止合作或內容下架）",
+      "description": "建立措施沒有指定種類。"
+    },
+    "seller_measure_takedown_kind": {
+      "message": "只有貼文、留言、討論區留言與商品可以從這裡建立下架；聊天訊息與評價回覆只經檢舉案件",
+      "description": "內容下架指定了不支援的內容種類。"
+    },
+    "seller_review_by_required": {
+      "message": "請填寫複核期限",
+      "description": "排定措施複核沒有填期限。"
+    },
+    "seller_suspension_basis_required": {
+      "message": "停權必須指定依據（違規或風險）",
+      "description": "建立停權沒有指定依據。"
+    },
+    "seller_takedown_content_unavailable": {
+      "message": "內容不存在、已刪除，或不是這家店自己寫的",
+      "description": "下架目標不可用。"
+    },
+    "seller_takedown_product_unavailable": {
+      "message": "商品不存在、已刪除，或不屬於這家店",
+      "description": "下架商品不可用。"
+    }
+  },
   "reasons": {
     "ACCOUNT_HAS_STORE": {
       "message": "這個帳號擁有商店，不能停權。請先處理店家（措施或關店），再停權帳號。",

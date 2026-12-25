@@ -14,10 +14,12 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type ReportModule interface {
@@ -52,7 +54,7 @@ func NewReports(m ReportModule, buyers Buyers, limiter Limiter) (*Reports, error
 	return &Reports{m: m, buyers: buyers, limiter: limiter}, nil
 }
 
-func (h *Reports) countSubmit(accountID int64, procedure string) error {
+func (h *Reports) countSubmit(ctx context.Context, accountID int64, procedure string) error {
 	limits := make([]Limit, len(ReportSubmitQuotas))
 	for i, q := range ReportSubmitQuotas {
 		limits[i] = Limit{
@@ -61,7 +63,7 @@ func (h *Reports) countSubmit(accountID int64, procedure string) error {
 		}
 	}
 	if ok, wait := h.limiter.Allow(limits...); !ok {
-		return apperr.ResourceExhausted(wait, "檢舉太頻繁，請稍後再試")
+		return apperr.ForUser(apperr.KindResourceExhausted, text.SellerReportTooFrequent(uitext.LocaleFrom(ctx))).WithRetryAfter(wait)
 	}
 	return nil
 }
@@ -98,7 +100,7 @@ func (h *Reports) CreateReport(ctx context.Context, req *connect.Request[pb.Crea
 	if err != nil {
 		return nil, err
 	}
-	if err := h.countSubmit(accountID, sellerv1alpha1connect.SellerReportAppServiceCreateReportProcedure); err != nil {
+	if err := h.countSubmit(ctx, accountID, sellerv1alpha1connect.SellerReportAppServiceCreateReportProcedure); err != nil {
 		return nil, err
 	}
 	msg := req.Msg
@@ -155,7 +157,7 @@ func (h *Reports) AddReportSupplement(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	if err := h.countSubmit(accountID, sellerv1alpha1connect.SellerReportAppServiceAddReportSupplementProcedure); err != nil {
+	if err := h.countSubmit(ctx, accountID, sellerv1alpha1connect.SellerReportAppServiceAddReportSupplementProcedure); err != nil {
 		return nil, err
 	}
 	r, err := h.m.AddReportSupplement(ctx, model.AddSupplementInput{

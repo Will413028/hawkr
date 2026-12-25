@@ -12,6 +12,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/identity/v1alpha1/identityv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -55,28 +56,28 @@ func NewAppLogin(m appLoginModule, verifiers ...AppVerifier) (*AppLogin, error) 
 
 func (a *AppLogin) identityOf(ctx context.Context, provider pb.LoginProvider, idToken, nonce string) (identity.ProviderIdentity, error) {
 	if provider == pb.LoginProvider_LOGIN_PROVIDER_UNSPECIFIED {
-		return identity.ProviderIdentity{}, rpc.RequiredField("provider", "provider 必填")
+		return identity.ProviderIdentity{}, rpc.DeveloperFieldError("provider", "provider is required")
 	}
 	p := rpc.EnumFromProto[identity.Provider](provider)
 	if !p.Valid() {
-		return identity.ProviderIdentity{}, rpc.Error(connect.CodeInvalidArgument, "provider %s 不是已知的登入方式", provider)
+		return identity.ProviderIdentity{}, rpc.DeveloperError(connect.CodeInvalidArgument, fmt.Sprintf("provider %s is not a known login provider", provider))
 	}
 	if idToken == "" {
-		return identity.ProviderIdentity{}, rpc.RequiredField("id_token", "id_token 必填")
+		return identity.ProviderIdentity{}, rpc.DeveloperFieldError("id_token", "id_token is required")
 	}
 	if nonce == "" {
-		return identity.ProviderIdentity{}, rpc.RequiredField("nonce", "nonce 必填")
+		return identity.ProviderIdentity{}, rpc.DeveloperFieldError("nonce", "nonce is required")
 	}
 	v, ok := a.verifiers[p]
 	if !ok {
-		return identity.ProviderIdentity{}, apperr.Unavailable("這個登入方式目前無法使用")
+		return identity.ProviderIdentity{}, apperr.ForUser(apperr.KindUnavailable, text.IdentityProviderUnavailable(uitext.LocaleFrom(ctx)))
 	}
 	id, err := v.Verify(ctx, idToken, nonce)
 	switch {
 	case errors.Is(err, identity.ErrInvalidToken):
-		return identity.ProviderIdentity{}, apperr.WithCause(apperr.Unauthenticated("登入憑證無效，請重新登入"), err)
+		return identity.ProviderIdentity{}, apperr.WithCause(apperr.ForUser(apperr.KindUnauthenticated, text.IdentityCredentialInvalid(uitext.LocaleFrom(ctx))), err)
 	case err != nil:
-		return identity.ProviderIdentity{}, apperr.WithCause(apperr.Unavailable("暫時無法向登入服務驗證，請稍後再試"), err)
+		return identity.ProviderIdentity{}, apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.IdentityProviderUnreachable(uitext.LocaleFrom(ctx))), err)
 	}
 	if err := a.m.ConsumeAppNonce(ctx, nonce); err != nil {
 		return identity.ProviderIdentity{}, err

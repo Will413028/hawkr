@@ -13,15 +13,17 @@ import (
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func specOf(in *pb.CampaignInput) (coupon.CampaignSpec, string, error) {
+func specOf(l uitext.Locale, in *pb.CampaignInput) (coupon.CampaignSpec, string, error) {
 	var cash *pb.CashDiscount
 	var percent *pb.PercentDiscount
 	switch d := in.GetDiscount().(type) {
@@ -35,10 +37,10 @@ func specOf(in *pb.CampaignInput) (coupon.CampaignSpec, string, error) {
 		return spec, "", err
 	}
 	if in.GetStartTime() == nil {
-		return spec, "", rpc.RequiredField("campaign.start_time", "start_time 必填")
+		return spec, "", rpc.UserFieldError("campaign.start_time", text.CommonStartTimeRequired(l))
 	}
 	if in.GetEndTime() == nil {
-		return spec, "", rpc.RequiredField("campaign.end_time", "end_time 必填")
+		return spec, "", rpc.UserFieldError("campaign.end_time", text.CommonEndTimeRequired(l))
 	}
 	spec.StartAt, spec.EndAt = in.GetStartTime().AsTime(), in.GetEndTime().AsTime()
 	return spec, currency, nil
@@ -46,7 +48,7 @@ func specOf(in *pb.CampaignInput) (coupon.CampaignSpec, string, error) {
 
 func requireSameCurrency(threshold, discount string) error {
 	if threshold != discount {
-		return rpc.RequiredField("campaign.threshold_amount", "campaign.threshold_amount 的幣別必須與折抵金額的幣別相同")
+		return rpc.DeveloperFieldError("campaign.threshold_amount", "campaign.threshold_amount must use the same currency as the discount amount")
 	}
 	return nil
 }
@@ -63,7 +65,7 @@ func discountSpec(title string, cash *pb.CashDiscount, percent *pb.PercentDiscou
 		spec.DiscountType, spec.DiscountPercent = coupon.DiscountPercent, percent.GetPercent()
 		currency, spec.MaxDiscountAmount, err = rpc.ParseMoney("campaign.percent.max_amount", percent.GetMaxAmount())
 	default:
-		return spec, "", rpc.RequiredField("campaign.cash", "cash 或 percent 必須設定其中一個")
+		return spec, "", rpc.DeveloperFieldError("campaign.cash", "exactly one of cash or percent is required")
 	}
 	if err != nil {
 		return spec, "", err
@@ -181,7 +183,7 @@ func (h *App) designated(ctx context.Context, ids []int64) ([]*pb.DesignatedBuye
 	for start := 0; start < len(ids); start += buyer.MaxBatchSize {
 		rows, err := h.buyers.BatchDisplay(ctx, ids[start:min(start+buyer.MaxBatchSize, len(ids))])
 		if err != nil {
-			return nil, apperr.WithCause(apperr.Unavailable("暫時無法讀取買家"), err)
+			return nil, apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.CommonBuyersUnavailable(uitext.LocaleFrom(ctx))), err)
 		}
 		for _, d := range rows {
 			displays[d.BuyerID] = d

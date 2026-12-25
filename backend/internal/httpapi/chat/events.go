@@ -12,10 +12,12 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/chat/v1alpha1"
+	httptext "github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Subscription interface {
@@ -59,17 +61,23 @@ func StreamWriteDeadline(ctx context.Context) func(time.Time) error {
 	return set
 }
 
-func classifyEnd(err error) (error, bool) {
+func classifyEnd(l uitext.Locale) func(error) (error, bool) {
+	return func(err error) (error, bool) {
+		return streamEnd(l, err)
+	}
+}
+
+func streamEnd(l uitext.Locale, err error) (error, bool) {
 	var ended *im.Ended
 	if !errors.As(err, &ended) {
 		return nil, false
 	}
 	switch ended.Reason {
 	case im.EndLostEligibility:
-		return apperr.FailedPrecondition("the store is closed and can no longer receive chat events").WithReason(apperr.ReasonStoreClosed), true
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the store is closed and can no longer receive chat events").WithReason(apperr.ReasonStoreClosed), true
 	case im.EndShutdown:
 	}
-	return apperr.WithCause(apperr.Unavailable("服務重新啟動中，請稍後重連"), err), true
+	return apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, httptext.CommonServerRestarting(l)), err), true
 }
 
 func parseCursors(raw map[string]int64) (map[uuid.UUID]int64, error) {
@@ -77,7 +85,7 @@ func parseCursors(raw map[string]int64) (map[uuid.UUID]int64, error) {
 	for k, v := range raw {
 		id, err := uuid.Parse(k)
 		if err != nil {
-			return nil, rpc.RequiredField("cursors", "cursors 的 key 必須是有效的對話 ID")
+			return nil, rpc.DeveloperFieldError("cursors", "the keys of cursors must be valid conversation IDs")
 		}
 		out[id] = v
 	}
@@ -120,14 +128,14 @@ func (h *App) guard(header http.Header, accountID int64, kind im.PartyKind, sub 
 		defer cancel()
 		token, _ := rpc.CredentialFromHeader(header)
 		if token == "" {
-			return apperr.Unauthenticated("需要登入")
+			return apperr.ForUser(apperr.KindUnauthenticated, httptext.CommonSignInRequired(uitext.LocaleFrom(ctx)))
 		}
 		a, err := h.auth.Authenticate(ctx, token)
 		if err != nil {
 			return err
 		}
 		if a.Principal.Kind != identity.PrincipalAccount || a.Principal.ID != accountID {
-			return apperr.Unauthenticated("需要登入")
+			return apperr.ForUser(apperr.KindUnauthenticated, httptext.CommonSignInRequired(uitext.LocaleFrom(ctx)))
 		}
 		p, err := reparty(ctx, accountID)
 		switch {
@@ -137,7 +145,7 @@ func (h *App) guard(header http.Header, accountID int64, kind im.PartyKind, sub 
 			if kind == im.PartyStore {
 				return &im.Ended{Reason: im.EndLostEligibility}
 			}
-			return apperr.Unauthenticated("需要登入")
+			return apperr.ForUser(apperr.KindUnauthenticated, httptext.CommonSignInRequired(uitext.LocaleFrom(ctx)))
 		}
 		return err
 	}
@@ -163,7 +171,7 @@ func (h *App) serveStream(ctx context.Context, header http.Header, rawCursors ma
 	}
 	sub, err := h.streams.Subscribe(ctx, p, cursors)
 	if err != nil {
-		if end, ok := classifyEnd(err); ok {
+		if end, ok := streamEnd(uitext.LocaleFrom(ctx), err); ok {
 			return end
 		}
 		return h.failure(err, rpc.FieldPaths{"Cursors": "cursors"})
@@ -171,7 +179,7 @@ func (h *App) serveStream(ctx context.Context, header http.Header, rawCursors ma
 	same := func(q im.Party) bool { return q.Kind == p.Kind && q.ID() == p.ID() }
 	return runStream(ctx, streamSpec[im.Event]{
 		Config: h.stream, Clock: h.clock, Jitter: h.jitter,
-		Next: sub.Next, Close: sub.Close, Classify: classifyEnd,
+		Next: sub.Next, Close: sub.Close, Classify: classifyEnd(uitext.LocaleFrom(ctx)),
 		Guard:            h.guard(header, acct.ID, p.Kind, sub, reparty, same),
 		SetWriteDeadline: setDeadline,
 		Write: func(ev im.Event, info streamInfo) error {

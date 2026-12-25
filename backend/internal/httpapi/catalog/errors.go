@@ -3,13 +3,16 @@ package catalog
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 
+	httptext "github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func inputPaths(prefix string) rpc.FieldPaths {
@@ -87,15 +90,26 @@ func merge(a, b rpc.FieldPaths) rpc.FieldPaths {
 
 var imageRefIndex = regexp.MustCompile(`^Description\.Image\[\d+\]$`)
 
-var reasonText = map[string]string{
-	catalog.ReasonRequired:         "必填",
-	catalog.ReasonTooLong:          "太長",
-	catalog.ReasonTooMany:          "數量超過上限",
-	catalog.ReasonDuplicate:        "重複",
-	catalog.ReasonUnknown:          "不在可選的範圍內",
-	catalog.ReasonOutOfRange:       "超出允許的範圍",
-	catalog.ReasonInvalid:          "格式不正確",
-	catalog.ReasonCurrencyMismatch: "的幣別與店家幣別不符",
+func invalidSentence(l uitext.Locale, reason, field string) uitext.Message {
+	switch reason {
+	case catalog.ReasonRequired:
+		return httptext.CatalogInvalidRequired(l, httptext.CatalogInvalidRequiredArgs{Field: field})
+	case catalog.ReasonTooLong:
+		return httptext.CatalogInvalidTooLong(l, httptext.CatalogInvalidTooLongArgs{Field: field})
+	case catalog.ReasonTooMany:
+		return httptext.CatalogInvalidTooMany(l, httptext.CatalogInvalidTooManyArgs{Field: field})
+	case catalog.ReasonDuplicate:
+		return httptext.CatalogInvalidDuplicate(l, httptext.CatalogInvalidDuplicateArgs{Field: field})
+	case catalog.ReasonUnknown:
+		return httptext.CatalogInvalidUnknown(l, httptext.CatalogInvalidUnknownArgs{Field: field})
+	case catalog.ReasonOutOfRange:
+		return httptext.CatalogInvalidOutOfRange(l, httptext.CatalogInvalidOutOfRangeArgs{Field: field})
+	case catalog.ReasonInvalid:
+		return httptext.CatalogInvalidFormat(l, httptext.CatalogInvalidFormatArgs{Field: field})
+	case catalog.ReasonCurrencyMismatch:
+		return httptext.CatalogInvalidCurrency(l, httptext.CatalogInvalidCurrencyArgs{Field: field})
+	}
+	return httptext.CatalogInvalidOther(l, httptext.CatalogInvalidOtherArgs{Field: field})
 }
 
 func failure(ctx context.Context, err error, paths rpc.FieldPaths) error {
@@ -113,103 +127,101 @@ func failure(ctx context.Context, err error, paths rpc.FieldPaths) error {
 		if imageRefIndex.MatchString(field) {
 			field = "Description.Image"
 		}
-		text := reasonText[invalid.Reason]
-		if text == "" {
-			text = "不合法"
-		}
-		return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{field}, "%s", fieldLabel(field)+text), paths)
+		l := uitext.LocaleFrom(ctx)
+		sentence := invalidSentence(l, invalid.Reason, fieldLabel(l, field).String())
+		return rpc.WithFieldPaths(apperr.ForUser(apperr.KindInvalidInput, sentence).On(field), paths)
 	case errors.Is(err, catalog.ErrProductNotFound):
-		return apperr.NotFound("找不到這個商品")
+		return apperr.ForUser(apperr.KindNotFound, httptext.CatalogProductNotFound(uitext.LocaleFrom(ctx)))
 	case errors.Is(err, catalog.ErrCollectionNotFound):
-		return apperr.NotFound("找不到這個商品集合")
+		return apperr.ForUser(apperr.KindNotFound, httptext.CatalogCollectionNotFound(uitext.LocaleFrom(ctx)))
 	case errors.Is(err, catalog.ErrCollectionVersionConflict):
-		return apperr.VersionConflict("the product set was modified")
+		return apperr.DeveloperOnly(apperr.KindVersionConflict, "the product set was modified")
 	case errors.Is(err, catalog.ErrCollectionCursorStale):
-		return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"PageToken"}, "商品集合已經變更，請從第一頁重新讀取"), rpc.FieldPaths{"PageToken": "page_token"})
+		return rpc.WithFieldPaths(apperr.ForUser(apperr.KindInvalidInput, httptext.CatalogCollectionChanged(uitext.LocaleFrom(ctx))).On("PageToken"), rpc.FieldPaths{"PageToken": "page_token"})
 	case errors.Is(err, catalog.ErrEvidenceSnapshotNotFound):
-		return apperr.NotFound("找不到商品證據快照")
+		return apperr.ForUser(apperr.KindNotFound, httptext.CatalogEvidenceNotFound(uitext.LocaleFrom(ctx)))
 	case errors.Is(err, catalog.ErrSkuNotFound):
-		return apperr.NotFound("找不到這個規格")
+		return apperr.ForUser(apperr.KindNotFound, httptext.CatalogSkuNotFound(uitext.LocaleFrom(ctx)))
 	case errors.Is(err, catalog.ErrProductNotPurchasable):
-		return apperr.FailedPrecondition("the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the product is not purchasable").WithReason(apperr.ReasonProductNotPurchasable)
 	case errors.As(err, &batchConflict):
 		ids := batchConflict.SortedIDs()
 		text := make([]string, len(ids))
 		for i, id := range ids {
 			text[i] = id.String()
 		}
-		return apperr.VersionConflict("%d products were modified", len(ids)).WithMetadata("conflictingProductIds", strings.Join(text, ","))
+		return apperr.DeveloperOnly(apperr.KindVersionConflict, fmt.Sprintf("%d products were modified", len(ids))).WithMetadata("conflictingProductIds", strings.Join(text, ","))
 	case errors.As(err, &batchDrafts):
 		text := make([]string, len(batchDrafts.ProductIDs))
 		for i, id := range batchDrafts.ProductIDs {
 			text[i] = id.String()
 		}
-		return apperr.FailedPrecondition("%d products are drafts that were never published and cannot be unpublished", len(text)).
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, fmt.Sprintf("%d products are drafts that were never published and cannot be unpublished", len(text))).
 			WithReason(apperr.ReasonProductNotPublished).WithMetadata("notPublishedProductIds", strings.Join(text, ","))
 	case errors.Is(err, catalog.ErrNotPublished):
-		return apperr.FailedPrecondition("a draft that was never published cannot be unpublished").WithReason(apperr.ReasonProductNotPublished)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "a draft that was never published cannot be unpublished").WithReason(apperr.ReasonProductNotPublished)
 	case errors.Is(err, catalog.ErrVersionConflict):
-		return apperr.VersionConflict("the product was modified")
+		return apperr.DeveloperOnly(apperr.KindVersionConflict, "the product was modified")
 	case errors.Is(err, catalog.ErrActiveRequiresGalleryImage):
-		return apperr.FailedPrecondition("%s", catalog.ActiveRequiresGalleryImageText(ctx))
+		return apperr.ForUser(apperr.KindFailedPrecondition, catalog.ActiveRequiresGalleryImageText(ctx))
 	case errors.Is(err, catalog.ErrActiveMeasure):
-		return apperr.FailedPrecondition("the product has an active takedown measure and cannot be republished").WithReason(apperr.ReasonProductHasActiveMeasure)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the product has an active takedown measure and cannot be republished").WithReason(apperr.ReasonProductHasActiveMeasure)
 	case errors.Is(err, catalog.ErrMatchReviewPending):
-		return apperr.FailedPrecondition("the product has a pending content match review").WithReason(apperr.ReasonContentMatchReviewPending)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the product has a pending content match review").WithReason(apperr.ReasonContentMatchReviewPending)
 	case errors.As(err, &shortage):
-		return apperr.FailedPrecondition("%s", catalog.StockBelowZeroText(ctx))
+		return apperr.ForUser(apperr.KindFailedPrecondition, catalog.StockBelowZeroText(ctx))
 	case errors.As(err, &mismatch):
-		return apperr.VersionConflict("the stock of the sku is not the expected quantity").
+		return apperr.DeveloperOnly(apperr.KindVersionConflict, "the stock of the sku is not the expected quantity").
 			WithMetadata("conflictTarget", "stock").
 			WithMetadata("currentQuantity", strconv.FormatInt(int64(mismatch.Current), 10))
 	case errors.Is(err, catalog.ErrInvalidStockInput):
-		return apperr.InvalidInput("%s", catalog.StockQuantityInvalidText(ctx))
+		return apperr.ForUser(apperr.KindInvalidInput, catalog.StockQuantityInvalidText(ctx))
 	}
 	return err
 }
 
-func fieldLabel(field string) string {
+func fieldLabel(l uitext.Locale, field string) uitext.Message {
 	name, _, _ := strings.Cut(field, "[")
 	name, _, _ = strings.Cut(name, ".")
 	switch name {
 	case "Title":
-		return "商品標題"
+		return httptext.CatalogFieldTitle(l)
 	case "CategoryID":
-		return "分類"
+		return httptext.CatalogFieldCategory(l)
 	case "Hashtags":
-		return "標籤"
+		return httptext.CatalogFieldHashtags(l)
 	case "Gallery":
-		return "主圖"
+		return httptext.CatalogFieldGallery(l)
 	case "Description":
-		return "描述"
+		return httptext.CatalogFieldDescription(l)
 	case "Axes":
-		return "選項軸"
+		return httptext.CatalogFieldAxes(l)
 	case "Skus":
-		return "規格"
+		return httptext.CatalogFieldSkus(l)
 	case "LowStockThreshold":
-		return "低庫存門檻"
+		return httptext.CatalogFieldLowStock(l)
 	case "ShippingProfileID":
-		return "運送設定檔"
+		return httptext.CatalogFieldShippingProfile(l)
 	case "Etag":
-		return "etag"
+		return httptext.CatalogFieldVersion(l)
 	case "Status", "StockStatus":
-		return "狀態"
+		return httptext.CatalogFieldStatus(l)
 	case "Sort":
-		return "排序"
+		return httptext.CatalogFieldSort(l)
 	case "Name":
-		return "集合名稱"
+		return httptext.CatalogFieldCollectionName(l)
 	case "Kind":
-		return "集合種類"
+		return httptext.CatalogFieldCollectionKind(l)
 	case "Rule":
-		return "集合規則"
+		return httptext.CatalogFieldCollectionRule(l)
 	case "ProductIDs":
-		return "集合商品"
+		return httptext.CatalogFieldCollectionProducts(l)
 	case "CategoryIDs":
-		return "分類"
+		return httptext.CatalogFieldCategory(l)
 	case "StoreIDs":
-		return "店家"
+		return httptext.CatalogFieldStore(l)
 	case "Price":
-		return "價格區間"
+		return httptext.CatalogFieldPrice(l)
 	}
-	return "欄位"
+	return httptext.CatalogFieldOther(l)
 }

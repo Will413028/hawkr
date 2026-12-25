@@ -28,7 +28,7 @@ func (h *Admin) GetBuyerStats(ctx context.Context, _ *connect.Request[adminpb.Ge
 		return nil, err
 	}
 	if stats.Total > math.MaxInt32 || stats.Total < 0 {
-		return nil, apperr.FailedPrecondition("買家總數超過對外契約的範圍")
+		return nil, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the buyer count exceeds the range of the API contract")
 	}
 	return connect.NewResponse(&adminpb.GetBuyerStatsResponse{TotalBuyers: int32(stats.Total)}), nil
 }

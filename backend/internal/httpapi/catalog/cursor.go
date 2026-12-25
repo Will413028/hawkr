@@ -31,14 +31,14 @@ func nextToken(scope string, next *catalog.ListCursor) string {
 
 func checkPageSize(n int32) error {
 	if n < 0 {
-		return fieldError("page_size", "page_size 不得為負數")
+		return rpc.DeveloperFieldError("page_size", "page_size must not be negative")
 	}
 	return nil
 }
 
 func checkMaxResults(n int32) error {
 	if n < 0 {
-		return fieldError("max_results", "max_results 不得為負數")
+		return rpc.DeveloperFieldError("max_results", "max_results must not be negative")
 	}
 	return nil
 }

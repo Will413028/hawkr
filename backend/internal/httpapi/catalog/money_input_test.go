@@ -11,6 +11,7 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/catalog/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/catalog/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func fieldsOf(t *testing.T, err error) []string {
@@ -72,14 +73,14 @@ func TestToInputRejectsBadMoneyWithTheFieldPath(t *testing.T) {
 func TestBuyerFilterTakesItsCurrencyFromTheDefaultBuyerRegion(t *testing.T) {
 	t.Parallel()
 	lo, hi := int64(10), int64(20)
-	f, _, err := publicFilter(&pb.ProductFilter{PriceMin: &lo, PriceMax: &hi})
+	f, _, err := publicFilter(uitext.ZhTW, &pb.ProductFilter{PriceMin: &lo, PriceMax: &hi})
 	if err != nil || f.PriceCurrency != "TWD" || *f.PriceMin != 10 || *f.PriceMax != 20 {
 		t.Fatalf("filter = %+v, %v", f, err)
 	}
-	if f, _, err = publicFilter(&pb.ProductFilter{PriceMax: &hi}); err != nil || f.PriceCurrency != "TWD" || f.PriceMin != nil {
+	if f, _, err = publicFilter(uitext.ZhTW, &pb.ProductFilter{PriceMax: &hi}); err != nil || f.PriceCurrency != "TWD" || f.PriceMin != nil {
 		t.Fatalf("one-sided filter = %+v, %v", f, err)
 	}
-	if f, _, err = publicFilter(&pb.ProductFilter{}); err != nil || f.PriceCurrency != "" || f.PriceMin != nil || f.PriceMax != nil {
+	if f, _, err = publicFilter(uitext.ZhTW, &pb.ProductFilter{}); err != nil || f.PriceCurrency != "" || f.PriceMin != nil || f.PriceMax != nil {
 		t.Fatalf("empty filter = %+v, %v", f, err)
 	}
 }
@@ -87,11 +88,11 @@ func TestBuyerFilterTakesItsCurrencyFromTheDefaultBuyerRegion(t *testing.T) {
 func TestBuyerFilterScopeBindsTheCurrency(t *testing.T) {
 	t.Parallel()
 	lo := int64(10)
-	_, withPrice, err := publicFilter(&pb.ProductFilter{PriceMin: &lo})
+	_, withPrice, err := publicFilter(uitext.ZhTW, &pb.ProductFilter{PriceMin: &lo})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, without, err := publicFilter(&pb.ProductFilter{})
+	_, without, err := publicFilter(uitext.ZhTW, &pb.ProductFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,17 +103,17 @@ func TestBuyerFilterScopeBindsTheCurrency(t *testing.T) {
 
 func TestRuleFilterRejectsMismatchedOrUnknownPriceCurrency(t *testing.T) {
 	t.Parallel()
-	f, err := ruleFilter("collection.rule_filter", &adminpb.CollectionRuleFilter{PriceMin: twd(10), PriceMax: twd(20)})
+	f, err := ruleFilter(uitext.ZhTW, "collection.rule_filter", &adminpb.CollectionRuleFilter{PriceMin: twd(10), PriceMax: twd(20)})
 	if err != nil || f.PriceCurrency != "TWD" || *f.PriceMin != 10 || *f.PriceMax != 20 {
 		t.Fatalf("filter = %+v, %v", f, err)
 	}
-	if f, err = ruleFilter("collection.rule_filter", &adminpb.CollectionRuleFilter{}); err != nil || f.PriceCurrency != "" || f.PriceMin != nil {
+	if f, err = ruleFilter(uitext.ZhTW, "collection.rule_filter", &adminpb.CollectionRuleFilter{}); err != nil || f.PriceCurrency != "" || f.PriceMin != nil {
 		t.Fatalf("empty filter = %+v, %v", f, err)
 	}
-	if _, err = ruleFilter("collection.rule_filter", &adminpb.CollectionRuleFilter{PriceMin: twd(10), PriceMax: &moneypb.Money{CurrencyCode: "USD", Units: 20}}); err == nil {
+	if _, err = ruleFilter(uitext.ZhTW, "collection.rule_filter", &adminpb.CollectionRuleFilter{PriceMin: twd(10), PriceMax: &moneypb.Money{CurrencyCode: "USD", Units: 20}}); err == nil {
 		t.Fatal("兩端幣別不同要被拒絕")
 	}
-	if _, err = ruleFilter("collection.rule_filter", &adminpb.CollectionRuleFilter{PriceMin: &moneypb.Money{CurrencyCode: "USD", Units: 1}}); err == nil {
+	if _, err = ruleFilter(uitext.ZhTW, "collection.rule_filter", &adminpb.CollectionRuleFilter{PriceMin: &moneypb.Money{CurrencyCode: "USD", Units: 1}}); err == nil {
 		t.Fatal("表外幣別要被拒絕")
 	}
 }

@@ -1,0 +1,22 @@
+{
+  "mutants": [
+    {
+      "id": "seller-user-sentence-locale-pinned-zh-tw",
+      "stack": "go",
+      "file": "backend/internal/httpapi/coupon/app.go",
+      "old": "text.CouponTotalLimitMin(uitext.LocaleFrom(ctx))",
+      "new": "text.CouponTotalLimitMin(uitext.ZhTW)",
+      "test": "internal/httpapi/coupon ^TestCreateCampaignRefusalAnswersInEnglish$",
+      "why": "賣家建立活動的使用者句固定成 zh-TW"
+    },
+    {
+      "id": "buyer-user-sentence-locale-pinned-zh-tw",
+      "stack": "go",
+      "file": "backend/internal/httpapi/review/public.go",
+      "old": "f, err := filterOf(uitext.LocaleFrom(ctx), msg.Rating, msg.GetWithImages())\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tscope := filterScope(reviewv1alpha1connect.ReviewPublicServiceListProductReviewsProcedure",
+      "new": "f, err := filterOf(uitext.ZhTW, msg.Rating, msg.GetWithImages())\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tscope := filterScope(reviewv1alpha1connect.ReviewPublicServiceListProductReviewsProcedure",
+      "test": "internal/httpapi/review ^TestRatingFilterRefusalAnswersInEnglish$",
+      "why": "買家評分篩選的使用者句固定成 zh-TW"
+    }
+  ]
+}

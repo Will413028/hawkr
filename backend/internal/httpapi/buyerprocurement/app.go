@@ -93,11 +93,11 @@ var (
 
 func clientRequestID(raw string) (uuid.UUID, error) {
 	if raw == "" {
-		return uuid.UUID{}, rpc.RequiredField("client_request_id", "client_request_id 不能是空的")
+		return uuid.UUID{}, rpc.DeveloperFieldError("client_request_id", "client_request_id must not be empty")
 	}
 	id, err := uuid.Parse(raw)
 	if err != nil || len(raw) != 36 || !requestid.IsV4(id) {
-		return uuid.UUID{}, rpc.RequiredField("client_request_id", "client_request_id 必須是 UUIDv4")
+		return uuid.UUID{}, rpc.DeveloperFieldError("client_request_id", "client_request_id must be a UUIDv4")
 	}
 	return id, nil
 }
@@ -117,7 +117,7 @@ func (h *App) SubmitTurn(ctx context.Context, req *connect.Request[pb.SubmitTurn
 		requestID = &id
 	}
 	if msg.GetMessage() == "" {
-		return nil, rpc.RequiredField("message", "message 不能是空的")
+		return nil, rpc.DeveloperFieldError("message", "message must not be empty")
 	}
 	cid, err := clientRequestID(msg.GetClientRequestId())
 	if err != nil {
@@ -210,7 +210,7 @@ func (h *App) ResumeRun(ctx context.Context, req *connect.Request[pb.ResumeRunRe
 	}
 	answer := msg.GetClarification()
 	if answer == nil {
-		return nil, rpc.RequiredField("clarification", "要回答這個中斷：clarification 不能是空的")
+		return nil, rpc.DeveloperFieldError("clarification", "answering this interrupt requires a non-empty clarification")
 	}
 	out, err := h.m.ResumeRun(ctx, procurement.ResumeRunInput{
 		BuyerID: buyerID, InterruptID: interruptID, ClientRequestID: cid,

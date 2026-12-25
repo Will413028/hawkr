@@ -103,11 +103,11 @@ var (
 
 func clientRequestID(raw string) (uuid.UUID, error) {
 	if raw == "" {
-		return uuid.UUID{}, rpc.RequiredField("client_request_id", "client_request_id 不能是空的")
+		return uuid.UUID{}, rpc.DeveloperFieldError("client_request_id", "client_request_id must not be empty")
 	}
 	id, err := uuid.Parse(raw)
 	if err != nil || len(raw) != 36 || !requestid.IsV4(id) {
-		return uuid.UUID{}, rpc.RequiredField("client_request_id", "client_request_id 必須是 UUIDv4")
+		return uuid.UUID{}, rpc.DeveloperFieldError("client_request_id", "client_request_id must be a UUIDv4")
 	}
 	return id, nil
 }
@@ -165,7 +165,7 @@ func (h *App) SubmitSellerResponse(ctx context.Context, req *connect.Request[pb.
 		return nil, err
 	}
 	if msg.GetQuote() == nil {
-		return nil, rpc.RequiredField("quote", "quote 不能是空的")
+		return nil, rpc.DeveloperFieldError("quote", "quote must not be empty")
 	}
 	quote, err := quoteInputFromProto(msg.GetQuote(), "quote")
 	if err != nil {

@@ -68,7 +68,7 @@ func (f *adminFake) ReplaceHomeLayout(_ context.Context, actor adminaudit.Actor,
 	f.actor, f.expectedVersion, f.blocks = actor, version, blocks
 	for i, block := range blocks {
 		if !block.Kind.Valid() {
-			return discovery.HomeLayout{}, &discovery.LayoutInputError{Index: i, Field: "kind", Message: "區塊種類不正確"}
+			return discovery.HomeLayout{}, &discovery.LayoutInputError{Index: i, Field: "kind", Problem: discovery.LayoutKindInvalid}
 		}
 	}
 	return f.layout, f.err
@@ -139,7 +139,7 @@ func TestReplaceHomeLayoutRoundTripsCollectionKind(t *testing.T) {
 }
 
 func TestReplaceHomeLayoutMapsBlockInputErrorsToFieldPaths(t *testing.T) {
-	f := &adminFake{err: &discovery.LayoutInputError{Index: -1, Field: "blocks", Message: "首頁區塊最多 20 段"}}
+	f := &adminFake{err: &discovery.LayoutInputError{Index: -1, Field: "blocks", Problem: discovery.LayoutTooManyBlocks}}
 	h, err := NewAdmin(f)
 	if err != nil {
 		t.Fatal(err)
@@ -178,7 +178,7 @@ func TestReplaceHomeLayoutRejectsMoreThanTwentyBlocksAtBlocksField(t *testing.T)
 }
 
 func TestReplaceHomeLayoutMapsMissingCollectionToBlockField(t *testing.T) {
-	f := &adminFake{err: &discovery.LayoutInputError{Index: 2, Field: "collection_id", Message: "找不到這個商品集合"}}
+	f := &adminFake{err: &discovery.LayoutInputError{Index: 2, Field: "collection_id", Problem: discovery.LayoutCollectionNotFound}}
 	h, err := NewAdmin(f)
 	if err != nil {
 		t.Fatal(err)

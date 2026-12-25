@@ -1,0 +1,22 @@
+{
+  "mutants": [
+    {
+      "id": "err7b-assistant-sentence-fixed-zh",
+      "stack": "go",
+      "file": "backend/internal/httpapi/assistant/app.go",
+      "old": "text.AssistantMessageRequired(uitext.LocaleFrom(ctx))",
+      "new": "text.AssistantMessageRequired(uitext.ZhTW)",
+      "test": "internal/httpapi/assistant ^TestSendAssistantMessageRejectsAnEmptyMessageInEnglish$",
+      "why": "採購助理的空訊息句固定成 zh-TW，不隨 Accept-Language"
+    },
+    {
+      "id": "err7b-tax-id-sentence-fixed-zh",
+      "stack": "go",
+      "file": "backend/internal/httpapi/seller/registry.go",
+      "old": "text.SellerTaxIdInvalid(uitext.LocaleFrom(ctx))",
+      "new": "text.SellerTaxIdInvalid(uitext.ZhTW)",
+      "test": "internal/httpapi/seller ^TestLookupBusinessRegistrationRejectsABadTaxIDInEnglish$",
+      "why": "賣家查商業登記的統編錯誤固定成 zh-TW，不隨 Accept-Language"
+    }
+  ]
+}

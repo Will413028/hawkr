@@ -12,10 +12,12 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/discovery/v1alpha1/discoveryv1alpha1connect"
 	discoverypb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type AdminModule interface {
@@ -55,12 +57,12 @@ func (h *Admin) ReplaceHomeLayout(ctx context.Context, req *connect.Request[admi
 		return nil, err
 	}
 	if len(req.Msg.GetBlocks()) > discovery.MaxHomeBlocks {
-		return nil, rpc.RequiredField("blocks", fmt.Sprintf("首頁區塊最多 %d 段", discovery.MaxHomeBlocks))
+		return nil, rpc.UserFieldError("blocks", text.DiscoveryBlocksMax(text.DiscoveryBlocksMaxArgs{Max: discovery.MaxHomeBlocks}))
 	}
 	blocks := make([]discovery.HomeBlockInput, len(req.Msg.GetBlocks()))
 	for i, block := range req.Msg.GetBlocks() {
 		if block == nil {
-			return nil, blockFieldError(fmt.Sprintf("blocks[%d]", i), "區塊必填")
+			return nil, mapBlockFieldError(fmt.Sprintf("blocks[%d]", i), rpc.DeveloperFieldError(fmt.Sprintf("blocks[%d]", i), "block is required"))
 		}
 		var collectionID *uuid.UUID
 		if block.CollectionId != nil {
@@ -84,18 +86,34 @@ func (h *Admin) ReplaceHomeLayout(ctx context.Context, req *connect.Request[admi
 			if input.Index >= 0 {
 				path = fmt.Sprintf("blocks[%d].%s", input.Index, input.Field)
 			}
-			return nil, blockFieldError(path, input.Message)
+			return nil, mapBlockFieldError(path, rpc.UserFieldError(path, layoutSentence(input.Problem)))
 		}
 		if errors.Is(err, discovery.ErrHomeLayoutVersionConflict) {
-			return nil, apperr.VersionConflict("the home block was modified")
+			return nil, apperr.DeveloperOnly(apperr.KindVersionConflict, "the home block was modified")
 		}
 		return nil, err
 	}
 	return connect.NewResponse(&adminpb.ReplaceHomeLayoutResponse{Blocks: adminHomeBlocks(layout.Blocks), Etag: rpc.Etag(layout.Version)}), nil
 }
 
-func blockFieldError(path, message string) error {
-	return mapBlockFieldError(path, rpc.RequiredField(path, message))
+func layoutSentence(p discovery.LayoutProblem) uitext.Message {
+	switch p {
+	case discovery.LayoutTooManyBlocks:
+		return text.DiscoveryBlocksMax(text.DiscoveryBlocksMaxArgs{Max: discovery.MaxHomeBlocks})
+	case discovery.LayoutKindInvalid:
+		return text.DiscoveryBlockKindInvalid()
+	case discovery.LayoutCollectionRequired:
+		return text.DiscoveryCollectionRequired()
+	case discovery.LayoutCollectionNotFound:
+		return text.DiscoveryCollectionNotFound()
+	case discovery.LayoutCollectionNotAllowed:
+		return text.DiscoveryCollectionNotAllowed()
+	case discovery.LayoutTitleRequired:
+		return text.DiscoveryTitleRequired()
+	case discovery.LayoutTextTooLong:
+		return text.DiscoveryTextTooLong(text.DiscoveryTextTooLongArgs{Max: discovery.MaxHomeBlockTextRunes})
+	}
+	panic("httpapi/discovery: unknown layout problem " + string(p))
 }
 
 func mapBlockFieldError(path string, err error) error {

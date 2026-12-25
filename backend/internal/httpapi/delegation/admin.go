@@ -85,7 +85,7 @@ func (c pageCursor) Valid() bool { return !c.T.IsZero() && c.ID != "" }
 
 func paging(scope, token string, size int32) (moddelegation.DelegationPaging, error) {
 	if size < 0 {
-		return moddelegation.DelegationPaging{}, rpc.RequiredField("page_size", "page_size must not be negative")
+		return moddelegation.DelegationPaging{}, rpc.DeveloperFieldError("page_size", "page_size must not be negative")
 	}
 	p := moddelegation.DelegationPaging{PageSize: min(size, maxPageSize)}
 	c, err := rpc.ValidCursor[pageCursor](scope, token)
@@ -96,7 +96,7 @@ func paging(scope, token string, size int32) (moddelegation.DelegationPaging, er
 		return p, nil
 	}
 	if _, perr := uuid.Parse(c.ID); perr != nil {
-		return p, rpc.RequiredField("page_token", "page_token is not valid")
+		return p, rpc.DeveloperFieldError("page_token", "page_token is not valid")
 	}
 	p.After = &moddelegation.PageKey{CreatedAt: c.T, ID: c.ID}
 	return p, nil
@@ -115,7 +115,7 @@ func requireRequestID(raw string) (*uuid.UUID, error) {
 		return nil, err
 	}
 	if id == nil {
-		return nil, rpc.RequiredField("request_id", "request_id is required")
+		return nil, rpc.DeveloperFieldError("request_id", "request_id is required")
 	}
 	return id, nil
 }
@@ -452,7 +452,7 @@ func (h *Admin) ListAuditLogs(ctx context.Context, req *connect.Request[adminpb.
 	var action moddelegation.AuditAction
 	if msg.GetAction() != dpb.AuditAction_AUDIT_ACTION_UNSPECIFIED {
 		if action = auditActionFromProto(msg.GetAction()); action == "" {
-			return nil, rpc.RequiredField("action", "action is not a known audit action")
+			return nil, rpc.DeveloperFieldError("action", "action is not a known audit action")
 		}
 	}
 	scope := rpc.FilterScope(delegationv1alpha1connect.DelegationAdminServiceListAuditLogsProcedure,

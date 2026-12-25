@@ -58,7 +58,7 @@ const (
 	StatusMisconfigured Status = "misconfigured"
 )
 
-var ErrDisabled = apperr.Unavailable("AI 助理尚未開通，請稍後再試")
+var ErrDisabled = apperr.DeveloperOnly(apperr.KindUnavailable, "the AI assistant is not enabled")
 
 type modelSpec struct {
 	provider Provider

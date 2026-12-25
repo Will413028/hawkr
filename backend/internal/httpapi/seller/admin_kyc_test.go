@@ -172,7 +172,7 @@ func TestApproveKYCUsesTheCallingAdminTheETagAndTheComment(t *testing.T) {
 		t.Fatalf("no principal: %v", err)
 	}
 	customer := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
-	if _, err := h.ApproveKYC(customer, connect.NewRequest(&adminpb.ApproveKYCRequest{Id: id, Etag: "3.0"})); err == nil || !strings.Contains(err.Error(), "需要管理員") {
+	if _, err := h.ApproveKYC(customer, connect.NewRequest(&adminpb.ApproveKYCRequest{Id: id, Etag: "3.0"})); err == nil || !strings.Contains(err.Error(), "an administrator is required") {
 		t.Fatalf("customer: %v", err)
 	}
 	m.approveErr = apperr.InvalidInputOn([]string{"Comment"}, "說明太長")

@@ -26,11 +26,11 @@ var quotePaths = postal.Merge(rpc.FieldPaths{
 
 func sellerResponseVersion(path, raw string) (int32, error) {
 	if raw == "" {
-		return 0, rpc.RequiredField(path, path+" 不能是空的")
+		return 0, rpc.DeveloperFieldError(path, path+" must not be empty")
 	}
 	v, err := strconv.ParseInt(raw, 10, 32)
 	if err != nil || v <= 0 {
-		return 0, rpc.RequiredField(path, path+" 必須是有效的版本")
+		return 0, rpc.DeveloperFieldError(path, path+" must be a valid version")
 	}
 	return int32(v), nil
 }
@@ -186,15 +186,15 @@ func (h *App) AcceptSellerQuote(ctx context.Context, req *connect.Request[pb.Acc
 		return nil, err
 	}
 	if msg.GetExpectedSellerFacingHash() == "" {
-		return nil, rpc.RequiredField("expected_seller_facing_hash", "expected_seller_facing_hash 不能是空的")
+		return nil, rpc.DeveloperFieldError("expected_seller_facing_hash", "expected_seller_facing_hash must not be empty")
 	}
 	switch {
 	case msg.GetReceiverName() == "":
-		return nil, rpc.RequiredField("receiver_name", "receiver_name 不能是空的")
+		return nil, rpc.DeveloperFieldError("receiver_name", "receiver_name must not be empty")
 	case msg.GetReceiverPhone() == "":
-		return nil, rpc.RequiredField("receiver_phone", "receiver_phone 不能是空的")
+		return nil, rpc.DeveloperFieldError("receiver_phone", "receiver_phone must not be empty")
 	case msg.GetDestination() == nil:
-		return nil, rpc.RequiredField("destination", "destination 必填")
+		return nil, rpc.DeveloperFieldError("destination", "destination is required")
 	}
 	a, err := h.m.AcceptSellerQuote(ctx, procurement.AcceptSellerQuoteInput{
 		BuyerID: buyerID, RequestID: requestID, ClientRequestID: cid, ResponseID: responseID, ExpectedVersion: version,

@@ -175,10 +175,10 @@ func (h *Admin) GetStoreStats(ctx context.Context, _ *connect.Request[adminpb.Ge
 func (h *Admin) BatchGetStores(ctx context.Context, req *connect.Request[adminpb.BatchGetStoresRequest]) (*connect.Response[adminpb.BatchGetStoresResponse], error) {
 	raw := req.Msg.GetIds()
 	if len(raw) == 0 {
-		return nil, rpc.RequiredField("ids", "ids 至少要有一個店家 id")
+		return nil, rpc.DeveloperFieldError("ids", "ids needs at least one store id")
 	}
 	if len(raw) > maxBatchStores {
-		return nil, rpc.RequiredField("ids", "ids 最多 "+strconv.Itoa(maxBatchStores)+" 個")
+		return nil, rpc.DeveloperFieldError("ids", "ids accepts at most "+strconv.Itoa(maxBatchStores))
 	}
 	ids := make([]int64, len(raw))
 	for i, s := range raw {
@@ -278,7 +278,7 @@ func toStoreActionUnavailabilities(reasons []model.StoreActionUnavailableReason,
 	var out []*adminpb.StoreActionUnavailability
 	for _, r := range reasons {
 		item := &adminpb.StoreActionUnavailability{Reason: rpc.EnumToProto[adminpb.StoreActionUnavailableReason](r)}
-		if msg := model.StoreActionUnavailableText(r, action); msg.Text != "" {
+		if msg := model.StoreActionUnavailableText(r, action); msg.String() != "" {
 			item.Message = rpc.LocalizedMessage(msg)
 		}
 		out = append(out, item)

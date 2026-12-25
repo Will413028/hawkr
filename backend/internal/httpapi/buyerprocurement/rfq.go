@@ -12,10 +12,12 @@ import (
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/procurementwire"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -47,7 +49,7 @@ func (h *App) PreviewRfqPrice(ctx context.Context, req *connect.Request[pb.Previ
 	if err != nil {
 		return nil, err
 	}
-	lower, upper, err := requestedRange(msg.GetBuyerRequestedRange())
+	lower, upper, err := requestedRange(uitext.LocaleFrom(ctx), msg.GetBuyerRequestedRange())
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +93,7 @@ func (h *App) PreviewRfqPublication(ctx context.Context, req *connect.Request[pb
 	if err != nil {
 		return nil, err
 	}
-	lower, upper, err := requestedRange(msg.GetBuyerRequestedRange())
+	lower, upper, err := requestedRange(uitext.LocaleFrom(ctx), msg.GetBuyerRequestedRange())
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +111,7 @@ func (h *App) PreviewRfqPublication(ctx context.Context, req *connect.Request[pb
 	for i, raw := range msg.GetSelectedCandidateIds() {
 		id, err := uuid.Parse(raw)
 		if err != nil || len(raw) != 36 {
-			return nil, rpc.WithFieldPaths(apperr.InvalidInputOn([]string{apperr.IndexedField("SelectedCandidateIDs", i)}, "selected_candidate_ids[%d] 必須是有效的 ID", i), publishPaths)
+			return nil, rpc.WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("selected_candidate_ids[%d] must be a valid ID", i)).On(apperr.IndexedField("SelectedCandidateIDs", i)), publishPaths)
 		}
 		in.SelectedCandidateIDs = append(in.SelectedCandidateIDs, id)
 	}
@@ -152,14 +154,14 @@ func (h *App) ExecuteRfqPublication(ctx context.Context, req *connect.Request[pb
 	}
 	version, err := strconv.ParseInt(msg.GetApprovalVersion(), 10, 32)
 	if err != nil || version < 1 {
-		return nil, rpc.RequiredField("approval_version", "approval_version 必須是預覽回的核准版本")
+		return nil, rpc.DeveloperFieldError("approval_version", "approval_version must be the approval version returned by the preview")
 	}
 	expected, err := rpc.ParseUUID("expected_revision_id", msg.GetExpectedRevisionId())
 	if err != nil {
 		return nil, err
 	}
 	if msg.GetPayloadHash() == "" {
-		return nil, rpc.RequiredField("payload_hash", "payload_hash 不能是空的")
+		return nil, rpc.DeveloperFieldError("payload_hash", "payload_hash must not be empty")
 	}
 	pub, err := h.m.ExecuteRfqPublication(ctx, procurement.ExecuteRfqPublicationInput{
 		BuyerID: buyerID, RequestID: requestID, ClientRequestID: cid, ApprovalID: approvalID, ApprovalVersion: int32(version), //nolint:gosec // ParseInt 的 bitSize 32 已限制範圍
@@ -178,9 +180,9 @@ func (h *App) ExecuteRfqPublication(ctx context.Context, req *connect.Request[pb
 	}), nil
 }
 
-func requestedRange(r *pb.BuyerRequestedRange) (lower, upper int64, err error) {
+func requestedRange(l uitext.Locale, r *pb.BuyerRequestedRange) (lower, upper int64, err error) {
 	if r == nil {
-		return 0, 0, rpc.RequiredField("buyer_requested_range", "buyer_requested_range 不能是空的")
+		return 0, 0, rpc.UserFieldError("buyer_requested_range", text.BuyerprocurementBudgetRequired(l))
 	}
 	return r.GetLowerBoundAmountMinor(), r.GetUpperBoundAmountMinor(), nil
 }

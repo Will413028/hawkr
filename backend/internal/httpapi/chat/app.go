@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type App struct {
@@ -120,14 +121,14 @@ func (h *App) GetStoreConversationByBuyer(ctx context.Context, req *connect.Requ
 	p, err := h.storeParty(ctx)
 	if err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {
-			return nil, conversationNotFound()
+			return nil, conversationNotFound(uitext.LocaleFrom(ctx))
 		}
 		return nil, err
 	}
 	c, err := h.reads.StoreConversationByBuyer(ctx, p, buyerID)
 	if err != nil {
 		if apperr.KindOf(err) == apperr.KindNotFound {
-			return nil, conversationNotFound()
+			return nil, conversationNotFound(uitext.LocaleFrom(ctx))
 		}
 		return nil, h.failure(err, nil)
 	}
@@ -149,13 +150,13 @@ func (h *App) ListMessages(ctx context.Context, req *connect.Request[pb.ListMess
 		return nil, err
 	}
 	if msg.BeforeSeq != nil && msg.AfterSeq != nil {
-		return nil, rpc.RequiredField("after_seq", "before_seq 與 after_seq 不能同時給")
+		return nil, rpc.DeveloperFieldError("after_seq", "before_seq and after_seq cannot both be set")
 	}
 	if msg.BeforeSeq != nil && *msg.BeforeSeq < 0 {
-		return nil, rpc.RequiredField("before_seq", "before_seq 不能是負數")
+		return nil, rpc.DeveloperFieldError("before_seq", "before_seq must not be negative")
 	}
 	if msg.AfterSeq != nil && *msg.AfterSeq < 0 {
-		return nil, rpc.RequiredField("after_seq", "after_seq 不能是負數")
+		return nil, rpc.DeveloperFieldError("after_seq", "after_seq must not be negative")
 	}
 	p, err := h.partyOf(ctx, id)
 	if err != nil {
@@ -190,7 +191,7 @@ func sendInput(requestID string, content *pb.MessageContent) (im.SendInput, erro
 		return im.SendInput{}, err
 	}
 	if rid == nil {
-		return im.SendInput{}, rpc.RequiredField("request_id", "request_id 為必填")
+		return im.SendInput{}, rpc.DeveloperFieldError("request_id", "request_id is required")
 	}
 	in := im.SendInput{RequestID: *rid}
 	switch c := content.GetContent().(type) {
@@ -199,7 +200,7 @@ func sendInput(requestID string, content *pb.MessageContent) (im.SendInput, erro
 	case *pb.MessageContent_ImageStagedToken:
 		in.Type, in.StagedToken = im.TypeImage, c.ImageStagedToken
 	default:
-		return im.SendInput{}, rpc.RequiredField("content", "content 必須是文字或圖片其中一個")
+		return im.SendInput{}, rpc.DeveloperFieldError("content", "content must be exactly one of text or image")
 	}
 	return in, nil
 }
@@ -282,7 +283,7 @@ func (h *App) MarkConversationRead(ctx context.Context, req *connect.Request[pb.
 		return nil, err
 	}
 	if msg.GetUptoSeq() < 0 {
-		return nil, rpc.RequiredField("upto_seq", "upto_seq 不能是負數")
+		return nil, rpc.DeveloperFieldError("upto_seq", "upto_seq must not be negative")
 	}
 	p, err := h.partyOf(ctx, id)
 	if err != nil {
@@ -342,16 +343,16 @@ func (h *App) GetStoreUnreadCount(ctx context.Context, _ *connect.Request[pb.Get
 
 func (h *App) presence(ctx context.Context, rawIDs []string, party func(context.Context) (im.Party, error)) ([]*pb.ConversationPresence, error) {
 	if len(rawIDs) == 0 {
-		return nil, rpc.RequiredField("conversation_ids", "conversation_ids 至少要有一個")
+		return nil, rpc.DeveloperFieldError("conversation_ids", "conversation_ids needs at least one entry")
 	}
 	if len(rawIDs) > im.MaxPresenceConversations {
-		return nil, rpc.RequiredField("conversation_ids", fmt.Sprintf("conversation_ids 一次最多 %d 個", im.MaxPresenceConversations))
+		return nil, rpc.DeveloperFieldError("conversation_ids", fmt.Sprintf("conversation_ids accepts at most %d entries", im.MaxPresenceConversations))
 	}
 	ids := make([]uuid.UUID, len(rawIDs))
 	for i, raw := range rawIDs {
 		id, err := uuid.Parse(raw)
 		if err != nil {
-			bad := apperr.InvalidInputOn([]string{apperr.IndexedField("conversation_ids", i)}, "%s", "conversation_ids 必須是有效的 ID")
+			bad := apperr.DeveloperOnly(apperr.KindInvalidInput, "conversation_ids must be valid IDs").On(apperr.IndexedField("conversation_ids", i))
 			return nil, rpc.WithFieldPaths(bad, rpc.FieldPaths{"conversation_ids[]": "conversation_ids[]"})
 		}
 		ids[i] = id

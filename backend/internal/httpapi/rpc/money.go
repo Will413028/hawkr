@@ -6,13 +6,16 @@ import (
 
 	moneypb "google.golang.org/genproto/googleapis/type/money"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func ParseMoney(path string, m *moneypb.Money) (string, int64, error) {
 	currency, minor, err := money.FromProto(m)
 	if err != nil {
-		return "", 0, RequiredField(path, path+" "+moneyProblem(err))
+		developer, sentence := moneyProblem(err)
+		return "", 0, deferredFieldError(path, path+" "+developer, sentence)
 	}
 	return currency, minor, nil
 }
@@ -28,18 +31,18 @@ func ParseOptionalMoney(path string, m *moneypb.Money) (string, *int64, error) {
 	return currency, &minor, nil
 }
 
-func moneyProblem(err error) string {
+func moneyProblem(err error) (string, func(uitext.Locale) uitext.Message) {
 	switch {
 	case errors.Is(err, money.ErrNil):
-		return "必填"
+		return "is required", text.CommonAmountRequired
 	case errors.Is(err, money.ErrUnsupportedCurrency):
-		return "的幣別不在平台支援的範圍內"
+		return "has an unsupported currency", text.CommonAmountCurrencyUnsupported
 	case errors.Is(err, money.ErrFractionTooFine):
-		return "的小數位超過該幣別的最小單位"
+		return "has more decimal places than the currency allows", text.CommonAmountTooPrecise
 	case errors.Is(err, money.ErrSignMismatch):
-		return "的整數與小數部分正負號不一致"
+		return "has units and nanos of different signs", text.CommonAmountInvalid
 	default:
-		return "的金額超出範圍"
+		return "is out of range", text.CommonAmountOutOfRange
 	}
 }
 

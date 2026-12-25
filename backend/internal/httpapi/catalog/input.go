@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func toInput(in *pb.ProductInput) (catalog.ProductInput, error) {
@@ -59,7 +60,7 @@ func toInput(in *pb.ProductInput) (catalog.ProductInput, error) {
 			return out, err
 		}
 		if compareAt != nil && compareCurrency != currency {
-			return out, rpc.RequiredField(at+".compare_at_price", at+".compare_at_price 的幣別必須與 price 相同")
+			return out, rpc.DeveloperFieldError(at+".compare_at_price", at+".compare_at_price must use the same currency as price")
 		}
 		out.Skus = append(out.Skus, catalog.SkuInput{
 			Option1: s.GetOption1(), Option2: s.GetOption2(), Price: price, CompareAtPrice: compareAt, Currency: currency, StockQty: s.GetInitialStock(),
@@ -105,11 +106,11 @@ func toBlockInput(in *pb.DescriptionBlock) (catalog.Block, error) {
 	return catalog.Block{}, nil
 }
 
-func publicFilter(in *pb.ProductFilter) (catalog.PublicFilter, []string, error) {
+func publicFilter(l uitext.Locale, in *pb.ProductFilter) (catalog.PublicFilter, []string, error) {
 	if in == nil {
 		in = &pb.ProductFilter{}
 	}
-	f, err := sharedFilter("filter", filterFields{
+	f, err := sharedFilter(l, "filter", filterFields{
 		categoryIDs: in.GetCategoryIds(), hashtags: in.GetHashtags(), hashtagMatch: in.GetHashtagMatch(), storeIDs: in.GetStoreIds(), onSale: in.GetOnSale(),
 	})
 	if err != nil {
@@ -122,12 +123,12 @@ func publicFilter(in *pb.ProductFilter) (catalog.PublicFilter, []string, error) 
 	return f, filterScope(in.GetCategoryIds(), f, in.GetHashtags(), in.GetHashtagMatch(), in.GetStoreIds(), in.GetOnSale()), nil
 }
 
-func searchInput(rawQuery string, in *pb.ProductFilter) (catalog.PublicFilter, []string, error) {
+func searchInput(l uitext.Locale, rawQuery string, in *pb.ProductFilter) (catalog.PublicFilter, []string, error) {
 	query := normalizeQuery(rawQuery)
-	if err := tooLong("query", query, maxSearchRunes); err != nil {
+	if err := tooLong(l, "query", query, maxSearchRunes); err != nil {
 		return catalog.PublicFilter{}, nil, err
 	}
-	f, parts, err := publicFilter(in)
+	f, parts, err := publicFilter(l, in)
 	if err != nil {
 		return f, nil, err
 	}
@@ -135,8 +136,8 @@ func searchInput(rawQuery string, in *pb.ProductFilter) (catalog.PublicFilter, [
 	return f, parts, nil
 }
 
-func ruleFilter(prefix string, in *adminpb.CollectionRuleFilter) (catalog.PublicFilter, error) {
-	f, err := sharedFilter(prefix, filterFields{
+func ruleFilter(l uitext.Locale, prefix string, in *adminpb.CollectionRuleFilter) (catalog.PublicFilter, error) {
+	f, err := sharedFilter(l, prefix, filterFields{
 		categoryIDs: in.GetCategoryIds(), hashtags: in.GetHashtags(), hashtagMatch: in.GetHashtagMatch(), storeIDs: in.GetStoreIds(), onSale: in.GetOnSale(),
 	})
 	if err != nil {
@@ -151,7 +152,7 @@ func ruleFilter(prefix string, in *adminpb.CollectionRuleFilter) (catalog.Public
 		return f, err
 	}
 	if priceMin != nil && priceMax != nil && minCurrency != maxCurrency {
-		return f, rpc.RequiredField(prefix+".price_max", prefix+".price_max 的幣別必須與 price_min 相同")
+		return f, rpc.DeveloperFieldError(prefix+".price_max", prefix+".price_max must use the same currency as price_min")
 	}
 	f.PriceMin, f.PriceMax = priceMin, priceMax
 	f.PriceCurrency = cmp.Or(minCurrency, maxCurrency)
@@ -171,15 +172,15 @@ type filterFields struct {
 	onSale       bool
 }
 
-func sharedFilter(prefix string, in filterFields) (catalog.PublicFilter, error) {
+func sharedFilter(l uitext.Locale, prefix string, in filterFields) (catalog.PublicFilter, error) {
 	var f catalog.PublicFilter
-	if err := tooMany(prefix+".category_ids", len(in.categoryIDs), maxFilterCategories); err != nil {
+	if err := tooMany(l, prefix+".category_ids", len(in.categoryIDs), maxFilterCategories); err != nil {
 		return f, err
 	}
-	if err := tooMany(prefix+".hashtags", len(in.hashtags), maxFilterHashtags); err != nil {
+	if err := tooMany(l, prefix+".hashtags", len(in.hashtags), maxFilterHashtags); err != nil {
 		return f, err
 	}
-	if err := tooMany(prefix+".store_ids", len(in.storeIDs), maxFilterStores); err != nil {
+	if err := tooMany(l, prefix+".store_ids", len(in.storeIDs), maxFilterStores); err != nil {
 		return f, err
 	}
 	for _, raw := range in.categoryIDs {
@@ -222,7 +223,7 @@ func requestID(raw string) (uuid.UUID, error) {
 		return uuid.UUID{}, err
 	}
 	if id == nil {
-		return uuid.UUID{}, rpc.RequiredField("request_id", "request_id 必填")
+		return uuid.UUID{}, rpc.DeveloperFieldError("request_id", "request_id is required")
 	}
 	return *id, nil
 }

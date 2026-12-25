@@ -14,6 +14,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1alpha1/assistantv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -64,17 +65,17 @@ func (h *App) SendAssistantMessage(ctx context.Context, req *connect.Request[pb.
 	msg := req.Msg
 	topic, ok := topicFromProto(msg.GetTopic())
 	if !ok {
-		return nil, rpc.RequiredField("topic", "topic 必須是有效的主題")
+		return nil, rpc.DeveloperFieldError("topic", "topic must be a valid topic")
 	}
 	if msg.GetMessage() == "" {
-		return nil, rpc.RequiredField("message", "message 不能是空的")
+		return nil, rpc.UserFieldError("message", text.AssistantMessageRequired(uitext.LocaleFrom(ctx)))
 	}
 	if msg.GetClientRequestId() == "" {
-		return nil, rpc.RequiredField("client_request_id", "client_request_id 不能是空的")
+		return nil, rpc.DeveloperFieldError("client_request_id", "client_request_id is required")
 	}
 	requestID, err := rpc.ParseRequestID(msg.GetClientRequestId())
 	if err != nil {
-		return nil, rpc.RequiredField("client_request_id", "client_request_id 必須是 UUIDv4")
+		return nil, rpc.DeveloperFieldError("client_request_id", "client_request_id must be a UUIDv4")
 	}
 	ref, err := h.m.SubmitTurn(ctx, model.SubmitTurnInput{
 		BuyerID:   buyerID,
@@ -85,32 +86,32 @@ func (h *App) SendAssistantMessage(ctx context.Context, req *connect.Request[pb.
 		RequestID: requestID.String(),
 	})
 	if err != nil {
-		return nil, sendError(err)
+		return nil, sendError(uitext.LocaleFrom(ctx), err)
 	}
 	return connect.NewResponse(&pb.SendAssistantMessageResponse{TurnId: ref.TurnID, SessionId: ref.SessionID}), nil
 }
 
-func sendError(err error) error {
+func sendError(l uitext.Locale, err error) error {
 	switch {
 	case errors.Is(err, model.ErrInvalidTopic):
-		return rpc.RequiredField("topic", "topic 必須是有效的主題")
+		return rpc.DeveloperFieldError("topic", "topic must be a valid topic")
 	case errors.Is(err, model.ErrMessageRequired):
-		return rpc.RequiredField("message", "message 不能是空的")
+		return rpc.UserFieldError("message", text.AssistantMessageRequired(l))
 	case errors.Is(err, model.ErrIdempotencyMismatch):
-		return rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"RequestID"}, "同一個 client_request_id 不能帶不同的內容"), sendPaths)
+		return rpc.WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "the same client_request_id was sent with different content").On("RequestID"), sendPaths)
 	case errors.Is(err, model.ErrSessionNotFound):
-		return apperr.NotFound("找不到這個對話")
+		return apperr.ForUser(apperr.KindNotFound, text.AssistantSessionNotFound(l))
 	case errors.Is(err, model.ErrTurnInProgress):
-		return apperr.FailedPrecondition("a reply is still in progress in this conversation").WithReason(apperr.ReasonAssistantTurnInProgress)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "a reply is still in progress in this conversation").WithReason(apperr.ReasonAssistantTurnInProgress)
 	case errors.Is(err, model.ErrTooManyTurns), errors.Is(err, model.ErrRateLimited):
 		var le *model.LimitError
 		var retry time.Duration
 		if errors.As(err, &le) {
 			retry = le.RetryAfter
 		}
-		return apperr.ResourceExhausted(retry, "送出得太頻繁，請稍後再試")
+		return apperr.ForUser(apperr.KindResourceExhausted, text.AssistantTooManyMessages(l)).WithRetryAfter(retry)
 	case errors.Is(err, model.ErrShuttingDown):
-		return apperr.Unavailable("服務正在重新啟動，請稍後再試")
+		return apperr.ForUser(apperr.KindUnavailable, text.AssistantRestarting(l))
 	}
 	return err
 }
@@ -121,7 +122,7 @@ func (h *App) WatchAssistantTurn(ctx context.Context, req *connect.Request[pb.Wa
 		return err
 	}
 	if req.Msg.GetTurnId() == "" {
-		return rpc.RequiredField("turn_id", "turn_id 不能是空的")
+		return rpc.DeveloperFieldError("turn_id", "turn_id is required")
 	}
 	ctx, cancel := context.WithTimeout(ctx, h.window)
 	defer cancel()
@@ -129,9 +130,9 @@ func (h *App) WatchAssistantTurn(ctx context.Context, req *connect.Request[pb.Wa
 	if err != nil {
 		switch {
 		case errors.Is(err, model.ErrTurnNotFound):
-			return apperr.NotFound("找不到這一輪回覆，請重新送出")
+			return apperr.ForUser(apperr.KindNotFound, text.AssistantTurnNotFound(uitext.LocaleFrom(ctx)))
 		case errors.Is(err, model.ErrCursorAhead):
-			return apperr.FailedPrecondition("the replay cursor is ahead of the turn").WithReason(apperr.ReasonReplayCursorAhead)
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the replay cursor is ahead of the turn").WithReason(apperr.ReasonReplayCursorAhead)
 		}
 		return err
 	}
@@ -231,7 +232,7 @@ func toolToProto(t model.Tool) (pb.AssistantTool, bool) {
 func turnFailedText(ctx context.Context) string {
 	m, ok := rpc.ReasonSentence(uitext.LocaleFrom(ctx), apperr.ReasonAssistantTurnFailed.String())
 	if !ok {
-		return rpc.CommonText(ctx, connect.CodeInternal).Text
+		return rpc.CommonText(ctx, connect.CodeInternal).String()
 	}
-	return m.Text
+	return m.String()
 }

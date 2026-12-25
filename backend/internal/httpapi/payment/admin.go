@@ -15,6 +15,7 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/payment/v1alpha1/paymentv1alpha1connect"
 	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -274,7 +275,7 @@ func (h *Admin) ListPayments(ctx context.Context, req *connect.Request[adminpb.L
 	if req.Msg.Status != nil {
 		f.Status = rpc.EnumFromProto[payment.PaymentStatus](req.Msg.GetStatus())
 		if f.Status == "" {
-			return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "status 不合")
+			return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "status is not valid")
 		}
 	}
 	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListPaymentsProcedure, string(f.Status), f.OrderNo)
@@ -303,13 +304,13 @@ func (h *Admin) ListPaymentMovements(ctx context.Context, req *connect.Request[a
 	if req.Msg.Status != nil {
 		f.Status = rpc.EnumFromProto[payment.PaymentMovementStatus](req.Msg.GetStatus())
 		if f.Status == "" {
-			return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "status 不合")
+			return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "status is not valid")
 		}
 	}
 	if req.Msg.Kind != nil {
 		f.Kind = rpc.EnumFromProto[payment.PaymentMovementKind](req.Msg.GetKind())
 		if f.Kind == "" {
-			return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "kind 不合")
+			return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "kind is not valid")
 		}
 	}
 	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListPaymentMovementsProcedure, string(f.Status), string(f.Kind), f.OrderNo)
@@ -338,7 +339,7 @@ func (h *Admin) ListBlockedSettlements(ctx context.Context, req *connect.Request
 	if req.Msg.Reason != nil {
 		f.Reason = rpc.EnumFromProto[payment.SettleBlockedReason](req.Msg.GetReason())
 		if f.Reason == "" {
-			return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "reason 不合")
+			return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "reason is not valid")
 		}
 	}
 	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListBlockedSettlementsProcedure, string(f.Reason), f.OrderNo)
@@ -421,7 +422,7 @@ func (h *Admin) ListPaymentRefunds(ctx context.Context, req *connect.Request[adm
 	if req.Msg.Status != nil {
 		f.Status = rpc.EnumFromProto[payment.PaymentRefundStatus](req.Msg.GetStatus())
 		if f.Status == "" {
-			return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "status 不合")
+			return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "status is not valid")
 		}
 	}
 	scope := rpc.FilterScope(paymentv1alpha1connect.PaymentAdminServiceListPaymentRefundsProcedure, string(f.Status), f.OrderNo, strconv.FormatBool(f.AnomalyOnly))
@@ -448,10 +449,10 @@ func (h *Admin) ListPaymentRefunds(ctx context.Context, req *connect.Request[adm
 func requiredNote(raw string) (string, error) {
 	note := trimtext.Trim(raw)
 	if note == "" {
-		return "", rpc.RequiredField("note", "note 必填")
+		return "", rpc.UserFieldError("note", text.PaymentNoteRequired())
 	}
 	if utf8.RuneCountInString(note) > payment.AnomalyResolutionNoteMaxRunes {
-		return "", rpc.WithFieldPaths(apperr.InvalidInputOn([]string{"note"}, "note 不得超過 %d 個字元", payment.AnomalyResolutionNoteMaxRunes), rpc.FieldPaths{"note": "note"})
+		return "", rpc.WithFieldPaths(apperr.ForUser(apperr.KindInvalidInput, text.PaymentNoteTooLong(text.PaymentNoteTooLongArgs{Max: payment.AnomalyResolutionNoteMaxRunes})).On("note"), rpc.FieldPaths{"note": "note"})
 	}
 	return note, nil
 }
@@ -467,7 +468,7 @@ var resolvePaths = rpc.FieldPaths{"Evidence": "evidence", "Reason": "reason", "N
 func (h *Admin) ResolvePaymentAnomaly(ctx context.Context, req *connect.Request[adminpb.ResolvePaymentAnomalyRequest]) (*connect.Response[adminpb.ResolvePaymentAnomalyResponse], error) {
 	kind, ok := anomalyKinds[req.Msg.GetKind()]
 	if !ok {
-		return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "kind 不合")
+		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "kind is not valid")
 	}
 	id, err := rpc.ParseUUID("id", req.Msg.GetId())
 	if err != nil {
@@ -475,11 +476,11 @@ func (h *Admin) ResolvePaymentAnomaly(ctx context.Context, req *connect.Request[
 	}
 	outcome := rpc.EnumFromProto[payment.AnomalyOutcome](req.Msg.GetOutcome())
 	if outcome == "" {
-		return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "outcome 不合")
+		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "outcome is not valid")
 	}
 	reason := rpc.EnumFromProto[payment.AnomalyResolutionReason](req.Msg.GetReason())
 	if reason == "" {
-		return nil, rpc.RequiredField("reason", "reason 必填")
+		return nil, rpc.UserFieldError("reason", text.PaymentResolutionReasonRequired())
 	}
 	note, err := requiredNote(req.Msg.GetNote())
 	if err != nil {
@@ -527,7 +528,7 @@ func (h *Admin) RecordExternalPaymentRefund(ctx context.Context, req *connect.Re
 		return nil, err
 	}
 	if on == nil {
-		return nil, rpc.RequiredField("transferred_on", "transferred_on 必填")
+		return nil, rpc.UserFieldError("transferred_on", text.PaymentTransferredOnRequired())
 	}
 	id, actor, err := refundAction(ctx, req.Spec().Procedure, "refund_id", req.Msg.GetRefundId())
 	if err != nil {
@@ -553,7 +554,7 @@ func (h *Admin) RecordPaymentRefundDisputeRecovery(ctx context.Context, req *con
 func (h *Admin) ResolvePaymentRefundDuplicate(ctx context.Context, req *connect.Request[adminpb.ResolvePaymentRefundDuplicateRequest]) (*connect.Response[adminpb.ResolvePaymentRefundDuplicateResponse], error) {
 	resolution := rpc.EnumFromProto[payment.DuplicateResolution](req.Msg.GetResolution())
 	if resolution == "" {
-		return nil, rpc.RequiredField("resolution", "resolution 必填")
+		return nil, rpc.UserFieldError("resolution", text.PaymentResolutionRequired())
 	}
 	note, err := requiredNote(req.Msg.GetNote())
 	if err != nil {

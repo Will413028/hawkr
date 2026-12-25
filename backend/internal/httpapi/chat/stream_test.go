@@ -13,6 +13,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func testStreamConfig() streamConfig {
@@ -63,7 +64,7 @@ func startStream(t *testing.T, guards []error, mod func(*streamSpec[string], *st
 	var gm sync.Mutex
 	spec := streamSpec[string]{
 		Config: testStreamConfig(), Clock: h.clk.clock(), Jitter: func() float64 { return 0.5 },
-		Next: h.src.Next, Close: h.src.Close, Classify: classifyEnd,
+		Next: h.src.Next, Close: h.src.Close, Classify: classifyEnd(uitext.ZhTW),
 		Write:     func(e string, _ streamInfo) error { h.log.add("write"); h.frames <- "event:" + e; return nil },
 		Heartbeat: func() error { h.log.add("write"); h.frames <- "heartbeat"; return nil },
 		Guard: func(context.Context) error {

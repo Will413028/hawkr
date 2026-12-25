@@ -30,7 +30,7 @@ func DecodePageToken(scope, token string) ([]byte, error) {
 	}
 	b, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil || len(b) <= 1+scopeLen || b[0] != pageTokenVersion || !bytes.Equal(b[1:1+scopeLen], scopeHash(scope)) {
-		return nil, Error(connect.CodeInvalidArgument, "%s", "page_token 無法使用：它不是這個查詢的上一頁回傳的，請從第一頁重新讀取")
+		return nil, DeveloperError(connect.CodeInvalidArgument, "page_token was not returned by the previous page of this query; start from the first page")
 	}
 	return b[1+scopeLen:], nil
 }
@@ -49,7 +49,7 @@ func PageCursor[T any](scope, token string) (*T, error) {
 	}
 	var cursor T
 	if err := json.Unmarshal(data, &cursor); err != nil {
-		return nil, Error(connect.CodeInvalidArgument, "%s", "page_token 不合法")
+		return nil, DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	return &cursor, nil
 }
@@ -65,7 +65,7 @@ func ValidCursor[T interface{ Valid() bool }](scope, token string) (*T, error) {
 		return nil, err
 	}
 	if !(*c).Valid() {
-		return nil, Error(connect.CodeInvalidArgument, "%s", "page_token 不合法")
+		return nil, DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	return c, nil
 }

@@ -12,9 +12,11 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/buyer/v1alpha1/buyerv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type merchantCursor struct {
@@ -50,16 +52,16 @@ func (h *App) ListMemberCards(ctx context.Context, req *connect.Request[pb.ListM
 		return nil, err
 	}
 	if after != nil && (after.StoreID <= 0 || after.Spent < 0) {
-		return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "page_token 不合法")
+		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	rows, err := h.ports.Orders.MerchantSummary(ctx, buyerID)
 	if err != nil {
-		return nil, apperr.Unavailable("暫時無法讀取消費摘要")
+		return nil, apperr.ForUser(apperr.KindUnavailable, text.BuyerSpendingSummaryUnavailable(uitext.LocaleFrom(ctx)))
 	}
 	seen := map[int64]bool{}
 	for _, row := range rows {
 		if row.StoreID <= 0 || row.Spent < 0 || row.Refunded < 0 || row.Refunded > row.Spent || seen[row.StoreID] {
-			return nil, apperr.Unavailable("消費摘要格式不合法")
+			return nil, apperr.DeveloperOnly(apperr.KindUnavailable, "the spending summary is malformed")
 		}
 		seen[row.StoreID] = true
 	}
@@ -89,7 +91,7 @@ func (h *App) ListMemberCards(ctx context.Context, req *connect.Request[pb.ListM
 	}
 	vips, err := h.ports.CRM.VIPStatuses(ctx, buyerID, storeIDs)
 	if err != nil {
-		return nil, apperr.Unavailable("暫時無法讀取會員狀態")
+		return nil, apperr.ForUser(apperr.KindUnavailable, text.BuyerMembershipUnavailable(uitext.LocaleFrom(ctx)))
 	}
 	out := &pb.ListMemberCardsResponse{MemberCards: make([]*pb.MemberCard, len(rows))}
 	for i, row := range rows {
@@ -113,7 +115,7 @@ func (h *App) ListMemberCards(ctx context.Context, req *connect.Request[pb.ListM
 func (h *App) storeCurrency(ctx context.Context, storeID int64) (string, error) {
 	currency, err := h.ports.Stores.StoreCurrency(ctx, storeID)
 	if err != nil {
-		return "", apperr.WithCause(apperr.Unavailable("暫時無法讀取店家幣別"), err)
+		return "", apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.BuyerStoreCurrencyUnavailable(uitext.LocaleFrom(ctx))), err)
 	}
 	return currency, nil
 }
@@ -133,14 +135,14 @@ func (h *App) allSpendingRecords(ctx context.Context, buyerID, storeID int64) ([
 	for {
 		part, err := h.ports.Orders.SpendingRecords(ctx, buyerID, storeID, after, batchSize)
 		if err != nil {
-			return nil, apperr.Unavailable("暫時無法讀取消費紀錄")
+			return nil, apperr.ForUser(apperr.KindUnavailable, text.BuyerSpendingRecordsUnavailable(uitext.LocaleFrom(ctx)))
 		}
 		if len(part.Records) > batchSize || part.Next != nil && len(part.Records) == 0 {
-			return nil, apperr.Unavailable("消費紀錄頁面不一致")
+			return nil, apperr.DeveloperOnly(apperr.KindUnavailable, "the spending record pages are inconsistent")
 		}
 		for _, row := range part.Records {
 			if row.OrderNo == "" || row.OrderTime.IsZero() || row.Amount < 0 || row.Refunded < 0 || seen[row.OrderNo] {
-				return nil, apperr.Unavailable("消費紀錄格式不合法")
+				return nil, apperr.DeveloperOnly(apperr.KindUnavailable, "a spending record is malformed")
 			}
 			seen[row.OrderNo] = true
 		}
@@ -154,7 +156,7 @@ func (h *App) allSpendingRecords(ctx context.Context, buyerID, storeID int64) ([
 
 func addAmount(total, value int64) (int64, error) {
 	if value > math.MaxInt64-total {
-		return 0, apperr.Unavailable("消費總額超出範圍")
+		return 0, apperr.DeveloperOnly(apperr.KindUnavailable, "the spending total is out of range")
 	}
 	return total + value, nil
 }
@@ -178,7 +180,7 @@ func (h *App) ListSpendingRecords(ctx context.Context, req *connect.Request[pb.L
 		return nil, err
 	}
 	if after != nil && (after.OrderTime.IsZero() || after.OrderNo == "") {
-		return nil, rpc.Error(connect.CodeInvalidArgument, "%s", "page_token 不合法")
+		return nil, rpc.DeveloperError(connect.CodeInvalidArgument, "page_token is not valid")
 	}
 	rows, err := h.allSpendingRecords(ctx, buyerID, storeID)
 	if err != nil {

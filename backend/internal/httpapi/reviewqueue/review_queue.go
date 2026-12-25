@@ -147,7 +147,7 @@ func requestedKinds(in []adminpb.ReviewQueueItemKind) ([]rq.Kind, error) {
 		kind := rpc.EnumFromProto[rq.Kind](k)
 		if !kind.Valid() {
 			return nil, rpc.WithFieldPaths(
-				apperr.InvalidInputOn([]string{fmt.Sprintf("Kinds[%d]", i)}, "kinds[%d] 必須是有效的待辦種類", i),
+				apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("kinds[%d] must be a valid queue item kind", i)).On(fmt.Sprintf("Kinds[%d]", i)),
 				kindsPaths)
 		}
 		out = append(out, kind)

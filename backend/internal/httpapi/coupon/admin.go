@@ -15,10 +15,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/coupon/v1alpha1/couponv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/coupon/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type AdminModule interface {
@@ -94,16 +96,16 @@ func (h *Admin) CreateCampaign(ctx context.Context, req *connect.Request[adminpb
 	}
 	in := req.Msg.GetCampaign()
 	if in == nil {
-		return nil, rpc.RequiredField("campaign", "campaign 必填")
+		return nil, rpc.DeveloperFieldError("campaign", "campaign is required")
 	}
 	if len(in.GetDesignatedBuyerIds()) > coupon.MaxTargetBuyers {
-		return nil, rpc.RequiredField("campaign.designated_buyer_ids", fmt.Sprintf("指定名單最多 %d 位買家", coupon.MaxTargetBuyers))
+		return nil, rpc.UserFieldError("campaign.designated_buyer_ids", text.CouponDesignatedMax(uitext.LocaleFrom(ctx), text.CouponDesignatedMaxArgs{Max: coupon.MaxTargetBuyers}))
 	}
 	buyers, err := parseBuyerIDs(in.GetDesignatedBuyerIds())
 	if err != nil {
 		return nil, err
 	}
-	spec, currency, err := adminSpecOf(in)
+	spec, currency, err := adminSpecOf(uitext.LocaleFrom(ctx), in)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +114,7 @@ func (h *Admin) CreateCampaign(ctx context.Context, req *connect.Request[adminpb
 	}
 	if in.TotalIssueLimit != nil {
 		if in.GetTotalIssueLimit() < 1 {
-			return nil, rpc.RequiredField("campaign.total_issue_limit", "total_issue_limit 至少是 1；不設表示不限量")
+			return nil, rpc.UserFieldError("campaign.total_issue_limit", text.CouponTotalLimitMin(uitext.LocaleFrom(ctx)))
 		}
 		create.TotalLimit = in.GetTotalIssueLimit()
 	}
@@ -127,7 +129,7 @@ func (h *Admin) CreateCampaign(ctx context.Context, req *connect.Request[adminpb
 	return connect.NewResponse(&adminpb.CreateCampaignResponse{Campaign: campaign}), nil
 }
 
-func adminSpecOf(in *adminpb.AdminCampaignInput) (coupon.CampaignSpec, string, error) {
+func adminSpecOf(l uitext.Locale, in *adminpb.AdminCampaignInput) (coupon.CampaignSpec, string, error) {
 	var cash *pb.CashDiscount
 	var percent *pb.PercentDiscount
 	switch d := in.GetDiscount().(type) {
@@ -141,10 +143,10 @@ func adminSpecOf(in *adminpb.AdminCampaignInput) (coupon.CampaignSpec, string, e
 		return spec, "", err
 	}
 	if in.GetStartTime() == nil {
-		return spec, "", rpc.RequiredField("campaign.start_time", "start_time 必填")
+		return spec, "", rpc.UserFieldError("campaign.start_time", text.CommonStartTimeRequired(l))
 	}
 	if in.GetEndTime() == nil {
-		return spec, "", rpc.RequiredField("campaign.end_time", "end_time 必填")
+		return spec, "", rpc.UserFieldError("campaign.end_time", text.CommonEndTimeRequired(l))
 	}
 	spec.StartAt, spec.EndAt = in.GetStartTime().AsTime(), in.GetEndTime().AsTime()
 	return spec, currency, nil
@@ -212,7 +214,7 @@ func (h *Admin) GrantVouchers(ctx context.Context, req *connect.Request[adminpb.
 	}
 	raw := req.Msg.GetBuyerIds()
 	if len(raw) == 0 || len(raw) > coupon.MaxIssueRequestBuyers {
-		return nil, rpc.RequiredField("buyer_ids", fmt.Sprintf("buyer_ids 必須是 1 到 %d 個（去重後最多 %d 位買家）", coupon.MaxIssueRequestBuyers, coupon.MaxIssueBatch))
+		return nil, rpc.UserFieldError("buyer_ids", text.CouponGrantBuyerCount(text.CouponGrantBuyerCountArgs{Ids: coupon.MaxIssueRequestBuyers, Buyers: coupon.MaxIssueBatch}))
 	}
 	buyers := make([]int64, len(raw))
 	for i, r := range raw {
@@ -238,7 +240,7 @@ func (h *Admin) VoidVoucher(ctx context.Context, req *connect.Request[adminpb.Vo
 	}
 	reason := trimtext.Trim(req.Msg.GetReason())
 	if reason == "" {
-		return nil, rpc.RequiredField("reason", "reason 必填")
+		return nil, rpc.UserFieldError("reason", text.CouponVoidReasonRequired())
 	}
 	if err := h.m.AdminVoidVoucher(ctx, actor, coupon.VoidVoucherInput{VoucherID: id, Reason: reason}); err != nil {
 		return nil, h.failure(err, adminVoidPaths)
@@ -256,7 +258,7 @@ func (h *Admin) SetSellerQuota(ctx context.Context, req *connect.Request[adminpb
 		return nil, err
 	}
 	if req.Msg.GetMaxActiveCampaigns() < 1 {
-		return nil, rpc.RequiredField("max_active_campaigns", "max_active_campaigns 至少是 1")
+		return nil, rpc.UserFieldError("max_active_campaigns", text.CouponCampaignQuotaMin())
 	}
 	if err := h.m.AdminSetSellerQuota(ctx, actor, storeID, req.Msg.GetMaxActiveCampaigns()); err != nil {
 		return nil, h.failure(err, adminQuotaPaths)
@@ -288,7 +290,7 @@ func (h *Admin) ListCampaigns(ctx context.Context, req *connect.Request[adminpb.
 	if msg.Status != nil {
 		in.Status = rpc.EnumFromProto[coupon.CampaignStatus](msg.GetStatus())
 		if in.Status != coupon.StatusDraft && in.Status != coupon.StatusActive && in.Status != coupon.StatusEnded {
-			return nil, rpc.RequiredField("status", "status 必須是已知的活動狀態")
+			return nil, rpc.DeveloperFieldError("status", "status must be a known campaign status")
 		}
 		statusKey = string(in.Status)
 	}
@@ -302,7 +304,7 @@ func (h *Admin) ListCampaigns(ctx context.Context, req *connect.Request[adminpb.
 			}
 			issuerKey = "store:" + rpc.FormatID(in.StoreID)
 		default:
-			return nil, rpc.RequiredField("issuer", "issuer 必須設定 platform 或 store_id 其中一個")
+			return nil, rpc.DeveloperFieldError("issuer", "issuer must set exactly one of platform or store_id")
 		}
 	}
 	scope := rpc.FilterScope(procedure, statusKey, issuerKey)
@@ -366,7 +368,7 @@ func (h *Admin) ListBuyerVouchers(ctx context.Context, req *connect.Request[admi
 	for _, s := range msg.GetStatuses() {
 		v := rpc.EnumFromProto[coupon.VoucherStatus](s)
 		if v != coupon.VoucherAvailable && v != coupon.VoucherLocked && v != coupon.VoucherRedeemed && v != coupon.VoucherVoided {
-			return nil, rpc.RequiredField("statuses", "statuses 的值必須是已知的券狀態")
+			return nil, rpc.DeveloperFieldError("statuses", "statuses must contain only known voucher statuses")
 		}
 		if !slices.Contains(in.Statuses, v) {
 			in.Statuses = append(in.Statuses, v)

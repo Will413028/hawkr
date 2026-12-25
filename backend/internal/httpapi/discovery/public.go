@@ -15,6 +15,7 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/discovery/v1alpha1/discoveryv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -79,7 +80,7 @@ func (h *Public) SuggestRecommendedSellers(ctx context.Context, req *connect.Req
 	case limit == 0:
 		limit = DefaultMaxResults
 	case limit < 0:
-		return nil, rpc.RequiredField("max_results", "max_results 不可以是負數")
+		return nil, rpc.DeveloperFieldError("max_results", "max_results must not be negative")
 	case limit > discovery.MaxLimit:
 		limit = discovery.MaxLimit
 	}
@@ -198,7 +199,7 @@ func (h *Public) ListHomeBlocks(ctx context.Context, _ *connect.Request[pb.ListH
 		out.Blocks = append(out.Blocks, item)
 	}
 	if collectionCount > 0 && failedCollections == collectionCount {
-		return nil, apperr.Unavailable("首頁商品暫時無法讀取")
+		return nil, apperr.ForUser(apperr.KindUnavailable, text.DiscoveryHomeProductsUnavailable(uitext.LocaleFrom(ctx)))
 	}
 	return connect.NewResponse(out), nil
 }
