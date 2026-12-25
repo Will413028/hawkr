@@ -18,7 +18,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
@@ -45,7 +44,7 @@ type fixture struct {
 	social     Social
 	realSocial *social.Module
 	catalog    *catalog.Module
-	media      *media.Fake
+	media      *sellerfixture.FakeMedia
 	sellers    *seller.Reader
 	nextID     int64
 }
@@ -91,7 +90,7 @@ func build(t *testing.T, withSocial bool) *fixture {
 	f.bus = events.NewBus()
 	f.identity = identity.New(identity.Deps{DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if withSocial {
-		f.media = media.NewFake()
+		f.media = sellerfixture.NewFakeMedia()
 		f.media.Key = func(token string) string { return "post/" + token + ".jpg" }
 		f.sellers = seller.NewReader(d, func() time.Time { return f.now })
 		f.realSocial = social.New(social.Deps{

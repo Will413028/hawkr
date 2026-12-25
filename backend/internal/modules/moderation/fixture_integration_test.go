@@ -5,7 +5,6 @@ package moderation
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	stdimage "image"
@@ -25,7 +24,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -134,9 +132,9 @@ type fixture struct {
 	social    *social.Module
 	suspend   *accountsuspension.Module
 	module    *Module
-	media     *media.Module
+	media     *sellerfixture.Media
 	chatAsset uuid.UUID
-	objects   *media.MemoryStore
+	objects   *sellerfixture.MemoryStore
 	jobs      *testQueue
 	bus       *events.Bus
 	ids       atomic.Int64
@@ -161,7 +159,7 @@ func setup(t *testing.T) *fixture {
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 		sellerfixture.IdentityMigration(),
-		migrate.Module{Name: "media", Dir: media.Migrations()},
+		sellerfixture.MediaMigration(),
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()}, sellerfixture.PaymentMigration(),
 		migrate.Module{Name: "social", Dir: social.Migrations()},
@@ -176,12 +174,11 @@ func setup(t *testing.T) *fixture {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	q := &testQueue{}
 	f.jobs = q
-	f.objects = media.NewMemoryStore()
-	ring, err := media.ParseKeyring("k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	f.objects = sellerfixture.NewMemoryStore()
+	fm, err := sellerfixture.NewMedia(d, q, f.objects, f.clock, log)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fm := media.New(media.Deps{DB: d, Jobs: q, Store: f.objects, Keyring: ring, NewID: uuid.NewV7, Now: f.clock, Logger: log})
 	f.media = fm
 	owner := ownerMedia{m: fm}
 	f.identity = sellerfixture.NewIdentity(d, bus, jobsfixture.Discard{}, f.clock, log)
@@ -326,11 +323,11 @@ func mustV[T any](t *testing.T) func(T, error) T {
 
 func kindOf(err error) apperr.Kind { return apperr.KindOf(err) }
 
-var stagedUploader = media.Uploader{ID: 1}
+var stagedUploader = sellerfixture.Uploader{ID: 1}
 
-type ownerMedia struct{ m *media.Module }
+type ownerMedia struct{ m *sellerfixture.Media }
 
-func (o ownerMedia) Confirm(ctx context.Context, _ media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error) {
+func (o ownerMedia) Confirm(ctx context.Context, _ sellerfixture.Uploader, token string, want sellerfixture.Visibility) (sellerfixture.ConfirmedAsset, error) {
 	return o.m.Confirm(ctx, stagedUploader, token, want)
 }
 
@@ -338,7 +335,7 @@ func (o ownerMedia) MarkDeleted(ctx context.Context, ids []uuid.UUID) error {
 	return o.m.MarkDeleted(ctx, ids)
 }
 
-func (o ownerMedia) CopyToSecure(ctx context.Context, u media.Uploader, id uuid.UUID) (uuid.UUID, error) {
+func (o ownerMedia) CopyToSecure(ctx context.Context, u sellerfixture.Uploader, id uuid.UUID) (uuid.UUID, error) {
 	return o.m.CopyToSecure(ctx, stagedUploader, id)
 }
 
@@ -366,7 +363,7 @@ func (f *fixture) stage(t *testing.T) string {
 
 func (f *fixture) assetState(t *testing.T, id uuid.UUID) string {
 	t.Helper()
-	st, err := media.AssetStateOf(context.Background(), f.db, id)
+	st, err := sellerfixture.AssetStateOf(context.Background(), f.db, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +374,7 @@ type ratingSink struct{ review.Catalog }
 
 func (f *fixture) stagedAssets(t *testing.T) int {
 	t.Helper()
-	n, err := media.CountAssetsInState(context.Background(), f.db, media.AssetStaged)
+	n, err := sellerfixture.CountAssetsInState(context.Background(), f.db, sellerfixture.AssetStaged)
 	if err != nil {
 		t.Fatal(err)
 	}

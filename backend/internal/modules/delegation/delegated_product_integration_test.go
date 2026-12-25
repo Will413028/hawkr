@@ -11,10 +11,10 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var (
@@ -36,8 +36,8 @@ func (f *fixture) productInput(t *testing.T, title string) catalog.ProductInput 
 	return catalog.ProductInput{Title: title, CategoryID: leaf, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []catalog.Image{{Token: fmt.Sprintf("prod-tok-%d", f.next())}}}
 }
 
-func (f *fixture) uploader(storeID int64) media.Uploader {
-	return media.Uploader{ID: 1, Admin: true, Store: storeID}
+func (f *fixture) uploader(storeID int64) sellerfixture.Uploader {
+	return sellerfixture.Uploader{ID: 1, Admin: true, Store: storeID}
 }
 
 func handlerErr(err error) error {

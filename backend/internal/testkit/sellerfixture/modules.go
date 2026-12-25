@@ -17,7 +17,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 )
 
-type Identity = identity.Module
+type (
+	Identity         = identity.Module
+	LoginInput       = identity.LoginInput
+	ProviderIdentity = identity.ProviderIdentity
+	ContactEmail     = identity.ContactEmail
+)
+
+const (
+	ProviderGoogle = identity.ProviderGoogle
+	ClientApp      = identity.ClientApp
+)
 
 func IdentityMigration() migrate.Module {
 	return migrate.Module{Name: "identity", Dir: identity.Migrations()}

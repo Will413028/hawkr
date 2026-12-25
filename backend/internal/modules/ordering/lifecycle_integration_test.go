@@ -19,7 +19,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/fulfillment"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
@@ -44,8 +43,8 @@ import (
 
 type noopPaymentOwners struct{}
 
-func (noopPaymentOwners) ContactEmail(context.Context, int64) (identity.ContactEmail, bool, error) {
-	return identity.ContactEmail{}, false, nil
+func (noopPaymentOwners) ContactEmail(context.Context, int64) (sellerfixture.ContactEmail, bool, error) {
+	return sellerfixture.ContactEmail{}, false, nil
 }
 
 type lifecycleFixture struct {
@@ -56,7 +55,7 @@ type lifecycleFixture struct {
 	d         *db.DB
 	checker   *lockorder.Checker
 	bus       *events.Bus
-	accounts  *identity.Module
+	accounts  *sellerfixture.Identity
 	buyers    *buyer.Module
 	sellers   *seller.Module
 	catalog   *catalog.Module
@@ -81,7 +80,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
 		migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()},
-		migrate.Module{Name: "identity", Dir: identity.Migrations()},
+		sellerfixture.IdentityMigration(),
 		migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: "payment", Dir: payment.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
@@ -104,7 +103,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		defer f.mu.Unlock()
 		return f.now
 	}
-	accounts := identity.New(identity.Deps{DB: d, Events: f.bus, Now: clock, Logger: logger})
+	accounts := sellerfixture.NewIdentity(d, f.bus, nil, clock, logger)
 	buyers := buyer.New(buyer.Deps{DB: d, Events: f.bus, Now: clock, Logger: logger})
 	events.Subscribe(f.bus, buyers.OnAccountCreated)
 	med := media.NewFake()
@@ -225,9 +224,9 @@ func (f *lifecycleFixture) setNow(t time.Time) {
 
 func (f *lifecycleFixture) newBuyer(t *testing.T, subject string) Owner {
 	t.Helper()
-	login, err := f.accounts.Login(context.Background(), identity.LoginInput{
-		Identity: identity.ProviderIdentity{Provider: identity.ProviderGoogle, Subject: subject, Name: subject},
-		Client:   identity.ClientApp,
+	login, err := f.accounts.Login(context.Background(), sellerfixture.LoginInput{
+		Identity: sellerfixture.ProviderIdentity{Provider: sellerfixture.ProviderGoogle, Subject: subject, Name: subject},
+		Client:   sellerfixture.ClientApp,
 	})
 	if err != nil {
 		t.Fatal(err)
