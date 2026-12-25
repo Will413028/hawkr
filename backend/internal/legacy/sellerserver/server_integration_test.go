@@ -126,9 +126,8 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 	var m *seller.Module
 	clock := func() time.Time { return now }
 	payments := payment.New(payment.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: noJobs{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: noJobs{}, Now: clock, Logger: log}), Provider: provider,
-		Owners: emailOwners{}, Now: clock, Logger: log,
+		DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: noJobs{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: noJobs{}, Now: clock, Logger: log}), Provider: provider,
+		Identity: emailOwners{}, Now: clock, Logger: log,
 	})
 	m = seller.New(seller.Deps{
 		Parties: partyfixture.DB(d),
@@ -492,6 +491,6 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 
 type emailOwners struct{}
 
-func (emailOwners) OwnerContactEmail(context.Context, int64) (string, bool, error) {
-	return "owner@example.com", true, nil
+func (emailOwners) ContactEmail(context.Context, int64) (identity.ContactEmail, bool, error) {
+	return identity.ContactEmail{Address: "owner@example.com"}, true, nil
 }

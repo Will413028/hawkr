@@ -588,7 +588,7 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 	}
 	box := newInbox(d, queue, logger)
 	provider := payment.NewFake()
-	payments, owners := newPayment(d, bus, queue, box, provider, nil, logger)
+	payments := newPayment(d, bus, queue, box, provider, nil, accounts, logger)
 	registry, err := gcis.New(gcis.Config{BaseURL: "https://example.test"})
 	if err != nil {
 		t.Fatal(err)
@@ -602,7 +602,6 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 	})
 	measureLookup.bind(sellers)
 	storeLookup.bind(sellers)
-	owners.bind(sellers)
 	couponModule := newCoupon(d, queue, sellers, buyers, ordering.NewReader(d, time.Now), bus)
 	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
 	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, med, logger)

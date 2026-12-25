@@ -23,7 +23,7 @@ SET status = $1,
     updated_at = $6
 WHERE store_id = $9 AND create_completed_at IS NOT NULL
   AND (fetched_at IS NULL OR fetched_at <= $8)
-RETURNING store_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
+RETURNING store_id, owner_account_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
 `
 
 type ApplyPaymentSnapshotParams struct {
@@ -53,6 +53,7 @@ func (q *Queries) ApplyPaymentSnapshot(ctx context.Context, arg ApplyPaymentSnap
 	var i PaymentAccount
 	err := row.Scan(
 		&i.StoreID,
+		&i.OwnerAccountID,
 		&i.Provider,
 		&i.ExternalAccountID,
 		&i.RequirementCollection,
@@ -109,7 +110,7 @@ SET seller_read_claimed_at = $1
 WHERE store_id = $2 AND create_completed_at IS NOT NULL AND purge_pending_at IS NULL
   AND (seller_read_claimed_at IS NULL OR seller_read_claimed_at <= $3)
   AND (fetched_at IS NULL OR fetched_at <= $3)
-RETURNING store_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
+RETURNING store_id, owner_account_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
 `
 
 type ClaimPaymentAccountSellerReadParams struct {
@@ -123,6 +124,7 @@ func (q *Queries) ClaimPaymentAccountSellerRead(ctx context.Context, arg ClaimPa
 	var i PaymentAccount
 	err := row.Scan(
 		&i.StoreID,
+		&i.OwnerAccountID,
 		&i.Provider,
 		&i.ExternalAccountID,
 		&i.RequirementCollection,
@@ -200,7 +202,7 @@ SET create_completed_at = $1::timestamptz,
     create_refused_at = NULL,
     updated_at = $1
 WHERE store_id = $2 AND external_account_id IS NOT NULL AND create_completed_at IS NULL AND purge_pending_at IS NULL
-RETURNING store_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
+RETURNING store_id, owner_account_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
 `
 
 type CompletePaymentAccountCreateParams struct {
@@ -213,6 +215,7 @@ func (q *Queries) CompletePaymentAccountCreate(ctx context.Context, arg Complete
 	var i PaymentAccount
 	err := row.Scan(
 		&i.StoreID,
+		&i.OwnerAccountID,
 		&i.Provider,
 		&i.ExternalAccountID,
 		&i.RequirementCollection,
@@ -294,13 +297,14 @@ func (q *Queries) DeletePaymentAccounts(ctx context.Context, storeIds []int64) (
 }
 
 const insertPaymentAccount = `-- name: InsertPaymentAccount :execrows
-INSERT INTO payment.accounts (store_id, provider, requirement_collection, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $4)
+INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $5)
 ON CONFLICT (store_id) DO NOTHING
 `
 
 type InsertPaymentAccountParams struct {
 	StoreID               int64
+	OwnerAccountID        int64
 	Provider              string
 	RequirementCollection string
 	Now                   time.Time
@@ -309,6 +313,7 @@ type InsertPaymentAccountParams struct {
 func (q *Queries) InsertPaymentAccount(ctx context.Context, arg InsertPaymentAccountParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertPaymentAccount,
 		arg.StoreID,
+		arg.OwnerAccountID,
 		arg.Provider,
 		arg.RequirementCollection,
 		arg.Now,
@@ -320,7 +325,7 @@ func (q *Queries) InsertPaymentAccount(ctx context.Context, arg InsertPaymentAcc
 }
 
 const lockPaymentAccount = `-- name: LockPaymentAccount :one
-SELECT store_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
+SELECT store_id, owner_account_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
 FROM payment.accounts
 WHERE store_id = $1
 FOR UPDATE
@@ -331,6 +336,7 @@ func (q *Queries) LockPaymentAccount(ctx context.Context, storeID int64) (Paymen
 	var i PaymentAccount
 	err := row.Scan(
 		&i.StoreID,
+		&i.OwnerAccountID,
 		&i.Provider,
 		&i.ExternalAccountID,
 		&i.RequirementCollection,
@@ -364,7 +370,7 @@ UPDATE payment.accounts
 SET create_called_at = COALESCE(create_called_at, $1::timestamptz),
     updated_at = $1
 WHERE store_id = $2 AND create_completed_at IS NULL AND purge_pending_at IS NULL
-RETURNING store_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
+RETURNING store_id, owner_account_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
 `
 
 type MarkPaymentAccountCreateCalledParams struct {
@@ -377,6 +383,7 @@ func (q *Queries) MarkPaymentAccountCreateCalled(ctx context.Context, arg MarkPa
 	var i PaymentAccount
 	err := row.Scan(
 		&i.StoreID,
+		&i.OwnerAccountID,
 		&i.Provider,
 		&i.ExternalAccountID,
 		&i.RequirementCollection,
@@ -449,7 +456,7 @@ func (q *Queries) MarkPaymentAccountPurgePending(ctx context.Context, arg MarkPa
 }
 
 const paymentAccountByExternal = `-- name: PaymentAccountByExternal :one
-SELECT store_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
+SELECT store_id, owner_account_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
 FROM payment.accounts
 WHERE provider = $1 AND external_account_id = $2
 `
@@ -464,6 +471,7 @@ func (q *Queries) PaymentAccountByExternal(ctx context.Context, arg PaymentAccou
 	var i PaymentAccount
 	err := row.Scan(
 		&i.StoreID,
+		&i.OwnerAccountID,
 		&i.Provider,
 		&i.ExternalAccountID,
 		&i.RequirementCollection,
@@ -493,7 +501,7 @@ func (q *Queries) PaymentAccountByExternal(ctx context.Context, arg PaymentAccou
 }
 
 const paymentAccountByStore = `-- name: PaymentAccountByStore :one
-SELECT store_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
+SELECT store_id, owner_account_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
 FROM payment.accounts
 WHERE store_id = $1
 `
@@ -503,6 +511,7 @@ func (q *Queries) PaymentAccountByStore(ctx context.Context, storeID int64) (Pay
 	var i PaymentAccount
 	err := row.Scan(
 		&i.StoreID,
+		&i.OwnerAccountID,
 		&i.Provider,
 		&i.ExternalAccountID,
 		&i.RequirementCollection,
@@ -709,7 +718,7 @@ SET purge_blocked_at = NULL,
     purge_replay_requested_at = NULL,
     updated_at = $1
 WHERE store_id = $2 AND purge_blocked_at IS NOT NULL
-RETURNING store_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
+RETURNING store_id, owner_account_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
 `
 
 type RestartPaymentAccountPurgeParams struct {
@@ -722,6 +731,7 @@ func (q *Queries) RestartPaymentAccountPurge(ctx context.Context, arg RestartPay
 	var i PaymentAccount
 	err := row.Scan(
 		&i.StoreID,
+		&i.OwnerAccountID,
 		&i.Provider,
 		&i.ExternalAccountID,
 		&i.RequirementCollection,
@@ -756,7 +766,7 @@ SET create_idempotency_key = gen_random_uuid(),
     create_called_at = $1::timestamptz,
     updated_at = $1
 WHERE store_id = $2 AND external_account_id IS NULL AND create_completed_at IS NULL AND purge_pending_at IS NULL
-RETURNING store_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
+RETURNING store_id, owner_account_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
 `
 
 type RotatePaymentAccountIdempotencyKeyParams struct {
@@ -769,6 +779,7 @@ func (q *Queries) RotatePaymentAccountIdempotencyKey(ctx context.Context, arg Ro
 	var i PaymentAccount
 	err := row.Scan(
 		&i.StoreID,
+		&i.OwnerAccountID,
 		&i.Provider,
 		&i.ExternalAccountID,
 		&i.RequirementCollection,
@@ -802,7 +813,7 @@ UPDATE payment.accounts
 SET external_account_id = $1,
     updated_at = $2
 WHERE store_id = $3 AND external_account_id IS NULL AND create_completed_at IS NULL AND purge_pending_at IS NULL
-RETURNING store_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
+RETURNING store_id, owner_account_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
 `
 
 type SetPaymentAccountExternalParams struct {
@@ -816,6 +827,7 @@ func (q *Queries) SetPaymentAccountExternal(ctx context.Context, arg SetPaymentA
 	var i PaymentAccount
 	err := row.Scan(
 		&i.StoreID,
+		&i.OwnerAccountID,
 		&i.Provider,
 		&i.ExternalAccountID,
 		&i.RequirementCollection,
@@ -849,7 +861,7 @@ UPDATE payment.accounts
 SET external_account_id = $1,
     updated_at = $2
 WHERE store_id = $3 AND external_account_id IS NULL AND purge_pending_at IS NOT NULL
-RETURNING store_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
+RETURNING store_id, owner_account_id, provider, external_account_id, requirement_collection, status, transfers_active, payouts_active, requirements, status_reason, fetched_at, create_failed_at, create_refused_at, create_called_at, create_completed_at, create_idempotency_key, created_at, updated_at, seller_read_claimed_at, purge_pending_at, purge_blocked_at, purge_blocked_reason, purge_replay_requested_at, requirements_deadline, first_activated_at, purge_deferred_at
 `
 
 type SetPaymentAccountExternalForPurgeParams struct {
@@ -863,6 +875,7 @@ func (q *Queries) SetPaymentAccountExternalForPurge(ctx context.Context, arg Set
 	var i PaymentAccount
 	err := row.Scan(
 		&i.StoreID,
+		&i.OwnerAccountID,
 		&i.Provider,
 		&i.ExternalAccountID,
 		&i.RequirementCollection,

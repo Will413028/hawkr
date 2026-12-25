@@ -65,7 +65,7 @@ func monolith(t *testing.T) *connectDriver {
 		DB: d, Events: events.NewBus(), Providers: auth.Providers,
 		Now: time.Now, Logger: log,
 	})
-	del := delegation.New(delegation.Deps{Parties: partyfixture.DB(d), Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Now: time.Now, Logger: log})
+	del := delegation.New(delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Now: time.Now, Logger: log})
 	jc, err := jobs.NewInsertOnly(d)
 	if err != nil {
 		t.Fatal(err)

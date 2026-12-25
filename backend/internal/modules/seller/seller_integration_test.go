@@ -144,9 +144,8 @@ FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) 
 	}
 	f.identity = identity.New(identity.Deps{DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: log})
 	f.payments = payment.New(payment.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, Audit: adminaudit.New(d, time.Now), Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: f.jobs, Now: clock, Logger: log}), Provider: f.payment,
-		Owners: fixtureOwners{f}, Now: clock, Logger: log,
+		DB: d, Audit: adminaudit.New(d, time.Now), Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: f.jobs, Now: clock, Logger: log}), Provider: f.payment,
+		Identity: f.identity, Now: clock, Logger: log,
 	})
 	f.media = f.newMedia(t)
 	f.module = f.newModule(t, f.jobs)
@@ -154,23 +153,6 @@ FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) 
 		return f.module.OnPayoutAccountChanged(ctx, e)
 	})
 	return f
-}
-
-type fixtureOwners struct{ f *fixture }
-
-func (o fixtureOwners) OwnerContactEmail(ctx context.Context, storeID int64) (string, bool, error) {
-	s, err := o.f.module.Store(ctx, storeID)
-	if apperr.KindOf(err) == apperr.KindNotFound {
-		return "", false, nil
-	}
-	if err != nil {
-		return "", false, err
-	}
-	c, ok, err := o.f.identity.ContactEmail(ctx, s.AccountID)
-	if err != nil || !ok {
-		return "", false, err
-	}
-	return c.Address, true, nil
 }
 
 func (f *fixture) newModule(t *testing.T, jc jobs.ReportingEnqueuer) *Module {

@@ -145,7 +145,7 @@ func startMonolith(t *testing.T) *monolith {
 		Parties: partyfixture.DB(d),
 		DB:      d, Events: bus, Jobs: queue, Identity: id, Media: media.NewFake(), KYCMAC: sealtest.MAC(t),
 		ProductStores: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log,
-		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log}),
+		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log}),
 	})
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noAccountOrders{}, Ordering: noAccountOrders{}, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
 	fakeMedia := media.NewFake()
@@ -154,7 +154,7 @@ func startMonolith(t *testing.T) *monolith {
 	if err != nil {
 		t.Fatal(err)
 	}
-	delegations := delegation.New(delegation.Deps{Parties: partyfixture.DB(d), DB: d, Events: bus, Identity: id, Seller: sellers, Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	delegations := delegation.New(delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Events: bus, Identity: id, Seller: sellers, Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	subscribeProductAudit(bus, delegations)
 	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now}), Procurement: &procurement.Module{}, Catalog: catalogModule, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Ready: d.Ping, Identity: id, Seller: sellers, Social: &social.Module{}, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,

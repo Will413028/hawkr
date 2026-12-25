@@ -13,7 +13,7 @@ import (
 
 func TestNewFailsAtConstructionWithoutEventsOrIDs(t *testing.T) {
 	full := func() Deps {
-		return Deps{Seller: &seller.Module{}, Social: &social.Module{}, Events: events.NewBus(), NewID: uuid.NewV7, Parties: unitParties()}
+		return Deps{Seller: &seller.Module{}, Social: &social.Module{}, Events: events.NewBus(), NewID: uuid.NewV7, StoreAccounts: unitParties().Stores}
 	}
 	for name, mutate := range map[string]func(*Deps){
 		"Events": func(d *Deps) { d.Events = nil },

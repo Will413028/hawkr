@@ -29,7 +29,6 @@ type sellerCommand struct {
 	Jobs     jobs.Enqueuer
 	Identity *identity.Module
 	Seller   *seller.Module
-	Owners   *sellerOwners
 	Logger   *slog.Logger
 }
 
@@ -72,7 +71,7 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	storeLookup := &sellerStoreAccountLookup{}
 	buyerModule := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, jc, measureLookup, contentMatch, time.Now, storeLookup.accountID, storeLookup.lockNotRetired)
-	payments, owners := newPayment(d, bus, jc, newInbox(d, jc, log), paymentProvider, nil, log)
+	payments := newPayment(d, bus, jc, newInbox(d, jc, log), paymentProvider, nil, id, log)
 	module := newSeller(d, bus, jc, buyerModule, id, med, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
 	measureLookup.bind(module)
 	storeLookup.bind(module)
@@ -80,10 +79,9 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 	subscribeCatalogAuthorityOrders(bus, catalogModule)
 	subscribeCatalogShippingProfiles(bus, catalogModule)
 	subscribeContentMatchMeasures(bus, d, contentMatch)
-	owners.bind(module)
 	subscribeSellerPayout(bus, module)
 	subscribePaymentStoreState(bus, payments)
-	return &sellerCommand{DB: d, Bus: bus, Jobs: jc, Identity: id, Seller: module, Owners: owners, Logger: log}, nil
+	return &sellerCommand{DB: d, Bus: bus, Jobs: jc, Identity: id, Seller: module, Logger: log}, nil
 }
 
 func (c *sellerCommand) Close() { c.DB.Close() }

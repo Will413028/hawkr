@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
@@ -49,8 +50,8 @@ const (
 
 const _ = uint64(IdempotencyRetention - UnresolvedDeadline - 1)
 
-type Owners interface {
-	OwnerContactEmail(ctx context.Context, storeID int64) (email string, ok bool, err error)
+type Identity interface {
+	ContactEmail(ctx context.Context, accountID int64) (identity.ContactEmail, bool, error)
 }
 
 type Deps struct {
@@ -61,7 +62,7 @@ type Deps struct {
 
 	Audit    *adminaudit.Log
 	Provider Provider
-	Owners   Owners
+	Identity Identity
 	Now      func() time.Time
 	Logger   *slog.Logger
 
@@ -79,8 +80,8 @@ func New(d Deps) *Service {
 	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Audit == nil || d.Now == nil || d.Logger == nil {
 		panic("payment/account: missing dependency")
 	}
-	if d.Provider != nil && (d.Inbox == nil || d.Owners == nil) {
-		panic("payment/account: Inbox and Owners are required with a provider")
+	if d.Provider != nil && (d.Inbox == nil || d.Identity == nil) {
+		panic("payment/account: Inbox and Identity are required with a provider")
 	}
 	s := &Service{d: d}
 	if d.Provider != nil {
@@ -91,16 +92,16 @@ func New(d Deps) *Service {
 
 func (s *Service) Configured() bool { return s.d.Provider != nil }
 
-func (s *Service) RequestAccount(ctx context.Context, storeID int64, now time.Time) error {
+func (s *Service) RequestAccount(ctx context.Context, storeID, ownerAccountID int64, now time.Time) error {
 	if s.d.Provider == nil {
 		return nil
 	}
-	if err := model.Positive(storeID); err != nil {
+	if err := model.Positive(storeID, ownerAccountID); err != nil {
 		return err
 	}
 	q := store.New(s.d.DB.Conn(ctx))
 	_, err := q.InsertPaymentAccount(ctx, store.InsertPaymentAccountParams{
-		StoreID: storeID, Provider: s.d.Provider.Name(), RequirementCollection: string(s.d.Provider.Capabilities().RequirementCollection), Now: now,
+		StoreID: storeID, OwnerAccountID: ownerAccountID, Provider: s.d.Provider.Name(), RequirementCollection: string(s.d.Provider.Capabilities().RequirementCollection), Now: now,
 	})
 	if err != nil {
 		return err
@@ -109,14 +110,17 @@ func (s *Service) RequestAccount(ctx context.Context, storeID int64, now time.Ti
 	if err != nil {
 		return err
 	}
-	enqueue, err := requestOutcome(row)
+	enqueue, err := requestOutcome(row, ownerAccountID)
 	if err != nil || !enqueue {
 		return err
 	}
 	return enqueueEnsure(ctx, s.d.Jobs, storeID)
 }
 
-func requestOutcome(row store.PaymentAccount) (enqueue bool, err error) {
+func requestOutcome(row store.PaymentAccount, ownerAccountID int64) (enqueue bool, err error) {
+	if row.OwnerAccountID != ownerAccountID {
+		return false, apperr.DeveloperOnly(apperr.KindInternal, fmt.Sprintf("payment account of store %d belongs to account %d, not %d", row.StoreID, row.OwnerAccountID, ownerAccountID))
+	}
 	if row.PurgePendingAt != nil {
 		return false, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentApprovalPurgePending())
 	}
@@ -187,7 +191,7 @@ func (s *Service) Ensure(ctx context.Context, storeID int64, final bool) error {
 	if !active {
 		return nil
 	}
-	email, hasEmail, err := s.d.Owners.OwnerContactEmail(ctx, storeID)
+	email, hasEmail, err := s.contactEmail(ctx, row.OwnerAccountID)
 	if err != nil {
 		return err
 	}
@@ -234,6 +238,17 @@ func (s *Service) Ensure(ctx context.Context, storeID int64, final bool) error {
 		}
 		return enqueueSync(ctx, s.d.Jobs, storeID)
 	})
+}
+
+func (s *Service) contactEmail(ctx context.Context, accountID int64) (string, bool, error) {
+	c, ok, err := s.d.Identity.ContactEmail(ctx, accountID)
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return "", false, nil
+	}
+	if err != nil || !ok {
+		return "", false, err
+	}
+	return c.Address, true, nil
 }
 
 func (s *Service) markCalled(ctx context.Context, storeID int64) (row store.PaymentAccount, ok bool, err error) {
@@ -571,6 +586,24 @@ const (
 )
 
 var accountPurgeHolds = preservation.Policy[int64]{Job: "payment.account_purge", Stores: preservation.Self}
+
+func StoreAccounts(database *db.DB) func(context.Context, []int64) (map[int64]int64, error) {
+	return func(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {
+		q := store.New(database.Conn(ctx))
+		out := make(map[int64]int64, len(storeIDs))
+		for _, id := range storeIDs {
+			row, err := q.PaymentAccountByStore(ctx, id)
+			if errors.Is(err, pgx.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			out[id] = row.OwnerAccountID
+		}
+		return out, nil
+	}
+}
 
 func (s *Service) deferIfHeld(ctx context.Context, q *store.Queries, storeID int64) (bool, error) {
 	releasable, err := accountPurgeHolds.Releasable(ctx, s.d.Gate, storeID)

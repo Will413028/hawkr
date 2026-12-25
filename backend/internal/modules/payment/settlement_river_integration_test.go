@@ -31,8 +31,8 @@ func setupChargeOnRiver(t *testing.T) *chargeFixture {
 	clock := func() time.Time { return time.Now().UTC() }
 	f.inbox = inbox.New(inbox.Deps{DB: f.db, Jobs: insert, Now: clock, Logger: log})
 	f.accountFake, f.owners = NewFake(), &owners{emails: map[int64]string{}}
-	f.module = New(Deps{Parties: testParties(),
-		DB: f.db, Events: events.NewBus(), Jobs: insert, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Owners: f.owners,
+	f.module = New(Deps{
+		DB: f.db, Events: events.NewBus(), Jobs: insert, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Identity: f.owners,
 		Charge: f.fake, Now: clock, Logger: log,
 	})
 	workers := river.NewWorkers()

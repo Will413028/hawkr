@@ -47,7 +47,7 @@ type Deps struct {
 
 type Payment interface {
 	Configured() bool
-	RequestAccount(ctx context.Context, storeID int64, now time.Time) error
+	RequestAccount(ctx context.Context, storeID, ownerAccountID int64, now time.Time) error
 }
 
 type Service struct {
@@ -68,17 +68,6 @@ func (s *Service) contactEmail(ctx context.Context, accountID int64) (string, bo
 		return "", false, err
 	}
 	return c.Address, true, nil
-}
-
-func (s *Service) OwnerContactEmail(ctx context.Context, storeID int64) (string, bool, error) {
-	owner, err := store.New(s.d.DB.Conn(ctx)).StoreByID(ctx, storeID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", false, nil
-	}
-	if err != nil {
-		return "", false, err
-	}
-	return s.contactEmail(ctx, owner.AccountID)
 }
 
 func (s *Service) requireContactEmail(ctx context.Context, accountID int64) (string, error) {

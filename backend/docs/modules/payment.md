@@ -1,6 +1,6 @@
 # payment 模組行為規格
 
-payment 是收款與付款的模組（ADR `docs/adr/2026-12-06-go-modular-monolith-consolidated.md` D2 的依賴表葉節點）。擁有收款帳戶（收款開通 ADR D28）與付款（§9）；移動與訂單層級對平（§10）、結果不明的收斂（§11）、退款（§12）、信用卡爭議（§14）；撥款對帳與手續費是 B10，進來時擴充這份規格。
+payment 是收款與付款的模組（ADR `docs/adr/2026-12-06-go-modular-monolith-consolidated.md` D2；依賴表只准它 import identity）。擁有收款帳戶（收款開通 ADR D28）與付款（§9）；移動與訂單層級對平（§10）、結果不明的收斂（§11）、退款（§12）、信用卡爭議（§14）；撥款對帳與手續費是 B10，進來時擴充這份規格。
 
 ## 子領域規格索引
 

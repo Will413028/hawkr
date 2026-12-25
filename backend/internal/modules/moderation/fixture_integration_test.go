@@ -207,7 +207,7 @@ func setup(t *testing.T) *fixture {
 	f.identity = identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: f.clock, Logger: log})
 	f.buyer = buyer.New(buyer.Deps{DB: d, Events: bus, Media: owner, Jobs: q, Now: f.clock, Logger: log})
 	f.seller = seller.New(seller.Deps{Parties: partyfixture.DB(d), KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: f.identity, Media: owner, ProductStores: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: log,
-		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: adminaudit.New(d, f.clock), Events: bus, Jobs: q, Now: f.clock, Logger: log})})
+		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, f.clock), Events: bus, Jobs: q, Now: f.clock, Logger: log})})
 	f.sellerRd = seller.NewReader(d, f.clock)
 	f.social = social.New(social.Deps{
 		Parties: partyfixture.DB(d),

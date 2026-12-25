@@ -44,8 +44,8 @@ import (
 
 type noopPaymentOwners struct{}
 
-func (noopPaymentOwners) OwnerContactEmail(context.Context, int64) (string, bool, error) {
-	return "", false, nil
+func (noopPaymentOwners) ContactEmail(context.Context, int64) (identity.ContactEmail, bool, error) {
+	return identity.ContactEmail{}, false, nil
 }
 
 type lifecycleFixture struct {
@@ -157,14 +157,13 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	chargeFake := payment.NewChargeFake()
 	box := inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: clock, Logger: logger})
 	payments := payment.New(payment.Deps{
-		Parties:  partyfixture.DB(d),
 		DB:       d,
 		Events:   f.bus,
 		Jobs:     queue,
 		Inbox:    box,
 		Audit:    audit,
 		Provider: payment.NewFake(),
-		Owners:   noopPaymentOwners{},
+		Identity: noopPaymentOwners{},
 		Charge:   chargeFake,
 		Now:      clock,
 		Logger:   logger,

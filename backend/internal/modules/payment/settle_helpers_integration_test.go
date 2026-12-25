@@ -45,10 +45,10 @@ func (f *chargeFixture) enableAccount(t *testing.T, storeID int64, external stri
 	if !active {
 		status = "DISABLED"
 	}
-	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.accounts (store_id, provider, external_account_id, requirement_collection, status, transfers_active, first_activated_at, create_called_at, create_completed_at, created_at, updated_at)
-VALUES ($1, 'fake', $2, 'PLATFORM', $3, $4::boolean, CASE WHEN $4::boolean THEN now() END, now(), now(), now(), now())
+	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO payment.accounts (store_id, owner_account_id, provider, external_account_id, requirement_collection, status, transfers_active, first_activated_at, create_called_at, create_completed_at, created_at, updated_at)
+VALUES ($1, $5, 'fake', $2, 'PLATFORM', $3, $4::boolean, CASE WHEN $4::boolean THEN now() END, now(), now(), now(), now())
 ON CONFLICT (store_id) DO UPDATE SET external_account_id = EXCLUDED.external_account_id, status = EXCLUDED.status, transfers_active = EXCLUDED.transfers_active,
-  first_activated_at = COALESCE(payment.accounts.first_activated_at, EXCLUDED.first_activated_at), updated_at = now()`, storeID, external, status, active)
+  first_activated_at = COALESCE(payment.accounts.first_activated_at, EXCLUDED.first_activated_at), updated_at = now()`, storeID, external, status, active, ownerAccountOf(storeID))
 	must(t, err)
 }
 
@@ -338,7 +338,9 @@ func (f *chargeFixture) openAccount(t *testing.T, storeID int64) string {
 	t.Helper()
 	ctx := context.Background()
 	f.owners.setEmail(storeID, "seller@example.com")
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.RequestAccount(ctx, storeID, f.now) }))
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		return f.module.RequestAccount(ctx, storeID, ownerAccountOf(storeID), f.now)
+	}))
 	must(t, f.module.EnsureAccount(ctx, storeID, false))
 	a, err := f.module.Account(ctx, storeID)
 	must(t, err)

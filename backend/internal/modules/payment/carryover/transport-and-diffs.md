@@ -5,7 +5,7 @@
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
 | 後台的 3 支收款帳戶 RPC 在 `SellerAdminService` | 帳戶在 seller | 不成立 | 資源的 API 在擁有者的 service | 搬到 `hawkr.admin.payment.v1alpha1.PaymentAdminService`，權限改成 `payment.accounts.*`（D30） |
-| 賣家端的 `GetMyPaymentAccount`、`CreatePaymentOnboardingSession` 在 `SellerAppService` | 要先確認呼叫者是店家擁有者 | 成立：payment 是葉節點，不能向上讀 seller 驗證擁有者 | 擁有者驗證留在上層的入口 | 沿用；seller 的 handler 以請求的 `store_id` 確認擁有權後呼叫 payment（D30；ADR `2026-12-25-seller-earnings-single-posting-function` E11，收入讀取同此） |
+| 賣家端的 `GetMyPaymentAccount`、`CreatePaymentOnboardingSession` 在 `SellerAppService` | 要先確認呼叫者是店家擁有者 | 成立：payment 不能向上讀 seller 驗證擁有者 | 擁有者驗證留在上層的入口 | 沿用；seller 的 handler 以請求的 `store_id` 確認擁有權後呼叫 payment（D30；ADR `2026-12-25-seller-earnings-single-posting-function` E11，收入讀取同此） |
 | 網站頁面的路徑由伺服器持有（`rpc/web_origin.go`） | 回跳網址在向金流商建立連結時就要給定，origin 是部署設定（`PUBLIC_WEB_ORIGIN`） | 成立 | 伺服器依部署設定組絕對回跳網址 | 路徑與語系前綴只在這一處，client 不傳網址（D49-2）；`TestOnboardingReturnPagesExistInTheWebsiteRoutes` 守門路徑在 website 的路由存在 |
 | 回跳目的地（`OnboardingReturnDestination`） | 網站認證頁與 App 的回跳頁不同（App 的頁面免登入、沒有語系前綴） | 成立 | client 傳目的地的 enum，不傳網址 | 請求帶 enum，沒有網址也沒有 `locale`（語系走 `Accept-Language`，D58）；未指定回 `INVALID_ARGUMENT` |
 | 內嵌能力宣告（`embedded_runtimes`） | 只有呼叫端知道自己能不能承載內嵌元件，決定表要用它 | 成立 | 呼叫端宣告能力，伺服器據以回不同形狀的資源（Stripe 的內嵌元件不能放 App 的 web view） | `repeated` enum，空表示不能內嵌，不認得的值與 `UNSPECIFIED` 忽略；形狀只由 `account.ChooseSession`（帳戶列的 provider、收件方式加宣告）決定，website 宣告 `STRIPE_CONNECT_JS`，seller-app 送空清單（D58） |

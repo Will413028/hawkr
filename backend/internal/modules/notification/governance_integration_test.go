@@ -97,7 +97,7 @@ func setupGovernance(t *testing.T, reporters CaseReporters) *fixture {
 	sl := seller.New(seller.Deps{
 		Parties: partyfixture.DB(d),
 		KYCMAC:  sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: dirNoProducts{}, Registry: dirNoRegistry{}, Now: clock, Logger: log,
-		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: q, Now: clock, Logger: log}),
+		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: q, Now: clock, Logger: log}),
 	})
 	resolver := NewResolver(buyers, sl, reporters)
 	rec := &recorder{}

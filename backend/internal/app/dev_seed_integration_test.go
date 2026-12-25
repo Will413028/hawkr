@@ -522,6 +522,24 @@ func TestDevSeedCheckRefusesSeedAccountsThatOwnOtherStores(t *testing.T) {
 	}
 }
 
+func TestDevSeedRefusesASeedStoreOwnedByAnotherAccount(t *testing.T) {
+	ctx := context.Background()
+	d := devSeedEnv(t)
+	seedOK(t)
+	newAccount(t, d, 60010)
+	var storeID int64
+	if err := d.Pool().QueryRow(ctx, `UPDATE seller.stores SET account_id = 60010 WHERE store_id = (SELECT min(store_id) FROM seller.stores) RETURNING store_id`).Scan(&storeID); err != nil {
+		t.Fatal(err)
+	}
+	err := runDevSeed(ctx, nil, new(bytes.Buffer))
+	if err == nil || !strings.Contains(err.Error(), "種子店家 "+strconv.FormatInt(storeID, 10)+"：資料庫裡屬於帳號 60010") || !strings.Contains(err.Error(), "重建本機資料庫") {
+		t.Fatalf("種子店家屬於別的帳號時應該拒絕：%v", err)
+	}
+	if n := count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = $1 AND account_id = 60010`, storeID); n != 1 {
+		t.Error("種子改了店家的擁有者")
+	}
+}
+
 func TestDevSeedLeavesStoresOfNonSeedAccountsUntouched(t *testing.T) {
 	ctx := context.Background()
 	d := devSeedEnv(t)

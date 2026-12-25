@@ -15,8 +15,8 @@ WHERE store_id = $1
 FOR UPDATE;
 
 -- name: InsertPaymentAccount :execrows
-INSERT INTO payment.accounts (store_id, provider, requirement_collection, created_at, updated_at)
-VALUES (sqlc.arg(store_id), sqlc.arg(provider), sqlc.arg(requirement_collection), sqlc.arg(now), sqlc.arg(now))
+INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, created_at, updated_at)
+VALUES (sqlc.arg(store_id), sqlc.arg(owner_account_id), sqlc.arg(provider), sqlc.arg(requirement_collection), sqlc.arg(now), sqlc.arg(now))
 ON CONFLICT (store_id) DO NOTHING;
 
 -- name: MarkPaymentAccountCreateCalled :one

@@ -417,11 +417,10 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	skuGuard.bind(catalogModule)
 	box := newInbox(d, jc, log)
 	orderReads := ordering.NewReader(d, time.Now)
-	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, log)
+	payments := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, id, log)
 	sellerModule := newSeller(d, bus, jc, buyerModule, id, med, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
 	measureLookup.bind(sellerModule)
 	storeLookup.bind(sellerModule)
-	owners.bind(sellerModule)
 	if err := sellerModule.CheckKYCKeys(ctx); err != nil {
 		return nil, err
 	}
@@ -430,7 +429,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	} else if n > 0 {
 		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
 	}
-	delegationDeps := delegation.Deps{DB: d, Parties: accountParties(d), Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
+	delegationDeps := delegation.Deps{DB: d, StoreAccounts: seller.AccountLookup(d), Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, jc, sellerModule, buyerModule, orderReads, bus)
 	cartModule := newCart(d, jc, catalogModule, sellerModule, buyerModule)
 	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, log)
@@ -899,11 +898,10 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	skuGuard.bind(catalogModule)
 	box := newInbox(d, jc, log)
 	orderReads := ordering.NewReader(d, time.Now)
-	payments, owners := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, log)
+	payments := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, id, log)
 	sellerModule := newSeller(d, bus, jc, buyerModule, id, med, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
 	measureLookup.bind(sellerModule)
 	storeLookup.bind(sellerModule)
-	owners.bind(sellerModule)
 	if err := sellerModule.CheckKYCKeys(ctx); err != nil {
 		return nil, err
 	}
@@ -912,7 +910,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	} else if n > 0 {
 		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
 	}
-	delegationDeps := delegation.Deps{DB: d, Parties: accountParties(d), Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
+	delegationDeps := delegation.Deps{DB: d, StoreAccounts: seller.AccountLookup(d), Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, jc, sellerModule, buyerModule, orderReads, bus)
 	cartModule := newCart(d, jc, catalogModule, sellerModule, buyerModule)
 	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, log)

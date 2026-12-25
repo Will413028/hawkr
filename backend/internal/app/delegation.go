@@ -60,7 +60,7 @@ func newDelegationOffline(d *db.DB, bus *events.Bus, id *identity.Module, log *s
 		return nil, err
 	}
 	reader := seller.NewReader(d, time.Now)
-	deps := delegation.Deps{DB: d, Parties: accountParties(d), Identity: id, Seller: reader, NewID: uuid.NewV7, Now: time.Now, Logger: log}
+	deps := delegation.Deps{DB: d, StoreAccounts: seller.AccountLookup(d), Identity: id, Seller: reader, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	deps.Social = social.New(social.Deps{
 		DB: d, Parties: accountParties(d), Events: bus, Jobs: jc, Stores: reader, StoreBlocks: noStoreBlocks{},
 		ScheduleAuthorizers: scheduleAuthorizers(delegation.NewScheduleAuthorizer(deps)),

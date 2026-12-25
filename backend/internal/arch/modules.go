@@ -7,7 +7,7 @@ var Dependencies = map[string][]string{
 	"contentmatch":      {},
 	"identity":          {},
 	"media":             {},
-	"payment":           {},
+	"payment":           {"identity"},
 	"buyer":             {"identity", "media"},
 	"seller":            {"identity", "media", "payment", "buyer"},
 	"content":           {"media", "social", "catalog"},

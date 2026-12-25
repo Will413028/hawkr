@@ -132,10 +132,10 @@ func startMonolith(t *testing.T) *monolith {
 		Parties: partyfixture.DB(d),
 		DB:      d, Events: bus, Jobs: queue, Identity: id, Media: fakeMedia, KYCMAC: sealtest.MAC(t),
 		ProductStores: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log,
-		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log}),
+		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log}),
 	})
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noAccountOrders{}, Ordering: noAccountOrders{}, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
-	delegationDeps := delegation.Deps{Parties: partyfixture.DB(d), DB: d, Events: bus, Identity: id, Seller: sellers, NewID: uuid.NewV7, Now: time.Now, Logger: log}
+	delegationDeps := delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Events: bus, Identity: id, Seller: sellers, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	socialModule := social.New(social.Deps{
 		Parties: partyfixture.DB(d),
 		DB:      d, Events: bus, Media: ownerMedia{}, Fingerprints: fakeMedia, Jobs: queue, Buyers: buyers, Stores: sellers, StoreBlocks: sellers, NewID: uuid.NewV7, Now: time.Now, Logger: log,

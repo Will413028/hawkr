@@ -53,13 +53,13 @@ func TestNewHandlerRequiresDelegation(t *testing.T) {
 }
 
 func TestNewHandlerRequiresSeller(t *testing.T) {
-	if _, err := NewHandler(Deps{Delegation: delegation.New(delegation.Deps{Parties: unitParties(), Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}}), Deletion: &offboarding.Module{}}); err == nil {
+	if _, err := NewHandler(Deps{Delegation: delegation.New(delegation.Deps{StoreAccounts: unitParties().Stores, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}}), Deletion: &offboarding.Module{}}); err == nil {
 		t.Fatal("缺少 Seller 時應回傳組裝錯誤")
 	}
 }
 
 func TestNewHandlerRequiresDeletion(t *testing.T) {
-	if _, err := NewHandler(Deps{Delegation: delegation.New(delegation.Deps{Parties: unitParties(), Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}})}); err == nil {
+	if _, err := NewHandler(Deps{Delegation: delegation.New(delegation.Deps{StoreAccounts: unitParties().Stores, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}})}); err == nil {
 		t.Fatal("缺少 Deletion 時應回傳組裝錯誤")
 	}
 }

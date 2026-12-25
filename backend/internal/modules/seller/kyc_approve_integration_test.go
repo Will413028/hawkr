@@ -97,3 +97,15 @@ func TestApproveIsAtomicWithTheAccountRequest(t *testing.T) {
 		t.Fatalf("application is no longer SUBMITTED")
 	}
 }
+
+func TestApproveRequestsThePaymentAccountForTheStoreOwner(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	accountID, s := f.approvedStore(t)
+	if accountID == s.StoreID {
+		t.Fatalf("帳號與店家編號相同，分不出傳錯：%d", accountID)
+	}
+	if n := f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id=$1 AND owner_account_id=$2", s.StoreID, accountID); n != 1 {
+		t.Fatalf("payment account of store %d does not belong to account %d", s.StoreID, accountID)
+	}
+}

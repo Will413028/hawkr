@@ -479,7 +479,7 @@ func TestAnAccountActivatedWhileTheSettlementWaitsGetsItsOrdersTransferred(t *te
 		t.Fatalf("等帳戶開通的訂單 %d 張：%v", n, err)
 	}
 	f.owners.setEmail(7, "seller@example.com")
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.RequestAccount(ctx, 7, f.now) }))
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.RequestAccount(ctx, 7, ownerAccountOf(7), f.now) }))
 	must(t, f.module.EnsureAccount(ctx, 7, false))
 	a, err := f.module.Account(ctx, 7)
 	must(t, err)
@@ -682,7 +682,7 @@ func TestAnAccountActivatedWhileTheSettlementIsAtTheInactiveStepStillGetsTheTran
 	f.paidPayment(t, "S-25", 100)
 	f.release(t, "S-25")
 	f.owners.setEmail(7, "seller@example.com")
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.RequestAccount(ctx, 7, f.now) }))
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.RequestAccount(ctx, 7, ownerAccountOf(7), f.now) }))
 	must(t, f.module.EnsureAccount(ctx, 7, false))
 	a, err := f.module.Account(ctx, 7)
 	must(t, err)

@@ -94,7 +94,7 @@ func newModule(d *db.DB, bus *events.Bus, now func() time.Time, storeCode func(t
 	}
 	queue := enqueuer{}
 	identityModule := identity.New(identity.Deps{DB: d, Events: bus, Now: now, Logger: discardLogger()})
-	payments := payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Events: bus, Jobs: queue, Audit: adminaudit.New(d, now), Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	payments := payment.New(payment.Deps{DB: d, Events: bus, Jobs: queue, Audit: adminaudit.New(d, now), Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	mac, err := seal.ParseMAC("fixture:" + base64.StdEncoding.EncodeToString([]byte(strings.Repeat("s", 32))))
 	if err != nil {
 		return nil, err

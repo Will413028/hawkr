@@ -48,8 +48,8 @@ func newDelegatedShipping(t *testing.T) *delegatedShipping {
 	w := newQuoteWorld(t)
 	log := slog.New(slog.DiscardHandler)
 	m := newDelegation(w.modules.bus, delegation.Deps{
-		Parties: partyfixture.DB(w.d),
-		DB:      w.d, Identity: w.modules.accounts, Seller: w.sellers, Social: noSocial{}, NewID: uuid.NewV7, Now: time.Now, Logger: log,
+		StoreAccounts: partyfixture.DB(w.d).Stores,
+		DB:            w.d, Identity: w.modules.accounts, Seller: w.sellers, Social: noSocial{}, NewID: uuid.NewV7, Now: time.Now, Logger: log,
 	})
 	subscribeDelegation(w.modules.bus, m)
 	st, err := w.sellers.Store(w.ctx, w.storeID)

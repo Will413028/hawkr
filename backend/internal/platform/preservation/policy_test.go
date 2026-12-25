@@ -19,6 +19,8 @@ func TestGateConstructorsRefuseMissingDependencies(t *testing.T) {
 		"full without registry":      func() { preservation.NewGate(nil, preservation.PartyAccounts{Buyers: noAccounts, Stores: noAccounts}) },
 		"buyer without lookup":       func() { preservation.NewBuyerGate(registry, nil) },
 		"buyer without registry":     func() { preservation.NewBuyerGate(nil, noAccounts) },
+		"store without lookup":       func() { preservation.NewStoreGate(registry, nil) },
+		"store without registry":     func() { preservation.NewStoreGate(nil, noAccounts) },
 		"account without a registry": func() { preservation.NewAccountGate(nil) },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -46,6 +48,7 @@ func TestPartialGatesRefuseSubjectsTheyCannotCheck(t *testing.T) {
 		"account gate, buyers": {account, buyers},
 		"account gate, stores": {account, stores},
 		"buyer gate, stores":   {buyer, stores},
+		"store gate, buyers":   {preservation.NewStoreGate(registry, noAccounts), buyers},
 	} {
 		for _, rows := range [][]int64{nil, {1}} {
 			free, held, err := c.policy.Split(t.Context(), c.gate, rows)

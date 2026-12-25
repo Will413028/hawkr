@@ -138,7 +138,7 @@ func (f *fixture) deps() Deps {
 	if f.realSocial == nil {
 		parties = partyfixture.Each(noBuyerAccount, func(_ context.Context, storeID int64) (int64, error) { return -storeID, nil })
 	}
-	return Deps{Parties: parties, DB: f.db, Events: f.bus, Identity: f.identity, Seller: fakeSeller{f}, Social: f.social,
+	return Deps{StoreAccounts: parties.Stores, DB: f.db, Events: f.bus, Identity: f.identity, Seller: fakeSeller{f}, Social: f.social,
 		NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 }
 

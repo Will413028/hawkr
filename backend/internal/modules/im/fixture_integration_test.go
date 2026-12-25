@@ -268,7 +268,7 @@ func setup(t *testing.T) *fixture {
 	bus := f.bus
 	identityModule := identity.New(identity.Deps{DB: database, Events: bus, Now: f.clock, Logger: logger})
 	f.stores.owner = seller.New(seller.Deps{Parties: partyfixture.DB(database), KYCMAC: sealtest.MAC(t), DB: database, Events: bus, Jobs: f.jobs, Identity: identityModule, Media: f.media, ProductStores: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: logger,
-		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(database), DB: database, Audit: adminaudit.New(database, f.clock), Events: bus, Jobs: f.jobs, Now: f.clock, Logger: logger})})
+		Payment: payment.New(payment.Deps{DB: database, Audit: adminaudit.New(database, f.clock), Events: bus, Jobs: f.jobs, Now: f.clock, Logger: logger})})
 	seedBuyers(t, database, []int64{b1, b2, 5, 7})
 	for i := range 2 {
 		accountID, err := sellerfixture.NewAccount(context.Background(), database, f.clock())

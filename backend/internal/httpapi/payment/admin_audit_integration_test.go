@@ -13,8 +13,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
-
 	"connectrpc.com/connect"
 	"github.com/riverqueue/river"
 	"google.golang.org/genproto/googleapis/type/date"
@@ -45,8 +43,8 @@ func (discardQueue) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) e
 
 type activeOwners struct{}
 
-func (activeOwners) OwnerContactEmail(context.Context, int64) (string, bool, error) {
-	return "seller@example.com", true, nil
+func (activeOwners) ContactEmail(context.Context, int64) (identity.ContactEmail, bool, error) {
+	return identity.ContactEmail{Address: "seller@example.com"}, true, nil
 }
 
 func TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller(t *testing.T) {
@@ -63,9 +61,8 @@ func TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller(t *testing.T) {
 	audit := adminaudit.New(d, clock)
 	owners := activeOwners{}
 	m := payment.New(payment.Deps{
-		Parties: partyfixture.Each(nil, func(_ context.Context, storeID int64) (int64, error) { return -storeID, nil }),
-		DB:      d, Events: events.NewBus(), Jobs: discardQueue{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}),
-		Audit: audit, Provider: payment.NewFake(), Owners: owners, Now: clock, Logger: log,
+		DB: d, Events: events.NewBus(), Jobs: discardQueue{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}),
+		Audit: audit, Provider: payment.NewFake(), Identity: owners, Now: clock, Logger: log,
 		Charge: payment.NewChargeFake(),
 	})
 	path, handler := paymentv1alpha1connect.NewPaymentAdminServiceHandler(NewAdmin(m))
@@ -84,13 +81,13 @@ func TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	const insertRow = `INSERT INTO payment.accounts (store_id, provider, requirement_collection, created_at, updated_at, %s) VALUES ($1, 'fake', 'PROVIDER', $2, $2, $3)`
+	const insertRow = `INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, created_at, updated_at, %s) VALUES ($1, $1, 'fake', 'PROVIDER', $2, $2, $3)`
 	failedRow := func(store int64) {
 		exec(strings.Replace(insertRow, "%s", "create_failed_at", 1), store, now, now)
 	}
 	blockedRow := func(store int64) {
-		exec(`INSERT INTO payment.accounts (store_id, provider, requirement_collection, created_at, updated_at, purge_pending_at, purge_blocked_at, purge_blocked_reason)
-VALUES ($1, 'fake', 'PROVIDER', $2, $2, $2, $2, 'provider_refused：no')`, store, now)
+		exec(`INSERT INTO payment.accounts (store_id, owner_account_id, provider, requirement_collection, created_at, updated_at, purge_pending_at, purge_blocked_at, purge_blocked_reason)
+VALUES ($1, $1, 'fake', 'PROVIDER', $2, $2, $2, $2, 'provider_refused：no')`, store, now)
 	}
 	account := func(store int64, err error) (string, string, error) {
 		return "payment_account", rpc.FormatID(store), err
@@ -275,9 +272,8 @@ func TestAnomalyOnlyListsEveryRefundAPersonMustHandle(t *testing.T) {
 	clock := func() time.Time { return now }
 	log := slog.New(slog.DiscardHandler)
 	m := payment.New(payment.Deps{
-		Parties: partyfixture.Each(nil, func(_ context.Context, storeID int64) (int64, error) { return -storeID, nil }),
-		DB:      d, Events: events.NewBus(), Jobs: discardQueue{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}),
-		Audit: adminaudit.New(d, clock), Provider: payment.NewFake(), Owners: activeOwners{}, Now: clock, Logger: log,
+		DB: d, Events: events.NewBus(), Jobs: discardQueue{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}),
+		Audit: adminaudit.New(d, clock), Provider: payment.NewFake(), Identity: activeOwners{}, Now: clock, Logger: log,
 		Charge: payment.NewChargeFake(),
 	})
 	ctx := context.Background()

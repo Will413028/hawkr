@@ -333,7 +333,7 @@ func (s *Service) Approve(ctx context.Context, in model.ApproveKYCInput) (model.
 		if err != nil {
 			return err
 		}
-		if err := s.d.Payment.RequestAccount(ctx, row.StoreID, now); err != nil {
+		if err := s.d.Payment.RequestAccount(ctx, row.StoreID, locked.AccountID, now); err != nil {
 			return err
 		}
 		err = events.Publish(ctx, s.d.Events, model.KYCApproved{

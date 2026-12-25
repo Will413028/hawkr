@@ -5,6 +5,8 @@ package seller_test
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/catalog/catalogtest"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"io"
 	"log/slog"
 	"net/http"
@@ -91,10 +93,6 @@ func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, e
 	return nil, nil
 }
 
-func (noProducts) ShippingProfileUsage(context.Context, int64) (map[int64]int64, error) {
-	return map[int64]int64{}, nil
-}
-
 type fixture struct {
 	app        sellerconnect.SellerAppServiceClient
 	other      sellerconnect.SellerAppServiceClient
@@ -131,7 +129,7 @@ func clientOptions(token string) []connect.ClientOption {
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	ctx := context.Background()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "payment", Dir: payment.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "idempotency", Dir: idempotency.Migrations()}, migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}))
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "media", Dir: media.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "payment", Dir: payment.Migrations()}, migrate.Module{Name: "delegation", Dir: delegation.Migrations()}, migrate.Module{Name: "idempotency", Dir: idempotency.Migrations()}, migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: "catalog", Dir: catalogmod.Migrations()}))
 	queue, err := jobs.NewInsertOnly(d)
 	if err != nil {
 		t.Fatal(err)
@@ -170,7 +168,7 @@ func setup(t *testing.T) *fixture {
 	}
 	registry := &fakeRegistry{}
 	kycMAC := sealtest.MAC(t)
-	payments := payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})
+	payments := payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})
 	staged := newStagedMedia()
 	m := seller.New(seller.Deps{
 		Parties: partyfixture.DB(d),
@@ -183,10 +181,10 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
-	delegations := delegation.New(delegation.Deps{Parties: partyfixture.DB(d), DB: d, Events: bus, Identity: id, Seller: m, Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	delegations := delegation.New(delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Events: bus, Identity: id, Seller: m, Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnStoreProfileUpdated)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnStoreProfileUpdateRepeated)
-	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now}), Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now}), Procurement: &procurement.Module{}, Catalog: catalogtest.NewWithDB(t, d).Module, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},
 		Ready: d.Ping, Identity: id, Seller: m, Buyer: buyers, Images: images, Logger: log,
 		Deletion: &offboarding.Module{}, Delegation: delegations, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: noClosingOrders{}, DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: payments, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 	})

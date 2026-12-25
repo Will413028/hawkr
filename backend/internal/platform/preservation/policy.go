@@ -33,6 +33,13 @@ func NewBuyerGate(registry *Registry, buyers func(context.Context, []int64) (map
 	return newGate(registry, PartyAccounts{Buyers: buyers})
 }
 
+func NewStoreGate(registry *Registry, stores func(context.Context, []int64) (map[int64]int64, error)) Gate {
+	if stores == nil {
+		panic("preservation: store account lookup is required")
+	}
+	return newGate(registry, PartyAccounts{Stores: stores})
+}
+
 func NewAccountGate(registry *Registry) Gate {
 	return newGate(registry, PartyAccounts{})
 }

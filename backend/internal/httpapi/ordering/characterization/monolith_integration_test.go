@@ -84,8 +84,8 @@ func (noMatches) Candidates(context.Context, db.DBTX, time.Time, int64, contentk
 
 type noOwners struct{}
 
-func (noOwners) OwnerContactEmail(context.Context, int64) (string, bool, error) {
-	return "", false, nil
+func (noOwners) ContactEmail(context.Context, int64) (identity.ContactEmail, bool, error) {
+	return identity.ContactEmail{}, false, nil
 }
 
 type noReviewOrders struct{}
@@ -231,9 +231,8 @@ func startMonolith(t *testing.T) *monolith {
 	crt := cart.New(cart.Deps{Parties: partyfixture.DB(d), DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: m.now})
 	coup := coupon.New(coupon.Deps{Parties: partyfixture.DB(d), DB: d, StoreFacts: couponStores{sellers}, Spending: ordering.NewReader(d, m.now), Buyers: couponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: m.now})
 	payments := payment.New(payment.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Jobs: queue, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: m.now, Logger: log}), Audit: audit,
-		Provider: payment.NewFake(), Owners: noOwners{}, Charge: m.charge, Now: m.now, Logger: log,
+		DB: d, Events: bus, Jobs: queue, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: m.now, Logger: log}), Audit: audit,
+		Provider: payment.NewFake(), Identity: noOwners{}, Charge: m.charge, Now: m.now, Logger: log,
 	})
 	ord := ordering.New(ordering.Deps{
 		Parties: partyfixture.DB(d),
@@ -274,7 +273,7 @@ func startMonolith(t *testing.T) *monolith {
 	h, err := httpapi.NewHandler(httpapi.Deps{
 		Ready: d.Ping, Identity: id, Buyer: buyers, Seller: sellers, Catalog: cat, Ordering: ord, Payment: payments, Review: reviews, Cart: crt, Coupon: coup,
 		Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: m.now}), Images: images, Logger: log, Deletion: deletion,
-		Delegation: delegation.New(delegation.Deps{Parties: partyfixture.DB(d), Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: sellers, Social: &social.Module{}, Now: m.now, Logger: log}),
+		Delegation: delegation.New(delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: sellers, Social: &social.Module{}, Now: m.now, Logger: log}),
 		Stats:      ch.Stats(t), WebOrigin: ch.WebOrigin(t), ClosingOrders: ordering.NewReader(d, m.now), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,
 		BuyerPorts:  httpbuyer.Ports{Stores: sellers},
 		Procurement: &procurement.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},

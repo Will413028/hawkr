@@ -5,6 +5,7 @@ CREATE SCHEMA payment;
 
 CREATE TABLE payment.accounts (
     store_id               BIGINT      PRIMARY KEY,
+    owner_account_id       BIGINT      NOT NULL,
     provider               TEXT        NOT NULL,
     external_account_id    TEXT,
     requirement_collection TEXT        NOT NULL,
@@ -30,6 +31,7 @@ CREATE TABLE payment.accounts (
     first_activated_at     TIMESTAMPTZ,
     purge_deferred_at      TIMESTAMPTZ,
     CONSTRAINT accounts_store_id_check CHECK (store_id > 0),
+    CONSTRAINT accounts_owner_account_id_check CHECK (owner_account_id > 0),
     CONSTRAINT accounts_provider_check CHECK (provider ~ '^[a-z][a-z0-9_]{0,39}$'),
     CONSTRAINT accounts_external_id_check CHECK (external_account_id IS NULL OR char_length(external_account_id) BETWEEN 1 AND 255),
     CONSTRAINT accounts_collection_check CHECK (requirement_collection IN ('PROVIDER', 'PLATFORM')),

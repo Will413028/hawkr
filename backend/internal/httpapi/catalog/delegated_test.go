@@ -580,7 +580,7 @@ func TestPublishAndUnpublishSetTheTargetStatusWithTheEtag(t *testing.T) {
 func TestADelegationDenialInsideTheWriteIsNotStoredForReplay(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
-	revoked := moddelegation.New(moddelegation.Deps{Parties: unitParties(), Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}}).
+	revoked := moddelegation.New(moddelegation.Deps{StoreAccounts: unitParties().Stores, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}}).
 		CheckDelegated(t.Context(), moddelegation.DelegatedCaller{Session: moddelegation.DelegationSession{Status: moddelegation.DelegationRevoked}})
 	if _, ok := moddelegation.DelegationDenialOf(revoked); !ok {
 		t.Fatalf("撤銷的 session 應回代行拒絕：%v", revoked)

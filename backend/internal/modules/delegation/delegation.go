@@ -45,15 +45,15 @@ type Social interface {
 }
 
 type Deps struct {
-	DB       *db.DB
-	Events   *events.Bus
-	Identity *identity.Module
-	Seller   Seller
-	Parties  preservation.PartyAccounts
-	Social   Social
-	NewID    func() uuid.UUID
-	Now      func() time.Time
-	Logger   *slog.Logger
+	DB            *db.DB
+	Events        *events.Bus
+	Identity      *identity.Module
+	Seller        Seller
+	StoreAccounts func(context.Context, []int64) (map[int64]int64, error)
+	Social        Social
+	NewID         func() uuid.UUID
+	Now           func() time.Time
+	Logger        *slog.Logger
 }
 
 type auditor interface {
@@ -145,7 +145,7 @@ func New(d Deps) *Module {
 		Now: d.Now, Logger: d.Logger,
 	})
 	auditModule := audit.New(audit.Deps{
-		DB: d.DB, Events: d.Events, Session: s, NewID: d.NewID, Now: d.Now, Gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties),
+		DB: d.DB, Events: d.Events, Session: s, NewID: d.NewID, Now: d.Now, Gate: preservation.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts),
 	})
 	cancelStoreSchedules := func(ctx context.Context, storeID int64) error {
 		_, err := d.Social.CancelDelegatedSchedulesOfStore(ctx, storeID, social.CancelAuthorityLost)

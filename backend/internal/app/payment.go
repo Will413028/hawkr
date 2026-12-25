@@ -12,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -151,25 +150,6 @@ func readChargeStripeConfig(e *config.Env, log *slog.Logger) (cfg chargeStripeCo
 	return cfg, true
 }
 
-type sellerOwners struct{ m *seller.Module }
-
-func (o *sellerOwners) bind(m *seller.Module) { o.m = m }
-
-func (o *sellerOwners) OwnerContactEmail(ctx context.Context, storeID int64) (string, bool, error) {
-	return o.m.OwnerContactEmail(ctx, storeID)
-}
-
-func (o *sellerOwners) storeOpen(ctx context.Context, storeID int64) (bool, error) {
-	s, err := o.m.Store(ctx, storeID)
-	if apperr.KindOf(err) == apperr.KindNotFound {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return s.Status != seller.Closed, nil
-}
-
 func newInbox(d *db.DB, jc jobs.Enqueuer, log *slog.Logger) *inbox.Inbox {
 	return inbox.New(inbox.Deps{DB: d, Jobs: jc, Now: time.Now, Logger: log})
 }
@@ -178,9 +158,8 @@ func newIdempotency(d *db.DB) *idempotency.Store {
 	return idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now})
 }
 
-func newPayment(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, box *inbox.Inbox, provider payment.Provider, charge payment.ChargeProvider, log *slog.Logger) (*payment.Module, *sellerOwners) {
-	owners := &sellerOwners{}
-	return payment.New(payment.Deps{DB: d, Parties: accountParties(d), Events: bus, Jobs: jc, Inbox: box, Audit: adminaudit.New(d, time.Now), Provider: provider, Charge: charge, Owners: owners, Now: time.Now, Logger: log}), owners
+func newPayment(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, box *inbox.Inbox, provider payment.Provider, charge payment.ChargeProvider, id payment.Identity, log *slog.Logger) *payment.Module {
+	return payment.New(payment.Deps{DB: d, Events: bus, Jobs: jc, Inbox: box, Audit: adminaudit.New(d, time.Now), Provider: provider, Charge: charge, Identity: id, Now: time.Now, Logger: log})
 }
 
 func subscribePaymentStoreState(bus *events.Bus, module *payment.Module) {
@@ -202,9 +181,13 @@ func (discardJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) er
 
 func seedPaymentAccounts(ctx context.Context, c *sellerCommand, fake *payment.Fake, storeIDs []int64, out io.Writer) error {
 	jc := discardJobs{}
-	m := payment.New(payment.Deps{DB: c.DB, Parties: accountParties(c.DB), Audit: adminaudit.New(c.DB, time.Now), Events: c.Bus, Jobs: jc, Inbox: newInbox(c.DB, jc, c.Logger), Provider: fake, Owners: c.Owners, Now: time.Now, Logger: c.Logger})
+	m := payment.New(payment.Deps{DB: c.DB, Audit: adminaudit.New(c.DB, time.Now), Events: c.Bus, Jobs: jc, Inbox: newInbox(c.DB, jc, c.Logger), Provider: fake, Identity: c.Identity, Now: time.Now, Logger: c.Logger})
 	for _, id := range storeIDs {
-		if err := c.DB.InTx(ctx, func(ctx context.Context) error { return m.RequestAccount(ctx, id, time.Now().UTC()) }); err != nil {
+		s, err := c.Seller.Store(ctx, id)
+		if err != nil {
+			return fmt.Errorf("讀取種子店家 %d：%w", id, err)
+		}
+		if err := c.DB.InTx(ctx, func(ctx context.Context) error { return m.RequestAccount(ctx, id, s.AccountID, time.Now().UTC()) }); err != nil {
 			return fmt.Errorf("種子店家 %d 的收款帳戶：%w", id, err)
 		}
 		if err := m.EnsureAccount(ctx, id, false); err != nil {
@@ -226,9 +209,7 @@ func seedPaymentAccounts(ctx context.Context, c *sellerCommand, fake *payment.Fa
 		if acct.Status != payment.StatusNotCreated {
 			continue
 		}
-		if active, err := c.Owners.storeOpen(ctx, id); err != nil {
-			return err
-		} else if active {
+		if s.Status != seller.Closed {
 			return fmt.Errorf("種子店家 %d 的收款帳戶沒有外部帳戶（建立沒有完成）", id)
 		}
 	}

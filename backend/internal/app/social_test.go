@@ -28,7 +28,7 @@ func (fakeSocialSellers) MeasureLinkedAccountIDs(context.Context, db.DBTX, uuid.
 }
 
 func TestNewSocialWiresStoreBlocks(t *testing.T) {
-	if newSocial(nil, events.NewBus(), nil, nil, fakeSocialSellers{}, nil, nil, socialProducts{}, delegation.NewScheduleAuthorizer(delegation.Deps{Parties: unitParties(), Events: events.NewBus(), NewID: uuid.NewV7, Seller: fakeSocialSellers{}}), nil) == nil {
+	if newSocial(nil, events.NewBus(), nil, nil, fakeSocialSellers{}, nil, nil, socialProducts{}, delegation.NewScheduleAuthorizer(delegation.Deps{StoreAccounts: unitParties().Stores, Events: events.NewBus(), NewID: uuid.NewV7, Seller: fakeSocialSellers{}}), nil) == nil {
 		t.Fatal("newSocial 要回傳模組")
 	}
 }

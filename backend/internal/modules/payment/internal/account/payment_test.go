@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -134,8 +135,8 @@ func (noopJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error
 
 type activeOwners struct{}
 
-func (activeOwners) OwnerContactEmail(context.Context, int64) (string, bool, error) {
-	return "owner@example.com", true, nil
+func (activeOwners) ContactEmail(context.Context, int64) (identity.ContactEmail, bool, error) {
+	return identity.ContactEmail{Address: "owner@example.com"}, true, nil
 }
 
 func TestNewRequiresOwnersAndRegistersTheProviderWithTheInbox(t *testing.T) {
@@ -146,12 +147,12 @@ func TestNewRequiresOwnersAndRegistersTheProviderWithTheInbox(t *testing.T) {
 	func() {
 		defer func() {
 			if recover() == nil {
-				t.Fatal("缺 Owners 沒有 panic")
+				t.Fatal("缺 Identity 沒有 panic")
 			}
 		}()
 		New(d)
 	}()
-	d.Owners = activeOwners{}
+	d.Identity = activeOwners{}
 	New(d)
 	func() {
 		defer func() {
@@ -273,7 +274,7 @@ func TestRequestOutcomeRejectsAMarkedRow(t *testing.T) {
 		"已標記、沒有外部 ID": {store.PaymentAccount{PurgePendingAt: &now}, false, true},
 		"已標記、有外部 ID":  {store.PaymentAccount{PurgePendingAt: &now, ExternalAccountID: &a}, false, true},
 	} {
-		enqueue, err := requestOutcome(tc.row)
+		enqueue, err := requestOutcome(tc.row, tc.row.OwnerAccountID)
 		if tc.fail != (apperr.KindOf(err) == apperr.KindFailedPrecondition) || (!tc.fail && err != nil) || enqueue != tc.enqueue {
 			t.Errorf("%s：enqueue=%v err=%v", name, enqueue, err)
 		}
@@ -306,6 +307,51 @@ func TestUnresolvedExpiredOnlyForCalledRowsWithoutAnIDPastTheDeadline(t *testing
 		}
 		if got := ToModel(tc.row, now).CreateUnresolved; got != tc.wantModel {
 			t.Errorf("%s：CreateUnresolved=%v，want %v", name, got, tc.wantModel)
+		}
+	}
+}
+
+func TestRequestOutcomeRefusesAnotherOwnerAccount(t *testing.T) {
+	enqueue, err := requestOutcome(store.PaymentAccount{StoreID: 1, OwnerAccountID: 2}, 3)
+	if err == nil || enqueue {
+		t.Fatalf("帳號不符：enqueue=%v err=%v", enqueue, err)
+	}
+	if _, err := requestOutcome(store.PaymentAccount{StoreID: 1, OwnerAccountID: 2}, 2); err != nil {
+		t.Fatalf("帳號相符：%v", err)
+	}
+}
+
+type contactIdentity struct {
+	asked *int64
+	email identity.ContactEmail
+	ok    bool
+	err   error
+}
+
+func (f contactIdentity) ContactEmail(_ context.Context, accountID int64) (identity.ContactEmail, bool, error) {
+	*f.asked = accountID
+	return f.email, f.ok, f.err
+}
+
+func TestContactEmailAsksIdentityAndTreatsAMissingAccountAsNoEmail(t *testing.T) {
+	boom := errors.New("boom")
+	for name, tc := range map[string]struct {
+		identity contactIdentity
+		email    string
+		ok       bool
+		err      error
+	}{
+		"有信箱":   {contactIdentity{email: identity.ContactEmail{Address: "a@example.com"}, ok: true}, "a@example.com", true, nil},
+		"沒有信箱":  {contactIdentity{}, "", false, nil},
+		"找不到帳號": {contactIdentity{err: apperr.DeveloperOnly(apperr.KindNotFound, "no account")}, "", false, nil},
+		"查詢失敗":  {contactIdentity{err: boom}, "", false, boom},
+	} {
+		var asked int64
+		tc.identity.asked = &asked
+		s := &Service{d: Deps{Identity: tc.identity}}
+		email, ok, err := s.contactEmail(context.Background(), 42)
+		if asked != 42 || email != tc.email || ok != tc.ok || !errors.Is(err, tc.err) {
+			t.Errorf("%s: asked=%d email=%q ok=%v err=%v", name, asked, email, ok, err)
 		}
 	}
 }

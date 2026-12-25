@@ -84,7 +84,7 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 		Parties: partyfixture.DB(d),
 		DB:      d, Events: bus, Jobs: queue, Identity: accounts, Media: noMedia{}, ProductStores: &productStoresStub{}, Registry: noRegistry{},
 		KYCMAC: sealtest.MAC(t), Now: clock, Logger: logger, Calendar: calendar, ContentMatch: matcher, Audit: audit,
-		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: audit, Events: bus, Jobs: queue, Now: clock, Logger: logger}),
+		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: clock, Logger: logger}),
 	})
 	lookup := &sellerMeasureLookup{module: f.seller}
 	storeLookup := &sellerStoreAccountLookup{module: f.seller}

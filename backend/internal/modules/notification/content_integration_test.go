@@ -70,7 +70,7 @@ func setupContent(t *testing.T, missing map[int64]bool) *fixture {
 	sl := seller.New(seller.Deps{
 		Parties: partyfixture.DB(d),
 		KYCMAC:  sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
-		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log}),
+		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log}),
 	})
 	resolver := NewResolver(buyers, sl, &fakeReporters{})
 	rec := &recorder{}

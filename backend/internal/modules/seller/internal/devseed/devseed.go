@@ -142,7 +142,7 @@ INSERT INTO seller.stores (
 ) OVERRIDING SYSTEM VALUE
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, true, $15, $15, $16, $17, $18, $19)
 ON CONFLICT (store_id) DO UPDATE SET
-    store_code = EXCLUDED.store_code, account_id = EXCLUDED.account_id,
+    store_code = EXCLUDED.store_code,
     version = seller.stores.version + 1,
     store_name = EXCLUDED.store_name, description = EXCLUDED.description, contact_phone = EXCLUDED.contact_phone,
     contact_name = EXCLUDED.contact_name, contact_mobile = EXCLUDED.contact_mobile, support_email = EXCLUDED.support_email,
@@ -170,6 +170,12 @@ SELECT store_id, account_id, store_code FROM seller.stores
 WHERE store_id <> ALL($1)
   AND (store_code = ANY($2) OR (status <> 'CLOSED' AND account_id = ANY($3)))
 ORDER BY store_id`
+
+const reownedStoresSQL = `
+SELECT s.store_id, s.account_id, seed.account_id
+FROM seller.stores s JOIN unnest($1::bigint[], $2::bigint[]) AS seed (store_id, account_id) USING (store_id)
+WHERE s.account_id <> seed.account_id
+ORDER BY 1`
 
 const lifecycleStatesSQL = `
 SELECT s.store_id, '店家狀態 ' || s.status || CASE WHEN s.current_closed_at IS NOT NULL THEN '（已有關閉紀錄）' ELSE '' END FROM seller.stores s
@@ -242,7 +248,7 @@ func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []i
 	if err := validate(stores); err != nil {
 		return err
 	}
-	ids, codes := make([]int64, len(stores)), make([]int64, len(stores))
+	ids, codes, owners := make([]int64, len(stores)), make([]int64, len(stores)), make([]int64, len(stores))
 	for _, st := range stores {
 		if !slices.Contains(seedAccountIDs, st.AccountID) {
 			return fmt.Errorf("seller：種子店家 %d 的擁有者帳號 %d 不在種子帳號清單內", st.StoreID, st.AccountID)
@@ -250,7 +256,7 @@ func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []i
 	}
 	accountIDs := seedAccountIDs
 	for i, st := range stores {
-		ids[i], codes[i] = st.StoreID, st.StoreCode
+		ids[i], codes[i], owners[i] = st.StoreID, st.StoreCode, st.AccountID
 	}
 	conflicts, err := lines(ctx, conn, conflictingStoresSQL, func(rows scanner) (string, error) {
 		var id, account, code int64
@@ -259,6 +265,16 @@ func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []i
 		}
 		return fmt.Sprintf("  店家 %d（帳號 %d、store_code %d）", id, account, code), nil
 	}, ids, codes, accountIDs)
+	if err != nil {
+		return err
+	}
+	reowned, err := lines(ctx, conn, reownedStoresSQL, func(rows scanner) (string, error) {
+		var id, current, want int64
+		if err := rows.Scan(&id, &current, &want); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("  種子店家 %d：資料庫裡屬於帳號 %d，種子要的是帳號 %d", id, current, want), nil
+	}, ids, owners)
 	if err != nil {
 		return err
 	}
@@ -307,6 +323,9 @@ func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []i
 	if len(conflicts) > 0 {
 		sections = append(sections, "下列店家是種子帳號名下種子以外的未關閉店家，或佔用種子的 store_code；種子店家寫入會撞上一帳號一家店。\n"+strings.Join(conflicts, "\n")+"\n"+
 			"請重建本機資料庫；手動測試改用 make dev-token 不帶 -account 建立的新帳號（.agents/skills/backend-e2e-verify/SKILL.md §2），不要用種子的固定帳號")
+	}
+	if len(reowned) > 0 {
+		sections = append(sections, "下列種子店家在資料庫裡屬於別的帳號；店家不換擁有者，收款帳戶記的帳號會對不上。\n"+strings.Join(reowned, "\n")+"\n請重建本機資料庫")
 	}
 	if len(states) > 0 {
 		sections = append(sections, "種子店家或種子帳號（含只當買家的種子帳號）名下的店家有還在進行的生命週期狀態；它們有下游消費者（事件、停權期間、刪帳流程），種子不繞過它們去還原。\n"+strings.Join(states, "\n")+"\n"+

@@ -184,14 +184,14 @@
     - （改）`ordering` 在原本 8 個呼叫點以 `events.PublishRequired` 發 `SellerOrdersChanged`（店家編號），`notification` 以具名訂閱在同一個交易送 `pg_notify`，serve 與 worker 都要接，漏接時回錯誤（和現在沒綁定時一樣）；（刪）`SellerWorkspace` port、`internal/app` 的 `sellerWorkspace` 與它的 `bind`。不改由既有業務事件推出：哪些轉移會改變賣家清單由 `ordering` 決定，新增業務事件時不必記得改 `notification`。
     - （改）`internal/httpapi/seller` 直接向 `catalog` 問每個運送設定有幾件商品；（刪）`seller` 的 `ProfileProducts` port 與 `ShippingProfileUsage`。
     - （改）`seller` 的封鎖補清改成和其他模組一樣在自己的查詢讀 `buyer.pub_erasable_buyers()`；（刪）`ErasableBuyers` 注入與 `buyer.ErasableBuyerIDs`。登記正向邊 `seller`→`buyer`：無環，鎖順序裡 `buyer` 已在 `seller` 之前。`BlockBuyer` 維持不查買家（對不存在或已關閉的買家沒有效果，handler 已把關）。
-    - 文件：`docs/modules/seller/` 兩處「seller 不依賴 buyer」、`docs/modules/notification.md`、`docs/modules/ordering/aftersales.md`、`notification/AGENTS.md`。
+    - 文件：`backend/docs/modules/seller/` 兩處「seller 不依賴 buyer」、`backend/docs/modules/notification.md`、`backend/docs/modules/ordering/aftersales.md`、`notification/AGENTS.md`。
   - 7-1b `payment` 不再往上問（`payment`、`seller`、`delegation`、`platform/preservation`；D14）：
     - （改）`payment.accounts` 新增 `owner_account_id`（NOT NULL），由 `seller` 往下呼叫 `RequestAccount` 時帶入。必要條件：法律保留以帳號為準，而 `payment` 的列只有店家編號。系統從未上線，migration 不補既有列；本機資料庫有舊列時重建。
     - （改）`payment` 的保留判斷改用自己的對照，同時檢查店家與帳號兩種保留的行為不變；（刪）`payment.Deps.Parties`。
     - （改）建立收款帳戶時用 `owner_account_id` 直接向 `identity` 問聯絡信箱，登記正向邊 `payment`→`identity`（無環，鎖順序裡 `identity` 最先）；（刪）`Owners` port、`internal/app` 的 `sellerOwners.OwnerContactEmail` 與它的 `bind`、`seller.OwnerContactEmail`。
     - 守門：`stores.account_id` 不可改，加一個檢查讓任何改它的查詢失敗，否則記下來的值會過期。
     - （改）`preservation` 加只收店家查詢的 gate（比照 `NewBuyerGate`）；`delegation` 只注入店家查詢。
-    - 文件：`docs/modules/payment*`、`docs/modules/seller/`、`payment` 的 `AGENTS.md` 與 `CARRYOVER.md`。
+    - 文件：`backend/docs/modules/payment*`、`backend/docs/modules/seller/`、`payment` 的 `AGENTS.md` 與 `CARRYOVER.md`。
   - 7-1c 只注入用得到的查詢與商品判斷（`cart`、`assistant`、`catalog`、`notification`、`social`）：
     - （改）前四個模組的 `Parties` 只收保留規則有宣告的那一半，否則沒用的邊會被算成有用到。
     - （改）`socialProducts.VerifyProduct` 的「可不可以掛這件商品」判斷搬進 `catalog` 的方法；`internal/app` 只剩錯誤轉換。

@@ -110,7 +110,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	box := newInbox(d, queue, logger)
 	provider := payment.NewFake()
 	provider.AutoActive = true
-	payments, owners := newPayment(d, bus, queue, box, provider, nil, logger)
+	payments := newPayment(d, bus, queue, box, provider, nil, accounts, logger)
 	registry, err := gcis.New(gcis.Config{BaseURL: "https://example.test"})
 	if err != nil {
 		t.Fatal(err)
@@ -122,7 +122,6 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	})
 	measureLookup.bind(sellers)
 	storeLookup.bind(sellers)
-	owners.bind(sellers)
 	orders := &lifecycleReviewOrders{}
 	socialModule := newSocial(d, bus, queue, buyers, sellers, med, contentMatch, socialProducts{catalog: catalogModule}, social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }), logger)
 	reviewModule := newReview(d, bus, queue, buyers, sellers, catalogModule, med, orders, logger)
@@ -131,7 +130,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	couponModule := newCoupon(d, queue, sellers, buyers, ordering.NewReader(d, time.Now), bus)
 	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
 	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, med, logger)
-	delegationDeps := delegation.Deps{Parties: partyfixture.DB(d), Events: events.NewBus(), DB: d, Identity: accounts, Seller: sellers, Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
+	delegationDeps := delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, Events: events.NewBus(), DB: d, Identity: accounts, Seller: sellers, Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
 	moderationModule := newModeration(d, bus, queue, socialModule, reviewModule, imModule, sellers, buyers, suspension, logger)
@@ -219,7 +218,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := payments.RequestAccount(ctx, store.StoreID, time.Now()); err != nil {
+	if err := payments.RequestAccount(ctx, store.StoreID, store.AccountID, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := payments.EnsureAccount(ctx, store.StoreID, false); err != nil {

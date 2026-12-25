@@ -8,7 +8,7 @@
 
 ## 擁有的資料
 
-schema `payment`（`db/schema.sql`）：`accounts`（收款帳戶，擁有者鍵 `store_id`，不建跨 schema FK）。
+schema `payment`（`db/schema.sql`）：`accounts`（收款帳戶，擁有者鍵 `store_id`，另記 `owner_account_id`，不建跨 schema FK）。
 
 付款表 `payments`（結帳群組）、`payment_orders`（訂單應收，D13）、`payment_attempts`、`movements`、`settle_queue`、`refunds`、`disputes`、退款嘗試、結案、重複待辦、收入明細 `earnings_entries`（UUIDv7 主鍵）、`earnings_mismatches`。
 
@@ -22,7 +22,7 @@ schema `payment`（`db/schema.sql`）：`accounts`（收款帳戶，擁有者鍵
 
 - 根套件只保留組裝、轉呼叫、型別別名、事件（`events.go`）與錯誤。
 - `internal/account`：收款帳戶（規則見 `internal/account/AGENTS.md`）。`internal/charge`：付款（規則見 `internal/charge/AGENTS.md`），兩者互不 import。`internal/model`：對外型別與事件。`internal/store`：sqlc 生成，不得手改。`internal/text`：錯誤句（`make uitext`）；金流商回傳的原文只進 log。
-- 依賴圖在 `internal/arch/modules.go`：payment 是葉節點，不 import 任何模組；擁有者的聯絡信箱經組裝點注入的 `Owners`（建立外部帳戶時才讀，不存副本）；店家是否關閉讀自己的副本 `closed_stores`。
+- 依賴圖在 `internal/arch/modules.go`：payment 只 import identity；建立外部帳戶時用 `owner_account_id` 問聯絡信箱，不存副本；店家是否關閉讀自己的 `closed_stores`。
 
 ## 不變量
 
@@ -44,4 +44,4 @@ schema `payment`（`db/schema.sql`）：`accounts`（收款帳戶，擁有者鍵
 
 ## 決策紀錄
 
-沿用機制的判斷在同目錄的 `CARRYOVER.md`。相關 ADR：`docs/adr/2026-12-06-go-modular-monolith-consolidated.md`（D2／D5：seller 依賴 payment，inbox 由 platform 提供）、`docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md`（收款帳戶的擁有者、port 與 Stripe；Dn 編號見「決定編號」表）。
+沿用判斷見 `CARRYOVER.md`。ADR：`docs/adr/2026-12-06-go-modular-monolith-consolidated.md`（D2、D5）、`docs/adr/2026-11-13-payment-onboarding-provider-port-stripe.md`（Dn 見「決定編號」表）。

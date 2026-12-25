@@ -151,10 +151,6 @@ func (m *Module) AdminKYCApplications(ctx context.Context, in KYCListInput) (KYC
 	return m.kyc.AdminList(ctx, in)
 }
 
-func (m *Module) OwnerContactEmail(ctx context.Context, storeID int64) (string, bool, error) {
-	return m.kyc.OwnerContactEmail(ctx, storeID)
-}
-
 func (m *Module) StoreKYC(ctx context.Context, storeID int64) (application KYCApplication, ok bool, err error) {
 	return m.kyc.ForStore(ctx, storeID)
 }

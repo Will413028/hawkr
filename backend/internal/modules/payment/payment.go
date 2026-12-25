@@ -36,18 +36,17 @@ func Migrations() fs.FS {
 	return sub
 }
 
-type Owners = account.Owners
+type Identity = account.Identity
 
 type Deps struct {
-	Parties preservation.PartyAccounts
-	DB      *db.DB
-	Events  *events.Bus
-	Jobs    jobs.Enqueuer
-	Inbox   *inbox.Inbox
+	DB     *db.DB
+	Events *events.Bus
+	Jobs   jobs.Enqueuer
+	Inbox  *inbox.Inbox
 
 	Audit    *adminaudit.Log
 	Provider Provider
-	Owners   Owners
+	Identity Identity
 	Now      func() time.Time
 	Logger   *slog.Logger
 
@@ -65,9 +64,9 @@ func New(d Deps) *Module {
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Provider: d.Charge, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
 	})
 	m.accounts = account.New(account.Deps{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Audit: d.Audit, Provider: d.Provider, Owners: d.Owners, Now: d.Now, Logger: d.Logger,
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Audit: d.Audit, Provider: d.Provider, Identity: d.Identity, Now: d.Now, Logger: d.Logger,
 		OnTransfersActivated: m.charges.RequeueStoreOrders,
-		Gate:                 preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties),
+		Gate:                 preservation.NewStoreGate(preservation.New(d.DB, d.Now), account.StoreAccounts(d.DB)),
 	})
 	return m
 }
@@ -182,8 +181,8 @@ func RequirementCollectionValues() []RequirementCollection {
 
 func (m *Module) Configured() bool { return m.accounts.Configured() }
 
-func (m *Module) RequestAccount(ctx context.Context, storeID int64, now time.Time) error {
-	return m.accounts.RequestAccount(ctx, storeID, now)
+func (m *Module) RequestAccount(ctx context.Context, storeID, ownerAccountID int64, now time.Time) error {
+	return m.accounts.RequestAccount(ctx, storeID, ownerAccountID, now)
 }
 
 func (m *Module) Account(ctx context.Context, storeID int64) (Account, error) {
