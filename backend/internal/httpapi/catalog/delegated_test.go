@@ -5,7 +5,6 @@ import (
 	"errors"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -596,9 +595,9 @@ func TestPublishAndUnpublishSetTheTargetStatusWithTheEtag(t *testing.T) {
 func TestADelegationDenialInsideTheWriteIsNotStoredForReplay(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
-	revoked := moddelegation.New(moddelegation.Deps{StoreAccounts: unitParties().Stores, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Module{}, Social: &social.Module{}}).
+	revoked := moddelegation.New(moddelegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}).
 		CheckDelegated(t.Context(), moddelegation.DelegatedCaller{Session: moddelegation.DelegationSession{Status: moddelegation.DelegationRevoked}})
-	if _, ok := moddelegation.DelegationDenialOf(revoked); !ok {
+	if !moddelegation.IsDelegationDenial(revoked) {
 		t.Fatalf("撤銷的 session 應回代行拒絕：%v", revoked)
 	}
 	r.runner.deny = revoked
@@ -933,9 +932,4 @@ func TestSingleReadPassesTheProductIDAndListsPassNone(t *testing.T) {
 	if r.runner.readID != "" {
 		t.Fatalf("列表讀取的資源 ID = %q，預期空", r.runner.readID)
 	}
-}
-
-func unitParties() preservation.PartyAccounts {
-	none := func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
-	return preservation.PartyAccounts{Buyers: none, Stores: none}
 }

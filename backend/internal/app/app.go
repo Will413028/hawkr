@@ -424,17 +424,15 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	} else if n > 0 {
 		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
 	}
-	delegationDeps := delegation.Deps{DB: d, StoreAccounts: seller.AccountLookup(d), Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, jc, sellerModule, buyerModule, bus)
 	cartModule := newCart(d, jc, catalogModule, sellerModule, buyerModule)
 	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, log)
-	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
+	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, catalogModule, log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orderReads, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
 	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orderReads, log)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
-	delegationDeps.Social = socialModule
-	del := newDelegation(bus, delegationDeps)
+	del := newDelegation(bus, delegation.Deps{DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: socialModule, Jobs: jc, NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	idem := newIdempotency(d)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: id, Seller: sellerModule, Logger: log})
 	moderationModule := newModeration(d, bus, jc, socialModule, reviewModule, imModule, sellerModule, buyerModule, suspension, log)
@@ -901,16 +899,14 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	} else if n > 0 {
 		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
 	}
-	delegationDeps := delegation.Deps{DB: d, StoreAccounts: seller.AccountLookup(d), Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, jc, sellerModule, buyerModule, bus)
 	cartModule := newCart(d, jc, catalogModule, sellerModule, buyerModule)
 	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, log)
-	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
+	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, catalogModule, log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orderReads, log)
 	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orderReads, log)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
-	delegationDeps.Social = socialModule
-	del := newDelegation(bus, delegationDeps)
+	del := newDelegation(bus, delegation.Deps{DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: socialModule, Jobs: jc, NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	idem := newIdempotency(d)
 	discoveryModule := newDiscovery(d, orderReads, catalogModule, reviewModule, sellerModule, audit, log)
 	deletion := offboarding.New(offboarding.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orderReads, Ordering: orderingModule, Events: bus, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log})

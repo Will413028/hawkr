@@ -169,11 +169,19 @@ func newCatalogSocialReviewFixture(t *testing.T) *catalogSocialReviewFixture {
 	f.sellers = seller.NewReader(d, clock)
 	med := mediatest.NewFake()
 	f.catalog = newCatalogWithoutSeller(d, bus, med, f.buyers, jc, clock)
-	f.social = newSocial(
-		d, bus, jc, f.buyers, testSocialSellers{f.sellers}, med, nil, socialProducts{catalog: f.catalog},
-		social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }),
-		logger,
-	)
+	stores := testSocialSellers{f.sellers}
+	socialPorts := social.PortsOf(social.Deps{DB: d, Events: bus, Jobs: jc, Buyers: f.buyers, Catalog: f.catalog, NewID: uuid.NewV7, Now: time.Now, Logger: logger})
+	socialPorts.Media, socialPorts.Fingerprints = med, med
+	socialPorts.Stores, socialPorts.StoreBlocks = stores, stores
+	socialPorts.MeasureLinkedAccountIDs, socialPorts.AssessRepost = stores.MeasureLinkedAccountIDs, stores.AssessRepostInTx
+	socialPorts.HasOpenMatchReview = func(ctx context.Context, postID uuid.UUID) (bool, error) {
+		return stores.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentPost, ID: postID})
+	}
+	socialPorts.StoreAccount = func(ctx context.Context, storeID int64) (int64, error) {
+		st, err := stores.Store(ctx, storeID)
+		return st.AccountID, err
+	}
+	f.social = social.NewWithPorts(socialPorts)
 	subscribeSocial(bus, f.social)
 	f.gate = &gatedCatalog{Catalog: f.catalog}
 	ports := review.PortsOf(review.Deps{DB: d, Events: bus, Buyers: f.buyers, NewID: uuid.NewV7, Now: clock, Logger: logger})

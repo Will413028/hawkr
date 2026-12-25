@@ -27,7 +27,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -446,22 +445,24 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		}
 		return "BUYER", snap.ID, nil
 	case model.TargetPost, model.TargetComment, model.TargetForumEntry:
-		rows, err := s.d.Social.FreezeEvidenceSnapshots(ctx, social.EvidenceFreezeInput{
-			Holder: preservation.Holder{Kind: preservation.HolderReportCase}, PrepareCapture: prepareCapture, AccountID: accountID, CapturedAt: now,
-			Refs: []social.EvidenceRef{{Kind: contentkind.Kind(in.Target.Kind), ID: in.Target.ContentID}},
+		target, err := s.d.Social.LockReportEvidenceTarget(ctx, social.ReportEvidenceInput{
+			Ref: social.EvidenceRef{Kind: contentkind.Kind(in.Target.Kind), ID: in.Target.ContentID}, AccountID: accountID, CapturedAt: now,
 		})
 		if err != nil {
 			return "", uuid.Nil(), reportEvidenceError(ctx, err)
 		}
-		for _, row := range rows {
-			if row.Kind == contentkind.Kind(in.Target.Kind) && row.ContentID == in.Target.ContentID {
-				if err := s.notSelf(ctx, in, social.Actor{Kind: social.ActorKind(row.AuthorKind), ID: row.AuthorID}); err != nil {
-					return "", uuid.Nil(), err
-				}
-				return "SOCIAL", row.ID, nil
-			}
+		caseID, err := prepareCapture(ctx)
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
 		}
-		return missing()
+		snap, err := s.d.Social.FreezeReportEvidence(ctx, target, caseID)
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		if err := s.notSelf(ctx, in, social.Actor{Kind: social.ActorKind(snap.AuthorKind), ID: snap.AuthorID}); err != nil {
+			return "", uuid.Nil(), err
+		}
+		return "SOCIAL", snap.ID, nil
 	case model.TargetReview, model.TargetReviewReply:
 		reported, err := s.d.Review.ReviewForReport(ctx, in.Target.ContentID, in.ReporterBuyerID)
 		if err != nil {

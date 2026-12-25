@@ -33,6 +33,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
@@ -192,13 +193,23 @@ func (p *products) VerifyProduct(_ context.Context, productID uuid.UUID, storeID
 	return nil
 }
 
+type scheduledPublish struct {
+	ScheduleID uuid.UUID
+	PostID     uuid.UUID
+	StoreID    int64
+	By         social.ScheduledBy
+	PublishAt  time.Time
+}
+
+var errScheduleDenied = errors.New("排程發布的授權已失效")
+
 type scheduleAuth struct {
 	mu    sync.Mutex
 	err   error
-	calls []social.ScheduledPublish
+	calls []scheduledPublish
 }
 
-func (a *scheduleAuth) AuthorizeScheduledPublish(_ context.Context, p social.ScheduledPublish) error {
+func (a *scheduleAuth) ask(p scheduledPublish) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.calls = append(a.calls, p)
@@ -211,10 +222,10 @@ func (a *scheduleAuth) set(err error) {
 	a.err = err
 }
 
-func (a *scheduleAuth) asked() []social.ScheduledPublish {
+func (a *scheduleAuth) asked() []scheduledPublish {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return append([]social.ScheduledPublish(nil), a.calls...)
+	return append([]scheduledPublish(nil), a.calls...)
 }
 
 type eventLog struct {
@@ -325,21 +336,27 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	f.contentmatch = contentmatch.New(database, f.clock, uuid.NewV7)
-	f.module = social.New(social.Deps{
-		Parties: partyfixture.DB(database),
-		DB:      database, Events: f.bus, Media: f.posts, Fingerprints: f.media, ContentMatch: f.contentmatch, MeasureLinkedAccountIDs: f.sellerMod.MeasureLinkedAccountIDs,
-		Jobs: f.jobs, Buyers: f.buyers, Stores: f.sellers, StoreBlocks: storeBlocksFromTable{database}, Products: f.products,
-		MatchCandidates: f.contentmatch, AssessRepost: f.sellerMod.AssessRepostInTx,
-		HasOpenMatchReview: func(ctx context.Context, postID uuid.UUID) (bool, error) {
-			return f.sellerMod.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentPost, ID: postID})
-		},
-		StoreAccount: func(ctx context.Context, storeID int64) (int64, error) {
-			st, err := f.sellerMod.Store(ctx, storeID)
-			return st.AccountID, err
-		},
-		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: f.deleg},
-		NewID:               uuid.NewV7, Now: f.clock, Logger: logger,
-	})
+	socialPorts := social.PortsOf(social.Deps{DB: database, Events: f.bus, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
+	socialPorts.Parties = partyfixture.DB(database)
+	socialPorts.Media = f.posts
+	socialPorts.Fingerprints = f.media
+	socialPorts.ContentMatch = f.contentmatch
+	socialPorts.MeasureLinkedAccountIDs = f.sellerMod.MeasureLinkedAccountIDs
+	socialPorts.Jobs = f.jobs
+	socialPorts.Buyers = f.buyers
+	socialPorts.Stores = f.sellers
+	socialPorts.StoreBlocks = storeBlocksFromTable{database}
+	socialPorts.Products = f.products
+	socialPorts.MatchCandidates = f.contentmatch
+	socialPorts.AssessRepost = f.sellerMod.AssessRepostInTx
+	socialPorts.HasOpenMatchReview = func(ctx context.Context, postID uuid.UUID) (bool, error) {
+		return f.sellerMod.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentPost, ID: postID})
+	}
+	socialPorts.StoreAccount = func(ctx context.Context, storeID int64) (int64, error) {
+		st, err := f.sellerMod.Store(ctx, storeID)
+		return st.AccountID, err
+	}
+	f.module = social.NewWithPorts(socialPorts)
 	events.Subscribe(f.bus, func(_ context.Context, e social.PostPublished) error {
 		f.events.mu.Lock()
 		defer f.events.mu.Unlock()
@@ -356,6 +373,7 @@ func setup(t *testing.T) *fixture {
 	events.Subscribe(f.bus, f.module.OnBuyerDeletionRequested)
 	events.Subscribe(f.bus, f.module.OnBuyerDeleted)
 	events.Subscribe(f.bus, f.module.OnStoreRetired)
+	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, func(context.Context, social.PostScheduled) error { return nil })
 	return f
 }
 

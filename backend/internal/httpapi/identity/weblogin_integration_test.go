@@ -25,7 +25,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 
@@ -263,7 +262,9 @@ func setupWeb(t *testing.T) *webFixture {
 	m := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: clock.Now, Logger: log})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	del := delegation.New(delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Identity: m, Events: bus, NewID: uuid.NewV7, Seller: &seller.Module{}, Social: noSchedules{}, Now: time.Now, Logger: log})
+	delPorts := delegation.PortsOf(delegation.Deps{DB: d, Identity: m, Events: bus, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	delPorts.Seller, delPorts.Social = &seller.Module{}, noSchedules{}
+	del := delegation.NewWithPorts(delPorts)
 
 	f := &webFixture{clock: clock, db: d, m: m, idp: map[identity.Provider]*fakeIdP{}, gwSeen: make(chan http.Header, 8)}
 	var providers []httpidentity.WebProvider

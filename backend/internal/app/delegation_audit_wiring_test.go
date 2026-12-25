@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"testing"
 	"uuid"
 
@@ -14,15 +13,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-type noSeller struct{}
-
-func (noSeller) Store(context.Context, int64) (seller.Store, error) { return seller.Store{}, nil }
-
-type noSocial struct{ delegation.Social }
-
 func TestNewDelegationSubscribesEveryDelegatedWriteEvent(t *testing.T) {
 	bus := events.NewBus()
-	m := newDelegation(bus, delegation.Deps{StoreAccounts: unitParties().Stores, Events: events.NewBus(), Seller: noSeller{}, Social: noSocial{}, NewID: uuid.NewV7})
+	m := newDelegation(bus, delegation.Deps{Events: events.NewBus(), Seller: &seller.Reader{}, Social: &social.Module{}, NewID: uuid.NewV7})
 	subscribeDelegation(bus, m)
 	assertAuditHandlers(t, bus)
 }

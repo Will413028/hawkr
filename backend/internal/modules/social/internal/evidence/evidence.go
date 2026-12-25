@@ -52,12 +52,24 @@ type Ref struct {
 }
 
 type FreezeInput struct {
-	CaptureID      uuid.UUID
-	Holder         preservation.Holder
-	AccountID      int64
-	CapturedAt     time.Time
-	Refs           []Ref
-	PrepareCapture func(context.Context) (uuid.UUID, error)
+	CaptureID  uuid.UUID
+	Holder     preservation.Holder
+	AccountID  int64
+	CapturedAt time.Time
+	Refs       []Ref
+}
+
+type ReportInput struct {
+	Ref        Ref
+	AccountID  int64
+	CapturedAt time.Time
+}
+
+type Target struct {
+	tx         db.DBTX
+	ref        Ref
+	accountID  int64
+	capturedAt time.Time
 }
 
 type Image struct {
@@ -240,7 +252,7 @@ func (s *Service) Freeze(ctx context.Context, in FreezeInput) ([]Snapshot, error
 	if _, ok := db.TxFrom(ctx); !ok {
 		return nil, errors.New("social: evidence freeze requires the caller's transaction")
 	}
-	if (in.CaptureID == uuid.Nil() && in.PrepareCapture == nil) || (in.Holder.ID == uuid.Nil() && in.PrepareCapture == nil) || (in.Holder.Kind != preservation.HolderMeasure && in.Holder.Kind != preservation.HolderReportCase) {
+	if in.CaptureID == uuid.Nil() || in.Holder.ID == uuid.Nil() || (in.Holder.Kind != preservation.HolderMeasure && in.Holder.Kind != preservation.HolderReportCase) {
 		return nil, fmt.Errorf("social: invalid evidence capture")
 	}
 	refs := slices.Clone(in.Refs)
@@ -253,7 +265,7 @@ func (s *Service) Freeze(ctx context.Context, in FreezeInput) ([]Snapshot, error
 	refs = slices.Compact(refs)
 	out := make([]Snapshot, 0, len(refs))
 	for _, ref := range refs {
-		row, exists, err := s.freezeOne(ctx, &in, ref)
+		row, exists, err := s.freezeOne(ctx, in, ref)
 		if err != nil {
 			return nil, err
 		}
@@ -267,41 +279,86 @@ func (s *Service) Freeze(ctx context.Context, in FreezeInput) ([]Snapshot, error
 	return out, nil
 }
 
-func (s *Service) freezeOne(ctx context.Context, in *FreezeInput, ref Ref) (Snapshot, bool, error) {
-	missing := func() (Snapshot, bool, error) {
-		if in.Holder.Kind == preservation.HolderReportCase {
-			return Snapshot{}, false, ErrReportTargetNotFound
-		}
-		return Snapshot{}, false, nil
+func (s *Service) LockReportTarget(ctx context.Context, in ReportInput) (Target, error) {
+	tx, ok := db.TxFrom(ctx)
+	if !ok {
+		return Target{}, errors.New("social: report evidence target lock requires the caller's transaction")
 	}
+	if in.AccountID <= 0 || in.CapturedAt.IsZero() {
+		return Target{}, errors.New("social: invalid report evidence freeze input")
+	}
+	found, err := s.lockContent(ctx, in.Ref)
+	if err != nil {
+		return Target{}, err
+	}
+	if !found {
+		return Target{}, ErrReportTargetNotFound
+	}
+	return Target{tx: tx, ref: in.Ref, accountID: in.AccountID, capturedAt: in.CapturedAt}, nil
+}
+
+func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.UUID) (Snapshot, error) {
+	if tx, ok := db.TxFrom(ctx); !ok || current.tx != tx {
+		return Snapshot{}, errors.New("social: report evidence freeze requires the transaction that locked the target")
+	}
+	if caseID == uuid.Nil() {
+		return Snapshot{}, errors.New("social: report capture returned an empty case id")
+	}
+	in := FreezeInput{
+		CaptureID: caseID, Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID},
+		AccountID: current.accountID, CapturedAt: current.capturedAt,
+	}
+	row, _, err := s.freezeLocked(ctx, in, current.ref)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	return row, s.holds.Place(ctx, row.ID, in.Holder)
+}
+
+func (s *Service) lockContent(ctx context.Context, ref Ref) (bool, error) {
+	kind, err := targetKind(ref.Kind)
+	if err != nil {
+		return false, err
+	}
+	q := s.q(ctx)
+	switch kind {
+	case model.TargetPost:
+		_, err = q.LockPost(ctx, ref.ID)
+	case model.TargetComment:
+		_, err = q.LockComment(ctx, ref.ID)
+	case model.TargetForumEntry:
+		_, err = q.LockForumEntry(ctx, ref.ID)
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func missingEvidence(in FreezeInput) (Snapshot, bool, error) {
+	if in.Holder.Kind == preservation.HolderReportCase {
+		return Snapshot{}, false, ErrReportTargetNotFound
+	}
+	return Snapshot{}, false, nil
+}
+
+func (s *Service) freezeOne(ctx context.Context, in FreezeInput, ref Ref) (Snapshot, bool, error) {
+	found, err := s.lockContent(ctx, ref)
+	if err != nil {
+		return Snapshot{}, false, err
+	}
+	if !found {
+		return missingEvidence(in)
+	}
+	return s.freezeLocked(ctx, in, ref)
+}
+
+func (s *Service) freezeLocked(ctx context.Context, in FreezeInput, ref Ref) (Snapshot, bool, error) {
 	kind, err := targetKind(ref.Kind)
 	if err != nil {
 		return Snapshot{}, false, err
 	}
 	q := s.q(ctx)
-	switch kind {
-	case model.TargetPost:
-		if _, err := q.LockPost(ctx, ref.ID); errors.Is(err, pgx.ErrNoRows) {
-			return missing()
-		} else if err != nil {
-			return Snapshot{}, false, err
-		}
-	case model.TargetComment:
-		if _, err := q.LockComment(ctx, ref.ID); errors.Is(err, pgx.ErrNoRows) {
-			return missing()
-		} else if err != nil {
-			return Snapshot{}, false, err
-		}
-	case model.TargetForumEntry:
-		if _, err := q.LockForumEntry(ctx, ref.ID); errors.Is(err, pgx.ErrNoRows) {
-			return missing()
-		} else if err != nil {
-			return Snapshot{}, false, err
-		}
-	}
-	if err := prepareCapture(ctx, in); err != nil {
-		return Snapshot{}, false, err
-	}
 	var gone store.GoneTakedownContentsParams
 	switch kind {
 	case model.TargetPost:
@@ -316,14 +373,14 @@ func (s *Service) freezeOne(ctx context.Context, in *FreezeInput, ref Ref) (Snap
 		return Snapshot{}, false, fmt.Errorf("social: check whether evidence content was deleted: %w", err)
 	}
 	if len(deleted) > 0 {
-		return missing()
+		return missingEvidence(in)
 	}
 	current, err := s.reader.EvidenceContent(ctx, model.Target{Kind: kind, ID: ref.ID})
 	if err != nil {
 		return Snapshot{}, false, err
 	}
 	if !current.Exists || (in.Holder.Kind == preservation.HolderReportCase && !current.Readable) {
-		return missing()
+		return missingEvidence(in)
 	}
 	content := Content{Body: current.Body, AuthoredAt: current.AuthoredAt.UTC(), PostID: current.PostID, ThreadID: current.ThreadID, Images: []Image{}}
 	originalIDs := make([]uuid.UUID, 0, len(current.MediaRefs))
@@ -401,23 +458,6 @@ func (s *Service) freezeOne(ctx context.Context, in *FreezeInput, ref Ref) (Snap
 		return Snapshot{ID: existing.ID, Kind: contentkind.Kind(existing.ContentKind), ContentID: existing.ContentID, StoreID: existing.StoreID, AuthorKind: existing.AuthorKind, AuthorID: existing.AuthorID, CapturedAt: existing.CapturedAt, Content: existingContent}, true, nil
 	}
 	return Snapshot{ID: rowID, Kind: ref.Kind, ContentID: ref.ID, StoreID: current.StoreID, AuthorKind: string(current.Author.Kind), AuthorID: current.Author.ID, CapturedAt: in.CapturedAt.UTC(), Content: content}, true, nil
-}
-
-func prepareCapture(ctx context.Context, in *FreezeInput) error {
-	if in.PrepareCapture == nil {
-		return nil
-	}
-	id, err := in.PrepareCapture(ctx)
-	if err != nil {
-		return err
-	}
-	if id == uuid.Nil() {
-		return errors.New("social: report capture returned an empty case id")
-	}
-	in.CaptureID = id
-	in.Holder.ID = id
-	in.PrepareCapture = nil
-	return nil
 }
 
 func (s *Service) HoldEvidenceSnapshot(ctx context.Context, id uuid.UUID, holderKind string, holderID uuid.UUID) error {

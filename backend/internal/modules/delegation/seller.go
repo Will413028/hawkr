@@ -53,6 +53,7 @@ func (m *Module) PurgeExpiredAuditLogs(ctx context.Context) (int64, error) {
 func (m *Module) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &expiryWorker{m: m})
 	river.AddWorker(workers, &auditPurgeWorker{m: m})
+	river.AddWorker(workers, &publishScheduledWorker{m: m})
 }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {

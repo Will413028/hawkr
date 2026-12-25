@@ -88,7 +88,7 @@ func IdempotentWrite[Resp proto.Message](ctx context.Context, runner Runner, ide
 	}
 	out, info, err := rpc.Idempotent(ctx, idem, key, hash, w.New, func(ctx context.Context) (Resp, error) {
 		resp, err := write(ctx)
-		if _, denied := moddelegation.DelegationDenialOf(err); denied {
+		if moddelegation.IsDelegationDenial(err) {
 			return zero, rpc.NotKept(err)
 		}
 		if err != nil {

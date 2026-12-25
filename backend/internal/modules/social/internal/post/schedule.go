@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
@@ -35,30 +36,15 @@ func (PublishScheduledArgs) InsertOpts() river.InsertOpts {
 	return jobs.UniqueByArgs(10)
 }
 
-func ValidateAuthorizers(a map[model.ScheduleKind]model.ScheduleAuthorizer) error {
-	for _, k := range model.ScheduleKindValues() {
-		if a[k] == nil {
-			return fmt.Errorf("social：排程發起者 %s 沒有授權實作", k)
-		}
-	}
-	return nil
-}
+var errDelegatedSchedule = errors.New("social：代行發起的排程由代行的工作處理")
 
-type ownerAuthorizer struct{ stores readcache.Stores }
-
-func (a ownerAuthorizer) AuthorizeScheduledPublish(ctx context.Context, p model.ScheduledPublish) error {
-	st, err := a.stores.Store(ctx, p.StoreID)
+func ownerAuthority(ctx context.Context, stores readcache.Stores, storeID int64) (denied bool, err error) {
+	st, err := stores.Store(ctx, storeID)
 	if err == nil {
 		err = seller.Authorize(uitext.LocaleFrom(ctx), st, seller.CapMarketing)
 	}
-	if k := apperr.KindOf(err); k == apperr.KindNotFound || k == apperr.KindPermissionDenied {
-		return fmt.Errorf("%w：%w", model.ErrScheduleDenied, err)
-	}
-	return err
-}
-
-func OwnerAuthorizer(stores readcache.Stores) model.ScheduleAuthorizer {
-	return ownerAuthorizer{stores: stores}
+	k := apperr.KindOf(err)
+	return k == apperr.KindNotFound || k == apperr.KindPermissionDenied, err
 }
 
 func (s *Service) hasPendingSchedule(ctx context.Context, q *store.Queries, postID uuid.UUID) (bool, error) {
@@ -72,11 +58,14 @@ func (s *Service) hasPendingSchedule(ctx context.Context, q *store.Queries, post
 	return true, nil
 }
 
-func (s *Service) scheduledBy(st seller.Store, by model.ScheduledBy) (model.ScheduledBy, error) {
+func (s *Service) scheduledBy(st seller.Store, by model.ScheduledBy, actor *delegatedactor.Actor) (model.ScheduledBy, error) {
 	switch by.Kind {
 	case model.ScheduleByOwner:
 		return model.ScheduledBy{Kind: by.Kind, Ref: strconv.FormatInt(st.AccountID, 10)}, nil
 	case model.ScheduleByDelegation:
+		if actor == nil {
+			return model.ScheduledBy{}, errors.New("social：代行排程必須帶操作者")
+		}
 		if by.Ref == "" || utf8.RuneCountInString(by.Ref) > model.MaxScheduledByRefRunes || trimtext.Trim(by.Ref) != by.Ref {
 			return model.ScheduledBy{}, fmt.Errorf("social：排程發起者 %s 的 ref 不合法", by.Kind)
 		}
@@ -92,7 +81,7 @@ func (s *Service) Schedule(ctx context.Context, st seller.Store, in model.Schedu
 	if in.Version <= 0 {
 		return model.ScheduledPost{}, apperr.ForUser(apperr.KindInvalidInput, text.PostScheduleEtagRequired(uitext.LocaleFrom(ctx)))
 	}
-	by, err := s.scheduledBy(st, in.By)
+	by, err := s.scheduledBy(st, in.By, actor)
 	if err != nil {
 		return model.ScheduledPost{}, err
 	}
@@ -137,7 +126,7 @@ func (s *Service) Schedule(ctx context.Context, st seller.Store, in model.Schedu
 		if posted, err = s.Own(ctx, st.StoreID, row.ID); err != nil {
 			return err
 		}
-		return delegatedactor.Publish(ctx, s.d.Events, model.PostScheduled{PostWritten: s.postWritten(posted, actor)}, actor)
+		return delegatedactor.Publish(ctx, s.d.Events, scheduledEvent(s.postWritten(posted, actor), out), actor)
 	})
 	if err != nil {
 		return model.ScheduledPost{}, err
@@ -163,12 +152,22 @@ func (s *Service) insertSchedule(ctx context.Context, q *store.Queries, row stor
 	if err != nil {
 		return store.SocialPostSchedule{}, fmt.Errorf("social：新增排程：%w", err)
 	}
+	if by.Kind != model.ScheduleByOwner {
+		return out, nil
+	}
 	opts := PublishScheduledArgs{}.InsertOpts()
 	opts.ScheduledAt = publishAt
 	if err := s.d.Jobs.Enqueue(ctx, PublishScheduledArgs{ScheduleID: out.ID}, &opts); err != nil {
 		return store.SocialPostSchedule{}, err
 	}
 	return out, nil
+}
+
+func scheduledEvent(w model.PostWritten, sc store.SocialPostSchedule) model.PostScheduled {
+	return model.PostScheduled{
+		PostWritten: w, ScheduleID: sc.ID, PublishAt: sc.PublishAt,
+		ScheduledBy: model.ScheduledBy{Kind: model.ScheduleKind(sc.ScheduledByKind), Ref: sc.ScheduledByRef},
+	}
 }
 
 func (s *Service) bumpVersion(ctx context.Context, q *store.Queries, row store.SocialPost, now time.Time) (int64, error) {
@@ -242,78 +241,126 @@ func (s *Service) resolveCanceled(ctx context.Context, q *store.Queries, id uuid
 	return s.d.Cancel.After(ctx, []store.SocialPostSchedule{row}, now, bump)
 }
 
-func (s *Service) RunScheduled(ctx context.Context, scheduleID uuid.UUID) error {
+type LockedSchedule struct {
+	tx       db.DBTX
+	post     store.SocialPost
+	schedule store.SocialPostSchedule
+	now      time.Time
+}
+
+func (l LockedSchedule) StoreID() int64 { return l.schedule.StoreID }
+
+func (l LockedSchedule) By() model.ScheduledBy {
+	return model.ScheduledBy{Kind: model.ScheduleKind(l.schedule.ScheduledByKind), Ref: l.schedule.ScheduledByRef}
+}
+
+func requireLockingTx(ctx context.Context, l LockedSchedule) error {
+	if tx, ok := db.TxFrom(ctx); !ok || l.tx != tx {
+		return errors.New("social：排程必須在鎖定它的 transaction 內處理")
+	}
+	return nil
+}
+
+func (s *Service) LockDueSchedule(ctx context.Context, scheduleID uuid.UUID) (LockedSchedule, bool, error) {
+	return s.lockDue(ctx, scheduleID, false)
+}
+
+func (s *Service) lockDue(ctx context.Context, scheduleID uuid.UUID, ownerOnly bool) (LockedSchedule, bool, error) {
+	none := LockedSchedule{}
+	tx, ok := db.TxFrom(ctx)
+	if !ok {
+		return none, false, errors.New("social：鎖定排程需要呼叫端的 transaction")
+	}
 	now := s.d.Now().UTC()
+	q := s.q(ctx)
+	peek, err := q.GetSchedule(ctx, scheduleID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return none, false, nil
+	}
+	if err != nil {
+		return none, false, fmt.Errorf("social：讀取排程 %s：%w", scheduleID, err)
+	}
+	if model.ScheduleState(peek.State) != model.SchedulePending {
+		return none, false, nil
+	}
+	if ownerOnly && model.ScheduleKind(peek.ScheduledByKind) != model.ScheduleByOwner {
+		return none, false, fmt.Errorf("social：排程 %s 的發起者是 %s：%w", scheduleID, peek.ScheduledByKind, errDelegatedSchedule)
+	}
+	row, err := q.LockPost(ctx, peek.PostID)
+	gone := errors.Is(err, pgx.ErrNoRows)
+	if err != nil && !gone {
+		return none, false, fmt.Errorf("social：鎖定貼文 %s：%w", peek.PostID, err)
+	}
+	sc, err := q.LockSchedule(ctx, scheduleID)
+	if err != nil {
+		return none, false, fmt.Errorf("social：鎖定排程 %s：%w", scheduleID, err)
+	}
+	if model.ScheduleState(sc.State) != model.SchedulePending {
+		return none, false, nil
+	}
+	if gone {
+		return none, false, s.resolveCanceled(ctx, q, scheduleID, model.CancelDeleted, now, schedule.CallerBumps)
+	}
+	down, err := q.PostIsTakenDown(ctx, &row.ID)
+	if err != nil {
+		return none, false, fmt.Errorf("social：讀取貼文的下架 %s：%w", row.ID, err)
+	}
+	if down {
+		return none, false, s.resolveCanceled(ctx, q, scheduleID, model.CancelTakenDown, now, schedule.BumpVersion)
+	}
+	if model.PostStatus(row.Status) == model.StatusPublished {
+		return none, false, s.resolveCanceled(ctx, q, scheduleID, model.CancelReplaced, now, schedule.BumpVersion)
+	}
+	if now.After(sc.PublishAt.Add(model.ScheduleExpiry)) {
+		return none, false, s.resolveCanceled(ctx, q, scheduleID, model.CancelExpired, now, schedule.BumpVersion)
+	}
+	return LockedSchedule{tx: tx, post: row, schedule: sc, now: now}, true, nil
+}
+
+func (s *Service) PublishLockedSchedule(ctx context.Context, l LockedSchedule) error {
+	if err := requireLockingTx(ctx, l); err != nil {
+		return err
+	}
+	q := s.q(ctx)
+	if err := checkPublishable(ctx, l.post.Body, l.post.ImageKey != nil); err != nil {
+		return s.resolveCanceled(ctx, q, l.schedule.ID, model.CancelNotPublishable, l.now, schedule.BumpVersion)
+	}
+	if err := s.publishLocked(ctx, q, l.post, l.now, model.OriginScheduled, l.schedule, nil); err != nil {
+		return err
+	}
+	if _, err := q.ResolveSchedule(ctx, store.ResolveScheduleParams{ID: l.schedule.ID, State: string(model.SchedulePublished), Now: &l.now}); err != nil {
+		return fmt.Errorf("social：完成排程 %s：%w", l.schedule.ID, err)
+	}
+	return nil
+}
+
+func (s *Service) CancelLockedScheduleForLostAuthority(ctx context.Context, l LockedSchedule) error {
+	if err := requireLockingTx(ctx, l); err != nil {
+		return err
+	}
+	return s.resolveCanceled(ctx, s.q(ctx), l.schedule.ID, model.CancelAuthorityLost, l.now, schedule.BumpVersion)
+}
+
+func (s *Service) RunScheduled(ctx context.Context, scheduleID uuid.UUID) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		q := s.q(ctx)
-		peek, err := q.GetSchedule(ctx, scheduleID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
+		locked, proceed, err := s.lockDue(ctx, scheduleID, true)
+		if err != nil || !proceed {
+			return err
 		}
-		if err != nil {
-			return fmt.Errorf("social：讀取排程 %s：%w", scheduleID, err)
-		}
-		if model.ScheduleState(peek.State) != model.SchedulePending {
-			return nil
-		}
-		row, err := q.LockPost(ctx, peek.PostID)
-		gone := errors.Is(err, pgx.ErrNoRows)
-		if err != nil && !gone {
-			return fmt.Errorf("social：鎖定貼文 %s：%w", peek.PostID, err)
-		}
-		sc, err := q.LockSchedule(ctx, scheduleID)
-		if err != nil {
-			return fmt.Errorf("social：鎖定排程 %s：%w", scheduleID, err)
-		}
-		if model.ScheduleState(sc.State) != model.SchedulePending {
-			return nil
-		}
-		if gone {
-			return s.resolveCanceled(ctx, q, scheduleID, model.CancelDeleted, now, schedule.CallerBumps)
-		}
-		down, err := q.PostIsTakenDown(ctx, &row.ID)
-		if err != nil {
-			return fmt.Errorf("social：讀取貼文的下架 %s：%w", row.ID, err)
-		}
-		if down {
-			return s.resolveCanceled(ctx, q, scheduleID, model.CancelTakenDown, now, schedule.BumpVersion)
-		}
-		if model.PostStatus(row.Status) == model.StatusPublished {
-			return s.resolveCanceled(ctx, q, scheduleID, model.CancelReplaced, now, schedule.BumpVersion)
-		}
-		if now.After(sc.PublishAt.Add(model.ScheduleExpiry)) {
-			return s.resolveCanceled(ctx, q, scheduleID, model.CancelExpired, now, schedule.BumpVersion)
-		}
-		auth := s.d.Authorizers[model.ScheduleKind(sc.ScheduledByKind)]
-		if auth == nil {
-			return fmt.Errorf("social：排程 %s 的發起者 %s 沒有授權實作", scheduleID, sc.ScheduledByKind)
-		}
-		err = auth.AuthorizeScheduledPublish(ctx, model.ScheduledPublish{
-			ScheduleID: sc.ID, PostID: sc.PostID, StoreID: sc.StoreID, PublishAt: sc.PublishAt,
-			By: model.ScheduledBy{Kind: model.ScheduleKind(sc.ScheduledByKind), Ref: sc.ScheduledByRef},
-		})
+		denied, err := ownerAuthority(ctx, s.d.Stores, locked.StoreID())
 		switch {
-		case errors.Is(err, model.ErrScheduleDenied):
-			return s.resolveCanceled(ctx, q, scheduleID, model.CancelAuthorityLost, now, schedule.BumpVersion)
+		case denied:
+			return s.CancelLockedScheduleForLostAuthority(ctx, locked)
 		case err != nil:
 			return err
 		}
-		if err := checkPublishable(ctx, row.Body, row.ImageKey != nil); err != nil {
-			return s.resolveCanceled(ctx, q, scheduleID, model.CancelNotPublishable, now, schedule.BumpVersion)
-		}
-		if err := s.publishLocked(ctx, q, row, now, model.OriginScheduled, sc, nil); err != nil {
-			return err
-		}
-		if _, err := q.ResolveSchedule(ctx, store.ResolveScheduleParams{ID: scheduleID, State: string(model.SchedulePublished), Now: &now}); err != nil {
-			return fmt.Errorf("social：完成排程 %s：%w", scheduleID, err)
-		}
-		return nil
+		return s.PublishLockedSchedule(ctx, locked)
 	})
 }
 
 func (s *Service) RunScheduledAttempt(ctx context.Context, scheduleID uuid.UUID, final bool) error {
 	err := s.RunScheduled(ctx, scheduleID)
-	if err == nil || !final {
+	if err == nil || !final || errors.Is(err, errDelegatedSchedule) {
 		return err
 	}
 	exhaust, cancel := context.WithTimeout(context.WithoutCancel(ctx), exhaustTimeout)

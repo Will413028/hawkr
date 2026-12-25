@@ -231,7 +231,7 @@ func startMonolith(t *testing.T) *monolith {
 	h, err := httpapi.NewHandler(httpapi.Deps{
 		Ready: d.Ping, Identity: id, Buyer: buyers, Seller: sellers, Catalog: cat, Ordering: ord, Payment: payments, Review: reviews, Cart: crt, Coupon: coup,
 		Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: m.now}), Images: images, Logger: log, Deletion: deletion,
-		Delegation: delegation.New(delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: sellers, Social: &social.Module{}, Now: m.now, Logger: log}),
+		Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: seller.NewReader(d, m.now), Social: &social.Module{}, Now: m.now, Logger: log}),
 		Stats:      ch.Stats(t), WebOrigin: ch.WebOrigin(t), ClosingOrders: ordering.NewReader(d, m.now), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,
 		BuyerPorts:  httpbuyer.Ports{Stores: sellers},
 		Procurement: &procurement.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},

@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -125,6 +126,13 @@ func reviewWithFakes(d *db.DB, bus *events.Bus, queue jobs.Enqueuer, buyers *buy
 	p := review.PortsOf(review.Deps{DB: d, Events: bus, Buyers: buyers, Stores: sellers, Catalog: cat, NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	p.Jobs, p.Media, p.Orders = queue, med, review.OrdersFrom(orders)
 	return review.NewWithPorts(p)
+}
+
+func socialWithFakes(d *db.DB, bus *events.Bus, queue jobs.Enqueuer, buyers *buyer.Module, sellers *seller.Module, med social.Media, fingerprints social.FingerprintReader, cat *catalog.Module, log *slog.Logger) *social.Module {
+	matcher := contentmatch.New(d, time.Now, uuid.NewV7)
+	p := social.PortsOf(social.Deps{DB: d, Events: bus, Buyers: buyers, Sellers: sellers, Catalog: cat, ContentMatch: matcher, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	p.Jobs, p.Media, p.Fingerprints = queue, med, fingerprints
+	return social.NewWithPorts(p)
 }
 
 func imWithFakes(d *db.DB, bus *events.Bus, queue jobs.Enqueuer, buyers im.Buyers, sellers im.Stores, med im.Media, orders im.Orders, log *slog.Logger) *im.Module {

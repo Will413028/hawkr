@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
@@ -34,26 +35,16 @@ func Migrations() fs.FS {
 	return sub
 }
 
-type Seller interface {
-	Store(ctx context.Context, storeID int64) (seller.Store, error)
-}
-
-type Social interface {
-	CancelScheduledBy(ctx context.Context, kind social.ScheduleKind, refs []string, reason social.CancelReason) ([]uuid.UUID, error)
-	CancelDelegatedSchedulesOfStore(ctx context.Context, storeID int64, reason social.CancelReason) ([]uuid.UUID, error)
-	PendingSchedulerRefs(ctx context.Context, kind social.ScheduleKind) ([]string, error)
-}
-
 type Deps struct {
-	DB            *db.DB
-	Events        *events.Bus
-	Identity      *identity.Module
-	Seller        Seller
-	StoreAccounts func(context.Context, []int64) (map[int64]int64, error)
-	Social        Social
-	NewID         func() uuid.UUID
-	Now           func() time.Time
-	Logger        *slog.Logger
+	DB       *db.DB
+	Events   *events.Bus
+	Identity *identity.Module
+	Seller   *seller.Reader
+	Social   *social.Module
+	Jobs     *jobs.Client
+	NewID    func() uuid.UUID
+	Now      func() time.Time
+	Logger   *slog.Logger
 }
 
 type auditor interface {
@@ -70,7 +61,9 @@ type auditor interface {
 type Module struct {
 	db                   *db.DB
 	adminAudit           *adminaudit.Log
-	seller               Seller
+	seller               sellerStores
+	social               socialSchedules
+	jobs                 jobs.Enqueuer
 	cancelStoreSchedules func(ctx context.Context, storeID int64) error
 	logger               *slog.Logger
 	authorization        *authorization.Module
@@ -79,14 +72,14 @@ type Module struct {
 	newID                func() uuid.UUID
 }
 
-func storeStateOf(s Seller) func(context.Context, int64) (model.StoreState, error) {
+func storeStateOf(s sellerStores) func(context.Context, int64) (model.StoreState, error) {
 	return func(ctx context.Context, storeID int64) (model.StoreState, error) {
 		_, out, err := readStore(ctx, s, storeID)
 		return out, err
 	}
 }
 
-func readStore(ctx context.Context, s Seller, storeID int64) (seller.Store, model.StoreState, error) {
+func readStore(ctx context.Context, s sellerStores, storeID int64) (seller.Store, model.StoreState, error) {
 	st, err := s.Store(ctx, storeID)
 	switch {
 	case apperr.KindOf(err) == apperr.KindNotFound:
@@ -105,7 +98,9 @@ func readStore(ctx context.Context, s Seller, storeID int64) (seller.Store, mode
 	return st, out, nil
 }
 
-func New(d Deps) *Module {
+func New(d Deps) *Module { return newModule(portsOf(d)) }
+
+func newModule(d ports) *Module {
 	if d.Seller == nil {
 		panic("delegation: missing dependency Seller")
 	}
@@ -155,6 +150,8 @@ func New(d Deps) *Module {
 		db:                   d.DB,
 		adminAudit:           newAdminAudit(d),
 		cancelStoreSchedules: cancelStoreSchedules,
+		social:               d.Social,
+		jobs:                 d.Jobs,
 		session:              s,
 		audit:                auditModule,
 		newID:                d.NewID,
@@ -383,7 +380,10 @@ func DenialOfCode(code string) (DelegationDenial, bool) { return model.DenialOfC
 
 const FailureReasonInternal = model.FailureReasonInternal
 
-func DelegationDenialOf(err error) (*DelegationError, bool) { return model.DelegationDenialOf(err) }
+func IsDelegationDenial(err error) bool {
+	_, ok := model.DelegationDenialOf(err)
+	return ok
+}
 
 func (m *Module) DelegationAuthorizations(ctx context.Context, in ListDelegationAuthorizationsInput) (DelegationAuthorizationPage, error) {
 	return m.authorization.DelegationAuthorizations(ctx, in)
@@ -496,37 +496,39 @@ func parseSessionRef(ref string) (uuid.UUID, bool) {
 	return id, true
 }
 
-type scheduleAuthorizer struct{ session *session.Module }
-
-func (a scheduleAuthorizer) AuthorizeScheduledPublish(ctx context.Context, p social.ScheduledPublish) error {
-	sessionID, parsed := parseSessionRef(p.By.Ref)
-	if !parsed {
-		return fmt.Errorf("%w：發起者 ref %q 不是代行 session ID", social.ErrScheduleDenied, p.By.Ref)
-	}
-	ok, reason, err := a.session.SessionAuthority(ctx, sessionID, p.StoreID)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return fmt.Errorf("%w：%s", social.ErrScheduleDenied, reason)
-	}
-	return nil
+type StartAuditDetail struct {
+	Reason     DelegationReason
+	TTLSeconds int32
 }
 
-func NewScheduleAuthorizer(d Deps) social.ScheduleAuthorizer {
-	if d.Seller == nil {
-		panic("delegation: missing dependency Seller")
+type AuthorizationAuditDetail struct {
+	Source       AuthorizationSource
+	Capabilities int
+}
+
+type AdminAction struct {
+	AdminID       int64
+	Action        string
+	TargetType    string
+	TargetID      string
+	Start         *StartAuditDetail
+	Authorization *AuthorizationAuditDetail
+}
+
+func (m *Module) RecordAdminAction(ctx context.Context, a AdminAction) error {
+	var detail map[string]any
+	switch {
+	case a.Start != nil:
+		detail = map[string]any{"reason": string(a.Start.Reason), "ttl_seconds": a.Start.TTLSeconds}
+	case a.Authorization != nil:
+		detail = map[string]any{"source": string(a.Authorization.Source), "capabilities": a.Authorization.Capabilities}
 	}
-	return scheduleAuthorizer{session: session.New(session.Deps{
-		DB: d.DB, Identity: d.Identity, RoleAllows: d.Identity.AdminAllowsNow, StoreState: storeStateOf(d.Seller), Now: d.Now, Logger: d.Logger,
-	})}
+	return m.adminAudit.Record(ctx, adminaudit.Entry{
+		Actor: adminaudit.Actor{AdminID: a.AdminID, Action: a.Action}, TargetType: a.TargetType, TargetID: a.TargetID, Detail: detail,
+	})
 }
 
-func (m *Module) RecordAdminAction(ctx context.Context, e adminaudit.Entry) error {
-	return m.adminAudit.Record(ctx, e)
-}
-
-func newAdminAudit(d Deps) *adminaudit.Log {
+func newAdminAudit(d ports) *adminaudit.Log {
 	if d.DB == nil || d.Now == nil {
 		return nil
 	}

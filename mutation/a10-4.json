@@ -12,9 +12,9 @@
     {
       "id": "numeric-schedule-ref-is-an-internal-error",
       "stack": "go",
-      "file": "backend/internal/modules/delegation/delegation.go",
-      "old": "return fmt.Errorf(\"%w：發起者 ref %q 不是代行 session ID\", social.ErrScheduleDenied, p.By.Ref)",
-      "new": "return fmt.Errorf(\"delegation：發起者 ref %q 不是代行 session ID\", p.By.Ref)",
+      "file": "backend/internal/modules/delegation/scheduled_job.go",
+      "old": "if !parsed {\n\t\treturn false, nil",
+      "new": "if !parsed {\n\t\treturn false, errors.New(\"delegation：發起者 ref 不是代行 session ID\")",
       "test": "internal/modules/delegation ^TestAScheduleNamingANumericSessionIsDeniedWithoutReadingAnySession$",
       "why": "a schedule that names a numeric session is retried instead of being canceled"
     },

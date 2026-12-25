@@ -87,7 +87,12 @@ type PostUpdated struct{ PostWritten }
 
 type PostUnpublished struct{ PostWritten }
 
-type PostScheduled struct{ PostWritten }
+type PostScheduled struct {
+	PostWritten
+	ScheduleID  uuid.UUID
+	PublishAt   time.Time
+	ScheduledBy ScheduledBy
+}
 
 type PostUnscheduled struct{ PostWritten }
 

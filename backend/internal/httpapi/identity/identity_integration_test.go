@@ -19,8 +19,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
-
 	"connectrpc.com/connect"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
@@ -107,7 +105,9 @@ func setup(t *testing.T, o options) *fixture {
 	})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	del := delegation.New(delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Identity: m, Events: bus, NewID: uuid.NewV7, Seller: &seller.Module{}, Social: noSchedules{}, Now: time.Now, Logger: log})
+	delPorts := delegation.PortsOf(delegation.Deps{DB: d, Identity: m, Events: bus, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	delPorts.Seller, delPorts.Social = &seller.Module{}, noSchedules{}
+	del := delegation.NewWithPorts(delPorts)
 	events.Subscribe(bus, del.OnAdminRoleRevoked)
 	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Buyer: buyers, Social: &social.Module{}, Legacy: o.legacy, LegacyPrefixes: []string{"/api/v1/"}, Ready: d.Ping, Identity: m, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), Images: characterize.Images(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Delegation: del, Origins: []string{"https://web.example"}, Logger: log})
 	if err != nil {
@@ -463,7 +463,7 @@ func TestAdminGetAccountFindsALiveAccountAndHidesTheDeadOnes(t *testing.T) {
 	wantCode(t, err, connect.CodeNotFound)
 }
 
-type noSchedules struct{}
+type noSchedules struct{ delegation.SocialSchedules }
 
 func (noSchedules) CancelScheduledBy(context.Context, social.ScheduleKind, []string, social.CancelReason) ([]uuid.UUID, error) {
 	return nil, nil

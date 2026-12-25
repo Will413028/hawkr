@@ -22,8 +22,8 @@
       "id": "unconverted-lists-a-conforming-module",
       "stack": "go",
       "file": "backend/internal/arch/deptypes.go",
-      "old": "\"procurement\", \"social\",",
-      "new": "\"procurement\", \"review\", \"social\",",
+      "old": "\"offboarding\", \"procurement\",",
+      "new": "\"offboarding\", \"procurement\", \"review\",",
       "test": "internal/arch ^TestModuleDependencyTypesAreOnTheAllowList$",
       "why": "已符合的模組還列在未轉換清單"
     },
@@ -31,8 +31,8 @@
       "id": "unconverted-misses-a-module",
       "stack": "go",
       "file": "backend/internal/arch/deptypes.go",
-      "old": "\"assistant\", \"delegation\",",
-      "new": "\"delegation\",",
+      "old": "\"assistant\", \"imageai\",",
+      "new": "\"imageai\",",
       "test": "internal/arch ^TestModuleDependencyTypesAreOnTheAllowList$",
       "why": "不符合的模組沒列在未轉換清單"
     },

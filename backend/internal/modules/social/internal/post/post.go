@@ -48,7 +48,7 @@ type Deps struct {
 
 	Cancel schedule.Canceler
 
-	Authorizers   map[model.ScheduleKind]model.ScheduleAuthorizer
+	Stores        readcache.Stores
 	HasOpenReview func(context.Context, uuid.UUID) (bool, error)
 	Screen        func(context.Context, uuid.UUID) error
 	NewID         func() uuid.UUID
@@ -217,7 +217,7 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 	var publishAt time.Time
 	var by model.ScheduledBy
 	if in.Schedule != nil {
-		if by, err = s.scheduledBy(st, in.Schedule.By); err != nil {
+		if by, err = s.scheduledBy(st, in.Schedule.By, actor); err != nil {
 			return model.Post{}, err
 		}
 		if publishAt, err = scheduleTime(ctx, in.Schedule.PublishAt, now); err != nil {
@@ -261,11 +261,12 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 			}
 		}
 		if in.Schedule != nil {
-			if _, err := s.insertSchedule(ctx, q, row, publishAt, by, now); err != nil {
+			inserted, err := s.insertSchedule(ctx, q, row, publishAt, by, now)
+			if err != nil {
 				return err
 			}
 			scheduled := actor.ForEvent("schedule")
-			if err := delegatedactor.Publish(ctx, s.d.Events, model.PostScheduled{PostWritten: s.rowWritten(row, scheduled)}, scheduled); err != nil {
+			if err := delegatedactor.Publish(ctx, s.d.Events, scheduledEvent(s.rowWritten(row, scheduled), inserted), scheduled); err != nil {
 				return err
 			}
 		}

@@ -87,7 +87,7 @@ func denialOf(t *testing.T, err error) DelegationDenial {
 	return d.Denial
 }
 
-func newTestModule(rec *recorder, s Seller) *Module {
+func newTestModule(rec *recorder, s sellerStores) *Module {
 	return &Module{seller: s, audit: rec, newID: uuid.New}
 }
 
@@ -130,7 +130,7 @@ func TestAuthorizeDelegatedLeavesAnAllowedRequestUnrecorded(t *testing.T) {
 func TestDelegatedReadRecordsDenialsAndSkipsTheRead(t *testing.T) {
 	for name, tc := range map[string]struct {
 		c      DelegatedCaller
-		seller Seller
+		seller sellerStores
 		denial DelegationDenial
 	}{
 		"店家已關閉": {caller(DelegationActive, readMethod, CapabilityPostsRead), fixedSeller{store: closedStore()}, DenialStoreClosed},
@@ -537,11 +537,9 @@ func TestDelegatedReadAuditsAPIIRevealAndFailsWhenItCannot(t *testing.T) {
 
 func TestAScheduleNamingANumericSessionIsDeniedWithoutReadingAnySession(t *testing.T) {
 	for _, ref := range []string{"7", "2701445588392001", "", "{" + testSessionID.String() + "}"} {
-		err := scheduleAuthorizer{}.AuthorizeScheduledPublish(t.Context(), social.ScheduledPublish{
-			StoreID: 5, By: social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: ref},
-		})
-		if !errors.Is(err, social.ErrScheduleDenied) {
-			t.Errorf("%q：%v，預期排程授權失效", ref, err)
+		allowed, err := (&Module{}).mayPublish(t.Context(), ref, 5)
+		if allowed || err != nil {
+			t.Errorf("%q：allowed=%v err=%v，預期排程授權失效", ref, allowed, err)
 		}
 	}
 }

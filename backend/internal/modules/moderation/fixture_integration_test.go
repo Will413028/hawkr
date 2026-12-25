@@ -185,12 +185,16 @@ func setup(t *testing.T) *fixture {
 	f.buyer = sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: f.clock, Logger: log}, sellerfixture.BuyerFakes{Media: owner, Jobs: q})
 	f.seller = sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: f.identity, ProductStores: noProducts{}, Now: f.clock, Logger: log, Payment: sellerfixture.NewPayment(d, bus, q, f.clock, log)}, sellerfixture.SellerFakes{Jobs: q, Media: owner, Registry: noRegistry{}})
 	f.sellerRd = seller.NewReader(d, f.clock)
-	f.social = social.New(social.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Media: owner, Fingerprints: fm, Jobs: q, Buyers: f.buyer, Stores: f.sellerRd, StoreBlocks: storeBlocksFromTable{d}, Products: noProductVerifier{},
-		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied })},
-		NewID:               uuid.NewV7, Now: f.clock, Logger: log,
-	})
+	socialPorts := social.PortsOf(social.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: f.clock, Logger: log})
+	socialPorts.Parties = partyfixture.DB(d)
+	socialPorts.Media = owner
+	socialPorts.Fingerprints = fm
+	socialPorts.Jobs = q
+	socialPorts.Buyers = f.buyer
+	socialPorts.Stores = f.sellerRd
+	socialPorts.StoreBlocks = storeBlocksFromTable{d}
+	socialPorts.Products = noProductVerifier{}
+	f.social = social.NewWithPorts(socialPorts)
 	f.suspend = accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: f.identity, Seller: f.seller, Logger: log})
 	f.orders = &reviewOrders{byNo: map[string]review.OrderForReview{}}
 	reviewPorts := review.PortsOf(review.Deps{DB: d, Events: bus, Buyers: f.buyer, NewID: uuid.NewV7, Now: f.clock, Logger: log})

@@ -1,8 +1,6 @@
 package model
 
 import (
-	"context"
-	"errors"
 	"time"
 	"uuid"
 )
@@ -90,20 +88,6 @@ type SchedulePostInput struct {
 	Version   int64
 	PublishAt time.Time
 	By        ScheduledBy
-}
-
-type ScheduledPublish struct {
-	ScheduleID uuid.UUID
-	PostID     uuid.UUID
-	StoreID    int64
-	By         ScheduledBy
-	PublishAt  time.Time
-}
-
-var ErrScheduleDenied = errors.New("social：排程發布的授權已失效")
-
-type ScheduleAuthorizer interface {
-	AuthorizeScheduledPublish(ctx context.Context, p ScheduledPublish) error
 }
 
 type PostOrigin string

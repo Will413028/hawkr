@@ -234,6 +234,12 @@ func TestDelegatedCreateWithAPublishTimeReplaysToOnePostAndOneSchedule(t *testin
 	if n := m.count(t, `SELECT count(*) FROM social.post_schedules ps JOIN social.posts p ON p.id = ps.post_id WHERE p.store_id = $1`, store); n != 1 {
 		t.Fatalf("排程數 = %d", n)
 	}
+	if n := m.count(t, `SELECT count(*) FROM river.river_job WHERE kind = 'delegation.publish_scheduled' AND args->>'schedule_id' IN (SELECT ps.id::text FROM social.post_schedules ps JOIN social.posts p ON p.id = ps.post_id WHERE p.store_id = $1)`, store); n != 1 {
+		t.Fatalf("重送不能多排工作：%d", n)
+	}
+	if n := m.count(t, `SELECT count(*) FROM river.river_job WHERE kind IN ('delegation.publish_scheduled', 'social.publish_scheduled')`); n != 1 {
+		t.Fatalf("代行排程恰好一個工作、social 不排：%d", n)
+	}
 	if n := m.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND request_id = $2 AND result = 'SUCCEEDED' AND action IN ('POST_CREATE', 'POST_SCHEDULE')`, s.id, rid); n != 2 {
 		t.Fatalf("SUCCEEDED 稽核列 %d", n)
 	}

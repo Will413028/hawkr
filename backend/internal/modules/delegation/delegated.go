@@ -312,6 +312,11 @@ func (m *Module) OnPostUnpublished(ctx context.Context, e social.PostUnpublished
 }
 
 func (m *Module) OnPostScheduled(ctx context.Context, e social.PostScheduled) error {
+	if e.ScheduledBy.Kind == social.ScheduleByDelegation {
+		if err := m.enqueueScheduledPublish(ctx, e.ScheduleID, e.PublishAt); err != nil {
+			return err
+		}
+	}
 	return m.recordPostWrite(ctx, postScheduleWrite, e.PostWritten)
 }
 

@@ -10,8 +10,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
-
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -114,14 +112,14 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	sellers := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: accounts, ProductStores: sellerProducts{catalog: catalog.NewReader(d, clock)}, KYCMAC: sealtest.MAC(t), Payment: payments, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit}, sellerfixture.SellerFakes{Jobs: queue, Media: med, Registry: registry})
 	catalogModule := newCatalogWithFakes(d, bus, med, buyers, sellers, queue, contentMatch, clock)
 	orders := &lifecycleReviewOrders{}
-	socialModule := newSocial(d, bus, queue, buyers, sellers, med, contentMatch, socialProducts{catalog: catalogModule}, social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }), logger)
+	socialModule := socialWithFakes(d, bus, queue, buyers, sellers, med, med, catalogModule, logger)
 	reviewModule := reviewWithFakes(d, bus, queue, buyers, sellers, catalogModule, med, orders, logger)
 	imModule := imWithFakes(d, bus, queue, buyers, sellers, med, imNoOrders{}, logger)
 	crmModule := newCRM(d, bus, queue, buyers, sellers, logger)
 	couponModule := newCoupon(d, queue, sellers, buyers, bus)
 	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
 	orderingModule := orderingWithFakes(ordering.Ports{Parties: accountParties(d), DB: d, Events: bus, Jobs: queue, Calendar: calendar, Buyers: buyers, Stores: sellers, Catalog: catalogModule, Cart: cartModule, Coupon: couponModule, Payments: payments, Media: med, Logger: logger})
-	delegationDeps := delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, Events: events.NewBus(), DB: d, Identity: accounts, Seller: sellers, Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
+	delegationDeps := delegation.Deps{Events: events.NewBus(), DB: d, Identity: accounts, Seller: seller.NewReader(d, time.Now), Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
 	moderationModule := newModeration(d, bus, queue, socialModule, reviewModule, imModule, sellers, buyers, suspension, logger)

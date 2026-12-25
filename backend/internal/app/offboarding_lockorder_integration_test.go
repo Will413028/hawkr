@@ -24,7 +24,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
@@ -188,7 +187,7 @@ func TestDeletionLocksBuyerAndSellerBeforeSocialRows(t *testing.T) {
 			ctx := context.Background()
 			f := newOffboardingFixture(t)
 			fingerprints := mediatest.NewFake()
-			sm := newSocial(f.db, f.bus, f.queue, f.buyers, f.sellers, fingerprints, contentmatch.New(f.db, time.Now, uuid.NewV7), socialProducts{catalog: f.catalog}, social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }), f.logger)
+			sm := socialWithFakes(f.db, f.bus, f.queue, f.buyers, f.sellers, fingerprints, fingerprints, f.catalog, f.logger)
 			events.Subscribe(f.bus, sm.OnBuyerDeletionRequested)
 			events.Subscribe(f.bus, sm.OnBuyerDeleted)
 			id, buyerID := f.account(t)

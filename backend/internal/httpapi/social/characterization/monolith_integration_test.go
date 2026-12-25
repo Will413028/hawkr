@@ -131,17 +131,23 @@ func startMonolith(t *testing.T) *monolith {
 	fakeMedia := newMedia()
 	sellers := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: id, KYCMAC: sealtest.MAC(t), ProductStores: noProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log}, queue)}, sellerfixture.SellerFakes{Jobs: queue, Media: fakeMedia, Registry: noRegistry{}})
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noAccountOrders{}, Ordering: noAccountOrders{}, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
-	delegationDeps := delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Events: bus, Identity: id, Seller: sellers, NewID: uuid.NewV7, Now: time.Now, Logger: log}
-	socialModule := social.New(social.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Media: ownerMedia{}, Fingerprints: fakeMedia, Jobs: queue, Buyers: buyers, Stores: sellers, StoreBlocks: sellers, NewID: uuid.NewV7, Now: time.Now, Logger: log,
-		HasOpenMatchReview: func(ctx context.Context, postID uuid.UUID) (bool, error) {
-			return sellers.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentPost, ID: postID})
-		},
-		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: delegation.NewScheduleAuthorizer(delegationDeps)},
-	})
+	delegationDeps := delegation.Deps{DB: d, Events: bus, Identity: id, Seller: seller.NewReader(d, time.Now), NewID: uuid.NewV7, Now: time.Now, Logger: log}
+	socialPorts := social.PortsOf(social.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	socialPorts.Parties = partyfixture.DB(d)
+	socialPorts.Media = ownerMedia{}
+	socialPorts.Fingerprints = fakeMedia
+	socialPorts.Jobs = queue
+	socialPorts.Buyers = buyers
+	socialPorts.Stores = sellers
+	socialPorts.StoreBlocks = sellers
+	socialPorts.HasOpenMatchReview = func(ctx context.Context, postID uuid.UUID) (bool, error) {
+		return sellers.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentPost, ID: postID})
+	}
+	socialModule := social.NewWithPorts(socialPorts)
 	delegationDeps.Social = socialModule
-	delegations := delegation.New(delegationDeps)
+	delegationPorts := delegation.PortsOf(delegationDeps)
+	delegationPorts.Jobs = queue
+	delegations := delegation.NewWithPorts(delegationPorts)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnPostCreated)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnPostPublished)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnPostScheduled)

@@ -41,7 +41,6 @@ import (
 	"{{.Module}}/internal/platform/idempotency"
 	"{{.Module}}/internal/platform/migrate"
 	"{{.Module}}/internal/platform/testdb"
-	"{{.Module}}/internal/testkit/partyfixture"
 )
 
 var pg *testdb.Server
@@ -61,7 +60,7 @@ func monolith(t *testing.T) *connectDriver {
 		DB: d, Events: events.NewBus(), Providers: auth.Providers,
 		Now: time.Now, Logger: log,
 	})
-	del := delegation.New(delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Events: events.NewBus(), NewID: uuid.NewV7, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Now: time.Now, Logger: log})
+	del := delegation.New(delegation.Deps{DB: d, Events: events.NewBus(), NewID: uuid.NewV7, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Now: time.Now, Logger: log})
 	h, err := httpapi.NewHandler(httpapi.Deps{
 		Ready: d.Ping, Identity: id, Delegation: del, Idempotency: &idempotency.Store{}, Logger: log,
 		Buyer: &buyer.Module{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Discovery: &discovery.Module{},

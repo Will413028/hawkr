@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -66,7 +67,7 @@ func (f *fixture) scheduledPost(t *testing.T, storeID int64, sessionID uuid.UUID
 	s, err := f.realSocial.SchedulePost(context.Background(), st, social.SchedulePostInput{
 		PostID: p.ID, Version: p.Version, PublishAt: f.now.Add(lead),
 		By: social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: fmt.Sprint(sessionID)},
-	}, nil)
+	}, &delegatedactor.Actor{SessionID: sessionID, StoreID: storeID, RequestID: fmt.Sprintf("sched-%d", f.next()), CorrelationID: "corr"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +112,7 @@ func (f *fixture) publishDue(t *testing.T, s social.Schedule) {
 	if f.now.Before(s.PublishAt) {
 		f.now = s.PublishAt
 	}
-	if err := f.realSocial.PublishScheduled(context.Background(), s.ID); err != nil {
+	if err := f.m.PublishScheduled(context.Background(), s.ID); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -163,7 +164,7 @@ func TestScheduledPublishOfAnEndedSessionPublishesWithOneSucceededAudit(t *testi
 		log.ReasonCode != string(sc.session.Session.Reason) || log.CaseReference != sc.session.Session.CaseReference {
 		t.Fatalf("排程稽核或其 session 理由錯誤：%+v", log)
 	}
-	if err := f.realSocial.PublishScheduled(ctx, sched.ID); err != nil {
+	if err := f.m.PublishScheduled(ctx, sched.ID); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.scheduleAudits(t, sched.ID); n != 1 {
@@ -197,6 +198,9 @@ func TestAuthorityLostByDirectDataChangeCancelsAtRun(t *testing.T) {
 	}{
 		{"店家授權被撤回", func(t *testing.T, f *fixture, sc scheduler) {
 			f.exec(t, `UPDATE delegation.seller_delegation_authorizations SET revoked_at = $2, revoked_by_admin_id = $3, revoke_reason = '直接改資料' WHERE target_store_id = $1`, sc.storeID, f.now, sc.admin)
+		}},
+		{"店家授權到期（沒有任何事件）", func(t *testing.T, f *fixture, sc scheduler) {
+			f.exec(t, `UPDATE delegation.seller_delegation_authorizations SET effective_until = $2 WHERE target_store_id = $1`, sc.storeID, f.now.Add(time.Minute))
 		}},
 		{"授權不再含 posts.publish", func(t *testing.T, f *fixture, sc scheduler) {
 			f.exec(t, `UPDATE delegation.seller_delegation_authorizations SET granted_capabilities = ARRAY['PRODUCTS_READ'] WHERE target_store_id = $1`, sc.storeID)
@@ -350,7 +354,7 @@ func TestRevokeAndScheduledJobDoNotDeadlock(t *testing.T) {
 				var wg sync.WaitGroup
 				var jobErr, revokeErr error
 				wg.Add(2)
-				go func() { defer wg.Done(); jobErr = f.realSocial.PublishScheduled(context.Background(), sched.ID) }()
+				go func() { defer wg.Done(); jobErr = f.m.PublishScheduled(context.Background(), sched.ID) }()
 				go func() { defer wg.Done(); revokeErr = r.revoke(f, sc, governor) }()
 				wg.Wait()
 				if jobErr != nil || revokeErr != nil {

@@ -190,12 +190,16 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	sellerMedia := newStagedMedia()
 	m := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: id, KYCMAC: kycMAC, ProductStores: noProducts{}, Now: f.now, Logger: log, Calendar: calendar, ContentMatch: matcher, Audit: audit, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: audit, Events: bus, Now: f.now, Logger: log}, queue)}, sellerfixture.SellerFakes{Jobs: queue, Media: sellerMedia, Registry: f.registry})
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
-	delegationDeps := delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: m, Now: time.Now, Logger: log}
-	socialModule := social.New(social.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Media: sellerMedia, Fingerprints: mediatest.NewFake(), Jobs: queue, Buyers: buyers, Stores: m, StoreBlocks: m, NewID: uuid.NewV7, Now: f.now, Logger: log,
-		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: delegation.NewScheduleAuthorizer(delegationDeps)},
-	})
+	delegationDeps := delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Now: time.Now, Logger: log}
+	socialPorts := social.PortsOf(social.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: f.now, Logger: log})
+	socialPorts.Parties = partyfixture.DB(d)
+	socialPorts.Media = sellerMedia
+	socialPorts.Fingerprints = mediatest.NewFake()
+	socialPorts.Jobs = queue
+	socialPorts.Buyers = buyers
+	socialPorts.Stores = m
+	socialPorts.StoreBlocks = m
+	socialModule := social.NewWithPorts(socialPorts)
 	delegationDeps.Social = socialModule
 	events.Subscribe(bus, socialModule.OnMeasureCreated)
 	events.Subscribe(bus, socialModule.OnMeasureRevoked)

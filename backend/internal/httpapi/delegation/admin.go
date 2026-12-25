@@ -15,13 +15,12 @@ import (
 	dpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/delegation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 )
 
 type Governance interface {
-	RecordAdminAction(ctx context.Context, e adminaudit.Entry) error
+	RecordAdminAction(ctx context.Context, a moddelegation.AdminAction) error
 	DelegationPreflight(ctx context.Context, in moddelegation.DelegationPreflightInput) (moddelegation.DelegationPreflight, error)
 	StartDelegation(ctx context.Context, in moddelegation.StartDelegationInput) (moddelegation.StartedDelegation, error)
 	DelegationSessions(ctx context.Context, f moddelegation.DelegationSessionFilter, p moddelegation.DelegationPaging) (moddelegation.DelegationSessionPage, error)
@@ -64,14 +63,12 @@ func actorScoped(procedure string, adminID int64) string {
 	return procedure + "#admin=" + strconv.FormatInt(adminID, 10)
 }
 
-func (h *Admin) audited(ctx context.Context, procedure string, adminID int64, targetType, targetID string, detail map[string]any, fn func(ctx context.Context) error) error {
+func (h *Admin) audited(ctx context.Context, action moddelegation.AdminAction, fn func(ctx context.Context) error) error {
 	return h.db.InTx(ctx, func(ctx context.Context) error {
 		if err := fn(ctx); err != nil {
 			return err
 		}
-		return h.m.RecordAdminAction(ctx, adminaudit.Entry{
-			Actor: adminaudit.Actor{AdminID: adminID, Action: procedure}, TargetType: targetType, TargetID: targetID, Detail: detail,
-		})
+		return h.m.RecordAdminAction(ctx, action)
 	})
 }
 
@@ -279,7 +276,7 @@ func (h *Admin) StartDelegation(ctx context.Context, req *connect.Request[adminp
 		func() *adminpb.StartDelegationResponse { return &adminpb.StartDelegationResponse{} },
 		func(ctx context.Context) (*adminpb.StartDelegationResponse, error) {
 			var res moddelegation.StartedDelegation
-			err := h.audited(ctx, delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure, adminID, "store", rpc.FormatID(storeID), map[string]any{"reason": string(reason), "ttl_seconds": ttl}, func(ctx context.Context) error {
+			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceStartDelegationProcedure, TargetType: "store", TargetID: rpc.FormatID(storeID), Start: &moddelegation.StartAuditDetail{Reason: reason, TTLSeconds: ttl}}, func(ctx context.Context) error {
 				var err error
 				res, err = h.m.StartDelegation(ctx, moddelegation.StartDelegationInput{
 					AdminID:       adminID,
@@ -357,7 +354,7 @@ func (h *Admin) RevokeSession(ctx context.Context, req *connect.Request[adminpb.
 		return nil, err
 	}
 	var s moddelegation.DelegationSession
-	err = h.audited(ctx, delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure, adminID, "delegation_session", sessionID.String(), nil, func(ctx context.Context) error {
+	err = h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceRevokeSessionProcedure, TargetType: "delegation_session", TargetID: sessionID.String()}, func(ctx context.Context) error {
 		var err error
 		s, err = h.m.RevokeDelegation(ctx, moddelegation.RevokeDelegationInput{SessionID: sessionID, AdminID: adminID, Reason: req.Msg.GetReason()})
 		return err
@@ -394,7 +391,7 @@ func (h *Admin) EndSession(ctx context.Context, req *connect.Request[adminpb.End
 		return nil, err
 	}
 	var s moddelegation.DelegationSession
-	err = h.audited(ctx, delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure, adminID, "delegation_session", sessionID.String(), nil, func(ctx context.Context) error {
+	err = h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceEndSessionProcedure, TargetType: "delegation_session", TargetID: sessionID.String()}, func(ctx context.Context) error {
 		var err error
 		s, err = h.m.EndOwnDelegationSession(ctx, sessionID, adminID)
 		return err
@@ -631,7 +628,7 @@ func (h *Admin) GrantAuthorization(ctx context.Context, req *connect.Request[adm
 		func() *adminpb.GrantAuthorizationResponse { return &adminpb.GrantAuthorizationResponse{} },
 		func(ctx context.Context) (*adminpb.GrantAuthorizationResponse, error) {
 			var res moddelegation.GrantedAuthorization
-			err := h.audited(ctx, delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure, adminID, "store", rpc.FormatID(in.StoreID), map[string]any{"source": string(in.Source), "capabilities": len(in.Capabilities)}, func(ctx context.Context) error {
+			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceGrantAuthorizationProcedure, TargetType: "store", TargetID: rpc.FormatID(in.StoreID), Authorization: &moddelegation.AuthorizationAuditDetail{Source: in.Source, Capabilities: len(in.Capabilities)}}, func(ctx context.Context) error {
 				var err error
 				res, err = h.m.GrantDelegationAuthorization(ctx, in)
 				return err
@@ -669,7 +666,7 @@ func (h *Admin) UpdateAuthorization(ctx context.Context, req *connect.Request[ad
 		func() *adminpb.UpdateAuthorizationResponse { return &adminpb.UpdateAuthorizationResponse{} },
 		func(ctx context.Context) (*adminpb.UpdateAuthorizationResponse, error) {
 			var a moddelegation.DelegationAuthorization
-			err := h.audited(ctx, delegationv1alpha1connect.DelegationAdminServiceUpdateAuthorizationProcedure, adminID, "store", rpc.FormatID(in.StoreID), map[string]any{"source": string(in.Source), "capabilities": len(in.Capabilities)}, func(ctx context.Context) error {
+			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceUpdateAuthorizationProcedure, TargetType: "store", TargetID: rpc.FormatID(in.StoreID), Authorization: &moddelegation.AuthorizationAuditDetail{Source: in.Source, Capabilities: len(in.Capabilities)}}, func(ctx context.Context) error {
 				var err error
 				a, err = h.m.UpdateDelegationAuthorization(ctx, in)
 				return err
@@ -702,7 +699,7 @@ func (h *Admin) RevokeAuthorization(ctx context.Context, req *connect.Request[ad
 		func() *adminpb.RevokeAuthorizationResponse { return &adminpb.RevokeAuthorizationResponse{} },
 		func(ctx context.Context) (*adminpb.RevokeAuthorizationResponse, error) {
 			var res moddelegation.RevokedAuthorization
-			err := h.audited(ctx, delegationv1alpha1connect.DelegationAdminServiceRevokeAuthorizationProcedure, adminID, "store", rpc.FormatID(storeID), nil, func(ctx context.Context) error {
+			err := h.audited(ctx, moddelegation.AdminAction{AdminID: adminID, Action: delegationv1alpha1connect.DelegationAdminServiceRevokeAuthorizationProcedure, TargetType: "store", TargetID: rpc.FormatID(storeID)}, func(ctx context.Context) error {
 				var err error
 				res, err = h.m.RevokeDelegationAuthorization(ctx, moddelegation.DelegationAuthorizationRevocation{
 					AdminID: adminID, StoreID: storeID, Reason: req.Msg.GetReason(),

@@ -121,6 +121,7 @@ var jobsWithoutHolds = map[string]string{
 	"seller.termination_effect":                 prunesIdentities,
 	"social.cleanup_views":                      "過去日期的鹽已先刪掉，刪除的瀏覽列本來就對不回任何人",
 	"social.publish_scheduled":                  noTimedDeletion,
+	"delegation.publish_scheduled":              noTimedDeletion,
 	"social.purge_sweep":                        backfillsErasure,
 	"social.reconcile_counts":                   "依來源重建計數與下架內容投影",
 	"social.screen_post":                        prunesIdentities,

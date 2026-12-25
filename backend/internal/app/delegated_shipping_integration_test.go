@@ -11,8 +11,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
-
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
@@ -23,6 +21,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -48,8 +48,7 @@ func newDelegatedShipping(t *testing.T) *delegatedShipping {
 	w := newQuoteWorld(t)
 	log := slog.New(slog.DiscardHandler)
 	m := newDelegation(w.modules.bus, delegation.Deps{
-		StoreAccounts: partyfixture.DB(w.d).Stores,
-		DB:            w.d, Identity: w.modules.accounts, Seller: w.sellers, Social: noSocial{}, NewID: uuid.NewV7, Now: time.Now, Logger: log,
+		DB: w.d, Identity: w.modules.accounts, Seller: seller.NewReader(w.d, time.Now), Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log,
 	})
 	subscribeDelegation(w.modules.bus, m)
 	st, err := w.sellers.Store(w.ctx, w.storeID)

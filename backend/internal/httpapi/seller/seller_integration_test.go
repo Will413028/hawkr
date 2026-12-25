@@ -18,7 +18,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 
@@ -176,7 +175,7 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
-	delegations := delegation.New(delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Events: bus, Identity: id, Seller: m, Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	delegations := delegation.New(delegation.Deps{DB: d, Events: bus, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnStoreProfileUpdated)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnStoreProfileUpdateRepeated)
 	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now}), Procurement: &procurement.Module{}, Catalog: catalogtest.NewWithDB(t, d).Module, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},

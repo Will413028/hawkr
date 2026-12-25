@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -35,6 +36,46 @@ func (f *fixture) delegated(ref string) social.ScheduledBy {
 	return social.ScheduledBy{Kind: social.ScheduleByDelegation, Ref: ref}
 }
 
+func scheduler(storeID int64, by social.ScheduledBy) *delegatedactor.Actor {
+	if by.Kind != social.ScheduleByDelegation {
+		return nil
+	}
+	return &delegatedactor.Actor{SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), StoreID: storeID, RequestID: "schedule"}
+}
+
+func (f *fixture) runDue(ctx context.Context, id uuid.UUID) error {
+	var delegated bool
+	if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM social.post_schedules WHERE id = $1 AND scheduled_by_kind = 'DELEGATION')", id).Scan(&delegated); err != nil {
+		return err
+	}
+	if !delegated {
+		return f.module.PublishScheduled(ctx, id)
+	}
+	return f.db.InTx(ctx, func(ctx context.Context) error {
+		locked, proceed, err := f.module.LockDueSchedule(ctx, id)
+		if err != nil || !proceed {
+			return err
+		}
+		scheduleID, postID, publishAt := social.DescribeLocked(locked)
+		err = f.deleg.ask(scheduledPublish{ScheduleID: scheduleID, PostID: postID, StoreID: locked.StoreID(), By: locked.By(), PublishAt: publishAt})
+		switch {
+		case errors.Is(err, errScheduleDenied):
+			return f.module.CancelLockedScheduleForLostAuthority(ctx, locked)
+		case err != nil:
+			return err
+		}
+		return f.module.PublishLockedSchedule(ctx, locked)
+	})
+}
+
+func (f *fixture) runAttempt(ctx context.Context, id uuid.UUID, final bool) error {
+	err := f.runDue(ctx, id)
+	if err == nil || !final {
+		return err
+	}
+	return errors.Join(err, f.module.ExhaustSchedule(ctx, id, err))
+}
+
 func (f *fixture) current(t *testing.T, storeID int64, p social.Post) social.Post {
 	t.Helper()
 	return mustV[social.Post](t)(f.module.OwnPost(context.Background(), storeID, p.ID))
@@ -44,7 +85,7 @@ func (f *fixture) schedule(t *testing.T, storeID int64, p social.Post, lead time
 	t.Helper()
 	s, err := f.module.SchedulePost(context.Background(), f.store(t, storeID), social.SchedulePostInput{
 		PostID: p.ID, Version: f.current(t, storeID, p).Version, PublishAt: f.clock().Add(lead), By: by,
-	}, nil)
+	}, scheduler(storeID, by))
 	must(t, err)
 	return s.Schedule
 }
@@ -105,7 +146,7 @@ func TestScheduledPostIsPublishedWhenDue(t *testing.T) {
 	}
 	f.advance(time.Hour)
 	f.jobs.reset()
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	f.wantSchedule(t, s.ID, "PUBLISHED", "")
 	got := mustV[social.Post](t)(f.module.PublicPost(ctx, social.Caller{}, p.ID))
 	if got.Status != social.StatusPublished || got.PublishedAt == nil || !got.PublishedAt.Equal(f.clock()) {
@@ -145,15 +186,15 @@ func TestScheduledPublishIsIdempotent(t *testing.T) {
 	p := f.draft(t, storeID)
 	s := f.schedule(t, storeID, p, time.Hour, f.owner())
 	f.advance(time.Hour)
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	before := mustV[social.Post](t)(f.module.OwnPost(ctx, storeID, p.ID))
 	f.jobs.reset()
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	after := mustV[social.Post](t)(f.module.OwnPost(ctx, storeID, p.ID))
 	if after.Version != before.Version || len(f.events.publishedEvents()) != 1 || len(f.jobs.revalidations()) != 0 {
 		t.Fatalf("第二次執行什麼都不做：版本 %d→%d、事件 %d、失效 %v", before.Version, after.Version, len(f.events.publishedEvents()), f.jobs.revalidations())
 	}
-	must(t, f.module.PublishScheduled(ctx, uuid.NewV7()))
+	must(t, f.runDue(ctx, uuid.NewV7()))
 }
 
 func TestScheduleBounds(t *testing.T) {
@@ -220,10 +261,10 @@ func TestScheduleStateAndVersionRules(t *testing.T) {
 	if _, err := f.module.SchedulePost(ctx, st, social.SchedulePostInput{PostID: d.ID, Version: d.Version, PublishAt: f.clock().Add(time.Hour), By: social.ScheduledBy{Kind: "OTHER", Ref: "x"}}, nil); err == nil {
 		t.Fatal("不認得的發起者種類要被拒絕")
 	}
-	if _, err := f.module.SchedulePost(ctx, st, social.SchedulePostInput{PostID: d.ID, Version: d.Version, PublishAt: f.clock().Add(time.Hour), By: f.delegated(" x")}, nil); err == nil {
+	if _, err := f.module.SchedulePost(ctx, st, social.SchedulePostInput{PostID: d.ID, Version: d.Version, PublishAt: f.clock().Add(time.Hour), By: f.delegated(" x")}, scheduler(storeID, f.delegated("sess"))); err == nil {
 		t.Fatal("代行的 ref 頭尾不能有空白")
 	}
-	if _, err := f.module.SchedulePost(ctx, st, social.SchedulePostInput{PostID: d.ID, Version: d.Version, PublishAt: f.clock().Add(time.Hour), By: f.delegated("")}, nil); err == nil {
+	if _, err := f.module.SchedulePost(ctx, st, social.SchedulePostInput{PostID: d.ID, Version: d.Version, PublishAt: f.clock().Add(time.Hour), By: f.delegated("")}, scheduler(storeID, f.delegated("sess"))); err == nil {
 		t.Fatal("代行的 ref 不能是空的")
 	}
 }
@@ -253,7 +294,7 @@ func TestRescheduleReplacesThePendingSchedule(t *testing.T) {
 		t.Fatalf("%+v", evs)
 	}
 	f.advance(time.Hour)
-	must(t, f.module.PublishScheduled(ctx, first.ID))
+	must(t, f.runDue(ctx, first.ID))
 	if got := f.postStatus(t, p.ID); got != "DRAFT" {
 		t.Fatalf("被取代的排程的 job 到點什麼都不做：%s", got)
 	}
@@ -277,7 +318,7 @@ func TestManualPublishCancelsTheSchedule(t *testing.T) {
 		t.Fatalf("%+v", evs)
 	}
 	f.advance(time.Hour)
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	if len(f.events.publishedEvents()) != 1 || len(f.deleg.asked()) != 0 {
 		t.Fatalf("到點什麼都不做（不問授權、不再發布）：%d 個事件、問了 %d 次", len(f.events.publishedEvents()), len(f.deleg.asked()))
 	}
@@ -296,7 +337,7 @@ func TestDeleteCancelsTheSchedule(t *testing.T) {
 		t.Fatalf("%+v", evs)
 	}
 	f.advance(time.Hour)
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	if n := len(f.events.publishedEvents()); n != 0 {
 		t.Fatalf("已刪除的貼文不發布：%d", n)
 	}
@@ -322,7 +363,7 @@ func TestTakedownCancelsTheSchedule(t *testing.T) {
 		t.Fatal("取消在同一個 transaction 排快取失效")
 	}
 	f.advance(time.Hour)
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	if got := f.postStatus(t, p.ID); got != "DRAFT" {
 		t.Fatalf("被下架的貼文不發布：%s", got)
 	}
@@ -338,7 +379,7 @@ func TestDueScheduleOfATakenDownPostIsCanceledWithoutAskingTheAuthorizer(t *test
 	id := uuid.NewV7()
 	f.exec(t, `INSERT INTO social.content_takedowns (measure_id, post_id) VALUES ($1, $2)`, id, p.ID)
 	f.advance(time.Hour)
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	f.wantSchedule(t, s.ID, "CANCELED", "TAKEN_DOWN")
 	if len(f.deleg.asked()) != 0 || f.postStatus(t, p.ID) != "DRAFT" {
 		t.Fatal("不問授權、不發布")
@@ -354,7 +395,7 @@ func TestDueScheduleOfAGonePostIsCanceled(t *testing.T) {
 	s := f.schedule(t, storeID, p, time.Hour, f.owner())
 	f.exec(t, "UPDATE social.posts SET deleted_at = $2 WHERE id = $1", p.ID, f.clock())
 	f.advance(time.Hour)
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	f.wantSchedule(t, s.ID, "CANCELED", "DELETED")
 }
 
@@ -367,7 +408,7 @@ func TestDueScheduleOfAnUnpublishablePostIsCanceledAndNotRetried(t *testing.T) {
 	s := f.schedule(t, storeID, p, time.Hour, f.owner())
 	f.exec(t, "UPDATE social.posts SET body = '' WHERE id = $1", p.ID)
 	f.advance(time.Hour)
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	f.wantSchedule(t, s.ID, "CANCELED", "NOT_PUBLISHABLE")
 	if evs := f.events.canceledEvents(); len(evs) != 1 || evs[0].Reason != social.CancelNotPublishable || evs[0].PostID != p.ID || evs[0].ScheduleID != s.ID {
 		t.Fatalf("PostScheduleCanceled 要發一次、原因 NOT_PUBLISHABLE：%+v", evs)
@@ -375,7 +416,7 @@ func TestDueScheduleOfAnUnpublishablePostIsCanceledAndNotRetried(t *testing.T) {
 	if f.postStatus(t, p.ID) != "DRAFT" {
 		t.Fatal("不發布")
 	}
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	f.wantSchedule(t, s.ID, "CANCELED", "NOT_PUBLISHABLE")
 	if n := len(f.events.canceledEvents()); n != 1 {
 		t.Fatalf("重跑不再發事件：%d", n)
@@ -436,7 +477,7 @@ func TestOwnerCancelsTheSchedule(t *testing.T) {
 		t.Fatalf("取消後仍有待發布的排程：%+v", pending)
 	}
 	f.advance(time.Hour)
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	if got := f.postStatus(t, p.ID); got != "DRAFT" {
 		t.Fatalf("取消後到點不發布：%s", got)
 	}
@@ -452,7 +493,7 @@ func TestAuthorizerDenialCancelsWithoutRetry(t *testing.T) {
 	f.advance(time.Hour)
 
 	f.deleg.set(errors.New("session 讀取暫時失敗"))
-	if err := f.module.PublishScheduled(ctx, s.ID); err == nil {
+	if err := f.runDue(ctx, s.ID); err == nil {
 		t.Fatal("暫時的錯誤要讓 job 重試")
 	}
 	f.wantSchedule(t, s.ID, "PENDING", "")
@@ -460,9 +501,9 @@ func TestAuthorizerDenialCancelsWithoutRetry(t *testing.T) {
 		t.Fatal("錯誤時整個 transaction 回滾")
 	}
 
-	f.deleg.set(fmt.Errorf("代行授權已撤回：%w", social.ErrScheduleDenied))
+	f.deleg.set(fmt.Errorf("代行授權已撤回：%w", errScheduleDenied))
 	f.jobs.reset()
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	f.wantSchedule(t, s.ID, "CANCELED", "AUTHORITY_LOST")
 	if got := f.postStatus(t, p.ID); got != "DRAFT" {
 		t.Fatalf("貼文不發布：%s", got)
@@ -477,7 +518,7 @@ func TestAuthorizerDenialCancelsWithoutRetry(t *testing.T) {
 	if len(asked) != 2 || asked[1].ScheduleID != s.ID || asked[1].PostID != p.ID || asked[1].StoreID != storeID || asked[1].By != f.delegated("sess-9") || !asked[1].PublishAt.Equal(s.PublishAt) {
 		t.Fatalf("授權實作收到排程的事實：%+v", asked)
 	}
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	if len(f.deleg.asked()) != 2 {
 		t.Fatal("已取消的排程不再問授權")
 	}
@@ -492,8 +533,8 @@ func TestAuthorizerIsConsultedPerKind(t *testing.T) {
 	sa := f.schedule(t, storeID, a, time.Hour, f.delegated("sess-1"))
 	sb := f.schedule(t, storeID, b, time.Hour, f.owner())
 	f.advance(time.Hour)
-	must(t, f.module.PublishScheduled(ctx, sa.ID))
-	must(t, f.module.PublishScheduled(ctx, sb.ID))
+	must(t, f.runDue(ctx, sa.ID))
+	must(t, f.runDue(ctx, sb.ID))
 	if asked := f.deleg.asked(); len(asked) != 1 || asked[0].ScheduleID != sa.ID {
 		t.Fatalf("只有代行排程問代行的授權實作：%+v", asked)
 	}
@@ -586,7 +627,7 @@ func TestScheduledPublishAndOwnerCancelSerialize(t *testing.T) {
 		var wg sync.WaitGroup
 		var runErr, cancelErr error
 		wg.Add(2)
-		go func() { defer wg.Done(); <-start; runErr = f.module.PublishScheduled(ctx, s.ID) }()
+		go func() { defer wg.Done(); <-start; runErr = f.runDue(ctx, s.ID) }()
 		go func() { defer wg.Done(); <-start; _, cancelErr = f.module.CancelPostSchedule(ctx, st, p.ID, ver, nil) }()
 		close(start)
 		wg.Wait()
@@ -807,7 +848,7 @@ func TestOwnerScheduleIsCanceledWhenTheStoreHasNoRightToPost(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.advance(time.Hour)
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	f.wantSchedule(t, s.ID, "CANCELED", "AUTHORITY_LOST")
 	if got := f.postStatus(t, p.ID); got != "DRAFT" || len(f.events.publishedEvents()) != 0 {
 		t.Fatalf("不發布：%s、%d 個事件", got, len(f.events.publishedEvents()))
@@ -823,7 +864,7 @@ func TestOwnerScheduleIsRetriedWhileThePreconditionIsMissing(t *testing.T) {
 	s := f.schedule(t, storeID, p, time.Hour, f.owner())
 	f.beginAccountDeletion(t, accountID)
 	f.advance(time.Hour)
-	if err := f.module.PublishScheduled(ctx, s.ID); err == nil {
+	if err := f.runDue(ctx, s.ID); err == nil {
 		t.Fatal("FailedPrecondition 是暫時的，要回錯誤讓 job 重試")
 	}
 	f.wantSchedule(t, s.ID, "PENDING", "")
@@ -841,7 +882,7 @@ func TestDueScheduleOfAnAlreadyPublishedPostResolvesAsReplaced(t *testing.T) {
 	s := f.schedule(t, storeID, p, time.Hour, f.owner())
 	f.exec(t, "UPDATE social.posts SET status = 'PUBLISHED', published_at = $2 WHERE id = $1", p.ID, f.clock())
 	f.advance(time.Hour)
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	f.wantSchedule(t, s.ID, "CANCELED", "REPLACED")
 	if evs := f.events.canceledEvents(); len(evs) != 1 || evs[0].ScheduleID != s.ID || evs[0].Reason != social.CancelReplaced {
 		t.Fatalf("PostScheduleCanceled 要發一次、原因 REPLACED：%+v", evs)
@@ -849,7 +890,7 @@ func TestDueScheduleOfAnAlreadyPublishedPostResolvesAsReplaced(t *testing.T) {
 	if len(f.events.publishedEvents()) != 0 || len(f.deleg.asked()) != 0 {
 		t.Fatal("不再發布、不問授權")
 	}
-	must(t, f.module.PublishScheduled(ctx, s.ID))
+	must(t, f.runDue(ctx, s.ID))
 	if n := len(f.events.canceledEvents()); n != 1 {
 		t.Fatalf("重跑不再發事件：%d", n)
 	}
@@ -911,7 +952,7 @@ func TestSubscriberFailureAfterPublishRollsBackInsteadOfCancelingAsNotPublishabl
 	events.Subscribe(f.bus, func(context.Context, social.PostPublished) error {
 		return apperr.DeveloperOnly(apperr.KindInvalidInput, "subscriber rejected")
 	})
-	if err := f.module.PublishScheduled(ctx, s.ID); err == nil {
+	if err := f.runDue(ctx, s.ID); err == nil {
 		t.Fatal("訂閱者的錯誤要原樣回傳讓 job 重試")
 	}
 	f.wantSchedule(t, s.ID, "PENDING", "")
@@ -939,16 +980,16 @@ func TestEverySystemCancelBumpsThePostVersion(t *testing.T) {
 		"NOT_PUBLISHABLE": func(t *testing.T, f *fixture, _ int64, p social.Post, s social.Schedule) {
 			f.exec(t, "UPDATE social.posts SET body = '' WHERE id = $1", p.ID)
 			f.advance(time.Hour)
-			must(t, f.module.PublishScheduled(ctx, s.ID))
+			must(t, f.runDue(ctx, s.ID))
 		},
 		"EXPIRED": func(t *testing.T, f *fixture, _ int64, _ social.Post, s social.Schedule) {
 			f.advance(time.Hour + social.ScheduleExpiry + time.Minute)
-			must(t, f.module.PublishScheduled(ctx, s.ID))
+			must(t, f.runDue(ctx, s.ID))
 		},
 		"AUTHORITY_LOST at run time": func(t *testing.T, f *fixture, _ int64, _ social.Post, s social.Schedule) {
-			f.deleg.set(social.ErrScheduleDenied)
+			f.deleg.set(errScheduleDenied)
 			f.advance(time.Hour)
-			must(t, f.module.PublishScheduled(ctx, s.ID))
+			must(t, f.runDue(ctx, s.ID))
 		},
 	}
 	for name, run := range cases {
@@ -980,12 +1021,12 @@ func TestDueScheduleBeyondTheExpiryWindowIsCanceledAsExpired(t *testing.T) {
 	a := f.schedule(t, storeID, onTime, time.Hour, f.delegated("sess"))
 	b := f.schedule(t, storeID, late, time.Hour, f.delegated("sess"))
 	f.advance(time.Hour + social.ScheduleExpiry)
-	must(t, f.module.PublishScheduled(ctx, a.ID))
+	must(t, f.runDue(ctx, a.ID))
 	f.wantSchedule(t, a.ID, "PUBLISHED", "")
 	f.advance(time.Microsecond)
 	f.jobs.reset()
 	asked := len(f.deleg.asked())
-	must(t, f.module.PublishScheduled(ctx, b.ID))
+	must(t, f.runDue(ctx, b.ID))
 	f.wantSchedule(t, b.ID, "CANCELED", "EXPIRED")
 	if f.postStatus(t, late.ID) != "DRAFT" || len(f.deleg.asked()) != asked {
 		t.Fatal("過期不發布、不問授權")
@@ -1002,11 +1043,11 @@ func TestRetryExhaustionCancelsTheSchedule(t *testing.T) {
 	before := f.current(t, storeID, p).Version
 	f.advance(time.Hour)
 	f.deleg.set(errors.New("session 讀取暫時失敗"))
-	if err := f.module.PublishScheduledAttempt(ctx, s.ID, false); err == nil {
+	if err := f.runAttempt(ctx, s.ID, false); err == nil {
 		t.Fatal("失敗要回傳讓 job 重試")
 	}
 	f.wantSchedule(t, s.ID, "PENDING", "")
-	if err := f.module.PublishScheduledAttempt(ctx, s.ID, true); err == nil {
+	if err := f.runAttempt(ctx, s.ID, true); err == nil {
 		t.Fatal("最後一次仍回傳原錯誤")
 	}
 	f.wantSchedule(t, s.ID, "CANCELED", "RETRY_EXHAUSTED")

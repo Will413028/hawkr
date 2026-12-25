@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"maps"
 	"slices"
 	"time"
 	"uuid"
@@ -15,6 +14,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/actor"
@@ -58,26 +58,6 @@ func Migrations() fs.FS {
 	return sub
 }
 
-type Buyers = actor.Buyers
-
-type Stores = readcache.Stores
-
-type StoreBlocks = actor.StoreBlocks
-
-type ProductVerifier = post.ProductVerifier
-
-type FingerprintReader interface {
-	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
-}
-
-type ContentMatcher interface {
-	Register(context.Context, db.DBTX, contentmatch.Registration) error
-}
-
-type MatchCandidates = screen.CandidateSource
-
-type MeasureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
-
 var (
 	ErrProductNotAvailable = post.ErrProductNotAvailable
 	ErrProductNotOwned     = post.ErrProductNotOwned
@@ -87,23 +67,12 @@ type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
 
-	Media                   model.Media
-	Fingerprints            FingerprintReader
-	ContentMatch            ContentMatcher
-	MeasureLinkedAccountIDs MeasureLinkedAccountIDs
-	Jobs                    jobs.Enqueuer
-	HasOpenMatchReview      func(context.Context, uuid.UUID) (bool, error)
-	MatchCandidates         MatchCandidates
-	AssessRepost            func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
-	StoreAccount            func(context.Context, int64) (int64, error)
-	Buyers                  Buyers
-	Stores                  Stores
-	Parties                 preservation.PartyAccounts
-
-	StoreBlocks StoreBlocks
-	Products    ProductVerifier
-
-	ScheduleAuthorizers map[ScheduleKind]ScheduleAuthorizer
+	Media        *media.Module
+	ContentMatch *contentmatch.Module
+	Jobs         *jobs.Client
+	Buyers       *buyer.Module
+	Sellers      *seller.Module
+	Catalog      *catalog.Module
 
 	NewID func() uuid.UUID
 
@@ -134,39 +103,37 @@ type (
 	CommentInput      = model.CommentInput
 	StoreSummary      = model.StoreSummary
 
-	Schedule           = model.Schedule
-	ScheduledPost      = model.ScheduledPost
-	ScheduleKind       = model.ScheduleKind
-	ScheduleState      = model.ScheduleState
-	CancelReason       = model.CancelReason
-	ScheduledBy        = model.ScheduledBy
-	SchedulePostInput  = model.SchedulePostInput
-	PendingSchedule    = model.PendingSchedule
-	ScheduleRequest    = model.ScheduleRequest
-	ScheduledPublish   = model.ScheduledPublish
-	ScheduleAuthorizer = model.ScheduleAuthorizer
-	PostOrigin         = model.PostOrigin
-	ForumEntry         = model.ForumEntry
-	ForumPage          = model.ForumPage
-	ForumInput         = model.ForumInput
-	Target             = model.Target
-	TargetKind         = model.TargetKind
-	HideInput          = model.HideInput
-	RestoreInput       = model.RestoreInput
-	Hide               = model.Hide
-	WarnInput          = model.WarnInput
-	Sanction           = model.Sanction
-	SanctionKind       = model.SanctionKind
-	SanctionCursor     = model.SanctionCursor
-	SanctionPage       = model.SanctionPage
-	HiddenContent      = model.HiddenContent
-	HiddenCursor       = model.HiddenCursor
-	HiddenPage         = model.HiddenPage
-	ContentOwner       = model.ContentOwner
-	ContentAuthor      = model.ContentAuthor
-	ForumThread        = model.ForumThread
-	ForumThreadView    = model.ForumThreadView
-	LinkAvailability   = model.LinkAvailability
+	Schedule          = model.Schedule
+	ScheduledPost     = model.ScheduledPost
+	ScheduleKind      = model.ScheduleKind
+	ScheduleState     = model.ScheduleState
+	CancelReason      = model.CancelReason
+	ScheduledBy       = model.ScheduledBy
+	SchedulePostInput = model.SchedulePostInput
+	PendingSchedule   = model.PendingSchedule
+	ScheduleRequest   = model.ScheduleRequest
+	PostOrigin        = model.PostOrigin
+	ForumEntry        = model.ForumEntry
+	ForumPage         = model.ForumPage
+	ForumInput        = model.ForumInput
+	Target            = model.Target
+	TargetKind        = model.TargetKind
+	HideInput         = model.HideInput
+	RestoreInput      = model.RestoreInput
+	Hide              = model.Hide
+	WarnInput         = model.WarnInput
+	Sanction          = model.Sanction
+	SanctionKind      = model.SanctionKind
+	SanctionCursor    = model.SanctionCursor
+	SanctionPage      = model.SanctionPage
+	HiddenContent     = model.HiddenContent
+	HiddenCursor      = model.HiddenCursor
+	HiddenPage        = model.HiddenPage
+	ContentOwner      = model.ContentOwner
+	ContentAuthor     = model.ContentAuthor
+	ForumThread       = model.ForumThread
+	ForumThreadView   = model.ForumThreadView
+	LinkAvailability  = model.LinkAvailability
 
 	TakedownContentError = stats.TakedownContentError
 	Viewer               = engage.Viewer
@@ -176,6 +143,9 @@ type (
 	EvidenceImage        = evidence.Image
 	EvidenceRef          = evidence.Ref
 	EvidenceFreezeInput  = evidence.FreezeInput
+	ReportEvidenceInput  = evidence.ReportInput
+	EvidenceTarget       = evidence.Target
+	LockedSchedule       = post.LockedSchedule
 	RecountReport        = stats.Report
 	CountDrift           = stats.Drift
 )
@@ -221,14 +191,6 @@ const (
 	ScheduleExpiry = model.ScheduleExpiry
 )
 
-type ScheduleAuthorizerFunc func(ctx context.Context, p ScheduledPublish) error
-
-func (f ScheduleAuthorizerFunc) AuthorizeScheduledPublish(ctx context.Context, p ScheduledPublish) error {
-	return f(ctx, p)
-}
-
-var ErrScheduleDenied = model.ErrScheduleDenied
-
 func ScheduleKindValues() []ScheduleKind { return model.ScheduleKindValues() }
 
 func ScheduleStateValues() []ScheduleState { return model.ScheduleStateValues() }
@@ -257,7 +219,9 @@ type Module struct {
 	now      func() time.Time
 }
 
-func New(d Deps) *Module {
+func New(d Deps) *Module { return newModule(portsOf(d)) }
+
+func newModule(d ports) *Module {
 	if d.Now == nil || d.NewID == nil {
 		panic("social: Now 與 NewID 是必要的")
 	}
@@ -269,11 +233,6 @@ func New(d Deps) *Module {
 	}
 	actors := actor.Resolver{Buyers: d.Buyers, Blocks: d.StoreBlocks}
 	cache := readcache.Cache{Jobs: d.Jobs, Stores: d.Stores}
-	authorizers := map[ScheduleKind]ScheduleAuthorizer{ScheduleByOwner: post.OwnerAuthorizer(d.Stores)}
-	maps.Copy(authorizers, d.ScheduleAuthorizers)
-	if err := post.ValidateAuthorizers(authorizers); err != nil {
-		panic(err)
-	}
 	cancel := schedule.Canceler{DB: d.DB, Events: d.Events}
 	st := stats.New(stats.Deps{DB: d.DB, Logger: d.Logger, Now: d.Now, Cache: cache, Cancel: cancel})
 	sanctions := sanction.New(sanction.Deps{DB: d.DB, Events: d.Events, Cache: cache, NewID: d.NewID, Now: d.Now})
@@ -281,7 +240,7 @@ func New(d Deps) *Module {
 	sc := screen.New(screen.Deps{DB: d.DB, Jobs: d.Jobs, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Unchanged: ev.Unchanged, Now: d.Now})
 	return &Module{
 		post: post.New(post.Deps{
-			DB: d.DB, Media: d.Media, Jobs: d.Jobs, Events: d.Events, Products: d.Products, Cache: cache, Cancel: cancel, Authorizers: authorizers,
+			DB: d.DB, Media: d.Media, Jobs: d.Jobs, Events: d.Events, Products: d.Products, Cache: cache, Cancel: cancel, Stores: d.Stores,
 			HasOpenReview: d.HasOpenMatchReview, Screen: sc.Enqueue, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		}),
 		screen:   sc,
@@ -361,6 +320,22 @@ func (m *Module) PublishScheduledAttempt(ctx context.Context, scheduleID uuid.UU
 
 func (m *Module) PublishScheduled(ctx context.Context, scheduleID uuid.UUID) error {
 	return m.post.RunScheduled(ctx, scheduleID)
+}
+
+func (m *Module) LockDueSchedule(ctx context.Context, scheduleID uuid.UUID) (LockedSchedule, bool, error) {
+	return m.post.LockDueSchedule(ctx, scheduleID)
+}
+
+func (m *Module) PublishLockedSchedule(ctx context.Context, l LockedSchedule) error {
+	return m.post.PublishLockedSchedule(ctx, l)
+}
+
+func (m *Module) CancelLockedScheduleForLostAuthority(ctx context.Context, l LockedSchedule) error {
+	return m.post.CancelLockedScheduleForLostAuthority(ctx, l)
+}
+
+func (m *Module) ExhaustSchedule(ctx context.Context, scheduleID uuid.UUID, cause error) error {
+	return m.post.ExhaustSchedule(ctx, scheduleID, cause)
 }
 
 func (m *Module) MyPost(ctx context.Context, store seller.Store, id uuid.UUID) (Post, error) {
@@ -626,6 +601,22 @@ func evidenceFreezeError(ctx context.Context, err error) error {
 		return apperr.ForUser(apperr.KindNotFound, text.HideContentNotFound())
 	}
 	return err
+}
+
+func (m *Module) LockReportEvidenceTarget(ctx context.Context, in ReportEvidenceInput) (EvidenceTarget, error) {
+	target, err := m.evidence.LockReportTarget(ctx, in)
+	if err != nil {
+		return EvidenceTarget{}, evidenceFreezeError(ctx, err)
+	}
+	return target, nil
+}
+
+func (m *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID uuid.UUID) (EvidenceSnapshot, error) {
+	snapshot, err := m.evidence.FreezeReport(ctx, target, caseID)
+	if err != nil {
+		return EvidenceSnapshot{}, evidenceFreezeError(ctx, err)
+	}
+	return snapshot, nil
 }
 
 func (m *Module) EvidenceSnapshots(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {

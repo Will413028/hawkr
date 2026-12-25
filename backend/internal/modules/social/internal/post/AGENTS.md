@@ -4,11 +4,11 @@
 
 ## 不變量
 
-- 排程的真相是 `post_schedules`（一次排程一列、不重用，取消原因凍結在列上）；River job `social.publish_scheduled` 只帶 `schedule_id`，唯一鍵涵蓋排隊、執行、重試中的狀態。到點時排程不是 `PENDING` 就什麼都不做，重複 job 無害；沒有保底掃描（job 與排程同 transaction 寫入）。守門：`TestScheduledPublishIsIdempotent`。
+- 排程的真相是 `post_schedules`（一次排程一列、不重用，取消原因凍結在列上）；到點的 job（`social.`／`delegation.publish_scheduled`）只帶 `schedule_id`，唯一鍵涵蓋排隊、執行、重試中的狀態。到點時排程不是 `PENDING` 就什麼都不做，重複 job 無害；沒有保底掃描（job 與排程同 transaction 寫入）。守門：`TestScheduledPublishIsIdempotent`。
 - 最後一次嘗試失敗，另開 transaction（貼文列 → 排程列）取消為 `RETRY_EXHAUSTED` 並記 error log。守門：`TestRetryExhaustionCancelsTheSchedule`。
 - 鎖順序：貼文列 → 排程列。手動發布、重排、刪除、內容下架、店家清除、店主取消與到點發布都先鎖貼文列（多篇依 ID 由小到大），所以彼此序列化。守門：`TestScheduledPublishAndOwnerCancelSerialize`。
 - 取消原因：手動發布與重排 `REPLACED`、刪除與店家清除 `DELETED`、內容下架 `TAKEN_DOWN`、店主 `OWNER_CANCELED`、代行 `DELEGATION_CANCELED`、授權失效 `AUTHORITY_LOST`、不再滿足公開要件 `NOT_PUBLISHABLE`、重試用盡 `RETRY_EXHAUSTED`、到點超過 `model.ScheduleExpiry` `EXPIRED`；每個被取消的排程發 `PostScheduleCanceled`。守門：`TestManualPublishCancelsTheSchedule`、`TestDeleteCancelsTheSchedule`、`TestTakedownCancelsTheSchedule`、`TestPurgeOfAStoreCancelsItsSchedules`。
-- 到點先做 social 自己的檢查（未刪、未下架；已 `PUBLISHED` 取消為 `REPLACED`；超過 `ScheduleExpiry` 取消為 `EXPIRED`，皆不重試），再問 `Deps.Authorizers` 該發起者種類的 `ScheduleAuthorizer`：`ErrScheduleDenied` 取消為 `AUTHORITY_LOST`，其他錯誤回傳重試。授權實作只能用不鎖的讀取。守門：`TestAuthorizerDenialCancelsWithoutRetry`、`TestAuthorizerIsConsultedPerKind`、`TestDueScheduleBeyondTheExpiryWindowIsCanceledAsExpired`。
+- 到點先做 social 自己的檢查（未刪、未下架；已 `PUBLISHED` 取消為 `REPLACED`；超過 `ScheduleExpiry` 取消為 `EXPIRED`，皆不重試），再由工作擁有者不鎖地判斷授權：失效取消為 `AUTHORITY_LOST`，讀取錯誤重試。守門：`TestAuthorizerDenialCancelsWithoutRetry`、`TestSocialJobNeitherPublishesNorCancelsADelegatedSchedule`、`TestDueScheduleBeyondTheExpiryWindowIsCanceledAsExpired`。
 - 授權通過後、任何寫入之前檢查公開要件（不滿足 `NOT_PUBLISHABLE`）；`publishLocked` 與訂閱者的任何錯誤都回滾重試，不當成 `NOT_PUBLISHABLE`。守門：`TestSubscriberFailureAfterPublishRollsBackInsteadOfCancelingAsNotPublishable`。
 - `OWNER` 的授權與手動發布同一個店家授權（`CapMarketing`）：只有 `PermissionDenied`、`NotFound` 是 `AUTHORITY_LOST`，`FailedPrecondition` 與其他錯誤重試。守門：`TestOwnerAuthorizerDeniesOnlyPermanentLossOfTheRight`、`TestOwnerScheduleIsRetriedWhileThePreconditionIsMissing`。
 - 排程與店主取消都遞增貼文 `version` 並回傳新版本（取消帶讀取時的版本，沒有待發布排程時冪等、不檢查版本）；被內容下架的貼文不能排程、修改、發布（`rejectIfTakenDown` 是三處共用的唯一檢查，回 `FailedPrecondition`；取消發布與刪除照常，A7-D28 第 2 點）。店主讀自己的貼文（`Own`、`ListOwn`）帶 `TakedownMeasureID`（複本裡該貼文的下架措施；一則內容同時至多一個生效中的下架措施，所以至多一個），公開讀取不帶，理由在 seller 的措施（第 1 點）。守門：`TestScheduleBumpsThePostVersion`、`TestScheduleRejectsAPostUnderTakedown`、`characterization.TestContentTakedownThroughConnect`。

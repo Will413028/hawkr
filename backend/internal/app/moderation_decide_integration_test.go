@@ -12,7 +12,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -24,7 +23,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -55,7 +53,7 @@ func newModerationDecideFixture(t *testing.T) *moderationDecideFixture {
 		t.Fatal(err)
 	}
 	w := newOffboardingWiring(t, d, bus, queue, queue, med, &offboardingOrders{})
-	socialModule := newSocial(d, bus, queue, w.buyers, w.sellers, med, contentmatch.New(d, time.Now, uuid.NewV7), socialProducts{catalog: w.catalog}, social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }), w.logger)
+	socialModule := socialWithFakes(d, bus, queue, w.buyers, w.sellers, med, med, w.catalog, w.logger)
 	reviewModule := reviewWithFakes(d, bus, queue, w.buyers, w.sellers, w.catalog, med, &lifecycleReviewOrders{}, w.logger)
 	imModule := imWithFakes(d, bus, queue, w.buyers, w.sellers, med, imNoOrders{}, w.logger)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: w.accounts, Seller: w.sellers, Logger: w.logger})

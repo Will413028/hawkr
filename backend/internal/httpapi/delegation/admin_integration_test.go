@@ -31,7 +31,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 )
 
 var pg *testdb.Server
@@ -52,7 +51,7 @@ func (liveSeller) Store(_ context.Context, id int64) (seller.Store, error) {
 	return st, nil
 }
 
-type noSchedules struct{}
+type noSchedules struct{ moddelegation.SocialSchedules }
 
 func (noSchedules) CancelScheduledBy(context.Context, social.ScheduleKind, []string, social.CancelReason) ([]uuid.UUID, error) {
 	return nil, nil
@@ -89,7 +88,9 @@ func newEnv(t *testing.T) *env {
 	now := func() time.Time { return e.now }
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := identity.New(identity.Deps{DB: d, Events: events.NewBus(), Now: now, Logger: log})
-	e.m = moddelegation.New(moddelegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Events: events.NewBus(), Identity: id, Seller: liveSeller{}, Social: noSchedules{}, NewID: uuid.NewV7, Now: now, Logger: log})
+	ports := moddelegation.PortsOf(moddelegation.Deps{DB: d, Events: events.NewBus(), Identity: id, NewID: uuid.NewV7, Now: now, Logger: log})
+	ports.Seller, ports.Social = liveSeller{}, noSchedules{}
+	e.m = moddelegation.NewWithPorts(ports)
 	e.h = NewAdmin(e.m, d, idempotency.NewStore(idempotency.Deps{DB: d, Now: now}))
 	e.audit = adminaudit.New(d, now)
 	ctx := context.Background()
@@ -415,5 +416,22 @@ func TestAFailedAdminAuditRollsBackTheAction(t *testing.T) {
 	var n int
 	if err := e.d.Pool().QueryRow(e.ctx, `SELECT count(*) FROM delegation.seller_delegation_authorizations`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("authorizations = %d, %v，預期稽核失敗時授權一起回滾", n, err)
+	}
+}
+
+func TestAFailedAdminAuditKeepsTheSessionActive(t *testing.T) {
+	e := newEnv(t)
+	e.grant(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
+	s := e.start(t, testStore, dpb.Capability_CAPABILITY_PRODUCTS_READ)
+	if _, err := e.d.Pool().Exec(e.ctx, `ALTER TABLE adminaudit.records ADD CONSTRAINT records_refused CHECK (false) NOT VALID`); err != nil {
+		t.Fatal(err)
+	}
+	_, err := e.h.RevokeSession(e.ctx, req(&adminpb.RevokeSessionRequest{SessionId: s.GetId(), Reason: "governance"}))
+	if err == nil || !strings.Contains(err.Error(), "records_refused") {
+		t.Errorf("err = %v，預期後台稽核寫不進去", err)
+	}
+	var status string
+	if err := e.d.Pool().QueryRow(e.ctx, `SELECT status FROM delegation.delegated_operation_sessions WHERE id = $1`, s.GetId()).Scan(&status); err != nil || status != "ACTIVE" {
+		t.Fatalf("status = %q, %v，預期稽核失敗時撤銷一起回滾", status, err)
 	}
 }

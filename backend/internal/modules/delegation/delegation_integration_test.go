@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"sync"
 	"testing"
 	"time"
 	"uuid"
@@ -41,7 +42,8 @@ type fixture struct {
 	bus        *events.Bus
 	now        time.Time
 	storeFn    func(id int64) (seller.Store, error)
-	social     Social
+	social     SocialSchedules
+	jobs       *queue
 	realSocial *social.Module
 	catalog    *catalog.Module
 	media      *sellerfixture.FakeMedia
@@ -49,7 +51,7 @@ type fixture struct {
 	nextID     int64
 }
 
-type noSchedules struct{}
+type noSchedules struct{ SocialSchedules }
 
 func (noSchedules) CancelScheduledBy(context.Context, social.ScheduleKind, []string, social.CancelReason) ([]uuid.UUID, error) {
 	return nil, nil
@@ -67,7 +69,7 @@ func setup(t *testing.T) *fixture { return build(t, false) }
 
 func build(t *testing.T, withSocial bool) *fixture {
 	t.Helper()
-	f := &fixture{now: time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC), storeFn: liveFn, social: noSchedules{}}
+	f := &fixture{now: time.Date(2026, 9, 27, 12, 0, 0, 0, time.UTC), storeFn: liveFn, social: noSchedules{}, jobs: &queue{}}
 	modules := []migrate.Module{
 		{Name: "identity", Dir: identity.Migrations()},
 		{Name: "delegation", Dir: Migrations()},
@@ -93,13 +95,11 @@ func build(t *testing.T, withSocial bool) *fixture {
 		f.media = sellerfixture.NewFakeMedia()
 		f.media.Key = func(token string) string { return "post/" + token + ".jpg" }
 		f.sellers = seller.NewReader(d, func() time.Time { return f.now })
-		f.realSocial = social.New(social.Deps{
-			Parties: partyfixture.DB(d),
-			DB:      d, Events: f.bus, Media: f.media, Fingerprints: f.media, Jobs: &queue{}, Stores: f.sellers, StoreBlocks: noStoreBlocks{},
-			HasOpenMatchReview:  func(context.Context, uuid.UUID) (bool, error) { return false, nil },
-			ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: NewScheduleAuthorizer(f.deps())},
-			NewID:               uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		})
+		ports := social.PortsOf(social.Deps{DB: d, Events: f.bus, NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+		ports.Parties, ports.Media, ports.Fingerprints, ports.Jobs = partyfixture.DB(d), f.media, f.media, &queue{}
+		ports.Stores, ports.StoreBlocks = f.sellers, noStoreBlocks{}
+		ports.HasOpenMatchReview = func(context.Context, uuid.UUID) (bool, error) { return false, nil }
+		f.realSocial = social.NewWithPorts(ports)
 		f.social = f.realSocial
 		f.catalog = catalog.NewWithPorts(withScreenStubs(catalog.Ports{StoreAccounts: partyfixture.DB(d).Stores, DB: d, NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: f.media, Events: f.bus, Restock: noRestock{}, Jobs: &queue{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
 	}
@@ -132,16 +132,18 @@ func build(t *testing.T, withSocial bool) *fixture {
 	return f
 }
 
-func (f *fixture) deps() Deps {
+func (f *fixture) deps() Ports {
 	parties := partyfixture.DB(f.db)
 	if f.realSocial == nil {
 		parties = partyfixture.Each(noBuyerAccount, func(_ context.Context, storeID int64) (int64, error) { return -storeID, nil })
 	}
-	return Deps{StoreAccounts: parties.Stores, DB: f.db, Events: f.bus, Identity: f.identity, Seller: fakeSeller{f}, Social: f.social,
-		NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	ports := PortsOf(Deps{DB: f.db, Events: f.bus, Identity: f.identity,
+		NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	ports.StoreAccounts, ports.Seller, ports.Social, ports.Jobs = parties.Stores, fakeSeller{f}, f.social, f.jobs
+	return ports
 }
 
-func (f *fixture) newDelegation() *Module { return New(f.deps()) }
+func (f *fixture) newDelegation() *Module { return NewWithPorts(f.deps()) }
 
 func (f *fixture) admin(t *testing.T, email string) int64 {
 	t.Helper()
@@ -188,11 +190,45 @@ func (f *fixture) count(t *testing.T, query string, args ...any) int {
 
 func ptr[T any](value T) *T { return &value }
 
-type queue struct{}
+type queue struct {
+	mu   sync.Mutex
+	args []river.JobArgs
+	opts []*river.InsertOpts
+	err  error
+}
 
-func (*queue) Enqueue(ctx context.Context, _ river.JobArgs, _ *river.InsertOpts) error {
+func (q *queue) Enqueue(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("enqueue outside transaction")
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.err != nil {
+		return q.err
+	}
+	q.args, q.opts = append(q.args, args), append(q.opts, opts)
+	return nil
+}
+
+func (q *queue) scheduled() []PublishScheduledArgs {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	var out []PublishScheduledArgs
+	for _, a := range q.args {
+		if j, ok := a.(PublishScheduledArgs); ok {
+			out = append(out, j)
+		}
+	}
+	return out
+}
+
+func (q *queue) optsOf(scheduleID uuid.UUID) *river.InsertOpts {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for i, a := range q.args {
+		if j, ok := a.(PublishScheduledArgs); ok && j.ScheduleID == scheduleID {
+			return q.opts[i]
+		}
 	}
 	return nil
 }

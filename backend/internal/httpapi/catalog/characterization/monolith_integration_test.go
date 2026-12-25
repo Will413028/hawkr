@@ -150,7 +150,7 @@ func startMonolith(t *testing.T) *monolith {
 	if err != nil {
 		t.Fatal(err)
 	}
-	delegations := delegation.New(delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Events: bus, Identity: id, Seller: sellers, Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	delegations := delegation.New(delegation.Deps{DB: d, Events: bus, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	subscribeProductAudit(bus, delegations)
 	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now}), Procurement: &procurement.Module{}, Catalog: catalogModule, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Ready: d.Ping, Identity: id, Seller: sellers, Social: &social.Module{}, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,

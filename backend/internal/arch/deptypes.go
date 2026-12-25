@@ -94,8 +94,8 @@ var DependencyTypeExceptions = []DependencyException{
 var PlatformModules = []string{"preservation", "contentmatch"}
 
 var UnconvertedModules = []string{
-	"assistant", "delegation", "imageai",
-	"moderation", "notification", "offboarding", "procurement", "social",
+	"assistant", "imageai",
+	"moderation", "notification", "offboarding", "procurement",
 }
 
 var TestPortsUsers = []string{
@@ -107,8 +107,14 @@ var TestPortsUsers = []string{
 	"internal/httpapi/catalog/catalogtest/catalogtest.go",
 	"internal/httpapi/catalog/characterization/monolith_integration_test.go",
 	"internal/httpapi/content/content_integration_test.go",
+	"internal/httpapi/delegation/admin_integration_test.go",
 	"internal/httpapi/discovery/home_integration_test.go",
+	"internal/httpapi/identity/identity_integration_test.go",
+	"internal/httpapi/identity/weblogin_integration_test.go",
+	"internal/httpapi/moderation/admin_integration_test.go",
 	"internal/httpapi/ordering/characterization/monolith_integration_test.go",
+	"internal/httpapi/seller/admin_integration_test.go",
+	"internal/httpapi/social/characterization/monolith_integration_test.go",
 	"internal/modules/buyer/buyer_integration_test.go",
 	"internal/modules/cart/cart_integration_test.go",
 	"internal/modules/content/content_integration_test.go",
@@ -118,6 +124,7 @@ var TestPortsUsers = []string{
 	"internal/modules/coupon/retry_integration_test.go",
 	"internal/modules/crm/fixture_integration_test.go",
 	"internal/modules/delegation/delegation_integration_test.go",
+	"internal/modules/delegation/own_session_integration_test.go",
 	"internal/modules/discovery/discovery_integration_test.go",
 	"internal/modules/im/fixture_integration_test.go",
 	"internal/modules/im/realtime_helpers_integration_test.go",
@@ -131,6 +138,7 @@ var TestPortsUsers = []string{
 	"internal/modules/review/fixture_integration_test.go",
 	"internal/modules/seller/kyc_integration_test.go",
 	"internal/modules/seller/seller_integration_test.go",
+	"internal/modules/social/fixture_integration_test.go",
 	"internal/testkit/sellerfixture/ports.go",
 }
 
