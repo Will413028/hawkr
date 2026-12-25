@@ -78,7 +78,7 @@ func setupWebhook(t *testing.T, secret string) *webhookFixture {
 	log := slog.New(slog.DiscardHandler)
 	bus := events.NewBus()
 	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Media: sellerfixture.NewFakeMedia(), Now: time.Now, Logger: log})
+	buyers := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}, sellerfixture.BuyerFakes{Media: sellerfixture.NewFakeMedia()})
 	jobs := &dispatchJobs{}
 	box := inbox.New(inbox.Deps{DB: d, Jobs: jobs, Now: time.Now, Logger: log})
 	m := newModule(Deps{

@@ -10,11 +10,12 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/charge"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
 type hookedCharge struct {
-	*ChargeFake
+	*paymenttest.ChargeFake
 	afterCreate   func()
 	afterTransfer func(externalID string)
 }
@@ -38,7 +39,7 @@ func (h *hookedCharge) CreateTransfer(ctx context.Context, in charge.TransferInp
 func setupHookedCharge(t *testing.T) (*chargeFixture, *hookedCharge) {
 	t.Helper()
 	h := &hookedCharge{}
-	f := setupChargeWith(t, func(fake *ChargeFake) ChargeProvider {
+	f := setupChargeWith(t, func(fake *paymenttest.ChargeFake) ChargePort {
 		h.ChargeFake = fake
 		return h
 	})

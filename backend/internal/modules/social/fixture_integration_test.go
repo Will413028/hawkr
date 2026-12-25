@@ -318,7 +318,7 @@ func setup(t *testing.T) *fixture {
 	}
 	f.media = media.New(media.Deps{DB: database, Jobs: jobs.NewDiscard(), Store: mediatest.NewMemoryStore().ObjectStore(), Keyring: ring, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
 	f.posts = &autoMedia{Module: f.media, tokens: map[string]string{}}
-	f.buyers = buyer.New(buyer.Deps{DB: database, Events: f.bus, Media: f.media, Now: f.clock, Logger: logger})
+	f.buyers = sellerfixture.BuyerWithFakes(buyer.Deps{DB: database, Events: f.bus, Now: f.clock, Logger: logger}, sellerfixture.BuyerFakes{Media: f.media})
 	f.sellers = seller.NewReader(database, f.clock)
 	f.sellerMod, err = sellerfixture.NewModuleWithContentMatch(database, f.bus, f.clock)
 	if err != nil {

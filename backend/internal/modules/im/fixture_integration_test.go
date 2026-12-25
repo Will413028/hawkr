@@ -266,8 +266,7 @@ func setup(t *testing.T) *fixture {
 	f.media = media.New(media.Deps{DB: database, Jobs: jobs.NewDiscard(), Store: mediatest.NewMemoryStore().ObjectStore(), Keyring: ring, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
 	bus := f.bus
 	identityModule := sellerfixture.NewIdentity(database, bus, nil, f.clock, logger)
-	f.stores.owner = seller.New(seller.Deps{Parties: partyfixture.DB(database), KYCMAC: sealtest.MAC(t), DB: database, Events: bus, Jobs: f.jobs, Identity: identityModule, Media: f.media, ProductStores: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: logger,
-		Payment: sellerfixture.NewPayment(database, bus, f.jobs, f.clock, logger)})
+	f.stores.owner = sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: sealtest.MAC(t), DB: database, Events: bus, Identity: identityModule, ProductStores: noProducts{}, Now: f.clock, Logger: logger, Payment: sellerfixture.NewPayment(database, bus, f.jobs, f.clock, logger)}, sellerfixture.SellerFakes{Jobs: f.jobs, Media: f.media, Registry: noRegistry{}})
 	seedBuyers(t, database, []int64{b1, b2, 5, 7})
 	for i := range 2 {
 		accountID, err := sellerfixture.NewAccount(context.Background(), database, f.clock())
@@ -287,7 +286,7 @@ func setup(t *testing.T) *fixture {
 			f.s2 = store.StoreID
 		}
 	}
-	f.buyers.owner = buyer.New(buyer.Deps{DB: database, Events: f.bus, Media: f.media, Now: f.clock, Logger: logger})
+	f.buyers.owner = sellerfixture.BuyerWithFakes(buyer.Deps{DB: database, Events: f.bus, Now: f.clock, Logger: logger}, sellerfixture.BuyerFakes{Media: f.media})
 	f.m = im.New(im.Deps{
 		Parties: partyfixture.DB(database),
 		DB:      database, Events: f.bus, Jobs: f.jobs, Media: f.media, Buyers: f.buyers, Stores: f.stores, Orders: f.orders,

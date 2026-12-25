@@ -11,6 +11,7 @@ import (
 	"github.com/riverqueue/river"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
@@ -23,15 +24,15 @@ import (
 func setupChargeOnRiver(t *testing.T) *chargeFixture {
 	t.Helper()
 	steps := []testdb.Step{testdb.Migrations(migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: "payment", Dir: Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()})}
-	f := &chargeFixture{db: pg.NewDB(t, steps...), jobs: &queue{}, fake: NewChargeFake(), orders: &chargeOrders{orders: map[string]PaymentOrder{}}, now: time.Now().UTC()}
+	f := &chargeFixture{db: pg.NewDB(t, steps...), jobs: &queue{}, fake: paymenttest.NewChargeFake(), orders: &chargeOrders{orders: map[string]PaymentOrder{}}, now: time.Now().UTC()}
 	must(t, jobs.Migrate(context.Background(), f.db))
 	insert, err := jobs.NewInsertOnly(f.db)
 	must(t, err)
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	clock := func() time.Time { return time.Now().UTC() }
 	f.inbox = inbox.New(inbox.Deps{DB: f.db, Jobs: insert, Now: clock, Logger: log})
-	f.accountFake, f.owners = NewFake(), &owners{emails: map[int64]string{}}
-	f.module = New(Deps{
+	f.accountFake, f.owners = paymenttest.NewFake(), &owners{emails: map[int64]string{}}
+	f.module = NewWithPorts(Ports{
 		DB: f.db, Events: events.NewBus(), Jobs: insert, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Identity: f.owners,
 		Charge: f.fake, Now: clock, Logger: log,
 	})

@@ -13,7 +13,9 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/block"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/closing"
@@ -54,17 +56,38 @@ func Migrations() fs.FS {
 	return sub
 }
 
-type Calendar interface {
+type calendar interface {
 	Load(context.Context) (*bizcalendar.Calendar, error)
 }
 
-type ContentMatch interface {
+type contentMatch interface {
 	RecordMatchEvent(context.Context, db.DBTX, contentmatch.MatchEventInput) (contentmatch.MatchEvent, error)
 	MatchEventsByEntryMeasure(context.Context, db.DBTX, uuid.UUID) ([]contentmatch.MatchEvent, error)
 	MatchEventByID(context.Context, db.DBTX, uuid.UUID) (contentmatch.MatchEvent, error)
 }
 
 type Deps struct {
+	DB       *db.DB
+	Events   *events.Bus
+	Jobs     *jobs.Client
+	Identity *identity.Module
+
+	Media  *media.Module
+	KYCMAC *seal.MAC
+
+	Payment *payment.Module
+
+	Registry *Registry
+
+	ProductStores ProductStores
+	Now           func() time.Time
+	Logger        *slog.Logger
+	Calendar      *bizcalendar.Store
+	ContentMatch  *contentmatch.Module
+	Audit         *adminaudit.Log
+}
+
+type ports struct {
 	DB       *db.DB
 	Events   *events.Bus
 	Jobs     jobs.ReportingEnqueuer
@@ -77,14 +100,14 @@ type Deps struct {
 
 	Payment *payment.Module
 
-	Registry Registry
+	Registry kyc.Registry
 
 	ProductStores ProductStores
 	Now           func() time.Time
 	StoreCode     func(now time.Time) (int64, error)
 	Logger        *slog.Logger
-	Calendar      Calendar
-	ContentMatch  ContentMatch
+	Calendar      calendar
+	ContentMatch  contentMatch
 	Audit         *adminaudit.Log
 }
 
@@ -105,7 +128,30 @@ type Module struct {
 	devSeed     *devseed.Service
 }
 
-func New(d Deps) *Module {
+func New(d Deps) *Module { return newModule(portsOf(d)) }
+
+func portsOf(d Deps) ports {
+	p := ports{
+		DB: d.DB, Events: d.Events, Identity: d.Identity, KYCMAC: d.KYCMAC, Payment: d.Payment,
+		Parties:  preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: AccountLookup(d.DB)},
+		Registry: kyc.RegistryOf(d.Registry), ProductStores: d.ProductStores, Now: d.Now, Logger: d.Logger, Audit: d.Audit,
+	}
+	if d.Jobs != nil {
+		p.Jobs = d.Jobs
+	}
+	if d.Media != nil {
+		p.Media = d.Media
+	}
+	if d.Calendar != nil {
+		p.Calendar = d.Calendar
+	}
+	if d.ContentMatch != nil {
+		p.ContentMatch = d.ContentMatch
+	}
+	return p
+}
+
+func newModule(d ports) *Module {
 	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Identity == nil || d.Media == nil || d.KYCMAC == nil || d.ProductStores == nil || d.Registry == nil || d.Payment == nil {
 		panic("seller: missing dependency")
 	}

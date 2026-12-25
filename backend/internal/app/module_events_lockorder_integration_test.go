@@ -94,7 +94,7 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	now := time.Now().UTC()
 	clock := func() time.Time { return now }
 	accounts := identity.New(identity.Deps{Jobs: queue, DB: d, Events: bus, Now: clock, Logger: logger})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: mediatest.NewFake(), Now: clock, Logger: logger})
+	buyers := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger}, sellerfixture.BuyerFakes{Jobs: queue, Media: mediatest.NewFake()})
 	med := mediatest.NewFake()
 	contentMatch := contentmatch.New(d, clock, uuid.NewV7)
 	audit := adminaudit.New(d, clock)
@@ -106,18 +106,12 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
 	box := newInbox(d, queue, logger)
-	provider := payment.NewFake()
-	provider.AutoActive = true
-	payments := newPayment(d, bus, queue, box, provider, nil, accounts, logger)
+	payments := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Events: bus, Inbox: box, Audit: adminaudit.New(d, time.Now), Provider: payment.NewAutoActiveFake(), Identity: accounts, Now: time.Now, Logger: logger}, queue)
 	registry, err := gcis.New(gcis.Config{BaseURL: "https://example.test"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellers := seller.New(seller.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Jobs: queue, Identity: accounts, Media: med,
-		ProductStores: sellerProducts{catalog: catalog.NewReader(d, clock)}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
-	})
+	sellers := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: accounts, ProductStores: sellerProducts{catalog: catalog.NewReader(d, clock)}, KYCMAC: sealtest.MAC(t), Payment: payments, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit}, sellerfixture.SellerFakes{Jobs: queue, Media: med, Registry: registry})
 	catalogModule := newCatalogWithFakes(d, bus, med, buyers, sellers, queue, contentMatch, clock)
 	orders := &lifecycleReviewOrders{}
 	socialModule := newSocial(d, bus, queue, buyers, sellers, med, contentMatch, socialProducts{catalog: catalogModule}, social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }), logger)

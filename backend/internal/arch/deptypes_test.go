@@ -2,6 +2,7 @@ package arch
 
 import (
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,9 +19,11 @@ func TestModuleDependencyTypesAreOnTheAllowList(t *testing.T) {
 	}
 	violations := map[string][]string{}
 	used := map[string]bool{}
+	excepted := map[string]bool{}
 	for _, m := range modules {
-		report := CheckDependencyTypes(pkgs[m], PlatformModules, AllowedDependencyTypes)
+		report := CheckDependencyTypes(pkgs[m], PlatformModules, AllowedDependencyTypes, DependencyTypeExceptions...)
 		violations[m] = report.Violations
+		maps.Copy(excepted, report.Excepted)
 		if !slices.Contains(UnconvertedModules, m) {
 			for a := range report.Used {
 				used[a] = true
@@ -31,6 +34,9 @@ func TestModuleDependencyTypesAreOnTheAllowList(t *testing.T) {
 		t.Error(p)
 	}
 	for _, p := range CheckAllowedTypesUsed(AllowedDependencyTypes, used) {
+		t.Error(p)
+	}
+	for _, p := range CheckExceptionsUsed(DependencyTypeExceptions, excepted) {
 		t.Error(p)
 	}
 }

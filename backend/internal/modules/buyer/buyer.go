@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/visit"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -39,6 +40,17 @@ func Migrations() fs.FS {
 }
 
 type Deps struct {
+	DB     *db.DB
+	Events *events.Bus
+
+	Media  *media.Module
+	SKUs   model.SKUs
+	Jobs   *jobs.Client
+	Now    func() time.Time
+	Logger *slog.Logger
+}
+
+type ports struct {
 	DB     *db.DB
 	Events *events.Bus
 
@@ -63,7 +75,20 @@ type Module struct {
 	evidence   *evidence.Service
 }
 
-func New(deps Deps) *Module {
+func New(deps Deps) *Module { return newModule(portsOf(deps)) }
+
+func portsOf(d Deps) ports {
+	p := ports{DB: d.DB, Events: d.Events, SKUs: d.SKUs, Now: d.Now, Logger: d.Logger}
+	if d.Media != nil {
+		p.Media = d.Media
+	}
+	if d.Jobs != nil {
+		p.Jobs = d.Jobs
+	}
+	return p
+}
+
+func newModule(deps ports) *Module {
 	if deps.Now == nil {
 		panic("buyer: Now is required")
 	}
@@ -119,6 +144,7 @@ type Display = model.Display
 
 type EvidenceSnapshot = evidence.Snapshot
 type EvidenceFreezeInput = evidence.FreezeInput
+type EvidenceTarget = evidence.Target
 type EvidenceImageUnavailableError = evidence.ImageUnavailableError
 type EvidenceContent = evidence.Content
 type EvidenceAvatar = evidence.Avatar
@@ -413,8 +439,12 @@ func (module *Module) EraseBuyer(ctx context.Context, buyerID int64) error {
 
 func (module *Module) CleanupPII(ctx context.Context) error { return module.deletion.CleanupPII(ctx) }
 
-func (module *Module) FreezeReportEvidence(ctx context.Context, in EvidenceFreezeInput) (EvidenceSnapshot, error) {
-	return module.evidence.FreezeReport(ctx, in)
+func (module *Module) LockReportEvidenceTarget(ctx context.Context, in EvidenceFreezeInput) (EvidenceTarget, error) {
+	return module.evidence.LockTarget(ctx, in)
+}
+
+func (module *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID uuid.UUID) (EvidenceSnapshot, error) {
+	return module.evidence.FreezeReport(ctx, target, caseID)
 }
 
 func (module *Module) EvidenceSnapshotsByIDs(ctx context.Context, ids []uuid.UUID) ([]EvidenceSnapshot, error) {

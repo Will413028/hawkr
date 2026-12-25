@@ -13,7 +13,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/riverqueue/river"
 
@@ -62,16 +61,12 @@ func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 	bus := events.NewBus()
 	q := nopReportingJobs{}
 	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
-	b := buyer.New(buyer.Deps{DB: d, Events: bus, Media: sellerfixture.NewFakeMedia(), Now: time.Now, Logger: log})
+	b := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}, sellerfixture.BuyerFakes{Media: sellerfixture.NewFakeMedia()})
 	if _, err := id.DevNewAccount(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	events.Subscribe(bus, b.OnAccountCreated)
-	sl := seller.New(seller.Deps{
-		Parties: partyfixture.DB(d),
-		KYCMAC:  sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: sellerfixture.NewFakeMedia(), ProductStores: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
-		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log}),
-	})
+	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: dirNoProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log}, q)}, sellerfixture.SellerFakes{Jobs: q, Media: sellerfixture.NewFakeMedia(), Registry: dirNoRegistry{}})
 	dir := NewDirectory(b, sl)
 	ctx := context.Background()
 

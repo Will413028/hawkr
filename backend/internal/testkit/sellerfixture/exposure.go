@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"io"
 	"log/slog"
 	"strings"
@@ -100,14 +99,13 @@ func newModule(d *db.DB, bus *events.Bus, now func() time.Time, storeCode func(t
 		return nil, err
 	}
 	deps := seller.Deps{
-		Parties: partyfixture.DB(d), DB: d, Events: bus, Jobs: queue, Identity: identityModule, Media: mediatest.NewFake(),
-		KYCMAC: mac, Payment: payments, ProductStores: products{}, Registry: registry{}, Now: now,
-		StoreCode: storeCode,
+		DB: d, Events: bus, Identity: identityModule,
+		KYCMAC: mac, Payment: payments, ProductStores: products{}, Now: now,
 	}
 	for _, c := range configure {
 		c(&deps)
 	}
-	return seller.New(deps), nil
+	return SellerWithFakes(deps, SellerFakes{Jobs: queue, Media: mediatest.NewFake(), Registry: registry{}, StoreCode: storeCode}), nil
 }
 
 func ExposableStore(ctx context.Context, d *db.DB, accountID int64, now time.Time) (int64, error) {

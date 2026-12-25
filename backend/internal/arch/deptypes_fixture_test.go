@@ -425,3 +425,56 @@ func TestAssemblyFileProblems(t *testing.T) {
 		}
 	}
 }
+
+func TestDependencyExceptionsAreOneNamedDepsField(t *testing.T) {
+	const src = `
+type Port interface{ Do() }
+
+type Other interface{ Do() }
+
+type Deps struct {
+	SKUs  Port
+	Extra Other
+}
+
+type Module struct{}
+
+func (*Module) Do() {}
+
+func New(d Deps) *Module { return nil }`
+	imp := fixtureImporter{loaded: map[string]*types.Package{}, std: importer.Default()}
+	typeCheckFixture(t, imp, "github.com/riverqueue/river", riverFixture)
+	typeCheckFixture(t, imp, modulesPath+"provider", providerFixture)
+	typeCheckFixture(t, imp, modulesPath+"consumer/internal/sub", subFixture)
+	pkg := typeCheckFixture(t, imp, modulesPath+"consumer", consumerHeader+src)
+	port := modulesPath + "consumer.Port"
+	listed := DependencyException{Module: "consumer", Field: "SKUs", Type: port}
+	cases := []struct {
+		name      string
+		exception DependencyException
+		skips     bool
+	}{
+		{"指定的欄位", listed, true},
+		{"別的模組", DependencyException{Module: "provider", Field: "SKUs", Type: port}, false},
+		{"別的欄位", DependencyException{Module: "consumer", Field: "Gone", Type: port}, false},
+		{"別的型別", DependencyException{Module: "consumer", Field: "SKUs", Type: modulesPath + "consumer.Other"}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			report := CheckDependencyTypes(pkg, PlatformModules, AllowedDependencyTypes, c.exception)
+			for _, at := range []string{"Deps.SKUs：", "New(d).SKUs："} {
+				found := slices.ContainsFunc(report.Violations, func(v string) bool { return strings.HasPrefix(v, at) })
+				if found == c.skips {
+					t.Errorf("違規 = %q，%s 放行 = %v，預期 %v", report.Violations, at, !found, c.skips)
+				}
+			}
+			if !slices.ContainsFunc(report.Violations, func(v string) bool { return strings.HasPrefix(v, "Deps.Extra：") }) {
+				t.Errorf("違規 = %q，沒列名的介面欄位必須失敗", report.Violations)
+			}
+			stale := CheckExceptionsUsed([]DependencyException{c.exception}, report.Excepted)
+			if (len(stale) == 0) != c.skips {
+				t.Errorf("閒置例外 = %q，預期閒置 = %v", stale, !c.skips)
+			}
+		})
+	}
+}

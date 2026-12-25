@@ -18,6 +18,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -52,10 +53,10 @@ type chargeFixture struct {
 	db              *db.DB
 	jobs            *queue
 	inbox           *inbox.Inbox
-	fake            *ChargeFake
+	fake            *paymenttest.ChargeFake
 	orders          *chargeOrders
 	module          *Module
-	accountFake     *Fake
+	accountFake     *paymenttest.Fake
 	owners          *owners
 	now             time.Time
 	changes         []PaymentChanged
@@ -74,10 +75,10 @@ func setupCharge(t *testing.T) *chargeFixture {
 	return setupChargeWith(t, nil)
 }
 
-func setupChargeWith(t *testing.T, wrap func(*ChargeFake) ChargeProvider) *chargeFixture {
+func setupChargeWith(t *testing.T, wrap func(*paymenttest.ChargeFake) ChargePort) *chargeFixture {
 	t.Helper()
 	steps := []testdb.Step{testdb.Migrations(migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: "payment", Dir: Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()})}
-	f := &chargeFixture{db: pg.NewDB(t, steps...), jobs: &queue{}, fake: NewChargeFake(), orders: &chargeOrders{orders: map[string]PaymentOrder{}}, now: time.Date(2026, 11, 23, 4, 0, 0, 0, time.UTC)}
+	f := &chargeFixture{db: pg.NewDB(t, steps...), jobs: &queue{}, fake: paymenttest.NewChargeFake(), orders: &chargeOrders{orders: map[string]PaymentOrder{}}, now: time.Date(2026, 11, 23, 4, 0, 0, 0, time.UTC)}
 	bus := events.NewBus()
 	events.Subscribe(bus, func(ctx context.Context, e PaymentChanged) error {
 		_, ok := db.TxFrom(ctx)
@@ -112,12 +113,12 @@ func setupChargeWith(t *testing.T, wrap func(*ChargeFake) ChargeProvider) *charg
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	clock := func() time.Time { return f.now }
 	f.inbox = inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: clock, Logger: log})
-	var charge ChargeProvider = f.fake
+	var charge ChargePort = f.fake
 	if wrap != nil {
 		charge = wrap(f.fake)
 	}
-	f.accountFake, f.owners = NewFake(), &owners{emails: map[int64]string{}}
-	f.module = New(Deps{
+	f.accountFake, f.owners = paymenttest.NewFake(), &owners{emails: map[int64]string{}}
+	f.module = NewWithPorts(Ports{
 		DB: f.db, Events: bus, Jobs: f.jobs, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Identity: f.owners,
 		Charge: charge, Now: clock, Logger: log,
 	})
@@ -723,10 +724,10 @@ func TestAChargeProviderNamedLikeTheAccountProviderPanicsAtAssembly(t *testing.T
 			t.Fatal("同名的 provider 沒有讓組裝失敗")
 		}
 	}()
-	setupChargeWith(t, func(f *ChargeFake) ChargeProvider { return sameNameAsAccount{f} })
+	setupChargeWith(t, func(f *paymenttest.ChargeFake) ChargePort { return sameNameAsAccount{f} })
 }
 
-type sameNameAsAccount struct{ *ChargeFake }
+type sameNameAsAccount struct{ *paymenttest.ChargeFake }
 
 func (sameNameAsAccount) Name() string { return FakeName }
 

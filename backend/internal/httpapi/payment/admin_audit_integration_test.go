@@ -25,12 +25,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var pg *testdb.Server
@@ -40,12 +42,6 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 type discardQueue struct{}
 
 func (discardQueue) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
-
-type activeOwners struct{}
-
-func (activeOwners) ContactEmail(context.Context, int64) (identity.ContactEmail, bool, error) {
-	return identity.ContactEmail{Address: "seller@example.com"}, true, nil
-}
 
 func TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller(t *testing.T) {
 	t.Parallel()
@@ -59,12 +55,8 @@ func TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller(t *testing.T) {
 	clock := func() time.Time { return now }
 	log := slog.New(slog.DiscardHandler)
 	audit := adminaudit.New(d, clock)
-	owners := activeOwners{}
-	m := payment.New(payment.Deps{
-		DB: d, Events: events.NewBus(), Jobs: discardQueue{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}),
-		Audit: audit, Provider: payment.NewFake(), Identity: owners, Now: clock, Logger: log,
-		Charge: payment.NewChargeFake(),
-	})
+	owners := identity.New(identity.Deps{DB: d, Events: events.NewBus(), Now: clock, Logger: log})
+	m := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Events: events.NewBus(), Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}), Audit: audit, Provider: paymenttest.Provider(paymenttest.NewFake()), Identity: owners, Now: clock, Logger: log, Charge: paymenttest.ChargeProvider(paymenttest.NewChargeFake())}, discardQueue{})
 	path, handler := paymentv1alpha1connect.NewPaymentAdminServiceHandler(NewAdmin(m))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -271,11 +263,7 @@ func TestAnomalyOnlyListsEveryRefundAPersonMustHandle(t *testing.T) {
 	now := time.Date(2026, 11, 14, 4, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
 	log := slog.New(slog.DiscardHandler)
-	m := payment.New(payment.Deps{
-		DB: d, Events: events.NewBus(), Jobs: discardQueue{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}),
-		Audit: adminaudit.New(d, clock), Provider: payment.NewFake(), Identity: activeOwners{}, Now: clock, Logger: log,
-		Charge: payment.NewChargeFake(),
-	})
+	m := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Events: events.NewBus(), Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}), Audit: adminaudit.New(d, clock), Provider: paymenttest.Provider(paymenttest.NewFake()), Identity: identity.New(identity.Deps{DB: d, Events: events.NewBus(), Now: clock, Logger: log}), Now: clock, Logger: log, Charge: paymenttest.ChargeProvider(paymenttest.NewChargeFake())}, discardQueue{})
 	ctx := context.Background()
 	exec := func(sql string, args ...any) {
 		t.Helper()

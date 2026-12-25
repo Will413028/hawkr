@@ -9,7 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 )
 
-func readPaymentWith(env map[string]string) (payment.Provider, error) {
+func readPaymentWith(env map[string]string) (*payment.Provider, error) {
 	e := config.FromMap(env)
 	p := readPayment(e, slog.New(slog.DiscardHandler))
 	return p, e.Err()
@@ -111,7 +111,7 @@ func readChargeStripeWith(env map[string]string) (chargeStripeConfig, bool, erro
 	return cfg, ok, e.Err()
 }
 
-func readChargeWith(env map[string]string) (payment.ChargeProvider, error) {
+func readChargeWith(env map[string]string) (*payment.ChargeProvider, error) {
 	e := config.FromMap(env)
 	p := readCharge(e, slog.New(slog.DiscardHandler))
 	return p, e.Err()

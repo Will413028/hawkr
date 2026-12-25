@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -33,6 +34,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type offboardingQueue struct {
@@ -90,15 +92,15 @@ func newOffboardingWiring(t *testing.T, d *db.DB, bus *events.Bus, queue jobs.Re
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	accounts := identity.New(identity.Deps{Jobs: identityJobs, DB: d, Events: bus, Now: time.Now, Logger: logger})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: med, Now: time.Now, Logger: logger})
+	buyers := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: logger}, sellerfixture.BuyerFakes{Jobs: queue, Media: med})
 	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
 	audit := adminaudit.New(d, time.Now)
-	payments := newPayment(d, bus, queue, newInbox(d, queue, logger), payment.NewFake(), nil, accounts, logger)
+	payments := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Events: bus, Inbox: newInbox(d, queue, logger), Audit: adminaudit.New(d, time.Now), Provider: paymenttest.Provider(paymenttest.NewFake()), Identity: accounts, Now: time.Now, Logger: logger}, queue)
 	registry, err := gcis.New(gcis.Config{BaseURL: "https://example.test"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellers := newSeller(d, bus, queue, buyers, accounts, med, sellerProducts{catalog: catalog.NewReader(d, time.Now)}, sealtest.MAC(t), payments, registry, logger, bizcalendar.New(d, audit), contentMatch, audit)
+	sellers := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: accounts, KYCMAC: sealtest.MAC(t), Payment: payments, ProductStores: sellerProducts{catalog: catalog.NewReader(d, time.Now)}, Now: time.Now, Logger: logger, Calendar: bizcalendar.New(d, audit), ContentMatch: contentMatch, Audit: audit}, sellerfixture.SellerFakes{Jobs: queue, Media: med, Registry: registry})
 	catalogModule := newCatalogWithFakes(d, bus, med, buyers, sellers, queue, contentMatch, time.Now)
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now, NewID: uuid.NewV7, Logger: logger})
 	return offboardingWiring{logger: logger, accounts: accounts, buyers: buyers, catalog: catalogModule, sellers: sellers, deletion: deletion}

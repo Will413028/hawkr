@@ -150,11 +150,10 @@ func setup(t *testing.T) *fixture {
 	q := &queue{}
 	bus := events.NewBus()
 	now := func() time.Time { return epoch.Add(time.Duration(tick.Add(1)) * time.Second) }
-	owner := buyer.New(buyer.Deps{DB: d, Events: bus, Media: sellerfixture.NewFakeMedia(), Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	owner := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}, sellerfixture.BuyerFakes{Media: sellerfixture.NewFakeMedia()})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := sellerfixture.NewIdentity(d, bus, nil, now, log)
-	sl := seller.New(seller.Deps{Parties: partyfixture.DB(d), KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: sellerfixture.NewFakeMedia(), ProductStores: noProducts{}, Registry: noRegistry{}, Now: now, Logger: log,
-		Payment: sellerfixture.NewPayment(d, bus, q, now, log)})
+	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: noProducts{}, Now: now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, q, now, log)}, sellerfixture.SellerFakes{Jobs: q, Media: sellerfixture.NewFakeMedia(), Registry: noRegistry{}})
 	gate := &suspendable{Module: sl}
 	storeIDs := make([]int64, 3)
 	for i, name := range []string{"店 A", "店 B", "店 C"} {

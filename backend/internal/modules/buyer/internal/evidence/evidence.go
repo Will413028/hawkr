@@ -38,12 +38,18 @@ func (e *ImageUnavailableError) Error() string { return e.Err.Error() }
 func (e *ImageUnavailableError) Unwrap() error { return e.Err }
 
 type FreezeInput struct {
-	CaptureID      uuid.UUID
-	CaseID         uuid.UUID
-	BuyerID        int64
-	AccountID      int64
-	CapturedAt     time.Time
-	PrepareCapture func(context.Context) (uuid.UUID, error)
+	BuyerID    int64
+	AccountID  int64
+	CapturedAt time.Time
+}
+
+type Target struct {
+	tx            db.DBTX
+	buyerID       int64
+	accountID     int64
+	capturedAt    time.Time
+	displayName   *string
+	avatarAssetID *uuid.UUID
 }
 
 type Avatar struct {
@@ -88,69 +94,68 @@ func New(database *db.DB, media Media, buyers func(context.Context, []int64) (ma
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.db.Conn(ctx)) }
 
-func (s *Service) FreezeReport(ctx context.Context, in FreezeInput) (Snapshot, error) {
-	if _, ok := db.TxFrom(ctx); !ok {
-		return Snapshot{}, errors.New("buyer: evidence freeze requires the caller's transaction")
+func (s *Service) LockTarget(ctx context.Context, in FreezeInput) (Target, error) {
+	tx, ok := db.TxFrom(ctx)
+	if !ok {
+		return Target{}, errors.New("buyer: evidence freeze requires the caller's transaction")
 	}
-	if in.BuyerID <= 0 || in.AccountID <= 0 || (in.CaptureID == uuid.Nil() && in.PrepareCapture == nil) || (in.CaptureID != uuid.Nil() && in.CaptureID != in.CaseID) || in.CapturedAt.IsZero() {
-		return Snapshot{}, errors.New("buyer: invalid evidence freeze input")
+	if in.BuyerID <= 0 || in.AccountID <= 0 || in.CapturedAt.IsZero() {
+		return Target{}, errors.New("buyer: invalid evidence freeze input")
 	}
-	q := s.q(ctx)
-	current, err := q.BuyerForEvidence(ctx, in.BuyerID)
+	current, err := s.q(ctx).BuyerForEvidence(ctx, in.BuyerID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Snapshot{}, apperr.ForUser(apperr.KindNotFound, text.BuyerEvidenceTargetNotFound(uitext.LocaleFrom(ctx)))
+		return Target{}, apperr.ForUser(apperr.KindNotFound, text.BuyerEvidenceTargetNotFound(uitext.LocaleFrom(ctx)))
 	}
 	if err != nil {
-		return Snapshot{}, err
+		return Target{}, err
 	}
-	if in.PrepareCapture != nil {
-		id, err := in.PrepareCapture(ctx)
-		if err != nil {
-			return Snapshot{}, err
-		}
-		if id == uuid.Nil() {
-			return Snapshot{}, errors.New("buyer: report capture returned an empty case id")
-		}
-		in.CaptureID = id
-		in.CaseID = id
-		in.PrepareCapture = nil
+	return Target{tx: tx, buyerID: in.BuyerID, accountID: in.AccountID, capturedAt: in.CapturedAt, displayName: current.DisplayName, avatarAssetID: current.AvatarAssetID}, nil
+}
+
+func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.UUID) (Snapshot, error) {
+	if tx, ok := db.TxFrom(ctx); !ok || current.tx != tx {
+		return Snapshot{}, errors.New("buyer: evidence freeze requires the transaction that locked the target")
 	}
+	if caseID == uuid.Nil() {
+		return Snapshot{}, errors.New("buyer: report capture returned an empty case id")
+	}
+	q := s.q(ctx)
 	content := Content{}
-	if current.DisplayName != nil {
-		content.DisplayName = *current.DisplayName
+	if current.displayName != nil {
+		content.DisplayName = *current.displayName
 	}
 	contentHashInput, err := json.Marshal(struct {
 		DisplayName   string     `json:"display_name"`
 		AvatarAssetID *uuid.UUID `json:"avatar_asset_id"`
-	}{DisplayName: content.DisplayName, AvatarAssetID: current.AvatarAssetID})
+	}{DisplayName: content.DisplayName, AvatarAssetID: current.avatarAssetID})
 	if err != nil {
 		return Snapshot{}, err
 	}
 	contentHash := sha256.Sum256(contentHashInput)
-	existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: in.CaptureID, BuyerID: in.BuyerID, ContentSha256: contentHash[:]})
+	existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: caseID, BuyerID: current.buyerID, ContentSha256: contentHash[:]})
 	if err == nil {
 		snapshot, err := s.reuseSnapshot(ctx, existing)
 		if err != nil {
 			return Snapshot{}, err
 		}
-		return snapshot, s.holds.Place(ctx, snapshot.ID, preservation.Holder{Kind: preservation.HolderReportCase, ID: in.CaseID})
+		return snapshot, s.holds.Place(ctx, snapshot.ID, preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID})
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return Snapshot{}, err
 	}
 	var secureID uuid.UUID
-	if current.AvatarAssetID != nil {
+	if current.avatarAssetID != nil {
 		if s.media == nil {
 			return Snapshot{}, errors.New("buyer: evidence media is unavailable")
 		}
-		secureID, err = s.media.CopyToSecure(ctx, media.Uploader{ID: in.AccountID}, *current.AvatarAssetID)
+		secureID, err = s.media.CopyToSecure(ctx, media.Uploader{ID: current.accountID}, *current.avatarAssetID)
 		if err != nil {
 			if apperr.KindOf(err) == apperr.KindNotFound {
 				return Snapshot{}, &ImageUnavailableError{Err: err}
 			}
 			return Snapshot{}, err
 		}
-		content.Avatar = &Avatar{OriginalAssetID: *current.AvatarAssetID, SecureAssetID: secureID}
+		content.Avatar = &Avatar{OriginalAssetID: *current.avatarAssetID, SecureAssetID: secureID}
 	}
 	encoded, err := json.Marshal(content)
 	if err != nil {
@@ -158,7 +163,7 @@ func (s *Service) FreezeReport(ctx context.Context, in FreezeInput) (Snapshot, e
 	}
 	id := s.newID()
 	inserted, err := q.InsertEvidenceSnapshot(ctx, store.InsertEvidenceSnapshotParams{
-		ID: id, CaptureID: in.CaptureID, BuyerID: in.BuyerID, CapturedAt: in.CapturedAt.UTC(),
+		ID: id, CaptureID: caseID, BuyerID: current.buyerID, CapturedAt: current.capturedAt.UTC(),
 		Content: encoded, ContentSha256: contentHash[:], CreatedAt: s.now().UTC(),
 	})
 	if err != nil {
@@ -170,7 +175,7 @@ func (s *Service) FreezeReport(ctx context.Context, in FreezeInput) (Snapshot, e
 				return Snapshot{}, err
 			}
 		}
-		existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: in.CaptureID, BuyerID: in.BuyerID, ContentSha256: contentHash[:]})
+		existing, err := q.LockEvidenceSnapshotByHash(ctx, store.LockEvidenceSnapshotByHashParams{CaptureID: caseID, BuyerID: current.buyerID, ContentSha256: contentHash[:]})
 		if err != nil {
 			return Snapshot{}, err
 		}
@@ -178,12 +183,12 @@ func (s *Service) FreezeReport(ctx context.Context, in FreezeInput) (Snapshot, e
 		if err != nil {
 			return Snapshot{}, err
 		}
-		return snapshot, s.holds.Place(ctx, snapshot.ID, preservation.Holder{Kind: preservation.HolderReportCase, ID: in.CaseID})
+		return snapshot, s.holds.Place(ctx, snapshot.ID, preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID})
 	}
-	if err := s.holds.Place(ctx, id, preservation.Holder{Kind: preservation.HolderReportCase, ID: in.CaseID}); err != nil {
+	if err := s.holds.Place(ctx, id, preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID}); err != nil {
 		return Snapshot{}, err
 	}
-	return Snapshot{ID: id, BuyerID: in.BuyerID, CapturedAt: in.CapturedAt.UTC(), Content: content}, nil
+	return Snapshot{ID: id, BuyerID: current.buyerID, CapturedAt: current.capturedAt.UTC(), Content: content}, nil
 }
 
 func (s *Service) reuseSnapshot(ctx context.Context, row store.LockEvidenceSnapshotByHashRow) (Snapshot, error) {

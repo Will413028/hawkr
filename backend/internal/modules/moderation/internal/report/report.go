@@ -430,7 +430,15 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		if same {
 			return "", uuid.Nil(), apperr.ForUser(apperr.KindInvalidInput, moderationtext.ReportSelfBuyer(uitext.LocaleFrom(ctx))).On("Target")
 		}
-		snap, err := s.d.Buyer.FreezeReportEvidence(ctx, buyer.EvidenceFreezeInput{BuyerID: in.Target.BuyerID, AccountID: accountID, CapturedAt: now, PrepareCapture: prepareCapture})
+		target, err := s.d.Buyer.LockReportEvidenceTarget(ctx, buyer.EvidenceFreezeInput{BuyerID: in.Target.BuyerID, AccountID: accountID, CapturedAt: now})
+		if err != nil {
+			return "", uuid.Nil(), buyerEvidenceError(ctx, err)
+		}
+		caseID, err := prepareCapture(ctx)
+		if err != nil {
+			return "", uuid.Nil(), buyerEvidenceError(ctx, err)
+		}
+		snap, err := s.d.Buyer.FreezeReportEvidence(ctx, target, caseID)
 		if err != nil {
 			return "", uuid.Nil(), buyerEvidenceError(ctx, err)
 		}

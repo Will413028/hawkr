@@ -168,14 +168,9 @@ func setup(t *testing.T) *fixture {
 	}
 	registry := &fakeRegistry{}
 	kycMAC := sealtest.MAC(t)
-	payments := payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})
+	payments := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log}, queue)
 	staged := newStagedMedia()
-	m := seller.New(seller.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Jobs: queue, Identity: id, Media: staged, KYCMAC: kycMAC,
-		ProductStores: noProducts{}, Registry: registry, Now: time.Now, Logger: log,
-		Payment: payments,
-	})
+	m := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: id, KYCMAC: kycMAC, ProductStores: noProducts{}, Now: time.Now, Logger: log, Payment: payments}, sellerfixture.SellerFakes{Jobs: queue, Media: staged, Registry: registry})
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)

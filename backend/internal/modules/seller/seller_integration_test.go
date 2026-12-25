@@ -14,17 +14,15 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+	"uuid"
 
 	"github.com/riverqueue/river"
-
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -44,6 +42,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -107,7 +106,7 @@ type fixture struct {
 	bus      *events.Bus
 	jobs     *queue
 	media    *mediaProbe
-	payment  *payment.Fake
+	payment  *paymenttest.Fake
 	payments *payment.Module
 	products *fakeProductStores
 	registry *fakeRegistry
@@ -127,7 +126,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: Migrations()},
 	))
-	f := &fixture{db: d, bus: events.NewBus(), jobs: &queue{}, payment: payment.NewFake(), products: &fakeProductStores{}, registry: &fakeRegistry{t: t}, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
+	f := &fixture{db: d, bus: events.NewBus(), jobs: &queue{}, payment: paymenttest.NewFake(), products: &fakeProductStores{}, registry: &fakeRegistry{t: t}, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
 	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderTargetsRecorded) error { return nil })
 	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderHoldExtended) error { return nil })
 	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderRevoked) error { return nil })
@@ -143,10 +142,10 @@ FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) 
 		t.Fatal(err)
 	}
 	f.identity = identity.New(identity.Deps{DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: log})
-	f.payments = payment.New(payment.Deps{
-		DB: d, Audit: adminaudit.New(d, time.Now), Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: f.jobs, Now: clock, Logger: log}), Provider: f.payment,
+	f.payments = sellerfixture.PaymentWithQueue(payment.Deps{
+		DB: d, Audit: adminaudit.New(d, time.Now), Events: f.bus, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: f.jobs, Now: clock, Logger: log}), Provider: paymenttest.Provider(f.payment),
 		Identity: f.identity, Now: clock, Logger: log,
-	})
+	}, f.jobs)
 	f.media = f.newMedia(t)
 	f.module = f.newModule(t, f.jobs)
 	events.Subscribe(f.bus, func(ctx context.Context, e payment.PayoutAccountChanged) error {
@@ -169,7 +168,7 @@ func (f *fixture) newModuleWithKeys(t *testing.T, jc jobs.ReportingEnqueuer, kyc
 func (f *fixture) newModuleClock(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC *seal.MAC, now func() time.Time) *Module {
 	t.Helper()
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
-	return New(Deps{
+	return NewWithPorts(Ports{
 		Parties: preservation.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (int64, error) { return -buyerID, nil }, nil).Buyers, Stores: partyfixture.DB(f.db).Stores},
 		DB:      f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, KYCMAC: kycMAC, Payment: f.payments, ProductStores: f.products, Registry: f.registry,
 		Now: now, Logger: log, Calendar: f.calendar, ContentMatch: f.matcher, Audit: f.audit,

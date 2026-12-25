@@ -161,12 +161,7 @@ func startAdminStack(t *testing.T) *adminStack {
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: log})
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	fakeMedia := mediatest.NewFake()
-	sellers := seller.New(seller.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Jobs: queue, Identity: id, Media: fakeMedia, KYCMAC: sealtest.MAC(t),
-		ProductStores: noProducts{}, Registry: noRegistry{}, Now: clock, Logger: log,
-		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: queue, Now: clock, Logger: log}),
-	})
+	sellers := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: id, KYCMAC: sealtest.MAC(t), ProductStores: noProducts{}, Now: clock, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Now: clock, Logger: log}, queue)}, sellerfixture.SellerFakes{Jobs: queue, Media: fakeMedia, Registry: noRegistry{}})
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noOrders{}, Ordering: noOrders{}, Events: bus, Jobs: queue, Now: clock, Logger: log})
 	delegationDeps := delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: sellers, Now: clock, Logger: log}
 	reader := seller.NewReader(d, clock)

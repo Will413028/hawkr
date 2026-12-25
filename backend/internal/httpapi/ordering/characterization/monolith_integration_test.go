@@ -15,8 +15,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
-
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
@@ -42,6 +40,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
@@ -60,6 +59,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -81,12 +81,6 @@ type noMatches struct{}
 
 func (noMatches) Candidates(context.Context, db.DBTX, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error) {
 	return nil, nil
-}
-
-type noOwners struct{}
-
-func (noOwners) ContactEmail(context.Context, int64) (identity.ContactEmail, bool, error) {
-	return identity.ContactEmail{}, false, nil
 }
 
 type noReviewOrders struct{}
@@ -134,7 +128,7 @@ type monolith struct {
 	catalog  *catalog.Module
 	ordering *ordering.Module
 	payments *payment.Module
-	charge   *payment.ChargeFake
+	charge   *paymenttest.ChargeFake
 	offset   atomic.Int64
 	srv      *httptest.Server
 }
@@ -184,7 +178,7 @@ func startMonolith(t *testing.T) *monolith {
 			t.Errorf("鎖順序倒退：%v", violations)
 		}
 	})
-	m := &monolith{db: d, charge: payment.NewChargeFake()}
+	m := &monolith{db: d, charge: paymenttest.NewChargeFake()}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
 	queue, err := jobs.NewInsertOnly(d)
@@ -231,10 +225,7 @@ func startMonolith(t *testing.T) *monolith {
 	})
 	crt := cart.New(cart.Deps{BuyerAccounts: partyfixture.DB(d).Buyers, DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: m.now})
 	coup := coupon.New(coupon.Deps{Parties: partyfixture.DB(d), DB: d, StoreFacts: couponStores{sellers}, Spending: ordering.NewReader(d, m.now), Buyers: couponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: m.now})
-	payments := payment.New(payment.Deps{
-		DB: d, Events: bus, Jobs: queue, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: m.now, Logger: log}), Audit: audit,
-		Provider: payment.NewFake(), Identity: noOwners{}, Charge: m.charge, Now: m.now, Logger: log,
-	})
+	payments := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Events: bus, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: m.now, Logger: log}), Audit: audit, Provider: paymenttest.Provider(paymenttest.NewFake()), Identity: id, Charge: paymenttest.ChargeProvider(m.charge), Now: m.now, Logger: log}, queue)
 	ord := ordering.NewWithPorts(ordering.Ports{
 		Parties: partyfixture.DB(d),
 		DB:      d, Events: bus, Jobs: queue, Calendar: calendar, Buyers: buyers, Stores: sellers, Catalog: cat, Cart: crt, Coupon: coup,

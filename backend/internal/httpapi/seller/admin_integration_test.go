@@ -188,12 +188,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	orders := &adminOrders{}
 	kycMAC := sealtest.MAC(t)
 	sellerMedia := newStagedMedia()
-	m := seller.New(seller.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Jobs: queue, Identity: id, Media: sellerMedia, KYCMAC: kycMAC,
-		ProductStores: noProducts{}, Registry: f.registry, Now: f.now, Logger: log, Calendar: calendar, ContentMatch: matcher, Audit: audit,
-		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: f.now, Logger: log}),
-	})
+	m := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: id, KYCMAC: kycMAC, ProductStores: noProducts{}, Now: f.now, Logger: log, Calendar: calendar, ContentMatch: matcher, Audit: audit, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: audit, Events: bus, Now: f.now, Logger: log}, queue)}, sellerfixture.SellerFakes{Jobs: queue, Media: sellerMedia, Registry: f.registry})
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
 	delegationDeps := delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: m, Now: time.Now, Logger: log}
 	socialModule := social.New(social.Deps{

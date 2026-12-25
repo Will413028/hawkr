@@ -46,7 +46,7 @@ func NewIdentity(d *db.DB, bus *events.Bus, queue *jobs.Client, now func() time.
 }
 
 func NewPayment(d *db.DB, bus *events.Bus, queue jobs.Enqueuer, now func() time.Time, logger *slog.Logger) *payment.Module {
-	return payment.New(payment.Deps{DB: d, Events: bus, Jobs: queue, Audit: adminaudit.New(d, now), Now: now, Logger: logger})
+	return PaymentWithQueue(payment.Deps{DB: d, Events: bus, Audit: adminaudit.New(d, now), Now: now, Logger: logger}, queue)
 }
 
 func NewFakeMedia() *mediatest.Fake {

@@ -17,8 +17,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -81,12 +79,7 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	audit := adminaudit.New(d, clock)
 	calendar := bizcalendar.New(d, audit)
 	matcher := contentmatch.New(d, clock, uuid.NewV7)
-	f.seller = seller.New(seller.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Jobs: queue, Identity: accounts, Media: noMedia{}, ProductStores: &productStoresStub{}, Registry: noRegistry{},
-		KYCMAC: sealtest.MAC(t), Now: clock, Logger: logger, Calendar: calendar, ContentMatch: matcher, Audit: audit,
-		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: clock, Logger: logger}),
-	})
+	f.seller = sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: accounts, ProductStores: &productStoresStub{}, KYCMAC: sealtest.MAC(t), Now: clock, Logger: logger, Calendar: calendar, ContentMatch: matcher, Audit: audit, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: audit, Events: bus, Now: clock, Logger: logger}, queue)}, sellerfixture.SellerFakes{Jobs: queue, Media: noMedia{}, Registry: noRegistry{}})
 	f.catalog = newCatalogWithFakes(d, bus, f.media, buyers, f.seller, queue, matcher, clock)
 	subscribeCatalogMeasures(bus, f.catalog)
 	subscribeCatalogAuthorityOrders(bus, f.catalog)

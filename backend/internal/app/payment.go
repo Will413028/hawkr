@@ -7,8 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/riverqueue/river"
-
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -21,7 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/stripe"
 )
 
-func readPayment(e *config.Env, log *slog.Logger) payment.Provider {
+func readPayment(e *config.Env, log *slog.Logger) *payment.Provider {
 	switch name := e.StringOr("PAYMENT_PROVIDER", ""); name {
 	case "":
 		log.Warn("收款開通沒有設定：核准後不會建立收款帳戶，店家不會通過開通閘門")
@@ -31,9 +30,7 @@ func readPayment(e *config.Env, log *slog.Logger) payment.Provider {
 			e.Fail("PAYMENT_PROVIDER=fake 只能在 dev 環境選到：%v", err)
 			return nil
 		}
-		fake := payment.NewFake()
-		fake.AutoActive = true
-		return fake
+		return payment.NewAutoActiveFake()
 	case "stripe":
 		return readStripe(e, log)
 	default:
@@ -42,7 +39,7 @@ func readPayment(e *config.Env, log *slog.Logger) payment.Provider {
 	}
 }
 
-func readStripe(e *config.Env, log *slog.Logger) payment.Provider {
+func readStripe(e *config.Env, log *slog.Logger) *payment.Provider {
 	var collection payment.RequirementCollection
 	switch v := e.StringOr("STRIPE_REQUIREMENT_COLLECTION", "provider"); v {
 	case "provider":
@@ -90,7 +87,7 @@ func readStripe(e *config.Env, log *slog.Logger) payment.Provider {
 	return provider
 }
 
-func readCharge(e *config.Env, log *slog.Logger) payment.ChargeProvider {
+func readCharge(e *config.Env, log *slog.Logger) *payment.ChargeProvider {
 	switch name := e.StringOr("PAYMENT_CHARGE_PROVIDER", ""); name {
 	case "":
 		log.Warn("付款沒有設定：付款的呼叫會回 failed_precondition，付款 webhook 回 503")
@@ -158,7 +155,7 @@ func newIdempotency(d *db.DB) *idempotency.Store {
 	return idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now})
 }
 
-func newPayment(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, box *inbox.Inbox, provider payment.Provider, charge payment.ChargeProvider, id payment.Identity, log *slog.Logger) *payment.Module {
+func newPayment(d *db.DB, bus *events.Bus, jc *jobs.Client, box *inbox.Inbox, provider *payment.Provider, charge *payment.ChargeProvider, id *identity.Module, log *slog.Logger) *payment.Module {
 	return payment.New(payment.Deps{DB: d, Events: bus, Jobs: jc, Inbox: box, Audit: adminaudit.New(d, time.Now), Provider: provider, Charge: charge, Identity: id, Now: time.Now, Logger: log})
 }
 
@@ -175,12 +172,8 @@ func subscribeSellerPayout(bus *events.Bus, module *seller.Module) {
 	events.Subscribe(bus, module.OnPayoutAccountChanged)
 }
 
-type discardJobs struct{}
-
-func (discardJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
-
-func seedPaymentAccounts(ctx context.Context, c *sellerCommand, fake *payment.Fake, storeIDs []int64, out io.Writer) error {
-	jc := discardJobs{}
+func seedPaymentAccounts(ctx context.Context, c *sellerCommand, fake *payment.Provider, storeIDs []int64, out io.Writer) error {
+	jc := jobs.NewDiscard()
 	m := payment.New(payment.Deps{DB: c.DB, Audit: adminaudit.New(c.DB, time.Now), Events: c.Bus, Jobs: jc, Inbox: newInbox(c.DB, jc, c.Logger), Provider: fake, Identity: c.Identity, Now: time.Now, Logger: c.Logger})
 	for _, id := range storeIDs {
 		s, err := c.Seller.Store(ctx, id)

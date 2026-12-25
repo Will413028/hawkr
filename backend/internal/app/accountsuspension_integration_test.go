@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type accountSuspensionQueue struct{}
@@ -68,7 +69,7 @@ func newAccountSuspensionFixture(t *testing.T) *accountSuspensionFixture {
 	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	b := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	kycMAC := sealtest.MAC(t)
-	sl := seller.New(seller.Deps{Parties: accountParties(d), KYCMAC: kycMAC, DB: d, Events: bus, Jobs: q, Identity: id, Media: mediatest.NewFake(), ProductStores: accountSuspensionNoProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log})})
+	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Identity: id, ProductStores: accountSuspensionNoProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log}, q)}, sellerfixture.SellerFakes{Jobs: q, Media: mediatest.NewFake(), Registry: noRegistry{}})
 	f := &accountSuspensionFixture{
 		db: d, identity: id, buyer: b, seller: sl,
 		deletion: offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: lifecycleDeletionOrders{}, Ordering: lifecycleDeletionOrders{}, Events: bus, Jobs: q, Now: time.Now}),

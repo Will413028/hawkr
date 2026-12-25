@@ -19,8 +19,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -28,13 +27,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
-	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -112,7 +113,7 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
 	bus := events.NewBus()
 	clock := time.Now
 	identityModule := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock})
-	buyerModule := buyer.New(buyer.Deps{DB: d, Events: bus, Media: mediatest.NewFake(), Now: clock})
+	buyerModule := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: clock}, sellerfixture.BuyerFakes{Media: mediatest.NewFake()})
 	if err := buyerModule.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: "測試帳號"}); err != nil {
 		t.Fatal(err)
 	}
@@ -128,6 +129,10 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
 		t.Fatalf("刪帳申請 state=%s err=%v，預期等待未完成訂單", state, err)
 	}
 }
+
+type discardJobs struct{}
+
+func (discardJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
 
 type seedRestock struct{}
 
@@ -267,10 +272,10 @@ func TestDevSeedPaymentAccountsAreCreatedWithTheOwnersContactEmail(t *testing.T)
 		t.Fatal(err)
 	}
 	defer c.Close()
-	fake := payment.NewFake()
+	fake := paymenttest.NewFake()
 	fake.AutoActive = true
 	ids := []int64{devSeedStoreA, devSeedStoreB}
-	if err := seedPaymentAccounts(ctx, c, fake, ids, &out); err != nil {
+	if err := seedPaymentAccounts(ctx, c, paymenttest.Provider(fake), ids, &out); err != nil {
 		t.Fatal(err)
 	}
 	got := fake.ConfigureEmails()
@@ -298,9 +303,9 @@ func TestDevSeedPaymentAccountsFailsWhenAnOwnerHasNoContactEmail(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	fake := payment.NewFake()
+	fake := paymenttest.NewFake()
 	fake.AutoActive = true
-	err = seedPaymentAccounts(ctx, c, fake, []int64{devSeedStoreA}, &out)
+	err = seedPaymentAccounts(ctx, c, paymenttest.Provider(fake), []int64{devSeedStoreA}, &out)
 	if err == nil || !strings.Contains(err.Error(), fmt.Sprint(devSeedStoreA)) {
 		t.Fatalf("err=%v，want 指名店家 %d 的錯誤", err, devSeedStoreA)
 	}
@@ -321,10 +326,10 @@ func TestDevSeedPaymentAccountsKeepsAnotherProvidersRowWithoutExternalID(t *test
 		t.Fatal(err)
 	}
 	defer c.Close()
-	fake := payment.NewFake()
+	fake := paymenttest.NewFake()
 	fake.AutoActive = true
 	out.Reset()
-	if err := seedPaymentAccounts(ctx, c, fake, []int64{devSeedStoreA}, &out); err != nil {
+	if err := seedPaymentAccounts(ctx, c, paymenttest.Provider(fake), []int64{devSeedStoreA}, &out); err != nil {
 		t.Fatalf("別的 provider 的列不該讓種子失敗：%v", err)
 	}
 	if !strings.Contains(out.String(), "提醒") {

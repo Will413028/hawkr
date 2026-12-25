@@ -49,7 +49,7 @@
    "id": "snapshot-buyer-avatar-is-evidence-asset",
    "stack": "go-integration",
    "file": "backend/internal/modules/buyer/internal/evidence/evidence.go",
-   "old": "if current.AvatarAssetID != nil {",
+   "old": "if current.avatarAssetID != nil {",
    "new": "if false {",
    "test": "internal/modules/moderation ^TestBuyerReportSnapshotSurvivesPIIClear$",
    "why": "買家 owner evidence 必須把當時的頭像納入快照。"
@@ -58,8 +58,8 @@
    "id": "snapshot-buyer-avatar-swapped-for-copy",
    "stack": "go-integration",
    "file": "backend/internal/modules/buyer/internal/evidence/evidence.go",
-   "old": "content.Avatar = &Avatar{OriginalAssetID: *current.AvatarAssetID, SecureAssetID: secureID}",
-   "new": "content.Avatar = &Avatar{OriginalAssetID: *current.AvatarAssetID, SecureAssetID: *current.AvatarAssetID}",
+   "old": "content.Avatar = &Avatar{OriginalAssetID: *current.avatarAssetID, SecureAssetID: secureID}",
+   "new": "content.Avatar = &Avatar{OriginalAssetID: *current.avatarAssetID, SecureAssetID: *current.avatarAssetID}",
    "test": "internal/modules/moderation ^TestBuyerReportSnapshotSurvivesPIIClear$",
    "why": "買家 owner evidence 必須引用獨立的 secure 頭像副本。"
   },
@@ -67,7 +67,7 @@
    "id": "report-freeze-buyer-carries-avatar-asset",
    "stack": "go-integration",
    "file": "backend/internal/modules/buyer/internal/evidence/evidence.go",
-   "old": "content.Avatar = &Avatar{OriginalAssetID: *current.AvatarAssetID, SecureAssetID: secureID}",
+   "old": "content.Avatar = &Avatar{OriginalAssetID: *current.avatarAssetID, SecureAssetID: secureID}",
    "new": "content.Avatar = nil",
    "test": "internal/modules/moderation ^TestBuyerReportSnapshotSurvivesPIIClear$",
    "why": "凍結 buyer report 時必須把 owner 複製的頭像資產寫入 snapshot。"
@@ -121,7 +121,7 @@
    "id": "snapshot-buyer-stores-avatar-as-asset-id-only",
    "stack": "go-integration",
    "file": "backend/internal/modules/buyer/internal/evidence/evidence.go",
-   "old": "content.Avatar = &Avatar{OriginalAssetID: *current.AvatarAssetID, SecureAssetID: secureID}",
+   "old": "content.Avatar = &Avatar{OriginalAssetID: *current.avatarAssetID, SecureAssetID: secureID}",
    "new": "content.Avatar = nil",
    "test": "internal/modules/moderation ^TestBuyerReportSnapshotSurvivesPIIClear$",
    "why": "buyer owner snapshot 必須保存頭像的來源與 secure 副本資產參照。"

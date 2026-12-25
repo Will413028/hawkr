@@ -14,6 +14,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/account"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/charge"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
@@ -36,21 +37,34 @@ func Migrations() fs.FS {
 	return sub
 }
 
-type Identity = account.Identity
-
 type Deps struct {
+	DB     *db.DB
+	Events *events.Bus
+	Jobs   *jobs.Client
+	Inbox  *inbox.Inbox
+
+	Audit    *adminaudit.Log
+	Provider *Provider
+	Identity *identity.Module
+	Now      func() time.Time
+	Logger   *slog.Logger
+
+	Charge *ChargeProvider
+}
+
+type ports struct {
 	DB     *db.DB
 	Events *events.Bus
 	Jobs   jobs.Enqueuer
 	Inbox  *inbox.Inbox
 
 	Audit    *adminaudit.Log
-	Provider Provider
-	Identity Identity
+	Provider account.Provider
+	Identity account.Identity
 	Now      func() time.Time
 	Logger   *slog.Logger
 
-	Charge ChargeProvider
+	Charge charge.Provider
 }
 
 type Module struct {
@@ -58,7 +72,23 @@ type Module struct {
 	charges  *charge.Service
 }
 
-func New(d Deps) *Module {
+func New(d Deps) *Module { return newModule(portsOf(d)) }
+
+func portsOf(d Deps) ports {
+	p := ports{
+		DB: d.DB, Events: d.Events, Inbox: d.Inbox, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
+		Provider: account.ProviderOf(d.Provider), Charge: charge.ProviderOf(d.Charge),
+	}
+	if d.Jobs != nil {
+		p.Jobs = d.Jobs
+	}
+	if d.Identity != nil {
+		p.Identity = d.Identity
+	}
+	return p
+}
+
+func newModule(d ports) *Module {
 	m := &Module{}
 	m.charges = charge.New(charge.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Provider: d.Charge, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
@@ -70,10 +100,6 @@ func New(d Deps) *Module {
 	})
 	return m
 }
-
-type Provider = account.Provider
-
-type Fake = account.Fake
 
 type Snapshot = account.Snapshot
 
@@ -161,15 +187,21 @@ const UnresolvedDeadline = account.UnresolvedDeadline
 
 const PurgeDeadline = account.PurgeDeadline
 
-func NewStripe(client *stripe.Client, collection RequirementCollection, publishableKey string) (Provider, error) {
+type Provider = account.Supplier
+
+func NewStripe(client *stripe.Client, collection RequirementCollection, publishableKey string) (*Provider, error) {
 	p, err := account.NewStripe(client, collection, publishableKey)
 	if err != nil {
 		return nil, err
 	}
-	return p, nil
+	return account.SupplierOf(p), nil
 }
 
-func NewFake() *Fake { return account.NewFake() }
+func NewAutoActiveFake() *Provider {
+	f := account.NewFake()
+	f.AutoActive = true
+	return account.SupplierOf(f)
+}
 
 func AccountStatusValues() []AccountStatus { return model.PaymentAccountStatusValues() }
 
@@ -284,7 +316,7 @@ func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 	return append(m.accounts.PeriodicJobs(), m.charges.PeriodicJobs()...)
 }
 
-type ChargeProvider = charge.Provider
+type ChargeProvider = charge.Supplier
 
 type (
 	ChargeDisputeSnapshot = charge.DisputeSnapshot
@@ -303,16 +335,12 @@ const (
 	ChargeDisputePrevented            = charge.DisputePrevented
 )
 
-type ChargeFake = charge.Fake
-
-func NewChargeFake() *ChargeFake { return charge.NewFake() }
-
-func NewChargeStripe(client *stripe.Client) (ChargeProvider, error) {
+func NewChargeStripe(client *stripe.Client) (*ChargeProvider, error) {
 	p, err := charge.NewStripe(client)
 	if err != nil {
 		return nil, err
 	}
-	return p, nil
+	return charge.SupplierOf(p), nil
 }
 
 const ChargeStripeName = charge.StripeName

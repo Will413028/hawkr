@@ -16,7 +16,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 
@@ -154,11 +153,11 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	queue := &testQueue{}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
-	b := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: sellerfixture.NewFakeMedia(), Now: time.Now, Logger: log})
+	b := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}, sellerfixture.BuyerFakes{Jobs: queue, Media: sellerfixture.NewFakeMedia()})
 	events.Subscribe(bus, b.OnAccountErasable)
 	kycMAC := sealtest.MAC(t)
 	orders := &testOrders{}
-	sl := seller.New(seller.Deps{Parties: partyfixture.DB(d), KYCMAC: kycMAC, DB: d, Events: bus, Jobs: queue, Identity: id, Media: sellerfixture.NewFakeMedia(), ProductStores: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, queue, time.Now, log)})
+	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Identity: id, ProductStores: noProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, queue, time.Now, log)}, sellerfixture.SellerFakes{Jobs: queue, Media: sellerfixture.NewFakeMedia(), Registry: noRegistry{}})
 	m := New(Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now})
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
 }

@@ -13,8 +13,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -24,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/fulfillment"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -39,18 +38,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-type noopPaymentOwners struct{}
-
-func (noopPaymentOwners) ContactEmail(context.Context, int64) (sellerfixture.ContactEmail, bool, error) {
-	return sellerfixture.ContactEmail{}, false, nil
-}
-
 type lifecycleFixture struct {
 	media     *mediatest.Fake
-	charge    *payment.ChargeFake
+	charge    *paymenttest.ChargeFake
 	workspace *recordingWorkspace
 	t         *testing.T
 	d         *db.DB
@@ -154,20 +148,9 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	})
 	crt := cart.New(cart.Deps{BuyerAccounts: partyfixture.DB(d).Buyers, DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: clock})
 	coup := coupon.New(coupon.Deps{Parties: partyfixture.DB(d), DB: d, StoreFacts: checkoutCouponStores{sellers}, Spending: NewReader(d, clock), Buyers: checkoutCouponBuyers{buyers}, Events: f.bus, NewID: uuid.NewV7, Now: clock})
-	chargeFake := payment.NewChargeFake()
+	chargeFake := paymenttest.NewChargeFake()
 	box := inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: clock, Logger: logger})
-	payments := payment.New(payment.Deps{
-		DB:       d,
-		Events:   f.bus,
-		Jobs:     queue,
-		Inbox:    box,
-		Audit:    audit,
-		Provider: payment.NewFake(),
-		Identity: noopPaymentOwners{},
-		Charge:   chargeFake,
-		Now:      clock,
-		Logger:   logger,
-	})
+	payments := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Events: f.bus, Inbox: box, Audit: audit, Provider: paymenttest.Provider(paymenttest.NewFake()), Identity: accounts, Charge: paymenttest.ChargeProvider(chargeFake), Now: clock, Logger: logger}, queue)
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace
 	workspace.subscribe(f.bus)

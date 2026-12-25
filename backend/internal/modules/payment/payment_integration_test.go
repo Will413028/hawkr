@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -23,12 +22,12 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/account"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -36,6 +35,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/stripe"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -181,7 +181,7 @@ type fixture struct {
 	jobs    *queue
 	inbox   *inbox.Inbox
 	audit   *adminaudit.Log
-	fake    *Fake
+	fake    *paymenttest.Fake
 	owners  *owners
 	module  *Module
 	now     time.Time
@@ -199,7 +199,7 @@ func (f *fixture) markClosed(t *testing.T, storeID int64) {
 func setup(t *testing.T, steps ...testdb.Step) *fixture {
 	t.Helper()
 	steps = append(steps, testdb.Migrations(migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: "payment", Dir: Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
-	f := &fixture{db: pg.NewDB(t, steps...), bus: events.NewBus(), jobs: &queue{}, fake: NewFake(), owners: &owners{emails: map[int64]string{}}, now: time.Date(2026, 11, 6, 4, 0, 0, 0, time.UTC)}
+	f := &fixture{db: pg.NewDB(t, steps...), bus: events.NewBus(), jobs: &queue{}, fake: paymenttest.NewFake(), owners: &owners{emails: map[int64]string{}}, now: time.Date(2026, 11, 6, 4, 0, 0, 0, time.UTC)}
 	f.build(t, f.jobs)
 	events.Subscribe(f.bus, func(ctx context.Context, e PayoutAccountChanged) error {
 		_, ok := db.TxFrom(ctx)
@@ -221,7 +221,7 @@ func (f *fixture) build(t *testing.T, jc jobs.Enqueuer) {
 	}
 	f.inbox = inbox.New(inbox.Deps{DB: f.db, Jobs: jc, Now: clock, Logger: log})
 	f.audit = adminaudit.New(f.db, clock)
-	f.module = New(Deps{DB: f.db, Events: f.bus, Jobs: jc, Inbox: f.inbox, Audit: f.audit, Provider: f.fake, Identity: f.owners, Now: clock, Logger: log})
+	f.module = NewWithPorts(Ports{DB: f.db, Events: f.bus, Jobs: jc, Inbox: f.inbox, Audit: f.audit, Provider: f.fake, Identity: f.owners, Now: clock, Logger: log})
 }
 
 const (
@@ -432,7 +432,7 @@ func TestUnconfiguredProviderWritesNothing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	m := New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: time.Now, Logger: slog.Default()}), Identity: f.owners, Now: time.Now, Logger: slog.Default()})
+	m := NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: time.Now, Logger: slog.Default()}), Identity: f.owners, Now: time.Now, Logger: slog.Default()})
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return m.RequestAccount(ctx, 1, ownerAccountOf(1), f.now) }))
 	if m.Configured() || f.count(t, "SELECT count(*) FROM payment.accounts") != 0 || len(f.jobs.args) != 0 {
 		t.Fatal("沒有 provider 仍寫了列或排了 job")
@@ -452,7 +452,7 @@ func TestJobsAreUniquePerOwnerInRiver(t *testing.T) {
 	f := setup(t, testdb.Jobs())
 	jc, err := jobs.NewInsertOnly(f.db)
 	must(t, err)
-	f.fake = NewFake()
+	f.fake = paymenttest.NewFake()
 	f.build(t, jc)
 	open := []string{"available", "scheduled", "running", "retryable", "pending"}
 	jobCount := func(kind string, storeID int64) int64 {
@@ -946,7 +946,7 @@ func TestOnboardingSessionShapeComesFromTheAccountRowNotTheCurrentConfiguration(
 	client, paths := stripeSessionCalls(t)
 	configured, err := NewStripe(client, CollectionProvider, "pk_test_x")
 	must(t, err)
-	f.module = New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: configured, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
+	f.module = NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: PortsOf(Deps{Provider: configured}).Provider, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
 	got, err := f.module.CreateOnboardingSession(ctx, platformRow, "https://web.example.test/ok", "https://web.example.test/again", embedded)
 	must(t, err)
 	if e, ok := got.(StripeEmbeddedSession); !ok || e.ClientSecret == "" || e.PublishableKey != "pk_test_x" {
@@ -954,7 +954,7 @@ func TestOnboardingSessionShapeComesFromTheAccountRowNotTheCurrentConfiguration(
 	}
 	configured, err = NewStripe(client, CollectionPlatform, "pk_test_x")
 	must(t, err)
-	f.module = New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: configured, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
+	f.module = NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: PortsOf(Deps{Provider: configured}).Provider, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
 	got, err = f.module.CreateOnboardingSession(ctx, providerRow, "https://web.example.test/ok", "https://web.example.test/again", embedded)
 	must(t, err)
 	if h, ok := got.(HostedSession); !ok || h.URL == "" {
@@ -1100,7 +1100,7 @@ func TestAPurgeThatCannotReachTheProviderForSevenDaysEntersTheTerminalState(t *t
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	noProvider := New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
+	noProvider := NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
 
 	called := f.newStore(t)
 	f.fake.FailAcquire(errors.New("down"))
@@ -1151,7 +1151,7 @@ func TestPurgeDeletesNeverCalledRowsWithoutAProviderAndKeepsCalledRows(t *testin
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	noProvider := New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
+	noProvider := NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
 
 	never := f.newStore(t)
 	must(t, noProvider.PurgeAccount(ctx, never, false))
@@ -1193,7 +1193,7 @@ func TestPurgeKeepsRowsOfAnotherProviderAndWithoutAConfiguredProvider(t *testing
 	if !bytes.Contains(f.logs.Bytes(), []byte("level=WARN")) || !bytes.Contains(f.logs.Bytes(), []byte("store_id="+fmt.Sprint(other))) {
 		t.Fatalf("沒有警示 log：%s", f.logs.String())
 	}
-	noProvider := New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
+	noProvider := NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
 	must(t, noProvider.PurgeAccount(ctx, other, true))
 	if f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", other) != 1 {
 		t.Fatal("沒有設定 provider 時不該刪列")
@@ -1738,7 +1738,7 @@ func TestSweepWithoutAProviderRequeuesPurgeAndTheRowReachesTheTerminalStateAfter
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	noProvider := New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.Default()})
+	noProvider := NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.Default()})
 
 	called := f.newStore(t)
 	f.fake.FailAcquire(errors.New("down"))
@@ -1837,7 +1837,7 @@ func TestAnEventForAHalfCreatedRowEnqueuesNoSyncAndIsMarkedProcessed(t *testing.
 }
 
 type cancelOnClose struct {
-	*Fake
+	*paymenttest.Fake
 	cancel context.CancelFunc
 }
 
@@ -1862,7 +1862,7 @@ func TestAJobCancelledPastTheDeadlineIsNotRecordedAsDeadlineExceeded(t *testing.
 	defer cancel()
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	clock := func() time.Time { return f.now }
-	m := New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: clock, Logger: log}), Provider: &cancelOnClose{Fake: f.fake, cancel: cancel}, Identity: f.owners, Now: clock, Logger: log})
+	m := NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: clock, Logger: log}), Provider: &cancelOnClose{Fake: f.fake, cancel: cancel}, Identity: f.owners, Now: clock, Logger: log})
 	if err := m.PurgeAccount(jobCtx, s, false); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err=%v，預期回傳取消的錯誤給 River 重試", err)
 	}

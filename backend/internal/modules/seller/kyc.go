@@ -4,6 +4,8 @@ import (
 	"context"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/kyc"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 )
@@ -50,7 +52,14 @@ type SubmitKYCInput = model.SubmitKYCInput
 
 type CancelKYCInput = model.CancelKYCInput
 
-type Registry = kyc.Registry
+type Registry = kyc.Supplier
+
+func NewRegistry(client *gcis.Client) *Registry {
+	if client == nil {
+		return nil
+	}
+	return kyc.SupplierOf(client)
+}
 
 type (
 	Registration                = model.Registration

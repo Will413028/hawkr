@@ -16,6 +16,7 @@ import (
 	"github.com/riverqueue/river"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -633,8 +634,8 @@ func TestARefundEventArrivingWhileTheSyncReadsTheProviderAsksForAnotherRound(t *
 	var f *chargeFixture
 	var ext string
 	var fired bool
-	f = setupChargeWith(t, func(fake *ChargeFake) ChargeProvider {
-		return &afterGetRefund{ChargeProvider: fake, after: func() {
+	f = setupChargeWith(t, func(fake *paymenttest.ChargeFake) ChargePort {
+		return &afterGetRefund{ChargePort: fake, after: func() {
 			if fired || ext == "" {
 				return
 			}
@@ -660,12 +661,12 @@ func TestARefundEventArrivingWhileTheSyncReadsTheProviderAsksForAnotherRound(t *
 }
 
 type afterGetRefund struct {
-	ChargeProvider
+	ChargePort
 	after func()
 }
 
 func (a *afterGetRefund) GetRefund(ctx context.Context, externalID string) (ChargeRefundSnapshot, error) {
-	snap, err := a.ChargeProvider.GetRefund(ctx, externalID)
+	snap, err := a.ChargePort.GetRefund(ctx, externalID)
 	a.after()
 	return snap, err
 }
@@ -714,8 +715,8 @@ func TestResolvingARefundStageAnomalyFailsWhenThePaymentExternalIDChangedAfterTh
 	t.Parallel()
 	var f *chargeFixture
 	var paymentID uuid.UUID
-	f = setupChargeWith(t, func(fake *ChargeFake) ChargeProvider {
-		return &afterFindRefund{ChargeProvider: fake, after: func() {
+	f = setupChargeWith(t, func(fake *paymenttest.ChargeFake) ChargePort {
+		return &afterFindRefund{ChargePort: fake, after: func() {
 			f.exec(t, "UPDATE payment.payments SET external_payment_id = 'pi_changed' WHERE id = $1", paymentID)
 		}}
 	})
@@ -738,12 +739,12 @@ func TestResolvingARefundStageAnomalyFailsWhenThePaymentExternalIDChangedAfterTh
 }
 
 type afterFindRefund struct {
-	ChargeProvider
+	ChargePort
 	after func()
 }
 
 func (a *afterFindRefund) FindRefund(ctx context.Context, externalPaymentID, attemptID string, createdAfter time.Time) (ChargeRefundSnapshot, bool, error) {
-	snap, found, err := a.ChargeProvider.FindRefund(ctx, externalPaymentID, attemptID, createdAfter)
+	snap, found, err := a.ChargePort.FindRefund(ctx, externalPaymentID, attemptID, createdAfter)
 	a.after()
 	return snap, found, err
 }

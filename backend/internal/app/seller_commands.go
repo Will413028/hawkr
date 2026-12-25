@@ -130,8 +130,7 @@ func runDevSeed(ctx context.Context, args []string, out io.Writer) error {
 	for _, st := range stores {
 		ids = append(ids, st.StoreID)
 	}
-	seedFake := payment.NewFake()
-	seedFake.AutoActive = true
+	seedFake := payment.NewAutoActiveFake()
 	if err := seedPaymentAccounts(ctx, c, seedFake, ids, out); err != nil {
 		return err
 	}

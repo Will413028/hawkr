@@ -90,14 +90,10 @@ func setupGovernance(t *testing.T, reporters CaseReporters) *fixture {
 	log := slog.New(slog.NewTextHandler(logs, nil))
 	bus := events.NewBus()
 	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: log})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Media: sellerfixture.NewFakeMedia(), Now: clock, Logger: log})
+	buyers := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: log}, sellerfixture.BuyerFakes{Media: sellerfixture.NewFakeMedia()})
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	q := nopReportingJobs{}
-	sl := seller.New(seller.Deps{
-		Parties: partyfixture.DB(d),
-		KYCMAC:  sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: sellerfixture.NewFakeMedia(), ProductStores: dirNoProducts{}, Registry: dirNoRegistry{}, Now: clock, Logger: log,
-		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: q, Now: clock, Logger: log}),
-	})
+	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: dirNoProducts{}, Now: clock, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Now: clock, Logger: log}, q)}, sellerfixture.SellerFakes{Jobs: q, Media: sellerfixture.NewFakeMedia(), Registry: dirNoRegistry{}})
 	resolver := NewResolver(buyers, sl, reporters)
 	rec := &recorder{}
 	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[int64]identity.ContactEmail{}}

@@ -60,6 +60,8 @@ var AllowedDependencyTypes = []AllowedType{
 	AllowAnywhere("*" + platformPath + "db.DB"),
 	AllowAnywhere("*" + platformPath + "jobs.Client"),
 	AllowAnywhere("*" + platformPath + "events.Bus"),
+	AllowAnywhere("*" + platformPath + "inbox.Inbox"),
+	{Name: "*" + platformPath + "stripe.Client", Places: []TypePlace{{"*" + platformPath + "stripe.Client", InConstructorParams}}},
 	AllowAnywhere("func() time.Time"),
 	AllowAnywhere("func() uuid.UUID"),
 	{Name: "*github.com/riverqueue/river.Workers", Places: []TypePlace{{"*github.com/riverqueue/river.Workers", MethodParam}}},
@@ -73,11 +75,27 @@ var AllowedDependencyTypes = []AllowedType{
 	{Name: "*net/http.Client", Places: []TypePlace{{"*net/http.Client", InConstructorParams}}},
 }
 
+type DependencyException struct {
+	Module string
+	Field  string
+	Type   string
+	Reason string
+}
+
+func (e DependencyException) String() string {
+	return e.Module + ".Deps." + e.Field + "（" + e.Type + "）"
+}
+
+var DependencyTypeExceptions = []DependencyException{
+	{Module: "buyer", Field: "SKUs", Type: modulesPath + "buyer/internal/model.SKUs", Reason: "步驟 9 消除"},
+	{Module: "seller", Field: "ProductStores", Type: modulesPath + "seller/internal/views.ProductStores", Reason: "步驟 9 消除"},
+}
+
 var PlatformModules = []string{"preservation", "contentmatch"}
 
 var UnconvertedModules = []string{
-	"assistant", "buyer", "cart", "content", "coupon", "crm", "delegation", "discovery", "im", "imageai",
-	"moderation", "notification", "offboarding", "payment", "procurement", "review", "seller", "social",
+	"assistant", "cart", "content", "coupon", "crm", "delegation", "discovery", "im", "imageai",
+	"moderation", "notification", "offboarding", "procurement", "review", "social",
 }
 
 var TestPortsUsers = []string{
@@ -88,9 +106,17 @@ var TestPortsUsers = []string{
 	"internal/httpapi/catalog/catalogtest/catalogtest.go",
 	"internal/httpapi/catalog/characterization/monolith_integration_test.go",
 	"internal/httpapi/ordering/characterization/monolith_integration_test.go",
+	"internal/modules/buyer/buyer_integration_test.go",
 	"internal/modules/delegation/delegation_integration_test.go",
 	"internal/modules/ordering/checkout_integration_test.go",
 	"internal/modules/ordering/lifecycle_integration_test.go",
+	"internal/modules/payment/charge_integration_test.go",
+	"internal/modules/payment/earnings_reads_integration_test.go",
+	"internal/modules/payment/payment_integration_test.go",
+	"internal/modules/payment/settlement_river_integration_test.go",
+	"internal/modules/seller/kyc_integration_test.go",
+	"internal/modules/seller/seller_integration_test.go",
+	"internal/testkit/sellerfixture/ports.go",
 }
 
 var AppForbiddenImports = []string{"reflect", "unsafe"}
@@ -126,6 +152,7 @@ func AssemblyFileProblems(filename string, src []byte) ([]string, error) {
 type DependencyTypeReport struct {
 	Violations []string
 	Used       map[string]bool
+	Excepted   map[string]bool
 }
 
 type typeWalk struct {
@@ -137,6 +164,9 @@ type typeWalk struct {
 	queue   []*types.Named
 	home    string
 	scope   TypePosition
+
+	deps       *types.Struct
+	exceptions []DependencyException
 }
 
 type walkKey struct {
@@ -145,12 +175,20 @@ type walkKey struct {
 	scope TypePosition
 }
 
-func CheckDependencyTypes(pkg *types.Package, platformModules []string, allowed []AllowedType) DependencyTypeReport {
+func CheckDependencyTypes(pkg *types.Package, platformModules []string, allowed []AllowedType, exceptions ...DependencyException) DependencyTypeReport {
 	w := &typeWalk{
 		allowed: allowed, modules: platformModules,
-		report: DependencyTypeReport{Used: map[string]bool{}},
+		report: DependencyTypeReport{Used: map[string]bool{}, Excepted: map[string]bool{}},
 		seen:   map[walkKey]bool{}, reached: map[string]bool{},
 		home: pkg.Path(),
+	}
+	if obj, ok := pkg.Scope().Lookup("Deps").(*types.TypeName); ok {
+		w.deps, _ = obj.Type().Underlying().(*types.Struct)
+	}
+	for _, e := range exceptions {
+		if pkg.Path() == modulesPath+e.Module {
+			w.exceptions = append(w.exceptions, e)
+		}
 	}
 	for _, name := range pkg.Scope().Names() {
 		obj := pkg.Scope().Lookup(name)
@@ -445,10 +483,26 @@ func (w *typeWalk) allows(t types.Type, position TypePosition) bool {
 
 func (w *typeWalk) fields(at string, s *types.Struct, full bool) {
 	for f := range s.Fields() {
+		if w.excepted(s, f) {
+			continue
+		}
 		if full || f.Exported() || f.Embedded() {
 			w.walk(at+"."+f.Name(), f.Type(), f.Embedded(), Anywhere)
 		}
 	}
+}
+
+func (w *typeWalk) excepted(s *types.Struct, f *types.Var) bool {
+	if s != w.deps {
+		return false
+	}
+	for _, e := range w.exceptions {
+		if e.Field == f.Name() && e.Type == types.TypeString(types.Unalias(f.Type()), nil) {
+			w.report.Excepted[e.String()] = true
+			return true
+		}
+	}
+	return false
 }
 
 func (w *typeWalk) reject(at string, t types.Type, kind string) {
@@ -562,6 +616,16 @@ func CheckAllowedTypesUsed(allowed []AllowedType, used map[string]bool) []string
 	for _, a := range allowed {
 		if !used[a.Name] {
 			problems = append(problems, fmt.Sprintf("准許清單的 %s 沒有任何已轉換模組在用，移除", a.Name))
+		}
+	}
+	return problems
+}
+
+func CheckExceptionsUsed(exceptions []DependencyException, used map[string]bool) []string {
+	var problems []string
+	for _, e := range exceptions {
+		if !used[e.String()] {
+			problems = append(problems, fmt.Sprintf("暫時例外 %s 沒有對應的欄位，移除", e))
 		}
 	}
 	return problems

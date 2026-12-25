@@ -14,13 +14,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
-
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
-	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-
 	"connectrpc.com/connect"
 	"github.com/riverqueue/river"
 
@@ -28,12 +21,17 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -121,20 +119,12 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 	id := identity.New(identity.Deps{DB: d, Events: bus, Now: func() time.Time { return now }, Logger: log})
 	fake := mediatest.NewFake()
 	mac := sealtest.MAC(t)
-	provider := payment.NewFake()
+	provider := paymenttest.NewFake()
 	provider.AutoActive = true
 	var m *seller.Module
 	clock := func() time.Time { return now }
-	payments := payment.New(payment.Deps{
-		DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: noJobs{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: noJobs{}, Now: clock, Logger: log}), Provider: provider,
-		Identity: emailOwners{}, Now: clock, Logger: log,
-	})
-	m = seller.New(seller.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Jobs: noJobs{}, Identity: id, Media: fake, KYCMAC: mac,
-		Payment: payments, ProductStores: noProducts{}, Registry: noRegistry{},
-		Now: func() time.Time { return now }, Logger: log,
-	})
+	payments := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: noJobs{}, Now: clock, Logger: log}), Provider: paymenttest.Provider(provider), Identity: id, Now: clock, Logger: log}, noJobs{})
+	m = sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: id, KYCMAC: mac, Payment: payments, ProductStores: noProducts{}, Now: func() time.Time { return now }, Logger: log}, sellerfixture.SellerFakes{Jobs: noJobs{}, Media: fake, Registry: noRegistry{}})
 	events.Subscribe(bus, m.OnPayoutAccountChanged)
 	account := func() int64 {
 		var accountID int64
@@ -487,10 +477,4 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 			}
 		}
 	})
-}
-
-type emailOwners struct{}
-
-func (emailOwners) ContactEmail(context.Context, int64) (identity.ContactEmail, bool, error) {
-	return identity.ContactEmail{Address: "owner@example.com"}, true, nil
 }

@@ -301,7 +301,7 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	f.media = media.New(media.Deps{DB: database, Jobs: jobs.NewDiscard(), Store: mediatest.NewMemoryStore().ObjectStore(), Keyring: ring, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
-	f.buyers = buyer.New(buyer.Deps{DB: database, Events: f.bus, Media: f.media, Now: f.clock, Logger: logger})
+	f.buyers = sellerfixture.BuyerWithFakes(buyer.Deps{DB: database, Events: f.bus, Now: f.clock, Logger: logger}, sellerfixture.BuyerFakes{Media: f.media})
 	f.sellers = seller.NewReader(database, f.clock)
 	f.trace = &trace{}
 	f.jobs.trace = f.trace

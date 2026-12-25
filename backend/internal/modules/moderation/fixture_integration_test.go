@@ -182,9 +182,8 @@ func setup(t *testing.T) *fixture {
 	f.media = fm
 	owner := ownerMedia{m: fm}
 	f.identity = sellerfixture.NewIdentity(d, bus, jobs.NewDiscard(), f.clock, log)
-	f.buyer = buyer.New(buyer.Deps{DB: d, Events: bus, Media: owner, Jobs: q, Now: f.clock, Logger: log})
-	f.seller = seller.New(seller.Deps{Parties: partyfixture.DB(d), KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: f.identity, Media: owner, ProductStores: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: log,
-		Payment: sellerfixture.NewPayment(d, bus, q, f.clock, log)})
+	f.buyer = sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: f.clock, Logger: log}, sellerfixture.BuyerFakes{Media: owner, Jobs: q})
+	f.seller = sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: f.identity, ProductStores: noProducts{}, Now: f.clock, Logger: log, Payment: sellerfixture.NewPayment(d, bus, q, f.clock, log)}, sellerfixture.SellerFakes{Jobs: q, Media: owner, Registry: noRegistry{}})
 	f.sellerRd = seller.NewReader(d, f.clock)
 	f.social = social.New(social.Deps{
 		Parties: partyfixture.DB(d),
