@@ -135,8 +135,18 @@ func TestErasingABuyerKeepsRequestsSharedWithAHeldStore(t *testing.T) {
 	f := newErasureFixture(t)
 	shared := seed(ctx, t, store.New(f.d.Pool()), 41, true)
 	draft := seed(ctx, t, store.New(f.d.Pool()), 41, false)
+	old, oldSet, unsent := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	exec(ctx, t, f.d, `INSERT INTO procurement.request_revisions (id, request_id, revision_no, status, item, spec, created_at)
+		VALUES ($1, $2, 2, 'SUPERSEDED', '舊品項', '舊規格', $3)`, old, shared.request, epoch)
+	exec(ctx, t, f.d, `INSERT INTO procurement.candidate_sets SELECT (jsonb_populate_record(cs, jsonb_build_object('id', $1::uuid, 'request_revision_id', $2::uuid))).*
+		FROM procurement.candidate_sets cs WHERE cs.id = $3`, oldSet, old, shared.candidateSet)
+	exec(ctx, t, f.d, `INSERT INTO procurement.rfq_publication_approvals SELECT (jsonb_populate_record(a, jsonb_build_object('id', $1::uuid, 'client_request_id', $2::uuid))).*
+		FROM procurement.rfq_publication_approvals a WHERE a.id = $3`, unsent, uuid.New(), shared.approval)
 	release := f.hold(preservation.SubjectStore, storeID)
 	f.erase(41)
+	f.want("店家保留中", "request_revisions", "id = $1 AND item = '舊品項' AND spec = '舊規格'", 1, old)
+	f.want("店家保留中", "candidate_sets", "id = $1 AND buyer_id = 41", 1, oldSet)
+	f.want("店家保留中", "rfq_publication_approvals", "id = $1 AND buyer_id = 41", 1, unsent)
 	f.want("店家保留中", "requests", "id = $1 AND buyer_id = 41", 1, shared.request)
 	f.want("店家保留中", "rfq_publications", "id = $1 AND buyer_id = 41", 1, shared.publication)
 	f.want("店家保留中", "buyer_quote_acceptances", "id = $1 AND buyer_id = 41 AND request_hash IS NOT NULL", 1, shared.acceptance)
@@ -145,6 +155,8 @@ func TestErasingABuyerKeepsRequestsSharedWithAHeldStore(t *testing.T) {
 	release()
 	f.erase(41)
 	f.want("解除後", "requests", "id = $1 AND buyer_id IS NULL", 1, shared.request)
+	f.want("解除後", "request_revisions", "id = $1", 0, old)
+	f.want("解除後", "rfq_publication_approvals", "id = $1", 0, unsent)
 	f.want("解除後", "buyer_quote_acceptances", "id = $1 AND buyer_id IS NULL AND request_hash IS NULL", 1, shared.acceptance)
 }
 
@@ -171,7 +183,7 @@ func TestEraseSweepEnqueuesOnlyErasableBuyersThatStillHaveData(t *testing.T) {
 func TestHidingADeactivatedBuyersReferenceImagesRepointsThemAtASecureCopy(t *testing.T) {
 	ctx := context.Background()
 	f := newErasureFixture(t)
-	c := seed(ctx, t, store.New(f.d.Pool()), 41, false)
+	c := seed(ctx, t, store.New(f.d.Pool()), 41, true)
 	exec(ctx, t, f.d, `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at)
 		OVERRIDING SYSTEM VALUE VALUES (41, 1041, 'CLOSED', 'b', $1, $1, $1)`, epoch)
 	public := uuid.New()

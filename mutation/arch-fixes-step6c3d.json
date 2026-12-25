@@ -233,6 +233,33 @@
    "new": "WHERE k.kept_account_id = $2 AND false\n",
    "test": "internal/modules/notification ^TestAnIntentForAHeldDepartedRecipientKeepsItsParamsUntilReleased$",
    "why": "解除後清除路徑找不到保留過的收件人"
+  },
+  {
+   "id": "procurement-erase-scrubs-kept-requests",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/retention/retention.go",
+   "old": "return slices.Contains(kept, id) })\n\t\tn, err := q.DeleteUnexecutedApprovals",
+   "new": "return slices.Contains(kept, id) && false })\n\t\tn, err := q.DeleteUnexecutedApprovals",
+   "test": "internal/modules/procurement ^TestErasingABuyerKeepsRequestsSharedWithAHeldStore$",
+   "why": "店家被保留的需求仍被刪舊版本與沒執行的核准"
+  },
+  {
+   "id": "procurement-hide-waits-for-order-data",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/store/reference_images.sql.go",
+   "old": "NOT i.public_withdrawn\nORDER BY i.id",
+   "new": "NOT i.public_withdrawn\n  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL)\nORDER BY i.id",
+   "test": "internal/modules/procurement ^TestHidingADeactivatedBuyersReferenceImagesRepointsThemAtASecureCopy$",
+   "why": "訂單資料還在時參考圖一直公開"
+  },
+  {
+   "id": "procurement-hide-sweep-waits-for-order-data",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/store/reference_images.sql.go",
+   "old": "NOT i.public_withdrawn\nORDER BY buyer_id",
+   "new": "NOT i.public_withdrawn\n  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL)\nORDER BY buyer_id",
+   "test": "internal/modules/procurement ^TestHidingADeactivatedBuyersReferenceImagesRepointsThemAtASecureCopy$",
+   "why": "補隱藏漏掉訂單資料還在的買家"
   }
  ]
 }

@@ -24,7 +24,6 @@ RETURNING i.asset_id;
 -- name: LockBuyerPublicReferenceImages :many
 SELECT i.id, i.asset_id FROM procurement.request_reference_images i JOIN procurement.requests r ON r.id = i.request_id
 WHERE r.buyer_id = @buyer_id AND i.deleted_at IS NULL AND NOT i.public_withdrawn
-  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL)
 ORDER BY i.id
 FOR UPDATE OF i;
 
@@ -40,6 +39,5 @@ FROM procurement.requests r JOIN procurement.request_reference_images i ON i.req
 WHERE r.buyer_id > @after_id::bigint
   AND r.buyer_id IN (SELECT c.buyer_id FROM buyer.pub_closed_buyers() c)
   AND i.deleted_at IS NULL AND NOT i.public_withdrawn
-  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL)
 ORDER BY buyer_id
 LIMIT @max_rows::int;

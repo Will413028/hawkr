@@ -94,6 +94,7 @@ var steps = []step{
 		if err != nil {
 			return 0, err
 		}
+		requests = slices.DeleteFunc(requests, func(id uuid.UUID) bool { return slices.Contains(kept, id) })
 		n, err := q.DeleteUnexecutedApprovals(ctx, requests)
 		if err != nil {
 			return 0, err
