@@ -10,18 +10,9 @@
    "why": "任一方被依法保留的訂單個資被清"
   },
   {
-   "id": "ordering-deactivated-buyer-is-due",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/ordering/internal/purge/due.go",
-   "old": "erasable[o.BuyerID] || ",
-   "new": "erasable[o.BuyerID] || o.BuyerDeletedAt != nil || ",
-   "test": "internal/modules/ordering ^TestADeletedBuyersSettledOrderLooksClearedToTheStoreWhileTheDataStays$",
-   "why": "停用當下就讓訂單到期清除"
-  },
-  {
    "id": "ordering-deactivated-buyer-not-hidden",
    "stack": "go-integration",
-   "file": "backend/internal/modules/ordering/internal/purge/due.go",
+   "file": "backend/internal/modules/ordering/internal/purge/visibility.go",
    "old": "hiddenAt = o.BuyerDeletedAt",
    "new": "hiddenAt = nil",
    "test": "internal/modules/ordering ^TestADeletedBuyersSettledOrderLooksClearedToTheStoreWhileTheDataStays$",

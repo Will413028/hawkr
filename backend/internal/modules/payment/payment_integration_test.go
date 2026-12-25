@@ -2719,3 +2719,23 @@ func TestAHeldStoreKeepsItsPayoutAccountUntilTheHoldIsLifted(t *testing.T) {
 		t.Fatalf("解除後要關閉並刪除：%v", got)
 	}
 }
+
+func TestAHoldPausesThePurgeClockOfAPayoutAccount(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	gone := f.newStore(t)
+	f.ensure(t, gone)
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ForgetOwners(ctx, []int64{gone}) }))
+	registry := preservation.New(f.db, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Store(gone), holder, preservation.Indefinite())
+	}))
+	for range 2 {
+		must(t, f.module.PurgeAccount(ctx, gone, false))
+		if f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1 AND purge_pending_at IS NULL AND purge_deferred_at IS NOT NULL", gone) != 1 {
+			t.Fatal("保留期間不能開始計算清除期限，而且週期掃描要找得到這一列")
+		}
+	}
+}

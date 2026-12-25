@@ -8,6 +8,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/riverqueue/river"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -92,14 +94,18 @@ func (s *Service) MarkBuyerDeleted(ctx context.Context, buyerID int64, at time.T
 	if _, err := s.q(ctx).MarkBuyerOrdersDeleted(ctx, store.MarkBuyerOrdersDeletedParams{BuyerID: buyerID, DeletedAt: at.UTC()}); err != nil {
 		return err
 	}
-	return s.enqueue(ctx, PersonalDataArgs{BuyerID: buyerID, Deactivated: true})
+	return s.enqueue(ctx, VisibilityArgs{BuyerID: buyerID})
 }
 
 func (s *Service) EnqueueErase(ctx context.Context, buyerID int64) error {
 	return s.enqueue(ctx, PersonalDataArgs{BuyerID: buyerID})
 }
 
-func (s *Service) enqueue(ctx context.Context, args PersonalDataArgs) error {
+func (s *Service) enqueue(ctx context.Context, args interface {
+	river.JobArgs
+	river.JobArgsWithInsertOpts
+},
+) error {
 	opts := args.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, args, &opts)
 }
@@ -130,9 +136,6 @@ func (s *Service) PurgePage(ctx context.Context, buyerID int64, after uuid.UUID)
 		candidates[i] = r.OrderingOrder
 	}
 	var errs []error
-	if err := s.syncRecipientHidden(ctx, candidates); err != nil {
-		errs = append(errs, err)
-	}
 	due, err := s.due(ctx, candidates)
 	if err != nil {
 		return nil, err

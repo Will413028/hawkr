@@ -69,6 +69,7 @@ var jobsWithoutHolds = map[string]string{
 	"ordering.respond_due_after_sales":          noTimedDeletion,
 	"ordering.resubmit_payment_commands":        noTimedDeletion,
 	"ordering.resubmit_transfers":               noTimedDeletion,
+	"ordering.sync_recipient_visibility":        hidesOnly,
 	"ordering.submit_refund":                    noTimedDeletion,
 	"ordering.submit_transfer":                  noTimedDeletion,
 	"ordering.warn_handling_due":                noTimedDeletion,

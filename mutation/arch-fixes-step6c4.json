@@ -67,15 +67,15 @@
       "id": "payout-account-purge-ignores-hold",
       "stack": "go-integration",
       "file": "backend/internal/modules/payment/internal/account/service.go",
-      "old": "releasable, err := s.releasable(ctx, storeID)\n\tif err != nil || !releasable {",
-      "new": "releasable, err := s.releasable(ctx, storeID)\n\tif err != nil || !releasable && false {",
+      "old": "if err != nil || releasable {\n\t\treturn false, err",
+      "new": "if err != nil || releasable || storeID > 0 {\n\t\treturn false, err",
       "test": "internal/modules/payment ^TestAHeldStoreKeepsItsPayoutAccountUntilTheHoldIsLifted$",
       "why": "收款帳戶清除不查店家保留"
     },
     {
       "id": "order-recipient-never-unhidden",
       "stack": "go-integration",
-      "file": "backend/internal/modules/ordering/internal/purge/due.go",
+      "file": "backend/internal/modules/ordering/internal/purge/visibility.go",
       "old": "settled == (o.RecipientHiddenAt != nil)",
       "new": "!settled || o.RecipientHiddenAt != nil",
       "test": "internal/modules/ordering ^TestADeletedBuyersOrderStaysVisibleUntilSettledAndShowsAgainWhenReopened$",
@@ -85,7 +85,7 @@
       "id": "deactivation-queues-no-hide-job",
       "stack": "go-integration",
       "file": "backend/internal/modules/ordering/internal/purge/purge.go",
-      "old": "return s.enqueue(ctx, PersonalDataArgs{BuyerID: buyerID, Deactivated: true})",
+      "old": "return s.enqueue(ctx, VisibilityArgs{BuyerID: buyerID})",
       "new": "return nil",
       "test": "internal/modules/ordering ^TestADeletedBuyersSettledOrderLooksClearedToTheStoreWhileTheDataStays$",
       "why": "停用時不排隱藏訂單的工作"
@@ -125,6 +125,24 @@
       "new": "_ = id",
       "test": "internal/platform/preservation ^TestSplitRefusesToGuessAMissingAccount$",
       "why": "查不到帳號時當成沒有保留"
+    },
+    {
+      "stack": "go-integration",
+      "id": "payout-hold-starts-the-clock",
+      "file": "backend/internal/modules/payment/internal/account/outstanding.go",
+      "old": "if held, err := s.deferIfHeld(ctx, q, storeID); err != nil || held {",
+      "new": "if held, err := s.deferIfHeld(ctx, q, storeID); err != nil || (held && now.IsZero()) {",
+      "test": "internal/modules/payment ^TestAHoldPausesThePurgeClockOfAPayoutAccount$",
+      "why": "保留期間仍開始計算清除期限，解除後第一次失敗就卡住"
+    },
+    {
+      "stack": "go-integration",
+      "id": "hide-stops-at-the-first-failure",
+      "file": "backend/internal/modules/ordering/internal/purge/visibility.go",
+      "old": "errs = append(errs, fmt.Errorf(\"purge: recipient visibility of order %s: %w\", o.OrderNo, err))",
+      "new": "errs = append(errs, fmt.Errorf(\"purge: recipient visibility of order %s: %w\", o.OrderNo, err))\n\t\t\tbreak",
+      "test": "internal/modules/ordering ^TestOneOrderThatCannotBeHiddenDoesNotKeepTheOthersVisible$",
+      "why": "一張失敗就讓同頁其餘訂單的收件資料繼續給賣家看"
     }
   ]
 }

@@ -572,14 +572,13 @@ const (
 
 var accountPurgeHolds = preservation.Policy[int64]{Job: "payment.account_purge", Stores: preservation.Self}
 
-func (s *Service) releasable(ctx context.Context, storeID int64) (bool, error) {
-	releasable := false
-	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		var err error
-		releasable, err = accountPurgeHolds.Releasable(ctx, s.d.Gate, storeID)
-		return err
-	})
-	return releasable, err
+func (s *Service) deferIfHeld(ctx context.Context, q *store.Queries, storeID int64) (bool, error) {
+	releasable, err := accountPurgeHolds.Releasable(ctx, s.d.Gate, storeID)
+	if err != nil || releasable {
+		return false, err
+	}
+	_, err = q.DeferPaymentAccountPurge(ctx, store.DeferPaymentAccountPurgeParams{StoreID: storeID, Now: s.d.Now().UTC()})
+	return true, err
 }
 
 func (s *Service) Purge(ctx context.Context, storeID int64, final bool) error {
@@ -600,10 +599,6 @@ func (s *Service) Purge(ctx context.Context, storeID int64, final bool) error {
 	}
 	marked, err := s.markPurgePendingIfSettled(ctx, storeID)
 	if err != nil || !marked {
-		return err
-	}
-	releasable, err := s.releasable(ctx, storeID)
-	if err != nil || !releasable {
 		return err
 	}
 	if row, err = q.PaymentAccountByStore(ctx, storeID); errors.Is(err, pgx.ErrNoRows) {
@@ -651,6 +646,10 @@ func (s *Service) storeThenClose(ctx context.Context, row store.PaymentAccount, 
 	}
 	if fresh.ExternalAccountID == nil || *fresh.ExternalAccountID != external {
 		return nil
+	}
+	marked, err := s.markPurgePendingIfSettled(ctx, row.StoreID)
+	if err != nil || !marked {
+		return err
 	}
 	return s.closeThenDelete(ctx, fresh, external, final, expired)
 }
@@ -861,6 +860,9 @@ func (s *Service) deleteRow(ctx context.Context, row store.PaymentAccount, exter
 			return err
 		}
 		if ok, err := lockedRowMayBeDeleted(locked, row, external); !ok {
+			return err
+		}
+		if held, err := s.deferIfHeld(ctx, q, storeID); err != nil || held {
 			return err
 		}
 		return s.deleteLocked(ctx, q, storeID)

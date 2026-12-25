@@ -38,10 +38,10 @@
 - 欄位：`orders.buyer_deleted_at`（買家停用時間）、`orders.recipient_hidden_at`（賣家看不到收件資料的起算時間，等於停用時間；未結清時為空）、`orders.personal_data_cleared_at`。`receiver_name`、`receiver_phone`、`postal_code`、`address_line1` 只有清除後可以為空（`orders_personal_data_check`：未清除必填；已清除時這四欄與 `address_line2` 為空、`buyer_note` 為空字串）。
 - 結清條件（全部成立才可清除）：訂單是 `COMPLETED` 或 `CANCELLED`；沒有未結案售後；付款已有最後結果（`SUCCEEDED`、`CANCELED`、`CREATE_FAILED`，或沒有付款；進行中與 `ANOMALY` 擋住）；訂單應有的每筆退款都已了結（payment 的 `SUCCEEDED`、`REFUNDED_EXTERNALLY`、`RECOVERED_BY_DISPUTE`；`WAIVED` 不算應有；含取消後付款、已付款卻沒有成功退款、尚未送出的）；payment 沒有該訂單未了結的退款列；沒有未結束的爭議。
 - 起算點：完成或取消時間、`paid_at`、退貨與未收到回報的 `closed_at`、賣家退款 `created_at`、最後一筆退款的成功或結案時間、最後一次爭議結束時間，取最晚者；加 180 天（`purge.Retention`）到期，滿 180 天當下即到期。買家可清除（`buyer.pub_erasable_buyers()`）的訂單不等 180 天，只看結清條件。清除前鎖訂單列後讀依法保留：買家帳號、店家或店主帳號任一被保留就不清，下次排程再試，不擋同批其他訂單。
-- `ordering.purge_personal_data`：每日一次、啟動時也跑；訂閱 `buyer.BuyerDeleted` 同 tx 記 `buyer_deleted_at` 並排同一 job；job 依當下是否結清寫或清掉 `recipient_hidden_at`（之後重新開啟爭議、退款，下一次執行清掉）；`buyer.BuyerErasable` 排入同一 job。以訂單 ID 游標分頁，每張訂單一個 tx：釋放售後照片與退貨單、鎖訂單列、重驗全部條件、清除、發 `OrderPersonalDataCleared`（procurement 據此清詢價接受單的資料與參考圖，見 `procurement.md`）。一張失敗只記錄，不影響其他訂單。
+- `ordering.purge_personal_data`：每日一次、啟動時也跑；訂閱 `buyer.BuyerDeleted` 同 tx 記 `buyer_deleted_at` 並排 `ordering.sync_recipient_visibility`；`buyer.BuyerErasable` 排入清除 job。以訂單 ID 游標分頁，每張訂單一個 tx：釋放售後照片與退貨單、鎖訂單列、重驗全部條件、清除、發 `OrderPersonalDataCleared`（procurement 據此清詢價接受單的資料與參考圖，見 `procurement.md`）。一張失敗只記錄，不影響其他訂單。
 - 清除：收件人姓名、電話、郵遞區號、地址行、`buyer_note`；退貨的 `description` 與退貨收件人、電話、地址欄；未收到回報的 `description`。保留國家、行政區、市區、金額、商品、承運商、追蹤號、處理結果、`reject_reason`、`short_refund_reason`、`seller_refunds.reason`、`cancellations.remark`。
 - `checkouts.request_hash` 在該次結帳的訂單全部清除後設為空；同冪等鍵重送回 `IDEMPOTENCY_KEY_REUSED`，不建立新訂單。
-- 停用中的訂單：`recipient_hidden_at` 有值且尚未清除的訂單，賣家的清單、詳情、售後與售後附件呈現成清除後的樣子（`personal_data_cleared_at` 為停用時間），賣家的收件人關鍵字搜尋不比對這些訂單；營運後台不隱藏。停用或結清到寫入之間有 job 延遲（停用立即排，之後靠每日一次的執行）。
+- 停用中的訂單：`recipient_hidden_at` 有值且尚未清除的訂單，賣家的清單、詳情、售後與售後附件呈現成清除後的樣子（`personal_data_cleared_at` 為停用時間），賣家的收件人關鍵字搜尋不比對這些訂單；營運後台不隱藏。由 `ordering.sync_recipient_visibility` 寫入：停用時立即排、之後每 5 分鐘掃停用買家未清除的訂單，結清就隱藏、重新開啟爭議或退款就恢復；最多延遲約 5 分鐘，一張失敗不影響其他訂單。
 - 對外：訂單、售後與後台對應訊息帶 `personal_data_cleared_at`。清除後收件人只回保留的地址欄位（姓名、電話不設），退貨地址不設；揭露回 `ORDER_PERSONAL_DATA_CLEARED`，不寫揭露紀錄。
 
 ## 3. 訂單狀態機

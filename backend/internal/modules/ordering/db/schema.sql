@@ -92,6 +92,7 @@ CREATE INDEX orders_status_handling_due ON ordering.orders (handling_due_at) WHE
 CREATE INDEX orders_status_completed_at ON ordering.orders (completed_at) WHERE status = 'COMPLETED' AND completed_at IS NOT NULL;
 CREATE INDEX orders_status_completion_due ON ordering.orders (completion_due_at) WHERE status = 'SHIPPED' AND completion_due_at IS NOT NULL;
 CREATE INDEX orders_transfer_unaccepted ON ordering.orders (id) WHERE status = 'COMPLETED' AND payable_amount > 0 AND transfer_accepted_at IS NULL;
+CREATE INDEX orders_deactivated_buyer ON ordering.orders (id) WHERE buyer_deleted_at IS NOT NULL AND personal_data_cleared_at IS NULL AND status IN ('COMPLETED', 'CANCELLED');
 CREATE INDEX orders_purge_candidates ON ordering.orders (id) WHERE status IN ('COMPLETED', 'CANCELLED') AND personal_data_cleared_at IS NULL;
 
 CREATE TABLE ordering.order_shipping_profiles (

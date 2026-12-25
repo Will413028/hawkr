@@ -2,7 +2,6 @@ package purge
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"time"
 	"uuid"
@@ -113,54 +112,6 @@ func (s *Service) erasableBuyers(ctx context.Context, rows []store.OrderingOrder
 		out[id] = true
 	}
 	return out, nil
-}
-
-func (s *Service) syncRecipientHidden(ctx context.Context, rows []store.OrderingOrder) error {
-	var deleted []store.OrderingOrder
-	for _, o := range rows {
-		if o.BuyerDeletedAt != nil && o.PersonalDataClearedAt == nil {
-			deleted = append(deleted, o)
-		}
-	}
-	if len(deleted) == 0 {
-		return nil
-	}
-	all, err := s.facts(ctx, deleted)
-	if err != nil {
-		return err
-	}
-	for _, o := range deleted {
-		if _, settled := settledAt(o, all[o.ID]); settled == (o.RecipientHiddenAt != nil) {
-			continue
-		}
-		if err := s.setRecipientHidden(ctx, o.ID); err != nil {
-			return fmt.Errorf("purge: hide recipient of order %s: %w", o.OrderNo, err)
-		}
-	}
-	return nil
-}
-
-func (s *Service) setRecipientHidden(ctx context.Context, orderID uuid.UUID) error {
-	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		q := s.q(ctx)
-		locked, err := q.LockOrderForPurge(ctx, orderID)
-		if err != nil {
-			return err
-		}
-		o := locked.OrderingOrder
-		if o.PersonalDataClearedAt != nil {
-			return nil
-		}
-		all, err := s.facts(ctx, []store.OrderingOrder{o})
-		if err != nil {
-			return err
-		}
-		var hiddenAt *time.Time
-		if _, settled := settledAt(o, all[o.ID]); settled {
-			hiddenAt = o.BuyerDeletedAt
-		}
-		return q.SetOrderRecipientHidden(ctx, store.SetOrderRecipientHiddenParams{ID: o.ID, HiddenAt: hiddenAt})
-	})
 }
 
 func (s *Service) facts(ctx context.Context, rows []store.OrderingOrder) (map[uuid.UUID]facts, error) {

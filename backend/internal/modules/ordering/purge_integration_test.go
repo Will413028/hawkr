@@ -516,8 +516,8 @@ func TestAnErasableBuyerSkipsTheWaitButNotTheConditions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := f.jobCount(t, purge.KindPurgePersonalData); n != 1 {
-		t.Fatalf("purge jobs after deactivation = %d, want the one that hides settled orders", n)
+	if hide, clearing := f.jobCount(t, purge.KindSyncVisibility), f.jobCount(t, purge.KindPurgePersonalData); hide != 1 || clearing != 0 {
+		t.Fatalf("after deactivation: %d hide jobs and %d purge jobs, want 1 and 0", hide, clearing)
 	}
 	now := at.Add(time.Hour)
 	f.purgeAt(t, now)
@@ -528,8 +528,8 @@ func TestAnErasableBuyerSkipsTheWaitButNotTheConditions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := f.jobCount(t, purge.KindPurgePersonalData); n != 2 {
-		t.Fatalf("purge jobs = %d, want the deactivation one and one for the release", n)
+	if n := f.jobCount(t, purge.KindPurgePersonalData); n != 1 {
+		t.Fatalf("purge jobs = %d, want one for the release", n)
 	}
 	f.purgeAt(t, now)
 	f.wantCleared(t, "settled order of the deleted buyer", settled.ID, true)
@@ -610,7 +610,7 @@ func TestPurgeKeepsAnOrderWhileEitherPartyIsHeld(t *testing.T) {
 	f.assertLockOrderClean(t)
 }
 
-func (f *purgeFixture) workPurgeJobs(t *testing.T) {
+func (f *purgeFixture) workVisibilityJobs(t *testing.T) {
 	t.Helper()
 	workers := river.NewWorkers()
 	purge.AddWorkers(workers, f.module.purge)
@@ -623,18 +623,27 @@ func (f *purgeFixture) workPurgeJobs(t *testing.T) {
 	go func() { stopped <- worker.Run(ctx) }()
 	const unfinished = "SELECT count(*)::text FROM river.river_job WHERE kind = $1 AND state <> 'completed'"
 	deadline := time.Now().Add(30 * time.Second)
-	left := f.scalar(t, unfinished, purge.KindPurgePersonalData)
+	left := f.scalar(t, unfinished, purge.KindSyncVisibility)
 	for left != "0" && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
-		left = f.scalar(t, unfinished, purge.KindPurgePersonalData)
+		left = f.scalar(t, unfinished, purge.KindSyncVisibility)
 	}
 	cancel()
 	if err := <-stopped; err != nil {
 		t.Fatal(err)
 	}
 	if left != "0" {
-		t.Fatalf("%s purge jobs did not complete", left)
+		t.Fatalf("%s visibility jobs did not complete", left)
 	}
+}
+
+func (f *purgeFixture) syncVisibility(t *testing.T) error {
+	t.Helper()
+	next, err := f.module.purge.SyncVisibilityPage(context.Background(), 0, uuid.UUID{})
+	if next != nil {
+		t.Fatal("one page is enough for this fixture")
+	}
+	return err
 }
 
 func TestADeletedBuyersSettledOrderLooksClearedToTheStoreWhileTheDataStays(t *testing.T) {
@@ -658,11 +667,11 @@ func TestADeletedBuyersSettledOrderLooksClearedToTheStoreWhileTheDataStays(t *te
 	if err := publishInTx(ctx, f.d, f.bus, buyer.BuyerDeleted{EventID: uuid.NewV7(), BuyerID: o.Owner.BuyerID, AccountID: o.Owner.AccountID, OccurredAt: at}); err != nil {
 		t.Fatal(err)
 	}
-	if n := f.jobCount(t, purge.KindPurgePersonalData); n != 1 {
+	if n := f.jobCount(t, purge.KindSyncVisibility); n != 1 {
 		t.Fatalf("deactivation must queue the job that hides settled orders, queued %d", n)
 	}
 	f.setNow(at)
-	f.workPurgeJobs(t)
+	f.workVisibilityJobs(t)
 	seller, err := f.module.SellerOrderView(ctx, o.StoreID, o.No)
 	if err != nil {
 		t.Fatal(err)
@@ -714,19 +723,47 @@ func TestADeletedBuyersOrderStaysVisibleUntilSettledAndShowsAgainWhenReopened(t 
 	}
 
 	f.setNow(at)
-	f.workPurgeJobs(t)
+	f.workVisibilityJobs(t)
 	if !shown() {
 		t.Fatal("an unsettled order keeps showing the recipient")
 	}
 	delete(f.pay.disputes, o.No)
-	f.purgeAt(t, at)
+	if err := f.syncVisibility(t); err != nil {
+		t.Fatal(err)
+	}
 	if shown() {
 		t.Fatal("a settled order of a deleted buyer hides the recipient")
 	}
 	f.pay.disputes[o.No] = payment.OrderDisputes{HasOpen: true}
-	f.purgeAt(t, at)
+	if err := f.syncVisibility(t); err != nil {
+		t.Fatal(err)
+	}
 	if !shown() {
 		t.Fatal("a reopened order shows the recipient again")
+	}
+}
+
+func TestOneOrderThatCannotBeHiddenDoesNotKeepTheOthersVisible(t *testing.T) {
+	t.Parallel()
+	f := setupPurge(t)
+	ctx := context.Background()
+	bad, at := f.completedOrder(t, "hide-fail-bad")
+	good, _ := f.completedOrder(t, "hide-fail-good")
+	if bad.ID.String() > good.ID.String() {
+		bad, good = good, bad
+	}
+	f.setNow(at)
+	f.exec(t, `UPDATE ordering.orders SET buyer_deleted_at = $1`, at)
+	f.exec(t, `ALTER TABLE ordering.orders ADD CONSTRAINT refuse_one CHECK (recipient_hidden_at IS NULL OR order_no <> '`+bad.No+`')`)
+	if err := f.syncVisibility(t); err == nil || !strings.Contains(err.Error(), bad.No) {
+		t.Fatalf("the failing order must be reported: %v", err)
+	}
+	got, err := f.module.StoreOrder(ctx, good.StoreID, good.No)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Recipient.Name != "" {
+		t.Fatal("the order after the failing one must still be hidden")
 	}
 }
 
