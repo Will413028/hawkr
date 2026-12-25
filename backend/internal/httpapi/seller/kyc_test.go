@@ -279,7 +279,7 @@ func TestSaveKYCDraftWildcardMaskCoversTheSetBranch(t *testing.T) {
 	for _, branch := range []string{"individual", "business", "business.tax_id"} {
 		before := m.draft
 		_, err := saveKYC(t, m, &pb.KYCApplication{Etag: "1"}, branch)
-		if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument:") || !strings.Contains(err.Error(), "沒有設定") || !reflect.DeepEqual(before, m.draft) {
+		if err == nil || !strings.HasPrefix(err.Error(), "invalid_argument:") || !strings.Contains(err.Error(), "that is not set") || !reflect.DeepEqual(before, m.draft) {
 			t.Fatalf("mask 列了 %s 但 subject 沒設：err=%v", branch, err)
 		}
 	}
