@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 type fakeStores struct {
@@ -47,10 +48,10 @@ func TestCheckStoresRejectsABlockingOrClosedStoreWithTheSameConflict(t *testing.
 		if !errors.As(err, &ae) || ae.Kind() != apperr.KindVersionConflict || ae.Metadata["conflictTarget"] != TargetCandidateSet {
 			t.Fatalf("%s：要 VERSION_CONFLICT candidate_set，得到 %v", name, err)
 		}
-		if strings.Contains(ae.Message(), "重新載入") || strings.Contains(ae.Message(), "重新預覽") {
+		if strings.Contains(errsentence.Of(ae)+ae.DeveloperMessage(), "重新載入") || strings.Contains(errsentence.Of(ae)+ae.DeveloperMessage(), "重新預覽") {
 			t.Fatalf("%s：重載或重新預覽得到同一個集合，訊息不得叫買家這麼做：%v", name, err)
 		}
-		if strings.Contains(err.Error(), "20") {
+		if strings.Contains(err.Error(), "20") || strings.Contains(errsentence.Of(err), "20") {
 			t.Fatalf("%s：訊息不得帶店 ID：%v", name, err)
 		}
 	}

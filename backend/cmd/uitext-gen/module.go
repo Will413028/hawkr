@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path"
 	"sort"
 	"strings"
 
@@ -22,6 +23,13 @@ type ModuleKey struct {
 
 	Staff  bool
 	Reason string
+}
+
+func (mm *ModuleModel) keyPrefix() string {
+	if mm.Dir == httpTextDir {
+		return "httpapi"
+	}
+	return path.Base(path.Dir(path.Dir(mm.Dir)))
 }
 
 const reasonKeyPrefix = "reasons."

@@ -41,8 +41,14 @@ func TestKindOfFollowsTheErrorChain(t *testing.T) {
 func TestOnUsesTheMessage(t *testing.T) {
 	e := ForUser(KindInvalidInput, uitext.TestMessage(uitext.ZhTW, "新增 banner 必須上傳預覽圖與彈窗圖")).On("PreviewImageToken", "PopupImageToken")
 	got := e.FieldViolations()
-	if len(got) != 2 || got[0].Field != "PreviewImageToken" || got[1].Field != "PopupImageToken" || got[0].Message() != e.Message() || got[1].Message() != e.Message() {
+	if len(got) != 2 || got[0].Field != "PreviewImageToken" || got[1].Field != "PopupImageToken" {
 		t.Fatalf("Violations = %+v", got)
+	}
+	want, _ := e.UserSentence()
+	for _, v := range got {
+		if sentence, ok := v.Sentence(); !ok || sentence != want || v.DeveloperMessage() != e.DeveloperMessage() {
+			t.Fatalf("Violations = %+v", got)
+		}
 	}
 }
 
@@ -53,8 +59,13 @@ func TestWithViolationsKeepsPerFieldMessages(t *testing.T) {
 		t.Fatalf("Kind = %v", e.Kind())
 	}
 	got := e.FieldViolations()
-	if len(got) != 2 || got[0].Field != "A" || got[0].Message() != "缺 A" || got[1].Field != "B" || got[1].Message() != "缺 B" {
+	if len(got) != 2 || got[0].Field != "A" || got[1].Field != "B" {
 		t.Fatalf("FieldViolations = %+v", got)
+	}
+	for i, want := range []string{"缺 A", "缺 B"} {
+		if sentence, ok := got[i].Sentence(); !ok || sentence.String() != want {
+			t.Fatalf("FieldViolations = %+v", got)
+		}
 	}
 }
 
@@ -121,12 +132,15 @@ func TestLocaleFollowsTheUserSentence(t *testing.T) {
 	en := uitext.TestMessage(uitext.EN, "Too long")
 	for _, kind := range []Kind{KindInvalidInput, KindNotFound, KindPermissionDenied, KindResourceExhausted, KindVersionConflict} {
 		e := ForUser(kind, en)
-		if e.Locale() != uitext.EN || e.Message() != "Too long" {
-			t.Errorf("%v：locale = %q，message = %q", kind, e.Locale(), e.Message())
+		if sentence, ok := e.UserSentence(); !ok || sentence != en {
+			t.Errorf("%v：使用者句 = %q（%q）", kind, sentence, sentence.Lang())
+		}
+		if e.DeveloperMessage() != en.Key() || e.Error() != e.Kind().String()+": "+en.Key() {
+			t.Errorf("%v：開發者訊息 = %q、%q，要代號 %q", kind, e.DeveloperMessage(), e.Error(), en.Key())
 		}
 	}
-	if l := DeveloperOnly(KindNotFound, "not found").Locale(); l != uitext.ZhTW {
-		t.Errorf("開發者訊息的語系 = %q", l)
+	if sentence, ok := DeveloperOnly(KindNotFound, "not found").UserSentence(); ok {
+		t.Errorf("開發者訊息不是使用者句：%q", sentence)
 	}
 }
 
@@ -149,7 +163,7 @@ func TestReasonWithHanMessagePanicsInTestMode(t *testing.T) {
 		"direct field": func() {
 			e := developer("x")
 			e.Reason = ReasonOutOfStock
-			e.message = han
+			e.developer = han
 			e.AssertDeveloperMessage()
 		},
 	} {

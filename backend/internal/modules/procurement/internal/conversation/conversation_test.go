@@ -72,7 +72,8 @@ func TestRenameRefusalSpeaksTheRequestLocale(t *testing.T) {
 	if !errors.As(err, &ae) {
 		t.Fatalf("Rename = %v", err)
 	}
-	sentence, locale, ok := ae.UserSentence()
+	message, ok := ae.UserSentence()
+	sentence, locale := message.String(), message.Lang()
 	want := proctext.ErrorTitleInvalid(uitext.EN, proctext.ErrorTitleInvalidArgs{Max: MaxTitleRunes}).String()
 	if !ok || locale != uitext.EN || sentence != want {
 		t.Fatalf("sentence = %q %q %v, want %q", sentence, locale, ok, want)

@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 func TestCheckReasonMessagesComeFromCatalog(t *testing.T) {
@@ -25,7 +26,7 @@ func TestCheckReasonMessagesComeFromCatalog(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			err := checkReason(tc.category, tc.reason, tc.ref, tc.admin)
 			var ae *apperr.Error
-			if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || !strings.HasPrefix(ae.Message(), tc.want) {
+			if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || !strings.HasPrefix(errsentence.Of(ae), tc.want) {
 				t.Fatalf("err = %v, want prefix %q", err, tc.want)
 			}
 		})

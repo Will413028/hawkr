@@ -10,51 +10,51 @@ import (
 )
 
 func CaseListKindInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "對象種類不合法")
+	return uitext.CatalogMessage("moderation.case.list_kind_invalid", uitext.ZhTW, "對象種類不合法")
 }
 
 func CaseListStateInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "案件狀態不合法")
+	return uitext.CatalogMessage("moderation.case.list_state_invalid", uitext.ZhTW, "案件狀態不合法")
 }
 
 func CaseNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "案件不存在")
+	return uitext.CatalogMessage("moderation.case.not_found", uitext.ZhTW, "案件不存在")
 }
 
 func DecideActionInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "處置種類不合法")
+	return uitext.CatalogMessage("moderation.decide.action_invalid", uitext.ZhTW, "處置種類不合法")
 }
 
 func DecideActionNotForTarget() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個處置不適用於這種對象")
+	return uitext.CatalogMessage("moderation.decide.action_not_for_target", uitext.ZhTW, "這個處置不適用於這種對象")
 }
 
 func DecideBanNotBuyer() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "作者不是買家，不能停權")
+	return uitext.CatalogMessage("moderation.decide.ban_not_buyer", uitext.ZhTW, "作者不是買家，不能停權")
 }
 
 func DecideCaseRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "案件必填")
+	return uitext.CatalogMessage("moderation.decide.case_required", uitext.ZhTW, "案件必填")
 }
 
 func DecideCategoryNotForAction() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "認定類別不適用這個處置")
+	return uitext.CatalogMessage("moderation.decide.category_not_for_action", uitext.ZhTW, "認定類別不適用這個處置")
 }
 
 func DecideDecisionInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "決定不合法")
+	return uitext.CatalogMessage("moderation.decide.decision_invalid", uitext.ZhTW, "決定不合法")
 }
 
 func DecideHideStoreContent() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家寫的內容不能隱藏，要用內容下架")
+	return uitext.CatalogMessage("moderation.decide.hide_store_content", uitext.ZhTW, "店家寫的內容不能隱藏，要用內容下架")
 }
 
 func DecideNoViolationShape() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "不違規不帶類別、處置與理由")
+	return uitext.CatalogMessage("moderation.decide.no_violation_shape", uitext.ZhTW, "不違規不帶類別、處置與理由")
 }
 
 func DecideReasonRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "給作者的理由必填")
+	return uitext.CatalogMessage("moderation.decide.reason_required", uitext.ZhTW, "給作者的理由必填")
 }
 
 type DecideReasonTooLongArgs struct {
@@ -62,59 +62,59 @@ type DecideReasonTooLongArgs struct {
 }
 
 func DecideReasonTooLong(a DecideReasonTooLongArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "理由不能超過 "+strconv.Itoa(a.Max)+" 個字")
+	return uitext.CatalogMessage("moderation.decide.reason_too_long", uitext.ZhTW, "理由不能超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func DecideSeverityInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "嚴重度不合法")
+	return uitext.CatalogMessage("moderation.decide.severity_invalid", uitext.ZhTW, "嚴重度不合法")
 }
 
 func DecideSnapshotMissing() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "內容已不存在而且沒有快照，無法確認作者")
+	return uitext.CatalogMessage("moderation.decide.snapshot_missing", uitext.ZhTW, "內容已不存在而且沒有快照，無法確認作者")
 }
 
 func DecideStoreOnlyTakedown() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "只有內容下架要填嚴重度")
+	return uitext.CatalogMessage("moderation.decide.store_only_takedown", uitext.ZhTW, "只有內容下架要填嚴重度")
 }
 
 func DecideTakedownSnapshotMissing() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "案件沒有內容快照，無法確認要下架的店家")
+	return uitext.CatalogMessage("moderation.decide.takedown_snapshot_missing", uitext.ZhTW, "案件沒有內容快照，無法確認要下架的店家")
 }
 
 func DecideTakedownWrongStore() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "內容不是這家店寫的，不能對它建立內容下架措施")
+	return uitext.CatalogMessage("moderation.decide.takedown_wrong_store", uitext.ZhTW, "內容不是這家店寫的，不能對它建立內容下架措施")
 }
 
 func DecideVersionRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "案件版本必填")
+	return uitext.CatalogMessage("moderation.decide.version_required", uitext.ZhTW, "案件版本必填")
 }
 
 func DecideWarnNotBuyer() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "作者不是買家，不能警告")
+	return uitext.CatalogMessage("moderation.decide.warn_not_buyer", uitext.ZhTW, "作者不是買家，不能警告")
 }
 
 func ReportBuyerNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "We could not find the buyer you are reporting")
+		return uitext.CatalogMessage("moderation.report.buyer_not_found", uitext.EN, "We could not find the buyer you are reporting")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到要檢舉的買家")
+	return uitext.CatalogMessage("moderation.report.buyer_not_found", uitext.ZhTW, "找不到要檢舉的買家")
 }
 
 func ReportCategoryInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Invalid report reason")
+		return uitext.CatalogMessage("moderation.report.category_invalid", uitext.EN, "Invalid report reason")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "檢舉原因不合法")
+	return uitext.CatalogMessage("moderation.report.category_invalid", uitext.ZhTW, "檢舉原因不合法")
 }
 
 func ReportContentNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "We could not find the content you are reporting")
+		return uitext.CatalogMessage("moderation.report.content_not_found", uitext.EN, "We could not find the content you are reporting")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到要檢舉的內容")
+	return uitext.CatalogMessage("moderation.report.content_not_found", uitext.ZhTW, "找不到要檢舉的內容")
 }
 
 type ReportDailyLimitArgs struct {
@@ -124,9 +124,9 @@ type ReportDailyLimitArgs struct {
 func ReportDailyLimit(l uitext.Locale, a ReportDailyLimitArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "You have reached the daily limit of "+strconv.Itoa(a.Max)+" reports")
+		return uitext.CatalogMessage("moderation.report.daily_limit", uitext.EN, "You have reached the daily limit of "+strconv.Itoa(a.Max)+" reports")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "今天的檢舉次數已達 "+strconv.Itoa(a.Max)+" 次上限")
+	return uitext.CatalogMessage("moderation.report.daily_limit", uitext.ZhTW, "今天的檢舉次數已達 "+strconv.Itoa(a.Max)+" 次上限")
 }
 
 type ReportDescriptionTooLongArgs struct {
@@ -136,69 +136,69 @@ type ReportDescriptionTooLongArgs struct {
 func ReportDescriptionTooLong(l uitext.Locale, a ReportDescriptionTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The description cannot exceed "+strconv.Itoa(a.Max)+" characters")
+		return uitext.CatalogMessage("moderation.report.description_too_long", uitext.EN, "The description cannot exceed "+strconv.Itoa(a.Max)+" characters")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "檢舉說明不可超過 "+strconv.Itoa(a.Max)+" 個字")
+	return uitext.CatalogMessage("moderation.report.description_too_long", uitext.ZhTW, "檢舉說明不可超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func ReportReporterNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This account is no longer active and cannot submit reports")
+		return uitext.CatalogMessage("moderation.report.reporter_not_found", uitext.EN, "This account is no longer active and cannot submit reports")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "檢舉人已停用，無法送出檢舉")
+	return uitext.CatalogMessage("moderation.report.reporter_not_found", uitext.ZhTW, "檢舉人已停用，無法送出檢舉")
 }
 
 func ReportReporterRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Buyer identity required")
+		return uitext.CatalogMessage("moderation.report.reporter_required", uitext.EN, "Buyer identity required")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "需要買家身分")
+	return uitext.CatalogMessage("moderation.report.reporter_required", uitext.ZhTW, "需要買家身分")
 }
 
 func ReportRequestIdReused(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This report differs from the one previously sent with the same request. Please refresh the page and try again.")
+		return uitext.CatalogMessage("moderation.report.request_id_reused", uitext.EN, "This report differs from the one previously sent with the same request. Please refresh the page and try again.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。")
+	return uitext.CatalogMessage("moderation.report.request_id_reused", uitext.ZhTW, "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。")
 }
 
 func ReportSelfBuyer(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "You cannot report yourself")
+		return uitext.CatalogMessage("moderation.report.self_buyer", uitext.EN, "You cannot report yourself")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "不能檢舉自己")
+	return uitext.CatalogMessage("moderation.report.self_buyer", uitext.ZhTW, "不能檢舉自己")
 }
 
 func ReportSelfContent(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "You cannot report your own content")
+		return uitext.CatalogMessage("moderation.report.self_content", uitext.EN, "You cannot report your own content")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "不能檢舉自己的內容")
+	return uitext.CatalogMessage("moderation.report.self_content", uitext.ZhTW, "不能檢舉自己的內容")
 }
 
 func ReportTargetInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Invalid report target")
+		return uitext.CatalogMessage("moderation.report.target_invalid", uitext.EN, "Invalid report target")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "檢舉對象不合法")
+	return uitext.CatalogMessage("moderation.report.target_invalid", uitext.ZhTW, "檢舉對象不合法")
 }
 
 func ReverseAlreadyReversed() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個案件的隱藏已經撤銷過")
+	return uitext.CatalogMessage("moderation.reverse.already_reversed", uitext.ZhTW, "這個案件的隱藏已經撤銷過")
 }
 
 func ReverseCaseRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "案件必填")
+	return uitext.CatalogMessage("moderation.reverse.case_required", uitext.ZhTW, "案件必填")
 }
 
 func ReverseNotHide() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "只有處置是隱藏的已結案案件能撤銷")
+	return uitext.CatalogMessage("moderation.reverse.not_hide", uitext.ZhTW, "只有處置是隱藏的已結案案件能撤銷")
 }
 
 type ReverseReasonRequiredArgs struct {
@@ -206,5 +206,5 @@ type ReverseReasonRequiredArgs struct {
 }
 
 func ReverseReasonRequired(a ReverseReasonRequiredArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "撤銷原因必填，最多 "+strconv.Itoa(a.Max)+" 個字")
+	return uitext.CatalogMessage("moderation.reverse.reason_required", uitext.ZhTW, "撤銷原因必填，最多 "+strconv.Itoa(a.Max)+" 個字")
 }

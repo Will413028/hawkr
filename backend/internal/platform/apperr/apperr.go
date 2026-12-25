@@ -70,66 +70,49 @@ func Reasons() []Reason { return slices.Clone(allReasons) }
 
 type FieldViolation struct {
 	Field     string
-	sentence  string
-	locale    uitext.Locale
+	sentence  uitext.Message
 	developer string
 	own       bool
 }
 
 func UserViolation(field string, m uitext.Message) FieldViolation {
-	return FieldViolation{Field: field, sentence: m.String(), locale: m.Lang()}
+	return FieldViolation{Field: field, sentence: m, developer: m.Key()}
 }
 
 func DeveloperViolation(field, message string) FieldViolation {
 	return FieldViolation{Field: field, developer: message}
 }
 
-func (v FieldViolation) Sentence() (string, uitext.Locale, bool) {
-	return v.sentence, v.locale, v.sentence != ""
+func (v FieldViolation) Sentence() (uitext.Message, bool) {
+	return v.sentence, v.sentence.String() != ""
 }
 
-func (v FieldViolation) Message() string {
-	if v.sentence != "" {
-		return v.sentence
-	}
-	return v.developer
-}
+func (v FieldViolation) DeveloperMessage() string { return v.developer }
 
 func (v FieldViolation) SameText(o FieldViolation) bool {
-	return v.sentence == o.sentence && v.locale == o.locale && v.developer == o.developer
+	return v.sentence == o.sentence && v.developer == o.developer
 }
 
 func IndexedField(field string, i int) string { return fmt.Sprintf("%s[%d]", field, i) }
 
 type Error struct {
 	kind       Kind
-	message    string
+	sentence   uitext.Message
+	developer  string
 	Reason     Reason
 	violations []FieldViolation
 	RetryAfter time.Duration
 	Metadata   map[string]string
-	locale     uitext.Locale
-	user       bool
 }
 
-func (e *Error) Message() string { return e.message }
+func (e *Error) DeveloperMessage() string { return e.developer }
 
-func (e *Error) Locale() uitext.Locale {
-	if e.locale == "" {
-		return uitext.ZhTW
-	}
-	return e.locale
-}
-
-func (e *Error) UserSentence() (string, uitext.Locale, bool) {
-	if !e.user {
-		return "", "", false
-	}
-	return e.message, e.Locale(), e.message != ""
+func (e *Error) UserSentence() (uitext.Message, bool) {
+	return e.sentence, e.sentence.String() != ""
 }
 
 func ForUser(kind Kind, m uitext.Message) *Error {
-	e := &Error{kind: kind, message: m.String(), locale: m.Lang(), user: true}
+	e := &Error{kind: kind, sentence: m, developer: m.Key()}
 	if kind == KindVersionConflict {
 		e.Reason = ReasonVersionConflict
 	}
@@ -137,7 +120,7 @@ func ForUser(kind Kind, m uitext.Message) *Error {
 }
 
 func DeveloperOnly(kind Kind, message string) *Error {
-	e := &Error{kind: kind, message: message}
+	e := &Error{kind: kind, developer: message}
 	if kind == KindVersionConflict {
 		return e.WithReason(ReasonVersionConflict)
 	}
@@ -151,12 +134,12 @@ func (e *Error) WithReason(r Reason) *Error {
 }
 
 func (e *Error) AssertDeveloperMessage() {
-	if !testing.Testing() || e.Reason == (Reason{}) || e.user {
+	if !testing.Testing() || e.Reason == (Reason{}) || e.sentence.String() != "" {
 		return
 	}
-	for _, r := range e.message {
+	for _, r := range e.developer {
 		if unicode.Is(unicode.Han, r) {
-			panic(fmt.Sprintf("apperr: reason %s carries a message with Han text %q; the user sentence belongs to the reason, write an English developer message", e.Reason, e.message))
+			panic(fmt.Sprintf("apperr: reason %s carries a message with Han text %q; the user sentence belongs to the reason, write an English developer message", e.Reason, e.developer))
 		}
 	}
 }
@@ -190,14 +173,11 @@ func (e *Error) WithViolations(violations ...FieldViolation) *Error {
 }
 
 func (e *Error) ViolationFor(field string) FieldViolation {
-	if sentence, locale, ok := e.UserSentence(); ok {
-		return FieldViolation{Field: field, sentence: sentence, locale: locale}
-	}
-	return FieldViolation{Field: field, developer: e.message}
+	return FieldViolation{Field: field, sentence: e.sentence, developer: e.developer}
 }
 
 func (e *Error) ForwardAsInvalidInput(violations ...FieldViolation) *Error {
-	return &Error{kind: KindInvalidInput, message: e.message, locale: e.locale, violations: slices.Clone(violations), user: e.user}
+	return &Error{kind: KindInvalidInput, sentence: e.sentence, developer: e.developer, violations: slices.Clone(violations)}
 }
 
 func (e *Error) FieldViolations() []FieldViolation {
@@ -212,9 +192,9 @@ func (e *Error) FieldViolations() []FieldViolation {
 
 func (e *Error) Kind() Kind { return e.kind }
 
-func (e *Error) Error() string { return e.kind.String() + ": " + e.message }
+func (e *Error) Error() string { return e.kind.String() + ": " + e.developer }
 
-func (e *Error) Cause() error { return errors.New(e.message) }
+func (e *Error) Cause() error { return errors.New(e.developer) }
 
 func KindOf(err error) Kind {
 	var e *Error

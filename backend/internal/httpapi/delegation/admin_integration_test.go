@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 )
 
@@ -364,7 +365,7 @@ func TestGetAndEndSessionServeOnlyTheCallingAdmin(t *testing.T) {
 	_, otherEnd := e.h.EndSession(other, req(&adminpb.EndSessionRequest{SessionId: s.GetId()}))
 	_, missingGet := e.h.GetSession(other, req(&adminpb.GetSessionRequest{SessionId: uuid.NewV7().String()}))
 	for name, err := range map[string]error{"get": otherGet, "end": otherEnd} {
-		if connect.CodeOf(rpc.ConnectError(other, err)) != connect.CodeNotFound || err.Error() != missingGet.Error() {
+		if connect.CodeOf(rpc.ConnectError(other, err)) != connect.CodeNotFound || err.Error() != missingGet.Error() || errsentence.Of(err) != errsentence.Of(missingGet) {
 			t.Fatalf("%s another admin's session = %v, missing = %v", name, err, missingGet)
 		}
 	}
@@ -393,7 +394,7 @@ func TestIncompleteCapabilitiesAreRejectedByTheModuleThroughTheHandler(t *testin
 		Capabilities: []dpb.Capability{dpb.Capability_CAPABILITY_PRODUCTS_PUBLISH}, OperationReason: "signed",
 	}))
 	label, _ := uitext.Staff().DelegationCapability("PRODUCTS_READ")
-	if err == nil || !strings.Contains(err.Error(), label.String()) {
+	if err == nil || !strings.Contains(errsentence.Of(err), label.String()) {
 		t.Fatalf("err = %v", err)
 	}
 }

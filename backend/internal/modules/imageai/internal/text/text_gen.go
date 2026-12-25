@@ -16,105 +16,105 @@ type AdminQuotaLimitRangeArgs struct {
 func AdminQuotaLimitRange(l uitext.Locale, a AdminQuotaLimitRangeArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The weekly limit must be an integer from 0 to "+strconv.Itoa(a.Max))
+		return uitext.CatalogMessage("imageai.admin.quota_limit_range", uitext.EN, "The weekly limit must be an integer from 0 to "+strconv.Itoa(a.Max))
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "每週額度必須是 0 到 "+strconv.Itoa(a.Max)+" 的整數")
+	return uitext.CatalogMessage("imageai.admin.quota_limit_range", uitext.ZhTW, "每週額度必須是 0 到 "+strconv.Itoa(a.Max)+" 的整數")
 }
 
 func AdminQuotaNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This store has no custom quota")
+		return uitext.CatalogMessage("imageai.admin.quota_not_found", uitext.EN, "This store has no custom quota")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這家店沒有個別設定的額度")
+	return uitext.CatalogMessage("imageai.admin.quota_not_found", uitext.ZhTW, "這家店沒有個別設定的額度")
 }
 
 func AdminQuotaStoreNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The store was not found")
+		return uitext.CatalogMessage("imageai.admin.quota_store_not_found", uitext.EN, "The store was not found")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這家店")
+	return uitext.CatalogMessage("imageai.admin.quota_store_not_found", uitext.ZhTW, "找不到這家店")
 }
 
 func AdminStyleDefaultCannotDelete(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A default style cannot be deleted. Set another style as the default first")
+		return uitext.CatalogMessage("imageai.admin.style_default_cannot_delete", uitext.EN, "A default style cannot be deleted. Set another style as the default first")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "預設風格不能刪除，請先把另一個風格設成預設")
+	return uitext.CatalogMessage("imageai.admin.style_default_cannot_delete", uitext.ZhTW, "預設風格不能刪除，請先把另一個風格設成預設")
 }
 
 func AdminStyleDefaultMustBeEnabled(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The default style must be enabled")
+		return uitext.CatalogMessage("imageai.admin.style_default_must_be_enabled", uitext.EN, "The default style must be enabled")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "預設風格必須啟用")
+	return uitext.CatalogMessage("imageai.admin.style_default_must_be_enabled", uitext.ZhTW, "預設風格必須啟用")
 }
 
 func AdminStyleLabelRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The style label must not be blank")
+		return uitext.CatalogMessage("imageai.admin.style_label_required", uitext.EN, "The style label must not be blank")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "風格顯示名稱不能空白")
+	return uitext.CatalogMessage("imageai.admin.style_label_required", uitext.ZhTW, "風格顯示名稱不能空白")
 }
 
 func AdminStyleNameRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The style name must not be blank")
+		return uitext.CatalogMessage("imageai.admin.style_name_required", uitext.EN, "The style name must not be blank")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "風格識別名稱不能空白")
+	return uitext.CatalogMessage("imageai.admin.style_name_required", uitext.ZhTW, "風格識別名稱不能空白")
 }
 
 func AdminStyleNameTaken(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A style with this name already exists for this category")
+		return uitext.CatalogMessage("imageai.admin.style_name_taken", uitext.EN, "A style with this name already exists for this category")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這個用途已經有同名的風格")
+	return uitext.CatalogMessage("imageai.admin.style_name_taken", uitext.ZhTW, "這個用途已經有同名的風格")
 }
 
 func AdminStyleNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The style was not found")
+		return uitext.CatalogMessage("imageai.admin.style_not_found", uitext.EN, "The style was not found")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個風格")
+	return uitext.CatalogMessage("imageai.admin.style_not_found", uitext.ZhTW, "找不到這個風格")
 }
 
 func AdminStyleThumbnailRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A thumbnail is required for a new style")
+		return uitext.CatalogMessage("imageai.admin.style_thumbnail_required", uitext.EN, "A thumbnail is required for a new style")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "新增風格必須上傳縮圖")
+	return uitext.CatalogMessage("imageai.admin.style_thumbnail_required", uitext.ZhTW, "新增風格必須上傳縮圖")
 }
 
 func StyleCategoryInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The style category is not valid")
+		return uitext.CatalogMessage("imageai.style.category_invalid", uitext.EN, "The style category is not valid")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "風格用途不合法")
+	return uitext.CatalogMessage("imageai.style.category_invalid", uitext.ZhTW, "風格用途不合法")
 }
 
 func TransformBusy(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Image editing is busy right now. Please try again shortly")
+		return uitext.CatalogMessage("imageai.transform.busy", uitext.EN, "Image editing is busy right now. Please try again shortly")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "目前修圖的人較多，請稍後再試")
+	return uitext.CatalogMessage("imageai.transform.busy", uitext.ZhTW, "目前修圖的人較多，請稍後再試")
 }
 
 func TransformImageEmpty(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Please provide an image to edit")
+		return uitext.CatalogMessage("imageai.transform.image_empty", uitext.EN, "Please provide an image to edit")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "請提供要修的圖片")
+	return uitext.CatalogMessage("imageai.transform.image_empty", uitext.ZhTW, "請提供要修的圖片")
 }
 
 type TransformImageTooLargeArgs struct {
@@ -124,25 +124,25 @@ type TransformImageTooLargeArgs struct {
 func TransformImageTooLarge(l uitext.Locale, a TransformImageTooLargeArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The image must be at most "+strconv.Itoa(a.Max)+" MB. Please resize it first")
+		return uitext.CatalogMessage("imageai.transform.image_too_large", uitext.EN, "The image must be at most "+strconv.Itoa(a.Max)+" MB. Please resize it first")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "圖片不能超過 "+strconv.Itoa(a.Max)+" MB，請先縮小再上傳")
+	return uitext.CatalogMessage("imageai.transform.image_too_large", uitext.ZhTW, "圖片不能超過 "+strconv.Itoa(a.Max)+" MB，請先縮小再上傳")
 }
 
 func TransformMimeMismatch(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The declared image format does not match the image content")
+		return uitext.CatalogMessage("imageai.transform.mime_mismatch", uitext.EN, "The declared image format does not match the image content")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "宣告的圖片格式與圖片內容不符")
+	return uitext.CatalogMessage("imageai.transform.mime_mismatch", uitext.ZhTW, "宣告的圖片格式與圖片內容不符")
 }
 
 func TransformMimeUnsupported(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Only JPEG, PNG and WebP images are supported")
+		return uitext.CatalogMessage("imageai.transform.mime_unsupported", uitext.EN, "Only JPEG, PNG and WebP images are supported")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "只支援 JPEG、PNG、WebP 格式的圖片")
+	return uitext.CatalogMessage("imageai.transform.mime_unsupported", uitext.ZhTW, "只支援 JPEG、PNG、WebP 格式的圖片")
 }
 
 type TransformPromptLengthArgs struct {
@@ -152,31 +152,31 @@ type TransformPromptLengthArgs struct {
 func TransformPromptLength(l uitext.Locale, a TransformPromptLengthArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The prompt must be 1 to "+strconv.Itoa(a.Max)+" characters")
+		return uitext.CatalogMessage("imageai.transform.prompt_length", uitext.EN, "The prompt must be 1 to "+strconv.Itoa(a.Max)+" characters")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "修圖描述必須是 1 到 "+strconv.Itoa(a.Max)+" 個字")
+	return uitext.CatalogMessage("imageai.transform.prompt_length", uitext.ZhTW, "修圖描述必須是 1 到 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func TransformProviderBusy(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "AI image editing is very busy. Please try again shortly")
+		return uitext.CatalogMessage("imageai.transform.provider_busy", uitext.EN, "AI image editing is very busy. Please try again shortly")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "AI 修圖的使用量很高，請稍後再試")
+	return uitext.CatalogMessage("imageai.transform.provider_busy", uitext.ZhTW, "AI 修圖的使用量很高，請稍後再試")
 }
 
 func TransformProviderUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "AI image editing is temporarily unavailable. Please try again later")
+		return uitext.CatalogMessage("imageai.transform.provider_unavailable", uitext.EN, "AI image editing is temporarily unavailable. Please try again later")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "AI 修圖暫時無法使用，請稍後再試")
+	return uitext.CatalogMessage("imageai.transform.provider_unavailable", uitext.ZhTW, "AI 修圖暫時無法使用，請稍後再試")
 }
 
 func TransformStoreUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This store cannot use image editing")
+		return uitext.CatalogMessage("imageai.transform.store_unavailable", uitext.EN, "This store cannot use image editing")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這家店目前無法使用修圖")
+	return uitext.CatalogMessage("imageai.transform.store_unavailable", uitext.ZhTW, "這家店目前無法使用修圖")
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 func input() model.SubmitInput {
@@ -122,7 +123,7 @@ func TestReportImageUnavailableMapsToContentNotFound(t *testing.T) {
 		{name: "buyer avatar", mapError: func(err error) error { return buyerEvidenceError(context.Background(), err) }, imageErr: &buyer.EvidenceImageUnavailableError{Err: apperr.DeveloperOnly(apperr.KindNotFound, "avatar unavailable")}},
 	} {
 		err := tt.mapError(tt.imageErr)
-		if apperr.KindOf(err) != apperr.KindNotFound || !strings.Contains(err.Error(), "找不到要檢舉的內容") {
+		if apperr.KindOf(err) != apperr.KindNotFound || !strings.Contains(errsentence.Of(err), "找不到要檢舉的內容") {
 			t.Fatalf("%s image unavailability must use ReportContentNotFound: %v", tt.name, err)
 		}
 	}
@@ -130,7 +131,7 @@ func TestReportImageUnavailableMapsToContentNotFound(t *testing.T) {
 
 func TestClosedBuyerMapsToReportBuyerNotFound(t *testing.T) {
 	err := buyerEvidenceError(context.Background(), apperr.DeveloperOnly(apperr.KindNotFound, "closed"))
-	if apperr.KindOf(err) != apperr.KindNotFound || !strings.Contains(err.Error(), "找不到要檢舉的買家") {
+	if apperr.KindOf(err) != apperr.KindNotFound || !strings.Contains(errsentence.Of(err), "找不到要檢舉的買家") {
 		t.Fatalf("closed target buyer must use ReportBuyerNotFound: %v", err)
 	}
 }

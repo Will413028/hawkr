@@ -17,7 +17,8 @@ func TestOnboardingWithoutAProviderAnswersTheSellerInTheRequestLocale(t *testing
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition {
 		t.Fatalf("err = %v", err)
 	}
-	sentence, locale, ok := ae.UserSentence()
+	message, ok := ae.UserSentence()
+	sentence, locale := message.String(), message.Lang()
 	if !ok || locale != uitext.EN || sentence != text.PaymentOnboardingNotConfigured(uitext.EN).String() {
 		t.Fatalf("sentence = %q (%s), %v", sentence, locale, ok)
 	}

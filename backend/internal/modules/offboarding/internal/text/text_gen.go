@@ -10,15 +10,15 @@ import (
 func OffboardingOpenOrdersCheckUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Unfinished orders cannot be checked right now.")
+		return uitext.CatalogMessage("offboarding.offboarding.open_orders_check_unavailable", uitext.EN, "Unfinished orders cannot be checked right now.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "暫時無法確認未完成的訂單")
+	return uitext.CatalogMessage("offboarding.offboarding.open_orders_check_unavailable", uitext.ZhTW, "暫時無法確認未完成的訂單")
 }
 
 func OffboardingStoreChanged(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The store has just changed. Please try again.")
+		return uitext.CatalogMessage("offboarding.offboarding.store_changed", uitext.EN, "The store has just changed. Please try again.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家剛剛有變動，請重試")
+	return uitext.CatalogMessage("offboarding.offboarding.store_changed", uitext.ZhTW, "店家剛剛有變動，請重試")
 }

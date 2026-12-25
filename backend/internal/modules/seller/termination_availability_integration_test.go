@@ -15,6 +15,7 @@ import (
 	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -107,7 +108,7 @@ func TestTerminationAvailabilityIsTheSameRuleAsCreateMeasure(t *testing.T) {
 				if offered != (createErr == nil) {
 					t.Errorf("事由 %s：清單說 %v，CreateMeasure 回 %v", g, offered, createErr)
 				}
-				if !offered && (apperr.KindOf(createErr) != apperr.KindFailedPrecondition || !strings.Contains(createErr.Error(), "店家已關閉")) {
+				if !offered && (apperr.KindOf(createErr) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(createErr), "店家已關閉")) {
 					t.Errorf("事由 %s 不可用時要回 failed_precondition，句子說店家已關閉：%v", g, createErr)
 				}
 			}
@@ -192,7 +193,7 @@ func TestApplyStoreSeparatesSuspensionFromTermination(t *testing.T) {
 	check := func(label string, err error, want apperr.Reason, text string) {
 		t.Helper()
 		var ae *apperr.Error
-		if apperr.KindOf(err) != apperr.KindFailedPrecondition || !errors.As(err, &ae) || ae.Reason != want || ae.Message() != text {
+		if apperr.KindOf(err) != apperr.KindFailedPrecondition || !errors.As(err, &ae) || ae.Reason != want || ae.DeveloperMessage() != text {
 			t.Fatalf("%s：err=%v", label, err)
 		}
 	}
@@ -230,7 +231,7 @@ func TestApplyStoreSeparatesSuspensionFromTermination(t *testing.T) {
 	draft := f.savedDraft(t, companyDraft(other, taxIDOne))
 	_, err = f.module.SubmitKYC(ctx, SubmitKYCInput{AcceptedAgreements: CurrentKYCAcceptances(), AccountID: other, ExpectedVersion: draft.Version})
 	var ae *apperr.Error
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !errors.As(err, &ae) || ae.Reason != (apperr.Reason{}) || ae.Message() != sellertext.KycIdentityNotEligible(uitext.ZhTW).String() {
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !errors.As(err, &ae) || ae.Reason != (apperr.Reason{}) || errsentence.Of(ae) != sellertext.KycIdentityNotEligible(uitext.ZhTW).String() {
 		t.Fatalf("身分比對要維持通用錯誤：%v", err)
 	}
 }
@@ -549,8 +550,8 @@ func TestStoreOpeningAvailabilityIsTheSameRuleAsApplyStore(t *testing.T) {
 			if !errors.As(applyErr, &ae) || apperr.KindOf(applyErr) != sc.kind || ae.Reason != sc.reason {
 				t.Fatalf("Apply 的錯誤要對應清單的第一個原因：%v", applyErr)
 			}
-			if ae.Reason == (apperr.Reason{}) && ae.Message() != got.Unavailable[0].Message.String() {
-				t.Fatalf("Apply 的錯誤文字 %q 要等於可用性清單第一筆的文字 %q", ae.Message(), got.Unavailable[0].Message)
+			if ae.Reason == (apperr.Reason{}) && errsentence.Of(ae) != got.Unavailable[0].Message.String() {
+				t.Fatalf("Apply 的錯誤文字 %q 要等於可用性清單第一筆的文字 %q", errsentence.Of(ae), got.Unavailable[0].Message)
 			}
 		})
 	}

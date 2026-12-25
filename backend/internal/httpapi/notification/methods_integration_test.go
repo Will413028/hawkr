@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/notification/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 const (
@@ -208,7 +209,7 @@ func TestMarkInboxItemReadIsOwnerOnlyAndIdempotent(t *testing.T) {
 
 	notOwner, missing := read(7, theirs), read(7, uuid.NewV7().String())
 	a, b := errCode(t, notOwner, connect.CodeNotFound), errCode(t, missing, connect.CodeNotFound)
-	if a.Message() != b.Message() || len(a.Details()) != len(b.Details()) {
+	if a.Message() != b.Message() || errsentence.Of(a) != errsentence.Of(b) || len(a.Details()) != len(b.Details()) {
 		t.Fatalf("不是自己的與不存在的回應要完全相同：%v / %v", a, b)
 	}
 	if s.count(t, `SELECT count(*) FROM notification.inbox_items WHERE id = $1 AND read_at IS NOT NULL`, theirs) != 0 {
@@ -560,7 +561,7 @@ func TestValidationSentencesFollowTheRequestLocale(t *testing.T) {
 	s := setup(t)
 	for lang, want := range map[string]string{"zh-TW": "受眾", "en": "audience is not valid"} {
 		_, err := s.client.ListInboxItems(t.Context(), as(connect.NewRequest(&pb.ListInboxItemsRequest{}), 7, lang))
-		if got := invalidField(t, err); got != "audience" || !strings.Contains(err.Error(), want) {
+		if got := invalidField(t, err); got != "audience" || !strings.Contains(errsentence.Of(err), want) {
 			t.Errorf("%s：欄位 %q、錯誤 %v，預期含 %q", lang, got, err, want)
 		}
 	}

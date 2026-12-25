@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 func byID(rs []model.BuyerSellerResponse) map[uuid.UUID]model.BuyerSellerResponse {
@@ -239,7 +240,7 @@ func TestListOnlyShowsTheRequestedPublicationOfTheBuyersOwnRequest(t *testing.T)
 	unknown.PublicationID = uuid.NewV7()
 	_, unknownErr := f.service().List(t.Context(), unknown)
 	wantKind(t, unknownErr, apperr.KindNotFound)
-	if strangerErr.Error() != unknownErr.Error() {
+	if strangerErr.Error() != unknownErr.Error() || errsentence.Of(strangerErr) != errsentence.Of(unknownErr) {
 		t.Fatalf("別人的發布要和不存在的發布回一樣的錯誤：%v／%v", strangerErr, unknownErr)
 	}
 	wrongRequest := f.listIn()

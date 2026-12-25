@@ -10,39 +10,39 @@ import (
 )
 
 func DelegationAdminActorIdInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "操作者 ID 不正確")
+	return uitext.CatalogMessage("delegation.delegation.admin_actor_id_invalid", uitext.ZhTW, "操作者 ID 不正確")
 }
 
 func DelegationAdminAuthorizationActive() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "此店家已開通代行營運授權")
+	return uitext.CatalogMessage("delegation.delegation.admin_authorization_active", uitext.ZhTW, "此店家已開通代行營運授權")
 }
 
 func DelegationAdminAuthorizationConsentRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "授予訂單退款能力時，授權依據必須是賣家同意的依據（合約或工單）")
+	return uitext.CatalogMessage("delegation.delegation.admin_authorization_consent_required", uitext.ZhTW, "授予訂單退款能力時，授權依據必須是賣家同意的依據（合約或工單）")
 }
 
 func DelegationAdminAuthorizationLapsed() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "此店家的代行營運授權已撤回或已到期，請重新開通")
+	return uitext.CatalogMessage("delegation.delegation.admin_authorization_lapsed", uitext.ZhTW, "此店家的代行營運授權已撤回或已到期，請重新開通")
 }
 
 func DelegationAdminAuthorizationNotEnabled() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "此店家尚未開通代行營運")
+	return uitext.CatalogMessage("delegation.delegation.admin_authorization_not_enabled", uitext.ZhTW, "此店家尚未開通代行營運")
 }
 
 func DelegationAdminAuthorizationNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到此店家的代行營運授權設定")
+	return uitext.CatalogMessage("delegation.delegation.admin_authorization_not_found", uitext.ZhTW, "找不到此店家的代行營運授權設定")
 }
 
 func DelegationAdminAuthorizationRevokeReasonLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "撤回理由必須為 1–200 字")
+	return uitext.CatalogMessage("delegation.delegation.admin_authorization_revoke_reason_length", uitext.ZhTW, "撤回理由必須為 1–200 字")
 }
 
 func DelegationAdminAuthorizationRevoked() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "此店家的代行營運授權已撤回，請改用重新開通")
+	return uitext.CatalogMessage("delegation.delegation.admin_authorization_revoked", uitext.ZhTW, "此店家的代行營運授權已撤回，請改用重新開通")
 }
 
 func DelegationAdminCapabilitiesEmpty() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請至少選擇一項代行能力")
+	return uitext.CatalogMessage("delegation.delegation.admin_capabilities_empty", uitext.ZhTW, "請至少選擇一項代行能力")
 }
 
 type DelegationAdminCapabilityDependenciesArgs struct {
@@ -50,11 +50,11 @@ type DelegationAdminCapabilityDependenciesArgs struct {
 }
 
 func DelegationAdminCapabilityDependencies(a DelegationAdminCapabilityDependenciesArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "所選的能力缺少必須一起授予的能力："+a.Missing)
+	return uitext.CatalogMessage("delegation.delegation.admin_capability_dependencies", uitext.ZhTW, "所選的能力缺少必須一起授予的能力："+a.Missing)
 }
 
 func DelegationAdminCapabilityNotGranted() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請求的能力不在本次核發範圍內")
+	return uitext.CatalogMessage("delegation.delegation.admin_capability_not_granted", uitext.ZhTW, "請求的能力不在本次核發範圍內")
 }
 
 type DelegationAdminCaseReferenceInvalidArgs struct {
@@ -62,67 +62,67 @@ type DelegationAdminCaseReferenceInvalidArgs struct {
 }
 
 func DelegationAdminCaseReferenceInvalid(a DelegationAdminCaseReferenceInvalidArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "案件編號"+a.Problem)
+	return uitext.CatalogMessage("delegation.delegation.admin_case_reference_invalid", uitext.ZhTW, "案件編號"+a.Problem)
 }
 
 func DelegationAdminDateRangeInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "起始時間不得晚於結束時間")
+	return uitext.CatalogMessage("delegation.delegation.admin_date_range_invalid", uitext.ZhTW, "起始時間不得晚於結束時間")
 }
 
 func DelegationAdminDeniedPermission() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "此管理員沒有代行權限")
+	return uitext.CatalogMessage("delegation.delegation.admin_denied_permission", uitext.ZhTW, "此管理員沒有代行權限")
 }
 
 func DelegationAdminDeniedStore() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "此店家目前不可代行")
+	return uitext.CatalogMessage("delegation.delegation.admin_denied_store", uitext.ZhTW, "此店家目前不可代行")
 }
 
 func DelegationAdminDeniedUnavailable() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "目前不可代行")
+	return uitext.CatalogMessage("delegation.delegation.admin_denied_unavailable", uitext.ZhTW, "目前不可代行")
 }
 
 func DelegationAdminDisplayCodeInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "工作階段代號格式不正確")
+	return uitext.CatalogMessage("delegation.delegation.admin_display_code_invalid", uitext.ZhTW, "工作階段代號格式不正確")
 }
 
 func DelegationAdminEffectiveUntilBeforeStart() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "授權到期時間必須晚於授權生效時間")
+	return uitext.CatalogMessage("delegation.delegation.admin_effective_until_before_start", uitext.ZhTW, "授權到期時間必須晚於授權生效時間")
 }
 
 func DelegationAdminEffectiveUntilPast() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "授權到期時間必須晚於現在")
+	return uitext.CatalogMessage("delegation.delegation.admin_effective_until_past", uitext.ZhTW, "授權到期時間必須晚於現在")
 }
 
 func DelegationAdminOperationReasonLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "操作理由必須為 1–200 字")
+	return uitext.CatalogMessage("delegation.delegation.admin_operation_reason_length", uitext.ZhTW, "操作理由必須為 1–200 字")
 }
 
 func DelegationAdminSessionActorBusy() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "您已有進行中的代行工作階段，請先結束")
+	return uitext.CatalogMessage("delegation.delegation.admin_session_actor_busy", uitext.ZhTW, "您已有進行中的代行工作階段，請先結束")
 }
 
 func DelegationAdminSessionRevokeReasonLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "撤銷理由必須為 1–200 字")
+	return uitext.CatalogMessage("delegation.delegation.admin_session_revoke_reason_length", uitext.ZhTW, "撤銷理由必須為 1–200 字")
 }
 
 func DelegationAdminSessionStoreBusy() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "此店家已有其他管理員正在代行")
+	return uitext.CatalogMessage("delegation.delegation.admin_session_store_busy", uitext.ZhTW, "此店家已有其他管理員正在代行")
 }
 
 func DelegationAdminSourceReferenceDigit() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "依據編號必須包含至少一個數字")
+	return uitext.CatalogMessage("delegation.delegation.admin_source_reference_digit", uitext.ZhTW, "依據編號必須包含至少一個數字")
 }
 
 func DelegationAdminSourceReferenceLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "依據編號長度必須介於 4 與 200 之間")
+	return uitext.CatalogMessage("delegation.delegation.admin_source_reference_length", uitext.ZhTW, "依據編號長度必須介於 4 與 200 之間")
 }
 
 func DelegationAdminStoreGone() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "此店家不存在或已刪除，無法開通代行營運")
+	return uitext.CatalogMessage("delegation.delegation.admin_store_gone", uitext.ZhTW, "此店家不存在或已刪除，無法開通代行營運")
 }
 
 func DelegationAdminStoreIdInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家 ID 不正確")
+	return uitext.CatalogMessage("delegation.delegation.admin_store_id_invalid", uitext.ZhTW, "店家 ID 不正確")
 }
 
 type DelegationAdminTtlOutOfRangeArgs struct {
@@ -130,53 +130,53 @@ type DelegationAdminTtlOutOfRangeArgs struct {
 }
 
 func DelegationAdminTtlOutOfRange(a DelegationAdminTtlOutOfRangeArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "代行時間必須介於 1 與 "+strconv.Itoa(a.Max)+" 秒之間")
+	return uitext.CatalogMessage("delegation.delegation.admin_ttl_out_of_range", uitext.ZhTW, "代行時間必須介於 1 與 "+strconv.Itoa(a.Max)+" 秒之間")
 }
 
 func DelegationCapabilityMissing(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This delegated operation is not allowed to do that.")
+		return uitext.CatalogMessage("delegation.delegation.capability_missing", uitext.EN, "This delegated operation is not allowed to do that.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "此工作階段未取得執行該操作的能力")
+	return uitext.CatalogMessage("delegation.delegation.capability_missing", uitext.ZhTW, "此工作階段未取得執行該操作的能力")
 }
 
 func DelegationRecordNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This delegated operation record could not be found.")
+		return uitext.CatalogMessage("delegation.delegation.record_not_found", uitext.EN, "This delegated operation record could not be found.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到指定的代行紀錄")
+	return uitext.CatalogMessage("delegation.delegation.record_not_found", uitext.ZhTW, "找不到指定的代行紀錄")
 }
 
 func DelegationSessionExpired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This delegated operation has expired.")
+		return uitext.CatalogMessage("delegation.delegation.session_expired", uitext.EN, "This delegated operation has expired.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "代行工作階段已逾時")
+	return uitext.CatalogMessage("delegation.delegation.session_expired", uitext.ZhTW, "代行工作階段已逾時")
 }
 
 func DelegationSessionNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This delegated operation could not be found.")
+		return uitext.CatalogMessage("delegation.delegation.session_not_found", uitext.EN, "This delegated operation could not be found.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到指定的代行工作階段")
+	return uitext.CatalogMessage("delegation.delegation.session_not_found", uitext.ZhTW, "找不到指定的代行工作階段")
 }
 
 func DelegationSessionRevoked(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This delegated operation has been revoked.")
+		return uitext.CatalogMessage("delegation.delegation.session_revoked", uitext.EN, "This delegated operation has been revoked.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "代行工作階段已被撤銷")
+	return uitext.CatalogMessage("delegation.delegation.session_revoked", uitext.ZhTW, "代行工作階段已被撤銷")
 }
 
 func DelegationStoreNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This store does not exist.")
+		return uitext.CatalogMessage("delegation.delegation.store_not_found", uitext.EN, "This store does not exist.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家不存在")
+	return uitext.CatalogMessage("delegation.delegation.store_not_found", uitext.ZhTW, "店家不存在")
 }

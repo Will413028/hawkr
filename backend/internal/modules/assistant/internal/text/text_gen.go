@@ -10,23 +10,23 @@ import (
 func ReturnPolicyClosing(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Would you like help requesting a return?")
+		return uitext.CatalogMessage("assistant.return_policy.closing", uitext.EN, "Would you like help requesting a return?")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "需要我協助您申請退貨嗎？")
+	return uitext.CatalogMessage("assistant.return_policy.closing", uitext.ZhTW, "需要我協助您申請退貨嗎？")
 }
 
 func ReturnPolicyFacts(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "📋 When you can request a return:\n• After the order has shipped and before it is completed; completed orders can't be returned\n• Returns cover the whole order, up to 2 requests per order\n\n📝 How to request:\n1. Open the order in My orders and choose \"Problem with this order?\"\n2. Choose that you received it and want to return it, then pick a reason; you can add details and up to 3 photos\n3. The seller has 3 days to reply. If they don't, a defective, wrong, or not-as-described item is refunded in full and you keep it; for other reasons the return is approved and you pay return shipping\n4. Once approved, send the item back within 7 days and choose \"I have shipped it\" on the request's progress page. If you don't, the case closes without a refund\n5. The seller confirms the return and refunds you. If they don't confirm in time, you're refunded in full\n\n📦 If the order hasn't arrived:\n• Once the longest delivery time has passed since shipping and you haven't confirmed receipt, you can report it from the same place, up to 2 times per order\n• If the seller agrees, or doesn't reply within 3 days, you're refunded in full. The seller can also reject the report with a reason\n\n💰 Refunds:\n• The seller can deduct up to 50% of the refundable amount after receiving the return, and must give a reason and a photo\n• Refunds go back to your original payment method")
+		return uitext.CatalogMessage("assistant.return_policy.facts", uitext.EN, "📋 When you can request a return:\n• After the order has shipped and before it is completed; completed orders can't be returned\n• Returns cover the whole order, up to 2 requests per order\n\n📝 How to request:\n1. Open the order in My orders and choose \"Problem with this order?\"\n2. Choose that you received it and want to return it, then pick a reason; you can add details and up to 3 photos\n3. The seller has 3 days to reply. If they don't, a defective, wrong, or not-as-described item is refunded in full and you keep it; for other reasons the return is approved and you pay return shipping\n4. Once approved, send the item back within 7 days and choose \"I have shipped it\" on the request's progress page. If you don't, the case closes without a refund\n5. The seller confirms the return and refunds you. If they don't confirm in time, you're refunded in full\n\n📦 If the order hasn't arrived:\n• Once the longest delivery time has passed since shipping and you haven't confirmed receipt, you can report it from the same place, up to 2 times per order\n• If the seller agrees, or doesn't reply within 3 days, you're refunded in full. The seller can also reject the report with a reason\n\n💰 Refunds:\n• The seller can deduct up to 50% of the refundable amount after receiving the return, and must give a reason and a photo\n• Refunds go back to your original payment method")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "📋 退貨條件：\n• 商品已出貨、訂單尚未完成時可以申請；訂單完成後無法申請\n• 退貨以整筆訂單為單位，每筆訂單最多申請 2 次\n\n📝 申請步驟：\n1. 到「我的訂單」打開訂單，按「有問題？」\n2. 選擇收到了想退貨退款，再選原因；可補充說明並上傳最多 3 張照片\n3. 賣家在 3 天內回覆。瑕疵、寄錯、與描述不符逾期未回覆會直接全額退款，不用寄回；其他原因逾期視為同意，寄回運費由你負擔\n4. 賣家同意後，在 7 天內寄回並在售後進度頁按「我已寄出」；逾期未寄回，案件會結束且不退款\n5. 賣家收到後確認退款；在期限內沒有確認，就視為收到並全額退款\n\n📦 沒收到商品：\n• 出貨日起超過最長配送天數、且還沒確認收貨時，可以在同一個入口回報，每筆訂單最多 2 次\n• 賣家同意，或 3 天內沒有回覆，就全額退款；賣家也可以附理由拒絕\n\n💰 退款：\n• 賣家收到退貨後最多可扣可退金額的 50%，扣款時必須說明原因並附照片\n• 退款依原付款方式退回")
+	return uitext.CatalogMessage("assistant.return_policy.facts", uitext.ZhTW, "📋 退貨條件：\n• 商品已出貨、訂單尚未完成時可以申請；訂單完成後無法申請\n• 退貨以整筆訂單為單位，每筆訂單最多申請 2 次\n\n📝 申請步驟：\n1. 到「我的訂單」打開訂單，按「有問題？」\n2. 選擇收到了想退貨退款，再選原因；可補充說明並上傳最多 3 張照片\n3. 賣家在 3 天內回覆。瑕疵、寄錯、與描述不符逾期未回覆會直接全額退款，不用寄回；其他原因逾期視為同意，寄回運費由你負擔\n4. 賣家同意後，在 7 天內寄回並在售後進度頁按「我已寄出」；逾期未寄回，案件會結束且不退款\n5. 賣家收到後確認退款；在期限內沒有確認，就視為收到並全額退款\n\n📦 沒收到商品：\n• 出貨日起超過最長配送天數、且還沒確認收貨時，可以在同一個入口回報，每筆訂單最多 2 次\n• 賣家同意，或 3 天內沒有回覆，就全額退款；賣家也可以附理由拒絕\n\n💰 退款：\n• 賣家收到退貨後最多可扣可退金額的 50%，扣款時必須說明原因並附照片\n• 退款依原付款方式退回")
 }
 
 func ReturnPolicyTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "🔄 How to request a return:")
+		return uitext.CatalogMessage("assistant.return_policy.title", uitext.EN, "🔄 How to request a return:")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "🔄 退貨申請流程說明：")
+	return uitext.CatalogMessage("assistant.return_policy.title", uitext.ZhTW, "🔄 退貨申請流程說明：")
 }

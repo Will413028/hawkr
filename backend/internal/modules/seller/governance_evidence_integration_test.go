@@ -15,6 +15,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -390,7 +391,7 @@ func TestOnlyStoresThatWereEverPublicCanBeReported(t *testing.T) {
 	}
 	never, missing := submit(s.StoreID), submit(s.StoreID+1000)
 	var a, b *apperr.Error
-	if !errors.As(never, &a) || !errors.As(missing, &b) || a.Kind() != apperr.KindNotFound || a.Message() != b.Message() {
+	if !errors.As(never, &a) || !errors.As(missing, &b) || a.Kind() != apperr.KindNotFound || a.DeveloperMessage() != b.DeveloperMessage() || errsentence.Of(a) != errsentence.Of(b) {
 		t.Fatalf("從沒公開過的店要與不存在的店相同：%v / %v", never, missing)
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.reports"); n != 0 {

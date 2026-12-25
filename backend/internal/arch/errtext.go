@@ -132,7 +132,7 @@ func errTextReadsSentence(f *types.Func) bool {
 	case strings.HasSuffix(pkg, "internal/platform/uitext"):
 		return name == "Message.String"
 	case strings.HasSuffix(pkg, "internal/platform/apperr"):
-		return name == "Error.Message" || name == "FieldViolation.Message"
+		return name == "Error.DeveloperMessage" || name == "FieldViolation.DeveloperMessage"
 	}
 	return false
 }

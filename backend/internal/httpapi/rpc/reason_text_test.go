@@ -85,7 +85,7 @@ func TestAnErrorWithoutAReasonKeepsTheCurrentLocalizedText(t *testing.T) {
 	err := apperr.ForUser(apperr.KindNotFound, uitext.TestMessage(uitext.ZhTW, "找不到商品"))
 	ce := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), err)
 	locale, text := localizedOf(t, ce)
-	if ce.Message() != "找不到商品" || locale != "zh-TW" || text != "找不到商品" {
+	if ce.Message() != "test_message" || locale != "zh-TW" || text != "找不到商品" {
 		t.Fatalf("無 reason 的錯誤 = %q %q %q", ce.Message(), locale, text)
 	}
 }

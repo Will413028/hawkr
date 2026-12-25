@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 func TestTerminationViolationRequirementIsTheSameRuleAsCreateMeasure(t *testing.T) {
@@ -38,7 +39,7 @@ func TestTerminationViolationRequirementIsTheSameRuleAsCreateMeasure(t *testing.
 		}
 	}
 	err := validateTermination(&model.CreateMeasureInput{Kind: model.MeasureTermination, Termination: &model.TerminationBasis{Ground: model.GroundMaterialBreach}})
-	if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("已存在 %d 日以上", int(model.MaterialBreachCure/(24*time.Hour)))) {
+	if err == nil || !strings.Contains(errsentence.Of(err), fmt.Sprintf("已存在 %d 日以上", int(model.MaterialBreachCure/(24*time.Hour)))) {
 		t.Errorf("錯誤句要帶 MaterialBreachCure 的天數：%v", err)
 	}
 	cited := []uuid.UUID{uuid.MustParse("0190a000-0000-7000-8000-000000000001")}

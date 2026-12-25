@@ -342,7 +342,8 @@ func TestAnEmptyImageAnswersInTheRequestLocale(t *testing.T) {
 	if !errors.As(err, &ae) {
 		t.Fatalf("err = %v", err)
 	}
-	sentence, locale, ok := ae.UserSentence()
+	message, ok := ae.UserSentence()
+	sentence, locale := message.String(), message.Lang()
 	if !ok || locale != uitext.EN || strings.ContainsFunc(sentence, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
 		t.Fatalf("sentence = %q %q %v", sentence, locale, ok)
 	}

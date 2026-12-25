@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/textfilter"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 type orders struct {
@@ -109,7 +110,7 @@ func TestSubmitForeignOrderIsIndistinguishableFromAbsent(t *testing.T) {
 	if apperr.KindOf(err) != apperr.KindNotFound || model.ReasonOf(err) != model.ReasonOrderNotFound {
 		t.Fatalf("別人且已完成的訂單要是 NotFound：%v", err)
 	}
-	if err.Error() != absent.Error() || apperr.KindOf(err) != apperr.KindOf(absent) || model.ReasonOf(err) != model.ReasonOf(absent) {
+	if err.Error() != absent.Error() || errsentence.Of(err) != errsentence.Of(absent) || apperr.KindOf(err) != apperr.KindOf(absent) || model.ReasonOf(err) != model.ReasonOf(absent) {
 		t.Fatalf("要與不存在的訂單一致：%v vs %v", err, absent)
 	}
 

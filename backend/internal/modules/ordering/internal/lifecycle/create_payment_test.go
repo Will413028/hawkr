@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 var createPaymentNow = time.Date(2026, 12, 10, 8, 30, 0, 0, time.UTC)
@@ -81,7 +82,7 @@ func TestCreatePaymentHidesWhetherAnOrderExists(t *testing.T) {
 			t.Parallel()
 			svc, _, payments := createPaymentService(t, payableRow("O-A", 10, 20, 500), payableRow("O-OTHER", 11, 20, 500))
 			_, err := svc.CreatePayment(context.Background(), 10, orderNos)
-			if apperr.KindOf(err) != apperr.KindNotFound || err.Error() != apperr.ForUser(apperr.KindNotFound, text.OrderingOrderNotFound(uitext.ZhTW)).Error() {
+			if apperr.KindOf(err) != apperr.KindNotFound || err.Error() != apperr.ForUser(apperr.KindNotFound, text.OrderingOrderNotFound(uitext.ZhTW)).Error() || errsentence.Of(err) != errsentence.Of(apperr.ForUser(apperr.KindNotFound, text.OrderingOrderNotFound(uitext.ZhTW))) {
 				t.Fatalf("err = %v, want NotFound", err)
 			}
 			if len(payments.created) != 0 {
@@ -154,7 +155,8 @@ func TestCreatePaymentAnswersAnEmptyRequestInTheRequestLocale(t *testing.T) {
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput {
 		t.Fatalf("err = %v", err)
 	}
-	sentence, locale, ok := ae.UserSentence()
+	message, ok := ae.UserSentence()
+	sentence, locale := message.String(), message.Lang()
 	if !ok || locale != uitext.EN || sentence != text.OrderingPaymentOrdersRequired(uitext.EN).String() {
 		t.Fatalf("sentence = %q (%s), %v", sentence, locale, ok)
 	}

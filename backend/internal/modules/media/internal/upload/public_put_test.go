@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 func tinyPNG(t *testing.T) []byte {
@@ -60,7 +61,7 @@ func TestPreparePublic_EnforcesTheSizeLimitOnActualBytes(t *testing.T) {
 	head := tinyPNG(t)[:16]
 	big := io.MultiReader(bytes.NewReader(head), io.LimitReader(zeroReader{}, model.MaxPublicUploadSize+1-int64(len(head))))
 	_, err := newSlots().preparePublic(t.Context(), big)
-	if apperr.KindOf(err) != apperr.KindInvalidInput || !strings.Contains(err.Error(), "大小超過上限") {
+	if apperr.KindOf(err) != apperr.KindInvalidInput || !strings.Contains(errsentence.Of(err), "大小超過上限") {
 		t.Fatalf("err = %v，預期超過大小上限的 invalid_input", err)
 	}
 }

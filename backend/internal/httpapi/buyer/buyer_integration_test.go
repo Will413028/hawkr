@@ -72,6 +72,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 )
 
@@ -493,7 +494,7 @@ func TestConnectAddressOwnershipAndPaging(t *testing.T) {
 		missing := action("999999999")
 		wantCode(t, owned, connect.CodeNotFound, "")
 		wantCode(t, missing, connect.CodeNotFound, "")
-		if owned.Error() != missing.Error() {
+		if owned.Error() != missing.Error() || errsentence.Of(owned) != errsentence.Of(missing) {
 			t.Fatalf("ownership leaked: owned=%v missing=%v", owned, missing)
 		}
 	}

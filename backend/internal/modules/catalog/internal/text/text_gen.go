@@ -10,31 +10,31 @@ import (
 func EvidenceImageUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This product image is unavailable for takedown evidence. Check that the image is still available.")
+		return uitext.CatalogMessage("catalog.evidence.image_unavailable", uitext.EN, "This product image is unavailable for takedown evidence. Check that the image is still available.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "商品圖片目前無法作為下架證據，請確認圖片仍可使用")
+	return uitext.CatalogMessage("catalog.evidence.image_unavailable", uitext.ZhTW, "商品圖片目前無法作為下架證據，請確認圖片仍可使用")
 }
 
 func GalleryActiveRequiresImage(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "An active product needs at least one gallery image.")
+		return uitext.CatalogMessage("catalog.gallery.active_requires_image", uitext.EN, "An active product needs at least one gallery image.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "上架中的商品至少要有一張主圖")
+	return uitext.CatalogMessage("catalog.gallery.active_requires_image", uitext.ZhTW, "上架中的商品至少要有一張主圖")
 }
 
 func StockBelowZero(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The stock cannot go below 0 after the adjustment.")
+		return uitext.CatalogMessage("catalog.stock.below_zero", uitext.EN, "The stock cannot go below 0 after the adjustment.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "調整後的庫存不得小於 0")
+	return uitext.CatalogMessage("catalog.stock.below_zero", uitext.ZhTW, "調整後的庫存不得小於 0")
 }
 
 func StockQuantityInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The stock quantity is not valid.")
+		return uitext.CatalogMessage("catalog.stock.quantity_invalid", uitext.EN, "The stock quantity is not valid.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "庫存的數量不合法")
+	return uitext.CatalogMessage("catalog.stock.quantity_invalid", uitext.ZhTW, "庫存的數量不合法")
 }

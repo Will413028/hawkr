@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 var textLocales = []uitext.Locale{uitext.ZhTW, uitext.EN}
@@ -73,10 +74,10 @@ func TestOpeningErrorMessageEqualsTheAvailabilityMessage(t *testing.T) {
 		if !errors.As(err, &ae) {
 			t.Errorf("%s：沒有錯誤", b)
 		} else if ae.Reason != (apperr.Reason{}) {
-			if strings.Contains(err.Error(), msg) {
+			if strings.Contains(err.Error(), msg) || errsentence.Of(err) != "" {
 				t.Errorf("%s：帶 reason 的錯誤 %v 的訊息要是英文開發者訊息，不含使用者句子 %q", b, err, msg)
 			}
-		} else if !strings.Contains(err.Error(), msg) {
+		} else if !strings.Contains(errsentence.Of(err), msg) {
 			t.Errorf("%s：錯誤 %v 不含可用性句子 %q", b, err, msg)
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -133,6 +134,12 @@ func (c errorCodec) Encode(err error) ([]byte, error) {
 		}
 		details = append(details, v)
 	}
+	var ae *apperr.Error
+	if errors.As(err, &ae) {
+		if _, ok := ae.UserSentence(); ok {
+			composable = false
+		}
+	}
 	for _, v := range details {
 		if _, ok := v.(*errdetails.LocalizedMessage); ok && composable {
 			continue
@@ -165,6 +172,7 @@ func decodeError(ctx context.Context, b []byte) (error, error) {
 	}
 	stored := errors.New(st.GetMessage())
 	ce := connect.NewError(connect.Code(st.GetCode()), stored) //nolint:gosec // 存入時就是 connect.Code
+	hasLocalized := slices.ContainsFunc(st.GetDetails(), func(a *anypb.Any) bool { return a.MessageIs(&errdetails.LocalizedMessage{}) })
 	for _, a := range st.GetDetails() {
 		d, err := connect.NewErrorDetail(a)
 		if err != nil {
@@ -175,7 +183,7 @@ func decodeError(ctx context.Context, b []byte) (error, error) {
 		if err != nil {
 			return nil, err
 		}
-		if info, ok := v.(*errdetails.ErrorInfo); ok && info.GetDomain() == errorDomain {
+		if info, ok := v.(*errdetails.ErrorInfo); ok && !hasLocalized && info.GetDomain() == errorDomain {
 			if m, ok := text.Reason(uitext.LocaleFrom(ctx), info.GetReason(), info.GetMetadata()); ok {
 				addDetail(ce, LocalizedMessage(m))
 			}

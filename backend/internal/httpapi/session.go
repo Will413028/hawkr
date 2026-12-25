@@ -124,7 +124,7 @@ func writePermissionDenied(w http.ResponseWriter, r *http.Request, err error) {
 	var ae *apperr.Error
 	hasText := false
 	if errors.As(err, &ae) {
-		_, _, sentence := ae.UserSentence()
+		_, sentence := ae.UserSentence()
 		hasText = sentence || ae.Reason != (apperr.Reason{})
 	}
 	var generic uitext.Message

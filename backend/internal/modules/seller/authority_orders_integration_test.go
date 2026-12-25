@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -82,8 +83,8 @@ func wantInvalid(t *testing.T, err error, field, sentence string) {
 	if got := invalidFields(t, err); !slices.Contains(got, field) {
 		t.Fatalf("要指到欄位 %s：%v", field, got)
 	}
-	if !strings.Contains(err.Error(), sentence) {
-		t.Fatalf("訊息要含 %q：%v", sentence, err)
+	if !strings.Contains(errsentence.Of(err), sentence) {
+		t.Fatalf("訊息要含 %q：%v（%q）", sentence, err, errsentence.Of(err))
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 func (f *fixture) lastActive(t *testing.T, id uuid.UUID) time.Time {
@@ -50,7 +51,7 @@ func TestAnotherAdminsSessionIsIndistinguishableFromAMissingOne(t *testing.T) {
 		if d, ok := DelegationDenialOf(err); !ok || d.Denial != DenialSessionNotFound {
 			t.Fatalf("%s = %v，預期找不到", name, err)
 		}
-		if err.Error() != missingRead.Error() {
+		if err.Error() != missingRead.Error() || errsentence.Of(err) != errsentence.Of(missingRead) {
 			t.Errorf("%s 的錯誤 %q 與不存在的 %q 不同", name, err, missingRead)
 		}
 	}

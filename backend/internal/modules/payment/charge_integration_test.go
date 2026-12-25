@@ -500,8 +500,8 @@ func TestGetPaymentReturnsTheSecretOnlyWhileAwaitingAndOnlyToTheOwner(t *testing
 	if !errors.As(err, &unavailable) || unavailable.Kind() != apperr.KindUnavailable {
 		t.Fatalf("provider 讀取失敗：%v", err)
 	}
-	if sentence, locale, ok := unavailable.UserSentence(); !ok || locale != uitext.EN || sentence != text.PaymentPaymentInfoUnavailable(uitext.EN).String() {
-		t.Fatalf("使用者句 = %q（%s），%v", sentence, locale, ok)
+	if sentence, ok := unavailable.UserSentence(); !ok || sentence.Lang() != uitext.EN || sentence.String() != text.PaymentPaymentInfoUnavailable(uitext.EN).String() {
+		t.Fatalf("使用者句 = %q（%s），%v", sentence, sentence.Lang(), ok)
 	}
 	must(t, f.fake.Settle(f.externalOf(t, "O-8"), PaymentStateProcessing, f.now))
 	before := len(f.paymentIDs(t, kindChargeSync))

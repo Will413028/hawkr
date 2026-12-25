@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 func constsOf(t *testing.T, typeName string) []string {
@@ -96,7 +97,7 @@ func TestEveryReasonHasExactlyOneSentenceSource(t *testing.T) {
 func TestContractReasonErrorsCarryAnEnglishDeveloperMessage(t *testing.T) {
 	err := Precondition(uitext.WithLocale(context.Background(), uitext.ZhTW), ReasonIssueLimitReached)
 	var ae *apperr.Error
-	if !errors.As(err, &ae) || ae.Message() != "coupon: issue limit reached" || ReasonOf(err) != ReasonIssueLimitReached {
+	if !errors.As(err, &ae) || ae.DeveloperMessage() != "coupon: issue limit reached" || ReasonOf(err) != ReasonIssueLimitReached {
 		t.Errorf("err = %v reason=%q", err, ReasonOf(err))
 	}
 }
@@ -128,13 +129,17 @@ func TestErrorsCarryTheLocaleTheSentenceWasProducedIn(t *testing.T) {
 			"invalid":      Invalid(ctx, "Title", InvalidTitleLength),
 		} {
 			var ae *apperr.Error
-			if !errors.As(err, &ae) || ae.Locale() != l {
+			if !errors.As(err, &ae) {
+				t.Errorf("%s（%s）：%v", name, l, err)
+				continue
+			}
+			if sentence, ok := ae.UserSentence(); !ok || sentence.Lang() != l {
 				t.Errorf("%s（%s）：錯誤的語系 = %v", name, l, err)
 			}
 		}
 	}
-	zh := Precondition(uitext.WithLocale(context.Background(), uitext.ZhTW), ReasonVoucherUnavailable).Error()
-	en := Precondition(uitext.WithLocale(context.Background(), uitext.EN), ReasonVoucherUnavailable).Error()
+	zh := errsentence.Of(Precondition(uitext.WithLocale(context.Background(), uitext.ZhTW), ReasonVoucherUnavailable))
+	en := errsentence.Of(Precondition(uitext.WithLocale(context.Background(), uitext.EN), ReasonVoucherUnavailable))
 	if zh == en {
 		t.Errorf("en 的請求應拿到不同於 zh-TW 的句子：%q", en)
 	}

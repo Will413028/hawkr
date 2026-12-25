@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -268,7 +269,7 @@ func TestCreateTerminationValidates(t *testing.T) {
 			in.Termination.SourceMeasureID = &sourceID
 		})
 		var ae *apperr.Error
-		if !errors.As(err, &ae) || ae.Message() != want {
+		if !errors.As(err, &ae) || errsentence.Of(ae) != want {
 			t.Errorf("%s：訊息 %v，要 %q", ground, err, want)
 		}
 	}
@@ -460,7 +461,7 @@ func TestTerminationOnAnAccountWithoutACurrentStint(t *testing.T) {
 	accountID, first := f.open(t)
 	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
 	must(t, err)
-	if _, err := f.createTermination(first.StoreID, GroundNotice, nil); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), "店家已關閉。") {
+	if _, err := f.createTermination(first.StoreID, GroundNotice, nil); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "店家已關閉。") {
 		t.Fatalf("預告終止只能建在開著的店：%v", err)
 	}
 	m := f.terminate(t, first.StoreID, GroundFraud)
@@ -473,7 +474,7 @@ func TestTerminationOnAnAccountWithoutACurrentStint(t *testing.T) {
 	must(t, err)
 	second, err := f2.module.Apply(ctx, validApply(account2))
 	must(t, err)
-	if _, err := f2.createTermination(a.StoreID, GroundFraud, nil); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), "店家已關閉，帳號有較新的店家。") {
+	if _, err := f2.createTermination(a.StoreID, GroundFraud, nil); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "店家已關閉，帳號有較新的店家。") {
 		t.Fatalf("帳號有較新的 stint 時，建在舊 stint 上要 failed_precondition：%v", err)
 	}
 	if got := f2.terminate(t, second.StoreID, GroundFraud); got.StoreID != second.StoreID {

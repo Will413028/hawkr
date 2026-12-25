@@ -14,6 +14,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/seller"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/seller/sellerconnect"
+	"github.com/Will413028/hawkr/backend/internal/legacy/legacymsg"
 	"github.com/Will413028/hawkr/backend/internal/legacy/sellerreason"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -63,11 +64,11 @@ func New(m *seller.Module, ratings Ratings, followers Followers, log *slog.Logge
 func failure(err error) (int32, string, error) {
 	switch apperr.KindOf(err) {
 	case apperr.KindNotFound:
-		return 404, err.Error(), nil
+		return 404, legacymsg.Of(err), nil
 	case apperr.KindInvalidInput:
-		return 400, err.Error(), nil
+		return 400, legacymsg.Of(err), nil
 	case apperr.KindFailedPrecondition:
-		return 428, err.Error(), nil
+		return 428, legacymsg.Of(err), nil
 	case apperr.KindInternal, apperr.KindVersionConflict, apperr.KindAlreadyExists, apperr.KindUnauthenticated,
 		apperr.KindPermissionDenied, apperr.KindUnavailable, apperr.KindResourceExhausted:
 		return 0, "", err

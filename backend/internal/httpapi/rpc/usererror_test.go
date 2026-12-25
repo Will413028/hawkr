@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -150,7 +151,8 @@ func TestATypedSentenceKeepsReasonMetadataAndRetryAfter(t *testing.T) {
 	ae := apperr.DeveloperOnly(apperr.KindResourceExhausted, "quota used up").On("A").
 		WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "3").WithRetryAfter(time.Minute)
 	got := userCopy(ae, uitext.TestMessage(uitext.EN, "Try later"))
-	sentence, locale, ok := got.UserSentence()
+	message, ok := got.UserSentence()
+	sentence, locale := message.String(), message.Lang()
 	if !ok || sentence != "Try later" || locale != uitext.EN {
 		t.Errorf("使用者句 = %q %q %v", sentence, locale, ok)
 	}
@@ -159,5 +161,39 @@ func TestATypedSentenceKeepsReasonMetadataAndRetryAfter(t *testing.T) {
 	}
 	if fields := got.FieldViolations(); len(fields) != 1 || fields[0].Field != "A" {
 		t.Errorf("欄位 = %+v", fields)
+	}
+}
+
+func TestMessageAndDescriptionDoNotFollowTheRequestLocale(t *testing.T) {
+	for name, build := range map[string]func(uitext.Locale) error{
+		"模組錯誤": func(l uitext.Locale) error {
+			return paths(apperr.ForUser(apperr.KindInvalidInput, text.CommonDateInvalid(l)).On("A"))
+		},
+		"傳輸層錯誤": func(l uitext.Locale) error {
+			return userError(connect.CodeUnauthenticated, CommonText(uitext.WithLocale(context.Background(), l), connect.CodeUnauthenticated))
+		},
+	} {
+		got := map[uitext.Locale]wireError{}
+		for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
+			got[l] = wireOf(t, uitext.WithLocale(context.Background(), l), build(l))
+		}
+		zh, en := got[uitext.ZhTW], got[uitext.EN]
+		if zh.message == "" || zh.message != en.message || hasHan(zh.message) {
+			t.Errorf("%s：message zh-TW=%q en=%q，要是同一個代號", name, zh.message, en.message)
+		}
+		if zh.localized == "" || zh.localized == en.localized {
+			t.Errorf("%s：LocalizedMessage zh-TW=%q en=%q，要依語系不同", name, zh.localized, en.localized)
+		}
+		if len(zh.fields) != len(en.fields) {
+			t.Fatalf("%s：欄位 %v / %v", name, zh.fields, en.fields)
+		}
+		for i, f := range zh.fields {
+			if f.GetDescription() != zh.message || en.fields[i].GetDescription() != zh.message {
+				t.Errorf("%s：description zh-TW=%q en=%q", name, f.GetDescription(), en.fields[i].GetDescription())
+			}
+			if f.GetLocalizedMessage().GetMessage() == en.fields[i].GetLocalizedMessage().GetMessage() {
+				t.Errorf("%s：欄位的 LocalizedMessage 沒有依語系不同：%q", name, f.GetLocalizedMessage().GetMessage())
+			}
+		}
 	}
 }

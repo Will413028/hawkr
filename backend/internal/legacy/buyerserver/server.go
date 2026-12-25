@@ -12,6 +12,7 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/buyer"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/buyer/buyerconnect"
+	"github.com/Will413028/hawkr/backend/internal/legacy/legacymsg"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
@@ -42,11 +43,11 @@ var errUnknownTown = errors.New("unknown town code")
 func failure(err error) (int32, string, error) {
 	switch apperr.KindOf(err) {
 	case apperr.KindNotFound:
-		return 404, err.Error(), nil
+		return 404, legacymsg.Of(err), nil
 	case apperr.KindInvalidInput:
-		return 400, err.Error(), nil
+		return 400, legacymsg.Of(err), nil
 	case apperr.KindFailedPrecondition:
-		return 9203, err.Error(), nil
+		return 9203, legacymsg.Of(err), nil
 	case apperr.KindInternal, apperr.KindVersionConflict, apperr.KindAlreadyExists,
 		apperr.KindUnauthenticated, apperr.KindPermissionDenied, apperr.KindUnavailable,
 		apperr.KindResourceExhausted:

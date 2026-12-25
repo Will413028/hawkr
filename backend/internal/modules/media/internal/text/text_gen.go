@@ -12,57 +12,57 @@ import (
 func MediaAssetNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Asset not found")
+		return uitext.CatalogMessage("media.media.asset_not_found", uitext.EN, "Asset not found")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個資產")
+	return uitext.CatalogMessage("media.media.asset_not_found", uitext.ZhTW, "找不到這個資產")
 }
 
 func MediaAssetUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The asset of this upload is no longer available")
+		return uitext.CatalogMessage("media.media.asset_unavailable", uitext.EN, "The asset of this upload is no longer available")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆上傳的資產已不可用")
+	return uitext.CatalogMessage("media.media.asset_unavailable", uitext.ZhTW, "這筆上傳的資產已不可用")
 }
 
 func MediaConfirmSomeUnusable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Some images cannot be used; please upload them again")
+		return uitext.CatalogMessage("media.media.confirm_some_unusable", uitext.EN, "Some images cannot be used; please upload them again")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "有圖片無法使用，請重新上傳")
+	return uitext.CatalogMessage("media.media.confirm_some_unusable", uitext.ZhTW, "有圖片無法使用，請重新上傳")
 }
 
 func MediaImageRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Please upload an image")
+		return uitext.CatalogMessage("media.media.image_required", uitext.EN, "Please upload an image")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "請上傳圖片")
+	return uitext.CatalogMessage("media.media.image_required", uitext.ZhTW, "請上傳圖片")
 }
 
 func MediaImageUnusable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The image cannot be used; please upload it again")
+		return uitext.CatalogMessage("media.media.image_unusable", uitext.EN, "The image cannot be used; please upload it again")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "圖片無法使用，請重新上傳")
+	return uitext.CatalogMessage("media.media.image_unusable", uitext.ZhTW, "圖片無法使用，請重新上傳")
 }
 
 func MediaPublicContentEmpty(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The uploaded content is empty")
+		return uitext.CatalogMessage("media.media.public_content_empty", uitext.EN, "The uploaded content is empty")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "上傳的內容是空的")
+	return uitext.CatalogMessage("media.media.public_content_empty", uitext.ZhTW, "上傳的內容是空的")
 }
 
 func MediaPublicContentUnsupported(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Public uploads only accept JPEG, PNG, WebP and GIF images")
+		return uitext.CatalogMessage("media.media.public_content_unsupported", uitext.EN, "Public uploads only accept JPEG, PNG, WebP and GIF images")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "公開上傳只接受 JPEG、PNG、WebP、GIF 圖片")
+	return uitext.CatalogMessage("media.media.public_content_unsupported", uitext.ZhTW, "公開上傳只接受 JPEG、PNG、WebP、GIF 圖片")
 }
 
 type MediaPublicUploadTooLargeArgs struct {
@@ -72,17 +72,17 @@ type MediaPublicUploadTooLargeArgs struct {
 func MediaPublicUploadTooLarge(l uitext.Locale, a MediaPublicUploadTooLargeArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The upload exceeds the "+strconv.Itoa(a.Max)+"-byte limit")
+		return uitext.CatalogMessage("media.media.public_upload_too_large", uitext.EN, "The upload exceeds the "+strconv.Itoa(a.Max)+"-byte limit")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "上傳的大小超過上限 "+strconv.Itoa(a.Max)+" 位元組")
+	return uitext.CatalogMessage("media.media.public_upload_too_large", uitext.ZhTW, "上傳的大小超過上限 "+strconv.Itoa(a.Max)+" 位元組")
 }
 
 func MediaSecureBusy(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Too many secure uploads are being processed; please try again shortly")
+		return uitext.CatalogMessage("media.media.secure_busy", uitext.EN, "Too many secure uploads are being processed; please try again shortly")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "同時處理的機敏上傳太多，請稍後再試")
+	return uitext.CatalogMessage("media.media.secure_busy", uitext.ZhTW, "同時處理的機敏上傳太多，請稍後再試")
 }
 
 type MediaSecureChunkIndexMismatchArgs struct {
@@ -92,9 +92,9 @@ type MediaSecureChunkIndexMismatchArgs struct {
 func MediaSecureChunkIndexMismatch(l uitext.Locale, a MediaSecureChunkIndexMismatchArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Chunk index mismatch; the next chunk is "+strconv.Itoa(a.Next))
+		return uitext.CatalogMessage("media.media.secure_chunk_index_mismatch", uitext.EN, "Chunk index mismatch; the next chunk is "+strconv.Itoa(a.Next))
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "段序號不符，下一段是 "+strconv.Itoa(a.Next))
+	return uitext.CatalogMessage("media.media.secure_chunk_index_mismatch", uitext.ZhTW, "段序號不符，下一段是 "+strconv.Itoa(a.Next))
 }
 
 type MediaSecureChunkLengthMismatchArgs struct {
@@ -104,33 +104,33 @@ type MediaSecureChunkLengthMismatchArgs struct {
 func MediaSecureChunkLengthMismatch(l uitext.Locale, a MediaSecureChunkLengthMismatchArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This chunk must be exactly "+strconv.Itoa(a.Expected)+" bytes")
+		return uitext.CatalogMessage("media.media.secure_chunk_length_mismatch", uitext.EN, "This chunk must be exactly "+strconv.Itoa(a.Expected)+" bytes")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這一段必須剛好 "+strconv.Itoa(a.Expected)+" 位元組")
+	return uitext.CatalogMessage("media.media.secure_chunk_length_mismatch", uitext.ZhTW, "這一段必須剛好 "+strconv.Itoa(a.Expected)+" 位元組")
 }
 
 func MediaSecureContentEmpty(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The uploaded content is empty")
+		return uitext.CatalogMessage("media.media.secure_content_empty", uitext.EN, "The uploaded content is empty")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "上傳的內容是空的")
+	return uitext.CatalogMessage("media.media.secure_content_empty", uitext.ZhTW, "上傳的內容是空的")
 }
 
 func MediaSecureContentUnsupported(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Secure uploads accept only PDF and JPEG, PNG, WebP or GIF images")
+		return uitext.CatalogMessage("media.media.secure_content_unsupported", uitext.EN, "Secure uploads accept only PDF and JPEG, PNG, WebP or GIF images")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "機敏上傳只接受 PDF 與 JPEG、PNG、WebP、GIF 圖片")
+	return uitext.CatalogMessage("media.media.secure_content_unsupported", uitext.ZhTW, "機敏上傳只接受 PDF 與 JPEG、PNG、WebP、GIF 圖片")
 }
 
 func MediaSecurePreviewUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This upload cannot be previewed right now")
+		return uitext.CatalogMessage("media.media.secure_preview_unavailable", uitext.EN, "This upload cannot be previewed right now")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆上傳現在不能預覽")
+	return uitext.CatalogMessage("media.media.secure_preview_unavailable", uitext.ZhTW, "這筆上傳現在不能預覽")
 }
 
 type MediaSecureSizeMismatchArgs struct {
@@ -140,9 +140,9 @@ type MediaSecureSizeMismatchArgs struct {
 func MediaSecureSizeMismatch(l uitext.Locale, a MediaSecureSizeMismatchArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The uploaded byte count does not match the declared "+strconv.Itoa(a.Size)+" bytes")
+		return uitext.CatalogMessage("media.media.secure_size_mismatch", uitext.EN, "The uploaded byte count does not match the declared "+strconv.Itoa(a.Size)+" bytes")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "上傳的位元組數與宣告的 "+strconv.Itoa(a.Size)+" 位元組不符")
+	return uitext.CatalogMessage("media.media.secure_size_mismatch", uitext.ZhTW, "上傳的位元組數與宣告的 "+strconv.Itoa(a.Size)+" 位元組不符")
 }
 
 type MediaSecureSizeOutOfRangeArgs struct {
@@ -152,73 +152,73 @@ type MediaSecureSizeOutOfRangeArgs struct {
 func MediaSecureSizeOutOfRange(l uitext.Locale, a MediaSecureSizeOutOfRangeArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The secure upload size must be between 1 and "+strconv.Itoa(a.Max)+" bytes")
+		return uitext.CatalogMessage("media.media.secure_size_out_of_range", uitext.EN, "The secure upload size must be between 1 and "+strconv.Itoa(a.Max)+" bytes")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "機敏上傳的大小必須在 1 到 "+strconv.Itoa(a.Max)+" 位元組之間")
+	return uitext.CatalogMessage("media.media.secure_size_out_of_range", uitext.ZhTW, "機敏上傳的大小必須在 1 到 "+strconv.Itoa(a.Max)+" 位元組之間")
 }
 
 func MediaUploadAlreadyUsed(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This upload has already been used; please upload it again")
+		return uitext.CatalogMessage("media.media.upload_already_used", uitext.EN, "This upload has already been used; please upload it again")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆上傳已經被使用過，請重新上傳")
+	return uitext.CatalogMessage("media.media.upload_already_used", uitext.ZhTW, "這筆上傳已經被使用過，請重新上傳")
 }
 
 func MediaUploadContentTypeUnsupported(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Unsupported image type; only JPEG, PNG, WebP and GIF are accepted")
+		return uitext.CatalogMessage("media.media.upload_content_type_unsupported", uitext.EN, "Unsupported image type; only JPEG, PNG, WebP and GIF are accepted")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "不支援的圖片型別，只接受 JPEG、PNG、WebP、GIF")
+	return uitext.CatalogMessage("media.media.upload_content_type_unsupported", uitext.ZhTW, "不支援的圖片型別，只接受 JPEG、PNG、WebP、GIF")
 }
 
 func MediaUploadExpired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This upload has expired")
+		return uitext.CatalogMessage("media.media.upload_expired", uitext.EN, "This upload has expired")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆上傳已過期")
+	return uitext.CatalogMessage("media.media.upload_expired", uitext.ZhTW, "這筆上傳已過期")
 }
 
 func MediaUploadMd5Invalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The upload MD5 must be base64 of 16 bytes")
+		return uitext.CatalogMessage("media.media.upload_md5_invalid", uitext.EN, "The upload MD5 must be base64 of 16 bytes")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "上傳的 MD5 必須是 16 位元組的 base64")
+	return uitext.CatalogMessage("media.media.upload_md5_invalid", uitext.ZhTW, "上傳的 MD5 必須是 16 位元組的 base64")
 }
 
 func MediaUploadNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Upload not found")
+		return uitext.CatalogMessage("media.media.upload_not_found", uitext.EN, "Upload not found")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆上傳")
+	return uitext.CatalogMessage("media.media.upload_not_found", uitext.ZhTW, "找不到這筆上傳")
 }
 
 func MediaUploadNotReady(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This upload has not finished processing")
+		return uitext.CatalogMessage("media.media.upload_not_ready", uitext.EN, "This upload has not finished processing")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆上傳還沒處理完成")
+	return uitext.CatalogMessage("media.media.upload_not_ready", uitext.ZhTW, "這筆上傳還沒處理完成")
 }
 
 func MediaUploadProcessing(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This upload is still being processed")
+		return uitext.CatalogMessage("media.media.upload_processing", uitext.EN, "This upload is still being processed")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆上傳正在被處理")
+	return uitext.CatalogMessage("media.media.upload_processing", uitext.ZhTW, "這筆上傳正在被處理")
 }
 
 func MediaUploadRejected(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This upload was rejected and cannot be confirmed")
+		return uitext.CatalogMessage("media.media.upload_rejected", uitext.EN, "This upload was rejected and cannot be confirmed")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆上傳被拒絕，不能確認")
+	return uitext.CatalogMessage("media.media.upload_rejected", uitext.ZhTW, "這筆上傳被拒絕，不能確認")
 }
 
 type MediaUploadSizeTooLargeArgs struct {
@@ -228,39 +228,39 @@ type MediaUploadSizeTooLargeArgs struct {
 func MediaUploadSizeTooLarge(l uitext.Locale, a MediaUploadSizeTooLargeArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The upload exceeds the limit of "+strconv.Itoa(a.Max)+" bytes")
+		return uitext.CatalogMessage("media.media.upload_size_too_large", uitext.EN, "The upload exceeds the limit of "+strconv.Itoa(a.Max)+" bytes")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "上傳的大小超過上限 "+strconv.Itoa(a.Max)+" 位元組")
+	return uitext.CatalogMessage("media.media.upload_size_too_large", uitext.ZhTW, "上傳的大小超過上限 "+strconv.Itoa(a.Max)+" 位元組")
 }
 
 func MediaUploadSizeZero(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The upload size must be greater than zero")
+		return uitext.CatalogMessage("media.media.upload_size_zero", uitext.EN, "The upload size must be greater than zero")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "上傳的大小必須大於零")
+	return uitext.CatalogMessage("media.media.upload_size_zero", uitext.ZhTW, "上傳的大小必須大於零")
 }
 
 func MediaUploaderInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The uploader is not valid")
+		return uitext.CatalogMessage("media.media.uploader_invalid", uitext.EN, "The uploader is not valid")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "上傳者不合法")
+	return uitext.CatalogMessage("media.media.uploader_invalid", uitext.ZhTW, "上傳者不合法")
 }
 
 func MediaVisibilityPublicRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This image must be a public image")
+		return uitext.CatalogMessage("media.media.visibility_public_required", uitext.EN, "This image must be a public image")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這張圖片必須是公開圖片")
+	return uitext.CatalogMessage("media.media.visibility_public_required", uitext.ZhTW, "這張圖片必須是公開圖片")
 }
 
 func MediaVisibilitySecureRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This file must be uploaded as a secure file; please upload it again")
+		return uitext.CatalogMessage("media.media.visibility_secure_required", uitext.EN, "This file must be uploaded as a secure file; please upload it again")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這個檔案必須以機敏上傳，請重新上傳")
+	return uitext.CatalogMessage("media.media.visibility_secure_required", uitext.ZhTW, "這個檔案必須以機敏上傳，請重新上傳")
 }

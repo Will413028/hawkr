@@ -27,7 +27,11 @@ func TestMissingRecordsSpeakTheRequestLocaleAndKeepTheirSentinel(t *testing.T) {
 		"after-sale, zh-TW": {afterSaleNotFound(context.Background()), model.ErrAfterSaleNotFound, "找不到這筆售後申請", uitext.ZhTW},
 	} {
 		var public *apperr.Error
-		if !errors.As(tc.err, &public) || public.Message() != tc.text || public.Locale() != tc.locale || apperr.KindOf(tc.err) != apperr.KindNotFound {
+		if !errors.As(tc.err, &public) {
+			t.Errorf("%s: no public error in %v", name, tc.err)
+			continue
+		}
+		if sentence, ok := public.UserSentence(); !ok || sentence.String() != tc.text || sentence.Lang() != tc.locale || apperr.KindOf(tc.err) != apperr.KindNotFound {
 			t.Errorf("%s: public error = %+v", name, public)
 		}
 		if !errors.Is(tc.err, tc.sentinel) {

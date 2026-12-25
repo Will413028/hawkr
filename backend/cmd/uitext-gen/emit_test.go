@@ -80,7 +80,7 @@ func TestGeneratedGoIsValid(t *testing.T) {
 		"func (t Text) FxNoteCount(n int) Message",
 		"func (t Text) CommonUnknown() Message",
 		"func (t Text) CommonError(code string) (Message, bool)",
-		"return CatalogMessage(ZhTW, ",
+		"return CatalogMessage(\"common.unknown\", ZhTW, ",
 		"func (t Text) AdminFxLevel(v string) (Message, bool)",
 		"func (t Text) FxBoxSize(v string) (Message, bool)",
 		"if t.staff {",

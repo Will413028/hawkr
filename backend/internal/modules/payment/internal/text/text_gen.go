@@ -12,97 +12,97 @@ import (
 func PaymentAccountClosing(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The payout account is being closed.")
+		return uitext.CatalogMessage("payment.payment.account_closing", uitext.EN, "The payout account is being closed.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶正在關閉")
+	return uitext.CatalogMessage("payment.payment.account_closing", uitext.ZhTW, "收款帳戶正在關閉")
 }
 
 func PaymentAccountDisabled(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The payment provider has disabled this payout account.")
+		return uitext.CatalogMessage("payment.payment.account_disabled", uitext.EN, "The payment provider has disabled this payout account.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶已被金流商停用")
+	return uitext.CatalogMessage("payment.payment.account_disabled", uitext.ZhTW, "收款帳戶已被金流商停用")
 }
 
 func PaymentAccountMissing(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This store does not have a payout account yet.")
+		return uitext.CatalogMessage("payment.payment.account_missing", uitext.EN, "This store does not have a payout account yet.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家還沒有收款帳戶")
+	return uitext.CatalogMessage("payment.payment.account_missing", uitext.ZhTW, "店家還沒有收款帳戶")
 }
 
 func PaymentAccountNotCreated(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The payout account has not been created yet.")
+		return uitext.CatalogMessage("payment.payment.account_not_created", uitext.EN, "The payout account has not been created yet.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶還沒有建立")
+	return uitext.CatalogMessage("payment.payment.account_not_created", uitext.ZhTW, "收款帳戶還沒有建立")
 }
 
 func PaymentAccountOtherProvider(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This payout account was not created with the current payment provider.")
+		return uitext.CatalogMessage("payment.payment.account_other_provider", uitext.EN, "This payout account was not created with the current payment provider.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶不是由目前的金流商建立")
+	return uitext.CatalogMessage("payment.payment.account_other_provider", uitext.ZhTW, "收款帳戶不是由目前的金流商建立")
 }
 
 func PaymentAccountReadUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The payout account cannot be read from the payment provider right now. Please try again later.")
+		return uitext.CatalogMessage("payment.payment.account_read_unavailable", uitext.EN, "The payout account cannot be read from the payment provider right now. Please try again later.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "暫時無法向金流商讀取收款帳戶，請稍後再試")
+	return uitext.CatalogMessage("payment.payment.account_read_unavailable", uitext.ZhTW, "暫時無法向金流商讀取收款帳戶，請稍後再試")
 }
 
 func PaymentAccountRefreshing(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The payout account is being refreshed. Please try again shortly.")
+		return uitext.CatalogMessage("payment.payment.account_refreshing", uitext.EN, "The payout account is being refreshed. Please try again shortly.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶正在重新整理，請稍後再試")
+	return uitext.CatalogMessage("payment.payment.account_refreshing", uitext.ZhTW, "收款帳戶正在重新整理，請稍後再試")
 }
 
 func PaymentAccountUnknownToProvider(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The payment provider does not have this payout account.")
+		return uitext.CatalogMessage("payment.payment.account_unknown_to_provider", uitext.EN, "The payment provider does not have this payout account.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "金流商沒有這個收款帳戶")
+	return uitext.CatalogMessage("payment.payment.account_unknown_to_provider", uitext.ZhTW, "金流商沒有這個收款帳戶")
 }
 
 func PaymentAdminAccountClosing() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶正在關閉")
+	return uitext.CatalogMessage("payment.payment.admin_account_closing", uitext.ZhTW, "收款帳戶正在關閉")
 }
 
 func PaymentAdminAccountMissing() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家還沒有收款帳戶")
+	return uitext.CatalogMessage("payment.payment.admin_account_missing", uitext.ZhTW, "店家還沒有收款帳戶")
 }
 
 func PaymentAdminAccountNotCreated() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶還沒有建立")
+	return uitext.CatalogMessage("payment.payment.admin_account_not_created", uitext.ZhTW, "收款帳戶還沒有建立")
 }
 
 func PaymentAdminOnboardingNotConfigured() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "尚未設定收款開通")
+	return uitext.CatalogMessage("payment.payment.admin_onboarding_not_configured", uitext.ZhTW, "尚未設定收款開通")
 }
 
 func PaymentAdminOrderNoLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "訂單編號長度不合")
+	return uitext.CatalogMessage("payment.payment.admin_order_no_length", uitext.ZhTW, "訂單編號長度不合")
 }
 
 func PaymentAdminPaymentMissing() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆付款")
+	return uitext.CatalogMessage("payment.payment.admin_payment_missing", uitext.ZhTW, "找不到這筆付款")
 }
 
 func PaymentAdminRefundMissing() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆退款")
+	return uitext.CatalogMessage("payment.payment.admin_refund_missing", uitext.ZhTW, "找不到這筆退款")
 }
 
 func PaymentAnomalyEvidenceRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "結案成成功需要 provider 物件 ID 作為證據")
+	return uitext.CatalogMessage("payment.payment.anomaly_evidence_required", uitext.ZhTW, "結案成成功需要 provider 物件 ID 作為證據")
 }
 
 type PaymentAnomalyNoteInvalidArgs struct {
@@ -110,111 +110,111 @@ type PaymentAnomalyNoteInvalidArgs struct {
 }
 
 func PaymentAnomalyNoteInvalid(a PaymentAnomalyNoteInvalidArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "結案備註必填，且不得超過 "+strconv.Itoa(a.Max)+" 個字元")
+	return uitext.CatalogMessage("payment.payment.anomaly_note_invalid", uitext.ZhTW, "結案備註必填，且不得超過 "+strconv.Itoa(a.Max)+" 個字元")
 }
 
 func PaymentAnomalyReasonMismatch() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "結案原因與結果不相容")
+	return uitext.CatalogMessage("payment.payment.anomaly_reason_mismatch", uitext.ZhTW, "結案原因與結果不相容")
 }
 
 func PaymentAnomalyReasonRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "結案原因必填")
+	return uitext.CatalogMessage("payment.payment.anomaly_reason_required", uitext.ZhTW, "結案原因必填")
 }
 
 func PaymentApprovalPurgePending() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家的收款帳戶正在清理中，等清理完成後才能核准")
+	return uitext.CatalogMessage("payment.payment.approval_purge_pending", uitext.ZhTW, "店家的收款帳戶正在清理中，等清理完成後才能核准")
 }
 
 func PaymentCreateKeyExpired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "建立結果不明且已超過金流商保存冪等鍵的期限；重試會建立新的收款帳戶，需要先確認金流商那邊沒有這家店的帳戶")
+	return uitext.CatalogMessage("payment.payment.create_key_expired", uitext.ZhTW, "建立結果不明且已超過金流商保存冪等鍵的期限；重試會建立新的收款帳戶，需要先確認金流商那邊沒有這家店的帳戶")
 }
 
 func PaymentCreateNotFailed() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶不是建立失敗的狀態")
+	return uitext.CatalogMessage("payment.payment.create_not_failed", uitext.ZhTW, "收款帳戶不是建立失敗的狀態")
 }
 
 func PaymentDisputeAlreadyAllocated() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個爭議已依各訂單金額分配，不能改指定")
+	return uitext.CatalogMessage("payment.payment.dispute_already_allocated", uitext.ZhTW, "這個爭議已依各訂單金額分配，不能改指定")
 }
 
 func PaymentDisputeAlreadyAssigned() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個爭議已經指定給這張訂單")
+	return uitext.CatalogMessage("payment.payment.dispute_already_assigned", uitext.ZhTW, "這個爭議已經指定給這張訂單")
 }
 
 func PaymentDisputeIdRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "爭議編號必填")
+	return uitext.CatalogMessage("payment.payment.dispute_id_required", uitext.ZhTW, "爭議編號必填")
 }
 
 func PaymentDisputeNotDebited() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個爭議還沒有扣款，不能指定訂單")
+	return uitext.CatalogMessage("payment.payment.dispute_not_debited", uitext.ZhTW, "這個爭議還沒有扣款，不能指定訂單")
 }
 
 func PaymentDisputeNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆爭議")
+	return uitext.CatalogMessage("payment.payment.dispute_not_found", uitext.ZhTW, "找不到這筆爭議")
 }
 
 func PaymentDisputeNotWon() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "爭議還沒由買家勝出，不能登記成已取回")
+	return uitext.CatalogMessage("payment.payment.dispute_not_won", uitext.ZhTW, "爭議還沒由買家勝出，不能登記成已取回")
 }
 
 func PaymentDisputeOpen() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "付款有進行中的銀行爭議，不能再退給買家")
+	return uitext.CatalogMessage("payment.payment.dispute_open", uitext.ZhTW, "付款有進行中的銀行爭議，不能再退給買家")
 }
 
 func PaymentDisputeOtherPayment() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個爭議不屬於這筆付款")
+	return uitext.CatalogMessage("payment.payment.dispute_other_payment", uitext.ZhTW, "這個爭議不屬於這筆付款")
 }
 
 func PaymentDisputeSameAbsorber() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "爭議已經是這個承擔方式")
+	return uitext.CatalogMessage("payment.payment.dispute_same_absorber", uitext.ZhTW, "爭議已經是這個承擔方式")
 }
 
 func PaymentDisputeSuperseded() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個爭議屬於已被取代的付款，不向賣家扣款")
+	return uitext.CatalogMessage("payment.payment.dispute_superseded", uitext.ZhTW, "這個爭議屬於已被取代的付款，不向賣家扣款")
 }
 
 func PaymentDuplicateRefundMissing() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆待處理的重複退款")
+	return uitext.CatalogMessage("payment.payment.duplicate_refund_missing", uitext.ZhTW, "找不到這筆待處理的重複退款")
 }
 
 func PaymentEarningsNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "No earnings were found for this order.")
+		return uitext.CatalogMessage("payment.payment.earnings_not_found", uitext.EN, "No earnings were found for this order.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這張訂單的入帳")
+	return uitext.CatalogMessage("payment.payment.earnings_not_found", uitext.ZhTW, "找不到這張訂單的入帳")
 }
 
 func PaymentEvidenceChanged() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "核對 provider 之後這筆紀錄又變動了，請重新核對")
+	return uitext.CatalogMessage("payment.payment.evidence_changed", uitext.ZhTW, "核對 provider 之後這筆紀錄又變動了，請重新核對")
 }
 
 func PaymentEvidenceMismatch() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "provider 上查到的物件與證據或這筆紀錄對不起來，不能結案成成功")
+	return uitext.CatalogMessage("payment.payment.evidence_mismatch", uitext.ZhTW, "provider 上查到的物件與證據或這筆紀錄對不起來，不能結案成成功")
 }
 
 func PaymentMixedCurrencies(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A payment can use only one currency.")
+		return uitext.CatalogMessage("payment.payment.mixed_currencies", uitext.EN, "A payment can use only one currency.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "一筆付款只能有一種幣別")
+	return uitext.CatalogMessage("payment.payment.mixed_currencies", uitext.ZhTW, "一筆付款只能有一種幣別")
 }
 
 func PaymentMoneyOutstanding() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家還有未了結的退款、撥款或銀行爭議，不能清除收款帳戶")
+	return uitext.CatalogMessage("payment.payment.money_outstanding", uitext.ZhTW, "店家還有未了結的退款、撥款或銀行爭議，不能清除收款帳戶")
 }
 
 func PaymentMovementNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆移動")
+	return uitext.CatalogMessage("payment.payment.movement_not_found", uitext.ZhTW, "找不到這筆移動")
 }
 
 func PaymentNoProviderPayment() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "付款沒有可查回的 provider 付款，不能結案成成功")
+	return uitext.CatalogMessage("payment.payment.no_provider_payment", uitext.ZhTW, "付款沒有可查回的 provider 付款，不能結案成成功")
 }
 
 func PaymentNotAnomaly() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆不在 ANOMALY，不能人工結案")
+	return uitext.CatalogMessage("payment.payment.not_anomaly", uitext.ZhTW, "這筆不在 ANOMALY，不能人工結案")
 }
 
 type PaymentNoteInvalidArgs struct {
@@ -222,147 +222,147 @@ type PaymentNoteInvalidArgs struct {
 }
 
 func PaymentNoteInvalid(a PaymentNoteInvalidArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "備註必填，且不得超過 "+strconv.Itoa(a.Max)+" 個字元")
+	return uitext.CatalogMessage("payment.payment.note_invalid", uitext.ZhTW, "備註必填，且不得超過 "+strconv.Itoa(a.Max)+" 個字元")
 }
 
 func PaymentNothingUnpaid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這張訂單應收沒有可以登記的未撥金額")
+	return uitext.CatalogMessage("payment.payment.nothing_unpaid", uitext.ZhTW, "這張訂單應收沒有可以登記的未撥金額")
 }
 
 func PaymentOnboardingNotConfigured(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Payout account setup is not available yet.")
+		return uitext.CatalogMessage("payment.payment.onboarding_not_configured", uitext.EN, "Payout account setup is not available yet.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "尚未設定收款開通")
+	return uitext.CatalogMessage("payment.payment.onboarding_not_configured", uitext.ZhTW, "尚未設定收款開通")
 }
 
 func PaymentOnboardingUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The payout account cannot be set up right now.")
+		return uitext.CatalogMessage("payment.payment.onboarding_unavailable", uitext.EN, "The payout account cannot be set up right now.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "目前無法開通收款帳戶")
+	return uitext.CatalogMessage("payment.payment.onboarding_unavailable", uitext.ZhTW, "目前無法開通收款帳戶")
 }
 
 func PaymentOrderChanged(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The order changed after the payment was created.")
+		return uitext.CatalogMessage("payment.payment.order_changed", uitext.EN, "The order changed after the payment was created.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "訂單內容在付款建立之後變動了")
+	return uitext.CatalogMessage("payment.payment.order_changed", uitext.ZhTW, "訂單內容在付款建立之後變動了")
 }
 
 func PaymentOrderNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This order could not be found.")
+		return uitext.CatalogMessage("payment.payment.order_not_found", uitext.EN, "This order could not be found.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這張訂單")
+	return uitext.CatalogMessage("payment.payment.order_not_found", uitext.ZhTW, "找不到這張訂單")
 }
 
 func PaymentOrderNotInDispute() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這張訂單不屬於這筆爭議的付款")
+	return uitext.CatalogMessage("payment.payment.order_not_in_dispute", uitext.ZhTW, "這張訂單不屬於這筆爭議的付款")
 }
 
 func PaymentOrderNotPayable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This order cannot be paid right now.")
+		return uitext.CatalogMessage("payment.payment.order_not_payable", uitext.EN, "This order cannot be paid right now.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "訂單目前不能付款")
+	return uitext.CatalogMessage("payment.payment.order_not_payable", uitext.ZhTW, "訂單目前不能付款")
 }
 
 func PaymentOrderReceivableMissing() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這張訂單應收")
+	return uitext.CatalogMessage("payment.payment.order_receivable_missing", uitext.ZhTW, "找不到這張訂單應收")
 }
 
 func PaymentOrderWithoutCurrency(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The order has no currency.")
+		return uitext.CatalogMessage("payment.payment.order_without_currency", uitext.EN, "The order has no currency.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "訂單沒有幣別")
+	return uitext.CatalogMessage("payment.payment.order_without_currency", uitext.ZhTW, "訂單沒有幣別")
 }
 
 func PaymentOrdersInOtherPayments(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "These orders already belong to different payments.")
+		return uitext.CatalogMessage("payment.payment.orders_in_other_payments", uitext.EN, "These orders already belong to different payments.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這些訂單已分屬不同的付款")
+	return uitext.CatalogMessage("payment.payment.orders_in_other_payments", uitext.ZhTW, "這些訂單已分屬不同的付款")
 }
 
 func PaymentOrdersPaymentMismatch(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "An order already belongs to another payment with a different set of orders.")
+		return uitext.CatalogMessage("payment.payment.orders_payment_mismatch", uitext.EN, "An order already belongs to another payment with a different set of orders.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "訂單已屬於另一筆付款，訂單集合不符")
+	return uitext.CatalogMessage("payment.payment.orders_payment_mismatch", uitext.ZhTW, "訂單已屬於另一筆付款，訂單集合不符")
 }
 
 func PaymentPaymentInfoUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Payment information is unavailable right now.")
+		return uitext.CatalogMessage("payment.payment.payment_info_unavailable", uitext.EN, "Payment information is unavailable right now.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "暫時無法取得付款資訊")
+	return uitext.CatalogMessage("payment.payment.payment_info_unavailable", uitext.ZhTW, "暫時無法取得付款資訊")
 }
 
 func PaymentPaymentNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This payment could not be found.")
+		return uitext.CatalogMessage("payment.payment.payment_not_found", uitext.EN, "This payment could not be found.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆付款")
+	return uitext.CatalogMessage("payment.payment.payment_not_found", uitext.ZhTW, "找不到這筆付款")
 }
 
 func PaymentPayoutDateRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "匯款日期必填")
+	return uitext.CatalogMessage("payment.payment.payout_date_required", uitext.ZhTW, "匯款日期必填")
 }
 
 func PaymentPreviousAttemptMayHaveSucceeded() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "前一次嘗試可能其實已退成功，必須先到金流商後台核對")
+	return uitext.CatalogMessage("payment.payment.previous_attempt_may_have_succeeded", uitext.ZhTW, "前一次嘗試可能其實已退成功，必須先到金流商後台核對")
 }
 
 func PaymentProviderGone() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆付款屬於已無法查回的 provider，不能結案成成功")
+	return uitext.CatalogMessage("payment.payment.provider_gone", uitext.ZhTW, "這筆付款屬於已無法查回的 provider，不能結案成成功")
 }
 
 func PaymentProviderNotConfigured(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Payments are not available yet.")
+		return uitext.CatalogMessage("payment.payment.provider_not_configured", uitext.EN, "Payments are not available yet.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "尚未設定付款")
+	return uitext.CatalogMessage("payment.payment.provider_not_configured", uitext.ZhTW, "尚未設定付款")
 }
 
 func PaymentProviderObjectIdTooLong() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "provider 物件 ID 過長")
+	return uitext.CatalogMessage("payment.payment.provider_object_id_too_long", uitext.ZhTW, "provider 物件 ID 過長")
 }
 
 func PaymentProviderObjectTaken() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個 provider 物件 ID 已對應到別的紀錄")
+	return uitext.CatalogMessage("payment.payment.provider_object_taken", uitext.ZhTW, "這個 provider 物件 ID 已對應到別的紀錄")
 }
 
 func PaymentPurgeHeld() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家或店主帳號的資料正在依法保留，不能清除收款帳戶")
+	return uitext.CatalogMessage("payment.payment.purge_held", uitext.ZhTW, "店家或店主帳號的資料正在依法保留，不能清除收款帳戶")
 }
 
 func PaymentPurgeKeyExpired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "建立結果不明且已超過金流商保存冪等鍵的期限（30 天），無法再以同一把鍵向金流商查回；請先到金流商後台確認，再刪除對應")
+	return uitext.CatalogMessage("payment.payment.purge_key_expired", uitext.ZhTW, "建立結果不明且已超過金流商保存冪等鍵的期限（30 天），無法再以同一把鍵向金流商查回；請先到金流商後台確認，再刪除對應")
 }
 
 func PaymentPurgeNotClosable() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶的清理不在無法關閉的狀態")
+	return uitext.CatalogMessage("payment.payment.purge_not_closable", uitext.ZhTW, "收款帳戶的清理不在無法關閉的狀態")
 }
 
 func PaymentPurgeRecoveringDelete() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "正在以同一把鍵向金流商取回外部帳戶，完成前不能刪除對應；請稍後重新整理")
+	return uitext.CatalogMessage("payment.payment.purge_recovering_delete", uitext.ZhTW, "正在以同一把鍵向金流商取回外部帳戶，完成前不能刪除對應；請稍後重新整理")
 }
 
 func PaymentPurgeRecoveringRetry() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "正在以同一把鍵向金流商取回外部帳戶，請稍後重新整理")
+	return uitext.CatalogMessage("payment.payment.purge_recovering_retry", uitext.ZhTW, "正在以同一把鍵向金流商取回外部帳戶，請稍後重新整理")
 }
 
 type PaymentReasonInvalidArgs struct {
@@ -370,7 +370,7 @@ type PaymentReasonInvalidArgs struct {
 }
 
 func PaymentReasonInvalid(a PaymentReasonInvalidArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "理由必填，且不得超過 "+strconv.Itoa(a.Max)+" 個字元")
+	return uitext.CatalogMessage("payment.payment.reason_invalid", uitext.ZhTW, "理由必填，且不得超過 "+strconv.Itoa(a.Max)+" 個字元")
 }
 
 type PaymentReferenceInvalidArgs struct {
@@ -378,53 +378,53 @@ type PaymentReferenceInvalidArgs struct {
 }
 
 func PaymentReferenceInvalid(a PaymentReferenceInvalidArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "參考編號必填，且不得超過 "+strconv.Itoa(a.Max)+" 個字元")
+	return uitext.CatalogMessage("payment.payment.reference_invalid", uitext.ZhTW, "參考編號必填，且不得超過 "+strconv.Itoa(a.Max)+" 個字元")
 }
 
 func PaymentRefundDateRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "退款日期必填")
+	return uitext.CatalogMessage("payment.payment.refund_date_required", uitext.ZhTW, "退款日期必填")
 }
 
 func PaymentRefundNotNeedsAction() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆退款不在「待處理」，不能做這個動作")
+	return uitext.CatalogMessage("payment.payment.refund_not_needs_action", uitext.ZhTW, "這筆退款不在「待處理」，不能做這個動作")
 }
 
 func PaymentRefundUnavailable() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "付款目前不能退款（沒有外部付款或屬於別的付款服務）")
+	return uitext.CatalogMessage("payment.payment.refund_unavailable", uitext.ZhTW, "付款目前不能退款（沒有外部付款或屬於別的付款服務）")
 }
 
 func PaymentReversalExceeds() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "收回金額超過目標轉帳的剩餘可撤金額")
+	return uitext.CatalogMessage("payment.payment.reversal_exceeds", uitext.ZhTW, "收回金額超過目標轉帳的剩餘可撤金額")
 }
 
 func PaymentReversalsMismatch() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "provider 上這筆轉帳的撤回列表合計與轉帳已撤金額對不起來，不能結案成成功")
+	return uitext.CatalogMessage("payment.payment.reversals_mismatch", uitext.ZhTW, "provider 上這筆轉帳的撤回列表合計與轉帳已撤金額對不起來，不能結案成成功")
 }
 
 func PaymentSettlementNotStuck() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這張訂單沒有卡住的對平，不需要重新嘗試")
+	return uitext.CatalogMessage("payment.payment.settlement_not_stuck", uitext.ZhTW, "這張訂單沒有卡住的對平，不需要重新嘗試")
 }
 
 func PaymentSingleOrderDispute() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "單一訂單的付款不需要指定訂單")
+	return uitext.CatalogMessage("payment.payment.single_order_dispute", uitext.ZhTW, "單一訂單的付款不需要指定訂單")
 }
 
 func PaymentStoreNotClosed() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家還沒關閉，不能登記已用其他方式撥付")
+	return uitext.CatalogMessage("payment.payment.store_not_closed", uitext.ZhTW, "店家還沒關閉，不能登記已用其他方式撥付")
 }
 
 func PaymentUnonboardedNotListed() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶未開通的訂單不列在這張清單")
+	return uitext.CatalogMessage("payment.payment.unonboarded_not_listed", uitext.ZhTW, "收款帳戶未開通的訂單不列在這張清單")
 }
 
 func PaymentUnpaidChanged() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "未撥金額已經改變，請重新整理後再登記")
+	return uitext.CatalogMessage("payment.payment.unpaid_changed", uitext.ZhTW, "未撥金額已經改變，請重新整理後再登記")
 }
 
 func PaymentZeroAmountOrder(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Orders with a zero total do not need a payment.")
+		return uitext.CatalogMessage("payment.payment.zero_amount_order", uitext.EN, "Orders with a zero total do not need a payment.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "零元訂單不經金流商付款")
+	return uitext.CatalogMessage("payment.payment.zero_amount_order", uitext.ZhTW, "零元訂單不經金流商付款")
 }

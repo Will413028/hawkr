@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 const (
@@ -487,7 +488,8 @@ func TestOwnershipDerivationNeitherSideAndMissingConversationAreIndistinguishabl
 			if codeOf(err) != connect.CodeNotFound || reasonOf(err) != "" {
 				t.Errorf("%s/%s：%v", name, method, err)
 			}
-			msgs = append(msgs, rpc.ConnectError(context.Background(), err).Error())
+			converted := rpc.ConnectError(context.Background(), err)
+			msgs = append(msgs, converted.Error()+" "+errsentence.Of(converted))
 		}
 		if len(e.writes.calls) != 0 || slices.Contains(e.reads.calls, "ListMessages") {
 			t.Errorf("%s：不得呼叫模組的讀寫：%v %v", name, e.reads.calls, e.writes.calls)
@@ -1085,7 +1087,7 @@ func TestGetStoreConversationByBuyerValidatesTheBuyerIDAndMapsModuleNotFound(t *
 	missing.reads.err = apperr.ForUser(apperr.KindNotFound, uitext.TestMessage(uitext.ZhTW, "另一句"))
 	want := req(missing)
 	for name, err := range map[string]error{"沒有店": req(noStore), "店家關閉": req(closed)} {
-		if codeOf(err) != connect.CodeNotFound || err.Error() != want.Error() || reasonOf(err) != reasonOf(want) {
+		if codeOf(err) != connect.CodeNotFound || err.Error() != want.Error() || errsentence.Of(err) != errsentence.Of(want) || reasonOf(err) != reasonOf(want) {
 			t.Errorf("%s 必須與沒有對話相同：%v vs %v", name, err, want)
 		}
 	}

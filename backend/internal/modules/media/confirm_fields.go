@@ -38,7 +38,7 @@ func ConfirmFields(ctx context.Context, m Confirmer, uploader Uploader, items []
 			if kind := apperr.KindOf(err); kind == apperr.KindNotFound || kind == apperr.KindFailedPrecondition || kind == apperr.KindInvalidInput {
 				violation := apperr.UserViolation(it.Field, defaultRejectedMessage(ctx))
 				var ae *apperr.Error
-				if errors.As(err, &ae) && ae.ViolationFor(it.Field).Message() != "" {
+				if errors.As(err, &ae) && ae.ViolationFor(it.Field).DeveloperMessage() != "" {
 					violation = ae.ViolationFor(it.Field)
 					rejected = append(rejected, ae)
 				}

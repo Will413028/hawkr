@@ -7,6 +7,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 func TestOwnsInquiryOnlyForTheStoresAccount(t *testing.T) {
@@ -41,11 +42,11 @@ func TestSellerReplyBlockTextCoversEveryBlockInBothLocales(t *testing.T) {
 		t.Fatalf("沒有原因：%v", err)
 	}
 	err := sellerReplyBlocked(uitext.ZhTW, model.CaseInquiry{Withdrawn: &model.InquiryWithdrawal{}}.Availability().RecordReply)
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), sellerInquiryBlockText(uitext.ZhTW, model.InquiryBlockWithdrawn).String()) {
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), sellerInquiryBlockText(uitext.ZhTW, model.InquiryBlockWithdrawn).String()) {
 		t.Fatalf("err=%v", err)
 	}
 	err = sellerReplyBlocked(uitext.ZhTW, model.CaseInquiry{Reply: &model.InquiryReply{}}.Availability().RecordReply)
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), sellerInquiryBlockText(uitext.ZhTW, model.InquiryBlockReplied).String()) {
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), sellerInquiryBlockText(uitext.ZhTW, model.InquiryBlockReplied).String()) {
 		t.Fatalf("err=%v", err)
 	}
 }

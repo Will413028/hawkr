@@ -30,10 +30,6 @@ func LocalizedMessage(m uitext.Message) *errdetails.LocalizedMessage {
 	return &errdetails.LocalizedMessage{Locale: string(m.Lang()), Message: m.String()}
 }
 
-func localized(sentence string, locale uitext.Locale) *errdetails.LocalizedMessage {
-	return &errdetails.LocalizedMessage{Locale: string(locale), Message: sentence}
-}
-
 func CommonText(ctx context.Context, code connect.Code) uitext.Message {
 	m, _ := uitext.For(uitext.LocaleFrom(ctx)).CommonError(strings.ToUpper(code.String()))
 	return m
@@ -74,7 +70,7 @@ func RetryLater(ctx context.Context, wait time.Duration) *connect.Error {
 }
 
 func userError(code connect.Code, m uitext.Message) error {
-	return &transportError{code: code, cause: errors.New(m.String()), localized: m}
+	return &transportError{code: code, cause: errors.New(m.Key()), localized: m}
 }
 
 var kindCodes = map[apperr.Kind]connect.Code{
@@ -144,7 +140,7 @@ func toConnect(ctx context.Context, err error) converted {
 		return converted{err: CommonError(ctx, connect.CodeUnavailable), dbTimeLimit: true}
 	}
 	m := CommonText(ctx, connect.CodeInternal)
-	unlocalized := &transportError{code: connect.CodeInternal, cause: errors.New(m.String())}
+	unlocalized := &transportError{code: connect.CodeInternal, cause: errors.New(m.Key())}
 	return converted{err: toConnect(ctx, unlocalized).err, internal: true}
 }
 
@@ -156,9 +152,9 @@ func fromAppErr(ctx context.Context, code connect.Code, ae *apperr.Error, paths 
 		ae.AssertDeveloperMessage()
 		addDetail(ce, &errdetails.ErrorInfo{Reason: ae.Reason.String(), Domain: errorDomain, Metadata: ae.Metadata})
 	}
-	switch sentence, locale, ok := ae.UserSentence(); {
+	switch sentence, ok := ae.UserSentence(); {
 	case ok:
-		addDetail(ce, localized(sentence, locale))
+		addDetail(ce, LocalizedMessage(sentence))
 	case ae.Reason != (apperr.Reason{}):
 		if m, ok := reasonSentence(uitext.LocaleFrom(ctx), ae.Reason, ae.Metadata); ok {
 			reasonText = LocalizedMessage(m)
@@ -186,9 +182,9 @@ func fromAppErr(ctx context.Context, code connect.Code, ae *apperr.Error, paths 
 			continue
 		}
 		var lm *errdetails.LocalizedMessage
-		switch sentence, locale, ok := v.Sentence(); {
+		switch sentence, ok := v.Sentence(); {
 		case ok:
-			lm = localized(sentence, locale)
+			lm = LocalizedMessage(sentence)
 		case reasonText != nil:
 			lm = reasonText
 		default:
@@ -196,7 +192,7 @@ func fromAppErr(ctx context.Context, code connect.Code, ae *apperr.Error, paths 
 		}
 		violations = append(violations, &errdetails.BadRequest_FieldViolation{
 			Field:            path,
-			Description:      v.Message(),
+			Description:      v.DeveloperMessage(),
 			LocalizedMessage: lm,
 		})
 	}

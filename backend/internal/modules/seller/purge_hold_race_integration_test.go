@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -459,7 +460,7 @@ func TestAppealOfARevokedTerminationOnAPurgedStoreReportsRevokedFirst(t *testing
 	if len(reasons) < 2 || reasons[0] != AppealReasonRevoked || reasons[1] != AppealReasonWindowEnded {
 		t.Fatalf("讀模型的原因要是 [REVOKED APPEAL_WINDOW_ENDED]：%v", reasons)
 	}
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), "這筆措施已撤銷，不需要申覆") {
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "這筆措施已撤銷，不需要申覆") {
 		t.Fatalf("命令要回讀模型的第一個原因（已撤銷），不是「申覆期限已過」：%v", err)
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_requests WHERE measure_id = $1", m.ID); n != 0 {

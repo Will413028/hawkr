@@ -189,4 +189,5 @@ type RemediationUnavailableCooldownArgs struct{ Time string } // 已格式化的
   | `uitext.StoredContent` | 只有公告 registry（內容取自資料庫） |
   | `uitext.TestMessage` | 只有測試 |
 
-  欄位是私有的，以 `String()`、`Lang()` 讀取；空值 `uitext.Message{}` 表示沒有句子。`internal/arch` 守住呼叫者限制，以及開發者入口不收使用者句與漢字。
+  欄位是私有的，以 `String()`、`Lang()`、`Key()` 讀取；空值 `uitext.Message{}` 表示沒有句子。`internal/arch` 守住呼叫者限制，以及開發者入口不收使用者句與漢字。
+- **代號**：`message` 是代號，不是句子。`Key()` 由生成碼填入，同一句在各語系相同：模組句子是 `<模組>.<key>`、`internal/httpapi/internal/text` 是 `httpapi.<key>`、共用目錄是 key 本身；`StoredContent` 固定是 `stored_content`，`TestMessage` 固定是 `test_message`。以使用者句建立的錯誤用代號當開發者訊息（`Status.message`、`description`、log）；讀句子用 `UserSentence()`、`Sentence()`，讀開發者訊息用 `DeveloperMessage()`。改 key 會改變 log 的代號。

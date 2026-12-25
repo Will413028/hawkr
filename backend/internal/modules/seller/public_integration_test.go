@@ -12,6 +12,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -117,7 +118,7 @@ func TestPublicStoreByCodeHidesEveryStoreThatIsNotExposable(t *testing.T) {
 				t.Fatalf("PublicStoreByCode(%d) err=%v, want NotFound", hidden.StoreCode, err)
 			}
 			_, unknown := f.module.PublicStoreByCode(ctx, 999999999)
-			if err.Error() != unknown.Error() {
+			if err.Error() != unknown.Error() || errsentence.Of(err) != errsentence.Of(unknown) {
 				t.Fatalf("不公開（%q）與不存在（%q）的錯誤不同", err, unknown)
 			}
 		})

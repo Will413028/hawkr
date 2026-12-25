@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 type recorded[E any] struct {
@@ -268,7 +269,7 @@ func TestAReporterCannotReportTheirOwnStore(t *testing.T) {
 	foodSafety := SubmitReportInput{StoreID: s.StoreID, ReporterBuyerID: 5, AccountID: owner, Category: policy.FoodSafety, Description: "自己的店"}
 	for name, in := range map[string]SubmitReportInput{"登入的檢舉": loggedIn, "食安檢舉": foodSafety} {
 		_, err := f.module.SubmitReport(ctx, in)
-		if got := invalidFields(t, err); !slices.Equal(got, []string{"StoreID"}) || !strings.Contains(err.Error(), "不能檢舉自己的店。") {
+		if got := invalidFields(t, err); !slices.Equal(got, []string{"StoreID"}) || !strings.Contains(errsentence.Of(err), "不能檢舉自己的店。") {
 			t.Errorf("%s：%v", name, err)
 		}
 	}

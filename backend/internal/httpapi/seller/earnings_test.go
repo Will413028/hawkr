@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 
 	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"uuid"
 )
 
@@ -138,7 +139,7 @@ func TestAnotherAccountsStoreAndAMissingStoreAnswerTheSameNotFound(t *testing.T)
 		app, payments := ownershipFixture(t)
 		for method, call := range ownedStoreCalls(app, storeID) {
 			err := call(accountContext(7))
-			if apperr.KindOf(err) != apperr.KindNotFound || err.Error() != errStoreNotFound(t.Context()).Error() {
+			if apperr.KindOf(err) != apperr.KindNotFound || err.Error() != errStoreNotFound(t.Context()).Error() || errsentence.Of(err) != errsentence.Of(errStoreNotFound(t.Context())) {
 				t.Errorf("%s %s：err=%v", name, method, err)
 			}
 		}

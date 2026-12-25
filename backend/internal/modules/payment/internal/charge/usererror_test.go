@@ -19,7 +19,8 @@ func TestAStaffSentenceStaysZhTWForAnEnglishRequest(t *testing.T) {
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput {
 		t.Fatalf("err = %v", err)
 	}
-	sentence, locale, ok := ae.UserSentence()
+	message, ok := ae.UserSentence()
+	sentence, locale := message.String(), message.Lang()
 	want := text.PaymentReasonInvalid(text.PaymentReasonInvalidArgs{Max: closureTextMax})
 	if !ok || locale != uitext.ZhTW || sentence != want.String() {
 		t.Fatalf("sentence = %q (%s), %v", sentence, locale, ok)

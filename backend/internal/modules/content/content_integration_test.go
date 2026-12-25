@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 var pg *testdb.Server
@@ -321,7 +322,7 @@ func TestMediaRejectionOfAnImageSurfacesUnchanged(t *testing.T) {
 	_, err := f.m.CreateBanner(context.Background(), adminID, in)
 	wantKind(t, err, apperr.KindInvalidInput)
 	var ae *apperr.Error
-	if !errors.As(err, &ae) || ae.Message() != "圖片已失效，請重新上傳" || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "PopupImageToken" {
+	if !errors.As(err, &ae) || errsentence.Of(ae) != "圖片已失效，請重新上傳" || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "PopupImageToken" {
 		t.Fatalf("err = %v", err)
 	}
 	if !strings.Contains(err.Error(), "failed_precondition") {

@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	sellermod "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 const (
@@ -86,7 +87,7 @@ func TestChatReportByANonPartyIsNotFoundLikeAMissingMessageAndNeverReachesTheMod
 	if connect.CodeOf(nonParty) != connect.CodeNotFound || connect.CodeOf(missing) != connect.CodeNotFound {
 		t.Fatalf("非對話方 %v；不存在 %v", nonParty, missing)
 	}
-	if nonParty.Error() != missing.Error() {
+	if nonParty.Error() != missing.Error() || errsentence.Of(nonParty) != errsentence.Of(missing) {
 		t.Fatalf("兩種 not_found 的訊息不同會洩漏訊息存在：%q vs %q", nonParty, missing)
 	}
 	if len(r.in) != 0 {

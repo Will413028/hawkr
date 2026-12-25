@@ -541,7 +541,7 @@ func TestOpeningBlockSeparatesTerminationFromSuspension(t *testing.T) {
 	} {
 		var ae *apperr.Error
 		err := OpeningBlock(uitext.ZhTW, OpeningState{AccountActive: true, Sanctions: tc.s})
-		if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != tc.want || ae.Message() != tc.text {
+		if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != tc.want || ae.DeveloperMessage() != tc.text {
 			t.Errorf("%s：%v", tc.name, err)
 		}
 	}

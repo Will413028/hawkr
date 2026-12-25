@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 type fakeBuyers map[int64]int64
@@ -266,7 +267,7 @@ func TestResolveAuthorOfAMessageTheCallerIsNotPartyToIsNotFoundLikeAMissingOne(t
 	missing := &fakeMessages{err: apperr.DeveloperOnly(apperr.KindNotFound, "no message")}
 	_, errMissing := (Sources{Messages: missing}).ResolveAuthor(context.Background(), social.Caller{BuyerID: 3}, ref)
 	_, errNotParty := (Sources{Messages: f}).ResolveAuthor(context.Background(), social.Caller{BuyerID: 4}, ref)
-	if errMissing == nil || errNotParty == nil || errMissing.Error() != errNotParty.Error() {
+	if errMissing == nil || errNotParty == nil || errMissing.Error() != errNotParty.Error() || errsentence.Of(errMissing) != errsentence.Of(errNotParty) {
 		t.Fatalf("不存在與非對話方要是同一個答案：%v vs %v", errMissing, errNotParty)
 	}
 	boom := errors.New("boom")

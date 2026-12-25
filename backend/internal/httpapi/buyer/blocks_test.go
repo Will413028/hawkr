@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 type blockFake struct {
@@ -402,7 +403,7 @@ func TestBlockAuthorByMessageOfAConversationTheCallerIsNotInIsNotFoundLikeAMissi
 	if apperr.KindOf(notParty) != apperr.KindNotFound || apperr.KindOf(missing) != apperr.KindNotFound {
 		t.Fatalf("非對話方 %v；不存在 %v", notParty, missing)
 	}
-	if notParty.Error() != missing.Error() {
+	if notParty.Error() != missing.Error() || errsentence.Of(notParty) != errsentence.Of(missing) {
 		t.Fatalf("兩種 not_found 的訊息不同會洩漏訊息存在：%q vs %q", notParty, missing)
 	}
 	if len(e.m.blockedBuyers)+len(e.m.blockedStores) != 0 {

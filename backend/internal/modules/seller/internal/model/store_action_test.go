@@ -7,6 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 func storeIn(status Status, suspended bool) Store {
@@ -175,7 +176,7 @@ func TestKYCReviewReasonsPerState(t *testing.T) {
 
 func TestErrStoreActionUnavailable(t *testing.T) {
 	err := ErrStoreActionUnavailable([]StoreActionUnavailableReason{StoreReasonStoreClosed, StoreReasonStoreClosing}, StoreActionDelegate)
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || err == nil || !strings.Contains(err.Error(), "店家已關閉，無法代行。") {
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || err == nil || !strings.Contains(errsentence.Of(err), "店家已關閉，無法代行。") {
 		t.Fatalf("err=%v", err)
 	}
 	for _, bad := range [][]StoreActionUnavailableReason{nil, {StoreReasonKYCNotBusiness}} {

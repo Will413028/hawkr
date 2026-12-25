@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -788,14 +789,14 @@ func TestRestoreSourceMismatchIsDistinctFromNotHidden(t *testing.T) {
 	ctx := context.Background()
 	f.say(t, f.buyerParty(b1), f.s1, "first")
 	last := f.say(t, f.buyerParty(b1), f.s1, "內容")
-	if _, err := f.m.Restore(ctx, im.RestoreInput{MessageID: last.ID, AdminID: 1, Reason: "誤判", SourceRef: "case-1"}); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), "沒有被隱藏") {
+	if _, err := f.m.Restore(ctx, im.RestoreInput{MessageID: last.ID, AdminID: 1, Reason: "誤判", SourceRef: "case-1"}); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "沒有被隱藏") {
 		t.Fatalf("沒有隱藏：%v", err)
 	}
 	if _, err := f.m.Hide(ctx, im.HideInput{MessageID: last.ID, AdminID: 1, Category: string(policy.CommunityAssessable()[0]), SourceRef: "case-1"}); err != nil {
 		t.Fatal(err)
 	}
 	_, err := f.m.Restore(ctx, im.RestoreInput{MessageID: last.ID, AdminID: 1, Reason: "誤判", SourceRef: "case-2"})
-	if kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), "不是由這個案件造成") {
+	if kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "不是由這個案件造成") {
 		t.Fatalf("來源不符：%v", err)
 	}
 	msgs, err := f.m.ListMessages(ctx, f.conversation(t, b1, f.s1), f.buyerParty(b1), 0, 10)

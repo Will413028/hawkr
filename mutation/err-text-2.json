@@ -13,8 +13,8 @@
       "id": "user-sentence-locale-pinned-zh-tw",
       "stack": "go",
       "file": "backend/internal/httpapi/rpc/errors.go",
-      "old": "return &errdetails.LocalizedMessage{Locale: string(locale), Message: sentence}",
-      "new": "_ = locale\n\treturn &errdetails.LocalizedMessage{Locale: string(uitext.ZhTW), Message: sentence}",
+      "old": "return &errdetails.LocalizedMessage{Locale: string(m.Lang()), Message: m.String()}",
+      "new": "return &errdetails.LocalizedMessage{Locale: string(uitext.ZhTW), Message: m.String()}",
       "test": "internal/httpapi/rpc ^TestAUserSentenceKeepsItsOwnLocale$",
       "why": "使用者句的語系固定成 zh-TW"
     },
@@ -22,8 +22,8 @@
       "id": "developer-message-shown-to-user",
       "stack": "go",
       "file": "backend/internal/platform/apperr/apperr.go",
-      "old": "if !e.user {",
-      "new": "if !e.user && e.message == \"\" {",
+      "old": "return e.sentence, e.sentence.String() != \"\"\n",
+      "new": "if e.sentence.String() == \"\" {\n\t\treturn uitext.StoredContent(uitext.ZhTW, e.developer), true\n\t}\n\treturn e.sentence, true\n",
       "test": "internal/httpapi/rpc ^TestADeveloperErrorHasNoUserSentenceAndItsFieldsGetTheGenericOne$",
       "why": "頂層把開發者訊息當使用者句送出"
     },
@@ -31,8 +31,8 @@
       "id": "forwarded-developer-error-becomes-user",
       "stack": "go",
       "file": "backend/internal/platform/apperr/apperr.go",
-      "old": "violations: slices.Clone(violations), user: e.user}",
-      "new": "violations: slices.Clone(violations), user: true}",
+      "old": "sentence: e.sentence, developer: e.developer, violations: slices.Clone(violations)}",
+      "new": "sentence: uitext.StoredContent(uitext.ZhTW, e.developer), developer: e.developer, violations: slices.Clone(violations)}",
       "test": "internal/httpapi/rpc ^TestAForwardedDeveloperErrorNeverBecomesAUserSentence$",
       "why": "轉送開發者錯誤時變成使用者句"
     },

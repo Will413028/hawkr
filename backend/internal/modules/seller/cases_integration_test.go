@@ -18,6 +18,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 var nextBuyer atomic.Int64
@@ -155,8 +156,8 @@ func invalidFields(t *testing.T, err error) []string {
 func wantBlocked(t *testing.T, err error, sentence string) {
 	t.Helper()
 	wantKind(t, err, apperr.KindFailedPrecondition)
-	if !strings.Contains(err.Error(), sentence) {
-		t.Fatalf("訊息要是 %q：%v", sentence, err)
+	if !strings.Contains(errsentence.Of(err), sentence) {
+		t.Fatalf("訊息要是 %q：%v（%q）", sentence, err, errsentence.Of(err))
 	}
 }
 

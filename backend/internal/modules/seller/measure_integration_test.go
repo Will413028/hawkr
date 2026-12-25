@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -378,7 +379,7 @@ func TestMeasureOnClosedStintIsRejected(t *testing.T) {
 			Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityHigh}}},
 		"RISK 停權": {AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "y", Note: "x", ReviewBy: &review, Risk: &RiskBasis{Ground: RiskFraud}},
 	} {
-		if _, err := f.module.CreateMeasure(ctx, in); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), StoreActionUnavailableText(StoreReasonStoreClosed, StoreActionCreateMeasure).String()) {
+		if _, err := f.module.CreateMeasure(ctx, in); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), StoreActionUnavailableText(StoreReasonStoreClosed, StoreActionCreateMeasure).String()) {
 			t.Fatalf("%s on a closed stint: %v", name, err)
 		}
 	}
@@ -884,7 +885,7 @@ func TestUpdateRevokedMeasureIsRejectedEvenWhenNothingChanges(t *testing.T) {
 		"改給賣家的理由": {MeasureID: warning.ID, AdminID: 7, ExpectedVersion: revoked.Version, StatementToSeller: &changed},
 	} {
 		_, err := f.module.UpdateMeasure(ctx, in)
-		if apperr.KindOf(err) != apperr.KindFailedPrecondition || err == nil || !strings.Contains(err.Error(), "已撤銷") {
+		if apperr.KindOf(err) != apperr.KindFailedPrecondition || err == nil || !strings.Contains(errsentence.Of(err), "已撤銷") {
 			t.Errorf("%s：%v", name, err)
 		}
 	}
@@ -1190,7 +1191,7 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 					t.Errorf("%s／%s：可以做卻列出原因 %q", sc.name, a.name, first)
 				case !want && first == "":
 					t.Errorf("%s／%s：不能做卻沒有原因", sc.name, a.name)
-				case !want && (!errors.As(err, &ae) || ae.Message() != first):
+				case !want && (!errors.As(err, &ae) || errsentence.Of(ae) != first):
 					t.Errorf("%s／%s：被拒絕的錯誤文字 %v 不是可用性清單第一筆的句子 %q", sc.name, a.name, err, first)
 				}
 			}
@@ -1313,7 +1314,7 @@ func TestEndTimeRules(t *testing.T) {
 		var ae *apperr.Error
 		reasons := f.measureOf(t, m.ID).ActionUnavailableReasons(action)
 		if apperr.KindOf(err) != apperr.KindFailedPrecondition || len(errField(err)) != 0 || len(reasons) == 0 || !errors.As(err, &ae) ||
-			ae.Message() != ActionUnavailableText(reasons[0], action).String() {
+			errsentence.Of(ae) != ActionUnavailableText(reasons[0], action).String() {
 			t.Errorf("%s：want failed_precondition with %v's text, got %v", name, reasons, err)
 		}
 	}
@@ -1394,7 +1395,7 @@ func TestMeasureIsFrozenFromTheAppealSubmission(t *testing.T) {
 			}
 			reasons := cur.ActionUnavailableReasons(c.action)
 			var ae *apperr.Error
-			if len(reasons) == 0 || !errors.As(err, &ae) || ae.Message() != ActionUnavailableText(reasons[0], c.action).String() {
+			if len(reasons) == 0 || !errors.As(err, &ae) || errsentence.Of(ae) != ActionUnavailableText(reasons[0], c.action).String() {
 				t.Fatalf("%s: %s error text %v must be the first reason's text (reasons=%v)", stage, name, err, reasons)
 			}
 		}

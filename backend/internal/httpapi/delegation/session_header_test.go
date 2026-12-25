@@ -11,6 +11,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 type noSuchSession struct {
@@ -40,7 +41,7 @@ func TestAMalformedSessionHeaderIsTheSameDenialAsAMissingSession(t *testing.T) {
 	for _, raw := range []string{"", "9", "2701445588392001", "not-a-uuid", "{" + id.String() + "}", "urn:uuid:" + id.String(), strings.ReplaceAll(id.String(), "-", "")} {
 		err := deny(raw)
 		var denial *moddelegation.DelegationError
-		if !errors.As(err, &denial) || denial.Denial != moddelegation.DenialSessionNotFound || err.Error() != missing.Error() {
+		if !errors.As(err, &denial) || denial.Denial != moddelegation.DenialSessionNotFound || err.Error() != missing.Error() || errsentence.Of(err) != errsentence.Of(missing) {
 			t.Errorf("%q：%v，預期與不存在的工作階段相同：%v", raw, err, missing)
 		}
 	}

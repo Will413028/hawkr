@@ -10,7 +10,7 @@ import (
 )
 
 func AppVersionAppTypeRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請選擇買家或賣家 App")
+	return uitext.CatalogMessage("content.app_version.app_type_required", uitext.ZhTW, "請選擇買家或賣家 App")
 }
 
 type AppVersionMinimumVersionFormatArgs struct {
@@ -18,19 +18,19 @@ type AppVersionMinimumVersionFormatArgs struct {
 }
 
 func AppVersionMinimumVersionFormat(a AppVersionMinimumVersionFormatArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "最低版本 \""+a.Version+"\" 必須是三段數字，例如 1.2.3")
+	return uitext.CatalogMessage("content.app_version.minimum_version_format", uitext.ZhTW, "最低版本 \""+a.Version+"\" 必須是三段數字，例如 1.2.3")
 }
 
 func AppVersionNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這組版本門檻不存在")
+	return uitext.CatalogMessage("content.app_version.not_found", uitext.ZhTW, "這組版本門檻不存在")
 }
 
 func AppVersionStoreUrlScheme() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "商店網址只接受 https://、itms-apps:// 開頭")
+	return uitext.CatalogMessage("content.app_version.store_url_scheme", uitext.ZhTW, "商店網址只接受 https://、itms-apps:// 開頭")
 }
 
 func BannerActionRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請選擇點擊行為")
+	return uitext.CatalogMessage("content.banner.action_required", uitext.ZhTW, "請選擇點擊行為")
 }
 
 type BannerActiveLimitArgs struct {
@@ -38,7 +38,7 @@ type BannerActiveLimitArgs struct {
 }
 
 func BannerActiveLimit(a BannerActiveLimitArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "上架中的 banner 最多 "+strconv.Itoa(a.Max)+" 則，請先下架其他 banner")
+	return uitext.CatalogMessage("content.banner.active_limit", uitext.ZhTW, "上架中的 banner 最多 "+strconv.Itoa(a.Max)+" 則，請先下架其他 banner")
 }
 
 type BannerButtonTextTooLongArgs struct {
@@ -46,49 +46,49 @@ type BannerButtonTextTooLongArgs struct {
 }
 
 func BannerButtonTextTooLong(a BannerButtonTextTooLongArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "按鈕文字不可超過 "+strconv.Itoa(a.Max)+" 個字")
+	return uitext.CatalogMessage("content.banner.button_text_too_long", uitext.ZhTW, "按鈕文字不可超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func BannerEndsBeforeStart() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "結束時間必須晚於開始時間")
+	return uitext.CatalogMessage("content.banner.ends_before_start", uitext.ZhTW, "結束時間必須晚於開始時間")
 }
 
 func BannerImagesRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "新增 banner 必須上傳預覽圖與彈窗圖")
+	return uitext.CatalogMessage("content.banner.images_required", uitext.ZhTW, "新增 banner 必須上傳預覽圖與彈窗圖")
 }
 
 func BannerNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這則 banner")
+	return uitext.CatalogMessage("content.banner.not_found", uitext.ZhTW, "找不到這則 banner")
 }
 
 func BannerPostIdFormat() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "貼文 ID 格式不正確")
+	return uitext.CatalogMessage("content.banner.post_id_format", uitext.ZhTW, "貼文 ID 格式不正確")
 }
 
 func BannerPostNotPublic() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這則貼文，或貼文目前不公開")
+	return uitext.CatalogMessage("content.banner.post_not_public", uitext.ZhTW, "找不到這則貼文，或貼文目前不公開")
 }
 
 func BannerPostTargetRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請指定要連到的貼文")
+	return uitext.CatalogMessage("content.banner.post_target_required", uitext.ZhTW, "請指定要連到的貼文")
 }
 
 func BannerProductIdFormat() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "商品 ID 格式不正確")
+	return uitext.CatalogMessage("content.banner.product_id_format", uitext.ZhTW, "商品 ID 格式不正確")
 }
 
 func BannerProductNotPublic() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個商品，或商品目前不公開")
+	return uitext.CatalogMessage("content.banner.product_not_public", uitext.ZhTW, "找不到這個商品，或商品目前不公開")
 }
 
 func BannerProductTargetRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請指定要連到的商品")
+	return uitext.CatalogMessage("content.banner.product_target_required", uitext.ZhTW, "請指定要連到的商品")
 }
 
 func BannerTitleRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "標題必填")
+	return uitext.CatalogMessage("content.banner.title_required", uitext.ZhTW, "標題必填")
 }
 
 func BannerUrlScheme() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "網址必須是 http:// 或 https:// 開頭")
+	return uitext.CatalogMessage("content.banner.url_scheme", uitext.ZhTW, "網址必須是 http:// 或 https:// 開頭")
 }

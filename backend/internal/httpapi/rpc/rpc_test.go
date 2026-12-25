@@ -198,7 +198,7 @@ func TestToConnectMapsErrors(t *testing.T) {
 			if reason != c.reason || localized != c.localized {
 				t.Fatalf("reason = %q、文字 = %q，預期 %q、%q", reason, localized, c.reason, c.localized)
 			}
-			if c.internal && ce.Message() != "系統錯誤" {
+			if c.internal && ce.Message() != "common.error.INTERNAL" {
 				t.Fatalf("internal 的訊息 = %q，內部細節外洩", ce.Message())
 			}
 		})
@@ -263,21 +263,24 @@ func TestFieldPathsMapModuleFields(t *testing.T) {
 		"Tags[]":             "item.tags[]",
 		"Steps[].Photos[]":   "item.steps[].photos[]",
 	}
+	invalid := func() *apperr.Error {
+		return apperr.ForUser(apperr.KindInvalidInput, uitext.TestMessage(uitext.ZhTW, "不合法"))
+	}
 	cases := []struct {
 		name     string
 		err      error
 		want     []string
 		unmapped []string
 	}{
-		{"對應到請求的路徑", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Title"), paths), []string{"banner.title"}, nil},
-		{"索引依序填入", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Ingredients[2].Name"), paths), []string{"item.ingredients[2].name"}, nil},
-		{"repeated 欄位的單一元素接上同一個索引", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Tags[1]", "Tags"), paths), []string{"item.tags[1]", "item.tags"}, nil},
-		{"巢狀 repeated 的元素", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Steps[3].Photos[0]"), paths), []string{"item.steps[3].photos[0]"}, nil},
-		{"單值欄位被回報成索引：沒有明列 repeated 目標就對應不到", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Title[2]"), paths), nil, []string{"Title[2]"}},
-		{"元素的欄位沒有對應仍要回報", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Servings[2]"), paths), nil, []string{"Servings[2]"}},
-		{"包在更外層也找得到", fmt.Errorf("外層：%w", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Title"), paths)), []string{"banner.title"}, nil},
-		{"沒有對應的欄位要回報", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Title", "Servings"), paths), []string{"banner.title"}, []string{"Servings"}},
-		{"handler 沒有包：全部回報", apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Title"), nil, []string{"Title"}},
+		{"對應到請求的路徑", WithFieldPaths(invalid().On("Title"), paths), []string{"banner.title"}, nil},
+		{"索引依序填入", WithFieldPaths(invalid().On("Ingredients[2].Name"), paths), []string{"item.ingredients[2].name"}, nil},
+		{"repeated 欄位的單一元素接上同一個索引", WithFieldPaths(invalid().On("Tags[1]", "Tags"), paths), []string{"item.tags[1]", "item.tags"}, nil},
+		{"巢狀 repeated 的元素", WithFieldPaths(invalid().On("Steps[3].Photos[0]"), paths), []string{"item.steps[3].photos[0]"}, nil},
+		{"單值欄位被回報成索引：沒有明列 repeated 目標就對應不到", WithFieldPaths(invalid().On("Title[2]"), paths), nil, []string{"Title[2]"}},
+		{"元素的欄位沒有對應仍要回報", WithFieldPaths(invalid().On("Servings[2]"), paths), nil, []string{"Servings[2]"}},
+		{"包在更外層也找得到", fmt.Errorf("外層：%w", WithFieldPaths(invalid().On("Title"), paths)), []string{"banner.title"}, nil},
+		{"沒有對應的欄位要回報", WithFieldPaths(invalid().On("Title", "Servings"), paths), []string{"banner.title"}, []string{"Servings"}},
+		{"handler 沒有包：全部回報", invalid().On("Title"), nil, []string{"Title"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -298,7 +301,7 @@ func TestFieldPathsMapModuleFields(t *testing.T) {
 
 func TestOnlyInvalidArgumentCarriesFieldViolations(t *testing.T) {
 	paths := FieldPaths{"EndsAt": "end_time"}
-	got := toConnect(context.Background(), WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("EndsAt"), paths))
+	got := toConnect(context.Background(), WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid input").On("EndsAt"), paths))
 	_, _, fields := detailsOf(t, got.err)
 	if fmt.Sprint(fields) != "[end_time]" || len(got.unmapped) != 0 {
 		t.Fatalf("invalid_argument 欄位 = %v、unmapped = %v", fields, got.unmapped)

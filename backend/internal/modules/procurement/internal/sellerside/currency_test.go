@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 type currencyStores struct{ currency string }
@@ -54,7 +55,7 @@ func TestQuoteCurrencyMustEqualTheRangeCurrency(t *testing.T) {
 	}
 	for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
 		err := checkRangeCurrency(uitext.WithLocale(context.Background(), l), "JPY", payload)
-		if !errors.As(err, &ae) || ae.Message() != proctext.ErrorRangeCurrencyMismatch(l).String() || ae.Message() == "" {
+		if !errors.As(err, &ae) || errsentence.Of(ae) != proctext.ErrorRangeCurrencyMismatch(l).String() || errsentence.Of(ae) == "" {
 			t.Fatalf("%s 要用模組文字目錄的句子：%v", l, err)
 		}
 	}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 type readable struct {
@@ -354,11 +355,11 @@ func TestRestoreSourceMismatchIsDistinctFromNotHidden(t *testing.T) {
 			_, err := f.module.Restore(ctx, social.RestoreInput{Target: target, AdminID: 9, Reason: "誤判", SourceRef: ref})
 			return err
 		}
-		if err := restore("case-1"); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), "沒有被隱藏") {
+		if err := restore("case-1"); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "沒有被隱藏") {
 			t.Fatalf("%v 沒有隱藏：%v", target.Kind, err)
 		}
 		mustV[social.Hide](t)(f.module.Hide(ctx, social.HideInput{Target: target, Category: "SPAM", Text: "廣告", SourceRef: "case-1", AdminID: 9}))
-		if err := restore("case-2"); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), "不是由這個案件造成") {
+		if err := restore("case-2"); kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "不是由這個案件造成") {
 			t.Fatalf("%v 來源不符：%v", target.Kind, err)
 		}
 		if n := f.scalar(t, "SELECT count(*) FROM social.hides WHERE (comment_id = $1 OR forum_entry_id = $1) AND restored_at IS NULL", target.ID); n != 1 {

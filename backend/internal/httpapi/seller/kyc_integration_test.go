@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -228,11 +229,11 @@ func TestSubmitKYCIdentityConflictIsGeneric(t *testing.T) {
 	if got := detailTypes(t, err); len(got) != 1 || got[0] != "google.rpc.LocalizedMessage" {
 		t.Fatalf("details=%v", got)
 	}
-	if ce.Message() != "failed_precondition: 無法通過認證，請聯絡客服" && ce.Message() != "無法通過認證，請聯絡客服" {
-		t.Fatalf("message=%q", ce.Message())
+	if errsentence.Of(ce) != "無法通過認證，請聯絡客服" {
+		t.Fatalf("message=%q sentence=%q", ce.Message(), errsentence.Of(ce))
 	}
 	for _, leak := range []string{testTaxID, "身分證", "統編", "停權", strconv.FormatInt(f.otherID, 10)} {
-		if strings.Contains(ce.Error(), leak) {
+		if strings.Contains(ce.Error(), leak) || strings.Contains(errsentence.Of(ce), leak) {
 			t.Fatalf("錯誤洩漏了 %q：%v", leak, ce)
 		}
 	}
@@ -506,7 +507,7 @@ func TestAnAccountWithNoOpenStoreCanListGetAndAppealItsOwnMeasures(t *testing.T)
 	_, missing := f.other.GetMyMeasure(ctx, connect.NewRequest(&pb.GetMyMeasureRequest{MeasureId: uuid.NewV7().String()}))
 	wantCode(t, missing, connect.CodeNotFound, "")
 	var theirs, absent *connect.Error
-	if !errors.As(theirRead, &theirs) || !errors.As(missing, &absent) || theirs.Message() != absent.Message() || len(theirs.Details()) != len(absent.Details()) {
+	if !errors.As(theirRead, &theirs) || !errors.As(missing, &absent) || theirs.Message() != absent.Message() || errsentence.Of(theirs) != errsentence.Of(absent) || len(theirs.Details()) != len(absent.Details()) {
 		t.Fatalf("別人的措施與不存在的措施回應不同：%v / %v", theirRead, missing)
 	}
 

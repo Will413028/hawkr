@@ -21,7 +21,8 @@ func TestAnEmptyMessageIsRejectedInTheRequestLocale(t *testing.T) {
 	if !errors.As(err, &ae) {
 		t.Fatalf("err = %v", err)
 	}
-	sentence, locale, ok := ae.UserSentence()
+	message, ok := ae.UserSentence()
+	sentence, locale := message.String(), message.Lang()
 	want := text.ImTextRequired(uitext.EN).String()
 	if !ok || locale != uitext.EN || sentence != want || strings.ContainsFunc(sentence, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
 		t.Fatalf("sentence = %q %v %v, want %q", sentence, locale, ok, want)

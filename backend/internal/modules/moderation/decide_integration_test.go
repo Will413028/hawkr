@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -380,7 +381,7 @@ func TestTakedownWithoutOwnerEvidenceWhileContentExistsFails(t *testing.T) {
 		CaseID: submitted.Case.ID, Version: submitted.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
 		Text: "貼文含不實資訊", Severity: string(seller.SeverityValues()[0]),
 	})
-	if kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), text.DecideTakedownSnapshotMissing().String()) {
+	if kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), text.DecideTakedownSnapshotMissing().String()) {
 		t.Fatalf("%v", err)
 	}
 }

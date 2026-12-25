@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -834,7 +835,7 @@ func TestLinkedTerminationRejectsARevokedSource(t *testing.T) {
 	source := f.terminate(t, sA.StoreID, GroundFraud)
 	f.revoke(t, source)
 	_, err := f.createTermination(sB.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &source.ID })
-	if apperr.KindOf(err) != apperr.KindInvalidInput || !strings.Contains(err.Error(), "來源措施已撤銷") {
+	if apperr.KindOf(err) != apperr.KindInvalidInput || !strings.Contains(errsentence.Of(err), "來源措施已撤銷") {
 		t.Fatalf("已撤銷的來源：%v", err)
 	}
 }

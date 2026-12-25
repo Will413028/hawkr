@@ -48,7 +48,7 @@ func TestModuleSentences(t *testing.T) {
 		"func RemediationUnavailableCooldown(l uitext.Locale, a RemediationUnavailableCooldownArgs) uitext.Message",
 		"type RemediationUnavailableCooldownArgs struct {",
 		"Time string",
-		`"解除請求目前在冷卻期內，" + a.Time + " 後可再提出"`,
+		`"解除請求目前在冷卻期內，"+a.Time+" 後可再提出"`,
 		"strconv.Itoa(a.Days)",
 	} {
 		if !strings.Contains(src, want) {
@@ -58,6 +58,25 @@ func TestModuleSentences(t *testing.T) {
 	files, err := m.SourceFiles()
 	if err != nil || len(files[moduleDir+"/zh-TW.json"]) == 0 || string(files[moduleDir+"/en.json"]) != "{}\n" {
 		t.Errorf("模組來源檔：%v %q", err, files[moduleDir+"/en.json"])
+	}
+}
+
+func TestBothLocalesOfASentenceCarryTheSameKey(t *testing.T) {
+	files := validModuleFiles()
+	files["en"] = &File{Default: map[string]Entry{"appeal.unavailable.revoked": {Message: "This measure was revoked"}}}
+	m := mustBuild(t, withModule(files))
+	out, err := m.Outputs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(out[moduleDir+"/text_gen.go"])
+	for _, want := range []string{
+		`uitext.CatalogMessage("fx.appeal.unavailable.revoked", uitext.EN, "This measure was revoked")`,
+		`uitext.CatalogMessage("fx.appeal.unavailable.revoked", uitext.ZhTW, "這筆措施已撤銷")`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Errorf("text_gen.go 缺 %q\n%s", want, src)
+		}
 	}
 }
 
@@ -73,15 +92,15 @@ func TestModuleEnglishOverridesAndPlural(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := string(out[moduleDir+"/text_gen.go"])
-	for _, want := range []string{"case uitext.EN:", `uitext.CatalogMessage(uitext.EN, "This measure was revoked")`, "uitext.PluralCategory(uitext.EN, a.Days)"} {
+	for _, want := range []string{"case uitext.EN:", `uitext.CatalogMessage("fx.appeal.unavailable.revoked", uitext.EN, "This measure was revoked")`, "uitext.PluralCategory(uitext.EN, a.Days)"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("text_gen.go 缺 %q", want)
 		}
 	}
-	if strings.Contains(src, `uitext.CatalogMessage(uitext.EN, "這筆措施已撤銷")`) {
+	if strings.Contains(src, `uitext.CatalogMessage("fx.appeal.unavailable.revoked", uitext.EN, "這筆措施已撤銷")`) {
 		t.Error("zh-TW 的文字不能標成 en")
 	}
-	if !strings.Contains(src, `uitext.CatalogMessage(uitext.ZhTW, "解除請求目前在冷卻期內，"+a.Time+" 後可再提出")`) {
+	if !strings.Contains(src, `uitext.CatalogMessage("fx.remediation.unavailable.cooldown", uitext.ZhTW, "解除請求目前在冷卻期內，"+a.Time+" 後可再提出")`) {
 		t.Errorf("en 缺字的句子要標 zh-TW\n%s", src)
 	}
 }
@@ -112,7 +131,7 @@ func TestModuleStaffSentences(t *testing.T) {
 	for _, want := range []string{
 		"func TerminationEffect(a TerminationEffectArgs) uitext.Message",
 		"Days int",
-		`uitext.CatalogMessage(uitext.ZhTW, "建立後 "+strconv.Itoa(a.Days)+" 天生效")`,
+		`uitext.CatalogMessage("fx.termination.effect", uitext.ZhTW, "建立後 "+strconv.Itoa(a.Days)+" 天生效")`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("text_gen.go 缺 %q\n%s", want, src)

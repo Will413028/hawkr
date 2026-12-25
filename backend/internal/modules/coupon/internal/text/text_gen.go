@@ -10,359 +10,359 @@ import (
 func InvalidAdminIdInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The operating admin is not valid")
+		return uitext.CatalogMessage("coupon.invalid.admin_id_invalid", uitext.EN, "The operating admin is not valid")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "操作的管理員不正確")
+	return uitext.CatalogMessage("coupon.invalid.admin_id_invalid", uitext.ZhTW, "操作的管理員不正確")
 }
 
 func InvalidAdminMemberTarget(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Platform campaigns cannot target members")
+		return uitext.CatalogMessage("coupon.invalid.admin_member_target", uitext.EN, "Platform campaigns cannot target members")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "平台活動不能以會員設定對象")
+	return uitext.CatalogMessage("coupon.invalid.admin_member_target", uitext.ZhTW, "平台活動不能以會員設定對象")
 }
 
 func InvalidBuyerCountInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The number of buyers must be 1 to 500")
+		return uitext.CatalogMessage("coupon.invalid.buyer_count_invalid", uitext.EN, "The number of buyers must be 1 to 500")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "一次發放的買家人數必須是 1 到 500")
+	return uitext.CatalogMessage("coupon.invalid.buyer_count_invalid", uitext.ZhTW, "一次發放的買家人數必須是 1 到 500")
 }
 
 func InvalidBuyerIdInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The buyer is not valid")
+		return uitext.CatalogMessage("coupon.invalid.buyer_id_invalid", uitext.EN, "The buyer is not valid")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "買家不正確")
+	return uitext.CatalogMessage("coupon.invalid.buyer_id_invalid", uitext.ZhTW, "買家不正確")
 }
 
 func InvalidBuyerNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The buyer does not exist")
+		return uitext.CatalogMessage("coupon.invalid.buyer_not_found", uitext.EN, "The buyer does not exist")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "買家不存在")
+	return uitext.CatalogMessage("coupon.invalid.buyer_not_found", uitext.ZhTW, "買家不存在")
 }
 
 func InvalidCashDiscountNoPercent(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A cash discount cannot have a percentage or a cap")
+		return uitext.CatalogMessage("coupon.invalid.cash_discount_no_percent", uitext.EN, "A cash discount cannot have a percentage or a cap")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "現金折抵不能設定折抵百分比或折抵上限")
+	return uitext.CatalogMessage("coupon.invalid.cash_discount_no_percent", uitext.ZhTW, "現金折抵不能設定折抵百分比或折抵上限")
 }
 
 func InvalidCashDiscountPositive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The cash discount must be greater than 0")
+		return uitext.CatalogMessage("coupon.invalid.cash_discount_positive", uitext.EN, "The cash discount must be greater than 0")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "現金折抵金額必須大於 0")
+	return uitext.CatalogMessage("coupon.invalid.cash_discount_positive", uitext.ZhTW, "現金折抵金額必須大於 0")
 }
 
 func InvalidCurrencyStoreMismatch(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The campaign currency must be the store currency")
+		return uitext.CatalogMessage("coupon.invalid.currency_store_mismatch", uitext.EN, "The campaign currency must be the store currency")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "活動的幣別必須與店家的幣別相同")
+	return uitext.CatalogMessage("coupon.invalid.currency_store_mismatch", uitext.ZhTW, "活動的幣別必須與店家的幣別相同")
 }
 
 func InvalidCurrencyUnsupported(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The campaign currency is not supported by the platform")
+		return uitext.CatalogMessage("coupon.invalid.currency_unsupported", uitext.EN, "The campaign currency is not supported by the platform")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "活動的幣別不在平台支援的範圍內")
+	return uitext.CatalogMessage("coupon.invalid.currency_unsupported", uitext.ZhTW, "活動的幣別不在平台支援的範圍內")
 }
 
 func InvalidDesignatedNeedsBuyers(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A designated campaign needs a target list")
+		return uitext.CatalogMessage("coupon.invalid.designated_needs_buyers", uitext.EN, "A designated campaign needs a target list")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "指定對象的活動必須設定名單")
+	return uitext.CatalogMessage("coupon.invalid.designated_needs_buyers", uitext.ZhTW, "指定對象的活動必須設定名單")
 }
 
 func InvalidDiscountAboveThreshold(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The discount cannot exceed the minimum order amount")
+		return uitext.CatalogMessage("coupon.invalid.discount_above_threshold", uitext.EN, "The discount cannot exceed the minimum order amount")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "折抵金額不能高於使用門檻")
+	return uitext.CatalogMessage("coupon.invalid.discount_above_threshold", uitext.ZhTW, "折抵金額不能高於使用門檻")
 }
 
 func InvalidEndInPast(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The end time must be in the future")
+		return uitext.CatalogMessage("coupon.invalid.end_in_past", uitext.EN, "The end time must be in the future")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "結束時間必須晚於現在")
+	return uitext.CatalogMessage("coupon.invalid.end_in_past", uitext.ZhTW, "結束時間必須晚於現在")
 }
 
 func InvalidIdPositive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The ID must be a positive integer")
+		return uitext.CatalogMessage("coupon.invalid.id_positive", uitext.EN, "The ID must be a positive integer")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "編號必須是正整數")
+	return uitext.CatalogMessage("coupon.invalid.id_positive", uitext.ZhTW, "編號必須是正整數")
 }
 
 func InvalidIssuerInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The issuer must be either the platform or one store")
+		return uitext.CatalogMessage("coupon.invalid.issuer_invalid", uitext.EN, "The issuer must be either the platform or one store")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "發行者必須是平台或一家店家")
+	return uitext.CatalogMessage("coupon.invalid.issuer_invalid", uitext.ZhTW, "發行者必須是平台或一家店家")
 }
 
 func InvalidOrderAmountInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The order amount is not valid")
+		return uitext.CatalogMessage("coupon.invalid.order_amount_invalid", uitext.EN, "The order amount is not valid")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "訂單金額不正確")
+	return uitext.CatalogMessage("coupon.invalid.order_amount_invalid", uitext.ZhTW, "訂單金額不正確")
 }
 
 func InvalidOrderCurrencyRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The order currency is required")
+		return uitext.CatalogMessage("coupon.invalid.order_currency_required", uitext.EN, "The order currency is required")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "訂單幣別必填")
+	return uitext.CatalogMessage("coupon.invalid.order_currency_required", uitext.ZhTW, "訂單幣別必填")
 }
 
 func InvalidOrderNoInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The order number must be 1 to 128 characters")
+		return uitext.CatalogMessage("coupon.invalid.order_no_invalid", uitext.EN, "The order number must be 1 to 128 characters")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "訂單編號必須是 1 到 128 個字")
+	return uitext.CatalogMessage("coupon.invalid.order_no_invalid", uitext.ZhTW, "訂單編號必須是 1 到 128 個字")
 }
 
 func InvalidOwnStoreOnly(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A store can only create campaigns for itself")
+		return uitext.CatalogMessage("coupon.invalid.own_store_only", uitext.EN, "A store can only create campaigns for itself")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家只能為自己的店建立活動")
+	return uitext.CatalogMessage("coupon.invalid.own_store_only", uitext.ZhTW, "店家只能為自己的店建立活動")
 }
 
 func InvalidPercentNeedsCap(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A percentage discount needs a cap")
+		return uitext.CatalogMessage("coupon.invalid.percent_needs_cap", uitext.EN, "A percentage discount needs a cap")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "百分比折抵必須設定折抵上限")
+	return uitext.CatalogMessage("coupon.invalid.percent_needs_cap", uitext.ZhTW, "百分比折抵必須設定折抵上限")
 }
 
 func InvalidPercentNoAmount(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A percentage discount cannot have a fixed amount")
+		return uitext.CatalogMessage("coupon.invalid.percent_no_amount", uitext.EN, "A percentage discount cannot have a fixed amount")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "百分比折抵不能設定固定折抵金額")
+	return uitext.CatalogMessage("coupon.invalid.percent_no_amount", uitext.ZhTW, "百分比折抵不能設定固定折抵金額")
 }
 
 func InvalidPercentOutOfRange(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The discount percentage must be between 1 and 99")
+		return uitext.CatalogMessage("coupon.invalid.percent_out_of_range", uitext.EN, "The discount percentage must be between 1 and 99")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "折抵百分比必須介於 1 到 99")
+	return uitext.CatalogMessage("coupon.invalid.percent_out_of_range", uitext.ZhTW, "折抵百分比必須介於 1 到 99")
 }
 
 func InvalidPeriodOrder(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The start time must not be after the end time")
+		return uitext.CatalogMessage("coupon.invalid.period_order", uitext.EN, "The start time must not be after the end time")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "開始時間必須早於結束時間")
+	return uitext.CatalogMessage("coupon.invalid.period_order", uitext.ZhTW, "開始時間必須早於結束時間")
 }
 
 func InvalidQuotaInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The campaign limit is not valid")
+		return uitext.CatalogMessage("coupon.invalid.quota_invalid", uitext.EN, "The campaign limit is not valid")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "活動數上限不正確")
+	return uitext.CatalogMessage("coupon.invalid.quota_invalid", uitext.ZhTW, "活動數上限不正確")
 }
 
 func InvalidReasonLength(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The reason must be at most 255 characters")
+		return uitext.CatalogMessage("coupon.invalid.reason_length", uitext.EN, "The reason must be at most 255 characters")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "理由不能超過 255 個字")
+	return uitext.CatalogMessage("coupon.invalid.reason_length", uitext.ZhTW, "理由不能超過 255 個字")
 }
 
 func InvalidStoreClosed(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The store is closed, so a campaign limited to it cannot be created")
+		return uitext.CatalogMessage("coupon.invalid.store_closed", uitext.EN, "The store is closed, so a campaign limited to it cannot be created")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家已關閉，不能建立限定這家店的活動")
+	return uitext.CatalogMessage("coupon.invalid.store_closed", uitext.ZhTW, "店家已關閉，不能建立限定這家店的活動")
 }
 
 func InvalidStoreInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The store is not valid")
+		return uitext.CatalogMessage("coupon.invalid.store_invalid", uitext.EN, "The store is not valid")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家不正確")
+	return uitext.CatalogMessage("coupon.invalid.store_invalid", uitext.ZhTW, "店家不正確")
 }
 
 func InvalidStoreNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The store does not exist")
+		return uitext.CatalogMessage("coupon.invalid.store_not_found", uitext.EN, "The store does not exist")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家不存在")
+	return uitext.CatalogMessage("coupon.invalid.store_not_found", uitext.ZhTW, "店家不存在")
 }
 
 func InvalidStoreOrTargetInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The store or target list is not valid")
+		return uitext.CatalogMessage("coupon.invalid.store_or_target_invalid", uitext.EN, "The store or target list is not valid")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家或指定名單的內容不正確")
+	return uitext.CatalogMessage("coupon.invalid.store_or_target_invalid", uitext.ZhTW, "店家或指定名單的內容不正確")
 }
 
 func InvalidTargetListOnlyDesignated(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Only a designated campaign can have a target list")
+		return uitext.CatalogMessage("coupon.invalid.target_list_only_designated", uitext.EN, "Only a designated campaign can have a target list")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "只有指定對象的活動能設定名單")
+	return uitext.CatalogMessage("coupon.invalid.target_list_only_designated", uitext.ZhTW, "只有指定對象的活動能設定名單")
 }
 
 func InvalidTargetTypeInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The campaign target is not valid")
+		return uitext.CatalogMessage("coupon.invalid.target_type_invalid", uitext.EN, "The campaign target is not valid")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "活動對象不正確")
+	return uitext.CatalogMessage("coupon.invalid.target_type_invalid", uitext.ZhTW, "活動對象不正確")
 }
 
 func InvalidThresholdNegative(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The minimum order amount cannot be negative")
+		return uitext.CatalogMessage("coupon.invalid.threshold_negative", uitext.EN, "The minimum order amount cannot be negative")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "使用門檻不能是負數")
+	return uitext.CatalogMessage("coupon.invalid.threshold_negative", uitext.ZhTW, "使用門檻不能是負數")
 }
 
 func InvalidTitleLength(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The campaign title must be 1 to 100 characters")
+		return uitext.CatalogMessage("coupon.invalid.title_length", uitext.EN, "The campaign title must be 1 to 100 characters")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "活動名稱必須是 1 到 100 個字")
+	return uitext.CatalogMessage("coupon.invalid.title_length", uitext.ZhTW, "活動名稱必須是 1 到 100 個字")
 }
 
 func InvalidTotalLimitNegative(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The total limit cannot be negative")
+		return uitext.CatalogMessage("coupon.invalid.total_limit_negative", uitext.EN, "The total limit cannot be negative")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "總發行量不能是負數")
+	return uitext.CatalogMessage("coupon.invalid.total_limit_negative", uitext.ZhTW, "總發行量不能是負數")
 }
 
 func InvalidUnknownDiscountType(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The discount type is not valid")
+		return uitext.CatalogMessage("coupon.invalid.unknown_discount_type", uitext.EN, "The discount type is not valid")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "折抵方式不正確")
+	return uitext.CatalogMessage("coupon.invalid.unknown_discount_type", uitext.ZhTW, "折抵方式不正確")
 }
 
 func ReasonBelowThreshold(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The order total is below the minimum for this coupon")
+		return uitext.CatalogMessage("coupon.reason.below_threshold", uitext.EN, "The order total is below the minimum for this coupon")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "訂單金額未達使用門檻")
+	return uitext.CatalogMessage("coupon.reason.below_threshold", uitext.ZhTW, "訂單金額未達使用門檻")
 }
 
 func ReasonCampaignNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Campaign not found")
+		return uitext.CatalogMessage("coupon.reason.campaign_not_found", uitext.EN, "Campaign not found")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個活動")
+	return uitext.CatalogMessage("coupon.reason.campaign_not_found", uitext.ZhTW, "找不到這個活動")
 }
 
 func ReasonInvalidStatus(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This action is not allowed in the current state")
+		return uitext.CatalogMessage("coupon.reason.invalid_status", uitext.EN, "This action is not allowed in the current state")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "目前的狀態不能進行這個操作")
+	return uitext.CatalogMessage("coupon.reason.invalid_status", uitext.ZhTW, "目前的狀態不能進行這個操作")
 }
 
 func ReasonNoDiscount(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This coupon gives no discount on this order")
+		return uitext.CatalogMessage("coupon.reason.no_discount", uitext.EN, "This coupon gives no discount on this order")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這張優惠券對這筆訂單沒有折抵")
+	return uitext.CatalogMessage("coupon.reason.no_discount", uitext.ZhTW, "這張優惠券對這筆訂單沒有折抵")
 }
 
 func ReasonNoVoucherForOrder(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This order does not use a coupon")
+		return uitext.CatalogMessage("coupon.reason.no_voucher_for_order", uitext.EN, "This order does not use a coupon")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆訂單沒有使用優惠券")
+	return uitext.CatalogMessage("coupon.reason.no_voucher_for_order", uitext.ZhTW, "這筆訂單沒有使用優惠券")
 }
 
 func ReasonNotApplicableToStore(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This coupon does not apply to this store")
+		return uitext.CatalogMessage("coupon.reason.not_applicable_to_store", uitext.EN, "This coupon does not apply to this store")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這張優惠券不適用於這家店")
+	return uitext.CatalogMessage("coupon.reason.not_applicable_to_store", uitext.ZhTW, "這張優惠券不適用於這家店")
 }
 
 func ReasonNotDesignated(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This campaign is not for designated buyers")
+		return uitext.CatalogMessage("coupon.reason.not_designated", uitext.EN, "This campaign is not for designated buyers")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這個活動不是指定對象的活動")
+	return uitext.CatalogMessage("coupon.reason.not_designated", uitext.ZhTW, "這個活動不是指定對象的活動")
 }
 
 func ReasonOrderHoldsAnotherVoucher(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This order already uses another coupon")
+		return uitext.CatalogMessage("coupon.reason.order_holds_another_voucher", uitext.EN, "This order already uses another coupon")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆訂單已經使用另一張優惠券")
+	return uitext.CatalogMessage("coupon.reason.order_holds_another_voucher", uitext.ZhTW, "這筆訂單已經使用另一張優惠券")
 }
 
 func ReasonVoucherLockedByOtherOrder(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This coupon is being used by another order")
+		return uitext.CatalogMessage("coupon.reason.voucher_locked_by_other_order", uitext.EN, "This coupon is being used by another order")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這張優惠券正被另一筆訂單使用")
+	return uitext.CatalogMessage("coupon.reason.voucher_locked_by_other_order", uitext.ZhTW, "這張優惠券正被另一筆訂單使用")
 }
 
 func ReasonVoucherNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Coupon not found")
+		return uitext.CatalogMessage("coupon.reason.voucher_not_found", uitext.EN, "Coupon not found")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這張優惠券")
+	return uitext.CatalogMessage("coupon.reason.voucher_not_found", uitext.ZhTW, "找不到這張優惠券")
 }
 
 func ReasonVoucherUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This coupon can no longer be used")
+		return uitext.CatalogMessage("coupon.reason.voucher_unavailable", uitext.EN, "This coupon can no longer be used")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這張優惠券已經不能使用")
+	return uitext.CatalogMessage("coupon.reason.voucher_unavailable", uitext.ZhTW, "這張優惠券已經不能使用")
 }

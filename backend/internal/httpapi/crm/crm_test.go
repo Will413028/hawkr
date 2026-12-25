@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 const (
@@ -675,6 +676,7 @@ func TestSingleCustomerResponsesPassTheModulesNotFoundThrough(t *testing.T) {
 		return apperr.ForUser(apperr.KindNotFound, uitext.TestMessage(uitext.ZhTW, "這家店沒有這位客戶"))
 	}
 	wantCode, wantMsg := codeOf(notFound()), rpc.ConnectError(context.Background(), notFound()).Message()
+	wantSentence := errsentence.Of(notFound())
 	for procedure := range calls(newEnv(t), "11") {
 		switch procedure {
 		case crmv1alpha1connect.CrmAppServiceGetCustomerProcedure, crmv1alpha1connect.CrmAppServiceUpdateCustomerProcedure,
@@ -692,6 +694,9 @@ func TestSingleCustomerResponsesPassTheModulesNotFoundThrough(t *testing.T) {
 			}
 			if got := rpc.ConnectError(context.Background(), err).Message(); got != wantMsg {
 				t.Errorf("訊息 %q，預期 %q", got, wantMsg)
+			}
+			if got := errsentence.Of(rpc.ConnectError(context.Background(), err)); got != wantSentence {
+				t.Errorf("使用者句 %q，預期 %q", got, wantSentence)
 			}
 		})
 	}

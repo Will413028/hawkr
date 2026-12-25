@@ -41,7 +41,7 @@
    "stack": "go",
    "file": "backend/internal/httpapi/rpc/errors.go",
    "old": "addDetail(ce, LocalizedMessage(CommonText(ctx, connect.CodeInternal)))",
-   "new": "addDetail(ce, localized(ae.Message(), ae.Locale()))",
+   "new": "addDetail(ce, LocalizedMessage(uitext.StoredContent(uitext.ZhTW, ae.DeveloperMessage())))",
    "test": "internal/httpapi/rpc ^TestAReasonThatCannotRenderFallsBackToTheGenericSentenceInProduction$",
    "why": "產不出句子的 reason 退回把開發者 Message 當使用者文字。"
   },

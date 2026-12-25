@@ -60,17 +60,31 @@ func (t Text) Locale() Locale {
 type Message struct {
 	text   string
 	locale Locale
+	key    string
 }
+
+const (
+	storedContentKey = "stored_content"
+	testMessageKey   = "test_message"
+)
 
 func (m Message) String() string { return m.text }
 
 func (m Message) Lang() Locale { return m.locale }
 
-func CatalogMessage(l Locale, text string) Message { return Message{text: text, locale: l} }
+func (m Message) Key() string { return m.key }
 
-func StoredContent(l Locale, text string) Message { return Message{text: text, locale: l} }
+func CatalogMessage(key string, l Locale, text string) Message {
+	return Message{text: text, locale: l, key: key}
+}
 
-func TestMessage(l Locale, text string) Message { return Message{text: text, locale: l} }
+func StoredContent(l Locale, text string) Message {
+	return Message{text: text, locale: l, key: storedContentKey}
+}
+
+func TestMessage(l Locale, text string) Message {
+	return Message{text: text, locale: l, key: testMessageKey}
+}
 
 var dateTimeLayouts = map[Locale]string{ZhTW: "2006/01/02 15:04"}
 

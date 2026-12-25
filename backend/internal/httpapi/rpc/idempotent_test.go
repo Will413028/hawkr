@@ -137,6 +137,36 @@ func TestAReplayedBusinessErrorComesBackAsTheFirstConnectError(t *testing.T) {
 	}
 }
 
+func TestAReplayedErrorKeepsTheSentenceTheCallerChose(t *testing.T) {
+	first := apperr.ForUser(apperr.KindVersionConflict, uitext.TestMessage(uitext.EN, "Someone else changed this order"))
+	c := errorCodec{ctx: context.Background()}
+	b, err := c.Encode(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replayed, err := decodeError(context.Background(), b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	var re *replayedError
+	if !errors.As(replayed, &re) {
+		t.Fatalf("err = %T", replayed)
+	}
+	for _, d := range re.ce.Details() {
+		v, err := d.Value()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m, ok := v.(*errdetails.LocalizedMessage); ok {
+			got = append(got, m.GetLocale()+":"+m.GetMessage())
+		}
+	}
+	if len(got) != 1 || got[0] != "en:Someone else changed this order" {
+		t.Errorf("重播的句子 = %v", got)
+	}
+}
+
 func TestOnlyBusinessErrorsAreKept(t *testing.T) {
 	c := errorCodec{ctx: context.Background()}
 	for _, err := range []error{apperr.DeveloperOnly(apperr.KindNotFound, "x"), apperr.DeveloperOnly(apperr.KindVersionConflict, "x"), apperr.DeveloperOnly(apperr.KindAlreadyExists, "x"), apperr.DeveloperOnly(apperr.KindFailedPrecondition, "x"), apperr.DeveloperOnly(apperr.KindPermissionDenied, "x")} {

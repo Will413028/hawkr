@@ -16,89 +16,89 @@ type BuyerAddressLimitArgs struct {
 func BuyerAddressLimit(l uitext.Locale, a BuyerAddressLimitArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "You can save up to "+strconv.Itoa(a.Max)+" addresses. Delete one you no longer use first.")
+		return uitext.CatalogMessage("buyer.buyer.address_limit", uitext.EN, "You can save up to "+strconv.Itoa(a.Max)+" addresses. Delete one you no longer use first.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "收貨地址最多 "+strconv.Itoa(a.Max)+" 筆，請先刪除不用的地址")
+	return uitext.CatalogMessage("buyer.buyer.address_limit", uitext.ZhTW, "收貨地址最多 "+strconv.Itoa(a.Max)+" 筆，請先刪除不用的地址")
 }
 
 func BuyerAddressNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This address could not be found.")
+		return uitext.CatalogMessage("buyer.buyer.address_not_found", uitext.EN, "This address could not be found.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到地址")
+	return uitext.CatalogMessage("buyer.buyer.address_not_found", uitext.ZhTW, "找不到地址")
 }
 
 func BuyerBeingDeleted(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This account is being deleted.")
+		return uitext.CatalogMessage("buyer.buyer.being_deleted", uitext.EN, "This account is being deleted.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "買家正在刪除中")
+	return uitext.CatalogMessage("buyer.buyer.being_deleted", uitext.ZhTW, "買家正在刪除中")
 }
 
 func BuyerBirthDateInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The birth date is not valid.")
+		return uitext.CatalogMessage("buyer.buyer.birth_date_invalid", uitext.EN, "The birth date is not valid.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "生日不合法")
+	return uitext.CatalogMessage("buyer.buyer.birth_date_invalid", uitext.ZhTW, "生日不合法")
 }
 
 func BuyerCannotBlockSelf(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "You cannot block yourself.")
+		return uitext.CatalogMessage("buyer.buyer.cannot_block_self", uitext.EN, "You cannot block yourself.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "不能封鎖自己")
+	return uitext.CatalogMessage("buyer.buyer.cannot_block_self", uitext.ZhTW, "不能封鎖自己")
 }
 
 func BuyerClosed(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This buyer account is closed.")
+		return uitext.CatalogMessage("buyer.buyer.closed", uitext.EN, "This buyer account is closed.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "買家已關閉")
+	return uitext.CatalogMessage("buyer.buyer.closed", uitext.ZhTW, "買家已關閉")
 }
 
 func BuyerDisplayNameInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The display name length is not valid.")
+		return uitext.CatalogMessage("buyer.buyer.display_name_invalid", uitext.EN, "The display name length is not valid.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "暱稱長度不合法")
+	return uitext.CatalogMessage("buyer.buyer.display_name_invalid", uitext.ZhTW, "暱稱長度不合法")
 }
 
 func BuyerEvidenceTargetNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The buyer you are reporting could not be found.")
+		return uitext.CatalogMessage("buyer.buyer.evidence_target_not_found", uitext.EN, "The buyer you are reporting could not be found.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到要檢舉的買家")
+	return uitext.CatalogMessage("buyer.buyer.evidence_target_not_found", uitext.ZhTW, "找不到要檢舉的買家")
 }
 
 func BuyerFieldTooLong(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This field is too long.")
+		return uitext.CatalogMessage("buyer.buyer.field_too_long", uitext.EN, "This field is too long.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "欄位過長")
+	return uitext.CatalogMessage("buyer.buyer.field_too_long", uitext.ZhTW, "欄位過長")
 }
 
 func BuyerPhoneInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The phone number is not valid.")
+		return uitext.CatalogMessage("buyer.buyer.phone_invalid", uitext.EN, "The phone number is not valid.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "電話不合法")
+	return uitext.CatalogMessage("buyer.buyer.phone_invalid", uitext.ZhTW, "電話不合法")
 }
 
 func BuyerProfileNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The buyer profile could not be found.")
+		return uitext.CatalogMessage("buyer.buyer.profile_not_found", uitext.EN, "The buyer profile could not be found.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到買家資料")
+	return uitext.CatalogMessage("buyer.buyer.profile_not_found", uitext.ZhTW, "找不到買家資料")
 }
 
 type BuyerReceiverNameInvalidArgs struct {
@@ -108,23 +108,23 @@ type BuyerReceiverNameInvalidArgs struct {
 func BuyerReceiverNameInvalid(l uitext.Locale, a BuyerReceiverNameInvalidArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Recipient name must be 1 to "+strconv.Itoa(a.Max)+" characters.")
+		return uitext.CatalogMessage("buyer.buyer.receiver_name_invalid", uitext.EN, "Recipient name must be 1 to "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "收件人姓名長度必須為 1 到 "+strconv.Itoa(a.Max)+" 個字")
+	return uitext.CatalogMessage("buyer.buyer.receiver_name_invalid", uitext.ZhTW, "收件人姓名長度必須為 1 到 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func BuyerReceiverPhoneInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The recipient phone number is not valid.")
+		return uitext.CatalogMessage("buyer.buyer.receiver_phone_invalid", uitext.EN, "The recipient phone number is not valid.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "收件人電話不合法")
+	return uitext.CatalogMessage("buyer.buyer.receiver_phone_invalid", uitext.ZhTW, "收件人電話不合法")
 }
 
 func BuyerSkuNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This product option could not be found.")
+		return uitext.CatalogMessage("buyer.buyer.sku_not_found", uitext.EN, "This product option could not be found.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到商品規格")
+	return uitext.CatalogMessage("buyer.buyer.sku_not_found", uitext.ZhTW, "找不到商品規格")
 }

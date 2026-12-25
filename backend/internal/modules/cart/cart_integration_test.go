@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 var pg *testdb.Server
@@ -291,7 +292,7 @@ func TestAddItemSumsQuantityAndCapsALineAt99(t *testing.T) {
 	}
 	_, err := f.m.AddItem(context.Background(), ownerA, id, 1)
 	e := appErr(t, err, apperr.KindFailedPrecondition, apperr.Reason{})
-	if e.Message() == "" {
+	if errsentence.Of(e) == "" {
 		t.Fatal("over-99 error has no sentence")
 	}
 	if got := f.lines(buyerA)[id]; got != 99 {
@@ -439,7 +440,7 @@ func TestBuyersCannotAddTheirOwnStoresProducts(t *testing.T) {
 	f := setup(t)
 	own := f.sku(storeOwn, 10, 50)
 	_, err := f.m.AddItem(context.Background(), ownerA, own, 1)
-	if e := appErr(t, err, apperr.KindFailedPrecondition, apperr.Reason{}); e.Message() == "" {
+	if e := appErr(t, err, apperr.KindFailedPrecondition, apperr.Reason{}); errsentence.Of(e) == "" {
 		t.Fatal("own store error has no sentence")
 	}
 	if got := f.lines(buyerA); len(got) != 0 {

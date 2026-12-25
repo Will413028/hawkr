@@ -22,6 +22,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 const fixtureDir = "../../platform/bizcalendar/testdata/"
@@ -90,12 +92,12 @@ func TestImportParseErrorsPointAtTheRequestFields(t *testing.T) {
 	for name, tc := range map[string]struct {
 		req      *adminpb.ImportHolidayCalendarRequest
 		field    string
-		sentence string
+		sentence uitext.Message
 	}{
 		"csv": {&adminpb.ImportHolidayCalendarRequest{Year: 2026, CsvContent: "bad"}, "csv_content",
-			text.BizcalendarHeaderMismatch(text.BizcalendarHeaderMismatchArgs{Line: 1, Header: bizcalendar.OfficeCalendarHeader}).String()},
+			text.BizcalendarHeaderMismatch(text.BizcalendarHeaderMismatchArgs{Line: 1, Header: bizcalendar.OfficeCalendarHeader})},
 		"year": {&adminpb.ImportHolidayCalendarRequest{Year: 0, CsvContent: "bad"}, "year",
-			text.BizcalendarYearRange(text.BizcalendarYearRangeArgs{Min: bizcalendar.MinYear, Max: bizcalendar.MaxYear}).String()},
+			text.BizcalendarYearRange(text.BizcalendarYearRangeArgs{Min: bizcalendar.MinYear, Max: bizcalendar.MaxYear})},
 	} {
 		_, err := c.ImportHolidayCalendar(context.Background(), connect.NewRequest(tc.req))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -117,12 +119,12 @@ func TestImportParseErrorsPointAtTheRequestFields(t *testing.T) {
 			case *errdetails.BadRequest:
 				for _, fv := range v.GetFieldViolations() {
 					if fv.GetField() == tc.field {
-						found = fv.GetLocalizedMessage().GetMessage() == tc.sentence
+						found = fv.GetLocalizedMessage().GetMessage() == tc.sentence.String()
 					}
 				}
 			}
 		}
-		if !found || sentence != tc.sentence || ce.Message() != tc.sentence {
+		if !found || sentence != tc.sentence.String() || ce.Message() != tc.sentence.Key() {
 			t.Errorf("%s：%s 的欄位與頂層要是目錄句 %q，得到 %q（%v）", name, tc.field, tc.sentence, sentence, ce.Details())
 		}
 	}
@@ -262,7 +264,7 @@ func TestPreviewRejectsWhatImportRejectsWithTheSameMessage(t *testing.T) {
 			t.Fatalf("%s：code = %v", name, connect.CodeOf(previewErr))
 		}
 		var pe, ie *connect.Error
-		if !errors.As(previewErr, &pe) || !errors.As(importErr, &ie) || pe.Message() != ie.Message() {
+		if !errors.As(previewErr, &pe) || !errors.As(importErr, &ie) || pe.Message() != ie.Message() || errsentence.Of(pe) != errsentence.Of(ie) {
 			t.Errorf("%s：預覽 %v 與匯入 %v 的訊息不同", name, previewErr, importErr)
 		}
 	}

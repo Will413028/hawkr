@@ -131,7 +131,8 @@ func TestNormalizeAnswersInTheRequestedLocale(t *testing.T) {
 	if err := Normalize(uitext.EN, &Profile{}); !errors.As(err, &ae) {
 		t.Fatalf("err=%v", err)
 	}
-	sentence, locale, ok := ae.UserSentence()
+	message, ok := ae.UserSentence()
+	sentence, locale := message.String(), message.Lang()
 	want := text.ProfileStoreNameLength(uitext.EN, text.ProfileStoreNameLengthArgs{Max: 100})
 	if !ok || sentence != want.String() || locale != uitext.EN || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "StoreName" {
 		t.Fatalf("sentence=%q locale=%q violations=%+v", sentence, locale, ae.FieldViolations())

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 func TestPreviewRejectsAStoreThatBlocksTheBuyerOrIsNotOpen(t *testing.T) {
@@ -104,7 +105,7 @@ func TestStoreConflictMessageDoesNotRevealWhichStore(t *testing.T) {
 		if !errors.As(err, &ae) {
 			t.Fatal(err)
 		}
-		msg := err.Error()
+		msg := err.Error() + errsentence.Of(err)
 		for _, leak := range []string{"10", "20"} {
 			if strings.Contains(msg, leak) {
 				t.Fatalf("訊息不得透露 %q：%s", leak, msg)

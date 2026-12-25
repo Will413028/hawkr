@@ -114,7 +114,7 @@
   - `LocalizedMessage`：伺服器給使用者的文字，只從這裡來，句子出自文字目錄、語系依請求（目錄缺該語系時退回 `zh-TW`，`locale` 標實際的語系）。沒有使用者句的錯誤不帶，client 顯示該 code 的通用句。
   - `BadRequest`：`invalid_argument` 能歸到欄位時，`field` 是請求訊息的 proto 路徑，每個違規帶 `localized_message`。模組以自己輸入的欄位名回報（`apperr` 錯誤的 `On`、`WithViolations`；各欄位句子不同時用 `UserViolation`、`DeveloperViolation`），欄位名與請求欄位同名時 interceptor 自動對應（不必列）；只有名稱不同時 handler 才以 `rpc.WithFieldPaths` 明列對應，明列的優先於自動對應；對應不到的欄位不送出，interceptor 以 error 等級記 log。repeated 欄位裡單一元素的問題，`field` 帶索引（AIP-193，例如 `evidence_staged_tokens[1]`），模組回報 `X[i]`，`FieldPaths` 要明列 repeated 目標，每個 repeated 欄位只列一筆（key `X[]`、value 以 `[]` 結尾，例如 `"EvidenceTokens[]": "evidence_staged_tokens[]"`），沒有明列的索引欄位（單值欄位被回報成 `Reason[2]`）當成對應不到；`CheckFieldPaths` 以 descriptor 驗證帶 `[]` 的每一段都是 repeated 欄位；整個欄位的問題（張數上限）不帶索引（模組回報 `X`），由同一筆 `X[]` 對應（去掉結尾的 `[]`，例如 `evidence_staged_tokens`），不必另列不帶 `[]` 的 key。
   - `RetryInfo`：伺服器知道多久之後能重試時（入口的限流、驗證碼的冷卻）。
-- `message` 給開發者看，client 不顯示、不解析。trace id 在回應的 `X-Trace-Id` header。
+- `message` 給開發者看，client 不顯示、不解析，內容不隨請求語系變：以使用者句建立的錯誤（含傳輸層的 `rpc.UserError`），`message`、`FieldViolation.description`、`error` 字串與 log 是文字目錄的代號（模組是 `<模組>.<key>`、`internal/httpapi` 是 `httpapi.<key>`、共用目錄是 key 本身），句子只在 `LocalizedMessage`；需要數值供排查時放 `Metadata`。trace id 在回應的 `X-Trace-Id` header。
 - 每個錯誤回應有一筆 log：interceptor 記它經手的；connect-go 在 interceptor 之前就回的錯誤（請求無法解碼、超過大小上限）由 HTTP 層的 `rpc.LogUnhandled` 補上。
 - 單體的轉換點（`backend/internal/httpapi/rpc`）只轉換模組的 `apperr` 與傳輸層以 `rpc.UserError`、`rpc.DeveloperError` 等建立的錯誤，其他一律 `internal`（訊息固定、細節只進 log），下游回的 Connect 錯誤也不例外：
 
@@ -135,7 +135,7 @@
 
   模組錯誤只有兩個建立入口，`LocalizedMessage` 由入口與 reason 決定：
 
-  - `apperr.ForUser(kind, uitext.Message)`：使用者碰得到的錯誤。`LocalizedMessage` 是傳入的目錄句（帶 reason 時也是）。
+  - `apperr.ForUser(kind, uitext.Message)`：使用者碰得到的錯誤。`LocalizedMessage` 是傳入的目錄句（帶 reason 時也是），`message` 是代號。
   - `apperr.DeveloperOnly(kind, "English")`：只有程式寫錯才會發生的錯誤。英文訊息只進 `message`、`FieldViolation.description` 與 log。帶 reason 時 `LocalizedMessage` 是該 reason 的目錄句；沒有 reason 時不帶，client 顯示通用句。
   - 欄位違規一律帶 `localized_message`：欄位自己的使用者句；沒有時用該錯誤 reason 的句子，再沒有用該 code 的通用句。
   - handler 用 `rpc.UserError`、`rpc.UserFieldError`（使用者句）與 `rpc.DeveloperError`、`rpc.DeveloperFieldError`（英文開發者訊息）。

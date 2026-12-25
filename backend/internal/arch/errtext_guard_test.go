@@ -109,9 +109,9 @@ func TestErrTextForbidsUserSentencesInDeveloperEntries(t *testing.T) {
 		"connect 錯誤帶漢字":    `func f() { _ = connect.NewError(connect.CodeInternal, errors.New("找不到")) }`,
 		"connect 錯誤配格式化漢字": `func f() { _ = connect.NewError(connect.CodeInternal, fmt.Errorf("讀取 %d", 1)) }`,
 		"目錄句轉成字串":          `func f(m uitext.Message) { _ = apperr.DeveloperOnly(apperr.KindNotFound, m.String()) }`,
-		"讀出錯誤訊息再轉送":        `func f(e *apperr.Error) { _ = apperr.DeveloperOnly(apperr.KindNotFound, e.Message()) }`,
-		"英文前綴加錯誤訊息":        `func f(e *apperr.Error) { _ = apperr.DeveloperOnly(apperr.KindNotFound, "bad "+e.Message()) }`,
-		"讀出欄位訊息再轉送":        `func f(v apperr.FieldViolation) { _ = rpc.DeveloperFieldError("a", v.Message()) }`,
+		"讀出錯誤訊息再轉送":        `func f(e *apperr.Error) { _ = apperr.DeveloperOnly(apperr.KindNotFound, e.DeveloperMessage()) }`,
+		"英文前綴加錯誤訊息":        `func f(e *apperr.Error) { _ = apperr.DeveloperOnly(apperr.KindNotFound, "bad "+e.DeveloperMessage()) }`,
+		"讀出欄位訊息再轉送":        `func f(v apperr.FieldViolation) { _ = rpc.DeveloperFieldError("a", v.DeveloperMessage()) }`,
 		"套件層變數帶漢字":         `var broken = apperr.DeveloperOnly(apperr.KindNotFound, "找不到")`,
 	}
 	for name, body := range cases {
@@ -212,10 +212,10 @@ func TestUitextConstructorRules(t *testing.T) {
 		{"生產程式自建測試訊息", "internal/modules/seller/x.go", imp + "func f() { _ = uitext.TestMessage(uitext.ZhTW, \"a\") }", 1},
 		{"公告以外建立資料庫訊息", "internal/modules/seller/x.go", imp + "func f() { _ = uitext.StoredContent(uitext.ZhTW, \"a\") }", 1},
 		{"公告建立資料庫訊息", "internal/modules/notification/internal/registry/x.go", imp + "func f() { _ = uitext.StoredContent(uitext.EN, \"a\") }", 0},
-		{"手寫程式建立目錄句", "internal/modules/seller/x.go", imp + "func f() { _ = uitext.CatalogMessage(uitext.ZhTW, \"a\") }", 1},
-		{"公告也不能建立目錄句", "internal/modules/notification/internal/registry/x.go", imp + "func f() { _ = uitext.CatalogMessage(uitext.ZhTW, \"a\") }", 1},
+		{"手寫程式建立目錄句", "internal/modules/seller/x.go", imp + "func f() { _ = uitext.CatalogMessage(\"k\", uitext.ZhTW, \"a\") }", 1},
+		{"公告也不能建立目錄句", "internal/modules/notification/internal/registry/x.go", imp + "func f() { _ = uitext.CatalogMessage(\"k\", uitext.ZhTW, \"a\") }", 1},
 		{"把建立函式當值傳", "internal/modules/seller/x.go", imp + "var build = uitext.CatalogMessage", 1},
-		{"生成檔建立目錄句", "internal/modules/seller/internal/text/x.go", generated + imp + "func f() { _ = uitext.CatalogMessage(uitext.ZhTW, \"a\") }", 0},
+		{"生成檔建立目錄句", "internal/modules/seller/internal/text/x.go", generated + imp + "func f() { _ = uitext.CatalogMessage(\"k\", uitext.ZhTW, \"a\") }", 0},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -237,14 +237,14 @@ func TestUserSentencesCannotBeWrittenAsStrings(t *testing.T) {
 		body string
 		want string
 	}{
-		{"對照：目錄型別與讀取方法", `func f(e *apperr.Error, m uitext.Message) { _ = apperr.ForUser(apperr.KindNotFound, m); _ = apperr.UserViolation("a", m); _ = rpc.UserError(connect.CodeNotFound, m); _ = rpc.UserFieldError("a", m); _ = e.Message() }`, ""},
+		{"對照：目錄型別與讀取方法", `func f(e *apperr.Error, m uitext.Message) { _ = apperr.ForUser(apperr.KindNotFound, m); _ = apperr.UserViolation("a", m); _ = rpc.UserError(connect.CodeNotFound, m); _ = rpc.UserFieldError("a", m); _ = e.DeveloperMessage() }`, ""},
 		{"字串傳給 apperr.ForUser", `func f() { _ = apperr.ForUser(apperr.KindNotFound, sentence) }`, "cannot use sentence"},
 		{"字串傳給 apperr.UserViolation", `func f() { _ = apperr.UserViolation("a", sentence) }`, "cannot use sentence"},
 		{"字串傳給 rpc.UserError", `func f() { _ = rpc.UserError(connect.CodeNotFound, sentence) }`, "cannot use sentence"},
 		{"字串傳給 rpc.UserFieldError", `func f() { _ = rpc.UserFieldError("a", sentence) }`, "cannot use sentence"},
 		{"在別的套件手寫 Message", `func f() { _ = uitext.Message{Text: "甲"} }`, "unknown field Text"},
-		{"指定錯誤的訊息方法", `func f(e *apperr.Error) { e.Message = nil }`, "cannot assign to e.Message"},
-		{"指定錯誤的訊息欄位", `func f(e *apperr.Error) { e.message = sentence }`, "has no field or method message"},
+		{"指定錯誤的訊息方法", `func f(e *apperr.Error) { e.DeveloperMessage = nil }`, "cannot assign to e.DeveloperMessage"},
+		{"指定錯誤的訊息欄位", `func f(e *apperr.Error) { e.developer = sentence }`, "e.developer undefined"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

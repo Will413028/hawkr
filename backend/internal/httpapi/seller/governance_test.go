@@ -1271,8 +1271,12 @@ func TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem(t *
 			t.Fatal(detailErr)
 		}
 		if badRequest, ok := value.(*errdetails.BadRequest); ok && len(badRequest.GetFieldViolations()) == 1 {
-			if got := badRequest.GetFieldViolations()[0].GetDescription(); got != "商品圖片目前無法作為下架證據，請確認圖片仍可使用" {
+			violation := badRequest.GetFieldViolations()[0]
+			if got := violation.GetLocalizedMessage().GetMessage(); got != "商品圖片目前無法作為下架證據，請確認圖片仍可使用" {
 				t.Fatalf("field message=%q", got)
+			}
+			if got, want := violation.GetDescription(), catalog.EvidenceImageUnavailableText(context.Background()).Key(); want == "" || got != want {
+				t.Fatalf("description=%q，預期代號 %q", got, want)
 			}
 			return
 		}

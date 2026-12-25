@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -437,7 +438,7 @@ func TestKYCIdentityMatchBlocksAcrossAccounts(t *testing.T) {
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("同一個統編：err=%v", err)
 	}
-	if m := err.Error(); strings.Contains(m, "統") || strings.Contains(m, "停權") {
+	if m := err.Error() + errsentence.Of(err); strings.Contains(m, "統") || strings.Contains(m, "停權") {
 		t.Fatalf("錯誤不能透露命中的欄位或原因：%q", m)
 	}
 	for name, draft := range map[string]func(int64) KYCDraftInput{
@@ -461,7 +462,7 @@ func TestKYCApproveRechecksTheIdentityInsideTheTransaction(t *testing.T) {
 	_, _, sub := f.submittedCompany(t, taxIDOne)
 	f.suspend(t, bStore.StoreID)
 	err := approve(f, sub)
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || strings.Contains(err.Error(), "統編") {
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || strings.Contains(err.Error(), "統編") || strings.Contains(errsentence.Of(err), "統編") {
 		t.Fatalf("approve: %v", err)
 	}
 	if got, err := f.module.AdminKYCApplication(ctx, sub.ID); err != nil || got.Status != KYCStatusSubmitted {

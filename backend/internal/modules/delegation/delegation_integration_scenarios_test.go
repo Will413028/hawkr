@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 func wantKind(t *testing.T, err error, want apperr.Kind) {
@@ -30,7 +31,7 @@ func wantKind(t *testing.T, err error, want apperr.Kind) {
 func wantMessage(t *testing.T, err error, want string) {
 	t.Helper()
 	var ae *apperr.Error
-	if !errors.As(err, &ae) || ae.Message() != want {
+	if !errors.As(err, &ae) || errsentence.Of(ae) != want {
 		t.Fatalf("err = %v，預期訊息 %q", err, want)
 	}
 }
@@ -1178,7 +1179,7 @@ func TestIncompleteCapabilitySetsAreRejectedAtGrantUpdateAndStart(t *testing.T) 
 	label, _ := uitext.Staff().DelegationCapability(string(model.CapabilityProductsRead))
 	wantInvalid := func(what string, err error) {
 		t.Helper()
-		if err == nil || apperr.KindOf(err) != apperr.KindInvalidInput || !strings.Contains(err.Error(), label.String()) {
+		if err == nil || apperr.KindOf(err) != apperr.KindInvalidInput || !strings.Contains(errsentence.Of(err), label.String()) {
 			t.Fatalf("%s: err = %v", what, err)
 		}
 	}

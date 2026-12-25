@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 var ctx0 = context.Background()
@@ -125,11 +126,11 @@ func TestValidate_MessageFollowsLocale(t *testing.T) {
 	}
 	for _, c := range cases {
 		_, err := validate(en, c.in)
-		if err == nil || !strings.Contains(err.Error(), c.want) {
+		if err == nil || !strings.Contains(errsentence.Of(err), c.want) {
 			t.Errorf("%s：en 訊息 %v，預期含 %q", c.name, err, c.want)
 		}
 		_, err = validate(uitext.WithLocale(ctx0, uitext.ZhTW), c.in)
-		if err == nil || !strings.Contains(err.Error(), c.zh) {
+		if err == nil || !strings.Contains(errsentence.Of(err), c.zh) {
 			t.Errorf("%s：zh-TW 訊息 %v，預期含 %q", c.name, err, c.zh)
 		}
 	}

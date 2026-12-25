@@ -4,8 +4,8 @@
       "id": "reasonless-developer-error-gets-its-message",
       "stack": "go",
       "file": "backend/internal/httpapi/rpc/errors.go",
-      "old": "case ok:\n\t\taddDetail(ce, localized(sentence, locale))\n",
-      "new": "case ok || ae.Reason == (apperr.Reason{}):\n\t\t_, _ = sentence, locale\n\t\taddDetail(ce, localized(ae.Message(), ae.Locale()))\n",
+      "old": "case ok:\n\t\taddDetail(ce, LocalizedMessage(sentence))\n",
+      "new": "case ok || ae.Reason == (apperr.Reason{}):\n\t\t_ = sentence\n\t\taddDetail(ce, LocalizedMessage(uitext.StoredContent(uitext.ZhTW, ae.DeveloperMessage())))\n",
       "test": "internal/httpapi/rpc ^TestADeveloperErrorHasNoUserSentenceAndItsFieldsGetTheGenericOne$",
       "why": "沒有 reason 的開發者訊息又被當使用者句送出"
     },
@@ -40,8 +40,8 @@
       "id": "guard-ignores-forwarded-error-message",
       "stack": "go",
       "file": "backend/internal/arch/errtext.go",
-      "old": "return name == \"Error.Message\" || name == \"FieldViolation.Message\"",
-      "new": "return name == \"FieldViolation.Message\"",
+      "old": "return name == \"Error.DeveloperMessage\" || name == \"FieldViolation.DeveloperMessage\"",
+      "new": "return name == \"FieldViolation.DeveloperMessage\"",
       "test": "internal/arch ^TestErrTextForbidsUserSentencesInDeveloperEntries$",
       "why": "讀出錯誤訊息再交給開發者入口不再變紅"
     },
@@ -89,6 +89,42 @@
       "new": "_ = generic\n\treturn ce.Message()\n}",
       "test": "internal/httpapi ^TestRESTPermissionDeniedNeverShowsTheDeveloperMessage$",
       "why": "舊 REST 403 沒有使用者句時顯示開發者訊息"
+    },
+    {
+      "id": "generated-key-differs-by-locale",
+      "stack": "go",
+      "file": "backend/cmd/uitext-gen/emit_go.go",
+      "old": "strconv.Quote(mm.keyPrefix()+\".\"+k.Key)",
+      "new": "strconv.Quote(mm.keyPrefix()+\".\"+k.Key+\".\"+loc)",
+      "test": "cmd/uitext-gen ^TestBothLocalesOfASentenceCarryTheSameKey$",
+      "why": "兩個語系的句子帶不同的代號"
+    },
+    {
+      "id": "user-error-developer-message-is-sentence",
+      "stack": "go",
+      "file": "backend/internal/platform/apperr/apperr.go",
+      "old": "e := &Error{kind: kind, sentence: m, developer: m.Key()}",
+      "new": "e := &Error{kind: kind, sentence: m, developer: m.String()}",
+      "test": "internal/httpapi/rpc ^TestMessageAndDescriptionDoNotFollowTheRequestLocale$",
+      "why": "使用者錯誤的 message 又是隨語系變的句子"
+    },
+    {
+      "id": "transport-message-is-sentence",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/errors.go",
+      "old": "cause: errors.New(m.Key()), localized: m}",
+      "new": "cause: errors.New(m.String()), localized: m}",
+      "test": "internal/httpapi/rpc ^TestMessageAndDescriptionDoNotFollowTheRequestLocale$",
+      "why": "傳輸層錯誤的 message 又是隨語系變的句子"
+    },
+    {
+      "id": "replay-recomposes-a-chosen-sentence",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/idempotent.go",
+      "old": "\t\tif _, ok := ae.UserSentence(); ok {\n\t\t\tcomposable = false\n",
+      "new": "\t\tif _, ok := ae.UserSentence(); ok {\n\t\t\tcomposable = composable && true\n",
+      "test": "internal/httpapi/rpc ^TestAReplayedErrorKeepsTheSentenceTheCallerChose$",
+      "why": "重播時丟掉呼叫端給的句子，改用 reason 的句子"
     }
   ]
 }

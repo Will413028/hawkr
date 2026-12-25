@@ -12,6 +12,7 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -90,7 +91,7 @@ func TestCreateMeasureOnAClosedStoreIsFailedPreconditionWithOneSentenceEverywher
 		t.Fatalf("核可的句子：%q", want)
 	}
 	_, err = f.module.CreateMeasure(ctx, f.warningFrom(s.StoreID))
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), want) {
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), want) {
 		t.Fatalf("CreateMeasure：%v", err)
 	}
 	if got := CaseBlockStoreClosed.Text(CaseActionCreateMeasure).String(); got != want {
@@ -130,14 +131,14 @@ func TestKYCReviewPausesWhileTheStoreIsClosedAndResumesFromTheReopening(t *testi
 	if d := f.deadlineOf(t, s.StoreID); d != nil {
 		t.Fatalf("暫停期間沒有審核期限：%+v", d)
 	}
-	if err := approve(f, sub); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), closedText) {
+	if err := approve(f, sub); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), closedText) {
 		t.Fatalf("approve：%v", err)
 	}
 	_, err := f.module.RejectKYC(ctx, RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Reason: "x", Issues: anIssue()})
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), closedText) {
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), closedText) {
 		t.Fatalf("reject：%v", err)
 	}
-	if err := f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: 9}); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), "只有公司型的申請有登記資料可以查詢。") {
+	if err := f.requery(ctx, RequeryKYCRegistrationInput{ApplicationID: sub.ID, AdminID: 9}); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "只有公司型的申請有登記資料可以查詢。") {
 		t.Fatalf("requery（個人型：結構性原因在前）：%v", err)
 	}
 	if got := f.kycReviewStarts(t, f.now); len(got) != 0 {
@@ -201,11 +202,11 @@ func TestKYCReviewPausesWhileTheStoreIsPendingDeletion(t *testing.T) {
 	if !slices.Equal(a, pending) || !slices.Equal(r, pending) {
 		t.Fatalf("approve=%v reject=%v", a, r)
 	}
-	if err := approve(f, sub); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), text) {
+	if err := approve(f, sub); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), text) {
 		t.Fatalf("approve：%v", err)
 	}
 	_, err := f.module.RejectKYC(context.Background(), RejectKYCInput{ApplicationID: sub.ID, ExpectedVersion: sub.Version, AdminID: 9, Reason: "x", Issues: anIssue()})
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), text) {
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), text) {
 		t.Fatalf("reject：%v", err)
 	}
 	if got := f.kycReviewStarts(t, f.now); len(got) != 0 {
@@ -234,7 +235,7 @@ func TestKYCReviewPausesDuringSuspensionAndResumesWhenItEnds(t *testing.T) {
 	if d := f.deadlineOf(t, s.StoreID); d != nil {
 		t.Fatalf("停權期間沒有期限：%+v", d)
 	}
-	if err := approve(f, sub); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), "帳號停權中，停權解除之後才能核准商家認證。") {
+	if err := approve(f, sub); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), "帳號停權中，停權解除之後才能核准商家認證。") {
 		t.Fatalf("approve：%v", err)
 	}
 	before := ends.Add(-time.Microsecond)

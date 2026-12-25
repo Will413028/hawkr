@@ -227,3 +227,17 @@ func TestCommonErrorReportsTheResolvedLocale(t *testing.T) {
 		t.Errorf("staff 只有 zh-TW：%+v", staff)
 	}
 }
+
+func TestBothLocalesCarryTheSameCatalogKey(t *testing.T) {
+	zh, _ := For(ZhTW).CommonError("UNAUTHENTICATED")
+	en, _ := For(EN).CommonError("UNAUTHENTICATED")
+	if zh.Key() != "common.error.UNAUTHENTICATED" || en.Key() != zh.Key() {
+		t.Errorf("zh-TW %q、en %q", zh.Key(), en.Key())
+	}
+	if got := StoredContent(EN, "x").Key(); got != "stored_content" {
+		t.Errorf("StoredContent 的代號 = %q", got)
+	}
+	if got := TestMessage(EN, "x").Key(); got != "test_message" {
+		t.Errorf("TestMessage 的代號 = %q", got)
+	}
+}

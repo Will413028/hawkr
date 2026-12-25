@@ -6,6 +6,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 )
 
 func TestCanEditKYCOnlyForDraftAndRejected(t *testing.T) {
@@ -29,14 +30,14 @@ func TestErrKYCNotEditableSaysWhyPerStatus(t *testing.T) {
 	submitted := ErrKYCNotEditable(KYCStatusSubmitted, uitext.ZhTW)
 	approved := ErrKYCNotEditable(KYCStatusApproved, uitext.ZhTW)
 	for name, err := range map[string]error{"審核中": submitted, "已核准": approved} {
-		if apperr.KindOf(err) != apperr.KindFailedPrecondition || strings.TrimSpace(err.Error()) == "" {
+		if apperr.KindOf(err) != apperr.KindFailedPrecondition || strings.TrimSpace(errsentence.Of(err)) == "" {
 			t.Errorf("%s：err=%v", name, err)
 		}
 	}
-	if !strings.Contains(submitted.Error(), "取消") {
+	if !strings.Contains(errsentence.Of(submitted), "取消") {
 		t.Errorf("審核中要說明先取消：%v", submitted)
 	}
-	if submitted.Error() == approved.Error() {
+	if errsentence.Of(submitted) == errsentence.Of(approved) {
 		t.Errorf("兩個狀態的說明不該相同：%v", submitted)
 	}
 	for _, status := range []KYCStatus{KYCStatusDraft, KYCStatusRejected, "UNKNOWN"} {

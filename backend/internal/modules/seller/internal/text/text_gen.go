@@ -10,51 +10,51 @@ import (
 )
 
 func ActionUnavailableAppealPending() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "申覆待裁定，請先裁定")
+	return uitext.CatalogMessage("seller.action_unavailable.appeal_pending", uitext.ZhTW, "申覆待裁定，請先裁定")
 }
 
 func ActionUnavailableContentTakedownRevokeOnly() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "內容下架沒有結束時間，要讓內容恢復請撤銷措施，或接受賣家的申覆")
+	return uitext.CatalogMessage("seller.action_unavailable.content_takedown_revoke_only", uitext.ZhTW, "內容下架沒有結束時間，要讓內容恢復請撤銷措施，或接受賣家的申覆")
 }
 
 func ActionUnavailableKindHasNoEndTime() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "警告沒有結束時間")
+	return uitext.CatalogMessage("seller.action_unavailable.kind_has_no_end_time", uitext.ZhTW, "警告沒有結束時間")
 }
 
 func ActionUnavailableNotActive() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆措施不在生效中")
+	return uitext.CatalogMessage("seller.action_unavailable.not_active", uitext.ZhTW, "這筆措施不在生效中")
 }
 
 func ActionUnavailableRemediationPending() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆措施有待處理的解除請求，請先裁定")
+	return uitext.CatalogMessage("seller.action_unavailable.remediation_pending", uitext.ZhTW, "這筆措施有待處理的解除請求，請先裁定")
 }
 
 func ActionUnavailableRequestPendingFrozenExtend() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "賣家提出過申覆，或有待處理的解除請求，結束時間不能再延長")
+	return uitext.CatalogMessage("seller.action_unavailable.request_pending_frozen_extend", uitext.ZhTW, "賣家提出過申覆，或有待處理的解除請求，結束時間不能再延長")
 }
 
 func ActionUnavailableRequestPendingFrozenUpdateStatement() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "賣家提出過申覆，或有待處理的解除請求，給賣家的理由不能再改")
+	return uitext.CatalogMessage("seller.action_unavailable.request_pending_frozen_update_statement", uitext.ZhTW, "賣家提出過申覆，或有待處理的解除請求，給賣家的理由不能再改")
 }
 
 func ActionUnavailableRevoked() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆措施已撤銷")
+	return uitext.CatalogMessage("seller.action_unavailable.revoked", uitext.ZhTW, "這筆措施已撤銷")
 }
 
 func ActionUnavailableTerminationRecreate() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "終止合作要改期間，請撤銷後重建")
+	return uitext.CatalogMessage("seller.action_unavailable.termination_recreate", uitext.ZhTW, "終止合作要改期間，請撤銷後重建")
 }
 
 func ActionUnavailableViolationBasis() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "因違規處分停權；違規認定只供查閱，撤銷要對這個措施進行。")
+	return uitext.CatalogMessage("seller.action_unavailable.violation_basis", uitext.ZhTW, "因違規處分停權；違規認定只供查閱，撤銷要對這個措施進行。")
 }
 
 func AgreementRequiredMissing(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "You must accept all required documents.")
+		return uitext.CatalogMessage("seller.agreement.required_missing", uitext.EN, "You must accept all required documents.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "缺少必須同意的文件")
+	return uitext.CatalogMessage("seller.agreement.required_missing", uitext.ZhTW, "缺少必須同意的文件")
 }
 
 type AppealReasonLengthArgs struct {
@@ -64,201 +64,201 @@ type AppealReasonLengthArgs struct {
 func AppealReasonLength(l uitext.Locale, a AppealReasonLengthArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The appeal reason must be 1 to "+strconv.Itoa(a.Max)+" characters.")
+		return uitext.CatalogMessage("seller.appeal.reason_length", uitext.EN, "The appeal reason must be 1 to "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "申覆理由必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.appeal.reason_length", uitext.ZhTW, "申覆理由必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func AppealUnavailableAlreadyAppealed(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This action has already been appealed. Each action can be appealed only once.")
+		return uitext.CatalogMessage("seller.appeal.unavailable.already_appealed", uitext.EN, "This action has already been appealed. Each action can be appealed only once.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆措施已提出過申覆，每筆措施只能申覆一次")
+	return uitext.CatalogMessage("seller.appeal.unavailable.already_appealed", uitext.ZhTW, "這筆措施已提出過申覆，每筆措施只能申覆一次")
 }
 
 func AppealUnavailableRequestPending(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This action has a request to lift that is still pending. You can appeal after it is reviewed.")
+		return uitext.CatalogMessage("seller.appeal.unavailable.request_pending", uitext.EN, "This action has a request to lift that is still pending. You can appeal after it is reviewed.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆措施有待處理的解除請求，審核完成後才能申覆")
+	return uitext.CatalogMessage("seller.appeal.unavailable.request_pending", uitext.ZhTW, "這筆措施有待處理的解除請求，審核完成後才能申覆")
 }
 
 func AppealUnavailableRevoked(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This action has been revoked, so there is nothing to appeal.")
+		return uitext.CatalogMessage("seller.appeal.unavailable.revoked", uitext.EN, "This action has been revoked, so there is nothing to appeal.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆措施已撤銷，不需要申覆")
+	return uitext.CatalogMessage("seller.appeal.unavailable.revoked", uitext.ZhTW, "這筆措施已撤銷，不需要申覆")
 }
 
 func AppealUnavailableWindowEnded(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The appeal period for this termination has ended.")
+		return uitext.CatalogMessage("seller.appeal.unavailable.window_ended", uitext.EN, "The appeal period for this termination has ended.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "終止合作的申覆期限已過")
+	return uitext.CatalogMessage("seller.appeal.unavailable.window_ended", uitext.ZhTW, "終止合作的申覆期限已過")
 }
 
 func AuthorityOrderAccountNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個帳號。")
+	return uitext.CatalogMessage("seller.authority_order.account_not_found", uitext.ZhTW, "找不到這個帳號。")
 }
 
 func AuthorityOrderAgencyLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "機關名稱必須是 1 到 100 字。")
+	return uitext.CatalogMessage("seller.authority_order.agency_length", uitext.ZhTW, "機關名稱必須是 1 到 100 字。")
 }
 
 func AuthorityOrderDocumentNoLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "文號必須是 1 到 100 字。")
+	return uitext.CatalogMessage("seller.authority_order.document_no_length", uitext.ZhTW, "文號必須是 1 到 100 字。")
 }
 
 func AuthorityOrderDueRange() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "期限要在收文後 1 小時到 30 天之間。")
+	return uitext.CatalogMessage("seller.authority_order.due_range", uitext.ZhTW, "期限要在收文後 1 小時到 30 天之間。")
 }
 
 func AuthorityOrderHoldNotLater() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "新的保存期限必須晚於目前的保存期限。")
+	return uitext.CatalogMessage("seller.authority_order.hold_not_later", uitext.ZhTW, "新的保存期限必須晚於目前的保存期限。")
 }
 
 func AuthorityOrderHoldReasonLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "延長的原因必須是 1 到 2000 字。")
+	return uitext.CatalogMessage("seller.authority_order.hold_reason_length", uitext.ZhTW, "延長的原因必須是 1 到 2000 字。")
 }
 
 func AuthorityOrderKindRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請選擇來函的種類。")
+	return uitext.CatalogMessage("seller.authority_order.kind_required", uitext.ZhTW, "請選擇來函的種類。")
 }
 
 func AuthorityOrderMeasureIsNoticeInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "只有暫停帳號或限制商品的來函、而且已建立措施時，才能選「由措施告知」。")
+	return uitext.CatalogMessage("seller.authority_order.measure_is_notice_invalid", uitext.ZhTW, "只有暫停帳號或限制商品的來函、而且已建立措施時，才能選「由措施告知」。")
 }
 
 func AuthorityOrderNoticeNotWithheld() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個對象不是暫不告知的狀態，不能再記下告知。")
+	return uitext.CatalogMessage("seller.authority_order.notice_not_withheld", uitext.ZhTW, "這個對象不是暫不告知的狀態，不能再記下告知。")
 }
 
 func AuthorityOrderNoticeNoteLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "告知的說明最多 2000 字。")
+	return uitext.CatalogMessage("seller.authority_order.notice_note_length", uitext.ZhTW, "告知的說明最多 2000 字。")
 }
 
 func AuthorityOrderNotifyTimeRange() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "告知的時間不能早於收文，也不能晚於現在。")
+	return uitext.CatalogMessage("seller.authority_order.notify_time_range", uitext.ZhTW, "告知的時間不能早於收文，也不能晚於現在。")
 }
 
 func AuthorityOrderProductIdInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "商品 ID 必須是有效的 UUID。")
+	return uitext.CatalogMessage("seller.authority_order.product_id_invalid", uitext.ZhTW, "商品 ID 必須是有效的 UUID。")
 }
 
 func AuthorityOrderProductsCount() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "每個對象的商品最多 50 個。")
+	return uitext.CatalogMessage("seller.authority_order.products_count", uitext.ZhTW, "每個對象的商品最多 50 個。")
 }
 
 func AuthorityOrderProvideTimeNotDataRequest() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "只有調取資料的來函可以填寫提供資料的時間。")
+	return uitext.CatalogMessage("seller.authority_order.provide_time_not_data_request", uitext.ZhTW, "只有調取資料的來函可以填寫提供資料的時間。")
 }
 
 func AuthorityOrderProvideTimeRange() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "提供資料的時間不能早於收文，也不能晚於現在。")
+	return uitext.CatalogMessage("seller.authority_order.provide_time_range", uitext.ZhTW, "提供資料的時間不能早於收文，也不能晚於現在。")
 }
 
 func AuthorityOrderReceiveTimeRange() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "收文時間不能晚於現在，也不能早於 1 年前。")
+	return uitext.CatalogMessage("seller.authority_order.receive_time_range", uitext.ZhTW, "收文時間不能晚於現在，也不能早於 1 年前。")
 }
 
 func AuthorityOrderRecheckDateRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "暫不告知時，請填寫向機關確認的日期。")
+	return uitext.CatalogMessage("seller.authority_order.recheck_date_required", uitext.ZhTW, "暫不告知時，請填寫向機關確認的日期。")
 }
 
 func AuthorityOrderResolutionLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "處理摘要必須是 1 到 4000 字。")
+	return uitext.CatalogMessage("seller.authority_order.resolution_length", uitext.ZhTW, "處理摘要必須是 1 到 4000 字。")
 }
 
 func AuthorityOrderRevokeReasonLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "撤銷的原因必須是 1 到 2000 字。")
+	return uitext.CatalogMessage("seller.authority_order.revoke_reason_length", uitext.ZhTW, "撤銷的原因必須是 1 到 2000 字。")
 }
 
 func AuthorityOrderSummaryLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "內容摘要必須是 1 到 4000 字。")
+	return uitext.CatalogMessage("seller.authority_order.summary_length", uitext.ZhTW, "內容摘要必須是 1 到 4000 字。")
 }
 
 func AuthorityOrderTargetDuplicate() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "同一個帳號或店家重複了。")
+	return uitext.CatalogMessage("seller.authority_order.target_duplicate", uitext.ZhTW, "同一個帳號或店家重複了。")
 }
 
 func AuthorityOrderTargetNoticeRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請為每個指名的對象選擇告知的方式。")
+	return uitext.CatalogMessage("seller.authority_order.target_notice_required", uitext.ZhTW, "請為每個指名的對象選擇告知的方式。")
 }
 
 func AuthorityOrderTargetOverlap() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個帳號已經整個列為對象，不用再列它的店家。")
+	return uitext.CatalogMessage("seller.authority_order.target_overlap", uitext.ZhTW, "這個帳號已經整個列為對象，不用再列它的店家。")
 }
 
 func AuthorityOrderTargetPositionInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個對象。")
+	return uitext.CatalogMessage("seller.authority_order.target_position_invalid", uitext.ZhTW, "找不到這個對象。")
 }
 
 func AuthorityOrderTargetStoreMismatch() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個店家不屬於這個帳號。")
+	return uitext.CatalogMessage("seller.authority_order.target_store_mismatch", uitext.ZhTW, "這個店家不屬於這個帳號。")
 }
 
 func AuthorityOrderTargetsCount() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "指名的對象要有 1 到 20 個。")
+	return uitext.CatalogMessage("seller.authority_order.targets_count", uitext.ZhTW, "指名的對象要有 1 到 20 個。")
 }
 
 func AuthorityOrderUnavailableCompleted() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆來函已完成。")
+	return uitext.CatalogMessage("seller.authority_order.unavailable.completed", uitext.ZhTW, "這筆來函已完成。")
 }
 
 func AuthorityOrderUnavailableRevoked() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆來函已撤銷登記。")
+	return uitext.CatalogMessage("seller.authority_order.unavailable.revoked", uitext.ZhTW, "這筆來函已撤銷登記。")
 }
 
 func CaseAwaitingSellerWithClosed() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "「等賣家」只能和進行中的案件一起篩選。")
+	return uitext.CatalogMessage("seller.case.awaiting_seller_with_closed", uitext.ZhTW, "「等賣家」只能和進行中的案件一起篩選。")
 }
 
 func CaseNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個案件。")
+	return uitext.CatalogMessage("seller.case.not_found", uitext.ZhTW, "找不到這個案件。")
 }
 
 func CaseUnavailableClosed() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "案件已結案。")
+	return uitext.CatalogMessage("seller.case.unavailable.closed", uitext.ZhTW, "案件已結案。")
 }
 
 func CaseUnavailableInquiryOpen() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個案件已有一筆詢問在等賣家回覆。")
+	return uitext.CatalogMessage("seller.case.unavailable.inquiry_open", uitext.ZhTW, "這個案件已有一筆詢問在等賣家回覆。")
 }
 
 func CaseUnavailableNoActionBasis() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "還沒有從這個案件建立的措施，也沒有通報的結果是已採取措施，不能決定採取措施。")
+	return uitext.CatalogMessage("seller.case.unavailable.no_action_basis", uitext.ZhTW, "還沒有從這個案件建立的措施，也沒有通報的結果是已採取措施，不能決定採取措施。")
 }
 
 func CaseUnavailableReportActionTaken() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "案件裡有通報的結果是已採取措施，不能決定不採取措施。")
+	return uitext.CatalogMessage("seller.case.unavailable.report_action_taken", uitext.ZhTW, "案件裡有通報的結果是已採取措施，不能決定不採取措施。")
 }
 
 func CaseUnavailableStorePurged() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家資料已依保留期限清除，沒有聯絡資料可以詢問賣家。")
+	return uitext.CatalogMessage("seller.case.unavailable.store_purged", uitext.ZhTW, "店家資料已依保留期限清除，沒有聯絡資料可以詢問賣家。")
 }
 
 func CaseUnavailableUnrevokedMeasureExists() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "從這個案件建立的措施還沒有撤銷，不能決定不採取措施；請先撤銷措施。")
+	return uitext.CatalogMessage("seller.case.unavailable.unrevoked_measure_exists", uitext.ZhTW, "從這個案件建立的措施還沒有撤銷，不能決定不採取措施；請先撤銷措施。")
 }
 
 func ClosingReopenNotClosed() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家不是關閉狀態，不能恢復")
+	return uitext.CatalogMessage("seller.closing.reopen_not_closed", uitext.ZhTW, "店家不是關閉狀態，不能恢復")
 }
 
 func DecideDecisionRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請選擇結案結果。")
+	return uitext.CatalogMessage("seller.decide.decision_required", uitext.ZhTW, "請選擇結案結果。")
 }
 
 func GovernanceEvidenceBlank(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "An attachment cannot be blank.")
+		return uitext.CatalogMessage("seller.governance.evidence_blank", uitext.EN, "An attachment cannot be blank.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "佐證不可為空白")
+	return uitext.CatalogMessage("seller.governance.evidence_blank", uitext.ZhTW, "佐證不可為空白")
 }
 
 type GovernanceEvidenceCountArgs struct {
@@ -268,109 +268,109 @@ type GovernanceEvidenceCountArgs struct {
 func GovernanceEvidenceCount(l uitext.Locale, a GovernanceEvidenceCountArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "You can attach up to "+strconv.Itoa(a.Max)+" images.")
+		return uitext.CatalogMessage("seller.governance.evidence_count", uitext.EN, "You can attach up to "+strconv.Itoa(a.Max)+" images.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "佐證最多 "+strconv.Itoa(a.Max)+" 張")
+	return uitext.CatalogMessage("seller.governance.evidence_count", uitext.ZhTW, "佐證最多 "+strconv.Itoa(a.Max)+" 張")
 }
 
 func GovernanceEvidenceNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Attachment not found.")
+		return uitext.CatalogMessage("seller.governance.evidence_not_found", uitext.EN, "Attachment not found.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這張佐證")
+	return uitext.CatalogMessage("seller.governance.evidence_not_found", uitext.ZhTW, "找不到這張佐證")
 }
 
 func InquiryBodyLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "回覆內容必須是 1 到 4000 字。")
+	return uitext.CatalogMessage("seller.inquiry.body_length", uitext.ZhTW, "回覆內容必須是 1 到 4000 字。")
 }
 
 func InquiryChannelRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請選擇管道。")
+	return uitext.CatalogMessage("seller.inquiry.channel_required", uitext.ZhTW, "請選擇管道。")
 }
 
 func InquiryDueRange() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "期限要在建立後 1 天到 14 天之間。")
+	return uitext.CatalogMessage("seller.inquiry.due_range", uitext.ZhTW, "期限要在建立後 1 天到 14 天之間。")
 }
 
 func InquiryKindRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請選擇詢問的種類。")
+	return uitext.CatalogMessage("seller.inquiry.kind_required", uitext.ZhTW, "請選擇詢問的種類。")
 }
 
 func InquiryMessageLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "給賣家的說明必須是 1 到 2000 字。")
+	return uitext.CatalogMessage("seller.inquiry.message_length", uitext.ZhTW, "給賣家的說明必須是 1 到 2000 字。")
 }
 
 func InquiryReceiveTimeRange() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "收到的時間不能早於詢問建立，也不能晚於現在。")
+	return uitext.CatalogMessage("seller.inquiry.receive_time_range", uitext.ZhTW, "收到的時間不能早於詢問建立，也不能晚於現在。")
 }
 
 func InquiryRequestIdReused() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。")
+	return uitext.CatalogMessage("seller.inquiry.request_id_reused", uitext.ZhTW, "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。")
 }
 
 func InquirySellerListStateInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Invalid status.")
+		return uitext.CatalogMessage("seller.inquiry.seller_list.state_invalid", uitext.EN, "Invalid status.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "狀態不合法。")
+	return uitext.CatalogMessage("seller.inquiry.seller_list.state_invalid", uitext.ZhTW, "狀態不合法。")
 }
 
 func InquirySellerReplyBodyLength(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Your reply must be 1 to 4000 characters.")
+		return uitext.CatalogMessage("seller.inquiry.seller_reply.body_length", uitext.EN, "Your reply must be 1 to 4000 characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "回覆內容必須是 1 到 4000 字。")
+	return uitext.CatalogMessage("seller.inquiry.seller_reply.body_length", uitext.ZhTW, "回覆內容必須是 1 到 4000 字。")
 }
 
 func InquirySellerReplyUnavailableReplied(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This inquiry has already been replied to and cannot be replied to again.")
+		return uitext.CatalogMessage("seller.inquiry.seller_reply.unavailable.replied", uitext.EN, "This inquiry has already been replied to and cannot be replied to again.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆詢問已經回覆過，不能再回覆。")
+	return uitext.CatalogMessage("seller.inquiry.seller_reply.unavailable.replied", uitext.ZhTW, "這筆詢問已經回覆過，不能再回覆。")
 }
 
 func InquirySellerReplyUnavailableWithdrawn(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This inquiry has been withdrawn, so no reply is needed.")
+		return uitext.CatalogMessage("seller.inquiry.seller_reply.unavailable.withdrawn", uitext.EN, "This inquiry has been withdrawn, so no reply is needed.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆詢問已撤回，不需要回覆。")
+	return uitext.CatalogMessage("seller.inquiry.seller_reply.unavailable.withdrawn", uitext.ZhTW, "這筆詢問已撤回，不需要回覆。")
 }
 
 func InquiryUnavailableReplied() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆詢問已記下回覆。")
+	return uitext.CatalogMessage("seller.inquiry.unavailable.replied", uitext.ZhTW, "這筆詢問已記下回覆。")
 }
 
 func InquiryUnavailableWithdrawn() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆詢問已撤回。")
+	return uitext.CatalogMessage("seller.inquiry.unavailable.withdrawn", uitext.ZhTW, "這筆詢問已撤回。")
 }
 
 func KycApplicationIncomplete(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The application is incomplete.")
+		return uitext.CatalogMessage("seller.kyc.application_incomplete", uitext.EN, "The application is incomplete.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "申請資料不完整")
+	return uitext.CatalogMessage("seller.kyc.application_incomplete", uitext.ZhTW, "申請資料不完整")
 }
 
 func KycApplicationNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "You have not created an application yet.")
+		return uitext.CatalogMessage("seller.kyc.application_not_found", uitext.EN, "You have not created an application yet.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "尚未建立申請")
+	return uitext.CatalogMessage("seller.kyc.application_not_found", uitext.ZhTW, "尚未建立申請")
 }
 
 func KycCompanyNameRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Enter the company name.")
+		return uitext.CatalogMessage("seller.kyc.company_name_required", uitext.EN, "Enter the company name.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "請填寫公司名稱")
+	return uitext.CatalogMessage("seller.kyc.company_name_required", uitext.ZhTW, "請填寫公司名稱")
 }
 
 type KycCompanyNameTooLongArgs struct {
@@ -380,73 +380,73 @@ type KycCompanyNameTooLongArgs struct {
 func KycCompanyNameTooLong(l uitext.Locale, a KycCompanyNameTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The company name can have at most "+strconv.Itoa(a.Max)+" characters.")
+		return uitext.CatalogMessage("seller.kyc.company_name_too_long", uitext.EN, "The company name can have at most "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "公司名稱不可超過 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.kyc.company_name_too_long", uitext.ZhTW, "公司名稱不可超過 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func KycCompanyPhoneInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Enter the company phone as a landline number.")
+		return uitext.CatalogMessage("seller.kyc.company_phone_invalid", uitext.EN, "Enter the company phone as a landline number.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "公司電話格式不符，需為市話")
+	return uitext.CatalogMessage("seller.kyc.company_phone_invalid", uitext.ZhTW, "公司電話格式不符，需為市話")
 }
 
 func KycCompanyRegisterDateInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The company registration date is not a valid date (YYYY-MM-DD, not later than today).")
+		return uitext.CatalogMessage("seller.kyc.company_register_date_invalid", uitext.EN, "The company registration date is not a valid date (YYYY-MM-DD, not later than today).")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "公司登記日期不是有效的日期（YYYY-MM-DD，不可晚於今天）")
+	return uitext.CatalogMessage("seller.kyc.company_register_date_invalid", uitext.ZhTW, "公司登記日期不是有效的日期（YYYY-MM-DD，不可晚於今天）")
 }
 
 func KycDocumentDuplicate(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The same image cannot be used in two document slots")
+		return uitext.CatalogMessage("seller.kyc.document_duplicate", uitext.EN, "The same image cannot be used in two document slots")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "同一張圖片不能放進兩個證件位置")
+	return uitext.CatalogMessage("seller.kyc.document_duplicate", uitext.ZhTW, "同一張圖片不能放進兩個證件位置")
 }
 
 func KycDocumentIdInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The document image ID is invalid")
+		return uitext.CatalogMessage("seller.kyc.document_id_invalid", uitext.EN, "The document image ID is invalid")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "證件圖片編號不合法")
+	return uitext.CatalogMessage("seller.kyc.document_id_invalid", uitext.ZhTW, "證件圖片編號不合法")
 }
 
 func KycDocumentNotCurrent(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The specified image is not a current document of this application")
+		return uitext.CatalogMessage("seller.kyc.document_not_current", uitext.EN, "The specified image is not a current document of this application")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "指定的圖片不是這份申請目前的證件")
+	return uitext.CatalogMessage("seller.kyc.document_not_current", uitext.ZhTW, "指定的圖片不是這份申請目前的證件")
 }
 
 func KycDocumentRefConflict(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A document must reference either an existing image or a newly uploaded image, not both")
+		return uitext.CatalogMessage("seller.kyc.document_ref_conflict", uitext.EN, "A document must reference either an existing image or a newly uploaded image, not both")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "證件只能指定現有的圖片或新上傳的圖片其中之一")
+	return uitext.CatalogMessage("seller.kyc.document_ref_conflict", uitext.ZhTW, "證件只能指定現有的圖片或新上傳的圖片其中之一")
 }
 
 func KycDocumentRefMissing(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "An image is required")
+		return uitext.CatalogMessage("seller.kyc.document_ref_missing", uitext.EN, "An image is required")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "必須提供圖片")
+	return uitext.CatalogMessage("seller.kyc.document_ref_missing", uitext.ZhTW, "必須提供圖片")
 }
 
 func KycDocumentsBusinessOnly(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Only business sellers upload company documents.")
+		return uitext.CatalogMessage("seller.kyc.documents_business_only", uitext.EN, "Only business sellers upload company documents.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "只有企業賣家上傳公司文件")
+	return uitext.CatalogMessage("seller.kyc.documents_business_only", uitext.ZhTW, "只有企業賣家上傳公司文件")
 }
 
 type KycDocumentsTooManyArgs struct {
@@ -456,53 +456,53 @@ type KycDocumentsTooManyArgs struct {
 func KycDocumentsTooMany(l uitext.Locale, a KycDocumentsTooManyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "You can upload at most "+strconv.Itoa(a.Max)+" company documents.")
+		return uitext.CatalogMessage("seller.kyc.documents_too_many", uitext.EN, "You can upload at most "+strconv.Itoa(a.Max)+" company documents.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "公司文件最多 "+strconv.Itoa(a.Max)+" 張")
+	return uitext.CatalogMessage("seller.kyc.documents_too_many", uitext.ZhTW, "公司文件最多 "+strconv.Itoa(a.Max)+" 張")
 }
 
 func KycEditUnavailableApproved(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Your seller verification is approved, so you do not need to edit or resubmit it.")
+		return uitext.CatalogMessage("seller.kyc.edit_unavailable.approved", uitext.EN, "Your seller verification is approved, so you do not need to edit or resubmit it.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "商家認證已通過，不需要修改或重新送出。")
+	return uitext.CatalogMessage("seller.kyc.edit_unavailable.approved", uitext.ZhTW, "商家認證已通過，不需要修改或重新送出。")
 }
 
 func KycEditUnavailableUnderReview(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Your application is under review. Cancel it first if you want to make changes.")
+		return uitext.CatalogMessage("seller.kyc.edit_unavailable.under_review", uitext.EN, "Your application is under review. Cancel it first if you want to make changes.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "申請審核中，要修改請先取消申請。")
+	return uitext.CatalogMessage("seller.kyc.edit_unavailable.under_review", uitext.ZhTW, "申請審核中，要修改請先取消申請。")
 }
 
 func KycIdentityNotEligible(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Verification could not be completed. Please contact customer service.")
+		return uitext.CatalogMessage("seller.kyc.identity_not_eligible", uitext.EN, "Verification could not be completed. Please contact customer service.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "無法通過認證，請聯絡客服")
+	return uitext.CatalogMessage("seller.kyc.identity_not_eligible", uitext.ZhTW, "無法通過認證，請聯絡客服")
 }
 
 func KycIndividualNoCompany(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Individual sellers do not fill in company details.")
+		return uitext.CatalogMessage("seller.kyc.individual_no_company", uitext.EN, "Individual sellers do not fill in company details.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "個人賣家不填公司資料")
+	return uitext.CatalogMessage("seller.kyc.individual_no_company", uitext.ZhTW, "個人賣家不填公司資料")
 }
 
 func KycIssueDocumentFieldOnly() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "只有文件類的欄位可以指到一張文件")
+	return uitext.CatalogMessage("seller.kyc.issue_document_field_only", uitext.ZhTW, "只有文件類的欄位可以指到一張文件")
 }
 
 func KycIssueDocumentRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個原因要指定是哪一張文件")
+	return uitext.CatalogMessage("seller.kyc.issue_document_required", uitext.ZhTW, "這個原因要指定是哪一張文件")
 }
 
 func KycIssueFieldNotApplicable() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個欄位不適用於這份申請的賣家型態")
+	return uitext.CatalogMessage("seller.kyc.issue_field_not_applicable", uitext.ZhTW, "這個欄位不適用於這份申請的賣家型態")
 }
 
 type KycIssueMessageLengthArgs struct {
@@ -510,23 +510,23 @@ type KycIssueMessageLengthArgs struct {
 }
 
 func KycIssueMessageLength(a KycIssueMessageLengthArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "說明必填，最多 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.kyc.issue_message_length", uitext.ZhTW, "說明必填，最多 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func KycIssueMissingNoDocument() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "缺少文件指的是整個位置，不能指定某一張文件")
+	return uitext.CatalogMessage("seller.kyc.issue_missing_no_document", uitext.ZhTW, "缺少文件指的是整個位置，不能指定某一張文件")
 }
 
 func KycIssuesRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "退回至少要指出一個問題")
+	return uitext.CatalogMessage("seller.kyc.issues_required", uitext.ZhTW, "退回至少要指出一個問題")
 }
 
 func KycOwnDocumentNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Document not found.")
+		return uitext.CatalogMessage("seller.kyc.own_document_not_found", uitext.EN, "Document not found.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這份文件")
+	return uitext.CatalogMessage("seller.kyc.own_document_not_found", uitext.ZhTW, "找不到這份文件")
 }
 
 type KycProductTypeTooLongArgs struct {
@@ -536,57 +536,57 @@ type KycProductTypeTooLongArgs struct {
 func KycProductTypeTooLong(l uitext.Locale, a KycProductTypeTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The product type can have at most "+strconv.Itoa(a.Max)+" characters.")
+		return uitext.CatalogMessage("seller.kyc.product_type_too_long", uitext.EN, "The product type can have at most "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "產品類型不可超過 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.kyc.product_type_too_long", uitext.ZhTW, "產品類型不可超過 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func KycRegistryUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Tax ID lookup is temporarily unavailable. Try again later or fill in the details manually.")
+		return uitext.CatalogMessage("seller.kyc.registry_unavailable", uitext.EN, "Tax ID lookup is temporarily unavailable. Try again later or fill in the details manually.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "統一編號查詢暫時無法使用，請稍後再試或手動填寫")
+	return uitext.CatalogMessage("seller.kyc.registry_unavailable", uitext.ZhTW, "統一編號查詢暫時無法使用，請稍後再試或手動填寫")
 }
 
 func KycReviewDocumentNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這份文件")
+	return uitext.CatalogMessage("seller.kyc.review_document_not_found", uitext.ZhTW, "找不到這份文件")
 }
 
 func KycReviewNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆申請")
+	return uitext.CatalogMessage("seller.kyc.review_not_found", uitext.ZhTW, "找不到這筆申請")
 }
 
 func KycSellerTypeRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Choose a seller type to create an application.")
+		return uitext.CatalogMessage("seller.kyc.seller_type_required", uitext.EN, "Choose a seller type to create an application.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "建立申請時必須指定賣家型態")
+	return uitext.CatalogMessage("seller.kyc.seller_type_required", uitext.ZhTW, "建立申請時必須指定賣家型態")
 }
 
 func KycStateDisallowsAction(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This action is not allowed in the application's current status.")
+		return uitext.CatalogMessage("seller.kyc.state_disallows_action", uitext.EN, "This action is not allowed in the application's current status.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "申請目前的狀態不允許這個動作")
+	return uitext.CatalogMessage("seller.kyc.state_disallows_action", uitext.ZhTW, "申請目前的狀態不允許這個動作")
 }
 
 func KycStoreFieldAddress(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "the store address")
+		return uitext.CatalogMessage("seller.kyc.store_field_address", uitext.EN, "the store address")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家地址")
+	return uitext.CatalogMessage("seller.kyc.store_field_address", uitext.ZhTW, "店家地址")
 }
 
 func KycStoreFieldSupportEmail(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "the support email")
+		return uitext.CatalogMessage("seller.kyc.store_field_support_email", uitext.EN, "the support email")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "客服電子信箱")
+	return uitext.CatalogMessage("seller.kyc.store_field_support_email", uitext.ZhTW, "客服電子信箱")
 }
 
 type KycStoreIncompleteArgs struct {
@@ -596,49 +596,49 @@ type KycStoreIncompleteArgs struct {
 func KycStoreIncomplete(l uitext.Locale, a KycStoreIncompleteArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Add "+a.Items+" in store settings before submitting the application.")
+		return uitext.CatalogMessage("seller.kyc.store_incomplete", uitext.EN, "Add "+a.Items+" in store settings before submitting the application.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "請先到店家設定補齊"+a.Items+"，再送出申請")
+	return uitext.CatalogMessage("seller.kyc.store_incomplete", uitext.ZhTW, "請先到店家設定補齊"+a.Items+"，再送出申請")
 }
 
 func KycTaxIdInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The tax ID must be 8 digits.")
+		return uitext.CatalogMessage("seller.kyc.tax_id_invalid", uitext.EN, "The tax ID must be 8 digits.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "統一編號格式不符，需為 8 碼數字")
+	return uitext.CatalogMessage("seller.kyc.tax_id_invalid", uitext.ZhTW, "統一編號格式不符，需為 8 碼數字")
 }
 
 func KycTaxIdRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Enter the tax ID.")
+		return uitext.CatalogMessage("seller.kyc.tax_id_required", uitext.EN, "Enter the tax ID.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "請填寫統一編號")
+	return uitext.CatalogMessage("seller.kyc.tax_id_required", uitext.ZhTW, "請填寫統一編號")
 }
 
 func ListCategoryInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "類別不合法。")
+	return uitext.CatalogMessage("seller.list.category_invalid", uitext.ZhTW, "類別不合法。")
 }
 
 func ListStateInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "狀態不合法。")
+	return uitext.CatalogMessage("seller.list.state_invalid", uitext.ZhTW, "狀態不合法。")
 }
 
 func MeasureActionUnavailable() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆措施目前不能操作")
+	return uitext.CatalogMessage("seller.measure.action_unavailable", uitext.ZhTW, "這筆措施目前不能操作")
 }
 
 func MeasureBasisNeedsFinding() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "依據至少要有一筆認定")
+	return uitext.CatalogMessage("seller.measure.basis_needs_finding", uitext.ZhTW, "依據至少要有一筆認定")
 }
 
 func MeasureCategoryNotForContent() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "違規類別不適用這種內容")
+	return uitext.CatalogMessage("seller.measure.category_not_for_content", uitext.ZhTW, "違規類別不適用這種內容")
 }
 
 func MeasureCitedFindingInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "引用的認定不存在、不屬於這個帳號或已撤銷")
+	return uitext.CatalogMessage("seller.measure.cited_finding_invalid", uitext.ZhTW, "引用的認定不存在、不屬於這個帳號或已撤銷")
 }
 
 type MeasureCitedFindingsCountArgs struct {
@@ -646,35 +646,35 @@ type MeasureCitedFindingsCountArgs struct {
 }
 
 func MeasureCitedFindingsCount(a MeasureCitedFindingsCountArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "一次最多引用 "+strconv.Itoa(a.Max)+" 筆既有的認定")
+	return uitext.CatalogMessage("seller.measure.cited_findings_count", uitext.ZhTW, "一次最多引用 "+strconv.Itoa(a.Max)+" 筆既有的認定")
 }
 
 func MeasureContentMatchAutoStatement() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "系統偵測到此內容與先前遭下架的內容高度相似，已自動下架。如有異議可提出申覆。")
+	return uitext.CatalogMessage("seller.measure.content_match_auto_statement", uitext.ZhTW, "系統偵測到此內容與先前遭下架的內容高度相似，已自動下架。如有異議可提出申覆。")
 }
 
 func MeasureContentMatchConfirmStatement() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "經人工審核確認，此內容與先前遭下架的內容高度相似，已予以下架。如有異議可提出申覆。")
+	return uitext.CatalogMessage("seller.measure.content_match_confirm_statement", uitext.ZhTW, "經人工審核確認，此內容與先前遭下架的內容高度相似，已予以下架。如有異議可提出申覆。")
 }
 
 func MeasureEndsInPast() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "結束時間必須晚於現在")
+	return uitext.CatalogMessage("seller.measure.ends_in_past", uitext.ZhTW, "結束時間必須晚於現在")
 }
 
 func MeasureFindingAlreadyExists() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "此措施已有認定，重新確認時不可重複指定違規類別或嚴重度")
+	return uitext.CatalogMessage("seller.measure.finding_already_exists", uitext.ZhTW, "此措施已有認定，重新確認時不可重複指定違規類別或嚴重度")
 }
 
 func MeasureFindingCategoryNotApplicable() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個認定類別不適用於所選內容。")
+	return uitext.CatalogMessage("seller.measure.finding_category_not_applicable", uitext.ZhTW, "這個認定類別不適用於所選內容。")
 }
 
 func MeasureFindingNoReviewBy() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "依據認定的措施沒有複審期限")
+	return uitext.CatalogMessage("seller.measure.finding_no_review_by", uitext.ZhTW, "依據認定的措施沒有複審期限")
 }
 
 func MeasureIdentityNotMatched() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個帳號的身分和來源措施的身分快照沒有相同")
+	return uitext.CatalogMessage("seller.measure.identity_not_matched", uitext.ZhTW, "這個帳號的身分和來源措施的身分快照沒有相同")
 }
 
 type MeasureInternalNoteTooLongArgs struct {
@@ -682,75 +682,75 @@ type MeasureInternalNoteTooLongArgs struct {
 }
 
 func MeasureInternalNoteTooLong(a MeasureInternalNoteTooLongArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "內部註記不可超過 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.measure.internal_note_too_long", uitext.ZhTW, "內部註記不可超過 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func MeasureKindInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "措施種類不合法")
+	return uitext.CatalogMessage("seller.measure.kind_invalid", uitext.ZhTW, "措施種類不合法")
 }
 
 func MeasureLinkedAccountNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆措施的這個關聯帳號")
+	return uitext.CatalogMessage("seller.measure.linked_account_not_found", uitext.ZhTW, "找不到這筆措施的這個關聯帳號")
 }
 
 func MeasureLinkedTerminationExists() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個帳號已經有以這筆措施為來源的關聯終止")
+	return uitext.CatalogMessage("seller.measure.linked_termination_exists", uitext.ZhTW, "這個帳號已經有以這筆措施為來源的關聯終止")
 }
 
 func MeasureNoPendingAppeal() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "沒有待裁定的申覆")
+	return uitext.CatalogMessage("seller.measure.no_pending_appeal", uitext.ZhTW, "沒有待裁定的申覆")
 }
 
 func MeasureNoPendingRemediation() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "沒有可以裁定的解除請求")
+	return uitext.CatalogMessage("seller.measure.no_pending_remediation", uitext.ZhTW, "沒有可以裁定的解除請求")
 }
 
 func MeasureNoRevocableFinding() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個措施沒有可以撤銷的認定（只有依據認定、而且自己建立了尚未撤銷的認定的措施可以一併撤銷認定）")
+	return uitext.CatalogMessage("seller.measure.no_revocable_finding", uitext.ZhTW, "這個措施沒有可以撤銷的認定（只有依據認定、而且自己建立了尚未撤銷的認定的措施可以一併撤銷認定）")
 }
 
 func MeasureNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Action not found.")
+		return uitext.CatalogMessage("seller.measure.not_found", uitext.EN, "Action not found.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆措施")
+	return uitext.CatalogMessage("seller.measure.not_found", uitext.ZhTW, "找不到這筆措施")
 }
 
 func MeasureRetryExhausted(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This action just changed. Please try again.")
+		return uitext.CatalogMessage("seller.measure.retry_exhausted", uitext.EN, "This action just changed. Please try again.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "措施剛剛有變動，請重試。")
+	return uitext.CatalogMessage("seller.measure.retry_exhausted", uitext.ZhTW, "措施剛剛有變動，請重試。")
 }
 
 func MeasureReviewByRange() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "複審期限必須晚於現在、不超過 30 天")
+	return uitext.CatalogMessage("seller.measure.review_by_range", uitext.ZhTW, "複審期限必須晚於現在、不超過 30 天")
 }
 
 func MeasureReviewItemClosed() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個待審項目已結案")
+	return uitext.CatalogMessage("seller.measure.review_item_closed", uitext.ZhTW, "這個待審項目已結案")
 }
 
 func MeasureReviewItemNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆待審項目")
+	return uitext.CatalogMessage("seller.measure.review_item_not_found", uitext.ZhTW, "找不到這筆待審項目")
 }
 
 func MeasureReviewRescheduleRiskOnly() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "只有生效中、依據風險類型的措施可以重排複審期限")
+	return uitext.CatalogMessage("seller.measure.review_reschedule_risk_only", uitext.ZhTW, "只有生效中、依據風險類型的措施可以重排複審期限")
 }
 
 func MeasureRevokeFindingsAcceptOnly() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "只有接受申覆時可以一併撤銷認定")
+	return uitext.CatalogMessage("seller.measure.revoke_findings_accept_only", uitext.ZhTW, "只有接受申覆時可以一併撤銷認定")
 }
 
 func MeasureRevokeReasonInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "撤銷原因不合法；接受申覆請以裁定申覆撤銷")
+	return uitext.CatalogMessage("seller.measure.revoke_reason_invalid", uitext.ZhTW, "撤銷原因不合法；接受申覆請以裁定申覆撤銷")
 }
 
 func MeasureRiskGroundInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "風險類型不合法")
+	return uitext.CatalogMessage("seller.measure.risk_ground_invalid", uitext.ZhTW, "風險類型不合法")
 }
 
 type MeasureRulingReasonLengthArgs struct {
@@ -758,51 +758,51 @@ type MeasureRulingReasonLengthArgs struct {
 }
 
 func MeasureRulingReasonLength(a MeasureRulingReasonLengthArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "裁定理由必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.measure.ruling_reason_length", uitext.ZhTW, "裁定理由必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func MeasureSeverityInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "嚴重度不合法")
+	return uitext.CatalogMessage("seller.measure.severity_invalid", uitext.ZhTW, "嚴重度不合法")
 }
 
 func MeasureSourceAuthorityOrderDuplicate() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "引用的來函不能是空的，也不能重複。")
+	return uitext.CatalogMessage("seller.measure.source_authority_order_duplicate", uitext.ZhTW, "引用的來函不能是空的，也不能重複。")
 }
 
 func MeasureSourceAuthorityOrderNotNaming() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆來函沒有指名這個帳號。")
+	return uitext.CatalogMessage("seller.measure.source_authority_order_not_naming", uitext.ZhTW, "這筆來函沒有指名這個帳號。")
 }
 
 func MeasureSourceAuthorityOrderRevoked() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆來函已撤銷登記，不能當作措施的來源。")
+	return uitext.CatalogMessage("seller.measure.source_authority_order_revoked", uitext.ZhTW, "這筆來函已撤銷登記，不能當作措施的來源。")
 }
 
 func MeasureSourceAuthorityOrdersCount() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "一個認定最多引用 5 份來函。")
+	return uitext.CatalogMessage("seller.measure.source_authority_orders_count", uitext.ZhTW, "一個認定最多引用 5 份來函。")
 }
 
 func MeasureSourceCaseClosed() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "案件已結案，不能再從它建立措施。")
+	return uitext.CatalogMessage("seller.measure.source_case_closed", uitext.ZhTW, "案件已結案，不能再從它建立措施。")
 }
 
 func MeasureSourceCaseOtherStore() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "案件不是這家店的。")
+	return uitext.CatalogMessage("seller.measure.source_case_other_store", uitext.ZhTW, "案件不是這家店的。")
 }
 
 func MeasureSourceMeasureNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到來源措施")
+	return uitext.CatalogMessage("seller.measure.source_measure_not_found", uitext.ZhTW, "找不到來源措施")
 }
 
 func MeasureSourceMeasureNotImmediate() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "來源措施必須是立即生效的終止合作（預告終止與關聯帳號的終止不能當來源）")
+	return uitext.CatalogMessage("seller.measure.source_measure_not_immediate", uitext.ZhTW, "來源措施必須是立即生效的終止合作（預告終止與關聯帳號的終止不能當來源）")
 }
 
 func MeasureSourceMeasureRevoked() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "來源措施已撤銷")
+	return uitext.CatalogMessage("seller.measure.source_measure_revoked", uitext.ZhTW, "來源措施已撤銷")
 }
 
 func MeasureSourceMeasureSameAccount() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "來源措施必須在另一個帳號")
+	return uitext.CatalogMessage("seller.measure.source_measure_same_account", uitext.ZhTW, "來源措施必須在另一個帳號")
 }
 
 type MeasureSourceModerationReportsCountArgs struct {
@@ -810,11 +810,11 @@ type MeasureSourceModerationReportsCountArgs struct {
 }
 
 func MeasureSourceModerationReportsCount(a MeasureSourceModerationReportsCountArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "一個認定最多 "+strconv.Itoa(a.Max)+" 筆來源檢舉")
+	return uitext.CatalogMessage("seller.measure.source_moderation_reports_count", uitext.ZhTW, "一個認定最多 "+strconv.Itoa(a.Max)+" 筆來源檢舉")
 }
 
 func MeasureSourceReportOtherStore() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "來源通報不是這個店家的")
+	return uitext.CatalogMessage("seller.measure.source_report_other_store", uitext.ZhTW, "來源通報不是這個店家的")
 }
 
 type MeasureSourceReportsCountArgs struct {
@@ -822,7 +822,7 @@ type MeasureSourceReportsCountArgs struct {
 }
 
 func MeasureSourceReportsCount(a MeasureSourceReportsCountArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "一個認定最多 "+strconv.Itoa(a.Max)+" 筆來源通報")
+	return uitext.CatalogMessage("seller.measure.source_reports_count", uitext.ZhTW, "一個認定最多 "+strconv.Itoa(a.Max)+" 筆來源通報")
 }
 
 type MeasureStatementLengthArgs struct {
@@ -830,7 +830,7 @@ type MeasureStatementLengthArgs struct {
 }
 
 func MeasureStatementLength(a MeasureStatementLengthArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "給賣家的理由必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.measure.statement_length", uitext.ZhTW, "給賣家的理由必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
 }
 
 type MeasureStatementTooLongArgs struct {
@@ -838,7 +838,7 @@ type MeasureStatementTooLongArgs struct {
 }
 
 func MeasureStatementTooLong(a MeasureStatementTooLongArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "給賣家的理由不可超過 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.measure.statement_too_long", uitext.ZhTW, "給賣家的理由不可超過 "+strconv.Itoa(a.Max)+" 字")
 }
 
 type MeasureTakedownContentCountArgs struct {
@@ -846,19 +846,19 @@ type MeasureTakedownContentCountArgs struct {
 }
 
 func MeasureTakedownContentCount(a MeasureTakedownContentCountArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "內容下架的對象必須是 1 到 "+strconv.Itoa(a.Max)+" 則內容")
+	return uitext.CatalogMessage("seller.measure.takedown_content_count", uitext.ZhTW, "內容下架的對象必須是 1 到 "+strconv.Itoa(a.Max)+" 則內容")
 }
 
 func MeasureTakedownNoEnd() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "內容下架沒有結束時間")
+	return uitext.CatalogMessage("seller.measure.takedown_no_end", uitext.ZhTW, "內容下架沒有結束時間")
 }
 
 func MeasureTakedownNoPrimaryFinding() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "來源內容下架措施沒有主要認定")
+	return uitext.CatalogMessage("seller.measure.takedown_no_primary_finding", uitext.ZhTW, "來源內容下架措施沒有主要認定")
 }
 
 func MeasureTakedownNotActive() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "目標下架措施已非生效狀態")
+	return uitext.CatalogMessage("seller.measure.takedown_not_active", uitext.ZhTW, "目標下架措施已非生效狀態")
 }
 
 type MeasureTerminationCitationTooNewArgs struct {
@@ -867,7 +867,7 @@ type MeasureTerminationCitationTooNewArgs struct {
 }
 
 func MeasureTerminationCitationTooNew(a MeasureTerminationCitationTooNewArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, a.Ground+"引用的認定必須至少有一筆未撤銷、已存在 "+strconv.Itoa(a.Days)+" 日以上")
+	return uitext.CatalogMessage("seller.measure.termination_citation_too_new", uitext.ZhTW, a.Ground+"引用的認定必須至少有一筆未撤銷、已存在 "+strconv.Itoa(a.Days)+" 日以上")
 }
 
 type MeasureTerminationContractOnlyArgs struct {
@@ -875,11 +875,11 @@ type MeasureTerminationContractOnlyArgs struct {
 }
 
 func MeasureTerminationContractOnly(a MeasureTerminationContractOnlyArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, a.Ground+"只能依據契約條款，不可以帶認定")
+	return uitext.CatalogMessage("seller.measure.termination_contract_only", uitext.ZhTW, a.Ground+"只能依據契約條款，不可以帶認定")
 }
 
 func MeasureTerminationGroundInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "終止事由不合法")
+	return uitext.CatalogMessage("seller.measure.termination_ground_invalid", uitext.ZhTW, "終止事由不合法")
 }
 
 type MeasureTerminationNeedsCitationArgs struct {
@@ -888,187 +888,187 @@ type MeasureTerminationNeedsCitationArgs struct {
 }
 
 func MeasureTerminationNeedsCitation(a MeasureTerminationNeedsCitationArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, a.Ground+"必須引用至少一筆已存在 "+strconv.Itoa(a.Days)+" 日以上的認定")
+	return uitext.CatalogMessage("seller.measure.termination_needs_citation", uitext.ZhTW, a.Ground+"必須引用至少一筆已存在 "+strconv.Itoa(a.Days)+" 日以上的認定")
 }
 
 func MeasureTerminationNoEnd() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "終止合作沒有結束時間")
+	return uitext.CatalogMessage("seller.measure.termination_no_end", uitext.ZhTW, "終止合作沒有結束時間")
 }
 
 func MeasureTerminationNoReview() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "終止合作沒有複審期限")
+	return uitext.CatalogMessage("seller.measure.termination_no_review", uitext.ZhTW, "終止合作沒有複審期限")
 }
 
 func MeasureViolationCategoryInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "違規類別不合法")
+	return uitext.CatalogMessage("seller.measure.violation_category_invalid", uitext.ZhTW, "違規類別不合法")
 }
 
 func MeasureViolationNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆認定")
+	return uitext.CatalogMessage("seller.measure.violation_not_found", uitext.ZhTW, "找不到這筆認定")
 }
 
 func MeasureViolationSuspensionNeedsEnd() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "依據認定的停權必須有結束時間")
+	return uitext.CatalogMessage("seller.measure.violation_suspension_needs_end", uitext.ZhTW, "依據認定的停權必須有結束時間")
 }
 
 func MoveSameCategory() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "新的平台判定類別和目前相同。")
+	return uitext.CatalogMessage("seller.move.same_category", uitext.ZhTW, "新的平台判定類別和目前相同。")
 }
 
 func NoteBodyLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "內部註記必須是 1 到 2000 字。")
+	return uitext.CatalogMessage("seller.note.body_length", uitext.ZhTW, "內部註記必須是 1 到 2000 字。")
 }
 
 func OnboardingPaymentAccountActionRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Provide your identity and bank details to start getting paid. The payment provider collects this information; Hawkr does not handle it.")
+		return uitext.CatalogMessage("seller.onboarding.payment_account.action_required", uitext.EN, "Provide your identity and bank details to start getting paid. The payment provider collects this information; Hawkr does not handle it.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "提供身分與銀行資料後即可開始收款。資料由金流商收集，平台不經手。")
+	return uitext.CatalogMessage("seller.onboarding.payment_account.action_required", uitext.ZhTW, "提供身分與銀行資料後即可開始收款。資料由金流商收集，平台不經手。")
 }
 
 func OnboardingPaymentAccountCompleted(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Your payout account is active.")
+		return uitext.CatalogMessage("seller.onboarding.payment_account.completed", uitext.EN, "Your payout account is active.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶已啟用。")
+	return uitext.CatalogMessage("seller.onboarding.payment_account.completed", uitext.ZhTW, "收款帳戶已啟用。")
 }
 
 func OnboardingPaymentAccountCreateFailed(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "We could not create your payout account. Please contact support.")
+		return uitext.CatalogMessage("seller.onboarding.payment_account.create_failed", uitext.EN, "We could not create your payout account. Please contact support.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶建立失敗，請聯絡客服。")
+	return uitext.CatalogMessage("seller.onboarding.payment_account.create_failed", uitext.ZhTW, "收款帳戶建立失敗，請聯絡客服。")
 }
 
 func OnboardingPaymentAccountDisabled(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The payment provider cannot activate your payout account right now. Please contact support.")
+		return uitext.CatalogMessage("seller.onboarding.payment_account.disabled", uitext.EN, "The payment provider cannot activate your payout account right now. Please contact support.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "金流商目前無法啟用你的收款帳戶，請聯絡客服。")
+	return uitext.CatalogMessage("seller.onboarding.payment_account.disabled", uitext.ZhTW, "金流商目前無法啟用你的收款帳戶，請聯絡客服。")
 }
 
 func OnboardingPaymentAccountLocked(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "You can set up your payout account after the platform review is approved.")
+		return uitext.CatalogMessage("seller.onboarding.payment_account.locked", uitext.EN, "You can set up your payout account after the platform review is approved.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "平台審核通過後才能設定收款帳戶。")
+	return uitext.CatalogMessage("seller.onboarding.payment_account.locked", uitext.ZhTW, "平台審核通過後才能設定收款帳戶。")
 }
 
 func OnboardingPaymentAccountNotAvailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Payout setup is not open yet. You can continue once it opens.")
+		return uitext.CatalogMessage("seller.onboarding.payment_account.not_available", uitext.EN, "Payout setup is not open yet. You can continue once it opens.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "目前還沒有開放收款設定，開放後你就能繼續。")
+	return uitext.CatalogMessage("seller.onboarding.payment_account.not_available", uitext.ZhTW, "目前還沒有開放收款設定，開放後你就能繼續。")
 }
 
 func OnboardingPaymentAccountPreparing(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "We are creating your payout account. This usually takes a few minutes.")
+		return uitext.CatalogMessage("seller.onboarding.payment_account.preparing", uitext.EN, "We are creating your payout account. This usually takes a few minutes.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "正在建立收款帳戶，通常幾分鐘內完成。")
+	return uitext.CatalogMessage("seller.onboarding.payment_account.preparing", uitext.ZhTW, "正在建立收款帳戶，通常幾分鐘內完成。")
 }
 
 func OnboardingPaymentAccountSyncing(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Your payout account status is being updated. Please check back later.")
+		return uitext.CatalogMessage("seller.onboarding.payment_account.syncing", uitext.EN, "Your payout account status is being updated. Please check back later.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶的狀態正在更新，請稍後再查看。")
+	return uitext.CatalogMessage("seller.onboarding.payment_account.syncing", uitext.ZhTW, "收款帳戶的狀態正在更新，請稍後再查看。")
 }
 
 func OnboardingPaymentAccountUnderReview(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The payment provider is reviewing your account. You do not need to do anything.")
+		return uitext.CatalogMessage("seller.onboarding.payment_account.under_review", uitext.EN, "The payment provider is reviewing your account. You do not need to do anything.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "金流商審核中，你不需要做任何事。")
+	return uitext.CatalogMessage("seller.onboarding.payment_account.under_review", uitext.ZhTW, "金流商審核中，你不需要做任何事。")
 }
 
 func OnboardingPaymentAccountUnknown(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "We cannot read your payout account status right now. Please try again later.")
+		return uitext.CatalogMessage("seller.onboarding.payment_account.unknown", uitext.EN, "We cannot read your payout account status right now. Please try again later.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "目前讀不到收款帳戶的狀態，請稍後再試。")
+	return uitext.CatalogMessage("seller.onboarding.payment_account.unknown", uitext.ZhTW, "目前讀不到收款帳戶的狀態，請稍後再試。")
 }
 
 func OnboardingPlatformReviewCancelled(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Your seller verification was cancelled. You can submit it again.")
+		return uitext.CatalogMessage("seller.onboarding.platform_review.cancelled", uitext.EN, "Your seller verification was cancelled. You can submit it again.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "商家認證申請已取消，可以重新送出。")
+	return uitext.CatalogMessage("seller.onboarding.platform_review.cancelled", uitext.ZhTW, "商家認證申請已取消，可以重新送出。")
 }
 
 func OnboardingPlatformReviewCompleted(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Your seller verification is approved.")
+		return uitext.CatalogMessage("seller.onboarding.platform_review.completed", uitext.EN, "Your seller verification is approved.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "商家認證已通過。")
+	return uitext.CatalogMessage("seller.onboarding.platform_review.completed", uitext.ZhTW, "商家認證已通過。")
 }
 
 func OnboardingPlatformReviewDraft(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Your seller verification is still a draft and has not been submitted.")
+		return uitext.CatalogMessage("seller.onboarding.platform_review.draft", uitext.EN, "Your seller verification is still a draft and has not been submitted.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "商家認證申請還是草稿，尚未送出。")
+	return uitext.CatalogMessage("seller.onboarding.platform_review.draft", uitext.ZhTW, "商家認證申請還是草稿，尚未送出。")
 }
 
 func OnboardingPlatformReviewNotSubmitted(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "You have not submitted a seller verification yet.")
+		return uitext.CatalogMessage("seller.onboarding.platform_review.not_submitted", uitext.EN, "You have not submitted a seller verification yet.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "還沒有送出商家認證申請。")
+	return uitext.CatalogMessage("seller.onboarding.platform_review.not_submitted", uitext.ZhTW, "還沒有送出商家認證申請。")
 }
 
 func OnboardingPlatformReviewRejected(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Your seller verification needs changes. Update it and submit again.")
+		return uitext.CatalogMessage("seller.onboarding.platform_review.rejected", uitext.EN, "Your seller verification needs changes. Update it and submit again.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "商家認證申請需要修改，修改後請重新送出。")
+	return uitext.CatalogMessage("seller.onboarding.platform_review.rejected", uitext.ZhTW, "商家認證申請需要修改，修改後請重新送出。")
 }
 
 func OnboardingPlatformReviewSubmitted(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Your seller verification is under review. You do not need to do anything.")
+		return uitext.CatalogMessage("seller.onboarding.platform_review.submitted", uitext.EN, "Your seller verification is under review. You do not need to do anything.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "商家認證申請審核中，你不需要做任何事。")
+	return uitext.CatalogMessage("seller.onboarding.platform_review.submitted", uitext.ZhTW, "商家認證申請審核中，你不需要做任何事。")
 }
 
 func OnboardingPlatformReviewUnknown(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "We cannot read your seller verification status right now. Please try again later.")
+		return uitext.CatalogMessage("seller.onboarding.platform_review.unknown", uitext.EN, "We cannot read your seller verification status right now. Please try again later.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "目前讀不到商家認證的狀態，請稍後再試。")
+	return uitext.CatalogMessage("seller.onboarding.platform_review.unknown", uitext.ZhTW, "目前讀不到商家認證的狀態，請稍後再試。")
 }
 
 func OnboardingProfileCompleted(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Your store name, logo and location are all set.")
+		return uitext.CatalogMessage("seller.onboarding.profile.completed", uitext.EN, "Your store name, logo and location are all set.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店名、logo 與所在地都已填寫。")
+	return uitext.CatalogMessage("seller.onboarding.profile.completed", uitext.ZhTW, "店名、logo 與所在地都已填寫。")
 }
 
 func OnboardingProfileListSeparator(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, ", ")
+		return uitext.CatalogMessage("seller.onboarding.profile.list_separator", uitext.EN, ", ")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "、")
+	return uitext.CatalogMessage("seller.onboarding.profile.list_separator", uitext.ZhTW, "、")
 }
 
 type OnboardingProfileMissingArgs struct {
@@ -1078,113 +1078,113 @@ type OnboardingProfileMissingArgs struct {
 func OnboardingProfileMissing(l uitext.Locale, a OnboardingProfileMissingArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Still missing: "+a.Items+".")
+		return uitext.CatalogMessage("seller.onboarding.profile.missing", uitext.EN, "Still missing: "+a.Items+".")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "還缺少："+a.Items+"。")
+	return uitext.CatalogMessage("seller.onboarding.profile.missing", uitext.ZhTW, "還缺少："+a.Items+"。")
 }
 
 func OnboardingShippingFeeActionRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Set your shipping fee before publishing products.")
+		return uitext.CatalogMessage("seller.onboarding.shipping_fee.action_required", uitext.EN, "Set your shipping fee before publishing products.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "設定運費後才能上架商品。")
+	return uitext.CatalogMessage("seller.onboarding.shipping_fee.action_required", uitext.ZhTW, "設定運費後才能上架商品。")
 }
 
 func OnboardingShippingFeeCompleted(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Your shipping fee is set.")
+		return uitext.CatalogMessage("seller.onboarding.shipping_fee.completed", uitext.EN, "Your shipping fee is set.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "運費設定已完成。")
+	return uitext.CatalogMessage("seller.onboarding.shipping_fee.completed", uitext.ZhTW, "運費設定已完成。")
 }
 
 func OnboardingShippingFeeUnknown(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Shipping fee settings are temporarily unavailable.")
+		return uitext.CatalogMessage("seller.onboarding.shipping_fee.unknown", uitext.EN, "Shipping fee settings are temporarily unavailable.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "暫時無法讀取運費設定。")
+	return uitext.CatalogMessage("seller.onboarding.shipping_fee.unknown", uitext.ZhTW, "暫時無法讀取運費設定。")
 }
 
 func OnboardingTitlePaymentAccount(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Payout account")
+		return uitext.CatalogMessage("seller.onboarding.title.payment_account", uitext.EN, "Payout account")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶")
+	return uitext.CatalogMessage("seller.onboarding.title.payment_account", uitext.ZhTW, "收款帳戶")
 }
 
 func OnboardingTitlePlatformReview(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Platform review")
+		return uitext.CatalogMessage("seller.onboarding.title.platform_review", uitext.EN, "Platform review")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "平台審核")
+	return uitext.CatalogMessage("seller.onboarding.title.platform_review", uitext.ZhTW, "平台審核")
 }
 
 func OnboardingTitleProfile(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Store profile")
+		return uitext.CatalogMessage("seller.onboarding.title.profile", uitext.EN, "Store profile")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "商店資料")
+	return uitext.CatalogMessage("seller.onboarding.title.profile", uitext.ZhTW, "商店資料")
 }
 
 func OnboardingTitleShippingFee(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Shipping fee")
+		return uitext.CatalogMessage("seller.onboarding.title.shipping_fee", uitext.EN, "Shipping fee")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "運費設定")
+	return uitext.CatalogMessage("seller.onboarding.title.shipping_fee", uitext.ZhTW, "運費設定")
 }
 
 func OpeningUnavailableAccountDeleting(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Your account is being deleted, so you cannot apply to open a store.")
+		return uitext.CatalogMessage("seller.opening.unavailable.account_deleting", uitext.EN, "Your account is being deleted, so you cannot apply to open a store.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "帳號正在刪除，不能申請開店")
+	return uitext.CatalogMessage("seller.opening.unavailable.account_deleting", uitext.ZhTW, "帳號正在刪除，不能申請開店")
 }
 
 func OpeningUnavailableStoreExists(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "You are already a seller, so you do not need to apply again.")
+		return uitext.CatalogMessage("seller.opening.unavailable.store_exists", uitext.EN, "You are already a seller, so you do not need to apply again.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "你已經是賣家，不需要重複申請")
+	return uitext.CatalogMessage("seller.opening.unavailable.store_exists", uitext.ZhTW, "你已經是賣家，不需要重複申請")
 }
 
 func OpeningUnavailableSuspended(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Your account is suspended. You cannot open a store until the suspension is lifted.")
+		return uitext.CatalogMessage("seller.opening.unavailable.suspended", uitext.EN, "Your account is suspended. You cannot open a store until the suspension is lifted.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "帳號停權中，解除停權前不能開店。")
+	return uitext.CatalogMessage("seller.opening.unavailable.suspended", uitext.ZhTW, "帳號停權中，解除停權前不能開店。")
 }
 
 func OpeningUnavailableTerminated(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This account cannot open a store again because the partnership was terminated. If you disagree, you can appeal the termination.")
+		return uitext.CatalogMessage("seller.opening.unavailable.terminated", uitext.EN, "This account cannot open a store again because the partnership was terminated. If you disagree, you can appeal the termination.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "此帳號因終止合作不能重新開店。如有異議，可對該終止提出申覆。")
+	return uitext.CatalogMessage("seller.opening.unavailable.terminated", uitext.ZhTW, "此帳號因終止合作不能重新開店。如有異議，可對該終止提出申覆。")
 }
 
 func ProfileAddressLocked(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The store address cannot be removed while an application is under review or approved.")
+		return uitext.CatalogMessage("seller.profile.address_locked", uitext.EN, "The store address cannot be removed while an application is under review or approved.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "申請審核中或已核准時，店家地址不能清除")
+	return uitext.CatalogMessage("seller.profile.address_locked", uitext.ZhTW, "申請審核中或已核准時，店家地址不能清除")
 }
 
 func ProfileContactMobileInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The contact mobile number must be 10 digits starting with 09.")
+		return uitext.CatalogMessage("seller.profile.contact_mobile_invalid", uitext.EN, "The contact mobile number must be 10 digits starting with 09.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "聯絡人手機必須是 09 開頭的 10 碼手機")
+	return uitext.CatalogMessage("seller.profile.contact_mobile_invalid", uitext.ZhTW, "聯絡人手機必須是 09 開頭的 10 碼手機")
 }
 
 type ProfileContactNameLengthArgs struct {
@@ -1194,17 +1194,17 @@ type ProfileContactNameLengthArgs struct {
 func ProfileContactNameLength(l uitext.Locale, a ProfileContactNameLengthArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The contact name must be 1 to "+strconv.Itoa(a.Max)+" characters.")
+		return uitext.CatalogMessage("seller.profile.contact_name_length", uitext.EN, "The contact name must be 1 to "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "聯絡人姓名必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.profile.contact_name_length", uitext.ZhTW, "聯絡人姓名必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func ProfileContactPhoneInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Enter a valid contact phone number.")
+		return uitext.CatalogMessage("seller.profile.contact_phone_invalid", uitext.EN, "Enter a valid contact phone number.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "聯絡電話不合法")
+	return uitext.CatalogMessage("seller.profile.contact_phone_invalid", uitext.ZhTW, "聯絡電話不合法")
 }
 
 type ProfileDescriptionTooLongArgs struct {
@@ -1214,9 +1214,9 @@ type ProfileDescriptionTooLongArgs struct {
 func ProfileDescriptionTooLong(l uitext.Locale, a ProfileDescriptionTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The store description can have at most "+strconv.Itoa(a.Max)+" characters.")
+		return uitext.CatalogMessage("seller.profile.description_too_long", uitext.EN, "The store description can have at most "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家介紹不可超過 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.profile.description_too_long", uitext.ZhTW, "店家介紹不可超過 "+strconv.Itoa(a.Max)+" 字")
 }
 
 type ProfilePrizeTooLongArgs struct {
@@ -1226,9 +1226,9 @@ type ProfilePrizeTooLongArgs struct {
 func ProfilePrizeTooLong(l uitext.Locale, a ProfilePrizeTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The awards field can have at most "+strconv.Itoa(a.Max)+" characters.")
+		return uitext.CatalogMessage("seller.profile.prize_too_long", uitext.EN, "The awards field can have at most "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "得獎紀錄不可超過 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.profile.prize_too_long", uitext.ZhTW, "得獎紀錄不可超過 "+strconv.Itoa(a.Max)+" 字")
 }
 
 type ProfileStoreNameLengthArgs struct {
@@ -1238,9 +1238,9 @@ type ProfileStoreNameLengthArgs struct {
 func ProfileStoreNameLength(l uitext.Locale, a ProfileStoreNameLengthArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The store name must be 1 to "+strconv.Itoa(a.Max)+" characters.")
+		return uitext.CatalogMessage("seller.profile.store_name_length", uitext.EN, "The store name must be 1 to "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店名必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.profile.store_name_length", uitext.ZhTW, "店名必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
 }
 
 type ProfileSupportEmailInvalidArgs struct {
@@ -1250,29 +1250,29 @@ type ProfileSupportEmailInvalidArgs struct {
 func ProfileSupportEmailInvalid(l uitext.Locale, a ProfileSupportEmailInvalidArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Enter a valid support email of up to "+strconv.Itoa(a.Max)+" characters.")
+		return uitext.CatalogMessage("seller.profile.support_email_invalid", uitext.EN, "Enter a valid support email of up to "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "客服電子信箱格式不正確，至多 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.profile.support_email_invalid", uitext.ZhTW, "客服電子信箱格式不正確，至多 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func ProfileSupportEmailLocked(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The support email cannot be removed while an application is under review or approved.")
+		return uitext.CatalogMessage("seller.profile.support_email_locked", uitext.EN, "The support email cannot be removed while an application is under review or approved.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "申請審核中或已核准時，客服電子信箱不能清除")
+	return uitext.CatalogMessage("seller.profile.support_email_locked", uitext.ZhTW, "申請審核中或已核准時，客服電子信箱不能清除")
 }
 
 func ProfileWebsiteInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Enter a valid website address.")
+		return uitext.CatalogMessage("seller.profile.website_invalid", uitext.EN, "Enter a valid website address.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "網站網址格式不正確")
+	return uitext.CatalogMessage("seller.profile.website_invalid", uitext.ZhTW, "網站網址格式不正確")
 }
 
 func ProspectAlreadyConverted() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "業者已經轉成店家")
+	return uitext.CatalogMessage("seller.prospect.already_converted", uitext.ZhTW, "業者已經轉成店家")
 }
 
 type ProspectCategoriesTooManyArgs struct {
@@ -1280,7 +1280,7 @@ type ProspectCategoriesTooManyArgs struct {
 }
 
 func ProspectCategoriesTooMany(a ProspectCategoriesTooManyArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "分類最多 "+strconv.Itoa(a.Max)+" 個")
+	return uitext.CatalogMessage("seller.prospect.categories_too_many", uitext.ZhTW, "分類最多 "+strconv.Itoa(a.Max)+" 個")
 }
 
 type ProspectContactValueLengthArgs struct {
@@ -1288,7 +1288,7 @@ type ProspectContactValueLengthArgs struct {
 }
 
 func ProspectContactValueLength(a ProspectContactValueLengthArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "聯絡方式的值必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.prospect.contact_value_length", uitext.ZhTW, "聯絡方式的值必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
 }
 
 type ProspectContactsTooManyArgs struct {
@@ -1296,23 +1296,23 @@ type ProspectContactsTooManyArgs struct {
 }
 
 func ProspectContactsTooMany(a ProspectContactsTooManyArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "聯絡方式最多 "+strconv.Itoa(a.Max)+" 個")
+	return uitext.CatalogMessage("seller.prospect.contacts_too_many", uitext.ZhTW, "聯絡方式最多 "+strconv.Itoa(a.Max)+" 個")
 }
 
 func ProspectConvertInactive() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "已封存或被合併的業者不能轉成店家")
+	return uitext.CatalogMessage("seller.prospect.convert_inactive", uitext.ZhTW, "已封存或被合併的業者不能轉成店家")
 }
 
 func ProspectConvertedNoArchive() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "已轉成店家的業者不能封存")
+	return uitext.CatalogMessage("seller.prospect.converted_no_archive", uitext.ZhTW, "已轉成店家的業者不能封存")
 }
 
 func ProspectConvertedNoRestore() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "已轉成店家的業者不需要還原")
+	return uitext.CatalogMessage("seller.prospect.converted_no_restore", uitext.ZhTW, "已轉成店家的業者不需要還原")
 }
 
 func ProspectConvertedStatusManual() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "招商狀態不可手動設為已入駐，只能由轉成店家寫入")
+	return uitext.CatalogMessage("seller.prospect.converted_status_manual", uitext.ZhTW, "招商狀態不可手動設為已入駐，只能由轉成店家寫入")
 }
 
 type ProspectDistinctActiveOnlyArgs struct {
@@ -1320,11 +1320,11 @@ type ProspectDistinctActiveOnlyArgs struct {
 }
 
 func ProspectDistinctActiveOnly(a ProspectDistinctActiveOnlyArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "只有進行中的業者可以標記，業者 "+strconv.Itoa(a.Id)+" 不是進行中")
+	return uitext.CatalogMessage("seller.prospect.distinct_active_only", uitext.ZhTW, "只有進行中的業者可以標記，業者 "+strconv.Itoa(a.Id)+" 不是進行中")
 }
 
 func ProspectDistinctSelf() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "不能把業者標記成與自己不是同一家")
+	return uitext.CatalogMessage("seller.prospect.distinct_self", uitext.ZhTW, "不能把業者標記成與自己不是同一家")
 }
 
 type ProspectFieldTooLongArgs struct {
@@ -1333,11 +1333,11 @@ type ProspectFieldTooLongArgs struct {
 }
 
 func ProspectFieldTooLong(a ProspectFieldTooLongArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, a.Field+" 不可超過 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.prospect.field_too_long", uitext.ZhTW, a.Field+" 不可超過 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func ProspectImageRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "必須提供圖片")
+	return uitext.CatalogMessage("seller.prospect.image_required", uitext.ZhTW, "必須提供圖片")
 }
 
 type ProspectMergeActiveOnlyArgs struct {
@@ -1345,15 +1345,15 @@ type ProspectMergeActiveOnlyArgs struct {
 }
 
 func ProspectMergeActiveOnly(a ProspectMergeActiveOnlyArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "業者 "+strconv.Itoa(a.Id)+" 不是進行中，只有進行中的業者可以合併")
+	return uitext.CatalogMessage("seller.prospect.merge_active_only", uitext.ZhTW, "業者 "+strconv.Itoa(a.Id)+" 不是進行中，只有進行中的業者可以合併")
 }
 
 func ProspectMergeSelf() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "不能把業者合併進自己")
+	return uitext.CatalogMessage("seller.prospect.merge_self", uitext.ZhTW, "不能把業者合併進自己")
 }
 
 func ProspectMergedNoRestore() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "已被合併的業者不可還原")
+	return uitext.CatalogMessage("seller.prospect.merged_no_restore", uitext.ZhTW, "已被合併的業者不可還原")
 }
 
 type ProspectNameLengthArgs struct {
@@ -1361,15 +1361,15 @@ type ProspectNameLengthArgs struct {
 }
 
 func ProspectNameLength(a ProspectNameLengthArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "業者名稱必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.prospect.name_length", uitext.ZhTW, "業者名稱必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func ProspectNoLongerActive() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "業者已經不是進行中")
+	return uitext.CatalogMessage("seller.prospect.no_longer_active", uitext.ZhTW, "業者已經不是進行中")
 }
 
 func ProspectNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到業者")
+	return uitext.CatalogMessage("seller.prospect.not_found", uitext.ZhTW, "找不到業者")
 }
 
 type ProspectPrimaryContactRequiredArgs struct {
@@ -1377,31 +1377,31 @@ type ProspectPrimaryContactRequiredArgs struct {
 }
 
 func ProspectPrimaryContactRequired(a ProspectPrimaryContactRequiredArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, a.Kind+" 有多個聯絡方式時必須恰好一個是主要的")
+	return uitext.CatalogMessage("seller.prospect.primary_contact_required", uitext.ZhTW, a.Kind+" 有多個聯絡方式時必須恰好一個是主要的")
 }
 
 func ProspectSourceUrlInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "素材來源網址必須是 https 網址")
+	return uitext.CatalogMessage("seller.prospect.source_url_invalid", uitext.ZhTW, "素材來源網址必須是 https 網址")
 }
 
 func ProspectStarsNegative() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "星等不可為負數")
+	return uitext.CatalogMessage("seller.prospect.stars_negative", uitext.ZhTW, "星等不可為負數")
 }
 
 func ProspectStoreClaimed() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "此店家已被其他業者認領")
+	return uitext.CatalogMessage("seller.prospect.store_claimed", uitext.ZhTW, "此店家已被其他業者認領")
 }
 
 func ProspectStoreNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家不存在或已關閉")
+	return uitext.CatalogMessage("seller.prospect.store_not_found", uitext.ZhTW, "店家不存在或已關閉")
 }
 
 func ProspectTaxIdInvalid() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "統一編號必須是 8 位數字")
+	return uitext.CatalogMessage("seller.prospect.tax_id_invalid", uitext.ZhTW, "統一編號必須是 8 位數字")
 }
 
 func ProspectUpdateActiveOnly() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "只有進行中的業者可以修改")
+	return uitext.CatalogMessage("seller.prospect.update_active_only", uitext.ZhTW, "只有進行中的業者可以修改")
 }
 
 type RemediationNoteLengthArgs struct {
@@ -1411,17 +1411,17 @@ type RemediationNoteLengthArgs struct {
 func RemediationNoteLength(l uitext.Locale, a RemediationNoteLengthArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The remediation note must be 1 to "+strconv.Itoa(a.Max)+" characters.")
+		return uitext.CatalogMessage("seller.remediation.note_length", uitext.EN, "The remediation note must be 1 to "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "改善說明必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.remediation.note_length", uitext.ZhTW, "改善說明必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func RemediationUnavailableAppealPending(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The appeal for this action is under review. You cannot request to lift it until the review is complete.")
+		return uitext.CatalogMessage("seller.remediation.unavailable.appeal_pending", uitext.EN, "The appeal for this action is under review. You cannot request to lift it until the review is complete.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆措施的申覆審核中，審核完成前不能請求解除")
+	return uitext.CatalogMessage("seller.remediation.unavailable.appeal_pending", uitext.ZhTW, "這筆措施的申覆審核中，審核完成前不能請求解除")
 }
 
 type RemediationUnavailableCooldownArgs struct {
@@ -1431,49 +1431,49 @@ type RemediationUnavailableCooldownArgs struct {
 func RemediationUnavailableCooldown(l uitext.Locale, a RemediationUnavailableCooldownArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A request to lift this action is in its cooldown period. You can submit another after "+a.Time+".")
+		return uitext.CatalogMessage("seller.remediation.unavailable.cooldown", uitext.EN, "A request to lift this action is in its cooldown period. You can submit another after "+a.Time+".")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "解除請求目前在冷卻期內，"+a.Time+" 後可再提出")
+	return uitext.CatalogMessage("seller.remediation.unavailable.cooldown", uitext.ZhTW, "解除請求目前在冷卻期內，"+a.Time+" 後可再提出")
 }
 
 func RemediationUnavailableNotActive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This action is not currently in effect.")
+		return uitext.CatalogMessage("seller.remediation.unavailable.not_active", uitext.EN, "This action is not currently in effect.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆措施目前不在生效中")
+	return uitext.CatalogMessage("seller.remediation.unavailable.not_active", uitext.ZhTW, "這筆措施目前不在生效中")
 }
 
 func RemediationUnavailableNotActiveRevoked(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This action has been revoked.")
+		return uitext.CatalogMessage("seller.remediation.unavailable.not_active_revoked", uitext.EN, "This action has been revoked.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆措施已撤銷")
+	return uitext.CatalogMessage("seller.remediation.unavailable.not_active_revoked", uitext.ZhTW, "這筆措施已撤銷")
 }
 
 func RemediationUnavailableNotRisk(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Only actions based on a risk type can be requested to be lifted.")
+		return uitext.CatalogMessage("seller.remediation.unavailable.not_risk", uitext.EN, "Only actions based on a risk type can be requested to be lifted.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "只有依據風險類型的措施可以請求解除")
+	return uitext.CatalogMessage("seller.remediation.unavailable.not_risk", uitext.ZhTW, "只有依據風險類型的措施可以請求解除")
 }
 
 func RemediationUnavailableRemediationPending(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The request to lift this action is under review. You cannot submit another until the review is complete.")
+		return uitext.CatalogMessage("seller.remediation.unavailable.remediation_pending", uitext.EN, "The request to lift this action is under review. You cannot submit another until the review is complete.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆措施的解除請求審核中，審核完成前不能再提出")
+	return uitext.CatalogMessage("seller.remediation.unavailable.remediation_pending", uitext.ZhTW, "這筆措施的解除請求審核中，審核完成前不能再提出")
 }
 
 func ReportCategoryInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "That report category is not valid.")
+		return uitext.CatalogMessage("seller.report.category_invalid", uitext.EN, "That report category is not valid.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "通報類別不合法")
+	return uitext.CatalogMessage("seller.report.category_invalid", uitext.ZhTW, "通報類別不合法")
 }
 
 type ReportDescriptionLengthArgs struct {
@@ -1483,29 +1483,29 @@ type ReportDescriptionLengthArgs struct {
 func ReportDescriptionLength(l uitext.Locale, a ReportDescriptionLengthArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The report details must be 1 to "+strconv.Itoa(a.Max)+" characters.")
+		return uitext.CatalogMessage("seller.report.description_length", uitext.EN, "The report details must be 1 to "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "通報內容必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.report.description_length", uitext.ZhTW, "通報內容必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func ReportDuplicateSupplemented(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "You already reported this store in this category today. Your new details were added to the original report.")
+		return uitext.CatalogMessage("seller.report.duplicate_supplemented", uitext.EN, "You already reported this store in this category today. Your new details were added to the original report.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "你今天已經檢舉過這家店的這個類別，這次的內容已經補充到原本的檢舉。")
+	return uitext.CatalogMessage("seller.report.duplicate_supplemented", uitext.ZhTW, "你今天已經檢舉過這家店的這個類別，這次的內容已經補充到原本的檢舉。")
 }
 
 func ReportMyNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This report could not be found.")
+		return uitext.CatalogMessage("seller.report.my_not_found", uitext.EN, "This report could not be found.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆檢舉。")
+	return uitext.CatalogMessage("seller.report.my_not_found", uitext.ZhTW, "找不到這筆檢舉。")
 }
 
 func ReportNotFound() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆通報。")
+	return uitext.CatalogMessage("seller.report.not_found", uitext.ZhTW, "找不到這筆通報。")
 }
 
 type ReportOrderNoTooLongArgs struct {
@@ -1515,17 +1515,17 @@ type ReportOrderNoTooLongArgs struct {
 func ReportOrderNoTooLong(l uitext.Locale, a ReportOrderNoTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The order number can have at most "+strconv.Itoa(a.Max)+" characters.")
+		return uitext.CatalogMessage("seller.report.order_no_too_long", uitext.EN, "The order number can have at most "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "訂單編號不可超過 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.report.order_no_too_long", uitext.ZhTW, "訂單編號不可超過 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func ReportOwnStore(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "You cannot report your own store.")
+		return uitext.CatalogMessage("seller.report.own_store", uitext.EN, "You cannot report your own store.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "不能檢舉自己的店。")
+	return uitext.CatalogMessage("seller.report.own_store", uitext.ZhTW, "不能檢舉自己的店。")
 }
 
 type ReportProductIdTooLongArgs struct {
@@ -1535,25 +1535,25 @@ type ReportProductIdTooLongArgs struct {
 func ReportProductIdTooLong(l uitext.Locale, a ReportProductIdTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The product ID can have at most "+strconv.Itoa(a.Max)+" characters.")
+		return uitext.CatalogMessage("seller.report.product_id_too_long", uitext.EN, "The product ID can have at most "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "商品編號不可超過 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.report.product_id_too_long", uitext.ZhTW, "商品編號不可超過 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func ReportSubmitConflict(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A conflict occurred while submitting. Please try again shortly.")
+		return uitext.CatalogMessage("seller.report.submit_conflict", uitext.EN, "A conflict occurred while submitting. Please try again shortly.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "送出時發生衝突，請稍後再試一次。")
+	return uitext.CatalogMessage("seller.report.submit_conflict", uitext.ZhTW, "送出時發生衝突，請稍後再試一次。")
 }
 
 func ReportSupplementClosed(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This report already has an outcome and cannot be supplemented.")
+		return uitext.CatalogMessage("seller.report.supplement_closed", uitext.EN, "This report already has an outcome and cannot be supplemented.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆檢舉已經有處理結果，不能再補充。")
+	return uitext.CatalogMessage("seller.report.supplement_closed", uitext.ZhTW, "這筆檢舉已經有處理結果，不能再補充。")
 }
 
 type ReportSupplementLengthArgs struct {
@@ -1563,9 +1563,9 @@ type ReportSupplementLengthArgs struct {
 func ReportSupplementLength(l uitext.Locale, a ReportSupplementLengthArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The additional details must be 1 to "+strconv.Itoa(a.Max)+" characters.")
+		return uitext.CatalogMessage("seller.report.supplement_length", uitext.EN, "The additional details must be 1 to "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "補充內容必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
+	return uitext.CatalogMessage("seller.report.supplement_length", uitext.ZhTW, "補充內容必須是 1 到 "+strconv.Itoa(a.Max)+" 字")
 }
 
 type ReportSupplementLimitArgs struct {
@@ -1575,7 +1575,7 @@ type ReportSupplementLimitArgs struct {
 func ReportSupplementLimit(l uitext.Locale, a ReportSupplementLimitArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, func() string {
+		return uitext.CatalogMessage("seller.report.supplement_limit", uitext.EN, func() string {
 			switch uitext.PluralCategory(uitext.EN, a.Max) {
 			case "one":
 				return "This report has already been supplemented " + strconv.Itoa(a.Max) + " time and cannot be supplemented again."
@@ -1584,403 +1584,403 @@ func ReportSupplementLimit(l uitext.Locale, a ReportSupplementLimitArgs) uitext.
 			}
 		}())
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆檢舉已經補充 "+strconv.Itoa(a.Max)+" 次，不能再補充。")
+	return uitext.CatalogMessage("seller.report.supplement_limit", uitext.ZhTW, "這筆檢舉已經補充 "+strconv.Itoa(a.Max)+" 次，不能再補充。")
 }
 
 func ReportUnavailableAlreadyTriaged() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆通報已經分案。")
+	return uitext.CatalogMessage("seller.report.unavailable.already_triaged", uitext.ZhTW, "這筆通報已經分案。")
 }
 
 func ReportUnavailableFindingSource() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆通報已是認定的依據來源，不能移到其他案件。")
+	return uitext.CatalogMessage("seller.report.unavailable.finding_source", uitext.ZhTW, "這筆通報已是認定的依據來源，不能移到其他案件。")
 }
 
 func ReportUnavailableLastReportWithMeasure() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這個案件已有導出的措施，不能把最後一筆通報移走。")
+	return uitext.CatalogMessage("seller.report.unavailable.last_report_with_measure", uitext.ZhTW, "這個案件已有導出的措施，不能把最後一筆通報移走。")
 }
 
 func ReportUnavailableNeedsCase() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "還沒分案的通報不能設為已採取措施；請先分案。")
+	return uitext.CatalogMessage("seller.report.unavailable.needs_case", uitext.ZhTW, "還沒分案的通報不能設為已採取措施；請先分案。")
 }
 
 func ReportUnavailableNoActionBasis() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "案件還沒有從它建立的措施，不能設為已採取措施。")
+	return uitext.CatalogMessage("seller.report.unavailable.no_action_basis", uitext.ZhTW, "案件還沒有從它建立的措施，不能設為已採取措施。")
 }
 
 func ReportUnavailableNotInOpenCase() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "只有在進行中的案件裡、還沒有結果的通報可以移動。")
+	return uitext.CatalogMessage("seller.report.unavailable.not_in_open_case", uitext.ZhTW, "只有在進行中的案件裡、還沒有結果的通報可以移動。")
 }
 
 func ReportUnavailableResolved() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "這筆通報已經有結果。")
+	return uitext.CatalogMessage("seller.report.unavailable.resolved", uitext.ZhTW, "這筆通報已經有結果。")
 }
 
 func ResolveNoteLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "結果說明最多 2000 字。")
+	return uitext.CatalogMessage("seller.resolve.note_length", uitext.ZhTW, "結果說明最多 2000 字。")
 }
 
 func ResolveOutcomeRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請選擇結果。")
+	return uitext.CatalogMessage("seller.resolve.outcome_required", uitext.ZhTW, "請選擇結果。")
 }
 
 func SeverityNoteLength() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請填寫改嚴重度的原因，最多 2000 字。")
+	return uitext.CatalogMessage("seller.severity.note_length", uitext.ZhTW, "請填寫改嚴重度的原因，最多 2000 字。")
 }
 
 func SeverityRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請選擇嚴重度。")
+	return uitext.CatalogMessage("seller.severity.required", uitext.ZhTW, "請選擇嚴重度。")
 }
 
 func SeverityUnchanged() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "嚴重度和目前相同。")
+	return uitext.CatalogMessage("seller.severity.unchanged", uitext.ZhTW, "嚴重度和目前相同。")
 }
 
 func ShippingFeeAdditionalItemAmountInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A flat rate cannot set an additional-item amount.")
+		return uitext.CatalogMessage("seller.shipping_fee.additional_item_amount_invalid", uitext.EN, "A flat rate cannot set an additional-item amount.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "固定運費不能設定每多一件的運費。")
+	return uitext.CatalogMessage("seller.shipping_fee.additional_item_amount_invalid", uitext.ZhTW, "固定運費不能設定每多一件的運費。")
 }
 
 func ShippingFeeAmountRange(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Shipping amounts and thresholds must be between 0 and 1,000,000,000 minor units.")
+		return uitext.CatalogMessage("seller.shipping_fee.amount_range", uitext.EN, "Shipping amounts and thresholds must be between 0 and 1,000,000,000 minor units.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "運費與免運門檻必須介於 0 到 1,000,000,000（最小單位）。")
+	return uitext.CatalogMessage("seller.shipping_fee.amount_range", uitext.ZhTW, "運費與免運門檻必須介於 0 到 1,000,000,000（最小單位）。")
 }
 
 func ShippingFeeCombinedOptionName(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Standard shipping")
+		return uitext.CatalogMessage("seller.shipping_fee.combined_option_name", uitext.EN, "Standard shipping")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "標準運費")
+	return uitext.CatalogMessage("seller.shipping_fee.combined_option_name", uitext.ZhTW, "標準運費")
 }
 
 func ShippingFeeCurrencyMismatch(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The shipping currency must match the store's settlement currency.")
+		return uitext.CatalogMessage("seller.shipping_fee.currency_mismatch", uitext.EN, "The shipping currency must match the store's settlement currency.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "運費的幣別必須與店家結算幣別相同。")
+	return uitext.CatalogMessage("seller.shipping_fee.currency_mismatch", uitext.ZhTW, "運費的幣別必須與店家結算幣別相同。")
 }
 
 func ShippingFeeDefaultOptionName(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Standard shipping")
+		return uitext.CatalogMessage("seller.shipping_fee.default_option_name", uitext.EN, "Standard shipping")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "標準運費")
+	return uitext.CatalogMessage("seller.shipping_fee.default_option_name", uitext.ZhTW, "標準運費")
 }
 
 func ShippingFeeDefaultRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A store must keep one default shipping profile; make another profile the default instead.")
+		return uitext.CatalogMessage("seller.shipping_fee.default_required", uitext.EN, "A store must keep one default shipping profile; make another profile the default instead.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家必須有一個預設運送設定檔；要換預設請把另一個設定檔設為預設。")
+	return uitext.CatalogMessage("seller.shipping_fee.default_required", uitext.ZhTW, "店家必須有一個預設運送設定檔；要換預設請把另一個設定檔設為預設。")
 }
 
 func ShippingFeeHandlingDaysRange(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Handling time must be between 1 and 7 days.")
+		return uitext.CatalogMessage("seller.shipping_fee.handling_days_range", uitext.EN, "Handling time must be between 1 and 7 days.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "處理天數必須是 1 到 7 天。")
+	return uitext.CatalogMessage("seller.shipping_fee.handling_days_range", uitext.ZhTW, "處理天數必須是 1 到 7 天。")
 }
 
 func ShippingFeeMemberInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A destination needs a country code, and a locality needs an administrative area.")
+		return uitext.CatalogMessage("seller.shipping_fee.member_invalid", uitext.EN, "A destination needs a country code, and a locality needs an administrative area.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "涵蓋地區不合法：必須有國家代碼，縣市層級要有國家，鄉鎮層級要有縣市。")
+	return uitext.CatalogMessage("seller.shipping_fee.member_invalid", uitext.ZhTW, "涵蓋地區不合法：必須有國家代碼，縣市層級要有國家，鄉鎮層級要有縣市。")
 }
 
 func ShippingFeeMembersOverlap(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Destinations in one profile cannot overlap.")
+		return uitext.CatalogMessage("seller.shipping_fee.members_overlap", uitext.EN, "Destinations in one profile cannot overlap.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "同一個設定檔內，涵蓋地區不能重複或互相包含。")
+	return uitext.CatalogMessage("seller.shipping_fee.members_overlap", uitext.ZhTW, "同一個設定檔內，涵蓋地區不能重複或互相包含。")
 }
 
 func ShippingFeeOptionLast(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A store must keep at least one shipping option; the last one cannot be deleted.")
+		return uitext.CatalogMessage("seller.shipping_fee.option_last", uitext.EN, "A store must keep at least one shipping option; the last one cannot be deleted.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家至少要有一個寄送選項，最後一個不能刪除。")
+	return uitext.CatalogMessage("seller.shipping_fee.option_last", uitext.ZhTW, "店家至少要有一個寄送選項，最後一個不能刪除。")
 }
 
 func ShippingFeeOptionLimit(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A store can have at most 10 shipping options.")
+		return uitext.CatalogMessage("seller.shipping_fee.option_limit", uitext.EN, "A store can have at most 10 shipping options.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "寄送選項最多 10 個。")
+	return uitext.CatalogMessage("seller.shipping_fee.option_limit", uitext.ZhTW, "寄送選項最多 10 個。")
 }
 
 func ShippingFeeOptionNameInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The shipping option name is required, up to 50 characters, without leading or trailing spaces.")
+		return uitext.CatalogMessage("seller.shipping_fee.option_name_invalid", uitext.EN, "The shipping option name is required, up to 50 characters, without leading or trailing spaces.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "寄送選項名稱必填，最多 50 個字，前後不能有空白。")
+	return uitext.CatalogMessage("seller.shipping_fee.option_name_invalid", uitext.ZhTW, "寄送選項名稱必填，最多 50 個字，前後不能有空白。")
 }
 
 func ShippingFeeOptionNameTaken(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A shipping option with this name already exists.")
+		return uitext.CatalogMessage("seller.shipping_fee.option_name_taken", uitext.EN, "A shipping option with this name already exists.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "已經有同名的寄送選項。")
+	return uitext.CatalogMessage("seller.shipping_fee.option_name_taken", uitext.ZhTW, "已經有同名的寄送選項。")
 }
 
 func ShippingFeeOptionNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Shipping option not found.")
+		return uitext.CatalogMessage("seller.shipping_fee.option_not_found", uitext.EN, "Shipping option not found.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到寄送選項。")
+	return uitext.CatalogMessage("seller.shipping_fee.option_not_found", uitext.ZhTW, "找不到寄送選項。")
 }
 
 func ShippingFeeOptionUnknown(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A rate refers to a shipping option that does not exist. Refresh and try again.")
+		return uitext.CatalogMessage("seller.shipping_fee.option_unknown", uitext.EN, "A rate refers to a shipping option that does not exist. Refresh and try again.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "費率指定的寄送選項不存在，請重新整理後再試。")
+	return uitext.CatalogMessage("seller.shipping_fee.option_unknown", uitext.ZhTW, "費率指定的寄送選項不存在，請重新整理後再試。")
 }
 
 func ShippingFeeOptionWouldEmptyZone(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Some zone offers only this shipping option. Add another option to that zone or remove the zone before deleting this option.")
+		return uitext.CatalogMessage("seller.shipping_fee.option_would_empty_zone", uitext.EN, "Some zone offers only this shipping option. Add another option to that zone or remove the zone before deleting this option.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "有區域只提供這個寄送選項，請先為該區域加上其他選項，或移除該區域，再刪除這個選項。")
+	return uitext.CatalogMessage("seller.shipping_fee.option_would_empty_zone", uitext.ZhTW, "有區域只提供這個寄送選項，請先為該區域加上其他選項，或移除該區域，再刪除這個選項。")
 }
 
 func ShippingFeeProfileLimit(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A store can have at most 20 shipping profiles.")
+		return uitext.CatalogMessage("seller.shipping_fee.profile_limit", uitext.EN, "A store can have at most 20 shipping profiles.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "運送設定檔最多 20 個。")
+	return uitext.CatalogMessage("seller.shipping_fee.profile_limit", uitext.ZhTW, "運送設定檔最多 20 個。")
 }
 
 func ShippingFeeProfileNameInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The profile name is required and can have at most 50 characters.")
+		return uitext.CatalogMessage("seller.shipping_fee.profile_name_invalid", uitext.EN, "The profile name is required and can have at most 50 characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "設定檔名稱必填，最多 50 個字。")
+	return uitext.CatalogMessage("seller.shipping_fee.profile_name_invalid", uitext.ZhTW, "設定檔名稱必填，最多 50 個字。")
 }
 
 func ShippingFeeProfileNameTaken(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A shipping profile with this name already exists.")
+		return uitext.CatalogMessage("seller.shipping_fee.profile_name_taken", uitext.EN, "A shipping profile with this name already exists.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "已經有同名的運送設定檔。")
+	return uitext.CatalogMessage("seller.shipping_fee.profile_name_taken", uitext.ZhTW, "已經有同名的運送設定檔。")
 }
 
 func ShippingFeeProfileNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Shipping profile not found.")
+		return uitext.CatalogMessage("seller.shipping_fee.profile_not_found", uitext.EN, "Shipping profile not found.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到運送設定檔。")
+	return uitext.CatalogMessage("seller.shipping_fee.profile_not_found", uitext.ZhTW, "找不到運送設定檔。")
 }
 
 func ShippingFeeQuantityInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The item quantity must be greater than 0.")
+		return uitext.CatalogMessage("seller.shipping_fee.quantity_invalid", uitext.EN, "The item quantity must be greater than 0.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "商品數量必須大於 0。")
+	return uitext.CatalogMessage("seller.shipping_fee.quantity_invalid", uitext.ZhTW, "商品數量必須大於 0。")
 }
 
 func ShippingFeeRateKindInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The rate type must be flat or per item.")
+		return uitext.CatalogMessage("seller.shipping_fee.rate_kind_invalid", uitext.EN, "The rate type must be flat or per item.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "運費類型必須是固定運費或按件數計費。")
+	return uitext.CatalogMessage("seller.shipping_fee.rate_kind_invalid", uitext.ZhTW, "運費類型必須是固定運費或按件數計費。")
 }
 
 func ShippingFeeRatesRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Each zone must offer at least one shipping option, at most 10, and each option only once.")
+		return uitext.CatalogMessage("seller.shipping_fee.rates_required", uitext.EN, "Each zone must offer at least one shipping option, at most 10, and each option only once.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "每個區域至少要提供一個寄送選項，最多 10 個，而且同一個選項只能出現一次。")
+	return uitext.CatalogMessage("seller.shipping_fee.rates_required", uitext.ZhTW, "每個區域至少要提供一個寄送選項，最多 10 個，而且同一個選項只能出現一次。")
 }
 
 func ShippingFeeRestOfWorldInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A profile can have one rest-of-world zone, and it cannot list destinations.")
+		return uitext.CatalogMessage("seller.shipping_fee.rest_of_world_invalid", uitext.EN, "A profile can have one rest-of-world zone, and it cannot list destinations.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "「其他地區」每個設定檔最多一個，而且不能指定涵蓋地區。")
+	return uitext.CatalogMessage("seller.shipping_fee.rest_of_world_invalid", uitext.ZhTW, "「其他地區」每個設定檔最多一個，而且不能指定涵蓋地區。")
 }
 
 func ShippingFeeSubtotalNegative(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The item subtotal cannot be negative.")
+		return uitext.CatalogMessage("seller.shipping_fee.subtotal_negative", uitext.EN, "The item subtotal cannot be negative.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "商品小計不能是負數。")
+	return uitext.CatalogMessage("seller.shipping_fee.subtotal_negative", uitext.ZhTW, "商品小計不能是負數。")
 }
 
 func ShippingFeeThresholdNotPositive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The free shipping threshold must be greater than 0; leave it empty for no free shipping.")
+		return uitext.CatalogMessage("seller.shipping_fee.threshold_not_positive", uitext.EN, "The free shipping threshold must be greater than 0; leave it empty for no free shipping.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "免運門檻必須大於 0；不設免運門檻時請留空。")
+	return uitext.CatalogMessage("seller.shipping_fee.threshold_not_positive", uitext.ZhTW, "免運門檻必須大於 0；不設免運門檻時請留空。")
 }
 
 func ShippingFeeThresholdRequiresPositiveFlatFee(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A free shipping threshold requires a first-item amount greater than 0.")
+		return uitext.CatalogMessage("seller.shipping_fee.threshold_requires_positive_flat_fee", uitext.EN, "A free shipping threshold requires a first-item amount greater than 0.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "設定免運門檻時，首件運費必須大於 0。")
+	return uitext.CatalogMessage("seller.shipping_fee.threshold_requires_positive_flat_fee", uitext.ZhTW, "設定免運門檻時，首件運費必須大於 0。")
 }
 
 func ShippingFeeTransitDaysRange(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Transit time must be between 1 and 90 days, and the minimum cannot exceed the maximum.")
+		return uitext.CatalogMessage("seller.shipping_fee.transit_days_range", uitext.EN, "Transit time must be between 1 and 90 days, and the minimum cannot exceed the maximum.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "運送天數必須是 1 到 90 天，而且最短不能大於最長。")
+	return uitext.CatalogMessage("seller.shipping_fee.transit_days_range", uitext.ZhTW, "運送天數必須是 1 到 90 天，而且最短不能大於最長。")
 }
 
 func ShippingFeeVersionInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The profile version cannot be negative.")
+		return uitext.CatalogMessage("seller.shipping_fee.version_invalid", uitext.EN, "The profile version cannot be negative.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "運送設定版本不能是負數。")
+	return uitext.CatalogMessage("seller.shipping_fee.version_invalid", uitext.ZhTW, "運送設定版本不能是負數。")
 }
 
 func ShippingFeeZoneMembersRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A zone needs between 1 and 250 destinations; only the rest-of-world zone has none.")
+		return uitext.CatalogMessage("seller.shipping_fee.zone_members_required", uitext.EN, "A zone needs between 1 and 250 destinations; only the rest-of-world zone has none.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "區域至少要有一個涵蓋地區，最多 250 個；只有「其他地區」可以不指定。")
+	return uitext.CatalogMessage("seller.shipping_fee.zone_members_required", uitext.ZhTW, "區域至少要有一個涵蓋地區，最多 250 個；只有「其他地區」可以不指定。")
 }
 
 func ShippingFeeZoneNameInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The zone name is required and can have at most 50 characters.")
+		return uitext.CatalogMessage("seller.shipping_fee.zone_name_invalid", uitext.EN, "The zone name is required and can have at most 50 characters.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "區域名稱必填，最多 50 個字。")
+	return uitext.CatalogMessage("seller.shipping_fee.zone_name_invalid", uitext.ZhTW, "區域名稱必填，最多 50 個字。")
 }
 
 func ShippingFeeZonesRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "A profile needs between 1 and 50 shipping zones.")
+		return uitext.CatalogMessage("seller.shipping_fee.zones_required", uitext.EN, "A profile needs between 1 and 50 shipping zones.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "至少要有一個運送區域，最多 50 個。")
+	return uitext.CatalogMessage("seller.shipping_fee.zones_required", uitext.ZhTW, "至少要有一個運送區域，最多 50 個。")
 }
 
 func SourceReportNegated() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "結果是未違規、內容不足或濫報的通報，不能當認定的來源。")
+	return uitext.CatalogMessage("seller.source_report.negated", uitext.ZhTW, "結果是未違規、內容不足或濫報的通報，不能當認定的來源。")
 }
 
 func StintStoreClosed(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This store is closed.")
+		return uitext.CatalogMessage("seller.stint.store_closed", uitext.EN, "This store is closed.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家已關閉")
+	return uitext.CatalogMessage("seller.stint.store_closed", uitext.ZhTW, "店家已關閉")
 }
 
 func StintStoreMissing(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This store does not exist.")
+		return uitext.CatalogMessage("seller.stint.store_missing", uitext.EN, "This store does not exist.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家不存在")
+	return uitext.CatalogMessage("seller.stint.store_missing", uitext.ZhTW, "店家不存在")
 }
 
 func StintStoreRetired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This store has been retired.")
+		return uitext.CatalogMessage("seller.stint.store_retired", uitext.EN, "This store has been retired.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家已退場")
+	return uitext.CatalogMessage("seller.stint.store_retired", uitext.ZhTW, "店家已退場")
 }
 
 func StoreNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "Store not found.")
+		return uitext.CatalogMessage("seller.store.not_found", uitext.EN, "Store not found.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "找不到店家")
+	return uitext.CatalogMessage("seller.store.not_found", uitext.ZhTW, "找不到店家")
 }
 
 func StoreNotOpen(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "This store is not open at the moment.")
+		return uitext.CatalogMessage("seller.store.not_open", uitext.EN, "This store is not open at the moment.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "店家目前沒有營業")
+	return uitext.CatalogMessage("seller.store.not_open", uitext.ZhTW, "店家目前沒有營業")
 }
 
 func StoreActionUnavailableAccountSuspendedApproveKyc() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "帳號停權中，停權解除之後才能核准商家認證。")
+	return uitext.CatalogMessage("seller.store_action.unavailable.account_suspended.approve_kyc", uitext.ZhTW, "帳號停權中，停權解除之後才能核准商家認證。")
 }
 
 func StoreActionUnavailableAccountSuspendedDelegate() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "帳號停權中，無法代行。")
+	return uitext.CatalogMessage("seller.store_action.unavailable.account_suspended.delegate", uitext.ZhTW, "帳號停權中，無法代行。")
 }
 
 func StoreActionUnavailableKycNotBusinessRequeryKyc() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "只有公司型的申請有登記資料可以查詢。")
+	return uitext.CatalogMessage("seller.store_action.unavailable.kyc_not_business.requery_kyc", uitext.ZhTW, "只有公司型的申請有登記資料可以查詢。")
 }
 
 func StoreActionUnavailableKycNotSubmittedRequeryKyc() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "只有審核中的申請能重新查詢登記資料。")
+	return uitext.CatalogMessage("seller.store_action.unavailable.kyc_not_submitted.requery_kyc", uitext.ZhTW, "只有審核中的申請能重新查詢登記資料。")
 }
 
 func StoreActionUnavailableKycNotSubmittedReviewKyc() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "只有審核中的申請能核准或退回。")
+	return uitext.CatalogMessage("seller.store_action.unavailable.kyc_not_submitted.review_kyc", uitext.ZhTW, "只有審核中的申請能核准或退回。")
 }
 
 func StoreActionUnavailableStoreClosedCreateMeasure() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家已關閉，不能建立警告、停權或風險措施。")
+	return uitext.CatalogMessage("seller.store_action.unavailable.store_closed.create_measure", uitext.ZhTW, "店家已關閉，不能建立警告、停權或風險措施。")
 }
 
 func StoreActionUnavailableStoreClosedDelegate() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家已關閉，無法代行。")
+	return uitext.CatalogMessage("seller.store_action.unavailable.store_closed.delegate", uitext.ZhTW, "店家已關閉，無法代行。")
 }
 
 func StoreActionUnavailableStoreClosedReviewKyc() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家已關閉，這份商家認證申請暫停審核，店家恢復營業後才能審核或重新查詢。")
+	return uitext.CatalogMessage("seller.store_action.unavailable.store_closed.review_kyc", uitext.ZhTW, "店家已關閉，這份商家認證申請暫停審核，店家恢復營業後才能審核或重新查詢。")
 }
 
 func StoreActionUnavailableStoreClosingDelegate() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家關閉中，無法代行。")
+	return uitext.CatalogMessage("seller.store_action.unavailable.store_closing.delegate", uitext.ZhTW, "店家關閉中，無法代行。")
 }
 
 func StoreActionUnavailableStoreClosingReviewKyc() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家關閉中，這份商家認證申請暫不審核。")
+	return uitext.CatalogMessage("seller.store_action.unavailable.store_closing.review_kyc", uitext.ZhTW, "店家關閉中，這份商家認證申請暫不審核。")
 }
 
 func TerminationEffectImmediate() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "立即生效：店家暫停營業。")
+	return uitext.CatalogMessage("seller.termination.effect.immediate", uitext.ZhTW, "立即生效：店家暫停營業。")
 }
 
 func TerminationEffectImmediateLinkedAccount() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "立即生效：店家暫停營業。來源措施撤銷時，這筆會一併撤銷。賣家可對這筆單獨申覆。")
+	return uitext.CatalogMessage("seller.termination.effect.immediate_linked_account", uitext.ZhTW, "立即生效：店家暫停營業。來源措施撤銷時，這筆會一併撤銷。賣家可對這筆單獨申覆。")
 }
 
 type TerminationEffectImmediateMaterialBreachArgs struct {
@@ -1988,7 +1988,7 @@ type TerminationEffectImmediateMaterialBreachArgs struct {
 }
 
 func TerminationEffectImmediateMaterialBreach(a TerminationEffectImmediateMaterialBreachArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "立即生效：店家暫停營業。必須引用至少一筆未撤銷、已存在 "+strconv.Itoa(a.Days)+" 日以上的認定。")
+	return uitext.CatalogMessage("seller.termination.effect.immediate_material_breach", uitext.ZhTW, "立即生效：店家暫停營業。必須引用至少一筆未撤銷、已存在 "+strconv.Itoa(a.Days)+" 日以上的認定。")
 }
 
 type TerminationEffectScheduledArgs struct {
@@ -1997,37 +1997,37 @@ type TerminationEffectScheduledArgs struct {
 }
 
 func TerminationEffectScheduled(a TerminationEffectScheduledArgs) uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "建立後 "+strconv.Itoa(a.Days)+" 天生效（"+a.Time+"）。期間店家照常營業，賣家可提出申覆。")
+	return uitext.CatalogMessage("seller.termination.effect.scheduled", uitext.ZhTW, "建立後 "+strconv.Itoa(a.Days)+" 天生效（"+a.Time+"）。期間店家照常營業，賣家可提出申覆。")
 }
 
 func TerminationUnavailableStoreClosed() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家已關閉。")
+	return uitext.CatalogMessage("seller.termination.unavailable.store_closed", uitext.ZhTW, "店家已關閉。")
 }
 
 func TerminationUnavailableStoreSuperseded() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "店家已關閉，帳號有較新的店家。")
+	return uitext.CatalogMessage("seller.termination.unavailable.store_superseded", uitext.ZhTW, "店家已關閉，帳號有較新的店家。")
 }
 
 func TriageCategoryNotAssessable() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "「其他」不能當平台判定類別；請改判成有依據的類別，或直接設定結果。")
+	return uitext.CatalogMessage("seller.triage.category_not_assessable", uitext.ZhTW, "「其他」不能當平台判定類別；請改判成有依據的類別，或直接設定結果。")
 }
 
 func TriageCategoryRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請選擇平台判定類別。")
+	return uitext.CatalogMessage("seller.triage.category_required", uitext.ZhTW, "請選擇平台判定類別。")
 }
 
 func TriageSeverityRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "開新案件要選嚴重度。")
+	return uitext.CatalogMessage("seller.triage.severity_required", uitext.ZhTW, "開新案件要選嚴重度。")
 }
 
 func TriageTargetRequired() uitext.Message {
-	return uitext.CatalogMessage(uitext.ZhTW, "請選擇加入的案件，或開新案件。")
+	return uitext.CatalogMessage("seller.triage.target_required", uitext.ZhTW, "請選擇加入的案件，或開新案件。")
 }
 
 func ViewsPeriodStartNotBeforeEnd(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.CatalogMessage(uitext.EN, "The start of the period must be before its end.")
+		return uitext.CatalogMessage("seller.views.period_start_not_before_end", uitext.EN, "The start of the period must be before its end.")
 	}
-	return uitext.CatalogMessage(uitext.ZhTW, "期間的起點必須早於終點")
+	return uitext.CatalogMessage("seller.views.period_start_not_before_end", uitext.ZhTW, "期間的起點必須早於終點")
 }

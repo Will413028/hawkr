@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
+	"github.com/Will413028/hawkr/backend/internal/testkit/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -370,13 +371,13 @@ func TestCreateMeasureCanLinkAnyKindToAnOpenCaseOfTheSameStore(t *testing.T) {
 	wrong := base
 	wrong.SourceCaseID = &otherCase.ID
 	_, err = f.module.CreateMeasure(ctx, wrong)
-	if got := invalidFields(t, err); !slices.Equal(got, []string{"SourceCaseID"}) || !strings.Contains(err.Error(), "案件不是這家店的。") {
+	if got := invalidFields(t, err); !slices.Equal(got, []string{"SourceCaseID"}) || !strings.Contains(errsentence.Of(err), "案件不是這家店的。") {
 		t.Fatalf("別家店的案件：%v", err)
 	}
 	missing := base
 	missing.SourceCaseID = ptr(uuid.NewV7())
 	_, err = f.module.CreateMeasure(ctx, missing)
-	if got := invalidFields(t, err); !slices.Equal(got, []string{"SourceCaseID"}) || !strings.Contains(err.Error(), "找不到這個案件。") {
+	if got := invalidFields(t, err); !slices.Equal(got, []string{"SourceCaseID"}) || !strings.Contains(errsentence.Of(err), "找不到這個案件。") {
 		t.Fatalf("不存在的案件：%v", err)
 	}
 	closedCase, _ := f.newCase(t, s.StoreID, policy.Privacy, SeverityLow, 1)

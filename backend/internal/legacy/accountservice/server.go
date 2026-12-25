@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/accounttype"
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/account"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/account/accountconnect"
+	"github.com/Will413028/hawkr/backend/internal/legacy/legacymsg"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
@@ -34,9 +35,9 @@ func New(m *identity.Module, log *slog.Logger) *Server {
 func businessCode(err error) (int32, string, error) {
 	switch apperr.KindOf(err) {
 	case apperr.KindNotFound:
-		return codeNotFound, err.Error(), nil
+		return codeNotFound, legacymsg.Of(err), nil
 	case apperr.KindInvalidInput:
-		return codeInvalidInput, err.Error(), nil
+		return codeInvalidInput, legacymsg.Of(err), nil
 	case apperr.KindInternal, apperr.KindVersionConflict, apperr.KindAlreadyExists,
 		apperr.KindFailedPrecondition, apperr.KindUnauthenticated, apperr.KindPermissionDenied,
 		apperr.KindUnavailable, apperr.KindResourceExhausted:
