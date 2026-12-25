@@ -300,3 +300,6 @@ transaction,seller/internal/governance/authority.go:312,單一交易最多鎖 3 
 transaction,seller/internal/measure/match_review.go:345,單一交易最多鎖 4 個模組,鎖：catalog、contentmatch、preservation、seller、social,只新增：notification,步驟 11：處分、內容下架、保存期限的歸屬重切後，由 moderation 往下呼叫,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
 transaction,seller/internal/measure/revoke.go:52,單一交易最多鎖 4 個模組,鎖：catalog、contentmatch、identity、im、preservation、review、seller、social,只新增：notification,步驟 11：處分、內容下架、保存期限的歸屬重切後，由 moderation 往下呼叫,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
 transaction,seller/internal/purge/purge.go:81,單一交易最多鎖 5 個模組,鎖：catalog、imageai、moderation、preservation、seller,只新增：media,步驟 11：處分、內容下架、保存期限的歸屬重切後，由 moderation 往下呼叫,CI run 51501371597，程式 788732778；同一起點所有交易的聯集
+port,seller.ErasableBuyers,實作者：buyer,,正向但漏登記,步驟 7-1a：改讀 buyer.pub_erasable_buyers() 並登記 seller→buyer,步驟 6c 新增
+port,payment.Parties,實作者：buyer、seller,,反向要消除,步驟 7-1b：payment 自己記帳號編號,步驟 6c 新增；買家查詢用不到
+port,delegation.Parties,實作者：buyer、seller,,seller 正向且已在表；buyer 漏登記,步驟 7-1b：只注入店家查詢,規則只宣告帳號與店家
