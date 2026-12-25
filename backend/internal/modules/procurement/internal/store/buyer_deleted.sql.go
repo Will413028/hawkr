@@ -7,16 +7,23 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"uuid"
 )
 
 const anonymizeBuyerAcceptances = `-- name: AnonymizeBuyerAcceptances :execrows
-UPDATE procurement.buyer_quote_acceptances SET buyer_id = NULL, request_hash = NULL WHERE buyer_id = $1
+UPDATE procurement.buyer_quote_acceptances SET buyer_id = NULL, request_hash = NULL
+WHERE buyer_id = $1 AND request_id <> ALL($2::uuid[])
 `
 
-func (q *Queries) AnonymizeBuyerAcceptances(ctx context.Context, buyerID *int64) (int64, error) {
-	result, err := q.db.Exec(ctx, anonymizeBuyerAcceptances, buyerID)
+type AnonymizeBuyerAcceptancesParams struct {
+	BuyerID      *int64
+	KeptRequests []uuid.UUID
+}
+
+func (q *Queries) AnonymizeBuyerAcceptances(ctx context.Context, arg AnonymizeBuyerAcceptancesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, anonymizeBuyerAcceptances, arg.BuyerID, arg.KeptRequests)
 	if err != nil {
 		return 0, err
 	}
@@ -24,11 +31,16 @@ func (q *Queries) AnonymizeBuyerAcceptances(ctx context.Context, buyerID *int64)
 }
 
 const anonymizeBuyerApprovals = `-- name: AnonymizeBuyerApprovals :execrows
-UPDATE procurement.rfq_publication_approvals SET buyer_id = NULL WHERE buyer_id = $1
+UPDATE procurement.rfq_publication_approvals SET buyer_id = NULL WHERE buyer_id = $1 AND request_id <> ALL($2::uuid[])
 `
 
-func (q *Queries) AnonymizeBuyerApprovals(ctx context.Context, buyerID *int64) (int64, error) {
-	result, err := q.db.Exec(ctx, anonymizeBuyerApprovals, buyerID)
+type AnonymizeBuyerApprovalsParams struct {
+	BuyerID      *int64
+	KeptRequests []uuid.UUID
+}
+
+func (q *Queries) AnonymizeBuyerApprovals(ctx context.Context, arg AnonymizeBuyerApprovalsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, anonymizeBuyerApprovals, arg.BuyerID, arg.KeptRequests)
 	if err != nil {
 		return 0, err
 	}
@@ -36,11 +48,16 @@ func (q *Queries) AnonymizeBuyerApprovals(ctx context.Context, buyerID *int64) (
 }
 
 const anonymizeBuyerCandidateSets = `-- name: AnonymizeBuyerCandidateSets :execrows
-UPDATE procurement.candidate_sets SET buyer_id = NULL WHERE buyer_id = $1
+UPDATE procurement.candidate_sets SET buyer_id = NULL WHERE buyer_id = $1 AND request_id <> ALL($2::uuid[])
 `
 
-func (q *Queries) AnonymizeBuyerCandidateSets(ctx context.Context, buyerID *int64) (int64, error) {
-	result, err := q.db.Exec(ctx, anonymizeBuyerCandidateSets, buyerID)
+type AnonymizeBuyerCandidateSetsParams struct {
+	BuyerID      *int64
+	KeptRequests []uuid.UUID
+}
+
+func (q *Queries) AnonymizeBuyerCandidateSets(ctx context.Context, arg AnonymizeBuyerCandidateSetsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, anonymizeBuyerCandidateSets, arg.BuyerID, arg.KeptRequests)
 	if err != nil {
 		return 0, err
 	}
@@ -48,11 +65,16 @@ func (q *Queries) AnonymizeBuyerCandidateSets(ctx context.Context, buyerID *int6
 }
 
 const anonymizeBuyerPublications = `-- name: AnonymizeBuyerPublications :execrows
-UPDATE procurement.rfq_publications SET buyer_id = NULL WHERE buyer_id = $1
+UPDATE procurement.rfq_publications SET buyer_id = NULL WHERE buyer_id = $1 AND request_id <> ALL($2::uuid[])
 `
 
-func (q *Queries) AnonymizeBuyerPublications(ctx context.Context, buyerID *int64) (int64, error) {
-	result, err := q.db.Exec(ctx, anonymizeBuyerPublications, buyerID)
+type AnonymizeBuyerPublicationsParams struct {
+	BuyerID      *int64
+	KeptRequests []uuid.UUID
+}
+
+func (q *Queries) AnonymizeBuyerPublications(ctx context.Context, arg AnonymizeBuyerPublicationsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, anonymizeBuyerPublications, arg.BuyerID, arg.KeptRequests)
 	if err != nil {
 		return 0, err
 	}
@@ -60,11 +82,16 @@ func (q *Queries) AnonymizeBuyerPublications(ctx context.Context, buyerID *int64
 }
 
 const anonymizeBuyerRequests = `-- name: AnonymizeBuyerRequests :execrows
-UPDATE procurement.requests SET buyer_id = NULL WHERE buyer_id = $1
+UPDATE procurement.requests SET buyer_id = NULL WHERE buyer_id = $1 AND id <> ALL($2::uuid[])
 `
 
-func (q *Queries) AnonymizeBuyerRequests(ctx context.Context, buyerID *int64) (int64, error) {
-	result, err := q.db.Exec(ctx, anonymizeBuyerRequests, buyerID)
+type AnonymizeBuyerRequestsParams struct {
+	BuyerID      *int64
+	KeptRequests []uuid.UUID
+}
+
+func (q *Queries) AnonymizeBuyerRequests(ctx context.Context, arg AnonymizeBuyerRequestsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, anonymizeBuyerRequests, arg.BuyerID, arg.KeptRequests)
 	if err != nil {
 		return 0, err
 	}
@@ -73,12 +100,17 @@ func (q *Queries) AnonymizeBuyerRequests(ctx context.Context, buyerID *int64) (i
 
 const deleteBuyerCandidateSets = `-- name: DeleteBuyerCandidateSets :execrows
 DELETE FROM procurement.candidate_sets s
-WHERE s.buyer_id = $1::bigint
+WHERE s.buyer_id = $1::bigint AND s.request_id <> ALL($2::uuid[])
   AND NOT EXISTS (SELECT 1 FROM procurement.rfq_publication_approvals a WHERE a.candidate_set_id = s.id)
 `
 
-func (q *Queries) DeleteBuyerCandidateSets(ctx context.Context, buyerID int64) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteBuyerCandidateSets, buyerID)
+type DeleteBuyerCandidateSetsParams struct {
+	BuyerID      int64
+	KeptRequests []uuid.UUID
+}
+
+func (q *Queries) DeleteBuyerCandidateSets(ctx context.Context, arg DeleteBuyerCandidateSetsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteBuyerCandidateSets, arg.BuyerID, arg.KeptRequests)
 	if err != nil {
 		return 0, err
 	}
@@ -110,11 +142,17 @@ func (q *Queries) DeleteBuyerRuns(ctx context.Context, buyerID int64) (int64, er
 }
 
 const deleteBuyerShortlists = `-- name: DeleteBuyerShortlists :execrows
-DELETE FROM procurement.buyer_shortlist_entries WHERE request_id IN (SELECT id FROM procurement.requests WHERE buyer_id = $1)
+DELETE FROM procurement.buyer_shortlist_entries
+WHERE request_id IN (SELECT id FROM procurement.requests WHERE buyer_id = $1) AND request_id <> ALL($2::uuid[])
 `
 
-func (q *Queries) DeleteBuyerShortlists(ctx context.Context, buyerID *int64) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteBuyerShortlists, buyerID)
+type DeleteBuyerShortlistsParams struct {
+	BuyerID      *int64
+	KeptRequests []uuid.UUID
+}
+
+func (q *Queries) DeleteBuyerShortlists(ctx context.Context, arg DeleteBuyerShortlistsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteBuyerShortlists, arg.BuyerID, arg.KeptRequests)
 	if err != nil {
 		return 0, err
 	}
@@ -145,6 +183,131 @@ func (q *Queries) DeleteUnpublishedBuyerRequests(ctx context.Context, buyerID *i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const listBuyerRequestStores = `-- name: ListBuyerRequestStores :many
+SELECT DISTINCT p.request_id, i.store_id
+FROM procurement.rfq_publications p JOIN procurement.rfq_publication_invites i ON i.publication_id = p.id
+WHERE p.buyer_id = $1
+ORDER BY p.request_id, i.store_id
+`
+
+type ListBuyerRequestStoresRow struct {
+	RequestID uuid.UUID
+	StoreID   int64
+}
+
+func (q *Queries) ListBuyerRequestStores(ctx context.Context, buyerID *int64) ([]ListBuyerRequestStoresRow, error) {
+	rows, err := q.db.Query(ctx, listBuyerRequestStores, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBuyerRequestStoresRow{}
+	for rows.Next() {
+		var i ListBuyerRequestStoresRow
+		if err := rows.Scan(&i.RequestID, &i.StoreID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBuyerUnfinishedRunIDs = `-- name: ListBuyerUnfinishedRunIDs :many
+SELECT id FROM procurement.agent_runs
+WHERE buyer_id = $1 AND status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED', 'WAITING_FOR_INPUT')
+ORDER BY id
+`
+
+func (q *Queries) ListBuyerUnfinishedRunIDs(ctx context.Context, buyerID int64) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listBuyerUnfinishedRunIDs, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listErasableBuyersWithProcurementData = `-- name: ListErasableBuyersWithProcurementData :many
+SELECT d.buyer_id::bigint AS buyer_id FROM (
+    SELECT buyer_id FROM procurement.requests
+    UNION SELECT buyer_id FROM procurement.conversations
+    UNION SELECT buyer_id FROM procurement.agent_runs
+    UNION SELECT buyer_id FROM procurement.candidate_sets
+    UNION SELECT buyer_id FROM procurement.usage
+    UNION SELECT buyer_id FROM procurement.deleted_run_keys
+) d
+WHERE d.buyer_id > $1::bigint
+  AND d.buyer_id IN (SELECT e.buyer_id FROM buyer.pub_erasable_buyers() e)
+ORDER BY d.buyer_id
+LIMIT $2::int
+`
+
+type ListErasableBuyersWithProcurementDataParams struct {
+	AfterID int64
+	MaxRows int32
+}
+
+func (q *Queries) ListErasableBuyersWithProcurementData(ctx context.Context, arg ListErasableBuyersWithProcurementDataParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listErasableBuyersWithProcurementData, arg.AfterID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRequestStores = `-- name: ListRequestStores :many
+SELECT DISTINCT i.store_id
+FROM procurement.rfq_publications p JOIN procurement.rfq_publication_invites i ON i.publication_id = p.id
+WHERE p.request_id = $1
+ORDER BY i.store_id
+`
+
+func (q *Queries) ListRequestStores(ctx context.Context, requestID uuid.UUID) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listRequestStores, requestID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var store_id int64
+		if err := rows.Scan(&store_id); err != nil {
+			return nil, err
+		}
+		items = append(items, store_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockBuyerRequests = `-- name: LockBuyerRequests :many
@@ -196,4 +359,51 @@ func (q *Queries) LockBuyerRevisions(ctx context.Context, buyerID *int64) ([]uui
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockBuyerRuns = `-- name: LockBuyerRuns :many
+SELECT id FROM procurement.agent_runs WHERE buyer_id = $1 ORDER BY id FOR UPDATE
+`
+
+func (q *Queries) LockBuyerRuns(ctx context.Context, buyerID int64) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockBuyerRuns, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markBuyerPublicationsDeactivated = `-- name: MarkBuyerPublicationsDeactivated :execrows
+UPDATE procurement.rfq_publications SET requester_deactivated_at = $1::timestamptz
+WHERE id IN (
+    SELECT p.id FROM procurement.rfq_publications p
+    WHERE p.buyer_id = $2 AND p.requester_deactivated_at IS NULL
+    ORDER BY p.id
+    FOR UPDATE
+)
+`
+
+type MarkBuyerPublicationsDeactivatedParams struct {
+	Now     time.Time
+	BuyerID *int64
+}
+
+func (q *Queries) MarkBuyerPublicationsDeactivated(ctx context.Context, arg MarkBuyerPublicationsDeactivatedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markBuyerPublicationsDeactivated, arg.Now, arg.BuyerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

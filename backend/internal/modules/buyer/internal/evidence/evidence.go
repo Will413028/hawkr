@@ -73,14 +73,14 @@ type Service struct {
 	newID     func() uuid.UUID
 }
 
-func New(database *db.DB, media Media, now func() time.Time, newID func() uuid.UUID) *Service {
+func New(database *db.DB, media Media, parties preservation.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
 	pres := preservation.New(database, now)
 	s := &Service{db: database, media: media, pres: pres, now: now, newID: newID}
 	s.holds = pevidence.Holds{Registry: pres, Owner: preservation.OwnerBuyer, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
 		return err
 	}}
-	s.retention = pevidence.Retention{DB: database, Registry: pres, Owner: preservation.OwnerBuyer, Media: media, Now: now, SecureIDs: secureAvatarIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
+	s.retention = pevidence.Retention{Accounts: parties, DB: database, Registry: pres, Owner: preservation.OwnerBuyer, Media: media, Now: now, SecureIDs: secureAvatarIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
 		return s.q(ctx).DeleteEvidenceSnapshot(ctx, id)
 	}}
 	return s
@@ -221,7 +221,7 @@ func (s *Service) PurgeForBuyer(ctx context.Context, buyerID int64) error {
 	_, err := s.retention.SweepInTx(ctx, func(ctx context.Context, _ time.Time, after uuid.UUID, limit int32) ([]pevidence.Row, error) {
 		rows, err := s.q(ctx).ClaimEvidenceSnapshotsOfBuyer(ctx, store.ClaimEvidenceSnapshotsOfBuyerParams{BuyerID: buyerID, AfterID: after, MaxRows: limit})
 		return rowsOf(rows, func(r store.ClaimEvidenceSnapshotsOfBuyerRow) pevidence.Row {
-			return pevidence.Row{ID: r.ID, Content: r.Content}
+			return pevidence.Row{ID: r.ID, Content: r.Content, Buyers: pevidence.Parties(r.BuyerID)}
 		}), err
 	})
 	return err
@@ -231,7 +231,7 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 	return s.retention.Sweep(ctx, func(ctx context.Context, now time.Time, after uuid.UUID, limit int32) ([]pevidence.Row, error) {
 		rows, err := s.q(ctx).ClaimOldEvidenceSnapshots(ctx, store.ClaimOldEvidenceSnapshotsParams{OlderThan: now, AfterID: after, MaxRows: limit})
 		return rowsOf(rows, func(r store.ClaimOldEvidenceSnapshotsRow) pevidence.Row {
-			return pevidence.Row{ID: r.ID, Content: r.Content}
+			return pevidence.Row{ID: r.ID, Content: r.Content, Buyers: pevidence.Parties(r.BuyerID)}
 		}), err
 	})
 }

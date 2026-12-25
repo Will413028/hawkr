@@ -33,12 +33,18 @@ FROM im.evidence_snapshots WHERE id = ANY(sqlc.arg(ids)::uuid[]) ORDER BY id;
 SELECT id, content FROM im.evidence_snapshots WHERE id = sqlc.arg(id) FOR UPDATE;
 
 -- name: ClaimOldEvidenceSnapshots :many
-SELECT id, content FROM im.evidence_snapshots WHERE created_at <= sqlc.arg(older_than) AND id > sqlc.arg(after_id)
-ORDER BY id FOR UPDATE SKIP LOCKED LIMIT sqlc.arg(max_rows);
+SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE 0 END)::bigint AS author_buyer_id, COALESCE(c.buyer_id, 0)::bigint AS conversation_buyer_id
+FROM im.evidence_snapshots s
+LEFT JOIN im.conversations c ON c.id = (s.content ->> 'conversation_id')::uuid
+WHERE s.created_at <= sqlc.arg(older_than) AND s.id > sqlc.arg(after_id)
+ORDER BY s.id FOR UPDATE OF s SKIP LOCKED LIMIT sqlc.arg(max_rows);
 
 -- name: ClaimEvidenceSnapshotsOfAuthor :many
-SELECT id, content FROM im.evidence_snapshots WHERE author_kind = sqlc.arg(author_kind) AND author_id = sqlc.arg(author_id) AND id > sqlc.arg(after_id)
-ORDER BY id FOR UPDATE SKIP LOCKED LIMIT sqlc.arg(max_rows);
+SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE 0 END)::bigint AS author_buyer_id, COALESCE(c.buyer_id, 0)::bigint AS conversation_buyer_id
+FROM im.evidence_snapshots s
+LEFT JOIN im.conversations c ON c.id = (s.content ->> 'conversation_id')::uuid
+WHERE s.author_kind = sqlc.arg(author_kind) AND s.author_id = sqlc.arg(author_id) AND s.id > sqlc.arg(after_id)
+ORDER BY s.id FOR UPDATE OF s SKIP LOCKED LIMIT sqlc.arg(max_rows);
 
 -- name: DeleteEvidenceSnapshot :exec
 DELETE FROM im.evidence_snapshots WHERE id = sqlc.arg(id);

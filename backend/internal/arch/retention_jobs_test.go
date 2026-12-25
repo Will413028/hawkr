@@ -25,10 +25,7 @@ const (
 type retentionJob struct {
 	checks []holdSubjects
 	reason string
-	due    string
 }
-
-const due6c3d = "6c-3d"
 
 const (
 	backfillsErasure = "帳號或買家放行後的補清排程，不是依時間到期"
@@ -45,20 +42,21 @@ var retentionJobs = map[string]retentionJob{
 	"notification.retention_sweep":   {checks: []holdSubjects{holdAccount, holdStore}},
 	"identity.release_erasure_sweep": {checks: []holdSubjects{holdAccount}},
 
-	"ordering.purge_personal_data":           {due: due6c3d},
-	"procurement.clear_acceptance_sweep":     {due: due6c3d},
-	"procurement.expire_conversations_sweep": {due: due6c3d},
-	"procurement.run_event_purge":            {due: due6c3d},
-	"moderation.purge_expired_reports":       {due: due6c3d},
-	"delegation.purge_audit_logs":            {due: due6c3d},
-	"social.cleanup_views":                   {due: due6c3d},
-	"seller.purge_pii":                       {due: due6c3d},
-	"media.gc_uploads":                       {due: due6c3d},
-	"buyer.cleanup_evidence_snapshots":       {due: due6c3d},
-	"catalog.cleanup_evidence_snapshots":     {due: due6c3d},
-	"im.cleanup_evidence_snapshots":          {due: due6c3d},
-	"review.cleanup_evidence_snapshots":      {due: due6c3d},
-	"social.cleanup_evidence_snapshots":      {due: due6c3d},
+	"ordering.purge_personal_data":           {checks: []holdSubjects{holdBuyerAccount, holdStore}},
+	"procurement.clear_acceptance_sweep":     {checks: []holdSubjects{holdBuyerAccount, holdStore}},
+	"procurement.expire_conversations_sweep": {checks: []holdSubjects{holdBuyerAccount, holdStore}},
+	"procurement.run_event_purge":            {checks: []holdSubjects{holdBuyerAccount}},
+	"moderation.purge_expired_reports":       {checks: []holdSubjects{holdBuyerAccount, holdStore}},
+	"delegation.purge_audit_logs":            {checks: []holdSubjects{holdAccount, holdStore}},
+	"seller.purge_pii":                       {checks: []holdSubjects{holdAccount, holdStore}},
+	"buyer.cleanup_evidence_snapshots":       {checks: []holdSubjects{holdBuyerAccount}},
+	"catalog.cleanup_evidence_snapshots":     {checks: []holdSubjects{holdStore}},
+	"im.cleanup_evidence_snapshots":          {checks: []holdSubjects{holdBuyerAccount, holdStore}},
+	"review.cleanup_evidence_snapshots":      {checks: []holdSubjects{holdBuyerAccount, holdStore}},
+	"social.cleanup_evidence_snapshots":      {checks: []holdSubjects{holdAccount, holdStore}},
+
+	"social.cleanup_views": {reason: "過去日期的鹽已先刪掉，刪除的瀏覽列本來就對不回任何人"},
+	"media.gc_uploads":     {reason: "只收沒被認領的過期上傳，以及擁有模組已要求刪除的資產"},
 
 	"idempotency.purge":                         {reason: technicalOnly},
 	"inbox.sweep":                               {reason: technicalOnly},
@@ -75,6 +73,8 @@ var retentionJobs = map[string]retentionJob{
 	"moderation.erase_reporter_sweep":           {reason: backfillsErasure},
 	"notification.departed_sweep":               {reason: backfillsErasure},
 	"review.purge_sweep":                        {reason: backfillsErasure},
+	"procurement.purge_sweep":                   {reason: backfillsErasure},
+	"procurement.hide_sweep":                    {reason: hidesOnly},
 	"seller.clear_buyer_blocks_sweep":           {reason: backfillsErasure},
 	"social.purge_sweep":                        {reason: backfillsErasure},
 	"catalog.retired_store_sweep":               {reason: storeRetirement},
@@ -244,14 +244,8 @@ func TestEveryPeriodicJobDeclaresHowItTreatsHolds(t *testing.T) {
 			t.Errorf("定期工作 %s 沒有宣告：在 retentionJobs 寫明檢查哪些保留對象，或不檢查的理由", kind)
 			continue
 		}
-		set := 0
-		for _, present := range []bool{len(job.checks) > 0, job.reason != "", job.due != ""} {
-			if present {
-				set++
-			}
-		}
-		if set != 1 {
-			t.Errorf("%s 要恰好宣告一種：檢查的對象、不檢查的理由或待處理步驟", kind)
+		if (len(job.checks) > 0) == (job.reason != "") {
+			t.Errorf("%s 要恰好宣告一種：檢查的對象或不檢查的理由", kind)
 		}
 		if len(job.checks) > 0 {
 			reads := false
@@ -269,15 +263,6 @@ func TestEveryPeriodicJobDeclaresHowItTreatsHolds(t *testing.T) {
 		if _, ok := found[kind]; !ok {
 			t.Errorf("retentionJobs 的 %s 已不是定期工作，移除宣告", kind)
 		}
-	}
-	var pending []string
-	for kind, job := range retentionJobs {
-		if job.due != "" {
-			pending = append(pending, kind)
-		}
-	}
-	if len(pending) > 14 {
-		t.Errorf("待處理名單只能變少，現在 %d 個", len(pending))
 	}
 }
 

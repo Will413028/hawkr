@@ -145,7 +145,7 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	return &Module{
-		evidence: evidence.New(d.DB, d.Media, d.Now, d.NewID),
+		evidence: evidence.New(d.DB, d.Media, evidenceParties(d.Buyers, d.Stores), d.Now, d.NewID),
 		write: write.New(write.Deps{
 			DB: d.DB, Events: d.Events, Media: d.Media, Jobs: d.Jobs, Buyers: d.Buyers, Stores: d.Stores, Orders: d.Orders,
 			NewID: d.NewID, Now: d.Now, Logger: d.Logger,
@@ -334,4 +334,16 @@ func evidenceFreezeError(err error) error {
 		return apperr.ForUser(apperr.KindNotFound, text.HideReviewNotFound())
 	}
 	return err
+}
+
+func evidenceParties(buyers Buyers, stores Stores) preservation.PartyAccounts {
+	return preservation.PartyAccounts{
+		Buyer: func(ctx context.Context, buyerID int64) (int64, error) {
+			return buyers.AccountIDByBuyerID(ctx, buyerID)
+		},
+		Store: func(ctx context.Context, storeID int64) (int64, error) {
+			st, err := stores.Store(ctx, storeID)
+			return st.AccountID, err
+		},
+	}
 }

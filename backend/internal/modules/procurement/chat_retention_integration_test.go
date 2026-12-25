@@ -9,7 +9,6 @@ import (
 
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
@@ -394,7 +393,7 @@ func TestPurgingRemovesTheTextOfRevisionsNoSellerReceived(t *testing.T) {
 	}{
 		{"刪對話", func(c chain) error { return m.DeleteConversation(ctx, c.buyer, c.conversation) }},
 		{"刪帳號", func(c chain) error {
-			return d.InTx(ctx, func(ctx context.Context) error { return m.OnBuyerDeleted(ctx, buyer.BuyerDeleted{BuyerID: c.buyer}) })
+			return m.retention.Erase(ctx, c.buyer)
 		}},
 	}
 	for i, tc := range paths {
@@ -436,6 +435,8 @@ func (fixedQuota) TurnQuota(context.Context, int64) (turn.Quota, error) {
 type openBuyers struct{}
 
 func (openBuyers) LockNotClosed(context.Context, int64) error { return nil }
+
+func (openBuyers) LockActive(context.Context, int64) error { return nil }
 
 func TestResendingASubmitAfterItsConversationWasDeletedCreatesNothing(t *testing.T) {
 	ctx := context.Background()

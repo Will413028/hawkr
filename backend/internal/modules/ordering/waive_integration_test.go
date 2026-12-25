@@ -11,7 +11,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/fulfillment"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
@@ -178,9 +177,7 @@ func TestAWaivedRefundDoesNotHoldPersonalData(t *testing.T) {
 	f.mu.Lock()
 	at := f.now
 	f.mu.Unlock()
-	if err := f.d.InTx(ctx, func(ctx context.Context) error {
-		return f.ordering.OnBuyerDeleted(ctx, buyer.BuyerDeleted{EventID: uuid.NewV7(), BuyerID: s.order.Owner.BuyerID, AccountID: s.order.Owner.AccountID, OccurredAt: at})
-	}); err != nil {
+	if _, err := f.d.Pool().Exec(ctx, `UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = $2, erasable_at = $2 WHERE buyer_id = $1`, s.order.Owner.BuyerID, at); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.ordering.PurgePersonalData(ctx, uuid.Nil()); err != nil {

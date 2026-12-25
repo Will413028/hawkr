@@ -94,6 +94,7 @@ var nonPublicReads = map[string]bool{
 	"InsertReviewImage": true, "ListReviewImages": true,
 	"LockBuyerReviewBatch": true, "DeleteReviewsByID": true, "ListErasableBuyersWithReviews": true, "RepointReviewImage": true,
 	"MarkReviewImageWithdrawn": true, "ListDeactivatedBuyersWithPublicImages": true,
+	"ClaimOldEvidenceSnapshots": true, "ClaimEvidenceSnapshotsOfAuthor": true,
 	"RequestRatingReconcileBatch": true,
 }
 

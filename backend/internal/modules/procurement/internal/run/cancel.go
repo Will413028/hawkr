@@ -54,6 +54,19 @@ func (c Canceller) CancelAllOfRequest(ctx context.Context, buyerID int64, reques
 	return nil
 }
 
+func (c Canceller) CancelAllOfBuyer(ctx context.Context, buyerID int64) error {
+	ids, err := store.New(c.DB.Conn(ctx)).ListBuyerUnfinishedRunIDs(ctx, buyerID)
+	if err != nil {
+		return fmt.Errorf("run：列出買家還沒結束的 run：%w", err)
+	}
+	for _, id := range ids {
+		if _, err := c.cancelLocked(ctx, buyerID, id); err != nil {
+			return fmt.Errorf("run：取消 run %s：%w", id, err)
+		}
+	}
+	return nil
+}
+
 func (c Canceller) cancelLocked(ctx context.Context, buyerID int64, runID uuid.UUID) (CancelOutcome, error) {
 	r, err := c.Ledger.lockRun(ctx, runID)
 	if err != nil {

@@ -192,7 +192,7 @@ func New(d Deps) *Module {
 	if lc.Logger == nil {
 		lc.Logger = d.Logger
 	}
-	ev := evidence.New(d.DB, d.Media, d.Now, d.NewID)
+	ev := evidence.New(d.DB, d.Media, evidenceParties(d.Buyers, d.Stores), d.Now, d.NewID)
 	return &Module{
 		evidence: ev,
 		hub:      live.NewHub(rd, live.DBStreams{DB: d.DB}, lc), listenCfg: d.ListenConnConfig, pool: d.DB,
@@ -408,4 +408,16 @@ func evidenceFreezeError(err error) error {
 		return apperr.ForUser(apperr.KindNotFound, text.HideMessageNotFound())
 	}
 	return err
+}
+
+func evidenceParties(buyers Buyers, stores Stores) preservation.PartyAccounts {
+	return preservation.PartyAccounts{
+		Buyer: func(ctx context.Context, buyerID int64) (int64, error) {
+			return buyers.AccountIDByBuyerID(ctx, buyerID)
+		},
+		Store: func(ctx context.Context, storeID int64) (int64, error) {
+			st, err := stores.Store(ctx, storeID)
+			return st.AccountID, err
+		},
+	}
 }

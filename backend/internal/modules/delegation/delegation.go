@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -143,7 +144,7 @@ func New(d Deps) *Module {
 		Now: d.Now, Logger: d.Logger,
 	})
 	auditModule := audit.New(audit.Deps{
-		DB: d.DB, Events: d.Events, Session: s, NewID: d.NewID, Now: d.Now,
+		DB: d.DB, Events: d.Events, Session: s, NewID: d.NewID, Now: d.Now, Preservation: preservation.New(d.DB, d.Now),
 	})
 	cancelStoreSchedules := func(ctx context.Context, storeID int64) error {
 		_, err := d.Social.CancelDelegatedSchedulesOfStore(ctx, storeID, social.CancelAuthorityLost)

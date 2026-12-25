@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -70,15 +71,18 @@ func New(deps Deps) *Module {
 	if deps.Logger == nil {
 		deps.Logger = slog.Default()
 	}
-	ev := evidence.New(deps.DB, deps.Media, deps.Now, uuid.NewV7)
+	profiles := profile.New(profile.Deps{
+		DB:             deps.DB,
+		Media:          deps.Media,
+		Now:            deps.Now,
+		NicknameNumber: deps.NicknameNumber,
+		Logger:         deps.Logger,
+	})
+	ev := evidence.New(deps.DB, deps.Media, preservation.PartyAccounts{Buyer: func(ctx context.Context, buyerID int64) (int64, error) {
+		return profiles.AccountIDByBuyerID(ctx, buyerID)
+	}}, deps.Now, uuid.NewV7)
 	return &Module{
-		profile: profile.New(profile.Deps{
-			DB:             deps.DB,
-			Media:          deps.Media,
-			Now:            deps.Now,
-			NicknameNumber: deps.NicknameNumber,
-			Logger:         deps.Logger,
-		}),
+		profile:    profiles,
 		address:    address.New(address.Deps{DB: deps.DB, Now: deps.Now}),
 		membership: membership.New(membership.Deps{DB: deps.DB, Now: deps.Now}),
 		deletion: deletion.New(deletion.Deps{

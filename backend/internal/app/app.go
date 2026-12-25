@@ -453,7 +453,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, jc, buyerModule, log), Notification: notificationModule, Media: med, Ordering: orderingModule,
+			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, jc, buyerModule, log), Notification: notificationModule, Media: med, Ordering: orderingModule, Runs: jc,
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}
@@ -718,6 +718,7 @@ func assembleWorkerGraph(deps workerAssemblyDeps) (workerGraph, error) {
 		return workerGraph{}, err
 	}
 	procurementDeps := procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Events.Jobs, deps.Ordering, deps.Media, deps.Logger)
+	procurementDeps.Parties = accountParties(deps.Seller, deps.Buyer)
 	if err := validateWorkerProcurementDeps(procurementDeps); err != nil {
 		return workerGraph{}, err
 	}
@@ -928,7 +929,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	idem := newIdempotency(d)
 	discoveryModule := newDiscovery(d, orderReads, catalogModule, ratingPorts.discovery.client, sellerModule, audit, log)
 	deletion := offboarding.New(offboarding.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orderReads, Ordering: orderingModule, Events: bus, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log})
-	moderationModule := newModerationRetention(d, jc, buyerModule, log)
+	moderationModule := newModerationRetention(d, jc, buyerModule, sellerModule, log)
 	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, llm.DisabledImage().Generator(), med, log)
 	notificationModule := newNotification(d, id, buyerModule, sellerModule, couponModule, moderation.NewCaseReader(d), jc, box, notificationConfig, images, log)
 	orderingWorkspace.bind(notificationModule)
@@ -936,7 +937,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule, Assistant: newAssistantRetention(d, jc, buyerModule, log), Notification: notificationModule, Media: med, Ordering: orderingModule,
+			Moderation: moderationModule, Assistant: newAssistantRetention(d, jc, buyerModule, log), Notification: notificationModule, Media: med, Ordering: orderingModule, Runs: jc,
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}

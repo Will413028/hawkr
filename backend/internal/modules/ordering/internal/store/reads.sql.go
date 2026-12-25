@@ -101,7 +101,7 @@ func (q *Queries) CountUnsettledOrders(ctx context.Context, arg CountUnsettledOr
 }
 
 const getAfterSaleEvidenceOwner = `-- name: GetAfterSaleEvidenceOwner :one
-SELECT e.asset_id, o.buyer_id, o.store_id
+SELECT e.asset_id, o.id AS order_id, o.buyer_id, o.store_id
 FROM ordering.after_sale_evidence e
 LEFT JOIN ordering.return_requests r ON r.id = e.return_request_id
 LEFT JOIN ordering.not_received_reports n ON n.id = e.not_received_report_id
@@ -111,6 +111,7 @@ WHERE e.id = $1
 
 type GetAfterSaleEvidenceOwnerRow struct {
 	AssetID uuid.UUID
+	OrderID uuid.UUID
 	BuyerID int64
 	StoreID int64
 }
@@ -118,7 +119,12 @@ type GetAfterSaleEvidenceOwnerRow struct {
 func (q *Queries) GetAfterSaleEvidenceOwner(ctx context.Context, id uuid.UUID) (GetAfterSaleEvidenceOwnerRow, error) {
 	row := q.db.QueryRow(ctx, getAfterSaleEvidenceOwner, id)
 	var i GetAfterSaleEvidenceOwnerRow
-	err := row.Scan(&i.AssetID, &i.BuyerID, &i.StoreID)
+	err := row.Scan(
+		&i.AssetID,
+		&i.OrderID,
+		&i.BuyerID,
+		&i.StoreID,
+	)
 	return i, err
 }
 
@@ -1221,7 +1227,7 @@ WHERE o.store_id = $1
   AND o.placed_at < $5::timestamptz
   AND ($6::text = ''
     OR o.order_no ILIKE $6::text
-    OR ($7::boolean AND o.receiver_name ILIKE $6::text)
+    OR ($7::boolean AND o.buyer_deleted_at IS NULL AND o.receiver_name ILIKE $6::text)
     OR EXISTS (SELECT 1 FROM ordering.order_items i WHERE i.order_id = o.id AND (i.product_title ILIKE $6::text OR i.sku_name ILIKE $6::text)))
   AND (o.placed_at, o.id) < ($8::timestamptz, $9::uuid)
 ORDER BY o.placed_at DESC, o.id DESC

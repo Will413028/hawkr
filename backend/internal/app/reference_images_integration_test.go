@@ -52,6 +52,12 @@ func (w *quoteWorld) deleteBuyer() {
 	w.must(w.d.InTx(w.ctx, func(ctx context.Context) error {
 		return w.procurement.OnBuyerDeleted(ctx, buyer.BuyerDeleted{BuyerID: w.buyerID})
 	}))
+	_, err := w.d.Pool().Exec(w.ctx, `UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = coalesce(deleted_at, now()), erasable_at = coalesce(erasable_at, now()) WHERE buyer_id = $1`, w.buyerID)
+	w.must(err)
+	w.must(w.d.InTx(w.ctx, func(ctx context.Context) error {
+		return w.procurement.OnBuyerErasable(ctx, buyer.BuyerErasable{BuyerID: w.buyerID})
+	}))
+	w.workClearJobs()
 }
 
 func (w *quoteWorld) publishedImageKeys() []string {

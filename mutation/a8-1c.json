@@ -49,7 +49,7 @@
    "id": "worker-skip-keeps-intent-params",
    "stack": "go-integration",
    "file": "backend/internal/modules/notification/internal/intake/intake.go",
-   "old": "\t\t\ts.logGone(ctx, intent, gone)\n\t\t\treturn s.scrubSkipped(ctx, intent.ID)",
+   "old": "\t\t\ts.logGone(ctx, intent, gone)\n\t\t\tif gone == GoneNoAccount || gone == GoneNoBuyer {\n\t\t\t\treturn s.scrubSkipped(ctx, intent.ID)\n\t\t\t}\n\t\t\treturn s.skipRecipient(ctx, intent.ID, resolved.Recipient)",
    "new": "\t\t\ts.logGone(ctx, intent, gone)\n\t\t\treturn nil",
    "test": "internal/modules/notification ^TestIntentProcessedAfterBuyerDeletedOrStoreRetiredCreatesNothing$",
    "why": "Process skips an intent for a closed buyer or retired store without clearing its params, so the personal data stays for the 180-day retention."

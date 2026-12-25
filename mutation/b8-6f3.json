@@ -94,7 +94,7 @@
       "id": "buyer-delete-images",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/retention/retention.go",
-      "old": "return refimage.DeleteOfBuyer(ctx, q, s.media, b, s.now())",
+      "old": "return refimage.DeleteOfBuyer(ctx, q, s.media, b, kept, s.now())",
       "new": "_ = refimage.DeleteOfBuyer\n\t\treturn 0, nil",
       "test": "internal/app ^TestDeletingTheBuyerDeletesEveryReferenceImage$",
       "why": "刪帳號不刪圖：預期紅在「參考圖：保留 2 張、刪除 0 張」"
@@ -121,8 +121,8 @@
       "id": "accepted-buyer-keeps",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/store/reference_images.sql.go",
-      "old": "r.buyer_id = $2) AND i.deleted_at IS NULL\n  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL)",
-      "new": "r.buyer_id = $2) AND i.deleted_at IS NULL\n  AND (true OR NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL))",
+      "old": "r.buyer_id = $2) AND i.request_id <> ALL($3::uuid[]) AND i.deleted_at IS NULL\n  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL)",
+      "new": "r.buyer_id = $2) AND i.request_id <> ALL($3::uuid[]) AND i.deleted_at IS NULL\n  AND (true OR NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL))",
       "test": "internal/app ^TestReferenceImagesOfAnAcceptedRequestAreKept$",
       "why": "有成交仍隨帳號刪除：預期紅在帳號刪除後的「保留 0 張、刪除 1 張」（對話刪除那步仍保留）"
     },

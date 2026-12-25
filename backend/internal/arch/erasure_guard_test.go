@@ -16,13 +16,11 @@ import (
 
 var deactivationEvents = []string{"BuyerDeletionRequested", "BuyerDeleted", "AccountDeleted"}
 
-var deactivationCalls = []string{"EnqueueHide", "MarkAuthorInactive", "VoidBuyerVouchers", "PurgeTokensOnAccountDeleted", "deleteAccountTokens"}
+var deactivationCalls = []string{"EnqueueHide", "MarkAuthorInactive", "VoidBuyerVouchers", "PurgeTokensOnAccountDeleted", "deleteAccountTokens", "MarkBuyerDeleted", "StopBuyer"}
 
 var deactivationNotices = map[string]string{"notification": "Accept"}
 
 var hidingModules = []string{"im", "review", "social"}
-
-var stillClearingOnDeactivation = []string{"ordering", "procurement"}
 
 func deactivationHandlers(filename string, src []byte) (handlers int, violations []string, err error) {
 	fset := token.NewFileSet()
@@ -77,7 +75,7 @@ var deactivatedViews = regexp.MustCompile(`pub_(inactive|closed)_buyers`)
 
 var sqlcName = regexp.MustCompile(`(?m)^-- name: (\w+) `)
 
-var hideSweepFiles = []string{"modules/im/internal/purge/hide_sweep.go", "modules/review/internal/purge/hide_sweep.go"}
+var hideSweepFiles = []string{"modules/im/internal/purge/hide_sweep.go", "modules/review/internal/purge/hide_sweep.go", "modules/procurement/internal/retention/hide_sweep.go"}
 
 var hideSweepCalls = []string{"EnqueueHide", "InTx", "SweepHide", "SweepOpts", "len", "q"}
 
@@ -219,18 +217,10 @@ func TestDeactivationEventsOnlyHide(t *testing.T) {
 		})
 	}
 	for module, violations := range violating {
-		if slices.Contains(stillClearingOnDeactivation, module) {
-			continue
-		}
 		for _, v := range violations {
 			if notice := deactivationNotices[module]; notice == "" || !strings.HasSuffix(v, "這裡呼叫了 "+notice) {
 				t.Error(v)
 			}
-		}
-	}
-	for _, module := range stillClearingOnDeactivation {
-		if len(violating[module]) == 0 {
-			t.Errorf("%s 已不在停用事件上清資料，從待清除名單移除", module)
 		}
 	}
 	for _, module := range hidingModules {

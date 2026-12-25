@@ -25,7 +25,7 @@ schema `procurement`（`db/schema.sql`），登記在 `internal/app/modules.go` 
 ## 模組內部結構
 
 - 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名、事件與錯誤。
-- `internal/model` 放對外型別；`internal/store` 是 sqlc 查詢套件（repository 一律 `store.New(db.Conn(ctx))`）；`internal/resolver` 把用詞對到分類樹；`internal/candidate` 決定誰能成為候選、翻頁收集；`internal/retention` 處理買家關閉與對話清除（規格 §7、§8）；`internal/run` 是 run 帳本（送出與配額、守衛的狀態轉換與事件、取消、對帳、保留期清除、共用 LISTEN）；
+- `internal/model` 放對外型別；`internal/store` 是 sqlc 查詢套件（repository 一律 `store.New(db.Conn(ctx))`）；`internal/resolver` 把用詞對到分類樹；`internal/candidate` 決定誰能成為候選、翻頁收集；`internal/retention` 處理買家停用、可清除與對話清除（規格 §7、§8）；`internal/run` 是 run 帳本（送出與配額、守衛的狀態轉換與事件、取消、對帳、保留期清除、共用 LISTEN）；
 - `slots`（欄位驗證；讀版本欄位用 `Load`）、`planner`（問題與 act 優先序）、`reply` 加 `text`（代碼換語系文字，無 LLM 敘述）、`extract`、`turn`（TURN、回答、`ResumeRun`、不經 run 的回答與倒回，見 `internal/turn/AGENTS.md`）、`search`（CANDIDATE_SEARCH executor 與 `StartCandidateSearch`，§4）、`snapshot`（`GetRuntimeSnapshot`）、`quote`（回價比較與接受，§10）、`sellerside`、`refimage`（參考圖）。
 - 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`；增加子領域時同步修改。各子領域在自己套件宣告最小的 `Deps`，由根套件逐欄組裝。
 
@@ -39,7 +39,7 @@ schema `procurement`（`db/schema.sql`），登記在 `internal/app/modules.go` 
 - 接受單的 live 鎖只擋 `state = 'ACTIVE'`；訂單取消轉 `CANCELLED` 解除鎖。
 - 建立型方法的冪等鍵放在被建立的實體上；rename、delete、withdraw、decline 是目標狀態的方法，不建收據（S4，逐支判定見 CARRYOVER）。
 - 刪除對話與到期清除共用 `PurgeConversation`。
-- `BuyerDeleted` 同 transaction：買家資料刪除，已發布的需求與賣家看得到的紀錄保留、`buyer_id` 設 NULL。
+- `BuyerDeleted` 只停用隱藏；`BuyerErasable` 排 job 才清（§7），依法保留的一方擋住共有資料。
 - 頭尾不得有空白的文字欄登記在 `internal/app` 的 `trimmedColumns`；新增文字欄一併登記。
 - run 事件在 run 結束 7 天後由週期 job 清除並推進 `min_available_seq`；cursor 過舊回 `REPLAY_CURSOR_EXPIRED`，超前回 `REPLAY_CURSOR_AHEAD`。interrupt 不到期；只有 TURN 扣額度。
 - run 狀態只經 `Ledger.Transition`（條件式 UPDATE，邊表在 `internal/run/transition.go`，終態吸收），事件只在非終態寫入，終態後回 `run.ErrRunTerminal`，executor 收到就停止。

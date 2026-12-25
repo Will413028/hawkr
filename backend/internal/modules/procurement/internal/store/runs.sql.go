@@ -55,18 +55,11 @@ func (q *Queries) CountRequestActiveRuns(ctx context.Context, requestID uuid.UUI
 	return count, err
 }
 
-const expireRunEvents = `-- name: ExpireRunEvents :one
-WITH due AS (
-    SELECT id FROM procurement.agent_runs
-    WHERE completed_at < $1::timestamptz AND min_available_seq <= last_event_seq
-    ORDER BY completed_at
-    LIMIT $2::int
-    FOR UPDATE SKIP LOCKED
-), advanced AS (
+const expireEventsOfRuns = `-- name: ExpireEventsOfRuns :one
+WITH advanced AS (
     UPDATE procurement.agent_runs r
     SET min_available_seq = r.last_event_seq + 1
-    FROM due
-    WHERE r.id = due.id
+    WHERE r.id = ANY($1::uuid[])
     RETURNING r.id, r.min_available_seq
 ), deleted AS (
     DELETE FROM procurement.agent_run_events e
@@ -74,24 +67,14 @@ WITH due AS (
     WHERE e.run_id = a.id AND e.seq < a.min_available_seq
     RETURNING e.run_id
 )
-SELECT (SELECT count(*) FROM advanced)::bigint AS runs, (SELECT count(*) FROM deleted)::bigint AS events
+SELECT count(*)::bigint AS events FROM deleted
 `
 
-type ExpireRunEventsParams struct {
-	Cutoff time.Time
-	Batch  int32
-}
-
-type ExpireRunEventsRow struct {
-	Runs   int64
-	Events int64
-}
-
-func (q *Queries) ExpireRunEvents(ctx context.Context, arg ExpireRunEventsParams) (ExpireRunEventsRow, error) {
-	row := q.db.QueryRow(ctx, expireRunEvents, arg.Cutoff, arg.Batch)
-	var i ExpireRunEventsRow
-	err := row.Scan(&i.Runs, &i.Events)
-	return i, err
+func (q *Queries) ExpireEventsOfRuns(ctx context.Context, runIds []uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, expireEventsOfRuns, runIds)
+	var events int64
+	err := row.Scan(&events)
+	return events, err
 }
 
 const getInProgressRunForRequest = `-- name: GetInProgressRunForRequest :one
@@ -617,6 +600,53 @@ SELECT pg_advisory_xact_lock(hashtextextended('procurement.run_submit:' || $1::b
 func (q *Queries) LockBuyerSubmits(ctx context.Context, buyerID int64) error {
 	_, err := q.db.Exec(ctx, lockBuyerSubmits, buyerID)
 	return err
+}
+
+const lockExpirableRuns = `-- name: LockExpirableRuns :many
+SELECT id, buyer_id, completed_at::timestamptz AS completed_at FROM procurement.agent_runs
+WHERE completed_at < $1::timestamptz AND min_available_seq <= last_event_seq
+  AND (completed_at, id) > ($2::timestamptz, $3::uuid)
+ORDER BY completed_at, id
+LIMIT $4::int
+FOR UPDATE SKIP LOCKED
+`
+
+type LockExpirableRunsParams struct {
+	Cutoff           time.Time
+	AfterCompletedAt time.Time
+	AfterID          uuid.UUID
+	Batch            int32
+}
+
+type LockExpirableRunsRow struct {
+	ID          uuid.UUID
+	BuyerID     int64
+	CompletedAt time.Time
+}
+
+func (q *Queries) LockExpirableRuns(ctx context.Context, arg LockExpirableRunsParams) ([]LockExpirableRunsRow, error) {
+	rows, err := q.db.Query(ctx, lockExpirableRuns,
+		arg.Cutoff,
+		arg.AfterCompletedAt,
+		arg.AfterID,
+		arg.Batch,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockExpirableRunsRow{}
+	for rows.Next() {
+		var i LockExpirableRunsRow
+		if err := rows.Scan(&i.ID, &i.BuyerID, &i.CompletedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockInProgressAnswerRuns = `-- name: LockInProgressAnswerRuns :many

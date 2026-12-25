@@ -22,12 +22,16 @@ SELECT id, capture_id, content_kind, content_id, buyer_id, captured_at, content 
 SELECT id, content FROM buyer.evidence_snapshots WHERE id = sqlc.arg(id) FOR UPDATE;
 
 -- name: ClaimOldEvidenceSnapshots :many
-SELECT id, content FROM buyer.evidence_snapshots WHERE created_at <= sqlc.arg(older_than) AND id > sqlc.arg(after_id)
-ORDER BY id FOR UPDATE SKIP LOCKED LIMIT sqlc.arg(max_rows);
+SELECT s.id, s.content, s.buyer_id
+FROM buyer.evidence_snapshots s
+WHERE s.created_at <= sqlc.arg(older_than) AND s.id > sqlc.arg(after_id)
+ORDER BY s.id FOR UPDATE OF s SKIP LOCKED LIMIT sqlc.arg(max_rows);
 
 -- name: ClaimEvidenceSnapshotsOfBuyer :many
-SELECT id, content FROM buyer.evidence_snapshots WHERE buyer_id = sqlc.arg(buyer_id) AND id > sqlc.arg(after_id)
-ORDER BY id FOR UPDATE SKIP LOCKED LIMIT sqlc.arg(max_rows);
+SELECT s.id, s.content, s.buyer_id
+FROM buyer.evidence_snapshots s
+WHERE s.buyer_id = sqlc.arg(buyer_id) AND s.id > sqlc.arg(after_id)
+ORDER BY s.id FOR UPDATE OF s SKIP LOCKED LIMIT sqlc.arg(max_rows);
 
 -- name: DeleteEvidenceSnapshot :exec
 DELETE FROM buyer.evidence_snapshots WHERE id = sqlc.arg(id);

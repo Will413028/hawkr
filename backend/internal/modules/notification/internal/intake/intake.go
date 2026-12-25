@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
@@ -58,9 +59,12 @@ type Deps struct {
 	Logger      *slog.Logger
 }
 
-type Service struct{ d Deps }
+type Service struct {
+	d    Deps
+	pres *preservation.Registry
+}
 
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
 
 type ProcessArgs struct {
 	IntentID uuid.UUID `json:"intent_id"`
@@ -133,7 +137,7 @@ func (s *Service) Process(ctx context.Context, intentID uuid.UUID) error {
 	}
 	if !ok {
 		s.log().InfoContext(ctx, "沒有存活的收件人，略過通知", "intent_id", intent.ID, "type", intent.Type)
-		return s.d.DB.InTx(ctx, func(ctx context.Context) error { return s.scrubSkipped(ctx, intent.ID) })
+		return s.skipDeparted(ctx, e, intent)
 	}
 	resolved := x.Resolved
 	if slices.Contains(resolved.ActorAccounts, resolved.Recipient.AccountID) {
@@ -147,7 +151,10 @@ func (s *Service) Process(ctx context.Context, intentID uuid.UUID) error {
 		}
 		if gone != GoneNone {
 			s.logGone(ctx, intent, gone)
-			return s.scrubSkipped(ctx, intent.ID)
+			if gone == GoneNoAccount || gone == GoneNoBuyer {
+				return s.scrubSkipped(ctx, intent.ID)
+			}
+			return s.skipRecipient(ctx, intent.ID, resolved.Recipient)
 		}
 		blocked, err := Blocked(ctx, s.d.Resolver, x.Self, x.Actors)
 		if err != nil {
@@ -168,6 +175,61 @@ func (s *Service) Process(ctx context.Context, intentID uuid.UUID) error {
 		}
 		return nil
 	})
+}
+
+type retaining interface{ Retained() registry.Resolver }
+
+func (s *Service) skipDeparted(ctx context.Context, e registry.Entry, intent store.NotificationIntent) error {
+	var departed *registry.Recipient
+	if r, ok := s.d.Resolver.(retaining); ok {
+		x, found, err := e.Expand(ctx, r.Retained(), intent.Params)
+		if err != nil {
+			return fmt.Errorf("解析已停用的收件人：%w", err)
+		}
+		if found {
+			departed = &x.Recipient
+		}
+	}
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		if departed == nil {
+			return s.scrubSkipped(ctx, intent.ID)
+		}
+		return s.skipRecipient(ctx, intent.ID, *departed)
+	})
+}
+
+func (s *Service) skipRecipient(ctx context.Context, intentID uuid.UUID, to registry.Recipient) error {
+	held, err := s.recipientHeld(ctx, to)
+	if err != nil {
+		return err
+	}
+	if !held {
+		return s.scrubSkipped(ctx, intentID)
+	}
+	var storeID *int64
+	if to.StoreID > 0 {
+		storeID = &to.StoreID
+	}
+	if err := store.New(s.d.DB.Conn(ctx)).KeepIntentForRecipient(ctx, store.KeepIntentForRecipientParams{ID: intentID, AccountID: &to.AccountID, StoreID: storeID}); err != nil {
+		return fmt.Errorf("記下保留中的通知收件人：%w", err)
+	}
+	return nil
+}
+
+func (s *Service) recipientHeld(ctx context.Context, to registry.Recipient) (bool, error) {
+	now := s.d.Now().UTC()
+	accounts, err := s.pres.HeldSubjects(ctx, preservation.SubjectAccount, []int64{to.AccountID}, now)
+	if err != nil {
+		return false, fmt.Errorf("讀取收件帳號的依法保留：%w", err)
+	}
+	if accounts[to.AccountID] || to.StoreID <= 0 {
+		return accounts[to.AccountID], nil
+	}
+	stores, err := s.pres.HeldSubjects(ctx, preservation.SubjectStore, []int64{to.StoreID}, now)
+	if err != nil {
+		return false, fmt.Errorf("讀取收件店家的依法保留：%w", err)
+	}
+	return stores[to.StoreID], nil
 }
 
 func (s *Service) scrubSkipped(ctx context.Context, intentID uuid.UUID) error {

@@ -260,7 +260,6 @@ message GetCampaignRequest {
   string campaign_id = 1 [(google.api.field_behavior) = REQUIRED];
 }
 
-// DesignatedBuyer 是 DESIGNATED 名單裡的一位買家；暱稱由 buyer 補（買家已刪除時不設）。
 message DesignatedBuyer {
   string buyer_id = 1;
   optional string name = 2;

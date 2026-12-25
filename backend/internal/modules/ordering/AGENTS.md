@@ -20,7 +20,7 @@ schema `ordering`（`db/schema.sql`）：`checkouts`、`orders`、`order_shippin
 - `internal/grouppaid`：結帳群組整組成立時發 `CheckoutPaid`。
 - `internal/fulfillment`：出貨、確認收貨、取消、逾期未出貨取消、自動完成、轉帳、金流命令補送。
 - `internal/aftersales`：退貨、未收到、賣家主動退款與期限 job；完成期限只經 `model.CompletionDue` 計算。
-- `internal/purge`：訂單個資到期與刪帳號清除。
+- `internal/purge`：訂單個資到期與可清除買家的清除（停用只隱藏）。
 - `internal/calendar`：每日營運日曆涵蓋檢查。
 - `internal/read`：跨模組與畫面的唯讀查詢（keyset）。
 - `internal/model`、`internal/orderno`：型別與事件；隨機訂單號與撞號重試。

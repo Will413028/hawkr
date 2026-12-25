@@ -83,7 +83,9 @@ func TestServeAppBuilderRegistersLegacyRouteAndSubscriptions(t *testing.T) {
 	}
 	if !events.HasNamed[buyer.BuyerErasable](options.bus, "cart.buyer_erasable") ||
 		!events.HasNamed[buyer.BuyerErasable](options.bus, "coupon.buyer_erasable") ||
-		!events.HasNamed[buyer.BuyerErasable](options.bus, "assistant.buyer_erasable") {
+		!events.HasNamed[buyer.BuyerErasable](options.bus, "assistant.buyer_erasable") ||
+		!events.HasNamed[buyer.BuyerErasable](options.bus, "ordering.buyer_erasable") ||
+		!events.HasNamed[buyer.BuyerErasable](options.bus, "procurement.buyer_erasable") {
 		t.Fatal("serve app is missing a BuyerErasable subscriber")
 	}
 	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "ordering.buyer_deleted") {
@@ -117,7 +119,9 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	}
 	if !events.HasNamed[buyer.BuyerErasable](options.bus, "cart.buyer_erasable") ||
 		!events.HasNamed[buyer.BuyerErasable](options.bus, "coupon.buyer_erasable") ||
-		!events.HasNamed[buyer.BuyerErasable](options.bus, "assistant.buyer_erasable") {
+		!events.HasNamed[buyer.BuyerErasable](options.bus, "assistant.buyer_erasable") ||
+		!events.HasNamed[buyer.BuyerErasable](options.bus, "ordering.buyer_erasable") ||
+		!events.HasNamed[buyer.BuyerErasable](options.bus, "procurement.buyer_erasable") {
 		t.Fatal("worker app is missing a BuyerErasable subscriber")
 	}
 	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "ordering.buyer_deleted") {
@@ -137,8 +141,8 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	if !events.HasNamed[seller.StoreRetired](options.bus, "catalog.store_retired") {
 		t.Fatal("worker app is missing the catalog store retirement subscriber")
 	}
-	if got := len(app.graph.periodic); got != 71 {
-		t.Fatalf("worker app periodic jobs = %d, want 71", got)
+	if got := len(app.graph.periodic); got != 73 {
+		t.Fatalf("worker app periodic jobs = %d, want 73", got)
 	}
 	wantKinds := []string{
 		"coupon.expiry_reminder", "procurement.run", "procurement.clear_acceptance_data", "procurement.clear_acceptance_sweep", "crm.erase_party", "crm.erase_sweep",

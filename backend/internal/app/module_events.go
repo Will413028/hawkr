@@ -45,6 +45,7 @@ type moduleEventWiring struct {
 	Assistant    *assistant.Retention
 	Notification *notification.Module
 	Media        procurement.MediaAssets
+	Runs         procurement.JobQueue
 	Ordering     *ordering.Module
 }
 
@@ -70,6 +71,9 @@ func validateAppEventWiring(w appEventWiring) error {
 	}
 	if w.Jobs == nil {
 		return errors.New("app: missing required event dependency Jobs")
+	}
+	if w.Runs == nil {
+		return errors.New("app: missing required event dependency Runs")
 	}
 	if w.Coupon == nil {
 		return errors.New("app: missing required event dependency Coupon")
@@ -162,7 +166,7 @@ func subscribeModuleEvents(w moduleEventWiring) {
 	subscribeIM(w.Bus, w.IM)
 	subscribeCRM(w.Bus, w.CRM)
 	subscribeSocial(w.Bus, w.Social)
-	subscribeProcurement(w.Bus, w.DB, w.Jobs, w.Media, w.Logger)
+	subscribeProcurement(w.Bus, w.DB, w.Jobs, w.Runs, w.Media, w.Logger)
 	subscribeAssistant(w.Bus, w.Assistant)
 	subscribeImageAI(w.Bus, w.ImageAI)
 	subscribeDelegation(w.Bus, w.Delegation)

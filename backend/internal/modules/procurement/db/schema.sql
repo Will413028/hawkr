@@ -72,6 +72,7 @@ CREATE TABLE procurement.request_reference_images (
     upload_digest BYTEA NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     deleted_at TIMESTAMPTZ,
+    public_withdrawn BOOLEAN NOT NULL DEFAULT FALSE,
     CONSTRAINT request_reference_images_asset_check CHECK (asset_id <> '00000000-0000-0000-0000-000000000000'),
     CONSTRAINT request_reference_images_key_check CHECK (object_key <> ''),
     CONSTRAINT request_reference_images_digest_check CHECK (octet_length(upload_digest) = 32)
@@ -214,6 +215,7 @@ CREATE TABLE procurement.rfq_publications (
     published_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
+    requester_deactivated_at TIMESTAMPTZ,
     CONSTRAINT rfq_publications_buyer_check CHECK (buyer_id > 0),
     CONSTRAINT rfq_publications_version_check CHECK (version >= 1),
     CONSTRAINT rfq_publications_state_check CHECK (state IN ('PUBLISHED')),

@@ -38,6 +38,10 @@ func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &clearAcceptanceDataWorker{s: s})
 	river.AddWorker(workers, &clearAcceptanceSweepWorker{s: s})
 	river.AddWorker(workers, &expireConversationsSweepWorker{s: s})
+	river.AddWorker(workers, &eraseBuyerWorker{s: s})
+	river.AddWorker(workers, &purgeSweepWorker{s: s})
+	river.AddWorker(workers, &hideBuyerWorker{s: s})
+	river.AddWorker(workers, &hideSweepWorker{s: s})
 }
 
 func (s *Service) OnOrderPersonalDataCleared(ctx context.Context, acceptanceID *uuid.UUID) error {
@@ -61,6 +65,14 @@ func (s *Service) ClearAcceptanceData(ctx context.Context, acceptanceID uuid.UUI
 		requestID, err := q.LockAcceptanceRequest(ctx, acceptanceID)
 		if err != nil {
 			return fmt.Errorf("retention：鎖接受單 %s 的需求：%w", acceptanceID, err)
+		}
+		parties, err := q.GetAcceptanceParties(ctx, acceptanceID)
+		if err != nil {
+			return fmt.Errorf("retention：讀取接受單 %s 的雙方：%w", acceptanceID, err)
+		}
+		held, err := s.requestHeld(ctx, q, parties.BuyerID, parties.RequestID, parties.StoreID)
+		if err != nil || held {
+			return err
 		}
 		now := s.now()
 		if _, err := q.ClearAcceptanceOrderData(ctx, store.ClearAcceptanceOrderDataParams{ID: acceptanceID, Now: now}); err != nil {

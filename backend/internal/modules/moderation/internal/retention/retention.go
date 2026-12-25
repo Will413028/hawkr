@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 	"time"
+	"uuid"
 
 	"github.com/riverqueue/river"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	platformretention "github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
 
@@ -24,6 +26,7 @@ type Deps struct {
 	DB     *db.DB
 	Jobs   jobs.Enqueuer
 	Buyer  *buyer.Module
+	Seller *seller.Module
 	Now    func() time.Time
 	Logger *slog.Logger
 }
@@ -34,23 +37,56 @@ func New(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) PurgeExpiredReports(ctx context.Context) error {
 	cutoff := s.d.Now().UTC().Add(-platformretention.Period(platformretention.Appeal))
-	if err := s.drain(ctx, "清除過期的檢舉說明", func(q *store.Queries) (int64, error) {
-		return q.ClearExpiredDescriptionsBatch(ctx, store.ClearExpiredDescriptionsBatchParams{Cutoff: &cutoff, MaxRows: batchSize})
+	if err := s.drain(ctx, "清除過期的檢舉說明", func(ctx context.Context, q *store.Queries, after uuid.UUID) ([]reporterRow, func([]uuid.UUID) error, error) {
+		rows, err := q.ListExpiredDescriptions(ctx, store.ListExpiredDescriptionsParams{Cutoff: &cutoff, AfterID: after, MaxRows: batchSize})
+		out := make([]reporterRow, len(rows))
+		for i, r := range rows {
+			out[i] = reporterRow{id: r.ID, buyer: r.ReporterBuyerID, store: r.ReporterStoreID}
+		}
+		return out, func(ids []uuid.UUID) error {
+			_, err := q.ClearDescriptionsByID(ctx, ids)
+			return err
+		}, err
 	}); err != nil {
 		return err
 	}
-	return s.drain(ctx, "刪除過期的檢舉冪等紀錄", func(q *store.Queries) (int64, error) {
-		return q.DeleteExpiredReportRequestsBatch(ctx, store.DeleteExpiredReportRequestsBatchParams{Cutoff: &cutoff, MaxRows: batchSize})
+	return s.drain(ctx, "刪除過期的檢舉冪等紀錄", func(ctx context.Context, q *store.Queries, after uuid.UUID) ([]reporterRow, func([]uuid.UUID) error, error) {
+		rows, err := q.ListExpiredReportRequests(ctx, store.ListExpiredReportRequestsParams{Cutoff: &cutoff, AfterID: after, MaxRows: batchSize})
+		out := make([]reporterRow, len(rows))
+		for i, r := range rows {
+			out[i] = reporterRow{id: r.ReportID, buyer: r.ReporterBuyerID, store: r.ReporterStoreID}
+		}
+		return out, func(ids []uuid.UUID) error {
+			_, err := q.DeleteReportRequestsByReport(ctx, ids)
+			return err
+		}, err
 	})
 }
 
-func (s *Service) drain(ctx context.Context, what string, batch func(q *store.Queries) (int64, error)) error {
+type reporterRow struct {
+	id           uuid.UUID
+	buyer, store *int64
+}
+
+type expiredBatch func(ctx context.Context, q *store.Queries, after uuid.UUID) ([]reporterRow, func([]uuid.UUID) error, error)
+
+func (s *Service) drain(ctx context.Context, what string, batch expiredBatch) error {
+	var after uuid.UUID
 	for {
-		var n int64
+		var n int
+		var last uuid.UUID
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-			var err error
-			n, err = batch(store.New(s.d.DB.Conn(ctx)))
-			return err
+			n, last = 0, after
+			rows, remove, err := batch(ctx, store.New(s.d.DB.Conn(ctx)), after)
+			if err != nil || len(rows) == 0 {
+				return err
+			}
+			n, last = len(rows), rows[len(rows)-1].id
+			ids, err := s.unheld(ctx, rows)
+			if err != nil || len(ids) == 0 {
+				return err
+			}
+			return remove(ids)
 		})
 		if err != nil {
 			return fmt.Errorf("moderation：%s：%w", what, err)
@@ -58,7 +94,36 @@ func (s *Service) drain(ctx context.Context, what string, batch func(q *store.Qu
 		if n < batchSize {
 			return nil
 		}
+		after = last
 	}
+}
+
+func (s *Service) unheld(ctx context.Context, rows []reporterRow) ([]uuid.UUID, error) {
+	var buyers, stores []int64
+	for _, r := range rows {
+		if r.buyer != nil {
+			buyers = append(buyers, *r.buyer)
+		}
+		if r.store != nil {
+			stores = append(stores, *r.store)
+		}
+	}
+	parties := preservation.PartyAccounts{Buyer: s.d.Buyer.AccountIDByBuyerID, Store: func(ctx context.Context, storeID int64) (int64, error) {
+		st, err := s.d.Seller.Store(ctx, storeID)
+		return st.AccountID, err
+	}}
+	held, err := preservation.New(s.d.DB, s.d.Now).HeldParties(ctx, parties, buyers, stores, s.d.Now().UTC())
+	if err != nil {
+		return nil, fmt.Errorf("moderation：讀取依法保留：%w", err)
+	}
+	var out []uuid.UUID
+	for _, r := range rows {
+		if (r.buyer != nil && held.Buyers[*r.buyer]) || (r.store != nil && held.Stores[*r.store]) {
+			continue
+		}
+		out = append(out, r.id)
+	}
+	return out, nil
 }
 
 type EraseReporterArgs struct {

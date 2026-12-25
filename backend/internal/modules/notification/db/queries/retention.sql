@@ -10,7 +10,7 @@ FOR UPDATE SKIP LOCKED;
 DELETE FROM notification.deliveries WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: LockExpiredIntents :many
-SELECT i.id, x.account_id, x.store_id, i.created_at
+SELECT i.id, x.account_id, x.store_id, i.kept_account_id, i.kept_store_id, i.created_at
 FROM notification.intents i
 LEFT JOIN notification.inbox_item_intents l ON l.intent_id = i.id
 LEFT JOIN notification.inbox_items x ON x.id = l.inbox_item_id
@@ -40,6 +40,11 @@ UPDATE notification.intents
 SET params = '{}'::jsonb
 WHERE id = sqlc.arg(id) AND params <> '{}'::jsonb;
 
+-- name: KeepIntentForRecipient :exec
+UPDATE notification.intents
+SET kept_account_id = sqlc.arg(account_id), kept_store_id = sqlc.narg(store_id)
+WHERE id = sqlc.arg(id);
+
 -- name: LockRecipientIntents :many
 SELECT s.id, ARRAY(
     SELECT x.account_id
@@ -50,6 +55,8 @@ SELECT s.id, ARRAY(
     SELECT d.account_id
     FROM notification.deliveries d
     WHERE d.intent_id = s.id
+    UNION
+    SELECT s.kept_account_id WHERE s.kept_account_id IS NOT NULL
 )::bigint[] AS account_ids, ARRAY(
     SELECT x.store_id
     FROM notification.inbox_item_intents l
@@ -59,6 +66,8 @@ SELECT s.id, ARRAY(
     SELECT d.store_id
     FROM notification.deliveries d
     WHERE d.intent_id = s.id AND d.store_id IS NOT NULL
+    UNION
+    SELECT s.kept_store_id WHERE s.kept_store_id IS NOT NULL
 )::bigint[] AS store_ids
 FROM notification.intents s
 WHERE s.id > sqlc.arg(after_id)::uuid
@@ -77,6 +86,12 @@ WHERE s.id > sqlc.arg(after_id)::uuid
     WHERE d.account_id = sqlc.arg(account_id)
       AND (sqlc.narg(audience)::text IS NULL OR d.audience = sqlc.narg(audience)::text)
       AND (sqlc.narg(store_id)::bigint IS NULL OR d.store_id = sqlc.narg(store_id)::bigint)
+    UNION
+    SELECT k.id
+    FROM notification.intents k
+    WHERE k.kept_account_id = sqlc.arg(account_id)
+      AND (sqlc.narg(audience)::text IS NULL OR (k.kept_store_id IS NOT NULL) = (sqlc.narg(audience)::text = 'STORE'))
+      AND (sqlc.narg(store_id)::bigint IS NULL OR k.kept_store_id = sqlc.narg(store_id)::bigint)
   )
 ORDER BY s.id
 LIMIT sqlc.arg(max_rows)
@@ -153,6 +168,13 @@ FROM (
     ORDER BY d.account_id
     LIMIT sqlc.arg(max_rows))
     UNION ALL
+    (SELECT kept_account_id AS account_id
+    FROM notification.intents
+    WHERE kept_account_id > sqlc.arg(after_account_id)::bigint AND params <> '{}'::jsonb
+    GROUP BY kept_account_id
+    ORDER BY kept_account_id
+    LIMIT sqlc.arg(max_rows))
+    UNION ALL
     (SELECT account_id
     FROM notification.preference_overrides
     WHERE account_id > sqlc.arg(after_account_id)::bigint
@@ -182,4 +204,8 @@ JOIN notification.intents i ON i.id = d.intent_id
 WHERE d.audience = 'STORE' AND d.store_id = ANY(sqlc.arg(store_ids)::bigint[])
   AND (d.locale IS NOT NULL OR d.sent_title IS NOT NULL OR d.sent_body IS NOT NULL
     OR (i.type <> 'announcement' AND i.params <> '{}'::jsonb))
+UNION
+SELECT k.kept_account_id::bigint AS account_id, k.kept_store_id::bigint AS store_id
+FROM notification.intents k
+WHERE k.kept_store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND k.params <> '{}'::jsonb
 ORDER BY store_id, account_id;

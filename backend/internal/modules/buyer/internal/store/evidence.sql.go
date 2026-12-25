@@ -32,8 +32,10 @@ func (q *Queries) BuyerForEvidence(ctx context.Context, buyerID int64) (BuyerFor
 }
 
 const claimEvidenceSnapshotsOfBuyer = `-- name: ClaimEvidenceSnapshotsOfBuyer :many
-SELECT id, content FROM buyer.evidence_snapshots WHERE buyer_id = $1 AND id > $2
-ORDER BY id FOR UPDATE SKIP LOCKED LIMIT $3
+SELECT s.id, s.content, s.buyer_id
+FROM buyer.evidence_snapshots s
+WHERE s.buyer_id = $1 AND s.id > $2
+ORDER BY s.id FOR UPDATE OF s SKIP LOCKED LIMIT $3
 `
 
 type ClaimEvidenceSnapshotsOfBuyerParams struct {
@@ -45,6 +47,7 @@ type ClaimEvidenceSnapshotsOfBuyerParams struct {
 type ClaimEvidenceSnapshotsOfBuyerRow struct {
 	ID      uuid.UUID
 	Content []byte
+	BuyerID int64
 }
 
 func (q *Queries) ClaimEvidenceSnapshotsOfBuyer(ctx context.Context, arg ClaimEvidenceSnapshotsOfBuyerParams) ([]ClaimEvidenceSnapshotsOfBuyerRow, error) {
@@ -56,7 +59,7 @@ func (q *Queries) ClaimEvidenceSnapshotsOfBuyer(ctx context.Context, arg ClaimEv
 	items := []ClaimEvidenceSnapshotsOfBuyerRow{}
 	for rows.Next() {
 		var i ClaimEvidenceSnapshotsOfBuyerRow
-		if err := rows.Scan(&i.ID, &i.Content); err != nil {
+		if err := rows.Scan(&i.ID, &i.Content, &i.BuyerID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -68,8 +71,10 @@ func (q *Queries) ClaimEvidenceSnapshotsOfBuyer(ctx context.Context, arg ClaimEv
 }
 
 const claimOldEvidenceSnapshots = `-- name: ClaimOldEvidenceSnapshots :many
-SELECT id, content FROM buyer.evidence_snapshots WHERE created_at <= $1 AND id > $2
-ORDER BY id FOR UPDATE SKIP LOCKED LIMIT $3
+SELECT s.id, s.content, s.buyer_id
+FROM buyer.evidence_snapshots s
+WHERE s.created_at <= $1 AND s.id > $2
+ORDER BY s.id FOR UPDATE OF s SKIP LOCKED LIMIT $3
 `
 
 type ClaimOldEvidenceSnapshotsParams struct {
@@ -81,6 +86,7 @@ type ClaimOldEvidenceSnapshotsParams struct {
 type ClaimOldEvidenceSnapshotsRow struct {
 	ID      uuid.UUID
 	Content []byte
+	BuyerID int64
 }
 
 func (q *Queries) ClaimOldEvidenceSnapshots(ctx context.Context, arg ClaimOldEvidenceSnapshotsParams) ([]ClaimOldEvidenceSnapshotsRow, error) {
@@ -92,7 +98,7 @@ func (q *Queries) ClaimOldEvidenceSnapshots(ctx context.Context, arg ClaimOldEvi
 	items := []ClaimOldEvidenceSnapshotsRow{}
 	for rows.Next() {
 		var i ClaimOldEvidenceSnapshotsRow
-		if err := rows.Scan(&i.ID, &i.Content); err != nil {
+		if err := rows.Scan(&i.ID, &i.Content, &i.BuyerID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

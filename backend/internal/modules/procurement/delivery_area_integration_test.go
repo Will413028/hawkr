@@ -14,7 +14,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -127,19 +126,19 @@ func TestGetSnapshotReturnsTheQuestionStillWaitingForAnAnswer(t *testing.T) {
 	}
 }
 
-func TestBuyerDeletedWaitsForAPublishingRequestBeforeTouchingItsConversation(t *testing.T) {
+func TestErasingABuyerWaitsForAPublishingRequestBeforeTouchingItsConversation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	d := newDB(t)
 	c := seed(ctx, t, store.New(d.Pool()), 41, true)
-	m := New(Deps{DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake()})
+	m := New(Deps{DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake(), Parties: testParties(), Buyers: openBuyers{}})
 	deleted := make(chan error, 1)
 	err := d.InTx(ctx, func(tx context.Context) error {
 		if _, err := d.Conn(tx).Exec(tx, `SELECT 1 FROM procurement.request_revisions WHERE id = $1 FOR UPDATE`, c.revision); err != nil {
 			return err
 		}
 		go func() {
-			deleted <- d.InTx(ctx, func(ctx context.Context) error { return m.OnBuyerDeleted(ctx, buyer.BuyerDeleted{BuyerID: 41}) })
+			deleted <- m.retention.Erase(ctx, 41)
 		}()
 		for {
 			var waiting int
@@ -162,7 +161,7 @@ func TestBuyerDeletedWaitsForAPublishingRequestBeforeTouchingItsConversation(t *
 	}
 }
 
-func TestBuyerDeletedClearsTheAcceptanceDigestAndKeepsTheArea(t *testing.T) {
+func TestErasingABuyerClearsTheAcceptanceDigestAndKeepsTheArea(t *testing.T) {
 	ctx := context.Background()
 	d := newDB(t)
 	q := store.New(d.Pool())
@@ -183,8 +182,8 @@ func TestBuyerDeletedClearsTheAcceptanceDigestAndKeepsTheArea(t *testing.T) {
 	}
 	before := areaOf(published)
 
-	m := New(Deps{DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake()})
-	if err := d.InTx(ctx, func(ctx context.Context) error { return m.OnBuyerDeleted(ctx, buyer.BuyerDeleted{BuyerID: 41}) }); err != nil {
+	m := New(Deps{DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake(), Parties: testParties(), Buyers: openBuyers{}})
+	if err := m.retention.Erase(ctx, 41); err != nil {
 		t.Fatal(err)
 	}
 

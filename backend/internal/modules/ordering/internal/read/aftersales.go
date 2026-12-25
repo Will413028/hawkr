@@ -155,3 +155,14 @@ func (s *Service) EvidenceAsset(ctx context.Context, evidenceID uuid.UUID) (asse
 	}
 	return row.AssetID, row.BuyerID, row.StoreID, nil
 }
+
+func (s *Service) EvidenceOrder(ctx context.Context, evidenceID uuid.UUID) (uuid.UUID, error) {
+	row, err := s.q(ctx).GetAfterSaleEvidenceOwner(ctx, evidenceID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.UUID{}, afterSaleNotFound(ctx)
+	}
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	return row.OrderID, nil
+}

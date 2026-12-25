@@ -120,14 +120,14 @@ type Service struct {
 	newID        func() uuid.UUID
 }
 
-func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error), reader Reader, now func() time.Time, newID func() uuid.UUID) *Service {
+func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error), reader Reader, parties preservation.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
 	pres := preservation.New(database, now)
 	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, linkedIDs: linkedIDs, reader: reader, pres: pres, now: now, newID: newID}
 	s.holds = pevidence.Holds{Registry: pres, Owner: preservation.OwnerSocial, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
 		return err
 	}}
-	s.retention = pevidence.Retention{DB: database, Registry: pres, Owner: preservation.OwnerSocial, Media: media, Now: now, SecureIDs: secureImageIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
+	s.retention = pevidence.Retention{Accounts: parties, DB: database, Registry: pres, Owner: preservation.OwnerSocial, Media: media, Now: now, SecureIDs: secureImageIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
 		return s.q(ctx).DeleteEvidenceSnapshot(ctx, id)
 	}}
 	return s
@@ -481,7 +481,7 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 		rows, err := s.q(ctx).ClaimOldEvidenceSnapshots(ctx, store.ClaimOldEvidenceSnapshotsParams{OlderThan: now, AfterID: after, MaxRows: limit})
 		out := make([]pevidence.Row, len(rows))
 		for i, r := range rows {
-			out[i] = pevidence.Row{ID: r.ID, Content: r.Content}
+			out[i] = pevidence.Row{ID: r.ID, Content: r.Content, Stores: pevidence.Parties(r.StoreID), Buyers: pevidence.Parties(r.AuthorBuyerID)}
 		}
 		return out, err
 	})
@@ -494,7 +494,7 @@ func (s *Service) PurgeUnheldOfAuthor(ctx context.Context, kind model.ActorKind,
 		})
 		out := make([]pevidence.Row, len(rows))
 		for i, r := range rows {
-			out[i] = pevidence.Row{ID: r.ID, Content: r.Content}
+			out[i] = pevidence.Row{ID: r.ID, Content: r.Content, Stores: pevidence.Parties(r.StoreID), Buyers: pevidence.Parties(r.AuthorBuyerID)}
 		}
 		return out, err
 	})

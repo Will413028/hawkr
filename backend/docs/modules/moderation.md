@@ -46,9 +46,9 @@
 
 ## 5. 快照保留期
 
-`platform/preservation` 擁有跨模組的 holder holds。開案時的 `REPORT_CASE` hold 在結案 transaction 設為結案時間加保存理由表中適用的最晚 `APPEAL` 期限；措施引用同一快照時另有 `MEASURE` hold，撤銷或店家退場只更新該措施的 hold。seller 的 StoreRetired 路徑不能縮短仍開啟案件的 hold。moderation 每日清除檢舉說明與冪等紀錄；案件與檢舉列保留。
+`platform/preservation` 擁有跨模組的 holder holds。開案時的 `REPORT_CASE` hold 在結案 transaction 設為結案時間加保存理由表中適用的最晚 `APPEAL` 期限；措施引用同一快照時另有 `MEASURE` hold，撤銷或店家退場只更新該措施的 hold。seller 的 StoreRetired 路徑不能縮短仍開啟案件的 hold。moderation 每日清除檢舉說明與冪等紀錄（檢舉人的買家帳號、或檢舉店家與其店主帳號被依法保留時跳過，解除後下次清）；案件與檢舉列保留。
 
-owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 active preservation hold 的 snapshot，並對其 SECURE 副本呼叫 `MarkDeleted`。沒有 grace：最後一個 preservation hold 到期或釋放後，快照立即可刪。作者刪除、買家 PII 清除與社群／聊天店家退場 purge 也跳過 active-held 快照；social 與 im 的 `StoreRetired` 訂閱仍用來排內容 purge，與 evidence hold lifecycle 分開。
+owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 active preservation hold 的 snapshot，並對其 SECURE 副本呼叫 `MarkDeleted`。沒有 grace：最後一個 preservation hold 到期或釋放後，快照立即可刪。快照內容所屬的一方（作者、快照的店家、評價與聊天的買家）帳號或店家被依法保留時也不刪。作者刪除、買家 PII 清除與社群／聊天店家退場 purge 也跳過 active-held 快照；social 與 im 的 `StoreRetired` 訂閱仍用來排內容 purge，與 evidence hold lifecycle 分開。
 
 檢舉人資料（買家）：停用事件不動；`BuyerErasable` 排 `moderation.erase_reporter`，清掉他全部檢舉的說明與 `reporter_daily_counts` 的列（含同一帳號的歷史身分）；檢舉列與 `reporter_buyer_id`（假名鍵）留著（A7-D21）。`moderation.erase_reporter_sweep`（每 15 分鐘）重排可清除買家中還有說明、冪等紀錄或每日計數的人。
 

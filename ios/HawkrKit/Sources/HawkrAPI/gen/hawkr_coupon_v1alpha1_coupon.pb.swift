@@ -858,7 +858,6 @@ public nonisolated struct Hawkr_Coupon_V1alpha1_GetCampaignRequest: Sendable {
   public init() {}
 }
 
-/// DesignatedBuyer 是 DESIGNATED 名單裡的一位買家；暱稱由 buyer 補（買家已刪除時不設）。
 public nonisolated struct Hawkr_Coupon_V1alpha1_DesignatedBuyer: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for

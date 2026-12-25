@@ -10,10 +10,15 @@ CREATE TABLE notification.intents (
     params          JSONB       NOT NULL,
     occurred_at     TIMESTAMPTZ NOT NULL,
     created_at      TIMESTAMPTZ NOT NULL,
+    kept_account_id BIGINT,
+    kept_store_id   BIGINT,
+    CONSTRAINT intents_kept_account_check CHECK (kept_account_id > 0),
+    CONSTRAINT intents_kept_store_check CHECK (kept_store_id > 0),
     CONSTRAINT intents_idempotency_key_key UNIQUE (idempotency_key),
     CONSTRAINT intents_type_check CHECK (type ~ '^[a-z][a-z0-9_]{0,62}$'),
     CONSTRAINT intents_idempotency_key_check CHECK (char_length(idempotency_key) BETWEEN 1 AND 200)
 );
+CREATE INDEX intents_kept_account ON notification.intents (kept_account_id, id) WHERE kept_account_id IS NOT NULL;
 CREATE INDEX intents_created ON notification.intents (created_at);
 
 CREATE TABLE notification.announcements (

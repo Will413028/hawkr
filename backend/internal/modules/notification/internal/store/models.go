@@ -81,6 +81,8 @@ type NotificationIntent struct {
 	Params         []byte
 	OccurredAt     time.Time
 	CreatedAt      time.Time
+	KeptAccountID  *int64
+	KeptStoreID    *int64
 }
 
 type NotificationPreferenceOverride struct {

@@ -85,7 +85,7 @@ func (s *Service) ExpireConversation(ctx context.Context, buyerID int64, id uuid
 		if err != nil {
 			return fmt.Errorf("retention：讀取對話：%w", err)
 		}
-		due := func(ctx context.Context) error { return s.checkDue(ctx, buyerID, id) }
+		due := func(ctx context.Context) error { return s.checkDue(ctx, buyerID, id, conv.RequestID) }
 		if err := due(ctx); err != nil {
 			return err
 		}
@@ -97,7 +97,7 @@ func (s *Service) ExpireConversation(ctx context.Context, buyerID int64, id uuid
 	return err
 }
 
-func (s *Service) checkDue(ctx context.Context, buyerID int64, id uuid.UUID) error {
+func (s *Service) checkDue(ctx context.Context, buyerID int64, id, requestID uuid.UUID) error {
 	now := s.now()
 	due, err := store.New(s.db.Conn(ctx)).ConversationExpirable(ctx, store.ConversationExpirableParams{
 		ID: id, BuyerID: buyerID, Cutoff: now.Add(-ChatRetention), Today: twtime.Day(now), Now: now,
@@ -106,6 +106,13 @@ func (s *Service) checkDue(ctx context.Context, buyerID int64, id uuid.UUID) err
 		return fmt.Errorf("retention：檢查對話是否到期：%w", err)
 	}
 	if !due {
+		return errNotDue
+	}
+	held, err := s.requestHeld(ctx, store.New(s.db.Conn(ctx)), &buyerID, requestID)
+	if err != nil {
+		return err
+	}
+	if held {
 		return errNotDue
 	}
 	return nil

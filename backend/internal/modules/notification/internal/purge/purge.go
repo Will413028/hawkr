@@ -1,6 +1,7 @@
 package purge
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -70,7 +71,7 @@ func (s *Service) Sweep(ctx context.Context) (Swept, error) {
 			rows, err := q.LockExpiredIntents(ctx, store.LockExpiredIntentsParams{Cutoff: cutoff, AfterAt: afterAt, AfterID: afterID, MaxRows: batchSize})
 			list := make([]expiredRow, len(rows))
 			for i, r := range rows {
-				list[i] = expiredRow{r.ID, r.AccountID, r.StoreID, r.CreatedAt}
+				list[i] = expiredRow{r.ID, cmp.Or(r.AccountID, r.KeptAccountID), cmp.Or(r.StoreID, r.KeptStoreID), r.CreatedAt}
 			}
 			return list, err
 		}, func(q *store.Queries, ids []uuid.UUID) (int64, error) { return q.DeleteIntentsByID(ctx, ids) }},

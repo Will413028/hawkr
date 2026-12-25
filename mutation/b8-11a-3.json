@@ -31,8 +31,8 @@
       "id": "account-protected-by-any-acceptance",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/store/reference_images.sql.go",
-      "old": "r.buyer_id = $2) AND i.deleted_at IS NULL\n  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL)",
-      "new": "r.buyer_id = $2) AND i.deleted_at IS NULL\n  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id)",
+      "old": "r.buyer_id = $2) AND i.request_id <> ALL($3::uuid[]) AND i.deleted_at IS NULL\n  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id AND a.order_data_cleared_at IS NULL)",
+      "new": "r.buyer_id = $2) AND i.request_id <> ALL($3::uuid[]) AND i.deleted_at IS NULL\n  AND NOT EXISTS (SELECT 1 FROM procurement.buyer_quote_acceptances a WHERE a.request_id = i.request_id)",
       "test": "internal/app ^TestImagesAddedAfterTheClearAreDeletedWithTheAccount$",
       "why": "刪帳號的保護條件仍看任何接受單：預期紅在「參考圖：保留 1 張、刪除 1 張，要 0、2」"
     },

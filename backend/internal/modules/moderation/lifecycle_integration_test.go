@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -507,4 +508,32 @@ func TestReporterSweepRequeuesErasableReportersWithDataLeft(t *testing.T) {
 	sweep(1)
 	must(t, f.module.Retention().EraseReporter(ctx, reporter, reporterAccount))
 	sweep(0)
+}
+
+func TestExpiredReportDataStaysWhileTheReporterIsHeld(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	w := f.world(t)
+	ctx := context.Background()
+	reporter, account := f.newBuyer(t)
+	rid := uuid.New()
+	submitted := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "已結案的說明", RequestID: &rid}))
+	mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{CaseID: submitted.Case.ID, Version: submitted.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation}))
+	f.advance(retention.Period(retention.Appeal) + time.Hour)
+	registry := preservation.New(f.db, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.New()}
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Subject{Kind: preservation.SubjectAccount, ID: account}, holder, preservation.Indefinite())
+	}))
+	must(t, f.module.PurgeExpiredReports(ctx))
+	const kept = "SELECT count(*) FROM moderation.reports WHERE id = $1 AND description IS NOT NULL"
+	const requests = "SELECT count(*) FROM moderation.report_requests WHERE report_id = $1"
+	if f.count(t, kept, submitted.Report.ID) != 1 || f.count(t, requests, submitted.Report.ID) != 1 {
+		t.Fatal("檢舉人被保留時說明與冪等紀錄要留著")
+	}
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return registry.Release(ctx, preservation.OwnerIdentity, holder) }))
+	must(t, f.module.PurgeExpiredReports(ctx))
+	if f.count(t, kept, submitted.Report.ID) != 0 || f.count(t, requests, submitted.Report.ID) != 0 {
+		t.Fatal("解除後要清掉")
+	}
 }

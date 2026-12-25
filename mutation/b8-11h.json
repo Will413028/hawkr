@@ -339,7 +339,7 @@
       "file": "backend/internal/modules/procurement/internal/store/conversation_purge.sql.go",
       "old": "DELETE FROM procurement.deleted_run_keys WHERE buyer_id = $1",
       "new": "DELETE FROM procurement.deleted_run_keys WHERE buyer_id = $1 AND false",
-      "test": "internal/modules/procurement ^TestBuyerDeletedRemovesBuyerDataAndAnonymizesPublishedRecords$",
+      "test": "internal/modules/procurement ^TestErasingABuyerRemovesBuyerDataAndAnonymizesPublishedRecords$",
       "why": "刪帳號留下送出鍵"
     }
   ]

@@ -76,8 +76,8 @@
       "id": "catalog-cleanup-ignores-preservation-holds",
       "stack": "go-integration",
       "file": "backend/internal/platform/evidence/evidence.go",
-      "old": "if _, ok := free[row.ID]; !ok {",
-      "new": "if _, ok := free[row.ID]; ok && false {",
+      "old": "if _, ok := free[row.ID]; !ok || heldParty(row, parties) {",
+      "new": "if _, ok := free[row.ID]; (ok && false) || heldParty(row, parties) {",
       "test": "internal/app ^TestCleanupDeletesOnlySnapshotsWithoutActivePreservationHolds$",
       "why": "清理略過 active preservation hold，會刪除仍在保全的快照"
     },

@@ -101,6 +101,10 @@ func notFound(l uitext.Locale) error {
 	return apperr.ForUser(apperr.KindNotFound, proctext.ErrorInquiryNotFound(l))
 }
 
+func requesterGone(p store.ProcurementRfqPublication) bool {
+	return p.BuyerID == nil || p.RequesterDeactivatedAt != nil
+}
+
 type closureFacts struct {
 	Declined         bool
 	RequesterDeleted bool
@@ -282,7 +286,7 @@ func lockClosureFacts(ctx context.Context, q *store.Queries, resp store.Procurem
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return none(fmt.Errorf("sellerside：鎖需求 %s 的對話列：%w", resp.RequestID, err))
 	}
-	buyerID, err := q.LockPublicationBuyer(ctx, v.pub.ID)
+	requester, err := q.LockPublicationBuyer(ctx, v.pub.ID)
 	if err != nil {
 		return none(fmt.Errorf("sellerside：鎖發布列 %s：%w", v.pub.ID, err))
 	}
@@ -301,7 +305,7 @@ func lockClosureFacts(ctx context.Context, q *store.Queries, resp store.Procurem
 	}
 	return closureFacts{
 		Declined:         resp.WriteClosedAt != nil,
-		RequesterDeleted: buyerID == nil,
+		RequesterDeleted: requester.BuyerID == nil || requester.RequesterDeactivatedAt != nil,
 		RequestClosed:    closed,
 		DeadlinePassed:   deadlinePassed(v.payload, now),
 		ActiveAcceptance: active,

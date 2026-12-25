@@ -344,7 +344,7 @@ func (q *Queries) GetLiveAcceptance(ctx context.Context, arg GetLiveAcceptancePa
 }
 
 const getPublication = `-- name: GetPublication :one
-SELECT id, version, buyer_id, request_id, request_revision_id, approval_id, approval_version, state, schema_version, client_request_id, published_at, created_at, updated_at FROM procurement.rfq_publications WHERE id = $1 AND buyer_id = $2
+SELECT id, version, buyer_id, request_id, request_revision_id, approval_id, approval_version, state, schema_version, client_request_id, published_at, created_at, updated_at, requester_deactivated_at FROM procurement.rfq_publications WHERE id = $1 AND buyer_id = $2
 `
 
 type GetPublicationParams struct {
@@ -369,12 +369,13 @@ func (q *Queries) GetPublication(ctx context.Context, arg GetPublicationParams) 
 		&i.PublishedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RequesterDeactivatedAt,
 	)
 	return i, err
 }
 
 const getPublicationByClientRequest = `-- name: GetPublicationByClientRequest :one
-SELECT id, version, buyer_id, request_id, request_revision_id, approval_id, approval_version, state, schema_version, client_request_id, published_at, created_at, updated_at FROM procurement.rfq_publications WHERE buyer_id = $1 AND client_request_id = $2
+SELECT id, version, buyer_id, request_id, request_revision_id, approval_id, approval_version, state, schema_version, client_request_id, published_at, created_at, updated_at, requester_deactivated_at FROM procurement.rfq_publications WHERE buyer_id = $1 AND client_request_id = $2
 `
 
 type GetPublicationByClientRequestParams struct {
@@ -399,6 +400,7 @@ func (q *Queries) GetPublicationByClientRequest(ctx context.Context, arg GetPubl
 		&i.PublishedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RequesterDeactivatedAt,
 	)
 	return i, err
 }

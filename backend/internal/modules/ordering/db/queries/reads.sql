@@ -125,7 +125,7 @@ WHERE o.store_id = @store_id
   AND o.placed_at < @placed_to::timestamptz
   AND (@keyword_pattern::text = ''
     OR o.order_no ILIKE @keyword_pattern::text
-    OR (@match_recipient::boolean AND o.receiver_name ILIKE @keyword_pattern::text)
+    OR (@match_recipient::boolean AND o.buyer_deleted_at IS NULL AND o.receiver_name ILIKE @keyword_pattern::text)
     OR EXISTS (SELECT 1 FROM ordering.order_items i WHERE i.order_id = o.id AND (i.product_title ILIKE @keyword_pattern::text OR i.sku_name ILIKE @keyword_pattern::text)))
   AND (o.placed_at, o.id) < (@after_placed_at::timestamptz, @after_id::uuid)
 ORDER BY o.placed_at DESC, o.id DESC
@@ -212,7 +212,7 @@ WHERE COALESCE(r.order_id, n.order_id) = ANY (@order_ids::uuid[])
 ORDER BY e.id ASC;
 
 -- name: GetAfterSaleEvidenceOwner :one
-SELECT e.asset_id, o.buyer_id, o.store_id
+SELECT e.asset_id, o.id AS order_id, o.buyer_id, o.store_id
 FROM ordering.after_sale_evidence e
 LEFT JOIN ordering.return_requests r ON r.id = e.return_request_id
 LEFT JOIN ordering.not_received_reports n ON n.id = e.not_received_report_id

@@ -608,9 +608,11 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
 	workspace.bind(notificationModule)
-	procurementModule := procurement.New(procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, attachments, bus, logger))
+	procurementDeps := procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, attachments, bus, logger)
+	procurementDeps.Enqueuer, procurementDeps.Parties = queue, accountParties(sellers, buyers)
+	procurementModule := procurement.New(procurementDeps)
 	events.Subscribe(bus, orderingModule.OnStoreSuspended)
-	subscribeProcurement(bus, d, queue, media.NewFake(), logger)
+	subscribeProcurement(bus, d, queue, queue, media.NewFake(), logger)
 	return quoteModules{accounts: accounts, buyers: buyers, sellers: sellers, ordering: orderingModule, procurement: procurementModule, media: attachments, bus: bus}
 }
 

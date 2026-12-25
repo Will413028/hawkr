@@ -13,3 +13,6 @@ SELECT id FROM procurement.buyer_quote_acceptances
 WHERE order_data_cleared_at IS NULL AND id > @after_id
 ORDER BY id
 LIMIT @page_size::int;
+
+-- name: GetAcceptanceParties :one
+SELECT a.request_id, a.buyer_id, a.store_id FROM procurement.buyer_quote_acceptances a WHERE a.id = @acceptance_id;

@@ -13,8 +13,8 @@
       "id": "block-buyer-deleted-removed",
       "stack": "go-integration",
       "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
-      "old": "RequesterDeleted: buyerID == nil,",
-      "new": "RequesterDeleted: false && buyerID == nil,",
+      "old": "RequesterDeleted: requester.BuyerID == nil || requester.RequesterDeactivatedAt != nil,",
+      "new": "RequesterDeleted: false && requester.BuyerID == nil,",
       "test": "internal/modules/procurement/internal/sellerside ^TestBuyerDeletedKeepsTheInviteReadableButClosesWrites$",
       "why": "Writes stay open after the buyer is deleted although nobody can accept the quote any more."
     },

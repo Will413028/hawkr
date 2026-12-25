@@ -10,6 +10,28 @@ import (
 	"uuid"
 )
 
+type BuyerPubBlockedBuyer struct {
+	BlockerBuyerID int64
+	BlockedBuyerID int64
+}
+
+type BuyerPubBlockedStore struct {
+	BlockerBuyerID int64
+	StoreID        int64
+}
+
+type BuyerPubClosedBuyer struct {
+	BuyerID int64
+}
+
+type BuyerPubErasableBuyer struct {
+	BuyerID int64
+}
+
+type BuyerPubInactiveBuyer struct {
+	BuyerID int64
+}
+
 type ProcurementAgentRun struct {
 	ID               uuid.UUID
 	BuyerID          int64
@@ -141,13 +163,14 @@ type ProcurementRequest struct {
 }
 
 type ProcurementRequestReferenceImage struct {
-	ID           uuid.UUID
-	RequestID    uuid.UUID
-	AssetID      uuid.UUID
-	ObjectKey    string
-	UploadDigest []byte
-	CreatedAt    time.Time
-	DeletedAt    *time.Time
+	ID              uuid.UUID
+	RequestID       uuid.UUID
+	AssetID         uuid.UUID
+	ObjectKey       string
+	UploadDigest    []byte
+	CreatedAt       time.Time
+	DeletedAt       *time.Time
+	PublicWithdrawn bool
 }
 
 type ProcurementRequestRevision struct {
@@ -174,19 +197,20 @@ type ProcurementRequestRevision struct {
 }
 
 type ProcurementRfqPublication struct {
-	ID                uuid.UUID
-	Version           int32
-	BuyerID           *int64
-	RequestID         uuid.UUID
-	RequestRevisionID uuid.UUID
-	ApprovalID        uuid.UUID
-	ApprovalVersion   int32
-	State             string
-	SchemaVersion     string
-	ClientRequestID   uuid.UUID
-	PublishedAt       time.Time
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	ID                     uuid.UUID
+	Version                int32
+	BuyerID                *int64
+	RequestID              uuid.UUID
+	RequestRevisionID      uuid.UUID
+	ApprovalID             uuid.UUID
+	ApprovalVersion        int32
+	State                  string
+	SchemaVersion          string
+	ClientRequestID        uuid.UUID
+	PublishedAt            time.Time
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
+	RequesterDeactivatedAt *time.Time
 }
 
 type ProcurementRfqPublicationApproval struct {

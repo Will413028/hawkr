@@ -175,9 +175,9 @@
    "id": "buyer-deleted-waits",
    "stack": "go-integration",
    "file": "backend/internal/modules/ordering/internal/purge/due.go",
-   "old": "o.BuyerDeletedAt != nil || ",
-   "new": "false && o.BuyerDeletedAt != nil || ",
-   "test": "internal/modules/ordering ^TestPurgeAfterBuyerDeletionSkipsTheWaitButNotTheConditions$",
+   "old": "erasable[o.BuyerID] || ",
+   "new": "false && erasable[o.BuyerID] || ",
+   "test": "internal/modules/ordering ^TestAnErasableBuyerSkipsTheWaitButNotTheConditions$",
    "why": "刪帳後仍等 180 天"
   },
   {

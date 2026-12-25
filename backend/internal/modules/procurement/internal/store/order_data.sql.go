@@ -31,6 +31,23 @@ func (q *Queries) ClearAcceptanceOrderData(ctx context.Context, arg ClearAccepta
 	return result.RowsAffected(), nil
 }
 
+const getAcceptanceParties = `-- name: GetAcceptanceParties :one
+SELECT a.request_id, a.buyer_id, a.store_id FROM procurement.buyer_quote_acceptances a WHERE a.id = $1
+`
+
+type GetAcceptancePartiesRow struct {
+	RequestID uuid.UUID
+	BuyerID   *int64
+	StoreID   int64
+}
+
+func (q *Queries) GetAcceptanceParties(ctx context.Context, acceptanceID uuid.UUID) (GetAcceptancePartiesRow, error) {
+	row := q.db.QueryRow(ctx, getAcceptanceParties, acceptanceID)
+	var i GetAcceptancePartiesRow
+	err := row.Scan(&i.RequestID, &i.BuyerID, &i.StoreID)
+	return i, err
+}
+
 const listUnclearedAcceptanceIDs = `-- name: ListUnclearedAcceptanceIDs :many
 SELECT id FROM procurement.buyer_quote_acceptances
 WHERE order_data_cleared_at IS NULL AND id > $1

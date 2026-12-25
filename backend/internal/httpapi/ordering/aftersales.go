@@ -184,7 +184,19 @@ func toAfterSale(o modordering.Order, a modordering.AfterSale, refunds map[uuid.
 			ClosedAt: optionalTime(n.ClosedAt), RefundAmount: amounts.Opt(n.RefundAmount), Refund: refund,
 		}}
 	}
+	if o.PersonalDataClearedAt != nil {
+		dropAfterSalePersonalData(out)
+	}
 	return out, amounts.Err()
+}
+
+func dropAfterSalePersonalData(out *pb.AfterSale) {
+	if r := out.GetReturnRequest(); r != nil {
+		r.Description, r.ReturnAddress, r.Evidence, r.ReturnLabelUrl = "", nil, nil, ""
+	}
+	if n := out.GetNotReceivedReport(); n != nil {
+		n.Description = ""
+	}
 }
 
 func toSellerRefund(o modordering.Order, r modordering.SellerRefund, refunds map[uuid.UUID][]modordering.OrderRefund) (*pb.SellerRefund, error) {

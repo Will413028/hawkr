@@ -18,11 +18,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 )
 
-func subscribeProcurement(bus *events.Bus, d *db.DB, queue jobs.Enqueuer, assets procurement.MediaAssets, log *slog.Logger) {
-	deps := procurementServeDeps(d, nil, nil, nil, nil, nil, assets, bus, log)
+func subscribeProcurement(bus *events.Bus, d *db.DB, queue jobs.Enqueuer, runs procurement.JobQueue, assets procurement.MediaAssets, log *slog.Logger) {
+	deps := procurementServeDeps(d, runs, nil, nil, nil, nil, assets, bus, log)
 	deps.Enqueuer = queue
 	m := procurement.New(deps)
 	events.Subscribe(bus, m.OnBuyerDeleted)
+	events.SubscribeNamed(bus, "procurement.buyer_erasable", m.OnBuyerErasable)
 	events.SubscribeNamed(bus, "procurement.order_personal_data_cleared", m.OnOrderPersonalDataCleared)
 	events.Subscribe(bus, m.OnOrderCancelled)
 }

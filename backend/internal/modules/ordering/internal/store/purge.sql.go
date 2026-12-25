@@ -93,6 +93,30 @@ func (q *Queries) ListClearedQuoteAcceptances(ctx context.Context, acceptanceIds
 	return items, nil
 }
 
+const listErasableBuyersAmong = `-- name: ListErasableBuyersAmong :many
+SELECT e.buyer_id::bigint AS buyer_id FROM buyer.pub_erasable_buyers() e WHERE e.buyer_id = ANY ($1::bigint[])
+`
+
+func (q *Queries) ListErasableBuyersAmong(ctx context.Context, buyerIds []int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listErasableBuyersAmong, buyerIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOrderIDsWithOpenAfterSale = `-- name: ListOrderIDsWithOpenAfterSale :many
 SELECT DISTINCT a.order_id
 FROM ordering.after_sale_cases a
@@ -126,7 +150,7 @@ WHERE o.status IN ('COMPLETED', 'CANCELLED')
   AND o.personal_data_cleared_at IS NULL
   AND o.id > $1
   AND ($2::bigint = 0 OR o.buyer_id = $2::bigint)
-  AND (o.buyer_deleted_at IS NOT NULL OR COALESCE(o.completed_at, o.cancelled_at) <= $3::timestamptz)
+  AND (o.buyer_id IN (SELECT e.buyer_id FROM buyer.pub_erasable_buyers() e) OR COALESCE(o.completed_at, o.cancelled_at) <= $3::timestamptz)
   AND NOT EXISTS (SELECT 1 FROM ordering.after_sale_cases a WHERE a.order_id = o.id AND a.is_open)
 ORDER BY o.id ASC
 LIMIT $4::int

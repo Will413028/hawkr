@@ -33,6 +33,40 @@ func NewResolver(b *buyer.Module, s *seller.Module, reporters CaseReporters) Res
 	return resolver{buyers: b, stores: s, reporters: reporters}
 }
 
+func (r resolver) Retained() registry.Resolver { return retainedResolver{r} }
+
+type retainedResolver struct{ resolver }
+
+func (r retainedResolver) BuyerAccounts(ctx context.Context, buyerIDs []int64) (map[int64]int64, error) {
+	out := make(map[int64]int64, len(buyerIDs))
+	for _, id := range buyerIDs {
+		account, err := r.buyers.AccountIDByBuyerID(ctx, id)
+		if apperr.KindOf(err) == apperr.KindNotFound {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[id] = account
+	}
+	return out, nil
+}
+
+func (r retainedResolver) StoreAccounts(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {
+	out := make(map[int64]int64, len(storeIDs))
+	for _, id := range storeIDs {
+		st, err := r.stores.Store(ctx, id)
+		if apperr.KindOf(err) == apperr.KindNotFound {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[id] = st.AccountID
+	}
+	return out, nil
+}
+
 func (r resolver) BuyerAccounts(ctx context.Context, buyerIDs []int64) (map[int64]int64, error) {
 	return r.buyers.ResolvePrincipals(ctx, buyerIDs)
 }

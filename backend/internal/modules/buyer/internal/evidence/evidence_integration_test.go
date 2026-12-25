@@ -39,6 +39,13 @@ func (f *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
 	return nil
 }
 
+func testParties() preservation.PartyAccounts {
+	return preservation.PartyAccounts{
+		Buyer: func(_ context.Context, id int64) (int64, error) { return id + 1000, nil },
+		Store: func(_ context.Context, id int64) (int64, error) { return id + 2000, nil },
+	}
+}
+
 var now = time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
 
 type world struct {
@@ -55,7 +62,7 @@ func newWorld(t *testing.T) *world {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 	))
 	fake := &fakeMedia{}
-	return &world{t: t, d: d, media: fake, service: evidence.New(d, fake, func() time.Time { return now }, uuid.NewV7)}
+	return &world{t: t, d: d, media: fake, service: evidence.New(d, fake, testParties(), func() time.Time { return now }, uuid.NewV7)}
 }
 
 func (w *world) insert(buyerID int64, secure ...uuid.UUID) uuid.UUID {
@@ -130,5 +137,36 @@ func TestPurgeForBuyerDeletesOnlyThatBuyersUnheldSnapshots(t *testing.T) {
 	}
 	if err := w.service.PurgeForBuyer(context.Background(), 7); err == nil {
 		t.Fatal("PurgeForBuyer ran without the caller's transaction")
+	}
+}
+
+func TestCleanupKeepsSnapshotsOfAHeldPartyUntilReleased(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		subject preservation.Subject
+		owner   preservation.Owner
+	}{
+		{"author account", preservation.Subject{Kind: preservation.SubjectAccount, ID: 1002}, preservation.OwnerIdentity},
+	} {
+		w := newWorld(t)
+		ctx := context.Background()
+		id := w.insert(2)
+		registry := preservation.New(w.d, time.Now)
+		holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
+		if err := w.d.InTx(ctx, func(ctx context.Context) error {
+			return registry.PlaceSubject(ctx, tc.subject, holder, preservation.Indefinite())
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := w.service.Cleanup(ctx); err != nil || n != 0 || !w.exists(id) {
+			t.Fatalf("%s held: n=%d err=%v", tc.name, n, err)
+		}
+		if err := w.d.InTx(ctx, func(ctx context.Context) error { return registry.Release(ctx, tc.owner, holder) }); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := w.service.Cleanup(ctx); err != nil || n != 1 || w.exists(id) {
+			t.Fatalf("%s released: n=%d err=%v", tc.name, n, err)
+		}
 	}
 }

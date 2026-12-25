@@ -13,11 +13,11 @@ import (
 )
 
 const claimEvidenceSnapshotsOfAuthor = `-- name: ClaimEvidenceSnapshotsOfAuthor :many
-SELECT id, content
-FROM social.evidence_snapshots
-WHERE author_kind = $1 AND author_id = $2 AND id > $3
-ORDER BY id
-FOR UPDATE SKIP LOCKED
+SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE 0 END)::bigint AS author_buyer_id
+FROM social.evidence_snapshots s
+WHERE s.author_kind = $1 AND s.author_id = $2 AND s.id > $3
+ORDER BY s.id
+FOR UPDATE OF s SKIP LOCKED
 LIMIT $4
 `
 
@@ -29,8 +29,10 @@ type ClaimEvidenceSnapshotsOfAuthorParams struct {
 }
 
 type ClaimEvidenceSnapshotsOfAuthorRow struct {
-	ID      uuid.UUID
-	Content []byte
+	ID            uuid.UUID
+	Content       []byte
+	StoreID       int64
+	AuthorBuyerID int64
 }
 
 func (q *Queries) ClaimEvidenceSnapshotsOfAuthor(ctx context.Context, arg ClaimEvidenceSnapshotsOfAuthorParams) ([]ClaimEvidenceSnapshotsOfAuthorRow, error) {
@@ -47,7 +49,12 @@ func (q *Queries) ClaimEvidenceSnapshotsOfAuthor(ctx context.Context, arg ClaimE
 	items := []ClaimEvidenceSnapshotsOfAuthorRow{}
 	for rows.Next() {
 		var i ClaimEvidenceSnapshotsOfAuthorRow
-		if err := rows.Scan(&i.ID, &i.Content); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Content,
+			&i.StoreID,
+			&i.AuthorBuyerID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -59,11 +66,11 @@ func (q *Queries) ClaimEvidenceSnapshotsOfAuthor(ctx context.Context, arg ClaimE
 }
 
 const claimOldEvidenceSnapshots = `-- name: ClaimOldEvidenceSnapshots :many
-SELECT id, content
-FROM social.evidence_snapshots
-WHERE created_at <= $1 AND id > $2
-ORDER BY id
-FOR UPDATE SKIP LOCKED
+SELECT s.id, s.content, s.store_id, (CASE WHEN s.author_kind = 'BUYER' THEN s.author_id ELSE 0 END)::bigint AS author_buyer_id
+FROM social.evidence_snapshots s
+WHERE s.created_at <= $1 AND s.id > $2
+ORDER BY s.id
+FOR UPDATE OF s SKIP LOCKED
 LIMIT $3
 `
 
@@ -74,8 +81,10 @@ type ClaimOldEvidenceSnapshotsParams struct {
 }
 
 type ClaimOldEvidenceSnapshotsRow struct {
-	ID      uuid.UUID
-	Content []byte
+	ID            uuid.UUID
+	Content       []byte
+	StoreID       int64
+	AuthorBuyerID int64
 }
 
 func (q *Queries) ClaimOldEvidenceSnapshots(ctx context.Context, arg ClaimOldEvidenceSnapshotsParams) ([]ClaimOldEvidenceSnapshotsRow, error) {
@@ -87,7 +96,12 @@ func (q *Queries) ClaimOldEvidenceSnapshots(ctx context.Context, arg ClaimOldEvi
 	items := []ClaimOldEvidenceSnapshotsRow{}
 	for rows.Next() {
 		var i ClaimOldEvidenceSnapshotsRow
-		if err := rows.Scan(&i.ID, &i.Content); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Content,
+			&i.StoreID,
+			&i.AuthorBuyerID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

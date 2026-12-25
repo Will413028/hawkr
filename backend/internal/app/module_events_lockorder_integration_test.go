@@ -143,13 +143,14 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	orderingWorkspace.bind(notificationModule)
 	procurementDeps := procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, queue, orderingModule, med, logger)
 	procurementDeps.Buyers = buyers
+	procurementDeps.Parties = accountParties(sellers, buyers)
 	procurementModule := procurement.New(procurementDeps)
 	assistantRetention := newAssistantRetention(d, queue, buyers, logger)
 	if err := subscribeAppEvents(appEventWiring{
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Cart: newCart(d, queue, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Assistant: assistantRetention, Notification: notificationModule, Media: med, Ordering: orderingModule,
+			Moderation: moderationModule.Retention(), Assistant: assistantRetention, Notification: notificationModule, Media: med, Ordering: orderingModule, Runs: queue,
 		},
 		Buyer: buyers, Seller: sellers, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}); err != nil {

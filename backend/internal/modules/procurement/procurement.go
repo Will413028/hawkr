@@ -34,6 +34,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -93,6 +94,8 @@ type Deps struct {
 	Events *events.Bus
 
 	Media MediaAssets
+
+	Parties preservation.PartyAccounts
 }
 
 type MediaAssets = refimage.Media
@@ -140,6 +143,19 @@ func (noBuyers) LockNotClosed(context.Context, int64) error {
 	return errors.New("procurement：SubmitTurn 需要 Deps.Buyers")
 }
 
+func asOpenBuyer[T any](ctx context.Context, m *Module, buyerID int64, fn func(context.Context) (T, error)) (T, error) {
+	var out T
+	err := m.db.InTx(ctx, func(ctx context.Context) error {
+		if err := m.buyers.LockNotClosed(ctx, buyerID); err != nil {
+			return err
+		}
+		var err error
+		out, err = fn(ctx)
+		return err
+	})
+	return out, err
+}
+
 type ProductSearcher = candidate.Searcher
 
 type (
@@ -180,6 +196,9 @@ type Module struct {
 	rfq        rfq.Service
 	quotes     quote.Service
 	sellers    sellerside.Service
+
+	db     *db.DB
+	buyers turn.Buyers
 }
 
 func New(d Deps) *Module {
@@ -215,10 +234,11 @@ func New(d Deps) *Module {
 		canceller:  run.Canceller{DB: d.DB, Ledger: ledger, Jobs: d.Jobs},
 		hub:        hub,
 		watcher:    run.Watcher{DB: d.DB, Hub: hub, Window: WatchWindow},
-		retention:  retention.New(retention.Deps{DB: d.DB, Media: d.Media, Jobs: d.Enqueuer, Orders: d.Orders, Canceller: run.Canceller{DB: d.DB, Ledger: ledger, Jobs: d.Jobs}, Logger: d.Logger, Now: d.Now}),
+		retention:  retention.New(retention.Deps{DB: d.DB, Media: d.Media, Jobs: d.Enqueuer, Orders: d.Orders, Canceller: run.Canceller{DB: d.DB, Ledger: ledger, Jobs: d.Jobs}, Logger: d.Logger, Now: d.Now, Parties: d.Parties}),
 		reconciler: run.Reconciler{DB: d.DB, Ledger: ledger, Logger: d.Logger},
-		purger:     run.Purger{DB: d.DB, Ledger: ledger},
+		purger:     run.Purger{DB: d.DB, Ledger: ledger, Parties: d.Parties},
 	}
+	m.db, m.buyers = d.DB, buyers
 	m.turns = turn.Submitter{Submitter: m.submitter, Quota: quota, Buyers: buyers}
 	m.searcher = search.Starter{Submitter: m.submitter}
 	m.selector = search.Selector{DB: d.DB, Now: d.Now}
@@ -304,7 +324,11 @@ func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 }
 
 func (m *Module) OnBuyerDeleted(ctx context.Context, e BuyerDeleted) error {
-	return m.retention.OnBuyerDeleted(ctx, e.BuyerID)
+	return m.retention.StopBuyer(ctx, e.BuyerID)
+}
+
+func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
+	return m.retention.EnqueueErase(ctx, e.BuyerID)
 }
 
 func (m *Module) OnOrderCancelled(ctx context.Context, e ordering.OrderCancelled) error {
@@ -360,13 +384,14 @@ type StartCandidateSearchInput = search.StartInput
 type CandidateSearchStarted = search.Started
 
 func (m *Module) StartCandidateSearch(ctx context.Context, in StartCandidateSearchInput) (CandidateSearchStarted, error) {
-	return m.searcher.Start(ctx, in)
+	return asOpenBuyer(ctx, m, in.BuyerID, func(ctx context.Context) (CandidateSearchStarted, error) { return m.searcher.Start(ctx, in) })
 }
 
 type ToggleSelectionInput = search.SelectInput
 
 func (m *Module) ToggleSelection(ctx context.Context, in ToggleSelectionInput) error {
-	return m.selector.Select(ctx, in)
+	_, err := asOpenBuyer(ctx, m, in.BuyerID, func(ctx context.Context) (struct{}, error) { return struct{}{}, m.selector.Select(ctx, in) })
+	return err
 }
 
 type SubmitAnswerInput = turn.AnswerSlotInput
@@ -383,11 +408,11 @@ func (m *Module) ReferenceImages(ctx context.Context, buyerID int64, ids []uuid.
 type RewindInput = turn.RewindInput
 
 func (m *Module) SubmitAnswer(ctx context.Context, in SubmitAnswerInput) ([]byte, error) {
-	return m.direct.Answer(ctx, in)
+	return asOpenBuyer(ctx, m, in.BuyerID, func(ctx context.Context) ([]byte, error) { return m.direct.Answer(ctx, in) })
 }
 
 func (m *Module) Rewind(ctx context.Context, in RewindInput) ([]byte, error) {
-	return m.direct.Rewind(ctx, in)
+	return asOpenBuyer(ctx, m, in.BuyerID, func(ctx context.Context) ([]byte, error) { return m.direct.Rewind(ctx, in) })
 }
 
 type ResumeRunInput = turn.ResumeInput
@@ -395,7 +420,7 @@ type ResumeRunInput = turn.ResumeInput
 type ResumeRunResult = turn.Resumed
 
 func (m *Module) ResumeRun(ctx context.Context, in ResumeRunInput) (ResumeRunResult, error) {
-	return m.resumer.Resume(ctx, in)
+	return asOpenBuyer(ctx, m, in.BuyerID, func(ctx context.Context) (ResumeRunResult, error) { return m.resumer.Resume(ctx, in) })
 }
 
 type (
@@ -517,11 +542,11 @@ func (m *Module) PreviewRfqPrice(ctx context.Context, in PreviewRfqPriceInput) (
 }
 
 func (m *Module) PreviewRfqPublication(ctx context.Context, in PreviewRfqPublicationInput) (PublicationPreview, error) {
-	return m.rfq.PreviewPublication(ctx, in)
+	return asOpenBuyer(ctx, m, in.BuyerID, func(ctx context.Context) (PublicationPreview, error) { return m.rfq.PreviewPublication(ctx, in) })
 }
 
 func (m *Module) ExecuteRfqPublication(ctx context.Context, in ExecuteRfqPublicationInput) (Publication, error) {
-	return m.rfq.ExecutePublication(ctx, in)
+	return asOpenBuyer(ctx, m, in.BuyerID, func(ctx context.Context) (Publication, error) { return m.rfq.ExecutePublication(ctx, in) })
 }
 
 type (
@@ -561,11 +586,15 @@ func (m *Module) ListSellerResponses(ctx context.Context, in ListSellerResponses
 }
 
 func (m *Module) PutShortlistEntry(ctx context.Context, buyerID int64, requestID, sellerResponseID uuid.UUID, version int32) (ShortlistEntry, error) {
-	return m.quotes.PutShortlist(ctx, buyerID, requestID, sellerResponseID, version)
+	return asOpenBuyer(ctx, m, buyerID, func(ctx context.Context) (ShortlistEntry, error) {
+		return m.quotes.PutShortlist(ctx, buyerID, requestID, sellerResponseID, version)
+	})
 }
 
 func (m *Module) DeleteShortlistEntry(ctx context.Context, buyerID int64, requestID, sellerResponseID uuid.UUID, version int32) (ShortlistEntry, error) {
-	return m.quotes.DeleteShortlist(ctx, buyerID, requestID, sellerResponseID, version)
+	return asOpenBuyer(ctx, m, buyerID, func(ctx context.Context) (ShortlistEntry, error) {
+		return m.quotes.DeleteShortlist(ctx, buyerID, requestID, sellerResponseID, version)
+	})
 }
 
 func (m *Module) PreviewQuoteCheckout(ctx context.Context, in PreviewQuoteCheckoutInput) (QuoteCheckout, error) {

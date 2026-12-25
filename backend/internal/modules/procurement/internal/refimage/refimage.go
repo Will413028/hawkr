@@ -16,6 +16,7 @@ import (
 type Media interface {
 	Confirm(ctx context.Context, uploader media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error)
 	MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error
+	CopyToSecure(ctx context.Context, uploader media.Uploader, sourceID uuid.UUID) (uuid.UUID, error)
 }
 
 func Of(ids []uuid.UUID) []model.ReferenceImage {
@@ -76,7 +77,7 @@ func OfBuyer(ctx context.Context, q *store.Queries, buyerID int64, ids []uuid.UU
 func keysOf(rows []store.ProcurementRequestReferenceImage) map[uuid.UUID]string {
 	keys := make(map[uuid.UUID]string, len(rows))
 	for _, row := range rows {
-		if row.DeletedAt == nil {
+		if row.DeletedAt == nil && !row.PublicWithdrawn {
 			keys[row.ID] = row.ObjectKey
 		}
 	}
@@ -91,8 +92,8 @@ func DeleteOfRequest(ctx context.Context, q *store.Queries, m Media, requestID u
 	return markDeleted(ctx, m, assets)
 }
 
-func DeleteOfBuyer(ctx context.Context, q *store.Queries, m Media, buyerID int64, now time.Time) (int64, error) {
-	assets, err := q.DeleteBuyerReferenceImages(ctx, store.DeleteBuyerReferenceImagesParams{BuyerID: &buyerID, Now: &now})
+func DeleteOfBuyer(ctx context.Context, q *store.Queries, m Media, buyerID int64, kept []uuid.UUID, now time.Time) (int64, error) {
+	assets, err := q.DeleteBuyerReferenceImages(ctx, store.DeleteBuyerReferenceImagesParams{BuyerID: &buyerID, KeptRequests: kept, Now: &now})
 	if err != nil {
 		return 0, fmt.Errorf("refimage：刪除買家 %d 的參考圖：%w", buyerID, err)
 	}

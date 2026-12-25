@@ -57,6 +57,9 @@ func withScreenStubs(d catalog.Deps) catalog.Deps {
 	if d.MatchCandidates == nil {
 		d.MatchCandidates = noCatalogMatcher{}
 	}
+	if d.StoreAccount == nil {
+		d.StoreAccount = func(_ context.Context, storeID int64) (int64, error) { return storeID, nil }
+	}
 	if d.LockStoreNotRetired == nil {
 		d.LockStoreNotRetired = func(context.Context, int64) error { return nil }
 	}

@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 const retention = 180 * 24 * time.Hour
@@ -134,6 +135,7 @@ func setupPurge(t *testing.T) *purgeFixture {
 		return nil
 	})
 	events.Subscribe(base.bus, f.module.OnBuyerDeleted)
+	events.Subscribe(base.bus, f.module.OnBuyerErasable)
 	return f
 }
 
@@ -493,7 +495,7 @@ func TestPurgeCountsFromTheLatestEnd(t *testing.T) {
 	f.assertLockOrderClean(t)
 }
 
-func TestPurgeAfterBuyerDeletionSkipsTheWaitButNotTheConditions(t *testing.T) {
+func TestAnErasableBuyerSkipsTheWaitButNotTheConditions(t *testing.T) {
 	t.Parallel()
 	f := setupPurge(t)
 	ctx := context.Background()
@@ -508,10 +510,21 @@ func TestPurgeAfterBuyerDeletionSkipsTheWaitButNotTheConditions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if n := f.jobCount(t, purge.KindPurgePersonalData); n != 0 {
+		t.Fatalf("purge jobs after deactivation = %d, want 0", n)
+	}
+	now := at.Add(time.Hour)
+	f.purgeAt(t, now)
+	f.wantCleared(t, "deactivated but not yet erasable", settled.ID, false)
+	f.makeErasable(t, settled.Owner.BuyerID)
+	for range 2 {
+		if err := publishInTx(ctx, f.d, f.bus, buyer.BuyerErasable{BuyerID: settled.Owner.BuyerID, AccountID: settled.Owner.AccountID}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if n := f.jobCount(t, purge.KindPurgePersonalData); n != 1 {
 		t.Fatalf("purge jobs = %d, want 1", n)
 	}
-	now := at.Add(time.Hour)
 	f.purgeAt(t, now)
 	f.wantCleared(t, "settled order of the deleted buyer", settled.ID, true)
 	f.wantCleared(t, "open order of the deleted buyer", open.ID, false)
@@ -521,6 +534,110 @@ func TestPurgeAfterBuyerDeletionSkipsTheWaitButNotTheConditions(t *testing.T) {
 	f.purgeAt(t, now)
 	f.wantCleared(t, "closed afterwards", open.ID, true)
 	f.assertLockOrderClean(t)
+}
+
+func (f *purgeFixture) makeErasable(t *testing.T, buyerID int64) {
+	t.Helper()
+	f.exec(t, `UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now(), erasable_at = now() WHERE buyer_id = $1`, buyerID)
+}
+
+func (f *purgeFixture) hold(t *testing.T, subject preservation.Subject) (release func()) {
+	t.Helper()
+	ctx := context.Background()
+	registry := preservation.New(f.d, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
+	if err := f.d.InTx(ctx, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, subject, holder, preservation.Indefinite())
+	}); err != nil {
+		t.Fatal(err)
+	}
+	owner := preservation.OwnerIdentity
+	if subject.Kind == preservation.SubjectStore {
+		owner = preservation.OwnerSeller
+	}
+	return func() {
+		if err := f.d.InTx(ctx, func(ctx context.Context) error { return registry.Release(ctx, owner, holder) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func (f *purgeFixture) storeAccount(t *testing.T, storeID int64) int64 {
+	t.Helper()
+	st, err := f.sellers.Store(context.Background(), storeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st.AccountID
+}
+
+func TestPurgeKeepsAnOrderWhileEitherPartyIsHeld(t *testing.T) {
+	t.Parallel()
+	f := setupPurge(t)
+	held, at := f.completedOrder(t, "purge-held")
+	free, _ := f.completedOrder(t, "purge-held-free")
+	expired := at.Add(retention)
+	release := f.hold(t, preservation.Subject{Kind: preservation.SubjectAccount, ID: held.Owner.AccountID})
+	f.purgeAt(t, expired)
+	f.wantCleared(t, "buyer account held", held.ID, false)
+	f.wantCleared(t, "order behind the held one", free.ID, true)
+	release()
+	f.purgeAt(t, expired)
+	f.wantCleared(t, "buyer account released", held.ID, true)
+
+	for name, subject := range map[string]func(o fulfillmentOrder) preservation.Subject{
+		"store": func(o fulfillmentOrder) preservation.Subject {
+			return preservation.Subject{Kind: preservation.SubjectStore, ID: o.StoreID}
+		},
+		"store owner account": func(o fulfillmentOrder) preservation.Subject {
+			return preservation.Subject{Kind: preservation.SubjectAccount, ID: f.storeAccount(t, o.StoreID)}
+		},
+	} {
+		o, completedAt := f.completedOrder(t, "purge-held-"+strings.ReplaceAll(name, " ", "-"))
+		release := f.hold(t, subject(o))
+		f.purgeAt(t, completedAt.Add(retention))
+		f.wantCleared(t, name+" held", o.ID, false)
+		release()
+		f.purgeAt(t, completedAt.Add(retention))
+		f.wantCleared(t, name+" released", o.ID, true)
+	}
+	f.assertLockOrderClean(t)
+}
+
+func TestADeletedBuyersSettledOrderLooksClearedToTheStoreWhileTheDataStays(t *testing.T) {
+	t.Parallel()
+	f := setupPurge(t)
+	ctx := context.Background()
+	o, at := f.completedOrder(t, "purge-hidden")
+	release := f.hold(t, preservation.Subject{Kind: preservation.SubjectAccount, ID: o.Owner.AccountID})
+	defer release()
+	if err := publishInTx(ctx, f.d, f.bus, buyer.BuyerDeleted{EventID: uuid.NewV7(), BuyerID: o.Owner.BuyerID, AccountID: o.Owner.AccountID, OccurredAt: at}); err != nil {
+		t.Fatal(err)
+	}
+	seller, err := f.module.SellerOrderView(ctx, o.StoreID, o.No)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := f.module.ListSellerOrders(ctx, o.StoreID, SellerOrderFilter{}, nil, 20)
+	if err != nil || len(page.Orders) == 0 {
+		t.Fatalf("page = %+v, %v", page, err)
+	}
+	one, err := f.module.StoreOrder(ctx, o.StoreID, o.No)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, got := range map[string]Order{"view": seller.Order, "list": page.Orders[0], "order": one} {
+		if got.PersonalDataClearedAt == nil || got.Recipient.Name != "" || got.Recipient.Phone != "" || len(got.Recipient.Address.Lines) != 0 || got.BuyerNote != "" {
+			t.Errorf("%s shows the deleted buyer: %+v", name, got)
+		}
+	}
+	admin, err := f.module.AdminOrderView(ctx, o.No)
+	if err != nil || admin.PersonalDataClearedAt != nil || admin.Recipient.Name == "" {
+		t.Fatalf("admin keeps seeing the data: %+v, %v", admin.Order, err)
+	}
+	if got := f.scalar(t, "SELECT (receiver_name IS NOT NULL)::text FROM ordering.orders WHERE id = $1", o.ID); got != "true" {
+		t.Fatal("the data must stay")
+	}
 }
 
 func TestPurgeKeepsGoingAfterOneOrderFailsAndRollsThatOneBack(t *testing.T) {

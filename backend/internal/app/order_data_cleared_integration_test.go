@@ -58,7 +58,7 @@ func (w *quoteWorld) workClearJobs() {
 	stopped := make(chan error, 1)
 	go func() { stopped <- worker.Run(runCtx) }()
 	deadline := time.Now().Add(30 * time.Second)
-	for w.count(clearAcceptanceJobs+" AND (attempt = 0 OR state = 'running')") != 0 && time.Now().Before(deadline) {
+	for w.count(clearAcceptanceJobs+" AND (attempt = 0 OR state = 'running')")+w.count(procurementBuyerJobs+" AND (attempt = 0 OR state = 'running')") != 0 && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	cancel()
@@ -93,7 +93,16 @@ func (w *quoteWorld) deleteBuyerAccount() {
 		if err := w.ordering.OnBuyerDeleted(ctx, e); err != nil {
 			return err
 		}
-		return w.procurement.OnBuyerDeleted(ctx, e)
+		return events.Publish(ctx, w.modules.bus, e)
+	}))
+	_, err := w.d.Pool().Exec(w.ctx, `UPDATE buyer.buyers SET status = 'CLOSED', deleted_at = now(), erasable_at = now() WHERE buyer_id = $1`, w.buyerID)
+	w.must(err)
+	w.must(w.d.InTx(w.ctx, func(ctx context.Context) error {
+		e := buyer.BuyerErasable{BuyerID: w.buyerID}
+		if err := w.ordering.OnBuyerErasable(ctx, e); err != nil {
+			return err
+		}
+		return events.Publish(ctx, w.modules.bus, e)
 	}))
 }
 
@@ -229,6 +238,8 @@ func TestOnlyAQuoteOrderQueuesTheAcceptanceDataClearOncePerAcceptance(t *testing
 	}
 }
 
+const procurementBuyerJobs = "river.river_job WHERE kind IN ('procurement.purge_buyer', 'procurement.hide_buyer')"
+
 const sweepJobs = "river.river_job WHERE kind = 'procurement.clear_acceptance_sweep'"
 
 func (w *quoteWorld) workSweep() {
@@ -238,6 +249,7 @@ func (w *quoteWorld) workSweep() {
 	logger := slog.New(slog.DiscardHandler)
 	deps := procurementServeDeps(w.d, queue, w.modules.buyers, w.sellers, w.ordering, w.modules.buyers, w.media, w.modules.bus, logger)
 	deps.Enqueuer = queue
+	deps.Parties = accountParties(w.sellers, w.modules.buyers)
 	module := procurement.New(deps)
 	workers := river.NewWorkers()
 	module.AddWorkers(workers)

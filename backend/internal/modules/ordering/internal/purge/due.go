@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 type facts struct {
@@ -80,6 +81,10 @@ func (s *Service) due(ctx context.Context, rows []store.OrderingOrder) ([]store.
 	if err != nil {
 		return nil, err
 	}
+	erasable, err := s.erasableBuyers(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
 	now := s.d.Now().UTC()
 	var out []store.OrderingOrder
 	for _, o := range rows {
@@ -87,11 +92,75 @@ func (s *Service) due(ctx context.Context, rows []store.OrderingOrder) ([]store.
 			continue
 		}
 		at, ok := settledAt(o, all[o.ID])
-		if ok && (o.BuyerDeletedAt != nil || !now.Before(at.Add(Retention))) {
+		if ok && (erasable[o.BuyerID] || !now.Before(at.Add(Retention))) {
 			out = append(out, o)
 		}
 	}
 	return out, nil
+}
+
+func (s *Service) erasableBuyers(ctx context.Context, rows []store.OrderingOrder) (map[int64]bool, error) {
+	buyerIDs := make([]int64, len(rows))
+	for i, o := range rows {
+		buyerIDs[i] = o.BuyerID
+	}
+	ids, err := s.q(ctx).ListErasableBuyersAmong(ctx, buyerIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
+}
+
+func (s *Service) HideDeletedBuyers(ctx context.Context, orders ...*model.Order) (map[uuid.UUID]bool, error) {
+	ids := make([]uuid.UUID, len(orders))
+	for i, o := range orders {
+		ids[i] = o.ID
+	}
+	hidden := map[uuid.UUID]bool{}
+	if len(ids) == 0 {
+		return hidden, nil
+	}
+	rows, err := s.q(ctx).ListOrdersByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	var deleted []store.OrderingOrder
+	for _, r := range rows {
+		if r.OrderingOrder.BuyerDeletedAt != nil && r.OrderingOrder.PersonalDataClearedAt == nil {
+			deleted = append(deleted, r.OrderingOrder)
+		}
+	}
+	if len(deleted) == 0 {
+		return hidden, nil
+	}
+	all, err := s.facts(ctx, deleted)
+	if err != nil {
+		return nil, err
+	}
+	at := map[uuid.UUID]*time.Time{}
+	for _, o := range deleted {
+		if _, ok := settledAt(o, all[o.ID]); ok {
+			at[o.ID] = o.BuyerDeletedAt
+		}
+	}
+	for _, o := range orders {
+		if when := at[o.ID]; when != nil {
+			hideRecipient(o, when.UTC())
+			hidden[o.ID] = true
+		}
+	}
+	return hidden, nil
+}
+
+func hideRecipient(o *model.Order, at time.Time) {
+	a := o.Recipient.Address
+	o.Recipient = model.Recipient{Address: postaladdr.Address{RegionCode: a.RegionCode, AdministrativeArea: a.AdministrativeArea, Locality: a.Locality}}
+	o.BuyerNote = ""
+	o.PersonalDataClearedAt = &at
 }
 
 func (s *Service) facts(ctx context.Context, rows []store.OrderingOrder) (map[uuid.UUID]facts, error) {
