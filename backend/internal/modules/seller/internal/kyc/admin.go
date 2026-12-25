@@ -29,7 +29,7 @@ func (s *Service) AdminList(ctx context.Context, in model.KYCListInput) (model.K
 	var status *string
 	if in.Status != nil {
 		if !slices.Contains(model.KYCStatusValues(), *in.Status) || *in.Status == model.KYCStatusDraft {
-			return model.KYCPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "status is invalid").On("Statuses")
+			return model.KYCPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "status is invalid").On("Status")
 		}
 		v := string(*in.Status)
 		status = &v

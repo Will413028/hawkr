@@ -8,6 +8,15 @@
    "new": "text.ProfileStoreNameLength(uitext.ZhTW, ",
    "test": "internal/modules/seller/internal/model ^TestNormalizeAnswersInTheRequestedLocale$",
    "why": "店名長度的使用者句固定成 zh-TW"
+  },
+  {
+   "id": "kyc-list-status-violation-names-another-field",
+   "stack": "go",
+   "file": "backend/internal/modules/seller/internal/kyc/admin.go",
+   "old": "\"status is invalid\").On(\"Status\")",
+   "new": "\"status is invalid\").On(\"Statuses\")",
+   "test": "internal/modules/seller/internal/kyc ^TestListingDraftApplicationsNamesTheStatusField$",
+   "why": "欄位名對不上請求的 status，畫面標不出哪個欄位錯"
   }
  ]
 }
