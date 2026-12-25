@@ -196,20 +196,20 @@ func TestSubmitRequiresAQuote(t *testing.T) {
 }
 
 func TestQuoteAmountsCarryOneCurrencyOrNone(t *testing.T) {
-	none, err := quoteInputFromProto(&pb.SellerQuote{SpecNote: "只有文字"}, "quote")
+	none, err := quoteInputFromProto(context.Background(), &pb.SellerQuote{SpecNote: "只有文字"}, "quote")
 	if err != nil || none.Currency != "" || none.GoodsAmount != 0 || none.TotalAmount != 0 || none.PromisedDeliveryDate != nil || none.ValidDays != 0 {
 		t.Fatalf("沒有金額就沒有幣別：%+v、%v", none, err)
 	}
 	q := wireQuote()
 	q.ShippingAmount = &moneypb.Money{CurrencyCode: "USD", Units: 20}
-	_, err = quoteInputFromProto(q, "quote")
+	_, err = quoteInputFromProto(context.Background(), q, "quote")
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || !strings.Contains(err.Error(), "quote.shipping_amount") {
 		t.Fatalf("表外幣別要指向 quote.shipping_amount：%v", err)
 	}
 	q = wireQuote()
 	q.GoodsAmount = &moneypb.Money{CurrencyCode: "TWD", Units: 1, Nanos: 500_000_000}
-	if _, err := quoteInputFromProto(q, "quote"); err == nil {
+	if _, err := quoteInputFromProto(context.Background(), q, "quote"); err == nil {
 		t.Fatal("超出幣別小數位的金額要被擋")
 	}
 }
@@ -217,7 +217,7 @@ func TestQuoteAmountsCarryOneCurrencyOrNone(t *testing.T) {
 func TestInvalidPromisedDeliveryDateIsAFieldError(t *testing.T) {
 	q := wireQuote()
 	q.PromisedDeliveryDate = &date.Date{Year: 2027, Month: 2, Day: 30}
-	_, err := quoteInputFromProto(q, "quote")
+	_, err := quoteInputFromProto(context.Background(), q, "quote")
 	if err == nil || !strings.Contains(err.Error(), "quote.promised_delivery_date") {
 		t.Fatalf("不存在的日期要指向 quote.promised_delivery_date：%v", err)
 	}

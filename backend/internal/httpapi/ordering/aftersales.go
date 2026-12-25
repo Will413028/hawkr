@@ -524,7 +524,7 @@ func (h *App) RefundReturnWithoutShipping(ctx context.Context, req *connect.Requ
 
 func (h *App) ConfirmReturnReceipt(ctx context.Context, req *connect.Request[pb.ConfirmReturnReceiptRequest]) (*connect.Response[pb.ConfirmReturnReceiptResponse], error) {
 	msg := req.Msg
-	currency, amount, err := rpc.ParseMoney("refund_amount", msg.GetRefundAmount())
+	currency, amount, err := rpc.ParseMoney(ctx, "refund_amount", msg.GetRefundAmount())
 	if err != nil {
 		return nil, err
 	}
@@ -576,7 +576,7 @@ func (h *App) RefundSellerOrder(ctx context.Context, req *connect.Request[pb.Ref
 	if err != nil {
 		return nil, err
 	}
-	currency, amount, err := rpc.ParseMoney("amount", msg.GetAmount())
+	currency, amount, err := rpc.ParseMoney(ctx, "amount", msg.GetAmount())
 	if err != nil {
 		return nil, err
 	}

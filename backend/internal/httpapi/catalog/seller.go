@@ -235,7 +235,7 @@ func (h *App) CreateProduct(ctx context.Context, req *connect.Request[pb.CreateP
 	if err != nil {
 		return nil, err
 	}
-	in, err := toInput(msg.GetProduct())
+	in, err := toInput(ctx, msg.GetProduct())
 	if err != nil {
 		return nil, err
 	}
@@ -276,7 +276,7 @@ func (h *App) UpdateProduct(ctx context.Context, req *connect.Request[pb.UpdateP
 	if msg.GetProduct() == nil {
 		return nil, rpc.DeveloperFieldError("product", "product is required")
 	}
-	in, err := toInput(msg.GetProduct())
+	in, err := toInput(ctx, msg.GetProduct())
 	if err != nil {
 		return nil, err
 	}

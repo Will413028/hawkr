@@ -221,7 +221,7 @@
    "stack": "go",
    "file": "backend/internal/httpapi/imageai/app.go",
    "old": "rpc.CommonFailure(ctx, connect.CodePermissionDenied)",
-   "new": "rpc.Error(connect.CodePermissionDenied, \"no store\")",
+   "new": "rpc.DeveloperError(connect.CodePermissionDenied, \"no store\")",
    "test": "internal/httpapi/imageai ^TestNonSellerPermissionDeniedUsesTheCatalogTextAndItsLocale$",
    "why": "非賣家的 permission_denied 沒有帶共用文案目錄的文字與語系"
   },

@@ -275,7 +275,7 @@ func TestToInputCarriesEveryField(t *testing.T) {
 	low, cmp := int32(7), int64(150)
 	profileID := "42"
 	asset := uuid.UUID{9}
-	in, err := toInput(&pb.ProductInput{
+	in, err := toInput(context.Background(), &pb.ProductInput{
 		Title: "山藥", CategoryId: uuid.UUID{2}.String(), HashtagInputs: []string{"#tea"}, LowStockThreshold: &low, ShippingProfileId: &profileID,
 		Gallery: []*pb.ImageInput{{Source: &pb.ImageInput_StagedToken{StagedToken: "tok"}, Alt: "a"}, {Source: &pb.ImageInput_AssetId{AssetId: asset.String()}}, {}},
 		Description: []*pb.DescriptionBlock{
@@ -306,7 +306,7 @@ func TestToInputCarriesEveryField(t *testing.T) {
 	if in.Axes[0].Name != "色" || s.Option1 != "紅" || s.Option2 != "S" || s.Price != 100 || s.Currency != "TWD" || *s.CompareAtPrice != 150 || s.StockQty != 8 {
 		t.Fatalf("選項與 SKU = %+v %+v", in.Axes, s)
 	}
-	if _, err := toInput(&pb.ProductInput{CategoryId: "nope"}); err == nil {
+	if _, err := toInput(context.Background(), &pb.ProductInput{CategoryId: "nope"}); err == nil {
 		t.Fatal("壞的分類 ID 要回錯誤")
 	}
 }

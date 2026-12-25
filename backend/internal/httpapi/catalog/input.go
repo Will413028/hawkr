@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -16,7 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func toInput(in *pb.ProductInput) (catalog.ProductInput, error) {
+func toInput(ctx context.Context, in *pb.ProductInput) (catalog.ProductInput, error) {
 	out := catalog.ProductInput{Title: in.GetTitle(), Hashtags: in.GetHashtagInputs(), LowStockThreshold: in.LowStockThreshold}
 	if raw := in.ShippingProfileId; raw != nil {
 		id, err := rpc.ParseID("product.shipping_profile_id", *raw)
@@ -51,11 +52,11 @@ func toInput(in *pb.ProductInput) (catalog.ProductInput, error) {
 	}
 	for i, s := range in.GetSkus() {
 		at := fmt.Sprintf("product.skus[%d]", i)
-		currency, price, err := rpc.ParseMoney(at+".price", s.GetPrice())
+		currency, price, err := rpc.ParseMoney(ctx, at+".price", s.GetPrice())
 		if err != nil {
 			return out, err
 		}
-		compareCurrency, compareAt, err := rpc.ParseOptionalMoney(at+".compare_at_price", s.GetCompareAtPrice())
+		compareCurrency, compareAt, err := rpc.ParseOptionalMoney(ctx, at+".compare_at_price", s.GetCompareAtPrice())
 		if err != nil {
 			return out, err
 		}
@@ -136,18 +137,19 @@ func searchInput(l uitext.Locale, rawQuery string, in *pb.ProductFilter) (catalo
 	return f, parts, nil
 }
 
-func ruleFilter(l uitext.Locale, prefix string, in *adminpb.CollectionRuleFilter) (catalog.PublicFilter, error) {
+func ruleFilter(ctx context.Context, prefix string, in *adminpb.CollectionRuleFilter) (catalog.PublicFilter, error) {
+	l := uitext.LocaleFrom(ctx)
 	f, err := sharedFilter(l, prefix, filterFields{
 		categoryIDs: in.GetCategoryIds(), hashtags: in.GetHashtags(), hashtagMatch: in.GetHashtagMatch(), storeIDs: in.GetStoreIds(), onSale: in.GetOnSale(),
 	})
 	if err != nil {
 		return f, err
 	}
-	minCurrency, priceMin, err := rpc.ParseOptionalMoney(prefix+".price_min", in.GetPriceMin())
+	minCurrency, priceMin, err := rpc.ParseOptionalMoney(ctx, prefix+".price_min", in.GetPriceMin())
 	if err != nil {
 		return f, err
 	}
-	maxCurrency, priceMax, err := rpc.ParseOptionalMoney(prefix+".price_max", in.GetPriceMax())
+	maxCurrency, priceMax, err := rpc.ParseOptionalMoney(ctx, prefix+".price_max", in.GetPriceMax())
 	if err != nil {
 		return f, err
 	}

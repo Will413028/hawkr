@@ -168,8 +168,8 @@ plural 分支依語系檢查：zh 只有 `other`；en 是 `one`、`other`（CLDR
 ```go
 // backend/internal/modules/seller/internal/text/text_gen.go（生成）
 package text
-func AppealUnavailableRevoked(l uitext.Locale) string
-func RemediationUnavailableCooldown(l uitext.Locale, a RemediationUnavailableCooldownArgs) string
+func AppealUnavailableRevoked(l uitext.Locale) uitext.Message
+func RemediationUnavailableCooldown(l uitext.Locale, a RemediationUnavailableCooldownArgs) uitext.Message
 type RemediationUnavailableCooldownArgs struct{ Time string } // 已格式化的台北時間
 ```
 

@@ -4,7 +4,7 @@
    "id": "preview-ignores-parse-error",
    "stack": "go",
    "file": "backend/internal/httpapi/bizcalendar/admin.go",
-   "old": "\tif err != nil {\n\t\treturn nil, err\n\t}\n\tslices.SortFunc",
+   "old": "\tif err != nil {\n\t\treturn nil, withSentence(err)\n\t}\n\tslices.SortFunc",
    "new": "\t_ = err\n\tslices.SortFunc",
    "test": "internal/httpapi/bizcalendar ^TestPreviewRejectsWhatImportRejectsWithTheSameMessage$",
    "why": "A file the shared parser rejects is no longer rejected by Preview, so an invalid file previews without the line-numbered error."

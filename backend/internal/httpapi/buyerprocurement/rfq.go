@@ -115,7 +115,7 @@ func (h *App) PreviewRfqPublication(ctx context.Context, req *connect.Request[pb
 		}
 		in.SelectedCandidateIDs = append(in.SelectedCandidateIDs, id)
 	}
-	if in.ResponseDeadline, err = rpc.ParseDate("response_deadline", msg.ResponseDeadline); err != nil {
+	if in.ResponseDeadline, err = rpc.ParseDate(ctx, "response_deadline", msg.ResponseDeadline); err != nil {
 		return nil, err
 	}
 	p, err := h.m.PreviewRfqPublication(ctx, in)

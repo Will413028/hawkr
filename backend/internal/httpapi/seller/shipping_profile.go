@@ -115,13 +115,13 @@ func (h *App) GetMyShippingProfile(ctx context.Context, req *connect.Request[pb.
 	return connect.NewResponse(&pb.GetMyShippingProfileResponse{Profile: msg}), nil
 }
 
-func parseShippingRate(i, j int, rate *pb.ShippingRate) (shipzone.Rate, error) {
+func parseShippingRate(ctx context.Context, i, j int, rate *pb.ShippingRate) (shipzone.Rate, error) {
 	at := func(field string) string { return fmt.Sprintf("profile.zones[%d].rates[%d].%s", i, j, field) }
 	optionID, err := rpc.ParseID(at("option_id"), rate.GetOptionId())
 	if err != nil {
 		return shipzone.Rate{}, err
 	}
-	currency, amount, err := rpc.ParseMoney(at("amount"), rate.GetAmount())
+	currency, amount, err := rpc.ParseMoney(ctx, at("amount"), rate.GetAmount())
 	if err != nil {
 		return shipzone.Rate{}, err
 	}
@@ -141,7 +141,7 @@ func parseShippingRate(i, j int, rate *pb.ShippingRate) (shipzone.Rate, error) {
 		if c.in == nil {
 			continue
 		}
-		cur, v, err := rpc.ParseMoney(at(c.path), c.in)
+		cur, v, err := rpc.ParseMoney(ctx, at(c.path), c.in)
 		if err != nil {
 			return shipzone.Rate{}, err
 		}
@@ -157,10 +157,10 @@ func parseShippingRate(i, j int, rate *pb.ShippingRate) (shipzone.Rate, error) {
 	return out, nil
 }
 
-func parseShippingZone(i int, z *pb.ShippingZone) (shipzone.Zone, error) {
+func parseShippingZone(ctx context.Context, i int, z *pb.ShippingZone) (shipzone.Zone, error) {
 	out := shipzone.Zone{Name: z.GetName(), IsRestOfWorld: z.GetIsRestOfWorld()}
 	for j, r := range z.GetRates() {
-		rate, err := parseShippingRate(i, j, r)
+		rate, err := parseShippingRate(ctx, i, j, r)
 		if err != nil {
 			return shipzone.Zone{}, err
 		}
@@ -174,10 +174,10 @@ func parseShippingZone(i int, z *pb.ShippingZone) (shipzone.Zone, error) {
 	return out, nil
 }
 
-func parseShippingProfileInput(storeID int64, msg *pb.ShippingProfile) (model.ShippingProfileInput, error) {
+func parseShippingProfileInput(ctx context.Context, storeID int64, msg *pb.ShippingProfile) (model.ShippingProfileInput, error) {
 	in := model.ShippingProfileInput{StoreID: storeID, Name: msg.GetName(), IsDefault: msg.GetIsDefault(), HandlingDays: msg.GetHandlingDays()}
 	for i, z := range msg.GetZones() {
-		zone, err := parseShippingZone(i, z)
+		zone, err := parseShippingZone(ctx, i, z)
 		if err != nil {
 			return model.ShippingProfileInput{}, err
 		}
@@ -203,7 +203,7 @@ func (h *App) CreateMyShippingProfile(ctx context.Context, req *connect.Request[
 	if msg == nil {
 		return nil, rpc.DeveloperFieldError("profile", "profile is required")
 	}
-	in, err := parseShippingProfileInput(current.StoreID, msg)
+	in, err := parseShippingProfileInput(ctx, current.StoreID, msg)
 	if err != nil {
 		return nil, err
 	}
@@ -235,7 +235,7 @@ func (h *App) UpdateMyShippingProfile(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	in, err := parseShippingProfileInput(current.StoreID, msg)
+	in, err := parseShippingProfileInput(ctx, current.StoreID, msg)
 	if err != nil {
 		return nil, err
 	}

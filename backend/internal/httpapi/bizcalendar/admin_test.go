@@ -17,6 +17,7 @@ import (
 
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/bizcalendar/v1alpha1/bizcalendarv1alpha1connect"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -87,11 +88,14 @@ func TestImportPassesTheCallerAndProcedureAndMapsTheResult(t *testing.T) {
 func TestImportParseErrorsPointAtTheRequestFields(t *testing.T) {
 	c := newEnv(t, &fakeSource{})
 	for name, tc := range map[string]struct {
-		req   *adminpb.ImportHolidayCalendarRequest
-		field string
+		req      *adminpb.ImportHolidayCalendarRequest
+		field    string
+		sentence string
 	}{
-		"csv":  {&adminpb.ImportHolidayCalendarRequest{Year: 2026, CsvContent: "bad"}, "csv_content"},
-		"year": {&adminpb.ImportHolidayCalendarRequest{Year: 0, CsvContent: "bad"}, "year"},
+		"csv": {&adminpb.ImportHolidayCalendarRequest{Year: 2026, CsvContent: "bad"}, "csv_content",
+			text.BizcalendarHeaderMismatch(text.BizcalendarHeaderMismatchArgs{Line: 1, Header: bizcalendar.OfficeCalendarHeader}).String()},
+		"year": {&adminpb.ImportHolidayCalendarRequest{Year: 0, CsvContent: "bad"}, "year",
+			text.BizcalendarYearRange(text.BizcalendarYearRangeArgs{Min: bizcalendar.MinYear, Max: bizcalendar.MaxYear}).String()},
 	} {
 		_, err := c.ImportHolidayCalendar(context.Background(), connect.NewRequest(tc.req))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -101,20 +105,25 @@ func TestImportParseErrorsPointAtTheRequestFields(t *testing.T) {
 		if !errors.As(err, &ce) {
 			t.Fatalf("%s：不是 connect 錯誤", name)
 		}
-		found := false
+		found, sentence := false, ""
 		for _, d := range ce.Details() {
 			v, verr := d.Value()
 			if verr != nil {
 				t.Fatal(verr)
 			}
-			if br, ok := v.(*errdetails.BadRequest); ok {
-				for _, fv := range br.GetFieldViolations() {
-					found = found || fv.GetField() == tc.field
+			switch v := v.(type) {
+			case *errdetails.LocalizedMessage:
+				sentence = v.GetMessage()
+			case *errdetails.BadRequest:
+				for _, fv := range v.GetFieldViolations() {
+					if fv.GetField() == tc.field {
+						found = fv.GetLocalizedMessage().GetMessage() == tc.sentence
+					}
 				}
 			}
 		}
-		if !found {
-			t.Errorf("%s：BadRequest 沒有指到 %s", name, tc.field)
+		if !found || sentence != tc.sentence || ce.Message() != tc.sentence {
+			t.Errorf("%s：%s 的欄位與頂層要是目錄句 %q，得到 %q（%v）", name, tc.field, tc.sentence, sentence, ce.Details())
 		}
 	}
 }

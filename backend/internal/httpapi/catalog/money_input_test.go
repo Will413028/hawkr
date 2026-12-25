@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -33,7 +34,7 @@ func inputWithSku(sku *pb.SkuInput) *pb.ProductInput {
 
 func TestToInputCarriesMoneyAsMinorUnitsAndCurrency(t *testing.T) {
 	t.Parallel()
-	in, err := toInput(inputWithSku(&pb.SkuInput{Price: twd(100), CompareAtPrice: twd(150)}))
+	in, err := toInput(context.Background(), inputWithSku(&pb.SkuInput{Price: twd(100), CompareAtPrice: twd(150)}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +60,7 @@ func TestToInputRejectsBadMoneyWithTheFieldPath(t *testing.T) {
 		{"compare at currency differs", &pb.SkuInput{Price: twd(5), CompareAtPrice: &moneypb.Money{CurrencyCode: "USD", Units: 9}}, "product.skus[0].compare_at_price"},
 	}
 	for _, c := range cases {
-		_, err := toInput(inputWithSku(c.sku))
+		_, err := toInput(context.Background(), inputWithSku(c.sku))
 		if err == nil {
 			t.Errorf("%s: 沒有被拒絕", c.name)
 			continue
@@ -103,17 +104,17 @@ func TestBuyerFilterScopeBindsTheCurrency(t *testing.T) {
 
 func TestRuleFilterRejectsMismatchedOrUnknownPriceCurrency(t *testing.T) {
 	t.Parallel()
-	f, err := ruleFilter(uitext.ZhTW, "collection.rule_filter", &adminpb.CollectionRuleFilter{PriceMin: twd(10), PriceMax: twd(20)})
+	f, err := ruleFilter(context.Background(), "collection.rule_filter", &adminpb.CollectionRuleFilter{PriceMin: twd(10), PriceMax: twd(20)})
 	if err != nil || f.PriceCurrency != "TWD" || *f.PriceMin != 10 || *f.PriceMax != 20 {
 		t.Fatalf("filter = %+v, %v", f, err)
 	}
-	if f, err = ruleFilter(uitext.ZhTW, "collection.rule_filter", &adminpb.CollectionRuleFilter{}); err != nil || f.PriceCurrency != "" || f.PriceMin != nil {
+	if f, err = ruleFilter(context.Background(), "collection.rule_filter", &adminpb.CollectionRuleFilter{}); err != nil || f.PriceCurrency != "" || f.PriceMin != nil {
 		t.Fatalf("empty filter = %+v, %v", f, err)
 	}
-	if _, err = ruleFilter(uitext.ZhTW, "collection.rule_filter", &adminpb.CollectionRuleFilter{PriceMin: twd(10), PriceMax: &moneypb.Money{CurrencyCode: "USD", Units: 20}}); err == nil {
+	if _, err = ruleFilter(context.Background(), "collection.rule_filter", &adminpb.CollectionRuleFilter{PriceMin: twd(10), PriceMax: &moneypb.Money{CurrencyCode: "USD", Units: 20}}); err == nil {
 		t.Fatal("兩端幣別不同要被拒絕")
 	}
-	if _, err = ruleFilter(uitext.ZhTW, "collection.rule_filter", &adminpb.CollectionRuleFilter{PriceMin: &moneypb.Money{CurrencyCode: "USD", Units: 1}}); err == nil {
+	if _, err = ruleFilter(context.Background(), "collection.rule_filter", &adminpb.CollectionRuleFilter{PriceMin: &moneypb.Money{CurrencyCode: "USD", Units: 1}}); err == nil {
 		t.Fatal("表外幣別要被拒絕")
 	}
 }

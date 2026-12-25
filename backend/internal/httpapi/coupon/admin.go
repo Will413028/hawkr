@@ -105,7 +105,7 @@ func (h *Admin) CreateCampaign(ctx context.Context, req *connect.Request[adminpb
 	if err != nil {
 		return nil, err
 	}
-	spec, currency, err := adminSpecOf(uitext.LocaleFrom(ctx), in)
+	spec, currency, err := adminSpecOf(ctx, in)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +129,8 @@ func (h *Admin) CreateCampaign(ctx context.Context, req *connect.Request[adminpb
 	return connect.NewResponse(&adminpb.CreateCampaignResponse{Campaign: campaign}), nil
 }
 
-func adminSpecOf(l uitext.Locale, in *adminpb.AdminCampaignInput) (coupon.CampaignSpec, string, error) {
+func adminSpecOf(ctx context.Context, in *adminpb.AdminCampaignInput) (coupon.CampaignSpec, string, error) {
+	l := uitext.LocaleFrom(ctx)
 	var cash *pb.CashDiscount
 	var percent *pb.PercentDiscount
 	switch d := in.GetDiscount().(type) {
@@ -138,7 +139,7 @@ func adminSpecOf(l uitext.Locale, in *adminpb.AdminCampaignInput) (coupon.Campai
 	case *adminpb.AdminCampaignInput_Percent:
 		percent = d.Percent
 	}
-	spec, currency, err := discountSpec(in.GetTitle(), cash, percent, in.GetThresholdAmount())
+	spec, currency, err := discountSpec(ctx, in.GetTitle(), cash, percent, in.GetThresholdAmount())
 	if err != nil {
 		return spec, "", err
 	}

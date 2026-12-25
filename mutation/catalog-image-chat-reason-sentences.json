@@ -193,8 +193,8 @@
    "id": "legacy-envelope-message-back-to-developer-message",
    "stack": "go",
    "file": "backend/internal/httpapi/session.go",
-   "old": "\"message\": userMessage(ce)}",
-   "new": "\"message\": ce.Message()}",
+   "old": "\"message\": userMessage(ce, generic)}",
+   "new": "\"message\": func() string { _ = generic; return ce.Message() }()}",
    "test": "internal/httpapi ^TestSuspendedAccountOnLegacyRESTIsDecidedByMethod$",
    "why": "舊 REST 的 403 信封放回英文開發者訊息：舊 client 把它顯示給使用者"
   }

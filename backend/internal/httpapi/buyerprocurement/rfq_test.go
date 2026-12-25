@@ -305,7 +305,7 @@ func TestDateFromProto(t *testing.T) {
 		{"day 0", &date.Date{Year: 2026, Month: 1, Day: 0}, false}, {"year 0", &date.Date{Year: 0, Month: 1, Day: 1}, false}, {"all zero", &date.Date{}, false},
 		{"year 10000", &date.Date{Year: 10000, Month: 1, Day: 1}, false},
 	} {
-		got, err := rpc.ParseDate("response_deadline", tc.in)
+		got, err := rpc.ParseDate(context.Background(), "response_deadline", tc.in)
 		if (err == nil) != tc.ok {
 			t.Errorf("%s：err = %v", tc.name, err)
 			continue

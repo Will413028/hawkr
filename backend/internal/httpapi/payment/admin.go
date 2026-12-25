@@ -376,11 +376,11 @@ func (h *Admin) ListBlockedSettlements(ctx context.Context, req *connect.Request
 }
 
 func (h *Admin) RecordExternalSettlementPayout(ctx context.Context, req *connect.Request[adminpb.RecordExternalSettlementPayoutRequest]) (*connect.Response[adminpb.RecordExternalSettlementPayoutResponse], error) {
-	currency, amount, err := rpc.ParseMoney("expected_amount", req.Msg.GetExpectedAmount())
+	currency, amount, err := rpc.ParseMoney(ctx, "expected_amount", req.Msg.GetExpectedAmount())
 	if err != nil {
 		return nil, err
 	}
-	on, err := rpc.ParseDate("transferred_on", req.Msg.GetTransferredOn())
+	on, err := rpc.ParseDate(ctx, "transferred_on", req.Msg.GetTransferredOn())
 	if err != nil {
 		return nil, err
 	}
@@ -523,7 +523,7 @@ func (h *Admin) RetryPaymentRefund(ctx context.Context, req *connect.Request[adm
 }
 
 func (h *Admin) RecordExternalPaymentRefund(ctx context.Context, req *connect.Request[adminpb.RecordExternalPaymentRefundRequest]) (*connect.Response[adminpb.RecordExternalPaymentRefundResponse], error) {
-	on, err := rpc.ParseDate("transferred_on", req.Msg.GetTransferredOn())
+	on, err := rpc.ParseDate(ctx, "transferred_on", req.Msg.GetTransferredOn())
 	if err != nil {
 		return nil, err
 	}

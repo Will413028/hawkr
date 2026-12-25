@@ -77,7 +77,7 @@
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/conversation/conversation.go",
    "old": "if conv.DeletedAt != nil {\n\t\t\treturn nil\n\t\t}",
-   "new": "if conv.DeletedAt != nil {\n\t\t\treturn apperr.NotFound(\"找不到這個對話\")\n\t\t}",
+   "new": "if conv.DeletedAt != nil {\n\t\t\treturn apperr.DeveloperOnly(apperr.KindNotFound, \"no such conversation\")\n\t\t}",
    "test": "internal/modules/procurement ^TestDeleteConversationCancelsRunsIsIdempotentAndKeepsPublishedRfqs$",
    "why": "已刪除的對話重送刪除回 NOT_FOUND，不是成功"
   },

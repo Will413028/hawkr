@@ -32,7 +32,7 @@
       "stack": "go",
       "file": "backend/internal/httpapi/rpc/errors.go",
       "old": "ce := connect.NewError(code, ae.Cause())",
-      "new": "ce := connect.NewError(code, errors.New(func() string {\n\t\tif m, ok := reasonSentence(uitext.LocaleFrom(ctx), ae.Reason, ae.Metadata); ok {\n\t\t\treturn m.String()\n\t\t}\n\t\treturn ae.Message\n\t}()))",
+      "new": "ce := connect.NewError(code, errors.New(func() string {\n\t\tif m, ok := reasonSentence(uitext.LocaleFrom(ctx), ae.Reason, ae.Metadata); ok {\n\t\t\treturn m.String()\n\t\t}\n\t\treturn ae.Message()\n\t}()))",
       "test": "internal/httpapi/rpc ^TestAReasonErrorKeepsTheDeveloperMessageAcrossLocalesAndLocalizesTheSentence$",
       "why": "Status.message 改回放在地化句子，隨請求語系變"
     },

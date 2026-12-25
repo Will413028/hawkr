@@ -1,6 +1,7 @@
 package sellerprocurement
 
 import (
+	"context"
 	"strconv"
 	"strings"
 
@@ -27,7 +28,7 @@ func codeOf(name, prefix string, zero bool) string {
 	return strings.TrimPrefix(name, prefix)
 }
 
-func quoteAmountsFromProto(q *pb.SellerQuote, prefix string) (currency string, goods, shipping, total int64, err error) {
+func quoteAmountsFromProto(ctx context.Context, q *pb.SellerQuote, prefix string) (currency string, goods, shipping, total int64, err error) {
 	fields := []struct {
 		path string
 		m    *moneypb.Money
@@ -37,7 +38,7 @@ func quoteAmountsFromProto(q *pb.SellerQuote, prefix string) (currency string, g
 		{prefix + ".total_amount", q.GetTotalAmount(), &total},
 	}
 	for _, f := range fields {
-		c, minor, err := rpc.ParseOptionalMoney(f.path, f.m)
+		c, minor, err := rpc.ParseOptionalMoney(ctx, f.path, f.m)
 		if err != nil {
 			return "", 0, 0, 0, err
 		}
@@ -52,12 +53,12 @@ func quoteAmountsFromProto(q *pb.SellerQuote, prefix string) (currency string, g
 	return currency, goods, shipping, total, nil
 }
 
-func quoteInputFromProto(q *pb.SellerQuote, prefix string) (procurement.SellerQuoteInput, error) {
-	currency, goods, shipping, total, err := quoteAmountsFromProto(q, prefix)
+func quoteInputFromProto(ctx context.Context, q *pb.SellerQuote, prefix string) (procurement.SellerQuoteInput, error) {
+	currency, goods, shipping, total, err := quoteAmountsFromProto(ctx, q, prefix)
 	if err != nil {
 		return procurement.SellerQuoteInput{}, err
 	}
-	promised, err := rpc.ParseDate(prefix+".promised_delivery_date", q.GetPromisedDeliveryDate())
+	promised, err := rpc.ParseDate(ctx, prefix+".promised_delivery_date", q.GetPromisedDeliveryDate())
 	if err != nil {
 		return procurement.SellerQuoteInput{}, err
 	}

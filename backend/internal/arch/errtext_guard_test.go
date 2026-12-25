@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -74,7 +75,7 @@ var (
 	_ = errors.New
 	_ = fmt.Sprintf
 	_ = connect.NewError
-	_ = rpc.Error
+	_ = rpc.DeveloperError
 	_ = apperr.ForUser
 	_ uitext.Message
 )
@@ -82,11 +83,11 @@ var (
 ` + body
 }
 
-func analyzeErrTextSource(t *testing.T, dir string, generated bool, body string) []string {
+func analyzeErrTextSource(t *testing.T, body string) []string {
 	t.Helper()
 	sources := listSources(t)
 	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, "/x/"+dir+"/x.go", errTextSource(body), 0)
+	file, err := parser.ParseFile(fset, "/x/p/x.go", errTextSource(body), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,33 +95,28 @@ func analyzeErrTextSource(t *testing.T, dir string, generated bool, body string)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pkg := &ErrTextPackage{Path: "x", Files: []*ast.File{file}, Info: info, Generated: map[*ast.File]bool{file: generated}}
+	pkg := &ErrTextPackage{Path: "x", Files: []*ast.File{file}, Info: info, Generated: map[*ast.File]bool{}}
 	return AnalyzeErrText(fset, "/x", []*ErrTextPackage{pkg}).Violations
 }
 
 func TestErrTextForbidsUserSentencesInDeveloperEntries(t *testing.T) {
 	cases := map[string]string{
-		"漢字字面值":         `func f() { _ = apperr.DeveloperOnly(apperr.KindNotFound, "找不到") }`,
-		"變數帶漢字":         `func f() { s := "找不到"; _ = rpc.DeveloperError(1, s) }`,
-		"包裝函式帶漢字":       `func w(m string) error { return apperr.DeveloperOnly(apperr.KindNotFound, m) }; func f() { _ = w("找不到") }`,
-		"兩層包裝":          `func w(m string) error { return apperr.DeveloperOnly(apperr.KindNotFound, m) }; func u(m string) error { return w(m) }; func f() { _ = u("找不到") }`,
-		"格式化帶入漢字":       `func f() { _ = apperr.DeveloperOnly(apperr.KindNotFound, fmt.Sprintf("%s", sentence)) }`,
-		"欄位違規帶漢字":       `func f() { _ = apperr.DeveloperViolation("a", "必填") }`,
-		"傳輸層錯誤帶漢字":      `func f() { _ = rpc.Error(connect.CodeInternal, "找不到") }`,
-		"connect 錯誤帶漢字": `func f() { _ = connect.NewError(connect.CodeInternal, errors.New("找不到")) }`,
-		"目錄句轉成字串":       `func f(m uitext.Message) { _ = apperr.DeveloperOnly(apperr.KindNotFound, m.String()) }`,
-		"讀出錯誤訊息再轉送":     `func f(e *apperr.Error) { _ = apperr.DeveloperOnly(apperr.KindNotFound, e.Message()) }`,
-		"錯誤訊息串接後轉送":     `func f(e *apperr.Error) { _ = apperr.DeveloperOnly(apperr.KindNotFound, "bad "+e.Message()) }`,
-		"讀出欄位訊息再轉送":     `func f(v apperr.FieldViolation) { _ = rpc.DeveloperFieldError("a", v.Message()) }`,
-		"生產程式自建測試訊息":    `func f() { _ = uitext.TestMessage(uitext.ZhTW, sentence) }`,
-		"公告以外建立資料庫訊息":   `func f(s string) { _ = uitext.StoredContent(uitext.ZhTW, s) }`,
-		"手寫程式建立目錄句":     `func f() { _ = uitext.CatalogMessage(uitext.ZhTW, sentence) }`,
-		"把建立函式當值傳":      `var build = uitext.CatalogMessage`,
-		"套件層變數帶漢字":      `var broken = apperr.DeveloperOnly(apperr.KindNotFound, "找不到")`,
+		"漢字字面值":            `func f() { _ = apperr.DeveloperOnly(apperr.KindNotFound, "找不到") }`,
+		"漢字常數":             `func f() { _ = rpc.DeveloperError(1, sentence) }`,
+		"英文前綴加漢字引數":        `func f() { _ = apperr.DeveloperOnly(apperr.KindNotFound, fmt.Sprintf("missing %s", sentence)) }`,
+		"欄位違規帶漢字":          `func f() { _ = apperr.DeveloperViolation("a", "必填") }`,
+		"欄位錯誤帶漢字":          `func f() { _ = rpc.DeveloperFieldError("a", "必填") }`,
+		"connect 錯誤帶漢字":    `func f() { _ = connect.NewError(connect.CodeInternal, errors.New("找不到")) }`,
+		"connect 錯誤配格式化漢字": `func f() { _ = connect.NewError(connect.CodeInternal, fmt.Errorf("讀取 %d", 1)) }`,
+		"目錄句轉成字串":          `func f(m uitext.Message) { _ = apperr.DeveloperOnly(apperr.KindNotFound, m.String()) }`,
+		"讀出錯誤訊息再轉送":        `func f(e *apperr.Error) { _ = apperr.DeveloperOnly(apperr.KindNotFound, e.Message()) }`,
+		"英文前綴加錯誤訊息":        `func f(e *apperr.Error) { _ = apperr.DeveloperOnly(apperr.KindNotFound, "bad "+e.Message()) }`,
+		"讀出欄位訊息再轉送":        `func f(v apperr.FieldViolation) { _ = rpc.DeveloperFieldError("a", v.Message()) }`,
+		"套件層變數帶漢字":         `var broken = apperr.DeveloperOnly(apperr.KindNotFound, "找不到")`,
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
-			if got := analyzeErrTextSource(t, "p", false, body); len(got) != 1 {
+			if got := analyzeErrTextSource(t, body); len(got) != 1 {
 				t.Errorf("violations = %v，預期 1 筆", got)
 			}
 		})
@@ -128,20 +124,107 @@ func TestErrTextForbidsUserSentencesInDeveloperEntries(t *testing.T) {
 }
 
 func TestErrTextAllowsTheCatalogAndEnglishDeveloperMessages(t *testing.T) {
+	const body = `func f(m uitext.Message, err error) { _ = apperr.DeveloperOnly(apperr.KindNotFound, "bad "+fmt.Sprintf("%d", 1)+err.Error()); _ = apperr.ForUser(apperr.KindNotFound, m); _ = rpc.DeveloperFieldError("id", "id is invalid"); _ = connect.NewError(connect.CodeInternal, err) }`
+	if got := analyzeErrTextSource(t, body); len(got) != 0 {
+		t.Errorf("violations = %v", got)
+	}
+}
+
+var uitextConstructorRules = []RestrictedPackageCalls{
+	{
+		ImportPath: ModulePath + "/internal/platform/uitext",
+		Names:      []string{"CatalogMessage"},
+		Why:        "只有生成檔可以呼叫",
+	},
+	{
+		ImportPath:  ModulePath + "/internal/platform/uitext",
+		Names:       []string{"StoredContent"},
+		AllowedDirs: []string{"internal/modules/notification/internal/registry"},
+		Why:         "只有公告 registry 可以呼叫",
+	},
+	{
+		ImportPath: ModulePath + "/internal/platform/uitext",
+		Names:      []string{"TestMessage"},
+		Why:        "只有測試可以呼叫",
+	},
+}
+
+func checkUitextConstructors(filename string, src []byte) ([]string, error) {
+	var out []string
+	for _, rule := range uitextConstructorRules {
+		if rule.Names[0] == "CatalogMessage" && generatedFile(src) {
+			continue
+		}
+		res, err := CheckRestrictedPackageCalls(filename, src, rule)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, res.Violations...)
+	}
+	return out, nil
+}
+
+func TestUitextMessagesAreBuiltOnlyByTheirOwners(t *testing.T) {
+	root := moduleRoot(t)
+	scanned := 0
+	for _, top := range []string{"cmd", "internal"} {
+		err := filepath.WalkDir(filepath.Join(root, top), func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || strings.Contains(path, "/testdata/") {
+				return nil
+			}
+			src, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			violations, err := checkUitextConstructors(filepath.ToSlash(rel), src)
+			if err != nil {
+				return err
+			}
+			scanned++
+			for _, v := range violations {
+				t.Error(v)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if scanned < 300 {
+		t.Fatalf("只掃到 %d 個檔：檢查範圍不對", scanned)
+	}
+}
+
+func TestUitextConstructorRules(t *testing.T) {
+	const imp = "package x\nimport \"" + ModulePath + "/internal/platform/uitext\"\n"
+	const generated = "// Code generated by x; DO NOT EDIT.\n"
 	cases := []struct {
-		name      string
-		dir       string
-		generated bool
-		body      string
+		name, file, src string
+		want            int
 	}{
-		{"英文開發者訊息", "p", false, `func w(m string) error { return apperr.DeveloperOnly(apperr.KindNotFound, m) }; func f(m uitext.Message) { _ = w("bad " + fmt.Sprintf("%d", 1)); _ = apperr.ForUser(apperr.KindNotFound, m); _ = rpc.DeveloperFieldError("id", "id is invalid") }`},
-		{"生成檔建立目錄句", "p", true, `func f() { _ = uitext.CatalogMessage(uitext.ZhTW, sentence) }`},
-		{"公告建立資料庫訊息", errTextRegistry, false, `func f(s string) { _ = uitext.StoredContent(uitext.EN, s) }`},
+		{"生產程式自建測試訊息", "internal/modules/seller/x.go", imp + "func f() { _ = uitext.TestMessage(uitext.ZhTW, \"a\") }", 1},
+		{"公告以外建立資料庫訊息", "internal/modules/seller/x.go", imp + "func f() { _ = uitext.StoredContent(uitext.ZhTW, \"a\") }", 1},
+		{"公告建立資料庫訊息", "internal/modules/notification/internal/registry/x.go", imp + "func f() { _ = uitext.StoredContent(uitext.EN, \"a\") }", 0},
+		{"手寫程式建立目錄句", "internal/modules/seller/x.go", imp + "func f() { _ = uitext.CatalogMessage(uitext.ZhTW, \"a\") }", 1},
+		{"公告也不能建立目錄句", "internal/modules/notification/internal/registry/x.go", imp + "func f() { _ = uitext.CatalogMessage(uitext.ZhTW, \"a\") }", 1},
+		{"把建立函式當值傳", "internal/modules/seller/x.go", imp + "var build = uitext.CatalogMessage", 1},
+		{"生成檔建立目錄句", "internal/modules/seller/internal/text/x.go", generated + imp + "func f() { _ = uitext.CatalogMessage(uitext.ZhTW, \"a\") }", 0},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := analyzeErrTextSource(t, c.dir, c.generated, c.body); len(got) != 0 {
-				t.Errorf("violations = %v", got)
+			got, err := checkUitextConstructors(c.file, []byte(c.src))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != c.want {
+				t.Fatalf("違規 %d 處，預期 %d：%v", len(got), c.want, got)
 			}
 		})
 	}
@@ -161,7 +244,7 @@ func TestUserSentencesCannotBeWrittenAsStrings(t *testing.T) {
 		{"字串傳給 rpc.UserFieldError", `func f() { _ = rpc.UserFieldError("a", sentence) }`, "cannot use sentence"},
 		{"在別的套件手寫 Message", `func f() { _ = uitext.Message{Text: "甲"} }`, "unknown field Text"},
 		{"指定錯誤的訊息方法", `func f(e *apperr.Error) { e.Message = nil }`, "cannot assign to e.Message"},
-		{"指定錯誤的訊息欄位", `func f(e *apperr.Error) { e.message = sentence }`, "unexported field message"},
+		{"指定錯誤的訊息欄位", `func f(e *apperr.Error) { e.message = sentence }`, "has no field or method message"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

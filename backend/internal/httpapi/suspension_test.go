@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 
+	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -27,6 +29,7 @@ import (
 	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 var suspendedSince = time.Date(2026, 10, 1, 8, 0, 0, 0, time.UTC)
@@ -242,6 +245,14 @@ func TestRESTPermissionDeniedWithoutReasonOmitsTheField(t *testing.T) {
 	}
 	if _, ok := raw["reason"]; ok {
 		t.Fatalf("沒有 reason 的 403 不該帶欄位：%q", rec.Body)
+	}
+}
+
+func TestRESTPermissionDeniedNeverShowsTheDeveloperMessage(t *testing.T) {
+	generic := uitext.TestMessage(uitext.ZhTW, "沒有權限")
+	ce := connect.NewError(connect.CodePermissionDenied, errors.New("developer detail"))
+	if got := userMessage(ce, generic); got != generic.String() {
+		t.Fatalf("沒有使用者句時要用通用句，得到 %q", got)
 	}
 }
 

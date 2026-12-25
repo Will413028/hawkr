@@ -180,7 +180,7 @@ func TestToConnectMapsErrors(t *testing.T) {
 		{"ResourceExhausted", apperr.ForUser(apperr.KindResourceExhausted, uitext.TestMessage(uitext.ZhTW, "今天的次數已用完")), connect.CodeResourceExhausted, "", "今天的次數已用完", false},
 		{"沒有分類：訊息固定、不外洩", errors.New("pq: connection refused 10.0.0.3"), connect.CodeInternal, "", "", true},
 		{"下游的 Connect 錯誤變成 internal", fmt.Errorf("content：轉正圖片：%w", downstream), connect.CodeInternal, "", "", true},
-		{"傳輸層的錯誤：只給開發者看", Error(connect.CodeInvalidArgument, "id %q 不是有效的 ID", "x"), connect.CodeInvalidArgument, "", "", false},
+		{"傳輸層的錯誤：只給開發者看", DeveloperError(connect.CodeInvalidArgument, "id is not a valid ID"), connect.CodeInvalidArgument, "", "", false},
 		{"傳輸層的錯誤：給使用者看", userError(connect.CodeUnauthenticated, CommonText(context.Background(), connect.CodeUnauthenticated)), connect.CodeUnauthenticated, "", "未登入", false},
 		{"逾時", fmt.Errorf("查詢：%w", context.DeadlineExceeded), connect.CodeDeadlineExceeded, "", "服務暫時不可用", false},
 		{"等鎖逾時", fmt.Errorf("寫入：%w", &pgconn.PgError{Code: "55P03", Message: "canceling statement due to lock timeout"}), connect.CodeUnavailable, "", "服務暫時不可用", false},
@@ -308,7 +308,7 @@ func TestOnlyInvalidArgumentCarriesFieldViolations(t *testing.T) {
 func TestFieldErrorsKeepTheIndexOfRepeatedFields(t *testing.T) {
 	_, badID := ParseID("stores[1].store_id", "x")
 	_, badUUID := ParseUUID("items[0].tags[2].id", "x")
-	_, _, badMoney := ParseMoney("stores[3].order_amount", nil)
+	_, _, badMoney := ParseMoney(context.Background(), "stores[3].order_amount", nil)
 	for want, err := range map[string]error{
 		"[stores[1].store_id]":     badID,
 		"[items[0].tags[2].id]":    badUUID,

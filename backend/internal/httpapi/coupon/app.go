@@ -197,7 +197,7 @@ func pageSize(n int32) (int32, error) {
 	return n, nil
 }
 
-func parseCheckout(co *pb.Checkout) (coupon.Checkout, string, error) {
+func parseCheckout(ctx context.Context, co *pb.Checkout) (coupon.Checkout, string, error) {
 	stores := co.GetStores()
 	if len(stores) == 0 || len(stores) > coupon.MaxCheckoutStores {
 		return coupon.Checkout{}, "", rpc.DeveloperFieldError("checkout.stores", fmt.Sprintf("stores needs 1 to %d entries", coupon.MaxCheckoutStores))
@@ -216,7 +216,7 @@ func parseCheckout(co *pb.Checkout) (coupon.Checkout, string, error) {
 			return coupon.Checkout{}, "", rpc.DeveloperFieldError(idPath, "store_id must not repeat in stores")
 		}
 		seen[storeID] = struct{}{}
-		currency, amount, err := rpc.ParseMoney(amountPath, st.GetOrderAmount())
+		currency, amount, err := rpc.ParseMoney(ctx, amountPath, st.GetOrderAmount())
 		if err != nil {
 			return coupon.Checkout{}, "", err
 		}
@@ -262,7 +262,7 @@ func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMy
 	}
 	checkoutKey := ""
 	if msg.Checkout != nil {
-		checkout, key, err := parseCheckout(msg.GetCheckout())
+		checkout, key, err := parseCheckout(ctx, msg.GetCheckout())
 		if err != nil {
 			return nil, err
 		}
@@ -335,7 +335,7 @@ func (h *App) CreateCampaign(ctx context.Context, req *connect.Request[pb.Create
 	if err != nil {
 		return nil, err
 	}
-	spec, currency, err := specOf(uitext.LocaleFrom(ctx), in)
+	spec, currency, err := specOf(ctx, in)
 	if err != nil {
 		return nil, err
 	}

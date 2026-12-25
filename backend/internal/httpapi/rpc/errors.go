@@ -55,10 +55,6 @@ type transportError struct {
 
 func (e *transportError) Error() string { return e.code.String() + ": " + e.cause.Error() }
 
-func Error(code connect.Code, format string, args ...any) error {
-	return &transportError{code: code, cause: fmt.Errorf(format, args...)}
-}
-
 func DeveloperError(code connect.Code, message string) error {
 	return &transportError{code: code, cause: errors.New(message)}
 }

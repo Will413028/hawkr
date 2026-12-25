@@ -167,7 +167,7 @@ func (h *App) SubmitSellerResponse(ctx context.Context, req *connect.Request[pb.
 	if msg.GetQuote() == nil {
 		return nil, rpc.DeveloperFieldError("quote", "quote must not be empty")
 	}
-	quote, err := quoteInputFromProto(msg.GetQuote(), "quote")
+	quote, err := quoteInputFromProto(ctx, msg.GetQuote(), "quote")
 	if err != nil {
 		return nil, err
 	}

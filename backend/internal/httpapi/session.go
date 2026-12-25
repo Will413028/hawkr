@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Authenticator interface {
@@ -126,7 +127,9 @@ func writePermissionDenied(w http.ResponseWriter, r *http.Request, err error) {
 		_, _, sentence := ae.UserSentence()
 		hasText = sentence || ae.Reason != (apperr.Reason{})
 	}
+	var generic uitext.Message
 	ce := rpc.Negotiated(w, r, func(ctx context.Context) *connect.Error {
+		generic = rpc.CommonText(ctx, connect.CodePermissionDenied)
 		if hasText {
 			return rpc.ConnectError(ctx, ae)
 		}
@@ -138,7 +141,7 @@ func writePermissionDenied(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusForbidden)
-	envelope := map[string]any{"code": http.StatusForbidden, "message": userMessage(ce)}
+	envelope := map[string]any{"code": http.StatusForbidden, "message": userMessage(ce, generic)}
 	if ae != nil && ae.Reason != (apperr.Reason{}) {
 		envelope["reason"] = ae.Reason.String()
 	}
@@ -146,7 +149,7 @@ func writePermissionDenied(w http.ResponseWriter, r *http.Request, err error) {
 	_, _ = w.Write(body)
 }
 
-func userMessage(ce *connect.Error) string {
+func userMessage(ce *connect.Error, generic uitext.Message) string {
 	for _, d := range ce.Details() {
 		v, err := d.Value()
 		if err != nil {
@@ -156,5 +159,5 @@ func userMessage(ce *connect.Error) string {
 			return lm.GetMessage()
 		}
 	}
-	return ce.Message()
+	return generic.String()
 }

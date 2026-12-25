@@ -23,7 +23,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func specOf(l uitext.Locale, in *pb.CampaignInput) (coupon.CampaignSpec, string, error) {
+func specOf(ctx context.Context, in *pb.CampaignInput) (coupon.CampaignSpec, string, error) {
+	l := uitext.LocaleFrom(ctx)
 	var cash *pb.CashDiscount
 	var percent *pb.PercentDiscount
 	switch d := in.GetDiscount().(type) {
@@ -32,7 +33,7 @@ func specOf(l uitext.Locale, in *pb.CampaignInput) (coupon.CampaignSpec, string,
 	case *pb.CampaignInput_Percent:
 		percent = d.Percent
 	}
-	spec, currency, err := discountSpec(in.GetTitle(), cash, percent, in.GetThresholdAmount())
+	spec, currency, err := discountSpec(ctx, in.GetTitle(), cash, percent, in.GetThresholdAmount())
 	if err != nil {
 		return spec, "", err
 	}
@@ -53,24 +54,24 @@ func requireSameCurrency(threshold, discount string) error {
 	return nil
 }
 
-func discountSpec(title string, cash *pb.CashDiscount, percent *pb.PercentDiscount, threshold *moneypb.Money) (coupon.CampaignSpec, string, error) {
+func discountSpec(ctx context.Context, title string, cash *pb.CashDiscount, percent *pb.PercentDiscount, threshold *moneypb.Money) (coupon.CampaignSpec, string, error) {
 	spec := coupon.CampaignSpec{Title: title}
 	var currency string
 	var err error
 	switch {
 	case cash != nil:
 		spec.DiscountType = coupon.DiscountCash
-		currency, spec.DiscountAmount, err = rpc.ParseMoney("campaign.cash.amount", cash.GetAmount())
+		currency, spec.DiscountAmount, err = rpc.ParseMoney(ctx, "campaign.cash.amount", cash.GetAmount())
 	case percent != nil:
 		spec.DiscountType, spec.DiscountPercent = coupon.DiscountPercent, percent.GetPercent()
-		currency, spec.MaxDiscountAmount, err = rpc.ParseMoney("campaign.percent.max_amount", percent.GetMaxAmount())
+		currency, spec.MaxDiscountAmount, err = rpc.ParseMoney(ctx, "campaign.percent.max_amount", percent.GetMaxAmount())
 	default:
 		return spec, "", rpc.DeveloperFieldError("campaign.cash", "exactly one of cash or percent is required")
 	}
 	if err != nil {
 		return spec, "", err
 	}
-	thresholdCurrency, minor, err := rpc.ParseMoney("campaign.threshold_amount", threshold)
+	thresholdCurrency, minor, err := rpc.ParseMoney(ctx, "campaign.threshold_amount", threshold)
 	if err != nil {
 		return spec, "", err
 	}

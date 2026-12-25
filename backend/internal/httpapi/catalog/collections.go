@@ -65,7 +65,7 @@ func (h *Admin) CreateCollection(ctx context.Context, req *connect.Request[admin
 	if err != nil {
 		return nil, err
 	}
-	in, err := collectionInput(uitext.LocaleFrom(ctx), req.Msg.GetCollection())
+	in, err := collectionInput(ctx, req.Msg.GetCollection())
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +93,7 @@ func (h *Admin) UpdateCollection(ctx context.Context, req *connect.Request[admin
 	if err != nil {
 		return nil, err
 	}
-	in, err := collectionInput(uitext.LocaleFrom(ctx), req.Msg.GetCollection())
+	in, err := collectionInput(ctx, req.Msg.GetCollection())
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +127,8 @@ func (h *Admin) DeleteCollection(ctx context.Context, req *connect.Request[admin
 	return connect.NewResponse(&adminpb.DeleteCollectionResponse{}), nil
 }
 
-func collectionInput(l uitext.Locale, in *adminpb.CollectionInput) (catalog.CollectionInput, error) {
+func collectionInput(ctx context.Context, in *adminpb.CollectionInput) (catalog.CollectionInput, error) {
+	l := uitext.LocaleFrom(ctx)
 	if in == nil {
 		return catalog.CollectionInput{}, rpc.DeveloperFieldError("collection", "collection is required")
 	}
@@ -143,7 +144,7 @@ func collectionInput(l uitext.Locale, in *adminpb.CollectionInput) (catalog.Coll
 	}
 	out.Sort = rpc.EnumFromProto[catalog.ProductSort](in.GetRuleSort())
 	if in.GetRuleFilter() != nil {
-		f, err := ruleFilter(l, "collection.rule_filter", in.GetRuleFilter())
+		f, err := ruleFilter(ctx, "collection.rule_filter", in.GetRuleFilter())
 		if err != nil {
 			return catalog.CollectionInput{}, err
 		}

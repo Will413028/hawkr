@@ -23,7 +23,7 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/social/internal/evidence/evidence.go",
       "old": "return Snapshot{}, false, &EvidenceImageUnavailableError{ContentID: ref.ID}",
-      "new": "return Snapshot{}, false, fmt.Errorf(\"social: evidence image %s of content %s is unavailable: %w\", originalID, ref.ID, apperr.NotFound(\"media asset not found\"))",
+      "new": "return Snapshot{}, false, fmt.Errorf(\"social: evidence image %s of content %s is unavailable: %w\", originalID, ref.ID, apperr.DeveloperOnly(apperr.KindNotFound, \"media asset not found\"))",
       "test": "internal/modules/social ^TestTakedownWithUnavailableImageReturnsEvidenceImageUnavailable$",
       "why": "凍結證據圖無法複製時回裸 NotFound，措施建立沒有欄位錯誤"
     },

@@ -12,56 +12,83 @@
     {
       "id": "guard-allows-handwritten-catalog-message",
       "stack": "go",
-      "file": "backend/internal/arch/errtext.go",
-      "old": "if !p.Generated[f] {\n\t\t\t\t\trule",
-      "new": "if false && !p.Generated[f] {\n\t\t\t\t\trule",
-      "test": "internal/arch ^TestErrTextForbidsUserSentencesInDeveloperEntries$",
+      "file": "backend/internal/arch/errtext_guard_test.go",
+      "old": "Names:      []string{\"CatalogMessage\"},",
+      "new": "Names:      []string{\"CatalogMessageOff\"},",
+      "test": "internal/arch ^TestUitextConstructorRules$",
       "why": "手寫程式可以呼叫 CatalogMessage"
     },
     {
       "id": "guard-allows-stored-content-anywhere",
       "stack": "go",
-      "file": "backend/internal/arch/errtext.go",
-      "old": "if path.Dir(file) != errTextRegistry {",
-      "new": "if false && path.Dir(file) != errTextRegistry {",
-      "test": "internal/arch ^TestErrTextForbidsUserSentencesInDeveloperEntries$",
+      "file": "backend/internal/arch/errtext_guard_test.go",
+      "old": "Names:       []string{\"StoredContent\"},",
+      "new": "Names:       []string{\"StoredContentOff\"},",
+      "test": "internal/arch ^TestUitextConstructorRules$",
       "why": "公告以外可以建立資料庫訊息"
     },
     {
       "id": "guard-allows-test-message",
       "stack": "go",
-      "file": "backend/internal/arch/errtext.go",
-      "old": "rule = \"只有測試可以呼叫 uitext.TestMessage\"",
-      "new": "rule = \"\"",
-      "test": "internal/arch ^TestErrTextForbidsUserSentencesInDeveloperEntries$",
+      "file": "backend/internal/arch/errtext_guard_test.go",
+      "old": "Names:      []string{\"TestMessage\"},",
+      "new": "Names:      []string{\"TestMessageOff\"},",
+      "test": "internal/arch ^TestUitextConstructorRules$",
       "why": "生產程式可以呼叫 TestMessage"
     },
     {
       "id": "guard-ignores-forwarded-error-message",
       "stack": "go",
       "file": "backend/internal/arch/errtext.go",
-      "old": "if f.Name() == \"Message\" && (",
-      "new": "if f.Name() == \"Message\" && false && (",
+      "old": "return name == \"Error.Message\" || name == \"FieldViolation.Message\"",
+      "new": "return name == \"FieldViolation.Message\"",
       "test": "internal/arch ^TestErrTextForbidsUserSentencesInDeveloperEntries$",
       "why": "讀出錯誤訊息再交給開發者入口不再變紅"
     },
     {
-      "id": "guard-ignores-rpc-error",
+      "id": "guard-ignores-message-string",
       "stack": "go",
       "file": "backend/internal/arch/errtext.go",
-      "old": "name == \"Error\" || name == \"DeveloperError\"",
-      "new": "name == \"DeveloperError\"",
+      "old": "return name == \"Message.String\"",
+      "new": "return name == \"Message.Off\"",
       "test": "internal/arch ^TestErrTextForbidsUserSentencesInDeveloperEntries$",
-      "why": "rpc.Error 收漢字不再變紅"
+      "why": "目錄句轉字串交給開發者入口不再變紅"
     },
     {
       "id": "guard-ignores-connect-new-error",
       "stack": "go",
       "file": "backend/internal/arch/errtext.go",
-      "old": "return 1, ok && made.Pkg() != nil",
-      "new": "return 1, false && ok && made.Pkg() != nil",
+      "old": "return pkg == \"connectrpc.com/connect\" && name == \"NewError\"",
+      "new": "return pkg == \"connectrpc.com/connect\" && name == \"NewErrorOff\"",
       "test": "internal/arch ^TestErrTextForbidsUserSentencesInDeveloperEntries$",
       "why": "connect.NewError 收漢字不再變紅"
+    },
+    {
+      "id": "typed-sentence-drops-retry-after",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/sentence.go",
+      "old": "out.RetryAfter = ae.RetryAfter\n",
+      "new": "",
+      "test": "internal/httpapi/rpc ^TestATypedSentenceKeepsReasonMetadataAndRetryAfter$",
+      "why": "型別化錯誤換句子時丟掉 RetryAfter"
+    },
+    {
+      "id": "calendar-rejection-keeps-developer-only",
+      "stack": "go",
+      "file": "backend/internal/httpapi/bizcalendar/admin.go",
+      "old": "return apperr.WithCause(out, err)",
+      "new": "_ = out\n\treturn err",
+      "test": "internal/httpapi/bizcalendar ^TestImportParseErrorsPointAtTheRequestFields$",
+      "why": "行事曆匯入錯誤沒有換成目錄句"
+    },
+    {
+      "id": "legacy-403-shows-developer-message",
+      "stack": "go",
+      "file": "backend/internal/httpapi/session.go",
+      "old": "return generic.String()\n}",
+      "new": "_ = generic\n\treturn ce.Message()\n}",
+      "test": "internal/httpapi ^TestRESTPermissionDeniedNeverShowsTheDeveloperMessage$",
+      "why": "舊 REST 403 沒有使用者句時顯示開發者訊息"
     }
   ]
 }

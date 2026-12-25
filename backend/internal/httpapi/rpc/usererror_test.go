@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 	"unicode"
 
 	"connectrpc.com/connect"
@@ -142,5 +143,21 @@ func TestAUserSentenceWithAReasonIsShownAsGiven(t *testing.T) {
 	ce := toConnect(context.Background(), apperr.ForUser(apperr.KindVersionConflict, m)).err
 	if reason, localized, _ := detailsOf(t, ce); reason != apperr.ReasonVersionConflict.String() || localized != "這筆資料已經變了" {
 		t.Errorf("版本衝突 = %q %q", reason, localized)
+	}
+}
+
+func TestATypedSentenceKeepsReasonMetadataAndRetryAfter(t *testing.T) {
+	ae := apperr.DeveloperOnly(apperr.KindResourceExhausted, "quota used up").On("A").
+		WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "3").WithRetryAfter(time.Minute)
+	got := userCopy(ae, uitext.TestMessage(uitext.EN, "Try later"))
+	sentence, locale, ok := got.UserSentence()
+	if !ok || sentence != "Try later" || locale != uitext.EN {
+		t.Errorf("使用者句 = %q %q %v", sentence, locale, ok)
+	}
+	if got.Kind() != apperr.KindResourceExhausted || got.Reason != apperr.ReasonInsufficientStock || got.Metadata["availableQuantity"] != "3" || got.RetryAfter != time.Minute {
+		t.Errorf("kind %v reason %v metadata %v retry %v", got.Kind(), got.Reason, got.Metadata, got.RetryAfter)
+	}
+	if fields := got.FieldViolations(); len(fields) != 1 || fields[0].Field != "A" {
+		t.Errorf("欄位 = %+v", fields)
 	}
 }

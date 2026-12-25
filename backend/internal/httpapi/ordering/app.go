@@ -139,7 +139,7 @@ func (h *App) PreviewCheckout(ctx context.Context, req *connect.Request[pb.Previ
 	if err != nil {
 		return nil, err
 	}
-	in, err := buildPreviewInput(o, req.Msg)
+	in, err := buildPreviewInput(ctx, o, req.Msg)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, previewPaths)
 	}
@@ -160,7 +160,7 @@ func (h *App) ConfirmCheckout(ctx context.Context, req *connect.Request[pb.Confi
 	if err != nil {
 		return nil, err
 	}
-	in, err := buildConfirmInput(o, req.Msg)
+	in, err := buildConfirmInput(ctx, o, req.Msg)
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, confirmPaths)
 	}
@@ -375,8 +375,8 @@ func (h *App) cancelSeller(ctx context.Context, in modordering.CancelSellerOrder
 	}, nil
 }
 
-func buildPreviewInput(o modordering.Owner, msg *pb.PreviewCheckoutRequest) (modordering.PreviewCheckoutInput, error) {
-	items, err := parseCheckoutItems(msg.GetItems())
+func buildPreviewInput(ctx context.Context, o modordering.Owner, msg *pb.PreviewCheckoutRequest) (modordering.PreviewCheckoutInput, error) {
+	items, err := parseCheckoutItems(ctx, msg.GetItems())
 	if err != nil {
 		return modordering.PreviewCheckoutInput{}, err
 	}
@@ -404,8 +404,8 @@ func buildPreviewInput(o modordering.Owner, msg *pb.PreviewCheckoutRequest) (mod
 	}, nil
 }
 
-func buildConfirmInput(o modordering.Owner, msg *pb.ConfirmCheckoutRequest) (modordering.ConfirmCheckoutInput, error) {
-	items, err := parseCheckoutItems(msg.GetItems())
+func buildConfirmInput(ctx context.Context, o modordering.Owner, msg *pb.ConfirmCheckoutRequest) (modordering.ConfirmCheckoutInput, error) {
+	items, err := parseCheckoutItems(ctx, msg.GetItems())
 	if err != nil {
 		return modordering.ConfirmCheckoutInput{}, err
 	}
@@ -416,7 +416,7 @@ func buildConfirmInput(o modordering.Owner, msg *pb.ConfirmCheckoutRequest) (mod
 		if err != nil {
 			return modordering.ConfirmCheckoutInput{}, err
 		}
-		currency, fee, err := rpc.ParseMoney(at+".expected_shipping_fee", sel.GetExpectedShippingFee())
+		currency, fee, err := rpc.ParseMoney(ctx, at+".expected_shipping_fee", sel.GetExpectedShippingFee())
 		if err != nil {
 			return modordering.ConfirmCheckoutInput{}, err
 		}
@@ -444,7 +444,7 @@ func buildConfirmInput(o modordering.Owner, msg *pb.ConfirmCheckoutRequest) (mod
 	}, nil
 }
 
-func parseCheckoutItems(raw []*pb.CheckoutItemInput) ([]modordering.CheckoutItemInput, error) {
+func parseCheckoutItems(ctx context.Context, raw []*pb.CheckoutItemInput) ([]modordering.CheckoutItemInput, error) {
 	items := make([]modordering.CheckoutItemInput, len(raw))
 	for i, it := range raw {
 		at := fmt.Sprintf("items[%d]", i)
@@ -452,7 +452,7 @@ func parseCheckoutItems(raw []*pb.CheckoutItemInput) ([]modordering.CheckoutItem
 		if err != nil {
 			return nil, err
 		}
-		currency, price, err := rpc.ParseMoney(at+".expected_unit_price", it.GetExpectedUnitPrice())
+		currency, price, err := rpc.ParseMoney(ctx, at+".expected_unit_price", it.GetExpectedUnitPrice())
 		if err != nil {
 			return nil, err
 		}

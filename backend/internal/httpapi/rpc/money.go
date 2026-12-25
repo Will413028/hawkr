@@ -1,6 +1,7 @@
 package rpc
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -11,38 +12,38 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func ParseMoney(path string, m *moneypb.Money) (string, int64, error) {
+func ParseMoney(ctx context.Context, path string, m *moneypb.Money) (string, int64, error) {
 	currency, minor, err := money.FromProto(m)
 	if err != nil {
-		developer, sentence := moneyProblem(err)
-		return "", 0, deferredFieldError(path, path+" "+developer, sentence)
+		developer, sentence := moneyProblem(uitext.LocaleFrom(ctx), err)
+		return "", 0, parseError(path, path+" "+developer, sentence)
 	}
 	return currency, minor, nil
 }
 
-func ParseOptionalMoney(path string, m *moneypb.Money) (string, *int64, error) {
+func ParseOptionalMoney(ctx context.Context, path string, m *moneypb.Money) (string, *int64, error) {
 	if m == nil {
 		return "", nil, nil
 	}
-	currency, minor, err := ParseMoney(path, m)
+	currency, minor, err := ParseMoney(ctx, path, m)
 	if err != nil {
 		return "", nil, err
 	}
 	return currency, &minor, nil
 }
 
-func moneyProblem(err error) (string, func(uitext.Locale) uitext.Message) {
+func moneyProblem(l uitext.Locale, err error) (string, uitext.Message) {
 	switch {
 	case errors.Is(err, money.ErrNil):
-		return "is required", text.CommonAmountRequired
+		return "is required", text.CommonAmountRequired(l)
 	case errors.Is(err, money.ErrUnsupportedCurrency):
-		return "has an unsupported currency", text.CommonAmountCurrencyUnsupported
+		return "has an unsupported currency", text.CommonAmountCurrencyUnsupported(l)
 	case errors.Is(err, money.ErrFractionTooFine):
-		return "has more decimal places than the currency allows", text.CommonAmountTooPrecise
+		return "has more decimal places than the currency allows", text.CommonAmountTooPrecise(l)
 	case errors.Is(err, money.ErrSignMismatch):
-		return "has units and nanos of different signs", text.CommonAmountInvalid
+		return "has units and nanos of different signs", text.CommonAmountInvalid(l)
 	default:
-		return "is out of range", text.CommonAmountOutOfRange
+		return "is out of range", text.CommonAmountOutOfRange(l)
 	}
 }
 

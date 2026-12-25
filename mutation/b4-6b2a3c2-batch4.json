@@ -185,7 +185,7 @@
       "stack": "go-integration",
       "file": "backend/internal/modules/im/internal/evidence/evidence.go",
       "old": "errors.New(\"im: invalid evidence capture\")",
-      "new": "apperr.InvalidInput(\"x\")",
+      "new": "apperr.DeveloperOnly(apperr.KindInvalidInput, \"x\")",
       "test": "internal/modules/im ^TestEvidenceFreezeInvalidCaptureIsPlainError$",
       "why": "呼叫端契約違反（無效的 capture）變成使用者面的 apperr，而不是普通錯誤"
     },

@@ -49,8 +49,8 @@
       "id": "guard-accepts-han-developer-message",
       "stack": "go",
       "file": "backend/internal/arch/errtext.go",
-      "old": "t.user || errTextHasHan(",
-      "new": "t.user || false && errTextHasHan(",
+      "old": "found = e\n\t\t\t\treturn false\n\t\t\t}\n\t\t\tif call",
+      "new": "_ = e\n\t\t\t\treturn false\n\t\t\t}\n\t\t\tif call",
       "test": "internal/arch ^TestErrTextForbidsUserSentencesInDeveloperEntries$",
       "why": "開發者入口收漢字不再變紅"
     }
