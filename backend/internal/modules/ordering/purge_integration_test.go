@@ -113,7 +113,7 @@ func setupPurge(t *testing.T) *purgeFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.module = New(Deps{
+	f.module = newModule(ports{
 		Parties:  partyfixture.DB(base.d),
 		DB:       base.d,
 		Events:   base.bus,

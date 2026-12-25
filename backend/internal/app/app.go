@@ -406,21 +406,16 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	if err != nil {
 		return nil, err
 	}
-	skuGuard := &catalogSKUGuard{}
+	catalogReads := catalog.NewReader(d, time.Now)
 	buyerModule := buyer.New(buyer.Deps{
 		DB: d, Events: bus,
-		Media: med, SKUs: skuGuard, Jobs: jc, Now: time.Now, Logger: log,
+		Media: med, SKUs: catalogSKUGuard{catalogReads}, Jobs: jc, Now: time.Now, Logger: log,
 	})
-	measureLookup := &sellerMeasureLookup{}
-	storeLookup := &sellerStoreAccountLookup{}
-	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, jc, measureLookup, contentMatch, time.Now, storeLookup.accountID, storeLookup.lockNotRetired)
-	skuGuard.bind(catalogModule)
 	box := newInbox(d, jc, log)
 	orderReads := ordering.NewReader(d, time.Now)
 	payments := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, id, log)
-	sellerModule := newSeller(d, bus, jc, buyerModule, id, med, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
-	measureLookup.bind(sellerModule)
-	storeLookup.bind(sellerModule)
+	sellerModule := newSeller(d, bus, jc, buyerModule, id, med, sellerProducts{catalog: catalogReads}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
+	catalogModule := newCatalog(d, bus, jc, med, buyerModule, sellerModule, contentMatch, time.Now)
 	if err := sellerModule.CheckKYCKeys(ctx); err != nil {
 		return nil, err
 	}
@@ -887,21 +882,16 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	if err != nil {
 		return nil, err
 	}
-	skuGuard := &catalogSKUGuard{}
+	catalogReads := catalog.NewReader(d, time.Now)
 	buyerModule := buyer.New(buyer.Deps{
 		DB: d, Events: bus,
-		Media: med, SKUs: skuGuard, Jobs: jc, Now: time.Now, Logger: log,
+		Media: med, SKUs: catalogSKUGuard{catalogReads}, Jobs: jc, Now: time.Now, Logger: log,
 	})
-	measureLookup := &sellerMeasureLookup{}
-	storeLookup := &sellerStoreAccountLookup{}
-	catalogModule := newCatalogWithContentMatch(d, bus, med, buyerModule, jc, measureLookup, contentMatch, time.Now, storeLookup.accountID, storeLookup.lockNotRetired)
-	skuGuard.bind(catalogModule)
 	box := newInbox(d, jc, log)
 	orderReads := ordering.NewReader(d, time.Now)
 	payments := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, id, log)
-	sellerModule := newSeller(d, bus, jc, buyerModule, id, med, sellerProducts{catalog: catalogModule}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
-	measureLookup.bind(sellerModule)
-	storeLookup.bind(sellerModule)
+	sellerModule := newSeller(d, bus, jc, buyerModule, id, med, sellerProducts{catalog: catalogReads}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
+	catalogModule := newCatalog(d, bus, jc, med, buyerModule, sellerModule, contentMatch, time.Now)
 	if err := sellerModule.CheckKYCKeys(ctx); err != nil {
 		return nil, err
 	}

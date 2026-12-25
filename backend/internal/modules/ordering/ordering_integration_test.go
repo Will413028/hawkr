@@ -481,7 +481,7 @@ func TestCalendarCoverageCheckIntegration(t *testing.T) {
 	}
 
 	capLog := &logCapture{}
-	m := New(Deps{
+	m := newModule(ports{
 		Parties:  partyfixture.DB(d),
 		DB:       d,
 		Jobs:     stubJobs{},

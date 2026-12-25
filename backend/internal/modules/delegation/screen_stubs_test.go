@@ -19,7 +19,7 @@ func (noScreenCandidates) Candidates(context.Context, db.DBTX, time.Time, int64,
 	return nil, nil
 }
 
-func withScreenStubs(d catalog.Deps) catalog.Deps {
+func withScreenStubs(d catalog.Ports) catalog.Ports {
 	if fr, ok := d.Media.(catalog.FingerprintReader); ok && d.Fingerprints == nil {
 		d.Fingerprints = fr
 	}

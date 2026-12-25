@@ -9,11 +9,16 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/cart"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/aftersales"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/calendar"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/checkout"
@@ -256,7 +261,7 @@ const (
 	RevealReasonRiskInvestigation = model.RevealReasonRiskInvestigation
 )
 
-var RevealReasons = model.RevealReasons
+func RevealReasons() []RevealReason { return model.RevealReasons() }
 
 type Reader = read.Service
 
@@ -264,34 +269,28 @@ func NewReader(d *db.DB, now func() time.Time) *Reader {
 	return read.New(read.Deps{DB: d, Now: now})
 }
 
-type (
-	CalendarLoader = calendar.Loader
-	Cart           = checkout.Cart
-	Media          = aftersales.Media
-)
-
-type Buyers interface {
+type buyers interface {
 	checkout.Buyers
 }
 
-type Stores interface {
+type stores interface {
 	checkout.Stores
 	aftersales.Stores
 }
 
-type Payments interface {
+type payments interface {
 	lifecycle.Payments
 	fulfillment.Payments
 	purge.Payments
 }
 
-type Catalog interface {
+type products interface {
 	checkout.Catalog
 	lifecycle.Catalog
 	fulfillment.Catalog
 }
 
-type Coupon interface {
+type coupons interface {
 	checkout.Coupon
 	lifecycle.Coupon
 	fulfillment.Coupon
@@ -300,16 +299,33 @@ type Coupon interface {
 type Deps struct {
 	DB       *db.DB
 	Events   *events.Bus
+	Jobs     *jobs.Client
+	Calendar *bizcalendar.Store
+	Buyers   *buyer.Module
+	Stores   *seller.Module
+	Catalog  *catalog.Module
+	Cart     *cart.Module
+	Coupon   *coupon.Module
+	Payments *payment.Module
+	Media    *media.Module
+	NewID    func() uuid.UUID
+	Now      func() time.Time
+	Logger   *slog.Logger
+}
+
+type ports struct {
+	DB       *db.DB
+	Events   *events.Bus
 	Jobs     jobs.Enqueuer
-	Calendar CalendarLoader
-	Buyers   Buyers
-	Stores   Stores
+	Calendar calendar.Loader
+	Buyers   buyers
+	Stores   stores
 	Parties  preservation.PartyAccounts
-	Catalog  Catalog
-	Cart     Cart
-	Coupon   Coupon
-	Payments Payments
-	Media    Media
+	Catalog  products
+	Cart     checkout.Cart
+	Coupon   coupons
+	Payments payments
+	Media    aftersales.Media
 	NewID    func() uuid.UUID
 	Now      func() time.Time
 	Logger   *slog.Logger
@@ -323,10 +339,47 @@ type Module struct {
 	fulfill   *fulfillment.Service
 	afterSale *aftersales.Service
 	purge     *purge.Service
-	media     Media
+	media     aftersales.Media
 }
 
-func New(d Deps) *Module {
+func New(d Deps) *Module { return newModule(portsOf(d)) }
+
+func portsOf(d Deps) ports {
+	p := ports{
+		DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
+	}
+	if d.Jobs != nil {
+		p.Jobs = d.Jobs
+	}
+	if d.Calendar != nil {
+		p.Calendar = d.Calendar
+	}
+	if d.Buyers != nil {
+		p.Buyers = d.Buyers
+	}
+	if d.Stores != nil {
+		p.Stores = d.Stores
+	}
+	if d.Catalog != nil {
+		p.Catalog = d.Catalog
+	}
+	if d.Cart != nil {
+		p.Cart = d.Cart
+	}
+	if d.Coupon != nil {
+		p.Coupon = d.Coupon
+	}
+	if d.Payments != nil {
+		p.Payments = d.Payments
+	}
+	if d.Media != nil {
+		p.Media = d.Media
+	}
+	return p
+}
+
+func newModule(d ports) *Module {
 	if d.DB == nil {
 		panic("ordering: missing dependency DB")
 	}

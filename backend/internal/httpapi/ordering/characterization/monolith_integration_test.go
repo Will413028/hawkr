@@ -205,7 +205,7 @@ func startMonolith(t *testing.T) *monolith {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cat := catalog.New(catalog.Deps{
+	cat := catalog.NewWithPorts(catalog.Ports{
 		StoreAccounts: partyfixture.DB(d).Stores,
 		DB:            d, NewID: uuid.NewV7, Now: m.now, Media: med, Fingerprints: med, ContentMatch: contentmatch.New(d, m.now, uuid.NewV7),
 		MeasureLinkedAccountIDs: func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error) { return nil, nil },
@@ -234,7 +234,7 @@ func startMonolith(t *testing.T) *monolith {
 		DB: d, Events: bus, Jobs: queue, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: m.now, Logger: log}), Audit: audit,
 		Provider: payment.NewFake(), Identity: noOwners{}, Charge: m.charge, Now: m.now, Logger: log,
 	})
-	ord := ordering.New(ordering.Deps{
+	ord := ordering.NewWithPorts(ordering.Ports{
 		Parties: partyfixture.DB(d),
 		DB:      d, Events: bus, Jobs: queue, Calendar: calendar, Buyers: buyers, Stores: sellers, Catalog: cat, Cart: crt, Coupon: coup,
 		Payments: payments, Media: med, NewID: uuid.NewV7, Now: m.now, Logger: log,

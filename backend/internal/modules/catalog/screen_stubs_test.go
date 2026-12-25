@@ -2,9 +2,11 @@ package catalog
 
 import (
 	"context"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/evidence"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
@@ -17,11 +19,11 @@ func (noScreenCandidates) Candidates(context.Context, db.DBTX, time.Time, int64,
 	return nil, nil
 }
 
-func withScreenStubs(d Deps) Deps {
+func withScreenStubs(d ports) ports {
 	if d.StoreAccounts == nil {
 		d.StoreAccounts = unitParties().Stores
 	}
-	if fr, ok := d.Media.(FingerprintReader); ok && d.Fingerprints == nil {
+	if fr, ok := d.Media.(evidence.FingerprintReader); ok && d.Fingerprints == nil {
 		d.Fingerprints = fr
 	}
 	if d.MatchCandidates == nil {

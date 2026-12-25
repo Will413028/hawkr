@@ -117,8 +117,8 @@ func (stubPayments) CloseOrderPayment(context.Context, string) (bool, error) { r
 
 func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 	t.Parallel()
-	full := func() Deps {
-		return Deps{
+	full := func() ports {
+		return ports{
 			DB:       &db.DB{},
 			Jobs:     stubJobs{},
 			Calendar: stubCalendar{},
@@ -135,21 +135,21 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 			Now:      time.Now,
 		}
 	}
-	for name, mutate := range map[string]func(*Deps){
-		"DB":       func(d *Deps) { d.DB = nil },
-		"Jobs":     func(d *Deps) { d.Jobs = nil },
-		"Calendar": func(d *Deps) { d.Calendar = nil },
-		"Buyers":   func(d *Deps) { d.Buyers = nil },
-		"Stores":   func(d *Deps) { d.Stores = nil },
-		"Parties":  func(d *Deps) { d.Parties = preservation.PartyAccounts{} },
-		"Catalog":  func(d *Deps) { d.Catalog = nil },
-		"Cart":     func(d *Deps) { d.Cart = nil },
-		"Events":   func(d *Deps) { d.Events = nil },
-		"Coupon":   func(d *Deps) { d.Coupon = nil },
-		"Payments": func(d *Deps) { d.Payments = nil },
-		"Media":    func(d *Deps) { d.Media = nil },
-		"NewID":    func(d *Deps) { d.NewID = nil },
-		"Now":      func(d *Deps) { d.Now = nil },
+	for name, mutate := range map[string]func(*ports){
+		"DB":       func(d *ports) { d.DB = nil },
+		"Jobs":     func(d *ports) { d.Jobs = nil },
+		"Calendar": func(d *ports) { d.Calendar = nil },
+		"Buyers":   func(d *ports) { d.Buyers = nil },
+		"Stores":   func(d *ports) { d.Stores = nil },
+		"Parties":  func(d *ports) { d.Parties = preservation.PartyAccounts{} },
+		"Catalog":  func(d *ports) { d.Catalog = nil },
+		"Cart":     func(d *ports) { d.Cart = nil },
+		"Events":   func(d *ports) { d.Events = nil },
+		"Coupon":   func(d *ports) { d.Coupon = nil },
+		"Payments": func(d *ports) { d.Payments = nil },
+		"Media":    func(d *ports) { d.Media = nil },
+		"NewID":    func(d *ports) { d.NewID = nil },
+		"Now":      func(d *ports) { d.Now = nil },
 	} {
 		d := full()
 		mutate(&d)
@@ -159,10 +159,10 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 					t.Errorf("缺 %s 時 New 要在建構時 panic", name)
 				}
 			}()
-			New(d)
+			newModule(d)
 		}()
 	}
-	if New(full()) == nil {
+	if newModule(full()) == nil {
 		t.Fatal("依賴齊全時 New 要成功")
 	}
 }

@@ -5,12 +5,13 @@ package ordering
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/fulfillment"
 	"slices"
 	"sync"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/fulfillment"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"

@@ -5,12 +5,13 @@ package catalogtest
 import (
 	"context"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"sync"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/riverqueue/river"
 
@@ -72,7 +73,7 @@ func (noCandidates) Candidates(context.Context, db.DBTX, time.Time, int64, conte
 	return nil, nil
 }
 
-func WithScreenStubs(d catalog.Deps) catalog.Deps {
+func WithScreenStubs(d catalog.Ports) catalog.Ports {
 	if fr, ok := d.Media.(catalog.FingerprintReader); ok && d.Fingerprints == nil {
 		d.Fingerprints = fr
 	}
@@ -102,7 +103,7 @@ func WithScreenStubs(d catalog.Deps) catalog.Deps {
 func NewWithDB(t *testing.T, d *db.DB) *World {
 	t.Helper()
 	w := &World{T: t, DB: d, Media: media.NewFake(), Bus: events.NewBus(), now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
-	w.Module = catalog.New(WithScreenStubs(catalog.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, NewID: uuid.NewV7, Now: w.Now, Media: w.Media, Events: w.Bus, Restock: Notifier{}, Jobs: Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
+	w.Module = catalog.NewWithPorts(WithScreenStubs(catalog.Ports{StoreAccounts: partyfixture.DB(d).Stores, DB: d, NewID: uuid.NewV7, Now: w.Now, Media: w.Media, Events: w.Bus, Restock: Notifier{}, Jobs: Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
 	w.Idem = idempotency.NewStore(idempotency.Deps{DB: d, Now: w.Now})
 	return w
 }

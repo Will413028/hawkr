@@ -17,7 +17,7 @@ func TestNewRequiresRestock(t *testing.T) {
 			t.Error("沒有 Restock：應該 panic")
 		}
 	}()
-	New(Deps{})
+	newModule(ports{})
 }
 
 func TestNewRequiresEvents(t *testing.T) {
@@ -26,7 +26,7 @@ func TestNewRequiresEvents(t *testing.T) {
 			t.Error("沒有 Events：應該 panic")
 		}
 	}()
-	New(Deps{Restock: stubNotifier{}})
+	newModule(ports{Restock: stubNotifier{}})
 }
 
 func TestNewRequiresHasActiveMeasure(t *testing.T) {
@@ -35,23 +35,23 @@ func TestNewRequiresHasActiveMeasure(t *testing.T) {
 			t.Error("沒有 HasActiveMeasure：應該 panic")
 		}
 	}()
-	New(Deps{Restock: stubNotifier{}, Events: events.NewBus(), Media: media.NewFake()})
+	newModule(ports{Restock: stubNotifier{}, Events: events.NewBus(), Media: media.NewFake()})
 }
 
 func TestNewAcceptsRestockAndEvents(t *testing.T) {
-	New(withScreenStubs(Deps{DB: &db.DB{}, Now: time.Now, Restock: stubNotifier{}, Events: events.NewBus(), Media: media.NewFake(), Jobs: &recordedJobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
+	newModule(withScreenStubs(ports{DB: &db.DB{}, Now: time.Now, Restock: stubNotifier{}, Events: events.NewBus(), Media: media.NewFake(), Jobs: &recordedJobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
 }
 
 func TestNewRequiresEveryScreenDependency(t *testing.T) {
-	complete := func() Deps {
-		return withScreenStubs(Deps{DB: &db.DB{}, Now: time.Now, Restock: stubNotifier{}, Events: events.NewBus(), Media: media.NewFake(), Jobs: &recordedJobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
+	complete := func() ports {
+		return withScreenStubs(ports{DB: &db.DB{}, Now: time.Now, Restock: stubNotifier{}, Events: events.NewBus(), Media: media.NewFake(), Jobs: &recordedJobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
 	}
-	cases := map[string]func(*Deps){
-		"Fingerprints":        func(d *Deps) { d.Fingerprints = nil },
-		"MatchCandidates":     func(d *Deps) { d.MatchCandidates = nil },
-		"StoreAccount":        func(d *Deps) { d.StoreAccount = nil },
-		"AssessRepost":        func(d *Deps) { d.AssessRepost = nil },
-		"LockStoreNotRetired": func(d *Deps) { d.LockStoreNotRetired = nil },
+	cases := map[string]func(*ports){
+		"Fingerprints":        func(d *ports) { d.Fingerprints = nil },
+		"MatchCandidates":     func(d *ports) { d.MatchCandidates = nil },
+		"StoreAccount":        func(d *ports) { d.StoreAccount = nil },
+		"AssessRepost":        func(d *ports) { d.AssessRepost = nil },
+		"LockStoreNotRetired": func(d *ports) { d.LockStoreNotRetired = nil },
 	}
 	for name, clear := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -62,7 +62,7 @@ func TestNewRequiresEveryScreenDependency(t *testing.T) {
 					t.Errorf("without %s: should panic", name)
 				}
 			}()
-			New(d)
+			newModule(d)
 		})
 	}
 }

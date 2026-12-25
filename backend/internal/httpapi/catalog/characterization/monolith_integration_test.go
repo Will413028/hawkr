@@ -149,7 +149,7 @@ func startMonolith(t *testing.T) *monolith {
 	})
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noAccountOrders{}, Ordering: noAccountOrders{}, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
 	fakeMedia := media.NewFake()
-	catalogModule := catalogmod.New(catalogtest.WithScreenStubs(catalogmod.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Events: bus, NewID: uuid.NewV7, Now: time.Now, Media: fakeMedia, Restock: catalogtest.Notifier{}, Jobs: catalogtest.Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
+	catalogModule := catalogmod.NewWithPorts(catalogtest.WithScreenStubs(catalogmod.Ports{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Events: bus, NewID: uuid.NewV7, Now: time.Now, Media: fakeMedia, Restock: catalogtest.Notifier{}, Jobs: catalogtest.Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)

@@ -15,6 +15,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
@@ -576,7 +577,6 @@ func assembleQuoteModules(t *testing.T, ctx context.Context, d *db.DB) quoteModu
 	subscribeBuyerLifecycle(bus, buyers)
 	med := media.NewFake()
 	attachments := &gatedMedia{Fake: media.NewFake()}
-	measureLookup := &sellerMeasureLookup{}
 	contentMatch := contentmatch.New(d, clock, uuid.NewV7)
 	audit := adminaudit.New(d, clock)
 	calendar := bizcalendar.New(d, audit)
@@ -593,18 +593,15 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 	if err != nil {
 		t.Fatal(err)
 	}
-	storeLookup := &sellerStoreAccountLookup{}
-	catalogModule := newCatalogWithContentMatch(d, bus, med, buyers, queue, measureLookup, contentMatch, clock, storeLookup.accountID, storeLookup.lockNotRetired)
 	sellers := seller.New(seller.Deps{
 		Parties: partyfixture.DB(d),
 		DB:      d, Events: bus, Jobs: queue, Identity: accounts, Media: med,
-		ProductStores: sellerProducts{catalog: catalogModule}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
+		ProductStores: sellerProducts{catalog: catalog.NewReader(d, clock)}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
 	})
-	measureLookup.bind(sellers)
-	storeLookup.bind(sellers)
+	catalogModule := newCatalogWithFakes(d, bus, med, buyers, sellers, queue, contentMatch, clock)
 	couponModule := newCoupon(d, queue, sellers, buyers, ordering.NewReader(d, time.Now), bus)
 	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
-	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, med, logger)
+	orderingModule := orderingWithFakes(ordering.Ports{Parties: accountParties(d), DB: d, Events: bus, Jobs: queue, Calendar: calendar, Buyers: buyers, Stores: sellers, Catalog: catalogModule, Cart: cartModule, Coupon: couponModule, Payments: payments, Media: med, Logger: logger})
 	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
 		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)

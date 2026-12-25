@@ -156,10 +156,10 @@
   {
    "id": "notify-restocked-spins-on-an-empty-batch",
    "stack": "go",
-   "file": "backend/internal/app/catalog.go",
+   "file": "backend/internal/modules/catalog/adapters.go",
    "old": "\t\tif notified == 0 {",
    "new": "\t\tif notified < 0 {",
-   "test": "internal/app ^TestNotifyRestockedFailsWhenABatchMakesNoProgress$",
+   "test": "internal/modules/catalog ^TestNotifyRestockedFailsWhenABatchMakesNoProgress$",
    "why": "一批處理 0 筆而 more 仍為真時不回錯誤：會空轉到鎖釋放，測試要紅。"
   },
   {

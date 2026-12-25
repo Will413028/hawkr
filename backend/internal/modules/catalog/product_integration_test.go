@@ -64,16 +64,16 @@ func newProductFixture(t *testing.T) *productFixture {
 	f.open = map[uuid.UUID]bool{}
 	f.noFee = map[int64]bool{}
 	f.bus = events.NewBus()
-	f.m = New(f.deps(d, f.media))
+	f.m = newModule(f.deps(d, f.media))
 	return f
 }
 
-func (f *productFixture) deps(d *db.DB, m Media) Deps {
+func (f *productFixture) deps(d *db.DB, m Media) ports {
 	sellers, err := sellerfixture.NewModule(d, f.clock)
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return withScreenStubs(Deps{StoreAccounts: partyfixture.DB(d).Stores, ShippingProfileInStore: sellers.ShippingProfileInStore, LockStoreNotRetired: sellers.LockNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, Restock: f.rn, Jobs: f.jobs, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: f.hasOpenReview, ShippingFeeConfigured: f.shippingFeeConfigured})
+	return withScreenStubs(ports{StoreAccounts: partyfixture.DB(d).Stores, ShippingProfileInStore: sellers.ShippingProfileInStore, LockStoreNotRetired: sellers.LockNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, Restock: f.rn, Jobs: f.jobs, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: f.hasOpenReview, ShippingFeeConfigured: f.shippingFeeConfigured})
 }
 
 func (f *productFixture) hasOpenReview(_ context.Context, id uuid.UUID) (bool, error) {
@@ -849,7 +849,7 @@ func TestReadIsOneSnapshotWhileAWriteCommitsBetweenItsParts(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer d2.Close()
-	reader := New(f.deps(d2, f.media))
+	reader := newModule(f.deps(d2, f.media))
 	type result struct {
 		p   Product
 		err error
@@ -968,7 +968,7 @@ func TestUpdateConfirmsNewImagesBeforeLockingTheProductRow(t *testing.T) {
 	storeID, acct := f.store()
 	p := f.create(storeID, acct, f.input("確認順序"))
 	probe := &confirmProbe{Fake: f.media, f: f, productID: p.ID}
-	m := New(f.deps(f.d, probe))
+	m := newModule(f.deps(f.d, probe))
 	in := f.input("確認順序")
 	in.Gallery = []Image{{Token: "probe-new"}}
 	if _, err := updateP(m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, in); err != nil {

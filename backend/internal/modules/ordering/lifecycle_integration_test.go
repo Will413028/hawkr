@@ -123,7 +123,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		t.Fatal(err)
 	}
 	matcher := contentmatch.New(d, clock, uuid.NewV7)
-	cat := catalog.New(catalog.Deps{
+	cat := catalog.NewWithPorts(catalog.Ports{
 		StoreAccounts:           partyfixture.DB(d).Stores,
 		DB:                      d,
 		NewID:                   uuid.NewV7,
@@ -170,7 +170,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace
 	workspace.subscribe(f.bus)
-	ord := New(Deps{
+	ord := newModule(ports{
 		Parties:  partyfixture.DB(d),
 		DB:       d,
 		Events:   f.bus,

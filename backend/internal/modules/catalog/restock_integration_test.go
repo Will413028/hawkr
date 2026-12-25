@@ -666,7 +666,7 @@ func TestDeletingAProductOrSkuEnqueuesAPurgeJobInTheDeleteTransaction(t *testing
 	}
 	deps := f.deps(f.d, f.media)
 	deps.Jobs = jc
-	m := New(deps)
+	m := newModule(deps)
 
 	keep := in
 	keep.Axes = []Axis{{Name: "尺寸", Values: []string{"S"}}}
@@ -799,7 +799,7 @@ func TestRestockOrphanSweepRequeuesDeletedSKUsThatStillHaveSubscribers(t *testin
 	}
 	deps := f.deps(f.d, f.media)
 	deps.Jobs = jc
-	m := New(deps)
+	m := newModule(deps)
 	if err := m.DeleteProduct(f.ct, storeID, gone.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}

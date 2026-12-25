@@ -93,17 +93,13 @@ func newOffboardingWiring(t *testing.T, d *db.DB, bus *events.Bus, queue jobs.Re
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: med, Now: time.Now, Logger: logger})
 	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
 	audit := adminaudit.New(d, time.Now)
-	measureLookup := &sellerMeasureLookup{}
-	storeLookup := &sellerStoreAccountLookup{}
-	catalogModule := newCatalogWithContentMatch(d, bus, med, buyers, queue, measureLookup, contentMatch, time.Now, storeLookup.accountID, storeLookup.lockNotRetired)
 	payments := newPayment(d, bus, queue, newInbox(d, queue, logger), payment.NewFake(), nil, accounts, logger)
 	registry, err := gcis.New(gcis.Config{BaseURL: "https://example.test"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellers := newSeller(d, bus, queue, buyers, accounts, med, sellerProducts{catalog: catalogModule}, sealtest.MAC(t), payments, registry, logger, bizcalendar.New(d, audit), contentMatch, audit)
-	measureLookup.bind(sellers)
-	storeLookup.bind(sellers)
+	sellers := newSeller(d, bus, queue, buyers, accounts, med, sellerProducts{catalog: catalog.NewReader(d, time.Now)}, sealtest.MAC(t), payments, registry, logger, bizcalendar.New(d, audit), contentMatch, audit)
+	catalogModule := newCatalogWithFakes(d, bus, med, buyers, sellers, queue, contentMatch, time.Now)
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now, NewID: uuid.NewV7, Logger: logger})
 	return offboardingWiring{logger: logger, accounts: accounts, buyers: buyers, catalog: catalogModule, sellers: sellers, deletion: deletion}
 }

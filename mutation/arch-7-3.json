@@ -1,0 +1,148 @@
+{
+  "mutants": [
+    {
+      "id": "catalog-deps-interface-field",
+      "stack": "go",
+      "file": "backend/internal/modules/catalog/catalog.go",
+      "old": "\tContentMatch *contentmatch.Module\n",
+      "new": "\tContentMatch *contentmatch.Module\n\tHidden       interface{ Hit() }\n",
+      "test": "internal/arch ^TestModuleDependencyTypesAreOnTheAllowList$",
+      "why": "對外 Deps 加介面欄位，反向依賴又能藏進接線"
+    },
+    {
+      "id": "allow-a-non-clock-func",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "\tAllowAnywhere(\"func() uuid.UUID\"),\n",
+      "new": "\tAllowAnywhere(\"func() uuid.UUID\"),\n\tAllowAnywhere(\"func() int\"),\n",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsEveryOpaqueShape$/^函式欄位$",
+      "why": "准許清單多放時鐘以外的函式"
+    },
+    {
+      "id": "unconverted-lists-a-conforming-module",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "\"procurement\", \"review\",",
+      "new": "\"procurement\", \"review\", \"reviewqueue\",",
+      "test": "internal/arch ^TestModuleDependencyTypesAreOnTheAllowList$",
+      "why": "已符合的模組還列在未轉換清單"
+    },
+    {
+      "id": "unconverted-misses-a-module",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "\"assistant\", \"buyer\",",
+      "new": "\"buyer\",",
+      "test": "internal/arch ^TestModuleDependencyTypesAreOnTheAllowList$",
+      "why": "不符合的模組沒列在未轉換清單"
+    },
+    {
+      "id": "test-ports-without-build-tag",
+      "stack": "go",
+      "file": "backend/internal/modules/catalog/testports.go",
+      "old": "//go:build integration\n\n",
+      "new": "",
+      "test": "internal/arch ^TestOnlyListedFilesBuildModulesFromPorts$",
+      "why": "測試用入口進了正式執行檔"
+    },
+    {
+      "id": "catalog-nil-module-becomes-interface",
+      "stack": "go",
+      "file": "backend/internal/modules/catalog/catalog.go",
+      "old": "\tif d.Buyer != nil {",
+      "new": "\tif true {",
+      "test": "internal/modules/catalog ^TestPortsOfSetsOnlyThePortsOfTheGivenModules$",
+      "why": "nil 具體指標包成非 nil 介面，必要依賴檢查失效"
+    },
+    {
+      "id": "ordering-nil-module-becomes-interface",
+      "stack": "go",
+      "file": "backend/internal/modules/ordering/ordering.go",
+      "old": "\tif d.Stores != nil {",
+      "new": "\tif true {",
+      "test": "internal/modules/ordering ^TestPortsOfSetsOnlyThePortsOfTheGivenModules$",
+      "why": "nil 具體指標包成非 nil 介面，必要依賴檢查失效"
+    },
+    {
+      "id": "allow-error-in-deps",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "{\"error\", ExportedVar},",
+      "new": "{\"error\", ExportedVar},\n\t\t{\"error\", Anywhere},",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsEveryOpaqueShape$/^error$",
+      "why": "error 放寬到任何位置，Deps 能用 error 欄位夾帶依賴"
+    },
+    {
+      "id": "reach-only-first-level",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "for i := 0; i < len(w.queue); i++ {",
+      "new": "for i, roots := 0, len(w.queue); i < roots; i++ {",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsEveryOpaqueShape$/^兩層內部型別$",
+      "why": "可達集合只走一層，較深的內部型別方法不被檢查"
+    },
+    {
+      "id": "is-as-ignores-receiver",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "if errorReceiver && sig.Params().Len() == 1",
+      "new": "if sig.Params().Len() == 1",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsEveryOpaqueShape$/^Is_的接收者不是錯誤型別$",
+      "why": "Is／As 不看接收者，任何型別都能靠這個方法名收 error"
+    },
+    {
+      "id": "object-allows-embedded-fields",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "w.report.Violations = append(w.report.Violations, path+\"：模組物件不得有嵌入欄位\")",
+      "new": "_ = path",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsEveryOpaqueShape$/^嵌入帶上匯出欄位$",
+      "why": "模組物件可嵌入，外面能經嵌入帶上來的欄位接線"
+    },
+    {
+      "id": "embed-unchecked",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "\tw.reach(n)\n\treturn true\n",
+      "new": "\treturn true\n",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsEveryOpaqueShape$/^嵌入未匯出的物件有匯出函式欄位$",
+      "why": "模組物件可嵌入，外面能經嵌入帶上來的欄位接線"
+    },
+    {
+      "id": "embed-allows-foreign-object",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "if !ok || !w.inHomeTree(n) || !isModuleObjectStruct(n) {",
+      "new": "if !ok || !isModuleObjectStruct(n) {",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsEveryOpaqueShape$/^嵌入別的模組的物件$",
+      "why": "模組物件可嵌入，外面能經嵌入帶上來的欄位接線"
+    },
+    {
+      "id": "deps-field-setters-unchecked",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "\t\t\t\t\tif f.Exported() {\n\t\t\t\t\t\tw.reach(f.Type())",
+      "new": "\t\t\t\t\tif false {\n\t\t\t\t\t\tw.reach(f.Type())",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsEveryOpaqueShape$/^依賴欄位的型別有設定方法$",
+      "why": "Deps 欄位的型別能經設定方法收函式"
+    },
+    {
+      "id": "exported-var-type-unchecked",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "t types.Type) {\n\tw.reach(t)\n",
+      "new": "t types.Type) {\n",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsEveryOpaqueShape$/^匯出變數的未匯出型別有設定方法$",
+      "why": "匯出變數能經設定方法收函式"
+    },
+    {
+      "id": "exported-slot-fields-unchecked",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "} else if ok && len(methods) > len(exportedMethods(n)) {",
+      "new": "} else if false && ok {",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsEveryOpaqueShape$/^只有匯出函式切片的物件$",
+      "why": "物件的匯出切片能塞進函式"
+    }
+  ]
+}

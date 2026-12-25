@@ -9,8 +9,8 @@
    "new": "if err := s.d.LockStore(ctx, storeID); err != nil {\n\t\t\t_ = err\n\t\t}",
    "test": "internal/modules/catalog ^TestCreateProductRacingStoreRetirementLeavesNothingBehind$",
    "why": "守門鎖的錯誤被吞掉：退場提交之後的建立仍成功"},
-  {"id": "app-guard-not-wired", "stack": "go-integration", "file": "backend/internal/app/catalog.go",
-   "old": "return l.module.LockNotRetired(ctx, storeID)", "new": "return nil",
+  {"id": "app-guard-not-wired", "stack": "go-integration", "file": "backend/internal/modules/catalog/catalog.go",
+   "old": "p.StoreCurrency, p.LockStoreNotRetired = d.Seller.StoreCurrency, d.Seller.LockNotRetired", "new": "p.StoreCurrency, p.LockStoreNotRetired = d.Seller.StoreCurrency, func(context.Context, int64) error { return nil }",
    "test": "internal/app ^TestCreateProductUnderRetiredStoreIsRejectedByWiredModules$",
    "why": "app 組裝沒把 seller 的 LockNotRetired 接進 catalog：單元測試用的真守門綠了，正式組裝卻失守"}
 ]}

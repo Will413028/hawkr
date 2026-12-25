@@ -8,11 +8,15 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type noCatalogSeller struct{}
@@ -50,7 +54,7 @@ func noLockStore(context.Context, int64) error { return nil }
 
 func noStoreAccount(context.Context, int64) (int64, error) { return 0, nil }
 
-func withScreenStubs(d catalog.Deps) catalog.Deps {
+func withScreenStubs(d catalog.Ports) catalog.Ports {
 	if fr, ok := d.Media.(catalog.FingerprintReader); ok && d.Fingerprints == nil {
 		d.Fingerprints = fr
 	}
@@ -76,4 +80,39 @@ func withScreenStubs(d catalog.Deps) catalog.Deps {
 		d.AssessRepost = noCatalogSeller{}.assessRepost
 	}
 	return d
+}
+
+func newCatalogWithFakes(d *db.DB, bus *events.Bus, med interface {
+	catalog.Media
+	catalog.FingerprintReader
+}, buyers *buyer.Module, sellers *seller.Module, queue jobs.Enqueuer, matcher *contentmatch.Module, now func() time.Time) *catalog.Module {
+	return catalog.NewWithPorts(catalogPorts(d, bus, med, buyers, sellers, queue, matcher, now))
+}
+
+func catalogPorts(d *db.DB, bus *events.Bus, med interface {
+	catalog.Media
+	catalog.FingerprintReader
+}, buyers *buyer.Module, sellers *seller.Module, queue jobs.Enqueuer, matcher *contentmatch.Module, now func() time.Time) catalog.Ports {
+	p := catalog.PortsOf(catalog.Deps{DB: d, Events: bus, Buyer: buyers, Seller: sellers, ContentMatch: matcher, NewID: uuid.NewV7, Now: now})
+	p.Media, p.Fingerprints, p.Jobs = med, med, queue
+	return p
+}
+
+func newCatalogWithoutSeller(d *db.DB, bus *events.Bus, med interface {
+	catalog.Media
+	catalog.FingerprintReader
+}, buyers *buyer.Module, queue jobs.Enqueuer, now func() time.Time) *catalog.Module {
+	p := catalogPorts(d, bus, med, buyers, nil, queue, nil, now)
+	none := noCatalogSeller{}
+	p.HasActiveMeasure, p.HasOpenMatchReview, p.ShippingFeeConfigured = none.hasActive, none.hasOpenReview, none.shippingFeeConfigured
+	p.ShippingProfileInStore, p.AssessRepost, p.MeasureLinkedAccountIDs = none.shippingProfileInStore, none.assessRepost, none.linkedAccountIDs
+	p.RecordMissingEvidence, p.StoreCurrency = none.recordMissingEvidence, none.storeCurrency
+	p.ContentMatch, p.MatchCandidates = noCatalogMatcher{}, noCatalogMatcher{}
+	p.StoreAccount, p.LockStoreNotRetired = noStoreAccount, noLockStore
+	return catalog.NewWithPorts(p)
+}
+
+func orderingWithFakes(p ordering.Ports) *ordering.Module {
+	p.NewID, p.Now = uuid.NewV7, time.Now
+	return ordering.NewWithPorts(p)
 }

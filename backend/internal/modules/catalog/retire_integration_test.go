@@ -78,7 +78,7 @@ func TestRetiredStoreSweepQueuesOnlyRetiredStoresThatStillHaveProducts(t *testin
 	}
 	deps := f.deps(f.d, f.media)
 	deps.Jobs = jc
-	m := New(deps)
+	m := newModule(deps)
 
 	queued := func() int {
 		return f.count(`SELECT count(*) FROM river.river_job WHERE kind = 'catalog.purge_retired_store' AND (args->>'store_id')::bigint = $1`, retired)

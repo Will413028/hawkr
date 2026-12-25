@@ -169,7 +169,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		t.Fatal(err)
 	}
 	matcher := contentmatch.New(d, clock, uuid.NewV7)
-	cat := catalog.New(catalog.Deps{
+	cat := catalog.NewWithPorts(catalog.Ports{
 		StoreAccounts:           partyfixture.DB(d).Stores,
 		DB:                      d,
 		NewID:                   uuid.NewV7,
@@ -202,7 +202,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace
 	workspace.subscribe(bus)
-	ord := New(Deps{
+	ord := newModule(ports{
 		Parties:  partyfixture.DB(d),
 		DB:       d,
 		Events:   bus,

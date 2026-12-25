@@ -86,9 +86,7 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 		KYCMAC: sealtest.MAC(t), Now: clock, Logger: logger, Calendar: calendar, ContentMatch: matcher, Audit: audit,
 		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: clock, Logger: logger}),
 	})
-	lookup := &sellerMeasureLookup{module: f.seller}
-	storeLookup := &sellerStoreAccountLookup{module: f.seller}
-	f.catalog = newCatalogWithContentMatch(d, bus, f.media, buyers, queue, lookup, matcher, clock, storeLookup.accountID, storeLookup.lockNotRetired)
+	f.catalog = newCatalogWithFakes(d, bus, f.media, buyers, f.seller, queue, matcher, clock)
 	subscribeCatalogMeasures(bus, f.catalog)
 	subscribeCatalogAuthorityOrders(bus, f.catalog)
 	subscribeCatalogShippingProfiles(bus, f.catalog)
@@ -1044,11 +1042,11 @@ func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
 	if got := mediaPhysicalState(t, f, copyID); got != "STAGED" {
 		t.Fatalf("live snapshot 引用下 reclaim 後 SECURE 副本狀態 = %s，預期 STAGED", got)
 	}
-	cleanup := catalog.New(withScreenStubs(catalog.Deps{
-		StoreAccounts: partyfixture.DB(f.d).Stores,
-		DB:            f.d, Events: events.NewBus(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: realMedia, Jobs: queue,
-		Restock: seedRestock{}, HasActiveMeasure: noCatalogSeller{}.hasActive, HasOpenMatchReview: noCatalogSeller{}.hasOpenReview, ShippingFeeConfigured: noCatalogSeller{}.shippingFeeConfigured,
-	}))
+	cleanup := catalog.New(catalog.Deps{
+		DB: f.d, Events: events.NewBus(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: realMedia, Jobs: queue,
+		Buyer: buyer.New(buyer.Deps{DB: f.d, Events: events.NewBus(), Now: func() time.Time { return f.now }}), Seller: f.seller,
+		ContentMatch: contentmatch.New(f.d, func() time.Time { return f.now }, uuid.NewV7),
+	})
 	if n, err := cleanup.RunEvidenceCleanup(ctx); err != nil || n != 0 {
 		t.Fatalf("snapshot 有 active preservation hold 時 cleanup = %d, %v，預期保留", n, err)
 	}

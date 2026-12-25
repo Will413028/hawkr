@@ -58,15 +58,13 @@ func newCatalogBuyerFixture(t *testing.T) *catalogBuyerFixture {
 	now := func() time.Time { return catalogBuyerNow() }
 	f := &catalogBuyerFixture{t: t, d: d, bus: bus}
 	f.accts = identity.New(identity.Deps{DB: d, Events: bus, Now: now, Logger: logger})
-	guard := &catalogSKUGuard{}
-	f.buyers = buyer.New(buyer.Deps{DB: d, Events: bus, SKUs: guard, Now: now, Logger: logger})
+	f.buyers = buyer.New(buyer.Deps{DB: d, Events: bus, SKUs: catalogSKUGuard{catalog.NewReader(d, now)}, Now: now, Logger: logger})
 	subscribeBuyerLifecycle(bus, f.buyers)
 	jc, err := jobs.NewInsertOnly(d)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.catalog = newCatalogWithContentMatch(d, bus, media.NewFake(), f.buyers, jc, noCatalogSeller{}, noCatalogMatcher{}, now, noStoreAccount, noLockStore)
-	guard.bind(f.catalog)
+	f.catalog = newCatalogWithoutSeller(d, bus, media.NewFake(), f.buyers, jc, now)
 	subscribeCatalogFavorites(bus, f.catalog)
 	f.storeID = f.seedExposableStore()
 	return f
@@ -245,7 +243,7 @@ func TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions(t *testing.T) {
 		targeted = append(targeted, e)
 		return nil
 	})
-	notifier := catalogRestock{buyer: f.buyers}
+	notifier := catalog.PortsOf(catalog.Deps{DB: f.d, Buyer: f.buyers}).Restock
 	occurred := time.Date(2026, 12, 1, 9, 5, 0, 0, time.UTC)
 	for range 2 {
 		if err := notifier.NotifyRestocked(ctx, catalog.RestockedSKU{ProductID: product.ID, SKUID: skuA, StoreID: f.storeID, Name: "蘋果", ImageKey: "public/apple", OccurredAt: occurred}); err != nil {

@@ -24,7 +24,7 @@ func TestRestoreRecomputesTheRemainingQuantityWhenTheTransactionIsRerun(t *testi
 		}
 		return f.products.clock()
 	}
-	m := New(deps)
+	m := newModule(deps)
 	failed = testdb.FailFirstCommit(t, f.d, "catalog.stock_operations", "40001")
 
 	f.must(m.RestoreStock(f.ct, "restore:rest", "order:retry", nil))

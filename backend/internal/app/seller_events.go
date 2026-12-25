@@ -23,7 +23,7 @@ func subscribeSellerViews(bus *events.Bus, module *seller.Module) {
 	})
 }
 
-type sellerProducts struct{ catalog *catalog.Module }
+type sellerProducts struct{ catalog *catalog.Reader }
 
 func (p sellerProducts) StoreIDs(ctx context.Context, productIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
 	stores, err := p.catalog.ProductStoreIDs(ctx, productIDs)

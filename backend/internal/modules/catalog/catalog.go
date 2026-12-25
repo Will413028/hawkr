@@ -11,6 +11,7 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/collection"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/counter"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/evidence"
@@ -110,8 +111,6 @@ type (
 
 	StockMismatchError = model.StockMismatchError
 
-	Media = model.Media
-
 	SkuState     = model.SkuState
 	Availability = model.Availability
 
@@ -143,26 +142,12 @@ type (
 	BatchVersionConflictError = model.BatchVersionConflictError
 	BatchNotPublishedError    = model.BatchNotPublishedError
 
-	RestockNotifier = model.RestockNotifier
-
 	CollectionKind   = model.CollectionKind
 	CollectionInput  = model.CollectionInput
 	Collection       = model.Collection
 	CollectionPage   = model.CollectionPage
 	CollectionCursor = model.CollectionCursor
 )
-
-type FingerprintReader interface {
-	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
-}
-
-type ContentMatcher interface {
-	Register(context.Context, db.DBTX, contentmatch.Registration) error
-}
-
-type MatchCandidates = screen.CandidateSource
-
-type MeasureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
 
 const (
 	MaxBatchIDs = model.MaxBatchIDs
@@ -206,8 +191,11 @@ const (
 	MaxCollectionStoreIDs    = model.MaxCollectionStoreIDs
 )
 
+func AvailabilityOf(status ProductStatus, inStock bool) Availability {
+	return model.AvailabilityOf(status, inStock)
+}
+
 var (
-	AvailabilityOf             = model.AvailabilityOf
 	ErrInvalidStockInput       = model.ErrInvalidStockInput
 	ErrSkuNotFound             = model.ErrSkuNotFound
 	ErrProductNotPurchasable   = model.ErrProductNotPurchasable
@@ -268,15 +256,28 @@ func EvidenceImageUnavailableText(ctx context.Context) uitext.Message {
 }
 
 type Deps struct {
+	DB           *db.DB
+	Events       *events.Bus
+	Jobs         *jobs.Client
+	Media        *media.Module
+	Buyer        *buyer.Module
+	Seller       *seller.Module
+	ContentMatch *contentmatch.Module
+	NewID        func() uuid.UUID
+	Now          func() time.Time
+	Logger       *slog.Logger
+}
+
+type ports struct {
 	DB *db.DB
 
 	NewID func() uuid.UUID
 
 	Now                     func() time.Time
-	Media                   Media
-	Fingerprints            FingerprintReader
-	ContentMatch            ContentMatcher
-	MeasureLinkedAccountIDs MeasureLinkedAccountIDs
+	Media                   model.Media
+	Fingerprints            evidence.FingerprintReader
+	ContentMatch            evidence.ContentMatcher
+	MeasureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
 	Events                  *events.Bus
 	HasActiveMeasure        func(context.Context, uuid.UUID) (bool, error)
 	HasOpenMatchReview      func(context.Context, uuid.UUID) (bool, error)
@@ -288,10 +289,10 @@ type Deps struct {
 	RecordMissingEvidence   func(context.Context, uuid.UUID, []uuid.UUID) error
 	StoreCurrency           func(context.Context, int64) (string, error)
 	Jobs                    jobs.Enqueuer
-	MatchCandidates         MatchCandidates
+	MatchCandidates         screen.CandidateSource
 	AssessRepost            func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
 
-	Restock RestockNotifier
+	Restock model.RestockNotifier
 	Logger  *slog.Logger
 }
 
@@ -308,7 +309,34 @@ type Module struct {
 	jobs       jobs.Enqueuer
 }
 
-func New(d Deps) *Module {
+func New(d Deps) *Module { return newModule(portsOf(d)) }
+
+func portsOf(d Deps) ports {
+	p := ports{DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, Logger: d.Logger, StoreAccounts: seller.AccountLookup(d.DB)}
+	if d.Jobs != nil {
+		p.Jobs = d.Jobs
+	}
+	if d.Media != nil {
+		p.Media, p.Fingerprints = d.Media, d.Media
+	}
+	if d.ContentMatch != nil {
+		p.ContentMatch, p.MatchCandidates = d.ContentMatch, d.ContentMatch
+	}
+	if d.Buyer != nil {
+		p.Restock = restockFanOut{buyer: d.Buyer}
+	}
+	if d.Seller != nil {
+		stores := sellerPort{module: d.Seller}
+		p.StoreAccount, p.HasActiveMeasure, p.HasOpenMatchReview = stores.accountID, stores.hasActive, stores.hasOpenReview
+		p.StoreCurrency, p.LockStoreNotRetired = d.Seller.StoreCurrency, d.Seller.LockNotRetired
+		p.ShippingFeeConfigured, p.ShippingProfileInStore = d.Seller.ShippingFeeConfigured, d.Seller.ShippingProfileInStore
+		p.MeasureLinkedAccountIDs, p.AssessRepost = d.Seller.MeasureLinkedAccountIDs, d.Seller.AssessRepostInTx
+		p.RecordMissingEvidence = d.Seller.RecordAuthorityOrderMissingEvidence
+	}
+	return p
+}
+
+func newModule(d ports) *Module {
 	if d.Restock == nil {
 		panic("catalog：Restock 是必要的")
 	}

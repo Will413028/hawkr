@@ -1,12 +1,9 @@
 package app
 
 import (
-	"context"
 	"log/slog"
 	"testing"
 	"time"
-
-	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -19,17 +16,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
-
-type stubOrderingJobs struct{}
-
-func (stubOrderingJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
 
 func TestNewOrderingWiresDependenciesAndPeriodicJob(t *testing.T) {
 	t.Parallel()
 	d := &db.DB{}
 	cal := bizcalendar.New(d, adminaudit.New(d, time.Now))
-	m := newOrdering(d, events.NewBus(), stubOrderingJobs{}, cal, &buyer.Module{}, &seller.Module{}, &catalog.Module{}, &cart.Module{}, &coupon.Module{}, &payment.Module{}, media.NewFake(), slog.Default())
+	m := newOrdering(d, events.NewBus(), &jobs.Client{}, cal, &buyer.Module{}, &seller.Module{}, &catalog.Module{}, &cart.Module{}, &coupon.Module{}, &payment.Module{}, &media.Module{}, slog.Default())
 	if m == nil {
 		t.Fatal("newOrdering returned nil")
 	}
@@ -47,5 +41,5 @@ func TestNewOrderingRefusesAMissingEventsBus(t *testing.T) {
 			t.Fatal("newOrdering without an events bus must panic instead of silently dropping events")
 		}
 	}()
-	newOrdering(d, nil, stubOrderingJobs{}, cal, &buyer.Module{}, &seller.Module{}, &catalog.Module{}, &cart.Module{}, &coupon.Module{}, &payment.Module{}, media.NewFake(), slog.Default())
+	newOrdering(d, nil, &jobs.Client{}, cal, &buyer.Module{}, &seller.Module{}, &catalog.Module{}, &cart.Module{}, &coupon.Module{}, &payment.Module{}, &media.Module{}, slog.Default())
 }

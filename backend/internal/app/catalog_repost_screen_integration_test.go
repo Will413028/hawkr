@@ -319,30 +319,23 @@ func TestRevokedTakedownRescreensContentEditedWhileHidden(t *testing.T) {
 	}
 }
 
-type editingSeller struct {
-	*sellerMeasureLookup
-	edit func(context.Context) error
-}
-
-func (s editingSeller) assessRepost(ctx context.Context, in seller.AssessRepostInput) (seller.AssessRepostResult, error) {
-	if err := s.edit(ctx); err != nil {
-		return seller.AssessRepostResult{}, err
-	}
-	return s.sellerMeasureLookup.assessRepost(ctx, in)
-}
-
 func (r *repostScreen) racingCatalog(edit func(context.Context) error) *catalog.Module {
 	r.t.Helper()
 	jc, err := jobs.NewInsertOnly(r.d)
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	lookup := editingSeller{sellerMeasureLookup: &sellerMeasureLookup{module: r.seller}, edit: edit}
 	now := func() time.Time { return r.now }
-	return newCatalogWithContentMatch(r.d, r.bus, r.media, buyer.New(buyer.Deps{DB: r.d, Events: events.NewBus(), Now: now}), jc, lookup, contentmatch.New(r.d, now, uuid.NewV7), now, func(ctx context.Context, storeID int64) (int64, error) {
-		store, err := r.seller.Store(ctx, storeID)
-		return store.AccountID, err
-	}, noLockStore)
+	p := catalogPorts(r.d, r.bus, r.media, buyer.New(buyer.Deps{DB: r.d, Events: events.NewBus(), Now: now}), r.seller, jc, contentmatch.New(r.d, now, uuid.NewV7), now)
+	assess := p.AssessRepost
+	p.AssessRepost = func(ctx context.Context, in seller.AssessRepostInput) (seller.AssessRepostResult, error) {
+		if err := edit(ctx); err != nil {
+			return seller.AssessRepostResult{}, err
+		}
+		return assess(ctx, in)
+	}
+	p.LockStoreNotRetired = noLockStore
+	return catalog.NewWithPorts(p)
 }
 
 func TestScreenFreezesTheScoredContentEvenWhenEditedBeforeAssessment(t *testing.T) {
