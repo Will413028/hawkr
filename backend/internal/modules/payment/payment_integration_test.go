@@ -2786,7 +2786,7 @@ func TestAHeldOwnerAccountKeepsThePayoutAccountUntilTheHoldIsLifted(t *testing.T
 	if len(f.fake.Closes()) != 0 || f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", gone) != 1 {
 		t.Fatal("保留中的帳號不能關閉外部帳戶或刪列")
 	}
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return registry.Release(ctx, preservation.OwnerSeller, holder) }))
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return registry.Release(ctx, preservation.OwnerIdentity, holder) }))
 	must(t, f.module.PurgeAccount(ctx, gone, false))
 	if got := f.fake.Closes(); !slices.Equal(got, []string{external}) || f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", gone) != 0 {
 		t.Fatalf("解除後要關閉並刪除：%v", got)
