@@ -81,7 +81,7 @@
 - 合併與處理中的請求：沒被認領的列不動（保留較早的 `due_at`）；被認領處理中的列只把 `seq` 加一。worker 完成時只在 `seq` 與 claim token 都沒變才刪，變了就放掉租約、`due_at` 設成現在加 5 分鐘（`RerunDelay`）、`attempts` 保留，所以處理中的轉換不會遺失。
 - worker（River 週期 job，每 30 秒，`PeriodicJobs()` 與 `AddWorkers` 匯出，B4-6 接線）：以 `FOR UPDATE SKIP LOCKED` 認領到期且沒被認領（或租約已過）的列並寫 5 分鐘租約，在 transaction 外重新確認可買、讀最新的名稱與主圖，呼叫 `RestockNotifier.NotifyRestocked`；不可買就不通知、刪列。通知是一次性訂閱，重處理安全。
 - 失敗：同一列 `attempts` 加一、`due_at` 退避（1 分鐘起倍增，上限 1 小時）、記 `last_error`；累計 5 次設 `failed_at` 停手，列保留，新請求會重置。
-- 清訂閱：商品或 SKU 刪除的 transaction 內排一個依 `sku_id` 唯一的 River job（`catalog.restock_purge_sku`，最多 10 次），worker 呼叫 `PurgeSKUSubscriptions`。每日的 `catalog.restock_orphan_sweep` 經同一個埠列出有訂閱的 SKU（`SubscribedSKUs`），對其中已刪的重排 `catalog.restock_purge_sku`。買家訂閱前由 `LockSKUForSubscription` 在訂閱的 transaction 內 `FOR SHARE` 鎖 SKU 列並確認未刪，所以刪除提交後不會再有該 SKU 的訂閱。
+- 清訂閱：商品或 SKU 刪除的 transaction 內排一個依 `sku_id` 唯一的 River job（`catalog.restock_purge_sku`，最多 10 次），worker 呼叫 `PurgeSKUSubscriptions`，被依法保留的買家訂閱留著，由每日補掃重排。每日的 `catalog.restock_orphan_sweep` 經同一個埠列出有訂閱的 SKU（`SubscribedSKUs`），對其中已刪的重排 `catalog.restock_purge_sku`。買家訂閱前由 `LockSKUForSubscription` 在訂閱的 transaction 內 `FOR SHARE` 鎖 SKU 列並確認未刪，所以刪除提交後不會再有該 SKU 的訂閱。
 - 不以店家恢復曝光觸發通知（Will 2026-11-27）。
 
 ## 8. 給別的模組與轉接層的批次讀取與收藏數（B4-4a）

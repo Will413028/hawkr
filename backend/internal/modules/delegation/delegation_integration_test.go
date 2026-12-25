@@ -11,6 +11,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -92,13 +94,14 @@ func build(t *testing.T, withSocial bool) *fixture {
 		f.media.Key = func(token string) string { return "post/" + token + ".jpg" }
 		f.sellers = seller.NewReader(d, func() time.Time { return f.now })
 		f.realSocial = social.New(social.Deps{
-			DB: d, Events: f.bus, Media: f.media, Fingerprints: f.media, Jobs: &queue{}, Stores: f.sellers, StoreBlocks: noStoreBlocks{},
+			Parties: partyfixture.DB(d),
+			DB:      d, Events: f.bus, Media: f.media, Fingerprints: f.media, Jobs: &queue{}, Stores: f.sellers, StoreBlocks: noStoreBlocks{},
 			HasOpenMatchReview:  func(context.Context, uuid.UUID) (bool, error) { return false, nil },
 			ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: NewScheduleAuthorizer(f.deps())},
 			NewID:               uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		})
 		f.social = f.realSocial
-		f.catalog = catalog.New(withScreenStubs(catalog.Deps{DB: d, NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: f.media, Events: f.bus, Restock: noRestock{}, Jobs: &queue{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
+		f.catalog = catalog.New(withScreenStubs(catalog.Deps{Parties: partyfixture.DB(d), DB: d, NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: f.media, Events: f.bus, Restock: noRestock{}, Jobs: &queue{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
 	}
 	f.m = f.newDelegation()
 	events.Subscribe(f.bus, f.m.OnAdminRoleRevoked)
@@ -130,7 +133,7 @@ func build(t *testing.T, withSocial bool) *fixture {
 }
 
 func (f *fixture) deps() Deps {
-	return Deps{DB: f.db, Events: f.bus, Identity: f.identity, Seller: fakeSeller{f}, Social: f.social,
+	return Deps{Parties: partyfixture.DB(f.db), DB: f.db, Events: f.bus, Identity: f.identity, Seller: fakeSeller{f}, Social: f.social,
 		NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 }
 
@@ -202,7 +205,9 @@ type noRestock struct{}
 
 func (noRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
 
-func (noRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error { return nil }
+func (noRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID, func(context.Context, []int64) ([]int64, error)) error {
+	return nil
+}
 func (noRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
 	return nil, nil
 }

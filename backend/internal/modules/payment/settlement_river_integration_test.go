@@ -16,12 +16,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
 func setupChargeOnRiver(t *testing.T) *chargeFixture {
 	t.Helper()
-	steps := []testdb.Step{testdb.Migrations(migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: "payment", Dir: Migrations()})}
+	steps := []testdb.Step{testdb.Migrations(migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: "payment", Dir: Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()})}
 	f := &chargeFixture{db: pg.NewDB(t, steps...), jobs: &queue{}, fake: NewChargeFake(), orders: &chargeOrders{orders: map[string]PaymentOrder{}}, now: time.Now().UTC()}
 	must(t, jobs.Migrate(context.Background(), f.db))
 	insert, err := jobs.NewInsertOnly(f.db)
@@ -30,7 +31,7 @@ func setupChargeOnRiver(t *testing.T) *chargeFixture {
 	clock := func() time.Time { return time.Now().UTC() }
 	f.inbox = inbox.New(inbox.Deps{DB: f.db, Jobs: insert, Now: clock, Logger: log})
 	f.accountFake, f.owners = NewFake(), &owners{emails: map[int64]string{}}
-	f.module = New(Deps{
+	f.module = New(Deps{Parties: testParties(),
 		DB: f.db, Events: events.NewBus(), Jobs: insert, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Owners: f.owners,
 		Charge: f.fake, Now: clock, Logger: log,
 	})

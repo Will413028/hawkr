@@ -5,8 +5,9 @@ WHERE o.status IN ('COMPLETED', 'CANCELLED')
   AND o.personal_data_cleared_at IS NULL
   AND o.id > @after_id
   AND (@buyer_id::bigint = 0 OR o.buyer_id = @buyer_id::bigint)
-  AND (o.buyer_id IN (SELECT e.buyer_id FROM buyer.pub_erasable_buyers() e) OR COALESCE(o.completed_at, o.cancelled_at) <= @ended_until::timestamptz)
-  AND NOT EXISTS (SELECT 1 FROM ordering.after_sale_cases a WHERE a.order_id = o.id AND a.is_open)
+  AND (o.buyer_deleted_at IS NOT NULL
+    OR (NOT EXISTS (SELECT 1 FROM ordering.after_sale_cases a WHERE a.order_id = o.id AND a.is_open)
+      AND (o.buyer_id IN (SELECT e.buyer_id FROM buyer.pub_erasable_buyers() e) OR COALESCE(o.completed_at, o.cancelled_at) <= @ended_until::timestamptz)))
 ORDER BY o.id ASC
 LIMIT @batch_size::int;
 
@@ -38,6 +39,11 @@ WHERE id IN (
     ORDER BY o.id
     FOR UPDATE
 );
+
+-- name: SetOrderRecipientHidden :exec
+UPDATE ordering.orders
+SET recipient_hidden_at = sqlc.narg(hidden_at)::timestamptz
+WHERE id = @id;
 
 -- name: ClearOrderPersonalData :execrows
 UPDATE ordering.orders

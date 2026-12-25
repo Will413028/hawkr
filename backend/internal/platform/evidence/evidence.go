@@ -56,7 +56,8 @@ type Retention struct {
 	Now       func() time.Time
 	SecureIDs func([]byte) ([]uuid.UUID, error)
 	Delete    func(context.Context, uuid.UUID) error
-	Accounts  preservation.PartyAccounts
+	Gate      preservation.Gate
+	Policy    preservation.Policy[Row]
 }
 
 func (r Retention) Sweep(ctx context.Context, claim Claim) (int64, error) {
@@ -90,10 +91,9 @@ func (r Retention) sweep(ctx context.Context, claim Claim, run func(context.Cont
 	}
 }
 
-func heldParty(row Row, held preservation.Parties) bool {
-	return slices.ContainsFunc(row.Buyers, func(id int64) bool { return held.Buyers[id] }) ||
-		slices.ContainsFunc(row.Stores, func(id int64) bool { return held.Stores[id] })
-}
+func BuyersOf(row Row) []int64 { return row.Buyers }
+
+func StoresOf(row Row) []int64 { return row.Stores }
 
 func Parties(ids ...int64) []int64 {
 	return slices.DeleteFunc(ids, func(id int64) bool { return id <= 0 })
@@ -121,20 +121,19 @@ func (r Retention) batch(ctx context.Context, claim Claim, after *uuid.UUID) (in
 	for _, id := range unheld {
 		free[id] = struct{}{}
 	}
-	var buyers, stores []int64
+	candidates := make([]Row, 0, len(rows))
 	for _, row := range rows {
-		buyers, stores = append(buyers, row.Buyers...), append(stores, row.Stores...)
+		if _, ok := free[row.ID]; ok {
+			candidates = append(candidates, row)
+		}
 	}
-	parties, err := r.Registry.HeldParties(ctx, r.Accounts, buyers, stores, now)
+	releasable, _, err := r.Policy.Split(ctx, r.Gate, candidates)
 	if err != nil {
 		return 0, 0, err
 	}
 	eligible := make([]Row, 0, len(unheld))
 	var copies []uuid.UUID
-	for _, row := range rows {
-		if _, ok := free[row.ID]; !ok || heldParty(row, parties) {
-			continue
-		}
+	for _, row := range releasable {
 		secure, err := r.SecureIDs(row.Content)
 		if err != nil {
 			return 0, 0, err

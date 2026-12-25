@@ -14,6 +14,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"connectrpc.com/connect"
 	"github.com/riverqueue/river"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -82,7 +84,7 @@ func TestAnnouncementAdminRPCs(t *testing.T) {
 		migrate.Module{Name: "notification", Dir: notification.Migrations()},
 	))
 	clock := newSteppingClock()
-	m := notification.New(notification.Deps{DB: d, Validity: noVouchers{}, Jobs: nopJobs{}, Now: clock.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler)})
+	m := notification.New(notification.Deps{Parties: partyfixture.DB(d), DB: d, Validity: noVouchers{}, Jobs: nopJobs{}, Now: clock.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler)})
 	path, handler := notificationv1alpha1connect.NewNotificationAdminServiceHandler(NewAdmin(m), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -170,7 +172,7 @@ func TestDeliveryAdminRPCs(t *testing.T) {
 		migrate.Module{Name: "notification", Dir: notification.Migrations()},
 	))
 	clock := newSteppingClock()
-	m := notification.New(notification.Deps{DB: d, Validity: noVouchers{}, Jobs: nopJobs{}, Now: clock.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler)})
+	m := notification.New(notification.Deps{Parties: partyfixture.DB(d), DB: d, Validity: noVouchers{}, Jobs: nopJobs{}, Now: clock.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler)})
 	path, handler := notificationv1alpha1connect.NewNotificationAdminServiceHandler(NewAdmin(m), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

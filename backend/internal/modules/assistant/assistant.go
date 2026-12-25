@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+
 	"github.com/riverqueue/river"
 
 	adkmodel "google.golang.org/adk/v2/model"
@@ -54,27 +56,25 @@ type BuyerGuard interface {
 
 type BuyerErasable = buyer.BuyerErasable
 
-type BuyerAccounts = retention.Buyers
-
 type ExpiredChatCursor = retention.ExpiredCursor
 
 const PurgePageSize = retention.PageSize
 
 type RetentionDeps struct {
-	DB     *db.DB
-	Jobs   jobs.Enqueuer
-	Buyers BuyerAccounts
-	Now    func() time.Time
-	Logger *slog.Logger
+	DB      *db.DB
+	Jobs    jobs.Enqueuer
+	Parties preservation.PartyAccounts
+	Now     func() time.Time
+	Logger  *slog.Logger
 }
 
 type Retention struct{ svc *retention.Service }
 
 func NewRetention(d RetentionDeps) *Retention {
-	if d.DB == nil || d.Jobs == nil || d.Buyers == nil || d.Now == nil || d.Logger == nil {
+	if d.DB == nil || d.Jobs == nil || d.Parties.Buyers == nil || d.Now == nil || d.Logger == nil {
 		panic("assistant.NewRetention：缺少依賴")
 	}
-	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Jobs: d.Jobs, Buyers: d.Buyers, Now: d.Now, Logger: d.Logger})}
+	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Jobs: d.Jobs, Parties: d.Parties, Now: d.Now, Logger: d.Logger})}
 }
 
 func (r *Retention) OnBuyerErasable(ctx context.Context, e BuyerErasable) error {

@@ -19,6 +19,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -129,7 +131,9 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
 type seedRestock struct{}
 
 func (seedRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
-func (seedRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error    { return nil }
+func (seedRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID, func(context.Context, []int64) ([]int64, error)) error {
+	return nil
+}
 func (seedRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
 	return nil, nil
 }
@@ -144,7 +148,8 @@ func recordSeedProductView(t *testing.T, d *db.DB, storeID int64) {
 	bus := events.NewBus()
 	events.Subscribe(bus, func(context.Context, catalog.ProductCreated) error { return nil })
 	products := catalog.New(withScreenStubs(catalog.Deps{
-		DB: d, NewID: uuid.NewV7, Now: time.Now, Media: media.NewFake(), Events: bus, Restock: seedRestock{}, Jobs: discardJobs{},
+		Parties: partyfixture.DB(d),
+		DB:      d, NewID: uuid.NewV7, Now: time.Now, Media: media.NewFake(), Events: bus, Restock: seedRestock{}, Jobs: discardJobs{},
 		HasActiveMeasure: noCatalogSeller{}.hasActive, HasOpenMatchReview: noCatalogSeller{}.hasOpenReview, ShippingFeeConfigured: noCatalogSeller{}.shippingFeeConfigured,
 	}))
 	product, err := products.CreateProduct(ctx, storeID, media.Uploader{ID: 9}, catalog.ProductInput{

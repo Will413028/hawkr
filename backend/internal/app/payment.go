@@ -180,7 +180,7 @@ func newIdempotency(d *db.DB) *idempotency.Store {
 
 func newPayment(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, box *inbox.Inbox, provider payment.Provider, charge payment.ChargeProvider, log *slog.Logger) (*payment.Module, *sellerOwners) {
 	owners := &sellerOwners{}
-	return payment.New(payment.Deps{DB: d, Events: bus, Jobs: jc, Inbox: box, Audit: adminaudit.New(d, time.Now), Provider: provider, Charge: charge, Owners: owners, Now: time.Now, Logger: log}), owners
+	return payment.New(payment.Deps{DB: d, Parties: accountParties(d), Events: bus, Jobs: jc, Inbox: box, Audit: adminaudit.New(d, time.Now), Provider: provider, Charge: charge, Owners: owners, Now: time.Now, Logger: log}), owners
 }
 
 func subscribePaymentStoreState(bus *events.Bus, module *payment.Module) {
@@ -202,7 +202,7 @@ func (discardJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) er
 
 func seedPaymentAccounts(ctx context.Context, c *sellerCommand, fake *payment.Fake, storeIDs []int64, out io.Writer) error {
 	jc := discardJobs{}
-	m := payment.New(payment.Deps{DB: c.DB, Audit: adminaudit.New(c.DB, time.Now), Events: c.Bus, Jobs: jc, Inbox: newInbox(c.DB, jc, c.Logger), Provider: fake, Owners: c.Owners, Now: time.Now, Logger: c.Logger})
+	m := payment.New(payment.Deps{DB: c.DB, Parties: accountParties(c.DB), Audit: adminaudit.New(c.DB, time.Now), Events: c.Bus, Jobs: jc, Inbox: newInbox(c.DB, jc, c.Logger), Provider: fake, Owners: c.Owners, Now: time.Now, Logger: c.Logger})
 	for _, id := range storeIDs {
 		if err := c.DB.InTx(ctx, func(ctx context.Context) error { return m.RequestAccount(ctx, id, time.Now().UTC()) }); err != nil {
 			return fmt.Errorf("種子店家 %d 的收款帳戶：%w", id, err)

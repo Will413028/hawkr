@@ -17,6 +17,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -79,9 +81,10 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	calendar := bizcalendar.New(d, audit)
 	matcher := contentmatch.New(d, clock, uuid.NewV7)
 	f.seller = seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: noMedia{}, ProductStores: &productStoresStub{}, ProfileProducts: &productStoresStub{}, Registry: noRegistry{},
+		Parties: partyfixture.DB(d),
+		DB:      d, Events: bus, Jobs: queue, Identity: accounts, Media: noMedia{}, ProductStores: &productStoresStub{}, ProfileProducts: &productStoresStub{}, Registry: noRegistry{},
 		KYCMAC: sealtest.MAC(t), Now: clock, Logger: logger, Calendar: calendar, ContentMatch: matcher, Audit: audit,
-		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: clock, Logger: logger}),
+		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: audit, Events: bus, Jobs: queue, Now: clock, Logger: logger}),
 	})
 	lookup := &sellerMeasureLookup{module: f.seller}
 	storeLookup := &sellerStoreAccountLookup{module: f.seller}
@@ -1042,7 +1045,8 @@ func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
 		t.Fatalf("live snapshot 引用下 reclaim 後 SECURE 副本狀態 = %s，預期 STAGED", got)
 	}
 	cleanup := catalog.New(withScreenStubs(catalog.Deps{
-		DB: f.d, Events: events.NewBus(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: realMedia, Jobs: queue,
+		Parties: partyfixture.DB(f.d),
+		DB:      f.d, Events: events.NewBus(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: realMedia, Jobs: queue,
 		Restock: seedRestock{}, HasActiveMeasure: noCatalogSeller{}.hasActive, HasOpenMatchReview: noCatalogSeller{}.hasOpenReview, ShippingFeeConfigured: noCatalogSeller{}.shippingFeeConfigured,
 	}))
 	if n, err := cleanup.RunEvidenceCleanup(ctx); err != nil || n != 0 {

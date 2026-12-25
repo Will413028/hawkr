@@ -10,6 +10,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
@@ -64,13 +66,15 @@ func setupContent(t *testing.T, missing map[int64]bool) *fixture {
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	q := nopReportingJobs{}
 	sl := seller.New(seller.Deps{
-		KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: dirNoProducts{}, ProfileProducts: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
-		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log}),
+		Parties: partyfixture.DB(d),
+		KYCMAC:  sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: dirNoProducts{}, ProfileProducts: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
+		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log}),
 	})
 	resolver := NewResolver(buyers, sl, &fakeReporters{})
 	rec := &recorder{}
 	m := newModule(Deps{
-		DB: d, Identity: id, Buyer: buyers, Seller: sl, Resolver: resolver, StoreCodes: fakeStoreCodes{missing: missing}, Validity: noVouchers{}, Jobs: rec, Now: contentClock, NewID: uuid.NewV7, Logger: log,
+		Parties: partyfixture.DB(d),
+		DB:      d, Identity: id, Buyer: buyers, Seller: sl, Resolver: resolver, StoreCodes: fakeStoreCodes{missing: missing}, Validity: noVouchers{}, Jobs: rec, Now: contentClock, NewID: uuid.NewV7, Logger: log,
 	}, testRegistry{})
 	events.Subscribe[social.CommentCreated](bus, m.OnCommentCreated)
 	events.Subscribe[social.CommentReplied](bus, m.OnCommentRepliedToBuyer)

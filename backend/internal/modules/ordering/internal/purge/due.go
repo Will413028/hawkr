@@ -2,6 +2,7 @@ package purge
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"time"
 	"uuid"
@@ -9,7 +10,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
-	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
 type facts struct {
@@ -115,52 +115,52 @@ func (s *Service) erasableBuyers(ctx context.Context, rows []store.OrderingOrder
 	return out, nil
 }
 
-func (s *Service) HideDeletedBuyers(ctx context.Context, orders ...*model.Order) (map[uuid.UUID]bool, error) {
-	ids := make([]uuid.UUID, len(orders))
-	for i, o := range orders {
-		ids[i] = o.ID
-	}
-	hidden := map[uuid.UUID]bool{}
-	if len(ids) == 0 {
-		return hidden, nil
-	}
-	rows, err := s.q(ctx).ListOrdersByIDs(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
+func (s *Service) syncRecipientHidden(ctx context.Context, rows []store.OrderingOrder) error {
 	var deleted []store.OrderingOrder
-	for _, r := range rows {
-		if r.OrderingOrder.BuyerDeletedAt != nil && r.OrderingOrder.PersonalDataClearedAt == nil {
-			deleted = append(deleted, r.OrderingOrder)
+	for _, o := range rows {
+		if o.BuyerDeletedAt != nil && o.PersonalDataClearedAt == nil {
+			deleted = append(deleted, o)
 		}
 	}
 	if len(deleted) == 0 {
-		return hidden, nil
+		return nil
 	}
 	all, err := s.facts(ctx, deleted)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	at := map[uuid.UUID]*time.Time{}
 	for _, o := range deleted {
-		if _, ok := settledAt(o, all[o.ID]); ok {
-			at[o.ID] = o.BuyerDeletedAt
+		if _, settled := settledAt(o, all[o.ID]); settled == (o.RecipientHiddenAt != nil) {
+			continue
+		}
+		if err := s.setRecipientHidden(ctx, o.ID); err != nil {
+			return fmt.Errorf("purge: hide recipient of order %s: %w", o.OrderNo, err)
 		}
 	}
-	for _, o := range orders {
-		if when := at[o.ID]; when != nil {
-			hideRecipient(o, when.UTC())
-			hidden[o.ID] = true
-		}
-	}
-	return hidden, nil
+	return nil
 }
 
-func hideRecipient(o *model.Order, at time.Time) {
-	a := o.Recipient.Address
-	o.Recipient = model.Recipient{Address: postaladdr.Address{RegionCode: a.RegionCode, AdministrativeArea: a.AdministrativeArea, Locality: a.Locality}}
-	o.BuyerNote = ""
-	o.PersonalDataClearedAt = &at
+func (s *Service) setRecipientHidden(ctx context.Context, orderID uuid.UUID) error {
+	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		locked, err := q.LockOrderForPurge(ctx, orderID)
+		if err != nil {
+			return err
+		}
+		o := locked.OrderingOrder
+		if o.PersonalDataClearedAt != nil {
+			return nil
+		}
+		all, err := s.facts(ctx, []store.OrderingOrder{o})
+		if err != nil {
+			return err
+		}
+		var hiddenAt *time.Time
+		if _, settled := settledAt(o, all[o.ID]); settled {
+			hiddenAt = o.BuyerDeletedAt
+		}
+		return q.SetOrderRecipientHidden(ctx, store.SetOrderRecipientHiddenParams{ID: o.ID, HiddenAt: hiddenAt})
+	})
 }
 
 func (s *Service) facts(ctx context.Context, rows []store.OrderingOrder) (map[uuid.UUID]facts, error) {

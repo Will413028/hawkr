@@ -102,20 +102,11 @@
     {
       "id": "im-erase-keeps-count",
       "stack": "go-integration",
-      "file": "backend/internal/modules/im/internal/purge/purge.go",
-      "old": "\t\tnext, n, skipped = uuid.UUID{}, 0, false\n",
-      "new": "\t\tnext, skipped = uuid.UUID{}, false\n",
-      "test": "internal/modules/im/internal/purge ^TestEraseBatchCountsNothingWhenTheRerunFindsTheMessagesErased$",
+      "file": "backend/internal/platform/preservation/policy.go",
+      "old": "listed, next, skipped = 0, after, false",
+      "new": "next, skipped = after, false",
+      "test": "internal/platform/preservation ^TestDrainRerunThatFindsNothingStops$",
       "why": "紅在 \"提交的那一次沒有抹除任何訊息，回報 1\"。"
-    },
-    {
-      "id": "review-purge-keeps-count",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/review/internal/purge/purge.go",
-      "old": "\t\tnext, n = uuid.UUID{}, 0\n",
-      "new": "\t\tnext = uuid.UUID{}\n",
-      "test": "internal/modules/review/internal/purge ^TestPurgeBatchCountsNothingWhenTheRerunFindsTheReviewsDeleted$",
-      "why": "紅在 \"提交的那一次沒有刪除任何評價，回報 1\"。"
     },
     {
       "id": "decide-keeps-cached-evidence",

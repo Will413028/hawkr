@@ -24,7 +24,7 @@ func TestNilUUIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 		"subscribe product": func() error { return module.SubscribeRestock(ctx, 1, nilID, validUUID) },
 		"subscribe sku":     func() error { return module.SubscribeRestock(ctx, 1, validUUID, nilID) },
 		"unsubscribe":       func() error { return module.UnsubscribeRestock(ctx, 1, nilID) },
-		"purge":             func() error { return module.PurgeRestockSKUs(ctx, []uuid.UUID{validUUID, nilID}) },
+		"purge":             func() error { return module.PurgeRestockSKUs(ctx, []uuid.UUID{validUUID, nilID}, nil) },
 		"fanout product": func() error {
 			_, _, err := module.FanOut(ctx, FanOutInput{SKUID: validUUID, Limit: 100, OccurredAt: time.Now()})
 			return err

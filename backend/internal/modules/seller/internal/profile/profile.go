@@ -788,3 +788,17 @@ func (s *Service) ExposableStoreIDsByCounty(ctx context.Context, countyCodes []s
 	}
 	return out, nil
 }
+
+func AccountLookup(database *db.DB) func(context.Context, []int64) (map[int64]int64, error) {
+	return func(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {
+		rows, err := store.New(database.Conn(ctx)).AccountIDsByStoreIDs(ctx, storeIDs)
+		if err != nil {
+			return nil, err
+		}
+		out := make(map[int64]int64, len(rows))
+		for _, row := range rows {
+			out[row.StoreID] = row.AccountID
+		}
+		return out, nil
+	}
+}

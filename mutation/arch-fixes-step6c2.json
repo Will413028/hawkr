@@ -3,18 +3,18 @@
   {
    "id": "one-release-clears-the-store",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/purge/purge.go",
-   "old": "byStore[st.storeID] || byAccount[st.accountID]",
-   "new": "byStore[st.storeID] && byAccount[st.accountID]",
+   "file": "backend/internal/platform/preservation/policy.go",
+   "old": "heldStores[id] || heldAccounts[storeAccounts[id]]",
+   "new": "heldStores[id] && heldAccounts[storeAccounts[id]]",
    "test": "internal/modules/seller ^TestReleasingOneOfTwoOverlappingHoldsKeepsTheStore$",
    "why": "兩個保留解除一個就清除"
   },
   {
    "id": "purge-ignores-account-holds",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/purge/purge.go",
-   "old": "byStore[st.storeID] || byAccount[st.accountID]",
-   "new": "byStore[st.storeID] || byAccount[st.accountID] && false",
+   "file": "backend/internal/platform/preservation/policy.go",
+   "old": "SubjectAccount, unique(accounts), now)",
+   "new": "SubjectAccount, unique(accounts)[:0], now)",
    "test": "internal/modules/seller ^TestPreservationPredicateDecidesWhichOrdersCount$",
    "why": "清除端不看帳號的保留"
   },

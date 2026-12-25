@@ -20,6 +20,8 @@ const releaseMaxAttempts = 5
 
 const releaseSweepBatch int32 = 100
 
+var releaseHolds = preservation.Policy[int64]{Job: "identity.release_erasure", Accounts: preservation.Self}
+
 func (m *Service) ReleaseErasure(ctx context.Context, accountID int64) error {
 	return m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := m.q(ctx)
@@ -34,11 +36,11 @@ func (m *Service) ReleaseErasure(ctx context.Context, accountID int64) error {
 			return nil
 		}
 		now := m.d.Now()
-		held, err := m.holds.HeldSubjects(ctx, preservation.SubjectAccount, []int64{accountID}, now)
+		releasable, err := releaseHolds.Releasable(ctx, preservation.NewGate(m.holds, preservation.PartyAccounts{}), accountID)
 		if err != nil {
 			return fmt.Errorf("identity：讀取帳號 %d 的保留：%w", accountID, err)
 		}
-		if held[accountID] {
+		if !releasable {
 			return nil
 		}
 		if _, err := q.MarkAccountErasable(ctx, store.MarkAccountErasableParams{ID: accountID, Now: now}); err != nil {

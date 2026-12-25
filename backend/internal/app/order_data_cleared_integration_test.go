@@ -250,7 +250,7 @@ func (w *quoteWorld) workSweep() {
 	logger := slog.New(slog.DiscardHandler)
 	deps := procurementServeDeps(w.d, queue, w.modules.buyers, w.sellers, w.ordering, w.modules.buyers, w.media, w.modules.bus, logger)
 	deps.Enqueuer = queue
-	deps.Parties = accountParties(w.sellers, w.modules.buyers)
+	deps.Parties = accountParties(w.d)
 	module := procurement.New(deps)
 	workers := river.NewWorkers()
 	module.AddWorkers(workers)

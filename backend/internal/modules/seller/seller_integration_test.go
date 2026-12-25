@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/riverqueue/river"
 
 	"uuid"
@@ -142,7 +144,8 @@ FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) 
 	}
 	f.identity = identity.New(identity.Deps{DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: log})
 	f.payments = payment.New(payment.Deps{
-		DB: d, Audit: adminaudit.New(d, time.Now), Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: f.jobs, Now: clock, Logger: log}), Provider: f.payment,
+		Parties: partyfixture.DB(d),
+		DB:      d, Audit: adminaudit.New(d, time.Now), Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: f.jobs, Now: clock, Logger: log}), Provider: f.payment,
 		Owners: fixtureOwners{f}, Now: clock, Logger: log,
 	})
 	f.media = f.newMedia(t)

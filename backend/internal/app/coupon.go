@@ -65,16 +65,13 @@ func (b couponBuyers) LockExisting(ctx context.Context, ids []int64) ([]int64, e
 	return out, nil
 }
 
-func accountParties(sellers *seller.Module, buyers *buyer.Module) preservation.PartyAccounts {
-	return preservation.PartyAccounts{Buyer: buyers.AccountIDByBuyerID, Store: func(ctx context.Context, storeID int64) (int64, error) {
-		st, err := sellers.Store(ctx, storeID)
-		return st.AccountID, err
-	}}
+func accountParties(d *db.DB) preservation.PartyAccounts {
+	return preservation.PartyAccounts{Buyers: buyer.AccountLookup(d), Stores: seller.AccountLookup(d)}
 }
 
 func newCoupon(d *db.DB, jc jobs.Enqueuer, sellers *seller.Module, buyers *buyer.Module, spending coupon.Spending, bus *events.Bus) *coupon.Module {
 	stores := couponStores{sellers}
-	return coupon.New(coupon.Deps{DB: d, StoreFacts: stores, Spending: spending, Buyers: couponBuyers{buyers}, Events: bus, Jobs: jc, Parties: accountParties(sellers, buyers), NewID: uuid.NewV7, Now: time.Now})
+	return coupon.New(coupon.Deps{DB: d, StoreFacts: stores, Spending: spending, Buyers: couponBuyers{buyers}, Events: bus, Jobs: jc, Parties: accountParties(d), NewID: uuid.NewV7, Now: time.Now})
 }
 
 func subscribeCouponEvents(bus *events.Bus, m *coupon.Module) {

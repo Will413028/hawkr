@@ -8,6 +8,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/purge"
@@ -51,7 +53,7 @@ func TestEraseBatchCountsNothingWhenTheRerunFindsTheMessagesErased(t *testing.T)
 	conversation := uuid.NewV7()
 	exec("INSERT INTO im.conversations (id, buyer_id, store_id, last_seq, last_message_at, created_at) VALUES ($1, 7, 8, 1, $2, $2)", conversation, now)
 	exec("INSERT INTO im.messages (id, conversation_id, seq, sender_kind, request_id, message_type, content, created_at) VALUES ($1, $2, 1, 'BUYER', $3, 'TEXT', '哈囉', $4)", uuid.NewV7(), conversation, uuid.NewV7(), now)
-	s := purge.New(purge.Deps{DB: d, Media: media.NewFake(), Buyers: ownBuyers{}, Stores: ownStores{}, Now: func() time.Time { return now }})
+	s := purge.New(purge.Deps{DB: d, Media: media.NewFake(), Buyers: ownBuyers{}, Stores: ownStores{}, Parties: partyfixture.Each(ownBuyers{}.AccountIDByBuyerID, func(_ context.Context, id int64) (int64, error) { return id + 1000, nil }), Now: func() time.Time { return now }})
 	testdb.BetweenAttempts(t, d, "im.messages", "40001", func() {
 		if n, err := s.EraseBatchForTest(ctx, model.PartyBuyer, 7); err != nil || n != 1 {
 			t.Errorf("另一個 worker 應抹除這一則：%d %v", n, err)

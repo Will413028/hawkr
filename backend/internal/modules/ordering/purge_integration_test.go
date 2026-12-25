@@ -5,6 +5,7 @@ package ordering
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"reflect"
 	"strconv"
 	"strings"
@@ -12,6 +13,10 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/riverqueue/river"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -109,6 +114,7 @@ func setupPurge(t *testing.T) *purgeFixture {
 		t.Fatal(err)
 	}
 	f.module = New(Deps{
+		Parties:   partyfixture.DB(base.d),
 		DB:        base.d,
 		Events:    base.bus,
 		Jobs:      queue,
@@ -510,8 +516,8 @@ func TestAnErasableBuyerSkipsTheWaitButNotTheConditions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := f.jobCount(t, purge.KindPurgePersonalData); n != 0 {
-		t.Fatalf("purge jobs after deactivation = %d, want 0", n)
+	if n := f.jobCount(t, purge.KindPurgePersonalData); n != 1 {
+		t.Fatalf("purge jobs after deactivation = %d, want the one that hides settled orders", n)
 	}
 	now := at.Add(time.Hour)
 	f.purgeAt(t, now)
@@ -522,8 +528,8 @@ func TestAnErasableBuyerSkipsTheWaitButNotTheConditions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := f.jobCount(t, purge.KindPurgePersonalData); n != 1 {
-		t.Fatalf("purge jobs = %d, want 1", n)
+	if n := f.jobCount(t, purge.KindPurgePersonalData); n != 2 {
+		t.Fatalf("purge jobs = %d, want the deactivation one and one for the release", n)
 	}
 	f.purgeAt(t, now)
 	f.wantCleared(t, "settled order of the deleted buyer", settled.ID, true)
@@ -604,6 +610,33 @@ func TestPurgeKeepsAnOrderWhileEitherPartyIsHeld(t *testing.T) {
 	f.assertLockOrderClean(t)
 }
 
+func (f *purgeFixture) workPurgeJobs(t *testing.T) {
+	t.Helper()
+	workers := river.NewWorkers()
+	purge.AddWorkers(workers, f.module.purge)
+	worker, err := jobs.NewWorker(f.d, workers, map[string]int{river.QueueDefault: 2}, nil, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan error, 1)
+	go func() { stopped <- worker.Run(ctx) }()
+	const unfinished = "SELECT count(*)::text FROM river.river_job WHERE kind = $1 AND state <> 'completed'"
+	deadline := time.Now().Add(30 * time.Second)
+	left := f.scalar(t, unfinished, purge.KindPurgePersonalData)
+	for left != "0" && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+		left = f.scalar(t, unfinished, purge.KindPurgePersonalData)
+	}
+	cancel()
+	if err := <-stopped; err != nil {
+		t.Fatal(err)
+	}
+	if left != "0" {
+		t.Fatalf("%s purge jobs did not complete", left)
+	}
+}
+
 func TestADeletedBuyersSettledOrderLooksClearedToTheStoreWhileTheDataStays(t *testing.T) {
 	t.Parallel()
 	f := setupPurge(t)
@@ -625,6 +658,11 @@ func TestADeletedBuyersSettledOrderLooksClearedToTheStoreWhileTheDataStays(t *te
 	if err := publishInTx(ctx, f.d, f.bus, buyer.BuyerDeleted{EventID: uuid.NewV7(), BuyerID: o.Owner.BuyerID, AccountID: o.Owner.AccountID, OccurredAt: at}); err != nil {
 		t.Fatal(err)
 	}
+	if n := f.jobCount(t, purge.KindPurgePersonalData); n != 1 {
+		t.Fatalf("deactivation must queue the job that hides settled orders, queued %d", n)
+	}
+	f.setNow(at)
+	f.workPurgeJobs(t)
 	seller, err := f.module.SellerOrderView(ctx, o.StoreID, o.No)
 	if err != nil {
 		t.Fatal(err)
@@ -655,6 +693,41 @@ func TestADeletedBuyersSettledOrderLooksClearedToTheStoreWhileTheDataStays(t *te
 	release()
 	f.purgeAt(t, at.Add(time.Hour))
 	f.wantCleared(t, "closed but not yet erasable", o.ID, false)
+}
+
+func TestADeletedBuyersOrderStaysVisibleUntilSettledAndShowsAgainWhenReopened(t *testing.T) {
+	t.Parallel()
+	f := setupPurge(t)
+	ctx := context.Background()
+	o, at := f.completedOrder(t, "purge-unhide")
+	f.pay.disputes[o.No] = payment.OrderDisputes{HasOpen: true}
+	if err := publishInTx(ctx, f.d, f.bus, buyer.BuyerDeleted{EventID: uuid.NewV7(), BuyerID: o.Owner.BuyerID, AccountID: o.Owner.AccountID, OccurredAt: at}); err != nil {
+		t.Fatal(err)
+	}
+	shown := func() bool {
+		t.Helper()
+		got, err := f.module.StoreOrder(ctx, o.StoreID, o.No)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Recipient.Name != ""
+	}
+
+	f.setNow(at)
+	f.workPurgeJobs(t)
+	if !shown() {
+		t.Fatal("an unsettled order keeps showing the recipient")
+	}
+	delete(f.pay.disputes, o.No)
+	f.purgeAt(t, at)
+	if shown() {
+		t.Fatal("a settled order of a deleted buyer hides the recipient")
+	}
+	f.pay.disputes[o.No] = payment.OrderDisputes{HasOpen: true}
+	f.purgeAt(t, at)
+	if !shown() {
+		t.Fatal("a reopened order shows the recipient again")
+	}
 }
 
 func TestPurgeKeepsGoingAfterOneOrderFailsAndRollsThatOneBack(t *testing.T) {
@@ -702,8 +775,7 @@ func TestPurgeReachesOrdersBehindAFullPageOfBlockedOnes(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := purge.New(purge.Deps{
-		DB: f.d, Events: f.bus, Jobs: queue, Payments: f.pay, Refunds: f.module.fulfill, Evidence: f.module.afterSale,
-		Buyers: f.buyers, Stores: f.sellers,
+		DB: f.d, Events: f.bus, Jobs: queue, Payments: f.pay, Refunds: f.module.fulfill, Evidence: f.module.afterSale, Parties: partyfixture.DB(f.d),
 		Now: func() time.Time { return at.Add(retention) }, BatchSize: 2,
 	})
 	var cursor uuid.UUID

@@ -50,7 +50,8 @@ func readGCIS(e *config.Env) *gcis.Client {
 
 func newSeller(d *db.DB, bus *events.Bus, jc jobs.ReportingEnqueuer, buyers *buyer.Module, id *identity.Module, med mediaPort, products sellerProductPorts, kycMAC *seal.MAC, payments *payment.Module, registry *gcis.Client, log *slog.Logger, calendar seller.Calendar, contentMatch seller.ContentMatch, audit *adminaudit.Log) *seller.Module {
 	return seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: jc, Identity: id, Media: med, KYCMAC: kycMAC,
+		Parties: accountParties(d),
+		DB:      d, Events: bus, Jobs: jc, Identity: id, Media: med, KYCMAC: kycMAC,
 		ProductStores: products, ProfileProducts: products, Payment: payments, Registry: registry, Now: time.Now, Logger: log, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
 		ErasableBuyers: buyers.ErasableBuyerIDs,
 	})

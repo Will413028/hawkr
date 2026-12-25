@@ -10,7 +10,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -31,7 +30,7 @@ func (s *Service) EnqueueHide(ctx context.Context, buyerID int64) error {
 }
 
 func (s *Service) Hide(ctx context.Context, buyerID int64) error {
-	account, err := s.parties.Buyer(ctx, buyerID)
+	accounts, err := s.parties.Buyers(ctx, []int64{buyerID})
 	if err != nil {
 		return fmt.Errorf("retention：讀取買家 %d 的帳號：%w", buyerID, err)
 	}
@@ -41,27 +40,17 @@ func (s *Service) Hide(ctx context.Context, buyerID int64) error {
 		if err != nil {
 			return fmt.Errorf("retention：鎖買家 %d 的參考圖：%w", buyerID, err)
 		}
-		var published []uuid.UUID
-		for _, image := range images {
-			kept, err := s.media.CopyToSecure(ctx, media.Uploader{ID: account}, image.AssetID)
-			if apperr.KindOf(err) == apperr.KindNotFound {
-				if err := q.MarkReferenceImageWithdrawn(ctx, image.ID); err != nil {
-					return fmt.Errorf("retention：標記參考圖 %s 已下架：%w", image.ID, err)
-				}
-				continue
+		published := make([]media.Published, len(images))
+		for i, image := range images {
+			published[i] = media.Published{
+				AssetID: image.AssetID,
+				Missing: func(ctx context.Context) error { return q.MarkReferenceImageWithdrawn(ctx, image.ID) },
+				Repoint: func(ctx context.Context, kept uuid.UUID) error {
+					return q.RepointReferenceImage(ctx, store.RepointReferenceImageParams{ID: image.ID, KeptAssetID: kept})
+				},
 			}
-			if err != nil {
-				return fmt.Errorf("retention：保留參考圖 %s：%w", image.ID, err)
-			}
-			if err := q.RepointReferenceImage(ctx, store.RepointReferenceImageParams{ID: image.ID, KeptAssetID: kept}); err != nil {
-				return fmt.Errorf("retention：改指參考圖 %s 的副本：%w", image.ID, err)
-			}
-			published = append(published, image.AssetID)
 		}
-		if len(published) == 0 {
-			return nil
-		}
-		return s.media.MarkDeleted(ctx, published)
+		return media.Withdraw(ctx, s.media, media.Uploader{ID: accounts[buyerID]}, published)
 	})
 }
 

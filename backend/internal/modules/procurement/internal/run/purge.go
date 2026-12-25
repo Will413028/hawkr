@@ -5,8 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/riverqueue/river"
 	"uuid"
+
+	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -25,6 +26,11 @@ type Purger struct {
 
 const purgeBatch = 100
 
+var eventHolds = preservation.Policy[store.LockExpirableRunsRow]{
+	Job:    "procurement.run_event_purge",
+	Buyers: func(r store.LockExpirableRunsRow) []int64 { return preservation.Self(r.BuyerID) },
+}
+
 func (p Purger) Purge(ctx context.Context) (int64, error) {
 	cutoff := p.Ledger.Now().Add(-RetentionPeriod)
 	var after expiredRun
@@ -38,19 +44,13 @@ func (p Purger) Purge(ctx context.Context) (int64, error) {
 			if err != nil || len(rows) == 0 {
 				return err
 			}
-			buyers := make([]int64, len(rows))
-			for i, r := range rows {
-				buyers[i] = r.BuyerID
-			}
-			held, err := preservation.New(p.DB, p.Ledger.Now).HeldParties(ctx, p.Parties, buyers, nil, p.Ledger.Now().UTC())
+			free, _, err := eventHolds.Split(ctx, preservation.NewGate(preservation.New(p.DB, p.Ledger.Now), p.Parties), rows)
 			if err != nil {
 				return err
 			}
 			var due []uuid.UUID
-			for _, r := range rows {
-				if !held.Buyers[r.BuyerID] {
-					due = append(due, r.ID)
-				}
+			for _, r := range free {
+				due = append(due, r.ID)
 			}
 			if len(due) > 0 {
 				if events, err = q.ExpireEventsOfRuns(ctx, due); err != nil {

@@ -11,6 +11,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/riverqueue/river"
 	"google.golang.org/adk/v2/session"
 
@@ -66,7 +68,7 @@ func retentionWorldWith(t *testing.T) (*db.DB, *Module, *Retention, closedBuyers
 	jobs := &recorder{}
 	m := New(Deps{DB: d, LLM: stubLLM{}, Orders: stubOrders{}, Buyers: closed, Now: now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
-	return d, m, NewRetention(RetentionDeps{DB: d, Jobs: jobs, Buyers: buyerAccounts{}, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}), closed, jobs
+	return d, m, NewRetention(RetentionDeps{DB: d, Jobs: jobs, Parties: partyfixture.Each(buyerAccounts{}.AccountIDByBuyerID, nil), Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}), closed, jobs
 }
 
 func holdBuyer(t *testing.T, d *db.DB, buyerID int64) (release func()) {

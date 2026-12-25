@@ -112,8 +112,8 @@
    "id": "restock-purge-deletes-every-subscription",
    "stack": "go-integration",
    "file": "backend/internal/modules/buyer/internal/store/restock_subscriptions.sql.go",
-   "old": "DELETE FROM buyer.restock_subscriptions WHERE sku_id = ANY($1::uuid[])",
-   "new": "DELETE FROM buyer.restock_subscriptions WHERE sku_id = ANY($1::uuid[]) OR true",
+   "old": "WHERE sku_id = ANY($1::uuid[]) AND buyer_id = ANY($2::bigint[])",
+   "new": "WHERE sku_id = ANY($1::uuid[]) AND buyer_id = ANY($2::bigint[]) OR true",
    "test": "internal/modules/buyer ^TestPurgeRestockSKUs$",
    "why": "清訂閱刪掉全部 SKU 的訂閱而不只是指定的 SKU：留下的 SKU 訂閱數測試要紅。"
   },
@@ -202,7 +202,7 @@
    "id": "review-purge-drops-pending-row",
    "stack": "go-integration",
    "file": "backend/internal/modules/review/internal/purge/purge.go",
-   "old": "\t\tif err := rows.RequestRatingRecompute(ctx, q, s.d.Now().UTC(), distinctProductIDs(products)...); err != nil {\n\t\t\treturn err\n\t\t}\n",
+   "old": "\tif err := rows.RequestRatingRecompute(ctx, q, s.d.Now().UTC(), distinctProductIDs(products)...); err != nil {\n\t\treturn err\n\t}\n",
    "new": "",
    "test": "internal/modules/review ^TestPurgeRequestsProductRatingRecomputePerProduct$",
    "why": "刪帳清除評價時不登記評分待重算：沒有佇列列，測試要紅。"

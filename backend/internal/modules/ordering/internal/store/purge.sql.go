@@ -144,14 +144,15 @@ func (q *Queries) ListOrderIDsWithOpenAfterSale(ctx context.Context, orderIds []
 }
 
 const listPurgeCandidates = `-- name: ListPurgeCandidates :many
-SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at, o.transfer_accepted_at, o.buyer_deleted_at, o.personal_data_cleared_at
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at, o.transfer_accepted_at, o.buyer_deleted_at, o.personal_data_cleared_at, o.recipient_hidden_at
 FROM ordering.orders o
 WHERE o.status IN ('COMPLETED', 'CANCELLED')
   AND o.personal_data_cleared_at IS NULL
   AND o.id > $1
   AND ($2::bigint = 0 OR o.buyer_id = $2::bigint)
-  AND (o.buyer_id IN (SELECT e.buyer_id FROM buyer.pub_erasable_buyers() e) OR COALESCE(o.completed_at, o.cancelled_at) <= $3::timestamptz)
-  AND NOT EXISTS (SELECT 1 FROM ordering.after_sale_cases a WHERE a.order_id = o.id AND a.is_open)
+  AND (o.buyer_deleted_at IS NOT NULL
+    OR (NOT EXISTS (SELECT 1 FROM ordering.after_sale_cases a WHERE a.order_id = o.id AND a.is_open)
+      AND (o.buyer_id IN (SELECT e.buyer_id FROM buyer.pub_erasable_buyers() e) OR COALESCE(o.completed_at, o.cancelled_at) <= $3::timestamptz)))
 ORDER BY o.id ASC
 LIMIT $4::int
 `
@@ -222,6 +223,7 @@ func (q *Queries) ListPurgeCandidates(ctx context.Context, arg ListPurgeCandidat
 			&i.OrderingOrder.TransferAcceptedAt,
 			&i.OrderingOrder.BuyerDeletedAt,
 			&i.OrderingOrder.PersonalDataClearedAt,
+			&i.OrderingOrder.RecipientHiddenAt,
 		); err != nil {
 			return nil, err
 		}
@@ -234,7 +236,7 @@ func (q *Queries) ListPurgeCandidates(ctx context.Context, arg ListPurgeCandidat
 }
 
 const lockOrderForPurge = `-- name: LockOrderForPurge :one
-SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at, o.transfer_accepted_at, o.buyer_deleted_at, o.personal_data_cleared_at
+SELECT o.id, o.source_kind, o.checkout_id, o.quote_acceptance_id, o.order_no, o.buyer_id, o.store_id, o.status, o.currency, o.items_subtotal, o.shipping_fee, o.discount_amount, o.payable_amount, o.voucher_id, o.receiver_name, o.receiver_phone, o.region_code, o.postal_code, o.administrative_area, o.locality, o.address_line1, o.address_line2, o.buyer_note, o.shipping_option_handle, o.shipping_option_name, o.shipping_option_combined, o.handling_days, o.placed_at, o.payment_due_at, o.paid_at, o.handling_due_at, o.handling_warned_at, o.shipped_at, o.receipt_confirmed_at, o.completion_due_at, o.completed_at, o.cancelled_at, o.transfer_accepted_at, o.buyer_deleted_at, o.personal_data_cleared_at, o.recipient_hidden_at
 FROM ordering.orders o
 WHERE o.id = $1
 FOR UPDATE
@@ -288,6 +290,7 @@ func (q *Queries) LockOrderForPurge(ctx context.Context, id uuid.UUID) (LockOrde
 		&i.OrderingOrder.TransferAcceptedAt,
 		&i.OrderingOrder.BuyerDeletedAt,
 		&i.OrderingOrder.PersonalDataClearedAt,
+		&i.OrderingOrder.RecipientHiddenAt,
 	)
 	return i, err
 }
@@ -314,4 +317,20 @@ func (q *Queries) MarkBuyerOrdersDeleted(ctx context.Context, arg MarkBuyerOrder
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setOrderRecipientHidden = `-- name: SetOrderRecipientHidden :exec
+UPDATE ordering.orders
+SET recipient_hidden_at = $1::timestamptz
+WHERE id = $2
+`
+
+type SetOrderRecipientHiddenParams struct {
+	HiddenAt *time.Time
+	ID       uuid.UUID
+}
+
+func (q *Queries) SetOrderRecipientHidden(ctx context.Context, arg SetOrderRecipientHiddenParams) error {
+	_, err := q.db.Exec(ctx, setOrderRecipientHidden, arg.HiddenAt, arg.ID)
+	return err
 }

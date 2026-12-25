@@ -14,7 +14,7 @@ import (
 )
 
 func newCRM(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module, sellers *seller.Module, log *slog.Logger) *crm.Module {
-	m := crm.New(crm.Deps{DB: d, Jobs: jc, Buyers: buyers, Stores: sellers, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	m := crm.New(crm.Deps{DB: d, Parties: accountParties(d), Jobs: jc, Buyers: buyers, Stores: sellers, NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	return m
 }
 

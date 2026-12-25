@@ -11,6 +11,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
@@ -86,9 +88,10 @@ func TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater(t *t
 	kycMAC := sealtest.MAC(t)
 	products := &productStoresStub{err: errors.New("product service down")}
 	sellers := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: noMedia{}, ProductStores: products, ProfileProducts: products, Registry: noRegistry{},
+		Parties: partyfixture.DB(d),
+		DB:      d, Events: bus, Jobs: queue, Identity: accounts, Media: noMedia{}, ProductStores: products, ProfileProducts: products, Registry: noRegistry{},
 		KYCMAC: kycMAC, Now: clock, Logger: logger,
-		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: clock, Logger: logger}),
+		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: clock, Logger: logger}),
 	})
 	subscribeSellerViews(bus, sellers)
 

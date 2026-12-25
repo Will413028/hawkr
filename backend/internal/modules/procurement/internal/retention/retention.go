@@ -25,7 +25,7 @@ type Service struct {
 	logger    *slog.Logger
 	now       func() time.Time
 	parties   preservation.PartyAccounts
-	pres      *preservation.Registry
+	gate      preservation.Gate
 }
 
 type Deps struct {
@@ -42,7 +42,7 @@ type Deps struct {
 func New(d Deps) *Service {
 	return &Service{
 		db: d.DB, media: d.Media, jobs: d.Jobs, orders: d.Orders, canceller: d.Canceller, logger: d.Logger, now: d.Now,
-		parties: d.Parties, pres: preservation.New(d.DB, d.Now),
+		parties: d.Parties, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties),
 	}
 }
 
@@ -155,21 +155,22 @@ func (s *Service) Erase(ctx context.Context, buyerID int64) error {
 		if err != nil {
 			return fmt.Errorf("retention：讀取買家 %d 往來的店家：%w", buyerID, err)
 		}
-		stores := make([]int64, len(shared))
+		releasable, err := purgeBuyerHolds.Releasable(ctx, s.gate, requester{buyerID: buyerID})
+		if err != nil || !releasable {
+			return heldError(err)
+		}
+		rows := make([]requester, len(shared))
 		for i, r := range shared {
-			stores[i] = r.StoreID
+			rows[i] = requester{buyerID: buyerID, storeID: r.StoreID, requestID: r.RequestID}
 		}
-		held, err := s.held(ctx, []int64{buyerID}, stores)
+		_, held, err := purgeBuyerHolds.Split(ctx, s.gate, rows)
 		if err != nil {
-			return err
-		}
-		if held.Buyers[buyerID] {
-			return nil
+			return heldError(err)
 		}
 		kept := []uuid.UUID{}
-		for _, r := range shared {
-			if held.Stores[r.StoreID] && !slices.Contains(kept, r.RequestID) {
-				kept = append(kept, r.RequestID)
+		for _, r := range held {
+			if !slices.Contains(kept, r.requestID) {
+				kept = append(kept, r.requestID)
 			}
 		}
 		for _, st := range steps {
@@ -181,32 +182,55 @@ func (s *Service) Erase(ctx context.Context, buyerID int64) error {
 	})
 }
 
-func (s *Service) held(ctx context.Context, buyerIDs, storeIDs []int64) (preservation.Parties, error) {
-	held, err := s.pres.HeldParties(ctx, s.parties, buyerIDs, storeIDs, s.now().UTC())
-	if err != nil {
-		return preservation.Parties{}, fmt.Errorf("retention：讀取依法保留：%w", err)
-	}
-	return held, nil
+type requester struct {
+	buyerID, storeID int64
+	requestID        uuid.UUID
 }
 
-func (s *Service) requestHeld(ctx context.Context, q *store.Queries, buyerID *int64, requestID uuid.UUID, extraStores ...int64) (bool, error) {
+func requesterBuyers(r requester) []int64 {
+	if r.buyerID == 0 {
+		return nil
+	}
+	return []int64{r.buyerID}
+}
+
+func requesterStores(r requester) []int64 {
+	if r.storeID == 0 {
+		return nil
+	}
+	return []int64{r.storeID}
+}
+
+var purgeBuyerHolds = preservation.Policy[requester]{Job: "procurement.purge_buyer", Buyers: requesterBuyers, Stores: requesterStores}
+
+var expireConversationHolds = preservation.Policy[requester]{Job: KindExpireConversationsSweep, Buyers: requesterBuyers, Stores: requesterStores}
+
+var clearAcceptanceHolds = preservation.Policy[requester]{Job: KindClearAcceptanceData, Buyers: requesterBuyers, Stores: requesterStores}
+
+func heldError(err error) error {
+	if err != nil {
+		return fmt.Errorf("retention：讀取依法保留：%w", err)
+	}
+	return nil
+}
+
+func (s *Service) requestHeld(ctx context.Context, q *store.Queries, policy preservation.Policy[requester], buyerID *int64, requestID uuid.UUID, extraStores ...int64) (bool, error) {
 	stores, err := q.ListRequestStores(ctx, requestID)
 	if err != nil {
 		return false, fmt.Errorf("retention：讀取需求 %s 往來的店家：%w", requestID, err)
 	}
 	stores = append(stores, extraStores...)
-	var buyers []int64
+	var buyer int64
 	if buyerID != nil {
-		buyers = []int64{*buyerID}
+		buyer = *buyerID
 	}
-	held, err := s.held(ctx, buyers, stores)
-	if err != nil {
-		return false, err
-	}
+	rows := []requester{{buyerID: buyer}}
 	for _, id := range stores {
-		if held.Stores[id] {
-			return true, nil
-		}
+		rows = append(rows, requester{storeID: id})
 	}
-	return buyerID != nil && held.Buyers[*buyerID], nil
+	_, held, err := policy.Split(ctx, s.gate, rows)
+	if err != nil {
+		return false, heldError(err)
+	}
+	return len(held) > 0, nil
 }

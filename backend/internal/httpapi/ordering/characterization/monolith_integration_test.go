@@ -15,6 +15,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
@@ -67,7 +69,9 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 type noRestock struct{}
 
 func (noRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
-func (noRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error    { return nil }
+func (noRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID, func(context.Context, []int64) ([]int64, error)) error {
+	return nil
+}
 func (noRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
 	return nil, nil
 }
@@ -206,7 +210,8 @@ func startMonolith(t *testing.T) *monolith {
 		t.Fatal(err)
 	}
 	cat := catalog.New(catalog.Deps{
-		DB: d, NewID: uuid.NewV7, Now: m.now, Media: med, Fingerprints: med, ContentMatch: contentmatch.New(d, m.now, uuid.NewV7),
+		Parties: partyfixture.DB(d),
+		DB:      d, NewID: uuid.NewV7, Now: m.now, Media: med, Fingerprints: med, ContentMatch: contentmatch.New(d, m.now, uuid.NewV7),
 		MeasureLinkedAccountIDs: func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error) { return nil, nil },
 		Events:                  bus,
 		HasActiveMeasure:        func(context.Context, uuid.UUID) (bool, error) { return false, nil },
@@ -227,19 +232,22 @@ func startMonolith(t *testing.T) *monolith {
 		Restock: noRestock{},
 		Logger:  log,
 	})
-	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: m.now})
+	crt := cart.New(cart.Deps{Parties: partyfixture.DB(d), DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: m.now})
 	coup := coupon.New(coupon.Deps{DB: d, StoreFacts: couponStores{sellers}, Spending: ordering.NewReader(d, m.now), Buyers: couponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: m.now})
 	payments := payment.New(payment.Deps{
-		DB: d, Events: bus, Jobs: queue, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: m.now, Logger: log}), Audit: audit,
+		Parties: partyfixture.DB(d),
+		DB:      d, Events: bus, Jobs: queue, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: m.now, Logger: log}), Audit: audit,
 		Provider: payment.NewFake(), Owners: noOwners{}, Charge: m.charge, Now: m.now, Logger: log,
 	})
 	ord := ordering.New(ordering.Deps{
-		DB: d, Events: bus, Jobs: queue, Calendar: calendar, Buyers: buyers, Stores: sellers, Catalog: cat, Cart: crt, Coupon: coup,
+		Parties: partyfixture.DB(d),
+		DB:      d, Events: bus, Jobs: queue, Calendar: calendar, Buyers: buyers, Stores: sellers, Catalog: cat, Cart: crt, Coupon: coup,
 		Payments: payments, Media: med, Workspace: noWorkspace{}, NewID: uuid.NewV7, Now: m.now, Logger: log,
 	})
 	events.Subscribe(bus, ord.OnPaymentChanged)
 	reviews := review.New(review.Deps{
-		DB: d, Events: bus, Media: med, Jobs: queue, Buyers: buyers, Stores: sellers, Orders: noReviewOrders{}, Catalog: cat,
+		Parties: partyfixture.DB(d),
+		DB:      d, Events: bus, Media: med, Jobs: queue, Buyers: buyers, Stores: sellers, Orders: noReviewOrders{}, Catalog: cat,
 		NewID: uuid.NewV7, Now: m.now, Logger: log,
 	})
 
@@ -269,7 +277,7 @@ func startMonolith(t *testing.T) *monolith {
 	h, err := httpapi.NewHandler(httpapi.Deps{
 		Ready: d.Ping, Identity: id, Buyer: buyers, Seller: sellers, Catalog: cat, Ordering: ord, Payment: payments, Review: reviews, Cart: crt, Coupon: coup,
 		Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: m.now}), Images: images, Logger: log, Deletion: deletion,
-		Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: sellers, Social: &social.Module{}, Now: m.now, Logger: log}),
+		Delegation: delegation.New(delegation.Deps{Parties: partyfixture.DB(d), Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: sellers, Social: &social.Module{}, Now: m.now, Logger: log}),
 		Stats:      ch.Stats(t), WebOrigin: ch.WebOrigin(t), ClosingOrders: ordering.NewReader(d, m.now), DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,
 		BuyerPorts:  httpbuyer.Ports{Stores: sellers},
 		Procurement: &procurement.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},

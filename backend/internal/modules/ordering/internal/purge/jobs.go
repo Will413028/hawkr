@@ -17,7 +17,8 @@ const (
 )
 
 type PersonalDataArgs struct {
-	BuyerID int64 `json:"buyer_id,omitempty"`
+	BuyerID     int64 `json:"buyer_id,omitempty"`
+	Deactivated bool  `json:"deactivated,omitempty"`
 }
 
 func (PersonalDataArgs) Kind() string { return KindPurgePersonalData }

@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+
 	"uuid"
 
 	"github.com/riverqueue/river"
@@ -132,6 +134,7 @@ type Deps struct {
 	Seller     *seller.Module
 	Buyer      *buyer.Module
 	Suspension *accountsuspension.Module
+	Parties    preservation.PartyAccounts
 	NewID      func() uuid.UUID
 	Now        func() time.Time
 	Logger     *slog.Logger
@@ -149,7 +152,7 @@ func New(d Deps) *Module {
 	if d.DB == nil || d.Jobs == nil || d.Events == nil || d.Social == nil || d.Review == nil || d.IM == nil || d.Seller == nil || d.Buyer == nil || d.Suspension == nil || d.NewID == nil || d.Now == nil {
 		panic("moderation: missing dependency")
 	}
-	ret := NewRetention(RetentionDeps{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Now: d.Now, Logger: d.Logger})
+	ret := NewRetention(RetentionDeps{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Parties: d.Parties, Now: d.Now, Logger: d.Logger})
 	return &Module{
 		d:         d,
 		report:    report.New(report.Deps{DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, NewID: d.NewID, Now: d.Now}),
@@ -160,12 +163,13 @@ func New(d Deps) *Module {
 }
 
 type RetentionDeps struct {
-	DB     *db.DB
-	Jobs   jobs.Enqueuer
-	Buyer  *buyer.Module
-	Seller *seller.Module
-	Now    func() time.Time
-	Logger *slog.Logger
+	DB      *db.DB
+	Jobs    jobs.Enqueuer
+	Buyer   *buyer.Module
+	Seller  *seller.Module
+	Parties preservation.PartyAccounts
+	Now     func() time.Time
+	Logger  *slog.Logger
 }
 
 type Retention struct{ svc *retention.Service }
@@ -174,7 +178,7 @@ func NewRetention(d RetentionDeps) *Retention {
 	if d.DB == nil || d.Jobs == nil || d.Buyer == nil || d.Seller == nil || d.Now == nil {
 		panic("moderation: missing retention dependency")
 	}
-	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Now: d.Now, Logger: d.Logger})}
+	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Parties: d.Parties, Now: d.Now, Logger: d.Logger})}
 }
 
 func (r *Retention) PurgeExpiredReports(ctx context.Context) error {

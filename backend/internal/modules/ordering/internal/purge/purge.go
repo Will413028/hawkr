@@ -11,7 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -40,14 +39,6 @@ type Evidence interface {
 	ReleaseOrderEvidence(ctx context.Context, orderID uuid.UUID) error
 }
 
-type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
-}
-
-type Stores interface {
-	Store(ctx context.Context, storeID int64) (seller.Store, error)
-}
-
 type Deps struct {
 	DB       *db.DB
 	Events   *events.Bus
@@ -55,8 +46,7 @@ type Deps struct {
 	Payments Payments
 	Refunds  Refunds
 	Evidence Evidence
-	Buyers   Buyers
-	Stores   Stores
+	Parties  preservation.PartyAccounts
 	Now      func() time.Time
 	Logger   *slog.Logger
 
@@ -65,7 +55,7 @@ type Deps struct {
 
 type Service struct {
 	d    Deps
-	pres *preservation.Registry
+	gate preservation.Gate
 }
 
 func New(d Deps) *Service {
@@ -82,10 +72,8 @@ func New(d Deps) *Service {
 		panic("ordering/purge: missing Refunds")
 	case d.Evidence == nil:
 		panic("ordering/purge: missing Evidence")
-	case d.Buyers == nil:
-		panic("ordering/purge: missing Buyers")
-	case d.Stores == nil:
-		panic("ordering/purge: missing Stores")
+	case d.Parties.Buyers == nil || d.Parties.Stores == nil:
+		panic("ordering/purge: missing Parties")
 	case d.Now == nil:
 		panic("ordering/purge: missing Now")
 	}
@@ -95,33 +83,31 @@ func New(d Deps) *Service {
 	if d.BatchSize <= 0 {
 		d.BatchSize = batchSize
 	}
-	return &Service{d: d, pres: preservation.New(d.DB, d.Now)}
+	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
 func (s *Service) MarkBuyerDeleted(ctx context.Context, buyerID int64, at time.Time) error {
-	_, err := s.q(ctx).MarkBuyerOrdersDeleted(ctx, store.MarkBuyerOrdersDeletedParams{BuyerID: buyerID, DeletedAt: at.UTC()})
-	return err
+	if _, err := s.q(ctx).MarkBuyerOrdersDeleted(ctx, store.MarkBuyerOrdersDeletedParams{BuyerID: buyerID, DeletedAt: at.UTC()}); err != nil {
+		return err
+	}
+	return s.enqueue(ctx, PersonalDataArgs{BuyerID: buyerID, Deactivated: true})
 }
 
 func (s *Service) EnqueueErase(ctx context.Context, buyerID int64) error {
-	args := PersonalDataArgs{BuyerID: buyerID}
+	return s.enqueue(ctx, PersonalDataArgs{BuyerID: buyerID})
+}
+
+func (s *Service) enqueue(ctx context.Context, args PersonalDataArgs) error {
 	opts := args.InsertOpts()
 	return s.d.Jobs.Enqueue(ctx, args, &opts)
 }
 
-func (s *Service) held(ctx context.Context, o store.OrderingOrder) (bool, error) {
-	held, err := s.pres.HeldParties(ctx, preservation.PartyAccounts{Buyer: s.d.Buyers.AccountIDByBuyerID, Store: s.storeAccount}, []int64{o.BuyerID}, []int64{o.StoreID}, s.d.Now().UTC())
-	if err != nil {
-		return false, fmt.Errorf("purge: read holds: %w", err)
-	}
-	return held.Buyers[o.BuyerID] || held.Stores[o.StoreID], nil
-}
-
-func (s *Service) storeAccount(ctx context.Context, storeID int64) (int64, error) {
-	st, err := s.d.Stores.Store(ctx, storeID)
-	return st.AccountID, err
+var personalDataHolds = preservation.Policy[store.OrderingOrder]{
+	Job:    KindPurgePersonalData,
+	Buyers: func(o store.OrderingOrder) []int64 { return preservation.Self(o.BuyerID) },
+	Stores: func(o store.OrderingOrder) []int64 { return preservation.Self(o.StoreID) },
 }
 
 func (s *Service) ClearedQuoteAcceptances(ctx context.Context, acceptanceIDs []uuid.UUID) ([]uuid.UUID, error) {
@@ -143,11 +129,14 @@ func (s *Service) PurgePage(ctx context.Context, buyerID int64, after uuid.UUID)
 	for i, r := range rows {
 		candidates[i] = r.OrderingOrder
 	}
+	var errs []error
+	if err := s.syncRecipientHidden(ctx, candidates); err != nil {
+		errs = append(errs, err)
+	}
 	due, err := s.due(ctx, candidates)
 	if err != nil {
 		return nil, err
 	}
-	var errs []error
 	for _, o := range due {
 		if err := s.clear(ctx, o); err != nil {
 			s.d.Logger.ErrorContext(ctx, "ordering.purge_failed", "order_no", o.OrderNo, "error", err)
@@ -182,11 +171,11 @@ func (s *Service) clear(ctx context.Context, o store.OrderingOrder) error {
 		if len(due) == 0 {
 			return errKeep
 		}
-		held, err := s.held(ctx, locked.OrderingOrder)
+		releasable, err := personalDataHolds.Releasable(ctx, s.gate, locked.OrderingOrder)
 		if err != nil {
-			return err
+			return fmt.Errorf("purge: read holds: %w", err)
 		}
-		if held {
+		if !releasable {
 			return errKeep
 		}
 		left, err := q.ListOrderAfterSaleAssets(ctx, o.ID)

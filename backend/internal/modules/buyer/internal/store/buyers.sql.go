@@ -13,6 +13,35 @@ import (
 	"uuid"
 )
 
+const accountIDsByBuyerIDs = `-- name: AccountIDsByBuyerIDs :many
+SELECT buyer_id, account_id FROM buyer.buyers WHERE buyer_id = ANY ($1::bigint[])
+`
+
+type AccountIDsByBuyerIDsRow struct {
+	BuyerID   int64
+	AccountID int64
+}
+
+func (q *Queries) AccountIDsByBuyerIDs(ctx context.Context, buyerIds []int64) ([]AccountIDsByBuyerIDsRow, error) {
+	rows, err := q.db.Query(ctx, accountIDsByBuyerIDs, buyerIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AccountIDsByBuyerIDsRow{}
+	for rows.Next() {
+		var i AccountIDsByBuyerIDsRow
+		if err := rows.Scan(&i.BuyerID, &i.AccountID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const batchDisplay = `-- name: BatchDisplay :many
 SELECT buyer_id, display_name, avatar, avatar_asset_id, (status = 'CLOSED')::boolean AS deleted
 FROM buyer.buyers

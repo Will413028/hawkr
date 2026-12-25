@@ -537,3 +537,29 @@ func TestExpiredReportDataStaysWhileTheReporterIsHeld(t *testing.T) {
 		t.Fatal("解除後要清掉")
 	}
 }
+
+func TestAHoldPlacedAfterTheReleaseKeepsTheReportersDescriptions(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	w := f.world(t)
+	ctx := context.Background()
+	reporter, account := f.newBuyer(t)
+	rid := uuid.New()
+	submitted := mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: reporter, Target: commentTarget(w.comment), Category: policy.Spam, Description: "我的說明", RequestID: &rid}))
+	registry := preservation.New(f.db, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.New()}
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Account(account), holder, preservation.Indefinite())
+	}))
+	const kept = "SELECT count(*) FROM moderation.reports WHERE id = $1 AND description IS NOT NULL"
+
+	must(t, f.module.Retention().EraseReporter(ctx, reporter, account))
+	if f.count(t, kept, submitted.Report.ID) != 1 {
+		t.Fatal("檢舉人被保留時說明要留著")
+	}
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return registry.Release(ctx, preservation.OwnerIdentity, holder) }))
+	must(t, f.module.Retention().EraseReporter(ctx, reporter, account))
+	if f.count(t, kept, submitted.Report.ID) != 0 {
+		t.Fatal("解除後要清掉")
+	}
+}

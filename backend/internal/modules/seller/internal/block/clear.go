@@ -38,6 +38,14 @@ func (SweepArgs) InsertOpts() river.InsertOpts {
 	return o
 }
 
+type blockedStore struct{ buyerID, storeID int64 }
+
+var clearHolds = preservation.Policy[blockedStore]{
+	Job:    "seller.clear_buyer_blocks",
+	Buyers: func(b blockedStore) []int64 { return preservation.Self(b.buyerID) },
+	Stores: func(b blockedStore) []int64 { return preservation.Self(b.storeID) },
+}
+
 func (s *Service) EnqueueClear(ctx context.Context, buyerID int64) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err
@@ -59,18 +67,17 @@ func (s *Service) Clear(ctx context.Context, buyerID int64) error {
 		if err != nil {
 			return fmt.Errorf("seller：鎖定對買家 %d 的封鎖：%w", buyerID, err)
 		}
-		held, err := s.pres.HeldParties(ctx, preservation.PartyAccounts{Store: q.StoreAccountID}, nil, storeIDs, s.d.Now().UTC())
-		if err != nil {
-			return fmt.Errorf("seller：讀取依法保留：%w", err)
+		rows := make([]blockedStore, len(storeIDs))
+		for i, id := range storeIDs {
+			rows[i] = blockedStore{buyerID: buyerID, storeID: id}
 		}
-		var releasable []int64
-		for _, id := range storeIDs {
-			if !held.Stores[id] {
-				releasable = append(releasable, id)
-			}
+		free, _, err := clearHolds.Split(ctx, s.gate, rows)
+		if err != nil || len(free) == 0 {
+			return err
 		}
-		if len(releasable) == 0 {
-			return nil
+		releasable := make([]int64, len(free))
+		for i, row := range free {
+			releasable[i] = row.storeID
 		}
 		return q.DeleteStoreBlocksOfStores(ctx, store.DeleteStoreBlocksOfStoresParams{BuyerID: buyerID, StoreIds: releasable})
 	})

@@ -98,6 +98,7 @@ type Deps struct {
 	StoreAccount            func(context.Context, int64) (int64, error)
 	Buyers                  Buyers
 	Stores                  Stores
+	Parties                 preservation.PartyAccounts
 
 	StoreBlocks StoreBlocks
 	Products    ProductVerifier
@@ -276,7 +277,7 @@ func New(d Deps) *Module {
 	cancel := schedule.Canceler{DB: d.DB, Events: d.Events}
 	st := stats.New(stats.Deps{DB: d.DB, Logger: d.Logger, Now: d.Now, Cache: cache, Cancel: cancel})
 	sanctions := sanction.New(sanction.Deps{DB: d.DB, Events: d.Events, Cache: cache, NewID: d.NewID, Now: d.Now})
-	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, sanctions, evidenceParties(d.Buyers, d.Stores), d.Now, d.NewID)
+	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, sanctions, d.Parties, d.Now, d.NewID)
 	sc := screen.New(screen.Deps{DB: d.DB, Jobs: d.Jobs, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Unchanged: ev.Unchanged, Now: d.Now})
 	return &Module{
 		post: post.New(post.Deps{
@@ -291,7 +292,7 @@ func New(d Deps) *Module {
 		sanction: sanctions,
 		evidence: ev,
 		stats:    st,
-		purge:    purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Stats: st, Cache: cache, Cancel: cancel, Evidence: ev, Buyers: d.Buyers, Stores: d.Stores, Now: d.Now}),
+		purge:    purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Media: d.Media, Stats: st, Cache: cache, Cancel: cancel, Evidence: ev, Parties: d.Parties, Now: d.Now}),
 		jobs:     d.Jobs,
 		cancel:   cancel,
 		now:      d.Now,
@@ -725,16 +726,4 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 	return slices.Concat(purge.PeriodicJobs(), stats.PeriodicJobs(), evidence.PeriodicJobs())
-}
-
-func evidenceParties(buyers Buyers, stores Stores) preservation.PartyAccounts {
-	return preservation.PartyAccounts{
-		Buyer: func(ctx context.Context, buyerID int64) (int64, error) {
-			return buyers.AccountIDByBuyerID(ctx, buyerID)
-		},
-		Store: func(ctx context.Context, storeID int64) (int64, error) {
-			st, err := stores.Store(ctx, storeID)
-			return st.AccountID, err
-		},
-	}
 }

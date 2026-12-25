@@ -55,6 +55,7 @@ CREATE TABLE ordering.orders (
     transfer_accepted_at     TIMESTAMPTZ,
     buyer_deleted_at         TIMESTAMPTZ,
     personal_data_cleared_at TIMESTAMPTZ,
+    recipient_hidden_at      TIMESTAMPTZ,
     CONSTRAINT orders_order_no_key UNIQUE (order_no),
     CONSTRAINT orders_quote_acceptance_id_key UNIQUE (quote_acceptance_id),
     CONSTRAINT orders_source_kind_check CHECK (source_kind IN ('CATALOG', 'QUOTE')),

@@ -430,7 +430,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	} else if n > 0 {
 		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
 	}
-	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
+	delegationDeps := delegation.Deps{DB: d, Parties: accountParties(d), Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, jc, sellerModule, buyerModule, orderReads, bus)
 	cartModule := newCart(d, jc, catalogModule, sellerModule, buyerModule)
 	orderingWorkspace := &sellerWorkspace{}
@@ -453,7 +453,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, jc, buyerModule, log), Notification: notificationModule, Media: med, Ordering: orderingModule, Runs: jc,
+			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, jc, accountParties(d), log), Notification: notificationModule, Media: med, Ordering: orderingModule, Runs: jc,
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}
@@ -718,7 +718,7 @@ func assembleWorkerGraph(deps workerAssemblyDeps) (workerGraph, error) {
 		return workerGraph{}, err
 	}
 	procurementDeps := procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Events.Jobs, deps.Ordering, deps.Media, deps.Logger)
-	procurementDeps.Parties = accountParties(deps.Seller, deps.Buyer)
+	procurementDeps.Parties = accountParties(deps.DB)
 	if err := validateWorkerProcurementDeps(procurementDeps); err != nil {
 		return workerGraph{}, err
 	}
@@ -914,7 +914,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	} else if n > 0 {
 		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
 	}
-	delegationDeps := delegation.Deps{DB: d, Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
+	delegationDeps := delegation.Deps{DB: d, Parties: accountParties(d), Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, jc, sellerModule, buyerModule, orderReads, bus)
 	cartModule := newCart(d, jc, catalogModule, sellerModule, buyerModule)
 	orderingWorkspace := &sellerWorkspace{}
@@ -937,7 +937,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule, Assistant: newAssistantRetention(d, jc, buyerModule, log), Notification: notificationModule, Media: med, Ordering: orderingModule, Runs: jc,
+			Moderation: moderationModule, Assistant: newAssistantRetention(d, jc, accountParties(d), log), Notification: notificationModule, Media: med, Ordering: orderingModule, Runs: jc,
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}

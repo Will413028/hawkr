@@ -85,7 +85,8 @@ func newSocial(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module
 	social.MatchCandidates
 }, products socialProducts, delegationAuthorizer social.ScheduleAuthorizer, log *slog.Logger) *social.Module {
 	m := social.New(social.Deps{
-		DB: d, Events: bus, Media: med, Fingerprints: med, ContentMatch: matcher, MeasureLinkedAccountIDs: sellers.MeasureLinkedAccountIDs,
+		Parties: accountParties(d),
+		DB:      d, Events: bus, Media: med, Fingerprints: med, ContentMatch: matcher, MeasureLinkedAccountIDs: sellers.MeasureLinkedAccountIDs,
 		Jobs: jc, Buyers: buyers, Stores: sellers, StoreBlocks: sellers, Products: products, MatchCandidates: matcher, AssessRepost: sellers.AssessRepostInTx,
 		HasOpenMatchReview: func(ctx context.Context, postID uuid.UUID) (bool, error) {
 			return sellers.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentPost, ID: postID})
@@ -126,7 +127,7 @@ func runSocialRecount(ctx context.Context, out io.Writer) error {
 	delegationAuthorizer := delegation.NewScheduleAuthorizer(delegation.Deps{
 		DB: d, Identity: identity.New(identity.Deps{DB: d, Now: time.Now, Logger: log}), Seller: seller.NewReader(d, time.Now), Now: time.Now, Logger: log,
 	})
-	m := social.New(social.Deps{DB: d, StoreBlocks: noStoreBlocks{}, ScheduleAuthorizers: scheduleAuthorizers(delegationAuthorizer), NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	m := social.New(social.Deps{DB: d, Parties: accountParties(d), StoreBlocks: noStoreBlocks{}, ScheduleAuthorizers: scheduleAuthorizers(delegationAuthorizer), NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	rep, err := m.RecountAll(ctx)
 	if err != nil {
 		return err

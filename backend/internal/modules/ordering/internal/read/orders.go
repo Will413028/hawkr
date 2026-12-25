@@ -74,7 +74,14 @@ func (s *Service) ListSellerOrders(ctx context.Context, storeID int64, f model.S
 	for i, r := range rows {
 		orders[i] = toOrder(r.OrderingOrder)
 	}
-	return s.page(ctx, orders, size)
+	page, err := s.page(ctx, orders, size)
+	if err != nil {
+		return model.OrderPage{}, err
+	}
+	for i := range page.Orders {
+		maskForStore(&page.Orders[i])
+	}
+	return page, nil
 }
 
 func (s *Service) SearchOrders(ctx context.Context, f model.SearchOrderFilter, after *model.OrderCursor, size int32) (model.OrderPage, error) {
@@ -108,14 +115,21 @@ func (s *Service) StoreOrder(ctx context.Context, storeID int64, orderNo string)
 	if err != nil {
 		return model.Order{}, notFound(ctx, err)
 	}
-	return toOrder(r.OrderingOrder), nil
+	o := toOrder(r.OrderingOrder)
+	maskForStore(&o)
+	return o, nil
 }
 
 func (s *Service) SellerOrderView(ctx context.Context, storeID int64, orderNo string) (model.OrderDetail, error) {
-	return s.detail(ctx, func(ctx context.Context) (store.OrderingOrder, error) {
+	d, err := s.detail(ctx, func(ctx context.Context) (store.OrderingOrder, error) {
 		r, err := s.q(ctx).GetStoreOrder(ctx, store.GetStoreOrderParams{OrderNo: orderNo, StoreID: storeID})
 		return r.OrderingOrder, err
 	})
+	if err != nil {
+		return model.OrderDetail{}, err
+	}
+	maskForStore(&d.Order)
+	return d, nil
 }
 
 func (s *Service) AdminOrderView(ctx context.Context, orderNo string) (model.AdminOrderDetail, error) {
@@ -341,7 +355,7 @@ func toOrder(r store.OrderingOrder) model.Order {
 		BuyerNote: r.BuyerNote, ShippingOptionName: deref(r.ShippingOptionName), HandlingDays: r.HandlingDays,
 		PlacedAt: r.PlacedAt.UTC(), PaymentDueAt: r.PaymentDueAt.UTC(), PaidAt: utc(r.PaidAt), HandlingDueAt: utc(r.HandlingDueAt),
 		ShippedAt: utc(r.ShippedAt), ReceiptConfirmedAt: utc(r.ReceiptConfirmedAt), CompletionDueAt: utc(r.CompletionDueAt),
-		CompletedAt: utc(r.CompletedAt), CancelledAt: utc(r.CancelledAt), PersonalDataClearedAt: utc(r.PersonalDataClearedAt),
+		CompletedAt: utc(r.CompletedAt), CancelledAt: utc(r.CancelledAt), PersonalDataClearedAt: utc(r.PersonalDataClearedAt), RecipientHiddenAt: utc(r.RecipientHiddenAt),
 	}
 }
 

@@ -43,6 +43,7 @@ type Registry interface {
 }
 
 type Deps struct {
+	Parties  preservation.PartyAccounts
 	DB       *db.DB
 	Accounts Accounts
 	Buyers   Buyers
@@ -61,16 +62,20 @@ type Deps struct {
 
 type Service struct {
 	d    Deps
-	pres *preservation.Registry
+	gate preservation.Gate
 }
 
-func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
+func New(d Deps) *Service {
+	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+}
 
 type ProcessArgs struct {
 	IntentID uuid.UUID `json:"intent_id"`
 }
 
-func (ProcessArgs) Kind() string { return "notification.process_intent" }
+const KindProcessIntent = "notification.process_intent"
+
+func (ProcessArgs) Kind() string { return KindProcessIntent }
 
 type DeliverArgs struct {
 	DeliveryID uuid.UUID `json:"delivery_id"`
@@ -199,11 +204,11 @@ func (s *Service) skipDeparted(ctx context.Context, e registry.Entry, intent sto
 }
 
 func (s *Service) skipRecipient(ctx context.Context, intentID uuid.UUID, to registry.Recipient) error {
-	held, err := s.recipientHeld(ctx, to)
+	releasable, err := skippedIntentHolds.Releasable(ctx, s.gate, to)
 	if err != nil {
-		return err
+		return fmt.Errorf("讀取收件人的依法保留：%w", err)
 	}
-	if !held {
+	if releasable {
 		return s.scrubSkipped(ctx, intentID)
 	}
 	var storeID *int64
@@ -216,20 +221,15 @@ func (s *Service) skipRecipient(ctx context.Context, intentID uuid.UUID, to regi
 	return nil
 }
 
-func (s *Service) recipientHeld(ctx context.Context, to registry.Recipient) (bool, error) {
-	now := s.d.Now().UTC()
-	accounts, err := s.pres.HeldSubjects(ctx, preservation.SubjectAccount, []int64{to.AccountID}, now)
-	if err != nil {
-		return false, fmt.Errorf("讀取收件帳號的依法保留：%w", err)
-	}
-	if accounts[to.AccountID] || to.StoreID <= 0 {
-		return accounts[to.AccountID], nil
-	}
-	stores, err := s.pres.HeldSubjects(ctx, preservation.SubjectStore, []int64{to.StoreID}, now)
-	if err != nil {
-		return false, fmt.Errorf("讀取收件店家的依法保留：%w", err)
-	}
-	return stores[to.StoreID], nil
+var skippedIntentHolds = preservation.Policy[registry.Recipient]{
+	Job:      KindProcessIntent,
+	Accounts: func(to registry.Recipient) []int64 { return preservation.Self(to.AccountID) },
+	Stores: func(to registry.Recipient) []int64 {
+		if to.StoreID <= 0 {
+			return nil
+		}
+		return preservation.Self(to.StoreID)
+	},
 }
 
 func (s *Service) scrubSkipped(ctx context.Context, intentID uuid.UUID) error {

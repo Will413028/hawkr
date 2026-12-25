@@ -56,7 +56,9 @@ func newWorld(t *testing.T) *world {
 	media := &fakeMedia{}
 	w := &world{t: t, d: d, reg: reg, media: media}
 	w.ret = evidence.Retention{
-		DB: d, Registry: reg, Owner: preservation.OwnerSocial, Media: media, Now: func() time.Time { return clock },
+		DB: d, Registry: reg, Owner: preservation.OwnerSocial, Media: media,
+		Gate:   preservation.NewGate(reg, preservation.PartyAccounts{}),
+		Policy: preservation.Policy[evidence.Row]{Job: "test.cleanup_evidence_snapshots", Buyers: evidence.BuyersOf, Stores: evidence.StoresOf}, Now: func() time.Time { return clock },
 		SecureIDs: func(raw []byte) ([]uuid.UUID, error) {
 			if len(raw) == 0 {
 				return nil, nil

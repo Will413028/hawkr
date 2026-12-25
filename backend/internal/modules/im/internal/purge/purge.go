@@ -30,6 +30,7 @@ type Deps struct {
 	Evidence EvidencePurger
 	Buyers   Buyers
 	Stores   Stores
+	Parties  preservation.PartyAccounts
 	NewID    func() uuid.UUID
 	Now      func() time.Time
 	Logger   *slog.Logger
@@ -49,10 +50,12 @@ type EvidencePurger interface {
 
 type Service struct {
 	d    Deps
-	pres *preservation.Registry
+	gate preservation.Gate
 }
 
-func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
+func New(d Deps) *Service {
+	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+}
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
@@ -80,57 +83,53 @@ func (s *Service) enqueue(ctx context.Context, kind model.PartyKind, id int64) e
 }
 
 func (s *Service) Sweep(ctx context.Context) (int, error) {
-	total := 0
-	afterKind, afterID := "", int64(0)
-	for {
-		var parties []store.ListErasablePartiesWithMessagesRow
-		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-			var err error
-			parties, err = s.q(ctx).ListErasablePartiesWithMessages(ctx, store.ListErasablePartiesWithMessagesParams{AfterKind: afterKind, AfterID: afterID, MaxRows: sweepBatch})
-			if err != nil {
-				return err
-			}
-			for _, p := range parties {
-				if err := s.enqueue(ctx, model.PartyKind(p.Kind), p.PartyID); err != nil {
-					return err
-				}
-			}
+	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after store.ListErasablePartiesWithMessagesRow) ([]store.ListErasablePartiesWithMessagesRow, error) {
+		return s.q(ctx).ListErasablePartiesWithMessages(ctx, store.ListErasablePartiesWithMessagesParams{AfterKind: after.Kind, AfterID: after.PartyID, MaxRows: sweepBatch})
+	}, func(ctx context.Context, p store.ListErasablePartiesWithMessagesRow) error {
+		return s.enqueue(ctx, model.PartyKind(p.Kind), p.PartyID)
+	})
+}
+
+type locked struct {
+	id      uuid.UUID
+	asset   *uuid.UUID
+	buyerID int64
+	storeID int64
+}
+
+var eraseHolds = preservation.Policy[locked]{
+	Job: "im.erase_party",
+	Buyers: func(m locked) []int64 {
+		if m.buyerID == 0 {
 			return nil
-		})
-		if err != nil {
-			return total, err
 		}
-		total += len(parties)
-		if len(parties) < sweepBatch {
-			return total, nil
+		return []int64{m.buyerID}
+	},
+	Stores: func(m locked) []int64 {
+		if m.storeID == 0 {
+			return nil
 		}
-		last := parties[len(parties)-1]
-		afterKind, afterID = last.Kind, last.PartyID
-	}
+		return []int64{m.storeID}
+	},
 }
 
 func (s *Service) Erase(ctx context.Context, kind model.PartyKind, id int64) error {
 	if !kind.Valid() || id <= 0 {
 		return fmt.Errorf("im：抹除的身分 %q/%d 不合法", kind, id)
 	}
-	var after uuid.UUID
-	kept := false
-	for {
-		next, n, skipped, err := s.eraseBatch(ctx, kind, id, after)
-		if err != nil {
-			return err
-		}
-		kept = kept || skipped
-		if n < batchSize {
-			break
-		}
-		after = next
+	kept, err := preservation.Drain(ctx, s.d.DB, s.gate, eraseHolds, batchSize,
+		func(ctx context.Context, after uuid.UUID) ([]locked, error) {
+			return s.lockBatch(ctx, s.q(ctx), kind, id, after)
+		},
+		func(m locked) uuid.UUID { return m.id },
+		func(ctx context.Context, free, held []locked) error {
+			return s.eraseMessages(ctx, kind, id, free, held)
+		})
+	if err != nil || kept {
+		return err
 	}
-	if kept {
-		return nil
-	}
-	held, err := s.partyHeld(ctx, kind, id)
-	if err != nil || held {
+	releasable, err := s.partyReleasable(ctx, kind, id)
+	if err != nil || !releasable {
 		return err
 	}
 	if _, err := s.d.Evidence.PurgeUnheldOfAuthor(ctx, kind, id); err != nil {
@@ -139,50 +138,26 @@ func (s *Service) Erase(ctx context.Context, kind model.PartyKind, id int64) err
 	return nil
 }
 
-func (s *Service) heldParties(ctx context.Context, buyerIDs, storeIDs []int64) (preservation.Parties, error) {
-	held, err := s.pres.HeldParties(ctx, preservation.PartyAccounts{Buyer: s.d.Buyers.AccountIDByBuyerID, Store: s.storeAccount}, buyerIDs, storeIDs, s.d.Now().UTC())
-	if err != nil {
-		return preservation.Parties{}, fmt.Errorf("im：讀取依法保留：%w", err)
-	}
-	return held, nil
-}
-
-func (s *Service) partyHeld(ctx context.Context, kind model.PartyKind, id int64) (bool, error) {
-	held := false
+func (s *Service) partyReleasable(ctx context.Context, kind model.PartyKind, id int64) (bool, error) {
+	releasable := false
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		var buyerIDs, storeIDs []int64
+		party := locked{storeID: id}
 		if kind == model.PartyBuyer {
-			buyerIDs = []int64{id}
-		} else {
-			storeIDs = []int64{id}
+			party = locked{buyerID: id}
 		}
-		parties, err := s.heldParties(ctx, buyerIDs, storeIDs)
-		if err != nil {
-			return err
-		}
-		held = parties.Buyers[id] || parties.Stores[id]
-		return nil
+		var err error
+		releasable, err = eraseHolds.Releasable(ctx, s.gate, party)
+		return err
 	})
-	return held, err
-}
-
-func (s *Service) storeAccount(ctx context.Context, storeID int64) (int64, error) {
-	st, err := s.d.Stores.Store(ctx, storeID)
-	return st.AccountID, err
+	return releasable, err
 }
 
 func (s *Service) partyAccount(ctx context.Context, kind model.PartyKind, id int64) (int64, error) {
 	if kind == model.PartyBuyer {
 		return s.d.Buyers.AccountIDByBuyerID(ctx, id)
 	}
-	return s.storeAccount(ctx, id)
-}
-
-type locked struct {
-	id      uuid.UUID
-	asset   *uuid.UUID
-	buyerID int64
-	storeID int64
+	st, err := s.d.Stores.Store(ctx, id)
+	return st.AccountID, err
 }
 
 func (s *Service) lockBatch(ctx context.Context, q *store.Queries, kind model.PartyKind, id int64, after uuid.UUID) ([]locked, error) {
@@ -207,60 +182,39 @@ func (s *Service) lockBatch(ctx context.Context, q *store.Queries, kind model.Pa
 	return batch, nil
 }
 
-func (s *Service) eraseBatch(ctx context.Context, kind model.PartyKind, id int64, after uuid.UUID) (uuid.UUID, int, bool, error) {
-	var next uuid.UUID
-	n, skipped := 0, false
-	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		next, n, skipped = uuid.UUID{}, 0, false
-		q := s.q(ctx)
-		batch, err := s.lockBatch(ctx, q, kind, id, after)
-		if err != nil || len(batch) == 0 {
-			return err
+func (s *Service) eraseMessages(ctx context.Context, kind model.PartyKind, id int64, free, held []locked) error {
+	q := s.q(ctx)
+	var keptImages []image
+	for _, m := range held {
+		if m.asset != nil {
+			keptImages = append(keptImages, image{m.id, *m.asset})
 		}
-		next, n = batch[len(batch)-1].id, len(batch)
-		buyerIDs, storeIDs := make([]int64, len(batch)), make([]int64, len(batch))
-		for i, m := range batch {
-			buyerIDs[i], storeIDs[i] = m.buyerID, m.storeID
-		}
-		held, err := s.heldParties(ctx, buyerIDs, storeIDs)
+	}
+	if len(keptImages) > 0 {
+		account, err := s.partyAccount(ctx, kind, id)
 		if err != nil {
+			return fmt.Errorf("im：讀取寄件人的帳號：%w", err)
+		}
+		if err := s.withdraw(ctx, q, account, keptImages); err != nil {
 			return err
 		}
-		var ids []uuid.UUID
-		var assets []uuid.UUID
-		var keptImages []image
-		for _, m := range batch {
-			if held.Buyers[m.buyerID] || held.Stores[m.storeID] {
-				skipped = true
-				if m.asset != nil {
-					keptImages = append(keptImages, image{m.id, *m.asset})
-				}
-				continue
-			}
-			ids = append(ids, m.id)
-			if m.asset != nil {
-				assets = append(assets, *m.asset)
-			}
+	}
+	if len(free) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(free))
+	var assets []uuid.UUID
+	for i, m := range free {
+		ids[i] = m.id
+		if m.asset != nil {
+			assets = append(assets, *m.asset)
 		}
-		if len(keptImages) > 0 {
-			account, err := s.partyAccount(ctx, kind, id)
-			if err != nil {
-				return fmt.Errorf("im：讀取寄件人的帳號：%w", err)
-			}
-			if err := s.withdraw(ctx, q, account, keptImages); err != nil {
-				return err
-			}
-		}
-		if len(ids) == 0 {
-			return nil
-		}
-		now := s.d.Now().UTC()
-		if _, err := q.EraseMessages(ctx, store.EraseMessagesParams{Ids: ids, Now: &now}); err != nil {
-			return fmt.Errorf("im：抹除訊息：%w", err)
-		}
-		return s.d.Media.MarkDeleted(ctx, assets)
-	})
-	return next, n, skipped, err
+	}
+	now := s.d.Now().UTC()
+	if _, err := q.EraseMessages(ctx, store.EraseMessagesParams{Ids: ids, Now: &now}); err != nil {
+		return fmt.Errorf("im：抹除訊息：%w", err)
+	}
+	return s.d.Media.MarkDeleted(ctx, assets)
 }
 
 type worker struct {

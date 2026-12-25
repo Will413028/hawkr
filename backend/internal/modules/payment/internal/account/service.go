@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
@@ -64,6 +66,7 @@ type Deps struct {
 	Logger   *slog.Logger
 
 	OnTransfersActivated func(ctx context.Context, storeID int64) error
+	Gate                 preservation.Gate
 }
 
 type Service struct{ d Deps }
@@ -567,6 +570,18 @@ const (
 	blockUnresolvedCreation  = "unresolved_creation"
 )
 
+var accountPurgeHolds = preservation.Policy[int64]{Job: "payment.account_purge", Stores: preservation.Self}
+
+func (s *Service) releasable(ctx context.Context, storeID int64) (bool, error) {
+	releasable := false
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		releasable, err = accountPurgeHolds.Releasable(ctx, s.d.Gate, storeID)
+		return err
+	})
+	return releasable, err
+}
+
 func (s *Service) Purge(ctx context.Context, storeID int64, final bool) error {
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.PaymentAccountByStore(ctx, storeID)
@@ -585,6 +600,10 @@ func (s *Service) Purge(ctx context.Context, storeID int64, final bool) error {
 	}
 	marked, err := s.markPurgePendingIfSettled(ctx, storeID)
 	if err != nil || !marked {
+		return err
+	}
+	releasable, err := s.releasable(ctx, storeID)
+	if err != nil || !releasable {
 		return err
 	}
 	if row, err = q.PaymentAccountByStore(ctx, storeID); errors.Is(err, pgx.ErrNoRows) {

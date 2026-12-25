@@ -35,32 +35,13 @@ func (s *Service) EnqueueErase(ctx context.Context, buyerID int64) error {
 }
 
 func (s *Service) SweepErase(ctx context.Context) (int, error) {
-	total := 0
-	var after int64
-	for {
-		var ids []int64
-		err := s.db.InTx(ctx, func(ctx context.Context) error {
-			var err error
-			ids, err = store.New(s.db.Conn(ctx)).ListErasableBuyersWithProcurementData(ctx, store.ListErasableBuyersWithProcurementDataParams{AfterID: after, MaxRows: eraseSweepBatch})
-			if err != nil {
-				return err
-			}
-			for _, id := range ids {
-				if err := s.EnqueueErase(ctx, id); err != nil {
-					return err
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			return total, fmt.Errorf("retention：補清代購資料：%w", err)
-		}
-		total += len(ids)
-		if len(ids) < eraseSweepBatch {
-			return total, nil
-		}
-		after = ids[len(ids)-1]
+	total, err := jobs.EnqueuePages(ctx, s.db, eraseSweepBatch, func(ctx context.Context, after int64) ([]int64, error) {
+		return store.New(s.db.Conn(ctx)).ListErasableBuyersWithProcurementData(ctx, store.ListErasableBuyersWithProcurementDataParams{AfterID: after, MaxRows: eraseSweepBatch})
+	}, s.EnqueueErase)
+	if err != nil {
+		return total, fmt.Errorf("retention：補清代購資料：%w", err)
 	}
+	return total, nil
 }
 
 type eraseBuyerWorker struct {

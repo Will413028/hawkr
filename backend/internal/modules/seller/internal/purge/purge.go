@@ -27,6 +27,7 @@ type Deps struct {
 	Media model.Media
 
 	Payment Payment
+	Parties preservation.PartyAccounts
 	Now     func() time.Time
 }
 
@@ -37,10 +38,14 @@ type Payment interface {
 type Service struct {
 	d     Deps
 	pres  *preservation.Registry
+	gate  preservation.Gate
 	hooks hooks
 }
 
-func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
+func New(d Deps) *Service {
+	pres := preservation.New(d.DB, d.Now)
+	return &Service{d: d, pres: pres, gate: preservation.NewGate(pres, d.Parties)}
+}
 
 func (s *Service) Run(ctx context.Context) (int, error) {
 	purged := 0
@@ -65,25 +70,22 @@ func (s *Service) Run(ctx context.Context) (int, error) {
 
 type storeOwner struct{ storeID, accountID int64 }
 
-func (s *Service) holds(ctx context.Context, stores []storeOwner, now time.Time) (map[int64]bool, error) {
-	storeIDs := make([]int64, len(stores))
-	accountIDs := make([]int64, len(stores))
-	for i, st := range stores {
-		storeIDs[i], accountIDs[i] = st.storeID, st.accountID
-	}
-	byStore, err := s.pres.HeldSubjects(ctx, preservation.SubjectStore, storeIDs, now)
+var storeHolds = preservation.Policy[storeOwner]{
+	Job:      "seller.purge_pii",
+	Stores:   func(o storeOwner) []int64 { return preservation.Self(o.storeID) },
+	Accounts: func(o storeOwner) []int64 { return preservation.Self(o.accountID) },
+}
+
+func (s *Service) holds(ctx context.Context, stores []storeOwner) (map[int64]bool, error) {
+	_, held, err := storeHolds.Split(ctx, s.gate, stores)
 	if err != nil {
 		return nil, err
 	}
-	byAccount, err := s.pres.HeldSubjects(ctx, preservation.SubjectAccount, accountIDs, now)
-	if err != nil {
-		return nil, err
+	out := make(map[int64]bool, len(held))
+	for _, o := range held {
+		out[o.storeID] = true
 	}
-	held := make(map[int64]bool, len(stores))
-	for _, st := range stores {
-		held[st.storeID] = byStore[st.storeID] || byAccount[st.accountID]
-	}
-	return held, nil
+	return out, nil
 }
 
 func (s *Service) retireBatch(ctx context.Context, after *int64) (int, int, *int64, error) {
@@ -119,7 +121,7 @@ func (s *Service) retireBatch(ctx context.Context, after *int64) (int, int, *int
 		for i, row := range due {
 			owners[i] = storeOwner{row.StoreID, row.AccountID}
 		}
-		held, err := s.holds(ctx, owners, now)
+		held, err := s.holds(ctx, owners)
 		if err != nil {
 			return err
 		}
@@ -288,7 +290,7 @@ func (s *Service) purgeBatch(ctx context.Context, after *int64) (int, int, *int6
 		for i, r := range rechecked {
 			owners[i] = storeOwner{r.StoreID, r.AccountID}
 		}
-		held, err := s.holds(ctx, owners, now)
+		held, err := s.holds(ctx, owners)
 		if err != nil {
 			return err
 		}
@@ -365,7 +367,7 @@ func (s *Service) expireIdentityHashBatch(ctx context.Context, after *int64) (in
 		}
 		last = &ids[candidates-1]
 		s.hooks.afterHashCandidates()
-		held, err := s.holds(ctx, owners, now)
+		held, err := s.holds(ctx, owners)
 		if err != nil {
 			return err
 		}

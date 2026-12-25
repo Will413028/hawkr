@@ -19,7 +19,7 @@ type Deps struct {
 	NewID   func() uuid.UUID
 	Now     func() time.Time
 
-	Preservation *preservation.Registry
+	Gate preservation.Gate
 }
 
 type Sessions interface {

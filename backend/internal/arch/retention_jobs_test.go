@@ -14,184 +14,254 @@ import (
 	"testing"
 )
 
-type holdSubjects string
-
 const (
-	holdBuyerAccount holdSubjects = "買家帳號"
-	holdAccount      holdSubjects = "帳號"
-	holdStore        holdSubjects = "店家"
-)
-
-type retentionJob struct {
-	checks []holdSubjects
-	reason string
-}
-
-const (
-	backfillsErasure = "帳號或買家放行後的補清排程，不是依時間到期"
-	storeRetirement  = "店家退場後的清除；被保留的店家不會發 StoreRetired"
-	hidesOnly        = "停用後的隱藏補跑，不清資料"
+	backfillsErasure = "帳號或買家放行後的補清排程，只排清除工作"
+	storeRetirement  = "店家退場後的清除排程；被保留的店家不會發 StoreRetired"
+	hidesOnly        = "停用後的隱藏，不清資料"
 	noTimedDeletion  = "不刪除也不清空任何人的資料"
 	requestedRemoval = "執行使用者或流程已要求的刪除，不是依時間到期"
 	technicalOnly    = "只清冪等鍵、裝置 token 或記憶體狀態這類純技術資料"
 )
 
-var retentionJobs = map[string]retentionJob{
-	"assistant.purge_expired_chats":  {checks: []holdSubjects{holdBuyerAccount}},
-	"cart.expire":                    {checks: []holdSubjects{holdBuyerAccount}},
-	"notification.retention_sweep":   {checks: []holdSubjects{holdAccount, holdStore}},
-	"identity.release_erasure_sweep": {checks: []holdSubjects{holdAccount}},
-
-	"ordering.purge_personal_data":           {checks: []holdSubjects{holdBuyerAccount, holdStore}},
-	"procurement.clear_acceptance_sweep":     {checks: []holdSubjects{holdBuyerAccount, holdStore}},
-	"procurement.expire_conversations_sweep": {checks: []holdSubjects{holdBuyerAccount, holdStore}},
-	"procurement.run_event_purge":            {checks: []holdSubjects{holdBuyerAccount}},
-	"moderation.purge_expired_reports":       {checks: []holdSubjects{holdBuyerAccount, holdStore}},
-	"delegation.purge_audit_logs":            {checks: []holdSubjects{holdAccount, holdStore}},
-	"seller.purge_pii":                       {checks: []holdSubjects{holdAccount, holdStore}},
-	"buyer.cleanup_evidence_snapshots":       {checks: []holdSubjects{holdBuyerAccount}},
-	"catalog.cleanup_evidence_snapshots":     {checks: []holdSubjects{holdStore}},
-	"im.cleanup_evidence_snapshots":          {checks: []holdSubjects{holdBuyerAccount, holdStore}},
-	"review.cleanup_evidence_snapshots":      {checks: []holdSubjects{holdBuyerAccount, holdStore}},
-	"social.cleanup_evidence_snapshots":      {checks: []holdSubjects{holdAccount, holdStore}},
-
-	"social.cleanup_views": {reason: "過去日期的鹽已先刪掉，刪除的瀏覽列本來就對不回任何人"},
-	"media.gc_uploads":     {reason: "只收沒被認領的過期上傳，以及擁有模組已要求刪除的資產"},
-
-	"idempotency.purge":                         {reason: technicalOnly},
-	"inbox.sweep":                               {reason: technicalOnly},
-	"im.presence_sweep":                         {reason: technicalOnly},
-	"notification.token_sweep":                  {reason: technicalOnly},
-	"seller.product_views_purge":                {reason: "匿名的商品瀏覽事件與彙總，不屬於任何人"},
-	"contentmatch.cleanup_expired_bank_entries": {reason: "只清違規內容的比對指紋，不是任何一方的資料"},
-	"assistant.purge_buyer_sweep":               {reason: backfillsErasure},
-	"buyer.cleanup_pii":                         {reason: backfillsErasure},
-	"cart.purge_sweep":                          {reason: backfillsErasure},
-	"coupon.purge_sweep":                        {reason: backfillsErasure},
-	"crm.erase_sweep":                           {reason: backfillsErasure},
-	"im.erase_sweep":                            {reason: backfillsErasure},
-	"moderation.erase_reporter_sweep":           {reason: backfillsErasure},
-	"notification.departed_sweep":               {reason: backfillsErasure},
-	"review.purge_sweep":                        {reason: backfillsErasure},
-	"procurement.purge_sweep":                   {reason: backfillsErasure},
-	"procurement.hide_sweep":                    {reason: hidesOnly},
-	"seller.clear_buyer_blocks_sweep":           {reason: backfillsErasure},
-	"social.purge_sweep":                        {reason: backfillsErasure},
-	"catalog.retired_store_sweep":               {reason: storeRetirement},
-	"catalog.restock_orphan_sweep":              {reason: "清掉規格已不存在的補貨登記，依規格刪除而非依時間"},
-	"media.apply_deletions":                     {reason: requestedRemoval},
-	"im.hide_sweep":                             {reason: hidesOnly},
-	"review.hide_sweep":                         {reason: hidesOnly},
-	"catalog.restock_run":                       {reason: noTimedDeletion},
-	"coupon.expiry_reminder":                    {reason: noTimedDeletion},
-	"delegation.expire_sessions":                {reason: noTimedDeletion},
-	"discovery.recompute_seller_scores":         {reason: noTimedDeletion},
-	"media.copy_to_secure":                      {reason: noTimedDeletion},
-	"offboarding.reconcile":                     {reason: noTimedDeletion},
-	"social.reconcile_counts":                   {reason: noTimedDeletion},
-	"ordering.calendar_coverage_check":          {reason: noTimedDeletion},
-	"ordering.cancel_expired_payments":          {reason: noTimedDeletion},
-	"ordering.cancel_overdue_shipments":         {reason: noTimedDeletion},
-	"ordering.complete_due_orders":              {reason: noTimedDeletion},
-	"ordering.confirm_due_returns":              {reason: noTimedDeletion},
-	"ordering.lapse_unshipped_returns":          {reason: noTimedDeletion},
-	"ordering.respond_due_after_sales":          {reason: noTimedDeletion},
-	"ordering.resubmit_payment_commands":        {reason: noTimedDeletion},
-	"ordering.resubmit_transfers":               {reason: noTimedDeletion},
-	"ordering.warn_handling_due":                {reason: noTimedDeletion},
-	"payment.account_sweep":                     {reason: noTimedDeletion},
-	"payment.charge_sweep":                      {reason: noTimedDeletion},
-	"payment.deadline_scan":                     {reason: noTimedDeletion},
-	"payment.dispute_sweep":                     {reason: noTimedDeletion},
-	"payment.settle_run":                        {reason: noTimedDeletion},
-	"procurement.run_reconcile":                 {reason: noTimedDeletion},
-	"review.rating_reconcile":                   {reason: noTimedDeletion},
-	"review.rating_run":                         {reason: noTimedDeletion},
-	"seller.kyc_registry_sweep":                 {reason: noTimedDeletion},
-	"seller.measure_close_ended_requests":       {reason: noTimedDeletion},
-	"seller.product_views_rollup":               {reason: noTimedDeletion},
-	"seller.reconcile_suspensions":              {reason: noTimedDeletion},
-	"seller.reconcile_terminations":             {reason: noTimedDeletion},
-	"seller.stamp_first_exposed":                {reason: noTimedDeletion},
+var jobsWithoutHolds = map[string]string{
+	"assistant.purge_buyer_sweep":               backfillsErasure,
+	"cart.purge_sweep":                          backfillsErasure,
+	"catalog.restock_orphan_sweep":              "清掉規格已不存在的補貨登記，依規格刪除而非依時間",
+	"catalog.restock_run":                       noTimedDeletion,
+	"catalog.retired_store_sweep":               storeRetirement,
+	"catalog.screen_product":                    noTimedDeletion,
+	"contentmatch.cleanup_expired_bank_entries": "只清違規內容的比對指紋，不是任何一方的資料",
+	"coupon.expiry_reminder":                    noTimedDeletion,
+	"coupon.purge_sweep":                        backfillsErasure,
+	"crm.erase_sweep":                           backfillsErasure,
+	"delegation.expire_sessions":                noTimedDeletion,
+	"discovery.recompute_seller_scores":         noTimedDeletion,
+	"idempotency.purge":                         technicalOnly,
+	"identity.release_erasure_sweep":            "逐筆走 identity.release_erasure 的同一個放行方法",
+	"im.erase_sweep":                            backfillsErasure,
+	"im.hide_buyer":                             hidesOnly,
+	"im.hide_sweep":                             hidesOnly,
+	"im.presence_sweep":                         technicalOnly,
+	"inbox.dispatch":                            noTimedDeletion,
+	"inbox.sweep":                               technicalOnly,
+	"media.apply_deletions":                     requestedRemoval,
+	"media.copy_to_secure":                      noTimedDeletion,
+	"media.gc_uploads":                          "只收沒被認領的過期上傳，以及擁有模組已要求刪除的資產",
+	"media.process_upload":                      noTimedDeletion,
+	"moderation.erase_reporter_sweep":           backfillsErasure,
+	"notification.announcement_inbox":           noTimedDeletion,
+	"notification.announcement_push":            noTimedDeletion,
+	"notification.deliver":                      noTimedDeletion,
+	"notification.departed_sweep":               backfillsErasure,
+	"notification.fanout_intent":                noTimedDeletion,
+	"notification.token_sweep":                  technicalOnly,
+	"offboarding.advance_closing_store":         noTimedDeletion,
+	"offboarding.complete_account":              noTimedDeletion,
+	"offboarding.reconcile":                     noTimedDeletion,
+	"ordering.calendar_coverage_check":          noTimedDeletion,
+	"ordering.cancel_expired_payments":          noTimedDeletion,
+	"ordering.cancel_overdue_shipments":         noTimedDeletion,
+	"ordering.cancel_store_pending_orders":      noTimedDeletion,
+	"ordering.close_payment":                    noTimedDeletion,
+	"ordering.complete_due_orders":              noTimedDeletion,
+	"ordering.confirm_due_returns":              noTimedDeletion,
+	"ordering.lapse_unshipped_returns":          noTimedDeletion,
+	"ordering.respond_due_after_sales":          noTimedDeletion,
+	"ordering.resubmit_payment_commands":        noTimedDeletion,
+	"ordering.resubmit_transfers":               noTimedDeletion,
+	"ordering.submit_refund":                    noTimedDeletion,
+	"ordering.submit_transfer":                  noTimedDeletion,
+	"ordering.warn_handling_due":                noTimedDeletion,
+	"payment.account_ensure":                    noTimedDeletion,
+	"payment.account_resolve":                   noTimedDeletion,
+	"payment.account_sweep":                     noTimedDeletion,
+	"payment.account_sync":                      noTimedDeletion,
+	"payment.charge_cancel":                     noTimedDeletion,
+	"payment.charge_close":                      noTimedDeletion,
+	"payment.charge_create":                     noTimedDeletion,
+	"payment.charge_settlement_read":            noTimedDeletion,
+	"payment.charge_sweep":                      noTimedDeletion,
+	"payment.charge_sync":                       noTimedDeletion,
+	"payment.deadline_scan":                     noTimedDeletion,
+	"payment.dispute_sweep":                     noTimedDeletion,
+	"payment.dispute_sync":                      noTimedDeletion,
+	"payment.movement_send":                     noTimedDeletion,
+	"payment.refund_adopt":                      noTimedDeletion,
+	"payment.refund_create":                     noTimedDeletion,
+	"payment.refund_settlement_read":            noTimedDeletion,
+	"payment.refund_sync":                       noTimedDeletion,
+	"payment.settle_run":                        noTimedDeletion,
+	"procurement.clear_acceptance_sweep":        "只補排 procurement.clear_acceptance_data",
+	"procurement.hide_buyer":                    hidesOnly,
+	"procurement.hide_sweep":                    hidesOnly,
+	"procurement.purge_sweep":                   backfillsErasure,
+	"procurement.run":                           noTimedDeletion,
+	"procurement.run_reconcile":                 noTimedDeletion,
+	"revalidate":                                noTimedDeletion,
+	"review.hide_author":                        hidesOnly,
+	"review.hide_sweep":                         hidesOnly,
+	"review.purge_sweep":                        backfillsErasure,
+	"review.rating_reconcile":                   noTimedDeletion,
+	"review.rating_run":                         noTimedDeletion,
+	"seller.clear_buyer_blocks_sweep":           backfillsErasure,
+	"seller.kyc_registry_check":                 noTimedDeletion,
+	"seller.kyc_registry_sweep":                 noTimedDeletion,
+	"seller.measure_close_ended_requests":       noTimedDeletion,
+	"seller.measure_expiry":                     noTimedDeletion,
+	"seller.product_views_purge":                "匿名的商品瀏覽事件與彙總，不屬於任何人",
+	"seller.product_views_rollup":               noTimedDeletion,
+	"seller.reconcile_suspensions":              noTimedDeletion,
+	"seller.reconcile_terminations":             noTimedDeletion,
+	"seller.stamp_first_exposed":                noTimedDeletion,
+	"seller.termination_effect":                 noTimedDeletion,
+	"social.cleanup_views":                      "過去日期的鹽已先刪掉，刪除的瀏覽列本來就對不回任何人",
+	"social.publish_scheduled":                  noTimedDeletion,
+	"social.purge_sweep":                        backfillsErasure,
+	"social.reconcile_counts":                   noTimedDeletion,
+	"social.screen_post":                        noTimedDeletion,
 }
 
-func periodicKinds(files map[string][]byte) (map[string]string, error) {
+type jobSources struct {
+	kinds    map[string]string
+	policies map[string][]holdPolicy
+}
+
+type holdPolicy struct {
+	dir      string
+	name     string
+	subjects int
+	used     bool
+}
+
+var holdSubjectFields = []string{"Buyers", "Accounts", "Stores"}
+
+func readJobSources(files map[string][]byte) (jobSources, error) {
 	fset := token.NewFileSet()
 	consts := map[string]map[string]string{}
-	kindExprs := map[string]map[string]ast.Expr{}
 	parsed := map[string]*ast.File{}
 	for path, src := range files {
 		f, err := parser.ParseFile(fset, path, src, 0)
 		if err != nil {
-			return nil, err
+			return jobSources{}, err
 		}
 		parsed[path] = f
 		dir := filepath.Dir(path)
 		if consts[dir] == nil {
-			consts[dir], kindExprs[dir] = map[string]string{}, map[string]ast.Expr{}
-		}
-		for _, d := range f.Decls {
-			switch v := d.(type) {
-			case *ast.GenDecl:
-				for _, spec := range v.Specs {
-					vs, ok := spec.(*ast.ValueSpec)
-					if !ok {
-						continue
-					}
-					for i, name := range vs.Names {
-						if i < len(vs.Values) {
-							if s, ok := stringLiteral(vs.Values[i]); ok {
-								consts[dir][name.Name] = s
-							}
-						}
-					}
-				}
-			case *ast.FuncDecl:
-				if v.Name.Name != "Kind" || v.Recv == nil || v.Body == nil || len(v.Body.List) != 1 {
-					continue
-				}
-				if ret, ok := v.Body.List[0].(*ast.ReturnStmt); ok && len(ret.Results) == 1 {
-					kindExprs[dir][typeName(v.Recv.List[0].Type)] = ret.Results[0]
-				}
-			}
-		}
-	}
-	out := map[string]string{}
-	for path, f := range parsed {
-		dir := filepath.Dir(path)
-		if !strings.Contains(string(files[path]), "NewPeriodicJob(") && !strings.Contains(string(files[path]), "CleanupPeriodicJobs(") {
-			continue
+			consts[dir] = map[string]string{}
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
-			if sel, ok := n.(*ast.SelectorExpr); ok {
-				if _, ok := sel.X.(*ast.CompositeLit); ok {
-					return false
+			vs, ok := n.(*ast.ValueSpec)
+			if !ok {
+				return true
+			}
+			for i, name := range vs.Names {
+				if i < len(vs.Values) {
+					if s, ok := stringLiteral(vs.Values[i]); ok {
+						consts[dir][name.Name] = s
+					}
 				}
 			}
-			lit, ok := n.(*ast.CompositeLit)
-			if !ok || len(lit.Elts) != 0 {
-				return true
-			}
-			ident, ok := lit.Type.(*ast.Ident)
-			if !ok {
-				return true
-			}
-			expr, ok := kindExprs[dir][ident.Name]
-			if !ok {
-				return true
-			}
-			kind, ok := stringLiteral(expr)
-			if !ok {
-				kind = consts[dir][typeName(expr)]
-			}
-			if kind == "" {
-				kind = dir + "." + ident.Name
-			}
-			out[kind] = dir
 			return true
 		})
 	}
+	resolve := func(dir string, e ast.Expr) string {
+		if s, ok := stringLiteral(e); ok {
+			return s
+		}
+		if s := consts[dir][typeName(e)]; s != "" {
+			return s
+		}
+		return dir + "." + typeName(e)
+	}
+	out := jobSources{kinds: map[string]string{}, policies: map[string][]holdPolicy{}}
+	uses := map[string]int{}
+	for path, f := range parsed {
+		dir := filepath.Dir(path)
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch v := n.(type) {
+			case *ast.Ident:
+				uses[dir+"."+v.Name]++
+			case *ast.FuncDecl:
+				if v.Name.Name != "Kind" || v.Recv == nil || !strings.HasSuffix(typeName(v.Recv.List[0].Type), "Args") || v.Body == nil || len(v.Body.List) != 1 {
+					return true
+				}
+				if ret, ok := v.Body.List[0].(*ast.ReturnStmt); ok && len(ret.Results) == 1 {
+					out.kinds[resolve(dir, ret.Results[0])] = dir
+				}
+			case *ast.ValueSpec:
+				for i, name := range v.Names {
+					if i >= len(v.Values) {
+						continue
+					}
+					lit, ok := v.Values[i].(*ast.CompositeLit)
+					if !ok || !isHoldPolicy(lit.Type) {
+						continue
+					}
+					policy, job := holdPolicy{dir: dir, name: name.Name}, ""
+					for _, elt := range lit.Elts {
+						kv, ok := elt.(*ast.KeyValueExpr)
+						if !ok {
+							continue
+						}
+						if key := typeName(kv.Key); key == "Job" {
+							job = resolve(dir, kv.Value)
+						} else if slices.Contains(holdSubjectFields, key) {
+							policy.subjects++
+						}
+					}
+					out.policies[job] = append(out.policies[job], policy)
+				}
+			}
+			return true
+		})
+	}
+	for job, policies := range out.policies {
+		for i, p := range policies {
+			out.policies[job][i].used = uses[p.dir+"."+p.name] > 1
+		}
+	}
 	return out, nil
+}
+
+func isHoldPolicy(e ast.Expr) bool {
+	index, ok := e.(*ast.IndexExpr)
+	if !ok {
+		return false
+	}
+	sel, ok := index.X.(*ast.SelectorExpr)
+	return ok && sel.Sel.Name == "Policy" && typeName(sel.X) == "preservation"
+}
+
+func holdDeclarationViolations(found jobSources, exempt map[string]string) []string {
+	var out []string
+	for _, kind := range slices.Sorted(maps.Keys(found.kinds)) {
+		_, exempted := exempt[kind]
+		switch declared := len(found.policies[kind]) > 0; {
+		case !declared && !exempted:
+			out = append(out, "工作 "+kind+" 沒有宣告：在工作旁寫 preservation.Policy，或在 jobsWithoutHolds 寫不查保留的理由")
+		case declared && exempted:
+			out = append(out, "工作 "+kind+" 同時宣告了保留對象與不查的理由")
+		}
+	}
+	for _, job := range slices.Sorted(maps.Keys(found.policies)) {
+		if _, ok := found.kinds[job]; !ok {
+			out = append(out, "保留宣告 "+job+" 不是任何工作的 Kind")
+		}
+		for _, p := range found.policies[job] {
+			if p.subjects == 0 {
+				out = append(out, "保留宣告 "+job+" 沒有任何保留對象")
+			}
+			if !p.used {
+				out = append(out, "保留宣告 "+job+" 的 "+p.name+" 沒有被清除流程使用")
+			}
+		}
+	}
+	for _, kind := range slices.Sorted(maps.Keys(exempt)) {
+		if _, ok := found.kinds[kind]; !ok {
+			out = append(out, "jobsWithoutHolds 的 "+kind+" 已不是工作，移除")
+		}
+	}
+	return out
 }
 
 func stringLiteral(e ast.Expr) (string, bool) {
@@ -232,68 +302,93 @@ func nonTestSources(t *testing.T, root string) map[string][]byte {
 	return out
 }
 
-func TestEveryPeriodicJobDeclaresHowItTreatsHolds(t *testing.T) {
-	sources := nonTestSources(t, moduleRoot(t))
-	found, err := periodicKinds(sources)
+func TestEveryJobDeclaresHowItTreatsHolds(t *testing.T) {
+	found, err := readJobSources(nonTestSources(t, moduleRoot(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, kind := range slices.Sorted(maps.Keys(found)) {
-		job, ok := retentionJobs[kind]
-		if !ok {
-			t.Errorf("定期工作 %s 沒有宣告：在 retentionJobs 寫明檢查哪些保留對象，或不檢查的理由", kind)
-			continue
-		}
-		if (len(job.checks) > 0) == (job.reason != "") {
-			t.Errorf("%s 要恰好宣告一種：檢查的對象或不檢查的理由", kind)
-		}
-		if len(job.checks) > 0 {
-			reads := false
-			for path, src := range sources {
-				if filepath.Dir(path) == found[kind] && strings.Contains(string(src), "preservation.") {
-					reads = true
-				}
-			}
-			if !reads {
-				t.Errorf("%s 宣告檢查保留，但 %s 沒有用到 preservation", kind, found[kind])
-			}
-		}
-	}
-	for kind := range retentionJobs {
-		if _, ok := found[kind]; !ok {
-			t.Errorf("retentionJobs 的 %s 已不是定期工作，移除宣告", kind)
-		}
+	for _, v := range holdDeclarationViolations(found, jobsWithoutHolds) {
+		t.Error(v)
 	}
 }
 
-func TestPeriodicJobDetectorFindsRegisteredKinds(t *testing.T) {
+func TestHoldDeclarationGuardFlagsMissingAndUnusedPolicies(t *testing.T) {
 	src := `package x
 
 const KindB = "x.b"
 
-type A struct{}
+type AArgs struct{}
 
-func (A) Kind() string { return "x.a" }
+func (AArgs) Kind() string { return "x.a" }
 
-type B struct{}
+type BArgs struct{}
 
-func (B) Kind() string { return KindB }
+func (BArgs) Kind() string { return KindB }
 
-type C struct{}
+type CArgs struct{}
 
-func (C) Kind() string { return "x.c" }
+func (CArgs) Kind() string { return "x.c" }
 
-func jobs() {
-	river.NewPeriodicJob(nil, func() (river.JobArgs, *river.InsertOpts) { return A{}, nil }, nil)
-	river.NewPeriodicJob(nil, func() (river.JobArgs, *river.InsertOpts) { return B{}, nil }, nil)
-	_ = C{}.InsertOpts()
-}
+var unused = preservation.Policy[int64]{Job: KindB, Buyers: preservation.Self}
+
+var empty = preservation.Policy[int64]{Job: "x.c"}
+
+var stray = preservation.Policy[int64]{Job: "x.d", Stores: preservation.Self}
+
+type notAJob struct{}
+
+func (notAJob) Kind() string { return "x.z" }
+
+func use() { _, _ = empty, stray }
 `
-	found, err := periodicKinds(map[string][]byte{"x/jobs.go": []byte(src)})
+	found, err := readJobSources(map[string][]byte{"x/jobs.go": []byte(src)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := slices.Sorted(maps.Keys(found)); !slices.Equal(got, []string{"x.a", "x.b"}) {
-		t.Fatalf("找到的定期工作：%v", got)
+	got := holdDeclarationViolations(found, map[string]string{"x.gone": noTimedDeletion})
+	want := []string{"x.a 沒有宣告", "x.b 的 unused 沒有被清除流程使用", "x.c 沒有任何保留對象", "x.d 不是任何工作的 Kind", "x.gone 已不是工作"}
+	for _, fragment := range want {
+		if !slices.ContainsFunc(got, func(v string) bool { return strings.Contains(v, fragment) }) {
+			t.Errorf("缺少違規 %q：%v", fragment, got)
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("違規 %d 筆，預期 %d：%v", len(got), len(want), got)
+	}
+}
+
+var directHoldReads = []string{"HeldSubjects", "HeldParties"}
+
+var measureHoldReaders = []string{"modules/seller/internal/closing/closing.go"}
+
+func TestModulesReadHoldsOnlyThroughTheirDeclarations(t *testing.T) {
+	root := moduleRoot(t)
+	seen := 0
+	for _, module := range moduleNames(t, root) {
+		moduleSources(t, root, module, func(path string, src []byte) {
+			if !strings.HasSuffix(path, ".go") {
+				return
+			}
+			fset := token.NewFileSet()
+			f, err := parser.ParseFile(fset, path, src, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ast.Inspect(f, func(n ast.Node) bool {
+				call, ok := n.(*ast.CallExpr)
+				if !ok || !slices.Contains(directHoldReads, typeName(call.Fun)) {
+					return true
+				}
+				if slices.ContainsFunc(measureHoldReaders, func(allowed string) bool { return strings.HasSuffix(filepath.ToSlash(path), allowed) }) {
+					seen++
+					return true
+				}
+				t.Errorf("%s：清除前查保留要經由工作旁的 preservation.Policy", fset.Position(call.Pos()))
+				return true
+			})
+		})
+	}
+	if seen == 0 {
+		t.Fatal("檢查範圍不對：看不到任何保留讀取")
 	}
 }

@@ -8,8 +8,11 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/riverqueue/river"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+
 	"uuid"
+
+	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/account"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/charge"
@@ -36,10 +39,11 @@ func Migrations() fs.FS {
 type Owners = account.Owners
 
 type Deps struct {
-	DB     *db.DB
-	Events *events.Bus
-	Jobs   jobs.Enqueuer
-	Inbox  *inbox.Inbox
+	Parties preservation.PartyAccounts
+	DB      *db.DB
+	Events  *events.Bus
+	Jobs    jobs.Enqueuer
+	Inbox   *inbox.Inbox
 
 	Audit    *adminaudit.Log
 	Provider Provider
@@ -63,6 +67,7 @@ func New(d Deps) *Module {
 	m.accounts = account.New(account.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Inbox: d.Inbox, Audit: d.Audit, Provider: d.Provider, Owners: d.Owners, Now: d.Now, Logger: d.Logger,
 		OnTransfersActivated: m.charges.RequeueStoreOrders,
+		Gate:                 preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties),
 	})
 	return m
 }

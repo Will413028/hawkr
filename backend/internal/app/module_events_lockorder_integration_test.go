@@ -10,6 +10,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -114,7 +116,8 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
 	sellers := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: med, ErasableBuyers: buyers.ErasableBuyerIDs,
+		Parties: partyfixture.DB(d),
+		DB:      d, Events: bus, Jobs: queue, Identity: accounts, Media: med, ErasableBuyers: buyers.ErasableBuyerIDs,
 		ProductStores: sellerProducts{catalog: catalogModule}, ProfileProducts: sellerProducts{catalog: catalogModule}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
 	})
 	measureLookup.bind(sellers)
@@ -129,7 +132,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
 	orderingWorkspace := &sellerWorkspace{}
 	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, med, orderingWorkspace, logger)
-	delegationDeps := delegation.Deps{Events: events.NewBus(), DB: d, Identity: accounts, Seller: sellers, Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
+	delegationDeps := delegation.Deps{Parties: partyfixture.DB(d), Events: events.NewBus(), DB: d, Identity: accounts, Seller: sellers, Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
 	moderationModule := newModeration(d, bus, queue, socialModule, reviewModule, imModule, sellers, buyers, suspension, logger)
@@ -143,9 +146,9 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	orderingWorkspace.bind(notificationModule)
 	procurementDeps := procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, queue, orderingModule, med, logger)
 	procurementDeps.Buyers = buyers
-	procurementDeps.Parties = accountParties(sellers, buyers)
+	procurementDeps.Parties = accountParties(d)
 	procurementModule := procurement.New(procurementDeps)
-	assistantRetention := newAssistantRetention(d, queue, buyers, logger)
+	assistantRetention := newAssistantRetention(d, queue, accountParties(d), logger)
 	if err := subscribeAppEvents(appEventWiring{
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Cart: newCart(d, queue, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,

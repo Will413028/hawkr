@@ -3,6 +3,7 @@ package restock
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 	"uuid"
 
@@ -16,6 +17,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
+
+type Release = func(ctx context.Context, buyerIDs []int64) ([]int64, error)
 
 type Deps struct {
 	DB     *db.DB
@@ -77,14 +80,25 @@ func (service *Service) Unsubscribe(ctx context.Context, buyerID int64, skuID uu
 	})
 }
 
-func (service *Service) PurgeSKUs(ctx context.Context, skuIDs []uuid.UUID) error {
+func (service *Service) PurgeSKUs(ctx context.Context, skuIDs []uuid.UUID, release Release) error {
 	if len(skuIDs) == 0 {
 		return nil
 	}
 	if err := model.NonNil(skuIDs...); err != nil {
 		return err
 	}
-	return store.New(service.deps.DB.Conn(ctx)).PurgeRestockSKUs(ctx, skuIDs)
+	return service.deps.DB.InTx(ctx, func(ctx context.Context) error {
+		queries := store.New(service.deps.DB.Conn(ctx))
+		subscribers, err := queries.LockRestockSubscribersOfSKUs(ctx, skuIDs)
+		if err != nil || len(subscribers) == 0 {
+			return err
+		}
+		free, err := release(ctx, slices.Compact(subscribers))
+		if err != nil || len(free) == 0 {
+			return err
+		}
+		return queries.PurgeRestockSKUs(ctx, store.PurgeRestockSKUsParams{SkuIds: skuIDs, BuyerIds: free})
+	})
 }
 
 func (service *Service) SubscribedSKUs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {

@@ -19,14 +19,17 @@ type Deps struct {
 	Now  func() time.Time
 
 	ErasableBuyers func(context.Context, []int64) ([]int64, error)
+	Parties        preservation.PartyAccounts
 }
 
 type Service struct {
 	d    Deps
-	pres *preservation.Registry
+	gate preservation.Gate
 }
 
-func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
+func New(d Deps) *Service {
+	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+}
 
 func (s *Service) Add(ctx context.Context, storeID, buyerID int64) (bool, error) {
 	if err := model.Positive(storeID, buyerID); err != nil {

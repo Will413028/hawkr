@@ -10,6 +10,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -69,7 +71,8 @@ func TestDeletionLocksBuyerAndSellerBeforeSocialRows(t *testing.T) {
 			f := setupWith(t, migrate.Module{Name: "social", Dir: social.Migrations()})
 			fingerprints := media.NewFake()
 			sm := social.New(social.Deps{
-				DB: f.db, Events: f.bus, Media: fingerprints, Fingerprints: fingerprints, Jobs: f.queue, Buyers: f.buyer, Stores: seller.NewReader(f.db, time.Now), StoreBlocks: noStoreBlocks{},
+				Parties: partyfixture.DB(f.db),
+				DB:      f.db, Events: f.bus, Media: fingerprints, Fingerprints: fingerprints, Jobs: f.queue, Buyers: f.buyer, Stores: seller.NewReader(f.db, time.Now), StoreBlocks: noStoreBlocks{},
 				Products: noProductChecks{}, NewID: uuid.NewV7, Now: time.Now,
 				ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied })},
 			})
@@ -115,7 +118,8 @@ func TestDeletionLocksBuyerAndSellerBeforeReviewRows(t *testing.T) {
 			ctx := context.Background()
 			f := setupWith(t, migrate.Module{Name: "review", Dir: review.Migrations()})
 			rm := review.New(review.Deps{
-				DB: f.db, Events: f.bus, Media: media.NewFake(), Jobs: f.queue, Buyers: f.buyer, Stores: seller.NewReader(f.db, time.Now),
+				Parties: partyfixture.DB(f.db),
+				DB:      f.db, Events: f.bus, Media: media.NewFake(), Jobs: f.queue, Buyers: f.buyer, Stores: seller.NewReader(f.db, time.Now),
 				Orders: noReviewOrders{}, Catalog: noopReviewCatalog{}, NewID: uuid.NewV7, Now: time.Now,
 			})
 			events.Subscribe(f.bus, rm.OnBuyerDeletionRequested)
@@ -168,7 +172,8 @@ func (s imStores) LockNotRetired(ctx context.Context, id int64) error {
 
 func newIM(f *fixture) *im.Module {
 	return im.New(im.Deps{
-		DB: f.db, Events: f.bus, Media: media.NewFake(), Jobs: f.queue, Buyers: f.buyer, Stores: imStores{Reader: seller.NewReader(f.db, time.Now), owner: f.seller},
+		Parties: partyfixture.DB(f.db),
+		DB:      f.db, Events: f.bus, Media: media.NewFake(), Jobs: f.queue, Buyers: f.buyer, Stores: imStores{Reader: seller.NewReader(f.db, time.Now), owner: f.seller},
 		Orders: noImOrders{}, NewID: uuid.NewV7, Now: time.Now,
 	})
 }
@@ -242,7 +247,7 @@ func TestStoreRetiredLocksSellerBeforeImRows(t *testing.T) {
 }
 
 func newCRM(f *fixture) *crm.Module {
-	return crm.New(crm.Deps{DB: f.db, Jobs: f.queue, Buyers: f.buyer, Stores: f.seller, NewID: uuid.NewV7, Now: time.Now})
+	return crm.New(crm.Deps{Parties: partyfixture.DB(f.db), DB: f.db, Jobs: f.queue, Buyers: f.buyer, Stores: f.seller, NewID: uuid.NewV7, Now: time.Now})
 }
 
 func TestStoreRetiredLocksSellerBeforeCrmRows(t *testing.T) {

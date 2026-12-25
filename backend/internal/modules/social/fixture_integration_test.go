@@ -17,6 +17,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -340,7 +342,8 @@ func setup(t *testing.T) *fixture {
 	}
 	f.contentmatch = contentmatch.New(database, f.clock, uuid.NewV7)
 	f.module = social.New(social.Deps{
-		DB: database, Events: f.bus, Media: f.posts, Fingerprints: f.media, ContentMatch: f.contentmatch, MeasureLinkedAccountIDs: f.sellerMod.MeasureLinkedAccountIDs,
+		Parties: partyfixture.DB(database),
+		DB:      database, Events: f.bus, Media: f.posts, Fingerprints: f.media, ContentMatch: f.contentmatch, MeasureLinkedAccountIDs: f.sellerMod.MeasureLinkedAccountIDs,
 		Jobs: f.jobs, Buyers: f.buyers, Stores: f.sellers, StoreBlocks: storeBlocksFromTable{database}, Products: f.products,
 		MatchCandidates: f.contentmatch, AssessRepost: f.sellerMod.AssessRepostInTx,
 		HasOpenMatchReview: func(ctx context.Context, postID uuid.UUID) (bool, error) {

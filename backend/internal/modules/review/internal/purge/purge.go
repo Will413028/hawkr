@@ -31,27 +31,30 @@ type Stores interface {
 	Store(ctx context.Context, storeID int64) (seller.Store, error)
 }
 
+type Deps struct {
+	DB      *db.DB
+	Jobs    jobs.Enqueuer
+	Media   model.Media
+	Stores  Stores
+	Buyers  Buyers
+	Parties preservation.PartyAccounts
+	NewID   func() uuid.UUID
+	Now     func() time.Time
+	Logger  *slog.Logger
+}
+
 type Buyers interface {
 	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
 }
 
-type Deps struct {
-	DB     *db.DB
-	Jobs   jobs.Enqueuer
-	Media  model.Media
-	Stores Stores
-	Buyers Buyers
-	NewID  func() uuid.UUID
-	Now    func() time.Time
-	Logger *slog.Logger
-}
-
 type Service struct {
 	d    Deps
-	pres *preservation.Registry
+	gate preservation.Gate
 }
 
-func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
+func New(d Deps) *Service {
+	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+}
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
@@ -78,115 +81,72 @@ func (s *Service) enqueuePurge(ctx context.Context, buyerID int64) error {
 }
 
 func (s *Service) Sweep(ctx context.Context) (int, error) {
-	total := 0
-	after := int64(0)
-	for {
-		var ids []int64
-		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-			var err error
-			ids, err = s.q(ctx).ListErasableBuyersWithReviews(ctx, store.ListErasableBuyersWithReviewsParams{AfterID: after, MaxRows: sweepBatch})
-			if err != nil {
-				return err
-			}
-			for _, id := range ids {
-				if err := s.enqueuePurge(ctx, id); err != nil {
-					return err
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			return total, err
-		}
-		total += len(ids)
-		if len(ids) < sweepBatch {
-			return total, nil
-		}
-		after = ids[len(ids)-1]
-	}
+	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after int64) ([]int64, error) {
+		return s.q(ctx).ListErasableBuyersWithReviews(ctx, store.ListErasableBuyersWithReviewsParams{AfterID: after, MaxRows: sweepBatch})
+	}, s.enqueuePurge)
+}
+
+type authoredReview struct {
+	buyerID int64
+	row     store.LockBuyerReviewBatchRow
+}
+
+var purgeHolds = preservation.Policy[authoredReview]{
+	Job:    "review.purge_author",
+	Buyers: func(r authoredReview) []int64 { return preservation.Self(r.buyerID) },
+	Stores: func(r authoredReview) []int64 { return preservation.Self(r.row.StoreID) },
 }
 
 func (s *Service) Purge(ctx context.Context, buyerID int64) error {
-	var after uuid.UUID
-	for {
-		next, n, err := s.purgeBatch(ctx, buyerID, after)
-		if err != nil {
-			return err
-		}
-		if n < batchSize {
-			return nil
-		}
-		after = next
-	}
-}
-
-func (s *Service) releasable(ctx context.Context, buyerID int64, batch []store.LockBuyerReviewBatchRow) ([]store.LockBuyerReviewBatchRow, error) {
-	storeIDs := make([]int64, len(batch))
-	for i, r := range batch {
-		storeIDs[i] = r.StoreID
-	}
-	held, err := s.pres.HeldParties(ctx, preservation.PartyAccounts{Buyer: s.d.Buyers.AccountIDByBuyerID, Store: s.storeAccount}, []int64{buyerID}, storeIDs, s.d.Now().UTC())
-	if err != nil {
-		return nil, fmt.Errorf("review：讀取依法保留：%w", err)
-	}
-	if held.Buyers[buyerID] {
-		return nil, nil
-	}
-	return slices.DeleteFunc(slices.Clone(batch), func(r store.LockBuyerReviewBatchRow) bool { return held.Stores[r.StoreID] }), nil
-}
-
-func (s *Service) storeAccount(ctx context.Context, storeID int64) (int64, error) {
-	st, err := s.d.Stores.Store(ctx, storeID)
-	return st.AccountID, err
-}
-
-func (s *Service) purgeBatch(ctx context.Context, buyerID int64, after uuid.UUID) (uuid.UUID, int, error) {
-	var next uuid.UUID
-	n := 0
-	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		next, n = uuid.UUID{}, 0
-		q := s.q(ctx)
-		locked, err := q.LockBuyerReviewBatch(ctx, store.LockBuyerReviewBatchParams{BuyerID: buyerID, AfterID: after, MaxRows: batchSize})
-		if err != nil {
-			return fmt.Errorf("review：鎖定買家的評價：%w", err)
-		}
-		if len(locked) == 0 {
-			return nil
-		}
-		next, n = locked[len(locked)-1].ID, len(locked)
-		batch, err := s.releasable(ctx, buyerID, locked)
-		if err != nil || len(batch) == 0 {
-			return err
-		}
-		ids := make([]uuid.UUID, len(batch))
-		stores, products := make([]int64, 0, len(batch)), make([]uuid.UUID, 0, len(batch))
-		for i, r := range batch {
-			ids[i] = r.ID
-			stores, products = append(stores, r.StoreID), append(products, r.ProductID)
-		}
-		imageRows, err := q.ListReviewImages(ctx, ids)
-		if err != nil {
-			return fmt.Errorf("review：列出附圖：%w", err)
-		}
-		images := rows.Images(imageRows)
-		if _, err := q.DeleteReviewsByID(ctx, ids); err != nil {
-			return fmt.Errorf("review：刪除評價：%w", err)
-		}
-		var assets []uuid.UUID
-		for _, id := range ids {
-			for _, im := range images[id] {
-				assets = append(assets, im.AssetID)
+	_, err := preservation.Drain(ctx, s.d.DB, s.gate, purgeHolds, batchSize,
+		func(ctx context.Context, after uuid.UUID) ([]authoredReview, error) {
+			locked, err := s.q(ctx).LockBuyerReviewBatch(ctx, store.LockBuyerReviewBatchParams{BuyerID: buyerID, AfterID: after, MaxRows: batchSize})
+			if err != nil {
+				return nil, fmt.Errorf("review：鎖定買家的評價：%w", err)
 			}
+			out := make([]authoredReview, len(locked))
+			for i, r := range locked {
+				out[i] = authoredReview{buyerID: buyerID, row: r}
+			}
+			return out, nil
+		},
+		func(r authoredReview) uuid.UUID { return r.row.ID },
+		func(ctx context.Context, free, _ []authoredReview) error { return s.purgeReviews(ctx, free) })
+	return err
+}
+
+func (s *Service) purgeReviews(ctx context.Context, batch []authoredReview) error {
+	if len(batch) == 0 {
+		return nil
+	}
+	q := s.q(ctx)
+	ids := make([]uuid.UUID, len(batch))
+	stores, products := make([]int64, 0, len(batch)), make([]uuid.UUID, 0, len(batch))
+	for i, r := range batch {
+		ids[i] = r.row.ID
+		stores, products = append(stores, r.row.StoreID), append(products, r.row.ProductID)
+	}
+	imageRows, err := q.ListReviewImages(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("review：列出附圖：%w", err)
+	}
+	images := rows.Images(imageRows)
+	if _, err := q.DeleteReviewsByID(ctx, ids); err != nil {
+		return fmt.Errorf("review：刪除評價：%w", err)
+	}
+	var assets []uuid.UUID
+	for _, id := range ids {
+		for _, im := range images[id] {
+			assets = append(assets, im.AssetID)
 		}
-		if err := s.d.Media.MarkDeleted(ctx, assets); err != nil {
-			return err
-		}
-		if err := rows.RequestRatingRecompute(ctx, q, s.d.Now().UTC(), distinctProductIDs(products)...); err != nil {
-			return err
-		}
-		return s.bust(ctx, stores, products)
-	})
-	return next, n, err
+	}
+	if err := s.d.Media.MarkDeleted(ctx, assets); err != nil {
+		return err
+	}
+	if err := rows.RequestRatingRecompute(ctx, q, s.d.Now().UTC(), distinctProductIDs(products)...); err != nil {
+		return err
+	}
+	return s.bust(ctx, stores, products)
 }
 
 func distinctProductIDs(productIDs []uuid.UUID) []uuid.UUID {

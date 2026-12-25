@@ -9,6 +9,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
@@ -28,10 +30,7 @@ func (r *recorder) Enqueue(_ context.Context, args river.JobArgs, _ *river.Inser
 }
 
 func testParties() preservation.PartyAccounts {
-	return preservation.PartyAccounts{
-		Buyer: func(_ context.Context, id int64) (int64, error) { return id + 5000, nil },
-		Store: func(_ context.Context, id int64) (int64, error) { return id + 7000, nil },
-	}
+	return partyfixture.Each(func(_ context.Context, id int64) (int64, error) { return id + 5000, nil }, func(_ context.Context, id int64) (int64, error) { return id + 7000, nil })
 }
 
 func (f *fixture) holdSubject(subject preservation.Subject) (release func()) {

@@ -8,6 +8,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -101,7 +103,7 @@ func TestBatchesReportOnlyWhatTheCommittedRunDid(t *testing.T) {
 				exec(t, d, `INSERT INTO seller.account_identity_hashes (source_store_id, field, key_id, hash, account_id, created_at)
 					SELECT store_id, 'TAX_ID', 'k1', sha256('x'::bytea), account_id, $2 FROM seller.stores WHERE store_id = $1`, storeID, now)
 			}
-			s := purge.New(purge.Deps{DB: d, Events: events.NewBus(), Jobs: noJobs{}, Media: keptAssets{}, Payment: noOwners{}, Now: func() time.Time { return now }})
+			s := purge.New(purge.Deps{DB: d, Events: events.NewBus(), Jobs: noJobs{}, Media: keptAssets{}, Payment: noOwners{}, Parties: partyfixture.DB(d), Now: func() time.Time { return now }})
 			testdb.BetweenAttempts(t, d, c.table, "40001", func() {
 				done, candidates, _, err := c.run(s, ctx)
 				if err != nil || done != 1 || candidates != 1 {

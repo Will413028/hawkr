@@ -14,6 +14,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -480,6 +482,7 @@ func TestCalendarCoverageCheckIntegration(t *testing.T) {
 
 	capLog := &logCapture{}
 	m := New(Deps{
+		Parties:   partyfixture.DB(d),
 		DB:        d,
 		Jobs:      stubJobs{},
 		Calendar:  cal,
