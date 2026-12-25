@@ -205,6 +205,7 @@
     - 7-3d `social`、`delegation`、`content`、`discovery`；代行排程改由 `delegation` 發動。
     - 7-3e 其餘模組：`notification`、`moderation`、`accountsuspension`、`offboarding`、`procurement`、`assistant`、`imageai`。這段超過 5 個模組，各模組改動小；開工盤點後若不小就再拆。
     - 7-3f 事件訂閱（D16）：訂閱直接寫處理方法，訂閱方對發布方要在依賴表內；`payment` 收關店事件改由 `seller` 直接呼叫；`contentmatch` 的三個訂閱是暫時例外，步驟 9 清空；`PublishRequired` 具名清單。
+    - 檢查只看送進模組的東西：`Deps` 的欄位、匯出函式與方法的參數、匯出變數；模組物件不得有匯出欄位，只能嵌入同模組自己受檢的物件。已知限制：模組主動回傳可改的容器時，外面仍能塞函式進去，靠審查。`contentmatch`、`preservation` 目前不受檢（同一套規則會有 32 個違規），步驟 9 成為模組時納入。
     - 供應商改成不公開內容的具體型別：`payment` 兩個與 `seller` 的公司登記、`media` 的物件儲存在 7-3b；`notification` 的推播與寄信、`procurement` 與 `assistant` 的語言模型、`imageai` 的圖片生成在 7-3e。在轉換前暫列具名清單，只能變短，7-3g 清空。
     - 收函式的匯出方法：`procurement.WatchRun` 改成回傳可逐筆讀取的結果、刪掉 `delegation` 的 `InTx`；`DelegatedRead`、`DelegatedWrite` 拆成只收資料的步驟（開始、完成、記失敗、記重送），由 `internal/httpapi/delegation` 的一個讀取與一個寫入函式串接，只有它能呼叫，由測試守住（7-3d）。授權、稽核列、錯誤與重送的行為不變；mutation：漏叫完成、漏記失敗各要失敗。
     - 7-3g 測試邊界與文件：刪除 `NewWithPorts`；`-tags integration` 的跨模組 import 也要在表內；`internal/testkit` 只准測試使用並宣告可依賴的模組；更新 ADR 對照表、`backend/AGENTS.md` 規則 1、各模組 `AGENTS.md`、`backend/docs/modules/ordering/aftersales.md` 仍寫著會員投影的兩處。
