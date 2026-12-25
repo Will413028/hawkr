@@ -58,11 +58,19 @@ func (w *quoteWorld) workClearJobs() {
 	stopped := make(chan error, 1)
 	go func() { stopped <- worker.Run(runCtx) }()
 	deadline := time.Now().Add(30 * time.Second)
-	for w.count(clearAcceptanceJobs+" AND (attempt = 0 OR state = 'running')")+w.count(procurementBuyerJobs+" AND (attempt = 0 OR state IN ('running', 'retryable'))") != 0 && time.Now().Before(deadline) {
+	for w.count(clearAcceptanceJobs+" AND (attempt = 0 OR state = 'running')")+w.count(procurementBuyerJobs+" AND state NOT IN ('completed', 'cancelled', 'discarded')") != 0 && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	cancel()
 	w.must(<-stopped)
+	var unfinished string
+	w.must(w.d.Pool().QueryRow(w.ctx, `SELECT coalesce(string_agg(concat_ws(' ', kind, state::text, attempt::text, errors::text), E'\n'), '') FROM `+procurementBuyerJobs+` AND (state <> 'completed' OR attempt > 1)`).Scan(&unfinished))
+	if unfinished != "" {
+		w.t.Logf("停用或清除買家的 job 沒有一次做完：\n%s", unfinished)
+	}
+	if n := w.count(procurementBuyerJobs + " AND state <> 'completed'"); n != 0 {
+		w.t.Fatalf("有 %d 個停用或清除買家的 job 沒有做完", n)
+	}
 	if n := w.count(clearAcceptanceJobs + " AND attempt = 0"); n != 0 {
 		w.t.Fatalf("有 %d 個接受單清除 job 沒有被執行", n)
 	}
