@@ -226,14 +226,15 @@ export function useSellerOrderEarnings(
 	orderStatus: OrderStatus,
 ) {
 	const scope = useSellerDataScope();
-	const { data: self } = useSellerSelf({
+	const self = useSellerSelf({
 		enabled: scope.hasCapability("orders.earnings"),
 	});
-	const storeId = storeIdOf(self);
-	const enabled =
+	const storeId = storeIdOf(self.data);
+	const wanted =
 		scope.hasCapability("orders.earnings") &&
-		orderStatus !== OrderStatus.PENDING_PAYMENT &&
-		storeId !== undefined;
+		orderStatus !== OrderStatus.PENDING_PAYMENT;
+	const awaitingStore = wanted && storeId === undefined;
+	const enabled = wanted && storeId !== undefined;
 	const query = useQuery({
 		queryKey: scope.keys.order(orderNo, {
 			view: "earnings",
@@ -255,10 +256,11 @@ export function useSellerOrderEarnings(
 	});
 	return {
 		earnings: enabled ? (query.data ?? null) : null,
-		loading: enabled && query.isLoading,
-		error: query.error,
+		loading: (awaitingStore && self.loading) || (enabled && query.isLoading),
+		error: query.error ?? (awaitingStore ? self.error : null),
 		retry: async () => {
-			await query.refetch();
+			if (awaitingStore) await self.refresh();
+			else await query.refetch();
 		},
 	};
 }

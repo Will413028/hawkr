@@ -204,6 +204,12 @@ type DisputeRecordPage struct {
 	Next    *RecordCursor
 }
 
+type EarningsMismatch struct {
+	Recorded int64
+	Expected int64
+	Currency string
+}
+
 type EarningsHoldReason string
 
 const (

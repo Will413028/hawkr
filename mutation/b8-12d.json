@@ -138,7 +138,7 @@
   {
    "id": "assignment-review-item-never-listed",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261225092809_earnings_mismatch_review_items.sql",
    "old": "WHERE s.needs_assignment",
    "new": "WHERE false",
    "test": "internal/modules/payment ^TestADisputeWaitingForAssignmentIsAReviewItemUntilItIsAssignedAbsorbedOrWon$",
@@ -147,7 +147,7 @@
   {
    "id": "unreadable-debit-review-item-never-listed",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261225092809_earnings_mismatch_review_items.sql",
    "old": "WHERE s.debit_blocked",
    "new": "WHERE false",
    "test": "internal/modules/payment ^TestAnUnreadableDebitIsAReviewItemUntilItIsReadOrAbsorbed$",
@@ -165,7 +165,7 @@
   {
    "id": "multi-store-review-item-names-one-store",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261225092809_earnings_mismatch_review_items.sql",
    "old": "CASE WHEN COUNT(DISTINCT p.store_id) = 1 THEN MIN(p.store_id) END)::bigint AS store_id, MIN(p.order_no)::text AS order_no\n        FROM payment.payment_orders p\n        WHERE p.payment_id = d.payment_id\n    ) o\n    WHERE s.needs_assignment",
    "new": "MIN(p.store_id))::bigint AS store_id, MIN(p.order_no)::text AS order_no\n        FROM payment.payment_orders p\n        WHERE p.payment_id = d.payment_id\n    ) o\n    WHERE s.needs_assignment",
    "test": "internal/modules/payment ^TestADisputeWaitingForAssignmentIsAReviewItemUntilItIsAssignedAbsorbedOrWon$",
@@ -192,7 +192,7 @@
   {
    "id": "assignment-review-starts-at-opening",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261225092809_earnings_mismatch_review_items.sql",
    "old": "d.id::text, o.store_id, d.allocation_decided_at, d.allocation_decided_at + INTERVAL '24 hours'",
    "new": "d.id::text, o.store_id, d.opened_at, d.opened_at + INTERVAL '24 hours'",
    "test": "internal/modules/payment ^TestTheAssignmentReviewItemStartsWhenTheAllocationWasDecided$",
@@ -201,7 +201,7 @@
   {
    "id": "unreadable-review-starts-at-opening",
    "stack": "go-integration",
-   "file": "backend/internal/modules/payment/db/migrations/20261224133040_dispute_review_items.sql",
+   "file": "backend/internal/modules/payment/db/migrations/20261225092809_earnings_mismatch_review_items.sql",
    "old": "d.id::text, o.store_id, d.debit_unreadable_since, d.debit_unreadable_since + INTERVAL '24 hours'",
    "new": "d.id::text, o.store_id, d.opened_at, d.opened_at + INTERVAL '24 hours'",
    "test": "internal/modules/payment ^TestTheUnreadableDebitReviewItemStartsAtTheFirstFailedRead$",

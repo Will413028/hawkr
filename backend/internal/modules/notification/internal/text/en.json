@@ -274,7 +274,7 @@
       "message": "Order cancelled"
     },
     "payout_account_activated.body": {
-      "message": "Your payout account became active on {time}. Order proceeds can now be paid out to it."
+      "message": "Your payout account became active on {time}. Order proceeds can now be transferred to it."
     },
     "payout_account_activated.title": {
       "message": "Your payout account is active"
@@ -451,7 +451,7 @@
       "message": "The platform has sent your store an inquiry"
     },
     "store_closed.body": {
-      "message": "Your store closed on {time}. Payments that haven't been paid out yet will still be processed. See your account page for details."
+      "message": "Your store closed on {time}. Payments that haven't been transferred yet will still be processed. See your account page for details."
     },
     "store_closed.title": {
       "message": "Your store is closed"
@@ -550,10 +550,10 @@
       "message": "Too many tabs are receiving notifications. Close the ones you are not using and try again."
     },
     "transfer_succeeded_seller.body": {
-      "message": "Order proceeds were sent to your payout account at {time}. See the Wallet for details."
+      "message": "Order proceeds were transferred to your payout account at {time}. See Earnings for details."
     },
     "transfer_succeeded_seller.title": {
-      "message": "Payout sent to your payout account"
+      "message": "Payment transferred to your payout account"
     },
     "voucher_expiring.body": {
       "message": "You have a coupon that expires on {time}. Use it before then."

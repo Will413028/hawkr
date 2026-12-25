@@ -370,6 +370,21 @@ func TestSuspendedAccountCanReadItsOwnSanctionsAndManageItsBlocks(t *testing.T) 
 	}
 }
 
+func TestSuspendedAccountViewsItsPayoutsButCannotOpenOrRefreshAPaymentAccount(t *testing.T) {
+	h := suspendedEntry()
+	const svc = "/hawkr.seller.v1alpha1.SellerAppService/"
+	rec, s := callAs(t, h, "suspended", http.MethodPost, svc+"CreatePayoutViewSession")
+	if rec.Code != http.StatusOK || !s.Called || !s.Principal || !s.Suspended {
+		t.Fatalf("CreatePayoutViewSession：%d %+v，只開檢視用的 session，停權的帳號要放行", rec.Code, s)
+	}
+	for _, method := range []string{"CreatePaymentOnboardingSession", "RefreshMyPaymentAccount"} {
+		rec, s := callAs(t, h, "suspended", http.MethodPost, svc+method)
+		if _, reason := reasonOf(t, rec.Body.Bytes()); rec.Code != http.StatusForbidden || reason != "ACCOUNT_SUSPENDED" || s.Called {
+			t.Errorf("%s：%d %q called=%v，預期 ACCOUNT_SUSPENDED", method, rec.Code, rec.Body, s.Called)
+		}
+	}
+}
+
 func TestSuspendedAccountReadsNotificationsMarksReadAndDropsItsDeviceToken(t *testing.T) {
 	h := suspendedEntry()
 	const svc = "/hawkr.notification.v1alpha1.NotificationAppService/"

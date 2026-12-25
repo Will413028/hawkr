@@ -87,52 +87,34 @@
       "file": "backend/internal/httpapi/seller/payment.go",
       "old": "if s.AccountID != p.ID {",
       "new": "if s.AccountID == 0 && p.ID == 0 {",
-      "test": "internal/httpapi/seller ^TestClosedStorePayoutMethodsRefuseStoresThatAreNotTheCallersOwedClosedStore$",
+      "test": "internal/httpapi/seller ^TestAnotherAccountsStoreAndAMissingStoreAnswerTheSameNotFound$",
       "why": "不驗證店家屬於該帳號"
-    },
-    {
-      "id": "payout-not-closed",
-      "stack": "go",
-      "file": "backend/internal/httpapi/seller/closed_payouts.go",
-      "old": "if s.Status != model.Closed {\n\t\treturn model.Store{}, errStoreNotFound(ctx)",
-      "new": "if s.Status == \"\" {\n\t\treturn model.Store{}, errStoreNotFound(ctx)",
-      "test": "internal/httpapi/seller ^TestClosedStorePayoutMethodsRefuseStoresThatAreNotTheCallersOwedClosedStore$",
-      "why": "營業中的店也能走帳號主體的入口"
-    },
-    {
-      "id": "payout-list-includes-settled",
-      "stack": "go",
-      "file": "backend/internal/httpapi/seller/closed_payouts.go",
-      "old": "if !owed {\n\t\t\tcontinue",
-      "new": "if !owed && s.StoreID == 0 {\n\t\t\tcontinue",
-      "test": "internal/httpapi/seller ^TestClosedStorePayoutsListEveryOwedClosedStoreOfTheAccount$",
-      "why": "已了結的店仍列出"
     },
     {
       "id": "payout-return-url-loses-store",
       "stack": "go",
-      "file": "backend/internal/httpapi/seller/closed_payouts.go",
-      "old": "returnURL+store, refreshURL+store",
-      "new": "returnURL+store[:0], refreshURL",
-      "test": "internal/httpapi/seller ^TestAClosedStoreOnboardingReturnsToThePayoutsPageOfThatStore$",
+      "file": "backend/internal/httpapi/rpc/web_origin.go",
+      "old": "store := \"&store=\" + FormatID(storeID)",
+      "new": "store := \"&store=\" + FormatID(storeID)[:0]",
+      "test": "internal/httpapi/seller ^TestTheOwnerOpensAPaymentAccountForAnyOfTheirStoresAndReturnsToThatStore$",
       "why": "回跳網址指不出是哪一間"
     },
     {
       "id": "payout-setup-blocked-when-suspended",
       "stack": "go",
-      "file": "backend/internal/modules/seller/internal/model/capability.go",
-      "old": "CapPayoutSetup:     {RequirementActive},",
-      "new": "CapPayoutSetup:     {RequirementActive, RequirementNotSuspended},",
-      "test": "internal/modules/seller/internal/model ^TestCapabilitiesOfSuspendedKeepsOnlyTheWhitelist$",
+      "file": "backend/internal/modules/seller/internal/model/onboarding.go",
+      "old": "case OnboardingActionNone, OnboardingActionContactSupport, OnboardingActionStartPaymentOnboarding:",
+      "new": "case OnboardingActionStartPaymentOnboarding:\n\t\treturn CapStorefrontWrite, true\n\tcase OnboardingActionNone, OnboardingActionContactSupport:",
+      "test": "internal/modules/seller/internal/model ^TestOnboardingActionsOfAStoreThatCannotWriteKeepOnlyPaymentOnboarding$",
       "why": "停權中不能開通收款"
     },
     {
       "id": "return-param-hits-every-store",
       "stack": "website",
       "file": "website/features/seller-center/profile/certifications/PaymentAccountSection.tsx",
-      "old": "closedStoreId && searchParams?.get(\"store\") !== closedStoreId",
-      "new": "closedStoreId && searchParams?.get(\"store\") === \"\"",
-      "test": "features/seller/payouts/ClosedStorePayouts.unit.test.ts 從開通頁返回時只確認網址指定的那一間",
+      "old": "returnedStore !== storeId;",
+      "new": "returnedStore === \"\";",
+      "test": "features/seller-center/profile/certifications/PaymentAccountSection.unit.test.ts 回跳指向別的店",
       "why": "回跳參數作用在每一間店"
     },
     {

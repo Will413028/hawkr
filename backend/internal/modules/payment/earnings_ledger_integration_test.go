@@ -334,3 +334,83 @@ func TestAReleasedOrderWaitingForItsAccountIsPendingUntilPaidOffPlatform(t *test
 	f.wantBalances(t, 7, 0, model.CurrencyBalance{Currency: "TWD", Pending: 100, PendingBy: []model.HoldAmount{{Reason: model.HoldPayoutAccountInactive, Amount: 100}}})
 	f.wantLedger(t, "L-14", "CAPTURE:ORIGINAL:100")
 }
+
+func (f *chargeFixture) addEntry(t *testing.T, orderNo string, seq int, net int64) {
+	t.Helper()
+	f.exec(t, `INSERT INTO payment.earnings_entries (id, payment_order_id, store_id, source_kind, source_id, seq, entry_kind, currency, gross, fee, net, occurred_at, created_at)
+SELECT $1, o.id, o.store_id, 'PLATFORM', o.id, $3::int, CASE WHEN $3::int = 1 THEN 'ORIGINAL' ELSE 'ADJUSTMENT' END, 'TWD', $4::bigint, 0, $4::bigint, now(), now() FROM payment.payment_orders o WHERE o.order_no = $2`, uuid.NewV7(), orderNo, seq, net)
+}
+
+func (f *chargeFixture) mismatches(t *testing.T) []string {
+	t.Helper()
+	ctx := context.Background()
+	rows, err := f.db.Conn(ctx).Query(ctx, `SELECT o.order_no || ':' || m.recorded || ':' || m.expected || ':' || extract(epoch FROM m.found_at)::bigint
+FROM payment.earnings_mismatches m JOIN payment.payment_orders o ON o.id = m.payment_order_id ORDER BY o.order_no`)
+	must(t, err)
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var s string
+		must(t, rows.Scan(&s))
+		out = append(out, s)
+	}
+	must(t, rows.Err())
+	return out
+}
+
+func (f *chargeFixture) checkEarnings(t *testing.T, want int) {
+	t.Helper()
+	n, err := f.module.CheckEarnings(context.Background())
+	must(t, err)
+	if n != want {
+		t.Fatalf("核對回報 %d 張，預期 %d", n, want)
+	}
+}
+
+func TestAnEarningsMismatchIsKeptOnceAndClosedWhenTheEntriesAgreeAgain(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.paidPayment(t, "L-15", 100)
+	f.checkEarnings(t, 0)
+	f.addEntry(t, "L-15", 1, 1)
+
+	f.checkEarnings(t, 1)
+	found := f.now.Unix()
+	want := []string{fmt.Sprintf("L-15:101:100:%d", found)}
+	if got := f.mismatches(t); !slices.Equal(got, want) {
+		t.Fatalf("不一致=%v，預期 %v", got, want)
+	}
+	if n := f.count(t, `SELECT count(*) FROM payment.pub_review_items(now()) r JOIN payment.payment_orders o ON o.id::text = r.item_id
+WHERE r.kind = 'PAYMENT_EARNINGS_MISMATCH' AND r.order_no = 'L-15' AND r.due_at = r.start_at + INTERVAL '24 hours'`); n != 1 {
+		t.Fatalf("待辦 %d 件，預期 1", n)
+	}
+
+	f.now = f.now.Add(24 * time.Hour)
+	f.addEntry(t, "L-15", 2, 1)
+	f.checkEarnings(t, 1)
+	want = []string{fmt.Sprintf("L-15:102:100:%d", found)}
+	if got := f.mismatches(t); !slices.Equal(got, want) {
+		t.Fatalf("重跑後不一致=%v，預期 %v（不重複、發現時間不變）", got, want)
+	}
+
+	f.addEntry(t, "L-15", 3, -2)
+	f.checkEarnings(t, 0)
+	if got := f.mismatches(t); len(got) != 0 {
+		t.Fatalf("一致後仍列著：%v", got)
+	}
+}
+
+func TestMoreMismatchesThanOneReportAreAllKept(t *testing.T) {
+	t.Parallel()
+	f := setupCharge(t)
+	f.paidPayment(t, "L-16", 100)
+	f.exec(t, `INSERT INTO payment.payment_orders
+SELECT (jsonb_populate_record(NULL::payment.payment_orders, to_jsonb(o) || jsonb_build_object('id', gen_random_uuid(), 'order_no', 'M-' || g))).*
+FROM payment.payment_orders o CROSS JOIN generate_series(1, 101) g WHERE o.order_no = 'L-16'`)
+
+	f.checkEarnings(t, 101)
+	f.checkEarnings(t, 101)
+	if got := f.mismatches(t); len(got) != 101 {
+		t.Fatalf("存了 %d 張，預期 101", len(got))
+	}
+}

@@ -43,7 +43,7 @@ const (
 
 	ReturnPageSellerApp
 
-	ReturnPagePayouts
+	ReturnPageEarnings
 )
 
 var ErrUnsupportedLocale = errors.New("rpc：不支援的網站語系")
@@ -60,32 +60,33 @@ func sitePrefix(locale uitext.Locale) (string, error) {
 	return "", fmt.Errorf("%w：%q", ErrUnsupportedLocale, locale)
 }
 
-func onboardingReturnPaths(page ReturnPage, locale uitext.Locale) (done, expired string, err error) {
+func onboardingReturnPaths(page ReturnPage, locale uitext.Locale, storeID int64) (done, expired string, err error) {
 	prefix, err := sitePrefix(locale)
 	if err != nil {
 		return "", "", err
 	}
+	store := "&store=" + FormatID(storeID)
 	switch page {
 	case ReturnPageCertification:
 		base := prefix + CertificationPath
-		return base + "?payment=return", base + "?payment=refresh", nil
-	case ReturnPagePayouts:
-		base := prefix + PayoutsPath
-		return base + "?payment=return", base + "?payment=refresh", nil
+		return base + "?payment=return" + store, base + "?payment=refresh" + store, nil
+	case ReturnPageEarnings:
+		base := prefix + EarningsPath
+		return base + "?payment=return" + store, base + "?payment=refresh" + store, nil
 	case ReturnPageSellerApp:
-		return SellerAppReturnPath + "?state=done", SellerAppReturnPath + "?state=expired", nil
+		return SellerAppReturnPath + "?state=done" + store, SellerAppReturnPath + "?state=expired" + store, nil
 	}
 	return "", "", fmt.Errorf("%w：%d", ErrUnknownReturnPage, page)
 }
 
 const (
 	CertificationPath   = "/seller-center/me/certifications"
-	PayoutsPath         = "/seller/payouts"
+	EarningsPath        = "/seller-center/earnings"
 	SellerAppReturnPath = "/seller-app/payment-return"
 )
 
-func (w WebOrigin) OnboardingReturnURLs(page ReturnPage, locale uitext.Locale) (done, expired string, err error) {
-	d, e, err := onboardingReturnPaths(page, locale)
+func (w WebOrigin) OnboardingReturnURLs(page ReturnPage, locale uitext.Locale, storeID int64) (done, expired string, err error) {
+	d, e, err := onboardingReturnPaths(page, locale, storeID)
 	if err != nil {
 		return "", "", err
 	}

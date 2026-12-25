@@ -75,15 +75,28 @@ func (s *Service) postEarnings(ctx context.Context, q *store.Queries, paymentID 
 }
 
 func (s *Service) CheckEarnings(ctx context.Context) (mismatched int, err error) {
-	rows, err := store.New(s.d.DB.Conn(ctx)).EarningsMismatches(ctx, earningsCheckReport)
+	rows, err := store.New(s.d.DB.Conn(ctx)).RecordEarningsMismatches(ctx, store.RecordEarningsMismatchesParams{Now: s.d.Now().UTC(), MaxRows: earningsCheckReport})
 	if err != nil {
 		return 0, fmt.Errorf("charge：核對賣家收入明細：%w", err)
 	}
 	for _, r := range rows {
 		s.d.Logger.ErrorContext(ctx, "payment：賣家收入明細合計與已確定應得不一致，待人工核對",
 			"payment_order_id", r.PaymentOrderID.String(), "order_no", r.OrderNo, "store_id", r.StoreID, "recorded", r.Recorded, "expected", r.Expected)
+		mismatched = int(r.Total)
 	}
-	return len(rows), nil
+	return mismatched, nil
+}
+
+func (s *Service) EarningsMismatchAmounts(ctx context.Context, paymentOrderIDs []uuid.UUID) (map[uuid.UUID]model.EarningsMismatch, error) {
+	rows, err := store.New(s.d.DB.Conn(ctx)).EarningsMismatchAmounts(ctx, paymentOrderIDs)
+	if err != nil {
+		return nil, fmt.Errorf("charge：讀收入明細不一致：%w", err)
+	}
+	out := make(map[uuid.UUID]model.EarningsMismatch, len(rows))
+	for _, r := range rows {
+		out[r.PaymentOrderID] = model.EarningsMismatch{Recorded: r.Recorded, Expected: r.Expected, Currency: r.Currency}
+	}
+	return out, nil
 }
 
 func (s *Service) StoreBalances(ctx context.Context, storeID int64) (model.StoreBalances, error) {

@@ -953,9 +953,9 @@ type PayoutAccountActivatedBodyArgs struct {
 func PayoutAccountActivatedBody(l uitext.Locale, a PayoutAccountActivatedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your payout account became active on " + a.Time + ". Order proceeds can now be paid out to it.", Locale: uitext.EN}
+		return uitext.Message{Text: "Your payout account became active on " + a.Time + ". Order proceeds can now be transferred to it.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "你的收款帳戶已於 " + a.Time + " 啟用，之後的訂單款項可以撥入。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "你的收款帳戶已於 " + a.Time + " 啟用，之後的訂單款項可以轉入。", Locale: uitext.ZhTW}
 }
 
 func PayoutAccountActivatedTitle(l uitext.Locale) uitext.Message {
@@ -1575,9 +1575,9 @@ type StoreClosedBodyArgs struct {
 func StoreClosedBody(l uitext.Locale, a StoreClosedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your store closed on " + a.Time + ". Payments that haven't been paid out yet will still be processed. See your account page for details.", Locale: uitext.EN}
+		return uitext.Message{Text: "Your store closed on " + a.Time + ". Payments that haven't been transferred yet will still be processed. See your account page for details.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "你的商店已於 " + a.Time + " 關閉。還沒撥出的款項會繼續處理，請到帳號頁面查看。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "你的商店已於 " + a.Time + " 關閉。還沒轉入的款項會繼續處理，請到帳號頁面查看。", Locale: uitext.ZhTW}
 }
 
 func StoreClosedTitle(l uitext.Locale) uitext.Message {
@@ -1901,17 +1901,17 @@ type TransferSucceededSellerBodyArgs struct {
 func TransferSucceededSellerBody(l uitext.Locale, a TransferSucceededSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order proceeds were sent to your payout account at " + a.Time + ". See the Wallet for details.", Locale: uitext.EN}
+		return uitext.Message{Text: "Order proceeds were transferred to your payout account at " + a.Time + ". See Earnings for details.", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "訂單款項已於 " + a.Time + " 撥入你的收款帳戶，明細請到「錢包」查看。", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "訂單款項已於 " + a.Time + " 轉入你的收款帳戶，明細請到「收入」查看。", Locale: uitext.ZhTW}
 }
 
 func TransferSucceededSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Payout sent to your payout account", Locale: uitext.EN}
+		return uitext.Message{Text: "Payment transferred to your payout account", Locale: uitext.EN}
 	}
-	return uitext.Message{Text: "款項已撥入收款帳戶", Locale: uitext.ZhTW}
+	return uitext.Message{Text: "款項已轉入收款帳戶", Locale: uitext.ZhTW}
 }
 
 type VoucherExpiringBodyArgs struct {

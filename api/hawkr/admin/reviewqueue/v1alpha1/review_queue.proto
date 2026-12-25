@@ -8,6 +8,7 @@ package hawkr.admin.reviewqueue.v1alpha1;
 
 import "hawkr/common/v1alpha1/deadline.proto";
 import "google/api/field_behavior.proto";
+import "google/type/money.proto";
 
 // ReviewQueueAdminService 只有管理員能呼叫。
 service ReviewQueueAdminService {
@@ -54,6 +55,7 @@ enum ReviewQueueItemKind {
   REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_DUPLICATE = 16;
   REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_NEEDS_ASSIGNMENT = 17;
   REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_DEBIT_UNREADABLE = 18;
+  REVIEW_QUEUE_ITEM_KIND_PAYMENT_EARNINGS_MISMATCH = 19;
 }
 
 message ListReviewQueueRequest {
@@ -93,6 +95,7 @@ message ReviewQueueItem {
     PaymentRefundRef payment_refund = 17;
     PaymentRefundDuplicateRef payment_refund_duplicate = 18;
     PaymentDisputeRef payment_dispute = 19;
+    PaymentEarningsMismatchRef payment_earnings_mismatch = 20;
   }
 
 
@@ -155,4 +158,10 @@ message PaymentRefundDuplicateRef {
 message PaymentDisputeRef {
   string dispute_id = 1;
   string order_no = 2;
+}
+
+message PaymentEarningsMismatchRef {
+  string order_no = 1;
+  google.type.Money recorded_amount = 2;
+  google.type.Money expected_amount = 3;
 }

@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
-import ClosedStorePayoutsPage from "@/features/seller/payouts/ClosedStorePayoutsPage";
+import EarningsPage from "@/features/seller-center/earnings/EarningsPage";
 
 export async function generateMetadata({
 	params,
@@ -8,14 +8,17 @@ export async function generateMetadata({
 	params: Promise<{ locale: string }>;
 }) {
 	const { locale } = await params;
-	const t = await getTranslations({ locale, namespace: "seller.closing" });
-	return { title: t("closedTitle") };
+	const t = await getTranslations({
+		locale,
+		namespace: "sellerCenter.earnings",
+	});
+	return { title: t("title") };
 }
 
 export default function Page() {
 	return (
 		<Suspense>
-			<ClosedStorePayoutsPage />
+			<EarningsPage />
 		</Suspense>
 	);
 }

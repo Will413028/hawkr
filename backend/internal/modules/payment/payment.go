@@ -198,6 +198,10 @@ func (m *Module) CreatePayoutViewSession(ctx context.Context, storeID int64, run
 	return m.accounts.CreatePayoutViewSession(ctx, storeID, runtimes)
 }
 
+func (m *Module) EarningsMismatchAmounts(ctx context.Context, paymentOrderIDs []uuid.UUID) (map[uuid.UUID]EarningsMismatch, error) {
+	return m.charges.EarningsMismatchAmounts(ctx, paymentOrderIDs)
+}
+
 func (m *Module) StoreBalances(ctx context.Context, storeID int64) (StoreBalances, error) {
 	return m.charges.StoreBalances(ctx, storeID)
 }
@@ -737,6 +741,7 @@ func (m *Module) ListPaymentRefunds(ctx context.Context, f RefundFilter, after *
 
 type (
 	OrderEarnings      = model.OrderEarnings
+	EarningsMismatch   = model.EarningsMismatch
 	StoreBalances      = model.StoreBalances
 	CurrencyBalance    = model.CurrencyBalance
 	HoldAmount         = model.HoldAmount

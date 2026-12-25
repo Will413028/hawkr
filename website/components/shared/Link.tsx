@@ -1,9 +1,5 @@
 "use client";
 
-import type {
-	GetMyOnboardingResponse,
-	PaymentAccount,
-} from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { QueryClientContext } from "@tanstack/react-query";
 import * as React from "react";
 import { Link as ViewTransitionLink } from "@/components/shared/view-transitions";
@@ -23,6 +19,7 @@ import {
 } from "@/lib/navigation/observability";
 import { armProgrammaticRouteMotion } from "@/lib/navigation/programmatic-route-motion";
 import { queryKeys } from "@/lib/query/keys";
+import { EARNINGS_PATH } from "@/lib/seller/earnings-path";
 import type { MyStore } from "@/lib/seller/store";
 
 type LinkProps = React.ComponentProps<typeof ViewTransitionLink>;
@@ -54,20 +51,6 @@ function notificationRoleForTarget(
 	}
 }
 
-function isSellerWalletTarget(target: LinkProps["href"] | LinkProps["as"]) {
-	if (typeof target !== "string") return false;
-	try {
-		const url = new URL(target, window.location.href);
-		return (
-			url.origin === window.location.origin &&
-			stripLocale(url.pathname) === "/seller-center/wallet" &&
-			url.search === ""
-		);
-	} catch {
-		return false;
-	}
-}
-
 function isSellerWorkspaceTarget(target: LinkProps["href"] | LinkProps["as"]) {
 	if (typeof target !== "string") return false;
 	try {
@@ -89,15 +72,12 @@ function protectedRoleForTarget(
 	try {
 		const url = new URL(target, window.location.href);
 		if (url.origin !== window.location.origin) return null;
+		if (stripLocale(url.pathname) === EARNINGS_PATH) return "seller";
 		return workspaceOfPath(url.pathname);
 	} catch {
 		return null;
 	}
 }
-
-let platformApprovedRule:
-	| typeof import("@/lib/seller/onboarding-summary").platformReviewCompleted
-	| undefined;
 
 let latestNavigationIntent = 0;
 
@@ -170,36 +150,6 @@ export default function Link(props: LinkProps) {
 		[identity, queryClient],
 	);
 
-	const ensureSellerWallet = React.useCallback(async () => {
-		if (!queryClient) return;
-		const [sellerRepo, summaryRepo, paymentRepo] = await Promise.all([
-			import("@/lib/seller/repo"),
-			import("@/lib/seller/onboarding-summary"),
-			import("@/lib/seller/payment-account"),
-		]);
-		platformApprovedRule = summaryRepo.platformReviewCompleted;
-		const [my, onboarding] = await Promise.all([
-			queryClient.ensureQueryData({
-				queryKey: queryKeys.seller.self(identity),
-				queryFn: sellerRepo.fetchMyStore,
-				staleTime: 30_000,
-			}),
-			queryClient.ensureQueryData({
-				queryKey: queryKeys.seller.onboarding(identity),
-				queryFn: () => summaryRepo.fetchMyOnboarding(),
-				staleTime: 30_000,
-			}),
-		]);
-		const storeId = my.store?.id;
-		if (storeId && summaryRepo.platformReviewCompleted(onboarding)) {
-			await queryClient.ensureQueryData({
-				queryKey: queryKeys.seller.paymentAccount(identity),
-				queryFn: () => paymentRepo.fetchMyPaymentAccount(storeId),
-				staleTime: 30_000,
-			});
-		}
-	}, [identity, queryClient]);
-
 	const ensureSellerWorkspace = React.useCallback(async () => {
 		if (!queryClient) return;
 		const sellerRepo = await import("@/lib/seller/repo");
@@ -211,9 +161,6 @@ export default function Link(props: LinkProps) {
 	}, [identity, queryClient]);
 
 	const ensureDestination = React.useCallback(async () => {
-		if (isSellerWalletTarget(target)) {
-			return ensureSellerWallet();
-		}
 		const notificationRole = notificationRoleForTarget(target);
 		if (notificationRole) {
 			await Promise.all([
@@ -228,36 +175,11 @@ export default function Link(props: LinkProps) {
 			return ensureSellerWorkspace();
 		}
 		return undefined;
-	}, [
-		ensureNotificationList,
-		ensureSellerWallet,
-		ensureSellerWorkspace,
-		target,
-	]);
+	}, [ensureNotificationList, ensureSellerWorkspace, target]);
 
 	const destinationNeedsData = React.useCallback(() => {
 		if (!queryClient) return false;
 		if (targetRole && activeRole !== targetRole) return false;
-		if (isSellerWalletTarget(target)) {
-			const seller = queryClient.getQueryData<MyStore | null>(
-				queryKeys.seller.self(identity),
-			);
-			const onboarding = queryClient.getQueryData<GetMyOnboardingResponse>(
-				queryKeys.seller.onboarding(identity),
-			);
-			const account = queryClient.getQueryData<PaymentAccount | null>(
-				queryKeys.seller.paymentAccount(identity),
-			);
-			if (
-				seller === undefined ||
-				onboarding === undefined ||
-				platformApprovedRule === undefined
-			) {
-				return true;
-			}
-			if (!platformApprovedRule(onboarding)) return false;
-			return account === undefined;
-		}
 		const notificationRole = notificationRoleForTarget(target);
 		if (notificationRole) {
 			const notificationKey = queryKeys.notifications.list(identity, {

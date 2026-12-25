@@ -4,7 +4,6 @@ import {
 	PaymentAccountStatus,
 } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
 import {
-	type ClosedStorePayout,
 	type CreatePaymentOnboardingSessionResponse,
 	type GetMyOnboardingResponse,
 	OnboardingReturnDestination,
@@ -46,20 +45,6 @@ export type OnboardingSession =
 			publishableKey: string;
 	  };
 
-export async function fetchMyClosedStorePayouts(
-	client: () => SellerClient = sellerAppClient,
-): Promise<ClosedStorePayout[]> {
-	const res = await client().getMyClosedStorePayouts({});
-	return res.stores;
-}
-
-export async function refreshClosedStorePaymentAccount(
-	storeId: string,
-	client: () => SellerClient = sellerAppClient,
-): Promise<void> {
-	await client().refreshClosedStorePaymentAccount({ storeId });
-}
-
 export async function createPaymentOnboardingSession(
 	storeId: string,
 	client: () => SellerClient = sellerAppClient,
@@ -68,17 +53,6 @@ export async function createPaymentOnboardingSession(
 	const res = await client().createPaymentOnboardingSession({
 		storeId,
 		destination,
-		embeddedRuntimes: [EmbeddedOnboardingRuntime.STRIPE_CONNECT_JS],
-	});
-	return onboardingSessionOf(res.session);
-}
-
-export async function createClosedStorePaymentOnboardingSession(
-	storeId: string,
-	client: () => SellerClient = sellerAppClient,
-): Promise<OnboardingSession> {
-	const res = await client().createClosedStorePaymentOnboardingSession({
-		storeId,
 		embeddedRuntimes: [EmbeddedOnboardingRuntime.STRIPE_CONNECT_JS],
 	});
 	return onboardingSessionOf(res.session);

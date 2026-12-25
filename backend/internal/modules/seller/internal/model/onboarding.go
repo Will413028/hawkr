@@ -135,10 +135,8 @@ func shippingFeeTask(l uitext.Locale, read OnboardingShippingFeeRead) Onboarding
 
 func capabilityOfAction(a OnboardingAction) (Capability, bool) {
 	switch a {
-	case OnboardingActionNone, OnboardingActionContactSupport:
+	case OnboardingActionNone, OnboardingActionContactSupport, OnboardingActionStartPaymentOnboarding:
 		return "", false
-	case OnboardingActionStartPaymentOnboarding:
-		return CapPayoutSetup, true
 	case OnboardingActionEditProfile, OnboardingActionSubmitCertification, OnboardingActionEditShippingFee:
 		return CapStorefrontWrite, true
 	}

@@ -14,6 +14,7 @@ package reviewqueuev1alpha1
 import (
 	v1alpha1 "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
+	money "google.golang.org/genproto/googleapis/type/money"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -64,6 +65,7 @@ const (
 	ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_DUPLICATE         ReviewQueueItemKind = 16
 	ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_NEEDS_ASSIGNMENT ReviewQueueItemKind = 17
 	ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_DEBIT_UNREADABLE ReviewQueueItemKind = 18
+	ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_PAYMENT_EARNINGS_MISMATCH        ReviewQueueItemKind = 19
 )
 
 // Enum value maps for ReviewQueueItemKind.
@@ -88,6 +90,7 @@ var (
 		16: "REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_DUPLICATE",
 		17: "REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_NEEDS_ASSIGNMENT",
 		18: "REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_DEBIT_UNREADABLE",
+		19: "REVIEW_QUEUE_ITEM_KIND_PAYMENT_EARNINGS_MISMATCH",
 	}
 	ReviewQueueItemKind_value = map[string]int32{
 		"REVIEW_QUEUE_ITEM_KIND_UNSPECIFIED":                      0,
@@ -109,6 +112,7 @@ var (
 		"REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_DUPLICATE":         16,
 		"REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_NEEDS_ASSIGNMENT": 17,
 		"REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_DEBIT_UNREADABLE": 18,
+		"REVIEW_QUEUE_ITEM_KIND_PAYMENT_EARNINGS_MISMATCH":        19,
 	}
 )
 
@@ -278,6 +282,7 @@ type ReviewQueueItem struct {
 	//	*ReviewQueueItem_PaymentRefund
 	//	*ReviewQueueItem_PaymentRefundDuplicate
 	//	*ReviewQueueItem_PaymentDispute
+	//	*ReviewQueueItem_PaymentEarningsMismatch
 	Subject isReviewQueueItem_Subject `protobuf_oneof:"subject"`
 	// 對象所屬的店家；空字串表示這個項目沒有單一店家（例如來函）。
 	StoreId string `protobuf:"bytes,12,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
@@ -468,6 +473,15 @@ func (x *ReviewQueueItem) GetPaymentDispute() *PaymentDisputeRef {
 	return nil
 }
 
+func (x *ReviewQueueItem) GetPaymentEarningsMismatch() *PaymentEarningsMismatchRef {
+	if x != nil {
+		if x, ok := x.Subject.(*ReviewQueueItem_PaymentEarningsMismatch); ok {
+			return x.PaymentEarningsMismatch
+		}
+	}
+	return nil
+}
+
 func (x *ReviewQueueItem) GetStoreId() string {
 	if x != nil {
 		return x.StoreId
@@ -554,6 +568,10 @@ type ReviewQueueItem_PaymentDispute struct {
 	PaymentDispute *PaymentDisputeRef `protobuf:"bytes,19,opt,name=payment_dispute,json=paymentDispute,proto3,oneof"`
 }
 
+type ReviewQueueItem_PaymentEarningsMismatch struct {
+	PaymentEarningsMismatch *PaymentEarningsMismatchRef `protobuf:"bytes,20,opt,name=payment_earnings_mismatch,json=paymentEarningsMismatch,proto3,oneof"`
+}
+
 func (*ReviewQueueItem_ReportId) isReviewQueueItem_Subject() {}
 
 func (*ReviewQueueItem_CaseId) isReviewQueueItem_Subject() {}
@@ -583,6 +601,8 @@ func (*ReviewQueueItem_PaymentRefund) isReviewQueueItem_Subject() {}
 func (*ReviewQueueItem_PaymentRefundDuplicate) isReviewQueueItem_Subject() {}
 
 func (*ReviewQueueItem_PaymentDispute) isReviewQueueItem_Subject() {}
+
+func (*ReviewQueueItem_PaymentEarningsMismatch) isReviewQueueItem_Subject() {}
 
 // CaseInquiryRef 指到案件裡的一筆詢問。
 type CaseInquiryRef struct {
@@ -1060,11 +1080,71 @@ func (x *PaymentDisputeRef) GetOrderNo() string {
 	return ""
 }
 
+type PaymentEarningsMismatchRef struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OrderNo        string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	RecordedAmount *money.Money           `protobuf:"bytes,2,opt,name=recorded_amount,json=recordedAmount,proto3" json:"recorded_amount,omitempty"`
+	ExpectedAmount *money.Money           `protobuf:"bytes,3,opt,name=expected_amount,json=expectedAmount,proto3" json:"expected_amount,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *PaymentEarningsMismatchRef) Reset() {
+	*x = PaymentEarningsMismatchRef{}
+	mi := &file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PaymentEarningsMismatchRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PaymentEarningsMismatchRef) ProtoMessage() {}
+
+func (x *PaymentEarningsMismatchRef) ProtoReflect() protoreflect.Message {
+	mi := &file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PaymentEarningsMismatchRef.ProtoReflect.Descriptor instead.
+func (*PaymentEarningsMismatchRef) Descriptor() ([]byte, []int) {
+	return file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *PaymentEarningsMismatchRef) GetOrderNo() string {
+	if x != nil {
+		return x.OrderNo
+	}
+	return ""
+}
+
+func (x *PaymentEarningsMismatchRef) GetRecordedAmount() *money.Money {
+	if x != nil {
+		return x.RecordedAmount
+	}
+	return nil
+}
+
+func (x *PaymentEarningsMismatchRef) GetExpectedAmount() *money.Money {
+	if x != nil {
+		return x.ExpectedAmount
+	}
+	return nil
+}
+
 var File_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto protoreflect.FileDescriptor
 
 const file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_rawDesc = "" +
 	"\n" +
-	"3hawkr/admin/reviewqueue/v1alpha1/review_queue.proto\x12 hawkr.admin.reviewqueue.v1alpha1\x1a$hawkr/common/v1alpha1/deadline.proto\x1a\x1fgoogle/api/field_behavior.proto\"\xa1\x01\n" +
+	"3hawkr/admin/reviewqueue/v1alpha1/review_queue.proto\x12 hawkr.admin.reviewqueue.v1alpha1\x1a$hawkr/common/v1alpha1/deadline.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x17google/type/money.proto\"\xa1\x01\n" +
 	"\x16ListReviewQueueRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -1072,8 +1152,7 @@ const file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_rawDesc = "" +
 	"\x05kinds\x18\x03 \x03(\x0e25.hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKindR\x05kinds\"\x8a\x01\n" +
 	"\x17ListReviewQueueResponse\x12G\n" +
 	"\x05items\x18\x01 \x03(\v21.hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemR\x05items\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xc7\n" +
-	"\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xc3\v\n" +
 	"\x0fReviewQueueItem\x12N\n" +
 	"\x04kind\x18\x01 \x01(\x0e25.hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKindB\x03\xe0A\x02R\x04kind\x12\x1d\n" +
 	"\treport_id\x18\x02 \x01(\tH\x00R\breportId\x12\x19\n" +
@@ -1092,7 +1171,8 @@ const file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_rawDesc = "" +
 	"\x0fmatch_review_id\x18\x10 \x01(\tH\x00R\rmatchReviewId\x12[\n" +
 	"\x0epayment_refund\x18\x11 \x01(\v22.hawkr.admin.reviewqueue.v1alpha1.PaymentRefundRefH\x00R\rpaymentRefund\x12w\n" +
 	"\x18payment_refund_duplicate\x18\x12 \x01(\v2;.hawkr.admin.reviewqueue.v1alpha1.PaymentRefundDuplicateRefH\x00R\x16paymentRefundDuplicate\x12^\n" +
-	"\x0fpayment_dispute\x18\x13 \x01(\v23.hawkr.admin.reviewqueue.v1alpha1.PaymentDisputeRefH\x00R\x0epaymentDispute\x12\x19\n" +
+	"\x0fpayment_dispute\x18\x13 \x01(\v23.hawkr.admin.reviewqueue.v1alpha1.PaymentDisputeRefH\x00R\x0epaymentDispute\x12z\n" +
+	"\x19payment_earnings_mismatch\x18\x14 \x01(\v2<.hawkr.admin.reviewqueue.v1alpha1.PaymentEarningsMismatchRefH\x00R\x17paymentEarningsMismatch\x12\x19\n" +
 	"\bstore_id\x18\f \x01(\tR\astoreId\x12\x1d\n" +
 	"\n" +
 	"store_name\x18\r \x01(\tR\tstoreName\x12@\n" +
@@ -1131,7 +1211,11 @@ const file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_rawDesc = "" +
 	"\x11PaymentDisputeRef\x12\x1d\n" +
 	"\n" +
 	"dispute_id\x18\x01 \x01(\tR\tdisputeId\x12\x19\n" +
-	"\border_no\x18\x02 \x01(\tR\aorderNo*\xb4\a\n" +
+	"\border_no\x18\x02 \x01(\tR\aorderNo\"\xb1\x01\n" +
+	"\x1aPaymentEarningsMismatchRef\x12\x19\n" +
+	"\border_no\x18\x01 \x01(\tR\aorderNo\x12;\n" +
+	"\x0frecorded_amount\x18\x02 \x01(\v2\x12.google.type.MoneyR\x0erecordedAmount\x12;\n" +
+	"\x0fexpected_amount\x18\x03 \x01(\v2\x12.google.type.MoneyR\x0eexpectedAmount*\xea\a\n" +
 	"\x13ReviewQueueItemKind\x12&\n" +
 	"\"REVIEW_QUEUE_ITEM_KIND_UNSPECIFIED\x10\x00\x12(\n" +
 	"$REVIEW_QUEUE_ITEM_KIND_REPORT_TRIAGE\x10\x01\x12(\n" +
@@ -1152,7 +1236,8 @@ const file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_rawDesc = "" +
 	"2REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_NEEDS_ACTION\x10\x0f\x123\n" +
 	"/REVIEW_QUEUE_ITEM_KIND_PAYMENT_REFUND_DUPLICATE\x10\x10\x12;\n" +
 	"7REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_NEEDS_ASSIGNMENT\x10\x11\x12;\n" +
-	"7REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_DEBIT_UNREADABLE\x10\x122\xa7\x01\n" +
+	"7REVIEW_QUEUE_ITEM_KIND_PAYMENT_DISPUTE_DEBIT_UNREADABLE\x10\x12\x124\n" +
+	"0REVIEW_QUEUE_ITEM_KIND_PAYMENT_EARNINGS_MISMATCH\x10\x132\xa7\x01\n" +
 	"\x17ReviewQueueAdminService\x12\x8b\x01\n" +
 	"\x0fListReviewQueue\x128.hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueRequest\x1a9.hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueResponse\"\x03\x90\x02\x01B\xca\x02\n" +
 	"$com.hawkr.admin.reviewqueue.v1alpha1B\x10ReviewQueueProtoP\x01Zmgithub.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/reviewqueue/v1alpha1;reviewqueuev1alpha1\xa2\x02\x03HAR\xaa\x02 Hawkr.Admin.Reviewqueue.V1alpha1\xca\x02 Hawkr\\Admin\\Reviewqueue\\V1alpha1\xe2\x02,Hawkr\\Admin\\Reviewqueue\\V1alpha1\\GPBMetadata\xea\x02#Hawkr::Admin::Reviewqueue::V1alpha1b\x06proto3"
@@ -1170,22 +1255,24 @@ func file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_rawDescGZIP() []by
 }
 
 var file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_goTypes = []any{
-	(ReviewQueueItemKind)(0),          // 0: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind
-	(*ListReviewQueueRequest)(nil),    // 1: hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueRequest
-	(*ListReviewQueueResponse)(nil),   // 2: hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueResponse
-	(*ReviewQueueItem)(nil),           // 3: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem
-	(*CaseInquiryRef)(nil),            // 4: hawkr.admin.reviewqueue.v1alpha1.CaseInquiryRef
-	(*AuthorityTargetRef)(nil),        // 5: hawkr.admin.reviewqueue.v1alpha1.AuthorityTargetRef
-	(*MeasureRequestRef)(nil),         // 6: hawkr.admin.reviewqueue.v1alpha1.MeasureRequestRef
-	(*PaymentAccountRef)(nil),         // 7: hawkr.admin.reviewqueue.v1alpha1.PaymentAccountRef
-	(*SharedBankAccountRef)(nil),      // 8: hawkr.admin.reviewqueue.v1alpha1.SharedBankAccountRef
-	(*KYCApplicationRef)(nil),         // 9: hawkr.admin.reviewqueue.v1alpha1.KYCApplicationRef
-	(*PaymentRefundRef)(nil),          // 10: hawkr.admin.reviewqueue.v1alpha1.PaymentRefundRef
-	(*PaymentRefundDuplicateRef)(nil), // 11: hawkr.admin.reviewqueue.v1alpha1.PaymentRefundDuplicateRef
-	(*PaymentDisputeRef)(nil),         // 12: hawkr.admin.reviewqueue.v1alpha1.PaymentDisputeRef
-	(*v1alpha1.Deadline)(nil),         // 13: hawkr.common.v1alpha1.Deadline
+	(ReviewQueueItemKind)(0),           // 0: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind
+	(*ListReviewQueueRequest)(nil),     // 1: hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueRequest
+	(*ListReviewQueueResponse)(nil),    // 2: hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueResponse
+	(*ReviewQueueItem)(nil),            // 3: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem
+	(*CaseInquiryRef)(nil),             // 4: hawkr.admin.reviewqueue.v1alpha1.CaseInquiryRef
+	(*AuthorityTargetRef)(nil),         // 5: hawkr.admin.reviewqueue.v1alpha1.AuthorityTargetRef
+	(*MeasureRequestRef)(nil),          // 6: hawkr.admin.reviewqueue.v1alpha1.MeasureRequestRef
+	(*PaymentAccountRef)(nil),          // 7: hawkr.admin.reviewqueue.v1alpha1.PaymentAccountRef
+	(*SharedBankAccountRef)(nil),       // 8: hawkr.admin.reviewqueue.v1alpha1.SharedBankAccountRef
+	(*KYCApplicationRef)(nil),          // 9: hawkr.admin.reviewqueue.v1alpha1.KYCApplicationRef
+	(*PaymentRefundRef)(nil),           // 10: hawkr.admin.reviewqueue.v1alpha1.PaymentRefundRef
+	(*PaymentRefundDuplicateRef)(nil),  // 11: hawkr.admin.reviewqueue.v1alpha1.PaymentRefundDuplicateRef
+	(*PaymentDisputeRef)(nil),          // 12: hawkr.admin.reviewqueue.v1alpha1.PaymentDisputeRef
+	(*PaymentEarningsMismatchRef)(nil), // 13: hawkr.admin.reviewqueue.v1alpha1.PaymentEarningsMismatchRef
+	(*v1alpha1.Deadline)(nil),          // 14: hawkr.common.v1alpha1.Deadline
+	(*money.Money)(nil),                // 15: google.type.Money
 }
 var file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_depIdxs = []int32{
 	0,  // 0: hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueRequest.kinds:type_name -> hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItemKind
@@ -1200,14 +1287,17 @@ var file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_depIdxs = []int32{
 	10, // 9: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem.payment_refund:type_name -> hawkr.admin.reviewqueue.v1alpha1.PaymentRefundRef
 	11, // 10: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem.payment_refund_duplicate:type_name -> hawkr.admin.reviewqueue.v1alpha1.PaymentRefundDuplicateRef
 	12, // 11: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem.payment_dispute:type_name -> hawkr.admin.reviewqueue.v1alpha1.PaymentDisputeRef
-	13, // 12: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem.deadline:type_name -> hawkr.common.v1alpha1.Deadline
-	1,  // 13: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueAdminService.ListReviewQueue:input_type -> hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueRequest
-	2,  // 14: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueAdminService.ListReviewQueue:output_type -> hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueResponse
-	14, // [14:15] is the sub-list for method output_type
-	13, // [13:14] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	13, // 12: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem.payment_earnings_mismatch:type_name -> hawkr.admin.reviewqueue.v1alpha1.PaymentEarningsMismatchRef
+	14, // 13: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueItem.deadline:type_name -> hawkr.common.v1alpha1.Deadline
+	15, // 14: hawkr.admin.reviewqueue.v1alpha1.PaymentEarningsMismatchRef.recorded_amount:type_name -> google.type.Money
+	15, // 15: hawkr.admin.reviewqueue.v1alpha1.PaymentEarningsMismatchRef.expected_amount:type_name -> google.type.Money
+	1,  // 16: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueAdminService.ListReviewQueue:input_type -> hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueRequest
+	2,  // 17: hawkr.admin.reviewqueue.v1alpha1.ReviewQueueAdminService.ListReviewQueue:output_type -> hawkr.admin.reviewqueue.v1alpha1.ListReviewQueueResponse
+	17, // [17:18] is the sub-list for method output_type
+	16, // [16:17] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_init() }
@@ -1231,6 +1321,7 @@ func file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_init() {
 		(*ReviewQueueItem_PaymentRefund)(nil),
 		(*ReviewQueueItem_PaymentRefundDuplicate)(nil),
 		(*ReviewQueueItem_PaymentDispute)(nil),
+		(*ReviewQueueItem_PaymentEarningsMismatch)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1238,7 +1329,7 @@ func file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_rawDesc), len(file_hawkr_admin_reviewqueue_v1alpha1_review_queue_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

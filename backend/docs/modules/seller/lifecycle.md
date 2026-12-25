@@ -30,7 +30,6 @@
 | `CAP_CHAT_READ` | IM 讀取 | ✓ | ✓ |
 | `CAP_NOTIFICATION` | 通知收件箱、偏好、device-token | ✓ | ✓ |
 | `CAP_ACCOUNT_CLOSE` | 收縮型：關店 | ✓ | ✓ |
-| `CAP_PAYOUT_SETUP` | 收款帳戶開通與重新讀取 | ✓ | ✓ |
 | `CAP_PUBLIC_LISTING` | 狀態不是動作：買家看得到店面、可以結帳；缺的條件就是 `MissingExposure` | 條件齊全時 | ✗ |
 
 - 唯讀不等於放行：dashboard、CRM 查詢、報表、AI 助理即使純唯讀也不在停權白名單。
@@ -41,7 +40,7 @@
 ### 10.2 入口與傳播
 
 - Connect：`SellerAppService` 每個方法在 `internal/httpapi/seller/declaration.go` 的宣告表宣告需要的能力，或附理由字串的豁免；interceptor 讀取並執行，呼叫 `seller.ActingStore` 把店家放進 ctx，handler 不自己檢查能力。`checkDeclarations` 在建構 interceptor 時雙向對照宣告表與 service descriptor，缺宣告、多餘宣告、宣告不合法（既無能力也無豁免理由）任一項都使 service 不能啟動。模組對 KYC 等寫入再以 `Authorize` 檢查一次同一個能力（深度防禦）。`GetMyStore` 回傳呼叫者目前的能力（`SellerCapability`），client 事前即知哪些操作可用，伺服器仍逐方法檢查。
-- 收款與收入以帳號擁有的店家為主體（ADR `2026-12-25-seller-earnings-single-posting-function` E11）：`GetMyPayoutStores` 與帶 `store_id` 的收款、收入方法不看店家狀態，只驗擁有權（`kyc.md` §13.2）。`CAP_PAYOUT_SETUP` 只剩開通任務決定是否給下一步時使用。已關閉店家專用的 4 支方法還在（`/seller/payouts` 改用新方法後刪除）：`GetMyClosedStorePayouts` 列出帳號名下所有已關閉且平台還欠款的店（店名、收款帳戶、收款任務），`CreateClosedStorePaymentOnboardingSession`、`RefreshClosedStorePaymentAccount`、`GetClosedStoreOrderEarnings` 針對其中一間，每次驗證店屬於呼叫帳號、已關閉、仍有欠款，不符一律 `NOT_FOUND`；帳號重新開店不影響舊店。website 的 `/seller/payouts` 使用這組方法，開通完成的回跳帶 `store` 參數指回同一頁的那一間。守門：`TestClosedStorePayoutMethodsRefuseStoresThatAreNotTheCallersOwedClosedStore`、`TestClosedStorePayoutsListEveryOwedClosedStoreOfTheAccount`、`TestAClosedStoreStaysListedAfterTheAccountOpensANewOne`。
+- 收款與收入以帳號擁有的店家為主體（ADR `2026-12-25-seller-earnings-single-posting-function` E11）：`GetMyPayoutStores` 與帶 `store_id` 的收款、收入方法不看店家狀態，只驗擁有權（`kyc.md` §13.2），沒有對應的賣家能力。停權帳號可以呼叫其中的讀取與 `CreatePayoutViewSession`（只開檢視用的 session，不改平台資料）；`CreatePaymentOnboardingSession` 與 `RefreshMyPaymentAccount` 是寫入，停權帳號被擋。守門：`TestTheOwnerReadsEveryStoreWhateverItsStatus`、`TestAnotherAccountsStoreAndAMissingStoreAnswerTheSameNotFound`、`TestSuspendedAccountViewsItsPayoutsButCannotOpenOrRefreshAPaymentAccount`。
 - 停權狀態沒有快取也沒有標記：能力在每個賣家請求由讀店家時帶上的條件（`seller.store_requirement_flags`）與生效中的限制（`seller.effective_restrictions`）一次推導，措施 commit 後的下一個請求即生效。每個賣家請求多一次索引讀取。
 - 轉發到 gateway 的請求（`internal/legacy/gatewayproxy`）：對每個轉發的登入請求解析 `X-Buyer-Id`、`X-Store-Id`，帶 `X-Seller-Capabilities`（只放啟用的動作類能力，不含 `CAP_PUBLIC_LISTING`，與 `X-Store-Id` 同時出現）與 `X-Seller-Suspended`（缺省表示未停權；依據風險類型的停權是 `sellerreason.Of` 的原因碼，只依據認定的停權是 `SUSPENDED_GOVERNANCE`）；同一個請求先清掉呼叫者自帶的這些 header 再設值。推導或查詢失敗、現任店家沒有任何能力（已關閉）卻出現、能力 token 不認得、停權原因不認得，一律回錯誤，請求不轉發。能力 token 與 gateway 的 `authz.Capability` 是同一組字串，由 `TestCapabilityTokensMatchGateway` 守；token 不進 CodeMeta。
 - 停權的寫入點只有措施：寫入措施的 transaction 發出 `StoreSuspended`／`StoreUnsuspended` 模組事件；能力檢查與結帳收斂點不消費這兩個事件，一律以權威資料推導，與事件消費順序無關。

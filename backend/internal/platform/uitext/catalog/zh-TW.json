@@ -1881,7 +1881,7 @@
       "descriptionOverride": "賣家要去開通收款帳戶。"
     },
     "payment.EarningsHoldReason.EARNINGS_HOLD_REASON_PROCESSING": {
-      "message": "處理中，你不需要做任何事。",
+      "message": "平台處理中，你不需要做任何事。",
       "description": "平台處理中，賣家不用做事。",
       "descriptionOverride": "平台處理中，賣家不用做事。"
     },

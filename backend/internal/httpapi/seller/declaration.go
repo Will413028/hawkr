@@ -85,11 +85,6 @@ var declarations = map[string]declaration{
 	sellerv1alpha1connect.SellerAppServiceListMyPayoutTransfersProcedure:   exempt(ownedStoreReason),
 	sellerv1alpha1connect.SellerAppServiceCreatePayoutViewSessionProcedure: exempt(ownedStoreReason),
 
-	sellerv1alpha1connect.SellerAppServiceGetMyClosedStorePayoutsProcedure:                   exempt(closedPayoutReason),
-	sellerv1alpha1connect.SellerAppServiceCreateClosedStorePaymentOnboardingSessionProcedure: exempt(closedPayoutReason),
-	sellerv1alpha1connect.SellerAppServiceRefreshClosedStorePaymentAccountProcedure:          exempt(closedPayoutReason),
-	sellerv1alpha1connect.SellerAppServiceGetClosedStoreOrderEarningsProcedure:               exempt(closedPayoutReason),
-
 	sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure: exempt(appealReason),
 	sellerv1alpha1connect.SellerAppServiceGetMyMeasureProcedure:   exempt(appealReason),
 	sellerv1alpha1connect.SellerAppServiceSubmitAppealProcedure:   exempt(appealReason),
@@ -102,8 +97,6 @@ var declarations = map[string]declaration{
 }
 
 const ownedStoreReason = "收款與收入以帳號擁有的店家為主體，不看店家狀態，方法自己驗證請求的 store_id 屬於帳號"
-
-const closedPayoutReason = "以帳號為主體：已關閉的店家沒有賣家角色，方法自己驗證店家屬於帳號、已關閉且平台還欠款"
 
 const inquiryReason = "詢問以帳號為範圍，店家關閉後開放中的詢問仍必須能讀與回覆"
 

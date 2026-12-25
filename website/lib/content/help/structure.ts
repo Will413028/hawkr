@@ -276,7 +276,7 @@ export const guideStructure = [
 			{
 				id: "s3-3",
 				no: "3.3",
-				path: "/seller-center/wallet",
+				path: "/seller-center/earnings",
 				summary: true,
 				steps: ["open", "verify", "list", "detail"],
 				rules: ["completion"],

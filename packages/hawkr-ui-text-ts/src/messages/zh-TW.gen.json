@@ -595,7 +595,7 @@
     "EarningsHoldReason": {
       "EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED": "訂單完成後撥款",
       "EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE": "收款帳戶尚未開通，開通後會自動轉入。",
-      "EARNINGS_HOLD_REASON_PROCESSING": "處理中，你不需要做任何事。"
+      "EARNINGS_HOLD_REASON_PROCESSING": "平台處理中，你不需要做任何事。"
     },
     "PaymentAccountStatus": {
       "PAYMENT_ACCOUNT_STATUS_ACTION_REQUIRED": "待設定",

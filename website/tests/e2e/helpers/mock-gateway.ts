@@ -137,9 +137,7 @@ export const GET_MY_REPORT_URL =
 	/\/api\/connect\/hawkr\.seller\.v1alpha1\.SellerReportAppService\/GetMyReport(?:\?|$)/;
 export const LIST_BLOCKED_BUYERS_URL = sellerMethod("ListBlockedBuyers");
 export const GET_MY_STORE_OPENING_URL = sellerMethod("GetMyStoreOpening");
-export const GET_MY_CLOSED_STORE_PAYOUTS_URL = sellerMethod(
-	"GetMyClosedStorePayouts",
-);
+export const GET_MY_PAYOUT_STORES_URL = sellerMethod("GetMyPayoutStores");
 
 export const ALL_SELLER_CAPABILITIES = [
 	"ACCOUNT_SELF_READ",
@@ -153,7 +151,6 @@ export const ALL_SELLER_CAPABILITIES = [
 	"CHAT_READ",
 	"NOTIFICATION",
 	"ACCOUNT_CLOSE",
-	"PAYOUT_SETUP",
 ] as const;
 export type MockSellerCapability = (typeof ALL_SELLER_CAPABILITIES)[number];
 
@@ -166,7 +163,6 @@ export const SUSPENDED_SELLER_CAPABILITIES: readonly MockSellerCapability[] = [
 	"NOTIFICATION",
 	"CONTENT_CONTRACT",
 	"ACCOUNT_CLOSE",
-	"PAYOUT_SETUP",
 ];
 
 export const CLOSING_SELLER_CAPABILITIES: readonly MockSellerCapability[] = [
@@ -177,7 +173,6 @@ export const CLOSING_SELLER_CAPABILITIES: readonly MockSellerCapability[] = [
 	"CHAT_SEND",
 	"CHAT_READ",
 	"NOTIFICATION",
-	"PAYOUT_SETUP",
 ];
 
 export type MockSellerRequirement =
@@ -1411,6 +1406,38 @@ async function mockSocialDefaults(page: Page): Promise<void> {
 	}
 }
 
+async function mockEarningsDefaults(
+	page: Page,
+	hasStore: boolean,
+): Promise<void> {
+	await page.route(GET_MY_PAYOUT_STORES_URL, (route) => {
+		void fulfillConnect(route, {
+			stores: hasStore
+				? [
+						{
+							storeId: "1",
+							storeName: "路由測試商店",
+							status: "STORE_STATUS_ACTIVE",
+						},
+					]
+				: [],
+		});
+	});
+	for (const method of [
+		"GetMyEarningsBalances",
+		"GetMyEarningsSummary",
+		"ListMyEarningsEntries",
+		"ListMyPayoutTransfers",
+	]) {
+		await page.route(sellerMethod(method), (route) => {
+			void fulfillConnect(route, {});
+		});
+	}
+	await page.route(sellerMethod("CreatePayoutViewSession"), (route) => {
+		void fulfillConnectError(route, "failed_precondition", "尚未開通");
+	});
+}
+
 export async function setupGatewayMocks(
 	page: Page,
 	opts: GatewayMockOptions = {},
@@ -1502,9 +1529,7 @@ export async function setupGatewayMocks(
 	});
 
 	await mockStoreOpening(page, opts.storeOpeningUnavailabilities ?? []);
-	await page.route(GET_MY_CLOSED_STORE_PAYOUTS_URL, (route) => {
-		void fulfillConnect(route, {});
-	});
+	await mockEarningsDefaults(page, identity.roles.includes("seller"));
 
 	await page.route(LIST_LINKED_IDENTITIES_URL, (route) => {
 		void fulfillConnect(route, {

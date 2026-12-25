@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"time"
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -15,6 +16,7 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	rq "github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -46,6 +48,7 @@ var kindPermissions = map[rq.Kind]adminperm.Permission{
 
 	rq.PaymentDisputeNeedsAssignment: adminperm.PaymentDisputesList,
 	rq.PaymentDisputeDebitUnreadable: adminperm.PaymentDisputesList,
+	rq.PaymentEarningsMismatch:       adminperm.PaymentSettlementsList,
 }
 
 type Lister interface {
@@ -56,20 +59,25 @@ type StoreNames interface {
 	StoreNames(ctx context.Context, storeIDs []int64) (map[int64]string, error)
 }
 
+type EarningsMismatches interface {
+	EarningsMismatchAmounts(ctx context.Context, paymentOrderIDs []uuid.UUID) (map[uuid.UUID]payment.EarningsMismatch, error)
+}
+
 type Admin struct {
-	m      Lister
-	names  StoreNames
-	now    func() time.Time
-	allows func(identity.Principal, adminperm.Permission) bool
+	m          Lister
+	names      StoreNames
+	mismatches EarningsMismatches
+	now        func() time.Time
+	allows     func(identity.Principal, adminperm.Permission) bool
 }
 
 var _ reviewqueuev1alpha1connect.ReviewQueueAdminServiceHandler = (*Admin)(nil)
 
-func NewAdmin(m Lister, names StoreNames, now func() time.Time) *Admin {
+func NewAdmin(m Lister, names StoreNames, mismatches EarningsMismatches, now func() time.Time) *Admin {
 	if now == nil {
 		now = time.Now
 	}
-	return &Admin{m: m, names: names, now: now, allows: identity.Principal.AdminAllows}
+	return &Admin{m: m, names: names, mismatches: mismatches, now: now, allows: identity.Principal.AdminAllows}
 }
 
 func (h *Admin) fillStoreNames(ctx context.Context, items []rq.Item) error {
@@ -136,7 +144,45 @@ func (h *Admin) ListReviewQueue(ctx context.Context, req *connect.Request[adminp
 		}
 		out.Items = append(out.Items, pb)
 	}
+	if err := h.fillMismatchAmounts(ctx, items, out.Items); err != nil {
+		return nil, err
+	}
 	return connect.NewResponse(out), nil
+}
+
+func (h *Admin) fillMismatchAmounts(ctx context.Context, items []rq.Item, out []*adminpb.ReviewQueueItem) error {
+	var ids []uuid.UUID
+	byID := map[uuid.UUID]*adminpb.PaymentEarningsMismatchRef{}
+	for i, item := range items {
+		ref := out[i].GetPaymentEarningsMismatch()
+		if ref == nil {
+			continue
+		}
+		id, err := uuid.Parse(item.ItemID)
+		if err != nil {
+			return fmt.Errorf("httpapi/reviewqueue：%s 的待辦 %q 不是 UUID：%w", item.Kind, item.ItemID, err)
+		}
+		ids, byID[id] = append(ids, id), ref
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	found, err := h.mismatches.EarningsMismatchAmounts(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for id, m := range found {
+		ref, ok := byID[id]
+		if !ok {
+			continue
+		}
+		amounts := rpc.NewAmounts(m.Currency)
+		ref.RecordedAmount, ref.ExpectedAmount = amounts.Of(m.Recorded), amounts.Of(m.Expected)
+		if err := amounts.Err(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 var kindsPaths = rpc.FieldPaths{"Kinds[]": "kinds[]"}
@@ -256,6 +302,11 @@ func toProto(item rq.Item) (*adminpb.ReviewQueueItem, error) {
 			return nil, missing("order_no")
 		}
 		out.Subject = &adminpb.ReviewQueueItem_PaymentDispute{PaymentDispute: &adminpb.PaymentDisputeRef{DisputeId: item.ItemID, OrderNo: *item.OrderNo}}
+	case rq.PaymentEarningsMismatch:
+		if item.OrderNo == nil {
+			return nil, missing("order_no")
+		}
+		out.Subject = &adminpb.ReviewQueueItem_PaymentEarningsMismatch{PaymentEarningsMismatch: &adminpb.PaymentEarningsMismatchRef{OrderNo: *item.OrderNo}}
 	case rq.SharedBankAccount:
 		if item.MeasureID == nil || item.AccountID == nil {
 			return nil, missing("measure_id 或 account_id")

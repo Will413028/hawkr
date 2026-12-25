@@ -1,0 +1,130 @@
+{
+ "mutants": [
+  {
+   "id": "an-agreeing-order-stays-listed",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "WHERE NOT EXISTS (SELECT 1 FROM found f WHERE f.payment_order_id = m.payment_order_id)",
+   "new": "WHERE FALSE AND NOT EXISTS (SELECT 1 FROM found f WHERE f.payment_order_id = m.payment_order_id)",
+   "test": "internal/modules/payment ^TestAnEarningsMismatchIsKeptOnceAndClosedWhenTheEntriesAgreeAgain$",
+   "why": "恢復一致後不結案。"
+  },
+  {
+   "id": "a-rerun-resets-the-found-time",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "DO UPDATE SET recorded = EXCLUDED.recorded, expected = EXCLUDED.expected",
+   "new": "DO UPDATE SET recorded = EXCLUDED.recorded, expected = EXCLUDED.expected, found_at = EXCLUDED.found_at",
+   "test": "internal/modules/payment ^TestAnEarningsMismatchIsKeptOnceAndClosedWhenTheEntriesAgreeAgain$",
+   "why": "重跑把發現時間往後推，期限跟著延。"
+  },
+  {
+   "id": "only-one-report-of-mismatches-is-kept",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "FROM found f\n    ON CONFLICT",
+   "new": "FROM (SELECT * FROM found ORDER BY payment_order_id LIMIT 100) f\n    ON CONFLICT",
+   "test": "internal/modules/payment ^TestMoreMismatchesThanOneReportAreAllKept$",
+   "why": "超過 100 張的不一致沒有存下來。"
+  },
+  {
+   "id": "mismatches-are-not-in-the-review-queue",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/db/migrations/20261225092809_earnings_mismatch_review_items.sql",
+   "old": "JOIN payment.payment_orders o ON o.id = m.payment_order_id;\nEND;",
+   "new": "JOIN payment.payment_orders o ON o.id = m.payment_order_id\n    WHERE FALSE;\nEND;",
+   "test": "internal/modules/payment ^TestAnEarningsMismatchIsKeptOnceAndClosedWhenTheEntriesAgreeAgain$",
+   "why": "不一致不進後台待辦。"
+  },
+  {
+   "id": "the-recorded-and-expected-amounts-are-swapped",
+   "stack": "go",
+   "file": "backend/internal/httpapi/reviewqueue/review_queue.go",
+   "old": "amounts.Of(m.Recorded), amounts.Of(m.Expected)",
+   "new": "amounts.Of(m.Expected), amounts.Of(m.Recorded)",
+   "test": "internal/httpapi/reviewqueue ^TestEarningsMismatchItemsCarryTheRecordedAndExpectedAmounts$",
+   "why": "已記與應得金額對調。"
+  },
+  {
+   "id": "the-return-url-names-the-wrong-store",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/payment.go",
+   "old": "uitext.LocaleFrom(ctx), owned.StoreID)",
+   "new": "uitext.LocaleFrom(ctx), owned.AccountID)",
+   "test": "internal/httpapi/seller ^TestTheOwnerOpensAPaymentAccountForAnyOfTheirStoresAndReturnsToThatStore$",
+   "why": "回跳網址帶的不是請求的店家。"
+  },
+  {
+   "id": "the-earnings-destination-returns-to-certification",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/payment.go",
+   "old": "return rpc.ReturnPageEarnings, nil",
+   "new": "return rpc.ReturnPageCertification, nil",
+   "test": "internal/httpapi/seller ^TestTheOwnerOpensAPaymentAccountForAnyOfTheirStoresAndReturnsToThatStore$",
+   "why": "收入頁目的地回到認證頁。"
+  },
+  {
+   "id": "a-suspended-account-cannot-view-its-payouts",
+   "stack": "go",
+   "file": "backend/internal/httpapi/effects.go",
+   "old": "\t\"/hawkr.seller.v1alpha1.SellerAppService/CreatePayoutViewSession\":        EffectRead,",
+   "new": "\t\"/hawkr.seller.v1alpha1.SellerAppService/CreatePayoutViewSession\":        EffectWrite,",
+   "test": "internal/httpapi ^TestSuspendedAccountViewsItsPayoutsButCannotOpenOrRefreshAPaymentAccount$",
+   "why": "停權帳號看不到撥款。"
+  },
+  {
+   "id": "seller-notifications-link-to-the-removed-wallet",
+   "stack": "go",
+   "file": "backend/internal/modules/notification/internal/registry/governance.go",
+   "old": "sellerEarningsPath   = \"/seller-center/earnings\"",
+   "new": "sellerEarningsPath   = \"/seller-center/wallet\"",
+   "test": "internal/modules/notification/internal/registry ^TestGoldenGovernanceRendering$",
+   "why": "賣家通知連到已刪除的錢包頁。"
+  },
+  {
+   "id": "the-mismatch-item-does-not-open-the-order",
+   "stack": "admin",
+   "file": "admin/src/app/admin/queue/queue-item.ts",
+   "old": "return `/admin/transactions/${encodeURIComponent(subject.value.orderNo)}`;",
+   "new": "return undefined;",
+   "test": "tests/review-queue-page.test.ts itemHref",
+   "why": "收入明細不一致點不開訂單。"
+  },
+  {
+   "id": "the-description-swaps-the-amounts",
+   "stack": "admin",
+   "file": "admin/src/app/admin/queue/queue-item.ts",
+   "old": "${amountText(recordedAmount)}，應得金額是 ${amountText(expectedAmount)}",
+   "new": "${amountText(expectedAmount)}，應得金額是 ${amountText(recordedAmount)}",
+   "test": "tests/review-queue-page.test.ts 收入明細不一致：說明帶已記與應得金額",
+   "why": "說明的兩個金額對調。"
+  },
+  {
+   "id": "order-earnings-hide-the-store-failure",
+   "stack": "website",
+   "file": "website/lib/hooks/useSellerOrders.ts",
+   "old": "error: query.error ?? (awaitingStore ? self.error : null),",
+   "new": "error: query.error,",
+   "test": "lib/hooks/storeDependentReads.unit.test.ts 店家讀取失敗回錯誤，retry 重讀店家後再讀收入",
+   "why": "店家讀取失敗時收入卡片消失，沒有錯誤也沒有重試。"
+  },
+  {
+   "id": "payment-account-shows-a-stale-store-failure",
+   "stack": "website",
+   "file": "website/lib/hooks/useSellerSelf.ts",
+   "old": "(wanted && storeId === undefined ? self.error : null)",
+   "new": "(wanted ? self.error : null)",
+   "test": "lib/hooks/storeDependentReads.unit.test.ts 店家有快取而背景重讀失敗：不回店家的錯誤",
+   "why": "店家有快取時背景重讀失敗，收款帳戶顯示清不掉的錯誤。"
+  },
+  {
+   "id": "earnings-rows-show-the-event-date",
+   "stack": "website",
+   "file": "website/features/seller-center/earnings/EntryRecords.tsx",
+   "old": "const time = entry.recordTime;",
+   "new": "const time = entry.occurTime;",
+   "test": "features/seller-center/earnings/EarningsPage.unit.test.ts 每種明細的文案、金額加減與「（調整）」，日期用台北時區",
+   "why": "明細日期和排序、每月摘要用的記帳日期不一致。"
+  }
+ ]
+}

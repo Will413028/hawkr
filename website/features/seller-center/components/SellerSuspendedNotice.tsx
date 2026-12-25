@@ -34,6 +34,7 @@ import { useSellerMeasures } from "@/lib/hooks/useSellerMeasures";
 import { useInvalidateSellerSelf } from "@/lib/hooks/useSellerSelf";
 import { useDefaultErrorText, useUiText } from "@/lib/i18n/ui-text";
 import { useObservedRouter } from "@/lib/navigation/use-observed-router";
+import { EARNINGS_PATH } from "@/lib/seller/earnings-path";
 import type { SellerMeasure } from "@/lib/seller/measures";
 import { cancelMyStoreClosing } from "@/lib/seller/repo";
 import { activeCapabilities } from "@/lib/seller/store";
@@ -119,6 +120,7 @@ function ClosingNotice({
 	suspended: boolean;
 }) {
 	const t = useTranslations("seller.closing");
+	const tEarnings = useTranslations("sellerCenter.earnings");
 	const terminated = closing.reasons.includes(StoreClosingKind.TERMINATION);
 
 	return (
@@ -136,10 +138,10 @@ function ClosingNotice({
 						{t("payoutNotice")}
 					</p>
 					<Link
-						href="/seller-center/wallet"
+						href={EARNINGS_PATH}
 						className="w-fit text-sm font-bold text-[var(--hkui-primary)]"
 					>
-						{t("viewEarnings")}
+						{tEarnings("viewEarnings")}
 					</Link>
 				</Card>
 			)}

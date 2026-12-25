@@ -58,9 +58,6 @@ vi.mock("@/lib/seller/cert-gate", () => ({
 		onboarding: null,
 	}),
 }));
-vi.mock("@/lib/seller/wallet-transactions", () => ({
-	walletShowsTransactions: () => true,
-}));
 vi.mock("./dashboard/OnboardingProgressCard", () => ({
 	default: () => null,
 }));
@@ -134,7 +131,6 @@ import CustomerDetailPanel from "./customers/CustomerDetailPanel";
 import CustomersClient from "./customers/CustomersClient";
 import DashboardPage from "./dashboard/DashboardPage";
 import SellerMessagesWorkspaceClient from "./messages/SellerMessagesWorkspaceClient";
-import WalletClient from "./wallet/WalletClient";
 
 afterEach(cleanup);
 
@@ -233,33 +229,6 @@ describe("dashboard pending order whose personal data was cleared", () => {
 		mount(React.createElement(DashboardPage));
 		expect((await screen.findAllByText("已清除")).length).toBeGreaterThan(0);
 		expect(screen.queryByText(/王小明|0912000000/)).toBeNull();
-	});
-});
-
-describe("wallet transactions", () => {
-	const page = () => mount(React.createElement(WalletClient));
-
-	it("lists completed orders", async () => {
-		const calls = serve(() =>
-			connectOk({ orders: [item("O1", "ORDER_STATUS_COMPLETED")] }),
-		);
-		page();
-		expect((await screen.findAllByText(/O1/)).length).toBeGreaterThan(0);
-		expect(screen.getAllByText(/NT\$ 660/).length).toBeGreaterThan(0);
-		expect(calls[0].statuses).toEqual(["ORDER_STATUS_COMPLETED"]);
-	});
-
-	it("shows the empty text", async () => {
-		serve(() => connectOk({}));
-		page();
-		expect(await screen.findByText("目前還沒有交易成功的訂單。")).toBeTruthy();
-	});
-
-	it("offers retry when the transactions read fails", async () => {
-		serve(() => connectError(Code.Internal));
-		page();
-		expect(await screen.findByRole("button", { name: "重試" })).toBeTruthy();
-		expect(screen.queryByText("目前還沒有交易成功的訂單。")).toBeNull();
 	});
 });
 

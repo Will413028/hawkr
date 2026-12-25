@@ -35,16 +35,13 @@ const PAGES: readonly PageRule[] = [
 	{ prefix: "/seller-center/rfqs", capability: C.MARKETING },
 	{ prefix: "/seller-center/customers", capability: C.MARKETING },
 	{ prefix: "/seller-center/messages", capability: C.CHAT_READ },
-	{ prefix: "/seller-center/wallet", capability: C.PAYOUT_SETUP },
+	{ prefix: "/seller-center/earnings" },
 	{ prefix: "/seller-center/me", exact: true, capability: C.ACCOUNT_CLOSE },
 	{
 		prefix: "/seller-center/me/shipping",
 		capability: C.STOREFRONT_WRITE,
 	},
-	{
-		prefix: "/seller-center/me/certifications",
-		capability: C.PAYOUT_SETUP,
-	},
+	{ prefix: "/seller-center/me/certifications" },
 ];
 
 function matchPage(pathname: string): PageRule | undefined {

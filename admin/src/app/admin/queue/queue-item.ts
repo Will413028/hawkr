@@ -3,7 +3,7 @@ import {
 	ReviewQueueItemKind,
 } from "@hawkr/api/gen/hawkr/admin/reviewqueue/v1alpha1/review_queue_pb";
 import { PaymentRefundStatus } from "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb";
-import { refundStatusText } from "../anomalies/payment-lists";
+import { amountText, refundStatusText } from "../anomalies/payment-lists";
 
 export const QUEUE_KIND_TEXT: Record<
 	Exclude<ReviewQueueItemKind, ReviewQueueItemKind.UNSPECIFIED>,
@@ -31,6 +31,7 @@ export const QUEUE_KIND_TEXT: Record<
 		"指定銀行爭議由哪張訂單負擔",
 	[ReviewQueueItemKind.PAYMENT_DISPUTE_DEBIT_UNREADABLE]:
 		"核對銀行爭議的扣款金額",
+	[ReviewQueueItemKind.PAYMENT_EARNINGS_MISMATCH]: "收入明細不一致",
 };
 
 export const QUEUE_KIND_OPTIONS: readonly ReviewQueueItemKind[] = (
@@ -39,6 +40,15 @@ export const QUEUE_KIND_OPTIONS: readonly ReviewQueueItemKind[] = (
 
 export function queueKindText(kind: ReviewQueueItemKind): string | undefined {
 	return (QUEUE_KIND_TEXT as Record<number, string | undefined>)[kind];
+}
+
+export function queueItemDescription(
+	item: ReviewQueueItem,
+): string | undefined {
+	if (item.subject.case !== "paymentEarningsMismatch") return undefined;
+	const { recordedAmount, expectedAmount } = item.subject.value;
+	if (!recordedAmount || !expectedAmount) return undefined;
+	return `這張訂單的收入明細合計是 ${amountText(recordedAmount)}，應得金額是 ${amountText(expectedAmount)}。款項轉帳不受影響，請工程人員查明原因。`;
 }
 
 export function queueStoreText(item: ReviewQueueItem): string {
@@ -82,6 +92,8 @@ export function itemHref(item: ReviewQueueItem): string | undefined {
 			return `/admin/anomalies?tab=refunds&order_no=${encodeURIComponent(subject.value.orderNo)}`;
 		case "paymentRefundDuplicate":
 			return `/admin/anomalies?tab=refunds&order_no=${encodeURIComponent(subject.value.orderNo)}&list=duplicates`;
+		case "paymentEarningsMismatch":
+			return `/admin/transactions/${encodeURIComponent(subject.value.orderNo)}`;
 		case "paymentDispute":
 			return `/admin/anomalies?tab=disputes&order_no=${encodeURIComponent(subject.value.orderNo)}&dispute_id=${encodeURIComponent(subject.value.disputeId)}`;
 		default:

@@ -62,6 +62,7 @@ import {
 	setContactEmail,
 	validateContactEmail,
 } from "@/lib/seller/contact-email";
+import { EARNINGS_PATH } from "@/lib/seller/earnings-path";
 import {
 	adoptExistingApplication,
 	adoptSavedDocs,
@@ -192,6 +193,7 @@ const KYC_AGREEMENT_KINDS = [AgreementKind.KYC_PRIVACY_NOTICE] as const;
 
 export default function CertificationsClient() {
 	const tCertification = useTranslations("sellerCenter.certification");
+	const tEarnings = useTranslations("sellerCenter.earnings");
 	const defaults = useDefaultErrorText();
 	const ut = useUiText();
 	const refText = useErrorRefText();
@@ -342,7 +344,7 @@ export default function CertificationsClient() {
 	React.useEffect(() => {
 		if (!hydrated) return;
 		if (certified) {
-			router.replace("/seller-center/wallet");
+			router.replace(EARNINGS_PATH);
 		}
 	}, [certified, hydrated, router]);
 
@@ -1038,10 +1040,7 @@ export default function CertificationsClient() {
 		return (
 			<div className="seller-cert">
 				<header className="seller-cert__head">
-					<BackLink
-						fallbackHref="/seller-center/wallet"
-						className="seller-cert__back"
-					>
+					<BackLink fallbackHref={EARNINGS_PATH} className="seller-cert__back">
 						<AppIcon name="arrow-left" size={16} />
 						返回
 					</BackLink>
@@ -1070,7 +1069,7 @@ export default function CertificationsClient() {
 						</header>
 						<ul className="seller-cert__next">
 							<li>
-								<Link href="/seller-center/wallet">回到錢包與認證</Link>
+								<Link href={EARNINGS_PATH}>{tEarnings("backTo")}</Link>
 							</li>
 							<li>
 								<Link href="/seller-center/products/new">新增第一個商品</Link>
@@ -1086,10 +1085,7 @@ export default function CertificationsClient() {
 		return (
 			<div className="seller-cert seller-cert--shell">
 				<aside className="seller-cert__panel">
-					<BackLink
-						fallbackHref="/seller-center/wallet"
-						className="seller-cert__back"
-					>
+					<BackLink fallbackHref={EARNINGS_PATH} className="seller-cert__back">
 						<AppIcon name="arrow-left" size={16} />
 						返回
 					</BackLink>
@@ -1131,10 +1127,7 @@ export default function CertificationsClient() {
 	return (
 		<div className="seller-cert seller-cert--shell seller-cert--form-shell">
 			<aside className="seller-cert__panel seller-cert__panel--form">
-				<BackLink
-					fallbackHref="/seller-center/wallet"
-					className="seller-cert__back"
-				>
+				<BackLink fallbackHref={EARNINGS_PATH} className="seller-cert__back">
 					<AppIcon name="arrow-left" size={16} />
 					返回
 				</BackLink>

@@ -121,8 +121,9 @@ func TestGetMyPaymentAccountReturnsTheNeutralStatus(t *testing.T) {
 }
 
 const (
-	destCert = pb.OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION
-	destApp  = pb.OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_SELLER_APP
+	destCert     = pb.OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION
+	destApp      = pb.OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_SELLER_APP
+	destEarnings = pb.OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_WEBSITE_EARNINGS
 )
 
 func TestCreatePaymentOnboardingSessionRejectsAnUnknownDestinationWithoutCallingTheModule(t *testing.T) {
@@ -148,10 +149,11 @@ func TestCreatePaymentOnboardingSessionBuildsTheReturnUrlsFromTheRequestLocale(t
 		locale           uitext.Locale
 		wantRet, wantRef string
 	}{
-		"網站 zh-TW":  {destCert, uitext.ZhTW, origin + "/seller-center/me/certifications?payment=return", origin + "/seller-center/me/certifications?payment=refresh"},
-		"網站 en":     {destCert, uitext.EN, origin + "/en/seller-center/me/certifications?payment=return", origin + "/en/seller-center/me/certifications?payment=refresh"},
-		"App zh-TW": {destApp, uitext.ZhTW, origin + "/seller-app/payment-return?state=done", origin + "/seller-app/payment-return?state=expired"},
-		"App en":    {destApp, uitext.EN, origin + "/seller-app/payment-return?state=done", origin + "/seller-app/payment-return?state=expired"},
+		"網站 zh-TW":  {destCert, uitext.ZhTW, origin + "/seller-center/me/certifications?payment=return&store=11", origin + "/seller-center/me/certifications?payment=refresh&store=11"},
+		"網站 en":     {destCert, uitext.EN, origin + "/en/seller-center/me/certifications?payment=return&store=11", origin + "/en/seller-center/me/certifications?payment=refresh&store=11"},
+		"收入頁 en":    {destEarnings, uitext.EN, origin + "/en/seller-center/earnings?payment=return&store=11", origin + "/en/seller-center/earnings?payment=refresh&store=11"},
+		"App zh-TW": {destApp, uitext.ZhTW, origin + "/seller-app/payment-return?state=done&store=11", origin + "/seller-app/payment-return?state=expired&store=11"},
+		"App en":    {destApp, uitext.EN, origin + "/seller-app/payment-return?state=done&store=11", origin + "/seller-app/payment-return?state=expired&store=11"},
 	} {
 		m.sessionFor = 0
 		ctx := uitext.WithLocale(accountContext(7), c.locale)
@@ -160,6 +162,22 @@ func TestCreatePaymentOnboardingSessionBuildsTheReturnUrlsFromTheRequestLocale(t
 		}
 		if m.sessionFor != 11 || m.returnURL != c.wantRet || m.refreshURL != c.wantRef {
 			t.Errorf("%s：模組收到 store=%d return=%q refresh=%q", name, m.sessionFor, m.returnURL, m.refreshURL)
+		}
+	}
+}
+
+func TestTheOwnerOpensAPaymentAccountForAnyOfTheirStoresAndReturnsToThatStore(t *testing.T) {
+	t.Parallel()
+	origin := mustWebOrigin(t).Origin()
+	for name, storeID := range map[string]int64{"關閉中": 12, "已關閉": 13, "停權": 14} {
+		app, payments := ownershipFixture(t)
+		id := rpc.FormatID(storeID)
+		if _, err := app.CreatePaymentOnboardingSession(accountContext(7), connect.NewRequest(&pb.CreatePaymentOnboardingSessionRequest{StoreId: id, Destination: destEarnings})); err != nil {
+			t.Fatalf("%s：%v", name, err)
+		}
+		base := origin + "/seller-center/earnings?payment="
+		if payments.sessionFor != storeID || payments.returnURL != base+"return&store="+id || payments.refreshURL != base+"refresh&store="+id {
+			t.Errorf("%s：store=%d return=%q refresh=%q", name, payments.sessionFor, payments.returnURL, payments.refreshURL)
 		}
 	}
 }
@@ -177,9 +195,9 @@ func TestCreatePaymentOnboardingSessionReturnUrlsFollowTheAcceptLanguageHeader(t
 	client := sellerv1alpha1connect.NewSellerAppServiceClient(srv.Client(), srv.URL)
 	origin := mustWebOrigin(t).Origin()
 	for name, c := range map[string]struct{ header, want string }{
-		"en":        {"en", origin + "/en/seller-center/me/certifications?payment=return"},
-		"沒有 header": {"", origin + "/seller-center/me/certifications?payment=return"},
-		"zh-TW":     {"zh-TW", origin + "/seller-center/me/certifications?payment=return"},
+		"en":        {"en", origin + "/en/seller-center/me/certifications?payment=return&store=11"},
+		"沒有 header": {"", origin + "/seller-center/me/certifications?payment=return&store=11"},
+		"zh-TW":     {"zh-TW", origin + "/seller-center/me/certifications?payment=return&store=11"},
 	} {
 		req := connect.NewRequest(&pb.CreatePaymentOnboardingSessionRequest{StoreId: "11", Destination: destCert})
 		if c.header != "" {

@@ -99,8 +99,7 @@ const (
 	sellerSuspendedPath  = "/seller-center/suspended"
 	sellerDelegationPath = "/seller-center/delegation-activity"
 	sellerOnboardingPath = "/seller/onboarding"
-	sellerWalletPath     = "/seller-center/wallet"
-	sellerPayoutsPath    = "/seller/payouts"
+	sellerEarningsPath   = "/seller-center/earnings"
 	sellerRfqsPath       = "/seller-center/rfqs"
 )
 
@@ -443,7 +442,7 @@ var storeClosed = Define(withStore(Definition[StoreClosedParams]{
 	Text: func(l uitext.Locale, p StoreClosedParams) (Content, error) {
 		return Content{Title: text.StoreClosedTitle(l), Body: text.StoreClosedBody(l, text.StoreClosedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
-	DeepLink: func(StoreClosedParams) string { return sellerPayoutsPath },
+	DeepLink: func(StoreClosedParams) string { return sellerEarningsPath },
 	Example:  StoreClosedParams{AccountID: 1, StoreID: 11, EventID: exampleGovernanceEventID, OccurredAt: exampleAt},
 }, inboxPushEmail))
 
@@ -513,7 +512,7 @@ var payoutAccountActivated = Define(Definition[PayoutAccountActivatedParams]{
 	Text: func(l uitext.Locale, p PayoutAccountActivatedParams) (Content, error) {
 		return Content{Title: text.PayoutAccountActivatedTitle(l), Body: text.PayoutAccountActivatedBody(l, text.PayoutAccountActivatedBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
-	DeepLink: func(PayoutAccountActivatedParams) string { return sellerWalletPath },
+	DeepLink: func(PayoutAccountActivatedParams) string { return sellerEarningsPath },
 	Example:  PayoutAccountActivatedParams{StoreID: 11, OccurredAt: exampleAt},
 })
 
@@ -557,7 +556,7 @@ var payoutAccountDeadline = Define(Definition[PayoutAccountDeadlineParams]{
 		}
 		return Content{}, fmt.Errorf("補件期限檔位 %q 沒有文案", p.Tier)
 	},
-	DeepLink: func(PayoutAccountDeadlineParams) string { return sellerWalletPath },
+	DeepLink: func(PayoutAccountDeadlineParams) string { return sellerEarningsPath },
 	Example:  PayoutAccountDeadlineParams{StoreID: 11, Deadline: exampleDueAt, Tier: DeadlineTierSevenDays, OccurredAt: exampleAt},
 })
 

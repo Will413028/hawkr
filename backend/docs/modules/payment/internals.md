@@ -4,7 +4,7 @@
 
 ## 6. 發布的讀取介面
 
-- `payment.pub_review_items(at)`：後台待辦的 payment 部分（reviewqueue 讀，形狀在 `db/pub.sql`），六種：`PAYMENT_ACCOUNT_CREATE_FAILED`（`create_failed_at` 有值的帳戶，開始是失敗的時刻）與 `PAYMENT_ACCOUNT_PURGE_STUCK`（`purge_blocked_at` 有值的帳戶，開始是進終局的時刻）。兩種的 item_id 都是店家 ID 的文字，期限 24 小時。另兩種是 `PAYMENT_REFUND_NEEDS_ACTION`（`NEEDS_ACTION` 的退款，item_id 是退款 ID，開始是 `status_changed_at`）與 `PAYMENT_REFUND_DUPLICATE`（未處理的重複退款，item_id 是該列 ID，開始是 `found_at`），期限都是 24 小時，另帶 `order_no`。最後兩種是 `PAYMENT_DISPUTE_NEEDS_ASSIGNMENT`（檢視 `payment.dispute_states` 的 `needs_assignment`）與 `PAYMENT_DISPUTE_DEBIT_UNREADABLE`（同檢視的 `debit_blocked`：扣款讀不出來、屬於有效付款嘗試、不是 `won`、不是平台承擔），item_id 是爭議 ID，開始是 `opened_at`，期限 24 小時；`order_no` 是付款底下最小的訂單編號，店家 ID 只在付款只有一個店家時帶。只有店家 ID，店名由後台入口（`internal/httpapi/reviewqueue`）經 seller 的店家卡片補上。
+- `payment.pub_review_items(at)`：後台待辦的 payment 部分（reviewqueue 讀，形狀在 `db/pub.sql`），七種：`PAYMENT_ACCOUNT_CREATE_FAILED`（`create_failed_at` 有值的帳戶，開始是失敗的時刻）與 `PAYMENT_ACCOUNT_PURGE_STUCK`（`purge_blocked_at` 有值的帳戶，開始是進終局的時刻）。兩種的 item_id 都是店家 ID 的文字，期限 24 小時。另兩種是 `PAYMENT_REFUND_NEEDS_ACTION`（`NEEDS_ACTION` 的退款，item_id 是退款 ID，開始是 `status_changed_at`）與 `PAYMENT_REFUND_DUPLICATE`（未處理的重複退款，item_id 是該列 ID，開始是 `found_at`），期限都是 24 小時，另帶 `order_no`。最後兩種是 `PAYMENT_DISPUTE_NEEDS_ASSIGNMENT`（檢視 `payment.dispute_states` 的 `needs_assignment`）與 `PAYMENT_DISPUTE_DEBIT_UNREADABLE`（同檢視的 `debit_blocked`：扣款讀不出來、屬於有效付款嘗試、不是 `won`、不是平台承擔），item_id 是爭議 ID，開始是 `opened_at`，期限 24 小時；`order_no` 是付款底下最小的訂單編號，店家 ID 只在付款只有一個店家時帶。只有店家 ID，店名由後台入口（`internal/httpapi/reviewqueue`）經 seller 的店家卡片補上。第七種是 `PAYMENT_EARNINGS_MISMATCH`（`earnings_mismatches` 的列，見 `charges.md`「每日核對」），item_id 是訂單應收 ID，開始是 `found_at`，期限 24 小時，帶 `order_no` 與該訂單的店家 ID；金額不在這個函式裡，後台入口以 `EarningsMismatchAmounts` 補上。
 
 ## 7. 鎖順序
 

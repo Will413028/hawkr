@@ -19,6 +19,30 @@ import (
 	"uuid"
 )
 
+type closedStores struct {
+	Module
+	stores []model.Store
+}
+
+func (c closedStores) Store(_ context.Context, storeID int64) (model.Store, error) {
+	for _, s := range c.stores {
+		if s.StoreID == storeID {
+			return s, nil
+		}
+	}
+	return model.Store{}, apperr.NotFound("找不到店家")
+}
+
+func (c closedStores) AccountStores(_ context.Context, accountID int64) ([]model.Store, error) {
+	var out []model.Store
+	for _, s := range c.stores {
+		if s.AccountID == accountID {
+			out = append(out, s)
+		}
+	}
+	return out, nil
+}
+
 func (m *paymentModule) read(storeID int64) { m.reads = append(m.reads, storeID) }
 
 func (m *paymentModule) StoreBalances(_ context.Context, storeID int64) (payment.StoreBalances, error) {

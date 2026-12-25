@@ -32,7 +32,9 @@ test("access classes are resolved from one table: buyer, seller, account, public
 	assert.equal(requiredAccessForPath("/checkout"), "buyer");
 	assert.equal(requiredAccessForPath("/seller-center/orders"), "seller");
 	assert.equal(requiredAccessForPath("/seller/measures"), "account");
-	assert.equal(requiredAccessForPath("/seller/payouts"), "account");
+	assert.equal(requiredAccessForPath("/seller-center/earnings"), "account");
+	assert.equal(requiredAccessForPath("/en/seller-center/earnings"), "account");
+	assert.equal(requiredAccessForPath("/seller-center/orders"), "seller");
 	for (const pathname of [
 		"/seller/measures/m1",
 		"/seller/measures/m1/appeal",

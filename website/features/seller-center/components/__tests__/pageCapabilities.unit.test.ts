@@ -121,6 +121,8 @@ describe("isPageAvailable", () => {
 			"/seller-center/notifications/preferences",
 			"/seller-center/posts",
 			"/seller-center/blocked-buyers",
+			"/seller-center/earnings",
+			"/seller-center/me/certifications",
 			"/seller-center/suspended",
 			"/seller-center/me",
 			"/seller-center/messages",
@@ -138,11 +140,9 @@ describe("isPageAvailable", () => {
 			"/seller-center/inventory",
 			"/seller-center/posts/new",
 			"/seller-center/posts/P1/edit",
-			"/seller-center/wallet",
 			"/seller-center/coupons",
 			"/seller-center/customers",
 			"/seller-center/preview",
-			"/seller-center/me/certifications",
 			"/seller-center/me/shipping",
 		]) {
 			expect(isPageAvailable(path, SUSPENDED), path).toBe(false);
@@ -185,9 +185,10 @@ describe("isPageAvailable", () => {
 
 	it("商店設定頁只比對本身：子路徑各有各的能力", () => {
 		expect(capabilityOfPage("/seller-center/me")).toBe(C.ACCOUNT_CLOSE);
-		expect(capabilityOfPage("/seller-center/me/certifications")).toBe(
-			C.PAYOUT_SETUP,
-		);
+		expect(
+			capabilityOfPage("/seller-center/me/certifications"),
+		).toBeUndefined();
+		expect(capabilityOfPage("/seller-center/earnings")).toBeUndefined();
 		expect(capabilityOfPage("/seller-center/me/shipping")).toBe(
 			C.STOREFRONT_WRITE,
 		);
@@ -223,26 +224,21 @@ describe("isBlockedByCapabilities", () => {
 		capabilities: capabilityStatuses([C.ACCOUNT_SELF_READ], [R.STORE_ACTIVE]),
 	});
 
-	it("關閉中且停權時，有收款開通能力就只有收款相關頁面開著", () => {
-		const suspended = create(GetMyStoreResponseSchema, {
-			store: store(StoreStatus.CLOSING),
-			capabilities: capabilityStatuses(
-				[C.ACCOUNT_SELF_READ, C.PAYOUT_SETUP],
-				[R.NOT_SUSPENDED],
-			),
-		});
-		for (const path of [
-			"/seller-center/wallet",
-			"/seller-center/me/certifications",
-		]) {
-			expect(isBlockedByCapabilities(suspended, path)).toBe(false);
+	const suspendedClosing = create(GetMyStoreResponseSchema, {
+		store: store(StoreStatus.CLOSING),
+		suspended: true,
+		capabilities: capabilityStatuses([C.ACCOUNT_SELF_READ], [R.NOT_SUSPENDED]),
+	});
+
+	it("收入頁與認證頁不看任何能力：停權又關閉中、商店已關閉都不擋", () => {
+		for (const store of [suspendedClosing, closedStore]) {
+			for (const path of [
+				"/seller-center/earnings",
+				"/seller-center/me/certifications",
+			]) {
+				expect(isBlockedByCapabilities(store, path)).toBe(false);
+			}
 		}
-		expect(
-			isBlockedByCapabilities(suspended, "/seller-center/me/shipping"),
-		).toBe(true);
-		expect(isBlockedByCapabilities(suspended, "/seller-center/products")).toBe(
-			true,
-		);
 	});
 
 	it("營業中的店家不被擋", () => {
@@ -271,9 +267,15 @@ describe("isBlockedByCapabilities", () => {
 		expect(
 			isBlockedByCapabilities(
 				kycApprovedSuspended,
-				"/seller-center/me/certifications",
+				"/seller-center/me/shipping",
 			),
 		).toBe(true);
+		expect(
+			isBlockedByCapabilities(
+				kycApprovedSuspended,
+				"/seller-center/me/certifications",
+			),
+		).toBe(false);
 		expect(
 			isBlockedByCapabilities(kycApprovedSuspended, "/seller-center/orders"),
 		).toBe(false);

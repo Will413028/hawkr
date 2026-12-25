@@ -165,7 +165,7 @@ func TestOrderTypesGoldenRendering(t *testing.T) {
 			name: "transfer merges unread rows per store and Taipei day", typ: "transfer_succeeded_seller", locale: uitext.ZhTW,
 			params: `{"store_id":7,"transfer_id":"` + order + `","occurred_at":"2026-11-23T04:30:00Z"}`,
 			want: Rendered{
-				Title: "款項已撥入收款帳戶", Body: "訂單款項已於 2026/11/23 12:30 撥入你的收款帳戶，明細請到「錢包」查看。", DeepLink: "/seller-center/wallet",
+				Title: "款項已轉入收款帳戶", Body: "訂單款項已於 2026/11/23 12:30 轉入你的收款帳戶，明細請到「收入」查看。", DeepLink: "/seller-center/earnings",
 				Presentation: model.PresentationPayout, AggregationKey: "transfer_succeeded_seller:transfer:7:20261123", Locale: uitext.ZhTW,
 			},
 		},

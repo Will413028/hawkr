@@ -311,7 +311,7 @@
 				}
 			},
 			"wallet": {
-				"name": "Payouts and payments",
+				"name": "Earnings and payments",
 				"items": {
 					"payout": {
 						"q": "When do I get paid?",
@@ -323,7 +323,7 @@
 					},
 					"transactions": {
 						"q": "Where can I see my transactions?",
-						"a": "Open Wallet and verification. Transactions lists completed orders with their number, date and amount."
+						"a": "Open Earnings. Earnings records lists each order payment, refund, dispute and platform-covered amount with its date, order number and amount; Transfer history lists the money transferred to your payout account."
 					}
 				}
 			},
@@ -495,7 +495,7 @@
 							"accountMenu": "Account menu: Go shopping, at the bottom of the side menu and in the account menu at the top right, switches to your buyer account and opens the home page.",
 							"operations": "Operations: Overview, Notification center, Store preview, Orders, Buyer requests, Products and Inventory.",
 							"marketing": "Marketing: Posts, Coupons, Customers and Messages.",
-							"finance": "Finance and settings: Wallet and verification, Enforcement and appeals, Platform inquiries, Blocked buyers and the delegation log. Store settings sits below.",
+							"finance": "Finance and settings: Earnings, Enforcement and appeals, Platform inquiries, Blocked buyers and the delegation log. Store settings sits below.",
 							"locked": "Until your store is created and set up, Seller Center asks you to create a store first.",
 							"suspended": "If your store is suspended, some pages lead to a notice explaining its status and what you can do."
 						}
@@ -562,13 +562,13 @@
 						}
 					},
 					"s3-3": {
-						"title": "Wallet and verification",
-						"summary": "Check verification and payment status, and your completed transactions.",
+						"title": "Earnings",
+						"summary": "Check your balances, payout account status, monthly summary and records.",
 						"steps": {
-							"open": "Open Wallet and verification to check your status.",
-							"verify": "If you aren't verified yet, the page takes you to seller verification (see 3.2).",
-							"list": "Once verified, Transactions lists completed orders with number, date and amount.",
-							"detail": "Open an order from the list, or view all orders."
+							"open": "Open Earnings to check your balances and payout account status.",
+							"verify": "If you aren't verified yet, the payout account row links to seller verification (see 3.2).",
+							"list": "Earnings records lists each entry with date, order number and amount; Transfer history lists money transferred to your payout account.",
+							"detail": "For an operating store, select an order number to see the order."
 						}
 					}
 				}

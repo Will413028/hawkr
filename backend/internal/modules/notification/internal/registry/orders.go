@@ -412,6 +412,6 @@ var transferSucceededSeller = Define(Definition[TransferSucceededParams]{
 	Text: func(l uitext.Locale, p TransferSucceededParams) (Content, error) {
 		return Content{Title: text.TransferSucceededSellerTitle(l), Body: text.TransferSucceededSellerBody(l, text.TransferSucceededSellerBodyArgs{Time: messageTime(l, p.OccurredAt)})}, nil
 	},
-	DeepLink: func(TransferSucceededParams) string { return sellerWalletPath },
+	DeepLink: func(TransferSucceededParams) string { return sellerEarningsPath },
 	Example:  TransferSucceededParams{StoreID: exampleStoreID, TransferID: exampleObject, OccurredAt: exampleAt},
 })

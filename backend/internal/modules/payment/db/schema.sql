@@ -235,6 +235,14 @@ CREATE TABLE payment.external_payouts (
 
 CREATE INDEX external_payouts_order ON payment.external_payouts (payment_order_id);
 
+CREATE TABLE payment.earnings_mismatches (
+    payment_order_id UUID        PRIMARY KEY REFERENCES payment.payment_orders (id),
+    recorded         BIGINT      NOT NULL,
+    expected         BIGINT      NOT NULL,
+    found_at         TIMESTAMPTZ NOT NULL,
+    CONSTRAINT earnings_mismatches_differ_check CHECK (recorded <> expected)
+);
+
 CREATE TABLE payment.closed_stores (
     store_id  BIGINT      PRIMARY KEY,
     closed_at TIMESTAMPTZ NOT NULL,

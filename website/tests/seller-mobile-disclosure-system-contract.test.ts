@@ -79,7 +79,7 @@ test("賣家中心的主要紀錄頁共用同一套手機 disclosure，而不是
 		"features/seller-center/coupons/SellerCouponsClient.tsx",
 		"features/account/screens/notifications/NotificationsClient.tsx",
 		"features/seller/measures/SellerMeasuresPage.tsx",
-		"features/seller-center/wallet/WalletClient.tsx",
+		"features/seller-center/earnings/RecordList.tsx",
 	];
 
 	for (const file of recordPages) {

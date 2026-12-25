@@ -140,7 +140,7 @@ func TestOnboardingTaskStatesAndActions(t *testing.T) {
 	}
 }
 
-func TestOnboardingActionsOfAStoreThatCannotWriteKeepOnlyPayoutSetup(t *testing.T) {
+func TestOnboardingActionsOfAStoreThatCannotWriteKeepOnlyPaymentOnboarding(t *testing.T) {
 	t.Parallel()
 	suspended := Store{Status: Active, Sanctions: SanctionedBy(EffectiveMeasure{}), Conditions: conds(false, false, false)}
 	pending := Store{Status: Closing, Sanctions: NoSanctions(), Conditions: Conditions{Derived: true, Active: true, NotClosing: false, StoreName: false}}

@@ -24,6 +24,7 @@ import { LIST_REFRESH_MS, useNow } from "@/lib/use-now";
 import {
 	itemHref,
 	QUEUE_KIND_OPTIONS,
+	queueItemDescription,
 	queueKindText,
 	queueStoreText,
 } from "./queue-item";
@@ -95,6 +96,7 @@ export default function ReviewQueuePage() {
 		const deadline = deadlineView(item.deadline, now);
 		const href = itemHref(item);
 		const label = queueKindText(item.kind);
+		const description = queueItemDescription(item);
 		return (
 			<tr key={`${item.kind}-${href}-${index}`}>
 				<td>
@@ -104,6 +106,9 @@ export default function ReviewQueuePage() {
 						</Link>
 					) : (
 						label
+					)}
+					{description && (
+						<div className="merchant-shop-code">{description}</div>
 					)}
 				</td>
 				<td>{queueStoreText(item)}</td>

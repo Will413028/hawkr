@@ -24,6 +24,8 @@ func returnPage(d pb.OnboardingReturnDestination) (rpc.ReturnPage, error) {
 		return rpc.ReturnPageCertification, nil
 	case pb.OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_SELLER_APP:
 		return rpc.ReturnPageSellerApp, nil
+	case pb.OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_WEBSITE_EARNINGS:
+		return rpc.ReturnPageEarnings, nil
 	case pb.OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_UNSPECIFIED:
 	}
 	return 0, rpc.DeveloperFieldError("destination", "destination must be a valid return destination")
@@ -113,7 +115,7 @@ func (h *App) CreatePaymentOnboardingSession(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, err
 	}
-	returnURL, refreshURL, err := h.web.OnboardingReturnURLs(page, uitext.LocaleFrom(ctx))
+	returnURL, refreshURL, err := h.web.OnboardingReturnURLs(page, uitext.LocaleFrom(ctx), owned.StoreID)
 	if err != nil {
 		return nil, err
 	}

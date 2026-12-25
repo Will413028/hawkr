@@ -4,7 +4,6 @@ export const PRIVATE_PREFIXES = [
 	"/account",
 	"/seller-center",
 	"/seller/measures",
-	"/seller/payouts",
 	"/seller/inquiries",
 	"/checkout",
 	"/cart",

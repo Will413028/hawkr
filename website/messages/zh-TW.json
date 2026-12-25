@@ -352,10 +352,11 @@
 			"cancelled": "已取消關閉，商店恢復營業。",
 			"terminationNotice": "合作已終止，已停止接單。訂單與售後全部結束後商店會關閉。終止生效後 6 個月內申覆成立，可恢復同一家店。",
 			"deletionNotice": "帳號刪除處理中，已停止接單。訂單與售後全部結束後會繼續刪除。",
-			"payoutNotice": "還有款項尚未撥出，請確認收款帳戶可以收款。",
-			"viewEarnings": "查看收入",
-			"closedTitle": "商店已關閉",
+			"payoutNotice": "還有款項尚未轉入，請確認收款帳戶可以收款。",
 			"dialog": "確認後立即停止接單，商店與商品不再公開。既有訂單與售後都結束後，商店才會正式關閉；在那之前可以取消關閉。正式關閉後無法復原，要再販售需重新申請開店。"
+		},
+		"earnings": {
+			"navLabel": "收入"
 		}
 	},
 	"home": {
@@ -698,16 +699,85 @@
 		"storefront": {
 			"contactOwnerOnly": "聯絡人姓名、手機與客服電子信箱由店主維護，代行時不顯示。"
 		},
-		"wallet": {
-			"certPassedDetail": "平台審核與收款帳戶皆已完成，可正常收款與出貨。訂單完成後即撥款。"
-		},
 		"certification": {
 			"intro": "通過商家認證後即可開通收款、配送與優惠券。資料皆採私密上傳並加密保存。"
+		},
+		"earnings": {
+			"title": "收入",
+			"subtitle": "訂單完成後，平台會把款項轉入你的收款帳戶，再由金流商撥款到你的銀行帳戶。",
+			"backTo": "回到收入",
+			"viewEarnings": "查看收入",
+			"storeLabel": "店家",
+			"closedStore": "{name}（已關閉）",
+			"loading": "載入中…",
+			"loadFailed": "無法讀取收入，請稍後再試。",
+			"retry": "重試",
+			"empty": "還沒有收入紀錄。",
+			"loadMore": "載入更多",
+			"balances": {
+				"label": "餘額",
+				"processing": "處理中",
+				"processingNote": "買家已付款，訂單完成後轉入。",
+				"pending": "待轉入",
+				"held": "保留中",
+				"heldNote": "銀行爭議或退款還在處理，確定後會轉入或扣除。",
+				"owedBack": "待收回",
+				"owedBackNote": "退款或銀行爭議後需要扣回的款項。",
+				"unknownOrders": "有 {count} 筆訂單的金額還在確認，尚未計入。"
+			},
+			"account": {
+				"setUp": "前往設定",
+				"view": "查看"
+			},
+			"summary": {
+				"title": "{month} 收入",
+				"month": "月份",
+				"orderPayment": "訂單收款",
+				"fee": "金流手續費",
+				"refund": "退款",
+				"dispute": "銀行爭議",
+				"platform": "平台負擔",
+				"net": "淨收入",
+				"transferred": "已轉入"
+			},
+			"tabs": {
+				"label": "明細",
+				"entries": "收入明細",
+				"transfers": "轉入紀錄"
+			},
+			"entry": {
+				"capture": "訂單收款",
+				"captureDetail": "買家付款 {gross}，金流手續費 {fee}",
+				"refund": "退款給買家",
+				"disputeDebit": "銀行爭議扣款",
+				"disputeReturn": "銀行爭議返還",
+				"platform": "平台負擔",
+				"platformDetail": "超過這張訂單淨收入的部分由平台負擔。",
+				"other": "其他",
+				"adjusted": "{label}（調整）"
+			},
+			"transfer": {
+				"transfer": "轉入收款帳戶",
+				"reversal": "從收款帳戶收回",
+				"external": "平台以其他方式撥付",
+				"other": "其他"
+			},
+			"row": {
+				"orderNo": "訂單編號 {orderNo}",
+				"date": "日期",
+				"orderNumber": "訂單編號",
+				"amount": "金額",
+				"viewOrder": "查看訂單",
+				"mobileLabel": "{label} {orderNo}"
+			},
+			"payouts": {
+				"title": "撥款到銀行"
+			}
 		}
 	},
 	"content": {
 		"overviewOrderTabs": "分開查看待出貨、已出貨與已結束訂單",
-		"overviewOrderAmounts": "核對買家實付與預計撥入的金額",
+		"overviewOrderAmounts": "核對買家實付與預計轉入的金額",
 		"showcaseOrders": "待出貨、已出貨、已結束清楚分流，出貨與取件動作在列表上就能完成。",
 		"overviewCustomerClass": "分類為一般顧客或 VIP，並使用自訂標籤篩選",
 		"brandStory": {
@@ -1473,18 +1543,18 @@
 			"shipped": "已標記出貨"
 		},
 		"earnings": {
-			"title": "撥款",
-			"expected": "預計撥入 {amount}",
-			"outstanding": "尚未轉出 {amount}",
+			"title": "收入",
+			"expected": "預計轉入 {amount}",
+			"outstanding": "待轉入 {amount}",
 			"toRecover": "待收回 {amount}",
 			"loading": "載入中…",
-			"failed": "無法讀取撥款資料",
+			"failed": "無法讀取收入資料",
 			"retry": "重試",
 			"disputeOpen": "買家向銀行提出爭議，爭議金額 {amount}。如果買家勝訴，會從這筆訂單扣回，最多扣到你實際收到的金額。",
 			"disputePending": "買家向銀行提出爭議，平台正在確認金額。",
 			"disputeWon": "銀行爭議已結束，款項歸你。",
 			"disputeLost": "銀行爭議已結束，買家勝訴，爭議金額 {amount}。款項會從這筆訂單扣回，最多扣到你實際收到的金額。",
-			"disputeAbsorbed": "銀行爭議由平台承擔，不影響你的撥款。"
+			"disputeAbsorbed": "銀行爭議由平台承擔，不影響你的收入。"
 		}
 	},
 	"checkout": {
@@ -2020,9 +2090,6 @@
 			"submitFailed": "送出認證失敗",
 			"listSeparator": "、",
 			"sentenceSeparator": "；"
-		},
-		"wallet": {
-			"transactionsLoadFailed": "交易明細載入失敗，請稍後再試。"
 		},
 		"aiImage": {
 			"promptRequired": "請先輸入提示詞"

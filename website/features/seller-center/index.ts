@@ -1,6 +1,5 @@
 export { EmptyState } from "./components/EmptyState";
 export { default as SellerCenterShell } from "./components/SellerCenterShell";
-export { SellerCertGate } from "./components/SellerCertGate";
 export {
 	SellerEmptyState,
 	type SellerEmptyVariant,

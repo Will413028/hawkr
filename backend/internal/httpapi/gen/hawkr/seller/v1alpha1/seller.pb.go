@@ -179,7 +179,6 @@ const (
 	// 店家的狀態：買家看得到店面、可以結帳。缺的條件是公開曝光的全部條件（SellerRequirement）。這是狀態而不是
 	// 賣家能做的動作，只出現在 GetMyStore 的 capabilities，沒有任何方法需要它；「至少一個上架商品」由商品的曝光端檢查，不在其中。
 	SellerCapability_SELLER_CAPABILITY_PUBLIC_LISTING SellerCapability = 15
-	SellerCapability_SELLER_CAPABILITY_PAYOUT_SETUP   SellerCapability = 16
 )
 
 // Enum value maps for SellerCapability.
@@ -198,7 +197,6 @@ var (
 		10: "SELLER_CAPABILITY_NOTIFICATION",
 		11: "SELLER_CAPABILITY_ACCOUNT_CLOSE",
 		15: "SELLER_CAPABILITY_PUBLIC_LISTING",
-		16: "SELLER_CAPABILITY_PAYOUT_SETUP",
 	}
 	SellerCapability_value = map[string]int32{
 		"SELLER_CAPABILITY_UNSPECIFIED":       0,
@@ -214,7 +212,6 @@ var (
 		"SELLER_CAPABILITY_NOTIFICATION":      10,
 		"SELLER_CAPABILITY_ACCOUNT_CLOSE":     11,
 		"SELLER_CAPABILITY_PUBLIC_LISTING":    15,
-		"SELLER_CAPABILITY_PAYOUT_SETUP":      16,
 	}
 )
 
@@ -942,7 +939,8 @@ const (
 	// 網站賣家中心的認證頁：完成回到 ?payment=return，連結過期回到 ?payment=refresh。
 	OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION OnboardingReturnDestination = 1
 	// 網站給賣家 App 的回跳頁（請回到賣家 App）：完成回到 ?state=done，連結過期回到 ?state=expired。
-	OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_SELLER_APP OnboardingReturnDestination = 2
+	OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_SELLER_APP       OnboardingReturnDestination = 2
+	OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_WEBSITE_EARNINGS OnboardingReturnDestination = 4
 )
 
 // Enum value maps for OnboardingReturnDestination.
@@ -951,11 +949,13 @@ var (
 		0: "ONBOARDING_RETURN_DESTINATION_UNSPECIFIED",
 		1: "ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION",
 		2: "ONBOARDING_RETURN_DESTINATION_SELLER_APP",
+		4: "ONBOARDING_RETURN_DESTINATION_WEBSITE_EARNINGS",
 	}
 	OnboardingReturnDestination_value = map[string]int32{
 		"ONBOARDING_RETURN_DESTINATION_UNSPECIFIED":           0,
 		"ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION": 1,
 		"ONBOARDING_RETURN_DESTINATION_SELLER_APP":            2,
+		"ONBOARDING_RETURN_DESTINATION_WEBSITE_EARNINGS":      4,
 	}
 )
 
@@ -11317,490 +11317,6 @@ func (x *StripePayoutView) GetPublishableKey() string {
 	return ""
 }
 
-type ClosedStorePayout struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	StoreId        string                 `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	StoreName      string                 `protobuf:"bytes,2,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
-	PaymentAccount *PaymentAccount        `protobuf:"bytes,3,opt,name=payment_account,json=paymentAccount,proto3" json:"payment_account,omitempty"`
-	PaymentTask    *OnboardingTask        `protobuf:"bytes,4,opt,name=payment_task,json=paymentTask,proto3" json:"payment_task,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *ClosedStorePayout) Reset() {
-	*x = ClosedStorePayout{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[154]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ClosedStorePayout) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ClosedStorePayout) ProtoMessage() {}
-
-func (x *ClosedStorePayout) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[154]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ClosedStorePayout.ProtoReflect.Descriptor instead.
-func (*ClosedStorePayout) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{154}
-}
-
-func (x *ClosedStorePayout) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *ClosedStorePayout) GetStoreName() string {
-	if x != nil {
-		return x.StoreName
-	}
-	return ""
-}
-
-func (x *ClosedStorePayout) GetPaymentAccount() *PaymentAccount {
-	if x != nil {
-		return x.PaymentAccount
-	}
-	return nil
-}
-
-func (x *ClosedStorePayout) GetPaymentTask() *OnboardingTask {
-	if x != nil {
-		return x.PaymentTask
-	}
-	return nil
-}
-
-type GetMyClosedStorePayoutsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetMyClosedStorePayoutsRequest) Reset() {
-	*x = GetMyClosedStorePayoutsRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[155]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetMyClosedStorePayoutsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetMyClosedStorePayoutsRequest) ProtoMessage() {}
-
-func (x *GetMyClosedStorePayoutsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[155]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetMyClosedStorePayoutsRequest.ProtoReflect.Descriptor instead.
-func (*GetMyClosedStorePayoutsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{155}
-}
-
-type GetMyClosedStorePayoutsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Stores        []*ClosedStorePayout   `protobuf:"bytes,1,rep,name=stores,proto3" json:"stores,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetMyClosedStorePayoutsResponse) Reset() {
-	*x = GetMyClosedStorePayoutsResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[156]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetMyClosedStorePayoutsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetMyClosedStorePayoutsResponse) ProtoMessage() {}
-
-func (x *GetMyClosedStorePayoutsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[156]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetMyClosedStorePayoutsResponse.ProtoReflect.Descriptor instead.
-func (*GetMyClosedStorePayoutsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{156}
-}
-
-func (x *GetMyClosedStorePayoutsResponse) GetStores() []*ClosedStorePayout {
-	if x != nil {
-		return x.Stores
-	}
-	return nil
-}
-
-type CreateClosedStorePaymentOnboardingSessionRequest struct {
-	state            protoimpl.MessageState                `protogen:"open.v1"`
-	StoreId          string                                `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	EmbeddedRuntimes []v1alpha11.EmbeddedOnboardingRuntime `protobuf:"varint,2,rep,packed,name=embedded_runtimes,json=embeddedRuntimes,proto3,enum=hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime" json:"embedded_runtimes,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *CreateClosedStorePaymentOnboardingSessionRequest) Reset() {
-	*x = CreateClosedStorePaymentOnboardingSessionRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[157]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateClosedStorePaymentOnboardingSessionRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateClosedStorePaymentOnboardingSessionRequest) ProtoMessage() {}
-
-func (x *CreateClosedStorePaymentOnboardingSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[157]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateClosedStorePaymentOnboardingSessionRequest.ProtoReflect.Descriptor instead.
-func (*CreateClosedStorePaymentOnboardingSessionRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{157}
-}
-
-func (x *CreateClosedStorePaymentOnboardingSessionRequest) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *CreateClosedStorePaymentOnboardingSessionRequest) GetEmbeddedRuntimes() []v1alpha11.EmbeddedOnboardingRuntime {
-	if x != nil {
-		return x.EmbeddedRuntimes
-	}
-	return nil
-}
-
-type CreateClosedStorePaymentOnboardingSessionResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Types that are valid to be assigned to Session:
-	//
-	//	*CreateClosedStorePaymentOnboardingSessionResponse_Hosted
-	//	*CreateClosedStorePaymentOnboardingSessionResponse_Embedded
-	Session       isCreateClosedStorePaymentOnboardingSessionResponse_Session `protobuf_oneof:"session"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateClosedStorePaymentOnboardingSessionResponse) Reset() {
-	*x = CreateClosedStorePaymentOnboardingSessionResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[158]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateClosedStorePaymentOnboardingSessionResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateClosedStorePaymentOnboardingSessionResponse) ProtoMessage() {}
-
-func (x *CreateClosedStorePaymentOnboardingSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[158]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateClosedStorePaymentOnboardingSessionResponse.ProtoReflect.Descriptor instead.
-func (*CreateClosedStorePaymentOnboardingSessionResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{158}
-}
-
-func (x *CreateClosedStorePaymentOnboardingSessionResponse) GetSession() isCreateClosedStorePaymentOnboardingSessionResponse_Session {
-	if x != nil {
-		return x.Session
-	}
-	return nil
-}
-
-func (x *CreateClosedStorePaymentOnboardingSessionResponse) GetHosted() *HostedOnboarding {
-	if x != nil {
-		if x, ok := x.Session.(*CreateClosedStorePaymentOnboardingSessionResponse_Hosted); ok {
-			return x.Hosted
-		}
-	}
-	return nil
-}
-
-func (x *CreateClosedStorePaymentOnboardingSessionResponse) GetEmbedded() *EmbeddedOnboarding {
-	if x != nil {
-		if x, ok := x.Session.(*CreateClosedStorePaymentOnboardingSessionResponse_Embedded); ok {
-			return x.Embedded
-		}
-	}
-	return nil
-}
-
-type isCreateClosedStorePaymentOnboardingSessionResponse_Session interface {
-	isCreateClosedStorePaymentOnboardingSessionResponse_Session()
-}
-
-type CreateClosedStorePaymentOnboardingSessionResponse_Hosted struct {
-	Hosted *HostedOnboarding `protobuf:"bytes,1,opt,name=hosted,proto3,oneof"`
-}
-
-type CreateClosedStorePaymentOnboardingSessionResponse_Embedded struct {
-	Embedded *EmbeddedOnboarding `protobuf:"bytes,2,opt,name=embedded,proto3,oneof"`
-}
-
-func (*CreateClosedStorePaymentOnboardingSessionResponse_Hosted) isCreateClosedStorePaymentOnboardingSessionResponse_Session() {
-}
-
-func (*CreateClosedStorePaymentOnboardingSessionResponse_Embedded) isCreateClosedStorePaymentOnboardingSessionResponse_Session() {
-}
-
-type RefreshClosedStorePaymentAccountRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	StoreId       string                 `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RefreshClosedStorePaymentAccountRequest) Reset() {
-	*x = RefreshClosedStorePaymentAccountRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[159]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RefreshClosedStorePaymentAccountRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RefreshClosedStorePaymentAccountRequest) ProtoMessage() {}
-
-func (x *RefreshClosedStorePaymentAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[159]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RefreshClosedStorePaymentAccountRequest.ProtoReflect.Descriptor instead.
-func (*RefreshClosedStorePaymentAccountRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{159}
-}
-
-func (x *RefreshClosedStorePaymentAccountRequest) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-type RefreshClosedStorePaymentAccountResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RefreshClosedStorePaymentAccountResponse) Reset() {
-	*x = RefreshClosedStorePaymentAccountResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[160]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RefreshClosedStorePaymentAccountResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RefreshClosedStorePaymentAccountResponse) ProtoMessage() {}
-
-func (x *RefreshClosedStorePaymentAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[160]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RefreshClosedStorePaymentAccountResponse.ProtoReflect.Descriptor instead.
-func (*RefreshClosedStorePaymentAccountResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{160}
-}
-
-type GetClosedStoreOrderEarningsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	StoreId       string                 `protobuf:"bytes,1,opt,name=store_id,json=storeId,proto3" json:"store_id,omitempty"`
-	OrderNo       string                 `protobuf:"bytes,2,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetClosedStoreOrderEarningsRequest) Reset() {
-	*x = GetClosedStoreOrderEarningsRequest{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[161]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetClosedStoreOrderEarningsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetClosedStoreOrderEarningsRequest) ProtoMessage() {}
-
-func (x *GetClosedStoreOrderEarningsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[161]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetClosedStoreOrderEarningsRequest.ProtoReflect.Descriptor instead.
-func (*GetClosedStoreOrderEarningsRequest) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{161}
-}
-
-func (x *GetClosedStoreOrderEarningsRequest) GetStoreId() string {
-	if x != nil {
-		return x.StoreId
-	}
-	return ""
-}
-
-func (x *GetClosedStoreOrderEarningsRequest) GetOrderNo() string {
-	if x != nil {
-		return x.OrderNo
-	}
-	return ""
-}
-
-type GetClosedStoreOrderEarningsResponse struct {
-	state             protoimpl.MessageState       `protogen:"open.v1"`
-	NetAmount         *money.Money                 `protobuf:"bytes,1,opt,name=net_amount,json=netAmount,proto3" json:"net_amount,omitempty"`
-	OutstandingAmount *money.Money                 `protobuf:"bytes,2,opt,name=outstanding_amount,json=outstandingAmount,proto3" json:"outstanding_amount,omitempty"`
-	HoldReason        v1alpha11.EarningsHoldReason `protobuf:"varint,3,opt,name=hold_reason,json=holdReason,proto3,enum=hawkr.payment.v1alpha1.EarningsHoldReason" json:"hold_reason,omitempty"`
-	Disputes          []*OrderDispute              `protobuf:"bytes,4,rep,name=disputes,proto3" json:"disputes,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
-}
-
-func (x *GetClosedStoreOrderEarningsResponse) Reset() {
-	*x = GetClosedStoreOrderEarningsResponse{}
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[162]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetClosedStoreOrderEarningsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetClosedStoreOrderEarningsResponse) ProtoMessage() {}
-
-func (x *GetClosedStoreOrderEarningsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hawkr_seller_v1alpha1_seller_proto_msgTypes[162]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetClosedStoreOrderEarningsResponse.ProtoReflect.Descriptor instead.
-func (*GetClosedStoreOrderEarningsResponse) Descriptor() ([]byte, []int) {
-	return file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP(), []int{162}
-}
-
-func (x *GetClosedStoreOrderEarningsResponse) GetNetAmount() *money.Money {
-	if x != nil {
-		return x.NetAmount
-	}
-	return nil
-}
-
-func (x *GetClosedStoreOrderEarningsResponse) GetOutstandingAmount() *money.Money {
-	if x != nil {
-		return x.OutstandingAmount
-	}
-	return nil
-}
-
-func (x *GetClosedStoreOrderEarningsResponse) GetHoldReason() v1alpha11.EarningsHoldReason {
-	if x != nil {
-		return x.HoldReason
-	}
-	return v1alpha11.EarningsHoldReason(0)
-}
-
-func (x *GetClosedStoreOrderEarningsResponse) GetDisputes() []*OrderDispute {
-	if x != nil {
-		return x.Disputes
-	}
-	return nil
-}
-
 var File_hawkr_seller_v1alpha1_seller_proto protoreflect.FileDescriptor
 
 const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
@@ -12464,36 +11980,7 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\bprovider\"`\n" +
 	"\x10StripePayoutView\x12#\n" +
 	"\rclient_secret\x18\x01 \x01(\tR\fclientSecret\x12'\n" +
-	"\x0fpublishable_key\x18\x02 \x01(\tR\x0epublishableKey\"\xfb\x01\n" +
-	"\x11ClosedStorePayout\x12\x1e\n" +
-	"\bstore_id\x18\x01 \x01(\tB\x03\xe0A\x03R\astoreId\x12\"\n" +
-	"\n" +
-	"store_name\x18\x02 \x01(\tB\x03\xe0A\x03R\tstoreName\x12S\n" +
-	"\x0fpayment_account\x18\x03 \x01(\v2%.hawkr.seller.v1alpha1.PaymentAccountB\x03\xe0A\x03R\x0epaymentAccount\x12M\n" +
-	"\fpayment_task\x18\x04 \x01(\v2%.hawkr.seller.v1alpha1.OnboardingTaskB\x03\xe0A\x03R\vpaymentTask\" \n" +
-	"\x1eGetMyClosedStorePayoutsRequest\"c\n" +
-	"\x1fGetMyClosedStorePayoutsResponse\x12@\n" +
-	"\x06stores\x18\x01 \x03(\v2(.hawkr.seller.v1alpha1.ClosedStorePayoutR\x06stores\"\xb2\x01\n" +
-	"0CreateClosedStorePaymentOnboardingSessionRequest\x12\x1e\n" +
-	"\bstore_id\x18\x01 \x01(\tB\x03\xe0A\x02R\astoreId\x12^\n" +
-	"\x11embedded_runtimes\x18\x02 \x03(\x0e21.hawkr.payment.v1alpha1.EmbeddedOnboardingRuntimeR\x10embeddedRuntimes\"\xca\x01\n" +
-	"1CreateClosedStorePaymentOnboardingSessionResponse\x12A\n" +
-	"\x06hosted\x18\x01 \x01(\v2'.hawkr.seller.v1alpha1.HostedOnboardingH\x00R\x06hosted\x12G\n" +
-	"\bembedded\x18\x02 \x01(\v2).hawkr.seller.v1alpha1.EmbeddedOnboardingH\x00R\bembeddedB\t\n" +
-	"\asession\"I\n" +
-	"'RefreshClosedStorePaymentAccountRequest\x12\x1e\n" +
-	"\bstore_id\x18\x01 \x01(\tB\x03\xe0A\x02R\astoreId\"*\n" +
-	"(RefreshClosedStorePaymentAccountResponse\"d\n" +
-	"\"GetClosedStoreOrderEarningsRequest\x12\x1e\n" +
-	"\bstore_id\x18\x01 \x01(\tB\x03\xe0A\x02R\astoreId\x12\x1e\n" +
-	"\border_no\x18\x02 \x01(\tB\x03\xe0A\x02R\aorderNo\"\xa9\x02\n" +
-	"#GetClosedStoreOrderEarningsResponse\x121\n" +
-	"\n" +
-	"net_amount\x18\x01 \x01(\v2\x12.google.type.MoneyR\tnetAmount\x12A\n" +
-	"\x12outstanding_amount\x18\x02 \x01(\v2\x12.google.type.MoneyR\x11outstandingAmount\x12K\n" +
-	"\vhold_reason\x18\x03 \x01(\x0e2*.hawkr.payment.v1alpha1.EarningsHoldReasonR\n" +
-	"holdReason\x12?\n" +
-	"\bdisputes\x18\x04 \x03(\v2#.hawkr.seller.v1alpha1.OrderDisputeR\bdisputes*w\n" +
+	"\x0fpublishable_key\x18\x02 \x01(\tR\x0epublishableKey*w\n" +
 	"\rAgreementKind\x12\x1e\n" +
 	"\x1aAGREEMENT_KIND_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bAGREEMENT_KIND_SELLER_TERMS\x10\x01\x12%\n" +
@@ -12502,7 +11989,7 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x18STORE_STATUS_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13STORE_STATUS_ACTIVE\x10\x01\x12\x18\n" +
 	"\x14STORE_STATUS_CLOSING\x10\x02\x12\x17\n" +
-	"\x13STORE_STATUS_CLOSED\x10\x03*\x91\x05\n" +
+	"\x13STORE_STATUS_CLOSED\x10\x03*\x93\x05\n" +
 	"\x10SellerCapability\x12!\n" +
 	"\x1dSELLER_CAPABILITY_UNSPECIFIED\x10\x00\x12'\n" +
 	"#SELLER_CAPABILITY_ACCOUNT_SELF_READ\x10\x01\x12&\n" +
@@ -12517,8 +12004,7 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x1eSELLER_CAPABILITY_NOTIFICATION\x10\n" +
 	"\x12#\n" +
 	"\x1fSELLER_CAPABILITY_ACCOUNT_CLOSE\x10\v\x12$\n" +
-	" SELLER_CAPABILITY_PUBLIC_LISTING\x10\x0f\x12\"\n" +
-	"\x1eSELLER_CAPABILITY_PAYOUT_SETUP\x10\x10\"\x04\b\f\x10\f\"\x04\b\r\x10\r\"\x04\b\x0e\x10\x0e* SELLER_CAPABILITY_INVOICE_MANAGE*$SELLER_CAPABILITY_INVOICE_TAX_REMEDY* SELLER_CAPABILITY_SHIPPING_SETUP*\xb2\x02\n" +
+	" SELLER_CAPABILITY_PUBLIC_LISTING\x10\x0f\"\x04\b\f\x10\f\"\x04\b\r\x10\r\"\x04\b\x0e\x10\x0e\"\x04\b\x10\x10\x10* SELLER_CAPABILITY_INVOICE_MANAGE*$SELLER_CAPABILITY_INVOICE_TAX_REMEDY* SELLER_CAPABILITY_SHIPPING_SETUP*\x1eSELLER_CAPABILITY_PAYOUT_SETUP*\xb2\x02\n" +
 	"\x11SellerRequirement\x12\"\n" +
 	"\x1eSELLER_REQUIREMENT_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fSELLER_REQUIREMENT_STORE_ACTIVE\x10\x01\x12$\n" +
@@ -12596,11 +12082,12 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x16KYC_ISSUE_CODE_EXPIRED\x10\x03\x12\x1a\n" +
 	"\x16KYC_ISSUE_CODE_MISSING\x10\x04\x12\x1a\n" +
 	"\x16KYC_ISSUE_CODE_INVALID\x10\x05\x12\x18\n" +
-	"\x14KYC_ISSUE_CODE_OTHER\x10\x06*\xe8\x01\n" +
+	"\x14KYC_ISSUE_CODE_OTHER\x10\x06*\x9c\x02\n" +
 	"\x1bOnboardingReturnDestination\x12-\n" +
 	")ONBOARDING_RETURN_DESTINATION_UNSPECIFIED\x10\x00\x127\n" +
 	"3ONBOARDING_RETURN_DESTINATION_WEBSITE_CERTIFICATION\x10\x01\x12,\n" +
-	"(ONBOARDING_RETURN_DESTINATION_SELLER_APP\x10\x02\"\x04\b\x03\x10\x03*-ONBOARDING_RETURN_DESTINATION_WEBSITE_PAYOUTS*\xb0\x01\n" +
+	"(ONBOARDING_RETURN_DESTINATION_SELLER_APP\x10\x02\x122\n" +
+	".ONBOARDING_RETURN_DESTINATION_WEBSITE_EARNINGS\x10\x04\"\x04\b\x03\x10\x03*-ONBOARDING_RETURN_DESTINATION_WEBSITE_PAYOUTS*\xb0\x01\n" +
 	"\x11ViolationSeverity\x12\"\n" +
 	"\x1eVIOLATION_SEVERITY_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16VIOLATION_SEVERITY_LOW\x10\x01\x12\x1d\n" +
@@ -12716,7 +12203,7 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x1bINQUIRY_REPLY_CHANNEL_EMAIL\x10\x02\x12#\n" +
 	"\x1fINQUIRY_REPLY_CHANNEL_MESSAGING\x10\x03\x12\x1f\n" +
 	"\x1bINQUIRY_REPLY_CHANNEL_OTHER\x10\x04\x12'\n" +
-	"#INQUIRY_REPLY_CHANNEL_SELLER_CENTER\x10\x052\xaa1\n" +
+	"#INQUIRY_REPLY_CHANNEL_SELLER_CENTER\x10\x052\x92,\n" +
 	"\x10SellerAppService\x12a\n" +
 	"\n" +
 	"ApplyStore\x12(.hawkr.seller.v1alpha1.ApplyStoreRequest\x1a).hawkr.seller.v1alpha1.ApplyStoreResponse\x12{\n" +
@@ -12754,11 +12241,7 @@ const file_hawkr_seller_v1alpha1_seller_proto_rawDesc = "" +
 	"\x14GetMyEarningsSummary\x122.hawkr.seller.v1alpha1.GetMyEarningsSummaryRequest\x1a3.hawkr.seller.v1alpha1.GetMyEarningsSummaryResponse\"\x03\x90\x02\x01\x12\x87\x01\n" +
 	"\x15ListMyEarningsEntries\x123.hawkr.seller.v1alpha1.ListMyEarningsEntriesRequest\x1a4.hawkr.seller.v1alpha1.ListMyEarningsEntriesResponse\"\x03\x90\x02\x01\x12\x87\x01\n" +
 	"\x15ListMyPayoutTransfers\x123.hawkr.seller.v1alpha1.ListMyPayoutTransfersRequest\x1a4.hawkr.seller.v1alpha1.ListMyPayoutTransfersResponse\"\x03\x90\x02\x01\x12\x88\x01\n" +
-	"\x17CreatePayoutViewSession\x125.hawkr.seller.v1alpha1.CreatePayoutViewSessionRequest\x1a6.hawkr.seller.v1alpha1.CreatePayoutViewSessionResponse\x12\x8d\x01\n" +
-	"\x17GetMyClosedStorePayouts\x125.hawkr.seller.v1alpha1.GetMyClosedStorePayoutsRequest\x1a6.hawkr.seller.v1alpha1.GetMyClosedStorePayoutsResponse\"\x03\x90\x02\x01\x12\xbe\x01\n" +
-	")CreateClosedStorePaymentOnboardingSession\x12G.hawkr.seller.v1alpha1.CreateClosedStorePaymentOnboardingSessionRequest\x1aH.hawkr.seller.v1alpha1.CreateClosedStorePaymentOnboardingSessionResponse\x12\xa8\x01\n" +
-	" RefreshClosedStorePaymentAccount\x12>.hawkr.seller.v1alpha1.RefreshClosedStorePaymentAccountRequest\x1a?.hawkr.seller.v1alpha1.RefreshClosedStorePaymentAccountResponse\"\x03\x90\x02\x02\x12\x99\x01\n" +
-	"\x1bGetClosedStoreOrderEarnings\x129.hawkr.seller.v1alpha1.GetClosedStoreOrderEarningsRequest\x1a:.hawkr.seller.v1alpha1.GetClosedStoreOrderEarningsResponse\"\x03\x90\x02\x01\x12r\n" +
+	"\x17CreatePayoutViewSession\x125.hawkr.seller.v1alpha1.CreatePayoutViewSessionRequest\x1a6.hawkr.seller.v1alpha1.CreatePayoutViewSessionResponse\x12r\n" +
 	"\x0eListMyMeasures\x12,.hawkr.seller.v1alpha1.ListMyMeasuresRequest\x1a-.hawkr.seller.v1alpha1.ListMyMeasuresResponse\"\x03\x90\x02\x01\x12l\n" +
 	"\fGetMyMeasure\x12*.hawkr.seller.v1alpha1.GetMyMeasureRequest\x1a+.hawkr.seller.v1alpha1.GetMyMeasureResponse\"\x03\x90\x02\x01\x12g\n" +
 	"\fSubmitAppeal\x12*.hawkr.seller.v1alpha1.SubmitAppealRequest\x1a+.hawkr.seller.v1alpha1.SubmitAppealResponse\x12y\n" +
@@ -12792,240 +12275,231 @@ func file_hawkr_seller_v1alpha1_seller_proto_rawDescGZIP() []byte {
 }
 
 var file_hawkr_seller_v1alpha1_seller_proto_enumTypes = make([]protoimpl.EnumInfo, 33)
-var file_hawkr_seller_v1alpha1_seller_proto_msgTypes = make([]protoimpl.MessageInfo, 163)
+var file_hawkr_seller_v1alpha1_seller_proto_msgTypes = make([]protoimpl.MessageInfo, 154)
 var file_hawkr_seller_v1alpha1_seller_proto_goTypes = []any{
-	(AgreementKind)(0),                                        // 0: hawkr.seller.v1alpha1.AgreementKind
-	(StoreStatus)(0),                                          // 1: hawkr.seller.v1alpha1.StoreStatus
-	(SellerCapability)(0),                                     // 2: hawkr.seller.v1alpha1.SellerCapability
-	(SellerRequirement)(0),                                    // 3: hawkr.seller.v1alpha1.SellerRequirement
-	(StoreField)(0),                                           // 4: hawkr.seller.v1alpha1.StoreField
-	(StoreOpeningUnavailableReason)(0),                        // 5: hawkr.seller.v1alpha1.StoreOpeningUnavailableReason
-	(StoreClosingKind)(0),                                     // 6: hawkr.seller.v1alpha1.StoreClosingKind
-	(OnboardingTaskId)(0),                                     // 7: hawkr.seller.v1alpha1.OnboardingTaskId
-	(OnboardingTaskState)(0),                                  // 8: hawkr.seller.v1alpha1.OnboardingTaskState
-	(OnboardingAction)(0),                                     // 9: hawkr.seller.v1alpha1.OnboardingAction
-	(ShippingRateKind)(0),                                     // 10: hawkr.seller.v1alpha1.ShippingRateKind
-	(KYCStatus)(0),                                            // 11: hawkr.seller.v1alpha1.KYCStatus
-	(KYCField)(0),                                             // 12: hawkr.seller.v1alpha1.KYCField
-	(KYCIssueCode)(0),                                         // 13: hawkr.seller.v1alpha1.KYCIssueCode
-	(OnboardingReturnDestination)(0),                          // 14: hawkr.seller.v1alpha1.OnboardingReturnDestination
-	(ViolationSeverity)(0),                                    // 15: hawkr.seller.v1alpha1.ViolationSeverity
-	(RevokeReason)(0),                                         // 16: hawkr.seller.v1alpha1.RevokeReason
-	(ViolationStatus)(0),                                      // 17: hawkr.seller.v1alpha1.ViolationStatus
-	(MeasureKind)(0),                                          // 18: hawkr.seller.v1alpha1.MeasureKind
-	(ContentKind)(0),                                          // 19: hawkr.seller.v1alpha1.ContentKind
-	(ContentSnapshotState)(0),                                 // 20: hawkr.seller.v1alpha1.ContentSnapshotState
-	(MeasureBasis)(0),                                         // 21: hawkr.seller.v1alpha1.MeasureBasis
-	(RiskGround)(0),                                           // 22: hawkr.seller.v1alpha1.RiskGround
-	(MeasureState)(0),                                         // 23: hawkr.seller.v1alpha1.MeasureState
-	(MeasureRequestKind)(0),                                   // 24: hawkr.seller.v1alpha1.MeasureRequestKind
-	(MeasureRequestState)(0),                                  // 25: hawkr.seller.v1alpha1.MeasureRequestState
-	(RemediationUnavailableReason)(0),                         // 26: hawkr.seller.v1alpha1.RemediationUnavailableReason
-	(TerminationGround)(0),                                    // 27: hawkr.seller.v1alpha1.TerminationGround
-	(AppealUnavailableReason)(0),                              // 28: hawkr.seller.v1alpha1.AppealUnavailableReason
-	(MeasureRequestCloseCause)(0),                             // 29: hawkr.seller.v1alpha1.MeasureRequestCloseCause
-	(InquiryKind)(0),                                          // 30: hawkr.seller.v1alpha1.InquiryKind
-	(InquiryState)(0),                                         // 31: hawkr.seller.v1alpha1.InquiryState
-	(InquiryReplyChannel)(0),                                  // 32: hawkr.seller.v1alpha1.InquiryReplyChannel
-	(*AgreementAcceptance)(nil),                               // 33: hawkr.seller.v1alpha1.AgreementAcceptance
-	(*SellerAgreement)(nil),                                   // 34: hawkr.seller.v1alpha1.SellerAgreement
-	(*Store)(nil),                                             // 35: hawkr.seller.v1alpha1.Store
-	(*CapabilityStatus)(nil),                                  // 36: hawkr.seller.v1alpha1.CapabilityStatus
-	(*ApplyStoreRequest)(nil),                                 // 37: hawkr.seller.v1alpha1.ApplyStoreRequest
-	(*ApplyStoreResponse)(nil),                                // 38: hawkr.seller.v1alpha1.ApplyStoreResponse
-	(*GetMyStoreOpeningRequest)(nil),                          // 39: hawkr.seller.v1alpha1.GetMyStoreOpeningRequest
-	(*GetMyStoreOpeningResponse)(nil),                         // 40: hawkr.seller.v1alpha1.GetMyStoreOpeningResponse
-	(*StoreOpeningUnavailability)(nil),                        // 41: hawkr.seller.v1alpha1.StoreOpeningUnavailability
-	(*GetMyStoreRequest)(nil),                                 // 42: hawkr.seller.v1alpha1.GetMyStoreRequest
-	(*GetMyStoreResponse)(nil),                                // 43: hawkr.seller.v1alpha1.GetMyStoreResponse
-	(*StoreClosing)(nil),                                      // 44: hawkr.seller.v1alpha1.StoreClosing
-	(*GetMyOnboardingRequest)(nil),                            // 45: hawkr.seller.v1alpha1.GetMyOnboardingRequest
-	(*GetMyOnboardingResponse)(nil),                           // 46: hawkr.seller.v1alpha1.GetMyOnboardingResponse
-	(*OnboardingTask)(nil),                                    // 47: hawkr.seller.v1alpha1.OnboardingTask
-	(*UpdateMyStoreRequest)(nil),                              // 48: hawkr.seller.v1alpha1.UpdateMyStoreRequest
-	(*UpdateMyStoreResponse)(nil),                             // 49: hawkr.seller.v1alpha1.UpdateMyStoreResponse
-	(*GetMyOrderEarningsRequest)(nil),                         // 50: hawkr.seller.v1alpha1.GetMyOrderEarningsRequest
-	(*GetMyOrderEarningsResponse)(nil),                        // 51: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse
-	(*OrderDispute)(nil),                                      // 52: hawkr.seller.v1alpha1.OrderDispute
-	(*RefreshMyPaymentAccountRequest)(nil),                    // 53: hawkr.seller.v1alpha1.RefreshMyPaymentAccountRequest
-	(*RefreshMyPaymentAccountResponse)(nil),                   // 54: hawkr.seller.v1alpha1.RefreshMyPaymentAccountResponse
-	(*CompleteMyStoreOnboardingRequest)(nil),                  // 55: hawkr.seller.v1alpha1.CompleteMyStoreOnboardingRequest
-	(*CompleteMyStoreOnboardingResponse)(nil),                 // 56: hawkr.seller.v1alpha1.CompleteMyStoreOnboardingResponse
-	(*ShippingZoneMember)(nil),                                // 57: hawkr.seller.v1alpha1.ShippingZoneMember
-	(*ShippingRate)(nil),                                      // 58: hawkr.seller.v1alpha1.ShippingRate
-	(*ShippingZone)(nil),                                      // 59: hawkr.seller.v1alpha1.ShippingZone
-	(*ShippingProfile)(nil),                                   // 60: hawkr.seller.v1alpha1.ShippingProfile
-	(*ShippingOption)(nil),                                    // 61: hawkr.seller.v1alpha1.ShippingOption
-	(*ListMyShippingOptionsRequest)(nil),                      // 62: hawkr.seller.v1alpha1.ListMyShippingOptionsRequest
-	(*ListMyShippingOptionsResponse)(nil),                     // 63: hawkr.seller.v1alpha1.ListMyShippingOptionsResponse
-	(*CreateMyShippingOptionRequest)(nil),                     // 64: hawkr.seller.v1alpha1.CreateMyShippingOptionRequest
-	(*CreateMyShippingOptionResponse)(nil),                    // 65: hawkr.seller.v1alpha1.CreateMyShippingOptionResponse
-	(*UpdateMyShippingOptionRequest)(nil),                     // 66: hawkr.seller.v1alpha1.UpdateMyShippingOptionRequest
-	(*UpdateMyShippingOptionResponse)(nil),                    // 67: hawkr.seller.v1alpha1.UpdateMyShippingOptionResponse
-	(*DeleteMyShippingOptionRequest)(nil),                     // 68: hawkr.seller.v1alpha1.DeleteMyShippingOptionRequest
-	(*DeleteMyShippingOptionResponse)(nil),                    // 69: hawkr.seller.v1alpha1.DeleteMyShippingOptionResponse
-	(*ShippingZoneTemplate)(nil),                              // 70: hawkr.seller.v1alpha1.ShippingZoneTemplate
-	(*ListMyShippingProfilesRequest)(nil),                     // 71: hawkr.seller.v1alpha1.ListMyShippingProfilesRequest
-	(*ListMyShippingProfilesResponse)(nil),                    // 72: hawkr.seller.v1alpha1.ListMyShippingProfilesResponse
-	(*GetMyShippingProfileRequest)(nil),                       // 73: hawkr.seller.v1alpha1.GetMyShippingProfileRequest
-	(*GetMyShippingProfileResponse)(nil),                      // 74: hawkr.seller.v1alpha1.GetMyShippingProfileResponse
-	(*CreateMyShippingProfileRequest)(nil),                    // 75: hawkr.seller.v1alpha1.CreateMyShippingProfileRequest
-	(*CreateMyShippingProfileResponse)(nil),                   // 76: hawkr.seller.v1alpha1.CreateMyShippingProfileResponse
-	(*UpdateMyShippingProfileRequest)(nil),                    // 77: hawkr.seller.v1alpha1.UpdateMyShippingProfileRequest
-	(*UpdateMyShippingProfileResponse)(nil),                   // 78: hawkr.seller.v1alpha1.UpdateMyShippingProfileResponse
-	(*DeleteMyShippingProfileRequest)(nil),                    // 79: hawkr.seller.v1alpha1.DeleteMyShippingProfileRequest
-	(*DeleteMyShippingProfileResponse)(nil),                   // 80: hawkr.seller.v1alpha1.DeleteMyShippingProfileResponse
-	(*ListShippingZoneTemplatesRequest)(nil),                  // 81: hawkr.seller.v1alpha1.ListShippingZoneTemplatesRequest
-	(*ListShippingZoneTemplatesResponse)(nil),                 // 82: hawkr.seller.v1alpha1.ListShippingZoneTemplatesResponse
-	(*ListMyFollowersRequest)(nil),                            // 83: hawkr.seller.v1alpha1.ListMyFollowersRequest
-	(*ListMyFollowersResponse)(nil),                           // 84: hawkr.seller.v1alpha1.ListMyFollowersResponse
-	(*BuyerCard)(nil),                                         // 85: hawkr.seller.v1alpha1.BuyerCard
-	(*Follower)(nil),                                          // 86: hawkr.seller.v1alpha1.Follower
-	(*GetMyDashboardRequest)(nil),                             // 87: hawkr.seller.v1alpha1.GetMyDashboardRequest
-	(*GetMyDashboardResponse)(nil),                            // 88: hawkr.seller.v1alpha1.GetMyDashboardResponse
-	(*Dashboard)(nil),                                         // 89: hawkr.seller.v1alpha1.Dashboard
-	(*DashboardPeriod)(nil),                                   // 90: hawkr.seller.v1alpha1.DashboardPeriod
-	(*PeriodAmount)(nil),                                      // 91: hawkr.seller.v1alpha1.PeriodAmount
-	(*PeriodCount)(nil),                                       // 92: hawkr.seller.v1alpha1.PeriodCount
-	(*DashboardSales)(nil),                                    // 93: hawkr.seller.v1alpha1.DashboardSales
-	(*DashboardFollowers)(nil),                                // 94: hawkr.seller.v1alpha1.DashboardFollowers
-	(*OrderStatusCounts)(nil),                                 // 95: hawkr.seller.v1alpha1.OrderStatusCounts
-	(*CloseMyStoreRequest)(nil),                               // 96: hawkr.seller.v1alpha1.CloseMyStoreRequest
-	(*CloseMyStoreResponse)(nil),                              // 97: hawkr.seller.v1alpha1.CloseMyStoreResponse
-	(*CancelMyStoreClosingRequest)(nil),                       // 98: hawkr.seller.v1alpha1.CancelMyStoreClosingRequest
-	(*CancelMyStoreClosingResponse)(nil),                      // 99: hawkr.seller.v1alpha1.CancelMyStoreClosingResponse
-	(*KYCIssue)(nil),                                          // 100: hawkr.seller.v1alpha1.KYCIssue
-	(*KYCDocument)(nil),                                       // 101: hawkr.seller.v1alpha1.KYCDocument
-	(*KYCRejection)(nil),                                      // 102: hawkr.seller.v1alpha1.KYCRejection
-	(*IndividualKYC)(nil),                                     // 103: hawkr.seller.v1alpha1.IndividualKYC
-	(*BusinessKYC)(nil),                                       // 104: hawkr.seller.v1alpha1.BusinessKYC
-	(*KYCApplication)(nil),                                    // 105: hawkr.seller.v1alpha1.KYCApplication
-	(*SaveKYCDraftRequest)(nil),                               // 106: hawkr.seller.v1alpha1.SaveKYCDraftRequest
-	(*SaveKYCDraftResponse)(nil),                              // 107: hawkr.seller.v1alpha1.SaveKYCDraftResponse
-	(*PaymentAccount)(nil),                                    // 108: hawkr.seller.v1alpha1.PaymentAccount
-	(*GetMyPaymentAccountRequest)(nil),                        // 109: hawkr.seller.v1alpha1.GetMyPaymentAccountRequest
-	(*GetMyPaymentAccountResponse)(nil),                       // 110: hawkr.seller.v1alpha1.GetMyPaymentAccountResponse
-	(*CreatePaymentOnboardingSessionRequest)(nil),             // 111: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionRequest
-	(*CreatePaymentOnboardingSessionResponse)(nil),            // 112: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionResponse
-	(*HostedOnboarding)(nil),                                  // 113: hawkr.seller.v1alpha1.HostedOnboarding
-	(*EmbeddedOnboarding)(nil),                                // 114: hawkr.seller.v1alpha1.EmbeddedOnboarding
-	(*StripeEmbeddedOnboarding)(nil),                          // 115: hawkr.seller.v1alpha1.StripeEmbeddedOnboarding
-	(*GetMyKYCRequest)(nil),                                   // 116: hawkr.seller.v1alpha1.GetMyKYCRequest
-	(*GetMyKYCResponse)(nil),                                  // 117: hawkr.seller.v1alpha1.GetMyKYCResponse
-	(*SubmitKYCRequest)(nil),                                  // 118: hawkr.seller.v1alpha1.SubmitKYCRequest
-	(*SubmitKYCResponse)(nil),                                 // 119: hawkr.seller.v1alpha1.SubmitKYCResponse
-	(*CancelKYCRequest)(nil),                                  // 120: hawkr.seller.v1alpha1.CancelKYCRequest
-	(*CancelKYCResponse)(nil),                                 // 121: hawkr.seller.v1alpha1.CancelKYCResponse
-	(*BusinessRegistration)(nil),                              // 122: hawkr.seller.v1alpha1.BusinessRegistration
-	(*LookupBusinessRegistrationRequest)(nil),                 // 123: hawkr.seller.v1alpha1.LookupBusinessRegistrationRequest
-	(*LookupBusinessRegistrationResponse)(nil),                // 124: hawkr.seller.v1alpha1.LookupBusinessRegistrationResponse
-	(*ForumThreadLink)(nil),                                   // 125: hawkr.seller.v1alpha1.ForumThreadLink
-	(*ContentRef)(nil),                                        // 126: hawkr.seller.v1alpha1.ContentRef
-	(*RemediationUnavailability)(nil),                         // 127: hawkr.seller.v1alpha1.RemediationUnavailability
-	(*AppealUnavailability)(nil),                              // 128: hawkr.seller.v1alpha1.AppealUnavailability
-	(*MeasureFinding)(nil),                                    // 129: hawkr.seller.v1alpha1.MeasureFinding
-	(*MeasurePeriod)(nil),                                     // 130: hawkr.seller.v1alpha1.MeasurePeriod
-	(*MeasureRequest)(nil),                                    // 131: hawkr.seller.v1alpha1.MeasureRequest
-	(*Measure)(nil),                                           // 132: hawkr.seller.v1alpha1.Measure
-	(*ListMyMeasuresRequest)(nil),                             // 133: hawkr.seller.v1alpha1.ListMyMeasuresRequest
-	(*ListMyMeasuresResponse)(nil),                            // 134: hawkr.seller.v1alpha1.ListMyMeasuresResponse
-	(*GetMyMeasureRequest)(nil),                               // 135: hawkr.seller.v1alpha1.GetMyMeasureRequest
-	(*GetMyMeasureResponse)(nil),                              // 136: hawkr.seller.v1alpha1.GetMyMeasureResponse
-	(*SubmitAppealRequest)(nil),                               // 137: hawkr.seller.v1alpha1.SubmitAppealRequest
-	(*SubmitAppealResponse)(nil),                              // 138: hawkr.seller.v1alpha1.SubmitAppealResponse
-	(*RequestRemediationRequest)(nil),                         // 139: hawkr.seller.v1alpha1.RequestRemediationRequest
-	(*RequestRemediationResponse)(nil),                        // 140: hawkr.seller.v1alpha1.RequestRemediationResponse
-	(*Inquiry)(nil),                                           // 141: hawkr.seller.v1alpha1.Inquiry
-	(*InquiryReply)(nil),                                      // 142: hawkr.seller.v1alpha1.InquiryReply
-	(*ListMyInquiriesRequest)(nil),                            // 143: hawkr.seller.v1alpha1.ListMyInquiriesRequest
-	(*ListMyInquiriesResponse)(nil),                           // 144: hawkr.seller.v1alpha1.ListMyInquiriesResponse
-	(*GetMyInquiryRequest)(nil),                               // 145: hawkr.seller.v1alpha1.GetMyInquiryRequest
-	(*GetMyInquiryResponse)(nil),                              // 146: hawkr.seller.v1alpha1.GetMyInquiryResponse
-	(*ReplyToInquiryRequest)(nil),                             // 147: hawkr.seller.v1alpha1.ReplyToInquiryRequest
-	(*ReplyToInquiryResponse)(nil),                            // 148: hawkr.seller.v1alpha1.ReplyToInquiryResponse
-	(*PublicStore)(nil),                                       // 149: hawkr.seller.v1alpha1.PublicStore
-	(*StoreStats)(nil),                                        // 150: hawkr.seller.v1alpha1.StoreStats
-	(*GetStoreRequest)(nil),                                   // 151: hawkr.seller.v1alpha1.GetStoreRequest
-	(*GetStoreResponse)(nil),                                  // 152: hawkr.seller.v1alpha1.GetStoreResponse
-	(*ListStoresRequest)(nil),                                 // 153: hawkr.seller.v1alpha1.ListStoresRequest
-	(*ListStoresResponse)(nil),                                // 154: hawkr.seller.v1alpha1.ListStoresResponse
-	(*BatchGetStoresRequest)(nil),                             // 155: hawkr.seller.v1alpha1.BatchGetStoresRequest
-	(*BatchGetStoresResponse)(nil),                            // 156: hawkr.seller.v1alpha1.BatchGetStoresResponse
-	(*GetSellerAgreementsRequest)(nil),                        // 157: hawkr.seller.v1alpha1.GetSellerAgreementsRequest
-	(*GetSellerAgreementsResponse)(nil),                       // 158: hawkr.seller.v1alpha1.GetSellerAgreementsResponse
-	(*RecordProductViewRequest)(nil),                          // 159: hawkr.seller.v1alpha1.RecordProductViewRequest
-	(*RecordProductViewResponse)(nil),                         // 160: hawkr.seller.v1alpha1.RecordProductViewResponse
-	(*BlockBuyerRequest)(nil),                                 // 161: hawkr.seller.v1alpha1.BlockBuyerRequest
-	(*BlockBuyerResponse)(nil),                                // 162: hawkr.seller.v1alpha1.BlockBuyerResponse
-	(*UnblockBuyerRequest)(nil),                               // 163: hawkr.seller.v1alpha1.UnblockBuyerRequest
-	(*UnblockBuyerResponse)(nil),                              // 164: hawkr.seller.v1alpha1.UnblockBuyerResponse
-	(*ListBlockedBuyersRequest)(nil),                          // 165: hawkr.seller.v1alpha1.ListBlockedBuyersRequest
-	(*ListBlockedBuyersResponse)(nil),                         // 166: hawkr.seller.v1alpha1.ListBlockedBuyersResponse
-	(*BlockedBuyer)(nil),                                      // 167: hawkr.seller.v1alpha1.BlockedBuyer
-	(*PayoutStore)(nil),                                       // 168: hawkr.seller.v1alpha1.PayoutStore
-	(*GetMyPayoutStoresRequest)(nil),                          // 169: hawkr.seller.v1alpha1.GetMyPayoutStoresRequest
-	(*GetMyPayoutStoresResponse)(nil),                         // 170: hawkr.seller.v1alpha1.GetMyPayoutStoresResponse
-	(*PendingAmount)(nil),                                     // 171: hawkr.seller.v1alpha1.PendingAmount
-	(*EarningsBalance)(nil),                                   // 172: hawkr.seller.v1alpha1.EarningsBalance
-	(*GetMyEarningsBalancesRequest)(nil),                      // 173: hawkr.seller.v1alpha1.GetMyEarningsBalancesRequest
-	(*GetMyEarningsBalancesResponse)(nil),                     // 174: hawkr.seller.v1alpha1.GetMyEarningsBalancesResponse
-	(*EarningsSummary)(nil),                                   // 175: hawkr.seller.v1alpha1.EarningsSummary
-	(*GetMyEarningsSummaryRequest)(nil),                       // 176: hawkr.seller.v1alpha1.GetMyEarningsSummaryRequest
-	(*GetMyEarningsSummaryResponse)(nil),                      // 177: hawkr.seller.v1alpha1.GetMyEarningsSummaryResponse
-	(*EarningsEntry)(nil),                                     // 178: hawkr.seller.v1alpha1.EarningsEntry
-	(*ListMyEarningsEntriesRequest)(nil),                      // 179: hawkr.seller.v1alpha1.ListMyEarningsEntriesRequest
-	(*ListMyEarningsEntriesResponse)(nil),                     // 180: hawkr.seller.v1alpha1.ListMyEarningsEntriesResponse
-	(*PayoutTransfer)(nil),                                    // 181: hawkr.seller.v1alpha1.PayoutTransfer
-	(*ListMyPayoutTransfersRequest)(nil),                      // 182: hawkr.seller.v1alpha1.ListMyPayoutTransfersRequest
-	(*ListMyPayoutTransfersResponse)(nil),                     // 183: hawkr.seller.v1alpha1.ListMyPayoutTransfersResponse
-	(*CreatePayoutViewSessionRequest)(nil),                    // 184: hawkr.seller.v1alpha1.CreatePayoutViewSessionRequest
-	(*CreatePayoutViewSessionResponse)(nil),                   // 185: hawkr.seller.v1alpha1.CreatePayoutViewSessionResponse
-	(*StripePayoutView)(nil),                                  // 186: hawkr.seller.v1alpha1.StripePayoutView
-	(*ClosedStorePayout)(nil),                                 // 187: hawkr.seller.v1alpha1.ClosedStorePayout
-	(*GetMyClosedStorePayoutsRequest)(nil),                    // 188: hawkr.seller.v1alpha1.GetMyClosedStorePayoutsRequest
-	(*GetMyClosedStorePayoutsResponse)(nil),                   // 189: hawkr.seller.v1alpha1.GetMyClosedStorePayoutsResponse
-	(*CreateClosedStorePaymentOnboardingSessionRequest)(nil),  // 190: hawkr.seller.v1alpha1.CreateClosedStorePaymentOnboardingSessionRequest
-	(*CreateClosedStorePaymentOnboardingSessionResponse)(nil), // 191: hawkr.seller.v1alpha1.CreateClosedStorePaymentOnboardingSessionResponse
-	(*RefreshClosedStorePaymentAccountRequest)(nil),           // 192: hawkr.seller.v1alpha1.RefreshClosedStorePaymentAccountRequest
-	(*RefreshClosedStorePaymentAccountResponse)(nil),          // 193: hawkr.seller.v1alpha1.RefreshClosedStorePaymentAccountResponse
-	(*GetClosedStoreOrderEarningsRequest)(nil),                // 194: hawkr.seller.v1alpha1.GetClosedStoreOrderEarningsRequest
-	(*GetClosedStoreOrderEarningsResponse)(nil),               // 195: hawkr.seller.v1alpha1.GetClosedStoreOrderEarningsResponse
-	(*v1alpha1.PostalAddress)(nil),                            // 196: hawkr.common.v1alpha1.PostalAddress
-	(*v1alpha1.Image)(nil),                                    // 197: hawkr.common.v1alpha1.Image
-	(*timestamppb.Timestamp)(nil),                             // 198: google.protobuf.Timestamp
-	(*errdetails.LocalizedMessage)(nil),                       // 199: google.rpc.LocalizedMessage
-	(*fieldmaskpb.FieldMask)(nil),                             // 200: google.protobuf.FieldMask
-	(*money.Money)(nil),                                       // 201: google.type.Money
-	(v1alpha11.EarningsHoldReason)(0),                         // 202: hawkr.payment.v1alpha1.EarningsHoldReason
-	(v1alpha11.PaymentDisputeStatus)(0),                       // 203: hawkr.payment.v1alpha1.PaymentDisputeStatus
-	(*date.Date)(nil),                                         // 204: google.type.Date
-	(v1alpha11.PaymentAccountStatus)(0),                       // 205: hawkr.payment.v1alpha1.PaymentAccountStatus
-	(v1alpha11.EmbeddedOnboardingRuntime)(0),                  // 206: hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime
-	(v1alpha1.PolicyCategory)(0),                              // 207: hawkr.common.v1alpha1.PolicyCategory
-	(*durationpb.Duration)(nil),                               // 208: google.protobuf.Duration
-	(*v1alpha1.Deadline)(nil),                                 // 209: hawkr.common.v1alpha1.Deadline
-	(*v1alpha1.StoreCard)(nil),                                // 210: hawkr.common.v1alpha1.StoreCard
-	(v1alpha11.EarningsEntrySource)(0),                        // 211: hawkr.payment.v1alpha1.EarningsEntrySource
-	(v1alpha11.EarningsEntryKind)(0),                          // 212: hawkr.payment.v1alpha1.EarningsEntryKind
-	(v1alpha11.PayoutTransferKind)(0),                         // 213: hawkr.payment.v1alpha1.PayoutTransferKind
+	(AgreementKind)(0),                             // 0: hawkr.seller.v1alpha1.AgreementKind
+	(StoreStatus)(0),                               // 1: hawkr.seller.v1alpha1.StoreStatus
+	(SellerCapability)(0),                          // 2: hawkr.seller.v1alpha1.SellerCapability
+	(SellerRequirement)(0),                         // 3: hawkr.seller.v1alpha1.SellerRequirement
+	(StoreField)(0),                                // 4: hawkr.seller.v1alpha1.StoreField
+	(StoreOpeningUnavailableReason)(0),             // 5: hawkr.seller.v1alpha1.StoreOpeningUnavailableReason
+	(StoreClosingKind)(0),                          // 6: hawkr.seller.v1alpha1.StoreClosingKind
+	(OnboardingTaskId)(0),                          // 7: hawkr.seller.v1alpha1.OnboardingTaskId
+	(OnboardingTaskState)(0),                       // 8: hawkr.seller.v1alpha1.OnboardingTaskState
+	(OnboardingAction)(0),                          // 9: hawkr.seller.v1alpha1.OnboardingAction
+	(ShippingRateKind)(0),                          // 10: hawkr.seller.v1alpha1.ShippingRateKind
+	(KYCStatus)(0),                                 // 11: hawkr.seller.v1alpha1.KYCStatus
+	(KYCField)(0),                                  // 12: hawkr.seller.v1alpha1.KYCField
+	(KYCIssueCode)(0),                              // 13: hawkr.seller.v1alpha1.KYCIssueCode
+	(OnboardingReturnDestination)(0),               // 14: hawkr.seller.v1alpha1.OnboardingReturnDestination
+	(ViolationSeverity)(0),                         // 15: hawkr.seller.v1alpha1.ViolationSeverity
+	(RevokeReason)(0),                              // 16: hawkr.seller.v1alpha1.RevokeReason
+	(ViolationStatus)(0),                           // 17: hawkr.seller.v1alpha1.ViolationStatus
+	(MeasureKind)(0),                               // 18: hawkr.seller.v1alpha1.MeasureKind
+	(ContentKind)(0),                               // 19: hawkr.seller.v1alpha1.ContentKind
+	(ContentSnapshotState)(0),                      // 20: hawkr.seller.v1alpha1.ContentSnapshotState
+	(MeasureBasis)(0),                              // 21: hawkr.seller.v1alpha1.MeasureBasis
+	(RiskGround)(0),                                // 22: hawkr.seller.v1alpha1.RiskGround
+	(MeasureState)(0),                              // 23: hawkr.seller.v1alpha1.MeasureState
+	(MeasureRequestKind)(0),                        // 24: hawkr.seller.v1alpha1.MeasureRequestKind
+	(MeasureRequestState)(0),                       // 25: hawkr.seller.v1alpha1.MeasureRequestState
+	(RemediationUnavailableReason)(0),              // 26: hawkr.seller.v1alpha1.RemediationUnavailableReason
+	(TerminationGround)(0),                         // 27: hawkr.seller.v1alpha1.TerminationGround
+	(AppealUnavailableReason)(0),                   // 28: hawkr.seller.v1alpha1.AppealUnavailableReason
+	(MeasureRequestCloseCause)(0),                  // 29: hawkr.seller.v1alpha1.MeasureRequestCloseCause
+	(InquiryKind)(0),                               // 30: hawkr.seller.v1alpha1.InquiryKind
+	(InquiryState)(0),                              // 31: hawkr.seller.v1alpha1.InquiryState
+	(InquiryReplyChannel)(0),                       // 32: hawkr.seller.v1alpha1.InquiryReplyChannel
+	(*AgreementAcceptance)(nil),                    // 33: hawkr.seller.v1alpha1.AgreementAcceptance
+	(*SellerAgreement)(nil),                        // 34: hawkr.seller.v1alpha1.SellerAgreement
+	(*Store)(nil),                                  // 35: hawkr.seller.v1alpha1.Store
+	(*CapabilityStatus)(nil),                       // 36: hawkr.seller.v1alpha1.CapabilityStatus
+	(*ApplyStoreRequest)(nil),                      // 37: hawkr.seller.v1alpha1.ApplyStoreRequest
+	(*ApplyStoreResponse)(nil),                     // 38: hawkr.seller.v1alpha1.ApplyStoreResponse
+	(*GetMyStoreOpeningRequest)(nil),               // 39: hawkr.seller.v1alpha1.GetMyStoreOpeningRequest
+	(*GetMyStoreOpeningResponse)(nil),              // 40: hawkr.seller.v1alpha1.GetMyStoreOpeningResponse
+	(*StoreOpeningUnavailability)(nil),             // 41: hawkr.seller.v1alpha1.StoreOpeningUnavailability
+	(*GetMyStoreRequest)(nil),                      // 42: hawkr.seller.v1alpha1.GetMyStoreRequest
+	(*GetMyStoreResponse)(nil),                     // 43: hawkr.seller.v1alpha1.GetMyStoreResponse
+	(*StoreClosing)(nil),                           // 44: hawkr.seller.v1alpha1.StoreClosing
+	(*GetMyOnboardingRequest)(nil),                 // 45: hawkr.seller.v1alpha1.GetMyOnboardingRequest
+	(*GetMyOnboardingResponse)(nil),                // 46: hawkr.seller.v1alpha1.GetMyOnboardingResponse
+	(*OnboardingTask)(nil),                         // 47: hawkr.seller.v1alpha1.OnboardingTask
+	(*UpdateMyStoreRequest)(nil),                   // 48: hawkr.seller.v1alpha1.UpdateMyStoreRequest
+	(*UpdateMyStoreResponse)(nil),                  // 49: hawkr.seller.v1alpha1.UpdateMyStoreResponse
+	(*GetMyOrderEarningsRequest)(nil),              // 50: hawkr.seller.v1alpha1.GetMyOrderEarningsRequest
+	(*GetMyOrderEarningsResponse)(nil),             // 51: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse
+	(*OrderDispute)(nil),                           // 52: hawkr.seller.v1alpha1.OrderDispute
+	(*RefreshMyPaymentAccountRequest)(nil),         // 53: hawkr.seller.v1alpha1.RefreshMyPaymentAccountRequest
+	(*RefreshMyPaymentAccountResponse)(nil),        // 54: hawkr.seller.v1alpha1.RefreshMyPaymentAccountResponse
+	(*CompleteMyStoreOnboardingRequest)(nil),       // 55: hawkr.seller.v1alpha1.CompleteMyStoreOnboardingRequest
+	(*CompleteMyStoreOnboardingResponse)(nil),      // 56: hawkr.seller.v1alpha1.CompleteMyStoreOnboardingResponse
+	(*ShippingZoneMember)(nil),                     // 57: hawkr.seller.v1alpha1.ShippingZoneMember
+	(*ShippingRate)(nil),                           // 58: hawkr.seller.v1alpha1.ShippingRate
+	(*ShippingZone)(nil),                           // 59: hawkr.seller.v1alpha1.ShippingZone
+	(*ShippingProfile)(nil),                        // 60: hawkr.seller.v1alpha1.ShippingProfile
+	(*ShippingOption)(nil),                         // 61: hawkr.seller.v1alpha1.ShippingOption
+	(*ListMyShippingOptionsRequest)(nil),           // 62: hawkr.seller.v1alpha1.ListMyShippingOptionsRequest
+	(*ListMyShippingOptionsResponse)(nil),          // 63: hawkr.seller.v1alpha1.ListMyShippingOptionsResponse
+	(*CreateMyShippingOptionRequest)(nil),          // 64: hawkr.seller.v1alpha1.CreateMyShippingOptionRequest
+	(*CreateMyShippingOptionResponse)(nil),         // 65: hawkr.seller.v1alpha1.CreateMyShippingOptionResponse
+	(*UpdateMyShippingOptionRequest)(nil),          // 66: hawkr.seller.v1alpha1.UpdateMyShippingOptionRequest
+	(*UpdateMyShippingOptionResponse)(nil),         // 67: hawkr.seller.v1alpha1.UpdateMyShippingOptionResponse
+	(*DeleteMyShippingOptionRequest)(nil),          // 68: hawkr.seller.v1alpha1.DeleteMyShippingOptionRequest
+	(*DeleteMyShippingOptionResponse)(nil),         // 69: hawkr.seller.v1alpha1.DeleteMyShippingOptionResponse
+	(*ShippingZoneTemplate)(nil),                   // 70: hawkr.seller.v1alpha1.ShippingZoneTemplate
+	(*ListMyShippingProfilesRequest)(nil),          // 71: hawkr.seller.v1alpha1.ListMyShippingProfilesRequest
+	(*ListMyShippingProfilesResponse)(nil),         // 72: hawkr.seller.v1alpha1.ListMyShippingProfilesResponse
+	(*GetMyShippingProfileRequest)(nil),            // 73: hawkr.seller.v1alpha1.GetMyShippingProfileRequest
+	(*GetMyShippingProfileResponse)(nil),           // 74: hawkr.seller.v1alpha1.GetMyShippingProfileResponse
+	(*CreateMyShippingProfileRequest)(nil),         // 75: hawkr.seller.v1alpha1.CreateMyShippingProfileRequest
+	(*CreateMyShippingProfileResponse)(nil),        // 76: hawkr.seller.v1alpha1.CreateMyShippingProfileResponse
+	(*UpdateMyShippingProfileRequest)(nil),         // 77: hawkr.seller.v1alpha1.UpdateMyShippingProfileRequest
+	(*UpdateMyShippingProfileResponse)(nil),        // 78: hawkr.seller.v1alpha1.UpdateMyShippingProfileResponse
+	(*DeleteMyShippingProfileRequest)(nil),         // 79: hawkr.seller.v1alpha1.DeleteMyShippingProfileRequest
+	(*DeleteMyShippingProfileResponse)(nil),        // 80: hawkr.seller.v1alpha1.DeleteMyShippingProfileResponse
+	(*ListShippingZoneTemplatesRequest)(nil),       // 81: hawkr.seller.v1alpha1.ListShippingZoneTemplatesRequest
+	(*ListShippingZoneTemplatesResponse)(nil),      // 82: hawkr.seller.v1alpha1.ListShippingZoneTemplatesResponse
+	(*ListMyFollowersRequest)(nil),                 // 83: hawkr.seller.v1alpha1.ListMyFollowersRequest
+	(*ListMyFollowersResponse)(nil),                // 84: hawkr.seller.v1alpha1.ListMyFollowersResponse
+	(*BuyerCard)(nil),                              // 85: hawkr.seller.v1alpha1.BuyerCard
+	(*Follower)(nil),                               // 86: hawkr.seller.v1alpha1.Follower
+	(*GetMyDashboardRequest)(nil),                  // 87: hawkr.seller.v1alpha1.GetMyDashboardRequest
+	(*GetMyDashboardResponse)(nil),                 // 88: hawkr.seller.v1alpha1.GetMyDashboardResponse
+	(*Dashboard)(nil),                              // 89: hawkr.seller.v1alpha1.Dashboard
+	(*DashboardPeriod)(nil),                        // 90: hawkr.seller.v1alpha1.DashboardPeriod
+	(*PeriodAmount)(nil),                           // 91: hawkr.seller.v1alpha1.PeriodAmount
+	(*PeriodCount)(nil),                            // 92: hawkr.seller.v1alpha1.PeriodCount
+	(*DashboardSales)(nil),                         // 93: hawkr.seller.v1alpha1.DashboardSales
+	(*DashboardFollowers)(nil),                     // 94: hawkr.seller.v1alpha1.DashboardFollowers
+	(*OrderStatusCounts)(nil),                      // 95: hawkr.seller.v1alpha1.OrderStatusCounts
+	(*CloseMyStoreRequest)(nil),                    // 96: hawkr.seller.v1alpha1.CloseMyStoreRequest
+	(*CloseMyStoreResponse)(nil),                   // 97: hawkr.seller.v1alpha1.CloseMyStoreResponse
+	(*CancelMyStoreClosingRequest)(nil),            // 98: hawkr.seller.v1alpha1.CancelMyStoreClosingRequest
+	(*CancelMyStoreClosingResponse)(nil),           // 99: hawkr.seller.v1alpha1.CancelMyStoreClosingResponse
+	(*KYCIssue)(nil),                               // 100: hawkr.seller.v1alpha1.KYCIssue
+	(*KYCDocument)(nil),                            // 101: hawkr.seller.v1alpha1.KYCDocument
+	(*KYCRejection)(nil),                           // 102: hawkr.seller.v1alpha1.KYCRejection
+	(*IndividualKYC)(nil),                          // 103: hawkr.seller.v1alpha1.IndividualKYC
+	(*BusinessKYC)(nil),                            // 104: hawkr.seller.v1alpha1.BusinessKYC
+	(*KYCApplication)(nil),                         // 105: hawkr.seller.v1alpha1.KYCApplication
+	(*SaveKYCDraftRequest)(nil),                    // 106: hawkr.seller.v1alpha1.SaveKYCDraftRequest
+	(*SaveKYCDraftResponse)(nil),                   // 107: hawkr.seller.v1alpha1.SaveKYCDraftResponse
+	(*PaymentAccount)(nil),                         // 108: hawkr.seller.v1alpha1.PaymentAccount
+	(*GetMyPaymentAccountRequest)(nil),             // 109: hawkr.seller.v1alpha1.GetMyPaymentAccountRequest
+	(*GetMyPaymentAccountResponse)(nil),            // 110: hawkr.seller.v1alpha1.GetMyPaymentAccountResponse
+	(*CreatePaymentOnboardingSessionRequest)(nil),  // 111: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionRequest
+	(*CreatePaymentOnboardingSessionResponse)(nil), // 112: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionResponse
+	(*HostedOnboarding)(nil),                       // 113: hawkr.seller.v1alpha1.HostedOnboarding
+	(*EmbeddedOnboarding)(nil),                     // 114: hawkr.seller.v1alpha1.EmbeddedOnboarding
+	(*StripeEmbeddedOnboarding)(nil),               // 115: hawkr.seller.v1alpha1.StripeEmbeddedOnboarding
+	(*GetMyKYCRequest)(nil),                        // 116: hawkr.seller.v1alpha1.GetMyKYCRequest
+	(*GetMyKYCResponse)(nil),                       // 117: hawkr.seller.v1alpha1.GetMyKYCResponse
+	(*SubmitKYCRequest)(nil),                       // 118: hawkr.seller.v1alpha1.SubmitKYCRequest
+	(*SubmitKYCResponse)(nil),                      // 119: hawkr.seller.v1alpha1.SubmitKYCResponse
+	(*CancelKYCRequest)(nil),                       // 120: hawkr.seller.v1alpha1.CancelKYCRequest
+	(*CancelKYCResponse)(nil),                      // 121: hawkr.seller.v1alpha1.CancelKYCResponse
+	(*BusinessRegistration)(nil),                   // 122: hawkr.seller.v1alpha1.BusinessRegistration
+	(*LookupBusinessRegistrationRequest)(nil),      // 123: hawkr.seller.v1alpha1.LookupBusinessRegistrationRequest
+	(*LookupBusinessRegistrationResponse)(nil),     // 124: hawkr.seller.v1alpha1.LookupBusinessRegistrationResponse
+	(*ForumThreadLink)(nil),                        // 125: hawkr.seller.v1alpha1.ForumThreadLink
+	(*ContentRef)(nil),                             // 126: hawkr.seller.v1alpha1.ContentRef
+	(*RemediationUnavailability)(nil),              // 127: hawkr.seller.v1alpha1.RemediationUnavailability
+	(*AppealUnavailability)(nil),                   // 128: hawkr.seller.v1alpha1.AppealUnavailability
+	(*MeasureFinding)(nil),                         // 129: hawkr.seller.v1alpha1.MeasureFinding
+	(*MeasurePeriod)(nil),                          // 130: hawkr.seller.v1alpha1.MeasurePeriod
+	(*MeasureRequest)(nil),                         // 131: hawkr.seller.v1alpha1.MeasureRequest
+	(*Measure)(nil),                                // 132: hawkr.seller.v1alpha1.Measure
+	(*ListMyMeasuresRequest)(nil),                  // 133: hawkr.seller.v1alpha1.ListMyMeasuresRequest
+	(*ListMyMeasuresResponse)(nil),                 // 134: hawkr.seller.v1alpha1.ListMyMeasuresResponse
+	(*GetMyMeasureRequest)(nil),                    // 135: hawkr.seller.v1alpha1.GetMyMeasureRequest
+	(*GetMyMeasureResponse)(nil),                   // 136: hawkr.seller.v1alpha1.GetMyMeasureResponse
+	(*SubmitAppealRequest)(nil),                    // 137: hawkr.seller.v1alpha1.SubmitAppealRequest
+	(*SubmitAppealResponse)(nil),                   // 138: hawkr.seller.v1alpha1.SubmitAppealResponse
+	(*RequestRemediationRequest)(nil),              // 139: hawkr.seller.v1alpha1.RequestRemediationRequest
+	(*RequestRemediationResponse)(nil),             // 140: hawkr.seller.v1alpha1.RequestRemediationResponse
+	(*Inquiry)(nil),                                // 141: hawkr.seller.v1alpha1.Inquiry
+	(*InquiryReply)(nil),                           // 142: hawkr.seller.v1alpha1.InquiryReply
+	(*ListMyInquiriesRequest)(nil),                 // 143: hawkr.seller.v1alpha1.ListMyInquiriesRequest
+	(*ListMyInquiriesResponse)(nil),                // 144: hawkr.seller.v1alpha1.ListMyInquiriesResponse
+	(*GetMyInquiryRequest)(nil),                    // 145: hawkr.seller.v1alpha1.GetMyInquiryRequest
+	(*GetMyInquiryResponse)(nil),                   // 146: hawkr.seller.v1alpha1.GetMyInquiryResponse
+	(*ReplyToInquiryRequest)(nil),                  // 147: hawkr.seller.v1alpha1.ReplyToInquiryRequest
+	(*ReplyToInquiryResponse)(nil),                 // 148: hawkr.seller.v1alpha1.ReplyToInquiryResponse
+	(*PublicStore)(nil),                            // 149: hawkr.seller.v1alpha1.PublicStore
+	(*StoreStats)(nil),                             // 150: hawkr.seller.v1alpha1.StoreStats
+	(*GetStoreRequest)(nil),                        // 151: hawkr.seller.v1alpha1.GetStoreRequest
+	(*GetStoreResponse)(nil),                       // 152: hawkr.seller.v1alpha1.GetStoreResponse
+	(*ListStoresRequest)(nil),                      // 153: hawkr.seller.v1alpha1.ListStoresRequest
+	(*ListStoresResponse)(nil),                     // 154: hawkr.seller.v1alpha1.ListStoresResponse
+	(*BatchGetStoresRequest)(nil),                  // 155: hawkr.seller.v1alpha1.BatchGetStoresRequest
+	(*BatchGetStoresResponse)(nil),                 // 156: hawkr.seller.v1alpha1.BatchGetStoresResponse
+	(*GetSellerAgreementsRequest)(nil),             // 157: hawkr.seller.v1alpha1.GetSellerAgreementsRequest
+	(*GetSellerAgreementsResponse)(nil),            // 158: hawkr.seller.v1alpha1.GetSellerAgreementsResponse
+	(*RecordProductViewRequest)(nil),               // 159: hawkr.seller.v1alpha1.RecordProductViewRequest
+	(*RecordProductViewResponse)(nil),              // 160: hawkr.seller.v1alpha1.RecordProductViewResponse
+	(*BlockBuyerRequest)(nil),                      // 161: hawkr.seller.v1alpha1.BlockBuyerRequest
+	(*BlockBuyerResponse)(nil),                     // 162: hawkr.seller.v1alpha1.BlockBuyerResponse
+	(*UnblockBuyerRequest)(nil),                    // 163: hawkr.seller.v1alpha1.UnblockBuyerRequest
+	(*UnblockBuyerResponse)(nil),                   // 164: hawkr.seller.v1alpha1.UnblockBuyerResponse
+	(*ListBlockedBuyersRequest)(nil),               // 165: hawkr.seller.v1alpha1.ListBlockedBuyersRequest
+	(*ListBlockedBuyersResponse)(nil),              // 166: hawkr.seller.v1alpha1.ListBlockedBuyersResponse
+	(*BlockedBuyer)(nil),                           // 167: hawkr.seller.v1alpha1.BlockedBuyer
+	(*PayoutStore)(nil),                            // 168: hawkr.seller.v1alpha1.PayoutStore
+	(*GetMyPayoutStoresRequest)(nil),               // 169: hawkr.seller.v1alpha1.GetMyPayoutStoresRequest
+	(*GetMyPayoutStoresResponse)(nil),              // 170: hawkr.seller.v1alpha1.GetMyPayoutStoresResponse
+	(*PendingAmount)(nil),                          // 171: hawkr.seller.v1alpha1.PendingAmount
+	(*EarningsBalance)(nil),                        // 172: hawkr.seller.v1alpha1.EarningsBalance
+	(*GetMyEarningsBalancesRequest)(nil),           // 173: hawkr.seller.v1alpha1.GetMyEarningsBalancesRequest
+	(*GetMyEarningsBalancesResponse)(nil),          // 174: hawkr.seller.v1alpha1.GetMyEarningsBalancesResponse
+	(*EarningsSummary)(nil),                        // 175: hawkr.seller.v1alpha1.EarningsSummary
+	(*GetMyEarningsSummaryRequest)(nil),            // 176: hawkr.seller.v1alpha1.GetMyEarningsSummaryRequest
+	(*GetMyEarningsSummaryResponse)(nil),           // 177: hawkr.seller.v1alpha1.GetMyEarningsSummaryResponse
+	(*EarningsEntry)(nil),                          // 178: hawkr.seller.v1alpha1.EarningsEntry
+	(*ListMyEarningsEntriesRequest)(nil),           // 179: hawkr.seller.v1alpha1.ListMyEarningsEntriesRequest
+	(*ListMyEarningsEntriesResponse)(nil),          // 180: hawkr.seller.v1alpha1.ListMyEarningsEntriesResponse
+	(*PayoutTransfer)(nil),                         // 181: hawkr.seller.v1alpha1.PayoutTransfer
+	(*ListMyPayoutTransfersRequest)(nil),           // 182: hawkr.seller.v1alpha1.ListMyPayoutTransfersRequest
+	(*ListMyPayoutTransfersResponse)(nil),          // 183: hawkr.seller.v1alpha1.ListMyPayoutTransfersResponse
+	(*CreatePayoutViewSessionRequest)(nil),         // 184: hawkr.seller.v1alpha1.CreatePayoutViewSessionRequest
+	(*CreatePayoutViewSessionResponse)(nil),        // 185: hawkr.seller.v1alpha1.CreatePayoutViewSessionResponse
+	(*StripePayoutView)(nil),                       // 186: hawkr.seller.v1alpha1.StripePayoutView
+	(*v1alpha1.PostalAddress)(nil),                 // 187: hawkr.common.v1alpha1.PostalAddress
+	(*v1alpha1.Image)(nil),                         // 188: hawkr.common.v1alpha1.Image
+	(*timestamppb.Timestamp)(nil),                  // 189: google.protobuf.Timestamp
+	(*errdetails.LocalizedMessage)(nil),            // 190: google.rpc.LocalizedMessage
+	(*fieldmaskpb.FieldMask)(nil),                  // 191: google.protobuf.FieldMask
+	(*money.Money)(nil),                            // 192: google.type.Money
+	(v1alpha11.EarningsHoldReason)(0),              // 193: hawkr.payment.v1alpha1.EarningsHoldReason
+	(v1alpha11.PaymentDisputeStatus)(0),            // 194: hawkr.payment.v1alpha1.PaymentDisputeStatus
+	(*date.Date)(nil),                              // 195: google.type.Date
+	(v1alpha11.PaymentAccountStatus)(0),            // 196: hawkr.payment.v1alpha1.PaymentAccountStatus
+	(v1alpha11.EmbeddedOnboardingRuntime)(0),       // 197: hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime
+	(v1alpha1.PolicyCategory)(0),                   // 198: hawkr.common.v1alpha1.PolicyCategory
+	(*durationpb.Duration)(nil),                    // 199: google.protobuf.Duration
+	(*v1alpha1.Deadline)(nil),                      // 200: hawkr.common.v1alpha1.Deadline
+	(*v1alpha1.StoreCard)(nil),                     // 201: hawkr.common.v1alpha1.StoreCard
+	(v1alpha11.EarningsEntrySource)(0),             // 202: hawkr.payment.v1alpha1.EarningsEntrySource
+	(v1alpha11.EarningsEntryKind)(0),               // 203: hawkr.payment.v1alpha1.EarningsEntryKind
+	(v1alpha11.PayoutTransferKind)(0),              // 204: hawkr.payment.v1alpha1.PayoutTransferKind
 }
 var file_hawkr_seller_v1alpha1_seller_proto_depIdxs = []int32{
 	0,   // 0: hawkr.seller.v1alpha1.AgreementAcceptance.kind:type_name -> hawkr.seller.v1alpha1.AgreementKind
 	0,   // 1: hawkr.seller.v1alpha1.SellerAgreement.kind:type_name -> hawkr.seller.v1alpha1.AgreementKind
-	196, // 2: hawkr.seller.v1alpha1.Store.address:type_name -> hawkr.common.v1alpha1.PostalAddress
-	197, // 3: hawkr.seller.v1alpha1.Store.logo:type_name -> hawkr.common.v1alpha1.Image
-	197, // 4: hawkr.seller.v1alpha1.Store.cover_image:type_name -> hawkr.common.v1alpha1.Image
+	187, // 2: hawkr.seller.v1alpha1.Store.address:type_name -> hawkr.common.v1alpha1.PostalAddress
+	188, // 3: hawkr.seller.v1alpha1.Store.logo:type_name -> hawkr.common.v1alpha1.Image
+	188, // 4: hawkr.seller.v1alpha1.Store.cover_image:type_name -> hawkr.common.v1alpha1.Image
 	1,   // 5: hawkr.seller.v1alpha1.Store.status:type_name -> hawkr.seller.v1alpha1.StoreStatus
-	198, // 6: hawkr.seller.v1alpha1.Store.create_time:type_name -> google.protobuf.Timestamp
-	198, // 7: hawkr.seller.v1alpha1.Store.update_time:type_name -> google.protobuf.Timestamp
+	189, // 6: hawkr.seller.v1alpha1.Store.create_time:type_name -> google.protobuf.Timestamp
+	189, // 7: hawkr.seller.v1alpha1.Store.update_time:type_name -> google.protobuf.Timestamp
 	2,   // 8: hawkr.seller.v1alpha1.CapabilityStatus.capability:type_name -> hawkr.seller.v1alpha1.SellerCapability
 	3,   // 9: hawkr.seller.v1alpha1.CapabilityStatus.missing:type_name -> hawkr.seller.v1alpha1.SellerRequirement
-	196, // 10: hawkr.seller.v1alpha1.ApplyStoreRequest.address:type_name -> hawkr.common.v1alpha1.PostalAddress
+	187, // 10: hawkr.seller.v1alpha1.ApplyStoreRequest.address:type_name -> hawkr.common.v1alpha1.PostalAddress
 	33,  // 11: hawkr.seller.v1alpha1.ApplyStoreRequest.accepted_agreements:type_name -> hawkr.seller.v1alpha1.AgreementAcceptance
 	35,  // 12: hawkr.seller.v1alpha1.ApplyStoreResponse.store:type_name -> hawkr.seller.v1alpha1.Store
 	41,  // 13: hawkr.seller.v1alpha1.GetMyStoreOpeningResponse.unavailabilities:type_name -> hawkr.seller.v1alpha1.StoreOpeningUnavailability
 	5,   // 14: hawkr.seller.v1alpha1.StoreOpeningUnavailability.reason:type_name -> hawkr.seller.v1alpha1.StoreOpeningUnavailableReason
-	199, // 15: hawkr.seller.v1alpha1.StoreOpeningUnavailability.message:type_name -> google.rpc.LocalizedMessage
+	190, // 15: hawkr.seller.v1alpha1.StoreOpeningUnavailability.message:type_name -> google.rpc.LocalizedMessage
 	35,  // 16: hawkr.seller.v1alpha1.GetMyStoreResponse.store:type_name -> hawkr.seller.v1alpha1.Store
 	36,  // 17: hawkr.seller.v1alpha1.GetMyStoreResponse.capabilities:type_name -> hawkr.seller.v1alpha1.CapabilityStatus
 	150, // 18: hawkr.seller.v1alpha1.GetMyStoreResponse.stats:type_name -> hawkr.seller.v1alpha1.StoreStats
@@ -13035,28 +12509,28 @@ var file_hawkr_seller_v1alpha1_seller_proto_depIdxs = []int32{
 	7,   // 22: hawkr.seller.v1alpha1.OnboardingTask.id:type_name -> hawkr.seller.v1alpha1.OnboardingTaskId
 	8,   // 23: hawkr.seller.v1alpha1.OnboardingTask.state:type_name -> hawkr.seller.v1alpha1.OnboardingTaskState
 	9,   // 24: hawkr.seller.v1alpha1.OnboardingTask.action:type_name -> hawkr.seller.v1alpha1.OnboardingAction
-	199, // 25: hawkr.seller.v1alpha1.OnboardingTask.title:type_name -> google.rpc.LocalizedMessage
-	199, // 26: hawkr.seller.v1alpha1.OnboardingTask.status:type_name -> google.rpc.LocalizedMessage
+	190, // 25: hawkr.seller.v1alpha1.OnboardingTask.title:type_name -> google.rpc.LocalizedMessage
+	190, // 26: hawkr.seller.v1alpha1.OnboardingTask.status:type_name -> google.rpc.LocalizedMessage
 	35,  // 27: hawkr.seller.v1alpha1.UpdateMyStoreRequest.store:type_name -> hawkr.seller.v1alpha1.Store
-	200, // 28: hawkr.seller.v1alpha1.UpdateMyStoreRequest.update_mask:type_name -> google.protobuf.FieldMask
+	191, // 28: hawkr.seller.v1alpha1.UpdateMyStoreRequest.update_mask:type_name -> google.protobuf.FieldMask
 	35,  // 29: hawkr.seller.v1alpha1.UpdateMyStoreResponse.store:type_name -> hawkr.seller.v1alpha1.Store
-	201, // 30: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse.net_amount:type_name -> google.type.Money
-	201, // 31: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse.outstanding_amount:type_name -> google.type.Money
-	202, // 32: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse.hold_reason:type_name -> hawkr.payment.v1alpha1.EarningsHoldReason
+	192, // 30: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse.net_amount:type_name -> google.type.Money
+	192, // 31: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse.outstanding_amount:type_name -> google.type.Money
+	193, // 32: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse.hold_reason:type_name -> hawkr.payment.v1alpha1.EarningsHoldReason
 	52,  // 33: hawkr.seller.v1alpha1.GetMyOrderEarningsResponse.disputes:type_name -> hawkr.seller.v1alpha1.OrderDispute
-	203, // 34: hawkr.seller.v1alpha1.OrderDispute.status:type_name -> hawkr.payment.v1alpha1.PaymentDisputeStatus
-	201, // 35: hawkr.seller.v1alpha1.OrderDispute.amount:type_name -> google.type.Money
-	198, // 36: hawkr.seller.v1alpha1.OrderDispute.close_time:type_name -> google.protobuf.Timestamp
+	194, // 34: hawkr.seller.v1alpha1.OrderDispute.status:type_name -> hawkr.payment.v1alpha1.PaymentDisputeStatus
+	192, // 35: hawkr.seller.v1alpha1.OrderDispute.amount:type_name -> google.type.Money
+	189, // 36: hawkr.seller.v1alpha1.OrderDispute.close_time:type_name -> google.protobuf.Timestamp
 	35,  // 37: hawkr.seller.v1alpha1.CompleteMyStoreOnboardingResponse.store:type_name -> hawkr.seller.v1alpha1.Store
 	10,  // 38: hawkr.seller.v1alpha1.ShippingRate.kind:type_name -> hawkr.seller.v1alpha1.ShippingRateKind
-	201, // 39: hawkr.seller.v1alpha1.ShippingRate.amount:type_name -> google.type.Money
-	201, // 40: hawkr.seller.v1alpha1.ShippingRate.additional_item_amount:type_name -> google.type.Money
-	201, // 41: hawkr.seller.v1alpha1.ShippingRate.free_shipping_threshold:type_name -> google.type.Money
+	192, // 39: hawkr.seller.v1alpha1.ShippingRate.amount:type_name -> google.type.Money
+	192, // 40: hawkr.seller.v1alpha1.ShippingRate.additional_item_amount:type_name -> google.type.Money
+	192, // 41: hawkr.seller.v1alpha1.ShippingRate.free_shipping_threshold:type_name -> google.type.Money
 	57,  // 42: hawkr.seller.v1alpha1.ShippingZone.members:type_name -> hawkr.seller.v1alpha1.ShippingZoneMember
 	58,  // 43: hawkr.seller.v1alpha1.ShippingZone.rates:type_name -> hawkr.seller.v1alpha1.ShippingRate
 	59,  // 44: hawkr.seller.v1alpha1.ShippingProfile.zones:type_name -> hawkr.seller.v1alpha1.ShippingZone
-	198, // 45: hawkr.seller.v1alpha1.ShippingProfile.create_time:type_name -> google.protobuf.Timestamp
-	198, // 46: hawkr.seller.v1alpha1.ShippingProfile.update_time:type_name -> google.protobuf.Timestamp
+	189, // 45: hawkr.seller.v1alpha1.ShippingProfile.create_time:type_name -> google.protobuf.Timestamp
+	189, // 46: hawkr.seller.v1alpha1.ShippingProfile.update_time:type_name -> google.protobuf.Timestamp
 	61,  // 47: hawkr.seller.v1alpha1.ListMyShippingOptionsResponse.options:type_name -> hawkr.seller.v1alpha1.ShippingOption
 	61,  // 48: hawkr.seller.v1alpha1.CreateMyShippingOptionRequest.option:type_name -> hawkr.seller.v1alpha1.ShippingOption
 	61,  // 49: hawkr.seller.v1alpha1.CreateMyShippingOptionResponse.option:type_name -> hawkr.seller.v1alpha1.ShippingOption
@@ -13071,9 +12545,9 @@ var file_hawkr_seller_v1alpha1_seller_proto_depIdxs = []int32{
 	60,  // 58: hawkr.seller.v1alpha1.UpdateMyShippingProfileResponse.profile:type_name -> hawkr.seller.v1alpha1.ShippingProfile
 	70,  // 59: hawkr.seller.v1alpha1.ListShippingZoneTemplatesResponse.templates:type_name -> hawkr.seller.v1alpha1.ShippingZoneTemplate
 	86,  // 60: hawkr.seller.v1alpha1.ListMyFollowersResponse.followers:type_name -> hawkr.seller.v1alpha1.Follower
-	197, // 61: hawkr.seller.v1alpha1.BuyerCard.avatar:type_name -> hawkr.common.v1alpha1.Image
+	188, // 61: hawkr.seller.v1alpha1.BuyerCard.avatar:type_name -> hawkr.common.v1alpha1.Image
 	85,  // 62: hawkr.seller.v1alpha1.Follower.buyer:type_name -> hawkr.seller.v1alpha1.BuyerCard
-	198, // 63: hawkr.seller.v1alpha1.Follower.create_time:type_name -> google.protobuf.Timestamp
+	189, // 63: hawkr.seller.v1alpha1.Follower.create_time:type_name -> google.protobuf.Timestamp
 	89,  // 64: hawkr.seller.v1alpha1.GetMyDashboardResponse.dashboard:type_name -> hawkr.seller.v1alpha1.Dashboard
 	90,  // 65: hawkr.seller.v1alpha1.Dashboard.current_period:type_name -> hawkr.seller.v1alpha1.DashboardPeriod
 	90,  // 66: hawkr.seller.v1alpha1.Dashboard.previous_period:type_name -> hawkr.seller.v1alpha1.DashboardPeriod
@@ -13081,8 +12555,8 @@ var file_hawkr_seller_v1alpha1_seller_proto_depIdxs = []int32{
 	94,  // 68: hawkr.seller.v1alpha1.Dashboard.followers:type_name -> hawkr.seller.v1alpha1.DashboardFollowers
 	92,  // 69: hawkr.seller.v1alpha1.Dashboard.product_views:type_name -> hawkr.seller.v1alpha1.PeriodCount
 	95,  // 70: hawkr.seller.v1alpha1.Dashboard.order_status_counts:type_name -> hawkr.seller.v1alpha1.OrderStatusCounts
-	204, // 71: hawkr.seller.v1alpha1.DashboardPeriod.first_date:type_name -> google.type.Date
-	204, // 72: hawkr.seller.v1alpha1.DashboardPeriod.last_date:type_name -> google.type.Date
+	195, // 71: hawkr.seller.v1alpha1.DashboardPeriod.first_date:type_name -> google.type.Date
+	195, // 72: hawkr.seller.v1alpha1.DashboardPeriod.last_date:type_name -> google.type.Date
 	91,  // 73: hawkr.seller.v1alpha1.DashboardSales.revenue:type_name -> hawkr.seller.v1alpha1.PeriodAmount
 	92,  // 74: hawkr.seller.v1alpha1.DashboardSales.orders:type_name -> hawkr.seller.v1alpha1.PeriodCount
 	92,  // 75: hawkr.seller.v1alpha1.DashboardSales.customers:type_name -> hawkr.seller.v1alpha1.PeriodCount
@@ -13091,11 +12565,11 @@ var file_hawkr_seller_v1alpha1_seller_proto_depIdxs = []int32{
 	35,  // 78: hawkr.seller.v1alpha1.CancelMyStoreClosingResponse.store:type_name -> hawkr.seller.v1alpha1.Store
 	12,  // 79: hawkr.seller.v1alpha1.KYCIssue.field:type_name -> hawkr.seller.v1alpha1.KYCField
 	13,  // 80: hawkr.seller.v1alpha1.KYCIssue.code:type_name -> hawkr.seller.v1alpha1.KYCIssueCode
-	198, // 81: hawkr.seller.v1alpha1.KYCRejection.decide_time:type_name -> google.protobuf.Timestamp
+	189, // 81: hawkr.seller.v1alpha1.KYCRejection.decide_time:type_name -> google.protobuf.Timestamp
 	100, // 82: hawkr.seller.v1alpha1.KYCRejection.issues:type_name -> hawkr.seller.v1alpha1.KYCIssue
-	204, // 83: hawkr.seller.v1alpha1.BusinessKYC.company_register_date:type_name -> google.type.Date
+	195, // 83: hawkr.seller.v1alpha1.BusinessKYC.company_register_date:type_name -> google.type.Date
 	101, // 84: hawkr.seller.v1alpha1.BusinessKYC.company_documents:type_name -> hawkr.seller.v1alpha1.KYCDocument
-	196, // 85: hawkr.seller.v1alpha1.BusinessKYC.company_address:type_name -> hawkr.common.v1alpha1.PostalAddress
+	187, // 85: hawkr.seller.v1alpha1.BusinessKYC.company_address:type_name -> hawkr.common.v1alpha1.PostalAddress
 	11,  // 86: hawkr.seller.v1alpha1.KYCApplication.status:type_name -> hawkr.seller.v1alpha1.KYCStatus
 	103, // 87: hawkr.seller.v1alpha1.KYCApplication.individual:type_name -> hawkr.seller.v1alpha1.IndividualKYC
 	104, // 88: hawkr.seller.v1alpha1.KYCApplication.business:type_name -> hawkr.seller.v1alpha1.BusinessKYC
@@ -13103,18 +12577,18 @@ var file_hawkr_seller_v1alpha1_seller_proto_depIdxs = []int32{
 	12,  // 90: hawkr.seller.v1alpha1.KYCApplication.missing_fields:type_name -> hawkr.seller.v1alpha1.KYCField
 	4,   // 91: hawkr.seller.v1alpha1.KYCApplication.missing_store_fields:type_name -> hawkr.seller.v1alpha1.StoreField
 	100, // 92: hawkr.seller.v1alpha1.KYCApplication.outstanding_issues:type_name -> hawkr.seller.v1alpha1.KYCIssue
-	198, // 93: hawkr.seller.v1alpha1.KYCApplication.submit_time:type_name -> google.protobuf.Timestamp
-	198, // 94: hawkr.seller.v1alpha1.KYCApplication.decide_time:type_name -> google.protobuf.Timestamp
-	198, // 95: hawkr.seller.v1alpha1.KYCApplication.create_time:type_name -> google.protobuf.Timestamp
-	198, // 96: hawkr.seller.v1alpha1.KYCApplication.update_time:type_name -> google.protobuf.Timestamp
+	189, // 93: hawkr.seller.v1alpha1.KYCApplication.submit_time:type_name -> google.protobuf.Timestamp
+	189, // 94: hawkr.seller.v1alpha1.KYCApplication.decide_time:type_name -> google.protobuf.Timestamp
+	189, // 95: hawkr.seller.v1alpha1.KYCApplication.create_time:type_name -> google.protobuf.Timestamp
+	189, // 96: hawkr.seller.v1alpha1.KYCApplication.update_time:type_name -> google.protobuf.Timestamp
 	105, // 97: hawkr.seller.v1alpha1.SaveKYCDraftRequest.application:type_name -> hawkr.seller.v1alpha1.KYCApplication
-	200, // 98: hawkr.seller.v1alpha1.SaveKYCDraftRequest.update_mask:type_name -> google.protobuf.FieldMask
+	191, // 98: hawkr.seller.v1alpha1.SaveKYCDraftRequest.update_mask:type_name -> google.protobuf.FieldMask
 	105, // 99: hawkr.seller.v1alpha1.SaveKYCDraftResponse.application:type_name -> hawkr.seller.v1alpha1.KYCApplication
-	205, // 100: hawkr.seller.v1alpha1.PaymentAccount.status:type_name -> hawkr.payment.v1alpha1.PaymentAccountStatus
-	198, // 101: hawkr.seller.v1alpha1.PaymentAccount.fetch_time:type_name -> google.protobuf.Timestamp
+	196, // 100: hawkr.seller.v1alpha1.PaymentAccount.status:type_name -> hawkr.payment.v1alpha1.PaymentAccountStatus
+	189, // 101: hawkr.seller.v1alpha1.PaymentAccount.fetch_time:type_name -> google.protobuf.Timestamp
 	108, // 102: hawkr.seller.v1alpha1.GetMyPaymentAccountResponse.account:type_name -> hawkr.seller.v1alpha1.PaymentAccount
 	14,  // 103: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionRequest.destination:type_name -> hawkr.seller.v1alpha1.OnboardingReturnDestination
-	206, // 104: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionRequest.embedded_runtimes:type_name -> hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime
+	197, // 104: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionRequest.embedded_runtimes:type_name -> hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime
 	113, // 105: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionResponse.hosted:type_name -> hawkr.seller.v1alpha1.HostedOnboarding
 	114, // 106: hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionResponse.embedded:type_name -> hawkr.seller.v1alpha1.EmbeddedOnboarding
 	115, // 107: hawkr.seller.v1alpha1.EmbeddedOnboarding.stripe:type_name -> hawkr.seller.v1alpha1.StripeEmbeddedOnboarding
@@ -13122,25 +12596,25 @@ var file_hawkr_seller_v1alpha1_seller_proto_depIdxs = []int32{
 	33,  // 109: hawkr.seller.v1alpha1.SubmitKYCRequest.accepted_agreements:type_name -> hawkr.seller.v1alpha1.AgreementAcceptance
 	105, // 110: hawkr.seller.v1alpha1.SubmitKYCResponse.application:type_name -> hawkr.seller.v1alpha1.KYCApplication
 	105, // 111: hawkr.seller.v1alpha1.CancelKYCResponse.application:type_name -> hawkr.seller.v1alpha1.KYCApplication
-	204, // 112: hawkr.seller.v1alpha1.BusinessRegistration.setup_date:type_name -> google.type.Date
-	196, // 113: hawkr.seller.v1alpha1.BusinessRegistration.postal_address:type_name -> hawkr.common.v1alpha1.PostalAddress
+	195, // 112: hawkr.seller.v1alpha1.BusinessRegistration.setup_date:type_name -> google.type.Date
+	187, // 113: hawkr.seller.v1alpha1.BusinessRegistration.postal_address:type_name -> hawkr.common.v1alpha1.PostalAddress
 	122, // 114: hawkr.seller.v1alpha1.LookupBusinessRegistrationResponse.registration:type_name -> hawkr.seller.v1alpha1.BusinessRegistration
 	19,  // 115: hawkr.seller.v1alpha1.ContentRef.kind:type_name -> hawkr.seller.v1alpha1.ContentKind
 	20,  // 116: hawkr.seller.v1alpha1.ContentRef.snapshot_state:type_name -> hawkr.seller.v1alpha1.ContentSnapshotState
-	198, // 117: hawkr.seller.v1alpha1.ContentRef.authored_time:type_name -> google.protobuf.Timestamp
+	189, // 117: hawkr.seller.v1alpha1.ContentRef.authored_time:type_name -> google.protobuf.Timestamp
 	125, // 118: hawkr.seller.v1alpha1.ContentRef.forum_thread:type_name -> hawkr.seller.v1alpha1.ForumThreadLink
 	26,  // 119: hawkr.seller.v1alpha1.RemediationUnavailability.reason:type_name -> hawkr.seller.v1alpha1.RemediationUnavailableReason
-	199, // 120: hawkr.seller.v1alpha1.RemediationUnavailability.message:type_name -> google.rpc.LocalizedMessage
+	190, // 120: hawkr.seller.v1alpha1.RemediationUnavailability.message:type_name -> google.rpc.LocalizedMessage
 	28,  // 121: hawkr.seller.v1alpha1.AppealUnavailability.reason:type_name -> hawkr.seller.v1alpha1.AppealUnavailableReason
-	199, // 122: hawkr.seller.v1alpha1.AppealUnavailability.message:type_name -> google.rpc.LocalizedMessage
-	207, // 123: hawkr.seller.v1alpha1.MeasureFinding.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
+	190, // 122: hawkr.seller.v1alpha1.AppealUnavailability.message:type_name -> google.rpc.LocalizedMessage
+	198, // 123: hawkr.seller.v1alpha1.MeasureFinding.category:type_name -> hawkr.common.v1alpha1.PolicyCategory
 	15,  // 124: hawkr.seller.v1alpha1.MeasureFinding.severity:type_name -> hawkr.seller.v1alpha1.ViolationSeverity
-	198, // 125: hawkr.seller.v1alpha1.MeasureFinding.create_time:type_name -> google.protobuf.Timestamp
-	198, // 126: hawkr.seller.v1alpha1.MeasurePeriod.start_time:type_name -> google.protobuf.Timestamp
-	198, // 127: hawkr.seller.v1alpha1.MeasurePeriod.end_time:type_name -> google.protobuf.Timestamp
+	189, // 125: hawkr.seller.v1alpha1.MeasureFinding.create_time:type_name -> google.protobuf.Timestamp
+	189, // 126: hawkr.seller.v1alpha1.MeasurePeriod.start_time:type_name -> google.protobuf.Timestamp
+	189, // 127: hawkr.seller.v1alpha1.MeasurePeriod.end_time:type_name -> google.protobuf.Timestamp
 	25,  // 128: hawkr.seller.v1alpha1.MeasureRequest.state:type_name -> hawkr.seller.v1alpha1.MeasureRequestState
-	198, // 129: hawkr.seller.v1alpha1.MeasureRequest.submit_time:type_name -> google.protobuf.Timestamp
-	198, // 130: hawkr.seller.v1alpha1.MeasureRequest.decide_time:type_name -> google.protobuf.Timestamp
+	189, // 129: hawkr.seller.v1alpha1.MeasureRequest.submit_time:type_name -> google.protobuf.Timestamp
+	189, // 130: hawkr.seller.v1alpha1.MeasureRequest.decide_time:type_name -> google.protobuf.Timestamp
 	29,  // 131: hawkr.seller.v1alpha1.MeasureRequest.close_cause:type_name -> hawkr.seller.v1alpha1.MeasureRequestCloseCause
 	24,  // 132: hawkr.seller.v1alpha1.MeasureRequest.kind:type_name -> hawkr.seller.v1alpha1.MeasureRequestKind
 	18,  // 133: hawkr.seller.v1alpha1.Measure.kind:type_name -> hawkr.seller.v1alpha1.MeasureKind
@@ -13149,14 +12623,14 @@ var file_hawkr_seller_v1alpha1_seller_proto_depIdxs = []int32{
 	22,  // 136: hawkr.seller.v1alpha1.Measure.risk_ground:type_name -> hawkr.seller.v1alpha1.RiskGround
 	23,  // 137: hawkr.seller.v1alpha1.Measure.state:type_name -> hawkr.seller.v1alpha1.MeasureState
 	130, // 138: hawkr.seller.v1alpha1.Measure.period:type_name -> hawkr.seller.v1alpha1.MeasurePeriod
-	198, // 139: hawkr.seller.v1alpha1.Measure.create_time:type_name -> google.protobuf.Timestamp
+	189, // 139: hawkr.seller.v1alpha1.Measure.create_time:type_name -> google.protobuf.Timestamp
 	16,  // 140: hawkr.seller.v1alpha1.Measure.revoke_reason:type_name -> hawkr.seller.v1alpha1.RevokeReason
-	198, // 141: hawkr.seller.v1alpha1.Measure.next_remediation_time:type_name -> google.protobuf.Timestamp
-	208, // 142: hawkr.seller.v1alpha1.Measure.rejection_cooldown:type_name -> google.protobuf.Duration
+	189, // 141: hawkr.seller.v1alpha1.Measure.next_remediation_time:type_name -> google.protobuf.Timestamp
+	199, // 142: hawkr.seller.v1alpha1.Measure.rejection_cooldown:type_name -> google.protobuf.Duration
 	131, // 143: hawkr.seller.v1alpha1.Measure.requests:type_name -> hawkr.seller.v1alpha1.MeasureRequest
 	127, // 144: hawkr.seller.v1alpha1.Measure.remediation_unavailabilities:type_name -> hawkr.seller.v1alpha1.RemediationUnavailability
 	27,  // 145: hawkr.seller.v1alpha1.Measure.termination_ground:type_name -> hawkr.seller.v1alpha1.TerminationGround
-	198, // 146: hawkr.seller.v1alpha1.Measure.appeal_deadline_time:type_name -> google.protobuf.Timestamp
+	189, // 146: hawkr.seller.v1alpha1.Measure.appeal_deadline_time:type_name -> google.protobuf.Timestamp
 	128, // 147: hawkr.seller.v1alpha1.Measure.appeal_unavailabilities:type_name -> hawkr.seller.v1alpha1.AppealUnavailability
 	126, // 148: hawkr.seller.v1alpha1.Measure.contents:type_name -> hawkr.seller.v1alpha1.ContentRef
 	23,  // 149: hawkr.seller.v1alpha1.ListMyMeasuresRequest.state:type_name -> hawkr.seller.v1alpha1.MeasureState
@@ -13165,186 +12639,168 @@ var file_hawkr_seller_v1alpha1_seller_proto_depIdxs = []int32{
 	132, // 152: hawkr.seller.v1alpha1.SubmitAppealResponse.measure:type_name -> hawkr.seller.v1alpha1.Measure
 	132, // 153: hawkr.seller.v1alpha1.RequestRemediationResponse.measure:type_name -> hawkr.seller.v1alpha1.Measure
 	30,  // 154: hawkr.seller.v1alpha1.Inquiry.kind:type_name -> hawkr.seller.v1alpha1.InquiryKind
-	198, // 155: hawkr.seller.v1alpha1.Inquiry.create_time:type_name -> google.protobuf.Timestamp
+	189, // 155: hawkr.seller.v1alpha1.Inquiry.create_time:type_name -> google.protobuf.Timestamp
 	31,  // 156: hawkr.seller.v1alpha1.Inquiry.state:type_name -> hawkr.seller.v1alpha1.InquiryState
-	209, // 157: hawkr.seller.v1alpha1.Inquiry.reply_deadline:type_name -> hawkr.common.v1alpha1.Deadline
+	200, // 157: hawkr.seller.v1alpha1.Inquiry.reply_deadline:type_name -> hawkr.common.v1alpha1.Deadline
 	142, // 158: hawkr.seller.v1alpha1.Inquiry.reply:type_name -> hawkr.seller.v1alpha1.InquiryReply
-	198, // 159: hawkr.seller.v1alpha1.Inquiry.withdraw_time:type_name -> google.protobuf.Timestamp
+	189, // 159: hawkr.seller.v1alpha1.Inquiry.withdraw_time:type_name -> google.protobuf.Timestamp
 	32,  // 160: hawkr.seller.v1alpha1.InquiryReply.channel:type_name -> hawkr.seller.v1alpha1.InquiryReplyChannel
-	198, // 161: hawkr.seller.v1alpha1.InquiryReply.receive_time:type_name -> google.protobuf.Timestamp
+	189, // 161: hawkr.seller.v1alpha1.InquiryReply.receive_time:type_name -> google.protobuf.Timestamp
 	31,  // 162: hawkr.seller.v1alpha1.ListMyInquiriesRequest.state:type_name -> hawkr.seller.v1alpha1.InquiryState
 	141, // 163: hawkr.seller.v1alpha1.ListMyInquiriesResponse.inquiries:type_name -> hawkr.seller.v1alpha1.Inquiry
 	141, // 164: hawkr.seller.v1alpha1.GetMyInquiryResponse.inquiry:type_name -> hawkr.seller.v1alpha1.Inquiry
 	141, // 165: hawkr.seller.v1alpha1.ReplyToInquiryResponse.inquiry:type_name -> hawkr.seller.v1alpha1.Inquiry
-	197, // 166: hawkr.seller.v1alpha1.PublicStore.logo:type_name -> hawkr.common.v1alpha1.Image
-	197, // 167: hawkr.seller.v1alpha1.PublicStore.cover_image:type_name -> hawkr.common.v1alpha1.Image
-	198, // 168: hawkr.seller.v1alpha1.PublicStore.update_time:type_name -> google.protobuf.Timestamp
+	188, // 166: hawkr.seller.v1alpha1.PublicStore.logo:type_name -> hawkr.common.v1alpha1.Image
+	188, // 167: hawkr.seller.v1alpha1.PublicStore.cover_image:type_name -> hawkr.common.v1alpha1.Image
+	189, // 168: hawkr.seller.v1alpha1.PublicStore.update_time:type_name -> google.protobuf.Timestamp
 	149, // 169: hawkr.seller.v1alpha1.GetStoreResponse.store:type_name -> hawkr.seller.v1alpha1.PublicStore
 	150, // 170: hawkr.seller.v1alpha1.GetStoreResponse.stats:type_name -> hawkr.seller.v1alpha1.StoreStats
 	149, // 171: hawkr.seller.v1alpha1.ListStoresResponse.stores:type_name -> hawkr.seller.v1alpha1.PublicStore
-	210, // 172: hawkr.seller.v1alpha1.BatchGetStoresResponse.stores:type_name -> hawkr.common.v1alpha1.StoreCard
+	201, // 172: hawkr.seller.v1alpha1.BatchGetStoresResponse.stores:type_name -> hawkr.common.v1alpha1.StoreCard
 	34,  // 173: hawkr.seller.v1alpha1.GetSellerAgreementsResponse.agreements:type_name -> hawkr.seller.v1alpha1.SellerAgreement
 	167, // 174: hawkr.seller.v1alpha1.ListBlockedBuyersResponse.blocked_buyers:type_name -> hawkr.seller.v1alpha1.BlockedBuyer
 	85,  // 175: hawkr.seller.v1alpha1.BlockedBuyer.buyer:type_name -> hawkr.seller.v1alpha1.BuyerCard
-	198, // 176: hawkr.seller.v1alpha1.BlockedBuyer.create_time:type_name -> google.protobuf.Timestamp
+	189, // 176: hawkr.seller.v1alpha1.BlockedBuyer.create_time:type_name -> google.protobuf.Timestamp
 	1,   // 177: hawkr.seller.v1alpha1.PayoutStore.status:type_name -> hawkr.seller.v1alpha1.StoreStatus
 	108, // 178: hawkr.seller.v1alpha1.PayoutStore.payment_account:type_name -> hawkr.seller.v1alpha1.PaymentAccount
 	47,  // 179: hawkr.seller.v1alpha1.PayoutStore.payment_task:type_name -> hawkr.seller.v1alpha1.OnboardingTask
 	168, // 180: hawkr.seller.v1alpha1.GetMyPayoutStoresResponse.stores:type_name -> hawkr.seller.v1alpha1.PayoutStore
-	202, // 181: hawkr.seller.v1alpha1.PendingAmount.hold_reason:type_name -> hawkr.payment.v1alpha1.EarningsHoldReason
-	201, // 182: hawkr.seller.v1alpha1.PendingAmount.amount:type_name -> google.type.Money
-	201, // 183: hawkr.seller.v1alpha1.EarningsBalance.processing_amount:type_name -> google.type.Money
-	201, // 184: hawkr.seller.v1alpha1.EarningsBalance.pending_amount:type_name -> google.type.Money
+	193, // 181: hawkr.seller.v1alpha1.PendingAmount.hold_reason:type_name -> hawkr.payment.v1alpha1.EarningsHoldReason
+	192, // 182: hawkr.seller.v1alpha1.PendingAmount.amount:type_name -> google.type.Money
+	192, // 183: hawkr.seller.v1alpha1.EarningsBalance.processing_amount:type_name -> google.type.Money
+	192, // 184: hawkr.seller.v1alpha1.EarningsBalance.pending_amount:type_name -> google.type.Money
 	171, // 185: hawkr.seller.v1alpha1.EarningsBalance.pending_amounts:type_name -> hawkr.seller.v1alpha1.PendingAmount
-	201, // 186: hawkr.seller.v1alpha1.EarningsBalance.held_amount:type_name -> google.type.Money
-	201, // 187: hawkr.seller.v1alpha1.EarningsBalance.owed_back_amount:type_name -> google.type.Money
+	192, // 186: hawkr.seller.v1alpha1.EarningsBalance.held_amount:type_name -> google.type.Money
+	192, // 187: hawkr.seller.v1alpha1.EarningsBalance.owed_back_amount:type_name -> google.type.Money
 	172, // 188: hawkr.seller.v1alpha1.GetMyEarningsBalancesResponse.balances:type_name -> hawkr.seller.v1alpha1.EarningsBalance
-	201, // 189: hawkr.seller.v1alpha1.EarningsSummary.order_payment_amount:type_name -> google.type.Money
-	201, // 190: hawkr.seller.v1alpha1.EarningsSummary.fee_amount:type_name -> google.type.Money
-	201, // 191: hawkr.seller.v1alpha1.EarningsSummary.refund_amount:type_name -> google.type.Money
-	201, // 192: hawkr.seller.v1alpha1.EarningsSummary.dispute_amount:type_name -> google.type.Money
-	201, // 193: hawkr.seller.v1alpha1.EarningsSummary.platform_covered_amount:type_name -> google.type.Money
-	201, // 194: hawkr.seller.v1alpha1.EarningsSummary.net_amount:type_name -> google.type.Money
-	201, // 195: hawkr.seller.v1alpha1.EarningsSummary.transferred_amount:type_name -> google.type.Money
+	192, // 189: hawkr.seller.v1alpha1.EarningsSummary.order_payment_amount:type_name -> google.type.Money
+	192, // 190: hawkr.seller.v1alpha1.EarningsSummary.fee_amount:type_name -> google.type.Money
+	192, // 191: hawkr.seller.v1alpha1.EarningsSummary.refund_amount:type_name -> google.type.Money
+	192, // 192: hawkr.seller.v1alpha1.EarningsSummary.dispute_amount:type_name -> google.type.Money
+	192, // 193: hawkr.seller.v1alpha1.EarningsSummary.platform_covered_amount:type_name -> google.type.Money
+	192, // 194: hawkr.seller.v1alpha1.EarningsSummary.net_amount:type_name -> google.type.Money
+	192, // 195: hawkr.seller.v1alpha1.EarningsSummary.transferred_amount:type_name -> google.type.Money
 	175, // 196: hawkr.seller.v1alpha1.GetMyEarningsSummaryResponse.summaries:type_name -> hawkr.seller.v1alpha1.EarningsSummary
-	211, // 197: hawkr.seller.v1alpha1.EarningsEntry.source:type_name -> hawkr.payment.v1alpha1.EarningsEntrySource
-	212, // 198: hawkr.seller.v1alpha1.EarningsEntry.kind:type_name -> hawkr.payment.v1alpha1.EarningsEntryKind
-	201, // 199: hawkr.seller.v1alpha1.EarningsEntry.gross_amount:type_name -> google.type.Money
-	201, // 200: hawkr.seller.v1alpha1.EarningsEntry.fee_amount:type_name -> google.type.Money
-	201, // 201: hawkr.seller.v1alpha1.EarningsEntry.net_amount:type_name -> google.type.Money
-	201, // 202: hawkr.seller.v1alpha1.EarningsEntry.order_amount:type_name -> google.type.Money
-	198, // 203: hawkr.seller.v1alpha1.EarningsEntry.record_time:type_name -> google.protobuf.Timestamp
-	198, // 204: hawkr.seller.v1alpha1.EarningsEntry.occur_time:type_name -> google.protobuf.Timestamp
+	202, // 197: hawkr.seller.v1alpha1.EarningsEntry.source:type_name -> hawkr.payment.v1alpha1.EarningsEntrySource
+	203, // 198: hawkr.seller.v1alpha1.EarningsEntry.kind:type_name -> hawkr.payment.v1alpha1.EarningsEntryKind
+	192, // 199: hawkr.seller.v1alpha1.EarningsEntry.gross_amount:type_name -> google.type.Money
+	192, // 200: hawkr.seller.v1alpha1.EarningsEntry.fee_amount:type_name -> google.type.Money
+	192, // 201: hawkr.seller.v1alpha1.EarningsEntry.net_amount:type_name -> google.type.Money
+	192, // 202: hawkr.seller.v1alpha1.EarningsEntry.order_amount:type_name -> google.type.Money
+	189, // 203: hawkr.seller.v1alpha1.EarningsEntry.record_time:type_name -> google.protobuf.Timestamp
+	189, // 204: hawkr.seller.v1alpha1.EarningsEntry.occur_time:type_name -> google.protobuf.Timestamp
 	178, // 205: hawkr.seller.v1alpha1.ListMyEarningsEntriesResponse.entries:type_name -> hawkr.seller.v1alpha1.EarningsEntry
-	213, // 206: hawkr.seller.v1alpha1.PayoutTransfer.kind:type_name -> hawkr.payment.v1alpha1.PayoutTransferKind
-	201, // 207: hawkr.seller.v1alpha1.PayoutTransfer.amount:type_name -> google.type.Money
-	198, // 208: hawkr.seller.v1alpha1.PayoutTransfer.transfer_time:type_name -> google.protobuf.Timestamp
+	204, // 206: hawkr.seller.v1alpha1.PayoutTransfer.kind:type_name -> hawkr.payment.v1alpha1.PayoutTransferKind
+	192, // 207: hawkr.seller.v1alpha1.PayoutTransfer.amount:type_name -> google.type.Money
+	189, // 208: hawkr.seller.v1alpha1.PayoutTransfer.transfer_time:type_name -> google.protobuf.Timestamp
 	181, // 209: hawkr.seller.v1alpha1.ListMyPayoutTransfersResponse.transfers:type_name -> hawkr.seller.v1alpha1.PayoutTransfer
-	206, // 210: hawkr.seller.v1alpha1.CreatePayoutViewSessionRequest.embedded_runtimes:type_name -> hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime
+	197, // 210: hawkr.seller.v1alpha1.CreatePayoutViewSessionRequest.embedded_runtimes:type_name -> hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime
 	186, // 211: hawkr.seller.v1alpha1.CreatePayoutViewSessionResponse.stripe:type_name -> hawkr.seller.v1alpha1.StripePayoutView
-	108, // 212: hawkr.seller.v1alpha1.ClosedStorePayout.payment_account:type_name -> hawkr.seller.v1alpha1.PaymentAccount
-	47,  // 213: hawkr.seller.v1alpha1.ClosedStorePayout.payment_task:type_name -> hawkr.seller.v1alpha1.OnboardingTask
-	187, // 214: hawkr.seller.v1alpha1.GetMyClosedStorePayoutsResponse.stores:type_name -> hawkr.seller.v1alpha1.ClosedStorePayout
-	206, // 215: hawkr.seller.v1alpha1.CreateClosedStorePaymentOnboardingSessionRequest.embedded_runtimes:type_name -> hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime
-	113, // 216: hawkr.seller.v1alpha1.CreateClosedStorePaymentOnboardingSessionResponse.hosted:type_name -> hawkr.seller.v1alpha1.HostedOnboarding
-	114, // 217: hawkr.seller.v1alpha1.CreateClosedStorePaymentOnboardingSessionResponse.embedded:type_name -> hawkr.seller.v1alpha1.EmbeddedOnboarding
-	201, // 218: hawkr.seller.v1alpha1.GetClosedStoreOrderEarningsResponse.net_amount:type_name -> google.type.Money
-	201, // 219: hawkr.seller.v1alpha1.GetClosedStoreOrderEarningsResponse.outstanding_amount:type_name -> google.type.Money
-	202, // 220: hawkr.seller.v1alpha1.GetClosedStoreOrderEarningsResponse.hold_reason:type_name -> hawkr.payment.v1alpha1.EarningsHoldReason
-	52,  // 221: hawkr.seller.v1alpha1.GetClosedStoreOrderEarningsResponse.disputes:type_name -> hawkr.seller.v1alpha1.OrderDispute
-	37,  // 222: hawkr.seller.v1alpha1.SellerAppService.ApplyStore:input_type -> hawkr.seller.v1alpha1.ApplyStoreRequest
-	39,  // 223: hawkr.seller.v1alpha1.SellerAppService.GetMyStoreOpening:input_type -> hawkr.seller.v1alpha1.GetMyStoreOpeningRequest
-	42,  // 224: hawkr.seller.v1alpha1.SellerAppService.GetMyStore:input_type -> hawkr.seller.v1alpha1.GetMyStoreRequest
-	45,  // 225: hawkr.seller.v1alpha1.SellerAppService.GetMyOnboarding:input_type -> hawkr.seller.v1alpha1.GetMyOnboardingRequest
-	53,  // 226: hawkr.seller.v1alpha1.SellerAppService.RefreshMyPaymentAccount:input_type -> hawkr.seller.v1alpha1.RefreshMyPaymentAccountRequest
-	48,  // 227: hawkr.seller.v1alpha1.SellerAppService.UpdateMyStore:input_type -> hawkr.seller.v1alpha1.UpdateMyStoreRequest
-	55,  // 228: hawkr.seller.v1alpha1.SellerAppService.CompleteMyStoreOnboarding:input_type -> hawkr.seller.v1alpha1.CompleteMyStoreOnboardingRequest
-	71,  // 229: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingProfiles:input_type -> hawkr.seller.v1alpha1.ListMyShippingProfilesRequest
-	73,  // 230: hawkr.seller.v1alpha1.SellerAppService.GetMyShippingProfile:input_type -> hawkr.seller.v1alpha1.GetMyShippingProfileRequest
-	75,  // 231: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingProfile:input_type -> hawkr.seller.v1alpha1.CreateMyShippingProfileRequest
-	77,  // 232: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingProfile:input_type -> hawkr.seller.v1alpha1.UpdateMyShippingProfileRequest
-	79,  // 233: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingProfile:input_type -> hawkr.seller.v1alpha1.DeleteMyShippingProfileRequest
-	81,  // 234: hawkr.seller.v1alpha1.SellerAppService.ListShippingZoneTemplates:input_type -> hawkr.seller.v1alpha1.ListShippingZoneTemplatesRequest
-	62,  // 235: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingOptions:input_type -> hawkr.seller.v1alpha1.ListMyShippingOptionsRequest
-	64,  // 236: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingOption:input_type -> hawkr.seller.v1alpha1.CreateMyShippingOptionRequest
-	66,  // 237: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingOption:input_type -> hawkr.seller.v1alpha1.UpdateMyShippingOptionRequest
-	68,  // 238: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingOption:input_type -> hawkr.seller.v1alpha1.DeleteMyShippingOptionRequest
-	83,  // 239: hawkr.seller.v1alpha1.SellerAppService.ListMyFollowers:input_type -> hawkr.seller.v1alpha1.ListMyFollowersRequest
-	87,  // 240: hawkr.seller.v1alpha1.SellerAppService.GetMyDashboard:input_type -> hawkr.seller.v1alpha1.GetMyDashboardRequest
-	96,  // 241: hawkr.seller.v1alpha1.SellerAppService.CloseMyStore:input_type -> hawkr.seller.v1alpha1.CloseMyStoreRequest
-	98,  // 242: hawkr.seller.v1alpha1.SellerAppService.CancelMyStoreClosing:input_type -> hawkr.seller.v1alpha1.CancelMyStoreClosingRequest
-	106, // 243: hawkr.seller.v1alpha1.SellerAppService.SaveKYCDraft:input_type -> hawkr.seller.v1alpha1.SaveKYCDraftRequest
-	116, // 244: hawkr.seller.v1alpha1.SellerAppService.GetMyKYC:input_type -> hawkr.seller.v1alpha1.GetMyKYCRequest
-	118, // 245: hawkr.seller.v1alpha1.SellerAppService.SubmitKYC:input_type -> hawkr.seller.v1alpha1.SubmitKYCRequest
-	120, // 246: hawkr.seller.v1alpha1.SellerAppService.CancelKYC:input_type -> hawkr.seller.v1alpha1.CancelKYCRequest
-	109, // 247: hawkr.seller.v1alpha1.SellerAppService.GetMyPaymentAccount:input_type -> hawkr.seller.v1alpha1.GetMyPaymentAccountRequest
-	50,  // 248: hawkr.seller.v1alpha1.SellerAppService.GetMyOrderEarnings:input_type -> hawkr.seller.v1alpha1.GetMyOrderEarningsRequest
-	111, // 249: hawkr.seller.v1alpha1.SellerAppService.CreatePaymentOnboardingSession:input_type -> hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionRequest
-	123, // 250: hawkr.seller.v1alpha1.SellerAppService.LookupBusinessRegistration:input_type -> hawkr.seller.v1alpha1.LookupBusinessRegistrationRequest
-	169, // 251: hawkr.seller.v1alpha1.SellerAppService.GetMyPayoutStores:input_type -> hawkr.seller.v1alpha1.GetMyPayoutStoresRequest
-	173, // 252: hawkr.seller.v1alpha1.SellerAppService.GetMyEarningsBalances:input_type -> hawkr.seller.v1alpha1.GetMyEarningsBalancesRequest
-	176, // 253: hawkr.seller.v1alpha1.SellerAppService.GetMyEarningsSummary:input_type -> hawkr.seller.v1alpha1.GetMyEarningsSummaryRequest
-	179, // 254: hawkr.seller.v1alpha1.SellerAppService.ListMyEarningsEntries:input_type -> hawkr.seller.v1alpha1.ListMyEarningsEntriesRequest
-	182, // 255: hawkr.seller.v1alpha1.SellerAppService.ListMyPayoutTransfers:input_type -> hawkr.seller.v1alpha1.ListMyPayoutTransfersRequest
-	184, // 256: hawkr.seller.v1alpha1.SellerAppService.CreatePayoutViewSession:input_type -> hawkr.seller.v1alpha1.CreatePayoutViewSessionRequest
-	188, // 257: hawkr.seller.v1alpha1.SellerAppService.GetMyClosedStorePayouts:input_type -> hawkr.seller.v1alpha1.GetMyClosedStorePayoutsRequest
-	190, // 258: hawkr.seller.v1alpha1.SellerAppService.CreateClosedStorePaymentOnboardingSession:input_type -> hawkr.seller.v1alpha1.CreateClosedStorePaymentOnboardingSessionRequest
-	192, // 259: hawkr.seller.v1alpha1.SellerAppService.RefreshClosedStorePaymentAccount:input_type -> hawkr.seller.v1alpha1.RefreshClosedStorePaymentAccountRequest
-	194, // 260: hawkr.seller.v1alpha1.SellerAppService.GetClosedStoreOrderEarnings:input_type -> hawkr.seller.v1alpha1.GetClosedStoreOrderEarningsRequest
-	133, // 261: hawkr.seller.v1alpha1.SellerAppService.ListMyMeasures:input_type -> hawkr.seller.v1alpha1.ListMyMeasuresRequest
-	135, // 262: hawkr.seller.v1alpha1.SellerAppService.GetMyMeasure:input_type -> hawkr.seller.v1alpha1.GetMyMeasureRequest
-	137, // 263: hawkr.seller.v1alpha1.SellerAppService.SubmitAppeal:input_type -> hawkr.seller.v1alpha1.SubmitAppealRequest
-	139, // 264: hawkr.seller.v1alpha1.SellerAppService.RequestRemediation:input_type -> hawkr.seller.v1alpha1.RequestRemediationRequest
-	143, // 265: hawkr.seller.v1alpha1.SellerAppService.ListMyInquiries:input_type -> hawkr.seller.v1alpha1.ListMyInquiriesRequest
-	145, // 266: hawkr.seller.v1alpha1.SellerAppService.GetMyInquiry:input_type -> hawkr.seller.v1alpha1.GetMyInquiryRequest
-	147, // 267: hawkr.seller.v1alpha1.SellerAppService.ReplyToInquiry:input_type -> hawkr.seller.v1alpha1.ReplyToInquiryRequest
-	161, // 268: hawkr.seller.v1alpha1.SellerAppService.BlockBuyer:input_type -> hawkr.seller.v1alpha1.BlockBuyerRequest
-	163, // 269: hawkr.seller.v1alpha1.SellerAppService.UnblockBuyer:input_type -> hawkr.seller.v1alpha1.UnblockBuyerRequest
-	165, // 270: hawkr.seller.v1alpha1.SellerAppService.ListBlockedBuyers:input_type -> hawkr.seller.v1alpha1.ListBlockedBuyersRequest
-	151, // 271: hawkr.seller.v1alpha1.SellerPublicService.GetStore:input_type -> hawkr.seller.v1alpha1.GetStoreRequest
-	153, // 272: hawkr.seller.v1alpha1.SellerPublicService.ListStores:input_type -> hawkr.seller.v1alpha1.ListStoresRequest
-	155, // 273: hawkr.seller.v1alpha1.SellerPublicService.BatchGetStores:input_type -> hawkr.seller.v1alpha1.BatchGetStoresRequest
-	157, // 274: hawkr.seller.v1alpha1.SellerPublicService.GetSellerAgreements:input_type -> hawkr.seller.v1alpha1.GetSellerAgreementsRequest
-	159, // 275: hawkr.seller.v1alpha1.SellerPublicService.RecordProductView:input_type -> hawkr.seller.v1alpha1.RecordProductViewRequest
-	38,  // 276: hawkr.seller.v1alpha1.SellerAppService.ApplyStore:output_type -> hawkr.seller.v1alpha1.ApplyStoreResponse
-	40,  // 277: hawkr.seller.v1alpha1.SellerAppService.GetMyStoreOpening:output_type -> hawkr.seller.v1alpha1.GetMyStoreOpeningResponse
-	43,  // 278: hawkr.seller.v1alpha1.SellerAppService.GetMyStore:output_type -> hawkr.seller.v1alpha1.GetMyStoreResponse
-	46,  // 279: hawkr.seller.v1alpha1.SellerAppService.GetMyOnboarding:output_type -> hawkr.seller.v1alpha1.GetMyOnboardingResponse
-	54,  // 280: hawkr.seller.v1alpha1.SellerAppService.RefreshMyPaymentAccount:output_type -> hawkr.seller.v1alpha1.RefreshMyPaymentAccountResponse
-	49,  // 281: hawkr.seller.v1alpha1.SellerAppService.UpdateMyStore:output_type -> hawkr.seller.v1alpha1.UpdateMyStoreResponse
-	56,  // 282: hawkr.seller.v1alpha1.SellerAppService.CompleteMyStoreOnboarding:output_type -> hawkr.seller.v1alpha1.CompleteMyStoreOnboardingResponse
-	72,  // 283: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingProfiles:output_type -> hawkr.seller.v1alpha1.ListMyShippingProfilesResponse
-	74,  // 284: hawkr.seller.v1alpha1.SellerAppService.GetMyShippingProfile:output_type -> hawkr.seller.v1alpha1.GetMyShippingProfileResponse
-	76,  // 285: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingProfile:output_type -> hawkr.seller.v1alpha1.CreateMyShippingProfileResponse
-	78,  // 286: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingProfile:output_type -> hawkr.seller.v1alpha1.UpdateMyShippingProfileResponse
-	80,  // 287: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingProfile:output_type -> hawkr.seller.v1alpha1.DeleteMyShippingProfileResponse
-	82,  // 288: hawkr.seller.v1alpha1.SellerAppService.ListShippingZoneTemplates:output_type -> hawkr.seller.v1alpha1.ListShippingZoneTemplatesResponse
-	63,  // 289: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingOptions:output_type -> hawkr.seller.v1alpha1.ListMyShippingOptionsResponse
-	65,  // 290: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingOption:output_type -> hawkr.seller.v1alpha1.CreateMyShippingOptionResponse
-	67,  // 291: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingOption:output_type -> hawkr.seller.v1alpha1.UpdateMyShippingOptionResponse
-	69,  // 292: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingOption:output_type -> hawkr.seller.v1alpha1.DeleteMyShippingOptionResponse
-	84,  // 293: hawkr.seller.v1alpha1.SellerAppService.ListMyFollowers:output_type -> hawkr.seller.v1alpha1.ListMyFollowersResponse
-	88,  // 294: hawkr.seller.v1alpha1.SellerAppService.GetMyDashboard:output_type -> hawkr.seller.v1alpha1.GetMyDashboardResponse
-	97,  // 295: hawkr.seller.v1alpha1.SellerAppService.CloseMyStore:output_type -> hawkr.seller.v1alpha1.CloseMyStoreResponse
-	99,  // 296: hawkr.seller.v1alpha1.SellerAppService.CancelMyStoreClosing:output_type -> hawkr.seller.v1alpha1.CancelMyStoreClosingResponse
-	107, // 297: hawkr.seller.v1alpha1.SellerAppService.SaveKYCDraft:output_type -> hawkr.seller.v1alpha1.SaveKYCDraftResponse
-	117, // 298: hawkr.seller.v1alpha1.SellerAppService.GetMyKYC:output_type -> hawkr.seller.v1alpha1.GetMyKYCResponse
-	119, // 299: hawkr.seller.v1alpha1.SellerAppService.SubmitKYC:output_type -> hawkr.seller.v1alpha1.SubmitKYCResponse
-	121, // 300: hawkr.seller.v1alpha1.SellerAppService.CancelKYC:output_type -> hawkr.seller.v1alpha1.CancelKYCResponse
-	110, // 301: hawkr.seller.v1alpha1.SellerAppService.GetMyPaymentAccount:output_type -> hawkr.seller.v1alpha1.GetMyPaymentAccountResponse
-	51,  // 302: hawkr.seller.v1alpha1.SellerAppService.GetMyOrderEarnings:output_type -> hawkr.seller.v1alpha1.GetMyOrderEarningsResponse
-	112, // 303: hawkr.seller.v1alpha1.SellerAppService.CreatePaymentOnboardingSession:output_type -> hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionResponse
-	124, // 304: hawkr.seller.v1alpha1.SellerAppService.LookupBusinessRegistration:output_type -> hawkr.seller.v1alpha1.LookupBusinessRegistrationResponse
-	170, // 305: hawkr.seller.v1alpha1.SellerAppService.GetMyPayoutStores:output_type -> hawkr.seller.v1alpha1.GetMyPayoutStoresResponse
-	174, // 306: hawkr.seller.v1alpha1.SellerAppService.GetMyEarningsBalances:output_type -> hawkr.seller.v1alpha1.GetMyEarningsBalancesResponse
-	177, // 307: hawkr.seller.v1alpha1.SellerAppService.GetMyEarningsSummary:output_type -> hawkr.seller.v1alpha1.GetMyEarningsSummaryResponse
-	180, // 308: hawkr.seller.v1alpha1.SellerAppService.ListMyEarningsEntries:output_type -> hawkr.seller.v1alpha1.ListMyEarningsEntriesResponse
-	183, // 309: hawkr.seller.v1alpha1.SellerAppService.ListMyPayoutTransfers:output_type -> hawkr.seller.v1alpha1.ListMyPayoutTransfersResponse
-	185, // 310: hawkr.seller.v1alpha1.SellerAppService.CreatePayoutViewSession:output_type -> hawkr.seller.v1alpha1.CreatePayoutViewSessionResponse
-	189, // 311: hawkr.seller.v1alpha1.SellerAppService.GetMyClosedStorePayouts:output_type -> hawkr.seller.v1alpha1.GetMyClosedStorePayoutsResponse
-	191, // 312: hawkr.seller.v1alpha1.SellerAppService.CreateClosedStorePaymentOnboardingSession:output_type -> hawkr.seller.v1alpha1.CreateClosedStorePaymentOnboardingSessionResponse
-	193, // 313: hawkr.seller.v1alpha1.SellerAppService.RefreshClosedStorePaymentAccount:output_type -> hawkr.seller.v1alpha1.RefreshClosedStorePaymentAccountResponse
-	195, // 314: hawkr.seller.v1alpha1.SellerAppService.GetClosedStoreOrderEarnings:output_type -> hawkr.seller.v1alpha1.GetClosedStoreOrderEarningsResponse
-	134, // 315: hawkr.seller.v1alpha1.SellerAppService.ListMyMeasures:output_type -> hawkr.seller.v1alpha1.ListMyMeasuresResponse
-	136, // 316: hawkr.seller.v1alpha1.SellerAppService.GetMyMeasure:output_type -> hawkr.seller.v1alpha1.GetMyMeasureResponse
-	138, // 317: hawkr.seller.v1alpha1.SellerAppService.SubmitAppeal:output_type -> hawkr.seller.v1alpha1.SubmitAppealResponse
-	140, // 318: hawkr.seller.v1alpha1.SellerAppService.RequestRemediation:output_type -> hawkr.seller.v1alpha1.RequestRemediationResponse
-	144, // 319: hawkr.seller.v1alpha1.SellerAppService.ListMyInquiries:output_type -> hawkr.seller.v1alpha1.ListMyInquiriesResponse
-	146, // 320: hawkr.seller.v1alpha1.SellerAppService.GetMyInquiry:output_type -> hawkr.seller.v1alpha1.GetMyInquiryResponse
-	148, // 321: hawkr.seller.v1alpha1.SellerAppService.ReplyToInquiry:output_type -> hawkr.seller.v1alpha1.ReplyToInquiryResponse
-	162, // 322: hawkr.seller.v1alpha1.SellerAppService.BlockBuyer:output_type -> hawkr.seller.v1alpha1.BlockBuyerResponse
-	164, // 323: hawkr.seller.v1alpha1.SellerAppService.UnblockBuyer:output_type -> hawkr.seller.v1alpha1.UnblockBuyerResponse
-	166, // 324: hawkr.seller.v1alpha1.SellerAppService.ListBlockedBuyers:output_type -> hawkr.seller.v1alpha1.ListBlockedBuyersResponse
-	152, // 325: hawkr.seller.v1alpha1.SellerPublicService.GetStore:output_type -> hawkr.seller.v1alpha1.GetStoreResponse
-	154, // 326: hawkr.seller.v1alpha1.SellerPublicService.ListStores:output_type -> hawkr.seller.v1alpha1.ListStoresResponse
-	156, // 327: hawkr.seller.v1alpha1.SellerPublicService.BatchGetStores:output_type -> hawkr.seller.v1alpha1.BatchGetStoresResponse
-	158, // 328: hawkr.seller.v1alpha1.SellerPublicService.GetSellerAgreements:output_type -> hawkr.seller.v1alpha1.GetSellerAgreementsResponse
-	160, // 329: hawkr.seller.v1alpha1.SellerPublicService.RecordProductView:output_type -> hawkr.seller.v1alpha1.RecordProductViewResponse
-	276, // [276:330] is the sub-list for method output_type
-	222, // [222:276] is the sub-list for method input_type
-	222, // [222:222] is the sub-list for extension type_name
-	222, // [222:222] is the sub-list for extension extendee
-	0,   // [0:222] is the sub-list for field type_name
+	37,  // 212: hawkr.seller.v1alpha1.SellerAppService.ApplyStore:input_type -> hawkr.seller.v1alpha1.ApplyStoreRequest
+	39,  // 213: hawkr.seller.v1alpha1.SellerAppService.GetMyStoreOpening:input_type -> hawkr.seller.v1alpha1.GetMyStoreOpeningRequest
+	42,  // 214: hawkr.seller.v1alpha1.SellerAppService.GetMyStore:input_type -> hawkr.seller.v1alpha1.GetMyStoreRequest
+	45,  // 215: hawkr.seller.v1alpha1.SellerAppService.GetMyOnboarding:input_type -> hawkr.seller.v1alpha1.GetMyOnboardingRequest
+	53,  // 216: hawkr.seller.v1alpha1.SellerAppService.RefreshMyPaymentAccount:input_type -> hawkr.seller.v1alpha1.RefreshMyPaymentAccountRequest
+	48,  // 217: hawkr.seller.v1alpha1.SellerAppService.UpdateMyStore:input_type -> hawkr.seller.v1alpha1.UpdateMyStoreRequest
+	55,  // 218: hawkr.seller.v1alpha1.SellerAppService.CompleteMyStoreOnboarding:input_type -> hawkr.seller.v1alpha1.CompleteMyStoreOnboardingRequest
+	71,  // 219: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingProfiles:input_type -> hawkr.seller.v1alpha1.ListMyShippingProfilesRequest
+	73,  // 220: hawkr.seller.v1alpha1.SellerAppService.GetMyShippingProfile:input_type -> hawkr.seller.v1alpha1.GetMyShippingProfileRequest
+	75,  // 221: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingProfile:input_type -> hawkr.seller.v1alpha1.CreateMyShippingProfileRequest
+	77,  // 222: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingProfile:input_type -> hawkr.seller.v1alpha1.UpdateMyShippingProfileRequest
+	79,  // 223: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingProfile:input_type -> hawkr.seller.v1alpha1.DeleteMyShippingProfileRequest
+	81,  // 224: hawkr.seller.v1alpha1.SellerAppService.ListShippingZoneTemplates:input_type -> hawkr.seller.v1alpha1.ListShippingZoneTemplatesRequest
+	62,  // 225: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingOptions:input_type -> hawkr.seller.v1alpha1.ListMyShippingOptionsRequest
+	64,  // 226: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingOption:input_type -> hawkr.seller.v1alpha1.CreateMyShippingOptionRequest
+	66,  // 227: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingOption:input_type -> hawkr.seller.v1alpha1.UpdateMyShippingOptionRequest
+	68,  // 228: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingOption:input_type -> hawkr.seller.v1alpha1.DeleteMyShippingOptionRequest
+	83,  // 229: hawkr.seller.v1alpha1.SellerAppService.ListMyFollowers:input_type -> hawkr.seller.v1alpha1.ListMyFollowersRequest
+	87,  // 230: hawkr.seller.v1alpha1.SellerAppService.GetMyDashboard:input_type -> hawkr.seller.v1alpha1.GetMyDashboardRequest
+	96,  // 231: hawkr.seller.v1alpha1.SellerAppService.CloseMyStore:input_type -> hawkr.seller.v1alpha1.CloseMyStoreRequest
+	98,  // 232: hawkr.seller.v1alpha1.SellerAppService.CancelMyStoreClosing:input_type -> hawkr.seller.v1alpha1.CancelMyStoreClosingRequest
+	106, // 233: hawkr.seller.v1alpha1.SellerAppService.SaveKYCDraft:input_type -> hawkr.seller.v1alpha1.SaveKYCDraftRequest
+	116, // 234: hawkr.seller.v1alpha1.SellerAppService.GetMyKYC:input_type -> hawkr.seller.v1alpha1.GetMyKYCRequest
+	118, // 235: hawkr.seller.v1alpha1.SellerAppService.SubmitKYC:input_type -> hawkr.seller.v1alpha1.SubmitKYCRequest
+	120, // 236: hawkr.seller.v1alpha1.SellerAppService.CancelKYC:input_type -> hawkr.seller.v1alpha1.CancelKYCRequest
+	109, // 237: hawkr.seller.v1alpha1.SellerAppService.GetMyPaymentAccount:input_type -> hawkr.seller.v1alpha1.GetMyPaymentAccountRequest
+	50,  // 238: hawkr.seller.v1alpha1.SellerAppService.GetMyOrderEarnings:input_type -> hawkr.seller.v1alpha1.GetMyOrderEarningsRequest
+	111, // 239: hawkr.seller.v1alpha1.SellerAppService.CreatePaymentOnboardingSession:input_type -> hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionRequest
+	123, // 240: hawkr.seller.v1alpha1.SellerAppService.LookupBusinessRegistration:input_type -> hawkr.seller.v1alpha1.LookupBusinessRegistrationRequest
+	169, // 241: hawkr.seller.v1alpha1.SellerAppService.GetMyPayoutStores:input_type -> hawkr.seller.v1alpha1.GetMyPayoutStoresRequest
+	173, // 242: hawkr.seller.v1alpha1.SellerAppService.GetMyEarningsBalances:input_type -> hawkr.seller.v1alpha1.GetMyEarningsBalancesRequest
+	176, // 243: hawkr.seller.v1alpha1.SellerAppService.GetMyEarningsSummary:input_type -> hawkr.seller.v1alpha1.GetMyEarningsSummaryRequest
+	179, // 244: hawkr.seller.v1alpha1.SellerAppService.ListMyEarningsEntries:input_type -> hawkr.seller.v1alpha1.ListMyEarningsEntriesRequest
+	182, // 245: hawkr.seller.v1alpha1.SellerAppService.ListMyPayoutTransfers:input_type -> hawkr.seller.v1alpha1.ListMyPayoutTransfersRequest
+	184, // 246: hawkr.seller.v1alpha1.SellerAppService.CreatePayoutViewSession:input_type -> hawkr.seller.v1alpha1.CreatePayoutViewSessionRequest
+	133, // 247: hawkr.seller.v1alpha1.SellerAppService.ListMyMeasures:input_type -> hawkr.seller.v1alpha1.ListMyMeasuresRequest
+	135, // 248: hawkr.seller.v1alpha1.SellerAppService.GetMyMeasure:input_type -> hawkr.seller.v1alpha1.GetMyMeasureRequest
+	137, // 249: hawkr.seller.v1alpha1.SellerAppService.SubmitAppeal:input_type -> hawkr.seller.v1alpha1.SubmitAppealRequest
+	139, // 250: hawkr.seller.v1alpha1.SellerAppService.RequestRemediation:input_type -> hawkr.seller.v1alpha1.RequestRemediationRequest
+	143, // 251: hawkr.seller.v1alpha1.SellerAppService.ListMyInquiries:input_type -> hawkr.seller.v1alpha1.ListMyInquiriesRequest
+	145, // 252: hawkr.seller.v1alpha1.SellerAppService.GetMyInquiry:input_type -> hawkr.seller.v1alpha1.GetMyInquiryRequest
+	147, // 253: hawkr.seller.v1alpha1.SellerAppService.ReplyToInquiry:input_type -> hawkr.seller.v1alpha1.ReplyToInquiryRequest
+	161, // 254: hawkr.seller.v1alpha1.SellerAppService.BlockBuyer:input_type -> hawkr.seller.v1alpha1.BlockBuyerRequest
+	163, // 255: hawkr.seller.v1alpha1.SellerAppService.UnblockBuyer:input_type -> hawkr.seller.v1alpha1.UnblockBuyerRequest
+	165, // 256: hawkr.seller.v1alpha1.SellerAppService.ListBlockedBuyers:input_type -> hawkr.seller.v1alpha1.ListBlockedBuyersRequest
+	151, // 257: hawkr.seller.v1alpha1.SellerPublicService.GetStore:input_type -> hawkr.seller.v1alpha1.GetStoreRequest
+	153, // 258: hawkr.seller.v1alpha1.SellerPublicService.ListStores:input_type -> hawkr.seller.v1alpha1.ListStoresRequest
+	155, // 259: hawkr.seller.v1alpha1.SellerPublicService.BatchGetStores:input_type -> hawkr.seller.v1alpha1.BatchGetStoresRequest
+	157, // 260: hawkr.seller.v1alpha1.SellerPublicService.GetSellerAgreements:input_type -> hawkr.seller.v1alpha1.GetSellerAgreementsRequest
+	159, // 261: hawkr.seller.v1alpha1.SellerPublicService.RecordProductView:input_type -> hawkr.seller.v1alpha1.RecordProductViewRequest
+	38,  // 262: hawkr.seller.v1alpha1.SellerAppService.ApplyStore:output_type -> hawkr.seller.v1alpha1.ApplyStoreResponse
+	40,  // 263: hawkr.seller.v1alpha1.SellerAppService.GetMyStoreOpening:output_type -> hawkr.seller.v1alpha1.GetMyStoreOpeningResponse
+	43,  // 264: hawkr.seller.v1alpha1.SellerAppService.GetMyStore:output_type -> hawkr.seller.v1alpha1.GetMyStoreResponse
+	46,  // 265: hawkr.seller.v1alpha1.SellerAppService.GetMyOnboarding:output_type -> hawkr.seller.v1alpha1.GetMyOnboardingResponse
+	54,  // 266: hawkr.seller.v1alpha1.SellerAppService.RefreshMyPaymentAccount:output_type -> hawkr.seller.v1alpha1.RefreshMyPaymentAccountResponse
+	49,  // 267: hawkr.seller.v1alpha1.SellerAppService.UpdateMyStore:output_type -> hawkr.seller.v1alpha1.UpdateMyStoreResponse
+	56,  // 268: hawkr.seller.v1alpha1.SellerAppService.CompleteMyStoreOnboarding:output_type -> hawkr.seller.v1alpha1.CompleteMyStoreOnboardingResponse
+	72,  // 269: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingProfiles:output_type -> hawkr.seller.v1alpha1.ListMyShippingProfilesResponse
+	74,  // 270: hawkr.seller.v1alpha1.SellerAppService.GetMyShippingProfile:output_type -> hawkr.seller.v1alpha1.GetMyShippingProfileResponse
+	76,  // 271: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingProfile:output_type -> hawkr.seller.v1alpha1.CreateMyShippingProfileResponse
+	78,  // 272: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingProfile:output_type -> hawkr.seller.v1alpha1.UpdateMyShippingProfileResponse
+	80,  // 273: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingProfile:output_type -> hawkr.seller.v1alpha1.DeleteMyShippingProfileResponse
+	82,  // 274: hawkr.seller.v1alpha1.SellerAppService.ListShippingZoneTemplates:output_type -> hawkr.seller.v1alpha1.ListShippingZoneTemplatesResponse
+	63,  // 275: hawkr.seller.v1alpha1.SellerAppService.ListMyShippingOptions:output_type -> hawkr.seller.v1alpha1.ListMyShippingOptionsResponse
+	65,  // 276: hawkr.seller.v1alpha1.SellerAppService.CreateMyShippingOption:output_type -> hawkr.seller.v1alpha1.CreateMyShippingOptionResponse
+	67,  // 277: hawkr.seller.v1alpha1.SellerAppService.UpdateMyShippingOption:output_type -> hawkr.seller.v1alpha1.UpdateMyShippingOptionResponse
+	69,  // 278: hawkr.seller.v1alpha1.SellerAppService.DeleteMyShippingOption:output_type -> hawkr.seller.v1alpha1.DeleteMyShippingOptionResponse
+	84,  // 279: hawkr.seller.v1alpha1.SellerAppService.ListMyFollowers:output_type -> hawkr.seller.v1alpha1.ListMyFollowersResponse
+	88,  // 280: hawkr.seller.v1alpha1.SellerAppService.GetMyDashboard:output_type -> hawkr.seller.v1alpha1.GetMyDashboardResponse
+	97,  // 281: hawkr.seller.v1alpha1.SellerAppService.CloseMyStore:output_type -> hawkr.seller.v1alpha1.CloseMyStoreResponse
+	99,  // 282: hawkr.seller.v1alpha1.SellerAppService.CancelMyStoreClosing:output_type -> hawkr.seller.v1alpha1.CancelMyStoreClosingResponse
+	107, // 283: hawkr.seller.v1alpha1.SellerAppService.SaveKYCDraft:output_type -> hawkr.seller.v1alpha1.SaveKYCDraftResponse
+	117, // 284: hawkr.seller.v1alpha1.SellerAppService.GetMyKYC:output_type -> hawkr.seller.v1alpha1.GetMyKYCResponse
+	119, // 285: hawkr.seller.v1alpha1.SellerAppService.SubmitKYC:output_type -> hawkr.seller.v1alpha1.SubmitKYCResponse
+	121, // 286: hawkr.seller.v1alpha1.SellerAppService.CancelKYC:output_type -> hawkr.seller.v1alpha1.CancelKYCResponse
+	110, // 287: hawkr.seller.v1alpha1.SellerAppService.GetMyPaymentAccount:output_type -> hawkr.seller.v1alpha1.GetMyPaymentAccountResponse
+	51,  // 288: hawkr.seller.v1alpha1.SellerAppService.GetMyOrderEarnings:output_type -> hawkr.seller.v1alpha1.GetMyOrderEarningsResponse
+	112, // 289: hawkr.seller.v1alpha1.SellerAppService.CreatePaymentOnboardingSession:output_type -> hawkr.seller.v1alpha1.CreatePaymentOnboardingSessionResponse
+	124, // 290: hawkr.seller.v1alpha1.SellerAppService.LookupBusinessRegistration:output_type -> hawkr.seller.v1alpha1.LookupBusinessRegistrationResponse
+	170, // 291: hawkr.seller.v1alpha1.SellerAppService.GetMyPayoutStores:output_type -> hawkr.seller.v1alpha1.GetMyPayoutStoresResponse
+	174, // 292: hawkr.seller.v1alpha1.SellerAppService.GetMyEarningsBalances:output_type -> hawkr.seller.v1alpha1.GetMyEarningsBalancesResponse
+	177, // 293: hawkr.seller.v1alpha1.SellerAppService.GetMyEarningsSummary:output_type -> hawkr.seller.v1alpha1.GetMyEarningsSummaryResponse
+	180, // 294: hawkr.seller.v1alpha1.SellerAppService.ListMyEarningsEntries:output_type -> hawkr.seller.v1alpha1.ListMyEarningsEntriesResponse
+	183, // 295: hawkr.seller.v1alpha1.SellerAppService.ListMyPayoutTransfers:output_type -> hawkr.seller.v1alpha1.ListMyPayoutTransfersResponse
+	185, // 296: hawkr.seller.v1alpha1.SellerAppService.CreatePayoutViewSession:output_type -> hawkr.seller.v1alpha1.CreatePayoutViewSessionResponse
+	134, // 297: hawkr.seller.v1alpha1.SellerAppService.ListMyMeasures:output_type -> hawkr.seller.v1alpha1.ListMyMeasuresResponse
+	136, // 298: hawkr.seller.v1alpha1.SellerAppService.GetMyMeasure:output_type -> hawkr.seller.v1alpha1.GetMyMeasureResponse
+	138, // 299: hawkr.seller.v1alpha1.SellerAppService.SubmitAppeal:output_type -> hawkr.seller.v1alpha1.SubmitAppealResponse
+	140, // 300: hawkr.seller.v1alpha1.SellerAppService.RequestRemediation:output_type -> hawkr.seller.v1alpha1.RequestRemediationResponse
+	144, // 301: hawkr.seller.v1alpha1.SellerAppService.ListMyInquiries:output_type -> hawkr.seller.v1alpha1.ListMyInquiriesResponse
+	146, // 302: hawkr.seller.v1alpha1.SellerAppService.GetMyInquiry:output_type -> hawkr.seller.v1alpha1.GetMyInquiryResponse
+	148, // 303: hawkr.seller.v1alpha1.SellerAppService.ReplyToInquiry:output_type -> hawkr.seller.v1alpha1.ReplyToInquiryResponse
+	162, // 304: hawkr.seller.v1alpha1.SellerAppService.BlockBuyer:output_type -> hawkr.seller.v1alpha1.BlockBuyerResponse
+	164, // 305: hawkr.seller.v1alpha1.SellerAppService.UnblockBuyer:output_type -> hawkr.seller.v1alpha1.UnblockBuyerResponse
+	166, // 306: hawkr.seller.v1alpha1.SellerAppService.ListBlockedBuyers:output_type -> hawkr.seller.v1alpha1.ListBlockedBuyersResponse
+	152, // 307: hawkr.seller.v1alpha1.SellerPublicService.GetStore:output_type -> hawkr.seller.v1alpha1.GetStoreResponse
+	154, // 308: hawkr.seller.v1alpha1.SellerPublicService.ListStores:output_type -> hawkr.seller.v1alpha1.ListStoresResponse
+	156, // 309: hawkr.seller.v1alpha1.SellerPublicService.BatchGetStores:output_type -> hawkr.seller.v1alpha1.BatchGetStoresResponse
+	158, // 310: hawkr.seller.v1alpha1.SellerPublicService.GetSellerAgreements:output_type -> hawkr.seller.v1alpha1.GetSellerAgreementsResponse
+	160, // 311: hawkr.seller.v1alpha1.SellerPublicService.RecordProductView:output_type -> hawkr.seller.v1alpha1.RecordProductViewResponse
+	262, // [262:312] is the sub-list for method output_type
+	212, // [212:262] is the sub-list for method input_type
+	212, // [212:212] is the sub-list for extension type_name
+	212, // [212:212] is the sub-list for extension extendee
+	0,   // [0:212] is the sub-list for field type_name
 }
 
 func init() { file_hawkr_seller_v1alpha1_seller_proto_init() }
@@ -13377,17 +12833,13 @@ func file_hawkr_seller_v1alpha1_seller_proto_init() {
 	file_hawkr_seller_v1alpha1_seller_proto_msgTypes[152].OneofWrappers = []any{
 		(*CreatePayoutViewSessionResponse_Stripe)(nil),
 	}
-	file_hawkr_seller_v1alpha1_seller_proto_msgTypes[158].OneofWrappers = []any{
-		(*CreateClosedStorePaymentOnboardingSessionResponse_Hosted)(nil),
-		(*CreateClosedStorePaymentOnboardingSessionResponse_Embedded)(nil),
-	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hawkr_seller_v1alpha1_seller_proto_rawDesc), len(file_hawkr_seller_v1alpha1_seller_proto_rawDesc)),
 			NumEnums:      33,
-			NumMessages:   163,
+			NumMessages:   154,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

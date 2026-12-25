@@ -2,11 +2,10 @@ import { Capability } from "@hawkr/api/gen/hawkr/delegation/v1alpha1/delegation_
 import type { DelegatedCapability } from "./state/session";
 
 export const DELEGATED_HIDDEN_HREFS: ReadonlySet<string> = new Set([
-	"/seller-center/wallet",
+	"/seller-center/earnings",
 	"/seller-center/preview",
 	"/seller-center/notifications",
 	"/seller/measures",
-	"/seller/payouts",
 	"/seller/inquiries",
 	"/seller-center/blocked-buyers",
 	"/seller-center/delegation-activity",

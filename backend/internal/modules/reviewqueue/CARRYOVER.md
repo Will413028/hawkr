@@ -10,6 +10,7 @@
 | 待辦另存一張表（SLA 紀錄）並在每個指令寫入 | 要凍結排序鍵、或讀取推導太慢 | 不成立：推導即時，成員與期限不會與來源狀態分歧；量測見設計 §6.5 | 先推導，慢了或要稽核時再實體化（出處：同上研究文件 §B1、§B2；ADR `2026-10-20-admin-review-queue.md`「考慮過的方案」的業界基準與「終局與觸發」） | 不另存；觸發條件寫在 ADR `2026-10-20-admin-review-queue.md`「終局與觸發」與設計 E12 |
 | 各來源的 Go 判定式（`Report.AwaitingTriage` 等）當待辦成員 | 規則只有一個家 | 不成立：成員與期限同時要給 SQL 排序，Go 與 SQL 兩份會分歧，而且這五個判定式在正式程式沒有呼叫者（ADR 2026-09-24 D3 修訂第 4 點） | 規則只放在一處，另一端讀它 | 規則在 seller 的 SQL 函式；五個沒有正式呼叫者的 Go 判定式（`Report.AwaitingTriage` 等）已刪除，指令用的 `State()`、`Open()`、`Availability()` 照舊，seller 的資料集測試拿 SQL 的成員比對它們 |
 | 整頁的 `InReadSnapshot`（唯讀 REPEATABLE READ） | 一次請求要跨多個語句讀到同一個快照 | 不成立：一支語句 | 單一語句的快照就夠 | 不用；`List` 不開 transaction（E8） |
+| 列上只帶主體 ID，顯示用的資料由入口向擁有者組裝（店名的做法） | 顯示值不參與排序與篩選 | 成立：收入明細不一致的兩個金額只用來顯示 | 規則相同 | 金額由 `httpapi/reviewqueue` 向 payment 讀，不加進三個來源共用的 `pub_review_item` 欄位 |
 
 ## 傳輸層的沿用盤點
 

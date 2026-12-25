@@ -46,10 +46,8 @@ test("protected route guards remain part of the same handoff policy", () => {
 		'[data-hk-page-content-ready="notifications"]',
 		'[data-hk-role-zone-ready="buyer"]',
 	]);
-	assert.deepEqual(routeContentReadySelectors("/seller-center/wallet"), [
-		'[data-hk-page-content-ready="seller-wallet"]',
-		'[data-hk-role-zone-ready="seller"]',
-		"[data-hk-seller-workspace-ready]",
+	assert.deepEqual(routeContentReadySelectors("/seller-center/earnings"), [
+		'[data-hk-page-content-ready="seller-earnings"]',
 	]);
 });
 

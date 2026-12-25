@@ -105,6 +105,13 @@ type PaymentEarningsEntry struct {
 	CreatedAt      time.Time
 }
 
+type PaymentEarningsMismatch struct {
+	PaymentOrderID uuid.UUID
+	Recorded       int64
+	Expected       int64
+	FoundAt        time.Time
+}
+
 type PaymentExternalPayout struct {
 	ID             uuid.UUID
 	PaymentOrderID uuid.UUID

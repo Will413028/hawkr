@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/reviewqueue/v1alpha1/reviewqueuev1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	rq "github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -79,8 +80,44 @@ func (f *fakeNames) StoreNames(_ context.Context, ids []int64) (map[int64]string
 	return f.names, nil
 }
 
+type fakeMismatches struct {
+	found map[uuid.UUID]payment.EarningsMismatch
+	calls [][]uuid.UUID
+}
+
+func (f *fakeMismatches) EarningsMismatchAmounts(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]payment.EarningsMismatch, error) {
+	f.calls = append(f.calls, slices.Clone(ids))
+	return f.found, nil
+}
+
+func TestEarningsMismatchItemsCarryTheRecordedAndExpectedAmounts(t *testing.T) {
+	found, gone := uuid.NewV7(), uuid.NewV7()
+	store := int64(1)
+	found1, found2 := "PO-1", "PO-2"
+	f := &fakeLister{items: []rq.Item{
+		{Kind: rq.PaymentEarningsMismatch, ItemID: found.String(), StoreID: &store, OrderNo: &found1, Start: now, Due: now.Add(24 * time.Hour)},
+		{Kind: rq.PaymentEarningsMismatch, ItemID: gone.String(), StoreID: &store, OrderNo: &found2, Start: now, Due: now.Add(25 * time.Hour)},
+	}}
+	mismatches := &fakeMismatches{found: map[uuid.UUID]payment.EarningsMismatch{found: {Recorded: 90, Expected: -10, Currency: "TWD"}}}
+	h := NewAdmin(f, &fakeNames{}, mismatches, func() time.Time { return now })
+	resp, err := list(t, h, asOwner, &adminpb.ListReviewQueueRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(mismatches.calls) != 1 || !slices.Equal(mismatches.calls[0], []uuid.UUID{found, gone}) {
+		t.Fatalf("查詢=%v", mismatches.calls)
+	}
+	first, second := resp.Items[0].GetPaymentEarningsMismatch(), resp.Items[1].GetPaymentEarningsMismatch()
+	if first.GetOrderNo() != "PO-1" || first.GetRecordedAmount().GetUnits() != 90 || first.GetExpectedAmount().GetUnits() != -10 || first.GetRecordedAmount().GetCurrencyCode() != "TWD" {
+		t.Errorf("first=%v", first)
+	}
+	if second.GetOrderNo() != "PO-2" || second.GetRecordedAmount() != nil || second.GetExpectedAmount() != nil {
+		t.Errorf("讀取之間已結案的項目不帶金額：%v", second)
+	}
+}
+
 func newAdmin(f *fakeLister) *Admin {
-	return NewAdmin(f, &fakeNames{}, func() time.Time { return now })
+	return NewAdmin(f, &fakeNames{}, &fakeMismatches{}, func() time.Time { return now })
 }
 
 func TestStoreNamesAreFilledForItemsWithoutOne(t *testing.T) {
@@ -90,7 +127,7 @@ func TestStoreNamesAreFilledForItemsWithoutOne(t *testing.T) {
 		{Kind: rq.PaymentAccountCreateFailed, ItemID: "2", StoreID: &s2, StoreName: "已有店名", Start: now, Due: now.Add(25 * time.Hour)},
 	}}
 	names := &fakeNames{names: map[int64]string{1: "收款店", 2: "不該用到"}}
-	h := NewAdmin(f, names, func() time.Time { return now })
+	h := NewAdmin(f, names, &fakeMismatches{}, func() time.Time { return now })
 	resp, err := list(t, h, asOwner, &adminpb.ListReviewQueueRequest{})
 	if err != nil {
 		t.Fatal(err)
@@ -162,8 +199,8 @@ func TestKindsAreOneToOneWithTheContract(t *testing.T) {
 	if !slices.Equal(fromProto, all) {
 		t.Errorf("proto %v，模組 %v", fromProto, all)
 	}
-	if len(all) != 18 {
-		t.Errorf("種類 %d 個，預期 18 個", len(all))
+	if len(all) != 19 {
+		t.Errorf("種類 %d 個，預期 19 個", len(all))
 	}
 	wantPerm := map[rq.Kind]adminperm.Permission{
 		rq.ReportTriage:               adminperm.SellerReportsList,
@@ -185,6 +222,7 @@ func TestKindsAreOneToOneWithTheContract(t *testing.T) {
 
 		rq.PaymentDisputeNeedsAssignment: adminperm.PaymentDisputesList,
 		rq.PaymentDisputeDebitUnreadable: adminperm.PaymentDisputesList,
+		rq.PaymentEarningsMismatch:       adminperm.PaymentSettlementsList,
 	}
 	for _, k := range rq.Kinds() {
 		perm, ok := kindPermissions[k]
@@ -279,7 +317,7 @@ func TestKindsRejectUnspecifiedAndUnknown(t *testing.T) {
 		"UNSPECIFIED": {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_UNSPECIFIED}, "kinds[0]"},
 		"未知數字":        {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind(99)}, "kinds[0]"},
 		"負數":          {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind(-1)}, "kinds[0]"},
-		"有效的種類之間夾著未知的值": {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_REPORT_TRIAGE, adminpb.ReviewQueueItemKind(19)}, "kinds[1]"},
+		"有效的種類之間夾著未知的值": {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_REPORT_TRIAGE, adminpb.ReviewQueueItemKind(20)}, "kinds[1]"},
 		"有效的種類後面接著未指定":  {[]adminpb.ReviewQueueItemKind{adminpb.ReviewQueueItemKind_REVIEW_QUEUE_ITEM_KIND_KYC_APPLICATION, 0}, "kinds[1]"},
 	} {
 		f := &fakeLister{}
@@ -395,7 +433,7 @@ func TestKindsAreIntersectedWithThePermissionsOfTheCaller(t *testing.T) {
 		t.Errorf("沒有角色：err=%v items=%d 呼叫=%v", err, len(resp.GetItems()), f.calls)
 	}
 	f.calls = nil
-	if _, err := list(t, newAdmin(f), asOwner, kinds()); err != nil || len(f.calls[0].kinds) != 18 {
+	if _, err := list(t, newAdmin(f), asOwner, kinds()); err != nil || len(f.calls[0].kinds) != 19 {
 		t.Errorf("OWNER：%v %v", err, f.calls)
 	}
 	f.calls = nil
@@ -467,6 +505,9 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 		{rq.Item{Kind: rq.PaymentDisputeDebitUnreadable, OrderNo: &orderNo}, func(p *adminpb.ReviewQueueItem) string {
 			return p.GetPaymentDispute().GetDisputeId() + "/" + p.GetPaymentDispute().GetOrderNo()
 		}, "payment_dispute_unreadable"},
+		{rq.Item{Kind: rq.PaymentEarningsMismatch, OrderNo: &orderNo}, func(p *adminpb.ReviewQueueItem) string {
+			return p.GetPaymentEarningsMismatch().GetOrderNo()
+		}, "payment_earnings_mismatch"},
 	} {
 		it := tt.item
 		it.ItemID, it.Start, it.Due = "x", start, due
@@ -509,7 +550,7 @@ func TestToProtoBuildsTheSubjectOfEachKind(t *testing.T) {
 				set++
 			}
 		}
-		for _, present := range []bool{p.GetCaseInquiry() != nil, p.GetAuthorityTarget() != nil, p.GetMeasureRequest() != nil, p.GetKycApplication() != nil, p.GetPaymentAccount() != nil, p.GetSharedBankAccount() != nil, p.GetMatchReviewId() != "", p.GetPaymentRefund() != nil, p.GetPaymentRefundDuplicate() != nil, p.GetPaymentDispute() != nil} {
+		for _, present := range []bool{p.GetCaseInquiry() != nil, p.GetAuthorityTarget() != nil, p.GetMeasureRequest() != nil, p.GetKycApplication() != nil, p.GetPaymentAccount() != nil, p.GetSharedBankAccount() != nil, p.GetMatchReviewId() != "", p.GetPaymentRefund() != nil, p.GetPaymentRefundDuplicate() != nil, p.GetPaymentDispute() != nil, p.GetPaymentEarningsMismatch() != nil} {
 			if present {
 				set++
 			}

@@ -1,5 +1,6 @@
 import { requiredAccessForPath } from "@/lib/auth/redirect";
 import { stripLocale } from "@/lib/intl/paths";
+import { EARNINGS_PATH } from "@/lib/seller/earnings-path";
 
 export const HOME_CONTENT_READY_SELECTOR =
 	'[data-hk-initial-content-ready="home"]';
@@ -40,7 +41,7 @@ const EXACT_ROUTE_CONTENT_READY_SELECTORS: Record<string, readonly string[]> = {
 	"/seller-center/notifications": [
 		'[data-hk-page-content-ready="notifications"]',
 	],
-	"/seller-center/wallet": ['[data-hk-page-content-ready="seller-wallet"]'],
+	[EARNINGS_PATH]: ['[data-hk-page-content-ready="seller-earnings"]'],
 };
 
 export function productIdFromPathname(rawPathname: string): string | null {
@@ -120,6 +121,8 @@ export function routeContentReadySelectors(rawPathname: string): string[] {
 		...publicRouteContentReadySelectors(normalizedPathname),
 		...(EXACT_ROUTE_CONTENT_READY_SELECTORS[normalizedPathname] ?? []),
 	];
+
+	if (normalizedPathname === EARNINGS_PATH) return selectors;
 
 	const access = requiredAccessForPath(normalizedPathname);
 	if (access) {

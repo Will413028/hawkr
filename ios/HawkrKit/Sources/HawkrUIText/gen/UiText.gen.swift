@@ -1347,7 +1347,7 @@ extension Hawkr_Payment_V1alpha1_EarningsHoldReason {
     case (.en, 1):
       return "Your payout account isn't active yet. We'll transfer this once it's active."
     case (.zhTw, 2):
-      return "處理中，你不需要做任何事。"
+      return "平台處理中，你不需要做任何事。"
     case (.en, 2):
       return "Processing. No action needed on your side."
     case (.zhTw, 3):

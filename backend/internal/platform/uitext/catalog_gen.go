@@ -2203,7 +2203,7 @@ func (t Text) PaymentEarningsHoldReason(v string) (Message, bool) {
 	case "PAYOUT_ACCOUNT_INACTIVE":
 		return Message{Text: "收款帳戶尚未開通，開通後會自動轉入。", Locale: ZhTW}, true
 	case "PROCESSING":
-		return Message{Text: "處理中，你不需要做任何事。", Locale: ZhTW}, true
+		return Message{Text: "平台處理中，你不需要做任何事。", Locale: ZhTW}, true
 	case "ORDER_NOT_COMPLETED":
 		return Message{Text: "訂單完成後撥款", Locale: ZhTW}, true
 	}

@@ -50,6 +50,7 @@ const (
 
 	PaymentDisputeNeedsAssignment = model.PaymentDisputeNeedsAssignment
 	PaymentDisputeDebitUnreadable = model.PaymentDisputeDebitUnreadable
+	PaymentEarningsMismatch       = model.PaymentEarningsMismatch
 )
 
 func Kinds() []Kind { return append([]Kind(nil), model.Kinds...) }

@@ -1,4 +1,5 @@
 import { stripLocale } from "@/lib/intl/paths";
+import { EARNINGS_PATH } from "@/lib/seller/earnings-path";
 import type { RoleSlot } from "./storage";
 
 export type RequiredAccess = RoleSlot | "account";
@@ -20,13 +21,14 @@ const ACCESS_RULES: ReadonlyArray<{
 	prefixes: readonly string[];
 }> = [
 	{ access: "buyer", prefixes: ["/account", "/checkout"] },
+	{ access: "account", prefixes: [EARNINGS_PATH] },
 	{
 		access: "seller",
 		prefixes: ["/seller-center"],
 	},
 	{
 		access: "account",
-		prefixes: ["/seller/measures", "/seller/payouts", "/seller/inquiries"],
+		prefixes: ["/seller/measures", "/seller/inquiries"],
 	},
 ];
 

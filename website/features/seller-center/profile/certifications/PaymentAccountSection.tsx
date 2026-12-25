@@ -4,15 +4,17 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { errorText } from "@hawkr/api/connect/errors";
 import {
-	type ClosedStorePayout,
 	OnboardingAction,
+	OnboardingReturnDestination,
 	type OnboardingTask,
 	OnboardingTaskState,
 	type PaymentAccount,
+	type PayoutStore,
 } from "@hawkr/api/gen/hawkr/seller/v1alpha1/seller_pb";
 import { sellerOnboardingActionButton } from "@hawkr/ui-text/keys";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 import Button from "@/components/ui/Button";
 import { formatTaipeiMonthDayTime } from "@/lib/date/taipei";
@@ -27,9 +29,9 @@ import {
 	useUiText,
 } from "@/lib/i18n/ui-text";
 import { commitDocumentNavigation } from "@/lib/navigation/document-location";
+import { EARNINGS_STORE_PARAM } from "@/lib/seller/earnings-path";
 import {
 	CONTACT_HREF,
-	createClosedStorePaymentOnboardingSession,
 	createPaymentOnboardingSession,
 	paymentAccountCopy,
 	paymentAccountTone,
@@ -55,7 +57,8 @@ export function PaymentAccountSection({
 	platformApproved,
 	task,
 	summary,
-	closedStore,
+	store,
+	viewHref,
 }: {
 	platformApproved: boolean;
 
@@ -67,23 +70,23 @@ export function PaymentAccountSection({
 		refetch: () => unknown;
 	};
 
-	closedStore?: ClosedStorePayout;
+	store?: PayoutStore;
+
+	viewHref?: string;
 }) {
+	const t = useTranslations("sellerCenter.earnings.account");
 	const ut = useUiText();
 	const defaults = useDefaultErrorText();
 	const searchParams = useSearchParams();
 	const own = useMyPaymentAccount({
-		enabled: platformApproved && !closedStore,
+		enabled: platformApproved && !store,
 	});
-	const closedStoreId = closedStore?.storeId;
-	const ownStoreId = useMyStoreId({ enabled: !closedStore });
-	const storeId = closedStoreId ?? ownStoreId;
-	const account = closedStore
-		? (closedStore.paymentAccount ?? null)
-		: own.account;
-	const loading = !closedStore && own.loading;
-	const loadError = closedStore ? null : own.error;
-	const refetch = closedStore ? summary.refetch : own.refetch;
+	const ownStoreId = useMyStoreId({ enabled: !store });
+	const storeId = store?.storeId ?? ownStoreId;
+	const account = store ? (store.paymentAccount ?? null) : own.account;
+	const loading = !store && own.loading;
+	const loadError = store ? null : own.error;
+	const refetch = store ? summary.refetch : own.refetch;
 	const [busy, setBusy] = React.useState(false);
 	const [confirming, setConfirming] = React.useState(false);
 	const [embedded, setEmbedded] = React.useState<Extract<
@@ -93,7 +96,7 @@ export function PaymentAccountSection({
 	const [failure, setFailure] = React.useState<{ error: unknown } | null>(null);
 	const handledRef = React.useRef(false);
 
-	const refreshPaymentAccount = useRefreshPaymentAccount(closedStoreId);
+	const refreshPaymentAccount = useRefreshPaymentAccount(store?.storeId);
 
 	const begin = React.useCallback(async () => {
 		if (!storeId) return;
@@ -102,8 +105,12 @@ export function PaymentAccountSection({
 		try {
 			const started = await startOnboarding({
 				createSession: () =>
-					closedStoreId
-						? createClosedStorePaymentOnboardingSession(closedStoreId)
+					store
+						? createPaymentOnboardingSession(
+								storeId,
+								undefined,
+								OnboardingReturnDestination.WEBSITE_EARNINGS,
+							)
 						: createPaymentOnboardingSession(storeId),
 			});
 			if (started.kind === "redirect") {
@@ -116,7 +123,7 @@ export function PaymentAccountSection({
 		} finally {
 			setBusy(false);
 		}
-	}, [closedStoreId, storeId]);
+	}, [store, storeId]);
 
 	const autoRefreshedRef = React.useRef(false);
 	const confirm = React.useCallback(async () => {
@@ -131,21 +138,32 @@ export function PaymentAccountSection({
 		}
 	}, [refreshPaymentAccount]);
 
-	const param =
-		closedStoreId && searchParams?.get("store") !== closedStoreId
-			? null
-			: paymentParamOf(searchParams?.get(PAYMENT_PARAM) ?? null);
+	const returnedStore = searchParams?.get(EARNINGS_STORE_PARAM) ?? null;
+	const returnedForAnother = store
+		? returnedStore !== store.storeId
+		: returnedStore !== null &&
+			storeId !== undefined &&
+			returnedStore !== storeId;
+	const param = returnedForAnother
+		? null
+		: paymentParamOf(searchParams?.get(PAYMENT_PARAM) ?? null);
 	React.useEffect(() => {
 		if (!platformApproved || !param || !storeId || handledRef.current) return;
 		handledRef.current = true;
 		autoRefreshedRef.current = true;
-		window.history.replaceState(null, "", window.location.pathname);
+		window.history.replaceState(
+			null,
+			"",
+			store
+				? `${window.location.pathname}?${EARNINGS_STORE_PARAM}=${encodeURIComponent(storeId)}`
+				: window.location.pathname,
+		);
 		if (param === "return") {
 			void confirm();
 		} else {
 			void begin();
 		}
-	}, [platformApproved, param, storeId, confirm, begin]);
+	}, [platformApproved, param, store, storeId, confirm, begin]);
 
 	const taskState = task?.state;
 	React.useEffect(() => {
@@ -219,6 +237,11 @@ export function PaymentAccountSection({
 				<div className="seller-cert__status is-neutral">
 					<p>平台審核通過後開放設定</p>
 				</div>
+				{viewHref ? (
+					<Button href={viewHref} variant="bordered" size="sm">
+						{t("view")}
+					</Button>
+				) : null}
 			</section>
 		);
 	}
@@ -242,7 +265,7 @@ export function PaymentAccountSection({
 				<div className="seller-cert__status is-info" role="status">
 					<p>正在確認資料…</p>
 				</div>
-			) : loadError || !copy || !copy.badge ? (
+			) : loadError || (!store && !copy?.badge) ? (
 				<div className="seller-cert__status is-warning" role="alert">
 					<p>{genericError}</p>
 					<Button variant="bordered" size="sm" onClick={() => void refetch()}>
@@ -252,9 +275,9 @@ export function PaymentAccountSection({
 			) : (
 				<>
 					<div className={`seller-cert__status is-${tone ?? "neutral"}`}>
-						<strong>{copy.badge}</strong>
+						{copy?.badge ? <strong>{copy.badge}</strong> : null}
 						{task?.status?.message ? <p>{task.status.message}</p> : null}
-						{copy.payoutsNote ? <p>{copy.payoutsNote}</p> : null}
+						{copy?.payoutsNote ? <p>{copy.payoutsNote}</p> : null}
 					</div>
 					{task?.action === OnboardingAction.CONTACT_SUPPORT && actionLabel ? (
 						<Button href={CONTACT_HREF} variant="bordered" size="sm">
@@ -269,7 +292,11 @@ export function PaymentAccountSection({
 							disabled={busy || embedded !== null}
 							onClick={() => void begin()}
 						>
-							{actionLabel}
+							{store ? t("setUp") : actionLabel}
+						</Button>
+					) : viewHref ? (
+						<Button href={viewHref} variant="bordered" size="sm">
+							{t("view")}
 						</Button>
 					) : null}
 					{account && formatUpdated(account) ? (

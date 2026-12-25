@@ -67,8 +67,8 @@
    "id": "the-daily-check-always-agrees",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/ledger.go",
-   "old": "return len(rows), nil",
-   "new": "return 0 * len(rows), nil",
+   "old": "mismatched = int(r.Total)",
+   "new": "mismatched = 0 * int(r.Total)",
    "test": "internal/modules/payment ^TestTheDailyCheckReportsAnOrderWhoseEntriesDoNotAddUp$",
    "why": "核對永遠回一致。"
   }

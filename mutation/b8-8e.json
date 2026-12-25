@@ -129,11 +129,11 @@
     {
       "id": "wallet-error-hidden",
       "stack": "website",
-      "file": "website/features/seller-center/wallet/WalletClient.tsx",
-      "old": "error={transactions.error !== null}",
-      "new": "error={false}",
-      "test": "features/seller-center/sellerOrderData.unit.test.ts offers retry when the transactions read fails",
-      "why": "錢包讀取失敗不顯示重試"
+      "file": "website/features/seller-center/earnings/EntryRecords.tsx",
+      "old": "error={list.error}",
+      "new": "error={null}",
+      "test": "features/seller-center/earnings/EarningsPage.unit.test.ts 讀取失敗顯示失敗句與重試",
+      "why": "收入明細讀取失敗不顯示重試"
     },
     {
       "id": "latest-order-not-first",

@@ -116,7 +116,11 @@ BEGIN ATOMIC
         FROM payment.payment_orders p
         WHERE p.payment_id = d.payment_id
     ) o
-    WHERE s.debit_blocked;
+    WHERE s.debit_blocked
+    UNION ALL
+    SELECT 'PAYMENT_EARNINGS_MISMATCH'::text, m.payment_order_id::text, o.store_id, m.found_at, m.found_at + INTERVAL '24 hours', o.order_no
+    FROM payment.earnings_mismatches m
+    JOIN payment.payment_orders o ON o.id = m.payment_order_id;
 END;
 
 CREATE VIEW payment.refund_current_attempts AS

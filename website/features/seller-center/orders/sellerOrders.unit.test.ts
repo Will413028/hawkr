@@ -447,9 +447,9 @@ describe("seller order detail", () => {
 				}),
 		});
 		mountDetail();
-		expect(await screen.findByText("預計撥入 NT$ 600")).toBeTruthy();
+		expect(await screen.findByText("預計轉入 NT$ 600")).toBeTruthy();
 		expect(screen.getByText("訂單完成後撥款")).toBeTruthy();
-		expect(screen.queryByText(/尚未轉出/)).toBeNull();
+		expect(screen.queryByText(/待轉入/)).toBeNull();
 	});
 
 	it("shows the payout in the settlement currency", async () => {
@@ -468,7 +468,7 @@ describe("seller order detail", () => {
 				}),
 		});
 		mountDetail();
-		expect(await screen.findByText(/^預計撥入 .*18\.50$/)).toBeTruthy();
+		expect(await screen.findByText(/^預計轉入 .*18\.50$/)).toBeTruthy();
 	});
 
 	it("shows what has to be recovered when the outstanding amount is negative", async () => {
@@ -483,8 +483,8 @@ describe("seller order detail", () => {
 		});
 		mountDetail();
 		expect(await screen.findByText("待收回 NT$ 600")).toBeTruthy();
-		expect(screen.queryByText(/尚未轉出/)).toBeNull();
-		expect(screen.queryByText(/預計撥入/)).toBeNull();
+		expect(screen.queryByText(/待轉入/)).toBeNull();
+		expect(screen.queryByText(/預計轉入/)).toBeNull();
 	});
 
 	it("does not promise a payout for a cancelled order", async () => {
@@ -585,7 +585,7 @@ describe("seller order detail", () => {
 		[
 			"says the platform covers an absorbed dispute and deducts nothing",
 			{ status: "PAYMENT_DISPUTE_STATUS_LOST", platformAbsorbed: true },
-			"銀行爭議由平台承擔，不影響你的撥款。",
+			"銀行爭議由平台承擔，不影響你的收入。",
 		],
 	])("%s", async (_name, dispute, line) => {
 		serve({

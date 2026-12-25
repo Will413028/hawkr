@@ -34,21 +34,18 @@ const (
 
 	CapAccountClose Capability = "CAP_ACCOUNT_CLOSE"
 
-	CapPayoutSetup Capability = "CAP_PAYOUT_SETUP"
-
 	CapPublicListing Capability = "CAP_PUBLIC_LISTING"
 )
 
 func Capabilities() []Capability {
 	return []Capability{
 		CapAccountSelfRead, CapStorefrontWrite, CapProductManage, CapOrderFulfill, CapOrderContract, CapMarketing,
-		CapContentContract, CapChatSend, CapChatRead, CapNotification, CapAccountClose, CapPayoutSetup,
+		CapContentContract, CapChatSend, CapChatRead, CapNotification, CapAccountClose,
 	}
 }
 
 func AllCapabilities() []Capability {
-	all := Capabilities()
-	return slices.Insert(all, slices.Index(all, CapPayoutSetup), CapPublicListing)
+	return append(Capabilities(), CapPublicListing)
 }
 
 var needs = map[Capability][]Requirement{
@@ -60,7 +57,6 @@ var needs = map[Capability][]Requirement{
 	CapChatRead:        {RequirementActive},
 	CapNotification:    {RequirementActive},
 	CapAccountClose:    {RequirementActive, RequirementNotClosing},
-	CapPayoutSetup:     {RequirementActive},
 	CapStorefrontWrite: {RequirementActive, RequirementNotSuspended, RequirementNotClosing},
 	CapProductManage:   {RequirementActive, RequirementNotSuspended, RequirementNotClosing},
 	CapMarketing:       {RequirementActive, RequirementNotSuspended, RequirementNotClosing},

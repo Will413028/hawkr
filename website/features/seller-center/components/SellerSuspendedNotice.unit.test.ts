@@ -182,7 +182,7 @@ describe("SellerSuspendedNotice", () => {
 		"合作已終止，已停止接單。訂單與售後全部結束後商店會關閉。終止生效後 6 個月內申覆成立，可恢復同一家店。";
 	const DELETION_NOTICE =
 		"帳號刪除處理中，已停止接單。訂單與售後全部結束後會繼續刪除。";
-	const PAYOUT_NOTICE = "還有款項尚未撥出，請確認收款帳戶可以收款。";
+	const PAYOUT_NOTICE = "還有款項尚未轉入，請確認收款帳戶可以收款。";
 
 	const closing = (
 		reasons: StoreClosingKind[],
@@ -254,7 +254,7 @@ describe("SellerSuspendedNotice", () => {
 		expect(screen.getByText(PAYOUT_NOTICE)).toBeTruthy();
 		expect(
 			screen.getByRole("link", { name: "查看收入" }).getAttribute("href"),
-		).toBe("/seller-center/wallet");
+		).toBe("/seller-center/earnings");
 	});
 
 	it("沒有未撥款項時不顯示提示", () => {

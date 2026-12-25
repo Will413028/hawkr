@@ -51,3 +51,10 @@
 
 逐筆分錄表是 `earnings_entries`（ADR `docs/adr/2026-12-25-seller-earnings-single-posting-function.md`，規格 §10）：由 `moneyChanged` 依事實記差額，每列自己的 ID 與入帳幣別，收款列帶毛額、手續費、淨額，帳戶層級的費用列不進賣家分錄。沿用的機制：主鍵沿用模組的 UUIDv7；金額規則沿用 `refund_deductions`、`dispute_deductions` 兩個檢視；「只增不改」沿用 repo 以 trigger 擋改寫的做法（`social.posts_published_at_once`）；每日核對沿用模組的 River 定期工作。保留的 `OrderEarnings`（`GetMyOrderEarnings`）只回單張訂單的淨額（成功的轉帳減成功的收回）、`outstanding_amount` 與 `hold_reason`；店家以 `payment_orders.store_id` 判定，別家店的訂單回 `NotFound`（與沒有付款的訂單不分）；淨額與 `outstanding_amount` 在同一個 `db.InReadSnapshot` 內讀。`api/` 刪掉的 `GetMyOrderEarningsResponse.entries` 欄號與名稱 `reserved`。撥款到銀行由金流商處理，以唯讀內嵌元件呈現（規格 `accounts.md`）。
 
+## 收入明細不一致進後台待辦（2026-12-25）
+
+| 機制 | 必要條件 | 今天是否成立 | 決定 |
+|---|---|---|---|
+| 待辦是對擁有者事實的查詢，不另存（ADR `2026-10-20-admin-review-queue`） | 事實能在讀取時便宜地算出 | 不成立：核對要加總全部訂單的明細與扣項 | 每日核對把結果存成 `earnings_mismatches`，`pub_review_items` 讀它；下次核對一致時刪列 |
+| 核對一次至多回 100 張 | 只限制 log 量 | 只對 log 成立：用它決定哪些已解決會把超出的部分誤結案 | 同一個語句對全部不一致寫入與結案，只有回傳給 log 的列限 100 |
+

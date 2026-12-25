@@ -55,7 +55,7 @@ describe("delegated nav policy", () => {
 	});
 
 	it("keeps the pre-existing hidden entries", () => {
-		expect(isDelegatedHiddenHref("/seller-center/wallet")).toBe(true);
+		expect(isDelegatedHiddenHref("/seller-center/earnings")).toBe(true);
 		expect(isDelegatedHiddenHref("/seller-center/preview")).toBe(true);
 	});
 });

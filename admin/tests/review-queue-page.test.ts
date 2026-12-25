@@ -33,10 +33,15 @@ const DAY = 24 * HOUR;
 const h = React.createElement;
 
 const Page = requireFromTest("../src/app/admin/queue/page").default as unknown;
-const { itemHref, QUEUE_KIND_TEXT, queueKindText, queueStoreText } =
-	requireFromTest(
-		"../src/app/admin/queue/queue-item",
-	) as typeof import("../src/app/admin/queue/queue-item");
+const {
+	itemHref,
+	QUEUE_KIND_TEXT,
+	queueItemDescription,
+	queueKindText,
+	queueStoreText,
+} = requireFromTest(
+	"../src/app/admin/queue/queue-item",
+) as typeof import("../src/app/admin/queue/queue-item");
 
 type Init = Parameters<typeof create<typeof ReviewQueueItemSchema>>[1];
 const upcoming = () =>
@@ -253,6 +258,16 @@ test("itemHref：逐種（含錨點）", () => {
 			},
 			"/admin/anomalies?tab=disputes&order_no=O%204&dispute_id=dp2",
 		],
+		[
+			{
+				kind: ReviewQueueItemKind.PAYMENT_EARNINGS_MISMATCH,
+				subject: {
+					case: "paymentEarningsMismatch",
+					value: { orderNo: "O 5" },
+				},
+			},
+			"/admin/transactions/O%205",
+		],
 	];
 	assert.equal(cases.length, ALL_KIND_VALUES.length, "每種都有一筆");
 	for (const [patch, want] of cases) assert.equal(itemHref(item(patch)), want);
@@ -293,6 +308,7 @@ test("種類標籤：涵蓋 enum 的每個非 UNSPECIFIED 值；UNSPECIFIED 不�
 			ReviewQueueItemKind.PAYMENT_DISPUTE_DEBIT_UNREADABLE,
 			"核對銀行爭議的扣款金額",
 		],
+		[ReviewQueueItemKind.PAYMENT_EARNINGS_MISMATCH, "收入明細不一致"],
 	];
 	assert.equal(expected.length, ALL_KIND_VALUES.length);
 	for (const [kind, text] of expected) {
@@ -480,4 +496,25 @@ test("側欄：「待辦」是「賣家 / 商品」的第一項（錨點在 scro
 	assert.ok(queue > section);
 	assert.ok(queue < sidebar.indexOf('href: "/admin/merchants"'), "最上面");
 	assert.match(sidebar, /label: "待辦"/u);
+});
+
+test("收入明細不一致：說明帶已記與應得金額；沒有金額時不顯示", () => {
+	const mismatch = (value: Record<string, unknown>) =>
+		item({
+			kind: ReviewQueueItemKind.PAYMENT_EARNINGS_MISMATCH,
+			subject: { case: "paymentEarningsMismatch", value },
+		});
+	const text = queueItemDescription(
+		mismatch({
+			orderNo: "O-5",
+			recordedAmount: { currencyCode: "TWD", units: BigInt(101) },
+			expectedAmount: { currencyCode: "TWD", units: BigInt(100) },
+		}),
+	);
+	assert.match(
+		text ?? "",
+		/^這張訂單的收入明細合計是 .*101.*，應得金額是 .*100.*。款項轉帳不受影響，請工程人員查明原因。$/,
+	);
+	assert.equal(queueItemDescription(mismatch({ orderNo: "O-5" })), undefined);
+	assert.equal(queueItemDescription(item()), undefined);
 });

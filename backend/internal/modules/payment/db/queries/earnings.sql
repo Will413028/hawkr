@@ -77,37 +77,56 @@ ORDER BY o.id;
 INSERT INTO payment.earnings_entries (id, payment_order_id, store_id, source_kind, source_id, seq, entry_kind, currency, gross, fee, net, occurred_at, created_at)
 VALUES (sqlc.arg(id), sqlc.arg(payment_order_id), sqlc.arg(store_id), sqlc.arg(source_kind), sqlc.arg(source_id), sqlc.arg(seq), sqlc.arg(entry_kind), sqlc.arg(currency), sqlc.arg(gross), sqlc.arg(fee), sqlc.arg(net), sqlc.arg(occurred_at), sqlc.arg(created_at));
 
--- name: EarningsMismatches :many
-SELECT o.id AS payment_order_id, o.order_no, o.store_id, l.total::bigint AS recorded, x.total::bigint AS expected
-FROM payment.payment_orders o
-CROSS JOIN LATERAL (
-    SELECT COALESCE(SUM(e.net), 0) AS total
-    FROM payment.earnings_entries e
-    WHERE e.payment_order_id = o.id
-) l
-CROSS JOIN LATERAL (
-    SELECT COALESCE(SUM(CASE
-        WHEN r.status = 'WAIVED' THEN 0
-        WHEN r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE') AND r.settlement_amount IS NOT NULL THEN r.settlement_amount
-        ELSE -COALESCE((SELECT SUM(e.net) FROM payment.earnings_entries e WHERE e.payment_order_id = o.id AND e.source_kind = 'REFUND' AND e.source_id = r.id), 0)
-    END), 0) AS total
-    FROM payment.refund_deductions r
-    WHERE r.payment_order_id = o.id
-) f
-CROSS JOIN LATERAL (
-    SELECT COALESCE(SUM(CASE
-        WHEN d.closed AND NOT d.awaiting_record THEN d.amount
-        ELSE -COALESCE((SELECT SUM(e.net) FROM payment.earnings_entries e WHERE e.payment_order_id = o.id AND e.source_kind = 'DISPUTE' AND e.source_id = d.dispute_id), 0)
-    END), 0) AS total
-    FROM payment.dispute_deductions d
-    WHERE d.payment_order_id = o.id
-) c
-CROSS JOIN LATERAL (
-    SELECT CASE WHEN o.settlement_net IS NULL THEN 0 ELSE GREATEST(o.settlement_net - f.total - c.total, 0) END AS total
-) x
-WHERE l.total <> x.total
-ORDER BY o.id
+-- name: RecordEarningsMismatches :many
+WITH found AS (
+    SELECT o.id AS payment_order_id, o.order_no, o.store_id, l.total::bigint AS recorded, x.total::bigint AS expected
+    FROM payment.payment_orders o
+    CROSS JOIN LATERAL (
+        SELECT COALESCE(SUM(e.net), 0) AS total
+        FROM payment.earnings_entries e
+        WHERE e.payment_order_id = o.id
+    ) l
+    CROSS JOIN LATERAL (
+        SELECT COALESCE(SUM(CASE
+            WHEN r.status = 'WAIVED' THEN 0
+            WHEN r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE') AND r.settlement_amount IS NOT NULL THEN r.settlement_amount
+            ELSE -COALESCE((SELECT SUM(e.net) FROM payment.earnings_entries e WHERE e.payment_order_id = o.id AND e.source_kind = 'REFUND' AND e.source_id = r.id), 0)
+        END), 0) AS total
+        FROM payment.refund_deductions r
+        WHERE r.payment_order_id = o.id
+    ) f
+    CROSS JOIN LATERAL (
+        SELECT COALESCE(SUM(CASE
+            WHEN d.closed AND NOT d.awaiting_record THEN d.amount
+            ELSE -COALESCE((SELECT SUM(e.net) FROM payment.earnings_entries e WHERE e.payment_order_id = o.id AND e.source_kind = 'DISPUTE' AND e.source_id = d.dispute_id), 0)
+        END), 0) AS total
+        FROM payment.dispute_deductions d
+        WHERE d.payment_order_id = o.id
+    ) c
+    CROSS JOIN LATERAL (
+        SELECT CASE WHEN o.settlement_net IS NULL THEN 0 ELSE GREATEST(o.settlement_net - f.total - c.total, 0) END AS total
+    ) x
+    WHERE l.total <> x.total
+), kept AS (
+    INSERT INTO payment.earnings_mismatches (payment_order_id, recorded, expected, found_at)
+    SELECT f.payment_order_id, f.recorded, f.expected, sqlc.arg(now)::timestamptz
+    FROM found f
+    ON CONFLICT (payment_order_id) DO UPDATE SET recorded = EXCLUDED.recorded, expected = EXCLUDED.expected
+), closed AS (
+    DELETE FROM payment.earnings_mismatches m
+    WHERE NOT EXISTS (SELECT 1 FROM found f WHERE f.payment_order_id = m.payment_order_id)
+)
+SELECT payment_order_id, order_no, store_id, recorded, expected, COUNT(*) OVER ()::bigint AS total
+FROM found
+ORDER BY payment_order_id
 LIMIT sqlc.arg(max_rows);
+
+-- name: EarningsMismatchAmounts :many
+SELECT m.payment_order_id, m.recorded, m.expected,
+    COALESCE(o.settlement_currency, (SELECT MIN(e.currency) FROM payment.earnings_entries e WHERE e.payment_order_id = m.payment_order_id))::text AS currency
+FROM payment.earnings_mismatches m
+JOIN payment.payment_orders o ON o.id = m.payment_order_id
+WHERE m.payment_order_id = ANY(sqlc.arg(payment_order_ids)::uuid[]);
 
 -- name: StoreEarningsBalances :many
 WITH facts AS (

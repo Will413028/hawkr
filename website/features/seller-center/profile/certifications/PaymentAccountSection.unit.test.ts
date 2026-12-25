@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
 	accountError: null as Error | null,
 	hookEnabled: [] as boolean[],
 	param: null as string | null,
+	paramStore: null as string | null,
 	createSession: vi.fn(),
 	navigate: vi.fn(),
 	refetch: vi.fn(),
@@ -37,7 +38,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/navigation", async (importOriginal) => ({
 	...(await importOriginal<typeof import("next/navigation")>()),
-	useSearchParams: () => ({ get: () => mocks.param }),
+	useSearchParams: () => ({
+		get: (key: string) => (key === "payment" ? mocks.param : mocks.paramStore),
+	}),
 }));
 vi.mock("@/lib/hooks/useSellerSelf", () => ({
 	useRefreshPaymentAccount: () => mocks.refreshAndReload,
@@ -159,6 +162,7 @@ beforeEach(() => {
 	mocks.accountError = null;
 	mocks.hookEnabled = [];
 	mocks.param = null;
+	mocks.paramStore = null;
 	mocks.createSession.mockReset();
 	mocks.navigate.mockReset();
 	mocks.refetch.mockReset();
@@ -543,5 +547,30 @@ describe("回跳的 ?payment=", () => {
 		mocks.param = "return";
 		await mount(false);
 		expect(mocks.refreshAndReload).not.toHaveBeenCalled();
+	});
+});
+
+describe("回跳指向別的店", () => {
+	it.each([
+		["別的店", "999", 0],
+		["目前的店", "11", 1],
+	])("store 參數是%s", async (_name, store, calls) => {
+		mocks.param = "return";
+		mocks.paramStore = store;
+		mocks.account = account(PaymentAccountStatus.ACTION_REQUIRED);
+		await mount(true, {}, START);
+		expect(mocks.createSession).not.toHaveBeenCalled();
+		expect(window.location.search).toBe("");
+		expect(screen.queryByText("正在確認資料…")).toBeNull();
+		if (calls) expect(mocks.refreshAndReload).toHaveBeenCalledTimes(1);
+	});
+
+	it("別的店的重新取得連結參數：不替目前的店建立 session", async () => {
+		mocks.param = "refresh";
+		mocks.paramStore = "999";
+		mocks.account = account(PaymentAccountStatus.ACTION_REQUIRED);
+		await mount(true, {}, START);
+		expect(mocks.createSession).not.toHaveBeenCalled();
+		expect(mocks.navigate).not.toHaveBeenCalled();
 	});
 });

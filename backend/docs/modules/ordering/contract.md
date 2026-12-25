@@ -198,7 +198,7 @@ ADR `docs/adr/2026-12-16-rfq-orders-quote-source-and-request-ship-to.md`。訂�
 
 - 結帳頁內嵌付款，付款公開金鑰由 `PreviewCheckoutResponse.payment_publishable_key` 帶出。
 - 購物車可以跨店勾選，預設只勾第一家有可購買品項的店；寄送方式在購物車與結帳頁都能改，給賣家的備註在結帳頁每店一欄。
-- 賣家訂單詳情以 `GetMyOrderEarnings` 顯示預計撥入的淨額（目前沒有平台手續費，開始收費時補上明細）。
+- 賣家訂單詳情以 `GetMyOrderEarnings` 顯示預計轉入的淨額（目前沒有平台手續費，開始收費時補上明細）。
 - 會員總覽只顯示訂單待辦與最近 3 筆訂單，不顯示累計消費、省下金額、平均客單或常買排行：client 只拿到分頁結果，加總已載入的訂單會算錯；要顯示時由伺服器計算。
 
 ## 10. 已定案的取捨（N1–N10）

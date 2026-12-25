@@ -644,7 +644,7 @@
       "description": "收件匣、推播與 email 的標題：買家尚未付款的訂單因賣家店家被停權而取消（order_store_suspended_buyer 型別，每次停權事件每位買家一則）。"
     },
     "payout_account_activated.body": {
-      "message": "你的收款帳戶已於 {time} 啟用，之後的訂單款項可以撥入。",
+      "message": "你的收款帳戶已於 {time} 啟用，之後的訂單款項可以轉入。",
       "params": {
         "time": {
           "type": "string"
@@ -1059,7 +1059,7 @@
       "description": "標題：案件詢問（store_case_inquiry 型別）。"
     },
     "store_closed.body": {
-      "message": "你的商店已於 {time} 關閉。還沒撥出的款項會繼續處理，請到帳號頁面查看。",
+      "message": "你的商店已於 {time} 關閉。還沒轉入的款項會繼續處理，請到帳號頁面查看。",
       "params": {
         "time": {
           "type": "string"
@@ -1272,7 +1272,7 @@
       "description": "同一帳號同時開著的即時通知連線超過上限。"
     },
     "transfer_succeeded_seller.body": {
-      "message": "訂單款項已於 {time} 撥入你的收款帳戶，明細請到「錢包」查看。",
+      "message": "訂單款項已於 {time} 轉入你的收款帳戶，明細請到「收入」查看。",
       "params": {
         "time": {
           "type": "string"
@@ -1281,7 +1281,7 @@
       "description": "內文：time 是轉帳完成時間（台北時間，到分鐘）；合併後的未讀列顯示最新一筆的時間。"
     },
     "transfer_succeeded_seller.title": {
-      "message": "款項已撥入收款帳戶",
+      "message": "款項已轉入收款帳戶",
       "description": "收件匣、推播與 email 的標題：訂單款項轉帳完成（transfer_succeeded_seller 型別，收件匣未讀列依店家與日期合併）。"
     },
     "voucher_expiring.body": {

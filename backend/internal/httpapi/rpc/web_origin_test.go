@@ -121,9 +121,9 @@ func TestOnboardingReturnPagesExistInTheWebsiteRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	supported, def := websiteLocales(t)
-	for _, page := range []ReturnPage{ReturnPageCertification, ReturnPagePayouts, ReturnPageSellerApp} {
+	for _, page := range []ReturnPage{ReturnPageCertification, ReturnPageEarnings, ReturnPageSellerApp} {
 		for _, locale := range supported {
-			done, expired, err := w.OnboardingReturnURLs(page, uitext.Locale(locale))
+			done, expired, err := w.OnboardingReturnURLs(page, uitext.Locale(locale), 12)
 			if err != nil {
 				t.Fatalf("page=%d locale=%s：%v", page, locale, err)
 			}
@@ -132,6 +132,9 @@ func TestOnboardingReturnPagesExistInTheWebsiteRoutes(t *testing.T) {
 				if err != nil || u.Scheme+"://"+u.Host != w.Origin() {
 					t.Errorf("回跳網址 %q 不在網站的 origin %q 之下", raw, w.Origin())
 					continue
+				}
+				if u.Query().Get("store") != "12" {
+					t.Errorf("回跳網址 %q 沒有帶店家識別碼", raw)
 				}
 				path := u.Path
 				if locale != def && page != ReturnPageSellerApp {
@@ -191,10 +194,10 @@ func TestWebLocalesMatchTheWebsiteRouting(t *testing.T) {
 
 func TestOnboardingReturnURLsRejectUnknownInputs(t *testing.T) {
 	w, _ := NewWebOrigin("https://www.example")
-	if _, _, err := w.OnboardingReturnURLs(0, uitext.ZhTW); err == nil {
+	if _, _, err := w.OnboardingReturnURLs(0, uitext.ZhTW, 12); err == nil {
 		t.Error("未指定的回跳頁被接受")
 	}
-	if _, _, err := w.OnboardingReturnURLs(ReturnPageCertification, "fr"); err == nil {
+	if _, _, err := w.OnboardingReturnURLs(ReturnPageCertification, "fr", 12); err == nil {
 		t.Error("不支援的語系被接受")
 	}
 }

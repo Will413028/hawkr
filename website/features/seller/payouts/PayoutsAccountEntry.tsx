@@ -4,17 +4,18 @@ import { useTranslations } from "next-intl";
 import AppIcon from "@/components/shared/AppIcon";
 import Link from "@/components/shared/Link";
 import { Card } from "@/components/ui/Card";
-import { useClosedStorePayouts } from "@/lib/hooks/useSellerSelf";
-import { PAYOUTS_PATH } from "./paths";
+import { usePayoutStores } from "@/lib/hooks/useSellerEarnings";
+import { hasOperatingStore } from "@/lib/seller/earnings";
+import { EARNINGS_PATH } from "@/lib/seller/earnings-path";
 
 export default function PayoutsAccountEntry() {
-	const t = useTranslations("seller.closing");
-	const { stores } = useClosedStorePayouts();
-	if (!stores?.length) return null;
+	const t = useTranslations("sellerCenter.earnings");
+	const { stores } = usePayoutStores();
+	if (!stores?.length || hasOperatingStore(stores)) return null;
 	return (
 		<Card
 			as={Link}
-			href={PAYOUTS_PATH}
+			href={EARNINGS_PATH}
 			isHoverable
 			className="flex items-center gap-3 p-4 no-underline"
 		>

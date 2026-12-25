@@ -395,7 +395,6 @@ const (
 	CapChatRead        = model.CapChatRead
 	CapNotification    = model.CapNotification
 	CapAccountClose    = model.CapAccountClose
-	CapPayoutSetup     = model.CapPayoutSetup
 	CapPublicListing   = model.CapPublicListing
 )
 
