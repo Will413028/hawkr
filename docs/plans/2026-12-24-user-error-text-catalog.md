@@ -72,10 +72,10 @@
   - 消費端：`rg -n 'apperr\.|rpc\.(RequiredField|UserError|Error)\(' backend --type go`
   - 驗收：`content` 不在允許清單；守門對「變數先組字」「包裝函式」「`Message{Text:}`」「開發者訊息含漢字」四種寫法都變紅；欄位違規沒有使用者句時帶通用句；mutation：拿掉通用句、把語系固定成 zh-TW，都要失敗。
 - [x] **3. 沒有寫死中文、但還用舊入口的模組**（被擋於：2）：social、moderation、im、review、crm、cart、catalog、coupon、accountsuspension、assistant，約 300 個呼叫；大多是機械改寫。
-- [ ] **4. seller、identity、offboarding**（被擋於：2 與 `backend/docs/plans/2026-12-23-architecture-review-fixes.md` 步驟 6c 全部併入 `dev`）：seller 324 個呼叫，含約 38 處遺失語系的；identity 與 offboarding 原屬步驟 5、6，因 6c 正在改同一批檔案移到這一步。
+- [x] **4. seller、identity、offboarding**（被擋於：2 與 `backend/docs/plans/2026-12-23-architecture-review-fixes.md` 步驟 6c 全部併入 `dev`）：seller 324 個呼叫，含約 38 處遺失語系的；identity 與 offboarding 原屬步驟 5、6，因 6c 正在改同一批檔案移到這一步。
 - [x] **5. payment、buyer、ordering**（被擋於：2；payment 與 ordering 另等同上的 6a）
 - [x] **6. procurement、notification、delegation、discovery、media、reviewqueue、imageai**（被擋於：2 與同上的 6a）
-- [ ] **7. 各 `httpapi` handler、`platform`、`app`、`legacy`**（被擋於：3–6）
+- [ ] **7. 各 `httpapi` handler、`platform`、`app`、`legacy`**（被擋於：3–6；`internal/httpapi/seller` 的收款帳戶、店家收入、已關閉店家款項，以及 `internal/app` 的 `payment.go`、`seller.go` 另等 `backend/docs/plans/2026-12-23-architecture-review-fixes.md` 步驟 6e 併入 `dev`）
   - 3–7 共同驗收：該套件從允許清單移除；使用者句 zh-TW 與 en 都有（`staff` 除外）；斷言比對目錄函式而不是中文字面值；每個模組選一支買家或賣家的方法，以 `Accept-Language: en` 驗證回英文、不含漢字，只有後台句的模組驗證 zh-TW 且句子來自目錄；每個模組一條「使用者句換成固定 zh-TW」的 mutant 變紅。目錄不重疊的步驟可以平行。
   - 新增的英文句子每步列成一份清單附在該步 commit，由 Will 抽看，不擋下一步。
 - [x] **8. website、admin、`packages/hawkr-api-ts` 的錯誤句**（被擋於：1）
@@ -101,7 +101,7 @@
 | 1 盤點 | 完成 | 盤點可重跑且輸出不變；CI（`err-text-1`）backend monolith 51598667386、website CI 51598672386、repo hygiene 51598677433 | 「client 寫錯」類讀過最可疑的 262 句並改判 16 句，其餘未逐一對照表單，各步搬遷時再確認 | 42d1b8386 |
 | 2 新入口與 content | 完成 | CI：backend monolith 51618371075、website e2e 51620217559、website CI 51620646357、mutation 51613013858 與 51620641559；`/code-review` 1 項已修 | iOS 生成檔有更新，iOS CI 未等 | `2286ab19a`–`179db6639` |
 | 3 已有目錄的模組 | 完成 | CI：backend monolith 51625649630、mutation 51625645017；`/code-review`（與步驟 5 合審）無發現 | accountsuspension 沒有自己的使用者句，沒有測試與 mutant | `9581e31f4` |
-| 4 seller、identity、offboarding | 未開始 | | | |
+| 4 seller、identity、offboarding | 完成 | CI（`err-text-4-r4`）：backend monolith 51743422121、mutation 51743422066；`/code-review` 1 項已修（欄位名誤改，已補測試） | | `bb39f5164`–`80dddd9c3` |
 | 5 payment、buyer、ordering | 完成 | CI：backend monolith 51629055029、mutation 51629050177（go 全過） | | `854339580`、`d6d4feafb` |
 | 6 其他模組 | 完成 | CI：backend monolith 51639044394、mutation 51639040048；`/code-review` 1 項已修 | reviewqueue、discovery 沒有使用者句，沒有測試與 mutant | `86c68131f`–`f09cd051b` |
 | 7 handler 與 platform | 未開始 | | | |
