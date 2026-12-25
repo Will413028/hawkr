@@ -54,12 +54,13 @@ import {
 	authorityKindText,
 	authorityNoticeKindText,
 	authorityStateText,
+	CLEARING_STARTED_TEXT,
 	holdExtensionText,
 	holdUntilText,
 	MISSING_EVIDENCE_TITLE,
 	measureStoreOptions,
 	missingEvidenceText,
-	NO_SELLER_DATA_TEXT,
+	noSellerDataText,
 	revokedText,
 	targetLabel,
 	WITHHELD_FOLLOW_UP_TEXT,
@@ -369,8 +370,11 @@ export default function AuthorityOrderDetailPage() {
 									<span>・商品 {target.productIds.join("、")}</span>
 								)}
 							</div>
+							{target.clearingStartedBeforeRegistration && (
+								<p>{CLEARING_STARTED_TEXT}</p>
+							)}
 							{target.noSellerData ? (
-								<p>{NO_SELLER_DATA_TEXT}</p>
+								<p>{noSellerDataText(order.holdActive)}</p>
 							) : (
 								<ul
 									style={{ listStyle: "none", padding: 0, margin: "4px 0 0" }}

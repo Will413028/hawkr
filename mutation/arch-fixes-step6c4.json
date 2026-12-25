@@ -143,6 +143,15 @@
       "new": "errs = append(errs, fmt.Errorf(\"purge: recipient visibility of order %s: %w\", o.OrderNo, err))\n\t\t\tbreak",
       "test": "internal/modules/ordering ^TestOneOrderThatCannotBeHiddenDoesNotKeepTheOthersVisible$",
       "why": "一張失敗就讓同頁其餘訂單的收件資料繼續給賣家看"
+    },
+    {
+      "id": "admin-deletes-held-payout-mapping",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/payment/internal/account/service.go",
+      "old": "if !releasable {",
+      "new": "if !releasable && storeID < 0 {",
+      "test": "internal/modules/payment ^TestAnAdminCannotDeleteTheMappingOfAHeldPayoutAccount$",
+      "why": "管理員能刪掉依法保留中的收款帳戶紀錄"
     }
   ]
 }

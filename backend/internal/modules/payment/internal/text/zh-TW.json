@@ -260,6 +260,10 @@
       "message": "這個 provider 物件 ID 已對應到別的紀錄",
       "description": "物件 ID 已被別的紀錄使用。"
     },
+    "payment.purge_held": {
+      "message": "店家或店主帳號的資料正在依法保留，不能清除收款帳戶",
+      "description": "刪除對應時店家或店主帳號依法保留中。"
+    },
     "payment.purge_key_expired": {
       "message": "建立結果不明且已超過金流商保存冪等鍵的期限（30 天），無法再以同一把鍵向金流商查回；請先到金流商後台確認，再刪除對應",
       "description": "重試清理時冪等鍵已過期。"

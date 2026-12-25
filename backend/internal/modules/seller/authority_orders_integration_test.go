@@ -1215,4 +1215,7 @@ func TestAuthorityOrderRecordsAccountsAlreadyErasableAtRegistration(t *testing.T
 	if len(recorded) != 1 || recorded[0] != erased {
 		t.Fatalf("登記時已清除 = %v，預期只有 %d", recorded, erased)
 	}
+	if !o.Targets[0].ClearingStarted || o.Targets[1].ClearingStarted {
+		t.Fatalf("來函要標出登記時已開始清除的帳號：%+v", o.Targets)
+	}
 }

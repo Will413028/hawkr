@@ -256,21 +256,39 @@ func (q *Queries) AuthorityOrderMissingEvidence(ctx context.Context, orderIds []
 
 const authorityOrderTargets = `-- name: AuthorityOrderTargets :many
 SELECT t.order_id, t.position, t.account_id, t.store_id, t.product_ids, t.notice, t.notified_at, t.notice_note, t.recheck_on,
-       t.notice_recorded_at, t.notice_recorded_by_admin_id, t.prev_position
+       t.notice_recorded_at, t.notice_recorded_by_admin_id, t.prev_position,
+       (p.account_id IS NOT NULL)::boolean AS clearing_started
 FROM seller.authority_order_targets t
+LEFT JOIN seller.authority_order_prepurged_accounts p ON p.order_id = t.order_id AND p.account_id = t.account_id
 WHERE t.order_id = ANY($1::uuid[])
 ORDER BY t.order_id, t.position
 `
 
-func (q *Queries) AuthorityOrderTargets(ctx context.Context, orderIds []uuid.UUID) ([]SellerAuthorityOrderTarget, error) {
+type AuthorityOrderTargetsRow struct {
+	OrderID                 uuid.UUID
+	Position                int16
+	AccountID               int64
+	StoreID                 *int64
+	ProductIds              []uuid.UUID
+	Notice                  *string
+	NotifiedAt              *time.Time
+	NoticeNote              *string
+	RecheckOn               *time.Time
+	NoticeRecordedAt        *time.Time
+	NoticeRecordedByAdminID *int64
+	PrevPosition            *int16
+	ClearingStarted         bool
+}
+
+func (q *Queries) AuthorityOrderTargets(ctx context.Context, orderIds []uuid.UUID) ([]AuthorityOrderTargetsRow, error) {
 	rows, err := q.db.Query(ctx, authorityOrderTargets, orderIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []SellerAuthorityOrderTarget{}
+	items := []AuthorityOrderTargetsRow{}
 	for rows.Next() {
-		var i SellerAuthorityOrderTarget
+		var i AuthorityOrderTargetsRow
 		if err := rows.Scan(
 			&i.OrderID,
 			&i.Position,
@@ -284,6 +302,7 @@ func (q *Queries) AuthorityOrderTargets(ctx context.Context, orderIds []uuid.UUI
 			&i.NoticeRecordedAt,
 			&i.NoticeRecordedByAdminID,
 			&i.PrevPosition,
+			&i.ClearingStarted,
 		); err != nil {
 			return nil, err
 		}

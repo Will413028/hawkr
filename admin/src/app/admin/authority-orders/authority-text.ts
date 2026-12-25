@@ -98,8 +98,14 @@ export function missingEvidenceText(productIds: readonly string[]): string {
 	return `延長保存期限時，下列商品的證據快照已經清除，無法復原：${productIds.map((id) => `商品 ${id}`).join("、")}`;
 }
 
-export const NO_SELLER_DATA_TEXT =
-	"這個帳號在平台沒有店家資料；買家與帳號資料的保存尚未支援";
+export function noSellerDataText(holdActive: boolean): string {
+	return holdActive
+		? "這個帳號在平台沒有店家資料；買家與帳號資料保存中。"
+		: "這個帳號在平台沒有店家資料。";
+}
+
+export const CLEARING_STARTED_TEXT =
+	"登記時這個帳號的資料已開始清除，保存的內容可能不完整。";
 
 const NOTICE_KIND_TEXT: Record<
 	Exclude<AuthorityTargetNoticeKind, AuthorityTargetNoticeKind.UNSPECIFIED>,

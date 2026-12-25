@@ -3,8 +3,8 @@ syntax = "proto3";
 // 主管機關來函（step10e-reports-brief R5、step10e-3cb-design §1.4）：主管機關給平台的公文（限制或移除商品、調取資料、暫停帳號等），是獨立的收件，
 // 不是通報：不走通報的去重、限流與事件。來函登記機關、文號、收文時間（管理員填）、種類、內容摘要、期限與指名的對象（任何帳號，選填店家與商品）；
 // 完成時記處理摘要與每個對象的告知（DSA 9(5)、10(5) 的基準：被指名者要被告知，機關要求時可以暫不告知）；保存期限讓被指名者在 seller 的個資不被
-// 關店後的清理刪除（預設收文後 184 天，只能延長，每次延長留下前後值與原因，完成不解除保存）。保存只涵蓋 seller 的資料（店家聯絡、KYC 與登錄字號等）；
-// 買家與帳號資料的保存尚未支援（AuthorityOrderTarget.no_seller_data）。指令（CreateAuthorityOrder、ListAuthorityOrders、GetAuthorityOrder、
+// 關店後的清理刪除（預設收文後 184 天，只能延長，每次延長留下前後值與原因，完成不解除保存）。保存涵蓋被指名帳號與店家的資料。
+// 指令（CreateAuthorityOrder、ListAuthorityOrders、GetAuthorityOrder、
 // CompleteAuthorityOrder、ExtendAuthorityOrderHold、RecordAuthorityTargetNotice、RevokeAuthorityOrder）在 SellerGovernanceAdminService（governance.proto）。
 // 來函建立後不能改（文號、種類、對象）；登記錯了：在完成之前撤銷登記（RevokeAuthorityOrder，附原因、解除保存、紀錄保留），再登記正確的一筆。
 package hawkr.admin.seller.v1alpha1;
@@ -149,7 +149,7 @@ message AuthorityOrderTarget {
   repeated string product_ids = 4;
   // 保存涵蓋的範圍，逐家列出，不聚合；帳號在 seller 沒有店家時是空的，並且 no_seller_data 為 true。
   repeated AuthorityTargetStore covered_stores = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
-  // 這個帳號在 seller 沒有店家資料：買家與帳號資料的保存尚未支援（照樣登記、照樣進待辦）。
+  // 這個帳號在 seller 沒有店家資料。
   bool no_seller_data = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 告知；完成前不設。
   AuthorityTargetNotice notice = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -157,6 +157,7 @@ message AuthorityOrderTarget {
   bool can_record_notice = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   // 不能記下告知的原因，依優先序；第一個的句子就是 RecordAuthorityTargetNotice 被拒絕時的訊息。
   repeated AuthorityOrderUnavailability record_notice_unavailabilities = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool clearing_started_before_registration = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // AuthorityTargetStore 是被指名範圍內的一家店與保存對它的涵蓋狀態。

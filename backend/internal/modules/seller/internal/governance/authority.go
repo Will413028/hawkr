@@ -72,9 +72,9 @@ func toAuthorityOrder(row store.SellerAuthorityOrder) model.AuthorityOrder {
 	return o
 }
 
-func toAuthorityTarget(row store.SellerAuthorityOrderTarget) model.AuthorityOrderTarget {
+func toAuthorityTarget(row store.AuthorityOrderTargetsRow) model.AuthorityOrderTarget {
 	t := model.AuthorityOrderTarget{
-		Position: int(row.Position), AccountID: row.AccountID, StoreID: row.StoreID, ProductIDs: make([]string, len(row.ProductIds)),
+		Position: int(row.Position), AccountID: row.AccountID, StoreID: row.StoreID, ProductIDs: make([]string, len(row.ProductIds)), ClearingStarted: row.ClearingStarted,
 	}
 	for i, id := range row.ProductIds {
 		t.ProductIDs[i] = id.String()

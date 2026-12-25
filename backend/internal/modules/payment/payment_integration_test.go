@@ -2739,3 +2739,23 @@ func TestAHoldPausesThePurgeClockOfAPayoutAccount(t *testing.T) {
 		}
 	}
 }
+
+func TestAnAdminCannotDeleteTheMappingOfAHeldPayoutAccount(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	s := f.newStore(t)
+	f.ensure(t, s)
+	f.fake.FailClose(fmt.Errorf("%w：拒絕", ErrPermanent))
+	must(t, f.module.PurgeAccount(ctx, s, false))
+	registry := preservation.New(f.db, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Store(s), holder, preservation.Indefinite())
+	}))
+	if err := f.module.DeleteAccountMapping(ctx, admin(actionDeleteMapping), s); apperr.KindOf(err) != apperr.KindFailedPrecondition || f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", s) != 1 {
+		t.Fatalf("保留中的刪除對應 err=%v，預期 failed_precondition 且列還在", err)
+	}
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return registry.Release(ctx, preservation.OwnerSeller, holder) }))
+	must(t, f.module.DeleteAccountMapping(ctx, admin(actionDeleteMapping), s))
+}

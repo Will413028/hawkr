@@ -802,6 +802,13 @@ func (s *Service) DeleteMapping(ctx context.Context, actor adminaudit.Actor, sto
 		if outstanding {
 			return errMoneyOutstanding
 		}
+		releasable, err := accountPurgeHolds.Releasable(ctx, s.d.Gate, storeID)
+		if err != nil {
+			return err
+		}
+		if !releasable {
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentPurgeHeld())
+		}
 		detail := map[string]any{"provider": locked.Provider, "blocked_reason": codeOf(locked.PurgeBlockedReason)}
 		if locked.ExternalAccountID != nil {
 			detail["external_account_id"] = *locked.ExternalAccountID
