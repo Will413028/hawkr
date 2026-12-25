@@ -200,7 +200,8 @@
     - 每個模組：對外 `New(Deps)` 收具體型別，轉成模組內的介面再建構；轉接器搬進使用端；行為、鎖順序、訂閱不變。
     - 過渡：未轉換的模組列具名清單，只能變短。外部測試暫用 `NewWithPorts`（只在 `integration` 標籤下編譯），用到它的檔案也列清單，只能變短。兩份清單在 7-3g 清空並刪除。
     - 7-3a 允許清單檢查；`catalog`、`ordering`。
-    - 7-3b `identity`、`media`、`buyer`、`seller`、`payment`。
+    - 7-3b1 `media`、`identity`；7-3b2 `payment`、`buyer`、`seller`。
+    - 要守的是模組不能留住外面給的函式或介面。不回傳可變物件的純函式不查參數；匯出方法可收 `io.Reader`、`db.DBTX`、`error`，不可收函式；建構函式可收具名的 SDK 與 HTTP client。腳本化的測試替身放 `<模組>/<模組>test`，只准測試 import。
     - 7-3c `cart`、`coupon`、`review`、`crm`、`im`；`coupon` 的消費事實改由呼叫端帶入（結帳兩處、HTTP 三處）。
     - 7-3d `social`、`delegation`、`content`、`discovery`；代行排程改由 `delegation` 發動。
     - 7-3e 其餘模組：`notification`、`moderation`、`accountsuspension`、`offboarding`、`procurement`、`assistant`、`imageai`。這段超過 5 個模組，各模組改動小；開工盤點後若不小就再拆。
