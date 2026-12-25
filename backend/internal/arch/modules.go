@@ -198,9 +198,10 @@ var InternalDependencies = map[string]InternalGraph{
 		"store":   {},
 	}},
 	"offboarding": {Packages: map[string][]string{
-		"request": {"model", "store"},
+		"request": {"model", "store", "text"},
 		"model":   {},
 		"store":   {},
+		"text":    {},
 	}},
 	"buyer": {Packages: map[string][]string{
 		"profile":    {"model", "store", "stint", "text"},
@@ -258,15 +259,16 @@ var InternalDependencies = map[string]InternalGraph{
 	},
 	"identity": {
 		Packages: map[string][]string{
-			"account":  {"model", "store"},
-			"admin":    {"model", "store"},
+			"account":  {"model", "store", "text"},
+			"admin":    {"model", "store", "text"},
 			"auth":     {"model", "session", "store"},
-			"login":    {"model", "session", "store"},
+			"login":    {"model", "session", "store", "text"},
 			"provider": {"model", "oidc"},
-			"session":  {"model", "store"},
+			"session":  {"model", "store", "text"},
 			"model":    {},
 			"oidc":     {},
 			"store":    {},
+			"text":     {},
 		},
 	},
 	"media": {

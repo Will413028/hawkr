@@ -1,0 +1,10 @@
+{
+  "default": {
+    "offboarding.open_orders_check_unavailable": {
+      "message": "Unfinished orders cannot be checked right now."
+    },
+    "offboarding.store_changed": {
+      "message": "The store has just changed. Please try again."
+    }
+  }
+}

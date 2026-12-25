@@ -5,21 +5,24 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 func (m *Service) Admin(ctx context.Context, id int64) (model.Admin, error) {
 	a, err := m.q(ctx).GetAdmin(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.Admin{}, apperr.NotFound("管理員 %d 不存在", id)
+		return model.Admin{}, apperr.ForUser(apperr.KindNotFound, text.IdentityAdminNotFound(uitext.LocaleFrom(ctx), text.IdentityAdminNotFoundArgs{Id: strconv.FormatInt(id, 10)}))
 	}
 	if err != nil {
 		return model.Admin{}, fmt.Errorf("identity：讀取管理員：%w", err)

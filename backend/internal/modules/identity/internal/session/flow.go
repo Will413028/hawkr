@@ -12,12 +12,16 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const maxReturnPath = 2048
 
-func errFlowInvalid() error { return apperr.Unauthenticated("登入流程已失效，請重新登入") }
+func errFlowInvalid(ctx context.Context) error {
+	return apperr.ForUser(apperr.KindUnauthenticated, text.IdentityLoginFlowExpired(uitext.LocaleFrom(ctx)))
+}
 
 func ValidReturnPath(p string) bool {
 	if p == "" || len(p) > maxReturnPath || p[0] != '/' {
@@ -31,10 +35,10 @@ func ValidReturnPath(p string) bool {
 
 func (s *Service) BeginLoginFlow(ctx context.Context, in model.LoginFlowInput) (model.LoginFlowStart, error) {
 	if !in.Provider.Valid() {
-		return model.LoginFlowStart{}, apperr.InvalidInputOn([]string{"Provider"}, "不支援的登入方式 %q", in.Provider)
+		return model.LoginFlowStart{}, apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("unsupported sign-in provider %q", in.Provider)).On("Provider")
 	}
 	if !ValidReturnPath(in.ReturnPath) {
-		return model.LoginFlowStart{}, apperr.InvalidInputOn([]string{"ReturnPath"}, "返回網址必須是站內的相對路徑")
+		return model.LoginFlowStart{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "return path must be a relative path on this site").On("ReturnPath")
 	}
 	var secrets [4]string
 	for i := range secrets {
@@ -62,11 +66,11 @@ func (s *Service) BeginLoginFlow(ctx context.Context, in model.LoginFlowInput) (
 
 func (s *Service) ConsumeLoginFlow(ctx context.Context, state, binding string, want model.Provider) (model.LoginFlow, error) {
 	if len(state) != tokenLen {
-		return model.LoginFlow{}, errFlowInvalid()
+		return model.LoginFlow{}, errFlowInvalid(ctx)
 	}
 	row, err := s.q(ctx).ConsumeLoginFlow(ctx, Hash(state))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.LoginFlow{}, errFlowInvalid()
+		return model.LoginFlow{}, errFlowInvalid(ctx)
 	}
 	if err != nil {
 		return model.LoginFlow{}, fmt.Errorf("identity：取出登入流程：%w", err)
@@ -85,7 +89,7 @@ func (s *Service) ConsumeLoginFlow(ctx context.Context, state, binding string, w
 			ReturnPath: row.ReturnPath, LinkAccountID: row.LinkAccountID,
 		}, nil
 	}
-	return model.LoginFlow{}, errFlowInvalid()
+	return model.LoginFlow{}, errFlowInvalid(ctx)
 }
 
 func (s *Service) IssueAppNonce(ctx context.Context) (string, time.Time, error) {
@@ -107,17 +111,17 @@ func (s *Service) IssueAppNonce(ctx context.Context) (string, time.Time, error) 
 
 func (s *Service) ConsumeAppNonce(ctx context.Context, nonce string) error {
 	if len(nonce) != tokenLen {
-		return errFlowInvalid()
+		return errFlowInvalid(ctx)
 	}
 	expires, err := s.q(ctx).ConsumeAppLoginNonce(ctx, Hash(nonce))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return errFlowInvalid()
+		return errFlowInvalid(ctx)
 	}
 	if err != nil {
 		return fmt.Errorf("identity：取出 nonce：%w", err)
 	}
 	if !s.d.Now().Before(expires) {
-		return errFlowInvalid()
+		return errFlowInvalid(ctx)
 	}
 	return nil
 }

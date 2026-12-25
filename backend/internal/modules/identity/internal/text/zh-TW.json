@@ -1,0 +1,88 @@
+{
+  "default": {
+    "identity.account_not_found": {
+      "message": "帳號 {id} 不存在",
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "description": "指定的帳號不存在。id 是帳號 ID。"
+    },
+    "identity.admin_not_found": {
+      "message": "管理員 {id} 不存在",
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "description": "指定的管理員不存在。id 是管理員 ID。"
+    },
+    "identity.email_invalid": {
+      "message": "電子信箱格式不正確，至多 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "自填的聯絡信箱格式不正確或過長。max 是字數上限。"
+    },
+    "identity.email_verified_exists": {
+      "message": "帳號已有登入方式驗證過的信箱，不能另外填寫",
+      "description": "帳號已有驗證過的信箱時又自填。"
+    },
+    "identity.login_account_deleted": {
+      "message": "這個登入身分的帳號已刪除",
+      "description": "登入身分對應的帳號已刪除。"
+    },
+    "identity.login_flow_expired": {
+      "message": "登入流程已失效，請重新登入",
+      "description": "登入進行中的暫存資料不存在、逾時或不符。"
+    },
+    "identity.release_reason_reserved": {
+      "message": "解除原因不能是帳號刪除保留的值",
+      "description": "解除停權的原因用了帳號刪除保留的值。"
+    },
+    "identity.role_grant_while_deleting": {
+      "message": "帳號正在刪除中，不能再授予角色",
+      "description": "帳號等待刪除時授予角色。"
+    },
+    "identity.session_expired": {
+      "message": "登入已失效，請重新登入",
+      "description": "登入憑證不存在或已逾時。"
+    },
+    "identity.signed_in_device_not_found": {
+      "message": "找不到這個登入中的裝置",
+      "description": "要登出的裝置已經不在登入清單。"
+    }
+  },
+  "staff": {
+    "identity.reveal_account_not_found": {
+      "message": "帳號 {id} 不存在",
+      "params": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "description": "後台揭露信箱時帳號已刪除。id 是帳號 ID。"
+    },
+    "identity.suspension_category_invalid": {
+      "message": "停權的理由類別 \"{category}\" 不是政策分類",
+      "params": {
+        "category": {
+          "type": "string"
+        }
+      },
+      "description": "停權的理由類別不在政策分類裡。category 是送出的值。"
+    },
+    "identity.suspension_source_ref_too_long": {
+      "message": "來源參照不得超過 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "停權的來源參照過長。max 是字數上限。"
+    }
+  }
+}

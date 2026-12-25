@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
@@ -22,7 +23,7 @@ func (m *Service) AdminRevealEmail(ctx context.Context, actor adminaudit.Actor, 
 			return err
 		}
 		if a.Deleted {
-			return apperr.NotFound("帳號 %d 不存在", accountID)
+			return apperr.ForUser(apperr.KindNotFound, text.IdentityRevealAccountNotFound(text.IdentityRevealAccountNotFoundArgs{Id: strconv.FormatInt(accountID, 10)}))
 		}
 		email = a.Email
 		return m.d.Audit.Record(ctx, revealEntry(actor, accountID, grounds))

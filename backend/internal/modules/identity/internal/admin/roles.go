@@ -36,7 +36,7 @@ func (m *Service) GrantRole(ctx context.Context, in model.AdminRoleChangeInput) 
 			return fmt.Errorf("identity：授予管理員角色：%w", err)
 		}
 		if n == 0 {
-			return apperr.AlreadyExists("管理員 %d 已經有角色 %s", id, in.Role)
+			return apperr.DeveloperOnly(apperr.KindAlreadyExists, fmt.Sprintf("admin %d already has role %s", id, in.Role))
 		}
 		if err := m.insertEvent(ctx, id, in, model.AdminRoleActionGrant, reason, now); err != nil {
 			return err
@@ -66,7 +66,7 @@ func (m *Service) RevokeRole(ctx context.Context, in model.AdminRoleChangeInput)
 			return fmt.Errorf("identity：撤銷管理員角色：%w", err)
 		}
 		if n == 0 {
-			return apperr.FailedPrecondition("管理員 %d 沒有角色 %s", id, in.Role)
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, fmt.Sprintf("admin %d does not have role %s", id, in.Role))
 		}
 		if err := m.insertEvent(ctx, id, in, model.AdminRoleActionRevoke, reason, now); err != nil {
 			return err
@@ -115,11 +115,11 @@ func (m *Service) AdminAllowsNow(ctx context.Context, adminID int64, perm adminp
 func (m *Service) validate(in model.AdminRoleChangeInput) (string, error) {
 	switch {
 	case (in.AdminID > 0) == (in.Email != ""):
-		return "", apperr.InvalidInputOn([]string{"AdminID", "Email"}, "管理員要以 ID 或 email 擇一指定")
+		return "", apperr.DeveloperOnly(apperr.KindInvalidInput, "specify the admin by exactly one of ID or email").On("AdminID", "Email")
 	case !slices.Contains(adminperm.Roles(), in.Role):
-		return "", apperr.InvalidInputOn([]string{"Role"}, "不是管理員的角色：%q", in.Role)
+		return "", apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("%q is not an admin role", in.Role)).On("Role")
 	case in.Source != model.AdminRoleSourceCLI:
-		return "", apperr.InvalidInputOn([]string{"Source"}, "不認得的來源：%q", in.Source)
+		return "", apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("unknown source %q", in.Source)).On("Source")
 	}
 	return auditreason.Required(in.Reason, "Reason")
 }
@@ -128,7 +128,7 @@ func (m *Service) resolve(ctx context.Context, in model.AdminRoleChangeInput) (i
 	q := m.q(ctx)
 	if in.AdminID > 0 {
 		if _, err := q.GetAdmin(ctx, in.AdminID); errors.Is(err, pgx.ErrNoRows) {
-			return 0, apperr.NotFound("管理員 %d 不存在", in.AdminID)
+			return 0, apperr.DeveloperOnly(apperr.KindNotFound, fmt.Sprintf("admin %d does not exist", in.AdminID))
 		} else if err != nil {
 			return 0, fmt.Errorf("identity：讀取管理員：%w", err)
 		}
@@ -140,11 +140,11 @@ func (m *Service) resolve(ctx context.Context, in model.AdminRoleChangeInput) (i
 	}
 	switch len(ids) {
 	case 0:
-		return 0, apperr.NotFound("沒有 email 是 %s 的管理員（要先以 Access 登入一次）", in.Email)
+		return 0, apperr.DeveloperOnly(apperr.KindNotFound, fmt.Sprintf("no admin has email %s; sign in through Access once first", in.Email))
 	case 1:
 		return ids[0], nil
 	}
-	return 0, apperr.InvalidInputOn([]string{"Email"}, "email %s 對應多位管理員，請改用 ID", in.Email)
+	return 0, apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("email %s matches more than one admin; use the ID instead", in.Email)).On("Email")
 }
 
 func (m *Service) insertEvent(ctx context.Context, adminID int64, in model.AdminRoleChangeInput, action model.AdminRoleAction, reason string, now time.Time) error {

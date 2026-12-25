@@ -1,0 +1,12 @@
+{
+  "default": {
+    "offboarding.open_orders_check_unavailable": {
+      "message": "暫時無法確認未完成的訂單",
+      "description": "刪帳時查詢未完成訂單暫時失敗。"
+    },
+    "offboarding.store_changed": {
+      "message": "店家剛剛有變動，請重試",
+      "description": "刪帳處理期間帳號的店家換了。"
+    }
+  }
+}

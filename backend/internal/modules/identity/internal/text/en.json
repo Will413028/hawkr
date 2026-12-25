@@ -1,0 +1,34 @@
+{
+  "default": {
+    "identity.account_not_found": {
+      "message": "Account {id} does not exist."
+    },
+    "identity.admin_not_found": {
+      "message": "Administrator {id} does not exist."
+    },
+    "identity.email_invalid": {
+      "message": "Enter a valid email address of up to {max} characters."
+    },
+    "identity.email_verified_exists": {
+      "message": "This account already has an email address verified by a sign-in method, so another one cannot be added."
+    },
+    "identity.login_account_deleted": {
+      "message": "The account for this sign-in has been deleted."
+    },
+    "identity.login_flow_expired": {
+      "message": "This sign-in attempt has expired. Please sign in again."
+    },
+    "identity.release_reason_reserved": {
+      "message": "This release reason is reserved for account deletion."
+    },
+    "identity.role_grant_while_deleting": {
+      "message": "The account is being deleted, so no new role can be granted."
+    },
+    "identity.session_expired": {
+      "message": "Your sign-in has expired. Please sign in again."
+    },
+    "identity.signed_in_device_not_found": {
+      "message": "That signed-in device could not be found."
+    }
+  }
+}

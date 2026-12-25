@@ -15,8 +15,10 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -36,7 +38,9 @@ const (
 	tokenLen   = 43
 )
 
-func Invalid() error { return apperr.Unauthenticated("登入已失效，請重新登入") }
+func Invalid(ctx context.Context) error {
+	return apperr.ForUser(apperr.KindUnauthenticated, text.IdentitySessionExpired(uitext.LocaleFrom(ctx)))
+}
 
 func Idle(c model.ClientKind) time.Duration {
 	if c == model.ClientApp {
@@ -107,13 +111,13 @@ func Expired(client model.ClientKind, lastUsedAt, absoluteExpiresAt, now time.Ti
 
 func (s *Service) Resolve(ctx context.Context, token string) (model.Authenticated, error) {
 	if len(token) != tokenLen {
-		return model.Authenticated{}, Invalid()
+		return model.Authenticated{}, Invalid(ctx)
 	}
 	q := s.q(ctx)
 	hash := Hash(token)
 	row, err := q.ResolveSession(ctx, hash)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.Authenticated{}, Invalid()
+		return model.Authenticated{}, Invalid(ctx)
 	}
 	if err != nil {
 		return model.Authenticated{}, fmt.Errorf("identity：讀取 session：%w", err)
@@ -123,7 +127,7 @@ func (s *Service) Resolve(ctx context.Context, token string) (model.Authenticate
 		if _, err := q.DeleteSessionByTokenHash(ctx, hash); err != nil {
 			s.d.Logger.WarnContext(ctx, "identity：刪除逾時的 session 失敗", "error", err)
 		}
-		return model.Authenticated{}, Invalid()
+		return model.Authenticated{}, Invalid(ctx)
 	}
 	if !now.Before(row.LastUsedAt.Add(RenewEvery)) {
 		if _, err := q.RenewSession(ctx, store.RenewSessionParams{ID: row.ID, Now: now, RenewBefore: now.Add(-RenewEvery)}); err != nil {
@@ -172,7 +176,7 @@ func (s *Service) Revoke(ctx context.Context, accountID int64, id uuid.UUID) err
 		return fmt.Errorf("identity：終止 session：%w", err)
 	}
 	if n == 0 {
-		return apperr.NotFound("session 不存在")
+		return apperr.ForUser(apperr.KindNotFound, text.IdentitySignedInDeviceNotFound(uitext.LocaleFrom(ctx)))
 	}
 	return nil
 }

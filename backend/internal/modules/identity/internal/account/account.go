@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"time"
 	"unicode/utf8"
 
@@ -13,6 +14,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/auditreason"
@@ -26,7 +28,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func errAccountNotFound(id int64) error { return apperr.NotFound("帳號 %d 不存在", id) }
+func errAccountNotFound(ctx context.Context, id int64) error {
+	return apperr.ForUser(apperr.KindNotFound, text.IdentityAccountNotFound(uitext.LocaleFrom(ctx), text.IdentityAccountNotFoundArgs{Id: strconv.FormatInt(id, 10)}))
+}
 
 func (m *Service) Account(ctx context.Context, id int64) (model.Account, error) {
 	accounts, err := m.Accounts(ctx, []int64{id})
@@ -34,7 +38,7 @@ func (m *Service) Account(ctx context.Context, id int64) (model.Account, error) 
 		return model.Account{}, err
 	}
 	if len(accounts) == 0 {
-		return model.Account{}, errAccountNotFound(id)
+		return model.Account{}, errAccountNotFound(ctx, id)
 	}
 	return accounts[0], nil
 }
@@ -76,7 +80,7 @@ func (m *Service) Accounts(ctx context.Context, ids []int64) ([]model.Account, e
 func (m *Service) ContactEmail(ctx context.Context, accountID int64) (model.ContactEmail, bool, error) {
 	r, err := m.q(ctx).GetAccount(ctx, accountID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.ContactEmail{}, false, errAccountNotFound(accountID)
+		return model.ContactEmail{}, false, errAccountNotFound(ctx, accountID)
 	}
 	if err != nil {
 		return model.ContactEmail{}, false, fmt.Errorf("identity：讀取帳號 %d：%w", accountID, err)
@@ -108,7 +112,7 @@ func validEmail(raw *string) (string, bool) {
 func (m *Service) PreferredLocale(ctx context.Context, accountID int64) (uitext.Locale, error) {
 	r, err := m.q(ctx).GetAccount(ctx, accountID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", errAccountNotFound(accountID)
+		return "", errAccountNotFound(ctx, accountID)
 	}
 	if err != nil {
 		return "", fmt.Errorf("identity：讀取帳號 %d：%w", accountID, err)
@@ -118,7 +122,7 @@ func (m *Service) PreferredLocale(ctx context.Context, accountID int64) (uitext.
 
 func (m *Service) SetPreferredLocale(ctx context.Context, accountID int64, locale uitext.Locale) (bool, error) {
 	if !model.ValidLocale(locale) {
-		return false, apperr.InvalidInputOn([]string{"Locale"}, "不支援的語系 %q", locale)
+		return false, apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("unsupported locale %q", locale)).On("Locale")
 	}
 	n, err := m.q(ctx).SetPreferredLocale(ctx, store.SetPreferredLocaleParams{ID: accountID, Locale: string(locale), Now: m.d.Now()})
 	if err != nil {
@@ -130,7 +134,7 @@ func (m *Service) SetPreferredLocale(ctx context.Context, accountID int64, local
 func (m *Service) SetSelfEnteredEmail(ctx context.Context, accountID int64, raw string) (model.ContactEmail, error) {
 	email, ok := emailaddr.Normalize(raw)
 	if !ok {
-		return model.ContactEmail{}, apperr.InvalidInputOn([]string{"Email"}, "電子信箱格式不正確，至多 %d 字", emailaddr.MaxLen)
+		return model.ContactEmail{}, apperr.ForUser(apperr.KindInvalidInput, text.IdentityEmailInvalid(uitext.LocaleFrom(ctx), text.IdentityEmailInvalidArgs{Max: emailaddr.MaxLen})).On("Email")
 	}
 	var out model.ContactEmail
 	err := m.d.DB.InTx(ctx, func(ctx context.Context) error {
@@ -140,7 +144,7 @@ func (m *Service) SetSelfEnteredEmail(ctx context.Context, accountID int64, raw 
 			return err
 		}
 		if _, verified := validEmail(r.Email); verified {
-			return apperr.FailedPrecondition("帳號已有登入方式驗證過的信箱，不能另外填寫")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.IdentityEmailVerifiedExists(uitext.LocaleFrom(ctx)))
 		}
 		n, err := q.SetSelfEnteredEmail(ctx, store.SetSelfEnteredEmailParams{ID: accountID, SelfEnteredEmail: &email, Now: m.d.Now()})
 		if err != nil {
@@ -184,7 +188,7 @@ func (m *Service) GrantRole(ctx context.Context, in model.GrantRoleInput) error 
 			return err
 		}
 		if a.DeletionPendingAt != nil {
-			return apperr.FailedPrecondition("帳號正在刪除中，不能再授予角色")
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.IdentityRoleGrantWhileDeleting(uitext.LocaleFrom(ctx)))
 		}
 		if err := q.GrantAccountRole(ctx, store.GrantAccountRoleParams{
 			AccountID: in.AccountID, Role: string(in.Role), Now: m.d.Now(),
@@ -201,7 +205,7 @@ func (m *Service) LockAccount(ctx context.Context, id int64) (deleted bool, err 
 	}
 	a, err := m.q(ctx).LockAccountRow(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, errAccountNotFound(id)
+		return false, errAccountNotFound(ctx, id)
 	}
 	if err != nil {
 		return false, fmt.Errorf("identity：鎖定帳號：%w", err)
@@ -215,7 +219,7 @@ func (m *Service) ShareLockAccount(ctx context.Context, id int64) (deleted bool,
 	}
 	deletedAt, err := m.q(ctx).ShareLockAccountRow(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, errAccountNotFound(id)
+		return false, errAccountNotFound(ctx, id)
 	}
 	if err != nil {
 		return false, fmt.Errorf("identity：共享鎖定帳號：%w", err)
@@ -226,7 +230,7 @@ func (m *Service) ShareLockAccount(ctx context.Context, id int64) (deleted bool,
 func lockLiveAccount(ctx context.Context, q *store.Queries, id int64) (store.IdentityAccount, error) {
 	a, err := q.LockLiveAccount(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return a, errAccountNotFound(id)
+		return a, errAccountNotFound(ctx, id)
 	}
 	if err != nil {
 		return a, fmt.Errorf("identity：鎖定帳號：%w", err)
@@ -272,7 +276,7 @@ func (m *Service) RemoveRole(ctx context.Context, in model.RemoveRoleInput) erro
 
 func knownRole(r model.Role) error {
 	if !slices.Contains(model.Roles(), r) {
-		return apperr.InvalidInput("%q 不是可以授予或移除的角色", r)
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("%q is not a role that can be granted or removed", r))
 	}
 	return nil
 }
@@ -289,7 +293,7 @@ func (m *Service) isDeleted(ctx context.Context, q *store.Queries, id int64) (bo
 }
 
 func (m *Service) SuspendAccount(ctx context.Context, in model.SuspendInput) (rec model.AccountSuspension, created bool, err error) {
-	row, err := suspensionRow(in)
+	row, err := suspensionRow(ctx, in)
 	if err != nil {
 		return rec, false, err
 	}
@@ -337,7 +341,7 @@ func (m *Service) UnsuspendAccount(ctx context.Context, accountID int64, reason 
 		return rec, false, err
 	}
 	if reason == model.ReleaseReasonAccountDeleted {
-		return rec, false, apperr.InvalidInputOn([]string{"Reason"}, "解除原因不能是帳號刪除保留的值")
+		return rec, false, apperr.ForUser(apperr.KindInvalidInput, text.IdentityReleaseReasonReserved(uitext.LocaleFrom(ctx))).On("Reason")
 	}
 	err = m.d.DB.InTx(ctx, func(ctx context.Context) error {
 		rec, released = model.AccountSuspension{}, false
@@ -384,9 +388,9 @@ func (m *Service) CurrentSuspension(ctx context.Context, accountID int64) (rec m
 	return suspensionOf(row), true, nil
 }
 
-func suspensionRow(in model.SuspendInput) (store.InsertAccountSuspensionParams, error) {
+func suspensionRow(ctx context.Context, in model.SuspendInput) (store.InsertAccountSuspensionParams, error) {
 	if !slices.Contains(policy.Values(), in.Category) {
-		return store.InsertAccountSuspensionParams{}, apperr.InvalidInputOn([]string{"Category"}, "停權的理由類別 %q 不是政策分類", in.Category)
+		return store.InsertAccountSuspensionParams{}, apperr.ForUser(apperr.KindInvalidInput, text.IdentitySuspensionCategoryInvalid(text.IdentitySuspensionCategoryInvalidArgs{Category: string(in.Category)})).On("Category")
 	}
 	reason, err := auditreason.Optional(in.Reason, "Reason")
 	if err != nil {
@@ -395,7 +399,7 @@ func suspensionRow(in model.SuspendInput) (store.InsertAccountSuspensionParams, 
 	var ref *string
 	if r := trimtext.Trim(in.SourceRef); r != "" {
 		if utf8.RuneCountInString(r) > maxSourceRefRunes {
-			return store.InsertAccountSuspensionParams{}, apperr.InvalidInputOn([]string{"SourceRef"}, "來源參照不得超過 %d 字", maxSourceRefRunes)
+			return store.InsertAccountSuspensionParams{}, apperr.ForUser(apperr.KindInvalidInput, text.IdentitySuspensionSourceRefTooLong(text.IdentitySuspensionSourceRefTooLongArgs{Max: maxSourceRefRunes})).On("SourceRef")
 		}
 		ref = &r
 	}
@@ -495,12 +499,12 @@ func (m *Service) CreateDevAccount(ctx context.Context) (int64, error) {
 func (m *Service) RequireDevAccount(ctx context.Context, accountID int64) error {
 	acct, err := m.q(ctx).GetAccount(ctx, accountID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return apperr.NotFound("帳號 %d 不存在", accountID)
+		return apperr.DeveloperOnly(apperr.KindNotFound, fmt.Sprintf("account %d does not exist", accountID))
 	} else if err != nil {
 		return fmt.Errorf("identity：讀取 dev 帳號：%w", err)
 	}
 	if acct.DeletedAt != nil {
-		return apperr.Unauthenticated("dev 帳號 %d 已刪除", accountID)
+		return apperr.DeveloperOnly(apperr.KindUnauthenticated, fmt.Sprintf("dev account %d has been deleted", accountID))
 	}
 	return nil
 }

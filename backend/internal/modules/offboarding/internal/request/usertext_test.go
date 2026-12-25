@@ -1,0 +1,28 @@
+package request
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"unicode"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+func TestAFailedOpenOrderCheckAnswersInTheRequestLocale(t *testing.T) {
+	t.Parallel()
+	s := &Service{d: Deps{HasUnsettledOrders: func(context.Context, int64, int64) (bool, error) {
+		return false, errors.New("orders unavailable")
+	}}}
+	_, err := s.openOrders(uitext.WithLocale(t.Context(), uitext.EN), snapshot{})
+	var ae *apperr.Error
+	if !errors.As(err, &ae) {
+		t.Fatalf("err = %v", err)
+	}
+	sentence, locale, ok := ae.UserSentence()
+	if !ok || locale != uitext.EN || strings.ContainsFunc(sentence, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+		t.Fatalf("sentence = %q %q %v", sentence, locale, ok)
+	}
+}

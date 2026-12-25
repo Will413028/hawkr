@@ -1,0 +1,22 @@
+{
+ "mutants": [
+  {
+   "id": "identity-user-sentence-locale-pinned-zh-tw",
+   "stack": "go",
+   "file": "backend/internal/modules/identity/internal/session/session.go",
+   "old": "text.IdentitySessionExpired(uitext.LocaleFrom(ctx))",
+   "new": "text.IdentitySessionExpired(uitext.ZhTW)",
+   "test": "internal/modules/identity/internal/session ^TestAnInvalidSessionIsRejectedInTheRequestLocale$",
+   "why": "登入失效的使用者句固定成 zh-TW"
+  },
+  {
+   "id": "offboarding-user-sentence-locale-pinned-zh-tw",
+   "stack": "go",
+   "file": "backend/internal/modules/offboarding/internal/request/request.go",
+   "old": "text.OffboardingOpenOrdersCheckUnavailable(uitext.LocaleFrom(ctx))",
+   "new": "text.OffboardingOpenOrdersCheckUnavailable(uitext.ZhTW)",
+   "test": "internal/modules/offboarding/internal/request ^TestAFailedOpenOrderCheckAnswersInTheRequestLocale$",
+   "why": "刪帳的使用者句固定成 zh-TW"
+  }
+ ]
+}

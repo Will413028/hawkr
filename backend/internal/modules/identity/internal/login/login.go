@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
@@ -13,10 +14,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/session"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Deps struct {
@@ -41,10 +44,10 @@ const gmailDomain = "gmail.com"
 
 func normalize(id model.ProviderIdentity) (model.ProviderIdentity, error) {
 	if !id.Provider.Valid() {
-		return id, apperr.InvalidInputOn([]string{"Provider"}, "不支援的登入方式 %q", id.Provider)
+		return id, apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("unsupported sign-in provider %q", id.Provider)).On("Provider")
 	}
 	if id.Subject == "" {
-		return id, apperr.InvalidInputOn([]string{"Subject"}, "缺少 provider 的使用者識別")
+		return id, apperr.DeveloperOnly(apperr.KindInvalidInput, "provider subject is required").On("Subject")
 	}
 	id.Email = trimtext.Trim(id.Email)
 	id.HostedDomain = trimtext.Trim(id.HostedDomain)
@@ -90,11 +93,11 @@ func (s *Service) Login(ctx context.Context, in model.LoginInput) (model.LoginRe
 		return model.LoginResult{}, err
 	}
 	if !in.Client.Valid() {
-		return model.LoginResult{}, apperr.InvalidInputOn([]string{"Client"}, "不支援的 client 種類 %q", in.Client)
+		return model.LoginResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("unsupported client kind %q", in.Client)).On("Client")
 	}
 	in.Identity = id
 	if in.Locale != "" && !model.ValidLocale(in.Locale) {
-		return model.LoginResult{}, apperr.InvalidInputOn([]string{"Locale"}, "不支援的語系 %q", in.Locale)
+		return model.LoginResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, fmt.Sprintf("unsupported locale %q", in.Locale)).On("Locale")
 	}
 	for range maxAttempts {
 		var res model.LoginResult
@@ -120,7 +123,7 @@ func (s *Service) login(ctx context.Context, in model.LoginInput) (model.LoginRe
 	switch {
 	case err == nil:
 		if _, err := q.LockLiveAccount(ctx, existing.AccountID); errors.Is(err, pgx.ErrNoRows) {
-			return res, apperr.Unauthenticated("這個登入身分的帳號已刪除")
+			return res, apperr.ForUser(apperr.KindUnauthenticated, text.IdentityLoginAccountDeleted(uitext.LocaleFrom(ctx)))
 		} else if err != nil {
 			return res, fmt.Errorf("identity：鎖定身分的帳號：%w", err)
 		}
@@ -220,7 +223,7 @@ func (s *Service) Link(ctx context.Context, accountID int64, in model.ProviderId
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		if _, err := q.LockLiveAccount(ctx, accountID); errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("帳號 %d 不存在", accountID)
+			return apperr.ForUser(apperr.KindNotFound, text.IdentityAccountNotFound(uitext.LocaleFrom(ctx), text.IdentityAccountNotFoundArgs{Id: strconv.FormatInt(accountID, 10)}))
 		} else if err != nil {
 			return fmt.Errorf("identity：鎖定帳號：%w", err)
 		}
@@ -233,7 +236,7 @@ func (s *Service) Link(ctx context.Context, accountID int64, in model.ProviderId
 				return fmt.Errorf("identity：讀取身分：%w", err)
 			}
 			if existing.AccountID != accountID {
-				return apperr.AlreadyExists("identity is already linked to another account").WithReason(apperr.ReasonIdentityAlreadyLinked)
+				return apperr.DeveloperOnly(apperr.KindAlreadyExists, "identity is already linked to another account").WithReason(apperr.ReasonIdentityAlreadyLinked)
 			}
 			if err := q.UpdateIdentityClaims(ctx, store.UpdateIdentityClaimsParams{
 				Provider: string(id.Provider), Subject: id.Subject, Email: nonEmpty(id.Email), EmailVerified: id.EmailVerified, AutoLinkEligible: AutoLinkEligible(id), Now: now,

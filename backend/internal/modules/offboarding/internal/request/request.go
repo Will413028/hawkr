@@ -15,12 +15,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/auditreason"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type Buyer interface {
@@ -78,12 +80,12 @@ func New(d Deps) *Service {
 
 func normalize(in model.RequestInput) (model.RequestInput, error) {
 	if in.AccountID <= 0 {
-		return in, apperr.InvalidInputOn([]string{"AccountID"}, "帳號 ID 必須為正數")
+		return in, apperr.DeveloperOnly(apperr.KindInvalidInput, "account ID must be positive").On("AccountID")
 	}
 	switch in.Requester {
 	case model.Admin:
 		if in.OperatorAdminID == nil || *in.OperatorAdminID <= 0 {
-			return in, apperr.InvalidInputOn([]string{"OperatorAdminID"}, "管理員 ID 必須為正數")
+			return in, apperr.DeveloperOnly(apperr.KindInvalidInput, "operator admin ID must be positive").On("OperatorAdminID")
 		}
 		reason, err := auditreason.Required(in.Reason, "Reason")
 		if err != nil {
@@ -92,13 +94,13 @@ func normalize(in model.RequestInput) (model.RequestInput, error) {
 		in.Reason = reason
 	case model.AccountOwner:
 		if in.OperatorAdminID != nil {
-			return in, apperr.InvalidInputOn([]string{"OperatorAdminID"}, "帳號本人申請不可指定管理員")
+			return in, apperr.DeveloperOnly(apperr.KindInvalidInput, "an account owner request must not name an operator admin").On("OperatorAdminID")
 		}
 		if len([]rune(in.Reason)) > auditreason.MaxRunes {
-			return in, apperr.InvalidInputOn([]string{"Reason"}, "刪帳原因不可超過 1000 字")
+			return in, apperr.DeveloperOnly(apperr.KindInvalidInput, "deletion reason must be at most 1000 characters").On("Reason")
 		}
 	default:
-		return in, apperr.InvalidInputOn([]string{"Requester"}, "刪帳申請來源不合法")
+		return in, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid deletion requester").On("Requester")
 	}
 	return in, nil
 }
@@ -165,7 +167,7 @@ func (s *Service) openOrders(ctx context.Context, snap snapshot) (bool, error) {
 	}
 	open, err := s.d.HasUnsettledOrders(ctx, snap.buyerID, storeID)
 	if err != nil {
-		return false, apperr.WithCause(apperr.Unavailable("暫時無法確認未完成的訂單"), err)
+		return false, apperr.WithCause(apperr.ForUser(apperr.KindUnavailable, text.OffboardingOpenOrdersCheckUnavailable(uitext.LocaleFrom(ctx))), err)
 	}
 	return open, nil
 }
@@ -177,7 +179,9 @@ func sameStore(before, current *seller.Store) bool {
 	return before.StoreID == current.StoreID
 }
 
-func errStoreChanged() error { return apperr.Unavailable("店家剛剛有變動，請重試") }
+func errStoreChanged(ctx context.Context) error {
+	return apperr.ForUser(apperr.KindUnavailable, text.OffboardingStoreChanged(uitext.LocaleFrom(ctx)))
+}
 
 func pendingStore(snap snapshot) bool {
 	return snap.store != nil && snap.store.Status == seller.Closing
@@ -228,7 +232,7 @@ func (s *Service) Request(ctx context.Context, in model.RequestInput) (model.Sta
 			return err
 		}
 		if !sameStore(before.store, current.store) {
-			return errStoreChanged()
+			return errStoreChanged(ctx)
 		}
 		if err := s.lockParticipants(ctx, current); err != nil {
 			return err
@@ -292,7 +296,7 @@ func (s *Service) Request(ctx context.Context, in model.RequestInput) (model.Sta
 
 func (s *Service) CompletePending(ctx context.Context, accountID int64) (model.State, error) {
 	if accountID <= 0 {
-		return "", apperr.InvalidInput("帳號 ID 必須為正數")
+		return "", apperr.DeveloperOnly(apperr.KindInvalidInput, "account ID must be positive")
 	}
 	before, err := s.snapshot(ctx, accountID)
 	if err != nil {
@@ -300,7 +304,7 @@ func (s *Service) CompletePending(ctx context.Context, accountID int64) (model.S
 	}
 	if !before.deleted {
 		if _, err := store.New(s.d.DB.Conn(ctx)).PendingRequest(ctx, accountID); errors.Is(err, pgx.ErrNoRows) {
-			return "", apperr.FailedPrecondition("帳號沒有待完成的刪除")
+			return "", apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the account has no pending deletion")
 		} else if err != nil {
 			return "", err
 		}
@@ -321,7 +325,7 @@ func (s *Service) CompletePending(ctx context.Context, accountID int64) (model.S
 			return err
 		}
 		if !current.deleted && !sameStore(before.store, current.store) {
-			return errStoreChanged()
+			return errStoreChanged(ctx)
 		}
 		if current.seller && !current.deleted && !pendingStore(current) {
 			return s.brokenInvariant(ctx, accountID, "等待中的申請，店家卻不在等待刪除", nil)
@@ -333,7 +337,7 @@ func (s *Service) CompletePending(ctx context.Context, accountID int64) (model.S
 				state = model.Completed
 				return nil
 			}
-			return apperr.FailedPrecondition("帳號沒有待完成的刪除")
+			return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the account has no pending deletion")
 		}
 		if err != nil {
 			return err

@@ -20,18 +20,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-func errSessionInvalid() error { return session.Invalid() }
+func errSessionInvalid(ctx context.Context) error { return session.Invalid(ctx) }
 
 func (m *Service) Authenticate(ctx context.Context, token string) (model.Authenticated, error) {
 	if token == "" {
-		return model.Authenticated{}, errSessionInvalid()
+		return model.Authenticated{}, errSessionInvalid(ctx)
 	}
 	if a := m.d.Admin; a != nil {
 		if iss := unverifiedIssuer(token); iss != "" && a.Issuer() == iss {
 			identity, err := a.Verify(ctx, token)
 			if err != nil {
 				if errors.Is(err, model.ErrInvalidToken) {
-					return model.Authenticated{}, apperr.WithCause(errSessionInvalid(), err)
+					return model.Authenticated{}, apperr.WithCause(errSessionInvalid(ctx), err)
 				}
 				return model.Authenticated{}, fmt.Errorf("identity：驗證後台 token：%w", err)
 			}
