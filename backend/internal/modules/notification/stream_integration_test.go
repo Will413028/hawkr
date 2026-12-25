@@ -254,7 +254,6 @@ func TestStreamSignalCountsOnlyRegisteredTypesLikeUnreadCount(t *testing.T) {
 
 func TestInboxReadAndDeleteSignalTheRecipientsOtherSubscribers(t *testing.T) {
 	f := setupIntake(t)
-	listen(t, f.module)
 	acct := f.newAccount(t)
 	other := f.newAccount(t)
 	for _, id := range []string{"e1", "e2", "e3"} {
@@ -262,6 +261,7 @@ func TestInboxReadAndDeleteSignalTheRecipientsOtherSubscribers(t *testing.T) {
 	}
 	f.accept(t, "test_store_note", storeNoteParams{AccountID: acct, StoreID: 7, EventID: "s1"})
 	f.run(t)
+	listen(t, f.module)
 	var ids []uuid.UUID
 	rows, err := f.db.Pool().Query(context.Background(), `SELECT id FROM notification.inbox_items WHERE account_id = $1 AND audience = 'BUYER' ORDER BY id`, acct)
 	if err != nil {
