@@ -598,19 +598,18 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 	sellers := seller.New(seller.Deps{
 		Parties: partyfixture.DB(d),
 		DB:      d, Events: bus, Jobs: queue, Identity: accounts, Media: med,
-		ProductStores: sellerProducts{catalog: catalogModule}, ProfileProducts: sellerProducts{catalog: catalogModule}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
+		ProductStores: sellerProducts{catalog: catalogModule}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
 	})
 	measureLookup.bind(sellers)
 	storeLookup.bind(sellers)
 	owners.bind(sellers)
 	couponModule := newCoupon(d, queue, sellers, buyers, ordering.NewReader(d, time.Now), bus)
 	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
-	workspace := &sellerWorkspace{}
-	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, med, workspace, logger)
+	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, med, logger)
 	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
 		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
-	workspace.bind(notificationModule)
+	events.SubscribeNamed(bus, ordering.SellerOrdersChangedSubscriber, notificationModule.OnSellerOrdersChanged)
 	procurementDeps := procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, attachments, bus, logger)
 	procurementDeps.Enqueuer, procurementDeps.Parties = queue, accountParties(d)
 	procurementModule := procurement.New(procurementDeps)

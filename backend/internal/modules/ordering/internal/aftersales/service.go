@@ -52,7 +52,6 @@ type Deps struct {
 	Jobs      jobs.Enqueuer
 	Media     Media
 	Stores    Stores
-	Workspace model.SellerWorkspace
 	Normalize RecipientNormalizer
 	NewID     func() uuid.UUID
 	Now       func() time.Time
@@ -77,8 +76,6 @@ func New(d Deps) *Service {
 		panic("ordering/aftersales: missing Media")
 	case d.Stores == nil:
 		panic("ordering/aftersales: missing Stores")
-	case d.Workspace == nil:
-		panic("ordering/aftersales: missing Workspace")
 	case d.Normalize == nil:
 		panic("ordering/aftersales: missing Normalize")
 	case d.NewID == nil:
@@ -203,7 +200,7 @@ func publish[E any](ctx context.Context, s *Service, o order, e E) error {
 	if err := events.Publish(ctx, s.d.Events, e); err != nil {
 		return err
 	}
-	return s.d.Workspace.SellerOrdersChanged(ctx, o.StoreID)
+	return model.PublishSellerOrdersChanged(ctx, s.d.Events, o.StoreID)
 }
 
 func changed(n int64, err error) error {

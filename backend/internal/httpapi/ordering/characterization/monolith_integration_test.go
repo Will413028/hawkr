@@ -88,10 +88,6 @@ func (noOwners) OwnerContactEmail(context.Context, int64) (string, bool, error) 
 	return "", false, nil
 }
 
-type noWorkspace struct{}
-
-func (noWorkspace) SellerOrdersChanged(context.Context, int64) error { return nil }
-
 type noReviewOrders struct{}
 
 func (noReviewOrders) OrderForReview(context.Context, string) (review.OrderForReview, error) {
@@ -242,9 +238,10 @@ func startMonolith(t *testing.T) *monolith {
 	ord := ordering.New(ordering.Deps{
 		Parties: partyfixture.DB(d),
 		DB:      d, Events: bus, Jobs: queue, Calendar: calendar, Buyers: buyers, Stores: sellers, Catalog: cat, Cart: crt, Coupon: coup,
-		Payments: payments, Media: med, Workspace: noWorkspace{}, NewID: uuid.NewV7, Now: m.now, Logger: log,
+		Payments: payments, Media: med, NewID: uuid.NewV7, Now: m.now, Logger: log,
 	})
 	events.Subscribe(bus, ord.OnPaymentChanged)
+	events.SubscribeNamed(bus, ordering.SellerOrdersChangedSubscriber, func(context.Context, ordering.SellerOrdersChanged) error { return nil })
 	reviews := review.New(review.Deps{
 		Parties: partyfixture.DB(d),
 		DB:      d, Events: bus, Media: med, Jobs: queue, Buyers: buyers, Stores: sellers, Orders: noReviewOrders{}, Catalog: cat,

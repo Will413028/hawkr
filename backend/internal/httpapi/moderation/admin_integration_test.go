@@ -85,10 +85,6 @@ func (noOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) er
 
 type noProducts struct{}
 
-func (noProducts) ProfileUsage(context.Context, int64) (map[int64]int64, error) {
-	return map[int64]int64{}, nil
-}
-
 func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
 	return nil, nil
 }
@@ -167,7 +163,7 @@ func startAdminStack(t *testing.T) *adminStack {
 	sellers := seller.New(seller.Deps{
 		Parties: partyfixture.DB(d),
 		DB:      d, Events: bus, Jobs: queue, Identity: id, Media: fakeMedia, KYCMAC: sealtest.MAC(t),
-		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: clock, Logger: log,
+		ProductStores: noProducts{}, Registry: noRegistry{}, Now: clock, Logger: log,
 		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: queue, Now: clock, Logger: log}),
 	})
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noOrders{}, Ordering: noOrders{}, Events: bus, Jobs: queue, Now: clock, Logger: log})

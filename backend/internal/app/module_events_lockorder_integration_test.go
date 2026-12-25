@@ -117,8 +117,8 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}
 	sellers := seller.New(seller.Deps{
 		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Jobs: queue, Identity: accounts, Media: med, ErasableBuyers: buyers.ErasableBuyerIDs,
-		ProductStores: sellerProducts{catalog: catalogModule}, ProfileProducts: sellerProducts{catalog: catalogModule}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
+		DB:      d, Events: bus, Jobs: queue, Identity: accounts, Media: med,
+		ProductStores: sellerProducts{catalog: catalogModule}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
 	})
 	measureLookup.bind(sellers)
 	storeLookup.bind(sellers)
@@ -130,8 +130,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	crmModule := newCRM(d, bus, queue, buyers, sellers, logger)
 	couponModule := newCoupon(d, queue, sellers, buyers, ordering.NewReader(d, time.Now), bus)
 	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
-	orderingWorkspace := &sellerWorkspace{}
-	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, med, orderingWorkspace, logger)
+	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, med, logger)
 	delegationDeps := delegation.Deps{Parties: partyfixture.DB(d), Events: events.NewBus(), DB: d, Identity: accounts, Seller: sellers, Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
@@ -143,7 +142,6 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
 		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
-	orderingWorkspace.bind(notificationModule)
 	procurementDeps := procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, queue, orderingModule, med, logger)
 	procurementDeps.Buyers = buyers
 	procurementDeps.Parties = accountParties(d)

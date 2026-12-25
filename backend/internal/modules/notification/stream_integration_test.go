@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/app"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/stream"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -138,7 +139,7 @@ func TestSellerWorkspaceChangeReachesTheStoresStreamOnly(t *testing.T) {
 	for _, s := range []Watcher{mine, otherStore, buyerSide} {
 		nextEvent(t, s)
 	}
-	if err := f.module.PublishSellerWorkspace(context.Background(), 7, SellerOrderChanged); err != nil {
+	if err := f.module.OnSellerOrdersChanged(context.Background(), ordering.SellerOrdersChanged{StoreID: 7}); err != nil {
 		t.Fatal(err)
 	}
 	if ev := nextEvent(t, mine); ev.Workspace != SellerOrderChanged || ev.Inbox != nil {
@@ -177,7 +178,7 @@ func TestSellerWorkspaceNotifyFollowsTheCallersTransaction(t *testing.T) {
 
 	rollback := errors.New("rollback")
 	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
-		if err := f.module.PublishSellerWorkspace(ctx, 7, SellerOrderChanged); err != nil {
+		if err := f.module.OnSellerOrdersChanged(ctx, ordering.SellerOrdersChanged{StoreID: 7}); err != nil {
 			return err
 		}
 		return rollback
@@ -188,7 +189,7 @@ func TestSellerWorkspaceNotifyFollowsTheCallersTransaction(t *testing.T) {
 	noEvent(t, sub)
 
 	err = f.db.InTx(context.Background(), func(ctx context.Context) error {
-		if err := f.module.PublishSellerWorkspace(ctx, 7, SellerOrderChanged); err != nil {
+		if err := f.module.OnSellerOrdersChanged(ctx, ordering.SellerOrdersChanged{StoreID: 7}); err != nil {
 			return err
 		}
 		noEvent(t, sub)
@@ -220,7 +221,7 @@ func TestListenReconnectEmitsAFullRereadSignal(t *testing.T) {
 	if ev := nextEvent(t, sub); ev.Workspace != SellerOrderChanged {
 		t.Fatalf("重連後店家訂閱者應收到賣家工作區變更：%+v", ev)
 	}
-	if err := f.module.PublishSellerWorkspace(context.Background(), 7, SellerOrderChanged); err != nil {
+	if err := f.module.OnSellerOrdersChanged(context.Background(), ordering.SellerOrdersChanged{StoreID: 7}); err != nil {
 		t.Fatal(err)
 	}
 	if ev := nextEvent(t, sub); ev.Workspace != SellerOrderChanged {

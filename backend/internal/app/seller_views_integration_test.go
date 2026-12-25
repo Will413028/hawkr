@@ -53,10 +53,6 @@ type productStoresStub struct {
 	calls  int
 }
 
-func (p *productStoresStub) ProfileUsage(context.Context, int64) (map[int64]int64, error) {
-	return map[int64]int64{}, nil
-}
-
 func (p *productStoresStub) StoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
 	p.calls++
 	if p.err != nil {
@@ -91,7 +87,7 @@ func TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater(t *t
 	products := &productStoresStub{err: errors.New("product service down")}
 	sellers := seller.New(seller.Deps{
 		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Jobs: queue, Identity: accounts, Media: noMedia{}, ProductStores: products, ProfileProducts: products, Registry: noRegistry{},
+		DB:      d, Events: bus, Jobs: queue, Identity: accounts, Media: noMedia{}, ProductStores: products, Registry: noRegistry{},
 		KYCMAC: kycMAC, Now: clock, Logger: logger,
 		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: clock, Logger: logger}),
 	})

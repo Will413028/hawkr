@@ -27,7 +27,7 @@ func (m *closingModule) CancelClosing(_ context.Context, accountID int64) (model
 
 func closingApp(t *testing.T, payments *paymentModule, orders *closingOrders) *App {
 	t.Helper()
-	h, err := NewApp(&closingModule{}, payments, orders, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil)
+	h, err := NewApp(&closingModule{}, noProfileProducts{}, payments, orders, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), unusedSources(), &delegationRunner{}, newMemIdem(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

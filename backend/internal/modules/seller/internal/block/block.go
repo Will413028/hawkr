@@ -20,8 +20,7 @@ type Deps struct {
 	Jobs jobs.Enqueuer
 	Now  func() time.Time
 
-	ErasableBuyers func(context.Context, []int64) ([]int64, error)
-	Parties        preservation.PartyAccounts
+	Parties preservation.PartyAccounts
 }
 
 type Service struct {

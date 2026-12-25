@@ -51,17 +51,16 @@ type Payments interface {
 }
 
 type Deps struct {
-	DB        *db.DB
-	Events    *events.Bus
-	Jobs      jobs.Enqueuer
-	Calendar  Calendar
-	Catalog   Catalog
-	Coupon    Coupon
-	Payments  Payments
-	Workspace model.SellerWorkspace
-	NewID     func() uuid.UUID
-	Now       func() time.Time
-	Logger    *slog.Logger
+	DB       *db.DB
+	Events   *events.Bus
+	Jobs     jobs.Enqueuer
+	Calendar Calendar
+	Catalog  Catalog
+	Coupon   Coupon
+	Payments Payments
+	NewID    func() uuid.UUID
+	Now      func() time.Time
+	Logger   *slog.Logger
 }
 
 type repo interface {
@@ -79,6 +78,7 @@ type repo interface {
 	ReopenCancellationRefund(ctx context.Context, orderID uuid.UUID) error
 	MarkRefundAccepted(ctx context.Context, arg store.MarkRefundAcceptedParams) error
 	PublishOrderPaid(ctx context.Context, evt model.OrderPaid) error
+	PublishSellerOrdersChanged(ctx context.Context, storeID int64) error
 	PublishOrderCancelled(ctx context.Context, evt model.OrderCancelled) error
 	PublishCheckoutPaid(ctx context.Context, checkoutID uuid.UUID, paidAt time.Time) error
 }
@@ -142,6 +142,10 @@ func (r pgRepo) InsertCancellation(ctx context.Context, arg store.InsertCancella
 	return r.q(ctx).InsertCancellation(ctx, arg)
 }
 
+func (r pgRepo) PublishSellerOrdersChanged(ctx context.Context, storeID int64) error {
+	return model.PublishSellerOrdersChanged(ctx, r.events, storeID)
+}
+
 func (r pgRepo) PublishOrderPaid(ctx context.Context, evt model.OrderPaid) error {
 	if r.events == nil {
 		return nil
@@ -186,8 +190,6 @@ func newWithRepo(d Deps, r repo) *Service {
 		panic("ordering/lifecycle: missing Coupon")
 	case d.Payments == nil:
 		panic("ordering/lifecycle: missing Payments")
-	case d.Workspace == nil:
-		panic("ordering/lifecycle: missing Workspace")
 	case d.NewID == nil:
 		panic("ordering/lifecycle: missing NewID")
 	case d.Now == nil:
@@ -279,7 +281,7 @@ func (s *Service) OnPaymentChanged(ctx context.Context, evt payment.PaymentChang
 					}); err != nil {
 						return err
 					}
-					if err := s.d.Workspace.SellerOrdersChanged(ctx, row.StoreID); err != nil {
+					if err := s.repo.PublishSellerOrdersChanged(ctx, row.StoreID); err != nil {
 						return err
 					}
 					if row.CheckoutID != nil && !slices.Contains(paidCheckouts, *row.CheckoutID) {

@@ -25,10 +25,6 @@ type fakeProductStores struct {
 	calls  [][]uuid.UUID
 }
 
-func (f *fakeProductStores) ProfileUsage(context.Context, int64) (map[int64]int64, error) {
-	return map[int64]int64{}, nil
-}
-
 func pid(n int64) uuid.UUID {
 	var id uuid.UUID
 	binary.BigEndian.PutUint64(id[8:], uint64(n))

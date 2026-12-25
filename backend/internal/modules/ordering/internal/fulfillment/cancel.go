@@ -236,7 +236,7 @@ func (s *Service) cancelPaid(ctx context.Context, o order, c paidCancel) error {
 		}, c.actor); err != nil {
 			return err
 		}
-		if err := s.d.Workspace.SellerOrdersChanged(ctx, o.StoreID); err != nil {
+		if err := model.PublishSellerOrdersChanged(ctx, s.d.Events, o.StoreID); err != nil {
 			return err
 		}
 		if o.PayableAmount <= 0 {

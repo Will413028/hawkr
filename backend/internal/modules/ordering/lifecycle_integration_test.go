@@ -171,23 +171,23 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	})
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace
+	workspace.subscribe(f.bus)
 	ord := New(Deps{
-		Parties:   partyfixture.DB(d),
-		DB:        d,
-		Events:    f.bus,
-		Jobs:      queue,
-		Calendar:  calendar,
-		Buyers:    buyers,
-		Stores:    sellers,
-		Catalog:   cat,
-		Cart:      crt,
-		Coupon:    coup,
-		Payments:  payments,
-		Media:     med,
-		Workspace: workspace,
-		NewID:     uuid.NewV7,
-		Now:       clock,
-		Logger:    logger,
+		Parties:  partyfixture.DB(d),
+		DB:       d,
+		Events:   f.bus,
+		Jobs:     queue,
+		Calendar: calendar,
+		Buyers:   buyers,
+		Stores:   sellers,
+		Catalog:  cat,
+		Cart:     crt,
+		Coupon:   coup,
+		Payments: payments,
+		Media:    med,
+		NewID:    uuid.NewV7,
+		Now:      clock,
+		Logger:   logger,
 	})
 	events.Subscribe(f.bus, ord.OnPaymentChanged)
 	events.Subscribe(f.bus, ord.OnRefundWaiverVoided)
@@ -910,4 +910,28 @@ func TestStep4ModulePeriodicJobsCount(t *testing.T) {
 
 func publishInTx[E any](ctx context.Context, d *db.DB, bus *events.Bus, e E) error {
 	return d.InTx(ctx, func(ctx context.Context) error { return events.Publish(ctx, bus, e) })
+}
+
+type recordingWorkspace struct {
+	mu     sync.Mutex
+	stores []int64
+}
+
+func (w *recordingWorkspace) SellerOrdersChanged(_ context.Context, storeID int64) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.stores = append(w.stores, storeID)
+	return nil
+}
+
+func (w *recordingWorkspace) subscribe(bus *events.Bus) {
+	events.SubscribeNamed(bus, SellerOrdersChangedSubscriber, func(ctx context.Context, e SellerOrdersChanged) error {
+		return w.SellerOrdersChanged(ctx, e.StoreID)
+	})
+}
+
+func (w *recordingWorkspace) Stores() []int64 {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return append([]int64(nil), w.stores...)
 }

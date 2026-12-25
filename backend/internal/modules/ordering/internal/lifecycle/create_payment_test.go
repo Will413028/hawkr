@@ -39,14 +39,13 @@ func createPaymentService(t *testing.T, rows ...store.ListOrdersForPaymentRow) (
 	r.paymentRows = rows
 	payments := &fakePayments{}
 	return newWithRepo(Deps{
-		Workspace: &fakeWorkspace{},
-		Jobs:      &recordingJobs{},
-		Calendar:  fakeCalendar{cal: buildCalendar(t, 2026)},
-		Catalog:   &fakeCatalog{},
-		Coupon:    &fakeCoupon{},
-		Payments:  payments,
-		NewID:     uuid.NewV7,
-		Now:       func() time.Time { return createPaymentNow },
+		Jobs:     &recordingJobs{},
+		Calendar: fakeCalendar{cal: buildCalendar(t, 2026)},
+		Catalog:  &fakeCatalog{},
+		Coupon:   &fakeCoupon{},
+		Payments: payments,
+		NewID:    uuid.NewV7,
+		Now:      func() time.Time { return createPaymentNow },
 	}, r), r, payments
 }
 

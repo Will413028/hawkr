@@ -90,9 +90,9 @@
 | `buyer.BuyerDeleted` | 訂閱（in-tx） | 記下買家停用時間，只用來對外隱藏（§2.1） |
 | `buyer.BuyerErasable` | 訂閱（in-tx） | 排入清除 job（§2.1） |
 | `OrderCancelled` 新增欄位 | 發布 | `GroupOrderNos`（同一結帳群組的所有訂單編號，排序，無群組時只有自己）與 `SuspensionEventID`（停權取消時為 `seller.StoreSuspended.EventID`，`CancelStorePendingOrdersArgs.suspension_event_id` 帶入） |
-| 賣家工作區 | 埠 | 訂單進入或離開賣家訂單清單的轉移（0 元成立、付款成立、出貨、確認收貨、逾期取消、完成）在同 tx 呼叫 `model.SellerWorkspace.SellerOrdersChanged(storeID)`，由 `internal/app` 的 `sellerWorkspace` 轉為 `notification.PublishSellerWorkspace(SellerOrderChanged)`；ordering 不 import notification。待付款的建立與取消不在賣家清單內，不呼叫 |
+| 賣家工作區 | 發布 | 訂單進入或離開賣家訂單清單的轉移（0 元成立、付款成立、出貨、確認收貨、逾期取消、完成）在同 tx 以 `events.PublishRequired` 發 `SellerOrdersChanged{StoreID}`，由 notification 以名稱 `SellerOrdersChangedSubscriber` 訂閱後送工作區訊號；沒有訂閱者時整筆回滾；ordering 不 import notification。待付款的建立與取消不在賣家清單內，不發 |
 | `ReturnRequestOpened`、`ReturnRequestApproved`、`ReturnRequestRejected`、`ReturnShipped`、`ReturnConfirmationDelayed`、`ReturnReceiptConfirmed`、`ReturnRequestLapsed`、`NotReceivedOpened`、`NotReceivedReportApproved`、`NotReceivedReportRejected`、`AfterSaleWithdrawn`、`SellerRefundIssued` | 發布（in-tx） | 每個轉移一個事件，共同欄位 `AfterSaleID`、`OrderID`、`OrderNo`、`BuyerID`、`StoreID`、`Currency`、`Amount`（退款事件是退款額，其餘是當下可退金額）、`Reason`（退貨原因碼，或拒絕／扣款／退款理由）、`DueAt`、`At`、`Auto`（期限或系統造成）。`ReturnReceiptConfirmed` 另帶 `ShippedBack`（買家是否已回填寄回）。notification 訂閱並建立通知（`notification.md` §2.2） |
 | `RefundFinalized` | 發布（在 `RefundChanged` handler 的 tx 內，無持久化） | 退款終態後，由 `request_key` 前綴還原來源（§6.4） |
 | `payment.PaymentChanged`、`payment.RefundChanged`、`payment.AutoRefundCompleted` | 訂閱 | `PaymentChanged` 成功時轉 `paid`；`RefundChanged` 只用來發 `RefundFinalized`，不寫表 |
 | `seller.StoreSuspended` | 訂閱 | 入列 `ordering.cancel_store_pending_orders`，原子取消該店待付款的結帳群組 |
-| 賣家工作區同步 | 發布 | 每個售後轉移在同 tx 經 `SellerWorkspace.SellerOrdersChanged` 發 `PublishSellerWorkspace` |
+| 賣家工作區同步 | 發布 | 每個售後轉移在同 tx 發 `SellerOrdersChanged` |

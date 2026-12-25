@@ -114,20 +114,19 @@ func setupPurge(t *testing.T) *purgeFixture {
 		t.Fatal(err)
 	}
 	f.module = New(Deps{
-		Parties:   partyfixture.DB(base.d),
-		DB:        base.d,
-		Events:    base.bus,
-		Jobs:      queue,
-		Calendar:  base.calendar,
-		Buyers:    base.buyers,
-		Stores:    base.sellers,
-		Catalog:   base.catalog,
-		Cart:      base.cart,
-		Coupon:    base.coupon,
-		Payments:  f.pay,
-		Media:     base.media,
-		Workspace: base.workspace,
-		NewID:     uuid.NewV7,
+		Parties:  partyfixture.DB(base.d),
+		DB:       base.d,
+		Events:   base.bus,
+		Jobs:     queue,
+		Calendar: base.calendar,
+		Buyers:   base.buyers,
+		Stores:   base.sellers,
+		Catalog:  base.catalog,
+		Cart:     base.cart,
+		Coupon:   base.coupon,
+		Payments: f.pay,
+		Media:    base.media,
+		NewID:    uuid.NewV7,
 		Now: func() time.Time {
 			base.mu.Lock()
 			defer base.mu.Unlock()

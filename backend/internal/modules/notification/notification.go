@@ -28,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/stream"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/suppress"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -221,8 +222,8 @@ func (m *Module) Run(ctx context.Context) error {
 	return m.hub.Run(ctx, stream.DialPG(cfg))
 }
 
-func (m *Module) PublishSellerWorkspace(ctx context.Context, storeID int64, change SellerWorkspaceChange) error {
-	return stream.NotifyWorkspace(ctx, m.pool, storeID, change)
+func (m *Module) OnSellerOrdersChanged(ctx context.Context, e ordering.SellerOrdersChanged) error {
+	return stream.NotifyWorkspace(ctx, m.pool, e.StoreID, SellerOrderChanged)
 }
 
 func (m *Module) OnSuspended(ctx context.Context, e accountsuspension.Suspended) error {

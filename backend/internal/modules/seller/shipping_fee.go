@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/shipprofile"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -20,7 +19,6 @@ type ShippingOption = model.ShippingOption
 type ShippingOptionInput = model.ShippingOptionInput
 type ShippingRateQuote = model.RateQuote
 type ShippingTemplate = shipzone.Template
-type ProfileProducts = shipprofile.Products
 
 const (
 	MinHandlingDays      = model.MinHandlingDays
@@ -40,10 +38,6 @@ func (m *Module) ShippingProfiles(ctx context.Context, storeID int64) ([]Shippin
 
 func (m *Module) ShippingProfile(ctx context.Context, storeID, profileID int64) (ShippingProfile, error) {
 	return m.shipProfile.Get(ctx, storeID, profileID)
-}
-
-func (m *Module) ShippingProfileUsage(ctx context.Context, storeID int64) (map[int64]int64, error) {
-	return m.shipProfile.Usage(ctx, storeID)
 }
 
 func (m *Module) ShippingOptions(ctx context.Context, storeID int64) ([]ShippingOption, error) {

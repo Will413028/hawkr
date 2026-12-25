@@ -62,10 +62,6 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type noProducts struct{}
 
-func (noProducts) ProfileUsage(context.Context, int64) (map[int64]int64, error) {
-	return map[int64]int64{}, nil
-}
-
 func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
 	return nil, nil
 }
@@ -135,7 +131,7 @@ func startMonolith(t *testing.T) *monolith {
 	sellers := seller.New(seller.Deps{
 		Parties: partyfixture.DB(d),
 		DB:      d, Events: bus, Jobs: queue, Identity: id, Media: fakeMedia, KYCMAC: sealtest.MAC(t),
-		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log,
+		ProductStores: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log,
 		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log}),
 	})
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noAccountOrders{}, Ordering: noAccountOrders{}, Events: bus, Jobs: queue, Now: time.Now, Logger: log})

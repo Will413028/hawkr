@@ -312,33 +312,6 @@ func (q *Queries) CurrentBuyerID(ctx context.Context, accountID int64) (int64, e
 	return buyer_id, err
 }
 
-const erasableBuyerIDs = `-- name: ErasableBuyerIDs :many
-SELECT buyer_id
-FROM buyer.buyers
-WHERE erasable_at IS NOT NULL AND buyer_id = ANY($1::bigint[])
-ORDER BY buyer_id
-`
-
-func (q *Queries) ErasableBuyerIDs(ctx context.Context, buyerIds []int64) ([]int64, error) {
-	rows, err := q.db.Query(ctx, erasableBuyerIDs, buyerIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var buyer_id int64
-		if err := rows.Scan(&buyer_id); err != nil {
-			return nil, err
-		}
-		items = append(items, buyer_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const keepAvatarPrivately = `-- name: KeepAvatarPrivately :exec
 UPDATE buyer.buyers
 SET avatar_asset_id = $1::uuid

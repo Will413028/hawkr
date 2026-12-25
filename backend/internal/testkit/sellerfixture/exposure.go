@@ -42,10 +42,6 @@ func (enqueuer) EnqueueReport(context.Context, river.JobArgs, *river.InsertOpts)
 
 type products struct{}
 
-func (products) ProfileUsage(context.Context, int64) (map[int64]int64, error) {
-	return map[int64]int64{}, nil
-}
-
 func (products) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
 	return map[uuid.UUID]int64{}, nil
 }
@@ -105,7 +101,7 @@ func newModule(d *db.DB, bus *events.Bus, now func() time.Time, storeCode func(t
 	}
 	deps := seller.Deps{
 		Parties: partyfixture.DB(d), DB: d, Events: bus, Jobs: queue, Identity: identityModule, Media: media.NewFake(),
-		KYCMAC: mac, Payment: payments, ProductStores: products{}, ProfileProducts: products{}, Registry: registry{}, Now: now,
+		KYCMAC: mac, Payment: payments, ProductStores: products{}, Registry: registry{}, Now: now,
 		StoreCode: storeCode,
 	}
 	for _, c := range configure {

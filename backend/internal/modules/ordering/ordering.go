@@ -147,7 +147,7 @@ type (
 	OrderHandlingDueSoon   = model.OrderHandlingDueSoon
 
 	OrderPersonalDataCleared = model.OrderPersonalDataCleared
-	SellerWorkspace          = model.SellerWorkspace
+	SellerOrdersChanged      = model.SellerOrdersChanged
 	ShipOrderInput           = fulfillment.ShipInput
 	CancelOrderResult        = fulfillment.CancelResult
 	CancelSellerOrderInput   = fulfillment.SellerCancelInput
@@ -157,6 +157,8 @@ type (
 	ShipOrderResult          = fulfillment.ShipResult
 	ConfirmReceiptResult     = fulfillment.ConfirmReceiptResult
 )
+
+const SellerOrdersChangedSubscriber = model.SellerOrdersChangedSubscriber
 
 type (
 	ReviewOrder             = model.ReviewOrder
@@ -296,22 +298,21 @@ type Coupon interface {
 }
 
 type Deps struct {
-	DB        *db.DB
-	Events    *events.Bus
-	Jobs      jobs.Enqueuer
-	Calendar  CalendarLoader
-	Buyers    Buyers
-	Stores    Stores
-	Parties   preservation.PartyAccounts
-	Catalog   Catalog
-	Cart      Cart
-	Coupon    Coupon
-	Payments  Payments
-	Media     Media
-	Workspace SellerWorkspace
-	NewID     func() uuid.UUID
-	Now       func() time.Time
-	Logger    *slog.Logger
+	DB       *db.DB
+	Events   *events.Bus
+	Jobs     jobs.Enqueuer
+	Calendar CalendarLoader
+	Buyers   Buyers
+	Stores   Stores
+	Parties  preservation.PartyAccounts
+	Catalog  Catalog
+	Cart     Cart
+	Coupon   Coupon
+	Payments Payments
+	Media    Media
+	NewID    func() uuid.UUID
+	Now      func() time.Time
+	Logger   *slog.Logger
 }
 
 type Module struct {
@@ -359,9 +360,6 @@ func New(d Deps) *Module {
 	if d.Events == nil {
 		panic("ordering: missing dependency Events")
 	}
-	if d.Workspace == nil {
-		panic("ordering: missing dependency Workspace")
-	}
 	if d.NewID == nil {
 		panic("ordering: missing dependency NewID")
 	}
@@ -372,17 +370,16 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	lifecycleService := lifecycle.New(lifecycle.Deps{
-		DB:        d.DB,
-		Events:    d.Events,
-		Jobs:      d.Jobs,
-		Calendar:  d.Calendar,
-		Catalog:   d.Catalog,
-		Coupon:    d.Coupon,
-		Payments:  d.Payments,
-		Workspace: d.Workspace,
-		NewID:     d.NewID,
-		Now:       d.Now,
-		Logger:    d.Logger,
+		DB:       d.DB,
+		Events:   d.Events,
+		Jobs:     d.Jobs,
+		Calendar: d.Calendar,
+		Catalog:  d.Catalog,
+		Coupon:   d.Coupon,
+		Payments: d.Payments,
+		NewID:    d.NewID,
+		Now:      d.Now,
+		Logger:   d.Logger,
 	})
 	m := &Module{
 		media: d.Media,
@@ -393,7 +390,6 @@ func New(d Deps) *Module {
 			Jobs:      d.Jobs,
 			Media:     d.Media,
 			Stores:    d.Stores,
-			Workspace: d.Workspace,
 			Normalize: NormalizeRecipient,
 			NewID:     d.NewID,
 			Now:       d.Now,
@@ -402,32 +398,30 @@ func New(d Deps) *Module {
 		calendar: calendar.New(calendar.Deps{Calendar: d.Calendar, Now: d.Now, Logger: d.Logger}),
 		Reader:   NewReader(d.DB, d.Now),
 		checkout: checkout.New(checkout.Deps{
-			DB:        d.DB,
-			Events:    d.Events,
-			Calendar:  d.Calendar,
-			Buyers:    d.Buyers,
-			Stores:    d.Stores,
-			Catalog:   d.Catalog,
-			Cart:      d.Cart,
-			Coupon:    d.Coupon,
-			Workspace: d.Workspace,
-			NewID:     d.NewID,
-			Now:       d.Now,
+			DB:       d.DB,
+			Events:   d.Events,
+			Calendar: d.Calendar,
+			Buyers:   d.Buyers,
+			Stores:   d.Stores,
+			Catalog:  d.Catalog,
+			Cart:     d.Cart,
+			Coupon:   d.Coupon,
+			NewID:    d.NewID,
+			Now:      d.Now,
 		}),
 		lifecycle: lifecycleService,
 		fulfill: fulfillment.New(fulfillment.Deps{
-			DB:        d.DB,
-			Calendar:  d.Calendar,
-			Events:    d.Events,
-			Jobs:      d.Jobs,
-			Catalog:   d.Catalog,
-			Coupon:    d.Coupon,
-			Payments:  d.Payments,
-			Pending:   lifecycleService,
-			Workspace: d.Workspace,
-			NewID:     d.NewID,
-			Now:       d.Now,
-			Logger:    d.Logger,
+			DB:       d.DB,
+			Calendar: d.Calendar,
+			Events:   d.Events,
+			Jobs:     d.Jobs,
+			Catalog:  d.Catalog,
+			Coupon:   d.Coupon,
+			Payments: d.Payments,
+			Pending:  lifecycleService,
+			NewID:    d.NewID,
+			Now:      d.Now,
+			Logger:   d.Logger,
 		}),
 	}
 	m.purge = purge.New(purge.Deps{

@@ -482,22 +482,21 @@ func TestCalendarCoverageCheckIntegration(t *testing.T) {
 
 	capLog := &logCapture{}
 	m := New(Deps{
-		Parties:   partyfixture.DB(d),
-		DB:        d,
-		Jobs:      stubJobs{},
-		Calendar:  cal,
-		Buyers:    stubBuyers{},
-		Stores:    stubStores{},
-		Catalog:   stubCatalog{},
-		Cart:      stubCart{},
-		Coupon:    stubCoupon{},
-		Payments:  stubPayments{},
-		Media:     media.NewFake(),
-		Events:    events.NewBus(),
-		Workspace: &recordingWorkspace{},
-		NewID:     uuid.NewV7,
-		Now:       func() time.Time { return time.Date(2026, time.December, 1, 1, 0, 0, 0, time.UTC) },
-		Logger:    slog.New(capLog),
+		Parties:  partyfixture.DB(d),
+		DB:       d,
+		Jobs:     stubJobs{},
+		Calendar: cal,
+		Buyers:   stubBuyers{},
+		Stores:   stubStores{},
+		Catalog:  stubCatalog{},
+		Cart:     stubCart{},
+		Coupon:   stubCoupon{},
+		Payments: stubPayments{},
+		Media:    media.NewFake(),
+		Events:   events.NewBus(),
+		NewID:    uuid.NewV7,
+		Now:      func() time.Time { return time.Date(2026, time.December, 1, 1, 0, 0, 0, time.UTC) },
+		Logger:   slog.New(capLog),
 	})
 
 	if err := m.CheckCalendarCoverage(ctx); err != nil {

@@ -85,7 +85,11 @@ func (f *fakeShippingProfileModule) DeleteShippingProfile(_ context.Context, sto
 
 func profileApp(t *testing.T, m Module) *App {
 	t.Helper()
-	return mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	app := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
+	if counts, ok := m.(ProfileProductCounts); ok {
+		app.counts = counts
+	}
+	return app
 }
 
 func twd(units int64) *moneypb.Money { return &moneypb.Money{CurrencyCode: "TWD", Units: units} }

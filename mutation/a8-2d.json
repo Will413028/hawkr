@@ -4,10 +4,10 @@
    "id": "seller-workspace-forwarding-dropped",
    "stack": "go-integration",
    "file": "backend/internal/modules/notification/notification.go",
-   "old": "\treturn stream.NotifyWorkspace(ctx, m.pool, storeID, change)",
-   "new": "\t_, _, _ = ctx, storeID, change\n\treturn nil",
+   "old": "\treturn stream.NotifyWorkspace(ctx, m.pool, e.StoreID, SellerOrderChanged)",
+   "new": "\t_, _ = ctx, e\n\treturn nil",
    "test": "internal/modules/notification ^TestSellerWorkspaceChangeReachesTheStoresStreamOnly$",
-   "why": "PublishSellerWorkspace no longer pg_notifies, so no serve process's subscriber ever receives the seller workspace change."
+   "why": "OnSellerOrdersChanged no longer pg_notifies, so no serve process's subscriber ever receives the seller workspace change."
   },
   {
    "id": "seller-workspace-hub-drops-change",

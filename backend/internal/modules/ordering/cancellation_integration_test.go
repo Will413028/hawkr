@@ -473,6 +473,6 @@ func (f *lifecycleFixture) lifecycleServiceWith(t *testing.T, payments lifecycle
 	}
 	return lifecycle.New(lifecycle.Deps{
 		DB: f.d, Events: f.bus, Jobs: queue, Calendar: f.calendar, Catalog: f.catalog, Coupon: f.coupon,
-		Payments: payments, Workspace: f.workspace, NewID: uuid.NewV7, Now: func() time.Time { return f.now },
+		Payments: payments, NewID: uuid.NewV7, Now: func() time.Time { return f.now },
 	})
 }

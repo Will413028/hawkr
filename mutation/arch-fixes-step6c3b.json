@@ -183,9 +183,9 @@
     {
       "id": "seller-sweep-skips-erasable-check",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/block/clear.go",
-      "old": "for _, buyerID := range erasable {",
-      "new": "_ = erasable\n\t\tfor _, buyerID := range buyerIDs {",
+      "file": "backend/internal/modules/seller/internal/store/store_blocks.sql.go",
+      "old": "  AND buyer_id IN (SELECT buyer_id FROM buyer.pub_erasable_buyers())\n",
+      "new": "",
       "test": "internal/modules/seller ^TestClearingBuyerBlocksSkipsHeldStoresAndSweepRetries$",
       "why": "補清清到不可清除的買家"
     },

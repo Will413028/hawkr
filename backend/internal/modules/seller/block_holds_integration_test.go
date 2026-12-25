@@ -12,14 +12,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
-func (f *fixture) erasableBuyers(_ context.Context, ids []int64) ([]int64, error) {
-	var out []int64
-	for _, id := range ids {
-		if f.erasable[id] {
-			out = append(out, id)
-		}
+func (f *fixture) markErasable(t *testing.T, buyerIDs ...int64) {
+	t.Helper()
+	for _, buyerID := range buyerIDs {
+		_, err := f.db.Conn(context.Background()).Exec(context.Background(), `INSERT INTO buyer.buyers (buyer_id, account_id, status, display_name, created_at, updated_at, deleted_at, erasable_at)
+			OVERRIDING SYSTEM VALUE VALUES ($1, $2, 'CLOSED', 'x', now(), now(), now(), now())`, buyerID, buyerID+5000)
+		must(t, err)
 	}
-	return out, nil
 }
 
 func TestClearingBuyerBlocksSkipsHeldStoresAndSweepRetries(t *testing.T) {
@@ -44,8 +43,6 @@ func TestClearingBuyerBlocksSkipsHeldStoresAndSweepRetries(t *testing.T) {
 		}
 		return registry.PlaceSubject(ctx, preservation.Account(byOwner.AccountID), ownerHolder, preservation.Indefinite())
 	}))
-	erasable := f.erasable
-
 	must(t, f.module.SweepBuyerBlocks(ctx))
 	rows := func(buyerID int64) int64 {
 		return f.count(t, "SELECT count(*) FROM seller.store_blocks WHERE buyer_id = $1", buyerID)
@@ -53,7 +50,7 @@ func TestClearingBuyerBlocksSkipsHeldStoresAndSweepRetries(t *testing.T) {
 	if rows(91) != 3 {
 		t.Fatalf("還不可清除的買家不能被補清刪掉：%d", rows(91))
 	}
-	erasable[91] = true
+	f.markErasable(t, 91)
 	must(t, f.module.SweepBuyerBlocks(ctx))
 	if rows(91) != 2 || rows(92) != 3 {
 		t.Fatalf("只刪沒有保留的店、只刪可清除的買家：%d %d", rows(91), rows(92))
@@ -67,5 +64,27 @@ func TestClearingBuyerBlocksSkipsHeldStoresAndSweepRetries(t *testing.T) {
 	must(t, f.module.SweepBuyerBlocks(ctx))
 	if rows(91) != 0 || rows(92) != 3 {
 		t.Fatalf("解除後補清要刪完：%d %d", rows(91), rows(92))
+	}
+}
+
+func TestSweepClearsOnlyErasableBuyersAcrossBatches(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	_, s := f.open(t)
+	const total = 250
+	for buyerID := int64(1); buyerID <= total; buyerID++ {
+		_, err := f.module.BlockBuyer(ctx, s.StoreID, buyerID)
+		must(t, err)
+		if buyerID%2 == 1 {
+			f.markErasable(t, buyerID)
+		}
+	}
+	must(t, f.module.SweepBuyerBlocks(ctx))
+	if n := f.count(t, "SELECT count(*) FROM seller.store_blocks WHERE buyer_id % 2 = 1"); n != 0 {
+		t.Fatalf("可清除買家的封鎖還剩 %d 筆", n)
+	}
+	if n := f.count(t, "SELECT count(*) FROM seller.store_blocks WHERE buyer_id % 2 = 0"); n != total/2 {
+		t.Fatalf("不可清除買家的封鎖剩 %d 筆，要 %d", n, total/2)
 	}
 }

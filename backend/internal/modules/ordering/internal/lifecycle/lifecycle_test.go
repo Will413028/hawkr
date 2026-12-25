@@ -111,10 +111,7 @@ func (f *fakeRepo) MarkRefundAccepted(_ context.Context, arg store.MarkRefundAcc
 	return nil
 }
 
-type fakeWorkspace struct{ stores []int64 }
-
-func (w *fakeWorkspace) SellerOrdersChanged(_ context.Context, storeID int64) error {
-	w.stores = append(w.stores, storeID)
+func (f *fakeRepo) PublishSellerOrdersChanged(context.Context, int64) error {
 	return nil
 }
 
@@ -241,15 +238,14 @@ func TestOnPaymentChangedHandlesMismatchPaidIdempotencyAndCancelledRefund(t *tes
 	}
 
 	svc := newWithRepo(Deps{
-		Workspace: &fakeWorkspace{},
-		Jobs:      j,
-		Calendar:  fakeCalendar{cal: buildCalendar(t, 2026)},
-		Catalog:   &fakeCatalog{},
-		Coupon:    &fakeCoupon{},
-		Payments:  &fakePayments{},
-		NewID:     uuid.NewV7,
-		Now:       func() time.Time { return now },
-		Logger:    logger,
+		Jobs:     j,
+		Calendar: fakeCalendar{cal: buildCalendar(t, 2026)},
+		Catalog:  &fakeCatalog{},
+		Coupon:   &fakeCoupon{},
+		Payments: &fakePayments{},
+		NewID:    uuid.NewV7,
+		Now:      func() time.Time { return now },
+		Logger:   logger,
 	}, r)
 
 	pid := uuid.NewV7()
@@ -310,8 +306,7 @@ func TestSubmitRefundMarksItsSourceOnlyAfterPaymentTookTheCommand(t *testing.T) 
 	} {
 		r := newFakeRepo()
 		payments := &fakePayments{}
-		svc := newWithRepo(Deps{
-			Workspace: &fakeWorkspace{}, Jobs: &recordingJobs{}, Calendar: fakeCalendar{cal: buildCalendar(t, 2026)},
+		svc := newWithRepo(Deps{Jobs: &recordingJobs{}, Calendar: fakeCalendar{cal: buildCalendar(t, 2026)},
 			Catalog: &fakeCatalog{}, Coupon: &fakeCoupon{}, Payments: payments, NewID: uuid.NewV7,
 			Now: func() time.Time { return now }, Logger: slog.New(slog.DiscardHandler),
 		}, r)
@@ -354,15 +349,14 @@ func TestOnPaymentChangedRefundsOnlyTheMismatchedOrderOfAMultiStorePayment(t *te
 		"O-C": {ID: idC, OrderNo: "O-C", BuyerID: 1, StoreID: 13, Status: string(model.StatusPendingPayment), Currency: "TWD", PayableAmount: 700, HandlingDays: 2},
 	}
 	svc := newWithRepo(Deps{
-		Workspace: &fakeWorkspace{},
-		Jobs:      j,
-		Calendar:  fakeCalendar{cal: buildCalendar(t, 2026)},
-		Catalog:   &fakeCatalog{},
-		Coupon:    &fakeCoupon{},
-		Payments:  &fakePayments{},
-		NewID:     uuid.NewV7,
-		Now:       func() time.Time { return now },
-		Logger:    slog.New(slog.DiscardHandler),
+		Jobs:     j,
+		Calendar: fakeCalendar{cal: buildCalendar(t, 2026)},
+		Catalog:  &fakeCatalog{},
+		Coupon:   &fakeCoupon{},
+		Payments: &fakePayments{},
+		NewID:    uuid.NewV7,
+		Now:      func() time.Time { return now },
+		Logger:   slog.New(slog.DiscardHandler),
 	}, r)
 	pid := uuid.NewV7()
 	evt := payment.PaymentChanged{
@@ -414,14 +408,13 @@ func TestCancelPendingByBuyerLeavesAGroupThatKeepsChangingToTheCallerToReread(t 
 		return nil
 	}
 	svc := newWithRepo(Deps{
-		Workspace: &fakeWorkspace{},
-		Jobs:      &recordingJobs{},
-		Calendar:  fakeCalendar{cal: buildCalendar(t, 2026)},
-		Catalog:   &fakeCatalog{},
-		Coupon:    &fakeCoupon{},
-		Payments:  &fakePayments{},
-		NewID:     uuid.NewV7,
-		Now:       func() time.Time { return now },
+		Jobs:     &recordingJobs{},
+		Calendar: fakeCalendar{cal: buildCalendar(t, 2026)},
+		Catalog:  &fakeCatalog{},
+		Coupon:   &fakeCoupon{},
+		Payments: &fakePayments{},
+		NewID:    uuid.NewV7,
+		Now:      func() time.Time { return now },
 	}, r)
 
 	if err := svc.CancelPendingByBuyer(context.Background(), &checkoutID, orderID); err != nil {
@@ -442,14 +435,13 @@ func TestCancelPendingByBuyerRecordsTheBuyerReasonOnEveryOrderOfTheGroup(t *test
 		{ID: second, OrderNo: "O2", CheckoutID: &checkoutID, BuyerID: 1, StoreID: 12, PaymentDueAt: now.Add(-time.Hour)},
 	}
 	svc := newWithRepo(Deps{
-		Workspace: &fakeWorkspace{},
-		Jobs:      &recordingJobs{},
-		Calendar:  fakeCalendar{cal: buildCalendar(t, 2026)},
-		Catalog:   &fakeCatalog{},
-		Coupon:    &fakeCoupon{},
-		Payments:  &fakePayments{},
-		NewID:     uuid.NewV7,
-		Now:       func() time.Time { return now },
+		Jobs:     &recordingJobs{},
+		Calendar: fakeCalendar{cal: buildCalendar(t, 2026)},
+		Catalog:  &fakeCatalog{},
+		Coupon:   &fakeCoupon{},
+		Payments: &fakePayments{},
+		NewID:    uuid.NewV7,
+		Now:      func() time.Time { return now },
 	}, r)
 
 	if err := svc.CancelPendingByBuyer(context.Background(), &checkoutID, first); err != nil {

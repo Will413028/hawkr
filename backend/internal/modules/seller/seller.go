@@ -73,21 +73,19 @@ type Deps struct {
 	Media  model.Media
 	KYCMAC *seal.MAC
 
-	ErasableBuyers func(context.Context, []int64) ([]int64, error)
-	Parties        preservation.PartyAccounts
+	Parties preservation.PartyAccounts
 
 	Payment *payment.Module
 
 	Registry Registry
 
-	ProductStores   ProductStores
-	ProfileProducts ProfileProducts
-	Now             func() time.Time
-	StoreCode       func(now time.Time) (int64, error)
-	Logger          *slog.Logger
-	Calendar        Calendar
-	ContentMatch    ContentMatch
-	Audit           *adminaudit.Log
+	ProductStores ProductStores
+	Now           func() time.Time
+	StoreCode     func(now time.Time) (int64, error)
+	Logger        *slog.Logger
+	Calendar      Calendar
+	ContentMatch  ContentMatch
+	Audit         *adminaudit.Log
 }
 
 type Module struct {
@@ -108,7 +106,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Identity == nil || d.Media == nil || d.KYCMAC == nil || d.ProductStores == nil || d.ProfileProducts == nil || d.Registry == nil || d.Payment == nil {
+	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Identity == nil || d.Media == nil || d.KYCMAC == nil || d.ProductStores == nil || d.Registry == nil || d.Payment == nil {
 		panic("seller: missing dependency")
 	}
 	if d.Now == nil {
@@ -151,8 +149,8 @@ func New(d Deps) *Module {
 		prospect: prospect.New(prospect.Deps{
 			DB: d.DB, Events: d.Events, Media: d.Media, Now: d.Now,
 		}),
-		block:       block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, ErasableBuyers: d.ErasableBuyers, Parties: d.Parties}),
-		shipProfile: shipprofile.New(shipprofile.Deps{DB: d.DB, Events: d.Events, Products: d.ProfileProducts, Now: d.Now}),
+		block:       block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Parties: d.Parties}),
+		shipProfile: shipprofile.New(shipprofile.Deps{DB: d.DB, Events: d.Events, Now: d.Now}),
 		views:       views.New(views.Deps{DB: d.DB, ProductStores: d.ProductStores, Now: d.Now}),
 		devSeed:     devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
 	}

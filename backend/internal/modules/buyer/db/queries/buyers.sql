@@ -160,11 +160,5 @@ WHERE status <> 'CLOSED' AND buyer_id > sqlc.arg(after_buyer_id)
 ORDER BY buyer_id
 LIMIT sqlc.arg(page_size);
 
--- name: ErasableBuyerIDs :many
-SELECT buyer_id
-FROM buyer.buyers
-WHERE erasable_at IS NOT NULL AND buyer_id = ANY(sqlc.arg(buyer_ids)::bigint[])
-ORDER BY buyer_id;
-
 -- name: AccountIDsByBuyerIDs :many
 SELECT buyer_id, account_id FROM buyer.buyers WHERE buyer_id = ANY (@buyer_ids::bigint[]);

@@ -160,3 +160,31 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 		}
 	}
 }
+
+func TestServeAppSubscribesTheSellerOrdersSignal(t *testing.T) {
+	options := builderTestOptions(t)
+	app, err := buildServeApp(t.Context(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := app.close(); err != nil {
+			t.Errorf("close serve app: %v", err)
+		}
+	})
+	if !events.HasNamed[ordering.SellerOrdersChanged](options.bus, ordering.SellerOrdersChangedSubscriber) {
+		t.Fatal("serve app is missing the seller orders signal subscriber")
+	}
+}
+
+func TestWorkerAppSubscribesTheSellerOrdersSignal(t *testing.T) {
+	options := builderTestOptions(t)
+	app, err := buildWorkerApp(t.Context(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(app.cleanup)
+	if !events.HasNamed[ordering.SellerOrdersChanged](options.bus, ordering.SellerOrdersChangedSubscriber) {
+		t.Fatal("worker app is missing the seller orders signal subscriber")
+	}
+}

@@ -36,10 +36,7 @@ type fakeRepo struct {
 	checkoutPaid       []uuid.UUID
 }
 
-type fakeWorkspace struct{ stores []int64 }
-
-func (w *fakeWorkspace) SellerOrdersChanged(_ context.Context, storeID int64) error {
-	w.stores = append(w.stores, storeID)
+func (f *fakeRepo) PublishSellerOrdersChanged(context.Context, int64) error {
 	return nil
 }
 
@@ -331,15 +328,14 @@ func newTestService(t *testing.T, cal *bizcalendar.Calendar, buyers Buyers, stor
 func newTestServiceWithRepo(t *testing.T, cal *bizcalendar.Calendar, buyers Buyers, stores Stores, cat Catalog, coup Coupon, crt Cart, r repo, now time.Time) *Service {
 	t.Helper()
 	return newWithRepo(Deps{
-		Calendar:  fakeCalendar{cal: cal},
-		Buyers:    buyers,
-		Stores:    stores,
-		Catalog:   cat,
-		Cart:      crt,
-		Coupon:    coup,
-		Workspace: &fakeWorkspace{},
-		NewID:     uuid.NewV7,
-		Now:       func() time.Time { return now },
+		Calendar: fakeCalendar{cal: cal},
+		Buyers:   buyers,
+		Stores:   stores,
+		Catalog:  cat,
+		Cart:     crt,
+		Coupon:   coup,
+		NewID:    uuid.NewV7,
+		Now:      func() time.Time { return now },
 	}, r)
 }
 

@@ -91,7 +91,7 @@ func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, e
 	return nil, nil
 }
 
-func (noProducts) ProfileUsage(context.Context, int64) (map[int64]int64, error) {
+func (noProducts) ShippingProfileUsage(context.Context, int64) (map[int64]int64, error) {
 	return map[int64]int64{}, nil
 }
 
@@ -175,7 +175,7 @@ func setup(t *testing.T) *fixture {
 	m := seller.New(seller.Deps{
 		Parties: partyfixture.DB(d),
 		DB:      d, Events: bus, Jobs: queue, Identity: id, Media: staged, KYCMAC: kycMAC,
-		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: registry, Now: time.Now, Logger: log,
+		ProductStores: noProducts{}, Registry: registry, Now: time.Now, Logger: log,
 		Payment: payments,
 	})
 	images, err := rpc.NewImages("https://media.example.test")

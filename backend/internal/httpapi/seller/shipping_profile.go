@@ -76,7 +76,7 @@ func (h *App) ListMyShippingProfiles(ctx context.Context, _ *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	usage, err := h.m.ShippingProfileUsage(ctx, current.StoreID)
+	usage, err := h.counts.ShippingProfileUsage(ctx, current.StoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func (h *App) GetMyShippingProfile(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	usage, err := h.m.ShippingProfileUsage(ctx, current.StoreID)
+	usage, err := h.counts.ShippingProfileUsage(ctx, current.StoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +187,7 @@ func parseShippingProfileInput(storeID int64, msg *pb.ShippingProfile) (model.Sh
 }
 
 func (h *App) shippingProfileResponse(ctx context.Context, storeID int64, saved model.ShippingProfile) (*pb.ShippingProfile, error) {
-	usage, err := h.m.ShippingProfileUsage(ctx, storeID)
+	usage, err := h.counts.ShippingProfileUsage(ctx, storeID)
 	if err != nil {
 		return nil, err
 	}

@@ -169,10 +169,6 @@ func (service *Service) OnAccountErasable(ctx context.Context, e identity.Accoun
 	})
 }
 
-func (service *Service) ErasableBuyerIDs(ctx context.Context, buyerIDs []int64) ([]int64, error) {
-	return store.New(service.deps.DB.Conn(ctx)).ErasableBuyerIDs(ctx, buyerIDs)
-}
-
 func (service *Service) Erase(ctx context.Context, buyerID int64) error {
 	if err := model.Positive(buyerID); err != nil {
 		return err

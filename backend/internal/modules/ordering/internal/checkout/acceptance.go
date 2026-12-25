@@ -96,7 +96,7 @@ func (s *Service) CreateFromAcceptance(ctx context.Context, in model.AcceptanceO
 		return zero, err
 	}
 	if status == model.StatusPaid {
-		if err := s.d.Workspace.SellerOrdersChanged(ctx, in.StoreID); err != nil {
+		if err := s.repo.PublishSellerOrdersChanged(ctx, in.StoreID); err != nil {
 			return zero, err
 		}
 	}

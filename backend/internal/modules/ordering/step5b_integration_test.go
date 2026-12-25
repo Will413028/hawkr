@@ -4,6 +4,8 @@ package ordering
 
 import (
 	"context"
+	"errors"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/fulfillment"
 	"slices"
 	"sync"
 	"testing"
@@ -486,4 +488,19 @@ func TestStep5bZeroYuanOrderFiresCheckoutPaidWhenItsPendingSiblingIsCancelledByS
 		t.Fatalf("CheckoutPaid after the sibling store was suspended = %+v, want one event listing only the zero-yuan order", got)
 	}
 	f.assertLockOrderClean(t)
+}
+
+func TestShippingWithoutTheSellerOrdersSubscriberFailsAndLeavesTheOrderPaid(t *testing.T) {
+	t.Parallel()
+	f := setupLifecycleFixture(t, 2026, 2027)
+	o := f.paidOrder(t, "s5b-ws-nosub", nil, 1)
+	deps := f.fulfillmentDeps(t, f.payments)
+	deps.Events = events.NewBus()
+	_, err := fulfillment.New(deps).ShipOrder(context.Background(), ShipOrderInput{StoreID: o.StoreID, OrderNo: o.No, Carrier: CarrierBlackCat, TrackingNo: "T-NOSUB"})
+	if !errors.Is(err, events.ErrNoSubscriber) {
+		t.Fatalf("err = %v，預期 ErrNoSubscriber", err)
+	}
+	if got := f.orderStatus(t, o.No); got != string(model.StatusPaid) {
+		t.Fatalf("order status = %s，沒有訂閱者時出貨要整筆回滾", got)
+	}
 }

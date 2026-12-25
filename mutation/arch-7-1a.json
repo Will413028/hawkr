@@ -1,0 +1,22 @@
+{"mutants": [
+  {"id": "seller-orders-signal-not-subscribed", "stack": "go", "file": "backend/internal/modules/notification/subscriptions.go",
+   "old": "\tevents.SubscribeNamed(bus, ordering.SellerOrdersChangedSubscriber, m.OnSellerOrdersChanged)\n",
+   "new": "\t_ = ordering.SellerOrdersChangedSubscriber\n",
+   "test": "internal/modules/notification ^TestSubscribeRegistersTheSellerWorkspaceSignal$",
+   "why": "notification 不再訂閱 SellerOrdersChanged，賣家工作區訊號沒有接收者"},
+  {"id": "seller-orders-signal-published-without-requiring-subscriber", "stack": "go", "file": "backend/internal/modules/ordering/internal/model/model.go",
+   "old": "events.PublishRequired(ctx, bus, SellerOrdersChanged{StoreID: storeID}, SellerOrdersChangedSubscriber)",
+   "new": "events.Publish(ctx, bus, SellerOrdersChanged{StoreID: storeID})",
+   "test": "internal/modules/ordering/internal/model ^TestPublishSellerOrdersChangedRequiresTheNamedSubscriber$",
+   "why": "漏接訂閱時 ordering 的動作會靜默成功"},
+  {"id": "block-sweep-ignores-erasable-buyers", "stack": "go-integration", "file": "backend/internal/modules/seller/internal/store/store_blocks.sql.go",
+   "old": "  AND buyer_id IN (SELECT buyer_id FROM buyer.pub_erasable_buyers())\n",
+   "new": "",
+   "test": "internal/modules/seller ^TestSweepClearsOnlyErasableBuyersAcrossBatches$",
+   "why": "補清刪掉還不可清除的買家的封鎖"},
+  {"id": "shipping-profile-product-count-zero", "stack": "go", "file": "backend/internal/httpapi/seller/shipping_profile.go",
+   "old": "ProductCount: int32(min(products, math.MaxInt32)),",
+   "new": "ProductCount: int32(min(products*0, math.MaxInt32)),",
+   "test": "internal/httpapi/seller ^TestListMyShippingProfilesCarriesProductCounts$",
+   "why": "運送設定清單的商品數一律回 0"}
+]}

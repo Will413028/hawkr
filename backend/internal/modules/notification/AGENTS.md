@@ -12,7 +12,7 @@ schema `notification`（`db/schema.sql`）：`intents`（意圖，冪等鍵 UNIQ
 
 - `Watch`：訂閱 `(帳號, 受眾)` 的訊號串流。
 - `Run(ctx)`：LISTEN 連線，只有 serve 跑。
-- `PublishSellerWorkspace(ctx, storeID, change)`：在呼叫端的 transaction 內呼叫（D19）。
+- 賣家工作區訊號沒有公開的寫入方法：以名稱 `ordering.SellerOrdersChangedSubscriber` 訂閱 `ordering.SellerOrdersChanged`，在發布方的 transaction 內 `pg_notify`（D19）。
 
 ## 模組內部結構
 

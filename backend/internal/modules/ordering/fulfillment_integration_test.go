@@ -615,16 +615,15 @@ func (f *lifecycleFixture) fulfillmentDeps(t *testing.T, payments fulfillment.Pa
 		t.Fatal(err)
 	}
 	return fulfillment.Deps{
-		DB:        f.d,
-		Calendar:  f.calendar,
-		Events:    f.bus,
-		Jobs:      queue,
-		Catalog:   f.catalog,
-		Coupon:    f.coupon,
-		Payments:  payments,
-		Pending:   f.ordering.lifecycle,
-		Workspace: f.workspace,
-		NewID:     uuid.NewV7,
+		DB:       f.d,
+		Calendar: f.calendar,
+		Events:   f.bus,
+		Jobs:     queue,
+		Catalog:  f.catalog,
+		Coupon:   f.coupon,
+		Payments: payments,
+		Pending:  f.ordering.lifecycle,
+		NewID:    uuid.NewV7,
 		Now: func() time.Time {
 			f.mu.Lock()
 			defer f.mu.Unlock()

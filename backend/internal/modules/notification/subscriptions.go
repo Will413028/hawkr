@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
@@ -134,6 +135,7 @@ func (m *Module) subscriptions() []subscription {
 }
 
 func (m *Module) Subscribe(bus *events.Bus) {
+	events.SubscribeNamed(bus, ordering.SellerOrdersChangedSubscriber, m.OnSellerOrdersChanged)
 	for _, s := range m.subscriptions() {
 		s.register(bus)
 	}

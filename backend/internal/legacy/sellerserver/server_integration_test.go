@@ -59,10 +59,6 @@ func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, erro
 
 type noProducts struct{}
 
-func (noProducts) ProfileUsage(context.Context, int64) (map[int64]int64, error) {
-	return map[int64]int64{}, nil
-}
-
 func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
 	return map[uuid.UUID]int64{}, nil
 }
@@ -137,7 +133,7 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 	m = seller.New(seller.Deps{
 		Parties: partyfixture.DB(d),
 		DB:      d, Events: bus, Jobs: noJobs{}, Identity: id, Media: fake, KYCMAC: mac,
-		Payment: payments, ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{},
+		Payment: payments, ProductStores: noProducts{}, Registry: noRegistry{},
 		Now: func() time.Time { return now }, Logger: log,
 	})
 	events.Subscribe(bus, m.OnPayoutAccountChanged)

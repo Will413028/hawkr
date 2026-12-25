@@ -48,10 +48,11 @@ DELETE
 FROM seller.store_blocks
 WHERE buyer_id = sqlc.arg(buyer_id) AND store_id = ANY(sqlc.arg(store_ids)::bigint[]);
 
--- name: ListBlockedBuyerIDs :many
+-- name: ListErasableBlockedBuyerIDs :many
 SELECT DISTINCT buyer_id
 FROM seller.store_blocks
 WHERE buyer_id > sqlc.arg(after_buyer_id)
+  AND buyer_id IN (SELECT buyer_id FROM buyer.pub_erasable_buyers())
 ORDER BY buyer_id
 LIMIT sqlc.arg(max_rows);
 

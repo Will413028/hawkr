@@ -29,6 +29,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
+type ProfileProductCounts interface {
+	ShippingProfileUsage(ctx context.Context, storeID int64) (map[int64]int64, error)
+}
+
 type Module interface {
 	LookupBusinessRegistration(ctx context.Context, taxID string) (model.Registration, bool, error)
 	Apply(context.Context, model.ApplyInput) (model.Store, error)
@@ -52,7 +56,6 @@ type Module interface {
 	ReplyToInquiry(context.Context, model.ReplyToInquiryInput) (model.SellerInquiry, error)
 	ShippingProfiles(ctx context.Context, storeID int64) ([]model.ShippingProfile, error)
 	ShippingProfile(ctx context.Context, storeID, profileID int64) (model.ShippingProfile, error)
-	ShippingProfileUsage(ctx context.Context, storeID int64) (map[int64]int64, error)
 	ShippingFeeConfigured(ctx context.Context, storeID int64) (bool, error)
 	CreateShippingProfile(context.Context, model.ShippingProfileInput) (model.ShippingProfile, error)
 	UpdateShippingProfile(context.Context, model.ShippingProfileInput) (model.ShippingProfile, error)
@@ -75,6 +78,7 @@ type ClosingOrders interface {
 
 type App struct {
 	m         Module
+	counts    ProfileProductCounts
 	payments  Payments
 	orders    ClosingOrders
 	followers Followers
@@ -99,11 +103,13 @@ var ErrPaymentsRequired = errors.New("httpapi/seller：需要收款帳戶的來�
 
 var ErrClosingOrdersRequired = errors.New("httpapi/seller：GetMyStore 需要未結訂單筆數的來源（ordering 模組）")
 
+var ErrProfileProductCountsRequired = errors.New("httpapi/seller：運送設定需要商品數的來源（catalog 模組）")
+
 var ErrBlockingRequired = errors.New("httpapi/seller：封鎖需要內容作者的來源與跨身分規則的身分來源")
 
 var ErrLinksRequired = errors.New("httpapi/seller：需要內容快照連結目標是否還在的查詢來源（social 模組）")
 
-func NewApp(m Module, payments Payments, orders ClosingOrders, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource, links ContentSource, web rpc.WebOrigin, blocking blocks.Sources, runner httpdelegation.Runner, idem rpc.IdempotencyStore, log *slog.Logger) (*App, error) {
+func NewApp(m Module, counts ProfileProductCounts, payments Payments, orders ClosingOrders, followers Followers, images rpc.Images, dash Dashboard, stats *StatsSource, links ContentSource, web rpc.WebOrigin, blocking blocks.Sources, runner httpdelegation.Runner, idem rpc.IdempotencyStore, log *slog.Logger) (*App, error) {
 	if links == nil {
 		return nil, ErrLinksRequired
 	}
@@ -115,6 +121,9 @@ func NewApp(m Module, payments Payments, orders ClosingOrders, followers Followe
 	}
 	if stats == nil {
 		return nil, ErrStatsSourceRequired
+	}
+	if counts == nil {
+		return nil, ErrProfileProductCountsRequired
 	}
 	if payments == nil {
 		return nil, ErrPaymentsRequired
@@ -131,7 +140,7 @@ func NewApp(m Module, payments Payments, orders ClosingOrders, followers Followe
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &App{m: m, payments: payments, orders: orders, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, runner: runner, idem: idem, log: log}, nil
+	return &App{m: m, counts: counts, payments: payments, orders: orders, followers: followers, blocking: blocking, images: images, dash: dash, stats: stats, links: links, web: web, runner: runner, idem: idem, log: log}, nil
 }
 
 func deref(s *string) string {

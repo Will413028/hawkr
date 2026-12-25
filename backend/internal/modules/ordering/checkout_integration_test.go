@@ -202,23 +202,23 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 	coup := coupon.New(coupon.Deps{Parties: partyfixture.DB(d), DB: d, StoreFacts: checkoutCouponStores{sellers}, Spending: NewReader(d, clock), Buyers: checkoutCouponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: clock})
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace
+	workspace.subscribe(bus)
 	ord := New(Deps{
-		Parties:   partyfixture.DB(d),
-		DB:        d,
-		Events:    bus,
-		Jobs:      queue,
-		Calendar:  calendar,
-		Buyers:    buyers,
-		Stores:    sellers,
-		Catalog:   cat,
-		Cart:      crt,
-		Coupon:    coup,
-		Payments:  stubPayments{},
-		Media:     med,
-		Workspace: workspace,
-		NewID:     uuid.NewV7,
-		Now:       clock,
-		Logger:    logger,
+		Parties:  partyfixture.DB(d),
+		DB:       d,
+		Events:   bus,
+		Jobs:     queue,
+		Calendar: calendar,
+		Buyers:   buyers,
+		Stores:   sellers,
+		Catalog:  cat,
+		Cart:     crt,
+		Coupon:   coup,
+		Payments: stubPayments{},
+		Media:    med,
+		NewID:    uuid.NewV7,
+		Now:      clock,
+		Logger:   logger,
 	})
 	events.Subscribe(bus, func(_ context.Context, e OrderPlaced) error {
 		f.mu.Lock()

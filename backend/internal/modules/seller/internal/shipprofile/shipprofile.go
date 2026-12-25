@@ -23,21 +23,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-type Products interface {
-	ProfileUsage(ctx context.Context, storeID int64) (map[int64]int64, error)
-}
-
 type Deps struct {
-	DB       *db.DB
-	Events   *events.Bus
-	Products Products
-	Now      func() time.Time
+	DB     *db.DB
+	Events *events.Bus
+	Now    func() time.Time
 }
 
 type Service struct{ d Deps }
 
 func New(d Deps) *Service {
-	if d.DB == nil || d.Events == nil || d.Products == nil || d.Now == nil {
+	if d.DB == nil || d.Events == nil || d.Now == nil {
 		panic("shipprofile: missing dependency")
 	}
 	return &Service{d: d}
@@ -74,13 +69,6 @@ func (s *Service) Get(ctx context.Context, storeID, profileID int64) (model.Ship
 		return model.ShippingProfile{}, err
 	}
 	return out[0], nil
-}
-
-func (s *Service) Usage(ctx context.Context, storeID int64) (map[int64]int64, error) {
-	if err := model.Positive(storeID); err != nil {
-		return nil, err
-	}
-	return s.d.Products.ProfileUsage(ctx, storeID)
 }
 
 func (s *Service) Configured(ctx context.Context, storeID int64) (bool, error) {

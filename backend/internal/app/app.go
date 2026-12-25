@@ -433,8 +433,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	delegationDeps := delegation.Deps{DB: d, Parties: accountParties(d), Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, jc, sellerModule, buyerModule, orderReads, bus)
 	cartModule := newCart(d, jc, catalogModule, sellerModule, buyerModule)
-	orderingWorkspace := &sellerWorkspace{}
-	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, orderingWorkspace, log)
+	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, log)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orderReads, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
@@ -447,7 +446,6 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	moderationModule := newModeration(d, bus, jc, socialModule, reviewModule, imModule, sellerModule, buyerModule, suspension, log)
 	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, options.newImageGenerator(llmConfig, log), med, log)
 	notificationModule := newNotification(d, id, buyerModule, sellerModule, couponModule, moderationModule, jc, box, notificationConfig, images, log)
-	orderingWorkspace.bind(notificationModule)
 	deletion := offboarding.New(offboarding.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orderReads, Ordering: orderingModule, Events: bus, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log})
 	eventWiring := appEventWiring{
 		moduleEventWiring: moduleEventWiring{
@@ -917,8 +915,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	delegationDeps := delegation.Deps{DB: d, Parties: accountParties(d), Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	couponModule := newCoupon(d, jc, sellerModule, buyerModule, orderReads, bus)
 	cartModule := newCart(d, jc, catalogModule, sellerModule, buyerModule)
-	orderingWorkspace := &sellerWorkspace{}
-	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, orderingWorkspace, log)
+	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, log)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orderReads, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
@@ -932,7 +929,6 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	moderationModule := newModerationRetention(d, jc, buyerModule, sellerModule, log)
 	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, llm.DisabledImage().Generator(), med, log)
 	notificationModule := newNotification(d, id, buyerModule, sellerModule, couponModule, moderation.NewCaseReader(d), jc, box, notificationConfig, images, log)
-	orderingWorkspace.bind(notificationModule)
 	eventWiring := appEventWiring{
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,

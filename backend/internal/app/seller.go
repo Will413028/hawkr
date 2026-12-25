@@ -52,8 +52,7 @@ func newSeller(d *db.DB, bus *events.Bus, jc jobs.ReportingEnqueuer, buyers *buy
 	return seller.New(seller.Deps{
 		Parties: accountParties(d),
 		DB:      d, Events: bus, Jobs: jc, Identity: id, Media: med, KYCMAC: kycMAC,
-		ProductStores: products, ProfileProducts: products, Payment: payments, Registry: registry, Now: time.Now, Logger: log, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
-		ErasableBuyers: buyers.ErasableBuyerIDs,
+		ProductStores: products, Payment: payments, Registry: registry, Now: time.Now, Logger: log, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
 	})
 }
 
@@ -65,5 +64,4 @@ func (r legacySellerRatings) StoreRatingStats(ctx context.Context, storeIDs []in
 
 type sellerProductPorts interface {
 	seller.ProductStores
-	seller.ProfileProducts
 }

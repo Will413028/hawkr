@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/trimtext"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
@@ -32,8 +33,12 @@ const (
 	MaxBuyerNoteRunes      = 500
 )
 
-type SellerWorkspace interface {
-	SellerOrdersChanged(ctx context.Context, storeID int64) error
+type SellerOrdersChanged struct{ StoreID int64 }
+
+const SellerOrdersChangedSubscriber = "notification.seller_workspace"
+
+func PublishSellerOrdersChanged(ctx context.Context, bus *events.Bus, storeID int64) error {
+	return events.PublishRequired(ctx, bus, SellerOrdersChanged{StoreID: storeID}, SellerOrdersChangedSubscriber)
 }
 
 type Owner struct {

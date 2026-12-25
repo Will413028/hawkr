@@ -64,18 +64,17 @@ type Calendar interface {
 }
 
 type Deps struct {
-	DB        *db.DB
-	Calendar  Calendar
-	Events    *events.Bus
-	Jobs      jobs.Enqueuer
-	Catalog   Catalog
-	Coupon    Coupon
-	Payments  Payments
-	Pending   PendingCanceller
-	Workspace model.SellerWorkspace
-	NewID     func() uuid.UUID
-	Now       func() time.Time
-	Logger    *slog.Logger
+	DB       *db.DB
+	Calendar Calendar
+	Events   *events.Bus
+	Jobs     jobs.Enqueuer
+	Catalog  Catalog
+	Coupon   Coupon
+	Payments Payments
+	Pending  PendingCanceller
+	NewID    func() uuid.UUID
+	Now      func() time.Time
+	Logger   *slog.Logger
 
 	SweepBatchSize int32
 }
@@ -100,8 +99,6 @@ func New(d Deps) *Service {
 		panic("ordering/fulfillment: missing Payments")
 	case d.Pending == nil:
 		panic("ordering/fulfillment: missing Pending")
-	case d.Workspace == nil:
-		panic("ordering/fulfillment: missing Workspace")
 	case d.NewID == nil:
 		panic("ordering/fulfillment: missing NewID")
 	case d.Now == nil:
@@ -243,7 +240,7 @@ func (s *Service) ShipOrder(ctx context.Context, in ShipInput) (ShipResult, erro
 		}, in.Actor); err != nil {
 			return err
 		}
-		return s.d.Workspace.SellerOrdersChanged(ctx, o.StoreID)
+		return model.PublishSellerOrdersChanged(ctx, s.d.Events, o.StoreID)
 	})
 	return out, err
 }
@@ -298,7 +295,7 @@ func (s *Service) ConfirmReceipt(ctx context.Context, buyerID int64, orderNo str
 		}); err != nil {
 			return err
 		}
-		return s.d.Workspace.SellerOrdersChanged(ctx, o.StoreID)
+		return model.PublishSellerOrdersChanged(ctx, s.d.Events, o.StoreID)
 	})
 	return out, err
 }
@@ -499,7 +496,7 @@ func (s *Service) CompleteOrder(ctx context.Context, id uuid.UUID) error {
 		}); err != nil {
 			return err
 		}
-		return s.d.Workspace.SellerOrdersChanged(ctx, locked.StoreID)
+		return model.PublishSellerOrdersChanged(ctx, s.d.Events, locked.StoreID)
 	})
 	if errors.Is(err, errStateChanged) {
 		return nil

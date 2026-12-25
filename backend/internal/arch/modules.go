@@ -9,7 +9,7 @@ var Dependencies = map[string][]string{
 	"media":             {},
 	"payment":           {},
 	"buyer":             {"identity", "media"},
-	"seller":            {"identity", "media", "payment"},
+	"seller":            {"identity", "media", "payment", "buyer"},
 	"content":           {"media", "social", "catalog"},
 	"catalog":           {"seller", "buyer", "media"},
 	"cart":              {"catalog", "buyer", "seller"},

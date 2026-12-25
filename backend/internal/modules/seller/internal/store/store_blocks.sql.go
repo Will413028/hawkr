@@ -78,21 +78,22 @@ func (q *Queries) DeleteStoreBlocksOfStores(ctx context.Context, arg DeleteStore
 	return err
 }
 
-const listBlockedBuyerIDs = `-- name: ListBlockedBuyerIDs :many
+const listErasableBlockedBuyerIDs = `-- name: ListErasableBlockedBuyerIDs :many
 SELECT DISTINCT buyer_id
 FROM seller.store_blocks
 WHERE buyer_id > $1
+  AND buyer_id IN (SELECT buyer_id FROM buyer.pub_erasable_buyers())
 ORDER BY buyer_id
 LIMIT $2
 `
 
-type ListBlockedBuyerIDsParams struct {
+type ListErasableBlockedBuyerIDsParams struct {
 	AfterBuyerID int64
 	MaxRows      int32
 }
 
-func (q *Queries) ListBlockedBuyerIDs(ctx context.Context, arg ListBlockedBuyerIDsParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, listBlockedBuyerIDs, arg.AfterBuyerID, arg.MaxRows)
+func (q *Queries) ListErasableBlockedBuyerIDs(ctx context.Context, arg ListErasableBlockedBuyerIDsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listErasableBlockedBuyerIDs, arg.AfterBuyerID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}

@@ -84,13 +84,10 @@ func (s *Service) Clear(ctx context.Context, buyerID int64) error {
 }
 
 func (s *Service) Sweep(ctx context.Context) error {
-	if s.d.ErasableBuyers == nil {
-		return errors.New("seller：封鎖補清需要 ErasableBuyers")
-	}
 	var cursor int64
 	var failures []error
 	for {
-		buyerIDs, err := store.New(s.d.DB.Conn(ctx)).ListBlockedBuyerIDs(ctx, store.ListBlockedBuyerIDsParams{AfterBuyerID: cursor, MaxRows: sweepBatch})
+		buyerIDs, err := store.New(s.d.DB.Conn(ctx)).ListErasableBlockedBuyerIDs(ctx, store.ListErasableBlockedBuyerIDsParams{AfterBuyerID: cursor, MaxRows: sweepBatch})
 		if err != nil {
 			return errors.Join(append(failures, err)...)
 		}
@@ -98,11 +95,7 @@ func (s *Service) Sweep(ctx context.Context) error {
 			return errors.Join(failures...)
 		}
 		cursor = buyerIDs[len(buyerIDs)-1]
-		erasable, err := s.d.ErasableBuyers(ctx, buyerIDs)
-		if err != nil {
-			return errors.Join(append(failures, err)...)
-		}
-		for _, buyerID := range erasable {
+		for _, buyerID := range buyerIDs {
 			if err := s.Clear(ctx, buyerID); err != nil {
 				failures = append(failures, fmt.Errorf("買家 %d：%w", buyerID, err))
 			}
