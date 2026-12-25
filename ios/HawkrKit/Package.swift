@@ -11,7 +11,7 @@ let package = Package(
   dependencies: [
     .package(url: "https://github.com/connectrpc/connect-swift.git", exact: "1.2.3"),
     .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.42.1"),
-    .package(url: "https://github.com/kean/Nuke.git", exact: "13.2.3"),
+    .package(url: "https://github.com/kean/Nuke.git", exact: "14.0.0"),
   ],
   targets: [
     .target(
