@@ -280,7 +280,7 @@ func TestResolveAuthorRequiresExactlyOneReferenceIncludingMessageID(t *testing.T
 	if _, err := s.ResolveAuthor(context.Background(), social.Caller{BuyerID: 3}, Ref{}); apperr.KindOf(err) != apperr.KindInvalidInput || !strings.Contains(err.Error(), "message_id") {
 		t.Fatalf("都沒設要指出 message_id：%v", err)
 	}
-	if _, err := s.ResolveAuthor(context.Background(), social.Caller{BuyerID: 3}, Ref{MessageID: uuid.UUID{7}.String(), CommentID: uuid.UUID{8}.String()}); apperr.KindOf(err) != apperr.KindInvalidInput || !strings.Contains(err.Error(), "只能設一個") {
+	if _, err := s.ResolveAuthor(context.Background(), social.Caller{BuyerID: 3}, Ref{MessageID: uuid.UUID{7}.String(), CommentID: uuid.UUID{8}.String()}); apperr.KindOf(err) != apperr.KindInvalidInput || !strings.Contains(err.Error(), "only one of") {
 		t.Fatalf("設兩個：%v", err)
 	}
 	if _, err := s.ResolveAuthor(context.Background(), social.Caller{BuyerID: 3}, Ref{MessageID: "x"}); apperr.KindOf(err) != apperr.KindInvalidInput {

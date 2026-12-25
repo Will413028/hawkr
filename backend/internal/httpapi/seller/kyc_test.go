@@ -267,10 +267,10 @@ func TestSaveKYCDraftWildcardMaskCoversTheSetBranch(t *testing.T) {
 	if *in.SellerType != model.KYCCompany || in.CompanyName == nil || *in.CompanyName != "某某公司" || in.TaxID == nil || in.CompanyDocuments == nil {
 		t.Fatalf("企業賣家：%+v", in)
 	}
-	if _, err := saveKYC(t, m, &pb.KYCApplication{Etag: "1", Subject: individualOf()}, "business.company_name"); err == nil || !strings.Contains(err.Error(), "不一致") {
+	if _, err := saveKYC(t, m, &pb.KYCApplication{Etag: "1", Subject: individualOf()}, "business.company_name"); err == nil || !strings.Contains(err.Error(), "do not match") {
 		t.Fatalf("mask 與設定的那一支不一致：err=%v", err)
 	}
-	if _, err := saveKYC(t, m, &pb.KYCApplication{Etag: "1", Subject: businessOf(&pb.BusinessKYC{})}, "individual"); err == nil || !strings.Contains(err.Error(), "不一致") {
+	if _, err := saveKYC(t, m, &pb.KYCApplication{Etag: "1", Subject: businessOf(&pb.BusinessKYC{})}, "individual"); err == nil || !strings.Contains(err.Error(), "do not match") {
 		t.Fatalf("直接列 individual 但設定的是 business：err=%v", err)
 	}
 	if _, err := saveKYC(t, m, &pb.KYCApplication{Etag: "1"}, "individual", "business.tax_id"); err == nil {
