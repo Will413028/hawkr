@@ -58,7 +58,7 @@ func (w *quoteWorld) workClearJobs() {
 	stopped := make(chan error, 1)
 	go func() { stopped <- worker.Run(runCtx) }()
 	deadline := time.Now().Add(30 * time.Second)
-	for w.count(clearAcceptanceJobs+" AND (attempt = 0 OR state = 'running')")+w.count(procurementBuyerJobs+" AND (attempt = 0 OR state = 'running')") != 0 && time.Now().Before(deadline) {
+	for w.count(clearAcceptanceJobs+" AND (attempt = 0 OR state = 'running')")+w.count(procurementBuyerJobs+" AND (attempt = 0 OR state IN ('running', 'retryable'))") != 0 && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	cancel()
