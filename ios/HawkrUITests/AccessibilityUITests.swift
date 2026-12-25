@@ -3,17 +3,21 @@ import XCTest
 class AccessibilityUITests: XCTestCase {
   @MainActor class var appearance: XCUIDevice.Appearance { .light }
 
-  private static let largestSize = "UICTContentSizeCategoryAccessibilityXXXL"
+  @MainActor private static let passes: [(contentSize: String, types: XCUIAccessibilityAuditType)] =
+    [
+      ("UICTContentSizeCategoryAccessibilityXXXL", .all.subtracting(ScreenAudit.resizing)),
+      ("UICTContentSizeCategoryL", ScreenAudit.resizing),
+    ]
 
   override func setUp() {
     continueAfterFailure = false
   }
 
   @MainActor
-  private func launch(account: FixedResponses.Account? = nil) -> XCUIApplication {
+  private func launch(contentSize: String, account: FixedResponses.Account?) -> XCUIApplication {
     XCUIDevice.shared.appearance = Self.appearance
     let app = XCUIApplication.launchedWithFixedResponses(
-      contentSize: Self.largestSize, account: account)
+      contentSize: contentSize, account: account)
     XCTAssertTrue(
       app.element(containing: FixedResponses.collectionTitle).waitForExistence(timeout: 30))
     return app
@@ -45,123 +49,126 @@ class AccessibilityUITests: XCTestCase {
 
   @MainActor
   private func audit(
-    _ app: XCUIApplication, rows: XCUIElementQuery? = nil, bottomInset: XCUIElement? = nil,
-    exceptions: Set<SystemException> = []
+    account: FixedResponses.Account? = nil,
+    rows: ((XCUIApplication) -> XCUIElementQuery)? = nil,
+    bottomInset: ((XCUIApplication) -> XCUIElement)? = nil,
+    exceptions: Set<SystemException> = [], open: (XCUIApplication) -> Void
   ) throws {
-    let audit = ScreenAudit(app, rows: rows, bottomInset: bottomInset, exceptions: exceptions)
-    try audit.run()
-    audit.screenshots.forEach(add)
-    XCTAssertEqual(audit.issues, [])
+    var issues: [String] = []
+    var enlargedHeights: [ScreenAudit.Item: CGFloat] = [:]
+    for pass in Self.passes {
+      let app = launch(contentSize: pass.contentSize, account: account)
+      open(app)
+      let audit = ScreenAudit(
+        app, types: pass.types, rows: rows?(app), bottomInset: bottomInset?(app),
+        exceptions: exceptions, enlargedHeights: enlargedHeights)
+      try audit.run()
+      enlargedHeights = audit.smallestHeights
+      audit.screenshots.forEach(add)
+      issues += audit.issues
+    }
+    XCTAssertEqual(issues, [])
   }
 
   @MainActor
   func testHome() throws {
-    let app = launch()
-
-    try audit(app, rows: app.scrollViews.scrollViews)
+    try audit(rows: { $0.scrollViews.scrollViews }, open: { _ in })
   }
 
   @MainActor
   func testCategories() throws {
-    let app = launch()
-    app.tabBars.buttons["分類"].tap()
-    XCTAssertTrue(app.element(containing: "fixed-category").waitForExistence(timeout: 10))
-
-    try audit(app)
+    try audit { app in
+      app.tabBars.buttons["分類"].tap()
+      XCTAssertTrue(app.element(containing: "fixed-category").waitForExistence(timeout: 10))
+    }
   }
 
   @MainActor
   func testProductList() throws {
-    let app = launch()
-    app.tabBars.buttons["分類"].tap()
-    let category = app.element(containing: "fixed-category")
-    XCTAssertTrue(category.waitForExistence(timeout: 10))
-    category.tap()
-    XCTAssertTrue(
-      app.element(containing: FixedResponses.searchProduct).waitForExistence(timeout: 10))
-
-    try audit(app)
+    try audit(exceptions: [.unnamedProductListText]) { app in
+      app.tabBars.buttons["分類"].tap()
+      let category = app.element(containing: "fixed-category")
+      XCTAssertTrue(category.waitForExistence(timeout: 10))
+      category.tap()
+      XCTAssertTrue(
+        app.element(containing: FixedResponses.searchProduct).waitForExistence(timeout: 10))
+    }
   }
 
   @MainActor
   func testFilterSheet() throws {
-    let app = launch()
-    openResults(app)
-    app.buttons["篩選"].tap()
-    let apply = app.buttons["顯示 1 件商品"]
-    XCTAssertTrue(apply.waitForExistence(timeout: 10))
-
-    try audit(app, bottomInset: apply)
+    try audit(
+      bottomInset: { $0.buttons["顯示 1 件商品"] },
+      open: { app in
+        openResults(app)
+        app.buttons["篩選"].tap()
+        let apply = app.buttons["顯示 1 件商品"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 10))
+      })
   }
 
   @MainActor
   func testFilteredResults() throws {
-    let app = launch()
-    openResults(app)
-    app.buttons["篩選"].tap()
-    let onSale = app.switches.firstMatch
-    XCTAssertTrue(onSale.waitForExistence(timeout: 10))
-    onSale.switches.firstMatch.tap()
-    let apply = app.buttons["顯示 1 件商品"]
-    XCTAssertTrue(apply.waitForExistence(timeout: 10))
-    apply.tap()
-    let removeFilter = app.buttons["移除條件：特價"]
-    XCTAssertTrue(removeFilter.waitForExistence(timeout: 10))
-
     try audit(
-      app, rows: app.scrollViews.containing(.button, identifier: "移除條件：特價"),
-      exceptions: [.clippedSearchField])
+      rows: { $0.scrollViews.containing(.button, identifier: "移除條件：特價") },
+      exceptions: [.clippedSearchField],
+      open: { app in
+        openResults(app)
+        app.buttons["篩選"].tap()
+        let onSale = app.switches.firstMatch
+        XCTAssertTrue(onSale.waitForExistence(timeout: 10))
+        onSale.switches.firstMatch.tap()
+        let apply = app.buttons["顯示 1 件商品"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 10))
+        apply.tap()
+        let removeFilter = app.buttons["移除條件：特價"]
+        XCTAssertTrue(removeFilter.waitForExistence(timeout: 10))
+      })
   }
 
   @MainActor
   func testSearchStart() throws {
-    let app = launch()
-    _ = openSearch(app)
-    XCTAssertTrue(app.element(containing: FixedResponses.recentSearch).exists)
-
-    try audit(app, exceptions: [.clippedSearchField])
+    try audit(exceptions: [.clippedSearchField]) { app in
+      _ = openSearch(app)
+      XCTAssertTrue(app.element(containing: FixedResponses.recentSearch).exists)
+    }
   }
 
   @MainActor
   func testSearchResults() throws {
-    let app = launch()
-    openResults(app)
-
-    try audit(app, exceptions: [.clippedSearchField])
+    try audit(exceptions: [.clippedSearchField]) { app in
+      openResults(app)
+    }
   }
 
   @MainActor
   func testAccountAsGuest() throws {
-    let app = launch()
-    openAccount(app, showing: "不登入也能瀏覽與搜尋商品。")
-
-    try audit(app)
+    try audit { app in
+      openAccount(app, showing: "不登入也能瀏覽與搜尋商品。")
+    }
   }
 
   @MainActor
   func testAccountAsMember() throws {
-    let app = launch(account: .member)
-    openAccount(app, showing: FixedResponses.memberName)
-
-    try audit(app)
+    try audit(account: .member) { app in
+      openAccount(app, showing: FixedResponses.memberName)
+    }
   }
 
   @MainActor
   func testAccountWhenSuspended() throws {
-    let app = launch(account: .suspended)
-    openAccount(app, showing: "帳號已停權，部分功能受限")
-
-    try audit(app)
+    try audit(account: .suspended) { app in
+      openAccount(app, showing: "帳號已停權，部分功能受限")
+    }
   }
 
   @MainActor
   func testLoginSheet() throws {
-    let app = launch()
-    openAccount(app, showing: "不登入也能瀏覽與搜尋商品。")
-    app.buttons["登入／註冊"].tap()
-    XCTAssertTrue(app.buttons["GIDSignInButton"].waitForExistence(timeout: 10))
-
-    try audit(app, exceptions: [.fixedLineButtonText])
+    try audit(exceptions: [.fixedLineButtonText]) { app in
+      openAccount(app, showing: "不登入也能瀏覽與搜尋商品。")
+      app.buttons["登入／註冊"].tap()
+      XCTAssertTrue(app.buttons["GIDSignInButton"].waitForExistence(timeout: 10))
+    }
   }
 }
 

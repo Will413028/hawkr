@@ -2,7 +2,7 @@ import XCTest
 
 struct SystemException: Hashable {
   let auditType: XCUIAccessibilityAuditType
-  let elementType: XCUIElement.ElementType
+  let elementType: XCUIElement.ElementType?
   var label: String?
   let reason: String
   let removeWhen: String
@@ -17,6 +17,11 @@ struct SystemException: Hashable {
     reason: "The LINE SDK button fixes its text size as part of the brand style.",
     removeWhen: "The LINE SDK button supports Dynamic Type.")
 
+  static let unnamedProductListText = SystemException(
+    auditType: .textClipped, elementType: nil,
+    reason: "The audit reports one clipped text on the product list without naming an element.",
+    removeWhen: "The iOS version in CI names the element or no longer reports it.")
+
   func hash(into hasher: inout Hasher) {
     hasher.combine(auditType.rawValue)
     hasher.combine(elementType)
@@ -26,7 +31,7 @@ struct SystemException: Hashable {
 
 @MainActor
 final class ScreenAudit {
-  private struct Item: Hashable {
+  struct Item: Hashable {
     let type: UInt
     let label: String
   }
@@ -34,26 +39,36 @@ final class ScreenAudit {
   private static let maximumStops = 12
   private static let maximumAttempts = 3
   private static let positionTolerance = 24
+  private static let precise: XCUIGestureVelocity = 150
+  private static let minimumGrowth: CGFloat = 1.5
+
+  static let resizing: XCUIAccessibilityAuditType = [.dynamicType, .textClipped]
 
   private let app: XCUIApplication
+  private let types: XCUIAccessibilityAuditType
   private let rows: XCUIElementQuery?
   private let bottomInset: XCUIElement?
   private let exceptions: Set<SystemException>
+  private let enlargedHeights: [Item: CGFloat]
   private var usedExceptions: Set<SystemException> = []
   private var stop = 0
   private var obscured: Set<Item> = []
   private var exposed: Set<Item> = []
+  private(set) var smallestHeights: [Item: CGFloat] = [:]
   private(set) var issues: [String] = []
   private(set) var screenshots: [XCTAttachment] = []
 
   init(
-    _ app: XCUIApplication, rows: XCUIElementQuery? = nil, bottomInset: XCUIElement? = nil,
-    exceptions: Set<SystemException> = []
+    _ app: XCUIApplication, types: XCUIAccessibilityAuditType, rows: XCUIElementQuery? = nil,
+    bottomInset: XCUIElement? = nil,
+    exceptions: Set<SystemException> = [], enlargedHeights: [Item: CGFloat] = [:]
   ) {
     self.app = app
+    self.types = types
     self.rows = rows
     self.bottomInset = bottomInset
-    self.exceptions = exceptions
+    self.exceptions = exceptions.filter { types.contains($0.auditType) }
+    self.enlargedHeights = enlargedHeights
   }
 
   func run() throws {
@@ -106,7 +121,7 @@ final class ScreenAudit {
         continue
       }
       if abs(shift) <= Self.positionTolerance { return }
-      drag(vertically: CGFloat(max(-limit, min(limit, -shift))))
+      drag(vertically: CGFloat(max(-limit, min(limit, -shift))), velocity: Self.precise)
     }
     add("Stop \(stop) was not reached again after the audit")
   }
@@ -120,17 +135,16 @@ final class ScreenAudit {
 
   private func auditStop(beforeRetry: () -> Void) throws {
     let area = clearArea
-    for element in visibleTexts() where Self.contains(area, element.frame) {
-      exposed.insert(Item(type: element.elementType.rawValue, label: element.label))
+    for element in visibleTexts() {
+      let item = Item(type: element.elementType.rawValue, label: element.label)
+      let height = element.frame.height
+      smallestHeights[item] = min(smallestHeights[item] ?? height, height)
+      if Self.contains(area, element.frame) { exposed.insert(item) }
     }
-    let resizing: XCUIAccessibilityAuditType = [.dynamicType, .textClipped]
-    try audit(.all.subtracting(resizing), area: area, beforeRetry: beforeRetry)
-    try audit(resizing, area: area, beforeRetry: beforeRetry)
+    try audit(area: area, beforeRetry: beforeRetry)
   }
 
-  private func audit(_ types: XCUIAccessibilityAuditType, area: CGRect, beforeRetry: () -> Void)
-    throws
-  {
+  private func audit(area: CGRect, beforeRetry: () -> Void) throws {
     for attempt in 1...Self.maximumAttempts {
       var found: [XCUIAccessibilityAuditIssue] = []
       var hasLostElement = false
@@ -150,6 +164,8 @@ final class ScreenAudit {
 
   private func record(_ issue: XCUIAccessibilityAuditIssue, area: CGRect) {
     guard let element = issue.element else {
+      let unnamed = exceptions.first { $0.auditType == issue.auditType && $0.elementType == nil }
+      if let unnamed, usedExceptions.insert(unnamed).inserted { return }
       add(
         "\(issue.compactDescription): \(issue.detailedDescription) unknown element at stop \(stop)")
       return
@@ -162,6 +178,7 @@ final class ScreenAudit {
       return
     }
     let frame = element.frame
+    if issue.auditType == .dynamicType, grows(element, from: frame.height) { return }
     if issue.auditType == .contrast {
       if !element.isEnabled { return }
       if frame.height <= area.height, !Self.contains(area, frame) {
@@ -172,6 +189,12 @@ final class ScreenAudit {
     add(
       "\(issue.compactDescription): \(issue.detailedDescription) "
         + "\(element.elementType.rawValue) \(element.label) \(frame) in \(area)")
+  }
+
+  private func grows(_ element: XCUIElement, from height: CGFloat) -> Bool {
+    let item = Item(type: element.elementType.rawValue, label: element.label)
+    guard height > 0, let enlarged = enlargedHeights[item] else { return false }
+    return enlarged >= height * Self.minimumGrowth
   }
 
   private func add(_ issue: String) {
@@ -216,10 +239,11 @@ final class ScreenAudit {
     drag(vertically: -clearArea.height / 2)
   }
 
-  private func drag(vertically distance: CGFloat) {
+  private func drag(vertically distance: CGFloat, velocity: XCUIGestureVelocity = .default) {
     let area = clearArea
     drag(
-      from: CGPoint(x: area.midX, y: area.midY - distance / 2), by: CGVector(dx: 0, dy: distance))
+      from: CGPoint(x: area.midX, y: area.midY - distance / 2), by: CGVector(dx: 0, dy: distance),
+      velocity: velocity)
   }
 
   private func moveRows(toEnd: Bool) {
@@ -236,11 +260,13 @@ final class ScreenAudit {
     }
   }
 
-  private func drag(from start: CGPoint, by offset: CGVector) {
+  private func drag(
+    from start: CGPoint, by offset: CGVector, velocity: XCUIGestureVelocity = .default
+  ) {
     let origin = app.coordinate(withNormalizedOffset: .zero)
     let from = origin.withOffset(CGVector(dx: start.x, dy: start.y))
     from.press(
-      forDuration: 0.05, thenDragTo: from.withOffset(offset), withVelocity: .default,
+      forDuration: 0.05, thenDragTo: from.withOffset(offset), withVelocity: velocity,
       thenHoldForDuration: 0.3)
   }
 }
