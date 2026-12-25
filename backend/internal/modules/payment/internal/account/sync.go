@@ -270,6 +270,41 @@ func (s *Service) CreateOnboardingSession(ctx context.Context, storeID int64, re
 	return s.openSession(ctx, row, returnURL, refreshURL, runtimes)
 }
 
+func (s *Service) CreatePayoutViewSession(ctx context.Context, storeID int64, runtimes []model.EmbeddedRuntime) (model.StripeEmbeddedSession, error) {
+	l := uitext.LocaleFrom(ctx)
+	var none model.StripeEmbeddedSession
+	if s.d.Provider == nil {
+		return none, apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentOnboardingNotConfigured(l))
+	}
+	if err := model.Positive(storeID); err != nil {
+		return none, err
+	}
+	row, err := store.New(s.d.DB.Conn(ctx)).PaymentAccountByStore(ctx, storeID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return none, apperr.ForUser(apperr.KindNotFound, text.PaymentAccountMissing(l))
+	}
+	if err != nil {
+		return none, err
+	}
+	acct, err := sessionTarget(l, row, s.d.Provider.Name())
+	if err != nil {
+		return none, err
+	}
+	if !canEmbed(s.d.Provider.Capabilities().EmbeddedRuntimes, runtimes) {
+		return none, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "this provider or client cannot use the embedded payout components")
+	}
+	callCtx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	session, err := s.d.Provider.CreatePayoutViewSession(callCtx, *acct.ExternalAccountID, acct.RequirementCollection)
+	if errors.Is(err, ErrPermanent) {
+		return none, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the provider refused the payout component session")
+	}
+	if err != nil {
+		return none, err
+	}
+	return session, nil
+}
+
 func (s *Service) openSession(ctx context.Context, row store.PaymentAccount, returnURL, refreshURL string, runtimes []model.EmbeddedRuntime) (model.OnboardingSession, error) {
 	l := uitext.LocaleFrom(ctx)
 	acct, err := sessionTarget(l, row, s.d.Provider.Name())

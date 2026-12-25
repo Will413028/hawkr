@@ -194,6 +194,26 @@ func (m *Module) CreateOnboardingSession(ctx context.Context, storeID int64, ret
 	return m.accounts.CreateOnboardingSession(ctx, storeID, returnURL, refreshURL, runtimes)
 }
 
+func (m *Module) CreatePayoutViewSession(ctx context.Context, storeID int64, runtimes []EmbeddedRuntime) (StripeEmbeddedSession, error) {
+	return m.accounts.CreatePayoutViewSession(ctx, storeID, runtimes)
+}
+
+func (m *Module) StoreBalances(ctx context.Context, storeID int64) (StoreBalances, error) {
+	return m.charges.StoreBalances(ctx, storeID)
+}
+
+func (m *Module) EarningsSummary(ctx context.Context, storeID int64, month EarningsMonth) ([]CurrencySummary, error) {
+	return m.charges.EarningsSummary(ctx, storeID, month)
+}
+
+func (m *Module) EarningsEntries(ctx context.Context, storeID int64, pageSize int32, after *TimeCursor) (EarningsEntryPage, error) {
+	return m.charges.EarningsEntries(ctx, storeID, pageSize, after)
+}
+
+func (m *Module) PayoutTransfers(ctx context.Context, storeID int64, pageSize int32, after *TimeCursor) (PayoutTransferPage, error) {
+	return m.charges.PayoutTransfers(ctx, storeID, pageSize, after)
+}
+
 func (m *Module) RefreshAccount(ctx context.Context, storeID int64) (Account, error) {
 	return m.accounts.Refresh(ctx, storeID)
 }
@@ -716,7 +736,21 @@ func (m *Module) ListPaymentRefunds(ctx context.Context, f RefundFilter, after *
 }
 
 type (
-	OrderEarnings = model.OrderEarnings
+	OrderEarnings      = model.OrderEarnings
+	StoreBalances      = model.StoreBalances
+	CurrencyBalance    = model.CurrencyBalance
+	HoldAmount         = model.HoldAmount
+	EarningsHoldReason = model.EarningsHoldReason
+	EarningsMonth      = model.EarningsMonth
+	CurrencySummary    = model.CurrencySummary
+	TimeCursor         = model.TimeCursor
+	EarningsEntry      = model.EarningsEntry
+	EarningsEntryPage  = model.EarningsEntryPage
+	PayoutTransfer     = model.PayoutTransfer
+	PayoutTransferPage = model.PayoutTransferPage
+	EarningsSource     = model.EarningsSource
+	EarningsEntryKind  = model.EarningsEntryKind
+	PayoutTransferKind = model.PayoutTransferKind
 )
 
 func (m *Module) OrderEarnings(ctx context.Context, storeID int64, orderNo string) (OrderEarnings, error) {
@@ -734,3 +768,15 @@ func PaymentMovementStatusValues() []PaymentMovementStatus { return model.Moveme
 func PaymentMovementKindValues() []PaymentMovementKind { return model.MovementKindValues() }
 
 func SettleBlockedReasonValues() []SettleBlockedReason { return model.SettleBlockedReasonValues() }
+
+func EarningsHoldReasonValues() []EarningsHoldReason { return model.EarningsHoldReasonValues() }
+
+func EarningsSourceValues() []EarningsSource { return model.EarningsSourceValues() }
+
+func EarningsEntryKindValues() []EarningsEntryKind { return model.EarningsEntryKindValues() }
+
+func PayoutTransferKindValues() []PayoutTransferKind { return model.PayoutTransferKindValues() }
+
+const (
+	EarningsSourceCapture = model.EarningsSourceCapture
+)

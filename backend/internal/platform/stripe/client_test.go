@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -347,6 +348,40 @@ func TestAccountSessionIsFormEncodedAndReturnsTheClientSecret(t *testing.T) {
 	body := fx.object(t)
 	if sess.ClientSecret != body["client_secret"] || sess.ExpiresAt == nil || sess.ExpiresAt.Unix() != int64(body["expires_at"].(float64)) || sess.ExpiresAt.Location() != time.UTC {
 		t.Errorf("session %+v", sess)
+	}
+}
+
+func TestThePayoutViewSessionNeverEnablesPayoutActions(t *testing.T) {
+	fx := loadFixture(t, "account_session_platform")
+	for name, c := range map[string]struct {
+		platformCollected bool
+		extra             url.Values
+	}{
+		"平台收件": {true, url.Values{
+			"components[balances][features][disable_stripe_user_authentication]": {"true"},
+			"components[balances][features][external_account_collection]":        {"false"},
+		}},
+		"金流商收件": {false, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := &stub{resp: replay(fx)}
+			if _, err := newTestClient(t, s).CreatePayoutViewSession(context.Background(), "acct_1", c.platformCollected); err != nil {
+				t.Fatal(err)
+			}
+			form, err := url.ParseQuery(s.requests()[0].Body)
+			want := url.Values{
+				"account":                       {"acct_1"},
+				"components[balances][enabled]": {"true"},
+				"components[balances][features][edit_payout_schedule]": {"false"},
+				"components[balances][features][instant_payouts]":      {"false"},
+				"components[balances][features][standard_payouts]":     {"false"},
+				"components[payouts_list][enabled]":                    {"true"},
+			}
+			maps.Copy(want, c.extra)
+			if err != nil || !jsonEqual(form, want) {
+				t.Errorf("本文 %q", s.requests()[0].Body)
+			}
+		})
 	}
 }
 

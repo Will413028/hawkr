@@ -112,6 +112,7 @@ LIMIT sqlc.arg(max_rows);
 -- name: StoreEarningsBalances :many
 WITH facts AS (
     SELECT o.id, o.settlement_currency, (o.released_at IS NOT NULL)::boolean AS released,
+        (o.settle_blocked_reason IS NOT DISTINCT FROM 'ACCOUNT_INACTIVE')::boolean AS account_inactive,
         (o.settlement_net IS NOT NULL
             AND NOT EXISTS (SELECT 1 FROM payment.refund_deductions r WHERE r.payment_id = o.payment_id AND r.status <> 'WAIVED' AND r.settlement_amount IS NULL)
             AND NOT EXISTS (SELECT 1 FROM payment.dispute_deductions x WHERE x.payment_order_id = o.id AND x.awaiting_record)
@@ -126,15 +127,75 @@ WITH facts AS (
     JOIN payment.payments p ON p.id = o.payment_id
     WHERE o.store_id = sqlc.arg(store_id)::bigint AND p.status = 'SUCCEEDED'
 ), sums AS (
-    SELECT known, released, settlement_currency, recorded AS c, LEAST(conservative, recorded) AS v, transferred + external AS m, external AS e
+    SELECT known, released, account_inactive, settlement_currency, recorded AS c, LEAST(conservative, recorded) AS v, transferred + external AS m, external AS e
     FROM facts
 )
 SELECT (CASE WHEN known THEN settlement_currency ELSE '' END)::text AS currency,
        COUNT(*)::bigint AS orders,
        COALESCE(SUM(GREATEST(v - m, 0)) FILTER (WHERE known AND NOT released), 0)::bigint AS processing,
        COALESCE(SUM(GREATEST(v - m, 0)) FILTER (WHERE known AND released), 0)::bigint AS pending,
+       COALESCE(SUM(GREATEST(v - m, 0)) FILTER (WHERE known AND released AND account_inactive), 0)::bigint AS pending_account_inactive,
        COALESCE(SUM(GREATEST(c - GREATEST(v, m), 0)) FILTER (WHERE known), 0)::bigint AS held,
        COALESCE(SUM(CASE WHEN m > c THEN LEAST(m - c, m - e) ELSE 0 END) FILTER (WHERE known), 0)::bigint AS owed_back
 FROM sums
 GROUP BY 1
 ORDER BY 1;
+
+-- name: StoreEarningsSummary :many
+WITH lines AS (
+    SELECT e.currency, e.source_kind, e.gross, e.fee, e.net, 0::bigint AS transferred
+    FROM payment.earnings_entries e
+    WHERE e.store_id = sqlc.arg(store_id)::bigint
+      AND e.created_at >= sqlc.arg(from_time)::timestamptz AND e.created_at < sqlc.arg(until_time)::timestamptz
+    UNION ALL
+    SELECT m.currency, ''::text, 0::bigint, 0::bigint, 0::bigint, CASE m.kind WHEN 'TRANSFER' THEN m.amount ELSE -m.amount END
+    FROM payment.movements m
+    JOIN payment.payment_orders o ON o.id = m.payment_order_id
+    WHERE o.store_id = sqlc.arg(store_id)::bigint AND m.status = 'SUCCEEDED'
+      AND m.updated_at >= sqlc.arg(from_time)::timestamptz AND m.updated_at < sqlc.arg(until_time)::timestamptz
+    UNION ALL
+    SELECT x.currency, ''::text, 0::bigint, 0::bigint, 0::bigint, x.amount
+    FROM payment.external_payouts x
+    JOIN payment.payment_orders o ON o.id = x.payment_order_id
+    WHERE o.store_id = sqlc.arg(store_id)::bigint
+      AND x.transferred_on >= sqlc.arg(from_day)::date AND x.transferred_on < sqlc.arg(until_day)::date
+)
+SELECT currency::text AS currency,
+       COALESCE(SUM(gross) FILTER (WHERE source_kind = 'CAPTURE'), 0)::bigint AS order_payments,
+       COALESCE(SUM(fee), 0)::bigint AS fees,
+       COALESCE(SUM(net) FILTER (WHERE source_kind = 'REFUND'), 0)::bigint AS refunds,
+       COALESCE(SUM(net) FILTER (WHERE source_kind = 'DISPUTE'), 0)::bigint AS disputes,
+       COALESCE(SUM(net) FILTER (WHERE source_kind = 'PLATFORM'), 0)::bigint AS platform_covered,
+       COALESCE(SUM(net), 0)::bigint AS net,
+       COALESCE(SUM(transferred), 0)::bigint AS transferred
+FROM lines
+GROUP BY 1
+ORDER BY 1;
+
+-- name: StoreEarningsEntries :many
+SELECT e.id, e.source_kind, e.entry_kind, o.order_no, e.currency, e.gross, e.fee, e.net,
+       o.amount AS order_amount, o.currency AS order_currency, e.created_at, e.occurred_at
+FROM payment.earnings_entries e
+JOIN payment.payment_orders o ON o.id = e.payment_order_id
+WHERE e.store_id = sqlc.arg(store_id)::bigint
+  AND (sqlc.narg(before_time)::timestamptz IS NULL OR (e.created_at, e.id) < (sqlc.narg(before_time)::timestamptz, sqlc.narg(before_id)::uuid))
+ORDER BY e.created_at DESC, e.id DESC
+LIMIT sqlc.arg(max_rows);
+
+-- name: StorePayoutTransfers :many
+WITH transfers AS (
+    SELECT m.id, m.kind, o.order_no, m.amount, m.currency, m.updated_at AS happened_at
+    FROM payment.movements m
+    JOIN payment.payment_orders o ON o.id = m.payment_order_id
+    WHERE o.store_id = sqlc.arg(store_id)::bigint AND m.status = 'SUCCEEDED'
+    UNION ALL
+    SELECT x.id, 'EXTERNAL'::text, o.order_no, x.amount, x.currency, (x.transferred_on::timestamp AT TIME ZONE 'Asia/Taipei') AS happened_at
+    FROM payment.external_payouts x
+    JOIN payment.payment_orders o ON o.id = x.payment_order_id
+    WHERE o.store_id = sqlc.arg(store_id)::bigint
+)
+SELECT id::uuid AS id, kind::text AS kind, order_no::text AS order_no, amount::bigint AS amount, currency::text AS currency, happened_at::timestamptz AS happened_at
+FROM transfers
+WHERE sqlc.narg(before_time)::timestamptz IS NULL OR (happened_at, id) < (sqlc.narg(before_time)::timestamptz, sqlc.narg(before_id)::uuid)
+ORDER BY happened_at DESC, id DESC
+LIMIT sqlc.arg(max_rows);

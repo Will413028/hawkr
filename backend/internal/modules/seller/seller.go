@@ -501,12 +501,12 @@ func (m *Module) CancelsUnshippedOrders(ctx context.Context, storeID int64) (boo
 	return m.closing.CancelsUnshippedOrders(ctx, storeID)
 }
 
-func ClosedStorePaymentTask(l uitext.Locale, s Store, p OnboardingPaymentRead) OnboardingTask {
-	return model.ClosedStorePaymentTask(l, s, p)
+func StorePaymentTask(l uitext.Locale, s Store, p OnboardingPaymentRead) OnboardingTask {
+	return model.StorePaymentTask(l, s, p)
 }
 
-func (m *Module) ClosedStores(ctx context.Context, accountID int64) ([]Store, error) {
-	return m.profile.ClosedStores(ctx, accountID)
+func (m *Module) AccountStores(ctx context.Context, accountID int64) ([]Store, error) {
+	return m.profile.AccountStores(ctx, accountID)
 }
 
 func (m *Module) CloseIfClosing(ctx context.Context, storeID int64) (bool, error) {

@@ -37,13 +37,13 @@ describe("fetchMyPaymentAccount", () => {
 			.fn()
 			.mockRejectedValue(new ConnectError("x", Code.NotFound));
 		await expect(
-			fetchMyPaymentAccount(() => ({ getMyPaymentAccount }) as never),
+			fetchMyPaymentAccount("11", () => ({ getMyPaymentAccount }) as never),
 		).resolves.toBeNull();
 		getMyPaymentAccount.mockRejectedValue(
 			new ConnectError("x", Code.Unavailable),
 		);
 		await expect(
-			fetchMyPaymentAccount(() => ({ getMyPaymentAccount }) as never),
+			fetchMyPaymentAccount("11", () => ({ getMyPaymentAccount }) as never),
 		).rejects.toBeInstanceOf(ConnectError);
 	});
 
@@ -51,8 +51,9 @@ describe("fetchMyPaymentAccount", () => {
 		const found = account(PaymentAccountStatus.ENABLED);
 		const getMyPaymentAccount = vi.fn().mockResolvedValue({ account: found });
 		await expect(
-			fetchMyPaymentAccount(() => ({ getMyPaymentAccount }) as never),
+			fetchMyPaymentAccount("11", () => ({ getMyPaymentAccount }) as never),
 		).resolves.toBe(found);
+		expect(getMyPaymentAccount).toHaveBeenCalledWith({ storeId: "11" });
 	});
 });
 
@@ -79,8 +80,9 @@ describe("createPaymentOnboardingSession", () => {
 
 	it("只送回跳目的地與宣告能承載的內嵌執行環境 STRIPE_CONNECT_JS，網址與語系由伺服器處理", async () => {
 		const c = client(hosted);
-		await createPaymentOnboardingSession(c.factory);
+		await createPaymentOnboardingSession("11", c.factory);
 		expect(c.rpc).toHaveBeenCalledWith({
+			storeId: "11",
 			destination: OnboardingReturnDestination.WEBSITE_CERTIFICATION,
 			embeddedRuntimes: [EmbeddedOnboardingRuntime.STRIPE_CONNECT_JS],
 		});
@@ -88,10 +90,11 @@ describe("createPaymentOnboardingSession", () => {
 
 	it("hosted 回連結，embedded.stripe 回 client secret 與公開金鑰", async () => {
 		await expect(
-			createPaymentOnboardingSession(client(hosted).factory),
+			createPaymentOnboardingSession("11", client(hosted).factory),
 		).resolves.toEqual({ kind: "hosted", url: "https://x.test" });
 		await expect(
 			createPaymentOnboardingSession(
+				"11",
 				client(stripe({ clientSecret: "cs_1", publishableKey: "pk_1" }))
 					.factory,
 			),
@@ -114,7 +117,7 @@ describe("createPaymentOnboardingSession", () => {
 			stripe({ clientSecret: "cs_1", publishableKey: "" }),
 		]) {
 			await expect(
-				createPaymentOnboardingSession(client(res).factory),
+				createPaymentOnboardingSession("11", client(res).factory),
 			).rejects.toThrow();
 		}
 	});

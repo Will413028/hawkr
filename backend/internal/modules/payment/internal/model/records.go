@@ -214,6 +214,10 @@ const (
 	HoldOrderNotCompleted EarningsHoldReason = "ORDER_NOT_COMPLETED"
 )
 
+func EarningsHoldReasonValues() []EarningsHoldReason {
+	return []EarningsHoldReason{HoldPayoutAccountInactive, HoldProcessing, HoldOrderNotCompleted}
+}
+
 type OrderEarnings struct {
 	NetAmount *int64
 	Currency  string
@@ -227,8 +231,108 @@ type CurrencyBalance struct {
 	Currency   string
 	Processing int64
 	Pending    int64
+	PendingBy  []HoldAmount
 	Held       int64
 	OwedBack   int64
+}
+
+type HoldAmount struct {
+	Reason EarningsHoldReason
+	Amount int64
+}
+
+type EarningsSource string
+
+const (
+	EarningsSourceCapture  EarningsSource = "CAPTURE"
+	EarningsSourceRefund   EarningsSource = "REFUND"
+	EarningsSourceDispute  EarningsSource = "DISPUTE"
+	EarningsSourcePlatform EarningsSource = "PLATFORM"
+)
+
+func EarningsSourceValues() []EarningsSource {
+	return []EarningsSource{EarningsSourceCapture, EarningsSourceRefund, EarningsSourceDispute, EarningsSourcePlatform}
+}
+
+type EarningsEntryKind string
+
+const (
+	EarningsEntryOriginal   EarningsEntryKind = "ORIGINAL"
+	EarningsEntryAdjustment EarningsEntryKind = "ADJUSTMENT"
+	EarningsEntryReversal   EarningsEntryKind = "REVERSAL"
+)
+
+func EarningsEntryKindValues() []EarningsEntryKind {
+	return []EarningsEntryKind{EarningsEntryOriginal, EarningsEntryAdjustment, EarningsEntryReversal}
+}
+
+type PayoutTransferKind string
+
+const (
+	PayoutTransferToSeller PayoutTransferKind = "TRANSFER"
+	PayoutTransferReversal PayoutTransferKind = "REVERSAL"
+	PayoutTransferExternal PayoutTransferKind = "EXTERNAL"
+)
+
+func PayoutTransferKindValues() []PayoutTransferKind {
+	return []PayoutTransferKind{PayoutTransferToSeller, PayoutTransferReversal, PayoutTransferExternal}
+}
+
+type EarningsMonth struct {
+	Year  int
+	Month time.Month
+}
+
+type CurrencySummary struct {
+	Currency        string
+	OrderPayments   int64
+	Fees            int64
+	Refunds         int64
+	Disputes        int64
+	PlatformCovered int64
+	Net             int64
+	Transferred     int64
+}
+
+type TimeCursor struct {
+	At time.Time `json:"at"`
+	ID uuid.UUID `json:"id"`
+}
+
+func (c TimeCursor) Valid() bool { return !c.At.IsZero() && c.ID != uuid.UUID{} }
+
+type EarningsEntry struct {
+	ID            uuid.UUID
+	Source        EarningsSource
+	Kind          EarningsEntryKind
+	OrderNo       string
+	Currency      string
+	Gross         int64
+	Fee           int64
+	Net           int64
+	OrderAmount   int64
+	OrderCurrency string
+	RecordedAt    time.Time
+	OccurredAt    time.Time
+}
+
+type EarningsEntryPage struct {
+	Entries []EarningsEntry
+	Next    *TimeCursor
+}
+
+type PayoutTransfer struct {
+	ID       uuid.UUID
+	Kind     PayoutTransferKind
+	OrderNo  string
+	Amount   int64
+	Currency string
+	At       time.Time
+}
+
+type PayoutTransferPage struct {
+	Transfers []PayoutTransfer
+	Next      *TimeCursor
 }
 
 type StoreBalances struct {

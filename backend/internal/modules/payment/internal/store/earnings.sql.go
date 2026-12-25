@@ -327,6 +327,7 @@ func (q *Queries) SellerOrderSettlement(ctx context.Context, arg SellerOrderSett
 const storeEarningsBalances = `-- name: StoreEarningsBalances :many
 WITH facts AS (
     SELECT o.id, o.settlement_currency, (o.released_at IS NOT NULL)::boolean AS released,
+        (o.settle_blocked_reason IS NOT DISTINCT FROM 'ACCOUNT_INACTIVE')::boolean AS account_inactive,
         (o.settlement_net IS NOT NULL
             AND NOT EXISTS (SELECT 1 FROM payment.refund_deductions r WHERE r.payment_id = o.payment_id AND r.status <> 'WAIVED' AND r.settlement_amount IS NULL)
             AND NOT EXISTS (SELECT 1 FROM payment.dispute_deductions x WHERE x.payment_order_id = o.id AND x.awaiting_record)
@@ -341,13 +342,14 @@ WITH facts AS (
     JOIN payment.payments p ON p.id = o.payment_id
     WHERE o.store_id = $1::bigint AND p.status = 'SUCCEEDED'
 ), sums AS (
-    SELECT known, released, settlement_currency, recorded AS c, LEAST(conservative, recorded) AS v, transferred + external AS m, external AS e
+    SELECT known, released, account_inactive, settlement_currency, recorded AS c, LEAST(conservative, recorded) AS v, transferred + external AS m, external AS e
     FROM facts
 )
 SELECT (CASE WHEN known THEN settlement_currency ELSE '' END)::text AS currency,
        COUNT(*)::bigint AS orders,
        COALESCE(SUM(GREATEST(v - m, 0)) FILTER (WHERE known AND NOT released), 0)::bigint AS processing,
        COALESCE(SUM(GREATEST(v - m, 0)) FILTER (WHERE known AND released), 0)::bigint AS pending,
+       COALESCE(SUM(GREATEST(v - m, 0)) FILTER (WHERE known AND released AND account_inactive), 0)::bigint AS pending_account_inactive,
        COALESCE(SUM(GREATEST(c - GREATEST(v, m), 0)) FILTER (WHERE known), 0)::bigint AS held,
        COALESCE(SUM(CASE WHEN m > c THEN LEAST(m - c, m - e) ELSE 0 END) FILTER (WHERE known), 0)::bigint AS owed_back
 FROM sums
@@ -356,12 +358,13 @@ ORDER BY 1
 `
 
 type StoreEarningsBalancesRow struct {
-	Currency   string
-	Orders     int64
-	Processing int64
-	Pending    int64
-	Held       int64
-	OwedBack   int64
+	Currency               string
+	Orders                 int64
+	Processing             int64
+	Pending                int64
+	PendingAccountInactive int64
+	Held                   int64
+	OwedBack               int64
 }
 
 func (q *Queries) StoreEarningsBalances(ctx context.Context, storeID int64) ([]StoreEarningsBalancesRow, error) {
@@ -378,8 +381,233 @@ func (q *Queries) StoreEarningsBalances(ctx context.Context, storeID int64) ([]S
 			&i.Orders,
 			&i.Processing,
 			&i.Pending,
+			&i.PendingAccountInactive,
 			&i.Held,
 			&i.OwedBack,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const storeEarningsEntries = `-- name: StoreEarningsEntries :many
+SELECT e.id, e.source_kind, e.entry_kind, o.order_no, e.currency, e.gross, e.fee, e.net,
+       o.amount AS order_amount, o.currency AS order_currency, e.created_at, e.occurred_at
+FROM payment.earnings_entries e
+JOIN payment.payment_orders o ON o.id = e.payment_order_id
+WHERE e.store_id = $1::bigint
+  AND ($2::timestamptz IS NULL OR (e.created_at, e.id) < ($2::timestamptz, $3::uuid))
+ORDER BY e.created_at DESC, e.id DESC
+LIMIT $4
+`
+
+type StoreEarningsEntriesParams struct {
+	StoreID    int64
+	BeforeTime *time.Time
+	BeforeID   *uuid.UUID
+	MaxRows    int32
+}
+
+type StoreEarningsEntriesRow struct {
+	ID            uuid.UUID
+	SourceKind    string
+	EntryKind     string
+	OrderNo       string
+	Currency      string
+	Gross         int64
+	Fee           int64
+	Net           int64
+	OrderAmount   int64
+	OrderCurrency string
+	CreatedAt     time.Time
+	OccurredAt    time.Time
+}
+
+func (q *Queries) StoreEarningsEntries(ctx context.Context, arg StoreEarningsEntriesParams) ([]StoreEarningsEntriesRow, error) {
+	rows, err := q.db.Query(ctx, storeEarningsEntries,
+		arg.StoreID,
+		arg.BeforeTime,
+		arg.BeforeID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StoreEarningsEntriesRow{}
+	for rows.Next() {
+		var i StoreEarningsEntriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SourceKind,
+			&i.EntryKind,
+			&i.OrderNo,
+			&i.Currency,
+			&i.Gross,
+			&i.Fee,
+			&i.Net,
+			&i.OrderAmount,
+			&i.OrderCurrency,
+			&i.CreatedAt,
+			&i.OccurredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const storeEarningsSummary = `-- name: StoreEarningsSummary :many
+WITH lines AS (
+    SELECT e.currency, e.source_kind, e.gross, e.fee, e.net, 0::bigint AS transferred
+    FROM payment.earnings_entries e
+    WHERE e.store_id = $1::bigint
+      AND e.created_at >= $2::timestamptz AND e.created_at < $3::timestamptz
+    UNION ALL
+    SELECT m.currency, ''::text, 0::bigint, 0::bigint, 0::bigint, CASE m.kind WHEN 'TRANSFER' THEN m.amount ELSE -m.amount END
+    FROM payment.movements m
+    JOIN payment.payment_orders o ON o.id = m.payment_order_id
+    WHERE o.store_id = $1::bigint AND m.status = 'SUCCEEDED'
+      AND m.updated_at >= $2::timestamptz AND m.updated_at < $3::timestamptz
+    UNION ALL
+    SELECT x.currency, ''::text, 0::bigint, 0::bigint, 0::bigint, x.amount
+    FROM payment.external_payouts x
+    JOIN payment.payment_orders o ON o.id = x.payment_order_id
+    WHERE o.store_id = $1::bigint
+      AND x.transferred_on >= $4::date AND x.transferred_on < $5::date
+)
+SELECT currency::text AS currency,
+       COALESCE(SUM(gross) FILTER (WHERE source_kind = 'CAPTURE'), 0)::bigint AS order_payments,
+       COALESCE(SUM(fee), 0)::bigint AS fees,
+       COALESCE(SUM(net) FILTER (WHERE source_kind = 'REFUND'), 0)::bigint AS refunds,
+       COALESCE(SUM(net) FILTER (WHERE source_kind = 'DISPUTE'), 0)::bigint AS disputes,
+       COALESCE(SUM(net) FILTER (WHERE source_kind = 'PLATFORM'), 0)::bigint AS platform_covered,
+       COALESCE(SUM(net), 0)::bigint AS net,
+       COALESCE(SUM(transferred), 0)::bigint AS transferred
+FROM lines
+GROUP BY 1
+ORDER BY 1
+`
+
+type StoreEarningsSummaryParams struct {
+	StoreID   int64
+	FromTime  time.Time
+	UntilTime time.Time
+	FromDay   time.Time
+	UntilDay  time.Time
+}
+
+type StoreEarningsSummaryRow struct {
+	Currency        string
+	OrderPayments   int64
+	Fees            int64
+	Refunds         int64
+	Disputes        int64
+	PlatformCovered int64
+	Net             int64
+	Transferred     int64
+}
+
+func (q *Queries) StoreEarningsSummary(ctx context.Context, arg StoreEarningsSummaryParams) ([]StoreEarningsSummaryRow, error) {
+	rows, err := q.db.Query(ctx, storeEarningsSummary,
+		arg.StoreID,
+		arg.FromTime,
+		arg.UntilTime,
+		arg.FromDay,
+		arg.UntilDay,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StoreEarningsSummaryRow{}
+	for rows.Next() {
+		var i StoreEarningsSummaryRow
+		if err := rows.Scan(
+			&i.Currency,
+			&i.OrderPayments,
+			&i.Fees,
+			&i.Refunds,
+			&i.Disputes,
+			&i.PlatformCovered,
+			&i.Net,
+			&i.Transferred,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const storePayoutTransfers = `-- name: StorePayoutTransfers :many
+WITH transfers AS (
+    SELECT m.id, m.kind, o.order_no, m.amount, m.currency, m.updated_at AS happened_at
+    FROM payment.movements m
+    JOIN payment.payment_orders o ON o.id = m.payment_order_id
+    WHERE o.store_id = $4::bigint AND m.status = 'SUCCEEDED'
+    UNION ALL
+    SELECT x.id, 'EXTERNAL'::text, o.order_no, x.amount, x.currency, (x.transferred_on::timestamp AT TIME ZONE 'Asia/Taipei') AS happened_at
+    FROM payment.external_payouts x
+    JOIN payment.payment_orders o ON o.id = x.payment_order_id
+    WHERE o.store_id = $4::bigint
+)
+SELECT id::uuid AS id, kind::text AS kind, order_no::text AS order_no, amount::bigint AS amount, currency::text AS currency, happened_at::timestamptz AS happened_at
+FROM transfers
+WHERE $1::timestamptz IS NULL OR (happened_at, id) < ($1::timestamptz, $2::uuid)
+ORDER BY happened_at DESC, id DESC
+LIMIT $3
+`
+
+type StorePayoutTransfersParams struct {
+	BeforeTime *time.Time
+	BeforeID   *uuid.UUID
+	MaxRows    int32
+	StoreID    int64
+}
+
+type StorePayoutTransfersRow struct {
+	ID         uuid.UUID
+	Kind       string
+	OrderNo    string
+	Amount     int64
+	Currency   string
+	HappenedAt time.Time
+}
+
+func (q *Queries) StorePayoutTransfers(ctx context.Context, arg StorePayoutTransfersParams) ([]StorePayoutTransfersRow, error) {
+	rows, err := q.db.Query(ctx, storePayoutTransfers,
+		arg.BeforeTime,
+		arg.BeforeID,
+		arg.MaxRows,
+		arg.StoreID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StorePayoutTransfersRow{}
+	for rows.Next() {
+		var i StorePayoutTransfersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.OrderNo,
+			&i.Amount,
+			&i.Currency,
+			&i.HappenedAt,
 		); err != nil {
 			return nil, err
 		}

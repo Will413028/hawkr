@@ -10,8 +10,11 @@ import (
 
 	paymentpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/payment/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -23,7 +26,7 @@ func returnPage(d pb.OnboardingReturnDestination) (rpc.ReturnPage, error) {
 		return rpc.ReturnPageSellerApp, nil
 	case pb.OnboardingReturnDestination_ONBOARDING_RETURN_DESTINATION_UNSPECIFIED:
 	}
-	return 0, rpc.RequiredField("destination", "destination 必須是有效的回跳目的地")
+	return 0, rpc.DeveloperFieldError("destination", "destination must be a valid return destination")
 }
 
 type PaymentReader interface {
@@ -38,6 +41,11 @@ type Payments interface {
 	SyncAccountUnlessFresh(ctx context.Context, storeID int64) error
 
 	OrderEarnings(ctx context.Context, storeID int64, orderNo string) (payment.OrderEarnings, error)
+	StoreBalances(ctx context.Context, storeID int64) (payment.StoreBalances, error)
+	EarningsSummary(ctx context.Context, storeID int64, month payment.EarningsMonth) ([]payment.CurrencySummary, error)
+	EarningsEntries(ctx context.Context, storeID int64, pageSize int32, after *payment.TimeCursor) (payment.EarningsEntryPage, error)
+	PayoutTransfers(ctx context.Context, storeID int64, pageSize int32, after *payment.TimeCursor) (payment.PayoutTransferPage, error)
+	CreatePayoutViewSession(ctx context.Context, storeID int64, runtimes []payment.EmbeddedRuntime) (payment.StripeEmbeddedSession, error)
 }
 
 func optTimestamp(t *time.Time) *timestamppb.Timestamp {
@@ -47,12 +55,38 @@ func optTimestamp(t *time.Time) *timestamppb.Timestamp {
 	return timestamppb.New(*t)
 }
 
-func (h *App) GetMyPaymentAccount(ctx context.Context, _ *connect.Request[pb.GetMyPaymentAccountRequest]) (*connect.Response[pb.GetMyPaymentAccountResponse], error) {
-	current, err := storeFrom(ctx)
+func errStoreNotFound(ctx context.Context) error {
+	return apperr.ForUser(apperr.KindNotFound, text.CommonStoreNotFound(uitext.LocaleFrom(ctx)))
+}
+
+func (h *App) ownedStore(ctx context.Context, rawStoreID string) (model.Store, error) {
+	p, ok := rpc.PrincipalFrom(ctx)
+	if !ok {
+		return model.Store{}, errNoPrincipal
+	}
+	storeID, err := rpc.ParseID("store_id", rawStoreID)
+	if err != nil {
+		return model.Store{}, err
+	}
+	s, err := h.m.Store(ctx, storeID)
+	if apperr.KindOf(err) == apperr.KindNotFound {
+		return model.Store{}, errStoreNotFound(ctx)
+	}
+	if err != nil {
+		return model.Store{}, err
+	}
+	if s.AccountID != p.ID {
+		return model.Store{}, errStoreNotFound(ctx)
+	}
+	return s, nil
+}
+
+func (h *App) GetMyPaymentAccount(ctx context.Context, req *connect.Request[pb.GetMyPaymentAccountRequest]) (*connect.Response[pb.GetMyPaymentAccountResponse], error) {
+	s, err := h.ownedStore(ctx, req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
-	out, err := h.paymentAccount(ctx, current.StoreID)
+	out, err := h.paymentAccount(ctx, s.StoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +105,7 @@ func (h *App) paymentAccount(ctx context.Context, storeID int64) (*pb.PaymentAcc
 }
 
 func (h *App) CreatePaymentOnboardingSession(ctx context.Context, req *connect.Request[pb.CreatePaymentOnboardingSessionRequest]) (*connect.Response[pb.CreatePaymentOnboardingSessionResponse], error) {
-	current, err := storeFrom(ctx)
+	owned, err := h.ownedStore(ctx, req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
@@ -83,15 +117,19 @@ func (h *App) CreatePaymentOnboardingSession(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, err
 	}
-	session, err := h.payments.CreateOnboardingSession(ctx, current.StoreID, returnURL, refreshURL, embeddedRuntimes(req.Msg.GetEmbeddedRuntimes()))
-	if err != nil {
-		return nil, err
-	}
-	out, err := sessionToProto(session)
+	out, err := h.onboardingSession(ctx, owned.StoreID, returnURL, refreshURL, req.Msg.GetEmbeddedRuntimes())
 	if err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(out), nil
+}
+
+func (h *App) onboardingSession(ctx context.Context, storeID int64, returnURL, refreshURL string, runtimes []paymentpb.EmbeddedOnboardingRuntime) (*pb.CreatePaymentOnboardingSessionResponse, error) {
+	session, err := h.payments.CreateOnboardingSession(ctx, storeID, returnURL, refreshURL, embeddedRuntimes(runtimes))
+	if err != nil {
+		return nil, err
+	}
+	return sessionToProto(session)
 }
 
 func embeddedRuntimes(in []paymentpb.EmbeddedOnboardingRuntime) []payment.EmbeddedRuntime {
@@ -123,23 +161,23 @@ func sessionToProto(session payment.OnboardingSession) (*pb.CreatePaymentOnboard
 	return nil, fmt.Errorf("seller：不認得的開通 session 形狀 %T", session)
 }
 
-func (h *App) RefreshMyPaymentAccount(ctx context.Context, _ *connect.Request[pb.RefreshMyPaymentAccountRequest]) (*connect.Response[pb.RefreshMyPaymentAccountResponse], error) {
-	current, err := storeFrom(ctx)
+func (h *App) RefreshMyPaymentAccount(ctx context.Context, req *connect.Request[pb.RefreshMyPaymentAccountRequest]) (*connect.Response[pb.RefreshMyPaymentAccountResponse], error) {
+	owned, err := h.ownedStore(ctx, req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
-	if err := h.payments.SyncAccountUnlessFresh(ctx, current.StoreID); err != nil {
+	if err := h.payments.SyncAccountUnlessFresh(ctx, owned.StoreID); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.RefreshMyPaymentAccountResponse{}), nil
 }
 
 func (h *App) GetMyOrderEarnings(ctx context.Context, req *connect.Request[pb.GetMyOrderEarningsRequest]) (*connect.Response[pb.GetMyOrderEarningsResponse], error) {
-	current, err := storeFrom(ctx)
+	owned, err := h.ownedStore(ctx, req.Msg.GetStoreId())
 	if err != nil {
 		return nil, err
 	}
-	out, err := h.orderEarnings(ctx, current.StoreID, req.Msg.GetOrderNo())
+	out, err := h.orderEarnings(ctx, owned.StoreID, req.Msg.GetOrderNo())
 	if err != nil {
 		return nil, err
 	}

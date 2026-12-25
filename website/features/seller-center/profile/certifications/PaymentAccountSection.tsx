@@ -18,6 +18,7 @@ import Button from "@/components/ui/Button";
 import { formatTaipeiMonthDayTime } from "@/lib/date/taipei";
 import {
 	useMyPaymentAccount,
+	useMyStoreId,
 	useRefreshPaymentAccount,
 } from "@/lib/hooks/useSellerSelf";
 import {
@@ -75,6 +76,8 @@ export function PaymentAccountSection({
 		enabled: platformApproved && !closedStore,
 	});
 	const closedStoreId = closedStore?.storeId;
+	const ownStoreId = useMyStoreId({ enabled: !closedStore });
+	const storeId = closedStoreId ?? ownStoreId;
 	const account = closedStore
 		? (closedStore.paymentAccount ?? null)
 		: own.account;
@@ -93,6 +96,7 @@ export function PaymentAccountSection({
 	const refreshPaymentAccount = useRefreshPaymentAccount(closedStoreId);
 
 	const begin = React.useCallback(async () => {
+		if (!storeId) return;
 		setBusy(true);
 		setFailure(null);
 		try {
@@ -100,7 +104,7 @@ export function PaymentAccountSection({
 				createSession: () =>
 					closedStoreId
 						? createClosedStorePaymentOnboardingSession(closedStoreId)
-						: createPaymentOnboardingSession(),
+						: createPaymentOnboardingSession(storeId),
 			});
 			if (started.kind === "redirect") {
 				commitDocumentNavigation(started.url);
@@ -112,7 +116,7 @@ export function PaymentAccountSection({
 		} finally {
 			setBusy(false);
 		}
-	}, [closedStoreId]);
+	}, [closedStoreId, storeId]);
 
 	const autoRefreshedRef = React.useRef(false);
 	const confirm = React.useCallback(async () => {
@@ -132,7 +136,7 @@ export function PaymentAccountSection({
 			? null
 			: paymentParamOf(searchParams?.get(PAYMENT_PARAM) ?? null);
 	React.useEffect(() => {
-		if (!platformApproved || !param || handledRef.current) return;
+		if (!platformApproved || !param || !storeId || handledRef.current) return;
 		handledRef.current = true;
 		autoRefreshedRef.current = true;
 		window.history.replaceState(null, "", window.location.pathname);
@@ -141,11 +145,16 @@ export function PaymentAccountSection({
 		} else {
 			void begin();
 		}
-	}, [platformApproved, param, confirm, begin]);
+	}, [platformApproved, param, storeId, confirm, begin]);
 
 	const taskState = task?.state;
 	React.useEffect(() => {
-		if (!platformApproved || summary.loading || autoRefreshedRef.current) {
+		if (
+			!platformApproved ||
+			!storeId ||
+			summary.loading ||
+			autoRefreshedRef.current
+		) {
 			return;
 		}
 		if (
@@ -160,6 +169,7 @@ export function PaymentAccountSection({
 	}, [
 		platformApproved,
 		summary.loading,
+		storeId,
 		param,
 		taskState,
 		refreshPaymentAccount,

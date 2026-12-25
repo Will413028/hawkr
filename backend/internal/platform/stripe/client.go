@@ -395,13 +395,30 @@ type AccountSession struct {
 }
 
 func (c *Client) CreateAccountSession(ctx context.Context, accountID string) (AccountSession, error) {
-	params := &sdk.AccountSessionCreateParams{
-		Account: sdk.String(accountID),
-		Components: &sdk.AccountSessionCreateComponentsParams{AccountOnboarding: &sdk.AccountSessionCreateComponentsAccountOnboardingParams{
-			Enabled:  sdk.Bool(true),
-			Features: &sdk.AccountSessionCreateComponentsAccountOnboardingFeaturesParams{DisableStripeUserAuthentication: sdk.Bool(true)},
-		}},
+	return c.createAccountSession(ctx, accountID, &sdk.AccountSessionCreateComponentsParams{AccountOnboarding: &sdk.AccountSessionCreateComponentsAccountOnboardingParams{
+		Enabled:  sdk.Bool(true),
+		Features: &sdk.AccountSessionCreateComponentsAccountOnboardingFeaturesParams{DisableStripeUserAuthentication: sdk.Bool(true)},
+	}})
+}
+
+func (c *Client) CreatePayoutViewSession(ctx context.Context, accountID string, platformCollected bool) (AccountSession, error) {
+	features := &sdk.AccountSessionCreateComponentsBalancesFeaturesParams{
+		EditPayoutSchedule: sdk.Bool(false),
+		InstantPayouts:     sdk.Bool(false),
+		StandardPayouts:    sdk.Bool(false),
 	}
+	if platformCollected {
+		features.DisableStripeUserAuthentication = sdk.Bool(true)
+		features.ExternalAccountCollection = sdk.Bool(false)
+	}
+	return c.createAccountSession(ctx, accountID, &sdk.AccountSessionCreateComponentsParams{
+		Balances:    &sdk.AccountSessionCreateComponentsBalancesParams{Enabled: sdk.Bool(true), Features: features},
+		PayoutsList: &sdk.AccountSessionCreateComponentsPayoutsListParams{Enabled: sdk.Bool(true)},
+	})
+}
+
+func (c *Client) createAccountSession(ctx context.Context, accountID string, components *sdk.AccountSessionCreateComponentsParams) (AccountSession, error) {
+	params := &sdk.AccountSessionCreateParams{Account: sdk.String(accountID), Components: components}
 	var out *sdk.AccountSession
 	if err := c.call(ctx, func(ctx context.Context) (err error) {
 		out, err = c.sdk.V1AccountSessions.Create(ctx, params)

@@ -145,7 +145,7 @@ func capabilityOfAction(a OnboardingAction) (Capability, bool) {
 	return CapStorefrontWrite, true
 }
 
-func ClosedStorePaymentTask(l uitext.Locale, s Store, p OnboardingPaymentRead) OnboardingTask {
+func StorePaymentTask(l uitext.Locale, s Store, p OnboardingPaymentRead) OnboardingTask {
 	return paymentAccountTask(l, s.Conditions, p)
 }
 

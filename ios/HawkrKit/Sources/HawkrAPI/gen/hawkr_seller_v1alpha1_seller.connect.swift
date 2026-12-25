@@ -9,7 +9,7 @@ import Connect
 import Foundation
 import SwiftProtobuf
 
-/// SellerAppService 是登入的帳號的方法。除了 ApplyStore 與措施、申覆的方法之外，都以呼叫者目前的店家操作，店家是
+/// SellerAppService 是登入的帳號的方法。除了 ApplyStore、措施與申覆、帶 store_id 的收款與收入方法之外，都以呼叫者目前的店家操作，店家是
 /// 呼叫者的現任店家，不接受指定；沒有店家時回 not_found。措施與申覆（ListMyMeasures、GetMyMeasure、SubmitAppeal）
 /// 以帳號為範圍：措施的效果以帳號為單位，所有店家都已關閉的帳號照樣受處分、必須還能申覆，所以這三個方法不要求賣家角色
 /// 或店家。每個方法需要的賣家能力（SellerCapability）宣告在 internal/httpapi/seller，賣家停權時不在白名單內的方法回
@@ -41,11 +41,10 @@ public protocol Hawkr_Seller_V1alpha1_SellerAppServiceClientInterface: Sendable 
     @available(iOS 13, *)
     func `getMyOnboarding`(request: Hawkr_Seller_V1alpha1_GetMyOnboardingRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetMyOnboardingResponse>
 
-    /// RefreshMyPaymentAccount 同步向金流商重讀呼叫者店家的收款帳戶並更新快取（之後讀 GetMyOnboarding）。client 自動呼叫：進入認證頁、從金流商的開通頁面回來、App 回到前景時，賣家沒有手動重新整理的按鈕。
+    /// RefreshMyPaymentAccount 同步向金流商重讀指定店家的收款帳戶並更新快取（之後讀 GetMyOnboarding）。client 自動呼叫：進入認證頁、從金流商的開通頁面回來、App 回到前景時，賣家沒有手動重新整理的按鈕。
     /// 同一帳戶上次讀取在 10 秒內就不呼叫金流商：快取已經涵蓋那次讀取就直接成功；那次讀取失敗或還在進行中就回 resource_exhausted，
     /// 帶 google.rpc.RetryInfo（窗的剩餘時間，至少 1 秒），client 照它重試，不會把失敗當成成功。還沒有外部帳戶時什麼都不做、回成功；
     /// 沒有設定收款開通回 failed_precondition。金流商暫時讀不到回 unavailable（client 可以重試）；金流商沒有這個帳戶回 failed_precondition。
-    /// 需要賣家能力 CAP_STOREFRONT_WRITE（會呼叫金流商，是店面設定的一部分）：停權與等待刪除的店家回 permission_denied（SELLER_SUSPENDED）與 failed_precondition。
     /// 重複呼叫與一次的結果相同，所以是 IDEMPOTENT，可以自動重試。
     @available(iOS 13, *)
     func `refreshMyPaymentAccount`(request: Hawkr_Seller_V1alpha1_RefreshMyPaymentAccountRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_RefreshMyPaymentAccountResponse>
@@ -136,18 +135,17 @@ public protocol Hawkr_Seller_V1alpha1_SellerAppServiceClientInterface: Sendable 
     @available(iOS 13, *)
     func `cancelKyc`(request: Hawkr_Seller_V1alpha1_CancelKYCRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_CancelKYCResponse>
 
-    /// GetMyPaymentAccount 回傳呼叫者店家的收款帳戶：中立的狀態（PaymentAccountStatus）、撥款能力是否啟用、最近一次讀取的時間。
+    /// GetMyPaymentAccount 回傳指定店家的收款帳戶：中立的狀態（PaymentAccountStatus）、撥款能力是否啟用、最近一次讀取的時間。
     /// 店家還沒有收款帳戶（平台審核還沒核准，或沒有設定收款開通）時回 not_found。
     @available(iOS 13, *)
     func `getMyPaymentAccount`(request: Hawkr_Seller_V1alpha1_GetMyPaymentAccountRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetMyPaymentAccountResponse>
 
-    /// GetMyOrderEarnings 回傳呼叫者店家一張訂單的淨額（成功的轉帳減收回）與尚未轉入或待收回的金額，給訂單詳情頁。
-    /// 訂單不是呼叫者店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何轉帳時淨額為 0。
-    /// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
+    /// GetMyOrderEarnings 回傳指定店家一張訂單的淨額（成功的轉帳減收回）與尚未轉入或待收回的金額，給訂單詳情頁。
+    /// 訂單不是該店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何轉帳時淨額為 0。
     @available(iOS 13, *)
     func `getMyOrderEarnings`(request: Hawkr_Seller_V1alpha1_GetMyOrderEarningsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetMyOrderEarningsResponse>
 
-    /// CreatePaymentOnboardingSession 為呼叫者店家的收款帳戶產生開通 session。回應是兩種互斥的 session 之一：託管連結（hosted，金流商的一次性、
+    /// CreatePaymentOnboardingSession 為指定店家的收款帳戶產生開通 session。回應是兩種互斥的 session 之一：託管連結（hosted，金流商的一次性、
     /// 短效連結，賣家開瀏覽器完成後回到 destination 與請求語系（Accept-Language）決定的頁面；連結過期時回到同一目的地的重新取得入口），或內嵌元件
     /// （embedded，初始化元件用的憑證）。只有帳戶的收款方式是平台收件、金流商支援、而且 embedded_runtimes 含對應的執行環境時才回內嵌，其餘一律回託管連結。
     /// 外部帳戶還沒有建立（狀態是 NOT_CREATED）、帳戶已被停用（DISABLED）或沒有設定收款開通時回 failed_precondition。每次呼叫都產生新的 session，不冪等。
@@ -159,6 +157,24 @@ public protocol Hawkr_Seller_V1alpha1_SellerAppServiceClientInterface: Sendable 
     /// resource_exhausted（帶 RetryInfo）。
     @available(iOS 13, *)
     func `lookupBusinessRegistration`(request: Hawkr_Seller_V1alpha1_LookupBusinessRegistrationRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_LookupBusinessRegistrationResponse>
+
+    @available(iOS 13, *)
+    func `getMyPayoutStores`(request: Hawkr_Seller_V1alpha1_GetMyPayoutStoresRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetMyPayoutStoresResponse>
+
+    @available(iOS 13, *)
+    func `getMyEarningsBalances`(request: Hawkr_Seller_V1alpha1_GetMyEarningsBalancesRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetMyEarningsBalancesResponse>
+
+    @available(iOS 13, *)
+    func `getMyEarningsSummary`(request: Hawkr_Seller_V1alpha1_GetMyEarningsSummaryRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetMyEarningsSummaryResponse>
+
+    @available(iOS 13, *)
+    func `listMyEarningsEntries`(request: Hawkr_Seller_V1alpha1_ListMyEarningsEntriesRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_ListMyEarningsEntriesResponse>
+
+    @available(iOS 13, *)
+    func `listMyPayoutTransfers`(request: Hawkr_Seller_V1alpha1_ListMyPayoutTransfersRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_ListMyPayoutTransfersResponse>
+
+    @available(iOS 13, *)
+    func `createPayoutViewSession`(request: Hawkr_Seller_V1alpha1_CreatePayoutViewSessionRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_CreatePayoutViewSessionResponse>
 
     @available(iOS 13, *)
     func `getMyClosedStorePayouts`(request: Hawkr_Seller_V1alpha1_GetMyClosedStorePayoutsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetMyClosedStorePayoutsResponse>
@@ -383,6 +399,36 @@ public final class Hawkr_Seller_V1alpha1_SellerAppServiceClient: Hawkr_Seller_V1
     }
 
     @available(iOS 13, *)
+    public func `getMyPayoutStores`(request: Hawkr_Seller_V1alpha1_GetMyPayoutStoresRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetMyPayoutStoresResponse> {
+        return await self.client.unary(path: "/hawkr.seller.v1alpha1.SellerAppService/GetMyPayoutStores", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `getMyEarningsBalances`(request: Hawkr_Seller_V1alpha1_GetMyEarningsBalancesRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetMyEarningsBalancesResponse> {
+        return await self.client.unary(path: "/hawkr.seller.v1alpha1.SellerAppService/GetMyEarningsBalances", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `getMyEarningsSummary`(request: Hawkr_Seller_V1alpha1_GetMyEarningsSummaryRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetMyEarningsSummaryResponse> {
+        return await self.client.unary(path: "/hawkr.seller.v1alpha1.SellerAppService/GetMyEarningsSummary", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `listMyEarningsEntries`(request: Hawkr_Seller_V1alpha1_ListMyEarningsEntriesRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Seller_V1alpha1_ListMyEarningsEntriesResponse> {
+        return await self.client.unary(path: "/hawkr.seller.v1alpha1.SellerAppService/ListMyEarningsEntries", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `listMyPayoutTransfers`(request: Hawkr_Seller_V1alpha1_ListMyPayoutTransfersRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Seller_V1alpha1_ListMyPayoutTransfersResponse> {
+        return await self.client.unary(path: "/hawkr.seller.v1alpha1.SellerAppService/ListMyPayoutTransfers", idempotencyLevel: .noSideEffects, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
+    public func `createPayoutViewSession`(request: Hawkr_Seller_V1alpha1_CreatePayoutViewSessionRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Seller_V1alpha1_CreatePayoutViewSessionResponse> {
+        return await self.client.unary(path: "/hawkr.seller.v1alpha1.SellerAppService/CreatePayoutViewSession", idempotencyLevel: .unknown, request: request, headers: headers)
+    }
+
+    @available(iOS 13, *)
     public func `getMyClosedStorePayouts`(request: Hawkr_Seller_V1alpha1_GetMyClosedStorePayoutsRequest, headers: Connect.Headers = [:]) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetMyClosedStorePayoutsResponse> {
         return await self.client.unary(path: "/hawkr.seller.v1alpha1.SellerAppService/GetMyClosedStorePayouts", idempotencyLevel: .noSideEffects, request: request, headers: headers)
     }
@@ -483,6 +529,12 @@ public final class Hawkr_Seller_V1alpha1_SellerAppServiceClient: Hawkr_Seller_V1
             public static let getMyOrderEarnings = Connect.MethodSpec(name: "GetMyOrderEarnings", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
             public static let createPaymentOnboardingSession = Connect.MethodSpec(name: "CreatePaymentOnboardingSession", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
             public static let lookupBusinessRegistration = Connect.MethodSpec(name: "LookupBusinessRegistration", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
+            public static let getMyPayoutStores = Connect.MethodSpec(name: "GetMyPayoutStores", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
+            public static let getMyEarningsBalances = Connect.MethodSpec(name: "GetMyEarningsBalances", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
+            public static let getMyEarningsSummary = Connect.MethodSpec(name: "GetMyEarningsSummary", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
+            public static let listMyEarningsEntries = Connect.MethodSpec(name: "ListMyEarningsEntries", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
+            public static let listMyPayoutTransfers = Connect.MethodSpec(name: "ListMyPayoutTransfers", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
+            public static let createPayoutViewSession = Connect.MethodSpec(name: "CreatePayoutViewSession", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
             public static let getMyClosedStorePayouts = Connect.MethodSpec(name: "GetMyClosedStorePayouts", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
             public static let createClosedStorePaymentOnboardingSession = Connect.MethodSpec(name: "CreateClosedStorePaymentOnboardingSession", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)
             public static let refreshClosedStorePaymentAccount = Connect.MethodSpec(name: "RefreshClosedStorePaymentAccount", service: "hawkr.seller.v1alpha1.SellerAppService", type: .unary)

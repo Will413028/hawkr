@@ -5,7 +5,7 @@
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
 | 後台的 3 支收款帳戶 RPC 在 `SellerAdminService` | 帳戶在 seller | 不成立 | 資源的 API 在擁有者的 service | 搬到 `hawkr.admin.payment.v1alpha1.PaymentAdminService`，權限改成 `payment.accounts.*`（D30） |
-| 賣家端的 `GetMyPaymentAccount`、`CreatePaymentOnboardingSession` 在 `SellerAppService` | 要先確認呼叫者是店家擁有者 | 成立：payment 是葉節點，不能向上讀 seller 驗證擁有者 | 擁有者驗證留在上層的入口 | 沿用；seller 的 handler 確認店家後呼叫 payment（D30） |
+| 賣家端的 `GetMyPaymentAccount`、`CreatePaymentOnboardingSession` 在 `SellerAppService` | 要先確認呼叫者是店家擁有者 | 成立：payment 是葉節點，不能向上讀 seller 驗證擁有者 | 擁有者驗證留在上層的入口 | 沿用；seller 的 handler 以請求的 `store_id` 確認擁有權後呼叫 payment（D30；ADR `2026-12-25-seller-earnings-single-posting-function` E11，收入讀取同此） |
 | 網站頁面的路徑由伺服器持有（`rpc/web_origin.go`） | 回跳網址在向金流商建立連結時就要給定，origin 是部署設定（`PUBLIC_WEB_ORIGIN`） | 成立 | 伺服器依部署設定組絕對回跳網址 | 路徑與語系前綴只在這一處，client 不傳網址（D49-2）；`TestOnboardingReturnPagesExistInTheWebsiteRoutes` 守門路徑在 website 的路由存在 |
 | 回跳目的地（`OnboardingReturnDestination`） | 網站認證頁與 App 的回跳頁不同（App 的頁面免登入、沒有語系前綴） | 成立 | client 傳目的地的 enum，不傳網址 | 請求帶 enum，沒有網址也沒有 `locale`（語系走 `Accept-Language`，D58）；未指定回 `INVALID_ARGUMENT` |
 | 內嵌能力宣告（`embedded_runtimes`） | 只有呼叫端知道自己能不能承載內嵌元件，決定表要用它 | 成立 | 呼叫端宣告能力，伺服器據以回不同形狀的資源（Stripe 的內嵌元件不能放 App 的 web view） | `repeated` enum，空表示不能內嵌，不認得的值與 `UNSPECIFIED` 忽略；形狀只由 `account.ChooseSession`（帳戶列的 provider、收件方式加宣告）決定，website 宣告 `STRIPE_CONNECT_JS`，seller-app 送空清單（D58） |
@@ -49,5 +49,5 @@
 
 ## B2 D15：賣家入帳帳本（B8 2b5a3d1c 後縮成單張訂單的收入）
 
-逐筆分錄表是 `earnings_entries`（ADR `docs/adr/2026-12-25-seller-earnings-single-posting-function.md`，規格 §10）：由 `moneyChanged` 依事實記差額，每列自己的 ID 與入帳幣別，收款列帶毛額、手續費、淨額，帳戶層級的費用列不進賣家分錄。沿用的機制：主鍵沿用模組的 UUIDv7；金額規則沿用 `refund_deductions`、`dispute_deductions` 兩個檢視；「只增不改」沿用 repo 以 trigger 擋改寫的做法（`social.posts_published_at_once`）；每日核對沿用模組的 River 定期工作。保留的 `OrderEarnings`（`GetMyOrderEarnings`）只回單張訂單的淨額（成功的轉帳減成功的收回）、`outstanding_amount` 與 `hold_reason`；店家以 `payment_orders.store_id` 判定，別家店的訂單回 `NotFound`（與沒有付款的訂單不分）；淨額與 `outstanding_amount` 在同一個 `db.InReadSnapshot` 內讀。`api/` 刪掉的 `GetMyOrderEarningsResponse.entries` 欄號與名稱 `reserved`。撥款到銀行由金流商處理，不在其中。
+逐筆分錄表是 `earnings_entries`（ADR `docs/adr/2026-12-25-seller-earnings-single-posting-function.md`，規格 §10）：由 `moneyChanged` 依事實記差額，每列自己的 ID 與入帳幣別，收款列帶毛額、手續費、淨額，帳戶層級的費用列不進賣家分錄。沿用的機制：主鍵沿用模組的 UUIDv7；金額規則沿用 `refund_deductions`、`dispute_deductions` 兩個檢視；「只增不改」沿用 repo 以 trigger 擋改寫的做法（`social.posts_published_at_once`）；每日核對沿用模組的 River 定期工作。保留的 `OrderEarnings`（`GetMyOrderEarnings`）只回單張訂單的淨額（成功的轉帳減成功的收回）、`outstanding_amount` 與 `hold_reason`；店家以 `payment_orders.store_id` 判定，別家店的訂單回 `NotFound`（與沒有付款的訂單不分）；淨額與 `outstanding_amount` 在同一個 `db.InReadSnapshot` 內讀。`api/` 刪掉的 `GetMyOrderEarningsResponse.entries` 欄號與名稱 `reserved`。撥款到銀行由金流商處理，以唯讀內嵌元件呈現（規格 `accounts.md`）。
 

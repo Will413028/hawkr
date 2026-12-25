@@ -8,37 +8,23 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func errNoClosedPayoutStore() error { return apperr.NotFound("找不到店家") }
-
 func (h *App) closedPayoutStore(ctx context.Context, rawStoreID string) (model.Store, error) {
-	p, ok := rpc.PrincipalFrom(ctx)
-	if !ok {
-		return model.Store{}, errNoPrincipal
-	}
-	storeID, err := rpc.ParseID("store_id", rawStoreID)
+	s, err := h.ownedStore(ctx, rawStoreID)
 	if err != nil {
 		return model.Store{}, err
-	}
-	s, err := h.m.Store(ctx, storeID)
-	if err != nil {
-		return model.Store{}, err
-	}
-	if s.AccountID != p.ID {
-		return model.Store{}, errNoClosedPayoutStore()
 	}
 	if s.Status != model.Closed {
-		return model.Store{}, errNoClosedPayoutStore()
+		return model.Store{}, errStoreNotFound(ctx)
 	}
 	owed, err := h.payments.HasUnsettledPayouts(ctx, s.StoreID)
 	if err != nil {
 		return model.Store{}, err
 	}
 	if !owed {
-		return model.Store{}, errNoClosedPayoutStore()
+		return model.Store{}, errStoreNotFound(ctx)
 	}
 	return s, nil
 }
@@ -48,12 +34,15 @@ func (h *App) GetMyClosedStorePayouts(ctx context.Context, _ *connect.Request[pb
 	if !ok {
 		return nil, errNoPrincipal
 	}
-	stores, err := h.m.ClosedStores(ctx, p.ID)
+	stores, err := h.m.AccountStores(ctx, p.ID)
 	if err != nil {
 		return nil, err
 	}
 	out := &pb.GetMyClosedStorePayoutsResponse{}
 	for _, s := range stores {
+		if s.Status != model.Closed {
+			continue
+		}
 		owed, err := h.payments.HasUnsettledPayouts(ctx, s.StoreID)
 		if err != nil {
 			return nil, err
@@ -61,14 +50,12 @@ func (h *App) GetMyClosedStorePayouts(ctx context.Context, _ *connect.Request[pb
 		if !owed {
 			continue
 		}
-		account, err := h.paymentAccount(ctx, s.StoreID)
-		if err != nil && apperr.KindOf(err) != apperr.KindNotFound {
+		account, task, err := h.payoutSetup(ctx, s)
+		if err != nil {
 			return nil, err
 		}
-		task := model.ClosedStorePaymentTask(uitext.LocaleFrom(ctx), s, readPaymentAccount(ctx, h.log, s.StoreID, h.payments))
 		out.Stores = append(out.Stores, &pb.ClosedStorePayout{
-			StoreId: rpc.FormatID(s.StoreID), StoreName: s.StoreName, PaymentAccount: account,
-			PaymentTask: toOnboardingTasks(model.Onboarding{Tasks: []model.OnboardingTask{task}})[0],
+			StoreId: rpc.FormatID(s.StoreID), StoreName: s.StoreName, PaymentAccount: account, PaymentTask: task,
 		})
 	}
 	return connect.NewResponse(out), nil
@@ -84,11 +71,7 @@ func (h *App) CreateClosedStorePaymentOnboardingSession(ctx context.Context, req
 		return nil, err
 	}
 	store := "&store=" + rpc.FormatID(s.StoreID)
-	session, err := h.payments.CreateOnboardingSession(ctx, s.StoreID, returnURL+store, refreshURL+store, embeddedRuntimes(req.Msg.GetEmbeddedRuntimes()))
-	if err != nil {
-		return nil, err
-	}
-	got, err := sessionToProto(session)
+	got, err := h.onboardingSession(ctx, s.StoreID, returnURL+store, refreshURL+store, req.Msg.GetEmbeddedRuntimes())
 	if err != nil {
 		return nil, err
 	}

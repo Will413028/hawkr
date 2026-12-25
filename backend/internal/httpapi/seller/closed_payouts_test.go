@@ -28,10 +28,10 @@ func (c closedStores) Store(_ context.Context, storeID int64) (model.Store, erro
 	return model.Store{}, apperr.NotFound("找不到店家")
 }
 
-func (c closedStores) ClosedStores(_ context.Context, accountID int64) ([]model.Store, error) {
+func (c closedStores) AccountStores(_ context.Context, accountID int64) ([]model.Store, error) {
 	var out []model.Store
 	for _, s := range c.stores {
-		if s.AccountID == accountID && s.Status == model.Closed {
+		if s.AccountID == accountID {
 			out = append(out, s)
 		}
 	}

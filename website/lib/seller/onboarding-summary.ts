@@ -15,9 +15,10 @@ export async function fetchMyOnboarding(
 }
 
 export async function refreshMyPaymentAccount(
+	storeId: string,
 	client: () => SellerClient = sellerAppClient,
 ): Promise<void> {
-	await client().refreshMyPaymentAccount({});
+	await client().refreshMyPaymentAccount({ storeId });
 }
 
 export function onboardingTaskState(

@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -41,6 +42,13 @@ type paymentModule struct {
 	syncErr       error
 	earningsStore int64
 	order         payment.OrderEarnings
+	reads         []int64
+	balances      payment.StoreBalances
+	month         payment.EarningsMonth
+	summaries     []payment.CurrencySummary
+	after         *payment.TimeCursor
+	entries       payment.EarningsEntryPage
+	transfers     payment.PayoutTransferPage
 }
 
 func (m *paymentModule) OrderEarnings(_ context.Context, storeID int64, _ string) (payment.OrderEarnings, error) {
@@ -71,11 +79,20 @@ func (m *paymentModule) CreateOnboardingSession(_ context.Context, storeID int64
 	return payment.HostedSession{URL: "https://onboarding.example.test/x"}, nil
 }
 
+func ownedApp(t *testing.T, payments Payments) *App {
+	t.Helper()
+	return &App{m: closedStores{stores: []model.Store{currentStore()}}, payments: payments, web: mustWebOrigin(t)}
+}
+
 func TestPaymentEnumsMatchTheModule(t *testing.T) {
 	for name, got := range map[string][]string{
 		"PaymentAccountStatus":      rpc.EnumMismatches[paymentpb.PaymentAccountStatus](payment.AccountStatusValues()),
 		"RequirementCollection":     rpc.EnumMismatches[paymentpb.RequirementCollection](payment.RequirementCollectionValues()),
 		"EmbeddedOnboardingRuntime": rpc.EnumMismatches[paymentpb.EmbeddedOnboardingRuntime](payment.EmbeddedRuntimeValues()),
+		"EarningsHoldReason":        rpc.EnumMismatches[paymentpb.EarningsHoldReason](payment.EarningsHoldReasonValues()),
+		"EarningsEntrySource":       rpc.EnumMismatches[paymentpb.EarningsEntrySource](payment.EarningsSourceValues()),
+		"EarningsEntryKind":         rpc.EnumMismatches[paymentpb.EarningsEntryKind](payment.EarningsEntryKindValues()),
+		"PayoutTransferKind":        rpc.EnumMismatches[paymentpb.PayoutTransferKind](payment.PayoutTransferKindValues()),
 	} {
 		if len(got) != 0 {
 			t.Errorf("%s：%v", name, got)
@@ -92,8 +109,8 @@ func TestGetMyPaymentAccountReturnsTheNeutralStatus(t *testing.T) {
 			Requirements: json.RawMessage(`{"currently_due":["individual.id_number"]}`), FetchedAt: &fetched,
 		},
 	}
-	app := &App{payments: m}
-	got, err := app.GetMyPaymentAccount(ctxWithStore(currentStore()), connect.NewRequest(&pb.GetMyPaymentAccountRequest{}))
+	app := ownedApp(t, m)
+	got, err := app.GetMyPaymentAccount(accountContext(7), connect.NewRequest(&pb.GetMyPaymentAccountRequest{StoreId: "11"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,9 +127,9 @@ const (
 
 func TestCreatePaymentOnboardingSessionRejectsAnUnknownDestinationWithoutCallingTheModule(t *testing.T) {
 	m := &paymentModule{}
-	app := &App{payments: m, web: mustWebOrigin(t)}
+	app := ownedApp(t, m)
 	for name, dest := range map[string]pb.OnboardingReturnDestination{"未指定": 0, "不認得": 99} {
-		_, err := app.CreatePaymentOnboardingSession(ctxWithStore(currentStore()), connect.NewRequest(&pb.CreatePaymentOnboardingSessionRequest{Destination: dest}))
+		_, err := app.CreatePaymentOnboardingSession(accountContext(7), connect.NewRequest(&pb.CreatePaymentOnboardingSessionRequest{StoreId: "11", Destination: dest}))
 		if apperr.KindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("destination %s：err=%v", name, err)
 		}
@@ -124,7 +141,7 @@ func TestCreatePaymentOnboardingSessionRejectsAnUnknownDestinationWithoutCalling
 
 func TestCreatePaymentOnboardingSessionBuildsTheReturnUrlsFromTheRequestLocale(t *testing.T) {
 	m := &paymentModule{}
-	app := &App{payments: m, web: mustWebOrigin(t)}
+	app := ownedApp(t, m)
 	origin := mustWebOrigin(t).Origin()
 	for name, c := range map[string]struct {
 		dest             pb.OnboardingReturnDestination
@@ -137,8 +154,8 @@ func TestCreatePaymentOnboardingSessionBuildsTheReturnUrlsFromTheRequestLocale(t
 		"App en":    {destApp, uitext.EN, origin + "/seller-app/payment-return?state=done", origin + "/seller-app/payment-return?state=expired"},
 	} {
 		m.sessionFor = 0
-		ctx := uitext.WithLocale(ctxWithStore(currentStore()), c.locale)
-		if _, err := app.CreatePaymentOnboardingSession(ctx, connect.NewRequest(&pb.CreatePaymentOnboardingSessionRequest{Destination: c.dest})); err != nil {
+		ctx := uitext.WithLocale(accountContext(7), c.locale)
+		if _, err := app.CreatePaymentOnboardingSession(ctx, connect.NewRequest(&pb.CreatePaymentOnboardingSessionRequest{StoreId: "11", Destination: c.dest})); err != nil {
 			t.Fatalf("%s：%v", name, err)
 		}
 		if m.sessionFor != 11 || m.returnURL != c.wantRet || m.refreshURL != c.wantRef {
@@ -149,12 +166,12 @@ func TestCreatePaymentOnboardingSessionBuildsTheReturnUrlsFromTheRequestLocale(t
 
 func TestCreatePaymentOnboardingSessionReturnUrlsFollowTheAcceptLanguageHeader(t *testing.T) {
 	m := &paymentModule{}
-	app := &App{payments: m, web: mustWebOrigin(t)}
+	app := ownedApp(t, m)
 	mux := http.NewServeMux()
 	mux.Handle(sellerv1alpha1connect.NewSellerAppServiceHandler(app, connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler)))))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := rpc.WithPrincipal(r.Context(), identity.Principal{Kind: identity.PrincipalAccount, ID: 7})
-		mux.ServeHTTP(w, r.WithContext(context.WithValue(ctx, storeKey{}, currentStore())))
+		mux.ServeHTTP(w, r.WithContext(ctx))
 	}))
 	t.Cleanup(srv.Close)
 	client := sellerv1alpha1connect.NewSellerAppServiceClient(srv.Client(), srv.URL)
@@ -164,7 +181,7 @@ func TestCreatePaymentOnboardingSessionReturnUrlsFollowTheAcceptLanguageHeader(t
 		"沒有 header": {"", origin + "/seller-center/me/certifications?payment=return"},
 		"zh-TW":     {"zh-TW", origin + "/seller-center/me/certifications?payment=return"},
 	} {
-		req := connect.NewRequest(&pb.CreatePaymentOnboardingSessionRequest{Destination: destCert})
+		req := connect.NewRequest(&pb.CreatePaymentOnboardingSessionRequest{StoreId: "11", Destination: destCert})
 		if c.header != "" {
 			req.Header().Set("Accept-Language", c.header)
 		}
@@ -179,7 +196,7 @@ func TestCreatePaymentOnboardingSessionReturnUrlsFollowTheAcceptLanguageHeader(t
 
 func TestCreatePaymentOnboardingSessionPassesOnlyKnownRuntimesToPayment(t *testing.T) {
 	m := &paymentModule{}
-	app := &App{payments: m, web: mustWebOrigin(t)}
+	app := ownedApp(t, m)
 	connectJS := paymentpb.EmbeddedOnboardingRuntime_EMBEDDED_ONBOARDING_RUNTIME_STRIPE_CONNECT_JS
 	for name, c := range map[string]struct {
 		in   []paymentpb.EmbeddedOnboardingRuntime
@@ -190,8 +207,8 @@ func TestCreatePaymentOnboardingSessionPassesOnlyKnownRuntimesToPayment(t *testi
 		"只有 UNSPECIFIED 與不認得的值": {[]paymentpb.EmbeddedOnboardingRuntime{0, 99}, nil},
 		"混合":                    {[]paymentpb.EmbeddedOnboardingRuntime{99, connectJS, 0}, []payment.EmbeddedRuntime{payment.RuntimeStripeConnectJS}},
 	} {
-		req := &pb.CreatePaymentOnboardingSessionRequest{Destination: destCert, EmbeddedRuntimes: c.in}
-		if _, err := app.CreatePaymentOnboardingSession(ctxWithStore(currentStore()), connect.NewRequest(req)); err != nil {
+		req := &pb.CreatePaymentOnboardingSessionRequest{StoreId: "11", Destination: destCert, EmbeddedRuntimes: c.in}
+		if _, err := app.CreatePaymentOnboardingSession(accountContext(7), connect.NewRequest(req)); err != nil {
 			t.Fatalf("%s：%v", name, err)
 		}
 		if !slices.Equal(m.runtimes, c.want) {
@@ -222,9 +239,9 @@ func TestEmbeddedRuntimesMapsEveryProtoValue(t *testing.T) {
 
 func TestCreatePaymentOnboardingSessionAnswersWithExactlyOneSessionShape(t *testing.T) {
 	m := &paymentModule{}
-	app := &App{payments: m, web: mustWebOrigin(t)}
+	app := ownedApp(t, m)
 	call := func() (*pb.CreatePaymentOnboardingSessionResponse, error) {
-		got, err := app.CreatePaymentOnboardingSession(ctxWithStore(currentStore()), connect.NewRequest(&pb.CreatePaymentOnboardingSessionRequest{Destination: destCert}))
+		got, err := app.CreatePaymentOnboardingSession(accountContext(7), connect.NewRequest(&pb.CreatePaymentOnboardingSessionRequest{StoreId: "11", Destination: destCert}))
 		if err != nil {
 			return nil, err
 		}
@@ -253,7 +270,7 @@ type unknownSession struct{ payment.HostedSession }
 
 func TestGetMyOrderEarningsRequiresAStoreInTheContext(t *testing.T) {
 	app := &App{payments: &paymentModule{}}
-	if _, err := app.GetMyOrderEarnings(context.Background(), connect.NewRequest(&pb.GetMyOrderEarningsRequest{OrderNo: "A1"})); err == nil {
+	if _, err := app.GetMyOrderEarnings(context.Background(), connect.NewRequest(&pb.GetMyOrderEarningsRequest{StoreId: "11", OrderNo: "A1"})); err == nil {
 		t.Fatal("沒有店家仍然讀了訂單的帳本")
 	}
 }
@@ -261,8 +278,8 @@ func TestGetMyOrderEarningsRequiresAStoreInTheContext(t *testing.T) {
 func TestGetMyOrderEarningsReturnsTheNetAndTheOutstandingAmount(t *testing.T) {
 	owed, net := int64(40), int64(-300)
 	m := &paymentModule{order: payment.OrderEarnings{NetAmount: &net, Currency: "USD", Outstanding: &owed}}
-	app := &App{payments: m}
-	got, err := app.GetMyOrderEarnings(ctxWithStore(currentStore()), connect.NewRequest(&pb.GetMyOrderEarningsRequest{OrderNo: "A1"}))
+	app := ownedApp(t, m)
+	got, err := app.GetMyOrderEarnings(accountContext(7), connect.NewRequest(&pb.GetMyOrderEarningsRequest{StoreId: "11", OrderNo: "A1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,8 +297,8 @@ func TestGetMyOrderEarningsMapsTheDisputes(t *testing.T) {
 		{Outcome: payment.DisputeOutcomeOpen, PlatformAbsorbed: true},
 		{Outcome: payment.DisputeOutcomeWon},
 	}}}
-	app := &App{payments: m}
-	got, err := app.GetMyOrderEarnings(ctxWithStore(currentStore()), connect.NewRequest(&pb.GetMyOrderEarningsRequest{OrderNo: "A1"}))
+	app := ownedApp(t, m)
+	got, err := app.GetMyOrderEarnings(accountContext(7), connect.NewRequest(&pb.GetMyOrderEarningsRequest{StoreId: "11", OrderNo: "A1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,8 +311,8 @@ func TestGetMyOrderEarningsMapsTheDisputes(t *testing.T) {
 }
 
 func TestGetMyOrderEarningsPassesNotFoundThrough(t *testing.T) {
-	app := &App{payments: &paymentModule{err: apperr.NotFound("找不到這張訂單的入帳")}}
-	_, err := app.GetMyOrderEarnings(ctxWithStore(currentStore()), connect.NewRequest(&pb.GetMyOrderEarningsRequest{OrderNo: "X"}))
+	app := ownedApp(t, &paymentModule{err: apperr.NotFound("找不到這張訂單的入帳")})
+	_, err := app.GetMyOrderEarnings(accountContext(7), connect.NewRequest(&pb.GetMyOrderEarningsRequest{StoreId: "11", OrderNo: "X"}))
 	if apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("err=%v", err)
 	}
@@ -311,8 +328,8 @@ func usd(minor int64) *moneypb.Money {
 
 func TestGetMyOrderEarningsOmitsTheNetAmountWhileTheSettlementCurrencyIsUnknown(t *testing.T) {
 	m := &paymentModule{order: payment.OrderEarnings{HoldReason: "PROCESSING"}}
-	app := &App{payments: m}
-	got, err := app.GetMyOrderEarnings(ctxWithStore(currentStore()), connect.NewRequest(&pb.GetMyOrderEarningsRequest{OrderNo: "A1"}))
+	app := ownedApp(t, m)
+	got, err := app.GetMyOrderEarnings(accountContext(7), connect.NewRequest(&pb.GetMyOrderEarningsRequest{StoreId: "11", OrderNo: "A1"}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -799,6 +799,20 @@
       "serverOwned": false
     },
     {
+      "name": "hawkr.payment.v1alpha1.EarningsEntryKind",
+      "tsName": "EarningsEntryKind",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.payment.v1alpha1.EarningsEntrySource",
+      "tsName": "EarningsEntrySource",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "inCatalog": false,
+      "serverOwned": false
+    },
+    {
       "name": "hawkr.payment.v1alpha1.EarningsHoldReason",
       "tsName": "EarningsHoldReason",
       "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
@@ -873,6 +887,13 @@
       "tsName": "PaymentStatus",
       "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
       "inCatalog": true,
+      "serverOwned": false
+    },
+    {
+      "name": "hawkr.payment.v1alpha1.PayoutTransferKind",
+      "tsName": "PayoutTransferKind",
+      "tsModule": "@hawkr/api/gen/hawkr/payment/v1alpha1/payment_pb",
+      "inCatalog": false,
       "serverOwned": false
     },
     {

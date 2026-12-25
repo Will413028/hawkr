@@ -25,10 +25,11 @@ import type { StatusBannerTone } from "./status-tone";
 type SellerClient = ReturnType<typeof sellerAppClient>;
 
 export async function fetchMyPaymentAccount(
+	storeId: string,
 	client: () => SellerClient = sellerAppClient,
 ): Promise<PaymentAccount | null> {
 	try {
-		const res = await client().getMyPaymentAccount({});
+		const res = await client().getMyPaymentAccount({ storeId });
 		return res.account ?? null;
 	} catch (e) {
 		if (ConnectError.from(e).code === Code.NotFound) return null;
@@ -60,10 +61,12 @@ export async function refreshClosedStorePaymentAccount(
 }
 
 export async function createPaymentOnboardingSession(
+	storeId: string,
 	client: () => SellerClient = sellerAppClient,
 	destination: OnboardingReturnDestination = OnboardingReturnDestination.WEBSITE_CERTIFICATION,
 ): Promise<OnboardingSession> {
 	const res = await client().createPaymentOnboardingSession({
+		storeId,
 		destination,
 		embeddedRuntimes: [EmbeddedOnboardingRuntime.STRIPE_CONNECT_JS],
 	});

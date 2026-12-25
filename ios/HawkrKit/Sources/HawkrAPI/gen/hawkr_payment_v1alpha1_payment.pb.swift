@@ -489,6 +489,136 @@ public nonisolated enum Hawkr_Payment_V1alpha1_EarningsHoldReason: SwiftProtobuf
 
 }
 
+public nonisolated enum Hawkr_Payment_V1alpha1_EarningsEntrySource: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case capture // = 1
+  case refund // = 2
+  case dispute // = 3
+  case platform // = 4
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .capture
+    case 2: self = .refund
+    case 3: self = .dispute
+    case 4: self = .platform
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .capture: return 1
+    case .refund: return 2
+    case .dispute: return 3
+    case .platform: return 4
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Hawkr_Payment_V1alpha1_EarningsEntrySource] = [
+    .unspecified,
+    .capture,
+    .refund,
+    .dispute,
+    .platform,
+  ]
+
+}
+
+public nonisolated enum Hawkr_Payment_V1alpha1_EarningsEntryKind: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case original // = 1
+  case adjustment // = 2
+  case reversal // = 3
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .original
+    case 2: self = .adjustment
+    case 3: self = .reversal
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .original: return 1
+    case .adjustment: return 2
+    case .reversal: return 3
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Hawkr_Payment_V1alpha1_EarningsEntryKind] = [
+    .unspecified,
+    .original,
+    .adjustment,
+    .reversal,
+  ]
+
+}
+
+public nonisolated enum Hawkr_Payment_V1alpha1_PayoutTransferKind: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case transfer // = 1
+  case reversal // = 2
+  case external // = 3
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .transfer
+    case 2: self = .reversal
+    case 3: self = .external
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .transfer: return 1
+    case .reversal: return 2
+    case .external: return 3
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Hawkr_Payment_V1alpha1_PayoutTransferKind] = [
+    .unspecified,
+    .transfer,
+    .reversal,
+    .external,
+  ]
+
+}
+
 public nonisolated enum Hawkr_Payment_V1alpha1_PaymentDisputeStatus: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0
@@ -869,6 +999,18 @@ nonisolated extension Hawkr_Payment_V1alpha1_SettlementBlockedReason: SwiftProto
 
 nonisolated extension Hawkr_Payment_V1alpha1_EarningsHoldReason: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0EARNINGS_HOLD_REASON_UNSPECIFIED\0\u{1}EARNINGS_HOLD_REASON_PAYOUT_ACCOUNT_INACTIVE\0\u{1}EARNINGS_HOLD_REASON_PROCESSING\0\u{1}EARNINGS_HOLD_REASON_ORDER_NOT_COMPLETED\0")
+}
+
+nonisolated extension Hawkr_Payment_V1alpha1_EarningsEntrySource: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0EARNINGS_ENTRY_SOURCE_UNSPECIFIED\0\u{1}EARNINGS_ENTRY_SOURCE_CAPTURE\0\u{1}EARNINGS_ENTRY_SOURCE_REFUND\0\u{1}EARNINGS_ENTRY_SOURCE_DISPUTE\0\u{1}EARNINGS_ENTRY_SOURCE_PLATFORM\0")
+}
+
+nonisolated extension Hawkr_Payment_V1alpha1_EarningsEntryKind: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0EARNINGS_ENTRY_KIND_UNSPECIFIED\0\u{1}EARNINGS_ENTRY_KIND_ORIGINAL\0\u{1}EARNINGS_ENTRY_KIND_ADJUSTMENT\0\u{1}EARNINGS_ENTRY_KIND_REVERSAL\0")
+}
+
+nonisolated extension Hawkr_Payment_V1alpha1_PayoutTransferKind: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0PAYOUT_TRANSFER_KIND_UNSPECIFIED\0\u{1}PAYOUT_TRANSFER_KIND_TRANSFER\0\u{1}PAYOUT_TRANSFER_KIND_REVERSAL\0\u{1}PAYOUT_TRANSFER_KIND_EXTERNAL\0")
 }
 
 nonisolated extension Hawkr_Payment_V1alpha1_PaymentDisputeStatus: SwiftProtobuf._ProtoNameProviding {

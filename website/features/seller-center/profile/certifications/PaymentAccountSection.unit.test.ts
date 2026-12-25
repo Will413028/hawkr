@@ -41,6 +41,8 @@ vi.mock("next/navigation", async (importOriginal) => ({
 }));
 vi.mock("@/lib/hooks/useSellerSelf", () => ({
 	useRefreshPaymentAccount: () => mocks.refreshAndReload,
+	useMyStoreId: (options?: { enabled?: boolean }) =>
+		(options?.enabled ?? true) ? "11" : undefined,
 	useMyPaymentAccount: (options?: { enabled?: boolean }) => {
 		mocks.hookEnabled.push(options?.enabled ?? true);
 		return {
@@ -383,7 +385,7 @@ describe("HOSTED：導頁", () => {
 		await act(async () => {
 			fireEvent.click(screen.getByText("前往設定收款帳戶"));
 		});
-		expect(mocks.createSession).toHaveBeenCalledWith();
+		expect(mocks.createSession).toHaveBeenCalledWith("11");
 		expect(mocks.navigate).toHaveBeenCalledWith(
 			"https://connect.stripe.test/setup/abc",
 		);

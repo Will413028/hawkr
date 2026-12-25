@@ -238,12 +238,12 @@ func TestAClosedStoreStaysListedAfterTheAccountOpensANewOne(t *testing.T) {
 	_, err := f.module.CloseCurrent(ctx, accountID)
 	must(t, err)
 	must(t, sellerfixture.Finish(ctx, f.db, f.module, s.StoreID))
-	_, err = f.module.Apply(ctx, validApply(accountID))
+	reopened, err := f.module.Apply(ctx, validApply(accountID))
 	must(t, err)
-	closed, err := f.module.ClosedStores(ctx, accountID)
+	stores, err := f.module.AccountStores(ctx, accountID)
 	must(t, err)
-	if len(closed) != 1 || closed[0].StoreID != s.StoreID {
-		t.Fatalf("closed=%+v", closed)
+	if len(stores) != 2 || stores[0].StoreID != reopened.StoreID || stores[1].StoreID != s.StoreID || stores[1].Status != Closed {
+		t.Fatalf("stores=%+v", stores)
 	}
 }
 

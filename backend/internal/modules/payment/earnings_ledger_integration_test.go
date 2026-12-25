@@ -60,9 +60,14 @@ func (f *chargeFixture) balances(t *testing.T, storeID int64) model.StoreBalance
 func (f *chargeFixture) wantBalances(t *testing.T, storeID int64, unknown int64, want ...model.CurrencyBalance) {
 	t.Helper()
 	got := f.balances(t, storeID)
-	if got.UnknownOrders != unknown || !slices.Equal(got.Currencies, want) {
+	if got.UnknownOrders != unknown || !slices.EqualFunc(got.Currencies, want, sameBalance) {
 		t.Fatalf("店家 %d 的餘額=%+v，預期 %+v、金額未知 %d 筆", storeID, got, want, unknown)
 	}
+}
+
+func sameBalance(got, want model.CurrencyBalance) bool {
+	return got.Currency == want.Currency && got.Processing == want.Processing && got.Pending == want.Pending &&
+		got.Held == want.Held && got.OwedBack == want.OwedBack && slices.Equal(got.PendingBy, want.PendingBy)
 }
 
 func (f *chargeFixture) balancesAddUp(t *testing.T, storeID int64) {
@@ -77,6 +82,13 @@ func (f *chargeFixture) balancesAddUp(t *testing.T, storeID int64) {
 			t.Fatalf("店家 %d 有負的餘額：%+v", storeID, b)
 		}
 		sum += b.Processing + b.Pending + b.Held - b.OwedBack
+		var parts int64
+		for _, part := range b.PendingBy {
+			parts += part.Amount
+		}
+		if parts != b.Pending {
+			t.Fatalf("店家 %d 的待轉入原因合計 %d，待轉入 %d", storeID, parts, b.Pending)
+		}
 	}
 	recorded := f.count(t, "SELECT COALESCE(SUM(net), 0)::bigint FROM payment.earnings_entries WHERE store_id = $1", storeID)
 	moved := f.count(t, `SELECT COALESCE(SUM(CASE m.kind WHEN 'TRANSFER' THEN m.amount ELSE -m.amount END), 0)::bigint FROM payment.movements m
@@ -319,6 +331,6 @@ func TestAReleasedOrderWaitingForItsAccountIsPendingUntilPaidOffPlatform(t *test
 	f.release(t, "L-14")
 	f.settle(t)
 
-	f.wantBalances(t, 7, 0, model.CurrencyBalance{Currency: "TWD", Pending: 100})
+	f.wantBalances(t, 7, 0, model.CurrencyBalance{Currency: "TWD", Pending: 100, PendingBy: []model.HoldAmount{{Reason: model.HoldPayoutAccountInactive, Amount: 100}}})
 	f.wantLedger(t, "L-14", "CAPTURE:ORIGINAL:100")
 }

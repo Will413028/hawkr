@@ -91,6 +91,17 @@ func (s *Stripe) CreateOnboardingSession(ctx context.Context, in SessionInput) (
 	return nil, fmt.Errorf("%w：不支援的 session 形狀 %d", ErrPermanent, in.Kind)
 }
 
+func (s *Stripe) CreatePayoutViewSession(ctx context.Context, externalID string, collection model.RequirementCollection) (model.StripeEmbeddedSession, error) {
+	if externalID == "" {
+		return model.StripeEmbeddedSession{}, fmt.Errorf("%w：缺少外部帳戶 ID", ErrPermanent)
+	}
+	sess, err := s.client.CreatePayoutViewSession(ctx, externalID, collection == model.CollectionPlatform)
+	if err != nil {
+		return model.StripeEmbeddedSession{}, classify(err)
+	}
+	return model.StripeEmbeddedSession{ClientSecret: sess.ClientSecret, PublishableKey: s.publishableKey}, nil
+}
+
 func (s *Stripe) FetchAccount(ctx context.Context, externalID string) (Snapshot, error) {
 	if externalID == "" {
 		return Snapshot{}, fmt.Errorf("%w：缺少外部帳戶 ID", ErrPermanent)

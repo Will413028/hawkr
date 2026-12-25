@@ -266,67 +266,6 @@ func (q *Queries) CloseStore(ctx context.Context, arg CloseStoreParams) error {
 	return err
 }
 
-const closedStoresOfAccount = `-- name: ClosedStoresOfAccount :many
-SELECT store_id, store_code, account_id, status, version, store_name, currency, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, region_code, postal_code, administrative_area, locality, address_line1, address_line2, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at, suspension_id
-FROM seller.stores
-WHERE account_id = $1 AND status = 'CLOSED'
-ORDER BY store_id DESC
-`
-
-func (q *Queries) ClosedStoresOfAccount(ctx context.Context, accountID int64) ([]SellerStore, error) {
-	rows, err := q.db.Query(ctx, closedStoresOfAccount, accountID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []SellerStore{}
-	for rows.Next() {
-		var i SellerStore
-		if err := rows.Scan(
-			&i.StoreID,
-			&i.StoreCode,
-			&i.AccountID,
-			&i.Status,
-			&i.Version,
-			&i.StoreName,
-			&i.Currency,
-			&i.Description,
-			&i.LogoKey,
-			&i.LogoAssetID,
-			&i.CoverKey,
-			&i.CoverAssetID,
-			&i.ContactPhone,
-			&i.ContactName,
-			&i.ContactMobile,
-			&i.SupportEmail,
-			&i.RegionCode,
-			&i.PostalCode,
-			&i.AdministrativeArea,
-			&i.Locality,
-			&i.AddressLine1,
-			&i.AddressLine2,
-			&i.Prize,
-			&i.WebsiteUrl,
-			&i.OnboardingCompleted,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.PublicUpdatedAt,
-			&i.PiiPurgedAt,
-			&i.FirstExposedAt,
-			&i.CurrentClosedAt,
-			&i.RetiredAt,
-			&i.SuspensionID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const closingCancelsUnshippedOrders = `-- name: ClosingCancelsUnshippedOrders :one
 SELECT EXISTS (
     SELECT 1 FROM seller.store_closing_reasons
@@ -1330,6 +1269,67 @@ WHERE store_id = ANY($1::bigint[])
 
 func (q *Queries) StoresByIDs(ctx context.Context, storeIds []int64) ([]SellerStore, error) {
 	rows, err := q.db.Query(ctx, storesByIDs, storeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SellerStore{}
+	for rows.Next() {
+		var i SellerStore
+		if err := rows.Scan(
+			&i.StoreID,
+			&i.StoreCode,
+			&i.AccountID,
+			&i.Status,
+			&i.Version,
+			&i.StoreName,
+			&i.Currency,
+			&i.Description,
+			&i.LogoKey,
+			&i.LogoAssetID,
+			&i.CoverKey,
+			&i.CoverAssetID,
+			&i.ContactPhone,
+			&i.ContactName,
+			&i.ContactMobile,
+			&i.SupportEmail,
+			&i.RegionCode,
+			&i.PostalCode,
+			&i.AdministrativeArea,
+			&i.Locality,
+			&i.AddressLine1,
+			&i.AddressLine2,
+			&i.Prize,
+			&i.WebsiteUrl,
+			&i.OnboardingCompleted,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.PublicUpdatedAt,
+			&i.PiiPurgedAt,
+			&i.FirstExposedAt,
+			&i.CurrentClosedAt,
+			&i.RetiredAt,
+			&i.SuspensionID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const storesOfAccount = `-- name: StoresOfAccount :many
+SELECT store_id, store_code, account_id, status, version, store_name, currency, description, logo_key, logo_asset_id, cover_key, cover_asset_id, contact_phone, contact_name, contact_mobile, support_email, region_code, postal_code, administrative_area, locality, address_line1, address_line2, prize, website_url, onboarding_completed, created_at, updated_at, public_updated_at, pii_purged_at, first_exposed_at, current_closed_at, retired_at, suspension_id
+FROM seller.stores
+WHERE account_id = $1
+ORDER BY store_id DESC
+`
+
+func (q *Queries) StoresOfAccount(ctx context.Context, accountID int64) ([]SellerStore, error) {
+	rows, err := q.db.Query(ctx, storesOfAccount, accountID)
 	if err != nil {
 		return nil, err
 	}

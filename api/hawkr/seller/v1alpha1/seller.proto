@@ -24,7 +24,7 @@ import "google/rpc/error_details.proto";
 import "google/type/date.proto";
 import "google/type/money.proto";
 
-// SellerAppService 是登入的帳號的方法。除了 ApplyStore 與措施、申覆的方法之外，都以呼叫者目前的店家操作，店家是
+// SellerAppService 是登入的帳號的方法。除了 ApplyStore、措施與申覆、帶 store_id 的收款與收入方法之外，都以呼叫者目前的店家操作，店家是
 // 呼叫者的現任店家，不接受指定；沒有店家時回 not_found。措施與申覆（ListMyMeasures、GetMyMeasure、SubmitAppeal）
 // 以帳號為範圍：措施的效果以帳號為單位，所有店家都已關閉的帳號照樣受處分、必須還能申覆，所以這三個方法不要求賣家角色
 // 或店家。每個方法需要的賣家能力（SellerCapability）宣告在 internal/httpapi/seller，賣家停權時不在白名單內的方法回
@@ -57,11 +57,10 @@ service SellerAppService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // RefreshMyPaymentAccount 同步向金流商重讀呼叫者店家的收款帳戶並更新快取（之後讀 GetMyOnboarding）。client 自動呼叫：進入認證頁、從金流商的開通頁面回來、App 回到前景時，賣家沒有手動重新整理的按鈕。
+  // RefreshMyPaymentAccount 同步向金流商重讀指定店家的收款帳戶並更新快取（之後讀 GetMyOnboarding）。client 自動呼叫：進入認證頁、從金流商的開通頁面回來、App 回到前景時，賣家沒有手動重新整理的按鈕。
   // 同一帳戶上次讀取在 10 秒內就不呼叫金流商：快取已經涵蓋那次讀取就直接成功；那次讀取失敗或還在進行中就回 resource_exhausted，
   // 帶 google.rpc.RetryInfo（窗的剩餘時間，至少 1 秒），client 照它重試，不會把失敗當成成功。還沒有外部帳戶時什麼都不做、回成功；
   // 沒有設定收款開通回 failed_precondition。金流商暫時讀不到回 unavailable（client 可以重試）；金流商沒有這個帳戶回 failed_precondition。
-  // 需要賣家能力 CAP_STOREFRONT_WRITE（會呼叫金流商，是店面設定的一部分）：停權與等待刪除的店家回 permission_denied（SELLER_SUSPENDED）與 failed_precondition。
   // 重複呼叫與一次的結果相同，所以是 IDEMPOTENT，可以自動重試。
   rpc RefreshMyPaymentAccount(RefreshMyPaymentAccountRequest) returns (RefreshMyPaymentAccountResponse) {
     option idempotency_level = IDEMPOTENT;
@@ -155,20 +154,19 @@ service SellerAppService {
   // CancelKYC 取消草稿或審核中的申請；取消之後可以重新建立。
   rpc CancelKYC(CancelKYCRequest) returns (CancelKYCResponse);
 
-  // GetMyPaymentAccount 回傳呼叫者店家的收款帳戶：中立的狀態（PaymentAccountStatus）、撥款能力是否啟用、最近一次讀取的時間。
+  // GetMyPaymentAccount 回傳指定店家的收款帳戶：中立的狀態（PaymentAccountStatus）、撥款能力是否啟用、最近一次讀取的時間。
   // 店家還沒有收款帳戶（平台審核還沒核准，或沒有設定收款開通）時回 not_found。
   rpc GetMyPaymentAccount(GetMyPaymentAccountRequest) returns (GetMyPaymentAccountResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // GetMyOrderEarnings 回傳呼叫者店家一張訂單的淨額（成功的轉帳減收回）與尚未轉入或待收回的金額，給訂單詳情頁。
-  // 訂單不是呼叫者店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何轉帳時淨額為 0。
-  // 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
+  // GetMyOrderEarnings 回傳指定店家一張訂單的淨額（成功的轉帳減收回）與尚未轉入或待收回的金額，給訂單詳情頁。
+  // 訂單不是該店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何轉帳時淨額為 0。
   rpc GetMyOrderEarnings(GetMyOrderEarningsRequest) returns (GetMyOrderEarningsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // CreatePaymentOnboardingSession 為呼叫者店家的收款帳戶產生開通 session。回應是兩種互斥的 session 之一：託管連結（hosted，金流商的一次性、
+  // CreatePaymentOnboardingSession 為指定店家的收款帳戶產生開通 session。回應是兩種互斥的 session 之一：託管連結（hosted，金流商的一次性、
   // 短效連結，賣家開瀏覽器完成後回到 destination 與請求語系（Accept-Language）決定的頁面；連結過期時回到同一目的地的重新取得入口），或內嵌元件
   // （embedded，初始化元件用的憑證）。只有帳戶的收款方式是平台收件、金流商支援、而且 embedded_runtimes 含對應的執行環境時才回內嵌，其餘一律回託管連結。
   // 外部帳戶還沒有建立（狀態是 NOT_CREATED）、帳戶已被停用（DISABLED）或沒有設定收款開通時回 failed_precondition。每次呼叫都產生新的 session，不冪等。
@@ -178,6 +176,28 @@ service SellerAppService {
   // 回應沒有 registration；資料來源暫時無法使用回 unavailable，畫面退回手動填寫。每個帳號每分鐘最多查 10 次，超過回
   // resource_exhausted（帶 RetryInfo）。
   rpc LookupBusinessRegistration(LookupBusinessRegistrationRequest) returns (LookupBusinessRegistrationResponse);
+
+  rpc GetMyPayoutStores(GetMyPayoutStoresRequest) returns (GetMyPayoutStoresResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc GetMyEarningsBalances(GetMyEarningsBalancesRequest) returns (GetMyEarningsBalancesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc GetMyEarningsSummary(GetMyEarningsSummaryRequest) returns (GetMyEarningsSummaryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc ListMyEarningsEntries(ListMyEarningsEntriesRequest) returns (ListMyEarningsEntriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc ListMyPayoutTransfers(ListMyPayoutTransfersRequest) returns (ListMyPayoutTransfersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc CreatePayoutViewSession(CreatePayoutViewSessionRequest) returns (CreatePayoutViewSessionResponse);
 
   rpc GetMyClosedStorePayouts(GetMyClosedStorePayoutsRequest) returns (GetMyClosedStorePayoutsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -619,7 +639,8 @@ message UpdateMyStoreResponse {
 }
 
 message GetMyOrderEarningsRequest {
-  string order_no = 1 [(google.api.field_behavior) = REQUIRED];
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string order_no = 2 [(google.api.field_behavior) = REQUIRED];
 }
 
 message GetMyOrderEarningsResponse {
@@ -638,7 +659,9 @@ message OrderDispute {
   bool platform_absorbed = 4;
 }
 
-message RefreshMyPaymentAccountRequest {}
+message RefreshMyPaymentAccountRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
 
 message RefreshMyPaymentAccountResponse {}
 
@@ -1049,7 +1072,9 @@ message PaymentAccount {
   google.protobuf.Timestamp fetch_time = 3;
 }
 
-message GetMyPaymentAccountRequest {}
+message GetMyPaymentAccountRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
 
 message GetMyPaymentAccountResponse {
   PaymentAccount account = 1;
@@ -1067,11 +1092,12 @@ enum OnboardingReturnDestination {
 }
 
 message CreatePaymentOnboardingSessionRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
   // 開通結束後回到的頁面；UNSPECIFIED 回 invalid_argument。連結過期或已使用時，賣家被送回同一目的地的重新取得入口，client 在那裡重新呼叫本方法。
   // 回跳頁的網站語系取自請求的 Accept-Language；賣家 App 的回跳頁沒有語系前綴。
-  OnboardingReturnDestination destination = 1 [(google.api.field_behavior) = REQUIRED];
+  OnboardingReturnDestination destination = 2 [(google.api.field_behavior) = REQUIRED];
   // 呼叫端能承載的內嵌執行環境；空表示不能內嵌（一律拿託管連結）。不認得的值與 UNSPECIFIED 忽略。
-  repeated hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime embedded_runtimes = 2;
+  repeated hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime embedded_runtimes = 3;
 }
 
 message CreatePaymentOnboardingSessionResponse {
@@ -1759,6 +1785,121 @@ message ListBlockedBuyersResponse {
 message BlockedBuyer {
   BuyerCard buyer = 1;
   google.protobuf.Timestamp create_time = 2;
+}
+
+message PayoutStore {
+  string store_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string store_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  StoreStatus status = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  PaymentAccount payment_account = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OnboardingTask payment_task = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message GetMyPayoutStoresRequest {}
+
+message GetMyPayoutStoresResponse {
+  repeated PayoutStore stores = 1;
+}
+
+message PendingAmount {
+  hawkr.payment.v1alpha1.EarningsHoldReason hold_reason = 1;
+  google.type.Money amount = 2;
+}
+
+message EarningsBalance {
+  google.type.Money processing_amount = 1;
+  google.type.Money pending_amount = 2;
+  repeated PendingAmount pending_amounts = 3;
+  google.type.Money held_amount = 4;
+  google.type.Money owed_back_amount = 5;
+}
+
+message GetMyEarningsBalancesRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetMyEarningsBalancesResponse {
+  repeated EarningsBalance balances = 1;
+  int32 unknown_order_count = 2;
+}
+
+message EarningsSummary {
+  google.type.Money order_payment_amount = 1;
+  google.type.Money fee_amount = 2;
+  google.type.Money refund_amount = 3;
+  google.type.Money dispute_amount = 4;
+  google.type.Money platform_covered_amount = 5;
+  google.type.Money net_amount = 6;
+  google.type.Money transferred_amount = 7;
+}
+
+message GetMyEarningsSummaryRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+  int32 year = 2 [(google.api.field_behavior) = REQUIRED];
+  int32 month = 3 [(google.api.field_behavior) = REQUIRED];
+}
+
+message GetMyEarningsSummaryResponse {
+  repeated EarningsSummary summaries = 1;
+}
+
+message EarningsEntry {
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  hawkr.payment.v1alpha1.EarningsEntrySource source = 2;
+  hawkr.payment.v1alpha1.EarningsEntryKind kind = 3;
+  string order_no = 4;
+  google.type.Money gross_amount = 5;
+  google.type.Money fee_amount = 6;
+  google.type.Money net_amount = 7;
+  google.type.Money order_amount = 8;
+  google.protobuf.Timestamp record_time = 9;
+  google.protobuf.Timestamp occur_time = 10;
+}
+
+message ListMyEarningsEntriesRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListMyEarningsEntriesResponse {
+  repeated EarningsEntry entries = 1;
+  string next_page_token = 2;
+}
+
+message PayoutTransfer {
+  string id = 1 [(google.api.field_behavior) = IDENTIFIER];
+  hawkr.payment.v1alpha1.PayoutTransferKind kind = 2;
+  string order_no = 3;
+  google.type.Money amount = 4;
+  google.protobuf.Timestamp transfer_time = 5;
+}
+
+message ListMyPayoutTransfersRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListMyPayoutTransfersResponse {
+  repeated PayoutTransfer transfers = 1;
+  string next_page_token = 2;
+}
+
+message CreatePayoutViewSessionRequest {
+  string store_id = 1 [(google.api.field_behavior) = REQUIRED];
+  repeated hawkr.payment.v1alpha1.EmbeddedOnboardingRuntime embedded_runtimes = 2;
+}
+
+message CreatePayoutViewSessionResponse {
+  oneof provider {
+    StripePayoutView stripe = 1;
+  }
+}
+
+message StripePayoutView {
+  string client_secret = 1;
+  string publishable_key = 2;
 }
 
 message ClosedStorePayout {

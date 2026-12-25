@@ -22,7 +22,7 @@ import {
 	refreshClosedStorePaymentAccount,
 } from "@/lib/seller/payment-account";
 import { confirmPaymentReturn } from "@/lib/seller/payment-onboarding";
-import { isStoreMissing, type MyStore } from "@/lib/seller/store";
+import { isStoreMissing, type MyStore, storeIdOf } from "@/lib/seller/store";
 import { useSellerDataScope, useStorefrontRepo } from "@/lib/seller-data/scope";
 import { useQueryIdentity } from "./useQueryIdentity";
 
@@ -58,6 +58,12 @@ export function useSellerSelf(
 			await query.refetch();
 		},
 	};
+}
+
+export function useMyStoreId(options?: {
+	enabled?: boolean;
+}): string | undefined {
+	return storeIdOf(useSellerSelf(options).data);
 }
 
 export function useClosedStorePayouts(): {
@@ -160,21 +166,27 @@ export function useMyPaymentAccount(options?: {
 	const { hasSeller } = useAuth();
 	const scope = useSellerDataScope();
 	const identity = useQueryIdentity();
+	const wanted =
+		scope.hasCapability("account.profile") &&
+		hasSeller &&
+		(options?.enabled ?? true);
+	const self = useSellerSelf({ enabled: wanted });
+	const storeId = storeIdOf(self.data);
 	const query = useQuery({
 		queryKey: queryKeys.seller.paymentAccount(identity),
-		queryFn: () => fetchMyPaymentAccount(),
-		enabled:
-			scope.hasCapability("account.profile") &&
-			hasSeller &&
-			(options?.enabled ?? true),
+		queryFn: () => fetchMyPaymentAccount(storeId as string),
+		enabled: wanted && storeId !== undefined,
 		staleTime: 30_000,
 		refetchOnWindowFocus: true,
 	});
 	return {
 		account: query.data ?? null,
-		loading: query.isLoading,
-		error: query.error,
-		refetch: query.refetch,
+		loading: query.isLoading || (wanted && self.loading),
+		error: query.error ?? (wanted ? self.error : null),
+		refetch:
+			storeId === undefined
+				? self.refresh
+				: (query.refetch as () => Promise<unknown>),
 	};
 }
 
@@ -217,24 +229,26 @@ export function useRefreshPaymentAccount(
 ): () => Promise<void> {
 	const queryClient = useQueryClient();
 	const identity = useQueryIdentity();
-	return React.useCallback(
-		() =>
-			confirmPaymentReturn({
-				refreshAccount: () =>
-					closedStoreId
-						? refreshClosedStorePaymentAccount(closedStoreId)
-						: refreshMyPaymentAccount(),
-				readAccount: () =>
-					Promise.all(
-						(closedStoreId
-							? [queryKeys.seller.closedStorePayouts(identity)]
-							: [
-									queryKeys.seller.onboarding(identity),
-									queryKeys.seller.paymentAccount(identity),
-								]
-						).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-					),
-			}),
-		[queryClient, identity, closedStoreId],
-	);
+	const ownStoreId = useMyStoreId({ enabled: !closedStoreId });
+	return React.useCallback(() => {
+		const refreshAccount = closedStoreId
+			? () => refreshClosedStorePaymentAccount(closedStoreId)
+			: ownStoreId
+				? () => refreshMyPaymentAccount(ownStoreId)
+				: null;
+		if (!refreshAccount) return Promise.resolve();
+		return confirmPaymentReturn({
+			refreshAccount,
+			readAccount: () =>
+				Promise.all(
+					(closedStoreId
+						? [queryKeys.seller.closedStorePayouts(identity)]
+						: [
+								queryKeys.seller.onboarding(identity),
+								queryKeys.seller.paymentAccount(identity),
+							]
+					).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+				),
+		});
+	}, [queryClient, identity, closedStoreId, ownStoreId]);
 }

@@ -54,7 +54,7 @@
 
 ### 13.2 介面行為
 
-賣家端（`SellerAppService`，能力由宣告表檢查，§10）：
+賣家端（`SellerAppService`，能力由宣告表檢查，§10）。「擁有者（`store_id`）」的方法不查賣家能力、不看店家狀態：請求帶必填的 `store_id`，方法驗證該店屬於登入帳號，別人的與不存在的店家一律回相同的 `not_found`；代行 session 不能呼叫。`GetMyOrderEarnings` 同此規則。
 
 | 方法 | 能力 | 行為 |
 |---|---|---|
@@ -66,9 +66,12 @@
 | `GetMyOnboarding` | `CAP_ACCOUNT_SELF_READ` | 開通任務清單（`NO_SIDE_EFFECTS`，停權的店家也能讀，已關閉回 `not_found`）：商店資料、平台審核、收款帳戶、運費設定四項，每項帶狀態（只供 client 分支）、下一步與賣家受眾的句子（語系依請求）；`complete` 等於開通閘門，運費設定不納入。只讀本地：KYC 申請、payment 的帳戶快取與 seller 的運費設定，不呼叫金流商。單一來源讀不到只讓需要它的任務是 `UNKNOWN`，方法本身不失敗 |
 | `ListMyShippingProfiles`、`GetMyShippingProfile`、`ListShippingZoneTemplates` | `CAP_ACCOUNT_SELF_READ` | 運送設定檔的讀取與平台範本；行為見 `operations.md` §24。停權的店家也能讀 |
 | `SaveMyShippingProfile`、`DeleteMyShippingProfile` | `CAP_STOREFRONT_WRITE` | 運送設定檔整組覆寫與刪除；行為見 `operations.md` §24。停權與關閉中不能寫入 |
-| `RefreshMyPaymentAccount` | `CAP_PAYOUT_SETUP` | 向金流商重讀呼叫者店家的收款帳戶並更新快取（呼叫 payment 的 `SyncAccountUnlessFresh`，間隔內已有讀取就不呼叫金流商：快取已涵蓋那次讀取才成功，否則（那次失敗或進行中）`resource_exhausted` 帶 `RetryInfo`（窗的剩餘時間），D33；之後讀 `GetMyOnboarding`）。重讀失敗：暫時性 `unavailable`，金流商沒有這個帳戶或沒有設定收款開通 `failed_precondition`；client 是自動呼叫（進入認證頁、從開通流程返回、App 回前景，任務已完成或鎖住時不呼叫），任何失敗都不顯示、不擋讀 `GetMyOnboarding` |
-| `GetMyPaymentAccount` | `CAP_ACCOUNT_SELF_READ` | 呼叫者店家的收款帳戶：中立的狀態、撥款能力是否啟用與最近一次讀取的時間（`NO_SIDE_EFFECTS`，停權時仍可以）；沒有帳戶回 `not_found`。開通 session 的形狀不在這裡：由 `CreatePaymentOnboardingSession` 的回應決定 |
-| `CreatePaymentOnboardingSession` | `CAP_PAYOUT_SETUP` | 為收款帳戶產生開通 session（呼叫金流商，停權與關閉中都可以做；每次呼叫產生新的 session，不冪等）。請求是回跳目的地（`OnboardingReturnDestination`，必填）與呼叫端能承載的內嵌執行環境清單（`embedded_runtimes`，空表示不能內嵌；不認得的值與 UNSPECIFIED 忽略），沒有 `locale`：回跳網址的語系前綴取自 `Accept-Language`（rpc interceptor 協商成 `uitext.LocaleFrom(ctx)`）。回應是兩種互斥的 `oneof session`：`hosted`（金流商的一次性、短效連結）或 `embedded`（再以 `oneof provider` 分金流商，Stripe 帶 `client_secret` 與 `publishable_key`）；形狀由 payment 的 `ChooseSession` 決定（見 `payment.md`）。外部帳戶還沒建立、帳戶被停用或沒有設定收款開通回 `failed_precondition` |
+| `RefreshMyPaymentAccount` | 擁有者（`store_id`） | 向金流商重讀指定店家的收款帳戶並更新快取（呼叫 payment 的 `SyncAccountUnlessFresh`，間隔內已有讀取就不呼叫金流商：快取已涵蓋那次讀取才成功，否則（那次失敗或進行中）`resource_exhausted` 帶 `RetryInfo`（窗的剩餘時間），D33；之後讀 `GetMyOnboarding`）。重讀失敗：暫時性 `unavailable`，金流商沒有這個帳戶或沒有設定收款開通 `failed_precondition`；client 是自動呼叫（進入認證頁、從開通流程返回、App 回前景，任務已完成或鎖住時不呼叫），任何失敗都不顯示、不擋讀 `GetMyOnboarding` |
+| `GetMyPayoutStores` | 帳號 | 帳號名下全部店家（含已關閉），新到舊，各帶店名、狀態、收款帳戶（沒有就不設）與收款任務（`model.StorePaymentTask`）。帳號沒有店家回空清單 |
+| `GetMyEarningsBalances`、`GetMyEarningsSummary`、`ListMyEarningsEntries`、`ListMyPayoutTransfers` | 擁有者（`store_id`） | 收入餘額、月摘要、明細與轉入紀錄（`NO_SIDE_EFFECTS`），資料與規則見 `payment/charges.md`「賣家收入讀取」 |
+| `CreatePayoutViewSession` | 擁有者（`store_id`） | 唯讀撥款元件的 session，見 `payment/accounts.md` |
+| `GetMyPaymentAccount` | 擁有者（`store_id`） | 指定店家的收款帳戶：中立的狀態、撥款能力是否啟用與最近一次讀取的時間（`NO_SIDE_EFFECTS`）；沒有帳戶回 `not_found`。開通 session 的形狀不在這裡：由 `CreatePaymentOnboardingSession` 的回應決定 |
+| `CreatePaymentOnboardingSession` | 擁有者（`store_id`） | 為收款帳戶產生開通 session（呼叫金流商，任何店家狀態都可以做；每次呼叫產生新的 session，不冪等）。請求是回跳目的地（`OnboardingReturnDestination`，必填）與呼叫端能承載的內嵌執行環境清單（`embedded_runtimes`，空表示不能內嵌；不認得的值與 UNSPECIFIED 忽略），沒有 `locale`：回跳網址的語系前綴取自 `Accept-Language`（rpc interceptor 協商成 `uitext.LocaleFrom(ctx)`）。回應是兩種互斥的 `oneof session`：`hosted`（金流商的一次性、短效連結）或 `embedded`（再以 `oneof provider` 分金流商，Stripe 帶 `client_secret` 與 `publishable_key`）；形狀由 payment 的 `ChooseSession` 決定（見 `payment.md`）。外部帳戶還沒建立、帳戶被停用或沒有設定收款開通回 `failed_precondition` |
 
 後台（`SellerAdminService`，管理員權限）：`GetStoreOnboarding`（權限 `seller.store_onboarding.get`；一家店的開通任務，與 `GetMyOnboarding` 是同一個函式 `OnboardingTasksOf`，含運費設定任務；後台只讀、不重讀金流商，已關閉的店照樣回傳；KYC 申請經 `StoreKYC` 讀，後台讀不到賣家的草稿，所以草稿與沒送出就取消的申請在後台都和沒有申請相同、是「未送出」的句子，與賣家看到的句子不同）、`ListKYCApplications`（審核佇列：只列送出過的申請，以狀態與關鍵字篩選，keyset；篩選 `DRAFT` 回 `invalid_argument`；清單項目不帶補充文件）、`GetKYCApplication`（登記資料、公司補充文件（每張帶檢視網址與 `asset_id`）、審核紀錄、登記資料查詢結果、各動作的不可用原因 `approve_unavailabilities` 等；賣家的草稿讀不到，`not_found`）、`ListKYCDocumentAccesses`、`ApproveKYC` 與 `RejectKYC`（etag 必填，不符回 `aborted`（`VERSION_CONFLICT`）且不寫入）、`RequeryKYCRegistration`（只對審核中的公司型申請）。
 
@@ -90,4 +93,4 @@
 - 店家的收款帳戶（建立、審核狀態、轉帳能力）由 payment 模組擁有（規格 `backend/docs/modules/payment.md`）；seller 只在核准的 transaction 內呼叫 `RequestAccount`、個資清理時呼叫 `ForgetOwners`，並存轉帳能力的閘門副本（§13.1）。單體沒有 PayUni 的註冊、綁定、同步、輪詢、webhook 或狀態觀測。
 - 平台審核的事件（`KYCSubmitted`、`KYCApproved`、`KYCRejected`、`KYCCancelled`）在寫入的 transaction 內發出，`EventID` 是審核紀錄的 UUIDv7。
 - 舊契約（`internal/legacy/sellerserver`）的 `SellerMeta` 商店代號欄位與 `GetSellerShippingProfile` 的 `mer_id` 一律是空字串，單體不由 `store_code` 組出商店代號。守門：`TestMerchantIDFieldsAreEmpty`。
-- 賣家端的單張訂單收入（`GetMyOrderEarnings`，路由在 `httpapi/seller`，資料與規則由 payment 擁有，見 `payment/charges.md`「對外金額」）：`net_amount`、`outstanding_amount` 是 `google.type.Money`，只帶入帳幣別；入帳幣別未定時兩者都不設，原因由 `hold_reason` 的 `PROCESSING` 表達。訂單還沒完成時，`outstanding_amount` 是預計撥入的金額，`hold_reason` 是 `ORDER_NOT_COMPLETED`。`disputes` 是這張訂單的銀行爭議，見 `payment/disputes.md`「賣家」。
+- 賣家端的單張訂單收入（`GetMyOrderEarnings`，路由在 `httpapi/seller`，請求帶 `store_id`，資料與規則由 payment 擁有，見 `payment/charges.md`「對外金額」）：`net_amount`、`outstanding_amount` 是 `google.type.Money`，只帶入帳幣別；入帳幣別未定時兩者都不設，原因由 `hold_reason` 的 `PROCESSING` 表達。訂單還沒完成時，`outstanding_amount` 是預計撥入的金額，`hold_reason` 是 `ORDER_NOT_COMPLETED`。`disputes` 是這張訂單的銀行爭議，見 `payment/disputes.md`「賣家」。

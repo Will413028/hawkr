@@ -29,6 +29,10 @@ type onboardingModule struct {
 	shippingFeeErr        error
 }
 
+func (m *onboardingModule) Store(context.Context, int64) (model.Store, error) {
+	return currentStore(), nil
+}
+
 func (m *onboardingModule) MyKYC(context.Context, int64) (model.KYCApplication, error) {
 	return m.kyc, m.kycErr
 }
@@ -165,7 +169,7 @@ func TestGetMyOnboardingMarksOnlyTheFailedSourceUnknown(t *testing.T) {
 func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 	pay := &paymentModule{}
 	h := &App{m: &onboardingModule{}, payments: pay, log: quietLog}
-	if _, err := h.RefreshMyPaymentAccount(ctxWithStore(storeWithGate(true, false)), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{})); err != nil {
+	if _, err := h.RefreshMyPaymentAccount(accountContext(7), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: "11"})); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(pay.syncedFor, []int64{11}) {
@@ -174,7 +178,7 @@ func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 
 	pay = &paymentModule{syncErr: apperr.Unavailable("暫時無法向金流商讀取收款帳戶")}
 	h = &App{m: &onboardingModule{}, payments: pay, log: quietLog}
-	_, err := h.RefreshMyPaymentAccount(ctxWithStore(storeWithGate(true, false)), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{}))
+	_, err := h.RefreshMyPaymentAccount(accountContext(7), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: "11"}))
 	if apperr.KindOf(err) != apperr.KindUnavailable || len(pay.syncedFor) != 1 {
 		t.Fatalf("重讀失敗要回 unavailable：err=%v，同步 %v", err, pay.syncedFor)
 	}
@@ -182,9 +186,9 @@ func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 
 func TestOnboardingMethodsDeclareReadAndWriteCapabilities(t *testing.T) {
 	read := declarations[sellerv1alpha1connect.SellerAppServiceGetMyOnboardingProcedure]
-	write := declarations[sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure]
-	if read.capability != model.CapAccountSelfRead || write.capability != model.CapPayoutSetup {
-		t.Fatalf("能力：GetMyOnboarding=%s、RefreshMyPaymentAccount=%s", read.capability, write.capability)
+	refresh := declarations[sellerv1alpha1connect.SellerAppServiceRefreshMyPaymentAccountProcedure]
+	if read.capability != model.CapAccountSelfRead || refresh.exemptReason != ownedStoreReason {
+		t.Fatalf("宣告：GetMyOnboarding=%s、RefreshMyPaymentAccount=%q", read.capability, refresh.exemptReason)
 	}
 	suspended := storeWithGate(true, true)
 	suspended.Sanctions = sanctionsOf(true)
@@ -192,8 +196,8 @@ func TestOnboardingMethodsDeclareReadAndWriteCapabilities(t *testing.T) {
 	for _, c := range model.ActiveCapabilities(model.CapabilitiesOf(suspended)) {
 		active[c] = true
 	}
-	if !active[write.capability] || !active[read.capability] {
-		t.Fatalf("停權時要能讀開通任務、也能重讀收款帳戶：啟用的能力 %v", active)
+	if !active[read.capability] {
+		t.Fatalf("停權時要能讀開通任務：啟用的能力 %v", active)
 	}
 }
 

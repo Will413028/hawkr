@@ -49,6 +49,7 @@ vi.mock("@/lib/hooks/useSellerSelf", () => ({
 		error: null,
 		refetch: vi.fn(),
 	}),
+	useMyStoreId: () => undefined,
 	useRefreshPaymentAccount: (storeId?: string) => async () => {
 		state.refreshed.push(storeId);
 	},

@@ -91,8 +91,9 @@ describe("RPC 包裝", () => {
 				refreshMyPaymentAccount: refreshMyPaymentAccountRpc,
 			}) as never;
 		await fetchMyOnboarding(client);
-		await refreshMyPaymentAccount(client);
+		await refreshMyPaymentAccount("11", client);
 		expect(getMyOnboarding).toHaveBeenCalledTimes(1);
 		expect(refreshMyPaymentAccountRpc).toHaveBeenCalledTimes(1);
+		expect(refreshMyPaymentAccountRpc).toHaveBeenCalledWith({ storeId: "11" });
 	});
 });

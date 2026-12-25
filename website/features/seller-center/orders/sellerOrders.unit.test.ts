@@ -50,6 +50,7 @@ vi.mock("@/lib/hooks/useQueryIdentity", () => ({
 vi.mock("@/lib/hooks/useSellerSelf", () => ({
 	useSellerSelf: () => ({
 		data: {
+			store: { id: "11" },
 			capabilities: [
 				{
 					capability: SellerCapability.ORDER_FULFILL,

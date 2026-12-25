@@ -178,7 +178,7 @@ export default function Link(props: LinkProps) {
 			import("@/lib/seller/payment-account"),
 		]);
 		platformApprovedRule = summaryRepo.platformReviewCompleted;
-		const [, onboarding] = await Promise.all([
+		const [my, onboarding] = await Promise.all([
 			queryClient.ensureQueryData({
 				queryKey: queryKeys.seller.self(identity),
 				queryFn: sellerRepo.fetchMyStore,
@@ -190,10 +190,11 @@ export default function Link(props: LinkProps) {
 				staleTime: 30_000,
 			}),
 		]);
-		if (summaryRepo.platformReviewCompleted(onboarding)) {
+		const storeId = my.store?.id;
+		if (storeId && summaryRepo.platformReviewCompleted(onboarding)) {
 			await queryClient.ensureQueryData({
 				queryKey: queryKeys.seller.paymentAccount(identity),
-				queryFn: () => paymentRepo.fetchMyPaymentAccount(),
+				queryFn: () => paymentRepo.fetchMyPaymentAccount(storeId),
 				staleTime: 30_000,
 			});
 		}

@@ -23,7 +23,9 @@ vi.mock("@/lib/seller-data/scope", () => ({
 	useSellerDataScope: () => ({
 		keys: { storefront: () => ["seller", "storefront"] },
 		canRead: () => false,
+		hasCapability: () => true,
 	}),
+	useStorefrontRepo: () => ({ fetchMyStore: vi.fn() }),
 }));
 
 import {
@@ -35,6 +37,7 @@ import {
 function setup() {
 	const client = new QueryClient();
 	client.setQueryData(queryKeys.seller.onboarding(identity), { tasks: [] });
+	client.setQueryData(["seller", "storefront"], { store: { id: "11" } });
 	const wrapper = ({ children }: { children: React.ReactNode }) =>
 		React.createElement(QueryClientProvider, { client }, children);
 	const isStale = () =>
@@ -68,6 +71,7 @@ describe("useRefreshPaymentAccount", () => {
 			wrapper,
 		});
 		await result.current();
+		expect(rpc.refresh).toHaveBeenCalledWith("11");
 		expect(rpc.refresh).toHaveBeenCalledTimes(1);
 		expect(isStale()).toBe(true);
 	});

@@ -1,0 +1,76 @@
+{
+ "mutants": [
+  {
+   "id": "store-ownership-is-not-checked",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/payment.go",
+   "old": "if s.AccountID != p.ID {",
+   "new": "if s.AccountID == 0 && p.ID == 0 {",
+   "test": "internal/httpapi/seller ^TestAnotherAccountsStoreAndAMissingStoreAnswerTheSameNotFound$",
+   "why": "不驗證店家屬於登入帳號。"
+  },
+  {
+   "id": "a-closed-store-is-refused-by-status",
+   "stack": "go",
+   "file": "backend/internal/httpapi/seller/payment.go",
+   "old": "if s.AccountID != p.ID {",
+   "new": "if s.AccountID != p.ID || s.Status == model.Closed {",
+   "test": "internal/httpapi/seller ^TestTheOwnerReadsEveryStoreWhateverItsStatus$",
+   "why": "依店家狀態擋掉已關閉的店家。"
+  },
+  {
+   "id": "processing-and-pending-are-swapped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "FILTER (WHERE known AND NOT released), 0)::bigint AS processing,\n       COALESCE(SUM(GREATEST(v - m, 0)) FILTER (WHERE known AND released), 0)::bigint AS pending,",
+   "new": "FILTER (WHERE known AND released), 0)::bigint AS processing,\n       COALESCE(SUM(GREATEST(v - m, 0)) FILTER (WHERE known AND NOT released), 0)::bigint AS pending,",
+   "test": "internal/modules/payment ^TestPendingIsSplitByTheReasonItHasNotBeenTransferred$",
+   "why": "處理中與待轉入對調。"
+  },
+  {
+   "id": "failed-movements-are-listed-as-transfers",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "WHERE o.store_id = $4::bigint AND m.status = 'SUCCEEDED'",
+   "new": "WHERE o.store_id = $4::bigint AND m.status IN ('SUCCEEDED', 'FAILED')",
+   "test": "internal/modules/payment ^TestListsPageThroughRowsThatShareOneInstantWithoutGapsOrRepeats$",
+   "why": "失敗的移動列進轉入紀錄。"
+  },
+  {
+   "id": "the-entry-cursor-compares-only-time",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "(e.created_at, e.id) < ($2::timestamptz, $3::uuid)",
+   "new": "(e.created_at < $2::timestamptz AND $3::uuid IS NOT NULL)",
+   "test": "internal/modules/payment ^TestListsPageThroughRowsThatShareOneInstantWithoutGapsOrRepeats$",
+   "why": "收入明細游標只比時間。"
+  },
+  {
+   "id": "the-transfer-cursor-compares-only-time",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "(happened_at, id) < ($1::timestamptz, $2::uuid)",
+   "new": "(happened_at < $1::timestamptz AND $2::uuid IS NOT NULL)",
+   "test": "internal/modules/payment ^TestListsPageThroughRowsThatShareOneInstantWithoutGapsOrRepeats$",
+   "why": "轉入紀錄游標只比時間。"
+  },
+  {
+   "id": "months-are-cut-at-utc-midnight",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/seller_reads.go",
+   "old": "time.Date(m.Year, m.Month, 1, 0, 0, 0, 0, twtime.Taipei)",
+   "new": "time.Date(m.Year, m.Month, 1, 0, 0, 0, 0, twtime.Taipei).Add(8 * time.Hour)",
+   "test": "internal/modules/payment ^TestTheMonthSummaryAddsUpTheEntriesOfThatTaipeiMonth$",
+   "why": "月份邊界用 UTC。"
+  },
+  {
+   "id": "the-payout-view-allows-manual-payouts",
+   "stack": "go",
+   "file": "backend/internal/platform/stripe/client.go",
+   "old": "StandardPayouts:    sdk.Bool(false),",
+   "new": "StandardPayouts:    sdk.Bool(true),",
+   "test": "internal/platform/stripe ^TestThePayoutViewSessionNeverEnablesPayoutActions$",
+   "why": "元件開啟手動撥款。"
+  }
+ ]
+}

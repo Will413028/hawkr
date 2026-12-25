@@ -2438,6 +2438,8 @@ public nonisolated struct Hawkr_Seller_V1alpha1_GetMyOrderEarningsRequest: Senda
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
+  public var storeID: String = String()
+
   public var orderNo: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -2519,6 +2521,8 @@ public nonisolated struct Hawkr_Seller_V1alpha1_RefreshMyPaymentAccountRequest: 
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
+
+  public var storeID: String = String()
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -3817,6 +3821,8 @@ public nonisolated struct Hawkr_Seller_V1alpha1_GetMyPaymentAccountRequest: Send
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
+  public var storeID: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -3847,6 +3853,8 @@ public nonisolated struct Hawkr_Seller_V1alpha1_CreatePaymentOnboardingSessionRe
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
+
+  public var storeID: String = String()
 
   /// 開通結束後回到的頁面；UNSPECIFIED 回 invalid_argument。連結過期或已使用時，賣家被送回同一目的地的重新取得入口，client 在那裡重新呼叫本方法。
   /// 回跳頁的網站語系取自請求的 Accept-Language；賣家 App 的回跳頁沒有語系前綴。
@@ -5339,6 +5347,506 @@ public nonisolated struct Hawkr_Seller_V1alpha1_BlockedBuyer: Sendable {
   fileprivate var _createTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
+public nonisolated struct Hawkr_Seller_V1alpha1_PayoutStore: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var storeID: String = String()
+
+  public var storeName: String = String()
+
+  public var status: Hawkr_Seller_V1alpha1_StoreStatus = .unspecified
+
+  public var paymentAccount: Hawkr_Seller_V1alpha1_PaymentAccount {
+    get {_paymentAccount ?? Hawkr_Seller_V1alpha1_PaymentAccount()}
+    set {_paymentAccount = newValue}
+  }
+  /// Returns true if `paymentAccount` has been explicitly set.
+  public var hasPaymentAccount: Bool {self._paymentAccount != nil}
+  /// Clears the value of `paymentAccount`. Subsequent reads from it will return its default value.
+  public mutating func clearPaymentAccount() {self._paymentAccount = nil}
+
+  public var paymentTask: Hawkr_Seller_V1alpha1_OnboardingTask {
+    get {_paymentTask ?? Hawkr_Seller_V1alpha1_OnboardingTask()}
+    set {_paymentTask = newValue}
+  }
+  /// Returns true if `paymentTask` has been explicitly set.
+  public var hasPaymentTask: Bool {self._paymentTask != nil}
+  /// Clears the value of `paymentTask`. Subsequent reads from it will return its default value.
+  public mutating func clearPaymentTask() {self._paymentTask = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _paymentAccount: Hawkr_Seller_V1alpha1_PaymentAccount? = nil
+  fileprivate var _paymentTask: Hawkr_Seller_V1alpha1_OnboardingTask? = nil
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_GetMyPayoutStoresRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_GetMyPayoutStoresResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var stores: [Hawkr_Seller_V1alpha1_PayoutStore] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_PendingAmount: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var holdReason: Hawkr_Payment_V1alpha1_EarningsHoldReason = .unspecified
+
+  public var amount: Google_Type_Money {
+    get {_amount ?? Google_Type_Money()}
+    set {_amount = newValue}
+  }
+  /// Returns true if `amount` has been explicitly set.
+  public var hasAmount: Bool {self._amount != nil}
+  /// Clears the value of `amount`. Subsequent reads from it will return its default value.
+  public mutating func clearAmount() {self._amount = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _amount: Google_Type_Money? = nil
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_EarningsBalance: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var processingAmount: Google_Type_Money {
+    get {_processingAmount ?? Google_Type_Money()}
+    set {_processingAmount = newValue}
+  }
+  /// Returns true if `processingAmount` has been explicitly set.
+  public var hasProcessingAmount: Bool {self._processingAmount != nil}
+  /// Clears the value of `processingAmount`. Subsequent reads from it will return its default value.
+  public mutating func clearProcessingAmount() {self._processingAmount = nil}
+
+  public var pendingAmount: Google_Type_Money {
+    get {_pendingAmount ?? Google_Type_Money()}
+    set {_pendingAmount = newValue}
+  }
+  /// Returns true if `pendingAmount` has been explicitly set.
+  public var hasPendingAmount: Bool {self._pendingAmount != nil}
+  /// Clears the value of `pendingAmount`. Subsequent reads from it will return its default value.
+  public mutating func clearPendingAmount() {self._pendingAmount = nil}
+
+  public var pendingAmounts: [Hawkr_Seller_V1alpha1_PendingAmount] = []
+
+  public var heldAmount: Google_Type_Money {
+    get {_heldAmount ?? Google_Type_Money()}
+    set {_heldAmount = newValue}
+  }
+  /// Returns true if `heldAmount` has been explicitly set.
+  public var hasHeldAmount: Bool {self._heldAmount != nil}
+  /// Clears the value of `heldAmount`. Subsequent reads from it will return its default value.
+  public mutating func clearHeldAmount() {self._heldAmount = nil}
+
+  public var owedBackAmount: Google_Type_Money {
+    get {_owedBackAmount ?? Google_Type_Money()}
+    set {_owedBackAmount = newValue}
+  }
+  /// Returns true if `owedBackAmount` has been explicitly set.
+  public var hasOwedBackAmount: Bool {self._owedBackAmount != nil}
+  /// Clears the value of `owedBackAmount`. Subsequent reads from it will return its default value.
+  public mutating func clearOwedBackAmount() {self._owedBackAmount = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _processingAmount: Google_Type_Money? = nil
+  fileprivate var _pendingAmount: Google_Type_Money? = nil
+  fileprivate var _heldAmount: Google_Type_Money? = nil
+  fileprivate var _owedBackAmount: Google_Type_Money? = nil
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_GetMyEarningsBalancesRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var storeID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_GetMyEarningsBalancesResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var balances: [Hawkr_Seller_V1alpha1_EarningsBalance] = []
+
+  public var unknownOrderCount: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_EarningsSummary: @unchecked Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var orderPaymentAmount: Google_Type_Money {
+    get {_storage._orderPaymentAmount ?? Google_Type_Money()}
+    set {_uniqueStorage()._orderPaymentAmount = newValue}
+  }
+  /// Returns true if `orderPaymentAmount` has been explicitly set.
+  public var hasOrderPaymentAmount: Bool {_storage._orderPaymentAmount != nil}
+  /// Clears the value of `orderPaymentAmount`. Subsequent reads from it will return its default value.
+  public mutating func clearOrderPaymentAmount() {_uniqueStorage()._orderPaymentAmount = nil}
+
+  public var feeAmount: Google_Type_Money {
+    get {_storage._feeAmount ?? Google_Type_Money()}
+    set {_uniqueStorage()._feeAmount = newValue}
+  }
+  /// Returns true if `feeAmount` has been explicitly set.
+  public var hasFeeAmount: Bool {_storage._feeAmount != nil}
+  /// Clears the value of `feeAmount`. Subsequent reads from it will return its default value.
+  public mutating func clearFeeAmount() {_uniqueStorage()._feeAmount = nil}
+
+  public var refundAmount: Google_Type_Money {
+    get {_storage._refundAmount ?? Google_Type_Money()}
+    set {_uniqueStorage()._refundAmount = newValue}
+  }
+  /// Returns true if `refundAmount` has been explicitly set.
+  public var hasRefundAmount: Bool {_storage._refundAmount != nil}
+  /// Clears the value of `refundAmount`. Subsequent reads from it will return its default value.
+  public mutating func clearRefundAmount() {_uniqueStorage()._refundAmount = nil}
+
+  public var disputeAmount: Google_Type_Money {
+    get {_storage._disputeAmount ?? Google_Type_Money()}
+    set {_uniqueStorage()._disputeAmount = newValue}
+  }
+  /// Returns true if `disputeAmount` has been explicitly set.
+  public var hasDisputeAmount: Bool {_storage._disputeAmount != nil}
+  /// Clears the value of `disputeAmount`. Subsequent reads from it will return its default value.
+  public mutating func clearDisputeAmount() {_uniqueStorage()._disputeAmount = nil}
+
+  public var platformCoveredAmount: Google_Type_Money {
+    get {_storage._platformCoveredAmount ?? Google_Type_Money()}
+    set {_uniqueStorage()._platformCoveredAmount = newValue}
+  }
+  /// Returns true if `platformCoveredAmount` has been explicitly set.
+  public var hasPlatformCoveredAmount: Bool {_storage._platformCoveredAmount != nil}
+  /// Clears the value of `platformCoveredAmount`. Subsequent reads from it will return its default value.
+  public mutating func clearPlatformCoveredAmount() {_uniqueStorage()._platformCoveredAmount = nil}
+
+  public var netAmount: Google_Type_Money {
+    get {_storage._netAmount ?? Google_Type_Money()}
+    set {_uniqueStorage()._netAmount = newValue}
+  }
+  /// Returns true if `netAmount` has been explicitly set.
+  public var hasNetAmount: Bool {_storage._netAmount != nil}
+  /// Clears the value of `netAmount`. Subsequent reads from it will return its default value.
+  public mutating func clearNetAmount() {_uniqueStorage()._netAmount = nil}
+
+  public var transferredAmount: Google_Type_Money {
+    get {_storage._transferredAmount ?? Google_Type_Money()}
+    set {_uniqueStorage()._transferredAmount = newValue}
+  }
+  /// Returns true if `transferredAmount` has been explicitly set.
+  public var hasTransferredAmount: Bool {_storage._transferredAmount != nil}
+  /// Clears the value of `transferredAmount`. Subsequent reads from it will return its default value.
+  public mutating func clearTransferredAmount() {_uniqueStorage()._transferredAmount = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_GetMyEarningsSummaryRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var storeID: String = String()
+
+  public var year: Int32 = 0
+
+  public var month: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_GetMyEarningsSummaryResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var summaries: [Hawkr_Seller_V1alpha1_EarningsSummary] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_EarningsEntry: @unchecked Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var id: String {
+    get {_storage._id}
+    set {_uniqueStorage()._id = newValue}
+  }
+
+  public var source: Hawkr_Payment_V1alpha1_EarningsEntrySource {
+    get {_storage._source}
+    set {_uniqueStorage()._source = newValue}
+  }
+
+  public var kind: Hawkr_Payment_V1alpha1_EarningsEntryKind {
+    get {_storage._kind}
+    set {_uniqueStorage()._kind = newValue}
+  }
+
+  public var orderNo: String {
+    get {_storage._orderNo}
+    set {_uniqueStorage()._orderNo = newValue}
+  }
+
+  public var grossAmount: Google_Type_Money {
+    get {_storage._grossAmount ?? Google_Type_Money()}
+    set {_uniqueStorage()._grossAmount = newValue}
+  }
+  /// Returns true if `grossAmount` has been explicitly set.
+  public var hasGrossAmount: Bool {_storage._grossAmount != nil}
+  /// Clears the value of `grossAmount`. Subsequent reads from it will return its default value.
+  public mutating func clearGrossAmount() {_uniqueStorage()._grossAmount = nil}
+
+  public var feeAmount: Google_Type_Money {
+    get {_storage._feeAmount ?? Google_Type_Money()}
+    set {_uniqueStorage()._feeAmount = newValue}
+  }
+  /// Returns true if `feeAmount` has been explicitly set.
+  public var hasFeeAmount: Bool {_storage._feeAmount != nil}
+  /// Clears the value of `feeAmount`. Subsequent reads from it will return its default value.
+  public mutating func clearFeeAmount() {_uniqueStorage()._feeAmount = nil}
+
+  public var netAmount: Google_Type_Money {
+    get {_storage._netAmount ?? Google_Type_Money()}
+    set {_uniqueStorage()._netAmount = newValue}
+  }
+  /// Returns true if `netAmount` has been explicitly set.
+  public var hasNetAmount: Bool {_storage._netAmount != nil}
+  /// Clears the value of `netAmount`. Subsequent reads from it will return its default value.
+  public mutating func clearNetAmount() {_uniqueStorage()._netAmount = nil}
+
+  public var orderAmount: Google_Type_Money {
+    get {_storage._orderAmount ?? Google_Type_Money()}
+    set {_uniqueStorage()._orderAmount = newValue}
+  }
+  /// Returns true if `orderAmount` has been explicitly set.
+  public var hasOrderAmount: Bool {_storage._orderAmount != nil}
+  /// Clears the value of `orderAmount`. Subsequent reads from it will return its default value.
+  public mutating func clearOrderAmount() {_uniqueStorage()._orderAmount = nil}
+
+  public var recordTime: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_storage._recordTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._recordTime = newValue}
+  }
+  /// Returns true if `recordTime` has been explicitly set.
+  public var hasRecordTime: Bool {_storage._recordTime != nil}
+  /// Clears the value of `recordTime`. Subsequent reads from it will return its default value.
+  public mutating func clearRecordTime() {_uniqueStorage()._recordTime = nil}
+
+  public var occurTime: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_storage._occurTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._occurTime = newValue}
+  }
+  /// Returns true if `occurTime` has been explicitly set.
+  public var hasOccurTime: Bool {_storage._occurTime != nil}
+  /// Clears the value of `occurTime`. Subsequent reads from it will return its default value.
+  public mutating func clearOccurTime() {_uniqueStorage()._occurTime = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_ListMyEarningsEntriesRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var storeID: String = String()
+
+  public var pageSize: Int32 = 0
+
+  public var pageToken: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_ListMyEarningsEntriesResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var entries: [Hawkr_Seller_V1alpha1_EarningsEntry] = []
+
+  public var nextPageToken: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_PayoutTransfer: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var id: String = String()
+
+  public var kind: Hawkr_Payment_V1alpha1_PayoutTransferKind = .unspecified
+
+  public var orderNo: String = String()
+
+  public var amount: Google_Type_Money {
+    get {_amount ?? Google_Type_Money()}
+    set {_amount = newValue}
+  }
+  /// Returns true if `amount` has been explicitly set.
+  public var hasAmount: Bool {self._amount != nil}
+  /// Clears the value of `amount`. Subsequent reads from it will return its default value.
+  public mutating func clearAmount() {self._amount = nil}
+
+  public var transferTime: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_transferTime ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_transferTime = newValue}
+  }
+  /// Returns true if `transferTime` has been explicitly set.
+  public var hasTransferTime: Bool {self._transferTime != nil}
+  /// Clears the value of `transferTime`. Subsequent reads from it will return its default value.
+  public mutating func clearTransferTime() {self._transferTime = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _amount: Google_Type_Money? = nil
+  fileprivate var _transferTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_ListMyPayoutTransfersRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var storeID: String = String()
+
+  public var pageSize: Int32 = 0
+
+  public var pageToken: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_ListMyPayoutTransfersResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var transfers: [Hawkr_Seller_V1alpha1_PayoutTransfer] = []
+
+  public var nextPageToken: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_CreatePayoutViewSessionRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var storeID: String = String()
+
+  public var embeddedRuntimes: [Hawkr_Payment_V1alpha1_EmbeddedOnboardingRuntime] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_CreatePayoutViewSessionResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var provider: Hawkr_Seller_V1alpha1_CreatePayoutViewSessionResponse.OneOf_Provider? = nil
+
+  public var stripe: Hawkr_Seller_V1alpha1_StripePayoutView {
+    get {
+      if case .stripe(let v)? = provider {return v}
+      return Hawkr_Seller_V1alpha1_StripePayoutView()
+    }
+    set {provider = .stripe(newValue)}
+  }
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public nonisolated enum OneOf_Provider: Equatable, Sendable {
+    case stripe(Hawkr_Seller_V1alpha1_StripePayoutView)
+
+  }
+
+  public init() {}
+}
+
+public nonisolated struct Hawkr_Seller_V1alpha1_StripePayoutView: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var clientSecret: String = String()
+
+  public var publishableKey: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 public nonisolated struct Hawkr_Seller_V1alpha1_ClosedStorePayout: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -6468,7 +6976,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_UpdateMyStoreResponse: SwiftProtobuf
 
 nonisolated extension Hawkr_Seller_V1alpha1_GetMyOrderEarningsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetMyOrderEarningsRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}order_no\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}store_id\0\u{3}order_no\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -6476,20 +6984,25 @@ nonisolated extension Hawkr_Seller_V1alpha1_GetMyOrderEarningsRequest: SwiftProt
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
-      case 1: try { try decoder.decodeSingularStringField(value: &self.orderNo) }()
+      case 1: try { try decoder.decodeSingularStringField(value: &self.storeID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.orderNo) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.storeID.isEmpty {
+      try visitor.visitSingularStringField(value: self.storeID, fieldNumber: 1)
+    }
     if !self.orderNo.isEmpty {
-      try visitor.visitSingularStringField(value: self.orderNo, fieldNumber: 1)
+      try visitor.visitSingularStringField(value: self.orderNo, fieldNumber: 2)
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Seller_V1alpha1_GetMyOrderEarningsRequest, rhs: Hawkr_Seller_V1alpha1_GetMyOrderEarningsRequest) -> Bool {
+    if lhs.storeID != rhs.storeID {return false}
     if lhs.orderNo != rhs.orderNo {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
@@ -6596,18 +7109,29 @@ nonisolated extension Hawkr_Seller_V1alpha1_OrderDispute: SwiftProtobuf.Message,
 
 nonisolated extension Hawkr_Seller_V1alpha1_RefreshMyPaymentAccountRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RefreshMyPaymentAccountRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}store_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    // Load everything into unknown fields
-    while try decoder.nextFieldNumber() != nil {}
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.storeID) }()
+      default: break
+      }
+    }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.storeID.isEmpty {
+      try visitor.visitSingularStringField(value: self.storeID, fieldNumber: 1)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Seller_V1alpha1_RefreshMyPaymentAccountRequest, rhs: Hawkr_Seller_V1alpha1_RefreshMyPaymentAccountRequest) -> Bool {
+    if lhs.storeID != rhs.storeID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -8774,18 +9298,29 @@ nonisolated extension Hawkr_Seller_V1alpha1_PaymentAccount: SwiftProtobuf.Messag
 
 nonisolated extension Hawkr_Seller_V1alpha1_GetMyPaymentAccountRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetMyPaymentAccountRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}store_id\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    // Load everything into unknown fields
-    while try decoder.nextFieldNumber() != nil {}
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.storeID) }()
+      default: break
+      }
+    }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.storeID.isEmpty {
+      try visitor.visitSingularStringField(value: self.storeID, fieldNumber: 1)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Seller_V1alpha1_GetMyPaymentAccountRequest, rhs: Hawkr_Seller_V1alpha1_GetMyPaymentAccountRequest) -> Bool {
+    if lhs.storeID != rhs.storeID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -8827,7 +9362,7 @@ nonisolated extension Hawkr_Seller_V1alpha1_GetMyPaymentAccountResponse: SwiftPr
 
 nonisolated extension Hawkr_Seller_V1alpha1_CreatePaymentOnboardingSessionRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CreatePaymentOnboardingSessionRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}destination\0\u{3}embedded_runtimes\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}store_id\0\u{1}destination\0\u{3}embedded_runtimes\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -8835,24 +9370,29 @@ nonisolated extension Hawkr_Seller_V1alpha1_CreatePaymentOnboardingSessionReques
       // allocates stack space for every case branch when no optimizations are
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
-      case 1: try { try decoder.decodeSingularEnumField(value: &self.destination) }()
-      case 2: try { try decoder.decodeRepeatedEnumField(value: &self.embeddedRuntimes) }()
+      case 1: try { try decoder.decodeSingularStringField(value: &self.storeID) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.destination) }()
+      case 3: try { try decoder.decodeRepeatedEnumField(value: &self.embeddedRuntimes) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.storeID.isEmpty {
+      try visitor.visitSingularStringField(value: self.storeID, fieldNumber: 1)
+    }
     if self.destination != .unspecified {
-      try visitor.visitSingularEnumField(value: self.destination, fieldNumber: 1)
+      try visitor.visitSingularEnumField(value: self.destination, fieldNumber: 2)
     }
     if !self.embeddedRuntimes.isEmpty {
-      try visitor.visitPackedEnumField(value: self.embeddedRuntimes, fieldNumber: 2)
+      try visitor.visitPackedEnumField(value: self.embeddedRuntimes, fieldNumber: 3)
     }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hawkr_Seller_V1alpha1_CreatePaymentOnboardingSessionRequest, rhs: Hawkr_Seller_V1alpha1_CreatePaymentOnboardingSessionRequest) -> Bool {
+    if lhs.storeID != rhs.storeID {return false}
     if lhs.destination != rhs.destination {return false}
     if lhs.embeddedRuntimes != rhs.embeddedRuntimes {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
@@ -11338,6 +11878,902 @@ nonisolated extension Hawkr_Seller_V1alpha1_BlockedBuyer: SwiftProtobuf.Message,
   public static func ==(lhs: Hawkr_Seller_V1alpha1_BlockedBuyer, rhs: Hawkr_Seller_V1alpha1_BlockedBuyer) -> Bool {
     if lhs._buyer != rhs._buyer {return false}
     if lhs._createTime != rhs._createTime {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_PayoutStore: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PayoutStore"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}store_id\0\u{3}store_name\0\u{1}status\0\u{3}payment_account\0\u{3}payment_task\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.storeID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.storeName) }()
+      case 3: try { try decoder.decodeSingularEnumField(value: &self.status) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._paymentAccount) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._paymentTask) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.storeID.isEmpty {
+      try visitor.visitSingularStringField(value: self.storeID, fieldNumber: 1)
+    }
+    if !self.storeName.isEmpty {
+      try visitor.visitSingularStringField(value: self.storeName, fieldNumber: 2)
+    }
+    if self.status != .unspecified {
+      try visitor.visitSingularEnumField(value: self.status, fieldNumber: 3)
+    }
+    try { if let v = self._paymentAccount {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    try { if let v = self._paymentTask {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_PayoutStore, rhs: Hawkr_Seller_V1alpha1_PayoutStore) -> Bool {
+    if lhs.storeID != rhs.storeID {return false}
+    if lhs.storeName != rhs.storeName {return false}
+    if lhs.status != rhs.status {return false}
+    if lhs._paymentAccount != rhs._paymentAccount {return false}
+    if lhs._paymentTask != rhs._paymentTask {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_GetMyPayoutStoresRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetMyPayoutStoresRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_GetMyPayoutStoresRequest, rhs: Hawkr_Seller_V1alpha1_GetMyPayoutStoresRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_GetMyPayoutStoresResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetMyPayoutStoresResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}stores\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.stores) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.stores.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.stores, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_GetMyPayoutStoresResponse, rhs: Hawkr_Seller_V1alpha1_GetMyPayoutStoresResponse) -> Bool {
+    if lhs.stores != rhs.stores {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_PendingAmount: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PendingAmount"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}hold_reason\0\u{1}amount\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularEnumField(value: &self.holdReason) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._amount) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if self.holdReason != .unspecified {
+      try visitor.visitSingularEnumField(value: self.holdReason, fieldNumber: 1)
+    }
+    try { if let v = self._amount {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_PendingAmount, rhs: Hawkr_Seller_V1alpha1_PendingAmount) -> Bool {
+    if lhs.holdReason != rhs.holdReason {return false}
+    if lhs._amount != rhs._amount {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_EarningsBalance: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".EarningsBalance"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}processing_amount\0\u{3}pending_amount\0\u{3}pending_amounts\0\u{3}held_amount\0\u{3}owed_back_amount\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._processingAmount) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._pendingAmount) }()
+      case 3: try { try decoder.decodeRepeatedMessageField(value: &self.pendingAmounts) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._heldAmount) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._owedBackAmount) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._processingAmount {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    try { if let v = self._pendingAmount {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    if !self.pendingAmounts.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.pendingAmounts, fieldNumber: 3)
+    }
+    try { if let v = self._heldAmount {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    try { if let v = self._owedBackAmount {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_EarningsBalance, rhs: Hawkr_Seller_V1alpha1_EarningsBalance) -> Bool {
+    if lhs._processingAmount != rhs._processingAmount {return false}
+    if lhs._pendingAmount != rhs._pendingAmount {return false}
+    if lhs.pendingAmounts != rhs.pendingAmounts {return false}
+    if lhs._heldAmount != rhs._heldAmount {return false}
+    if lhs._owedBackAmount != rhs._owedBackAmount {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_GetMyEarningsBalancesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetMyEarningsBalancesRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}store_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.storeID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.storeID.isEmpty {
+      try visitor.visitSingularStringField(value: self.storeID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_GetMyEarningsBalancesRequest, rhs: Hawkr_Seller_V1alpha1_GetMyEarningsBalancesRequest) -> Bool {
+    if lhs.storeID != rhs.storeID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_GetMyEarningsBalancesResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetMyEarningsBalancesResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}balances\0\u{3}unknown_order_count\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.balances) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.unknownOrderCount) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.balances.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.balances, fieldNumber: 1)
+    }
+    if self.unknownOrderCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.unknownOrderCount, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_GetMyEarningsBalancesResponse, rhs: Hawkr_Seller_V1alpha1_GetMyEarningsBalancesResponse) -> Bool {
+    if lhs.balances != rhs.balances {return false}
+    if lhs.unknownOrderCount != rhs.unknownOrderCount {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_EarningsSummary: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".EarningsSummary"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}order_payment_amount\0\u{3}fee_amount\0\u{3}refund_amount\0\u{3}dispute_amount\0\u{3}platform_covered_amount\0\u{3}net_amount\0\u{3}transferred_amount\0")
+
+  fileprivate class _StorageClass {
+    var _orderPaymentAmount: Google_Type_Money? = nil
+    var _feeAmount: Google_Type_Money? = nil
+    var _refundAmount: Google_Type_Money? = nil
+    var _disputeAmount: Google_Type_Money? = nil
+    var _platformCoveredAmount: Google_Type_Money? = nil
+    var _netAmount: Google_Type_Money? = nil
+    var _transferredAmount: Google_Type_Money? = nil
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _orderPaymentAmount = source._orderPaymentAmount
+      _feeAmount = source._feeAmount
+      _refundAmount = source._refundAmount
+      _disputeAmount = source._disputeAmount
+      _platformCoveredAmount = source._platformCoveredAmount
+      _netAmount = source._netAmount
+      _transferredAmount = source._transferredAmount
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularMessageField(value: &_storage._orderPaymentAmount) }()
+        case 2: try { try decoder.decodeSingularMessageField(value: &_storage._feeAmount) }()
+        case 3: try { try decoder.decodeSingularMessageField(value: &_storage._refundAmount) }()
+        case 4: try { try decoder.decodeSingularMessageField(value: &_storage._disputeAmount) }()
+        case 5: try { try decoder.decodeSingularMessageField(value: &_storage._platformCoveredAmount) }()
+        case 6: try { try decoder.decodeSingularMessageField(value: &_storage._netAmount) }()
+        case 7: try { try decoder.decodeSingularMessageField(value: &_storage._transferredAmount) }()
+        default: break
+        }
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      try { if let v = _storage._orderPaymentAmount {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+      } }()
+      try { if let v = _storage._feeAmount {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+      } }()
+      try { if let v = _storage._refundAmount {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+      } }()
+      try { if let v = _storage._disputeAmount {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+      } }()
+      try { if let v = _storage._platformCoveredAmount {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+      } }()
+      try { if let v = _storage._netAmount {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+      } }()
+      try { if let v = _storage._transferredAmount {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+      } }()
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_EarningsSummary, rhs: Hawkr_Seller_V1alpha1_EarningsSummary) -> Bool {
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._orderPaymentAmount != rhs_storage._orderPaymentAmount {return false}
+        if _storage._feeAmount != rhs_storage._feeAmount {return false}
+        if _storage._refundAmount != rhs_storage._refundAmount {return false}
+        if _storage._disputeAmount != rhs_storage._disputeAmount {return false}
+        if _storage._platformCoveredAmount != rhs_storage._platformCoveredAmount {return false}
+        if _storage._netAmount != rhs_storage._netAmount {return false}
+        if _storage._transferredAmount != rhs_storage._transferredAmount {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_GetMyEarningsSummaryRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetMyEarningsSummaryRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}store_id\0\u{1}year\0\u{1}month\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.storeID) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.year) }()
+      case 3: try { try decoder.decodeSingularInt32Field(value: &self.month) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.storeID.isEmpty {
+      try visitor.visitSingularStringField(value: self.storeID, fieldNumber: 1)
+    }
+    if self.year != 0 {
+      try visitor.visitSingularInt32Field(value: self.year, fieldNumber: 2)
+    }
+    if self.month != 0 {
+      try visitor.visitSingularInt32Field(value: self.month, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_GetMyEarningsSummaryRequest, rhs: Hawkr_Seller_V1alpha1_GetMyEarningsSummaryRequest) -> Bool {
+    if lhs.storeID != rhs.storeID {return false}
+    if lhs.year != rhs.year {return false}
+    if lhs.month != rhs.month {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_GetMyEarningsSummaryResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetMyEarningsSummaryResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}summaries\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.summaries) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.summaries.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.summaries, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_GetMyEarningsSummaryResponse, rhs: Hawkr_Seller_V1alpha1_GetMyEarningsSummaryResponse) -> Bool {
+    if lhs.summaries != rhs.summaries {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_EarningsEntry: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".EarningsEntry"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}source\0\u{1}kind\0\u{3}order_no\0\u{3}gross_amount\0\u{3}fee_amount\0\u{3}net_amount\0\u{3}order_amount\0\u{3}record_time\0\u{3}occur_time\0")
+
+  fileprivate class _StorageClass {
+    var _id: String = String()
+    var _source: Hawkr_Payment_V1alpha1_EarningsEntrySource = .unspecified
+    var _kind: Hawkr_Payment_V1alpha1_EarningsEntryKind = .unspecified
+    var _orderNo: String = String()
+    var _grossAmount: Google_Type_Money? = nil
+    var _feeAmount: Google_Type_Money? = nil
+    var _netAmount: Google_Type_Money? = nil
+    var _orderAmount: Google_Type_Money? = nil
+    var _recordTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    var _occurTime: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _id = source._id
+      _source = source._source
+      _kind = source._kind
+      _orderNo = source._orderNo
+      _grossAmount = source._grossAmount
+      _feeAmount = source._feeAmount
+      _netAmount = source._netAmount
+      _orderAmount = source._orderAmount
+      _recordTime = source._recordTime
+      _occurTime = source._occurTime
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularStringField(value: &_storage._id) }()
+        case 2: try { try decoder.decodeSingularEnumField(value: &_storage._source) }()
+        case 3: try { try decoder.decodeSingularEnumField(value: &_storage._kind) }()
+        case 4: try { try decoder.decodeSingularStringField(value: &_storage._orderNo) }()
+        case 5: try { try decoder.decodeSingularMessageField(value: &_storage._grossAmount) }()
+        case 6: try { try decoder.decodeSingularMessageField(value: &_storage._feeAmount) }()
+        case 7: try { try decoder.decodeSingularMessageField(value: &_storage._netAmount) }()
+        case 8: try { try decoder.decodeSingularMessageField(value: &_storage._orderAmount) }()
+        case 9: try { try decoder.decodeSingularMessageField(value: &_storage._recordTime) }()
+        case 10: try { try decoder.decodeSingularMessageField(value: &_storage._occurTime) }()
+        default: break
+        }
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if !_storage._id.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._id, fieldNumber: 1)
+      }
+      if _storage._source != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._source, fieldNumber: 2)
+      }
+      if _storage._kind != .unspecified {
+        try visitor.visitSingularEnumField(value: _storage._kind, fieldNumber: 3)
+      }
+      if !_storage._orderNo.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._orderNo, fieldNumber: 4)
+      }
+      try { if let v = _storage._grossAmount {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+      } }()
+      try { if let v = _storage._feeAmount {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+      } }()
+      try { if let v = _storage._netAmount {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+      } }()
+      try { if let v = _storage._orderAmount {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+      } }()
+      try { if let v = _storage._recordTime {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
+      } }()
+      try { if let v = _storage._occurTime {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+      } }()
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_EarningsEntry, rhs: Hawkr_Seller_V1alpha1_EarningsEntry) -> Bool {
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._id != rhs_storage._id {return false}
+        if _storage._source != rhs_storage._source {return false}
+        if _storage._kind != rhs_storage._kind {return false}
+        if _storage._orderNo != rhs_storage._orderNo {return false}
+        if _storage._grossAmount != rhs_storage._grossAmount {return false}
+        if _storage._feeAmount != rhs_storage._feeAmount {return false}
+        if _storage._netAmount != rhs_storage._netAmount {return false}
+        if _storage._orderAmount != rhs_storage._orderAmount {return false}
+        if _storage._recordTime != rhs_storage._recordTime {return false}
+        if _storage._occurTime != rhs_storage._occurTime {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_ListMyEarningsEntriesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListMyEarningsEntriesRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}store_id\0\u{3}page_size\0\u{3}page_token\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.storeID) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.pageSize) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.pageToken) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.storeID.isEmpty {
+      try visitor.visitSingularStringField(value: self.storeID, fieldNumber: 1)
+    }
+    if self.pageSize != 0 {
+      try visitor.visitSingularInt32Field(value: self.pageSize, fieldNumber: 2)
+    }
+    if !self.pageToken.isEmpty {
+      try visitor.visitSingularStringField(value: self.pageToken, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_ListMyEarningsEntriesRequest, rhs: Hawkr_Seller_V1alpha1_ListMyEarningsEntriesRequest) -> Bool {
+    if lhs.storeID != rhs.storeID {return false}
+    if lhs.pageSize != rhs.pageSize {return false}
+    if lhs.pageToken != rhs.pageToken {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_ListMyEarningsEntriesResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListMyEarningsEntriesResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}entries\0\u{3}next_page_token\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.entries) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.nextPageToken) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.entries.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.entries, fieldNumber: 1)
+    }
+    if !self.nextPageToken.isEmpty {
+      try visitor.visitSingularStringField(value: self.nextPageToken, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_ListMyEarningsEntriesResponse, rhs: Hawkr_Seller_V1alpha1_ListMyEarningsEntriesResponse) -> Bool {
+    if lhs.entries != rhs.entries {return false}
+    if lhs.nextPageToken != rhs.nextPageToken {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_PayoutTransfer: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PayoutTransfer"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}kind\0\u{3}order_no\0\u{1}amount\0\u{3}transfer_time\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularEnumField(value: &self.kind) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.orderNo) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._amount) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._transferTime) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if self.kind != .unspecified {
+      try visitor.visitSingularEnumField(value: self.kind, fieldNumber: 2)
+    }
+    if !self.orderNo.isEmpty {
+      try visitor.visitSingularStringField(value: self.orderNo, fieldNumber: 3)
+    }
+    try { if let v = self._amount {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    try { if let v = self._transferTime {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_PayoutTransfer, rhs: Hawkr_Seller_V1alpha1_PayoutTransfer) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.kind != rhs.kind {return false}
+    if lhs.orderNo != rhs.orderNo {return false}
+    if lhs._amount != rhs._amount {return false}
+    if lhs._transferTime != rhs._transferTime {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_ListMyPayoutTransfersRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListMyPayoutTransfersRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}store_id\0\u{3}page_size\0\u{3}page_token\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.storeID) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.pageSize) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.pageToken) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.storeID.isEmpty {
+      try visitor.visitSingularStringField(value: self.storeID, fieldNumber: 1)
+    }
+    if self.pageSize != 0 {
+      try visitor.visitSingularInt32Field(value: self.pageSize, fieldNumber: 2)
+    }
+    if !self.pageToken.isEmpty {
+      try visitor.visitSingularStringField(value: self.pageToken, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_ListMyPayoutTransfersRequest, rhs: Hawkr_Seller_V1alpha1_ListMyPayoutTransfersRequest) -> Bool {
+    if lhs.storeID != rhs.storeID {return false}
+    if lhs.pageSize != rhs.pageSize {return false}
+    if lhs.pageToken != rhs.pageToken {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_ListMyPayoutTransfersResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ListMyPayoutTransfersResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}transfers\0\u{3}next_page_token\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.transfers) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.nextPageToken) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.transfers.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.transfers, fieldNumber: 1)
+    }
+    if !self.nextPageToken.isEmpty {
+      try visitor.visitSingularStringField(value: self.nextPageToken, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_ListMyPayoutTransfersResponse, rhs: Hawkr_Seller_V1alpha1_ListMyPayoutTransfersResponse) -> Bool {
+    if lhs.transfers != rhs.transfers {return false}
+    if lhs.nextPageToken != rhs.nextPageToken {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_CreatePayoutViewSessionRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CreatePayoutViewSessionRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}store_id\0\u{3}embedded_runtimes\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.storeID) }()
+      case 2: try { try decoder.decodeRepeatedEnumField(value: &self.embeddedRuntimes) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.storeID.isEmpty {
+      try visitor.visitSingularStringField(value: self.storeID, fieldNumber: 1)
+    }
+    if !self.embeddedRuntimes.isEmpty {
+      try visitor.visitPackedEnumField(value: self.embeddedRuntimes, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_CreatePayoutViewSessionRequest, rhs: Hawkr_Seller_V1alpha1_CreatePayoutViewSessionRequest) -> Bool {
+    if lhs.storeID != rhs.storeID {return false}
+    if lhs.embeddedRuntimes != rhs.embeddedRuntimes {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_CreatePayoutViewSessionResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".CreatePayoutViewSessionResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}stripe\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try {
+        var v: Hawkr_Seller_V1alpha1_StripePayoutView?
+        var hadOneofValue = false
+        if let current = self.provider {
+          hadOneofValue = true
+          if case .stripe(let m) = current {v = m; self.provider = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.provider = .stripe(v)
+        }
+      }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if case .stripe(let v)? = self.provider {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_CreatePayoutViewSessionResponse, rhs: Hawkr_Seller_V1alpha1_CreatePayoutViewSessionResponse) -> Bool {
+    if lhs.provider != rhs.provider {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hawkr_Seller_V1alpha1_StripePayoutView: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".StripePayoutView"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}client_secret\0\u{3}publishable_key\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.clientSecret) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.publishableKey) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.clientSecret.isEmpty {
+      try visitor.visitSingularStringField(value: self.clientSecret, fieldNumber: 1)
+    }
+    if !self.publishableKey.isEmpty {
+      try visitor.visitSingularStringField(value: self.publishableKey, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hawkr_Seller_V1alpha1_StripePayoutView, rhs: Hawkr_Seller_V1alpha1_StripePayoutView) -> Bool {
+    if lhs.clientSecret != rhs.clientSecret {return false}
+    if lhs.publishableKey != rhs.publishableKey {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

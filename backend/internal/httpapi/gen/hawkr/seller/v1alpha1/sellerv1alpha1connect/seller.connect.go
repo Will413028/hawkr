@@ -129,6 +129,24 @@ const (
 	// SellerAppServiceLookupBusinessRegistrationProcedure is the fully-qualified name of the
 	// SellerAppService's LookupBusinessRegistration RPC.
 	SellerAppServiceLookupBusinessRegistrationProcedure = "/hawkr.seller.v1alpha1.SellerAppService/LookupBusinessRegistration"
+	// SellerAppServiceGetMyPayoutStoresProcedure is the fully-qualified name of the SellerAppService's
+	// GetMyPayoutStores RPC.
+	SellerAppServiceGetMyPayoutStoresProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyPayoutStores"
+	// SellerAppServiceGetMyEarningsBalancesProcedure is the fully-qualified name of the
+	// SellerAppService's GetMyEarningsBalances RPC.
+	SellerAppServiceGetMyEarningsBalancesProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyEarningsBalances"
+	// SellerAppServiceGetMyEarningsSummaryProcedure is the fully-qualified name of the
+	// SellerAppService's GetMyEarningsSummary RPC.
+	SellerAppServiceGetMyEarningsSummaryProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyEarningsSummary"
+	// SellerAppServiceListMyEarningsEntriesProcedure is the fully-qualified name of the
+	// SellerAppService's ListMyEarningsEntries RPC.
+	SellerAppServiceListMyEarningsEntriesProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ListMyEarningsEntries"
+	// SellerAppServiceListMyPayoutTransfersProcedure is the fully-qualified name of the
+	// SellerAppService's ListMyPayoutTransfers RPC.
+	SellerAppServiceListMyPayoutTransfersProcedure = "/hawkr.seller.v1alpha1.SellerAppService/ListMyPayoutTransfers"
+	// SellerAppServiceCreatePayoutViewSessionProcedure is the fully-qualified name of the
+	// SellerAppService's CreatePayoutViewSession RPC.
+	SellerAppServiceCreatePayoutViewSessionProcedure = "/hawkr.seller.v1alpha1.SellerAppService/CreatePayoutViewSession"
 	// SellerAppServiceGetMyClosedStorePayoutsProcedure is the fully-qualified name of the
 	// SellerAppService's GetMyClosedStorePayouts RPC.
 	SellerAppServiceGetMyClosedStorePayoutsProcedure = "/hawkr.seller.v1alpha1.SellerAppService/GetMyClosedStorePayouts"
@@ -206,11 +224,10 @@ type SellerAppServiceClient interface {
 	// 只讓該項是 UNKNOWN，方法本身不因此失敗。只讀本地的狀態，不呼叫金流商；要最新的收款帳戶狀態先呼叫 RefreshMyPaymentAccount 再讀。
 	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀（client 以 GetMyStore 的停權狀態導向公告頁），已關閉的店家回 not_found。
 	GetMyOnboarding(context.Context, *connect.Request[v1alpha1.GetMyOnboardingRequest]) (*connect.Response[v1alpha1.GetMyOnboardingResponse], error)
-	// RefreshMyPaymentAccount 同步向金流商重讀呼叫者店家的收款帳戶並更新快取（之後讀 GetMyOnboarding）。client 自動呼叫：進入認證頁、從金流商的開通頁面回來、App 回到前景時，賣家沒有手動重新整理的按鈕。
+	// RefreshMyPaymentAccount 同步向金流商重讀指定店家的收款帳戶並更新快取（之後讀 GetMyOnboarding）。client 自動呼叫：進入認證頁、從金流商的開通頁面回來、App 回到前景時，賣家沒有手動重新整理的按鈕。
 	// 同一帳戶上次讀取在 10 秒內就不呼叫金流商：快取已經涵蓋那次讀取就直接成功；那次讀取失敗或還在進行中就回 resource_exhausted，
 	// 帶 google.rpc.RetryInfo（窗的剩餘時間，至少 1 秒），client 照它重試，不會把失敗當成成功。還沒有外部帳戶時什麼都不做、回成功；
 	// 沒有設定收款開通回 failed_precondition。金流商暫時讀不到回 unavailable（client 可以重試）；金流商沒有這個帳戶回 failed_precondition。
-	// 需要賣家能力 CAP_STOREFRONT_WRITE（會呼叫金流商，是店面設定的一部分）：停權與等待刪除的店家回 permission_denied（SELLER_SUSPENDED）與 failed_precondition。
 	// 重複呼叫與一次的結果相同，所以是 IDEMPOTENT，可以自動重試。
 	RefreshMyPaymentAccount(context.Context, *connect.Request[v1alpha1.RefreshMyPaymentAccountRequest]) (*connect.Response[v1alpha1.RefreshMyPaymentAccountResponse], error)
 	// UpdateMyStore 修改店家資料的欄位（update_mask），含 logo 與封面（logo_staged_token、
@@ -259,14 +276,13 @@ type SellerAppServiceClient interface {
 	SubmitKYC(context.Context, *connect.Request[v1alpha1.SubmitKYCRequest]) (*connect.Response[v1alpha1.SubmitKYCResponse], error)
 	// CancelKYC 取消草稿或審核中的申請；取消之後可以重新建立。
 	CancelKYC(context.Context, *connect.Request[v1alpha1.CancelKYCRequest]) (*connect.Response[v1alpha1.CancelKYCResponse], error)
-	// GetMyPaymentAccount 回傳呼叫者店家的收款帳戶：中立的狀態（PaymentAccountStatus）、撥款能力是否啟用、最近一次讀取的時間。
+	// GetMyPaymentAccount 回傳指定店家的收款帳戶：中立的狀態（PaymentAccountStatus）、撥款能力是否啟用、最近一次讀取的時間。
 	// 店家還沒有收款帳戶（平台審核還沒核准，或沒有設定收款開通）時回 not_found。
 	GetMyPaymentAccount(context.Context, *connect.Request[v1alpha1.GetMyPaymentAccountRequest]) (*connect.Response[v1alpha1.GetMyPaymentAccountResponse], error)
-	// GetMyOrderEarnings 回傳呼叫者店家一張訂單的淨額（成功的轉帳減收回）與尚未轉入或待收回的金額，給訂單詳情頁。
-	// 訂單不是呼叫者店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何轉帳時淨額為 0。
-	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
+	// GetMyOrderEarnings 回傳指定店家一張訂單的淨額（成功的轉帳減收回）與尚未轉入或待收回的金額，給訂單詳情頁。
+	// 訂單不是該店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何轉帳時淨額為 0。
 	GetMyOrderEarnings(context.Context, *connect.Request[v1alpha1.GetMyOrderEarningsRequest]) (*connect.Response[v1alpha1.GetMyOrderEarningsResponse], error)
-	// CreatePaymentOnboardingSession 為呼叫者店家的收款帳戶產生開通 session。回應是兩種互斥的 session 之一：託管連結（hosted，金流商的一次性、
+	// CreatePaymentOnboardingSession 為指定店家的收款帳戶產生開通 session。回應是兩種互斥的 session 之一：託管連結（hosted，金流商的一次性、
 	// 短效連結，賣家開瀏覽器完成後回到 destination 與請求語系（Accept-Language）決定的頁面；連結過期時回到同一目的地的重新取得入口），或內嵌元件
 	// （embedded，初始化元件用的憑證）。只有帳戶的收款方式是平台收件、金流商支援、而且 embedded_runtimes 含對應的執行環境時才回內嵌，其餘一律回託管連結。
 	// 外部帳戶還沒有建立（狀態是 NOT_CREATED）、帳戶已被停用（DISABLED）或沒有設定收款開通時回 failed_precondition。每次呼叫都產生新的 session，不冪等。
@@ -275,6 +291,12 @@ type SellerAppServiceClient interface {
 	// 回應沒有 registration；資料來源暫時無法使用回 unavailable，畫面退回手動填寫。每個帳號每分鐘最多查 10 次，超過回
 	// resource_exhausted（帶 RetryInfo）。
 	LookupBusinessRegistration(context.Context, *connect.Request[v1alpha1.LookupBusinessRegistrationRequest]) (*connect.Response[v1alpha1.LookupBusinessRegistrationResponse], error)
+	GetMyPayoutStores(context.Context, *connect.Request[v1alpha1.GetMyPayoutStoresRequest]) (*connect.Response[v1alpha1.GetMyPayoutStoresResponse], error)
+	GetMyEarningsBalances(context.Context, *connect.Request[v1alpha1.GetMyEarningsBalancesRequest]) (*connect.Response[v1alpha1.GetMyEarningsBalancesResponse], error)
+	GetMyEarningsSummary(context.Context, *connect.Request[v1alpha1.GetMyEarningsSummaryRequest]) (*connect.Response[v1alpha1.GetMyEarningsSummaryResponse], error)
+	ListMyEarningsEntries(context.Context, *connect.Request[v1alpha1.ListMyEarningsEntriesRequest]) (*connect.Response[v1alpha1.ListMyEarningsEntriesResponse], error)
+	ListMyPayoutTransfers(context.Context, *connect.Request[v1alpha1.ListMyPayoutTransfersRequest]) (*connect.Response[v1alpha1.ListMyPayoutTransfersResponse], error)
+	CreatePayoutViewSession(context.Context, *connect.Request[v1alpha1.CreatePayoutViewSessionRequest]) (*connect.Response[v1alpha1.CreatePayoutViewSessionResponse], error)
 	GetMyClosedStorePayouts(context.Context, *connect.Request[v1alpha1.GetMyClosedStorePayoutsRequest]) (*connect.Response[v1alpha1.GetMyClosedStorePayoutsResponse], error)
 	CreateClosedStorePaymentOnboardingSession(context.Context, *connect.Request[v1alpha1.CreateClosedStorePaymentOnboardingSessionRequest]) (*connect.Response[v1alpha1.CreateClosedStorePaymentOnboardingSessionResponse], error)
 	RefreshClosedStorePaymentAccount(context.Context, *connect.Request[v1alpha1.RefreshClosedStorePaymentAccountRequest]) (*connect.Response[v1alpha1.RefreshClosedStorePaymentAccountResponse], error)
@@ -519,6 +541,47 @@ func NewSellerAppServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(sellerAppServiceMethods.ByName("LookupBusinessRegistration")),
 			connect.WithClientOptions(opts...),
 		),
+		getMyPayoutStores: connect.NewClient[v1alpha1.GetMyPayoutStoresRequest, v1alpha1.GetMyPayoutStoresResponse](
+			httpClient,
+			baseURL+SellerAppServiceGetMyPayoutStoresProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("GetMyPayoutStores")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getMyEarningsBalances: connect.NewClient[v1alpha1.GetMyEarningsBalancesRequest, v1alpha1.GetMyEarningsBalancesResponse](
+			httpClient,
+			baseURL+SellerAppServiceGetMyEarningsBalancesProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("GetMyEarningsBalances")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getMyEarningsSummary: connect.NewClient[v1alpha1.GetMyEarningsSummaryRequest, v1alpha1.GetMyEarningsSummaryResponse](
+			httpClient,
+			baseURL+SellerAppServiceGetMyEarningsSummaryProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("GetMyEarningsSummary")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listMyEarningsEntries: connect.NewClient[v1alpha1.ListMyEarningsEntriesRequest, v1alpha1.ListMyEarningsEntriesResponse](
+			httpClient,
+			baseURL+SellerAppServiceListMyEarningsEntriesProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("ListMyEarningsEntries")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listMyPayoutTransfers: connect.NewClient[v1alpha1.ListMyPayoutTransfersRequest, v1alpha1.ListMyPayoutTransfersResponse](
+			httpClient,
+			baseURL+SellerAppServiceListMyPayoutTransfersProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("ListMyPayoutTransfers")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		createPayoutViewSession: connect.NewClient[v1alpha1.CreatePayoutViewSessionRequest, v1alpha1.CreatePayoutViewSessionResponse](
+			httpClient,
+			baseURL+SellerAppServiceCreatePayoutViewSessionProcedure,
+			connect.WithSchema(sellerAppServiceMethods.ByName("CreatePayoutViewSession")),
+			connect.WithClientOptions(opts...),
+		),
 		getMyClosedStorePayouts: connect.NewClient[v1alpha1.GetMyClosedStorePayoutsRequest, v1alpha1.GetMyClosedStorePayoutsResponse](
 			httpClient,
 			baseURL+SellerAppServiceGetMyClosedStorePayoutsProcedure,
@@ -647,6 +710,12 @@ type sellerAppServiceClient struct {
 	getMyOrderEarnings                        *connect.Client[v1alpha1.GetMyOrderEarningsRequest, v1alpha1.GetMyOrderEarningsResponse]
 	createPaymentOnboardingSession            *connect.Client[v1alpha1.CreatePaymentOnboardingSessionRequest, v1alpha1.CreatePaymentOnboardingSessionResponse]
 	lookupBusinessRegistration                *connect.Client[v1alpha1.LookupBusinessRegistrationRequest, v1alpha1.LookupBusinessRegistrationResponse]
+	getMyPayoutStores                         *connect.Client[v1alpha1.GetMyPayoutStoresRequest, v1alpha1.GetMyPayoutStoresResponse]
+	getMyEarningsBalances                     *connect.Client[v1alpha1.GetMyEarningsBalancesRequest, v1alpha1.GetMyEarningsBalancesResponse]
+	getMyEarningsSummary                      *connect.Client[v1alpha1.GetMyEarningsSummaryRequest, v1alpha1.GetMyEarningsSummaryResponse]
+	listMyEarningsEntries                     *connect.Client[v1alpha1.ListMyEarningsEntriesRequest, v1alpha1.ListMyEarningsEntriesResponse]
+	listMyPayoutTransfers                     *connect.Client[v1alpha1.ListMyPayoutTransfersRequest, v1alpha1.ListMyPayoutTransfersResponse]
+	createPayoutViewSession                   *connect.Client[v1alpha1.CreatePayoutViewSessionRequest, v1alpha1.CreatePayoutViewSessionResponse]
 	getMyClosedStorePayouts                   *connect.Client[v1alpha1.GetMyClosedStorePayoutsRequest, v1alpha1.GetMyClosedStorePayoutsResponse]
 	createClosedStorePaymentOnboardingSession *connect.Client[v1alpha1.CreateClosedStorePaymentOnboardingSessionRequest, v1alpha1.CreateClosedStorePaymentOnboardingSessionResponse]
 	refreshClosedStorePaymentAccount          *connect.Client[v1alpha1.RefreshClosedStorePaymentAccountRequest, v1alpha1.RefreshClosedStorePaymentAccountResponse]
@@ -810,6 +879,36 @@ func (c *sellerAppServiceClient) LookupBusinessRegistration(ctx context.Context,
 	return c.lookupBusinessRegistration.CallUnary(ctx, req)
 }
 
+// GetMyPayoutStores calls hawkr.seller.v1alpha1.SellerAppService.GetMyPayoutStores.
+func (c *sellerAppServiceClient) GetMyPayoutStores(ctx context.Context, req *connect.Request[v1alpha1.GetMyPayoutStoresRequest]) (*connect.Response[v1alpha1.GetMyPayoutStoresResponse], error) {
+	return c.getMyPayoutStores.CallUnary(ctx, req)
+}
+
+// GetMyEarningsBalances calls hawkr.seller.v1alpha1.SellerAppService.GetMyEarningsBalances.
+func (c *sellerAppServiceClient) GetMyEarningsBalances(ctx context.Context, req *connect.Request[v1alpha1.GetMyEarningsBalancesRequest]) (*connect.Response[v1alpha1.GetMyEarningsBalancesResponse], error) {
+	return c.getMyEarningsBalances.CallUnary(ctx, req)
+}
+
+// GetMyEarningsSummary calls hawkr.seller.v1alpha1.SellerAppService.GetMyEarningsSummary.
+func (c *sellerAppServiceClient) GetMyEarningsSummary(ctx context.Context, req *connect.Request[v1alpha1.GetMyEarningsSummaryRequest]) (*connect.Response[v1alpha1.GetMyEarningsSummaryResponse], error) {
+	return c.getMyEarningsSummary.CallUnary(ctx, req)
+}
+
+// ListMyEarningsEntries calls hawkr.seller.v1alpha1.SellerAppService.ListMyEarningsEntries.
+func (c *sellerAppServiceClient) ListMyEarningsEntries(ctx context.Context, req *connect.Request[v1alpha1.ListMyEarningsEntriesRequest]) (*connect.Response[v1alpha1.ListMyEarningsEntriesResponse], error) {
+	return c.listMyEarningsEntries.CallUnary(ctx, req)
+}
+
+// ListMyPayoutTransfers calls hawkr.seller.v1alpha1.SellerAppService.ListMyPayoutTransfers.
+func (c *sellerAppServiceClient) ListMyPayoutTransfers(ctx context.Context, req *connect.Request[v1alpha1.ListMyPayoutTransfersRequest]) (*connect.Response[v1alpha1.ListMyPayoutTransfersResponse], error) {
+	return c.listMyPayoutTransfers.CallUnary(ctx, req)
+}
+
+// CreatePayoutViewSession calls hawkr.seller.v1alpha1.SellerAppService.CreatePayoutViewSession.
+func (c *sellerAppServiceClient) CreatePayoutViewSession(ctx context.Context, req *connect.Request[v1alpha1.CreatePayoutViewSessionRequest]) (*connect.Response[v1alpha1.CreatePayoutViewSessionResponse], error) {
+	return c.createPayoutViewSession.CallUnary(ctx, req)
+}
+
 // GetMyClosedStorePayouts calls hawkr.seller.v1alpha1.SellerAppService.GetMyClosedStorePayouts.
 func (c *sellerAppServiceClient) GetMyClosedStorePayouts(ctx context.Context, req *connect.Request[v1alpha1.GetMyClosedStorePayoutsRequest]) (*connect.Response[v1alpha1.GetMyClosedStorePayoutsResponse], error) {
 	return c.getMyClosedStorePayouts.CallUnary(ctx, req)
@@ -902,11 +1001,10 @@ type SellerAppServiceHandler interface {
 	// 只讓該項是 UNKNOWN，方法本身不因此失敗。只讀本地的狀態，不呼叫金流商；要最新的收款帳戶狀態先呼叫 RefreshMyPaymentAccount 再讀。
 	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀（client 以 GetMyStore 的停權狀態導向公告頁），已關閉的店家回 not_found。
 	GetMyOnboarding(context.Context, *connect.Request[v1alpha1.GetMyOnboardingRequest]) (*connect.Response[v1alpha1.GetMyOnboardingResponse], error)
-	// RefreshMyPaymentAccount 同步向金流商重讀呼叫者店家的收款帳戶並更新快取（之後讀 GetMyOnboarding）。client 自動呼叫：進入認證頁、從金流商的開通頁面回來、App 回到前景時，賣家沒有手動重新整理的按鈕。
+	// RefreshMyPaymentAccount 同步向金流商重讀指定店家的收款帳戶並更新快取（之後讀 GetMyOnboarding）。client 自動呼叫：進入認證頁、從金流商的開通頁面回來、App 回到前景時，賣家沒有手動重新整理的按鈕。
 	// 同一帳戶上次讀取在 10 秒內就不呼叫金流商：快取已經涵蓋那次讀取就直接成功；那次讀取失敗或還在進行中就回 resource_exhausted，
 	// 帶 google.rpc.RetryInfo（窗的剩餘時間，至少 1 秒），client 照它重試，不會把失敗當成成功。還沒有外部帳戶時什麼都不做、回成功；
 	// 沒有設定收款開通回 failed_precondition。金流商暫時讀不到回 unavailable（client 可以重試）；金流商沒有這個帳戶回 failed_precondition。
-	// 需要賣家能力 CAP_STOREFRONT_WRITE（會呼叫金流商，是店面設定的一部分）：停權與等待刪除的店家回 permission_denied（SELLER_SUSPENDED）與 failed_precondition。
 	// 重複呼叫與一次的結果相同，所以是 IDEMPOTENT，可以自動重試。
 	RefreshMyPaymentAccount(context.Context, *connect.Request[v1alpha1.RefreshMyPaymentAccountRequest]) (*connect.Response[v1alpha1.RefreshMyPaymentAccountResponse], error)
 	// UpdateMyStore 修改店家資料的欄位（update_mask），含 logo 與封面（logo_staged_token、
@@ -955,14 +1053,13 @@ type SellerAppServiceHandler interface {
 	SubmitKYC(context.Context, *connect.Request[v1alpha1.SubmitKYCRequest]) (*connect.Response[v1alpha1.SubmitKYCResponse], error)
 	// CancelKYC 取消草稿或審核中的申請；取消之後可以重新建立。
 	CancelKYC(context.Context, *connect.Request[v1alpha1.CancelKYCRequest]) (*connect.Response[v1alpha1.CancelKYCResponse], error)
-	// GetMyPaymentAccount 回傳呼叫者店家的收款帳戶：中立的狀態（PaymentAccountStatus）、撥款能力是否啟用、最近一次讀取的時間。
+	// GetMyPaymentAccount 回傳指定店家的收款帳戶：中立的狀態（PaymentAccountStatus）、撥款能力是否啟用、最近一次讀取的時間。
 	// 店家還沒有收款帳戶（平台審核還沒核准，或沒有設定收款開通）時回 not_found。
 	GetMyPaymentAccount(context.Context, *connect.Request[v1alpha1.GetMyPaymentAccountRequest]) (*connect.Response[v1alpha1.GetMyPaymentAccountResponse], error)
-	// GetMyOrderEarnings 回傳呼叫者店家一張訂單的淨額（成功的轉帳減收回）與尚未轉入或待收回的金額，給訂單詳情頁。
-	// 訂單不是呼叫者店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何轉帳時淨額為 0。
-	// 需要賣家能力 CAP_ACCOUNT_SELF_READ：停權的店家照樣可以讀。
+	// GetMyOrderEarnings 回傳指定店家一張訂單的淨額（成功的轉帳減收回）與尚未轉入或待收回的金額，給訂單詳情頁。
+	// 訂單不是該店家的、或沒有付款，一律回 not_found（不洩漏存在與否）；訂單有付款但還沒有任何轉帳時淨額為 0。
 	GetMyOrderEarnings(context.Context, *connect.Request[v1alpha1.GetMyOrderEarningsRequest]) (*connect.Response[v1alpha1.GetMyOrderEarningsResponse], error)
-	// CreatePaymentOnboardingSession 為呼叫者店家的收款帳戶產生開通 session。回應是兩種互斥的 session 之一：託管連結（hosted，金流商的一次性、
+	// CreatePaymentOnboardingSession 為指定店家的收款帳戶產生開通 session。回應是兩種互斥的 session 之一：託管連結（hosted，金流商的一次性、
 	// 短效連結，賣家開瀏覽器完成後回到 destination 與請求語系（Accept-Language）決定的頁面；連結過期時回到同一目的地的重新取得入口），或內嵌元件
 	// （embedded，初始化元件用的憑證）。只有帳戶的收款方式是平台收件、金流商支援、而且 embedded_runtimes 含對應的執行環境時才回內嵌，其餘一律回託管連結。
 	// 外部帳戶還沒有建立（狀態是 NOT_CREATED）、帳戶已被停用（DISABLED）或沒有設定收款開通時回 failed_precondition。每次呼叫都產生新的 session，不冪等。
@@ -971,6 +1068,12 @@ type SellerAppServiceHandler interface {
 	// 回應沒有 registration；資料來源暫時無法使用回 unavailable，畫面退回手動填寫。每個帳號每分鐘最多查 10 次，超過回
 	// resource_exhausted（帶 RetryInfo）。
 	LookupBusinessRegistration(context.Context, *connect.Request[v1alpha1.LookupBusinessRegistrationRequest]) (*connect.Response[v1alpha1.LookupBusinessRegistrationResponse], error)
+	GetMyPayoutStores(context.Context, *connect.Request[v1alpha1.GetMyPayoutStoresRequest]) (*connect.Response[v1alpha1.GetMyPayoutStoresResponse], error)
+	GetMyEarningsBalances(context.Context, *connect.Request[v1alpha1.GetMyEarningsBalancesRequest]) (*connect.Response[v1alpha1.GetMyEarningsBalancesResponse], error)
+	GetMyEarningsSummary(context.Context, *connect.Request[v1alpha1.GetMyEarningsSummaryRequest]) (*connect.Response[v1alpha1.GetMyEarningsSummaryResponse], error)
+	ListMyEarningsEntries(context.Context, *connect.Request[v1alpha1.ListMyEarningsEntriesRequest]) (*connect.Response[v1alpha1.ListMyEarningsEntriesResponse], error)
+	ListMyPayoutTransfers(context.Context, *connect.Request[v1alpha1.ListMyPayoutTransfersRequest]) (*connect.Response[v1alpha1.ListMyPayoutTransfersResponse], error)
+	CreatePayoutViewSession(context.Context, *connect.Request[v1alpha1.CreatePayoutViewSessionRequest]) (*connect.Response[v1alpha1.CreatePayoutViewSessionResponse], error)
 	GetMyClosedStorePayouts(context.Context, *connect.Request[v1alpha1.GetMyClosedStorePayoutsRequest]) (*connect.Response[v1alpha1.GetMyClosedStorePayoutsResponse], error)
 	CreateClosedStorePaymentOnboardingSession(context.Context, *connect.Request[v1alpha1.CreateClosedStorePaymentOnboardingSessionRequest]) (*connect.Response[v1alpha1.CreateClosedStorePaymentOnboardingSessionResponse], error)
 	RefreshClosedStorePaymentAccount(context.Context, *connect.Request[v1alpha1.RefreshClosedStorePaymentAccountRequest]) (*connect.Response[v1alpha1.RefreshClosedStorePaymentAccountResponse], error)
@@ -1211,6 +1314,47 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 		connect.WithSchema(sellerAppServiceMethods.ByName("LookupBusinessRegistration")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sellerAppServiceGetMyPayoutStoresHandler := connect.NewUnaryHandler(
+		SellerAppServiceGetMyPayoutStoresProcedure,
+		svc.GetMyPayoutStores,
+		connect.WithSchema(sellerAppServiceMethods.ByName("GetMyPayoutStores")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceGetMyEarningsBalancesHandler := connect.NewUnaryHandler(
+		SellerAppServiceGetMyEarningsBalancesProcedure,
+		svc.GetMyEarningsBalances,
+		connect.WithSchema(sellerAppServiceMethods.ByName("GetMyEarningsBalances")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceGetMyEarningsSummaryHandler := connect.NewUnaryHandler(
+		SellerAppServiceGetMyEarningsSummaryProcedure,
+		svc.GetMyEarningsSummary,
+		connect.WithSchema(sellerAppServiceMethods.ByName("GetMyEarningsSummary")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceListMyEarningsEntriesHandler := connect.NewUnaryHandler(
+		SellerAppServiceListMyEarningsEntriesProcedure,
+		svc.ListMyEarningsEntries,
+		connect.WithSchema(sellerAppServiceMethods.ByName("ListMyEarningsEntries")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceListMyPayoutTransfersHandler := connect.NewUnaryHandler(
+		SellerAppServiceListMyPayoutTransfersProcedure,
+		svc.ListMyPayoutTransfers,
+		connect.WithSchema(sellerAppServiceMethods.ByName("ListMyPayoutTransfers")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	sellerAppServiceCreatePayoutViewSessionHandler := connect.NewUnaryHandler(
+		SellerAppServiceCreatePayoutViewSessionProcedure,
+		svc.CreatePayoutViewSession,
+		connect.WithSchema(sellerAppServiceMethods.ByName("CreatePayoutViewSession")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sellerAppServiceGetMyClosedStorePayoutsHandler := connect.NewUnaryHandler(
 		SellerAppServiceGetMyClosedStorePayoutsProcedure,
 		svc.GetMyClosedStorePayouts,
@@ -1365,6 +1509,18 @@ func NewSellerAppServiceHandler(svc SellerAppServiceHandler, opts ...connect.Han
 			sellerAppServiceCreatePaymentOnboardingSessionHandler.ServeHTTP(w, r)
 		case SellerAppServiceLookupBusinessRegistrationProcedure:
 			sellerAppServiceLookupBusinessRegistrationHandler.ServeHTTP(w, r)
+		case SellerAppServiceGetMyPayoutStoresProcedure:
+			sellerAppServiceGetMyPayoutStoresHandler.ServeHTTP(w, r)
+		case SellerAppServiceGetMyEarningsBalancesProcedure:
+			sellerAppServiceGetMyEarningsBalancesHandler.ServeHTTP(w, r)
+		case SellerAppServiceGetMyEarningsSummaryProcedure:
+			sellerAppServiceGetMyEarningsSummaryHandler.ServeHTTP(w, r)
+		case SellerAppServiceListMyEarningsEntriesProcedure:
+			sellerAppServiceListMyEarningsEntriesHandler.ServeHTTP(w, r)
+		case SellerAppServiceListMyPayoutTransfersProcedure:
+			sellerAppServiceListMyPayoutTransfersHandler.ServeHTTP(w, r)
+		case SellerAppServiceCreatePayoutViewSessionProcedure:
+			sellerAppServiceCreatePayoutViewSessionHandler.ServeHTTP(w, r)
 		case SellerAppServiceGetMyClosedStorePayoutsProcedure:
 			sellerAppServiceGetMyClosedStorePayoutsHandler.ServeHTTP(w, r)
 		case SellerAppServiceCreateClosedStorePaymentOnboardingSessionProcedure:
@@ -1516,6 +1672,30 @@ func (UnimplementedSellerAppServiceHandler) CreatePaymentOnboardingSession(conte
 
 func (UnimplementedSellerAppServiceHandler) LookupBusinessRegistration(context.Context, *connect.Request[v1alpha1.LookupBusinessRegistrationRequest]) (*connect.Response[v1alpha1.LookupBusinessRegistrationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.LookupBusinessRegistration is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) GetMyPayoutStores(context.Context, *connect.Request[v1alpha1.GetMyPayoutStoresRequest]) (*connect.Response[v1alpha1.GetMyPayoutStoresResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.GetMyPayoutStores is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) GetMyEarningsBalances(context.Context, *connect.Request[v1alpha1.GetMyEarningsBalancesRequest]) (*connect.Response[v1alpha1.GetMyEarningsBalancesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.GetMyEarningsBalances is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) GetMyEarningsSummary(context.Context, *connect.Request[v1alpha1.GetMyEarningsSummaryRequest]) (*connect.Response[v1alpha1.GetMyEarningsSummaryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.GetMyEarningsSummary is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) ListMyEarningsEntries(context.Context, *connect.Request[v1alpha1.ListMyEarningsEntriesRequest]) (*connect.Response[v1alpha1.ListMyEarningsEntriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.ListMyEarningsEntries is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) ListMyPayoutTransfers(context.Context, *connect.Request[v1alpha1.ListMyPayoutTransfersRequest]) (*connect.Response[v1alpha1.ListMyPayoutTransfersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.ListMyPayoutTransfers is not implemented"))
+}
+
+func (UnimplementedSellerAppServiceHandler) CreatePayoutViewSession(context.Context, *connect.Request[v1alpha1.CreatePayoutViewSessionRequest]) (*connect.Response[v1alpha1.CreatePayoutViewSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hawkr.seller.v1alpha1.SellerAppService.CreatePayoutViewSession is not implemented"))
 }
 
 func (UnimplementedSellerAppServiceHandler) GetMyClosedStorePayouts(context.Context, *connect.Request[v1alpha1.GetMyClosedStorePayoutsRequest]) (*connect.Response[v1alpha1.GetMyClosedStorePayoutsResponse], error) {

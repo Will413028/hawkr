@@ -241,6 +241,14 @@ func (f *Fake) CreateOnboardingSession(ctx context.Context, in SessionInput) (mo
 	return model.HostedSession{URL: "https://onboarding.example.invalid/" + in.ExternalAccountID}, nil
 }
 
+func (f *Fake) CreatePayoutViewSession(ctx context.Context, _ string, _ model.RequirementCollection) (model.StripeEmbeddedSession, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.check(ctx, "CreatePayoutViewSession")
+	f.sessions++
+	return model.StripeEmbeddedSession{}, ErrPermanent
+}
+
 func (f *Fake) FetchAccount(ctx context.Context, externalID string) (Snapshot, error) {
 	f.mu.Lock()
 	hook := f.OnFetch

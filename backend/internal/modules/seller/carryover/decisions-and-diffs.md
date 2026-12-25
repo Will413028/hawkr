@@ -82,6 +82,14 @@ A7-D7：社群內容（店家貼文、留言、討論區留言）的下架是店
 | `MyReportItem` 的共用欄位（`id`、`category`、`description`、`create_time`、`resolve_time`）對店家檢舉在線上出現兩次：一次在項目上，一次在 `subject.store`（`moderation.proto` `MyReportItem` 對 `report.proto` `StoreReport`）（A#5，接受的代價 H1b） | 一支清單要同時放社群與店家兩種檢舉，兩邊的結果型別不同 | 成立：兩套 `ReportOutcome` 的值不同（案件推導 vs. 每筆結果），選項 B（統一成一套新 enum）會丟掉區分或替社群硬造值 | H1b 選 A：共用欄位加 `oneof subject`，兩套結果各留在成員裡；代價是店家項目的共用欄位重複，由 `storeItemPB` 從同一個 `StoreReport` 複製（`TestListMyReportsStoreItemCarriesTheStoreReportAndSharedFields` 守住兩份一致） | 接受（H1b）；第三種檢舉加入時不預設重估（Will 2026-11-22） |
 | 待回覆數 `pending_reply_count` 掛在 `ListMyInquiriesResponse`（`seller.proto`，帳號全部店家上 OPEN 的詢問數，不受篩選與分頁影響；A#6） | 導覽列徽章要一個由伺服器算的數字（F5），不能由 client 從分頁結果推 | 成立：client 只拿到一頁，數字必須與篩選、分頁無關；`TestSellerCanReplyAfterTheDeadlineAndAfterTheStoreClosed` 鎖住逾期與關店後仍計入 | 設計文件寫「待回覆數（可併入既有讀取）」，沒有另設計獨立的計數 RPC；合併在清單回應讓徽章與清單同一次讀取 | 保留：不另開獨立的計數讀取（Will 2026-11-22） |
 
+## 收款與收入以帳號擁有的店家為主體（2026-12-25，ADR `2026-12-25-seller-earnings-single-posting-function` E11）
+
+| 沿用的機制 | 必要條件 | 今天是否成立 | 決定 |
+|---|---|---|---|
+| 收款方法以現任店家為主體、宣告 `CAP_ACCOUNT_SELF_READ`／`CAP_PAYOUT_SETUP` | 只有營業中或關閉中的店需要收款 | 不成立：停權與已關閉的店一樣有款項與紀錄 | 請求帶 `store_id`，方法宣告豁免並自己驗擁有權，不看店家狀態 |
+| 已關閉店家專用的 4 支方法 | 已關閉的店沒有賣家角色，需要另一套入口 | 不成立：上一列的入口不看角色 | 內部改用同一套（擁有權、開通 session、收款設定），畫面改用新方法後刪除 |
+| 代行不能碰金流 | 代行 session 沒有金流能力 | 成立 | 不改：新方法一律不可代行 |
+
 ## Will 的決定（2026-10-01）與能力表的對照
 
 - W-A：停權紀錄以 store_id 記來源，效果以帳號為單位；W-B：能力由生命週期與停權推導；W-C：等待刪除是 identity 的帳號狀態（accountdeletion ADR 的修訂）；W-D：地址存內政部鄉鎮市區代碼。帳號本人刪帳號時店家也是參與者，不必先關店。

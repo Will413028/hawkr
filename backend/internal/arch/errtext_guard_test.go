@@ -11,8 +11,7 @@ import (
 )
 
 var errTextAllowed = map[string]ErrTextUsage{
-	"backend/internal/httpapi/rpc":    {Hardcoded: 1, Legacy: 1},
-	"backend/internal/httpapi/seller": {Hardcoded: 2, Legacy: 2},
+	"backend/internal/httpapi/rpc": {Hardcoded: 1, Legacy: 1},
 }
 
 func TestUserErrorEntriesOnlyShrink(t *testing.T) {

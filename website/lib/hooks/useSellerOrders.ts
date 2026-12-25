@@ -24,7 +24,7 @@ import { isResultUnknown } from "@/lib/connect/result-unknown";
 import { sellerAppClient } from "@/lib/connect/seller";
 import { isPersonalDataCleared } from "@/lib/orders/personal-data";
 import { queryKeys } from "@/lib/query/keys";
-import { hasCapability } from "@/lib/seller/store";
+import { hasCapability, storeIdOf } from "@/lib/seller/store";
 import { useSellerDataScope } from "@/lib/seller-data/scope";
 import { useQueryIdentity } from "./useQueryIdentity";
 import { useSellerSelf } from "./useSellerSelf";
@@ -226,15 +226,24 @@ export function useSellerOrderEarnings(
 	orderStatus: OrderStatus,
 ) {
 	const scope = useSellerDataScope();
+	const { data: self } = useSellerSelf({
+		enabled: scope.hasCapability("orders.earnings"),
+	});
+	const storeId = storeIdOf(self);
 	const enabled =
 		scope.hasCapability("orders.earnings") &&
-		orderStatus !== OrderStatus.PENDING_PAYMENT;
+		orderStatus !== OrderStatus.PENDING_PAYMENT &&
+		storeId !== undefined;
 	const query = useQuery({
-		queryKey: scope.keys.order(orderNo, { view: "earnings", orderStatus }),
+		queryKey: scope.keys.order(orderNo, {
+			view: "earnings",
+			orderStatus,
+			storeId,
+		}),
 		queryFn: async ({ signal }) => {
 			try {
 				return await sellerAppClient(scope.transport).getMyOrderEarnings(
-					{ orderNo },
+					{ storeId: storeId as string, orderNo },
 					{ signal },
 				);
 			} catch (err) {

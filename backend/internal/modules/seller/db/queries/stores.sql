@@ -212,10 +212,10 @@ JOIN seller.store_closures c ON c.store_id = r.store_id AND c.closed_at = r.clos
 WHERE r.store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND c.reopened_at IS NULL
 ORDER BY r.store_id, r.kind, r.source_id;
 
--- name: ClosedStoresOfAccount :many
+-- name: StoresOfAccount :many
 SELECT *
 FROM seller.stores
-WHERE account_id = $1 AND status = 'CLOSED'
+WHERE account_id = $1
 ORDER BY store_id DESC;
 
 -- name: LatestStoreOfAccount :one

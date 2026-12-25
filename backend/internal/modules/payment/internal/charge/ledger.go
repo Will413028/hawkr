@@ -99,7 +99,19 @@ func (s *Service) StoreBalances(ctx context.Context, storeID int64) (model.Store
 		}
 		out.Currencies = append(out.Currencies, model.CurrencyBalance{
 			Currency: r.Currency, Processing: r.Processing, Pending: r.Pending, Held: r.Held, OwedBack: r.OwedBack,
+			PendingBy: pendingByReason(r.PendingAccountInactive, r.Pending-r.PendingAccountInactive),
 		})
 	}
 	return out, nil
+}
+
+func pendingByReason(accountInactive, processing int64) []model.HoldAmount {
+	var out []model.HoldAmount
+	if accountInactive != 0 {
+		out = append(out, model.HoldAmount{Reason: model.HoldPayoutAccountInactive, Amount: accountInactive})
+	}
+	if processing != 0 {
+		out = append(out, model.HoldAmount{Reason: model.HoldProcessing, Amount: processing})
+	}
+	return out
 }

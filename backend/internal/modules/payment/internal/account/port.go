@@ -110,6 +110,8 @@ type Provider interface {
 
 	CreateOnboardingSession(ctx context.Context, in SessionInput) (model.OnboardingSession, error)
 
+	CreatePayoutViewSession(ctx context.Context, externalID string, collection model.RequirementCollection) (model.StripeEmbeddedSession, error)
+
 	FetchAccount(ctx context.Context, externalID string) (Snapshot, error)
 
 	CloseAccount(ctx context.Context, externalID string) error
