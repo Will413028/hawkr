@@ -883,11 +883,21 @@ func TestDelegatedDeleteNeedsPostsDeleteAndLeavesOneHighRiskRow(t *testing.T) {
 	f := build(t, true)
 	o := f.newOperator(t, "delete", CapabilityPostsRead, CapabilityPostsDelete)
 	sid := o.session.Session.ID
-	p, sched := f.scheduledPost(t, o.storeID, sid, time.Hour)
+	p := f.draftPost(t, o.storeID)
+	st, err := f.sellers.Store(context.Background(), o.storeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := f.realSocial.SchedulePost(context.Background(), st, social.SchedulePostInput{
+		PostID: p.ID, Version: p.Version, PublishAt: f.now.Add(time.Hour), By: social.ScheduledBy{Kind: social.ScheduleByOwner},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	publisher := f.newOperator(t, "delete-publisher")
 	own := f.draftPost(t, publisher.storeID)
-	_, err := f.deletePost(f.caller(t, publisher, methodDelete), f.op("r"), own.ID, own.Version)
+	_, err = f.deletePost(f.caller(t, publisher, methodDelete), f.op("r"), own.ID, own.Version)
 	if d, ok := DelegationDenialOf(err); !ok || d.Denial != DenialCapabilityDenied {
 		t.Fatalf("posts.publish 不能刪除：%v", err)
 	}
@@ -901,13 +911,13 @@ func TestDelegatedDeleteNeedsPostsDeleteAndLeavesOneHighRiskRow(t *testing.T) {
 		t.Fatal("別家店的貼文被刪了")
 	}
 
-	if _, err := f.deletePost(f.caller(t, o, methodDelete), f.op("店家要求刪除"), p.ID, p.Version); err != nil {
+	if _, err := f.deletePost(f.caller(t, o, methodDelete), f.op("店家要求刪除"), p.ID, s.PostVersion); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.count(t, `SELECT count(*) FROM social.posts WHERE id = $1 AND deleted_at IS NOT NULL`, p.ID); n != 1 {
 		t.Fatal("貼文沒有刪除")
 	}
-	if got := f.cancelReason(t, sched.ID); got != string(social.CancelDeleted) {
+	if got := f.cancelReason(t, s.Schedule.ID); got != string(social.CancelDeleted) {
 		t.Fatalf("取消原因 %s", got)
 	}
 	if n := f.count(t, `SELECT count(*) FROM delegation.admin_operation_audit_logs WHERE session_id = $1 AND action = 'POST_DELETE' AND capability = 'POSTS_DELETE' AND risk_level = 'HIGH' AND result = 'SUCCEEDED' AND resource_id = $2`,
