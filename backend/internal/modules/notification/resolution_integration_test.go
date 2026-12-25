@@ -229,7 +229,7 @@ func (f *fixture) runAll(t *testing.T, svc *intake.Service) (pages []intake.Fano
 
 func (f *fixture) intakeWithChunk(chunk int) *intake.Service {
 	return intake.New(intake.Deps{
-		DB: f.db, Accounts: f.identity, Buyers: f.buyer, Stores: f.sellerMod, Registry: testRegistry{}, Resolver: f.resolver, Jobs: f.jobs,
+		Parties: partyfixture.DB(f.db), DB: f.db, Accounts: f.identity, Buyers: f.buyer, Stores: f.sellerMod, Registry: testRegistry{}, Resolver: f.resolver, Jobs: f.jobs,
 		FanoutChunk: chunk, Now: time.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler),
 	})
 }
@@ -403,7 +403,7 @@ func TestProcessCancelsAnIntentWithAnInvalidBuyerID(t *testing.T) {
 		t.Fatalf("排了 %d 個 job", len(jobs))
 	}
 	svc := intake.New(intake.Deps{
-		DB: f.db, Accounts: f.identity, Buyers: f.buyer, Stores: f.sellerMod, Registry: testRegistry{}, Resolver: noBuyersResolver{Resolver: f.resolver}, Jobs: f.jobs,
+		Parties: partyfixture.DB(f.db), DB: f.db, Accounts: f.identity, Buyers: f.buyer, Stores: f.sellerMod, Registry: testRegistry{}, Resolver: noBuyersResolver{Resolver: f.resolver}, Jobs: f.jobs,
 		Now: time.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler),
 	})
 	err := svc.Process(context.Background(), jobs[0].IntentID)

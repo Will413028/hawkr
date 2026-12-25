@@ -2016,10 +2016,12 @@ func TestBlockingAPurgeDoesNotBlockARowWhoseExternalIDWasStoredAfterItWasRead(t 
 	}
 	calls := 0
 	f.onNow = func() {
-		if calls++; calls != 2 {
+		if calls++; calls != 3 {
 			return
 		}
-		if _, err := f.db.Pool().Exec(ctx, "UPDATE payment.accounts SET external_account_id = $2 WHERE store_id = $1", s, id); err != nil {
+		writeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		if _, err := f.db.Pool().Exec(writeCtx, "UPDATE payment.accounts SET external_account_id = $2 WHERE store_id = $1", s, id); err != nil {
 			t.Error(err)
 		}
 	}
@@ -2736,6 +2738,9 @@ func TestAHoldPausesThePurgeClockOfAPayoutAccount(t *testing.T) {
 		must(t, f.module.PurgeAccount(ctx, gone, false))
 		if f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1 AND purge_pending_at IS NULL AND purge_deferred_at IS NOT NULL", gone) != 1 {
 			t.Fatal("保留期間不能開始計算清除期限，而且週期掃描要找得到這一列")
+		}
+		if len(f.fake.Closes()) != 0 {
+			t.Fatal("保留期間不能關閉外部帳戶")
 		}
 	}
 }

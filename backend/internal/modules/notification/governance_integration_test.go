@@ -113,7 +113,8 @@ func setupGovernance(t *testing.T, reporters CaseReporters) *fixture {
 
 func (f *fixture) governanceIntake(chunk int) *intake.Service {
 	return intake.New(intake.Deps{
-		DB: f.db, Accounts: f.identity, Buyers: f.buyer, Stores: f.sellerMod, Registry: registry.Registry{}, Resolver: f.resolver, Jobs: f.jobs,
+		Parties: partyfixture.DB(f.db),
+		DB:      f.db, Accounts: f.identity, Buyers: f.buyer, Stores: f.sellerMod, Registry: registry.Registry{}, Resolver: f.resolver, Jobs: f.jobs,
 		FanoutChunk: chunk, Now: func() time.Time { return governanceAt }, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler),
 	})
 }

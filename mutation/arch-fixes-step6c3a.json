@@ -78,7 +78,7 @@
    "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
    "old": "if current.ErasableAt == nil || current.PiiClearedAt != nil {",
    "new": "if current.PiiClearedAt != nil {",
-   "test": "internal/modules/offboarding ^TestAHeldAccountKeepsBuyerDataUntilTheHoldEnds$",
+   "test": "internal/modules/buyer ^TestCloseForDeletionEffects$",
    "why": "未放行就清買家資料"
   },
   {

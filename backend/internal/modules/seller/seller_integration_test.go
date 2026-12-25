@@ -188,7 +188,8 @@ func (f *fixture) newModuleClock(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC
 	t.Helper()
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	return New(Deps{
-		DB: f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, KYCMAC: kycMAC, Payment: f.payments, ProductStores: f.products, ProfileProducts: f.products, Registry: f.registry,
+		Parties: partyfixture.Each(func(_ context.Context, buyerID int64) (int64, error) { return -buyerID, nil }, nil),
+		DB:      f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, KYCMAC: kycMAC, Payment: f.payments, ProductStores: f.products, ProfileProducts: f.products, Registry: f.registry,
 		Now: now, Logger: log, ErasableBuyers: f.erasableBuyers, Calendar: f.calendar, ContentMatch: f.matcher, Audit: f.audit,
 		StoreCode: func(now time.Time) (int64, error) {
 			if len(f.codes) > 0 {

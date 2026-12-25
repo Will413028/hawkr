@@ -61,7 +61,7 @@ func TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller(t *testing.T) {
 	audit := adminaudit.New(d, clock)
 	owners := activeOwners{}
 	m := payment.New(payment.Deps{
-		Parties: partyfixture.DB(d),
+		Parties: partyfixture.Each(nil, func(_ context.Context, storeID int64) (int64, error) { return -storeID, nil }),
 		DB:      d, Events: events.NewBus(), Jobs: discardQueue{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}),
 		Audit: audit, Provider: payment.NewFake(), Owners: owners, Now: clock, Logger: log,
 		Charge: payment.NewChargeFake(),
@@ -272,7 +272,7 @@ func TestAnomalyOnlyListsEveryRefundAPersonMustHandle(t *testing.T) {
 	clock := func() time.Time { return now }
 	log := slog.New(slog.DiscardHandler)
 	m := payment.New(payment.Deps{
-		Parties: partyfixture.DB(d),
+		Parties: partyfixture.Each(nil, func(_ context.Context, storeID int64) (int64, error) { return -storeID, nil }),
 		DB:      d, Events: events.NewBus(), Jobs: discardQueue{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: discardQueue{}, Now: clock, Logger: log}),
 		Audit: adminaudit.New(d, clock), Provider: payment.NewFake(), Owners: activeOwners{}, Now: clock, Logger: log,
 		Charge: payment.NewChargeFake(),

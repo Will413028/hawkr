@@ -195,7 +195,7 @@ func setup(t *testing.T) *fixture {
 		jobs:   &recorder{},
 		clock:  time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC),
 	}
-	f.m = cart.New(cart.Deps{Parties: partyfixture.DB(d), DB: d, Catalog: f.catalog, Stores: f.stores, Buyers: f.buyers, Jobs: f.jobs, Now: f.now})
+	f.m = cart.New(cart.Deps{Parties: partyfixture.Each(f.buyers.AccountIDByBuyerID, nil), DB: d, Catalog: f.catalog, Stores: f.stores, Buyers: f.buyers, Jobs: f.jobs, Now: f.now})
 	return f
 }
 

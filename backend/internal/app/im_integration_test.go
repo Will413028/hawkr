@@ -84,6 +84,10 @@ func TestIMDeletionTimingSubscribesOnlyToBuyerDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	buyerID, storeID := profile.BuyerID, int64(22)
+	if _, err := d.Pool().Exec(ctx, `INSERT INTO seller.stores (store_id, store_code, account_id, store_name, currency, created_at, updated_at)
+		OVERRIDING SYSTEM VALUE VALUES ($1, 2600000022, 7002, 'x', 'TWD', now(), now())`, storeID); err != nil {
+		t.Fatal(err)
+	}
 	send := func(text string) error {
 		_, err := m.Send(ctx, im.SendInput{RequestID: uuid.NewV4(), Sender: im.Party{Kind: im.PartyBuyer, BuyerID: buyerID}, CounterpartID: storeID, Type: im.TypeText, Text: text})
 		return err
