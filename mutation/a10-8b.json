@@ -15,7 +15,7 @@
       "file": "website/lib/hooks/useSellerOrders.ts",
       "old": "const allowed = scope.hasCapability(\"orders.earnings\");",
       "new": "const allowed = true;",
-      "test": "features/delegated-operations/delegated-orders.unit.test.ts keeps the recipient masked and reads no owner-only data",
+      "test": "features/delegated-operations/delegated-orders.unit.test.ts reads no earnings in a session that can read the storefront",
       "why": "代行者呼叫 GetMyOrderEarnings"
     },
     {

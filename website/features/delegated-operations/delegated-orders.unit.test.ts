@@ -294,6 +294,19 @@ describe("delegated order detail", () => {
 		expect(methods(calls)).not.toContain("GetMyStore");
 	});
 
+	it("reads no earnings in a session that can read the storefront", async () => {
+		const calls = serve({
+			GetMyStore: () => connectOk({ store: { storeId: "9001" } }),
+		});
+		const { client } = mount(detail(), [
+			...READ_AND_FULFILL,
+			Capability.STOREFRONT_READ,
+		]);
+		await screen.findByText("王遮罩");
+		await waitFor(() => expect(client.isFetching()).toBe(0));
+		expect(methods(calls)).toEqual(["GetSellerOrder"]);
+	});
+
 	it("shows after-sales read-only, with no handling buttons, in a session", async () => {
 		const calls = serve({
 			GetSellerOrder: () =>
