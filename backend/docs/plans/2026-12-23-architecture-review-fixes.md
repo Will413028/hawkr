@@ -203,7 +203,7 @@
     - 7-3b1 `media`、`identity`；7-3b2 `payment`、`buyer`、`seller`。
     - 要守的是模組不能留住外面給的函式或介面。純函式（不回傳可變物件或介面，也不收模組物件）不查參數，模組的套件變數不得在宣告以外改寫；匯出方法可收 `io.Reader`、`db.DBTX`、`error`，不可收函式；建構函式可收具名的 SDK 與 HTTP client。腳本化的測試替身放 `<模組>/<模組>test`，只准測試 import。
     - 7-3c `cart`、`coupon`、`review`、`crm`、`im`；`coupon` 的消費事實改由呼叫端帶入（結帳兩處、HTTP 三處）。
-    - 7-3d `social`、`delegation`、`content`、`discovery`；代行排程改由 `delegation` 發動。
+    - 7-3d1 `content`、`discovery`，與 `delegation` 的代行操作拆步驟、刪 `InTx`；7-3d2 `social`、`delegation` 的依賴，代行排程改由 `delegation` 發動。
     - 7-3e 其餘模組：`notification`、`moderation`、`accountsuspension`、`offboarding`、`procurement`、`assistant`、`imageai`。這段超過 5 個模組，各模組改動小；開工盤點後若不小就再拆。
     - 7-3f 事件訂閱（D16）：訂閱直接寫處理方法，訂閱方對發布方要在依賴表內；`payment` 收關店事件改由 `seller` 直接呼叫；`contentmatch` 的三個訂閱是暫時例外，步驟 9 清空；`PublishRequired` 具名清單。
     - 檢查只看送進模組的東西：`Deps` 的欄位、匯出函式與方法的參數、匯出變數；模組物件不得有匯出欄位，只能嵌入同模組自己受檢的物件。已知限制：模組主動回傳可改的容器時，外面仍能塞函式進去，靠審查。`contentmatch`、`preservation` 目前不受檢（同一套規則會有 32 個違規），步驟 9 成為模組時納入。
