@@ -160,7 +160,7 @@ func Build(in Inputs) (*Model, error) {
 		if in.Catalog[loc] == nil {
 			errs.addf("catalog 缺少語系 %s 的來源檔", loc)
 		} else if len(in.Catalog[loc].Reasons) > 0 {
-			errs.addf("catalog/%s.json：reasons 段只屬於 %s 的伺服器句子集，不進共用文案目錄（client 只讀 LocalizedMessage）", loc, rpcTextDir)
+			errs.addf("catalog/%s.json：reasons 段只屬於 %s 的伺服器句子集，不進共用文案目錄（client 只讀 LocalizedMessage）", loc, httpTextDir)
 		}
 	}
 	if len(errs) > 0 {
@@ -765,7 +765,7 @@ func checkReasonSentences(in Inputs, reasons *EnumInfo, errs *errList) {
 	}
 	var rpc *ModuleInput
 	for i := range in.Modules {
-		if in.Modules[i].Dir == rpcTextDir {
+		if in.Modules[i].Dir == httpTextDir {
 			rpc = &in.Modules[i]
 		}
 	}
@@ -773,7 +773,7 @@ func checkReasonSentences(in Inputs, reasons *EnumInfo, errs *errList) {
 		name := string(v.Name())
 		for _, loc := range in.Config.Locales {
 			if rpc == nil || rpc.Files[loc] == nil || strings.TrimSpace(rpc.Files[loc].Reasons[name].Message) == "" {
-				errs.addf("%s/%s.json reasons.%s：ErrorReason 成員缺 %s 句子（每個非零成員在每個語系都要恰好一句）", rpcTextDir, loc, name, loc)
+				errs.addf("%s/%s.json reasons.%s：ErrorReason 成員缺 %s 句子（每個非零成員在每個語系都要恰好一句）", httpTextDir, loc, name, loc)
 			}
 		}
 	}

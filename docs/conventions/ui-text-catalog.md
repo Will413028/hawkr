@@ -119,7 +119,7 @@ plural 分支依語系檢查：zh 只有 `other`；en 是 `one`、`other`（CLDR
   ```
 
   `-write` 把兩份來源檔寫成正規形式（key 排序、`description` 依 §1.3 同步）；CI 跑同一條，再 `git diff --exit-code`。
-- 輸入：image、`catalog/{config,zh-TW,en}.json`、每個 `internal/modules/*/internal/text/*.json` 與共用 HTTP 層的 `internal/httpapi/rpc/internal/text/*.json`（目錄存在才讀）。
+- 輸入：image、`catalog/{config,zh-TW,en}.json`、每個 `internal/modules/*/internal/text/*.json` 與共用 HTTP 層的 `internal/httpapi/internal/text/*.json`（目錄存在才讀）。
 
 ### 2.2 驗證（任一條失敗就不輸出、非零結束，訊息點名 key）
 
@@ -145,7 +145,7 @@ plural 分支依語系檢查：zh 只有 `other`；en 是 `one`、`other`（CLDR
 | 輸出 | 路徑 |
 |---|---|
 | Go 目錄函式 | `backend/internal/platform/uitext/catalog_gen.go` |
-| Go 模組句子 | `backend/internal/modules/seller/internal/text/text_gen.go`；共用 HTTP 層同格式：`backend/internal/httpapi/rpc/internal/text/text_gen.go` |
+| Go 模組句子 | `backend/internal/modules/seller/internal/text/text_gen.go`；共用 HTTP 層同格式：`backend/internal/httpapi/internal/text/text_gen.go` |
 | 共用 golden | `backend/internal/platform/uitext/testdata/golden.gen.json`，同一份複製到 `packages/hawkr-ui-text-ts/tests/golden.gen.json` |
 | next-intl messages（預設受眾，巢狀） | `packages/hawkr-ui-text-ts/src/messages/zh-TW.gen.json`、`en.gen.json`（**已與 zh-TW 合併**：en 缺的 key 填 zh-TW 文字） |
 | TS key 與 message 建構函式 | `packages/hawkr-ui-text-ts/src/keys.gen.ts` |

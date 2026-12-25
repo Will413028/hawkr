@@ -32,7 +32,7 @@
 1. **使用者入口**只收 `uitext.Message`（`apperr.ForUser`、`rpc.UserError`、`rpc.UserFieldError`、`apperr.UserViolation`），語系隨句子走。
 2. **開發者入口**收英文字串（`apperr.DeveloperOnly`、`rpc.DeveloperError`、`rpc.DeveloperFieldError`、`apperr.DeveloperViolation`），只進 `Status.message`、`FieldViolation.description` 與 log。頂層不帶 `LocalizedMessage`。client 寫錯才會發生的錯誤（ID、page token、版本、列舉值、畫面一定會送的必填欄）走這裡。
 3. **欄位違規**沒有使用者句時，由 `internal/httpapi/rpc` 依請求語系填：錯誤帶 reason 就用該 reason 的句子，否則用該 code 的通用句。呼叫端不自己填。
-4. 帶 `ErrorInfo.reason` 的錯誤以開發者訊息建立，句子由 `internal/httpapi/rpc/internal/text` 產生；以使用者入口建立又加 reason 時，顯示呼叫端給的句子。
+4. 帶 `ErrorInfo.reason` 的錯誤以開發者訊息建立，句子由 `internal/httpapi/internal/text` 產生；以使用者入口建立又加 reason 時，顯示呼叫端給的句子。
 5. 轉送別的錯誤時轉送整個錯誤的文字（`ForwardAsInvalidInput`、`ViolationFor`），不讀出字串再包一次。
 6. `uitext.Message` 只由生成碼、給資料庫內容用的 `uitext.StoredContent` 與測試用的 `uitext.TestMessage` 建立。
 

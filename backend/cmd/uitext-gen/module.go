@@ -66,8 +66,8 @@ func buildModule(cfg *Config, mi ModuleInput, reasons *EnumInfo, errs *errList) 
 		if len(f.Variants) > 0 {
 			errs.addf("%s/%s.json：模組句子沒有 variants", mi.Dir, loc)
 		}
-		if len(f.Reasons) > 0 && mi.Dir != rpcTextDir {
-			errs.addf("%s/%s.json：reasons 段只在 %s（每個 ErrorReason 的句子都放 rpc 的伺服器句子集）", mi.Dir, loc, rpcTextDir)
+		if len(f.Reasons) > 0 && mi.Dir != httpTextDir {
+			errs.addf("%s/%s.json：reasons 段只在 %s（每個 ErrorReason 的句子都放 HTTP 層的伺服器句子集）", mi.Dir, loc, httpTextDir)
 		}
 		for name := range f.Reasons {
 			if !isReasonMember(reasons, name) {

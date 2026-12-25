@@ -10,7 +10,7 @@ func TestTextDirsIncludeModulesAndTheHTTPLayerSetOnly(t *testing.T) {
 	root := t.TempDir()
 	want := []string{
 		"backend/internal/modules/cart/internal/text",
-		"backend/internal/httpapi/rpc/internal/text",
+		"backend/internal/httpapi/internal/text",
 	}
 	others := []string{
 		"backend/internal/httpapi/catalog/internal/text",

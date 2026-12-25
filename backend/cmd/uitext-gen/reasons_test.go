@@ -7,7 +7,7 @@ import (
 
 func withRPCReasons(reasons map[string]Entry, en map[string]Entry) func(*Inputs) {
 	return func(in *Inputs) {
-		in.Modules = []ModuleInput{{Dir: rpcTextDir, Files: map[string]*File{
+		in.Modules = []ModuleInput{{Dir: httpTextDir, Files: map[string]*File{
 			"zh-TW": {Reasons: reasons},
 			"en":    {Reasons: en},
 		}}}
@@ -27,7 +27,7 @@ func TestReasonSentencesBecomeALookup(t *testing.T) {
 		},
 	}
 	_, out := outputs(t, withRPCReasons(reasons, map[string]Entry{"BOOM": {Message: "{count, plural, one {Boom once} other {Boom {count} times}} at {place}"}}))
-	src := string(out[rpcTextDir+"/text_gen.go"])
+	src := string(out[httpTextDir+"/text_gen.go"])
 	if err := gofmtCheck([]byte(src)); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestReasonKeyThatIsNotANonZeroMemberFails(t *testing.T) {
 func TestReasonSentencesBelongToTheRPCSetOnly(t *testing.T) {
 	wantError(t, func(in *Inputs) {
 		in.Modules = []ModuleInput{{Dir: moduleDir, Files: map[string]*File{"zh-TW": {Reasons: boomEntry()}, "en": {}}}}
-	}, "reasons 段只在 "+rpcTextDir)
+	}, "reasons 段只在 "+httpTextDir)
 	wantError(t, func(in *Inputs) {
 		in.Catalog["zh-TW"].Reasons = boomEntry()
 	}, "catalog/zh-TW.json：reasons 段只屬於")
@@ -131,7 +131,7 @@ func TestReviewTableListsEachRequestedReasonWithBothSentences(t *testing.T) {
 func TestEveryNonZeroReasonNeedsExactlyOneSentencePerLocale(t *testing.T) {
 	withBOOM := func(zh, en map[string]Entry) func(*Inputs) {
 		return func(in *Inputs) {
-			in.Modules = []ModuleInput{{Dir: rpcTextDir, Files: map[string]*File{"zh-TW": {Reasons: zh}, "en": {Reasons: en}}}}
+			in.Modules = []ModuleInput{{Dir: httpTextDir, Files: map[string]*File{"zh-TW": {Reasons: zh}, "en": {Reasons: en}}}}
 		}
 	}
 	enOnly := map[string]Entry{"BOOM": {Message: "Boom"}}

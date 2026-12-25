@@ -156,8 +156,8 @@ func textDirs(root string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if rpcDir := filepath.Join(root, "backend", "internal", "httpapi", "rpc", "internal", "text"); dirExists(rpcDir) {
-		dirs = append(dirs, rpcDir)
+	if httpDir := filepath.Join(root, "backend", "internal", "httpapi", "internal", "text"); dirExists(httpDir) {
+		dirs = append(dirs, httpDir)
 	}
 	sort.Strings(dirs)
 	return dirs, nil

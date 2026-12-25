@@ -179,7 +179,7 @@ func buildWith(t *testing.T, mutate func(*Inputs)) (*Model, error) {
 }
 
 func defaultRPCModule() ModuleInput {
-	return ModuleInput{Dir: rpcTextDir, Files: map[string]*File{
+	return ModuleInput{Dir: httpTextDir, Files: map[string]*File{
 		"zh-TW": {Reasons: map[string]Entry{"BOOM": {Message: "爆炸了", Description: "測試用。"}}},
 		"en":    {Reasons: map[string]Entry{"BOOM": {Message: "Boom"}}},
 	}}
@@ -187,7 +187,7 @@ func defaultRPCModule() ModuleInput {
 
 func hasRPCModule(in Inputs) bool {
 	for _, mi := range in.Modules {
-		if mi.Dir == rpcTextDir {
+		if mi.Dir == httpTextDir {
 			return true
 		}
 	}

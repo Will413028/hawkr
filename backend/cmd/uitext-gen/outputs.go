@@ -7,12 +7,12 @@ import (
 )
 
 const (
-	catalogDir = "backend/internal/platform/uitext/catalog"
-	goDir      = "backend/internal/platform/uitext"
-	policyDir  = "backend/internal/platform/policy"
-	tsDir      = "packages/hawkr-ui-text-ts"
-	apperrDir  = "backend/internal/platform/apperr"
-	rpcTextDir = "backend/internal/httpapi/rpc/internal/text"
+	catalogDir  = "backend/internal/platform/uitext/catalog"
+	goDir       = "backend/internal/platform/uitext"
+	policyDir   = "backend/internal/platform/policy"
+	tsDir       = "packages/hawkr-ui-text-ts"
+	apperrDir   = "backend/internal/platform/apperr"
+	httpTextDir = "backend/internal/httpapi/internal/text"
 
 	errorReasonEnum = "hawkr.common.v1alpha1.ErrorReason"
 )

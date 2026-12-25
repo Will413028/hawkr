@@ -102,7 +102,7 @@
     {
       "id": "rpc-review-hidden-sentence-changed",
       "stack": "go",
-      "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+      "file": "backend/internal/httpapi/internal/text/text_gen.go",
       "old": "這則評價已被平台隱藏，無法回覆。",
       "new": "這則評價目前不能回覆。",
       "test": "internal/httpapi/rpc ^TestCouponCrmImAndReviewReasonsRenderTheirSentencePerLocale$",
@@ -111,7 +111,7 @@
     {
       "id": "rpc-store-tag-limit-sentence-in-en-lost",
       "stack": "go",
-      "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+      "file": "backend/internal/httpapi/internal/text/text_gen.go",
       "old": "This store has reached its tag limit, so no more tags can be added.",
       "new": "The tag limit has been reached.",
       "test": "internal/httpapi/rpc ^TestCouponCrmImAndReviewReasonsRenderTheirSentencePerLocale$",
@@ -129,7 +129,7 @@
     {
       "id": "review-item-has-no-product-sentence-changed",
       "stack": "go",
-      "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+      "file": "backend/internal/httpapi/internal/text/text_gen.go",
       "old": "This order item has no product, so it cannot be reviewed.",
       "new": "An order can be reviewed only after it is completed.",
       "test": "internal/httpapi/rpc ^TestCouponCrmImAndReviewReasonsRenderTheirSentencePerLocale$",

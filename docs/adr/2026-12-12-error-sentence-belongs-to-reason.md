@@ -43,7 +43,7 @@
 
 選 B，重播依當次語系重組：
 
-- `ErrorReason` 每個非零成員在 `httpapi/rpc/internal/text` 有恰好一句 zh-TW／en（key 是 reason 名，ICU 參數取自 `metadata`）；`uitext-gen` 檢查這組句子的 reason key 恰好等於 proto 的非零成員，並生成 reason→句子的查表。`apperr` 的 reason 常數由 `uitext-gen` 從 descriptor 生成（2026-12-12 修訂，見「修訂」）。
+- `ErrorReason` 每個非零成員在 `httpapi/internal/text` 有恰好一句 zh-TW／en（key 是 reason 名，ICU 參數取自 `metadata`）；`uitext-gen` 檢查這組句子的 reason key 恰好等於 proto 的非零成員，並生成 reason→句子的查表。`apperr` 的 reason 常數由 `uitext-gen` 從 descriptor 生成（2026-12-12 修訂，見「修訂」）。
 - 帶 reason 的 `apperr` 只收 reason、metadata 與英文開發者訊息，呼叫點不能傳使用者文字。
 - `rpc` 轉換點依（reason, metadata, 請求語系）組 `LocalizedMessage`；`Status.message` 只放英文開發者訊息。沒有 reason 的錯誤維持現行文字值做法。
 - 冪等紀錄的業務錯誤存 kind、reason、metadata，重播時依當次請求語系重組。

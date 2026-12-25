@@ -16,7 +16,7 @@
 
 ## 2. CreateReview 的拒絕原因
 
-每個 reason 只有一個原因，句子在 `httpapi/rpc/internal/text`（`docs/adr/2026-12-12-error-sentence-belongs-to-reason.md`）：
+每個 reason 只有一個原因，句子在 `httpapi/internal/text`（`docs/adr/2026-12-12-error-sentence-belongs-to-reason.md`）：
 
 - 訂單不是已完成，或已全額退款（含「未收到」同意；事實由 `OrderForReview` 帶出）：`ORDER_NOT_REVIEWABLE`。這個限制只看送出當下：評價送出後訂單才全額退款的，評價照常顯示並計入評分（買家確實買過；不計分等於讓賣家用退款消掉負評）。
 - 超過評價期限：`REVIEW_WINDOW_EXPIRED`。

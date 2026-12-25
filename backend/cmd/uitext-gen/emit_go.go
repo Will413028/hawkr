@@ -348,7 +348,7 @@ func (m *Model) EmitModule(mm *ModuleModel) ([]byte, error) {
 		}
 		fmt.Fprintf(&body, "return %s\n}\n\n", msg(m.Config.SourceLocale))
 	}
-	if mm.Dir == rpcTextDir {
+	if mm.Dir == httpTextDir {
 		if m.emitReasonDispatch(&body, mm) {
 			g.needStrconv = true
 		}

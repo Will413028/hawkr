@@ -15,7 +15,7 @@ func (m *Model) ReasonReviewTable(names []string) ([]byte, error) {
 	}
 	sentences := map[string]map[string]Entry{}
 	for _, mm := range m.Modules {
-		if mm.Dir != rpcTextDir {
+		if mm.Dir != httpTextDir {
 			continue
 		}
 		for loc, f := range mm.Files {
@@ -37,7 +37,7 @@ func (m *Model) ReasonReviewTable(names []string) ([]byte, error) {
 		}
 		zh, ok := sentences[m.Config.SourceLocale][name]
 		if !ok {
-			return nil, fmt.Errorf("審稿表：%s 在 %s 沒有句子", name, rpcTextDir)
+			return nil, fmt.Errorf("審稿表：%s 在 %s 沒有句子", name, httpTextDir)
 		}
 		screen, action := splitReasonComment(comment(val))
 		fmt.Fprintf(&b, "| `%s` | %s | %s | %s | %s | %s |\n", name,

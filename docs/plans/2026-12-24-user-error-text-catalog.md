@@ -24,7 +24,7 @@
 | 別的程式會讀出錯誤的 `Message` 再當使用者句轉送 | `modules/media/confirm_fields.go`、`modules/crm/internal/write/write.go`、`modules/ordering/internal/aftersales/seller.go`；`httpapi/session.go` 以 `Message != ""` 判斷有沒有使用者句 |
 | 每個欄位違規都帶 `localized_message` | ADR `docs/adr/2026-09-25-api-error-model.md` D4；`website/lib/orders/after-sale-error.ts`（缺文字時填空字串） |
 | `uitext.Message` 可以手寫 | `modules/notification/internal/registry`（公告標題與內文取自資料庫）；15 個測試檔 |
-| 文字生成器只認 `modules/*/internal/text` 與 `httpapi/rpc/internal/text` | `backend/cmd/uitext-gen/main.go` 的 `textDirs` |
+| 文字生成器只認 `modules/*/internal/text` 與 `httpapi/internal/text` | `backend/cmd/uitext-gen/main.go` 的 `textDirs` |
 
 ## 規模（快照 976b8e6a4；`go/types` 盤點，數字出自 `inventory.csv`）
 
@@ -53,9 +53,9 @@
 - **使用者句**：使用者入口只收 `uitext.Message`。使用者做得到、能據以修正的錯誤都走這裡。
 - **開發者訊息**：另一個入口，收英文字串，進 `Status.message` 與 log。client 寫錯才會發生的錯誤（ID、page token、版本、列舉值、畫面一定會送的必填欄）走這裡；依 ADR D3，頂層不帶 `LocalizedMessage`，client 顯示錯誤碼的通用句；依 D4，每個欄位違規由伺服器填通用句，所以畫面照樣標出欄位，也不會出現空白。守門：這個入口的字面值不得含漢字。
 - **`FieldViolation`** 改成帶型別的使用者句，或帶開發者訊息，兩者分開；`InvalidInputFields` 跟著改。需要轉送別的錯誤時，轉送整個錯誤或 `uitext.Message`，不得讀出字串再包一次。
-- 帶 `Reason` 的錯誤：建構時只給英文開發者訊息與 reason，句子仍由 `httpapi/rpc/internal/text` 產生。
+- 帶 `Reason` 的錯誤：建構時只給英文開發者訊息與 reason，句子仍由 `httpapi/internal/text` 產生。
 - `uitext.Message` 的欄位私有。能做出它的有三處：生成碼、`uitext` 給「內容本來就來自資料庫」的公告用的具名建構函式、測試套件用的建構函式；arch 測試列出允許的呼叫套件。生成碼直接回傳 `Message`，手寫程式不再自己包（`modules/notification/internal/registry` 的 `labels.go`、`orders.go`）。回傳 `string` 的句子函式（`media.ImageRequiredMessage`、各模組 `EvidenceImageUnavailableText`）在步驟 2 連同呼叫端一起改成回傳 `uitext.Message`。
-- 句子歸屬：模組規則的句子在模組 `internal/text`；handler 與 `platform` 共用的句子在 `httpapi/rpc/internal/text`，`platform` 只回傳 reason 或型別化的錯誤，由上層給句子；後台專用句標 `staff`，只有 zh-TW。
+- 句子歸屬：模組規則的句子在模組 `internal/text`；handler 與 `platform` 共用的句子在 `httpapi/internal/text`（放在 `httpapi` 底下，每個 handler 套件都讀得到；原在 `httpapi/rpc` 底下，其他 handler 套件無法 import），`platform` 只回傳 reason 或型別化的錯誤，由上層給句子；後台專用句標 `staff`，只有 zh-TW。
 
 ## 步驟
 

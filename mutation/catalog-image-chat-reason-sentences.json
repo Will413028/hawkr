@@ -3,7 +3,7 @@
   {
    "id": "restock-discontinued-lookup-key-broken",
    "stack": "go",
-   "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+   "file": "backend/internal/httpapi/internal/text/text_gen.go",
    "old": "case \"RESTOCK_PRODUCT_DISCONTINUED\":",
    "new": "case \"RESTOCK_PRODUCT_DISCONTINUED_X\":",
    "test": "internal/httpapi/rpc ^TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale$",
@@ -12,7 +12,7 @@
   {
    "id": "image-quota-lookup-key-broken",
    "stack": "go",
-   "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+   "file": "backend/internal/httpapi/internal/text/text_gen.go",
    "old": "case \"IMAGE_QUOTA_EXCEEDED\":",
    "new": "case \"IMAGE_QUOTA_EXCEEDED_X\":",
    "test": "internal/httpapi/rpc ^TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale$",
@@ -21,7 +21,7 @@
   {
    "id": "store-closed-lookup-key-broken",
    "stack": "go",
-   "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+   "file": "backend/internal/httpapi/internal/text/text_gen.go",
    "old": "case \"STORE_CLOSED\":",
    "new": "case \"STORE_CLOSED_X\":",
    "test": "internal/httpapi/rpc ^TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale$",
@@ -30,7 +30,7 @@
   {
    "id": "content-match-review-lookup-key-broken",
    "stack": "go",
-   "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+   "file": "backend/internal/httpapi/internal/text/text_gen.go",
    "old": "case \"CONTENT_MATCH_REVIEW_PENDING\":",
    "new": "case \"CONTENT_MATCH_REVIEW_PENDING_X\":",
    "test": "internal/httpapi/rpc ^TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale$",
@@ -39,7 +39,7 @@
   {
    "id": "account-suspended-lookup-key-broken",
    "stack": "go",
-   "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+   "file": "backend/internal/httpapi/internal/text/text_gen.go",
    "old": "case \"ACCOUNT_SUSPENDED\":",
    "new": "case \"ACCOUNT_SUSPENDED_X\":",
    "test": "internal/httpapi/rpc ^TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale$",
@@ -48,7 +48,7 @@
   {
    "id": "product-not-purchasable-lookup-ignores-locale",
    "stack": "go",
-   "file": "backend/internal/httpapi/rpc/internal/text/text_gen.go",
+   "file": "backend/internal/httpapi/internal/text/text_gen.go",
    "old": "return ReasonProductNotPurchasable(l), true",
    "new": "return ReasonProductNotPurchasable(uitext.ZhTW), true",
    "test": "internal/httpapi/rpc ^TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale$",
