@@ -13,6 +13,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"connectrpc.com/connect"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
@@ -163,15 +165,17 @@ func startAdminStack(t *testing.T) *adminStack {
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	fakeMedia := media.NewFake()
 	sellers := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: id, Media: fakeMedia, KYCMAC: sealtest.MAC(t),
+		Parties: partyfixture.DB(d),
+		DB:      d, Events: bus, Jobs: queue, Identity: id, Media: fakeMedia, KYCMAC: sealtest.MAC(t),
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: clock, Logger: log,
-		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: queue, Now: clock, Logger: log}),
+		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: adminaudit.New(d, clock), Events: bus, Jobs: queue, Now: clock, Logger: log}),
 	})
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noOrders{}, Ordering: noOrders{}, Events: bus, Jobs: queue, Now: clock, Logger: log})
-	delegationDeps := delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: sellers, Now: clock, Logger: log}
+	delegationDeps := delegation.Deps{Parties: partyfixture.DB(d), Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: sellers, Now: clock, Logger: log}
 	reader := seller.NewReader(d, clock)
 	socialModule := social.New(social.Deps{
-		DB: d, Events: bus, Media: ownerMedia{}, Fingerprints: fakeMedia, Jobs: queue, Buyers: buyers, Stores: reader, StoreBlocks: sellers, NewID: uuid.NewV7, Now: clock, Logger: log,
+		Parties: partyfixture.DB(d),
+		DB:      d, Events: bus, Media: ownerMedia{}, Fingerprints: fakeMedia, Jobs: queue, Buyers: buyers, Stores: reader, StoreBlocks: sellers, NewID: uuid.NewV7, Now: clock, Logger: log,
 		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: delegation.NewScheduleAuthorizer(delegationDeps)},
 	})
 	delegationDeps.Social = socialModule
@@ -179,7 +183,8 @@ func startAdminStack(t *testing.T) *adminStack {
 	events.Subscribe(bus, socialModule.OnMeasureRevoked)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: id, Seller: sellers, Logger: log})
 	mod := moderation.New(moderation.Deps{
-		Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Social: socialModule, Review: &review.Module{}, IM: &im.Module{}, Seller: sellers, Buyer: buyers, Suspension: suspension,
+		Parties: partyfixture.DB(d),
+		Jobs:    jobsfixture.Discard{}, DB: d, Events: bus, Social: socialModule, Review: &review.Module{}, IM: &im.Module{}, Seller: sellers, Buyer: buyers, Suspension: suspension,
 		NewID: uuid.NewV7, Now: clock, Logger: log,
 	})
 	images, err := rpc.NewImages("https://media.example.test")

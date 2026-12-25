@@ -4,8 +4,8 @@
    "id": "release-ignores-holds",
    "stack": "go-integration",
    "file": "backend/internal/modules/identity/internal/account/erasure.go",
-   "old": "if held[accountID] {",
-   "new": "if held[accountID] && false {",
+   "old": "if !releasable {",
+   "new": "if !releasable && false {",
    "test": "internal/modules/identity ^TestHeldAccountIsReleasedOnlyAfterEveryHoldEnds$",
    "why": "有保留仍清除"
   },
@@ -58,8 +58,8 @@
    "id": "close-clears-addresses",
    "stack": "go-integration",
    "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
-   "old": "if err := queries.CancelRestock(ctx, current.BuyerID); err != nil {",
-   "new": "if err := errors.Join(queries.DeleteAddresses(ctx, current.BuyerID), queries.CancelRestock(ctx, current.BuyerID)); err != nil {",
+   "old": "if err := service.withdrawAvatar(ctx, queries, current); err != nil {",
+   "new": "if err := errors.Join(queries.DeleteAddresses(ctx, current.BuyerID), service.withdrawAvatar(ctx, queries, current)); err != nil {",
    "test": "internal/modules/buyer ^TestDeletionLifecycle$",
    "why": "關閉就清地址"
   },
@@ -78,7 +78,7 @@
    "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
    "old": "if current.ErasableAt == nil || current.PiiClearedAt != nil {",
    "new": "if current.PiiClearedAt != nil {",
-   "test": "internal/modules/offboarding ^TestAHeldAccountKeepsBuyerDataUntilTheHoldEnds$",
+   "test": "internal/modules/buyer ^TestCloseForDeletionEffects$",
    "why": "未放行就清買家資料"
   },
   {
@@ -156,9 +156,9 @@
   {
    "id": "closed-buyer-avatar-stays-public",
    "stack": "go-integration",
-   "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
-   "old": "return service.deps.Media.MarkDeleted(ctx, []uuid.UUID{published})",
-   "new": "return nil",
+   "file": "backend/internal/modules/media/withdraw.go",
+   "old": "published = append(published, item.AssetID)",
+   "new": "_ = item.AssetID",
    "test": "internal/modules/buyer ^TestClosingWithdrawsThePublicAvatarAndErasingDeletesTheKeptCopy$",
    "why": "關閉後公開頭像仍可用舊網址讀到"
   }

@@ -74,6 +74,9 @@ func (s *Service) markPurgePendingIfSettled(ctx context.Context, storeID int64) 
 			_, err = q.DeferPaymentAccountPurge(ctx, store.DeferPaymentAccountPurgeParams{StoreID: storeID, Now: now})
 			return err
 		}
+		if held, err := s.deferIfHeld(ctx, q, storeID); err != nil || held {
+			return err
+		}
 		if _, err := q.MarkPaymentAccountPurgePending(ctx, store.MarkPaymentAccountPurgePendingParams{StoreID: storeID, Now: now}); err != nil {
 			return err
 		}

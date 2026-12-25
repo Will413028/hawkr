@@ -20,6 +20,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/riverqueue/river"
 
@@ -188,9 +192,13 @@ func (f *fixture) markClosed(t *testing.T, storeID int64) {
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error { return f.module.StoreClosed(ctx, storeID, f.now) }))
 }
 
+func testParties() preservation.PartyAccounts {
+	return partyfixture.Each(nil, func(_ context.Context, storeID int64) (int64, error) { return storeID + 7000000, nil })
+}
+
 func setup(t *testing.T, steps ...testdb.Step) *fixture {
 	t.Helper()
-	steps = append(steps, testdb.Migrations(migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: "payment", Dir: Migrations()}))
+	steps = append(steps, testdb.Migrations(migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: "payment", Dir: Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
 	f := &fixture{db: pg.NewDB(t, steps...), bus: events.NewBus(), jobs: &queue{}, fake: NewFake(), owners: &owners{emails: map[int64]string{}}, now: time.Date(2026, 11, 6, 4, 0, 0, 0, time.UTC)}
 	f.build(t, f.jobs)
 	events.Subscribe(f.bus, func(ctx context.Context, e PayoutAccountChanged) error {
@@ -213,7 +221,7 @@ func (f *fixture) build(t *testing.T, jc jobs.Enqueuer) {
 	}
 	f.inbox = inbox.New(inbox.Deps{DB: f.db, Jobs: jc, Now: clock, Logger: log})
 	f.audit = adminaudit.New(f.db, clock)
-	f.module = New(Deps{DB: f.db, Events: f.bus, Jobs: jc, Inbox: f.inbox, Audit: f.audit, Provider: f.fake, Owners: f.owners, Now: clock, Logger: log})
+	f.module = New(Deps{Parties: testParties(), DB: f.db, Events: f.bus, Jobs: jc, Inbox: f.inbox, Audit: f.audit, Provider: f.fake, Owners: f.owners, Now: clock, Logger: log})
 }
 
 const (
@@ -422,7 +430,7 @@ func TestUnconfiguredProviderWritesNothing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	m := New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: time.Now, Logger: slog.Default()}), Owners: f.owners, Now: time.Now, Logger: slog.Default()})
+	m := New(Deps{Parties: testParties(), DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: time.Now, Logger: slog.Default()}), Owners: f.owners, Now: time.Now, Logger: slog.Default()})
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return m.RequestAccount(ctx, 1, f.now) }))
 	if m.Configured() || f.count(t, "SELECT count(*) FROM payment.accounts") != 0 || len(f.jobs.args) != 0 {
 		t.Fatal("沒有 provider 仍寫了列或排了 job")
@@ -936,7 +944,7 @@ func TestOnboardingSessionShapeComesFromTheAccountRowNotTheCurrentConfiguration(
 	client, paths := stripeSessionCalls(t)
 	configured, err := NewStripe(client, CollectionProvider, "pk_test_x")
 	must(t, err)
-	f.module = New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: configured, Owners: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
+	f.module = New(Deps{Parties: testParties(), DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: configured, Owners: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
 	got, err := f.module.CreateOnboardingSession(ctx, platformRow, "https://web.example.test/ok", "https://web.example.test/again", embedded)
 	must(t, err)
 	if e, ok := got.(StripeEmbeddedSession); !ok || e.ClientSecret == "" || e.PublishableKey != "pk_test_x" {
@@ -944,7 +952,7 @@ func TestOnboardingSessionShapeComesFromTheAccountRowNotTheCurrentConfiguration(
 	}
 	configured, err = NewStripe(client, CollectionPlatform, "pk_test_x")
 	must(t, err)
-	f.module = New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: configured, Owners: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
+	f.module = New(Deps{Parties: testParties(), DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: configured, Owners: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
 	got, err = f.module.CreateOnboardingSession(ctx, providerRow, "https://web.example.test/ok", "https://web.example.test/again", embedded)
 	must(t, err)
 	if h, ok := got.(HostedSession); !ok || h.URL == "" {
@@ -1090,7 +1098,7 @@ func TestAPurgeThatCannotReachTheProviderForSevenDaysEntersTheTerminalState(t *t
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	noProvider := New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
+	noProvider := New(Deps{Parties: testParties(), DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
 
 	called := f.newStore(t)
 	f.fake.FailAcquire(errors.New("down"))
@@ -1141,7 +1149,7 @@ func TestPurgeDeletesNeverCalledRowsWithoutAProviderAndKeepsCalledRows(t *testin
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	noProvider := New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
+	noProvider := New(Deps{Parties: testParties(), DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
 
 	never := f.newStore(t)
 	must(t, noProvider.PurgeAccount(ctx, never, false))
@@ -1183,7 +1191,7 @@ func TestPurgeKeepsRowsOfAnotherProviderAndWithoutAConfiguredProvider(t *testing
 	if !bytes.Contains(f.logs.Bytes(), []byte("level=WARN")) || !bytes.Contains(f.logs.Bytes(), []byte("store_id="+fmt.Sprint(other))) {
 		t.Fatalf("沒有警示 log：%s", f.logs.String())
 	}
-	noProvider := New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
+	noProvider := New(Deps{Parties: testParties(), DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
 	must(t, noProvider.PurgeAccount(ctx, other, true))
 	if f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", other) != 1 {
 		t.Fatal("沒有設定 provider 時不該刪列")
@@ -1726,7 +1734,7 @@ func TestSweepWithoutAProviderRequeuesPurgeAndTheRowReachesTheTerminalStateAfter
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	noProvider := New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Owners: f.owners, Now: func() time.Time { return f.now }, Logger: slog.Default()})
+	noProvider := New(Deps{Parties: testParties(), DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Owners: f.owners, Now: func() time.Time { return f.now }, Logger: slog.Default()})
 
 	called := f.newStore(t)
 	f.fake.FailAcquire(errors.New("down"))
@@ -1850,7 +1858,7 @@ func TestAJobCancelledPastTheDeadlineIsNotRecordedAsDeadlineExceeded(t *testing.
 	defer cancel()
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	clock := func() time.Time { return f.now }
-	m := New(Deps{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: clock, Logger: log}), Provider: &cancelOnClose{Fake: f.fake, cancel: cancel}, Owners: f.owners, Now: clock, Logger: log})
+	m := New(Deps{Parties: testParties(), DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: clock, Logger: log}), Provider: &cancelOnClose{Fake: f.fake, cancel: cancel}, Owners: f.owners, Now: clock, Logger: log})
 	if err := m.PurgeAccount(jobCtx, s, false); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err=%v，預期回傳取消的錯誤給 River 重試", err)
 	}
@@ -2008,10 +2016,12 @@ func TestBlockingAPurgeDoesNotBlockARowWhoseExternalIDWasStoredAfterItWasRead(t 
 	}
 	calls := 0
 	f.onNow = func() {
-		if calls++; calls != 2 {
+		if calls++; calls != 3 {
 			return
 		}
-		if _, err := f.db.Pool().Exec(ctx, "UPDATE payment.accounts SET external_account_id = $2 WHERE store_id = $1", s, id); err != nil {
+		writeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		if _, err := f.db.Pool().Exec(writeCtx, "UPDATE payment.accounts SET external_account_id = $2 WHERE store_id = $1", s, id); err != nil {
 			t.Error(err)
 		}
 	}
@@ -2686,4 +2696,71 @@ func TestScanPayoutDeadlinesPublishesTheTierForAccountsInsideTheWindow(t *testin
 			t.Fatalf("第 %d 次掃描的事件：\n got  %+v\n want %+v", run, got, want)
 		}
 	}
+}
+
+func TestAHeldStoreKeepsItsPayoutAccountUntilTheHoldIsLifted(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	gone := f.newStore(t)
+	external := f.ensure(t, gone)
+	registry := preservation.New(f.db, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Store(gone), holder, preservation.Indefinite())
+	}))
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ForgetOwners(ctx, []int64{gone}) }))
+
+	must(t, f.module.PurgeAccount(ctx, gone, false))
+	if len(f.fake.Closes()) != 0 || f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", gone) != 1 {
+		t.Fatal("保留中的店家不能關閉外部帳戶或刪列")
+	}
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return registry.Release(ctx, preservation.OwnerSeller, holder) }))
+	must(t, f.module.PurgeAccount(ctx, gone, false))
+	if got := f.fake.Closes(); !slices.Equal(got, []string{external}) || f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", gone) != 0 {
+		t.Fatalf("解除後要關閉並刪除：%v", got)
+	}
+}
+
+func TestAHoldPausesThePurgeClockOfAPayoutAccount(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	gone := f.newStore(t)
+	f.ensure(t, gone)
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ForgetOwners(ctx, []int64{gone}) }))
+	registry := preservation.New(f.db, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Store(gone), holder, preservation.Indefinite())
+	}))
+	for range 2 {
+		must(t, f.module.PurgeAccount(ctx, gone, false))
+		if f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1 AND purge_pending_at IS NULL AND purge_deferred_at IS NOT NULL", gone) != 1 {
+			t.Fatal("保留期間不能開始計算清除期限，而且週期掃描要找得到這一列")
+		}
+		if len(f.fake.Closes()) != 0 {
+			t.Fatal("保留期間不能關閉外部帳戶")
+		}
+	}
+}
+
+func TestAnAdminCannotDeleteTheMappingOfAHeldPayoutAccount(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	f := setup(t)
+	s := f.newStore(t)
+	f.ensure(t, s)
+	f.fake.FailClose(fmt.Errorf("%w：拒絕", ErrPermanent))
+	must(t, f.module.PurgeAccount(ctx, s, false))
+	registry := preservation.New(f.db, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Store(s), holder, preservation.Indefinite())
+	}))
+	if err := f.module.DeleteAccountMapping(ctx, admin(actionDeleteMapping), s); apperr.KindOf(err) != apperr.KindFailedPrecondition || f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", s) != 1 {
+		t.Fatalf("保留中的刪除對應 err=%v，預期 failed_precondition 且列還在", err)
+	}
+	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return registry.Release(ctx, preservation.OwnerSeller, holder) }))
+	must(t, f.module.DeleteAccountMapping(ctx, admin(actionDeleteMapping), s))
 }

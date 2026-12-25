@@ -93,6 +93,7 @@ type Order struct {
 	Items              []OrderLine
 
 	PersonalDataClearedAt *time.Time
+	RecipientHiddenAt     *time.Time
 }
 
 type OrderShipment struct {

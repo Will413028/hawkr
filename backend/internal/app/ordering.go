@@ -31,6 +31,7 @@ func newOrdering(
 	log *slog.Logger,
 ) *ordering.Module {
 	return ordering.New(ordering.Deps{
+		Parties:   accountParties(d),
 		DB:        d,
 		Events:    bus,
 		Jobs:      jc,

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
@@ -64,6 +66,7 @@ type Deps struct {
 	Logger   *slog.Logger
 
 	OnTransfersActivated func(ctx context.Context, storeID int64) error
+	Gate                 preservation.Gate
 }
 
 type Service struct{ d Deps }
@@ -567,6 +570,17 @@ const (
 	blockUnresolvedCreation  = "unresolved_creation"
 )
 
+var accountPurgeHolds = preservation.Policy[int64]{Job: "payment.account_purge", Stores: preservation.Self}
+
+func (s *Service) deferIfHeld(ctx context.Context, q *store.Queries, storeID int64) (bool, error) {
+	releasable, err := accountPurgeHolds.Releasable(ctx, s.d.Gate, storeID)
+	if err != nil || releasable {
+		return false, err
+	}
+	_, err = q.DeferPaymentAccountPurge(ctx, store.DeferPaymentAccountPurgeParams{StoreID: storeID, Now: s.d.Now().UTC()})
+	return true, err
+}
+
 func (s *Service) Purge(ctx context.Context, storeID int64, final bool) error {
 	q := store.New(s.d.DB.Conn(ctx))
 	row, err := q.PaymentAccountByStore(ctx, storeID)
@@ -632,6 +646,10 @@ func (s *Service) storeThenClose(ctx context.Context, row store.PaymentAccount, 
 	}
 	if fresh.ExternalAccountID == nil || *fresh.ExternalAccountID != external {
 		return nil
+	}
+	marked, err := s.markPurgePendingIfSettled(ctx, row.StoreID)
+	if err != nil || !marked {
+		return err
 	}
 	return s.closeThenDelete(ctx, fresh, external, final, expired)
 }
@@ -784,6 +802,13 @@ func (s *Service) DeleteMapping(ctx context.Context, actor adminaudit.Actor, sto
 		if outstanding {
 			return errMoneyOutstanding
 		}
+		releasable, err := accountPurgeHolds.Releasable(ctx, s.d.Gate, storeID)
+		if err != nil {
+			return err
+		}
+		if !releasable {
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.PaymentPurgeHeld())
+		}
 		detail := map[string]any{"provider": locked.Provider, "blocked_reason": codeOf(locked.PurgeBlockedReason)}
 		if locked.ExternalAccountID != nil {
 			detail["external_account_id"] = *locked.ExternalAccountID
@@ -842,6 +867,9 @@ func (s *Service) deleteRow(ctx context.Context, row store.PaymentAccount, exter
 			return err
 		}
 		if ok, err := lockedRowMayBeDeleted(locked, row, external); !ok {
+			return err
+		}
+		if held, err := s.deferIfHeld(ctx, q, storeID); err != nil || held {
 			return err
 		}
 		return s.deleteLocked(ctx, q, storeID)

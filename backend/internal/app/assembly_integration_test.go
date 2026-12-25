@@ -141,8 +141,8 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	if !events.HasNamed[seller.StoreRetired](options.bus, "catalog.store_retired") {
 		t.Fatal("worker app is missing the catalog store retirement subscriber")
 	}
-	if got := len(app.graph.periodic); got != 73 {
-		t.Fatalf("worker app periodic jobs = %d, want 73", got)
+	if got := len(app.graph.periodic); got != 74 {
+		t.Fatalf("worker app periodic jobs = %d, want 74", got)
 	}
 	wantKinds := []string{
 		"coupon.expiry_reminder", "procurement.run", "procurement.clear_acceptance_data", "procurement.clear_acceptance_sweep", "crm.erase_party", "crm.erase_sweep",
@@ -150,7 +150,7 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 		"contentmatch.cleanup_expired_bank_entries",
 		"catalog.restock_run", "catalog.purge_retired_store", "catalog.retired_store_sweep", "catalog.restock_orphan_sweep", "notification.departed_sweep", "cart.expire", "ordering.calendar_coverage_check", "ordering.cancel_expired_payments",
 		"ordering.cancel_overdue_shipments", "ordering.warn_handling_due", "ordering.complete_due_orders", "ordering.resubmit_transfers", "ordering.resubmit_payment_commands", "ordering.submit_transfer",
-		"ordering.respond_due_after_sales", "ordering.lapse_unshipped_returns", "ordering.confirm_due_returns", "ordering.purge_personal_data",
+		"ordering.respond_due_after_sales", "ordering.lapse_unshipped_returns", "ordering.confirm_due_returns", "ordering.purge_personal_data", "ordering.sync_recipient_visibility",
 		"delegation.purge_audit_logs",
 		"cart.purge_buyer", "cart.purge_sweep", "coupon.purge_buyer", "coupon.purge_sweep", "assistant.purge_buyer", "assistant.purge_buyer_sweep",
 	}

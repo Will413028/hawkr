@@ -14,7 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -27,16 +26,29 @@ type Deps struct {
 	Media    model.Media
 	Evidence *evidence.Service
 	Jobs     jobs.Enqueuer
+	Parties  preservation.PartyAccounts
 	Now      func() time.Time
 }
 
+var eraseHolds = preservation.Policy[erasedBuyer]{Job: "buyer.erase", Accounts: func(b erasedBuyer) []int64 { return preservation.Self(b.accountID) }}
+
+var blockHolds = preservation.Policy[blockOfBuyer]{
+	Job:      "buyer.cleanup_pii",
+	Accounts: func(b blockOfBuyer) []int64 { return preservation.Self(b.blockerAccountID) },
+	Buyers:   func(b blockOfBuyer) []int64 { return preservation.Self(b.blockedBuyerID) },
+}
+
+type erasedBuyer struct{ accountID int64 }
+
+type blockOfBuyer struct{ blockedBuyerID, blockerBuyerID, blockerAccountID int64 }
+
 type Service struct {
 	deps Deps
-	pres *preservation.Registry
+	gate preservation.Gate
 }
 
 func New(deps Deps) *Service {
-	return &Service{deps: deps, pres: preservation.New(deps.DB, deps.Now)}
+	return &Service{deps: deps, gate: preservation.NewGate(preservation.New(deps.DB, deps.Now), deps.Parties)}
 }
 
 func (service *Service) Lock(ctx context.Context, buyerID int64) error {
@@ -112,9 +124,6 @@ func (service *Service) close(ctx context.Context, queries *store.Queries, curre
 			return err
 		}
 	}
-	if err := queries.CancelRestock(ctx, current.BuyerID); err != nil {
-		return err
-	}
 	return events.Publish(ctx, service.deps.Events, model.BuyerDeleted{
 		EventID:    uuid.NewV7(),
 		OccurredAt: now,
@@ -177,6 +186,10 @@ func (service *Service) Erase(ctx context.Context, buyerID int64) error {
 		if current.ErasableAt == nil || current.PiiClearedAt != nil {
 			return nil
 		}
+		releasable, err := eraseHolds.Releasable(ctx, service.gate, erasedBuyer{current.AccountID})
+		if err != nil || !releasable {
+			return err
+		}
 		if err := queries.DeleteAddresses(ctx, buyerID); err != nil {
 			return err
 		}
@@ -216,18 +229,12 @@ func (service *Service) withdrawAvatar(ctx context.Context, queries *store.Queri
 	if current.AvatarAssetID == nil {
 		return nil
 	}
-	published := *current.AvatarAssetID
-	kept, err := service.deps.Media.CopyToSecure(ctx, media.Uploader{ID: current.AccountID}, published)
-	if apperr.KindOf(err) == apperr.KindNotFound {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("buyer：保留買家 %d 的頭像：%w", current.BuyerID, err)
-	}
-	if err := queries.KeepAvatarPrivately(ctx, store.KeepAvatarPrivatelyParams{BuyerID: current.BuyerID, AvatarAssetID: kept}); err != nil {
-		return err
-	}
-	return service.deps.Media.MarkDeleted(ctx, []uuid.UUID{published})
+	return media.Withdraw(ctx, service.deps.Media, media.Uploader{ID: current.AccountID}, []media.Published{{
+		AssetID: *current.AvatarAssetID,
+		Repoint: func(ctx context.Context, kept uuid.UUID) error {
+			return queries.KeepAvatarPrivately(ctx, store.KeepAvatarPrivatelyParams{BuyerID: current.BuyerID, AvatarAssetID: kept})
+		},
+	}})
 }
 
 func (service *Service) retireAvatar(ctx context.Context, current store.BuyerBuyer) error {
@@ -242,22 +249,17 @@ func (service *Service) clearBlocksAgainst(ctx context.Context, queries *store.Q
 	if err != nil {
 		return err
 	}
-	accountIDs := make([]int64, len(blocks))
+	rows := make([]blockOfBuyer, len(blocks))
 	for i, b := range blocks {
-		accountIDs[i] = b.BlockerAccountID
+		rows[i] = blockOfBuyer{blockedBuyerID: buyerID, blockerBuyerID: b.BlockerBuyerID, blockerAccountID: b.BlockerAccountID}
 	}
-	held, err := service.pres.HeldSubjects(ctx, preservation.SubjectAccount, accountIDs, service.deps.Now().UTC())
-	if err != nil {
+	free, _, err := blockHolds.Split(ctx, service.gate, rows)
+	if err != nil || len(free) == 0 {
 		return err
 	}
-	var releasable []int64
-	for _, b := range blocks {
-		if !held[b.BlockerAccountID] {
-			releasable = append(releasable, b.BlockerBuyerID)
-		}
-	}
-	if len(releasable) == 0 {
-		return nil
+	releasable := make([]int64, len(free))
+	for i, row := range free {
+		releasable[i] = row.blockerBuyerID
 	}
 	return queries.DeleteBlocksAgainstBuyer(ctx, store.DeleteBlocksAgainstBuyerParams{BuyerID: buyerID, BlockerBuyerIds: releasable})
 }

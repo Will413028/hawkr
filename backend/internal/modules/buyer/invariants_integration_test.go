@@ -7,11 +7,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 func TestProfilePartialUpdateAndPendingWrites(t *testing.T) {
@@ -217,8 +219,38 @@ func TestCloseForDeletionEffects(t *testing.T) {
 	if len(deleted) != 1 || deleted[0].BuyerID != buyer.BuyerID || !deleted[0].OccurredAt.Equal(fixture.now) {
 		t.Fatal(deleted)
 	}
-	if count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions WHERE buyer_id=$1", buyer.BuyerID) != 0 {
-		t.Fatal("closing left restock active")
+	subscriptions := func() int64 {
+		return count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions WHERE buyer_id=$1", buyer.BuyerID)
+	}
+	if subscriptions() != 1 {
+		t.Fatal("closing must keep the subscription until the account is erasable")
+	}
+	targeted := 0
+	events.Subscribe(fixture.bus, func(context.Context, RestockTargeted) error {
+		targeted++
+		return nil
+	})
+	_, _, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: pid(10), SKUID: skuOf(10), Limit: 10, OccurredAt: fixture.now})
+	must(t, err)
+	listed, err := fixture.module.ListRestock(ctx, RestockListInput{BuyerID: buyer.BuyerID})
+	must(t, err)
+	if targeted != 0 || len(listed.Items) != 0 || subscriptions() != 1 {
+		t.Fatalf("a closed buyer must not be notified or listed: targeted=%d listed=%v", targeted, listed)
+	}
+	must(t, fixture.module.EraseBuyer(ctx, buyer.BuyerID))
+	if subscriptions() != 1 {
+		t.Fatal("a deactivated buyer who is not yet erasable keeps the subscription")
+	}
+	release(t, fixture, buyer)
+	hold := holdAccount(t, fixture, buyer.AccountID)
+	must(t, fixture.module.EraseBuyer(ctx, buyer.BuyerID))
+	if subscriptions() != 1 {
+		t.Fatal("a hold placed after the release keeps the subscription")
+	}
+	hold()
+	must(t, fixture.module.EraseBuyer(ctx, buyer.BuyerID))
+	if subscriptions() != 0 {
+		t.Fatal("erasing a released buyer removes the subscription")
 	}
 }
 
@@ -265,5 +297,21 @@ func TestEventsUseInjectedOccurrenceTime(t *testing.T) {
 		if !timestamps[name].Equal(fixture.now) {
 			t.Errorf("%s occurred at %s, want %s", name, timestamps[name], fixture.now)
 		}
+	}
+}
+
+func holdAccount(t *testing.T, fixture *fixture, accountID int64) (lift func()) {
+	t.Helper()
+	ctx := context.Background()
+	registry := preservation.New(fixture.database, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
+	must(t, fixture.database.InTx(ctx, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Account(accountID), holder, preservation.Indefinite())
+	}))
+	return func() {
+		t.Helper()
+		must(t, fixture.database.InTx(ctx, func(ctx context.Context) error {
+			return registry.Release(ctx, preservation.OwnerIdentity, holder)
+		}))
 	}
 }

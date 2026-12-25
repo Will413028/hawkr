@@ -373,8 +373,8 @@
       "id": "im-erase-no-markdeleted",
       "stack": "go-integration",
       "file": "backend/internal/modules/im/internal/purge/purge.go",
-      "old": "\t\treturn s.d.Media.MarkDeleted(ctx, assets)",
-      "new": "\t\t_ = assets\n\t\treturn nil",
+      "old": "\treturn s.d.Media.MarkDeleted(ctx, assets)\n}",
+      "new": "\t_ = assets\n\treturn nil\n}",
       "test": "internal/modules/im ^TestImageMessageConfirmsTheAssetAndEraseMarksItDeleted$",
       "why": "抹除圖片訊息不再標記圖刪除"
     },
@@ -391,8 +391,8 @@
       "id": "review-purge-no-markdeleted",
       "stack": "go-integration",
       "file": "backend/internal/modules/review/internal/purge/purge.go",
-      "old": "\t\tif err := s.d.Media.MarkDeleted(ctx, assets); err != nil {\n\t\t\treturn err\n\t\t}",
-      "new": "\t\t_ = assets",
+      "old": "\tif err := s.d.Media.MarkDeleted(ctx, assets); err != nil {\n\t\treturn err\n\t}\n",
+      "new": "\t_ = assets\n",
       "test": "internal/modules/review ^TestRD4PurgeDeletesRowsAndImagesAndMarksTheAssetsDeletedAndIsRerunnable$",
       "why": "刪帳清除評價不再標記附圖刪除"
     },

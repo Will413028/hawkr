@@ -3,7 +3,12 @@
 package catalog
 
 import (
+	"context"
 	"testing"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -90,5 +95,31 @@ func TestRetiredStoreSweepQueuesOnlyRetiredStoresThatStillHaveProducts(t *testin
 	}
 	if again, err := m.SweepRetiredStores(f.ct); err != nil || again != 0 {
 		t.Fatalf("after the purge the sweep queued %d, err %v; want 0", again, err)
+	}
+}
+
+func TestAHeldRetiredStoreKeepsItsProductsUntilTheHoldIsLifted(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	retired, account := f.store()
+	f.create(retired, account, f.input("退場"))
+	registry := preservation.New(f.d, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
+	if err := f.d.InTx(f.ct, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Store(retired), holder, preservation.Indefinite())
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	n, err := f.m.PurgeRetiredStore(f.ct, retired)
+	if err != nil || n != 0 || f.count(`SELECT count(*) FROM catalog.products WHERE store_id = $1 AND deleted_at IS NULL`, retired) != 1 {
+		t.Fatalf("held store purged %d, err %v", n, err)
+	}
+	if err := f.d.InTx(f.ct, func(ctx context.Context) error { return registry.Release(ctx, preservation.OwnerSeller, holder) }); err != nil {
+		t.Fatal(err)
+	}
+	n, err = f.m.PurgeRetiredStore(f.ct, retired)
+	if err != nil || n != 1 {
+		t.Fatalf("released store purged %d, err %v; want 1", n, err)
 	}
 }

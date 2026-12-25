@@ -24,7 +24,8 @@ func (a imOrders) OpenOrderBetween(ctx context.Context, buyerID, storeID int64) 
 
 func newIM(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers im.Buyers, sellers im.Stores, med mediaPort, orders im.Orders, log *slog.Logger) *im.Module {
 	m := im.New(im.Deps{
-		DB: d, Events: bus, Jobs: jc, Media: med, Buyers: buyers, Stores: sellers, Orders: orders,
+		Parties: accountParties(d),
+		DB:      d, Events: bus, Jobs: jc, Media: med, Buyers: buyers, Stores: sellers, Orders: orders,
 		NewID: uuid.NewV7, Now: time.Now, Logger: log,
 	})
 	return m

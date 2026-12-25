@@ -13,6 +13,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -123,6 +125,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	}
 	matcher := contentmatch.New(d, clock, uuid.NewV7)
 	cat := catalog.New(catalog.Deps{
+		Parties:                 partyfixture.DB(d),
 		DB:                      d,
 		NewID:                   uuid.NewV7,
 		Now:                     clock,
@@ -149,11 +152,12 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		Restock: noopRestock{},
 		Logger:  logger,
 	})
-	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: clock})
+	crt := cart.New(cart.Deps{Parties: partyfixture.DB(d), DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: clock})
 	coup := coupon.New(coupon.Deps{DB: d, StoreFacts: checkoutCouponStores{sellers}, Spending: NewReader(d, clock), Buyers: checkoutCouponBuyers{buyers}, Events: f.bus, NewID: uuid.NewV7, Now: clock})
 	chargeFake := payment.NewChargeFake()
 	box := inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: clock, Logger: logger})
 	payments := payment.New(payment.Deps{
+		Parties:  partyfixture.DB(d),
 		DB:       d,
 		Events:   f.bus,
 		Jobs:     queue,
@@ -168,6 +172,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace
 	ord := New(Deps{
+		Parties:   partyfixture.DB(d),
 		DB:        d,
 		Events:    f.bus,
 		Jobs:      queue,
@@ -898,8 +903,8 @@ func TestStep4ModulePeriodicJobsCount(t *testing.T) {
 	t.Parallel()
 	f := setupLifecycleFixture(t, 2026)
 	jobs := f.ordering.PeriodicJobs()
-	if len(jobs) != 11 {
-		t.Fatalf("len(PeriodicJobs()) = %d, want 11", len(jobs))
+	if len(jobs) != 12 {
+		t.Fatalf("len(PeriodicJobs()) = %d, want 12", len(jobs))
 	}
 }
 

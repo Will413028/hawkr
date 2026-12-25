@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -75,7 +76,7 @@ func setupCharge(t *testing.T) *chargeFixture {
 
 func setupChargeWith(t *testing.T, wrap func(*ChargeFake) ChargeProvider) *chargeFixture {
 	t.Helper()
-	steps := []testdb.Step{testdb.Migrations(migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: "payment", Dir: Migrations()})}
+	steps := []testdb.Step{testdb.Migrations(migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}, migrate.Module{Name: "payment", Dir: Migrations()}, migrate.Module{Name: "preservation", Dir: preservation.Migrations()})}
 	f := &chargeFixture{db: pg.NewDB(t, steps...), jobs: &queue{}, fake: NewChargeFake(), orders: &chargeOrders{orders: map[string]PaymentOrder{}}, now: time.Date(2026, 11, 23, 4, 0, 0, 0, time.UTC)}
 	bus := events.NewBus()
 	events.Subscribe(bus, func(ctx context.Context, e PaymentChanged) error {
@@ -116,7 +117,7 @@ func setupChargeWith(t *testing.T, wrap func(*ChargeFake) ChargeProvider) *charg
 		charge = wrap(f.fake)
 	}
 	f.accountFake, f.owners = NewFake(), &owners{emails: map[int64]string{}}
-	f.module = New(Deps{
+	f.module = New(Deps{Parties: testParties(),
 		DB: f.db, Events: bus, Jobs: f.jobs, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Owners: f.owners,
 		Charge: charge, Now: clock, Logger: log,
 	})

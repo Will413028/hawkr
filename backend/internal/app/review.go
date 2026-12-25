@@ -19,7 +19,8 @@ import (
 
 func newReview(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module, sellers *seller.Module, cat *catalog.Module, med mediaPort, orders reviewOrderClient, log *slog.Logger) *review.Module {
 	m := review.New(review.Deps{
-		DB: d, Events: bus, Media: med, Jobs: jc, Buyers: buyers, Stores: sellers, Orders: reviewOrders{orders}, Catalog: cat,
+		Parties: accountParties(d),
+		DB:      d, Events: bus, Media: med, Jobs: jc, Buyers: buyers, Stores: sellers, Orders: reviewOrders{orders}, Catalog: cat,
 		NewID: uuid.NewV7, Now: time.Now, Logger: log,
 	})
 	return m

@@ -11,6 +11,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -594,7 +596,8 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 	storeLookup := &sellerStoreAccountLookup{}
 	catalogModule := newCatalogWithContentMatch(d, bus, med, buyers, queue, measureLookup, contentMatch, clock, storeLookup.accountID, storeLookup.lockNotRetired)
 	sellers := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: med,
+		Parties: partyfixture.DB(d),
+		DB:      d, Events: bus, Jobs: queue, Identity: accounts, Media: med,
 		ProductStores: sellerProducts{catalog: catalogModule}, ProfileProducts: sellerProducts{catalog: catalogModule}, KYCMAC: sealtest.MAC(t), Payment: payments, Registry: registry, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
 	})
 	measureLookup.bind(sellers)
@@ -609,7 +612,7 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 	}, rpc.Images{}, logger)
 	workspace.bind(notificationModule)
 	procurementDeps := procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, attachments, bus, logger)
-	procurementDeps.Enqueuer, procurementDeps.Parties = queue, accountParties(sellers, buyers)
+	procurementDeps.Enqueuer, procurementDeps.Parties = queue, accountParties(d)
 	procurementModule := procurement.New(procurementDeps)
 	events.Subscribe(bus, orderingModule.OnStoreSuspended)
 	subscribeProcurement(bus, d, queue, queue, media.NewFake(), logger)

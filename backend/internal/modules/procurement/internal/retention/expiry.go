@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"time"
 
+	"uuid"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -108,7 +109,7 @@ func (s *Service) checkDue(ctx context.Context, buyerID int64, id, requestID uui
 	if !due {
 		return errNotDue
 	}
-	held, err := s.requestHeld(ctx, store.New(s.db.Conn(ctx)), &buyerID, requestID)
+	held, err := s.requestHeld(ctx, store.New(s.db.Conn(ctx)), expireConversationHolds, &buyerID, requestID)
 	if err != nil {
 		return err
 	}

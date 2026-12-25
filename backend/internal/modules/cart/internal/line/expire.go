@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
@@ -15,6 +17,8 @@ const (
 	expireBatch    = 500
 	ExpireInterval = 24 * time.Hour
 )
+
+var expireHolds = preservation.Policy[int64]{Job: "cart.expire", Buyers: preservation.Self}
 
 func (s *Service) Expire(ctx context.Context) (int, error) {
 	cutoff := s.d.Now().Add(-model.ExpireAfter)
@@ -39,7 +43,7 @@ func (s *Service) Expire(ctx context.Context) (int, error) {
 			for i, r := range rows {
 				buyerIDs[i] = r.BuyerID
 			}
-			free, err := s.unheld(ctx, buyerIDs)
+			free, _, err := expireHolds.Split(ctx, s.gate, buyerIDs)
 			if err != nil || len(free) == 0 {
 				return err
 			}

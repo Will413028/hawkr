@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
@@ -188,14 +190,16 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	kycMAC := sealtest.MAC(t)
 	sellerMedia := newStagedMedia()
 	m := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: id, Media: sellerMedia, KYCMAC: kycMAC,
+		Parties: partyfixture.DB(d),
+		DB:      d, Events: bus, Jobs: queue, Identity: id, Media: sellerMedia, KYCMAC: kycMAC,
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: f.registry, Now: f.now, Logger: log, Calendar: calendar, ContentMatch: matcher, Audit: audit,
-		Payment: payment.New(payment.Deps{DB: d, Audit: audit, Events: bus, Jobs: queue, Now: f.now, Logger: log}),
+		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: audit, Events: bus, Jobs: queue, Now: f.now, Logger: log}),
 	})
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
-	delegationDeps := delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: m, Now: time.Now, Logger: log}
+	delegationDeps := delegation.Deps{Parties: partyfixture.DB(d), Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: m, Now: time.Now, Logger: log}
 	socialModule := social.New(social.Deps{
-		DB: d, Events: bus, Media: sellerMedia, Fingerprints: media.NewFake(), Jobs: queue, Buyers: buyers, Stores: m, StoreBlocks: m, NewID: uuid.NewV7, Now: f.now, Logger: log,
+		Parties: partyfixture.DB(d),
+		DB:      d, Events: bus, Media: sellerMedia, Fingerprints: media.NewFake(), Jobs: queue, Buyers: buyers, Stores: m, StoreBlocks: m, NewID: uuid.NewV7, Now: f.now, Logger: log,
 		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: delegation.NewScheduleAuthorizer(delegationDeps)},
 	})
 	delegationDeps.Social = socialModule
@@ -207,7 +211,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	}
 	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Ready: d.Ping, Identity: id, Seller: m, Social: socialModule, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
-		Delegation: delegation.New(delegationDeps), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: noClosingOrders{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: im.New(im.Deps{DB: d, Orders: orders, Buyers: buyers, Stores: m, Now: f.now, NewID: uuid.NewV7}), BizCalendar: calendar, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
+		Delegation: delegation.New(delegationDeps), Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: noClosingOrders{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: im.New(im.Deps{Parties: partyfixture.DB(d), DB: d, Orders: orders, Buyers: buyers, Stores: m, Now: f.now, NewID: uuid.NewV7}), BizCalendar: calendar, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 	})
 	if err != nil {
 		t.Fatal(err)

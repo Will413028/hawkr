@@ -11,6 +11,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
@@ -46,7 +48,8 @@ func newDelegatedShipping(t *testing.T) *delegatedShipping {
 	w := newQuoteWorld(t)
 	log := slog.New(slog.DiscardHandler)
 	m := newDelegation(w.modules.bus, delegation.Deps{
-		DB: w.d, Identity: w.modules.accounts, Seller: w.sellers, Social: noSocial{}, NewID: uuid.NewV7, Now: time.Now, Logger: log,
+		Parties: partyfixture.DB(w.d),
+		DB:      w.d, Identity: w.modules.accounts, Seller: w.sellers, Social: noSocial{}, NewID: uuid.NewV7, Now: time.Now, Logger: log,
 	})
 	subscribeDelegation(w.modules.bus, m)
 	st, err := w.sellers.Store(w.ctx, w.storeID)

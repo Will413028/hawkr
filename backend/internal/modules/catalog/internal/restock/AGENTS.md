@@ -10,7 +10,7 @@
 - 切成 ACTIVE 對商品每個沒刪除的 SKU 都排，不讀庫存：與另一個 SKU 的 0 到正庫存並行時雙方的 transaction 互相看不到對方，讀庫存會漏通知。守門：`TestActivationEnqueuesEveryLiveSkuRegardlessOfStock`。
 - 認領用 `FOR UPDATE SKIP LOCKED` 寫租約（`Lease`）與每批的 claim token，crash 後租約過了重新處理（處理前已累計一次嘗試）；政策（迴圈、租約、退避、次數）在 `platform/workqueue`，本套件只供 SQL 與設定；通知在 transaction 外，所以不給 workqueue 的 `Tx`；通知是一次性訂閱，重處理安全。守門：`TestRestockClaimedRowIsReprocessedOnlyAfterTheLeaseExpires`。
 - 失敗在同一列 `attempts` 加一、`due_at` 指數退避（`Backoff`）、記 `last_error`；到 `MaxAttempts` 設 `failed_at` 停手，列保留不刪，之後的新請求重置它。守門：`TestRestockNotifierFailureBacksOffAndStopsAtMaxAttempts`。
-- 清訂閱：刪除的 transaction 內以 `jobs.UniqueByArgs(10)` 排 `catalog.restock_purge_sku`（依 `sku_id`），worker 呼叫 `PurgeSKUSubscriptions`。守門：`TestDeletingAProductOrSkuEnqueuesAPurgeJobInTheDeleteTransaction`。
+- 清訂閱：刪除的 transaction 內以 `jobs.UniqueByArgs(10)` 排 `catalog.restock_purge_sku`（依 `sku_id`），worker 呼叫 `PurgeSKUSubscriptions`，逐買家查依法保留（`purgeSKUHolds`），被保留者的訂閱留給補掃。守門：`TestDeletingAProductOrSkuEnqueuesAPurgeJobInTheDeleteTransaction`。
 - 補掃：每日 `catalog.restock_orphan_sweep` 對有訂閱且已刪的 SKU 重排清除。守門：`TestRestockOrphanSweepRequeuesDeletedSKUsThatStillHaveSubscribers`。
 - `LockSkuForSubscription` 必須在呼叫方的 transaction 內：`FOR SHARE` 鎖 SKU 列，已刪或不屬於該商品回找不到；與刪除的 UPDATE 互斥，刪除提交後不會再有訂閱。守門：`TestSubscribeHoldingTheSKULockBlocksTheDeleteAndThePurgeThenRemovesTheSubscription`、`TestSubscribeAfterTheDeleteCommitsIsRejectedAndLeavesNoSubscription`（`internal/app`）。
 - 週期 job 由模組的 `PeriodicJobs()` 與 `AddWorkers` 匯出；`internal/app` 在 B4-6 之前不登記 catalog。

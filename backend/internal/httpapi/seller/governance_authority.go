@@ -86,7 +86,7 @@ func toAuthorityOrder(o model.AdminAuthorityOrder) *adminpb.AuthorityOrder {
 			noticeBlocks = o.Availability.RecordNotice[i]
 		}
 		pt := &adminpb.AuthorityOrderTarget{
-			AccountId: rpc.FormatID(t.AccountID), ProductIds: t.ProductIDs, NoSellerData: t.NoSellerData, Notice: toAuthorityNotice(t.Notice),
+			AccountId: rpc.FormatID(t.AccountID), ProductIds: t.ProductIDs, NoSellerData: t.NoSellerData, ClearingStartedBeforeRegistration: t.ClearingStarted, Notice: toAuthorityNotice(t.Notice),
 			CanRecordNotice: len(noticeBlocks) == 0, RecordNoticeUnavailabilities: authorityUnavailabilities(noticeBlocks),
 		}
 		if t.StoreID != nil {

@@ -13,6 +13,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
@@ -75,7 +77,7 @@ func setup(t *testing.T) *stack {
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "notification", Dir: notification.Migrations()}))
 	s := &stack{db: d, now: epoch}
 	log := slog.New(slog.DiscardHandler)
-	m := notification.New(notification.Deps{DB: d, Identity: aliveAccounts{}, Validity: noVouchers{}, Now: func() time.Time { return s.now }, NewID: uuid.NewV7, Logger: log})
+	m := notification.New(notification.Deps{Parties: partyfixture.DB(d), DB: d, Identity: aliveAccounts{}, Validity: noVouchers{}, Now: func() time.Time { return s.now }, NewID: uuid.NewV7, Logger: log})
 	images, err := rpc.NewImages("https://media.example.com")
 	if err != nil {
 		t.Fatal(err)

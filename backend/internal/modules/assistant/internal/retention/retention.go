@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strconv"
 	"time"
 
@@ -49,25 +48,21 @@ ORDER BY user_id
 LIMIT $2`
 )
 
-type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
-}
-
 type Deps struct {
-	DB     *db.DB
-	Jobs   jobs.Enqueuer
-	Buyers Buyers
-	Now    func() time.Time
-	Logger *slog.Logger
+	DB      *db.DB
+	Jobs    jobs.Enqueuer
+	Parties preservation.PartyAccounts
+	Now     func() time.Time
+	Logger  *slog.Logger
 }
 
 type Service struct {
 	d    Deps
-	pres *preservation.Registry
+	gate preservation.Gate
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, pres: preservation.New(d.DB, d.Now)}
+	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
 }
 
 type step struct {
@@ -100,28 +95,24 @@ func Covered() map[string]string {
 	return out
 }
 
-func (s *Service) heldBuyers(ctx context.Context, userIDs []string) (map[string]bool, error) {
-	ids := make([]int64, len(userIDs))
-	for i, userID := range userIDs {
-		id, err := strconv.ParseInt(userID, 10, 64)
-		if err != nil {
-			return nil, fmt.Errorf("retention：對話的使用者 %q 不是買家 ID：%w", userID, err)
-		}
-		ids[i] = id
-	}
-	held, err := s.pres.HeldParties(ctx, preservation.PartyAccounts{Buyer: s.d.Buyers.AccountIDByBuyerID}, ids, nil, s.d.Now().UTC())
+var purgeBuyerHolds = preservation.Policy[int64]{Job: "assistant.purge_buyer", Buyers: preservation.Self}
+
+var expiredChatHolds = preservation.Policy[ownedSession]{
+	Job:    KindPurgeExpiredChats,
+	Buyers: func(e ownedSession) []int64 { return preservation.Self(e.buyerID) },
+}
+
+type ownedSession struct {
+	buyerID int64
+	session expiredSession
+}
+
+func buyerOf(userID string) (int64, error) {
+	id, err := strconv.ParseInt(userID, 10, 64)
 	if err != nil {
-		return nil, fmt.Errorf("retention：讀取依法保留：%w", err)
+		return 0, fmt.Errorf("retention：對話的使用者 %q 不是買家 ID：%w", userID, err)
 	}
-	out := map[string]bool{}
-	for _, userID := range userIDs {
-		id, err := strconv.ParseInt(userID, 10, 64)
-		if err != nil {
-			return nil, fmt.Errorf("retention：對話的使用者 %q 不是買家 ID：%w", userID, err)
-		}
-		out[userID] = held.Buyers[id]
-	}
-	return out, nil
+	return id, nil
 }
 
 type EraseBuyerArgs struct {
@@ -149,8 +140,8 @@ func (s *Service) Erase(ctx context.Context, buyerID int64) error {
 				return fmt.Errorf("retention：鎖定買家 %d 的%s：%w", buyerID, st.name, err)
 			}
 		}
-		held, err := s.heldBuyers(ctx, []string{userID})
-		if err != nil || held[userID] {
+		releasable, err := purgeBuyerHolds.Releasable(ctx, s.gate, buyerID)
+		if err != nil || !releasable {
 			return err
 		}
 		for _, st := range steps {
@@ -163,38 +154,23 @@ func (s *Service) Erase(ctx context.Context, buyerID int64) error {
 }
 
 func (s *Service) SweepErase(ctx context.Context) (int, error) {
-	total := 0
-	after := ""
-	for {
-		var userIDs []string
-		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-			rows, err := s.d.DB.Conn(ctx).Query(ctx, listErasableChatOwners, after, eraseSweepBatch)
-			if err != nil {
-				return err
-			}
-			if userIDs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
-				return err
-			}
-			for _, userID := range userIDs {
-				buyerID, err := strconv.ParseInt(userID, 10, 64)
-				if err != nil {
-					return fmt.Errorf("retention：對話的使用者 %q 不是買家 ID：%w", userID, err)
-				}
-				if err := s.EnqueueErase(ctx, buyerID); err != nil {
-					return err
-				}
-			}
-			return nil
-		})
+	total, err := jobs.EnqueuePages(ctx, s.d.DB, eraseSweepBatch, func(ctx context.Context, after string) ([]string, error) {
+		rows, err := s.d.DB.Conn(ctx).Query(ctx, listErasableChatOwners, after, eraseSweepBatch)
 		if err != nil {
-			return total, fmt.Errorf("retention：補清對話：%w", err)
+			return nil, err
 		}
-		total += len(userIDs)
-		if len(userIDs) < eraseSweepBatch {
-			return total, nil
+		return pgx.CollectRows(rows, pgx.RowTo[string])
+	}, func(ctx context.Context, userID string) error {
+		buyerID, err := buyerOf(userID)
+		if err != nil {
+			return err
 		}
-		after = userIDs[len(userIDs)-1]
+		return s.EnqueueErase(ctx, buyerID)
+	})
+	if err != nil {
+		return total, fmt.Errorf("retention：補清對話：%w", err)
 	}
+	return total, nil
 }
 
 type ExpiredCursor struct {
@@ -224,20 +200,21 @@ func (s *Service) PurgeExpiredPage(ctx context.Context, after ExpiredCursor) (*E
 		if err != nil || len(expired) == 0 {
 			return err
 		}
-		userIDs := make([]string, len(expired))
+		owned := make([]ownedSession, len(expired))
 		for i, e := range expired {
-			userIDs[i] = e.UserID
+			buyerID, err := buyerOf(e.UserID)
+			if err != nil {
+				return err
+			}
+			owned[i] = ownedSession{buyerID: buyerID, session: e}
 		}
-		slices.Sort(userIDs)
-		held, err := s.heldBuyers(ctx, slices.Compact(userIDs))
+		free, _, err := expiredChatHolds.Split(ctx, s.gate, owned)
 		if err != nil {
 			return err
 		}
 		var apps, users, ids []string
-		for _, e := range expired {
-			if !held[e.UserID] {
-				apps, users, ids = append(apps, e.AppName), append(users, e.UserID), append(ids, e.ID)
-			}
+		for _, o := range free {
+			apps, users, ids = append(apps, o.session.AppName), append(users, o.session.UserID), append(ids, o.session.ID)
 		}
 		if len(ids) > 0 {
 			if _, err := conn.Exec(ctx, deleteSessions, apps, users, ids); err != nil {

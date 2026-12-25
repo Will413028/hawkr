@@ -45,17 +45,18 @@ type Deps struct {
 	Catalog Catalog
 	Stores  Stores
 	Buyers  Buyers
+	Parties preservation.PartyAccounts
 	Jobs    jobs.Enqueuer
 	Now     func() time.Time
 }
 
 type Service struct {
 	d    Deps
-	pres *preservation.Registry
+	gate preservation.Gate
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, pres: preservation.New(d.DB, d.Now)}
+	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }

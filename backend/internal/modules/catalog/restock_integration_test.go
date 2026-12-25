@@ -12,6 +12,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -812,5 +814,38 @@ func TestRestockOrphanSweepRequeuesDeletedSKUsThatStillHaveSubscribers(t *testin
 	}
 	if n != 1 || f.purgeJobs(gone.Skus[0].ID) != 1 || f.purgeJobs(kept.Skus[0].ID) != 0 {
 		t.Fatalf("swept %d, deleted SKU jobs %d, live SKU jobs %d", n, f.purgeJobs(gone.Skus[0].ID), f.purgeJobs(kept.Skus[0].ID))
+	}
+}
+
+func TestRestockPurgeReleasesOnlyBuyersNobodyHolds(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	buyerOf := func(account int64) int64 {
+		var id int64
+		if err := f.d.Pool().QueryRow(f.ct, `INSERT INTO buyer.buyers (account_id, display_name, created_at, updated_at) VALUES ($1, 'b', now(), now()) RETURNING buyer_id`, account).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	held, free := buyerOf(9001), buyerOf(9002)
+	registry := preservation.New(f.d, time.Now)
+	if err := f.d.InTx(f.ct, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Account(9001), preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}, preservation.Indefinite())
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.m.restock.PurgeSKU(f.ct, uuid.NewV7()); err != nil {
+		t.Fatal(err)
+	}
+
+	var released []int64
+	err := f.d.InTx(f.ct, func(ctx context.Context) error {
+		var err error
+		released, err = f.rn.release(ctx, []int64{held, free})
+		return err
+	})
+
+	if err != nil || !slices.Equal(released, []int64{free}) {
+		t.Fatalf("released = %v（%v），預期只有 %d", released, err, free)
 	}
 }

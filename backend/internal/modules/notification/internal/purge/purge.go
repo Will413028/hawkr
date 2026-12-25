@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"slices"
 	"time"
 	"uuid"
 
@@ -24,20 +23,28 @@ const batchSize = 500
 const SweepInterval = 24 * time.Hour
 
 type Deps struct {
-	DB           *db.DB
-	Jobs         jobs.Enqueuer
-	Now          func() time.Time
-	Logger       *slog.Logger
-	Erasable     func(ctx context.Context, accountID int64) (bool, error)
-	StoreAccount func(ctx context.Context, storeID int64) (int64, error)
+	DB       *db.DB
+	Jobs     jobs.Enqueuer
+	Now      func() time.Time
+	Logger   *slog.Logger
+	Erasable func(ctx context.Context, accountID int64) (bool, error)
+	Parties  preservation.PartyAccounts
 }
 
 type Service struct {
 	d    Deps
-	pres *preservation.Registry
+	gate preservation.Gate
 }
 
-func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
+func New(d Deps) *Service {
+	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+}
+
+var expiryHolds = preservation.Policy[expiredRow]{
+	Job:      "notification.retention_sweep",
+	Accounts: func(r expiredRow) []int64 { return preservation.Optional(r.account) },
+	Stores:   func(r expiredRow) []int64 { return preservation.Optional(r.store) },
+}
 
 type Swept struct{ Deliveries, Intents, InboxItems int64 }
 
@@ -109,24 +116,13 @@ func (s *Service) expire(ctx context.Context, cutoff time.Time, step expiry) err
 				return nil
 			}
 			next = rows[listed-1]
-			var accounts, stores []int64
-			for _, r := range rows {
-				if r.account != nil {
-					accounts = append(accounts, *r.account)
-				}
-				if r.store != nil {
-					stores = append(stores, *r.store)
-				}
-			}
-			held, err := s.held(ctx, accounts, stores)
+			free, _, err := expiryHolds.Split(ctx, s.gate, rows)
 			if err != nil {
-				return err
+				return fmt.Errorf("讀取依法保留：%w", err)
 			}
-			var ids []uuid.UUID
-			for _, r := range rows {
-				if (r.account == nil || !held.accounts[*r.account]) && (r.store == nil || !held.stores[*r.store]) {
-					ids = append(ids, r.id)
-				}
+			ids := make([]uuid.UUID, len(free))
+			for i, r := range free {
+				ids[i] = r.id
 			}
 			if len(ids) == 0 {
 				return nil
@@ -143,22 +139,6 @@ func (s *Service) expire(ctx context.Context, cutoff time.Time, step expiry) err
 		}
 		after = next
 	}
-}
-
-type holdState struct{ accounts, stores map[int64]bool }
-
-func (s *Service) held(ctx context.Context, accountIDs, storeIDs []int64) (holdState, error) {
-	now := s.d.Now().UTC()
-	slices.Sort(accountIDs)
-	accounts, err := s.pres.HeldSubjects(ctx, preservation.SubjectAccount, slices.Compact(accountIDs), now)
-	if err != nil {
-		return holdState{}, fmt.Errorf("讀取帳號的依法保留：%w", err)
-	}
-	parties, err := s.pres.HeldParties(ctx, preservation.PartyAccounts{Store: s.d.StoreAccount}, nil, storeIDs, now)
-	if err != nil {
-		return holdState{}, fmt.Errorf("讀取店家的依法保留：%w", err)
-	}
-	return holdState{accounts: accounts, stores: parties.Stores}, nil
 }
 
 func (s *Service) batches(ctx context.Context, run func(q *store.Queries) (int64, error)) (int64, error) {

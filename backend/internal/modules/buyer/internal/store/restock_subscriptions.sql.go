@@ -55,6 +55,7 @@ const fanOut = `-- name: FanOut :many
 WITH targets AS (
     SELECT pending.buyer_id, pending.sku_id FROM buyer.restock_subscriptions AS pending
     WHERE pending.sku_id = $1
+      AND EXISTS (SELECT 1 FROM buyer.buyers AS b WHERE b.buyer_id = pending.buyer_id AND b.status <> 'CLOSED')
     ORDER BY pending.buyer_id
     LIMIT $2
     FOR UPDATE SKIP LOCKED
@@ -91,7 +92,11 @@ func (q *Queries) FanOut(ctx context.Context, arg FanOutParams) ([]int64, error)
 }
 
 const hasRestock = `-- name: HasRestock :one
-SELECT EXISTS (SELECT 1 FROM buyer.restock_subscriptions WHERE sku_id = $1)
+SELECT EXISTS (
+    SELECT 1 FROM buyer.restock_subscriptions AS s
+    JOIN buyer.buyers AS b ON b.buyer_id = s.buyer_id AND b.status <> 'CLOSED'
+    WHERE s.sku_id = $1
+)
 `
 
 func (q *Queries) HasRestock(ctx context.Context, skuID uuid.UUID) (bool, error) {
@@ -102,9 +107,11 @@ func (q *Queries) HasRestock(ctx context.Context, skuID uuid.UUID) (bool, error)
 }
 
 const listRestock = `-- name: ListRestock :many
-SELECT buyer_id, sku_id, product_id, created_at FROM buyer.restock_subscriptions
-WHERE buyer_id = $1 AND (NOT $2::boolean OR (created_at, sku_id) < ($3::timestamptz, $4::uuid))
-ORDER BY created_at DESC, sku_id DESC
+SELECT r.buyer_id, r.sku_id, r.product_id, r.created_at FROM buyer.restock_subscriptions AS r
+WHERE r.buyer_id = $1
+  AND EXISTS (SELECT 1 FROM buyer.buyers AS b WHERE b.buyer_id = r.buyer_id AND b.status <> 'CLOSED')
+  AND (NOT $2::boolean OR (r.created_at, r.sku_id) < ($3::timestamptz, $4::uuid))
+ORDER BY r.created_at DESC, r.sku_id DESC
 LIMIT $5
 `
 
@@ -179,12 +186,45 @@ func (q *Queries) ListRestockSubscribedSKUs(ctx context.Context, arg ListRestock
 	return items, nil
 }
 
-const purgeRestockSKUs = `-- name: PurgeRestockSKUs :exec
-DELETE FROM buyer.restock_subscriptions WHERE sku_id = ANY($1::uuid[])
+const lockRestockSubscribersOfSKUs = `-- name: LockRestockSubscribersOfSKUs :many
+SELECT buyer_id FROM buyer.restock_subscriptions
+WHERE sku_id = ANY($1::uuid[])
+ORDER BY buyer_id, sku_id
+FOR UPDATE
 `
 
-func (q *Queries) PurgeRestockSKUs(ctx context.Context, skuIds []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, purgeRestockSKUs, skuIds)
+func (q *Queries) LockRestockSubscribersOfSKUs(ctx context.Context, skuIds []uuid.UUID) ([]int64, error) {
+	rows, err := q.db.Query(ctx, lockRestockSubscribersOfSKUs, skuIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const purgeRestockSKUs = `-- name: PurgeRestockSKUs :exec
+DELETE FROM buyer.restock_subscriptions
+WHERE sku_id = ANY($1::uuid[]) AND buyer_id = ANY($2::bigint[])
+`
+
+type PurgeRestockSKUsParams struct {
+	SkuIds   []uuid.UUID
+	BuyerIds []int64
+}
+
+func (q *Queries) PurgeRestockSKUs(ctx context.Context, arg PurgeRestockSKUsParams) error {
+	_, err := q.db.Exec(ctx, purgeRestockSKUs, arg.SkuIds, arg.BuyerIds)
 	return err
 }
 

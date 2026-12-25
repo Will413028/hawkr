@@ -9,6 +9,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -36,8 +38,9 @@ type Deps struct {
 	DB   *db.DB
 	Jobs jobs.Enqueuer
 
-	Buyers Buyers
-	Stores Stores
+	Buyers  Buyers
+	Stores  Stores
+	Parties preservation.PartyAccounts
 
 	NewID func() uuid.UUID
 
@@ -107,7 +110,7 @@ func New(d Deps) *Module {
 	return &Module{
 		write: write.New(write.Deps{DB: d.DB, Buyers: d.Buyers, Stores: d.Stores, NewID: d.NewID, Now: d.Now}),
 		read:  read.New(read.Deps{DB: d.DB, Stores: d.Stores}),
-		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Buyers: d.Buyers, Stores: d.Stores, Now: d.Now, Logger: d.Logger}),
+		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Parties: d.Parties, Now: d.Now, Logger: d.Logger}),
 	}
 }
 

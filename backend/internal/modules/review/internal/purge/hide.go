@@ -11,7 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/rows"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -88,26 +87,21 @@ func (s *Service) withdrawImages(ctx context.Context, q *store.Queries, accountI
 		return fmt.Errorf("review：列出附圖：%w", err)
 	}
 	images := rows.Images(imageRows)
-	var published []uuid.UUID
+	var published []media.Published
 	for _, id := range reviewIDs {
 		for _, image := range images[id] {
-			kept, err := s.d.Media.CopyToSecure(ctx, media.Uploader{ID: accountID}, image.AssetID)
-			if apperr.KindOf(err) == apperr.KindNotFound {
-				if err := q.MarkReviewImageWithdrawn(ctx, store.MarkReviewImageWithdrawnParams{ReviewID: id, AssetID: image.AssetID}); err != nil {
-					return fmt.Errorf("review：標記評價 %s 的附圖已下架：%w", id, err)
-				}
-				continue
-			}
-			if err != nil {
-				return fmt.Errorf("review：保留評價 %s 的附圖：%w", id, err)
-			}
-			if err := q.RepointReviewImage(ctx, store.RepointReviewImageParams{ReviewID: id, AssetID: image.AssetID, KeptAssetID: kept}); err != nil {
-				return fmt.Errorf("review：改指評價 %s 的附圖副本：%w", id, err)
-			}
-			published = append(published, image.AssetID)
+			published = append(published, media.Published{
+				AssetID: image.AssetID,
+				Missing: func(ctx context.Context) error {
+					return q.MarkReviewImageWithdrawn(ctx, store.MarkReviewImageWithdrawnParams{ReviewID: id, AssetID: image.AssetID})
+				},
+				Repoint: func(ctx context.Context, kept uuid.UUID) error {
+					return q.RepointReviewImage(ctx, store.RepointReviewImageParams{ReviewID: id, AssetID: image.AssetID, KeptAssetID: kept})
+				},
+			})
 		}
 	}
-	return s.d.Media.MarkDeleted(ctx, published)
+	return media.Withdraw(ctx, s.d.Media, media.Uploader{ID: accountID}, published)
 }
 
 type hideWorker struct {

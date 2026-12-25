@@ -281,3 +281,6 @@ FROM seller.stores
 WHERE retired_at IS NULL AND store_id > sqlc.arg(after_store_id)
 ORDER BY store_id
 LIMIT sqlc.arg(page_size);
+
+-- name: AccountIDsByStoreIDs :many
+SELECT store_id, account_id FROM seller.stores WHERE store_id = ANY (@store_ids::bigint[]);

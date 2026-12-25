@@ -14,6 +14,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
@@ -127,11 +129,13 @@ func TestEveryLegacySellerRPCReadsTheModuleAndShowsNoSuspensionAfterReapply(t *t
 	var m *seller.Module
 	clock := func() time.Time { return now }
 	payments := payment.New(payment.Deps{
-		DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: noJobs{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: noJobs{}, Now: clock, Logger: log}), Provider: provider,
+		Parties: partyfixture.DB(d),
+		DB:      d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: noJobs{}, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: noJobs{}, Now: clock, Logger: log}), Provider: provider,
 		Owners: emailOwners{}, Now: clock, Logger: log,
 	})
 	m = seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: noJobs{}, Identity: id, Media: fake, KYCMAC: mac,
+		Parties: partyfixture.DB(d),
+		DB:      d, Events: bus, Jobs: noJobs{}, Identity: id, Media: fake, KYCMAC: mac,
 		Payment: payments, ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{},
 		Now: func() time.Time { return now }, Logger: log,
 	})

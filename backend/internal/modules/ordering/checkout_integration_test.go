@@ -14,6 +14,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -63,7 +65,9 @@ type checkoutFixture struct {
 type noopRestock struct{}
 
 func (noopRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
-func (noopRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error    { return nil }
+func (noopRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID, func(context.Context, []int64) ([]int64, error)) error {
+	return nil
+}
 func (noopRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
 	return nil, nil
 }
@@ -167,6 +171,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 	}
 	matcher := contentmatch.New(d, clock, uuid.NewV7)
 	cat := catalog.New(catalog.Deps{
+		Parties:                 partyfixture.DB(d),
 		DB:                      d,
 		NewID:                   uuid.NewV7,
 		Now:                     clock,
@@ -193,11 +198,12 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		Restock: noopRestock{},
 		Logger:  logger,
 	})
-	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: clock})
+	crt := cart.New(cart.Deps{Parties: partyfixture.DB(d), DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: clock})
 	coup := coupon.New(coupon.Deps{DB: d, StoreFacts: checkoutCouponStores{sellers}, Spending: NewReader(d, clock), Buyers: checkoutCouponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: clock})
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace
 	ord := New(Deps{
+		Parties:   partyfixture.DB(d),
 		DB:        d,
 		Events:    bus,
 		Jobs:      queue,

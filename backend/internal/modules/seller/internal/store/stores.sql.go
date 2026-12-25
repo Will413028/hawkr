@@ -12,6 +12,35 @@ import (
 	"uuid"
 )
 
+const accountIDsByStoreIDs = `-- name: AccountIDsByStoreIDs :many
+SELECT store_id, account_id FROM seller.stores WHERE store_id = ANY ($1::bigint[])
+`
+
+type AccountIDsByStoreIDsRow struct {
+	StoreID   int64
+	AccountID int64
+}
+
+func (q *Queries) AccountIDsByStoreIDs(ctx context.Context, storeIds []int64) ([]AccountIDsByStoreIDsRow, error) {
+	rows, err := q.db.Query(ctx, accountIDsByStoreIDs, storeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AccountIDsByStoreIDsRow{}
+	for rows.Next() {
+		var i AccountIDsByStoreIDsRow
+		if err := rows.Scan(&i.StoreID, &i.AccountID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const addClosingReason = `-- name: AddClosingReason :execrows
 INSERT INTO seller.store_closing_reasons (store_id, kind, source_id, created_at, cancel_unshipped_orders)
 VALUES ($1, $2, $3, $4, $5)

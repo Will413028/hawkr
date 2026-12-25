@@ -18,6 +18,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
@@ -208,20 +210,21 @@ func setup(t *testing.T) *fixture {
 	owner := ownerMedia{m: fm}
 	f.identity = identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: f.clock, Logger: log})
 	f.buyer = buyer.New(buyer.Deps{DB: d, Events: bus, Media: owner, Jobs: q, Now: f.clock, Logger: log})
-	f.seller = seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: f.identity, Media: owner, ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: log,
-		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, f.clock), Events: bus, Jobs: q, Now: f.clock, Logger: log})})
+	f.seller = seller.New(seller.Deps{Parties: partyfixture.DB(d), KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: f.identity, Media: owner, ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: log,
+		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: adminaudit.New(d, f.clock), Events: bus, Jobs: q, Now: f.clock, Logger: log})})
 	f.sellerRd = seller.NewReader(d, f.clock)
 	f.social = social.New(social.Deps{
-		DB: d, Events: bus, Media: owner, Fingerprints: fm, Jobs: q, Buyers: f.buyer, Stores: f.sellerRd, StoreBlocks: storeBlocksFromTable{d}, Products: noProductVerifier{},
+		Parties: partyfixture.DB(d),
+		DB:      d, Events: bus, Media: owner, Fingerprints: fm, Jobs: q, Buyers: f.buyer, Stores: f.sellerRd, StoreBlocks: storeBlocksFromTable{d}, Products: noProductVerifier{},
 		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied })},
 		NewID:               uuid.NewV7, Now: f.clock, Logger: log,
 	})
 	f.deletion = offboarding.New(offboarding.Deps{DB: d, Identity: f.identity, Buyer: f.buyer, Seller: f.seller, Orders: noOrders{}, Ordering: noOrders{}, Events: bus, Jobs: q, Now: f.clock})
 	f.suspend = accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: f.identity, Seller: f.seller, Logger: log})
 	f.orders = &reviewOrders{byNo: map[string]review.OrderForReview{}}
-	f.review = review.New(review.Deps{DB: d, Events: bus, Media: owner, Jobs: q, Buyers: f.buyer, Stores: f.sellerRd, Orders: f.orders, Catalog: ratingSink{}, NewID: uuid.NewV7, Now: f.clock, Logger: log})
-	f.im = im.New(im.Deps{DB: d, Events: bus, Jobs: q, Media: owner, Buyers: f.buyer, Stores: chatStores{f.seller}, Orders: chatOrders{}, NewID: uuid.NewV7, Now: f.clock, Logger: log})
-	f.module = New(Deps{DB: d, Jobs: q, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, Suspension: f.suspend, NewID: uuid.NewV7, Now: f.clock, Logger: log})
+	f.review = review.New(review.Deps{Parties: partyfixture.DB(d), DB: d, Events: bus, Media: owner, Jobs: q, Buyers: f.buyer, Stores: f.sellerRd, Orders: f.orders, Catalog: ratingSink{}, NewID: uuid.NewV7, Now: f.clock, Logger: log})
+	f.im = im.New(im.Deps{Parties: partyfixture.DB(d), DB: d, Events: bus, Jobs: q, Media: owner, Buyers: f.buyer, Stores: chatStores{f.seller}, Orders: chatOrders{}, NewID: uuid.NewV7, Now: f.clock, Logger: log})
+	f.module = New(Deps{Parties: partyfixture.DB(d), DB: d, Jobs: q, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, Suspension: f.suspend, NewID: uuid.NewV7, Now: f.clock, Logger: log})
 	events.Subscribe(bus, f.buyer.OnAccountCreated)
 	events.Subscribe(bus, f.social.OnBuyerDeletionRequested)
 	events.Subscribe(bus, f.social.OnBuyerDeleted)

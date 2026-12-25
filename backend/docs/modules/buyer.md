@@ -18,9 +18,9 @@
 - 買家只由 `offboarding` 隨帳號刪除關閉；本模組不訂閱 `AccountDeleted`，沒有第二條關閉路徑。存活帳號查不到現任買家是不變量被破壞，呼叫方回 internal。
 - 狀態有 ACTIVE、PENDING_DELETION、CLOSED。CLOSED 必有 `deleted_at`；`erasable_at` 只能在 CLOSED 上，PII 只能清有 `erasable_at` 的列。
 - `BeginDeletion` 把買家從 ACTIVE 轉成 PENDING_DELETION，並在同一個 transaction 發布 `BuyerDeletionRequested` 一次；重送不重複寫入，之後的關閉不再發。訂閱者只該排入自己的清除 job。刪帳申請不能撤回，只有完成。
-- `CloseForDeletion` 可關閉 ACTIVE 或 PENDING_DELETION，重送安全。關閉只做停用與對外隱藏：同一個 transaction 逐筆發 `FavoriteRemoved`（收藏列不刪，商品的收藏數立即正確）、刪補貨訂閱、發布 `BuyerDeleted`；地址、收藏、追蹤、封鎖、瀏覽與個資都留到放行清除；頭像在同一個 transaction 換成加密副本留著，公開檔標記刪除，舊網址失效。已關閉的買家不列入追蹤者清單、追蹤數與統計，也不列在別人的買家封鎖清單。守門：`TestDeletionLifecycle`、`TestClosedBuyersStopCountingAsFollowers`。
+- `CloseForDeletion` 可關閉 ACTIVE 或 PENDING_DELETION，重送安全。關閉只做停用與對外隱藏：同一個 transaction 逐筆發 `FavoriteRemoved`（收藏列不刪，商品的收藏數立即正確）、發布 `BuyerDeleted`；地址、收藏、追蹤、封鎖、瀏覽、補貨訂閱與個資都留到放行清除（已關閉買家的訂閱不通知、清單不列出）；頭像在同一個 transaction 換成加密副本留著，公開檔標記刪除，舊網址失效。已關閉的買家不列入追蹤者清單、追蹤數與統計，也不列在別人的買家封鎖清單。守門：`TestDeletionLifecycle`、`TestClosedBuyersStopCountingAsFollowers`。
 - 放行清除：訂閱 `identity.AccountErasable`，在同一個 transaction 鎖該帳號的買家列、寫 `erasable_at`、發 `BuyerErasable`（買家 ID、帳號 ID、時間）並排 `buyer.erase` job；買家沒有關閉時回錯誤，重送不重寫、不重發。鎖順序：identity 帳號列（發布端持有）、買家列。守門：`TestReleaseRecordsAndPublishesBuyerErasableOnce`、`TestReleaseRejectsAnOpenBuyer`。
-- `buyer.erase` 只清 `erasable_at` 有值且 `pii_cleared_at` 為空的買家：鎖買家列後刪地址、收藏（不再發事件）、追蹤、兩種封鎖（含以他為對象的 `blocked_buyers` 列，封鎖者帳號被保留的除外）、瀏覽、補貨訂閱，頭像記成退場，清沒有保全的證據快照，清 `buyers` 列的個資。
+- `buyer.erase` 只清 `erasable_at` 有值且 `pii_cleared_at` 為空的買家：鎖買家列後先查本人帳號的依法保留（保留中整筆不清，`pii_cleared_at` 留空），再刪地址、收藏（不再發事件）、追蹤、兩種封鎖（含以他為對象的 `blocked_buyers` 列，封鎖者帳號被保留的除外）、瀏覽、補貨訂閱，頭像記成退場，清沒有保全的證據快照，清 `buyers` 列的個資。
 - 前置條件：`BeginDeletion` 與 `CloseForDeletion` 只由 `offboarding` 在已以 `identity.LockAccount` 鎖住帳號列的 transaction 內呼叫。鎖順序是帳號列先於買家列；本模組只鎖買家列。刪帳時買家一定關閉。買家列的鎖分兩級：業務寫入（`stint.Require`，`LockBuyer`）是 `FOR NO KEY UPDATE`，與其他模組守門的 `FOR KEY SHARE` 不互斥（業務寫入不改 `buyer_id`、`account_id`）；狀態轉換與刪帳（`BeginDeletion`、`CloseForDeletion`、`LockForDeletion`，`LockBuyerForTransition`）是 `FOR UPDATE`，等守門的 transaction 提交（`TestOwnerGuardDoesNotBlockBusinessWritesOnTheSameBuyer`）。
 - 刪帳由 `offboarding` 編排（seller 也是參與者）；buyer 只提供 `BeginDeletion` 與 `CloseForDeletion`，不刪帳號。
 - `LockActive(ctx, buyerID)` 給其他模組的寫入路徑，在自己的 transaction 內以 `FOR KEY SHARE` 確認買家是 ACTIVE，鎖持有到 transaction 結束。`BeginDeletion` 的排他鎖要等它：申請刪除之前成立的寫入一定先於清除 job 提交；之後才開始的回 FailedPrecondition；已關閉回 NotFound；沒有 transaction 時回錯誤。鎖順序是帳號列、買家列、呼叫方自己的表。
@@ -67,10 +67,10 @@
 ## 7. 瀏覽與補貨
 
 - `RecordVisit(buyerID, productID)` 不帶店家，請求路徑上不解析商品，每次瀏覽都發 `ProductViewed`。事件只帶 `EventID`、`OccurredAt`、`BuyerID`、`ProductID`；店家由 seller 在背景解析。商品瀏覽的原始事件、彙總與儀表板統計屬 seller（`RecordProductView`、`IngestProductView`、`ProductViewsBetween`）；匿名打點不經 buyer。
-- `PurgeRestockSKUs(skuIDs)` 刪除這些 SKU 的全部訂閱（商品或 SKU 刪除後，由 catalog 的清理 job 在 transaction 外經 `internal/app` 的 adapter 呼叫），沒有訂閱的 SKU 是 no-op、可重複呼叫。`RestockSubscribedSKUs(after, limit)` 依 SKU ID 升冪分頁列出有訂閱的 SKU（1..100），供 catalog 的每日補掃。
+- `PurgeRestockSKUs(skuIDs, release)` 刪除這些 SKU 的訂閱，訂閱者先經 `release` 過濾，被依法保留的買家訂閱留著（商品或 SKU 刪除後，由 catalog 的清理 job 在 transaction 外經 `internal/app` 的 adapter 呼叫），沒有訂閱的 SKU 是 no-op、可重複呼叫。`RestockSubscribedSKUs(after, limit)` 依 SKU ID 升冪分頁列出有訂閱的 SKU（1..100），供 catalog 的每日補掃。
 - `visit_history` 每個買家與商品一列，存最後瀏覽時間，不設筆數或期限。
 - 補貨訂閱是 SKU 粒度的一次性訂閱：只存待通知關聯，PK (buyer_id, sku_id)，另存 SKU 所屬的 `product_id` 供清單顯示；不設到期，取消與通知後刪除，沒有終態歷史（計畫 D26）。SKU 存在與否、有沒有貨（有貨時拒絕訂閱，`RESTOCK_SKU_IN_STOCK`；商品停售（下架）時拒絕，`RESTOCK_PRODUCT_DISCONTINUED`，皆 failed_precondition；下架前已有的訂閱保留，重新上架且有貨時照補貨偵測通知，D70）由 `internal/httpapi/buyer` 經 catalog 的 port 預檢（無鎖，帶原因碼）；訂閱的 transaction 內另有 `Deps.SKUs` 守衛（順序：鎖買家列、守衛、寫入），由 `internal/app` 接到 catalog 的 `LockSKUForSubscription`（`FOR SHARE` 鎖 SKU 列並確認未刪），SKU 已刪或不屬於該商品回找不到，與 catalog 的刪除互斥而不留孤兒訂閱；模組本身不 import catalog。`BatchCheckRestock` 以商品回報「任一 SKU 已訂閱」。
-- `FanOut` 每次獨立 transaction 最多處理 limit 筆（1..100），回 `more` 供呼叫的 job 分批循環；刪除與事件原子提交。只處理 `FanOutInput.SKUID` 的訂閱（同商品其他 SKU 的訂閱不被通知也不被刪），事件 `RestockTargeted` 帶商品與 SKU。輸入是必填的 `FanOutInput`（商品、SKU、顯示快照、事件發生時間，全部來自呼叫端：catalog 的補貨快照）；發生時間為零回 InvalidInput，不以處理當下的時間代替。
+- `FanOut` 略過已關閉的買家；每次獨立 transaction 最多處理 limit 筆（1..100），回 `more` 供呼叫的 job 分批循環；刪除與事件原子提交。只處理 `FanOutInput.SKUID` 的訂閱（同商品其他 SKU 的訂閱不被通知也不被刪），事件 `RestockTargeted` 帶商品與 SKU。輸入是必填的 `FanOutInput`（商品、SKU、顯示快照、事件發生時間，全部來自呼叫端：catalog 的補貨快照）；發生時間為零回 InvalidInput，不以處理當下的時間代替。
 
 ## 8. 會員
 

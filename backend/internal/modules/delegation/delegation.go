@@ -49,6 +49,7 @@ type Deps struct {
 	Events   *events.Bus
 	Identity *identity.Module
 	Seller   Seller
+	Parties  preservation.PartyAccounts
 	Social   Social
 	NewID    func() uuid.UUID
 	Now      func() time.Time
@@ -144,7 +145,7 @@ func New(d Deps) *Module {
 		Now: d.Now, Logger: d.Logger,
 	})
 	auditModule := audit.New(audit.Deps{
-		DB: d.DB, Events: d.Events, Session: s, NewID: d.NewID, Now: d.Now, Preservation: preservation.New(d.DB, d.Now),
+		DB: d.DB, Events: d.Events, Session: s, NewID: d.NewID, Now: d.Now, Gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties),
 	})
 	cancelStoreSchedules := func(ctx context.Context, storeID int64) error {
 		_, err := d.Social.CancelDelegatedSchedulesOfStore(ctx, storeID, social.CancelAuthorityLost)

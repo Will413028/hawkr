@@ -20,6 +20,87 @@ var deactivationCalls = []string{"EnqueueHide", "MarkAuthorInactive", "VoidBuyer
 
 var deactivationNotices = map[string]string{"notification": "Accept"}
 
+var deactivationDestroys = regexp.MustCompile(`^(?i:delete|clear|cancel|erase|purge|scrub|remove|anonymize)`)
+
+var deactivationPublisherCalls = []string{"DeleteSessionsOfAccount", "DeleteAccountRoles", "DeleteAccount"}
+
+func deactivationPublishers(filename string, src []byte) (publishers int, violations []string, err error) {
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, filename, src, 0)
+	if err != nil {
+		return 0, nil, err
+	}
+	for _, decl := range f.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Body == nil {
+			continue
+		}
+		publishes := false
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			if lit, ok := n.(*ast.CompositeLit); ok && slices.Contains(deactivationEvents, typeName(lit.Type)) {
+				publishes = true
+			}
+			return true
+		})
+		if !publishes {
+			continue
+		}
+		publishers++
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			if name := typeName(call.Fun); deactivationDestroys.MatchString(name) && !slices.Contains(deactivationPublisherCalls, name) {
+				violations = append(violations, fset.Position(call.Pos()).String()+"：發布停用事件的路徑不能清資料（只有登入憑證與帳號停用標記例外），這裡呼叫了 "+name)
+			}
+			return true
+		})
+	}
+	return publishers, violations, nil
+}
+
+func TestDeactivationPublishersDestroyOnlyCredentials(t *testing.T) {
+	root := moduleRoot(t)
+	seen := 0
+	for _, module := range moduleNames(t, root) {
+		moduleSources(t, root, module, func(path string, src []byte) {
+			if !strings.HasSuffix(path, ".go") {
+				return
+			}
+			n, violations, err := deactivationPublishers(path, src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			seen += n
+			for _, v := range violations {
+				t.Error(v)
+			}
+		})
+	}
+	if seen < 3 {
+		t.Fatalf("只找到 %d 個發布停用事件的函式：檢查範圍不對", seen)
+	}
+}
+
+func TestDeactivationPublisherGuardFlagsDataRemoval(t *testing.T) {
+	cases := []struct {
+		name, body string
+		want       int
+	}{
+		{"只發事件與撤登入", "q.DeleteSessionsOfAccount(ctx, 1); q.DeleteAccountRoles(ctx, 1); publish(buyer.BuyerDeleted{})", 0},
+		{"順手刪補貨訂閱", "s.CancelRestock(ctx, 1); publish(model.BuyerDeleted{})", 1},
+		{"順手刪列", "q.DeleteAddresses(ctx, 1); publish(identity.AccountDeleted{})", 1},
+		{"不發停用事件不管", "q.DeleteAddresses(ctx, 1); publish(model.BuyerErasable{})", 0},
+	}
+	for _, c := range cases {
+		_, violations, err := deactivationPublishers("x.go", []byte("package x\n\nfunc f() { "+c.body+" }\n"))
+		if err != nil || len(violations) != c.want {
+			t.Errorf("%s：違規 %d 筆 err=%v，預期 %d：%v", c.name, len(violations), err, c.want, violations)
+		}
+	}
+}
+
 var hidingModules = []string{"im", "review", "social"}
 
 func deactivationHandlers(filename string, src []byte) (handlers int, violations []string, err error) {
@@ -77,7 +158,7 @@ var sqlcName = regexp.MustCompile(`(?m)^-- name: (\w+) `)
 
 var hideSweepFiles = []string{"modules/im/internal/purge/hide_sweep.go", "modules/review/internal/purge/hide_sweep.go", "modules/procurement/internal/retention/hide_sweep.go"}
 
-var hideSweepCalls = []string{"EnqueueHide", "InTx", "SweepHide", "SweepOpts", "len", "q"}
+var hideSweepCalls = []string{"EnqueueHide", "EnqueuePages", "InTx", "SweepHide", "SweepOpts", "len", "q"}
 
 var writingSQL = regexp.MustCompile(`(?i)\b(DELETE|UPDATE|INSERT|TRUNCATE|MERGE)\b`)
 

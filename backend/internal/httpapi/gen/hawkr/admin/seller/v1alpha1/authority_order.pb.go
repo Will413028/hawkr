@@ -7,8 +7,8 @@
 // 主管機關來函（step10e-reports-brief R5、step10e-3cb-design §1.4）：主管機關給平台的公文（限制或移除商品、調取資料、暫停帳號等），是獨立的收件，
 // 不是通報：不走通報的去重、限流與事件。來函登記機關、文號、收文時間（管理員填）、種類、內容摘要、期限與指名的對象（任何帳號，選填店家與商品）；
 // 完成時記處理摘要與每個對象的告知（DSA 9(5)、10(5) 的基準：被指名者要被告知，機關要求時可以暫不告知）；保存期限讓被指名者在 seller 的個資不被
-// 關店後的清理刪除（預設收文後 184 天，只能延長，每次延長留下前後值與原因，完成不解除保存）。保存只涵蓋 seller 的資料（店家聯絡、KYC 與登錄字號等）；
-// 買家與帳號資料的保存尚未支援（AuthorityOrderTarget.no_seller_data）。指令（CreateAuthorityOrder、ListAuthorityOrders、GetAuthorityOrder、
+// 關店後的清理刪除（預設收文後 184 天，只能延長，每次延長留下前後值與原因，完成不解除保存）。保存涵蓋被指名帳號與店家的資料。
+// 指令（CreateAuthorityOrder、ListAuthorityOrders、GetAuthorityOrder、
 // CompleteAuthorityOrder、ExtendAuthorityOrderHold、RecordAuthorityTargetNotice、RevokeAuthorityOrder）在 SellerGovernanceAdminService（governance.proto）。
 // 來函建立後不能改（文號、種類、對象）；登記錯了：在完成之前撤銷登記（RevokeAuthorityOrder，附原因、解除保存、紀錄保留），再登記正確的一筆。
 
@@ -703,16 +703,17 @@ type AuthorityOrderTarget struct {
 	ProductIds []string `protobuf:"bytes,4,rep,name=product_ids,json=productIds,proto3" json:"product_ids,omitempty"`
 	// 保存涵蓋的範圍，逐家列出，不聚合；帳號在 seller 沒有店家時是空的，並且 no_seller_data 為 true。
 	CoveredStores []*AuthorityTargetStore `protobuf:"bytes,5,rep,name=covered_stores,json=coveredStores,proto3" json:"covered_stores,omitempty"`
-	// 這個帳號在 seller 沒有店家資料：買家與帳號資料的保存尚未支援（照樣登記、照樣進待辦）。
+	// 這個帳號在 seller 沒有店家資料。
 	NoSellerData bool `protobuf:"varint,6,opt,name=no_seller_data,json=noSellerData,proto3" json:"no_seller_data,omitempty"`
 	// 告知；完成前不設。
 	Notice *AuthorityTargetNotice `protobuf:"bytes,7,opt,name=notice,proto3" json:"notice,omitempty"`
 	// 此刻能不能對這個對象 RecordAuthorityTargetNotice（來函已完成、沒有撤銷，而且目前的告知是暫不告知）；等於 record_notice_unavailabilities 是空的。
 	CanRecordNotice bool `protobuf:"varint,8,opt,name=can_record_notice,json=canRecordNotice,proto3" json:"can_record_notice,omitempty"`
 	// 不能記下告知的原因，依優先序；第一個的句子就是 RecordAuthorityTargetNotice 被拒絕時的訊息。
-	RecordNoticeUnavailabilities []*AuthorityOrderUnavailability `protobuf:"bytes,9,rep,name=record_notice_unavailabilities,json=recordNoticeUnavailabilities,proto3" json:"record_notice_unavailabilities,omitempty"`
-	unknownFields                protoimpl.UnknownFields
-	sizeCache                    protoimpl.SizeCache
+	RecordNoticeUnavailabilities      []*AuthorityOrderUnavailability `protobuf:"bytes,9,rep,name=record_notice_unavailabilities,json=recordNoticeUnavailabilities,proto3" json:"record_notice_unavailabilities,omitempty"`
+	ClearingStartedBeforeRegistration bool                            `protobuf:"varint,10,opt,name=clearing_started_before_registration,json=clearingStartedBeforeRegistration,proto3" json:"clearing_started_before_registration,omitempty"`
+	unknownFields                     protoimpl.UnknownFields
+	sizeCache                         protoimpl.SizeCache
 }
 
 func (x *AuthorityOrderTarget) Reset() {
@@ -806,6 +807,13 @@ func (x *AuthorityOrderTarget) GetRecordNoticeUnavailabilities() []*AuthorityOrd
 		return x.RecordNoticeUnavailabilities
 	}
 	return nil
+}
+
+func (x *AuthorityOrderTarget) GetClearingStartedBeforeRegistration() bool {
+	if x != nil {
+		return x.ClearingStartedBeforeRegistration
+	}
+	return false
 }
 
 // AuthorityTargetStore 是被指名範圍內的一家店與保存對它的涵蓋狀態。
@@ -1988,7 +1996,7 @@ const file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDesc = "" +
 	"can_revoke\x18\x17 \x01(\bB\x03\xe0A\x03R\tcanRevoke\x12w\n" +
 	"\x17revoke_unavailabilities\x18\x18 \x03(\v29.hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailabilityB\x03\xe0A\x03R\x16revokeUnavailabilities\x12@\n" +
 	"\bdeadline\x18\x19 \x01(\v2\x1f.hawkr.common.v1alpha1.DeadlineB\x03\xe0A\x03R\bdeadline\x12D\n" +
-	"\x1cmissing_evidence_product_ids\x18\x1a \x03(\tB\x03\xe0A\x03R\x19missingEvidenceProductIds\"\xa8\x04\n" +
+	"\x1cmissing_evidence_product_ids\x18\x1a \x03(\tB\x03\xe0A\x03R\x19missingEvidenceProductIds\"\xfe\x04\n" +
 	"\x14AuthorityOrderTarget\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x19\n" +
@@ -2001,7 +2009,9 @@ const file_hawkr_admin_seller_v1alpha1_authority_order_proto_rawDesc = "" +
 	"\x0eno_seller_data\x18\x06 \x01(\bB\x03\xe0A\x03R\fnoSellerData\x12O\n" +
 	"\x06notice\x18\a \x01(\v22.hawkr.admin.seller.v1alpha1.AuthorityTargetNoticeB\x03\xe0A\x03R\x06notice\x12/\n" +
 	"\x11can_record_notice\x18\b \x01(\bB\x03\xe0A\x03R\x0fcanRecordNotice\x12\x84\x01\n" +
-	"\x1erecord_notice_unavailabilities\x18\t \x03(\v29.hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailabilityB\x03\xe0A\x03R\x1crecordNoticeUnavailabilities\"\x8f\x02\n" +
+	"\x1erecord_notice_unavailabilities\x18\t \x03(\v29.hawkr.admin.seller.v1alpha1.AuthorityOrderUnavailabilityB\x03\xe0A\x03R\x1crecordNoticeUnavailabilities\x12T\n" +
+	"$clearing_started_before_registration\x18\n" +
+	" \x01(\bB\x03\xe0A\x03R!clearingStartedBeforeRegistration\"\x8f\x02\n" +
 	"\x14AuthorityTargetStore\x12\x19\n" +
 	"\bstore_id\x18\x01 \x01(\tR\astoreId\x12\x1d\n" +
 	"\n" +

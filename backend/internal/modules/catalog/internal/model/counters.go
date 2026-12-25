@@ -25,7 +25,7 @@ type RestockedSKU struct {
 type RestockNotifier interface {
 	NotifyRestocked(ctx context.Context, sku RestockedSKU) error
 
-	PurgeSKUSubscriptions(ctx context.Context, skuIDs []uuid.UUID) error
+	PurgeSKUSubscriptions(ctx context.Context, skuIDs []uuid.UUID, release func(context.Context, []int64) ([]int64, error)) error
 
 	SubscribedSKUs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 }

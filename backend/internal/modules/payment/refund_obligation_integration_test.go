@@ -10,8 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/riverqueue/river"
 	"uuid"
+
+	"github.com/riverqueue/river"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"

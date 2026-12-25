@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -50,6 +51,7 @@ func newCatalogBuyerFixture(t *testing.T) *catalogBuyerFixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
 	bus := events.NewBus()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -258,7 +260,7 @@ func TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions(t *testing.T) {
 		t.Fatalf("subscriptions A=%d B=%d, want 0 and 2 (同商品其他 SKU 不被通知也不被刪)", f.subscriptions(ctx, skuA), f.subscriptions(ctx, skuB))
 	}
 
-	if err := notifier.PurgeSKUSubscriptions(ctx, []uuid.UUID{skuB}); err != nil {
+	if err := notifier.PurgeSKUSubscriptions(ctx, []uuid.UUID{skuB}, releaseAll); err != nil {
 		t.Fatal(err)
 	}
 	if f.subscriptions(ctx, skuB) != 0 || len(targeted) != 1 {
@@ -482,3 +484,5 @@ func TestSubscribeAfterTheDeleteCommitsIsRejectedAndLeavesNoSubscription(t *test
 		t.Fatalf("a rejected subscribe leaves no row, got %d", got)
 	}
 }
+
+func releaseAll(_ context.Context, buyerIDs []int64) ([]int64, error) { return buyerIDs, nil }

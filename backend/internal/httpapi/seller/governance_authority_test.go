@@ -83,7 +83,7 @@ func authorityFixture(completed bool) model.AdminAuthorityOrder {
 		HoldUntil: governanceNow.Add(retention.Period(retention.AuthorityOrder)), RegisteredAt: governanceNow, RegisteredByAdminID: 7, Version: 3,
 		Targets: []model.AuthorityOrderTarget{
 			{AccountID: 5, StoreID: &store, ProductIDs: []string{"p1"}, Stores: []model.AuthorityTargetStore{{StoreID: 12, StoreName: &name, Coverage: model.CoverageHeld}}},
-			{Position: 1, AccountID: 6, NoSellerData: true},
+			{Position: 1, AccountID: 6, NoSellerData: true, ClearingStarted: true},
 		},
 		HoldExtensions: []model.AuthorityHoldExtension{{From: governanceNow, To: governanceNow.Add(time.Hour), Cause: model.HoldExtensionAdmin, Reason: "訴訟", AdminID: 9, CreatedAt: governanceNow}},
 	}
@@ -153,10 +153,10 @@ func TestAuthorityOrderCarriesDueCoverageAndNotice(t *testing.T) {
 	}
 	first, second := open.GetTargets()[0], open.GetTargets()[1]
 	if first.GetAccountId() != "5" || first.GetStoreId() != "12" || first.GetStoreName() != "範例小農" || len(first.GetCoveredStores()) != 1 ||
-		first.GetCoveredStores()[0].GetCoverage() != adminpb.AuthorityStoreCoverage_AUTHORITY_STORE_COVERAGE_HELD || first.GetNoSellerData() || first.GetNotice() != nil {
+		first.GetCoveredStores()[0].GetCoverage() != adminpb.AuthorityStoreCoverage_AUTHORITY_STORE_COVERAGE_HELD || first.GetNoSellerData() || first.GetClearingStartedBeforeRegistration() || first.GetNotice() != nil {
 		t.Fatalf("first=%v", first)
 	}
-	if !second.GetNoSellerData() || second.GetStoreId() != "" || len(second.GetCoveredStores()) != 0 {
+	if !second.GetNoSellerData() || !second.GetClearingStartedBeforeRegistration() || second.GetStoreId() != "" || len(second.GetCoveredStores()) != 0 {
 		t.Fatalf("second=%v", second)
 	}
 	if len(open.GetHoldExtensions()) != 1 || open.GetHoldExtensions()[0].GetReason() != "訴訟" || open.GetHoldExtensions()[0].GetCause() != adminpb.AuthorityHoldExtensionCause_AUTHORITY_HOLD_EXTENSION_CAUSE_ADMIN {

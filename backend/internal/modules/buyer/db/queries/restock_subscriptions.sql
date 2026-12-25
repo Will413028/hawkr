@@ -14,6 +14,7 @@ DELETE FROM buyer.restock_subscriptions WHERE buyer_id = $1;
 WITH targets AS (
     SELECT pending.buyer_id, pending.sku_id FROM buyer.restock_subscriptions AS pending
     WHERE pending.sku_id = @sku_id
+      AND EXISTS (SELECT 1 FROM buyer.buyers AS b WHERE b.buyer_id = pending.buyer_id AND b.status <> 'CLOSED')
     ORDER BY pending.buyer_id
     LIMIT @batch_limit
     FOR UPDATE SKIP LOCKED
@@ -24,15 +25,28 @@ WHERE subscriptions.buyer_id = targets.buyer_id AND subscriptions.sku_id = targe
 RETURNING subscriptions.buyer_id;
 
 -- name: HasRestock :one
-SELECT EXISTS (SELECT 1 FROM buyer.restock_subscriptions WHERE sku_id = $1);
+SELECT EXISTS (
+    SELECT 1 FROM buyer.restock_subscriptions AS s
+    JOIN buyer.buyers AS b ON b.buyer_id = s.buyer_id AND b.status <> 'CLOSED'
+    WHERE s.sku_id = $1
+);
+
+-- name: LockRestockSubscribersOfSKUs :many
+SELECT buyer_id FROM buyer.restock_subscriptions
+WHERE sku_id = ANY(@sku_ids::uuid[])
+ORDER BY buyer_id, sku_id
+FOR UPDATE;
 
 -- name: PurgeRestockSKUs :exec
-DELETE FROM buyer.restock_subscriptions WHERE sku_id = ANY(@sku_ids::uuid[]);
+DELETE FROM buyer.restock_subscriptions
+WHERE sku_id = ANY(@sku_ids::uuid[]) AND buyer_id = ANY(@buyer_ids::bigint[]);
 
 -- name: ListRestock :many
-SELECT * FROM buyer.restock_subscriptions
-WHERE buyer_id = @buyer_id AND (NOT @has_after::boolean OR (created_at, sku_id) < (@after_time::timestamptz, @after_id::uuid))
-ORDER BY created_at DESC, sku_id DESC
+SELECT r.* FROM buyer.restock_subscriptions AS r
+WHERE r.buyer_id = @buyer_id
+  AND EXISTS (SELECT 1 FROM buyer.buyers AS b WHERE b.buyer_id = r.buyer_id AND b.status <> 'CLOSED')
+  AND (NOT @has_after::boolean OR (r.created_at, r.sku_id) < (@after_time::timestamptz, @after_id::uuid))
+ORDER BY r.created_at DESC, r.sku_id DESC
 LIMIT @page_limit;
 
 -- name: BatchRestock :many

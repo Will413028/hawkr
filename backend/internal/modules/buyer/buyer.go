@@ -78,9 +78,8 @@ func New(deps Deps) *Module {
 		NicknameNumber: deps.NicknameNumber,
 		Logger:         deps.Logger,
 	})
-	ev := evidence.New(deps.DB, deps.Media, preservation.PartyAccounts{Buyer: func(ctx context.Context, buyerID int64) (int64, error) {
-		return profiles.AccountIDByBuyerID(ctx, buyerID)
-	}}, deps.Now, uuid.NewV7)
+	parties := preservation.PartyAccounts{Buyers: AccountLookup(deps.DB)}
+	ev := evidence.New(deps.DB, deps.Media, parties, deps.Now, uuid.NewV7)
 	return &Module{
 		profile:    profiles,
 		address:    address.New(address.Deps{DB: deps.DB, Now: deps.Now}),
@@ -91,6 +90,7 @@ func New(deps Deps) *Module {
 			Media:    deps.Media,
 			Evidence: ev,
 			Jobs:     deps.Jobs,
+			Parties:  parties,
 			Now:      deps.Now,
 		}),
 		evidence: ev,
@@ -320,8 +320,8 @@ func (module *Module) UnsubscribeRestock(ctx context.Context, buyerID int64, sku
 	return module.restock.Unsubscribe(ctx, buyerID, skuID)
 }
 
-func (module *Module) PurgeRestockSKUs(ctx context.Context, skuIDs []uuid.UUID) error {
-	return module.restock.PurgeSKUs(ctx, skuIDs)
+func (module *Module) PurgeRestockSKUs(ctx context.Context, skuIDs []uuid.UUID, release func(context.Context, []int64) ([]int64, error)) error {
+	return module.restock.PurgeSKUs(ctx, skuIDs, release)
 }
 
 func (module *Module) RestockSubscribedSKUs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
@@ -497,4 +497,8 @@ func (module *Module) IsBlockingStore(ctx context.Context, buyerID, storeID int6
 
 func (module *Module) IsBlockedBetween(ctx context.Context, buyerA, buyerB int64) (bool, error) {
 	return module.block.IsBlockedBetween(ctx, buyerA, buyerB)
+}
+
+func AccountLookup(database *db.DB) func(context.Context, []int64) (map[int64]int64, error) {
+	return profile.AccountLookup(database)
 }

@@ -7,6 +7,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -141,6 +143,7 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 			Calendar:  stubCalendar{},
 			Buyers:    stubBuyers{},
 			Stores:    stubStores{},
+			Parties:   preservation.PartyAccounts{Buyers: noAccounts, Stores: noAccounts},
 			Catalog:   stubCatalog{},
 			Cart:      stubCart{},
 			Coupon:    stubCoupon{},
@@ -158,6 +161,7 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 		"Calendar":  func(d *Deps) { d.Calendar = nil },
 		"Buyers":    func(d *Deps) { d.Buyers = nil },
 		"Stores":    func(d *Deps) { d.Stores = nil },
+		"Parties":   func(d *Deps) { d.Parties = preservation.PartyAccounts{} },
 		"Catalog":   func(d *Deps) { d.Catalog = nil },
 		"Cart":      func(d *Deps) { d.Cart = nil },
 		"Events":    func(d *Deps) { d.Events = nil },
@@ -183,3 +187,5 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 		t.Fatal("依賴齊全時 New 要成功")
 	}
 }
+
+func noAccounts(context.Context, []int64) (map[int64]int64, error) { return map[int64]int64{}, nil }

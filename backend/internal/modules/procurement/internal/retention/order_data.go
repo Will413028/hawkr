@@ -5,8 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/riverqueue/river"
 	"uuid"
+
+	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
@@ -70,7 +71,7 @@ func (s *Service) ClearAcceptanceData(ctx context.Context, acceptanceID uuid.UUI
 		if err != nil {
 			return fmt.Errorf("retention：讀取接受單 %s 的雙方：%w", acceptanceID, err)
 		}
-		held, err := s.requestHeld(ctx, q, parties.BuyerID, parties.RequestID, parties.StoreID)
+		held, err := s.requestHeld(ctx, q, clearAcceptanceHolds, parties.BuyerID, parties.RequestID, parties.StoreID)
 		if err != nil || held {
 			return err
 		}

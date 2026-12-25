@@ -21,32 +21,9 @@ func (HideSweepArgs) InsertOpts() river.InsertOpts {
 }
 
 func (s *Service) SweepHide(ctx context.Context) (int, error) {
-	total := 0
-	var after int64
-	for {
-		var ids []int64
-		err := s.db.InTx(ctx, func(ctx context.Context) error {
-			var err error
-			ids, err = s.q(ctx).ListDeactivatedBuyersWithPublicImages(ctx, store.ListDeactivatedBuyersWithPublicImagesParams{AfterID: after, MaxRows: eraseSweepBatch})
-			if err != nil {
-				return err
-			}
-			for _, id := range ids {
-				if err := s.EnqueueHide(ctx, id); err != nil {
-					return err
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			return total, err
-		}
-		total += len(ids)
-		if len(ids) < eraseSweepBatch {
-			return total, nil
-		}
-		after = ids[len(ids)-1]
-	}
+	return jobs.EnqueuePages(ctx, s.db, eraseSweepBatch, func(ctx context.Context, after int64) ([]int64, error) {
+		return s.q(ctx).ListDeactivatedBuyersWithPublicImages(ctx, store.ListDeactivatedBuyersWithPublicImagesParams{AfterID: after, MaxRows: eraseSweepBatch})
+	}, s.EnqueueHide)
 }
 
 type hideSweepWorker struct {

@@ -345,6 +345,10 @@ func PaymentProviderObjectTaken() uitext.Message {
 	return uitext.Message{Text: "這個 provider 物件 ID 已對應到別的紀錄", Locale: uitext.ZhTW}
 }
 
+func PaymentPurgeHeld() uitext.Message {
+	return uitext.Message{Text: "店家或店主帳號的資料正在依法保留，不能清除收款帳戶", Locale: uitext.ZhTW}
+}
+
 func PaymentPurgeKeyExpired() uitext.Message {
 	return uitext.Message{Text: "建立結果不明且已超過金流商保存冪等鍵的期限（30 天），無法再以同一把鍵向金流商查回；請先到金流商後台確認，再刪除對應", Locale: uitext.ZhTW}
 }

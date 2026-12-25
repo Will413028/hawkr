@@ -10,6 +10,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/evidence"
@@ -40,10 +42,7 @@ func (f *fakeMedia) MarkDeleted(_ context.Context, ids []uuid.UUID) error {
 }
 
 func testParties() preservation.PartyAccounts {
-	return preservation.PartyAccounts{
-		Buyer: func(_ context.Context, id int64) (int64, error) { return id + 1000, nil },
-		Store: func(_ context.Context, id int64) (int64, error) { return id + 2000, nil },
-	}
+	return partyfixture.Each(func(_ context.Context, id int64) (int64, error) { return id + 1000, nil }, func(_ context.Context, id int64) (int64, error) { return id + 2000, nil })
 }
 
 var now = time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)

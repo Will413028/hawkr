@@ -9,6 +9,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 const retireBatch = 200
@@ -32,6 +33,8 @@ func EnqueueRetiredStore(ctx context.Context, jc jobs.Enqueuer, storeID int64) e
 	return jc.Enqueue(ctx, PurgeRetiredStoreArgs{StoreID: storeID}, &opts)
 }
 
+var retiredStoreHolds = preservation.Policy[int64]{Job: "catalog.purge_retired_store", Stores: preservation.Self}
+
 func (s *Service) PurgeRetiredStore(ctx context.Context, storeID int64) (int, error) {
 	total := 0
 	for {
@@ -45,6 +48,11 @@ func (s *Service) PurgeRetiredStore(ctx context.Context, storeID int64) (int, er
 			n = len(ids)
 			if n == 0 {
 				return nil
+			}
+			releasable, err := retiredStoreHolds.Releasable(ctx, s.d.Gate, storeID)
+			if err != nil || !releasable {
+				n = 0
+				return err
 			}
 			skus, err := q.ListLiveSkuIDsOfProducts(ctx, ids)
 			if err != nil {

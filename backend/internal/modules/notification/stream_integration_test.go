@@ -11,6 +11,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/app"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/stream"
@@ -148,7 +150,7 @@ func TestSellerWorkspaceChangeReachesTheStoresStreamOnly(t *testing.T) {
 
 func TestInboxSignalCrossesTheProcessBoundaryThroughTheDatabase(t *testing.T) {
 	f := setupIntake(t)
-	serve := newModule(Deps{DB: f.db, Identity: f.identity, Buyer: f.buyer, Seller: f.stores, Validity: noVouchers{}, Jobs: f.jobs, Now: time.Now, NewID: uuid.NewV7}, testRegistry{})
+	serve := newModule(Deps{Parties: partyfixture.DB(f.db), DB: f.db, Identity: f.identity, Buyer: f.buyer, Seller: f.stores, Validity: noVouchers{}, Jobs: f.jobs, Now: time.Now, NewID: uuid.NewV7}, testRegistry{})
 	listen(t, serve)
 	acct := f.newAccount(t)
 	other := f.newAccount(t)

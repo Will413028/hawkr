@@ -3,7 +3,6 @@ package purge
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 	"uuid"
 
@@ -32,10 +31,12 @@ type Deps struct {
 
 type Service struct {
 	d    Deps
-	pres *preservation.Registry
+	gate preservation.Gate
 }
 
-func New(d Deps) *Service { return &Service{d: d, pres: preservation.New(d.DB, d.Now)} }
+func New(d Deps) *Service {
+	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+}
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
 
@@ -78,67 +79,46 @@ func (s *Service) EnqueuePurge(ctx context.Context, buyerID int64) error {
 	return s.d.Jobs.Enqueue(ctx, PurgeBuyerArgs{BuyerID: buyerID}, &opts)
 }
 
+type target struct {
+	campaignID uuid.UUID
+	buyerID    int64
+	storeID    *int64
+}
+
+var purgeHolds = preservation.Policy[target]{
+	Job:    "coupon.purge_buyer",
+	Buyers: func(t target) []int64 { return preservation.Self(t.buyerID) },
+	Stores: func(t target) []int64 { return preservation.Optional(t.storeID) },
+}
+
 func (s *Service) Purge(ctx context.Context, buyerID int64) error {
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		targets, err := q.LockTargetAccountsByBuyer(ctx, buyerID)
-		if err != nil || len(targets) == 0 {
+		locked, err := q.LockTargetAccountsByBuyer(ctx, buyerID)
+		if err != nil || len(locked) == 0 {
 			return err
 		}
-		var storeIDs []int64
-		for _, t := range targets {
-			if t.StoreID != nil {
-				storeIDs = append(storeIDs, *t.StoreID)
-			}
+		rows := make([]target, len(locked))
+		for i, t := range locked {
+			rows[i] = target{campaignID: t.CampaignID, buyerID: buyerID, storeID: t.StoreID}
 		}
-		held, err := s.pres.HeldParties(ctx, s.d.Parties, []int64{buyerID}, storeIDs, s.d.Now().UTC())
-		if err != nil {
-			return fmt.Errorf("coupon：讀取依法保留：%w", err)
+		free, _, err := purgeHolds.Split(ctx, s.gate, rows)
+		if err != nil || len(free) == 0 {
+			return err
 		}
-		if held.Buyers[buyerID] {
-			return nil
+		campaigns := make([]uuid.UUID, len(free))
+		for i, t := range free {
+			campaigns[i] = t.campaignID
 		}
-		var free []uuid.UUID
-		for _, t := range targets {
-			if t.StoreID == nil || !held.Stores[*t.StoreID] {
-				free = append(free, t.CampaignID)
-			}
-		}
-		if len(free) == 0 {
-			return nil
-		}
-		_, err = q.DeleteTargetAccounts(ctx, store.DeleteTargetAccountsParams{BuyerID: buyerID, CampaignIds: free})
+		_, err = q.DeleteTargetAccounts(ctx, store.DeleteTargetAccountsParams{BuyerID: buyerID, CampaignIds: campaigns})
 		return err
 	})
 }
 
 func (s *Service) Sweep(ctx context.Context) (int, error) {
-	total := 0
-	var after int64
-	for {
-		var ids []int64
-		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-			var err error
-			ids, err = s.q(ctx).ListErasableBuyersWithTargetAccounts(ctx, store.ListErasableBuyersWithTargetAccountsParams{AfterBuyerID: after, MaxRows: sweepBatch})
-			if err != nil {
-				return err
-			}
-			for _, id := range ids {
-				if err := s.EnqueuePurge(ctx, id); err != nil {
-					return err
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			return total, err
-		}
-		total += len(ids)
-		if len(ids) < sweepBatch {
-			return total, nil
-		}
-		after = ids[len(ids)-1]
-	}
+	return jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after int64) ([]int64, error) {
+		return s.q(ctx).ListErasableBuyersWithTargetAccounts(ctx, store.ListErasableBuyersWithTargetAccountsParams{AfterBuyerID: after, MaxRows: sweepBatch})
+	}, s.EnqueuePurge)
 }
 
 type purgeBuyerWorker struct {

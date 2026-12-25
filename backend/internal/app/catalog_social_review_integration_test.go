@@ -13,6 +13,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -174,7 +176,8 @@ func newCatalogSocialReviewFixture(t *testing.T) *catalogSocialReviewFixture {
 	subscribeSocial(bus, f.social)
 	f.gate = &gatedCatalog{Catalog: f.catalog}
 	f.review = review.New(review.Deps{
-		DB: d, Events: bus, Media: med, Jobs: jc, Buyers: f.buyers, Stores: f.sellers, Orders: f.orders, Catalog: f.gate,
+		Parties: partyfixture.DB(d),
+		DB:      d, Events: bus, Media: med, Jobs: jc, Buyers: f.buyers, Stores: f.sellers, Orders: f.orders, Catalog: f.gate,
 		NewID: uuid.NewV7, Now: clock, Logger: logger,
 	})
 

@@ -7,6 +7,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
@@ -51,6 +53,12 @@ type ownedRow struct {
 	accounts  []int64
 	stores    []int64
 	keepsLink bool
+}
+
+var recipientHolds = preservation.Policy[ownedRow]{
+	Job:      "notification.purge_recipient",
+	Accounts: func(r ownedRow) []int64 { return r.accounts },
+	Stores:   func(r ownedRow) []int64 { return r.stores },
 }
 
 func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
@@ -123,21 +131,13 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 					return nil
 				}
 				next = rows[listed-1].id
-				accounts, stores := []int64{a.AccountID}, slices.Clone(scopeStores)
-				for _, r := range rows {
-					accounts = append(accounts, r.accounts...)
-					stores = append(stores, r.stores...)
+				scoped := make([]ownedRow, len(rows))
+				for i, r := range rows {
+					scoped[i] = ownedRow{id: r.id, keepsLink: r.keepsLink, accounts: append([]int64{a.AccountID}, r.accounts...), stores: append(slices.Clone(scopeStores), r.stores...)}
 				}
-				held, err := s.held(ctx, accounts, stores)
-				if err != nil || held.accounts[a.AccountID] || slices.ContainsFunc(scopeStores, func(id int64) bool { return held.stores[id] }) {
-					return err
-				}
-				var free []ownedRow
-				for _, r := range rows {
-					if !slices.ContainsFunc(r.accounts, func(id int64) bool { return held.accounts[id] }) &&
-						!slices.ContainsFunc(r.stores, func(id int64) bool { return held.stores[id] }) {
-						free = append(free, r)
-					}
+				free, _, err := recipientHolds.Split(ctx, s.gate, scoped)
+				if err != nil {
+					return fmt.Errorf("讀取依法保留：%w", err)
 				}
 				if len(free) == 0 {
 					return nil
@@ -162,8 +162,8 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 		if err != nil || len(rows) == 0 {
 			return err
 		}
-		held, err := s.held(ctx, []int64{a.AccountID}, nil)
-		if err != nil || held.accounts[a.AccountID] {
+		releasable, err := recipientHolds.Releasable(ctx, s.gate, ownedRow{accounts: []int64{a.AccountID}})
+		if err != nil || !releasable {
 			return err
 		}
 		return q.DeleteAccountPreferenceOverrides(ctx, store.DeleteAccountPreferenceOverridesParams{AccountID: a.AccountID, Audience: audience})

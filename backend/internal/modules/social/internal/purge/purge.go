@@ -9,7 +9,6 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/readcache"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/schedule"
@@ -36,17 +35,8 @@ type Deps struct {
 
 	Cancel   schedule.Canceler
 	Evidence EvidencePurger
-	Buyers   Buyers
-	Stores   Stores
+	Parties  preservation.PartyAccounts
 	Now      func() time.Time
-}
-
-type Buyers interface {
-	AccountIDByBuyerID(ctx context.Context, buyerID int64) (int64, error)
-}
-
-type Stores interface {
-	Store(ctx context.Context, storeID int64) (seller.Store, error)
 }
 
 type EvidencePurger interface {
@@ -55,11 +45,11 @@ type EvidencePurger interface {
 
 type Service struct {
 	d    Deps
-	pres *preservation.Registry
+	gate preservation.Gate
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, pres: preservation.New(d.DB, d.Now)}
+	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }
@@ -113,43 +103,52 @@ func EnqueueStore(ctx context.Context, jc jobs.Enqueuer, storeID int64) error {
 }
 
 func (s *Service) Sweep(ctx context.Context) (int, error) {
-	buyers, err := sweepPages(ctx, s, func(q *store.Queries, after int64) ([]int64, error) {
-		return q.ListErasableBuyersWithSocialContent(ctx, store.ListErasableBuyersWithSocialContentParams{AfterID: after, MaxRows: sweepBatch})
+	buyers, err := jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after int64) ([]int64, error) {
+		return s.q(ctx).ListErasableBuyersWithSocialContent(ctx, store.ListErasableBuyersWithSocialContentParams{AfterID: after, MaxRows: sweepBatch})
 	}, func(ctx context.Context, id int64) error { return EnqueueBuyer(ctx, s.d.Jobs, id) })
 	if err != nil {
 		return buyers, err
 	}
-	stores, err := sweepPages(ctx, s, func(q *store.Queries, after int64) ([]int64, error) {
-		return q.ListRetiredStoresWithSocialContent(ctx, store.ListRetiredStoresWithSocialContentParams{AfterID: after, MaxRows: sweepBatch})
+	stores, err := jobs.EnqueuePages(ctx, s.d.DB, sweepBatch, func(ctx context.Context, after int64) ([]int64, error) {
+		return s.q(ctx).ListRetiredStoresWithSocialContent(ctx, store.ListRetiredStoresWithSocialContentParams{AfterID: after, MaxRows: sweepBatch})
 	}, func(ctx context.Context, id int64) error { return EnqueueStore(ctx, s.d.Jobs, id) })
 	return buyers + stores, err
 }
 
-func sweepPages(ctx context.Context, s *Service, list func(*store.Queries, int64) ([]int64, error), enqueue func(context.Context, int64) error) (int, error) {
-	total, after := 0, int64(0)
-	for {
-		var ids []int64
-		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-			var err error
-			if ids, err = list(s.q(ctx), after); err != nil {
-				return err
-			}
-			for _, id := range ids {
-				if err := enqueue(ctx, id); err != nil {
-					return err
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			return total, err
-		}
-		total += len(ids)
-		if len(ids) < sweepBatch {
-			return total, nil
-		}
-		after = ids[len(ids)-1]
+type party struct{ buyerID, storeID int64 }
+
+func buyersOf(p party) []int64 {
+	if p.buyerID == 0 {
+		return nil
 	}
+	return []int64{p.buyerID}
+}
+
+func storesOf(p party) []int64 {
+	if p.storeID == 0 {
+		return nil
+	}
+	return []int64{p.storeID}
+}
+
+var purgeBuyerHolds = preservation.Policy[party]{Job: "social.purge_buyer_content", Buyers: buyersOf, Stores: storesOf}
+
+var purgeStoreHolds = preservation.Policy[party]{Job: "social.purge_store_content", Buyers: buyersOf, Stores: storesOf}
+
+func (s *Service) releasableStores(ctx context.Context, buyerID int64, storeIDs []int64) (map[int64]bool, error) {
+	rows := make([]party, len(storeIDs))
+	for i, id := range storeIDs {
+		rows[i] = party{buyerID: buyerID, storeID: id}
+	}
+	free, _, err := purgeBuyerHolds.Split(ctx, s.gate, rows)
+	if err != nil {
+		return nil, fmt.Errorf("social：讀取依法保留：%w", err)
+	}
+	out := make(map[int64]bool, len(free))
+	for _, p := range free {
+		out[p.storeID] = true
+	}
+	return out, nil
 }
 
 type batch struct {
@@ -254,12 +253,12 @@ func (s *Service) purgeBuyerBatch(ctx context.Context, buyerID int64, b *batch, 
 	for _, l := range commentLikes {
 		cursor.commentLike, storeIDs = l.CommentID, append(storeIDs, l.StoreID)
 	}
-	held, err := s.held(ctx, []int64{buyerID}, storeIDs)
+	releasable, err := s.releasableStores(ctx, buyerID, storeIDs)
 	if err != nil {
 		return err
 	}
 	keep := func(storeID int64) bool {
-		if held.Buyers[buyerID] || held.Stores[storeID] {
+		if !releasable[storeID] {
 			*skipped = true
 			return true
 		}
@@ -330,19 +329,6 @@ func (s *Service) purgeBuyerBatch(ctx context.Context, buyerID int64, b *batch, 
 	return s.finish(ctx, b)
 }
 
-func (s *Service) held(ctx context.Context, buyerIDs, storeIDs []int64) (preservation.Parties, error) {
-	held, err := s.pres.HeldParties(ctx, preservation.PartyAccounts{Buyer: s.d.Buyers.AccountIDByBuyerID, Store: s.storeAccount}, buyerIDs, storeIDs, s.d.Now().UTC())
-	if err != nil {
-		return preservation.Parties{}, fmt.Errorf("social：讀取依法保留：%w", err)
-	}
-	return held, nil
-}
-
-func (s *Service) storeAccount(ctx context.Context, storeID int64) (int64, error) {
-	st, err := s.d.Stores.Store(ctx, storeID)
-	return st.AccountID, err
-}
-
 func (s *Service) scrubBodies(ctx context.Context, buyerID int64) error {
 	var comment, entry uuid.UUID
 	for {
@@ -370,21 +356,18 @@ func (s *Service) scrubBodies(ctx context.Context, buyerID int64) error {
 			for _, e := range entries {
 				nextEntry, storeIDs = e.ID, append(storeIDs, e.StoreID)
 			}
-			held, err := s.held(ctx, []int64{buyerID}, storeIDs)
+			releasable, err := s.releasableStores(ctx, buyerID, storeIDs)
 			if err != nil {
 				return err
 			}
-			if held.Buyers[buyerID] {
-				return nil
-			}
 			var commentIDs, entryIDs []uuid.UUID
 			for _, c := range comments {
-				if !held.Stores[c.StoreID] {
+				if releasable[c.StoreID] {
 					commentIDs = append(commentIDs, c.ID)
 				}
 			}
 			for _, e := range entries {
-				if !held.Stores[e.StoreID] {
+				if releasable[e.StoreID] {
 					entryIDs = append(entryIDs, e.ID)
 				}
 			}
@@ -437,19 +420,27 @@ func (s *Service) PurgeStore(ctx context.Context, storeID int64) error {
 				return fmt.Errorf("social：列出店家身分的留言讚：%w", err)
 			}
 			b.n = len(posts) + len(comments) + len(entries) + len(commentLikes)
-			var buyerIDs []int64
+			var entryParties []party
 			for _, e := range entries {
 				if e.ActorKind == string(model.ActorBuyer) {
-					buyerIDs = append(buyerIDs, e.ActorID)
+					entryParties = append(entryParties, party{buyerID: e.ActorID, storeID: storeID})
 				}
 			}
-			held, err := s.held(ctx, buyerIDs, []int64{storeID})
+			releasable, err := purgeStoreHolds.Releasable(ctx, s.gate, party{storeID: storeID})
 			if err != nil {
-				return err
+				return fmt.Errorf("social：讀取依法保留：%w", err)
 			}
-			if storeHeld = held.Stores[storeID]; storeHeld {
+			if storeHeld = !releasable; storeHeld {
 				b.n = 0
 				return nil
+			}
+			freeEntries, _, err := purgeStoreHolds.Split(ctx, s.gate, entryParties)
+			if err != nil {
+				return fmt.Errorf("social：讀取依法保留：%w", err)
+			}
+			releasableBuyers := make(map[int64]bool, len(freeEntries))
+			for _, p := range freeEntries {
+				releasableBuyers[p.buyerID] = true
 			}
 			postIDs := make([]uuid.UUID, len(posts))
 			for i, p := range posts {
@@ -467,7 +458,7 @@ func (s *Service) PurgeStore(ctx context.Context, storeID int64) error {
 			}
 			for _, e := range entries {
 				next.entry = e.ID
-				if e.ActorKind == string(model.ActorBuyer) && held.Buyers[e.ActorID] {
+				if e.ActorKind == string(model.ActorBuyer) && !releasableBuyers[e.ActorID] {
 					continue
 				}
 				entryIDs = append(entryIDs, e.ID)

@@ -11,7 +11,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -75,24 +74,19 @@ func (s *Service) Hide(ctx context.Context, buyerID int64) error {
 }
 
 func (s *Service) withdraw(ctx context.Context, q *store.Queries, accountID int64, images []image) error {
-	var published []uuid.UUID
-	for _, img := range images {
-		kept, err := s.d.Media.CopyToSecure(ctx, media.Uploader{ID: accountID}, img.assetID)
-		if apperr.KindOf(err) == apperr.KindNotFound {
-			if err := q.MarkMessageImageWithdrawn(ctx, store.MarkMessageImageWithdrawnParams{ID: img.messageID, AssetID: img.assetID}); err != nil {
-				return fmt.Errorf("im：標記訊息 %s 的圖片已下架：%w", img.messageID, err)
-			}
-			continue
+	published := make([]media.Published, len(images))
+	for i, img := range images {
+		published[i] = media.Published{
+			AssetID: img.assetID,
+			Missing: func(ctx context.Context) error {
+				return q.MarkMessageImageWithdrawn(ctx, store.MarkMessageImageWithdrawnParams{ID: img.messageID, AssetID: img.assetID})
+			},
+			Repoint: func(ctx context.Context, kept uuid.UUID) error {
+				return q.RepointMessageImage(ctx, store.RepointMessageImageParams{ID: img.messageID, AssetID: img.assetID, KeptAssetID: kept})
+			},
 		}
-		if err != nil {
-			return fmt.Errorf("im：保留訊息 %s 的圖片：%w", img.messageID, err)
-		}
-		if err := q.RepointMessageImage(ctx, store.RepointMessageImageParams{ID: img.messageID, AssetID: img.assetID, KeptAssetID: kept}); err != nil {
-			return fmt.Errorf("im：改指訊息 %s 的圖片副本：%w", img.messageID, err)
-		}
-		published = append(published, img.assetID)
 	}
-	return s.d.Media.MarkDeleted(ctx, published)
+	return media.Withdraw(ctx, s.d.Media, media.Uploader{ID: accountID}, published)
 }
 
 type hideWorker struct {

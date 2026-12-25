@@ -35,7 +35,7 @@ func (f *fakeRestockBuyers) RestockSubscribedSKUs(context.Context, uuid.UUID, in
 	return nil, nil
 }
 
-func (f *fakeRestockBuyers) PurgeRestockSKUs(_ context.Context, skuIDs []uuid.UUID) error {
+func (f *fakeRestockBuyers) PurgeRestockSKUs(_ context.Context, skuIDs []uuid.UUID, _ func(context.Context, []int64) ([]int64, error)) error {
 	f.purged = append(f.purged, skuIDs)
 	return nil
 }
@@ -78,7 +78,7 @@ func TestNotifyRestockedFailsWhenABatchMakesNoProgress(t *testing.T) {
 func TestPurgeSKUSubscriptionsPassesTheSKUs(t *testing.T) {
 	buyers := &fakeRestockBuyers{}
 	skus := []uuid.UUID{uuid.NewV7(), uuid.NewV7()}
-	if err := (catalogRestock{buyer: buyers}).PurgeSKUSubscriptions(t.Context(), skus); err != nil {
+	if err := (catalogRestock{buyer: buyers}).PurgeSKUSubscriptions(t.Context(), skus, nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(buyers.purged) != 1 || len(buyers.purged[0]) != 2 || buyers.purged[0][0] != skus[0] || buyers.purged[0][1] != skus[1] {

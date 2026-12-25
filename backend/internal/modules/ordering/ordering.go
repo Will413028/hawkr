@@ -9,6 +9,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -268,7 +270,6 @@ type (
 
 type Buyers interface {
 	checkout.Buyers
-	purge.Buyers
 }
 
 type Stores interface {
@@ -301,6 +302,7 @@ type Deps struct {
 	Calendar  CalendarLoader
 	Buyers    Buyers
 	Stores    Stores
+	Parties   preservation.PartyAccounts
 	Catalog   Catalog
 	Cart      Cart
 	Coupon    Coupon
@@ -435,8 +437,7 @@ func New(d Deps) *Module {
 		Payments: d.Payments,
 		Refunds:  m.fulfill,
 		Evidence: m.afterSale,
-		Buyers:   d.Buyers,
-		Stores:   d.Stores,
+		Parties:  d.Parties,
 		Now:      d.Now,
 		Logger:   d.Logger,
 	})
@@ -578,78 +579,6 @@ func (m *Module) OnBuyerDeleted(ctx context.Context, e buyer.BuyerDeleted) error
 
 func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
 	return m.purge.EnqueueErase(ctx, e.BuyerID)
-}
-
-func (m *Module) ListSellerOrders(ctx context.Context, storeID int64, f SellerOrderFilter, after *OrderCursor, size int32) (OrderPage, error) {
-	page, err := m.Reader.ListSellerOrders(ctx, storeID, f, after, size)
-	if err != nil {
-		return OrderPage{}, err
-	}
-	orders := make([]*Order, len(page.Orders))
-	for i := range page.Orders {
-		orders[i] = &page.Orders[i]
-	}
-	if _, err := m.purge.HideDeletedBuyers(ctx, orders...); err != nil {
-		return OrderPage{}, err
-	}
-	return page, nil
-}
-
-func (m *Module) SellerOrderView(ctx context.Context, storeID int64, orderNo string) (OrderDetail, error) {
-	d, err := m.Reader.SellerOrderView(ctx, storeID, orderNo)
-	if err != nil {
-		return OrderDetail{}, err
-	}
-	if _, err := m.purge.HideDeletedBuyers(ctx, &d.Order); err != nil {
-		return OrderDetail{}, err
-	}
-	return d, nil
-}
-
-func (m *Module) StoreOrder(ctx context.Context, storeID int64, orderNo string) (Order, error) {
-	o, err := m.Reader.StoreOrder(ctx, storeID, orderNo)
-	if err != nil {
-		return Order{}, err
-	}
-	if _, err := m.purge.HideDeletedBuyers(ctx, &o); err != nil {
-		return Order{}, err
-	}
-	return o, nil
-}
-
-func (m *Module) StoreAfterSales(ctx context.Context, storeID int64, openOnly bool, after *OrderCursor, size int32) (AfterSalePage, error) {
-	page, err := m.Reader.StoreAfterSales(ctx, storeID, openOnly, after, size)
-	if err != nil {
-		return AfterSalePage{}, err
-	}
-	orders := make([]*Order, len(page.Items))
-	for i := range page.Items {
-		orders[i] = &page.Items[i].Order
-	}
-	if _, err := m.purge.HideDeletedBuyers(ctx, orders...); err != nil {
-		return AfterSalePage{}, err
-	}
-	return page, nil
-}
-
-func (m *Module) StoreAfterSale(ctx context.Context, storeID int64, id uuid.UUID) (AfterSaleView, error) {
-	v, err := m.Reader.StoreAfterSale(ctx, storeID, id)
-	if err != nil {
-		return AfterSaleView{}, err
-	}
-	if _, err := m.purge.HideDeletedBuyers(ctx, &v.Order); err != nil {
-		return AfterSaleView{}, err
-	}
-	return v, nil
-}
-
-func (m *Module) StoreEvidenceHidden(ctx context.Context, evidenceID uuid.UUID) (bool, error) {
-	orderID, err := m.EvidenceOrder(ctx, evidenceID)
-	if err != nil {
-		return false, err
-	}
-	hidden, err := m.purge.HideDeletedBuyers(ctx, &Order{ID: orderID})
-	return hidden[orderID], err
 }
 
 func (m *Module) PurgePersonalData(ctx context.Context, after uuid.UUID) (*uuid.UUID, error) {

@@ -13,6 +13,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -159,8 +161,8 @@ func setup(t *testing.T) *fixture {
 	owner := buyer.New(buyer.Deps{DB: d, Events: bus, Media: media.NewFake(), Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := identity.New(identity.Deps{DB: d, Events: bus, Now: now, Logger: log})
-	sl := seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: now, Logger: log,
-		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, now), Events: bus, Jobs: q, Now: now, Logger: log})})
+	sl := seller.New(seller.Deps{Parties: partyfixture.DB(d), KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: noRegistry{}, Now: now, Logger: log,
+		Payment: payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: adminaudit.New(d, now), Events: bus, Jobs: q, Now: now, Logger: log})})
 	gate := &suspendable{Module: sl}
 	storeIDs := make([]int64, 3)
 	for i, name := range []string{"店 A", "店 B", "店 C"} {
@@ -182,7 +184,7 @@ func setup(t *testing.T) *fixture {
 		}
 		return ids()
 	}
-	m := crm.New(crm.Deps{DB: d, Jobs: q, Buyers: owner, Stores: gate, NewID: newID, Now: now, Logger: log})
+	m := crm.New(crm.Deps{Parties: partyfixture.DB(d), DB: d, Jobs: q, Buyers: owner, Stores: gate, NewID: newID, Now: now, Logger: log})
 	events.Subscribe(bus, m.OnBuyerErasable)
 	events.Subscribe(bus, m.OnStoreRetired)
 	return &fixture{t: t, db: d, m: m, q: q, owner: owner, bus: bus, gate: gate, tick: &tick, onNewID: hook, storeA: storeIDs[0], storeB: storeIDs[1], storeC: storeIDs[2]}

@@ -52,8 +52,10 @@ FOR UPDATE;
 
 -- name: AuthorityOrderTargets :many
 SELECT t.order_id, t.position, t.account_id, t.store_id, t.product_ids, t.notice, t.notified_at, t.notice_note, t.recheck_on,
-       t.notice_recorded_at, t.notice_recorded_by_admin_id, t.prev_position
+       t.notice_recorded_at, t.notice_recorded_by_admin_id, t.prev_position,
+       (p.account_id IS NOT NULL)::boolean AS clearing_started
 FROM seller.authority_order_targets t
+LEFT JOIN seller.authority_order_prepurged_accounts p ON p.order_id = t.order_id AND p.account_id = t.account_id
 WHERE t.order_id = ANY(sqlc.arg(order_ids)::uuid[])
 ORDER BY t.order_id, t.position;
 

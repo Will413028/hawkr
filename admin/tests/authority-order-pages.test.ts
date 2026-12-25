@@ -492,7 +492,11 @@ test("詳情：來函、指名的對象（逐家涵蓋狀態、四個標籤）�
 								},
 							],
 						},
-						{ accountId: "202", noSellerData: true },
+						{
+							accountId: "202",
+							noSellerData: true,
+							clearingStartedBeforeRegistration: true,
+						},
 					],
 					holdExtensions: [
 						{
@@ -537,9 +541,10 @@ test("詳情：來函、指名的對象（逐家涵蓋狀態、四個標籤）�
 	assert.match(text, /56・登記之前已依保留期限清除/u);
 	assert.match(text, /甲・保存期限已過/u);
 	assert.match(text, /乙・保存期限已過，個資已依保留期限清除/u);
-	assert.match(
-		text,
-		/這個帳號在平台沒有店家資料；買家與帳號資料的保存尚未支援/u,
+	assert.match(text, /這個帳號在平台沒有店家資料；買家與帳號資料保存中。/u);
+	assert.equal(
+		text.split("登記時這個帳號的資料已開始清除，保存的內容可能不完整。").length,
+		2,
 	);
 	assert.match(text, /保存到 2027\/04\/21 10:00（保存中）/u);
 	assert.match(
@@ -1182,11 +1187,16 @@ test("沒有店家的來函（只有沒有店家資料的帳號）沒有建立�
 		DetailPage,
 		transportWith({
 			getAuthorityOrder: () => ({
-				order: order({ targets: [{ accountId: "202", noSellerData: true }] }),
+				order: order({
+					holdActive: false,
+					targets: [{ accountId: "202", noSellerData: true }],
+				}),
 			}),
 		}),
 		PARAMS,
 	);
+	assert.match(bodyText(), /這個帳號在平台沒有店家資料。/u);
+	assert.doesNotMatch(bodyText(), /買家與帳號資料保存中|已開始清除/u);
 	assert.ok(buttonByText("建立措施") === undefined);
 	assert.ok(buttonByText("建立風險措施") === undefined);
 });

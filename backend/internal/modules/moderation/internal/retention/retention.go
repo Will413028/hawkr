@@ -23,17 +23,31 @@ import (
 const batchSize = 500
 
 type Deps struct {
-	DB     *db.DB
-	Jobs   jobs.Enqueuer
-	Buyer  *buyer.Module
-	Seller *seller.Module
-	Now    func() time.Time
-	Logger *slog.Logger
+	DB      *db.DB
+	Jobs    jobs.Enqueuer
+	Buyer   *buyer.Module
+	Seller  *seller.Module
+	Parties preservation.PartyAccounts
+	Now     func() time.Time
+	Logger  *slog.Logger
 }
 
-type Service struct{ d Deps }
+type Service struct {
+	d    Deps
+	gate preservation.Gate
+}
 
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service {
+	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+}
+
+var expiredReportHolds = preservation.Policy[reporterRow]{
+	Job:    "moderation.purge_expired_reports",
+	Buyers: func(r reporterRow) []int64 { return preservation.Optional(r.buyer) },
+	Stores: func(r reporterRow) []int64 { return preservation.Optional(r.store) },
+}
+
+var eraseReporterHolds = preservation.Policy[int64]{Job: "moderation.erase_reporter", Accounts: preservation.Self}
 
 func (s *Service) PurgeExpiredReports(ctx context.Context) error {
 	cutoff := s.d.Now().UTC().Add(-platformretention.Period(platformretention.Appeal))
@@ -99,29 +113,13 @@ func (s *Service) drain(ctx context.Context, what string, batch expiredBatch) er
 }
 
 func (s *Service) unheld(ctx context.Context, rows []reporterRow) ([]uuid.UUID, error) {
-	var buyers, stores []int64
-	for _, r := range rows {
-		if r.buyer != nil {
-			buyers = append(buyers, *r.buyer)
-		}
-		if r.store != nil {
-			stores = append(stores, *r.store)
-		}
-	}
-	parties := preservation.PartyAccounts{Buyer: s.d.Buyer.AccountIDByBuyerID, Store: func(ctx context.Context, storeID int64) (int64, error) {
-		st, err := s.d.Seller.Store(ctx, storeID)
-		return st.AccountID, err
-	}}
-	held, err := preservation.New(s.d.DB, s.d.Now).HeldParties(ctx, parties, buyers, stores, s.d.Now().UTC())
+	free, _, err := expiredReportHolds.Split(ctx, s.gate, rows)
 	if err != nil {
 		return nil, fmt.Errorf("moderation：讀取依法保留：%w", err)
 	}
-	var out []uuid.UUID
-	for _, r := range rows {
-		if (r.buyer != nil && held.Buyers[*r.buyer]) || (r.store != nil && held.Stores[*r.store]) {
-			continue
-		}
-		out = append(out, r.id)
+	out := make([]uuid.UUID, len(free))
+	for i, r := range free {
+		out[i] = r.id
 	}
 	return out, nil
 }
@@ -173,6 +171,10 @@ func (s *Service) OnStoreRetired(ctx context.Context, e seller.StoreRetired) err
 }
 
 func (s *Service) clearReporter(ctx context.Context, buyerID, accountID int64) error {
+	releasable, err := eraseReporterHolds.Releasable(ctx, s.gate, accountID)
+	if err != nil || !releasable {
+		return err
+	}
 	ids, err := s.d.Buyer.BuyerIDsByAccount(ctx, accountID)
 	if err != nil {
 		return err

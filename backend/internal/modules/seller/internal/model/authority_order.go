@@ -139,13 +139,14 @@ type AuthorityTargetStore struct {
 }
 
 type AuthorityOrderTarget struct {
-	Position     int
-	AccountID    int64
-	StoreID      *int64
-	ProductIDs   []string
-	Stores       []AuthorityTargetStore
-	NoSellerData bool
-	Notice       *AuthorityNotice
+	Position        int
+	AccountID       int64
+	StoreID         *int64
+	ProductIDs      []string
+	Stores          []AuthorityTargetStore
+	NoSellerData    bool
+	ClearingStarted bool
+	Notice          *AuthorityNotice
 }
 
 func (t AuthorityOrderTarget) Names(accountID, storeID int64) bool {

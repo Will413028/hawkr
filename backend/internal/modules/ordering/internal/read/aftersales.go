@@ -51,7 +51,14 @@ func (s *Service) StoreAfterSales(ctx context.Context, storeID int64, openOnly b
 	for i, r := range rows {
 		keys[i] = afterSaleKey{id: r.ID, orderID: r.OrderID}
 	}
-	return s.afterSalePage(ctx, keys, size)
+	page, err := s.afterSalePage(ctx, keys, size)
+	if err != nil {
+		return model.AfterSalePage{}, err
+	}
+	for i := range page.Items {
+		maskForStore(&page.Items[i].Order)
+	}
+	return page, nil
 }
 
 func checkAfterSalePage(owner int64, size int32) error {
@@ -108,6 +115,9 @@ func (s *Service) StoreAfterSale(ctx context.Context, storeID int64, id uuid.UUI
 	v, err := s.AfterSale(ctx, id)
 	if err == nil && v.Order.StoreID != storeID {
 		return model.AfterSaleView{}, afterSaleNotFound(ctx)
+	}
+	if err == nil {
+		maskForStore(&v.Order)
 	}
 	return v, err
 }

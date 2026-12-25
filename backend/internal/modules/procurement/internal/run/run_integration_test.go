@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"uuid"
 
 	"github.com/riverqueue/river"
@@ -41,10 +43,7 @@ func newDB(t *testing.T) *db.DB {
 }
 
 func parties() preservation.PartyAccounts {
-	return preservation.PartyAccounts{
-		Buyer: func(_ context.Context, id int64) (int64, error) { return id + 1000, nil },
-		Store: func(_ context.Context, id int64) (int64, error) { return id + 2000, nil },
-	}
+	return partyfixture.Each(func(_ context.Context, id int64) (int64, error) { return id + 1000, nil }, func(_ context.Context, id int64) (int64, error) { return id + 2000, nil })
 }
 
 func turnOnly(e run.Executor) map[string]run.Executor {

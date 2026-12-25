@@ -123,6 +123,7 @@ type OrderingOrder struct {
 	TransferAcceptedAt     *time.Time
 	BuyerDeletedAt         *time.Time
 	PersonalDataClearedAt  *time.Time
+	RecipientHiddenAt      *time.Time
 }
 
 type OrderingOrderItem struct {

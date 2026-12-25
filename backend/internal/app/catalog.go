@@ -23,7 +23,8 @@ func newCatalogWithContentMatch(d *db.DB, bus *events.Bus, med interface {
 	catalog.MatchCandidates
 }, now func() time.Time, storeAccount func(context.Context, int64) (int64, error), lockStore func(context.Context, int64) error) *catalog.Module {
 	return catalog.New(catalog.Deps{
-		DB: d, Events: bus, NewID: uuid.NewV7, Now: now, Media: med, Fingerprints: med, Jobs: jc,
+		Parties: accountParties(d),
+		DB:      d, Events: bus, NewID: uuid.NewV7, Now: now, Media: med, Fingerprints: med, Jobs: jc,
 		ContentMatch: matcher, MatchCandidates: matcher, MeasureLinkedAccountIDs: lookup.linkedAccountIDs, Restock: catalogRestock{buyer: buyers},
 		HasActiveMeasure: lookup.hasActive, HasOpenMatchReview: lookup.hasOpenReview, ShippingFeeConfigured: lookup.shippingFeeConfigured, ShippingProfileInStore: lookup.shippingProfileInStore, AssessRepost: lookup.assessRepost, StoreCurrency: lookup.storeCurrency,
 		StoreAccount: storeAccount, LockStoreNotRetired: lockStore, RecordMissingEvidence: lookup.recordMissingEvidence,
@@ -126,7 +127,7 @@ func (l *sellerStoreAccountLookup) lockNotRetired(ctx context.Context, storeID i
 
 type restockBuyers interface {
 	FanOut(ctx context.Context, input buyer.FanOutInput) (int, bool, error)
-	PurgeRestockSKUs(ctx context.Context, skuIDs []uuid.UUID) error
+	PurgeRestockSKUs(ctx context.Context, skuIDs []uuid.UUID, release func(context.Context, []int64) ([]int64, error)) error
 	RestockSubscribedSKUs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 }
 
@@ -149,8 +150,8 @@ func (r catalogRestock) NotifyRestocked(ctx context.Context, sku catalog.Restock
 	}
 }
 
-func (r catalogRestock) PurgeSKUSubscriptions(ctx context.Context, skuIDs []uuid.UUID) error {
-	return r.buyer.PurgeRestockSKUs(ctx, skuIDs)
+func (r catalogRestock) PurgeSKUSubscriptions(ctx context.Context, skuIDs []uuid.UUID, release func(context.Context, []int64) ([]int64, error)) error {
+	return r.buyer.PurgeRestockSKUs(ctx, skuIDs, release)
 }
 
 func (r catalogRestock) SubscribedSKUs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {

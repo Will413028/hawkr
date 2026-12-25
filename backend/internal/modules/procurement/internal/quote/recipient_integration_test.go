@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -16,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 type spyOrders struct {
@@ -112,10 +113,7 @@ func TestErasingABuyerClearsTheAcceptanceDigest(t *testing.T) {
 	r := f.respond(f.publication, 11, version{goods: 400})
 	a, err := f.service().Accept(t.Context(), f.acceptIn(r, 1))
 	must(t, err)
-	must(t, retention.New(retention.Deps{DB: f.d, Media: media.NewFake(), Now: func() time.Time { return f.now }, Parties: preservation.PartyAccounts{
-		Buyer: func(_ context.Context, id int64) (int64, error) { return id + 1000, nil },
-		Store: func(_ context.Context, id int64) (int64, error) { return id + 2000, nil },
-	}}).Erase(t.Context(), f.buyer))
+	must(t, retention.New(retention.Deps{DB: f.d, Media: media.NewFake(), Now: func() time.Time { return f.now }, Parties: partyfixture.Each(func(_ context.Context, id int64) (int64, error) { return id + 1000, nil }, func(_ context.Context, id int64) (int64, error) { return id + 2000, nil })}).Erase(t.Context(), f.buyer))
 	if n := f.count("procurement.buyer_quote_acceptances WHERE id = $1 AND buyer_id IS NULL AND request_hash IS NULL", a.ID); n != 1 {
 		t.Fatal("刪除帳號後接受單的摘要要清除")
 	}

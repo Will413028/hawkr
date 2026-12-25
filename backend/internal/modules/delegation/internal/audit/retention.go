@@ -49,26 +49,20 @@ func (m *Module) PurgeExpired(ctx context.Context) (int64, error) {
 	}
 }
 
+var auditHolds = preservation.Policy[store.ListExpiredAuditLogsRow]{
+	Job:      "delegation.purge_audit_logs",
+	Accounts: func(r store.ListExpiredAuditLogsRow) []int64 { return preservation.Self(r.TargetSellerAccountID) },
+	Stores:   func(r store.ListExpiredAuditLogsRow) []int64 { return preservation.Self(r.TargetStoreID) },
+}
+
 func (m *Module) unheld(ctx context.Context, rows []store.ListExpiredAuditLogsRow) ([]uuid.UUID, error) {
-	stores := make([]int64, len(rows))
-	accounts := make([]int64, len(rows))
-	for i, r := range rows {
-		stores[i], accounts[i] = r.TargetStoreID, r.TargetSellerAccountID
-	}
-	now := m.d.Now().UTC()
-	heldStores, err := m.d.Preservation.HeldSubjects(ctx, preservation.SubjectStore, stores, now)
+	free, _, err := auditHolds.Split(ctx, m.d.Gate, rows)
 	if err != nil {
-		return nil, fmt.Errorf("delegation：讀取店家的依法保留：%w", err)
+		return nil, fmt.Errorf("delegation：讀取依法保留：%w", err)
 	}
-	heldAccounts, err := m.d.Preservation.HeldSubjects(ctx, preservation.SubjectAccount, accounts, now)
-	if err != nil {
-		return nil, fmt.Errorf("delegation：讀取帳號的依法保留：%w", err)
-	}
-	var out []uuid.UUID
-	for _, r := range rows {
-		if !heldStores[r.TargetStoreID] && !heldAccounts[r.TargetSellerAccountID] {
-			out = append(out, r.ID)
-		}
+	out := make([]uuid.UUID, len(free))
+	for i, r := range free {
+		out[i] = r.ID
 	}
 	return out, nil
 }

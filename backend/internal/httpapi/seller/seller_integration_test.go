@@ -15,6 +15,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 
 	"connectrpc.com/connect"
@@ -167,10 +169,11 @@ func setup(t *testing.T) *fixture {
 	}
 	registry := &fakeRegistry{}
 	kycMAC := sealtest.MAC(t)
-	payments := payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})
+	payments := payment.New(payment.Deps{Parties: partyfixture.DB(d), DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})
 	staged := newStagedMedia()
 	m := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: id, Media: staged, KYCMAC: kycMAC,
+		Parties: partyfixture.DB(d),
+		DB:      d, Events: bus, Jobs: queue, Identity: id, Media: staged, KYCMAC: kycMAC,
 		ProductStores: noProducts{}, ProfileProducts: noProducts{}, Registry: registry, Now: time.Now, Logger: log,
 		Payment: payments,
 	})
@@ -179,7 +182,7 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
-	delegations := delegation.New(delegation.Deps{DB: d, Events: bus, Identity: id, Seller: m, Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	delegations := delegation.New(delegation.Deps{Parties: partyfixture.DB(d), DB: d, Events: bus, Identity: id, Seller: m, Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnStoreProfileUpdated)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, delegations.OnStoreProfileUpdateRepeated)
 	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now}), Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, Social: &social.Module{},

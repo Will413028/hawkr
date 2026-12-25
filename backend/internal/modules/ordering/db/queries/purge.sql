@@ -10,6 +10,17 @@ WHERE o.status IN ('COMPLETED', 'CANCELLED')
 ORDER BY o.id ASC
 LIMIT @batch_size::int;
 
+-- name: ListDeactivatedBuyerOrders :many
+SELECT sqlc.embed(o)
+FROM ordering.orders o
+WHERE o.buyer_deleted_at IS NOT NULL
+  AND o.personal_data_cleared_at IS NULL
+  AND o.status IN ('COMPLETED', 'CANCELLED')
+  AND o.id > @after_id
+  AND (@buyer_id::bigint = 0 OR o.buyer_id = @buyer_id::bigint)
+ORDER BY o.id ASC
+LIMIT @batch_size::int;
+
 -- name: ListErasableBuyersAmong :many
 SELECT e.buyer_id::bigint AS buyer_id FROM buyer.pub_erasable_buyers() e WHERE e.buyer_id = ANY (@buyer_ids::bigint[]);
 
@@ -38,6 +49,11 @@ WHERE id IN (
     ORDER BY o.id
     FOR UPDATE
 );
+
+-- name: SetOrderRecipientHidden :exec
+UPDATE ordering.orders
+SET recipient_hidden_at = sqlc.narg(hidden_at)::timestamptz
+WHERE id = @id;
 
 -- name: ClearOrderPersonalData :execrows
 UPDATE ordering.orders

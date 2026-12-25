@@ -9,6 +9,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -72,6 +74,7 @@ type Deps struct {
 	KYCMAC *seal.MAC
 
 	ErasableBuyers func(context.Context, []int64) ([]int64, error)
+	Parties        preservation.PartyAccounts
 
 	Payment *payment.Module
 
@@ -105,6 +108,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
+	parties := preservation.PartyAccounts{Buyers: d.Parties.Buyers, Stores: AccountLookup(d.DB)}
 	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Identity == nil || d.Media == nil || d.KYCMAC == nil || d.ProductStores == nil || d.ProfileProducts == nil || d.Registry == nil || d.Payment == nil {
 		panic("seller: missing dependency")
 	}
@@ -144,11 +148,11 @@ func New(d Deps) *Module {
 		}),
 		kyc:    kycService,
 		payout: payout.New(payout.Deps{DB: d.DB, Jobs: d.Jobs, Identities: kyc.NewFingerprints(d.KYCMAC)}),
-		purge:  purge.New(purge.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now}),
+		purge:  purge.New(purge.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now, Parties: parties}),
 		prospect: prospect.New(prospect.Deps{
 			DB: d.DB, Events: d.Events, Media: d.Media, Now: d.Now,
 		}),
-		block:       block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, ErasableBuyers: d.ErasableBuyers}),
+		block:       block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, ErasableBuyers: d.ErasableBuyers, Parties: parties}),
 		shipProfile: shipprofile.New(shipprofile.Deps{DB: d.DB, Events: d.Events, Products: d.ProfileProducts, Now: d.Now}),
 		views:       views.New(views.Deps{DB: d.DB, ProductStores: d.ProductStores, Now: d.Now}),
 		devSeed:     devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
@@ -618,4 +622,8 @@ func (m *Module) CloseEndedMeasureRequests(ctx context.Context) (int, error) {
 
 func (m *Module) ReconcileSuspensions(ctx context.Context) (int, error) {
 	return m.suspension.Reconcile(ctx)
+}
+
+func AccountLookup(database *db.DB) func(context.Context, []int64) (map[int64]int64, error) {
+	return profile.AccountLookup(database)
 }

@@ -80,7 +80,7 @@ func New(database *db.DB, media Media, parties preservation.PartyAccounts, now f
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
 		return err
 	}}
-	s.retention = pevidence.Retention{Accounts: parties, DB: database, Registry: pres, Owner: preservation.OwnerBuyer, Media: media, Now: now, SecureIDs: secureAvatarIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
+	s.retention = pevidence.Retention{Gate: preservation.NewGate(pres, parties), Policy: cleanupHolds, DB: database, Registry: pres, Owner: preservation.OwnerBuyer, Media: media, Now: now, SecureIDs: secureAvatarIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
 		return s.q(ctx).DeleteEvidenceSnapshot(ctx, id)
 	}}
 	return s
@@ -256,6 +256,8 @@ func secureAvatarIDs(raw []byte) ([]uuid.UUID, error) {
 }
 
 type CleanupArgs struct{}
+
+var cleanupHolds = preservation.Policy[pevidence.Row]{Job: "buyer.cleanup_evidence_snapshots", Buyers: pevidence.BuyersOf}
 
 func (CleanupArgs) Kind() string { return "buyer.cleanup_evidence_snapshots" }
 

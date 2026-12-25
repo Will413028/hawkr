@@ -470,3 +470,17 @@ func equalBirthDate(a, b *time.Time) bool {
 	}
 	return a.Equal(*b)
 }
+
+func AccountLookup(database *db.DB) func(context.Context, []int64) (map[int64]int64, error) {
+	return func(ctx context.Context, buyerIDs []int64) (map[int64]int64, error) {
+		rows, err := store.New(database.Conn(ctx)).AccountIDsByBuyerIDs(ctx, buyerIDs)
+		if err != nil {
+			return nil, err
+		}
+		out := make(map[int64]int64, len(rows))
+		for _, row := range rows {
+			out[row.BuyerID] = row.AccountID
+		}
+		return out, nil
+	}
+}
