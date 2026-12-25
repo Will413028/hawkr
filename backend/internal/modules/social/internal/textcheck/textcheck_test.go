@@ -32,7 +32,7 @@ func TestBodyMessagesComeFromCatalog(t *testing.T) {
 				t.Fatalf("kind = %v, err = %v", apperr.KindOf(err), err)
 			}
 			var ae *apperr.Error
-			if !asAppErr(err, &ae) || ae.Message != tc.want {
+			if !asAppErr(err, &ae) || ae.Message() != tc.want {
 				t.Fatalf("message = %v, want %q", err, tc.want)
 			}
 		})

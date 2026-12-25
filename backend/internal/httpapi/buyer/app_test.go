@@ -90,7 +90,7 @@ func TestGetProfileReadsOnceWithCallerErrorSemantics(t *testing.T) {
 		t.Fatalf("resp=%v err=%v lookups=%d", resp, err, calls)
 	}
 	calls = 0
-	h = mustApp(t, profileModule{calls: &calls, err: apperr.NotFound("找不到買家資料")}, rpc.Images{}, Ports{})
+	h = mustApp(t, profileModule{calls: &calls, err: apperr.DeveloperOnly(apperr.KindNotFound, "buyer profile not found")}, rpc.Images{}, Ports{})
 	var ae *apperr.Error
 	if _, err := h.GetProfile(ctx, connect.NewRequest(&pb.GetProfileRequest{})); calls != 1 || apperr.KindOf(err) != apperr.KindInternal || errors.As(err, &ae) {
 		t.Fatalf("err=%v lookups=%d", err, calls)
@@ -117,8 +117,8 @@ func TestCallerResolvesBuyerIDOnlyForAccounts(t *testing.T) {
 		{name: "賣家也是買家", ctx: account(identity.RoleSeller), id: 5007, wantCalls: 1, wantID: 5007},
 		{name: "管理員", ctx: admin, wantCode: connect.CodePermissionDenied},
 		{name: "未登入", ctx: context.Background(), wantErr: true, wantKind: apperr.KindInternal},
-		{name: "存活的帳號沒有買家", ctx: account(), err: apperr.NotFound("找不到買家資料"), wantCalls: 1, wantErr: true, wantKind: apperr.KindInternal},
-		{name: "查詢失敗", ctx: account(), err: apperr.Unavailable("暫時無法使用"), wantCalls: 1, wantErr: true, wantKind: apperr.KindUnavailable},
+		{name: "存活的帳號沒有買家", ctx: account(), err: apperr.DeveloperOnly(apperr.KindNotFound, "buyer profile not found"), wantCalls: 1, wantErr: true, wantKind: apperr.KindInternal},
+		{name: "查詢失敗", ctx: account(), err: apperr.DeveloperOnly(apperr.KindUnavailable, "temporarily unavailable"), wantCalls: 1, wantErr: true, wantKind: apperr.KindUnavailable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0

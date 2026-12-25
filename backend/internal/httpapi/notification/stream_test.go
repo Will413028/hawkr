@@ -36,7 +36,7 @@ func (stores) ActingStore(_ context.Context, a int64, _ seller.Capability) (sell
 	if a == account {
 		return seller.Store{StoreID: storeIDOfAcc}, nil
 	}
-	return seller.Store{}, apperr.NotFound("沒有店家")
+	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 }
 
 type watcher struct {
@@ -71,7 +71,7 @@ type fakeStreams struct {
 
 func (f *fakeStreams) ValidateAudience(_ context.Context, a notification.Audience) error {
 	if a != notification.AudienceBuyer && a != notification.AudienceStore {
-		return apperr.InvalidInputOn([]string{"Audience"}, "%s", "audience 必須是 BUYER 或 STORE")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "audience must be BUYER or STORE").On("Audience")
 	}
 	return nil
 }
@@ -227,7 +227,7 @@ func TestWatchRejectsBadAudienceMissingStoreAndOverCap(t *testing.T) {
 	if len(fs.params) != 0 {
 		t.Errorf("沒有店家不該訂閱：%+v", fs.params)
 	}
-	fs.err = apperr.ResourceExhausted(time.Second, "太多串流")
+	fs.err = apperr.DeveloperOnly(apperr.KindResourceExhausted, "too many streams").WithRetryAfter(time.Second)
 	fs.mu.Unlock()
 	if got := failure(t, c, account, pb.NotificationAudience_NOTIFICATION_AUDIENCE_BUYER); got != connect.CodeResourceExhausted {
 		t.Errorf("超過上限 = %v，要 RESOURCE_EXHAUSTED", got)

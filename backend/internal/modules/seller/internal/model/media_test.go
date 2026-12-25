@@ -29,10 +29,10 @@ func (s *stubMedia) Confirm(_ context.Context, _ media.Uploader, token string, w
 	}
 	vis, ok := s.tokens[token]
 	if !ok {
-		return media.ConfirmedAsset{}, apperr.NotFound("沒有這個 token")
+		return media.ConfirmedAsset{}, apperr.DeveloperOnly(apperr.KindNotFound, "unknown token")
 	}
 	if vis != want {
-		return media.ConfirmedAsset{}, apperr.InvalidInput("可見性不符")
+		return media.ConfirmedAsset{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "visibility mismatch")
 	}
 	return media.ConfirmedAsset{ID: uuid.NewV7(), ObjectKey: "k/" + token, Visibility: vis}, nil
 }
@@ -45,7 +45,7 @@ func (s *stubMedia) ReadSecure(_ context.Context, id uuid.UUID) (io.ReadCloser, 
 	}
 	data, ok := s.files[id]
 	if !ok {
-		return nil, "", apperr.NotFound("沒有這份檔")
+		return nil, "", apperr.DeveloperOnly(apperr.KindNotFound, "no such file")
 	}
 	return io.NopCloser(bytes.NewReader(data)), http.DetectContentType(data), nil
 }
@@ -66,7 +66,7 @@ func violationFields(t *testing.T, err error) []string {
 func TestConfirmAllReportsEveryRejectedItemAndStopsOnOtherErrors(t *testing.T) {
 	m := &stubMedia{
 		tokens:   map[string]media.Visibility{"a": media.VisibilitySecure, "b": media.VisibilityPublic, "c": media.VisibilitySecure},
-		failures: map[string]error{"expired": apperr.FailedPrecondition("已過期"), "down": errors.New("media down")},
+		failures: map[string]error{"expired": apperr.DeveloperOnly(apperr.KindFailedPrecondition, "expired"), "down": errors.New("media down")},
 	}
 	secureOnly := media.VisibilitySecure
 	items := func(tokens ...string) []ConfirmItem {

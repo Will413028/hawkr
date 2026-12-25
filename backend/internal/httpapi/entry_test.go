@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type fakeAuth struct{}
@@ -45,13 +46,13 @@ func (fakeAuth) Authenticate(_ context.Context, token string) (identity.Authenti
 	case "admin":
 		return identity.Authenticated{Principal: identity.Principal{Kind: identity.PrincipalAdmin, ID: 3}}, nil
 	case "denied":
-		return identity.Authenticated{}, apperr.PermissionDenied("這個 Google 帳號不能登入後台")
+		return identity.Authenticated{}, apperr.ForUser(apperr.KindPermissionDenied, uitext.TestMessage(uitext.ZhTW, "這個 Google 帳號不能登入後台"))
 	case "denied-bare":
-		return identity.Authenticated{}, apperr.PermissionDenied("")
+		return identity.Authenticated{}, apperr.DeveloperOnly(apperr.KindPermissionDenied, "")
 	case "boom":
 		return identity.Authenticated{}, errors.New("db down")
 	}
-	return identity.Authenticated{}, apperr.Unauthenticated("登入已失效")
+	return identity.Authenticated{}, apperr.DeveloperOnly(apperr.KindUnauthenticated, "login expired")
 }
 
 var entrySessionID = uuid.MustParse("01930000-0000-7000-8000-000000000001")
@@ -194,7 +195,7 @@ func TestSessionMiddleware(t *testing.T) {
 		t.Fatalf("Connect 的 403 = %d %q", rec.Code, rec.Body)
 	}
 
-	want := rpc.CommonText(t.Context(), connect.CodePermissionDenied).Text
+	want := rpc.CommonText(t.Context(), connect.CodePermissionDenied).String()
 	if want != "無權操作" {
 		t.Fatalf("目錄的 PERMISSION_DENIED = %q", want)
 	}

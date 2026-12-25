@@ -359,13 +359,13 @@ func TestConfirmCheckoutMapsOrdersStatusesAndErrors(t *testing.T) {
 		err  error
 		meta string
 	}{
-		{"CHECKOUT_PRICE_CHANGED", apperr.FailedPrecondition("price").WithReason(apperr.ReasonCheckoutPriceChanged), ""},
-		{"IDEMPOTENCY_KEY_REUSED", apperr.FailedPrecondition("reused").WithReason(apperr.ReasonIdempotencyKeyReused), ""},
-		{"INSUFFICIENT_STOCK", apperr.FailedPrecondition("stock").WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "2"), "2"},
-		{"OUT_OF_STOCK", apperr.FailedPrecondition("empty").WithReason(apperr.ReasonOutOfStock), ""},
-		{"CHECKOUT_CALENDAR_NOT_COVERED", apperr.FailedPrecondition("cal").WithReason(apperr.ReasonCheckoutCalendarNotCovered), ""},
-		{"CHECKOUT_VOUCHER_UNAVAILABLE", apperr.FailedPrecondition("voucher").WithReason(apperr.ReasonCheckoutVoucherUnavailable), ""},
-		{"DESTINATION_NOT_SERVED", apperr.FailedPrecondition("dest").WithReason(apperr.ReasonDestinationNotServed), ""},
+		{"CHECKOUT_PRICE_CHANGED", apperr.DeveloperOnly(apperr.KindFailedPrecondition, "price").WithReason(apperr.ReasonCheckoutPriceChanged), ""},
+		{"IDEMPOTENCY_KEY_REUSED", apperr.DeveloperOnly(apperr.KindFailedPrecondition, "reused").WithReason(apperr.ReasonIdempotencyKeyReused), ""},
+		{"INSUFFICIENT_STOCK", apperr.DeveloperOnly(apperr.KindFailedPrecondition, "stock").WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "2"), "2"},
+		{"OUT_OF_STOCK", apperr.DeveloperOnly(apperr.KindFailedPrecondition, "empty").WithReason(apperr.ReasonOutOfStock), ""},
+		{"CHECKOUT_CALENDAR_NOT_COVERED", apperr.DeveloperOnly(apperr.KindFailedPrecondition, "cal").WithReason(apperr.ReasonCheckoutCalendarNotCovered), ""},
+		{"CHECKOUT_VOUCHER_UNAVAILABLE", apperr.DeveloperOnly(apperr.KindFailedPrecondition, "voucher").WithReason(apperr.ReasonCheckoutVoucherUnavailable), ""},
+		{"DESTINATION_NOT_SERVED", apperr.DeveloperOnly(apperr.KindFailedPrecondition, "dest").WithReason(apperr.ReasonDestinationNotServed), ""},
 	}
 	for _, tc := range reasons {
 		h := newTestApp(t, &fakeModule{confirmErr: tc.err}, &fakeCards{})
@@ -395,7 +395,7 @@ func TestCheckoutRejectsUnauthenticatedAndMapsFieldViolations(t *testing.T) {
 	t.Parallel()
 	skuID := uuid.NewV7()
 	m := &fakeModule{
-		previewErr: apperr.InvalidInputOn([]string{"destination.postal_code"}, "postal code required"),
+		previewErr: apperr.DeveloperOnly(apperr.KindInvalidInput, "postal code required").On("destination.postal_code"),
 	}
 	h := newTestApp(t, m, &fakeCards{})
 
@@ -436,7 +436,7 @@ func TestShipOrderResolvesActingStoreWithFulfillCapabilityAndMapsResult(t *testi
 func TestShipOrderRejectsWhenActingStoreFailsAndSkipsModule(t *testing.T) {
 	t.Parallel()
 	m := &fakeModule{}
-	h := newTestAppWithActing(t, m, &fakeCards{}, &fakeActing{err: apperr.PermissionDenied("no")})
+	h := newTestAppWithActing(t, m, &fakeCards{}, &fakeActing{err: apperr.DeveloperOnly(apperr.KindPermissionDenied, "no")})
 	if _, err := h.ShipOrder(accountCtx(5), connect.NewRequest(&pb.ShipOrderRequest{OrderNo: "O1", Carrier: pb.Carrier_CARRIER_BLACK_CAT, TrackingNo: "T1", RequestId: shipRequestID})); err == nil {
 		t.Fatal("expected error")
 	}
@@ -501,14 +501,14 @@ func TestCancelOrderUsesTheResolvedBuyerAndListsEveryCancelledOrder(t *testing.T
 
 func TestCancelErrorsKeepTheirReasonAndFieldPath(t *testing.T) {
 	t.Parallel()
-	m := &fakeModule{cancelErr: apperr.FailedPrecondition("seller only").WithReason(apperr.ReasonQuoteOrderCancelBySellerOnly)}
+	m := &fakeModule{cancelErr: apperr.DeveloperOnly(apperr.KindFailedPrecondition, "seller only").WithReason(apperr.ReasonQuoteOrderCancelBySellerOnly)}
 	h := newTestApp(t, m, &fakeCards{})
 	_, err := h.CancelOrder(accountCtx(5), connect.NewRequest(&pb.CancelOrderRequest{OrderNo: "O1"}))
 	code, info := errorInfoOf(t, err)
 	if code != connect.CodeFailedPrecondition || info.GetReason() != "QUOTE_ORDER_CANCEL_BY_SELLER_ONLY" {
 		t.Fatalf("code=%v info=%v", code, info)
 	}
-	m.cancelErr = apperr.InvalidInputOn([]string{"remark"}, "a cancellation reason is required").WithReason(apperr.ReasonCancelReasonRequired)
+	m.cancelErr = apperr.DeveloperOnly(apperr.KindInvalidInput, "a cancellation reason is required").On("remark").WithReason(apperr.ReasonCancelReasonRequired)
 	_, err = h.CancelSellerOrder(accountCtx(5), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1", RequestId: cancelRequestID}))
 	code, info = errorInfoOf(t, err)
 	if code != connect.CodeInvalidArgument || info.GetReason() != "CANCEL_REASON_REQUIRED" || !slices.Equal(fieldViolationPaths(t, err), []string{"remark"}) {
@@ -528,7 +528,7 @@ func TestCancelSellerOrderResolvesTheActingStoreWithContractCapability(t *testin
 		t.Fatalf("acting=%v in=%+v", acting.asked, m.sellerCancel)
 	}
 	refused := &fakeModule{}
-	denied := newTestAppWithActing(t, refused, &fakeCards{}, &fakeActing{err: apperr.PermissionDenied("no")})
+	denied := newTestAppWithActing(t, refused, &fakeCards{}, &fakeActing{err: apperr.DeveloperOnly(apperr.KindPermissionDenied, "no")})
 	if _, err := denied.CancelSellerOrder(accountCtx(5), connect.NewRequest(&pb.CancelSellerOrderRequest{OrderNo: "O1", Remark: "缺貨", RequestId: cancelRequestID})); err == nil {
 		t.Fatal("expected error")
 	}

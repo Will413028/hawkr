@@ -15,8 +15,8 @@ func TestPermanentOnlyCoversErrorsThatRetryingCannotFix(t *testing.T) {
 		err  error
 		want bool
 	}{
-		"找不到":      {fmt.Errorf("寫入：%w", apperr.NotFound("x")), true},
-		"輸入不合法":    {apperr.InvalidInput("x"), true},
+		"找不到":      {fmt.Errorf("寫入：%w", apperr.DeveloperOnly(apperr.KindNotFound, "x")), true},
+		"輸入不合法":    {apperr.DeveloperOnly(apperr.KindInvalidInput, "x"), true},
 		"CHECK 違反": {fmt.Errorf("寫入：%w", &pgconn.PgError{Code: "23514"}), true},
 		"唯一鍵違反":    {&pgconn.PgError{Code: "23505"}, true},
 		"資料例外":     {&pgconn.PgError{Code: "22001"}, true},
@@ -25,7 +25,7 @@ func TestPermanentOnlyCoversErrorsThatRetryingCannotFix(t *testing.T) {
 		"取消":       {context.Canceled, false},
 		"逾時":       {context.DeadlineExceeded, false},
 		"未分類":      {fmt.Errorf("連線中斷"), false},
-		"暫時不可用":    {apperr.Unavailable("x"), false},
+		"暫時不可用":    {apperr.DeveloperOnly(apperr.KindUnavailable, "x"), false},
 	}
 	for name, c := range cases {
 		if got := permanent(c.err); got != c.want {

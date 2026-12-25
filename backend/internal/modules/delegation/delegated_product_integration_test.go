@@ -44,11 +44,11 @@ func handlerErr(err error) error {
 	var batch *catalog.BatchVersionConflictError
 	switch {
 	case errors.As(err, &batch), errors.Is(err, catalog.ErrVersionConflict):
-		return apperr.VersionConflict("the product was modified")
+		return apperr.DeveloperOnly(apperr.KindVersionConflict, "the product was modified")
 	case errors.Is(err, catalog.ErrProductNotFound):
-		return apperr.NotFound("找不到這個商品")
+		return apperr.DeveloperOnly(apperr.KindNotFound, "product not found")
 	case errors.Is(err, catalog.ErrNotPublished):
-		return apperr.FailedPrecondition("%v", err)
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, err.Error())
 	}
 	return err
 }

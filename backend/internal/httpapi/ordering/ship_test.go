@@ -113,7 +113,7 @@ func TestShippingNeedsARequestIDForOwnerAndDelegate(t *testing.T) {
 
 func TestDelegatedShippingRefusedBeforeTheWriteRecordsAFailure(t *testing.T) {
 	f := shippingFixture(t)
-	f.delegated.deny = apperr.PermissionDenied("no")
+	f.delegated.deny = apperr.DeveloperOnly(apperr.KindPermissionDenied, "no")
 	_, err := f.client(t).ShipOrder(t.Context(), delegatedRequest(shipRequest()))
 	if connect.CodeOf(err) != connect.CodePermissionDenied || f.m.shipCount != 0 || len(f.delegated.failures) != 1 {
 		t.Fatalf("err = %v, shipped %d, failures %d", err, f.m.shipCount, len(f.delegated.failures))

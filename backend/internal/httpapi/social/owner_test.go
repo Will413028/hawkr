@@ -396,13 +396,13 @@ func TestOwnerRejectsMalformedInput(t *testing.T) {
 }
 
 func TestOwnerPropagatesModuleRefusals(t *testing.T) {
-	f := &fakeOwner{err: apperr.VersionConflict("stale")}
+	f := &fakeOwner{err: apperr.DeveloperOnly(apperr.KindVersionConflict, "stale")}
 	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
 	id := uuid.New().String()
 	if _, err := e.client.PublishPost(t.Context(), signedIn(&pb.PublishPostRequest{RequestId: v4(), PostId: id, Etag: "1"})); connect.CodeOf(err) != connect.CodeAborted {
 		t.Errorf("版本衝突：%v", err)
 	}
-	f.err = apperr.PermissionDenied("seller suspended").WithReason(apperr.ReasonSellerSuspended)
+	f.err = apperr.DeveloperOnly(apperr.KindPermissionDenied, "seller suspended").WithReason(apperr.ReasonSellerSuspended)
 	if _, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{RequestId: v4(), Body: "x"})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("缺能力建立：%v", err)
 	}
@@ -771,7 +771,7 @@ func TestOwnerSchedulePostRespondsFromTheScheduleResultWithoutAnotherRead(t *tes
 }
 
 func TestOwnerPublishabilityFailuresAreFailedPreconditionWithoutUnmappedFields(t *testing.T) {
-	f := &fakeOwner{err: apperr.FailedPrecondition("缺圖")}
+	f := &fakeOwner{err: apperr.DeveloperOnly(apperr.KindFailedPrecondition, "image missing")}
 	e := newAppEnvWith(t, &fakeWrites{}, f, &fakeStores{own: &seller.Store{StoreID: 5}})
 	ctx := t.Context()
 	id := uuid.New().String()

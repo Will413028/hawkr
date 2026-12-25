@@ -128,7 +128,7 @@ func TestForwardBusinessIdentity(t *testing.T) {
 		{name: "認定停權（舊的治理停權）", roles: seller2, store: storeIn(seller.Active, violationMeasure()), wantStatus: 200, wantSellerCalls: 1, wantBuyerCalls: 1, wantReason: "SUSPENDED_GOVERNANCE"},
 		{name: "兩種停權並存：風險優先", roles: seller2, store: storeIn(seller.Active, violationMeasure(), riskMeasure(seller.RiskSecurity)), wantStatus: 200, wantSellerCalls: 1, wantBuyerCalls: 1, wantReason: "9603"},
 		{name: "等待刪除", roles: seller2, store: storeIn(seller.Closing), wantStatus: 200, wantSellerCalls: 1, wantBuyerCalls: 1},
-		{name: "沒有現任店家", roles: seller2, sellerErr: apperr.NotFound("沒有現任店家"), wantStatus: 500, wantSellerCalls: 1, wantBuyerCalls: 1, logged: "沒有現任店家"},
+		{name: "沒有現任店家", roles: seller2, sellerErr: apperr.DeveloperOnly(apperr.KindNotFound, "no current store"), wantStatus: 500, wantSellerCalls: 1, wantBuyerCalls: 1, logged: "no current store"},
 		{name: "賣家失敗", roles: seller2, sellerErr: errors.New("seller unavailable"), wantStatus: 503, wantSellerCalls: 1, wantBuyerCalls: 1},
 		{name: "沒有推導過停權狀態", roles: seller2, store: seller.Store{StoreID: 82, Status: seller.Active}, wantStatus: 503, wantSellerCalls: 1, wantBuyerCalls: 1},
 		{name: "不認得的風險類型", roles: seller2, store: suspendedByRisk("NOT_A_GROUND"), wantStatus: 503, wantSellerCalls: 1, wantBuyerCalls: 1},
@@ -156,7 +156,7 @@ func TestForwardBusinessIdentity(t *testing.T) {
 					return 0, errors.New("buyer unavailable")
 				}
 				if tc.buyerMissing {
-					return 0, apperr.NotFound("找不到買家資料")
+					return 0, apperr.DeveloperOnly(apperr.KindNotFound, "buyer profile not found")
 				}
 				return 71, nil
 			}), sellerLookupFunc(func(_ context.Context, id int64) (seller.Store, error) {

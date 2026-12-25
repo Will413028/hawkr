@@ -28,7 +28,7 @@ func localizedOf(t *testing.T, ce *connect.Error) (string, string) {
 }
 
 func TestAReasonErrorKeepsTheDeveloperMessageAcrossLocalesAndLocalizesTheSentence(t *testing.T) {
-	err := apperr.InvalidInput("the idempotency key was reused with a different request").WithReason(apperr.ReasonIdempotencyKeyReused)
+	err := apperr.DeveloperOnly(apperr.KindInvalidInput, "the idempotency key was reused with a different request").WithReason(apperr.ReasonIdempotencyKeyReused)
 	zh := ConnectError(uitext.WithLocale(context.Background(), uitext.ZhTW), err)
 	en := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), err)
 	if zh.Message() != "the idempotency key was reused with a different request" || en.Message() != zh.Message() {
@@ -46,8 +46,8 @@ func TestAReasonErrorKeepsTheDeveloperMessageAcrossLocalesAndLocalizesTheSentenc
 
 func TestAReasonThatCannotRenderPanicsInTestMode(t *testing.T) {
 	for name, err := range map[string]error{
-		"missing metadata": apperr.FailedPrecondition("only some left").WithReason(apperr.ReasonInsufficientStock),
-		"non numeric":      apperr.FailedPrecondition("only some left").WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "many"),
+		"missing metadata": apperr.DeveloperOnly(apperr.KindFailedPrecondition, "only some left").WithReason(apperr.ReasonInsufficientStock),
+		"non numeric":      apperr.DeveloperOnly(apperr.KindFailedPrecondition, "only some left").WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "many"),
 	} {
 		func() {
 			defer func() {
@@ -63,18 +63,18 @@ func TestAReasonThatCannotRenderPanicsInTestMode(t *testing.T) {
 func TestAReasonThatCannotRenderFallsBackToTheGenericSentenceInProduction(t *testing.T) {
 	failOnUnrendered = func() bool { return false }
 	t.Cleanup(func() { failOnUnrendered = testing.Testing })
-	err := apperr.FailedPrecondition("only some left").WithReason(apperr.ReasonInsufficientStock)
+	err := apperr.DeveloperOnly(apperr.KindFailedPrecondition, "only some left").WithReason(apperr.ReasonInsufficientStock)
 	c := toConnect(uitext.WithLocale(context.Background(), uitext.EN), err)
 	if !c.internal || c.unrendered != apperr.ReasonInsufficientStock {
 		t.Fatalf("internal = %v、unrendered = %v", c.internal, c.unrendered)
 	}
-	if _, text := localizedOf(t, c.err); text != CommonText(uitext.WithLocale(context.Background(), uitext.EN), connect.CodeInternal).Text {
+	if _, text := localizedOf(t, c.err); text != CommonText(uitext.WithLocale(context.Background(), uitext.EN), connect.CodeInternal).String() {
 		t.Fatalf("LocalizedMessage = %q，預期通用的 Internal 句", text)
 	}
 }
 
 func TestALocalizedMessageComesFromTheReasonSentenceNotTheMessage(t *testing.T) {
-	err := apperr.FailedPrecondition("only some left").WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "3")
+	err := apperr.DeveloperOnly(apperr.KindFailedPrecondition, "only some left").WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "3")
 	ce := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), err)
 	if _, text := localizedOf(t, ce); text != "Only 3 left in stock" {
 		t.Fatalf("LocalizedMessage = %q", text)
@@ -82,7 +82,7 @@ func TestALocalizedMessageComesFromTheReasonSentenceNotTheMessage(t *testing.T) 
 }
 
 func TestAnErrorWithoutAReasonKeepsTheCurrentLocalizedText(t *testing.T) {
-	err := apperr.NotFound("%s", uitext.Message{Text: "找不到商品", Locale: uitext.ZhTW})
+	err := apperr.ForUser(apperr.KindNotFound, uitext.TestMessage(uitext.ZhTW, "找不到商品"))
 	ce := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), err)
 	locale, text := localizedOf(t, ce)
 	if ce.Message() != "找不到商品" || locale != "zh-TW" || text != "找不到商品" {
@@ -91,7 +91,7 @@ func TestAnErrorWithoutAReasonKeepsTheCurrentLocalizedText(t *testing.T) {
 }
 
 func TestProcurementReasonsRenderTheirSentencePerLocale(t *testing.T) {
-	err := apperr.ResourceExhausted(0, "agent quota for the period is exhausted").
+	err := apperr.DeveloperOnly(apperr.KindResourceExhausted, "agent quota for the period is exhausted").
 		WithReason(apperr.ReasonAgentMonthlyQuotaExceeded).
 		WithMetadata("remaining", "0").
 		WithMetadata("resetTime", "2026-12-31T16:00:00Z")
@@ -128,7 +128,7 @@ func TestSellerIdentityAndSuspensionReasonsRenderTheirSentencePerLocale(t *testi
 		{apperr.ReasonStoreOpeningTerminated, "此帳號因終止合作不能重新開店。如有異議，可對該終止提出申覆。", "This account cannot open a store again because the partnership was terminated. If you disagree, you can appeal the termination."},
 		{apperr.ReasonVersionConflict, "這筆資料已有較新的版本。請查看最新內容，確認後再送出。", "A newer version of this item exists. Review the latest version, then submit again."},
 	} {
-		err := apperr.FailedPrecondition("developer message").WithReason(tc.reason)
+		err := apperr.DeveloperOnly(apperr.KindFailedPrecondition, "developer message").WithReason(tc.reason)
 		zh := ConnectError(uitext.WithLocale(context.Background(), uitext.ZhTW), err)
 		en := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), err)
 		if zh.Message() != "developer message" || en.Message() != zh.Message() {
@@ -162,7 +162,7 @@ func TestCatalogImageChatAndAssistantReasonsRenderTheirSentencePerLocale(t *test
 		{apperr.ReasonContentMatchReviewPending, "這則內容正在審核中，審核完成前暫時無法發布。", "This content is under review and cannot be published until the review is complete."},
 		{apperr.ReasonAssistantTurnInProgress, "這個對話還有一則回覆進行中，請等它結束再送出。", "This conversation still has a reply in progress. Please wait for it to finish before sending."},
 	} {
-		err := apperr.FailedPrecondition("developer message").WithReason(tc.reason)
+		err := apperr.DeveloperOnly(apperr.KindFailedPrecondition, "developer message").WithReason(tc.reason)
 		zh := ConnectError(uitext.WithLocale(context.Background(), uitext.ZhTW), err)
 		en := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), err)
 		if zh.Message() != "developer message" || en.Message() != zh.Message() {
@@ -203,7 +203,7 @@ func TestCouponCrmImAndReviewReasonsRenderTheirSentencePerLocale(t *testing.T) {
 		{apperr.ReasonCouponStoreNotFound, "找不到這家店。", "Store not found."},
 		{apperr.ReasonCouponStoreNotPublic, "這家店還沒有公開，無法建立優惠活動。", "This store is not public yet, so a coupon campaign cannot be created."},
 	} {
-		err := apperr.FailedPrecondition("developer message").WithReason(tc.reason)
+		err := apperr.DeveloperOnly(apperr.KindFailedPrecondition, "developer message").WithReason(tc.reason)
 		zh := ConnectError(uitext.WithLocale(context.Background(), uitext.ZhTW), err)
 		en := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), err)
 		if zh.Message() != "developer message" || en.Message() != zh.Message() {
@@ -224,9 +224,9 @@ func TestStoreOpeningReasonSentencesEqualTheAvailabilityText(t *testing.T) {
 		seller.OpeningTerminated: apperr.ReasonStoreOpeningTerminated,
 	} {
 		for _, locale := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
-			ce := ConnectError(uitext.WithLocale(context.Background(), locale), apperr.FailedPrecondition("developer message").WithReason(reason))
-			if _, text := localizedOf(t, ce); text != blocker.Text(locale).Text {
-				t.Errorf("%s %s：錯誤句子 %q 與可用性清單的句子 %q 不同", reason, locale, text, blocker.Text(locale).Text)
+			ce := ConnectError(uitext.WithLocale(context.Background(), locale), apperr.DeveloperOnly(apperr.KindFailedPrecondition, "developer message").WithReason(reason))
+			if _, text := localizedOf(t, ce); text != blocker.Text(locale).String() {
+				t.Errorf("%s %s：錯誤句子 %q 與可用性清單的句子 %q 不同", reason, locale, text, blocker.Text(locale).String())
 			}
 		}
 	}
@@ -237,11 +237,11 @@ func TestCartAndAssistantReasonsRenderTheirSentencePerLocale(t *testing.T) {
 		err    *apperr.Error
 		zh, en string
 	}{
-		{apperr.FailedPrecondition("sold out").WithReason(apperr.ReasonOutOfStock), "這個商品規格已經售完", "This item is sold out"},
-		{apperr.FailedPrecondition("short").WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "3"), "這個商品規格目前只剩 3 件", "Only 3 left in stock"},
-		{apperr.FailedPrecondition("full").WithReason(apperr.ReasonCartLineLimitReached).WithMetadata("max", "100"), "購物車最多放 100 種規格，請先移除一些再加入", "Your cart can hold at most 100 items. Remove some before adding more."},
-		{apperr.Unavailable("failed").WithReason(apperr.ReasonAssistantTurnFailed), "這次回覆沒有完成，請重新送出。", "This reply didn't finish. Please send your message again."},
-		{apperr.VersionConflict("stale"), "這筆資料已有較新的版本。請查看最新內容，確認後再送出。", "A newer version of this item exists. Review the latest version, then submit again."},
+		{apperr.DeveloperOnly(apperr.KindFailedPrecondition, "sold out").WithReason(apperr.ReasonOutOfStock), "這個商品規格已經售完", "This item is sold out"},
+		{apperr.DeveloperOnly(apperr.KindFailedPrecondition, "short").WithReason(apperr.ReasonInsufficientStock).WithMetadata("availableQuantity", "3"), "這個商品規格目前只剩 3 件", "Only 3 left in stock"},
+		{apperr.DeveloperOnly(apperr.KindFailedPrecondition, "full").WithReason(apperr.ReasonCartLineLimitReached).WithMetadata("max", "100"), "購物車最多放 100 種規格，請先移除一些再加入", "Your cart can hold at most 100 items. Remove some before adding more."},
+		{apperr.DeveloperOnly(apperr.KindUnavailable, "failed").WithReason(apperr.ReasonAssistantTurnFailed), "這次回覆沒有完成，請重新送出。", "This reply didn't finish. Please send your message again."},
+		{apperr.DeveloperOnly(apperr.KindVersionConflict, "stale"), "這筆資料已有較新的版本。請查看最新內容，確認後再送出。", "A newer version of this item exists. Review the latest version, then submit again."},
 	} {
 		zh := ConnectError(uitext.WithLocale(context.Background(), uitext.ZhTW), tc.err)
 		en := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), tc.err)
@@ -265,7 +265,7 @@ func TestCheckoutReasonsRenderTheirSentencePerLocale(t *testing.T) {
 		{apperr.ReasonRfqBuyerInactive, "您的帳號目前無法下單。", "Your account cannot place orders right now."},
 		{apperr.ReasonRfqStoreNotOpen, "這家店目前沒有營業，無法接受報價。", "This store is not open right now, so the quote cannot be accepted."},
 	} {
-		err := apperr.FailedPrecondition("developer message").WithReason(tc.reason)
+		err := apperr.DeveloperOnly(apperr.KindFailedPrecondition, "developer message").WithReason(tc.reason)
 		zh := ConnectError(uitext.WithLocale(context.Background(), uitext.ZhTW), err)
 		en := ConnectError(uitext.WithLocale(context.Background(), uitext.EN), err)
 		if _, text := localizedOf(t, zh); text != tc.zh {

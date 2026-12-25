@@ -208,7 +208,7 @@ func (f *fakeMedia) Confirm(ctx context.Context, _ media.Uploader, token string,
 		panic("風格縮圖必須是公開可讀")
 	}
 	if token == f.failToken {
-		return media.ConfirmedAsset{}, apperr.InvalidInputOn([]string{"ThumbnailToken"}, "縮圖無法使用")
+		return media.ConfirmedAsset{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "thumbnail unusable").On("ThumbnailToken")
 	}
 	f.confirmed = append(f.confirmed, token)
 	return media.ConfirmedAsset{ID: assetOf(token), ObjectKey: "public/" + token + ".jpg", Visibility: media.VisibilityPublic}, nil
@@ -226,7 +226,7 @@ type fakeStores struct{ missing map[int64]bool }
 
 func (f fakeStores) Exists(_ context.Context, id int64) error {
 	if f.missing[id] {
-		return apperr.NotFound("seller：找不到店家")
+		return apperr.DeveloperOnly(apperr.KindNotFound, "seller: store not found")
 	}
 	return nil
 }

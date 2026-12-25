@@ -278,7 +278,7 @@ func TestCreatePaymentOnboardingSessionAnswersWithExactlyOneSessionShape(t *test
 	if _, err := call(); err == nil {
 		t.Fatal("不認得的 session 形狀被當成成功")
 	}
-	m.session, m.err = nil, apperr.FailedPrecondition("收款帳戶還沒有建立")
+	m.session, m.err = nil, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "payment account not created yet")
 	if _, err := call(); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("前置條件失敗 err=%v", err)
 	}
@@ -329,7 +329,7 @@ func TestGetMyOrderEarningsMapsTheDisputes(t *testing.T) {
 }
 
 func TestGetMyOrderEarningsPassesNotFoundThrough(t *testing.T) {
-	app := ownedApp(t, &paymentModule{err: apperr.NotFound("找不到這張訂單的入帳")})
+	app := ownedApp(t, &paymentModule{err: apperr.DeveloperOnly(apperr.KindNotFound, "order earning not found")})
 	_, err := app.GetMyOrderEarnings(accountContext(7), connect.NewRequest(&pb.GetMyOrderEarningsRequest{StoreId: "11", OrderNo: "X"}))
 	if apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("err=%v", err)

@@ -64,7 +64,7 @@ func TestAReplayedBusinessErrorIsRecomposedInTheCurrentRequestLocale(t *testing.
 	calls := 0
 	do := func(context.Context) (*wrapperspb.StringValue, error) {
 		calls++
-		return nil, apperr.FailedPrecondition("the same request is still being processed").WithReason(apperr.ReasonRequestInProgress).WithMetadata("attempt", "1")
+		return nil, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the same request is still being processed").WithReason(apperr.ReasonRequestInProgress).WithMetadata("attempt", "1")
 	}
 	_, first, err := Idempotent(zhCtx, store, key, hash, newString, do)
 	if err == nil || first.Replayed {

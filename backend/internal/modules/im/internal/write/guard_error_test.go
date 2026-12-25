@@ -12,7 +12,7 @@ import (
 func TestClosedGuardErrorPrefersTheSender(t *testing.T) {
 	s := New(Deps{})
 	l := uitext.LocaleFrom(context.Background())
-	gone := apperr.NotFound("gone")
+	gone := apperr.DeveloperOnly(apperr.KindNotFound, "gone")
 	cases := []struct {
 		name            string
 		sender          model.PartyKind

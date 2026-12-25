@@ -433,7 +433,7 @@ func TestAdminMeasureCarriesTheActionUnavailabilitiesAndStoreName(t *testing.T) 
 			if u.GetReason() == adminpb.MeasureActionUnavailableReason_MEASURE_ACTION_UNAVAILABLE_REASON_UNSPECIFIED {
 				t.Errorf("%s：UNSPECIFIED 不得出現在原因裡", c.action)
 			}
-			text := model.ActionUnavailableText(want[i], c.action).Text
+			text := model.ActionUnavailableText(want[i], c.action).String()
 			if text == "" || u.GetMessage().GetMessage() != text || u.GetMessage().GetLocale() != "zh-TW" {
 				t.Errorf("%s[%d]：message=%v 要 %q（zh-TW）", c.action, i, u.GetMessage(), text)
 			}
@@ -864,7 +864,7 @@ func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T
 	}{
 		"missing in media": {fmt.Errorf("x：%w", model.ErrFileMissing), 404, false, "ERROR"},
 		"not secure":       {fmt.Errorf("x：%w", media.ErrNotSecure), 404, false, "ERROR"},
-		"not found":        {apperr.NotFound("找不到這張佐證"), 404, false, ""},
+		"not found":        {apperr.DeveloperOnly(apperr.KindNotFound, "evidence not found"), 404, false, ""},
 		"media down":       {errors.New("secret internal detail"), 500, false, "ERROR"},
 	} {
 		var logs strings.Builder
@@ -1116,7 +1116,7 @@ func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
 		"終止的來源措施":        {termination, "Termination.SourceMeasureID", "termination.source_measure_id"},
 		"給賣家的理由（每一種都一樣）": {termination, "StatementToSeller", "statement"},
 	} {
-		if got := call(t, tc.req, apperr.InvalidInputOn([]string{tc.field}, "x")); !slices.Equal(got, []string{tc.want}) {
+		if got := call(t, tc.req, apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On(tc.field)); !slices.Equal(got, []string{tc.want}) {
 			t.Errorf("%s：%v，要 [%s]", name, got, tc.want)
 		}
 	}
@@ -1323,7 +1323,7 @@ func TestMarkLinkedAccountReviewedForwardsTheIdentifiers(t *testing.T) {
 	if m.calls != 0 {
 		t.Errorf("格式錯誤仍呼叫模組 %d 次", m.calls)
 	}
-	m.linkedReviewedErr = apperr.NotFound("沒有")
+	m.linkedReviewedErr = apperr.DeveloperOnly(apperr.KindNotFound, "none")
 	if _, err := h.MarkLinkedAccountReviewed(adminCtx(42), connect.NewRequest(&adminpb.MarkLinkedAccountReviewedRequest{MeasureId: measure.String(), AccountId: "77"})); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Errorf("NotFound 沒有原樣回傳：%v", err)
 	}

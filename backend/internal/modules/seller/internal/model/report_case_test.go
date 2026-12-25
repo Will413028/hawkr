@@ -389,12 +389,12 @@ func TestCiteAsSourceFollowsSupporting(t *testing.T) {
 func TestEveryBlockHasADistinctSentence(t *testing.T) {
 	seen := map[string]string{}
 	for _, b := range ReportBlockValues() {
-		msg := b.Text().Text
+		msg := b.Text().String()
 		if msg == "" {
 			t.Errorf("ReportBlock %s 沒有句子", b)
 		}
 		if b == ReportBlockStoreClosed {
-			if want := StoreActionUnavailableText(StoreReasonStoreClosed, StoreActionCreateMeasure).Text; msg != want {
+			if want := StoreActionUnavailableText(StoreReasonStoreClosed, StoreActionCreateMeasure).String(); msg != want {
 				t.Errorf("ReportBlock STORE_CLOSED 是 %q，要與 CreateMeasure 的 STORE_CLOSED 同一句 %q", msg, want)
 			}
 			continue
@@ -406,15 +406,15 @@ func TestEveryBlockHasADistinctSentence(t *testing.T) {
 	}
 	for _, b := range CaseBlockValues() {
 		for _, action := range []CaseAction{CaseActionDecide, CaseActionChangeSeverity, CaseActionLinkMeasure, CaseActionCreateMeasure, CaseActionCreateInquiry} {
-			if b.Text(action).Text == "" {
+			if b.Text(action).String() == "" {
 				t.Errorf("CaseBlock %s（%s）沒有句子", b, action)
 			}
 		}
-		msg := b.Text(CaseActionDecide).Text
+		msg := b.Text(CaseActionDecide).String()
 		if b == CaseBlockStoreClosed {
 			for _, action := range []CaseAction{CaseActionDecide, CaseActionCreateMeasure} {
-				if want := StoreActionUnavailableText(StoreReasonStoreClosed, StoreActionCreateMeasure).Text; b.Text(action).Text != want {
-					t.Errorf("CaseBlock STORE_CLOSED（%s）是 %q，要與 CreateMeasure 的 STORE_CLOSED 同一句 %q", action, b.Text(action).Text, want)
+				if want := StoreActionUnavailableText(StoreReasonStoreClosed, StoreActionCreateMeasure).String(); b.Text(action).String() != want {
+					t.Errorf("CaseBlock STORE_CLOSED（%s）是 %q，要與 CreateMeasure 的 STORE_CLOSED 同一句 %q", action, b.Text(action).String(), want)
 				}
 			}
 			continue
@@ -424,10 +424,10 @@ func TestEveryBlockHasADistinctSentence(t *testing.T) {
 		}
 		seen[msg] = "CaseBlock " + string(b)
 	}
-	if link, other := CaseBlockClosed.Text(CaseActionLinkMeasure).Text, CaseBlockClosed.Text(CaseActionDecide).Text; link != "案件已結案，不能再從它建立措施。" || link == other {
+	if link, other := CaseBlockClosed.Text(CaseActionLinkMeasure).String(), CaseBlockClosed.Text(CaseActionDecide).String(); link != "案件已結案，不能再從它建立措施。" || link == other {
 		t.Errorf("CaseBlock CLOSED：連結措施 %q，其他動作 %q", link, other)
 	}
-	if ReportBlock("").Text().Text != "" || ReportBlock("UNKNOWN").Text().Text != "" || CaseBlock("").Text(CaseActionDecide).Text != "" || CaseBlock("UNKNOWN").Text(CaseActionCreateInquiry).Text != "" {
+	if ReportBlock("").Text().String() != "" || ReportBlock("UNKNOWN").Text().String() != "" || CaseBlock("").Text(CaseActionDecide).String() != "" || CaseBlock("UNKNOWN").Text(CaseActionCreateInquiry).String() != "" {
 		t.Error("不認得的原因不得有句子")
 	}
 }

@@ -17,17 +17,17 @@ type AccountSuspendedBodyArgs struct {
 func AccountSuspendedBody(l uitext.Locale, a AccountSuspendedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your account was suspended on " + a.Time + " for the following reason: " + a.Reason + ". Some features are restricted.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your account was suspended on "+a.Time+" for the following reason: "+a.Reason+". Some features are restricted.")
 	}
-	return uitext.Message{Text: "你的帳號已於 " + a.Time + " 因「" + a.Reason + "」被停權，部分功能受到限制。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的帳號已於 "+a.Time+" 因「"+a.Reason+"」被停權，部分功能受到限制。")
 }
 
 func AccountSuspendedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your account has been suspended", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your account has been suspended")
 	}
-	return uitext.Message{Text: "帳號已被停權", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "帳號已被停權")
 }
 
 type AccountUnsuspendedBodyArgs struct {
@@ -37,17 +37,17 @@ type AccountUnsuspendedBodyArgs struct {
 func AccountUnsuspendedBody(l uitext.Locale, a AccountUnsuspendedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your account suspension was lifted on " + a.Time + ". You can use your account normally again.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your account suspension was lifted on "+a.Time+". You can use your account normally again.")
 	}
-	return uitext.Message{Text: "你的帳號已於 " + a.Time + " 解除停權，可以正常使用。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的帳號已於 "+a.Time+" 解除停權，可以正常使用。")
 }
 
 func AccountUnsuspendedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your account suspension has been lifted", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your account suspension has been lifted")
 	}
-	return uitext.Message{Text: "帳號已解除停權", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "帳號已解除停權")
 }
 
 type AfterSaleWithdrawnSellerBodyNotReceivedArgs struct {
@@ -57,9 +57,9 @@ type AfterSaleWithdrawnSellerBodyNotReceivedArgs struct {
 func AfterSaleWithdrawnSellerBodyNotReceived(l uitext.Locale, a AfterSaleWithdrawnSellerBodyNotReceivedArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The buyer withdrew the missing parcel report for order " + a.OrderNo + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The buyer withdrew the missing parcel report for order "+a.OrderNo+".")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的買家撤回了未收到回報。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 的買家撤回了未收到回報。")
 }
 
 type AfterSaleWithdrawnSellerBodyReceiptConfirmedArgs struct {
@@ -69,9 +69,9 @@ type AfterSaleWithdrawnSellerBodyReceiptConfirmedArgs struct {
 func AfterSaleWithdrawnSellerBodyReceiptConfirmed(l uitext.Locale, a AfterSaleWithdrawnSellerBodyReceiptConfirmedArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The buyer confirmed receiving order " + a.OrderNo + ", so the missing parcel report was withdrawn automatically.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The buyer confirmed receiving order "+a.OrderNo+", so the missing parcel report was withdrawn automatically.")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的買家已確認收到包裹，未收到回報已自動撤回。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 的買家已確認收到包裹，未收到回報已自動撤回。")
 }
 
 type AfterSaleWithdrawnSellerBodyReturnArgs struct {
@@ -81,29 +81,29 @@ type AfterSaleWithdrawnSellerBodyReturnArgs struct {
 func AfterSaleWithdrawnSellerBodyReturn(l uitext.Locale, a AfterSaleWithdrawnSellerBodyReturnArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The buyer withdrew the return request for order " + a.OrderNo + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The buyer withdrew the return request for order "+a.OrderNo+".")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的買家撤回了退貨申請。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 的買家撤回了退貨申請。")
 }
 
 func AfterSaleWithdrawnSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Request withdrawn", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Request withdrawn")
 	}
-	return uitext.Message{Text: "售後申請已撤回", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "售後申請已撤回")
 }
 
 func AnnouncementAdminAudienceDuplicate() uitext.Message {
-	return uitext.Message{Text: "受眾不可重複", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "受眾不可重複")
 }
 
 func AnnouncementAdminAudienceRequired() uitext.Message {
-	return uitext.Message{Text: "請至少選擇一個受眾", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "請至少選擇一個受眾")
 }
 
 func AnnouncementAdminBodyRequired() uitext.Message {
-	return uitext.Message{Text: "請輸入內文", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "請輸入內文")
 }
 
 type AnnouncementAdminBodyTooLongArgs struct {
@@ -111,11 +111,11 @@ type AnnouncementAdminBodyTooLongArgs struct {
 }
 
 func AnnouncementAdminBodyTooLong(a AnnouncementAdminBodyTooLongArgs) uitext.Message {
-	return uitext.Message{Text: "內文不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "內文不可超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func AnnouncementAdminTitleRequired() uitext.Message {
-	return uitext.Message{Text: "請輸入標題", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "請輸入標題")
 }
 
 type AnnouncementAdminTitleTooLongArgs struct {
@@ -123,15 +123,15 @@ type AnnouncementAdminTitleTooLongArgs struct {
 }
 
 func AnnouncementAdminTitleTooLong(a AnnouncementAdminTitleTooLongArgs) uitext.Message {
-	return uitext.Message{Text: "標題不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "標題不可超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func AudienceInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The notification audience is not valid.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The notification audience is not valid.")
 	}
-	return uitext.Message{Text: "通知的受眾不正確。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "通知的受眾不正確。")
 }
 
 type AuthorWarnedBodyArgs struct {
@@ -142,17 +142,17 @@ type AuthorWarnedBodyArgs struct {
 func AuthorWarnedBody(l uitext.Locale, a AuthorWarnedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "You received a warning from the platform on " + a.Time + " for the following reason: " + a.Reason + ". Please review the community guidelines.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "You received a warning from the platform on "+a.Time+" for the following reason: "+a.Reason+". Please review the community guidelines.")
 	}
-	return uitext.Message{Text: "你於 " + a.Time + " 因「" + a.Reason + "」收到平台的警告。請留意社群規範。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你於 "+a.Time+" 因「"+a.Reason+"」收到平台的警告。請留意社群規範。")
 }
 
 func AuthorWarnedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "You received a warning", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "You received a warning")
 	}
-	return uitext.Message{Text: "你收到一則警告", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你收到一則警告")
 }
 
 type BuyerDeletionRequestedBodyArgs struct {
@@ -162,129 +162,129 @@ type BuyerDeletionRequestedBodyArgs struct {
 func BuyerDeletionRequestedBody(l uitext.Locale, a BuyerDeletionRequestedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "We received your account deletion request on " + a.Time + ". Your account will be deleted once any open orders are settled, and this request cannot be withdrawn. If this was not you, please contact support as soon as possible.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "We received your account deletion request on "+a.Time+". Your account will be deleted once any open orders are settled, and this request cannot be withdrawn. If this was not you, please contact support as soon as possible.")
 	}
-	return uitext.Message{Text: "我們於 " + a.Time + " 收到你的帳號刪除申請，待未完成的訂單處理完畢後會刪除帳號，此申請無法撤回。若這不是你的操作，請盡快聯絡客服。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "我們於 "+a.Time+" 收到你的帳號刪除申請，待未完成的訂單處理完畢後會刪除帳號，此申請無法撤回。若這不是你的操作，請盡快聯絡客服。")
 }
 
 func BuyerDeletionRequestedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "We received your account deletion request", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "We received your account deletion request")
 	}
-	return uitext.Message{Text: "已收到帳號刪除申請", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "已收到帳號刪除申請")
 }
 
 func ChatMessageBuyerBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A store sent you a message.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A store sent you a message.")
 	}
-	return uitext.Message{Text: "店家傳了一則訊息給你。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家傳了一則訊息給你。")
 }
 
 func ChatMessageBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "New message", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "New message")
 	}
-	return uitext.Message{Text: "新訊息", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "新訊息")
 }
 
 func ChatMessageStoreBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A buyer sent you a message.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A buyer sent you a message.")
 	}
-	return uitext.Message{Text: "買家傳了一則訊息給你。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "買家傳了一則訊息給你。")
 }
 
 func ChatMessageStoreTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "New message", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "New message")
 	}
-	return uitext.Message{Text: "新訊息", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "新訊息")
 }
 
 func CommentCreatedBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Someone commented on your post.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Someone commented on your post.")
 	}
-	return uitext.Message{Text: "有人在你的貼文下留言。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "有人在你的貼文下留言。")
 }
 
 func CommentCreatedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "New comment", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "New comment")
 	}
-	return uitext.Message{Text: "收到新留言", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "收到新留言")
 }
 
 func CommentLikedBuyerBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Someone liked your comment.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Someone liked your comment.")
 	}
-	return uitext.Message{Text: "有人對你的留言按讚。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "有人對你的留言按讚。")
 }
 
 func CommentLikedBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your comment got a like", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your comment got a like")
 	}
-	return uitext.Message{Text: "留言收到讚", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "留言收到讚")
 }
 
 func CommentLikedStoreBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Someone liked your store's comment.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Someone liked your store's comment.")
 	}
-	return uitext.Message{Text: "有人對貴店的留言按讚。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "有人對貴店的留言按讚。")
 }
 
 func CommentLikedStoreTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your comment got a like", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your comment got a like")
 	}
-	return uitext.Message{Text: "留言收到讚", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "留言收到讚")
 }
 
 func CommentRepliedBuyerBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Someone replied to your comment.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Someone replied to your comment.")
 	}
-	return uitext.Message{Text: "有人回覆了你的留言。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "有人回覆了你的留言。")
 }
 
 func CommentRepliedBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "New reply", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "New reply")
 	}
-	return uitext.Message{Text: "收到新回覆", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "收到新回覆")
 }
 
 func CommentRepliedStoreBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Someone replied to your store's comment.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Someone replied to your store's comment.")
 	}
-	return uitext.Message{Text: "有人回覆了貴店的留言。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "有人回覆了貴店的留言。")
 }
 
 func CommentRepliedStoreTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "New reply", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "New reply")
 	}
-	return uitext.Message{Text: "收到新回覆", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "收到新回覆")
 }
 
 type ContentHiddenBodyArgs struct {
@@ -296,17 +296,17 @@ type ContentHiddenBodyArgs struct {
 func ContentHiddenBody(l uitext.Locale, a ContentHiddenBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your " + a.Source + " was hidden on " + a.Time + " for the following reason: " + a.Reason + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your "+a.Source+" was hidden on "+a.Time+" for the following reason: "+a.Reason+".")
 	}
-	return uitext.Message{Text: "你的" + a.Source + "於 " + a.Time + " 因「" + a.Reason + "」被隱藏。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的"+a.Source+"於 "+a.Time+" 因「"+a.Reason+"」被隱藏。")
 }
 
 func ContentHiddenTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your content has been hidden", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your content has been hidden")
 	}
-	return uitext.Message{Text: "你的內容已被隱藏", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的內容已被隱藏")
 }
 
 type ContentRestoredBodyArgs struct {
@@ -317,41 +317,41 @@ type ContentRestoredBodyArgs struct {
 func ContentRestoredBody(l uitext.Locale, a ContentRestoredBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your " + a.Source + " was restored on " + a.Time + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your "+a.Source+" was restored on "+a.Time+".")
 	}
-	return uitext.Message{Text: "你的" + a.Source + "已於 " + a.Time + " 恢復顯示。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的"+a.Source+"已於 "+a.Time+" 恢復顯示。")
 }
 
 func ContentRestoredTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your content has been restored", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your content has been restored")
 	}
-	return uitext.Message{Text: "你的內容已恢復顯示", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的內容已恢復顯示")
 }
 
 func ContentSourceMessage(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "chat message", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "chat message")
 	}
-	return uitext.Message{Text: "聊天訊息", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "聊天訊息")
 }
 
 func ContentSourceReview(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "review", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "review")
 	}
-	return uitext.Message{Text: "評價", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "評價")
 }
 
 func ContentSourceSocial(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "comment", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "comment")
 	}
-	return uitext.Message{Text: "留言", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "留言")
 }
 
 type DelegationSessionEndedEndedBodyArgs struct {
@@ -365,17 +365,17 @@ type DelegationSessionEndedEndedBodyArgs struct {
 func DelegationSessionEndedEndedBody(l uitext.Locale, a DelegationSessionEndedEndedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Platform staff finished operating your store at " + a.Time + " (reason: " + a.Reason + "). During the session they read " + strconv.Itoa(a.Reads) + " item(s), changed " + strconv.Itoa(a.Changes) + ", and viewed full personal details " + strconv.Itoa(a.Reveals) + " time(s). See every action in Delegation activity.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Platform staff finished operating your store at "+a.Time+" (reason: "+a.Reason+"). During the session they read "+strconv.Itoa(a.Reads)+" item(s), changed "+strconv.Itoa(a.Changes)+", and viewed full personal details "+strconv.Itoa(a.Reveals)+" time(s). See every action in Delegation activity.")
 	}
-	return uitext.Message{Text: "平台人員於 " + a.Time + " 結束了對你店家的代行（理由：" + a.Reason + "）。期間讀取 " + strconv.Itoa(a.Reads) + " 次、修改 " + strconv.Itoa(a.Changes) + " 次、查看完整個資 " + strconv.Itoa(a.Reveals) + " 次。你可以在「代行紀錄」看到每一筆動作。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台人員於 "+a.Time+" 結束了對你店家的代行（理由："+a.Reason+"）。期間讀取 "+strconv.Itoa(a.Reads)+" 次、修改 "+strconv.Itoa(a.Changes)+" 次、查看完整個資 "+strconv.Itoa(a.Reveals)+" 次。你可以在「代行紀錄」看到每一筆動作。")
 }
 
 func DelegationSessionEndedEndedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Platform staff finished operating your store", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Platform staff finished operating your store")
 	}
-	return uitext.Message{Text: "平台人員的代行已結束", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台人員的代行已結束")
 }
 
 type DelegationSessionEndedExpiredBodyArgs struct {
@@ -389,41 +389,41 @@ type DelegationSessionEndedExpiredBodyArgs struct {
 func DelegationSessionEndedExpiredBody(l uitext.Locale, a DelegationSessionEndedExpiredBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Platform staff access to your store expired at " + a.Time + " (reason: " + a.Reason + "). During the session they read " + strconv.Itoa(a.Reads) + " item(s), changed " + strconv.Itoa(a.Changes) + ", and viewed full personal details " + strconv.Itoa(a.Reveals) + " time(s). See every action in Delegation activity.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Platform staff access to your store expired at "+a.Time+" (reason: "+a.Reason+"). During the session they read "+strconv.Itoa(a.Reads)+" item(s), changed "+strconv.Itoa(a.Changes)+", and viewed full personal details "+strconv.Itoa(a.Reveals)+" time(s). See every action in Delegation activity.")
 	}
-	return uitext.Message{Text: "平台人員對你店家的代行已於 " + a.Time + " 到期結束（理由：" + a.Reason + "）。期間讀取 " + strconv.Itoa(a.Reads) + " 次、修改 " + strconv.Itoa(a.Changes) + " 次、查看完整個資 " + strconv.Itoa(a.Reveals) + " 次。你可以在「代行紀錄」看到每一筆動作。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台人員對你店家的代行已於 "+a.Time+" 到期結束（理由："+a.Reason+"）。期間讀取 "+strconv.Itoa(a.Reads)+" 次、修改 "+strconv.Itoa(a.Changes)+" 次、查看完整個資 "+strconv.Itoa(a.Reveals)+" 次。你可以在「代行紀錄」看到每一筆動作。")
 }
 
 func DelegationSessionEndedExpiredTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Platform staff finished operating your store", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Platform staff finished operating your store")
 	}
-	return uitext.Message{Text: "平台人員的代行已結束", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台人員的代行已結束")
 }
 
 func DelegationSessionEndedReasonContentGovernance(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "content governance", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "content governance")
 	}
-	return uitext.Message{Text: "內容治理", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "內容治理")
 }
 
 func DelegationSessionEndedReasonPlatformMaintenance(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "platform maintenance", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "platform maintenance")
 	}
-	return uitext.Message{Text: "平台維護", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台維護")
 }
 
 func DelegationSessionEndedReasonSellerRequest(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "seller request", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "seller request")
 	}
-	return uitext.Message{Text: "賣家要求", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家要求")
 }
 
 type DelegationSessionEndedRevokedBodyArgs struct {
@@ -437,49 +437,49 @@ type DelegationSessionEndedRevokedBodyArgs struct {
 func DelegationSessionEndedRevokedBody(l uitext.Locale, a DelegationSessionEndedRevokedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The platform revoked staff access to your store at " + a.Time + " (reason: " + a.Reason + "). Before that they read " + strconv.Itoa(a.Reads) + " item(s), changed " + strconv.Itoa(a.Changes) + ", and viewed full personal details " + strconv.Itoa(a.Reveals) + " time(s). See every action in Delegation activity.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The platform revoked staff access to your store at "+a.Time+" (reason: "+a.Reason+"). Before that they read "+strconv.Itoa(a.Reads)+" item(s), changed "+strconv.Itoa(a.Changes)+", and viewed full personal details "+strconv.Itoa(a.Reveals)+" time(s). See every action in Delegation activity.")
 	}
-	return uitext.Message{Text: "平台已於 " + a.Time + " 撤銷對你店家的代行（理由：" + a.Reason + "）。撤銷前讀取 " + strconv.Itoa(a.Reads) + " 次、修改 " + strconv.Itoa(a.Changes) + " 次、查看完整個資 " + strconv.Itoa(a.Reveals) + " 次。你可以在「代行紀錄」看到每一筆動作。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台已於 "+a.Time+" 撤銷對你店家的代行（理由："+a.Reason+"）。撤銷前讀取 "+strconv.Itoa(a.Reads)+" 次、修改 "+strconv.Itoa(a.Changes)+" 次、查看完整個資 "+strconv.Itoa(a.Reveals)+" 次。你可以在「代行紀錄」看到每一筆動作。")
 }
 
 func DelegationSessionEndedRevokedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The platform revoked a staff session on your store", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The platform revoked a staff session on your store")
 	}
-	return uitext.Message{Text: "平台已撤銷一次代行", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台已撤銷一次代行")
 }
 
 func DeviceAppInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The app for the push token must be the buyer app or the seller app.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The app for the push token must be the buyer app or the seller app.")
 	}
-	return uitext.Message{Text: "推播 token 所屬的 App 必須是買家 App 或賣家 App。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "推播 token 所屬的 App 必須是買家 App 或賣家 App。")
 }
 
 func DeviceTokenInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The push token must be 1 to 4096 characters.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The push token must be 1 to 4096 characters.")
 	}
-	return uitext.Message{Text: "推播 token 必須是 1 到 4096 個字元。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "推播 token 必須是 1 到 4096 個字元。")
 }
 
 func InboxItemBatchInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Delete between 1 and 100 distinct notifications at a time.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Delete between 1 and 100 distinct notifications at a time.")
 	}
-	return uitext.Message{Text: "一次要刪除 1 到 100 則不重複的通知。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "一次要刪除 1 到 100 則不重複的通知。")
 }
 
 func InboxItemNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Notification not found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Notification not found.")
 	}
-	return uitext.Message{Text: "找不到這則通知。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這則通知。")
 }
 
 type KycApprovedBodyArgs struct {
@@ -489,17 +489,17 @@ type KycApprovedBodyArgs struct {
 func KycApprovedBody(l uitext.Locale, a KycApprovedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your store verification was approved on " + a.Time + ". Continue the setup in the seller center.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your store verification was approved on "+a.Time+". Continue the setup in the seller center.")
 	}
-	return uitext.Message{Text: "你的店家審核已於 " + a.Time + " 通過。請到賣家中心繼續設定。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的店家審核已於 "+a.Time+" 通過。請到賣家中心繼續設定。")
 }
 
 func KycApprovedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your store verification was approved", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your store verification was approved")
 	}
-	return uitext.Message{Text: "店家審核已通過", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家審核已通過")
 }
 
 type KycRejectedBodyArgs struct {
@@ -509,17 +509,17 @@ type KycRejectedBodyArgs struct {
 func KycRejectedBody(l uitext.Locale, a KycRejectedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your store verification was returned on " + a.Time + ". See the seller center for the reason and resubmit.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your store verification was returned on "+a.Time+". See the seller center for the reason and resubmit.")
 	}
-	return uitext.Message{Text: "你的店家審核已於 " + a.Time + " 被退回。請到賣家中心查看退回原因並重新送出。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的店家審核已於 "+a.Time+" 被退回。請到賣家中心查看退回原因並重新送出。")
 }
 
 func KycRejectedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your store verification was returned", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your store verification was returned")
 	}
-	return uitext.Message{Text: "店家審核被退回", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家審核被退回")
 }
 
 type NotReceivedApprovedBuyerBodyArgs struct {
@@ -530,9 +530,9 @@ type NotReceivedApprovedBuyerBodyArgs struct {
 func NotReceivedApprovedBuyerBody(l uitext.Locale, a NotReceivedApprovedBuyerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller approved your missing parcel report for order " + a.OrderNo + ". Refund amount: " + a.Amount + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller approved your missing parcel report for order "+a.OrderNo+". Refund amount: "+a.Amount+".")
 	}
-	return uitext.Message{Text: "賣家同意了訂單 " + a.OrderNo + " 的未收到回報，退款金額 " + a.Amount + "。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家同意了訂單 "+a.OrderNo+" 的未收到回報，退款金額 "+a.Amount+"。")
 }
 
 type NotReceivedApprovedBuyerBodyAutoArgs struct {
@@ -543,17 +543,17 @@ type NotReceivedApprovedBuyerBodyAutoArgs struct {
 func NotReceivedApprovedBuyerBodyAuto(l uitext.Locale, a NotReceivedApprovedBuyerBodyAutoArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller did not respond in time, so your missing parcel report for order " + a.OrderNo + " was approved automatically. Refund amount: " + a.Amount + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller did not respond in time, so your missing parcel report for order "+a.OrderNo+" was approved automatically. Refund amount: "+a.Amount+".")
 	}
-	return uitext.Message{Text: "賣家未在期限內回覆，系統已同意訂單 " + a.OrderNo + " 的未收到回報，退款金額 " + a.Amount + "。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家未在期限內回覆，系統已同意訂單 "+a.OrderNo+" 的未收到回報，退款金額 "+a.Amount+"。")
 }
 
 func NotReceivedApprovedBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Missing parcel report approved", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Missing parcel report approved")
 	}
-	return uitext.Message{Text: "未收到回報已同意", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "未收到回報已同意")
 }
 
 type NotReceivedAutoApprovedSellerBodyArgs struct {
@@ -564,17 +564,17 @@ type NotReceivedAutoApprovedSellerBodyArgs struct {
 func NotReceivedAutoApprovedSellerBody(l uitext.Locale, a NotReceivedAutoApprovedSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The response deadline passed, so the missing parcel report for order " + a.OrderNo + " was approved and " + a.Amount + " was refunded in full automatically.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The response deadline passed, so the missing parcel report for order "+a.OrderNo+" was approved and "+a.Amount+" was refunded in full automatically.")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的未收到回報超過回覆期限，系統已同意並全額退款 " + a.Amount + "。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 的未收到回報超過回覆期限，系統已同意並全額退款 "+a.Amount+"。")
 }
 
 func NotReceivedAutoApprovedSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Missing parcel report approved automatically", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Missing parcel report approved automatically")
 	}
-	return uitext.Message{Text: "未收到回報已自動同意", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "未收到回報已自動同意")
 }
 
 type NotReceivedRejectedBuyerBodyArgs struct {
@@ -585,17 +585,17 @@ type NotReceivedRejectedBuyerBodyArgs struct {
 func NotReceivedRejectedBuyerBody(l uitext.Locale, a NotReceivedRejectedBuyerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller declined your missing parcel report for order " + a.OrderNo + ". Reason: " + a.Reason, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller declined your missing parcel report for order "+a.OrderNo+". Reason: "+a.Reason)
 	}
-	return uitext.Message{Text: "賣家拒絕了訂單 " + a.OrderNo + " 的未收到回報。拒絕原因：" + a.Reason, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家拒絕了訂單 "+a.OrderNo+" 的未收到回報。拒絕原因："+a.Reason)
 }
 
 func NotReceivedRejectedBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Missing parcel report declined", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Missing parcel report declined")
 	}
-	return uitext.Message{Text: "未收到回報被拒絕", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "未收到回報被拒絕")
 }
 
 type NotReceivedReportedSellerBodyArgs struct {
@@ -606,17 +606,17 @@ type NotReceivedReportedSellerBodyArgs struct {
 func NotReceivedReportedSellerBody(l uitext.Locale, a NotReceivedReportedSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The buyer reported that order " + a.OrderNo + " has not arrived. Please respond by " + a.Deadline + ", or the report will be approved and fully refunded automatically.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The buyer reported that order "+a.OrderNo+" has not arrived. Please respond by "+a.Deadline+", or the report will be approved and fully refunded automatically.")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的買家回報未收到包裹，請在 " + a.Deadline + " 前回覆，逾期系統會同意並全額退款。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 的買家回報未收到包裹，請在 "+a.Deadline+" 前回覆，逾期系統會同意並全額退款。")
 }
 
 func NotReceivedReportedSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Buyer reported a missing parcel", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Buyer reported a missing parcel")
 	}
-	return uitext.Message{Text: "買家回報未收到包裹", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "買家回報未收到包裹")
 }
 
 type OrderCancelledByBuyerSellerBodyArgs struct {
@@ -626,17 +626,17 @@ type OrderCancelledByBuyerSellerBodyArgs struct {
 func OrderCancelledByBuyerSellerBody(l uitext.Locale, a OrderCancelledByBuyerSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The buyer cancelled order " + a.OrderNo + ". Any payment received will be refunded to the buyer.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The buyer cancelled order "+a.OrderNo+". Any payment received will be refunded to the buyer.")
 	}
-	return uitext.Message{Text: "買家取消了訂單 " + a.OrderNo + "，已收的款項會退回買家。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "買家取消了訂單 "+a.OrderNo+"，已收的款項會退回買家。")
 }
 
 func OrderCancelledByBuyerSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The buyer cancelled an order", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The buyer cancelled an order")
 	}
-	return uitext.Message{Text: "買家取消了訂單", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "買家取消了訂單")
 }
 
 type OrderCancelledByDelegateSellerBodyArgs struct {
@@ -648,17 +648,17 @@ type OrderCancelledByDelegateSellerBodyArgs struct {
 func OrderCancelledByDelegateSellerBody(l uitext.Locale, a OrderCancelledByDelegateSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Platform staff cancelled order " + a.OrderNo + " in your store's name. " + a.Amount + " will be refunded to the buyer in full. Reason: " + a.Reason, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Platform staff cancelled order "+a.OrderNo+" in your store's name. "+a.Amount+" will be refunded to the buyer in full. Reason: "+a.Reason)
 	}
-	return uitext.Message{Text: "平台人員以你的店家名義取消訂單 " + a.OrderNo + "，將全額退款 " + a.Amount + " 給買家。原因：" + a.Reason, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台人員以你的店家名義取消訂單 "+a.OrderNo+"，將全額退款 "+a.Amount+" 給買家。原因："+a.Reason)
 }
 
 func OrderCancelledByDelegateSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Platform staff cancelled an order for you", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Platform staff cancelled an order for you")
 	}
-	return uitext.Message{Text: "平台人員已替你取消訂單", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台人員已替你取消訂單")
 }
 
 type OrderCancelledByDelegateSellerNoRefundBodyArgs struct {
@@ -669,9 +669,9 @@ type OrderCancelledByDelegateSellerNoRefundBodyArgs struct {
 func OrderCancelledByDelegateSellerNoRefundBody(l uitext.Locale, a OrderCancelledByDelegateSellerNoRefundBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Platform staff cancelled order " + a.OrderNo + " in your store's name. Reason: " + a.Reason, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Platform staff cancelled order "+a.OrderNo+" in your store's name. Reason: "+a.Reason)
 	}
-	return uitext.Message{Text: "平台人員以你的店家名義取消訂單 " + a.OrderNo + "。原因：" + a.Reason, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台人員以你的店家名義取消訂單 "+a.OrderNo+"。原因："+a.Reason)
 }
 
 type OrderCancelledBySellerBuyerBodyArgs struct {
@@ -682,17 +682,17 @@ type OrderCancelledBySellerBuyerBodyArgs struct {
 func OrderCancelledBySellerBuyerBody(l uitext.Locale, a OrderCancelledBySellerBuyerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller cancelled order " + a.OrderNo + ". You will get a full refund. Reason: " + a.Reason, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller cancelled order "+a.OrderNo+". You will get a full refund. Reason: "+a.Reason)
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 已被賣家取消，款項會全額退款。取消原因：" + a.Reason, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 已被賣家取消，款項會全額退款。取消原因："+a.Reason)
 }
 
 func OrderCancelledBySellerBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller cancelled your order", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller cancelled your order")
 	}
-	return uitext.Message{Text: "賣家取消了你的訂單", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家取消了你的訂單")
 }
 
 type OrderCancelledBySellerBuyerNoRefundBodyArgs struct {
@@ -703,9 +703,9 @@ type OrderCancelledBySellerBuyerNoRefundBodyArgs struct {
 func OrderCancelledBySellerBuyerNoRefundBody(l uitext.Locale, a OrderCancelledBySellerBuyerNoRefundBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller cancelled order " + a.OrderNo + ". Reason: " + a.Reason, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller cancelled order "+a.OrderNo+". Reason: "+a.Reason)
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 已被賣家取消。取消原因：" + a.Reason, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 已被賣家取消。取消原因："+a.Reason)
 }
 
 type OrderHandlingDueSoonSellerBodyArgs struct {
@@ -716,17 +716,17 @@ type OrderHandlingDueSoonSellerBodyArgs struct {
 func OrderHandlingDueSoonSellerBody(l uitext.Locale, a OrderHandlingDueSoonSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order " + a.OrderNo + " must ship before " + a.Deadline + ". After that the system cancels it and refunds any payment received to the buyer.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order "+a.OrderNo+" must ship before "+a.Deadline+". After that the system cancels it and refunds any payment received to the buyer.")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 須在 " + a.Deadline + " 前出貨，逾期系統會自動取消，已收的款項會退回買家。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 須在 "+a.Deadline+" 前出貨，逾期系統會自動取消，已收的款項會退回買家。")
 }
 
 func OrderHandlingDueSoonSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order is about to miss its shipping deadline", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order is about to miss its shipping deadline")
 	}
-	return uitext.Message{Text: "訂單即將逾期未出貨", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單即將逾期未出貨")
 }
 
 type OrderHandlingOverdueBuyerBodyArgs struct {
@@ -736,17 +736,17 @@ type OrderHandlingOverdueBuyerBodyArgs struct {
 func OrderHandlingOverdueBuyerBody(l uitext.Locale, a OrderHandlingOverdueBuyerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order " + a.OrderNo + " was cancelled because the seller did not ship before the deadline. If you paid, the full amount will be refunded to your original payment method.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order "+a.OrderNo+" was cancelled because the seller did not ship before the deadline. If you paid, the full amount will be refunded to your original payment method.")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 因賣家未在期限內出貨已取消。若你已付款，款項會全額退回原付款方式。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 因賣家未在期限內出貨已取消。若你已付款，款項會全額退回原付款方式。")
 }
 
 func OrderHandlingOverdueBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order cancelled: seller did not ship in time", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order cancelled: seller did not ship in time")
 	}
-	return uitext.Message{Text: "訂單因賣家逾期未出貨已取消", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單因賣家逾期未出貨已取消")
 }
 
 type OrderHandlingOverdueSellerBodyArgs struct {
@@ -756,17 +756,17 @@ type OrderHandlingOverdueSellerBodyArgs struct {
 func OrderHandlingOverdueSellerBody(l uitext.Locale, a OrderHandlingOverdueSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order " + a.OrderNo + " was cancelled by the system because it was not shipped before the deadline. Any payment received will be refunded to the buyer.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order "+a.OrderNo+" was cancelled by the system because it was not shipped before the deadline. Any payment received will be refunded to the buyer.")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 因超過出貨期限被系統取消，已收的款項會退回買家。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 因超過出貨期限被系統取消，已收的款項會退回買家。")
 }
 
 func OrderHandlingOverdueSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order cancelled for late shipping", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order cancelled for late shipping")
 	}
-	return uitext.Message{Text: "訂單因逾期未出貨被取消", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單因逾期未出貨被取消")
 }
 
 type OrderNewSellerBodyArgs struct {
@@ -776,17 +776,17 @@ type OrderNewSellerBodyArgs struct {
 func OrderNewSellerBody(l uitext.Locale, a OrderNewSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order " + a.OrderNo + " is paid. Please ship it soon.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order "+a.OrderNo+" is paid. Please ship it soon.")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 已付款成立，請盡快安排出貨。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 已付款成立，請盡快安排出貨。")
 }
 
 func OrderNewSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "New order", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "New order")
 	}
-	return uitext.Message{Text: "有新訂單", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "有新訂單")
 }
 
 type OrderPaidBuyerBodyMultipleArgs struct {
@@ -796,9 +796,9 @@ type OrderPaidBuyerBodyMultipleArgs struct {
 func OrderPaidBuyerBodyMultiple(l uitext.Locale, a OrderPaidBuyerBodyMultipleArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your " + strconv.Itoa(a.Count) + " orders are confirmed. Each seller will ship their own.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your "+strconv.Itoa(a.Count)+" orders are confirmed. Each seller will ship their own.")
 	}
-	return uitext.Message{Text: "你的 " + strconv.Itoa(a.Count) + " 張訂單已付款成立，各賣家會分別安排出貨。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的 "+strconv.Itoa(a.Count)+" 張訂單已付款成立，各賣家會分別安排出貨。")
 }
 
 type OrderPaidBuyerBodySingleArgs struct {
@@ -808,17 +808,17 @@ type OrderPaidBuyerBodySingleArgs struct {
 func OrderPaidBuyerBodySingle(l uitext.Locale, a OrderPaidBuyerBodySingleArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your order " + a.OrderNo + " is confirmed. The seller will ship it soon.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your order "+a.OrderNo+" is confirmed. The seller will ship it soon.")
 	}
-	return uitext.Message{Text: "你的訂單 " + a.OrderNo + " 已付款成立，賣家會盡快安排出貨。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的訂單 "+a.OrderNo+" 已付款成立，賣家會盡快安排出貨。")
 }
 
 func OrderPaidBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order confirmed", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order confirmed")
 	}
-	return uitext.Message{Text: "訂單已成立", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單已成立")
 }
 
 type OrderPaymentTimeoutBuyerBodyMultipleArgs struct {
@@ -828,9 +828,9 @@ type OrderPaymentTimeoutBuyerBodyMultipleArgs struct {
 func OrderPaymentTimeoutBuyerBodyMultiple(l uitext.Locale, a OrderPaymentTimeoutBuyerBodyMultipleArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your " + strconv.Itoa(a.Count) + " orders were cancelled because payment was not made in time.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your "+strconv.Itoa(a.Count)+" orders were cancelled because payment was not made in time.")
 	}
-	return uitext.Message{Text: "你的 " + strconv.Itoa(a.Count) + " 張訂單因超過付款期限已取消。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的 "+strconv.Itoa(a.Count)+" 張訂單因超過付款期限已取消。")
 }
 
 type OrderPaymentTimeoutBuyerBodySingleArgs struct {
@@ -840,17 +840,17 @@ type OrderPaymentTimeoutBuyerBodySingleArgs struct {
 func OrderPaymentTimeoutBuyerBodySingle(l uitext.Locale, a OrderPaymentTimeoutBuyerBodySingleArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order " + a.OrderNo + " was cancelled because payment was not made in time.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order "+a.OrderNo+" was cancelled because payment was not made in time.")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 因超過付款期限已取消。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 因超過付款期限已取消。")
 }
 
 func OrderPaymentTimeoutBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order cancelled", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order cancelled")
 	}
-	return uitext.Message{Text: "訂單已取消", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單已取消")
 }
 
 type OrderRefundedByDelegateSellerBodyArgs struct {
@@ -862,17 +862,17 @@ type OrderRefundedByDelegateSellerBodyArgs struct {
 func OrderRefundedByDelegateSellerBody(l uitext.Locale, a OrderRefundedByDelegateSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Platform staff refunded " + a.Amount + " to the buyer of order " + a.OrderNo + " in your store's name. Reason: " + a.Reason, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Platform staff refunded "+a.Amount+" to the buyer of order "+a.OrderNo+" in your store's name. Reason: "+a.Reason)
 	}
-	return uitext.Message{Text: "平台人員以你的店家名義為訂單 " + a.OrderNo + " 退款 " + a.Amount + " 給買家。原因：" + a.Reason, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台人員以你的店家名義為訂單 "+a.OrderNo+" 退款 "+a.Amount+" 給買家。原因："+a.Reason)
 }
 
 func OrderRefundedByDelegateSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Platform staff issued a refund for you", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Platform staff issued a refund for you")
 	}
-	return uitext.Message{Text: "平台人員已替你退款給買家", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台人員已替你退款給買家")
 }
 
 type OrderShippedBuyerBodyCarrierArgs struct {
@@ -884,9 +884,9 @@ type OrderShippedBuyerBodyCarrierArgs struct {
 func OrderShippedBuyerBodyCarrier(l uitext.Locale, a OrderShippedBuyerBodyCarrierArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order " + a.OrderNo + " was handed to " + a.Carrier + ". Tracking number: " + a.TrackingNo + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order "+a.OrderNo+" was handed to "+a.Carrier+". Tracking number: "+a.TrackingNo+".")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 已交由" + a.Carrier + "寄出，追蹤號碼 " + a.TrackingNo + "。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 已交由"+a.Carrier+"寄出，追蹤號碼 "+a.TrackingNo+"。")
 }
 
 type OrderShippedBuyerBodyOtherArgs struct {
@@ -897,17 +897,17 @@ type OrderShippedBuyerBodyOtherArgs struct {
 func OrderShippedBuyerBodyOther(l uitext.Locale, a OrderShippedBuyerBodyOtherArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order " + a.OrderNo + " has shipped. Tracking number: " + a.TrackingNo + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order "+a.OrderNo+" has shipped. Tracking number: "+a.TrackingNo+".")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 已寄出，追蹤號碼 " + a.TrackingNo + "。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 已寄出，追蹤號碼 "+a.TrackingNo+"。")
 }
 
 func OrderShippedBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your order has shipped", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your order has shipped")
 	}
-	return uitext.Message{Text: "訂單已出貨", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單已出貨")
 }
 
 type OrderStoreClosedBuyerPaidArgs struct {
@@ -917,33 +917,33 @@ type OrderStoreClosedBuyerPaidArgs struct {
 func OrderStoreClosedBuyerPaid(l uitext.Locale, a OrderStoreClosedBuyerPaidArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order " + a.OrderNo + " was cancelled because the seller stopped operating. You will receive a full refund.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order "+a.OrderNo+" was cancelled because the seller stopped operating. You will receive a full refund.")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 因賣家停止營業而取消，款項會全額退款。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 因賣家停止營業而取消，款項會全額退款。")
 }
 
 func OrderStoreClosedBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order cancelled", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order cancelled")
 	}
-	return uitext.Message{Text: "訂單已取消", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單已取消")
 }
 
 func OrderStoreSuspendedBuyerBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your unpaid orders were cancelled because one of the sellers' stores was suspended by the platform. See your orders for details.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your unpaid orders were cancelled because one of the sellers' stores was suspended by the platform. See your orders for details.")
 	}
-	return uitext.Message{Text: "你尚未付款的訂單，因其中一間賣家的店家被平台停權而取消。請到訂單頁查看。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你尚未付款的訂單，因其中一間賣家的店家被平台停權而取消。請到訂單頁查看。")
 }
 
 func OrderStoreSuspendedBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order cancelled", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order cancelled")
 	}
-	return uitext.Message{Text: "訂單已取消", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單已取消")
 }
 
 type PayoutAccountActivatedBodyArgs struct {
@@ -953,17 +953,17 @@ type PayoutAccountActivatedBodyArgs struct {
 func PayoutAccountActivatedBody(l uitext.Locale, a PayoutAccountActivatedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your payout account became active on " + a.Time + ". Order proceeds can now be transferred to it.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your payout account became active on "+a.Time+". Order proceeds can now be transferred to it.")
 	}
-	return uitext.Message{Text: "你的收款帳戶已於 " + a.Time + " 啟用，之後的訂單款項可以轉入。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的收款帳戶已於 "+a.Time+" 啟用，之後的訂單款項可以轉入。")
 }
 
 func PayoutAccountActivatedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your payout account is active", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your payout account is active")
 	}
-	return uitext.Message{Text: "收款帳戶已啟用", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶已啟用")
 }
 
 type PayoutAccountDeadlineOneDayBodyArgs struct {
@@ -973,17 +973,17 @@ type PayoutAccountDeadlineOneDayBodyArgs struct {
 func PayoutAccountDeadlineOneDayBody(l uitext.Locale, a PayoutAccountDeadlineOneDayBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Please provide your payout account information by " + a.Deadline + "; after that, payouts may be restricted.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Please provide your payout account information by "+a.Deadline+"; after that, payouts may be restricted.")
 	}
-	return uitext.Message{Text: "你的收款帳戶資料請在 " + a.Deadline + " 前補齊，逾期收款功能可能受到限制。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的收款帳戶資料請在 "+a.Deadline+" 前補齊，逾期收款功能可能受到限制。")
 }
 
 func PayoutAccountDeadlineOneDayTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your payout account documents are due within a day", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your payout account documents are due within a day")
 	}
-	return uitext.Message{Text: "收款帳戶補件期限剩不到一天", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶補件期限剩不到一天")
 }
 
 type PayoutAccountDeadlineSevenDaysBodyArgs struct {
@@ -993,65 +993,65 @@ type PayoutAccountDeadlineSevenDaysBodyArgs struct {
 func PayoutAccountDeadlineSevenDaysBody(l uitext.Locale, a PayoutAccountDeadlineSevenDaysBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your payout account still needs information. Please provide it by " + a.Deadline + "; after that, payouts may be restricted.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your payout account still needs information. Please provide it by "+a.Deadline+"; after that, payouts may be restricted.")
 	}
-	return uitext.Message{Text: "你的收款帳戶還有資料待補，請在 " + a.Deadline + " 前補齊，逾期收款功能可能受到限制。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的收款帳戶還有資料待補，請在 "+a.Deadline+" 前補齊，逾期收款功能可能受到限制。")
 }
 
 func PayoutAccountDeadlineSevenDaysTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your payout account documents are due soon", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your payout account documents are due soon")
 	}
-	return uitext.Message{Text: "收款帳戶補件期限將至", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "收款帳戶補件期限將至")
 }
 
 func PostLikedBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Someone liked your post.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Someone liked your post.")
 	}
-	return uitext.Message{Text: "有人對你的貼文按讚。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "有人對你的貼文按讚。")
 }
 
 func PostLikedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your post got a like", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your post got a like")
 	}
-	return uitext.Message{Text: "貼文收到讚", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "貼文收到讚")
 }
 
 func PostPublishedItemBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A store you follow just published a new post.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A store you follow just published a new post.")
 	}
-	return uitext.Message{Text: "你追蹤的店家剛發佈了一則貼文。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你追蹤的店家剛發佈了一則貼文。")
 }
 
 func PostPublishedItemTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A store you follow posted", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A store you follow posted")
 	}
-	return uitext.Message{Text: "追蹤的店家發佈了新貼文", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "追蹤的店家發佈了新貼文")
 }
 
 func PreferenceCannotDisable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This notification cannot be turned off.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This notification cannot be turned off.")
 	}
-	return uitext.Message{Text: "這個通知無法關閉。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這個通知無法關閉。")
 }
 
 func PreferenceNotAvailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This notification setting is not available.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This notification setting is not available.")
 	}
-	return uitext.Message{Text: "沒有這個通知設定。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "沒有這個通知設定。")
 }
 
 type ProductRestockedBodyArgs struct {
@@ -1061,73 +1061,73 @@ type ProductRestockedBodyArgs struct {
 func ProductRestockedBody(l uitext.Locale, a ProductRestockedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "\"" + a.Product + "\", which you were watching, is back in stock.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "\""+a.Product+"\", which you were watching, is back in stock.")
 	}
-	return uitext.Message{Text: "你關注的「" + a.Product + "」已補貨。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你關注的「"+a.Product+"」已補貨。")
 }
 
 func ProductRestockedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Back in stock", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Back in stock")
 	}
-	return uitext.Message{Text: "商品補貨通知", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "商品補貨通知")
 }
 
 func ReportOutcomeAbusive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "this report does not meet the acceptance rules.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "this report does not meet the acceptance rules.")
 	}
-	return uitext.Message{Text: "這項檢舉不符合受理規定。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這項檢舉不符合受理規定。")
 }
 
 func ReportOutcomeActionTaken(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "the platform has taken action.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "the platform has taken action.")
 	}
-	return uitext.Message{Text: "平台已依規定處理。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台已依規定處理。")
 }
 
 func ReportOutcomeDuplicate(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "this report duplicates an earlier one and was handled together with it.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "this report duplicates an earlier one and was handled together with it.")
 	}
-	return uitext.Message{Text: "這項檢舉與先前的檢舉重複，已併入處理。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這項檢舉與先前的檢舉重複，已併入處理。")
 }
 
 func ReportOutcomeInsufficient(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "there was not enough information to proceed.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "there was not enough information to proceed.")
 	}
-	return uitext.Message{Text: "資料不足，無法成立。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "資料不足，無法成立。")
 }
 
 func ReportOutcomeNoViolation(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "after review, no violation was found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "after review, no violation was found.")
 	}
-	return uitext.Message{Text: "經審查，未發現違規。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "經審查，未發現違規。")
 }
 
 func ReportReceivedBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "We received the report you submitted and will handle it according to our policies. We will notify you of the outcome.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "We received the report you submitted and will handle it according to our policies. We will notify you of the outcome.")
 	}
-	return uitext.Message{Text: "我們已收到你提交的檢舉資料，會依規定處理，處理結果會再通知你。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "我們已收到你提交的檢舉資料，會依規定處理，處理結果會再通知你。")
 }
 
 func ReportReceivedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "We received your report", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "We received your report")
 	}
-	return uitext.Message{Text: "已收到你的檢舉", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "已收到你的檢舉")
 }
 
 type ReportResolvedBodyArgs struct {
@@ -1137,41 +1137,41 @@ type ReportResolvedBodyArgs struct {
 func ReportResolvedBody(l uitext.Locale, a ReportResolvedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your report has been handled: " + a.Outcome, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your report has been handled: "+a.Outcome)
 	}
-	return uitext.Message{Text: "你的檢舉已處理完畢：" + a.Outcome, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的檢舉已處理完畢："+a.Outcome)
 }
 
 func ReportResolvedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your report has an outcome", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your report has an outcome")
 	}
-	return uitext.Message{Text: "你的檢舉有結果了", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的檢舉有結果了")
 }
 
 func ResendAdminDaysNegative() uitext.Message {
-	return uitext.Message{Text: "天數不可為負數", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "天數不可為負數")
 }
 
 func ResendAdminEndInFuture() uitext.Message {
-	return uitext.Message{Text: "失敗時間窗的終點不可在未來", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "失敗時間窗的終點不可在未來")
 }
 
 func ResendAdminEndRequired() uitext.Message {
-	return uitext.Message{Text: "需要失敗時間窗的終點", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "需要失敗時間窗的終點")
 }
 
 func ResendAdminMaxCountNegative() uitext.Message {
-	return uitext.Message{Text: "筆數不可為負數", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "筆數不可為負數")
 }
 
 func ResendAdminStartNotBeforeEnd() uitext.Message {
-	return uitext.Message{Text: "失敗時間窗的起點必須早於終點", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "失敗時間窗的起點必須早於終點")
 }
 
 func ResendAdminStartRequired() uitext.Message {
-	return uitext.Message{Text: "需要失敗時間窗的起點", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "需要失敗時間窗的起點")
 }
 
 type ResendAdminWindowTooLongArgs struct {
@@ -1179,7 +1179,7 @@ type ResendAdminWindowTooLongArgs struct {
 }
 
 func ResendAdminWindowTooLong(a ResendAdminWindowTooLongArgs) uitext.Message {
-	return uitext.Message{Text: "失敗時間窗不可超過 " + strconv.Itoa(a.Max) + " 天", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "失敗時間窗不可超過 "+strconv.Itoa(a.Max)+" 天")
 }
 
 type ReturnApprovedBuyerBodyArgs struct {
@@ -1190,9 +1190,9 @@ type ReturnApprovedBuyerBodyArgs struct {
 func ReturnApprovedBuyerBody(l uitext.Locale, a ReturnApprovedBuyerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller approved the return for order " + a.OrderNo + ". Please send the items back by " + a.Deadline + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller approved the return for order "+a.OrderNo+". Please send the items back by "+a.Deadline+".")
 	}
-	return uitext.Message{Text: "賣家同意了訂單 " + a.OrderNo + " 的退貨申請，請在 " + a.Deadline + " 前寄回商品。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家同意了訂單 "+a.OrderNo+" 的退貨申請，請在 "+a.Deadline+" 前寄回商品。")
 }
 
 type ReturnApprovedBuyerBodyAutoArgs struct {
@@ -1203,9 +1203,9 @@ type ReturnApprovedBuyerBodyAutoArgs struct {
 func ReturnApprovedBuyerBodyAuto(l uitext.Locale, a ReturnApprovedBuyerBodyAutoArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller did not respond in time, so your return request for order " + a.OrderNo + " was approved automatically. You pay the return shipping. Send the item back by " + a.Deadline + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller did not respond in time, so your return request for order "+a.OrderNo+" was approved automatically. You pay the return shipping. Send the item back by "+a.Deadline+".")
 	}
-	return uitext.Message{Text: "賣家未在期限內回覆，系統已同意訂單 " + a.OrderNo + " 的退貨申請，寄回運費由你負擔，請在 " + a.Deadline + " 前寄回商品。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家未在期限內回覆，系統已同意訂單 "+a.OrderNo+" 的退貨申請，寄回運費由你負擔，請在 "+a.Deadline+" 前寄回商品。")
 }
 
 type ReturnApprovedBuyerBodyWithLabelArgs struct {
@@ -1216,17 +1216,17 @@ type ReturnApprovedBuyerBodyWithLabelArgs struct {
 func ReturnApprovedBuyerBodyWithLabel(l uitext.Locale, a ReturnApprovedBuyerBodyWithLabelArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller approved your return request for order " + a.OrderNo + " and attached a return label. Download the label and send the item back by " + a.Deadline + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller approved your return request for order "+a.OrderNo+" and attached a return label. Download the label and send the item back by "+a.Deadline+".")
 	}
-	return uitext.Message{Text: "賣家同意了訂單 " + a.OrderNo + " 的退貨申請並附上退貨單，請下載退貨單，在 " + a.Deadline + " 前寄回商品。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家同意了訂單 "+a.OrderNo+" 的退貨申請並附上退貨單，請下載退貨單，在 "+a.Deadline+" 前寄回商品。")
 }
 
 func ReturnApprovedBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Return approved", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Return approved")
 	}
-	return uitext.Message{Text: "退貨申請已同意", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "退貨申請已同意")
 }
 
 type ReturnAutoApprovedSellerBodyArgs struct {
@@ -1237,17 +1237,17 @@ type ReturnAutoApprovedSellerBodyArgs struct {
 func ReturnAutoApprovedSellerBody(l uitext.Locale, a ReturnAutoApprovedSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The return request for order " + a.OrderNo + " passed the response deadline and was approved automatically. The buyer pays the return shipping and will send the item to your store address by " + a.Deadline + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The return request for order "+a.OrderNo+" passed the response deadline and was approved automatically. The buyer pays the return shipping and will send the item to your store address by "+a.Deadline+".")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的退貨申請超過回覆期限，系統已同意，寄回運費由買家負擔，買家會寄到你的店家地址，寄回期限是 " + a.Deadline + "。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 的退貨申請超過回覆期限，系統已同意，寄回運費由買家負擔，買家會寄到你的店家地址，寄回期限是 "+a.Deadline+"。")
 }
 
 func ReturnAutoApprovedSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Return approved automatically", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Return approved automatically")
 	}
-	return uitext.Message{Text: "退貨申請已自動同意", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "退貨申請已自動同意")
 }
 
 type ReturnAutoRefundedSellerBodyUnconfirmedArgs struct {
@@ -1258,9 +1258,9 @@ type ReturnAutoRefundedSellerBodyUnconfirmedArgs struct {
 func ReturnAutoRefundedSellerBodyUnconfirmed(l uitext.Locale, a ReturnAutoRefundedSellerBodyUnconfirmedArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The confirmation deadline passed, so the return for order " + a.OrderNo + " was treated as received and refunded " + a.Amount + " in full automatically.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The confirmation deadline passed, so the return for order "+a.OrderNo+" was treated as received and refunded "+a.Amount+" in full automatically.")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的退貨超過確認收貨期限，系統已視為收到並全額退款 " + a.Amount + "。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 的退貨超過確認收貨期限，系統已視為收到並全額退款 "+a.Amount+"。")
 }
 
 type ReturnAutoRefundedSellerBodyWithoutReturnArgs struct {
@@ -1271,17 +1271,17 @@ type ReturnAutoRefundedSellerBodyWithoutReturnArgs struct {
 func ReturnAutoRefundedSellerBodyWithoutReturn(l uitext.Locale, a ReturnAutoRefundedSellerBodyWithoutReturnArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The return request for order " + a.OrderNo + " passed the response deadline, so " + a.Amount + " was refunded in full without a return.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The return request for order "+a.OrderNo+" passed the response deadline, so "+a.Amount+" was refunded in full without a return.")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的退貨申請超過回覆期限，系統已免寄回全額退款 " + a.Amount + "。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 的退貨申請超過回覆期限，系統已免寄回全額退款 "+a.Amount+"。")
 }
 
 func ReturnAutoRefundedSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Return refunded automatically", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Return refunded automatically")
 	}
-	return uitext.Message{Text: "退貨已自動退款", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "退貨已自動退款")
 }
 
 type ReturnConfirmationDelayedBuyerBodyArgs struct {
@@ -1292,17 +1292,17 @@ type ReturnConfirmationDelayedBuyerBodyArgs struct {
 func ReturnConfirmationDelayedBuyerBody(l uitext.Locale, a ReturnConfirmationDelayedBuyerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller has not received the return for order " + a.OrderNo + " yet. The confirmation deadline is now " + a.Deadline + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller has not received the return for order "+a.OrderNo+" yet. The confirmation deadline is now "+a.Deadline+".")
 	}
-	return uitext.Message{Text: "賣家表示尚未收到訂單 " + a.OrderNo + " 的退貨，確認期限延長至 " + a.Deadline + "。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家表示尚未收到訂單 "+a.OrderNo+" 的退貨，確認期限延長至 "+a.Deadline+"。")
 }
 
 func ReturnConfirmationDelayedBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller needs more time", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller needs more time")
 	}
-	return uitext.Message{Text: "賣家延長確認收貨", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家延長確認收貨")
 }
 
 type ReturnLapsedBuyerBodyArgs struct {
@@ -1312,17 +1312,17 @@ type ReturnLapsedBuyerBodyArgs struct {
 func ReturnLapsedBuyerBody(l uitext.Locale, a ReturnLapsedBuyerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The items were not sent back in time, so the return for order " + a.OrderNo + " was closed automatically.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The items were not sent back in time, so the return for order "+a.OrderNo+" was closed automatically.")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 超過寄回期限仍未寄回，系統已將退貨申請結案。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 超過寄回期限仍未寄回，系統已將退貨申請結案。")
 }
 
 func ReturnLapsedBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Return closed", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Return closed")
 	}
-	return uitext.Message{Text: "退貨申請已結案", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "退貨申請已結案")
 }
 
 type ReturnLapsedSellerBodyArgs struct {
@@ -1332,17 +1332,17 @@ type ReturnLapsedSellerBodyArgs struct {
 func ReturnLapsedSellerBody(l uitext.Locale, a ReturnLapsedSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The buyer did not send the items back in time, so the return for order " + a.OrderNo + " was closed automatically.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The buyer did not send the items back in time, so the return for order "+a.OrderNo+" was closed automatically.")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 超過寄回期限仍未寄回，系統已將退貨申請結案。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 超過寄回期限仍未寄回，系統已將退貨申請結案。")
 }
 
 func ReturnLapsedSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Return closed", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Return closed")
 	}
-	return uitext.Message{Text: "退貨申請已結案", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "退貨申請已結案")
 }
 
 type ReturnRefundedBuyerBodyAutoReceivedArgs struct {
@@ -1353,9 +1353,9 @@ type ReturnRefundedBuyerBodyAutoReceivedArgs struct {
 func ReturnRefundedBuyerBodyAutoReceived(l uitext.Locale, a ReturnRefundedBuyerBodyAutoReceivedArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller did not confirm in time, so the return for order " + a.OrderNo + " was refunded " + a.Amount + " in full automatically.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller did not confirm in time, so the return for order "+a.OrderNo+" was refunded "+a.Amount+" in full automatically.")
 	}
-	return uitext.Message{Text: "賣家未在期限內確認收貨，系統已就訂單 " + a.OrderNo + " 的退貨全額退款 " + a.Amount + "。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家未在期限內確認收貨，系統已就訂單 "+a.OrderNo+" 的退貨全額退款 "+a.Amount+"。")
 }
 
 type ReturnRefundedBuyerBodyAutoWithoutReturnArgs struct {
@@ -1366,9 +1366,9 @@ type ReturnRefundedBuyerBodyAutoWithoutReturnArgs struct {
 func ReturnRefundedBuyerBodyAutoWithoutReturn(l uitext.Locale, a ReturnRefundedBuyerBodyAutoWithoutReturnArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller did not respond in time. Order " + a.OrderNo + " was refunded " + a.Amount + " in full automatically and you do not need to send anything back.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller did not respond in time. Order "+a.OrderNo+" was refunded "+a.Amount+" in full automatically and you do not need to send anything back.")
 	}
-	return uitext.Message{Text: "賣家未在期限內回覆，訂單 " + a.OrderNo + " 不需寄回，系統已全額退款 " + a.Amount + "。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家未在期限內回覆，訂單 "+a.OrderNo+" 不需寄回，系統已全額退款 "+a.Amount+"。")
 }
 
 type ReturnRefundedBuyerBodyDeductedArgs struct {
@@ -1380,9 +1380,9 @@ type ReturnRefundedBuyerBodyDeductedArgs struct {
 func ReturnRefundedBuyerBodyDeducted(l uitext.Locale, a ReturnRefundedBuyerBodyDeductedArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller confirmed receiving the return for order " + a.OrderNo + ". Refund amount after deduction: " + a.Amount + ". Reason for the deduction: " + a.Reason, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller confirmed receiving the return for order "+a.OrderNo+". Refund amount after deduction: "+a.Amount+". Reason for the deduction: "+a.Reason)
 	}
-	return uitext.Message{Text: "賣家已確認收到訂單 " + a.OrderNo + " 的退貨，扣款後退款金額 " + a.Amount + "。扣款原因：" + a.Reason, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家已確認收到訂單 "+a.OrderNo+" 的退貨，扣款後退款金額 "+a.Amount+"。扣款原因："+a.Reason)
 }
 
 type ReturnRefundedBuyerBodyReceivedArgs struct {
@@ -1393,9 +1393,9 @@ type ReturnRefundedBuyerBodyReceivedArgs struct {
 func ReturnRefundedBuyerBodyReceived(l uitext.Locale, a ReturnRefundedBuyerBodyReceivedArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller confirmed receiving the return for order " + a.OrderNo + ". Refund amount: " + a.Amount + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller confirmed receiving the return for order "+a.OrderNo+". Refund amount: "+a.Amount+".")
 	}
-	return uitext.Message{Text: "賣家已確認收到訂單 " + a.OrderNo + " 的退貨，退款金額 " + a.Amount + "。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家已確認收到訂單 "+a.OrderNo+" 的退貨，退款金額 "+a.Amount+"。")
 }
 
 type ReturnRefundedBuyerBodyWithoutReturnArgs struct {
@@ -1406,17 +1406,17 @@ type ReturnRefundedBuyerBodyWithoutReturnArgs struct {
 func ReturnRefundedBuyerBodyWithoutReturn(l uitext.Locale, a ReturnRefundedBuyerBodyWithoutReturnArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller refunded order " + a.OrderNo + " without asking for a return. Refund amount: " + a.Amount + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller refunded order "+a.OrderNo+" without asking for a return. Refund amount: "+a.Amount+".")
 	}
-	return uitext.Message{Text: "賣家同意訂單 " + a.OrderNo + " 免寄回直接退款，退款金額 " + a.Amount + "。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家同意訂單 "+a.OrderNo+" 免寄回直接退款，退款金額 "+a.Amount+"。")
 }
 
 func ReturnRefundedBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Return refund", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Return refund")
 	}
-	return uitext.Message{Text: "退貨退款", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "退貨退款")
 }
 
 type ReturnRejectedBuyerBodyArgs struct {
@@ -1427,17 +1427,17 @@ type ReturnRejectedBuyerBodyArgs struct {
 func ReturnRejectedBuyerBody(l uitext.Locale, a ReturnRejectedBuyerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller declined the return for order " + a.OrderNo + ". Reason: " + a.Reason, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller declined the return for order "+a.OrderNo+". Reason: "+a.Reason)
 	}
-	return uitext.Message{Text: "賣家拒絕了訂單 " + a.OrderNo + " 的退貨申請。拒絕原因：" + a.Reason, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家拒絕了訂單 "+a.OrderNo+" 的退貨申請。拒絕原因："+a.Reason)
 }
 
 func ReturnRejectedBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Return declined", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Return declined")
 	}
-	return uitext.Message{Text: "退貨申請被拒絕", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "退貨申請被拒絕")
 }
 
 type ReturnRequestedSellerBodyArgs struct {
@@ -1448,17 +1448,17 @@ type ReturnRequestedSellerBodyArgs struct {
 func ReturnRequestedSellerBody(l uitext.Locale, a ReturnRequestedSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The buyer requested a return for order " + a.OrderNo + ". Please respond by " + a.Deadline + ", or it will be handled automatically.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The buyer requested a return for order "+a.OrderNo+". Please respond by "+a.Deadline+", or it will be handled automatically.")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的買家申請退貨，請在 " + a.Deadline + " 前回覆，逾期系統會自動處理。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 的買家申請退貨，請在 "+a.Deadline+" 前回覆，逾期系統會自動處理。")
 }
 
 func ReturnRequestedSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Return requested", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Return requested")
 	}
-	return uitext.Message{Text: "買家申請退貨", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "買家申請退貨")
 }
 
 type ReturnShippedSellerBodyArgs struct {
@@ -1469,49 +1469,49 @@ type ReturnShippedSellerBodyArgs struct {
 func ReturnShippedSellerBody(l uitext.Locale, a ReturnShippedSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The return for order " + a.OrderNo + " is on its way. Please confirm receipt by " + a.Deadline + ", or it will be treated as received and fully refunded automatically.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The return for order "+a.OrderNo+" is on its way. Please confirm receipt by "+a.Deadline+", or it will be treated as received and fully refunded automatically.")
 	}
-	return uitext.Message{Text: "訂單 " + a.OrderNo + " 的退貨已寄出，請在 " + a.Deadline + " 前確認收貨，逾期系統會視為收到並全額退款。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單 "+a.OrderNo+" 的退貨已寄出，請在 "+a.Deadline+" 前確認收貨，逾期系統會視為收到並全額退款。")
 }
 
 func ReturnShippedSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The buyer sent the items back", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The buyer sent the items back")
 	}
-	return uitext.Message{Text: "買家已寄回商品", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "買家已寄回商品")
 }
 
 func ReviewCreatedBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A buyer reviewed your product.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A buyer reviewed your product.")
 	}
-	return uitext.Message{Text: "有買家評價了你的商品。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "有買家評價了你的商品。")
 }
 
 func ReviewCreatedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "New review", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "New review")
 	}
-	return uitext.Message{Text: "收到新評價", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "收到新評價")
 }
 
 func RfqInvitedBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A buyer published a new request for quotation and invited your store to respond.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A buyer published a new request for quotation and invited your store to respond.")
 	}
-	return uitext.Message{Text: "有買家發出新的詢價並邀請你的店家回覆。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "有買家發出新的詢價並邀請你的店家回覆。")
 }
 
 func RfqInvitedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A buyer invited your store to quote", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A buyer invited your store to quote")
 	}
-	return uitext.Message{Text: "有買家邀請你的店家報價", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "有買家邀請你的店家報價")
 }
 
 type SellerRefundBuyerBodyArgs struct {
@@ -1523,17 +1523,17 @@ type SellerRefundBuyerBodyArgs struct {
 func SellerRefundBuyerBody(l uitext.Locale, a SellerRefundBuyerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller refunded " + a.Amount + " for order " + a.OrderNo + ". Reason: " + a.Reason, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller refunded "+a.Amount+" for order "+a.OrderNo+". Reason: "+a.Reason)
 	}
-	return uitext.Message{Text: "賣家就訂單 " + a.OrderNo + " 退款 " + a.Amount + "。退款原因：" + a.Reason, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家就訂單 "+a.OrderNo+" 退款 "+a.Amount+"。退款原因："+a.Reason)
 }
 
 func SellerRefundBuyerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The seller issued a refund", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The seller issued a refund")
 	}
-	return uitext.Message{Text: "賣家主動退款", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "賣家主動退款")
 }
 
 type StoreCaseInquiryExplanationBodyArgs struct {
@@ -1543,9 +1543,9 @@ type StoreCaseInquiryExplanationBodyArgs struct {
 func StoreCaseInquiryExplanationBody(l uitext.Locale, a StoreCaseInquiryExplanationBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The platform asked your store for an explanation. Please reply by " + a.Due + ". See the seller center for details.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The platform asked your store for an explanation. Please reply by "+a.Due+". See the seller center for details.")
 	}
-	return uitext.Message{Text: "平台請你的店家說明相關情形，請於 " + a.Due + " 前回覆。詳情請到賣家中心查看。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台請你的店家說明相關情形，請於 "+a.Due+" 前回覆。詳情請到賣家中心查看。")
 }
 
 type StoreCaseInquiryRecordsBodyArgs struct {
@@ -1555,17 +1555,17 @@ type StoreCaseInquiryRecordsBodyArgs struct {
 func StoreCaseInquiryRecordsBody(l uitext.Locale, a StoreCaseInquiryRecordsBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The platform asked your store to provide records. Please reply by " + a.Due + ". See the seller center for details.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The platform asked your store to provide records. Please reply by "+a.Due+". See the seller center for details.")
 	}
-	return uitext.Message{Text: "平台請你的店家提供相關紀錄，請於 " + a.Due + " 前回覆。詳情請到賣家中心查看。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台請你的店家提供相關紀錄，請於 "+a.Due+" 前回覆。詳情請到賣家中心查看。")
 }
 
 func StoreCaseInquiryTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The platform has sent your store an inquiry", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The platform has sent your store an inquiry")
 	}
-	return uitext.Message{Text: "平台對你的店家發出詢問", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台對你的店家發出詢問")
 }
 
 type StoreClosedBodyArgs struct {
@@ -1575,17 +1575,17 @@ type StoreClosedBodyArgs struct {
 func StoreClosedBody(l uitext.Locale, a StoreClosedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your store closed on " + a.Time + ". Payments that haven't been transferred yet will still be processed. See your account page for details.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your store closed on "+a.Time+". Payments that haven't been transferred yet will still be processed. See your account page for details.")
 	}
-	return uitext.Message{Text: "你的商店已於 " + a.Time + " 關閉。還沒轉入的款項會繼續處理，請到帳號頁面查看。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的商店已於 "+a.Time+" 關閉。還沒轉入的款項會繼續處理，請到帳號頁面查看。")
 }
 
 func StoreClosedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your store is closed", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your store is closed")
 	}
-	return uitext.Message{Text: "商店已關閉", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "商店已關閉")
 }
 
 type StoreContentTakenDownBodyArgs struct {
@@ -1596,17 +1596,17 @@ type StoreContentTakenDownBodyArgs struct {
 func StoreContentTakenDownBody(l uitext.Locale, a StoreContentTakenDownBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The platform took down " + strconv.Itoa(a.Count) + " item(s) of your store's content on " + a.Time + ". See the seller center for the measure and how to appeal.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The platform took down "+strconv.Itoa(a.Count)+" item(s) of your store's content on "+a.Time+". See the seller center for the measure and how to appeal.")
 	}
-	return uitext.Message{Text: "平台已於 " + a.Time + " 下架你店家的 " + strconv.Itoa(a.Count) + " 項內容。請到賣家中心查看措施詳情與申覆方式。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台已於 "+a.Time+" 下架你店家的 "+strconv.Itoa(a.Count)+" 項內容。請到賣家中心查看措施詳情與申覆方式。")
 }
 
 func StoreContentTakenDownTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Content from your store was taken down", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Content from your store was taken down")
 	}
-	return uitext.Message{Text: "店家內容已被下架", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家內容已被下架")
 }
 
 type StoreDeletionRequestedBodyArgs struct {
@@ -1616,33 +1616,33 @@ type StoreDeletionRequestedBodyArgs struct {
 func StoreDeletionRequestedBody(l uitext.Locale, a StoreDeletionRequestedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "We received your account deletion request on " + a.Time + ". Your store has stopped taking orders and will close once all orders and after-sales cases are finished. This request cannot be withdrawn. If this was not you, please contact support as soon as possible.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "We received your account deletion request on "+a.Time+". Your store has stopped taking orders and will close once all orders and after-sales cases are finished. This request cannot be withdrawn. If this was not you, please contact support as soon as possible.")
 	}
-	return uitext.Message{Text: "我們於 " + a.Time + " 收到你的帳號刪除申請，你的商店已停止接單，訂單與售後全部結束後會關閉。此申請無法撤回。若這不是你的操作，請盡快聯絡客服。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "我們於 "+a.Time+" 收到你的帳號刪除申請，你的商店已停止接單，訂單與售後全部結束後會關閉。此申請無法撤回。若這不是你的操作，請盡快聯絡客服。")
 }
 
 func StoreDeletionRequestedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "We received your account deletion request; your store is closing", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "We received your account deletion request; your store is closing")
 	}
-	return uitext.Message{Text: "已收到帳號刪除申請，商店關閉中", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "已收到帳號刪除申請，商店關閉中")
 }
 
 func StoreFollowedBody(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A buyer started following your store.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A buyer started following your store.")
 	}
-	return uitext.Message{Text: "有買家開始追蹤你的店家。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "有買家開始追蹤你的店家。")
 }
 
 func StoreFollowedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "New follower", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "New follower")
 	}
-	return uitext.Message{Text: "新的追蹤者", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "新的追蹤者")
 }
 
 type StoreMeasureEndedBodyArgs struct {
@@ -1652,17 +1652,17 @@ type StoreMeasureEndedBodyArgs struct {
 func StoreMeasureEndedBody(l uitext.Locale, a StoreMeasureEndedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A measure on your store ended on " + a.Time + ". See the seller center.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A measure on your store ended on "+a.Time+". See the seller center.")
 	}
-	return uitext.Message{Text: "對你的店家的一項措施已於 " + a.Time + " 結束。請到賣家中心查看。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "對你的店家的一項措施已於 "+a.Time+" 結束。請到賣家中心查看。")
 }
 
 func StoreMeasureEndedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A measure on your store has ended", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A measure on your store has ended")
 	}
-	return uitext.Message{Text: "店家措施已結束", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家措施已結束")
 }
 
 type StoreMeasureIssuedTerminationBodyArgs struct {
@@ -1672,17 +1672,17 @@ type StoreMeasureIssuedTerminationBodyArgs struct {
 func StoreMeasureIssuedTerminationBody(l uitext.Locale, a StoreMeasureIssuedTerminationBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The platform issued a termination measure to your store on " + a.Time + ". See the seller center for the grounds and how to appeal.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The platform issued a termination measure to your store on "+a.Time+". See the seller center for the grounds and how to appeal.")
 	}
-	return uitext.Message{Text: "平台已於 " + a.Time + " 對你的店家發出終止合作的措施。請到賣家中心查看事由與申覆方式。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台已於 "+a.Time+" 對你的店家發出終止合作的措施。請到賣家中心查看事由與申覆方式。")
 }
 
 func StoreMeasureIssuedTerminationTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The platform has issued a termination notice", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The platform has issued a termination notice")
 	}
-	return uitext.Message{Text: "平台通知終止合作", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台通知終止合作")
 }
 
 type StoreMeasureIssuedWarningBodyArgs struct {
@@ -1692,17 +1692,17 @@ type StoreMeasureIssuedWarningBodyArgs struct {
 func StoreMeasureIssuedWarningBody(l uitext.Locale, a StoreMeasureIssuedWarningBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The platform issued a warning to your store on " + a.Time + ". See the seller center for the grounds and next steps.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The platform issued a warning to your store on "+a.Time+". See the seller center for the grounds and next steps.")
 	}
-	return uitext.Message{Text: "平台已於 " + a.Time + " 對你的店家發出警告。請到賣家中心查看事由與後續處理。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台已於 "+a.Time+" 對你的店家發出警告。請到賣家中心查看事由與後續處理。")
 }
 
 func StoreMeasureIssuedWarningTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your store received a warning", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your store received a warning")
 	}
-	return uitext.Message{Text: "店家收到警告", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家收到警告")
 }
 
 type StoreMeasureRequestDecidedAppealAcceptedBodyArgs struct {
@@ -1712,17 +1712,17 @@ type StoreMeasureRequestDecidedAppealAcceptedBodyArgs struct {
 func StoreMeasureRequestDecidedAppealAcceptedBody(l uitext.Locale, a StoreMeasureRequestDecidedAppealAcceptedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your appeal against a measure on your store was reviewed on " + a.Time + " and was accepted; the measure has been revoked. See the seller center.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your appeal against a measure on your store was reviewed on "+a.Time+" and was accepted; the measure has been revoked. See the seller center.")
 	}
-	return uitext.Message{Text: "你對店家措施提出的申覆已於 " + a.Time + " 審理完畢，獲得通過，措施已撤銷。請到賣家中心查看。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你對店家措施提出的申覆已於 "+a.Time+" 審理完畢，獲得通過，措施已撤銷。請到賣家中心查看。")
 }
 
 func StoreMeasureRequestDecidedAppealAcceptedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your appeal was accepted", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your appeal was accepted")
 	}
-	return uitext.Message{Text: "申覆已獲通過", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "申覆已獲通過")
 }
 
 type StoreMeasureRequestDecidedAppealRejectedBodyArgs struct {
@@ -1732,17 +1732,17 @@ type StoreMeasureRequestDecidedAppealRejectedBodyArgs struct {
 func StoreMeasureRequestDecidedAppealRejectedBody(l uitext.Locale, a StoreMeasureRequestDecidedAppealRejectedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your appeal against a measure on your store was reviewed on " + a.Time + " and was not accepted. See the seller center.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your appeal against a measure on your store was reviewed on "+a.Time+" and was not accepted. See the seller center.")
 	}
-	return uitext.Message{Text: "你對店家措施提出的申覆已於 " + a.Time + " 審理完畢，未獲通過。請到賣家中心查看。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你對店家措施提出的申覆已於 "+a.Time+" 審理完畢，未獲通過。請到賣家中心查看。")
 }
 
 func StoreMeasureRequestDecidedAppealRejectedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your appeal was not accepted", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your appeal was not accepted")
 	}
-	return uitext.Message{Text: "申覆未獲通過", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "申覆未獲通過")
 }
 
 type StoreMeasureRequestDecidedRemediationAcceptedBodyArgs struct {
@@ -1752,17 +1752,17 @@ type StoreMeasureRequestDecidedRemediationAcceptedBodyArgs struct {
 func StoreMeasureRequestDecidedRemediationAcceptedBody(l uitext.Locale, a StoreMeasureRequestDecidedRemediationAcceptedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your request to lift a measure was reviewed on " + a.Time + " and was accepted; the measure has ended. See the seller center.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your request to lift a measure was reviewed on "+a.Time+" and was accepted; the measure has ended. See the seller center.")
 	}
-	return uitext.Message{Text: "你提出的措施解除請求已於 " + a.Time + " 審理完畢，獲得通過，措施已結束。請到賣家中心查看。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你提出的措施解除請求已於 "+a.Time+" 審理完畢，獲得通過，措施已結束。請到賣家中心查看。")
 }
 
 func StoreMeasureRequestDecidedRemediationAcceptedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your lift request was accepted", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your lift request was accepted")
 	}
-	return uitext.Message{Text: "解除請求已獲通過", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "解除請求已獲通過")
 }
 
 type StoreMeasureRequestDecidedRemediationRejectedBodyArgs struct {
@@ -1772,17 +1772,17 @@ type StoreMeasureRequestDecidedRemediationRejectedBodyArgs struct {
 func StoreMeasureRequestDecidedRemediationRejectedBody(l uitext.Locale, a StoreMeasureRequestDecidedRemediationRejectedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your request to lift a measure was reviewed on " + a.Time + " and was not accepted. See the seller center.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your request to lift a measure was reviewed on "+a.Time+" and was not accepted. See the seller center.")
 	}
-	return uitext.Message{Text: "你提出的措施解除請求已於 " + a.Time + " 審理完畢，未獲通過。請到賣家中心查看。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你提出的措施解除請求已於 "+a.Time+" 審理完畢，未獲通過。請到賣家中心查看。")
 }
 
 func StoreMeasureRequestDecidedRemediationRejectedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your lift request was not accepted", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your lift request was not accepted")
 	}
-	return uitext.Message{Text: "解除請求未獲通過", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "解除請求未獲通過")
 }
 
 type StoreMeasureRevisedBodyArgs struct {
@@ -1793,17 +1793,17 @@ type StoreMeasureRevisedBodyArgs struct {
 func StoreMeasureRevisedBody(l uitext.Locale, a StoreMeasureRevisedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The platform updated a measure on your store on " + a.Time + " (revision " + strconv.Itoa(a.Revision) + "). See the seller center.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The platform updated a measure on your store on "+a.Time+" (revision "+strconv.Itoa(a.Revision)+"). See the seller center.")
 	}
-	return uitext.Message{Text: "平台已於 " + a.Time + " 更新對你的店家的措施內容（第 " + strconv.Itoa(a.Revision) + " 版）。請到賣家中心查看。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台已於 "+a.Time+" 更新對你的店家的措施內容（第 "+strconv.Itoa(a.Revision)+" 版）。請到賣家中心查看。")
 }
 
 func StoreMeasureRevisedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A measure on your store was updated", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A measure on your store was updated")
 	}
-	return uitext.Message{Text: "店家措施內容已更新", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家措施內容已更新")
 }
 
 type StoreMeasureRevokedBodyArgs struct {
@@ -1813,17 +1813,17 @@ type StoreMeasureRevokedBodyArgs struct {
 func StoreMeasureRevokedBody(l uitext.Locale, a StoreMeasureRevokedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A measure on your store was revoked on " + a.Time + ". See the seller center.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A measure on your store was revoked on "+a.Time+". See the seller center.")
 	}
-	return uitext.Message{Text: "對你的店家的一項措施已於 " + a.Time + " 撤銷。請到賣家中心查看。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "對你的店家的一項措施已於 "+a.Time+" 撤銷。請到賣家中心查看。")
 }
 
 func StoreMeasureRevokedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A measure on your store has been revoked", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A measure on your store has been revoked")
 	}
-	return uitext.Message{Text: "店家措施已撤銷", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家措施已撤銷")
 }
 
 type StoreResumedBodyArgs struct {
@@ -1833,17 +1833,17 @@ type StoreResumedBodyArgs struct {
 func StoreResumedBody(l uitext.Locale, a StoreResumedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your store reopened on " + a.Time + " and can take orders again.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your store reopened on "+a.Time+" and can take orders again.")
 	}
-	return uitext.Message{Text: "你的商店已於 " + a.Time + " 恢復營業，可以繼續接單。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的商店已於 "+a.Time+" 恢復營業，可以繼續接單。")
 }
 
 func StoreResumedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your store is open again", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your store is open again")
 	}
-	return uitext.Message{Text: "商店已恢復營業", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "商店已恢復營業")
 }
 
 type StoreSuspendedBodyArgs struct {
@@ -1853,17 +1853,17 @@ type StoreSuspendedBodyArgs struct {
 func StoreSuspendedBody(l uitext.Locale, a StoreSuspendedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your store was suspended on " + a.Time + " because of a platform measure, and some features are restricted. See the seller center for details.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your store was suspended on "+a.Time+" because of a platform measure, and some features are restricted. See the seller center for details.")
 	}
-	return uitext.Message{Text: "你的店家已於 " + a.Time + " 因平台措施被停權，部分功能受到限制。請到賣家中心查看詳情。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的店家已於 "+a.Time+" 因平台措施被停權，部分功能受到限制。請到賣家中心查看詳情。")
 }
 
 func StoreSuspendedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your store has been suspended", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your store has been suspended")
 	}
-	return uitext.Message{Text: "店家已被停權", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家已被停權")
 }
 
 type StoreUnsuspendedBodyArgs struct {
@@ -1873,25 +1873,25 @@ type StoreUnsuspendedBodyArgs struct {
 func StoreUnsuspendedBody(l uitext.Locale, a StoreUnsuspendedBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your store suspension was lifted on " + a.Time + ". You can run your store normally again.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your store suspension was lifted on "+a.Time+". You can run your store normally again.")
 	}
-	return uitext.Message{Text: "你的店家已於 " + a.Time + " 解除停權，可以恢復經營。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你的店家已於 "+a.Time+" 解除停權，可以恢復經營。")
 }
 
 func StoreUnsuspendedTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your store suspension has been lifted", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your store suspension has been lifted")
 	}
-	return uitext.Message{Text: "店家已解除停權", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家已解除停權")
 }
 
 func StreamTooMany(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Too many tabs are receiving notifications. Close the ones you are not using and try again.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Too many tabs are receiving notifications. Close the ones you are not using and try again.")
 	}
-	return uitext.Message{Text: "同時開著的通知串流太多，請關掉不用的分頁後再試", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "同時開著的通知串流太多，請關掉不用的分頁後再試")
 }
 
 type TransferSucceededSellerBodyArgs struct {
@@ -1901,17 +1901,17 @@ type TransferSucceededSellerBodyArgs struct {
 func TransferSucceededSellerBody(l uitext.Locale, a TransferSucceededSellerBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Order proceeds were transferred to your payout account at " + a.Time + ". See Earnings for details.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Order proceeds were transferred to your payout account at "+a.Time+". See Earnings for details.")
 	}
-	return uitext.Message{Text: "訂單款項已於 " + a.Time + " 轉入你的收款帳戶，明細請到「收入」查看。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單款項已於 "+a.Time+" 轉入你的收款帳戶，明細請到「收入」查看。")
 }
 
 func TransferSucceededSellerTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Payment transferred to your payout account", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Payment transferred to your payout account")
 	}
-	return uitext.Message{Text: "款項已轉入收款帳戶", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "款項已轉入收款帳戶")
 }
 
 type VoucherExpiringBodyArgs struct {
@@ -1921,15 +1921,15 @@ type VoucherExpiringBodyArgs struct {
 func VoucherExpiringBody(l uitext.Locale, a VoucherExpiringBodyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "You have a coupon that expires on " + a.Time + ". Use it before then.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "You have a coupon that expires on "+a.Time+". Use it before then.")
 	}
-	return uitext.Message{Text: "你有一張優惠券將於 " + a.Time + " 到期，把握時間使用。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你有一張優惠券將於 "+a.Time+" 到期，把握時間使用。")
 }
 
 func VoucherExpiringTitle(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Coupon expiring soon", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Coupon expiring soon")
 	}
-	return uitext.Message{Text: "優惠券即將到期", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "優惠券即將到期")
 }

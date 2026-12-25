@@ -44,7 +44,7 @@ func bustTags(t *testing.T, s stores) []string {
 
 func TestBustAlwaysKeepsTheProductTag(t *testing.T) {
 	t.Parallel()
-	got := bustTags(t, stores{err: apperr.NotFound("no store")})
+	got := bustTags(t, stores{err: apperr.DeveloperOnly(apperr.KindNotFound, "no store")})
 	if !slices.Equal(got, []string{revalidate.ProductTag(product700)}) {
 		t.Fatalf("店家 NotFound 時只剩商品 tag：%v", got)
 	}

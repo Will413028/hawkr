@@ -909,7 +909,7 @@ func TestSubscriberFailureAfterPublishRollsBackInsteadOfCancelingAsNotPublishabl
 	s := f.schedule(t, storeID, p, time.Hour, f.owner())
 	f.advance(time.Hour)
 	events.Subscribe(f.bus, func(context.Context, social.PostPublished) error {
-		return apperr.InvalidInput("%s", "訂閱者拒絕")
+		return apperr.DeveloperOnly(apperr.KindInvalidInput, "subscriber rejected")
 	})
 	if err := f.module.PublishScheduled(ctx, s.ID); err == nil {
 		t.Fatal("訂閱者的錯誤要原樣回傳讓 job 重試")

@@ -197,14 +197,14 @@ func TestEveryAppealPathRendersAndAnUnknownOneFails(t *testing.T) {
 func TestEverySourceAndOutcomeHasText(t *testing.T) {
 	for _, source := range []string{ContentSourceSocial, ContentSourceReview, ContentSourceMessage} {
 		for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
-			if m, err := contentSourceLabel(l, source); err != nil || m.Locale != l || m.Text == "" {
+			if m, err := contentSourceLabel(l, source); err != nil || m.Lang() != l || m.String() == "" {
 				t.Errorf("內容來源 %s/%s：%+v %v", source, l, m, err)
 			}
 		}
 	}
 	for _, outcome := range []string{ReportOutcomeActionTaken, ReportOutcomeNoViolation, ReportOutcomeInsufficient, ReportOutcomeDuplicate, ReportOutcomeAbusive} {
 		for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
-			if m, err := reportOutcomeLabel(l, outcome); err != nil || m.Locale != l || m.Text == "" {
+			if m, err := reportOutcomeLabel(l, outcome); err != nil || m.Lang() != l || m.String() == "" {
 				t.Errorf("檢舉結果 %s/%s：%+v %v", outcome, l, m, err)
 			}
 		}

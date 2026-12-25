@@ -34,9 +34,3 @@ func TestFormatID(t *testing.T) {
 		t.Fatalf("FormatID = %q", got)
 	}
 }
-
-func TestRequiredFieldIsInvalidArgument(t *testing.T) {
-	if err := RequiredField("store.etag", "etag 必填"); toConnect(context.Background(), err).err.Code() != connect.CodeInvalidArgument {
-		t.Fatalf("err = %v", err)
-	}
-}

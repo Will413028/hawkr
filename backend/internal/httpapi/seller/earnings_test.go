@@ -30,7 +30,7 @@ func (c closedStores) Store(_ context.Context, storeID int64) (model.Store, erro
 			return s, nil
 		}
 	}
-	return model.Store{}, apperr.NotFound("找不到店家")
+	return model.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "store not found")
 }
 
 func (c closedStores) AccountStores(_ context.Context, accountID int64) ([]model.Store, error) {
@@ -163,7 +163,7 @@ func TestTheOwnerReadsEveryStoreWhateverItsStatus(t *testing.T) {
 func TestPayoutStoresListEveryStoreOfTheAccount(t *testing.T) {
 	t.Parallel()
 	app, payments := ownershipFixture(t)
-	payments.err = apperr.NotFound("沒有收款帳戶")
+	payments.err = apperr.DeveloperOnly(apperr.KindNotFound, "no payment account")
 	got, err := app.GetMyPayoutStores(accountContext(7), connect.NewRequest(&pb.GetMyPayoutStoresRequest{}))
 	if err != nil {
 		t.Fatal(err)

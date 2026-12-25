@@ -138,7 +138,7 @@ type fakeStores struct {
 
 func (f *fakeStores) CurrentStore(_ context.Context, accountID int64) (seller.Store, error) {
 	if accountID != callerAccount || f.own == nil {
-		return seller.Store{}, apperr.NotFound("no store")
+		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return *f.own, nil
 }
@@ -637,7 +637,7 @@ func TestGetCustomerReadsTheStoresCustomerAndMapsNotFound(t *testing.T) {
 	if e.reads.gotStore != 11 || e.reads.gotBuyer != 70 || resp.Msg.GetCustomer().GetBuyerId() != "70" || len(resp.Msg.GetCustomer().GetTags()) != 2 {
 		t.Errorf("store=%d buyer=%d customer=%v", e.reads.gotStore, e.reads.gotBuyer, resp.Msg.GetCustomer())
 	}
-	e.reads.err = apperr.NotFound("none")
+	e.reads.err = apperr.DeveloperOnly(apperr.KindNotFound, "none")
 	if _, err := e.app.GetCustomer(signedIn(), connect.NewRequest(&pb.GetCustomerRequest{StoreId: "11", BuyerId: "70"})); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("沒有這位客戶：%v", err)
 	}
@@ -671,7 +671,9 @@ func TestUpdateCustomerSetsOnlyTheType(t *testing.T) {
 }
 
 func TestSingleCustomerResponsesPassTheModulesNotFoundThrough(t *testing.T) {
-	notFound := func() error { return apperr.NotFound("%s", "這家店沒有這位客戶") }
+	notFound := func() error {
+		return apperr.ForUser(apperr.KindNotFound, uitext.TestMessage(uitext.ZhTW, "這家店沒有這位客戶"))
+	}
 	wantCode, wantMsg := codeOf(notFound()), rpc.ConnectError(context.Background(), notFound()).Message()
 	for procedure := range calls(newEnv(t), "11") {
 		switch procedure {
@@ -741,7 +743,7 @@ func TestUpdateCustomerRejectsAnyMaskThatIsNotType(t *testing.T) {
 func TestUpdateCustomerPassesAnUnspecifiedTypeToTheModuleWhichRejectsItOnTheTypeField(t *testing.T) {
 	e := newEnv(t)
 	seeded(e)
-	e.writes.err = apperr.InvalidInputOn([]string{"CustomerType"}, "bad type")
+	e.writes.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "bad type").On("CustomerType")
 	req := &pb.UpdateCustomerRequest{StoreId: "11", Customer: &pb.Customer{BuyerId: "70"}, UpdateMask: mask("type")}
 	_, err := e.app.UpdateCustomer(signedIn(), connect.NewRequest(req))
 	if codeOf(err) != connect.CodeInvalidArgument {
@@ -770,9 +772,9 @@ func TestCreateTagMapsTheResultTheNameFieldAndBothReasons(t *testing.T) {
 		code   connect.Code
 		reason string
 	}{
-		{withReason(apperr.AlreadyExists("taken"), crm.ReasonTagNameTaken), connect.CodeAlreadyExists, "CRM_TAG_NAME_TAKEN"},
-		{withReason(apperr.FailedPrecondition("limit"), crm.ReasonStoreTagLimit), connect.CodeFailedPrecondition, "CRM_STORE_TAG_LIMIT"},
-		{withReason(apperr.FailedPrecondition("limit"), crm.ReasonCustomerTagLimit), connect.CodeFailedPrecondition, "CRM_CUSTOMER_TAG_LIMIT"},
+		{withReason(apperr.DeveloperOnly(apperr.KindAlreadyExists, "taken"), crm.ReasonTagNameTaken), connect.CodeAlreadyExists, "CRM_TAG_NAME_TAKEN"},
+		{withReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "limit"), crm.ReasonStoreTagLimit), connect.CodeFailedPrecondition, "CRM_STORE_TAG_LIMIT"},
+		{withReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "limit"), crm.ReasonCustomerTagLimit), connect.CodeFailedPrecondition, "CRM_CUSTOMER_TAG_LIMIT"},
 	} {
 		e.writes.err = c.err
 		_, err := e.app.CreateTag(signedIn(), connect.NewRequest(&pb.CreateTagRequest{StoreId: "11", Name: "x"}))
@@ -780,7 +782,7 @@ func TestCreateTagMapsTheResultTheNameFieldAndBothReasons(t *testing.T) {
 			t.Errorf("%v → code=%v reason=%q", c.err, codeOf(err), reason)
 		}
 	}
-	e.writes.err = apperr.InvalidInputOn([]string{"Name"}, "bad")
+	e.writes.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "bad").On("Name")
 	_, err = e.app.CreateTag(signedIn(), connect.NewRequest(&pb.CreateTagRequest{StoreId: "11", Name: ""}))
 	if _, fields := detailsOf(err); codeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fields, []string{"name"}) {
 		t.Errorf("名稱不合法：%v %v", codeOf(err), fields)
@@ -843,17 +845,17 @@ func TestUpdateTagRejectsMasksOtherThanNameAndMapsErrors(t *testing.T) {
 			t.Errorf("%s：%v", name, err)
 		}
 	}
-	e.writes.err = withReason(apperr.AlreadyExists("taken"), crm.ReasonTagNameTaken)
+	e.writes.err = withReason(apperr.DeveloperOnly(apperr.KindAlreadyExists, "taken"), crm.ReasonTagNameTaken)
 	_, err := e.app.UpdateTag(signedIn(), connect.NewRequest(&pb.UpdateTagRequest{StoreId: "11", Tag: &pb.Tag{Id: tagA.String(), Name: "x"}, UpdateMask: mask("name")}))
 	if reason, _ := detailsOf(err); codeOf(err) != connect.CodeAlreadyExists || reason != "CRM_TAG_NAME_TAKEN" {
 		t.Errorf("撞名：%v %q", codeOf(err), reason)
 	}
-	e.writes.err = apperr.InvalidInputOn([]string{"Name"}, "bad")
+	e.writes.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "bad").On("Name")
 	_, err = e.app.UpdateTag(signedIn(), connect.NewRequest(&pb.UpdateTagRequest{StoreId: "11", Tag: &pb.Tag{Id: tagA.String()}, UpdateMask: mask("name")}))
 	if _, fields := detailsOf(err); !slices.Equal(fields, []string{"tag.name"}) {
 		t.Errorf("名稱欄位路徑：%v", fields)
 	}
-	e.writes.err = apperr.NotFound("none")
+	e.writes.err = apperr.DeveloperOnly(apperr.KindNotFound, "none")
 	if _, err = e.app.UpdateTag(signedIn(), connect.NewRequest(&pb.UpdateTagRequest{StoreId: "11", Tag: &pb.Tag{Id: tagA.String()}, UpdateMask: mask("name")})); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("標籤不存在：%v", err)
 	}
@@ -870,7 +872,7 @@ func TestDeleteTagPassesTheStoreAndTagAndMapsNotFound(t *testing.T) {
 	if _, err := e.app.DeleteTag(signedIn(), connect.NewRequest(&pb.DeleteTagRequest{StoreId: "11", TagId: "x"})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("標籤 ID 壞掉：%v", err)
 	}
-	e.writes.err = apperr.NotFound("none")
+	e.writes.err = apperr.DeveloperOnly(apperr.KindNotFound, "none")
 	if _, err := e.app.DeleteTag(signedIn(), connect.NewRequest(&pb.DeleteTagRequest{StoreId: "11", TagId: tagA.String()})); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("標籤不存在：%v", err)
 	}
@@ -891,18 +893,18 @@ func TestAddCustomerTagsPassesTheNamesReturnsTheCustomerAndMapsErrors(t *testing
 	}
 
 	for reason, want := range map[crm.Reason]string{crm.ReasonStoreTagLimit: "CRM_STORE_TAG_LIMIT", crm.ReasonCustomerTagLimit: "CRM_CUSTOMER_TAG_LIMIT"} {
-		e.writes.err = withReason(apperr.FailedPrecondition("limit"), reason)
+		e.writes.err = withReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "limit"), reason)
 		_, err = e.app.AddCustomerTags(signedIn(), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: "11", BuyerId: "70", TagNames: []string{"a"}}))
 		if got, _ := detailsOf(err); codeOf(err) != connect.CodeFailedPrecondition || got != want {
 			t.Errorf("上限：%v %q，預期 %q", codeOf(err), got, want)
 		}
 	}
-	e.writes.err = apperr.InvalidInputOn([]string{apperr.IndexedField("Names", 1)}, "bad")
+	e.writes.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "bad").On(apperr.IndexedField("Names", 1))
 	_, err = e.app.AddCustomerTags(signedIn(), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: "11", BuyerId: "70", TagNames: []string{"a", ""}}))
 	if _, fields := detailsOf(err); !slices.Equal(fields, []string{"tag_names[1]"}) {
 		t.Errorf("欄位路徑：%v", fields)
 	}
-	e.writes.err = apperr.NotFound("none")
+	e.writes.err = apperr.DeveloperOnly(apperr.KindNotFound, "none")
 	if _, err = e.app.AddCustomerTags(signedIn(), connect.NewRequest(&pb.AddCustomerTagsRequest{StoreId: "11", BuyerId: "70", TagNames: []string{"a"}})); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("客戶不存在：%v", err)
 	}
@@ -924,7 +926,7 @@ func TestRemoveCustomerTagPassesIdsReturnsTheCustomerAndMapsErrors(t *testing.T)
 	if _, err = e.app.RemoveCustomerTag(signedIn(), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: "11", BuyerId: "70", TagId: "x"})); codeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("標籤 ID 壞掉：%v", err)
 	}
-	e.writes.err = apperr.NotFound("none")
+	e.writes.err = apperr.DeveloperOnly(apperr.KindNotFound, "none")
 	if _, err = e.app.RemoveCustomerTag(signedIn(), connect.NewRequest(&pb.RemoveCustomerTagRequest{StoreId: "11", BuyerId: "70", TagId: tagB.String()})); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("客戶不存在：%v", err)
 	}

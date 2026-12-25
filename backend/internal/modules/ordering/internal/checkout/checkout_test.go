@@ -619,8 +619,8 @@ func TestConfirmCheckoutLocksOpenStoresBeforeDeductingStock(t *testing.T) {
 		reason  apperr.Reason
 	}{
 		{name: "open store", steps: []string{"lock buyer", "lock stores [201]", "deduct stock"}},
-		{name: "store stopped taking orders", lockErr: apperr.FailedPrecondition("closed"), steps: []string{"lock buyer", "lock stores [201]"}, reason: apperr.ReasonProductNotPurchasable},
-		{name: "store gone", lockErr: apperr.NotFound("gone"), steps: []string{"lock buyer", "lock stores [201]"}, reason: apperr.ReasonProductNotPurchasable},
+		{name: "store stopped taking orders", lockErr: apperr.DeveloperOnly(apperr.KindFailedPrecondition, "closed"), steps: []string{"lock buyer", "lock stores [201]"}, reason: apperr.ReasonProductNotPurchasable},
+		{name: "store gone", lockErr: apperr.DeveloperOnly(apperr.KindNotFound, "gone"), steps: []string{"lock buyer", "lock stores [201]"}, reason: apperr.ReasonProductNotPurchasable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -736,7 +736,7 @@ func TestConfirmCheckoutErrorMappings(t *testing.T) {
 	}
 
 	notServedSvc := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{},
-		fakeStores{quoteErr: apperr.FailedPrecondition("dest not served").WithReason(apperr.ReasonDestinationNotServed)},
+		fakeStores{quoteErr: apperr.DeveloperOnly(apperr.KindFailedPrecondition, "dest not served").WithReason(apperr.ReasonDestinationNotServed)},
 		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}, fakeCoupon{})
 	if _, err := notServedSvc.Preview(context.Background(), model.PreviewCheckoutInput{
 		Owner: base.Owner, Items: base.Items, Destination: base.Destination,
@@ -748,7 +748,7 @@ func TestConfirmCheckoutErrorMappings(t *testing.T) {
 	}
 
 	feeNotConfiguredSvc := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{},
-		fakeStores{quoteErr: apperr.FailedPrecondition("shipping fee not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)},
+		fakeStores{quoteErr: apperr.DeveloperOnly(apperr.KindFailedPrecondition, "shipping fee not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)},
 		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}, fakeCoupon{})
 	if _, err := feeNotConfiguredSvc.Preview(context.Background(), model.PreviewCheckoutInput{
 		Owner: base.Owner, Items: base.Items, Destination: base.Destination,
@@ -771,7 +771,7 @@ func TestConfirmCheckoutErrorMappings(t *testing.T) {
 			},
 		} {
 			svc := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{},
-				fakeStores{quoteErr: apperr.FailedPrecondition("no shipping quote").WithReason(reason)},
+				fakeStores{quoteErr: apperr.DeveloperOnly(apperr.KindFailedPrecondition, "no shipping quote").WithReason(reason)},
 				&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}}, fakeCoupon{})
 			var e *apperr.Error
 			if err := call(svc); !errors.As(err, &e) || e.Metadata["storeId"] != "201" {
@@ -784,7 +784,7 @@ func TestConfirmCheckoutErrorMappings(t *testing.T) {
 	inVoucher.VoucherID = &voucherID
 	coupFallbackSvc := newTestService(t, buildCalendar(t, 2026, 2027), &fakeBuyers{}, fakeStores{quote: sampleShippingQuote()},
 		&fakeCatalog{snaps: map[uuid.UUID]catalog.SkuSnapshot{skuID: sampleSnap(skuID, prodID, 201, 250, 5)}},
-		fakeCoupon{lockErr: apperr.FailedPrecondition("below coupon threshold")})
+		fakeCoupon{lockErr: apperr.DeveloperOnly(apperr.KindFailedPrecondition, "below coupon threshold")})
 	if _, err := coupFallbackSvc.Confirm(context.Background(), inVoucher); reasonOf(err) != apperr.ReasonCheckoutVoucherUnavailable {
 		t.Fatalf("expected ReasonCheckoutVoucherUnavailable, got %v", err)
 	}

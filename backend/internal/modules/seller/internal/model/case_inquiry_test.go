@@ -115,7 +115,7 @@ func TestInquiryAvailability(t *testing.T) {
 func TestEveryInquiryBlockHasADistinctSentence(t *testing.T) {
 	seen := map[string]InquiryBlock{}
 	for _, b := range InquiryBlockValues() {
-		msg := b.Text().Text
+		msg := b.Text().String()
 		if msg == "" {
 			t.Errorf("InquiryBlock %s 沒有句子", b)
 		}
@@ -124,7 +124,7 @@ func TestEveryInquiryBlockHasADistinctSentence(t *testing.T) {
 		}
 		seen[msg] = b
 	}
-	if InquiryBlock("UNKNOWN").Text().Text != "" {
+	if InquiryBlock("UNKNOWN").Text().String() != "" {
 		t.Error("不認得的原因不得有句子")
 	}
 }

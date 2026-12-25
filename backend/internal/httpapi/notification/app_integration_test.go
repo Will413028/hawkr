@@ -54,7 +54,7 @@ func (f fakeStores) ActingStore(_ context.Context, accountID int64, c seller.Cap
 	}
 	id, ok := f.stores[accountID]
 	if !ok {
-		return seller.Store{}, apperr.NotFound("沒有店")
+		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return seller.Store{StoreID: id}, nil
 }

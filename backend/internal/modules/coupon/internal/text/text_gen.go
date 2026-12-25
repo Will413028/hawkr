@@ -10,359 +10,359 @@ import (
 func InvalidAdminIdInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The operating admin is not valid", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The operating admin is not valid")
 	}
-	return uitext.Message{Text: "操作的管理員不正確", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "操作的管理員不正確")
 }
 
 func InvalidAdminMemberTarget(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Platform campaigns cannot target members", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Platform campaigns cannot target members")
 	}
-	return uitext.Message{Text: "平台活動不能以會員設定對象", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "平台活動不能以會員設定對象")
 }
 
 func InvalidBuyerCountInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The number of buyers must be 1 to 500", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The number of buyers must be 1 to 500")
 	}
-	return uitext.Message{Text: "一次發放的買家人數必須是 1 到 500", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "一次發放的買家人數必須是 1 到 500")
 }
 
 func InvalidBuyerIdInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The buyer is not valid", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The buyer is not valid")
 	}
-	return uitext.Message{Text: "買家不正確", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "買家不正確")
 }
 
 func InvalidBuyerNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The buyer does not exist", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The buyer does not exist")
 	}
-	return uitext.Message{Text: "買家不存在", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "買家不存在")
 }
 
 func InvalidCashDiscountNoPercent(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A cash discount cannot have a percentage or a cap", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A cash discount cannot have a percentage or a cap")
 	}
-	return uitext.Message{Text: "現金折抵不能設定折抵百分比或折抵上限", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "現金折抵不能設定折抵百分比或折抵上限")
 }
 
 func InvalidCashDiscountPositive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The cash discount must be greater than 0", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The cash discount must be greater than 0")
 	}
-	return uitext.Message{Text: "現金折抵金額必須大於 0", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "現金折抵金額必須大於 0")
 }
 
 func InvalidCurrencyStoreMismatch(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The campaign currency must be the store currency", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The campaign currency must be the store currency")
 	}
-	return uitext.Message{Text: "活動的幣別必須與店家的幣別相同", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "活動的幣別必須與店家的幣別相同")
 }
 
 func InvalidCurrencyUnsupported(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The campaign currency is not supported by the platform", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The campaign currency is not supported by the platform")
 	}
-	return uitext.Message{Text: "活動的幣別不在平台支援的範圍內", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "活動的幣別不在平台支援的範圍內")
 }
 
 func InvalidDesignatedNeedsBuyers(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A designated campaign needs a target list", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A designated campaign needs a target list")
 	}
-	return uitext.Message{Text: "指定對象的活動必須設定名單", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "指定對象的活動必須設定名單")
 }
 
 func InvalidDiscountAboveThreshold(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The discount cannot exceed the minimum order amount", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The discount cannot exceed the minimum order amount")
 	}
-	return uitext.Message{Text: "折抵金額不能高於使用門檻", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "折抵金額不能高於使用門檻")
 }
 
 func InvalidEndInPast(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The end time must be in the future", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The end time must be in the future")
 	}
-	return uitext.Message{Text: "結束時間必須晚於現在", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "結束時間必須晚於現在")
 }
 
 func InvalidIdPositive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The ID must be a positive integer", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The ID must be a positive integer")
 	}
-	return uitext.Message{Text: "編號必須是正整數", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "編號必須是正整數")
 }
 
 func InvalidIssuerInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The issuer must be either the platform or one store", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The issuer must be either the platform or one store")
 	}
-	return uitext.Message{Text: "發行者必須是平台或一家店家", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "發行者必須是平台或一家店家")
 }
 
 func InvalidOrderAmountInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The order amount is not valid", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The order amount is not valid")
 	}
-	return uitext.Message{Text: "訂單金額不正確", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單金額不正確")
 }
 
 func InvalidOrderCurrencyRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The order currency is required", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The order currency is required")
 	}
-	return uitext.Message{Text: "訂單幣別必填", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單幣別必填")
 }
 
 func InvalidOrderNoInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The order number must be 1 to 128 characters", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The order number must be 1 to 128 characters")
 	}
-	return uitext.Message{Text: "訂單編號必須是 1 到 128 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單編號必須是 1 到 128 個字")
 }
 
 func InvalidOwnStoreOnly(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A store can only create campaigns for itself", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A store can only create campaigns for itself")
 	}
-	return uitext.Message{Text: "店家只能為自己的店建立活動", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家只能為自己的店建立活動")
 }
 
 func InvalidPercentNeedsCap(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A percentage discount needs a cap", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A percentage discount needs a cap")
 	}
-	return uitext.Message{Text: "百分比折抵必須設定折抵上限", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "百分比折抵必須設定折抵上限")
 }
 
 func InvalidPercentNoAmount(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A percentage discount cannot have a fixed amount", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A percentage discount cannot have a fixed amount")
 	}
-	return uitext.Message{Text: "百分比折抵不能設定固定折抵金額", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "百分比折抵不能設定固定折抵金額")
 }
 
 func InvalidPercentOutOfRange(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The discount percentage must be between 1 and 99", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The discount percentage must be between 1 and 99")
 	}
-	return uitext.Message{Text: "折抵百分比必須介於 1 到 99", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "折抵百分比必須介於 1 到 99")
 }
 
 func InvalidPeriodOrder(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The start time must not be after the end time", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The start time must not be after the end time")
 	}
-	return uitext.Message{Text: "開始時間必須早於結束時間", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "開始時間必須早於結束時間")
 }
 
 func InvalidQuotaInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The campaign limit is not valid", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The campaign limit is not valid")
 	}
-	return uitext.Message{Text: "活動數上限不正確", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "活動數上限不正確")
 }
 
 func InvalidReasonLength(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The reason must be at most 255 characters", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The reason must be at most 255 characters")
 	}
-	return uitext.Message{Text: "理由不能超過 255 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "理由不能超過 255 個字")
 }
 
 func InvalidStoreClosed(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The store is closed, so a campaign limited to it cannot be created", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The store is closed, so a campaign limited to it cannot be created")
 	}
-	return uitext.Message{Text: "店家已關閉，不能建立限定這家店的活動", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家已關閉，不能建立限定這家店的活動")
 }
 
 func InvalidStoreInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The store is not valid", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The store is not valid")
 	}
-	return uitext.Message{Text: "店家不正確", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家不正確")
 }
 
 func InvalidStoreNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The store does not exist", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The store does not exist")
 	}
-	return uitext.Message{Text: "店家不存在", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家不存在")
 }
 
 func InvalidStoreOrTargetInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The store or target list is not valid", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The store or target list is not valid")
 	}
-	return uitext.Message{Text: "店家或指定名單的內容不正確", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家或指定名單的內容不正確")
 }
 
 func InvalidTargetListOnlyDesignated(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Only a designated campaign can have a target list", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Only a designated campaign can have a target list")
 	}
-	return uitext.Message{Text: "只有指定對象的活動能設定名單", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "只有指定對象的活動能設定名單")
 }
 
 func InvalidTargetTypeInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The campaign target is not valid", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The campaign target is not valid")
 	}
-	return uitext.Message{Text: "活動對象不正確", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "活動對象不正確")
 }
 
 func InvalidThresholdNegative(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The minimum order amount cannot be negative", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The minimum order amount cannot be negative")
 	}
-	return uitext.Message{Text: "使用門檻不能是負數", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "使用門檻不能是負數")
 }
 
 func InvalidTitleLength(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The campaign title must be 1 to 100 characters", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The campaign title must be 1 to 100 characters")
 	}
-	return uitext.Message{Text: "活動名稱必須是 1 到 100 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "活動名稱必須是 1 到 100 個字")
 }
 
 func InvalidTotalLimitNegative(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The total limit cannot be negative", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The total limit cannot be negative")
 	}
-	return uitext.Message{Text: "總發行量不能是負數", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "總發行量不能是負數")
 }
 
 func InvalidUnknownDiscountType(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The discount type is not valid", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The discount type is not valid")
 	}
-	return uitext.Message{Text: "折抵方式不正確", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "折抵方式不正確")
 }
 
 func ReasonBelowThreshold(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The order total is below the minimum for this coupon", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The order total is below the minimum for this coupon")
 	}
-	return uitext.Message{Text: "訂單金額未達使用門檻", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單金額未達使用門檻")
 }
 
 func ReasonCampaignNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Campaign not found", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Campaign not found")
 	}
-	return uitext.Message{Text: "找不到這個活動", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個活動")
 }
 
 func ReasonInvalidStatus(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This action is not allowed in the current state", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This action is not allowed in the current state")
 	}
-	return uitext.Message{Text: "目前的狀態不能進行這個操作", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "目前的狀態不能進行這個操作")
 }
 
 func ReasonNoDiscount(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This coupon gives no discount on this order", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This coupon gives no discount on this order")
 	}
-	return uitext.Message{Text: "這張優惠券對這筆訂單沒有折抵", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這張優惠券對這筆訂單沒有折抵")
 }
 
 func ReasonNoVoucherForOrder(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This order does not use a coupon", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This order does not use a coupon")
 	}
-	return uitext.Message{Text: "這筆訂單沒有使用優惠券", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這筆訂單沒有使用優惠券")
 }
 
 func ReasonNotApplicableToStore(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This coupon does not apply to this store", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This coupon does not apply to this store")
 	}
-	return uitext.Message{Text: "這張優惠券不適用於這家店", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這張優惠券不適用於這家店")
 }
 
 func ReasonNotDesignated(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This campaign is not for designated buyers", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This campaign is not for designated buyers")
 	}
-	return uitext.Message{Text: "這個活動不是指定對象的活動", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這個活動不是指定對象的活動")
 }
 
 func ReasonOrderHoldsAnotherVoucher(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This order already uses another coupon", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This order already uses another coupon")
 	}
-	return uitext.Message{Text: "這筆訂單已經使用另一張優惠券", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這筆訂單已經使用另一張優惠券")
 }
 
 func ReasonVoucherLockedByOtherOrder(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This coupon is being used by another order", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This coupon is being used by another order")
 	}
-	return uitext.Message{Text: "這張優惠券正被另一筆訂單使用", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這張優惠券正被另一筆訂單使用")
 }
 
 func ReasonVoucherNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Coupon not found", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Coupon not found")
 	}
-	return uitext.Message{Text: "找不到這張優惠券", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這張優惠券")
 }
 
 func ReasonVoucherUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This coupon can no longer be used", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This coupon can no longer be used")
 	}
-	return uitext.Message{Text: "這張優惠券已經不能使用", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這張優惠券已經不能使用")
 }

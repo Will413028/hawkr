@@ -376,7 +376,7 @@ func TestTransformStopsAtTheQuotaWithoutCallingTheModel(t *testing.T) {
 
 func TestTransformForARetiredStoreCreatesNoUsageRow(t *testing.T) {
 	gen := &stubGen{res: llm.ImageResult{Image: []byte("out"), MimeType: "image/png"}}
-	d, m := setupTransform(t, apperr.NotFound("已退場"), gen)
+	d, m := setupTransform(t, apperr.DeveloperOnly(apperr.KindNotFound, "store retired"), gen)
 	_, err := m.Transform(context.Background(), pngInput(1))
 	if apperr.KindOf(err) != apperr.KindPermissionDenied || gen.calls != 0 {
 		t.Fatalf("err = %v calls = %d", err, gen.calls)

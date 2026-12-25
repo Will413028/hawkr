@@ -143,7 +143,7 @@ func (f *fakeReads) GetForumThread(_ context.Context, _ social.Caller, storeID i
 func (f *fakeReads) ListForumReplies(_ context.Context, _ social.Caller, storeID int64, parentID uuid.UUID, _ *social.CommentCursor, _ int32) (social.ForumPage, error) {
 	f.repliesTo, f.repliesStore = parentID, storeID
 	if owner, ok := f.forumParents[parentID]; f.forumParents != nil && (!ok || owner != storeID) {
-		return social.ForumPage{}, apperr.NotFound("entry")
+		return social.ForumPage{}, apperr.DeveloperOnly(apperr.KindNotFound, "entry")
 	}
 	return f.forumPage(f.forumReply), nil
 }
@@ -172,7 +172,7 @@ func (f *fakeReads) ListComments(context.Context, social.Caller, uuid.UUID, *soc
 func (f *fakeReads) ListReplies(_ context.Context, _ social.Caller, postID, parentID uuid.UUID, _ *social.CommentCursor, _ int32) (social.CommentPage, error) {
 	f.repliesPost = postID
 	if owner, ok := f.commentParents[parentID]; f.commentParents != nil && (!ok || owner != postID) {
-		return social.CommentPage{}, apperr.NotFound("comment")
+		return social.CommentPage{}, apperr.DeveloperOnly(apperr.KindNotFound, "comment")
 	}
 	return f.commentPage(f.replies), f.postErr
 }
@@ -216,7 +216,7 @@ type fakeStores struct {
 func (f *fakeStores) CurrentStore(context.Context, int64) (seller.Store, error) {
 	f.storeLookups++
 	if f.own == nil {
-		return seller.Store{}, apperr.NotFound("no store")
+		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return *f.own, nil
 }
@@ -445,7 +445,7 @@ func TestPostViewerLikedFollowsTheBuyersLikes(t *testing.T) {
 }
 
 func TestGetPostRejectsMalformedIDAndPropagatesNotFound(t *testing.T) {
-	h := newPublic(t, &fakeReads{postErr: apperr.NotFound("x")}, fakeBuyers{}, &fakeStores{})
+	h := newPublic(t, &fakeReads{postErr: apperr.DeveloperOnly(apperr.KindNotFound, "x")}, fakeBuyers{}, &fakeStores{})
 	if _, err := h.GetPost(t.Context(), connect.NewRequest(&pb.GetPostRequest{PostId: "nope"})); codeOf(t, err) != connect.CodeInvalidArgument {
 		t.Errorf("err = %v，預期 invalid_argument", err)
 	}
@@ -1078,7 +1078,7 @@ func TestGetForumThreadMapsTopRepliesAndScopesTheNextToken(t *testing.T) {
 		t.Error("token 不該能用在頂層列表")
 	}
 
-	reads.threadErr = apperr.NotFound("thread")
+	reads.threadErr = apperr.DeveloperOnly(apperr.KindNotFound, "thread")
 	if _, err := h.GetForumThread(t.Context(), connect.NewRequest(&pb.GetForumThreadRequest{StoreId: "5", ThreadId: tid})); codeOf(t, err) != connect.CodeNotFound {
 		t.Errorf("not_found 要透傳：%v", err)
 	}

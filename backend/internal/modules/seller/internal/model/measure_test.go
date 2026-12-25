@@ -541,7 +541,7 @@ func TestOpeningBlockSeparatesTerminationFromSuspension(t *testing.T) {
 	} {
 		var ae *apperr.Error
 		err := OpeningBlock(uitext.ZhTW, OpeningState{AccountActive: true, Sanctions: tc.s})
-		if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != tc.want || ae.Message != tc.text {
+		if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != tc.want || ae.Message() != tc.text {
 			t.Errorf("%s：%v", tc.name, err)
 		}
 	}
@@ -656,7 +656,7 @@ func TestActionUnavailableReasonsAgreeWithTheLegacyPredicatesOnEveryCell(t *test
 					if !slices.Contains(known, r) {
 						t.Errorf("%s %s：不認得的原因 %q", label, action, r)
 					}
-					if ActionUnavailableText(r, check.act).Text == "" {
+					if ActionUnavailableText(r, check.act).String() == "" {
 						t.Errorf("%s %s：原因 %q 沒有文字", label, action, r)
 					}
 				}
@@ -697,7 +697,7 @@ func TestEndUnavailableReasonsAgreeWithTheLegacyPredicateOnEveryCell(t *testing.
 						t.Errorf("%s：ActionUnavailableReasons 與結束的清單不一致", label)
 					}
 					for _, r := range reasons {
-						if !slices.Contains(MeasureActionUnavailableReasonValues(), r) || ActionUnavailableText(r, MeasureActionEnd).Text == "" {
+						if !slices.Contains(MeasureActionUnavailableReasonValues(), r) || ActionUnavailableText(r, MeasureActionEnd).String() == "" {
 							t.Errorf("%s：原因 %q 不認得或沒有文字", label, r)
 						}
 					}
@@ -726,7 +726,7 @@ func TestEndUnavailableReasonsAgreeWithTheLegacyPredicateOnEveryCell(t *testing.
 			t.Errorf("%s：%v，要 %v", name, got, tc.want)
 		}
 	}
-	if got := ActionUnavailableText(ActionReasonViolationBasis, MeasureActionEnd).Text; got != "因違規處分停權；違規認定只供查閱，撤銷要對這個措施進行。" {
+	if got := ActionUnavailableText(ActionReasonViolationBasis, MeasureActionEnd).String(); got != "因違規處分停權；違規認定只供查閱，撤銷要對這個措施進行。" {
 		t.Errorf("違規依據的句子：%q", got)
 	}
 }
@@ -735,7 +735,7 @@ func TestActionUnavailableTextCoversEveryValidCombination(t *testing.T) {
 	for _, r := range MeasureActionUnavailableReasonValues() {
 		any := false
 		for _, a := range MeasureActionValues() {
-			if text := ActionUnavailableText(r, a).Text; text != "" {
+			if text := ActionUnavailableText(r, a).String(); text != "" {
 				any = true
 				if strings.Contains(text, "「") {
 					t.Errorf("%s/%s：文字不寫 client 的導覽名稱：%q", r, a, text)
@@ -748,13 +748,13 @@ func TestActionUnavailableTextCoversEveryValidCombination(t *testing.T) {
 	}
 	for _, bad := range []MeasureActionUnavailableReason{"", "UNSPECIFIED", "SOMETHING_ELSE"} {
 		for _, a := range MeasureActionValues() {
-			if ActionUnavailableText(bad, a).Text != "" {
+			if ActionUnavailableText(bad, a).String() != "" {
 				t.Errorf("%q 不是有效的原因，不能有文字", bad)
 			}
 		}
 	}
 	for _, a := range []MeasureAction{MeasureActionShorten, MeasureActionRevoke, ""} {
-		if ActionUnavailableText(ActionReasonRequestPendingFrozen, a).Text != "" {
+		if ActionUnavailableText(ActionReasonRequestPendingFrozen, a).String() != "" {
 			t.Errorf("凍結只出現在改理由與延長，%q 不該有文字", a)
 		}
 	}
@@ -876,7 +876,7 @@ func TestActionUnavailableTextIsTheApprovedStaffSentences(t *testing.T) {
 		{ActionReasonContentTakedownRevokeOnly, MeasureActionEnd, "內容下架沒有結束時間，要讓內容恢復請撤銷措施，或接受賣家的申覆"},
 	} {
 		got := ActionUnavailableText(tc.reason, tc.action)
-		if got.Text != tc.want || got.Locale != uitext.ZhTW {
+		if got.String() != tc.want || got.Lang() != uitext.ZhTW {
 			t.Errorf("%s/%s = %+v，期望 %q（zh-TW）", tc.reason, tc.action, got, tc.want)
 		}
 	}

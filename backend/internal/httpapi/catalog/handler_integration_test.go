@@ -66,7 +66,7 @@ type acting struct{ w *catalogtest.World }
 func (a acting) ActingStore(ctx context.Context, accountID int64, _ seller.Capability) (seller.Store, error) {
 	var id int64
 	if err := a.w.DB.Pool().QueryRow(ctx, `SELECT store_id FROM seller.stores WHERE account_id = $1`, accountID).Scan(&id); err != nil {
-		return seller.Store{}, apperr.NotFound("沒有店家")
+		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return seller.Store{StoreID: id, AccountID: accountID}, nil
 }

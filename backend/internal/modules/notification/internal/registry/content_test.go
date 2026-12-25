@@ -112,7 +112,7 @@ func TestDeepLinkGetsTheLocalePrefixCentrally(t *testing.T) {
 		Channels: []model.Channel{model.ChannelInbox}, IdempotencySource: "t", IdempotencyKey: func(p linkParams) string { return p.Link },
 		OccurredAt: func(linkParams) time.Time { return exampleAt }, Recipient: func(linkParams) Recipient { return Recipient{AccountID: 1} },
 		Text: func(l uitext.Locale, _ linkParams) (Content, error) {
-			return Content{Title: uitext.Message{Text: "t", Locale: l}, Body: uitext.Message{Text: "b", Locale: l}}, nil
+			return Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 		},
 		DeepLink: func(p linkParams) string { return p.Link },
 		Example:  linkParams{Link: "/account/orders/1"},

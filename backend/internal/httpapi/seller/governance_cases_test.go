@@ -321,7 +321,7 @@ func TestCreateMeasureSourceCaseErrorsPointAtSourceCaseIDForEveryKind(t *testing
 			Ground: pb.TerminationGround_TERMINATION_GROUND_FOOD_SAFETY_INCIDENT,
 		}}}),
 	} {
-		m := &governanceModule{measure: riskMeasureFixture(), createErr: apperr.InvalidInputOn([]string{"SourceCaseID"}, "找不到這個案件。")}
+		m := &governanceModule{measure: riskMeasureFixture(), createErr: apperr.DeveloperOnly(apperr.KindInvalidInput, "case not found").On("SourceCaseID")}
 		h := NewTestGovernance(t, m)
 		var logs strings.Builder
 		call := rpc.NewInterceptor(slog.New(slog.NewTextHandler(&logs, nil))).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {

@@ -18,7 +18,7 @@ func TestEveryUnavailableReasonHasTextInEveryLocale(t *testing.T) {
 	cooldown := cooldownMeasure(read.Add(time.Hour))
 	for _, l := range textLocales {
 		for _, r := range AppealUnavailableReasonValues() {
-			if appealUnavailableText(l, r).Text == "" {
+			if appealUnavailableText(l, r).String() == "" {
 				t.Errorf("%s：AppealUnavailableReason %s 沒有文字", l, r)
 			}
 		}
@@ -26,24 +26,24 @@ func TestEveryUnavailableReasonHasTextInEveryLocale(t *testing.T) {
 			for _, status := range []MeasureStatus{MeasureStatusEnforced, MeasureStatusRevoked} {
 				m := cooldown
 				m.Status = status
-				if m.remediationUnavailableText(l, r).Text == "" {
+				if m.remediationUnavailableText(l, r).String() == "" {
 					t.Errorf("%s：RemediationUnavailableReason %s（%s）沒有文字", l, r, status)
 				}
 			}
 		}
 		for _, b := range OpeningBlockerValues() {
-			if b.Text(l).Text == "" {
+			if b.Text(l).String() == "" {
 				t.Errorf("%s：OpeningBlocker %s 沒有文字", l, b)
 			}
 		}
 	}
 	checkLocale := func(what string, zh, got uitext.Message) {
 		t.Helper()
-		if zh.Locale != uitext.ZhTW {
-			t.Errorf("%s：zh-TW 的 Message.Locale = %q", what, zh.Locale)
+		if zh.Lang() != uitext.ZhTW {
+			t.Errorf("%s：zh-TW 的 Message.Locale = %q", what, zh.Lang())
 		}
-		if got.Text == zh.Text && got.Locale != uitext.ZhTW {
-			t.Errorf("%s：en 退回 zh-TW 的文字，locale 卻標成 %q", what, got.Locale)
+		if got.String() == zh.String() && got.Lang() != uitext.ZhTW {
+			t.Errorf("%s：en 退回 zh-TW 的文字，locale 卻標成 %q", what, got.Lang())
 		}
 	}
 	for _, r := range AppealUnavailableReasonValues() {
@@ -55,7 +55,7 @@ func TestEveryUnavailableReasonHasTextInEveryLocale(t *testing.T) {
 	for _, b := range OpeningBlockerValues() {
 		checkLocale("opening "+string(b), b.Text(uitext.ZhTW), b.Text(uitext.EN))
 	}
-	if appealUnavailableText(uitext.ZhTW, "").Text != "" || cooldown.remediationUnavailableText(uitext.ZhTW, "").Text != "" || OpeningBlocker("").Text(uitext.ZhTW).Text != "" {
+	if appealUnavailableText(uitext.ZhTW, "").String() != "" || cooldown.remediationUnavailableText(uitext.ZhTW, "").String() != "" || OpeningBlocker("").Text(uitext.ZhTW).String() != "" {
 		t.Error("空值或不認得的原因不得有文字")
 	}
 }
@@ -63,7 +63,7 @@ func TestEveryUnavailableReasonHasTextInEveryLocale(t *testing.T) {
 func TestOpeningErrorMessageEqualsTheAvailabilityMessage(t *testing.T) {
 	seen := map[string]OpeningBlocker{}
 	for _, b := range OpeningBlockerValues() {
-		msg := b.Text(uitext.ZhTW).Text
+		msg := b.Text(uitext.ZhTW).String()
 		if prev, dup := seen[msg]; dup {
 			t.Errorf("%s 與 %s 是同一句：%q", b, prev, msg)
 		}
@@ -109,8 +109,8 @@ func TestCooldownMessageShowsTaipeiMinuteCeil(t *testing.T) {
 		if len(us) != 1 || us[0].Reason != ReasonCooldown {
 			t.Fatalf("%s：%+v", tc.name, us)
 		}
-		if want := "解除請求目前在冷卻期內，" + tc.want + " 後可再提出"; us[0].Message.Text != want {
-			t.Errorf("%s：%q，期望 %q", tc.name, us[0].Message.Text, want)
+		if want := "解除請求目前在冷卻期內，" + tc.want + " 後可再提出"; us[0].Message.String() != want {
+			t.Errorf("%s：%q，期望 %q", tc.name, us[0].Message.String(), want)
 		}
 	}
 }
@@ -122,7 +122,7 @@ func TestUnavailabilityMessagesAreTheApprovedSentences(t *testing.T) {
 		AppealReasonWindowEnded:     "終止合作的申覆期限已過",
 		AppealReasonRequestPending:  "這筆措施有待處理的解除請求，審核完成後才能申覆",
 	} {
-		if got := appealUnavailableText(uitext.ZhTW, r).Text; got != want {
+		if got := appealUnavailableText(uitext.ZhTW, r).String(); got != want {
 			t.Errorf("%s：%q，期望 %q", r, got, want)
 		}
 	}
@@ -133,12 +133,12 @@ func TestUnavailabilityMessagesAreTheApprovedSentences(t *testing.T) {
 		ReasonNotRisk:            "只有依據風險類型的措施可以請求解除",
 		ReasonNotActive:          "這筆措施目前不在生效中",
 	} {
-		if got := m.remediationUnavailableText(uitext.ZhTW, r).Text; got != want {
+		if got := m.remediationUnavailableText(uitext.ZhTW, r).String(); got != want {
 			t.Errorf("%s：%q，期望 %q", r, got, want)
 		}
 	}
 	m.Status = MeasureStatusRevoked
-	if got := m.remediationUnavailableText(uitext.ZhTW, ReasonNotActive).Text; got != "這筆措施已撤銷" {
+	if got := m.remediationUnavailableText(uitext.ZhTW, ReasonNotActive).String(); got != "這筆措施已撤銷" {
 		t.Errorf("已撤銷的 NOT_ACTIVE：%q", got)
 	}
 	for b, want := range map[OpeningBlocker]string{
@@ -147,7 +147,7 @@ func TestUnavailabilityMessagesAreTheApprovedSentences(t *testing.T) {
 		OpeningAccountDeleting: "帳號正在刪除，不能申請開店",
 		OpeningStoreExists:     "你已經是賣家，不需要重複申請",
 	} {
-		if got := b.Text(uitext.ZhTW).Text; got != want {
+		if got := b.Text(uitext.ZhTW).String(); got != want {
 			t.Errorf("%s：%q，期望 %q", b, got, want)
 		}
 	}
@@ -171,7 +171,7 @@ func TestUnavailabilitiesAgreeWithTheReasonLists(t *testing.T) {
 			t.Errorf("%s：appeal 清單 %v 與 CanAppeal=%v 不一致", name, appeals, m.CanAppeal())
 		}
 		for i, u := range appeals {
-			if u.Reason != reasons[i] || u.Message.Text == "" {
+			if u.Reason != reasons[i] || u.Message.String() == "" {
 				t.Errorf("%s：appeal[%d]=%+v", name, i, u)
 			}
 		}
@@ -180,7 +180,7 @@ func TestUnavailabilitiesAgreeWithTheReasonLists(t *testing.T) {
 			t.Errorf("%s：remediation 清單 %v 與 CanRequestRemediation=%v 不一致", name, rems, m.CanRequestRemediation())
 		}
 		for i, u := range rems {
-			if u.Reason != rreasons[i] || u.Message.Text == "" {
+			if u.Reason != rreasons[i] || u.Message.String() == "" {
 				t.Errorf("%s：remediation[%d]=%+v", name, i, u)
 			}
 		}

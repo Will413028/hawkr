@@ -30,7 +30,7 @@ type stubStores struct{ missing map[int64]bool }
 
 func (s stubStores) Store(_ context.Context, id int64) (seller.Store, error) {
 	if s.missing[id] {
-		return seller.Store{}, apperr.NotFound("沒有這家店")
+		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no such store")
 	}
 	return seller.Store{StoreID: id}, nil
 }

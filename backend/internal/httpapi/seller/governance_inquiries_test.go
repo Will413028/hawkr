@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type inquiryModule struct {
@@ -133,8 +134,8 @@ func TestCaseInquiryCarriesStateDueAndAvailabilityWithoutReasons(t *testing.T) {
 	}
 	raw := protojson.Format(withdrawn) + protojson.Format(replied)
 	for _, b := range model.InquiryBlockValues() {
-		if strings.Contains(raw, b.Text().Text) {
-			t.Errorf("回應不得帶原因的句子 %q：%s", b.Text().Text, raw)
+		if strings.Contains(raw, b.Text().String()) {
+			t.Errorf("回應不得帶原因的句子 %q：%s", b.Text().String(), raw)
 		}
 	}
 }
@@ -202,7 +203,7 @@ func TestCreateCaseInquiryUsesTheCallingAdminAndMapsTheInput(t *testing.T) {
 		t.Fatal("不是管理員不得呼叫模組")
 	}
 	for module, path := range map[string]string{"DueAt": "due_time", "Kind": "kind", "Message": "message", "RequestID": "request_id"} {
-		m.err = apperr.InvalidInputOn([]string{module}, "x")
+		m.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On(module)
 		var logs strings.Builder
 		call := rpc.NewInterceptor(slog.New(slog.NewTextHandler(&logs, nil))).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 			return h.CreateCaseInquiry(ctx, connect.NewRequest(&adminpb.CreateCaseInquiryRequest{CaseId: caseID.String()}))
@@ -298,7 +299,7 @@ func TestRecordAndWithdrawInquiryUseTheCallingAdmin(t *testing.T) {
 		_, got := call(adminCtx(43), fakeRequest{procedure: sellerv1alpha1connect.SellerGovernanceAdminServiceWithdrawCaseInquiryProcedure})
 		return got
 	}
-	if err := withdraw(apperr.NotFound("%s", "找不到這個案件。")); connect.CodeOf(err) != connect.CodeNotFound || !slices.Equal(localized(err), []string{"找不到這個案件。"}) {
+	if err := withdraw(apperr.ForUser(apperr.KindNotFound, uitext.TestMessage(uitext.ZhTW, "找不到這個案件。"))); connect.CodeOf(err) != connect.CodeNotFound || !slices.Equal(localized(err), []string{"找不到這個案件。"}) {
 		t.Fatalf("有句子的 NotFound：localized=%v", localized(err))
 	}
 }

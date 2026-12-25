@@ -11,10 +11,6 @@ import (
 
 func FormatID(id int64) string { return strconv.FormatInt(id, 10) }
 
-func RequiredField(path, message string) error {
-	return fieldError(path, apperr.InvalidInputOn([]string{path}, "%s", message))
-}
-
 func UserFieldError(path string, m uitext.Message) error {
 	return fieldError(path, apperr.ForUser(apperr.KindInvalidInput, m).On(path))
 }

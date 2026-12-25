@@ -119,7 +119,7 @@ func TestReportImageUnavailableMapsToContentNotFound(t *testing.T) {
 		imageErr error
 	}{
 		{name: "social", mapError: func(err error) error { return reportEvidenceError(context.Background(), err) }, imageErr: &social.EvidenceImageUnavailableError{ContentID: uuid.NewV7()}},
-		{name: "buyer avatar", mapError: func(err error) error { return buyerEvidenceError(context.Background(), err) }, imageErr: &buyer.EvidenceImageUnavailableError{Err: apperr.NotFound("avatar unavailable")}},
+		{name: "buyer avatar", mapError: func(err error) error { return buyerEvidenceError(context.Background(), err) }, imageErr: &buyer.EvidenceImageUnavailableError{Err: apperr.DeveloperOnly(apperr.KindNotFound, "avatar unavailable")}},
 	} {
 		err := tt.mapError(tt.imageErr)
 		if apperr.KindOf(err) != apperr.KindNotFound || !strings.Contains(err.Error(), "找不到要檢舉的內容") {
@@ -129,7 +129,7 @@ func TestReportImageUnavailableMapsToContentNotFound(t *testing.T) {
 }
 
 func TestClosedBuyerMapsToReportBuyerNotFound(t *testing.T) {
-	err := buyerEvidenceError(context.Background(), apperr.NotFound("closed"))
+	err := buyerEvidenceError(context.Background(), apperr.DeveloperOnly(apperr.KindNotFound, "closed"))
 	if apperr.KindOf(err) != apperr.KindNotFound || !strings.Contains(err.Error(), "找不到要檢舉的買家") {
 		t.Fatalf("closed target buyer must use ReportBuyerNotFound: %v", err)
 	}

@@ -74,7 +74,7 @@ type fakeMedia struct{}
 
 func (f *fakeMedia) Confirm(_ context.Context, _ media.Uploader, token string, _ media.Visibility) (media.ConfirmedAsset, error) {
 	if strings.HasPrefix(token, "gone") {
-		return media.ConfirmedAsset{}, apperr.FailedPrecondition("圖片已失效，請重新上傳")
+		return media.ConfirmedAsset{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "image expired")
 	}
 	return media.ConfirmedAsset{ID: uuid.NewV7(), ObjectKey: "public/" + token + ".jpg", Visibility: media.VisibilityPublic}, nil
 }

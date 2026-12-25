@@ -10,15 +10,15 @@ import (
 )
 
 func HideAdminRequired() uitext.Message {
-	return uitext.Message{Text: "缺少管理員", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "缺少管理員")
 }
 
 func HideCategoryInvalid() uitext.Message {
-	return uitext.Message{Text: "隱藏理由的類別不能用在評價", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "隱藏理由的類別不能用在評價")
 }
 
 func HideNotHidden() uitext.Message {
-	return uitext.Message{Text: "這則評價目前沒有被隱藏", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這則評價目前沒有被隱藏")
 }
 
 type HideReasonTooLongArgs struct {
@@ -26,7 +26,7 @@ type HideReasonTooLongArgs struct {
 }
 
 func HideReasonTooLong(a HideReasonTooLongArgs) uitext.Message {
-	return uitext.Message{Text: "理由不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "理由不可超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 type HideRestoreReasonArgs struct {
@@ -34,15 +34,15 @@ type HideRestoreReasonArgs struct {
 }
 
 func HideRestoreReason(a HideRestoreReasonArgs) uitext.Message {
-	return uitext.Message{Text: "還原的原因必填，不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "還原的原因必填，不可超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func HideReviewNotFound() uitext.Message {
-	return uitext.Message{Text: "找不到這則評價", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這則評價")
 }
 
 func HideSourceMismatch() uitext.Message {
-	return uitext.Message{Text: "這則評價目前的隱藏不是由這個案件造成的，不能由它還原", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這則評價目前的隱藏不是由這個案件造成的，不能由它還原")
 }
 
 type HideSourceRefTooLongArgs struct {
@@ -50,27 +50,27 @@ type HideSourceRefTooLongArgs struct {
 }
 
 func HideSourceRefTooLong(a HideSourceRefTooLongArgs) uitext.Message {
-	return uitext.Message{Text: "來源參照不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "來源參照不可超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func HideTextInvalid() uitext.Message {
-	return uitext.Message{Text: "文字不是有效的內容", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "文字不是有效的內容")
 }
 
 func ReviewAuthorInactive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your account is being deleted, so you cannot post reviews", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your account is being deleted, so you cannot post reviews")
 	}
-	return uitext.Message{Text: "帳號刪除中，無法評價", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "帳號刪除中，無法評價")
 }
 
 func ReviewContentInvalidText(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The review is not valid text", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The review is not valid text")
 	}
-	return uitext.Message{Text: "評價內容不是有效的文字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "評價內容不是有效的文字")
 }
 
 type ReviewContentTooLongArgs struct {
@@ -80,105 +80,105 @@ type ReviewContentTooLongArgs struct {
 func ReviewContentTooLong(l uitext.Locale, a ReviewContentTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The review cannot exceed " + strconv.Itoa(a.Max) + " characters", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The review cannot exceed "+strconv.Itoa(a.Max)+" characters")
 	}
-	return uitext.Message{Text: "評價內容不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "評價內容不可超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func ReviewFilterRatingInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The rating filter must be 0 to 5", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The rating filter must be 0 to 5")
 	}
-	return uitext.Message{Text: "評分篩選必須是 0 到 5", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "評分篩選必須是 0 到 5")
 }
 
 func ReviewItemNotInOrder(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This item is not part of the order", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This item is not part of the order")
 	}
-	return uitext.Message{Text: "這個商品不在該訂單裡", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這個商品不在該訂單裡")
 }
 
 func ReviewModerationRejected(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The content does not meet the community rules. Please edit it and try again", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The content does not meet the community rules. Please edit it and try again")
 	}
-	return uitext.Message{Text: "內容不符社群守則，請修改後再送出", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "內容不符社群守則，請修改後再送出")
 }
 
 func ReviewNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "We could not find this review", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "We could not find this review")
 	}
-	return uitext.Message{Text: "找不到這則評價", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這則評價")
 }
 
 func ReviewNotYourReview(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Only the reviewed store can reply to this review", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Only the reviewed store can reply to this review")
 	}
-	return uitext.Message{Text: "只有被評價的店家能回覆這則評價", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "只有被評價的店家能回覆這則評價")
 }
 
 func ReviewOrderItemInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The order item is invalid", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The order item is invalid")
 	}
-	return uitext.Message{Text: "訂單項目不合法", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單項目不合法")
 }
 
 func ReviewOrderNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "We could not find this order", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "We could not find this order")
 	}
-	return uitext.Message{Text: "找不到這筆訂單", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆訂單")
 }
 
 func ReviewOrderRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The order number is required", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The order number is required")
 	}
-	return uitext.Message{Text: "訂單編號必填", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訂單編號必填")
 }
 
 func ReviewOrderUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "We could not check the order right now. Please try again later", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "We could not check the order right now. Please try again later")
 	}
-	return uitext.Message{Text: "暫時無法確認訂單，請稍後再試", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "暫時無法確認訂單，請稍後再試")
 }
 
 func ReviewRatingInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The rating must be 1 to 5", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The rating must be 1 to 5")
 	}
-	return uitext.Message{Text: "評分必須是 1 到 5", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "評分必須是 1 到 5")
 }
 
 func ReviewReplyInvalidText(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The reply is not valid text", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The reply is not valid text")
 	}
-	return uitext.Message{Text: "回覆不是有效的文字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "回覆不是有效的文字")
 }
 
 func ReviewReplyRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The reply is required", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The reply is required")
 	}
-	return uitext.Message{Text: "回覆內容必填", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "回覆內容必填")
 }
 
 type ReviewReplyTooLongArgs struct {
@@ -188,25 +188,25 @@ type ReviewReplyTooLongArgs struct {
 func ReviewReplyTooLong(l uitext.Locale, a ReviewReplyTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The reply cannot exceed " + strconv.Itoa(a.Max) + " characters", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The reply cannot exceed "+strconv.Itoa(a.Max)+" characters")
 	}
-	return uitext.Message{Text: "回覆不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "回覆不可超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func ReviewStagedTokenBlank(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "An image reference cannot be blank", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "An image reference cannot be blank")
 	}
-	return uitext.Message{Text: "附圖不可為空白", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "附圖不可為空白")
 }
 
 func ReviewStagedTokenDuplicate(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The same image cannot be attached twice", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The same image cannot be attached twice")
 	}
-	return uitext.Message{Text: "附圖不可重複", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "附圖不可重複")
 }
 
 type ReviewStoreIdsInvalidArgs struct {
@@ -216,9 +216,9 @@ type ReviewStoreIdsInvalidArgs struct {
 func ReviewStoreIdsInvalid(l uitext.Locale, a ReviewStoreIdsInvalidArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Provide 1 to " + strconv.Itoa(a.Max) + " positive store IDs", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Provide 1 to "+strconv.Itoa(a.Max)+" positive store IDs")
 	}
-	return uitext.Message{Text: "店家必須是 1 到 " + strconv.Itoa(a.Max) + " 個正整數", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家必須是 1 到 "+strconv.Itoa(a.Max)+" 個正整數")
 }
 
 type ReviewTooManyImagesArgs struct {
@@ -228,7 +228,7 @@ type ReviewTooManyImagesArgs struct {
 func ReviewTooManyImages(l uitext.Locale, a ReviewTooManyImagesArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "You can attach at most " + strconv.Itoa(a.Max) + " images", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "You can attach at most "+strconv.Itoa(a.Max)+" images")
 	}
-	return uitext.Message{Text: "附圖最多 " + strconv.Itoa(a.Max) + " 張", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "附圖最多 "+strconv.Itoa(a.Max)+" 張")
 }

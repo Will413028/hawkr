@@ -36,7 +36,7 @@ func searchInput(buyer int64, request uuid.UUID) run.SubmitInput {
 	in.CheckRequest = func(ctx context.Context, q *store.Queries) error {
 		_, err := q.GetRequestForBuyer(ctx, store.GetRequestForBuyerParams{ID: request, BuyerID: &buyer})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("找不到這個需求")
+			return apperr.DeveloperOnly(apperr.KindNotFound, "requirement not found")
 		}
 		return err
 	}

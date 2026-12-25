@@ -174,3 +174,19 @@ type RemediationUnavailableCooldownArgs struct{ Time string } // 已格式化的
 ```
 
 ---
+
+## 錯誤句
+
+規則與理由在 ADR `docs/adr/2026-12-24-user-errors-from-text-catalogs.md`。
+
+- **放哪裡**：使用者碰得到的錯誤句放在發出錯誤的模組的 `internal/text/{zh-TW.json,en.json}`；`internal/httpapi` 自己的句子與每個 `ErrorReason` 的句子放在 `backend/internal/httpapi/internal/text`；跨端通用句放在共用目錄。只有後台看得到的放 `staff` 段（只有 `zh-TW`）。只有程式寫錯才會出現的錯誤不進目錄，用英文開發者訊息。
+- **怎麼用**：改 JSON 後在 `backend/` 跑 `make uitext`，以生成的函式取得 `uitext.Message`，傳給 `apperr.ForUser`、`apperr.UserViolation`、`rpc.UserError`、`rpc.UserFieldError`。轉送別的錯誤用 `ForwardAsInvalidInput`、`ViolationFor`，不讀出字串再包一次。
+- **誰能建立 `uitext.Message`**：
+
+  | 函式 | 呼叫者 |
+  |---|---|
+  | `uitext.CatalogMessage` | 只有生成檔 |
+  | `uitext.StoredContent` | 只有公告 registry（內容取自資料庫） |
+  | `uitext.TestMessage` | 只有測試 |
+
+  欄位是私有的，以 `String()`、`Lang()` 讀取；空值 `uitext.Message{}` 表示沒有句子。`internal/arch` 守住呼叫者限制，以及開發者入口不收使用者句與漢字。

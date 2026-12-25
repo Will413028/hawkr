@@ -51,7 +51,7 @@ func storeIn(status seller.Status) seller.Store {
 
 func openStore() seller.Store   { return storeIn(seller.Active) }
 func closedStore() seller.Store { return storeIn(seller.Closed) }
-func notFound() error           { return apperr.NotFound("店家不存在") }
+func notFound() error           { return apperr.DeveloperOnly(apperr.KindNotFound, "store not found") }
 
 func failureReasonOf(d DelegationDenial) string { return DenialCodes()[d] }
 
@@ -160,7 +160,7 @@ func TestDelegatedReadRecordsDenialsAndSkipsTheRead(t *testing.T) {
 func TestDelegatedReadRecordsAFailedRowNamingTheResource(t *testing.T) {
 	reveal := DelegatedMethod{Capability: CapabilityOrdersRead, Action: AuditOrderPIIReveal, Resource: ResourceOrder}
 	view := DelegatedMethod{Capability: CapabilityOrdersRead, Action: AuditOrderRead, Resource: ResourceOrder}
-	boom := apperr.NotFound("not found")
+	boom := apperr.DeveloperOnly(apperr.KindNotFound, "not found")
 	for name, method := range map[string]DelegatedMethod{"查詢": view, "揭露": reveal} {
 		rec := &recorder{}
 		err := newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, method, CapabilityOrdersRead), "O9",
@@ -286,7 +286,7 @@ func TestRecordDelegatedFailureAndReplayEachWriteOneRow(t *testing.T) {
 	op := uuid.New()
 	w := DelegatedWrite{RequestID: op, ResourceName: "預覽"}
 	c := caller(DelegationActive, writeMethod, CapabilityPostsWrite)
-	m.RecordDelegatedFailure(t.Context(), c, w, apperr.VersionConflict("version conflict"))
+	m.RecordDelegatedFailure(t.Context(), c, w, apperr.DeveloperOnly(apperr.KindVersionConflict, "version conflict"))
 	if err := m.RecordDelegatedReplay(t.Context(), c, w); err != nil {
 		t.Fatal(err)
 	}
@@ -374,17 +374,17 @@ func TestEveryDenialHasAFailureCode(t *testing.T) {
 }
 
 func TestFailureReasonOfClassifiesTheCause(t *testing.T) {
-	wrapped := fmt.Errorf("wrap: %w", apperr.VersionConflict("stale version"))
+	wrapped := fmt.Errorf("wrap: %w", apperr.DeveloperOnly(apperr.KindVersionConflict, "stale version"))
 	for name, tc := range map[string]struct {
 		err  error
 		want string
 	}{
 		"denial":              {model.DenyDeveloper(model.DenialSessionRevoked, "x"), "SESSION_REVOKED"},
 		"business reason":     {wrapped, "VERSION_CONFLICT"},
-		"not found":           {apperr.NotFound("x"), "NOT_FOUND"},
-		"invalid input":       {apperr.InvalidInput("x"), "INVALID_INPUT"},
-		"failed precondition": {apperr.FailedPrecondition("x"), "FAILED_PRECONDITION"},
-		"unavailable":         {apperr.Unavailable("x"), "UNAVAILABLE"},
+		"not found":           {apperr.DeveloperOnly(apperr.KindNotFound, "x"), "NOT_FOUND"},
+		"invalid input":       {apperr.DeveloperOnly(apperr.KindInvalidInput, "x"), "INVALID_INPUT"},
+		"failed precondition": {apperr.DeveloperOnly(apperr.KindFailedPrecondition, "x"), "FAILED_PRECONDITION"},
+		"unavailable":         {apperr.DeveloperOnly(apperr.KindUnavailable, "x"), "UNAVAILABLE"},
 		"plain error":         {errors.New("boom"), FailureReasonInternal},
 		"nil":                 {nil, FailureReasonInternal},
 	} {

@@ -71,8 +71,8 @@ func TestOwnDocumentEndpointAuthorizesAccountsAndMapsErrorsWithoutLeaking(t *tes
 	}{
 		"missing in media": {fmt.Errorf("x：%w", model.ErrFileMissing), 404, "ERROR"},
 		"not secure":       {fmt.Errorf("x：%w", media.ErrNotSecure), 404, "ERROR"},
-		"not found":        {apperr.NotFound("找不到這份文件"), 404, ""},
-		"forbidden":        {apperr.PermissionDenied("x"), 403, ""},
+		"not found":        {apperr.DeveloperOnly(apperr.KindNotFound, "document not found"), 404, ""},
+		"forbidden":        {apperr.DeveloperOnly(apperr.KindPermissionDenied, "x"), 403, ""},
 		"media down":       {errors.New("secret internal detail"), 500, "ERROR"},
 	} {
 		var logs strings.Builder

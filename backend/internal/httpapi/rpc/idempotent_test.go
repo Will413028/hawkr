@@ -121,7 +121,7 @@ func TestIdempotencyErrorsCarryTheirOwnSentencePerLocale(t *testing.T) {
 
 func TestAReplayedBusinessErrorComesBackAsTheFirstConnectError(t *testing.T) {
 	s := &stubStore{}
-	first := apperr.VersionConflict("the product was modified").WithReason(apperr.ReasonVersionConflict)
+	first := apperr.DeveloperOnly(apperr.KindVersionConflict, "the product was modified").WithReason(apperr.ReasonVersionConflict)
 	_, info, err := Idempotent(context.Background(), s, idemKey(), nil, newString,
 		func(context.Context) (*wrapperspb.StringValue, error) { return nil, first })
 	if !errors.Is(err, first) || info.Replayed {
@@ -139,15 +139,15 @@ func TestAReplayedBusinessErrorComesBackAsTheFirstConnectError(t *testing.T) {
 
 func TestOnlyBusinessErrorsAreKept(t *testing.T) {
 	c := errorCodec{ctx: context.Background()}
-	for _, err := range []error{apperr.NotFound("x"), apperr.VersionConflict("x"), apperr.AlreadyExists("x"), apperr.FailedPrecondition("x"), apperr.PermissionDenied("x")} {
+	for _, err := range []error{apperr.DeveloperOnly(apperr.KindNotFound, "x"), apperr.DeveloperOnly(apperr.KindVersionConflict, "x"), apperr.DeveloperOnly(apperr.KindAlreadyExists, "x"), apperr.DeveloperOnly(apperr.KindFailedPrecondition, "x"), apperr.DeveloperOnly(apperr.KindPermissionDenied, "x")} {
 		if !c.Keep(err) {
 			t.Errorf("%v 應保存", err)
 		}
 	}
-	if c.Keep(NotKept(apperr.PermissionDenied("x"))) {
+	if c.Keep(NotKept(apperr.DeveloperOnly(apperr.KindPermissionDenied, "x"))) {
 		t.Error("NotKept 包起來的錯誤不應保存")
 	}
-	for _, err := range []error{apperr.InvalidInput("x"), apperr.Unavailable("x"), apperr.Unauthenticated("x"), errors.New("內部"), context.Canceled} {
+	for _, err := range []error{apperr.DeveloperOnly(apperr.KindInvalidInput, "x"), apperr.DeveloperOnly(apperr.KindUnavailable, "x"), apperr.DeveloperOnly(apperr.KindUnauthenticated, "x"), errors.New("內部"), context.Canceled} {
 		if c.Keep(err) {
 			t.Errorf("%v 不應保存", err)
 		}

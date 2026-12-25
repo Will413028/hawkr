@@ -23,9 +23,9 @@ func TestOwnerAuthorizerDeniesOnlyPermanentLossOfTheRight(t *testing.T) {
 		err    error
 		denied bool
 	}{
-		{"no right", apperr.PermissionDenied("停權"), true},
-		{"store gone", apperr.NotFound("店家已關閉"), true},
-		{"precondition missing", apperr.FailedPrecondition("等待刪除"), false},
+		{"no right", apperr.DeveloperOnly(apperr.KindPermissionDenied, "suspended"), true},
+		{"store gone", apperr.DeveloperOnly(apperr.KindNotFound, "store closed"), true},
+		{"precondition missing", apperr.DeveloperOnly(apperr.KindFailedPrecondition, "pending deletion"), false},
 		{"transient", errors.New("連線中斷"), false},
 	}
 	for _, c := range cases {

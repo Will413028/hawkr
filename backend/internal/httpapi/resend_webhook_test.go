@@ -53,8 +53,8 @@ func TestResendWebhookStatusCodes(t *testing.T) {
 		want int
 	}{
 		"接受與不處理的事件回 2xx": {nil, http.StatusNoContent},
-		"簽章或格式不合":        {apperr.InvalidInput("簽章不合"), http.StatusBadRequest},
-		"沒有設定密鑰":         {apperr.FailedPrecondition("尚未設定"), http.StatusServiceUnavailable},
+		"簽章或格式不合":        {apperr.DeveloperOnly(apperr.KindInvalidInput, "signature mismatch"), http.StatusBadRequest},
+		"沒有設定密鑰":         {apperr.DeveloperOnly(apperr.KindFailedPrecondition, "not configured"), http.StatusServiceUnavailable},
 		"其他失敗":           {errors.New("db down"), http.StatusInternalServerError},
 	} {
 		h, _ := resendRouter(&recordingResend{err: tc.err})

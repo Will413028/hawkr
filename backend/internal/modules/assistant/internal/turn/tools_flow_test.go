@@ -258,13 +258,13 @@ func TestReturnPolicyTextFollowsTheRequestLocale(t *testing.T) {
 			t.Fatal(err)
 		}
 		evs := collect(t, e, buyer, ref.TurnID, "")
-		want := text.ReturnPolicyTitle(loc).Text + "\n\n" + text.ReturnPolicyFacts(loc).Text + "\n\n" + text.ReturnPolicyClosing(loc).Text
+		want := text.ReturnPolicyTitle(loc).String() + "\n\n" + text.ReturnPolicyFacts(loc).String() + "\n\n" + text.ReturnPolicyClosing(loc).String()
 		if evs[0].Text != want {
 			t.Fatalf("%v 的退貨政策文字不符：%q", loc, evs[0].Text)
 		}
 	}
-	zh := text.ReturnPolicyFacts(uitext.ZhTW).Text
-	en := text.ReturnPolicyFacts(uitext.EN).Text
+	zh := text.ReturnPolicyFacts(uitext.ZhTW).String()
+	en := text.ReturnPolicyFacts(uitext.EN).String()
 	if zh == en || strings.ContainsAny(en, "退貨") {
 		t.Fatal("en 與 zh-TW 的退貨政策要是不同的文字")
 	}

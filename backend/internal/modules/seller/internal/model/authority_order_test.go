@@ -90,7 +90,7 @@ func TestAuthorityOrderStateAndAvailability(t *testing.T) {
 func TestEveryAuthorityOrderBlockHasADistinctSentence(t *testing.T) {
 	seen := map[string]AuthorityOrderBlock{}
 	for _, b := range AuthorityOrderBlockValues() {
-		msg := b.Text().Text
+		msg := b.Text().String()
 		if msg == "" {
 			t.Errorf("AuthorityOrderBlock %s 沒有句子", b)
 		}
@@ -99,7 +99,7 @@ func TestEveryAuthorityOrderBlockHasADistinctSentence(t *testing.T) {
 		}
 		seen[msg] = b
 	}
-	if AuthorityOrderBlock("UNKNOWN").Text().Text != "" {
+	if AuthorityOrderBlock("UNKNOWN").Text().String() != "" {
 		t.Error("不認得的原因不得有句子")
 	}
 }
@@ -201,7 +201,7 @@ func TestAuthorityOrderAvailabilityCells(t *testing.T) {
 			t.Errorf("%s：hold=%v", name, c.o.HoldActive(now))
 		}
 		for _, b := range append(append(a.Complete, a.Revoke...), a.RecordNotice[1]...) {
-			if b.Text().Text == "" {
+			if b.Text().String() == "" {
 				t.Errorf("%s：原因 %s 沒有句子", name, b)
 			}
 		}

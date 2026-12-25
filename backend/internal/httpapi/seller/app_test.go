@@ -250,7 +250,7 @@ func TestApplyStoreForwardsUnrecognizedAgreementKindsAsInvalid(t *testing.T) {
 }
 
 func TestApplyStoreErrorsAndMissingPrincipal(t *testing.T) {
-	m := &fakeModule{applyErr: apperr.InvalidInputOn([]string{"StoreName"}, "店名必填")}
+	m := &fakeModule{applyErr: apperr.DeveloperOnly(apperr.KindInvalidInput, "store name is required").On("StoreName")}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	_, err := h.ApplyStore(accountContext(7), connect.NewRequest(&pb.ApplyStoreRequest{}))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -451,7 +451,7 @@ func TestGetMyStoreOpeningMapsTheModuleAnswer(t *testing.T) {
 		t.Fatalf("for=%d got=%v", m.openingFor, got.Msg)
 	}
 	for i, u := range got.Msg.GetUnavailabilities() {
-		if u.GetReason() != want[i] || u.GetMessage().GetLocale() != "zh-TW" || u.GetMessage().GetMessage() != unavailable[i].Blocker.Text(uitext.ZhTW).Text || u.GetMessage().GetMessage() == "" {
+		if u.GetReason() != want[i] || u.GetMessage().GetLocale() != "zh-TW" || u.GetMessage().GetMessage() != unavailable[i].Blocker.Text(uitext.ZhTW).String() || u.GetMessage().GetMessage() == "" {
 			t.Fatalf("unavailabilities[%d]=%v", i, u)
 		}
 	}

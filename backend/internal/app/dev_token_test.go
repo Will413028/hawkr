@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -17,7 +18,7 @@ type fakeDevSessions struct {
 
 func (f *fakeDevSessions) DevSession(_ context.Context, id int64) (string, error) {
 	if !f.live[id] {
-		return "", apperr.NotFound("帳號 %d 不存在", id)
+		return "", apperr.DeveloperOnly(apperr.KindNotFound, fmt.Sprintf("account %d does not exist", id))
 	}
 	return "tok-for-account", nil
 }

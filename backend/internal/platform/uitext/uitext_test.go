@@ -210,20 +210,20 @@ func TestFormatDateTimeIsTaipeiMinutes(t *testing.T) {
 
 func TestCommonErrorReportsTheResolvedLocale(t *testing.T) {
 	zh, ok := For(ZhTW).CommonError("UNAUTHENTICATED")
-	if !ok || zh.Locale != ZhTW || zh.Text == "" {
+	if !ok || zh.Lang() != ZhTW || zh.String() == "" {
 		t.Fatalf("zh-TW：%+v %v", zh, ok)
 	}
 	en, ok := For(EN).CommonError("UNAUTHENTICATED")
 	if !ok {
 		t.Fatal("en 缺字時要退回 zh-TW 的文字")
 	}
-	if en.Text == zh.Text && en.Locale != ZhTW {
-		t.Errorf("en 退回 zh-TW 的文字，locale 卻標成 %q", en.Locale)
+	if en.String() == zh.String() && en.Lang() != ZhTW {
+		t.Errorf("en 退回 zh-TW 的文字，locale 卻標成 %q", en.Lang())
 	}
-	if en.Text != zh.Text && en.Locale != EN {
-		t.Errorf("en 有自己的文字，locale 卻標成 %q", en.Locale)
+	if en.String() != zh.String() && en.Lang() != EN {
+		t.Errorf("en 有自己的文字，locale 卻標成 %q", en.Lang())
 	}
-	if staff, _ := Staff().CommonError("UNAUTHENTICATED"); staff.Locale != ZhTW {
+	if staff, _ := Staff().CommonError("UNAUTHENTICATED"); staff.Lang() != ZhTW {
 		t.Errorf("staff 只有 zh-TW：%+v", staff)
 	}
 }

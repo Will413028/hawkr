@@ -449,7 +449,7 @@ func TestKindsAreIntersectedWithThePermissionsOfTheCaller(t *testing.T) {
 }
 
 func TestModuleErrorsAreMappedByTheirCategory(t *testing.T) {
-	_, err := list(t, newAdmin(&fakeLister{err: apperr.InvalidInput("x")}), asOwner, &adminpb.ListReviewQueueRequest{})
+	_, err := list(t, newAdmin(&fakeLister{err: apperr.DeveloperOnly(apperr.KindInvalidInput, "x")}), asOwner, &adminpb.ListReviewQueueRequest{})
 	wantInvalid(t, "模組的 InvalidInput", err)
 	if _, err := list(t, newAdmin(&fakeLister{err: errors.New("boom")}), asOwner, &adminpb.ListReviewQueueRequest{}); connect.CodeOf(err) != connect.CodeInternal {
 		t.Errorf("沒有分類的錯誤：%v", err)

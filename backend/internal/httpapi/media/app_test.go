@@ -24,6 +24,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type fakeUploads struct {
@@ -168,9 +169,9 @@ func TestModuleErrorsAreMapped(t *testing.T) {
 		err  error
 		code connect.Code
 	}{
-		"InvalidInput":       {apperr.InvalidInputOn([]string{"size"}, "太大"), connect.CodeInvalidArgument},
-		"NotFound":           {apperr.NotFound("找不到這筆上傳"), connect.CodeNotFound},
-		"FailedPrecondition": {apperr.FailedPrecondition("這筆上傳已過期"), connect.CodeFailedPrecondition},
+		"InvalidInput":       {apperr.ForUser(apperr.KindInvalidInput, uitext.TestMessage(uitext.ZhTW, "太大")).On("size"), connect.CodeInvalidArgument},
+		"NotFound":           {apperr.ForUser(apperr.KindNotFound, uitext.TestMessage(uitext.ZhTW, "找不到這筆上傳")), connect.CodeNotFound},
+		"FailedPrecondition": {apperr.ForUser(apperr.KindFailedPrecondition, uitext.TestMessage(uitext.ZhTW, "這筆上傳已過期")), connect.CodeFailedPrecondition},
 	}
 	for name, c := range cases {
 		e := newEnv(t, newApp(&fakeUploads{err: c.err}, nil, nil))
@@ -200,7 +201,7 @@ func TestModuleErrorsAreMapped(t *testing.T) {
 }
 
 func TestExpiredCompleteIsFailedPreconditionNotNotFound(t *testing.T) {
-	e := newEnv(t, newApp(&fakeUploads{err: apperr.FailedPrecondition("這筆上傳已過期")}, nil, nil))
+	e := newEnv(t, newApp(&fakeUploads{err: apperr.DeveloperOnly(apperr.KindFailedPrecondition, "upload expired")}, nil, nil))
 	_, err := e.client.CompleteUpload(t.Context(), signedIn(&pb.CompleteUploadRequest{StagedToken: token}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("過期：%v", err)

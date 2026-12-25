@@ -57,7 +57,7 @@ type fakeBuyers struct{ missing bool }
 
 func (f fakeBuyers) CurrentBuyerID(context.Context, int64) (int64, error) {
 	if f.missing {
-		return 0, apperr.NotFound("沒有買家身分")
+		return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer identity")
 	}
 	return 7, nil
 }
@@ -73,7 +73,7 @@ func (f fakeMessages) MessageParties(_ context.Context, id uuid.UUID) (im.Conver
 	}
 	p, ok := f.parties[id]
 	if !ok {
-		return im.ConversationParties{}, apperr.NotFound("沒有這則訊息")
+		return im.ConversationParties{}, apperr.DeveloperOnly(apperr.KindNotFound, "message not found")
 	}
 	return p, nil
 }

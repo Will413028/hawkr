@@ -332,7 +332,7 @@ type noBusiness struct{}
 
 func (noBusiness) CurrentBuyerID(context.Context, int64) (int64, error) { return 0, nil }
 func (noBusiness) CurrentStore(context.Context, int64) (seller.Store, error) {
-	return seller.Store{}, apperr.NotFound("沒有現任店家")
+	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no current store")
 }
 
 type browser struct {

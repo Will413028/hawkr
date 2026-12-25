@@ -32,7 +32,7 @@ type closedBuyers struct{ closed map[int64]bool }
 
 func (c closedBuyers) LockNotClosed(_ context.Context, id int64) error {
 	if c.closed[id] {
-		return apperr.NotFound("買家已關閉")
+		return apperr.DeveloperOnly(apperr.KindNotFound, "buyer closed")
 	}
 	return nil
 }

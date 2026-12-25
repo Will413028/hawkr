@@ -85,7 +85,7 @@ func TestCreateMeasureOnAClosedStoreIsFailedPreconditionWithOneSentenceEverywher
 	if !slices.Equal(closed.CreateMeasure, []StoreActionUnavailableReason{StoreReasonStoreClosed}) {
 		t.Fatalf("create measure reasons=%v", closed.CreateMeasure)
 	}
-	want := StoreActionUnavailableText(StoreReasonStoreClosed, StoreActionCreateMeasure).Text
+	want := StoreActionUnavailableText(StoreReasonStoreClosed, StoreActionCreateMeasure).String()
 	if want != "店家已關閉，不能建立警告、停權或風險措施。" {
 		t.Fatalf("核可的句子：%q", want)
 	}
@@ -93,10 +93,10 @@ func TestCreateMeasureOnAClosedStoreIsFailedPreconditionWithOneSentenceEverywher
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), want) {
 		t.Fatalf("CreateMeasure：%v", err)
 	}
-	if got := CaseBlockStoreClosed.Text(CaseActionCreateMeasure).Text; got != want {
+	if got := CaseBlockStoreClosed.Text(CaseActionCreateMeasure).String(); got != want {
 		t.Fatalf("案件的原因句 %q", got)
 	}
-	if got := ReportBlockStoreClosed.Text().Text; got != want {
+	if got := ReportBlockStoreClosed.Text().String(); got != want {
 		t.Fatalf("通報的原因句 %q", got)
 	}
 }

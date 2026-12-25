@@ -221,7 +221,7 @@ func (m *Model) goFunc(g *goGen, b *strings.Builder, f *Func) {
 		fail = `return Message{}`
 	}
 	retExpr := func(expr, loc string) string {
-		message := g.qual + "Message{Text: " + expr + ", Locale: " + g.qual + localeConst(loc) + "}"
+		message := g.qual + "CatalogMessage(" + g.qual + localeConst(loc) + ", " + expr + ")"
 		if goReturnsOK(f) {
 			return "return " + message + ", true"
 		}
@@ -326,7 +326,7 @@ func (m *Model) EmitModule(mm *ModuleModel) ([]byte, error) {
 			body.WriteString("}\n\n")
 		}
 		msg := func(loc string) string {
-			return "uitext.Message{Text: " + g.compile(k.Msgs[loc].AST.Nodes, loc, ps) + ", Locale: uitext." + localeConst(loc) + "}"
+			return "uitext.CatalogMessage(uitext." + localeConst(loc) + ", " + g.compile(k.Msgs[loc].AST.Nodes, loc, ps) + ")"
 		}
 		if k.Staff {
 			fmt.Fprintf(&body, "func %s(%s) uitext.Message {\nreturn %s\n}\n\n", name, sig, msg(m.Config.SourceLocale))

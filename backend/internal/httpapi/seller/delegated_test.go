@@ -37,7 +37,7 @@ func (s *delegatedSessions) TouchDelegation(context.Context, uuid.UUID) error { 
 
 func (s *delegatedSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, adminID int64) (moddelegation.DelegationSession, error) {
 	if id != uuid.MustParse(delegatedRef) || adminID != 31 {
-		return moddelegation.DelegationSession{}, apperr.NotFound("找不到指定的代行工作階段")
+		return moddelegation.DelegationSession{}, apperr.DeveloperOnly(apperr.KindNotFound, "delegation session not found")
 	}
 	return moddelegation.DelegationSession{
 		ID: uuid.MustParse(delegatedRef), Status: moddelegation.DelegationActive, Capabilities: s.caps,
@@ -49,7 +49,7 @@ func (s *delegatedSessions) OwnDelegationSession(_ context.Context, id uuid.UUID
 func (s *delegatedSessions) AuthorizeDelegated(_ context.Context, c moddelegation.DelegatedCaller) error {
 	if !slices.Contains(c.Session.Capabilities, c.Method.Capability) {
 		s.denied = append(s.denied, string(c.Method.Action))
-		return apperr.PermissionDenied("此工作階段未取得執行該操作的能力")
+		return apperr.DeveloperOnly(apperr.KindPermissionDenied, "session lacks the capability")
 	}
 	return nil
 }

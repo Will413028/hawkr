@@ -315,7 +315,7 @@ func TestProspectStateCommandsRequireAnEtagExceptRestore(t *testing.T) {
 }
 
 func TestProspectVersionConflictPassesThroughAsTheModuleClassified(t *testing.T) {
-	m := &prospectModule{err: apperr.VersionConflict("the prospect was modified")}
+	m := &prospectModule{err: apperr.DeveloperOnly(apperr.KindVersionConflict, "the prospect was modified")}
 	h := prospectHandler(t, m)
 	_, err := h.ArchiveProspect(adminCtx(1), connect.NewRequest(&adminpb.ArchiveProspectRequest{Id: "9", Etag: "1"}))
 	var ae *apperr.Error
@@ -325,7 +325,7 @@ func TestProspectVersionConflictPassesThroughAsTheModuleClassified(t *testing.T)
 }
 
 func TestProspectModuleErrorsWithReasonPassThroughUnchanged(t *testing.T) {
-	matched := apperr.FailedPrecondition("prospect match found").WithReason(apperr.ReasonProspectMatchFound).WithMetadata("prospectIds", "3,7,12")
+	matched := apperr.DeveloperOnly(apperr.KindFailedPrecondition, "prospect match found").WithReason(apperr.ReasonProspectMatchFound).WithMetadata("prospectIds", "3,7,12")
 	m := &prospectModule{err: matched}
 	h := prospectHandler(t, m)
 	valid := &adminpb.CreateProspectRequest{Prospect: &adminpb.Prospect{DisplayName: "x", VendorType: adminpb.VendorType_VENDOR_TYPE_INDIVIDUAL}}
@@ -570,7 +570,7 @@ func TestMarkProspectsDistinctUsesTheCallingAdminAndValidatesIDs(t *testing.T) {
 	if m.calls != calls {
 		t.Fatal("被拒絕的請求不能呼叫模組")
 	}
-	m.err = apperr.InvalidInputOn([]string{"SecondID"}, "不能把業者標記成與自己不是同一家")
+	m.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "a prospect cannot be distinct from itself").On("SecondID")
 	_, err := h.MarkProspectsDistinct(adminCtx(42), connect.NewRequest(&adminpb.MarkProspectsDistinctRequest{FirstProspectId: "9", SecondProspectId: "9"}))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput {

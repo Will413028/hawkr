@@ -125,7 +125,7 @@ func TestEveryRenderableValueHasEnglishText(t *testing.T) {
 				t.Errorf("政策分類 %s 的 en 通知含中文：%q", c, got.Body)
 			}
 		}
-		if l, err := categoryLabel(uitext.EN, c); err != nil || l.Locale != uitext.EN {
+		if l, err := categoryLabel(uitext.EN, c); err != nil || l.Lang() != uitext.EN {
 			t.Errorf("categoryLabel(en, %s) = %+v（%v）", c, l, err)
 		}
 	}

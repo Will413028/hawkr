@@ -430,7 +430,7 @@ func TestKYCResponseCarriesNoInputOnlyFieldsAndNoObjectKeys(t *testing.T) {
 }
 
 func TestSubmitKYCPassesTheGenericIdentityErrorThroughUnchanged(t *testing.T) {
-	generic := apperr.FailedPrecondition("無法通過認證，請聯絡客服")
+	generic := apperr.DeveloperOnly(apperr.KindFailedPrecondition, "identity verification failed")
 	m := &kycModule{submitErr: generic}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	req := connect.NewRequest(&pb.SubmitKYCRequest{Etag: "2", AcceptedAgreements: []*pb.AgreementAcceptance{
@@ -519,7 +519,7 @@ func TestLookupBusinessRegistrationDistinguishesNotFoundFromUnavailable(t *testi
 	if err != nil || notFound.GetRegistration() != nil {
 		t.Fatalf("查無：resp=%v err=%v", notFound, err)
 	}
-	if _, err := lookup(t, &lookupModule{err: apperr.Unavailable("暫時無法使用")}, "33330333"); apperr.KindOf(err) != apperr.KindUnavailable {
+	if _, err := lookup(t, &lookupModule{err: apperr.DeveloperOnly(apperr.KindUnavailable, "temporarily unavailable")}, "33330333"); apperr.KindOf(err) != apperr.KindUnavailable {
 		t.Fatalf("不可用：err=%v", err)
 	}
 	if _, err := lookup(t, &lookupModule{err: errors.New("boom")}, "33330333"); apperr.KindOf(err) != apperr.KindInternal {

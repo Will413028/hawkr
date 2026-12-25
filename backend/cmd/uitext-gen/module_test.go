@@ -73,15 +73,15 @@ func TestModuleEnglishOverridesAndPlural(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := string(out[moduleDir+"/text_gen.go"])
-	for _, want := range []string{"case uitext.EN:", `uitext.Message{Text: "This measure was revoked", Locale: uitext.EN}`, "uitext.PluralCategory(uitext.EN, a.Days)"} {
+	for _, want := range []string{"case uitext.EN:", `uitext.CatalogMessage(uitext.EN, "This measure was revoked")`, "uitext.PluralCategory(uitext.EN, a.Days)"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("text_gen.go 缺 %q", want)
 		}
 	}
-	if strings.Contains(src, `uitext.Message{Text: "這筆措施已撤銷", Locale: uitext.EN}`) {
+	if strings.Contains(src, `uitext.CatalogMessage(uitext.EN, "這筆措施已撤銷")`) {
 		t.Error("zh-TW 的文字不能標成 en")
 	}
-	if !strings.Contains(src, `uitext.Message{Text: "解除請求目前在冷卻期內，" + a.Time + " 後可再提出", Locale: uitext.ZhTW}`) {
+	if !strings.Contains(src, `uitext.CatalogMessage(uitext.ZhTW, "解除請求目前在冷卻期內，"+a.Time+" 後可再提出")`) {
 		t.Errorf("en 缺字的句子要標 zh-TW\n%s", src)
 	}
 }
@@ -112,7 +112,7 @@ func TestModuleStaffSentences(t *testing.T) {
 	for _, want := range []string{
 		"func TerminationEffect(a TerminationEffectArgs) uitext.Message",
 		"Days int",
-		`uitext.Message{Text: "建立後 " + strconv.Itoa(a.Days) + " 天生效", Locale: uitext.ZhTW}`,
+		`uitext.CatalogMessage(uitext.ZhTW, "建立後 "+strconv.Itoa(a.Days)+" 天生效")`,
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("text_gen.go 缺 %q\n%s", want, src)

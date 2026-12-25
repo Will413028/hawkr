@@ -56,7 +56,7 @@ func (m *appModule) IssueAppNonce(context.Context) (string, time.Time, error) {
 func (m *appModule) ConsumeAppNonce(_ context.Context, nonce string) error {
 	m.consumed = append(m.consumed, nonce)
 	if !m.nonces[nonce] {
-		return apperr.Unauthenticated("nonce 已失效")
+		return apperr.DeveloperOnly(apperr.KindUnauthenticated, "nonce expired")
 	}
 	delete(m.nonces, nonce)
 	return nil
@@ -115,7 +115,7 @@ func (m *appModule) RevokeSession(_ context.Context, accountID int64, id identit
 			return nil
 		}
 	}
-	return apperr.NotFound("session 不存在")
+	return apperr.DeveloperOnly(apperr.KindNotFound, "session not found")
 }
 
 func (m *appModule) CurrentSuspension(context.Context, int64) (identity.AccountSuspension, bool, error) {
@@ -333,7 +333,7 @@ func TestExchangeIdTokenRefusesIncompleteRequests(t *testing.T) {
 func TestExchangeIdTokenPassesTheModulesLoginRefusals(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
-	e.m.loginErr = apperr.Unauthenticated("這個登入身分的帳號已刪除")
+	e.m.loginErr = apperr.DeveloperOnly(apperr.KindUnauthenticated, "the account of this identity is deleted")
 	if _, err := e.public.ExchangeIdToken(t.Context(), exchangeRequest(pb.LoginProvider_LOGIN_PROVIDER_GOOGLE, "good-token", "nonce-1")); apperr.KindOf(err) != apperr.KindUnauthenticated {
 		t.Fatalf("err = %v，預期 Unauthenticated", err)
 	}
@@ -385,7 +385,7 @@ func TestLinkIdentityLinksToTheCallersAccount(t *testing.T) {
 func TestLinkIdentityConflictCarriesTheReason(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
-	e.m.linkErr = apperr.AlreadyExists("x").WithReason(apperr.ReasonIdentityAlreadyLinked)
+	e.m.linkErr = apperr.DeveloperOnly(apperr.KindAlreadyExists, "x").WithReason(apperr.ReasonIdentityAlreadyLinked)
 	req := connect.NewRequest(&pb.LinkIdentityRequest{Provider: pb.LoginProvider_LOGIN_PROVIDER_GOOGLE, IdToken: "good-token", Nonce: "nonce-1"})
 	_, err := e.app.LinkIdentity(callerContext(t, 42, uuid.New(), rpc.CredentialCookie), req)
 	var ae *apperr.Error
@@ -714,7 +714,7 @@ func TestGetSessionLeavesTheAvatarUnsetWithoutOne(t *testing.T) {
 func TestGetSessionSucceedsWithoutDisplayDataWhenTheBuyerReadFails(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
-	e.profiles.err = apperr.Unavailable("buyer down")
+	e.profiles.err = apperr.DeveloperOnly(apperr.KindUnavailable, "buyer down")
 	resp, err := e.app.GetSession(callerContext(t, 42, uuid.New(), rpc.CredentialCookie), connect.NewRequest(&pb.GetSessionRequest{}))
 	if err != nil {
 		t.Fatalf("GetSession failed with the buyer read: %v", err)
@@ -730,7 +730,7 @@ func TestGetSessionSucceedsWithoutDisplayDataWhenTheBuyerReadFails(t *testing.T)
 func TestGetSessionTreatsAClosedBuyerRecordAsExpected(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
-	e.profiles.err = apperr.NotFound("buyer closed")
+	e.profiles.err = apperr.DeveloperOnly(apperr.KindNotFound, "buyer closed")
 	resp, err := e.app.GetSession(callerContext(t, 42, uuid.New(), rpc.CredentialCookie), connect.NewRequest(&pb.GetSessionRequest{}))
 	if err != nil {
 		t.Fatalf("GetSession failed with the closed buyer record: %v", err)
@@ -778,7 +778,7 @@ func TestSetContactEmailPassesTheInputAndMapsTheField(t *testing.T) {
 	if !slices.Equal(e.m.setCalls, []string{"me@example.com"}) {
 		t.Errorf("模組收到 %v", e.m.setCalls)
 	}
-	e.m.contactErr = apperr.InvalidInputOn([]string{"Email"}, "bad")
+	e.m.contactErr = apperr.DeveloperOnly(apperr.KindInvalidInput, "bad").On("Email")
 	_, err = e.app.SetContactEmail(callerContext(t, 42, uuid.New(), rpc.CredentialBearer), connect.NewRequest(&pb.SetContactEmailRequest{Email: "x"}))
 	if err == nil {
 		t.Fatal("模組的錯誤要原樣回傳")
@@ -808,7 +808,7 @@ func TestGetSessionCarriesTheSuspensionCategoryAndReason(t *testing.T) {
 func TestGetSessionKeepsTheSuspensionTimeWhenTheRecordCannotBeRead(t *testing.T) {
 	t.Parallel()
 	e := newAppEnv(t)
-	e.m.suspensionErr = apperr.Unavailable("identity down")
+	e.m.suspensionErr = apperr.DeveloperOnly(apperr.KindUnavailable, "identity down")
 	at := appNow.Add(-time.Hour)
 	ctx := rpc.WithSuspension(callerContext(t, 42, uuid.New(), rpc.CredentialCookie), at)
 	resp, err := e.app.GetSession(ctx, connect.NewRequest(&pb.GetSessionRequest{}))

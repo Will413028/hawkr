@@ -111,27 +111,34 @@
 - Connect code 表示類別，依 gRPC 的判準選：重試這一次就可能成功用 `unavailable`，要重讀再重做修改用 `aborted`，要等狀態被修正用 `failed_precondition`。
 - details 只用 `google/rpc/error_details.proto` 的標準型別，每種最多一個：
   - `ErrorInfo`：client 需要在同一個 code 底下分支時才帶；`reason` 是 `hawkr.common.<版本>.ErrorReason` 的值名（不加前綴），`domain` 是 `hawkr`，`metadata` 放 client 需要的動態值，key 是 lowerCamelCase，清單的值以逗號連接、由小到大排列（例如 `PROSPECT_MATCH_FOUND` 的 `prospectIds`）。client 依它做事的 reason 只搭配 4xx 的 code。
-  - `LocalizedMessage`（`zh-TW`）：伺服器給使用者的文字，只從這裡來。
-  - `BadRequest`：`invalid_argument` 能歸到欄位時，`field` 是請求訊息的 proto 路徑，每個違規帶 `localized_message`。模組以自己輸入的欄位名回報（`apperr` 的 `InvalidInputOn`、`InvalidInputFields`，欄位只能在建立錯誤時給），欄位名與請求欄位同名時 interceptor 自動對應（不必列）；只有名稱不同時 handler 才以 `rpc.WithFieldPaths` 明列對應，明列的優先於自動對應；對應不到的欄位不送出，interceptor 以 error 等級記 log。repeated 欄位裡單一元素的問題，`field` 帶索引（AIP-193，例如 `evidence_staged_tokens[1]`），模組回報 `X[i]`，`FieldPaths` 要明列 repeated 目標，每個 repeated 欄位只列一筆（key `X[]`、value 以 `[]` 結尾，例如 `"EvidenceTokens[]": "evidence_staged_tokens[]"`），沒有明列的索引欄位（單值欄位被回報成 `Reason[2]`）當成對應不到；`CheckFieldPaths` 以 descriptor 驗證帶 `[]` 的每一段都是 repeated 欄位；整個欄位的問題（張數上限）不帶索引（模組回報 `X`），由同一筆 `X[]` 對應（去掉結尾的 `[]`，例如 `evidence_staged_tokens`），不必另列不帶 `[]` 的 key。
+  - `LocalizedMessage`：伺服器給使用者的文字，只從這裡來，句子出自文字目錄、語系依請求（目錄缺該語系時退回 `zh-TW`，`locale` 標實際的語系）。沒有使用者句的錯誤不帶，client 顯示該 code 的通用句。
+  - `BadRequest`：`invalid_argument` 能歸到欄位時，`field` 是請求訊息的 proto 路徑，每個違規帶 `localized_message`。模組以自己輸入的欄位名回報（`apperr` 錯誤的 `On`、`WithViolations`；各欄位句子不同時用 `UserViolation`、`DeveloperViolation`），欄位名與請求欄位同名時 interceptor 自動對應（不必列）；只有名稱不同時 handler 才以 `rpc.WithFieldPaths` 明列對應，明列的優先於自動對應；對應不到的欄位不送出，interceptor 以 error 等級記 log。repeated 欄位裡單一元素的問題，`field` 帶索引（AIP-193，例如 `evidence_staged_tokens[1]`），模組回報 `X[i]`，`FieldPaths` 要明列 repeated 目標，每個 repeated 欄位只列一筆（key `X[]`、value 以 `[]` 結尾，例如 `"EvidenceTokens[]": "evidence_staged_tokens[]"`），沒有明列的索引欄位（單值欄位被回報成 `Reason[2]`）當成對應不到；`CheckFieldPaths` 以 descriptor 驗證帶 `[]` 的每一段都是 repeated 欄位；整個欄位的問題（張數上限）不帶索引（模組回報 `X`），由同一筆 `X[]` 對應（去掉結尾的 `[]`，例如 `evidence_staged_tokens`），不必另列不帶 `[]` 的 key。
   - `RetryInfo`：伺服器知道多久之後能重試時（入口的限流、驗證碼的冷卻）。
 - `message` 給開發者看，client 不顯示、不解析。trace id 在回應的 `X-Trace-Id` header。
 - 每個錯誤回應有一筆 log：interceptor 記它經手的；connect-go 在 interceptor 之前就回的錯誤（請求無法解碼、超過大小上限）由 HTTP 層的 `rpc.LogUnhandled` 補上。
-- 單體的轉換點（`backend/internal/httpapi/rpc`）只轉換模組的 `apperr` 與傳輸層以 `rpc.Error` 建立的錯誤，其他一律 `internal`（訊息固定、細節只進 log），下游回的 Connect 錯誤也不例外：
+- 單體的轉換點（`backend/internal/httpapi/rpc`）只轉換模組的 `apperr` 與傳輸層以 `rpc.UserError`、`rpc.DeveloperError` 等建立的錯誤，其他一律 `internal`（訊息固定、細節只進 log），下游回的 Connect 錯誤也不例外：
 
-  | 模組錯誤（apperr） | Connect | details |
+  | `apperr.Kind` | Connect | details（`LocalizedMessage` 依下面的規則） |
   |---|---|---|
-  | `InvalidInput` | `invalid_argument` | `LocalizedMessage`；有欄位時加 `BadRequest` |
-  | `NotFound` | `not_found` | `LocalizedMessage` |
-  | `VersionConflict` | `aborted` | `ErrorInfo{VERSION_CONFLICT}`、`LocalizedMessage` |
-  | `AlreadyExists` | `already_exists` | 模組帶的原因（以 key 建立時是 `VERSION_CONFLICT`）、`LocalizedMessage` |
-  | `FailedPrecondition` | `failed_precondition` | `LocalizedMessage`；模組帶原因時加 `ErrorInfo`（例如 `PROSPECT_MATCH_FOUND`、`SELLER_REQUIREMENT_MISSING`，metadata 放 client 要的動態值） |
-  | `Unauthenticated` | `unauthenticated` | `LocalizedMessage`（例如登入用的 token 無效） |
-  | `PermissionDenied` | `permission_denied` | `LocalizedMessage`（例如帳號已停權）；賣家停權加 `ErrorInfo{SELLER_SUSPENDED}` |
-  | `Unavailable` | `unavailable` | `LocalizedMessage`（例如沒有設定的登入方式） |
-  | `ResourceExhausted` | `resource_exhausted` | `LocalizedMessage`；知道多久後能再試時加 `RetryInfo` |
+  | `KindInvalidInput` | `invalid_argument` | 有欄位時加 `BadRequest` |
+  | `KindNotFound` | `not_found` | |
+  | `KindVersionConflict` | `aborted` | `ErrorInfo{VERSION_CONFLICT}`（建立時自動帶） |
+  | `KindAlreadyExists` | `already_exists` | 模組帶的原因 |
+  | `KindFailedPrecondition` | `failed_precondition` | 模組帶原因時加 `ErrorInfo`（例如 `PROSPECT_MATCH_FOUND`、`SELLER_REQUIREMENT_MISSING`，metadata 放 client 要的動態值） |
+  | `KindUnauthenticated` | `unauthenticated` | |
+  | `KindPermissionDenied` | `permission_denied` | 賣家停權加 `ErrorInfo{SELLER_SUSPENDED}` |
+  | `KindUnavailable` | `unavailable` | |
+  | `KindResourceExhausted` | `resource_exhausted` | 知道多久後能再試時加 `RetryInfo` |
   | 沒有分類 | `internal` | 無 |
   | （interceptor）沒有身分 | `unauthenticated` | `LocalizedMessage` |
   | （interceptor）身分不符 | `permission_denied` | `LocalizedMessage` |
+
+  模組錯誤只有兩個建立入口，`LocalizedMessage` 由入口與 reason 決定：
+
+  - `apperr.ForUser(kind, uitext.Message)`：使用者碰得到的錯誤。`LocalizedMessage` 是傳入的目錄句（帶 reason 時也是）。
+  - `apperr.DeveloperOnly(kind, "English")`：只有程式寫錯才會發生的錯誤。英文訊息只進 `message`、`FieldViolation.description` 與 log。帶 reason 時 `LocalizedMessage` 是該 reason 的目錄句；沒有 reason 時不帶，client 顯示通用句。
+  - 欄位違規一律帶 `localized_message`：欄位自己的使用者句；沒有時用該錯誤 reason 的句子，再沒有用該 code 的通用句。
+  - handler 用 `rpc.UserError`、`rpc.UserFieldError`（使用者句）與 `rpc.DeveloperError`、`rpc.DeveloperFieldError`（英文開發者訊息）。
 
 - 入口的中介層在 interceptor 之前擋下的請求（限流、認證時問不到資料庫、不是允許的後台帳號）由 connect-go 的 `ErrorWriter` 寫出 Connect 的錯誤（`rpc.RetryLater`、`rpc.UserError`），不帶 `ErrorInfo`。
 - 冪等（AIP-155）：寫入帶 `request_id`（UUIDv4），伺服器只在 API 層有一個冪等層（D79；ADR `2026-12-11-single-store-scoped-idempotency-layer.md`），模組層不另存鍵或雜湊。鍵的範圍是（被操作的店家、方法全名、`request_id`），與呼叫者無關；存第一次的回應與可重播的業務錯誤（連同錯誤種類與 reason），保存 24 小時。同鍵內容不同回 `INVALID_ARGUMENT`＋`IDEMPOTENCY_KEY_REUSED`，同鍵仍在處理中回 `ABORTED`＋`REQUEST_IN_PROGRESS`（帶 `RetryInfo`）。驗證失敗與內部錯誤不存。

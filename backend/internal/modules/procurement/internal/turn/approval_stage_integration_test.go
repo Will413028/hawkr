@@ -58,8 +58,8 @@ func (f *fixture) approve(ttl time.Duration, state string) uuid.UUID {
 }
 
 func TestPlannerStageFollowsTheUnexpiredPendingApproval(t *testing.T) {
-	approved := text.ReplyApprovalComplete(uitext.ZhTW).Text
-	reconfirm := text.ReplyReconfirmWarning(uitext.ZhTW).Text
+	approved := text.ReplyApprovalComplete(uitext.ZhTW).String()
+	reconfirm := text.ReplyReconfirmWarning(uitext.ZhTW).String()
 	for _, tc := range []struct {
 		name      string
 		ttl       time.Duration
@@ -98,7 +98,7 @@ func TestPlannerStageIsStaleWhenTheApprovalIsOnAnEarlierRevision(t *testing.T) {
 	f.approve(time.Hour, "PENDING")
 	f.runTurn(`{"spec":"米白"}`)
 	reply := f.runTurn(`{}`)
-	if !strings.Contains(reply, text.ReplyReconfirmWarning(uitext.ZhTW).Text) {
+	if !strings.Contains(reply, text.ReplyReconfirmWarning(uitext.ZhTW).String()) {
 		t.Errorf("核准在舊版上，要請買家重新確認：%q", reply)
 	}
 }

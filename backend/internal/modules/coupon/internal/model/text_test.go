@@ -51,11 +51,11 @@ func checkBothLocales(t *testing.T, name string, f func(uitext.Locale) uitext.Me
 	t.Helper()
 	for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
 		m := f(l)
-		if m.Text == "" {
+		if m.String() == "" {
 			t.Errorf("%s：語系 %v 的句子是空的", name, l)
 		}
-		if m.Locale != l {
-			t.Errorf("%s：語系 %v 缺字，回的是 %v", name, l, m.Locale)
+		if m.Lang() != l {
+			t.Errorf("%s：語系 %v 缺字，回的是 %v", name, l, m.Lang())
 		}
 	}
 }
@@ -96,7 +96,7 @@ func TestEveryReasonHasExactlyOneSentenceSource(t *testing.T) {
 func TestContractReasonErrorsCarryAnEnglishDeveloperMessage(t *testing.T) {
 	err := Precondition(uitext.WithLocale(context.Background(), uitext.ZhTW), ReasonIssueLimitReached)
 	var ae *apperr.Error
-	if !errors.As(err, &ae) || ae.Message != "coupon: issue limit reached" || ReasonOf(err) != ReasonIssueLimitReached {
+	if !errors.As(err, &ae) || ae.Message() != "coupon: issue limit reached" || ReasonOf(err) != ReasonIssueLimitReached {
 		t.Errorf("err = %v reason=%q", err, ReasonOf(err))
 	}
 }

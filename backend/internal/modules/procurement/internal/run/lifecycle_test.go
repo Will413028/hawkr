@@ -282,7 +282,7 @@ func TestSettleOutcomeDistinguishesBuyerCancelShutdownAndPipelineFailure(t *test
 func TestClaimResultSkipsRunsThatCannotBeClaimedIncludingDeletedOnes(t *testing.T) {
 	for name, err := range map[string]error{
 		"已終結": ErrRunTerminal, "已被領走": &InvalidTransitionError{From: StatusRunning, To: StatusRunning},
-		"已被刪除": apperr.NotFound("找不到這個 run"),
+		"已被刪除": apperr.DeveloperOnly(apperr.KindNotFound, "run not found"),
 	} {
 		if claimed, ret := claimResult(err); claimed || ret != nil {
 			t.Errorf("%s：claimResult = %v, %v，要略過且不回錯誤", name, claimed, ret)

@@ -243,7 +243,7 @@ func TestSD24ProductIsVerifiedOnWrite(t *testing.T) {
 	if got := mustV[social.Post](t)(f.module.OwnPost(ctx, storeID, p.ID)); got.ProductID == nil {
 		t.Fatal("讀取時不重驗商品")
 	}
-	f.products.err = apperr.Unavailable("商品服務停擺")
+	f.products.err = apperr.DeveloperOnly(apperr.KindUnavailable, "product service down")
 	if _, err := f.module.CreatePost(ctx, st, social.CreatePostInput{Body: "x", ProductID: id(p7)}, nil); kindOf(err) != apperr.KindUnavailable {
 		t.Fatalf("查詢失敗要回錯誤：%v", err)
 	}

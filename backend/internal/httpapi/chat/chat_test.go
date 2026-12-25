@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 const (
@@ -135,7 +136,7 @@ func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID int64) (int64, 
 		return id, nil
 	}
 	if accountID != callerAccount {
-		return 0, apperr.NotFound("no buyer")
+		return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 	}
 	return callerBuyer, nil
 }
@@ -153,7 +154,7 @@ type fakeStores struct {
 
 func (f *fakeStores) CurrentStore(context.Context, int64) (seller.Store, error) {
 	if f.own == nil {
-		return seller.Store{}, apperr.NotFound("no store")
+		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return *f.own, nil
 }
@@ -465,7 +466,7 @@ func TestOwnershipDerivationNeitherSideAndMissingConversationAreIndistinguishabl
 	neither := newEnv(t, ownStore())
 	neither.reads.parties = im.ConversationParties{BuyerID: otherBuyerID, StoreID: otherStoreID}
 	missing := newEnv(t, ownStore())
-	missing.reads.partiesErr = apperr.NotFound("模組自己的找不到句")
+	missing.reads.partiesErr = apperr.ForUser(apperr.KindNotFound, uitext.TestMessage(uitext.ZhTW, "模組自己的找不到句"))
 	var msgs []string
 	for name, e := range map[string]*env{"兩邊都不是": neither, "不存在": missing} {
 		for method, call := range map[string]func() error{
@@ -589,14 +590,14 @@ func TestSendMessageMapsModuleReasonsToTheContractReasons(t *testing.T) {
 		code   connect.Code
 		reason string
 	}{
-		{"自己傳給自己", withReason(apperr.InvalidInput("developer message"), im.ReasonSelfMessageNotAllowed), connect.CodeInvalidArgument, "SELF_MESSAGE_NOT_ALLOWED"},
-		{"店家停權", withReason(apperr.PermissionDenied("developer message"), im.ReasonSellerSuspended), connect.CodePermissionDenied, "SELLER_SUSPENDED"},
-		{"停業", withReason(apperr.FailedPrecondition("developer message"), im.ReasonStoreClosed), connect.CodeFailedPrecondition, "STORE_CLOSED"},
-		{"封鎖", withReason(apperr.FailedPrecondition("developer message"), im.ReasonChatBlocked), connect.CodeFailedPrecondition, "CHAT_BLOCKED"},
-		{"對方已刪除", withReason(apperr.FailedPrecondition("developer message"), im.ReasonReceiverDeleted), connect.CodeFailedPrecondition, "RECEIVER_DELETED"},
-		{"詞典拒絕不帶 reason", withReason(apperr.InvalidInputOn([]string{"Text"}, "不合規"), im.ReasonModerationRejected), connect.CodeInvalidArgument, ""},
-		{"找不到對方不帶 reason", apperr.NotFound("找不到對方"), connect.CodeNotFound, ""},
-		{"暫時無法驗證", apperr.Unavailable("稍後再試"), connect.CodeUnavailable, ""},
+		{"自己傳給自己", withReason(apperr.DeveloperOnly(apperr.KindInvalidInput, "developer message"), im.ReasonSelfMessageNotAllowed), connect.CodeInvalidArgument, "SELF_MESSAGE_NOT_ALLOWED"},
+		{"店家停權", withReason(apperr.DeveloperOnly(apperr.KindPermissionDenied, "developer message"), im.ReasonSellerSuspended), connect.CodePermissionDenied, "SELLER_SUSPENDED"},
+		{"停業", withReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "developer message"), im.ReasonStoreClosed), connect.CodeFailedPrecondition, "STORE_CLOSED"},
+		{"封鎖", withReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "developer message"), im.ReasonChatBlocked), connect.CodeFailedPrecondition, "CHAT_BLOCKED"},
+		{"對方已刪除", withReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "developer message"), im.ReasonReceiverDeleted), connect.CodeFailedPrecondition, "RECEIVER_DELETED"},
+		{"詞典拒絕不帶 reason", withReason(apperr.DeveloperOnly(apperr.KindInvalidInput, "content rejected").On("Text"), im.ReasonModerationRejected), connect.CodeInvalidArgument, ""},
+		{"找不到對方不帶 reason", apperr.DeveloperOnly(apperr.KindNotFound, "counterpart not found"), connect.CodeNotFound, ""},
+		{"暫時無法驗證", apperr.DeveloperOnly(apperr.KindUnavailable, "try again later"), connect.CodeUnavailable, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -613,14 +614,14 @@ func TestSendMessageMapsModuleReasonsToTheContractReasons(t *testing.T) {
 func TestModuleFieldErrorsMapToTheRequestFields(t *testing.T) {
 	for module, want := range map[string]string{"Text": "content.text", "StagedToken": "content.image_staged_token", "RequestID": "request_id", "Type": "content"} {
 		e := newEnv(t, ownStore())
-		e.writes.err = apperr.InvalidInputOn([]string{module}, "x")
+		e.writes.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On(module)
 		_, err := e.app.SendMessage(signedIn(), connect.NewRequest(&pb.SendMessageRequest{ConversationId: convID.String(), RequestId: reqID, Content: text("x")}))
 		if badField(err) != want {
 			t.Errorf("%s 要指向 %s：%q", module, want, badField(err))
 		}
 	}
 	e := newEnv(t, ownStore())
-	e.writes.err = apperr.InvalidInputOn([]string{"CounterpartID"}, "x")
+	e.writes.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On("CounterpartID")
 	if _, err := e.app.SendMessageToStore(signedIn(), connect.NewRequest(&pb.SendMessageToStoreRequest{StoreId: "99", RequestId: reqID, Content: text("x")})); badField(err) != "store_id" {
 		t.Errorf("CounterpartID 要指向 store_id：%v", err)
 	}
@@ -903,7 +904,7 @@ func TestPresenceValidatesCountAndFormatAndPropagatesNotFound(t *testing.T) {
 		if err := call(ids[:im.MaxPresenceConversations]); err != nil {
 			t.Errorf("%s 剛好 50 個：%v", name, err)
 		}
-		e.reads.err = apperr.NotFound("不是自己的對話")
+		e.reads.err = apperr.DeveloperOnly(apperr.KindNotFound, "not your conversation")
 		if err := call(ids[:2]); codeOf(err) != connect.CodeNotFound {
 			t.Errorf("%s 不是自己的對話整個請求 not_found：%v", name, err)
 		}
@@ -1069,7 +1070,7 @@ func TestGetStoreConversationByBuyerValidatesTheBuyerIDAndMapsModuleNotFound(t *
 	if len(e.reads.calls) != 0 {
 		t.Errorf("驗證失敗不得呼叫模組：%v", e.reads.calls)
 	}
-	e.reads.err = apperr.NotFound("沒有對話")
+	e.reads.err = apperr.DeveloperOnly(apperr.KindNotFound, "no conversation")
 	if _, err := e.app.GetStoreConversationByBuyer(signedIn(), connect.NewRequest(&pb.GetStoreConversationByBuyerRequest{BuyerId: "5"})); codeOf(err) != connect.CodeNotFound {
 		t.Errorf("沒有對話：%v", err)
 	}
@@ -1079,9 +1080,9 @@ func TestGetStoreConversationByBuyerValidatesTheBuyerIDAndMapsModuleNotFound(t *
 	}
 	noStore := newEnv(t, nil)
 	closed := newEnv(t, ownStore())
-	closed.reads.err = apperr.NotFound("店家已關閉的模組句")
+	closed.reads.err = apperr.ForUser(apperr.KindNotFound, uitext.TestMessage(uitext.ZhTW, "店家已關閉的模組句"))
 	missing := newEnv(t, ownStore())
-	missing.reads.err = apperr.NotFound("另一句")
+	missing.reads.err = apperr.ForUser(apperr.KindNotFound, uitext.TestMessage(uitext.ZhTW, "另一句"))
 	want := req(missing)
 	for name, err := range map[string]error{"沒有店": req(noStore), "店家關閉": req(closed)} {
 		if codeOf(err) != connect.CodeNotFound || err.Error() != want.Error() || reasonOf(err) != reasonOf(want) {

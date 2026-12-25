@@ -31,12 +31,12 @@ type refundingModule struct {
 
 func (m *refundingModule) RefundSellerOrder(_ context.Context, in modordering.RefundSellerOrderInput) (modordering.SellerRefund, error) {
 	m.sellerRefundIn = &in
-	return modordering.SellerRefund{}, apperr.InvalidInputOn([]string{"refund_amount"}, "over").WithReason(apperr.ReasonRefundAmountExceeded)
+	return modordering.SellerRefund{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "over").On("refund_amount").WithReason(apperr.ReasonRefundAmountExceeded)
 }
 
 func (m *refundingModule) RejectReturnRequest(_ context.Context, storeID int64, _ uuid.UUID, _ string) error {
 	m.rejected = append(m.rejected, storeID)
-	return apperr.FailedPrecondition("no").WithReason(apperr.ReasonReturnRejectionNotAllowed)
+	return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "no").WithReason(apperr.ReasonReturnRejectionNotAllowed)
 }
 
 func TestAfterSaleWritesUseTheContractCapabilityAndParseTheirInput(t *testing.T) {
@@ -155,7 +155,7 @@ func (m *approvingModule) ApproveReturnRequest(_ context.Context, in modordering
 
 func TestApproveReturnRequestPassesTheReturnLabelWithTheActingAccount(t *testing.T) {
 	f := newQueryFixture(t)
-	m := &approvingModule{err: apperr.InvalidInputOn([]string{"return_label.tracking_no"}, "追蹤號碼必填")}
+	m := &approvingModule{err: apperr.DeveloperOnly(apperr.KindInvalidInput, "tracking number is required").On("return_label.tracking_no")}
 	f.app.m = m
 	request := &pb.ApproveReturnRequestRequest{
 		ReturnRequestId: uuid.NewV7().String(),

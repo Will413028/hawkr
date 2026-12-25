@@ -244,7 +244,7 @@ func TestQuotaExhaustedCarriesReasonAndMetadata(t *testing.T) {
 }
 
 func TestRetiredStoreIsNeverCharged(t *testing.T) {
-	r := newRig(apperr.NotFound("店家已退場"), image())
+	r := newRig(apperr.DeveloperOnly(apperr.KindNotFound, "store retired"), image())
 	_, err := r.svc.Transform(context.Background(), input())
 	if kind, _ := reasonOf(t, err); kind != apperr.KindPermissionDenied {
 		t.Fatalf("err = %v", err)

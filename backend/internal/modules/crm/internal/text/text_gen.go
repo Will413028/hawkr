@@ -12,17 +12,17 @@ import (
 func CrmCustomerNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Customer not found", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Customer not found")
 	}
-	return uitext.Message{Text: "找不到這位客戶", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這位客戶")
 }
 
 func CrmCustomerTypeInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The customer type is not valid", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The customer type is not valid")
 	}
-	return uitext.Message{Text: "客戶分類不合法", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "客戶分類不合法")
 }
 
 type CrmStoreIdsInvalidArgs struct {
@@ -32,9 +32,9 @@ type CrmStoreIdsInvalidArgs struct {
 func CrmStoreIdsInvalid(l uitext.Locale, a CrmStoreIdsInvalidArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Stores must be 1 to " + strconv.Itoa(a.Max) + " positive integers", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Stores must be 1 to "+strconv.Itoa(a.Max)+" positive integers")
 	}
-	return uitext.Message{Text: "店家必須是 1 到 " + strconv.Itoa(a.Max) + " 個正整數", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家必須是 1 到 "+strconv.Itoa(a.Max)+" 個正整數")
 }
 
 type CrmTagNameInvalidArgs struct {
@@ -44,9 +44,9 @@ type CrmTagNameInvalidArgs struct {
 func CrmTagNameInvalid(l uitext.Locale, a CrmTagNameInvalidArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "A tag name must be 1 to " + strconv.Itoa(a.Max) + " characters and cannot be only whitespace", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "A tag name must be 1 to "+strconv.Itoa(a.Max)+" characters and cannot be only whitespace")
 	}
-	return uitext.Message{Text: "標籤名稱必須是 1 到 " + strconv.Itoa(a.Max) + " 個字，且不可只有空白", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "標籤名稱必須是 1 到 "+strconv.Itoa(a.Max)+" 個字，且不可只有空白")
 }
 
 type CrmTagNamesInvalidArgs struct {
@@ -56,15 +56,15 @@ type CrmTagNamesInvalidArgs struct {
 func CrmTagNamesInvalid(l uitext.Locale, a CrmTagNamesInvalidArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Add between 1 and " + strconv.Itoa(a.Max) + " tags at a time", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Add between 1 and "+strconv.Itoa(a.Max)+" tags at a time")
 	}
-	return uitext.Message{Text: "一次最多加上 " + strconv.Itoa(a.Max) + " 個標籤，且至少要有一個", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "一次最多加上 "+strconv.Itoa(a.Max)+" 個標籤，且至少要有一個")
 }
 
 func CrmTagNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Tag not found", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Tag not found")
 	}
-	return uitext.Message{Text: "找不到這個標籤", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個標籤")
 }

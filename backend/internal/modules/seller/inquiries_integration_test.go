@@ -363,7 +363,7 @@ func TestRecordInquiryReply(t *testing.T) {
 	}
 	_, err := f.reply(t, uuid.NewV7(), f.now)
 	wantKind(t, err, apperr.KindNotFound)
-	if ae := new(apperr.Error); !errors.As(err, &ae) || strings.TrimSpace(ae.Message) == "" {
+	if ae := new(apperr.Error); !errors.As(err, &ae) || strings.TrimSpace(ae.Message()) == "" {
 		t.Fatalf("NotFound 要帶預設文字：%v", err)
 	}
 	if got := f.inquiriesOf(t, c.ID)[0]; got.State() != InquiryStateOpen || f.count(t, "SELECT count(*) FROM seller.case_inquiry_reply_evidence") != 0 {

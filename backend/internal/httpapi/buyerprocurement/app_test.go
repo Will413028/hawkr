@@ -85,7 +85,7 @@ func (f *fakeModule) SubmitTurn(_ context.Context, in procurement.SubmitTurnInpu
 
 func (f *fakeModule) WatchRun(_ context.Context, buyer int64, runID uuid.UUID, _ string, send func(procurement.RunEvent) error) error {
 	if buyer != buyerID || runID != ownedRun {
-		return apperr.NotFound("找不到這個 run")
+		return apperr.DeveloperOnly(apperr.KindNotFound, "run not found")
 	}
 	for _, e := range f.events {
 		if err := send(e); err != nil {
@@ -97,7 +97,7 @@ func (f *fakeModule) WatchRun(_ context.Context, buyer int64, runID uuid.UUID, _
 
 func (f *fakeModule) CancelRun(_ context.Context, buyer int64, runID uuid.UUID) (procurement.CancelRunOutcome, error) {
 	if buyer != buyerID || runID != ownedRun {
-		return procurement.CancelRunOutcome{}, apperr.NotFound("找不到這個 run")
+		return procurement.CancelRunOutcome{}, apperr.DeveloperOnly(apperr.KindNotFound, "run not found")
 	}
 	return f.outcome, nil
 }
@@ -141,7 +141,7 @@ func (f *fakeModule) Rewind(_ context.Context, in procurement.RewindInput) ([]by
 
 func (f *fakeModule) GetRuntimeSnapshot(_ context.Context, buyer int64, conv uuid.UUID) (procurement.RuntimeSnapshot, error) {
 	if buyer != buyerID || conv != ownedRun {
-		return procurement.RuntimeSnapshot{}, apperr.NotFound("找不到這個對話")
+		return procurement.RuntimeSnapshot{}, apperr.DeveloperOnly(apperr.KindNotFound, "conversation not found")
 	}
 	return f.snapshot, nil
 }
@@ -274,22 +274,22 @@ func TestSubmitTurnPassesTheBuyerAndMapsModuleErrors(t *testing.T) {
 		t.Fatalf("模組收到 %+v，要買家 %d 而不是帳號 %d", m.submitted, buyerID, accountID)
 	}
 
-	m.submitErr = apperr.InvalidInputOn([]string{"Message"}, "訊息不能超過 2000 個字元")
+	m.submitErr = apperr.DeveloperOnly(apperr.KindInvalidInput, "message is too long").On("Message")
 	_, err = c.SubmitTurn(t.Context(), as(connect.NewRequest(&pb.SubmitTurnRequest{Message: "x", ClientRequestId: goodID}), accountID))
 	if got := violationFields(t, err); len(got) != 1 || got[0] != "message" {
 		t.Errorf("模組的 Message 欄位違規 = %v，要 [message]", got)
 	}
-	m.submitErr = apperr.InvalidInputOn([]string{"client_request_id"}, "同一個 client_request_id 的內容不同")
+	m.submitErr = apperr.DeveloperOnly(apperr.KindInvalidInput, "client_request_id reused with different content").On("client_request_id")
 	_, err = c.SubmitTurn(t.Context(), as(connect.NewRequest(&pb.SubmitTurnRequest{Message: "x", ClientRequestId: goodID}), accountID))
 	if got := violationFields(t, err); len(got) != 1 || got[0] != "client_request_id" {
 		t.Errorf("重送內容不同 = %v，要 [client_request_id]", got)
 	}
-	m.submitErr = apperr.FailedPrecondition("run in progress").WithReason(apperr.ReasonProcurementRunInProgress)
+	m.submitErr = apperr.DeveloperOnly(apperr.KindFailedPrecondition, "run in progress").WithReason(apperr.ReasonProcurementRunInProgress)
 	_, err = c.SubmitTurn(t.Context(), as(connect.NewRequest(&pb.SubmitTurnRequest{Message: "x", ClientRequestId: goodID}), accountID))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || reasonOf(t, err) != apperr.ReasonProcurementRunInProgress.String() {
 		t.Errorf("同需求進行中 = %v", err)
 	}
-	m.submitErr = apperr.NotFound("找不到這張需求")
+	m.submitErr = apperr.DeveloperOnly(apperr.KindNotFound, "requirement not found")
 	_, err = c.SubmitTurn(t.Context(), as(connect.NewRequest(&pb.SubmitTurnRequest{Message: "x", ClientRequestId: goodID, RequestId: goodID}), accountID))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("別人的需求 = %v，要 NOT_FOUND", err)
@@ -310,7 +310,7 @@ func TestResumeRunMapsNestedAnswerFieldPaths(t *testing.T) {
 		"只有文字":  {[]string{"FreeText"}, []string{"clarification.free_text"}},
 		"選項不在卡": {[]string{"OptionID"}, []string{"clarification.option_id"}},
 	} {
-		m.resumeErr = apperr.InvalidInputOn(tc.fields, "回答不合")
+		m.resumeErr = apperr.DeveloperOnly(apperr.KindInvalidInput, "answer rejected").On(tc.fields...)
 		_, err := c.ResumeRun(t.Context(), as(connect.NewRequest(req()), accountID))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("%s：%v", name, err)
@@ -417,12 +417,12 @@ func TestStartCandidateSearchMapsErrorsAndResult(t *testing.T) {
 	if err != nil || res.Msg.GetRunId() != ownedRun.String() || res.Msg.GetCandidateSetId() == "" || res.Msg.GetStatus() != pb.RunStatus_RUN_STATUS_QUEUED {
 		t.Fatalf("結果 = %v, %v", res, err)
 	}
-	m.searchErr = apperr.InvalidInputOn([]string{"client_request_id"}, "內容不同")
+	m.searchErr = apperr.DeveloperOnly(apperr.KindInvalidInput, "content differs").On("client_request_id")
 	_, err = c.StartCandidateSearch(t.Context(), as(connect.NewRequest(&pb.StartCandidateSearchRequest{RequestId: ownedRun.String(), ClientRequestId: goodID}), accountID))
 	if got := violationFields(t, err); len(got) != 1 || got[0] != "client_request_id" {
 		t.Errorf("欄位 = %v", got)
 	}
-	m.searchErr = apperr.FailedPrecondition("requirement not ready").WithReason(apperr.ReasonRequirementNotReady)
+	m.searchErr = apperr.DeveloperOnly(apperr.KindFailedPrecondition, "requirement not ready").WithReason(apperr.ReasonRequirementNotReady)
 	_, err = c.StartCandidateSearch(t.Context(), as(connect.NewRequest(&pb.StartCandidateSearchRequest{RequestId: ownedRun.String(), ClientRequestId: goodID}), accountID))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || reasonOf(t, err) != apperr.ReasonRequirementNotReady.String() {
 		t.Errorf("需求未齊備 = %v", err)
@@ -497,20 +497,20 @@ func TestSubmitTurnAcceptsAServerIssuedUUIDv7RequestID(t *testing.T) {
 
 func owned(buyer int64, id uuid.UUID, what string) error {
 	if buyer != buyerID || id != ownedRun {
-		return apperr.NotFound("找不到這個%s", what)
+		return apperr.DeveloperOnly(apperr.KindNotFound, "not found: "+what)
 	}
 	return nil
 }
 
 func (f *fakeModule) GetSnapshot(_ context.Context, buyer int64, id uuid.UUID) (procurement.RequestSnapshot, error) {
-	if err := owned(buyer, id, "需求"); err != nil {
+	if err := owned(buyer, id, "requirement"); err != nil {
 		return procurement.RequestSnapshot{}, err
 	}
 	return f.requestSnapshot, nil
 }
 
 func (f *fakeModule) GetConversationMessages(_ context.Context, buyer int64, id uuid.UUID) (procurement.ConversationMessages, error) {
-	if err := owned(buyer, id, "對話"); err != nil {
+	if err := owned(buyer, id, "conversation"); err != nil {
 		return procurement.ConversationMessages{}, err
 	}
 	return f.messages, nil
@@ -522,7 +522,7 @@ func (f *fakeModule) ListConversations(_ context.Context, _ int64, size int32, t
 }
 
 func (f *fakeModule) RenameConversation(_ context.Context, buyer int64, id uuid.UUID, title string) error {
-	if err := owned(buyer, id, "對話"); err != nil {
+	if err := owned(buyer, id, "conversation"); err != nil {
 		return err
 	}
 	f.renamed = append(f.renamed, title)
@@ -530,7 +530,7 @@ func (f *fakeModule) RenameConversation(_ context.Context, buyer int64, id uuid.
 }
 
 func (f *fakeModule) DeleteConversation(_ context.Context, buyer int64, id uuid.UUID) error {
-	if err := owned(buyer, id, "對話"); err != nil {
+	if err := owned(buyer, id, "conversation"); err != nil {
 		return err
 	}
 	f.deleted++
@@ -539,7 +539,7 @@ func (f *fakeModule) DeleteConversation(_ context.Context, buyer int64, id uuid.
 
 func (f *fakeModule) GetCandidateSearch(_ context.Context, buyer int64, request, run uuid.UUID, _ uitext.Locale) (procurement.CandidateSearch, error) {
 	if buyer != buyerID || request != ownedRun || run != ownedRun {
-		return procurement.CandidateSearch{}, apperr.NotFound("找不到這次候選搜尋")
+		return procurement.CandidateSearch{}, apperr.DeveloperOnly(apperr.KindNotFound, "candidate search not found")
 	}
 	return f.search, nil
 }
@@ -580,12 +580,12 @@ func TestToggleSelectionPassesTheBuyerAndTargetStateAndMapsErrors(t *testing.T) 
 	if len(m.toggles) != 1 || m.toggles[0].BuyerID != buyerID || !m.toggles[0].Selected || m.toggles[0].RequestID.String() != goodID {
 		t.Fatalf("模組收到 %+v", m.toggles)
 	}
-	m.toggleErr = apperr.VersionConflict("stale").WithMetadata("conflictTarget", "candidate_set")
+	m.toggleErr = apperr.DeveloperOnly(apperr.KindVersionConflict, "stale").WithMetadata("conflictTarget", "candidate_set")
 	_, err = c.ToggleSelection(t.Context(), as(connect.NewRequest(req), accountID))
 	if connect.CodeOf(err) != connect.CodeAborted || reasonOf(t, err) != apperr.ReasonVersionConflict.String() {
 		t.Errorf("過時的候選集 = %v，要 ABORTED／VERSION_CONFLICT", err)
 	}
-	m.toggleErr = apperr.NotFound("找不到")
+	m.toggleErr = apperr.DeveloperOnly(apperr.KindNotFound, "not found")
 	_, err = c.ToggleSelection(t.Context(), as(connect.NewRequest(req), accountID))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("別人的需求 = %v，要 NOT_FOUND", err)
@@ -676,17 +676,17 @@ func TestSubmitAnswerAndRewindMapModuleErrors(t *testing.T) {
 		reason string
 		fields []string
 	}{
-		"品項文字對不到唯一分類": {apperr.InvalidInputOn([]string{"FreeText"}, "請改用一般訊息"), connect.CodeInvalidArgument, "", []string{"free_text"}},
-		"選項不在問題上":     {apperr.InvalidInputOn([]string{"OptionID"}, "x"), connect.CodeInvalidArgument, "", []string{"option_id"}},
-		"單位選項":        {apperr.InvalidInputOn([]string{"UnitOptionID"}, "x"), connect.CodeInvalidArgument, "", []string{"unit_option_id"}},
-		"略過":          {apperr.InvalidInputOn([]string{"Skip"}, "x"), connect.CodeInvalidArgument, "", []string{"skip"}},
-		"欄位不能用":       {apperr.InvalidInputOn([]string{"SlotKey"}, "x"), connect.CodeInvalidArgument, "", []string{"slot_key"}},
-		"重送內容不同":      {apperr.InvalidInputOn([]string{"client_request_id"}, "x"), connect.CodeInvalidArgument, "", []string{"client_request_id"}},
-		"版本過時":        {apperr.VersionConflict("stale").WithMetadata("conflictTarget", "request_revision"), connect.CodeAborted, apperr.ReasonVersionConflict.String(), nil},
-		"待回覆的中斷":      {apperr.FailedPrecondition("approval pending").WithReason(apperr.ReasonApprovalPending), connect.CodeFailedPrecondition, apperr.ReasonApprovalPending.String(), nil},
-		"進行中的 run":    {apperr.FailedPrecondition("run in progress").WithReason(apperr.ReasonProcurementRunInProgress), connect.CodeFailedPrecondition, apperr.ReasonProcurementRunInProgress.String(), nil},
-		"沒有可倒回的內容":    {apperr.FailedPrecondition("沒有可倒回的內容"), connect.CodeFailedPrecondition, "", nil},
-		"別人的需求":       {apperr.NotFound("找不到"), connect.CodeNotFound, "", nil},
+		"品項文字對不到唯一分類": {apperr.DeveloperOnly(apperr.KindInvalidInput, "send a regular message instead").On("FreeText"), connect.CodeInvalidArgument, "", []string{"free_text"}},
+		"選項不在問題上":     {apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On("OptionID"), connect.CodeInvalidArgument, "", []string{"option_id"}},
+		"單位選項":        {apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On("UnitOptionID"), connect.CodeInvalidArgument, "", []string{"unit_option_id"}},
+		"略過":          {apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On("Skip"), connect.CodeInvalidArgument, "", []string{"skip"}},
+		"欄位不能用":       {apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On("SlotKey"), connect.CodeInvalidArgument, "", []string{"slot_key"}},
+		"重送內容不同":      {apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On("client_request_id"), connect.CodeInvalidArgument, "", []string{"client_request_id"}},
+		"版本過時":        {apperr.DeveloperOnly(apperr.KindVersionConflict, "stale").WithMetadata("conflictTarget", "request_revision"), connect.CodeAborted, apperr.ReasonVersionConflict.String(), nil},
+		"待回覆的中斷":      {apperr.DeveloperOnly(apperr.KindFailedPrecondition, "approval pending").WithReason(apperr.ReasonApprovalPending), connect.CodeFailedPrecondition, apperr.ReasonApprovalPending.String(), nil},
+		"進行中的 run":    {apperr.DeveloperOnly(apperr.KindFailedPrecondition, "run in progress").WithReason(apperr.ReasonProcurementRunInProgress), connect.CodeFailedPrecondition, apperr.ReasonProcurementRunInProgress.String(), nil},
+		"沒有可倒回的內容":    {apperr.DeveloperOnly(apperr.KindFailedPrecondition, "nothing to rewind"), connect.CodeFailedPrecondition, "", nil},
+		"別人的需求":       {apperr.DeveloperOnly(apperr.KindNotFound, "not found"), connect.CodeNotFound, "", nil},
 	} {
 		m.directErr = tc.err
 		_, errA := c.SubmitAnswer(t.Context(), as(connect.NewRequest(answer), accountID))

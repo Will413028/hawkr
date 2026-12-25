@@ -192,7 +192,7 @@ func TestApplyStoreSeparatesSuspensionFromTermination(t *testing.T) {
 	check := func(label string, err error, want apperr.Reason, text string) {
 		t.Helper()
 		var ae *apperr.Error
-		if apperr.KindOf(err) != apperr.KindFailedPrecondition || !errors.As(err, &ae) || ae.Reason != want || ae.Message != text {
+		if apperr.KindOf(err) != apperr.KindFailedPrecondition || !errors.As(err, &ae) || ae.Reason != want || ae.Message() != text {
 			t.Fatalf("%s：err=%v", label, err)
 		}
 	}
@@ -230,7 +230,7 @@ func TestApplyStoreSeparatesSuspensionFromTermination(t *testing.T) {
 	draft := f.savedDraft(t, companyDraft(other, taxIDOne))
 	_, err = f.module.SubmitKYC(ctx, SubmitKYCInput{AcceptedAgreements: CurrentKYCAcceptances(), AccountID: other, ExpectedVersion: draft.Version})
 	var ae *apperr.Error
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !errors.As(err, &ae) || ae.Reason != (apperr.Reason{}) || ae.Message != sellertext.KycIdentityNotEligible(uitext.ZhTW).String() {
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !errors.As(err, &ae) || ae.Reason != (apperr.Reason{}) || ae.Message() != sellertext.KycIdentityNotEligible(uitext.ZhTW).String() {
 		t.Fatalf("身分比對要維持通用錯誤：%v", err)
 	}
 }
@@ -534,7 +534,7 @@ func TestStoreOpeningAvailabilityIsTheSameRuleAsApplyStore(t *testing.T) {
 				t.Fatalf("StoreOpening = %+v，期望原因 %v", got, sc.want)
 			}
 			for _, u := range got.Unavailable {
-				if u.Message.Text == "" || u.Message != u.Blocker.Text(uitext.ZhTW) {
+				if u.Message.String() == "" || u.Message != u.Blocker.Text(uitext.ZhTW) {
 					t.Fatalf("原因 %s 的句子 %q 不是該原因的文字", u.Blocker, u.Message)
 				}
 			}
@@ -549,8 +549,8 @@ func TestStoreOpeningAvailabilityIsTheSameRuleAsApplyStore(t *testing.T) {
 			if !errors.As(applyErr, &ae) || apperr.KindOf(applyErr) != sc.kind || ae.Reason != sc.reason {
 				t.Fatalf("Apply 的錯誤要對應清單的第一個原因：%v", applyErr)
 			}
-			if ae.Reason == (apperr.Reason{}) && ae.Message != got.Unavailable[0].Message.Text {
-				t.Fatalf("Apply 的錯誤文字 %q 要等於可用性清單第一筆的文字 %q", ae.Message, got.Unavailable[0].Message)
+			if ae.Reason == (apperr.Reason{}) && ae.Message() != got.Unavailable[0].Message.String() {
+				t.Fatalf("Apply 的錯誤文字 %q 要等於可用性清單第一筆的文字 %q", ae.Message(), got.Unavailable[0].Message)
 			}
 		})
 	}

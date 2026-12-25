@@ -82,7 +82,7 @@ type expandParams struct {
 }
 
 func expandText(l uitext.Locale, _ expandParams) (Content, error) {
-	return Content{Title: uitext.Message{Text: "t", Locale: l}, Body: uitext.Message{Text: "b", Locale: l}}, nil
+	return Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 }
 
 var fixedAt = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
@@ -328,7 +328,7 @@ func TestSpawnRejectsAnInvalidCursorOrPageRequest(t *testing.T) {
 		"Targets 回 InvalidInput": {func() Definition[expandParams] {
 			d := broadcastDef()
 			d.Broadcast.Targets = func(context.Context, Resolver, expandParams, PageRequest) (TargetPage, error) {
-				return TargetPage{}, apperr.InvalidInput("分頁參數不合法")
+				return TargetPage{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid paging parameters")
 			}
 			return d
 		}(), PageRequest{Limit: 10}},
@@ -369,12 +369,14 @@ func TestNonPositiveIDsAndInvalidInputAreBadParams(t *testing.T) {
 	}
 	d := buyerExpandDef()
 	d.Expand = func(context.Context, Resolver, expandParams) (*Expansion, error) {
-		return nil, fmt.Errorf("解析收件人：%w", apperr.InvalidInput("id 不合法"))
+		return nil, fmt.Errorf("解析收件人：%w", apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid id"))
 	}
 	if _, _, err := Define(d).Expand(ctx, fakeResolver{}, json.RawMessage(`{}`)); !errors.Is(err, ErrBadParams) {
 		t.Errorf("Expand 回 InvalidInput：%v，預期 ErrBadParams", err)
 	}
-	d.Expand = func(context.Context, Resolver, expandParams) (*Expansion, error) { return nil, apperr.NotFound("x") }
+	d.Expand = func(context.Context, Resolver, expandParams) (*Expansion, error) {
+		return nil, apperr.DeveloperOnly(apperr.KindNotFound, "x")
+	}
 	if _, _, err := Define(d).Expand(ctx, fakeResolver{}, json.RawMessage(`{}`)); errors.Is(err, ErrBadParams) {
 		t.Errorf("Expand 回 NotFound 不是永久不合法：%v", err)
 	}

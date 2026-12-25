@@ -72,7 +72,7 @@ func TestReportEvidenceFreezeMissingMessageReturnsCatalogNotFound(t *testing.T) 
 				return err
 			})
 			var typed *apperr.Error
-			if !errors.As(err, &typed) || typed.Kind() != apperr.KindNotFound || typed.Message != "找不到這則訊息" {
+			if !errors.As(err, &typed) || typed.Kind() != apperr.KindNotFound || typed.Message() != "找不到這則訊息" {
 				t.Fatalf("missing chat message must return catalog NotFound: %v", err)
 			}
 		})

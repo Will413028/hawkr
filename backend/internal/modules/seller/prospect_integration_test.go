@@ -1757,7 +1757,7 @@ func wantTaxIDHeld(t *testing.T, err error, kind apperr.Kind, holder int64, mess
 	t.Helper()
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != kind || ae.Reason != apperr.ReasonProspectTaxIDHeld ||
-		ae.Metadata["prospectIds"] != strconv.FormatInt(holder, 10) || ae.Message != message {
+		ae.Metadata["prospectIds"] != strconv.FormatInt(holder, 10) || ae.Message() != message {
 		t.Fatalf("err=%v (kind=%v reason=%v metadata=%v), want %v PROSPECT_TAX_ID_HELD holder %d %q", err, apperr.KindOf(err), reasonOf(err), metadataOf(err), kind, holder, message)
 	}
 }

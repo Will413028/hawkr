@@ -89,7 +89,7 @@ func TestCancellationNeedsARequestIDForOwnerAndDelegate(t *testing.T) {
 
 func TestDelegatedCancellationRefusedBeforeTheWriteRecordsAFailure(t *testing.T) {
 	f := cancellingFixture(t)
-	f.delegated.deny = apperr.PermissionDenied("no")
+	f.delegated.deny = apperr.DeveloperOnly(apperr.KindPermissionDenied, "no")
 	_, err := f.client(t).CancelSellerOrder(t.Context(), delegatedRequest(cancelRequest()))
 	if connect.CodeOf(err) != connect.CodePermissionDenied || f.m.cancelCount != 0 || len(f.delegated.failures) != 1 {
 		t.Fatalf("err = %v, cancelled %d, failures %d", err, f.m.cancelCount, len(f.delegated.failures))

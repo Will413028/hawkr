@@ -105,7 +105,7 @@ func TestRefundNeedsARequestIDForOwnerAndDelegate(t *testing.T) {
 
 func TestDelegatedRefundRefusedBeforeTheWriteRecordsAFailure(t *testing.T) {
 	f, m := refundingFixture(t)
-	f.delegated.deny = apperr.PermissionDenied("no")
+	f.delegated.deny = apperr.DeveloperOnly(apperr.KindPermissionDenied, "no")
 	_, err := f.client(t).RefundSellerOrder(t.Context(), delegatedRequest(refundRequest()))
 	if connect.CodeOf(err) != connect.CodePermissionDenied || m.count != 0 || len(f.delegated.failures) != 1 {
 		t.Fatalf("err = %v, refunded %d, failures %d", err, m.count, len(f.delegated.failures))

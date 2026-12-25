@@ -46,15 +46,15 @@ func TestActionUnavailableErrorSaysTheFirstReasonText(t *testing.T) {
 				}
 				checked++
 				if len(reasons) == 0 {
-					if ae.Message == "" {
+					if ae.Message() == "" {
 						t.Errorf("%+v %s：清單為空時也要有通用文字", c, action)
 					}
 					continue
 				}
 				withReasons++
-				want := model.ActionUnavailableText(reasons[0], action).Text
-				if want == "" || ae.Message != want {
-					t.Errorf("%+v %s：錯誤文字 %q，第一個原因 %q 的文字是 %q", c, action, ae.Message, reasons[0], want)
+				want := model.ActionUnavailableText(reasons[0], action).String()
+				if want == "" || ae.Message() != want {
+					t.Errorf("%+v %s：錯誤文字 %q，第一個原因 %q 的文字是 %q", c, action, ae.Message(), reasons[0], want)
 				}
 			}
 		}

@@ -7,18 +7,14 @@ import {
 	buildCounts,
 	type Counts,
 	canUpdate,
-	collectErrorSentences,
 	collectHanLiterals,
 	compare,
 	DELEGATED_SHARED_FILES,
-	errorInventory,
 	isExcluded,
 	parseArgs,
-	parseCsv,
 	run,
 	runBaselineAgainst,
 	SCAN_ROOTS,
-	serializeCsv,
 } from "./check-hardcoded-han";
 
 const PH = "$" + "{}";
@@ -416,64 +412,5 @@ describe("features/delegated-operations 的 en 掃描範圍", () => {
 			(f) => !known.has(f) || !reachable.has(f),
 		);
 		expect(stale).toEqual([]);
-	});
-});
-
-describe("collectErrorSentences", () => {
-	it("錯誤類別、throw、錯誤回呼、錯誤欄位、驗證函式、catch 與失敗措辭都算；一般文案不算", () => {
-		const text = `export const a = () => { throw new UploadError("甲"); };
-export const b = () => setError("乙");
-export const c = { errorMessage: "丙" };
-export function validateName() { return "丁"; }
-export const d = () => { try { x(); } catch { notify("戊"); } };
-export const E = () => <p>載入失敗</p>;
-export const title = "一般標題";`;
-		expect(
-			collectErrorSentences("a.tsx", text).map((s) => [s.literal, s.context]),
-		).toEqual([
-			["甲", "new Error"],
-			["乙", "錯誤回呼"],
-			["丙", "錯誤欄位"],
-			["丁", "驗證函式"],
-			["戊", "catch"],
-			["載入失敗", "措辭"],
-		]);
-	});
-});
-
-describe("errorInventory", () => {
-	it("保留後端列與讀過的判斷，排除清單裡的句子不列", () => {
-		const sources = new Map([
-			["admin/src/a.ts", 'setError("甲"); setError("乙");'],
-		]);
-		const first = errorInventory(
-			sources,
-			[],
-			[
-				["檔案", "句子"],
-				["admin/src/a.ts", "乙"],
-			],
-		);
-		expect(first.slice(1).map((r) => [r[0], r[5], r[8]])).toEqual([
-			["admin", "甲", "staff 句"],
-		]);
-		const judged = [...(first[1] ?? [])];
-		judged.splice(7, 3, "client 寫錯", "開發者訊息", "理由, 含逗號");
-		const backend = ["backend", "x.go:1", "f", "", "c", "s", "直接"];
-		const previous = parseCsv(serializeCsv([first[0] ?? [], backend, judged]));
-		expect(errorInventory(sources, previous).slice(1, 3)).toEqual([
-			backend,
-			judged,
-		]);
-	});
-});
-
-describe("--errors", () => {
-	it("需要一個路徑", () => {
-		expect(parseArgs(["--errors", "a.csv"])).toEqual({
-			mode: "errors",
-			path: "a.csv",
-		});
-		expect(parseArgs(["--errors"])).toHaveProperty("error");
 	});
 });

@@ -29,11 +29,11 @@ func pipelineTypes(entries []Entry) []Entry {
 }
 
 func zhOnly() Content {
-	return Content{Title: uitext.Message{Text: "t", Locale: uitext.ZhTW}, Body: uitext.Message{Text: "b", Locale: uitext.ZhTW}}
+	return Content{Title: uitext.TestMessage(uitext.ZhTW, "t"), Body: uitext.TestMessage(uitext.ZhTW, "b")}
 }
 
 func mixed(l uitext.Locale) Content {
-	return Content{Title: uitext.Message{Text: "t", Locale: l}, Body: uitext.Message{Text: "b", Locale: uitext.ZhTW}, Fragments: []uitext.Message{{Text: "f", Locale: uitext.EN}}}
+	return Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(uitext.ZhTW, "b"), Fragments: []uitext.Message{uitext.TestMessage(uitext.EN, "f")}}
 }
 
 func TestRegistryHoldsTheTypesOfThisStep(t *testing.T) {
@@ -97,7 +97,7 @@ func TestEveryRegisteredTypePassesTheSelfCheck(t *testing.T) {
 func TestSelfCheckRejectsBrokenDefinitions(t *testing.T) {
 	type params struct{ ID int64 }
 	textIn := func(l uitext.Locale, _ params) (Content, error) {
-		return Content{Title: uitext.Message{Text: "t", Locale: l}, Body: uitext.Message{Text: "b", Locale: l}}, nil
+		return Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	}
 	good := func() Definition[params] {
 		return Definition[params]{
@@ -359,7 +359,7 @@ func TestAggregationKeysAreNamespacedByType(t *testing.T) {
 			AggregationKey: func(p params) string { return p.K },
 			Recipient:      func(params) Recipient { return Recipient{AccountID: 1} },
 			Text: func(l uitext.Locale, _ params) (Content, error) {
-				return Content{Title: uitext.Message{Text: "t", Locale: l}, Body: uitext.Message{Text: "b", Locale: l}}, nil
+				return Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 			},
 		})
 	}

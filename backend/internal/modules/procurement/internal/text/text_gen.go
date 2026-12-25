@@ -16,16 +16,16 @@ type AnswerReferenceImagesArgs struct {
 func AnswerReferenceImages(l uitext.Locale, a AnswerReferenceImagesArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: func() string {
+		return uitext.CatalogMessage(uitext.EN, func() string {
 			switch uitext.PluralCategory(uitext.EN, a.Count) {
 			case "one":
 				return strconv.Itoa(a.Count) + " reference image"
 			default:
 				return strconv.Itoa(a.Count) + " reference images"
 			}
-		}(), Locale: uitext.EN}
+		}())
 	}
-	return uitext.Message{Text: "參考圖 " + strconv.Itoa(a.Count) + " 張", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "參考圖 "+strconv.Itoa(a.Count)+" 張")
 }
 
 type ConfirmBudgetArgs struct {
@@ -35,9 +35,9 @@ type ConfirmBudgetArgs struct {
 func ConfirmBudget(l uitext.Locale, a ConfirmBudgetArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Ask the seller whether they can meet a unit price of NT$" + strconv.Itoa(a.Budget), Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Ask the seller whether they can meet a unit price of NT$"+strconv.Itoa(a.Budget))
 	}
-	return uitext.Message{Text: "需向賣家確認能否符合 " + strconv.Itoa(a.Budget) + " 元的單價", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "需向賣家確認能否符合 "+strconv.Itoa(a.Budget)+" 元的單價")
 }
 
 type ConfirmBudgetUnitArgs struct {
@@ -48,9 +48,9 @@ type ConfirmBudgetUnitArgs struct {
 func ConfirmBudgetUnit(l uitext.Locale, a ConfirmBudgetUnitArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Ask the seller whether they can meet a unit price of NT$" + strconv.Itoa(a.Budget) + " per " + a.Unit, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Ask the seller whether they can meet a unit price of NT$"+strconv.Itoa(a.Budget)+" per "+a.Unit)
 	}
-	return uitext.Message{Text: "需向賣家確認能否符合 " + strconv.Itoa(a.Budget) + " 元／" + a.Unit + " 的單價", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "需向賣家確認能否符合 "+strconv.Itoa(a.Budget)+" 元／"+a.Unit+" 的單價")
 }
 
 type ConfirmDeliveryAreaArgs struct {
@@ -60,9 +60,9 @@ type ConfirmDeliveryAreaArgs struct {
 func ConfirmDeliveryArea(l uitext.Locale, a ConfirmDeliveryAreaArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Ask the seller whether they deliver to " + a.Area, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Ask the seller whether they deliver to "+a.Area)
 	}
-	return uitext.Message{Text: "需向賣家確認是否配送至" + a.Area, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "需向賣家確認是否配送至"+a.Area)
 }
 
 type ConfirmDeliveryDateArgs struct {
@@ -72,9 +72,9 @@ type ConfirmDeliveryDateArgs struct {
 func ConfirmDeliveryDate(l uitext.Locale, a ConfirmDeliveryDateArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Ask the seller whether they can deliver by " + a.Date, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Ask the seller whether they can deliver by "+a.Date)
 	}
-	return uitext.Message{Text: "需向賣家確認能否於 " + a.Date + " 前到貨", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "需向賣家確認能否於 "+a.Date+" 前到貨")
 }
 
 type ConfirmQuantityArgs struct {
@@ -84,9 +84,9 @@ type ConfirmQuantityArgs struct {
 func ConfirmQuantity(l uitext.Locale, a ConfirmQuantityArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Ask the seller whether they can supply " + strconv.Itoa(a.Quantity), Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Ask the seller whether they can supply "+strconv.Itoa(a.Quantity))
 	}
-	return uitext.Message{Text: "需向賣家確認是否備有 " + strconv.Itoa(a.Quantity) + " 的供應量", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "需向賣家確認是否備有 "+strconv.Itoa(a.Quantity)+" 的供應量")
 }
 
 type ConfirmQuantityUnitArgs struct {
@@ -97,33 +97,33 @@ type ConfirmQuantityUnitArgs struct {
 func ConfirmQuantityUnit(l uitext.Locale, a ConfirmQuantityUnitArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Ask the seller whether they can supply " + strconv.Itoa(a.Quantity) + " " + a.Unit, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Ask the seller whether they can supply "+strconv.Itoa(a.Quantity)+" "+a.Unit)
 	}
-	return uitext.Message{Text: "需向賣家確認是否備有 " + strconv.Itoa(a.Quantity) + " " + a.Unit + " 的供應量", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "需向賣家確認是否備有 "+strconv.Itoa(a.Quantity)+" "+a.Unit+" 的供應量")
 }
 
 func ErrorAnswerBlank(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your answer cannot be blank.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your answer cannot be blank.")
 	}
-	return uitext.Message{Text: "回答的文字不能是空白", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "回答的文字不能是空白")
 }
 
 func ErrorAnswerExactlyOne(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Do exactly one of these: select an option, type an answer, or skip.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Do exactly one of these: select an option, type an answer, or skip.")
 	}
-	return uitext.Message{Text: "要選一個選項、輸入文字，或略過，三者恰好一個", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "要選一個選項、輸入文字，或略過，三者恰好一個")
 }
 
 func ErrorAnswerIntegerRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Enter a whole number.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Enter a whole number.")
 	}
-	return uitext.Message{Text: "要輸入整數", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "要輸入整數")
 }
 
 type ErrorAnswerTooLongArgs struct {
@@ -133,17 +133,17 @@ type ErrorAnswerTooLongArgs struct {
 func ErrorAnswerTooLong(l uitext.Locale, a ErrorAnswerTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your answer cannot be longer than " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your answer cannot be longer than "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.Message{Text: "回答的文字不能超過 " + strconv.Itoa(a.Max) + " 個字元", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "回答的文字不能超過 "+strconv.Itoa(a.Max)+" 個字元")
 }
 
 func ErrorApprovalNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This publishing confirmation could not be found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This publishing confirmation could not be found.")
 	}
-	return uitext.Message{Text: "找不到這份發布核准", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這份發布核准")
 }
 
 type ErrorBuyerNoteTooLongArgs struct {
@@ -153,73 +153,73 @@ type ErrorBuyerNoteTooLongArgs struct {
 func ErrorBuyerNoteTooLong(l uitext.Locale, a ErrorBuyerNoteTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The note can be at most " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The note can be at most "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.Message{Text: "補充說明最多 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "補充說明最多 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func ErrorCandidateNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This matching store could not be found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This matching store could not be found.")
 	}
-	return uitext.Message{Text: "找不到這個候選", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個候選")
 }
 
 func ErrorCandidateRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Select at least one store.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Select at least one store.")
 	}
-	return uitext.Message{Text: "至少要選一個候選", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "至少要選一個候選")
 }
 
 func ErrorCandidateSearchNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This store search could not be found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This store search could not be found.")
 	}
-	return uitext.Message{Text: "找不到這次候選搜尋", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這次候選搜尋")
 }
 
 func ErrorCandidateSetNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This list of matching stores could not be found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This list of matching stores could not be found.")
 	}
-	return uitext.Message{Text: "找不到這個候選集", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個候選集")
 }
 
 func ErrorConversationDeleted(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The conversation you sent this from has been deleted.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The conversation you sent this from has been deleted.")
 	}
-	return uitext.Message{Text: "這次送出的對話已經刪除", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這次送出的對話已經刪除")
 }
 
 func ErrorConversationNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This conversation could not be found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This conversation could not be found.")
 	}
-	return uitext.Message{Text: "找不到這個對話", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個對話")
 }
 
 func ErrorDeadlineInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The reply deadline is not a valid date.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The reply deadline is not a valid date.")
 	}
-	return uitext.Message{Text: "回覆期限不是合法的日期", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "回覆期限不是合法的日期")
 }
 
 func ErrorDeadlinePast(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The reply deadline cannot be earlier than today.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The reply deadline cannot be earlier than today.")
 	}
-	return uitext.Message{Text: "回覆期限不得早於今天", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "回覆期限不得早於今天")
 }
 
 type ErrorDeadlineTooFarArgs struct {
@@ -229,17 +229,17 @@ type ErrorDeadlineTooFarArgs struct {
 func ErrorDeadlineTooFar(l uitext.Locale, a ErrorDeadlineTooFarArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The reply deadline cannot be more than " + strconv.Itoa(a.Max) + " days from today.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The reply deadline cannot be more than "+strconv.Itoa(a.Max)+" days from today.")
 	}
-	return uitext.Message{Text: "回覆期限不得晚於 " + strconv.Itoa(a.Max) + " 天後", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "回覆期限不得晚於 "+strconv.Itoa(a.Max)+" 天後")
 }
 
 func ErrorDeliveryAreaRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Select a delivery area.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Select a delivery area.")
 	}
-	return uitext.Message{Text: "要選一個送達地點", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "要選一個送達地點")
 }
 
 type ErrorHandlingDaysRangeArgs struct {
@@ -250,49 +250,49 @@ type ErrorHandlingDaysRangeArgs struct {
 func ErrorHandlingDaysRange(l uitext.Locale, a ErrorHandlingDaysRangeArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Business days to ship must be from " + strconv.Itoa(a.Min) + " to " + strconv.Itoa(a.Max) + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Business days to ship must be from "+strconv.Itoa(a.Min)+" to "+strconv.Itoa(a.Max)+".")
 	}
-	return uitext.Message{Text: "出貨工作日數必須在 " + strconv.Itoa(a.Min) + " 到 " + strconv.Itoa(a.Max) + " 之間", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "出貨工作日數必須在 "+strconv.Itoa(a.Min)+" 到 "+strconv.Itoa(a.Max)+" 之間")
 }
 
 func ErrorHandlingDaysRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Enter how many business days after payment you will ship.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Enter how many business days after payment you will ship.")
 	}
-	return uitext.Message{Text: "請填寫付款後幾個工作日內出貨", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "請填寫付款後幾個工作日內出貨")
 }
 
 func ErrorInquiryNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This quote request could not be found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This quote request could not be found.")
 	}
-	return uitext.Message{Text: "找不到這筆詢價", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這筆詢價")
 }
 
 func ErrorInterruptNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This question could not be found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This question could not be found.")
 	}
-	return uitext.Message{Text: "找不到這個待回答的問題", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個待回答的問題")
 }
 
 func ErrorItemAmbiguous(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "We couldn't match this item to a single category. Describe it in a regular message instead.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "We couldn't match this item to a single category. Describe it in a regular message instead.")
 	}
-	return uitext.Message{Text: "這個品項說法對不到唯一的分類，請改用一般訊息描述", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這個品項說法對不到唯一的分類，請改用一般訊息描述")
 }
 
 func ErrorMessageEmpty(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The message cannot be empty.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The message cannot be empty.")
 	}
-	return uitext.Message{Text: "訊息不能是空的", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訊息不能是空的")
 }
 
 type ErrorMessageTooLongArgs struct {
@@ -302,17 +302,17 @@ type ErrorMessageTooLongArgs struct {
 func ErrorMessageTooLong(l uitext.Locale, a ErrorMessageTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The message cannot be longer than " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The message cannot be longer than "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.Message{Text: "訊息不能超過 " + strconv.Itoa(a.Max) + " 個字元", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訊息不能超過 "+strconv.Itoa(a.Max)+" 個字元")
 }
 
 func ErrorNothingToRewind(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "There is nothing to undo for this field.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "There is nothing to undo for this field.")
 	}
-	return uitext.Message{Text: "這個欄位沒有可以倒回的內容", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這個欄位沒有可以倒回的內容")
 }
 
 type ErrorOfferedQuantityRangeArgs struct {
@@ -322,73 +322,73 @@ type ErrorOfferedQuantityRangeArgs struct {
 func ErrorOfferedQuantityRange(l uitext.Locale, a ErrorOfferedQuantityRangeArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Supply quantity must be a whole number from 1 to " + strconv.Itoa(a.Max) + ".", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Supply quantity must be a whole number from 1 to "+strconv.Itoa(a.Max)+".")
 	}
-	return uitext.Message{Text: "供貨數量必須是 1 到 " + strconv.Itoa(a.Max) + " 的整數", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "供貨數量必須是 1 到 "+strconv.Itoa(a.Max)+" 的整數")
 }
 
 func ErrorOptionOrTextRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Select an option or type an answer.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Select an option or type an answer.")
 	}
-	return uitext.Message{Text: "要選一個選項，或輸入文字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "要選一個選項，或輸入文字")
 }
 
 func ErrorPriceOverflow(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Quantity times unit price is too large to calculate. Narrow the unit price range.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Quantity times unit price is too large to calculate. Narrow the unit price range.")
 	}
-	return uitext.Message{Text: "數量與單價相乘超出可算的範圍，請縮小單價範圍", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "數量與單價相乘超出可算的範圍，請縮小單價範圍")
 }
 
 func ErrorPriceRangeInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The expected unit price limits must be positive whole numbers, and the lower limit cannot exceed the upper limit.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The expected unit price limits must be positive whole numbers, and the lower limit cannot exceed the upper limit.")
 	}
-	return uitext.Message{Text: "預期單價的下界與上界必須是正整數，且下界不大於上界", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "預期單價的下界與上界必須是正整數，且下界不大於上界")
 }
 
 func ErrorPromisedDateInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The estimated delivery date is not a valid date.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The estimated delivery date is not a valid date.")
 	}
-	return uitext.Message{Text: "預計到貨日不是合法的日期", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "預計到貨日不是合法的日期")
 }
 
 func ErrorPublicationNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This published request could not be found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This published request could not be found.")
 	}
-	return uitext.Message{Text: "找不到這次發布", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這次發布")
 }
 
 func ErrorQuantityNotSkippable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Quantity cannot be skipped.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Quantity cannot be skipped.")
 	}
-	return uitext.Message{Text: "數量不能略過", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "數量不能略過")
 }
 
 func ErrorQuantityOrUnitRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Enter a quantity or select a unit.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Enter a quantity or select a unit.")
 	}
-	return uitext.Message{Text: "要輸入數量，或選一個單位", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "要輸入數量，或選一個單位")
 }
 
 func ErrorQuantityRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Enter a quantity.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Enter a quantity.")
 	}
-	return uitext.Message{Text: "要輸入數量", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "要輸入數量")
 }
 
 type ErrorQuoteAmountNegativeArgs struct {
@@ -398,17 +398,17 @@ type ErrorQuoteAmountNegativeArgs struct {
 func ErrorQuoteAmountNegative(l uitext.Locale, a ErrorQuoteAmountNegativeArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: a.Field + " cannot be negative.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, a.Field+" cannot be negative.")
 	}
-	return uitext.Message{Text: a.Field + "不可為負數", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, a.Field+"不可為負數")
 }
 
 func ErrorQuoteNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This quote could not be found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This quote could not be found.")
 	}
-	return uitext.Message{Text: "找不到這則回價", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這則回價")
 }
 
 type ErrorQuoteTextInvalidCharactersArgs struct {
@@ -418,9 +418,9 @@ type ErrorQuoteTextInvalidCharactersArgs struct {
 func ErrorQuoteTextInvalidCharacters(l uitext.Locale, a ErrorQuoteTextInvalidCharactersArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: a.Field + " contains characters that cannot be used.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, a.Field+" contains characters that cannot be used.")
 	}
-	return uitext.Message{Text: a.Field + "含有無法使用的字元", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, a.Field+"含有無法使用的字元")
 }
 
 type ErrorQuoteTextTooLongArgs struct {
@@ -431,49 +431,49 @@ type ErrorQuoteTextTooLongArgs struct {
 func ErrorQuoteTextTooLong(l uitext.Locale, a ErrorQuoteTextTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: a.Field + " can be at most " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, a.Field+" can be at most "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.Message{Text: a.Field + "不得超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, a.Field+"不得超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func ErrorQuoteVersionNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This version of the quote could not be found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This version of the quote could not be found.")
 	}
-	return uitext.Message{Text: "找不到這個版本的回價", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個版本的回價")
 }
 
 func ErrorRangeCurrencyMismatch(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The quote currency differs from the currency of the buyer's requested price range, so the quote cannot be submitted", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The quote currency differs from the currency of the buyer's requested price range, so the quote cannot be submitted")
 	}
-	return uitext.Message{Text: "報價的幣別與買家要求的價格範圍幣別不同，無法報價", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "報價的幣別與買家要求的價格範圍幣別不同，無法報價")
 }
 
 func ErrorReferenceImageNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This reference image could not be found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This reference image could not be found.")
 	}
-	return uitext.Message{Text: "找不到這張參考圖", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這張參考圖")
 }
 
 func ErrorReferenceImagesDuplicate(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The same reference image was added twice.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The same reference image was added twice.")
 	}
-	return uitext.Message{Text: "參考圖重複", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "參考圖重複")
 }
 
 func ErrorReferenceImagesSpecOnly(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Reference images can only be attached to the specification.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Reference images can only be attached to the specification.")
 	}
-	return uitext.Message{Text: "只有規格能附參考圖", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "只有規格能附參考圖")
 }
 
 type ErrorReferenceImagesTooManyArgs struct {
@@ -483,41 +483,41 @@ type ErrorReferenceImagesTooManyArgs struct {
 func ErrorReferenceImagesTooMany(l uitext.Locale, a ErrorReferenceImagesTooManyArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "You can attach up to " + strconv.Itoa(a.Max) + " reference images.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "You can attach up to "+strconv.Itoa(a.Max)+" reference images.")
 	}
-	return uitext.Message{Text: "參考圖最多 " + strconv.Itoa(a.Max) + " 張", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "參考圖最多 "+strconv.Itoa(a.Max)+" 張")
 }
 
 func ErrorRequestConversationNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The conversation for this request could not be found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The conversation for this request could not be found.")
 	}
-	return uitext.Message{Text: "找不到這張需求的對話", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這張需求的對話")
 }
 
 func ErrorRequestNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This request could not be found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This request could not be found.")
 	}
-	return uitext.Message{Text: "找不到這張需求", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這張需求")
 }
 
 func ErrorRunNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This task could not be found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This task could not be found.")
 	}
-	return uitext.Message{Text: "找不到這次處理", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這次處理")
 }
 
 func ErrorSubmitTooFrequent(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "You are sending too often. Please try again later.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "You are sending too often. Please try again later.")
 	}
-	return uitext.Message{Text: "送出得太頻繁，請稍後再試", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "送出得太頻繁，請稍後再試")
 }
 
 type ErrorTitleInvalidArgs struct {
@@ -527,41 +527,41 @@ type ErrorTitleInvalidArgs struct {
 func ErrorTitleInvalid(l uitext.Locale, a ErrorTitleInvalidArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The title must be 1 to " + strconv.Itoa(a.Max) + " characters with no line breaks.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The title must be 1 to "+strconv.Itoa(a.Max)+" characters with no line breaks.")
 	}
-	return uitext.Message{Text: "標題需為 1 到 " + strconv.Itoa(a.Max) + " 個字元，不含換行", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "標題需為 1 到 "+strconv.Itoa(a.Max)+" 個字元，不含換行")
 }
 
 func ErrorTooManyRuns(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "You have reached the limit of requests in progress. Wait for one to finish before sending another.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "You have reached the limit of requests in progress. Wait for one to finish before sending another.")
 	}
-	return uitext.Message{Text: "同時進行中的採購已達上限，請等目前的完成後再送出", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "同時進行中的採購已達上限，請等目前的完成後再送出")
 }
 
 func ErrorTooManyWatchers(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Too many people are watching right now. Please try again later.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Too many people are watching right now. Please try again later.")
 	}
-	return uitext.Message{Text: "目前觀看的人數太多，請稍後再試", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "目前觀看的人數太多，請稍後再試")
 }
 
 func ErrorUnitRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Select a unit.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Select a unit.")
 	}
-	return uitext.Message{Text: "要選一個單位", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "要選一個單位")
 }
 
 func ErrorValidDaysInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The quote must be valid for 7, 14, 30, 60 or 90 days.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The quote must be valid for 7, 14, 30, 60 or 90 days.")
 	}
-	return uitext.Message{Text: "報價有效天數必須是 7、14、30、60 或 90", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "報價有效天數必須是 7、14、30、60 或 90")
 }
 
 type FactPairArgs struct {
@@ -572,161 +572,161 @@ type FactPairArgs struct {
 func FactPair(l uitext.Locale, a FactPairArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: a.Label + ": " + a.Content, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, a.Label+": "+a.Content)
 	}
-	return uitext.Message{Text: a.Label + "：" + a.Content, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, a.Label+"："+a.Content)
 }
 
 func ListSeparator(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: ", ", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, ", ")
 	}
-	return uitext.Message{Text: "、", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "、")
 }
 
 func OptionDescribe(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Describe the item myself", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Describe the item myself")
 	}
-	return uitext.Message{Text: "自行描述品項", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "自行描述品項")
 }
 
 func OptionOther(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Other (type it in)", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Other (type it in)")
 	}
-	return uitext.Message{Text: "其他（自己輸入）", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "其他（自己輸入）")
 }
 
 func PromptBudgetPerUnit(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Roughly what is your budget per unit?", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Roughly what is your budget per unit?")
 	}
-	return uitext.Message{Text: "單價預算大概抓多少？", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "單價預算大概抓多少？")
 }
 
 func PromptDeliveryAddress(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Which county and district should it be delivered to?", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Which county and district should it be delivered to?")
 	}
-	return uitext.Message{Text: "要送到哪個縣市與行政區呢？", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "要送到哪個縣市與行政區呢？")
 }
 
 func PromptDeliveryDate(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "When would you like it delivered?", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "When would you like it delivered?")
 	}
-	return uitext.Message{Text: "希望什麼時候送達？", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "希望什麼時候送達？")
 }
 
 func PromptItem(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "What would you like to buy?", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "What would you like to buy?")
 	}
-	return uitext.Message{Text: "這次想採購什麼品項？", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這次想採購什麼品項？")
 }
 
 func PromptItemChoices(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "We found a few matching items. Please pick the one you mean:", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "We found a few matching items. Please pick the one you mean:")
 	}
-	return uitext.Message{Text: "找到幾個相符的品項，麻煩選一下你要的是哪一個：", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找到幾個相符的品項，麻煩選一下你要的是哪一個：")
 }
 
 func PromptItemDescribe(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "We could not find a matching item. Please describe what you need:", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "We could not find a matching item. Please describe what you need:")
 	}
-	return uitext.Message{Text: "找不到符合的品項，請描述你要的品項：", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到符合的品項，請描述你要的品項：")
 }
 
 func PromptItemGroupChoices(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The matching items fall into several categories. Which category do you mean?", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The matching items fall into several categories. Which category do you mean?")
 	}
-	return uitext.Message{Text: "相符的品項分散在幾個大類，請先選你要的是哪一類：", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "相符的品項分散在幾個大類，請先選你要的是哪一類：")
 }
 
 func PromptQuantity(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Roughly how much do you need?", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Roughly how much do you need?")
 	}
-	return uitext.Message{Text: "大概需要多少數量？", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "大概需要多少數量？")
 }
 
 func PromptSpec(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Any particular brand, model, size or colour?", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Any particular brand, model, size or colour?")
 	}
-	return uitext.Message{Text: "有指定的品牌、型號、尺寸或顏色嗎？", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "有指定的品牌、型號、尺寸或顏色嗎？")
 }
 
 func PromptUnit(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Which unit should this order use?", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Which unit should this order use?")
 	}
-	return uitext.Message{Text: "這批貨要用什麼單位計算？", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這批貨要用什麼單位計算？")
 }
 
 func QuoteFieldDeviation(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Differences from the request", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Differences from the request")
 	}
-	return uitext.Message{Text: "與需求的差異", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "與需求的差異")
 }
 
 func QuoteFieldGoodsAmount(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Goods amount", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Goods amount")
 	}
-	return uitext.Message{Text: "貨款", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "貨款")
 }
 
 func QuoteFieldShippingAmount(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Shipping fee", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Shipping fee")
 	}
-	return uitext.Message{Text: "運費", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "運費")
 }
 
 func QuoteFieldSpecNote(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Specification notes", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Specification notes")
 	}
-	return uitext.Message{Text: "規格說明", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "規格說明")
 }
 
 func QuoteFieldTermsNote(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Terms", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Terms")
 	}
-	return uitext.Message{Text: "交易條件", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "交易條件")
 }
 
 func QuoteFieldTotalAmount(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Total amount", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Total amount")
 	}
-	return uitext.Message{Text: "總金額", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "總金額")
 }
 
 type RejectBudgetRangeArgs struct {
@@ -736,33 +736,33 @@ type RejectBudgetRangeArgs struct {
 func RejectBudgetRange(l uitext.Locale, a RejectBudgetRangeArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Budget per unit must be between NT$1 and NT$" + strconv.Itoa(a.Max), Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Budget per unit must be between NT$1 and NT$"+strconv.Itoa(a.Max))
 	}
-	return uitext.Message{Text: "單價預算需介於 1 與 " + strconv.Itoa(a.Max) + " 元之間", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "單價預算需介於 1 與 "+strconv.Itoa(a.Max)+" 元之間")
 }
 
 func RejectDateFormat(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Date must be in YYYY-MM-DD format", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Date must be in YYYY-MM-DD format")
 	}
-	return uitext.Message{Text: "日期格式需為 YYYY-MM-DD", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "日期格式需為 YYYY-MM-DD")
 }
 
 func RejectDateMissingYear(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The year is missing; please add it (for example 2026-08-20)", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The year is missing; please add it (for example 2026-08-20)")
 	}
-	return uitext.Message{Text: "缺少西元年份，請補上年份（例如 2026-08-20）", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "缺少西元年份，請補上年份（例如 2026-08-20）")
 }
 
 func RejectDatePast(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The delivery date cannot be earlier than today", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The delivery date cannot be earlier than today")
 	}
-	return uitext.Message{Text: "到貨日不可早於今天", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "到貨日不可早於今天")
 }
 
 type RejectDateTooFarArgs struct {
@@ -772,25 +772,25 @@ type RejectDateTooFarArgs struct {
 func RejectDateTooFar(l uitext.Locale, a RejectDateTooFarArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The delivery date cannot be more than " + strconv.Itoa(a.Max) + " days from now", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The delivery date cannot be more than "+strconv.Itoa(a.Max)+" days from now")
 	}
-	return uitext.Message{Text: "到貨日不可超過 " + strconv.Itoa(a.Max) + " 天後", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "到貨日不可超過 "+strconv.Itoa(a.Max)+" 天後")
 }
 
 func RejectEmpty(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Empty, not used", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Empty, not used")
 	}
-	return uitext.Message{Text: "空值，未採用", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "空值，未採用")
 }
 
 func RejectQuantityNotInteger(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Please enter the quantity as a whole number", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Please enter the quantity as a whole number")
 	}
-	return uitext.Message{Text: "數量請填整數", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "數量請填整數")
 }
 
 type RejectQuantityRangeArgs struct {
@@ -800,33 +800,33 @@ type RejectQuantityRangeArgs struct {
 func RejectQuantityRange(l uitext.Locale, a RejectQuantityRangeArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Quantity must be between 1 and " + strconv.Itoa(a.Max), Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Quantity must be between 1 and "+strconv.Itoa(a.Max))
 	}
-	return uitext.Message{Text: "數量需介於 1 與 " + strconv.Itoa(a.Max) + " 之間", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "數量需介於 1 與 "+strconv.Itoa(a.Max)+" 之間")
 }
 
 func RejectResolutionNoItem(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The item is missing or was rejected, so no item category can be set", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The item is missing or was rejected, so no item category can be set")
 	}
-	return uitext.Message{Text: "品項未確定，無法指定品項分類", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "品項未確定，無法指定品項分類")
 }
 
 func RejectResolutionNoLabel(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The item category needs a name", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The item category needs a name")
 	}
-	return uitext.Message{Text: "品項分類必須有名稱", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "品項分類必須有名稱")
 }
 
 func RejectResolutionUnknownKind(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Unknown item category type", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Unknown item category type")
 	}
-	return uitext.Message{Text: "未知的品項分類類型", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "未知的品項分類類型")
 }
 
 type RejectTruncatedArgs struct {
@@ -836,9 +836,9 @@ type RejectTruncatedArgs struct {
 func RejectTruncated(l uitext.Locale, a RejectTruncatedArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Longer than " + strconv.Itoa(a.Max) + " characters, truncated", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Longer than "+strconv.Itoa(a.Max)+" characters, truncated")
 	}
-	return uitext.Message{Text: "超過 " + strconv.Itoa(a.Max) + " 字，已截斷", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "超過 "+strconv.Itoa(a.Max)+" 字，已截斷")
 }
 
 type RejectUnitNotAllowedArgs struct {
@@ -848,17 +848,17 @@ type RejectUnitNotAllowedArgs struct {
 func RejectUnitNotAllowed(l uitext.Locale, a RejectUnitNotAllowedArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Unit is not in the allowed list: " + a.Allowed, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Unit is not in the allowed list: "+a.Allowed)
 	}
-	return uitext.Message{Text: "單位不在允許清單內：" + a.Allowed, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "單位不在允許清單內："+a.Allowed)
 }
 
 func ReplyAckOptionalUnderstood(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Great, we have the main details.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Great, we have the main details.")
 	}
-	return uitext.Message{Text: "好的，主要資訊都到齊了。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "好的，主要資訊都到齊了。")
 }
 
 type ReplyAckRequiredMissingArgs struct {
@@ -868,17 +868,17 @@ type ReplyAckRequiredMissingArgs struct {
 func ReplyAckRequiredMissing(l uitext.Locale, a ReplyAckRequiredMissingArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "We still need: " + a.Missing, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "We still need: "+a.Missing)
 	}
-	return uitext.Message{Text: "還想請你補充：" + a.Missing, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "還想請你補充："+a.Missing)
 }
 
 func ReplyAckRequiredReceived(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Got your message.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Got your message.")
 	}
-	return uitext.Message{Text: "已收到你的訊息。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "已收到你的訊息。")
 }
 
 type ReplyAckRequiredRecordedArgs struct {
@@ -888,9 +888,9 @@ type ReplyAckRequiredRecordedArgs struct {
 func ReplyAckRequiredRecorded(l uitext.Locale, a ReplyAckRequiredRecordedArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Noted: " + a.Facts, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Noted: "+a.Facts)
 	}
-	return uitext.Message{Text: "已記錄：" + a.Facts, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "已記錄："+a.Facts)
 }
 
 type ReplyAdjustedWarningArgs struct {
@@ -900,41 +900,41 @@ type ReplyAdjustedWarningArgs struct {
 func ReplyAdjustedWarning(l uitext.Locale, a ReplyAdjustedWarningArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Some of what you entered was adjusted: " + a.Items, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Some of what you entered was adjusted: "+a.Items)
 	}
-	return uitext.Message{Text: "有幾個內容我調整過了：" + a.Items, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "有幾個內容我調整過了："+a.Items)
 }
 
 func ReplyApprovalComplete(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The request preview is ready.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The request preview is ready.")
 	}
-	return uitext.Message{Text: "詢價預覽已經準備好了。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "詢價預覽已經準備好了。")
 }
 
 func ReplyApprovalRationale(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "It is sent to sellers only after you approve it.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "It is sent to sellers only after you approve it.")
 	}
-	return uitext.Message{Text: "等你核准後才會正式送出給賣家。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "等你核准後才會正式送出給賣家。")
 }
 
 func ReplyBasicsReadyNext(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your request is complete. You can start finding candidates.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your request is complete. You can start finding candidates.")
 	}
-	return uitext.Message{Text: "需求已齊，可以開始找候選。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "需求已齊，可以開始找候選。")
 }
 
 func ReplyBasicsReadyUnderstood(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Great, I have everything.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Great, I have everything.")
 	}
-	return uitext.Message{Text: "好的，資料都齊了。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "好的，資料都齊了。")
 }
 
 type ReplyCorrectionUpdatedArgs struct {
@@ -944,33 +944,33 @@ type ReplyCorrectionUpdatedArgs struct {
 func ReplyCorrectionUpdated(l uitext.Locale, a ReplyCorrectionUpdatedArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Updated: " + a.Facts, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Updated: "+a.Facts)
 	}
-	return uitext.Message{Text: "已經幫你更新：" + a.Facts, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "已經幫你更新："+a.Facts)
 }
 
 func ReplyReconfirmNext(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "It needs to be confirmed again.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "It needs to be confirmed again.")
 	}
-	return uitext.Message{Text: "需要重新確認一次。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "需要重新確認一次。")
 }
 
 func ReplyReconfirmWarning(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your request changed, so the earlier request preview is out of date.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your request changed, so the earlier request preview is out of date.")
 	}
-	return uitext.Message{Text: "需求內容有更新，之前的詢價預覽已經過期。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "需求內容有更新，之前的詢價預覽已經過期。")
 }
 
 func ReplyRejectedNext(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Please check it again.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Please check it again.")
 	}
-	return uitext.Message{Text: "麻煩再確認一下。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "麻煩再確認一下。")
 }
 
 type ReplyRejectedWarningArgs struct {
@@ -980,71 +980,71 @@ type ReplyRejectedWarningArgs struct {
 func ReplyRejectedWarning(l uitext.Locale, a ReplyRejectedWarningArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Some of what you entered could not be used: " + a.Items, Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Some of what you entered could not be used: "+a.Items)
 	}
-	return uitext.Message{Text: "有幾個內容我沒辦法直接採用：" + a.Items, Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "有幾個內容我沒辦法直接採用："+a.Items)
 }
 
 func SlotBudgetPerUnit(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Budget per unit", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Budget per unit")
 	}
-	return uitext.Message{Text: "單價預算", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "單價預算")
 }
 
 func SlotDeliveryAddress(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Delivery address", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Delivery address")
 	}
-	return uitext.Message{Text: "收件地址", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "收件地址")
 }
 
 func SlotDeliveryDate(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Delivery date", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Delivery date")
 	}
-	return uitext.Message{Text: "到貨日期", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "到貨日期")
 }
 
 func SlotItem(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Item", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Item")
 	}
-	return uitext.Message{Text: "品項", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "品項")
 }
 
 func SlotItemResolution(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Item category", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Item category")
 	}
-	return uitext.Message{Text: "品項分類", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "品項分類")
 }
 
 func SlotQuantity(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Quantity", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Quantity")
 	}
-	return uitext.Message{Text: "數量", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "數量")
 }
 
 func SlotSpec(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Specification", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Specification")
 	}
-	return uitext.Message{Text: "規格", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "規格")
 }
 
 func SlotUnit(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Unit", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Unit")
 	}
-	return uitext.Message{Text: "單位", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "單位")
 }

@@ -1,0 +1,67 @@
+{
+  "mutants": [
+    {
+      "id": "reasonless-developer-error-gets-its-message",
+      "stack": "go",
+      "file": "backend/internal/httpapi/rpc/errors.go",
+      "old": "case ok:\n\t\taddDetail(ce, localized(sentence, locale))\n",
+      "new": "case ok || ae.Reason == (apperr.Reason{}):\n\t\t_, _ = sentence, locale\n\t\taddDetail(ce, localized(ae.Message(), ae.Locale()))\n",
+      "test": "internal/httpapi/rpc ^TestADeveloperErrorHasNoUserSentenceAndItsFieldsGetTheGenericOne$",
+      "why": "沒有 reason 的開發者訊息又被當使用者句送出"
+    },
+    {
+      "id": "guard-allows-handwritten-catalog-message",
+      "stack": "go",
+      "file": "backend/internal/arch/errtext.go",
+      "old": "if !p.Generated[f] {\n\t\t\t\t\trule",
+      "new": "if false && !p.Generated[f] {\n\t\t\t\t\trule",
+      "test": "internal/arch ^TestErrTextForbidsUserSentencesInDeveloperEntries$",
+      "why": "手寫程式可以呼叫 CatalogMessage"
+    },
+    {
+      "id": "guard-allows-stored-content-anywhere",
+      "stack": "go",
+      "file": "backend/internal/arch/errtext.go",
+      "old": "if path.Dir(file) != errTextRegistry {",
+      "new": "if false && path.Dir(file) != errTextRegistry {",
+      "test": "internal/arch ^TestErrTextForbidsUserSentencesInDeveloperEntries$",
+      "why": "公告以外可以建立資料庫訊息"
+    },
+    {
+      "id": "guard-allows-test-message",
+      "stack": "go",
+      "file": "backend/internal/arch/errtext.go",
+      "old": "rule = \"只有測試可以呼叫 uitext.TestMessage\"",
+      "new": "rule = \"\"",
+      "test": "internal/arch ^TestErrTextForbidsUserSentencesInDeveloperEntries$",
+      "why": "生產程式可以呼叫 TestMessage"
+    },
+    {
+      "id": "guard-ignores-forwarded-error-message",
+      "stack": "go",
+      "file": "backend/internal/arch/errtext.go",
+      "old": "if f.Name() == \"Message\" && (",
+      "new": "if f.Name() == \"Message\" && false && (",
+      "test": "internal/arch ^TestErrTextForbidsUserSentencesInDeveloperEntries$",
+      "why": "讀出錯誤訊息再交給開發者入口不再變紅"
+    },
+    {
+      "id": "guard-ignores-rpc-error",
+      "stack": "go",
+      "file": "backend/internal/arch/errtext.go",
+      "old": "name == \"Error\" || name == \"DeveloperError\"",
+      "new": "name == \"DeveloperError\"",
+      "test": "internal/arch ^TestErrTextForbidsUserSentencesInDeveloperEntries$",
+      "why": "rpc.Error 收漢字不再變紅"
+    },
+    {
+      "id": "guard-ignores-connect-new-error",
+      "stack": "go",
+      "file": "backend/internal/arch/errtext.go",
+      "old": "return 1, ok && made.Pkg() != nil",
+      "new": "return 1, false && ok && made.Pkg() != nil",
+      "test": "internal/arch ^TestErrTextForbidsUserSentencesInDeveloperEntries$",
+      "why": "connect.NewError 收漢字不再變紅"
+    }
+  ]
+}

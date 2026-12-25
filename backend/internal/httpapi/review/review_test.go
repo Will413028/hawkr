@@ -149,7 +149,7 @@ type fakeBuyers struct {
 
 func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID int64) (int64, error) {
 	if accountID != callerAccount {
-		return 0, apperr.NotFound("no buyer")
+		return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 	}
 	return callerBuyer, nil
 }
@@ -194,12 +194,12 @@ func (f fakeStores) Store(_ context.Context, id int64) (seller.Store, error) {
 	if f.own != nil && f.own.StoreID == id {
 		return *f.own, nil
 	}
-	return seller.Store{}, apperr.NotFound("no store")
+	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 }
 
 func (f fakeStores) CurrentStore(context.Context, int64) (seller.Store, error) {
 	if f.own == nil {
-		return seller.Store{}, apperr.NotFound("no store")
+		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return *f.own, nil
 }
@@ -470,7 +470,7 @@ func TestPageTokenRoundTripsAndIsBoundToTheSameQuery(t *testing.T) {
 
 func TestListReviewsMapsModuleRatingErrorToTheRequestField(t *testing.T) {
 	e := newEnv(t, nil)
-	e.reads.err = apperr.InvalidInputOn([]string{"Filter.Rating"}, "星等不合法")
+	e.reads.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid rating").On("Filter.Rating")
 	_, err := e.public.ListStoreReviews(context.Background(), connect.NewRequest(&pb.ListStoreReviewsRequest{StoreId: "11"}))
 	ce := rpc.ConnectError(context.Background(), err)
 	if ce.Code() != connect.CodeInvalidArgument {
@@ -584,7 +584,7 @@ func TestGetReviewReadsAsTheCallersBuyerAndMapsNotFound(t *testing.T) {
 	if resp.Msg.GetReview().OrderNo != nil {
 		t.Error("GetReview 是公開可讀的視圖，不帶訂單編號")
 	}
-	e.reads.err = apperr.NotFound("看不到")
+	e.reads.err = apperr.DeveloperOnly(apperr.KindNotFound, "not visible")
 	if _, err := e.app.GetReview(signedIn(), connect.NewRequest(&pb.GetReviewRequest{ReviewId: (uuid.UUID{1}).String()})); codeOf(err) != connect.CodeNotFound || reasonOf(err) != "" {
 		t.Errorf("看不到的評價 not_found 且不帶 reason：%v", err)
 	}
@@ -634,7 +634,7 @@ func TestReplyReviewOfAnotherStoresReviewIsPermissionDeniedBeforeTheModule(t *te
 
 func TestReplyReviewOfAMissingOrUnreadableReviewIsNotFoundAndNeverReachesTheModule(t *testing.T) {
 	e := newEnv(t, ownStore())
-	e.reads.err = apperr.NotFound("看不到")
+	e.reads.err = apperr.DeveloperOnly(apperr.KindNotFound, "not visible")
 	_, err := e.app.ReplyReview(signedIn(), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"}))
 	if codeOf(err) != connect.CodeNotFound || len(e.writes.calls) != 0 {
 		t.Fatalf("評價不存在：%v calls=%v", err, e.writes.calls)
@@ -659,7 +659,7 @@ func TestReplyReviewOfAHiddenReviewByTheOwnerReachesTheModuleAndGetsReviewHidden
 	e := newEnv(t, ownStore())
 	e.reads.one = sampleReview(1)
 	e.reads.hidden = true
-	e.writes.err = withReason(apperr.FailedPrecondition("the review is hidden"), review.ReasonHidden)
+	e.writes.err = withReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the review is hidden"), review.ReasonHidden)
 	_, err := e.app.ReplyReview(signedIn(), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"}))
 	if codeOf(err) != connect.CodeFailedPrecondition || reasonOf(err) != "REVIEW_HIDDEN" || len(e.writes.calls) != 1 {
 		t.Fatalf("店主回覆被隱藏的評價：%v %q calls=%v", codeOf(err), reasonOf(err), e.writes.calls)
@@ -777,11 +777,11 @@ func TestCreateReviewMapsModuleReasonsToTheContractReasons(t *testing.T) {
 		code   connect.Code
 		reason string
 	}{
-		{"已評價", withReason(apperr.AlreadyExists("developer message"), review.ReasonAlreadyExists), connect.CodeAlreadyExists, "REVIEW_ALREADY_EXISTS"},
-		{"訂單不能評價", withReason(apperr.FailedPrecondition("developer message"), review.ReasonOrderNotReviewable), connect.CodeFailedPrecondition, "ORDER_NOT_REVIEWABLE"},
-		{"超過期限", withReason(apperr.FailedPrecondition("developer message"), review.ReasonWindowExpired), connect.CodeFailedPrecondition, "REVIEW_WINDOW_EXPIRED"},
-		{"訂單不存在不帶 reason", withReason(apperr.NotFound("developer message"), review.ReasonOrderNotFound), connect.CodeNotFound, ""},
-		{"內容被擋不帶 reason", withReason(apperr.InvalidInputOn([]string{"Content"}, "不合規"), review.ReasonModerationRejected), connect.CodeInvalidArgument, ""},
+		{"已評價", withReason(apperr.DeveloperOnly(apperr.KindAlreadyExists, "developer message"), review.ReasonAlreadyExists), connect.CodeAlreadyExists, "REVIEW_ALREADY_EXISTS"},
+		{"訂單不能評價", withReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "developer message"), review.ReasonOrderNotReviewable), connect.CodeFailedPrecondition, "ORDER_NOT_REVIEWABLE"},
+		{"超過期限", withReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "developer message"), review.ReasonWindowExpired), connect.CodeFailedPrecondition, "REVIEW_WINDOW_EXPIRED"},
+		{"訂單不存在不帶 reason", withReason(apperr.DeveloperOnly(apperr.KindNotFound, "developer message"), review.ReasonOrderNotFound), connect.CodeNotFound, ""},
+		{"內容被擋不帶 reason", withReason(apperr.DeveloperOnly(apperr.KindInvalidInput, "content rejected").On("Content"), review.ReasonModerationRejected), connect.CodeInvalidArgument, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -799,7 +799,7 @@ func TestReplyReviewMapsTheRefusalReasonsToTheContractReasons(t *testing.T) {
 	for r, want := range map[review.Reason]string{review.ReasonHidden: "REVIEW_HIDDEN", review.ReasonReplyTakenDown: "REVIEW_REPLY_TAKEN_DOWN"} {
 		e := newEnv(t, ownStore())
 		e.reads.one = sampleReview(1)
-		e.writes.err = withReason(apperr.FailedPrecondition("cannot reply"), r)
+		e.writes.err = withReason(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "cannot reply"), r)
 		_, err := e.app.ReplyReview(signedIn(), connect.NewRequest(&pb.ReplyReviewRequest{ReviewId: (uuid.UUID{1}).String(), Content: "x"}))
 		if codeOf(err) != connect.CodeFailedPrecondition || reasonOf(err) != want {
 			t.Fatalf("%s：%v %q", r, codeOf(err), reasonOf(err))

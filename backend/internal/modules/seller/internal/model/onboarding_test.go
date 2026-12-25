@@ -117,7 +117,7 @@ func TestOnboardingTaskStatesAndActions(t *testing.T) {
 			var gotIDs []OnboardingTaskID
 			for _, task := range o.Tasks {
 				gotIDs = append(gotIDs, task.ID)
-				if task.State == "" || task.Action == "" || task.Title.Text == "" || task.Status.Text == "" {
+				if task.State == "" || task.Action == "" || task.Title.String() == "" || task.Status.String() == "" {
 					t.Errorf("任務 %s 有沒設的欄位：%+v", task.ID, task)
 				}
 			}
@@ -171,7 +171,7 @@ func TestOnboardingActionsOfAStoreThatCannotWriteKeepOnlyPaymentOnboarding(t *te
 			if task.Action != want {
 				t.Errorf("%s：%s 的下一步是 %s，要 %s", tc.name, task.ID, task.Action, want)
 			}
-			if task.State == "" || task.Status.Text == "" {
+			if task.State == "" || task.Status.String() == "" {
 				t.Errorf("%s：%s 的狀態或句子被清掉：%+v", tc.name, task.ID, task)
 			}
 		}
@@ -287,17 +287,17 @@ func TestOnboardingProfileMissingNamesTheMissingItems(t *testing.T) {
 	t.Parallel()
 	c := conds(true, true, false)
 	zh := OnboardingTasksOf(uitext.ZhTW, OnboardingInput{Store: storeWith(c)})
-	got := taskOf(t, zh, OnboardingProfile).Status.Text
+	got := taskOf(t, zh, OnboardingProfile).Status.String()
 	if want := "還缺少：店名、logo、所在地。"; got != want {
 		t.Errorf("zh-TW 商店資料缺項句=%q，要 %q", got, want)
 	}
 	c.Logo, c.StoreName, c.Address = true, true, false
-	partial := taskOf(t, OnboardingTasksOf(uitext.ZhTW, OnboardingInput{Store: storeWith(c)}), OnboardingProfile).Status.Text
+	partial := taskOf(t, OnboardingTasksOf(uitext.ZhTW, OnboardingInput{Store: storeWith(c)}), OnboardingProfile).Status.String()
 	if strings.Contains(partial, "店名") || strings.Contains(partial, "logo") || !strings.Contains(partial, "所在地") {
 		t.Errorf("只缺所在地時的句子=%q", partial)
 	}
 	en := taskOf(t, OnboardingTasksOf(uitext.EN, OnboardingInput{Store: storeWith(conds(true, true, false))}), OnboardingProfile)
-	if en.Status.Locale != uitext.EN || !strings.HasPrefix(en.Status.Text, "Still missing: ") || en.Title.Text != "Store profile" {
+	if en.Status.Lang() != uitext.EN || !strings.HasPrefix(en.Status.String(), "Still missing: ") || en.Title.String() != "Store profile" {
 		t.Errorf("en 的任務：%+v", en)
 	}
 }

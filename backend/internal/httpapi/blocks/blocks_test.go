@@ -21,7 +21,7 @@ func (f fakeBuyers) AccountIDByBuyerID(_ context.Context, id int64) (int64, erro
 	if a, ok := f[id]; ok {
 		return a, nil
 	}
-	return 0, apperr.NotFound("no buyer")
+	return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 }
 
 type fakeStores map[int64]int64
@@ -30,7 +30,7 @@ func (f fakeStores) Store(_ context.Context, id int64) (seller.Store, error) {
 	if a, ok := f[id]; ok {
 		return seller.Store{StoreID: id, AccountID: a}, nil
 	}
-	return seller.Store{}, apperr.NotFound("no store")
+	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 }
 
 func ids() Identities {
@@ -207,7 +207,7 @@ func TestResolveAuthorOfAReviewWithoutAVisibleReplyHasNoStoreToBlock(t *testing.
 }
 
 func TestResolveAuthorOfAnUnreadableReviewIsNotFound(t *testing.T) {
-	f := &fakeReviews{err: apperr.NotFound("no review")}
+	f := &fakeReviews{err: apperr.DeveloperOnly(apperr.KindNotFound, "no review")}
 	for _, c := range []social.Caller{{BuyerID: 5}, {Store: &seller.Store{StoreID: 20}}} {
 		_, err := (Sources{Reviews: f}).ResolveAuthor(context.Background(), c, Ref{ReviewID: uuid.UUID{7}.String()})
 		if apperr.KindOf(err) != apperr.KindNotFound {
@@ -263,7 +263,7 @@ func TestResolveAuthorOfAMessageTheCallerIsNotPartyToIsNotFoundLikeAMissingOne(t
 			t.Fatalf("%s：%v", name, err)
 		}
 	}
-	missing := &fakeMessages{err: apperr.NotFound("no message")}
+	missing := &fakeMessages{err: apperr.DeveloperOnly(apperr.KindNotFound, "no message")}
 	_, errMissing := (Sources{Messages: missing}).ResolveAuthor(context.Background(), social.Caller{BuyerID: 3}, ref)
 	_, errNotParty := (Sources{Messages: f}).ResolveAuthor(context.Background(), social.Caller{BuyerID: 4}, ref)
 	if errMissing == nil || errNotParty == nil || errMissing.Error() != errNotParty.Error() {

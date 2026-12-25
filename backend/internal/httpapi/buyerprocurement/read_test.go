@@ -63,7 +63,7 @@ func TestListConversationsPassesPagingAndMapsViolations(t *testing.T) {
 	if m.pageSizes[0] != 7 || m.pageTokens[0] != "tok" {
 		t.Errorf("傳給模組的分頁 = %v %v", m.pageSizes, m.pageTokens)
 	}
-	m.listErr = apperr.InvalidInputOn([]string{"page_token"}, "壞 token")
+	m.listErr = apperr.DeveloperOnly(apperr.KindInvalidInput, "bad page token").On("page_token")
 	_, err = c.ListConversations(t.Context(), as(connect.NewRequest(&pb.ListConversationsRequest{PageToken: "bad"}), accountID))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("壞 token = %v", err)
@@ -85,7 +85,7 @@ func TestRenameAndDeleteValidateTheIdempotencyKeyAndMapTitleViolations(t *testin
 	if f := violationFields(t, err); len(f) != 1 || f[0] != "client_request_id" {
 		t.Errorf("刪除缺 client_request_id = %v", f)
 	}
-	m.renameErr = apperr.InvalidInputOn([]string{"title"}, "標題太長")
+	m.renameErr = apperr.DeveloperOnly(apperr.KindInvalidInput, "title is too long").On("title")
 	_, err = c.RenameConversation(t.Context(), as(connect.NewRequest(&pb.RenameConversationRequest{ConversationId: id, Title: "x", ClientRequestId: goodID}), accountID))
 	if f := violationFields(t, err); len(f) != 1 || f[0] != "title" {
 		t.Errorf("標題違規 = %v", f)

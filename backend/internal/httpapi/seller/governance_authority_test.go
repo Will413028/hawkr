@@ -274,7 +274,7 @@ func TestAuthorityFieldErrorsPointToRequestPaths(t *testing.T) {
 	}
 	for _, c := range cases {
 		for module, path := range c.fields {
-			m.err = apperr.InvalidInputOn([]string{module}, "x")
+			m.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On(module)
 			var logs strings.Builder
 			wrapped := rpc.NewInterceptor(slog.New(slog.NewTextHandler(&logs, nil))).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 				return nil, c.call(ctx)
@@ -422,7 +422,7 @@ type measureCapture struct {
 
 func (m *measureCapture) CreateMeasure(_ context.Context, in model.CreateMeasureInput) (model.CreateMeasureResult, error) {
 	m.in = in
-	return model.CreateMeasureResult{}, apperr.InvalidInput("stop")
+	return model.CreateMeasureResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "stop")
 }
 
 func (m *measureCapture) AdminMeasures(_ context.Context, in model.AdminMeasureListInput) (model.MeasurePage, error) {

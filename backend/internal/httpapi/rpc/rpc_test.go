@@ -167,17 +167,17 @@ func TestToConnectMapsErrors(t *testing.T) {
 		localized string
 		internal  bool
 	}{
-		{"InvalidInput", apperr.InvalidInput("標題必填"), connect.CodeInvalidArgument, "", "標題必填", false},
-		{"包過一層的 NotFound", fmt.Errorf("讀取：%w", apperr.NotFound("食譜不存在")), connect.CodeNotFound, "", "食譜不存在", false},
-		{"VersionConflict 帶業務原因", apperr.VersionConflict("modified"), connect.CodeAborted, "VERSION_CONFLICT", "這筆資料已有較新的版本。請查看最新內容，確認後再送出。", false},
-		{"AlreadyExists 帶模組給的原因", apperr.AlreadyExists("already exists").WithReason(apperr.ReasonVersionConflict),
+		{"InvalidInput", apperr.ForUser(apperr.KindInvalidInput, uitext.TestMessage(uitext.ZhTW, "標題必填")), connect.CodeInvalidArgument, "", "標題必填", false},
+		{"包過一層的 NotFound", fmt.Errorf("讀取：%w", apperr.ForUser(apperr.KindNotFound, uitext.TestMessage(uitext.ZhTW, "食譜不存在"))), connect.CodeNotFound, "", "食譜不存在", false},
+		{"VersionConflict 帶業務原因", apperr.DeveloperOnly(apperr.KindVersionConflict, "modified"), connect.CodeAborted, "VERSION_CONFLICT", "這筆資料已有較新的版本。請查看最新內容，確認後再送出。", false},
+		{"AlreadyExists 帶模組給的原因", apperr.DeveloperOnly(apperr.KindAlreadyExists, "already exists").WithReason(apperr.ReasonVersionConflict),
 			connect.CodeAlreadyExists, "VERSION_CONFLICT", "這筆資料已有較新的版本。請查看最新內容，確認後再送出。", false},
-		{"AlreadyExists 沒有原因", apperr.AlreadyExists("名稱重複"), connect.CodeAlreadyExists, "", "名稱重複", false},
-		{"FailedPrecondition", apperr.FailedPrecondition("已達上限"), connect.CodeFailedPrecondition, "", "已達上限", false},
-		{"Unauthenticated", apperr.Unauthenticated("登入已失效"), connect.CodeUnauthenticated, "", "登入已失效", false},
-		{"PermissionDenied", apperr.PermissionDenied("帳號已停權"), connect.CodePermissionDenied, "", "帳號已停權", false},
-		{"Unavailable", apperr.Unavailable("此登入方式目前無法使用"), connect.CodeUnavailable, "", "此登入方式目前無法使用", false},
-		{"ResourceExhausted", apperr.ResourceExhausted(0, "今天的次數已用完"), connect.CodeResourceExhausted, "", "今天的次數已用完", false},
+		{"AlreadyExists 沒有原因", apperr.ForUser(apperr.KindAlreadyExists, uitext.TestMessage(uitext.ZhTW, "名稱重複")), connect.CodeAlreadyExists, "", "名稱重複", false},
+		{"FailedPrecondition", apperr.ForUser(apperr.KindFailedPrecondition, uitext.TestMessage(uitext.ZhTW, "已達上限")), connect.CodeFailedPrecondition, "", "已達上限", false},
+		{"Unauthenticated", apperr.ForUser(apperr.KindUnauthenticated, uitext.TestMessage(uitext.ZhTW, "登入已失效")), connect.CodeUnauthenticated, "", "登入已失效", false},
+		{"PermissionDenied", apperr.ForUser(apperr.KindPermissionDenied, uitext.TestMessage(uitext.ZhTW, "帳號已停權")), connect.CodePermissionDenied, "", "帳號已停權", false},
+		{"Unavailable", apperr.ForUser(apperr.KindUnavailable, uitext.TestMessage(uitext.ZhTW, "此登入方式目前無法使用")), connect.CodeUnavailable, "", "此登入方式目前無法使用", false},
+		{"ResourceExhausted", apperr.ForUser(apperr.KindResourceExhausted, uitext.TestMessage(uitext.ZhTW, "今天的次數已用完")), connect.CodeResourceExhausted, "", "今天的次數已用完", false},
 		{"沒有分類：訊息固定、不外洩", errors.New("pq: connection refused 10.0.0.3"), connect.CodeInternal, "", "", true},
 		{"下游的 Connect 錯誤變成 internal", fmt.Errorf("content：轉正圖片：%w", downstream), connect.CodeInternal, "", "", true},
 		{"傳輸層的錯誤：只給開發者看", Error(connect.CodeInvalidArgument, "id %q 不是有效的 ID", "x"), connect.CodeInvalidArgument, "", "", false},
@@ -223,17 +223,17 @@ func TestMetadataReachesErrorInfoOnlyWhenSet(t *testing.T) {
 		t.Fatal("沒有 ErrorInfo")
 		return nil
 	}
-	with := apperr.FailedPrecondition("prospect match found").WithReason(apperr.ReasonProspectMatchFound).WithMetadata("prospectIds", "3,7")
+	with := apperr.DeveloperOnly(apperr.KindFailedPrecondition, "prospect match found").WithReason(apperr.ReasonProspectMatchFound).WithMetadata("prospectIds", "3,7")
 	if got := metadata(with); len(got) != 1 || got["prospectIds"] != "3,7" {
 		t.Fatalf("metadata = %v", got)
 	}
-	if got := metadata(apperr.VersionConflict("expired")); len(got) != 0 {
+	if got := metadata(apperr.DeveloperOnly(apperr.KindVersionConflict, "expired")); len(got) != 0 {
 		t.Fatalf("沒有設定 Metadata 的錯誤不應帶 metadata：%v", got)
 	}
 }
 
 func TestResourceExhaustedCarriesRetryInfo(t *testing.T) {
-	ce := toConnect(context.Background(), apperr.ResourceExhausted(45*time.Second, "請在 45 秒後再試")).err
+	ce := toConnect(context.Background(), apperr.DeveloperOnly(apperr.KindResourceExhausted, "retry in 45 seconds").WithRetryAfter(45*time.Second)).err
 	var delay time.Duration
 	for _, d := range ce.Details() {
 		v, err := d.Value()
@@ -247,7 +247,7 @@ func TestResourceExhaustedCarriesRetryInfo(t *testing.T) {
 	if delay != 45*time.Second {
 		t.Fatalf("RetryInfo = %v，預期 45s", delay)
 	}
-	for _, d := range toConnect(context.Background(), apperr.ResourceExhausted(0, "今天的次數已用完")).err.Details() {
+	for _, d := range toConnect(context.Background(), apperr.DeveloperOnly(apperr.KindResourceExhausted, "quota used up")).err.Details() {
 		if v, _ := d.Value(); v != nil {
 			if _, ok := v.(*errdetails.RetryInfo); ok {
 				t.Fatal("不知道何時可以再試時不帶 RetryInfo")
@@ -269,15 +269,15 @@ func TestFieldPathsMapModuleFields(t *testing.T) {
 		want     []string
 		unmapped []string
 	}{
-		{"對應到請求的路徑", WithFieldPaths(apperr.InvalidInputOn([]string{"Title"}, "不合法"), paths), []string{"banner.title"}, nil},
-		{"索引依序填入", WithFieldPaths(apperr.InvalidInputOn([]string{"Ingredients[2].Name"}, "不合法"), paths), []string{"item.ingredients[2].name"}, nil},
-		{"repeated 欄位的單一元素接上同一個索引", WithFieldPaths(apperr.InvalidInputOn([]string{"Tags[1]", "Tags"}, "不合法"), paths), []string{"item.tags[1]", "item.tags"}, nil},
-		{"巢狀 repeated 的元素", WithFieldPaths(apperr.InvalidInputOn([]string{"Steps[3].Photos[0]"}, "不合法"), paths), []string{"item.steps[3].photos[0]"}, nil},
-		{"單值欄位被回報成索引：沒有明列 repeated 目標就對應不到", WithFieldPaths(apperr.InvalidInputOn([]string{"Title[2]"}, "不合法"), paths), nil, []string{"Title[2]"}},
-		{"元素的欄位沒有對應仍要回報", WithFieldPaths(apperr.InvalidInputOn([]string{"Servings[2]"}, "不合法"), paths), nil, []string{"Servings[2]"}},
-		{"包在更外層也找得到", fmt.Errorf("外層：%w", WithFieldPaths(apperr.InvalidInputOn([]string{"Title"}, "不合法"), paths)), []string{"banner.title"}, nil},
-		{"沒有對應的欄位要回報", WithFieldPaths(apperr.InvalidInputOn([]string{"Title", "Servings"}, "不合法"), paths), []string{"banner.title"}, []string{"Servings"}},
-		{"handler 沒有包：全部回報", apperr.InvalidInputOn([]string{"Title"}, "不合法"), nil, []string{"Title"}},
+		{"對應到請求的路徑", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Title"), paths), []string{"banner.title"}, nil},
+		{"索引依序填入", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Ingredients[2].Name"), paths), []string{"item.ingredients[2].name"}, nil},
+		{"repeated 欄位的單一元素接上同一個索引", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Tags[1]", "Tags"), paths), []string{"item.tags[1]", "item.tags"}, nil},
+		{"巢狀 repeated 的元素", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Steps[3].Photos[0]"), paths), []string{"item.steps[3].photos[0]"}, nil},
+		{"單值欄位被回報成索引：沒有明列 repeated 目標就對應不到", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Title[2]"), paths), nil, []string{"Title[2]"}},
+		{"元素的欄位沒有對應仍要回報", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Servings[2]"), paths), nil, []string{"Servings[2]"}},
+		{"包在更外層也找得到", fmt.Errorf("外層：%w", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Title"), paths)), []string{"banner.title"}, nil},
+		{"沒有對應的欄位要回報", WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Title", "Servings"), paths), []string{"banner.title"}, []string{"Servings"}},
+		{"handler 沒有包：全部回報", apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("Title"), nil, []string{"Title"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -298,7 +298,7 @@ func TestFieldPathsMapModuleFields(t *testing.T) {
 
 func TestOnlyInvalidArgumentCarriesFieldViolations(t *testing.T) {
 	paths := FieldPaths{"EndsAt": "end_time"}
-	got := toConnect(context.Background(), WithFieldPaths(apperr.InvalidInputOn([]string{"EndsAt"}, "不合法"), paths))
+	got := toConnect(context.Background(), WithFieldPaths(apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("EndsAt"), paths))
 	_, _, fields := detailsOf(t, got.err)
 	if fmt.Sprint(fields) != "[end_time]" || len(got.unmapped) != 0 {
 		t.Fatalf("invalid_argument 欄位 = %v、unmapped = %v", fields, got.unmapped)
@@ -313,8 +313,8 @@ func TestFieldErrorsKeepTheIndexOfRepeatedFields(t *testing.T) {
 		"[stores[1].store_id]":     badID,
 		"[items[0].tags[2].id]":    badUUID,
 		"[stores[3].order_amount]": badMoney,
-		"[stores[0].name]":         RequiredField("stores[0].name", "必填"),
-		"[name]":                   RequiredField("name", "必填"),
+		"[stores[0].name]":         UserFieldError("stores[0].name", uitext.TestMessage(uitext.ZhTW, "必填")),
+		"[name]":                   UserFieldError("name", uitext.TestMessage(uitext.ZhTW, "必填")),
 	} {
 		got := toConnect(context.Background(), err)
 		if _, _, fields := detailsOf(t, got.err); fmt.Sprint(fields) != want || len(got.unmapped) != 0 {
@@ -491,7 +491,7 @@ func codeOf(err error) connect.Code {
 
 func TestLocalizedMessageCarriesTheMessageLocale(t *testing.T) {
 	for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
-		got := LocalizedMessage(uitext.Message{Text: "文字", Locale: l})
+		got := LocalizedMessage(uitext.TestMessage(l, "文字"))
 		if got.GetLocale() != string(l) || got.GetMessage() != "文字" {
 			t.Errorf("%s：%v", l, got)
 		}
@@ -510,12 +510,12 @@ func TestTransportTextComesFromTheCatalogWithTheResolvedLocale(t *testing.T) {
 	ctx := uitext.WithLocale(context.Background(), uitext.EN)
 	for code, text := range want {
 		m := CommonText(ctx, code)
-		if m.Text != text {
-			t.Errorf("%v：文字 %q，want %q", code, m.Text, text)
+		if m.String() != text {
+			t.Errorf("%v：文字 %q，want %q", code, m.String(), text)
 		}
 		zh, _ := uitext.For(uitext.ZhTW).CommonError(strings.ToUpper(code.String()))
-		if m.Text == zh.Text && m.Locale != uitext.ZhTW {
-			t.Errorf("%v：文字是 zh-TW 的字，locale 卻標成 %q", code, m.Locale)
+		if m.String() == zh.String() && m.Lang() != uitext.ZhTW {
+			t.Errorf("%v：文字是 zh-TW 的字，locale 卻標成 %q", code, m.Lang())
 		}
 	}
 	ce := toConnect(ctx, userError(connect.CodeUnauthenticated, CommonText(ctx, connect.CodeUnauthenticated))).err
@@ -543,7 +543,7 @@ func TestTransportTextComesFromTheCatalogWithTheResolvedLocale(t *testing.T) {
 func TestSameNameFieldMapping(t *testing.T) {
 	withPageSize := (&adminpb.ListBannersRequest{}).ProtoReflect().Descriptor()
 	noMatch := (&timestamppb.Timestamp{}).ProtoReflect().Descriptor()
-	pageSize := func() error { return apperr.InvalidInputOn([]string{"PageSize"}, "不合法") }
+	pageSize := func() error { return apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("PageSize") }
 	cases := []struct {
 		name     string
 		err      error
@@ -554,7 +554,7 @@ func TestSameNameFieldMapping(t *testing.T) {
 		{"請求沒有同名欄位：維持沒對應", &requestError{err: pageSize(), desc: noMatch}, nil, []string{"PageSize"}},
 		{"沒有請求訊息：維持沒對應", pageSize(), nil, []string{"PageSize"}},
 		{"明列的對應優先於自動規則", &requestError{err: WithFieldPaths(pageSize(), FieldPaths{"PageSize": "max_results"}), desc: withPageSize}, []string{"max_results"}, nil},
-		{"索引欄位不套用自動規則", &requestError{err: apperr.InvalidInputOn([]string{"PageSize[1]"}, "不合法"), desc: withPageSize}, nil, []string{"PageSize[1]"}},
+		{"索引欄位不套用自動規則", &requestError{err: apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("PageSize[1]"), desc: withPageSize}, nil, []string{"PageSize[1]"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -628,18 +628,18 @@ func localesOf(t *testing.T, err *connect.Error) (message string, locales []stri
 }
 
 func TestAppErrLocalizedMessageKeepsTheMessageLocale(t *testing.T) {
-	en := uitext.Message{Text: "The prompt is too long", Locale: uitext.EN}
+	en := uitext.TestMessage(uitext.EN, "The prompt is too long")
 	ctx := uitext.WithLocale(context.Background(), uitext.EN)
-	msg, locales := localesOf(t, toConnect(ctx, apperr.InvalidInputOn([]string{"Prompt"}, "%s", en)).err)
-	if msg != en.Text || !slices.Equal(locales, []string{"message:en"}) {
+	msg, locales := localesOf(t, toConnect(ctx, apperr.ForUser(apperr.KindInvalidInput, en).On("Prompt")).err)
+	if msg != en.String() || !slices.Equal(locales, []string{"message:en"}) {
 		t.Fatalf("en：message = %q，locales = %v", msg, locales)
 	}
-	ce := toConnect(ctx, WithFieldPaths(apperr.InvalidInputOn([]string{"Prompt"}, "%s", en), FieldPaths{"Prompt": "prompt"})).err
+	ce := toConnect(ctx, WithFieldPaths(apperr.ForUser(apperr.KindInvalidInput, en).On("Prompt"), FieldPaths{"Prompt": "prompt"})).err
 	_, locales = localesOf(t, ce)
 	if !slices.Equal(locales, []string{"message:en", "prompt:en"}) {
 		t.Fatalf("en 欄位：locales = %v", locales)
 	}
-	_, locales = localesOf(t, toConnect(ctx, apperr.NotFound("%s", "找不到")).err)
+	_, locales = localesOf(t, toConnect(ctx, apperr.ForUser(apperr.KindNotFound, uitext.TestMessage(uitext.ZhTW, "找不到"))).err)
 	if !slices.Equal(locales, []string{"message:zh-TW"}) {
 		t.Fatalf("字面值：locales = %v", locales)
 	}

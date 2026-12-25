@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -19,15 +18,16 @@ func TestKindOfFollowsTheErrorChain(t *testing.T) {
 	}{
 		{"未分類", errors.New("boom"), KindInternal},
 		{"nil", nil, KindInternal},
-		{"InvalidInput", InvalidInput("title 必填"), KindInvalidInput},
-		{"包過一層的 NotFound", fmt.Errorf("讀取 banner：%w", NotFound("banner %d 不存在", 7)), KindNotFound},
-		{"VersionConflict", VersionConflict("banner was modified"), KindVersionConflict},
-		{"AlreadyExists", AlreadyExists("門檻已經存在"), KindAlreadyExists},
-		{"FailedPrecondition", FailedPrecondition("已達上限"), KindFailedPrecondition},
-		{"Unauthenticated", Unauthenticated("登入已失效"), KindUnauthenticated},
-		{"PermissionDenied", PermissionDenied("帳號已停權"), KindPermissionDenied},
-		{"Unavailable", Unavailable("此登入方式目前無法使用"), KindUnavailable},
-		{"ResourceExhausted", ResourceExhausted(time.Minute, "請稍後再試"), KindResourceExhausted},
+		{"InvalidInput", DeveloperOnly(KindInvalidInput, "x"), KindInvalidInput},
+		{"VersionConflict", DeveloperOnly(KindVersionConflict, "x"), KindVersionConflict},
+		{"AlreadyExists", DeveloperOnly(KindAlreadyExists, "x"), KindAlreadyExists},
+		{"FailedPrecondition", DeveloperOnly(KindFailedPrecondition, "x"), KindFailedPrecondition},
+		{"Unauthenticated", DeveloperOnly(KindUnauthenticated, "x"), KindUnauthenticated},
+		{"PermissionDenied", DeveloperOnly(KindPermissionDenied, "x"), KindPermissionDenied},
+		{"Unavailable", DeveloperOnly(KindUnavailable, "x"), KindUnavailable},
+		{"ResourceExhausted", DeveloperOnly(KindResourceExhausted, "x"), KindResourceExhausted},
+		{"包過一層的 NotFound", fmt.Errorf("讀取 banner：%w", DeveloperOnly(KindNotFound, "x")), KindNotFound},
+		{"使用者句", ForUser(KindNotFound, uitext.TestMessage(uitext.ZhTW, "找不到")), KindNotFound},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -38,23 +38,17 @@ func TestKindOfFollowsTheErrorChain(t *testing.T) {
 	}
 }
 
-func TestMessageIsFormatted(t *testing.T) {
-	e := NotFound("banner %d 不存在", 7)
-	if e.Message != "banner 7 不存在" {
-		t.Fatalf("Message = %q", e.Message)
-	}
-}
-
-func TestInvalidInputOnUsesTheMessage(t *testing.T) {
-	e := InvalidInputOn([]string{"PreviewImageToken", "PopupImageToken"}, "新增 banner 必須上傳預覽圖與彈窗圖")
+func TestOnUsesTheMessage(t *testing.T) {
+	e := ForUser(KindInvalidInput, uitext.TestMessage(uitext.ZhTW, "新增 banner 必須上傳預覽圖與彈窗圖")).On("PreviewImageToken", "PopupImageToken")
 	got := e.FieldViolations()
-	if len(got) != 2 || got[0].Field != "PreviewImageToken" || got[1].Field != "PopupImageToken" || got[0].Message() != e.Message || got[1].Message() != e.Message {
+	if len(got) != 2 || got[0].Field != "PreviewImageToken" || got[1].Field != "PopupImageToken" || got[0].Message() != e.Message() || got[1].Message() != e.Message() {
 		t.Fatalf("Violations = %+v", got)
 	}
 }
 
-func TestInvalidInputFieldsKeepsPerFieldMessages(t *testing.T) {
-	e := InvalidInputFields([]FieldViolation{LegacyViolation("A", "缺 A"), LegacyViolation("B", "缺 B")}, "申請資料不完整")
+func TestWithViolationsKeepsPerFieldMessages(t *testing.T) {
+	e := ForUser(KindInvalidInput, uitext.TestMessage(uitext.ZhTW, "申請資料不完整")).WithViolations(
+		UserViolation("A", uitext.TestMessage(uitext.ZhTW, "缺 A")), UserViolation("B", uitext.TestMessage(uitext.ZhTW, "缺 B")))
 	if e.Kind() != KindInvalidInput {
 		t.Fatalf("Kind = %v", e.Kind())
 	}
@@ -78,13 +72,21 @@ func TestReasonsListsEveryDeclaredReason(t *testing.T) {
 	if !slices.Equal(got, want) || len(got) != 91 {
 		t.Fatalf("Reasons() = %v", got)
 	}
-	if (VersionConflict("x").Reason) != ReasonVersionConflict || (NotFound("x").Reason != Reason{}) || (InvalidInput("x").Reason != Reason{}) || len(InvalidInput("x").Metadata) != 0 {
-		t.Fatal("VersionConflict 要帶 ReasonVersionConflict，其他分類預設沒有業務原因")
+	sentence := uitext.TestMessage(uitext.ZhTW, "版本不符")
+	for _, e := range []*Error{DeveloperOnly(KindVersionConflict, "x"), ForUser(KindVersionConflict, sentence)} {
+		if e.Reason != ReasonVersionConflict {
+			t.Fatalf("VersionConflict 要帶 ReasonVersionConflict：%v", e.Reason)
+		}
+	}
+	for _, e := range []*Error{DeveloperOnly(KindNotFound, "x"), ForUser(KindInvalidInput, sentence)} {
+		if (e.Reason != Reason{}) || len(e.Metadata) != 0 {
+			t.Fatalf("其他分類預設沒有業務原因：%v %v", e.Reason, e.Metadata)
+		}
 	}
 }
 
 func TestWithMetadataAccumulatesKeys(t *testing.T) {
-	e := FailedPrecondition("x").WithReason(ReasonProspectMatchFound)
+	e := DeveloperOnly(KindFailedPrecondition, "x").WithReason(ReasonProspectMatchFound)
 	if e.Metadata != nil {
 		t.Fatalf("沒有設定時 Metadata 應為 nil：%v", e.Metadata)
 	}
@@ -95,8 +97,8 @@ func TestWithMetadataAccumulatesKeys(t *testing.T) {
 }
 
 func TestWithCauseKeepsPublicClassification(t *testing.T) {
-	cause := PermissionDenied("private detail")
-	public := Unauthenticated("public message")
+	cause := DeveloperOnly(KindPermissionDenied, "private detail")
+	public := DeveloperOnly(KindUnauthenticated, "public message")
 	err := WithCause(public, cause)
 	var got *Error
 	if !errors.As(err, &got) || got != public || KindOf(err) != KindUnauthenticated || !errors.Is(err, public) || errors.Is(err, cause) {
@@ -108,29 +110,23 @@ func TestWithCauseKeepsPublicClassification(t *testing.T) {
 }
 
 func TestFieldViolationsReturnsACopy(t *testing.T) {
-	e := InvalidInputOn([]string{"A"}, "不合法")
+	e := DeveloperOnly(KindInvalidInput, "invalid").On("A")
 	e.FieldViolations()[0].Field = "changed"
 	if got := e.FieldViolations()[0].Field; got != "A" {
 		t.Fatalf("Field = %q，內部欄位被改動", got)
 	}
 }
 
-func TestLocaleFollowsTheUitextMessageArgument(t *testing.T) {
-	en := uitext.Message{Text: "Too long", Locale: uitext.EN}
-	for name, e := range map[string]*Error{
-		"invalid input":      InvalidInput("%s", en),
-		"invalid input on":   InvalidInputOn([]string{"A"}, "%s", en),
-		"not found":          NotFound("%s", en),
-		"permission denied":  PermissionDenied("%s", en),
-		"resource exhausted": ResourceExhausted(time.Second, "%s", en),
-		"version conflict":   VersionConflict("%s", en),
-	} {
-		if e.Locale() != uitext.EN || e.Message != "Too long" {
-			t.Errorf("%s：locale = %q，message = %q", name, e.Locale(), e.Message)
+func TestLocaleFollowsTheUserSentence(t *testing.T) {
+	en := uitext.TestMessage(uitext.EN, "Too long")
+	for _, kind := range []Kind{KindInvalidInput, KindNotFound, KindPermissionDenied, KindResourceExhausted, KindVersionConflict} {
+		e := ForUser(kind, en)
+		if e.Locale() != uitext.EN || e.Message() != "Too long" {
+			t.Errorf("%v：locale = %q，message = %q", kind, e.Locale(), e.Message())
 		}
 	}
-	if l := NotFound("%s", "找不到").Locale(); l != uitext.ZhTW {
-		t.Errorf("字面值的語系 = %q", l)
+	if l := DeveloperOnly(KindNotFound, "not found").Locale(); l != uitext.ZhTW {
+		t.Errorf("開發者訊息的語系 = %q", l)
 	}
 }
 
@@ -142,18 +138,18 @@ func panicsWith(f func()) (panicked bool) {
 
 func TestReasonWithHanMessagePanicsInTestMode(t *testing.T) {
 	han := "找不到"
+	developer := func(message string) *Error { return DeveloperOnly(KindFailedPrecondition, message) }
 	for name, f := range map[string]func(){
-		"literal":        func() { _ = FailedPrecondition("商品已售完").WithReason(ReasonOutOfStock) },
-		"format arg":     func() { _ = FailedPrecondition("%s", "商品已售完").WithReason(ReasonOutOfStock) },
-		"variable":       func() { _ = FailedPrecondition(han).WithReason(ReasonOutOfStock) },
-		"uitext message": func() { _ = FailedPrecondition("%s", uitext.Message{Text: han}).WithReason(ReasonOutOfStock) },
-		"wrapped error":  func() { _ = NotFound("load: %v", errors.New(han)).WithReason(ReasonOutOfStock) },
-		"constructor":    func() { _ = VersionConflict("版本不符") },
-		"after metadata": func() { _ = FailedPrecondition(han).WithMetadata("a", "b").WithReason(ReasonOutOfStock) },
+		"literal":        func() { _ = developer("商品已售完").WithReason(ReasonOutOfStock) },
+		"variable":       func() { _ = developer(han).WithReason(ReasonOutOfStock) },
+		"uitext message": func() { _ = developer(uitext.TestMessage(uitext.ZhTW, han).String()).WithReason(ReasonOutOfStock) },
+		"wrapped error":  func() { _ = developer(fmt.Sprintf("load: %v", errors.New(han))).WithReason(ReasonOutOfStock) },
+		"constructor":    func() { _ = DeveloperOnly(KindVersionConflict, "版本不符") },
+		"after metadata": func() { _ = developer(han).WithMetadata("a", "b").WithReason(ReasonOutOfStock) },
 		"direct field": func() {
-			e := FailedPrecondition("x")
+			e := developer("x")
 			e.Reason = ReasonOutOfStock
-			e.Message = han
+			e.message = han
 			e.AssertDeveloperMessage()
 		},
 	} {
@@ -164,13 +160,16 @@ func TestReasonWithHanMessagePanicsInTestMode(t *testing.T) {
 }
 
 func TestReasonWithEnglishMessageDoesNotPanic(t *testing.T) {
-	if panicsWith(func() { _ = FailedPrecondition("sold out: %s", "sku-1").WithReason(ReasonOutOfStock) }) {
-		t.Error("ASCII 訊息不該 panic")
+	if panicsWith(func() {
+		_ = DeveloperOnly(KindFailedPrecondition, "sold out: sku-1").WithReason(ReasonOutOfStock)
+		_ = ForUser(KindFailedPrecondition, uitext.TestMessage(uitext.ZhTW, "已售完")).WithReason(ReasonOutOfStock)
+	}) {
+		t.Error("英文開發者訊息與使用者句都不該 panic")
 	}
 }
 
 func TestHanMessageWithoutReasonDoesNotPanic(t *testing.T) {
-	if panicsWith(func() { NotFound("找不到商品").AssertDeveloperMessage() }) {
+	if panicsWith(func() { DeveloperOnly(KindNotFound, "找不到商品").AssertDeveloperMessage() }) {
 		t.Error("沒有 reason 的中文訊息不在守門範圍")
 	}
 }

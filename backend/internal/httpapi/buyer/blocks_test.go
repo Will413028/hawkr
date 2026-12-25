@@ -97,7 +97,7 @@ func (a accountsOf) AccountIDByBuyerID(_ context.Context, id int64) (int64, erro
 	if v, ok := a[id]; ok {
 		return v, nil
 	}
-	return 0, apperr.NotFound("no buyer")
+	return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 }
 
 type storesOf map[int64]int64
@@ -106,7 +106,7 @@ func (s storesOf) Store(_ context.Context, id int64) (seller.Store, error) {
 	if v, ok := s[id]; ok {
 		return seller.Store{StoreID: id, AccountID: v}, nil
 	}
-	return seller.Store{}, apperr.NotFound("no store")
+	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 }
 
 const callerBuyerID = 5007
@@ -124,8 +124,8 @@ func newBlockEnv(t *testing.T, cards ...seller.StoreCard) *blockEnv {
 	t.Helper()
 	m := &blockFake{fakeModule: fakeModule{profile: model.Profile{BuyerID: callerBuyerID, AccountID: 1}}}
 	authors := &fakeAuthors{}
-	reviews := &fakeReviews{err: apperr.NotFound("no review")}
-	msgs := &fakeMessages{err: apperr.NotFound("no message")}
+	reviews := &fakeReviews{err: apperr.DeveloperOnly(apperr.KindNotFound, "no review")}
+	msgs := &fakeMessages{err: apperr.DeveloperOnly(apperr.KindNotFound, "no message")}
 	src := blocks.Sources{Authors: authors, Reviews: reviews, Messages: msgs, Identities: blocks.Identities{
 		Buyers: accountsOf{callerBuyerID: 1, 6: 2},
 		Stores: storesOf{10: 1, 20: 2},
@@ -397,7 +397,7 @@ func TestBlockAuthorByMessageOfAConversationTheCallerIsNotInIsNotFoundLikeAMissi
 	e.msgs.err = nil
 	e.msgs.parties = im.ConversationParties{BuyerID: 6, StoreID: 20}
 	_, notParty := e.h.BlockAuthor(e.ctx, connect.NewRequest(messageRef()))
-	e.msgs.err = apperr.NotFound("no message")
+	e.msgs.err = apperr.DeveloperOnly(apperr.KindNotFound, "no message")
 	_, missing := e.h.BlockAuthor(e.ctx, connect.NewRequest(messageRef()))
 	if apperr.KindOf(notParty) != apperr.KindNotFound || apperr.KindOf(missing) != apperr.KindNotFound {
 		t.Fatalf("非對話方 %v；不存在 %v", notParty, missing)

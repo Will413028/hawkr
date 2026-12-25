@@ -16,41 +16,41 @@ type CartInsufficientStockArgs struct {
 func CartInsufficientStock(l uitext.Locale, a CartInsufficientStockArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Only " + strconv.Itoa(a.Available) + " left in stock", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Only "+strconv.Itoa(a.Available)+" left in stock")
 	}
-	return uitext.Message{Text: "這個商品規格目前只剩 " + strconv.Itoa(a.Available) + " 件", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這個商品規格目前只剩 "+strconv.Itoa(a.Available)+" 件")
 }
 
 func CartLineNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This item isn't in your cart", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This item isn't in your cart")
 	}
-	return uitext.Message{Text: "購物車裡沒有這個商品規格", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "購物車裡沒有這個商品規格")
 }
 
 func CartNotPurchasable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This product isn't available to buy right now", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This product isn't available to buy right now")
 	}
-	return uitext.Message{Text: "這件商品目前無法購買", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這件商品目前無法購買")
 }
 
 func CartOutOfStock(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This item is sold out", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This item is sold out")
 	}
-	return uitext.Message{Text: "這個商品規格已經售完", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這個商品規格已經售完")
 }
 
 func CartOwnStoreItem(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "You can't buy products from your own store", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "You can't buy products from your own store")
 	}
-	return uitext.Message{Text: "你不能購買自己商店的商品", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "你不能購買自己商店的商品")
 }
 
 type CartQuantityInvalidArgs struct {
@@ -60,9 +60,9 @@ type CartQuantityInvalidArgs struct {
 func CartQuantityInvalid(l uitext.Locale, a CartQuantityInvalidArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Each item quantity must be between 1 and " + strconv.Itoa(a.Max), Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Each item quantity must be between 1 and "+strconv.Itoa(a.Max))
 	}
-	return uitext.Message{Text: "每個規格的數量要在 1 到 " + strconv.Itoa(a.Max) + " 件之間", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "每個規格的數量要在 1 到 "+strconv.Itoa(a.Max)+" 件之間")
 }
 
 type CartQuantityLimitExceededArgs struct {
@@ -72,33 +72,33 @@ type CartQuantityLimitExceededArgs struct {
 func CartQuantityLimitExceeded(l uitext.Locale, a CartQuantityLimitExceededArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "You can have at most " + strconv.Itoa(a.Max) + " of the same item in your cart", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "You can have at most "+strconv.Itoa(a.Max)+" of the same item in your cart")
 	}
-	return uitext.Message{Text: "同一個規格在購物車裡最多 " + strconv.Itoa(a.Max) + " 件", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "同一個規格在購物車裡最多 "+strconv.Itoa(a.Max)+" 件")
 }
 
 func CartShippingOptionInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The shipping method is not valid.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The shipping method is not valid.")
 	}
-	return uitext.Message{Text: "寄送方式不正確。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "寄送方式不正確。")
 }
 
 func CartShippingOptionUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This shipping method is no longer available. Refresh and choose again.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This shipping method is no longer available. Refresh and choose again.")
 	}
-	return uitext.Message{Text: "這個寄送方式目前無法選擇，請重新整理後再選一次。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這個寄送方式目前無法選擇，請重新整理後再選一次。")
 }
 
 func CartShippingStoreNotInCart(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your cart has no items from this store.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your cart has no items from this store.")
 	}
-	return uitext.Message{Text: "購物車裡沒有這家店的商品。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "購物車裡沒有這家店的商品。")
 }
 
 type CartSkuIdsInvalidArgs struct {
@@ -108,15 +108,15 @@ type CartSkuIdsInvalidArgs struct {
 func CartSkuIdsInvalid(l uitext.Locale, a CartSkuIdsInvalidArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Specify between 1 and " + strconv.Itoa(a.Max) + " items", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Specify between 1 and "+strconv.Itoa(a.Max)+" items")
 	}
-	return uitext.Message{Text: "請指定 1 到 " + strconv.Itoa(a.Max) + " 個商品規格", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "請指定 1 到 "+strconv.Itoa(a.Max)+" 個商品規格")
 }
 
 func CartSkuNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This product option couldn't be found", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This product option couldn't be found")
 	}
-	return uitext.Message{Text: "找不到這個商品規格", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個商品規格")
 }

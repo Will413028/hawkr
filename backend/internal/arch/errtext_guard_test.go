@@ -4,64 +4,89 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"maps"
+	"os"
 	"path/filepath"
-	"slices"
+	"strings"
 	"testing"
 )
 
-var errTextAllowed = map[string]ErrTextUsage{
-	"backend/internal/httpapi/rpc": {Hardcoded: 1, Legacy: 1},
+func loadErrTextPackages(t *testing.T, fset *token.FileSet) []*ErrTextPackage {
+	t.Helper()
+	sources := listSources(t)
+	imp := exportImporter(fset, sources)
+	var out []*ErrTextPackage
+	for _, p := range sources {
+		if p.DepOnly || !strings.HasPrefix(p.ImportPath, ModulePath+"/") {
+			continue
+		}
+		pkg := &ErrTextPackage{Path: p.ImportPath, Generated: map[*ast.File]bool{}}
+		for _, name := range append(append([]string{}, p.GoFiles...), p.CgoFiles...) {
+			src, err := os.ReadFile(filepath.Join(p.Dir, name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			f, err := parser.ParseFile(fset, filepath.Join(p.Dir, name), src, parser.ParseComments)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pkg.Files = append(pkg.Files, f)
+			pkg.Generated[f] = generatedFile(src)
+		}
+		info, err := checkTypes(fset, imp, p.ImportPath, pkg.Files, len(p.CgoFiles) > 0)
+		if err != nil {
+			t.Fatalf("%s 型別檢查失敗：%v", p.ImportPath, err)
+		}
+		pkg.Info = info
+		out = append(out, pkg)
+	}
+	return out
 }
 
-func TestUserErrorEntriesOnlyShrink(t *testing.T) {
+func TestUserErrorSentencesComeOnlyFromTheCatalog(t *testing.T) {
 	root := moduleRoot(t)
 	fset := token.NewFileSet()
 	res := AnalyzeErrText(fset, filepath.Dir(root), loadErrTextPackages(t, fset))
-	if res.Constructs+res.Entries < 1000 {
-		t.Fatalf("只掃到 %d 個舊入口、%d 個新入口：檢查範圍不對", res.Constructs, res.Entries)
+	if res.Entries < 1000 {
+		t.Fatalf("只掃到 %d 個錯誤入口：檢查範圍不對", res.Entries)
 	}
-	usage, forbidden := ErrTextLedger(res)
-	for _, f := range forbidden {
-		t.Error(f)
-	}
-	for _, dir := range slices.Sorted(maps.Keys(usage)) {
-		got, allowed := usage[dir], errTextAllowed[dir]
-		if got.Hardcoded > allowed.Hardcoded || got.Legacy > allowed.Legacy || got.Reads > allowed.Reads {
-			t.Errorf("%q: {Hardcoded: %d, Legacy: %d, Reads: %d},（清單是 %+v）：不得增加舊入口、寫死的句子或直接讀取 .Text／.Locale；使用者句用 apperr.ForUser、開發者訊息用 apperr.DeveloperOnly", dir, got.Hardcoded, got.Legacy, got.Reads, allowed)
-		}
-	}
-	for _, dir := range slices.Sorted(maps.Keys(errTextAllowed)) {
-		got, allowed := usage[dir], errTextAllowed[dir]
-		if got.Hardcoded < allowed.Hardcoded || got.Legacy < allowed.Legacy || got.Reads < allowed.Reads {
-			t.Errorf("%q: {Hardcoded: %d, Legacy: %d, Reads: %d},（清單是 %+v）：用量減少了，清單跟著調低（整列歸零就刪掉）", dir, got.Hardcoded, got.Legacy, got.Reads, allowed)
-		}
+	for _, v := range res.Violations {
+		t.Error(v)
 	}
 }
 
-func analyzeErrTextSource(t *testing.T, dir, body string) (map[string]ErrTextUsage, []string) {
-	t.Helper()
-	sources := listSources(t)
-	fset := token.NewFileSet()
-	src := `package x
+func errTextSource(body string) string {
+	return `package x
 
 import (
+	"errors"
 	"fmt"
+
+	"connectrpc.com/connect"
 
 	"` + ModulePath + `/internal/httpapi/rpc"
 	"` + ModulePath + `/internal/platform/apperr"
 	"` + ModulePath + `/internal/platform/uitext"
 )
 
+const sentence = "甲"
+
 var (
+	_ = errors.New
 	_ = fmt.Sprintf
+	_ = connect.NewError
 	_ = rpc.Error
-	_ = apperr.NotFound
+	_ = apperr.ForUser
 	_ uitext.Message
 )
 
 ` + body
-	file, err := parser.ParseFile(fset, "/x/"+dir+"/x.go", src, 0)
+}
+
+func analyzeErrTextSource(t *testing.T, dir string, generated bool, body string) []string {
+	t.Helper()
+	sources := listSources(t)
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "/x/"+dir+"/x.go", errTextSource(body), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,61 +94,89 @@ var (
 	if err != nil {
 		t.Fatal(err)
 	}
-	return ErrTextLedger(AnalyzeErrText(fset, "/x", []*ErrTextPackage{{Path: "x", Files: []*ast.File{file}, Info: info, Generated: map[*ast.File]bool{}}}))
+	pkg := &ErrTextPackage{Path: "x", Files: []*ast.File{file}, Info: info, Generated: map[*ast.File]bool{file: generated}}
+	return AnalyzeErrText(fset, "/x", []*ErrTextPackage{pkg}).Violations
 }
 
-func TestErrTextLedgerCountsEveryWayToBypassTheCatalog(t *testing.T) {
-	cases := []struct {
-		name string
-		body string
-		want ErrTextUsage
-	}{
-		{"變數先組字", `func f() { s := "甲"; s += "乙"; _ = apperr.NotFound("%s", s) }`, ErrTextUsage{Hardcoded: 2, Legacy: 2}},
-		{"包裝函式", `func w(m string) error { return apperr.InvalidInput("%s", m) }; func f() { _ = w("甲") }`, ErrTextUsage{Hardcoded: 2, Legacy: 2}},
-		{"Message 字面值", `func f() { _ = apperr.ForUser(apperr.KindNotFound, uitext.Message{Text: "甲", Locale: uitext.ZhTW}) }`, ErrTextUsage{Hardcoded: 1}},
-		{"英文寫死在舊入口", `func f() { _ = apperr.NotFound("not found") }`, ErrTextUsage{Hardcoded: 1, Legacy: 1}},
-		{"舊入口帶目錄句", `func f(m uitext.Message) { _ = apperr.NotFound("%s", m) }`, ErrTextUsage{Legacy: 1}},
-		{"讀 .Text", `func f(m uitext.Message) string { return m.Text }`, ErrTextUsage{Reads: 1}},
-		{"讀 .Locale", `func f(m uitext.Message) uitext.Locale { return m.Locale }`, ErrTextUsage{Reads: 1}},
-		{"讀出 .Text 再包", `func f(m uitext.Message) { _ = apperr.NotFound("%s", m.Text) }`, ErrTextUsage{Legacy: 1, Reads: 1}},
-		{"新入口", `func f(m uitext.Message) { _ = apperr.ForUser(apperr.KindNotFound, m).On("A"); _ = apperr.DeveloperOnly(apperr.KindNotFound, "bad "+fmt.Sprintf("%d", 1)); _ = rpc.DeveloperFieldError("id", "id is invalid") }`, ErrTextUsage{}},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			usage, forbidden := analyzeErrTextSource(t, "p", c.body)
-			if len(forbidden) != 0 {
-				t.Errorf("forbidden = %v", forbidden)
-			}
-			if usage["p"] != c.want {
-				t.Errorf("得到 %+v，預期 %+v", usage["p"], c.want)
-			}
-		})
-	}
-}
-
-func TestErrTextLedgerForbidsUserSentencesInDeveloperEntries(t *testing.T) {
+func TestErrTextForbidsUserSentencesInDeveloperEntries(t *testing.T) {
 	cases := map[string]string{
-		"漢字字面值":          `func f() { _ = apperr.DeveloperOnly(apperr.KindNotFound, "找不到") }`,
-		"變數帶漢字":          `func f() { s := "找不到"; _ = rpc.DeveloperError(1, s) }`,
-		"包裝函式帶漢字":        `func w(m string) error { return apperr.DeveloperOnly(apperr.KindNotFound, m) }; func f() { _ = w("找不到") }`,
-		"欄位違規帶漢字":        `func f() { _ = apperr.DeveloperViolation("a", "必填") }`,
-		"目錄句轉成字串":        `func f(m uitext.Message) { _ = apperr.DeveloperOnly(apperr.KindNotFound, m.String()) }`,
-		"讀出 .Text":       `func f(m uitext.Message) { _ = rpc.DeveloperFieldError("a", m.Text) }`,
-		"讀出 Message 再轉送": `func f(e *apperr.Error) { _ = apperr.DeveloperOnly(apperr.KindNotFound, e.Message) }`,
-		"生產程式自建測試訊息":     `func f() { _ = uitext.TestMessage(uitext.ZhTW, "甲") }`,
-		"公告以外建立資料庫訊息":    `func f(s string) { _ = uitext.StoredContent(uitext.ZhTW, s) }`,
+		"漢字字面值":         `func f() { _ = apperr.DeveloperOnly(apperr.KindNotFound, "找不到") }`,
+		"變數帶漢字":         `func f() { s := "找不到"; _ = rpc.DeveloperError(1, s) }`,
+		"包裝函式帶漢字":       `func w(m string) error { return apperr.DeveloperOnly(apperr.KindNotFound, m) }; func f() { _ = w("找不到") }`,
+		"兩層包裝":          `func w(m string) error { return apperr.DeveloperOnly(apperr.KindNotFound, m) }; func u(m string) error { return w(m) }; func f() { _ = u("找不到") }`,
+		"格式化帶入漢字":       `func f() { _ = apperr.DeveloperOnly(apperr.KindNotFound, fmt.Sprintf("%s", sentence)) }`,
+		"欄位違規帶漢字":       `func f() { _ = apperr.DeveloperViolation("a", "必填") }`,
+		"傳輸層錯誤帶漢字":      `func f() { _ = rpc.Error(connect.CodeInternal, "找不到") }`,
+		"connect 錯誤帶漢字": `func f() { _ = connect.NewError(connect.CodeInternal, errors.New("找不到")) }`,
+		"目錄句轉成字串":       `func f(m uitext.Message) { _ = apperr.DeveloperOnly(apperr.KindNotFound, m.String()) }`,
+		"讀出錯誤訊息再轉送":     `func f(e *apperr.Error) { _ = apperr.DeveloperOnly(apperr.KindNotFound, e.Message()) }`,
+		"錯誤訊息串接後轉送":     `func f(e *apperr.Error) { _ = apperr.DeveloperOnly(apperr.KindNotFound, "bad "+e.Message()) }`,
+		"讀出欄位訊息再轉送":     `func f(v apperr.FieldViolation) { _ = rpc.DeveloperFieldError("a", v.Message()) }`,
+		"生產程式自建測試訊息":    `func f() { _ = uitext.TestMessage(uitext.ZhTW, sentence) }`,
+		"公告以外建立資料庫訊息":   `func f(s string) { _ = uitext.StoredContent(uitext.ZhTW, s) }`,
+		"手寫程式建立目錄句":     `func f() { _ = uitext.CatalogMessage(uitext.ZhTW, sentence) }`,
+		"把建立函式當值傳":      `var build = uitext.CatalogMessage`,
+		"套件層變數帶漢字":      `var broken = apperr.DeveloperOnly(apperr.KindNotFound, "找不到")`,
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, forbidden := analyzeErrTextSource(t, "p", body)
-			if len(forbidden) != 1 {
-				t.Errorf("forbidden = %v，預期 1 筆", forbidden)
+			if got := analyzeErrTextSource(t, "p", false, body); len(got) != 1 {
+				t.Errorf("violations = %v，預期 1 筆", got)
 			}
 		})
 	}
-	const registry = "backend/internal/modules/notification/internal/registry"
-	_, forbidden := analyzeErrTextSource(t, registry, `func f(s string) { _ = uitext.StoredContent(uitext.EN, s) }`)
-	if len(forbidden) != 0 {
-		t.Errorf("公告可以建立：%v", forbidden)
+}
+
+func TestErrTextAllowsTheCatalogAndEnglishDeveloperMessages(t *testing.T) {
+	cases := []struct {
+		name      string
+		dir       string
+		generated bool
+		body      string
+	}{
+		{"英文開發者訊息", "p", false, `func w(m string) error { return apperr.DeveloperOnly(apperr.KindNotFound, m) }; func f(m uitext.Message) { _ = w("bad " + fmt.Sprintf("%d", 1)); _ = apperr.ForUser(apperr.KindNotFound, m); _ = rpc.DeveloperFieldError("id", "id is invalid") }`},
+		{"生成檔建立目錄句", "p", true, `func f() { _ = uitext.CatalogMessage(uitext.ZhTW, sentence) }`},
+		{"公告建立資料庫訊息", errTextRegistry, false, `func f(s string) { _ = uitext.StoredContent(uitext.EN, s) }`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := analyzeErrTextSource(t, c.dir, c.generated, c.body); len(got) != 0 {
+				t.Errorf("violations = %v", got)
+			}
+		})
+	}
+}
+
+func TestUserSentencesCannotBeWrittenAsStrings(t *testing.T) {
+	sources := listSources(t)
+	cases := []struct {
+		name string
+		body string
+		want string
+	}{
+		{"對照：目錄型別與讀取方法", `func f(e *apperr.Error, m uitext.Message) { _ = apperr.ForUser(apperr.KindNotFound, m); _ = apperr.UserViolation("a", m); _ = rpc.UserError(connect.CodeNotFound, m); _ = rpc.UserFieldError("a", m); _ = e.Message() }`, ""},
+		{"字串傳給 apperr.ForUser", `func f() { _ = apperr.ForUser(apperr.KindNotFound, sentence) }`, "cannot use sentence"},
+		{"字串傳給 apperr.UserViolation", `func f() { _ = apperr.UserViolation("a", sentence) }`, "cannot use sentence"},
+		{"字串傳給 rpc.UserError", `func f() { _ = rpc.UserError(connect.CodeNotFound, sentence) }`, "cannot use sentence"},
+		{"字串傳給 rpc.UserFieldError", `func f() { _ = rpc.UserFieldError("a", sentence) }`, "cannot use sentence"},
+		{"在別的套件手寫 Message", `func f() { _ = uitext.Message{Text: "甲"} }`, "unknown field Text"},
+		{"指定錯誤的訊息方法", `func f(e *apperr.Error) { e.Message = nil }`, "cannot assign to e.Message"},
+		{"指定錯誤的訊息欄位", `func f(e *apperr.Error) { e.message = sentence }`, "unexported field message"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			fset := token.NewFileSet()
+			file, err := parser.ParseFile(fset, "/x/x.go", errTextSource(c.body), 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = checkTypes(fset, exportImporter(fset, sources), "x", []*ast.File{file}, false)
+			switch {
+			case c.want == "" && err != nil:
+				t.Fatalf("對照案例要能通過型別檢查：%v", err)
+			case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
+				t.Fatalf("型別錯誤 = %v，預期含 %q", err, c.want)
+			}
+		})
 	}
 }

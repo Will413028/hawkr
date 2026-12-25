@@ -26,15 +26,15 @@ func (authModule) BeginLoginFlow(context.Context, identity.LoginFlowInput) (iden
 }
 
 func (authModule) ConsumeLoginFlow(context.Context, string, string, identity.Provider) (identity.LoginFlow, error) {
-	return identity.LoginFlow{}, apperr.Unauthenticated("失效")
+	return identity.LoginFlow{}, apperr.DeveloperOnly(apperr.KindUnauthenticated, "expired")
 }
 
 func (authModule) LinkIdentity(context.Context, int64, identity.ProviderIdentity) error {
-	return apperr.Unauthenticated("失效")
+	return apperr.DeveloperOnly(apperr.KindUnauthenticated, "expired")
 }
 
 func (authModule) Login(context.Context, identity.LoginInput) (identity.LoginResult, error) {
-	return identity.LoginResult{}, apperr.Unauthenticated("失效")
+	return identity.LoginResult{}, apperr.DeveloperOnly(apperr.KindUnauthenticated, "expired")
 }
 
 type authProvider struct{ p identity.Provider }
@@ -47,7 +47,7 @@ func (a authProvider) AuthURL(string, string, string) string {
 }
 
 func (authProvider) Exchange(context.Context, string, string, string) (identity.ProviderIdentity, error) {
-	return identity.ProviderIdentity{}, apperr.Unauthenticated("失效")
+	return identity.ProviderIdentity{}, apperr.DeveloperOnly(apperr.KindUnauthenticated, "expired")
 }
 
 func webLogin(t *testing.T) *httpidentity.WebLogin {

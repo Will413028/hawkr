@@ -29,7 +29,7 @@ func TestReportEvidenceFreezeMissingTargetReturnsTypedNotFound(t *testing.T) {
 		t.Fatalf("missing report target must return typed NotFound: %v", err)
 	}
 	var typed *apperr.Error
-	if !errors.As(err, &typed) || typed.Message != "找不到這則評價" {
+	if !errors.As(err, &typed) || typed.Message() != "找不到這則評價" {
 		t.Fatalf("missing report target must carry the catalog sentence: %v", err)
 	}
 }
@@ -51,7 +51,7 @@ func TestEvidenceFreezeMissingReplyTargetReturnsCatalogNotFound(t *testing.T) {
 				return err
 			})
 			var typed *apperr.Error
-			if !errors.As(err, &typed) || typed.Kind() != apperr.KindNotFound || typed.Message != "找不到這則評價" {
+			if !errors.As(err, &typed) || typed.Kind() != apperr.KindNotFound || typed.Message() != "找不到這則評價" {
 				t.Fatalf("missing reply target must return catalog NotFound: %v", err)
 			}
 		})

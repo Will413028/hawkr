@@ -29,12 +29,12 @@ func TestOwnsInquiryOnlyForTheStoresAccount(t *testing.T) {
 func TestSellerReplyBlockTextCoversEveryBlockInBothLocales(t *testing.T) {
 	for _, b := range model.InquiryBlockValues() {
 		for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
-			if sellerInquiryBlockText(l, b).Text == "" {
+			if sellerInquiryBlockText(l, b).String() == "" {
 				t.Errorf("%s 在 %s 沒有句子", b, l)
 			}
 		}
 	}
-	if sellerInquiryBlockText(uitext.EN, model.InquiryBlockReplied).Text == sellerInquiryBlockText(uitext.ZhTW, model.InquiryBlockReplied).Text {
+	if sellerInquiryBlockText(uitext.EN, model.InquiryBlockReplied).String() == sellerInquiryBlockText(uitext.ZhTW, model.InquiryBlockReplied).String() {
 		t.Error("en 與 zh-TW 的句子相同，en 沒有翻譯")
 	}
 	if err := sellerReplyBlocked(uitext.ZhTW, nil); err != nil {

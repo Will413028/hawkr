@@ -354,13 +354,13 @@ func TestSelfMessageIsRejected(t *testing.T) {
 
 func TestCounterpartLookups(t *testing.T) {
 	f := newFixture()
-	f.stores.err = apperr.NotFound("no store")
+	f.stores.err = apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	wantKind(t, f.check(model.PartyBuyer, nil), apperr.KindNotFound, "")
 	f = newFixture()
 	f.stores.err = errors.New("boom")
 	wantKind(t, f.check(model.PartyBuyer, nil), apperr.KindUnavailable, "")
 	f = newFixture()
-	f.buyers.profileErr = apperr.NotFound("no buyer")
+	f.buyers.profileErr = apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 	wantKind(t, f.check(model.PartyStore, nil), apperr.KindNotFound, "")
 	f = newFixture()
 	f.buyers.profileErr = errors.New("boom")

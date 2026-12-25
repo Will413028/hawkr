@@ -187,7 +187,7 @@ func TestGetStoreStatsDistinguishAFailedReadFromZero(t *testing.T) {
 }
 
 func TestGetStoreRejectsAMalformedCodeAndPassesNotFoundThrough(t *testing.T) {
-	m := &fakePublic{store: publicStore(), storeErr: apperr.NotFound("找不到店家")}
+	m := &fakePublic{store: publicStore(), storeErr: apperr.DeveloperOnly(apperr.KindNotFound, "store not found")}
 	h := newPublic(t, m, fakeFollowerCounts{}, fakeRatings{})
 	for _, bad := range []string{"", "abc", "-5", "0", "12.5", "99999999999999999999"} {
 		if _, err := getStore(t, h, bad); apperr.KindOf(err) != apperr.KindInvalidInput && !isInvalidArgument(err) {
@@ -443,7 +443,7 @@ func TestListStoresRejectsAnUnusablePageTokenWithoutCallingTheModule(t *testing.
 }
 
 func TestListStoresPassesModuleFailuresThrough(t *testing.T) {
-	h := newPublic(t, &fakePublic{listErr: apperr.InvalidInput("筆數不可為負數")}, fakeFollowerCounts{}, fakeRatings{})
+	h := newPublic(t, &fakePublic{listErr: apperr.DeveloperOnly(apperr.KindInvalidInput, "page size must not be negative")}, fakeFollowerCounts{}, fakeRatings{})
 	_, err := h.ListStores(context.Background(), connect.NewRequest(&pb.ListStoresRequest{PageSize: -1}))
 	if apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("err=%v", err)

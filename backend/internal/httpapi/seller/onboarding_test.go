@@ -142,7 +142,7 @@ func TestGetMyOnboardingMarksOnlyTheFailedSourceUnknown(t *testing.T) {
 		{"KYC 讀不到", storeWithGate(false, false), boom, nil, nil, map[pb.OnboardingTaskId]pb.OnboardingTaskState{review: unknown, payment: locked}},
 		{"收款帳戶讀不到", storeWithGate(true, false), nil, boom, nil, map[pb.OnboardingTaskId]pb.OnboardingTaskState{review: done, payment: unknown}},
 		{"運費設定讀不到", storeWithGate(true, false), nil, nil, boom, map[pb.OnboardingTaskId]pb.OnboardingTaskState{review: done, payment: progress, shippingFee: unknown}},
-		{"收款帳戶沒有列不是失敗", storeWithGate(true, false), nil, apperr.NotFound("沒有"), nil, map[pb.OnboardingTaskId]pb.OnboardingTaskState{review: done, payment: progress}},
+		{"收款帳戶沒有列不是失敗", storeWithGate(true, false), nil, apperr.DeveloperOnly(apperr.KindNotFound, "none"), nil, map[pb.OnboardingTaskId]pb.OnboardingTaskState{review: done, payment: progress}},
 		{"兩個來源都讀不到、閘門已通過：完成的任務不需要讀取結果", storeWithGate(true, true), boom, boom, boom, map[pb.OnboardingTaskId]pb.OnboardingTaskState{review: done, payment: done, shippingFee: unknown}},
 	}
 	for _, tc := range cases {
@@ -176,7 +176,7 @@ func TestRefreshMyPaymentAccountSyncsTheCallersStore(t *testing.T) {
 		t.Fatalf("同步的店家=%v，要 [11]", pay.syncedFor)
 	}
 
-	pay = &paymentModule{syncErr: apperr.Unavailable("暫時無法向金流商讀取收款帳戶")}
+	pay = &paymentModule{syncErr: apperr.DeveloperOnly(apperr.KindUnavailable, "payment provider unavailable")}
 	h = &App{m: &onboardingModule{}, payments: pay, log: quietLog}
 	_, err := h.RefreshMyPaymentAccount(accountContext(7), connect.NewRequest(&pb.RefreshMyPaymentAccountRequest{StoreId: "11"}))
 	if apperr.KindOf(err) != apperr.KindUnavailable || len(pay.syncedFor) != 1 {
@@ -281,9 +281,9 @@ func TestGetMyOnboardingReadsCreateFailedAndConfiguredFromPayment(t *testing.T) 
 	}{
 		{"建立失敗", &paymentModule{configured: true, account: payment.Account{Status: payment.StatusNotCreated, CreateFailedAt: &failedAt}},
 			pb.OnboardingTaskState_ONBOARDING_TASK_STATE_ACTION_REQUIRED, pb.OnboardingAction_ONBOARDING_ACTION_CONTACT_SUPPORT},
-		{"設定好、還沒有帳戶列", &paymentModule{configured: true, err: apperr.NotFound("沒有")},
+		{"設定好、還沒有帳戶列", &paymentModule{configured: true, err: apperr.DeveloperOnly(apperr.KindNotFound, "none")},
 			pb.OnboardingTaskState_ONBOARDING_TASK_STATE_IN_PROGRESS, pb.OnboardingAction_ONBOARDING_ACTION_NONE},
-		{"沒有設定收款開通、沒有帳戶列", &paymentModule{err: apperr.NotFound("沒有")},
+		{"沒有設定收款開通、沒有帳戶列", &paymentModule{err: apperr.DeveloperOnly(apperr.KindNotFound, "none")},
 			pb.OnboardingTaskState_ONBOARDING_TASK_STATE_IN_PROGRESS, pb.OnboardingAction_ONBOARDING_ACTION_NONE},
 	}
 	for _, tc := range cases {

@@ -235,7 +235,7 @@ func TestSuspendedAccountOnLegacyRESTIsDecidedByMethod(t *testing.T) {
 func TestRESTPermissionDeniedWithoutReasonOmitsTheField(t *testing.T) {
 	rec := httptest.NewRecorder()
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/app/orders", http.NoBody)
-	writePermissionDenied(rec, r, apperr.PermissionDenied("無權操作"))
+	writePermissionDenied(rec, r, apperr.DeveloperOnly(apperr.KindPermissionDenied, "permission denied"))
 	var raw map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil || rec.Code != http.StatusForbidden {
 		t.Fatalf("%d %q %v", rec.Code, rec.Body, err)

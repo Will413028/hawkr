@@ -175,7 +175,7 @@ func TestApproveKYCUsesTheCallingAdminTheETagAndTheComment(t *testing.T) {
 	if _, err := h.ApproveKYC(customer, connect.NewRequest(&adminpb.ApproveKYCRequest{Id: id, Etag: "3.0"})); err == nil || !strings.Contains(err.Error(), "an administrator is required") {
 		t.Fatalf("customer: %v", err)
 	}
-	m.approveErr = apperr.InvalidInputOn([]string{"Comment"}, "說明太長")
+	m.approveErr = apperr.DeveloperOnly(apperr.KindInvalidInput, "comment is too long").On("Comment")
 	_, err := h.ApproveKYC(adminCtx(42), connect.NewRequest(&adminpb.ApproveKYCRequest{Id: id, Etag: "3.0", Comment: "x"}))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindInvalidInput || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "Comment" {
@@ -399,8 +399,8 @@ func TestDocumentEndpointAuthorizesAdminsAndMapsErrorsWithoutLeaking(t *testing.
 		err  error
 		want int
 	}{
-		"forbidden": {apperr.PermissionDenied("沒有讀取這份文件的權限"), 403}, "purged": {apperr.NotFound("找不到這份文件"), 404},
-		"media down": {errors.New("secret internal detail"), 500}, "unavailable": {apperr.Unavailable("x"), 503},
+		"forbidden": {apperr.DeveloperOnly(apperr.KindPermissionDenied, "no permission to read this document"), 403}, "purged": {apperr.DeveloperOnly(apperr.KindNotFound, "document not found"), 404},
+		"media down": {errors.New("secret internal detail"), 500}, "unavailable": {apperr.DeveloperOnly(apperr.KindUnavailable, "x"), 503},
 	} {
 		rec := serveDocument(t, &docModule{err: c.err}, adminCtx(42), path)
 		if rec.Code != c.want || strings.Contains(rec.Body.String(), "secret") || strings.Contains(rec.Body.String(), "授權") || rec.Header().Get("Cache-Control") != "private, no-store" {
@@ -470,8 +470,8 @@ func TestDocumentEndpointClassifiesMediaFailures(t *testing.T) {
 	}{
 		"missing in media": {fmt.Errorf("x：%w", model.ErrFileMissing), 404, false, "ERROR"},
 		"not secure":       {fmt.Errorf("x：%w", media.ErrNotSecure), 404, false, "ERROR"},
-		"plain not found":  {apperr.NotFound("找不到這份文件"), 404, false, ""},
-		"forbidden":        {apperr.PermissionDenied("x"), 403, false, ""},
+		"plain not found":  {apperr.DeveloperOnly(apperr.KindNotFound, "document not found"), 404, false, ""},
+		"forbidden":        {apperr.DeveloperOnly(apperr.KindPermissionDenied, "x"), 403, false, ""},
 	} {
 		var logs strings.Builder
 		mux := http.NewServeMux()

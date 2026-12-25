@@ -308,7 +308,7 @@ func TestReplayWithoutAnyFirstSucceededRowLeavesOneReplayRowAndNoFailedRow(t *te
 	call := f.caller(t, o, methodProductStockAdjust)
 	op := f.op("先失敗")
 	write := DelegatedWrite{RequestID: op, ResourceID: a.ID.String(), ResourceName: "丁"}
-	f.m.RecordDelegatedFailure(ctx, call, write, apperr.NotFound("商品不存在"))
+	f.m.RecordDelegatedFailure(ctx, call, write, apperr.DeveloperOnly(apperr.KindNotFound, "product not found"))
 	if err := f.m.RecordDelegatedReplay(ctx, call, write); err != nil {
 		t.Fatalf("先失敗後重送：%v，預期仍留一列重送稽核", err)
 	}

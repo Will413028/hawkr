@@ -730,7 +730,7 @@ func TestDuplicateSubmissionReturnsTheCallersOwnReport(t *testing.T) {
 	f.everExposed(t, s.StoreID)
 	buyer := f.buyerReport(t, s.StoreID, 5, policy.Fraud)
 	again := f.buyerReport(t, s.StoreID, 5, policy.Fraud)
-	if !again.Supplemented || again.ReportID != buyer.ReportID || again.Report == nil || again.Report.ID != buyer.ReportID || again.Notice.Text != "你今天已經檢舉過這家店的這個類別，這次的內容已經補充到原本的檢舉。" {
+	if !again.Supplemented || again.ReportID != buyer.ReportID || again.Report == nil || again.Report.ID != buyer.ReportID || again.Notice.String() != "你今天已經檢舉過這家店的這個類別，這次的內容已經補充到原本的檢舉。" {
 		t.Fatalf("logged-in supplement: %+v", again)
 	}
 }

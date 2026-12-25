@@ -152,7 +152,7 @@ func TestRequestRemediationValidatesItsInput(t *testing.T) {
 	blank.Reason = " "
 	_, err := f.module.RequestRemediation(ctx, blank)
 	var invalid *apperr.Error
-	if !errors.As(err, &invalid) || !strings.Contains(invalid.Message, "改善說明") || strings.Contains(invalid.Message, "補正") {
+	if !errors.As(err, &invalid) || !strings.Contains(invalid.Message(), "改善說明") || strings.Contains(invalid.Message(), "補正") {
 		t.Fatalf("message=%v", err)
 	}
 	stranger := ok
@@ -967,12 +967,12 @@ func TestSubmitAppealFailureMessagesNameTheRealReason(t *testing.T) {
 	_, err := f.module.SubmitAppeal(ctx, SubmitAppealInput{AccountID: accountID, MeasureID: m.ID, ExpectedVersion: f.sellerView(t, accountID, m.ID).SellerVersion(), Reason: "申訴"})
 	wantFailure(t, "補正待處理時不能申訴", err, apperr.KindFailedPrecondition)
 	var e *apperr.Error
-	if !errors.As(err, &e) || !strings.Contains(e.Message, "解除請求") || strings.Contains(e.Message, "已提出過申覆") || strings.Contains(e.Message, "已撤銷") ||
+	if !errors.As(err, &e) || !strings.Contains(e.Message(), "解除請求") || strings.Contains(e.Message(), "已提出過申覆") || strings.Contains(e.Message(), "已撤銷") ||
 		len(e.FieldViolations()) != 0 {
 		t.Fatalf("err=%#v", err)
 	}
-	if us := f.sellerView(t, accountID, m.ID).AppealUnavailabilities(uitext.ZhTW); len(us) == 0 || us[0].Reason != AppealReasonRequestPending || us[0].Message.Text != e.Message {
-		t.Fatalf("錯誤文字要等於可用性清單第一筆的句子：%+v 對 %q", us, e.Message)
+	if us := f.sellerView(t, accountID, m.ID).AppealUnavailabilities(uitext.ZhTW); len(us) == 0 || us[0].Reason != AppealReasonRequestPending || us[0].Message.String() != e.Message() {
+		t.Fatalf("錯誤文字要等於可用性清單第一筆的句子：%+v 對 %q", us, e.Message())
 	}
 }
 

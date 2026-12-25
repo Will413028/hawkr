@@ -268,7 +268,7 @@ func TestCreateTerminationValidates(t *testing.T) {
 			in.Termination.SourceMeasureID = &sourceID
 		})
 		var ae *apperr.Error
-		if !errors.As(err, &ae) || ae.Message != want {
+		if !errors.As(err, &ae) || ae.Message() != want {
 			t.Errorf("%s：訊息 %v，要 %q", ground, err, want)
 		}
 	}

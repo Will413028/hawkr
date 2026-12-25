@@ -59,7 +59,7 @@ func (f *fakeSessions) TouchDelegation(_ context.Context, id uuid.UUID) error {
 func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ int64) (moddelegation.DelegationSession, error) {
 	v, ok := f.sessions[id.String()]
 	if !ok {
-		return moddelegation.DelegationSession{}, apperr.NotFound("找不到指定的代行工作階段")
+		return moddelegation.DelegationSession{}, apperr.DeveloperOnly(apperr.KindNotFound, "delegation session not found")
 	}
 	return v, nil
 }
@@ -67,11 +67,11 @@ func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ i
 func (f *fakeSessions) AuthorizeDelegated(_ context.Context, c moddelegation.DelegatedCaller) error {
 	if c.Session.Status != moddelegation.DelegationActive {
 		f.denied = append(f.denied, c.Method)
-		return apperr.FailedPrecondition("代行工作階段已撤銷或逾時")
+		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "delegation session revoked or timed out")
 	}
 	if !slices.Contains(c.Session.Capabilities, c.Method.Capability) {
 		f.denied = append(f.denied, c.Method)
-		return apperr.PermissionDenied("此工作階段未取得執行該操作的能力")
+		return apperr.DeveloperOnly(apperr.KindPermissionDenied, "session lacks the capability")
 	}
 	return nil
 }
@@ -256,7 +256,7 @@ func TestDelegatedPublicUploadWithoutCredentialIsUnauthenticated(t *testing.T) {
 
 func TestDelegatedPublicUploadModuleErrorsPassThrough(t *testing.T) {
 	e := newDelegatedEnv(t, moddelegation.CapabilityMediaUpload)
-	e.begin.err = apperr.NotFound("暫存不存在")
+	e.begin.err = apperr.DeveloperOnly(apperr.KindNotFound, "staged upload not found")
 	_, err := e.client.CompleteUpload(context.Background(), withCred(nil, connect.NewRequest(&pb.CompleteUploadRequest{StagedToken: "x"})))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("err = %v", err)

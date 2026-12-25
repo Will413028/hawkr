@@ -34,17 +34,17 @@ func (m *stagedMedia) Confirm(_ context.Context, uploader media.Uploader, token 
 	m.uploaders = append(m.uploaders, uploader)
 	m.mu.Unlock()
 	if strings.HasPrefix(token, "expired-") {
-		return media.ConfirmedAsset{}, apperr.FailedPrecondition("圖片無法使用，請重新上傳")
+		return media.ConfirmedAsset{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "image unusable")
 	}
 	id := assetFor(token)
 	if strings.HasPrefix(token, "logo") || strings.HasPrefix(token, "cover") || strings.HasPrefix(token, "t") {
 		if want != media.VisibilityPublic {
-			return media.ConfirmedAsset{}, apperr.InvalidInput("需要機敏檔")
+			return media.ConfirmedAsset{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "a secure file is required")
 		}
 		return media.ConfirmedAsset{ID: id, ObjectKey: "public/" + token, Visibility: media.VisibilityPublic}, nil
 	}
 	if want != media.VisibilitySecure {
-		return media.ConfirmedAsset{}, apperr.InvalidInput("需要公開圖片")
+		return media.ConfirmedAsset{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "a public image is required")
 	}
 	return media.ConfirmedAsset{ID: id, ObjectKey: "secure/" + id.String() + "/", Visibility: media.VisibilitySecure}, nil
 }
@@ -60,7 +60,7 @@ func (m *stagedMedia) ReadSecure(_ context.Context, assetID uuid.UUID) (io.ReadC
 	defer m.mu.Unlock()
 	data, ok := m.files[assetID]
 	if !ok {
-		return nil, "", apperr.NotFound("找不到資產")
+		return nil, "", apperr.DeveloperOnly(apperr.KindNotFound, "asset not found")
 	}
 	return io.NopCloser(bytes.NewReader(data)), http.DetectContentType(data), nil
 }

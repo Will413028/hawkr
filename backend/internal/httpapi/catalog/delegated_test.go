@@ -52,7 +52,7 @@ func (f *fakeSessions) TouchDelegation(context.Context, uuid.UUID) error { retur
 func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ int64) (moddelegation.DelegationSession, error) {
 	v, ok := f.sessions[id.String()]
 	if !ok {
-		return moddelegation.DelegationSession{}, apperr.NotFound("找不到指定的代行工作階段")
+		return moddelegation.DelegationSession{}, apperr.DeveloperOnly(apperr.KindNotFound, "delegation session not found")
 	}
 	return v, nil
 }
@@ -60,7 +60,7 @@ func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, _ i
 func (f *fakeSessions) AuthorizeDelegated(_ context.Context, c moddelegation.DelegatedCaller) error {
 	if !slices.Contains(c.Session.Capabilities, c.Method.Capability) {
 		f.denied = append(f.denied, string(c.Method.Action))
-		return apperr.PermissionDenied("此工作階段未取得執行該操作的能力")
+		return apperr.DeveloperOnly(apperr.KindPermissionDenied, "session lacks the capability")
 	}
 	return nil
 }
@@ -224,7 +224,7 @@ func (f *fakeDelegatedModule) SetStock(_ context.Context, storeID int64, _ uuid.
 type noOwner struct{}
 
 func (noOwner) ActingStore(context.Context, int64, seller.Capability) (seller.Store, error) {
-	return seller.Store{}, apperr.PermissionDenied("代行請求不該查店主的店家")
+	return seller.Store{}, apperr.DeveloperOnly(apperr.KindPermissionDenied, "a delegated request must not look up the owner's store")
 }
 
 type delegatedRig struct {
@@ -594,7 +594,7 @@ func TestADelegationDenialInsideTheWriteIsNotStoredForReplay(t *testing.T) {
 		t.Fatalf("代行拒絕被存成冪等結果：%v", r.idem.kept)
 	}
 	r.runner.deny = nil
-	r.m.err = apperr.NotFound("商品不存在")
+	r.m.err = apperr.DeveloperOnly(apperr.KindNotFound, "product not found")
 	_, _ = r.client.CreateProduct(t.Context(), asSession(&pb.CreateProductRequest{RequestId: operation(), Product: sampleInput()}))
 	if len(r.idem.kept) != 1 {
 		t.Fatalf("資源模組的業務錯誤應保存：%v", r.idem.kept)
@@ -609,7 +609,7 @@ func TestReplayAnswersFromTheIdempotencyRecordWithoutCallingTheModuleAndAuditsTh
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.m.err = apperr.NotFound("商品已刪除")
+	r.m.err = apperr.DeveloperOnly(apperr.KindNotFound, "product deleted")
 	r.idem.replay = &idempotency.Result{Replayed: true, Response: stored}
 	rid := operation()
 	res, err := r.client.CreateProduct(t.Context(), asSession(&pb.CreateProductRequest{RequestId: rid, Product: sampleInput()}))

@@ -129,7 +129,7 @@ func TestPaymentAppFailsInsteadOfReturningASessionTheClientCannotUse(t *testing.
 }
 
 func TestPaymentAppPassesModuleErrorsThrough(t *testing.T) {
-	h := newApp(&fakeAppModule{err: apperr.NotFound("找不到這張訂單")}, fakeBuyers{map[int64]int64{5: 50}}, "pk")
+	h := newApp(&fakeAppModule{err: apperr.DeveloperOnly(apperr.KindNotFound, "order not found")}, fakeBuyers{map[int64]int64{5: 50}}, "pk")
 	if _, err := h.CreatePayment(accountCtx(5), connect.NewRequest(&paymentpb.CreatePaymentRequest{OrderNos: []string{"O9"}})); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("err=%v", err)
 	}

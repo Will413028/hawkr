@@ -277,11 +277,11 @@ func TestAcceptSellerQuoteMapsTheAcceptanceAndTheErrors(t *testing.T) {
 		err  error
 		code connect.Code
 	}{
-		"改版":    {apperr.VersionConflict("x").WithMetadata("conflictTarget", "seller_response"), connect.CodeAborted},
-		"過期":    {apperr.FailedPrecondition("x").WithReason(apperr.ReasonRfqResponseExpired), connect.CodeFailedPrecondition},
-		"賣家已婉拒": {apperr.FailedPrecondition("x").WithReason(apperr.ReasonRfqDeclinedBySeller), connect.CodeFailedPrecondition},
-		"進行中":   {apperr.FailedPrecondition("x").WithReason(apperr.ReasonRfqCheckoutAlreadyActive).WithMetadata("orderNo", "HK1"), connect.CodeFailedPrecondition},
-		"不屬於本人": {apperr.NotFound("x"), connect.CodeNotFound},
+		"改版":    {apperr.DeveloperOnly(apperr.KindVersionConflict, "x").WithMetadata("conflictTarget", "seller_response"), connect.CodeAborted},
+		"過期":    {apperr.DeveloperOnly(apperr.KindFailedPrecondition, "x").WithReason(apperr.ReasonRfqResponseExpired), connect.CodeFailedPrecondition},
+		"賣家已婉拒": {apperr.DeveloperOnly(apperr.KindFailedPrecondition, "x").WithReason(apperr.ReasonRfqDeclinedBySeller), connect.CodeFailedPrecondition},
+		"進行中":   {apperr.DeveloperOnly(apperr.KindFailedPrecondition, "x").WithReason(apperr.ReasonRfqCheckoutAlreadyActive).WithMetadata("orderNo", "HK1"), connect.CodeFailedPrecondition},
+		"不屬於本人": {apperr.DeveloperOnly(apperr.KindNotFound, "x"), connect.CodeNotFound},
 	} {
 		m.quote.err = c2.err
 		_, err := c.AcceptSellerQuote(t.Context(), as(connect.NewRequest(req), accountID))

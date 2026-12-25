@@ -88,140 +88,6 @@ export function collectHanLiterals(fileName: string, text: string): string[] {
 	return out;
 }
 
-export type ErrorContext =
-	| "new Error"
-	| "throw"
-	| "錯誤回呼"
-	| "錯誤欄位"
-	| "驗證函式"
-	| "catch"
-	| "措辭";
-
-export interface ErrorSentence {
-	line: number;
-	func: string;
-	literal: string;
-	context: ErrorContext;
-}
-
-const ERROR_WORDING =
-	/失敗|無法|錯誤|不可|不能|請(?!求)|必須|過大|超過|不支援|有誤|不正確|不合|逾時|稍後/;
-const ERROR_CLASS = /(Error|Failure|Exception)$/;
-const ERROR_CALLEE = /(error|fail|reject|invalid|warn)/i;
-const ERROR_NAME = /(err|fail|invalid|problem|warning)/i;
-const ERROR_FUNCTION =
-	/(validat|error|invalid|problem|reason|check|failure|message)/i;
-
-function nameOf(n: ts.Node): string {
-	if (
-		(ts.isFunctionDeclaration(n) ||
-			ts.isMethodDeclaration(n) ||
-			ts.isVariableDeclaration(n) ||
-			ts.isPropertyDeclaration(n) ||
-			ts.isPropertyAssignment(n) ||
-			ts.isJsxAttribute(n)) &&
-		n.name !== undefined
-	)
-		return n.name.getText();
-	return "";
-}
-
-function enclosingFunction(n: ts.Node): string {
-	for (let p: ts.Node | undefined = n.parent; p; p = p.parent) {
-		if (
-			(ts.isFunctionDeclaration(p) || ts.isMethodDeclaration(p)) &&
-			p.name !== undefined
-		)
-			return p.name.getText();
-		if (
-			(ts.isArrowFunction(p) || ts.isFunctionExpression(p)) &&
-			ts.isVariableDeclaration(p.parent)
-		)
-			return p.parent.name.getText();
-		if (ts.isVariableDeclaration(p) && ts.isSourceFile(p.parent.parent.parent))
-			return p.name.getText();
-	}
-	return "";
-}
-
-export function errorContext(literal: ts.Node): ErrorContext | null {
-	let returned = false;
-	for (
-		let n: ts.Node = literal, p: ts.Node | undefined = n.parent;
-		p;
-		n = p, p = p.parent
-	) {
-		if (ts.isNewExpression(p) && ERROR_CLASS.test(p.expression.getText()))
-			return "new Error";
-		if (ts.isThrowStatement(p)) return "throw";
-		if (
-			ts.isCallExpression(p) &&
-			p.expression !== n &&
-			ERROR_CALLEE.test(p.expression.getText())
-		)
-			return "錯誤回呼";
-		if (
-			(ts.isVariableDeclaration(p) ||
-				ts.isPropertyAssignment(p) ||
-				ts.isPropertyDeclaration(p) ||
-				ts.isJsxAttribute(p)) &&
-			ERROR_NAME.test(nameOf(p))
-		)
-			return "錯誤欄位";
-		if (ts.isReturnStatement(p)) returned = true;
-		if (ts.isCatchClause(p)) return "catch";
-		if (ts.isJsxElement(p) || ts.isJsxFragment(p)) return null;
-		if (ts.isFunctionLike(p)) {
-			const body = ts.isArrowFunction(p) && !ts.isBlock(p.body);
-			if (
-				(returned || body) &&
-				ERROR_FUNCTION.test(enclosingFunction(n) || nameOf(p))
-			)
-				return "驗證函式";
-			returned = false;
-		}
-	}
-	return null;
-}
-
-export function collectErrorSentences(
-	fileName: string,
-	text: string,
-): ErrorSentence[] {
-	const sf = ts.createSourceFile(
-		fileName,
-		text,
-		ts.ScriptTarget.Latest,
-		true,
-		scriptKind(fileName),
-	);
-	const out: ErrorSentence[] = [];
-	const visit = (n: ts.Node): void => {
-		let literal: string | null = null;
-		if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n))
-			literal = n.text;
-		else if (ts.isTemplateExpression(n))
-			literal =
-				n.head.text +
-				n.templateSpans.map((s) => `\${}${s.literal.text}`).join("");
-		if (ts.isJsxText(n)) literal = n.text.replace(/\s+/g, " ").trim();
-		if (literal !== null && HAN.test(literal)) {
-			const context =
-				errorContext(n) ?? (ERROR_WORDING.test(literal) ? "措辭" : null);
-			if (context)
-				out.push({
-					line: sf.getLineAndCharacterOfPosition(n.getStart()).line + 1,
-					func: enclosingFunction(n),
-					literal,
-					context,
-				});
-		}
-		ts.forEachChild(n, visit);
-	};
-	visit(sf);
-	return out;
-}
-
 export type Counts = Record<string, Record<string, number>>;
 
 function cmp(a: string, b: string): number {
@@ -453,144 +319,12 @@ export function run(
 	};
 }
 
-const INVENTORY_COLUMNS = [
-	"端",
-	"檔案:行",
-	"函式",
-	"欄位",
-	"呼叫",
-	"句子",
-	"來源型態",
-	"受眾",
-	"去向",
-	"判斷理由",
-	"所屬步驟",
-];
-
-export function parseCsv(text: string): string[][] {
-	const rows: string[][] = [];
-	let row: string[] = [];
-	let cell = "";
-	let quoted = false;
-	for (let i = 0; i < text.length; i++) {
-		const c = text[i];
-		if (quoted) {
-			if (c !== '"') cell += c;
-			else if (text[i + 1] === '"') {
-				cell += '"';
-				i++;
-			} else quoted = false;
-		} else if (c === '"') quoted = true;
-		else if (c === ",") {
-			row.push(cell);
-			cell = "";
-		} else if (c === "\n") {
-			row.push(cell);
-			rows.push(row);
-			row = [];
-			cell = "";
-		} else if (c !== "\r") cell += c;
-	}
-	if (cell !== "" || row.length > 0) rows.push([...row, cell]);
-	return rows;
-}
-
-export function serializeCsv(rows: readonly (readonly string[])[]): string {
-	const quote = (s: string): string =>
-		/[",\r\n]|^\s/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
-	return rows.map((r) => `${r.map(quote).join(",")}\n`).join("");
-}
-
-export function errorSourceFiles(repoRoot: string): string[] {
-	const out: string[] = [];
-	const collect = (base: string, rel: string): void => {
-		let entries: import("node:fs").Dirent[];
-		try {
-			entries = readdirSync(join(repoRoot, base, rel), { withFileTypes: true });
-		} catch {
-			if (SOURCE_EXT.test(rel) && existsSync(join(repoRoot, base, rel)))
-				out.push(`${base}/${rel}`);
-			return;
-		}
-		for (const e of entries) {
-			const r = `${rel}/${e.name}`;
-			if (e.isDirectory()) {
-				if (e.name !== "node_modules" && e.name !== ".next") collect(base, r);
-			} else if (SOURCE_EXT.test(e.name) && !isNotProductSource(r))
-				out.push(`${base}/${r}`);
-		}
-	};
-	for (const r of SCAN_ROOTS) collect("website", r);
-	collect("admin", "src");
-	for (const p of readdirSync(join(repoRoot, "packages")))
-		collect(`packages/${p}`, "src");
-	return out.sort(cmp);
-}
-
-export function errorInventory(
-	sources: ReadonlyMap<string, string>,
-	previous: readonly (readonly string[])[],
-	notErrors: readonly (readonly string[])[] = [],
-): string[][] {
-	const excluded = new Set(notErrors.slice(1).map((r) => `${r[0]}\0${r[1]}`));
-	const seen = new Map<string, number>();
-	const keyOf = (r: readonly string[]): string => {
-		const base = [r[0], r[1]?.split(":")[0], r[2], r[3], r[4], r[5], r[6]].join(
-			"\0",
-		);
-		const n = (seen.get(base) ?? 0) + 1;
-		seen.set(base, n);
-		return `${base}\0${n}`;
-	};
-	const judged = new Map<string, readonly string[]>();
-	for (const r of previous.slice(1)) {
-		if (r[0] === "backend") continue;
-		const key = keyOf(r);
-		if (r[9]) judged.set(key, r);
-	}
-	seen.clear();
-	const rows: string[][] = [INVENTORY_COLUMNS];
-	rows.push(
-		...previous
-			.slice(1)
-			.filter((r) => r[0] === "backend")
-			.map((r) => [...r]),
-	);
-	for (const file of [...sources.keys()].sort(cmp)) {
-		const end = file.split("/")[0] ?? "";
-		for (const s of collectErrorSentences(file, sources.get(file) ?? "")) {
-			if (excluded.has(`${file}\0${s.literal}`)) continue;
-			const staff =
-				end === "admin" || isDelegatedOnly(file.slice(end.length + 1));
-			const audience = staff ? "後台" : "買家賣家";
-			const row = [
-				end,
-				`${file}:${s.line}`,
-				s.func,
-				"",
-				s.context,
-				s.literal,
-				"直接",
-				audience,
-				staff ? "staff 句" : "使用者句",
-				"",
-				"8",
-			];
-			const old = judged.get(keyOf(row));
-			if (old) row.splice(7, 3, old[7] ?? "", old[8] ?? "", old[9] ?? "");
-			rows.push(row);
-		}
-	}
-	return rows;
-}
-
 const WEBSITE_ROOT = fileURLToPath(new URL("..", import.meta.url));
 const BASELINE = join(WEBSITE_ROOT, "scripts/hardcoded-han-baseline.json");
 
 export type Parsed =
 	| { mode: Mode }
 	| { mode: "against"; path: string }
-	| { mode: "errors"; path: string }
 	| { error: string };
 
 export function parseArgs(argv: readonly string[]): Parsed {
@@ -600,11 +334,6 @@ export function parseArgs(argv: readonly string[]): Parsed {
 		if (second === undefined || second.startsWith("--") || rest.length > 0)
 			return { error: "--check-baseline-against 需要一個路徑且不接其他參數" };
 		return { mode: "against", path: second };
-	}
-	if (first === "--errors") {
-		if (second === undefined || second.startsWith("--") || rest.length > 0)
-			return { error: "--errors 需要一個路徑且不接其他參數" };
-		return { mode: "errors", path: second };
 	}
 	if (first === "--init" || first === "--update") {
 		if (second !== undefined)
@@ -636,26 +365,6 @@ export function main(argv: readonly string[]): number {
 		);
 		for (const l of r.lines) console[r.code === 0 ? "log" : "error"](l);
 		return r.code;
-	}
-	if (parsed.mode === "errors") {
-		const repo = join(WEBSITE_ROOT, "..");
-		const sources = new Map<string, string>();
-		for (const f of errorSourceFiles(repo))
-			sources.set(f, readFileSync(join(repo, f), "utf8"));
-		const previous = existsSync(parsed.path)
-			? parseCsv(readFileSync(parsed.path, "utf8"))
-			: [];
-		const excluded = join(parsed.path, "..", "not-errors.csv");
-		const rows = errorInventory(
-			sources,
-			previous,
-			existsSync(excluded) ? parseCsv(readFileSync(excluded, "utf8")) : [],
-		);
-		writeFileSync(parsed.path, serializeCsv(rows));
-		console.log(
-			`掃了 ${sources.size} 個檔，前端錯誤句 ${rows.filter((r, i) => i > 0 && r[0] !== "backend").length} 句。`,
-		);
-		return 0;
 	}
 	const mode = parsed.mode;
 	const current = scanRoot(WEBSITE_ROOT);

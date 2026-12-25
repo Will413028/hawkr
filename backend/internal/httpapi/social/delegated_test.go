@@ -60,7 +60,7 @@ func (f *fakeSessions) OwnDelegationSession(_ context.Context, id uuid.UUID, adm
 	f.admins = append(f.admins, adminID)
 	v, ok := f.sessions[id.String()]
 	if !ok {
-		return moddelegation.DelegationSession{}, apperr.NotFound("找不到指定的代行工作階段")
+		return moddelegation.DelegationSession{}, apperr.DeveloperOnly(apperr.KindNotFound, "delegation session not found")
 	}
 	return v, nil
 }
@@ -69,9 +69,9 @@ func (f *fakeSessions) AuthorizeDelegated(_ context.Context, c moddelegation.Del
 	var err error
 	switch {
 	case c.Session.Status != moddelegation.DelegationActive:
-		err = apperr.FailedPrecondition("代行工作階段已結束")
+		err = apperr.DeveloperOnly(apperr.KindFailedPrecondition, "delegation session ended")
 	case !slices.Contains(c.Session.Capabilities, c.Method.Capability):
-		err = apperr.PermissionDenied("此工作階段未取得執行該操作的能力")
+		err = apperr.DeveloperOnly(apperr.KindPermissionDenied, "session lacks the capability")
 	}
 	if err != nil {
 		f.denied = append(f.denied, string(c.Method.Action))
@@ -97,7 +97,7 @@ type fakeRunner struct {
 
 func (f *fakeRunner) CheckDelegated(_ context.Context, c moddelegation.DelegatedCaller) error {
 	if !slices.Contains(c.Session.Capabilities, c.Method.Capability) {
-		return apperr.PermissionDenied("此工作階段未取得執行該操作的能力")
+		return apperr.DeveloperOnly(apperr.KindPermissionDenied, "session lacks the capability")
 	}
 	return nil
 }
@@ -689,7 +689,7 @@ func TestReplayAnswersFromTheIdempotencyRecordWithoutCallingSocialAndAuditsTheAt
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.posts.err = apperr.NotFound("貼文已刪除")
+	e.posts.err = apperr.DeveloperOnly(apperr.KindNotFound, "post deleted")
 	e.idem.replay = &idempotency.Result{Replayed: true, Response: stored}
 	op := delegatedOp()
 	resp, err := e.client.CreatePost(t.Context(), withCredential(&pb.CreatePostRequest{RequestId: op, Body: "x"}, goodSession))
@@ -749,7 +749,7 @@ func TestListPassesStatusAndCursorAndPages(t *testing.T) {
 
 func TestComponentAndSocialErrorsReachTheClientWithTheirKind(t *testing.T) {
 	e := newDelegatedEnv(t, goodSessions())
-	e.runner.err = apperr.FailedPrecondition("request_id 已用於不同的請求內容")
+	e.runner.err = apperr.DeveloperOnly(apperr.KindFailedPrecondition, "request_id reused with a different request")
 	_, err := e.client.PublishPost(t.Context(), withCredential(&pb.PublishPostRequest{RequestId: delegatedOp(), PostId: uuid.New().String(), Etag: "1"}, goodSession))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("request_id 用在不同內容：%v，預期 failed_precondition", err)
@@ -758,7 +758,7 @@ func TestComponentAndSocialErrorsReachTheClientWithTheirKind(t *testing.T) {
 		t.Fatalf("元件內被拒絕的請求不該算活動：%v", e.sessions.touched)
 	}
 	e.runner.err = nil
-	e.posts.err = apperr.NotFound("貼文不存在")
+	e.posts.err = apperr.DeveloperOnly(apperr.KindNotFound, "post not found")
 	_, err = e.client.GetMyPost(t.Context(), withCredential(&pb.GetMyPostRequest{PostId: uuid.New().String()}, goodSession))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("social 的 not_found：%v", err)

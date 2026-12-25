@@ -238,9 +238,9 @@
    "id": "apperr-locale-dropped",
    "stack": "go",
    "file": "backend/internal/platform/apperr/apperr.go",
-   "old": "\t\t\te.locale = m.Lang()\n",
-   "new": "\t\t\t_ = m\n",
-   "test": "internal/platform/apperr ^TestLocaleFollowsTheUitextMessageArgument$",
+   "old": "message: m.String(), locale: m.Lang(), user: true",
+   "new": "message: m.String(), user: true",
+   "test": "internal/platform/apperr ^TestLocaleFollowsTheUserSentence$",
    "why": "apperr 不記 uitext.Message 的語系：en 句子被當成 zh-TW"
   },
   {

@@ -159,7 +159,7 @@ func TestListCasesWithoutFiltersAsksForNoFilter(t *testing.T) {
 }
 
 func TestListCasesInvalidFilterErrorPointsAtTheRequestField(t *testing.T) {
-	f := &fakeCases{err: apperr.InvalidInputOn([]string{"State"}, "狀態不合法")}
+	f := &fakeCases{err: apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid state").On("State")}
 	c := newAdminEnv(t, f)
 	_, err := c.ListCases(t.Context(), connect.NewRequest(&adminpb.ListCasesRequest{State: adminpb.CaseState(99)}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -197,7 +197,7 @@ func TestGetCaseReturnsTheCaseWithItsReports(t *testing.T) {
 }
 
 func TestGetCaseNotFoundIsNotFound(t *testing.T) {
-	c := newAdminEnv(t, &fakeCases{err: apperr.NotFound("案件不存在")})
+	c := newAdminEnv(t, &fakeCases{err: apperr.DeveloperOnly(apperr.KindNotFound, "case not found")})
 	_, err := c.GetCase(t.Context(), connect.NewRequest(&adminpb.GetCaseRequest{Id: uuid.New().String()}))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("err = %v", err)
@@ -243,7 +243,7 @@ func TestDecideCaseRequiresTheEtagAndAValidID(t *testing.T) {
 }
 
 func TestDecideCaseVersionConflictIsAborted(t *testing.T) {
-	c := newAdminEnv(t, &fakeCases{err: apperr.VersionConflict("the case was closed")})
+	c := newAdminEnv(t, &fakeCases{err: apperr.DeveloperOnly(apperr.KindVersionConflict, "the case was closed")})
 	_, err := c.DecideCase(t.Context(), connect.NewRequest(&adminpb.DecideCaseRequest{
 		Id: uuid.New().String(), Etag: "1", Decision: adminpb.CaseDecision_CASE_DECISION_NO_VIOLATION,
 	}))
@@ -253,7 +253,7 @@ func TestDecideCaseVersionConflictIsAborted(t *testing.T) {
 }
 
 func TestDecideCaseModuleFieldErrorsPointAtTheRequestFields(t *testing.T) {
-	c := newAdminEnv(t, &fakeCases{err: apperr.InvalidInputOn([]string{"Text"}, "理由必填")})
+	c := newAdminEnv(t, &fakeCases{err: apperr.DeveloperOnly(apperr.KindInvalidInput, "reason is required").On("Text")})
 	_, err := c.DecideCase(t.Context(), connect.NewRequest(&adminpb.DecideCaseRequest{
 		Id: uuid.New().String(), Etag: "1", Decision: adminpb.CaseDecision_CASE_DECISION_VIOLATION,
 	}))

@@ -86,7 +86,7 @@ func (b *fakeBuyers) LockNotClosed(_ context.Context, buyerID int64) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.closed[buyerID] {
-		return apperr.NotFound("買家已關閉")
+		return apperr.DeveloperOnly(apperr.KindNotFound, "buyer closed")
 	}
 	return nil
 }
@@ -143,10 +143,10 @@ func (s *fakeStores) StoreIDsByAccount(_ context.Context, accountID int64) ([]in
 func (s *fakeStores) QuoteStoreShippingFee(ctx context.Context, storeID int64, lines []seller.ShippingQuoteLine, dest postaladdr.Address) (seller.ShippingQuote, error) {
 	options, ok := s.fees[storeID]
 	if !ok {
-		return seller.ShippingQuote{}, apperr.FailedPrecondition("not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)
+		return seller.ShippingQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "not configured").WithReason(apperr.ReasonShippingFeeNotConfigured)
 	}
 	if only, restricted := s.served[storeID]; restricted && dest.Locality != only {
-		return seller.ShippingQuote{}, apperr.FailedPrecondition("not served").WithReason(apperr.ReasonDestinationNotServed)
+		return seller.ShippingQuote{}, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "not served").WithReason(apperr.ReasonDestinationNotServed)
 	}
 	var quantity int32
 	var subtotal int64
@@ -291,7 +291,7 @@ func TestAddItemSumsQuantityAndCapsALineAt99(t *testing.T) {
 	}
 	_, err := f.m.AddItem(context.Background(), ownerA, id, 1)
 	e := appErr(t, err, apperr.KindFailedPrecondition, apperr.Reason{})
-	if e.Message == "" {
+	if e.Message() == "" {
 		t.Fatal("over-99 error has no sentence")
 	}
 	if got := f.lines(buyerA)[id]; got != 99 {
@@ -439,7 +439,7 @@ func TestBuyersCannotAddTheirOwnStoresProducts(t *testing.T) {
 	f := setup(t)
 	own := f.sku(storeOwn, 10, 50)
 	_, err := f.m.AddItem(context.Background(), ownerA, own, 1)
-	if e := appErr(t, err, apperr.KindFailedPrecondition, apperr.Reason{}); e.Message == "" {
+	if e := appErr(t, err, apperr.KindFailedPrecondition, apperr.Reason{}); e.Message() == "" {
 		t.Fatal("own store error has no sentence")
 	}
 	if got := f.lines(buyerA); len(got) != 0 {
@@ -484,7 +484,7 @@ func TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore(t *
 	if x.Lines[1].Purchase.Status != catalog.PurchaseOutOfStock || x.Lines[0].Purchase.Status != catalog.PurchaseOK {
 		t.Fatalf("store X statuses = %v, %v", x.Lines[0].Purchase, x.Lines[1].Purchase)
 	}
-	if x.Lines[0].MaxQuantity != 50 || x.Lines[0].MaxQuantityMessage == nil || x.Lines[0].MaxQuantityMessage.Text != "這個商品規格目前只剩 50 件" {
+	if x.Lines[0].MaxQuantity != 50 || x.Lines[0].MaxQuantityMessage == nil || x.Lines[0].MaxQuantityMessage.String() != "這個商品規格目前只剩 50 件" {
 		t.Fatalf("stock-bound quantity = %d, message = %+v; want 50 and stock sentence", x.Lines[0].MaxQuantity, x.Lines[0].MaxQuantityMessage)
 	}
 	if x.Lines[1].MaxQuantity != 0 || x.Lines[1].MaxQuantityMessage != nil {
@@ -502,7 +502,7 @@ func TestGetCartGroupsByStoreAndShowsDeletedSkusAsNotPurchasableInTheirStore(t *
 	if y.StoreID != storeY || y.SelectedSubtotal != 30 || y.ShippingFee == nil || y.ShippingFee.State != cart.ShippingFeeNotConfigured {
 		t.Fatalf("store Y group = %+v, fee = %+v; want subtotal 30 and fee not configured", y, y.ShippingFee)
 	}
-	if y.Lines[0].MaxQuantity != 99 || y.Lines[0].MaxQuantityMessage == nil || y.Lines[0].MaxQuantityMessage.Text != "同一個規格在購物車裡最多 99 件" {
+	if y.Lines[0].MaxQuantity != 99 || y.Lines[0].MaxQuantityMessage == nil || y.Lines[0].MaxQuantityMessage.String() != "同一個規格在購物車裡最多 99 件" {
 		t.Fatalf("cap-bound quantity = %d, message = %+v; want 99 and cap sentence", y.Lines[0].MaxQuantity, y.Lines[0].MaxQuantityMessage)
 	}
 	if len(y.Lines) != 2 || y.Lines[1].SkuID != deleted {

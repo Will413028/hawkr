@@ -22,8 +22,8 @@
       "id": "developer-message-shown-to-user",
       "stack": "go",
       "file": "backend/internal/platform/apperr/apperr.go",
-      "old": "case audienceDeveloper:\n\t\treturn \"\", \"\", false",
-      "new": "case audienceDeveloper:\n\t\treturn e.Message, e.Locale(), e.Message != \"\"",
+      "old": "if !e.user {",
+      "new": "if !e.user && e.message == \"\" {",
       "test": "internal/httpapi/rpc ^TestADeveloperErrorHasNoUserSentenceAndItsFieldsGetTheGenericOne$",
       "why": "頂層把開發者訊息當使用者句送出"
     },
@@ -31,8 +31,8 @@
       "id": "forwarded-developer-error-becomes-user",
       "stack": "go",
       "file": "backend/internal/platform/apperr/apperr.go",
-      "old": "violations: slices.Clone(violations), audience: audienceDeveloper}",
-      "new": "violations: slices.Clone(violations), audience: audienceLegacy}",
+      "old": "violations: slices.Clone(violations), user: e.user}",
+      "new": "violations: slices.Clone(violations), user: true}",
       "test": "internal/httpapi/rpc ^TestAForwardedDeveloperErrorNeverBecomesAUserSentence$",
       "why": "轉送開發者錯誤時變成使用者句"
     },
@@ -49,28 +49,10 @@
       "id": "guard-accepts-han-developer-message",
       "stack": "go",
       "file": "backend/internal/arch/errtext.go",
-      "old": "userSentence := errTextHasHan(",
-      "new": "userSentence := false && errTextHasHan(",
-      "test": "internal/arch ^TestErrTextLedgerForbidsUserSentencesInDeveloperEntries$",
+      "old": "t.user || errTextHasHan(",
+      "new": "t.user || false && errTextHasHan(",
+      "test": "internal/arch ^TestErrTextForbidsUserSentencesInDeveloperEntries$",
       "why": "開發者入口收漢字不再變紅"
-    },
-    {
-      "id": "guard-ignores-message-literal",
-      "stack": "go",
-      "file": "backend/internal/arch/errtext.go",
-      "old": "add(s, ErrTextUsage{Hardcoded: 1})",
-      "new": "add(s, ErrTextUsage{})",
-      "test": "internal/arch ^TestErrTextLedgerCountsEveryWayToBypassTheCatalog$",
-      "why": "手寫 uitext.Message 不再計入"
-    },
-    {
-      "id": "guard-ignores-locale-reads",
-      "stack": "go",
-      "file": "backend/internal/arch/errtext.go",
-      "old": "for _, s := range res.LocaleReads {",
-      "new": "for _, s := range res.LocaleReads[:0] {",
-      "test": "internal/arch ^TestErrTextLedgerCountsEveryWayToBypassTheCatalog$",
-      "why": "直接讀 .Locale 不再計入"
     }
   ]
 }

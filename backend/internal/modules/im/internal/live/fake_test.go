@@ -37,7 +37,7 @@ func (f *fakeReader) MessagesAfter(_ context.Context, c uuid.UUID, p model.Party
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if o, ok := f.owner[c]; ok && o != (partyKey{p.Kind, p.ID()}) {
-		return model.MessagePage{}, apperr.NotFound("not found")
+		return model.MessagePage{}, apperr.DeveloperOnly(apperr.KindNotFound, "not found")
 	}
 	var items []model.Message
 	for _, m := range f.convs[c] {

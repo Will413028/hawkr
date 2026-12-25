@@ -50,7 +50,7 @@ func (f *fakeSecure) ReadStagedSecure(_ context.Context, u media.Uploader, _ str
 		return nil, f.previewErr
 	}
 	if u.ID != 7 {
-		return nil, apperr.NotFound("找不到")
+		return nil, apperr.DeveloperOnly(apperr.KindNotFound, "not found")
 	}
 	if f.previewReader != nil {
 		return io.NopCloser(f.previewReader), nil
@@ -275,7 +275,7 @@ func TestChunkSlowBodyTimesOut(t *testing.T) {
 }
 
 func TestChunkIndexMismatchIs409WithNextIndex(t *testing.T) {
-	f := &fakeSecure{chunkErr: apperr.FailedPrecondition("下一段是 3").WithMetadata(metaNextIndex, "3")}
+	f := &fakeSecure{chunkErr: apperr.DeveloperOnly(apperr.KindFailedPrecondition, "next chunk is 3").WithMetadata(metaNextIndex, "3")}
 	srv := secureServer(t, f, time.Minute)
 	resp := do(t, http.MethodPut, srv.URL+"/api/files/secure_uploads/tok/chunks/1", "account", strings.NewReader("a"), 1)
 	if resp.StatusCode != http.StatusConflict {
@@ -294,10 +294,10 @@ func TestChunkOtherFailuresAreStatusOnly(t *testing.T) {
 		err  error
 		want int
 	}{
-		{apperr.FailedPrecondition("過期"), http.StatusPreconditionFailed},
-		{apperr.NotFound("沒有"), http.StatusNotFound},
-		{apperr.InvalidInput("長度"), http.StatusBadRequest},
-		{apperr.ResourceExhausted(5*time.Second, "忙"), http.StatusServiceUnavailable},
+		{apperr.DeveloperOnly(apperr.KindFailedPrecondition, "expired"), http.StatusPreconditionFailed},
+		{apperr.DeveloperOnly(apperr.KindNotFound, "none"), http.StatusNotFound},
+		{apperr.DeveloperOnly(apperr.KindInvalidInput, "bad length"), http.StatusBadRequest},
+		{apperr.DeveloperOnly(apperr.KindResourceExhausted, "busy").WithRetryAfter(5 * time.Second), http.StatusServiceUnavailable},
 		{media.ErrNoKeyring, http.StatusServiceUnavailable},
 	}
 	for _, c := range cases {

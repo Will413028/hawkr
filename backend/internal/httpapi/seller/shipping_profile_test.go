@@ -59,7 +59,7 @@ func (f *fakeShippingProfileModule) ShippingProfile(_ context.Context, _, id int
 			return p, nil
 		}
 	}
-	return model.ShippingProfile{}, apperr.NotFound("missing")
+	return model.ShippingProfile{}, apperr.DeveloperOnly(apperr.KindNotFound, "missing")
 }
 
 func (f *fakeShippingProfileModule) ShippingProfileUsage(context.Context, int64) (map[int64]int64, error) {

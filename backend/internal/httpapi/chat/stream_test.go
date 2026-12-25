@@ -234,7 +234,7 @@ func TestStreamRechecksEveryIntervalNotOnlyAtTheStart(t *testing.T) {
 }
 
 func TestStreamEndsUnauthenticatedWhenTheSessionIsGone(t *testing.T) {
-	h := startStream(t, []error{apperr.Unauthenticated("session 失效")}, nil)
+	h := startStream(t, []error{apperr.DeveloperOnly(apperr.KindUnauthenticated, "session expired")}, nil)
 	h.clk.fire(chkTimer, 1)
 	if err := h.result(); codeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("session 失效要以 unauthenticated 結束：%v", err)

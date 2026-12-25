@@ -34,7 +34,7 @@ func (stores) CurrentStore(_ context.Context, account int64) (seller.Store, erro
 	if account == sellerAccount {
 		return seller.Store{StoreID: storeID}, nil
 	}
-	return seller.Store{}, apperr.NotFound("沒有店家")
+	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 }
 
 type fakeModule struct {
@@ -56,7 +56,7 @@ func (m *fakeModule) Transform(_ context.Context, in imageai.TransformInput) (im
 func (m *fakeModule) ListStyles(_ context.Context, c imageai.StyleCategory) (imageai.StyleList, error) {
 	m.categories = append(m.categories, c)
 	if c != imageai.CategoryProduct && c != imageai.CategoryPost {
-		return imageai.StyleList{}, apperr.InvalidInputOn([]string{"Category"}, "%s", "用途不合法")
+		return imageai.StyleList{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid category").On("Category")
 	}
 	return m.list, nil
 }
@@ -153,7 +153,7 @@ func TestTransformImageUsesTheCallersStoreAndReturnsTheUsage(t *testing.T) {
 
 func TestTransformImageMapsModuleFieldsToRequestPaths(t *testing.T) {
 	for field, want := range map[string]string{"Image": "image_data", "MimeType": "mime_type", "Prompt": "prompt"} {
-		m := &fakeModule{transformErr: apperr.InvalidInputOn([]string{field}, "%s", "x")}
+		m := &fakeModule{transformErr: apperr.DeveloperOnly(apperr.KindInvalidInput, "x").On(field)}
 		c := setup(t, m)
 		_, err := c.TransformImage(t.Context(), as(connect.NewRequest(&pb.TransformImageRequest{}), sellerAccount))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -172,7 +172,7 @@ func TestTransformImageMapsModuleFieldsToRequestPaths(t *testing.T) {
 }
 
 func TestTransformImageCarriesTheModuleReasonAndMetadata(t *testing.T) {
-	m := &fakeModule{transformErr: apperr.ResourceExhausted(0, "quota used up").WithReason(apperr.ReasonImageQuotaExceeded).WithMetadata("remaining", "0").WithMetadata("resetTime", "2026-11-29T16:00:00Z")}
+	m := &fakeModule{transformErr: apperr.DeveloperOnly(apperr.KindResourceExhausted, "quota used up").WithReason(apperr.ReasonImageQuotaExceeded).WithMetadata("remaining", "0").WithMetadata("resetTime", "2026-11-29T16:00:00Z")}
 	c := setup(t, m)
 	_, err := c.TransformImage(t.Context(), as(connect.NewRequest(&pb.TransformImageRequest{}), sellerAccount))
 	if connect.CodeOf(err) != connect.CodeResourceExhausted {
@@ -185,7 +185,7 @@ func TestTransformImageCarriesTheModuleReasonAndMetadata(t *testing.T) {
 }
 
 func TestBusyCarriesRetryInfoAndNoReason(t *testing.T) {
-	m := &fakeModule{transformErr: apperr.ResourceExhausted(10_000_000_000, "忙")}
+	m := &fakeModule{transformErr: apperr.DeveloperOnly(apperr.KindResourceExhausted, "busy").WithRetryAfter(10_000_000_000)}
 	c := setup(t, m)
 	_, err := c.TransformImage(t.Context(), as(connect.NewRequest(&pb.TransformImageRequest{}), sellerAccount))
 	if connect.CodeOf(err) != connect.CodeResourceExhausted || len(details[*errdetails.RetryInfo](t, err)) != 1 || len(details[*errdetails.ErrorInfo](t, err)) != 0 {
@@ -275,7 +275,7 @@ func TestNonSellerPermissionDeniedUsesTheCatalogTextAndItsLocale(t *testing.T) {
 }
 
 func TestModuleErrorKeepsItsMessageLocale(t *testing.T) {
-	m := &fakeModule{transformErr: apperr.PermissionDenied("%s", uitext.Message{Text: "No access", Locale: uitext.EN})}
+	m := &fakeModule{transformErr: apperr.ForUser(apperr.KindPermissionDenied, uitext.TestMessage(uitext.EN, "No access"))}
 	c := setup(t, m)
 	_, err := c.TransformImage(t.Context(), as(connect.NewRequest(&pb.TransformImageRequest{ImageData: []byte("x"), MimeType: "image/png", Prompt: "p"}), sellerAccount))
 	msgs := details[*errdetails.LocalizedMessage](t, err)

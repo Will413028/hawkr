@@ -84,7 +84,7 @@ func (a accountsOf) AccountIDByBuyerID(_ context.Context, id int64) (int64, erro
 	if v, ok := a[id]; ok {
 		return v, nil
 	}
-	return 0, apperr.NotFound("no buyer")
+	return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 }
 
 type storesOf map[int64]int64
@@ -93,7 +93,7 @@ func (s storesOf) Store(_ context.Context, id int64) (model.Store, error) {
 	if v, ok := s[id]; ok {
 		return model.Store{StoreID: id, AccountID: v}, nil
 	}
-	return model.Store{}, apperr.NotFound("no store")
+	return model.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 }
 
 type blockEnv struct {
@@ -111,13 +111,13 @@ func newBlockEnv(t *testing.T) *blockEnv {
 	name := "阿美"
 	m := &blockModuleFake{fakeModule: fakeModule{}, changed: true}
 	authors := &authorFake{}
-	reviews := &reviewFake{err: apperr.NotFound("no review")}
+	reviews := &reviewFake{err: apperr.DeveloperOnly(apperr.KindNotFound, "no review")}
 	f := &fakeFollowers{displays: []buyer.Display{{BuyerID: 70, DisplayName: &name}, {BuyerID: 80, DisplayName: &name}, {BuyerID: 81, DisplayName: &name, Deleted: true}}}
 	images, err := rpc.NewImages("http://localhost:8787")
 	if err != nil {
 		t.Fatal(err)
 	}
-	msgs := &messagesFake{err: apperr.NotFound("no message")}
+	msgs := &messagesFake{err: apperr.DeveloperOnly(apperr.KindNotFound, "no message")}
 	src := blocks.Sources{Authors: authors, Reviews: reviews, Messages: msgs, Identities: blocks.Identities{Buyers: accountsOf{70: 7, 80: 8, 81: 9}, Stores: storesOf{11: 7}}}
 	h, err := NewApp(m, noProfileProducts{}, &paymentModule{}, &closingOrders{}, f, images, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), src, &delegationRunner{}, newMemIdem(), nil)
 	if err != nil {
@@ -313,7 +313,7 @@ func TestBlockBuyerByMessageOfAnotherStoresConversationIsNotFoundLikeAMissingMes
 	e.msgs.err = nil
 	e.msgs.parties = im.ConversationParties{BuyerID: 80, StoreID: 12}
 	_, notParty := e.h.BlockBuyer(e.ctx, connect.NewRequest(messageRef()))
-	e.msgs.err = apperr.NotFound("no message")
+	e.msgs.err = apperr.DeveloperOnly(apperr.KindNotFound, "no message")
 	_, missing := e.h.BlockBuyer(e.ctx, connect.NewRequest(messageRef()))
 	if apperr.KindOf(notParty) != apperr.KindNotFound || apperr.KindOf(missing) != apperr.KindNotFound {
 		t.Fatalf("非對話方 %v；不存在 %v", notParty, missing)

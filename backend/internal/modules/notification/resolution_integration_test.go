@@ -101,7 +101,7 @@ type followerItemParams struct {
 }
 
 func plainText[P any](l uitext.Locale, _ P) (registry.Content, error) {
-	return registry.Content{Title: uitext.Message{Text: "t", Locale: l}, Body: uitext.Message{Text: "b", Locale: l}}, nil
+	return registry.Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 }
 
 var (

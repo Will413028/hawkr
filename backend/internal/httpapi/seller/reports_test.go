@@ -44,7 +44,7 @@ func (m *reportModule) SubmitReport(_ context.Context, in model.SubmitReportInpu
 	}
 	r := model.Report{ID: uuid.NewV7(), StoreID: in.StoreID, Category: in.Category, Description: in.Description, CreatedAt: governanceNow}
 	if m.supplement {
-		result := model.SubmitReportResult{ReportID: r.ID, Supplemented: true, Notice: uitext.Message{Text: supplementNotice, Locale: uitext.ZhTW}}
+		result := model.SubmitReportResult{ReportID: r.ID, Supplemented: true, Notice: uitext.TestMessage(uitext.ZhTW, supplementNotice)}
 		result.Report = &r
 		return result, nil
 	}
@@ -70,7 +70,7 @@ func (b buyersOf) CurrentBuyerID(_ context.Context, accountID int64) (int64, err
 	if id, ok := b[accountID]; ok {
 		return id, nil
 	}
-	return 0, apperr.NotFound("沒有買家")
+	return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 }
 
 func newTestReports(t *testing.T, m ReportModule, buyers Buyers) *Reports {
@@ -156,7 +156,7 @@ func TestGetMyReportIsScopedToTheCallersBuyer(t *testing.T) {
 			t.Fatalf("檢舉人看不到案件、平台判定類別與嚴重度（%s）：%s", leaked, raw)
 		}
 	}
-	m.err = apperr.NotFound("x")
+	m.err = apperr.DeveloperOnly(apperr.KindNotFound, "x")
 	if _, err := h.GetMyReport(accountCtx(6), connect.NewRequest(&pb.GetMyReportRequest{ReportId: reportID.String()})); apperr.KindOf(err) != apperr.KindNotFound || m.readBuyer != 600 {
 		t.Fatalf("buyer=%d err=%v", m.readBuyer, err)
 	}
@@ -189,7 +189,7 @@ func TestAddReportSupplementUsesTheCallersBuyerAndQuota(t *testing.T) {
 		t.Fatalf("超過額度：%v supplemented=%d", err, len(m.supplemented))
 	}
 	limiter.deny = false
-	m.err = apperr.FailedPrecondition("closed")
+	m.err = apperr.DeveloperOnly(apperr.KindFailedPrecondition, "closed")
 	if _, err := h.AddReportSupplement(accountCtx(5), connect.NewRequest(req)); apperr.KindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("模組的 failed_precondition 原樣轉出：%v", err)
 	}
@@ -248,7 +248,7 @@ func reportErrFields(t *testing.T, err error) []string {
 }
 
 func TestCreateReportPointsAtTheRejectedEvidenceToken(t *testing.T) {
-	m := &reportModule{err: apperr.InvalidInputOn([]string{"EvidenceTokens[1]"}, "圖片無法使用，請重新上傳")}
+	m := &reportModule{err: apperr.DeveloperOnly(apperr.KindInvalidInput, "image unusable").On("EvidenceTokens[1]")}
 	h := newTestReports(t, m, buyersOf{5: 50})
 	req := &pb.CreateReportRequest{StoreId: "12", Category: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Description: "x", EvidenceStagedTokens: []string{"ok", "expired"}}
 	call := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {

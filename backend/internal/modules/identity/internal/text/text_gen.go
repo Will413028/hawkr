@@ -16,9 +16,9 @@ type IdentityAccountNotFoundArgs struct {
 func IdentityAccountNotFound(l uitext.Locale, a IdentityAccountNotFoundArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Account " + a.Id + " does not exist.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Account "+a.Id+" does not exist.")
 	}
-	return uitext.Message{Text: "帳號 " + a.Id + " 不存在", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "帳號 "+a.Id+" 不存在")
 }
 
 type IdentityAdminNotFoundArgs struct {
@@ -28,9 +28,9 @@ type IdentityAdminNotFoundArgs struct {
 func IdentityAdminNotFound(l uitext.Locale, a IdentityAdminNotFoundArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Administrator " + a.Id + " does not exist.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Administrator "+a.Id+" does not exist.")
 	}
-	return uitext.Message{Text: "管理員 " + a.Id + " 不存在", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "管理員 "+a.Id+" 不存在")
 }
 
 type IdentityEmailInvalidArgs struct {
@@ -40,41 +40,41 @@ type IdentityEmailInvalidArgs struct {
 func IdentityEmailInvalid(l uitext.Locale, a IdentityEmailInvalidArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Enter a valid email address of up to " + strconv.Itoa(a.Max) + " characters.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Enter a valid email address of up to "+strconv.Itoa(a.Max)+" characters.")
 	}
-	return uitext.Message{Text: "電子信箱格式不正確，至多 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "電子信箱格式不正確，至多 "+strconv.Itoa(a.Max)+" 字")
 }
 
 func IdentityEmailVerifiedExists(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This account already has an email address verified by a sign-in method, so another one cannot be added.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This account already has an email address verified by a sign-in method, so another one cannot be added.")
 	}
-	return uitext.Message{Text: "帳號已有登入方式驗證過的信箱，不能另外填寫", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "帳號已有登入方式驗證過的信箱，不能另外填寫")
 }
 
 func IdentityLoginAccountDeleted(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The account for this sign-in has been deleted.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The account for this sign-in has been deleted.")
 	}
-	return uitext.Message{Text: "這個登入身分的帳號已刪除", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這個登入身分的帳號已刪除")
 }
 
 func IdentityLoginFlowExpired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This sign-in attempt has expired. Please sign in again.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This sign-in attempt has expired. Please sign in again.")
 	}
-	return uitext.Message{Text: "登入流程已失效，請重新登入", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "登入流程已失效，請重新登入")
 }
 
 func IdentityReleaseReasonReserved(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This release reason is reserved for account deletion.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This release reason is reserved for account deletion.")
 	}
-	return uitext.Message{Text: "解除原因不能是帳號刪除保留的值", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "解除原因不能是帳號刪除保留的值")
 }
 
 type IdentityRevealAccountNotFoundArgs struct {
@@ -82,31 +82,31 @@ type IdentityRevealAccountNotFoundArgs struct {
 }
 
 func IdentityRevealAccountNotFound(a IdentityRevealAccountNotFoundArgs) uitext.Message {
-	return uitext.Message{Text: "帳號 " + a.Id + " 不存在", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "帳號 "+a.Id+" 不存在")
 }
 
 func IdentityRoleGrantWhileDeleting(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The account is being deleted, so no new role can be granted.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The account is being deleted, so no new role can be granted.")
 	}
-	return uitext.Message{Text: "帳號正在刪除中，不能再授予角色", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "帳號正在刪除中，不能再授予角色")
 }
 
 func IdentitySessionExpired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your sign-in has expired. Please sign in again.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your sign-in has expired. Please sign in again.")
 	}
-	return uitext.Message{Text: "登入已失效，請重新登入", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "登入已失效，請重新登入")
 }
 
 func IdentitySignedInDeviceNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "That signed-in device could not be found.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "That signed-in device could not be found.")
 	}
-	return uitext.Message{Text: "找不到這個登入中的裝置", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個登入中的裝置")
 }
 
 type IdentitySuspensionCategoryInvalidArgs struct {
@@ -114,7 +114,7 @@ type IdentitySuspensionCategoryInvalidArgs struct {
 }
 
 func IdentitySuspensionCategoryInvalid(a IdentitySuspensionCategoryInvalidArgs) uitext.Message {
-	return uitext.Message{Text: "停權的理由類別 \"" + a.Category + "\" 不是政策分類", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "停權的理由類別 \""+a.Category+"\" 不是政策分類")
 }
 
 type IdentitySuspensionSourceRefTooLongArgs struct {
@@ -122,5 +122,5 @@ type IdentitySuspensionSourceRefTooLongArgs struct {
 }
 
 func IdentitySuspensionSourceRefTooLong(a IdentitySuspensionSourceRefTooLongArgs) uitext.Message {
-	return uitext.Message{Text: "來源參照不得超過 " + strconv.Itoa(a.Max) + " 字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "來源參照不得超過 "+strconv.Itoa(a.Max)+" 字")
 }

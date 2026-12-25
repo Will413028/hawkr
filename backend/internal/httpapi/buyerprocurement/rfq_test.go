@@ -162,7 +162,7 @@ func TestRfqMethodsMapModuleErrors(t *testing.T) {
 	m := &fakeModule{}
 	c := setup(t, m)
 	price := &pb.PreviewRfqPriceRequest{RequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmountMinor: 1, UpperBoundAmountMinor: 2}}
-	m.rfq.err = apperr.InvalidInputOn([]string{"LowerBoundAmount", "UpperBoundAmount"}, "區間不合法")
+	m.rfq.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid range").On("LowerBoundAmount", "UpperBoundAmount")
 	_, err := c.PreviewRfqPrice(t.Context(), as(connect.NewRequest(price), accountID))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("區間不合法 = %v", err)
@@ -171,29 +171,29 @@ func TestRfqMethodsMapModuleErrors(t *testing.T) {
 		t.Fatalf("欄位 = %v", got)
 	}
 	pub := &pb.PreviewRfqPublicationRequest{RequestId: goodID, ClientRequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmountMinor: 1, UpperBoundAmountMinor: 2}}
-	m.rfq.err = apperr.InvalidInputOn([]string{"client_request_id"}, "內容不同")
+	m.rfq.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "content differs").On("client_request_id")
 	_, err = c.PreviewRfqPublication(t.Context(), as(connect.NewRequest(pub), accountID))
 	if got := violationFields(t, err); len(got) != 1 || got[0] != "client_request_id" {
 		t.Fatalf("冪等鍵衝突的欄位 = %v", got)
 	}
-	m.rfq.err = apperr.InvalidInputOn([]string{"BuyerNote", "ResponseDeadline"}, "不合法")
+	m.rfq.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "invalid").On("BuyerNote", "ResponseDeadline")
 	_, err = c.PreviewRfqPublication(t.Context(), as(connect.NewRequest(pub), accountID))
 	if got := violationFields(t, err); len(got) != 2 || got[0] != "buyer_note" || got[1] != "response_deadline" {
 		t.Fatalf("補充說明與期限的欄位 = %v", got)
 	}
 
 	execute := &pb.ExecuteRfqPublicationRequest{RequestId: goodID, ClientRequestId: goodID, ApprovalId: goodID, ApprovalVersion: "1", ExpectedRevisionId: goodID, PayloadHash: "s"}
-	m.rfq.err = apperr.VersionConflict("stale").WithMetadata("conflictTarget", "publication_approval")
+	m.rfq.err = apperr.DeveloperOnly(apperr.KindVersionConflict, "stale").WithMetadata("conflictTarget", "publication_approval")
 	_, err = c.ExecuteRfqPublication(t.Context(), as(connect.NewRequest(execute), accountID))
 	if connect.CodeOf(err) != connect.CodeAborted || reasonOf(t, err) != apperr.ReasonVersionConflict.String() {
 		t.Fatalf("核准過時 = %v，要 ABORTED／VERSION_CONFLICT", err)
 	}
-	m.rfq.err = apperr.NotFound("找不到")
+	m.rfq.err = apperr.DeveloperOnly(apperr.KindNotFound, "not found")
 	_, err = c.ExecuteRfqPublication(t.Context(), as(connect.NewRequest(execute), accountID))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("別人的核准 = %v，要 NOT_FOUND", err)
 	}
-	m.rfq.err = apperr.FailedPrecondition("requirement not ready").WithReason(apperr.ReasonRequirementNotReady)
+	m.rfq.err = apperr.DeveloperOnly(apperr.KindFailedPrecondition, "requirement not ready").WithReason(apperr.ReasonRequirementNotReady)
 	_, err = c.PreviewRfqPrice(t.Context(), as(connect.NewRequest(price), accountID))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || reasonOf(t, err) != apperr.ReasonRequirementNotReady.String() {
 		t.Fatalf("沒有單位 = %v", err)
@@ -247,7 +247,7 @@ func TestPreviewRfqPublicationPassesTheAudienceAndMapsThePayload(t *testing.T) {
 func TestPreviewRfqPublicationMapsModuleFieldErrorsToTheRequestPaths(t *testing.T) {
 	m := &fakeModule{}
 	c := setup(t, m)
-	m.rfq.err = apperr.InvalidInputOn([]string{apperr.IndexedField("SelectedCandidateIDs", 1)}, "候選重複")
+	m.rfq.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "duplicate candidate").On(apperr.IndexedField("SelectedCandidateIDs", 1))
 	_, err := c.PreviewRfqPublication(t.Context(), as(connect.NewRequest(&pb.PreviewRfqPublicationRequest{
 		RequestId: goodID, ClientRequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmountMinor: 1, UpperBoundAmountMinor: 2},
 	}), accountID))
@@ -340,7 +340,7 @@ func TestRangeErrorsFromTheModulePointAtTheMatchingBound(t *testing.T) {
 	req := &pb.PreviewRfqPriceRequest{RequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: &pb.BuyerRequestedRange{LowerBoundAmountMinor: 3, UpperBoundAmountMinor: 2}}
 	pub := &pb.PreviewRfqPublicationRequest{RequestId: goodID, ClientRequestId: goodID, ExpectedRevisionId: goodID, BuyerRequestedRange: req.GetBuyerRequestedRange()}
 	for name, field := range map[string]string{"LowerBoundAmount": "buyer_requested_range.lower_bound_amount_minor", "UpperBoundAmount": "buyer_requested_range.upper_bound_amount_minor"} {
-		m.rfq.err = apperr.InvalidInputOn([]string{name}, "預期單價的下界與上界必須是正整數，且下界不大於上界")
+		m.rfq.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "price range bounds must be positive and ordered").On(name)
 		_, err := c.PreviewRfqPrice(t.Context(), as(connect.NewRequest(req), accountID))
 		if got := violationFields(t, err); len(got) != 1 || got[0] != field {
 			t.Fatalf("價格預覽 %s 的錯誤欄位 = %v，要 %s", name, got, field)

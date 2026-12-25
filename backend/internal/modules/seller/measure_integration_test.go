@@ -378,7 +378,7 @@ func TestMeasureOnClosedStintIsRejected(t *testing.T) {
 			Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Fraud, Severity: SeverityHigh}}},
 		"RISK 停權": {AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "y", Note: "x", ReviewBy: &review, Risk: &RiskBasis{Ground: RiskFraud}},
 	} {
-		if _, err := f.module.CreateMeasure(ctx, in); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), StoreActionUnavailableText(StoreReasonStoreClosed, StoreActionCreateMeasure).Text) {
+		if _, err := f.module.CreateMeasure(ctx, in); apperr.KindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(err.Error(), StoreActionUnavailableText(StoreReasonStoreClosed, StoreActionCreateMeasure).String()) {
 			t.Fatalf("%s on a closed stint: %v", name, err)
 		}
 	}
@@ -1154,13 +1154,13 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 	firstMessages := map[string]func(m Measure) string{
 		"賣家申訴": func(m Measure) string {
 			if us := m.AppealUnavailabilities(uitext.ZhTW); len(us) > 0 {
-				return us[0].Message.Text
+				return us[0].Message.String()
 			}
 			return ""
 		},
 		"賣家請求補正": func(m Measure) string {
 			if us := m.RemediationUnavailabilities(uitext.ZhTW); len(us) > 0 {
-				return us[0].Message.Text
+				return us[0].Message.String()
 			}
 			return ""
 		},
@@ -1190,7 +1190,7 @@ func TestCanFlagsMatchWhetherTheActionSucceeds(t *testing.T) {
 					t.Errorf("%s／%s：可以做卻列出原因 %q", sc.name, a.name, first)
 				case !want && first == "":
 					t.Errorf("%s／%s：不能做卻沒有原因", sc.name, a.name)
-				case !want && (!errors.As(err, &ae) || ae.Message != first):
+				case !want && (!errors.As(err, &ae) || ae.Message() != first):
 					t.Errorf("%s／%s：被拒絕的錯誤文字 %v 不是可用性清單第一筆的句子 %q", sc.name, a.name, err, first)
 				}
 			}
@@ -1313,7 +1313,7 @@ func TestEndTimeRules(t *testing.T) {
 		var ae *apperr.Error
 		reasons := f.measureOf(t, m.ID).ActionUnavailableReasons(action)
 		if apperr.KindOf(err) != apperr.KindFailedPrecondition || len(errField(err)) != 0 || len(reasons) == 0 || !errors.As(err, &ae) ||
-			ae.Message != ActionUnavailableText(reasons[0], action).Text {
+			ae.Message() != ActionUnavailableText(reasons[0], action).String() {
 			t.Errorf("%s：want failed_precondition with %v's text, got %v", name, reasons, err)
 		}
 	}
@@ -1394,7 +1394,7 @@ func TestMeasureIsFrozenFromTheAppealSubmission(t *testing.T) {
 			}
 			reasons := cur.ActionUnavailableReasons(c.action)
 			var ae *apperr.Error
-			if len(reasons) == 0 || !errors.As(err, &ae) || ae.Message != ActionUnavailableText(reasons[0], c.action).Text {
+			if len(reasons) == 0 || !errors.As(err, &ae) || ae.Message() != ActionUnavailableText(reasons[0], c.action).String() {
 				t.Fatalf("%s: %s error text %v must be the first reason's text (reasons=%v)", stage, name, err, reasons)
 			}
 		}

@@ -99,7 +99,7 @@ func TestPostsWithoutProductsMakeNoProductCall(t *testing.T) {
 
 func TestProductLookupFailureDegradesTheReadToNoProduct(t *testing.T) {
 	r := &fakeReads{feed: social.PostPage{Posts: []social.Post{withProduct(post(5), prod90)}}}
-	products := &fakeProducts{err: apperr.Unavailable("product-service down")}
+	products := &fakeProducts{err: apperr.DeveloperOnly(apperr.KindUnavailable, "product-service down")}
 	h := newPublicWithProducts(t, r, &fakeViews{}, fakeBuyers{id: 7}, &fakeStores{}, products)
 	resp, err := h.ListPosts(asBuyer(t.Context()), connect.NewRequest(&pb.ListPostsRequest{}))
 	if err != nil {

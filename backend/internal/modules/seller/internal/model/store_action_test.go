@@ -31,7 +31,7 @@ func TestStoreActionTextCoversExactlyTheBlockingCombinations(t *testing.T) {
 		for _, rule := range storeActionRules[a] {
 			listed[rule.Reason] = true
 			got := StoreActionUnavailableText(rule.Reason, a)
-			if got.Text == "" || !strings.HasSuffix(got.Text, "。") || got.Locale != uitext.ZhTW {
+			if got.String() == "" || !strings.HasSuffix(got.String(), "。") || got.Lang() != uitext.ZhTW {
 				t.Errorf("%s/%s 沒有完整的 zh-TW 句子：%+v", a, rule.Reason, got)
 			}
 		}
@@ -79,7 +79,7 @@ func TestStoreActionTextIsTheApprovedCopy(t *testing.T) {
 		{StoreReasonKYCNotSubmitted, StoreActionRequeryKYC, "只有審核中的申請能重新查詢登記資料。"},
 		{StoreReasonKYCNotBusiness, StoreActionRequeryKYC, "只有公司型的申請有登記資料可以查詢。"},
 	} {
-		if got := StoreActionUnavailableText(tc.reason, tc.action).Text; got != tc.want {
+		if got := StoreActionUnavailableText(tc.reason, tc.action).String(); got != tc.want {
 			t.Errorf("%s/%s = %q，期望 %q", tc.reason, tc.action, got, tc.want)
 		}
 	}

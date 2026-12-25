@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 var pg *testdb.Server
@@ -58,7 +59,7 @@ func (f *fakeMedia) Confirm(_ context.Context, u media.Uploader, token string, _
 		return media.ConfirmedAsset{}, errors.New("staged token 無效")
 	}
 	if strings.HasPrefix(token, "gone") {
-		return media.ConfirmedAsset{}, apperr.FailedPrecondition("圖片已失效，請重新上傳")
+		return media.ConfirmedAsset{}, apperr.ForUser(apperr.KindFailedPrecondition, uitext.TestMessage(uitext.ZhTW, "圖片已失效，請重新上傳"))
 	}
 	f.mu.Lock()
 	f.confirmed = append(f.confirmed, confirmCall{u, token})
@@ -320,7 +321,7 @@ func TestMediaRejectionOfAnImageSurfacesUnchanged(t *testing.T) {
 	_, err := f.m.CreateBanner(context.Background(), adminID, in)
 	wantKind(t, err, apperr.KindInvalidInput)
 	var ae *apperr.Error
-	if !errors.As(err, &ae) || ae.Message != "圖片已失效，請重新上傳" || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "PopupImageToken" {
+	if !errors.As(err, &ae) || ae.Message() != "圖片已失效，請重新上傳" || len(ae.FieldViolations()) != 1 || ae.FieldViolations()[0].Field != "PopupImageToken" {
 		t.Fatalf("err = %v", err)
 	}
 	if !strings.Contains(err.Error(), "failed_precondition") {

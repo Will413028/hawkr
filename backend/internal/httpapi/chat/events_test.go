@@ -251,7 +251,7 @@ func TestStreamEventsCursors(t *testing.T) {
 	})
 	t.Run("模組回超過上限的錯誤傳遞成 invalid_argument 指向 cursors", func(t *testing.T) {
 		se := newStreamEnv(t, ownStore())
-		se.streams.err = apperr.InvalidInputOn([]string{"Cursors"}, "%s", "游標太多")
+		se.streams.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "too many cursors").On("Cursors")
 		st := se.openBuyer(t, nil)
 		st.Receive()
 		if err := st.Err(); connect.CodeOf(err) != connect.CodeInvalidArgument || fieldOf(err) != "cursors" {
@@ -265,9 +265,9 @@ func TestStreamSubscribeFailuresMapToTheirCodes(t *testing.T) {
 		err  error
 		code connect.Code
 	}{
-		"並行上限":      {apperr.ResourceExhausted(0, "太多串流"), connect.CodeResourceExhausted},
+		"並行上限":      {apperr.DeveloperOnly(apperr.KindResourceExhausted, "too many streams"), connect.CodeResourceExhausted},
 		"模組關閉":      {&im.Ended{Reason: im.EndShutdown}, connect.CodeUnavailable},
-		"店家已失去讀取資格": {apperr.FailedPrecondition("關店"), connect.CodeFailedPrecondition},
+		"店家已失去讀取資格": {apperr.DeveloperOnly(apperr.KindFailedPrecondition, "store closed"), connect.CodeFailedPrecondition},
 	} {
 		t.Run(name, func(t *testing.T) {
 			se := newStreamEnv(t, ownStore())
@@ -394,7 +394,7 @@ func TestStreamGuardSessionGoneEndsUnauthenticated(t *testing.T) {
 	st := se.openBuyer(t, nil)
 	recv(t, st)
 	se.auth.mu.Lock()
-	se.auth.err = apperr.Unauthenticated("session 失效")
+	se.auth.err = apperr.DeveloperOnly(apperr.KindUnauthenticated, "session expired")
 	se.auth.mu.Unlock()
 	se.clk.fire(chkTimer, 1)
 	for st.Receive() {

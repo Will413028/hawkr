@@ -8,9 +8,9 @@ import "strconv"
 func (t Text) AdminCatalogCollectionKind(v string) (Message, bool) {
 	switch v {
 	case "RULE":
-		return Message{Text: "規則集合", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "規則集合"), true
 	case "MANUAL":
-		return Message{Text: "人工集合", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "人工集合"), true
 	}
 	return Message{}, false
 }
@@ -18,15 +18,15 @@ func (t Text) AdminCatalogCollectionKind(v string) (Message, bool) {
 func (t Text) AdminCommonContactRevealReason(v string) (Message, bool) {
 	switch v {
 	case "USER_SUPPORT":
-		return Message{Text: "客服聯繫", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "客服聯繫"), true
 	case "REVIEW_FOLLOW_UP":
-		return Message{Text: "審核與治理聯繫", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "審核與治理聯繫"), true
 	case "BUYER_COMPLAINT":
-		return Message{Text: "買家客訴", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家客訴"), true
 	case "LEGAL_REQUEST":
-		return Message{Text: "法律要求", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "法律要求"), true
 	case "RISK_INVESTIGATION":
-		return Message{Text: "風險調查", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "風險調查"), true
 	}
 	return Message{}, false
 }
@@ -34,9 +34,9 @@ func (t Text) AdminCommonContactRevealReason(v string) (Message, bool) {
 func (t Text) AdminDelegationAuditOrigin(v string) (Message, bool) {
 	switch v {
 	case "INTERACTIVE":
-		return Message{Text: "人工操作", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "人工操作"), true
 	case "SCHEDULED":
-		return Message{Text: "排程執行", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "排程執行"), true
 	}
 	return Message{}, false
 }
@@ -44,13 +44,13 @@ func (t Text) AdminDelegationAuditOrigin(v string) (Message, bool) {
 func (t Text) AdminDelegationAuthorizationAction(v string) (Message, bool) {
 	switch v {
 	case "GRANT":
-		return Message{Text: "開通", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "開通"), true
 	case "REINSTATE":
-		return Message{Text: "重新開通", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "重新開通"), true
 	case "UPDATE":
-		return Message{Text: "調整", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "調整"), true
 	case "REVOKE":
-		return Message{Text: "撤回", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "撤回"), true
 	}
 	return Message{}, false
 }
@@ -58,11 +58,11 @@ func (t Text) AdminDelegationAuthorizationAction(v string) (Message, bool) {
 func (t Text) AdminDelegationAuthorizationSource(v string) (Message, bool) {
 	switch v {
 	case "CONTRACT":
-		return Message{Text: "合作合約", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "合作合約"), true
 	case "TICKET":
-		return Message{Text: "工單", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "工單"), true
 	case "PLATFORM_POLICY":
-		return Message{Text: "平台政策", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "平台政策"), true
 	}
 	return Message{}, false
 }
@@ -70,11 +70,11 @@ func (t Text) AdminDelegationAuthorizationSource(v string) (Message, bool) {
 func (t Text) AdminDelegationAuthorizationSourceReferenceHint(v string) (Message, bool) {
 	switch v {
 	case "CONTRACT":
-		return Message{Text: "填合約編號", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "填合約編號"), true
 	case "TICKET":
-		return Message{Text: "填工單或案件編號", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "填工單或案件編號"), true
 	case "PLATFORM_POLICY":
-		return Message{Text: "填政策文號", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "填政策文號"), true
 	}
 	return Message{}, false
 }
@@ -82,9 +82,9 @@ func (t Text) AdminDelegationAuthorizationSourceReferenceHint(v string) (Message
 func (t Text) AdminDelegationAuthorizationStatusFilter(v string) (Message, bool) {
 	switch v {
 	case "EFFECTIVE":
-		return Message{Text: "生效中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "生效中"), true
 	case "INEFFECTIVE":
-		return Message{Text: "已撤回或到期", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已撤回或到期"), true
 	}
 	return Message{}, false
 }
@@ -92,9 +92,9 @@ func (t Text) AdminDelegationAuthorizationStatusFilter(v string) (Message, bool)
 func (t Text) AdminDelegationGrantOutcome(v string) (Message, bool) {
 	switch v {
 	case "CREATED":
-		return Message{Text: "已開通", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已開通"), true
 	case "REINSTATED":
-		return Message{Text: "已重新開通", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已重新開通"), true
 	}
 	return Message{}, false
 }
@@ -102,9 +102,9 @@ func (t Text) AdminDelegationGrantOutcome(v string) (Message, bool) {
 func (t Text) AdminDelegationGrantOutcomeSavedNotice(v string) (Message, bool) {
 	switch v {
 	case "CREATED":
-		return Message{Text: "已開通代行授權。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已開通代行授權。"), true
 	case "REINSTATED":
-		return Message{Text: "已重新開通代行授權。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已重新開通代行授權。"), true
 	}
 	return Message{}, false
 }
@@ -112,73 +112,73 @@ func (t Text) AdminDelegationGrantOutcomeSavedNotice(v string) (Message, bool) {
 func (t Text) AdminDelegationPreflightDenial(v string) (Message, bool) {
 	switch v {
 	case "ADMIN_NOT_ALLOWLISTED":
-		return Message{Text: "此管理員沒有代行權限", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "此管理員沒有代行權限"), true
 	case "STORE_NOT_DELEGABLE":
-		return Message{Text: "此店家目前不可代行", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "此店家目前不可代行"), true
 	case "AUTHORIZATION_NOT_FOUND":
-		return Message{Text: "此店家尚未開通代行營運", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "此店家尚未開通代行營運"), true
 	case "AUTHORIZATION_REVOKED":
-		return Message{Text: "此店家的代行營運授權已撤回或已到期，請重新開通", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "此店家的代行營運授權已撤回或已到期，請重新開通"), true
 	case "CAPABILITY_DENIED":
-		return Message{Text: "目前不可代行", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "目前不可代行"), true
 	case "STORE_NOT_OPERABLE":
-		return Message{Text: "目前不可代行", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "目前不可代行"), true
 	case "STORE_CLOSED":
-		return Message{Text: "目前不可代行", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "目前不可代行"), true
 	case "ACTOR_BUSY":
-		return Message{Text: "您已有進行中的代行工作階段，請先結束", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "您已有進行中的代行工作階段，請先結束"), true
 	case "STORE_BUSY":
-		return Message{Text: "此店家已有其他管理員正在代行", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "此店家已有其他管理員正在代行"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) AdminModerationCaseReportOutcomeUnset() Message {
 	if t.staff {
-		return Message{Text: "處理中", Locale: ZhTW}
+		return CatalogMessage(ZhTW, "處理中")
 	}
 	if t.Locale() == EN {
-		return Message{Text: "Under review", Locale: EN}
+		return CatalogMessage(EN, "Under review")
 	}
-	return Message{Text: "審核中", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "審核中")
 }
 
 func (t Text) AdminOrderingRecipientRevealReason(v string) (Message, bool) {
 	switch v {
 	case "BUYER_COMPLAINT":
-		return Message{Text: "買家客訴", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家客訴"), true
 	case "DELIVERY_DISPUTE":
-		return Message{Text: "配送爭議", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "配送爭議"), true
 	case "LEGAL_REQUEST":
-		return Message{Text: "法律要求", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "法律要求"), true
 	case "RISK_INVESTIGATION":
-		return Message{Text: "風險調查", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "風險調查"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) AdminOrderingReturnRequestRefundNeedsHandling() Message {
-	return Message{Text: "退款異常，待人工處理", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "退款異常，待人工處理")
 }
 
 func (t Text) AssistantAssistantTool(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "GET_MY_ORDERS":
-			return Message{Text: "Looking up your orders", Locale: EN}, true
+			return CatalogMessage(EN, "Looking up your orders"), true
 		case "GET_BUYER_ORDER_DETAIL":
-			return Message{Text: "Looking up the order details", Locale: EN}, true
+			return CatalogMessage(EN, "Looking up the order details"), true
 		case "TRACK_MY_PACKAGE":
-			return Message{Text: "Checking your package tracking", Locale: EN}, true
+			return CatalogMessage(EN, "Checking your package tracking"), true
 		}
 	}
 	switch v {
 	case "GET_MY_ORDERS":
-		return Message{Text: "正在查詢你的訂單", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "正在查詢你的訂單"), true
 	case "GET_BUYER_ORDER_DETAIL":
-		return Message{Text: "正在查詢訂單詳情", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "正在查詢訂單詳情"), true
 	case "TRACK_MY_PACKAGE":
-		return Message{Text: "正在查詢包裹物流", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "正在查詢包裹物流"), true
 	}
 	return Message{}, false
 }
@@ -187,73 +187,73 @@ func (t Text) BuyerGender(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "MALE":
-			return Message{Text: "Male", Locale: EN}, true
+			return CatalogMessage(EN, "Male"), true
 		case "FEMALE":
-			return Message{Text: "Female", Locale: EN}, true
+			return CatalogMessage(EN, "Female"), true
 		case "OTHER":
-			return Message{Text: "Other", Locale: EN}, true
+			return CatalogMessage(EN, "Other"), true
 		}
 	}
 	switch v {
 	case "MALE":
-		return Message{Text: "男性", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "男性"), true
 	case "FEMALE":
-		return Message{Text: "女性", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "女性"), true
 	case "OTHER":
-		return Message{Text: "其他", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "其他"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) BuyerProfileDeletedName() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Deleted account", Locale: EN}
+		return CatalogMessage(EN, "Deleted account")
 	}
-	return Message{Text: "已刪除帳號", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "已刪除帳號")
 }
 
 func (t Text) BuyerProfileGenderUnset() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Not set", Locale: EN}
+		return CatalogMessage(EN, "Not set")
 	}
-	return Message{Text: "尚未設定", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "尚未設定")
 }
 
 func (t Text) CatalogHashtagMatch(v string) (Message, bool) {
 	switch v {
 	case "ANY":
-		return Message{Text: "符合任一標籤", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "符合任一標籤"), true
 	case "ALL":
-		return Message{Text: "符合全部標籤", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "符合全部標籤"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) CatalogProductDiscontinuedNotice() Message {
 	if t.Locale() == EN {
-		return Message{Text: "This item is no longer available", Locale: EN}
+		return CatalogMessage(EN, "This item is no longer available")
 	}
-	return Message{Text: "此商品已停售", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "此商品已停售")
 }
 
 func (t Text) CatalogProductAvailability(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "IN_STOCK":
-			return Message{Text: "In stock", Locale: EN}, true
+			return CatalogMessage(EN, "In stock"), true
 		case "OUT_OF_STOCK":
-			return Message{Text: "Sold out", Locale: EN}, true
+			return CatalogMessage(EN, "Sold out"), true
 		case "DISCONTINUED":
-			return Message{Text: "Discontinued", Locale: EN}, true
+			return CatalogMessage(EN, "Discontinued"), true
 		}
 	}
 	switch v {
 	case "IN_STOCK":
-		return Message{Text: "有貨", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "有貨"), true
 	case "OUT_OF_STOCK":
-		return Message{Text: "已售完", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已售完"), true
 	case "DISCONTINUED":
-		return Message{Text: "已停售", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已停售"), true
 	}
 	return Message{}, false
 }
@@ -261,17 +261,17 @@ func (t Text) CatalogProductAvailability(v string) (Message, bool) {
 func (t Text) CatalogProductSort(v string) (Message, bool) {
 	switch v {
 	case "LATEST":
-		return Message{Text: "最新上架", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "最新上架"), true
 	case "PRICE_ASC":
-		return Message{Text: "價格低到高", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "價格低到高"), true
 	case "PRICE_DESC":
-		return Message{Text: "價格高到低", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "價格高到低"), true
 	case "SALES":
-		return Message{Text: "銷量最高", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "銷量最高"), true
 	case "RATING":
-		return Message{Text: "評分最高", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "評分最高"), true
 	case "RELEVANCE":
-		return Message{Text: "推薦", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "推薦"), true
 	}
 	return Message{}, false
 }
@@ -280,155 +280,155 @@ func (t Text) CatalogProductStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DRAFT":
-			return Message{Text: "Draft", Locale: EN}, true
+			return CatalogMessage(EN, "Draft"), true
 		case "ACTIVE":
-			return Message{Text: "Active", Locale: EN}, true
+			return CatalogMessage(EN, "Active"), true
 		case "ARCHIVED":
-			return Message{Text: "Archived", Locale: EN}, true
+			return CatalogMessage(EN, "Archived"), true
 		}
 	}
 	switch v {
 	case "DRAFT":
-		return Message{Text: "草稿", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "草稿"), true
 	case "ACTIVE":
-		return Message{Text: "上架中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "上架中"), true
 	case "ARCHIVED":
-		return Message{Text: "已下架", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已下架"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) ChatMessageUnsupportedKind() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Unsupported message", Locale: EN}
+		return CatalogMessage(EN, "Unsupported message")
 	}
-	return Message{Text: "不支援的訊息", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "不支援的訊息")
 }
 
 func (t Text) ChatPreviewErased() Message {
 	if t.Locale() == EN {
-		return Message{Text: "This message has been removed", Locale: EN}
+		return CatalogMessage(EN, "This message has been removed")
 	}
-	return Message{Text: "此訊息已被移除", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "此訊息已被移除")
 }
 
 func (t Text) ChatPreviewHidden() Message {
 	if t.Locale() == EN {
-		return Message{Text: "This message has been hidden", Locale: EN}
+		return CatalogMessage(EN, "This message has been hidden")
 	}
-	return Message{Text: "此訊息已被隱藏", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "此訊息已被隱藏")
 }
 
 func (t Text) ChatPreviewImage() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Sent a photo", Locale: EN}
+		return CatalogMessage(EN, "Sent a photo")
 	}
-	return Message{Text: "傳送了一張圖片", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "傳送了一張圖片")
 }
 
 func (t Text) CommonPolicyCategory(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "FOOD_SAFETY":
-			return Message{Text: "Food safety", Locale: EN}, true
+			return CatalogMessage(EN, "Food safety"), true
 		case "PROHIBITED_GOODS":
-			return Message{Text: "Illegal or prohibited goods", Locale: EN}, true
+			return CatalogMessage(EN, "Illegal or prohibited goods"), true
 		case "UNLICENSED_SALE":
-			return Message{Text: "Unlicensed sale", Locale: EN}, true
+			return CatalogMessage(EN, "Unlicensed sale"), true
 		case "MISLEADING_INFO":
-			return Message{Text: "False or misleading information", Locale: EN}, true
+			return CatalogMessage(EN, "False or misleading information"), true
 		case "FAKE_CERTIFICATION":
-			return Message{Text: "Fake certification", Locale: EN}, true
+			return CatalogMessage(EN, "Fake certification"), true
 		case "COUNTERFEIT":
-			return Message{Text: "Counterfeit goods", Locale: EN}, true
+			return CatalogMessage(EN, "Counterfeit goods"), true
 		case "IP_INFRINGEMENT":
-			return Message{Text: "Intellectual property infringement", Locale: EN}, true
+			return CatalogMessage(EN, "Intellectual property infringement"), true
 		case "FRAUD":
-			return Message{Text: "Fraud or transaction manipulation", Locale: EN}, true
+			return CatalogMessage(EN, "Fraud or transaction manipulation"), true
 		case "OFF_PLATFORM_TRADE":
-			return Message{Text: "Off-platform transactions", Locale: EN}, true
+			return CatalogMessage(EN, "Off-platform transactions"), true
 		case "PRIVACY":
-			return Message{Text: "Misuse of personal data", Locale: EN}, true
+			return CatalogMessage(EN, "Misuse of personal data"), true
 		case "IMPERSONATION":
-			return Message{Text: "Impersonation", Locale: EN}, true
+			return CatalogMessage(EN, "Impersonation"), true
 		case "PLATFORM_ABUSE":
-			return Message{Text: "Platform abuse", Locale: EN}, true
+			return CatalogMessage(EN, "Platform abuse"), true
 		case "OTHER":
-			return Message{Text: "Other", Locale: EN}, true
+			return CatalogMessage(EN, "Other"), true
 		case "SPAM":
-			return Message{Text: "Spam", Locale: EN}, true
+			return CatalogMessage(EN, "Spam"), true
 		case "HARASSMENT":
-			return Message{Text: "Harassment or bullying", Locale: EN}, true
+			return CatalogMessage(EN, "Harassment or bullying"), true
 		case "HATE":
-			return Message{Text: "Hate or discriminatory speech", Locale: EN}, true
+			return CatalogMessage(EN, "Hate or discriminatory speech"), true
 		case "SEXUAL_CONTENT":
-			return Message{Text: "Sexual content", Locale: EN}, true
+			return CatalogMessage(EN, "Sexual content"), true
 		}
 	}
 	switch v {
 	case "FOOD_SAFETY":
-		return Message{Text: "食品安全", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "食品安全"), true
 	case "PROHIBITED_GOODS":
-		return Message{Text: "違法或禁售商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "違法或禁售商品"), true
 	case "UNLICENSED_SALE":
-		return Message{Text: "未經許可販售", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "未經許可販售"), true
 	case "MISLEADING_INFO":
-		return Message{Text: "不實或誤導資訊", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "不實或誤導資訊"), true
 	case "FAKE_CERTIFICATION":
-		return Message{Text: "假認證", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "假認證"), true
 	case "COUNTERFEIT":
-		return Message{Text: "仿冒商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "仿冒商品"), true
 	case "IP_INFRINGEMENT":
-		return Message{Text: "侵害智慧財產權", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "侵害智慧財產權"), true
 	case "FRAUD":
-		return Message{Text: "詐欺或操縱交易", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "詐欺或操縱交易"), true
 	case "OFF_PLATFORM_TRADE":
-		return Message{Text: "繞過平台交易", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "繞過平台交易"), true
 	case "PRIVACY":
-		return Message{Text: "不當使用個人資料", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "不當使用個人資料"), true
 	case "IMPERSONATION":
-		return Message{Text: "冒用或誤導交易主體", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "冒用或誤導交易主體"), true
 	case "PLATFORM_ABUSE":
-		return Message{Text: "干擾或濫用平台", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "干擾或濫用平台"), true
 	case "OTHER":
-		return Message{Text: "其他", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "其他"), true
 	case "SPAM":
-		return Message{Text: "垃圾訊息", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "垃圾訊息"), true
 	case "HARASSMENT":
-		return Message{Text: "騷擾或霸凌", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "騷擾或霸凌"), true
 	case "HATE":
-		return Message{Text: "仇恨或歧視言論", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "仇恨或歧視言論"), true
 	case "SEXUAL_CONTENT":
-		return Message{Text: "色情或性相關內容", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "色情或性相關內容"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) CommonStoreCardClosedStore() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Closed store", Locale: EN}
+		return CatalogMessage(EN, "Closed store")
 	}
-	return Message{Text: "已關閉的店家", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "已關閉的店家")
 }
 
 func (t Text) CommonStoreCardStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "OPEN":
-			return Message{Text: "Open", Locale: EN}, true
+			return CatalogMessage(EN, "Open"), true
 		case "PAUSED":
-			return Message{Text: "Temporarily closed", Locale: EN}, true
+			return CatalogMessage(EN, "Temporarily closed"), true
 		case "CLOSED":
-			return Message{Text: "Closed", Locale: EN}, true
+			return CatalogMessage(EN, "Closed"), true
 		}
 	}
 	switch v {
 	case "OPEN":
-		return Message{Text: "營業中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "營業中"), true
 	case "PAUSED":
-		return Message{Text: "暫停營業", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "暫停營業"), true
 	case "CLOSED":
-		return Message{Text: "已關閉", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已關閉"), true
 	}
 	return Message{}, false
 }
@@ -437,36 +437,36 @@ func (t Text) CommonUnit(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PIECE":
-			return Message{Text: "pc", Locale: EN}, true
+			return CatalogMessage(EN, "pc"), true
 		case "SET":
-			return Message{Text: "set", Locale: EN}, true
+			return CatalogMessage(EN, "set"), true
 		case "BOX":
-			return Message{Text: "box", Locale: EN}, true
+			return CatalogMessage(EN, "box"), true
 		case "PACK":
-			return Message{Text: "pack", Locale: EN}, true
+			return CatalogMessage(EN, "pack"), true
 		case "PAIR":
-			return Message{Text: "pair", Locale: EN}, true
+			return CatalogMessage(EN, "pair"), true
 		case "KILOGRAM":
-			return Message{Text: "kg", Locale: EN}, true
+			return CatalogMessage(EN, "kg"), true
 		case "METER":
-			return Message{Text: "m", Locale: EN}, true
+			return CatalogMessage(EN, "m"), true
 		}
 	}
 	switch v {
 	case "PIECE":
-		return Message{Text: "件", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "件"), true
 	case "SET":
-		return Message{Text: "組", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "組"), true
 	case "BOX":
-		return Message{Text: "箱", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "箱"), true
 	case "PACK":
-		return Message{Text: "包", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "包"), true
 	case "PAIR":
-		return Message{Text: "雙", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "雙"), true
 	case "KILOGRAM":
-		return Message{Text: "公斤", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "公斤"), true
 	case "METER":
-		return Message{Text: "公尺", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "公尺"), true
 	}
 	return Message{}, false
 }
@@ -475,94 +475,94 @@ func (t Text) CommonError(code string) (Message, bool) {
 	if t.Locale() == EN {
 		switch code {
 		case "ABORTED":
-			return Message{Text: "This action conflicts with the current state", Locale: EN}, true
+			return CatalogMessage(EN, "This action conflicts with the current state"), true
 		case "ALREADY_EXISTS":
-			return Message{Text: "This action conflicts with the current state", Locale: EN}, true
+			return CatalogMessage(EN, "This action conflicts with the current state"), true
 		case "DATA_LOSS":
-			return Message{Text: "Something went wrong", Locale: EN}, true
+			return CatalogMessage(EN, "Something went wrong"), true
 		case "DEADLINE_EXCEEDED":
-			return Message{Text: "Service temporarily unavailable", Locale: EN}, true
+			return CatalogMessage(EN, "Service temporarily unavailable"), true
 		case "FAILED_PRECONDITION":
-			return Message{Text: "This action conflicts with the current state", Locale: EN}, true
+			return CatalogMessage(EN, "This action conflicts with the current state"), true
 		case "INTERNAL":
-			return Message{Text: "Something went wrong", Locale: EN}, true
+			return CatalogMessage(EN, "Something went wrong"), true
 		case "INVALID_ARGUMENT":
-			return Message{Text: "Invalid request", Locale: EN}, true
+			return CatalogMessage(EN, "Invalid request"), true
 		case "NOT_FOUND":
-			return Message{Text: "Not found", Locale: EN}, true
+			return CatalogMessage(EN, "Not found"), true
 		case "OUT_OF_RANGE":
-			return Message{Text: "Invalid request", Locale: EN}, true
+			return CatalogMessage(EN, "Invalid request"), true
 		case "PERMISSION_DENIED":
-			return Message{Text: "You don't have permission to do this", Locale: EN}, true
+			return CatalogMessage(EN, "You don't have permission to do this"), true
 		case "RESOURCE_EXHAUSTED":
-			return Message{Text: "Too many requests. Please try again later", Locale: EN}, true
+			return CatalogMessage(EN, "Too many requests. Please try again later"), true
 		case "UNAUTHENTICATED":
-			return Message{Text: "You are not signed in", Locale: EN}, true
+			return CatalogMessage(EN, "You are not signed in"), true
 		case "UNAVAILABLE":
-			return Message{Text: "Service temporarily unavailable", Locale: EN}, true
+			return CatalogMessage(EN, "Service temporarily unavailable"), true
 		case "UNIMPLEMENTED":
-			return Message{Text: "This feature isn't supported yet", Locale: EN}, true
+			return CatalogMessage(EN, "This feature isn't supported yet"), true
 		case "UNKNOWN":
-			return Message{Text: "Something went wrong", Locale: EN}, true
+			return CatalogMessage(EN, "Something went wrong"), true
 		}
 	}
 	switch code {
 	case "ABORTED":
-		return Message{Text: "資源衝突", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "資源衝突"), true
 	case "ALREADY_EXISTS":
-		return Message{Text: "資源衝突", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "資源衝突"), true
 	case "DATA_LOSS":
-		return Message{Text: "系統錯誤", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "系統錯誤"), true
 	case "DEADLINE_EXCEEDED":
-		return Message{Text: "服務暫時不可用", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "服務暫時不可用"), true
 	case "FAILED_PRECONDITION":
-		return Message{Text: "資源衝突", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "資源衝突"), true
 	case "INTERNAL":
-		return Message{Text: "系統錯誤", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "系統錯誤"), true
 	case "INVALID_ARGUMENT":
-		return Message{Text: "參數錯誤", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "參數錯誤"), true
 	case "NOT_FOUND":
-		return Message{Text: "資源不存在", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "資源不存在"), true
 	case "OUT_OF_RANGE":
-		return Message{Text: "參數錯誤", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "參數錯誤"), true
 	case "PERMISSION_DENIED":
-		return Message{Text: "無權操作", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "無權操作"), true
 	case "RESOURCE_EXHAUSTED":
-		return Message{Text: "操作過於頻繁，請稍後再試", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "操作過於頻繁，請稍後再試"), true
 	case "UNAUTHENTICATED":
-		return Message{Text: "未登入", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "未登入"), true
 	case "UNAVAILABLE":
-		return Message{Text: "服務暫時不可用", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "服務暫時不可用"), true
 	case "UNIMPLEMENTED":
-		return Message{Text: "功能暫不支援", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "功能暫不支援"), true
 	case "UNKNOWN":
-		return Message{Text: "系統錯誤", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "系統錯誤"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) CommonUnknown() Message {
-	return Message{Text: "未知", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "未知")
 }
 
 func (t Text) CouponCampaignStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DRAFT":
-			return Message{Text: "Draft", Locale: EN}, true
+			return CatalogMessage(EN, "Draft"), true
 		case "ACTIVE":
-			return Message{Text: "Active", Locale: EN}, true
+			return CatalogMessage(EN, "Active"), true
 		case "ENDED":
-			return Message{Text: "Ended", Locale: EN}, true
+			return CatalogMessage(EN, "Ended"), true
 		}
 	}
 	switch v {
 	case "DRAFT":
-		return Message{Text: "草稿", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "草稿"), true
 	case "ACTIVE":
-		return Message{Text: "進行中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "進行中"), true
 	case "ENDED":
-		return Message{Text: "已結束", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已結束"), true
 	}
 	return Message{}, false
 }
@@ -571,16 +571,16 @@ func (t Text) CouponDiscountType(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "CASH":
-			return Message{Text: "Fixed amount", Locale: EN}, true
+			return CatalogMessage(EN, "Fixed amount"), true
 		case "PERCENT":
-			return Message{Text: "Percentage", Locale: EN}, true
+			return CatalogMessage(EN, "Percentage"), true
 		}
 	}
 	switch v {
 	case "CASH":
-		return Message{Text: "現金", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "現金"), true
 	case "PERCENT":
-		return Message{Text: "百分比", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "百分比"), true
 	}
 	return Message{}, false
 }
@@ -589,20 +589,20 @@ func (t Text) CouponTargetType(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "ALL":
-			return Message{Text: "All buyers", Locale: EN}, true
+			return CatalogMessage(EN, "All buyers"), true
 		case "MEMBER":
-			return Message{Text: "Members", Locale: EN}, true
+			return CatalogMessage(EN, "Members"), true
 		case "DESIGNATED":
-			return Message{Text: "Designated list", Locale: EN}, true
+			return CatalogMessage(EN, "Designated list"), true
 		}
 	}
 	switch v {
 	case "ALL":
-		return Message{Text: "全部", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "全部"), true
 	case "MEMBER":
-		return Message{Text: "會員", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "會員"), true
 	case "DESIGNATED":
-		return Message{Text: "指定名單", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "指定名單"), true
 	}
 	return Message{}, false
 }
@@ -611,16 +611,16 @@ func (t Text) CouponVoucherOrigin(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "CLAIM":
-			return Message{Text: "Claimed", Locale: EN}, true
+			return CatalogMessage(EN, "Claimed"), true
 		case "GRANT":
-			return Message{Text: "Granted", Locale: EN}, true
+			return CatalogMessage(EN, "Granted"), true
 		}
 	}
 	switch v {
 	case "CLAIM":
-		return Message{Text: "買家領取", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家領取"), true
 	case "GRANT":
-		return Message{Text: "指定發放", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "指定發放"), true
 	}
 	return Message{}, false
 }
@@ -629,24 +629,24 @@ func (t Text) CouponVoucherStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "AVAILABLE":
-			return Message{Text: "Available", Locale: EN}, true
+			return CatalogMessage(EN, "Available"), true
 		case "LOCKED":
-			return Message{Text: "Locked", Locale: EN}, true
+			return CatalogMessage(EN, "Locked"), true
 		case "REDEEMED":
-			return Message{Text: "Used", Locale: EN}, true
+			return CatalogMessage(EN, "Used"), true
 		case "VOIDED":
-			return Message{Text: "Voided", Locale: EN}, true
+			return CatalogMessage(EN, "Voided"), true
 		}
 	}
 	switch v {
 	case "AVAILABLE":
-		return Message{Text: "可用", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "可用"), true
 	case "LOCKED":
-		return Message{Text: "鎖定", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "鎖定"), true
 	case "REDEEMED":
-		return Message{Text: "已用", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已用"), true
 	case "VOIDED":
-		return Message{Text: "作廢", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "作廢"), true
 	}
 	return Message{}, false
 }
@@ -655,20 +655,20 @@ func (t Text) CrmCustomerSort(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "FIRST_ORDER_TIME":
-			return Message{Text: "First order date", Locale: EN}, true
+			return CatalogMessage(EN, "First order date"), true
 		case "TOTAL_SPENT":
-			return Message{Text: "Total spent", Locale: EN}, true
+			return CatalogMessage(EN, "Total spent"), true
 		case "ORDER_COUNT":
-			return Message{Text: "Order count", Locale: EN}, true
+			return CatalogMessage(EN, "Order count"), true
 		}
 	}
 	switch v {
 	case "FIRST_ORDER_TIME":
-		return Message{Text: "首購時間", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "首購時間"), true
 	case "TOTAL_SPENT":
-		return Message{Text: "消費金額", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "消費金額"), true
 	case "ORDER_COUNT":
-		return Message{Text: "訂單數", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "訂單數"), true
 	}
 	return Message{}, false
 }
@@ -677,16 +677,16 @@ func (t Text) CrmCustomerType(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "NORMAL":
-			return Message{Text: "Regular customer", Locale: EN}, true
+			return CatalogMessage(EN, "Regular customer"), true
 		case "VIP":
-			return Message{Text: "VIP", Locale: EN}, true
+			return CatalogMessage(EN, "VIP"), true
 		}
 	}
 	switch v {
 	case "NORMAL":
-		return Message{Text: "一般客戶", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "一般客戶"), true
 	case "VIP":
-		return Message{Text: "VIP", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "VIP"), true
 	}
 	return Message{}, false
 }
@@ -694,57 +694,57 @@ func (t Text) CrmCustomerType(v string) (Message, bool) {
 func (t Text) DelegationAuditAction(v string) (Message, bool) {
 	switch v {
 	case "STOREFRONT_UPDATE":
-		return Message{Text: "更新店面資料", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "更新店面資料"), true
 	case "PRODUCT_CREATE":
-		return Message{Text: "建立商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "建立商品"), true
 	case "PRODUCT_UPDATE":
-		return Message{Text: "編輯商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "編輯商品"), true
 	case "PRODUCT_PUBLISH":
-		return Message{Text: "上架商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "上架商品"), true
 	case "PRODUCT_UNPUBLISH":
-		return Message{Text: "下架商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "下架商品"), true
 	case "PRODUCT_BATCH_UNPUBLISH":
-		return Message{Text: "批次下架商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "批次下架商品"), true
 	case "PRODUCT_DELETE":
-		return Message{Text: "刪除商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "刪除商品"), true
 	case "PRODUCT_STOCK_ADJUST":
-		return Message{Text: "調整庫存", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "調整庫存"), true
 	case "PRODUCT_STOCK_SET":
-		return Message{Text: "設定庫存", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "設定庫存"), true
 	case "PRODUCT_DRAFT":
-		return Message{Text: "商品轉為草稿", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "商品轉為草稿"), true
 	case "POST_CREATE":
-		return Message{Text: "建立貼文", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "建立貼文"), true
 	case "POST_UPDATE":
-		return Message{Text: "編輯貼文", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "編輯貼文"), true
 	case "POST_PUBLISH":
-		return Message{Text: "發布貼文", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "發布貼文"), true
 	case "POST_UNPUBLISH":
-		return Message{Text: "下架貼文", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "下架貼文"), true
 	case "POST_SCHEDULE":
-		return Message{Text: "排程發布貼文", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "排程發布貼文"), true
 	case "ORDER_PII_REVEAL":
-		return Message{Text: "查看訂單完整收件資訊", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "查看訂單完整收件資訊"), true
 	case "STOREFRONT_READ":
-		return Message{Text: "查看店面內容", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "查看店面內容"), true
 	case "PRODUCT_READ":
-		return Message{Text: "查看商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "查看商品"), true
 	case "POST_READ":
-		return Message{Text: "查看貼文", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "查看貼文"), true
 	case "ORDER_READ":
-		return Message{Text: "查看訂單", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "查看訂單"), true
 	case "MEDIA_UPLOAD":
-		return Message{Text: "上傳檔案（被拒絕）", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "上傳檔案（被拒絕）"), true
 	case "POST_DELETE":
-		return Message{Text: "刪除貼文", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "刪除貼文"), true
 	case "POST_SCHEDULE_CANCEL":
-		return Message{Text: "取消貼文排程", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "取消貼文排程"), true
 	case "ORDER_SHIP":
-		return Message{Text: "出貨訂單", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "出貨訂單"), true
 	case "ORDER_CANCEL":
-		return Message{Text: "取消訂單", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "取消訂單"), true
 	case "ORDER_REFUND":
-		return Message{Text: "訂單退款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "訂單退款"), true
 	}
 	return Message{}, false
 }
@@ -752,15 +752,15 @@ func (t Text) DelegationAuditAction(v string) (Message, bool) {
 func (t Text) DelegationAuditResourceType(v string) (Message, bool) {
 	switch v {
 	case "STOREFRONT":
-		return Message{Text: "店面", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "店面"), true
 	case "PRODUCT":
-		return Message{Text: "商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "商品"), true
 	case "POST":
-		return Message{Text: "內容", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "內容"), true
 	case "ORDER":
-		return Message{Text: "訂單", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "訂單"), true
 	case "MEDIA":
-		return Message{Text: "檔案", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "檔案"), true
 	}
 	return Message{}, false
 }
@@ -768,11 +768,11 @@ func (t Text) DelegationAuditResourceType(v string) (Message, bool) {
 func (t Text) DelegationAuditResult(v string) (Message, bool) {
 	switch v {
 	case "SUCCEEDED":
-		return Message{Text: "成功", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "成功"), true
 	case "FAILED":
-		return Message{Text: "失敗", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "失敗"), true
 	case "REPLAYED":
-		return Message{Text: "重送（重播）", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "重送（重播）"), true
 	}
 	return Message{}, false
 }
@@ -780,11 +780,11 @@ func (t Text) DelegationAuditResult(v string) (Message, bool) {
 func (t Text) DelegationAuditResultDiffSummaryEmpty(v string) (Message, bool) {
 	switch v {
 	case "SUCCEEDED":
-		return Message{Text: "無欄位差異", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "無欄位差異"), true
 	case "FAILED":
-		return Message{Text: "未寫入", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "未寫入"), true
 	case "REPLAYED":
-		return Message{Text: "無欄位差異", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "無欄位差異"), true
 	}
 	return Message{}, false
 }
@@ -792,11 +792,11 @@ func (t Text) DelegationAuditResultDiffSummaryEmpty(v string) (Message, bool) {
 func (t Text) DelegationAuditResultNoDiffNotice(v string) (Message, bool) {
 	switch v {
 	case "SUCCEEDED":
-		return Message{Text: "這次操作沒有產生欄位差異。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "這次操作沒有產生欄位差異。"), true
 	case "FAILED":
-		return Message{Text: "這次操作未寫入，因此沒有欄位差異。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "這次操作未寫入，因此沒有欄位差異。"), true
 	case "REPLAYED":
-		return Message{Text: "這次操作沒有產生欄位差異。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "這次操作沒有產生欄位差異。"), true
 	}
 	return Message{}, false
 }
@@ -804,33 +804,33 @@ func (t Text) DelegationAuditResultNoDiffNotice(v string) (Message, bool) {
 func (t Text) DelegationCapability(v string) (Message, bool) {
 	switch v {
 	case "STOREFRONT_READ":
-		return Message{Text: "查看店面內容", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "查看店面內容"), true
 	case "STOREFRONT_WRITE":
-		return Message{Text: "編輯店面內容", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "編輯店面內容"), true
 	case "PRODUCTS_READ":
-		return Message{Text: "查看商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "查看商品"), true
 	case "PRODUCTS_WRITE":
-		return Message{Text: "編輯商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "編輯商品"), true
 	case "PRODUCTS_PUBLISH":
-		return Message{Text: "上架與下架商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "上架與下架商品"), true
 	case "PRODUCTS_DELETE":
-		return Message{Text: "刪除商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "刪除商品"), true
 	case "POSTS_READ":
-		return Message{Text: "查看貼文", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "查看貼文"), true
 	case "POSTS_WRITE":
-		return Message{Text: "編輯貼文", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "編輯貼文"), true
 	case "POSTS_PUBLISH":
-		return Message{Text: "發布與下架貼文", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "發布與下架貼文"), true
 	case "ORDERS_READ":
-		return Message{Text: "查看訂單", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "查看訂單"), true
 	case "MEDIA_UPLOAD":
-		return Message{Text: "上傳檔案", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "上傳檔案"), true
 	case "POSTS_DELETE":
-		return Message{Text: "刪除貼文", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "刪除貼文"), true
 	case "ORDERS_FULFILL":
-		return Message{Text: "出貨", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "出貨"), true
 	case "ORDERS_REFUND":
-		return Message{Text: "取消與退款訂單", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "取消與退款訂單"), true
 	}
 	return Message{}, false
 }
@@ -838,11 +838,11 @@ func (t Text) DelegationCapability(v string) (Message, bool) {
 func (t Text) DelegationDelegationReason(v string) (Message, bool) {
 	switch v {
 	case "SELLER_REQUEST":
-		return Message{Text: "賣家請求（管理員記錄）", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家請求（管理員記錄）"), true
 	case "PLATFORM_MAINTENANCE":
-		return Message{Text: "平台維護", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "平台維護"), true
 	case "CONTENT_GOVERNANCE":
-		return Message{Text: "內容治理", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "內容治理"), true
 	}
 	return Message{}, false
 }
@@ -851,20 +851,20 @@ func (t Text) DelegationDelegationReasonSellerView(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "SELLER_REQUEST":
-			return Message{Text: "seller request", Locale: EN}, true
+			return CatalogMessage(EN, "seller request"), true
 		case "PLATFORM_MAINTENANCE":
-			return Message{Text: "platform maintenance", Locale: EN}, true
+			return CatalogMessage(EN, "platform maintenance"), true
 		case "CONTENT_GOVERNANCE":
-			return Message{Text: "content governance", Locale: EN}, true
+			return CatalogMessage(EN, "content governance"), true
 		}
 	}
 	switch v {
 	case "SELLER_REQUEST":
-		return Message{Text: "賣家要求", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家要求"), true
 	case "PLATFORM_MAINTENANCE":
-		return Message{Text: "平台維護", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "平台維護"), true
 	case "CONTENT_GOVERNANCE":
-		return Message{Text: "內容治理", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "內容治理"), true
 	}
 	return Message{}, false
 }
@@ -872,11 +872,11 @@ func (t Text) DelegationDelegationReasonSellerView(v string) (Message, bool) {
 func (t Text) DelegationDelegationStatus(v string) (Message, bool) {
 	switch v {
 	case "ACTIVE":
-		return Message{Text: "進行中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "進行中"), true
 	case "EXPIRED":
-		return Message{Text: "已結束", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已結束"), true
 	case "REVOKED":
-		return Message{Text: "已撤銷", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已撤銷"), true
 	}
 	return Message{}, false
 }
@@ -884,7 +884,7 @@ func (t Text) DelegationDelegationStatus(v string) (Message, bool) {
 func (t Text) DelegationDelegationStatusDurationUnknown(v string) (Message, bool) {
 	switch v {
 	case "REVOKED":
-		return Message{Text: "未知（撤銷未記錄結束時刻）", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "未知（撤銷未記錄結束時刻）"), true
 	}
 	return Message{}, false
 }
@@ -892,7 +892,7 @@ func (t Text) DelegationDelegationStatusDurationUnknown(v string) (Message, bool
 func (t Text) DelegationDelegationStatusOpenEndText(v string) (Message, bool) {
 	switch v {
 	case "ACTIVE":
-		return Message{Text: "尚未結束", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "尚未結束"), true
 	}
 	return Message{}, false
 }
@@ -900,11 +900,11 @@ func (t Text) DelegationDelegationStatusOpenEndText(v string) (Message, bool) {
 func (t Text) DelegationRiskLevel(v string) (Message, bool) {
 	switch v {
 	case "LOW":
-		return Message{Text: "一般", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "一般"), true
 	case "MEDIUM":
-		return Message{Text: "需留意", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "需留意"), true
 	case "HIGH":
-		return Message{Text: "風險操作", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "風險操作"), true
 	}
 	return Message{}, false
 }
@@ -912,7 +912,7 @@ func (t Text) DelegationRiskLevel(v string) (Message, bool) {
 func (t Text) DelegationRiskLevelOperationBadge(v string) (Message, bool) {
 	switch v {
 	case "HIGH":
-		return Message{Text: "風險操作", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "風險操作"), true
 	}
 	return Message{}, false
 }
@@ -921,24 +921,24 @@ func (t Text) DelegationSellerDelegationState(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "ACTIVE":
-			return Message{Text: "In progress", Locale: EN}, true
+			return CatalogMessage(EN, "In progress"), true
 		case "ENDED":
-			return Message{Text: "Ended", Locale: EN}, true
+			return CatalogMessage(EN, "Ended"), true
 		case "EXPIRED":
-			return Message{Text: "Expired", Locale: EN}, true
+			return CatalogMessage(EN, "Expired"), true
 		case "REVOKED":
-			return Message{Text: "Revoked by the platform", Locale: EN}, true
+			return CatalogMessage(EN, "Revoked by the platform"), true
 		}
 	}
 	switch v {
 	case "ACTIVE":
-		return Message{Text: "進行中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "進行中"), true
 	case "ENDED":
-		return Message{Text: "已結束", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已結束"), true
 	case "EXPIRED":
-		return Message{Text: "已到期", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已到期"), true
 	case "REVOKED":
-		return Message{Text: "已由平台撤銷", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已由平台撤銷"), true
 	}
 	return Message{}, false
 }
@@ -946,11 +946,11 @@ func (t Text) DelegationSellerDelegationState(v string) (Message, bool) {
 func (t Text) DiscoveryHomeBlockKind(v string) (Message, bool) {
 	switch v {
 	case "COLLECTION":
-		return Message{Text: "商品集合", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "商品集合"), true
 	case "RECOMMENDED_SELLERS":
-		return Message{Text: "推薦店家", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "推薦店家"), true
 	case "POSTS":
-		return Message{Text: "店家動態", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "店家動態"), true
 	}
 	return Message{}, false
 }
@@ -959,62 +959,62 @@ func (t Text) MediaRejectReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "UNRECOGNIZED_FORMAT":
-			return Message{Text: "The file format was not recognized. Use a JPEG, PNG, WebP or GIF image.", Locale: EN}, true
+			return CatalogMessage(EN, "The file format was not recognized. Use a JPEG, PNG, WebP or GIF image."), true
 		case "SIZE_MISMATCH":
-			return Message{Text: "The file size does not match what was declared. Please upload it again.", Locale: EN}, true
+			return CatalogMessage(EN, "The file size does not match what was declared. Please upload it again."), true
 		case "CHECKSUM_MISMATCH":
-			return Message{Text: "The file was corrupted during upload. Please upload it again.", Locale: EN}, true
+			return CatalogMessage(EN, "The file was corrupted during upload. Please upload it again."), true
 		case "PROCESSING_FAILED":
-			return Message{Text: "The file could not be processed. Try a different image.", Locale: EN}, true
+			return CatalogMessage(EN, "The file could not be processed. Try a different image."), true
 		case "EXPIRED":
-			return Message{Text: "The upload timed out. Please upload it again.", Locale: EN}, true
+			return CatalogMessage(EN, "The upload timed out. Please upload it again."), true
 		}
 	}
 	switch v {
 	case "UNRECOGNIZED_FORMAT":
-		return Message{Text: "無法辨識檔案格式，請改用 JPEG、PNG、WebP 或 GIF 圖片。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "無法辨識檔案格式，請改用 JPEG、PNG、WebP 或 GIF 圖片。"), true
 	case "SIZE_MISMATCH":
-		return Message{Text: "檔案大小與宣告的不一致，請重新上傳。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "檔案大小與宣告的不一致，請重新上傳。"), true
 	case "CHECKSUM_MISMATCH":
-		return Message{Text: "檔案在上傳過程中損毀，請重新上傳。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "檔案在上傳過程中損毀，請重新上傳。"), true
 	case "PROCESSING_FAILED":
-		return Message{Text: "檔案處理失敗，請換一張圖片再試。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "檔案處理失敗，請換一張圖片再試。"), true
 	case "EXPIRED":
-		return Message{Text: "上傳已逾時，請重新上傳。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "上傳已逾時，請重新上傳。"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) ModerationCommunityReportOutcomeUnset() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Under review", Locale: EN}
+		return CatalogMessage(EN, "Under review")
 	}
-	return Message{Text: "審核中", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "審核中")
 }
 
 func (t Text) ModerationReportOutcome(v string) (Message, bool) {
 	if t.staff {
 		switch v {
 		case "VIOLATION":
-			return Message{Text: "認定違規", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "認定違規"), true
 		case "NO_VIOLATION":
-			return Message{Text: "認定不違規", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "認定不違規"), true
 		}
 		return Message{}, false
 	}
 	if t.Locale() == EN {
 		switch v {
 		case "VIOLATION":
-			return Message{Text: "Resolved (violation)", Locale: EN}, true
+			return CatalogMessage(EN, "Resolved (violation)"), true
 		case "NO_VIOLATION":
-			return Message{Text: "Resolved (no violation)", Locale: EN}, true
+			return CatalogMessage(EN, "Resolved (no violation)"), true
 		}
 	}
 	switch v {
 	case "VIOLATION":
-		return Message{Text: "已處理（違規）", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已處理（違規）"), true
 	case "NO_VIOLATION":
-		return Message{Text: "已處理（不違規）", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已處理（不違規）"), true
 	}
 	return Message{}, false
 }
@@ -1023,55 +1023,55 @@ func (t Text) ModerationReportTargetKind(v string) (Message, bool) {
 	if t.staff {
 		switch v {
 		case "POST":
-			return Message{Text: "貼文", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "貼文"), true
 		case "COMMENT":
-			return Message{Text: "留言", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "留言"), true
 		case "FORUM_ENTRY":
-			return Message{Text: "討論區留言", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "討論區留言"), true
 		case "BUYER":
-			return Message{Text: "買家", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "買家"), true
 		case "REVIEW":
-			return Message{Text: "評價", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "評價"), true
 		case "CHAT_MESSAGE":
-			return Message{Text: "聊天訊息", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "聊天訊息"), true
 		case "REVIEW_REPLY":
-			return Message{Text: "評價回覆", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "評價回覆"), true
 		}
 		return Message{}, false
 	}
 	if t.Locale() == EN {
 		switch v {
 		case "POST":
-			return Message{Text: "Post", Locale: EN}, true
+			return CatalogMessage(EN, "Post"), true
 		case "COMMENT":
-			return Message{Text: "Comment", Locale: EN}, true
+			return CatalogMessage(EN, "Comment"), true
 		case "FORUM_ENTRY":
-			return Message{Text: "Forum post", Locale: EN}, true
+			return CatalogMessage(EN, "Forum post"), true
 		case "BUYER":
-			return Message{Text: "User", Locale: EN}, true
+			return CatalogMessage(EN, "User"), true
 		case "REVIEW":
-			return Message{Text: "Review", Locale: EN}, true
+			return CatalogMessage(EN, "Review"), true
 		case "CHAT_MESSAGE":
-			return Message{Text: "Chat message", Locale: EN}, true
+			return CatalogMessage(EN, "Chat message"), true
 		case "REVIEW_REPLY":
-			return Message{Text: "Review reply", Locale: EN}, true
+			return CatalogMessage(EN, "Review reply"), true
 		}
 	}
 	switch v {
 	case "POST":
-		return Message{Text: "貼文", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "貼文"), true
 	case "COMMENT":
-		return Message{Text: "留言", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "留言"), true
 	case "FORUM_ENTRY":
-		return Message{Text: "討論區留言", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "討論區留言"), true
 	case "BUYER":
-		return Message{Text: "使用者", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "使用者"), true
 	case "REVIEW":
-		return Message{Text: "評價", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "評價"), true
 	case "CHAT_MESSAGE":
-		return Message{Text: "聊天訊息", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "聊天訊息"), true
 	case "REVIEW_REPLY":
-		return Message{Text: "評價回覆", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "評價回覆"), true
 	}
 	return Message{}, false
 }
@@ -1080,64 +1080,64 @@ func (t Text) NotificationNotificationCategory(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "ORDER":
-			return Message{Text: "Orders", Locale: EN}, true
+			return CatalogMessage(EN, "Orders"), true
 		case "AFTERSALES":
-			return Message{Text: "Refunds and after-sales", Locale: EN}, true
+			return CatalogMessage(EN, "Refunds and after-sales"), true
 		case "PAYOUT":
-			return Message{Text: "Payouts", Locale: EN}, true
+			return CatalogMessage(EN, "Payouts"), true
 		case "ACCOUNT":
-			return Message{Text: "Account and policy", Locale: EN}, true
+			return CatalogMessage(EN, "Account and policy"), true
 		case "CHAT":
-			return Message{Text: "Chat", Locale: EN}, true
+			return CatalogMessage(EN, "Chat"), true
 		case "REVIEW":
-			return Message{Text: "Reviews", Locale: EN}, true
+			return CatalogMessage(EN, "Reviews"), true
 		case "COMMENT":
-			return Message{Text: "Comments", Locale: EN}, true
+			return CatalogMessage(EN, "Comments"), true
 		case "LIKE":
-			return Message{Text: "Likes", Locale: EN}, true
+			return CatalogMessage(EN, "Likes"), true
 		case "FOLLOW":
-			return Message{Text: "New followers", Locale: EN}, true
+			return CatalogMessage(EN, "New followers"), true
 		case "FOLLOWED_STORE_POST":
-			return Message{Text: "Posts from stores you follow", Locale: EN}, true
+			return CatalogMessage(EN, "Posts from stores you follow"), true
 		case "COUPON":
-			return Message{Text: "Coupons", Locale: EN}, true
+			return CatalogMessage(EN, "Coupons"), true
 		case "RESTOCK":
-			return Message{Text: "Back in stock", Locale: EN}, true
+			return CatalogMessage(EN, "Back in stock"), true
 		case "ANNOUNCEMENT":
-			return Message{Text: "Announcements", Locale: EN}, true
+			return CatalogMessage(EN, "Announcements"), true
 		case "PROCUREMENT":
-			return Message{Text: "Quote requests", Locale: EN}, true
+			return CatalogMessage(EN, "Quote requests"), true
 		}
 	}
 	switch v {
 	case "ORDER":
-		return Message{Text: "訂單", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "訂單"), true
 	case "AFTERSALES":
-		return Message{Text: "退款與售後", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "退款與售後"), true
 	case "PAYOUT":
-		return Message{Text: "撥款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "撥款"), true
 	case "ACCOUNT":
-		return Message{Text: "帳號與治理", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "帳號與治理"), true
 	case "CHAT":
-		return Message{Text: "聊天", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "聊天"), true
 	case "REVIEW":
-		return Message{Text: "評價", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "評價"), true
 	case "COMMENT":
-		return Message{Text: "留言", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "留言"), true
 	case "LIKE":
-		return Message{Text: "讚", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "讚"), true
 	case "FOLLOW":
-		return Message{Text: "新的追蹤者", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "新的追蹤者"), true
 	case "FOLLOWED_STORE_POST":
-		return Message{Text: "追蹤的店家發文", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "追蹤的店家發文"), true
 	case "COUPON":
-		return Message{Text: "優惠券", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "優惠券"), true
 	case "RESTOCK":
-		return Message{Text: "補貨通知", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "補貨通知"), true
 	case "ANNOUNCEMENT":
-		return Message{Text: "系統公告", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "系統公告"), true
 	case "PROCUREMENT":
-		return Message{Text: "詢價邀請", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "詢價邀請"), true
 	}
 	return Message{}, false
 }
@@ -1146,372 +1146,372 @@ func (t Text) NotificationNotificationChannel(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "INBOX":
-			return Message{Text: "Inbox", Locale: EN}, true
+			return CatalogMessage(EN, "Inbox"), true
 		case "PUSH":
-			return Message{Text: "Push", Locale: EN}, true
+			return CatalogMessage(EN, "Push"), true
 		case "EMAIL":
-			return Message{Text: "Email", Locale: EN}, true
+			return CatalogMessage(EN, "Email"), true
 		}
 	}
 	switch v {
 	case "INBOX":
-		return Message{Text: "收件匣", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "收件匣"), true
 	case "PUSH":
-		return Message{Text: "推播", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "推播"), true
 	case "EMAIL":
-		return Message{Text: "Email", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "Email"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) OrderingAfterSaleAlreadyOpen() Message {
 	if t.Locale() == EN {
-		return Message{Text: "A request is already open.", Locale: EN}
+		return CatalogMessage(EN, "A request is already open.")
 	}
-	return Message{Text: "這筆訂單已有處理中的申請。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "這筆訂單已有處理中的申請。")
 }
 
 func (t Text) OrderingAfterSaleHelpAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Problem with this order?", Locale: EN}
+		return CatalogMessage(EN, "Problem with this order?")
 	}
-	return Message{Text: "有問題？", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "有問題？")
 }
 
 func (t Text) OrderingAfterSaleNotAllowed() Message {
 	if t.Locale() == EN {
-		return Message{Text: "This order isn't eligible for a return or claim.", Locale: EN}
+		return CatalogMessage(EN, "This order isn't eligible for a return or claim.")
 	}
-	return Message{Text: "這筆訂單目前不能申請售後。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "這筆訂單目前不能申請售後。")
 }
 
 func (t Text) OrderingAfterSaleOpenBadge() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Return or claim open", Locale: EN}
+		return CatalogMessage(EN, "Return or claim open")
 	}
-	return Message{Text: "售後處理中", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "售後處理中")
 }
 
 func (t Text) OrderingAfterSaleOpenBanner() Message {
 	if t.Locale() == EN {
-		return Message{Text: "A request is open, so the order won't complete yet.", Locale: EN}
+		return CatalogMessage(EN, "A request is open, so the order won't complete yet.")
 	}
-	return Message{Text: "售後處理中，訂單暫不自動完成。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "售後處理中，訂單暫不自動完成。")
 }
 
 func (t Text) OrderingAfterSalePersonalDataRemovedNotice() Message {
 	if t.Locale() == EN {
-		return Message{Text: "The after-sale details were removed after the retention period.", Locale: EN}
+		return CatalogMessage(EN, "The after-sale details were removed after the retention period.")
 	}
-	return Message{Text: "售後內容已超過保存期限，已清除。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "售後內容已超過保存期限，已清除。")
 }
 
 func (t Text) OrderingAfterSaleRejectedNotice(reason string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "The seller declined: " + reason + ". You can request again before the order completes.", Locale: EN}
+		return CatalogMessage(EN, "The seller declined: "+reason+". You can request again before the order completes.")
 	}
-	return Message{Text: "賣家拒絕了申請：" + reason + "。訂單完成前可以再申請。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "賣家拒絕了申請："+reason+"。訂單完成前可以再申請。")
 }
 
 func (t Text) OrderingAfterSaleReplyDeadlineNotice(time string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "The seller has until " + time + " to reply, or the request is approved.", Locale: EN}
+		return CatalogMessage(EN, "The seller has until "+time+" to reply, or the request is approved.")
 	}
-	return Message{Text: "賣家要在 " + time + " 前回覆，逾時視為同意。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "賣家要在 "+time+" 前回覆，逾時視為同意。")
 }
 
 func (t Text) OrderingAfterSaleSellerDeadlinePassed() Message {
 	if t.Locale() == EN {
-		return Message{Text: "The deadline passed, so the request was approved.", Locale: EN}
+		return CatalogMessage(EN, "The deadline passed, so the request was approved.")
 	}
-	return Message{Text: "超過回覆期限，系統已視為同意。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "超過回覆期限，系統已視為同意。")
 }
 
 func (t Text) OrderingAfterSaleSellerEmpty() Message {
 	if t.Locale() == EN {
-		return Message{Text: "No open requests.", Locale: EN}
+		return CatalogMessage(EN, "No open requests.")
 	}
-	return Message{Text: "目前沒有待處理的售後", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "目前沒有待處理的售後")
 }
 
 func (t Text) OrderingAfterSaleSellerHandleAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Handle", Locale: EN}
+		return CatalogMessage(EN, "Handle")
 	}
-	return Message{Text: "處理", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "處理")
 }
 
 func (t Text) OrderingAfterSaleSellerReplyBadge(days int) Message {
 	if t.Locale() == EN {
-		return Message{Text: "Reply needed (" + func() string {
+		return CatalogMessage(EN, "Reply needed ("+func() string {
 			switch PluralCategory(EN, days) {
 			case "one":
 				return strconv.Itoa(days) + " day"
 			default:
 				return strconv.Itoa(days) + " days"
 			}
-		}() + " left)", Locale: EN}
+		}()+" left)")
 	}
-	return Message{Text: "待回覆（剩 " + strconv.Itoa(days) + " 天）", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "待回覆（剩 "+strconv.Itoa(days)+" 天）")
 }
 
 func (t Text) OrderingAfterSaleSellerSuspended() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Your account is suspended. Deadlines still apply.", Locale: EN}
+		return CatalogMessage(EN, "Your account is suspended. Deadlines still apply.")
 	}
-	return Message{Text: "帳號停權中，無法處理；期限仍會照常計算。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "帳號停權中，無法處理；期限仍會照常計算。")
 }
 
 func (t Text) OrderingAfterSaleSellerTab() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Returns & claims", Locale: EN}
+		return CatalogMessage(EN, "Returns & claims")
 	}
-	return Message{Text: "售後", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "售後")
 }
 
 func (t Text) OrderingAfterSaleWindowClosed() Message {
 	if t.Locale() == EN {
-		return Message{Text: "The request window has closed. Contact the seller.", Locale: EN}
+		return CatalogMessage(EN, "The request window has closed. Contact the seller.")
 	}
-	return Message{Text: "申請期限已過。仍有問題請聯絡賣家。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "申請期限已過。仍有問題請聯絡賣家。")
 }
 
 func (t Text) OrderingAfterSaleWithdrawAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Withdraw request", Locale: EN}
+		return CatalogMessage(EN, "Withdraw request")
 	}
-	return Message{Text: "撤回申請", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "撤回申請")
 }
 
 func (t Text) OrderingAfterSaleWithdrawConfirm() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Withdraw this request?", Locale: EN}
+		return CatalogMessage(EN, "Withdraw this request?")
 	}
-	return Message{Text: "撤回這次申請？訂單完成前仍可再申請。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "撤回這次申請？訂單完成前仍可再申請。")
 }
 
 func (t Text) OrderingAfterSaleWithdrawnNotice() Message {
 	if t.Locale() == EN {
-		return Message{Text: "You withdrew this request.", Locale: EN}
+		return CatalogMessage(EN, "You withdrew this request.")
 	}
-	return Message{Text: "你已撤回申請。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "你已撤回申請。")
 }
 
 func (t Text) OrderingAfterSaleType(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "RETURN":
-			return Message{Text: "Return", Locale: EN}, true
+			return CatalogMessage(EN, "Return"), true
 		case "NOT_RECEIVED":
-			return Message{Text: "Not received", Locale: EN}, true
+			return CatalogMessage(EN, "Not received"), true
 		}
 	}
 	switch v {
 	case "RETURN":
-		return Message{Text: "退貨", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "退貨"), true
 	case "NOT_RECEIVED":
-		return Message{Text: "未收到", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "未收到"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) OrderingBuyerOrderCancelAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Cancel order", Locale: EN}
+		return CatalogMessage(EN, "Cancel order")
 	}
-	return Message{Text: "取消訂單", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "取消訂單")
 }
 
 func (t Text) OrderingBuyerOrderCancelAfterShipment() Message {
 	if t.Locale() == EN {
-		return Message{Text: "The seller has shipped this order, so it can't be cancelled.", Locale: EN}
+		return CatalogMessage(EN, "The seller has shipped this order, so it can't be cancelled.")
 	}
-	return Message{Text: "賣家已經出貨，無法取消。收到後可申請退貨。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "賣家已經出貨，無法取消。收到後可申請退貨。")
 }
 
 func (t Text) OrderingBuyerOrderCancelAlreadyCancelled() Message {
 	if t.Locale() == EN {
-		return Message{Text: "This order is already cancelled.", Locale: EN}
+		return CatalogMessage(EN, "This order is already cancelled.")
 	}
-	return Message{Text: "訂單已經取消。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "訂單已經取消。")
 }
 
 func (t Text) OrderingBuyerOrderCancelPaidBody(amount string) Message {
 	if t.Locale() == EN {
-		return Message{Text: amount + " will be refunded to your original payment method. This can't be undone.", Locale: EN}
+		return CatalogMessage(EN, amount+" will be refunded to your original payment method. This can't be undone.")
 	}
-	return Message{Text: amount + " 會全額退回原付款方式。取消後無法復原。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, amount+" 會全額退回原付款方式。取消後無法復原。")
 }
 
 func (t Text) OrderingBuyerOrderCancelPendingNote() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Unpaid orders from the same checkout will also be cancelled.", Locale: EN}
+		return CatalogMessage(EN, "Unpaid orders from the same checkout will also be cancelled.")
 	}
-	return Message{Text: "同一次結帳中尚未付款的訂單會一併取消。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "同一次結帳中尚未付款的訂單會一併取消。")
 }
 
 func (t Text) OrderingBuyerOrderCancelQuoteNotice() Message {
 	if t.Locale() == EN {
-		return Message{Text: "This is a made-to-quote order. Ask the seller to cancel it.", Locale: EN}
+		return CatalogMessage(EN, "This is a made-to-quote order. Ask the seller to cancel it.")
 	}
-	return Message{Text: "這是依你的需求報價的訂單，付款後請聯絡賣家取消。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "這是依你的需求報價的訂單，付款後請聯絡賣家取消。")
 }
 
 func (t Text) OrderingBuyerOrderConfirmReceiptAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Confirm receipt", Locale: EN}
+		return CatalogMessage(EN, "Confirm receipt")
 	}
-	return Message{Text: "確認收貨", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "確認收貨")
 }
 
 func (t Text) OrderingBuyerOrderPaidBanner(time string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "The seller is expected to ship before " + time + ".", Locale: EN}
+		return CatalogMessage(EN, "The seller is expected to ship before "+time+".")
 	}
-	return Message{Text: "賣家預計於 " + time + " 前出貨。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "賣家預計於 "+time+" 前出貨。")
 }
 
 func (t Text) OrderingBuyerOrderPayAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Pay now", Locale: EN}
+		return CatalogMessage(EN, "Pay now")
 	}
-	return Message{Text: "前往付款", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "前往付款")
 }
 
 func (t Text) OrderingBuyerOrderPendingPaymentBanner(time string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "Payment not completed. Pay before " + time + ", or the order is cancelled automatically.", Locale: EN}
+		return CatalogMessage(EN, "Payment not completed. Pay before "+time+", or the order is cancelled automatically.")
 	}
-	return Message{Text: "尚未完成付款。請在 " + time + " 前付款，逾時訂單會自動取消。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "尚未完成付款。請在 "+time+" 前付款，逾時訂單會自動取消。")
 }
 
 func (t Text) OrderingBuyerOrderReceiptConfirmedBanner(time string, completion string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "Receipt confirmed (" + time + "). The order will complete at " + completion + ".", Locale: EN}
+		return CatalogMessage(EN, "Receipt confirmed ("+time+"). The order will complete at "+completion+".")
 	}
-	return Message{Text: "已確認收貨（" + time + "）。訂單將於 " + completion + " 完成。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "已確認收貨（"+time+"）。訂單將於 "+completion+" 完成。")
 }
 
 func (t Text) OrderingBuyerOrderShippedBanner(time string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "Received your items? If you do not confirm, the order completes automatically at " + time + ".", Locale: EN}
+		return CatalogMessage(EN, "Received your items? If you do not confirm, the order completes automatically at "+time+".")
 	}
-	return Message{Text: "收到商品了嗎？未確認的話，訂單會在 " + time + " 自動完成。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "收到商品了嗎？未確認的話，訂單會在 "+time+" 自動完成。")
 }
 
 func (t Text) OrderingCarrier(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "BLACK_CAT":
-			return Message{Text: "Black Cat", Locale: EN}, true
+			return CatalogMessage(EN, "Black Cat"), true
 		case "HSINCHU_LOGISTICS":
-			return Message{Text: "Hsinchu Logistics", Locale: EN}, true
+			return CatalogMessage(EN, "Hsinchu Logistics"), true
 		case "CHUNGHWA_POST":
-			return Message{Text: "Chunghwa Post", Locale: EN}, true
+			return CatalogMessage(EN, "Chunghwa Post"), true
 		case "KERRY_TJ_LOGISTICS":
-			return Message{Text: "Kerry TJ Logistics", Locale: EN}, true
+			return CatalogMessage(EN, "Kerry TJ Logistics"), true
 		case "ECAN":
-			return Message{Text: "Ecan", Locale: EN}, true
+			return CatalogMessage(EN, "Ecan"), true
 		case "SEVEN_ELEVEN":
-			return Message{Text: "7-ELEVEN pickup", Locale: EN}, true
+			return CatalogMessage(EN, "7-ELEVEN pickup"), true
 		case "FAMILY_MART":
-			return Message{Text: "FamilyMart pickup", Locale: EN}, true
+			return CatalogMessage(EN, "FamilyMart pickup"), true
 		case "HILIFE":
-			return Message{Text: "Hi-Life", Locale: EN}, true
+			return CatalogMessage(EN, "Hi-Life"), true
 		case "OK_MART":
-			return Message{Text: "OK Mart", Locale: EN}, true
+			return CatalogMessage(EN, "OK Mart"), true
 		case "OTHER":
-			return Message{Text: "Other", Locale: EN}, true
+			return CatalogMessage(EN, "Other"), true
 		}
 	}
 	switch v {
 	case "BLACK_CAT":
-		return Message{Text: "黑貓宅急便", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "黑貓宅急便"), true
 	case "HSINCHU_LOGISTICS":
-		return Message{Text: "新竹物流", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "新竹物流"), true
 	case "CHUNGHWA_POST":
-		return Message{Text: "中華郵政", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "中華郵政"), true
 	case "KERRY_TJ_LOGISTICS":
-		return Message{Text: "嘉里大榮", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "嘉里大榮"), true
 	case "ECAN":
-		return Message{Text: "宅配通", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "宅配通"), true
 	case "SEVEN_ELEVEN":
-		return Message{Text: "7-11 交貨便", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "7-11 交貨便"), true
 	case "FAMILY_MART":
-		return Message{Text: "全家店到店", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "全家店到店"), true
 	case "HILIFE":
-		return Message{Text: "萊爾富", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "萊爾富"), true
 	case "OK_MART":
-		return Message{Text: "OK 超商", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "OK 超商"), true
 	case "OTHER":
-		return Message{Text: "其他", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "其他"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) OrderingNotReceivedReportApproveAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Approve full refund", Locale: EN}
+		return CatalogMessage(EN, "Approve full refund")
 	}
-	return Message{Text: "同意全額退款", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "同意全額退款")
 }
 
 func (t Text) OrderingNotReceivedReportRejectHint() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Describe the delivery status.", Locale: EN}
+		return CatalogMessage(EN, "Describe the delivery status.")
 	}
-	return Message{Text: "請說明寄送狀況", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "請說明寄送狀況")
 }
 
 func (t Text) OrderingNotReceivedReportSellerTitle(time string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "Not-received claim (reply by " + time + ")", Locale: EN}
+		return CatalogMessage(EN, "Not-received claim (reply by "+time+")")
 	}
-	return Message{Text: "未收到回報（請在 " + time + " 前回覆）", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "未收到回報（請在 "+time+" 前回覆）")
 }
 
 func (t Text) OrderingNotReceivedReportTooEarly(date string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "You can report it after " + date + ".", Locale: EN}
+		return CatalogMessage(EN, "You can report it after "+date+".")
 	}
-	return Message{Text: "預計 " + date + " 前送達，之後仍未收到才能回報。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "預計 "+date+" 前送達，之後仍未收到才能回報。")
 }
 
 func (t Text) OrderingNotReceivedReportStatus(v string) (Message, bool) {
 	if t.staff {
 		switch v {
 		case "REPORTED":
-			return Message{Text: "等待賣家回覆", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "等待賣家回覆"), true
 		case "APPROVED":
-			return Message{Text: "已核准退款", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "已核准退款"), true
 		case "REJECTED":
-			return Message{Text: "賣家已拒絕", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "賣家已拒絕"), true
 		case "WITHDRAWN":
-			return Message{Text: "買家已撤回", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "買家已撤回"), true
 		}
 		return Message{}, false
 	}
 	if t.Locale() == EN {
 		switch v {
 		case "REPORTED":
-			return Message{Text: "Waiting for the seller", Locale: EN}, true
+			return CatalogMessage(EN, "Waiting for the seller"), true
 		case "APPROVED":
-			return Message{Text: "Refunded", Locale: EN}, true
+			return CatalogMessage(EN, "Refunded"), true
 		case "REJECTED":
-			return Message{Text: "Declined by the seller", Locale: EN}, true
+			return CatalogMessage(EN, "Declined by the seller"), true
 		case "WITHDRAWN":
-			return Message{Text: "Withdrawn", Locale: EN}, true
+			return CatalogMessage(EN, "Withdrawn"), true
 		}
 	}
 	switch v {
 	case "REPORTED":
-		return Message{Text: "等待賣家回覆", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "等待賣家回覆"), true
 	case "APPROVED":
-		return Message{Text: "已退款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已退款"), true
 	case "REJECTED":
-		return Message{Text: "賣家已拒絕", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家已拒絕"), true
 	case "WITHDRAWN":
-		return Message{Text: "已撤回", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已撤回"), true
 	}
 	return Message{}, false
 }
@@ -1520,69 +1520,69 @@ func (t Text) OrderingNotReceivedReportStatusSellerLabel(v string) (Message, boo
 	if t.Locale() == EN {
 		switch v {
 		case "REPORTED":
-			return Message{Text: "Needs your reply", Locale: EN}, true
+			return CatalogMessage(EN, "Needs your reply"), true
 		case "APPROVED":
-			return Message{Text: "Refunded", Locale: EN}, true
+			return CatalogMessage(EN, "Refunded"), true
 		case "REJECTED":
-			return Message{Text: "Declined", Locale: EN}, true
+			return CatalogMessage(EN, "Declined"), true
 		case "WITHDRAWN":
-			return Message{Text: "Withdrawn", Locale: EN}, true
+			return CatalogMessage(EN, "Withdrawn"), true
 		}
 	}
 	switch v {
 	case "REPORTED":
-		return Message{Text: "等待你回覆", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "等待你回覆"), true
 	case "APPROVED":
-		return Message{Text: "已退款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已退款"), true
 	case "REJECTED":
-		return Message{Text: "已拒絕", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已拒絕"), true
 	case "WITHDRAWN":
-		return Message{Text: "買家已撤回", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家已撤回"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) OrderingOrderCancellationStatusChangedNotice() Message {
 	if t.Locale() == EN {
-		return Message{Text: "This order has changed. We've refreshed it.", Locale: EN}
+		return CatalogMessage(EN, "This order has changed. We've refreshed it.")
 	}
-	return Message{Text: "這筆訂單的狀態已經改變，已為你重新整理。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "這筆訂單的狀態已經改變，已為你重新整理。")
 }
 
 func (t Text) OrderingOrderCancellationReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PAYMENT_TIMEOUT":
-			return Message{Text: "Payment not completed in time", Locale: EN}, true
+			return CatalogMessage(EN, "Payment not completed in time"), true
 		case "STORE_SUSPENDED":
-			return Message{Text: "Seller suspended", Locale: EN}, true
+			return CatalogMessage(EN, "Seller suspended"), true
 		case "CHECKOUT_GROUP_CANCELLED":
-			return Message{Text: "Cancelled with another order from the same checkout", Locale: EN}, true
+			return CatalogMessage(EN, "Cancelled with another order from the same checkout"), true
 		case "HANDLING_OVERDUE":
-			return Message{Text: "Seller did not ship in time", Locale: EN}, true
+			return CatalogMessage(EN, "Seller did not ship in time"), true
 		case "SELLER_CANCELLED":
-			return Message{Text: "Cancelled by the seller", Locale: EN}, true
+			return CatalogMessage(EN, "Cancelled by the seller"), true
 		case "BUYER_REQUESTED":
-			return Message{Text: "Cancelled by the buyer", Locale: EN}, true
+			return CatalogMessage(EN, "Cancelled by the buyer"), true
 		case "STORE_TERMINATED":
-			return Message{Text: "Seller stopped operating", Locale: EN}, true
+			return CatalogMessage(EN, "Seller stopped operating"), true
 		}
 	}
 	switch v {
 	case "PAYMENT_TIMEOUT":
-		return Message{Text: "逾時未付款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "逾時未付款"), true
 	case "STORE_SUSPENDED":
-		return Message{Text: "賣家已停權", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家已停權"), true
 	case "CHECKOUT_GROUP_CANCELLED":
-		return Message{Text: "同次結帳的訂單一併取消", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "同次結帳的訂單一併取消"), true
 	case "HANDLING_OVERDUE":
-		return Message{Text: "賣家逾期未出貨", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家逾期未出貨"), true
 	case "SELLER_CANCELLED":
-		return Message{Text: "賣家取消", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家取消"), true
 	case "BUYER_REQUESTED":
-		return Message{Text: "買家取消", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家取消"), true
 	case "STORE_TERMINATED":
-		return Message{Text: "賣家已停止營業", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家已停止營業"), true
 	}
 	return Message{}, false
 }
@@ -1591,81 +1591,81 @@ func (t Text) OrderingOrderCancellationRole(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "BUYER":
-			return Message{Text: "Buyer", Locale: EN}, true
+			return CatalogMessage(EN, "Buyer"), true
 		case "SELLER":
-			return Message{Text: "Seller", Locale: EN}, true
+			return CatalogMessage(EN, "Seller"), true
 		case "SYSTEM":
-			return Message{Text: "System", Locale: EN}, true
+			return CatalogMessage(EN, "System"), true
 		}
 	}
 	switch v {
 	case "BUYER":
-		return Message{Text: "買家", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家"), true
 	case "SELLER":
-		return Message{Text: "賣家", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家"), true
 	case "SYSTEM":
-		return Message{Text: "系統", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "系統"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) OrderingOrderRecipientRemovedNotice() Message {
 	if t.Locale() == EN {
-		return Message{Text: "The recipient details were removed after the retention period.", Locale: EN}
+		return CatalogMessage(EN, "The recipient details were removed after the retention period.")
 	}
-	return Message{Text: "收件資料已超過保存期限，已清除。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "收件資料已超過保存期限，已清除。")
 }
 
 func (t Text) OrderingOrderRefundNotCompletedNotice() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Refund not completed. Please contact support.", Locale: EN}
+		return CatalogMessage(EN, "Refund not completed. Please contact support.")
 	}
-	return Message{Text: "退款未完成，請聯絡客服", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "退款未完成，請聯絡客服")
 }
 
 func (t Text) OrderingOrderRefundPartiallyRefunded() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Partially refunded", Locale: EN}
+		return CatalogMessage(EN, "Partially refunded")
 	}
-	return Message{Text: "部分退款", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "部分退款")
 }
 
 func (t Text) OrderingOrderRefundRefundedAmount(amount string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "Refunded " + amount, Locale: EN}
+		return CatalogMessage(EN, "Refunded "+amount)
 	}
-	return Message{Text: "已退款 " + amount, Locale: ZhTW}
+	return CatalogMessage(ZhTW, "已退款 "+amount)
 }
 
 func (t Text) OrderingOrderRefundSellerNote(reason string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "Seller's note: " + reason, Locale: EN}
+		return CatalogMessage(EN, "Seller's note: "+reason)
 	}
-	return Message{Text: "賣家說明：" + reason, Locale: ZhTW}
+	return CatalogMessage(ZhTW, "賣家說明："+reason)
 }
 
 func (t Text) OrderingOrderRefundState(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "IN_PROGRESS":
-			return Message{Text: "Refund in progress", Locale: EN}, true
+			return CatalogMessage(EN, "Refund in progress"), true
 		case "REFUNDED":
-			return Message{Text: "Refunded", Locale: EN}, true
+			return CatalogMessage(EN, "Refunded"), true
 		case "NOT_COMPLETED":
-			return Message{Text: "Refund not completed", Locale: EN}, true
+			return CatalogMessage(EN, "Refund not completed"), true
 		case "REVOKED":
-			return Message{Text: "Refund canceled", Locale: EN}, true
+			return CatalogMessage(EN, "Refund canceled"), true
 		}
 	}
 	switch v {
 	case "IN_PROGRESS":
-		return Message{Text: "退款處理中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "退款處理中"), true
 	case "REFUNDED":
-		return Message{Text: "已退款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已退款"), true
 	case "NOT_COMPLETED":
-		return Message{Text: "退款未完成", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "退款未完成"), true
 	case "REVOKED":
-		return Message{Text: "退款已取消", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "退款已取消"), true
 	}
 	return Message{}, false
 }
@@ -1674,16 +1674,16 @@ func (t Text) OrderingOrderSource(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "CATALOG":
-			return Message{Text: "Product", Locale: EN}, true
+			return CatalogMessage(EN, "Product"), true
 		case "QUOTE":
-			return Message{Text: "Quote request", Locale: EN}, true
+			return CatalogMessage(EN, "Quote request"), true
 		}
 	}
 	switch v {
 	case "CATALOG":
-		return Message{Text: "商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "商品"), true
 	case "QUOTE":
-		return Message{Text: "詢價", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "詢價"), true
 	}
 	return Message{}, false
 }
@@ -1692,28 +1692,28 @@ func (t Text) OrderingOrderStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PENDING_PAYMENT":
-			return Message{Text: "Pending payment", Locale: EN}, true
+			return CatalogMessage(EN, "Pending payment"), true
 		case "PAID":
-			return Message{Text: "Paid", Locale: EN}, true
+			return CatalogMessage(EN, "Paid"), true
 		case "SHIPPED":
-			return Message{Text: "Shipped", Locale: EN}, true
+			return CatalogMessage(EN, "Shipped"), true
 		case "COMPLETED":
-			return Message{Text: "Completed", Locale: EN}, true
+			return CatalogMessage(EN, "Completed"), true
 		case "CANCELLED":
-			return Message{Text: "Cancelled", Locale: EN}, true
+			return CatalogMessage(EN, "Cancelled"), true
 		}
 	}
 	switch v {
 	case "PENDING_PAYMENT":
-		return Message{Text: "待付款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "待付款"), true
 	case "PAID":
-		return Message{Text: "待出貨", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "待出貨"), true
 	case "SHIPPED":
-		return Message{Text: "已出貨", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已出貨"), true
 	case "COMPLETED":
-		return Message{Text: "已完成", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已完成"), true
 	case "CANCELLED":
-		return Message{Text: "已取消", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已取消"), true
 	}
 	return Message{}, false
 }
@@ -1722,28 +1722,28 @@ func (t Text) OrderingReturnReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DEFECTIVE":
-			return Message{Text: "Damaged or defective", Locale: EN}, true
+			return CatalogMessage(EN, "Damaged or defective"), true
 		case "WRONG_ITEM":
-			return Message{Text: "Wrong item sent", Locale: EN}, true
+			return CatalogMessage(EN, "Wrong item sent"), true
 		case "NOT_AS_DESCRIBED":
-			return Message{Text: "Not as described", Locale: EN}, true
+			return CatalogMessage(EN, "Not as described"), true
 		case "CHANGE_OF_MIND":
-			return Message{Text: "Changed my mind", Locale: EN}, true
+			return CatalogMessage(EN, "Changed my mind"), true
 		case "OTHER":
-			return Message{Text: "Other", Locale: EN}, true
+			return CatalogMessage(EN, "Other"), true
 		}
 	}
 	switch v {
 	case "DEFECTIVE":
-		return Message{Text: "商品有瑕疵或損壞", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "商品有瑕疵或損壞"), true
 	case "WRONG_ITEM":
-		return Message{Text: "寄錯商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "寄錯商品"), true
 	case "NOT_AS_DESCRIBED":
-		return Message{Text: "與描述不符", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "與描述不符"), true
 	case "CHANGE_OF_MIND":
-		return Message{Text: "不想要了", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "不想要了"), true
 	case "OTHER":
-		return Message{Text: "其他", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "其他"), true
 	}
 	return Message{}, false
 }
@@ -1752,28 +1752,28 @@ func (t Text) OrderingReturnReasonBuyerReplyNotice(v string, time string) (Messa
 	if t.Locale() == EN {
 		switch v {
 		case "DEFECTIVE":
-			return Message{Text: "The seller has until " + time + " to reply, or you're refunded in full and keep the item.", Locale: EN}, true
+			return CatalogMessage(EN, "The seller has until "+time+" to reply, or you're refunded in full and keep the item."), true
 		case "WRONG_ITEM":
-			return Message{Text: "The seller has until " + time + " to reply, or you're refunded in full and keep the item.", Locale: EN}, true
+			return CatalogMessage(EN, "The seller has until "+time+" to reply, or you're refunded in full and keep the item."), true
 		case "NOT_AS_DESCRIBED":
-			return Message{Text: "The seller has until " + time + " to reply, or you're refunded in full and keep the item.", Locale: EN}, true
+			return CatalogMessage(EN, "The seller has until "+time+" to reply, or you're refunded in full and keep the item."), true
 		case "CHANGE_OF_MIND":
-			return Message{Text: "The seller has until " + time + " to reply, or the request is approved and you pay return shipping.", Locale: EN}, true
+			return CatalogMessage(EN, "The seller has until "+time+" to reply, or the request is approved and you pay return shipping."), true
 		case "OTHER":
-			return Message{Text: "The seller has until " + time + " to reply, or the request is approved and you pay return shipping.", Locale: EN}, true
+			return CatalogMessage(EN, "The seller has until "+time+" to reply, or the request is approved and you pay return shipping."), true
 		}
 	}
 	switch v {
 	case "DEFECTIVE":
-		return Message{Text: "賣家要在 " + time + " 前回覆，逾時將直接全額退款，不用寄回。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家要在 "+time+" 前回覆，逾時將直接全額退款，不用寄回。"), true
 	case "WRONG_ITEM":
-		return Message{Text: "賣家要在 " + time + " 前回覆，逾時將直接全額退款，不用寄回。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家要在 "+time+" 前回覆，逾時將直接全額退款，不用寄回。"), true
 	case "NOT_AS_DESCRIBED":
-		return Message{Text: "賣家要在 " + time + " 前回覆，逾時將直接全額退款，不用寄回。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家要在 "+time+" 前回覆，逾時將直接全額退款，不用寄回。"), true
 	case "CHANGE_OF_MIND":
-		return Message{Text: "賣家要在 " + time + " 前回覆，逾時視為同意，寄回運費由你負擔。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家要在 "+time+" 前回覆，逾時視為同意，寄回運費由你負擔。"), true
 	case "OTHER":
-		return Message{Text: "賣家要在 " + time + " 前回覆，逾時視為同意，寄回運費由你負擔。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家要在 "+time+" 前回覆，逾時視為同意，寄回運費由你負擔。"), true
 	}
 	return Message{}, false
 }
@@ -1782,28 +1782,28 @@ func (t Text) OrderingReturnReasonBuyerRequestNotice(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DEFECTIVE":
-			return Message{Text: "If the seller doesn't reply within 3 days, you're refunded in full and keep the item.", Locale: EN}, true
+			return CatalogMessage(EN, "If the seller doesn't reply within 3 days, you're refunded in full and keep the item."), true
 		case "WRONG_ITEM":
-			return Message{Text: "If the seller doesn't reply within 3 days, you're refunded in full and keep the item.", Locale: EN}, true
+			return CatalogMessage(EN, "If the seller doesn't reply within 3 days, you're refunded in full and keep the item."), true
 		case "NOT_AS_DESCRIBED":
-			return Message{Text: "If the seller doesn't reply within 3 days, you're refunded in full and keep the item.", Locale: EN}, true
+			return CatalogMessage(EN, "If the seller doesn't reply within 3 days, you're refunded in full and keep the item."), true
 		case "CHANGE_OF_MIND":
-			return Message{Text: "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping.", Locale: EN}, true
+			return CatalogMessage(EN, "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping."), true
 		case "OTHER":
-			return Message{Text: "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping.", Locale: EN}, true
+			return CatalogMessage(EN, "If the seller doesn't reply within 3 days, the request is approved and you pay return shipping."), true
 		}
 	}
 	switch v {
 	case "DEFECTIVE":
-		return Message{Text: "賣家 3 天內沒回覆，將直接全額退款，不用寄回。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家 3 天內沒回覆，將直接全額退款，不用寄回。"), true
 	case "WRONG_ITEM":
-		return Message{Text: "賣家 3 天內沒回覆，將直接全額退款，不用寄回。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家 3 天內沒回覆，將直接全額退款，不用寄回。"), true
 	case "NOT_AS_DESCRIBED":
-		return Message{Text: "賣家 3 天內沒回覆，將直接全額退款，不用寄回。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家 3 天內沒回覆，將直接全額退款，不用寄回。"), true
 	case "CHANGE_OF_MIND":
-		return Message{Text: "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。"), true
 	case "OTHER":
-		return Message{Text: "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家 3 天內沒回覆視為同意，寄回運費由你負擔。"), true
 	}
 	return Message{}, false
 }
@@ -1812,28 +1812,28 @@ func (t Text) OrderingReturnReasonSellerDeadlinePassed(v string) (Message, bool)
 	if t.Locale() == EN {
 		switch v {
 		case "DEFECTIVE":
-			return Message{Text: "The deadline passed. The buyer was refunded in full and keeps the item.", Locale: EN}, true
+			return CatalogMessage(EN, "The deadline passed. The buyer was refunded in full and keeps the item."), true
 		case "WRONG_ITEM":
-			return Message{Text: "The deadline passed. The buyer was refunded in full and keeps the item.", Locale: EN}, true
+			return CatalogMessage(EN, "The deadline passed. The buyer was refunded in full and keeps the item."), true
 		case "NOT_AS_DESCRIBED":
-			return Message{Text: "The deadline passed. The buyer was refunded in full and keeps the item.", Locale: EN}, true
+			return CatalogMessage(EN, "The deadline passed. The buyer was refunded in full and keeps the item."), true
 		case "CHANGE_OF_MIND":
-			return Message{Text: "The deadline passed, so the request was approved.", Locale: EN}, true
+			return CatalogMessage(EN, "The deadline passed, so the request was approved."), true
 		case "OTHER":
-			return Message{Text: "The deadline passed, so the request was approved.", Locale: EN}, true
+			return CatalogMessage(EN, "The deadline passed, so the request was approved."), true
 		}
 	}
 	switch v {
 	case "DEFECTIVE":
-		return Message{Text: "超過回覆期限，系統已全額退款，買家不用寄回。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "超過回覆期限，系統已全額退款，買家不用寄回。"), true
 	case "WRONG_ITEM":
-		return Message{Text: "超過回覆期限，系統已全額退款，買家不用寄回。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "超過回覆期限，系統已全額退款，買家不用寄回。"), true
 	case "NOT_AS_DESCRIBED":
-		return Message{Text: "超過回覆期限，系統已全額退款，買家不用寄回。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "超過回覆期限，系統已全額退款，買家不用寄回。"), true
 	case "CHANGE_OF_MIND":
-		return Message{Text: "超過回覆期限，系統已視為同意。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "超過回覆期限，系統已視為同意。"), true
 	case "OTHER":
-		return Message{Text: "超過回覆期限，系統已視為同意。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "超過回覆期限，系統已視為同意。"), true
 	}
 	return Message{}, false
 }
@@ -1842,204 +1842,204 @@ func (t Text) OrderingReturnReasonSellerReplyNotice(v string, time string) (Mess
 	if t.Locale() == EN {
 		switch v {
 		case "DEFECTIVE":
-			return Message{Text: "Reply by " + time + ", or the buyer is refunded in full and keeps the item.", Locale: EN}, true
+			return CatalogMessage(EN, "Reply by "+time+", or the buyer is refunded in full and keeps the item."), true
 		case "WRONG_ITEM":
-			return Message{Text: "Reply by " + time + ", or the buyer is refunded in full and keeps the item.", Locale: EN}, true
+			return CatalogMessage(EN, "Reply by "+time+", or the buyer is refunded in full and keeps the item."), true
 		case "NOT_AS_DESCRIBED":
-			return Message{Text: "Reply by " + time + ", or the buyer is refunded in full and keeps the item.", Locale: EN}, true
+			return CatalogMessage(EN, "Reply by "+time+", or the buyer is refunded in full and keeps the item."), true
 		case "CHANGE_OF_MIND":
-			return Message{Text: "Reply by " + time + ", or the request is approved and the buyer pays return shipping.", Locale: EN}, true
+			return CatalogMessage(EN, "Reply by "+time+", or the request is approved and the buyer pays return shipping."), true
 		case "OTHER":
-			return Message{Text: "Reply by " + time + ", or the request is approved and the buyer pays return shipping.", Locale: EN}, true
+			return CatalogMessage(EN, "Reply by "+time+", or the request is approved and the buyer pays return shipping."), true
 		}
 	}
 	switch v {
 	case "DEFECTIVE":
-		return Message{Text: "請在 " + time + " 前回覆，逾時將直接全額退款，買家不用寄回。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "請在 "+time+" 前回覆，逾時將直接全額退款，買家不用寄回。"), true
 	case "WRONG_ITEM":
-		return Message{Text: "請在 " + time + " 前回覆，逾時將直接全額退款，買家不用寄回。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "請在 "+time+" 前回覆，逾時將直接全額退款，買家不用寄回。"), true
 	case "NOT_AS_DESCRIBED":
-		return Message{Text: "請在 " + time + " 前回覆，逾時將直接全額退款，買家不用寄回。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "請在 "+time+" 前回覆，逾時將直接全額退款，買家不用寄回。"), true
 	case "CHANGE_OF_MIND":
-		return Message{Text: "請在 " + time + " 前回覆，逾時視為同意，寄回運費由買家負擔。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "請在 "+time+" 前回覆，逾時視為同意，寄回運費由買家負擔。"), true
 	case "OTHER":
-		return Message{Text: "請在 " + time + " 前回覆，逾時視為同意，寄回運費由買家負擔。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "請在 "+time+" 前回覆，逾時視為同意，寄回運費由買家負擔。"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) OrderingReturnRequestApproveAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Approve return", Locale: EN}
+		return CatalogMessage(EN, "Approve return")
 	}
-	return Message{Text: "同意退貨", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "同意退貨")
 }
 
 func (t Text) OrderingReturnRequestConfirmDeadlineNotice(time string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "If the seller doesn't confirm by " + time + ", you'll be refunded in full.", Locale: EN}
+		return CatalogMessage(EN, "If the seller doesn't confirm by "+time+", you'll be refunded in full.")
 	}
-	return Message{Text: "賣家要在 " + time + " 前確認收貨，逾時將全額退款。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "賣家要在 "+time+" 前確認收貨，逾時將全額退款。")
 }
 
 func (t Text) OrderingReturnRequestConfirmDeadlinePassed() Message {
 	if t.Locale() == EN {
-		return Message{Text: "The deadline passed. The buyer was refunded in full.", Locale: EN}
+		return CatalogMessage(EN, "The deadline passed. The buyer was refunded in full.")
 	}
-	return Message{Text: "超過確認期限，系統已全額退款。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "超過確認期限，系統已全額退款。")
 }
 
 func (t Text) OrderingReturnRequestConfirmReceiptAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Confirm receipt", Locale: EN}
+		return CatalogMessage(EN, "Confirm receipt")
 	}
-	return Message{Text: "確認收到", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "確認收到")
 }
 
 func (t Text) OrderingReturnRequestConfirmSubmitAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Confirm and refund", Locale: EN}
+		return CatalogMessage(EN, "Confirm and refund")
 	}
-	return Message{Text: "確認並退款", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "確認並退款")
 }
 
 func (t Text) OrderingReturnRequestConfirmWarning(amount string) Message {
 	if t.Locale() == EN {
-		return Message{Text: amount + " will be refunded. This can't be undone.", Locale: EN}
+		return CatalogMessage(EN, amount+" will be refunded. This can't be undone.")
 	}
-	return Message{Text: "將退款 " + amount + " 給買家，無法復原。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "將退款 "+amount+" 給買家，無法復原。")
 }
 
 func (t Text) OrderingReturnRequestExtendAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Not received yet", Locale: EN}
+		return CatalogMessage(EN, "Not received yet")
 	}
-	return Message{Text: "還沒收到", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "還沒收到")
 }
 
 func (t Text) OrderingReturnRequestLapsedNotice() Message {
 	if t.Locale() == EN {
-		return Message{Text: "The return deadline passed and the request was closed.", Locale: EN}
+		return CatalogMessage(EN, "The return deadline passed and the request was closed.")
 	}
-	return Message{Text: "超過寄回期限，申請已取消。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "超過寄回期限，申請已取消。")
 }
 
 func (t Text) OrderingReturnRequestRefundWithoutReturnAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Refund without return", Locale: EN}
+		return CatalogMessage(EN, "Refund without return")
 	}
-	return Message{Text: "免寄回直接退款", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "免寄回直接退款")
 }
 
 func (t Text) OrderingReturnRequestRejectAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Decline", Locale: EN}
+		return CatalogMessage(EN, "Decline")
 	}
-	return Message{Text: "拒絕", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "拒絕")
 }
 
 func (t Text) OrderingReturnRequestRequestNote() Message {
 	if t.Locale() == EN {
-		return Message{Text: "The whole order is returned.", Locale: EN}
+		return CatalogMessage(EN, "The whole order is returned.")
 	}
-	return Message{Text: "整筆訂單退貨。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "整筆訂單退貨。")
 }
 
 func (t Text) OrderingReturnRequestSellerConfirmDeadline(time string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "Confirm by " + time + ", or the buyer is refunded in full", Locale: EN}
+		return CatalogMessage(EN, "Confirm by "+time+", or the buyer is refunded in full")
 	}
-	return Message{Text: "請在 " + time + " 前確認，逾時全額退款", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "請在 "+time+" 前確認，逾時全額退款")
 }
 
 func (t Text) OrderingReturnRequestSellerTitle(time string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "Return request (reply by " + time + ")", Locale: EN}
+		return CatalogMessage(EN, "Return request (reply by "+time+")")
 	}
-	return Message{Text: "退貨申請（請在 " + time + " 前回覆）", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "退貨申請（請在 "+time+" 前回覆）")
 }
 
 func (t Text) OrderingReturnRequestShipBackAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "I have shipped it", Locale: EN}
+		return CatalogMessage(EN, "I have shipped it")
 	}
-	return Message{Text: "我已寄出", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "我已寄出")
 }
 
 func (t Text) OrderingReturnRequestShipByBanner(time string, days int) Message {
 	if t.Locale() == EN {
-		return Message{Text: "Ship it back by " + time + " (" + func() string {
+		return CatalogMessage(EN, "Ship it back by "+time+" ("+func() string {
 			switch PluralCategory(EN, days) {
 			case "one":
 				return strconv.Itoa(days) + " day"
 			default:
 				return strconv.Itoa(days) + " days"
 			}
-		}() + " left)", Locale: EN}
+		}()+" left)")
 	}
-	return Message{Text: "請在 " + time + " 前寄出（剩 " + strconv.Itoa(days) + " 天）", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "請在 "+time+" 前寄出（剩 "+strconv.Itoa(days)+" 天）")
 }
 
 func (t Text) OrderingReturnRequestShippedBackTitle(carrier string, trackingNo string, time string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "The buyer shipped it: " + carrier + " " + trackingNo + " (" + time + ")", Locale: EN}
+		return CatalogMessage(EN, "The buyer shipped it: "+carrier+" "+trackingNo+" ("+time+")")
 	}
-	return Message{Text: "買家已寄出：" + carrier + " " + trackingNo + "（" + time + "）", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "買家已寄出："+carrier+" "+trackingNo+"（"+time+"）")
 }
 
 func (t Text) OrderingReturnRequestStatus(v string) (Message, bool) {
 	if t.staff {
 		switch v {
 		case "REQUESTED":
-			return Message{Text: "等待賣家回覆", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "等待賣家回覆"), true
 		case "APPROVED":
-			return Message{Text: "等待買家寄回", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "等待買家寄回"), true
 		case "SHIPPED_BACK":
-			return Message{Text: "寄回中", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "寄回中"), true
 		case "RECEIVED":
-			return Message{Text: "已核准退款", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "已核准退款"), true
 		case "REJECTED":
-			return Message{Text: "賣家已拒絕", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "賣家已拒絕"), true
 		case "WITHDRAWN":
-			return Message{Text: "買家已撤回", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "買家已撤回"), true
 		case "LAPSED":
-			return Message{Text: "買家逾期未寄回", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "買家逾期未寄回"), true
 		}
 		return Message{}, false
 	}
 	if t.Locale() == EN {
 		switch v {
 		case "REQUESTED":
-			return Message{Text: "Waiting for the seller", Locale: EN}, true
+			return CatalogMessage(EN, "Waiting for the seller"), true
 		case "APPROVED":
-			return Message{Text: "Send the item back", Locale: EN}, true
+			return CatalogMessage(EN, "Send the item back"), true
 		case "SHIPPED_BACK":
-			return Message{Text: "Return in transit", Locale: EN}, true
+			return CatalogMessage(EN, "Return in transit"), true
 		case "RECEIVED":
-			return Message{Text: "Refunded", Locale: EN}, true
+			return CatalogMessage(EN, "Refunded"), true
 		case "REJECTED":
-			return Message{Text: "Declined by the seller", Locale: EN}, true
+			return CatalogMessage(EN, "Declined by the seller"), true
 		case "WITHDRAWN":
-			return Message{Text: "Withdrawn", Locale: EN}, true
+			return CatalogMessage(EN, "Withdrawn"), true
 		case "LAPSED":
-			return Message{Text: "Not returned in time", Locale: EN}, true
+			return CatalogMessage(EN, "Not returned in time"), true
 		}
 	}
 	switch v {
 	case "REQUESTED":
-		return Message{Text: "等待賣家回覆", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "等待賣家回覆"), true
 	case "APPROVED":
-		return Message{Text: "請寄回商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "請寄回商品"), true
 	case "SHIPPED_BACK":
-		return Message{Text: "寄回中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "寄回中"), true
 	case "RECEIVED":
-		return Message{Text: "已退款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已退款"), true
 	case "REJECTED":
-		return Message{Text: "賣家已拒絕", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家已拒絕"), true
 	case "WITHDRAWN":
-		return Message{Text: "已撤回", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已撤回"), true
 	case "LAPSED":
-		return Message{Text: "逾期未寄回", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "逾期未寄回"), true
 	}
 	return Message{}, false
 }
@@ -2048,36 +2048,36 @@ func (t Text) OrderingReturnRequestStatusSellerLabel(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "REQUESTED":
-			return Message{Text: "Needs your reply", Locale: EN}, true
+			return CatalogMessage(EN, "Needs your reply"), true
 		case "APPROVED":
-			return Message{Text: "Waiting for return", Locale: EN}, true
+			return CatalogMessage(EN, "Waiting for return"), true
 		case "SHIPPED_BACK":
-			return Message{Text: "In transit, confirm receipt", Locale: EN}, true
+			return CatalogMessage(EN, "In transit, confirm receipt"), true
 		case "RECEIVED":
-			return Message{Text: "Refunded", Locale: EN}, true
+			return CatalogMessage(EN, "Refunded"), true
 		case "REJECTED":
-			return Message{Text: "Declined", Locale: EN}, true
+			return CatalogMessage(EN, "Declined"), true
 		case "WITHDRAWN":
-			return Message{Text: "Withdrawn", Locale: EN}, true
+			return CatalogMessage(EN, "Withdrawn"), true
 		case "LAPSED":
-			return Message{Text: "Not returned in time", Locale: EN}, true
+			return CatalogMessage(EN, "Not returned in time"), true
 		}
 	}
 	switch v {
 	case "REQUESTED":
-		return Message{Text: "等待你回覆", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "等待你回覆"), true
 	case "APPROVED":
-		return Message{Text: "等待買家寄回", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "等待買家寄回"), true
 	case "SHIPPED_BACK":
-		return Message{Text: "寄回中，待你確認", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "寄回中，待你確認"), true
 	case "RECEIVED":
-		return Message{Text: "已退款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已退款"), true
 	case "REJECTED":
-		return Message{Text: "已拒絕", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已拒絕"), true
 	case "WITHDRAWN":
-		return Message{Text: "買家已撤回", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家已撤回"), true
 	case "LAPSED":
-		return Message{Text: "買家逾期未寄回", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家逾期未寄回"), true
 	}
 	return Message{}, false
 }
@@ -2086,16 +2086,16 @@ func (t Text) OrderingReturnShippingPayer(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "BUYER":
-			return Message{Text: "Paid by the buyer", Locale: EN}, true
+			return CatalogMessage(EN, "Paid by the buyer"), true
 		case "SELLER":
-			return Message{Text: "Paid by the seller", Locale: EN}, true
+			return CatalogMessage(EN, "Paid by the seller"), true
 		}
 	}
 	switch v {
 	case "BUYER":
-		return Message{Text: "買家負擔", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家負擔"), true
 	case "SELLER":
-		return Message{Text: "賣家負擔", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家負擔"), true
 	}
 	return Message{}, false
 }
@@ -2104,108 +2104,108 @@ func (t Text) OrderingReturnShippingPayerSellerLabel(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "BUYER":
-			return Message{Text: "Buyer pays", Locale: EN}, true
+			return CatalogMessage(EN, "Buyer pays"), true
 		case "SELLER":
-			return Message{Text: "I pay", Locale: EN}, true
+			return CatalogMessage(EN, "I pay"), true
 		}
 	}
 	switch v {
 	case "BUYER":
-		return Message{Text: "買家負擔", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家負擔"), true
 	case "SELLER":
-		return Message{Text: "我負擔", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "我負擔"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) OrderingSellerOrderCancelAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Cancel order", Locale: EN}
+		return CatalogMessage(EN, "Cancel order")
 	}
-	return Message{Text: "取消訂單", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "取消訂單")
 }
 
 func (t Text) OrderingSellerOrderCancelRefundNote() Message {
 	if t.Locale() == EN {
-		return Message{Text: "The buyer gets a full refund.", Locale: EN}
+		return CatalogMessage(EN, "The buyer gets a full refund.")
 	}
-	return Message{Text: "會全額退款給買家。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "會全額退款給買家。")
 }
 
 func (t Text) OrderingSellerOrderCarrierNameLabel() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Carrier name", Locale: EN}
+		return CatalogMessage(EN, "Carrier name")
 	}
-	return Message{Text: "承運商名稱", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "承運商名稱")
 }
 
 func (t Text) OrderingSellerOrderOpenShipFormAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Add shipping details", Locale: EN}
+		return CatalogMessage(EN, "Add shipping details")
 	}
-	return Message{Text: "填寫出貨資訊", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "填寫出貨資訊")
 }
 
 func (t Text) OrderingSellerOrderShipAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Ship", Locale: EN}
+		return CatalogMessage(EN, "Ship")
 	}
-	return Message{Text: "出貨", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "出貨")
 }
 
 func (t Text) OrderingSellerOrderShipByBanner(time string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "Ship by " + time, Locale: EN}
+		return CatalogMessage(EN, "Ship by "+time)
 	}
-	return Message{Text: "請在 " + time + " 前出貨", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "請在 "+time+" 前出貨")
 }
 
 func (t Text) OrderingSellerOrderShippingTitle() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Shipment", Locale: EN}
+		return CatalogMessage(EN, "Shipment")
 	}
-	return Message{Text: "出貨", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "出貨")
 }
 
 func (t Text) OrderingSellerRefundAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Refund buyer", Locale: EN}
+		return CatalogMessage(EN, "Refund buyer")
 	}
-	return Message{Text: "退款給買家", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "退款給買家")
 }
 
 func (t Text) OrderingSellerRefundConfirmAction() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Refund", Locale: EN}
+		return CatalogMessage(EN, "Refund")
 	}
-	return Message{Text: "確認退款", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "確認退款")
 }
 
 func (t Text) OrderingSellerRefundNote() Message {
 	if t.Locale() == EN {
-		return Message{Text: "The buyer keeps the item. This can't be undone.", Locale: EN}
+		return CatalogMessage(EN, "The buyer keeps the item. This can't be undone.")
 	}
-	return Message{Text: "買家不需要寄回商品。退款後無法復原。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "買家不需要寄回商品。退款後無法復原。")
 }
 
 func (t Text) PaymentEarningsHoldReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PAYOUT_ACCOUNT_INACTIVE":
-			return Message{Text: "Your payout account isn't active yet. We'll transfer this once it's active.", Locale: EN}, true
+			return CatalogMessage(EN, "Your payout account isn't active yet. We'll transfer this once it's active."), true
 		case "PROCESSING":
-			return Message{Text: "Processing. No action needed on your side.", Locale: EN}, true
+			return CatalogMessage(EN, "Processing. No action needed on your side."), true
 		case "ORDER_NOT_COMPLETED":
-			return Message{Text: "Paid out after the order completes", Locale: EN}, true
+			return CatalogMessage(EN, "Paid out after the order completes"), true
 		}
 	}
 	switch v {
 	case "PAYOUT_ACCOUNT_INACTIVE":
-		return Message{Text: "收款帳戶尚未開通，開通後會自動轉入。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "收款帳戶尚未開通，開通後會自動轉入。"), true
 	case "PROCESSING":
-		return Message{Text: "平台處理中，你不需要做任何事。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "平台處理中，你不需要做任何事。"), true
 	case "ORDER_NOT_COMPLETED":
-		return Message{Text: "訂單完成後撥款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "訂單完成後撥款"), true
 	}
 	return Message{}, false
 }
@@ -2214,28 +2214,28 @@ func (t Text) PaymentPaymentAccountStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "NOT_CREATED":
-			return Message{Text: "Preparing", Locale: EN}, true
+			return CatalogMessage(EN, "Preparing"), true
 		case "UNDER_REVIEW":
-			return Message{Text: "Under review", Locale: EN}, true
+			return CatalogMessage(EN, "Under review"), true
 		case "ACTION_REQUIRED":
-			return Message{Text: "Setup needed", Locale: EN}, true
+			return CatalogMessage(EN, "Setup needed"), true
 		case "ENABLED":
-			return Message{Text: "Active", Locale: EN}, true
+			return CatalogMessage(EN, "Active"), true
 		case "DISABLED":
-			return Message{Text: "Unavailable", Locale: EN}, true
+			return CatalogMessage(EN, "Unavailable"), true
 		}
 	}
 	switch v {
 	case "NOT_CREATED":
-		return Message{Text: "準備中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "準備中"), true
 	case "UNDER_REVIEW":
-		return Message{Text: "審核中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "審核中"), true
 	case "ACTION_REQUIRED":
-		return Message{Text: "待設定", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "待設定"), true
 	case "ENABLED":
-		return Message{Text: "已啟用", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已啟用"), true
 	case "DISABLED":
-		return Message{Text: "無法啟用", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "無法啟用"), true
 	}
 	return Message{}, false
 }
@@ -2244,20 +2244,20 @@ func (t Text) PaymentPaymentAnomalyKind(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PAYMENT":
-			return Message{Text: "Payment", Locale: EN}, true
+			return CatalogMessage(EN, "Payment"), true
 		case "REFUND":
-			return Message{Text: "Refund", Locale: EN}, true
+			return CatalogMessage(EN, "Refund"), true
 		case "MOVEMENT":
-			return Message{Text: "Transfer or reversal", Locale: EN}, true
+			return CatalogMessage(EN, "Transfer or reversal"), true
 		}
 	}
 	switch v {
 	case "PAYMENT":
-		return Message{Text: "付款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "付款"), true
 	case "REFUND":
-		return Message{Text: "退款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "退款"), true
 	case "MOVEMENT":
-		return Message{Text: "轉帳或收回", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "轉帳或收回"), true
 	}
 	return Message{}, false
 }
@@ -2266,16 +2266,16 @@ func (t Text) PaymentPaymentAnomalyOutcome(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "SUCCEEDED":
-			return Message{Text: "Provider executed it", Locale: EN}, true
+			return CatalogMessage(EN, "Provider executed it"), true
 		case "FAILED":
-			return Message{Text: "Provider did not execute it", Locale: EN}, true
+			return CatalogMessage(EN, "Provider did not execute it"), true
 		}
 	}
 	switch v {
 	case "SUCCEEDED":
-		return Message{Text: "金流商已執行", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "金流商已執行"), true
 	case "FAILED":
-		return Message{Text: "金流商沒有執行", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "金流商沒有執行"), true
 	}
 	return Message{}, false
 }
@@ -2284,24 +2284,24 @@ func (t Text) PaymentPaymentAnomalyResolutionReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PROVIDER_EXECUTED_NOT_RECORDED":
-			return Message{Text: "Provider executed it, not recorded locally", Locale: EN}, true
+			return CatalogMessage(EN, "Provider executed it, not recorded locally"), true
 		case "PROVIDER_NOT_EXECUTED":
-			return Message{Text: "Provider did not execute the call", Locale: EN}, true
+			return CatalogMessage(EN, "Provider did not execute the call"), true
 		case "DUPLICATE":
-			return Message{Text: "Duplicate", Locale: EN}, true
+			return CatalogMessage(EN, "Duplicate"), true
 		case "OTHER":
-			return Message{Text: "Other", Locale: EN}, true
+			return CatalogMessage(EN, "Other"), true
 		}
 	}
 	switch v {
 	case "PROVIDER_EXECUTED_NOT_RECORDED":
-		return Message{Text: "金流商已執行、本地沒記到", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "金流商已執行、本地沒記到"), true
 	case "PROVIDER_NOT_EXECUTED":
-		return Message{Text: "金流商沒有執行", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "金流商沒有執行"), true
 	case "DUPLICATE":
-		return Message{Text: "重複", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "重複"), true
 	case "OTHER":
-		return Message{Text: "其他", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "其他"), true
 	}
 	return Message{}, false
 }
@@ -2310,24 +2310,24 @@ func (t Text) PaymentPaymentDisputeStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "OPEN":
-			return Message{Text: "In progress", Locale: EN}, true
+			return CatalogMessage(EN, "In progress"), true
 		case "WON":
-			return Message{Text: "Seller won", Locale: EN}, true
+			return CatalogMessage(EN, "Seller won"), true
 		case "LOST":
-			return Message{Text: "Buyer won", Locale: EN}, true
+			return CatalogMessage(EN, "Buyer won"), true
 		case "CLOSED":
-			return Message{Text: "Closed", Locale: EN}, true
+			return CatalogMessage(EN, "Closed"), true
 		}
 	}
 	switch v {
 	case "OPEN":
-		return Message{Text: "處理中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "處理中"), true
 	case "WON":
-		return Message{Text: "賣家勝訴", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家勝訴"), true
 	case "LOST":
-		return Message{Text: "買家勝訴", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家勝訴"), true
 	case "CLOSED":
-		return Message{Text: "已結束", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已結束"), true
 	}
 	return Message{}, false
 }
@@ -2336,16 +2336,16 @@ func (t Text) PaymentPaymentMovementKind(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "TRANSFER":
-			return Message{Text: "Transfer", Locale: EN}, true
+			return CatalogMessage(EN, "Transfer"), true
 		case "REVERSAL":
-			return Message{Text: "Reversal", Locale: EN}, true
+			return CatalogMessage(EN, "Reversal"), true
 		}
 	}
 	switch v {
 	case "TRANSFER":
-		return Message{Text: "轉帳", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "轉帳"), true
 	case "REVERSAL":
-		return Message{Text: "收回", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "收回"), true
 	}
 	return Message{}, false
 }
@@ -2354,24 +2354,24 @@ func (t Text) PaymentPaymentMovementStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "CALLING":
-			return Message{Text: "Sending", Locale: EN}, true
+			return CatalogMessage(EN, "Sending"), true
 		case "SUCCEEDED":
-			return Message{Text: "Succeeded", Locale: EN}, true
+			return CatalogMessage(EN, "Succeeded"), true
 		case "FAILED":
-			return Message{Text: "Failed", Locale: EN}, true
+			return CatalogMessage(EN, "Failed"), true
 		case "ANOMALY":
-			return Message{Text: "Needs review", Locale: EN}, true
+			return CatalogMessage(EN, "Needs review"), true
 		}
 	}
 	switch v {
 	case "CALLING":
-		return Message{Text: "送出中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "送出中"), true
 	case "SUCCEEDED":
-		return Message{Text: "成功", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "成功"), true
 	case "FAILED":
-		return Message{Text: "失敗", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "失敗"), true
 	case "ANOMALY":
-		return Message{Text: "待人工處理", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "待人工處理"), true
 	}
 	return Message{}, false
 }
@@ -2380,40 +2380,40 @@ func (t Text) PaymentPaymentRefundStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PENDING":
-			return Message{Text: "Pending", Locale: EN}, true
+			return CatalogMessage(EN, "Pending"), true
 		case "REFUNDING":
-			return Message{Text: "Refunding", Locale: EN}, true
+			return CatalogMessage(EN, "Refunding"), true
 		case "SUCCEEDED":
-			return Message{Text: "Refunded", Locale: EN}, true
+			return CatalogMessage(EN, "Refunded"), true
 		case "NEEDS_ACTION":
-			return Message{Text: "Refund failed, action needed", Locale: EN}, true
+			return CatalogMessage(EN, "Refund failed, action needed"), true
 		case "ANOMALY":
-			return Message{Text: "Needs review", Locale: EN}, true
+			return CatalogMessage(EN, "Needs review"), true
 		case "REFUNDED_EXTERNALLY":
-			return Message{Text: "Refunded outside the provider", Locale: EN}, true
+			return CatalogMessage(EN, "Refunded outside the provider"), true
 		case "RECOVERED_BY_DISPUTE":
-			return Message{Text: "Recovered through dispute", Locale: EN}, true
+			return CatalogMessage(EN, "Recovered through dispute"), true
 		case "WAIVED":
-			return Message{Text: "Waived", Locale: EN}, true
+			return CatalogMessage(EN, "Waived"), true
 		}
 	}
 	switch v {
 	case "PENDING":
-		return Message{Text: "待送出", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "待送出"), true
 	case "REFUNDING":
-		return Message{Text: "退款中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "退款中"), true
 	case "SUCCEEDED":
-		return Message{Text: "已退款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已退款"), true
 	case "NEEDS_ACTION":
-		return Message{Text: "退款失敗，待處理", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "退款失敗，待處理"), true
 	case "ANOMALY":
-		return Message{Text: "待人工處理", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "待人工處理"), true
 	case "REFUNDED_EXTERNALLY":
-		return Message{Text: "已用其他方式退款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已用其他方式退款"), true
 	case "RECOVERED_BY_DISPUTE":
-		return Message{Text: "買家已由爭議取回", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家已由爭議取回"), true
 	case "WAIVED":
-		return Message{Text: "確定不退", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "確定不退"), true
 	}
 	return Message{}, false
 }
@@ -2422,36 +2422,36 @@ func (t Text) PaymentPaymentStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "CREATING":
-			return Message{Text: "Setting up", Locale: EN}, true
+			return CatalogMessage(EN, "Setting up"), true
 		case "AWAITING_PAYMENT":
-			return Message{Text: "Awaiting payment", Locale: EN}, true
+			return CatalogMessage(EN, "Awaiting payment"), true
 		case "PROCESSING":
-			return Message{Text: "Processing", Locale: EN}, true
+			return CatalogMessage(EN, "Processing"), true
 		case "SUCCEEDED":
-			return Message{Text: "Paid", Locale: EN}, true
+			return CatalogMessage(EN, "Paid"), true
 		case "CANCELED":
-			return Message{Text: "Canceled", Locale: EN}, true
+			return CatalogMessage(EN, "Canceled"), true
 		case "CREATE_FAILED":
-			return Message{Text: "Could not start", Locale: EN}, true
+			return CatalogMessage(EN, "Could not start"), true
 		case "ANOMALY":
-			return Message{Text: "Needs review", Locale: EN}, true
+			return CatalogMessage(EN, "Needs review"), true
 		}
 	}
 	switch v {
 	case "CREATING":
-		return Message{Text: "建立中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "建立中"), true
 	case "AWAITING_PAYMENT":
-		return Message{Text: "待付款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "待付款"), true
 	case "PROCESSING":
-		return Message{Text: "處理中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "處理中"), true
 	case "SUCCEEDED":
-		return Message{Text: "已付款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已付款"), true
 	case "CANCELED":
-		return Message{Text: "已取消", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已取消"), true
 	case "CREATE_FAILED":
-		return Message{Text: "建立失敗", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "建立失敗"), true
 	case "ANOMALY":
-		return Message{Text: "待人工處理", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "待人工處理"), true
 	}
 	return Message{}, false
 }
@@ -2460,16 +2460,16 @@ func (t Text) PaymentRequirementCollection(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PROVIDER":
-			return Message{Text: "Provider-hosted", Locale: EN}, true
+			return CatalogMessage(EN, "Provider-hosted"), true
 		case "PLATFORM":
-			return Message{Text: "Embedded on platform", Locale: EN}, true
+			return CatalogMessage(EN, "Embedded on platform"), true
 		}
 	}
 	switch v {
 	case "PROVIDER":
-		return Message{Text: "金流商收件（託管頁面）", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "金流商收件（託管頁面）"), true
 	case "PLATFORM":
-		return Message{Text: "平台收件（內嵌元件）", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "平台收件（內嵌元件）"), true
 	}
 	return Message{}, false
 }
@@ -2478,36 +2478,36 @@ func (t Text) PaymentSettlementBlockedReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "FACTS_PENDING":
-			return Message{Text: "Waiting for provider data", Locale: EN}, true
+			return CatalogMessage(EN, "Waiting for provider data"), true
 		case "ACCOUNT_INACTIVE":
-			return Message{Text: "Payout account not active", Locale: EN}, true
+			return CatalogMessage(EN, "Payout account not active"), true
 		case "PROVIDER_REFUSED":
-			return Message{Text: "Refused by provider", Locale: EN}, true
+			return CatalogMessage(EN, "Refused by provider"), true
 		case "PLATFORM_BALANCE":
-			return Message{Text: "Platform balance too low (retrying)", Locale: EN}, true
+			return CatalogMessage(EN, "Platform balance too low (retrying)"), true
 		case "PROVIDER_THROTTLED":
-			return Message{Text: "Rate limited by provider (retrying)", Locale: EN}, true
+			return CatalogMessage(EN, "Rate limited by provider (retrying)"), true
 		case "RECONCILE_ERROR":
-			return Message{Text: "System processing failed", Locale: EN}, true
+			return CatalogMessage(EN, "System processing failed"), true
 		case "SOURCE_CAPACITY":
-			return Message{Text: "Source capacity exhausted", Locale: EN}, true
+			return CatalogMessage(EN, "Source capacity exhausted"), true
 		}
 	}
 	switch v {
 	case "FACTS_PENDING":
-		return Message{Text: "等待金流商資料", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "等待金流商資料"), true
 	case "ACCOUNT_INACTIVE":
-		return Message{Text: "收款帳戶未開通", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "收款帳戶未開通"), true
 	case "PROVIDER_REFUSED":
-		return Message{Text: "金流商拒絕", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "金流商拒絕"), true
 	case "PLATFORM_BALANCE":
-		return Message{Text: "平台餘額不足（自動重試中）", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "平台餘額不足（自動重試中）"), true
 	case "PROVIDER_THROTTLED":
-		return Message{Text: "金流商限流（自動重試中）", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "金流商限流（自動重試中）"), true
 	case "RECONCILE_ERROR":
-		return Message{Text: "系統處理失敗", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "系統處理失敗"), true
 	case "SOURCE_CAPACITY":
-		return Message{Text: "來源額度不足", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "來源額度不足"), true
 	}
 	return Message{}, false
 }
@@ -2516,24 +2516,24 @@ func (t Text) ProcurementCancelDisposition(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "REQUESTED":
-			return Message{Text: "Stop requested. Wrapping up this round.", Locale: EN}, true
+			return CatalogMessage(EN, "Stop requested. Wrapping up this round."), true
 		case "ALREADY_CANCELLED":
-			return Message{Text: "This round was already stopped, so nothing was sent again.", Locale: EN}, true
+			return CatalogMessage(EN, "This round was already stopped, so nothing was sent again."), true
 		case "ALREADY_TERMINAL":
-			return Message{Text: "This round had already finished. Its completed result is still valid and was not voided by this stop.", Locale: EN}, true
+			return CatalogMessage(EN, "This round had already finished. Its completed result is still valid and was not voided by this stop."), true
 		case "TOO_LATE":
-			return Message{Text: "This round already finished and was sent, so it was too late to stop. Its completed result is still valid.", Locale: EN}, true
+			return CatalogMessage(EN, "This round already finished and was sent, so it was too late to stop. Its completed result is still valid."), true
 		}
 	}
 	switch v {
 	case "REQUESTED":
-		return Message{Text: "已送出停止，正在收尾這一輪。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已送出停止，正在收尾這一輪。"), true
 	case "ALREADY_CANCELLED":
-		return Message{Text: "這一輪先前已經停止，這次沒有重複送出。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "這一輪先前已經停止，這次沒有重複送出。"), true
 	case "ALREADY_TERMINAL":
-		return Message{Text: "這一輪已經跑完了，已完成的結果仍然有效，沒有被這次停止作廢。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "這一輪已經跑完了，已完成的結果仍然有效，沒有被這次停止作廢。"), true
 	case "TOO_LATE":
-		return Message{Text: "這一輪已經完成並送出，來不及停止；已完成的結果仍然有效。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "這一輪已經完成並送出，來不及停止；已完成的結果仍然有效。"), true
 	}
 	return Message{}, false
 }
@@ -2542,32 +2542,32 @@ func (t Text) ProcurementQuoteAcceptability(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "ACCEPTABLE":
-			return Message{Text: "Can be accepted", Locale: EN}, true
+			return CatalogMessage(EN, "Can be accepted"), true
 		case "EXPIRED":
-			return Message{Text: "Past its validity period", Locale: EN}, true
+			return CatalogMessage(EN, "Past its validity period"), true
 		case "WITHDRAWN":
-			return Message{Text: "Withdrawn by the seller", Locale: EN}, true
+			return CatalogMessage(EN, "Withdrawn by the seller"), true
 		case "SUPERSEDED":
-			return Message{Text: "Replaced by a newer version", Locale: EN}, true
+			return CatalogMessage(EN, "Replaced by a newer version"), true
 		case "INELIGIBLE":
-			return Message{Text: "Not eligible to be accepted", Locale: EN}, true
+			return CatalogMessage(EN, "Not eligible to be accepted"), true
 		case "REQUEST_CHANGED":
-			return Message{Text: "Request changed", Locale: EN}, true
+			return CatalogMessage(EN, "Request changed"), true
 		}
 	}
 	switch v {
 	case "ACCEPTABLE":
-		return Message{Text: "可接受", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "可接受"), true
 	case "EXPIRED":
-		return Message{Text: "已逾有效期", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已逾有效期"), true
 	case "WITHDRAWN":
-		return Message{Text: "賣家已撤回", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家已撤回"), true
 	case "SUPERSEDED":
-		return Message{Text: "已被新版本取代", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已被新版本取代"), true
 	case "INELIGIBLE":
-		return Message{Text: "不符合接受資格", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "不符合接受資格"), true
 	case "REQUEST_CHANGED":
-		return Message{Text: "需求已變更", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "需求已變更"), true
 	}
 	return Message{}, false
 }
@@ -2576,60 +2576,60 @@ func (t Text) ProcurementRejectionReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "EMPTY":
-			return Message{Text: "The content is empty", Locale: EN}, true
+			return CatalogMessage(EN, "The content is empty"), true
 		case "TRUNCATED":
-			return Message{Text: "Over the length limit, shortened", Locale: EN}, true
+			return CatalogMessage(EN, "Over the length limit, shortened"), true
 		case "QUANTITY_RANGE":
-			return Message{Text: "The quantity is out of range", Locale: EN}, true
+			return CatalogMessage(EN, "The quantity is out of range"), true
 		case "BUDGET_RANGE":
-			return Message{Text: "The budget per unit is out of range", Locale: EN}, true
+			return CatalogMessage(EN, "The budget per unit is out of range"), true
 		case "UNIT_NOT_ALLOWED":
-			return Message{Text: "This unit is not supported", Locale: EN}, true
+			return CatalogMessage(EN, "This unit is not supported"), true
 		case "DATE_FORMAT":
-			return Message{Text: "The date format is not valid", Locale: EN}, true
+			return CatalogMessage(EN, "The date format is not valid"), true
 		case "DATE_MISSING_YEAR":
-			return Message{Text: "The date is missing the year", Locale: EN}, true
+			return CatalogMessage(EN, "The date is missing the year"), true
 		case "DATE_PAST":
-			return Message{Text: "The date has already passed", Locale: EN}, true
+			return CatalogMessage(EN, "The date has already passed"), true
 		case "DATE_TOO_FAR":
-			return Message{Text: "The date is too far ahead", Locale: EN}, true
+			return CatalogMessage(EN, "The date is too far ahead"), true
 		case "RESOLUTION_NO_ITEM":
-			return Message{Text: "The item is missing or was rejected, so no item category can be set", Locale: EN}, true
+			return CatalogMessage(EN, "The item is missing or was rejected, so no item category can be set"), true
 		case "RESOLUTION_NO_LABEL":
-			return Message{Text: "The item category has no name", Locale: EN}, true
+			return CatalogMessage(EN, "The item category has no name"), true
 		case "RESOLUTION_UNKNOWN_KIND":
-			return Message{Text: "The way the item category was decided is unknown", Locale: EN}, true
+			return CatalogMessage(EN, "The way the item category was decided is unknown"), true
 		case "QUANTITY_NOT_INTEGER":
-			return Message{Text: "The quantity must be a whole number", Locale: EN}, true
+			return CatalogMessage(EN, "The quantity must be a whole number"), true
 		}
 	}
 	switch v {
 	case "EMPTY":
-		return Message{Text: "內容是空的", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "內容是空的"), true
 	case "TRUNCATED":
-		return Message{Text: "超過長度上限，已截斷", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "超過長度上限，已截斷"), true
 	case "QUANTITY_RANGE":
-		return Message{Text: "數量不在可接受的範圍內", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "數量不在可接受的範圍內"), true
 	case "BUDGET_RANGE":
-		return Message{Text: "單價預算不在可接受的範圍內", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "單價預算不在可接受的範圍內"), true
 	case "UNIT_NOT_ALLOWED":
-		return Message{Text: "這個單位不支援", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "這個單位不支援"), true
 	case "DATE_FORMAT":
-		return Message{Text: "日期格式不正確", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "日期格式不正確"), true
 	case "DATE_MISSING_YEAR":
-		return Message{Text: "日期缺少西元年份", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "日期缺少西元年份"), true
 	case "DATE_PAST":
-		return Message{Text: "日期已經過了", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "日期已經過了"), true
 	case "DATE_TOO_FAR":
-		return Message{Text: "日期太久以後", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "日期太久以後"), true
 	case "RESOLUTION_NO_ITEM":
-		return Message{Text: "品項未確定，無法指定品項分類", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "品項未確定，無法指定品項分類"), true
 	case "RESOLUTION_NO_LABEL":
-		return Message{Text: "品項分類沒有名稱", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "品項分類沒有名稱"), true
 	case "RESOLUTION_UNKNOWN_KIND":
-		return Message{Text: "品項分類的判定方式不明", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "品項分類的判定方式不明"), true
 	case "QUANTITY_NOT_INTEGER":
-		return Message{Text: "數量要填整數", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "數量要填整數"), true
 	}
 	return Message{}, false
 }
@@ -2638,32 +2638,32 @@ func (t Text) ProcurementRunFailureReason(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "WORKER_LOST":
-			return Message{Text: "This round was interrupted. Please send it again.", Locale: EN}, true
+			return CatalogMessage(EN, "This round was interrupted. Please send it again."), true
 		case "SEARCH_FAILED":
-			return Message{Text: "The candidate search failed. Please search again.", Locale: EN}, true
+			return CatalogMessage(EN, "The candidate search failed. Please search again."), true
 		case "TURN_PIPELINE_ERROR":
-			return Message{Text: "Something went wrong while processing this round. Please send it again.", Locale: EN}, true
+			return CatalogMessage(EN, "Something went wrong while processing this round. Please send it again."), true
 		case "MODEL_UNAVAILABLE":
-			return Message{Text: "Hawkr Agent can't reply right now. Please send it again later.", Locale: EN}, true
+			return CatalogMessage(EN, "Hawkr Agent can't reply right now. Please send it again later."), true
 		case "ITEM_CATEGORY_UNAVAILABLE":
-			return Message{Text: "The item category has changed. Please choose the item again.", Locale: EN}, true
+			return CatalogMessage(EN, "The item category has changed. Please choose the item again."), true
 		case "ANSWER_REJECTED":
-			return Message{Text: "This answer could not be used. Please answer again.", Locale: EN}, true
+			return CatalogMessage(EN, "This answer could not be used. Please answer again."), true
 		}
 	}
 	switch v {
 	case "WORKER_LOST":
-		return Message{Text: "這一輪處理中斷了，請重新送出。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "這一輪處理中斷了，請重新送出。"), true
 	case "SEARCH_FAILED":
-		return Message{Text: "候選搜尋失敗，請重新搜尋。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "候選搜尋失敗，請重新搜尋。"), true
 	case "TURN_PIPELINE_ERROR":
-		return Message{Text: "這一輪處理時發生錯誤，請重新送出。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "這一輪處理時發生錯誤，請重新送出。"), true
 	case "MODEL_UNAVAILABLE":
-		return Message{Text: "Hawkr Agent 暫時無法回覆，請稍後重新送出。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "Hawkr Agent 暫時無法回覆，請稍後重新送出。"), true
 	case "ITEM_CATEGORY_UNAVAILABLE":
-		return Message{Text: "品項分類已調整，請重新選擇品項。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "品項分類已調整，請重新選擇品項。"), true
 	case "ANSWER_REJECTED":
-		return Message{Text: "這個回答無法採用，請重新回答。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "這個回答無法採用，請重新回答。"), true
 	}
 	return Message{}, false
 }
@@ -2672,24 +2672,24 @@ func (t Text) ProcurementSellerResponseStatus(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "ACTIVE":
-			return Message{Text: "Quoted", Locale: EN}, true
+			return CatalogMessage(EN, "Quoted"), true
 		case "SUPERSEDED":
-			return Message{Text: "Superseded", Locale: EN}, true
+			return CatalogMessage(EN, "Superseded"), true
 		case "WITHDRAWN":
-			return Message{Text: "Withdrawn", Locale: EN}, true
+			return CatalogMessage(EN, "Withdrawn"), true
 		case "EXPIRED":
-			return Message{Text: "Quote expired", Locale: EN}, true
+			return CatalogMessage(EN, "Quote expired"), true
 		}
 	}
 	switch v {
 	case "ACTIVE":
-		return Message{Text: "已報價", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已報價"), true
 	case "SUPERSEDED":
-		return Message{Text: "已被新版本取代", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已被新版本取代"), true
 	case "WITHDRAWN":
-		return Message{Text: "已撤回", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已撤回"), true
 	case "EXPIRED":
-		return Message{Text: "報價已過期", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "報價已過期"), true
 	}
 	return Message{}, false
 }
@@ -2698,20 +2698,20 @@ func (t Text) ProcurementSellerResponseStatusSellerBanner(v string, time string)
 	if t.Locale() == EN {
 		switch v {
 		case "ACTIVE":
-			return Message{Text: "Quote sent. The buyer can accept it until " + time + ".", Locale: EN}, true
+			return CatalogMessage(EN, "Quote sent. The buyer can accept it until "+time+"."), true
 		case "WITHDRAWN":
-			return Message{Text: "You withdrew this quote.", Locale: EN}, true
+			return CatalogMessage(EN, "You withdrew this quote."), true
 		case "EXPIRED":
-			return Message{Text: "This quote has expired.", Locale: EN}, true
+			return CatalogMessage(EN, "This quote has expired."), true
 		}
 	}
 	switch v {
 	case "ACTIVE":
-		return Message{Text: "已送出報價，買家可在 " + time + " 前接受。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已送出報價，買家可在 "+time+" 前接受。"), true
 	case "WITHDRAWN":
-		return Message{Text: "你已撤回這份報價。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "你已撤回這份報價。"), true
 	case "EXPIRED":
-		return Message{Text: "報價已過有效期限。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "報價已過有效期限。"), true
 	}
 	return Message{}, false
 }
@@ -2720,32 +2720,32 @@ func (t Text) ProcurementWriteClosedReasonSellerBanner(v string) (Message, bool)
 	if t.Locale() == EN {
 		switch v {
 		case "DECLINED":
-			return Message{Text: "You declined this request.", Locale: EN}, true
+			return CatalogMessage(EN, "You declined this request."), true
 		case "REQUESTER_DELETED":
-			return Message{Text: "The buyer deleted their account. This request no longer accepts quotes.", Locale: EN}, true
+			return CatalogMessage(EN, "The buyer deleted their account. This request no longer accepts quotes."), true
 		case "ACTIVE_ACCEPTANCE":
-			return Message{Text: "The buyer accepted another quote. This reopens if that order is cancelled.", Locale: EN}, true
+			return CatalogMessage(EN, "The buyer accepted another quote. This reopens if that order is cancelled."), true
 		case "DEADLINE_PASSED":
-			return Message{Text: "The response deadline has passed. You can't send or revise a quote.", Locale: EN}, true
+			return CatalogMessage(EN, "The response deadline has passed. You can't send or revise a quote."), true
 		case "REQUEST_CHANGED":
-			return Message{Text: "The buyer changed the request, so you can't quote now. Shown below is the published version.", Locale: EN}, true
+			return CatalogMessage(EN, "The buyer changed the request, so you can't quote now. Shown below is the published version."), true
 		case "REQUEST_CLOSED":
-			return Message{Text: "The buyer closed this request.", Locale: EN}, true
+			return CatalogMessage(EN, "The buyer closed this request."), true
 		}
 	}
 	switch v {
 	case "DECLINED":
-		return Message{Text: "你已婉拒這筆詢價。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "你已婉拒這筆詢價。"), true
 	case "REQUESTER_DELETED":
-		return Message{Text: "買家已刪除帳號，這筆詢價不再收報價。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家已刪除帳號，這筆詢價不再收報價。"), true
 	case "ACTIVE_ACCEPTANCE":
-		return Message{Text: "買家已接受其他報價。若該訂單取消，這裡會重新開放。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家已接受其他報價。若該訂單取消，這裡會重新開放。"), true
 	case "DEADLINE_PASSED":
-		return Message{Text: "回覆期限已過，不能送出或修訂報價。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "回覆期限已過，不能送出或修訂報價。"), true
 	case "REQUEST_CHANGED":
-		return Message{Text: "買家修改了需求，目前不能報價。以下是發布當時的內容。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家修改了需求，目前不能報價。以下是發布當時的內容。"), true
 	case "REQUEST_CLOSED":
-		return Message{Text: "買家已結束這筆詢價。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家已結束這筆詢價。"), true
 	}
 	return Message{}, false
 }
@@ -2754,12 +2754,12 @@ func (t Text) ProcurementWriteClosedReasonSellerBannerOpenQuote(v string, time s
 	if t.Locale() == EN {
 		switch v {
 		case "DEADLINE_PASSED":
-			return Message{Text: "The response deadline has passed, so you can't revise. The buyer can still accept until " + time + ", and you can withdraw.", Locale: EN}, true
+			return CatalogMessage(EN, "The response deadline has passed, so you can't revise. The buyer can still accept until "+time+", and you can withdraw."), true
 		}
 	}
 	switch v {
 	case "DEADLINE_PASSED":
-		return Message{Text: "回覆期限已過，不能修訂；買家仍可在 " + time + " 前接受，你也可以撤回。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "回覆期限已過，不能修訂；買家仍可在 "+time+" 前接受，你也可以撤回。"), true
 	}
 	return Message{}, false
 }
@@ -2768,92 +2768,92 @@ func (t Text) ProcurementWriteClosedReasonSellerLabel(v string) (Message, bool) 
 	if t.Locale() == EN {
 		switch v {
 		case "DECLINED":
-			return Message{Text: "Declined", Locale: EN}, true
+			return CatalogMessage(EN, "Declined"), true
 		case "REQUESTER_DELETED":
-			return Message{Text: "Closed by buyer", Locale: EN}, true
+			return CatalogMessage(EN, "Closed by buyer"), true
 		case "ACTIVE_ACCEPTANCE":
-			return Message{Text: "Another quote accepted", Locale: EN}, true
+			return CatalogMessage(EN, "Another quote accepted"), true
 		case "DEADLINE_PASSED":
-			return Message{Text: "Deadline passed", Locale: EN}, true
+			return CatalogMessage(EN, "Deadline passed"), true
 		case "REQUEST_CHANGED":
-			return Message{Text: "Request changed", Locale: EN}, true
+			return CatalogMessage(EN, "Request changed"), true
 		case "REQUEST_CLOSED":
-			return Message{Text: "Closed by buyer", Locale: EN}, true
+			return CatalogMessage(EN, "Closed by buyer"), true
 		}
 	}
 	switch v {
 	case "DECLINED":
-		return Message{Text: "已婉拒", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已婉拒"), true
 	case "REQUESTER_DELETED":
-		return Message{Text: "買家已結束", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家已結束"), true
 	case "ACTIVE_ACCEPTANCE":
-		return Message{Text: "已由其他報價成交", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已由其他報價成交"), true
 	case "DEADLINE_PASSED":
-		return Message{Text: "期限已過", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "期限已過"), true
 	case "REQUEST_CHANGED":
-		return Message{Text: "需求已變更", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "需求已變更"), true
 	case "REQUEST_CLOSED":
-		return Message{Text: "買家已結束", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家已結束"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) ReviewReviewRatingLabel1() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Very dissatisfied", Locale: EN}
+		return CatalogMessage(EN, "Very dissatisfied")
 	}
-	return Message{Text: "非常不滿意", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "非常不滿意")
 }
 
 func (t Text) ReviewReviewRatingLabel2() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Dissatisfied", Locale: EN}
+		return CatalogMessage(EN, "Dissatisfied")
 	}
-	return Message{Text: "不滿意", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "不滿意")
 }
 
 func (t Text) ReviewReviewRatingLabel3() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Okay", Locale: EN}
+		return CatalogMessage(EN, "Okay")
 	}
-	return Message{Text: "一般", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "一般")
 }
 
 func (t Text) ReviewReviewRatingLabel4() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Satisfied", Locale: EN}
+		return CatalogMessage(EN, "Satisfied")
 	}
-	return Message{Text: "滿意", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "滿意")
 }
 
 func (t Text) ReviewReviewRatingLabel5() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Very satisfied", Locale: EN}
+		return CatalogMessage(EN, "Very satisfied")
 	}
-	return Message{Text: "非常滿意", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "非常滿意")
 }
 
 func (t Text) ReviewReviewAuthorAnonymousName() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Anonymous member", Locale: EN}
+		return CatalogMessage(EN, "Anonymous member")
 	}
-	return Message{Text: "匿名會員", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "匿名會員")
 }
 
 func (t Text) SellerContentKind(v string) (Message, bool) {
 	switch v {
 	case "POST":
-		return Message{Text: "貼文", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "貼文"), true
 	case "COMMENT":
-		return Message{Text: "留言", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "留言"), true
 	case "FORUM_ENTRY":
-		return Message{Text: "討論區留言", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "討論區留言"), true
 	case "CHAT_MESSAGE":
-		return Message{Text: "聊天訊息", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "聊天訊息"), true
 	case "REVIEW_REPLY":
-		return Message{Text: "評價回覆", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "評價回覆"), true
 	case "PRODUCT":
-		return Message{Text: "商品", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "商品"), true
 	}
 	return Message{}, false
 }
@@ -2862,16 +2862,16 @@ func (t Text) SellerInquiryKind(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "RECORDS":
-			return Message{Text: "Provide records", Locale: EN}, true
+			return CatalogMessage(EN, "Provide records"), true
 		case "EXPLANATION":
-			return Message{Text: "Provide an explanation", Locale: EN}, true
+			return CatalogMessage(EN, "Provide an explanation"), true
 		}
 	}
 	switch v {
 	case "RECORDS":
-		return Message{Text: "提供紀錄", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "提供紀錄"), true
 	case "EXPLANATION":
-		return Message{Text: "請說明", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "請說明"), true
 	}
 	return Message{}, false
 }
@@ -2880,28 +2880,28 @@ func (t Text) SellerInquiryReplyChannel(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PHONE":
-			return Message{Text: "Phone", Locale: EN}, true
+			return CatalogMessage(EN, "Phone"), true
 		case "EMAIL":
-			return Message{Text: "Email", Locale: EN}, true
+			return CatalogMessage(EN, "Email"), true
 		case "MESSAGING":
-			return Message{Text: "Messaging app", Locale: EN}, true
+			return CatalogMessage(EN, "Messaging app"), true
 		case "OTHER":
-			return Message{Text: "Other", Locale: EN}, true
+			return CatalogMessage(EN, "Other"), true
 		case "SELLER_CENTER":
-			return Message{Text: "Seller Center", Locale: EN}, true
+			return CatalogMessage(EN, "Seller Center"), true
 		}
 	}
 	switch v {
 	case "PHONE":
-		return Message{Text: "電話", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "電話"), true
 	case "EMAIL":
-		return Message{Text: "電子信箱", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "電子信箱"), true
 	case "MESSAGING":
-		return Message{Text: "通訊軟體", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "通訊軟體"), true
 	case "OTHER":
-		return Message{Text: "其他管道", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "其他管道"), true
 	case "SELLER_CENTER":
-		return Message{Text: "賣家中心", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "賣家中心"), true
 	}
 	return Message{}, false
 }
@@ -2910,56 +2910,56 @@ func (t Text) SellerInquiryState(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "OPEN":
-			return Message{Text: "Awaiting reply", Locale: EN}, true
+			return CatalogMessage(EN, "Awaiting reply"), true
 		case "REPLIED":
-			return Message{Text: "Replied", Locale: EN}, true
+			return CatalogMessage(EN, "Replied"), true
 		case "WITHDRAWN":
-			return Message{Text: "Withdrawn", Locale: EN}, true
+			return CatalogMessage(EN, "Withdrawn"), true
 		}
 	}
 	switch v {
 	case "OPEN":
-		return Message{Text: "待回覆", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "待回覆"), true
 	case "REPLIED":
-		return Message{Text: "已回覆", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已回覆"), true
 	case "WITHDRAWN":
-		return Message{Text: "已撤回", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已撤回"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) SellerKYCApplicationDecideTime(time string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "Approved at: " + time, Locale: EN}
+		return CatalogMessage(EN, "Approved at: "+time)
 	}
-	return Message{Text: "核准時間：" + time, Locale: ZhTW}
+	return CatalogMessage(ZhTW, "核准時間："+time)
 }
 
 func (t Text) SellerKYCApplicationSubmitTime(time string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "Submitted at: " + time, Locale: EN}
+		return CatalogMessage(EN, "Submitted at: "+time)
 	}
-	return Message{Text: "送出時間：" + time, Locale: ZhTW}
+	return CatalogMessage(ZhTW, "送出時間："+time)
 }
 
 func (t Text) SellerKYCField(v string) (Message, bool) {
 	switch v {
 	case "PRODUCT_TYPE":
-		return Message{Text: "主要商品類型", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "主要商品類型"), true
 	case "WEBSITE_URL":
-		return Message{Text: "官方網站", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "官方網站"), true
 	case "BUSINESS_COMPANY_NAME":
-		return Message{Text: "公司名稱", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "公司名稱"), true
 	case "BUSINESS_TAX_ID":
-		return Message{Text: "統一編號", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "統一編號"), true
 	case "BUSINESS_COMPANY_REGISTER_DATE":
-		return Message{Text: "設立日期", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "設立日期"), true
 	case "BUSINESS_COMPANY_PHONE":
-		return Message{Text: "公司電話", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "公司電話"), true
 	case "BUSINESS_COMPANY_DOCUMENTS":
-		return Message{Text: "補充文件", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "補充文件"), true
 	case "BUSINESS_COMPANY_ADDRESS":
-		return Message{Text: "公司地址", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "公司地址"), true
 	}
 	return Message{}, false
 }
@@ -2968,49 +2968,49 @@ func (t Text) SellerKYCStatus(v string) (Message, bool) {
 	if t.staff {
 		switch v {
 		case "DRAFT":
-			return Message{Text: "填寫中", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "填寫中"), true
 		case "SUBMITTED":
-			return Message{Text: "待審核", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "待審核"), true
 		case "APPROVED":
-			return Message{Text: "已核准", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "已核准"), true
 		case "REJECTED":
-			return Message{Text: "已退回", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "已退回"), true
 		case "CANCELLED":
-			return Message{Text: "已取消", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "已取消"), true
 		}
 		return Message{}, false
 	}
 	if t.Locale() == EN {
 		switch v {
 		case "DRAFT":
-			return Message{Text: "Draft", Locale: EN}, true
+			return CatalogMessage(EN, "Draft"), true
 		case "SUBMITTED":
-			return Message{Text: "Under review", Locale: EN}, true
+			return CatalogMessage(EN, "Under review"), true
 		case "APPROVED":
-			return Message{Text: "Approved", Locale: EN}, true
+			return CatalogMessage(EN, "Approved"), true
 		case "REJECTED":
-			return Message{Text: "Needs changes", Locale: EN}, true
+			return CatalogMessage(EN, "Needs changes"), true
 		case "CANCELLED":
-			return Message{Text: "Cancelled", Locale: EN}, true
+			return CatalogMessage(EN, "Cancelled"), true
 		}
 	}
 	switch v {
 	case "DRAFT":
-		return Message{Text: "草稿", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "草稿"), true
 	case "SUBMITTED":
-		return Message{Text: "審核中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "審核中"), true
 	case "APPROVED":
-		return Message{Text: "已通過", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已通過"), true
 	case "REJECTED":
-		return Message{Text: "需修改", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "需修改"), true
 	case "CANCELLED":
-		return Message{Text: "已取消", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已取消"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) SellerMeasureAppealDeadline(deadline string) Message {
-	return Message{Text: "申覆期限：" + deadline, Locale: ZhTW}
+	return CatalogMessage(ZhTW, "申覆期限："+deadline)
 }
 
 func (t Text) SellerMeasureMetaKind(kind string) (Message, bool) {
@@ -3019,9 +3019,9 @@ func (t Text) SellerMeasureMetaKind(kind string) (Message, bool) {
 		return Message{}, false
 	}
 	if t.Locale() == EN {
-		return Message{Text: "Measure: " + kindText.String(), Locale: EN}, true
+		return CatalogMessage(EN, "Measure: "+kindText.String()), true
 	}
-	return Message{Text: "措施：" + kindText.String(), Locale: ZhTW}, true
+	return CatalogMessage(ZhTW, "措施："+kindText.String()), true
 }
 
 func (t Text) SellerMeasureMetaSeverity(severity string) (Message, bool) {
@@ -3029,7 +3029,7 @@ func (t Text) SellerMeasureMetaSeverity(severity string) (Message, bool) {
 	if !ok {
 		return Message{}, false
 	}
-	return Message{Text: "嚴重程度：" + severityText.String(), Locale: ZhTW}, true
+	return CatalogMessage(ZhTW, "嚴重程度："+severityText.String()), true
 }
 
 func (t Text) SellerMeasureMetaTerminationGround(ground string) (Message, bool) {
@@ -3037,62 +3037,62 @@ func (t Text) SellerMeasureMetaTerminationGround(ground string) (Message, bool) 
 	if !ok {
 		return Message{}, false
 	}
-	return Message{Text: "事由：" + groundText.String(), Locale: ZhTW}, true
+	return CatalogMessage(ZhTW, "事由："+groundText.String()), true
 }
 
 func (t Text) SellerMeasureRejectionCooldownWarning(days int) Message {
-	return Message{Text: "若本次經駁回，將於 " + strconv.Itoa(days) + " 日內不得再提出解除請求", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "若本次經駁回，將於 "+strconv.Itoa(days)+" 日內不得再提出解除請求")
 }
 
 func (t Text) SellerMeasureRemovedContentsCleared() Message {
 	if t.Locale() == EN {
-		return Message{Text: "The copy of this content was deleted after the retention period.", Locale: EN}
+		return CatalogMessage(EN, "The copy of this content was deleted after the retention period.")
 	}
-	return Message{Text: "內容副本已超過保留期限並刪除。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "內容副本已超過保留期限並刪除。")
 }
 
 func (t Text) SellerMeasureRemovedContentsHeading() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Removed content", Locale: EN}
+		return CatalogMessage(EN, "Removed content")
 	}
-	return Message{Text: "下架的內容", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "下架的內容")
 }
 
 func (t Text) SellerMeasureSuspensionActiveOpen() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Suspended (no end date; under periodic review by the platform)", Locale: EN}
+		return CatalogMessage(EN, "Suspended (no end date; under periodic review by the platform)")
 	}
-	return Message{Text: "停權中（未定結束時間，平台定期複審）", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "停權中（未定結束時間，平台定期複審）")
 }
 
 func (t Text) SellerMeasureSuspensionActiveUntil(end string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "Suspended until " + end, Locale: EN}
+		return CatalogMessage(EN, "Suspended until "+end)
 	}
-	return Message{Text: "停權中（至 " + end + "）", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "停權中（至 "+end+"）")
 }
 
 func (t Text) SellerMeasureSuspensionEnded(end string) Message {
 	if t.Locale() == EN {
-		return Message{Text: "Ended on " + end, Locale: EN}
+		return CatalogMessage(EN, "Ended on "+end)
 	}
-	return Message{Text: "已於 " + end + " 結束", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "已於 "+end+" 結束")
 }
 
 func (t Text) SellerMeasureTerminationEffective(start string) Message {
-	return Message{Text: "終止生效：" + start, Locale: ZhTW}
+	return CatalogMessage(ZhTW, "終止生效："+start)
 }
 
 func (t Text) SellerMeasureTerminationEffectiveEnded(start string, end string) Message {
-	return Message{Text: "終止生效：" + start + "，合作已於 " + end + " 結束", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "終止生效："+start+"，合作已於 "+end+" 結束")
 }
 
 func (t Text) SellerMeasureTerminationNotice(start string) Message {
-	return Message{Text: "平台已通知將於 " + start + " 終止合作。在此之前店家照常營業；如有異議，可提出申覆。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "平台已通知將於 "+start+" 終止合作。在此之前店家照常營業；如有異議，可提出申覆。")
 }
 
 func (t Text) SellerMeasureTitleFallback() Message {
-	return Message{Text: "措施紀錄", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "措施紀錄")
 }
 
 func (t Text) SellerMeasureTitleRisk(ground string) (Message, bool) {
@@ -3100,28 +3100,28 @@ func (t Text) SellerMeasureTitleRisk(ground string) (Message, bool) {
 	if !ok {
 		return Message{}, false
 	}
-	return Message{Text: "風險：" + groundText.String(), Locale: ZhTW}, true
+	return CatalogMessage(ZhTW, "風險："+groundText.String()), true
 }
 
 func (t Text) SellerMeasureTitleRiskFallback() Message {
-	return Message{Text: "風險措施", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "風險措施")
 }
 
 func (t Text) SellerMeasureViewContentLink() Message {
 	if t.Locale() == EN {
-		return Message{Text: "View post", Locale: EN}
+		return CatalogMessage(EN, "View post")
 	}
-	return Message{Text: "查看貼文", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "查看貼文")
 }
 
 func (t Text) SellerMeasureBasis(v string) (Message, bool) {
 	switch v {
 	case "VIOLATION":
-		return Message{Text: "違規認定", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "違規認定"), true
 	case "RISK":
-		return Message{Text: "風險", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "風險"), true
 	case "CONTRACT":
-		return Message{Text: "契約條款", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "契約條款"), true
 	}
 	return Message{}, false
 }
@@ -3130,32 +3130,32 @@ func (t Text) SellerMeasureKind(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "CONTENT_TAKEDOWN":
-			return Message{Text: "Content removal", Locale: EN}, true
+			return CatalogMessage(EN, "Content removal"), true
 		}
 	}
 	switch v {
 	case "WARNING":
-		return Message{Text: "警告", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "警告"), true
 	case "SUSPENSION":
-		return Message{Text: "停權", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "停權"), true
 	case "TERMINATION":
-		return Message{Text: "終止合作", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "終止合作"), true
 	case "CONTENT_TAKEDOWN":
-		return Message{Text: "內容下架", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "內容下架"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) SellerMeasureRequestReplyNote(reason string) Message {
-	return Message{Text: "平台回覆：" + reason, Locale: ZhTW}
+	return CatalogMessage(ZhTW, "平台回覆："+reason)
 }
 
 func (t Text) SellerMeasureRequestKind(v string) (Message, bool) {
 	switch v {
 	case "APPEAL":
-		return Message{Text: "申覆", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "申覆"), true
 	case "REMEDIATION":
-		return Message{Text: "解除請求", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "解除請求"), true
 	}
 	return Message{}, false
 }
@@ -3163,9 +3163,9 @@ func (t Text) SellerMeasureRequestKind(v string) (Message, bool) {
 func (t Text) SellerMeasureRequestKindSubmittedNote(v string) (Message, bool) {
 	switch v {
 	case "APPEAL":
-		return Message{Text: "已提交申覆，請等候平台複核。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已提交申覆，請等候平台複核。"), true
 	case "REMEDIATION":
-		return Message{Text: "已提交解除請求，請等候平台複核。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已提交解除請求，請等候平台複核。"), true
 	}
 	return Message{}, false
 }
@@ -3174,25 +3174,25 @@ func (t Text) SellerMeasureRequestState(v string) (Message, bool) {
 	if t.staff {
 		switch v {
 		case "PENDING":
-			return Message{Text: "待裁定", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "待裁定"), true
 		case "ACCEPTED":
-			return Message{Text: "成立", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "成立"), true
 		case "REJECTED":
-			return Message{Text: "駁回", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "駁回"), true
 		case "CLOSED":
-			return Message{Text: "已結案", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "已結案"), true
 		}
 		return Message{}, false
 	}
 	switch v {
 	case "PENDING":
-		return Message{Text: "審核中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "審核中"), true
 	case "ACCEPTED":
-		return Message{Text: "已通過", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已通過"), true
 	case "REJECTED":
-		return Message{Text: "已駁回", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已駁回"), true
 	case "CLOSED":
-		return Message{Text: "已結案", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已結案"), true
 	}
 	return Message{}, false
 }
@@ -3201,7 +3201,7 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (Message,
 	if t.staff {
 		switch v {
 		case "PENDING":
-			return Message{Text: func() string {
+			return CatalogMessage(ZhTW, func() string {
 				switch kind {
 				case "APPEAL":
 					return "申覆待裁定"
@@ -3210,9 +3210,9 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (Message,
 				default:
 					return "請求待裁定"
 				}
-			}(), Locale: ZhTW}, true
+			}()), true
 		case "ACCEPTED":
-			return Message{Text: func() string {
+			return CatalogMessage(ZhTW, func() string {
 				switch kind {
 				case "APPEAL":
 					return "申覆成立"
@@ -3221,9 +3221,9 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (Message,
 				default:
 					return "請求成立"
 				}
-			}(), Locale: ZhTW}, true
+			}()), true
 		case "REJECTED":
-			return Message{Text: func() string {
+			return CatalogMessage(ZhTW, func() string {
 				switch kind {
 				case "APPEAL":
 					return "申覆駁回"
@@ -3232,9 +3232,9 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (Message,
 				default:
 					return "請求駁回"
 				}
-			}(), Locale: ZhTW}, true
+			}()), true
 		case "CLOSED":
-			return Message{Text: func() string {
+			return CatalogMessage(ZhTW, func() string {
 				switch kind {
 				case "APPEAL":
 					return "申覆已結案"
@@ -3243,13 +3243,13 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (Message,
 				default:
 					return "請求已結案"
 				}
-			}(), Locale: ZhTW}, true
+			}()), true
 		}
 		return Message{}, false
 	}
 	switch v {
 	case "PENDING":
-		return Message{Text: func() string {
+		return CatalogMessage(ZhTW, func() string {
 			switch kind {
 			case "APPEAL":
 				return "申覆審核中"
@@ -3258,9 +3258,9 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (Message,
 			default:
 				return "請求審核中"
 			}
-		}(), Locale: ZhTW}, true
+		}()), true
 	case "ACCEPTED":
-		return Message{Text: func() string {
+		return CatalogMessage(ZhTW, func() string {
 			switch kind {
 			case "APPEAL":
 				return "申覆已通過"
@@ -3269,9 +3269,9 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (Message,
 			default:
 				return "請求已通過"
 			}
-		}(), Locale: ZhTW}, true
+		}()), true
 	case "REJECTED":
-		return Message{Text: func() string {
+		return CatalogMessage(ZhTW, func() string {
 			switch kind {
 			case "APPEAL":
 				return "申覆已駁回"
@@ -3280,7 +3280,7 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (Message,
 			default:
 				return "請求已駁回"
 			}
-		}(), Locale: ZhTW}, true
+		}()), true
 	}
 	return Message{}, false
 }
@@ -3288,9 +3288,9 @@ func (t Text) SellerMeasureRequestStateWithKind(v string, kind string) (Message,
 func (t Text) SellerMeasureState(v string, kind string) (Message, bool) {
 	switch v {
 	case "ISSUED":
-		return Message{Text: "已發出", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已發出"), true
 	case "ACTIVE":
-		return Message{Text: func() string {
+		return CatalogMessage(ZhTW, func() string {
 			switch kind {
 			case "SUSPENSION":
 				return "停權中"
@@ -3299,13 +3299,13 @@ func (t Text) SellerMeasureState(v string, kind string) (Message, bool) {
 			default:
 				return "生效中"
 			}
-		}(), Locale: ZhTW}, true
+		}()), true
 	case "ENDED":
-		return Message{Text: "已結束", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已結束"), true
 	case "REVOKED":
-		return Message{Text: "已撤銷", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已撤銷"), true
 	case "SCHEDULED":
-		return Message{Text: "預定生效", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "預定生效"), true
 	}
 	return Message{}, false
 }
@@ -3314,28 +3314,28 @@ func (t Text) SellerOnboardingActionButton(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "EDIT_PROFILE":
-			return Message{Text: "Go to settings", Locale: EN}, true
+			return CatalogMessage(EN, "Go to settings"), true
 		case "SUBMIT_CERTIFICATION":
-			return Message{Text: "Go to seller verification", Locale: EN}, true
+			return CatalogMessage(EN, "Go to seller verification"), true
 		case "START_PAYMENT_ONBOARDING":
-			return Message{Text: "Go to payout account setup", Locale: EN}, true
+			return CatalogMessage(EN, "Go to payout account setup"), true
 		case "CONTACT_SUPPORT":
-			return Message{Text: "Contact support", Locale: EN}, true
+			return CatalogMessage(EN, "Contact support"), true
 		case "EDIT_SHIPPING_FEE":
-			return Message{Text: "Set shipping fee", Locale: EN}, true
+			return CatalogMessage(EN, "Set shipping fee"), true
 		}
 	}
 	switch v {
 	case "EDIT_PROFILE":
-		return Message{Text: "去設定", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "去設定"), true
 	case "SUBMIT_CERTIFICATION":
-		return Message{Text: "前往商家認證", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "前往商家認證"), true
 	case "START_PAYMENT_ONBOARDING":
-		return Message{Text: "前往設定收款帳戶", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "前往設定收款帳戶"), true
 	case "CONTACT_SUPPORT":
-		return Message{Text: "聯絡客服", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "聯絡客服"), true
 	case "EDIT_SHIPPING_FEE":
-		return Message{Text: "設定運費", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "設定運費"), true
 	}
 	return Message{}, false
 }
@@ -3344,24 +3344,24 @@ func (t Text) SellerOnboardingTaskIdDescription(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PROFILE":
-			return Message{Text: "Store name, logo and location.", Locale: EN}, true
+			return CatalogMessage(EN, "Store name, logo and location."), true
 		case "PLATFORM_REVIEW":
-			return Message{Text: "Platform review of your business details and tax ID.", Locale: EN}, true
+			return CatalogMessage(EN, "Platform review of your business details and tax ID."), true
 		case "PAYMENT_ACCOUNT":
-			return Message{Text: "Set up your identity and bank details with the payment provider.", Locale: EN}, true
+			return CatalogMessage(EN, "Set up your identity and bank details with the payment provider."), true
 		case "SHIPPING_FEE":
-			return Message{Text: "Set a flat shipping fee and an optional free shipping threshold.", Locale: EN}, true
+			return CatalogMessage(EN, "Set a flat shipping fee and an optional free shipping threshold."), true
 		}
 	}
 	switch v {
 	case "PROFILE":
-		return Message{Text: "店名、logo 與所在地。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "店名、logo 與所在地。"), true
 	case "PLATFORM_REVIEW":
-		return Message{Text: "商家資料與統編的平台審核。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "商家資料與統編的平台審核。"), true
 	case "PAYMENT_ACCOUNT":
-		return Message{Text: "向金流商設定身分與銀行資料。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "向金流商設定身分與銀行資料。"), true
 	case "SHIPPING_FEE":
-		return Message{Text: "設定固定運費與免運門檻。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "設定固定運費與免運門檻。"), true
 	}
 	return Message{}, false
 }
@@ -3370,24 +3370,24 @@ func (t Text) SellerOnboardingTaskIdPanelDescription(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PROFILE":
-			return Message{Text: "To be found by buyers, your store needs a name, a logo and a location.", Locale: EN}, true
+			return CatalogMessage(EN, "To be found by buyers, your store needs a name, a logo and a location."), true
 		case "PLATFORM_REVIEW":
-			return Message{Text: "Once the platform review is approved, your store can go public and you can set up a payout account.", Locale: EN}, true
+			return CatalogMessage(EN, "Once the platform review is approved, your store can go public and you can set up a payout account."), true
 		case "PAYMENT_ACCOUNT":
-			return Message{Text: "Your identity and bank details are collected by the payment provider, not the platform; you can only receive payments once the payout account is enabled.", Locale: EN}, true
+			return CatalogMessage(EN, "Your identity and bank details are collected by the payment provider, not the platform; you can only receive payments once the payout account is enabled."), true
 		case "SHIPPING_FEE":
-			return Message{Text: "Set a flat shipping fee and an optional free shipping threshold so buyers know the shipping cost before checkout.", Locale: EN}, true
+			return CatalogMessage(EN, "Set a flat shipping fee and an optional free shipping threshold so buyers know the shipping cost before checkout."), true
 		}
 	}
 	switch v {
 	case "PROFILE":
-		return Message{Text: "買家要看得到你的店，需要有店名、logo 與所在地。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "買家要看得到你的店，需要有店名、logo 與所在地。"), true
 	case "PLATFORM_REVIEW":
-		return Message{Text: "平台審核通過後，店面才能公開，並開放設定收款帳戶。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "平台審核通過後，店面才能公開，並開放設定收款帳戶。"), true
 	case "PAYMENT_ACCOUNT":
-		return Message{Text: "身分與銀行資料由金流商收集，平台不經手；收款帳戶啟用後才能正式收款。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "身分與銀行資料由金流商收集，平台不經手；收款帳戶啟用後才能正式收款。"), true
 	case "SHIPPING_FEE":
-		return Message{Text: "設定固定運費與免運門檻，讓買家結帳前知道運費。", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "設定固定運費與免運門檻，讓買家結帳前知道運費。"), true
 	}
 	return Message{}, false
 }
@@ -3396,76 +3396,76 @@ func (t Text) SellerOnboardingTaskIdPanelTitle(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "PROFILE":
-			return Message{Text: "Complete your store profile", Locale: EN}, true
+			return CatalogMessage(EN, "Complete your store profile"), true
 		case "PLATFORM_REVIEW":
-			return Message{Text: "Complete the platform review", Locale: EN}, true
+			return CatalogMessage(EN, "Complete the platform review"), true
 		case "PAYMENT_ACCOUNT":
-			return Message{Text: "Set up your payout account", Locale: EN}, true
+			return CatalogMessage(EN, "Set up your payout account"), true
 		case "SHIPPING_FEE":
-			return Message{Text: "Set up shipping fees", Locale: EN}, true
+			return CatalogMessage(EN, "Set up shipping fees"), true
 		}
 	}
 	switch v {
 	case "PROFILE":
-		return Message{Text: "完成商店資料", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "完成商店資料"), true
 	case "PLATFORM_REVIEW":
-		return Message{Text: "完成平台審核", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "完成平台審核"), true
 	case "PAYMENT_ACCOUNT":
-		return Message{Text: "設定收款帳戶", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "設定收款帳戶"), true
 	case "SHIPPING_FEE":
-		return Message{Text: "設定運費", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "設定運費"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) SellerPaymentAccountPayoutsInactiveNote() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Payouts to your bank account are not enabled yet. The payment provider may ask you for more information.", Locale: EN}
+		return CatalogMessage(EN, "Payouts to your bank account are not enabled yet. The payment provider may ask you for more information.")
 	}
-	return Message{Text: "撥款到銀行帳戶尚未啟用，金流商可能會通知你補件。", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "撥款到銀行帳戶尚未啟用，金流商可能會通知你補件。")
 }
 
 func (t Text) SellerReportOutcome(v string) (Message, bool) {
 	if t.staff {
 		switch v {
 		case "ACTION_TAKEN":
-			return Message{Text: "已採取措施", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "已採取措施"), true
 		case "NO_VIOLATION":
-			return Message{Text: "未違規", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "未違規"), true
 		case "INSUFFICIENT":
-			return Message{Text: "內容不足", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "內容不足"), true
 		case "DUPLICATE":
-			return Message{Text: "重複", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "重複"), true
 		case "ABUSIVE":
-			return Message{Text: "濫報", Locale: ZhTW}, true
+			return CatalogMessage(ZhTW, "濫報"), true
 		}
 		return Message{}, false
 	}
 	if t.Locale() == EN {
 		switch v {
 		case "ACTION_TAKEN":
-			return Message{Text: "Resolved (action taken)", Locale: EN}, true
+			return CatalogMessage(EN, "Resolved (action taken)"), true
 		case "NO_VIOLATION":
-			return Message{Text: "Resolved (no violation)", Locale: EN}, true
+			return CatalogMessage(EN, "Resolved (no violation)"), true
 		case "INSUFFICIENT":
-			return Message{Text: "Resolved (insufficient information)", Locale: EN}, true
+			return CatalogMessage(EN, "Resolved (insufficient information)"), true
 		case "DUPLICATE":
-			return Message{Text: "Resolved (duplicate report)", Locale: EN}, true
+			return CatalogMessage(EN, "Resolved (duplicate report)"), true
 		case "ABUSIVE":
-			return Message{Text: "Resolved (not accepted)", Locale: EN}, true
+			return CatalogMessage(EN, "Resolved (not accepted)"), true
 		}
 	}
 	switch v {
 	case "ACTION_TAKEN":
-		return Message{Text: "已處理（已採取措施）", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已處理（已採取措施）"), true
 	case "NO_VIOLATION":
-		return Message{Text: "已處理（不違規）", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已處理（不違規）"), true
 	case "INSUFFICIENT":
-		return Message{Text: "已處理（資料不足）", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已處理（資料不足）"), true
 	case "DUPLICATE":
-		return Message{Text: "已處理（重複檢舉）", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已處理（重複檢舉）"), true
 	case "ABUSIVE":
-		return Message{Text: "已處理（不受理）", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "已處理（不受理）"), true
 	}
 	return Message{}, false
 }
@@ -3473,15 +3473,15 @@ func (t Text) SellerReportOutcome(v string) (Message, bool) {
 func (t Text) SellerRevokeReason(v string) (Message, bool) {
 	switch v {
 	case "APPEAL_ACCEPTED":
-		return Message{Text: "申覆成立", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "申覆成立"), true
 	case "ADMIN_CORRECTION":
-		return Message{Text: "平台更正", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "平台更正"), true
 	case "EXTERNAL_DECISION":
-		return Message{Text: "主管機關或法院的決定", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "主管機關或法院的決定"), true
 	case "OTHER":
-		return Message{Text: "其他", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "其他"), true
 	case "CASCADED":
-		return Message{Text: "依據的處分已撤銷", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "依據的處分已撤銷"), true
 	}
 	return Message{}, false
 }
@@ -3489,21 +3489,21 @@ func (t Text) SellerRevokeReason(v string) (Message, bool) {
 func (t Text) SellerRiskGround(v string) (Message, bool) {
 	switch v {
 	case "TRANSACTION":
-		return Message{Text: "交易風險", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "交易風險"), true
 	case "FOOD_SAFETY":
-		return Message{Text: "食品安全", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "食品安全"), true
 	case "FRAUD":
-		return Message{Text: "詐欺", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "詐欺"), true
 	case "PERSONAL_DATA":
-		return Message{Text: "個人資料", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "個人資料"), true
 	case "INFRINGEMENT":
-		return Message{Text: "侵權", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "侵權"), true
 	case "SECURITY":
-		return Message{Text: "資安", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "資安"), true
 	case "FULFILLMENT":
-		return Message{Text: "履約", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "履約"), true
 	case "EXTERNAL_ORDER":
-		return Message{Text: "主管機關或司法機關的要求", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "主管機關或司法機關的要求"), true
 	}
 	return Message{}, false
 }
@@ -3512,24 +3512,24 @@ func (t Text) SellerSellerRequirement(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "ONBOARDING_COMPLETE":
-			return Message{Text: "Platform review and payout account both completed", Locale: EN}, true
+			return CatalogMessage(EN, "Platform review and payout account both completed"), true
 		}
 	}
 	switch v {
 	case "STORE_ACTIVE":
-		return Message{Text: "店家未關閉", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "店家未關閉"), true
 	case "NOT_SUSPENDED":
-		return Message{Text: "帳號未停權", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "帳號未停權"), true
 	case "ONBOARDING_COMPLETE":
-		return Message{Text: "平台審核與收款帳戶都完成", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "平台審核與收款帳戶都完成"), true
 	case "STORE_NAME":
-		return Message{Text: "店名", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "店名"), true
 	case "LOGO":
-		return Message{Text: "logo", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "logo"), true
 	case "ADDRESS":
-		return Message{Text: "所在地", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "所在地"), true
 	case "NOT_CLOSING":
-		return Message{Text: "店家未在關閉中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "店家未在關閉中"), true
 	}
 	return Message{}, false
 }
@@ -3538,16 +3538,16 @@ func (t Text) SellerShippingRateKind(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "FLAT":
-			return Message{Text: "Flat per order", Locale: EN}, true
+			return CatalogMessage(EN, "Flat per order"), true
 		case "PER_ITEM":
-			return Message{Text: "First item plus each additional item", Locale: EN}, true
+			return CatalogMessage(EN, "First item plus each additional item"), true
 		}
 	}
 	switch v {
 	case "FLAT":
-		return Message{Text: "每筆訂單固定", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "每筆訂單固定"), true
 	case "PER_ITEM":
-		return Message{Text: "第一件＋每多一件", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "第一件＋每多一件"), true
 	}
 	return Message{}, false
 }
@@ -3555,50 +3555,50 @@ func (t Text) SellerShippingRateKind(v string) (Message, bool) {
 func (t Text) SellerStoreField(v string) (Message, bool) {
 	switch v {
 	case "ADDRESS":
-		return Message{Text: "店家地址", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "店家地址"), true
 	case "CONTACT_NAME":
-		return Message{Text: "聯絡人姓名", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "聯絡人姓名"), true
 	case "CONTACT_MOBILE":
-		return Message{Text: "聯絡人手機", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "聯絡人手機"), true
 	case "SUPPORT_EMAIL":
-		return Message{Text: "客服電子信箱", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "客服電子信箱"), true
 	case "CONTACT_PHONE":
-		return Message{Text: "商店電話", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "商店電話"), true
 	}
 	return Message{}, false
 }
 
 func (t Text) SellerStoreReportOutcomeUnset() Message {
 	if t.Locale() == EN {
-		return Message{Text: "Under review", Locale: EN}
+		return CatalogMessage(EN, "Under review")
 	}
-	return Message{Text: "審核中", Locale: ZhTW}
+	return CatalogMessage(ZhTW, "審核中")
 }
 
 func (t Text) SellerTerminationGround(v string) (Message, bool) {
 	switch v {
 	case "NOTICE":
-		return Message{Text: "預告終止", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "預告終止"), true
 	case "MATERIAL_BREACH":
-		return Message{Text: "重大違約未改善", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "重大違約未改善"), true
 	case "CEASED_BUSINESS":
-		return Message{Text: "停業", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "停業"), true
 	case "DISSOLUTION":
-		return Message{Text: "解散", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "解散"), true
 	case "BANKRUPTCY":
-		return Message{Text: "破產", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "破產"), true
 	case "LICENSE_REVOKED":
-		return Message{Text: "必要許可遭撤銷", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "必要許可遭撤銷"), true
 	case "FOOD_SAFETY_INCIDENT":
-		return Message{Text: "重大食安事件", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "重大食安事件"), true
 	case "FRAUD":
-		return Message{Text: "詐欺事件", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "詐欺事件"), true
 	case "PLATFORM_SECURITY":
-		return Message{Text: "危害平台安全", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "危害平台安全"), true
 	case "OTHER_SERIOUS":
-		return Message{Text: "其他嚴重影響履約的情形", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "其他嚴重影響履約的情形"), true
 	case "LINKED_ACCOUNT":
-		return Message{Text: "關聯帳號", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "關聯帳號"), true
 	}
 	return Message{}, false
 }
@@ -3606,13 +3606,13 @@ func (t Text) SellerTerminationGround(v string) (Message, bool) {
 func (t Text) SellerViolationSeverity(v string) (Message, bool) {
 	switch v {
 	case "LOW":
-		return Message{Text: "低", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "低"), true
 	case "MEDIUM":
-		return Message{Text: "中", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "中"), true
 	case "HIGH":
-		return Message{Text: "高", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "高"), true
 	case "CRITICAL":
-		return Message{Text: "嚴重", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "嚴重"), true
 	}
 	return Message{}, false
 }
@@ -3621,16 +3621,16 @@ func (t Text) SocialCommentStatePlaceholder(v string) (Message, bool) {
 	if t.Locale() == EN {
 		switch v {
 		case "DELETED":
-			return Message{Text: "This comment was deleted", Locale: EN}, true
+			return CatalogMessage(EN, "This comment was deleted"), true
 		case "HIDDEN":
-			return Message{Text: "This comment was hidden", Locale: EN}, true
+			return CatalogMessage(EN, "This comment was hidden"), true
 		}
 	}
 	switch v {
 	case "DELETED":
-		return Message{Text: "此留言已刪除", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "此留言已刪除"), true
 	case "HIDDEN":
-		return Message{Text: "此留言已被隱藏", Locale: ZhTW}, true
+		return CatalogMessage(ZhTW, "此留言已被隱藏"), true
 	}
 	return Message{}, false
 }

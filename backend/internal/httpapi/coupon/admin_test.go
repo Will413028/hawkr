@@ -699,13 +699,13 @@ func wireReason(err error) string {
 
 func TestAdminErrorsCarryTheContractReason(t *testing.T) {
 	r := newAdminRig(t, adminPrincipal())
-	r.module.err = apperr.FailedPrecondition("issue limit reached")
+	r.module.err = apperr.DeveloperOnly(apperr.KindFailedPrecondition, "issue limit reached")
 	r.admin.reasonOf = func(error) coupon.Reason { return coupon.ReasonIssueLimitReached }
 	_, err := r.client.GrantVouchers(context.Background(), connect.NewRequest(&adminpb.GrantVouchersRequest{CampaignId: campaignIDString(), BuyerIds: []string{"9"}}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || wireReason(err) != "COUPON_ISSUE_LIMIT_REACHED" {
 		t.Fatalf("err=%v reason=%q，預期 failed_precondition 與 COUPON_ISSUE_LIMIT_REACHED", err, wireReason(err))
 	}
-	r.module.err = apperr.NotFound("%s", "找不到")
+	r.module.err = apperr.DeveloperOnly(apperr.KindNotFound, "not found")
 	r.admin.reasonOf = func(error) coupon.Reason { return coupon.ReasonVoucherNotFound }
 	_, err = r.client.VoidVoucher(context.Background(), connect.NewRequest(&adminpb.VoidVoucherRequest{VoucherId: voucherA.String(), Reason: "r"}))
 	if connect.CodeOf(err) != connect.CodeNotFound || wireReason(err) != "" {
@@ -756,7 +756,7 @@ func TestAdminMapsTheModulesExistenceErrorsToRequestPaths(t *testing.T) {
 	r := newAdminRig(t, adminPrincipal())
 	ctx := context.Background()
 
-	r.module.err = apperr.InvalidInputOn([]string{apperr.IndexedField("TargetBuyers", 2)}, "買家不存在")
+	r.module.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "buyer not found").On(apperr.IndexedField("TargetBuyers", 2))
 	in := adminCashInput()
 	in.TargetType, in.DesignatedBuyerIds = pb.TargetType_TARGET_TYPE_DESIGNATED, []string{"9", "10", "13"}
 	_, err := r.client.CreateCampaign(ctx, connect.NewRequest(&adminpb.CreateCampaignRequest{Campaign: in}))
@@ -764,7 +764,7 @@ func TestAdminMapsTheModulesExistenceErrorsToRequestPaths(t *testing.T) {
 		t.Fatalf("建立：err=%v 欄位=%v，預期 invalid_argument 指出 designated_buyer_ids[2]", err, fieldViolations(t, err))
 	}
 
-	r.module.err = apperr.InvalidInputOn([]string{apperr.IndexedField("BuyerIDs", 2)}, "買家不存在")
+	r.module.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "buyer not found").On(apperr.IndexedField("BuyerIDs", 2))
 	_, err = r.client.GrantVouchers(ctx, connect.NewRequest(&adminpb.GrantVouchersRequest{CampaignId: campaignIDString(), BuyerIds: []string{"9", "9", "12"}}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument || !slices.Equal(fieldViolations(t, err), []string{"buyer_ids[2]"}) {
 		t.Fatalf("發放：err=%v 欄位=%v，預期 invalid_argument 指出 buyer_ids[2]", err, fieldViolations(t, err))

@@ -322,7 +322,7 @@ func TestSocialAppRejectsMalformedInput(t *testing.T) {
 
 func TestSocialAppPropagatesModuleRefusals(t *testing.T) {
 	ctx := t.Context()
-	w := &fakeWrites{post: post(5), err: apperr.PermissionDenied("這家店已限制你在此互動")}
+	w := &fakeWrites{post: post(5), err: apperr.DeveloperOnly(apperr.KindPermissionDenied, "this store restricted your interaction")}
 	e := newAppEnv(t, w, &fakeStores{})
 	pid := uuid.New().String()
 	if _, err := e.client.CreateComment(ctx, signedIn(&pb.CreateCommentRequest{PostId: pid, Body: "a"})); connect.CodeOf(err) != connect.CodePermissionDenied {
@@ -334,11 +334,11 @@ func TestSocialAppPropagatesModuleRefusals(t *testing.T) {
 	if _, err := e.client.LikePost(ctx, signedIn(&pb.LikePostRequest{PostId: pid})); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("被封鎖者按讚：%v", err)
 	}
-	w.err = apperr.FailedPrecondition("hidden")
+	w.err = apperr.DeveloperOnly(apperr.KindFailedPrecondition, "hidden")
 	if _, err := e.client.UpdateComment(ctx, signedIn(&pb.UpdateCommentRequest{Comment: &pb.Comment{Id: pid, Etag: "1", Body: "a"}, UpdateMask: mask("body")})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("被隱藏的留言：%v", err)
 	}
-	w.err = apperr.InvalidInputOn([]string{"RequestID"}, "%s", "reused")
+	w.err = apperr.DeveloperOnly(apperr.KindInvalidInput, "reused").On("RequestID")
 	_, err := e.client.CreateComment(ctx, signedIn(&pb.CreateCommentRequest{PostId: pid, Body: "a"}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("request_id 重複使用：%v", err)

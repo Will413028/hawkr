@@ -62,8 +62,8 @@ func TestPaymentWebhookStatusCodes(t *testing.T) {
 		want int
 	}{
 		"接受、重送與不處理的事件都回 2xx": {nil, http.StatusNoContent},
-		"簽章或格式不合":            {apperr.InvalidInput("簽章不合"), http.StatusBadRequest},
-		"沒有設定 provider":      {apperr.FailedPrecondition("尚未設定"), http.StatusServiceUnavailable},
+		"簽章或格式不合":            {apperr.DeveloperOnly(apperr.KindInvalidInput, "signature mismatch"), http.StatusBadRequest},
+		"沒有設定 provider":      {apperr.DeveloperOnly(apperr.KindFailedPrecondition, "not configured"), http.StatusServiceUnavailable},
 		"其他失敗":               {errors.New("db down"), http.StatusInternalServerError},
 	} {
 		h, _ := webhookRouter(&recordingEvents{err: tc.err})

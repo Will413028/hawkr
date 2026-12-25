@@ -12,25 +12,25 @@ import (
 func EvidenceImageUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This content image is unavailable for takedown evidence. Check that the image is still available.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This content image is unavailable for takedown evidence. Check that the image is still available.")
 	}
-	return uitext.Message{Text: "內容圖片目前無法作為下架證據，請確認圖片仍可使用", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "內容圖片目前無法作為下架證據，請確認圖片仍可使用")
 }
 
 func HideAdminRequired() uitext.Message {
-	return uitext.Message{Text: "缺少管理員", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "缺少管理員")
 }
 
 func HideCategoryInvalid() uitext.Message {
-	return uitext.Message{Text: "隱藏理由的類別不能用在聊天訊息", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "隱藏理由的類別不能用在聊天訊息")
 }
 
 func HideMessageNotFound() uitext.Message {
-	return uitext.Message{Text: "找不到這則訊息", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這則訊息")
 }
 
 func HideNotHidden() uitext.Message {
-	return uitext.Message{Text: "這則訊息目前沒有被隱藏", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這則訊息目前沒有被隱藏")
 }
 
 type HideReasonTooLongArgs struct {
@@ -38,7 +38,7 @@ type HideReasonTooLongArgs struct {
 }
 
 func HideReasonTooLong(a HideReasonTooLongArgs) uitext.Message {
-	return uitext.Message{Text: "理由不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "理由不可超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 type HideRestoreReasonArgs struct {
@@ -46,11 +46,11 @@ type HideRestoreReasonArgs struct {
 }
 
 func HideRestoreReason(a HideRestoreReasonArgs) uitext.Message {
-	return uitext.Message{Text: "還原的原因必填，不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "還原的原因必填，不可超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func HideSourceMismatch() uitext.Message {
-	return uitext.Message{Text: "這則訊息目前的隱藏不是由這個案件造成的，不能由它還原", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這則訊息目前的隱藏不是由這個案件造成的，不能由它還原")
 }
 
 type HideSourceRefTooLongArgs struct {
@@ -58,127 +58,127 @@ type HideSourceRefTooLongArgs struct {
 }
 
 func HideSourceRefTooLong(a HideSourceRefTooLongArgs) uitext.Message {
-	return uitext.Message{Text: "來源參照不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "來源參照不可超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func HideStoreMessage() uitext.Message {
-	return uitext.Message{Text: "店家寄出的訊息不能由聊天隱藏，店家內容要走店家的處分措施", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "店家寄出的訊息不能由聊天隱藏，店家內容要走店家的處分措施")
 }
 
 func HideTextInvalid() uitext.Message {
-	return uitext.Message{Text: "理由不是有效的文字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "理由不是有效的文字")
 }
 
 func ImConversationNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Conversation not found", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Conversation not found")
 	}
-	return uitext.Message{Text: "找不到這個對話", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這個對話")
 }
 
 func ImCounterpartNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The other party could not be found", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The other party could not be found")
 	}
-	return uitext.Message{Text: "找不到對方", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到對方")
 }
 
 func ImCounterpartRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The conversation target is required", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The conversation target is required")
 	}
-	return uitext.Message{Text: "缺少對話對象", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "缺少對話對象")
 }
 
 func ImIdentityUnavailable(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Unable to verify the conversation right now; please try again later", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Unable to verify the conversation right now; please try again later")
 	}
-	return uitext.Message{Text: "暫時無法驗證對話身分，請稍後再試", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "暫時無法驗證對話身分，請稍後再試")
 }
 
 func ImImageTokenRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Please upload an image first", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Please upload an image first")
 	}
-	return uitext.Message{Text: "請先上傳圖片", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "請先上傳圖片")
 }
 
 func ImMessageNotFound(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Message not found", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Message not found")
 	}
-	return uitext.Message{Text: "找不到這則訊息", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "找不到這則訊息")
 }
 
 func ImModerationRejected(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The content does not meet community guidelines; please edit and resend", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The content does not meet community guidelines; please edit and resend")
 	}
-	return uitext.Message{Text: "內容不符社群守則，請修改後再送出", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "內容不符社群守則，請修改後再送出")
 }
 
 func ImPresenceTooMany(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Too many conversations were requested", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Too many conversations were requested")
 	}
-	return uitext.Message{Text: "一次查詢的對話過多", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "一次查詢的對話過多")
 }
 
 func ImRequestIdInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The request ID is not valid", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The request ID is not valid")
 	}
-	return uitext.Message{Text: "請求識別碼無效", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "請求識別碼無效")
 }
 
 func ImRequestIdReused(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "This message differs from the one previously sent with the same request. Please refresh the page and try again.", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "This message differs from the one previously sent with the same request. Please refresh the page and try again.")
 	}
-	return uitext.Message{Text: "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。")
 }
 
 func ImSenderInactive(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Your account is being deleted and cannot send messages", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Your account is being deleted and cannot send messages")
 	}
-	return uitext.Message{Text: "帳號刪除中，無法傳送訊息", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "帳號刪除中，無法傳送訊息")
 }
 
 func ImStreamLimit(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Too many chat streams are open for this account; close one and try again", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Too many chat streams are open for this account; close one and try again")
 	}
-	return uitext.Message{Text: "此帳號開啟的聊天連線過多，請關閉其中一條後再試", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "此帳號開啟的聊天連線過多，請關閉其中一條後再試")
 }
 
 func ImTextInvalid(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The message is not valid text", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The message is not valid text")
 	}
-	return uitext.Message{Text: "訊息內容不是有效的文字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訊息內容不是有效的文字")
 }
 
 func ImTextRequired(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The message cannot be empty", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The message cannot be empty")
 	}
-	return uitext.Message{Text: "訊息內容不可為空", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訊息內容不可為空")
 }
 
 type ImTextTooLongArgs struct {
@@ -188,23 +188,23 @@ type ImTextTooLongArgs struct {
 func ImTextTooLong(l uitext.Locale, a ImTextTooLongArgs) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "The message cannot exceed " + strconv.Itoa(a.Max) + " characters", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "The message cannot exceed "+strconv.Itoa(a.Max)+" characters")
 	}
-	return uitext.Message{Text: "訊息內容不可超過 " + strconv.Itoa(a.Max) + " 個字", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "訊息內容不可超過 "+strconv.Itoa(a.Max)+" 個字")
 }
 
 func ImTooManyCursors(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Too many conversation cursors were provided", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Too many conversation cursors were provided")
 	}
-	return uitext.Message{Text: "提供的對話游標過多", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "提供的對話游標過多")
 }
 
 func ImTypeUnsupported(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:
-		return uitext.Message{Text: "Unsupported message type", Locale: uitext.EN}
+		return uitext.CatalogMessage(uitext.EN, "Unsupported message type")
 	}
-	return uitext.Message{Text: "不支援的訊息類型", Locale: uitext.ZhTW}
+	return uitext.CatalogMessage(uitext.ZhTW, "不支援的訊息類型")
 }

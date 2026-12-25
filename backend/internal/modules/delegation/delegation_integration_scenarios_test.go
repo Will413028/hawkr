@@ -30,7 +30,7 @@ func wantKind(t *testing.T, err error, want apperr.Kind) {
 func wantMessage(t *testing.T, err error, want string) {
 	t.Helper()
 	var ae *apperr.Error
-	if !errors.As(err, &ae) || ae.Message != want {
+	if !errors.As(err, &ae) || ae.Message() != want {
 		t.Fatalf("err = %v，預期訊息 %q", err, want)
 	}
 }
@@ -76,7 +76,7 @@ func liveFn(id int64) (seller.Store, error) {
 }
 
 func missingFn(int64) (seller.Store, error) {
-	return seller.Store{}, apperr.NotFound("店家不存在")
+	return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "store not found")
 }
 
 var errSellerDown = errors.New("seller 沒有回應")

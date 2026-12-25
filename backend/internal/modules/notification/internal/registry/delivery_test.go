@@ -19,7 +19,7 @@ func deliveryType(name string, a model.Audience, c model.PrefCategory, channels 
 		OccurredAt:        func(deliveryParams) time.Time { return time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC) },
 		Recipient:         func(p deliveryParams) Recipient { return Recipient{AccountID: p.ID} },
 		Text: func(l uitext.Locale, _ deliveryParams) (Content, error) {
-			return Content{Title: uitext.Message{Text: "t", Locale: l}, Body: uitext.Message{Text: "b", Locale: l}}, nil
+			return Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 		},
 		Example: deliveryParams{ID: 1},
 	})

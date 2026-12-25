@@ -26,7 +26,7 @@ func (s *confirmStub) Confirm(_ context.Context, _ media.Uploader, token string,
 		v = media.VisibilitySecure
 	}
 	if v != want {
-		return media.ConfirmedAsset{}, apperr.InvalidInput("必須是公開圖片")
+		return media.ConfirmedAsset{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "must be a public image")
 	}
 	return media.ConfirmedAsset{ID: uuid.New(), ObjectKey: "public/" + token, Visibility: v}, nil
 }
@@ -45,7 +45,7 @@ func violationFields(err error) []string {
 
 func TestConfirmFieldsReportsEveryRejectedTokenOnItsOwnField(t *testing.T) {
 	s := &confirmStub{
-		failures: map[string]error{"expired": apperr.FailedPrecondition("上傳已過期"), "unknown": apperr.NotFound("找不到")},
+		failures: map[string]error{"expired": apperr.DeveloperOnly(apperr.KindFailedPrecondition, "upload expired"), "unknown": apperr.DeveloperOnly(apperr.KindNotFound, "not found")},
 		secure:   map[string]bool{"doc": true},
 	}
 	items := []media.ConfirmItem{{Field: "Images[0]", Token: "ok"}, {Field: "Images[1]", Token: "expired"}, {Field: "Images[2]", Token: "doc"}, {Field: "Images[3]", Token: "unknown"}}
@@ -57,7 +57,7 @@ func TestConfirmFieldsReportsEveryRejectedTokenOnItsOwnField(t *testing.T) {
 }
 
 func TestConfirmFieldsStopsOnErrorsTheUserCannotFix(t *testing.T) {
-	down := apperr.Unavailable("media 暫時不可用")
+	down := apperr.DeveloperOnly(apperr.KindUnavailable, "media temporarily unavailable")
 	s := &confirmStub{failures: map[string]error{"down": down}}
 	_, err := media.ConfirmFields(t.Context(), s, media.Uploader{ID: 1}, []media.ConfirmItem{{Field: "A", Token: "a"}, {Field: "B", Token: "down"}, {Field: "C", Token: "c"}}, media.VisibilityPublic)
 	if !errors.Is(err, down) || len(s.calls) != 2 {
@@ -66,7 +66,7 @@ func TestConfirmFieldsStopsOnErrorsTheUserCannotFix(t *testing.T) {
 }
 
 func TestConfirmFieldAttributesTheRejectionToTheField(t *testing.T) {
-	s := &confirmStub{failures: map[string]error{"bad": apperr.NotFound("找不到")}}
+	s := &confirmStub{failures: map[string]error{"bad": apperr.DeveloperOnly(apperr.KindNotFound, "not found")}}
 	_, err := media.ConfirmField(t.Context(), s, media.Uploader{ID: 1}, "AvatarStagedToken", "bad", media.VisibilityPublic)
 	if got := violationFields(err); len(got) != 1 || got[0] != "AvatarStagedToken" {
 		t.Fatalf("err=%v fields=%v", err, got)
@@ -79,13 +79,13 @@ func TestConfirmFieldAttributesTheRejectionToTheField(t *testing.T) {
 
 func TestConfirmFieldsKeepsTheAlreadyConfirmedMarker(t *testing.T) {
 	t.Parallel()
-	elsewhere := errors.Join(apperr.FailedPrecondition("used"), media.ErrUploadAlreadyConfirmed)
-	stub := &confirmStub{failures: map[string]error{"a": elsewhere, "b": apperr.InvalidInput("bad")}}
+	elsewhere := errors.Join(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "used"), media.ErrUploadAlreadyConfirmed)
+	stub := &confirmStub{failures: map[string]error{"a": elsewhere, "b": apperr.DeveloperOnly(apperr.KindInvalidInput, "bad")}}
 	_, err := media.ConfirmFields(context.Background(), stub, media.Uploader{ID: 1}, []media.ConfirmItem{{Field: "A", Token: "a"}, {Field: "B", Token: "b"}}, media.VisibilityPublic)
 	if !errors.Is(err, media.ErrUploadAlreadyConfirmed) || apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("err = %v，預期仍是欄位錯誤且帶已確認標記", err)
 	}
-	_, err = media.ConfirmFields(context.Background(), &confirmStub{failures: map[string]error{"b": apperr.InvalidInput("bad")}}, media.Uploader{ID: 1}, []media.ConfirmItem{{Field: "B", Token: "b"}}, media.VisibilityPublic)
+	_, err = media.ConfirmFields(context.Background(), &confirmStub{failures: map[string]error{"b": apperr.DeveloperOnly(apperr.KindInvalidInput, "bad")}}, media.Uploader{ID: 1}, []media.ConfirmItem{{Field: "B", Token: "b"}}, media.VisibilityPublic)
 	if errors.Is(err, media.ErrUploadAlreadyConfirmed) {
 		t.Fatalf("無關的拒絕不該帶已確認標記：%v", err)
 	}

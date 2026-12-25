@@ -122,7 +122,7 @@ var testPush = registry.Define(registry.Definition[pushParams]{
 	OccurredAt:        func(pushParams) time.Time { return epoch },
 	Recipient:         func(p pushParams) registry.Recipient { return registry.Recipient{AccountID: p.AccountID} },
 	Text: func(l uitext.Locale, _ pushParams) (registry.Content, error) {
-		return registry.Content{Title: uitext.Message{Text: "t", Locale: l}, Body: uitext.Message{Text: "b", Locale: l}}, nil
+		return registry.Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	},
 	Example: pushParams{AccountID: 1, EventID: "e"},
 })
@@ -138,7 +138,7 @@ var testPushImage = registry.Define(registry.Definition[pushParams]{
 	Recipient:         func(p pushParams) registry.Recipient { return registry.Recipient{AccountID: p.AccountID} },
 	ImageKey:          func(pushParams) string { return testImageKey },
 	Text: func(l uitext.Locale, _ pushParams) (registry.Content, error) {
-		return registry.Content{Title: uitext.Message{Text: "t", Locale: l}, Body: uitext.Message{Text: "b", Locale: l}}, nil
+		return registry.Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	},
 	Example: pushParams{AccountID: 1, EventID: "e"},
 })
@@ -159,7 +159,7 @@ var testLike = registry.Define(registry.Definition[likeParams]{
 	AggregationKey: func(p likeParams) string { return "post:" + p.PostID },
 	Actors:         func(p likeParams) []int64 { return []int64{p.ActorID} },
 	Text: func(l uitext.Locale, _ likeParams) (registry.Content, error) {
-		return registry.Content{Title: uitext.Message{Text: "t", Locale: l}, Body: uitext.Message{Text: "b", Locale: l}}, nil
+		return registry.Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	},
 	Example: likeParams{AccountID: 1, EventID: "e", PostID: "p", ActorID: 2},
 })
@@ -175,7 +175,7 @@ var testTwin = registry.Define(registry.Definition[likeParams]{
 	AggregationKey:    func(p likeParams) string { return "post:" + p.PostID },
 	Actors:            func(p likeParams) []int64 { return []int64{p.ActorID} },
 	Text: func(l uitext.Locale, _ likeParams) (registry.Content, error) {
-		return registry.Content{Title: uitext.Message{Text: "t", Locale: l}, Body: uitext.Message{Text: "b", Locale: l}}, nil
+		return registry.Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	},
 	Example: likeParams{AccountID: 1, EventID: "e", PostID: "p", ActorID: 2},
 })
@@ -196,7 +196,7 @@ var testStoreNote = registry.Define(registry.Definition[storeNoteParams]{
 		return registry.Recipient{AccountID: p.AccountID, StoreID: p.StoreID}
 	},
 	Text: func(l uitext.Locale, _ storeNoteParams) (registry.Content, error) {
-		return registry.Content{Title: uitext.Message{Text: "t", Locale: l}, Body: uitext.Message{Text: "b", Locale: l}}, nil
+		return registry.Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	},
 	Example: storeNoteParams{AccountID: 1, StoreID: 1, EventID: "e"},
 })
@@ -211,7 +211,7 @@ var testStorePushOnly = registry.Define(registry.Definition[storeNoteParams]{
 		return registry.Recipient{AccountID: p.AccountID, StoreID: p.StoreID}
 	},
 	Text: func(l uitext.Locale, _ storeNoteParams) (registry.Content, error) {
-		return registry.Content{Title: uitext.Message{Text: "t", Locale: l}, Body: uitext.Message{Text: "b", Locale: l}}, nil
+		return registry.Content{Title: uitext.TestMessage(l, "t"), Body: uitext.TestMessage(l, "b")}, nil
 	},
 	Example: storeNoteParams{AccountID: 1, StoreID: 1, EventID: "e"},
 })
@@ -259,7 +259,7 @@ func (f *fakeStores) LockNotRetired(ctx context.Context, storeID int64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if storeID <= 0 || f.retired[storeID] {
-		return apperr.NotFound("店家已退場")
+		return apperr.DeveloperOnly(apperr.KindNotFound, "store retired")
 	}
 	return nil
 }

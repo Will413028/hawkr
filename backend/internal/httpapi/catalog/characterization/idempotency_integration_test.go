@@ -292,7 +292,7 @@ func TestAMediaWaitIsNotStoredAndTheSameKeyRunsAgain(t *testing.T) {
 	owner := m.ownerClient(token)
 	category := m.leafCategory(t)
 
-	m.media.SetFailConfirm(apperr.FailedPrecondition("圖片還在處理"))
+	m.media.SetFailConfirm(apperr.DeveloperOnly(apperr.KindFailedPrecondition, "image is still processing"))
 	rid := newRequestID()
 	req := &pb.CreateProductRequest{RequestId: rid, Product: delegatedInput(category, "圖片處理中")}
 	_, err := owner.CreateProduct(ctx, connect.NewRequest(req))

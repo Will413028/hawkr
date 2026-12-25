@@ -70,7 +70,7 @@ func (m *fakeModule) ConsumeLoginFlow(_ context.Context, state, binding string, 
 	f, ok := m.flows[state]
 	delete(m.flows, state)
 	if !ok || f.provider != want || subtle.ConstantTimeCompare([]byte(binding), []byte(f.binding)) != 1 {
-		return identity.LoginFlow{}, apperr.Unauthenticated("登入流程已失效，請重新登入")
+		return identity.LoginFlow{}, apperr.DeveloperOnly(apperr.KindUnauthenticated, "login flow expired")
 	}
 	return f.flow, nil
 }
@@ -511,7 +511,7 @@ func TestCallbackMapsProviderAndLoginFailures(t *testing.T) {
 		"ID token 無效":      {exchangeErr: errors.Join(errors.New("bad"), identity.ErrInvalidToken), want: ErrorInvalidFlow},
 		"provider 拒絕 code": {exchangeErr: errors.Join(errors.New("bad"), identity.ErrRejected), want: ErrorInvalidFlow},
 		"provider 連不上":     {exchangeErr: errors.New("timeout"), want: ErrorUnavailable},
-		"帳號已刪除":            {loginErr: apperr.Unauthenticated("帳號已刪除"), want: ErrorLoginFailed},
+		"帳號已刪除":            {loginErr: apperr.DeveloperOnly(apperr.KindUnauthenticated, "account deleted"), want: ErrorLoginFailed},
 		"登入失敗":             {loginErr: errors.New("db down"), want: ErrorUnavailable},
 		"讀暫存列失敗":           {consumeErr: errors.New("db down"), want: ErrorUnavailable},
 	} {
@@ -679,8 +679,8 @@ func TestLinkCallbackReportsConflictsOnTheReturnPath(t *testing.T) {
 		err  error
 		want string
 	}{
-		"身分已連結到別的帳號": {apperr.AlreadyExists("x").WithReason(apperr.ReasonIdentityAlreadyLinked), LinkErrorAlreadyLinked},
-		"帳號不存在":      {apperr.NotFound("x"), ErrorLoginFailed},
+		"身分已連結到別的帳號": {apperr.DeveloperOnly(apperr.KindAlreadyExists, "x").WithReason(apperr.ReasonIdentityAlreadyLinked), LinkErrorAlreadyLinked},
+		"帳號不存在":      {apperr.DeveloperOnly(apperr.KindNotFound, "x"), ErrorLoginFailed},
 		"資料庫故障":      {errors.New("db down"), ErrorUnavailable},
 	} {
 		e := newEnv(t, 0, identity.ProviderGoogle)

@@ -51,7 +51,7 @@ func (f *fakeModule) GetSellerPublication(_ context.Context, storeID int64, _ uu
 	if f.detail != nil {
 		return *f.detail, nil
 	}
-	return procurement.SellerPublicationDetail{}, apperr.NotFound("x")
+	return procurement.SellerPublicationDetail{}, apperr.DeveloperOnly(apperr.KindNotFound, "x")
 }
 
 func (f *fakeModule) SubmitSellerResponse(_ context.Context, in procurement.SubmitSellerResponseInput) (procurement.SellerResponseVersion, error) {
@@ -74,7 +74,7 @@ type fakeStores struct{ own bool }
 
 func (f fakeStores) CurrentStore(_ context.Context, accountID int64) (seller.Store, error) {
 	if accountID != callerAccount || !f.own {
-		return seller.Store{}, apperr.NotFound("no store")
+		return seller.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return seller.Store{StoreID: callerStore}, nil
 }

@@ -65,7 +65,7 @@ type pagedStores struct {
 
 func (p *pagedStores) CurrentStore(context.Context, int64) (sellermod.Store, error) {
 	if p.current == nil {
-		return sellermod.Store{}, apperr.NotFound("沒有店")
+		return sellermod.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
 	}
 	return *p.current, nil
 }

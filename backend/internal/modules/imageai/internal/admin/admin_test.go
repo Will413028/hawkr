@@ -162,7 +162,7 @@ func TestUpdateStyleRequiresTheVersion(t *testing.T) {
 	_, err := h.s.UpdateStyle(context.Background(), updateInput(s.ID, 0))
 	wantKind(t, err, apperr.KindInvalidInput)
 	var ae *apperr.Error
-	if !errors.As(err, &ae) || ae.Message != "version is required" || ae.Message == "the style was modified since it was read" {
+	if !errors.As(err, &ae) || ae.Message() != "version is required" || ae.Message() == "the style was modified since it was read" {
 		t.Fatalf("缺 etag 要用自己的文字，得到 %v", err)
 	}
 }

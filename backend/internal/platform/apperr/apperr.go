@@ -84,10 +84,6 @@ func DeveloperViolation(field, message string) FieldViolation {
 	return FieldViolation{Field: field, developer: message}
 }
 
-func LegacyViolation(field, sentence string) FieldViolation {
-	return FieldViolation{Field: field, sentence: sentence, locale: uitext.ZhTW}
-}
-
 func (v FieldViolation) Sentence() (string, uitext.Locale, bool) {
 	return v.sentence, v.locale, v.sentence != ""
 }
@@ -105,24 +101,18 @@ func (v FieldViolation) SameText(o FieldViolation) bool {
 
 func IndexedField(field string, i int) string { return fmt.Sprintf("%s[%d]", field, i) }
 
-type audience int
-
-const (
-	audienceLegacy audience = iota
-	audienceUser
-	audienceDeveloper
-)
-
 type Error struct {
 	kind       Kind
-	Message    string
+	message    string
 	Reason     Reason
 	violations []FieldViolation
 	RetryAfter time.Duration
 	Metadata   map[string]string
 	locale     uitext.Locale
-	audience   audience
+	user       bool
 }
+
+func (e *Error) Message() string { return e.message }
 
 func (e *Error) Locale() uitext.Locale {
 	if e.locale == "" {
@@ -132,20 +122,14 @@ func (e *Error) Locale() uitext.Locale {
 }
 
 func (e *Error) UserSentence() (string, uitext.Locale, bool) {
-	switch e.audience {
-	case audienceUser:
-	case audienceLegacy:
-		if e.Reason != (Reason{}) {
-			return "", "", false
-		}
-	case audienceDeveloper:
+	if !e.user {
 		return "", "", false
 	}
-	return e.Message, e.Locale(), e.Message != ""
+	return e.message, e.Locale(), e.message != ""
 }
 
 func ForUser(kind Kind, m uitext.Message) *Error {
-	e := &Error{kind: kind, Message: m.String(), locale: m.Lang(), audience: audienceUser}
+	e := &Error{kind: kind, message: m.String(), locale: m.Lang(), user: true}
 	if kind == KindVersionConflict {
 		e.Reason = ReasonVersionConflict
 	}
@@ -153,20 +137,9 @@ func ForUser(kind Kind, m uitext.Message) *Error {
 }
 
 func DeveloperOnly(kind Kind, message string) *Error {
-	e := &Error{kind: kind, Message: message, audience: audienceDeveloper}
+	e := &Error{kind: kind, message: message}
 	if kind == KindVersionConflict {
 		return e.WithReason(ReasonVersionConflict)
-	}
-	return e
-}
-
-func newError(kind Kind, format string, args []any) *Error {
-	e := &Error{kind: kind, Message: fmt.Sprintf(format, args...)}
-	for _, a := range args {
-		if m, ok := a.(uitext.Message); ok {
-			e.locale = m.Lang()
-			break
-		}
 	}
 	return e
 }
@@ -178,12 +151,12 @@ func (e *Error) WithReason(r Reason) *Error {
 }
 
 func (e *Error) AssertDeveloperMessage() {
-	if !testing.Testing() || e.Reason == (Reason{}) || e.audience == audienceUser {
+	if !testing.Testing() || e.Reason == (Reason{}) || e.user {
 		return
 	}
-	for _, r := range e.Message {
+	for _, r := range e.message {
 		if unicode.Is(unicode.Han, r) {
-			panic(fmt.Sprintf("apperr: reason %s carries a message with Han text %q; the user sentence belongs to the reason, write an English developer message", e.Reason, e.Message))
+			panic(fmt.Sprintf("apperr: reason %s carries a message with Han text %q; the user sentence belongs to the reason, write an English developer message", e.Reason, e.message))
 		}
 	}
 }
@@ -220,15 +193,11 @@ func (e *Error) ViolationFor(field string) FieldViolation {
 	if sentence, locale, ok := e.UserSentence(); ok {
 		return FieldViolation{Field: field, sentence: sentence, locale: locale}
 	}
-	return FieldViolation{Field: field, developer: e.Message}
+	return FieldViolation{Field: field, developer: e.message}
 }
 
 func (e *Error) ForwardAsInvalidInput(violations ...FieldViolation) *Error {
-	out := &Error{kind: KindInvalidInput, Message: e.Message, locale: e.locale, violations: slices.Clone(violations), audience: audienceDeveloper}
-	if _, _, ok := e.UserSentence(); ok {
-		out.audience = e.audience
-	}
-	return out
+	return &Error{kind: KindInvalidInput, message: e.message, locale: e.locale, violations: slices.Clone(violations), user: e.user}
 }
 
 func (e *Error) FieldViolations() []FieldViolation {
@@ -243,55 +212,9 @@ func (e *Error) FieldViolations() []FieldViolation {
 
 func (e *Error) Kind() Kind { return e.kind }
 
-func (e *Error) Error() string { return e.kind.String() + ": " + e.Message }
+func (e *Error) Error() string { return e.kind.String() + ": " + e.message }
 
-func (e *Error) Cause() error { return errors.New(e.Message) }
-
-func InvalidInput(format string, args ...any) *Error {
-	return newError(KindInvalidInput, format, args)
-}
-
-func InvalidInputOn(fields []string, format string, args ...any) *Error {
-	return InvalidInput(format, args...).On(fields...)
-}
-
-func InvalidInputFields(violations []FieldViolation, format string, args ...any) *Error {
-	return InvalidInput(format, args...).WithViolations(violations...)
-}
-
-func NotFound(format string, args ...any) *Error {
-	return newError(KindNotFound, format, args)
-}
-
-func VersionConflict(format string, args ...any) *Error {
-	return newError(KindVersionConflict, format, args).WithReason(ReasonVersionConflict)
-}
-
-func AlreadyExists(format string, args ...any) *Error {
-	return newError(KindAlreadyExists, format, args)
-}
-
-func FailedPrecondition(format string, args ...any) *Error {
-	return newError(KindFailedPrecondition, format, args)
-}
-
-func Unauthenticated(format string, args ...any) *Error {
-	return newError(KindUnauthenticated, format, args)
-}
-
-func PermissionDenied(format string, args ...any) *Error {
-	return newError(KindPermissionDenied, format, args)
-}
-
-func Unavailable(format string, args ...any) *Error {
-	return newError(KindUnavailable, format, args)
-}
-
-func ResourceExhausted(retryAfter time.Duration, format string, args ...any) *Error {
-	e := newError(KindResourceExhausted, format, args)
-	e.RetryAfter = retryAfter
-	return e
-}
+func (e *Error) Cause() error { return errors.New(e.message) }
 
 func KindOf(err error) Kind {
 	var e *Error

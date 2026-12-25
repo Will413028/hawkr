@@ -50,11 +50,11 @@ func TestSortDomain(t *testing.T) {
 
 func TestReasonOfSurvivesWrapping(t *testing.T) {
 	t.Parallel()
-	err := WithReason(apperr.NotFound("x"), ReasonTagNotFound)
+	err := WithReason(apperr.DeveloperOnly(apperr.KindNotFound, "x"), ReasonTagNotFound)
 	if ReasonOf(err) != ReasonTagNotFound || apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("reason=%q kind=%v", ReasonOf(err), apperr.KindOf(err))
 	}
-	if ReasonOf(apperr.NotFound("x")) != "" {
+	if ReasonOf(apperr.DeveloperOnly(apperr.KindNotFound, "x")) != "" {
 		t.Fatal("沒有原因時應為空字串")
 	}
 }

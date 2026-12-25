@@ -133,7 +133,7 @@ type fakeBuyers struct {
 
 func (f *fakeBuyers) CurrentBuyerID(_ context.Context, accountID int64) (int64, error) {
 	if accountID != callerAccount {
-		return 0, apperr.NotFound("no buyer")
+		return 0, apperr.DeveloperOnly(apperr.KindNotFound, "no buyer")
 	}
 	return callerBuyerID, nil
 }
@@ -176,7 +176,7 @@ type fakeStores struct {
 func (f *fakeStores) ActingStore(_ context.Context, _ int64, c seller.Capability) (seller.Store, error) {
 	f.asked = append(f.asked, c)
 	if f.suspended {
-		return seller.Store{}, apperr.PermissionDenied("suspended").WithReason(apperr.ReasonSellerSuspended)
+		return seller.Store{}, apperr.DeveloperOnly(apperr.KindPermissionDenied, "suspended").WithReason(apperr.ReasonSellerSuspended)
 	}
 	return seller.Store{StoreID: callerStoreID, AccountID: callerAccount}, nil
 }
@@ -493,7 +493,7 @@ func TestCreateCampaignAcceptsMemberTargetType(t *testing.T) {
 
 func TestCreateCampaignPublicCardRejectionDoesNotReadCardOrWarn(t *testing.T) {
 	r := newRig(t)
-	r.module.err = apperr.FailedPrecondition("store not public").WithReason(apperr.ReasonCouponStoreNotPublic)
+	r.module.err = apperr.DeveloperOnly(apperr.KindFailedPrecondition, "store not public").WithReason(apperr.ReasonCouponStoreNotPublic)
 	var warnings int
 	r.app.log = slog.New(&countLogHandler{count: &warnings})
 	_, err := r.app.CreateCampaign(signedIn(), connect.NewRequest(&pb.CreateCampaignRequest{Campaign: cashInput()}))
@@ -765,7 +765,7 @@ func TestClaimFailureCarriesTheContractReason(t *testing.T) {
 	for reason, want := range cases {
 		r := newRig(t)
 		r.app.reasonOf = func(error) coupon.Reason { return reason }
-		r.module.err = apperr.FailedPrecondition("x")
+		r.module.err = apperr.DeveloperOnly(apperr.KindFailedPrecondition, "x")
 		_, err := r.app.ClaimCoupon(signedIn(), connect.NewRequest(&pb.ClaimCouponRequest{CampaignId: campID.String()}))
 		got, _ := reasonAndFields(err)
 		if codeOf(err) != connect.CodeFailedPrecondition || got != want {
@@ -832,7 +832,7 @@ func (m *localizedModule) Claim(ctx context.Context, _ uuid.UUID, _ int64) (coup
 	if loc == uitext.EN {
 		text = "EN: campaign ended"
 	}
-	return coupon.ClaimResult{}, apperr.FailedPrecondition("%s", uitext.Message{Text: text, Locale: loc})
+	return coupon.ClaimResult{}, apperr.ForUser(apperr.KindFailedPrecondition, uitext.TestMessage(loc, text))
 }
 
 func withAccount(next http.Handler) http.Handler {

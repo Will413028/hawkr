@@ -59,7 +59,7 @@ func (f *fakeStores) LockNotRetired(_ context.Context, _ int64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.retired {
-		return apperr.NotFound("店家已退場")
+		return apperr.DeveloperOnly(apperr.KindNotFound, "store retired")
 	}
 	return nil
 }
