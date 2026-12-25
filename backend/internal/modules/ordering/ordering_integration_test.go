@@ -18,7 +18,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/orderno"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -492,7 +492,7 @@ func TestCalendarCoverageCheckIntegration(t *testing.T) {
 		Cart:     stubCart{},
 		Coupon:   stubCoupon{},
 		Payments: stubPayments{},
-		Media:    media.NewFake(),
+		Media:    mediatest.NewFake(),
 		Events:   events.NewBus(),
 		NewID:    uuid.NewV7,
 		Now:      func() time.Time { return time.Date(2026, time.December, 1, 1, 0, 0, 0, time.UTC) },

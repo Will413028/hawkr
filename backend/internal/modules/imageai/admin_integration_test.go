@@ -12,7 +12,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -43,7 +43,7 @@ func (s stubStores) LockNotRetired(ctx context.Context, id int64) error {
 type adminFixture struct {
 	d      *db.DB
 	m      *imageai.Module
-	media  *media.Fake
+	media  *mediatest.Fake
 	stores stubStores
 }
 
@@ -52,7 +52,7 @@ func setupAdmin(t *testing.T) *adminFixture {
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Jobs(),
 		testdb.Migrations(migrate.Module{Name: "imageai", Dir: imageai.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}))
-	f := &adminFixture{d: d, media: media.NewFake(), stores: stubStores{missing: map[int64]bool{404: true}}}
+	f := &adminFixture{d: d, media: mediatest.NewFake(), stores: stubStores{missing: map[int64]bool{404: true}}}
 	f.m = imageai.New(imageai.Deps{
 		DB: d, Now: func() time.Time { return wednesday }, Seller: f.stores, Stores: f.stores, Media: f.media, NewID: uuid.NewV7,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -166,7 +166,7 @@ func TestStaleStyleUpdateLeavesNoAuditRowAndKeepsTheVersion(t *testing.T) {
 func TestThumbnailIsConfirmedInTheWriteAndTheReplacedOrDeletedAssetIsMarkedDeleted(t *testing.T) {
 	f := setupAdmin(t)
 	ctx := context.Background()
-	t1, t2 := media.AssetFor("t1"), media.AssetFor("t2")
+	t1, t2 := mediatest.AssetFor("t1"), mediatest.AssetFor("t2")
 	s, err := f.m.CreateStyle(ctx, newStyle("t1"))
 	if err != nil {
 		t.Fatal(err)
@@ -208,7 +208,7 @@ func TestFailedMarkDeletedRollsBackTheStyleWrite(t *testing.T) {
 	if err == nil {
 		t.Fatal("MarkDeleted 失敗卻成功")
 	}
-	if got := f.thumbnailAsset(t, s.ID); got == nil || *got != media.AssetFor("t1") {
+	if got := f.thumbnailAsset(t, s.ID); got == nil || *got != mediatest.AssetFor("t1") {
 		t.Fatalf("回滾後 asset = %v，預期仍是 t1", got)
 	}
 	if err := f.m.DeleteStyle(ctx, admin, s.ID, 0); err == nil {
@@ -243,7 +243,7 @@ func TestSeededDefaultStylesHaveNoThumbnailAndCanBeEditedWithANewOne(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if asset := f.thumbnailAsset(t, got.ID); asset == nil || *asset != media.AssetFor("d1") || got.ThumbnailKey == "" {
+	if asset := f.thumbnailAsset(t, got.ID); asset == nil || *asset != mediatest.AssetFor("d1") || got.ThumbnailKey == "" {
 		t.Fatalf("got = %+v asset = %v", got, asset)
 	}
 }

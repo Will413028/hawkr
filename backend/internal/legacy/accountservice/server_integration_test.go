@@ -22,10 +22,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 )
 
 var pg *testdb.Server
@@ -50,7 +50,7 @@ func setup(t *testing.T) *fixture {
 	bus := events.NewBus()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	f.m = identity.New(identity.Deps{
-		Jobs: jobsfixture.Discard{},
+		Jobs: jobs.NewDiscard(),
 		DB:   d, Events: bus, Providers: identity.Providers{},
 		Now: time.Now, Logger: log,
 	})

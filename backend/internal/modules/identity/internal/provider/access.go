@@ -20,7 +20,7 @@ type accessVerifier struct {
 	v      *oidc.Verifier
 }
 
-func NewAccess(cfg model.AccessConfig) (model.AdminVerifier, error) {
+func NewAccess(cfg model.AccessConfig) (*AdminVerifier, error) {
 	u, err := url.Parse(cfg.TeamDomain)
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || strings.TrimSpace(cfg.Audience) == "" {
 		return nil, errors.New("identity：Access 需要 HTTPS team domain 與 application AUD tag")
@@ -31,12 +31,12 @@ func NewAccess(cfg model.AccessConfig) (model.AdminVerifier, error) {
 	})
 }
 
-func newAccessVerifier(cfg oidc.Config) (model.AdminVerifier, error) {
+func newAccessVerifier(cfg oidc.Config) (*AdminVerifier, error) {
 	v, err := oidc.New(cfg)
 	if err != nil {
 		return nil, fmt.Errorf("identity：Access：%w", err)
 	}
-	return accessVerifier{issuer: cfg.Issuers[0], v: v}, nil
+	return VerifierOf(accessVerifier{issuer: cfg.Issuers[0], v: v}), nil
 }
 
 func (a accessVerifier) Issuer() string { return a.issuer }
@@ -55,7 +55,7 @@ func (a accessVerifier) Verify(ctx context.Context, token string) (model.AdminId
 	return model.AdminIdentity{Subject: c.Subject, Email: c.Email}, nil
 }
 
-func NewDevAdmin(key *rsa.PublicKey, now func() time.Time) (model.AdminVerifier, error) {
+func NewDevAdmin(key *rsa.PublicKey, now func() time.Time) (*AdminVerifier, error) {
 	return newAccessVerifier(oidc.Config{
 		Issuers:   []string{DevAdminIssuer},
 		PublicKey: key,

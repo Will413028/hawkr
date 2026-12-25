@@ -123,7 +123,7 @@ func setup(t *testing.T) *fixture {
 		Events: bus,
 		Jobs:   jc,
 		Providers: Providers{
-			Admin: f.admins,
+			Admin: VerifierOf(f.admins),
 		},
 		Now:    func() time.Time { return f.now },
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),

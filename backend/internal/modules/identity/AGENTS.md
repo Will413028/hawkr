@@ -15,7 +15,7 @@ schema `identity`（`db/schema.sql`，欄位說明見規格 §9）。讀取模�
 ## 模組內部結構
 
 - 根套件組裝 `Module`，保留公開型別別名、事件、錯誤、provider 建構函式與轉呼叫方法。根套件不得 import `store`。
-- 根套件的 `Deps` 是組裝 API；`internal/model` 定義公開型別、事件與 provider 介面；各子領域宣告最小 `Deps`。
+- 根套件的 `Deps` 是組裝 API；`internal/model` 定義公開型別、事件與 provider 介面（供應商型別 `AdminVerifier` 在 `internal/provider`）；各子領域宣告最小 `Deps`。
 - 子領域套件與 `internal/provider`、`internal/store` 的分工在 `backend/docs/modules/identity.md` §11。
 - 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 

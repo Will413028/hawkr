@@ -8,7 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -41,7 +41,7 @@ func PaymentMigration() migrate.Module {
 	return migrate.Module{Name: "payment", Dir: payment.Migrations()}
 }
 
-func NewIdentity(d *db.DB, bus *events.Bus, queue jobs.Enqueuer, now func() time.Time, logger *slog.Logger) *Identity {
+func NewIdentity(d *db.DB, bus *events.Bus, queue *jobs.Client, now func() time.Time, logger *slog.Logger) *Identity {
 	return identity.New(identity.Deps{DB: d, Events: bus, Jobs: queue, Now: now, Logger: logger})
 }
 
@@ -49,8 +49,8 @@ func NewPayment(d *db.DB, bus *events.Bus, queue jobs.Enqueuer, now func() time.
 	return payment.New(payment.Deps{DB: d, Events: bus, Jobs: queue, Audit: adminaudit.New(d, now), Now: now, Logger: logger})
 }
 
-func NewFakeMedia() *media.Fake {
-	return media.NewFake()
+func NewFakeMedia() *mediatest.Fake {
+	return mediatest.NewFake()
 }
 
 func AccountCreated(accountID int64, name string) identity.AccountCreated {

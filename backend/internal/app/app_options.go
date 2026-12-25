@@ -19,7 +19,7 @@ type appOptions struct {
 	logger            *slog.Logger
 	bus               *events.Bus
 	openDB            func(context.Context, db.Config) (*db.DB, error)
-	openMediaStore    func(media.StoreConfig) (media.ObjectStore, error)
+	openMediaStore    func(media.StoreConfig) (*media.ObjectStore, error)
 	newImages         func(string) (rpc.Images, error)
 	newWebOrigin      func(string) (rpc.WebOrigin, error)
 	newLLMModel       func(llm.Role, llm.Config, *slog.Logger) llm.Model

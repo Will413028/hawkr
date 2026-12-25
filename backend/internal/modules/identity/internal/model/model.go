@@ -66,10 +66,6 @@ type AdminVerifier interface {
 	Verify(ctx context.Context, token string) (AdminIdentity, error)
 }
 
-type Providers struct {
-	Admin AdminVerifier
-}
-
 type Account struct {
 	ID int64
 

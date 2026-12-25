@@ -35,8 +35,9 @@ const (
 	Anywhere TypePosition = iota
 	MethodParam
 	ExportedVar
-	ErrorsIsTarget
 	ErrorsAsTarget
+	InMethodParams
+	InConstructorParams
 )
 
 type TypePlace struct {
@@ -64,16 +65,19 @@ var AllowedDependencyTypes = []AllowedType{
 	{Name: "*github.com/riverqueue/river.Workers", Places: []TypePlace{{"*github.com/riverqueue/river.Workers", MethodParam}}},
 	{Name: "error", Places: []TypePlace{
 		{"error", ExportedVar},
-		{"error", ErrorsIsTarget},
 		{"any", ErrorsAsTarget},
+		{"error", InMethodParams},
 	}},
+	{Name: "io.Reader", Places: []TypePlace{{"io.Reader", InMethodParams}}},
+	{Name: platformPath + "db.DBTX", Places: []TypePlace{{platformPath + "db.DBTX", InMethodParams}}},
+	{Name: "*net/http.Client", Places: []TypePlace{{"*net/http.Client", InConstructorParams}}},
 }
 
 var PlatformModules = []string{"preservation", "contentmatch"}
 
 var UnconvertedModules = []string{
-	"assistant", "buyer", "cart", "content", "coupon", "crm", "delegation", "discovery", "identity", "im", "imageai",
-	"media", "moderation", "notification", "offboarding", "payment", "procurement", "review", "seller", "social",
+	"assistant", "buyer", "cart", "content", "coupon", "crm", "delegation", "discovery", "im", "imageai",
+	"moderation", "notification", "offboarding", "payment", "procurement", "review", "seller", "social",
 }
 
 var TestPortsUsers = []string{
@@ -132,11 +136,13 @@ type typeWalk struct {
 	reached map[string]bool
 	queue   []*types.Named
 	home    string
+	scope   TypePosition
 }
 
 type walkKey struct {
-	t    types.Type
-	full bool
+	t     types.Type
+	full  bool
+	scope TypePosition
 }
 
 func CheckDependencyTypes(pkg *types.Package, platformModules []string, allowed []AllowedType) DependencyTypeReport {
@@ -158,7 +164,7 @@ func CheckDependencyTypes(pkg *types.Package, platformModules []string, allowed 
 			}
 			w.reach(o.Type())
 		case *types.Func:
-			w.signature(name, o.Signature(), Anywhere)
+			w.function(name, o.Signature())
 		case *types.Var:
 			w.variable(name, o.Type())
 		}
@@ -169,6 +175,76 @@ func CheckDependencyTypes(pkg *types.Package, platformModules []string, allowed 
 	slices.Sort(w.report.Violations)
 	w.report.Violations = slices.Compact(w.report.Violations)
 	return w.report
+}
+
+func (w *typeWalk) function(name string, sig *types.Signature) {
+	for v := range sig.Results().Variables() {
+		if w.holdsModuleObject(v.Type(), true, map[types.Type]bool{}) {
+			w.signature(name, sig, Anywhere, InConstructorParams)
+			return
+		}
+	}
+	for v := range sig.Params().Variables() {
+		if w.holdsModuleObject(v.Type(), false, map[types.Type]bool{}) {
+			w.signature(name, sig, MethodParam, InMethodParams)
+			return
+		}
+	}
+	for v := range sig.Results().Variables() {
+		w.reach(v.Type())
+	}
+}
+
+func (w *typeWalk) holdsModuleObject(t types.Type, opaque bool, seen map[types.Type]bool) bool {
+	t = types.Unalias(t)
+	if seen[t] || isErrorValue(t) {
+		return false
+	}
+	seen[t] = true
+	switch u := t.(type) {
+	case *types.Named:
+		for arg := range u.TypeArgs().Types() {
+			if w.holdsModuleObject(arg, opaque, seen) {
+				return true
+			}
+		}
+		if types.IsInterface(u) {
+			return opaque
+		}
+		if !w.inHomeTree(u) {
+			return false
+		}
+		return hasPointerMethods(u) || w.holdsModuleObject(u.Underlying(), opaque, seen)
+	case *types.Signature, *types.Interface:
+		return opaque
+	case *types.Struct:
+		for f := range u.Fields() {
+			if _, ok := f.Type().Underlying().(*types.Signature); ok && opaque {
+				return true
+			}
+			if w.holdsModuleObject(f.Type(), opaque, seen) {
+				return true
+			}
+		}
+	case *types.Map:
+		return w.holdsModuleObject(u.Key(), opaque, seen) || w.holdsModuleObject(u.Elem(), opaque, seen)
+	case interface{ Elem() types.Type }:
+		return w.holdsModuleObject(u.Elem(), opaque, seen)
+	}
+	return false
+}
+
+func isErrorValue(t types.Type) bool {
+	return types.TypeString(types.Unalias(t), nil) == "error"
+}
+
+func hasPointerMethods(n *types.Named) bool {
+	for m := range n.Methods() {
+		if _, ok := m.Signature().Recv().Type().(*types.Pointer); ok {
+			return true
+		}
+	}
+	return false
 }
 
 func (w *typeWalk) variable(name string, t types.Type) {
@@ -208,7 +284,7 @@ func (w *typeWalk) reach(t types.Type) {
 	case *types.Interface:
 		for m := range u.Methods() {
 			if m.Exported() {
-				w.signature("匿名介面."+m.Name(), m.Signature(), MethodParam)
+				w.signature("匿名介面."+m.Name(), m.Signature(), MethodParam, InMethodParams)
 			}
 		}
 	case interface{ Elem() types.Type }:
@@ -243,7 +319,7 @@ func (w *typeWalk) methodsOf(n *types.Named) {
 	}
 	for _, m := range methods {
 		sig := m.Type().(*types.Signature)
-		w.signature(n.Obj().Name()+"."+m.Name(), sig, methodParamPosition(m.Name(), sig, errorType))
+		w.signature(n.Obj().Name()+"."+m.Name(), sig, methodParamPosition(m.Name(), sig, errorType), InMethodParams)
 	}
 }
 
@@ -318,9 +394,12 @@ func (w *typeWalk) inHomeTree(n *types.Named) bool {
 	return p != nil && (p.Path() == w.home || strings.HasPrefix(p.Path(), w.home+"/"))
 }
 
-func (w *typeWalk) signature(at string, sig *types.Signature, position TypePosition) {
+func (w *typeWalk) signature(at string, sig *types.Signature, position, scope TypePosition) {
 	for v := range sig.Params().Variables() {
+		outer := w.scope
+		w.scope = scope
 		w.walk(at+"("+v.Name()+")", v.Type(), false, position)
+		w.scope = outer
 	}
 	for v := range sig.Results().Variables() {
 		w.reach(v.Type())
@@ -329,10 +408,7 @@ func (w *typeWalk) signature(at string, sig *types.Signature, position TypePosit
 
 func methodParamPosition(name string, sig *types.Signature, errorReceiver bool) TypePosition {
 	if errorReceiver && sig.Params().Len() == 1 && sig.Results().Len() == 1 && dependencyTypeName(sig.Results().At(0).Type()) == "bool" {
-		switch param := dependencyTypeName(sig.Params().At(0).Type()); {
-		case name == "Is" && param == "error":
-			return ErrorsIsTarget
-		case name == "As" && param == "any":
+		if name == "As" && dependencyTypeName(sig.Params().At(0).Type()) == "any" {
 			return ErrorsAsTarget
 		}
 	}
@@ -358,7 +434,7 @@ func (w *typeWalk) allows(t types.Type, position TypePosition) bool {
 	name := dependencyTypeName(t)
 	for _, a := range w.allowed {
 		for _, p := range a.Places {
-			if p.Type == name && (p.At == Anywhere || p.At == position) {
+			if p.Type == name && (p.At == Anywhere || p.At == position || p.At == w.scope) {
 				w.report.Used[a.Name] = true
 				return true
 			}
@@ -427,7 +503,12 @@ func (w *typeWalk) named(at string, n *types.Named, embedded bool) {
 
 func (w *typeWalk) contents(at string, n *types.Named, u types.Type, embedded bool) {
 	object := !embedded && !strings.HasSuffix(n.Obj().Name(), "Deps") && w.moduleObject(n)
-	key := walkKey{n, !object}
+	outer := w.scope
+	defer func() { w.scope = outer }()
+	if strings.HasSuffix(n.Obj().Name(), "Deps") {
+		w.scope = Anywhere
+	}
+	key := walkKey{n, !object, w.scope}
 	if w.seen[key] {
 		return
 	}
@@ -490,6 +571,8 @@ type listedPackage struct {
 	ImportPath string
 	Export     string
 	Imports    []string
+	Dir        string
+	GoFiles    []string
 }
 
 func decodeList(root string, cmd *exec.Cmd) ([]listedPackage, error) {
@@ -519,16 +602,7 @@ func LoadModuleRoots(ctx context.Context, root string, modules []string) (map[st
 	if err != nil {
 		return nil, err
 	}
-	exports := map[string]string{}
-	for _, p := range listed {
-		exports[p.ImportPath] = p.Export
-	}
-	imp := importer.ForCompiler(token.NewFileSet(), "gc", func(path string) (io.ReadCloser, error) {
-		if exports[path] == "" {
-			return nil, fmt.Errorf("沒有 %s 的 export 資料", path)
-		}
-		return os.Open(exports[path])
-	})
+	imp := listedImporter(token.NewFileSet(), listed)
 	out := map[string]*types.Package{}
 	for _, m := range modules {
 		pkg, err := imp.Import(modulesPath + m)
@@ -538,6 +612,179 @@ func LoadModuleRoots(ctx context.Context, root string, modules []string) (map[st
 		out[m] = pkg
 	}
 	return out, nil
+}
+
+func listedImporter(fset *token.FileSet, listed []listedPackage) types.Importer {
+	exports := map[string]string{}
+	for _, p := range listed {
+		exports[p.ImportPath] = p.Export
+	}
+	return importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
+		if exports[path] == "" {
+			return nil, fmt.Errorf("沒有 %s 的 export 資料", path)
+		}
+		return os.Open(exports[path])
+	})
+}
+
+func isTestDouble(importPath string) bool {
+	rest, ok := strings.CutPrefix(importPath, modulesPath)
+	if !ok {
+		return false
+	}
+	module, sub, _ := strings.Cut(rest, "/")
+	return sub == module+"test"
+}
+
+func TestDoubleImportProblems(filename string, src []byte) ([]string, error) {
+	if strings.HasSuffix(filename, "_test.go") || strings.HasPrefix(filename, "internal/testkit/") {
+		return nil, nil
+	}
+	f, err := parser.ParseFile(token.NewFileSet(), filename, src, parser.ImportsOnly)
+	if err != nil {
+		return nil, err
+	}
+	var problems []string
+	for _, imp := range f.Imports {
+		path, err := strconv.Unquote(imp.Path.Value)
+		if err != nil {
+			return nil, err
+		}
+		if isTestDouble(path) && !strings.HasPrefix(ModulePath+"/"+filename, path+"/") {
+			problems = append(problems, fmt.Sprintf("%s：測試替身 %s 只有測試檔與 internal/testkit 可以 import", filename, path))
+		}
+	}
+	return problems, nil
+}
+
+func PackageVarAssignments(fset *token.FileSet, files []*ast.File, info *types.Info) []string {
+	var problems []string
+	report := func(e ast.Expr) {
+		if v := packageVarOf(e, info); v != nil {
+			pos := fset.Position(e.Pos())
+			problems = append(problems, fmt.Sprintf("%s:%d：套件變數 %s.%s 不得在宣告以外改寫", pos.Filename, pos.Line, v.Pkg().Name(), v.Name()))
+		}
+	}
+	for _, file := range files {
+		if ast.IsGenerated(file) {
+			continue
+		}
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.AssignStmt:
+				if x.Tok != token.DEFINE {
+					for _, lhs := range x.Lhs {
+						report(lhs)
+					}
+				}
+			case *ast.IncDecStmt:
+				report(x.X)
+			case *ast.UnaryExpr:
+				if v := packageVarOf(x.X, info); x.Op == token.AND && v != nil && carriesCode(v.Type(), map[types.Type]bool{}) {
+					report(x.X)
+				}
+			case *ast.SelectorExpr:
+				if s := info.Selections[x]; s != nil && s.Kind() == types.MethodVal && isSharedCell(s.Recv()) {
+					report(x.X)
+				}
+			}
+			return true
+		})
+	}
+	return problems
+}
+
+func carriesCode(t types.Type, seen map[types.Type]bool) bool {
+	t = types.Unalias(t)
+	if seen[t] {
+		return false
+	}
+	seen[t] = true
+	switch u := t.Underlying().(type) {
+	case *types.Signature, *types.Interface:
+		return true
+	case *types.Struct:
+		for f := range u.Fields() {
+			if carriesCode(f.Type(), seen) {
+				return true
+			}
+		}
+	case *types.Map:
+		return carriesCode(u.Key(), seen) || carriesCode(u.Elem(), seen)
+	case interface{ Elem() types.Type }:
+		return carriesCode(u.Elem(), seen)
+	}
+	return false
+}
+
+func isSharedCell(t types.Type) bool {
+	if p, ok := types.Unalias(t).(*types.Pointer); ok {
+		t = p.Elem()
+	}
+	n, ok := types.Unalias(t).(*types.Named)
+	if !ok || n.Obj().Pkg() == nil {
+		return false
+	}
+	path := n.Obj().Pkg().Path()
+	return path == "sync/atomic" || path == "sync" && (n.Obj().Name() == "Map" || n.Obj().Name() == "Pool")
+}
+
+func packageVarOf(e ast.Expr, info *types.Info) *types.Var {
+	for {
+		var id *ast.Ident
+		switch x := ast.Unparen(e).(type) {
+		case *ast.Ident:
+			id = x
+		case *ast.SelectorExpr:
+			id = x.Sel
+			if info.Selections[x] != nil {
+				e = x.X
+				continue
+			}
+		case *ast.IndexExpr:
+			e = x.X
+			continue
+		case *ast.StarExpr:
+			e = x.X
+			continue
+		default:
+			return nil
+		}
+		v, ok := info.Uses[id].(*types.Var)
+		if !ok || v.Pkg() == nil || v.Parent() != v.Pkg().Scope() || !strings.HasPrefix(v.Pkg().Path(), modulesPath) {
+			return nil
+		}
+		return v
+	}
+}
+
+func ModulePackageVarAssignments(ctx context.Context, root string) ([]string, error) {
+	listed, err := decodeList(root, exec.CommandContext(ctx, "go", "list", "-export", "-deps", "-json=ImportPath,Export,Dir,GoFiles", "./internal/modules/..."))
+	if err != nil {
+		return nil, err
+	}
+	fset := token.NewFileSet()
+	imp := listedImporter(fset, listed)
+	var problems []string
+	for _, p := range listed {
+		if moduleOfImport(p.ImportPath) == "" || isTestDouble(p.ImportPath) {
+			continue
+		}
+		var files []*ast.File
+		for _, name := range p.GoFiles {
+			f, err := parser.ParseFile(fset, filepath.Join(p.Dir, name), nil, parser.ParseComments)
+			if err != nil {
+				return nil, err
+			}
+			files = append(files, f)
+		}
+		info := &types.Info{Uses: map[*ast.Ident]types.Object{}, Selections: map[*ast.SelectorExpr]*types.Selection{}}
+		if _, err := (&types.Config{Importer: imp}).Check(p.ImportPath, fset, files, info); err != nil {
+			return nil, err
+		}
+		problems = append(problems, PackageVarAssignments(fset, files, info)...)
+	}
+	return problems, nil
 }
 
 func moduleOfImport(importPath string) string {
@@ -556,6 +803,9 @@ func ModuleImports(ctx context.Context, root string) (map[string]map[string]bool
 	}
 	out := map[string]map[string]bool{}
 	for _, p := range listed {
+		if isTestDouble(p.ImportPath) {
+			continue
+		}
 		for _, imp := range p.Imports {
 			addEdge(out, moduleOfImport(p.ImportPath), moduleOfImport(imp))
 		}

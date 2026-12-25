@@ -14,7 +14,6 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
-	"github.com/riverqueue/river"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/media/v1alpha1"
@@ -22,8 +21,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -59,10 +60,6 @@ func (f *fakeUploads) BeginSecureUpload(_ context.Context, u media.Uploader, siz
 	f.secureSizes = append(f.secureSizes, size)
 	return f.secureRes, f.err
 }
-
-type noJobs struct{}
-
-func (noJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
 
 type env struct {
 	client mediav1alpha1connect.MediaAppServiceClient
@@ -251,8 +248,8 @@ func TestWithoutAModuleEveryMethodIsUnavailable(t *testing.T) {
 }
 
 func TestBeginUploadOverTheLimitIsInvalidArgumentAndIssuesNoURL(t *testing.T) {
-	store := media.NewMemoryStore()
-	m := media.New(media.Deps{DB: &db.DB{}, Jobs: noJobs{}, Store: store, NewID: uuid.NewV7, Now: time.Now})
+	store := mediatest.NewMemoryStore()
+	m := media.New(media.Deps{DB: &db.DB{}, Jobs: jobs.NewDiscard(), Store: store.ObjectStore(), NewID: uuid.NewV7, Now: time.Now})
 	e := newEnv(t, NewApp(m, nil, nil))
 	resp, err := e.client.BeginUpload(t.Context(), signedIn(&pb.BeginUploadRequest{Size: media.MaxPublicUploadSize + 1, ContentType: "image/png", Md5: "1B2M2Y8AsgTpgAmY7PhCfg=="}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {

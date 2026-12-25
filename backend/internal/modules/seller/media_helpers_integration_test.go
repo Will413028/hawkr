@@ -19,6 +19,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 func testKeyring(t *testing.T) *media.Keyring {
@@ -38,7 +40,7 @@ func pngBytes(t *testing.T) []byte {
 func (f *fixture) newMedia(t *testing.T) *mediaProbe {
 	t.Helper()
 	return &mediaProbe{Module: media.New(media.Deps{
-		DB: f.db, Jobs: f.jobs, Store: media.NewMemoryStore(), Keyring: testKeyring(t), NewID: uuid.NewV7,
+		DB: f.db, Jobs: jobs.NewDiscard(), Store: mediatest.NewMemoryStore().ObjectStore(), Keyring: testKeyring(t), NewID: uuid.NewV7,
 		Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})}
 }

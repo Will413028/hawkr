@@ -13,7 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -72,7 +72,7 @@ func TestIMDeletionTimingSubscribesOnlyToBuyerDeleted(t *testing.T) {
 	}
 	bus := events.NewBus()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	fakeMedia := media.NewFake()
+	fakeMedia := mediatest.NewFake()
 	owner := buyer.New(buyer.Deps{DB: d, Events: bus, Media: fakeMedia, Now: time.Now, Logger: log})
 	m := newIM(d, bus, queue, imTestBuyers{owner: owner}, imTestStores{}, fakeMedia, imNoOrders{}, log)
 	subscribeIM(bus, m)

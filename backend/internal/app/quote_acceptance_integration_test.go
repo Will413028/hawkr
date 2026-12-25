@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
@@ -59,7 +60,7 @@ type quoteWorld struct {
 }
 
 type gatedMedia struct {
-	*media.Fake
+	*mediatest.Fake
 	beforeConfirm func()
 }
 
@@ -575,8 +576,8 @@ func assembleQuoteModules(t *testing.T, ctx context.Context, d *db.DB) quoteModu
 	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	subscribeBuyerLifecycle(bus, buyers)
-	med := media.NewFake()
-	attachments := &gatedMedia{Fake: media.NewFake()}
+	med := mediatest.NewFake()
+	attachments := &gatedMedia{Fake: mediatest.NewFake()}
 	contentMatch := contentmatch.New(d, clock, uuid.NewV7)
 	audit := adminaudit.New(d, clock)
 	calendar := bizcalendar.New(d, audit)
@@ -610,7 +611,7 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 	procurementDeps.Enqueuer, procurementDeps.Parties = queue, accountParties(d)
 	procurementModule := procurement.New(procurementDeps)
 	events.Subscribe(bus, orderingModule.OnStoreSuspended)
-	subscribeProcurement(bus, d, queue, queue, media.NewFake(), logger)
+	subscribeProcurement(bus, d, queue, queue, mediatest.NewFake(), logger)
 	return quoteModules{accounts: accounts, buyers: buyers, sellers: sellers, ordering: orderingModule, procurement: procurementModule, media: attachments, bus: bus}
 }
 

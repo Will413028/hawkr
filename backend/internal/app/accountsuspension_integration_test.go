@@ -17,7 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -25,10 +25,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 )
 
 type accountSuspensionQueue struct{}
@@ -65,10 +65,10 @@ func newAccountSuspensionFixture(t *testing.T) *accountSuspensionFixture {
 	bus := events.NewBus()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	q := accountSuspensionQueue{}
-	id := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	b := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	kycMAC := sealtest.MAC(t)
-	sl := seller.New(seller.Deps{Parties: accountParties(d), KYCMAC: kycMAC, DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: accountSuspensionNoProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log})})
+	sl := seller.New(seller.Deps{Parties: accountParties(d), KYCMAC: kycMAC, DB: d, Events: bus, Jobs: q, Identity: id, Media: mediatest.NewFake(), ProductStores: accountSuspensionNoProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log})})
 	f := &accountSuspensionFixture{
 		db: d, identity: id, buyer: b, seller: sl,
 		deletion: offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: lifecycleDeletionOrders{}, Ordering: lifecycleDeletionOrders{}, Events: bus, Jobs: q, Now: time.Now}),

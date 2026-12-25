@@ -23,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -1879,7 +1880,7 @@ func TestKYCDocumentRejectsAPublicTokenWithTheMediaVisibilityMismatch(t *testing
 	t.Parallel()
 	f := setup(t)
 	accountID, _ := f.open(t)
-	fake := media.NewFake()
+	fake := mediatest.NewFake()
 	fake.Staged = map[string]media.Visibility{"public-doc": media.VisibilityPublic, "secure-doc": media.VisibilitySecure}
 	m := New(Deps{
 		Parties: partyfixture.DB(f.db), DB: f.db, Events: f.bus, Jobs: f.jobs, Identity: f.identity, Media: fake, KYCMAC: sealtest.MAC(t), Payment: f.payments, ProductStores: f.products, Registry: f.registry,

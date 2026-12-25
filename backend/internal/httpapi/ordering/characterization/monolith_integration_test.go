@@ -36,6 +36,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
@@ -193,7 +194,7 @@ func startMonolith(t *testing.T) *monolith {
 	id := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: m.now, Logger: log})
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	med := media.NewFake()
+	med := mediatest.NewFake()
 	audit := adminaudit.New(d, m.now)
 	calendar := bizcalendar.New(d, audit)
 	for y := time.Now().Year(); y <= time.Now().Year()+2; y++ {

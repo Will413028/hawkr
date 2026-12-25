@@ -24,10 +24,10 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
-	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 
 	"connectrpc.com/connect"
 	"github.com/go-jose/go-jose/v4"
@@ -260,7 +260,7 @@ func setupWeb(t *testing.T) *webFixture {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
 	clock := &testClock{t: time.Now()}
-	m := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: clock.Now, Logger: log})
+	m := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: clock.Now, Logger: log})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	del := delegation.New(delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Identity: m, Events: bus, NewID: uuid.NewV7, Seller: &seller.Module{}, Social: noSchedules{}, Now: time.Now, Logger: log})

@@ -20,6 +20,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/storage"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -190,13 +191,12 @@ func setup(t *testing.T) *fixture {
 }
 
 func (f *fixture) module(c *clock) *media.Module {
-	return media.New(media.Deps{
-		DB: f.d, Jobs: f.jobs, Store: f.store,
-		Process: func(ctx context.Context, in media.ProcessInput) (media.ProcessResult, error) {
-			return f.process(ctx, in)
-		},
+	return media.NewWithProcess(media.Deps{
+		DB: f.d, Jobs: f.jobs, Store: mediatest.NewStore(f.store),
 		NewID: uuid.NewV7, Now: c.Now, Keyring: f.keyring,
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}, func(ctx context.Context, in media.ProcessInput) (media.ProcessResult, error) {
+		return f.process(ctx, in)
 	})
 }
 

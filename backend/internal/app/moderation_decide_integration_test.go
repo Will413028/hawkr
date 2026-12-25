@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -49,11 +50,11 @@ func newModerationDecideFixture(t *testing.T) *moderationDecideFixture {
 		t.Fatal(err)
 	}
 	keks := "k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32))
-	med, err := newMediaWithStore(mediaSettings{keks: keks}, media.NewMemoryStore(), d, queue, newLogger())
+	med, err := newMediaWithStore(mediaSettings{keks: keks}, mediatest.NewMemoryStore().ObjectStore(), d, queue, newLogger())
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := newOffboardingWiring(t, d, bus, queue, med, &offboardingOrders{})
+	w := newOffboardingWiring(t, d, bus, queue, queue, med, &offboardingOrders{})
 	socialModule := newSocial(d, bus, queue, w.buyers, w.sellers, med, contentmatch.New(d, time.Now, uuid.NewV7), socialProducts{catalog: w.catalog}, social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }), w.logger)
 	reviewModule := newReview(d, bus, queue, w.buyers, w.sellers, w.catalog, med, &lifecycleReviewOrders{}, w.logger)
 	imModule := newIM(d, bus, queue, w.buyers, w.sellers, med, imNoOrders{}, w.logger)

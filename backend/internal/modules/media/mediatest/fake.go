@@ -1,4 +1,4 @@
-package media
+package mediatest
 
 import (
 	"bytes"
@@ -10,11 +10,10 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
+
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/storage"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -28,10 +27,10 @@ type Fake struct {
 
 	FailConfirm, FailMarkDeleted, FailReadSecure error
 
-	Staged       map[string]Visibility
-	Fingerprints map[uuid.UUID]ImageFingerprint
+	Staged       map[string]media.Visibility
+	Fingerprints map[uuid.UUID]media.ImageFingerprint
 
-	confirmed map[uuid.UUID]ConfirmedAsset
+	confirmed map[uuid.UUID]media.ConfirmedAsset
 	deleted   map[uuid.UUID]bool
 	secure    map[uuid.UUID][]byte
 	calls     []string
@@ -40,7 +39,7 @@ type Fake struct {
 }
 
 func NewFake() *Fake {
-	return &Fake{confirmed: map[uuid.UUID]ConfirmedAsset{}, deleted: map[uuid.UUID]bool{}, secure: map[uuid.UUID][]byte{}, copied: map[uuid.UUID]bool{}, Fingerprints: map[uuid.UUID]ImageFingerprint{}}
+	return &Fake{confirmed: map[uuid.UUID]media.ConfirmedAsset{}, deleted: map[uuid.UUID]bool{}, secure: map[uuid.UUID][]byte{}, copied: map[uuid.UUID]bool{}, Fingerprints: map[uuid.UUID]media.ImageFingerprint{}}
 }
 
 func (f *Fake) SetFailConfirm(err error) {
@@ -56,66 +55,66 @@ func AssetFor(token string) uuid.UUID {
 
 func requireTx(ctx context.Context) error {
 	if _, ok := db.TxFrom(ctx); !ok {
-		return ErrNoTransaction
+		return media.ErrNoTransaction
 	}
 	return nil
 }
 
-func (f *Fake) Confirm(ctx context.Context, u Uploader, token string, want Visibility) (ConfirmedAsset, error) {
+func (f *Fake) Confirm(ctx context.Context, u media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error) {
 	if err := requireTx(ctx); err != nil {
-		return ConfirmedAsset{}, err
+		return media.ConfirmedAsset{}, err
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "confirm "+token)
 	if f.FailConfirm != nil {
-		return ConfirmedAsset{}, f.FailConfirm
+		return media.ConfirmedAsset{}, f.FailConfirm
 	}
 	if u.ID <= 0 || strings.TrimSpace(token) == "" || strings.HasPrefix(token, "bad") {
-		return ConfirmedAsset{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaUploadExpired(uitext.LocaleFrom(ctx)))
+		return media.ConfirmedAsset{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaUploadExpired(uitext.LocaleFrom(ctx)))
 	}
 	if vis, ok := f.Staged[token]; ok && vis != want {
-		if want == VisibilitySecure {
-			return ConfirmedAsset{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaVisibilitySecureRequired(uitext.LocaleFrom(ctx)))
+		if want == media.VisibilitySecure {
+			return media.ConfirmedAsset{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaVisibilitySecureRequired(uitext.LocaleFrom(ctx)))
 		}
-		return ConfirmedAsset{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaVisibilityPublicRequired(uitext.LocaleFrom(ctx)))
+		return media.ConfirmedAsset{}, apperr.ForUser(apperr.KindInvalidInput, text.MediaVisibilityPublicRequired(uitext.LocaleFrom(ctx)))
 	}
 	id := AssetFor(token)
 	key := "public/" + token + ".jpg"
 	contentType := "image/jpeg"
-	if want == VisibilitySecure {
+	if want == media.VisibilitySecure {
 		key, contentType = "secure/"+id.String()+"/", "application/pdf"
 	}
 	if f.Key != nil {
 		key = f.Key(token)
 	}
-	a := ConfirmedAsset{ID: id, ObjectKey: key, Visibility: want, ContentType: contentType, SizeBytes: 1}
+	a := media.ConfirmedAsset{ID: id, ObjectKey: key, Visibility: want, ContentType: contentType, SizeBytes: 1}
 	f.confirmed[id] = a
 	return a, nil
 }
 
-func (f *Fake) CopyPublic(ctx context.Context, u Uploader, sourceID uuid.UUID) (PutPublicResult, error) {
+func (f *Fake) CopyPublic(ctx context.Context, u media.Uploader, sourceID uuid.UUID) (media.PutPublicResult, error) {
 	if _, ok := db.TxFrom(ctx); ok {
-		return PutPublicResult{}, model.ErrInTransaction
+		return media.PutPublicResult{}, media.ErrInTransaction
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "copy-public "+sourceID.String())
 	if f.deleted[sourceID] || u.ID <= 0 {
-		return PutPublicResult{}, apperr.DeveloperOnly(apperr.KindNotFound, "media asset not found")
+		return media.PutPublicResult{}, apperr.DeveloperOnly(apperr.KindNotFound, "media asset not found")
 	}
 	f.copies++
 	token := fmt.Sprintf("copy-%d-%s", f.copies, sourceID)
 	if fingerprint, ok := f.Fingerprints[sourceID]; ok {
 		f.Fingerprints[AssetFor(token)] = fingerprint
 	}
-	return PutPublicResult{Token: token, ContentType: "image/jpeg", SizeBytes: 1}, nil
+	return media.PutPublicResult{Token: token, ContentType: "image/jpeg", SizeBytes: 1}, nil
 }
 
-func (f *Fake) ImageFingerprints(_ context.Context, _ db.DBTX, assetIDs []uuid.UUID) (map[uuid.UUID]ImageFingerprint, error) {
+func (f *Fake) ImageFingerprints(_ context.Context, _ db.DBTX, assetIDs []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	out := make(map[uuid.UUID]ImageFingerprint, len(assetIDs))
+	out := make(map[uuid.UUID]media.ImageFingerprint, len(assetIDs))
 	for _, id := range assetIDs {
 		if fingerprint, ok := f.Fingerprints[id]; ok && !f.deleted[id] {
 			out[id] = fingerprint
@@ -140,7 +139,7 @@ func (f *Fake) MarkDeleted(ctx context.Context, assetIDs []uuid.UUID) error {
 	return nil
 }
 
-func (f *Fake) CopyToSecure(ctx context.Context, u Uploader, sourceID uuid.UUID) (uuid.UUID, error) {
+func (f *Fake) CopyToSecure(ctx context.Context, u media.Uploader, sourceID uuid.UUID) (uuid.UUID, error) {
 	if err := requireTx(ctx); err != nil {
 		return uuid.UUID{}, err
 	}
@@ -148,11 +147,11 @@ func (f *Fake) CopyToSecure(ctx context.Context, u Uploader, sourceID uuid.UUID)
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "copy-to-secure "+sourceID.String())
 	src, known := f.confirmed[sourceID]
-	if f.deleted[sourceID] || u.ID <= 0 || (known && src.Visibility != VisibilityPublic) {
+	if f.deleted[sourceID] || u.ID <= 0 || (known && src.Visibility != media.VisibilityPublic) {
 		return uuid.UUID{}, apperr.DeveloperOnly(apperr.KindNotFound, "media asset not found")
 	}
 	id := uuid.New()
-	f.confirmed[id] = ConfirmedAsset{ID: id, Visibility: VisibilitySecure, SizeBytes: 1}
+	f.confirmed[id] = media.ConfirmedAsset{ID: id, Visibility: media.VisibilitySecure, SizeBytes: 1}
 	f.copied[id] = true
 	if data, ok := f.secure[sourceID]; ok {
 		f.secure[id] = bytes.Clone(data)
@@ -160,21 +159,21 @@ func (f *Fake) CopyToSecure(ctx context.Context, u Uploader, sourceID uuid.UUID)
 	return id, nil
 }
 
-func (f *Fake) CopyStatus(ctx context.Context, copyID uuid.UUID) (CopyStatus, error) {
+func (f *Fake) CopyStatus(ctx context.Context, copyID uuid.UUID) (media.CopyStatus, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if !f.copied[copyID] {
-		return "", ErrAssetNotFound
+		return "", media.ErrAssetNotFound
 	}
 	if f.deleted[copyID] {
-		return CopyFailed, nil
+		return media.CopyFailed, nil
 	}
-	return CopyCompleted, nil
+	return media.CopyCompleted, nil
 }
 
 func (f *Fake) ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error) {
 	if _, ok := db.TxFrom(ctx); ok {
-		return nil, "", model.ErrInTransaction
+		return nil, "", media.ErrInTransaction
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -213,17 +212,3 @@ func (f *Fake) Calls() []string {
 	defer f.mu.Unlock()
 	return slices.Clone(f.calls)
 }
-
-type MemoryStore struct {
-	ObjectStore
-	presigns atomic.Int64
-}
-
-func NewMemoryStore() *MemoryStore { return &MemoryStore{ObjectStore: storage.NewFake()} }
-
-func (s *MemoryStore) PresignPut(ctx context.Context, in storage.PresignPutInput) (storage.PresignedPut, error) {
-	s.presigns.Add(1)
-	return s.ObjectStore.PresignPut(ctx, in)
-}
-
-func (s *MemoryStore) Presigns() int { return int(s.presigns.Load()) }

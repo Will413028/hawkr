@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/account/accountconnect"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
@@ -54,8 +55,8 @@ func builderTestOptions(t *testing.T) appOptions {
 	options := productionAppOptions(env)
 	options.logger = logger
 	options.bus = events.NewBus()
-	options.openMediaStore = func(media.StoreConfig) (media.ObjectStore, error) {
-		return media.NewMemoryStore(), nil
+	options.openMediaStore = func(media.StoreConfig) (*media.ObjectStore, error) {
+		return mediatest.NewMemoryStore().ObjectStore(), nil
 	}
 	options.newLLMModel = func(role llm.Role, _ llm.Config, _ *slog.Logger) llm.Model {
 		return llm.New(role, llm.Config{}, logger)

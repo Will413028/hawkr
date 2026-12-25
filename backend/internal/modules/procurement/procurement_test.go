@@ -13,7 +13,7 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
@@ -167,7 +167,7 @@ func TestNewRegistersTheSearchExecutorAndRejectsPartialWiring(t *testing.T) {
 
 func testDeps() procurement.Deps {
 	return procurement.Deps{
-		Parties: unitParties(), DB: new(db.DB), Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake(),
+		Parties: unitParties(), DB: new(db.DB), Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: mediatest.NewFake(),
 	}
 }
 
@@ -199,7 +199,7 @@ func registered[T river.JobArgs](w *river.Workers) bool {
 }
 
 func TestAddWorkersRegistersTheRunReconcilerAndPurgeWorkers(t *testing.T) {
-	m := procurement.New(procurement.Deps{Parties: unitParties(), DB: &db.DB{}, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake()})
+	m := procurement.New(procurement.Deps{Parties: unitParties(), DB: &db.DB{}, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: mediatest.NewFake()})
 	w := river.NewWorkers()
 	m.AddWorkers(w)
 	if !registered[run.RunArgs](w) {
@@ -225,7 +225,7 @@ func (noTaxonomy) CategoryTree(context.Context) ([]procurement.TaxonomyNode, err
 
 func newDeps(extra func(*procurement.Deps)) procurement.Deps {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	d := procurement.Deps{Parties: unitParties(), DB: new(db.DB), Now: time.Now, Logger: log, Events: events.NewBus(), Media: media.NewFake()}
+	d := procurement.Deps{Parties: unitParties(), DB: new(db.DB), Now: time.Now, Logger: log, Events: events.NewBus(), Media: mediatest.NewFake()}
 	extra(&d)
 	return d
 }

@@ -158,7 +158,7 @@ func readDevKey(path string) (*rsa.PrivateKey, error) {
 	return x509.ParsePKCS1PrivateKey(block.Bytes)
 }
 
-func newIdentity(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, c identityConfig, log *slog.Logger) *identity.Module {
+func newIdentity(d *db.DB, bus *events.Bus, jc *jobs.Client, c identityConfig, log *slog.Logger) *identity.Module {
 	return identity.New(identity.Deps{
 		DB: d, Events: bus, Jobs: jc, Providers: c.providers,
 		Now: time.Now, Logger: log,

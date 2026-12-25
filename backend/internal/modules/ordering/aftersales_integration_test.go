@@ -10,7 +10,7 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -144,7 +144,7 @@ func TestB8AfterSaleReturnPathRefundsOnceAndReplaysWithoutSideEffects(t *testing
 	if again, err := f.ordering.CreateReturnRequest(ctx, in); err != nil || again != id {
 		t.Fatalf("replay = %v, %v, want %v", again, err, id)
 	}
-	if !f.media.IsConfirmed(media.AssetFor("claim-1")) {
+	if !f.media.IsConfirmed(mediatest.AssetFor("claim-1")) {
 		t.Fatal("claim photo must be registered")
 	}
 	r := f.afterSale(t, id).Return
@@ -185,7 +185,7 @@ func TestB8AfterSaleReturnPathRefundsOnceAndReplaysWithoutSideEffects(t *testing
 		t.Fatal(err)
 	}
 	for _, token := range []string{"claim-1", "inspect-2"} {
-		if !f.media.IsDeleted(media.AssetFor(token)) {
+		if !f.media.IsDeleted(mediatest.AssetFor(token)) {
 			t.Fatalf("%s must be released", token)
 		}
 	}
@@ -331,7 +331,7 @@ func TestB8AfterSaleSellerPaidApprovalNeedsOneReturnLabel(t *testing.T) {
 		}
 	}
 	r := f.afterSale(t, id).Return
-	if r.Status != ReturnApproved || r.Label == nil || r.Label.AssetID != media.AssetFor("label-a") || len(r.Evidence) != 0 ||
+	if r.Status != ReturnApproved || r.Label == nil || r.Label.AssetID != mediatest.AssetFor("label-a") || len(r.Evidence) != 0 ||
 		r.ReturnCarrier != CarrierBlackCat || r.ReturnTrackingNo != "LABEL-1" || r.ShippedBackAt != nil {
 		t.Fatalf("approved = %+v", r)
 	}
@@ -363,7 +363,7 @@ func TestB8AfterSaleSellerPaidApprovalNeedsOneReturnLabel(t *testing.T) {
 	if err := f.ordering.ReleaseOrderEvidence(ctx, o.ID); err != nil {
 		t.Fatal(err)
 	}
-	if !f.media.IsDeleted(media.AssetFor("label-a")) || f.afterSale(t, id).Return.Label != nil {
+	if !f.media.IsDeleted(mediatest.AssetFor("label-a")) || f.afterSale(t, id).Return.Label != nil {
 		t.Fatal("the return label must be released")
 	}
 	f.assertLockOrderClean(t)

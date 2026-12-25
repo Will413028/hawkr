@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -166,7 +167,7 @@ func newCatalogSocialReviewFixture(t *testing.T) *catalogSocialReviewFixture {
 	f.buyers = buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	subscribeBuyerLifecycle(bus, f.buyers)
 	f.sellers = seller.NewReader(d, clock)
-	med := media.NewFake()
+	med := mediatest.NewFake()
 	f.catalog = newCatalogWithoutSeller(d, bus, med, f.buyers, jc, clock)
 	f.social = newSocial(
 		d, bus, jc, f.buyers, testSocialSellers{f.sellers}, med, nil, socialProducts{catalog: f.catalog},

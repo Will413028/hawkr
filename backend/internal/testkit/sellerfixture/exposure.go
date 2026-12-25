@@ -22,7 +22,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -100,7 +100,7 @@ func newModule(d *db.DB, bus *events.Bus, now func() time.Time, storeCode func(t
 		return nil, err
 	}
 	deps := seller.Deps{
-		Parties: partyfixture.DB(d), DB: d, Events: bus, Jobs: queue, Identity: identityModule, Media: media.NewFake(),
+		Parties: partyfixture.DB(d), DB: d, Events: bus, Jobs: queue, Identity: identityModule, Media: mediatest.NewFake(),
 		KYCMAC: mac, Payment: payments, ProductStores: products{}, Registry: registry{}, Now: now,
 		StoreCode: storeCode,
 	}

@@ -17,6 +17,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/content"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
@@ -55,7 +56,7 @@ func setupReal(t *testing.T) *realFixture {
 	now := time.Date(2026, 9, 25, 12, 0, 0, 0, time.UTC)
 	f := &realFixture{db: d}
 	f.media = &failingDelete{Module: media.New(media.Deps{
-		DB: d, Jobs: jc, Store: media.NewMemoryStore(), Keyring: ring, NewID: uuid.NewV7,
+		DB: d, Jobs: jc, Store: mediatest.NewMemoryStore().ObjectStore(), Keyring: ring, NewID: uuid.NewV7,
 		Now: func() time.Time { return now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})}
 	f.m = content.New(content.Deps{

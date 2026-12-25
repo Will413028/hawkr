@@ -22,7 +22,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	admincommonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/common/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -31,7 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
@@ -183,7 +182,7 @@ SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
 FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart, calendarEnd); err != nil {
 		t.Fatal(err)
 	}
-	id := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Providers: identity.Providers{Admin: dev.Admins()}, Now: time.Now, Logger: log})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	orders := &adminOrders{}
@@ -199,7 +198,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	delegationDeps := delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: m, Now: time.Now, Logger: log}
 	socialModule := social.New(social.Deps{
 		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Media: sellerMedia, Fingerprints: media.NewFake(), Jobs: queue, Buyers: buyers, Stores: m, StoreBlocks: m, NewID: uuid.NewV7, Now: f.now, Logger: log,
+		DB:      d, Events: bus, Media: sellerMedia, Fingerprints: mediatest.NewFake(), Jobs: queue, Buyers: buyers, Stores: m, StoreBlocks: m, NewID: uuid.NewV7, Now: f.now, Logger: log,
 		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: delegation.NewScheduleAuthorizer(delegationDeps)},
 	})
 	delegationDeps.Social = socialModule

@@ -16,7 +16,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -43,7 +43,7 @@ type erasureFixture struct {
 	d     *db.DB
 	m     *Module
 	jobs  *recordedJobs
-	media *media.Fake
+	media *mediatest.Fake
 	now   time.Time
 }
 
@@ -53,7 +53,7 @@ func newErasureFixture(t *testing.T) *erasureFixture {
 		testdb.Migrations(migrate.Module{Name: "buyer", Dir: buyer.Migrations()}),
 		testdb.Migrations(migrate.Module{Name: "procurement", Dir: Migrations()}),
 		testdb.Migrations(migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
-	f := &erasureFixture{t: t, d: d, jobs: &recordedJobs{}, media: media.NewFake(), now: epoch.Add(time.Hour)}
+	f := &erasureFixture{t: t, d: d, jobs: &recordedJobs{}, media: mediatest.NewFake(), now: epoch.Add(time.Hour)}
 	f.m = New(Deps{
 		DB: d, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: &fakeJobs{}, Enqueuer: f.jobs,
 		Events: events.NewBus(), Media: f.media, Parties: testParties(),

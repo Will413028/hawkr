@@ -19,7 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -282,7 +282,7 @@ func TestPurgeClearsOnlyPersonalFieldsAfterExactly180Days(t *testing.T) {
 	before := snapshot()
 
 	f.purgeAt(t, completedAt.Add(retention-time.Microsecond))
-	if !reflect.DeepEqual(snapshot(), before) || len(f.cleared) != 0 || f.media.IsDeleted(media.AssetFor("purge-claim")) {
+	if !reflect.DeepEqual(snapshot(), before) || len(f.cleared) != 0 || f.media.IsDeleted(mediatest.AssetFor("purge-claim")) {
 		t.Fatal("nothing may change before the 180 days are over")
 	}
 	f.purgeAt(t, completedAt.Add(retention))
@@ -316,7 +316,7 @@ func TestPurgeClearsOnlyPersonalFieldsAfterExactly180Days(t *testing.T) {
 		}
 	}
 	for _, token := range []string{"purge-claim", "purge-inspect", "label-" + id.String()} {
-		if !f.media.IsDeleted(media.AssetFor(token)) {
+		if !f.media.IsDeleted(mediatest.AssetFor(token)) {
 			t.Fatalf("%s must be released", token)
 		}
 	}

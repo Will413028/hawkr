@@ -32,8 +32,13 @@ const RescueStuckJobsAfter = 3 * time.Minute
 const softStopTimeout = 30 * time.Second
 
 type Client struct {
-	river *river.Client[pgx.Tx]
+	river   *river.Client[pgx.Tx]
+	discard bool
 }
+
+var errDiscardClient = errors.New("jobs：這個 client 不排工作")
+
+func NewDiscard() *Client { return &Client{discard: true} }
 
 func NewInsertOnly(d *db.DB) (*Client, error) {
 	c, err := river.NewClient(riverpgxv5.New(d.Pool()), &river.Config{Schema: Schema})
@@ -73,6 +78,9 @@ func (c *Client) Enqueue(ctx context.Context, args river.JobArgs, opts *river.In
 }
 
 func (c *Client) EnqueueReport(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) (bool, error) {
+	if c.discard {
+		return false, nil
+	}
 	var res *rivertype.JobInsertResult
 	var err error
 	if tx, ok := db.TxFrom(ctx); ok {
@@ -87,6 +95,9 @@ func (c *Client) EnqueueReport(ctx context.Context, args river.JobArgs, opts *ri
 }
 
 func (c *Client) EnqueueJob(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) (int64, error) {
+	if c.discard {
+		return 0, errDiscardClient
+	}
 	var res *rivertype.JobInsertResult
 	var err error
 	if tx, ok := db.TxFrom(ctx); ok {
@@ -101,6 +112,9 @@ func (c *Client) EnqueueJob(ctx context.Context, args river.JobArgs, opts *river
 }
 
 func (c *Client) JobState(ctx context.Context, jobID int64) (state rivertype.JobState, found bool, err error) {
+	if c.discard {
+		return "", false, errDiscardClient
+	}
 	var row *rivertype.JobRow
 	if tx, ok := db.TxFrom(ctx); ok {
 		row, err = c.river.JobGetTx(ctx, tx, jobID)
@@ -117,6 +131,9 @@ func (c *Client) JobState(ctx context.Context, jobID int64) (state rivertype.Job
 }
 
 func (c *Client) CancelJob(ctx context.Context, jobID int64) (state rivertype.JobState, found bool, err error) {
+	if c.discard {
+		return "", false, errDiscardClient
+	}
 	var row *rivertype.JobRow
 	if tx, ok := db.TxFrom(ctx); ok {
 		row, err = c.river.JobCancelTx(ctx, tx, jobID)
@@ -133,6 +150,9 @@ func (c *Client) CancelJob(ctx context.Context, jobID int64) (state rivertype.Jo
 }
 
 func (c *Client) Run(ctx context.Context) error {
+	if c.discard {
+		return errDiscardClient
+	}
 	if err := c.river.Start(context.WithoutCancel(ctx)); err != nil {
 		return fmt.Errorf("jobs：啟動：%w", err)
 	}

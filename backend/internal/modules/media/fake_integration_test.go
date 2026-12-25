@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -16,7 +17,7 @@ func inFakeTx(f *fixture, fn func(ctx context.Context) error) error {
 	return f.d.InTx(f.t.Context(), fn)
 }
 
-func fakeSecureAsset(t *testing.T, f *fixture, fake *media.Fake, token string) uuid.UUID {
+func fakeSecureAsset(t *testing.T, f *fixture, fake *mediatest.Fake, token string) uuid.UUID {
 	t.Helper()
 	var a media.ConfirmedAsset
 	err := inFakeTx(f, func(ctx context.Context) error {
@@ -32,7 +33,7 @@ func fakeSecureAsset(t *testing.T, f *fixture, fake *media.Fake, token string) u
 
 func TestFakeCopyToSecureRefusesNonPublicSourcesAndReportsStatus(t *testing.T) {
 	f := setup(t)
-	fake := media.NewFake()
+	fake := mediatest.NewFake()
 	secure := fakeSecureAsset(t, f, fake, "s1")
 	err := inFakeTx(f, func(ctx context.Context) error {
 		_, err := fake.CopyToSecure(ctx, owner, secure)

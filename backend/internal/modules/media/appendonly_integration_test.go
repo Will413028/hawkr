@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/lockorder"
@@ -56,7 +57,7 @@ func recordedModule(t *testing.T, f *fixture) (*media.Module, *db.DB, *sqlRecord
 	}
 	t.Cleanup(d.Close)
 	m := media.New(media.Deps{
-		DB: d, Jobs: f.jobs, Store: f.store, NewID: uuid.NewV7, Now: f.clock.Now, Keyring: f.keyring,
+		DB: d, Jobs: f.jobs, Store: mediatest.NewStore(f.store), NewID: uuid.NewV7, Now: f.clock.Now, Keyring: f.keyring,
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	return m, d, rec

@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/storage"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -38,7 +39,7 @@ func mustKeyring(t *testing.T, s string) *media.Keyring {
 
 func (f *fixture) withKeyring(ring *media.Keyring) *media.Module {
 	return media.New(media.Deps{
-		DB: f.d, Jobs: f.jobs, Store: f.store, NewID: uuid.NewV7, Now: f.clock.Now, Keyring: ring,
+		DB: f.d, Jobs: f.jobs, Store: mediatest.NewStore(f.store), NewID: uuid.NewV7, Now: f.clock.Now, Keyring: ring,
 	})
 }
 

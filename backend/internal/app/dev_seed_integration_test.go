@@ -19,12 +19,14 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -33,7 +35,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -73,7 +74,7 @@ func devSeedEnv(t *testing.T) *db.DB {
 			t.Fatal(err)
 		}
 	}
-	identityModule := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: events.NewBus(), Now: time.Now})
+	identityModule := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: time.Now})
 	for _, id := range []int64{9, 4} {
 		if err := identityModule.GrantRole(ctx, identity.GrantRoleInput{AccountID: id, Role: identity.RoleSeller}); err != nil {
 			t.Fatal(err)
@@ -110,8 +111,8 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
 	ctx := context.Background()
 	bus := events.NewBus()
 	clock := time.Now
-	identityModule := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: clock})
-	buyerModule := buyer.New(buyer.Deps{DB: d, Events: bus, Media: media.NewFake(), Now: clock})
+	identityModule := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock})
+	buyerModule := buyer.New(buyer.Deps{DB: d, Events: bus, Media: mediatest.NewFake(), Now: clock})
 	if err := buyerModule.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: "測試帳號"}); err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +150,7 @@ func recordSeedProductView(t *testing.T, d *db.DB, storeID int64) {
 	events.Subscribe(bus, func(context.Context, catalog.ProductCreated) error { return nil })
 	products := catalog.NewWithPorts(withScreenStubs(catalog.Ports{
 		StoreAccounts: partyfixture.DB(d).Stores,
-		DB:            d, NewID: uuid.NewV7, Now: time.Now, Media: media.NewFake(), Events: bus, Restock: seedRestock{}, Jobs: discardJobs{},
+		DB:            d, NewID: uuid.NewV7, Now: time.Now, Media: mediatest.NewFake(), Events: bus, Restock: seedRestock{}, Jobs: discardJobs{},
 		HasActiveMeasure: noCatalogSeller{}.hasActive, HasOpenMatchReview: noCatalogSeller{}.hasOpenReview, ShippingFeeConfigured: noCatalogSeller{}.shippingFeeConfigured,
 	}))
 	product, err := products.CreateProduct(ctx, storeID, media.Uploader{ID: 9}, catalog.ProductInput{

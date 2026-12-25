@@ -5,11 +5,12 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 )
 
 func TestFakeImageFingerprintsCopiesSourceFingerprint(t *testing.T) {
-	fake := media.NewFake()
+	fake := mediatest.NewFake()
 	source := uuid.New()
 	var hash pdq.Hash
 	hash[0] = 37
@@ -19,11 +20,11 @@ func TestFakeImageFingerprintsCopiesSourceFingerprint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := fake.ImageFingerprints(t.Context(), nil, []uuid.UUID{media.AssetFor(copyResult.Token)})
+	got, err := fake.ImageFingerprints(t.Context(), nil, []uuid.UUID{mediatest.AssetFor(copyResult.Token)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got[media.AssetFor(copyResult.Token)] != want {
+	if got[mediatest.AssetFor(copyResult.Token)] != want {
 		t.Fatalf("複製後指紋 = %+v，預期 %+v", got, want)
 	}
 }

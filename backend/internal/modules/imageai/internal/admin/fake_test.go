@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"slices"
 	"strings"
 	"testing"
@@ -191,7 +192,7 @@ func (a *fakeAudit) Record(ctx context.Context, e adminaudit.Entry) error {
 }
 
 func assetOf(name string) uuid.UUID {
-	return media.AssetFor(name)
+	return mediatest.AssetFor(name)
 }
 
 type fakeMedia struct {

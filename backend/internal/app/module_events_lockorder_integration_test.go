@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
@@ -93,8 +94,8 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	now := time.Now().UTC()
 	clock := func() time.Time { return now }
 	accounts := identity.New(identity.Deps{Jobs: queue, DB: d, Events: bus, Now: clock, Logger: logger})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: media.NewFake(), Now: clock, Logger: logger})
-	med := media.NewFake()
+	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: mediatest.NewFake(), Now: clock, Logger: logger})
+	med := mediatest.NewFake()
 	contentMatch := contentmatch.New(d, clock, uuid.NewV7)
 	audit := adminaudit.New(d, clock)
 	calendar := bizcalendar.New(d, audit)

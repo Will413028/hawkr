@@ -26,9 +26,11 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
@@ -98,8 +100,8 @@ func setup(t *testing.T) *fixture {
 	}
 	fixture.media = media.New(media.Deps{
 		DB:      database,
-		Jobs:    fixture.jobs,
-		Store:   media.NewMemoryStore(),
+		Jobs:    jobs.NewDiscard(),
+		Store:   mediatest.NewMemoryStore().ObjectStore(),
 		Keyring: testKeyring(t),
 		NewID:   uuid.NewV7,
 		Now:     func() time.Time { return fixture.now },

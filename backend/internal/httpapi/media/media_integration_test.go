@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
@@ -65,7 +66,7 @@ func start(t *testing.T) *stack {
 	}
 	clk := &clock{t: time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	m := media.New(media.Deps{DB: d, Jobs: jc, Store: media.NewMemoryStore(), NewID: uuid.NewV7, Now: clk.Now, Logger: log})
+	m := media.New(media.Deps{DB: d, Jobs: jc, Store: mediatest.NewMemoryStore().ObjectStore(), NewID: uuid.NewV7, Now: clk.Now, Logger: log})
 	path, handler := mediav1alpha1connect.NewMediaAppServiceHandler(httpmedia.NewApp(m, nil, log), connect.WithInterceptors(rpc.NewInterceptor(log)))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {

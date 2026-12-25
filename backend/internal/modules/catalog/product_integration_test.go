@@ -21,6 +21,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -37,7 +38,7 @@ type productFixture struct {
 	m     *Module
 	rn    *recordingNotifier
 	bus   *events.Bus
-	media *media.Fake
+	media *mediatest.Fake
 	ct    context.Context
 	mu    sync.Mutex
 	now   time.Time
@@ -58,7 +59,7 @@ func newProductFixture(t *testing.T) *productFixture {
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: "catalog", Dir: Migrations()},
 	))
-	f := &productFixture{t: t, d: d, ct: context.Background(), media: media.NewFake(), now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
+	f := &productFixture{t: t, d: d, ct: context.Background(), media: mediatest.NewFake(), now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 	f.rn = &recordingNotifier{}
 	f.jobs = &recordedJobs{}
 	f.open = map[uuid.UUID]bool{}
@@ -427,7 +428,7 @@ func TestImagesConfirmedInTheWriteAndMarkedDeletedWhenRemoved(t *testing.T) {
 		{Kind: BlockImage, Image: &Image{Token: "d1", Alt: "細節"}},
 	}
 	p := f.create(storeID, acct, in)
-	g1, g2, d1 := media.AssetFor("g1"), media.AssetFor("g2"), media.AssetFor("d1")
+	g1, g2, d1 := mediatest.AssetFor("g1"), mediatest.AssetFor("g2"), mediatest.AssetFor("d1")
 	if len(p.Gallery) != 2 || p.Gallery[0].AssetID != g1 || p.Description[1].Image.AssetID != d1 || p.Description[1].Image.Alt != "細節" {
 		t.Fatalf("%+v", p)
 	}
@@ -947,7 +948,7 @@ func TestDeleteProductMakesItsSkusUndeductibleButRestorable(t *testing.T) {
 }
 
 type confirmProbe struct {
-	*media.Fake
+	*mediatest.Fake
 	f         *productFixture
 	productID uuid.UUID
 	calls     int

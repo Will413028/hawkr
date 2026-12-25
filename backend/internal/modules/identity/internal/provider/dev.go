@@ -10,13 +10,11 @@ import (
 	"github.com/lestrrat-go/jwx/v3/jwa"
 	"github.com/lestrrat-go/jwx/v3/jws"
 	"github.com/lestrrat-go/jwx/v3/jwt"
-
-	"github.com/Will413028/hawkr/backend/internal/modules/identity/internal/model"
 )
 
 type DevAuth struct {
 	key    *rsa.PrivateKey
-	admins model.AdminVerifier
+	admins *AdminVerifier
 	now    func() time.Time
 }
 
@@ -34,7 +32,7 @@ func NewDevAuth(key *rsa.PrivateKey) (*DevAuth, error) {
 	return &DevAuth{key: key, admins: admins, now: time.Now}, nil //nolint:forbidigo // assigns the clock dependency without calling it
 }
 
-func (d *DevAuth) Admins() model.AdminVerifier { return d.admins }
+func (d *DevAuth) Admins() *AdminVerifier { return d.admins }
 
 const devTokenTTL = 24 * time.Hour
 

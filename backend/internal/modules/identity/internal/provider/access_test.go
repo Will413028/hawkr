@@ -88,7 +88,7 @@ func TestDevAdminUsesAccessClaims(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := dev.Admins().(accessVerifier); !ok {
+	if _, ok := dev.Admins().impl.(accessVerifier); !ok {
 		t.Fatal("dev admin 必須使用 Access verifier")
 	}
 	token, err := dev.AdminToken("dev_ops")

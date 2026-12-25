@@ -50,6 +50,16 @@ func TestConvertedModulesHaveNoUnusedDependencyEdges(t *testing.T) {
 	}
 }
 
+func TestModulePackageVariablesDoNotCollectDependencies(t *testing.T) {
+	problems, err := ModulePackageVarAssignments(t.Context(), moduleRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range problems {
+		t.Error(p)
+	}
+}
+
 func TestOnlyListedFilesBuildModulesFromPorts(t *testing.T) {
 	root := moduleRoot(t)
 	var users []string
@@ -81,6 +91,13 @@ func TestOnlyListedFilesBuildModulesFromPorts(t *testing.T) {
 				for _, p := range problems {
 					t.Error(p)
 				}
+			}
+			problems, err := TestDoubleImportProblems(rel, src)
+			if err != nil {
+				return err
+			}
+			for _, p := range problems {
+				t.Error(p)
 			}
 			uses, err := UsesTestPorts(rel, src)
 			if uses {

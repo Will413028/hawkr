@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -151,7 +152,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 	accounts := sellerfixture.NewIdentity(d, bus, nil, clock, logger)
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	med := media.NewFake()
+	med := mediatest.NewFake()
 	audit := adminaudit.New(d, clock)
 	calendar := bizcalendar.New(d, audit)
 	for _, y := range years {

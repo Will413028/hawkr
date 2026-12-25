@@ -38,6 +38,7 @@ const (
 	layerLegacy
 	layerHTTPAPI
 	layerArch
+	layerTestDouble
 	layerUnknown
 )
 
@@ -78,6 +79,9 @@ func locate(importPath string) location {
 		case 3:
 			return location{layer: layerModuleAPI, module: parts[2]}
 		default:
+			if parts[3] == parts[2]+"test" {
+				return location{layer: layerTestDouble, module: parts[2]}
+			}
 			return location{layer: layerModuleImpl, module: parts[2]}
 		}
 	}
@@ -195,6 +199,12 @@ func ValidateInternalGraphs(graphs map[string]InternalGraph) []string {
 }
 
 func forbidden(from, to location, deps map[string][]string) string {
+	if from.layer == layerTestDouble {
+		from.layer = layerModuleImpl
+	}
+	if to.layer == layerTestDouble {
+		to.layer = layerModuleAPI
+	}
 	switch from.layer {
 	case layerCmd, layerArch:
 		return ""
@@ -206,7 +216,7 @@ func forbidden(from, to location, deps map[string][]string) string {
 		switch to.layer {
 		case layerPlatform, layerModuleAPI, layerLegacy, layerHTTPAPI:
 			return ""
-		case layerExternal, layerCmd, layerCmdHawkr, layerApp, layerModuleImpl, layerArch, layerUnknown:
+		case layerExternal, layerCmd, layerCmdHawkr, layerApp, layerModuleImpl, layerArch, layerTestDouble, layerUnknown:
 			return "internal/app 只能依賴 platform、模組公開 API、legacy 與 httpapi"
 		}
 	case layerPlatform:
@@ -228,7 +238,7 @@ func forbidden(from, to location, deps map[string][]string) string {
 				return fmt.Sprintf("依賴表不允許模組 %s 依賴 %s", from.module, to.module)
 			}
 			return ""
-		case layerExternal, layerCmd, layerCmdHawkr, layerApp, layerLegacy, layerHTTPAPI, layerArch, layerUnknown:
+		case layerExternal, layerCmd, layerCmdHawkr, layerApp, layerLegacy, layerHTTPAPI, layerArch, layerTestDouble, layerUnknown:
 			return "模組只能依賴 platform 與依賴表允許的模組"
 		default:
 			return "模組只能依賴 platform 與依賴表允許的模組"
@@ -241,7 +251,7 @@ func forbidden(from, to location, deps map[string][]string) string {
 		if to.layer != layerPlatform && to.layer != layerModuleAPI && to.layer != layerLegacy && to.layer != layerHTTPAPI {
 			return "httpapi 只能依賴 platform、模組的公開 API、legacy 與 httpapi"
 		}
-	case layerExternal, layerUnknown:
+	case layerExternal, layerTestDouble, layerUnknown:
 	}
 	return ""
 }

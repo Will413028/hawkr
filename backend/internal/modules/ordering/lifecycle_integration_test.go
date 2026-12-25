@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/fulfillment"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering/internal/lifecycle"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -48,7 +49,7 @@ func (noopPaymentOwners) ContactEmail(context.Context, int64) (sellerfixture.Con
 }
 
 type lifecycleFixture struct {
-	media     *media.Fake
+	media     *mediatest.Fake
 	charge    *payment.ChargeFake
 	workspace *recordingWorkspace
 	t         *testing.T
@@ -106,7 +107,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	accounts := sellerfixture.NewIdentity(d, f.bus, nil, clock, logger)
 	buyers := buyer.New(buyer.Deps{DB: d, Events: f.bus, Now: clock, Logger: logger})
 	events.Subscribe(f.bus, buyers.OnAccountCreated)
-	med := media.NewFake()
+	med := mediatest.NewFake()
 	audit := adminaudit.New(d, clock)
 	calendar := bizcalendar.New(d, audit)
 	for _, y := range years {

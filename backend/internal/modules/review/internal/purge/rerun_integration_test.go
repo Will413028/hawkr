@@ -13,6 +13,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -54,7 +55,7 @@ func TestPurgeBatchCountsNothingWhenTheRerunFindsTheReviewsDeleted(t *testing.T)
 		VALUES ($1, 'N1', $2, 7, 8, $3, 5, 'sku', 100, $4, 'TWD')`, uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), now); err != nil {
 		t.Fatal(err)
 	}
-	s := purge.New(purge.Deps{DB: d, Jobs: noJobs{}, Media: media.NewFake(), Stores: ownStores{}, Buyers: ownBuyers{}, Parties: partyfixture.Each(ownBuyers{}.AccountIDByBuyerID, func(_ context.Context, id int64) (int64, error) { return id + 1000, nil }), NewID: uuid.NewV7, Now: func() time.Time { return now }})
+	s := purge.New(purge.Deps{DB: d, Jobs: noJobs{}, Media: mediatest.NewFake(), Stores: ownStores{}, Buyers: ownBuyers{}, Parties: partyfixture.Each(ownBuyers{}.AccountIDByBuyerID, func(_ context.Context, id int64) (int64, error) { return id + 1000, nil }), NewID: uuid.NewV7, Now: func() time.Time { return now }})
 	testdb.BetweenAttempts(t, d, "review.reviews", "40001", func() {
 		if n, err := s.PurgeBatchForTest(ctx, 7); err != nil || n != 1 {
 			t.Errorf("另一個 worker 應刪掉這一則：%d %v", n, err)

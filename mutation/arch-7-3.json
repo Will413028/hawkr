@@ -87,8 +87,8 @@
       "file": "backend/internal/arch/deptypes.go",
       "old": "if errorReceiver && sig.Params().Len() == 1",
       "new": "if sig.Params().Len() == 1",
-      "test": "internal/arch ^TestCheckDependencyTypesRejectsEveryOpaqueShape$/^Is_的接收者不是錯誤型別$",
-      "why": "Is／As 不看接收者，任何型別都能靠這個方法名收 error"
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsEveryOpaqueShape$/^As_的接收者不是錯誤型別$",
+      "why": "As 不看接收者，任何型別都能靠這個方法名收 any"
     },
     {
       "id": "object-allows-embedded-fields",

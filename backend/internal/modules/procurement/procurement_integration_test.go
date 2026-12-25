@@ -18,7 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -489,7 +489,7 @@ func TestErasingABuyerRemovesBuyerDataAndAnonymizesPublishedRecords(t *testing.T
 	unfinishedPreview(ctx, t, d, published)
 	bystander := seed(ctx, t, q, 42, true)
 	exec(ctx, t, d, `INSERT INTO procurement.deleted_run_keys (buyer_id, client_request_id, deleted_at) VALUES (41, $1, $3), (42, $2, $3)`, id(), id(), epoch)
-	m := New(Deps{DB: d, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake(), Parties: testParties()})
+	m := New(Deps{DB: d, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties()})
 
 	deleteBuyer := func() error {
 		return m.retention.Erase(ctx, 41)
@@ -553,7 +553,7 @@ func TestErasingABuyerIsAtomicWhenALaterStepFails(t *testing.T) {
 		CREATE TRIGGER fail_usage_delete BEFORE DELETE ON procurement.usage FOR EACH ROW EXECUTE FUNCTION procurement.fail_usage_delete();`); err != nil {
 		t.Fatal(err)
 	}
-	m := New(Deps{DB: d, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake(), Parties: testParties()})
+	m := New(Deps{DB: d, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties()})
 	err := m.retention.Erase(ctx, 51)
 	if err == nil {
 		t.Fatal("注入的失敗要讓清除回錯")
@@ -678,7 +678,7 @@ func TestErasingABuyerDeletesRunsBeforeAnonymizingPublications(t *testing.T) {
 	if _, err := d.Pool().Exec(ctx, `INSERT INTO procurement.agent_run_events (run_id, seq, event_type, occurred_at, created_at) VALUES ($1, 1, 'text', $2, $2)`, c.run, epoch); err != nil {
 		t.Fatal(err)
 	}
-	m := New(Deps{DB: d, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake(), Parties: testParties()})
+	m := New(Deps{DB: d, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties()})
 	if err := m.retention.Erase(ctx, 51); err != nil {
 		t.Fatal(err)
 	}

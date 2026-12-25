@@ -46,7 +46,7 @@ type Deps struct {
 	Logger *slog.Logger
 
 	Audit *adminaudit.Log
-	Jobs  jobs.Enqueuer
+	Jobs  *jobs.Client
 }
 
 type Role = model.Role
@@ -58,10 +58,6 @@ type Principal = model.Principal
 type Authenticated = model.Authenticated
 
 type AdminIdentity = model.AdminIdentity
-
-type AdminVerifier = model.AdminVerifier
-
-type Providers = model.Providers
 
 type Account = model.Account
 
@@ -182,13 +178,20 @@ type Module struct {
 	login   *login.Service
 }
 
+func queueOf(c *jobs.Client) jobs.Enqueuer {
+	if c == nil {
+		return nil
+	}
+	return c
+}
+
 func New(d Deps) *Module {
 	if d.Audit == nil && d.DB != nil && d.Now != nil {
 		d.Audit = adminaudit.New(d.DB, d.Now)
 	}
 	a := account.New(account.Deps{
 		DB: d.DB, Events: d.Events,
-		Now: d.Now, Logger: d.Logger, Audit: d.Audit, Jobs: d.Jobs,
+		Now: d.Now, Logger: d.Logger, Audit: d.Audit, Jobs: queueOf(d.Jobs),
 	})
 	sess := session.New(session.Deps{DB: d.DB, Now: d.Now, Logger: d.Logger})
 	return &Module{
@@ -197,7 +200,7 @@ func New(d Deps) *Module {
 		login:   login.New(login.Deps{DB: d.DB, Events: d.Events, Sessions: sess, Now: d.Now, Logger: d.Logger}),
 		admin:   admin.New(admin.Deps{DB: d.DB, Events: d.Events, Now: d.Now, Logger: d.Logger}),
 		auth: auth.New(auth.Deps{
-			DB: d.DB, Sessions: sess, Admin: d.Providers.Admin,
+			DB: d.DB, Sessions: sess, Admin: adminOf(d.Providers.Admin),
 			Now: d.Now, Logger: d.Logger,
 		}),
 	}

@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -48,7 +49,7 @@ type visibilityFixture struct {
 	bus     *events.Bus
 	catalog *catalog.Module
 	seller  *seller.Module
-	media   *media.Fake
+	media   *mediatest.Fake
 	now     time.Time
 	seq     int
 }
@@ -74,7 +75,7 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	f := &visibilityFixture{t: t, d: d, bus: bus, now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 	clock := func() time.Time { return f.now }
-	f.media = media.NewFake()
+	f.media = mediatest.NewFake()
 	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	audit := adminaudit.New(d, clock)
@@ -999,7 +1000,7 @@ func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
 		t.Fatal(err)
 	}
 	realMedia := media.New(media.Deps{
-		DB: f.d, Jobs: queue, Store: media.NewMemoryStore(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Keyring: keyring,
+		DB: f.d, Jobs: queue, Store: mediatest.NewMemoryStore().ObjectStore(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Keyring: keyring,
 	})
 	var pngData bytes.Buffer
 	if err := png.Encode(&pngData, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {

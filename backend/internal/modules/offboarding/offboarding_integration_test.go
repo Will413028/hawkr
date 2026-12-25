@@ -15,10 +15,10 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
-	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 
 	"github.com/riverqueue/river"
 
@@ -153,7 +153,7 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	bus := events.NewBus()
 	queue := &testQueue{}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	id := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	b := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: sellerfixture.NewFakeMedia(), Now: time.Now, Logger: log})
 	events.Subscribe(bus, b.OnAccountErasable)
 	kycMAC := sealtest.MAC(t)

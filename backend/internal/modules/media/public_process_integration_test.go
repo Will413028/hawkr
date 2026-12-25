@@ -15,6 +15,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/storage"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
@@ -22,7 +23,7 @@ const geoMarker = "GPS-25.0330N-121.5654E-SERIAL-A1B2C3"
 
 func realModule(f *fixture) {
 	f.m = media.New(media.Deps{
-		DB: f.d, Jobs: f.jobs, Store: f.store, NewID: uuid.NewV7, Now: f.clock.Now,
+		DB: f.d, Jobs: f.jobs, Store: mediatest.NewStore(f.store), NewID: uuid.NewV7, Now: f.clock.Now,
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 }

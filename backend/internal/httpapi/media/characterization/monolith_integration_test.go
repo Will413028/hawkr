@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
@@ -76,7 +77,7 @@ func monolith(t *testing.T) *connectDriver {
 		t.Fatal(err)
 	}
 	mediaModule := media.New(media.Deps{
-		DB: d, Jobs: jc, Store: media.NewMemoryStore(), NewID: uuid.NewV7, Now: time.Now, Logger: log, Keyring: keyring,
+		DB: d, Jobs: jc, Store: mediatest.NewMemoryStore().ObjectStore(), NewID: uuid.NewV7, Now: time.Now, Logger: log, Keyring: keyring,
 	})
 	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{},
 		Ready: d.Ping, Identity: id, Delegation: del, Media: mediaModule, Logger: log,

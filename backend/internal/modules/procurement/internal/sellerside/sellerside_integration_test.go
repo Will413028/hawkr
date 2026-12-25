@@ -18,7 +18,7 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
@@ -961,6 +961,6 @@ func (acceptedJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) e
 
 func (f *fixture) stopper() *retention.Service {
 	return retention.New(retention.Deps{
-		Parties: partyfixture.DB(f.d), DB: f.d, Media: media.NewFake(), Jobs: acceptedJobs{}, Canceller: run.Canceller{DB: f.d}, Now: func() time.Time { return f.now },
+		Parties: partyfixture.DB(f.d), DB: f.d, Media: mediatest.NewFake(), Jobs: acceptedJobs{}, Canceller: run.Canceller{DB: f.d}, Now: func() time.Time { return f.now },
 	})
 }

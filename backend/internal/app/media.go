@@ -28,16 +28,13 @@ type mediaPort interface {
 	ImageFingerprints(context.Context, db.DBTX, []uuid.UUID) (map[uuid.UUID]media.ImageFingerprint, error)
 }
 
-var (
-	_ mediaPort = (*media.Module)(nil)
-	_ mediaPort = (*media.Fake)(nil)
-)
+var _ mediaPort = (*media.Module)(nil)
 
 func readMedia(e *config.Env) mediaSettings {
 	return mediaSettings{store: media.StoreConfigFromEnv(e), keks: e.String("MEDIA_KEKS")}
 }
 
-func newMedia(s mediaSettings, d *db.DB, jc jobs.Enqueuer, log *slog.Logger) (*media.Module, error) {
+func newMedia(s mediaSettings, d *db.DB, jc *jobs.Client, log *slog.Logger) (*media.Module, error) {
 	store, err := media.OpenStore(s.store)
 	if err != nil {
 		return nil, err
@@ -45,7 +42,7 @@ func newMedia(s mediaSettings, d *db.DB, jc jobs.Enqueuer, log *slog.Logger) (*m
 	return newMediaWithStore(s, store, d, jc, log)
 }
 
-func newMediaWithStore(s mediaSettings, store media.ObjectStore, d *db.DB, jc jobs.Enqueuer, log *slog.Logger) (*media.Module, error) {
+func newMediaWithStore(s mediaSettings, store *media.ObjectStore, d *db.DB, jc *jobs.Client, log *slog.Logger) (*media.Module, error) {
 	keyring, err := media.ParseKeyring(s.keks)
 	if err != nil {
 		return nil, err

@@ -60,15 +60,13 @@ type (
 
 	ConfirmedAsset = upload.ConfirmedAsset
 
-	ProcessFunc = upload.ProcessFunc
-
 	ProcessInput = upload.ProcessInput
 
 	ProcessResult = upload.ProcessResult
 
 	GCResult = reclaim.Result
 
-	ObjectStore = storage.Store
+	ObjectStore = storage.Supplier
 )
 
 type ImageFingerprint = upload.ImageFingerprint
@@ -124,12 +122,12 @@ type StoreConfig = storage.Config
 
 func StoreConfigFromEnv(e *config.Env) StoreConfig { return storage.ConfigFromEnv(e) }
 
-func OpenStore(cfg StoreConfig) (ObjectStore, error) {
+func OpenStore(cfg StoreConfig) (*ObjectStore, error) {
 	s, err := storage.New(cfg)
 	if err != nil {
 		return nil, err
 	}
-	return s, nil
+	return storage.Wrap(s), nil
 }
 
 func Queues() map[string]int { return map[string]int{ProcessQueue: ProcessQueueWorkers} }
@@ -147,11 +145,9 @@ func Permanent(reason RejectReason, err error) error { return model.Permanent(re
 
 type Deps struct {
 	DB   *db.DB
-	Jobs jobs.Enqueuer
+	Jobs *jobs.Client
 
-	Store ObjectStore
-
-	Process ProcessFunc
+	Store *ObjectStore
 
 	NewID func() uuid.UUID
 
@@ -167,17 +163,26 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
+	return newModule(d, nil)
+}
+
+func newModule(d Deps, process upload.ProcessFunc) *Module {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}
-	if d.Process == nil && d.Store != nil {
-		d.Process = upload.NewProcessor(d.Store)
+	var queue jobs.Enqueuer
+	if d.Jobs != nil {
+		queue = d.Jobs
+	}
+	store := storage.Of(d.Store)
+	if process == nil && store != nil {
+		process = upload.NewProcessor(store)
 	}
 	return &Module{
 		upload: upload.New(upload.Deps{
-			DB: d.DB, Jobs: d.Jobs, Store: d.Store, Process: d.Process, NewID: d.NewID, Now: d.Now, Logger: d.Logger, Keyring: d.Keyring,
+			DB: d.DB, Jobs: queue, Store: store, Process: process, NewID: d.NewID, Now: d.Now, Logger: d.Logger, Keyring: d.Keyring,
 		}),
-		reclaim: reclaim.New(reclaim.Deps{DB: d.DB, Store: d.Store, Now: d.Now, Logger: d.Logger}),
+		reclaim: reclaim.New(reclaim.Deps{DB: d.DB, Store: store, Now: d.Now, Logger: d.Logger}),
 	}
 }
 

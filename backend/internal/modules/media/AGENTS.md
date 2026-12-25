@@ -16,9 +16,9 @@ schema `media`（`db/schema.sql`）：`assets`（列上 `state` 只記物理生�
 
 ## 模組內部結構
 
-- 根套件以別名公開 `internal/model`；`fake.go` 是記憶體內 `media.NewFake`（擁有者模組的替身）與 `MemoryStore`；`confirm_fields.go` 是擁有者確認 token 的共用函式。
+- 根套件以別名公開 `internal/model`；替身 `Fake`、`MemoryStore` 在 `mediatest/`；`confirm_fields.go` 是擁有者確認 token 的共用函式。
 - 依賴 libvips（`vipsgen`）：CI 裝 `libvips-dev`，本機 `brew install vips`。新增直接依賴先經同意。
-- 組裝點（`internal/app`）提供 `ObjectStore`（`MEDIA_STORAGE`，缺設定啟動失敗，不退回 fake）、`media.ParseKeyring(MEDIA_KEKS)`，並把 `media.Queues()` 經 `workerQueues` 併入 worker（queue 重名啟動失敗）；模組不讀環境。
+- 組裝點（`internal/app`）提供 `*ObjectStore`（`MEDIA_STORAGE`，缺設定啟動失敗，不退回 fake）、`media.ParseKeyring(MEDIA_KEKS)`，並把 `media.Queues()` 經 `workerQueues` 併入 worker（queue 重名啟動失敗）；模組不讀環境。
 - 依賴圖唯一來源：`internal/arch/modules.go` 的 `InternalDependencies`。
 - 內部直接寫入（B1-D14）：`PutSecure`、`PutPublic` 建 `READY` 暫存並回 token，不變量見 `internal/upload/AGENTS.md`。
 

@@ -10,7 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -42,7 +42,7 @@ func TestRetiredStoreProductsSoftDeletedAndTheirImagesMarkedDeleted(t *testing.T
 		}
 	}
 	for _, a := range []string{"r1", "r2"} {
-		if !f.media.IsDeleted(media.AssetFor(a)) {
+		if !f.media.IsDeleted(mediatest.AssetFor(a)) {
 			t.Fatalf("image %s of a retired store's product is not marked deleted", a)
 		}
 	}

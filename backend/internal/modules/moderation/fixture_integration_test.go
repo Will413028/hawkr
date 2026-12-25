@@ -17,6 +17,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/riverqueue/river"
@@ -36,7 +37,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -175,13 +175,13 @@ func setup(t *testing.T) *fixture {
 	q := &testQueue{}
 	f.jobs = q
 	f.objects = sellerfixture.NewMemoryStore()
-	fm, err := sellerfixture.NewMedia(d, q, f.objects, f.clock, log)
+	fm, err := sellerfixture.NewMedia(d, jobs.NewDiscard(), f.objects, f.clock, log)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.media = fm
 	owner := ownerMedia{m: fm}
-	f.identity = sellerfixture.NewIdentity(d, bus, jobsfixture.Discard{}, f.clock, log)
+	f.identity = sellerfixture.NewIdentity(d, bus, jobs.NewDiscard(), f.clock, log)
 	f.buyer = buyer.New(buyer.Deps{DB: d, Events: bus, Media: owner, Jobs: q, Now: f.clock, Logger: log})
 	f.seller = seller.New(seller.Deps{Parties: partyfixture.DB(d), KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: f.identity, Media: owner, ProductStores: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: log,
 		Payment: sellerfixture.NewPayment(d, bus, q, f.clock, log)})

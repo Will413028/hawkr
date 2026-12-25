@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -64,7 +65,7 @@ func newCatalogBuyerFixture(t *testing.T) *catalogBuyerFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.catalog = newCatalogWithoutSeller(d, bus, media.NewFake(), f.buyers, jc, now)
+	f.catalog = newCatalogWithoutSeller(d, bus, mediatest.NewFake(), f.buyers, jc, now)
 	subscribeCatalogFavorites(bus, f.catalog)
 	f.storeID = f.seedExposableStore()
 	return f

@@ -29,9 +29,22 @@ type (
 
 func NewAppLogin(cfg AppLoginConfig) (*AppLogin, error) { return provider.NewAppLogin(cfg) }
 
-func NewAccess(cfg AccessConfig) (AdminVerifier, error) { return provider.NewAccess(cfg) }
+type AdminVerifier = provider.AdminVerifier
 
-func NewDevAdmin(key *rsa.PublicKey, now func() time.Time) (AdminVerifier, error) {
+type Providers struct {
+	Admin *AdminVerifier
+}
+
+func adminOf(v *AdminVerifier) model.AdminVerifier {
+	if !v.Configured() {
+		return nil
+	}
+	return v
+}
+
+func NewAccess(cfg AccessConfig) (*AdminVerifier, error) { return provider.NewAccess(cfg) }
+
+func NewDevAdmin(key *rsa.PublicKey, now func() time.Time) (*AdminVerifier, error) {
 	return provider.NewDevAdmin(key, now)
 }
 

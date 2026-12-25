@@ -58,9 +58,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 )
 
 var pg *testdb.Server
@@ -79,7 +79,7 @@ type fixture struct {
 }
 
 type options struct {
-	access identity.AdminVerifier
+	access *identity.AdminVerifier
 	legacy http.Handler
 }
 
@@ -101,7 +101,7 @@ func setup(t *testing.T, o options) *fixture {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	bus := events.NewBus()
 	m := identity.New(identity.Deps{
-		Jobs: jobsfixture.Discard{},
+		Jobs: jobs.NewDiscard(),
 		DB:   d, Events: bus, Providers: providers,
 		Now: time.Now, Logger: log,
 	})

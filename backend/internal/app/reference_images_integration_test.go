@@ -10,7 +10,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -83,7 +83,7 @@ func (w *quoteWorld) wantImages(kept, deleted int) {
 func (w *quoteWorld) wantAssets(deleted bool, tokens ...string) {
 	w.t.Helper()
 	for _, token := range tokens {
-		if got := w.media.IsDeleted(media.AssetFor(token)); got != deleted {
+		if got := w.media.IsDeleted(mediatest.AssetFor(token)); got != deleted {
 			w.t.Fatalf("media 資產 %q 刪除標記 = %v，要 %v", token, got, deleted)
 		}
 	}
@@ -129,7 +129,7 @@ func TestReferenceImagesOfAnAcceptedRequestAreKept(t *testing.T) {
 	w.deleteBuyer()
 	w.wantImages(1, 0)
 	w.wantAssets(true, "first")
-	if n := w.count("procurement.request_reference_images WHERE request_id = $1 AND public_withdrawn AND asset_id <> $2", w.requestID, media.AssetFor("first")); n != 1 {
+	if n := w.count("procurement.request_reference_images WHERE request_id = $1 AND public_withdrawn AND asset_id <> $2", w.requestID, mediatest.AssetFor("first")); n != 1 {
 		t.Fatal("公開圖下架後，有成交的需求要留著私有副本")
 	}
 }

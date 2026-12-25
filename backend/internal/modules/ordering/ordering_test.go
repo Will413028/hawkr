@@ -13,7 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -129,7 +129,7 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 			Cart:     stubCart{},
 			Coupon:   stubCoupon{},
 			Payments: stubPayments{},
-			Media:    media.NewFake(),
+			Media:    mediatest.NewFake(),
 			Events:   events.NewBus(),
 			NewID:    uuid.NewV7,
 			Now:      time.Now,

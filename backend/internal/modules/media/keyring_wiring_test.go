@@ -1,27 +1,22 @@
 package media_test
 
 import (
-	"context"
 	"errors"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/riverqueue/river"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/internal/storage"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
-
-type noJobs struct{}
-
-func (noJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
 
 func wiringDeps(ring *media.Keyring) media.Deps {
 	return media.Deps{
-		DB: &db.DB{}, Jobs: noJobs{}, Store: storage.NewFake(), NewID: uuid.NewV7, Now: time.Now, Keyring: ring,
+		DB: &db.DB{}, Jobs: jobs.NewDiscard(), Store: mediatest.NewStore(storage.NewFake()), NewID: uuid.NewV7, Now: time.Now, Keyring: ring,
 	}
 }
 

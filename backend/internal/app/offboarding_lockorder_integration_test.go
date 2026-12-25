@@ -19,7 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -83,13 +83,13 @@ type offboardingWiring struct {
 	deletion *offboarding.Module
 }
 
-func newOffboardingWiring(t *testing.T, d *db.DB, bus *events.Bus, queue jobs.ReportingEnqueuer, med interface {
+func newOffboardingWiring(t *testing.T, d *db.DB, bus *events.Bus, queue jobs.ReportingEnqueuer, identityJobs *jobs.Client, med interface {
 	mediaPort
 	catalog.FingerprintReader
 }, orders *offboardingOrders) offboardingWiring {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	accounts := identity.New(identity.Deps{Jobs: queue, DB: d, Events: bus, Now: time.Now, Logger: logger})
+	accounts := identity.New(identity.Deps{Jobs: identityJobs, DB: d, Events: bus, Now: time.Now, Logger: logger})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: med, Now: time.Now, Logger: logger})
 	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
 	audit := adminaudit.New(d, time.Now)
@@ -118,7 +118,7 @@ func newOffboardingFixture(t *testing.T) *offboardingFixture {
 	bus := events.NewBus()
 	queue := &offboardingQueue{}
 	orders := &offboardingOrders{}
-	w := newOffboardingWiring(t, d, bus, queue, media.NewFake(), orders)
+	w := newOffboardingWiring(t, d, bus, queue, jobs.NewDiscard(), mediatest.NewFake(), orders)
 	events.Subscribe(bus, w.buyers.OnAccountErasable)
 	return &offboardingFixture{offboardingWiring: w, db: d, bus: bus, orders: orders, queue: queue}
 }
@@ -185,7 +185,7 @@ func TestDeletionLocksBuyerAndSellerBeforeSocialRows(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			f := newOffboardingFixture(t)
-			fingerprints := media.NewFake()
+			fingerprints := mediatest.NewFake()
 			sm := newSocial(f.db, f.bus, f.queue, f.buyers, f.sellers, fingerprints, contentmatch.New(f.db, time.Now, uuid.NewV7), socialProducts{catalog: f.catalog}, social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }), f.logger)
 			events.Subscribe(f.bus, sm.OnBuyerDeletionRequested)
 			events.Subscribe(f.bus, sm.OnBuyerDeleted)
@@ -218,7 +218,7 @@ func TestDeletionLocksBuyerAndSellerBeforeReviewRows(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			f := newOffboardingFixture(t)
-			rm := newReview(f.db, f.bus, f.queue, f.buyers, f.sellers, f.catalog, media.NewFake(), &lifecycleReviewOrders{}, f.logger)
+			rm := newReview(f.db, f.bus, f.queue, f.buyers, f.sellers, f.catalog, mediatest.NewFake(), &lifecycleReviewOrders{}, f.logger)
 			events.Subscribe(f.bus, rm.OnBuyerDeletionRequested)
 			events.Subscribe(f.bus, rm.OnBuyerDeleted)
 			id, buyerID := f.account(t)
@@ -257,7 +257,7 @@ func TestDeletionLocksBuyerAndSellerBeforeImRows(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			f := newOffboardingFixture(t)
-			m := newIM(f.db, f.bus, f.queue, f.buyers, f.sellers, media.NewFake(), imNoOrders{}, f.logger)
+			m := newIM(f.db, f.bus, f.queue, f.buyers, f.sellers, mediatest.NewFake(), imNoOrders{}, f.logger)
 			events.Subscribe(f.bus, m.OnBuyerDeleted)
 			id, buyerID := f.account(t)
 			s := f.store(t, id)
@@ -298,7 +298,7 @@ func TestStoreRetiredLocksSellerBeforeImRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := newOffboardingFixture(t)
-	m := newIM(f.db, f.bus, f.queue, f.buyers, f.sellers, media.NewFake(), imNoOrders{}, f.logger)
+	m := newIM(f.db, f.bus, f.queue, f.buyers, f.sellers, mediatest.NewFake(), imNoOrders{}, f.logger)
 	events.Subscribe(f.bus, m.OnStoreRetired)
 	id, _ := f.account(t)
 	s := f.store(t, id)

@@ -46,7 +46,7 @@ type World struct {
 	DB     *db.DB
 	Module *catalog.Module
 	Idem   *idempotency.Store
-	Media  *media.Fake
+	Media  *sellerfixture.FakeMedia
 	Bus    *events.Bus
 	mu     sync.Mutex
 	now    time.Time
@@ -102,7 +102,7 @@ func WithScreenStubs(d catalog.Ports) catalog.Ports {
 
 func NewWithDB(t *testing.T, d *db.DB) *World {
 	t.Helper()
-	w := &World{T: t, DB: d, Media: media.NewFake(), Bus: events.NewBus(), now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
+	w := &World{T: t, DB: d, Media: sellerfixture.NewFakeMedia(), Bus: events.NewBus(), now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 	w.Module = catalog.NewWithPorts(WithScreenStubs(catalog.Ports{StoreAccounts: partyfixture.DB(d).Stores, DB: d, NewID: uuid.NewV7, Now: w.Now, Media: w.Media, Events: w.Bus, Restock: Notifier{}, Jobs: Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
 	w.Idem = idempotency.NewStore(idempotency.Deps{DB: d, Now: w.Now})
 	return w
