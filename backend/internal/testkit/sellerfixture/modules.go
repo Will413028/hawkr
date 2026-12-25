@@ -1,0 +1,48 @@
+//go:build integration
+
+package sellerfixture
+
+import (
+	"log/slog"
+	"time"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+)
+
+type Identity = identity.Module
+
+func IdentityMigration() migrate.Module {
+	return migrate.Module{Name: "identity", Dir: identity.Migrations()}
+}
+
+func BuyerMigration() migrate.Module {
+	return migrate.Module{Name: "buyer", Dir: buyer.Migrations()}
+}
+
+func PaymentMigration() migrate.Module {
+	return migrate.Module{Name: "payment", Dir: payment.Migrations()}
+}
+
+func NewIdentity(d *db.DB, bus *events.Bus, queue jobs.Enqueuer, now func() time.Time, logger *slog.Logger) *Identity {
+	return identity.New(identity.Deps{DB: d, Events: bus, Jobs: queue, Now: now, Logger: logger})
+}
+
+func NewPayment(d *db.DB, bus *events.Bus, queue jobs.Enqueuer, now func() time.Time, logger *slog.Logger) *payment.Module {
+	return payment.New(payment.Deps{DB: d, Events: bus, Jobs: queue, Audit: adminaudit.New(d, now), Now: now, Logger: logger})
+}
+
+func NewFakeMedia() *media.Fake {
+	return media.NewFake()
+}
+
+func AccountCreated(accountID int64, name string) identity.AccountCreated {
+	return identity.AccountCreated{AccountID: accountID, Name: name}
+}

@@ -18,7 +18,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/announce"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -29,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type nopReportingJobs struct{}
@@ -62,14 +62,14 @@ func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 	bus := events.NewBus()
 	q := nopReportingJobs{}
 	id := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: time.Now, Logger: log})
-	b := buyer.New(buyer.Deps{DB: d, Events: bus, Media: media.NewFake(), Now: time.Now, Logger: log})
+	b := buyer.New(buyer.Deps{DB: d, Events: bus, Media: sellerfixture.NewFakeMedia(), Now: time.Now, Logger: log})
 	if _, err := id.DevNewAccount(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	events.Subscribe(bus, b.OnAccountCreated)
 	sl := seller.New(seller.Deps{
 		Parties: partyfixture.DB(d),
-		KYCMAC:  sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: media.NewFake(), ProductStores: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
+		KYCMAC:  sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: id, Media: sellerfixture.NewFakeMedia(), ProductStores: dirNoProducts{}, Registry: dirNoRegistry{}, Now: time.Now, Logger: log,
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: q, Now: time.Now, Logger: log}),
 	})
 	dir := NewDirectory(b, sl)

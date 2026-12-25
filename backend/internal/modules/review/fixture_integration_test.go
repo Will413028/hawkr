@@ -25,7 +25,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -283,7 +282,7 @@ func (f *fixture) advance(d time.Duration) {
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	database := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
-		migrate.Module{Name: "identity", Dir: identity.Migrations()},
+		sellerfixture.IdentityMigration(),
 		migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
@@ -393,7 +392,7 @@ func (f *fixture) store(t *testing.T, storeID int64) seller.Store {
 func (f *fixture) newBuyer(t *testing.T) buyer.Profile {
 	t.Helper()
 	id := f.next()
-	if err := f.buyers.OnAccountCreated(context.Background(), identity.AccountCreated{AccountID: id, Name: fmt.Sprintf("買家%d", id)}); err != nil {
+	if err := f.buyers.OnAccountCreated(context.Background(), sellerfixture.AccountCreated(id, fmt.Sprintf("買家%d", id))); err != nil {
 		t.Fatal(err)
 	}
 	p, err := f.buyers.Profile(context.Background(), id)

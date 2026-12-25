@@ -22,12 +22,9 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -249,7 +246,7 @@ func setup(t *testing.T) *fixture {
 	database := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
 		migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
-		migrate.Module{Name: "identity", Dir: identity.Migrations()},
+		sellerfixture.IdentityMigration(),
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
 		migrate.Module{Name: "im", Dir: im.Migrations()},
@@ -266,9 +263,9 @@ func setup(t *testing.T) *fixture {
 	}
 	f.media = media.New(media.Deps{DB: database, Jobs: f.jobs, Store: media.NewMemoryStore(), Keyring: ring, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
 	bus := f.bus
-	identityModule := identity.New(identity.Deps{DB: database, Events: bus, Now: f.clock, Logger: logger})
+	identityModule := sellerfixture.NewIdentity(database, bus, nil, f.clock, logger)
 	f.stores.owner = seller.New(seller.Deps{Parties: partyfixture.DB(database), KYCMAC: sealtest.MAC(t), DB: database, Events: bus, Jobs: f.jobs, Identity: identityModule, Media: f.media, ProductStores: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: logger,
-		Payment: payment.New(payment.Deps{DB: database, Audit: adminaudit.New(database, f.clock), Events: bus, Jobs: f.jobs, Now: f.clock, Logger: logger})})
+		Payment: sellerfixture.NewPayment(database, bus, f.jobs, f.clock, logger)})
 	seedBuyers(t, database, []int64{b1, b2, 5, 7})
 	for i := range 2 {
 		accountID, err := sellerfixture.NewAccount(context.Background(), database, f.clock())

@@ -22,7 +22,6 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -311,7 +310,7 @@ func (f *fixture) advance(d time.Duration) {
 func setup(t *testing.T) *fixture {
 	t.Helper()
 	database := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
-		migrate.Module{Name: "identity", Dir: identity.Migrations()},
+		sellerfixture.IdentityMigration(),
 		migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
@@ -363,7 +362,7 @@ func setup(t *testing.T) *fixture {
 		return nil
 	})
 	f.deletion = offboarding.New(offboarding.Deps{
-		DB: database, Identity: identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: database, Events: f.bus, Now: f.clock}),
+		DB: database, Identity: sellerfixture.NewIdentity(database, f.bus, jobsfixture.Discard{}, f.clock, nil),
 		Buyer: f.buyers, Seller: f.sellerMod, Orders: pendingStoreOrders{}, Ordering: pendingStoreOrders{}, Events: f.bus, Jobs: f.jobs, Now: f.clock,
 	})
 	events.Subscribe(f.bus, func(_ context.Context, e social.PostScheduleCanceled) error {
@@ -419,7 +418,7 @@ func (f *fixture) setExposable(t *testing.T, storeID int64, ok bool) {
 func (f *fixture) beginAccountDeletion(t *testing.T, accountID int64) {
 	t.Helper()
 	ctx := context.Background()
-	if err := f.buyers.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: "店家"}); err != nil {
+	if err := f.buyers.OnAccountCreated(ctx, sellerfixture.AccountCreated(accountID, "店家")); err != nil {
 		t.Fatal(err)
 	}
 	state, err := f.deletion.Request(ctx, offboarding.RequestInput{AccountID: accountID, Requester: offboarding.AccountOwner})
@@ -446,7 +445,7 @@ func (f *fixture) asStore(t *testing.T, storeID int64) social.Caller {
 func (f *fixture) newBuyer(t *testing.T) buyer.Profile {
 	t.Helper()
 	id := f.next()
-	if err := f.buyers.OnAccountCreated(context.Background(), identity.AccountCreated{AccountID: id, Name: fmt.Sprintf("買家%d", id)}); err != nil {
+	if err := f.buyers.OnAccountCreated(context.Background(), sellerfixture.AccountCreated(id, fmt.Sprintf("買家%d", id))); err != nil {
 		t.Fatal(err)
 	}
 	p, err := f.buyers.Profile(context.Background(), id)

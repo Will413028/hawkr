@@ -24,12 +24,9 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
-	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -145,7 +142,7 @@ type fixture struct {
 	im        *im.Module
 	orders    *reviewOrders
 	db        *db.DB
-	identity  *identity.Module
+	identity  *sellerfixture.Identity
 	buyer     *buyer.Module
 	seller    *seller.Module
 	sellerRd  *seller.Reader
@@ -179,10 +176,10 @@ func setup(t *testing.T) *fixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
-		migrate.Module{Name: "identity", Dir: identity.Migrations()},
+		sellerfixture.IdentityMigration(),
 		migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
-		migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "payment", Dir: payment.Migrations()},
+		migrate.Module{Name: "seller", Dir: seller.Migrations()}, sellerfixture.PaymentMigration(),
 		migrate.Module{Name: "social", Dir: social.Migrations()},
 		migrate.Module{Name: "review", Dir: review.Migrations()},
 		migrate.Module{Name: "im", Dir: im.Migrations()},
@@ -204,10 +201,10 @@ func setup(t *testing.T) *fixture {
 	fm := media.New(media.Deps{DB: d, Jobs: q, Store: f.objects, Keyring: ring, NewID: uuid.NewV7, Now: f.clock, Logger: log})
 	f.media = fm
 	owner := ownerMedia{m: fm}
-	f.identity = identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: f.clock, Logger: log})
+	f.identity = sellerfixture.NewIdentity(d, bus, jobsfixture.Discard{}, f.clock, log)
 	f.buyer = buyer.New(buyer.Deps{DB: d, Events: bus, Media: owner, Jobs: q, Now: f.clock, Logger: log})
 	f.seller = seller.New(seller.Deps{Parties: partyfixture.DB(d), KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Jobs: q, Identity: f.identity, Media: owner, ProductStores: noProducts{}, Registry: noRegistry{}, Now: f.clock, Logger: log,
-		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, f.clock), Events: bus, Jobs: q, Now: f.clock, Logger: log})})
+		Payment: sellerfixture.NewPayment(d, bus, q, f.clock, log)})
 	f.sellerRd = seller.NewReader(d, f.clock)
 	f.social = social.New(social.Deps{
 		Parties: partyfixture.DB(d),
@@ -260,7 +257,7 @@ func (f *fixture) newBuyer(t *testing.T) (buyerID, accountID int64) {
 	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts DEFAULT VALUES RETURNING id").Scan(&accountID); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.buyer.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: fmt.Sprintf("買家%d", accountID)}); err != nil {
+	if err := f.buyer.OnAccountCreated(ctx, sellerfixture.AccountCreated(accountID, fmt.Sprintf("買家%d", accountID))); err != nil {
 		t.Fatal(err)
 	}
 	p, err := f.buyer.Profile(ctx, accountID)
@@ -347,10 +344,6 @@ func mustV[T any](t *testing.T) func(T, error) T {
 
 func kindOf(err error) apperr.Kind { return apperr.KindOf(err) }
 
-func identityCreated(accountID int64) identity.AccountCreated {
-	return identity.AccountCreated{AccountID: accountID, Name: "店主"}
-}
-
 var stagedUploader = media.Uploader{ID: 1}
 
 type ownerMedia struct{ m *media.Module }
@@ -398,13 +391,7 @@ func (f *fixture) assetState(t *testing.T, id uuid.UUID) string {
 	return string(st)
 }
 
-type ratingSink struct{}
-
-func (ratingSink) LockProduct(context.Context, uuid.UUID) (catalog.Rating, error) {
-	return catalog.Rating{}, nil
-}
-
-func (ratingSink) SetRating(context.Context, uuid.UUID, float64, int32) error { return nil }
+type ratingSink struct{ review.Catalog }
 
 func (f *fixture) stagedAssets(t *testing.T) int {
 	t.Helper()

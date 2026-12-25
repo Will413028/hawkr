@@ -16,7 +16,6 @@ import (
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -29,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var pg *testdb.Server
@@ -76,7 +76,7 @@ func build(t *testing.T, withSocial bool) *fixture {
 	}
 	if withSocial {
 		modules = append(modules,
-			migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
+			sellerfixture.BuyerMigration(),
 			migrate.Module{Name: "seller", Dir: seller.Migrations()},
 			migrate.Module{Name: "social", Dir: social.Migrations()},
 			migrate.Module{Name: "catalog", Dir: catalog.Migrations()},

@@ -93,8 +93,8 @@ func newModule(d *db.DB, bus *events.Bus, now func() time.Time, storeCode func(t
 		bus = events.NewBus()
 	}
 	queue := enqueuer{}
-	identityModule := identity.New(identity.Deps{DB: d, Events: bus, Now: now, Logger: discardLogger()})
-	payments := payment.New(payment.Deps{DB: d, Events: bus, Jobs: queue, Audit: adminaudit.New(d, now), Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	identityModule := NewIdentity(d, bus, nil, now, discardLogger())
+	payments := NewPayment(d, bus, queue, now, discardLogger())
 	mac, err := seal.ParseMAC("fixture:" + base64.StdEncoding.EncodeToString([]byte(strings.Repeat("s", 32))))
 	if err != nil {
 		return nil, err

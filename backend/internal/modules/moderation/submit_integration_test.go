@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type world struct {
@@ -275,7 +276,7 @@ func TestSubmitValidatesTheTargetAndForbidsSelfReports(t *testing.T) {
 
 func (f *fixture) storeOwnerBuyer(t *testing.T, w world) int64 {
 	t.Helper()
-	if err := f.buyer.OnAccountCreated(context.Background(), identityCreated(w.storeAccount)); err != nil {
+	if err := f.buyer.OnAccountCreated(context.Background(), sellerfixture.AccountCreated(w.storeAccount, "店主")); err != nil {
 		t.Fatal(err)
 	}
 	p, err := f.buyer.Profile(context.Background(), w.storeAccount)
