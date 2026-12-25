@@ -67,7 +67,7 @@ func TestNewDirectoryListsBuyersAndStoresWithTheirOwnCursors(t *testing.T) {
 	}
 	events.Subscribe(bus, b.OnAccountCreated)
 	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: dirNoProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log}, q)}, sellerfixture.SellerFakes{Jobs: q, Media: sellerfixture.NewFakeMedia(), Registry: dirNoRegistry{}})
-	dir := NewDirectory(b, sl)
+	dir := newDirectory(b, sl)
 	ctx := context.Background()
 
 	var accounts []int64

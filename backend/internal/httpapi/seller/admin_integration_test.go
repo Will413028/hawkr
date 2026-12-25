@@ -189,7 +189,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	kycMAC := sealtest.MAC(t)
 	sellerMedia := newStagedMedia()
 	m := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: id, KYCMAC: kycMAC, ProductStores: noProducts{}, Now: f.now, Logger: log, Calendar: calendar, ContentMatch: matcher, Audit: audit, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: audit, Events: bus, Now: f.now, Logger: log}, queue)}, sellerfixture.SellerFakes{Jobs: queue, Media: sellerMedia, Registry: f.registry})
-	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
+	deletion := offboarding.NewWithPorts(offboarding.Ports{DB: d, Identity: id, Buyer: buyers, Seller: m, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
 	delegationDeps := delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Now: time.Now, Logger: log}
 	socialPorts := social.PortsOf(social.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: f.now, Logger: log})
 	socialPorts.Parties = partyfixture.DB(d)

@@ -67,9 +67,9 @@ func setupContent(t *testing.T, missing map[int64]bool) *fixture {
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	q := nopReportingJobs{}
 	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: dirNoProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log}, q)}, sellerfixture.SellerFakes{Jobs: q, Media: sellerfixture.NewFakeMedia(), Registry: dirNoRegistry{}})
-	resolver := NewResolver(buyers, sl, &fakeReporters{})
+	resolver := newResolver(buyers, sl, &fakeReporters{})
 	rec := &recorder{}
-	m := newModule(Deps{
+	m := newModule(ports{
 		StoreAccounts: partyfixture.DB(d).Stores,
 		DB:            d, Identity: id, Buyer: buyers, Seller: sl, Resolver: resolver, StoreCodes: fakeStoreCodes{missing: missing}, Validity: noVouchers{}, Jobs: rec, Now: contentClock, NewID: uuid.NewV7, Logger: log,
 	}, testRegistry{})
@@ -410,7 +410,7 @@ func TestNewStoreCodesReadsStoreCodesFromTheRealSeller(t *testing.T) {
 	if err := f.db.Pool().QueryRow(context.Background(), `SELECT store_code FROM seller.stores WHERE store_id = $1`, exposed).Scan(&code); err != nil {
 		t.Fatal(err)
 	}
-	got, err := NewStoreCodes(f.sellerMod).StoreCodes(context.Background(), []int64{exposed, hidden, exposed, 987654321})
+	got, err := newStoreCodes(f.sellerMod).StoreCodes(context.Background(), []int64{exposed, hidden, exposed, 987654321})
 	if err != nil {
 		t.Fatal(err)
 	}

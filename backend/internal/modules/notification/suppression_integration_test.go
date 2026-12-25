@@ -81,7 +81,7 @@ func setupWebhook(t *testing.T, secret string) *webhookFixture {
 	buyers := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}, sellerfixture.BuyerFakes{Media: sellerfixture.NewFakeMedia()})
 	jobs := &dispatchJobs{}
 	box := inbox.New(inbox.Deps{DB: d, Jobs: jobs, Now: time.Now, Logger: log})
-	m := newModule(Deps{
+	m := newModule(ports{
 		StoreAccounts: partyfixture.DB(d).Stores,
 		DB:            d, Identity: id, Buyer: buyers, Seller: &fakeStores{retired: map[int64]bool{}}, Validity: noVouchers{}, Jobs: &jobQueue{}, Now: time.Now, NewID: uuid.NewV7, Logger: log,
 		Contacts: &fakeContacts{m: map[int64]identity.ContactEmail{}}, Locales: id,

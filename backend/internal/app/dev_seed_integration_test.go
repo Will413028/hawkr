@@ -121,7 +121,7 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deletion := offboarding.New(offboarding.Deps{
+	deletion := offboarding.NewWithPorts(offboarding.Ports{
 		DB: d, Identity: identityModule, Buyer: buyerModule, Seller: sellerModule, Orders: pendingDeletionOrders{}, Ordering: pendingDeletionOrders{}, Events: bus, Jobs: discardJobs{}, Now: clock,
 	})
 	state, err := deletion.Request(ctx, offboarding.RequestInput{AccountID: accountID, Requester: offboarding.AccountOwner})

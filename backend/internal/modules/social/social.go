@@ -219,7 +219,14 @@ type Module struct {
 	now      func() time.Time
 }
 
-func New(d Deps) *Module { return newModule(portsOf(d)) }
+func New(d Deps) *Module {
+	if err := d.validate(); err != nil {
+		panic(err)
+	}
+	return newModule(portsOf(d))
+}
+
+func NewOffline(d OfflineDeps) *Module { return newModule(offlinePortsOf(d)) }
 
 func newModule(d ports) *Module {
 	if d.Now == nil || d.NewID == nil {

@@ -8,28 +8,24 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/app"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-type Resolver = registry.Resolver
-
 type resolver struct {
 	buyers    *buyer.Module
 	stores    *seller.Module
-	reporters CaseReporters
+	reporters caseReporters
 }
 
-type CaseReporters interface {
+type caseReporters interface {
 	CaseReporters(ctx context.Context, caseID uuid.UUID, side moderation.ReporterSide, afterID int64, size int32) (moderation.ReporterPage, error)
 }
 
-func NewResolver(b *buyer.Module, s *seller.Module, reporters CaseReporters) Resolver {
-	if b == nil || s == nil || reporters == nil {
-		panic("notification.NewResolver：buyer、seller 與 reporters 都必填")
-	}
+func newResolver(b *buyer.Module, s *seller.Module, reporters caseReporters) registry.Resolver {
 	return resolver{buyers: b, stores: s, reporters: reporters}
 }
 
@@ -123,7 +119,7 @@ func (r resolver) StoreFollowers(ctx context.Context, storeID, afterBuyerID int6
 
 type storeCodes struct{ stores *seller.Module }
 
-func NewStoreCodes(s *seller.Module) StoreCodes { return storeCodes{stores: s} }
+func newStoreCodes(s *seller.Module) app.StoreCodes { return storeCodes{stores: s} }
 
 func (c storeCodes) StoreCodes(ctx context.Context, storeIDs []int64) (map[int64]int64, error) {
 	ids := slices.Compact(slices.Sorted(slices.Values(storeIDs)))

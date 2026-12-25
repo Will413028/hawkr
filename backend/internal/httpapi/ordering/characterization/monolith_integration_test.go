@@ -227,7 +227,7 @@ func startMonolith(t *testing.T) *monolith {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: ordering.NewReader(d, m.now), Ordering: ord, Events: bus, Jobs: queue, Now: m.now, Logger: log})
+	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Ordering: ord, Events: bus, Jobs: queue, Now: m.now, Logger: log})
 	h, err := httpapi.NewHandler(httpapi.Deps{
 		Ready: d.Ping, Identity: id, Buyer: buyers, Seller: sellers, Catalog: cat, Ordering: ord, Payment: payments, Review: reviews, Cart: crt, Coupon: coup,
 		Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: m.now}), Images: images, Logger: log, Deletion: deletion,

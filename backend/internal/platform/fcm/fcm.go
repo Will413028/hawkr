@@ -54,8 +54,28 @@ type Result struct {
 	Detail  string
 }
 
-type Sender interface {
+type sender interface {
 	Send(ctx context.Context, tokens []string, m Message) ([]Result, error)
+}
+
+type Sender struct{ impl sender }
+
+func NewFakeSender(f *Fake) *Sender {
+	if f == nil {
+		return &Sender{}
+	}
+	return &Sender{impl: f}
+}
+
+func (s *Sender) Configured() bool { return s != nil && s.impl != nil }
+
+func (s *Sender) Simulated() bool {
+	_, ok := s.impl.(*Fake)
+	return ok
+}
+
+func (s *Sender) Send(ctx context.Context, tokens []string, m Message) ([]Result, error) {
+	return s.impl.Send(ctx, tokens, m)
 }
 
 type Config struct {
@@ -68,14 +88,14 @@ type Config struct {
 	TokenSource oauth2.TokenSource
 }
 
-type Client struct {
+type client struct {
 	project string
 	base    string
 	http    *http.Client
 	tokens  oauth2.TokenSource
 }
 
-func New(ctx context.Context, c Config) (*Client, error) {
+func New(ctx context.Context, c Config) (*Sender, error) {
 	if c.ProjectID == "" {
 		return nil, errors.New("fcm：缺少 ProjectID")
 	}
@@ -90,21 +110,21 @@ func New(ctx context.Context, c Config) (*Client, error) {
 		}
 		ts = oauth2.ReuseTokenSource(nil, cfg.TokenSource(ctx))
 	}
-	cl := &Client{project: c.ProjectID, base: c.BaseURL, http: c.HTTPClient, tokens: ts}
+	cl := &client{project: c.ProjectID, base: c.BaseURL, http: c.HTTPClient, tokens: ts}
 	if cl.base == "" {
 		cl.base = endpoint
 	}
 	if cl.http == nil {
 		cl.http = &http.Client{Timeout: 15 * time.Second}
 	}
-	return cl, nil
+	return &Sender{impl: cl}, nil
 }
 
 func Chunks(tokens []string) [][]string {
 	return slices.Collect(slices.Chunk(tokens, MaxBatch))
 }
 
-func (c *Client) Send(ctx context.Context, tokens []string, m Message) ([]Result, error) {
+func (c *client) Send(ctx context.Context, tokens []string, m Message) ([]Result, error) {
 	out := make([]Result, 0, len(tokens))
 	access, err := c.tokens.Token()
 	if err != nil {
@@ -151,7 +171,7 @@ type fcmError struct {
 	} `json:"error"`
 }
 
-func (c *Client) sendOne(ctx context.Context, access, token string, m Message) Result {
+func (c *client) sendOne(ctx context.Context, access, token string, m Message) Result {
 	body, err := json.Marshal(Payload(token, m))
 	if err != nil {
 		return Result{Token: token, Outcome: OutcomePermanent, Detail: "marshal"}

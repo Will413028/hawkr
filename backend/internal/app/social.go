@@ -72,7 +72,7 @@ func runSocialRecount(ctx context.Context, out io.Writer) error {
 		return err
 	}
 	defer d.Close()
-	m := social.New(social.Deps{DB: d, NewID: uuid.NewV7, Now: time.Now, Logger: newLogger()})
+	m := social.NewOffline(social.OfflineDeps{DB: d, NewID: uuid.NewV7, Now: time.Now, Logger: newLogger()})
 	rep, err := m.RecountAll(ctx)
 	if err != nil {
 		return err

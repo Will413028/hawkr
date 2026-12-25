@@ -91,27 +91,34 @@ var DependencyTypeExceptions = []DependencyException{
 	{Module: "seller", Field: "ProductStores", Type: modulesPath + "seller/internal/views.ProductStores", Reason: "步驟 9 消除"},
 }
 
-var PlatformModules = []string{"preservation", "contentmatch"}
+var PlatformModules = []string{"preservation", "contentmatch", "fcm", "resend"}
 
 var UnconvertedModules = []string{
 	"assistant", "imageai",
-	"moderation", "notification", "offboarding", "procurement",
+	"procurement",
 }
 
 var TestPortsUsers = []string{
+	"internal/app/accountsuspension_integration_test.go",
 	"internal/app/catalog_repost_screen_integration_test.go",
 	"internal/app/catalog_seller_stub_test.go",
 	"internal/app/catalog_social_review_integration_test.go",
 	"internal/app/dev_seed_integration_test.go",
+	"internal/app/module_events_lockorder_integration_test.go",
+	"internal/app/offboarding_lockorder_integration_test.go",
+	"internal/httpapi/buyer/buyer_integration_test.go",
 	"internal/httpapi/cart/characterization/monolith_integration_test.go",
 	"internal/httpapi/catalog/catalogtest/catalogtest.go",
 	"internal/httpapi/catalog/characterization/monolith_integration_test.go",
 	"internal/httpapi/content/content_integration_test.go",
+	"internal/httpapi/coupon/characterization/monolith_integration_test.go",
 	"internal/httpapi/delegation/admin_integration_test.go",
 	"internal/httpapi/discovery/home_integration_test.go",
 	"internal/httpapi/identity/identity_integration_test.go",
 	"internal/httpapi/identity/weblogin_integration_test.go",
 	"internal/httpapi/moderation/admin_integration_test.go",
+	"internal/httpapi/notification/admin_integration_test.go",
+	"internal/httpapi/notification/app_integration_test.go",
 	"internal/httpapi/ordering/characterization/monolith_integration_test.go",
 	"internal/httpapi/seller/admin_integration_test.go",
 	"internal/httpapi/social/characterization/monolith_integration_test.go",
@@ -129,6 +136,7 @@ var TestPortsUsers = []string{
 	"internal/modules/im/fixture_integration_test.go",
 	"internal/modules/im/realtime_helpers_integration_test.go",
 	"internal/modules/moderation/fixture_integration_test.go",
+	"internal/modules/offboarding/offboarding_integration_test.go",
 	"internal/modules/ordering/checkout_integration_test.go",
 	"internal/modules/ordering/lifecycle_integration_test.go",
 	"internal/modules/payment/charge_integration_test.go",

@@ -5,20 +5,14 @@ import (
 	"embed"
 	"io/fs"
 	"log/slog"
-	"time"
 	"uuid"
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/request"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -32,31 +26,13 @@ func Migrations() fs.FS {
 	return sub
 }
 
-type Orders interface {
-	HasUnsettledOrders(ctx context.Context, buyerID, storeID int64) (bool, error)
-}
-
-type Ordering = request.Ordering
-
-type Deps struct {
-	DB       *db.DB
-	Identity *identity.Module
-	Buyer    *buyer.Module
-	Seller   *seller.Module
-	Orders   Orders
-	Ordering Ordering
-	Events   *events.Bus
-	Jobs     jobs.Enqueuer
-	Now      func() time.Time
-	NewID    func() uuid.UUID
-	Logger   *slog.Logger
-}
-
 type Module struct {
 	request *request.Service
 }
 
-func New(d Deps) *Module {
+func New(d Deps) *Module { return newModule(portsOf(d)) }
+
+func newModule(d ports) *Module {
 	if d.DB == nil || d.Identity == nil || d.Buyer == nil || d.Seller == nil || d.Orders == nil || d.Ordering == nil || d.Events == nil || d.Jobs == nil {
 		panic("offboarding: missing dependency")
 	}

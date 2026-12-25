@@ -1,0 +1,40 @@
+package moderation
+
+import (
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+)
+
+func TestNewRefusesAMissingJobsClient(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		build func()
+		want  string
+	}{
+		"模組": {func() {
+			New(Deps{DB: &db.DB{}, Events: &events.Bus{}, Social: &social.Module{}, Review: &review.Module{}, IM: &im.Module{}, Seller: &seller.Module{}, Buyer: &buyer.Module{}, Suspension: &accountsuspension.Module{}, NewID: uuid.NewV7, Now: time.Now})
+		}, "moderation: missing dependency"},
+		"保存期清除": {func() {
+			NewRetention(RetentionDeps{DB: &db.DB{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}, Now: time.Now})
+		}, "moderation: missing retention dependency"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if got := recover(); got != c.want {
+					t.Errorf("panic = %v，預期 %q", got, c.want)
+				}
+			}()
+			c.build()
+		})
+	}
+}

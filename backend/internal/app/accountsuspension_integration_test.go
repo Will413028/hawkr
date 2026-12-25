@@ -72,7 +72,7 @@ func newAccountSuspensionFixture(t *testing.T) *accountSuspensionFixture {
 	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Identity: id, ProductStores: accountSuspensionNoProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log}, q)}, sellerfixture.SellerFakes{Jobs: q, Media: mediatest.NewFake(), Registry: noRegistry{}})
 	f := &accountSuspensionFixture{
 		db: d, identity: id, buyer: b, seller: sl,
-		deletion: offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: lifecycleDeletionOrders{}, Ordering: lifecycleDeletionOrders{}, Events: bus, Jobs: q, Now: time.Now}),
+		deletion: offboarding.NewWithPorts(offboarding.Ports{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: lifecycleDeletionOrders{}, Ordering: lifecycleDeletionOrders{}, Events: bus, Jobs: q, Now: time.Now}),
 		module:   accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: id, Seller: sl, Logger: log}),
 	}
 	events.Subscribe(bus, func(ctx context.Context, e accountsuspension.Suspended) error {

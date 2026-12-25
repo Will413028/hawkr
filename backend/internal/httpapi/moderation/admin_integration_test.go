@@ -162,7 +162,7 @@ func startAdminStack(t *testing.T) *adminStack {
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	fakeMedia := mediatest.NewFake()
 	sellers := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: id, KYCMAC: sealtest.MAC(t), ProductStores: noProducts{}, Now: clock, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Now: clock, Logger: log}, queue)}, sellerfixture.SellerFakes{Jobs: queue, Media: fakeMedia, Registry: noRegistry{}})
-	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noOrders{}, Ordering: noOrders{}, Events: bus, Jobs: queue, Now: clock, Logger: log})
+	deletion := offboarding.NewWithPorts(offboarding.Ports{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noOrders{}, Ordering: noOrders{}, Events: bus, Jobs: queue, Now: clock, Logger: log})
 	delegationDeps := delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: seller.NewReader(d, clock), Now: clock, Logger: log}
 	reader := seller.NewReader(d, clock)
 	socialPorts := social.PortsOf(social.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: clock, Logger: log})
@@ -178,7 +178,7 @@ func startAdminStack(t *testing.T) *adminStack {
 	events.Subscribe(bus, socialModule.OnMeasureCreated)
 	events.Subscribe(bus, socialModule.OnMeasureRevoked)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: id, Seller: sellers, Logger: log})
-	mod := moderation.New(moderation.Deps{
+	mod := moderation.NewWithPorts(moderation.Ports{
 		Parties: partyfixture.DB(d),
 		Jobs:    jobsfixture.Discard{}, DB: d, Events: bus, Social: socialModule, Review: &review.Module{}, IM: &im.Module{}, Seller: sellers, Buyer: buyers, Suspension: suspension,
 		NewID: uuid.NewV7, Now: clock, Logger: log,

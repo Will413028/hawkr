@@ -8,8 +8,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
-	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
-	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 )
 
 func readProviders(m map[string]string) (notificationProviders, error) {
@@ -33,11 +31,11 @@ func TestNotificationProviderFakesOnlyInDevEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := p.push.(*fcm.Fake); !ok {
-		t.Fatalf("push = %T，預期替身", p.push)
+	if !p.push.Simulated() {
+		t.Fatalf("push = %+v，預期替身", p.push)
 	}
-	if _, ok := p.mail.(*resend.Fake); !ok {
-		t.Fatalf("mail = %T，預期替身", p.mail)
+	if !p.mail.Simulated() {
+		t.Fatalf("mail = %+v，預期替身", p.mail)
 	}
 }
 
@@ -67,22 +65,24 @@ func TestNotificationProvidersRequireTheirSettingsTogether(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := p.mail.(*resend.Client); !ok || p.webhookSecret != "whsec_x" {
-		t.Fatalf("mail = %T secret = %q", p.mail, p.webhookSecret)
+	if !p.mail.Configured() || p.mail.Simulated() || p.webhookSecret != "whsec_x" {
+		t.Fatalf("mail = %+v secret = %q", p.mail, p.webhookSecret)
 	}
 }
 
-func TestPushImageURLUsesTheMediaOriginAndPushPreset(t *testing.T) {
+func TestPushImagePrefixUsesTheMediaOriginAndPushPreset(t *testing.T) {
 	images, err := rpc.NewImages("https://media.example")
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := pushImageURL(images)
-	if f == nil {
-		t.Fatal("有媒體網域時要有 ImageURL")
+	prefix := images.Prefix(rpc.PushImagePreset)
+	if prefix == "" {
+		t.Fatal("有媒體網域時要有推播圖片前綴")
 	}
-	if got, want := f("public/product/p1/a.jpg"), "https://media.example/i/"+rpc.PushImagePreset+"/public/product/p1/a.jpg"; got != want {
-		t.Fatalf("ImageURL = %q，預期 %q", got, want)
+	key := "public/product/p1/a.jpg"
+	want := "https://media.example/i/" + rpc.PushImagePreset + "/" + key
+	if got := prefix + key; got != want || images.URL(key, rpc.PushImagePreset) != want {
+		t.Fatalf("推播圖片網址 = %q，預期 %q", got, want)
 	}
 }
 

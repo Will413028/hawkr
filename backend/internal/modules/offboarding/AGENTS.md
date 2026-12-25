@@ -14,7 +14,7 @@ schema `offboarding`（`db/schema.sql`）：`deletion_requests`（流程狀態�
 
 ## 模組內部結構
 
-- 根套件宣告公開 API、`Orders`（`HasUnsettledOrders`，由 `ordering.Reader` 實作）與 `Ordering`（`ListPaidStoreOrderIDs`、`CancelTerminatedStoreOrder`，由 `ordering.Module` 實作）。
+- 根套件宣告公開 API；訂單的讀取與取消由 `Deps.Ordering`（`ordering.Module`）提供。
 - `internal/request` 執行申請，`internal/model` 定義輸入與狀態，`internal/store` 是 sqlc 生成的查詢。
 - 依賴 identity、buyer、seller、ordering；依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 

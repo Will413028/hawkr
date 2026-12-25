@@ -4,13 +4,10 @@ import (
 	"context"
 	"embed"
 	"io/fs"
-	"log/slog"
 	"math"
 	"net/http"
-	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
@@ -35,10 +32,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
-	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -52,54 +45,9 @@ func Migrations() fs.FS {
 	return sub
 }
 
-type Buyers = intake.Buyers
-
-type Stores = intake.Stores
-
-type StoreCodes = app.StoreCodes
-
-type Contacts = deliver.Contacts
-
-type Locales = deliver.Locales
-
 type SuppressionKeys = suppress.Keys
 
 const MinSuppressionKeyBytes = suppress.MinKeyBytes
-
-type Deps struct {
-	DB       *db.DB
-	Identity Accounts
-	Buyer    Buyers
-	Seller   Stores
-	Jobs     jobs.Enqueuer
-	Now      func() time.Time
-	NewID    func() uuid.UUID
-	Logger   *slog.Logger
-
-	Contacts Contacts
-	Locales  Locales
-	Push     fcm.Sender
-	Mail     resend.Sender
-
-	ImageURL func(key string) string
-
-	SuppressionKeys SuppressionKeys
-
-	Inbox               *inbox.Inbox
-	ResendWebhookSecret string
-
-	Directory announce.Directory
-
-	Resolver Resolver
-
-	Validity Validity
-
-	StoreCodes StoreCodes
-
-	StoreAccounts func(context.Context, []int64) (map[int64]int64, error)
-
-	ListenConnConfig *pgx.ConnConfig
-}
 
 type Module struct {
 	intake   *intake.Service
@@ -111,17 +59,23 @@ type Module struct {
 	suppress *suppress.Service
 	hub      *stream.Hub
 
-	pool      *db.DB
-	listenCfg *pgx.ConnConfig
+	pool *db.DB
 }
 
-func New(d Deps) *Module { return newModule(d, registry.Registry{}) }
+func New(d Deps) *Module {
+	if err := d.validate(); err != nil {
+		panic(err)
+	}
+	return newModule(portsOf(d), registry.Registry{})
+}
 
-func newModule(d Deps, reg app.Registry) *Module {
+func NewOffline(d OfflineDeps) *Module { return newModule(offlinePortsOf(d), registry.Registry{}) }
+
+func newModule(d ports, reg app.Registry) *Module {
 	if d.Validity == nil {
 		for _, e := range reg.All() {
 			if sp := e.Spec(); sp.Revalidates {
-				panic("notification：型別 " + sp.Name + " 宣告了送出前重查，Deps.Validity 必填")
+				panic("notification：型別 " + sp.Name + " 宣告了送出前重查，Validity 必填")
 			}
 		}
 	}
@@ -146,7 +100,7 @@ func newModule(d Deps, reg app.Registry) *Module {
 		}),
 		reach:    reach.New(reach.Deps{DB: d.DB, Audit: adminaudit.New(d.DB, d.Now), Jobs: d.Jobs, Registry: reg, Now: d.Now, NewID: d.NewID}),
 		suppress: suppress.New(suppress.Deps{DB: d.DB, Inbox: d.Inbox, WebhookSecret: d.ResendWebhookSecret, Hasher: hasher, Now: d.Now}),
-		hub:      hub, pool: d.DB, listenCfg: d.ListenConnConfig,
+		hub:      hub, pool: d.DB,
 	}
 }
 
@@ -214,11 +168,7 @@ func (m *Module) Watch(ctx context.Context, p WatchParams) (Watcher, error) {
 }
 
 func (m *Module) Run(ctx context.Context) error {
-	cfg := m.listenCfg
-	if cfg == nil {
-		cfg = m.pool.Pool().Config().ConnConfig
-	}
-	return m.hub.Run(ctx, stream.DialPG(cfg))
+	return m.hub.Run(ctx, stream.DialPG(m.pool.Pool().Config().ConnConfig))
 }
 
 func (m *Module) OnSellerOrdersChanged(ctx context.Context, e ordering.SellerOrdersChanged) error {
@@ -322,7 +272,7 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob { return purge.PeriodicJobs() }
 
-func erasableBy(accounts Accounts) func(context.Context, int64) (bool, error) {
+func erasableBy(accounts accounts) func(context.Context, int64) (bool, error) {
 	return func(ctx context.Context, accountID int64) (bool, error) {
 		a, err := accounts.Account(ctx, accountID)
 		if apperr.KindOf(err) == apperr.KindNotFound {

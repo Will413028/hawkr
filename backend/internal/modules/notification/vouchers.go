@@ -9,14 +9,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-type Validity = registry.Validity
-
 type validity struct{ coupons *coupon.Module }
 
-func NewValidity(c *coupon.Module) Validity {
-	if c == nil {
-		panic("notification.NewValidity：coupon 必填")
-	}
+func newValidity(c *coupon.Module) registry.Validity {
 	return validity{coupons: c}
 }
 

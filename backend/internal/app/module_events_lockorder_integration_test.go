@@ -123,12 +123,12 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
 	moderationModule := newModeration(d, bus, queue, socialModule, reviewModule, imModule, sellers, buyers, suspension, logger)
-	deletion := offboarding.New(offboarding.Deps{
+	deletion := offboarding.NewWithPorts(offboarding.Ports{
 		DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: lifecycleDeletionOrders{}, Ordering: lifecycleDeletionOrders{}, Events: bus, Jobs: queue, Now: clock, NewID: uuid.NewV7, Logger: logger,
 	})
 	imageAIModule := newImageAI(d, imageai.Config{}, sellers, llm.DisabledImage().Generator(), nil, logger)
 	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
-		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
+		push: fcm.NewFakeSender(fcm.NewFake(logger)), mail: resend.NewFakeSender(resend.NewFake(logger)), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
 	procurementDeps := procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, queue, orderingModule, med, logger)
 	procurementDeps.Buyers = buyers

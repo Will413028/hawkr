@@ -100,7 +100,7 @@ func setupVoucher(t *testing.T) *voucherEnv {
 	clock := &testClock{t: time.Date(2026, 11, 24, 10, 0, 0, 0, twtime.Taipei)}
 	vouchers := &fakeVouchers{unavailable: map[uuid.UUID]bool{}}
 	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[int64]identity.ContactEmail{}}
-	m := newModule(Deps{
+	m := newModule(ports{
 		StoreAccounts: partyfixture.DB(d).Stores,
 		DB:            d, Identity: id, Buyer: buyers, Seller: &fakeStores{retired: map[int64]bool{}}, Resolver: buyerResolver{buyers: buyers}, Validity: vouchers,
 		Jobs: rec, Now: clock.Now, NewID: uuid.NewV7, Logger: log,

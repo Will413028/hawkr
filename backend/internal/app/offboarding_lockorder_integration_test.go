@@ -101,7 +101,7 @@ func newOffboardingWiring(t *testing.T, d *db.DB, bus *events.Bus, queue jobs.Re
 	}
 	sellers := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: accounts, KYCMAC: sealtest.MAC(t), Payment: payments, ProductStores: sellerProducts{catalog: catalog.NewReader(d, time.Now)}, Now: time.Now, Logger: logger, Calendar: bizcalendar.New(d, audit), ContentMatch: contentMatch, Audit: audit}, sellerfixture.SellerFakes{Jobs: queue, Media: med, Registry: registry})
 	catalogModule := newCatalogWithFakes(d, bus, med, buyers, sellers, queue, contentMatch, time.Now)
-	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now, NewID: uuid.NewV7, Logger: logger})
+	deletion := offboarding.NewWithPorts(offboarding.Ports{DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now, NewID: uuid.NewV7, Logger: logger})
 	return offboardingWiring{logger: logger, accounts: accounts, buyers: buyers, catalog: catalogModule, sellers: sellers, deletion: deletion}
 }
 

@@ -4,30 +4,20 @@ import (
 	"context"
 	"embed"
 	"io/fs"
-	"log/slog"
-	"time"
-
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 
 	"uuid"
 
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/handle"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/report"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/view"
-	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -124,35 +114,21 @@ const (
 	SourceRefPrefix = handle.SourceRefPrefix
 )
 
-type Deps struct {
-	Jobs       jobs.Enqueuer
-	DB         *db.DB
-	Events     *events.Bus
-	Social     *social.Module
-	Review     *review.Module
-	IM         *im.Module
-	Seller     *seller.Module
-	Buyer      *buyer.Module
-	Suspension *accountsuspension.Module
-	Parties    preservation.PartyAccounts
-	NewID      func() uuid.UUID
-	Now        func() time.Time
-	Logger     *slog.Logger
-}
-
 type Module struct {
-	d         Deps
+	d         ports
 	report    *report.Service
 	handle    *handle.Service
 	retention *Retention
 	view      view.Reader
 }
 
-func New(d Deps) *Module {
+func New(d Deps) *Module { return newModule(portsOf(d)) }
+
+func newModule(d ports) *Module {
 	if d.DB == nil || d.Jobs == nil || d.Events == nil || d.Social == nil || d.Review == nil || d.IM == nil || d.Seller == nil || d.Buyer == nil || d.Suspension == nil || d.NewID == nil || d.Now == nil {
 		panic("moderation: missing dependency")
 	}
-	ret := NewRetention(RetentionDeps{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Parties: d.Parties, Now: d.Now, Logger: d.Logger})
+	ret := newRetention(retentionPorts{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Parties: d.Parties, Now: d.Now, Logger: d.Logger})
 	return &Module{
 		d:         d,
 		report:    report.New(report.Deps{DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, NewID: d.NewID, Now: d.Now}),
@@ -162,19 +138,11 @@ func New(d Deps) *Module {
 	}
 }
 
-type RetentionDeps struct {
-	DB      *db.DB
-	Jobs    jobs.Enqueuer
-	Buyer   *buyer.Module
-	Seller  *seller.Module
-	Parties preservation.PartyAccounts
-	Now     func() time.Time
-	Logger  *slog.Logger
-}
-
 type Retention struct{ svc *retention.Service }
 
-func NewRetention(d RetentionDeps) *Retention {
+func NewRetention(d RetentionDeps) *Retention { return newRetention(retentionPortsOf(d)) }
+
+func newRetention(d retentionPorts) *Retention {
 	if d.DB == nil || d.Jobs == nil || d.Buyer == nil || d.Seller == nil || d.Now == nil {
 		panic("moderation: missing retention dependency")
 	}

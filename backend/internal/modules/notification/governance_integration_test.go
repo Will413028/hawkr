@@ -72,7 +72,7 @@ func (f *fakeReporters) CaseReporters(_ context.Context, _ uuid.UUID, side moder
 	return page, nil
 }
 
-func setupGovernance(t *testing.T, reporters CaseReporters) *fixture {
+func setupGovernance(t *testing.T, reporters caseReporters) *fixture {
 	t.Helper()
 	t.Parallel()
 	if reporters == nil {
@@ -94,10 +94,10 @@ func setupGovernance(t *testing.T, reporters CaseReporters) *fixture {
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	q := nopReportingJobs{}
 	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: dirNoProducts{}, Now: clock, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, clock), Events: bus, Now: clock, Logger: log}, q)}, sellerfixture.SellerFakes{Jobs: q, Media: sellerfixture.NewFakeMedia(), Registry: dirNoRegistry{}})
-	resolver := NewResolver(buyers, sl, reporters)
+	resolver := newResolver(buyers, sl, reporters)
 	rec := &recorder{}
 	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[int64]identity.ContactEmail{}}
-	m := newModule(Deps{
+	m := newModule(ports{
 		StoreAccounts: partyfixture.DB(d).Stores,
 		DB:            d, Identity: id, Buyer: buyers, Seller: sl, Resolver: resolver, Validity: noVouchers{}, Jobs: rec, Now: clock, NewID: uuid.NewV7, Logger: log,
 		Contacts: contacts, Locales: id, Push: push, Mail: mail, ImageURL: testImageURL, SuppressionKeys: testSuppressionKeys,

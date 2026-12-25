@@ -598,7 +598,7 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
 	orderingModule := orderingWithFakes(ordering.Ports{Parties: accountParties(d), DB: d, Events: bus, Jobs: queue, Calendar: calendar, Buyers: buyers, Stores: sellers, Catalog: catalogModule, Cart: cartModule, Coupon: couponModule, Payments: payments, Media: med, Logger: logger})
 	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
-		push: fcm.NewFake(logger), mail: resend.NewFake(logger), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
+		push: fcm.NewFakeSender(fcm.NewFake(logger)), mail: resend.NewFakeSender(resend.NewFake(logger)), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
 	events.SubscribeNamed(bus, ordering.SellerOrdersChangedSubscriber, notificationModule.OnSellerOrdersChanged)
 	procurementDeps := procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, attachments, bus, logger)

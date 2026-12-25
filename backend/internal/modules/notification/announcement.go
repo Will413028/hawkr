@@ -29,7 +29,7 @@ type directory struct {
 	stores *seller.Module
 }
 
-func NewDirectory(b *buyer.Module, s *seller.Module) announce.Directory {
+func newDirectory(b *buyer.Module, s *seller.Module) announce.Directory {
 	return directory{buyers: b, stores: s}
 }
 

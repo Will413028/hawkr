@@ -545,7 +545,7 @@ func storeIn(id int64, suspended, closed bool) seller.Store {
 }
 
 func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
-	module := social.New(social.Deps{NewID: uuid.NewV7, Now: time.Now})
+	module := social.NewOffline(social.OfflineDeps{NewID: uuid.NewV7, Now: time.Now})
 	id := uuid.New().String()
 	future := timestamppb.New(time.Now().Add(24 * time.Hour))
 	type call struct {
@@ -640,7 +640,7 @@ func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 }
 
 func TestCreatePostWithoutMarketingCapabilityIsDenied(t *testing.T) {
-	module := social.New(social.Deps{NewID: uuid.NewV7, Now: time.Now})
+	module := social.NewOffline(social.OfflineDeps{NewID: uuid.NewV7, Now: time.Now})
 	st := storeIn(5, true, false)
 	e := newAppEnvWith(t, &fakeWrites{}, &reaching{m: module, reached: map[string]bool{}}, &fakeStores{own: &st})
 	_, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{RequestId: v4(), Body: "x"}))

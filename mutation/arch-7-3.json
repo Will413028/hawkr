@@ -22,8 +22,8 @@
       "id": "unconverted-lists-a-conforming-module",
       "stack": "go",
       "file": "backend/internal/arch/deptypes.go",
-      "old": "\"offboarding\", \"procurement\",",
-      "new": "\"offboarding\", \"procurement\", \"review\",",
+      "old": "\t\"procurement\",\n}",
+      "new": "\t\"procurement\", \"review\",\n}",
       "test": "internal/arch ^TestModuleDependencyTypesAreOnTheAllowList$",
       "why": "已符合的模組還列在未轉換清單"
     },

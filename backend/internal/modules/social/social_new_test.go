@@ -3,11 +3,17 @@ package social
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 func TestAModuleLeftOutOfTheAssemblyFailsExplicitly(t *testing.T) {
@@ -31,5 +37,30 @@ func TestAModuleLeftOutOfTheAssemblyFailsExplicitly(t *testing.T) {
 		if !errors.Is(err, errUnassembled) {
 			t.Errorf("%s = %v，要回沒有接上的錯誤", name, err)
 		}
+	}
+}
+
+func TestNewRequiresEveryModuleItAsks(t *testing.T) {
+	t.Parallel()
+	full := func() Deps {
+		return Deps{Media: &media.Module{}, ContentMatch: &contentmatch.Module{}, Jobs: &jobs.Client{}, Buyers: &buyer.Module{}, Sellers: &seller.Module{}, Catalog: &catalog.Module{}, NewID: uuid.NewV7, Now: time.Now}
+	}
+	if err := full().validate(); err != nil {
+		t.Fatalf("接齊的組裝：%v", err)
+	}
+	for name, drop := range map[string]func(*Deps){
+		"Media": func(d *Deps) { d.Media = nil }, "ContentMatch": func(d *Deps) { d.ContentMatch = nil }, "Jobs": func(d *Deps) { d.Jobs = nil },
+		"Buyers": func(d *Deps) { d.Buyers = nil }, "Sellers": func(d *Deps) { d.Sellers = nil }, "Catalog": func(d *Deps) { d.Catalog = nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := full()
+			drop(&d)
+			defer func() {
+				if err, ok := recover().(error); !ok || !strings.Contains(err.Error(), "Deps."+name) {
+					t.Errorf("漏接 %s：%v，預期啟動時就失敗", name, err)
+				}
+			}()
+			New(d)
+		})
 	}
 }

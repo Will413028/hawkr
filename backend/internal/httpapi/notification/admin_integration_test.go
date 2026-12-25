@@ -84,7 +84,7 @@ func TestAnnouncementAdminRPCs(t *testing.T) {
 		migrate.Module{Name: "notification", Dir: notification.Migrations()},
 	))
 	clock := newSteppingClock()
-	m := notification.New(notification.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Validity: noVouchers{}, Jobs: nopJobs{}, Now: clock.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler)})
+	m := notification.NewWithPorts(notification.Ports{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Validity: noVouchers{}, Jobs: nopJobs{}, Now: clock.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler)})
 	path, handler := notificationv1alpha1connect.NewNotificationAdminServiceHandler(NewAdmin(m), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -172,7 +172,7 @@ func TestDeliveryAdminRPCs(t *testing.T) {
 		migrate.Module{Name: "notification", Dir: notification.Migrations()},
 	))
 	clock := newSteppingClock()
-	m := notification.New(notification.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Validity: noVouchers{}, Jobs: nopJobs{}, Now: clock.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler)})
+	m := notification.NewWithPorts(notification.Ports{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Validity: noVouchers{}, Jobs: nopJobs{}, Now: clock.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler)})
 	path, handler := notificationv1alpha1connect.NewNotificationAdminServiceHandler(NewAdmin(m), connect.WithInterceptors(rpc.NewInterceptor(slog.New(slog.DiscardHandler))))
 	mux := http.NewServeMux()
 	mux.Handle(path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -3,6 +3,7 @@ package social
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 	"uuid"
@@ -31,6 +32,31 @@ type fingerprintReader interface {
 
 type contentMatcher interface {
 	Register(context.Context, db.DBTX, contentmatch.Registration) error
+}
+
+type OfflineDeps struct {
+	DB     *db.DB
+	Events *events.Bus
+	Jobs   *jobs.Client
+	NewID  func() uuid.UUID
+	Now    func() time.Time
+	Logger *slog.Logger
+}
+
+func (d Deps) validate() error {
+	for name, missing := range map[string]bool{
+		"Media": d.Media == nil, "ContentMatch": d.ContentMatch == nil, "Jobs": d.Jobs == nil,
+		"Buyers": d.Buyers == nil, "Sellers": d.Sellers == nil, "Catalog": d.Catalog == nil,
+	} {
+		if missing {
+			return fmt.Errorf("social: Deps.%s 必填", name)
+		}
+	}
+	return nil
+}
+
+func offlinePortsOf(d OfflineDeps) ports {
+	return portsOf(Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, NewID: d.NewID, Now: d.Now, Logger: d.Logger})
 }
 
 type measureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)

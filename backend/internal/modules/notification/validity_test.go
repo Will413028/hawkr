@@ -16,5 +16,5 @@ func TestNewPanicsWithoutValidityWhenATypeDeclaresStillValid(t *testing.T) {
 			t.Errorf("預期建構時 panic 並指出型別與 Validity，得到 %v", r)
 		}
 	}()
-	newModule(Deps{}, registry.Registry{})
+	newModule(ports{}, registry.Registry{})
 }

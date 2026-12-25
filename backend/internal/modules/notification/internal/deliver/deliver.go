@@ -65,6 +65,14 @@ type Suppression interface {
 	Lookup(normalized string) ([][]byte, error)
 }
 
+type Pusher interface {
+	Send(ctx context.Context, tokens []string, m fcm.Message) ([]fcm.Result, error)
+}
+
+type Mailer interface {
+	Send(ctx context.Context, e resend.Email) error
+}
+
 type Registry interface {
 	Lookup(name string) (registry.Entry, bool)
 }
@@ -79,10 +87,10 @@ type Deps struct {
 	Validity registry.Validity
 
 	Sources registry.Sources
-	Push    fcm.Sender
+	Push    Pusher
 
 	ImageURL func(key string) string
-	Mail     resend.Sender
+	Mail     Mailer
 
 	Suppression Suppression
 	Now         func() time.Time

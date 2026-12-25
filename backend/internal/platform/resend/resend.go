@@ -24,9 +24,27 @@ type Email struct {
 	IdempotencyKey string
 }
 
-type Sender interface {
+type sender interface {
 	Send(ctx context.Context, e Email) error
 }
+
+type Sender struct{ impl sender }
+
+func NewFakeSender(f *Fake) *Sender {
+	if f == nil {
+		return &Sender{}
+	}
+	return &Sender{impl: f}
+}
+
+func (s *Sender) Configured() bool { return s != nil && s.impl != nil }
+
+func (s *Sender) Simulated() bool {
+	_, ok := s.impl.(*Fake)
+	return ok
+}
+
+func (s *Sender) Send(ctx context.Context, e Email) error { return s.impl.Send(ctx, e) }
 
 const (
 	defaultBaseURL = "https://api.resend.com"
@@ -40,26 +58,26 @@ type Config struct {
 	HTTPClient *http.Client
 }
 
-type Client struct {
+type client struct {
 	key, from, base string
 	http            *http.Client
 }
 
-func New(c Config) (*Client, error) {
+func New(c Config) (*Sender, error) {
 	if c.APIKey == "" || c.From == "" {
 		return nil, errors.New("resend：APIKey 與 From 必填")
 	}
-	cl := &Client{key: c.APIKey, from: c.From, base: c.BaseURL, http: c.HTTPClient}
+	cl := &client{key: c.APIKey, from: c.From, base: c.BaseURL, http: c.HTTPClient}
 	if cl.base == "" {
 		cl.base = defaultBaseURL
 	}
 	if cl.http == nil {
 		cl.http = &http.Client{Timeout: 15 * time.Second}
 	}
-	return cl, nil
+	return &Sender{impl: cl}, nil
 }
 
-func (c *Client) Send(ctx context.Context, e Email) error {
+func (c *client) Send(ctx context.Context, e Email) error {
 	body, err := json.Marshal(map[string]any{"from": c.from, "to": []string{e.To}, "subject": e.Subject, "text": e.Text})
 	if err != nil {
 		return fmt.Errorf("%w：組請求", ErrPermanent)

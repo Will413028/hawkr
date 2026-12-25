@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"time"
 	"uuid"
@@ -11,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
@@ -23,8 +23,8 @@ import (
 )
 
 type notificationProviders struct {
-	push          fcm.Sender
-	mail          resend.Sender
+	push          *fcm.Sender
+	mail          *resend.Sender
 	webhookSecret string
 	suppression   notification.SuppressionKeys
 }
@@ -41,7 +41,7 @@ func readNotificationProviders(ctx context.Context, e *config.Env, log *slog.Log
 			break
 		}
 		log.Warn("推播沒有設定 FCM：推播只記 log、不送出")
-		p.push = fcm.NewFake(log)
+		p.push = fcm.NewFakeSender(fcm.NewFake(log))
 	case project == "" || saJSON == "":
 		e.Fail("FCM_PROJECT_ID 與 FCM_SERVICE_ACCOUNT_JSON 要一起設定")
 	default:
@@ -61,7 +61,7 @@ func readNotificationProviders(ctx context.Context, e *config.Env, log *slog.Log
 			break
 		}
 		log.Warn("email 沒有設定 Resend：email 只記 log、不寄出")
-		p.mail = resend.NewFake(log)
+		p.mail = resend.NewFakeSender(resend.NewFake(log))
 	case key == "" || from == "":
 		e.Fail("RESEND_API_KEY 與 RESEND_FROM 要一起設定")
 	default:
@@ -75,22 +75,15 @@ func readNotificationProviders(ctx context.Context, e *config.Env, log *slog.Log
 	return p
 }
 
-func newNotification(d *db.DB, id *identity.Module, b *buyer.Module, sl *seller.Module, coupons *coupon.Module, reporters notification.CaseReporters, jc jobs.Enqueuer, box *inbox.Inbox, p notificationProviders, images rpc.Images, log *slog.Logger) *notification.Module {
+func newNotification(d *db.DB, id *identity.Module, b *buyer.Module, sl *seller.Module, coupons *coupon.Module, cases *moderation.CaseReader, jc *jobs.Client, box *inbox.Inbox, p notificationProviders, images rpc.Images, log *slog.Logger) *notification.Module {
 	return notification.New(notification.Deps{
-		DB: d, Identity: id, Buyer: b, Seller: sl, Directory: notification.NewDirectory(b, sl), Resolver: notification.NewResolver(b, sl, reporters), Validity: notification.NewValidity(coupons), StoreCodes: notification.NewStoreCodes(sl), Jobs: jc,
-		StoreAccounts: seller.AccountLookup(d), Now: time.Now, NewID: uuid.NewV7, Logger: log,
-		Contacts: id, Locales: id, Push: p.push, Mail: p.mail, ImageURL: pushImageURL(images), SuppressionKeys: p.suppression, Inbox: box, ResendWebhookSecret: p.webhookSecret,
+		DB: d, Identity: id, Buyer: b, Seller: sl, Coupons: coupons, Cases: cases, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log,
+		Push: p.push, Mail: p.mail, PushImagePrefix: images.Prefix(rpc.PushImagePreset), SuppressionKeys: p.suppression, Inbox: box, ResendWebhookSecret: p.webhookSecret,
 	})
 }
 
-type offlineValidity struct{}
-
-func (offlineValidity) VoucherAvailable(context.Context, int64, uuid.UUID) (bool, error) {
-	return false, errors.New("app: 離線指令不送出通知，不能重查票券")
-}
-
-func newNotificationOffline(d *db.DB, id *identity.Module, jc jobs.Enqueuer, log *slog.Logger) *notification.Module {
-	return notification.New(notification.Deps{DB: d, StoreAccounts: seller.AccountLookup(d), Identity: id, Validity: offlineValidity{}, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log})
+func newNotificationOffline(d *db.DB, id *identity.Module, jc *jobs.Client, log *slog.Logger) *notification.Module {
+	return notification.NewOffline(notification.OfflineDeps{DB: d, Identity: id, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log})
 }
 
 func subscribeNotification(bus *events.Bus, m *notification.Module) { m.Subscribe(bus) }
@@ -117,8 +110,4 @@ func readSuppressionKeys(e *config.Env) notification.SuppressionKeys {
 		return notification.SuppressionKeys{}
 	}
 	return notification.SuppressionKeys{Current: []byte(cur), Previous: []byte(prev)}
-}
-
-func pushImageURL(images rpc.Images) func(key string) string {
-	return func(key string) string { return images.URL(key, rpc.PushImagePreset) }
 }

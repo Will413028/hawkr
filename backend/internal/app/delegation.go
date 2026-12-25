@@ -59,7 +59,7 @@ func newDelegationOffline(d *db.DB, bus *events.Bus, id *identity.Module, log *s
 	if err != nil {
 		return nil, err
 	}
-	socialModule := social.New(social.Deps{DB: d, Events: bus, Jobs: jc, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	socialModule := social.NewOffline(social.OfflineDeps{DB: d, Events: bus, Jobs: jc, NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	deps := delegation.Deps{DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: socialModule, Jobs: jc, NewID: uuid.NewV7, Now: time.Now, Logger: log}
 	m := newDelegation(bus, deps)
 	subscribeDelegation(bus, m)

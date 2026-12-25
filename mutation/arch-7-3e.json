@@ -1,0 +1,184 @@
+{
+ "mutants": [
+  {
+   "id": "notification-zero-sender-wired",
+   "stack": "go",
+   "file": "backend/internal/modules/notification/adapters.go",
+   "old": "if d.Push.Configured() {",
+   "new": "if d.Push != nil {",
+   "test": "internal/modules/notification ^TestUnassembledPortsReturnErrorsInsteadOfPanicking$",
+   "why": "零值的推播供應商被接進模組，第一次推播就 panic"
+  },
+  {
+   "id": "notification-typed-nil-jobs",
+   "stack": "go",
+   "file": "backend/internal/modules/notification/adapters.go",
+   "old": "if d.Jobs != nil {",
+   "new": "if true {",
+   "test": "internal/modules/notification ^TestUnassembledPortsReturnErrorsInsteadOfPanicking$",
+   "why": "nil 的 jobs client 變成非 nil 的介面，離線組裝用到時 panic"
+  },
+  {
+   "id": "fcm-nil-fake-configured",
+   "stack": "go",
+   "file": "backend/internal/platform/fcm/fcm.go",
+   "old": "if f == nil {\n\t\treturn &Sender{}\n\t}\n\t",
+   "new": "",
+   "test": "internal/modules/notification ^TestUnassembledPortsReturnErrorsInsteadOfPanicking$",
+   "why": "nil 替身被當成可用的推播供應商"
+  },
+  {
+   "id": "resend-nil-fake-configured",
+   "stack": "go",
+   "file": "backend/internal/platform/resend/resend.go",
+   "old": "if f == nil {\n\t\treturn &Sender{}\n\t}\n\t",
+   "new": "",
+   "test": "internal/modules/notification ^TestUnassembledPortsReturnErrorsInsteadOfPanicking$",
+   "why": "nil 替身被當成可用的寄信供應商"
+  },
+  {
+   "id": "offline-validity-answers-invalid",
+   "stack": "go",
+   "file": "backend/internal/modules/notification/adapters.go",
+   "old": "func (unassembled) VoucherAvailable(context.Context, int64, uuid.UUID) (bool, error) {\n\treturn false, errUnassembled",
+   "new": "func (unassembled) VoucherAvailable(context.Context, int64, uuid.UUID) (bool, error) {\n\treturn false, nil",
+   "test": "internal/modules/notification ^TestUnassembledPortsReturnErrorsInsteadOfPanicking$",
+   "why": "離線組裝把重查票券默默當成票券無效"
+  },
+  {
+   "id": "push-image-prefix-dropped",
+   "stack": "go",
+   "file": "backend/internal/modules/notification/adapters.go",
+   "old": "return prefix + key",
+   "new": "return key",
+   "test": "internal/modules/notification ^TestPushImageURLAppendsTheKeyToThePrefix$",
+   "why": "推播圖片網址少了媒體網域與 preset"
+  },
+  {
+   "id": "fcm-fake-outside-dev",
+   "stack": "go",
+   "file": "backend/internal/app/notification.go",
+   "old": "err != nil {\n\t\t\te.Fail(\"FCM_PROJECT_ID",
+   "new": "err != nil && project != \"\" {\n\t\t\te.Fail(\"FCM_PROJECT_ID",
+   "test": "internal/app ^TestNotificationProviderFakesOnlyInDevEnvironment$",
+   "why": "非 dev 環境沒有設定 FCM 時默默用替身"
+  },
+  {
+   "id": "resend-fake-outside-dev",
+   "stack": "go",
+   "file": "backend/internal/app/notification.go",
+   "old": "err != nil {\n\t\t\te.Fail(\"RESEND_API_KEY",
+   "new": "err != nil && key != \"\" {\n\t\t\te.Fail(\"RESEND_API_KEY",
+   "test": "internal/app ^TestNotificationProviderFakesOnlyInDevEnvironment$",
+   "why": "非 dev 環境沒有設定 Resend 時默默用替身"
+  },
+  {
+   "id": "moderation-typed-nil-jobs",
+   "stack": "go",
+   "file": "backend/internal/modules/moderation/adapters.go",
+   "old": "p.Jobs = d.Jobs\n\t}\n\treturn p\n}\n\nfunc retentionPortsOf",
+   "new": "p.Jobs = d.Jobs\n\t}\n\tif d.Jobs == nil {\n\t\tp.Jobs = d.Jobs\n\t}\n\treturn p\n}\n\nfunc retentionPortsOf",
+   "test": "internal/modules/moderation ^TestNewRefusesAMissingJobsClient$/^模組$",
+   "why": "nil 的 jobs client 變成非 nil 的介面，缺依賴檢查放行"
+  },
+  {
+   "id": "moderation-retention-typed-nil-jobs",
+   "stack": "go",
+   "file": "backend/internal/modules/moderation/adapters.go",
+   "old": "Now: d.Now, Logger: d.Logger}\n\tif d.Jobs != nil {",
+   "new": "Now: d.Now, Logger: d.Logger}\n\tif true {",
+   "test": "internal/modules/moderation ^TestNewRefusesAMissingJobsClient$/^保存期清除$",
+   "why": "保存期清除收下 nil 的 jobs client"
+  },
+  {
+   "id": "offboarding-nil-ordering",
+   "stack": "go",
+   "file": "backend/internal/modules/offboarding/adapters.go",
+   "old": "if d.Ordering != nil {",
+   "new": "if true {",
+   "test": "internal/modules/offboarding ^TestNewRefusesMissingDependencies$/^ordering$",
+   "why": "缺訂單模組時不回缺依賴，而是在接線時 nil 解參考"
+  },
+  {
+   "id": "offboarding-typed-nil-jobs",
+   "stack": "go",
+   "file": "backend/internal/modules/offboarding/adapters.go",
+   "old": "if d.Jobs != nil {",
+   "new": "if true {",
+   "test": "internal/modules/offboarding ^TestNewRefusesMissingDependencies$/^jobs$",
+   "why": "nil 的 jobs client 變成非 nil 的介面，缺依賴檢查放行"
+  },
+  {
+   "id": "resolver-store-read-failure-skipped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/resolver.go",
+   "old": "return nil, err\n\t\t}\n\t\tif st.Status == seller.Closed",
+   "new": "continue\n\t\t}\n\t\tif st.Status == seller.Closed",
+   "test": "internal/modules/notification ^TestAdaptersSkipMissingRowsAndReportReadFailures$",
+   "why": "讀取店家失敗被當成查不到，收件人默默漏掉"
+  },
+  {
+   "id": "resolver-retained-store-read-failure-skipped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/resolver.go",
+   "old": "return nil, err\n\t\t}\n\t\tout[id] = st.AccountID\n\t}\n\treturn out, nil\n}\n\nfunc (r resolver) BuyerAccounts",
+   "new": "continue\n\t\t}\n\t\tout[id] = st.AccountID\n\t}\n\treturn out, nil\n}\n\nfunc (r resolver) BuyerAccounts",
+   "test": "internal/modules/notification ^TestAdaptersSkipMissingRowsAndReportReadFailures$",
+   "why": "讀取停用店家失敗被當成查不到"
+  },
+  {
+   "id": "resolver-retained-buyer-read-failure-skipped",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/resolver.go",
+   "old": "return nil, err\n\t\t}\n\t\tout[id] = account",
+   "new": "continue\n\t\t}\n\t\tout[id] = account",
+   "test": "internal/modules/notification ^TestAdaptersSkipMissingRowsAndReportReadFailures$",
+   "why": "讀取停用買家失敗被當成查不到"
+  },
+  {
+   "id": "resolver-retained-buyer-missing-fails",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/resolver.go",
+   "old": "account, err := r.buyers.AccountIDByBuyerID(ctx, id)\n\t\tif apperr.KindOf(err) == apperr.KindNotFound {",
+   "new": "account, err := r.buyers.AccountIDByBuyerID(ctx, id)\n\t\tif apperr.KindOf(err) == apperr.KindInvalidInput {",
+   "test": "internal/modules/notification ^TestAdaptersSkipMissingRowsAndReportReadFailures$",
+   "why": "查不到的買家讓整批解析失敗"
+  },
+  {
+   "id": "validity-read-failure-is-invalid",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/vouchers.go",
+   "old": "if err != nil {\n\t\treturn false, err",
+   "new": "if err != nil {\n\t\treturn false, nil",
+   "test": "internal/modules/notification ^TestAdaptersSkipMissingRowsAndReportReadFailures$",
+   "why": "讀取票券失敗被當成票券無效，投遞被永久取消"
+  },
+  {
+   "id": "erasable-read-failure-ignored",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/notification/notification.go",
+   "old": "return a.Erasable, err",
+   "new": "return a.Erasable, nil",
+   "test": "internal/modules/notification ^TestAdaptersSkipMissingRowsAndReportReadFailures$",
+   "why": "讀取帳號失敗被當成不可抹除"
+  },
+  {
+   "id": "notification-new-accepts-missing-module",
+   "stack": "go",
+   "file": "backend/internal/modules/notification/notification.go",
+   "old": "if err := d.validate(); err != nil {",
+   "new": "if err := d.validate(); err != nil && d.DB != nil {",
+   "test": "internal/modules/notification ^TestNewRequiresEveryModuleItAsks$",
+   "why": "正式組裝漏接模組時啟動成功，要等用到才失敗"
+  },
+  {
+   "id": "social-new-accepts-missing-module",
+   "stack": "go",
+   "file": "backend/internal/modules/social/social.go",
+   "old": "if err := d.validate(); err != nil {",
+   "new": "if err := d.validate(); err != nil && d.DB != nil {",
+   "test": "internal/modules/social ^TestNewRequiresEveryModuleItAsks$",
+   "why": "正式組裝漏接模組時啟動成功，要等用到才失敗"
+  }
+ ]
+}

@@ -4,16 +4,10 @@ import (
 	"context"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/app"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
-
-type Accounts interface {
-	app.Accounts
-	Account(ctx context.Context, id int64) (identity.Account, error)
-}
 
 type (
 	Audience = model.Audience

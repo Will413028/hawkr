@@ -284,7 +284,7 @@ type fixture struct {
 	push      *fcm.Fake
 	mail      *resend.Fake
 	contacts  *fakeContacts
-	resolver  Resolver
+	resolver  registry.Resolver
 	sellerMod *seller.Module
 }
 
@@ -325,7 +325,7 @@ func setupIntake(t *testing.T) *fixture {
 	stores := &fakeStores{retired: map[int64]bool{}}
 	rec := &recorder{}
 	push, mail, contacts := fcm.NewFake(nil), resend.NewFake(nil), &fakeContacts{m: map[int64]identity.ContactEmail{}}
-	m := newModule(Deps{
+	m := newModule(ports{
 		DB: d, Identity: id, Buyer: buyers, Seller: stores, Validity: noVouchers{}, Jobs: rec, Now: time.Now, NewID: uuid.NewV7, Logger: log,
 		Contacts: contacts, Locales: id, Push: push, Mail: mail, ImageURL: testImageURL, SuppressionKeys: testSuppressionKeys,
 		StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores,

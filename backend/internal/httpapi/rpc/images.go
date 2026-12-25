@@ -48,8 +48,10 @@ func (i Images) URL(key, preset string) string {
 	if key == "" {
 		return ""
 	}
-	return i.origin + "/i/" + preset + "/" + key
+	return i.Prefix(preset) + key
 }
+
+func (i Images) Prefix(preset string) string { return i.origin + "/i/" + preset + "/" }
 
 func ObjectKey(key string) error {
 	if strings.HasPrefix(key, "http://") || strings.HasPrefix(key, "https://") {
