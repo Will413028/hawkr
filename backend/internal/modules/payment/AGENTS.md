@@ -10,7 +10,7 @@
 
 schema `payment`（`db/schema.sql`）：`accounts`（收款帳戶，擁有者鍵 `store_id`，不建跨 schema FK）。
 
-付款表 `payments`（結帳群組）、`payment_orders`（訂單應收，D13）、`payment_attempts`、`movements`、`settle_queue`、`refunds`、`disputes`、退款嘗試、結案、重複待辦（UUIDv7 主鍵）。
+付款表 `payments`（結帳群組）、`payment_orders`（訂單應收，D13）、`payment_attempts`、`movements`、`settle_queue`、`refunds`、`disputes`、退款嘗試、結案、重複待辦、收入明細 `earnings_entries`（UUIDv7 主鍵）。
 
 管理員的三個寫入（重試建立、重試關閉、刪除對應）在領域變更的同一個 transaction 內寫 platform 的 `adminaudit` 一筆（D62；`Deps.Audit` 必填）。守門：`TestRetryCreateAndRetryPurgeRecordOneRequestedEntryAndRollBackWithTheDomainChange`。view 與函式在 `db/objects.sql`。webhook inbox 由 platform 擁有（D29）。
 
@@ -32,7 +32,8 @@ schema `payment`（`db/schema.sql`）：`accounts`（收款帳戶，擁有者鍵
 - 結果不明的建立（呼叫過、沒有外部 ID）：自動重送到 7 天為止，管理員重試在冪等鍵保存期內重送同一把鍵、超過才確認後換鍵（D63）。守門：`TestAnUnresolvedCreatePast7DaysReachesTheTerminalStateAndNothingIsEverReplayedPastTheRetention`。
 - 「已建立」是第二步成功（`create_completed_at`），不是有外部 ID：半建立的列不可開通、不輪詢、不同步（D59）。守門：`TestTheFirstStepIDIsKeptWhenTheSecondStepFailsAndAHalfCreatedRowIsNotOnboardable`。規格 §2。
 - 同步在寫快照的 transaction 內發 `PayoutAccountChanged`；payload 與明文 fingerprint 不寫 log、不保存。守門：`TestSyncPublishesPayoutAccountChangedInsideTheWrite`。規格 §3、§5。
-- 賣家款項只由對平函式依「應得 − 已移動」決定轉帳或收回；一張訂單同時只有一筆未定的移動；每個寫事實的 transaction 同時排對平佇列。守門：`TestTheSchemaGuardsTheMovementAndRefundInvariants`、隨機事件序列測試。規格 §10。
+- 改金額事實的 transaction 鎖付款列後呼叫 `moneyChanged`；對平規則見 `internal/charge/AGENTS.md`。守門：`TestEveryMoneyFactWriteGoesThroughTheSingleEntry`。規格 §10。
+- 收入明細只增不改、不參與動錢決定；每日另一條 SQL 核對。守門：`TestEarningsEntriesCannotBeChangedOrDeleted`。
 - 收款事件的 handler 只排同步、不標記已處理；同步只把讀取開始前收到的事件標為已處理。守門：`TestAnEventArrivingWhileTheAccountIsBeingReadIsNotLostWhenItsSyncIsCoalesced`。規格 §3。
 
 ## 不負責

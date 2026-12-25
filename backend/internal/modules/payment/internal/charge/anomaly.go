@@ -272,7 +272,7 @@ func (s *Service) resolveRefund(ctx context.Context, q *store.Queries, attemptID
 		if _, err := s.recompute(ctx, q, id); err != nil {
 			return reason, id, err
 		}
-		return reason, id, s.requestSettleWithSiblings(ctx, q, r.PaymentOrderID)
+		return reason, id, s.moneyChanged(ctx, q, pay.ID)
 	}
 	if target.ID != proof.key || proof.parent == "" || pay.ExternalPaymentID == nil || *pay.ExternalPaymentID != proof.parent {
 		return "", id, errEvidenceChanged
@@ -287,7 +287,7 @@ func (s *Service) resolveRefund(ctx context.Context, q *store.Queries, attemptID
 	if _, err := s.recompute(ctx, q, id); err != nil {
 		return "", id, err
 	}
-	if err := s.requestSettle(ctx, q, r.PaymentOrderID); err != nil {
+	if err := s.moneyChanged(ctx, q, pay.ID); err != nil {
 		return "", id, err
 	}
 	return reason, id, enqueueRefundSync(ctx, s.d.Jobs, id)

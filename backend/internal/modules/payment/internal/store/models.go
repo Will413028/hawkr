@@ -89,6 +89,22 @@ type PaymentDisputeState struct {
 	DebitBlocked    bool
 }
 
+type PaymentEarningsEntry struct {
+	ID             uuid.UUID
+	PaymentOrderID uuid.UUID
+	StoreID        int64
+	SourceKind     string
+	SourceID       uuid.UUID
+	Seq            int32
+	EntryKind      string
+	Currency       string
+	Gross          int64
+	Fee            int64
+	Net            int64
+	OccurredAt     time.Time
+	CreatedAt      time.Time
+}
+
 type PaymentExternalPayout struct {
 	ID             uuid.UUID
 	PaymentOrderID uuid.UUID

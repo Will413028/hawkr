@@ -191,6 +191,12 @@ func (SweepArgs) Kind() string { return "payment.charge_sweep" }
 
 func (SweepArgs) InsertOpts() river.InsertOpts { return jobs.SweepOpts(10 * time.Minute) }
 
+type EarningsCheckArgs struct{}
+
+func (EarningsCheckArgs) Kind() string { return "payment.earnings_check" }
+
+func (EarningsCheckArgs) InsertOpts() river.InsertOpts { return jobs.SweepOpts(time.Hour) }
+
 const resyncDelay = 2 * time.Second
 
 const pollInterval = 15 * time.Minute
@@ -394,6 +400,7 @@ func (s *Service) AddWorkers(workers *river.Workers) {
 	river.AddWorker(workers, &sweepWorker{service: s})
 	river.AddWorker(workers, &disputeSyncWorker{service: s})
 	river.AddWorker(workers, &disputeSweepWorker{service: s})
+	river.AddWorker(workers, &earningsCheckWorker{service: s})
 }
 
 func (s *Service) PeriodicJobs() []*river.PeriodicJob {
@@ -412,6 +419,11 @@ func (s *Service) PeriodicJobs() []*river.PeriodicJob {
 			river.PeriodicInterval(disputeSweepInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return DisputeSweepArgs{}, nil },
 			&river.PeriodicJobOpts{ID: "payment.dispute_sweep", RunOnStart: true},
+		),
+		river.NewPeriodicJob(
+			river.PeriodicInterval(earningsCheckInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return EarningsCheckArgs{}, nil },
+			&river.PeriodicJobOpts{ID: "payment.earnings_check", RunOnStart: true},
 		),
 	}
 }
@@ -601,4 +613,18 @@ func (s *Service) Sweep(ctx context.Context) (created, synced int, err error) {
 		}
 		route = routes[len(routes)-1]
 	}
+}
+
+type earningsCheckWorker struct {
+	river.WorkerDefaults[EarningsCheckArgs]
+	service *Service
+}
+
+func (w *earningsCheckWorker) Work(ctx context.Context, _ *river.Job[EarningsCheckArgs]) error {
+	_, err := w.service.CheckEarnings(ctx)
+	return err
+}
+
+func (w *earningsCheckWorker) Timeout(*river.Job[EarningsCheckArgs]) time.Duration {
+	return 5 * time.Minute
 }

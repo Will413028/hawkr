@@ -92,15 +92,7 @@ func (s *Service) recordPaymentSettlement(ctx context.Context, q *store.Queries,
 			return err
 		}
 	}
-	return s.requestSettleOfPayment(ctx, q, pay.ID)
-}
-
-func (s *Service) requestSettleOfPayment(ctx context.Context, q *store.Queries, paymentID uuid.UUID) error {
-	ids, err := q.ReleasedOrderIDsOfPayment(ctx, paymentID)
-	if err != nil || len(ids) == 0 {
-		return err
-	}
-	return s.requestSettle(ctx, q, ids...)
+	return s.moneyChanged(ctx, q, pay.ID)
 }
 
 func (s *Service) requestSettleWithSiblings(ctx context.Context, q *store.Queries, orderID uuid.UUID) error {

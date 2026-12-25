@@ -9,7 +9,7 @@
 ## 7. 鎖順序
 
 - 全域順序見單體規則 4 與 `platform/lockorder` 的 `Modules`（payment 在 seller 之前）。payment 自己的寫入只鎖帳戶列（`LockPaymentAccount`）；同步在帳戶列之後發事件，seller 的訂閱者再鎖 seller 的列。擁有者（seller）的 transaction 只對 payment 做 INSERT ON CONFLICT DO NOTHING 與排 job，不等 payment 的既有列；`inbox` schema 是 platform 的，不在模組順序內。
-- 付款：鎖付款列（`LockPayment`）只在寫入快照時，寫完同 transaction 發 `PaymentChanged`。移動、對平與退款全部遵守「付款列 → 訂單應收列（`payment_orders`，D13）→ 退款列 → 移動列」，同層多列依 ID 升序（一個 transaction 只鎖要寫的那一張訂單應收；`lockOrder` 先不鎖地讀訂單應收取得付款 ID，再鎖付款列、再鎖訂單應收列；`CreateRefund`、`ReleaseOrderSettlement` 以 `LockPaymentByOrderNo` 鎖付款列、`LockPaymentOrderByOrderNo` 鎖訂單應收列）。對平（`Reconcile`）與重新嘗試鎖付款列 → 訂單應收列 → 讀退款與移動；送出一列（`SendMovement`）的寫結果與人工結案鎖付款列 → 訂單應收列 → 移動列（人工結案補收回列時一併 INSERT）；退款呼叫與重讀的寫結果、`failRefund` 鎖付款列 → 訂單應收列 → 退款列。每個寫事實的 transaction 最後在 `settle_queue` 把那張訂單的 `seq` 加 1（`requestSettle`，單列 upsert，不另鎖）。對平的領取與完成只動 `settle_queue` 列，不持有付款列與訂單應收列的鎖跨越 provider 呼叫。併發的退款與移動送出以付款列與訂單應收列的鎖序列化：同一張訂單應收的累計上限與移動金額不會被並行突破；同一筆付款別張訂單應收的退款互不影響，只在付款列排隊（§10、§12）。
+- 付款：鎖付款列（`LockPayment`）只在寫入快照時，寫完同 transaction 發 `PaymentChanged`。移動、對平與退款全部遵守「付款列 → 訂單應收列（`payment_orders`，D13）→ 退款列 → 移動列」，同層多列依 ID 升序（一個 transaction 只鎖要寫的那一張訂單應收；`lockOrder` 先不鎖地讀訂單應收取得付款 ID，再鎖付款列、再鎖訂單應收列；`CreateRefund`、`ReleaseOrderSettlement` 以 `LockPaymentByOrderNo` 鎖付款列、`LockPaymentOrderByOrderNo` 鎖訂單應收列）。對平（`Reconcile`）與重新嘗試鎖付款列 → 訂單應收列 → 讀退款與移動；送出一列（`SendMovement`）的寫結果與人工結案鎖付款列 → 訂單應收列 → 移動列（人工結案補收回列時一併 INSERT）；退款呼叫與重讀的寫結果、`failRefund`、結果不明（`anomalyRefund`）鎖付款列 → 訂單應收列 → 退款列。改金額事實的 transaction 最後呼叫 `moneyChanged`（新增收入明細；`settle_queue` 的 `seq` 加 1 是單列 upsert，不另鎖）。對平的領取與完成只動 `settle_queue` 列，不持有付款列與訂單應收列的鎖跨越 provider 呼叫。併發的退款與移動送出以付款列與訂單應收列的鎖序列化：同一張訂單應收的累計上限與移動金額不會被並行突破；同一筆付款別張訂單應收的退款互不影響，只在付款列排隊（§10、§12）。
 
 ## 8. 已知限制
 

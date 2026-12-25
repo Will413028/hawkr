@@ -49,5 +49,5 @@
 
 ## B2 D15：賣家入帳帳本（B8 2b5a3d1c 後縮成單張訂單的收入）
 
-賣家入帳帳本的逐筆清單（賣家端的列表 RPC 與它的查詢）在 B8 2b5a3d1c 依 D29、ADR R6b 刪除：現在沒有任何讀者，對平與後台異常頁都只讀事實表。終態的分錄表（每列自己的 ID 與幣別、收款列帶毛額、手續費、淨額，帳戶層級的費用列不進賣家分錄）等賣家收入頁排進計畫時做，觸發條件是 SELF-IMPOSED。保留的 `OrderEarnings`（`GetMyOrderEarnings`）只回單張訂單的淨額（成功的轉帳減成功的收回）、`outstanding_amount` 與 `hold_reason`；店家以 `payment_orders.store_id` 判定，別家店的訂單回 `NotFound`（與沒有付款的訂單不分）；淨額與 `outstanding_amount` 在同一個 `db.InReadSnapshot` 內讀。`api/` 刪掉的 `GetMyOrderEarningsResponse.entries` 欄號與名稱 `reserved`。撥款到銀行由金流商處理，不在其中。
+逐筆分錄表是 `earnings_entries`（ADR `docs/adr/2026-12-25-seller-earnings-single-posting-function.md`，規格 §10）：由 `moneyChanged` 依事實記差額，每列自己的 ID 與入帳幣別，收款列帶毛額、手續費、淨額，帳戶層級的費用列不進賣家分錄。沿用的機制：主鍵沿用模組的 UUIDv7；金額規則沿用 `refund_deductions`、`dispute_deductions` 兩個檢視；「只增不改」沿用 repo 以 trigger 擋改寫的做法（`social.posts_published_at_once`）；每日核對沿用模組的 River 定期工作。保留的 `OrderEarnings`（`GetMyOrderEarnings`）只回單張訂單的淨額（成功的轉帳減成功的收回）、`outstanding_amount` 與 `hold_reason`；店家以 `payment_orders.store_id` 判定，別家店的訂單回 `NotFound`（與沒有付款的訂單不分）；淨額與 `outstanding_amount` 在同一個 `db.InReadSnapshot` 內讀。`api/` 刪掉的 `GetMyOrderEarningsResponse.entries` 欄號與名稱 `reserved`。撥款到銀行由金流商處理，不在其中。
 

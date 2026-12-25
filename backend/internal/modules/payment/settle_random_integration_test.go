@@ -237,6 +237,10 @@ func (w *randomWorld) invariants(t *testing.T) {
 			t.Fatalf("%s 還沒放行卻移動了 %d", o.no, moved)
 		}
 	}
+	w.f.ledgerAgrees(t)
+	for store := range w.accounts {
+		w.f.balancesAddUp(t, store)
+	}
 	w.f.noViolations(t)
 }
 
@@ -283,6 +287,9 @@ func (w *randomWorld) atRest(t *testing.T) {
 	t.Helper()
 	f := w.f
 	for _, o := range w.orders {
+		if got, want := f.count(t, "SELECT COALESCE(SUM(e.net), 0)::bigint FROM payment.earnings_entries e JOIN payment.payment_orders o ON o.id = e.payment_order_id WHERE o.order_no = $1", o.no), w.entitled(t, o); got != want {
+			t.Fatalf("%s 靜止之後明細合計 %d，應得 %d", o.no, got, want)
+		}
 		moved := f.moved(t, o.no)
 		reason := f.blockedReason(t, o.no)
 		if !o.released {

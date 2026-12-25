@@ -226,7 +226,7 @@ func (s *Service) close(ctx context.Context, q *store.Queries, actor adminActor,
 	if _, err := s.recompute(ctx, q, o.refund.ID); err != nil {
 		return err
 	}
-	if err := s.requestSettleWithSiblings(ctx, q, o.refund.PaymentOrderID); err != nil {
+	if err := s.moneyChanged(ctx, q, o.pay.ID); err != nil {
 		return err
 	}
 	detail["closure"] = row.Kind
@@ -277,7 +277,7 @@ func (s *Service) RetryRefund(ctx context.Context, actor adminActor, refundID uu
 		if _, err := s.recompute(ctx, q, refundID); err != nil {
 			return err
 		}
-		if err := s.requestSettleWithSiblings(ctx, q, o.refund.PaymentOrderID); err != nil {
+		if err := s.moneyChanged(ctx, q, o.pay.ID); err != nil {
 			return err
 		}
 		if err := enqueueRefund(ctx, s.d.Jobs, refundID); err != nil {
@@ -410,9 +410,6 @@ func (s *Service) voidDisputeClosures(ctx context.Context, q *store.Queries, dis
 			return err
 		}
 		if _, err := s.recompute(ctx, q, id); err != nil {
-			return err
-		}
-		if err := s.requestSettleWithSiblings(ctx, q, r.PaymentOrderID); err != nil {
 			return err
 		}
 		s.d.Logger.ErrorContext(ctx, "payment：爭議改判，作廢退款結案，義務回到由嘗試推導", "refund_id", id.String(), "dispute_id", dispute.ExternalDisputeID)

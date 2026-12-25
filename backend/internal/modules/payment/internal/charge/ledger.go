@@ -1,0 +1,105 @@
+package charge
+
+import (
+	"context"
+	"fmt"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/internal/store"
+)
+
+const (
+	earningsCapture  = "CAPTURE"
+	earningsPlatform = "PLATFORM"
+
+	entryOriginal   = "ORIGINAL"
+	entryAdjustment = "ADJUSTMENT"
+	entryReversal   = "REVERSAL"
+
+	earningsCheckInterval = 24 * time.Hour
+	earningsCheckReport   = 100
+)
+
+func (s *Service) moneyChanged(ctx context.Context, q *store.Queries, paymentID uuid.UUID) error {
+	if err := s.postEarnings(ctx, q, paymentID); err != nil {
+		return fmt.Errorf("charge：記賣家收入明細：%w", err)
+	}
+	ids, err := q.ReleasedOrderIDsOfPayment(ctx, paymentID)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	return s.requestSettle(ctx, q, ids...)
+}
+
+func entryKindOf(seq int32, cleared bool) string {
+	switch {
+	case seq == 1:
+		return entryOriginal
+	case cleared:
+		return entryReversal
+	}
+	return entryAdjustment
+}
+
+func (s *Service) postEarnings(ctx context.Context, q *store.Queries, paymentID uuid.UUID) error {
+	now := s.d.Now().UTC()
+	facts, err := q.EarningsFactTargets(ctx, paymentID)
+	if err != nil {
+		return err
+	}
+	for _, f := range facts {
+		if err := q.InsertEarningsEntry(ctx, store.InsertEarningsEntryParams{
+			ID: s.d.NewID(), PaymentOrderID: f.PaymentOrderID, StoreID: f.StoreID, SourceKind: f.SourceKind, SourceID: f.SourceID,
+			Seq: f.Seq, EntryKind: entryKindOf(f.Seq, f.Cleared && f.SourceKind != earningsCapture), Currency: f.Currency,
+			Gross: f.Gross, Fee: f.Fee, Net: f.Net, OccurredAt: f.OccurredAt, CreatedAt: now,
+		}); err != nil {
+			return err
+		}
+	}
+	burdens, err := q.EarningsPlatformTargets(ctx, paymentID)
+	if err != nil {
+		return err
+	}
+	for _, b := range burdens {
+		if err := q.InsertEarningsEntry(ctx, store.InsertEarningsEntryParams{
+			ID: s.d.NewID(), PaymentOrderID: b.PaymentOrderID, StoreID: b.StoreID, SourceKind: earningsPlatform, SourceID: b.PaymentOrderID,
+			Seq: b.Seq, EntryKind: entryKindOf(b.Seq, b.Cleared), Currency: b.Currency,
+			Gross: b.Net, Net: b.Net, OccurredAt: now, CreatedAt: now,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) CheckEarnings(ctx context.Context) (mismatched int, err error) {
+	rows, err := store.New(s.d.DB.Conn(ctx)).EarningsMismatches(ctx, earningsCheckReport)
+	if err != nil {
+		return 0, fmt.Errorf("charge：核對賣家收入明細：%w", err)
+	}
+	for _, r := range rows {
+		s.d.Logger.ErrorContext(ctx, "payment：賣家收入明細合計與已確定應得不一致，待人工核對",
+			"payment_order_id", r.PaymentOrderID.String(), "order_no", r.OrderNo, "store_id", r.StoreID, "recorded", r.Recorded, "expected", r.Expected)
+	}
+	return len(rows), nil
+}
+
+func (s *Service) StoreBalances(ctx context.Context, storeID int64) (model.StoreBalances, error) {
+	rows, err := store.New(s.d.DB.Conn(ctx)).StoreEarningsBalances(ctx, storeID)
+	if err != nil {
+		return model.StoreBalances{}, fmt.Errorf("charge：讀店家收入餘額：%w", err)
+	}
+	var out model.StoreBalances
+	for _, r := range rows {
+		if r.Currency == "" {
+			out.UnknownOrders = r.Orders
+			continue
+		}
+		out.Currencies = append(out.Currencies, model.CurrencyBalance{
+			Currency: r.Currency, Processing: r.Processing, Pending: r.Pending, Held: r.Held, OwedBack: r.OwedBack,
+		})
+	}
+	return out, nil
+}

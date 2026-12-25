@@ -1,6 +1,6 @@
 # payment/internal/charge
 
-付款、退款、爭議：provider 中立的 port、嘗試歷程、建立、同步與補掃、handler。規格索引：`backend/docs/modules/payment.md`。
+付款、退款、爭議：provider 中立的 port、嘗試歷程、建立、同步與補掃、handler。
 
 ## 不變量
 
@@ -16,8 +16,8 @@
 - 付款說明存在列上（至多 200 字，無商品名用訂單編號）；client_secret 不存，`GetPayment` 等待付款時向 provider 讀。守門：`TestGetPaymentReturnsTheSecretOnlyWhileAwaitingAndOnlyToTheOwner`。
 - provider 名稱 `stripe_payments` 與收款帳戶不同。Stripe 錯誤三分依 HTTP 狀態，查回用強一致列表、不用 Search。守門：`TestStripeMoneyErrorsAreClassifiedIntoThreeWays`。
 - 補掃：閒置的建立中列、久未讀的未結案付款、被取代又未結案的舊嘗試、有舊的未處理事件的付款。守門：`TestSweepQueuesIdleCreatesStaleReadsAndOldUnprocessedEvents`。
-- 賣家款項：轉帳與收回是同一張 `movements`，一列一次 provider 呼叫；一張訂單同時只有一筆 `CALLING` 或 `ANOMALY`（`movements_unsettled`）。金額由對平函式（`Reconcile`）依「應得 − 已移動」算定：保守應得扣掉未 `WAIVED` 的退款，確認應得不含 `PENDING`、`ANOMALY`；兩者之間不動錢（`FACTS_PENDING`）。暫時性拒絕延後重送、不設次數上限；永久拒絕停手到後台重新嘗試。守門：`TestReleaseTransfersTheWholeEntitlementOnceAndIsIdempotent`、`TestRandomEventSequencesSettleEveryOrderOrLeaveItBlockedWithAReason`。
-- 退款：鎖付款列、訂單應收列後以 `(訂單應收, request_key)` 冪等、加總未 `WAIVED` 的退款守累計上限（訂單應收金額）；`refunds` 是義務、`refund_attempts` 是呼叫，`refunds.status` 只由 `recompute` 寫。退款不記收回，建立、嘗試結果、結案各在同一個 transaction 排對平佇列，收回由對平決定。守門：`TestTwoOrderReceivablesUnderOnePaymentGetIndependentRefundCaps`、`TestARefundAfterTheFullTransferIsOnlyReversedOnceTheProviderAcceptsIt`。鎖順序見規格 §7。
+- 賣家款項：轉帳與收回是同一張 `movements`，一列一次呼叫；一張訂單同時只有一筆 `CALLING` 或 `ANOMALY`（`movements_unsettled`）。金額由對平函式（`Reconcile`）依「應得 − 已移動」算定：保守應得扣掉未 `WAIVED` 的退款，確認應得不含 `PENDING`、`ANOMALY`；兩者之間不動錢（`FACTS_PENDING`）。暫時性拒絕延後重送、不設次數上限；永久拒絕停手到後台重新嘗試。守門：`TestReleaseTransfersTheWholeEntitlementOnceAndIsIdempotent`、`TestRandomEventSequencesSettleEveryOrderOrLeaveItBlockedWithAReason`。
+- 退款：鎖付款列、訂單應收列後以 `(訂單應收, request_key)` 冪等、加總未 `WAIVED` 的退款守累計上限（訂單應收金額）；`refunds` 是義務、`refund_attempts` 是呼叫，`refunds.status` 只由 `recompute` 寫。退款不記收回，建立、嘗試結果、結案各在同一個 transaction 呼叫 `moneyChanged`，收回由對平決定。守門：`TestTwoOrderReceivablesUnderOnePaymentGetIndependentRefundCaps`、`TestARefundAfterTheFullTransferIsOnlyReversedOnceTheProviderAcceptsIt`。鎖順序見規格 §7。
 - schema 守移動與退款的不變量：`TestTheSchemaGuardsTheMovementAndRefundInvariants`；狀態型別與 CHECK 相同：`TestStatusTypesMatchTheSchemaChecks`。
-- 關閉：`CloseForOrder` 排 `payment.charge_close`，`Close` 在 transaction 外取消；建立中先等建立收斂（job snooze）才取消，不留孤兒 PaymentIntent。
+- 關閉：`CloseForOrder` 排 `payment.charge_close`，`Close` 在 transaction 外取消；建立中先等建立收斂（job snooze）。
 - 不負責：訂單狀態、逾期與自動退款的判斷（訂單一方）。

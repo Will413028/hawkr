@@ -587,6 +587,7 @@ func TestResolvingARefundStageAnomalyChecksTheProviderEvidenceAndHandsBackToTheS
 		t.Fatalf("被擋下的結案改動了列：%s", f.refundText(t, "status", r.ID))
 	}
 	must(t, f.fake.SetRefundAmount(ext, 100))
+	f.release(t, "RZ-1")
 	f.clearJobs()
 	f.exec(t, "DELETE FROM payment.settle_queue")
 	must(t, f.module.ResolveAnomaly(ctx, f.admin(), AnomalyRefund, f.refundAttemptID(t, r.ID), AnomalySucceeded, ResolutionProviderExecutedNotRecorded, "核對 provider 之後確認已執行", ext))

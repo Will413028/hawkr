@@ -222,3 +222,16 @@ type OrderEarnings struct {
 	HoldReason  EarningsHoldReason
 	Disputes    []SellerDispute
 }
+
+type CurrencyBalance struct {
+	Currency   string
+	Processing int64
+	Pending    int64
+	Held       int64
+	OwedBack   int64
+}
+
+type StoreBalances struct {
+	Currencies    []CurrencyBalance
+	UnknownOrders int64
+}

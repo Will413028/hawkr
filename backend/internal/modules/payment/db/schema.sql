@@ -369,3 +369,28 @@ CREATE TABLE payment.dispute_orders (
     CONSTRAINT dispute_orders_settlement_check CHECK (settlement_amount IS NULL OR settlement_amount >= 0)
 );
 CREATE INDEX dispute_orders_order ON payment.dispute_orders (payment_order_id);
+
+CREATE TABLE payment.earnings_entries (
+    id                  UUID        PRIMARY KEY,
+    payment_order_id    UUID        NOT NULL,
+    store_id            BIGINT      NOT NULL,
+    source_kind         TEXT        NOT NULL,
+    source_id           UUID        NOT NULL,
+    seq                 INTEGER     NOT NULL,
+    entry_kind          TEXT        NOT NULL,
+    currency            TEXT        NOT NULL,
+    gross               BIGINT      NOT NULL,
+    fee                 BIGINT      NOT NULL,
+    net                 BIGINT      NOT NULL,
+    occurred_at         TIMESTAMPTZ NOT NULL,
+    created_at          TIMESTAMPTZ NOT NULL,
+    CONSTRAINT earnings_entries_order_fk FOREIGN KEY (payment_order_id, currency) REFERENCES payment.payment_orders (id, settlement_currency),
+    CONSTRAINT earnings_entries_store_check CHECK (store_id > 0),
+    CONSTRAINT earnings_entries_source_kind_check CHECK (source_kind IN ('CAPTURE', 'REFUND', 'DISPUTE', 'PLATFORM')),
+    CONSTRAINT earnings_entries_kind_check CHECK (entry_kind IN ('ORIGINAL', 'ADJUSTMENT', 'REVERSAL')),
+    CONSTRAINT earnings_entries_seq_check CHECK (seq >= 1 AND (seq = 1) = (entry_kind = 'ORIGINAL')),
+    CONSTRAINT earnings_entries_amount_check CHECK (net = gross - fee AND (source_kind = 'CAPTURE' OR fee = 0))
+);
+
+CREATE UNIQUE INDEX earnings_entries_source ON payment.earnings_entries (payment_order_id, source_kind, source_id, seq);
+CREATE INDEX earnings_entries_store ON payment.earnings_entries (store_id, created_at, id);

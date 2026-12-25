@@ -167,7 +167,7 @@ func (s *Service) changeDispute(ctx context.Context, actor adminActor, disputeID
 		if err != nil {
 			return err
 		}
-		if err := s.requestSettleOfPayment(ctx, q, pay.ID); err != nil {
+		if err := s.moneyChanged(ctx, q, pay.ID); err != nil {
 			return err
 		}
 		return s.recordAudit(ctx, actor, disputeAuditTarget, d.ID.String(), detail)

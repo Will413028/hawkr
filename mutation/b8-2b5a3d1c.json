@@ -76,8 +76,8 @@
    "id": "refund-failure-does-not-top-up-the-other-orders",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\t\terr = s.requestSettleWithSiblings(ctx, q, row.PaymentOrderID)",
-   "new": "\t\t\terr = s.requestSettle(ctx, q, row.PaymentOrderID)",
+   "old": "if err := s.moneyChanged(ctx, q, order.PaymentID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif voided {",
+   "new": "if err := s.requestSettle(ctx, q, row.PaymentOrderID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif voided {",
    "test": "internal/modules/payment ^TestACrossCurrencyRefusedRefundIsEstimatedAndReplacedByTheRealAmount$",
    "why": "嘗試失敗讓估計值可用時沒有叫醒同一筆付款的其他訂單：它們停在等事實。"
   },
@@ -85,8 +85,8 @@
    "id": "refund-call-failure-does-not-wake-the-other-orders",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "if err := s.requestSettleWithSiblings(ctx, q, prev.PaymentOrderID); err != nil {",
-   "new": "if err := s.requestSettle(ctx, q, prev.PaymentOrderID); err != nil {",
+   "old": "if err := s.moneyChanged(ctx, q, pay.ID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif updated.Status == locked.Status || updated.Status != string(model.RefundNeedsAction) {",
+   "new": "_ = pay\n\t\tif err := s.requestSettle(ctx, q, prev.PaymentOrderID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif updated.Status == locked.Status || updated.Status != string(model.RefundNeedsAction) {",
    "test": "internal/modules/payment ^TestARefundRefusedByTheProviderLetsTheOtherOrdersOfThePaymentContinue$",
    "why": "退款在送出時被拒絕不叫醒同一筆付款的其他訂單，它們一直停在 FACTS_PENDING。"
   },
@@ -139,8 +139,8 @@
    "id": "settlement-write-does-not-queue-the-reconcile",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/settlement.go",
-   "old": "\treturn s.requestSettleOfPayment(ctx, q, pay.ID)\n}\n\nfunc (s *Service) requestSettleOfPayment",
-   "new": "\treturn nil\n}\n\nfunc (s *Service) requestSettleOfPayment",
+   "old": "\treturn s.moneyChanged(ctx, q, pay.ID)\n}",
+   "new": "\treturn nil\n}",
    "test": "internal/modules/payment ^TestTheTransferHappensRightAfterTheSettlementFactIsWrittenWithoutPolling$",
    "why": "入帳事實寫入時不把已放行的訂單排進對平佇列，轉帳要等別的事件。"
   },

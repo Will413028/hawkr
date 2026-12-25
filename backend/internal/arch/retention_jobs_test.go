@@ -91,6 +91,7 @@ var jobsWithoutHolds = map[string]string{
 	"payment.deadline_scan":                     noTimedDeletion,
 	"payment.dispute_sweep":                     noTimedDeletion,
 	"payment.dispute_sync":                      refundRecords,
+	"payment.earnings_check":                    noTimedDeletion,
 	"payment.movement_send":                     paymentState,
 	"payment.refund_adopt":                      refundRecords,
 	"payment.refund_create":                     refundRecords,

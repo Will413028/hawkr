@@ -166,8 +166,8 @@
    "id": "refund-failure-does-not-queue-the-settlement",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/refund.go",
-   "old": "\t\tif target == stateFailed || voided || duplicated {\n\t\t\terr = s.requestSettleWithSiblings(ctx, q, row.PaymentOrderID)\n\t\t} else {\n\t\t\terr = s.requestSettle(ctx, q, row.PaymentOrderID)\n\t\t}\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif err := recordSettlement(); err != nil {",
-   "new": "\t\tif err := recordSettlement(); err != nil {",
+   "old": "if err := s.moneyChanged(ctx, q, order.PaymentID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif voided {",
+   "new": "if voided {",
    "test": "internal/modules/payment ^TestARefundTheProviderFailsOnCreationIsReversedFromWhatWasAlreadyTransferred$",
    "why": "退款失敗（與被接受）沒有把訂單排進對平佇列：賣家少收的錢沒有補轉。"
   },
@@ -211,7 +211,7 @@
    "id": "refund-anomaly-resolved-accepted-not-queued",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/anomaly.go",
-   "old": "\tif err := s.requestSettle(ctx, q, r.PaymentOrderID); err != nil {\n\t\treturn \"\", id, err\n\t}\n\treturn reason, id, enqueueRefundSync",
+   "old": "\tif err := s.moneyChanged(ctx, q, pay.ID); err != nil {\n\t\treturn \"\", id, err\n\t}\n\treturn reason, id, enqueueRefundSync",
    "new": "\treturn reason, id, enqueueRefundSync",
    "test": "internal/modules/payment ^TestResolvingARefundStageAnomalyChecksTheProviderEvidenceAndHandsBackToTheSync$",
    "why": "退款異常人工結案成已接受時沒有在同一個 transaction 排對平。"

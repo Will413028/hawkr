@@ -1,0 +1,76 @@
+{
+ "mutants": [
+  {
+   "id": "unreleased-orders-are-not-recorded",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "WHERE o.payment_id = $1 AND o.settlement_net IS NOT NULL\n), targets",
+   "new": "WHERE o.payment_id = $1 AND o.settlement_net IS NOT NULL AND o.released_at IS NOT NULL\n), targets",
+   "test": "internal/modules/payment ^TestAnUnreleasedOrderIsRecordedAsSoonAsItsAmountIsKnown$",
+   "why": "未放行的訂單沒有記帳，處理中的錢消失。"
+  },
+  {
+   "id": "a-withheld-refund-is-recorded",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "THEN -r.settlement_amount\n        END::bigint AS net",
+   "new": "THEN -r.settlement_amount ELSE -r.amount\n        END::bigint AS net",
+   "test": "internal/modules/payment ^TestAnEstimatedRefundIsCorrectedByOneAdjustmentRow$",
+   "why": "待送的退款預扣被記進明細。"
+  },
+  {
+   "id": "an-open-dispute-is-recorded",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "WHEN x.closed AND NOT x.awaiting_record THEN -x.amount\n        END::bigint AS net",
+   "new": "WHEN NOT x.awaiting_record THEN -x.amount\n        END::bigint AS net",
+   "test": "internal/modules/payment ^TestAnOpenDisputeIsHeldAndOnlyALostOneIsRecorded$",
+   "why": "進行中的爭議被記進明細。"
+  },
+  {
+   "id": "a-pending-resend-reverses-the-refund",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "THEN -r.settlement_amount\n        END::bigint AS net",
+   "new": "THEN -r.settlement_amount ELSE 0\n        END::bigint AS net",
+   "test": "internal/modules/payment ^TestARefundThatFailsIsResentAndSucceedsNeverMovesTheRecordedAmountBackAndForth$",
+   "why": "已記過的退款回到待送時被沖回，之後又扣一次。"
+  },
+  {
+   "id": "the-platform-burden-is-not-recorded",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "GREATEST(-COALESCE(SUM(e.net), 0) - o.settlement_net, 0)::bigint AS net",
+   "new": "LEAST(GREATEST(-COALESCE(SUM(e.net), 0) - o.settlement_net, 0), 0)::bigint AS net",
+   "test": "internal/modules/payment ^TestAFullRefundLeavesThePlatformBearingTheFee$",
+   "why": "扣項超過淨額時沒有記平台負擔，明細變成負的。"
+  },
+  {
+   "id": "the-difference-ignores-what-is-recorded",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/store/earnings.sql.go",
+   "old": "(t.gross - l.gross)::bigint AS gross, (t.fee - l.fee)::bigint AS fee, (t.net - l.net)::bigint AS net,",
+   "new": "t.gross::bigint AS gross, t.fee::bigint AS fee, t.net::bigint AS net,",
+   "test": "internal/modules/payment ^TestAnEstimatedRefundIsCorrectedByOneAdjustmentRow$",
+   "why": "更正列寫成整筆金額，重複扣款。"
+  },
+  {
+   "id": "an-unknown-refund-result-does-not-lock-the-payment",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/refund.go",
+   "old": "pay, _, err := lockOrder(ctx, q, prev.PaymentOrderID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tlocked, err := q.LockRefund(ctx, refundID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tattempt, err := q.RefundAttemptByID(ctx, attemptID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif current := derefString(attempt.State);",
+   "new": "pay, _, err := paymentOfOrder(ctx, q, prev.PaymentOrderID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tlocked, err := q.LockRefund(ctx, refundID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tattempt, err := q.RefundAttemptByID(ctx, attemptID)\n\t\tif err != nil {\n\t\t\treturn err\n\t\t}\n\t\tif current := derefString(attempt.State);",
+   "test": "internal/modules/payment ^TestAnUnknownRefundResultLocksThePaymentRowFirst$",
+   "why": "結果不明的退款不先鎖付款列，記帳與其他寫入可能同時進行。"
+  },
+  {
+   "id": "the-daily-check-always-agrees",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/payment/internal/charge/ledger.go",
+   "old": "return len(rows), nil",
+   "new": "return 0 * len(rows), nil",
+   "test": "internal/modules/payment ^TestTheDailyCheckReportsAnOrderWhoseEntriesDoNotAddUp$",
+   "why": "核對永遠回一致。"
+  }
+ ]
+}

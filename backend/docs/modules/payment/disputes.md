@@ -14,7 +14,7 @@ payment 記住每筆 Stripe 爭議的現況，給訂單一方問「這些訂單�
 
 - **事件**：驗簽後寫 inbox，路由鍵是 `dispute/` 加爭議 ID（事件種類由本系統在收件時標明，不從 provider 的 ID 格式推斷；付款與退款的補掃對不到這種路由鍵，不動它）。inbox 只存路由鍵，不存事件本文（本文的舉證與帳單資料含買家個資；付款與退款事件也一樣）。handler 只依路由鍵排以爭議 ID 為唯一鍵的 `payment.dispute_sync`，不讀事件內容、不標記已處理。
 - **同步**：job 在 transaction 外向 provider 重讀爭議，再於一個 transaction upsert `payment.disputes`、把讀取開始前收到的事件標為已處理；還有未處理事件時 job snooze 再讀。重送與亂序因此收斂到 provider 的現況。`fetched_at` 是讀取開始時刻，較舊的讀取不覆蓋較新的。守門：`TestAnOlderDisputeReadNeverOverwritesANewerOne`。
-- **對回付款**：以爭議的 PaymentIntent ID 經 `payment_attempts` 對回付款（被取代的舊嘗試也對得到）。對不到任何付款時記 error log、不建列、事件標為已處理。寫入成功的同一個 transaction 依序作廢改判的退款結案、寫訂單分配、把付款底下已放行的訂單排進對平；被擋下的過期讀取三件事都不做。守門：`TestADisputeWriteQueuesTheSettlementOfEveryReleasedOrder`、`TestRedeliveredAndStaleDisputeReadsAddNoReversal`。
+- **對回付款**：以爭議的 PaymentIntent ID 經 `payment_attempts` 對回付款（被取代的舊嘗試也對得到）。對不到任何付款時記 error log、不建列、事件標為已處理。寫入成功的同一個 transaction 依序作廢改判的退款結案、寫訂單分配、呼叫 `moneyChanged`（記收入明細、把付款底下已放行的訂單排進對平）；被擋下的過期讀取三件事都不做。守門：`TestADisputeWriteQueuesTheSettlementOfEveryReleasedOrder`、`TestRedeliveredAndStaleDisputeReadsAddNoReversal`。
 - **補掃**（`payment.dispute_sweep`，6 小時，啟動時也跑）：未結束、已 `lost` 但還讀不到扣款紀錄、或扣款讀不出來，而且超過 6 小時沒讀過的爭議重排同步；provider 最近 3 年建立的爭議中，狀態或實際扣款不同的排同步（已結束後又重開、狀態不變的部分返還也在內），缺列的只在建立後 30 天內排（對不到付款的爭議不會一直重讀）；inbox 超過 1 分鐘未處理的爭議事件補排同步。掃描週期與閒置門檻都是 6 小時，漏送時同一筆爭議的實際重讀間隔最長約 12 小時。
 
 ### 狀態
@@ -38,7 +38,7 @@ payment 記住每筆 Stripe 爭議的現況，給訂單一方問「這些訂單�
 
 ### 後台
 
-`PaymentAdminService`。寫入都鎖付款列、把已放行的訂單排進對平，並在同一個 transaction 寫稽核（`payment_dispute`，理由必填、至多 255 字）。
+`PaymentAdminService`。寫入都鎖付款列、呼叫 `moneyChanged`，並在同一個 transaction 寫稽核（`payment_dispute`，理由必填、至多 255 字）。
 
 - **狀態**（`PaymentDisputeStatus`，client 不讀 provider 原字串）：`OPEN`（未結束與不認得的狀態）、`WON`（賣家勝訴）、`LOST`（買家勝訴；`warning_closed`、`prevented` 但實際扣款大於 0 也算，因為錢已被扣走、賣家也被收）、`CLOSED`（`warning_closed`、`prevented`、沒有實際扣款而且扣款讀得出來：後台顯示「已結束」；扣款讀不出來時是 `OPEN`）。狀態、可用操作、待指定、登記「已由爭議取回」與改判時作廢結案都用這一條規則。
 - `ListPaymentDisputes`（`payment.disputes.list`）：依訂單編號或「只看待指定」篩選，游標分頁、新的在前。多店與單店的待指定與扣款讀不出來的爭議列在後台待辦（`PAYMENT_DISPUTE_NEEDS_ASSIGNMENT`、`PAYMENT_DISPUTE_DEBIT_UNREADABLE`，期限 24 小時；開始時間分別是決定分攤方式的 `allocation_decided_at` 與 `debit_unreadable_since`，不是爭議開立時間），連結帶 `order_no` 與 `dispute_id`。清單另可依 `dispute_id` 只列一筆。扣款讀不出來的爭議不帶 `debited_amount` 與各訂單 `deduction`（先前讀到的值可能過期）；因此停住款項的（有效的付款嘗試、未平台承擔、未勝訴）帶 `debit_blocked`，後台扣款欄顯示「扣款金額讀不出來，款項暫停」。每筆帶爭議金額（爭議幣別）、實際扣款（入帳幣別）、是否待指定、是否平台承擔、付款底下每張訂單（`allocated`；`deduction` 只在這張訂單目前被扣或被扣住時帶：分到金額、屬於有效的付款嘗試、不是平台承擔、狀態是 `OPEN` 或 `LOST`）與伺服器決定的可用操作。待指定是指：分配為 `MANUAL` 而且還沒指定訂單，屬於有效的付款嘗試、不是平台承擔、不是 `won`，也不是沒有實際扣款的 `warning_closed`、`prevented`。

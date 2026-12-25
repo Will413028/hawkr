@@ -12,6 +12,262 @@ import (
 	"uuid"
 )
 
+const earningsFactTargets = `-- name: EarningsFactTargets :many
+WITH orders AS (
+    SELECT o.id, o.payment_id, o.store_id, o.settlement_currency, o.settlement_amount, o.settlement_net,
+           COALESCE(p.paid_at, p.updated_at) AS paid_at
+    FROM payment.payment_orders o
+    JOIN payment.payments p ON p.id = o.payment_id
+    WHERE o.payment_id = $1 AND o.settlement_net IS NOT NULL
+), targets AS (
+    SELECT o.id AS payment_order_id, 'CAPTURE'::text AS source_kind, o.payment_id AS source_id,
+           o.settlement_amount AS gross, o.settlement_amount - o.settlement_net AS fee, o.settlement_net AS net, o.paid_at AS occurred_at
+    FROM orders o
+    UNION ALL
+    SELECT r.payment_order_id, 'REFUND'::text, r.id, t.net, 0::bigint, t.net, f.created_at
+    FROM payment.refund_deductions r
+    JOIN payment.refunds f ON f.id = r.id
+    CROSS JOIN LATERAL (
+        SELECT CASE
+            WHEN r.status = 'WAIVED' THEN 0
+            WHEN r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE') THEN -r.settlement_amount
+        END::bigint AS net
+    ) t
+    WHERE r.payment_id = $1 AND t.net IS NOT NULL
+    UNION ALL
+    SELECT o.id, 'DISPUTE'::text, d.id, t.net, 0::bigint, t.net, COALESCE(d.closed_at, d.opened_at)
+    FROM payment.disputes d
+    JOIN orders o ON o.payment_id = d.payment_id
+    LEFT JOIN payment.dispute_deductions x ON x.dispute_id = d.id AND x.payment_order_id = o.id
+    CROSS JOIN LATERAL (
+        SELECT CASE
+            WHEN x.dispute_id IS NULL THEN 0
+            WHEN x.closed AND NOT x.awaiting_record THEN -x.amount
+        END::bigint AS net
+    ) t
+    WHERE t.net IS NOT NULL
+)
+SELECT o.id AS payment_order_id, o.store_id, o.settlement_currency::text AS currency, t.source_kind, t.source_id::uuid AS source_id,
+       (t.gross - l.gross)::bigint AS gross, (t.fee - l.fee)::bigint AS fee, (t.net - l.net)::bigint AS net,
+       (l.entries + 1)::int AS seq, (t.gross = 0 AND t.fee = 0)::boolean AS cleared, t.occurred_at::timestamptz AS occurred_at
+FROM targets t
+JOIN orders o ON o.id = t.payment_order_id
+CROSS JOIN LATERAL (
+    SELECT COALESCE(SUM(e.gross), 0) AS gross, COALESCE(SUM(e.fee), 0) AS fee, COALESCE(SUM(e.net), 0) AS net, COUNT(*) AS entries
+    FROM payment.earnings_entries e
+    WHERE e.payment_order_id = t.payment_order_id AND e.source_kind = t.source_kind AND e.source_id = t.source_id
+) l
+WHERE t.gross <> l.gross OR t.fee <> l.fee
+ORDER BY o.id, t.source_kind, t.source_id
+`
+
+type EarningsFactTargetsRow struct {
+	PaymentOrderID uuid.UUID
+	StoreID        int64
+	Currency       string
+	SourceKind     string
+	SourceID       uuid.UUID
+	Gross          int64
+	Fee            int64
+	Net            int64
+	Seq            int32
+	Cleared        bool
+	OccurredAt     time.Time
+}
+
+func (q *Queries) EarningsFactTargets(ctx context.Context, paymentID uuid.UUID) ([]EarningsFactTargetsRow, error) {
+	rows, err := q.db.Query(ctx, earningsFactTargets, paymentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EarningsFactTargetsRow{}
+	for rows.Next() {
+		var i EarningsFactTargetsRow
+		if err := rows.Scan(
+			&i.PaymentOrderID,
+			&i.StoreID,
+			&i.Currency,
+			&i.SourceKind,
+			&i.SourceID,
+			&i.Gross,
+			&i.Fee,
+			&i.Net,
+			&i.Seq,
+			&i.Cleared,
+			&i.OccurredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const earningsMismatches = `-- name: EarningsMismatches :many
+SELECT o.id AS payment_order_id, o.order_no, o.store_id, l.total::bigint AS recorded, x.total::bigint AS expected
+FROM payment.payment_orders o
+CROSS JOIN LATERAL (
+    SELECT COALESCE(SUM(e.net), 0) AS total
+    FROM payment.earnings_entries e
+    WHERE e.payment_order_id = o.id
+) l
+CROSS JOIN LATERAL (
+    SELECT COALESCE(SUM(CASE
+        WHEN r.status = 'WAIVED' THEN 0
+        WHEN r.status IN ('REFUNDING', 'SUCCEEDED', 'NEEDS_ACTION', 'REFUNDED_EXTERNALLY', 'RECOVERED_BY_DISPUTE') AND r.settlement_amount IS NOT NULL THEN r.settlement_amount
+        ELSE -COALESCE((SELECT SUM(e.net) FROM payment.earnings_entries e WHERE e.payment_order_id = o.id AND e.source_kind = 'REFUND' AND e.source_id = r.id), 0)
+    END), 0) AS total
+    FROM payment.refund_deductions r
+    WHERE r.payment_order_id = o.id
+) f
+CROSS JOIN LATERAL (
+    SELECT COALESCE(SUM(CASE
+        WHEN d.closed AND NOT d.awaiting_record THEN d.amount
+        ELSE -COALESCE((SELECT SUM(e.net) FROM payment.earnings_entries e WHERE e.payment_order_id = o.id AND e.source_kind = 'DISPUTE' AND e.source_id = d.dispute_id), 0)
+    END), 0) AS total
+    FROM payment.dispute_deductions d
+    WHERE d.payment_order_id = o.id
+) c
+CROSS JOIN LATERAL (
+    SELECT CASE WHEN o.settlement_net IS NULL THEN 0 ELSE GREATEST(o.settlement_net - f.total - c.total, 0) END AS total
+) x
+WHERE l.total <> x.total
+ORDER BY o.id
+LIMIT $1
+`
+
+type EarningsMismatchesRow struct {
+	PaymentOrderID uuid.UUID
+	OrderNo        string
+	StoreID        int64
+	Recorded       int64
+	Expected       int64
+}
+
+func (q *Queries) EarningsMismatches(ctx context.Context, maxRows int32) ([]EarningsMismatchesRow, error) {
+	rows, err := q.db.Query(ctx, earningsMismatches, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EarningsMismatchesRow{}
+	for rows.Next() {
+		var i EarningsMismatchesRow
+		if err := rows.Scan(
+			&i.PaymentOrderID,
+			&i.OrderNo,
+			&i.StoreID,
+			&i.Recorded,
+			&i.Expected,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const earningsPlatformTargets = `-- name: EarningsPlatformTargets :many
+SELECT o.id AS payment_order_id, o.store_id, o.settlement_currency::text AS currency,
+       (t.net - l.net)::bigint AS net, (l.entries + 1)::int AS seq, (t.net = 0)::boolean AS cleared
+FROM payment.payment_orders o
+CROSS JOIN LATERAL (
+    SELECT GREATEST(-COALESCE(SUM(e.net), 0) - o.settlement_net, 0)::bigint AS net
+    FROM payment.earnings_entries e
+    WHERE e.payment_order_id = o.id AND e.source_kind IN ('REFUND', 'DISPUTE')
+) t
+CROSS JOIN LATERAL (
+    SELECT COALESCE(SUM(e.net), 0) AS net, COUNT(*) AS entries
+    FROM payment.earnings_entries e
+    WHERE e.payment_order_id = o.id AND e.source_kind = 'PLATFORM'
+) l
+WHERE o.payment_id = $1 AND o.settlement_net IS NOT NULL AND t.net <> l.net
+ORDER BY o.id
+`
+
+type EarningsPlatformTargetsRow struct {
+	PaymentOrderID uuid.UUID
+	StoreID        int64
+	Currency       string
+	Net            int64
+	Seq            int32
+	Cleared        bool
+}
+
+func (q *Queries) EarningsPlatformTargets(ctx context.Context, paymentID uuid.UUID) ([]EarningsPlatformTargetsRow, error) {
+	rows, err := q.db.Query(ctx, earningsPlatformTargets, paymentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EarningsPlatformTargetsRow{}
+	for rows.Next() {
+		var i EarningsPlatformTargetsRow
+		if err := rows.Scan(
+			&i.PaymentOrderID,
+			&i.StoreID,
+			&i.Currency,
+			&i.Net,
+			&i.Seq,
+			&i.Cleared,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const insertEarningsEntry = `-- name: InsertEarningsEntry :exec
+INSERT INTO payment.earnings_entries (id, payment_order_id, store_id, source_kind, source_id, seq, entry_kind, currency, gross, fee, net, occurred_at, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+`
+
+type InsertEarningsEntryParams struct {
+	ID             uuid.UUID
+	PaymentOrderID uuid.UUID
+	StoreID        int64
+	SourceKind     string
+	SourceID       uuid.UUID
+	Seq            int32
+	EntryKind      string
+	Currency       string
+	Gross          int64
+	Fee            int64
+	Net            int64
+	OccurredAt     time.Time
+	CreatedAt      time.Time
+}
+
+func (q *Queries) InsertEarningsEntry(ctx context.Context, arg InsertEarningsEntryParams) error {
+	_, err := q.db.Exec(ctx, insertEarningsEntry,
+		arg.ID,
+		arg.PaymentOrderID,
+		arg.StoreID,
+		arg.SourceKind,
+		arg.SourceID,
+		arg.Seq,
+		arg.EntryKind,
+		arg.Currency,
+		arg.Gross,
+		arg.Fee,
+		arg.Net,
+		arg.OccurredAt,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const sellerHasOrderPayment = `-- name: SellerHasOrderPayment :one
 SELECT EXISTS (
     SELECT 1 FROM payment.payment_orders WHERE store_id = $1::bigint AND order_no = $2::text
@@ -66,4 +322,71 @@ func (q *Queries) SellerOrderSettlement(ctx context.Context, arg SellerOrderSett
 		&i.SettleBlockedReason,
 	)
 	return i, err
+}
+
+const storeEarningsBalances = `-- name: StoreEarningsBalances :many
+WITH facts AS (
+    SELECT o.id, o.settlement_currency, (o.released_at IS NOT NULL)::boolean AS released,
+        (o.settlement_net IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM payment.refund_deductions r WHERE r.payment_id = o.payment_id AND r.status <> 'WAIVED' AND r.settlement_amount IS NULL)
+            AND NOT EXISTS (SELECT 1 FROM payment.dispute_deductions x WHERE x.payment_order_id = o.id AND x.awaiting_record)
+        )::boolean AS known,
+        GREATEST(COALESCE(o.settlement_net, 0)
+            - COALESCE((SELECT SUM(r.settlement_amount) FROM payment.refund_deductions r WHERE r.payment_order_id = o.id), 0)
+            - COALESCE((SELECT SUM(x.amount) FROM payment.dispute_deductions x WHERE x.payment_order_id = o.id), 0), 0) AS conservative,
+        COALESCE((SELECT SUM(e.net) FROM payment.earnings_entries e WHERE e.payment_order_id = o.id), 0) AS recorded,
+        COALESCE((SELECT SUM(e.amount) FROM payment.external_payouts e WHERE e.payment_order_id = o.id), 0) AS external,
+        COALESCE((SELECT SUM(CASE m.kind WHEN 'TRANSFER' THEN m.amount ELSE -m.amount END) FROM payment.movements m WHERE m.payment_order_id = o.id AND m.status = 'SUCCEEDED'), 0) AS transferred
+    FROM payment.payment_orders o
+    JOIN payment.payments p ON p.id = o.payment_id
+    WHERE o.store_id = $1::bigint AND p.status = 'SUCCEEDED'
+), sums AS (
+    SELECT known, released, settlement_currency, recorded AS c, LEAST(conservative, recorded) AS v, transferred + external AS m, external AS e
+    FROM facts
+)
+SELECT (CASE WHEN known THEN settlement_currency ELSE '' END)::text AS currency,
+       COUNT(*)::bigint AS orders,
+       COALESCE(SUM(GREATEST(v - m, 0)) FILTER (WHERE known AND NOT released), 0)::bigint AS processing,
+       COALESCE(SUM(GREATEST(v - m, 0)) FILTER (WHERE known AND released), 0)::bigint AS pending,
+       COALESCE(SUM(GREATEST(c - GREATEST(v, m), 0)) FILTER (WHERE known), 0)::bigint AS held,
+       COALESCE(SUM(CASE WHEN m > c THEN LEAST(m - c, m - e) ELSE 0 END) FILTER (WHERE known), 0)::bigint AS owed_back
+FROM sums
+GROUP BY 1
+ORDER BY 1
+`
+
+type StoreEarningsBalancesRow struct {
+	Currency   string
+	Orders     int64
+	Processing int64
+	Pending    int64
+	Held       int64
+	OwedBack   int64
+}
+
+func (q *Queries) StoreEarningsBalances(ctx context.Context, storeID int64) ([]StoreEarningsBalancesRow, error) {
+	rows, err := q.db.Query(ctx, storeEarningsBalances, storeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StoreEarningsBalancesRow{}
+	for rows.Next() {
+		var i StoreEarningsBalancesRow
+		if err := rows.Scan(
+			&i.Currency,
+			&i.Orders,
+			&i.Processing,
+			&i.Pending,
+			&i.Held,
+			&i.OwedBack,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

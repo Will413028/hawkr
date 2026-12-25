@@ -49,7 +49,7 @@
    "id": "dispute-write-does-not-queue-settlement",
    "stack": "go-integration",
    "file": "backend/internal/modules/payment/internal/charge/dispute.go",
-   "old": "return s.requestSettleOfPayment(ctx, q, pay.ID)\n}",
+   "old": "return s.moneyChanged(ctx, q, pay.ID)\n}",
    "new": "return nil\n}",
    "test": "internal/modules/payment TestADisputeWriteQueuesTheSettlementOfEveryReleasedOrder",
    "why": "寫入爭議後不排對平"

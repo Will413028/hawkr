@@ -117,7 +117,7 @@ func (s *Service) applyDispute(ctx context.Context, provider, externalID string,
 	if err := s.allocateDispute(ctx, q, pay, row); err != nil {
 		return err
 	}
-	return s.requestSettleOfPayment(ctx, q, pay.ID)
+	return s.moneyChanged(ctx, q, pay.ID)
 }
 
 func (s *Service) usableDebit(ctx context.Context, pay store.PaymentPayment, externalID string, snap DisputeSnapshot) (debit *DisputeDebit, unreadable bool) {

@@ -158,7 +158,7 @@ func (s *Service) CreateRefund(ctx context.Context, in model.RefundRequest) (mod
 			return err
 		}
 		out = row
-		if err := s.requestSettle(ctx, q, order.ID); err != nil {
+		if err := s.moneyChanged(ctx, q, order.PaymentID); err != nil {
 			return err
 		}
 		return enqueueRefund(ctx, s.d.Jobs, row.ID)
@@ -325,19 +325,19 @@ func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, att
 			return nil
 		}
 		now := s.d.Now().UTC()
-		recordSettlement := func() error {
+		recordSettlement := func() (bool, error) {
 			if target == stateFailed {
-				return nil
+				return false, nil
 			}
-			ok, err := s.recordRefundSettlement(ctx, q, row.Currency, attempt, order, snap)
-			if err != nil || !ok {
-				return err
-			}
-			return s.requestSettleOfPayment(ctx, q, order.PaymentID)
+			return s.recordRefundSettlement(ctx, q, row.Currency, attempt, order, snap)
 		}
 		switch transitionOf(attempt, target) {
 		case transitionSettled:
-			return recordSettlement()
+			recorded, err := recordSettlement()
+			if err != nil || !recorded {
+				return err
+			}
+			return s.moneyChanged(ctx, q, order.PaymentID)
 		case transitionAttach:
 			_, err = q.SetRefundAttemptResult(ctx, store.SetRefundAttemptResultParams{
 				ID: attempt.ID, CalledAt: &now, ExternalRefundID: &snap.ExternalID, State: attempt.State, FailureReason: attempt.FailureReason, ClosedAt: &now,
@@ -375,15 +375,10 @@ func (s *Service) acceptRefund(ctx context.Context, row store.PaymentRefund, att
 		if err != nil {
 			return err
 		}
-		if target == stateFailed || voided || duplicated {
-			err = s.requestSettleWithSiblings(ctx, q, row.PaymentOrderID)
-		} else {
-			err = s.requestSettle(ctx, q, row.PaymentOrderID)
-		}
-		if err != nil {
+		if _, err := recordSettlement(); err != nil {
 			return err
 		}
-		if err := recordSettlement(); err != nil {
+		if err := s.moneyChanged(ctx, q, order.PaymentID); err != nil {
 			return err
 		}
 		if voided {
@@ -637,6 +632,14 @@ func (s *Service) anomalyRefund(ctx context.Context, refundID, attemptID uuid.UU
 	defer cancel()
 	return s.d.DB.InTx(wctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
+		prev, err := q.RefundByID(ctx, refundID)
+		if err != nil {
+			return err
+		}
+		pay, _, err := lockOrder(ctx, q, prev.PaymentOrderID)
+		if err != nil {
+			return err
+		}
 		locked, err := q.LockRefund(ctx, refundID)
 		if err != nil {
 			return err
@@ -656,6 +659,9 @@ func (s *Service) anomalyRefund(ctx context.Context, refundID, attemptID uuid.UU
 		if _, err := s.recompute(ctx, q, refundID); err != nil {
 			return err
 		}
+		if err := s.moneyChanged(ctx, q, pay.ID); err != nil {
+			return err
+		}
 		s.d.Logger.ErrorContext(ctx, "payment：退款進 ANOMALY，待人工核對 provider", "refund_id", refundID.String(), "payment_order_id", locked.PaymentOrderID.String(), "reason", reason, "external_id", detail)
 		return nil
 	})
@@ -670,7 +676,8 @@ func (s *Service) failRefund(ctx context.Context, refundID, attemptID uuid.UUID,
 		if err != nil {
 			return err
 		}
-		if _, _, err := lockOrder(ctx, q, prev.PaymentOrderID); err != nil {
+		pay, _, err := lockOrder(ctx, q, prev.PaymentOrderID)
+		if err != nil {
 			return err
 		}
 		locked, err := q.LockRefund(ctx, refundID)
@@ -693,7 +700,7 @@ func (s *Service) failRefund(ctx context.Context, refundID, attemptID uuid.UUID,
 		if err != nil {
 			return err
 		}
-		if err := s.requestSettleWithSiblings(ctx, q, prev.PaymentOrderID); err != nil {
+		if err := s.moneyChanged(ctx, q, pay.ID); err != nil {
 			return err
 		}
 		if updated.Status == locked.Status || updated.Status != string(model.RefundNeedsAction) {
