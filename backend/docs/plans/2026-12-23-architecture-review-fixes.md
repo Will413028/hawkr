@@ -199,7 +199,7 @@
   - 7-3a 組裝函式與檢查（D15）：`internal/app` 每個模組一個組裝函式，只有它能填該模組的 `Deps`，參數與回傳只准具體型別；函式（含它用到的輔助函式與轉接器）提到的模組就是依賴，不在依賴表或反向清單就失敗。先轉 `ordering`、`catalog`、`social`、`seller`、`buyer`、`coupon`；還沒轉的函式列具名清單，只能變短。
     - 依賴表的每條邊要有 import、`pub_*` 查詢或組裝函式其中一種用途，沒用到的失敗。
     - 反向清單以「使用端、提供端、准用的函式」為單位，上限 4：保留 `coupon`→`ordering`（消費紀錄）、`social`→`delegation`（排程授權）；待消除（步驟 9）`buyer`→`catalog`、`seller`→`catalog`。沒用到的條目失敗。
-    - platform 函式不設允許名單：收介面或函式的 platform 函式，只能在完全不提到模組、參數都是具體型別的工廠函式裡呼叫，所以做出來的物件不可能包著模組。`events.Subscribe`、`events.SubscribeNamed` 另由 7-3c 檢查。`internal/app` 正式程式禁用 `reflect`、`unsafe` 與 `context.WithValue`。
+    - platform 函式不設允許名單：收介面或函式、而且留得住它的 platform 函式（回傳物件，或接收者與參數的欄位能存函式或介面），只能在完全不提到模組、參數都是具體型別的工廠函式裡呼叫，所以做出來的物件不可能包著模組。只用一次就結束的（`migrate.Apply`、`DB.InTx`）由型別判定，不受限。`events.Subscribe`、`events.SubscribeNamed` 另由 7-3c 檢查。`internal/app` 正式程式禁用 `reflect`、`unsafe` 與 `context.WithValue`。
     - 刪掉「先建空殼、之後綁定」的類別；`catalog` 提供只需資料庫的唯讀入口給 `buyer`、`seller`。
   - 7-3b 轉換其餘模組，未轉換清單清空並刪除。
   - 7-3c 事件訂閱算依賴（D16）：訂閱方對發布方要在依賴表內；`payment` 對 `StoreClosed`、`StoreReopened` 的訂閱改成 `seller` 在同一個交易直接呼叫 `payment`。`contentmatch` 的三個訂閱列為待消除，步驟 9 成為模組時清空。`PublishRequired` 的訂閱另列具名清單並比對。
