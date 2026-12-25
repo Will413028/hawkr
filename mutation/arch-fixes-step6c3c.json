@@ -13,8 +13,8 @@
       "id": "cart-expiry-ignores-hold",
       "stack": "go-integration",
       "file": "backend/internal/modules/cart/internal/line/expire.go",
-      "old": "free, _, err := expireHolds.Split(ctx, s.gate, buyerIDs)",
-      "new": "free, _, err := buyerIDs, buyerIDs, error(nil)",
+      "old": "return preservation.Self(r.BuyerID) },",
+      "new": "return nil },",
       "test": "internal/modules/cart ^TestExpiryKeepsHeldBuyersCartsAndStillReachesTheOnesBehindThem$",
       "why": "到期清除不看保留"
     },
@@ -22,8 +22,8 @@
       "id": "cart-expiry-stops-at-held-page",
       "stack": "go-integration",
       "file": "backend/internal/modules/cart/internal/line/expire.go",
-      "old": "after = next",
-      "new": "_ = next\n\t\treturn total, nil",
+      "old": "expireHolds, expireBatch,",
+      "new": "expireHolds, expireBatch+1,",
       "test": "internal/modules/cart ^TestExpiryKeepsHeldBuyersCartsAndStillReachesTheOnesBehindThem$",
       "why": "被保留的列佔滿批次後，後面的列永遠清不到"
     },
@@ -166,8 +166,8 @@
       "id": "notification-retention-stops-at-held-batch",
       "stack": "go-integration",
       "file": "backend/internal/modules/notification/internal/purge/purge.go",
-      "old": "after = next",
-      "new": "_ = next\n\t\treturn nil",
+      "old": "expiryHolds, batchSize,",
+      "new": "expiryHolds, batchSize+1,",
       "test": "internal/modules/notification ^TestRetentionSweepKeepsHeldPartiesRowsAndStillReachesTheOnesBehindThem$",
       "why": "被保留的列佔滿批次後，後面的列清不到"
     },

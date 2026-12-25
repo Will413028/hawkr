@@ -5,6 +5,7 @@ package procurement
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"io"
 	"log/slog"
 	"slices"
@@ -372,7 +373,7 @@ func TestDeleteConversationCancelsRunsIsIdempotentAndKeepsPublishedRfqs(t *testi
 	ctx := context.Background()
 	d := newDB(t)
 	jobs := &cancelledJobs{}
-	m := New(Deps{DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: jobs, Events: events.NewBus(), Media: media.NewFake()})
+	m := New(Deps{Parties: partyfixture.DB(d), DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: jobs, Events: events.NewBus(), Media: media.NewFake()})
 	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, true)
 	setJob(ctx, t, d, c.run, 1)
 	if err := m.DeleteConversation(ctx, 7, c.conversation); err != nil {

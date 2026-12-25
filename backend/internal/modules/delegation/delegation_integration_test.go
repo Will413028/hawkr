@@ -5,6 +5,7 @@ package delegation
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"testing"
@@ -135,7 +136,7 @@ func build(t *testing.T, withSocial bool) *fixture {
 func (f *fixture) deps() Deps {
 	parties := partyfixture.DB(f.db)
 	if f.realSocial == nil {
-		parties = partyfixture.Each(nil, func(_ context.Context, storeID int64) (int64, error) { return -storeID, nil })
+		parties = partyfixture.Each(noBuyerAccount, func(_ context.Context, storeID int64) (int64, error) { return -storeID, nil })
 	}
 	return Deps{Parties: parties, DB: f.db, Events: f.bus, Identity: f.identity, Seller: fakeSeller{f}, Social: f.social,
 		NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
@@ -209,9 +210,13 @@ type noRestock struct{}
 
 func (noRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
 
-func (noRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID, func(context.Context, []int64) ([]int64, error)) error {
+func (noRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error {
 	return nil
 }
 func (noRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
 	return nil, nil
+}
+
+func noBuyerAccount(_ context.Context, buyerID int64) (int64, error) {
+	return 0, fmt.Errorf("delegation 不查買家帳號，卻查了 %d", buyerID)
 }

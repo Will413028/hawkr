@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"reflect"
 	"strings"
 	"sync"
@@ -960,6 +961,6 @@ func (acceptedJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) e
 
 func (f *fixture) stopper() *retention.Service {
 	return retention.New(retention.Deps{
-		DB: f.d, Media: media.NewFake(), Jobs: acceptedJobs{}, Canceller: run.Canceller{DB: f.d}, Now: func() time.Time { return f.now },
+		Parties: partyfixture.DB(f.d), DB: f.d, Media: media.NewFake(), Jobs: acceptedJobs{}, Canceller: run.Canceller{DB: f.d}, Now: func() time.Time { return f.now },
 	})
 }

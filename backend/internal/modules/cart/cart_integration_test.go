@@ -5,6 +5,7 @@ package cart_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"sync"
 	"testing"
@@ -195,7 +196,7 @@ func setup(t *testing.T) *fixture {
 		jobs:   &recorder{},
 		clock:  time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC),
 	}
-	f.m = cart.New(cart.Deps{Parties: partyfixture.Each(f.buyers.AccountIDByBuyerID, nil), DB: d, Catalog: f.catalog, Stores: f.stores, Buyers: f.buyers, Jobs: f.jobs, Now: f.now})
+	f.m = cart.New(cart.Deps{Parties: partyfixture.Each(f.buyers.AccountIDByBuyerID, noStoreAccount), DB: d, Catalog: f.catalog, Stores: f.stores, Buyers: f.buyers, Jobs: f.jobs, Now: f.now})
 	return f
 }
 
@@ -1063,4 +1064,8 @@ func TestShippingSelectionsBelongToTheBuyerAndGoWithTheCart(t *testing.T) {
 	if err := f.db.Pool().QueryRow(context.Background(), "SELECT count(*) FROM cart.cart_shipping_selections WHERE buyer_id = $1", buyerA).Scan(&rows); err != nil || rows != 0 {
 		t.Fatalf("刪除買家要一併清掉選擇：%d %v", rows, err)
 	}
+}
+
+func noStoreAccount(_ context.Context, storeID int64) (int64, error) {
+	return 0, fmt.Errorf("cart 不查店家帳號，卻查了 %d", storeID)
 }

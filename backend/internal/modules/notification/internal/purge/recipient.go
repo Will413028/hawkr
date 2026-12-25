@@ -117,40 +117,27 @@ func (s *Service) Recipient(ctx context.Context, a RecipientArgs) error {
 		}},
 	}
 	for _, step := range steps {
-		var after uuid.UUID
-		for {
-			var listed int
-			var next uuid.UUID
-			err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-				q := store.New(s.d.DB.Conn(ctx))
-				rows, err := step.lock(q, after)
+		_, err := preservation.Drain(ctx, s.d.DB, s.gate, recipientHolds, batchSize,
+			func(ctx context.Context, after uuid.UUID) ([]ownedRow, error) {
+				rows, err := step.lock(store.New(s.d.DB.Conn(ctx)), after)
 				if err != nil {
-					return err
+					return nil, err
 				}
-				if listed = len(rows); listed == 0 {
-					return nil
-				}
-				next = rows[listed-1].id
 				scoped := make([]ownedRow, len(rows))
 				for i, r := range rows {
 					scoped[i] = ownedRow{id: r.id, keepsLink: r.keepsLink, accounts: append([]int64{a.AccountID}, r.accounts...), stores: append(slices.Clone(scopeStores), r.stores...)}
 				}
-				free, _, err := recipientHolds.Split(ctx, s.gate, scoped)
-				if err != nil {
-					return fmt.Errorf("讀取依法保留：%w", err)
-				}
+				return scoped, nil
+			},
+			func(r ownedRow) uuid.UUID { return r.id },
+			func(ctx context.Context, free, _ []ownedRow) (int64, error) {
 				if len(free) == 0 {
-					return nil
+					return 0, nil
 				}
-				return step.apply(q, free)
+				return int64(len(free)), step.apply(store.New(s.d.DB.Conn(ctx)), free)
 			})
-			if err != nil {
-				return fmt.Errorf("清除%s：%w", step.name, err)
-			}
-			if listed < batchSize {
-				break
-			}
-			after = next
+		if err != nil {
+			return fmt.Errorf("清除%s：%w", step.name, err)
 		}
 	}
 	if storeID != nil {

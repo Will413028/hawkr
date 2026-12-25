@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 type stubCatalog struct{}
@@ -45,7 +46,7 @@ func (stubJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error
 
 func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 	full := func() Deps {
-		return Deps{DB: &db.DB{}, Catalog: stubCatalog{}, Stores: stubStores{}, Buyers: stubBuyers{}, Jobs: stubJobs{}, Now: time.Now}
+		return Deps{DB: &db.DB{}, Catalog: stubCatalog{}, Stores: stubStores{}, Buyers: stubBuyers{}, Jobs: stubJobs{}, Now: time.Now, Parties: unitParties()}
 	}
 	for name, mutate := range map[string]func(*Deps){
 		"DB":      func(d *Deps) { d.DB = nil },
@@ -69,4 +70,9 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 	if New(full()) == nil {
 		t.Fatal("依賴齊全時 New 要成功")
 	}
+}
+
+func unitParties() preservation.PartyAccounts {
+	none := func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
+	return preservation.PartyAccounts{Buyers: none, Stores: none}
 }

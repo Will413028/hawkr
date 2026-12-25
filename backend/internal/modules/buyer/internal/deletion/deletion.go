@@ -26,7 +26,7 @@ type Deps struct {
 	Media    model.Media
 	Evidence *evidence.Service
 	Jobs     jobs.Enqueuer
-	Parties  preservation.PartyAccounts
+	Buyers   func(context.Context, []int64) (map[int64]int64, error)
 	Now      func() time.Time
 }
 
@@ -48,7 +48,7 @@ type Service struct {
 }
 
 func New(deps Deps) *Service {
-	return &Service{deps: deps, gate: preservation.NewGate(preservation.New(deps.DB, deps.Now), deps.Parties)}
+	return &Service{deps: deps, gate: preservation.NewBuyerGate(preservation.New(deps.DB, deps.Now), deps.Buyers)}
 }
 
 func (service *Service) Lock(ctx context.Context, buyerID int64) error {

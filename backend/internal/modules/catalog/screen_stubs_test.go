@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -17,6 +18,9 @@ func (noScreenCandidates) Candidates(context.Context, db.DBTX, time.Time, int64,
 }
 
 func withScreenStubs(d Deps) Deps {
+	if d.Parties.Buyers == nil {
+		d.Parties = unitParties()
+	}
 	if fr, ok := d.Media.(FingerprintReader); ok && d.Fingerprints == nil {
 		d.Fingerprints = fr
 	}
@@ -41,4 +45,9 @@ func withScreenStubs(d Deps) Deps {
 		}
 	}
 	return d
+}
+
+func unitParties() preservation.PartyAccounts {
+	none := func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
+	return preservation.PartyAccounts{Buyers: none, Stores: none}
 }

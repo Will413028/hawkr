@@ -117,15 +117,15 @@ func (s *Service) Erase(ctx context.Context, kind model.PartyKind, id int64) err
 	if !kind.Valid() || id <= 0 {
 		return fmt.Errorf("im：抹除的身分 %q/%d 不合法", kind, id)
 	}
-	kept, err := preservation.Drain(ctx, s.d.DB, s.gate, eraseHolds, batchSize,
+	done, err := preservation.Drain(ctx, s.d.DB, s.gate, eraseHolds, batchSize,
 		func(ctx context.Context, after uuid.UUID) ([]locked, error) {
 			return s.lockBatch(ctx, s.q(ctx), kind, id, after)
 		},
 		func(m locked) uuid.UUID { return m.id },
-		func(ctx context.Context, free, held []locked) error {
-			return s.eraseMessages(ctx, kind, id, free, held)
+		func(ctx context.Context, free, held []locked) (int64, error) {
+			return int64(len(free)), s.eraseMessages(ctx, kind, id, free, held)
 		})
-	if err != nil || kept {
+	if err != nil || done.Kept {
 		return err
 	}
 	releasable, err := s.partyReleasable(ctx, kind, id)

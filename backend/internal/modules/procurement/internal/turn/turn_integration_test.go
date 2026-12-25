@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"io"
 	"iter"
 	"log/slog"
@@ -713,7 +714,7 @@ type deletingExtractor struct{ f *fixture }
 
 func (e deletingExtractor) Extract(context.Context, string, slots.Set) (slots.Patch, error) {
 	purger := retention.New(retention.Deps{
-		DB: e.f.d, Media: media.NewFake(), Canceller: run.Canceller{DB: e.f.d, Ledger: e.f.ledger(), Jobs: e.f.jobs},
+		Parties: partyfixture.DB(e.f.d), DB: e.f.d, Media: media.NewFake(), Canceller: run.Canceller{DB: e.f.d, Ledger: e.f.ledger(), Jobs: e.f.jobs},
 		Now: func() time.Time { return now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	conversations := conversation.Service{DB: e.f.d, Now: func() time.Time { return now }, Retention: purger}

@@ -131,7 +131,7 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
 type seedRestock struct{}
 
 func (seedRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
-func (seedRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID, func(context.Context, []int64) ([]int64, error)) error {
+func (seedRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error {
 	return nil
 }
 func (seedRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {

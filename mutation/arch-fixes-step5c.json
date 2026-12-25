@@ -103,8 +103,8 @@
       "id": "im-erase-keeps-count",
       "stack": "go-integration",
       "file": "backend/internal/platform/preservation/policy.go",
-      "old": "listed, next, skipped = 0, after, false",
-      "new": "next, skipped = after, false",
+      "old": "listed, next, page = 0, after, Drained{}",
+      "new": "next, page = after, Drained{}",
       "test": "internal/platform/preservation ^TestDrainRerunThatFindsNothingStops$",
       "why": "紅在 \"提交的那一次沒有抹除任何訊息，回報 1\"。"
     },

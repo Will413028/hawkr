@@ -88,23 +88,15 @@ func (s *Service) PurgeRetiredStore(ctx context.Context, storeID int64) (int, er
 }
 
 func (s *Service) SweepRetiredStores(ctx context.Context) (int, error) {
-	total, after := 0, int64(0)
-	for {
+	return jobs.EnqueuePages(ctx, s.d.DB, retiredSweepBatch, func(ctx context.Context, after int64) ([]int64, error) {
 		stores, err := s.q(ctx).ListRetiredStoresWithProducts(ctx, store.ListRetiredStoresWithProductsParams{AfterStoreID: after, MaxRows: retiredSweepBatch})
 		if err != nil {
-			return total, fmt.Errorf("catalog：找出還有商品的退場店家：%w", err)
+			return nil, fmt.Errorf("catalog：找出還有商品的退場店家：%w", err)
 		}
-		for _, id := range stores {
-			if err := EnqueueRetiredStore(ctx, s.d.Jobs, id); err != nil {
-				return total, err
-			}
-			total++
-		}
-		if len(stores) < retiredSweepBatch {
-			return total, nil
-		}
-		after = stores[len(stores)-1]
-	}
+		return stores, nil
+	}, func(ctx context.Context, id int64) error {
+		return EnqueueRetiredStore(ctx, s.d.Jobs, id)
+	})
 }
 
 type RetiredSweepArgs struct{}

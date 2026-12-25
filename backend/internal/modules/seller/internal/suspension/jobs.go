@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 type ExpiryArgs struct {
@@ -28,6 +29,18 @@ func ScheduleExpiry(ctx context.Context, enqueuer jobs.Enqueuer, measureID uuid.
 		ScheduledAt: endsAt,
 		UniqueOpts:  river.UniqueOpts{ByArgs: true},
 	})
+}
+
+var expiryIdentityHolds = preservation.Policy[identitySnapshots]{
+	Job:      "seller.measure_expiry",
+	Accounts: func(o identitySnapshots) []int64 { return preservation.Self(o.accountID) },
+	Stores:   func(o identitySnapshots) []int64 { return o.storeIDs },
+}
+
+var reconcileIdentityHolds = preservation.Policy[identitySnapshots]{
+	Job:      "seller.reconcile_suspensions",
+	Accounts: func(o identitySnapshots) []int64 { return preservation.Self(o.accountID) },
+	Stores:   func(o identitySnapshots) []int64 { return o.storeIDs },
 }
 
 func (s *Service) Expire(ctx context.Context, measureID uuid.UUID, endsAt time.Time) error {
@@ -48,7 +61,7 @@ func (s *Service) Expire(ctx context.Context, measureID uuid.UUID, endsAt time.T
 		if endsAt.After(at) {
 			at = endsAt.UTC()
 		}
-		return Recompute(ctx, q, s.d.Events, s.d.Jobs, locked.AccountID, at)
+		return s.recompute(ctx, expiryIdentityHolds, locked.AccountID, at)
 	})
 }
 
@@ -64,7 +77,7 @@ const reconcileBatch = 100
 
 func (s *Service) Reconcile(ctx context.Context) (int, error) {
 	var errs []error
-	if err := s.pruneIdentities(ctx); err != nil {
+	if err := s.pruneLapsedIdentities(ctx); err != nil {
 		errs = append(errs, err)
 	}
 	effective, err := stint.SuspendedAccounts(ctx, store.New(s.d.DB.Conn(ctx)), s.d.Now().UTC())
@@ -80,7 +93,7 @@ func (s *Service) Reconcile(ctx context.Context) (int, error) {
 		}
 		for _, id := range ids {
 			err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-				return Recompute(ctx, store.New(s.d.DB.Conn(ctx)), s.d.Events, s.d.Jobs, id, s.d.Now().UTC())
+				return s.Recompute(ctx, id, s.d.Now().UTC())
 			})
 			after = id
 			if err != nil {
@@ -147,7 +160,7 @@ func (s *Service) PeriodicJobs() []*river.PeriodicJob {
 	)}
 }
 
-func (s *Service) pruneIdentities(ctx context.Context) error {
+func (s *Service) pruneLapsedIdentities(ctx context.Context) error {
 	accounts, err := store.New(s.d.DB.Conn(ctx)).AccountsWithMeasureSnapshots(ctx)
 	if err != nil {
 		return err
@@ -156,11 +169,11 @@ func (s *Service) pruneIdentities(ctx context.Context) error {
 	for _, id := range accounts {
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			q := store.New(s.d.DB.Conn(ctx))
-			if _, err := q.LockAccountStores(ctx, id); err != nil {
+			stores, err := q.LockAccountStores(ctx, id)
+			if err != nil {
 				return err
 			}
-			_, err := stint.PruneIdentities(ctx, q, id, s.d.Now().UTC())
-			return err
+			return s.pruneIdentities(ctx, q, reconcileIdentityHolds, stores, id, s.d.Now().UTC())
 		})
 		if err != nil {
 			errs = append(errs, fmt.Errorf("account %d: %w", id, err))

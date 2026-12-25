@@ -139,8 +139,8 @@
    "id": "moderation-expiry-ignores-hold",
    "stack": "go-integration",
    "file": "backend/internal/modules/moderation/internal/retention/retention.go",
-   "old": "free, _, err := expiredReportHolds.Split(ctx, s.gate, rows)",
-   "new": "free, _, err := rows, rows, error(nil)",
+   "old": "Buyers: func(r reporterRow) []int64 { return preservation.Optional(r.buyer) },",
+   "new": "Buyers: func(r reporterRow) []int64 { return nil },",
    "test": "internal/modules/moderation ^TestExpiredReportDataStaysWhileTheReporterIsHeld$",
    "why": "被保留檢舉人的資料到期被清"
   },

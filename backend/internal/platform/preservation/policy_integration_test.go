@@ -117,7 +117,7 @@ func drainRows(t *testing.T, d *db.DB, ids ...int64) {
 
 var drainPolicy = preservation.Policy[int64]{Job: "test.drain", Accounts: preservation.Self}
 
-func drain(d *db.DB, gate preservation.Gate, locks *int) (bool, error) {
+func drain(d *db.DB, gate preservation.Gate, locks *int) (preservation.Drained, error) {
 	return preservation.Drain(context.Background(), d, gate, drainPolicy, 1,
 		func(ctx context.Context, after int64) ([]int64, error) {
 			*locks++
@@ -128,9 +128,9 @@ func drain(d *db.DB, gate preservation.Gate, locks *int) (bool, error) {
 			return pgx.CollectRows(rows, pgx.RowTo[int64])
 		},
 		func(id int64) int64 { return id },
-		func(ctx context.Context, free, _ []int64) error {
-			_, err := d.Conn(ctx).Exec(ctx, "DELETE FROM drain_rows WHERE id = ANY($1)", free)
-			return err
+		func(ctx context.Context, free, _ []int64) (int64, error) {
+			tag, err := d.Conn(ctx).Exec(ctx, "DELETE FROM drain_rows WHERE id = ANY($1)", free)
+			return tag.RowsAffected(), err
 		})
 }
 
@@ -141,10 +141,10 @@ func TestDrainSkipsHeldRowsAndStillReachesTheOnesBehindThem(t *testing.T) {
 	hold(preservation.Account(1))
 	locks := 0
 
-	kept, err := drain(d, gate, &locks)
+	done, err := drain(d, gate, &locks)
 
-	if err != nil || !kept {
-		t.Fatalf("kept=%v err=%v，預期有保留中的列", kept, err)
+	if err != nil || done != (preservation.Drained{Cleared: 2, Kept: true}) {
+		t.Fatalf("結果=%+v err=%v，預期清掉 2 列、有保留中的列", done, err)
 	}
 	rows, err := d.Conn(context.Background()).Query(context.Background(), "SELECT id FROM drain_rows ORDER BY id")
 	if err != nil {
@@ -167,10 +167,10 @@ func TestDrainRerunThatFindsNothingStops(t *testing.T) {
 	})
 	locks := 0
 
-	kept, err := drain(d, gate, &locks)
+	done, err := drain(d, gate, &locks)
 
-	if err != nil || kept {
-		t.Fatalf("kept=%v err=%v", kept, err)
+	if err != nil || done != (preservation.Drained{}) {
+		t.Fatalf("結果=%+v err=%v，預期回滾那次的刪除不計入", done, err)
 	}
 	if locks != 2 {
 		t.Fatalf("鎖了 %d 次，預期第一次嘗試與重跑各一次後結束", locks)

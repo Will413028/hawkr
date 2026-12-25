@@ -108,7 +108,6 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	parties := preservation.PartyAccounts{Buyers: d.Parties.Buyers, Stores: AccountLookup(d.DB)}
 	if d.DB == nil || d.Events == nil || d.Jobs == nil || d.Identity == nil || d.Media == nil || d.KYCMAC == nil || d.ProductStores == nil || d.ProfileProducts == nil || d.Registry == nil || d.Payment == nil {
 		panic("seller: missing dependency")
 	}
@@ -122,9 +121,9 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	exposures := exposure.New()
-	suspensions := suspension.New(suspension.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Now: d.Now})
+	suspensions := suspension.New(suspension.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Parties: d.Parties, Now: d.Now})
 	closings := closing.New(closing.Deps{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Now: d.Now,
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Suspensions: suspensions, Now: d.Now,
 	})
 	kycService := kyc.New(kyc.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Identity: d.Identity, MAC: d.KYCMAC, Registry: d.Registry, Now: d.Now, Logger: d.Logger,
@@ -143,16 +142,16 @@ func New(d Deps) *Module {
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Now: d.Now, Logger: d.Logger,
 		}),
 		measure: measure.New(measure.Deps{
-			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: kycService, Closing: closings, Now: d.Now,
+			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: kycService, Closing: closings, Suspensions: suspensions, Now: d.Now,
 			Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
 		}),
 		kyc:    kycService,
 		payout: payout.New(payout.Deps{DB: d.DB, Jobs: d.Jobs, Identities: kyc.NewFingerprints(d.KYCMAC)}),
-		purge:  purge.New(purge.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now, Parties: parties}),
+		purge:  purge.New(purge.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now, Parties: d.Parties}),
 		prospect: prospect.New(prospect.Deps{
 			DB: d.DB, Events: d.Events, Media: d.Media, Now: d.Now,
 		}),
-		block:       block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, ErasableBuyers: d.ErasableBuyers, Parties: parties}),
+		block:       block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, ErasableBuyers: d.ErasableBuyers, Parties: d.Parties}),
 		shipProfile: shipprofile.New(shipprofile.Deps{DB: d.DB, Events: d.Events, Products: d.ProfileProducts, Now: d.Now}),
 		views:       views.New(views.Deps{DB: d.DB, ProductStores: d.ProductStores, Now: d.Now}),
 		devSeed:     devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),

@@ -2,6 +2,11 @@
 
 package seller
 
+import (
+	"context"
+	"time"
+)
+
 func (m *Module) SetPurgeAfterCandidates(fn func()) { m.purge.SetAfterCandidates(fn) }
 
 func (m *Module) SetPurgeAfterPurgeCandidates(fn func()) { m.purge.SetAfterPurgeCandidates(fn) }
@@ -13,3 +18,7 @@ func (m *Module) SetRequestHooks(afterPreRead, afterLock func()) {
 func (m *Module) SetPurgeBeforePurgeBatch(fn func()) { m.purge.SetBeforePurgeBatch(fn) }
 
 func (m *Module) SetPurgeAfterHashCandidates(fn func()) { m.purge.SetAfterHashCandidates(fn) }
+
+func (m *Module) RecomputeSuspension(ctx context.Context, accountID int64, at time.Time) error {
+	return m.suspension.Recompute(ctx, accountID, at)
+}

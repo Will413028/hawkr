@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
 func TestAuditRetentionDeletesOnlyRowsOlderThan730DaysInBatches(t *testing.T) {
@@ -114,5 +115,31 @@ func TestSessionRecordsExpireAtTheRetentionCutoff(t *testing.T) {
 		if err != nil || summary.RecordsExpired != c.want {
 			t.Fatalf("經過 %s：摘要 records expired = %v, %v", c.age, summary.RecordsExpired, err)
 		}
+	}
+}
+
+func TestAuditRetentionCountsNothingWhenTheRerunFindsTheRowsGone(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	admin := f.delegationAdmin(t, "ops@hawkr.example", true)
+	f.grant(t, admin, testStore)
+	s := f.start(t, startInput(admin, testStore, "ik-1"))
+	if _, err := f.db.Pool().Exec(ctx, `INSERT INTO delegation.admin_operation_audit_logs
+		(id, session_id, actor_admin_id, actor_display_name, target_store_id, target_seller_account_id, target_store_name,
+		 origin, capability, action, resource_type, result, request_id, correlation_id, risk_level, created_at)
+		VALUES (gen_random_uuid(), $1::uuid, 1, 'x', $2, 4242, 'x', 'INTERACTIVE', 'PRODUCTS_WRITE', 'PRODUCT_BATCH_UNPUBLISH', 'PRODUCT',
+		       'SUCCEEDED', 'expired', 'c', 'LOW', $3)`, s.Session.ID, testStore, f.now.Add(-800*24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	testdb.BetweenAttempts(t, f.db, "delegation.admin_operation_audit_logs", "40001", func() {
+		if _, err := f.db.Conn(ctx).Exec(ctx, "DELETE FROM delegation.admin_operation_audit_logs"); err != nil {
+			t.Error(err)
+		}
+	})
+
+	deleted, err := f.m.PurgeExpiredAuditLogs(ctx)
+
+	if err != nil || deleted != 0 {
+		t.Fatalf("刪除 %d 列, %v：沒有 commit 的那次不得算進筆數", deleted, err)
 	}
 }

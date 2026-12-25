@@ -103,7 +103,9 @@ func (s *Service) Erase(ctx context.Context, kind Kind, id int64) error {
 			return s.lockCustomers(ctx, kind, id, after)
 		},
 		func(c customer) customer { return c },
-		func(ctx context.Context, free, _ []customer) error { return s.deleteCustomers(ctx, kind, id, free) })
+		func(ctx context.Context, free, _ []customer) (int64, error) {
+			return int64(len(free)), s.deleteCustomers(ctx, kind, id, free)
+		})
 	if err != nil || kind != Store {
 		return err
 	}

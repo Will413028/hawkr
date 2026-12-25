@@ -73,14 +73,14 @@ type Service struct {
 	newID     func() uuid.UUID
 }
 
-func New(database *db.DB, media Media, parties preservation.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
+func New(database *db.DB, media Media, buyers func(context.Context, []int64) (map[int64]int64, error), now func() time.Time, newID func() uuid.UUID) *Service {
 	pres := preservation.New(database, now)
 	s := &Service{db: database, media: media, pres: pres, now: now, newID: newID}
 	s.holds = pevidence.Holds{Registry: pres, Owner: preservation.OwnerBuyer, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
 		return err
 	}}
-	s.retention = pevidence.Retention{Gate: preservation.NewGate(pres, parties), Policy: cleanupHolds, DB: database, Registry: pres, Owner: preservation.OwnerBuyer, Media: media, Now: now, SecureIDs: secureAvatarIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
+	s.retention = pevidence.Retention{Gate: preservation.NewBuyerGate(pres, buyers), Policy: cleanupHolds, DB: database, Registry: pres, Owner: preservation.OwnerBuyer, Media: media, Now: now, SecureIDs: secureAvatarIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
 		return s.q(ctx).DeleteEvidenceSnapshot(ctx, id)
 	}}
 	return s

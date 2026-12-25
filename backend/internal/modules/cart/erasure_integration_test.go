@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
 func (f *fixture) holdBuyer(buyerID int64) (release func()) {
@@ -141,5 +142,23 @@ func TestExpiryKeepsHeldBuyersCartsAndStillReachesTheOnesBehindThem(t *testing.T
 	release()
 	if n, err := f.m.Expire(ctx); err != nil || n != int(batch) || f.hasCart(held) {
 		t.Fatalf("解除後 Expire = %d, %v", n, err)
+	}
+}
+
+func TestExpiryCountsNothingWhenTheRerunFindsTheCartsGone(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	f.add(ownerA, f.sku(storeX, 10, 50), 1)
+	f.clock = f.clock.Add(cart.ExpireAfter + time.Hour)
+	testdb.BetweenAttempts(t, f.db, "cart.carts", "40001", func() {
+		if _, err := f.db.Conn(context.Background()).Exec(context.Background(), "DELETE FROM cart.carts"); err != nil {
+			t.Error(err)
+		}
+	})
+
+	n, err := f.m.Expire(context.Background())
+
+	if err != nil || n != 0 {
+		t.Fatalf("Expire = %d, %v：沒有 commit 的那次不得算進筆數", n, err)
 	}
 }

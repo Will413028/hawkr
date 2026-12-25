@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
@@ -27,7 +28,7 @@ func (fakeSocialSellers) MeasureLinkedAccountIDs(context.Context, db.DBTX, uuid.
 }
 
 func TestNewSocialWiresStoreBlocks(t *testing.T) {
-	if newSocial(nil, events.NewBus(), nil, nil, fakeSocialSellers{}, nil, nil, socialProducts{}, delegation.NewScheduleAuthorizer(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, Seller: fakeSocialSellers{}}), nil) == nil {
+	if newSocial(nil, events.NewBus(), nil, nil, fakeSocialSellers{}, nil, nil, socialProducts{}, delegation.NewScheduleAuthorizer(delegation.Deps{Parties: unitParties(), Events: events.NewBus(), NewID: uuid.NewV7, Seller: fakeSocialSellers{}}), nil) == nil {
 		t.Fatal("newSocial 要回傳模組")
 	}
 }
@@ -38,4 +39,9 @@ func (fakeSocialSellers) HasOpenMatchReview(context.Context, seller.ContentRef) 
 
 func (fakeSocialSellers) AssessRepostInTx(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error) {
 	return seller.AssessRepostResult{}, errors.New("此測試組裝不做重刊比對")
+}
+
+func unitParties() preservation.PartyAccounts {
+	none := func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
+	return preservation.PartyAccounts{Buyers: none, Stores: none}
 }

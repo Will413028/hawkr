@@ -5,6 +5,7 @@ package notification
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -327,7 +328,7 @@ func setupIntake(t *testing.T) *fixture {
 	m := newModule(Deps{
 		DB: d, Identity: id, Buyer: buyers, Seller: stores, Validity: noVouchers{}, Jobs: rec, Now: time.Now, NewID: uuid.NewV7, Logger: log,
 		Contacts: contacts, Locales: id, Push: push, Mail: mail, ImageURL: testImageURL, SuppressionKeys: testSuppressionKeys,
-		Parties: partyfixture.Each(nil, fakeStoreAccount),
+		Parties: partyfixture.Each(noBuyerAccount, fakeStoreAccount),
 	}, testRegistry{})
 	events.Subscribe[accountsuspension.Suspended](bus, m.OnSuspended)
 	events.Subscribe[accountsuspension.Suspended](bus, m.PurgeTokensOnSuspended)
@@ -761,4 +762,8 @@ func TestListInboxSkipsARowThatCannotRender(t *testing.T) {
 	if out := f.logs.String(); !strings.Contains(out, badID.String()) || !strings.Contains(out, "test_like") {
 		t.Fatalf("沒有記下壞掉的列：%s", out)
 	}
+}
+
+func noBuyerAccount(_ context.Context, buyerID int64) (int64, error) {
+	return 0, fmt.Errorf("notification 不查買家帳號，卻查了 %d", buyerID)
 }

@@ -2,6 +2,7 @@ package purge
 
 import (
 	"context"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
@@ -9,7 +10,7 @@ import (
 
 func TestEnqueueEraseRejectsInvalidParties(t *testing.T) {
 	t.Parallel()
-	s := New(Deps{})
+	s := New(Deps{Parties: unitParties()})
 	for _, c := range []struct {
 		kind model.PartyKind
 		id   int64
@@ -18,4 +19,9 @@ func TestEnqueueEraseRejectsInvalidParties(t *testing.T) {
 			t.Errorf("%q/%d 應該被拒絕", c.kind, c.id)
 		}
 	}
+}
+
+func unitParties() preservation.PartyAccounts {
+	none := func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
+	return preservation.PartyAccounts{Buyers: none, Stores: none}
 }

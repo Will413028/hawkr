@@ -1,6 +1,8 @@
 package purge
 
 import (
+	"context"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"reflect"
 	"testing"
 	"time"
@@ -11,7 +13,7 @@ import (
 )
 
 func TestPeriodicConfiguration(t *testing.T) {
-	periodicJobs := New(Deps{DB: &db.DB{}, Now: time.Now}).PeriodicJobs()
+	periodicJobs := New(Deps{Parties: unitParties(), DB: &db.DB{}, Now: time.Now}).PeriodicJobs()
 	if len(periodicJobs) != 1 {
 		t.Fatalf("periodic jobs=%d", len(periodicJobs))
 	}
@@ -30,4 +32,9 @@ func TestPeriodicConfiguration(t *testing.T) {
 	if retention.Period(retention.StoreClosure) != 4416*time.Hour || retention.Hours(retention.StoreClosure) != 4416 || model.AppealWindowHours != 4416 {
 		t.Fatalf("retention=%s hours=%d appeal=%d", retention.Period(retention.StoreClosure), retention.Hours(retention.StoreClosure), model.AppealWindowHours)
 	}
+}
+
+func unitParties() preservation.PartyAccounts {
+	none := func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
+	return preservation.PartyAccounts{Buyers: none, Stores: none}
 }

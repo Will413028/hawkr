@@ -14,7 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/workqueue"
 )
 
@@ -58,7 +57,6 @@ type Deps struct {
 	Logger   *slog.Logger
 	Jobs     jobs.Enqueuer
 	Notifier model.RestockNotifier
-	Gate     preservation.Gate
 }
 
 type Service struct {
@@ -154,15 +152,8 @@ func (s *Service) handle(ctx context.Context, it workqueue.Item[uuid.UUID]) erro
 	})
 }
 
-var purgeSKUHolds = preservation.Policy[int64]{Job: "catalog.restock_purge_sku", Buyers: preservation.Self}
-
-func (s *Service) release(ctx context.Context, buyerIDs []int64) ([]int64, error) {
-	free, _, err := purgeSKUHolds.Split(ctx, s.d.Gate, buyerIDs)
-	return free, err
-}
-
 func (s *Service) PurgeSKU(ctx context.Context, skuID uuid.UUID) error {
-	return s.d.Notifier.PurgeSKUSubscriptions(ctx, []uuid.UUID{skuID}, s.release)
+	return s.d.Notifier.PurgeSKUSubscriptions(ctx, []uuid.UUID{skuID})
 }
 
 type queueStore struct{ db *db.DB }

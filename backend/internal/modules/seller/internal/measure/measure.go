@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/retain"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -51,6 +52,7 @@ type Deps struct {
 	Identity     Identity
 	Linked       LinkedIdentities
 	Closing      *closing.Service
+	Suspensions  *suspension.Service
 	Now          func() time.Time
 	Calendar     Calendar
 	ContentMatch ContentMatch

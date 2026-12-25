@@ -57,10 +57,10 @@
     {
       "id": "restock-sku-purge-ignores-buyer-hold",
       "stack": "go-integration",
-      "file": "backend/internal/modules/catalog/internal/restock/restock.go",
+      "file": "backend/internal/modules/buyer/internal/restock/restock.go",
       "old": "Job: \"catalog.restock_purge_sku\", Buyers: preservation.Self}",
       "new": "Job: \"catalog.restock_purge_sku\", Buyers: func(int64) []int64 { return nil }}",
-      "test": "internal/modules/catalog ^TestRestockPurgeReleasesOnlyBuyersNobodyHolds$",
+      "test": "internal/modules/buyer ^TestPurgeRestockSKUsKeepsSubscriptionsOfHeldBuyers$",
       "why": "下架規格的訂閱清除不逐買家查保留"
     },
     {
@@ -103,8 +103,8 @@
       "id": "drain-forgets-held-rows",
       "stack": "go-integration",
       "file": "backend/internal/platform/preservation/policy.go",
-      "old": "skipped = len(held) > 0",
-      "new": "skipped = false",
+      "old": "page.Kept = len(held) > 0",
+      "new": "page.Kept = false",
       "test": "internal/platform/preservation ^TestDrainSkipsHeldRowsAndStillReachesTheOnesBehindThem$",
       "why": "共用流程不回報有保留中的列"
     },

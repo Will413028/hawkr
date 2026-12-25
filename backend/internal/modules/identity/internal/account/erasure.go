@@ -36,7 +36,7 @@ func (m *Service) ReleaseErasure(ctx context.Context, accountID int64) error {
 			return nil
 		}
 		now := m.d.Now()
-		releasable, err := releaseHolds.Releasable(ctx, preservation.NewGate(m.holds, preservation.PartyAccounts{}), accountID)
+		releasable, err := releaseHolds.Releasable(ctx, preservation.NewAccountGate(m.holds), accountID)
 		if err != nil {
 			return fmt.Errorf("identity：讀取帳號 %d 的保留：%w", accountID, err)
 		}

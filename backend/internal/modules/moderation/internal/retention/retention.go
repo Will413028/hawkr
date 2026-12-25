@@ -51,29 +51,29 @@ var eraseReporterHolds = preservation.Policy[int64]{Job: "moderation.erase_repor
 
 func (s *Service) PurgeExpiredReports(ctx context.Context) error {
 	cutoff := s.d.Now().UTC().Add(-platformretention.Period(platformretention.Appeal))
-	if err := s.drain(ctx, "清除過期的檢舉說明", func(ctx context.Context, q *store.Queries, after uuid.UUID) ([]reporterRow, func([]uuid.UUID) error, error) {
+	if err := s.drain(ctx, "清除過期的檢舉說明", func(ctx context.Context, q *store.Queries, after uuid.UUID) ([]reporterRow, error) {
 		rows, err := q.ListExpiredDescriptions(ctx, store.ListExpiredDescriptionsParams{Cutoff: &cutoff, AfterID: after, MaxRows: batchSize})
 		out := make([]reporterRow, len(rows))
 		for i, r := range rows {
 			out[i] = reporterRow{id: r.ID, buyer: r.ReporterBuyerID, store: r.ReporterStoreID}
 		}
-		return out, func(ids []uuid.UUID) error {
-			_, err := q.ClearDescriptionsByID(ctx, ids)
-			return err
-		}, err
+		return out, err
+	}, func(ctx context.Context, q *store.Queries, ids []uuid.UUID) error {
+		_, err := q.ClearDescriptionsByID(ctx, ids)
+		return err
 	}); err != nil {
 		return err
 	}
-	return s.drain(ctx, "刪除過期的檢舉冪等紀錄", func(ctx context.Context, q *store.Queries, after uuid.UUID) ([]reporterRow, func([]uuid.UUID) error, error) {
+	return s.drain(ctx, "刪除過期的檢舉冪等紀錄", func(ctx context.Context, q *store.Queries, after uuid.UUID) ([]reporterRow, error) {
 		rows, err := q.ListExpiredReportRequests(ctx, store.ListExpiredReportRequestsParams{Cutoff: &cutoff, AfterID: after, MaxRows: batchSize})
 		out := make([]reporterRow, len(rows))
 		for i, r := range rows {
 			out[i] = reporterRow{id: r.ReportID, buyer: r.ReporterBuyerID, store: r.ReporterStoreID}
 		}
-		return out, func(ids []uuid.UUID) error {
-			_, err := q.DeleteReportRequestsByReport(ctx, ids)
-			return err
-		}, err
+		return out, err
+	}, func(ctx context.Context, q *store.Queries, ids []uuid.UUID) error {
+		_, err := q.DeleteReportRequestsByReport(ctx, ids)
+		return err
 	})
 }
 
@@ -82,46 +82,29 @@ type reporterRow struct {
 	buyer, store *int64
 }
 
-type expiredBatch func(ctx context.Context, q *store.Queries, after uuid.UUID) ([]reporterRow, func([]uuid.UUID) error, error)
-
-func (s *Service) drain(ctx context.Context, what string, batch expiredBatch) error {
-	var after uuid.UUID
-	for {
-		var n int
-		var last uuid.UUID
-		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-			n, last = 0, after
-			rows, remove, err := batch(ctx, store.New(s.d.DB.Conn(ctx)), after)
-			if err != nil || len(rows) == 0 {
-				return err
+func (s *Service) drain(ctx context.Context, what string,
+	lock func(context.Context, *store.Queries, uuid.UUID) ([]reporterRow, error),
+	remove func(context.Context, *store.Queries, []uuid.UUID) error,
+) error {
+	_, err := preservation.Drain(ctx, s.d.DB, s.gate, expiredReportHolds, batchSize,
+		func(ctx context.Context, after uuid.UUID) ([]reporterRow, error) {
+			return lock(ctx, store.New(s.d.DB.Conn(ctx)), after)
+		},
+		func(r reporterRow) uuid.UUID { return r.id },
+		func(ctx context.Context, free, _ []reporterRow) (int64, error) {
+			if len(free) == 0 {
+				return 0, nil
 			}
-			n, last = len(rows), rows[len(rows)-1].id
-			ids, err := s.unheld(ctx, rows)
-			if err != nil || len(ids) == 0 {
-				return err
+			ids := make([]uuid.UUID, len(free))
+			for i, r := range free {
+				ids[i] = r.id
 			}
-			return remove(ids)
+			return int64(len(ids)), remove(ctx, store.New(s.d.DB.Conn(ctx)), ids)
 		})
-		if err != nil {
-			return fmt.Errorf("moderation：%s：%w", what, err)
-		}
-		if n < batchSize {
-			return nil
-		}
-		after = last
-	}
-}
-
-func (s *Service) unheld(ctx context.Context, rows []reporterRow) ([]uuid.UUID, error) {
-	free, _, err := expiredReportHolds.Split(ctx, s.gate, rows)
 	if err != nil {
-		return nil, fmt.Errorf("moderation：讀取依法保留：%w", err)
+		return fmt.Errorf("moderation：%s：%w", what, err)
 	}
-	out := make([]uuid.UUID, len(free))
-	for i, r := range free {
-		out[i] = r.id
-	}
-	return out, nil
+	return nil
 }
 
 type EraseReporterArgs struct {

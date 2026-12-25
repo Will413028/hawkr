@@ -2,6 +2,7 @@ package social_test
 
 import (
 	"context"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"strings"
 	"testing"
 	"time"
@@ -31,7 +32,12 @@ func TestNewRequiresAnAuthorizerForEveryScheduleKind(t *testing.T) {
 					t.Fatalf("錯誤要指出缺哪一種：%v", r)
 				}
 			}()
-			social.New(social.Deps{StoreBlocks: noBlocks{}, NewID: uuid.NewV7, Now: time.Now, ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByOwner: allow}})
+			social.New(social.Deps{Parties: unitParties(), StoreBlocks: noBlocks{}, NewID: uuid.NewV7, Now: time.Now, ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByOwner: allow}})
 		}()
 	}
+}
+
+func unitParties() preservation.PartyAccounts {
+	none := func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
+	return preservation.PartyAccounts{Buyers: none, Stores: none}
 }

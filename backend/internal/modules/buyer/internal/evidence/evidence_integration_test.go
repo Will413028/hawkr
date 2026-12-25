@@ -61,7 +61,7 @@ func newWorld(t *testing.T) *world {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 	))
 	fake := &fakeMedia{}
-	return &world{t: t, d: d, media: fake, service: evidence.New(d, fake, testParties(), func() time.Time { return now }, uuid.NewV7)}
+	return &world{t: t, d: d, media: fake, service: evidence.New(d, fake, testParties().Buyers, func() time.Time { return now }, uuid.NewV7)}
 }
 
 func (w *world) insert(buyerID int64, secure ...uuid.UUID) uuid.UUID {

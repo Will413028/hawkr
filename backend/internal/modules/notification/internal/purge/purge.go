@@ -100,45 +100,23 @@ func (s *Service) Sweep(ctx context.Context) (Swept, error) {
 }
 
 func (s *Service) expire(ctx context.Context, cutoff time.Time, step expiry) error {
-	var after expiredRow
-	for {
-		var listed int
-		var next expiredRow
-		var dropped int64
-		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-			next, dropped = expiredRow{}, 0
-			q := store.New(s.d.DB.Conn(ctx))
-			rows, err := step.lock(q, cutoff, after.at, after.id)
-			if err != nil {
-				return err
-			}
-			if listed = len(rows); listed == 0 {
-				return nil
-			}
-			next = rows[listed-1]
-			free, _, err := expiryHolds.Split(ctx, s.gate, rows)
-			if err != nil {
-				return fmt.Errorf("讀取依法保留：%w", err)
+	done, err := preservation.Drain(ctx, s.d.DB, s.gate, expiryHolds, batchSize,
+		func(ctx context.Context, after expiredRow) ([]expiredRow, error) {
+			return step.lock(store.New(s.d.DB.Conn(ctx)), cutoff, after.at, after.id)
+		},
+		func(r expiredRow) expiredRow { return r },
+		func(ctx context.Context, free, _ []expiredRow) (int64, error) {
+			if len(free) == 0 {
+				return 0, nil
 			}
 			ids := make([]uuid.UUID, len(free))
 			for i, r := range free {
 				ids[i] = r.id
 			}
-			if len(ids) == 0 {
-				return nil
-			}
-			dropped, err = step.drop(q, ids)
-			return err
+			return step.drop(store.New(s.d.DB.Conn(ctx)), ids)
 		})
-		if err != nil {
-			return err
-		}
-		*step.n += dropped
-		if listed < batchSize {
-			return nil
-		}
-		after = next
-	}
+	*step.n += done.Cleared
+	return err
 }
 
 func (s *Service) batches(ctx context.Context, run func(q *store.Queries) (int64, error)) (int64, error) {

@@ -25,7 +25,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -78,8 +77,8 @@ func New(deps Deps) *Module {
 		NicknameNumber: deps.NicknameNumber,
 		Logger:         deps.Logger,
 	})
-	parties := preservation.PartyAccounts{Buyers: AccountLookup(deps.DB)}
-	ev := evidence.New(deps.DB, deps.Media, parties, deps.Now, uuid.NewV7)
+	buyers := AccountLookup(deps.DB)
+	ev := evidence.New(deps.DB, deps.Media, buyers, deps.Now, uuid.NewV7)
 	return &Module{
 		profile:    profiles,
 		address:    address.New(address.Deps{DB: deps.DB, Now: deps.Now}),
@@ -90,7 +89,7 @@ func New(deps Deps) *Module {
 			Media:    deps.Media,
 			Evidence: ev,
 			Jobs:     deps.Jobs,
-			Parties:  parties,
+			Buyers:   buyers,
 			Now:      deps.Now,
 		}),
 		evidence: ev,
@@ -98,7 +97,7 @@ func New(deps Deps) *Module {
 		follow:   follow.New(follow.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now}),
 		block:    block.New(block.Deps{DB: deps.DB, Now: deps.Now}),
 		visit:    visit.New(visit.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now}),
-		restock:  restock.New(restock.Deps{DB: deps.DB, Events: deps.Events, SKUs: deps.SKUs, Now: deps.Now}),
+		restock:  restock.New(restock.Deps{DB: deps.DB, Events: deps.Events, SKUs: deps.SKUs, Buyers: buyers, Now: deps.Now}),
 	}
 }
 
@@ -320,8 +319,8 @@ func (module *Module) UnsubscribeRestock(ctx context.Context, buyerID int64, sku
 	return module.restock.Unsubscribe(ctx, buyerID, skuID)
 }
 
-func (module *Module) PurgeRestockSKUs(ctx context.Context, skuIDs []uuid.UUID, release func(context.Context, []int64) ([]int64, error)) error {
-	return module.restock.PurgeSKUs(ctx, skuIDs, release)
+func (module *Module) PurgeRestockSKUs(ctx context.Context, skuIDs []uuid.UUID) error {
+	return module.restock.PurgeSKUs(ctx, skuIDs)
 }
 
 func (module *Module) RestockSubscribedSKUs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {

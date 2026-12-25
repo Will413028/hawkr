@@ -1,0 +1,58 @@
+{
+  "mutants": [
+    {
+      "id": "identity-prune-ignores-holds",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/suspension/suspension.go",
+      "old": "if err != nil || !releasable {",
+      "new": "if err != nil || (!releasable && now.IsZero()) {",
+      "test": "internal/modules/seller ^TestHeldAccountOrStoreKeepsTheIdentitySnapshotUntilReconcileAfterRelease$",
+      "why": "限制失效時不管依法保留就刪身分雜湊快照"
+    },
+    {
+      "id": "identity-prune-ignores-store-hold",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/suspension/jobs.go",
+      "old": "var reconcileIdentityHolds = preservation.Policy[identitySnapshots]{\n\tJob:      \"seller.reconcile_suspensions\",\n\tAccounts: func(o identitySnapshots) []int64 { return preservation.Self(o.accountID) },\n\tStores:   func(o identitySnapshots) []int64 { return o.storeIDs },\n}",
+      "new": "var reconcileIdentityHolds = preservation.Policy[identitySnapshots]{\n\tJob:      \"seller.reconcile_suspensions\",\n\tAccounts: func(o identitySnapshots) []int64 { return preservation.Self(o.accountID) },\n\tStores:   func(o identitySnapshots) []int64 { return nil },\n}",
+      "test": "internal/modules/seller ^TestHeldAccountOrStoreKeepsTheIdentitySnapshotUntilReconcileAfterRelease$",
+      "why": "只查帳號保留、不查店家保留"
+    },
+    {
+      "id": "identity-expiry-job-ignores-holds",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/suspension/jobs.go",
+      "old": "var expiryIdentityHolds = preservation.Policy[identitySnapshots]{\n\tJob:      \"seller.measure_expiry\",\n\tAccounts: func(o identitySnapshots) []int64 { return preservation.Self(o.accountID) },\n\tStores:   func(o identitySnapshots) []int64 { return o.storeIDs },\n}",
+      "new": "var expiryIdentityHolds = preservation.Policy[identitySnapshots]{\n\tJob:      \"seller.measure_expiry\",\n\tAccounts: func(o identitySnapshots) []int64 { return nil },\n\tStores:   func(o identitySnapshots) []int64 { return nil },\n}",
+      "test": "internal/modules/seller ^TestExpiryJobKeepsTheIdentitySnapshotOfAHeldAccountAndPrunesTheOthers$",
+      "why": "到期工作刪掉保留帳號的身分雜湊快照"
+    },
+    {
+      "id": "gate-accepts-one-missing-lookup",
+      "stack": "go",
+      "file": "backend/internal/platform/preservation/policy.go",
+      "old": "if accounts.Buyers == nil || accounts.Stores == nil {",
+      "new": "if accounts.Buyers == nil && accounts.Stores == nil {",
+      "test": "internal/platform/preservation ^TestGateConstructorsRefuseMissingDependencies$",
+      "why": "缺一種查帳號的依賴時建構不失敗"
+    },
+    {
+      "id": "partial-gate-ignores-unsupported-stores",
+      "stack": "go",
+      "file": "backend/internal/platform/preservation/policy.go",
+      "old": "if p.Stores != nil && g.accounts.Stores == nil {",
+      "new": "if p.Stores != nil && g.accounts.Stores == nil && len(rows) < 0 {",
+      "test": "internal/platform/preservation ^TestPartialGatesRefuseSubjectsTheyCannotCheck$",
+      "why": "不支援店家的 Gate 把店家宣告當成沒有保留"
+    },
+    {
+      "id": "partial-gate-ignores-unsupported-buyers",
+      "stack": "go",
+      "file": "backend/internal/platform/preservation/policy.go",
+      "old": "if p.Buyers != nil && g.accounts.Buyers == nil {",
+      "new": "if p.Buyers != nil && g.accounts.Buyers == nil && len(rows) < 0 {",
+      "test": "internal/platform/preservation ^TestPartialGatesRefuseSubjectsTheyCannotCheck$",
+      "why": "只查帳號的 Gate 把買家宣告當成沒有保留"
+    }
+  ]
+}

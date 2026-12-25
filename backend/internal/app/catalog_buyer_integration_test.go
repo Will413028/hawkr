@@ -260,7 +260,7 @@ func TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions(t *testing.T) {
 		t.Fatalf("subscriptions A=%d B=%d, want 0 and 2 (同商品其他 SKU 不被通知也不被刪)", f.subscriptions(ctx, skuA), f.subscriptions(ctx, skuB))
 	}
 
-	if err := notifier.PurgeSKUSubscriptions(ctx, []uuid.UUID{skuB}, releaseAll); err != nil {
+	if err := notifier.PurgeSKUSubscriptions(ctx, []uuid.UUID{skuB}); err != nil {
 		t.Fatal(err)
 	}
 	if f.subscriptions(ctx, skuB) != 0 || len(targeted) != 1 {
@@ -484,5 +484,3 @@ func TestSubscribeAfterTheDeleteCommitsIsRejectedAndLeavesNoSubscription(t *test
 		t.Fatalf("a rejected subscribe leaves no row, got %d", got)
 	}
 }
-
-func releaseAll(_ context.Context, buyerIDs []int64) ([]int64, error) { return buyerIDs, nil }

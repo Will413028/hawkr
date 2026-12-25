@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -80,6 +81,7 @@ func homeHTTPFixture(t *testing.T) (*catalogtest.World, *discoverymod.Module, *h
 		migrate.Module{Name: "catalog", Dir: modcatalog.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: "discovery", Dir: discoverymod.Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
 	w := catalogtest.NewWithDB(t, d)
 	cards := &fakeCards{}

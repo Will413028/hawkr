@@ -127,7 +127,7 @@ func (l *sellerStoreAccountLookup) lockNotRetired(ctx context.Context, storeID i
 
 type restockBuyers interface {
 	FanOut(ctx context.Context, input buyer.FanOutInput) (int, bool, error)
-	PurgeRestockSKUs(ctx context.Context, skuIDs []uuid.UUID, release func(context.Context, []int64) ([]int64, error)) error
+	PurgeRestockSKUs(ctx context.Context, skuIDs []uuid.UUID) error
 	RestockSubscribedSKUs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 }
 
@@ -150,8 +150,8 @@ func (r catalogRestock) NotifyRestocked(ctx context.Context, sku catalog.Restock
 	}
 }
 
-func (r catalogRestock) PurgeSKUSubscriptions(ctx context.Context, skuIDs []uuid.UUID, release func(context.Context, []int64) ([]int64, error)) error {
-	return r.buyer.PurgeRestockSKUs(ctx, skuIDs, release)
+func (r catalogRestock) PurgeSKUSubscriptions(ctx context.Context, skuIDs []uuid.UUID) error {
+	return r.buyer.PurgeRestockSKUs(ctx, skuIDs)
 }
 
 func (r catalogRestock) SubscribedSKUs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {

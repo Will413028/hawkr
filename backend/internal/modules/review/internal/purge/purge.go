@@ -111,7 +111,9 @@ func (s *Service) Purge(ctx context.Context, buyerID int64) error {
 			return out, nil
 		},
 		func(r authoredReview) uuid.UUID { return r.row.ID },
-		func(ctx context.Context, free, _ []authoredReview) error { return s.purgeReviews(ctx, free) })
+		func(ctx context.Context, free, _ []authoredReview) (int64, error) {
+			return int64(len(free)), s.purgeReviews(ctx, free)
+		})
 	return err
 }
 

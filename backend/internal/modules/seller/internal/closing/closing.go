@@ -31,11 +31,12 @@ type Identity interface {
 }
 
 type Deps struct {
-	DB       *db.DB
-	Events   *events.Bus
-	Jobs     jobs.Enqueuer
-	Identity Identity
-	Now      func() time.Time
+	DB          *db.DB
+	Events      *events.Bus
+	Jobs        jobs.Enqueuer
+	Identity    Identity
+	Suspensions *suspension.Service
+	Now         func() time.Time
 }
 
 type Service struct {
@@ -332,7 +333,7 @@ func (s *Service) close(ctx context.Context, q *store.Queries, current store.Sel
 		return err
 	}
 	if ended > 0 {
-		if err := suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, current.AccountID, now); err != nil {
+		if err := s.d.Suspensions.Recompute(ctx, current.AccountID, now); err != nil {
 			return err
 		}
 	}

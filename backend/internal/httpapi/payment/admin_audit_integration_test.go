@@ -31,6 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -54,6 +55,7 @@ func TestEveryAuditedPaymentProcedureWritesOneRecordForTheCaller(t *testing.T) {
 		migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: "payment", Dir: payment.Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
 	now := time.Date(2026, 11, 14, 4, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
@@ -267,6 +269,7 @@ func TestAnomalyOnlyListsEveryRefundAPersonMustHandle(t *testing.T) {
 		migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: "payment", Dir: payment.Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
 	now := time.Date(2026, 11, 14, 4, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }

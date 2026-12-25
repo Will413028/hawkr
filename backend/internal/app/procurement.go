@@ -29,7 +29,7 @@ func subscribeProcurement(bus *events.Bus, d *db.DB, queue jobs.Enqueuer, runs p
 }
 
 func procurementServeDeps(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, sellers procurement.SellerModule, orders procurement.OrderModule, buyers procurement.BuyerGuard, assets procurement.MediaAssets, bus *events.Bus, log *slog.Logger) procurement.Deps {
-	return procurement.Deps{DB: d, Now: time.Now, Logger: log, Jobs: jobs, Entitlements: entitlements, Sellers: sellers, Stores: sellers, Orders: orders, Buyers: buyers, Events: bus, Media: assets}
+	return procurement.Deps{DB: d, Parties: accountParties(d), Now: time.Now, Logger: log, Jobs: jobs, Entitlements: entitlements, Sellers: sellers, Stores: sellers, Orders: orders, Buyers: buyers, Events: bus, Media: assets}
 }
 
 func procurementWorkerDeps(d *db.DB, jobs procurement.JobQueue, entitlements procurement.EntitlementReader, bus *events.Bus, model llm.Model, products *catalog.Module, sellers procurement.SellerStores, queue jobs.Enqueuer, orders procurement.OrderModule, assets procurement.MediaAssets, log *slog.Logger) procurement.Deps {

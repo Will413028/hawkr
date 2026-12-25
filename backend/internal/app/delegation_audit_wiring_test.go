@@ -22,7 +22,7 @@ type noSocial struct{ delegation.Social }
 
 func TestNewDelegationSubscribesEveryDelegatedWriteEvent(t *testing.T) {
 	bus := events.NewBus()
-	m := newDelegation(bus, delegation.Deps{Events: events.NewBus(), Seller: noSeller{}, Social: noSocial{}, NewID: uuid.NewV7})
+	m := newDelegation(bus, delegation.Deps{Parties: unitParties(), Events: events.NewBus(), Seller: noSeller{}, Social: noSocial{}, NewID: uuid.NewV7})
 	subscribeDelegation(bus, m)
 	assertAuditHandlers(t, bus)
 }

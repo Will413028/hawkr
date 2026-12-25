@@ -19,7 +19,6 @@ import (
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -2357,7 +2356,7 @@ func TestRecomputeReadsMeasuresAfterLockingTheStores(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		done <- f.db.InTx(ctx, func(ctx context.Context) error {
-			return suspension.Recompute(ctx, store.New(f.db.Conn(ctx)), f.bus, f.jobs, accountID, f.now)
+			return f.module.RecomputeSuspension(ctx, accountID, f.now)
 		})
 	}()
 	f.waitForLockWaiters(t, 1)

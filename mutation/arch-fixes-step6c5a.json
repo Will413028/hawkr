@@ -1,0 +1,31 @@
+{
+  "mutants": [
+    {
+      "id": "drain-counts-rolled-back-attempt",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/preservation/policy.go",
+      "old": "listed, next, page = 0, after, Drained{}",
+      "new": "listed, next = 0, after",
+      "test": "internal/platform/preservation ^TestDrainRerunThatFindsNothingStops$",
+      "why": "重跑時沒有歸零，沒 commit 的刪除算進筆數"
+    },
+    {
+      "id": "drain-drops-earlier-pages-from-count",
+      "stack": "go-integration",
+      "file": "backend/internal/platform/preservation/policy.go",
+      "old": "done.Cleared += page.Cleared",
+      "new": "done.Cleared = page.Cleared",
+      "test": "internal/platform/preservation ^TestDrainSkipsHeldRowsAndStillReachesTheOnesBehindThem$",
+      "why": "回傳筆數只剩最後一頁"
+    },
+    {
+      "id": "retired-store-sweep-enqueues-nothing",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/catalog/internal/product/retire.go",
+      "old": "return EnqueueRetiredStore(ctx, s.d.Jobs, id)",
+      "new": "return nil",
+      "test": "internal/modules/catalog ^TestRetiredStoreSweepQueuesOnlyRetiredStoresThatStillHaveProducts$",
+      "why": "補掃沒有排入清除"
+    }
+  ]
+}

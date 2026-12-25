@@ -1,13 +1,14 @@
 package deletion
 
 import (
+	"context"
 	"reflect"
 	"testing"
 	"time"
 )
 
 func TestCleanupPeriodicConfiguration(t *testing.T) {
-	periodicJobs := New(Deps{}).PeriodicJobs()
+	periodicJobs := New(Deps{Buyers: func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }}).PeriodicJobs()
 	if len(periodicJobs) != 1 {
 		t.Fatalf("periodic jobs=%d", len(periodicJobs))
 	}

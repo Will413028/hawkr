@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/devseed"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
@@ -24,7 +25,7 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 func TestClearingTheSeedDeletesWholeAuthorityOrdersAndNeverLeavesAGap(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "seller", Dir: seller.Migrations()}))
+	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}))
 	now := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var seedStore, otherStore int64
 	for i, dst := range []*int64{&seedStore, &otherStore} {
@@ -88,7 +89,7 @@ func TestClearingTheSeedDeletesWholeAuthorityOrdersAndNeverLeavesAGap(t *testing
 func TestCheckRefusesMixedAuthorityOrdersAndListsTheirIDs(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "seller", Dir: seller.Migrations()}))
+	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}))
 	now := time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)
 	var seedStore, otherStore int64
 	for i, dst := range []*int64{&seedStore, &otherStore} {

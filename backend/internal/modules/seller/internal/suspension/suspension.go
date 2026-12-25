@@ -12,18 +12,25 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 type Deps struct {
-	DB     *db.DB
-	Events *events.Bus
-	Jobs   jobs.Enqueuer
-	Now    func() time.Time
+	DB      *db.DB
+	Events  *events.Bus
+	Jobs    jobs.Enqueuer
+	Parties preservation.PartyAccounts
+	Now     func() time.Time
 }
 
-type Service struct{ d Deps }
+type Service struct {
+	d    Deps
+	gate preservation.Gate
+}
 
-func New(d Deps) *Service { return &Service{d: d} }
+func New(d Deps) *Service {
+	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+}
 
 func (s *Service) ActingStore(ctx context.Context, accountID int64, c model.Capability) (model.Store, error) {
 	if err := model.Positive(accountID); err != nil {
@@ -55,7 +62,17 @@ func RecordIdentities(ctx context.Context, q *store.Queries, measureID uuid.UUID
 	return q.SnapshotMeasureIdentities(ctx, store.SnapshotMeasureIdentitiesParams{MeasureID: measureID, AccountID: accountID})
 }
 
-func Recompute(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer jobs.Enqueuer, accountID int64, now time.Time) error {
+type identitySnapshots struct {
+	accountID int64
+	storeIDs  []int64
+}
+
+func (s *Service) Recompute(ctx context.Context, accountID int64, now time.Time) error {
+	return s.recompute(ctx, reconcileIdentityHolds, accountID, now)
+}
+
+func (s *Service) recompute(ctx context.Context, holds preservation.Policy[identitySnapshots], accountID int64, now time.Time) error {
+	q := store.New(s.d.DB.Conn(ctx))
 	stores, err := q.LockAccountStores(ctx, accountID)
 	if err != nil {
 		return err
@@ -63,14 +80,29 @@ func Recompute(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer 
 	if len(stores) == 0 {
 		return nil
 	}
-	if err := recomputeSuspension(ctx, q, bus, enqueuer, stores, accountID, now); err != nil {
+	if err := s.pruneIdentities(ctx, q, holds, stores, accountID, now); err != nil {
+		return err
+	}
+	if err := recomputeSuspension(ctx, q, s.d.Events, s.d.Jobs, stores, accountID, now); err != nil {
 		return err
 	}
 	return stint.StampFirstExposedByAccount(ctx, q, accountID, now)
 }
 
+func (s *Service) pruneIdentities(ctx context.Context, q *store.Queries, holds preservation.Policy[identitySnapshots], stores []store.SellerStore, accountID int64, now time.Time) error {
+	owner := identitySnapshots{accountID: accountID}
+	for _, row := range stores {
+		owner.storeIDs = append(owner.storeIDs, row.StoreID)
+	}
+	releasable, err := holds.Releasable(ctx, s.gate, owner)
+	if err != nil || !releasable {
+		return err
+	}
+	return q.DeleteIneffectiveIdentities(ctx, store.DeleteIneffectiveIdentitiesParams{AccountID: accountID, Now: now})
+}
+
 func recomputeSuspension(ctx context.Context, q *store.Queries, bus *events.Bus, enqueuer jobs.Enqueuer, stores []store.SellerStore, accountID int64, now time.Time) error {
-	sanctions, err := stint.PruneIdentities(ctx, q, accountID, now)
+	sanctions, err := stint.Effective(ctx, q, accountID, now)
 	if err != nil {
 		return err
 	}

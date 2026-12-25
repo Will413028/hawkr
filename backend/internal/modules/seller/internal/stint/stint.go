@@ -176,15 +176,6 @@ func Derive(ctx context.Context, q *store.Queries, accountID int64, now time.Tim
 	return sanctions.Suspended(), err
 }
 
-func PruneIdentities(ctx context.Context, q *store.Queries, accountID int64, now time.Time) (*model.Sanctions, error) {
-	sanctions, err := Effective(ctx, q, accountID, now)
-	if err != nil {
-		return sanctions, err
-	}
-	err = q.DeleteIneffectiveIdentities(ctx, store.DeleteIneffectiveIdentitiesParams{AccountID: accountID, Now: now})
-	return sanctions, err
-}
-
 func Load(ctx context.Context, q *store.Queries, row store.SellerStore, now time.Time) (model.Store, error) {
 	sanctions, err := Effective(ctx, q, row.AccountID, now)
 	if err != nil {

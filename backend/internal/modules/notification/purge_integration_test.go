@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -422,7 +423,7 @@ type retentionFixture struct {
 func newRetentionFixture(t *testing.T) *retentionFixture {
 	f := setupIntake(t)
 	now := time.Date(2027, 6, 1, 12, 0, 0, 0, time.UTC)
-	return &retentionFixture{f: f, now: now, svc: purge.New(purge.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return now }, Parties: partyfixture.Each(nil, fakeStoreAccount)})}
+	return &retentionFixture{f: f, now: now, svc: purge.New(purge.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return now }, Parties: partyfixture.Each(noBuyerAccount, fakeStoreAccount)})}
 }
 
 func (r *retentionFixture) ago(days int) time.Time {
@@ -723,7 +724,7 @@ func TestSharedIntentParamsAreClearedAtOnceWithoutAHold(t *testing.T) {
 func TestExpiryKeepsASharedIntentWhileAnyLinkedRecipientIsHeld(t *testing.T) {
 	ctx := context.Background()
 	s := newSharedIntent(t, true, nil)
-	svc := purge.New(purge.Deps{DB: s.f.db, Jobs: s.f.jobs, Now: func() time.Time { return epoch.Add(200 * 24 * time.Hour) }, Parties: partyfixture.Each(nil, fakeStoreAccount)})
+	svc := purge.New(purge.Deps{DB: s.f.db, Jobs: s.f.jobs, Now: func() time.Time { return epoch.Add(200 * 24 * time.Hour) }, Parties: partyfixture.Each(noBuyerAccount, fakeStoreAccount)})
 	release := s.f.holdSubject(t, preservation.Account(s.other))
 	if _, err := svc.Sweep(ctx); err != nil {
 		t.Fatal(err)
@@ -737,5 +738,22 @@ func TestExpiryKeepsASharedIntentWhileAnyLinkedRecipientIsHeld(t *testing.T) {
 	}
 	if s.params(t) != 0 {
 		t.Fatal("解除後到期清除要刪掉共用意圖")
+	}
+}
+
+func TestRetentionSweepCountsNothingWhenTheRerunFindsTheRowsGone(t *testing.T) {
+	r := newRetentionFixture(t)
+	ctx := context.Background()
+	r.inbox(t, 200)
+	testdb.BetweenAttempts(t, r.f.db, "notification.inbox_items", "40001", func() {
+		if _, err := r.f.db.Conn(ctx).Exec(ctx, "DELETE FROM notification.inbox_items"); err != nil {
+			t.Error(err)
+		}
+	})
+
+	swept, err := r.svc.Sweep(ctx)
+
+	if err != nil || swept != (purge.Swept{}) {
+		t.Fatalf("Sweep = %+v, %v：沒有 commit 的那次不得算進筆數", swept, err)
 	}
 }

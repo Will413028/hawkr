@@ -18,47 +18,29 @@ const (
 	ExpireInterval = 24 * time.Hour
 )
 
-var expireHolds = preservation.Policy[int64]{Job: "cart.expire", Buyers: preservation.Self}
+var expireHolds = preservation.Policy[store.ListExpiredCartsRow]{
+	Job:    "cart.expire",
+	Buyers: func(r store.ListExpiredCartsRow) []int64 { return preservation.Self(r.BuyerID) },
+}
 
 func (s *Service) Expire(ctx context.Context) (int, error) {
 	cutoff := s.d.Now().Add(-model.ExpireAfter)
-	total := 0
-	after := store.ListExpiredCartsRow{}
-	for {
-		var listed int
-		var next store.ListExpiredCartsRow
-		var deleted int64
-		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
-			next, deleted = store.ListExpiredCartsRow{}, 0
-			q := s.q(ctx)
-			rows, err := q.ListExpiredCarts(ctx, store.ListExpiredCartsParams{Cutoff: cutoff, AfterUpdatedAt: after.UpdatedAt, AfterBuyerID: after.BuyerID, MaxRows: expireBatch})
-			if err != nil {
-				return err
+	done, err := preservation.Drain(ctx, s.d.DB, s.gate, expireHolds, expireBatch,
+		func(ctx context.Context, after store.ListExpiredCartsRow) ([]store.ListExpiredCartsRow, error) {
+			return s.q(ctx).ListExpiredCarts(ctx, store.ListExpiredCartsParams{Cutoff: cutoff, AfterUpdatedAt: after.UpdatedAt, AfterBuyerID: after.BuyerID, MaxRows: expireBatch})
+		},
+		func(r store.ListExpiredCartsRow) store.ListExpiredCartsRow { return r },
+		func(ctx context.Context, free, _ []store.ListExpiredCartsRow) (int64, error) {
+			if len(free) == 0 {
+				return 0, nil
 			}
-			if listed = len(rows); listed == 0 {
-				return nil
-			}
-			next = rows[listed-1]
-			buyerIDs := make([]int64, listed)
-			for i, r := range rows {
+			buyerIDs := make([]int64, len(free))
+			for i, r := range free {
 				buyerIDs[i] = r.BuyerID
 			}
-			free, _, err := expireHolds.Split(ctx, s.gate, buyerIDs)
-			if err != nil || len(free) == 0 {
-				return err
-			}
-			deleted, err = q.DeleteCarts(ctx, free)
-			return err
+			return s.q(ctx).DeleteCarts(ctx, buyerIDs)
 		})
-		if err != nil {
-			return total, err
-		}
-		total += int(deleted)
-		if listed < expireBatch {
-			return total, nil
-		}
-		after = next
-	}
+	return int(done.Cleared), err
 }
 
 type ExpireArgs struct{}

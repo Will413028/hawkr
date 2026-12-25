@@ -12,6 +12,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
@@ -129,6 +130,7 @@ func startMonolith(t *testing.T) *monolith {
 		migrate.Module{Name: idempotency.Schema, Dir: idempotency.Migrations()},
 		migrate.Module{Name: "cart", Dir: cart.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
 	queue, err := jobs.NewInsertOnly(d)
 	if err != nil {

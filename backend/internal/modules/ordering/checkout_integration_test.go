@@ -65,7 +65,7 @@ type checkoutFixture struct {
 type noopRestock struct{}
 
 func (noopRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
-func (noopRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID, func(context.Context, []int64) ([]int64, error)) error {
+func (noopRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error {
 	return nil
 }
 func (noopRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
@@ -199,7 +199,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		Logger:  logger,
 	})
 	crt := cart.New(cart.Deps{Parties: partyfixture.DB(d), DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: clock})
-	coup := coupon.New(coupon.Deps{DB: d, StoreFacts: checkoutCouponStores{sellers}, Spending: NewReader(d, clock), Buyers: checkoutCouponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: clock})
+	coup := coupon.New(coupon.Deps{Parties: partyfixture.DB(d), DB: d, StoreFacts: checkoutCouponStores{sellers}, Spending: NewReader(d, clock), Buyers: checkoutCouponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: clock})
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace
 	ord := New(Deps{

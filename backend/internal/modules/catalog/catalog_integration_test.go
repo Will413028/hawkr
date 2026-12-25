@@ -19,7 +19,6 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 type recordingNotifier struct {
 	mu                    sync.Mutex
 	notified              []RestockedSKU
-	release               func(context.Context, []int64) ([]int64, error)
 	purged                [][]uuid.UUID
 	onNotify              func()
 	failNotify, failPurge error
@@ -50,10 +49,9 @@ func (n *recordingNotifier) SubscribedSKUs(_ context.Context, after uuid.UUID, l
 	return out[:min(len(out), limit)], nil
 }
 
-func (n *recordingNotifier) PurgeSKUSubscriptions(_ context.Context, ids []uuid.UUID, release func(context.Context, []int64) ([]int64, error)) error {
+func (n *recordingNotifier) PurgeSKUSubscriptions(_ context.Context, ids []uuid.UUID) error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	n.release = release
 	n.purged = append(n.purged, ids)
 	return n.failPurge
 }

@@ -15,23 +15,28 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-type Release = func(ctx context.Context, buyerIDs []int64) ([]int64, error)
+var purgeSKUHolds = preservation.Policy[int64]{Job: "catalog.restock_purge_sku", Buyers: preservation.Self}
 
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
 	SKUs   model.SKUs
+	Buyers func(context.Context, []int64) (map[int64]int64, error)
 	Now    func() time.Time
 }
 
 type Service struct {
 	deps Deps
+	gate preservation.Gate
 }
 
-func New(deps Deps) *Service { return &Service{deps: deps} }
+func New(deps Deps) *Service {
+	return &Service{deps: deps, gate: preservation.NewBuyerGate(preservation.New(deps.DB, deps.Now), deps.Buyers)}
+}
 
 func (service *Service) Subscribe(ctx context.Context, buyerID int64, productID, skuID uuid.UUID) error {
 	if err := model.Positive(buyerID); err != nil {
@@ -80,7 +85,7 @@ func (service *Service) Unsubscribe(ctx context.Context, buyerID int64, skuID uu
 	})
 }
 
-func (service *Service) PurgeSKUs(ctx context.Context, skuIDs []uuid.UUID, release Release) error {
+func (service *Service) PurgeSKUs(ctx context.Context, skuIDs []uuid.UUID) error {
 	if len(skuIDs) == 0 {
 		return nil
 	}
@@ -93,7 +98,7 @@ func (service *Service) PurgeSKUs(ctx context.Context, skuIDs []uuid.UUID, relea
 		if err != nil || len(subscribers) == 0 {
 			return err
 		}
-		free, err := release(ctx, slices.Compact(subscribers))
+		free, _, err := purgeSKUHolds.Split(ctx, service.gate, slices.Compact(subscribers))
 		if err != nil || len(free) == 0 {
 			return err
 		}

@@ -5,6 +5,7 @@ package coupon_test
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"sync"
 	"testing"
 	"time"
@@ -35,7 +36,7 @@ func TestExpiryReminderRetriesEachVoucherOnceAfterTheBatchWasRerun(t *testing.T)
 		}
 		return nil
 	})
-	m := coupon.New(coupon.Deps{DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: f.spent, Buyers: f.buyers, Events: bus, NewID: uuid.NewV7, Now: f.now})
+	m := coupon.New(coupon.Deps{Parties: partyfixture.DB(f.db), DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: f.spent, Buyers: f.buyers, Events: bus, NewID: uuid.NewV7, Now: f.now})
 	f.clock.Store(base.Add(7 * time.Hour).UnixNano())
 	testdb.FailFirstCommit(t, f.db, "coupon.voucher_expiry_reminders", "40001")
 
@@ -81,7 +82,7 @@ func TestClaimReadsTheQualificationAgainWhenTheTransactionIsRerun(t *testing.T) 
 	f := setup(t)
 	member := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember })
 	failed := testdb.FailFirstCommit(t, f.db, "coupon.coupon_vouchers", "40001")
-	m := coupon.New(coupon.Deps{DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: spendingUntil{gone: failed}, Buyers: f.buyers, NewID: uuid.NewV7, Now: f.now})
+	m := coupon.New(coupon.Deps{Parties: partyfixture.DB(f.db), DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: spendingUntil{gone: failed}, Buyers: f.buyers, NewID: uuid.NewV7, Now: f.now})
 
 	_, err := m.Claim(context.Background(), member.ID, buyer1)
 

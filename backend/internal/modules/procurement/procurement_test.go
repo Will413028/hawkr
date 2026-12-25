@@ -3,6 +3,7 @@ package procurement_test
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"io"
 	"log/slog"
 	"slices"
@@ -166,7 +167,7 @@ func TestNewRegistersTheSearchExecutorAndRejectsPartialWiring(t *testing.T) {
 
 func testDeps() procurement.Deps {
 	return procurement.Deps{
-		DB: new(db.DB), Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake(),
+		Parties: unitParties(), DB: new(db.DB), Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake(),
 	}
 }
 
@@ -198,7 +199,7 @@ func registered[T river.JobArgs](w *river.Workers) bool {
 }
 
 func TestAddWorkersRegistersTheRunReconcilerAndPurgeWorkers(t *testing.T) {
-	m := procurement.New(procurement.Deps{DB: &db.DB{}, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake()})
+	m := procurement.New(procurement.Deps{Parties: unitParties(), DB: &db.DB{}, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: media.NewFake()})
 	w := river.NewWorkers()
 	m.AddWorkers(w)
 	if !registered[run.RunArgs](w) {
@@ -224,7 +225,7 @@ func (noTaxonomy) CategoryTree(context.Context) ([]procurement.TaxonomyNode, err
 
 func newDeps(extra func(*procurement.Deps)) procurement.Deps {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	d := procurement.Deps{DB: new(db.DB), Now: time.Now, Logger: log, Events: events.NewBus(), Media: media.NewFake()}
+	d := procurement.Deps{Parties: unitParties(), DB: new(db.DB), Now: time.Now, Logger: log, Events: events.NewBus(), Media: media.NewFake()}
 	extra(&d)
 	return d
 }
@@ -293,4 +294,9 @@ func TestNewTreatsATypedNilSellersAsMissing(t *testing.T) {
 		}
 	}()
 	procurement.New(newDeps(func(d *procurement.Deps) { d.Taxonomy, d.Sellers, d.Search = noTaxonomy{}, typedNil, fakeSearch{} }))
+}
+
+func unitParties() preservation.PartyAccounts {
+	none := func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
+	return preservation.PartyAccounts{Buyers: none, Stores: none}
 }

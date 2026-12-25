@@ -5,6 +5,7 @@ package coupon_test
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -45,7 +46,7 @@ func expirySetup(t *testing.T, batch int32, fail func(uuid.UUID) error) *expiryF
 }
 
 func (f *expiryFixture) newModule(bus *events.Bus, batch int32) *coupon.Module {
-	return coupon.New(coupon.Deps{DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: f.spent, Buyers: f.buyers, Events: bus, ExpiryBatchSize: batch, NewID: uuid.NewV7, Now: f.now})
+	return coupon.New(coupon.Deps{Parties: partyfixture.DB(f.db), DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: f.spent, Buyers: f.buyers, Events: bus, ExpiryBatchSize: batch, NewID: uuid.NewV7, Now: f.now})
 }
 
 func (f *expiryFixture) setNow(t time.Time) { f.clock.Store(t.UnixNano()) }

@@ -20,6 +20,27 @@ type Gate struct {
 }
 
 func NewGate(registry *Registry, accounts PartyAccounts) Gate {
+	if accounts.Buyers == nil || accounts.Stores == nil {
+		panic("preservation: buyer and store account lookups are required")
+	}
+	return newGate(registry, accounts)
+}
+
+func NewBuyerGate(registry *Registry, buyers func(context.Context, []int64) (map[int64]int64, error)) Gate {
+	if buyers == nil {
+		panic("preservation: buyer account lookup is required")
+	}
+	return newGate(registry, PartyAccounts{Buyers: buyers})
+}
+
+func NewAccountGate(registry *Registry) Gate {
+	return newGate(registry, PartyAccounts{})
+}
+
+func newGate(registry *Registry, accounts PartyAccounts) Gate {
+	if registry == nil {
+		panic("preservation: registry is required")
+	}
 	return Gate{registry: registry, accounts: accounts}
 }
 
@@ -45,6 +66,12 @@ func (p Policy[T]) Split(ctx context.Context, g Gate, rows []T) ([]T, []T, error
 	}
 	if g.registry == nil {
 		return nil, nil, errors.New("preservation: gate has no registry")
+	}
+	if p.Buyers != nil && g.accounts.Buyers == nil {
+		return nil, nil, fmt.Errorf("preservation: %q declares buyers, which this gate cannot check", p.Job)
+	}
+	if p.Stores != nil && g.accounts.Stores == nil {
+		return nil, nil, fmt.Errorf("preservation: %q declares stores, which this gate cannot check", p.Job)
 	}
 	if len(rows) == 0 {
 		return nil, nil, nil
@@ -91,17 +118,22 @@ func (p Policy[T]) Releasable(ctx context.Context, g Gate, row T) (bool, error) 
 	return len(free) == 1, err
 }
 
+type Drained struct {
+	Cleared int64
+	Kept    bool
+}
+
 func Drain[T, C any](ctx context.Context, database *db.DB, g Gate, p Policy[T], size int,
-	lock func(context.Context, C) ([]T, error), cursor func(T) C, apply func(ctx context.Context, free, held []T) error,
-) (bool, error) {
+	lock func(context.Context, C) ([]T, error), cursor func(T) C, apply func(ctx context.Context, free, held []T) (int64, error),
+) (Drained, error) {
 	var after C
-	kept := false
+	var done Drained
 	for {
 		var listed int
 		var next C
-		var skipped bool
+		var page Drained
 		err := database.InTx(ctx, func(ctx context.Context) error {
-			listed, next, skipped = 0, after, false
+			listed, next, page = 0, after, Drained{}
 			rows, err := lock(ctx, after)
 			if err != nil || len(rows) == 0 {
 				return err
@@ -111,15 +143,17 @@ func Drain[T, C any](ctx context.Context, database *db.DB, g Gate, p Policy[T], 
 			if err != nil {
 				return err
 			}
-			skipped = len(held) > 0
-			return apply(ctx, free, held)
+			page.Kept = len(held) > 0
+			page.Cleared, err = apply(ctx, free, held)
+			return err
 		})
 		if err != nil {
-			return kept, err
+			return done, err
 		}
-		kept = kept || skipped
+		done.Cleared += page.Cleared
+		done.Kept = done.Kept || page.Kept
 		if listed < size {
-			return kept, nil
+			return done, nil
 		}
 		after = next
 	}
@@ -150,9 +184,6 @@ func resolve(ctx context.Context, lookup func(context.Context, []int64) (map[int
 	ids = unique(ids)
 	if len(ids) == 0 {
 		return nil, nil, nil
-	}
-	if lookup == nil {
-		return nil, nil, errors.New("account lookup is required")
 	}
 	accounts, err := lookup(ctx, ids)
 	if err != nil {

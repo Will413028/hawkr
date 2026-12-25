@@ -170,7 +170,7 @@ func startMonolith(t *testing.T) *monolith {
 	})
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noAccountOrders{}, Ordering: noAccountOrders{}, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
 	crmModule := crm.New(crm.Deps{Parties: partyfixture.DB(d), DB: d, Jobs: queue, Buyers: buyers, Stores: sellers, NewID: uuid.NewV7, Now: time.Now, Logger: log})
-	couponModule := coupon.New(coupon.Deps{DB: d, StoreFacts: sellerStores{sellers}, Spending: ordering.NewReader(d, time.Now), Buyers: buyerExists{buyers}, NewID: uuid.NewV7, Now: time.Now})
+	couponModule := coupon.New(coupon.Deps{Parties: partyfixture.DB(d), DB: d, StoreFacts: sellerStores{sellers}, Spending: ordering.NewReader(d, time.Now), Buyers: buyerExists{buyers}, NewID: uuid.NewV7, Now: time.Now})
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)

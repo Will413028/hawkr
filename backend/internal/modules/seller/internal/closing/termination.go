@@ -13,7 +13,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
@@ -61,7 +60,7 @@ func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) er
 		if err != nil {
 			return err
 		}
-		if err := suspension.Recompute(ctx, q, s.d.Events, s.d.Jobs, m.AccountID, at); err != nil {
+		if err := s.d.Suspensions.Recompute(ctx, m.AccountID, at); err != nil {
 			return err
 		}
 		current, ok := currentOf(stores)

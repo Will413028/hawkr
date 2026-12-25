@@ -5,6 +5,7 @@ package buyerprocurement
 import (
 	"context"
 	"fmt"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"io"
 	"iter"
 	"log/slog"
@@ -131,7 +132,7 @@ func newClient(t *testing.T, l *stubLLM) procurementv1alpha1connect.BuyerProcure
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	lq := &lateQueue{}
 	m := procurement.New(procurement.Deps{
-		DB: d, Now: time.Now, Logger: log, Jobs: lq, LLM: llm.NewModel(l, "stub", llm.Gemini), Taxonomy: taxonomy{},
+		Parties: partyfixture.DB(d), DB: d, Now: time.Now, Logger: log, Jobs: lq, LLM: llm.NewModel(l, "stub", llm.Gemini), Taxonomy: taxonomy{},
 		Search: products{}, Sellers: stores{}, Entitlements: entitlements{}, Events: events.NewBus(), Media: media.NewFake(), Buyers: openBuyers{},
 	})
 	workers := river.NewWorkers()

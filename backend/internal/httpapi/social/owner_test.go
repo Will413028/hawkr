@@ -3,6 +3,7 @@ package social
 import (
 	"context"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"log/slog"
 	"sync"
 	"testing"
@@ -550,7 +551,7 @@ func storeIn(id int64, suspended, closed bool) seller.Store {
 func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 	allow := social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return nil })
 	module := social.New(social.Deps{
-		StoreBlocks: noBlocks{}, NewID: uuid.NewV7, Now: time.Now,
+		Parties: unitParties(), StoreBlocks: noBlocks{}, NewID: uuid.NewV7, Now: time.Now,
 		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: allow},
 	})
 	id := uuid.New().String()
@@ -649,7 +650,7 @@ func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 func TestCreatePostWithoutMarketingCapabilityIsDenied(t *testing.T) {
 	allow := social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return nil })
 	module := social.New(social.Deps{
-		StoreBlocks: noBlocks{}, NewID: uuid.NewV7, Now: time.Now,
+		Parties: unitParties(), StoreBlocks: noBlocks{}, NewID: uuid.NewV7, Now: time.Now,
 		ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: allow},
 	})
 	st := storeIn(5, true, false)
@@ -979,4 +980,9 @@ func TestOwnerWritesAreKeyedByStoreMethodAndRequestID(t *testing.T) {
 	if len(f.calls) != 0 {
 		t.Fatalf("重送不得再呼叫 social 的寫入：%v", f.calls)
 	}
+}
+
+func unitParties() preservation.PartyAccounts {
+	none := func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
+	return preservation.PartyAccounts{Buyers: none, Stores: none}
 }

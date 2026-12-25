@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 )
 
 var pg *testdb.Server
@@ -57,7 +58,7 @@ func newWorld(t *testing.T) *world {
 	w := &world{t: t, d: d, reg: reg, media: media}
 	w.ret = evidence.Retention{
 		DB: d, Registry: reg, Owner: preservation.OwnerSocial, Media: media,
-		Gate:   preservation.NewGate(reg, preservation.PartyAccounts{}),
+		Gate:   preservation.NewGate(reg, partyfixture.DB(d)),
 		Policy: preservation.Policy[evidence.Row]{Job: "test.cleanup_evidence_snapshots", Buyers: evidence.BuyersOf, Stores: evidence.StoresOf}, Now: func() time.Time { return clock },
 		SecureIDs: func(raw []byte) ([]uuid.UUID, error) {
 			if len(raw) == 0 {

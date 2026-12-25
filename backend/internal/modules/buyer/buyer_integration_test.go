@@ -720,9 +720,9 @@ func TestPurgeRestockSKUs(t *testing.T) {
 		must(t, fixture.module.SubscribeRestock(ctx, buyer, pid(12), skuOf(3)))
 	}
 	for range 2 {
-		must(t, fixture.module.PurgeRestockSKUs(ctx, []uuid.UUID{skuOf(1), skuOf(3), skuOf(99)}, releaseAll))
+		must(t, fixture.module.PurgeRestockSKUs(ctx, []uuid.UUID{skuOf(1), skuOf(3), skuOf(99)}))
 	}
-	must(t, fixture.module.PurgeRestockSKUs(ctx, nil, releaseAll))
+	must(t, fixture.module.PurgeRestockSKUs(ctx, nil))
 	if n := count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions"); n != 2 {
 		t.Fatalf("subscriptions=%d, want only SKU 2 of the two buyers", n)
 	}
@@ -861,9 +861,7 @@ func (foundSKUs) LockForSubscription(context.Context, uuid.UUID, uuid.UUID) (boo
 	return true, nil
 }
 
-func releaseAll(_ context.Context, buyerIDs []int64) ([]int64, error) { return buyerIDs, nil }
-
-func TestPurgeRestockSKUsKeepsSubscriptionsOfBuyersNotReleased(t *testing.T) {
+func TestPurgeRestockSKUsKeepsSubscriptionsOfHeldBuyers(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
 	ctx := context.Background()
@@ -871,11 +869,17 @@ func TestPurgeRestockSKUsKeepsSubscriptionsOfBuyersNotReleased(t *testing.T) {
 	for _, p := range []Profile{held, free} {
 		must(t, fixture.module.SubscribeRestock(ctx, p.BuyerID, pid(10), skuOf(10)))
 	}
+	lift := holdAccount(t, fixture, held.AccountID)
 
-	must(t, fixture.module.PurgeRestockSKUs(ctx, []uuid.UUID{skuOf(10)}, func(context.Context, []int64) ([]int64, error) { return []int64{free.BuyerID}, nil }))
+	must(t, fixture.module.PurgeRestockSKUs(ctx, []uuid.UUID{skuOf(10)}))
 
 	const subscriptions = "SELECT count(*) FROM buyer.restock_subscriptions WHERE buyer_id=$1"
 	if count(t, fixture, subscriptions, held.BuyerID) != 1 || count(t, fixture, subscriptions, free.BuyerID) != 0 {
-		t.Fatal("只能刪放行買家的訂閱")
+		t.Fatal("只能刪沒有依法保留的買家的訂閱")
+	}
+	lift()
+	must(t, fixture.module.PurgeRestockSKUs(ctx, []uuid.UUID{skuOf(10)}))
+	if count(t, fixture, subscriptions, held.BuyerID) != 0 {
+		t.Fatal("保留解除後重跑要刪掉")
 	}
 }
