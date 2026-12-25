@@ -175,7 +175,7 @@
   - 消費端：`rg -n "ClosedStore|GetMyOrderEarnings|seller/payouts" api backend/internal website admin ios packages`
   - 不能動：對平決定要不要動錢的規則；明細不參與這個決定。
   - 驗收：每一種金錢變動各產生一列且同一來源重送不重複；明細總額等於對平結果；營業中、停權、關閉中、已關閉看到同一頁；不能讀別人的店。mutation 各一：漏寫一種來源、不檢查店家歸屬、依店家狀態擋下、更新舊列。
-- [ ] **6c. 限制與保留每個來源一列**（被擋於：6a-1）
+- [x] **6c. 限制與保留每個來源一列**（被擋於：6a-1）
   - 範圍：（新）`seller.restrictions`：帳號、種類、起訖、來源識別、是否影響身分比對（欄位、鎖與分段見 `backend/docs/plans/2026-12-23-architecture-review-fixes/restrictions-and-holds-design.md`）；同一來源同一種類唯一；能力判斷改讀它；（刪）`suspension_periods` 與從 `measures` 即時推算的路徑。（改）`preservation.holds` 的鍵從快照 UUID 改成對象種類加文字識別碼，擁有者清單加 `seller`、`identity`；新增保留的一方先鎖該店家或帳號列，清除端鎖住該列後不上鎖重讀；（刪）`purge.sql` 直接讀來函與處分的條件。
   - 消費端：`rg -n "suspension_periods|effective_measures|EffectiveMeasures|preservation\." backend/internal`
   - 驗收：兩個處分重疊，撤銷一個仍受限；未開店的帳號被終止後不能開店；兩個保留重疊，解除一個仍不清除；清除進行中新增保留，兩者不會同時成立。mutation 各一。
@@ -280,7 +280,7 @@
 | 6 spike：目標模組地圖 | 完成 | `check-module-map.py` 通過，拿掉任一列或清空去向會失敗；鎖追蹤器單元測試、lint（含 integration tag）0 issues；量測用的 CI integration run 51501371597 通過；簡報獨立審查 | 無 | `788732778` |
 | 6b 退款義務和嘗試分開 | 完成 | 6b-1：單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 5 個發現皆已修；CI（`b1f72585e`）的 backend monolith（含 integration）與 mutation 通過，補跑的 mutation run 51536049641 皆 KILLED。6b-2：本機檢查全過；`/code-review` 4 個發現，3 個已修、1 個由 Will 決定不補；CI 的 backend monolith（含 integration，`294859573`）、admin、website（含 e2e）與 mutation（run 51556735844）通過。設計審查：10 個發現（blocking 0），9 個排進 6b-3，1 個由 Will 決定後也排進 6b-3。6b-3：本機檢查全過；`/code-review` 0 個發現；CI 的 backend monolith（含 integration）與 mutation（`bcbd43fc9`，加手動補跑的 run 51576149355）、admin、website（含 e2e，`6d66789a7`）通過 | 6b-2 的 iOS CI：GitHub 兩次都沒分配到機器，Will 同意不等（只改生成檔）；6b-3 的 iOS CI 同樣不列驗收條件 | `1e45fcade` 到 `bcbd43fc9` |
 | 6a 先停止接單、了結後才關 | 完成 | 本機檢查全過；完成時 `/code-review` 2 個發現皆已修；設計審查兩輪：第 1 輪 12 個發現（blocking 1）全修，第 2 輪 8 個（blocking 0），7 個已修、1 個由 Will 決定另成步驟 6e（已關閉店家的賣家看不到未撥付金額）；CI（`e83353565`）的 backend monolith（含 integration）、website（含 e2e）、admin 通過；mutation：`4317fb80c` 的 run 51611813715 跑全部改到的清單，當中存活、編譯失敗或沒驗到的由 run 51618081801 補跑，64 個皆 KILLED | iOS CI 不列驗收條件（只改生成檔） | `db2074f79` 到 `e83353565` |
-| 6c 限制與保留每個來源一列 | 進行中：6c-1、6c-2、6c-3a 到 3c 完成，6c-3d 與審查收斂（6c-4）未完 | | | |
+| 6c 限制與保留每個來源一列 | 完成 | 本機檢查全過；每一段各一輪 `/code-review`，發現皆已修；設計審查：開工時兩輪，完成時兩輪：第 1 輪 10 個發現（blocking 1），7 個已修、2 個由 Will 決定接受並寫進 ADR、1 個分兩批修完；第 2 輪 5 個（blocking 0），皆已修；CI（`6d25debd8`）的 backend monolith（含 integration）通過；mutation：`6be89cabf` 的 push 與手動補跑的 run 51732871646 通過；admin、website（含 e2e）與 API 契約在 `145ec9a9d` 通過 | 無 | `0d4a95227` 到 `6d25debd8` |
 | 6e 賣家收入頁與逐筆明細 | 未開始 | | | |
 | 6d 收不回來的款項認列損失 | 未開始 | | | |
 | 7 依賴表等於執行期呼叫方向 | 未開始 | | | |
