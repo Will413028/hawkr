@@ -148,12 +148,12 @@ func startMonolith(t *testing.T) *monolith {
 		Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log}),
 	})
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noAccountOrders{}, Ordering: noAccountOrders{}, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
-	catalogModule := catalogmod.New(catalogtest.WithScreenStubs(catalogmod.Deps{Parties: partyfixture.DB(d), DB: d, Events: bus, NewID: uuid.NewV7, Now: time.Now, Media: media.NewFake(), Restock: catalogtest.Notifier{}, Jobs: catalogtest.Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
+	catalogModule := catalogmod.New(catalogtest.WithScreenStubs(catalogmod.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Events: bus, NewID: uuid.NewV7, Now: time.Now, Media: media.NewFake(), Restock: catalogtest.Notifier{}, Jobs: catalogtest.Jobs{}, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	cartModule := cart.New(cart.Deps{Parties: partyfixture.DB(d), DB: d, Catalog: catalogModule, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: time.Now})
+	cartModule := cart.New(cart.Deps{BuyerAccounts: partyfixture.DB(d).Buyers, DB: d, Catalog: catalogModule, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: time.Now})
 	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now}), Procurement: &procurement.Module{}, Catalog: catalogModule, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Ready: d.Ping, Identity: id, Seller: sellers, Social: &social.Module{}, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
 		Delegation: delegation.New(delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: sellers, Social: &social.Module{}, Now: time.Now, Logger: log}),

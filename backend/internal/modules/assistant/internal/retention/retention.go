@@ -49,11 +49,11 @@ LIMIT $2`
 )
 
 type Deps struct {
-	DB      *db.DB
-	Jobs    jobs.Enqueuer
-	Parties preservation.PartyAccounts
-	Now     func() time.Time
-	Logger  *slog.Logger
+	DB            *db.DB
+	Jobs          jobs.Enqueuer
+	BuyerAccounts func(context.Context, []int64) (map[int64]int64, error)
+	Now           func() time.Time
+	Logger        *slog.Logger
 }
 
 type Service struct {
@@ -62,7 +62,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: preservation.NewBuyerGate(preservation.New(d.DB, d.Now), d.BuyerAccounts)}
 }
 
 type step struct {

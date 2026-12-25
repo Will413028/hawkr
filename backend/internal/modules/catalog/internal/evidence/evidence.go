@@ -141,14 +141,14 @@ type Service struct {
 	recordMissing func(context.Context, uuid.UUID, []uuid.UUID) error
 }
 
-func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error), parties preservation.PartyAccounts, recordMissing func(context.Context, uuid.UUID, []uuid.UUID) error) *Service {
+func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error), storeAccounts func(context.Context, []int64) (map[int64]int64, error), recordMissing func(context.Context, uuid.UUID, []uuid.UUID) error) *Service {
 	pres := preservation.New(database, now)
 	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, linkedIDs: linkedIDs, pres: pres, now: now, newID: newID, products: products, storeAccount: storeAccount, recordMissing: recordMissing}
 	s.holds = pevidence.Holds{Registry: pres, Owner: preservation.OwnerCatalog, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
 		return err
 	}}
-	s.retention = pevidence.Retention{Gate: preservation.NewGate(pres, parties), Policy: cleanupHolds, DB: database, Registry: pres, Owner: preservation.OwnerCatalog, Media: media, Now: now, SecureIDs: secureImageIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
+	s.retention = pevidence.Retention{Gate: preservation.NewStoreGate(pres, storeAccounts), Policy: cleanupHolds, DB: database, Registry: pres, Owner: preservation.OwnerCatalog, Media: media, Now: now, SecureIDs: secureImageIDs, Delete: func(ctx context.Context, id uuid.UUID) error {
 		return s.q(ctx).DeleteEvidenceSnapshot(ctx, id)
 	}}
 	return s

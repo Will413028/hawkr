@@ -219,6 +219,9 @@ var (
 var (
 	ErrProductNotFound = model.ErrProductNotFound
 
+	ErrLinkProductUnavailable = model.ErrLinkProductUnavailable
+	ErrLinkProductNotOwned    = model.ErrLinkProductNotOwned
+
 	ErrActiveRequiresGalleryImage = model.ErrActiveRequiresGalleryImage
 	ErrActiveMeasure              = model.ErrActiveMeasure
 	ErrMatchReviewPending         = model.ErrMatchReviewPending
@@ -280,7 +283,7 @@ type Deps struct {
 	ShippingFeeConfigured   func(context.Context, int64) (bool, error)
 	ShippingProfileInStore  func(context.Context, int64, int64) (bool, error)
 	StoreAccount            func(context.Context, int64) (int64, error)
-	Parties                 preservation.PartyAccounts
+	StoreAccounts           func(context.Context, []int64) (map[int64]int64, error)
 	LockStoreNotRetired     func(context.Context, int64) error
 	RecordMissingEvidence   func(context.Context, uuid.UUID, []uuid.UUID) error
 	StoreCurrency           func(context.Context, int64) (string, error)
@@ -336,11 +339,11 @@ func New(d Deps) *Module {
 	if d.StoreCurrency == nil {
 		panic("catalog：StoreCurrency 是必要的")
 	}
-	gate := preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)
+	gate := preservation.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)
 	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Notifier: d.Restock})
 	screenJobs := screen.NewEnqueuer(d.Jobs)
 	products := product.New(product.Deps{Gate: gate, DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, Screen: screenJobs.Enqueue, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs})
-	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount, d.Parties, d.RecordMissingEvidence)
+	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount, d.StoreAccounts, d.RecordMissingEvidence)
 	sc := screen.New(screen.Deps{DB: d.DB, Products: products, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Now: d.Now})
 	tax := taxonomy.New(taxonomy.Deps{DB: d.DB})
 	return &Module{
@@ -506,6 +509,10 @@ func (m *Module) SetStock(ctx context.Context, storeID int64, skuID uuid.UUID, q
 
 func (m *Module) ProductCards(ctx context.Context, at time.Time, ids []uuid.UUID, includeInactive bool) (map[uuid.UUID]ProductCard, error) {
 	return m.product.Cards(ctx, at, ids, includeInactive)
+}
+
+func (m *Module) VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID int64) error {
+	return m.product.VerifyLinkable(ctx, productID, storeID)
 }
 
 func (m *Module) ShippingProfileUsage(ctx context.Context, storeID int64) (map[int64]int64, error) {

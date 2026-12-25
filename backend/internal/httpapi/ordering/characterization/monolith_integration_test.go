@@ -206,8 +206,8 @@ func startMonolith(t *testing.T) *monolith {
 		t.Fatal(err)
 	}
 	cat := catalog.New(catalog.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, NewID: uuid.NewV7, Now: m.now, Media: med, Fingerprints: med, ContentMatch: contentmatch.New(d, m.now, uuid.NewV7),
+		StoreAccounts: partyfixture.DB(d).Stores,
+		DB:            d, NewID: uuid.NewV7, Now: m.now, Media: med, Fingerprints: med, ContentMatch: contentmatch.New(d, m.now, uuid.NewV7),
 		MeasureLinkedAccountIDs: func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error) { return nil, nil },
 		Events:                  bus,
 		HasActiveMeasure:        func(context.Context, uuid.UUID) (bool, error) { return false, nil },
@@ -228,7 +228,7 @@ func startMonolith(t *testing.T) *monolith {
 		Restock: noRestock{},
 		Logger:  log,
 	})
-	crt := cart.New(cart.Deps{Parties: partyfixture.DB(d), DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: m.now})
+	crt := cart.New(cart.Deps{BuyerAccounts: partyfixture.DB(d).Buyers, DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: m.now})
 	coup := coupon.New(coupon.Deps{Parties: partyfixture.DB(d), DB: d, StoreFacts: couponStores{sellers}, Spending: ordering.NewReader(d, m.now), Buyers: couponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: m.now})
 	payments := payment.New(payment.Deps{
 		DB: d, Events: bus, Jobs: queue, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: m.now, Logger: log}), Audit: audit,

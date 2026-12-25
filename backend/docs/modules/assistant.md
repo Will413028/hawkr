@@ -5,7 +5,7 @@
 ## 1. 範圍與公開介面
 
 - 來源是 ai-service；搬遷決定見 ADR `docs/adr/2026-11-19-ai-service-monolith-scope.md`（邊界 A9-D3）與 `docs/adr/2026-11-20-ai-service-a9-execution-decisions.md`（其餘 A9-D 編號）。
-- 依賴：ordering、catalog、buyer。
+- 依賴：ordering、catalog、buyer、seller（訂單回答裡的店名）。
 - 公開介面：`SubmitTurn`、`WatchTurn`、`LatestSession`、`Shutdown`；handler（`internal/httpapi/assistant`）呼叫它們，proto 到錯誤碼的對應見第 3 節。
 - 舊行為的 characterization fixture 在 `backend/internal/modules/assistant/testdata/legacy/`（A9-2a 以替身 LLM 錄自舊 ai-service 的買家路徑；每份含輸入、替身回應、假 tool 後端資料、實際送出的事件序列）。
 

@@ -148,8 +148,8 @@ func recordSeedProductView(t *testing.T, d *db.DB, storeID int64) {
 	bus := events.NewBus()
 	events.Subscribe(bus, func(context.Context, catalog.ProductCreated) error { return nil })
 	products := catalog.New(withScreenStubs(catalog.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, NewID: uuid.NewV7, Now: time.Now, Media: media.NewFake(), Events: bus, Restock: seedRestock{}, Jobs: discardJobs{},
+		StoreAccounts: partyfixture.DB(d).Stores,
+		DB:            d, NewID: uuid.NewV7, Now: time.Now, Media: media.NewFake(), Events: bus, Restock: seedRestock{}, Jobs: discardJobs{},
 		HasActiveMeasure: noCatalogSeller{}.hasActive, HasOpenMatchReview: noCatalogSeller{}.hasOpenReview, ShippingFeeConfigured: noCatalogSeller{}.shippingFeeConfigured,
 	}))
 	product, err := products.CreateProduct(ctx, storeID, media.Uploader{ID: 9}, catalog.ProductInput{

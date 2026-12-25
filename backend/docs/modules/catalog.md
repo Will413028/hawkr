@@ -5,7 +5,7 @@
 ## 1. 範圍與公開介面
 
 - 實作在 `internal/modules/catalog`，自己的 `catalog` schema 與 migration，登記在 `internal/app/modules.go` 的 `modules()`。不依賴 fulfillment（D10：運費與配送方式歸 seller 的運費設定，B3）。
-- 根套件的方法：`DeductStock`、`RestoreStock`、`AdjustStock`、`SetStock`、`SetRating`、`RecordSales`、`Categories`、`IsLeafCategory`、`CreateProduct`、`UpdateProduct`、`SetProductStatus`、`DeleteProduct`、`Product`、`PublicProduct`、`AdminProduct`、`GetEvidenceSnapshot`、`ListSellerProducts`、`CountSellerProducts`、`ListPublicProducts`、`ListPublicProductsOfStores`、`ListCollectionProducts`、`ListAdminProducts`、`AdminCreateCollection`／`AdminUpdateCollection`／`AdminDeleteCollection`／`AdminGetCollection`／`AdminListCollections`、`SuggestProductNames`、`SuggestHashtags`、`TrendingHashtags`、`ProductCards`、`ProductStoreIDs`、`StoresWithPublicProducts`、`CheckoutSnapshot`、`SkuCartInfo`、`Purchasability`、`AddFavorite`／`RemoveFavorite`、`Etag`／`ParseEtag`。
+- 根套件的方法：`DeductStock`、`RestoreStock`、`AdjustStock`、`SetStock`、`SetRating`、`RecordSales`、`Categories`、`IsLeafCategory`、`CreateProduct`、`UpdateProduct`、`SetProductStatus`、`DeleteProduct`、`VerifyLinkable`、`Product`、`PublicProduct`、`AdminProduct`、`GetEvidenceSnapshot`、`ListSellerProducts`、`CountSellerProducts`、`ListPublicProducts`、`ListPublicProductsOfStores`、`ListCollectionProducts`、`ListAdminProducts`、`AdminCreateCollection`／`AdminUpdateCollection`／`AdminDeleteCollection`／`AdminGetCollection`／`AdminListCollections`、`SuggestProductNames`、`SuggestHashtags`、`TrendingHashtags`、`ProductCards`、`ProductStoreIDs`、`StoresWithPublicProducts`、`CheckoutSnapshot`、`SkuCartInfo`、`Purchasability`、`AddFavorite`／`RemoveFavorite`、`Etag`／`ParseEtag`。
 - 模組內依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 
 ## 2. 資料
@@ -87,6 +87,7 @@
 ## 8. 給別的模組與轉接層的批次讀取與收藏數（B4-4a）
 
 - `ProductCards(at, ids, includeInactive)`：沒刪除的商品的卡片（`ProductSummary`）；`includeInactive` 為假只回 ACTIVE 且店家在 `at` 可曝光的，為真任何狀態（含草稿、下架、店家不可曝光）都回，直接連結仍可瀏覽。缺席的 ID 是不存在或已刪除。
+- `VerifyLinkable(productID, storeID)`：商品能否被這家店掛在貼文上，以模組的 `Now` 走 `ProductCards` 的公開可見性。看不到（不存在、刪除、未上架、店家不可曝光）回 `ErrLinkProductUnavailable`，屬於別家店回 `ErrLinkProductNotOwned`。
 - `ProductSummary.SingleSkuID`（`single_sku_id`）只在商品有一個未刪除 SKU 時帶該 SKU ID，否則為空。
 - `ProductStoreIDs(ids)`：沒刪除的商品所屬店家，任何狀態、不看曝光。
 - `StoresWithPublicProducts(at)`：至少有一件 ACTIVE 且沒刪除的商品、店家在 `at` 可曝光的店家 ID，升序（沒有時是空切片）。

@@ -145,7 +145,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	procurementDeps.Buyers = buyers
 	procurementDeps.Parties = accountParties(d)
 	procurementModule := procurement.New(procurementDeps)
-	assistantRetention := newAssistantRetention(d, queue, accountParties(d), logger)
+	assistantRetention := newAssistantRetention(d, queue, logger)
 	if err := subscribeAppEvents(appEventWiring{
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Cart: newCart(d, queue, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,

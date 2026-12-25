@@ -551,7 +551,7 @@ func TestPurgingOneRecipientKeepsTheSharedAnnouncementIntent(t *testing.T) {
 		t.Fatalf("前提：兩人各有收件匣列與推播紀錄，現在 %d、%d", f.inboxRows(t, a.ID), f.pushRows(t, a.ID))
 	}
 
-	svc := purge.New(purge.Deps{DB: f.db, Jobs: f.jobs, Now: f.clock.Now, Logger: slog.New(slog.DiscardHandler), Parties: partyfixture.Each(noBuyerAccount, fakeStoreAccount)})
+	svc := purge.New(purge.Deps{DB: f.db, Jobs: f.jobs, Now: f.clock.Now, Logger: slog.New(slog.DiscardHandler), StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores})
 	if err := svc.Recipient(ctx, purge.RecipientArgs{AccountID: gone, Audience: "BUYER"}); err != nil {
 		t.Fatal(err)
 	}

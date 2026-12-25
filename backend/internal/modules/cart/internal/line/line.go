@@ -41,13 +41,13 @@ type Buyers interface {
 }
 
 type Deps struct {
-	DB      *db.DB
-	Catalog Catalog
-	Stores  Stores
-	Buyers  Buyers
-	Parties preservation.PartyAccounts
-	Jobs    jobs.Enqueuer
-	Now     func() time.Time
+	DB            *db.DB
+	Catalog       Catalog
+	Stores        Stores
+	Buyers        Buyers
+	BuyerAccounts func(context.Context, []int64) (map[int64]int64, error)
+	Jobs          jobs.Enqueuer
+	Now           func() time.Time
 }
 
 type Service struct {
@@ -56,7 +56,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: preservation.NewBuyerGate(preservation.New(d.DB, d.Now), d.BuyerAccounts)}
 }
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.d.DB.Conn(ctx)) }

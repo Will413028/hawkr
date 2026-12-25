@@ -174,9 +174,9 @@
   {
    "id": "social-verify-product-skips-ownership",
    "stack": "go-integration",
-   "file": "backend/internal/app/social.go",
-   "old": "\tcase card.StoreID != storeID:\n\t\treturn social.ErrProductNotOwned\n",
-   "new": "\tcase false && card.StoreID != storeID:\n\t\treturn social.ErrProductNotOwned\n",
+   "file": "backend/internal/modules/catalog/internal/product/export.go",
+   "old": "\tcase card.StoreID != storeID:\n\t\treturn model.ErrLinkProductNotOwned\n",
+   "new": "\tcase false && card.StoreID != storeID:\n\t\treturn model.ErrLinkProductNotOwned\n",
    "test": "internal/app ^TestSocialProductsVerifiesCatalogProductAndStoreOwnership$",
    "why": "social 的商品驗證略過店家歸屬比對：他店上架商品被當成自家商品收下，他店商品被拒的測試要紅。"
   },

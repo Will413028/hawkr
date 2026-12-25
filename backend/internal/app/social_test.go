@@ -6,12 +6,41 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"testing"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"uuid"
 )
+
+type productLinksFunc func(context.Context, uuid.UUID, int64) error
+
+func (f productLinksFunc) VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID int64) error {
+	return f(ctx, productID, storeID)
+}
+
+func TestSocialProductsTranslatesCatalogLinkErrors(t *testing.T) {
+	other := errors.New("database unavailable")
+	for name, c := range map[string]struct{ from, want error }{
+		"linkable":    {nil, nil},
+		"unavailable": {catalog.ErrLinkProductUnavailable, social.ErrProductNotAvailable},
+		"not owned":   {catalog.ErrLinkProductNotOwned, social.ErrProductNotOwned},
+		"other":       {other, other},
+	} {
+		productID := uuid.NewV7()
+		a := socialProducts{catalog: productLinksFunc(func(_ context.Context, gotProduct uuid.UUID, gotStore int64) error {
+			if gotProduct != productID || gotStore != 7 {
+				t.Fatalf("%s: VerifyLinkable(%s, %d), want (%s, 7)", name, gotProduct, gotStore, productID)
+			}
+			return c.from
+		})}
+		if got := a.VerifyProduct(context.Background(), productID, 7); !errors.Is(got, c.want) || errors.Unwrap(got) != nil {
+			t.Errorf("%s: VerifyProduct = %v, want %v", name, got, c.want)
+		}
+	}
+}
 
 type fakeSocialSellers struct{}
 

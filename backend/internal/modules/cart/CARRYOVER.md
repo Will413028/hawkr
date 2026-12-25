@@ -22,6 +22,7 @@ cart-service 的每個機制，搬進來時都重新判斷過（遷移計畫「�
 | 讀取時 catalog 失敗降級成 `LOOKUP_FAILED` | 讀取要盡量顯示 | 不成立：單體內同一個 DB，失敗代表系統錯誤（D4） | 整個請求失敗 | 刪除，讀取失敗整個請求失敗 |
 | 運費預覽用寫死的台灣占位地址試算（2b5c 之前，不帶目的地） | 運費依目的地區域不同，預覽要有目的地 | 不成立：運費區域由賣家自訂（ADR `2026-12-20-shipping-profiles-seller-zones-money-consolidated` S1），占位地址會讓離島、海外買家看到錯的數字 | 購物車以買家已存的預設地址預估運費，沒有地址就要求輸入（Shopify 的購物車運費預估需要地址，推測，依記憶） | **2b5c**：預覽以 buyer 的預設地址（`DefaultAddress`，每次讀取查一次）報價；沒有預設地址回 `address_required`，目的地沒有任何區域寄送回 `not_served`，店家沒有設定回 `not_configured`，其餘是金額或免運 |
 | 運費預覽只回一個金額（2b5c） | 一店一個運費，買家沒有選擇 | 不成立：賣家可提供多個寄送選項（ADR `2026-12-20-shipping-profiles-seller-zones-money-consolidated` S10），買家在每個出貨群組選一次 | Shopify `CartDeliveryGroup`／`CartDeliveryOption`：選擇存在購物車，以不透明 handle 識別 | **2b5d**：`cart.cart_shipping_selections(buyer_id, store_id, option_id)`（`option_id` 空代表合成選項 `combined`），`SetShippingSelection` RPC；預覽回各選項、目前選擇與 `selection_changed`，選擇失效時退回最便宜、不改寫已存的選擇；不存價格，所以選擇撐得過重新報價（`TestShippingSelectionFallsBackToTheCheapestAndFlagsItWhenTheOptionDisappears`） |
+| 依法保留的帳號查詢同時注入買家與店家（`accountParties`） | 保留規則要把宣告的對象換成帳號 | 不成立：cart 只宣告買家 | 只注入用得到的依賴 | `Deps.BuyerAccounts` 接 `buyer.AccountLookup`；規則宣告了沒接的對象時 `Split` 回錯誤 |
 
 ## 傳輸層的沿用盤點
 

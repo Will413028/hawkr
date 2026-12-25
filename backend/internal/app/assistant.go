@@ -9,9 +9,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -20,8 +19,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func newAssistantRetention(d *db.DB, jc jobs.Enqueuer, parties preservation.PartyAccounts, log *slog.Logger) *assistant.Retention {
-	return assistant.NewRetention(assistant.RetentionDeps{DB: d, Jobs: jc, Parties: parties, Now: time.Now, Logger: log})
+func newAssistantRetention(d *db.DB, jc jobs.Enqueuer, log *slog.Logger) *assistant.Retention {
+	return assistant.NewRetention(assistant.RetentionDeps{DB: d, Jobs: jc, BuyerAccounts: buyer.AccountLookup(d), Now: time.Now, Logger: log})
 }
 
 func subscribeAssistant(bus *events.Bus, r *assistant.Retention) {

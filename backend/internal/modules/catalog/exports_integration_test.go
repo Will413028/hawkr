@@ -416,3 +416,24 @@ func TestPurchasabilityRejectsBadInput(t *testing.T) {
 		t.Errorf("empty input = %v / %v, want an empty result", got, err)
 	}
 }
+
+func TestVerifyLinkableTellsUnavailableFromAnotherStores(t *testing.T) {
+	t.Parallel()
+	f := newProductFixture(t)
+	storeA, acctA := f.store()
+	storeB, _ := f.store()
+	active := f.active(storeA, acctA, f.input("上架"))
+	draft := f.create(storeA, acctA, f.input("草稿"))
+
+	if err := f.m.VerifyLinkable(f.ct, active.ID, storeA); err != nil {
+		t.Fatalf("VerifyLinkable(own listed product) = %v, want nil", err)
+	}
+	for name, id := range map[string]uuid.UUID{"draft": draft.ID, "missing": uuid.NewV7()} {
+		if err := f.m.VerifyLinkable(f.ct, id, storeA); !errors.Is(err, ErrLinkProductUnavailable) {
+			t.Fatalf("VerifyLinkable(%s) = %v, want ErrLinkProductUnavailable", name, err)
+		}
+	}
+	if err := f.m.VerifyLinkable(f.ct, active.ID, storeB); !errors.Is(err, ErrLinkProductNotOwned) {
+		t.Fatalf("VerifyLinkable(another store's product) = %v, want ErrLinkProductNotOwned", err)
+	}
+}

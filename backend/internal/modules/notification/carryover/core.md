@@ -95,4 +95,5 @@ notification-service 的每個機制，搬進來時都重新判斷過（遷移�
 | §5.4 #85 `seller.suspended.notice`（seller，seller_account，visible） | 這個事件要通知 | 成立（需求）；模板資料、字串欄位取值、`reference_id_template` 不成立 | 型別註冊表的 typed 型別：typed 參數、受眾、偏好分類、呈現分類、冪等鍵來源、zh-TW／en 文案（D1、D4、D6） | 改寫成 型別 `store_suspended`（STORE、交易必要、`ACCOUNT`；A8-3） |
 | §5.4 #86 `seller.unsuspended.notice`（seller，seller_account，visible） | 這個事件要通知 | 成立（需求）；模板資料、字串欄位取值、`reference_id_template` 不成立 | 型別註冊表的 typed 型別：typed 參數、受眾、偏好分類、呈現分類、冪等鍵來源、zh-TW／en 文案（D1、D4、D6） | 改寫成 型別 `store_unsuspended`（STORE、交易必要、`ACCOUNT`；A8-3） |
 | §5.4 #93 `procurement.rfq_publication_invite.created.seller`（seller，order_update，visible） | 這個事件要通知 | 成立（需求）；模板資料、字串欄位取值、`reference_id_template` 不成立 | 型別註冊表的 typed 型別：typed 參數、受眾、偏好分類、呈現分類、冪等鍵來源、zh-TW／en 文案（D1、D4、D6） | 改寫成 型別 `rfq_invited`（STORE、互動、`PROCUREMENT`；D3；A8-3） |
+| 依法保留的帳號查詢同時注入買家與店家（`accountParties`） | 保留規則要把宣告的對象換成帳號 | 不成立：notification 只宣告帳號與店家 | 只注入用得到的依賴 | `Deps.StoreAccounts` 接 `seller.AccountLookup`；規則宣告了沒接的對象時 `Split` 回錯誤 |
 

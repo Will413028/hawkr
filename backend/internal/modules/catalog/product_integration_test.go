@@ -74,7 +74,7 @@ func (f *productFixture) deps(d *db.DB, m Media) Deps {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return withScreenStubs(Deps{Parties: partyfixture.DB(d), ShippingProfileInStore: sellers.ShippingProfileInStore, LockStoreNotRetired: sellers.LockNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, Restock: f.rn, Jobs: f.jobs, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: f.hasOpenReview, ShippingFeeConfigured: f.shippingFeeConfigured})
+	return withScreenStubs(Deps{StoreAccounts: partyfixture.DB(d).Stores, ShippingProfileInStore: sellers.ShippingProfileInStore, LockStoreNotRetired: sellers.LockNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, Restock: f.rn, Jobs: f.jobs, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: f.hasOpenReview, ShippingFeeConfigured: f.shippingFeeConfigured})
 }
 
 func (f *productFixture) hasOpenReview(_ context.Context, id uuid.UUID) (bool, error) {

@@ -423,7 +423,7 @@ type retentionFixture struct {
 func newRetentionFixture(t *testing.T) *retentionFixture {
 	f := setupIntake(t)
 	now := time.Date(2027, 6, 1, 12, 0, 0, 0, time.UTC)
-	return &retentionFixture{f: f, now: now, svc: purge.New(purge.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return now }, Parties: partyfixture.Each(noBuyerAccount, fakeStoreAccount)})}
+	return &retentionFixture{f: f, now: now, svc: purge.New(purge.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return now }, StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores})}
 }
 
 func (r *retentionFixture) ago(days int) time.Time {
@@ -724,7 +724,7 @@ func TestSharedIntentParamsAreClearedAtOnceWithoutAHold(t *testing.T) {
 func TestExpiryKeepsASharedIntentWhileAnyLinkedRecipientIsHeld(t *testing.T) {
 	ctx := context.Background()
 	s := newSharedIntent(t, true, nil)
-	svc := purge.New(purge.Deps{DB: s.f.db, Jobs: s.f.jobs, Now: func() time.Time { return epoch.Add(200 * 24 * time.Hour) }, Parties: partyfixture.Each(noBuyerAccount, fakeStoreAccount)})
+	svc := purge.New(purge.Deps{DB: s.f.db, Jobs: s.f.jobs, Now: func() time.Time { return epoch.Add(200 * 24 * time.Hour) }, StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores})
 	release := s.f.holdSubject(t, preservation.Account(s.other))
 	if _, err := svc.Sweep(ctx); err != nil {
 		t.Fatal(err)

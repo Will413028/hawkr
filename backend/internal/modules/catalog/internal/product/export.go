@@ -40,6 +40,21 @@ func (s *Service) Cards(ctx context.Context, at time.Time, ids []uuid.UUID, incl
 	return out, nil
 }
 
+func (s *Service) VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID int64) error {
+	cards, err := s.Cards(ctx, s.d.Now(), []uuid.UUID{productID}, false)
+	if err != nil {
+		return err
+	}
+	card, ok := cards[productID]
+	switch {
+	case !ok:
+		return model.ErrLinkProductUnavailable
+	case card.StoreID != storeID:
+		return model.ErrLinkProductNotOwned
+	}
+	return nil
+}
+
 func (s *Service) StoreIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
 	if err := checkBatch(ids); err != nil {
 		return nil, err

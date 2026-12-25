@@ -78,7 +78,7 @@ func readNotificationProviders(ctx context.Context, e *config.Env, log *slog.Log
 func newNotification(d *db.DB, id *identity.Module, b *buyer.Module, sl *seller.Module, coupons *coupon.Module, reporters notification.CaseReporters, jc jobs.Enqueuer, box *inbox.Inbox, p notificationProviders, images rpc.Images, log *slog.Logger) *notification.Module {
 	return notification.New(notification.Deps{
 		DB: d, Identity: id, Buyer: b, Seller: sl, Directory: notification.NewDirectory(b, sl), Resolver: notification.NewResolver(b, sl, reporters), Validity: notification.NewValidity(coupons), StoreCodes: notification.NewStoreCodes(sl), Jobs: jc,
-		Parties: accountParties(d), Now: time.Now, NewID: uuid.NewV7, Logger: log,
+		StoreAccounts: seller.AccountLookup(d), Now: time.Now, NewID: uuid.NewV7, Logger: log,
 		Contacts: id, Locales: id, Push: p.push, Mail: p.mail, ImageURL: pushImageURL(images), SuppressionKeys: p.suppression, Inbox: box, ResendWebhookSecret: p.webhookSecret,
 	})
 }
@@ -90,7 +90,7 @@ func (offlineValidity) VoucherAvailable(context.Context, int64, uuid.UUID) (bool
 }
 
 func newNotificationOffline(d *db.DB, id *identity.Module, jc jobs.Enqueuer, log *slog.Logger) *notification.Module {
-	return notification.New(notification.Deps{DB: d, Parties: accountParties(d), Identity: id, Validity: offlineValidity{}, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log})
+	return notification.New(notification.Deps{DB: d, StoreAccounts: seller.AccountLookup(d), Identity: id, Validity: offlineValidity{}, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log})
 }
 
 func subscribeNotification(bus *events.Bus, m *notification.Module) { m.Subscribe(bus) }

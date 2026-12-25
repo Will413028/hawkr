@@ -151,7 +151,7 @@ func TestSellerWorkspaceChangeReachesTheStoresStreamOnly(t *testing.T) {
 
 func TestInboxSignalCrossesTheProcessBoundaryThroughTheDatabase(t *testing.T) {
 	f := setupIntake(t)
-	serve := newModule(Deps{Parties: partyfixture.DB(f.db), DB: f.db, Identity: f.identity, Buyer: f.buyer, Seller: f.stores, Validity: noVouchers{}, Jobs: f.jobs, Now: time.Now, NewID: uuid.NewV7}, testRegistry{})
+	serve := newModule(Deps{StoreAccounts: partyfixture.DB(f.db).Stores, DB: f.db, Identity: f.identity, Buyer: f.buyer, Seller: f.stores, Validity: noVouchers{}, Jobs: f.jobs, Now: time.Now, NewID: uuid.NewV7}, testRegistry{})
 	listen(t, serve)
 	acct := f.newAccount(t)
 	other := f.newAccount(t)

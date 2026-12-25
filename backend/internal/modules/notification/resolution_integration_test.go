@@ -60,8 +60,8 @@ func setupResolution(t *testing.T) *fixture {
 	resolver := NewResolver(buyers, sl, &fakeReporters{})
 	rec := &recorder{}
 	m := newModule(Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, Identity: id, Buyer: buyers, Seller: sl, Resolver: resolver, Validity: noVouchers{}, Jobs: rec, Now: time.Now, NewID: uuid.NewV7, Logger: log,
+		StoreAccounts: partyfixture.DB(d).Stores,
+		DB:            d, Identity: id, Buyer: buyers, Seller: sl, Resolver: resolver, Validity: noVouchers{}, Jobs: rec, Now: time.Now, NewID: uuid.NewV7, Logger: log,
 	}, testRegistry{})
 	return &fixture{db: d, identity: id, buyer: buyers, sellerMod: sl, bus: bus, jobs: rec, module: m, logs: logs, resolver: resolver}
 }
@@ -229,7 +229,7 @@ func (f *fixture) runAll(t *testing.T, svc *intake.Service) (pages []intake.Fano
 
 func (f *fixture) intakeWithChunk(chunk int) *intake.Service {
 	return intake.New(intake.Deps{
-		Parties: partyfixture.DB(f.db), DB: f.db, Accounts: f.identity, Buyers: f.buyer, Stores: f.sellerMod, Registry: testRegistry{}, Resolver: f.resolver, Jobs: f.jobs,
+		StoreAccounts: partyfixture.DB(f.db).Stores, DB: f.db, Accounts: f.identity, Buyers: f.buyer, Stores: f.sellerMod, Registry: testRegistry{}, Resolver: f.resolver, Jobs: f.jobs,
 		FanoutChunk: chunk, Now: time.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler),
 	})
 }
@@ -403,7 +403,7 @@ func TestProcessCancelsAnIntentWithAnInvalidBuyerID(t *testing.T) {
 		t.Fatalf("排了 %d 個 job", len(jobs))
 	}
 	svc := intake.New(intake.Deps{
-		Parties: partyfixture.DB(f.db), DB: f.db, Accounts: f.identity, Buyers: f.buyer, Stores: f.sellerMod, Registry: testRegistry{}, Resolver: noBuyersResolver{Resolver: f.resolver}, Jobs: f.jobs,
+		StoreAccounts: partyfixture.DB(f.db).Stores, DB: f.db, Accounts: f.identity, Buyers: f.buyer, Stores: f.sellerMod, Registry: testRegistry{}, Resolver: noBuyersResolver{Resolver: f.resolver}, Jobs: f.jobs,
 		Now: time.Now, NewID: uuid.NewV7, Logger: slog.New(slog.DiscardHandler),
 	})
 	err := svc.Process(context.Background(), jobs[0].IntentID)
@@ -575,7 +575,7 @@ func TestAnIntentForAHeldDepartedRecipientKeepsItsParamsUntilReleased(t *testing
 	if n := f.count(t, kept+` AND kept_account_id = $1 AND kept_store_id = $2`, owner, storeID); n != 1 {
 		t.Fatalf("保留中的意圖參數要留著並記下收件人：%d", n)
 	}
-	sweeper := purge.New(purge.Deps{DB: f.db, Jobs: f.jobs, Now: time.Now, Parties: partyfixture.Each(noBuyerAccount, func(context.Context, int64) (int64, error) { return owner, nil })})
+	sweeper := purge.New(purge.Deps{DB: f.db, Jobs: f.jobs, Now: time.Now, StoreAccounts: partyfixture.Each(noBuyerAccount, func(context.Context, int64) (int64, error) { return owner, nil }).Stores})
 	if err := sweeper.Recipient(ctx, purge.RecipientArgs{AccountID: owner}); err != nil {
 		t.Fatal(err)
 	}

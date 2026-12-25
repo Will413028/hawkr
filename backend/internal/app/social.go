@@ -22,21 +22,21 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-type socialProducts struct{ catalog *catalog.Module }
+type productLinks interface {
+	VerifyLinkable(ctx context.Context, productID uuid.UUID, storeID int64) error
+}
+
+type socialProducts struct{ catalog productLinks }
 
 func (a socialProducts) VerifyProduct(ctx context.Context, productID uuid.UUID, storeID int64) error {
-	cards, err := a.catalog.ProductCards(ctx, time.Now(), []uuid.UUID{productID}, false)
-	if err != nil {
-		return err
-	}
-	card, ok := cards[productID]
+	err := a.catalog.VerifyLinkable(ctx, productID, storeID)
 	switch {
-	case !ok:
+	case errors.Is(err, catalog.ErrLinkProductUnavailable):
 		return social.ErrProductNotAvailable
-	case card.StoreID != storeID:
+	case errors.Is(err, catalog.ErrLinkProductNotOwned):
 		return social.ErrProductNotOwned
 	}
-	return nil
+	return err
 }
 
 type socialCards struct{ catalog *catalog.Module }

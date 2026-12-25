@@ -23,12 +23,12 @@ const batchSize = 500
 const SweepInterval = 24 * time.Hour
 
 type Deps struct {
-	DB       *db.DB
-	Jobs     jobs.Enqueuer
-	Now      func() time.Time
-	Logger   *slog.Logger
-	Erasable func(ctx context.Context, accountID int64) (bool, error)
-	Parties  preservation.PartyAccounts
+	DB            *db.DB
+	Jobs          jobs.Enqueuer
+	Now           func() time.Time
+	Logger        *slog.Logger
+	Erasable      func(ctx context.Context, accountID int64) (bool, error)
+	StoreAccounts func(context.Context, []int64) (map[int64]int64, error)
 }
 
 type Service struct {
@@ -37,7 +37,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: preservation.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)}
 }
 
 var expiryHolds = preservation.Policy[expiredRow]{

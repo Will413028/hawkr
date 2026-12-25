@@ -125,7 +125,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	}
 	matcher := contentmatch.New(d, clock, uuid.NewV7)
 	cat := catalog.New(catalog.Deps{
-		Parties:                 partyfixture.DB(d),
+		StoreAccounts:           partyfixture.DB(d).Stores,
 		DB:                      d,
 		NewID:                   uuid.NewV7,
 		Now:                     clock,
@@ -152,7 +152,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		Restock: noopRestock{},
 		Logger:  logger,
 	})
-	crt := cart.New(cart.Deps{Parties: partyfixture.DB(d), DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: clock})
+	crt := cart.New(cart.Deps{BuyerAccounts: partyfixture.DB(d).Buyers, DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: clock})
 	coup := coupon.New(coupon.Deps{Parties: partyfixture.DB(d), DB: d, StoreFacts: checkoutCouponStores{sellers}, Spending: NewReader(d, clock), Buyers: checkoutCouponBuyers{buyers}, Events: f.bus, NewID: uuid.NewV7, Now: clock})
 	chargeFake := payment.NewChargeFake()
 	box := inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: clock, Logger: logger})

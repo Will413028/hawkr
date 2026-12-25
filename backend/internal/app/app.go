@@ -450,7 +450,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, jc, accountParties(d), log), Notification: notificationModule, Media: med, Ordering: orderingModule, Runs: jc,
+			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, jc, log), Notification: notificationModule, Media: med, Ordering: orderingModule, Runs: jc,
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}
@@ -931,7 +931,7 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule, Assistant: newAssistantRetention(d, jc, accountParties(d), log), Notification: notificationModule, Media: med, Ordering: orderingModule, Runs: jc,
+			Moderation: moderationModule, Assistant: newAssistantRetention(d, jc, log), Notification: notificationModule, Media: med, Ordering: orderingModule, Runs: jc,
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}

@@ -328,7 +328,7 @@ func setupIntake(t *testing.T) *fixture {
 	m := newModule(Deps{
 		DB: d, Identity: id, Buyer: buyers, Seller: stores, Validity: noVouchers{}, Jobs: rec, Now: time.Now, NewID: uuid.NewV7, Logger: log,
 		Contacts: contacts, Locales: id, Push: push, Mail: mail, ImageURL: testImageURL, SuppressionKeys: testSuppressionKeys,
-		Parties: partyfixture.Each(noBuyerAccount, fakeStoreAccount),
+		StoreAccounts: partyfixture.Each(noBuyerAccount, fakeStoreAccount).Stores,
 	}, testRegistry{})
 	events.Subscribe[accountsuspension.Suspended](bus, m.OnSuspended)
 	events.Subscribe[accountsuspension.Suspended](bus, m.PurgeTokensOnSuspended)

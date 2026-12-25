@@ -46,7 +46,7 @@ func (stubJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error
 
 func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 	full := func() Deps {
-		return Deps{DB: &db.DB{}, Catalog: stubCatalog{}, Stores: stubStores{}, Buyers: stubBuyers{}, Jobs: stubJobs{}, Now: time.Now, Parties: unitParties()}
+		return Deps{DB: &db.DB{}, Catalog: stubCatalog{}, Stores: stubStores{}, Buyers: stubBuyers{}, Jobs: stubJobs{}, Now: time.Now, BuyerAccounts: unitParties().Buyers}
 	}
 	for name, mutate := range map[string]func(*Deps){
 		"DB":      func(d *Deps) { d.DB = nil },

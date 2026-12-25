@@ -15,7 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -63,13 +62,13 @@ type (
 )
 
 type Deps struct {
-	DB      *db.DB
-	Catalog Catalog
-	Stores  Stores
-	Buyers  Buyers
-	Parties preservation.PartyAccounts
-	Jobs    jobs.Enqueuer
-	Now     func() time.Time
+	DB            *db.DB
+	Catalog       Catalog
+	Stores        Stores
+	Buyers        Buyers
+	BuyerAccounts func(context.Context, []int64) (map[int64]int64, error)
+	Jobs          jobs.Enqueuer
+	Now           func() time.Time
 }
 
 type Module struct {
@@ -91,7 +90,7 @@ func New(d Deps) *Module {
 	case d.Now == nil:
 		panic("cart: missing dependency Now")
 	}
-	return &Module{line: line.New(line.Deps{DB: d.DB, Catalog: d.Catalog, Stores: d.Stores, Buyers: d.Buyers, Parties: d.Parties, Jobs: d.Jobs, Now: d.Now})}
+	return &Module{line: line.New(line.Deps{DB: d.DB, Catalog: d.Catalog, Stores: d.Stores, Buyers: d.Buyers, BuyerAccounts: d.BuyerAccounts, Jobs: d.Jobs, Now: d.Now})}
 }
 
 func (m *Module) Cart(ctx context.Context, buyerID int64, selected []uuid.UUID) (Cart, error) {

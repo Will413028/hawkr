@@ -1045,8 +1045,8 @@ func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
 		t.Fatalf("live snapshot 引用下 reclaim 後 SECURE 副本狀態 = %s，預期 STAGED", got)
 	}
 	cleanup := catalog.New(withScreenStubs(catalog.Deps{
-		Parties: partyfixture.DB(f.d),
-		DB:      f.d, Events: events.NewBus(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: realMedia, Jobs: queue,
+		StoreAccounts: partyfixture.DB(f.d).Stores,
+		DB:            f.d, Events: events.NewBus(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: realMedia, Jobs: queue,
 		Restock: seedRestock{}, HasActiveMeasure: noCatalogSeller{}.hasActive, HasOpenMatchReview: noCatalogSeller{}.hasOpenReview, ShippingFeeConfigured: noCatalogSeller{}.shippingFeeConfigured,
 	}))
 	if n, err := cleanup.RunEvidenceCleanup(ctx); err != nil || n != 0 {

@@ -23,8 +23,8 @@ func newCatalogWithContentMatch(d *db.DB, bus *events.Bus, med interface {
 	catalog.MatchCandidates
 }, now func() time.Time, storeAccount func(context.Context, int64) (int64, error), lockStore func(context.Context, int64) error) *catalog.Module {
 	return catalog.New(catalog.Deps{
-		Parties: accountParties(d),
-		DB:      d, Events: bus, NewID: uuid.NewV7, Now: now, Media: med, Fingerprints: med, Jobs: jc,
+		StoreAccounts: seller.AccountLookup(d),
+		DB:            d, Events: bus, NewID: uuid.NewV7, Now: now, Media: med, Fingerprints: med, Jobs: jc,
 		ContentMatch: matcher, MatchCandidates: matcher, MeasureLinkedAccountIDs: lookup.linkedAccountIDs, Restock: catalogRestock{buyer: buyers},
 		HasActiveMeasure: lookup.hasActive, HasOpenMatchReview: lookup.hasOpenReview, ShippingFeeConfigured: lookup.shippingFeeConfigured, ShippingProfileInStore: lookup.shippingProfileInStore, AssessRepost: lookup.assessRepost, StoreCurrency: lookup.storeCurrency,
 		StoreAccount: storeAccount, LockStoreNotRetired: lockStore, RecordMissingEvidence: lookup.recordMissingEvidence,

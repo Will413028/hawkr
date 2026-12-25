@@ -18,8 +18,8 @@ func (noScreenCandidates) Candidates(context.Context, db.DBTX, time.Time, int64,
 }
 
 func withScreenStubs(d Deps) Deps {
-	if d.Parties.Buyers == nil {
-		d.Parties = unitParties()
+	if d.StoreAccounts == nil {
+		d.StoreAccounts = unitParties().Stores
 	}
 	if fr, ok := d.Media.(FingerprintReader); ok && d.Fingerprints == nil {
 		d.Fingerprints = fr

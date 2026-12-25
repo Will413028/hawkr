@@ -47,6 +47,9 @@ const MaxListPageSize int32 = 100
 var (
 	ErrProductNotFound = errors.New("catalog: product not found")
 
+	ErrLinkProductUnavailable = errors.New("catalog: linked product does not exist or is not listed")
+	ErrLinkProductNotOwned    = errors.New("catalog: linked product belongs to another store")
+
 	ErrActiveRequiresGalleryImage = errors.New("catalog: an active product needs at least one gallery image")
 	ErrActiveMeasure              = errors.New("catalog: product is covered by an active measure")
 	ErrMatchReviewPending         = errors.New("catalog: product has an open content match review")

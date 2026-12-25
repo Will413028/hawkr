@@ -10,7 +10,7 @@
 - 事件：訂閱 `buyer.BuyerErasable`（`cart.buyer_erasable`），在發布者的 transaction 內只排 `cart.purge_buyer`。買家停用（刪帳）不動購物車。模組不發布事件。
 - 停用：每條寫入在同一個 transaction 先呼叫 `Deps.Buyers.LockNotClosed`，已關閉的買家回 not_found；讀取由 API 層只接受未關閉的買家。
 - 背景 job：`cart.expire`（每天，見 §2 保存期限）、`cart.purge_buyer`、`cart.purge_sweep`（每 15 分鐘補排可清除而仍有購物車的買家，讀 `buyer.pub_erasable_buyers()`）。清除與到期刪除都先鎖購物車列，再不上鎖讀依法保留；帳號被保留的買家不刪，之後的排程重試。
-- 依賴：catalog（`SkuCartInfo`）、seller（`StoreIDsByAccount`、`QuoteStoreShippingFee`）、buyer（事件型別、`DefaultAddress`）。
+- 依賴：catalog（`SkuCartInfo`）、seller（`StoreIDsByAccount`、`QuoteStoreShippingFee`）、buyer（事件型別、`DefaultAddress`、依法保留用的 `AccountLookup`；不接店家的帳號查詢）。
 
 ## 2. 列與上限
 

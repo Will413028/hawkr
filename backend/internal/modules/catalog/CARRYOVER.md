@@ -27,6 +27,7 @@ product-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | `version` 欄（V16、V17）與 `expectedVersion` 409 | 並發修改偵測 | 成立；欄位不成立：ADR optimistic-concurrency-etag 規定用 etag | etag（If-Match 語意） | D4、B4-3a：欄位叫 `content_version`（起始 1），對外是 etag（`Etag`／`ParseEtag`）；只在賣家可編輯的內容與狀態改變時加一，庫存、銷量、收藏數、評分、價格區間重算都不加（Shopify 商品與庫存是不同資源）；`UpdateProduct`、`SetProductStatus` 必帶版本，`DeleteProduct` 選填 |
 | `idempotency_request` 表＋`IdempotencyCleanupJob`；`FavoriteEventDedupCleanupJob` | 寫入重送冪等 | 不成立：D4 規定寫入帶 `request_id`；去重表隨 D3 消失 | 請求冪等鍵（Stripe） | 不帶表與清理 job：模組層不存冪等鍵或請求雜湊（B4-3a 建立商品與賣家庫存調整的模組層鍵與請求雜湊由 B4-6b2a3b2 刪除）；防重送只在 API 層單一的 `platform/idempotency`（D79），到期由它的週期 job 清除 |
 | 商品與 SKU 的幣別（`products.currency`、`product_skus.currency`）取寫入當下店家的目前幣別（`internal/product/product.go` 的建立與更新），並驗證 SKU 與商品同幣別 | 價格要有幣別，且與店家結算幣別一致 | 成立：`stores.currency` 只在建店時寫入，沒有改幣別的操作，店家目前幣別與已存商品的幣別相同 | 金額帶自己的幣別；店家改結算幣別時重新定價 | 沿用（過渡）；新增改店家幣別的操作，或幣別表 accepted 加入第二個幣別時重新評估：新增改幣別操作時一併處理該店既有商品與 SKU；幣別表有第二個幣別後，商品幣別以賣家輸入為準並驗證在店家可用幣別內 |
+| 依法保留的帳號查詢同時注入買家與店家（`accountParties`） | 保留規則要把宣告的對象換成帳號 | 不成立：catalog 只宣告店家 | 只注入用得到的依賴 | `Deps.StoreAccounts` 接 `seller.AccountLookup`；規則宣告了沒接的對象時 `Split` 回錯誤 |
 
 ## 傳輸層的沿用盤點
 

@@ -13,7 +13,7 @@ import (
 )
 
 func newCart(d *db.DB, jc jobs.Enqueuer, catalogModule *catalog.Module, sellers *seller.Module, buyers *buyer.Module) *cart.Module {
-	return cart.New(cart.Deps{DB: d, Parties: accountParties(d), Catalog: catalogModule, Stores: sellers, Buyers: buyers, Jobs: jc, Now: time.Now})
+	return cart.New(cart.Deps{DB: d, BuyerAccounts: buyer.AccountLookup(d), Catalog: catalogModule, Stores: sellers, Buyers: buyers, Jobs: jc, Now: time.Now})
 }
 
 func subscribeCartEvents(bus *events.Bus, m *cart.Module) {

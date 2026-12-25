@@ -43,12 +43,12 @@ type Registry interface {
 }
 
 type Deps struct {
-	Parties  preservation.PartyAccounts
-	DB       *db.DB
-	Accounts Accounts
-	Buyers   Buyers
-	Stores   Stores
-	Registry Registry
+	StoreAccounts func(context.Context, []int64) (map[int64]int64, error)
+	DB            *db.DB
+	Accounts      Accounts
+	Buyers        Buyers
+	Stores        Stores
+	Registry      Registry
 
 	Resolver registry.Resolver
 	Signals  Signals
@@ -66,7 +66,7 @@ type Service struct {
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, gate: preservation.NewGate(preservation.New(d.DB, d.Now), d.Parties)}
+	return &Service{d: d, gate: preservation.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)}
 }
 
 type ProcessArgs struct {

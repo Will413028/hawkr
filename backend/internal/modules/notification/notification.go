@@ -38,7 +38,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 )
 
@@ -97,7 +96,7 @@ type Deps struct {
 
 	StoreCodes StoreCodes
 
-	Parties preservation.PartyAccounts
+	StoreAccounts func(context.Context, []int64) (map[int64]int64, error)
 
 	ListenConnConfig *pgx.ConnConfig
 }
@@ -132,10 +131,10 @@ func newModule(d Deps, reg app.Registry) *Module {
 	hasher := suppress.NewHasher(d.SuppressionKeys)
 	return &Module{
 		intake: intake.New(intake.Deps{
-			Parties: d.Parties,
-			DB:      d.DB, Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller, Registry: reg, Resolver: d.Resolver, Signals: dbSignals{d.DB}, Jobs: d.Jobs, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
+			StoreAccounts: d.StoreAccounts,
+			DB:            d.DB, Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller, Registry: reg, Resolver: d.Resolver, Signals: dbSignals{d.DB}, Jobs: d.Jobs, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
 		}),
-		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger, Erasable: erasableBy(d.Identity), Parties: d.Parties}),
+		purge: purge.New(purge.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger, Erasable: erasableBy(d.Identity), StoreAccounts: d.StoreAccounts}),
 		app:   appSvc,
 		announce: announce.New(announce.Deps{
 			DB: d.DB, Locks: intake.Locks{Accounts: d.Identity, Buyers: d.Buyer, Stores: d.Seller}, Directory: d.Directory,
