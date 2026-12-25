@@ -430,7 +430,7 @@ A2、A3 的帳號、買家、賣家 ID 仍被 Java 服務存成 `BIGINT`，主�
     - 會員卡消費排序分頁可能重複或漏項（觸發：使用者回報，或量到讀取太慢）。
     - `internal/legacy/sellerserver` 沒有 repo 內的呼叫端（觸發：隨階段 C 的 `internal/legacy/` 刪除）。
 - [x] **B9 aftersales**：併入 B8，不建 `aftersales` 模組（ADR `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md` D3）；狀態同 B8。
-- [x] **使用者錯誤句一律出自文字目錄**（完成，2026-12-25）：使用者錯誤只收文字目錄的句子，寫死字串編譯不過；開發者訊息是英文，使用者錯誤的開發者訊息是目錄代號。決定見 `docs/adr/2026-12-24-user-errors-from-text-catalogs.md`、`docs/adr/2026-12-25-error-developer-message-is-catalog-key.md`；寫法見 `docs/conventions/ui-text-catalog.md`「錯誤句」。計畫已刪除，取回：`git show d941a4adb:docs/plans/2026-12-24-user-error-text-catalog.md`（附件在同名目錄）。
+- [x] **使用者錯誤句一律出自文字目錄**（完成，2026-12-25）：使用者錯誤只收文字目錄的句子，寫死字串編譯不過；開發者訊息是英文，使用者錯誤的開發者訊息是目錄代號。決定見 `docs/adr/2026-12-24-user-errors-from-text-catalogs.md`、`docs/adr/2026-12-25-error-developer-message-is-catalog-key.md`；寫法見 `docs/conventions/ui-text-catalog.md`「錯誤句」。計畫已刪除，取回：`git show d941a4adb:./docs/plans/2026-12-24-user-error-text-catalog.md`（附件在同名目錄）。
 - [x] **B10 finance**：退場（Will 2026-11-23）。賣家撥款在 B2 做（B2 計畫 D1、D6）；ordering 呼叫撥款在 B8 改 in-process；物流財務與責任判定的程式已刪（commit `5883f499e`、`125db5844`、`28a120564`），剩下的物流表隨 Java payment-service 在 B2 退場。平台手續費與對帳報表不做：作品集沒有營運人員對帳，separate charges and transfers 下的手續費只是轉帳金額少撥一段，真的要收時在 payment 的轉帳金額計算加一個費率即可；ADR `payuni-channel-fee-bearer` 在 B2 收尾時標 superseded。
 
 **階段驗收**
