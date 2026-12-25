@@ -30,6 +30,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 )
 
 var pg *testdb.Server
@@ -87,7 +88,7 @@ func newEnv(t *testing.T) *env {
 	now := func() time.Time { return e.now }
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := identity.New(identity.Deps{DB: d, Events: events.NewBus(), Now: now, Logger: log})
-	e.m = moddelegation.New(moddelegation.Deps{DB: d, Events: events.NewBus(), Identity: id, Seller: liveSeller{}, Social: noSchedules{}, NewID: uuid.NewV7, Now: now, Logger: log})
+	e.m = moddelegation.New(moddelegation.Deps{Parties: partyfixture.DB(d), DB: d, Events: events.NewBus(), Identity: id, Seller: liveSeller{}, Social: noSchedules{}, NewID: uuid.NewV7, Now: now, Logger: log})
 	e.h = NewAdmin(e.m, idempotency.NewStore(idempotency.Deps{DB: d, Now: now}))
 	e.audit = adminaudit.New(d, now)
 	ctx := context.Background()
