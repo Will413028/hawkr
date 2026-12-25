@@ -2,7 +2,7 @@
 
 **Goal：** 2026-12-23 架構審查的 18 項發現（附件 `findings.md`）每一項都修到業界從零設計的做法，不留繞路機制。終態：
 
-- 依賴表描述的是執行期實際的呼叫方向，例外只有 3 條具名、唯讀或策略注入的反向 port，清單只能變短。
+- 依賴表描述的是執行期實際的呼叫方向，例外只有 2 條具名、唯讀或策略注入的反向 port，清單只能變短。
 - `seller` 只留店家身分、KYC、封鎖名單與店家層的限制狀態；治理案件、處分與檢舉在頂層的 `moderation`；下架狀態在各內容擁有者。
 - 公開的鎖方法只剩對帳號、買家、店家的狀態檢查，而且只被金錢與法律流程呼叫；`pub_*` 裡沒有會上鎖的函式。
 - 必須完成的金流指令（退款、關閉付款）不會因 job 遺失而停住：由已提交的列推到終態（機制見 D6）。
@@ -50,7 +50,7 @@
 | 同一筆訂單只有一個有效付款 | `payment_orders_order`、`payment_attempts_effective` |
 | 同一個內容同時只有一個生效的下架 | `seller.measure_contents` 的 `measure_contents_one_enforced`（步驟 11 搬到內容擁有者時要保住） |
 | 外部 provider 不在 DB transaction 內呼叫 | `backend/AGENTS.md` 規則 5 |
-| 同交易訂閱者只做原子狀態變更或入列 | `internal/platform/events/bus.go`、規則 4 |
+| 同交易訂閱者只做原子狀態變更、入列或送 `pg_notify` | `internal/platform/events/bus.go`、規則 4 |
 | 後台 RPC 缺權限宣告時單體不能啟動 | `internal/httpapi` 的 `adminauth`、`admin_declarations_test.go` |
 | 手寫程式不寫註解 | `TestHandWrittenCodeHasNoComments` |
 
@@ -185,24 +185,30 @@
     - （改）`internal/httpapi/seller` 直接向 `catalog` 問每個運送設定有幾件商品；（刪）`seller` 的 `ProfileProducts` port 與 `ShippingProfileUsage`。
     - （改）`seller` 的封鎖補清改成和其他模組一樣在自己的查詢讀 `buyer.pub_erasable_buyers()`；（刪）`ErasableBuyers` 注入與 `buyer.ErasableBuyerIDs`。登記正向邊 `seller`→`buyer`：無環，鎖順序裡 `buyer` 已在 `seller` 之前。`BlockBuyer` 維持不查買家（對不存在或已關閉的買家沒有效果，handler 已把關）。
     - 文件：`docs/modules/seller/` 兩處「seller 不依賴 buyer」、`docs/modules/notification.md`、`docs/modules/ordering/aftersales.md`、`notification/AGENTS.md`。
-  - 7-1b 保留查詢與商品判斷（`payment`、`delegation`、`social`、`catalog`、`platform/preservation`）：
-    - （改）`payment.accounts` 新增 `owner_account_id`（NOT NULL），由 `seller` 往下呼叫 `RequestAccount` 時帶入。必要條件：法律保留以帳號為準，而 `payment` 的列只有店家編號；`stores.account_id` 建立後沒有任何查詢會改它，所以記下來不會過期。`payment` 的保留判斷改用自己的對照，（刪）`payment.Deps.Parties`。同時檢查店家與帳號兩種保留的行為不變。
-    - （改）`preservation` 加只收店家查詢的 gate（比照既有的 `NewBuyerGate`）；`delegation` 只注入店家查詢。
+  - 7-1b `payment` 不再往上問（`payment`、`seller`、`delegation`、`platform/preservation`；D14）：
+    - （改）`payment.accounts` 新增 `owner_account_id`（NOT NULL），由 `seller` 往下呼叫 `RequestAccount` 時帶入。必要條件：法律保留以帳號為準，而 `payment` 的列只有店家編號。系統從未上線，migration 不補既有列；本機資料庫有舊列時重建。
+    - （改）`payment` 的保留判斷改用自己的對照，同時檢查店家與帳號兩種保留的行為不變；（刪）`payment.Deps.Parties`。
+    - （改）建立收款帳戶時用 `owner_account_id` 直接向 `identity` 問聯絡信箱，登記正向邊 `payment`→`identity`（無環，鎖順序裡 `identity` 最先）；（刪）`Owners` port、`internal/app` 的 `sellerOwners.OwnerContactEmail` 與它的 `bind`、`seller.OwnerContactEmail`。
+    - 守門：`stores.account_id` 不可改，加一個檢查讓任何改它的查詢失敗，否則記下來的值會過期。
+    - （改）`preservation` 加只收店家查詢的 gate（比照 `NewBuyerGate`）；`delegation` 只注入店家查詢。
+    - 文件：`docs/modules/payment*`、`docs/modules/seller/`、`payment` 的 `AGENTS.md` 與 `CARRYOVER.md`。
+  - 7-1c 只注入用得到的查詢與商品判斷（`cart`、`assistant`、`catalog`、`notification`、`social`）：
+    - （改）前四個模組的 `Parties` 只收保留規則有宣告的那一半，否則沒用的邊會被算成有用到。
     - （改）`socialProducts.VerifyProduct` 的「可不可以掛這件商品」判斷搬進 `catalog` 的方法；`internal/app` 只剩錯誤轉換。
   - 7-2 表外的測試 import：依 `module-map.csv` 的 `test_import` 列處置（跨模組流程的測試搬到 `internal/app`；只是為了建店家的，改用 `internal/testkit/sellerfixture`）。`seller`→`buyer` 因 7-1 進表，不用搬。`moderation`→`catalog` 若能用測試替身就拿掉，否則列為具名例外，步驟 11 清空。測試只搬位置，案例數不變。testkit 不得變成繞道：7-3 對每個 testkit 套件宣告可依賴的模組，`sellerfixture` 只准 `seller` 與它在表內的依賴。
   - 7-3 檢查與表：
     - 一條邊「被用到」是正式程式的 Go import、`pub_*` SQL、或 `internal/app` 裡的 port 任一成立；測試 import 必須在表內，但不算用到。沒被用到的邊失敗。
-    - port 由 `go/types` 靜態讀 `internal/app` 的每個 `<模組>.Deps` 與 `RetentionDeps`（字面值與事後的欄位賦值）推出，看值從哪個模組來，不看欄位型別。只認固定的接線形狀：具體型別、轉接器結構的欄位、方法值、函式字面值裡呼叫到的模組、由呼叫端傳入的參數、模組的建構函式或包裝函式（建構函式所屬的模組加上引數的來源）、`internal/app` 內回傳結構或 map 的函式。其他形狀一律失敗，接線改寫成認得的形狀。沒有模組實作者的分兩類：platform、標準函式庫與外部套件的值；`internal/app` 裡具名列出的替身（`noStoreBlocks`、`offlineValidity`、`discardJobs`）。正面案例至少有 `social`→`delegation`（`ScheduleAuthorizers`）與 `Parties`。不加新套件。
-    - 每條跨模組 port 都要在依賴表內或反向清單內。反向清單每筆有原因與狀態：保留 `payment`→`seller`（帳戶擁有者）、`coupon`→`ordering`（消費紀錄）、`social`→`delegation`（排程授權）；待消除（步驟 9）`buyer`→`catalog`（`SKUs`）、`seller`→`catalog`（`ProductStores`）。清單以 port 為單位，條數有寫死的上限（5），只能調低；清單裡已經沒有對應 port 的失敗。
+    - port 由 `go/types` 靜態讀 `internal/app` 的每個 `<模組>.Deps` 與 `RetentionDeps`（字面值與事後的欄位賦值）推出，看值從哪個模組來，不看欄位型別。只認固定的接線形狀：具體型別、轉接器結構的欄位、方法值、函式字面值裡呼叫到的模組、由呼叫端傳入的參數、模組的建構函式或包裝函式（建構函式所屬的模組加上引數的來源）、`internal/app` 內的函式（回傳結構、map、介面或函式都算，取所有 return 的來源的聯集）。開工第一步先跑出所有欄位的分類，再定稿形狀清單。其他形狀一律失敗，接線改寫成認得的形狀。沒有模組實作者的分三類：platform、`internal/httpapi`、標準函式庫與外部套件的值；以「模組＋欄位」具名列出的供應商欄位（值來自 `appOptions` 可替換的函式，例如 LLM、圖片生成、媒體儲存），只准放供應商；`internal/app` 裡具名列出的替身（`noStoreBlocks`、`offlineValidity`、`discardJobs`）。正面案例至少有 `social`→`delegation`（`ScheduleAuthorizers`）與 `Parties`。不加新套件。
+    - 每條跨模組 port 都要在依賴表內或反向清單內。反向清單每筆有原因與狀態：保留 `coupon`→`ordering`（消費紀錄）、`social`→`delegation`（排程授權）；待消除（步驟 9）`buyer`→`catalog`（`SKUs`）、`seller`→`catalog`（`ProductStores`）。清單以 port 為單位，條數有寫死的上限（4），只能調低；清單裡已經沒有對應 port 的失敗。
     - 「保留」的 port 不寫入：每條各一個 integration 測試，在唯讀交易（`InReadSnapshot`）裡經正式接線呼叫，允許與拒絕兩種結果都要走到，寫入列或鎖列由 Postgres 拒絕。不涵蓋 `NOTIFY` 與 advisory lock。
-    - 事件不計入依賴：發布方不認識訂閱方；`internal/app` 代為轉換的訂閱（例如 `seller.StoreClosed` 轉給 `payment`）也不列，寫進 ADR 修訂段。
+    - 一般事件不計入依賴，必須有人接的事件（`PublishRequired`）以訂閱名稱列成具名清單、由測試比對；`internal/app` 代為轉換的訂閱（例如 `seller.StoreClosed` 轉給 `payment`）也不列，寫進 ADR 修訂段。
     - 登記漏列的正向邊：`social`→`catalog`、`assistant`→`seller`、`seller`→`buyer`，其餘以檢查結果為準。
     - 跨模組 import 檢查另跑一次 `-tags integration`；`internal/testkit` 成為已知的層：不帶 tag 時任何套件都不得 import 它，帶 `integration` 時放行；`internal/app` 的測試 import `internal/arch` 也放行。模組內部依賴圖（`InternalDependencies`）維持只看不帶 tag 的程式：內部套件的外部測試 import 自己的根套件是 Go 的一般寫法。
     - 表裡的鍵必須有模組目錄；`preservation`、`contentmatch` 為具名例外，步驟 11 清空。`pub_*` 不得含 `FOR UPDATE`、`FOR SHARE` 的檢查留到步驟 11 刪掉最後一個後再加。
     - （改）ADR 的模組對照表、`backend/AGENTS.md` 規則 1、各模組 `AGENTS.md` 的依賴一節。
   - 消費端：`rg -n "Dependencies\b" backend/internal/arch`；`rg -n "sellerWorkspace|SellerWorkspace\b|ProfileProducts|ShippingProfileUsage|VerifyProduct|ErasableBuyer|accountParties|RequestAccount" backend/internal --glob '*.go'`；`rg -n "依賴" backend/internal/modules/*/AGENTS.md`；`.github/workflows/repo-hygiene.yml` 會用 `sed` 改 `Dependencies`
   - 不能動：`api/`；賣家工作區訊號的時機（和訂單變更同一個交易送出）；運送設定清單的商品數。
-  - 驗收：`GOWORK=off go test ./internal/arch/...` 綠；CI 的 backend monolith（含 integration）與 mutation 通過。mutation：加一條沒人用的邊、在接線多接一條沒登記的 port、在 integration 測試加一個表外 import、在反向清單加一條而不調高上限、拿掉 `notification` 對 `SellerOrdersChanged` 的訂閱、封鎖補清不看 `pub_erasable_buyers`、`payment` 的保留判斷不看帳號，各要失敗。
+  - 驗收：`GOWORK=off go test ./internal/arch/...` 綠；CI 的 backend monolith（含 integration）與 mutation 通過。mutation：加一條沒人用的邊、在接線多接一條沒登記的 port、在 integration 測試加一個表外 import、在反向清單加一條而不調高上限、拿掉 `notification` 對 `SellerOrdersChanged` 的訂閱、封鎖補清不看 `pub_erasable_buyers`、`payment` 的保留判斷不看帳號、加一條改 `stores.account_id` 的查詢，各要失敗。
   - 停止條件：靜態推導有判不出的 port，而且改寫接線也判不出。
 - [ ] **8. 付款建立不再回頭向 ordering 拉資料**（被擋於：步驟 1；spike 結論已由 Will 同意，2026-12-24）
   - 範圍：
@@ -275,6 +281,7 @@
 - **D10 終止時哪些情況預設取消未出貨訂單**（已決 2026-12-24，Will）：管理員每次可改，只決定預設值。預設取消：`FRAUD`、`FOOD_SAFETY_INCIDENT`、`PLATFORM_SECURITY`、`LICENSE_REVOKED`；`LINKED_ACCOUNT` 跟隨它所關聯的處分；其餘讓賣家出貨，逾期未出貨會自動取消。
 - **D12 賣家怎麼看收入與未撥付的錢**（已決 2026-12-25，Will）：做一個所有店家狀態共用的收入頁與逐筆明細（步驟 6e），不在關店頁補一行總額；明細由單一函式記帳，頂部分處理中、待轉入、保留中、待收回，用入帳幣別。ADR：`docs/adr/2026-12-25-seller-earnings-single-posting-function.md`。
 - **D13 主管機關來函要求保留帳號時，刪帳號後留哪些資料**（已決 2026-12-25，Will：A）：A 這個帳號的所有資料都留到保留全部解除（採用）；B 只留登入身分、訂單與聊天，要維護清單、新功能容易漏掉。只影響被來函指名的帳號，以及和它共有的訂單、對話、評價（雙方任一方被保留就不清）；使用者自己刪改的資料不另存舊版本。上線前由法律專業人員確認，並寫進隱私權政策。放行後才收到的來函，還沒清掉的資料照留；共有資料與到期清除不為同時發生的登記加鎖；session、角色與裝置 token 不算（Will 2026-12-25 照建議）。ADR：`docs/adr/2026-12-25-account-erasure-separate-from-deletion.md`。
+- **D14 `payment` 要不要繼續向 `seller` 問店主信箱**（已決 2026-12-25，Will）：拿掉，改由 `payment` 用自己記下的帳號編號問 `identity`；保留的反向 port 從 3 條變 2 條。取代 D1 裡「3 條留在允許清單」的數字。ADR 修訂 3。
 - **D11 被擋下的內容怎麼覆核**（未決；只擋 11b，開工前交簡報）：被擋的內容存在哪、通過後怎麼放行、可接受的延遲。
 - **D5 守門要砍哪些**（未決；不擋其他步驟；需要的事實：步驟 16 的 `gates.csv`）。
 

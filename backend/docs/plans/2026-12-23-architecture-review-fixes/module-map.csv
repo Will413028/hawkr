@@ -169,7 +169,7 @@ port,seller.ProfileProducts,實作者：catalog,,反向要消除,步驟 7：改�
 port,seller.ContentMatch,實作者：contentmatch,,正向但漏登記,步驟 11：改由 moderation 呼叫,match_review.go:125、revoke.go:161
 port,seller.Calendar,實作者：platform/bizcalendar,,platform,不變；治理搬走後由 moderation 注入,measure 用
 port,ordering.Calendar,實作者：platform/bizcalendar,,platform,不變,
-port,payment.Owners,實作者：seller,,反向保留,保留（唯讀：帳戶擁有者）,account/service.go:180，不在交易內
+port,payment.Owners,實作者：seller,,反向要消除,步驟 7-1b：改問 identity（D14）,account/service.go:180，不在交易內
 port,procurement.Sellers,實作者：seller,,正向且已在表,不變,
 port,procurement.Stores,實作者：seller,,正向且已在表,不變,
 port,procurement.Buyers,實作者：buyer,,正向且已在表,不變,
@@ -303,3 +303,16 @@ transaction,seller/internal/purge/purge.go:81,單一交易最多鎖 5 個模組,
 port,seller.ErasableBuyers,實作者：buyer,,正向但漏登記,步驟 7-1a：改讀 buyer.pub_erasable_buyers() 並登記 seller→buyer,步驟 6c 新增
 port,payment.Parties,實作者：buyer、seller,,反向要消除,步驟 7-1b：payment 自己記帳號編號,步驟 6c 新增；買家查詢用不到
 port,delegation.Parties,實作者：buyer、seller,,seller 正向且已在表；buyer 漏登記,步驟 7-1b：只注入店家查詢,規則只宣告帳號與店家
+port,catalog.RecordMissingEvidence,實作者：seller,,正向且已在表,步驟 11：隨來函搬到 moderation 時重新決定,步驟 6c 新增
+port,cart.Parties,實作者：buyer、seller,,正向且已在表,步驟 7-1c：只注入用得到的那一半,步驟 6c 新增
+port,catalog.Parties,實作者：buyer、seller,,正向且已在表,步驟 7-1c：只注入用得到的那一半,步驟 6c 新增
+port,notification.Parties,實作者：buyer、seller,,正向且已在表,步驟 7-1c：只注入用得到的那一半,步驟 6c 新增
+port,coupon.Parties,實作者：buyer、seller,,正向且已在表,不變,步驟 6c 新增
+port,crm.Parties,實作者：buyer、seller,,正向且已在表,不變,步驟 6c 新增
+port,im.Parties,實作者：buyer、seller,,正向且已在表,不變,步驟 6c 新增
+port,moderation.Parties,實作者：buyer、seller,,正向且已在表,不變,步驟 6c 新增
+port,ordering.Parties,實作者：buyer、seller,,正向且已在表,不變,步驟 6c 新增
+port,procurement.Parties,實作者：buyer、seller,,正向且已在表,不變,步驟 6c 新增
+port,review.Parties,實作者：buyer、seller,,正向且已在表,不變,步驟 6c 新增
+port,seller.Parties,實作者：buyer、seller,,seller 是自己；buyer 於步驟 7-1a 登記,不變,步驟 6c 新增
+port,social.Parties,實作者：buyer、seller,,正向且已在表,不變,步驟 6c 新增
