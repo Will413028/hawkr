@@ -104,6 +104,6 @@
 | 4 seller、identity、offboarding | 完成 | CI（`err-text-4-r4`）：backend monolith 51743422121、mutation 51743422066；`/code-review` 1 項已修（欄位名誤改，已補測試） | | `bb39f5164`–`80dddd9c3` |
 | 5 payment、buyer、ordering | 完成 | CI：backend monolith 51629055029、mutation 51629050177（go 全過） | | `854339580`、`d6d4feafb` |
 | 6 其他模組 | 完成 | CI：backend monolith 51639044394、mutation 51639040048；`/code-review` 1 項已修 | reviewqueue、discovery 沒有使用者句，沒有測試與 mutant | `86c68131f`–`f09cd051b` |
-| 7 handler 與 platform | 未開始 | | | |
+| 7 handler 與 platform | 進行中：剩 `httpapi/seller` 的 `payment.go`、`closed_payouts.go` 各一處，改完刪 `rpc.RequiredField` 與允許清單最後兩列 | CI：backend monolith 51756876426、mutation 51749649383、backend characterization 51749649305；`/code-review` 1 項已修（CI 的生成檔檢查路徑） | 剩下兩處等步驟 6e | `307e29f79`–`325e09dee` |
 | 8 website、admin、共用套件 | 完成 | CI：website CI 51636903759、website e2e 51629065551、admin CI 51629070274、API contract 51629074975、mutation 51629050177（兩條存活已補測試，51635922106 通過）；`/code-review` 無發現 | 後台代行工作區的句子留在呈現層，只有中文 | `4bf17bb71`–`28397b040` |
 | 9 收尾 | 未開始 | | | |
