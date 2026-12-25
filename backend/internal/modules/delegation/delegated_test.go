@@ -138,7 +138,7 @@ func TestDelegatedReadRecordsDenialsAndSkipsTheRead(t *testing.T) {
 	} {
 		rec := &recorder{}
 		read := false
-		err := newTestModule(rec, tc.seller).DelegatedRead(t.Context(), tc.c, "", func(context.Context, seller.Store) error { read = true; return nil })
+		err := runDelegatedRead(newTestModule(rec, tc.seller), t.Context(), tc.c, "", func(context.Context, seller.Store) error { read = true; return nil })
 		if denialOf(t, err) != tc.denial || read {
 			t.Errorf("%s：%v（讀取執行 %v），預期 %v 且不執行", name, err, read, tc.denial)
 		}
@@ -148,7 +148,7 @@ func TestDelegatedReadRecordsDenialsAndSkipsTheRead(t *testing.T) {
 	}
 	rec := &recorder{}
 	read := false
-	if err := newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, readMethod, CapabilityPostsRead), "post-9",
+	if err := runDelegatedRead(newTestModule(rec, fixedSeller{store: openStore()}), t.Context(), caller(DelegationActive, readMethod, CapabilityPostsRead), "post-9",
 		func(_ context.Context, st seller.Store) error { read = st.StoreID == 5; return nil }); err != nil || !read || len(rec.got) != 0 {
 		t.Fatalf("成功的讀取：err=%v 讀到店家=%v FAILED 紀錄=%d，預期成功、拿到 session 的店家、沒有失敗紀錄", err, read, len(rec.got))
 	}
@@ -163,7 +163,7 @@ func TestDelegatedReadRecordsAFailedRowNamingTheResource(t *testing.T) {
 	boom := apperr.DeveloperOnly(apperr.KindNotFound, "not found")
 	for name, method := range map[string]DelegatedMethod{"查詢": view, "揭露": reveal} {
 		rec := &recorder{}
-		err := newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, method, CapabilityOrdersRead), "O9",
+		err := runDelegatedRead(newTestModule(rec, fixedSeller{store: openStore()}), t.Context(), caller(DelegationActive, method, CapabilityOrdersRead), "O9",
 			func(context.Context, seller.Store) error { return boom })
 		if !errors.Is(err, boom) || len(rec.recorded) != 0 || len(rec.got) != 1 {
 			t.Fatalf("%s：err=%v 成功稽核=%d FAILED=%d", name, err, len(rec.recorded), len(rec.got))
@@ -173,12 +173,12 @@ func TestDelegatedReadRecordsAFailedRowNamingTheResource(t *testing.T) {
 		}
 	}
 	upload := &recorder{}
-	if err := newTestModule(upload, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, mediaUploadMethod, mediaUploadMethod.Capability), "",
+	if err := runDelegatedRead(newTestModule(upload, fixedSeller{store: openStore()}), t.Context(), caller(DelegationActive, mediaUploadMethod, mediaUploadMethod.Capability), "",
 		func(context.Context, seller.Store) error { return boom }); !errors.Is(err, boom) || len(upload.got) != 0 {
 		t.Fatalf("上傳自己失敗：err=%v FAILED=%+v，預期只記拒絕", err, upload.got)
 	}
 	rec := &recorder{}
-	err := newTestModule(rec, fixedSeller{store: closedStore()}).DelegatedRead(t.Context(), caller(DelegationActive, view, CapabilityOrdersRead), "O9",
+	err := runDelegatedRead(newTestModule(rec, fixedSeller{store: closedStore()}), t.Context(), caller(DelegationActive, view, CapabilityOrdersRead), "O9",
 		func(context.Context, seller.Store) error { return nil })
 	if denialOf(t, err) != DenialStoreClosed || len(rec.got) != 1 || rec.got[0].ResourceID != "O9" {
 		t.Fatalf("店家關閉：err=%v FAILED=%+v", err, rec.got)
@@ -207,7 +207,7 @@ func TestDelegatedWriteRechecksTheStoreBeforeTheWriteAndLeavesTheFailureAuditToT
 	w := DelegatedWrite{RequestID: uuid.New(), ResourceName: "預覽", ResourceID: "r-1"}
 	rec := &recorder{}
 	did := false
-	err := (&Module{seller: fixedSeller{store: closedStore()}, audit: rec, newID: uuid.New}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
+	err := runDelegatedWrite(&Module{seller: fixedSeller{store: closedStore()}, audit: rec, newID: uuid.New}, t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
 		func(context.Context, seller.Store, *delegatedactor.Actor) error { did = true; return nil })
 	if denialOf(t, err) != DenialStoreClosed || did || len(rec.got) != 0 {
 		t.Fatalf("err=%v do=%v FAILED=%d，預期 StoreClosed、do 不執行、稽核交給呼叫端", err, did, len(rec.got))
@@ -218,7 +218,7 @@ func TestDelegatedWriteRechecksSessionAndCapabilityBeforeTheWrite(t *testing.T) 
 	w := DelegatedWrite{RequestID: uuid.New()}
 	rec := &recorder{}
 	did := false
-	err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec, newID: uuid.New}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsRead), w,
+	err := runDelegatedWrite(&Module{seller: fixedSeller{store: openStore()}, audit: rec, newID: uuid.New}, t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsRead), w,
 		func(context.Context, seller.Store, *delegatedactor.Actor) error { did = true; return nil })
 	if denialOf(t, err) != DenialCapabilityDenied || did || len(rec.got) != 0 {
 		t.Fatalf("err=%v do=%v FAILED=%d，預期 CapabilityDenied、do 不執行", err, did, len(rec.got))
@@ -251,7 +251,7 @@ func TestDelegatedWritePassesTheActorAndReturnsThisWritesAuditRow(t *testing.T) 
 	rec := &recorder{}
 	id := uuid.New()
 	called := false
-	err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec, newID: func() uuid.UUID { return id }}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
+	err := runDelegatedWrite(&Module{seller: fixedSeller{store: openStore()}, audit: rec, newID: func() uuid.UUID { return id }}, t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
 		func(_ context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 			called = true
 			rec.ran = true
@@ -273,7 +273,7 @@ func TestDelegatedWritePassesTheActorAndReturnsThisWritesAuditRow(t *testing.T) 
 func TestDelegatedWriteWithoutAnAuditRowIsAnInternalError(t *testing.T) {
 	w := DelegatedWrite{RequestID: uuid.New()}
 	rec := &recorder{noAuditRow: true}
-	err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec, newID: uuid.New}).DelegatedWrite(t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
+	err := runDelegatedWrite(&Module{seller: fixedSeller{store: openStore()}, audit: rec, newID: uuid.New}, t.Context(), caller(DelegationActive, writeMethod, CapabilityPostsWrite), w,
 		func(context.Context, seller.Store, *delegatedactor.Actor) error { rec.ran = true; return nil })
 	if err == nil || apperr.KindOf(err) != apperr.KindInternal {
 		t.Fatalf("err=%v，預期內部錯誤", err)
@@ -308,7 +308,7 @@ func TestDelegatedReadChecksTheSessionAndCapabilityItself(t *testing.T) {
 	} {
 		rec := &recorder{}
 		read := false
-		err := (&Module{seller: fixedSeller{store: openStore()}, audit: rec}).DelegatedRead(t.Context(), tc.c, "", func(context.Context, seller.Store) error { read = true; return nil })
+		err := runDelegatedRead(&Module{seller: fixedSeller{store: openStore()}, audit: rec}, t.Context(), tc.c, "", func(context.Context, seller.Store) error { read = true; return nil })
 		if denialOf(t, err) != tc.denial || read || len(rec.got) != 1 {
 			t.Errorf("%s：err=%v 讀取=%v FAILED=%d", name, err, read, len(rec.got))
 		}
@@ -491,7 +491,7 @@ func TestMediaUploadNeedsItsCapabilityAndLeavesNoSuccessAudit(t *testing.T) {
 		}
 		rec = &recorder{}
 		ran := false
-		err = newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), caller(DelegationActive, mediaUploadMethod, caps...), "",
+		err = runDelegatedRead(newTestModule(rec, fixedSeller{store: openStore()}), t.Context(), caller(DelegationActive, mediaUploadMethod, caps...), "",
 			func(context.Context, seller.Store) error { ran = true; return nil })
 		if denialOf(t, err) != DenialCapabilityDenied || ran || len(rec.got) != 1 {
 			t.Errorf("%s：DelegatedRead err=%v 執行=%v FAILED=%d，預期被拒、不執行、1 列 FAILED", name, err, ran, len(rec.got))
@@ -504,7 +504,7 @@ func TestMediaUploadNeedsItsCapabilityAndLeavesNoSuccessAudit(t *testing.T) {
 	if err := m.AuthorizeDelegated(t.Context(), c); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.DelegatedRead(t.Context(), c, "", func(_ context.Context, st seller.Store) error { ran = st.StoreID == 5; return nil }); err != nil || !ran {
+	if err := runDelegatedRead(m, t.Context(), c, "", func(_ context.Context, st seller.Store) error { ran = st.StoreID == 5; return nil }); err != nil || !ran {
 		t.Fatalf("有能力的上傳：err=%v 執行=%v", err, ran)
 	}
 	if len(rec.got) != 0 || len(rec.recorded) != 0 {
@@ -523,14 +523,14 @@ func TestDelegatedReadAuditsAPIIRevealAndFailsWhenItCannot(t *testing.T) {
 	c := caller(DelegationActive, reveal, CapabilityOrdersRead)
 	read := func(context.Context, seller.Store) error { return nil }
 	rec := &recorder{}
-	if err := newTestModule(rec, fixedSeller{store: openStore()}).DelegatedRead(t.Context(), c, "O1", read); err != nil {
+	if err := runDelegatedRead(newTestModule(rec, fixedSeller{store: openStore()}), t.Context(), c, "O1", read); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.recorded) != 1 || rec.recorded[0].Action != AuditOrderPIIReveal || rec.recorded[0].ResourceID != "O1" {
 		t.Fatalf("a reveal writes one audit row naming the order: %+v", rec.recorded)
 	}
 	m := &Module{seller: fixedSeller{store: openStore()}, audit: failingRecorder{&recorder{}}, newID: uuid.New}
-	if err := m.DelegatedRead(t.Context(), c, "O1", read); err == nil {
+	if err := runDelegatedRead(m, t.Context(), c, "O1", read); err == nil {
 		t.Fatal("a reveal that cannot be audited must fail")
 	}
 }
@@ -621,5 +621,24 @@ func TestSellerRefundLeavesOneAuditRowWithTheReasonAndAmountForADelegateAndNoneF
 	rec = &recorder{}
 	if err := newTestModule(rec, fixedSeller{store: openStore()}).OnSellerRefundIssued(t.Context(), owner); err != nil || len(rec.recorded) != 0 {
 		t.Fatalf("owner: %v, %d rows", err, len(rec.recorded))
+	}
+}
+
+func TestStepsRefuseAZeroTicket(t *testing.T) {
+	rec := &recorder{}
+	m := newTestModule(rec, fixedSeller{store: openStore()})
+	cause := errors.New("boom")
+	for name, err := range map[string]error{
+		"讀取完成": m.CompleteDelegatedRead(t.Context(), DelegatedReadTicket{}),
+		"讀取失敗": m.FailDelegatedRead(t.Context(), DelegatedReadTicket{}, cause),
+		"寫入完成": m.CompleteDelegatedWrite(t.Context(), DelegatedWriteTicket{}),
+		"寫入失敗": m.FailDelegatedWrite(t.Context(), DelegatedWriteTicket{}, cause),
+	} {
+		if !errors.Is(err, errTicketNotIssued) {
+			t.Errorf("%s：err = %v，預期拒絕零值憑據", name, err)
+		}
+	}
+	if len(rec.got) != 0 || len(rec.recorded) != 0 {
+		t.Errorf("零值憑據寫了稽核：FAILED %d、SUCCEEDED %d", len(rec.got), len(rec.recorded))
 	}
 }

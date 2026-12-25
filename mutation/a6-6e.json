@@ -22,8 +22,8 @@
       "id": "seller-ratings-not-from-review",
       "stack": "go",
       "file": "backend/internal/app/discovery.go",
-      "old": "\tseller:    sellerRatings{client: reviews},\n",
-      "new": "\tseller:    sellerRatings{client: nil},\n",
+      "old": "\tseller: sellerRatings{client: reviews},\n",
+      "new": "\tseller: sellerRatings{client: nil},\n",
       "test": "internal/app ^TestRatingPortsShareTheReviewSource$",
       "why": "seller ratings adapter 不再使用 review source 後，共用 review source 的行為測試應失敗。"
     },

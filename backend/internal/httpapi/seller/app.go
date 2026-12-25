@@ -242,7 +242,7 @@ func (h *App) GetMyStoreOpening(ctx context.Context, _ *connect.Request[pb.GetMy
 func (h *App) GetMyStore(ctx context.Context, _ *connect.Request[pb.GetMyStoreRequest]) (*connect.Response[pb.GetMyStoreResponse], error) {
 	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
 		var out *pb.GetMyStoreResponse
-		err := h.runner.DelegatedRead(ctx, c, strconv.FormatInt(c.Session.Target.StoreID, 10), func(ctx context.Context, st model.Store) error {
+		err := httpdelegation.Read(ctx, h.runner, c, strconv.FormatInt(c.Session.Target.StoreID, 10), func(ctx context.Context, st model.Store) error {
 			response, err := h.storeResponse(ctx, st)
 			out = response
 			return err

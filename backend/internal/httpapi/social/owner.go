@@ -198,7 +198,7 @@ func scheduledBy(ctx context.Context) social.ScheduledBy {
 
 func (h *App) read(ctx context.Context, resourceID string, fn func(ctx context.Context, st seller.Store) error) error {
 	if c, ok := delegatedCaller(ctx); ok {
-		return h.runner.DelegatedRead(ctx, c, resourceID, fn)
+		return httpdelegation.Read(ctx, h.runner, c, resourceID, fn)
 	}
 	st, err := h.store(ctx)
 	if err != nil {

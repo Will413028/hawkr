@@ -97,7 +97,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: "delegation", Dir: delegation.Migrations()},
 	))
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	m := content.New(content.Deps{DB: d, Social: noPosts{}, Products: publicProducts{}, Media: &fakeMedia{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	m := content.NewWithPorts(content.Ports{DB: d, Social: noPosts{}, Products: publicProducts{}, Media: &fakeMedia{}, NewID: uuid.NewV7, Now: time.Now, Logger: log})
 	dev, err := identity.NewDevAuth(nil)
 	if err != nil {
 		t.Fatal(err)

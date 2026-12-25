@@ -168,22 +168,36 @@ type fakeDelegated struct {
 	replays  []moddelegation.DelegatedWrite
 }
 
-func (f *fakeDelegated) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, resourceID string, read func(context.Context, seller.Store) error) error {
+func (f *fakeDelegated) BeginDelegatedRead(_ context.Context, c moddelegation.DelegatedCaller, resourceID string) (moddelegation.DelegatedReadTicket, seller.Store, error) {
 	f.calls, f.ids = append(f.calls, c), append(f.ids, resourceID)
-	if err := read(ctx, seller.Store{StoreID: 900}); err != nil {
-		return err
-	}
+	return moddelegation.DelegatedReadTicket{}, seller.Store{StoreID: 900}, nil
+}
+
+func (f *fakeDelegated) CompleteDelegatedRead(context.Context, moddelegation.DelegatedReadTicket) error {
 	return f.auditErr
+}
+
+func (f *fakeDelegated) FailDelegatedRead(context.Context, moddelegation.DelegatedReadTicket, error) error {
+	return nil
 }
 
 func (f *fakeDelegated) CheckDelegated(context.Context, moddelegation.DelegatedCaller) error {
 	return f.deny
 }
 
-func (f *fakeDelegated) DelegatedWrite(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite, do func(context.Context, seller.Store, *delegatedactor.Actor) error) error {
+func (f *fakeDelegated) BeginDelegatedWrite(_ context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite) (moddelegation.DelegatedWriteTicket, seller.Store, *delegatedactor.Actor, error) {
 	f.calls, f.writes = append(f.calls, c), append(f.writes, w)
 	st := seller.Store{StoreID: 900}
-	return do(ctx, st, &delegatedactor.Actor{StoreID: st.StoreID, RequestID: w.RequestID.String()})
+	return moddelegation.DelegatedWriteTicket{}, st, &delegatedactor.Actor{StoreID: st.StoreID, RequestID: w.RequestID.String()}, nil
+}
+
+func (f *fakeDelegated) CompleteDelegatedWrite(context.Context, moddelegation.DelegatedWriteTicket) error {
+	return nil
+}
+
+func (f *fakeDelegated) FailDelegatedWrite(_ context.Context, _ moddelegation.DelegatedWriteTicket, cause error) error {
+	f.failures = append(f.failures, cause)
+	return nil
 }
 
 func (f *fakeDelegated) RecordDelegatedFailure(_ context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, cause error) {

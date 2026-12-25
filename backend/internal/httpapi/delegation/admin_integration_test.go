@@ -90,7 +90,7 @@ func newEnv(t *testing.T) *env {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := identity.New(identity.Deps{DB: d, Events: events.NewBus(), Now: now, Logger: log})
 	e.m = moddelegation.New(moddelegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, DB: d, Events: events.NewBus(), Identity: id, Seller: liveSeller{}, Social: noSchedules{}, NewID: uuid.NewV7, Now: now, Logger: log})
-	e.h = NewAdmin(e.m, idempotency.NewStore(idempotency.Deps{DB: d, Now: now}))
+	e.h = NewAdmin(e.m, d, idempotency.NewStore(idempotency.Deps{DB: d, Now: now}))
 	e.audit = adminaudit.New(d, now)
 	ctx := context.Background()
 	err := d.Pool().QueryRow(ctx, `INSERT INTO identity.admins (access_subject, email) VALUES ($1, $2) RETURNING id`, uuid.NewV7().String(), "ops@hawkr.example").Scan(&e.adminID)
@@ -396,5 +396,24 @@ func TestIncompleteCapabilitiesAreRejectedByTheModuleThroughTheHandler(t *testin
 	label, _ := uitext.Staff().DelegationCapability("PRODUCTS_READ")
 	if err == nil || !strings.Contains(errsentence.Of(err), label.String()) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestAFailedAdminAuditRollsBackTheAction(t *testing.T) {
+	e := newEnv(t)
+	if _, err := e.d.Pool().Exec(e.ctx, `ALTER TABLE adminaudit.records ADD CONSTRAINT records_refused CHECK (false) NOT VALID`); err != nil {
+		t.Fatal(err)
+	}
+	_, err := e.h.GrantAuthorization(e.ctx, req(&adminpb.GrantAuthorizationRequest{
+		RequestId: uuid.New().String(), StoreId: rpc.FormatID(testStore),
+		Source: adminpb.AuthorizationSource_AUTHORIZATION_SOURCE_CONTRACT, SourceReference: "CT-1",
+		Capabilities: []dpb.Capability{dpb.Capability_CAPABILITY_PRODUCTS_READ}, OperationReason: "signed",
+	}))
+	if err == nil || !strings.Contains(err.Error(), "records_refused") {
+		t.Fatalf("err = %v，預期後台稽核寫不進去", err)
+	}
+	var n int
+	if err := e.d.Pool().QueryRow(e.ctx, `SELECT count(*) FROM delegation.seller_delegation_authorizations`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("authorizations = %d, %v，預期稽核失敗時授權一起回滾", n, err)
 	}
 }

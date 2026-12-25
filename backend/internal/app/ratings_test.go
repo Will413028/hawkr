@@ -55,10 +55,6 @@ func TestRatingStatsPropagatesSourceErrors(t *testing.T) {
 func TestRatingPortsShareTheReviewSource(t *testing.T) {
 	src := &fakeRatings{out: map[int64]review.StoreRating{7: {Count: 3, Average: 4.5}}}
 	ports := newAppRatingPorts(src)
-	discoveryStats, err := ports.discovery.StoreRatingStats(t.Context(), []int64{7})
-	if err != nil || discoveryStats[7] != (discovery.RatingStats{Count: 3, Average: 4.5}) {
-		t.Fatalf("discovery rating stats = %v %v", discoveryStats, err)
-	}
 	sellerStats, err := ports.seller.StoreRatingStats(t.Context(), []int64{7})
 	if err != nil || sellerStats[7] != (httpseller.RatingStats{Count: 3, Average: 4.5}) {
 		t.Fatalf("seller rating stats = %v %v", sellerStats, err)
@@ -67,7 +63,7 @@ func TestRatingPortsShareTheReviewSource(t *testing.T) {
 	if err != nil || legacyStats[7] != (sellerserver.RatingStats{Count: 3, Average: 4.5}) {
 		t.Fatalf("legacy rating stats = %v %v", legacyStats, err)
 	}
-	if src.calls != 3 {
-		t.Fatalf("review rating source calls = %d, want 3", src.calls)
+	if src.calls != 2 {
+		t.Fatalf("review rating source calls = %d, want 2", src.calls)
 	}
 }

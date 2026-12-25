@@ -107,11 +107,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 )
 
 type Deps struct {
 	Ready      func(context.Context) error
+	DB         *db.DB
 	Content    *content.Module
 	Buyer      *buyer.Module
 	BuyerPorts httpbuyer.Ports
@@ -527,7 +529,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	add(adminmoderationconnect.NewModerationAdminServiceHandler(httpmoderation.NewAdmin(deps.Moderation, httpmoderation.EvidenceOwners{
 		Social: deps.Social, Buyer: deps.Buyer, Review: deps.Review, IM: deps.IM,
 	}), opts...))
-	add(admindelegationconnect.NewDelegationAdminServiceHandler(httpdelegation.NewAdmin(deps.Delegation, deps.Idempotency), opts...))
+	add(admindelegationconnect.NewDelegationAdminServiceHandler(httpdelegation.NewAdmin(deps.Delegation, deps.DB, deps.Idempotency), opts...))
 	add(delegationv1alpha1connect.NewDelegationAppServiceHandler(httpdelegation.NewApp(deps.Delegation, deps.Seller), opts...))
 	add(adminnotificationconnect.NewNotificationAdminServiceHandler(httpnotification.NewAdmin(deps.Notification), opts...))
 	socialAdmin, err := httpsocial.NewAdmin(deps.Social, deps.Moderation, deps.Images)

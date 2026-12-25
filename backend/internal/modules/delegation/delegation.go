@@ -526,10 +526,6 @@ func (m *Module) RecordAdminAction(ctx context.Context, e adminaudit.Entry) erro
 	return m.adminAudit.Record(ctx, e)
 }
 
-func (m *Module) InTx(ctx context.Context, fn func(ctx context.Context) error) error {
-	return m.db.InTx(ctx, fn)
-}
-
 func newAdminAudit(d Deps) *adminaudit.Log {
 	if d.DB == nil || d.Now == nil {
 		return nil

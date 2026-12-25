@@ -84,19 +84,35 @@ type fakeRunner struct {
 	capability moddelegation.Capability
 }
 
-func (f *fakeRunner) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, resourceID string, read func(context.Context, seller.Store) error) error {
+func (f *fakeRunner) BeginDelegatedRead(_ context.Context, c moddelegation.DelegatedCaller, resourceID string) (moddelegation.DelegatedReadTicket, seller.Store, error) {
 	f.readID = resourceID
-	return read(ctx, seller.Store{StoreID: c.Session.Target.StoreID})
+	return moddelegation.DelegatedReadTicket{}, seller.Store{StoreID: c.Session.Target.StoreID}, nil
 }
 
-func (f *fakeRunner) DelegatedWrite(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite,
-	do func(context.Context, seller.Store, *delegatedactor.Actor) error) error {
+func (f *fakeRunner) CompleteDelegatedRead(context.Context, moddelegation.DelegatedReadTicket) error {
+	return nil
+}
+
+func (f *fakeRunner) FailDelegatedRead(context.Context, moddelegation.DelegatedReadTicket, error) error {
+	return nil
+}
+
+func (f *fakeRunner) BeginDelegatedWrite(_ context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite) (moddelegation.DelegatedWriteTicket, seller.Store, *delegatedactor.Actor, error) {
 	f.write, f.action, f.capability = w, c.Method.Action, c.Method.Capability
 	st := seller.Store{StoreID: c.Session.Target.StoreID}
 	if f.deny != nil {
-		return f.deny
+		return moddelegation.DelegatedWriteTicket{}, seller.Store{}, nil, f.deny
 	}
-	return do(ctx, st, &delegatedactor.Actor{SessionID: c.Session.ID, StoreID: st.StoreID})
+	return moddelegation.DelegatedWriteTicket{}, st, &delegatedactor.Actor{SessionID: c.Session.ID, StoreID: st.StoreID}, nil
+}
+
+func (f *fakeRunner) CompleteDelegatedWrite(context.Context, moddelegation.DelegatedWriteTicket) error {
+	return nil
+}
+
+func (f *fakeRunner) FailDelegatedWrite(_ context.Context, _ moddelegation.DelegatedWriteTicket, cause error) error {
+	f.failures = append(f.failures, cause)
+	return nil
 }
 
 func (f *fakeRunner) CheckDelegated(context.Context, moddelegation.DelegatedCaller) error { return nil }

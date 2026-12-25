@@ -95,7 +95,7 @@ func delegatedScope(c moddelegation.DelegatedCaller, st seller.Store, actor *del
 
 func (h *App) read(ctx context.Context, procedure, resourceID string, fn func(ctx context.Context, s scope) error) error {
 	if c, ok := delegatedCaller(ctx); ok {
-		return h.runner.DelegatedRead(ctx, c, resourceID, func(ctx context.Context, st seller.Store) error {
+		return httpdelegation.Read(ctx, h.runner, c, resourceID, func(ctx context.Context, st seller.Store) error {
 			return fn(ctx, delegatedScope(c, st, nil))
 		})
 	}

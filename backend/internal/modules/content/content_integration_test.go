@@ -145,7 +145,7 @@ func setup(t *testing.T) *fixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "content", Dir: content.Migrations()}))
 	f := &fixture{social: &fakeSocial{readable: map[uuid.UUID]bool{}}, products: &fakeProducts{public: map[uuid.UUID]bool{publicProduct: true}}, db: d, media: &fakeMedia{}, now: time.Date(2026, 9, 25, 12, 0, 0, 0, time.UTC), newID: uuid.NewV7}
-	f.m = content.New(content.Deps{
+	f.m = content.NewWithPorts(content.Ports{
 		DB:       d,
 		Social:   f.social,
 		Products: f.products,

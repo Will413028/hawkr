@@ -449,7 +449,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}
-	discoveryModule := newDiscovery(d, orderReads, catalogModule, ratingPorts.discovery.client, sellerModule, audit, log)
+	discoveryModule := newDiscovery(d, orderReads, catalogModule, reviewModule, sellerModule, audit, log)
 	gateway, err := gatewayproxy.New(gatewayURL, func(ctx context.Context) (gatewayproxy.Caller, bool) {
 		p, ok := rpc.PrincipalFrom(ctx)
 		return gatewayproxy.Caller{Principal: p}, ok
@@ -464,6 +464,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	assistantModule = assistant.New(assistant.Deps{DB: d, LLM: options.newLLMModel(llm.Assistant, llmConfig, log).LLM(), Orders: assistantOrders{orders: orderReads, stores: sellerModule}, Buyers: buyerModule, Now: time.Now})
 
 	handlerDeps := httpapi.Deps{
+		DB:           d,
 		Assistant:    assistantModule,
 		ImageAI:      imageAIModule,
 		Ready:        d.Ping,
@@ -906,13 +907,12 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, log)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orderReads, log)
-	ratingPorts := newAppRatingPorts(reviewModule)
 	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orderReads, log)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
 	delegationDeps.Social = socialModule
 	del := newDelegation(bus, delegationDeps)
 	idem := newIdempotency(d)
-	discoveryModule := newDiscovery(d, orderReads, catalogModule, ratingPorts.discovery.client, sellerModule, audit, log)
+	discoveryModule := newDiscovery(d, orderReads, catalogModule, reviewModule, sellerModule, audit, log)
 	deletion := offboarding.New(offboarding.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Orders: orderReads, Ordering: orderingModule, Events: bus, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log})
 	moderationModule := newModerationRetention(d, jc, buyerModule, sellerModule, log)
 	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, llm.DisabledImage().Generator(), med, log)

@@ -62,7 +62,7 @@ func (f *fixture) writeProduct(c DelegatedCaller, w DelegatedWrite,
 	do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (catalog.Product, error)) (wroteProduct, error) {
 	ctx := context.Background()
 	var out wroteProduct
-	err := f.m.DelegatedWrite(ctx, c, w, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
+	err := runDelegatedWrite(f.m, ctx, c, w, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 		out.AuditLogID = actor.AuditID
 		p, err := do(ctx, st, actor)
 		out.Product = p
@@ -111,7 +111,7 @@ func (f *fixture) batchUnpublish(c DelegatedCaller, op uuid.UUID, items []catalo
 	slices.SortFunc(sorted, func(a, b catalog.VersionedProduct) int { return a.ProductID.Compare(b.ProductID) })
 	w := DelegatedWrite{RequestID: op, ResourceName: BatchResourceName(len(items))}
 	var auditID uuid.UUID
-	err := f.m.DelegatedWrite(context.Background(), c, w,
+	err := runDelegatedWrite(f.m, context.Background(), c, w,
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 			auditID = actor.AuditID
 			_, err := f.catalog.UnpublishProducts(ctx, st.StoreID, items, actor)

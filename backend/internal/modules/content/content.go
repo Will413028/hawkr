@@ -8,9 +8,12 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/appversion"
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/banner"
 	"github.com/Will413028/hawkr/backend/internal/modules/content/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
@@ -28,9 +31,24 @@ func Migrations() fs.FS {
 type Deps struct {
 	DB *db.DB
 
-	Social Social
+	Social *social.Module
 
-	Products Products
+	Products *catalog.Module
+
+	Media *media.Module
+
+	NewID func() uuid.UUID
+
+	Now    func() time.Time
+	Logger *slog.Logger
+}
+
+type ports struct {
+	DB *db.DB
+
+	Social banner.Social
+
+	Products banner.Products
 
 	Media model.Media
 
@@ -39,10 +57,6 @@ type Deps struct {
 	Now    func() time.Time
 	Logger *slog.Logger
 }
-
-type Social = banner.Social
-
-type Products = banner.Products
 
 type BannerActionType = model.BannerActionType
 type BannerAction = model.BannerAction
@@ -71,7 +85,23 @@ type Module struct {
 	appversion *appversion.Service
 }
 
-func New(d Deps) *Module {
+func New(d Deps) *Module { return newModule(portsOf(d)) }
+
+func portsOf(d Deps) ports {
+	p := ports{DB: d.DB, NewID: d.NewID, Now: d.Now, Logger: d.Logger}
+	if d.Social != nil {
+		p.Social = d.Social
+	}
+	if d.Products != nil {
+		p.Products = d.Products
+	}
+	if d.Media != nil {
+		p.Media = d.Media
+	}
+	return p
+}
+
+func newModule(d ports) *Module {
 	if d.Social == nil {
 		panic("content：缺 Social")
 	}

@@ -13,7 +13,7 @@ var methodStorefrontRead = DelegatedMethod{Capability: CapabilityStorefrontRead,
 
 func (f *fixture) readStorefront(c DelegatedCaller) (seller.Store, error) {
 	var out seller.Store
-	err := f.m.DelegatedRead(context.Background(), c, "", func(_ context.Context, st seller.Store) error {
+	err := runDelegatedRead(f.m, context.Background(), c, "", func(_ context.Context, st seller.Store) error {
 		out = st
 		return nil
 	})

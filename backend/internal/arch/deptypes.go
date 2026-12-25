@@ -94,7 +94,7 @@ var DependencyTypeExceptions = []DependencyException{
 var PlatformModules = []string{"preservation", "contentmatch"}
 
 var UnconvertedModules = []string{
-	"assistant", "content", "delegation", "discovery", "imageai",
+	"assistant", "delegation", "imageai",
 	"moderation", "notification", "offboarding", "procurement", "social",
 }
 
@@ -106,14 +106,19 @@ var TestPortsUsers = []string{
 	"internal/httpapi/cart/characterization/monolith_integration_test.go",
 	"internal/httpapi/catalog/catalogtest/catalogtest.go",
 	"internal/httpapi/catalog/characterization/monolith_integration_test.go",
+	"internal/httpapi/content/content_integration_test.go",
+	"internal/httpapi/discovery/home_integration_test.go",
 	"internal/httpapi/ordering/characterization/monolith_integration_test.go",
 	"internal/modules/buyer/buyer_integration_test.go",
 	"internal/modules/cart/cart_integration_test.go",
+	"internal/modules/content/content_integration_test.go",
+	"internal/modules/content/media_integration_test.go",
 	"internal/modules/coupon/coupon_integration_test.go",
 	"internal/modules/coupon/expiry_integration_test.go",
 	"internal/modules/coupon/retry_integration_test.go",
 	"internal/modules/crm/fixture_integration_test.go",
 	"internal/modules/delegation/delegation_integration_test.go",
+	"internal/modules/discovery/discovery_integration_test.go",
 	"internal/modules/im/fixture_integration_test.go",
 	"internal/modules/im/realtime_helpers_integration_test.go",
 	"internal/modules/moderation/fixture_integration_test.go",

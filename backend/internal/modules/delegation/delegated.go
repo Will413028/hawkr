@@ -2,6 +2,7 @@ package delegation
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -66,7 +67,26 @@ func (m *Module) AuthorizeDelegated(ctx context.Context, c DelegatedCaller) erro
 	return err
 }
 
-func (m *Module) DelegatedRead(ctx context.Context, c DelegatedCaller, resourceID string, read func(ctx context.Context, st seller.Store) error) error {
+type DelegatedReadTicket struct {
+	issued     bool
+	caller     DelegatedCaller
+	resourceID string
+}
+
+type DelegatedWriteTicket struct {
+	issued  bool
+	caller  DelegatedCaller
+	write   DelegatedWrite
+	auditID uuid.UUID
+}
+
+var errTicketNotIssued = errors.New("delegation：代行憑據不是由開始步驟產生的")
+
+func auditsRead(c DelegatedCaller) bool {
+	return c.Method.Action.IsRead() || c.Method.Action == model.AuditOrderPIIReveal
+}
+
+func (m *Module) BeginDelegatedRead(ctx context.Context, c DelegatedCaller, resourceID string) (DelegatedReadTicket, seller.Store, error) {
 	err := model.CheckSession(ctx, c.Session, c.Method.Capability)
 	var st seller.Store
 	if err == nil {
@@ -74,19 +94,29 @@ func (m *Module) DelegatedRead(ctx context.Context, c DelegatedCaller, resourceI
 	}
 	if err != nil {
 		m.recordFailure(ctx, c, DelegatedWrite{ResourceID: resourceID}, err)
-		return err
+		return DelegatedReadTicket{}, seller.Store{}, err
 	}
-	audited := c.Method.Action.IsRead() || c.Method.Action == model.AuditOrderPIIReveal
-	if err := read(ctx, st); err != nil {
-		if audited {
-			m.recordFailure(ctx, c, DelegatedWrite{ResourceID: resourceID}, err)
-		}
-		return err
+	return DelegatedReadTicket{issued: true, caller: c, resourceID: resourceID}, st, nil
+}
+
+func (m *Module) CompleteDelegatedRead(ctx context.Context, t DelegatedReadTicket) error {
+	if !t.issued {
+		return errTicketNotIssued
 	}
-	if !audited {
+	if !auditsRead(t.caller) {
 		return nil
 	}
-	return m.recordRead(ctx, c, resourceID)
+	return m.recordRead(ctx, t.caller, t.resourceID)
+}
+
+func (m *Module) FailDelegatedRead(ctx context.Context, t DelegatedReadTicket, cause error) error {
+	if !t.issued {
+		return errTicketNotIssued
+	}
+	if auditsRead(t.caller) {
+		m.recordFailure(ctx, t.caller, DelegatedWrite{ResourceID: t.resourceID}, cause)
+	}
+	return nil
 }
 
 func (m *Module) recordRead(ctx context.Context, c DelegatedCaller, resourceID string) error {
@@ -113,26 +143,38 @@ func (m *Module) CheckDelegated(ctx context.Context, c DelegatedCaller) error {
 	return err
 }
 
-func (m *Module) DelegatedWrite(ctx context.Context, c DelegatedCaller, w DelegatedWrite, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) error {
+func (m *Module) BeginDelegatedWrite(ctx context.Context, c DelegatedCaller, w DelegatedWrite) (DelegatedWriteTicket, seller.Store, *delegatedactor.Actor, error) {
 	if err := model.CheckSession(ctx, c.Session, c.Method.Capability); err != nil {
-		return err
+		return DelegatedWriteTicket{}, seller.Store{}, nil, err
 	}
 	st, err := m.operableStore(ctx, c.Session.Target.StoreID)
 	if err != nil {
-		return err
+		return DelegatedWriteTicket{}, seller.Store{}, nil, err
 	}
 	in := auditInput(c, w)
 	in.AuditID = m.newID()
-	if err := do(ctx, st, actorOf(in, c)); err != nil {
-		return err
+	return DelegatedWriteTicket{issued: true, caller: c, write: w, auditID: in.AuditID}, st, actorOf(in, c), nil
+}
+
+func (m *Module) CompleteDelegatedWrite(ctx context.Context, t DelegatedWriteTicket) error {
+	if !t.issued {
+		return errTicketNotIssued
 	}
-	found, err := m.audit.SucceededOperationExists(ctx, in.AuditID)
+	found, err := m.audit.SucceededOperationExists(ctx, t.auditID)
 	if err != nil {
 		return err
 	}
 	if !found {
-		return fmt.Errorf("delegation：代行寫入 %s 成功，卻沒有稽核列（不變式被破壞：資源模組沒發事件？）", in.RequestID)
+		return fmt.Errorf("delegation：代行寫入 %s 成功，卻沒有稽核列（不變式被破壞：資源模組沒發事件？）", t.write.RequestID.String())
 	}
+	return nil
+}
+
+func (m *Module) FailDelegatedWrite(ctx context.Context, t DelegatedWriteTicket, cause error) error {
+	if !t.issued {
+		return errTicketNotIssued
+	}
+	m.recordFailure(ctx, t.caller, t.write, cause)
 	return nil
 }
 

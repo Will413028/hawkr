@@ -30,25 +30,9 @@ const (
 )
 
 type fakeSessions struct {
-	sessions  map[string]moddelegation.DelegationSession
-	denied    []moddelegation.DelegatedMethod
-	touched   []uuid.UUID
-	storeErr  error
-	reads     int
-	readStore int64
-}
-
-func (f *fakeSessions) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, _ string, read func(context.Context, seller.Store) error) error {
-	if f.storeErr != nil {
-		f.denied = append(f.denied, c.Method)
-		return f.storeErr
-	}
-	f.reads++
-	id := c.Session.Target.StoreID
-	if f.readStore != 0 {
-		id = f.readStore
-	}
-	return read(ctx, seller.Store{StoreID: id})
+	sessions map[string]moddelegation.DelegationSession
+	denied   []moddelegation.DelegatedMethod
+	touched  []uuid.UUID
 }
 
 func (f *fakeSessions) TouchDelegation(_ context.Context, id uuid.UUID) error {
@@ -81,12 +65,20 @@ type fakeRunner struct {
 	err   error
 }
 
-func (f *fakeRunner) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, _ string, read func(context.Context, seller.Store) error) error {
+func (f *fakeRunner) BeginDelegatedRead(_ context.Context, c moddelegation.DelegatedCaller, _ string) (moddelegation.DelegatedReadTicket, seller.Store, error) {
 	f.reads++
 	if f.err != nil {
-		return f.err
+		return moddelegation.DelegatedReadTicket{}, seller.Store{}, f.err
 	}
-	return read(ctx, seller.Store{StoreID: c.Session.Target.StoreID})
+	return moddelegation.DelegatedReadTicket{}, seller.Store{StoreID: c.Session.Target.StoreID}, nil
+}
+
+func (f *fakeRunner) CompleteDelegatedRead(context.Context, moddelegation.DelegatedReadTicket) error {
+	return nil
+}
+
+func (f *fakeRunner) FailDelegatedRead(context.Context, moddelegation.DelegatedReadTicket, error) error {
+	return nil
 }
 
 type fakeBegin struct {

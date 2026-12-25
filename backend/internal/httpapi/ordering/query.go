@@ -270,7 +270,7 @@ func (h *App) GetOrderStatusCounts(ctx context.Context, _ *connect.Request[pb.Ge
 
 func (h *App) sellerRead(ctx context.Context, resourceID string, fn func(ctx context.Context, storeID int64, delegated bool) error) error {
 	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
-		return h.delegated.DelegatedRead(ctx, c, resourceID, func(ctx context.Context, st seller.Store) error {
+		return httpdelegation.Read(ctx, h.delegated, c, resourceID, func(ctx context.Context, st seller.Store) error {
 			return fn(ctx, st.StoreID, true)
 		})
 	}

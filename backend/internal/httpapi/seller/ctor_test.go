@@ -117,26 +117,43 @@ type delegationRunner struct {
 	replays  int
 }
 
-func (r *delegationRunner) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, resourceID string, read func(context.Context, model.Store) error) error {
+func (r *delegationRunner) BeginDelegatedRead(_ context.Context, c moddelegation.DelegatedCaller, resourceID string) (moddelegation.DelegatedReadTicket, model.Store, error) {
 	r.readIDs = append(r.readIDs, resourceID)
 	if r.denied != nil {
-		return r.denied
+		return moddelegation.DelegatedReadTicket{}, model.Store{}, r.denied
 	}
 	st := r.store
 	st.StoreID = c.Session.Target.StoreID
-	return read(ctx, st)
+	return moddelegation.DelegatedReadTicket{}, st, nil
+}
+
+func (r *delegationRunner) CompleteDelegatedRead(context.Context, moddelegation.DelegatedReadTicket) error {
+	return nil
+}
+
+func (r *delegationRunner) FailDelegatedRead(context.Context, moddelegation.DelegatedReadTicket, error) error {
+	return nil
 }
 
 func (r *delegationRunner) CheckDelegated(context.Context, moddelegation.DelegatedCaller) error {
 	return nil
 }
 
-func (r *delegationRunner) DelegatedWrite(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite, do func(context.Context, model.Store, *delegatedactor.Actor) error) error {
+func (r *delegationRunner) BeginDelegatedWrite(_ context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite) (moddelegation.DelegatedWriteTicket, model.Store, *delegatedactor.Actor, error) {
 	r.writes = append(r.writes, w)
 	st := r.store
 	st.StoreID = c.Session.Target.StoreID
 	actor := &delegatedactor.Actor{SessionID: c.Session.ID, AdminID: c.Session.Actor.AdminID, StoreID: st.StoreID, RequestID: w.RequestID.String()}
-	return do(ctx, st, actor)
+	return moddelegation.DelegatedWriteTicket{}, st, actor, nil
+}
+
+func (r *delegationRunner) CompleteDelegatedWrite(context.Context, moddelegation.DelegatedWriteTicket) error {
+	return nil
+}
+
+func (r *delegationRunner) FailDelegatedWrite(_ context.Context, _ moddelegation.DelegatedWriteTicket, cause error) error {
+	r.failures = append(r.failures, cause)
+	return nil
 }
 
 func (r *delegationRunner) RecordDelegatedFailure(_ context.Context, _ moddelegation.DelegatedCaller, _ moddelegation.DelegatedWrite, cause error) {

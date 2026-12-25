@@ -128,25 +128,41 @@ func (f *fakeIdem) Run(ctx context.Context, key idempotency.Key, _ []byte, _ ide
 	return idempotency.Result{Response: out}, nil
 }
 
-func (f *fakeRunner) DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, resourceID string, read func(context.Context, seller.Store) error) error {
+func (f *fakeRunner) BeginDelegatedRead(_ context.Context, c moddelegation.DelegatedCaller, resourceID string) (moddelegation.DelegatedReadTicket, seller.Store, error) {
 	f.calls = append(f.calls, "read:"+string(c.Method.Action))
 	f.caller = c
 	f.readID = resourceID
 	if f.err != nil {
-		return f.err
+		return moddelegation.DelegatedReadTicket{}, seller.Store{}, f.err
 	}
-	return read(ctx, seller.Store{StoreID: c.Session.Target.StoreID})
+	return moddelegation.DelegatedReadTicket{}, seller.Store{StoreID: c.Session.Target.StoreID}, nil
 }
 
-func (f *fakeRunner) DelegatedWrite(ctx context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite,
-	do func(context.Context, seller.Store, *delegatedactor.Actor) error) error {
+func (f *fakeRunner) CompleteDelegatedRead(context.Context, moddelegation.DelegatedReadTicket) error {
+	return nil
+}
+
+func (f *fakeRunner) FailDelegatedRead(context.Context, moddelegation.DelegatedReadTicket, error) error {
+	return nil
+}
+
+func (f *fakeRunner) BeginDelegatedWrite(_ context.Context, c moddelegation.DelegatedCaller, w moddelegation.DelegatedWrite) (moddelegation.DelegatedWriteTicket, seller.Store, *delegatedactor.Actor, error) {
 	f.calls = append(f.calls, "write:"+string(c.Method.Action))
 	f.caller, f.write = c, w
 	if f.err != nil {
-		return f.err
+		return moddelegation.DelegatedWriteTicket{}, seller.Store{}, nil, f.err
 	}
 	st := seller.Store{StoreID: c.Session.Target.StoreID}
-	return do(ctx, st, &delegatedactor.Actor{SessionID: c.Session.ID, StoreID: st.StoreID})
+	return moddelegation.DelegatedWriteTicket{}, st, &delegatedactor.Actor{SessionID: c.Session.ID, StoreID: st.StoreID}, nil
+}
+
+func (f *fakeRunner) CompleteDelegatedWrite(context.Context, moddelegation.DelegatedWriteTicket) error {
+	return nil
+}
+
+func (f *fakeRunner) FailDelegatedWrite(_ context.Context, _ moddelegation.DelegatedWriteTicket, cause error) error {
+	f.failures = append(f.failures, cause)
+	return nil
 }
 
 type fakePosts struct {

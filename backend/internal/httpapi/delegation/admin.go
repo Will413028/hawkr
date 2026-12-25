@@ -16,11 +16,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 )
 
 type Governance interface {
-	InTx(ctx context.Context, fn func(ctx context.Context) error) error
 	RecordAdminAction(ctx context.Context, e adminaudit.Entry) error
 	DelegationPreflight(ctx context.Context, in moddelegation.DelegationPreflightInput) (moddelegation.DelegationPreflight, error)
 	StartDelegation(ctx context.Context, in moddelegation.StartDelegationInput) (moddelegation.StartedDelegation, error)
@@ -40,13 +40,14 @@ type Governance interface {
 
 type Admin struct {
 	m    Governance
+	db   *db.DB
 	idem rpc.IdempotencyStore
 }
 
 var _ delegationv1alpha1connect.DelegationAdminServiceHandler = (*Admin)(nil)
 
-func NewAdmin(m Governance, idem rpc.IdempotencyStore) *Admin {
-	return &Admin{m: m, idem: idem}
+func NewAdmin(m Governance, d *db.DB, idem rpc.IdempotencyStore) *Admin {
+	return &Admin{m: m, db: d, idem: idem}
 }
 
 func idempotentWrite[Resp proto.Message](ctx context.Context, h *Admin, procedure string, adminID, storeID int64, requestID *uuid.UUID, msg proto.Message, newResp func() Resp, fn func(ctx context.Context) (Resp, error)) (Resp, error) {
@@ -64,7 +65,7 @@ func actorScoped(procedure string, adminID int64) string {
 }
 
 func (h *Admin) audited(ctx context.Context, procedure string, adminID int64, targetType, targetID string, detail map[string]any, fn func(ctx context.Context) error) error {
-	return h.m.InTx(ctx, func(ctx context.Context) error {
+	return h.db.InTx(ctx, func(ctx context.Context) error {
 		if err := fn(ctx); err != nil {
 			return err
 		}

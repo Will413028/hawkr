@@ -9,9 +9,13 @@ import (
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery/internal/home"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/discovery/internal/ranking"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
@@ -28,12 +32,23 @@ func Migrations() fs.FS {
 }
 
 type Deps struct {
+	DB       *db.DB
+	Orders   *ordering.Reader
+	Products *catalog.Module
+	Reviews  *review.Module
+	Stores   *seller.Module
+	Audit    *adminaudit.Log
+	Now      func() time.Time
+	Logger   *slog.Logger
+}
+
+type ports struct {
 	DB          *db.DB
-	Orders      Orders
-	Products    Products
-	Reviews     Reviews
-	Stores      Stores
-	Collections Collections
+	Orders      ranking.Orders
+	Products    ranking.Products
+	Reviews     ranking.Reviews
+	Stores      ranking.Stores
+	Collections home.Collections
 	Audit       *adminaudit.Log
 	Now         func() time.Time
 	Logger      *slog.Logger
@@ -44,7 +59,27 @@ type Module struct {
 	home    *home.Service
 }
 
-func New(d Deps) *Module {
+func New(d Deps) *Module { return newModule(portsOf(d)) }
+
+func portsOf(d Deps) ports {
+	p := ports{DB: d.DB, Audit: d.Audit, Now: d.Now, Logger: d.Logger}
+	if d.Orders != nil {
+		p.Orders = discoveryOrders{d.Orders}
+	}
+	if d.Products != nil {
+		p.Products = d.Products
+		p.Collections = discoveryCollections{d.Products}
+	}
+	if d.Reviews != nil {
+		p.Reviews = discoveryReviews{d.Reviews}
+	}
+	if d.Stores != nil {
+		p.Stores = d.Stores
+	}
+	return p
+}
+
+func newModule(d ports) *Module {
 	if d.DB == nil || d.Orders == nil || d.Products == nil || d.Reviews == nil || d.Stores == nil || d.Collections == nil || d.Audit == nil {
 		panic("discovery: missing dependency")
 	}

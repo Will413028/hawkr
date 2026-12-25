@@ -26,7 +26,7 @@ var (
 
 func (f *fixture) delegatedDo(c DelegatedCaller, op uuid.UUID, id uuid.UUID, do func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error) error {
 	w := DelegatedWrite{RequestID: op, ResourceID: id.String()}
-	err := f.m.DelegatedWrite(context.Background(), c, w,
+	err := runDelegatedWrite(f.m, context.Background(), c, w,
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 			return handlerErr(do(ctx, st, actor))
 		})
@@ -208,7 +208,7 @@ func TestReplayAuditRowsCarryTheFirstAttemptsResourceAndBatchItems(t *testing.T)
 	adjustCall := f.caller(t, o, methodProductStockAdjust)
 	adjustOp := f.op("補貨")
 	adjustWrite := DelegatedWrite{RequestID: adjustOp}
-	if err := f.m.DelegatedWrite(ctx, adjustCall, adjustWrite, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
+	if err := runDelegatedWrite(f.m, ctx, adjustCall, adjustWrite, func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) error {
 		return f.catalog.AdjustStock(ctx, st.StoreID, a.Skus[0].ID, 3, actor)
 	}); err != nil {
 		t.Fatal(err)

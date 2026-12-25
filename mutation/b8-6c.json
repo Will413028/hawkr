@@ -22,8 +22,8 @@
    "id": "recipient-reveal-not-audited",
    "stack": "go",
    "file": "backend/internal/modules/delegation/delegated.go",
-   "old": "audited := c.Method.Action.IsRead() || c.Method.Action == model.AuditOrderPIIReveal",
-   "new": "audited := c.Method.Action.IsRead()",
+   "old": "return c.Method.Action.IsRead() || c.Method.Action == model.AuditOrderPIIReveal",
+   "new": "return c.Method.Action.IsRead()",
    "test": "internal/modules/delegation ^TestDelegatedReadAuditsAPIIRevealAndFailsWhenItCannot$",
    "why": "代行揭露收件人不寫稽核。"
   },
@@ -58,8 +58,8 @@
    "id": "delegated-read-failure-not-audited",
    "stack": "go",
    "file": "backend/internal/modules/delegation/delegated.go",
-   "old": "if audited {\n\t\t\tm.recordFailure(",
-   "new": "if !audited {\n\t\t\tm.recordFailure(",
+   "old": "if auditsRead(t.caller) {\n\t\tm.recordFailure(",
+   "new": "if !auditsRead(t.caller) {\n\t\tm.recordFailure(",
    "test": "internal/modules/delegation ^TestDelegatedReadRecordsAFailedRowNamingTheResource$",
    "why": "代行讀取失敗（含查別家店的訂單）不留稽核。"
   }

@@ -104,7 +104,7 @@ func homeHTTPFixture(t *testing.T) (*catalogtest.World, *discoverymod.Module, *h
 	if err != nil {
 		t.Fatal(err)
 	}
-	homeModule := discoverymod.New(discoverymod.Deps{
+	homeModule := discoverymod.NewWithPorts(discoverymod.Ports{
 		DB: d, Orders: emptyDiscoveryOrders{}, Products: emptyDiscoveryProducts{}, Reviews: emptyDiscoveryReviews{}, Stores: emptyDiscoveryStores{},
 		Collections: homeCatalogCollections{module: w.Module}, Audit: adminaudit.New(d, w.Now), Now: w.Now,
 	})

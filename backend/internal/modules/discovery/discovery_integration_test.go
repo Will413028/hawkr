@@ -224,7 +224,7 @@ func newFixture(t *testing.T) *fixture {
 	f := newFakes()
 	collections := &collectionReader{exists: map[uuid.UUID]bool{}}
 	x := &fixture{d: d, f: f, collections: collections, logs: &logCapture{}, now: clock}
-	x.module = New(Deps{
+	x.module = NewWithPorts(Ports{
 		DB: d, Orders: f, Products: f, Reviews: f, Stores: f,
 		Collections: collections, Audit: adminaudit.New(d, x.clock),
 		Now: x.clock, Logger: slog.New(x.logs),

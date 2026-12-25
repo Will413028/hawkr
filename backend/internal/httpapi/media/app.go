@@ -45,26 +45,22 @@ var DelegatedDeclaration = httpdelegation.Declaration{
 	},
 }
 
-type DelegationReader interface {
-	DelegatedRead(ctx context.Context, c moddelegation.DelegatedCaller, resourceID string, read func(ctx context.Context, st seller.Store) error) error
-}
-
 type App struct {
 	uploads Uploads
-	runner  DelegationReader
+	runner  httpdelegation.ReadRunner
 	log     *slog.Logger
 }
 
 var _ mediav1alpha1connect.MediaAppServiceHandler = (*App)(nil)
 
-func NewApp(m *media.Module, runner DelegationReader, log *slog.Logger) *App {
+func NewApp(m *media.Module, runner httpdelegation.ReadRunner, log *slog.Logger) *App {
 	if m == nil {
 		return newApp(nil, runner, log)
 	}
 	return newApp(m, runner, log)
 }
 
-func newApp(uploads Uploads, runner DelegationReader, log *slog.Logger) *App {
+func newApp(uploads Uploads, runner httpdelegation.ReadRunner, log *slog.Logger) *App {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
@@ -73,7 +69,7 @@ func newApp(uploads Uploads, runner DelegationReader, log *slog.Logger) *App {
 
 func (h *App) withUploader(ctx context.Context, fn func(ctx context.Context, u media.Uploader, uploads Uploads) error) error {
 	if c, err := httpdelegation.CallerFrom(ctx); err == nil {
-		return h.runner.DelegatedRead(ctx, c, "", func(ctx context.Context, st seller.Store) error {
+		return httpdelegation.Read(ctx, h.runner, c, "", func(ctx context.Context, st seller.Store) error {
 			if h.uploads == nil {
 				return rpc.DeveloperError(connect.CodeUnavailable, "the media module is not wired")
 			}

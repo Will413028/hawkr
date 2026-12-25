@@ -2,10 +2,8 @@ package app
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"time"
-	"uuid"
 
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -17,36 +15,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
-func newDiscovery(d *db.DB, orders *ordering.Reader, products *catalog.Module, reviews storeRatings, sellers *seller.Module, audit *adminaudit.Log, log *slog.Logger) *discovery.Module {
+func newDiscovery(d *db.DB, orders *ordering.Reader, products *catalog.Module, reviews *review.Module, sellers *seller.Module, audit *adminaudit.Log, log *slog.Logger) *discovery.Module {
 	return discovery.New(discovery.Deps{
-		DB: d, Orders: discoveryOrders{orders}, Products: products, Reviews: discoveryReviews{reviews}, Stores: sellers,
-		Collections: discoveryCollections{client: products}, Audit: audit,
+		DB: d, Orders: orders, Products: products, Reviews: reviews, Stores: sellers, Audit: audit,
 		Now: time.Now, Logger: log,
 	})
-}
-
-type discoveryCollections struct{ client *catalog.Module }
-
-func (c discoveryCollections) CollectionExists(ctx context.Context, id uuid.UUID) (bool, error) {
-	_, err := c.client.AdminGetCollection(ctx, id)
-	if errors.Is(err, catalog.ErrCollectionNotFound) {
-		return false, nil
-	}
-	return err == nil, err
-}
-
-type discoveryOrders struct{ reads *ordering.Reader }
-
-func (o discoveryOrders) StoreOrderStats(ctx context.Context, days int) ([]discovery.OrderStats, error) {
-	stats, err := o.reads.StoreOrderStats(ctx, days)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]discovery.OrderStats, len(stats))
-	for i, s := range stats {
-		out[i] = discovery.OrderStats(s)
-	}
-	return out, nil
 }
 
 type storeRatings interface {
@@ -71,25 +44,17 @@ func ratingStats[T ~struct {
 	return out, nil
 }
 
-type discoveryReviews struct{ client storeRatings }
-
-func (r discoveryReviews) StoreRatingStats(ctx context.Context, storeIDs []int64) (map[int64]discovery.RatingStats, error) {
-	return ratingStats[discovery.RatingStats](ctx, r.client, storeIDs)
-}
-
 type sellerRatings struct{ client storeRatings }
 
 type appRatingPorts struct {
-	discovery discoveryReviews
-	seller    sellerRatings
-	legacy    legacySellerRatings
+	seller sellerRatings
+	legacy legacySellerRatings
 }
 
 func newAppRatingPorts(reviews storeRatings) appRatingPorts {
 	return appRatingPorts{
-		discovery: discoveryReviews{client: reviews},
-		seller:    sellerRatings{client: reviews},
-		legacy:    legacySellerRatings{client: reviews},
+		seller: sellerRatings{client: reviews},
+		legacy: legacySellerRatings{client: reviews},
 	}
 }
 
