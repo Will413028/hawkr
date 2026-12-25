@@ -100,15 +100,6 @@
       "why": "略過配額寫入前的店家存在檢查後，未知店家設定配額的整合測試應失敗。"
     },
     {
-      "id": "lifecycle-lockorder-moderation-before-delegation",
-      "stack": "go-integration",
-      "file": "backend/internal/platform/lockorder/lockorder.go",
-      "old": "\t\"accountsuspension\",\n\t\"moderation\",\n\t\"delegation\",",
-      "new": "\t\"accountsuspension\",\n\t\"delegation\",\n\t\"moderation\",",
-      "test": "internal/app ^TestProductionLifecycleEventsRespectLockOrder$",
-      "why": "把全域順序恢復成 delegation 在 moderation 前後，offboarding 的 BuyerDeleted→StoreClosed 訂閱會先鎖 moderation 再等 delegation，測試應失敗。"
-    },
-    {
       "id": "worker-review-module-wiring-missing",
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",

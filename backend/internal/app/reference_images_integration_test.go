@@ -128,7 +128,10 @@ func TestReferenceImagesOfAnAcceptedRequestAreKept(t *testing.T) {
 	w.wantImages(1, 0)
 	w.deleteBuyer()
 	w.wantImages(1, 0)
-	w.wantAssets(false, "first")
+	w.wantAssets(true, "first")
+	if n := w.count("procurement.request_reference_images WHERE request_id = $1 AND public_withdrawn AND asset_id <> $2", w.requestID, media.AssetFor("first")); n != 1 {
+		t.Fatal("公開圖下架後，有成交的需求要留著私有副本")
+	}
 }
 
 func TestPublishedReferenceImagesSurviveReplacementAndRewind(t *testing.T) {

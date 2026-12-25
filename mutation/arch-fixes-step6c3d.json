@@ -67,8 +67,8 @@
    "id": "procurement-seller-writes-to-deactivated",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/sellerside/sellerside.go",
-   "old": "return p.BuyerID == nil || p.RequesterDeactivatedAt != nil",
-   "new": "return p.BuyerID == nil",
+   "old": "return buyerID == nil || deactivatedAt != nil",
+   "new": "return buyerID == nil",
    "test": "internal/modules/procurement/internal/sellerside ^TestBuyerDeletedKeepsTheInviteReadableButClosesWrites$",
    "why": "停用買家的詢價仍收賣家寫入"
   },

@@ -186,6 +186,7 @@ func TestImagesAddedAfterTheClearAreDeletedWithTheAccount(t *testing.T) {
 	w.must(w.attach(uploads("late")...))
 	w.wantAssets(false, "late")
 	w.deleteBuyerAccount()
+	w.workClearJobs()
 	w.wantAcceptanceData(a, true)
 	w.wantImages(0, 2)
 	w.wantAssets(true, "first", "late")

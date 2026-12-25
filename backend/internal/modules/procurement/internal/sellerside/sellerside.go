@@ -101,8 +101,8 @@ func notFound(l uitext.Locale) error {
 	return apperr.ForUser(apperr.KindNotFound, proctext.ErrorInquiryNotFound(l))
 }
 
-func requesterGone(p store.ProcurementRfqPublication) bool {
-	return p.BuyerID == nil || p.RequesterDeactivatedAt != nil
+func requesterGone(buyerID *int64, deactivatedAt *time.Time) bool {
+	return buyerID == nil || deactivatedAt != nil
 }
 
 type closureFacts struct {
@@ -305,7 +305,7 @@ func lockClosureFacts(ctx context.Context, q *store.Queries, resp store.Procurem
 	}
 	return closureFacts{
 		Declined:         resp.WriteClosedAt != nil,
-		RequesterDeleted: requester.BuyerID == nil || requester.RequesterDeactivatedAt != nil,
+		RequesterDeleted: requesterGone(requester.BuyerID, requester.RequesterDeactivatedAt),
 		RequestClosed:    closed,
 		DeadlinePassed:   deadlinePassed(v.payload, now),
 		ActiveAcceptance: active,

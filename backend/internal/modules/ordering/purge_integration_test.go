@@ -610,7 +610,18 @@ func TestADeletedBuyersSettledOrderLooksClearedToTheStoreWhileTheDataStays(t *te
 	ctx := context.Background()
 	o, at := f.completedOrder(t, "purge-hidden")
 	release := f.hold(t, preservation.Subject{Kind: preservation.SubjectAccount, ID: o.Owner.AccountID})
-	defer release()
+	name := f.scalar(t, "SELECT receiver_name FROM ordering.orders WHERE id = $1", o.ID)
+	search := func() int {
+		t.Helper()
+		found, err := f.module.ListSellerOrders(ctx, o.StoreID, SellerOrderFilter{Keyword: name, MatchRecipient: true}, nil, 20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(found.Orders)
+	}
+	if n := search(); n != 1 {
+		t.Fatalf("before closing the store finds %d orders by recipient, want 1", n)
+	}
 	if err := publishInTx(ctx, f.d, f.bus, buyer.BuyerDeleted{EventID: uuid.NewV7(), BuyerID: o.Owner.BuyerID, AccountID: o.Owner.AccountID, OccurredAt: at}); err != nil {
 		t.Fatal(err)
 	}
@@ -638,6 +649,12 @@ func TestADeletedBuyersSettledOrderLooksClearedToTheStoreWhileTheDataStays(t *te
 	if got := f.scalar(t, "SELECT (receiver_name IS NOT NULL)::text FROM ordering.orders WHERE id = $1", o.ID); got != "true" {
 		t.Fatal("the data must stay")
 	}
+	if n := search(); n != 0 {
+		t.Fatalf("the store still finds %d orders by the deleted buyer's name", n)
+	}
+	release()
+	f.purgeAt(t, at.Add(time.Hour))
+	f.wantCleared(t, "closed but not yet erasable", o.ID, false)
 }
 
 func TestPurgeKeepsGoingAfterOneOrderFailsAndRollsThatOneBack(t *testing.T) {
@@ -686,6 +703,7 @@ func TestPurgeReachesOrdersBehindAFullPageOfBlockedOnes(t *testing.T) {
 	}
 	svc := purge.New(purge.Deps{
 		DB: f.d, Events: f.bus, Jobs: queue, Payments: f.pay, Refunds: f.module.fulfill, Evidence: f.module.afterSale,
+		Buyers: f.buyers, Stores: f.sellers,
 		Now: func() time.Time { return at.Add(retention) }, BatchSize: 2,
 	})
 	var cursor uuid.UUID

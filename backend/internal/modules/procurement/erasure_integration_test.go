@@ -100,6 +100,7 @@ func TestDeactivatingABuyerStopsRunsAndClosesItsRfqsButKeepsTheData(t *testing.T
 	ctx := context.Background()
 	f := newErasureFixture(t)
 	c := seed(ctx, t, store.New(f.d.Pool()), 41, true)
+	exec(ctx, t, f.d, `UPDATE procurement.agent_runs SET job_id = 1 WHERE id = $1`, c.run)
 	if err := f.d.InTx(ctx, func(ctx context.Context) error { return f.m.OnBuyerDeleted(ctx, buyer.BuyerDeleted{BuyerID: 41}) }); err != nil {
 		t.Fatal(err)
 	}

@@ -69,12 +69,12 @@ func build(t *testing.T, withSocial bool) *fixture {
 	modules := []migrate.Module{
 		{Name: "identity", Dir: identity.Migrations()},
 		{Name: "delegation", Dir: Migrations()},
+		{Name: preservation.Schema, Dir: preservation.Migrations()},
 	}
 	if withSocial {
 		modules = append(modules,
 			migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 			migrate.Module{Name: "seller", Dir: seller.Migrations()},
-			migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 			migrate.Module{Name: "social", Dir: social.Migrations()},
 			migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
 		)

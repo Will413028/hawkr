@@ -130,6 +130,9 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	}
 	page, err := svc.List(ctx, invitedStore, 0, "")
 	must(t, err)
+	if d.WriteClosedReason != model.WriteClosedRequesterDeleted {
+		t.Fatalf("買家停用後不能再回價，原因 %q", d.WriteClosedReason)
+	}
 	if len(page.Items) != 1 {
 		t.Fatalf("買家刪除後清單 %d 筆", len(page.Items))
 	}
@@ -141,6 +144,12 @@ func TestBuyerDeletedKeepsTheInviteReadableButClosesWrites(t *testing.T) {
 	wantClosed(t, err, apperr.ReasonRfqRequesterDeleted)
 	if _, err := svc.Decline(ctx, invitedStore, f.publication, "CLOSED"); err != nil {
 		t.Fatalf("買家刪除後仍可婉拒：%v", err)
+	}
+	if _, err := f.d.Pool().Exec(ctx, "UPDATE procurement.rfq_publications SET buyer_id = NULL WHERE id = $1", f.publication); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := svc.Get(ctx, invitedStore, f.publication); err != nil || d.Payload.Item != "帆布袋" {
+		t.Fatalf("買家資料清除後被邀請的店仍要讀得到內容：%+v, %v", d, err)
 	}
 }
 

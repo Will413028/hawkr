@@ -49,7 +49,7 @@
    "id": "buyer-deletion-skips-the-request-locks",
    "stack": "go-integration",
    "file": "backend/internal/modules/procurement/internal/retention/retention.go",
-   "old": "if _, err := q.LockBuyerRevisions(ctx, &b); err != nil {",
+   "old": "if _, err := q.LockBuyerRevisions(ctx, &buyerID); err != nil {",
    "new": "if _, err := q.LockBuyerRevisions(ctx, new(int64)); err != nil {",
    "test": "internal/modules/procurement ^TestErasingABuyerWaitsForAPublishingRequestBeforeTouchingItsConversation$",
    "why": "刪除帳號先鎖對話再等修訂，和發布的順序相反；預期紅在「發布持有修訂時，刪除帳號不能先鎖對話」"
