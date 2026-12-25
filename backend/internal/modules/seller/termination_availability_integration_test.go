@@ -12,7 +12,7 @@ import (
 	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
+	sellertext "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -230,7 +230,7 @@ func TestApplyStoreSeparatesSuspensionFromTermination(t *testing.T) {
 	draft := f.savedDraft(t, companyDraft(other, taxIDOne))
 	_, err = f.module.SubmitKYC(ctx, SubmitKYCInput{AcceptedAgreements: CurrentKYCAcceptances(), AccountID: other, ExpectedVersion: draft.Version})
 	var ae *apperr.Error
-	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !errors.As(err, &ae) || ae.Reason != (apperr.Reason{}) || ae.Message != text.KycIdentityNotEligible(uitext.ZhTW).String() {
+	if apperr.KindOf(err) != apperr.KindFailedPrecondition || !errors.As(err, &ae) || ae.Reason != (apperr.Reason{}) || ae.Message != sellertext.KycIdentityNotEligible(uitext.ZhTW).String() {
 		t.Fatalf("身分比對要維持通用錯誤：%v", err)
 	}
 }
