@@ -118,7 +118,7 @@ func TestVoucherListWithCheckoutSkipsCampaignsInAnotherCurrency(t *testing.T) {
 	v := f.claim(f.campaign(), buyer1)
 	list := func(currency string) coupon.VoucherPage {
 		page, err := f.m.ListVouchers(context.Background(), coupon.VoucherListInput{
-			BuyerID: buyer1, Checkout: &coupon.Checkout{OrderCurrency: currency, Stores: []coupon.StoreAmount{{StoreID: storeA, Amount: 1000}}},
+			BuyerID: buyer1, Checkout: f.at(buyer1, coupon.Checkout{OrderCurrency: currency, Stores: []coupon.StoreAmount{{StoreID: storeA, Amount: 1000}}}),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -133,7 +133,7 @@ func TestVoucherListWithCheckoutSkipsCampaignsInAnotherCurrency(t *testing.T) {
 		t.Fatalf("同幣別試算 = %+v", page.Vouchers)
 	}
 	if _, err := f.m.ListVouchers(context.Background(), coupon.VoucherListInput{
-		BuyerID: buyer1, Checkout: &coupon.Checkout{Stores: []coupon.StoreAmount{{StoreID: storeA, Amount: 1000}}},
+		BuyerID: buyer1, Checkout: f.at(buyer1, coupon.Checkout{Stores: []coupon.StoreAmount{{StoreID: storeA, Amount: 1000}}}),
 	}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("空的訂單幣別：kind = %q，err = %v", apperr.KindOf(err), err)
 	}

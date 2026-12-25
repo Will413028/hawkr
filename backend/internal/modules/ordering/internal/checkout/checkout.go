@@ -71,8 +71,13 @@ type Deps struct {
 	Catalog  Catalog
 	Cart     Cart
 	Coupon   Coupon
+	Spending Spending
 	NewID    func() uuid.UUID
 	Now      func() time.Time
+}
+
+type Spending interface {
+	StoresWithSpending(ctx context.Context, buyerID int64) ([]int64, error)
 }
 
 type repo interface {
@@ -244,12 +249,21 @@ func (s *Service) Preview(ctx context.Context, in model.PreviewCheckoutInput) (m
 				Amount:  ps.itemsSubtotal,
 			}
 		}
-		res, err := s.d.Coupon.Quote(ctx, coupon.LockInput{
-			VoucherID:     *in.VoucherID,
-			BuyerID:       in.Owner.BuyerID,
-			LockKey:       "",
-			OrderCurrency: prepared.currency,
-			Orders:        shares,
+		var res coupon.LockResult
+		err := s.repo.InTx(ctx, func(ctx context.Context) error {
+			members, err := s.memberStores(ctx, in.Owner.BuyerID)
+			if err != nil {
+				return err
+			}
+			res, err = s.d.Coupon.Quote(ctx, coupon.LockInput{
+				VoucherID:     *in.VoucherID,
+				BuyerID:       in.Owner.BuyerID,
+				LockKey:       "",
+				OrderCurrency: prepared.currency,
+				Orders:        shares,
+				Members:       members,
+			})
+			return err
 		})
 		if err != nil {
 			return model.PreviewCheckoutResult{}, mapCouponError(err)
@@ -259,6 +273,14 @@ func (s *Service) Preview(ctx context.Context, in model.PreviewCheckoutInput) (m
 		}
 	}
 	return buildPreviewResult(prepared, quotes, selectedOpts, discountByStore), nil
+}
+
+func (s *Service) memberStores(ctx context.Context, buyerID int64) (coupon.MemberStores, error) {
+	stores, err := s.d.Spending.StoresWithSpending(ctx, buyerID)
+	if err != nil {
+		return coupon.MemberStores{}, err
+	}
+	return coupon.NewMemberStores(buyerID, stores), nil
 }
 
 func buildPreviewResult(prepared preparedCheckout, quotes []seller.ShippingQuote, selectedOpts []seller.ShippingOptionQuote, discountByStore map[int64]int64) model.PreviewCheckoutResult {
@@ -451,12 +473,17 @@ func (s *Service) Confirm(ctx context.Context, in model.ConfirmCheckoutInput) (m
 						Amount:  psTx.itemsSubtotal,
 					}
 				}
+				members, err := s.memberStores(ctx, normIn.Owner.BuyerID)
+				if err != nil {
+					return err
+				}
 				lockRes, err := s.d.Coupon.Lock(ctx, coupon.LockInput{
 					VoucherID:     *normIn.VoucherID,
 					BuyerID:       normIn.Owner.BuyerID,
 					LockKey:       "checkout:" + checkoutID.String(),
 					OrderCurrency: preparedTx.currency,
 					Orders:        shares,
+					Members:       members,
 				})
 				if err != nil {
 					return mapCouponError(err)

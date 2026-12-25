@@ -136,7 +136,7 @@ modules/seller
 **甲的設計【推論，沒有做原型】：**
 
 - `coupon` 刪掉 `Spending` 介面。`Quote`、`Lock`、`Claim`、`ListVouchers`（結帳時）、`ListClaimable` 的輸入多一個必填的具體型別，例如 `coupon.MemberStores`，內容是店家編號。
-- `ordering` 提供 `StoresWithSpending(買家, 店家清單)`；清單為空時回傳全部。「有沒有消費」的定義仍只在 `ordering`。
+- `ordering` 提供 `StoresWithSpending(買家)`，回傳買家消費過的全部店家。「有沒有消費」的定義仍只在 `ordering`。
 - 呼叫點五處：`ordering` 結帳兩處，`internal/httpapi/coupon` 三處。不新增資料表、不動鎖順序、沒有個資清除與回填。
 - 漏帶時買家被拒，不會多發券。
 - 代價：領券時在交易開始前讀，訂單若在這幾毫秒內完成，買家要重試一次。現在的店家狀態也是在交易前讀。

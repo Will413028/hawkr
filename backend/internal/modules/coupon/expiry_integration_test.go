@@ -46,7 +46,9 @@ func expirySetup(t *testing.T, batch int32, fail func(uuid.UUID) error) *expiryF
 }
 
 func (f *expiryFixture) newModule(bus *events.Bus, batch int32) *coupon.Module {
-	return coupon.New(coupon.Deps{Parties: partyfixture.DB(f.db), DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: f.spent, Buyers: f.buyers, Events: bus, ExpiryBatchSize: batch, NewID: uuid.NewV7, Now: f.now})
+	ports := f.ports()
+	ports.Parties, ports.Events, ports.ExpiryBatchSize = partyfixture.DB(f.db), bus, batch
+	return coupon.NewWithPorts(ports)
 }
 
 func (f *expiryFixture) setNow(t time.Time) { f.clock.Store(t.UnixNano()) }

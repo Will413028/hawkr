@@ -19,13 +19,13 @@
    "why": "刪帳連持鎖訂單的 LOCKED 券一起作廢（會違反狀態約束或吃掉訂單的券），LOCKED 不動的斷言要紅。"
   },
   {
-   "id": "member-check-ignores-store",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/ordering/internal/store/reads.sql.go",
-   "old": "WHERE o.buyer_id = $1\n      AND o.store_id = $2\n      AND o.has_spending\n)",
-   "new": "WHERE o.buyer_id = $1\n      AND $2::bigint > 0\n      AND o.has_spending\n)",
-   "test": "internal/modules/ordering ^TestStoreSpendingExcludesFullyRefundedAndNotReceivedOrders$",
-   "why": "MEMBER 資格不分店家（在別家店消費也算會員），別家店消費不算的斷言要紅。"
+    "id": "member-check-ignores-store",
+    "stack": "go",
+    "file": "backend/internal/modules/coupon/internal/model/member_stores.go",
+    "old": "return slices.Contains(m.members, storeID), nil",
+    "new": "return len(m.members) > 0, nil",
+    "test": "internal/modules/coupon/internal/model ^TestMemberStoresAnswersOnlyForTheQueriedBuyer$",
+    "why": "MEMBER 資格不分店家（在別家店消費也算會員），別家店消費不算的斷言要紅。"
   },
   {
    "id": "release-ignores-deleted-buyer",

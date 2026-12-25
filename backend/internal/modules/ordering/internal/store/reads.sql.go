@@ -431,27 +431,6 @@ func (q *Queries) GetStorePeriodOrderStats(ctx context.Context, arg GetStorePeri
 	return i, err
 }
 
-const hasBuyerStoreSpending = `-- name: HasBuyerStoreSpending :one
-SELECT EXISTS (
-    SELECT 1 FROM ordering.order_refunds o
-    WHERE o.buyer_id = $1
-      AND o.store_id = $2
-      AND o.has_spending
-)
-`
-
-type HasBuyerStoreSpendingParams struct {
-	BuyerID int64
-	StoreID int64
-}
-
-func (q *Queries) HasBuyerStoreSpending(ctx context.Context, arg HasBuyerStoreSpendingParams) (bool, error) {
-	row := q.db.QueryRow(ctx, hasBuyerStoreSpending, arg.BuyerID, arg.StoreID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const hasOrderInProgressBetween = `-- name: HasOrderInProgressBetween :one
 SELECT EXISTS (
     SELECT 1 FROM ordering.orders o
@@ -714,6 +693,32 @@ func (q *Queries) ListBuyerStoreSpendingOrders(ctx context.Context, arg ListBuye
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBuyerStoresWithSpending = `-- name: ListBuyerStoresWithSpending :many
+SELECT DISTINCT store_id FROM ordering.order_refunds
+WHERE buyer_id = $1 AND has_spending
+ORDER BY store_id
+`
+
+func (q *Queries) ListBuyerStoresWithSpending(ctx context.Context, buyerID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listBuyerStoresWithSpending, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var store_id int64
+		if err := rows.Scan(&store_id); err != nil {
+			return nil, err
+		}
+		items = append(items, store_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

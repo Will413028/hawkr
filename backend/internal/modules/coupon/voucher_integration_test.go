@@ -21,7 +21,7 @@ func TestConcurrentClaimNeverOverIssues(t *testing.T) {
 	f := setup(t)
 	c := f.campaign(func(in *coupon.CreateCampaignInput) { in.TotalLimit = 5 })
 	errs := parallel(20, func(i int) error {
-		_, err := f.m.Claim(context.Background(), c.ID, 2000+int64(i))
+		_, err := f.m.Claim(context.Background(), c.ID, 2000+int64(i), f.facts(2000+int64(i)))
 		return err
 	})
 	ok := 0
@@ -47,15 +47,15 @@ func TestClaimIsIdempotent(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	c := f.campaign(func(in *coupon.CreateCampaignInput) { in.TotalLimit = 3 })
-	first, err := f.m.Claim(context.Background(), c.ID, buyer1)
+	first, err := f.m.Claim(context.Background(), c.ID, buyer1, f.facts(buyer1))
 	if err != nil || !first.Created {
 		t.Fatalf("第一次領券 = %+v, %v", first, err)
 	}
-	again, err := f.m.Claim(context.Background(), c.ID, buyer1)
+	again, err := f.m.Claim(context.Background(), c.ID, buyer1, f.facts(buyer1))
 	if err != nil || again.Created || again.Voucher.ID != first.Voucher.ID {
 		t.Fatalf("重送 = %+v, %v", again, err)
 	}
-	for _, err := range parallel(8, func(int) error { _, err := f.m.Claim(context.Background(), c.ID, buyer2); return err }) {
+	for _, err := range parallel(8, func(int) error { _, err := f.m.Claim(context.Background(), c.ID, buyer2, f.facts(buyer2)); return err }) {
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -74,13 +74,13 @@ func TestClaimChecksTargetEligibility(t *testing.T) {
 	f.claim(all, buyer2)
 
 	member := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember })
-	_, err := f.m.Claim(context.Background(), member.ID, buyer1)
+	_, err := f.m.Claim(context.Background(), member.ID, buyer1, f.facts(buyer1))
 	wantReason(t, err, coupon.ReasonNotEligible)
 	f.member(buyer1, storeB)
-	_, err = f.m.Claim(context.Background(), member.ID, buyer1)
+	_, err = f.m.Claim(context.Background(), member.ID, buyer1, f.facts(buyer1))
 	wantReason(t, err, coupon.ReasonNotEligible)
 	f.member(buyer2, storeA)
-	_, err = f.m.Claim(context.Background(), member.ID, buyer1)
+	_, err = f.m.Claim(context.Background(), member.ID, buyer1, f.facts(buyer1))
 	wantReason(t, err, coupon.ReasonNotEligible)
 	f.member(buyer1, storeA)
 	f.claim(member, buyer1)
@@ -89,7 +89,7 @@ func TestClaimChecksTargetEligibility(t *testing.T) {
 		in.TargetType, in.TargetBuyers = coupon.TargetDesignated, []int64{buyer1}
 	})
 	f.claim(des, buyer1)
-	_, err = f.m.Claim(context.Background(), des.ID, buyer3)
+	_, err = f.m.Claim(context.Background(), des.ID, buyer3, f.facts(buyer3))
 	wantReason(t, err, coupon.ReasonNotEligible)
 }
 
@@ -103,15 +103,15 @@ func TestClaimRejectsInactiveAndOutOfWindowCampaigns(t *testing.T) {
 	if err != nil || draft.Status != coupon.StatusDraft {
 		t.Fatalf("admin 建立的活動要是 DRAFT：%+v, %v", draft, err)
 	}
-	_, err = f.m.Claim(context.Background(), draft.ID, buyer1)
+	_, err = f.m.Claim(context.Background(), draft.ID, buyer1, f.facts(buyer1))
 	wantReason(t, err, coupon.ReasonCampaignNotActive)
 
 	c := f.campaign()
 	f.advance(2 * windowLen)
-	_, err = f.m.Claim(context.Background(), c.ID, buyer1)
+	_, err = f.m.Claim(context.Background(), c.ID, buyer1, f.facts(buyer1))
 	wantReason(t, err, coupon.ReasonOutsideWindow)
 
-	_, err = f.m.Claim(context.Background(), draft.ID, 0)
+	_, err = f.m.Claim(context.Background(), draft.ID, 0, f.facts(0))
 	if err == nil {
 		t.Fatal("買家 0 要被擋下")
 	}
@@ -364,13 +364,13 @@ func TestClaimRequiresFirstExposure(t *testing.T) {
 	f := setup(t)
 	c := f.sellerCampaign(storeA)
 	f.dir.firstExposed[storeA] = true
-	_, err := f.m.Claim(context.Background(), c.ID, buyer1)
+	_, err := f.m.Claim(context.Background(), c.ID, buyer1, f.facts(buyer1))
 	wantReason(t, err, coupon.ReasonStoreNotPublic)
 	if n := f.scalar("SELECT count(*) FROM coupon.coupon_vouchers WHERE campaign_id = $1", c.ID); n != 0 {
 		t.Fatalf("拒絕的領券仍建立 voucher：%d", n)
 	}
 	f.dir.firstExposed[storeA] = false
-	r, err := f.m.Claim(context.Background(), c.ID, buyer1)
+	r, err := f.m.Claim(context.Background(), c.ID, buyer1, f.facts(buyer1))
 	if err != nil || !r.Created {
 		t.Fatalf("有公開名片時領券要成功：result=%+v err=%v", r, err)
 	}
@@ -422,7 +422,7 @@ func TestConcurrentIssueAndClaimRespectTheLimit(t *testing.T) {
 		if _, err := f.m.Issue(context.Background(), coupon.IssueInput{CampaignID: c.ID, BuyerIDs: []int64{b - 1000}, AdminID: adminID}); err != nil {
 			return err
 		}
-		_, err := f.m.Claim(context.Background(), c.ID, b-1000)
+		_, err := f.m.Claim(context.Background(), c.ID, b-1000, f.facts(b-1000))
 		return err
 	})
 	for _, err := range errs {
@@ -477,7 +477,7 @@ func TestSuspendedStoreBlocksClaimAndLockButNotRedeem(t *testing.T) {
 	locked := f.mustLock(f.claim(seller, buyer2), "O-LOCKED")
 
 	f.stores.set(storeA, true)
-	_, err := f.m.Claim(context.Background(), seller.ID, buyer1)
+	_, err := f.m.Claim(context.Background(), seller.ID, buyer1, f.facts(buyer1))
 	wantReason(t, err, coupon.ReasonStoreSuspended)
 	_, err = f.lock(held, "O1")
 	wantReason(t, err, coupon.ReasonStoreSuspended)
@@ -501,7 +501,7 @@ func TestPendingDeletionStoreBlocksClaimAndLockUntilDeletionIsCancelled(t *testi
 	campaign := f.campaign(func(in *coupon.CreateCampaignInput) { in.Issuer = coupon.Issuer{StoreID: storeA} })
 	held := f.claim(campaign, buyer2)
 	f.dir.setPendingDeletion(storeA, true)
-	if _, err := f.m.Claim(context.Background(), campaign.ID, buyer1); coupon.ReasonOf(err) != coupon.ReasonStoreSuspended {
+	if _, err := f.m.Claim(context.Background(), campaign.ID, buyer1, f.facts(buyer1)); coupon.ReasonOf(err) != coupon.ReasonStoreSuspended {
 		t.Fatalf("waiting-deletion store claim = %v, want store-suspended reason", err)
 	}
 	if _, err := f.lock(held, "O-PENDING-DELETION"); coupon.ReasonOf(err) != coupon.ReasonStoreSuspended {

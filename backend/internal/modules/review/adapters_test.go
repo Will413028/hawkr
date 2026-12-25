@@ -1,4 +1,4 @@
-package app
+package review
 
 import (
 	"context"
@@ -9,12 +9,12 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
-	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/model"
 )
 
 var (
-	_ review.Orders     = reviewOrders{}
-	_ reviewOrderClient = (*ordering.Reader)(nil)
+	_ model.Orders = reviewOrders{}
+	_ orderReader  = (*ordering.Reader)(nil)
 )
 
 type reviewOrderReads struct {
@@ -37,21 +37,21 @@ func TestReviewOrdersMapsTheOrderingOrder(t *testing.T) {
 		},
 	}
 	got, err := reviewOrders{reviewOrderReads{order: ok}}.OrderForReview(context.Background(), "N1")
-	if err != nil || got.OrderNo != "N1" || got.BuyerID != 11 || got.StoreID != 22 || got.Status != review.OrderStatusCompleted || !got.CompletedAt.Equal(completed) || len(got.Items) != 2 {
+	if err != nil || got.OrderNo != "N1" || got.BuyerID != 11 || got.StoreID != 22 || got.Status != OrderStatusCompleted || !got.CompletedAt.Equal(completed) || len(got.Items) != 2 {
 		t.Fatalf("got %+v, %v", got, err)
 	}
-	if got.Items[0] != (review.OrderItem{OrderItemID: item, ProductID: product, SkuName: "紅茶", Price: 120}) || got.Items[1] != (review.OrderItem{OrderItemID: quote, SkuName: "報價品", Price: 80}) {
+	if got.Items[0] != (OrderItem{OrderItemID: item, ProductID: product, SkuName: "紅茶", Price: 120}) || got.Items[1] != (OrderItem{OrderItemID: quote, SkuName: "報價品", Price: 80}) {
 		t.Fatalf("items = %+v", got.Items)
 	}
 }
 
 func TestReviewOrdersMapsNotFoundAndKeepsOtherErrors(t *testing.T) {
 	_, err := reviewOrders{reviewOrderReads{err: fmt.Errorf("包住：%w", ordering.ErrOrderNotFound)}}.OrderForReview(context.Background(), "N1")
-	if !errors.Is(err, review.ErrOrderNotFound) {
-		t.Fatalf("ErrOrderNotFound 要對應 review.ErrOrderNotFound：%v", err)
+	if !errors.Is(err, ErrOrderNotFound) {
+		t.Fatalf("ErrOrderNotFound 要對應 ErrOrderNotFound：%v", err)
 	}
 	_, err = reviewOrders{reviewOrderReads{err: errors.New("boom")}}.OrderForReview(context.Background(), "N1")
-	if err == nil || errors.Is(err, review.ErrOrderNotFound) {
+	if err == nil || errors.Is(err, ErrOrderNotFound) {
 		t.Fatalf("其他錯誤不是訂單不存在：%v", err)
 	}
 }

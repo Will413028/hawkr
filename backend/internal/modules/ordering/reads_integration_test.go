@@ -195,9 +195,9 @@ func TestStoreSpendingExcludesFullyRefundedAndNotReceivedOrders(t *testing.T) {
 	seed.order(orderSpec{buyer: 4, store: 10, payable: 100, status: StatusShipped})
 	seed.order(orderSpec{buyer: 5, store: 20, payable: 100, status: StatusCompleted})
 	for buyer, want := range map[int64]bool{1: false, 2: false, 3: true, 4: false, 5: false} {
-		got, err := reads.HasStoreSpending(ctx, buyer, 10)
-		if err != nil || got != want {
-			t.Errorf("HasStoreSpending(%d) = %v, %v, want %v", buyer, got, err, want)
+		stores, err := reads.StoresWithSpending(ctx, buyer)
+		if got := slices.Contains(stores, 10); err != nil || got != want {
+			t.Errorf("StoresWithSpending(%d) = %v, %v, want store 10 = %v", buyer, stores, err, want)
 		}
 	}
 }
@@ -385,5 +385,23 @@ func TestOrderReviewAndBuyerReads(t *testing.T) {
 
 	if _, err := reads.OrderForReview(ctx, "missing"); !errors.Is(err, ErrOrderNotFound) {
 		t.Fatalf("missing review order err = %v", err)
+	}
+}
+
+func TestStoresWithSpendingListsEveryStoreOfTheBuyerOnce(t *testing.T) {
+	seed, reads := newReadSeed(t)
+	ctx := context.Background()
+	seed.order(orderSpec{buyer: 1, store: 20, payable: 100, status: StatusCompleted})
+	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted})
+	seed.order(orderSpec{buyer: 1, store: 10, payable: 100, status: StatusCompleted})
+	refunded := seed.order(orderSpec{buyer: 1, store: 30, payable: 100, status: StatusCompleted})
+	seed.returnRequest(refunded.id, "RECEIVED", amount(100))
+	seed.order(orderSpec{buyer: 1, store: 40, payable: 100, status: StatusShipped})
+	seed.order(orderSpec{buyer: 2, store: 50, payable: 100, status: StatusCompleted})
+
+	got, err := reads.StoresWithSpending(ctx, 1)
+
+	if err != nil || !slices.Equal(got, []int64{10, 20}) {
+		t.Fatalf("StoresWithSpending = %v, %v，預期 [10 20]", got, err)
 	}
 }

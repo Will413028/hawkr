@@ -13,6 +13,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/line"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -55,17 +57,20 @@ type (
 	Cart                = model.Cart
 )
 
-type (
-	Catalog = line.Catalog
-	Stores  = line.Stores
-	Buyers  = line.Buyers
-)
-
 type Deps struct {
+	DB      *db.DB
+	Catalog *catalog.Module
+	Stores  *seller.Module
+	Buyers  *buyer.Module
+	Jobs    *jobs.Client
+	Now     func() time.Time
+}
+
+type ports struct {
 	DB            *db.DB
-	Catalog       Catalog
-	Stores        Stores
-	Buyers        Buyers
+	Catalog       line.Catalog
+	Stores        line.Stores
+	Buyers        line.Buyers
 	BuyerAccounts func(context.Context, []int64) (map[int64]int64, error)
 	Jobs          jobs.Enqueuer
 	Now           func() time.Time
@@ -75,7 +80,26 @@ type Module struct {
 	line *line.Service
 }
 
-func New(d Deps) *Module {
+func New(d Deps) *Module { return newModule(portsOf(d)) }
+
+func portsOf(d Deps) ports {
+	p := ports{DB: d.DB, BuyerAccounts: buyer.AccountLookup(d.DB), Now: d.Now}
+	if d.Catalog != nil {
+		p.Catalog = d.Catalog
+	}
+	if d.Stores != nil {
+		p.Stores = d.Stores
+	}
+	if d.Buyers != nil {
+		p.Buyers = d.Buyers
+	}
+	if d.Jobs != nil {
+		p.Jobs = d.Jobs
+	}
+	return p
+}
+
+func newModule(d ports) *Module {
 	switch {
 	case d.DB == nil:
 		panic("cart: missing dependency DB")

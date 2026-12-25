@@ -173,3 +173,43 @@ func TestCleanupKeepsSnapshotsOfAHeldPartyUntilReleased(t *testing.T) {
 		}
 	}
 }
+
+func TestFreezeReportRefusesATargetLockedInAnotherTransaction(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ctx := context.Background()
+	reviewID := uuid.NewV7()
+	if _, err := w.d.Pool().Exec(ctx, `INSERT INTO review.reviews (id, order_no, order_item_id, buyer_id, store_id, product_id, rating, content, sku_name, price, created_at, currency)
+		VALUES ($1, 'N1', $2, 1, 1, $3, 5, 'x', 's', 100, $4, 'TWD')`, reviewID, uuid.NewV7(), uuid.NewV7(), now); err != nil {
+		t.Fatal(err)
+	}
+	var target evidence.Target
+	lock := func(ctx context.Context) error {
+		var err error
+		target, err = w.service.LockTarget(ctx, evidence.ReportInput{AccountID: 1001, CapturedAt: now, Ref: evidence.Ref{Kind: "REVIEW", ID: reviewID}})
+		return err
+	}
+	if err := w.d.InTx(ctx, lock); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.d.InTx(ctx, func(ctx context.Context) error {
+		_, err := w.service.FreezeReport(ctx, target, uuid.NewV7())
+		return err
+	}); err == nil {
+		t.Fatal("別的交易鎖定的對象不該能凍結")
+	}
+	var snapshot evidence.Snapshot
+	if err := w.d.InTx(ctx, func(ctx context.Context) error {
+		if err := lock(ctx); err != nil {
+			return err
+		}
+		var err error
+		snapshot, err = w.service.FreezeReport(ctx, target, uuid.NewV7())
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !w.exists(snapshot.ID) {
+		t.Fatal("同一個交易鎖定後要能凍結")
+	}
+}

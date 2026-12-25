@@ -18,7 +18,7 @@ type Public struct{ app *App }
 
 var _ couponv1alpha1connect.CouponPublicServiceHandler = (*Public)(nil)
 
-func NewPublic(m Module, buyers Buyers, stores Stores, images rpc.Images, log *slog.Logger) (*Public, error) {
+func NewPublic(m Module, buyers Buyers, stores Stores, spending Spending, images rpc.Images, log *slog.Logger) (*Public, error) {
 	switch {
 	case log == nil:
 		return nil, fmt.Errorf("httpapi/coupon：需要 logger")
@@ -28,8 +28,10 @@ func NewPublic(m Module, buyers Buyers, stores Stores, images rpc.Images, log *s
 		return nil, fmt.Errorf("httpapi/coupon：需要 Buyers")
 	case stores == nil:
 		return nil, fmt.Errorf("httpapi/coupon：需要 Stores")
+	case spending == nil:
+		return nil, fmt.Errorf("httpapi/coupon：需要 Spending")
 	}
-	return &Public{app: &App{module: m, buyers: buyers, stores: stores, images: images, log: log, reasonOf: coupon.ReasonOf}}, nil
+	return &Public{app: &App{module: m, buyers: buyers, stores: stores, spending: spending, images: images, log: log, reasonOf: coupon.ReasonOf}}, nil
 }
 
 func (h *Public) viewerBuyerID(ctx context.Context) (int64, error) {
@@ -64,6 +66,11 @@ func (h *Public) ListClaimableCampaigns(ctx context.Context, req *connect.Reques
 	scope := rpc.FilterScope(procedure, viewerKey, storeKey)
 	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
 		return nil, err
+	}
+	if in.BuyerID > 0 {
+		if in.Members, err = h.app.memberStores(ctx, in.BuyerID); err != nil {
+			return nil, h.app.failure(err, noFieldPaths)
+		}
 	}
 	page, err := h.app.module.ListClaimable(ctx, in)
 	if err != nil {

@@ -94,26 +94,36 @@ var DependencyTypeExceptions = []DependencyException{
 var PlatformModules = []string{"preservation", "contentmatch"}
 
 var UnconvertedModules = []string{
-	"assistant", "cart", "content", "coupon", "crm", "delegation", "discovery", "im", "imageai",
-	"moderation", "notification", "offboarding", "procurement", "review", "social",
+	"assistant", "content", "delegation", "discovery", "imageai",
+	"moderation", "notification", "offboarding", "procurement", "social",
 }
 
 var TestPortsUsers = []string{
 	"internal/app/catalog_repost_screen_integration_test.go",
 	"internal/app/catalog_seller_stub_test.go",
+	"internal/app/catalog_social_review_integration_test.go",
 	"internal/app/dev_seed_integration_test.go",
 	"internal/httpapi/cart/characterization/monolith_integration_test.go",
 	"internal/httpapi/catalog/catalogtest/catalogtest.go",
 	"internal/httpapi/catalog/characterization/monolith_integration_test.go",
 	"internal/httpapi/ordering/characterization/monolith_integration_test.go",
 	"internal/modules/buyer/buyer_integration_test.go",
+	"internal/modules/cart/cart_integration_test.go",
+	"internal/modules/coupon/coupon_integration_test.go",
+	"internal/modules/coupon/expiry_integration_test.go",
+	"internal/modules/coupon/retry_integration_test.go",
+	"internal/modules/crm/fixture_integration_test.go",
 	"internal/modules/delegation/delegation_integration_test.go",
+	"internal/modules/im/fixture_integration_test.go",
+	"internal/modules/im/realtime_helpers_integration_test.go",
+	"internal/modules/moderation/fixture_integration_test.go",
 	"internal/modules/ordering/checkout_integration_test.go",
 	"internal/modules/ordering/lifecycle_integration_test.go",
 	"internal/modules/payment/charge_integration_test.go",
 	"internal/modules/payment/earnings_reads_integration_test.go",
 	"internal/modules/payment/payment_integration_test.go",
 	"internal/modules/payment/settlement_river_integration_test.go",
+	"internal/modules/review/fixture_integration_test.go",
 	"internal/modules/seller/kyc_integration_test.go",
 	"internal/modules/seller/seller_integration_test.go",
 	"internal/testkit/sellerfixture/ports.go",

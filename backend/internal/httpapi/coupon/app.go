@@ -28,7 +28,7 @@ type Module interface {
 	ListVouchers(ctx context.Context, in coupon.VoucherListInput) (coupon.VoucherPage, error)
 	ListClaimable(ctx context.Context, in coupon.ClaimableInput) (coupon.CampaignPage, error)
 	GetVoucher(ctx context.Context, buyerID int64, id uuid.UUID) (coupon.VoucherView, error)
-	Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64) (coupon.ClaimResult, error)
+	Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64, members coupon.MemberStores) (coupon.ClaimResult, error)
 	CreateCampaign(ctx context.Context, in coupon.CreateCampaignInput) (coupon.Campaign, error)
 	ListSellerCampaigns(ctx context.Context, in coupon.SellerListInput) (coupon.SellerCampaignPage, error)
 	GetSellerCampaign(ctx context.Context, storeID int64, id uuid.UUID) (coupon.CampaignDetail, error)
@@ -44,6 +44,10 @@ type Customers interface {
 	CustomersAmong(ctx context.Context, storeID int64, buyerIDs []int64) (map[int64]bool, error)
 }
 
+type Spending interface {
+	StoresWithSpending(ctx context.Context, buyerID int64) ([]int64, error)
+}
+
 type Stores interface {
 	ActingStore(ctx context.Context, accountID int64, c seller.Capability) (seller.Store, error)
 	StoreCards(ctx context.Context, storeIDs []int64) ([]seller.StoreCard, error)
@@ -54,6 +58,7 @@ type App struct {
 	buyers    Buyers
 	customers Customers
 	stores    Stores
+	spending  Spending
 	images    rpc.Images
 	log       *slog.Logger
 	reasonOf  func(error) coupon.Reason
@@ -62,11 +67,11 @@ type App struct {
 
 var _ couponv1alpha1connect.CouponAppServiceHandler = (*App)(nil)
 
-func NewApp(m Module, buyers Buyers, customers Customers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
-	return newApp(declarations, m, buyers, customers, stores, images, log)
+func NewApp(m Module, buyers Buyers, customers Customers, stores Stores, spending Spending, images rpc.Images, log *slog.Logger) (*App, error) {
+	return newApp(declarations, m, buyers, customers, stores, spending, images, log)
 }
 
-func newApp(table map[string]declaration, m Module, buyers Buyers, customers Customers, stores Stores, images rpc.Images, log *slog.Logger) (*App, error) {
+func newApp(table map[string]declaration, m Module, buyers Buyers, customers Customers, stores Stores, spending Spending, images rpc.Images, log *slog.Logger) (*App, error) {
 	switch {
 	case log == nil:
 		return nil, fmt.Errorf("httpapi/coupon：需要 logger")
@@ -78,11 +83,13 @@ func newApp(table map[string]declaration, m Module, buyers Buyers, customers Cus
 		return nil, fmt.Errorf("httpapi/coupon：需要 Customers")
 	case stores == nil:
 		return nil, fmt.Errorf("httpapi/coupon：需要 Stores")
+	case spending == nil:
+		return nil, fmt.Errorf("httpapi/coupon：需要 Spending")
 	}
 	if err := checkDeclarations(table, serviceDescriptor()); err != nil {
 		return nil, err
 	}
-	return &App{module: m, buyers: buyers, customers: customers, stores: stores, images: images, log: log, reasonOf: coupon.ReasonOf, table: table}, nil
+	return &App{module: m, buyers: buyers, customers: customers, stores: stores, spending: spending, images: images, log: log, reasonOf: coupon.ReasonOf, table: table}, nil
 }
 
 func (h *App) buyerID(ctx context.Context) (int64, error) {
@@ -95,6 +102,14 @@ func (h *App) buyerID(ctx context.Context) (int64, error) {
 		return 0, rpc.BuyerInvariant(p.ID, err)
 	}
 	return id, nil
+}
+
+func (h *App) memberStores(ctx context.Context, buyerID int64) (coupon.MemberStores, error) {
+	stores, err := h.spending.StoresWithSpending(ctx, buyerID)
+	if err != nil {
+		return coupon.MemberStores{}, err
+	}
+	return coupon.NewMemberStores(buyerID, stores), nil
 }
 
 func (h *App) actingStore(ctx context.Context, procedure string) (seller.Store, error) {
@@ -278,6 +293,11 @@ func (h *App) ListMyVouchers(ctx context.Context, req *connect.Request[pb.ListMy
 	if in.After, err = decodeCursor(scope, msg.GetPageToken()); err != nil {
 		return nil, err
 	}
+	if in.Checkout != nil {
+		if in.Checkout.Members, err = h.memberStores(ctx, in.BuyerID); err != nil {
+			return nil, h.failure(err, noFieldPaths)
+		}
+	}
 	page, err := h.module.ListVouchers(ctx, in)
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
@@ -303,7 +323,11 @@ func (h *App) ClaimCoupon(ctx context.Context, req *connect.Request[pb.ClaimCoup
 	if err != nil {
 		return nil, err
 	}
-	res, err := h.module.Claim(ctx, id, buyerID)
+	members, err := h.memberStores(ctx, buyerID)
+	if err != nil {
+		return nil, h.failure(err, noFieldPaths)
+	}
+	res, err := h.module.Claim(ctx, id, buyerID, members)
 	if err != nil {
 		return nil, h.failure(err, noFieldPaths)
 	}

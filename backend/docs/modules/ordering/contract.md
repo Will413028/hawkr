@@ -119,7 +119,7 @@
 | `Module` | `OrderForReview` | review | — |
 | `Module` | `BuyerMerchantSummary` | buyer（`httpapi/buyer` 的消費摘要） | — |
 | `Module` | `BuyerOrdersForSeller` | buyer（消費紀錄） | — |
-| `Module` | `HasStoreSpending` | coupon（MEMBER 資格，經 `internal/app` 接 coupon 的 port） | 買家在店家有沒有實際消費；只回布林，不取整組摘要 |
+| `Module` | `StoresWithSpending` | 結帳與 `httpapi/coupon`（MEMBER 資格，查好交給 coupon） | 買家有實際消費的全部店家 |
 | `Module` | `HasOrderBetween` | im（`Orders.OpenOrderBetween`） | — |
 | `Module` | `HasUnsettledOrders` | offboarding | 買家與店家共用的了結條件（買家刪帳號、店家關閉），以布林回答 |
 | `Reader` | `CountUnsettledOrders` | 賣家關閉中畫面 | 與 `HasUnsettledOrders` 同一支查詢，回傳筆數 |
@@ -140,7 +140,7 @@
 | `OrderForReview(orderNo) ReviewOrder` | 明細鍵是 `order_items.id`（UUID），不含商品圖（D35）；review 用它判斷能否評價 |
 | `BuyerMerchantSummary(buyerID) []MerchantSummary` | 只計有實際消費的訂單（下方定義）；`Spent` 是應付加總、`Refunded` 是退貨、未收到與賣家主動退款的加總；依最近下單時間新到舊 |
 | `BuyerOrdersForSeller(buyerID, storeID, after, size) SpendingPage` | 同上的訂單集合，依下單時間新到舊（同時間依訂單 ID 降序），keyset 分頁：`after` 是上一頁的 `Next`，沒有下一頁時 `Next` 為空；`size` 1–1000 |
-| `HasStoreSpending(buyerID, storeID) bool` | 這個買家在這家店至少有一張有實際消費的訂單 |
+| `StoresWithSpending(buyerID) []int64` | 這個買家至少有一張有實際消費的訂單的店家 |
 | `HasOrderBetween(buyerID, storeID) bool` | 雙方之間有 `PAID`、`SHIPPED` 或有未結案售後的訂單；待付款不算（停權後只保留履約必要的溝通） |
 | `HasUnsettledOrders(buyerID, storeID) bool` | `PENDING_PAYMENT`、`PAID`、`SHIPPED` 或有未結案售後（D3） |
 | `CountUnsettledOrders(buyerID, storeID) int32` | 同一條件的訂單筆數；`HasUnsettledOrders` 是它大於 0 |

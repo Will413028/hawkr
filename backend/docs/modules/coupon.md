@@ -25,7 +25,7 @@
 ## 4. 資格
 
 - `ALL` 是所有買家；`DESIGNATED` 是指定名單內的買家。
-- `MEMBER` 只限店家活動：買家在該店至少有一張已完成且未全額退款的訂單（「未收到」已同意視為全額退款）。領券與鎖券都當下向 ordering 查，不存複本，定義在 `backend/docs/modules/ordering/contract.md`。
+- `MEMBER` 只限店家活動：買家在該店至少有一張已完成且未全額退款的訂單（「未收到」已同意視為全額退款）。消費紀錄不存複本：領券用呼叫當下讀的（交易重跑沿用）；結帳鎖券由 ordering 在同一個交易再查一次，以那次為準。定義在 `backend/docs/modules/ordering/contract.md`。
 
 ## 5. 列出可領活動（`CouponPublicService.ListClaimableCampaigns`）
 

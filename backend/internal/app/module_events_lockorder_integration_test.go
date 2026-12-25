@@ -115,10 +115,10 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	catalogModule := newCatalogWithFakes(d, bus, med, buyers, sellers, queue, contentMatch, clock)
 	orders := &lifecycleReviewOrders{}
 	socialModule := newSocial(d, bus, queue, buyers, sellers, med, contentMatch, socialProducts{catalog: catalogModule}, social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }), logger)
-	reviewModule := newReview(d, bus, queue, buyers, sellers, catalogModule, med, orders, logger)
-	imModule := newIM(d, bus, queue, buyers, sellers, med, imNoOrders{}, logger)
+	reviewModule := reviewWithFakes(d, bus, queue, buyers, sellers, catalogModule, med, orders, logger)
+	imModule := imWithFakes(d, bus, queue, buyers, sellers, med, imNoOrders{}, logger)
 	crmModule := newCRM(d, bus, queue, buyers, sellers, logger)
-	couponModule := newCoupon(d, queue, sellers, buyers, ordering.NewReader(d, time.Now), bus)
+	couponModule := newCoupon(d, queue, sellers, buyers, bus)
 	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
 	orderingModule := orderingWithFakes(ordering.Ports{Parties: accountParties(d), DB: d, Events: bus, Jobs: queue, Calendar: calendar, Buyers: buyers, Stores: sellers, Catalog: catalogModule, Cart: cartModule, Coupon: couponModule, Payments: payments, Media: med, Logger: logger})
 	delegationDeps := delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, Events: events.NewBus(), DB: d, Identity: accounts, Seller: sellers, Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
@@ -385,7 +385,11 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := couponModule.Claim(ctx, campaign.ID, buyerProfile.BuyerID); err != nil {
+	spent, err := orderingModule.StoresWithSpending(ctx, buyerProfile.BuyerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := couponModule.Claim(ctx, campaign.ID, buyerProfile.BuyerID, coupon.NewMemberStores(buyerProfile.BuyerID, spent)); err != nil {
 		t.Fatal(err)
 	}
 	quoteNow := time.Now().UTC()

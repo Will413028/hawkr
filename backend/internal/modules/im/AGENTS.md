@@ -18,7 +18,7 @@ schema `im`（`db/schema.sql`）：`conversations`（`UNIQUE (buyer_id, store_id
 - `internal/write`（送出、已讀、隱藏、還原）、`internal/read`（列表、訊息、未讀、relay 讀取）、`internal/rows`（列轉對外型別、墓碑與預覽推導）、`internal/live`（即時通道：通知、LISTEN 連線、Hub、訂閱者、存活標記與其清理 job）、`internal/purge`（刪帳與退場的訂閱者邏輯、抹除 job 與保底掃描）、`internal/text`（伺服器句子目錄）、`internal/model`、`internal/store`（sqlc）。
 - 寫入的鎖順序與送出冪等見 `internal/write/AGENTS.md`。
 - 依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
-- 訂單由 `Orders` port 取（`internal/app/im.go` 接 `ordering.Reader.HasOrderBetween`）；`Buyers`、`Stores` 傳 `*buyer.Module`、`*seller.Module`。
+- 依賴收具體型別；訂單由 `*ordering.Reader` 取（`adapters.go`）。
 
 ## 不變量
 

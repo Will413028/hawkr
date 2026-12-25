@@ -484,12 +484,12 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(crmv1alpha1connect.NewCrmAppServiceHandler(crmApp, opts...))
-	couponApp, err := httpcoupon.NewApp(deps.Coupon, deps.Buyer, deps.CRM, deps.Seller, deps.Images, deps.Logger)
+	couponApp, err := httpcoupon.NewApp(deps.Coupon, deps.Buyer, deps.CRM, deps.Seller, deps.Ordering, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
 	add(couponv1alpha1connect.NewCouponAppServiceHandler(couponApp, opts...))
-	couponPublic, err := httpcoupon.NewPublic(deps.Coupon, deps.Buyer, deps.Seller, deps.Images, deps.Logger)
+	couponPublic, err := httpcoupon.NewPublic(deps.Coupon, deps.Buyer, deps.Seller, deps.Ordering, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}

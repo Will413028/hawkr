@@ -13,11 +13,7 @@ func SetLiveHooks(m *Module, afterRegister, afterBackfill func()) {
 func LiveReceived(m *Module) int64 { return m.hub.Received() }
 
 func RunWithGatedDial(ctx context.Context, m *Module, dialing chan<- struct{}, gate <-chan struct{}) error {
-	cfg := m.listenCfg
-	if cfg == nil {
-		cfg = m.pool.Pool().Config().ConnConfig
-	}
-	real := live.DialPG(cfg)
+	real := live.DialPG(m.pool.Pool().Config().ConnConfig)
 	return m.hub.Run(ctx, func(ctx context.Context) (live.Conn, error) {
 		select {
 		case dialing <- struct{}{}:

@@ -140,7 +140,7 @@ func TestClaimAndIssueLockTheBuyerBeforeTheCampaign(t *testing.T) {
 		f.buyers.missing = map[int64]bool{buyer1: true}
 		f.buyers.mu.Unlock()
 	}
-	if _, err := f.m.Claim(ctx, c.ID, buyer1); err == nil {
+	if _, err := f.m.Claim(ctx, c.ID, buyer1, f.facts(buyer1)); err == nil {
 		t.Error("鎖到買家時已關閉，不能領券")
 	}
 	f.buyers.missing = nil

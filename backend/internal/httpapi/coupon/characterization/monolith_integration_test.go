@@ -90,37 +90,6 @@ func exposableStore(t *testing.T, d *db.DB, accountID int64) {
 	}
 }
 
-type sellerStores struct{ sellers *seller.Module }
-
-func (s sellerStores) StoreFacts(ctx context.Context, storeID int64) (coupon.StoreFact, error) {
-	facts, err := s.sellers.StoreFacts(ctx, storeID)
-	if err != nil {
-		return coupon.StoreFact{}, err
-	}
-	return coupon.StoreFact{
-		StoreID: facts.StoreID, Currency: facts.Currency, Exists: facts.Exists, Closed: facts.Closed,
-		FirstExposed: facts.FirstExposed, Suspended: facts.Suspended, Closing: facts.Closing,
-	}, nil
-}
-
-type buyerExists struct{ buyers *buyer.Module }
-
-func (b buyerExists) LockExisting(ctx context.Context, ids []int64) ([]int64, error) {
-	return b.buyers.LockExisting(ctx, ids)
-}
-
-func (b buyerExists) Existing(ctx context.Context, ids []int64) ([]int64, error) {
-	ps, err := b.buyers.BatchMeta(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]int64, 0, len(ps))
-	for _, p := range ps {
-		out = append(out, p.BuyerID)
-	}
-	return out, nil
-}
-
 type monolith struct {
 	db         *db.DB
 	identity   *identity.Module
@@ -160,8 +129,8 @@ func startMonolith(t *testing.T) *monolith {
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	sellers := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: id, KYCMAC: sealtest.MAC(t), ProductStores: noProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log}, queue)}, sellerfixture.SellerFakes{Jobs: queue, Media: newMedia(), Registry: noRegistry{}})
 	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: id, Buyer: buyers, Seller: sellers, Orders: noAccountOrders{}, Ordering: noAccountOrders{}, Events: bus, Jobs: queue, Now: time.Now, Logger: log})
-	crmModule := crm.New(crm.Deps{Parties: partyfixture.DB(d), DB: d, Jobs: queue, Buyers: buyers, Stores: sellers, NewID: uuid.NewV7, Now: time.Now, Logger: log})
-	couponModule := coupon.New(coupon.Deps{Parties: partyfixture.DB(d), DB: d, StoreFacts: sellerStores{sellers}, Spending: ordering.NewReader(d, time.Now), Buyers: buyerExists{buyers}, NewID: uuid.NewV7, Now: time.Now})
+	crmModule := crm.New(crm.Deps{DB: d, Jobs: queue, Buyers: buyers, Stores: sellers, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	couponModule := coupon.New(coupon.Deps{DB: d, Stores: sellers, Buyers: buyers, NewID: uuid.NewV7, Now: time.Now})
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
@@ -170,7 +139,7 @@ func startMonolith(t *testing.T) *monolith {
 		Ready: d.Ping, Identity: id, Seller: sellers, Social: &social.Module{}, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
 		Delegation: delegation.New(delegation.Deps{StoreAccounts: partyfixture.DB(d).Stores, Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: sellers, Social: &social.Module{}, Now: time.Now, Logger: log}),
 		Stats:      ch.Stats(t), WebOrigin: ch.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, DashboardBudget: time.Minute,
-		Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: crmModule, Coupon: couponModule, Cart: &cart.Module{}, Ordering: &ordering.Module{},
+		Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: crmModule, Coupon: couponModule, Ordering: &ordering.Module{Reader: ordering.NewReader(d, time.Now)}, Cart: &cart.Module{},
 		IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 		BuyerPorts: httpbuyer.Ports{Stores: sellers},
 	})

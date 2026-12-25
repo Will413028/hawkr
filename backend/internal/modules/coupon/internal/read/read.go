@@ -68,6 +68,7 @@ type StoreAmount struct {
 type Checkout struct {
 	OrderCurrency string
 	Stores        []StoreAmount
+	Members       model.MemberStores
 }
 
 func (co Checkout) shares() []qualify.OrderShare {
@@ -212,7 +213,7 @@ func (s *Service) voucherOrderNos(ctx context.Context, q *store.Queries, vs []st
 }
 
 func usable(ctx context.Context, qualifier *qualify.Service, c model.Campaign, buyerID int64, co Checkout, now time.Time) (int64, bool, error) {
-	discount, _, err := qualifier.Offer(ctx, c, buyerID, now, co.OrderCurrency, co.shares())
+	discount, _, err := qualifier.Offer(ctx, c, buyerID, co.Members, now, co.OrderCurrency, co.shares())
 	if err != nil {
 		return 0, false, rejection(err)
 	}
@@ -231,6 +232,7 @@ type ClaimableInput struct {
 	StoreID int64
 	Size    int32
 	After   *Cursor
+	Members model.MemberStores
 }
 
 type CampaignPage struct {
@@ -265,7 +267,7 @@ func (s *Service) ListClaimable(ctx context.Context, in ClaimableInput) (Campaig
 			}
 			for _, row := range batch {
 				c := rows.Campaign(row)
-				if err := qualifier.Check(ctx, c, in.BuyerID, now); err != nil {
+				if err := qualifier.Check(ctx, c, in.BuyerID, in.Members, now); err != nil {
 					if rejection(err) != nil {
 						return err
 					}

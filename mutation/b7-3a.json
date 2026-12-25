@@ -39,19 +39,19 @@
     {
       "id": "seller-suspension-adapter-always-open",
       "stack": "go",
-      "file": "backend/internal/app/coupon.go",
+      "file": "backend/internal/modules/coupon/adapters.go",
       "old": "\t\tFirstExposed: facts.FirstExposed, Suspended: facts.Suspended, Closing: facts.Closing,\n",
       "new": "\t\tFirstExposed: facts.FirstExposed, Suspended: false, Closing: facts.Closing,\n",
-      "test": "internal/app ^TestCouponStoreFactsComposesSellerStateAndSuspension$",
+      "test": "internal/modules/coupon ^TestCouponStoreFactsComposesSellerStateAndSuspension$",
       "why": "coupon adapter 丟棄 seller facts 的停權事實：停權店家的活動仍領得到、鎖得到（D8 修訂），測試要紅。"
     },
     {
       "id": "seller-suspension-adapter-swallows-read-failure",
       "stack": "go",
-      "file": "backend/internal/app/coupon.go",
-      "old": "\tif err != nil {\n\t\treturn coupon.StoreFact{}, err\n\t}",
-      "new": "\tif err != nil {\n\t\treturn coupon.StoreFact{}, nil\n\t}",
-      "test": "internal/app ^TestCouponStoreFactsComposesSellerStateAndSuspension$",
+      "file": "backend/internal/modules/coupon/adapters.go",
+      "old": "\tif err != nil {\n\t\treturn StoreFact{}, err\n\t}",
+      "new": "\tif err != nil {\n\t\treturn StoreFact{}, nil\n\t}",
+      "test": "internal/modules/coupon ^TestCouponStoreFactsComposesSellerStateAndSuspension$",
       "why": "port 讀不到店家時回「沒有停權」（降級，BD28）：seller 掛掉時停權店家的券放行，測試要紅。"
     },
     {
@@ -130,7 +130,7 @@
       "id": "claimable-skips-qualification",
       "stack": "go-integration",
       "file": "backend/internal/modules/coupon/internal/read/read.go",
-      "old": "\t\t\t\tif err := qualifier.Check(ctx, c, in.BuyerID, now); err != nil {\n\t\t\t\t\tif rejection(err) != nil {\n\t\t\t\t\t\treturn err\n\t\t\t\t\t}\n\t\t\t\t\tcontinue\n\t\t\t\t}\n",
+      "old": "\t\t\t\tif err := qualifier.Check(ctx, c, in.BuyerID, in.Members, now); err != nil {\n\t\t\t\t\tif rejection(err) != nil {\n\t\t\t\t\t\treturn err\n\t\t\t\t\t}\n\t\t\t\t\tcontinue\n\t\t\t\t}\n",
       "new": "\t\t\t\t_ = now\n\t\t\t\t_ = qualifier\n",
       "test": "internal/modules/coupon ^TestListClaimableUsesTheClaimQualification$",
       "why": "可領列表不再問資格判定：列出停權店家的活動等領不到的活動，列表與領券又成兩份規則（BD1、BD2、BD11），測試要紅。"

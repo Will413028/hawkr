@@ -5,12 +5,16 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/crm"
+	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
+	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
@@ -115,4 +119,22 @@ func newCatalogWithoutSeller(d *db.DB, bus *events.Bus, med interface {
 func orderingWithFakes(p ordering.Ports) *ordering.Module {
 	p.NewID, p.Now = uuid.NewV7, time.Now
 	return ordering.NewWithPorts(p)
+}
+
+func reviewWithFakes(d *db.DB, bus *events.Bus, queue jobs.Enqueuer, buyers *buyer.Module, sellers *seller.Module, cat *catalog.Module, med review.Media, orders review.OrderReader, log *slog.Logger) *review.Module {
+	p := review.PortsOf(review.Deps{DB: d, Events: bus, Buyers: buyers, Stores: sellers, Catalog: cat, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	p.Jobs, p.Media, p.Orders = queue, med, review.OrdersFrom(orders)
+	return review.NewWithPorts(p)
+}
+
+func imWithFakes(d *db.DB, bus *events.Bus, queue jobs.Enqueuer, buyers im.Buyers, sellers im.Stores, med im.Media, orders im.Orders, log *slog.Logger) *im.Module {
+	p := im.PortsOf(im.Deps{DB: d, Events: bus, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	p.Jobs, p.Buyers, p.Stores, p.Media, p.Orders = queue, buyers, sellers, med, orders
+	return im.NewWithPorts(p)
+}
+
+func crmWithFakes(d *db.DB, queue jobs.Enqueuer, buyers *buyer.Module, sellers *seller.Module, log *slog.Logger) *crm.Module {
+	p := crm.PortsOf(crm.Deps{DB: d, Buyers: buyers, Stores: sellers, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	p.Jobs = queue
+	return crm.NewWithPorts(p)
 }

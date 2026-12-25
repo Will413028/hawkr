@@ -23,11 +23,9 @@ import (
 const guard = 30 * time.Second
 
 func (f *fixture) newModule(cfg im.LiveConfig) *im.Module {
-	return im.New(im.Deps{
-		Parties: partyfixture.DB(f.db),
-		DB:      f.db, Events: f.bus, Jobs: f.jobs, Media: f.media, Buyers: f.buyers, Stores: f.stores, Orders: f.orders,
-		NewID: uuid.NewV7, Now: f.clock, Logger: slog.New(slog.NewTextHandler(&strings.Builder{}, nil)), Live: cfg,
-	})
+	ports := im.PortsOf(im.Deps{DB: f.db, Events: f.bus, NewID: uuid.NewV7, Now: f.clock, Logger: slog.New(slog.NewTextHandler(&strings.Builder{}, nil))})
+	ports.Jobs, ports.Media, ports.Buyers, ports.Stores, ports.Orders, ports.Parties, ports.Live = f.jobs, f.media, f.buyers, f.stores, f.orders, partyfixture.DB(f.db), cfg
+	return im.NewWithPorts(ports)
 }
 
 func fastBackoff() im.LiveConfig {

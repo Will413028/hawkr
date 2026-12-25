@@ -16,7 +16,7 @@ schema `coupon`（`db/schema.sql`）：`coupon_campaigns`（活動）、`coupon_
 
 ## 模組內部結構
 
-- 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名與 `ports.go` 的 port。
+- 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名；seller、buyer 的 adapter 在 `adapters.go`。
 - `internal/model` 型別、原因與純函式；`internal/store` 是 sqlc 的查詢套件；`internal/rows` 資料列轉型別。
 - `internal/read` 買家的券與可領活動、賣家與後台的活動列表與明細（keyset 分頁；資格只問 `qualify`）。
 - `internal/qualify` 是資格唯一實作（`Check`：狀態、窗、資格；`Allocate`：範圍、幣別、門檻、折抵與最大餘數分攤；`Offer`：整套判定，列表、`Quote`、`Lock` 共用）；`internal/campaign` 管活動／發布／結束／配額；`internal/voucher` 管領取／發放／Lock／Redeem／Release／作廢；`internal/admin` 管後台寫入（含稽核）。
@@ -38,9 +38,9 @@ schema `coupon`（`db/schema.sql`）：`coupon_campaigns`（活動）、`coupon_
 ## 不負責
 
 - 結帳與訂單狀態：`ordering`。
-- 店家事實：`StoreFacts` port（seller 的 API）；店家檢查只在 `qualify.RequireCampaignStore`（建立、領券共用）；MEMBER 資格（在該店有實際消費）經自己定義的 `Spending` port 查詢，`internal/app` 接 `ordering.Reader`；本模組不 import `ordering`、不讀 `ordering.pub_*`，也不 import `internal/legacy`。
+- 店家事實：`*seller.Module`；店家檢查只在 `qualify.RequireCampaignStore`（建立、領券共用）；MEMBER 資格的消費紀錄由呼叫端以 `MemberStores` 帶入（零值、買家不符回錯）；本模組不 import `ordering`、不讀 `ordering.pub_*`，也不 import `internal/legacy`。
 - 刪帳訂閱（`OnBuyerDeleted`）只作廢券；指定名單到 `BuyerErasable` 才清，保留中的買家或店家不清。到期提醒 job 與訂閱由 `internal/app` 接線。通知：notification 模組訂閱事件。
-- Connect handler 在 `internal/httpapi/coupon`（賣家能力宣告表、顯示資料組裝）；`StoreFacts` adapter 由 `internal/app` 接線。
+- Connect handler 在 `internal/httpapi/coupon`（賣家能力宣告表、顯示資料組裝）。
 
 ## 決策紀錄
 

@@ -21,7 +21,7 @@ func TestCheckMissingIssuerStoreHasReason(t *testing.T) {
 	err := New(Deps{StoreFacts: testStoreFacts{fact: StoreFact{StoreID: storeID}}}).Check(context.Background(), model.Campaign{
 		Status: model.StatusActive, IssuerStoreID: &storeID, TargetType: model.TargetAll,
 		StartAt: now.Add(-time.Hour), EndAt: now.Add(time.Hour),
-	}, 23, now)
+	}, 23, model.MemberStores{}, now)
 	if apperr.KindOf(err) != apperr.KindNotFound || model.ReasonOf(err) != model.ReasonStoreNotFound {
 		t.Fatalf("missing issuer store error = %v, kind=%q reason=%q", err, apperr.KindOf(err), model.ReasonOf(err))
 	}
@@ -33,7 +33,7 @@ func TestCheckPendingDeletionActsLikeSuspension(t *testing.T) {
 	err := New(Deps{StoreFacts: testStoreFacts{fact: StoreFact{StoreID: storeID, Exists: true, Closing: true}}}).Check(context.Background(), model.Campaign{
 		Status: model.StatusActive, IssuerStoreID: &storeID, TargetType: model.TargetAll,
 		StartAt: now.Add(-time.Hour), EndAt: now.Add(time.Hour),
-	}, 23, now)
+	}, 23, model.MemberStores{}, now)
 	if apperr.KindOf(err) != apperr.KindFailedPrecondition || model.ReasonOf(err) != model.ReasonStoreSuspended {
 		t.Fatalf("pending-deletion issuer error = %v, kind=%q reason=%q", err, apperr.KindOf(err), model.ReasonOf(err))
 	}

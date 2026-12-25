@@ -306,11 +306,9 @@ func setup(t *testing.T) *fixture {
 	f.trace = &trace{}
 	f.jobs.trace = f.trace
 	f.ratings = &ratingSink{current: map[uuid.UUID]catalog.Rating{}, stores: map[uuid.UUID]int64{}, missing: map[uuid.UUID]bool{}, trace: f.trace}
-	f.module = review.New(review.Deps{
-		Parties: partyfixture.DB(database),
-		DB:      database, Events: f.bus, Media: f.media, Jobs: f.jobs, Buyers: f.buyers, Stores: f.sellers, Orders: f.orders, Catalog: f.ratings,
-		NewID: uuid.NewV7, Now: f.clock, Logger: logger,
-	})
+	ports := review.PortsOf(review.Deps{DB: database, Events: f.bus, Buyers: f.buyers, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
+	ports.Media, ports.Jobs, ports.Stores, ports.Orders, ports.Catalog, ports.Parties = f.media, f.jobs, f.sellers, f.orders, f.ratings, partyfixture.DB(database)
+	f.module = review.NewWithPorts(ports)
 	events.Subscribe(f.bus, func(_ context.Context, e review.ReviewCreated) error {
 		f.mu.Lock()
 		defer f.mu.Unlock()

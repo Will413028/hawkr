@@ -434,6 +434,7 @@ func newModule(d ports) *Module {
 		Now:      d.Now,
 		Logger:   d.Logger,
 	})
+	reads := NewReader(d.DB, d.Now)
 	m := &Module{
 		media: d.Media,
 		afterSale: aftersales.New(aftersales.Deps{
@@ -449,8 +450,9 @@ func newModule(d ports) *Module {
 			Logger:    d.Logger,
 		}),
 		calendar: calendar.New(calendar.Deps{Calendar: d.Calendar, Now: d.Now, Logger: d.Logger}),
-		Reader:   NewReader(d.DB, d.Now),
+		Reader:   reads,
 		checkout: checkout.New(checkout.Deps{
+			Spending: reads,
 			DB:       d.DB,
 			Events:   d.Events,
 			Calendar: d.Calendar,

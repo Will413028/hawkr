@@ -425,13 +425,13 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
 	}
 	delegationDeps := delegation.Deps{DB: d, StoreAccounts: seller.AccountLookup(d), Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
-	couponModule := newCoupon(d, jc, sellerModule, buyerModule, orderReads, bus)
+	couponModule := newCoupon(d, jc, sellerModule, buyerModule, bus)
 	cartModule := newCart(d, jc, catalogModule, sellerModule, buyerModule)
 	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, log)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orderReads, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
-	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, imOrders{orderReads}, log)
+	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orderReads, log)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
 	delegationDeps.Social = socialModule
 	del := newDelegation(bus, delegationDeps)
@@ -901,13 +901,13 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
 	}
 	delegationDeps := delegation.Deps{DB: d, StoreAccounts: seller.AccountLookup(d), Identity: id, Seller: sellerModule, NewID: uuid.NewV7, Now: time.Now, Logger: log}
-	couponModule := newCoupon(d, jc, sellerModule, buyerModule, orderReads, bus)
+	couponModule := newCoupon(d, jc, sellerModule, buyerModule, bus)
 	cartModule := newCart(d, jc, catalogModule, sellerModule, buyerModule)
 	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, log)
 	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, socialProducts{catalog: catalogModule}, delegation.NewScheduleAuthorizer(delegationDeps), log)
 	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orderReads, log)
 	ratingPorts := newAppRatingPorts(reviewModule)
-	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, imOrders{orderReads}, log)
+	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orderReads, log)
 	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
 	delegationDeps.Social = socialModule
 	del := newDelegation(bus, delegationDeps)

@@ -102,15 +102,15 @@ func TestMemberEligibilityAsksForSpendingAtTheStore(t *testing.T) {
 	if c.TargetType != coupon.TargetMember {
 		t.Fatalf("target = %s", c.TargetType)
 	}
-	_, err := f.m.Claim(context.Background(), c.ID, buyer1)
+	_, err := f.m.Claim(context.Background(), c.ID, buyer1, f.facts(buyer1))
 	wantReason(t, err, coupon.ReasonNotEligible)
 	f.member(buyer1, storeB)
-	_, err = f.m.Claim(context.Background(), c.ID, buyer1)
+	_, err = f.m.Claim(context.Background(), c.ID, buyer1, f.facts(buyer1))
 	wantReason(t, err, coupon.ReasonNotEligible)
 
 	f.member(buyer1, storeA)
 	f.claim(c, buyer1)
-	_, err = f.m.Claim(context.Background(), c.ID, buyer2)
+	_, err = f.m.Claim(context.Background(), c.ID, buyer2, f.facts(buyer2))
 	wantReason(t, err, coupon.ReasonNotEligible)
 }
 
@@ -135,7 +135,7 @@ func TestDeletedBuyerCannotHoldOrReceiveVouchers(t *testing.T) {
 		t.Fatalf("已刪帳買家的券 = %s，要 VOIDED", got)
 	}
 
-	if _, err := f.m.Claim(ctx, f.campaign().ID, buyer1); err == nil {
+	if _, err := f.m.Claim(ctx, f.campaign().ID, buyer1, f.facts(buyer1)); err == nil {
 		t.Fatal("已刪帳的買家不該領得到券")
 	}
 	designated := f.campaign(func(in *coupon.CreateCampaignInput) {

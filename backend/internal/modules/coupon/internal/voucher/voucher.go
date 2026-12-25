@@ -85,7 +85,7 @@ type ClaimResult struct {
 	Created bool
 }
 
-func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64) (ClaimResult, error) {
+func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64, members model.MemberStores) (ClaimResult, error) {
 	if buyerID <= 0 {
 		return ClaimResult{}, model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 	}
@@ -93,16 +93,15 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 	if err != nil {
 		return ClaimResult{}, err
 	}
-	stores := s.d.Qualify.PerRequest()
+	qualifier := s.d.Qualify.PerRequest()
 	if cardCampaign.StoreID != nil {
-		if _, err := qualify.RequireCampaignStore(ctx, stores, *cardCampaign.StoreID, false); err != nil {
+		if _, err := qualify.RequireCampaignStore(ctx, qualifier, *cardCampaign.StoreID, false); err != nil {
 			return ClaimResult{}, err
 		}
 	}
 	res := ClaimResult{}
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		res = ClaimResult{}
-		qualifier := s.d.Qualify.WithStoreFacts(stores)
 		q := s.q(ctx)
 		open, err := s.d.Buyers.LockExisting(ctx, []int64{buyerID})
 		if err != nil {
@@ -131,7 +130,7 @@ func (s *Service) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64
 		if len(open) != 1 {
 			return model.Invalid(ctx, "BuyerID", model.InvalidBuyerIDInvalid)
 		}
-		if err := qualifier.Check(ctx, c, buyerID, now); err != nil {
+		if err := qualifier.Check(ctx, c, buyerID, members, now); err != nil {
 			return err
 		}
 		v, err := s.create(ctx, q, c.ID, buyerID, model.OriginClaim, now)
@@ -286,6 +285,7 @@ type LockInput struct {
 	LockKey       string
 	OrderCurrency string
 	Orders        []qualify.OrderShare
+	Members       model.MemberStores
 }
 
 type LockResult struct {
@@ -322,7 +322,7 @@ func (s *Service) Quote(ctx context.Context, in LockInput) (LockResult, error) {
 			if err := availability(ctx, vrow); err != nil {
 				return err
 			}
-			discount, alloc, err = s.d.Qualify.Offer(ctx, c, in.BuyerID, s.d.Now(), in.OrderCurrency, in.Orders)
+			discount, alloc, err = s.d.Qualify.Offer(ctx, c, in.BuyerID, in.Members, s.d.Now(), in.OrderCurrency, in.Orders)
 		}
 		if err != nil {
 			return err
@@ -399,7 +399,7 @@ func (s *Service) lock(ctx context.Context, in LockInput) (LockResult, error) {
 		return s.replayedLockResult(ctx, q, vrow, c, in)
 	}
 	now := s.d.Now()
-	discount, alloc, err := s.d.Qualify.Offer(ctx, c, in.BuyerID, now, in.OrderCurrency, in.Orders)
+	discount, alloc, err := s.d.Qualify.Offer(ctx, c, in.BuyerID, in.Members, now, in.OrderCurrency, in.Orders)
 	if err != nil {
 		return LockResult{}, err
 	}

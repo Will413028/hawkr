@@ -23,7 +23,7 @@ func TestListVouchersCheckoutAgreesWithQuoteForSeveralStores(t *testing.T) {
 
 	stores := []coupon.StoreAmount{{StoreID: storeA, Amount: 1000}, {StoreID: storeB, Amount: 800}}
 	listed, err := f.m.ListVouchers(context.Background(), coupon.VoucherListInput{BuyerID: buyer1,
-		Checkout: &coupon.Checkout{OrderCurrency: "TWD", Stores: stores}})
+		Checkout: f.at(buyer1, coupon.Checkout{OrderCurrency: "TWD", Stores: stores})})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -112,8 +112,8 @@
    "id": "coupon-quote-skips-order-currency",
    "stack": "go-integration",
    "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-   "old": "s.d.Qualify.Offer(ctx, c, in.BuyerID, s.d.Now(), in.OrderCurrency, in.Orders)",
-   "new": "s.d.Qualify.Offer(ctx, c, in.BuyerID, s.d.Now(), c.Currency, in.Orders)",
+   "old": "s.d.Qualify.Offer(ctx, c, in.BuyerID, in.Members, s.d.Now(), in.OrderCurrency, in.Orders)",
+   "new": "s.d.Qualify.Offer(ctx, c, in.BuyerID, in.Members, s.d.Now(), c.Currency, in.Orders)",
    "test": "internal/modules/coupon ^TestLockAndQuoteTreatAnOrderInAnotherCurrencyAsNotApplicable$",
    "why": "Quote 不比對訂單幣別"
   },
@@ -121,8 +121,8 @@
    "id": "coupon-lock-skips-order-currency",
    "stack": "go-integration",
    "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-   "old": "s.d.Qualify.Offer(ctx, c, in.BuyerID, now, in.OrderCurrency, in.Orders)",
-   "new": "s.d.Qualify.Offer(ctx, c, in.BuyerID, now, c.Currency, in.Orders)",
+   "old": "s.d.Qualify.Offer(ctx, c, in.BuyerID, in.Members, now, in.OrderCurrency, in.Orders)",
+   "new": "s.d.Qualify.Offer(ctx, c, in.BuyerID, in.Members, now, c.Currency, in.Orders)",
    "test": "internal/modules/coupon ^TestLockAndQuoteTreatAnOrderInAnotherCurrencyAsNotApplicable$",
    "why": "Lock 不比對訂單幣別"
   },
@@ -139,8 +139,8 @@
    "id": "coupon-voucher-list-skips-order-currency",
    "stack": "go-integration",
    "file": "backend/internal/modules/coupon/internal/read/read.go",
-   "old": "qualifier.Offer(ctx, c, buyerID, now, co.OrderCurrency, co.shares())",
-   "new": "qualifier.Offer(ctx, c, buyerID, now, c.Currency, co.shares())",
+   "old": "qualifier.Offer(ctx, c, buyerID, co.Members, now, co.OrderCurrency, co.shares())",
+   "new": "qualifier.Offer(ctx, c, buyerID, co.Members, now, c.Currency, co.shares())",
    "test": "internal/modules/coupon ^TestVoucherListWithCheckoutSkipsCampaignsInAnotherCurrency$",
    "why": "列表試算不比對訂單幣別"
   },
@@ -165,10 +165,10 @@
   {
    "id": "coupon-app-adapter-drops-store-currency",
    "stack": "go",
-   "file": "backend/internal/app/coupon.go",
+   "file": "backend/internal/modules/coupon/adapters.go",
    "old": "Currency: facts.Currency,",
    "new": "Currency: facts.Currency[:0],",
-   "test": "internal/app ^TestCouponStoreFactsComposesSellerStateAndSuspension$",
+   "test": "internal/modules/coupon ^TestCouponStoreFactsComposesSellerStateAndSuspension$",
    "why": "StoreFacts adapter 丟掉店家幣別"
   },
   {

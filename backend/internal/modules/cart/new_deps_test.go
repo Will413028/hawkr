@@ -45,16 +45,16 @@ type stubJobs struct{}
 func (stubJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
 
 func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
-	full := func() Deps {
-		return Deps{DB: &db.DB{}, Catalog: stubCatalog{}, Stores: stubStores{}, Buyers: stubBuyers{}, Jobs: stubJobs{}, Now: time.Now, BuyerAccounts: unitParties().Buyers}
+	full := func() ports {
+		return ports{DB: &db.DB{}, Catalog: stubCatalog{}, Stores: stubStores{}, Buyers: stubBuyers{}, Jobs: stubJobs{}, Now: time.Now, BuyerAccounts: unitParties().Buyers}
 	}
-	for name, mutate := range map[string]func(*Deps){
-		"DB":      func(d *Deps) { d.DB = nil },
-		"Catalog": func(d *Deps) { d.Catalog = nil },
-		"Stores":  func(d *Deps) { d.Stores = nil },
-		"Buyers":  func(d *Deps) { d.Buyers = nil },
-		"Jobs":    func(d *Deps) { d.Jobs = nil },
-		"Now":     func(d *Deps) { d.Now = nil },
+	for name, mutate := range map[string]func(*ports){
+		"DB":      func(d *ports) { d.DB = nil },
+		"Catalog": func(d *ports) { d.Catalog = nil },
+		"Stores":  func(d *ports) { d.Stores = nil },
+		"Buyers":  func(d *ports) { d.Buyers = nil },
+		"Jobs":    func(d *ports) { d.Jobs = nil },
+		"Now":     func(d *ports) { d.Now = nil },
 	} {
 		d := full()
 		mutate(&d)
@@ -64,10 +64,10 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 					t.Errorf("缺 %s 時 New 要在建構時 panic，不能等到第一次讀購物車", name)
 				}
 			}()
-			New(d)
+			newModule(d)
 		}()
 	}
-	if New(full()) == nil {
+	if newModule(full()) == nil {
 		t.Fatal("依賴齊全時 New 要成功")
 	}
 }
@@ -75,4 +75,21 @@ func TestNewFailsAtConstructionWithoutRequiredDependencies(t *testing.T) {
 func unitParties() preservation.PartyAccounts {
 	none := func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
 	return preservation.PartyAccounts{Buyers: none, Stores: none}
+}
+
+func TestUnbuiltDependenciesStayNil(t *testing.T) {
+	t.Parallel()
+	p := portsOf(Deps{})
+	if p.Catalog != nil {
+		t.Errorf("Catalog = %#v，預期 nil", p.Catalog)
+	}
+	if p.Stores != nil {
+		t.Errorf("Stores = %#v，預期 nil", p.Stores)
+	}
+	if p.Buyers != nil {
+		t.Errorf("Buyers = %#v，預期 nil", p.Buyers)
+	}
+	if p.Jobs != nil {
+		t.Errorf("Jobs = %#v，預期 nil", p.Jobs)
+	}
 }

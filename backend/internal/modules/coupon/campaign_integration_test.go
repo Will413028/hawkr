@@ -30,7 +30,7 @@ func TestEndCampaignKeepsLockedVouchersRedeemable(t *testing.T) {
 		t.Fatalf("LOCKED 的券狀態 = %s，要維持 LOCKED", got)
 	}
 
-	_, err = f.m.Claim(context.Background(), c.ID, buyer3)
+	_, err = f.m.Claim(context.Background(), c.ID, buyer3, f.facts(buyer3))
 	wantReason(t, err, coupon.ReasonCampaignNotActive)
 	_, err = f.lock(free, "O2")
 	wantReason(t, err, coupon.ReasonCampaignNotActive)
@@ -81,7 +81,7 @@ func TestEndCampaignRacingWithClaims(t *testing.T) {
 			_, err := f.m.EndCampaign(context.Background(), coupon.EndCampaignInput{CampaignID: c.ID, AdminID: adminID})
 			return err
 		}
-		_, err := f.m.Claim(context.Background(), c.ID, 4000+int64(i))
+		_, err := f.m.Claim(context.Background(), c.ID, 4000+int64(i), f.facts(4000+int64(i)))
 		return err
 	})
 	for i, err := range errs {

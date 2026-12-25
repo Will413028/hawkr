@@ -39,12 +39,24 @@ type Ref struct {
 }
 
 type FreezeInput struct {
-	CaptureID      uuid.UUID
-	Holder         preservation.Holder
-	AccountID      int64
-	CapturedAt     time.Time
-	Refs           []Ref
-	PrepareCapture func(context.Context) (uuid.UUID, error)
+	CaptureID  uuid.UUID
+	Holder     preservation.Holder
+	AccountID  int64
+	CapturedAt time.Time
+	Refs       []Ref
+}
+
+type ReportInput struct {
+	AccountID  int64
+	CapturedAt time.Time
+	Ref        Ref
+}
+
+type Target struct {
+	tx         db.DBTX
+	accountID  int64
+	capturedAt time.Time
+	ref        Ref
 }
 
 type Content struct {
@@ -112,7 +124,7 @@ func (s *Service) Freeze(ctx context.Context, in FreezeInput) ([]Snapshot, error
 	if _, ok := db.TxFrom(ctx); !ok {
 		return nil, errors.New("review: evidence freeze requires the caller's transaction")
 	}
-	if (in.CaptureID == uuid.Nil() && in.PrepareCapture == nil) || (in.Holder.ID == uuid.Nil() && in.PrepareCapture == nil) || (in.CaptureID != uuid.Nil() && in.Holder.ID != in.CaptureID) || (in.Holder.Kind != preservation.HolderMeasure && in.Holder.Kind != preservation.HolderReportCase) {
+	if in.CaptureID == uuid.Nil() || in.Holder.ID == uuid.Nil() || (in.CaptureID != uuid.Nil() && in.Holder.ID != in.CaptureID) || (in.Holder.Kind != preservation.HolderMeasure && in.Holder.Kind != preservation.HolderReportCase) {
 		return nil, errors.New("review: invalid evidence capture")
 	}
 	refs := slices.Clone(in.Refs)
@@ -125,7 +137,7 @@ func (s *Service) Freeze(ctx context.Context, in FreezeInput) ([]Snapshot, error
 	refs = slices.Compact(refs)
 	out := make([]Snapshot, 0, len(refs))
 	for _, ref := range refs {
-		row, exists, err := s.freezeOne(ctx, &in, ref)
+		row, exists, err := s.freezeOne(ctx, in, ref)
 		if err != nil {
 			return nil, err
 		}
@@ -139,30 +151,55 @@ func (s *Service) Freeze(ctx context.Context, in FreezeInput) ([]Snapshot, error
 	return out, nil
 }
 
-func (s *Service) freezeOne(ctx context.Context, in *FreezeInput, ref Ref) (Snapshot, bool, error) {
-	if ref.Kind != contentkind.ReviewReply && string(ref.Kind) != "REVIEW" {
-		return Snapshot{}, false, fmt.Errorf("review: %s is not a review target", ref.Kind)
+func (s *Service) LockTarget(ctx context.Context, in ReportInput) (Target, error) {
+	tx, ok := db.TxFrom(ctx)
+	if !ok {
+		return Target{}, errors.New("review: evidence freeze requires the caller's transaction")
 	}
-	q := s.q(ctx)
-	if _, err := q.LockReviewForEvidence(ctx, ref.ID); errors.Is(err, pgx.ErrNoRows) {
-		return Snapshot{}, false, ErrEvidenceTargetNotFound
+	if err := s.lockRef(ctx, in.Ref); err != nil {
+		return Target{}, err
+	}
+	return Target{tx: tx, accountID: in.AccountID, capturedAt: in.CapturedAt, ref: in.Ref}, nil
+}
+
+func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.UUID) (Snapshot, error) {
+	if tx, ok := db.TxFrom(ctx); !ok || current.tx != tx {
+		return Snapshot{}, errors.New("review: evidence freeze requires the transaction that locked the target")
+	}
+	if caseID == uuid.Nil() {
+		return Snapshot{}, errors.New("review: report capture returned an empty case id")
+	}
+	holder := preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID}
+	row, _, err := s.freezeLocked(ctx, FreezeInput{CaptureID: caseID, Holder: holder, AccountID: current.accountID, CapturedAt: current.capturedAt}, current.ref)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	return row, s.holds.Place(ctx, row.ID, holder)
+}
+
+func (s *Service) lockRef(ctx context.Context, ref Ref) error {
+	if ref.Kind != contentkind.ReviewReply && string(ref.Kind) != "REVIEW" {
+		return fmt.Errorf("review: %s is not a review target", ref.Kind)
+	}
+	if _, err := s.q(ctx).LockReviewForEvidence(ctx, ref.ID); errors.Is(err, pgx.ErrNoRows) {
+		return ErrEvidenceTargetNotFound
 	} else if err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *Service) freezeOne(ctx context.Context, in FreezeInput, ref Ref) (Snapshot, bool, error) {
+	if err := s.lockRef(ctx, ref); err != nil {
 		return Snapshot{}, false, err
 	}
-	if in.PrepareCapture != nil {
-		id, err := in.PrepareCapture(ctx)
-		if err != nil {
-			return Snapshot{}, false, err
-		}
-		if id == uuid.Nil() {
-			return Snapshot{}, false, errors.New("review: report capture returned an empty case id")
-		}
-		in.CaptureID = id
-		in.Holder.ID = id
-		in.PrepareCapture = nil
-	}
+	return s.freezeLocked(ctx, in, ref)
+}
+
+func (s *Service) freezeLocked(ctx context.Context, in FreezeInput, ref Ref) (Snapshot, bool, error) {
+	q := s.q(ctx)
 	if string(ref.Kind) == "REVIEW" {
-		return s.freezeReview(ctx, *in, ref)
+		return s.freezeReview(ctx, in, ref)
 	}
 	r, err := q.ReplyForEvidence(ctx, ref.ID)
 	if errors.Is(err, pgx.ErrNoRows) {

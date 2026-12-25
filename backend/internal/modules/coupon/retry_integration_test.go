@@ -36,7 +36,9 @@ func TestExpiryReminderRetriesEachVoucherOnceAfterTheBatchWasRerun(t *testing.T)
 		}
 		return nil
 	})
-	m := coupon.New(coupon.Deps{Parties: partyfixture.DB(f.db), DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: f.spent, Buyers: f.buyers, Events: bus, NewID: uuid.NewV7, Now: f.now})
+	ports := f.ports()
+	ports.Parties, ports.Events = partyfixture.DB(f.db), bus
+	m := coupon.NewWithPorts(ports)
 	f.clock.Store(base.Add(7 * time.Hour).UnixNano())
 	testdb.FailFirstCommit(t, f.db, "coupon.voucher_expiry_reminders", "40001")
 
@@ -61,7 +63,7 @@ func TestClaimGivesTheSameResultWhenTheTransactionIsRerun(t *testing.T) {
 	c := f.campaign()
 	testdb.FailFirstCommit(t, f.db, "coupon.coupon_vouchers", "40001")
 
-	r, err := f.m.Claim(context.Background(), c.ID, buyer1)
+	r, err := f.m.Claim(context.Background(), c.ID, buyer1, f.facts(buyer1))
 
 	if err != nil || !r.Created || r.Voucher.BuyerID != buyer1 {
 		t.Fatalf("Claim = %+v, %v", r, err)
@@ -71,22 +73,23 @@ func TestClaimGivesTheSameResultWhenTheTransactionIsRerun(t *testing.T) {
 	}
 }
 
-type spendingUntil struct{ gone func() bool }
-
-func (s spendingUntil) HasStoreSpending(context.Context, int64, int64) (bool, error) {
-	return !s.gone(), nil
-}
-
-func TestClaimReadsTheQualificationAgainWhenTheTransactionIsRerun(t *testing.T) {
+func TestClaimRerunReusesTheSpendingFactsPassedAtCallTime(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	member := f.sellerCampaign(storeA, func(in *coupon.CreateCampaignInput) { in.TargetType = coupon.TargetMember })
-	failed := testdb.FailFirstCommit(t, f.db, "coupon.coupon_vouchers", "40001")
-	m := coupon.New(coupon.Deps{Parties: partyfixture.DB(f.db), DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: spendingUntil{gone: failed}, Buyers: f.buyers, NewID: uuid.NewV7, Now: f.now})
+	f.member(buyer1, storeA)
+	facts := f.facts(buyer1)
+	testdb.BetweenAttempts(t, f.db, "coupon.coupon_vouchers", "40001", func() {
+		f.spent.mu.Lock()
+		defer f.spent.mu.Unlock()
+		clear(f.spent.members)
+	})
 
-	_, err := m.Claim(context.Background(), member.ID, buyer1)
+	claimed, err := f.m.Claim(context.Background(), member.ID, buyer1, facts)
 
-	wantReason(t, err, coupon.ReasonNotEligible)
+	if err != nil || claimed.Voucher.BuyerID != buyer1 {
+		t.Fatalf("claimed = %+v, err = %v", claimed, err)
+	}
 }
 
 func TestClaimIsNotReportedAsCreatedWhenTheRerunFindsTheVoucherAlreadyClaimed(t *testing.T) {
@@ -95,14 +98,14 @@ func TestClaimIsNotReportedAsCreatedWhenTheRerunFindsTheVoucherAlreadyClaimed(t 
 	c := f.campaign()
 	var first coupon.ClaimResult
 	testdb.BetweenAttempts(t, f.db, "coupon.coupon_vouchers", "40001", func() {
-		r, err := f.m.Claim(context.Background(), c.ID, buyer1)
+		r, err := f.m.Claim(context.Background(), c.ID, buyer1, f.facts(buyer1))
 		if err != nil || !r.Created {
 			t.Errorf("concurrent claim = %+v, %v", r, err)
 		}
 		first = r
 	})
 
-	r, err := f.m.Claim(context.Background(), c.ID, buyer1)
+	r, err := f.m.Claim(context.Background(), c.ID, buyer1, f.facts(buyer1))
 
 	if err != nil || r.Created || r.Voucher.ID != first.Voucher.ID {
 		t.Fatalf("Claim = %+v, %v; want the existing voucher %s with Created false", r, err, first.Voucher.ID)

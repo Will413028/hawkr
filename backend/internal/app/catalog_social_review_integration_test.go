@@ -176,11 +176,9 @@ func newCatalogSocialReviewFixture(t *testing.T) *catalogSocialReviewFixture {
 	)
 	subscribeSocial(bus, f.social)
 	f.gate = &gatedCatalog{Catalog: f.catalog}
-	f.review = review.New(review.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Media: med, Jobs: jc, Buyers: f.buyers, Stores: f.sellers, Orders: f.orders, Catalog: f.gate,
-		NewID: uuid.NewV7, Now: clock, Logger: logger,
-	})
+	ports := review.PortsOf(review.Deps{DB: d, Events: bus, Buyers: f.buyers, NewID: uuid.NewV7, Now: clock, Logger: logger})
+	ports.Media, ports.Jobs, ports.Stores, ports.Orders, ports.Catalog, ports.Parties = med, jc, f.sellers, f.orders, f.gate, partyfixture.DB(d)
+	f.review = review.NewWithPorts(ports)
 
 	return f
 }

@@ -56,8 +56,8 @@ func newModerationDecideFixture(t *testing.T) *moderationDecideFixture {
 	}
 	w := newOffboardingWiring(t, d, bus, queue, queue, med, &offboardingOrders{})
 	socialModule := newSocial(d, bus, queue, w.buyers, w.sellers, med, contentmatch.New(d, time.Now, uuid.NewV7), socialProducts{catalog: w.catalog}, social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }), w.logger)
-	reviewModule := newReview(d, bus, queue, w.buyers, w.sellers, w.catalog, med, &lifecycleReviewOrders{}, w.logger)
-	imModule := newIM(d, bus, queue, w.buyers, w.sellers, med, imNoOrders{}, w.logger)
+	reviewModule := reviewWithFakes(d, bus, queue, w.buyers, w.sellers, w.catalog, med, &lifecycleReviewOrders{}, w.logger)
+	imModule := imWithFakes(d, bus, queue, w.buyers, w.sellers, med, imNoOrders{}, w.logger)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: w.accounts, Seller: w.sellers, Logger: w.logger})
 	module := newModeration(d, bus, queue, socialModule, reviewModule, imModule, w.sellers, w.buyers, suspension, w.logger)
 	events.Subscribe(bus, w.buyers.OnAccountCreated)

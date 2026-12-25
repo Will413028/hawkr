@@ -23,13 +23,10 @@ WHERE o.buyer_id = @buyer_id AND o.has_spending
 GROUP BY o.store_id
 ORDER BY MAX(o.placed_at) DESC, o.store_id DESC;
 
--- name: HasBuyerStoreSpending :one
-SELECT EXISTS (
-    SELECT 1 FROM ordering.order_refunds o
-    WHERE o.buyer_id = @buyer_id
-      AND o.store_id = @store_id
-      AND o.has_spending
-);
+-- name: ListBuyerStoresWithSpending :many
+SELECT DISTINCT store_id FROM ordering.order_refunds
+WHERE buyer_id = @buyer_id AND has_spending
+ORDER BY store_id;
 
 -- name: ListBuyerStoreSpendingOrders :many
 SELECT o.id, o.order_no, o.placed_at, o.payable_amount, o.discount_amount,

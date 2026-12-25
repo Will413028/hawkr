@@ -10,7 +10,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -21,6 +20,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/read"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/write"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
@@ -48,29 +49,37 @@ func Migrations() fs.FS {
 	return sub
 }
 
-type Orders = model.Orders
-
-type Buyers = write.Buyers
-
-type Stores = write.Stores
-
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
-	Jobs   jobs.Enqueuer
+	Jobs   *jobs.Client
 
-	Media   model.Media
-	Buyers  Buyers
-	Stores  Stores
-	Parties preservation.PartyAccounts
-	Orders  Orders
+	Media  *media.Module
+	Buyers *buyer.Module
+	Stores *seller.Module
+	Orders *ordering.Reader
 
 	NewID func() uuid.UUID
 
 	Now    func() time.Time
 	Logger *slog.Logger
+}
 
-	ListenConnConfig *pgx.ConnConfig
+type ports struct {
+	DB     *db.DB
+	Events *events.Bus
+	Jobs   jobs.Enqueuer
+
+	Media   model.Media
+	Buyers  write.Buyers
+	Stores  write.Stores
+	Parties preservation.PartyAccounts
+	Orders  model.Orders
+
+	NewID func() uuid.UUID
+
+	Now    func() time.Time
+	Logger *slog.Logger
 
 	Live LiveConfig
 }
@@ -78,13 +87,11 @@ type Deps struct {
 type LiveConfig = live.Config
 
 type ReportEvidenceFreezeInput struct {
-	CaseID         uuid.UUID
-	MessageID      uuid.UUID
-	AccountID      int64
-	CapturedAt     time.Time
-	Reporter       Party
-	Window         int
-	PrepareCapture func(context.Context) (uuid.UUID, error)
+	MessageID  uuid.UUID
+	AccountID  int64
+	CapturedAt time.Time
+	Reporter   Party
+	Window     int
 }
 
 type (
@@ -114,6 +121,7 @@ type (
 	EvidenceContext      = evidence.Context
 	EvidenceRef          = evidence.Ref
 	EvidenceFreezeInput  = evidence.FreezeInput
+	EvidenceTarget       = evidence.Target
 	MessageSent          = model.MessageSent
 	MessageHidden        = model.MessageHidden
 	MessageRestored      = model.MessageRestored
@@ -166,16 +174,40 @@ type ErasePartyArgs = purge.ErasePartyArgs
 func ReasonOf(err error) Reason { return model.ReasonOf(err) }
 
 type Module struct {
-	write     *write.Service
-	read      *read.Service
-	purge     *purge.Service
-	evidence  *evidence.Service
-	hub       *live.Hub
-	listenCfg *pgx.ConnConfig
-	pool      *db.DB
+	write    *write.Service
+	read     *read.Service
+	purge    *purge.Service
+	evidence *evidence.Service
+	hub      *live.Hub
+	pool     *db.DB
 }
 
-func New(d Deps) *Module {
+func New(d Deps) *Module { return newModule(portsOf(d)) }
+
+func portsOf(d Deps) ports {
+	p := ports{
+		DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
+	}
+	if d.Jobs != nil {
+		p.Jobs = d.Jobs
+	}
+	if d.Media != nil {
+		p.Media = d.Media
+	}
+	if d.Buyers != nil {
+		p.Buyers = d.Buyers
+	}
+	if d.Stores != nil {
+		p.Stores = d.Stores
+	}
+	if d.Orders != nil {
+		p.Orders = imOrders{d.Orders}
+	}
+	return p
+}
+
+func newModule(d ports) *Module {
 	if d.Now == nil || d.NewID == nil {
 		panic("im: Now 與 NewID 是必要的")
 	}
@@ -196,7 +228,7 @@ func New(d Deps) *Module {
 	ev := evidence.New(d.DB, d.Media, d.Parties, d.Now, d.NewID)
 	return &Module{
 		evidence: ev,
-		hub:      live.NewHub(rd, live.DBStreams{DB: d.DB}, lc), listenCfg: d.ListenConnConfig, pool: d.DB,
+		hub:      live.NewHub(rd, live.DBStreams{DB: d.DB}, lc), pool: d.DB,
 		write: write.New(write.Deps{
 			DB: d.DB, Events: d.Events, Media: d.Media, Buyers: d.Buyers, Stores: d.Stores, Orders: d.Orders,
 			NewID: d.NewID, Now: d.Now, Logger: d.Logger,
@@ -250,25 +282,23 @@ func (m *Module) MessageForReport(ctx context.Context, messageID uuid.UUID, repo
 	return m.read.MessageForReport(ctx, messageID, reporter, window)
 }
 
-func (m *Module) FreezeReportEvidence(ctx context.Context, in ReportEvidenceFreezeInput) (EvidenceSnapshot, error) {
+func (m *Module) LockReportEvidenceTarget(ctx context.Context, in ReportEvidenceFreezeInput) (EvidenceTarget, error) {
 	if _, err := m.read.MessageForReport(ctx, in.MessageID, in.Reporter, in.Window); err != nil {
-		return EvidenceSnapshot{}, err
+		return EvidenceTarget{}, err
 	}
-	if err := m.evidence.LockReportTarget(ctx, in.MessageID); err != nil {
-		return EvidenceSnapshot{}, evidenceFreezeError(err)
+	target, err := m.evidence.LockReportTarget(ctx, in.MessageID)
+	if err != nil {
+		return EvidenceTarget{}, evidenceFreezeError(err)
 	}
 	reported, err := m.read.MessageForReport(ctx, in.MessageID, in.Reporter, in.Window)
 	if err != nil {
-		return EvidenceSnapshot{}, err
+		return EvidenceTarget{}, err
 	}
-	snapshot, err := m.evidence.FreezeReported(ctx, EvidenceFreezeInput{
-		Holder: preservation.Holder{Kind: preservation.HolderReportCase}, AccountID: in.AccountID, CapturedAt: in.CapturedAt,
-		PrepareCapture: in.PrepareCapture, Refs: []EvidenceRef{{Kind: contentkind.ChatMessage, ID: in.MessageID}},
-	}, reported)
-	if err != nil {
-		return EvidenceSnapshot{}, err
-	}
-	return snapshot, nil
+	return target.Capturing(reported, in.AccountID, in.CapturedAt)
+}
+
+func (m *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID uuid.UUID) (EvidenceSnapshot, error) {
+	return m.evidence.FreezeReport(ctx, target, caseID)
 }
 
 func (m *Module) Subscribe(ctx context.Context, p Party, cursors map[uuid.UUID]int64) (*Subscription, error) {
@@ -276,11 +306,7 @@ func (m *Module) Subscribe(ctx context.Context, p Party, cursors map[uuid.UUID]i
 }
 
 func (m *Module) Run(ctx context.Context) error {
-	cfg := m.listenCfg
-	if cfg == nil {
-		cfg = m.pool.Pool().Config().ConnConfig
-	}
-	return m.hub.Run(ctx, live.DialPG(cfg))
+	return m.hub.Run(ctx, live.DialPG(m.pool.Pool().Config().ConnConfig))
 }
 
 func (m *Module) Presence(ctx context.Context, p Party, conversationIDs []uuid.UUID) ([]PresenceState, error) {

@@ -13,6 +13,9 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/evidence"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/purge"
@@ -40,27 +43,36 @@ func Migrations() fs.FS {
 	return sub
 }
 
-type Orders = model.Orders
-
-type Buyers = write.Buyers
-
-type Stores = write.Stores
-
-type Catalog = model.Catalog
-
 var ErrOrderNotFound = model.ErrOrderNotFound
 
 type Deps struct {
 	DB     *db.DB
 	Events *events.Bus
 
+	Media   *media.Module
+	Jobs    *jobs.Client
+	Buyers  *buyer.Module
+	Stores  *seller.Module
+	Orders  *ordering.Reader
+	Catalog *catalog.Module
+
+	NewID func() uuid.UUID
+
+	Now    func() time.Time
+	Logger *slog.Logger
+}
+
+type ports struct {
+	DB     *db.DB
+	Events *events.Bus
+
 	Media   model.Media
 	Jobs    jobs.Enqueuer
-	Buyers  Buyers
-	Stores  Stores
+	Buyers  write.Buyers
+	Stores  write.Stores
 	Parties preservation.PartyAccounts
-	Orders  Orders
-	Catalog Catalog
+	Orders  model.Orders
+	Catalog model.Catalog
 
 	NewID func() uuid.UUID
 
@@ -90,6 +102,8 @@ type (
 	EvidenceImage        = evidence.Image
 	EvidenceRef          = evidence.Ref
 	EvidenceFreezeInput  = evidence.FreezeInput
+	ReportEvidenceInput  = evidence.ReportInput
+	EvidenceTarget       = evidence.Target
 	ProductStats         = model.ProductStats
 	StoreStats           = model.StoreStats
 	StoreRating          = model.StoreRating
@@ -135,7 +149,35 @@ type Module struct {
 	evidence *evidence.Service
 }
 
-func New(d Deps) *Module {
+func New(d Deps) *Module { return newModule(portsOf(d)) }
+
+func portsOf(d Deps) ports {
+	p := ports{
+		DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
+	}
+	if d.Media != nil {
+		p.Media = d.Media
+	}
+	if d.Jobs != nil {
+		p.Jobs = d.Jobs
+	}
+	if d.Buyers != nil {
+		p.Buyers = d.Buyers
+	}
+	if d.Stores != nil {
+		p.Stores = d.Stores
+	}
+	if d.Orders != nil {
+		p.Orders = reviewOrders{d.Orders}
+	}
+	if d.Catalog != nil {
+		p.Catalog = d.Catalog
+	}
+	return p
+}
+
+func newModule(d ports) *Module {
 	if d.Now == nil || d.NewID == nil {
 		panic("review: Now 與 NewID 是必要的")
 	}
@@ -293,6 +335,16 @@ func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) 
 		e.EvidenceSnapshots[ref] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerReview, SnapshotID: row.ID}
 	}
 	return nil
+}
+
+func (m *Module) LockReportEvidenceTarget(ctx context.Context, in ReportEvidenceInput) (EvidenceTarget, error) {
+	target, err := m.evidence.LockTarget(ctx, in)
+	return target, evidenceFreezeError(err)
+}
+
+func (m *Module) FreezeReportEvidence(ctx context.Context, target EvidenceTarget, caseID uuid.UUID) (EvidenceSnapshot, error) {
+	row, err := m.evidence.FreezeReport(ctx, target, caseID)
+	return row, evidenceFreezeError(err)
 }
 
 func (m *Module) FreezeEvidence(ctx context.Context, in EvidenceFreezeInput) error {

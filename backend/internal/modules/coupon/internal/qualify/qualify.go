@@ -27,14 +27,9 @@ type StoreFacts interface {
 	StoreFacts(ctx context.Context, storeID int64) (StoreFact, error)
 }
 
-type Spending interface {
-	HasStoreSpending(ctx context.Context, buyerID, storeID int64) (bool, error)
-}
-
 type Deps struct {
 	DB         *db.DB
 	StoreFacts StoreFacts
-	Spending   Spending
 }
 
 type Service struct{ d Deps }
@@ -58,26 +53,6 @@ func (c *storeCache) StoreFacts(ctx context.Context, storeID int64) (StoreFact, 
 	return v, nil
 }
 
-type spendingKey struct{ buyerID, storeID int64 }
-
-type spendingCache struct {
-	inner Spending
-	known map[spendingKey]bool
-}
-
-func (c *spendingCache) HasStoreSpending(ctx context.Context, buyerID, storeID int64) (bool, error) {
-	key := spendingKey{buyerID: buyerID, storeID: storeID}
-	if v, ok := c.known[key]; ok {
-		return v, nil
-	}
-	v, err := c.inner.HasStoreSpending(ctx, buyerID, storeID)
-	if err != nil {
-		return false, err
-	}
-	c.known[key] = v
-	return v, nil
-}
-
 func (s *Service) StoreFacts(ctx context.Context, storeID int64) (StoreFact, error) {
 	return s.d.StoreFacts.StoreFacts(ctx, storeID)
 }
@@ -85,13 +60,6 @@ func (s *Service) StoreFacts(ctx context.Context, storeID int64) (StoreFact, err
 func (s *Service) PerRequest() *Service {
 	d := s.d
 	d.StoreFacts = &storeCache{inner: s.d.StoreFacts, facts: map[int64]StoreFact{}}
-	d.Spending = &spendingCache{inner: s.d.Spending, known: map[spendingKey]bool{}}
-	return &Service{d: d}
-}
-
-func (s *Service) WithStoreFacts(stores StoreFacts) *Service {
-	d := s.d
-	d.StoreFacts = stores
 	return &Service{d: d}
 }
 
@@ -120,7 +88,7 @@ func RequireCampaignStore(ctx context.Context, stores StoreFacts, storeID int64,
 	return fact, nil
 }
 
-func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID int64, now time.Time) error {
+func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID int64, members model.MemberStores, now time.Time) error {
 	if c.Status != model.StatusActive {
 		return model.Precondition(ctx, model.ReasonCampaignNotActive)
 	}
@@ -136,7 +104,7 @@ func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID int64, no
 			return model.Precondition(ctx, model.ReasonStoreSuspended)
 		}
 	}
-	ok, err := s.targets(ctx, c, buyerID)
+	ok, err := s.targets(ctx, c, buyerID, members)
 	if err != nil {
 		return err
 	}
@@ -146,8 +114,8 @@ func (s *Service) Check(ctx context.Context, c model.Campaign, buyerID int64, no
 	return nil
 }
 
-func (s *Service) Offer(ctx context.Context, c model.Campaign, buyerID int64, now time.Time, orderCurrency string, orders []OrderShare) (int64, []OrderDiscount, error) {
-	if err := s.Check(ctx, c, buyerID, now); err != nil {
+func (s *Service) Offer(ctx context.Context, c model.Campaign, buyerID int64, members model.MemberStores, now time.Time, orderCurrency string, orders []OrderShare) (int64, []OrderDiscount, error) {
+	if err := s.Check(ctx, c, buyerID, members, now); err != nil {
 		return 0, nil, err
 	}
 	discount, alloc, err := Allocate(ctx, c, orderCurrency, orders)
@@ -160,7 +128,7 @@ func (s *Service) Offer(ctx context.Context, c model.Campaign, buyerID int64, no
 	return discount, alloc, nil
 }
 
-func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID int64) (bool, error) {
+func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID int64, members model.MemberStores) (bool, error) {
 	if buyerID <= 0 && c.TargetType != model.TargetAll {
 		return false, nil
 	}
@@ -171,7 +139,7 @@ func (s *Service) targets(ctx context.Context, c model.Campaign, buyerID int64) 
 		if c.StoreID == nil {
 			return false, nil
 		}
-		ok, err := s.d.Spending.HasStoreSpending(ctx, buyerID, *c.StoreID)
+		ok, err := members.Spent(buyerID, *c.StoreID)
 		if err != nil {
 			return false, fmt.Errorf("coupon：讀買家 %d 在店家 %d 的消費紀錄：%w", buyerID, *c.StoreID, err)
 		}

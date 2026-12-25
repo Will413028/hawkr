@@ -127,15 +127,6 @@
       "why": "游標沿用回滾那次的較大值；紅在 \"applications = 1, stores = 1, last = <high>; want 1, 1, <low>\"。"
     },
     {
-      "id": "claim-qualifier-cache-outside",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-      "old": "\t\tqualifier := s.d.Qualify.WithStoreFacts(stores)\n",
-      "new": "\t\tqualifier := stores\n",
-      "test": "internal/modules/coupon ^TestClaimReadsTheQualificationAgainWhenTheTransactionIsRerun$",
-      "why": "資格快取跨重跑沿用；紅在 wantReason（Claim 成功而非 ReasonNotEligible）。"
-    },
-    {
       "id": "owner-write-reads-product-in-transaction",
       "stack": "go",
       "file": "backend/internal/httpapi/social/owner.go",

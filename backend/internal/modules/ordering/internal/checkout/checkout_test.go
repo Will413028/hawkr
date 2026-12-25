@@ -320,6 +320,12 @@ func sampleShippingQuote() seller.ShippingQuote {
 	}
 }
 
+type fakeSpending []int64
+
+func (f fakeSpending) StoresWithSpending(context.Context, int64) ([]int64, error) {
+	return f, nil
+}
+
 func newTestService(t *testing.T, cal *bizcalendar.Calendar, buyers Buyers, stores Stores, cat Catalog, coup Coupon) *Service {
 	t.Helper()
 	return newTestServiceWithRepo(t, cal, buyers, stores, cat, coup, &fakeCart{}, newFakeRepo(), time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC))
@@ -334,6 +340,7 @@ func newTestServiceWithRepo(t *testing.T, cal *bizcalendar.Calendar, buyers Buye
 		Catalog:  cat,
 		Cart:     crt,
 		Coupon:   coup,
+		Spending: fakeSpending{201},
 		NewID:    uuid.NewV7,
 		Now:      func() time.Time { return now },
 	}, r)
@@ -927,6 +934,11 @@ func TestMultiStorePreviewConfirmCouponAllocationAndMixedZeroYuan(t *testing.T) 
 	}
 	if lockedIn.LockKey != "checkout:"+conf.CheckoutID.String() || len(lockedIn.Orders) != 2 {
 		t.Fatalf("coupon.Lock input mismatch: %+v", lockedIn)
+	}
+	for storeID, want := range map[int64]bool{201: true, 202: false} {
+		if got, err := lockedIn.Members.Spent(101, storeID); err != nil || got != want {
+			t.Fatalf("coupon.Lock 拿到的消費事實：Spent(101, %d) = %v, %v，預期 %v", storeID, got, err, want)
+		}
 	}
 	if r.insertedOrders[0].VoucherID == nil || r.insertedOrders[1].VoucherID == nil {
 		t.Fatalf("expected voucher_id on both allocated orders")

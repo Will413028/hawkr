@@ -174,3 +174,49 @@ func TestCleanupKeepsSnapshotsOfAHeldPartyUntilReleased(t *testing.T) {
 		}
 	}
 }
+
+func TestFreezeReportRefusesATargetLockedInAnotherTransaction(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ctx := context.Background()
+	conversationID, messageID := uuid.NewV7(), uuid.NewV7()
+	if _, err := w.d.Pool().Exec(ctx, `INSERT INTO im.conversations (id, buyer_id, store_id, last_seq, last_message_at, created_at) VALUES ($1, 1, 1, 1, $2, $2)`, conversationID, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.d.Pool().Exec(ctx, `INSERT INTO im.messages (id, conversation_id, seq, sender_kind, request_id, message_type, content, created_at) VALUES ($1, $2, 1, 'BUYER', $3, 'TEXT', 'x', $4)`, messageID, conversationID, uuid.NewV7(), now); err != nil {
+		t.Fatal(err)
+	}
+	reported := model.ReportedMessage{ConversationID: conversationID, BuyerID: 1, StoreID: 1, Message: model.ReportedChatMessage{ID: messageID, Seq: 1, SenderKind: model.PartyBuyer, SenderID: 1, Type: model.TypeText, Text: "x", CreatedAt: now}}
+	var target evidence.Target
+	lock := func(ctx context.Context) error {
+		locked, err := w.service.LockReportTarget(ctx, messageID)
+		if err != nil {
+			return err
+		}
+		target, err = locked.Capturing(reported, 1001, now)
+		return err
+	}
+	if err := w.d.InTx(ctx, lock); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.d.InTx(ctx, func(ctx context.Context) error {
+		_, err := w.service.FreezeReport(ctx, target, uuid.NewV7())
+		return err
+	}); err == nil {
+		t.Fatal("別的交易鎖定的對象不該能凍結")
+	}
+	var snapshot evidence.Snapshot
+	if err := w.d.InTx(ctx, func(ctx context.Context) error {
+		if err := lock(ctx); err != nil {
+			return err
+		}
+		var err error
+		snapshot, err = w.service.FreezeReport(ctx, target, uuid.NewV7())
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !w.exists(snapshot.ID) {
+		t.Fatal("同一個交易鎖定後要能凍結")
+	}
+}

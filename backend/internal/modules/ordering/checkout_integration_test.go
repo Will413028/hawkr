@@ -38,7 +38,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/shipzone"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -76,37 +75,6 @@ type checkoutMatchCandidates struct{}
 
 func (checkoutMatchCandidates) Candidates(context.Context, db.DBTX, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error) {
 	return nil, nil
-}
-
-type checkoutCouponStores struct{ sellers *seller.Module }
-
-func (s checkoutCouponStores) StoreFacts(ctx context.Context, storeID int64) (coupon.StoreFact, error) {
-	facts, err := s.sellers.StoreFacts(ctx, storeID)
-	if err != nil {
-		return coupon.StoreFact{}, err
-	}
-	return coupon.StoreFact{
-		StoreID: facts.StoreID, Currency: facts.Currency, Exists: facts.Exists, Closed: facts.Closed,
-		FirstExposed: facts.FirstExposed, Suspended: facts.Suspended, Closing: facts.Closing,
-	}, nil
-}
-
-type checkoutCouponBuyers struct{ buyers *buyer.Module }
-
-func (b checkoutCouponBuyers) LockExisting(ctx context.Context, ids []int64) ([]int64, error) {
-	return b.buyers.LockExisting(ctx, ids)
-}
-
-func (b checkoutCouponBuyers) Existing(ctx context.Context, ids []int64) ([]int64, error) {
-	ps, err := b.buyers.BatchMeta(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]int64, 0, len(ps))
-	for _, p := range ps {
-		out = append(out, p.BuyerID)
-	}
-	return out, nil
 }
 
 func checkoutReasonOf(err error) apperr.Reason {
@@ -198,8 +166,8 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		Restock: noopRestock{},
 		Logger:  logger,
 	})
-	crt := cart.New(cart.Deps{BuyerAccounts: partyfixture.DB(d).Buyers, DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: clock})
-	coup := coupon.New(coupon.Deps{Parties: partyfixture.DB(d), DB: d, StoreFacts: checkoutCouponStores{sellers}, Spending: NewReader(d, clock), Buyers: checkoutCouponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: clock})
+	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: clock})
+	coup := coupon.New(coupon.Deps{DB: d, Stores: sellers, Buyers: buyers, Events: bus, NewID: uuid.NewV7, Now: clock})
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace
 	workspace.subscribe(bus)
@@ -443,7 +411,7 @@ func TestCheckoutIntegrationHappyPathExactStockAndCoupon(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claimed, err := f.coupon.Claim(ctx, camp.ID, buyerOwner.BuyerID)
+	claimed, err := f.coupon.Claim(ctx, camp.ID, buyerOwner.BuyerID, coupon.NewMemberStores(buyerOwner.BuyerID, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -691,7 +659,7 @@ func TestCheckoutIntegrationInsufficientStockRollsBackCartAndVoucher(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	claimed, err := f.coupon.Claim(ctx, camp.ID, buyerOwner.BuyerID)
+	claimed, err := f.coupon.Claim(ctx, camp.ID, buyerOwner.BuyerID, coupon.NewMemberStores(buyerOwner.BuyerID, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -976,7 +944,7 @@ func TestCheckoutIntegrationCouponErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	vThresh, err := f.coupon.Claim(ctx, campThreshold.ID, buyerOwner.BuyerID)
+	vThresh, err := f.coupon.Claim(ctx, campThreshold.ID, buyerOwner.BuyerID, coupon.NewMemberStores(buyerOwner.BuyerID, nil))
 	if err != nil {
 		t.Fatal(err)
 	}

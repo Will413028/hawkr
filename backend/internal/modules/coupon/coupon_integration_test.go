@@ -138,12 +138,6 @@ type fakeSpending struct {
 	members map[[2]int64]bool
 }
 
-func (f *fakeSpending) HasStoreSpending(_ context.Context, buyerID, storeID int64) (bool, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.members[[2]int64{buyerID, storeID}], nil
-}
-
 type fixture struct {
 	t      *testing.T
 	db     *db.DB
@@ -164,6 +158,27 @@ func (f *fixture) member(buyerID, storeID int64) {
 	f.spent.members[[2]int64{buyerID, storeID}] = true
 }
 
+func (f *fixture) facts(buyerID int64) coupon.MemberStores {
+	f.spent.mu.Lock()
+	defer f.spent.mu.Unlock()
+	var stores []int64
+	for key, spent := range f.spent.members {
+		if spent && key[0] == buyerID {
+			stores = append(stores, key[1])
+		}
+	}
+	return coupon.NewMemberStores(buyerID, stores)
+}
+
+func (f *fixture) at(buyerID int64, co coupon.Checkout) *coupon.Checkout {
+	co.Members = f.facts(buyerID)
+	return &co
+}
+
+func (f *fixture) ports() coupon.Ports {
+	return coupon.Ports{DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Buyers: f.buyers, Parties: testParties(), NewID: uuid.NewV7, Now: f.now}
+}
+
 func (f *fixture) advance(d time.Duration) { f.clock.Add(int64(d)) }
 
 func setup(t *testing.T) *fixture {
@@ -179,7 +194,9 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 	))
-	f.m = coupon.New(coupon.Deps{DB: f.db, StoreFacts: fakeCouponStoreFacts{stores: f.stores, dir: f.dir}, Spending: f.spent, Buyers: f.buyers, Jobs: f.jobs, Parties: testParties(), NewID: uuid.NewV7, Now: f.now})
+	ports := f.ports()
+	ports.Jobs = f.jobs
+	f.m = coupon.NewWithPorts(ports)
 	return f
 }
 
@@ -208,7 +225,7 @@ func (f *fixture) campaign(mod ...func(*coupon.CreateCampaignInput)) coupon.Camp
 
 func (f *fixture) claim(c coupon.Campaign, buyer int64) coupon.Voucher {
 	f.t.Helper()
-	r, err := f.m.Claim(context.Background(), c.ID, buyer)
+	r, err := f.m.Claim(context.Background(), c.ID, buyer, f.facts(buyer))
 	if err != nil {
 		f.t.Fatalf("買家 %d 領券：%v", buyer, err)
 	}
@@ -219,6 +236,7 @@ func (f *fixture) lockInput(v coupon.Voucher, order string) coupon.LockInput {
 	return coupon.LockInput{
 		VoucherID:     v.ID,
 		BuyerID:       v.BuyerID,
+		Members:       f.facts(v.BuyerID),
 		LockKey:       order,
 		OrderCurrency: "TWD",
 		Orders:        []coupon.OrderShare{{OrderNo: order, StoreID: storeA, Amount: 1000}},

@@ -22,7 +22,7 @@
    "id": "lock-eligibility-call",
    "stack": "go-integration",
    "file": "backend/internal/modules/coupon/internal/voucher/voucher.go",
-   "old": "discount, alloc, err := s.d.Qualify.Offer(ctx, c, in.BuyerID, now, in.OrderCurrency, in.Orders)\n",
+   "old": "discount, alloc, err := s.d.Qualify.Offer(ctx, c, in.BuyerID, in.Members, now, in.OrderCurrency, in.Orders)\n",
    "new": "discount, alloc, err := qualify.Allocate(ctx, c, in.OrderCurrency, in.Orders)\n",
    "test": "internal/modules/coupon ^TestLockRechecksEligibility$",
    "why": "Lock 拿掉資格判定的呼叫（BD1）：買家被移出名單後仍鎖得到券，回歸測試要紅。"

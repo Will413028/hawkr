@@ -54,6 +54,7 @@ type fakeModule struct {
 	createIn     coupon.CreateCampaignInput
 	endIn        coupon.EndCampaignInput
 	claimedBy    int64
+	claimedWith  coupon.MemberStores
 	detailStore  int64
 
 	vouchers  coupon.VoucherPage
@@ -84,7 +85,8 @@ func (f *fakeModule) GetVoucher(context.Context, int64, uuid.UUID) (coupon.Vouch
 	return f.view, f.err
 }
 
-func (f *fakeModule) Claim(_ context.Context, _ uuid.UUID, buyerID int64) (coupon.ClaimResult, error) {
+func (f *fakeModule) Claim(_ context.Context, _ uuid.UUID, buyerID int64, members coupon.MemberStores) (coupon.ClaimResult, error) {
+	f.claimedWith = members
 	f.calls = append(f.calls, "Claim")
 	if f.events != nil {
 		*f.events = append(*f.events, "Claim")
@@ -189,6 +191,16 @@ func (f *fakeStores) StoreCards(context.Context, []int64) ([]seller.StoreCard, e
 	return f.cards, f.cardsErr
 }
 
+type fakeSpending struct {
+	stores []int64
+	asked  []int64
+}
+
+func (f *fakeSpending) StoresWithSpending(_ context.Context, buyerID int64) ([]int64, error) {
+	f.asked = append(f.asked, buyerID)
+	return f.stores, nil
+}
+
 type rig struct {
 	app    *App
 	public *Public
@@ -196,6 +208,7 @@ type rig struct {
 	buyers *fakeBuyers
 	custs  *fakeCustomers
 	stores *fakeStores
+	spent  *fakeSpending
 }
 
 func newRig(t *testing.T) *rig {
@@ -204,12 +217,12 @@ func newRig(t *testing.T) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &rig{module: &fakeModule{}, buyers: &fakeBuyers{}, custs: &fakeCustomers{customers: map[int64]bool{9: true, 10: true}}, stores: &fakeStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Status: seller.CardOpen}}}}
-	r.app, err = NewApp(r.module, r.buyers, r.custs, r.stores, im, slog.New(slog.DiscardHandler))
+	r := &rig{module: &fakeModule{}, buyers: &fakeBuyers{}, custs: &fakeCustomers{customers: map[int64]bool{9: true, 10: true}}, stores: &fakeStores{cards: []seller.StoreCard{{StoreID: callerStoreID, Status: seller.CardOpen}}}, spent: &fakeSpending{stores: []int64{11}}}
+	r.app, err = NewApp(r.module, r.buyers, r.custs, r.stores, r.spent, im, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.public, err = NewPublic(r.module, r.buyers, r.stores, im, slog.New(slog.DiscardHandler))
+	r.public, err = NewPublic(r.module, r.buyers, r.stores, r.spent, im, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -275,7 +288,7 @@ func TestDeclarationsMatchTheServiceAndDriveTheCapabilityCheck(t *testing.T) {
 		missing[k] = v
 	}
 	delete(missing, couponv1alpha1connect.CouponAppServiceGetCampaignProcedure)
-	if _, err := newApp(missing, r.module, r.buyers, r.custs, r.stores, r.app.images, r.app.log); err == nil {
+	if _, err := newApp(missing, r.module, r.buyers, r.custs, r.stores, r.spent, r.app.images, r.app.log); err == nil {
 		t.Fatal("缺宣告要不能啟動")
 	}
 }
@@ -789,7 +802,7 @@ func TestErrorLocaleFollowsTheRequestLocale(t *testing.T) {
 	r := newRig(t)
 	r.module.err = nil
 	failing := &localizedModule{fakeModule: r.module}
-	app, err := NewApp(failing, r.buyers, r.custs, r.stores, r.app.images, r.app.log)
+	app, err := NewApp(failing, r.buyers, r.custs, r.stores, r.spent, r.app.images, r.app.log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -826,7 +839,7 @@ func TestErrorLocaleFollowsTheRequestLocale(t *testing.T) {
 
 type localizedModule struct{ *fakeModule }
 
-func (m *localizedModule) Claim(ctx context.Context, _ uuid.UUID, _ int64) (coupon.ClaimResult, error) {
+func (m *localizedModule) Claim(ctx context.Context, _ uuid.UUID, _ int64, _ coupon.MemberStores) (coupon.ClaimResult, error) {
 	loc := uitext.LocaleFrom(ctx)
 	text := "活動已結束"
 	if loc == uitext.EN {
@@ -916,5 +929,38 @@ func TestCreateCampaignRefusalAnswersInEnglish(t *testing.T) {
 	want := "en|" + httptext.CouponTotalLimitMin(uitext.EN).String()
 	if len(got) != 1 || got[0] != want || strings.ContainsFunc(got[0], func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
 		t.Fatalf("localized = %q，預期 %q", got, want)
+	}
+}
+
+func TestBuyerEligibilityFactsAreReadForTheCallerAndHandedToTheModule(t *testing.T) {
+	spent := func(t *testing.T, facts coupon.MemberStores) {
+		t.Helper()
+		if ok, err := facts.Spent(callerBuyerID, 11); err != nil || !ok {
+			t.Fatalf("交給模組的事實 = %v, %v", ok, err)
+		}
+	}
+	r := newRig(t)
+	if _, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.public.ListClaimableCampaigns(context.Background(), connect.NewRequest(&pb.ListClaimableCampaignsRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.spent.asked) != 0 {
+		t.Fatalf("不在結帳的券夾與訪客不需要讀消費紀錄：%v", r.spent.asked)
+	}
+	if _, err := r.app.ListMyVouchers(signedIn(), connect.NewRequest(&pb.ListMyVouchersRequest{Checkout: storesCheckout(storeAmount("11", twd(300)))})); err != nil {
+		t.Fatal(err)
+	}
+	spent(t, r.module.voucherIn.Checkout.Members)
+	if _, err := r.public.ListClaimableCampaigns(signedIn(), connect.NewRequest(&pb.ListClaimableCampaignsRequest{})); err != nil {
+		t.Fatal(err)
+	}
+	spent(t, r.module.claimableIn.Members)
+	r.module.view = coupon.VoucherView{Voucher: coupon.Voucher{ID: voucherA}, Campaign: campaign()}
+	_, _ = r.app.ClaimCoupon(signedIn(), connect.NewRequest(&pb.ClaimCouponRequest{CampaignId: campID.String()}))
+	spent(t, r.module.claimedWith)
+	if !slices.Equal(r.spent.asked, []int64{callerBuyerID, callerBuyerID, callerBuyerID}) {
+		t.Fatalf("查詢的買家 = %v", r.spent.asked)
 	}
 }

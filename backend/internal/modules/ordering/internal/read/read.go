@@ -50,8 +50,8 @@ func notFound(ctx context.Context, err error) error {
 	return err
 }
 
-func (s *Service) HasStoreSpending(ctx context.Context, buyerID, storeID int64) (bool, error) {
-	return s.q(ctx).HasBuyerStoreSpending(ctx, store.HasBuyerStoreSpendingParams{BuyerID: buyerID, StoreID: storeID})
+func (s *Service) StoresWithSpending(ctx context.Context, buyerID int64) ([]int64, error) {
+	return s.q(ctx).ListBuyerStoresWithSpending(ctx, buyerID)
 }
 
 func (s *Service) OrderForReview(ctx context.Context, orderNo string) (model.ReviewOrder, error) {

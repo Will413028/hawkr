@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/qualify"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/read"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon/internal/voucher"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -38,10 +39,23 @@ func Migrations() fs.FS {
 }
 
 type Deps struct {
+	DB     *db.DB
+	Stores *seller.Module
+	Buyers *buyer.Module
+
+	Events *events.Bus
+
+	Jobs *jobs.Client
+
+	NewID func() uuid.UUID
+
+	Now func() time.Time
+}
+
+type ports struct {
 	DB         *db.DB
-	StoreFacts StoreFacts
-	Spending   Spending
-	Buyers     Buyers
+	StoreFacts qualify.StoreFacts
+	Buyers     voucher.Buyers
 
 	Events *events.Bus
 
@@ -66,6 +80,7 @@ type (
 	Issuer         = model.Issuer
 	CampaignSpec   = model.CampaignSpec
 	Reason         = model.Reason
+	MemberStores   = model.MemberStores
 
 	CreateCampaignInput = campaign.CreateInput
 	EndCampaignInput    = campaign.EndInput
@@ -163,11 +178,34 @@ type Module struct {
 	purge       *purge.Service
 }
 
-func New(d Deps) *Module {
-	if d.DB == nil || d.StoreFacts == nil || d.Spending == nil || d.Buyers == nil || d.NewID == nil || d.Now == nil {
-		panic("coupon：DB、StoreFacts、Spending、Buyers、NewID 與 Now 是必要的")
+func NewMemberStores(buyerID int64, members []int64) MemberStores {
+	return model.NewMemberStores(buyerID, members)
+}
+
+func New(d Deps) *Module { return newModule(portsOf(d)) }
+
+func portsOf(d Deps) ports {
+	p := ports{
+		DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now,
+		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 	}
-	q := qualify.New(qualify.Deps{DB: d.DB, StoreFacts: d.StoreFacts, Spending: d.Spending})
+	if d.Stores != nil {
+		p.StoreFacts = couponStores{d.Stores}
+	}
+	if d.Buyers != nil {
+		p.Buyers = couponBuyers{d.Buyers}
+	}
+	if d.Jobs != nil {
+		p.Jobs = d.Jobs
+	}
+	return p
+}
+
+func newModule(d ports) *Module {
+	if d.DB == nil || d.StoreFacts == nil || d.Buyers == nil || d.NewID == nil || d.Now == nil {
+		panic("coupon：DB、StoreFacts、Buyers、NewID 與 Now 是必要的")
+	}
+	q := qualify.New(qualify.Deps{DB: d.DB, StoreFacts: d.StoreFacts})
 	camp := campaign.New(campaign.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now})
 	vouch := voucher.New(voucher.Deps{
 		DB: d.DB, Qualify: q, Buyers: d.Buyers, StoreFacts: d.StoreFacts,
@@ -211,8 +249,8 @@ func (m *Module) SetSellerQuota(ctx context.Context, storeID int64, maxCount int
 	return m.campaign.SetQuota(ctx, storeID, maxCount)
 }
 
-func (m *Module) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64) (ClaimResult, error) {
-	return m.voucher.Claim(ctx, campaignID, buyerID)
+func (m *Module) Claim(ctx context.Context, campaignID uuid.UUID, buyerID int64, members MemberStores) (ClaimResult, error) {
+	return m.voucher.Claim(ctx, campaignID, buyerID, members)
 }
 
 func (m *Module) Issue(ctx context.Context, in IssueInput) (IssueResult, error) {

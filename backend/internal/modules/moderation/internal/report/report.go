@@ -39,12 +39,14 @@ var errRetry = errors.New("moderation：並行競爭，重來")
 
 type Reviews interface {
 	ReviewForReport(ctx context.Context, id uuid.UUID, viewerBuyerID int64) (review.ReportedReview, error)
-	FreezeEvidenceSnapshots(ctx context.Context, in review.EvidenceFreezeInput) ([]review.EvidenceSnapshot, error)
+	LockReportEvidenceTarget(ctx context.Context, in review.ReportEvidenceInput) (review.EvidenceTarget, error)
+	FreezeReportEvidence(ctx context.Context, target review.EvidenceTarget, caseID uuid.UUID) (review.EvidenceSnapshot, error)
 }
 
 type Chats interface {
 	MessageForReport(ctx context.Context, messageID uuid.UUID, reporter im.Party, window int) (im.ReportedMessage, error)
-	FreezeReportEvidence(ctx context.Context, in im.ReportEvidenceFreezeInput) (im.EvidenceSnapshot, error)
+	LockReportEvidenceTarget(ctx context.Context, in im.ReportEvidenceFreezeInput) (im.EvidenceTarget, error)
+	FreezeReportEvidence(ctx context.Context, target im.EvidenceTarget, caseID uuid.UUID) (im.EvidenceSnapshot, error)
 }
 
 type Deps struct {
@@ -479,19 +481,19 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 				return "", uuid.Nil(), err
 			}
 		}
-		rows, err := s.d.Review.FreezeEvidenceSnapshots(ctx, review.EvidenceFreezeInput{
-			Holder: preservation.Holder{Kind: preservation.HolderReportCase}, PrepareCapture: prepareCapture, AccountID: accountID, CapturedAt: now,
-			Refs: []review.EvidenceRef{{Kind: kind, ID: in.Target.ContentID}},
-		})
+		target, err := s.d.Review.LockReportEvidenceTarget(ctx, review.ReportEvidenceInput{AccountID: accountID, CapturedAt: now, Ref: review.EvidenceRef{Kind: kind, ID: in.Target.ContentID}})
 		if err != nil {
 			return "", uuid.Nil(), reportEvidenceError(ctx, err)
 		}
-		for _, row := range rows {
-			if row.Kind == kind && row.ContentID == in.Target.ContentID {
-				return "REVIEW", row.ID, nil
-			}
+		caseID, err := prepareCapture(ctx)
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
 		}
-		return missing()
+		snap, err := s.d.Review.FreezeReportEvidence(ctx, target, caseID)
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		return "REVIEW", snap.ID, nil
 	case model.TargetChatMessage:
 		party := im.Party{Kind: im.PartyBuyer, BuyerID: in.ReporterBuyerID}
 		if in.ReporterStoreID > 0 {
@@ -512,9 +514,17 @@ func (s *Service) freezeEvidence(ctx context.Context, in model.SubmitInput, now 
 		if err := s.notSelf(ctx, in, author); err != nil {
 			return "", uuid.Nil(), err
 		}
-		snap, err := s.d.IM.FreezeReportEvidence(ctx, im.ReportEvidenceFreezeInput{
-			MessageID: in.Target.ContentID, AccountID: accountID, CapturedAt: now, Reporter: party, Window: model.ChatContextWindow, PrepareCapture: prepareCapture,
+		target, err := s.d.IM.LockReportEvidenceTarget(ctx, im.ReportEvidenceFreezeInput{
+			MessageID: in.Target.ContentID, AccountID: accountID, CapturedAt: now, Reporter: party, Window: model.ChatContextWindow,
 		})
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		caseID, err := prepareCapture(ctx)
+		if err != nil {
+			return "", uuid.Nil(), reportEvidenceError(ctx, err)
+		}
+		snap, err := s.d.IM.FreezeReportEvidence(ctx, target, caseID)
 		if err != nil {
 			return "", uuid.Nil(), reportEvidenceError(ctx, err)
 		}

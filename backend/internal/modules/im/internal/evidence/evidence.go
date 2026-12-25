@@ -37,12 +37,18 @@ type Ref struct {
 }
 
 type FreezeInput struct {
-	CaptureID      uuid.UUID
-	Holder         preservation.Holder
-	AccountID      int64
-	CapturedAt     time.Time
-	Refs           []Ref
-	PrepareCapture func(context.Context) (uuid.UUID, error)
+	CaptureID  uuid.UUID
+	Holder     preservation.Holder
+	AccountID  int64
+	CapturedAt time.Time
+	Refs       []Ref
+}
+
+type Target struct {
+	tx         db.DBTX
+	accountID  int64
+	capturedAt time.Time
+	reported   model.ReportedMessage
 }
 
 type Image struct {
@@ -125,22 +131,45 @@ func New(database *db.DB, media Media, parties preservation.PartyAccounts, now f
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.db.Conn(ctx)) }
 
-func (s *Service) LockReportTarget(ctx context.Context, id uuid.UUID) error {
-	if _, ok := db.TxFrom(ctx); !ok {
-		return errors.New("im: report evidence target lock requires the caller's transaction")
+func (s *Service) LockReportTarget(ctx context.Context, id uuid.UUID) (Target, error) {
+	tx, ok := db.TxFrom(ctx)
+	if !ok {
+		return Target{}, errors.New("im: report evidence target lock requires the caller's transaction")
 	}
 	_, err := s.q(ctx).LockReportTarget(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrReportTargetNotFound
+		return Target{}, ErrReportTargetNotFound
 	}
-	return err
+	if err != nil {
+		return Target{}, err
+	}
+	return Target{tx: tx}, nil
+}
+
+func (t Target) Capturing(reported model.ReportedMessage, accountID int64, capturedAt time.Time) (Target, error) {
+	if accountID <= 0 || capturedAt.IsZero() {
+		return Target{}, errors.New("im: invalid report evidence freeze input")
+	}
+	t.reported, t.accountID, t.capturedAt = reported, accountID, capturedAt
+	return t, nil
+}
+
+func (s *Service) FreezeReport(ctx context.Context, current Target, caseID uuid.UUID) (Snapshot, error) {
+	if tx, ok := db.TxFrom(ctx); !ok || current.tx != tx {
+		return Snapshot{}, errors.New("im: report evidence freeze requires the transaction that locked the target")
+	}
+	if caseID == uuid.Nil() {
+		return Snapshot{}, errors.New("im: report capture returned an empty case id")
+	}
+	in := FreezeInput{CaptureID: caseID, Holder: preservation.Holder{Kind: preservation.HolderReportCase, ID: caseID}, AccountID: current.accountID, CapturedAt: current.capturedAt}
+	return s.freezeReported(ctx, in, current.reported)
 }
 
 func (s *Service) Freeze(ctx context.Context, in FreezeInput) ([]Snapshot, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return nil, errors.New("im: evidence freeze requires the caller's transaction")
 	}
-	if (in.CaptureID == uuid.Nil() && in.PrepareCapture == nil) || (in.Holder.ID == uuid.Nil() && in.PrepareCapture == nil) || (in.Holder.Kind != preservation.HolderMeasure && in.Holder.Kind != preservation.HolderReportCase) {
+	if in.CaptureID == uuid.Nil() || in.Holder.ID == uuid.Nil() || (in.Holder.Kind != preservation.HolderMeasure && in.Holder.Kind != preservation.HolderReportCase) {
 		return nil, errors.New("im: invalid evidence capture")
 	}
 	refs := slices.Clone(in.Refs)
@@ -153,7 +182,7 @@ func (s *Service) Freeze(ctx context.Context, in FreezeInput) ([]Snapshot, error
 	refs = slices.Compact(refs)
 	out := make([]Snapshot, 0, len(refs))
 	for _, ref := range refs {
-		row, exists, err := s.freezeOne(ctx, &in, ref)
+		row, exists, err := s.freezeOne(ctx, in, ref)
 		if err != nil {
 			return nil, err
 		}
@@ -167,27 +196,9 @@ func (s *Service) Freeze(ctx context.Context, in FreezeInput) ([]Snapshot, error
 	return out, nil
 }
 
-func (s *Service) FreezeReported(ctx context.Context, in FreezeInput, reported model.ReportedMessage) (Snapshot, error) {
-	if _, ok := db.TxFrom(ctx); !ok {
-		return Snapshot{}, errors.New("im: report evidence freeze requires the caller's transaction")
-	}
-	if in.Holder.Kind != preservation.HolderReportCase || (in.CaptureID == uuid.Nil() && in.PrepareCapture == nil) || (in.CaptureID != uuid.Nil() && in.Holder.ID != in.CaptureID) || in.AccountID <= 0 || in.CapturedAt.IsZero() {
-		return Snapshot{}, errors.New("im: invalid report evidence freeze input")
-	}
+func (s *Service) freezeReported(ctx context.Context, in FreezeInput, reported model.ReportedMessage) (Snapshot, error) {
 	q := s.q(ctx)
 	content := Content{Body: reported.Message.Text, AuthoredAt: reported.Message.CreatedAt.UTC(), ConversationID: reported.ConversationID, Seq: reported.Message.Seq, Images: []Image{}, Context: make([]Context, len(reported.Context))}
-	if in.PrepareCapture != nil {
-		id, err := in.PrepareCapture(ctx)
-		if err != nil {
-			return Snapshot{}, err
-		}
-		if id == uuid.Nil() {
-			return Snapshot{}, errors.New("im: report capture returned an empty case id")
-		}
-		in.CaptureID = id
-		in.Holder.ID = id
-		in.PrepareCapture = nil
-	}
 	type contextHash struct {
 		Seq        int64
 		SenderKind string
@@ -330,7 +341,7 @@ func (s *Service) FreezeReported(ctx context.Context, in FreezeInput, reported m
 	return Snapshot{ID: rowID, Kind: contentkind.ChatMessage, ContentID: reported.Message.ID, StoreID: reported.StoreID, AuthorKind: authorKind, AuthorID: authorID, CapturedAt: in.CapturedAt.UTC(), Content: content}, nil
 }
 
-func (s *Service) freezeOne(ctx context.Context, in *FreezeInput, ref Ref) (Snapshot, bool, error) {
+func (s *Service) freezeOne(ctx context.Context, in FreezeInput, ref Ref) (Snapshot, bool, error) {
 	if ref.Kind != contentkind.ChatMessage {
 		return Snapshot{}, false, fmt.Errorf("im: %s is not a chat message", ref.Kind)
 	}
@@ -350,18 +361,6 @@ func (s *Service) freezeOne(ctx context.Context, in *FreezeInput, ref Ref) (Snap
 			return Snapshot{}, false, ErrReportTargetNotFound
 		}
 		return Snapshot{}, false, nil
-	}
-	if in.PrepareCapture != nil {
-		id, err := in.PrepareCapture(ctx)
-		if err != nil {
-			return Snapshot{}, false, err
-		}
-		if id == uuid.Nil() {
-			return Snapshot{}, false, errors.New("im: report capture returned an empty case id")
-		}
-		in.CaptureID = id
-		in.Holder.ID = id
-		in.PrepareCapture = nil
 	}
 	body := ""
 	if m.Content != nil {

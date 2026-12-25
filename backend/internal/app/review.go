@@ -1,14 +1,13 @@
 package app
 
 import (
-	"context"
-	"errors"
 	"log/slog"
 	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -17,10 +16,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-func newReview(d *db.DB, bus *events.Bus, jc jobs.Enqueuer, buyers *buyer.Module, sellers *seller.Module, cat *catalog.Module, med mediaPort, orders reviewOrderClient, log *slog.Logger) *review.Module {
+func newReview(d *db.DB, bus *events.Bus, jc *jobs.Client, buyers *buyer.Module, sellers *seller.Module, cat *catalog.Module, med *media.Module, orders *ordering.Reader, log *slog.Logger) *review.Module {
 	m := review.New(review.Deps{
-		Parties: accountParties(d),
-		DB:      d, Events: bus, Media: med, Jobs: jc, Buyers: buyers, Stores: sellers, Orders: reviewOrders{orders}, Catalog: cat,
+		DB: d, Events: bus, Media: med, Jobs: jc, Buyers: buyers, Stores: sellers, Orders: orders, Catalog: cat,
 		NewID: uuid.NewV7, Now: time.Now, Logger: log,
 	})
 	return m
@@ -32,32 +30,4 @@ func subscribeReview(bus *events.Bus, m *review.Module) {
 	events.SubscribeNamed(bus, "review.buyer_erasable", m.OnBuyerErasable)
 	events.SubscribeNamed(bus, "review.measure_created", m.OnMeasureCreated)
 	events.SubscribeNamed(bus, "review.measure_revoked", m.OnMeasureRevoked)
-}
-
-type reviewOrders struct{ client reviewOrderClient }
-
-type reviewOrderClient interface {
-	OrderForReview(ctx context.Context, orderNo string) (ordering.ReviewOrder, error)
-}
-
-func (a reviewOrders) OrderForReview(ctx context.Context, orderNo string) (review.OrderForReview, error) {
-	o, err := a.client.OrderForReview(ctx, orderNo)
-	if errors.Is(err, ordering.ErrOrderNotFound) {
-		return review.OrderForReview{}, review.ErrOrderNotFound
-	}
-	if err != nil {
-		return review.OrderForReview{}, err
-	}
-	return mapReviewOrder(o), nil
-}
-
-func mapReviewOrder(o ordering.ReviewOrder) review.OrderForReview {
-	out := review.OrderForReview{OrderNo: o.OrderNo, BuyerID: o.BuyerID, StoreID: o.StoreID, Status: string(o.Status), CompletedAt: o.CompletedAt, FullyRefunded: o.FullyRefunded, Items: make([]review.OrderItem, len(o.Items))}
-	for i, it := range o.Items {
-		out.Items[i] = review.OrderItem{OrderItemID: it.OrderItemID, SkuName: it.SkuName, Price: it.Price}
-		if it.ProductID != nil {
-			out.Items[i].ProductID = *it.ProductID
-		}
-	}
-	return out
 }

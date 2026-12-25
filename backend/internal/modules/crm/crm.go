@@ -36,10 +36,23 @@ func Migrations() fs.FS {
 
 type Deps struct {
 	DB   *db.DB
+	Jobs *jobs.Client
+
+	Buyers *buyer.Module
+	Stores *seller.Module
+
+	NewID func() uuid.UUID
+
+	Now    func() time.Time
+	Logger *slog.Logger
+}
+
+type ports struct {
+	DB   *db.DB
 	Jobs jobs.Enqueuer
 
-	Buyers  Buyers
-	Stores  Stores
+	Buyers  write.Buyers
+	Stores  write.Stores
 	Parties preservation.PartyAccounts
 
 	NewID func() uuid.UUID
@@ -49,11 +62,6 @@ type Deps struct {
 }
 
 const RequiredCapability = model.RequiredCapability
-
-type (
-	Buyers = write.Buyers
-	Stores = write.Stores
-)
 
 type (
 	CustomerType      = model.CustomerType
@@ -100,7 +108,26 @@ type Module struct {
 	purge *purge.Service
 }
 
-func New(d Deps) *Module {
+func New(d Deps) *Module { return newModule(portsOf(d)) }
+
+func portsOf(d Deps) ports {
+	p := ports{
+		DB: d.DB, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
+	}
+	if d.Jobs != nil {
+		p.Jobs = d.Jobs
+	}
+	if d.Buyers != nil {
+		p.Buyers = d.Buyers
+	}
+	if d.Stores != nil {
+		p.Stores = d.Stores
+	}
+	return p
+}
+
+func newModule(d ports) *Module {
 	if d.DB == nil || d.Jobs == nil || d.Now == nil || d.NewID == nil || d.Buyers == nil || d.Stores == nil {
 		panic("crm：DB、Jobs、Now、NewID、Buyers 與 Stores 是必要的")
 	}

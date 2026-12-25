@@ -58,7 +58,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -87,37 +86,6 @@ type noReviewOrders struct{}
 
 func (noReviewOrders) OrderForReview(context.Context, string) (review.OrderForReview, error) {
 	return review.OrderForReview{}, review.ErrOrderNotFound
-}
-
-type couponStores struct{ sellers *seller.Module }
-
-func (s couponStores) StoreFacts(ctx context.Context, storeID int64) (coupon.StoreFact, error) {
-	f, err := s.sellers.StoreFacts(ctx, storeID)
-	if err != nil {
-		return coupon.StoreFact{}, err
-	}
-	return coupon.StoreFact{
-		StoreID: f.StoreID, Currency: f.Currency, Exists: f.Exists, Closed: f.Closed,
-		FirstExposed: f.FirstExposed, Suspended: f.Suspended, Closing: f.Closing,
-	}, nil
-}
-
-type couponBuyers struct{ buyers *buyer.Module }
-
-func (b couponBuyers) LockExisting(ctx context.Context, ids []int64) ([]int64, error) {
-	return b.buyers.LockExisting(ctx, ids)
-}
-
-func (b couponBuyers) Existing(ctx context.Context, ids []int64) ([]int64, error) {
-	ps, err := b.buyers.BatchMeta(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]int64, 0, len(ps))
-	for _, p := range ps {
-		out = append(out, p.BuyerID)
-	}
-	return out, nil
 }
 
 type monolith struct {
@@ -223,8 +191,8 @@ func startMonolith(t *testing.T) *monolith {
 		Restock: noRestock{},
 		Logger:  log,
 	})
-	crt := cart.New(cart.Deps{BuyerAccounts: partyfixture.DB(d).Buyers, DB: d, Catalog: cat, Stores: sellers, Jobs: jobsfixture.Discard{}, Buyers: buyers, Now: m.now})
-	coup := coupon.New(coupon.Deps{Parties: partyfixture.DB(d), DB: d, StoreFacts: couponStores{sellers}, Spending: ordering.NewReader(d, m.now), Buyers: couponBuyers{buyers}, Events: bus, NewID: uuid.NewV7, Now: m.now})
+	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: m.now})
+	coup := coupon.New(coupon.Deps{DB: d, Stores: sellers, Buyers: buyers, Events: bus, NewID: uuid.NewV7, Now: m.now})
 	payments := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Events: bus, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: m.now, Logger: log}), Audit: audit, Provider: paymenttest.Provider(paymenttest.NewFake()), Identity: id, Charge: paymenttest.ChargeProvider(m.charge), Now: m.now, Logger: log}, queue)
 	ord := ordering.NewWithPorts(ordering.Ports{
 		Parties: partyfixture.DB(d),
@@ -233,11 +201,9 @@ func startMonolith(t *testing.T) *monolith {
 	})
 	events.Subscribe(bus, ord.OnPaymentChanged)
 	events.SubscribeNamed(bus, ordering.SellerOrdersChangedSubscriber, func(context.Context, ordering.SellerOrdersChanged) error { return nil })
-	reviews := review.New(review.Deps{
-		Parties: partyfixture.DB(d),
-		DB:      d, Events: bus, Media: med, Jobs: queue, Buyers: buyers, Stores: sellers, Orders: noReviewOrders{}, Catalog: cat,
-		NewID: uuid.NewV7, Now: m.now, Logger: log,
-	})
+	reviewPorts := review.PortsOf(review.Deps{DB: d, Events: bus, Buyers: buyers, Stores: sellers, Catalog: cat, NewID: uuid.NewV7, Now: m.now, Logger: log})
+	reviewPorts.Media, reviewPorts.Jobs, reviewPorts.Orders, reviewPorts.Parties = med, queue, noReviewOrders{}, partyfixture.DB(d)
+	reviews := review.NewWithPorts(reviewPorts)
 
 	workers := river.NewWorkers()
 	ord.AddWorkers(workers)
