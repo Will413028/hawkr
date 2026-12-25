@@ -2,13 +2,13 @@
 
 # ADR 索引
 
-共 173 份 ADR：現行有效 143 份、已取代 30 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 174 份 ADR：現行有效 143 份、已取代 31 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
 | 日期 | ADR | 備註 |
 |---|---|---|
-| 2026-12-26 | [模組依賴由組裝函式宣告，事件訂閱也算依賴](2026-12-26-module-dependencies-declared-by-assembly-functions.md) | accepted（Will，2026-12-26）；修訂… |
+| 2026-12-26 | [模組對外的依賴寫具體型別，循環由編譯器拒絕](2026-12-26-module-dependencies-as-concrete-types.md) | accepted（Will，2026-12-26）；取代… |
 | 2026-12-24 | [審查合成一個決定模組；關店先停止接單再走完；限制與保留每個來源一列；重複違規內容分級處理](2026-12-24-moderation-winddown-restrictions-and-screening.md) | accepted（Will，2026-12-24）；細化… |
 | 2026-12-23 | [模組邊界照唯一寫入者與同交易規則重切；金流指令落成業務列；死結自動重試](2026-12-23-module-boundaries-by-writer-and-transaction.md) | accepted（Will，2026-12-23）；修訂… |
 | 2026-12-16 | [發票整個退場、售後主線併入 ordering：B8 前退場 invoice-service，B8／B9 合成一個階段](2026-12-16-invoice-retirement-and-aftersales-in-ordering.md) |  |
@@ -211,6 +211,7 @@
 
 | 日期 | ADR | 狀態 |
 |---|---|---|
+| 2026-12-26 | [模組依賴由組裝函式宣告，事件訂閱也算依賴](2026-12-26-module-dependencies-declared-by-assembly-functions.md) | superseded by `docs/adr/2026-12-26-module-dependencies-as-concrete-types.md`；原為 accepted（Will，2026-1… |
 | 2026-12-25 | [賣家收入：每筆金錢變動記一列，一個跟著帳號走的收入頁](2026-12-25-seller-earnings-ledger-account-scoped.md) | superseded by `2026-12-25-seller-earnings-single-posting-function.md`（同日）；原為 accepted（Will，2026-12-2… |
 | 2026-10-30 | [身分驗證自建：Google、LINE 聯合登入，憑證是 identity 的 opaque session，OAuth 由單體做](2026-10-30-identity-self-hosted-federated-login.md) | superseded by `2026-12-06-identity-self-hosted-federated-login-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷… |
 | 2026-10-28 | [AGENTS.md 分三層、各有上限；模組規格移到 `docs/modules/`](2026-10-28-agents-md-layering.md) | superseded by `2026-10-31-agents-md-layering-consolidated.md`（修訂已滿 3 段，整合並加上子領域檔案；本檔保留脈絡、方案與歷史） |

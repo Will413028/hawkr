@@ -2,7 +2,7 @@
 
 **Goal：** 2026-12-23 架構審查的 18 項發現（附件 `findings.md`）每一項都修到業界從零設計的做法，不留繞路機制。終態：
 
-- 依賴表等於宣告出來的依賴，沒宣告就接不上，例外只有 2 條具名、唯讀或策略注入的反向 port，清單只能變短。
+- 依賴表等於宣告出來的依賴，沒宣告就接不上，反向依賴由編譯器拒絕，步驟 9 之後沒有例外。
 - `seller` 只留店家身分、KYC、封鎖名單與店家層的限制狀態；治理案件、處分與檢舉在頂層的 `moderation`；下架狀態在各內容擁有者。
 - 公開的鎖方法只剩對帳號、買家、店家的狀態檢查，而且只被金錢與法律流程呼叫；`pub_*` 裡沒有會上鎖的函式。
 - 必須完成的金流指令（退款、關閉付款）不會因 job 遺失而停住：由已提交的列推到終態（機制見 D6）。
@@ -196,15 +196,18 @@
     - （改）前四個模組的 `Parties` 只收保留規則有宣告的那一半，否則沒用的邊會被算成有用到。
     - （改）`socialProducts.VerifyProduct` 的「可不可以掛這件商品」判斷搬進 `catalog` 的方法；`internal/app` 只剩錯誤轉換。
   - 7-2 表外的測試 import：依 `module-map.csv` 的 `test_import` 列處置（跨模組流程的測試搬到 `internal/app`；只是為了建店家的，改用 `internal/testkit/sellerfixture`）。`seller`→`buyer` 因 7-1 進表，不用搬。`moderation`→`catalog` 若能用測試替身就拿掉，否則列為具名例外，步驟 11 清空。測試只搬位置，案例數不變。testkit 不得變成繞道：7-3 對每個 testkit 套件宣告可依賴的模組，`sellerfixture` 只准 `seller` 與它在表內的依賴。
-  - 7-3a 組裝函式與檢查（D15）：`internal/app` 每個模組一個組裝函式，只有它能填該模組的 `Deps`，參數與回傳只准具體型別；函式（含它用到的輔助函式與轉接器）提到的模組就是依賴，不在依賴表或反向清單就失敗。先轉 `ordering`、`catalog`、`social`、`seller`、`buyer`、`coupon`；還沒轉的函式列具名清單，只能變短。
-    - 依賴表的每條邊要有 import、`pub_*` 查詢或組裝函式其中一種用途，沒用到的失敗。
-    - 反向清單以「使用端、提供端、准用的函式」為單位，上限 4：保留 `coupon`→`ordering`（消費紀錄）、`social`→`delegation`（排程授權）；待消除（步驟 9）`buyer`→`catalog`、`seller`→`catalog`。沒用到的條目失敗。
-    - platform 函式不設允許名單：收介面或函式、而且留得住它的 platform 函式（回傳物件，或接收者與參數的欄位能存函式或介面），只能在完全不提到模組、參數都是具體型別的工廠函式裡呼叫，所以做出來的物件不可能包著模組。只用一次就結束的（`migrate.Apply`、`DB.InTx`）由型別判定，不受限。`events.Subscribe`、`events.SubscribeNamed` 另由 7-3c 檢查。`internal/app` 正式程式禁用 `reflect`、`unsafe` 與 `context.WithValue`。
-    - 刪掉「先建空殼、之後綁定」的類別；`catalog` 提供只需資料庫的唯讀入口給 `buyer`、`seller`。
-  - 7-3b 轉換其餘模組，未轉換清單清空並刪除。
-  - 7-3c 事件訂閱算依賴（D16）：訂閱方對發布方要在依賴表內；`payment` 對 `StoreClosed`、`StoreReopened` 的訂閱改成 `seller` 在同一個交易直接呼叫 `payment`。`contentmatch` 的三個訂閱列為待消除，步驟 9 成為模組時清空。`PublishRequired` 的訂閱另列具名清單並比對。
-  - 7-3d 測試邊界與文件：`-tags integration` 的跨模組 import 也要在表內；`internal/testkit` 是檢查認得的層，正式程式不得 import，每個套件宣告可依賴的模組；兩條保留的反向依賴各在唯讀交易裡測允許與拒絕；更新 ADR 對照表、`backend/AGENTS.md` 規則 1、各模組 `AGENTS.md`。
-  - 驗收：`GOWORK=off go test ./internal/arch/...` 綠；CI 的 backend monolith（含 integration）與 mutation 通過。mutation：加一條沒人用的邊、在接線多接一條沒登記的 port、在 integration 測試加一個表外 import、在反向清單加一條而不調高上限、拿掉 `notification` 對 `SellerOrdersChanged` 的訂閱、封鎖補清不看 `pub_erasable_buyers`、`payment` 的保留判斷不看帳號、加一條改 `stores.account_id` 的查詢，各要失敗。
+  - 7-3 依賴寫具體型別（D15、D17；做法、實測與成本見 `backend/docs/plans/2026-12-23-architecture-review-fixes/module-dependency-brief.md`）：
+    - 每個模組：對外 `New(Deps)` 收具體型別，轉成模組內的介面再建構；轉接器搬進使用端；行為、鎖順序、訂閱不變。
+    - 過渡：未轉換的模組列具名清單，只能變短。外部測試暫用 `NewWithPorts`（只在 `integration` 標籤下編譯），用到它的檔案也列清單，只能變短。兩份清單在 7-3g 清空並刪除。
+    - 7-3a 允許清單檢查；`catalog`、`ordering`。
+    - 7-3b `identity`、`media`、`buyer`、`seller`、`payment`。
+    - 7-3c `cart`、`coupon`、`review`、`crm`、`im`；`coupon` 的消費事實改由呼叫端帶入（結帳兩處、HTTP 三處）。
+    - 7-3d `social`、`delegation`、`content`、`discovery`；代行排程改由 `delegation` 發動。
+    - 7-3e 其餘模組：`notification`、`moderation`、`accountsuspension`、`offboarding`、`procurement`、`assistant`、`imageai`。這段超過 5 個模組，各模組改動小；開工盤點後若不小就再拆。
+    - 7-3f 事件訂閱（D16）：訂閱直接寫處理方法，訂閱方對發布方要在依賴表內；`payment` 收關店事件改由 `seller` 直接呼叫；`contentmatch` 的三個訂閱是暫時例外，步驟 9 清空；`PublishRequired` 具名清單。
+    - 7-3g 測試邊界與文件：刪除 `NewWithPorts`；`-tags integration` 的跨模組 import 也要在表內；`internal/testkit` 只准測試使用並宣告可依賴的模組；更新 ADR 對照表、`backend/AGENTS.md` 規則 1、各模組 `AGENTS.md`、`backend/docs/modules/ordering/aftersales.md` 仍寫著會員投影的兩處。
+    - 反向依賴只剩 `buyer`→`catalog`、`seller`→`catalog` 兩個暫時例外，步驟 9 消除。
+  - 驗收：`GOWORK=off go test ./internal/arch/...` 綠；CI 的 backend monolith（含 integration）與 mutation 通過。mutation：加一條沒人用的邊、對外 `Deps` 加一個介面欄位、在 integration 測試加一個表外 import、未轉換清單多列或少列一個模組、拿掉 `notification` 對 `SellerOrdersChanged` 的訂閱、封鎖補清不看 `pub_erasable_buyers`、`payment` 的保留判斷不看帳號、加一條改 `stores.account_id` 的查詢，各要失敗。
   - 停止條件：靜態推導有判不出的 port，而且改寫接線也判不出。
 - [ ] **8. 付款建立不再回頭向 ordering 拉資料**（被擋於：步驟 1；spike 結論已由 Will 同意，2026-12-24）
   - 範圍：
@@ -255,7 +258,7 @@
 - [ ] **16. 守門減量：先量再砍**（被擋於：無）
   - 範圍：對每個 workflow 與 arch 測試記三件事：防的是哪一種失敗、過去三個月有沒有因真缺陷變紅（從 CI 紀錄統計）、跑一次多久。產出附件 `gates.csv`。三個月沒紅過而且防的是慣例的，列成建議清單交 Will；手寫 mutation 清單只要求金流、授權、鎖與不變量的步驟，其餘不再要求（改 `mutation/README.md`）。「不寫註解」與 commit 訊息格式是 Will 訂的規則，不列入。
   - 驗收：`gates.csv` 每個 workflow 與每個 arch 測試各一列、三欄不空。
-- [ ] **17. 收尾**：`findings.md` 逐項核對；`module-map.csv` 逐列對照搬完的程式（`check-module-map.py` 只適用步驟 6 的快照，表搬走後會失敗）；獨立設計審查；決定都在 ADR；現行行為併入 `backend/docs/modules/` 與單體開發規範；模組 `CARRYOVER.md` 的沿用盤點更新；延後項附觸發條件搬到上層計畫階段 C；需要人做的事列給 Will；刪除本計畫與附件。驗收：兩份附件無空格；`docs/adr/index.md` 有本計畫每個已決定的題目；步驟 7 的反向清單只剩 3 條「保留」、上限是 3、`preservation` 與 `contentmatch` 的例外清單是空的。
+- [ ] **17. 收尾**：`findings.md` 逐項核對；`module-map.csv` 逐列對照搬完的程式（`check-module-map.py` 只適用步驟 6 的快照，表搬走後會失敗）；獨立設計審查；決定都在 ADR；現行行為併入 `backend/docs/modules/` 與單體開發規範；模組 `CARRYOVER.md` 的沿用盤點更新；延後項附觸發條件搬到上層計畫階段 C；需要人做的事列給 Will；刪除本計畫與附件。驗收：兩份附件無空格；`docs/adr/index.md` 有本計畫每個已決定的題目；沒有反向依賴的例外、`preservation` 與 `contentmatch` 的例外清單是空的。
 
 ## 決定
 
@@ -278,8 +281,9 @@
 - **D12 賣家怎麼看收入與未撥付的錢**（已決 2026-12-25，Will）：做一個所有店家狀態共用的收入頁與逐筆明細（步驟 6e），不在關店頁補一行總額；明細由單一函式記帳，頂部分處理中、待轉入、保留中、待收回，用入帳幣別。ADR：`docs/adr/2026-12-25-seller-earnings-single-posting-function.md`。
 - **D13 主管機關來函要求保留帳號時，刪帳號後留哪些資料**（已決 2026-12-25，Will：A）：A 這個帳號的所有資料都留到保留全部解除（採用）；B 只留登入身分、訂單與聊天，要維護清單、新功能容易漏掉。只影響被來函指名的帳號，以及和它共有的訂單、對話、評價（雙方任一方被保留就不清）；使用者自己刪改的資料不另存舊版本。上線前由法律專業人員確認，並寫進隱私權政策。放行後才收到的來函，還沒清掉的資料照留；共有資料與到期清除不為同時發生的登記加鎖；session、角色與裝置 token 不算（Will 2026-12-25 照建議）。ADR：`docs/adr/2026-12-25-account-erasure-separate-from-deletion.md`。
 - **D14 `payment` 要不要繼續向 `seller` 問店主信箱**（已決 2026-12-25，Will）：拿掉，改由 `payment` 用自己記下的帳號編號問 `identity`；保留的反向 port 從 3 條變 2 條。取代 D1 裡「3 條留在允許清單」的數字。ADR 修訂 3。
-- **D15 依賴怎麼查**（已決 2026-12-26，Will）：每個模組一個組裝函式，讀它宣告的型別，不追蹤值的流向。取代「依賴表等於執行期的呼叫方向」：這對任意 Go 程式無法用靜態分析保證，追值的檢查兩輪審查各找到約 9 種繞法。不採 dig／fx（新增依賴，錯誤延到啟動時）與只查 import（16 組只存在於接線的依賴看不到）。ADR：`docs/adr/2026-12-26-module-dependencies-declared-by-assembly-functions.md`。
-- **D16 事件訂閱算不算依賴**（已決 2026-12-26，Will）：算；`payment` 收關店事件改成 `seller` 直接呼叫。ADR：`docs/adr/2026-12-26-module-dependencies-declared-by-assembly-functions.md`。
+- **D15 依賴怎麼查**（已決 2026-12-26，Will；同日由 D17 取代）：每個模組一個組裝函式，讀它宣告的型別，不追蹤值的流向。取代「依賴表等於執行期的呼叫方向」：這對任意 Go 程式無法用靜態分析保證，追值的檢查兩輪審查各找到約 9 種繞法。不採 dig／fx（新增依賴，錯誤延到啟動時）與只查 import（16 組只存在於接線的依賴看不到）。ADR：`docs/adr/2026-12-26-module-dependencies-declared-by-assembly-functions.md`。
+- **D16 事件訂閱算不算依賴**（已決 2026-12-26，Will）：算；`payment` 收關店事件改成 `seller` 直接呼叫。ADR：`docs/adr/2026-12-26-module-dependencies-as-concrete-types.md`。
+- **D17 依賴用具體型別，兩條反向依賴也消除**（已決 2026-12-26，Will）：取代 D15 的組裝函式與 D14 的「保留 2 條」。循環由 Go 編譯器拒絕，自寫檢查縮成型別允許清單。
 - **D11 被擋下的內容怎麼覆核**（未決；只擋 11b，開工前交簡報）：被擋的內容存在哪、通過後怎麼放行、可接受的延遲。
 - **D5 守門要砍哪些**（未決；不擋其他步驟；需要的事實：步驟 16 的 `gates.csv`）。
 

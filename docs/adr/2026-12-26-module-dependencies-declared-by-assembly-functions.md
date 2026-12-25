@@ -2,7 +2,7 @@
 
 | 項目 | 值 |
 |---|---|
-| 狀態 | accepted（Will，2026-12-26）；修訂 `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md`：取代修訂 3 的「port 看值由哪個模組提供」與「一般事件不計入依賴表」，以及「依賴表等於執行期的呼叫方向」；模組怎麼切、反向依賴保留哪兩條不變 |
+| 狀態 | superseded by `docs/adr/2026-12-26-module-dependencies-as-concrete-types.md`；原為 accepted（Will，2026-12-26），修訂 `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md`：取代修訂 3 的「port 看值由哪個模組提供」與「一般事件不計入依賴表」，以及「依賴表等於執行期的呼叫方向」；模組怎麼切、反向依賴保留哪兩條不變 |
 | 領域 | architecture |
 | 日期 | 2026-12-26 |
 | 影響範圍 | `backend/internal/app`、`backend/internal/arch`、`seller`、`payment`、`catalog` |
