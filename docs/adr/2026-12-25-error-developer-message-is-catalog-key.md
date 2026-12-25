@@ -9,11 +9,11 @@
 
 ## 脈絡
 
-`apperr.ForUser` 建立的錯誤把使用者句同時當成 `Status.message`、`FieldViolation.description` 與 log 的內容。`docs/adr/2026-09-25-api-error-model.md` D1 允許兩者相同，前提是只有 zh-TW 一個語系。買家與賣家介面有了 en 之後，同一個錯誤的 log 隨請求語系變成中文或英文，搜尋與彙總會拆成兩組。
+`docs/adr/2026-09-25-api-error-model.md` 的 2026-10-17 修訂已決定：`Status.message` 與 `FieldViolation.description` 給開發者看，由 reason 與 metadata 產生，不隨請求語系變。沒有 reason 的使用者錯誤沒有東西可以產生，`apperr.ForUser` 因此把使用者句同時當成開發者訊息與 log 內容，結果同一個錯誤的 log 隨請求語系變成中文或英文，搜尋與彙總會拆成兩組。
 
 約束：
 - 外部：AIP-193 把 `Status.message` 定為給開發者看的英文訊息，使用者文字放 `LocalizedMessage`（https://google.aip.dev/193）。
-- 繼承：client 不顯示 `message` 與 `description`（同檔 D1）。仍成立。
+- 繼承：開發者訊息不隨請求語系變，client 不顯示它（同檔 2026-10-17 修訂）。仍成立。
 
 ## 考慮過的方案
 
@@ -29,7 +29,7 @@
 2. 以使用者句建立的錯誤與欄位違規，`Status.message`、`FieldViolation.description`、`error` 字串與 log 都用代號；使用者句只進 `LocalizedMessage`。
 3. `apperr.Error` 與 `apperr.FieldViolation` 分開存使用者句與開發者訊息，不以旗標區分同一個字串。
 
-這份決策取代 `docs/adr/2026-09-25-api-error-model.md` D1 的「內容可以與使用者文字相同」，該檔其餘決定不變。
+這份決策補上 `docs/adr/2026-09-25-api-error-model.md` 2026-10-17 修訂沒有涵蓋的情況：沒有 reason 的使用者錯誤。該檔的決定不變。
 
 ## 後果
 

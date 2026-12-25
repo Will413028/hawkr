@@ -158,3 +158,7 @@
 ## 修訂：使用者句只收文字目錄句（2026-12-24，Will 決定）
 
 原決策段保留歷史。D3「文字由產生錯誤的模組寫，經 `apperr` 傳到傳輸層」與 D4 欄位文字的來源，改依 `2026-12-24-user-errors-from-text-catalogs.md`：使用者句只收目錄句；client 寫錯的錯誤只有英文開發者訊息、頂層不帶 `LocalizedMessage`；欄位違規沒有使用者句時由伺服器填通用句。
+
+## 修訂：沒有 reason 的使用者錯誤，開發者訊息用目錄代號（2026-12-25，Will 決定）
+
+原決策段保留歷史。2026-10-17 修訂的「開發者訊息由 reason 加 metadata 產生」只適用帶 reason 的錯誤；以使用者句建立的錯誤改用文字目錄的代號，見 `2026-12-25-error-developer-message-is-catalog-key.md`。
