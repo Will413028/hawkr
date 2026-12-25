@@ -13,8 +13,8 @@
       "id": "replay-does-not-recompose",
       "stack": "go-integration",
       "file": "backend/internal/httpapi/rpc/idempotent.go",
-      "old": "ok && info.GetDomain() == errorDomain {\n\t\t\tif m, ok := text.Reason(",
-      "new": "ok && info.GetDomain() == errorDomain && false {\n\t\t\tif m, ok := text.Reason(",
+      "old": "ok && !hasLocalized && info.GetDomain() == errorDomain {\n\t\t\tif m, ok := text.Reason(",
+      "new": "ok && !hasLocalized && info.GetDomain() == errorDomain && false {\n\t\t\tif m, ok := text.Reason(",
       "test": "internal/httpapi/rpc ^TestAReplayedBusinessErrorIsRecomposedInTheCurrentRequestLocale$",
       "why": "重播不重組句子：紀錄沒存文字，回應就沒有 LocalizedMessage"
     },
