@@ -23,7 +23,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/post"
@@ -238,7 +237,7 @@ func (e *eventLog) canceledEvents() []social.PostScheduleCanceled {
 type fixture struct {
 	db           *db.DB
 	module       *social.Module
-	deletion     *offboarding.Module
+	accounts     *sellerfixture.Identity
 	sellerMod    *seller.Module
 	buyers       *buyer.Module
 	sellers      *seller.Reader
@@ -256,20 +255,6 @@ type fixture struct {
 	onClock func()
 	ids     atomic.Int64
 	logs    syncBuffer
-}
-
-type pendingStoreOrders struct{}
-
-func (pendingStoreOrders) HasUnsettledOrders(_ context.Context, _, storeID int64) (bool, error) {
-	return storeID > 0, nil
-}
-
-func (pendingStoreOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
-	return nil, nil
-}
-
-func (pendingStoreOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
-	return nil
 }
 
 type syncBuffer struct {
@@ -315,7 +300,6 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
-		migrate.Module{Name: "offboarding", Dir: offboarding.Migrations()},
 		migrate.Module{Name: "social", Dir: social.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
@@ -361,10 +345,7 @@ func setup(t *testing.T) *fixture {
 		f.events.published = append(f.events.published, e)
 		return nil
 	})
-	f.deletion = offboarding.New(offboarding.Deps{
-		DB: database, Identity: sellerfixture.NewIdentity(database, f.bus, jobsfixture.Discard{}, f.clock, nil),
-		Buyer: f.buyers, Seller: f.sellerMod, Orders: pendingStoreOrders{}, Ordering: pendingStoreOrders{}, Events: f.bus, Jobs: f.jobs, Now: f.clock,
-	})
+	f.accounts = sellerfixture.NewIdentity(database, f.bus, jobsfixture.Discard{}, f.clock, nil)
 	events.Subscribe(f.bus, func(_ context.Context, e social.PostScheduleCanceled) error {
 		f.events.mu.Lock()
 		defer f.events.mu.Unlock()
@@ -421,10 +402,7 @@ func (f *fixture) beginAccountDeletion(t *testing.T, accountID int64) {
 	if err := f.buyers.OnAccountCreated(ctx, sellerfixture.AccountCreated(accountID, "店家")); err != nil {
 		t.Fatal(err)
 	}
-	state, err := f.deletion.Request(ctx, offboarding.RequestInput{AccountID: accountID, Requester: offboarding.AccountOwner})
-	if err != nil || state != offboarding.PendingOrders {
-		t.Fatalf("刪帳申請 state=%s err=%v，預期等待未完成訂單", state, err)
-	}
+	must(t, sellerfixture.RequestDeletion(ctx, f.db, f.accounts, f.buyers, f.sellerMod, accountID, true))
 }
 
 func (f *fixture) store(t *testing.T, storeID int64) seller.Store {

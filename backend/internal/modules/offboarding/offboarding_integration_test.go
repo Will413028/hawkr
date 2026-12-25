@@ -17,7 +17,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 
@@ -25,9 +24,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	processrequest "github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/request"
-	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -157,11 +154,11 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	queue := &testQueue{}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := identity.New(identity.Deps{Jobs: jobsfixture.Discard{}, DB: d, Events: bus, Now: time.Now, Logger: log})
-	b := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: media.NewFake(), Now: time.Now, Logger: log})
+	b := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: sellerfixture.NewFakeMedia(), Now: time.Now, Logger: log})
 	events.Subscribe(bus, b.OnAccountErasable)
 	kycMAC := sealtest.MAC(t)
 	orders := &testOrders{}
-	sl := seller.New(seller.Deps{Parties: partyfixture.DB(d), KYCMAC: kycMAC, DB: d, Events: bus, Jobs: queue, Identity: id, Media: media.NewFake(), ProductStores: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Jobs: queue, Now: time.Now, Logger: log})})
+	sl := seller.New(seller.Deps{Parties: partyfixture.DB(d), KYCMAC: kycMAC, DB: d, Events: bus, Jobs: queue, Identity: id, Media: sellerfixture.NewFakeMedia(), ProductStores: noProducts{}, Registry: noRegistry{}, Now: time.Now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, queue, time.Now, log)})
 	m := New(Deps{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now})
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
 }

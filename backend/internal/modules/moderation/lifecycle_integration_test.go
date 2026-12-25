@@ -9,7 +9,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -202,7 +201,7 @@ func TestReporterDeletionClearsDescriptionsAndDailyCountButKeepsTheReports(t *te
 	if n := f.count(t, "SELECT count(*) FROM moderation.reporter_daily_counts WHERE reporter_buyer_id = $1", reporter); n != 1 {
 		t.Fatalf("送出之後有每日計數列：%d", n)
 	}
-	mustV[offboarding.State](t)(f.deletion.Request(ctx, offboarding.RequestInput{AccountID: reporterAccount, Requester: offboarding.AccountOwner}))
+	must(t, sellerfixture.RequestDeletion(ctx, f.db, f.identity, f.buyer, f.seller, reporterAccount, false))
 	if n := f.count(t, "SELECT count(*) FROM moderation.reports WHERE id = $1 AND description = '我的說明'", mine.Report.ID); n != 1 {
 		t.Fatal("只刪帳、還不可清除時說明要留著")
 	}
@@ -481,7 +480,7 @@ func TestReporterSweepRequeuesErasableReportersWithDataLeft(t *testing.T) {
 		rid := uuid.New()
 		mustV[SubmitResult](t)(f.module.SubmitReport(ctx, SubmitInput{ReporterBuyerID: id, Target: commentTarget(w.comment), Category: policy.Spam, Description: "說明", RequestID: &rid}))
 	}
-	mustV[offboarding.State](t)(f.deletion.Request(ctx, offboarding.RequestInput{AccountID: reporterAccount, Requester: offboarding.AccountOwner}))
+	must(t, sellerfixture.RequestDeletion(ctx, f.db, f.identity, f.buyer, f.seller, reporterAccount, false))
 	sweep := func(want int) {
 		t.Helper()
 		n, err := f.module.SweepReporters(ctx)

@@ -1,6 +1,6 @@
 //go:build integration
 
-package reviewqueue_test
+package app
 
 import (
 	"context"
@@ -15,32 +15,32 @@ import (
 
 func TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows(t *testing.T) {
 	t.Parallel()
-	d, m := setup(t)
+	d, m := newReviewQueueFixture(t)
 	ctx := context.Background()
-	accountID, err := sellerfixture.NewAccount(ctx, d, base)
-	must(t, err)
-	storeID, err := sellerfixture.ExposableStoreNamed(ctx, d, accountID, base, "審核佇列商店")
-	must(t, err)
-	module, err := sellerfixture.NewModule(d, func() time.Time { return base })
-	must(t, err)
+	accountID, err := sellerfixture.NewAccount(ctx, d, reviewQueueBase)
+	reviewQueueMust(t, err)
+	storeID, err := sellerfixture.ExposableStoreNamed(ctx, d, accountID, reviewQueueBase, "審核佇列商店")
+	reviewQueueMust(t, err)
+	module, err := sellerfixture.NewModule(d, func() time.Time { return reviewQueueBase })
+	reviewQueueMust(t, err)
 	root, err := module.CreateMeasure(ctx, seller.CreateMeasureInput{
 		AdminID: 1, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "內容違規", Note: "root",
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: "SPAM", Severity: seller.SeverityLow}},
 		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: seller.ContentPost, ID: uuid.NewV7()}}}},
 	})
-	must(t, err)
+	reviewQueueMust(t, err)
 	confirmedRoot, err := module.CreateMeasure(ctx, seller.CreateMeasureInput{
 		AdminID: 1, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "另一則內容違規", Note: "confirmed",
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: "SPAM", Severity: seller.SeverityLow}},
 		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: seller.ContentPost, ID: uuid.NewV7()}}}},
 	})
-	must(t, err)
+	reviewQueueMust(t, err)
 	var storeName string
-	must(t, d.Conn(ctx).QueryRow(ctx, "SELECT store_name FROM seller.stores WHERE store_id = $1", storeID).Scan(&storeName))
+	reviewQueueMust(t, d.Conn(ctx).QueryRow(ctx, "SELECT store_name FROM seller.stores WHERE store_id = $1", storeID).Scan(&storeName))
 	ids := []uuid.UUID{uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()}
 	contentIDs := []uuid.UUID{uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()}
 	statuses := []string{"OPEN", "OPEN", "CONFIRMED", "RELEASED", "VOIDED"}
-	now := base.Add(time.Hour)
+	now := reviewQueueBase.Add(time.Hour)
 	for i, id := range ids {
 		var measureID any
 		var adminID, systemCause any
@@ -57,21 +57,21 @@ func TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows(t *testing.T)
 		if statuses[i] == "VOIDED" {
 			systemCause, closedAt = "CONTENT_MATCH", now
 		}
-		opened := base
-		due := base.Add(24 * time.Hour)
+		opened := reviewQueueBase
+		due := reviewQueueBase.Add(24 * time.Hour)
 		if i == 1 {
-			opened = base.Add(-48 * time.Hour)
-			due = base.Add(-24 * time.Hour)
+			opened = reviewQueueBase.Add(-48 * time.Hour)
+			due = reviewQueueBase.Add(-24 * time.Hour)
 		}
 		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO seller.match_reviews
 (id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, measure_id, status, version,
  opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause)
 VALUES ($1, $2, $3, $4, $5, 'POST', $6, $7, $8, 1, $9, $10, $9, $9, $11, $12, $13)`,
 			id, uuid.NewV7(), storeID, accountID, root.Measure.ID, contentIDs[i], measureID, statuses[i], opened, due, closedAt, adminID, systemCause)
-		must(t, err)
+		reviewQueueMust(t, err)
 	}
 	items, err := m.List(ctx, now, []reviewqueue.Kind{reviewqueue.ContentMatch}, nil, 100)
-	must(t, err)
+	reviewQueueMust(t, err)
 	if len(items) != 2 {
 		t.Fatalf("open content-match queue rows=%d, want normal and overdue", len(items))
 	}

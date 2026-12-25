@@ -573,7 +573,7 @@
       "file": "backend/internal/modules/seller/db/migrations/20261207000001_b4_5g1c_3_review_content_match_objects.sql",
       "old": "WHERE r.status = 'OPEN' AND r.opened_at <= at;",
       "new": "WHERE r.status = 'OPEN' AND r.opened_at <= at AND r.due_at > at;",
-      "test": "internal/modules/reviewqueue ^TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows$",
+      "test": "internal/app ^TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows$",
       "why": "逾期但仍為 OPEN 的比對待審項目仍須出現在待辦佇列。"
     },
     {
@@ -600,7 +600,7 @@
       "file": "backend/internal/modules/reviewqueue/internal/store/items.sql.go",
       "old": "FROM seller.pub_review_items($1::timestamptz) s",
       "new": "FROM seller.pub_review_items($1::timestamptz) s WHERE false",
-      "test": "internal/modules/reviewqueue ^TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows$",
+      "test": "internal/app ^TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows$",
       "why": "reviewqueue 必須保留 seller 發布的 CONTENT_MATCH 待審項目。"
     },
     {

@@ -11,8 +11,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -403,9 +401,9 @@ func TestBuyerReportSnapshotSurvivesPIIClear(t *testing.T) {
 	}
 	reporter, _ := f.newBuyer(t)
 	r := f.submit(t, reporter, Target{Kind: TargetBuyer, BuyerID: target}, policy.Spam)
-	mustV[offboarding.State](t)(f.deletion.Request(ctx, offboarding.RequestInput{AccountID: accountID, Requester: offboarding.AccountOwner}))
+	must(t, sellerfixture.RequestDeletion(ctx, f.db, f.identity, f.buyer, f.seller, accountID, false))
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		return f.buyer.OnAccountErasable(ctx, identity.AccountErasable{AccountID: accountID})
+		return f.buyer.OnAccountErasable(ctx, sellerfixture.AccountErasable(accountID))
 	}))
 	must(t, f.buyer.CleanupPII(ctx))
 	if n := f.count(t, "SELECT count(*) FROM buyer.buyers WHERE buyer_id = $1 AND pii_cleared_at IS NOT NULL AND display_name IS NULL", target); n != 1 {

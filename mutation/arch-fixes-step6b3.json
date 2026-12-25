@@ -42,7 +42,7 @@
    "file": "backend/internal/modules/payment/db/migrations/20261225092809_earnings_mismatch_review_items.sql",
    "old": "WHERE d.resolution IS NULL",
    "new": "WHERE d.id IS NOT NULL",
-   "test": "internal/modules/reviewqueue ^TestRefundsWaitingForActionAndOpenDuplicatesAreInTheQueueUntilHandled$",
+   "test": "internal/app ^TestRefundsWaitingForActionAndOpenDuplicatesAreInTheQueueUntilHandled$",
    "why": "處理過的重複退款仍在待辦"
   },
   {
@@ -51,7 +51,7 @@
    "file": "backend/internal/modules/payment/db/migrations/20261225092809_earnings_mismatch_review_items.sql",
    "old": "r.status_changed_at + INTERVAL '24 hours', o.order_no",
    "new": "r.status_changed_at + INTERVAL '48 hours', o.order_no",
-   "test": "internal/modules/reviewqueue ^TestRefundsWaitingForActionAndOpenDuplicatesAreInTheQueueUntilHandled$",
+   "test": "internal/app ^TestRefundsWaitingForActionAndOpenDuplicatesAreInTheQueueUntilHandled$",
    "why": "退款待辦期限不是 24 小時"
   }
  ]

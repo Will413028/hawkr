@@ -46,3 +46,7 @@ func NewFakeMedia() *media.Fake {
 func AccountCreated(accountID int64, name string) identity.AccountCreated {
 	return identity.AccountCreated{AccountID: accountID, Name: name}
 }
+
+func AccountErasable(accountID int64) identity.AccountErasable {
+	return identity.AccountErasable{AccountID: accountID}
+}

@@ -7,19 +7,16 @@ import (
 	"errors"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
-	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) openCase(t *testing.T, target Target) Case {
@@ -314,56 +311,6 @@ DELETE FROM social.posts WHERE id = $1`, w.post.ID)
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents WHERE content_id = $1 AND evidence_snapshot_id = $2", w.post.ID, submitted.Report.EvidenceSnapshotID); n != 1 {
 		t.Fatalf("貼文已清除時措施仍參照檢舉時的 owner evidence：%d", n)
-	}
-}
-
-func TestTakedownAndAccountDeletionRunConcurrentlyWithoutDeadlock(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	_, ownerAccount := f.newBuyer(t)
-	w := world{storeAccount: ownerAccount}
-	var err error
-	w.storeID, err = sellerfixture.ExposableStore(context.Background(), f.db, ownerAccount, f.clock())
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.post = f.post(t, w.storeID, "貼文")
-	reporter, _ := f.newBuyer(t)
-	c := f.submit(t, reporter, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.MisleadingInfo).Case
-	var wg sync.WaitGroup
-	start := make(chan struct{})
-	var decideErr, deleteErr error
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		<-start
-		_, decideErr = f.module.DecideCase(context.Background(), DecideInput{
-			CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
-			Text: "不實", Severity: string(seller.SeverityValues()[0]),
-		})
-	}()
-	go func() {
-		defer wg.Done()
-		<-start
-		_, deleteErr = f.deletion.Request(context.Background(), offboarding.RequestInput{AccountID: w.storeAccount, Requester: offboarding.AccountOwner})
-	}()
-	close(start)
-	wg.Wait()
-	for _, err := range []error{decideErr, deleteErr} {
-		if err != nil && apperr.KindOf(err) == apperr.KindInternal {
-			t.Fatalf("不能有死結或內部錯誤：decide=%v delete=%v", decideErr, deleteErr)
-		}
-	}
-	if deleteErr != nil {
-		t.Fatalf("真帳號的刪帳申請要完成：%v", deleteErr)
-	}
-	if acct, err := f.identity.Account(context.Background(), w.storeAccount); err != nil || !acct.Deleted {
-		t.Fatalf("刪帳要真的發生：account=%+v err=%v", acct, err)
-	}
-	closed := mustV[CaseDetail](t)(f.module.Case(context.Background(), c.ID)).Case.ClosedAt != nil
-	measures := f.count(t, "SELECT count(*) FROM seller.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID)
-	if closed != (measures == 1) || (decideErr == nil) != closed {
-		t.Fatalf("結案 %v 與措施 %d 個要同進退（decide=%v）", closed, measures, decideErr)
 	}
 }
 

@@ -1,53 +1,173 @@
 //go:build integration
 
-package offboarding
+package app
 
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
-
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/crm"
-	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/review"
+	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
 
-type noStoreBlocks struct{}
-
-func (noStoreBlocks) StoreBlocksBuyer(context.Context, int64, int64) (bool, error) { return false, nil }
-func (noStoreBlocks) StoresBlockingBuyer(context.Context, int64, []int64) (map[int64]bool, error) {
-	return map[int64]bool{}, nil
-}
-func (noStoreBlocks) BuyersBlockedByStore(context.Context, int64, []int64) (map[int64]bool, error) {
-	return map[int64]bool{}, nil
+type offboardingQueue struct {
+	mu    sync.Mutex
+	kinds map[string]int
 }
 
-type noReviewOrders struct{}
-
-func (noReviewOrders) OrderForReview(context.Context, string) (review.OrderForReview, error) {
-	return review.OrderForReview{}, review.ErrOrderNotFound
+func (q *offboardingQueue) Enqueue(_ context.Context, args river.JobArgs, _ *river.InsertOpts) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.kinds == nil {
+		q.kinds = map[string]int{}
+	}
+	q.kinds[args.Kind()]++
+	return nil
 }
 
-type noProductChecks struct{}
-
-func (noProductChecks) VerifyProduct(context.Context, uuid.UUID, int64) error {
-	return social.ErrProductNotAvailable
+func (q *offboardingQueue) count(kind string) int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.kinds[kind]
 }
 
-func (f *fixture) lockedNow(t *testing.T, sql string, args ...any) bool {
+func (*offboardingQueue) EnqueueReport(context.Context, river.JobArgs, *river.InsertOpts) (bool, error) {
+	return true, nil
+}
+
+type offboardingOrders struct{ open bool }
+
+func (o *offboardingOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, error) {
+	return o.open, nil
+}
+
+func (*offboardingOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
+	return nil, nil
+}
+
+func (*offboardingOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
+	return nil
+}
+
+type offboardingWiring struct {
+	logger   *slog.Logger
+	accounts *identity.Module
+	buyers   *buyer.Module
+	catalog  *catalog.Module
+	sellers  *seller.Module
+	deletion *offboarding.Module
+}
+
+func newOffboardingWiring(t *testing.T, d *db.DB, bus *events.Bus, queue jobs.ReportingEnqueuer, med interface {
+	mediaPort
+	catalog.FingerprintReader
+}, orders *offboardingOrders) offboardingWiring {
+	t.Helper()
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	accounts := identity.New(identity.Deps{Jobs: queue, DB: d, Events: bus, Now: time.Now, Logger: logger})
+	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: med, Now: time.Now, Logger: logger})
+	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
+	audit := adminaudit.New(d, time.Now)
+	measureLookup := &sellerMeasureLookup{}
+	storeLookup := &sellerStoreAccountLookup{}
+	catalogModule := newCatalogWithContentMatch(d, bus, med, buyers, queue, measureLookup, contentMatch, time.Now, storeLookup.accountID, storeLookup.lockNotRetired)
+	payments := newPayment(d, bus, queue, newInbox(d, queue, logger), payment.NewFake(), nil, accounts, logger)
+	registry, err := gcis.New(gcis.Config{BaseURL: "https://example.test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sellers := newSeller(d, bus, queue, buyers, accounts, med, sellerProducts{catalog: catalogModule}, sealtest.MAC(t), payments, registry, logger, bizcalendar.New(d, audit), contentMatch, audit)
+	measureLookup.bind(sellers)
+	storeLookup.bind(sellers)
+	deletion := offboarding.New(offboarding.Deps{DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now, NewID: uuid.NewV7, Logger: logger})
+	return offboardingWiring{logger: logger, accounts: accounts, buyers: buyers, catalog: catalogModule, sellers: sellers, deletion: deletion}
+}
+
+type offboardingFixture struct {
+	offboardingWiring
+	db     *db.DB
+	bus    *events.Bus
+	orders *offboardingOrders
+	queue  *offboardingQueue
+}
+
+func newOffboardingFixture(t *testing.T) *offboardingFixture {
+	t.Helper()
+	d := pg.NewDB(t, testdb.Migrations(migrations()...))
+	bus := events.NewBus()
+	queue := &offboardingQueue{}
+	orders := &offboardingOrders{}
+	w := newOffboardingWiring(t, d, bus, queue, media.NewFake(), orders)
+	events.Subscribe(bus, w.buyers.OnAccountErasable)
+	return &offboardingFixture{offboardingWiring: w, db: d, bus: bus, orders: orders, queue: queue}
+}
+
+func (f *offboardingFixture) account(t *testing.T) (int64, int64) {
+	t.Helper()
+	ctx := context.Background()
+	var id int64
+	if err := f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts DEFAULT VALUES RETURNING id").Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.buyers.OnAccountCreated(ctx, identity.AccountCreated{AccountID: id, Name: "測試買家"}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := f.buyers.Profile(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id, p.BuyerID
+}
+
+func (f *offboardingFixture) store(t *testing.T, accountID int64) seller.Store {
+	t.Helper()
+	s, err := f.sellers.Apply(context.Background(), seller.ApplyInput{AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: accountID, StoreName: "測試小店"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func (f *offboardingFixture) count(t *testing.T, accountID int64) int {
+	t.Helper()
+	var n int
+	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT count(*) FROM offboarding.deletion_requests WHERE account_id=$1", accountID).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func offboardingAdminRequest(accountID int64) offboarding.RequestInput {
+	adminID := int64(99)
+	return offboarding.RequestInput{AccountID: accountID, Requester: offboarding.Admin, OperatorAdminID: &adminID, Reason: "管理員刪除帳號"}
+}
+
+func (f *offboardingFixture) lockedNow(t *testing.T, sql string, args ...any) bool {
 	t.Helper()
 	var n int64
 	err := f.db.Conn(context.Background()).QueryRow(context.Background(), sql, args...).Scan(&n)
@@ -68,14 +188,9 @@ func TestDeletionLocksBuyerAndSellerBeforeSocialRows(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
-			f := setupWith(t, migrate.Module{Name: "social", Dir: social.Migrations()})
+			f := newOffboardingFixture(t)
 			fingerprints := media.NewFake()
-			sm := social.New(social.Deps{
-				Parties: partyfixture.DB(f.db),
-				DB:      f.db, Events: f.bus, Media: fingerprints, Fingerprints: fingerprints, Jobs: f.queue, Buyers: f.buyer, Stores: seller.NewReader(f.db, time.Now), StoreBlocks: noStoreBlocks{},
-				Products: noProductChecks{}, NewID: uuid.NewV7, Now: time.Now,
-				ScheduleAuthorizers: map[social.ScheduleKind]social.ScheduleAuthorizer{social.ScheduleByDelegation: social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied })},
-			})
+			sm := newSocial(f.db, f.bus, f.queue, f.buyers, f.sellers, fingerprints, contentmatch.New(f.db, time.Now, uuid.NewV7), socialProducts{catalog: f.catalog}, social.ScheduleAuthorizerFunc(func(context.Context, social.ScheduledPublish) error { return social.ErrScheduleDenied }), f.logger)
 			events.Subscribe(f.bus, sm.OnBuyerDeletionRequested)
 			events.Subscribe(f.bus, sm.OnBuyerDeleted)
 			id, buyerID := f.account(t)
@@ -87,9 +202,7 @@ func TestDeletionLocksBuyerAndSellerBeforeSocialRows(t *testing.T) {
 			if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO social.comments (id, post_id, actor_kind, actor_id, body, created_at, updated_at) VALUES ($1, $2, 'BUYER', $3, 'c', now(), now())`, commentID, postID, buyerID); err != nil {
 				t.Fatal(err)
 			}
-			f.orders.mu.Lock()
 			f.orders.open = open
-			f.orders.mu.Unlock()
 
 			socialTouched := func() bool {
 				return f.lockedNow(t, "SELECT 1 FROM social.comments WHERE id = $1 FOR NO KEY UPDATE NOWAIT", commentID)
@@ -103,25 +216,13 @@ func TestDeletionLocksBuyerAndSellerBeforeSocialRows(t *testing.T) {
 	}
 }
 
-type noopReviewCatalog struct{}
-
-func (noopReviewCatalog) LockProduct(context.Context, uuid.UUID) (catalog.Rating, error) {
-	return catalog.Rating{}, nil
-}
-
-func (noopReviewCatalog) SetRating(context.Context, uuid.UUID, float64, int32) error { return nil }
-
 func TestDeletionLocksBuyerAndSellerBeforeReviewRows(t *testing.T) {
 	for name, open := range map[string]bool{"申請進入等待": true, "直接關閉": false} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
-			f := setupWith(t, migrate.Module{Name: "review", Dir: review.Migrations()})
-			rm := review.New(review.Deps{
-				Parties: partyfixture.DB(f.db),
-				DB:      f.db, Events: f.bus, Media: media.NewFake(), Jobs: f.queue, Buyers: f.buyer, Stores: seller.NewReader(f.db, time.Now),
-				Orders: noReviewOrders{}, Catalog: noopReviewCatalog{}, NewID: uuid.NewV7, Now: time.Now,
-			})
+			f := newOffboardingFixture(t)
+			rm := newReview(f.db, f.bus, f.queue, f.buyers, f.sellers, f.catalog, media.NewFake(), &lifecycleReviewOrders{}, f.logger)
 			events.Subscribe(f.bus, rm.OnBuyerDeletionRequested)
 			events.Subscribe(f.bus, rm.OnBuyerDeleted)
 			id, buyerID := f.account(t)
@@ -130,9 +231,7 @@ func TestDeletionLocksBuyerAndSellerBeforeReviewRows(t *testing.T) {
 				VALUES ($1, 'N1', gen_random_uuid(), $2, $3, $4, 5, 'sku', 1, 'TWD', now())`, uuid.NewV7(), buyerID, s.StoreID, uuid.NewV7()); err != nil {
 				t.Fatal(err)
 			}
-			f.orders.mu.Lock()
 			f.orders.open = open
-			f.orders.mu.Unlock()
 
 			reviewTouched := func() bool {
 				var n int64
@@ -156,35 +255,13 @@ func TestDeletionLocksBuyerAndSellerBeforeReviewRows(t *testing.T) {
 	}
 }
 
-type imStores struct {
-	*seller.Reader
-	noStoreBlocks
-	owner *seller.Module
-}
-
-type noImOrders struct{}
-
-func (noImOrders) OpenOrderBetween(context.Context, int64, int64) (bool, error) { return false, nil }
-
-func (s imStores) LockNotRetired(ctx context.Context, id int64) error {
-	return s.owner.LockNotRetired(ctx, id)
-}
-
-func newIM(f *fixture) *im.Module {
-	return im.New(im.Deps{
-		Parties: partyfixture.DB(f.db),
-		DB:      f.db, Events: f.bus, Media: media.NewFake(), Jobs: f.queue, Buyers: f.buyer, Stores: imStores{Reader: seller.NewReader(f.db, time.Now), owner: f.seller},
-		Orders: noImOrders{}, NewID: uuid.NewV7, Now: time.Now,
-	})
-}
-
 func TestDeletionLocksBuyerAndSellerBeforeImRows(t *testing.T) {
 	for name, open := range map[string]bool{"申請進入等待": true, "直接關閉": false} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
-			f := setupWith(t, migrate.Module{Name: "im", Dir: im.Migrations()})
-			m := newIM(f)
+			f := newOffboardingFixture(t)
+			m := newIM(f.db, f.bus, f.queue, f.buyers, f.sellers, media.NewFake(), imNoOrders{}, f.logger)
 			events.Subscribe(f.bus, m.OnBuyerDeleted)
 			id, buyerID := f.account(t)
 			s := f.store(t, id)
@@ -197,9 +274,7 @@ func TestDeletionLocksBuyerAndSellerBeforeImRows(t *testing.T) {
 				VALUES ($1, $2, 1, 'BUYER', 'TEXT', 'hi', now(), gen_random_uuid())`, uuid.NewV7(), convID); err != nil {
 				t.Fatal(err)
 			}
-			f.orders.mu.Lock()
 			f.orders.open = open
-			f.orders.mu.Unlock()
 
 			imTouched := func() bool {
 				var n int64
@@ -226,8 +301,8 @@ func TestDeletionLocksBuyerAndSellerBeforeImRows(t *testing.T) {
 func TestStoreRetiredLocksSellerBeforeImRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	f := setupWith(t, migrate.Module{Name: "im", Dir: im.Migrations()})
-	m := newIM(f)
+	f := newOffboardingFixture(t)
+	m := newIM(f.db, f.bus, f.queue, f.buyers, f.sellers, media.NewFake(), imNoOrders{}, f.logger)
 	events.Subscribe(f.bus, m.OnStoreRetired)
 	id, _ := f.account(t)
 	s := f.store(t, id)
@@ -246,15 +321,11 @@ func TestStoreRetiredLocksSellerBeforeImRows(t *testing.T) {
 	}
 }
 
-func newCRM(f *fixture) *crm.Module {
-	return crm.New(crm.Deps{Parties: partyfixture.DB(f.db), DB: f.db, Jobs: f.queue, Buyers: f.buyer, Stores: f.seller, NewID: uuid.NewV7, Now: time.Now})
-}
-
 func TestStoreRetiredLocksSellerBeforeCrmRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	f := setupWith(t, migrate.Module{Name: "crm", Dir: crm.Migrations()})
-	m := newCRM(f)
+	f := newOffboardingFixture(t)
+	m := newCRM(f.db, f.bus, f.queue, f.buyers, f.sellers, f.logger)
 	events.Subscribe(f.bus, m.OnStoreRetired)
 	id, _ := f.account(t)
 	s := f.store(t, id)
@@ -273,7 +344,7 @@ func TestStoreRetiredLocksSellerBeforeCrmRows(t *testing.T) {
 	}
 }
 
-func (f *fixture) requestHeldOnStoreRow(t *testing.T, accountID, buyerID, storeID int64, upper string, touched func() bool) {
+func (f *offboardingFixture) requestHeldOnStoreRow(t *testing.T, accountID, buyerID, storeID int64, upper string, touched func() bool) {
 	t.Helper()
 	ctx := context.Background()
 	held, release, holdDone := make(chan struct{}), make(chan struct{}), make(chan error, 1)
@@ -290,7 +361,7 @@ func (f *fixture) requestHeldOnStoreRow(t *testing.T, accountID, buyerID, storeI
 	}()
 	<-held
 	reqDone := make(chan error, 1)
-	go func() { _, err := f.module.Request(ctx, adminRequest(accountID)); reqDone <- err }()
+	go func() { _, err := f.deletion.Request(ctx, offboardingAdminRequest(accountID)); reqDone <- err }()
 	deadline := time.Now().Add(15 * time.Second)
 	for {
 		var waiting int64
@@ -334,12 +405,10 @@ func (f *fixture) requestHeldOnStoreRow(t *testing.T, accountID, buyerID, storeI
 func TestCompletePendingOnDeletedAccountToleratesConcurrentCompletion(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	f := setup(t)
+	f := newOffboardingFixture(t)
 	id, _ := f.account(t)
-	f.orders.mu.Lock()
 	f.orders.open = true
-	f.orders.mu.Unlock()
-	if state, err := f.module.Request(ctx, adminRequest(id)); err != nil || state != PendingOrders {
+	if state, err := f.deletion.Request(ctx, offboardingAdminRequest(id)); err != nil || state != offboarding.PendingOrders {
 		t.Fatalf("state=%s err=%v", state, err)
 	}
 	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE identity.accounts SET deleted_at = now(), deletion_pending_at = NULL, email = NULL, suspended_at = NULL WHERE id = $1", id); err != nil {
@@ -361,11 +430,11 @@ func TestCompletePendingOnDeletedAccountToleratesConcurrentCompletion(t *testing
 	}()
 	<-held
 	type result struct {
-		state State
+		state offboarding.State
 		err   error
 	}
 	done := make(chan result, 1)
-	go func() { s, err := f.module.CompletePending(ctx, id); done <- result{s, err} }()
+	go func() { s, err := f.deletion.CompletePending(ctx, id); done <- result{s, err} }()
 	deadline := time.Now().Add(15 * time.Second)
 	for {
 		var waiting int64
@@ -390,7 +459,7 @@ func TestCompletePendingOnDeletedAccountToleratesConcurrentCompletion(t *testing
 		t.Fatal(err)
 	}
 	r := <-done
-	if r.err != nil || r.state != Completed {
+	if r.err != nil || r.state != offboarding.Completed {
 		t.Fatalf("對方已完成同一筆申請：state=%s err=%v，預期 Completed 且沒有錯誤", r.state, r.err)
 	}
 	if f.count(t, id) != 1 {
@@ -401,12 +470,10 @@ func TestCompletePendingOnDeletedAccountToleratesConcurrentCompletion(t *testing
 func TestRequestOnDeletedAccountRecordsAttemptOnTheConcurrentlyCompletedRequest(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	f := setup(t)
+	f := newOffboardingFixture(t)
 	id, _ := f.account(t)
-	f.orders.mu.Lock()
 	f.orders.open = true
-	f.orders.mu.Unlock()
-	if state, err := f.module.Request(ctx, adminRequest(id)); err != nil || state != PendingOrders {
+	if state, err := f.deletion.Request(ctx, offboardingAdminRequest(id)); err != nil || state != offboarding.PendingOrders {
 		t.Fatalf("state=%s err=%v", state, err)
 	}
 	var pendingID uuid.UUID
@@ -434,7 +501,7 @@ func TestRequestOnDeletedAccountRecordsAttemptOnTheConcurrentlyCompletedRequest(
 	}()
 	<-held
 	done := make(chan error, 1)
-	go func() { _, err := f.module.Request(ctx, adminRequest(id)); done <- err }()
+	go func() { _, err := f.deletion.Request(ctx, offboardingAdminRequest(id)); done <- err }()
 	deadline := time.Now().Add(15 * time.Second)
 	for {
 		var waiting int64
