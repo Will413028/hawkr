@@ -171,8 +171,8 @@
 - [ ] **6e. 賣家收入頁與逐筆明細**（被擋於：6c；畫面與文案經 Will 同意；另一個 session 的錯誤訊息計畫第 5 步進 `dev`，兩邊都改 `payment`；上線前完成；D12；ADR `docs/adr/2026-12-25-seller-earnings-single-posting-function.md`）
   - 設計：`2026-12-23-architecture-review-fixes/earnings-design-brief.md`；畫面與文案：同目錄 `earnings-page-copy.md`（Will 2026-12-25 同意）。
   - 6e-1 記帳：`payment` 的明細表、以付款為單位的唯一入口（取代事實寫入點的 `requestSettle…`）、退款結果不明改為先鎖付款列、每日核對、架構測試。驗收：隨機事件測試每一步都檢查明細合計等於已確定應得；併發不重複記。mutation：漏記未放行的訂單、把預扣記進明細、待送的退款沖回、不記平台負擔。
-  - 6e-2 API：四個餘額、每月摘要、收入明細、轉入紀錄；以帳號擁有的店家為主體的收款方法；（刪）`GetMyClosedStorePayouts`、`CreateClosedStorePaymentOnboardingSession`、`RefreshClosedStorePaymentAccount`、`GetClosedStoreOrderEarnings`。驗收：E8 的恆等式以含部分退款、爭議、跨幣別的情境測試；別人的店家被拒。
-  - 6e-3 畫面：錢包頁改成收入頁；（刪）「商店已關閉」款項頁，入口、通知、說明中心與詞彙表一起改。
+  - 6e-2 API：四個餘額、每月摘要、收入明細、轉入紀錄；以帳號擁有的店家為主體的收款方法；現有的收款方法加店家識別碼。驗收：E8 的恆等式以含部分退款、爭議、跨幣別的情境測試；別人的店家被拒。
+  - 6e-3 畫面：錢包頁改成收入頁；明細核對不一致進後台待辦（存下核對結果，文字先給 Will 看）；（刪）`GetMyClosedStorePayouts`、`CreateClosedStorePaymentOnboardingSession`、`RefreshClosedStorePaymentAccount`、`GetClosedStoreOrderEarnings` 與「商店已關閉」款項頁，入口、通知、說明中心與詞彙表一起改。
   - 消費端：`rg -n "ClosedStore|GetMyOrderEarnings|seller/payouts" api backend/internal website admin ios packages`
   - 不能動：對平決定要不要動錢的規則；明細不參與這個決定。
   - 驗收：每一種金錢變動各產生一列且同一來源重送不重複；明細總額等於對平結果；營業中、停權、關閉中、已關閉看到同一頁；不能讀別人的店。mutation 各一：漏寫一種來源、不檢查店家歸屬、依店家狀態擋下、更新舊列。
