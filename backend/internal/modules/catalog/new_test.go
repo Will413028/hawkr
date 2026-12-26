@@ -38,18 +38,17 @@ func TestNewRequiresEvents(t *testing.T) {
 }
 
 func TestNewAcceptsBuyerLookupsAndEvents(t *testing.T) {
-	newModule(withScreenStubs(ports{DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
+	newModule(withMatchStubs(ports{DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }}))
 }
 
-func TestNewRequiresEveryScreenDependency(t *testing.T) {
+func TestNewRequiresEveryMatchDependency(t *testing.T) {
 	complete := func() ports {
-		return withScreenStubs(ports{DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
+		return withMatchStubs(ports{DB: &db.DB{}, Now: time.Now, BuyerAccounts: noBuyerAccounts, BuyerNotClosed: anyBuyerNotClosed, Events: events.NewBus(), Media: mediatest.NewFake(), Jobs: &recordedJobs{}, ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil }})
 	}
 	cases := map[string]func(*ports){
 		"Fingerprints":        func(d *ports) { d.Fingerprints = nil },
 		"MatchCandidates":     func(d *ports) { d.MatchCandidates = nil },
 		"StoreAccount":        func(d *ports) { d.StoreAccount = nil },
-		"AssessRepost":        func(d *ports) { d.AssessRepost = nil },
 		"LockStoreNotRetired": func(d *ports) { d.LockStoreNotRetired = nil },
 	}
 	for name, clear := range cases {

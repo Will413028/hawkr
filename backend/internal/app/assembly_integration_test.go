@@ -157,6 +157,7 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 		"ordering.cancel_overdue_shipments", "ordering.warn_handling_due", "ordering.complete_due_orders", "ordering.resubmit_transfers", "ordering.resubmit_payment_commands", "ordering.submit_transfer",
 		"ordering.respond_due_after_sales", "ordering.lapse_unshipped_returns", "ordering.confirm_due_returns", "ordering.purge_personal_data", "ordering.sync_recipient_visibility",
 		"delegation.purge_audit_logs", "payment.earnings_check",
+		"moderation.screen_content",
 		"cart.purge_buyer", "cart.purge_sweep", "coupon.purge_buyer", "coupon.purge_sweep", "assistant.purge_buyer", "assistant.purge_buyer_sweep",
 	}
 	for _, kind := range wantKinds {

@@ -21,10 +21,10 @@
   {
    "id": "catalog-screen-fingerprints-optional",
    "stack": "go",
-   "file": "backend/internal/modules/catalog/internal/screen/screen.go",
-   "old": "case d.Fingerprints == nil:",
-   "new": "case false:",
-   "test": "internal/modules/catalog ^TestNewRequiresEveryScreenDependency$",
+   "file": "backend/internal/modules/catalog/catalog.go",
+   "old": "if d.Fingerprints == nil {",
+   "new": "if false {",
+   "test": "internal/modules/catalog ^TestNewRequiresEveryMatchDependency$",
    "why": "篩選缺少指紋讀取時建構不失敗，要等 job 執行才出錯"
   },
   {
@@ -64,31 +64,13 @@
    "why": "重送的稽核列沒有帶第一次的 SKU 與數量"
   },
   {
-   "id": "catalog-screen-version-not-in-key",
+   "id": "repost-job-deduplicated-by-content",
    "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/screen/screen.go",
-   "old": "Version   int64     `json:\"version\" river:\"unique\"`",
-   "new": "Version   int64     `json:\"version\"`",
-   "test": "internal/modules/catalog ^TestScreenJobsAreUniqueByProductAndVersion$",
-   "why": "版本不在唯一鍵內，執行中的篩選期間的編輯被丟棄"
-  },
-  {
-   "id": "catalog-screen-not-unique",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/screen/screen.go",
-   "old": "func (Args) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(0) }",
-   "new": "func (Args) InsertOpts() river.InsertOpts { return river.InsertOpts{} }",
-   "test": "internal/modules/catalog ^TestScreenJobsAreUniqueByProductAndVersion$",
-   "why": "篩選 job 不依參數唯一，同版本重複排入"
-  },
-  {
-   "id": "catalog-screen-trigger-not-in-key",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/screen/screen.go",
-   "old": "Trigger   string    `json:\"trigger,omitempty\" river:\"unique\"`",
-   "new": "Trigger   string    `json:\"trigger,omitempty\"`",
-   "test": "internal/modules/catalog ^TestScreenJobsAreUniqueByProductAndVersion$",
-   "why": "結案或撤銷觸發的重篩與執行中的同版本 job 同鍵而被丟棄，變動的內容不再重篩"
+   "file": "backend/internal/modules/moderation/internal/repost/queue.go",
+   "old": "return q.jobs.Enqueue(ctx, args, nil)",
+   "new": "opts := jobs.UniqueByArgs(0)\n\treturn q.jobs.Enqueue(ctx, args, &opts)",
+   "test": "internal/app ^TestPostEditedBetweenMatchAndFreezeIsLeftToItsOwnJob$",
+   "why": "比對工作改成依內容去重，改版後的工作被還沒跑完的舊工作併掉"
   }
  ]
 }

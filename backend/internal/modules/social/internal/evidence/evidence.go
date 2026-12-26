@@ -118,11 +118,17 @@ type Excerpt struct {
 	ThreadID   uuid.UUID
 }
 
+type CandidateSource interface {
+	Candidates(context.Context, db.DBTX, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error)
+}
+
 type Service struct {
 	db           *db.DB
 	media        Media
 	fingerprints FingerprintReader
 	contentmatch ContentMatcher
+	candidates   CandidateSource
+	storeAccount func(context.Context, int64) (int64, error)
 	linkedIDs    func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
 	reader       Reader
 	pres         *preservation.Registry
@@ -132,9 +138,9 @@ type Service struct {
 	newID        func() uuid.UUID
 }
 
-func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error), reader Reader, parties preservation.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
+func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, candidates CandidateSource, storeAccount func(context.Context, int64) (int64, error), linkedIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error), reader Reader, parties preservation.PartyAccounts, now func() time.Time, newID func() uuid.UUID) *Service {
 	pres := preservation.New(database, now)
-	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, linkedIDs: linkedIDs, reader: reader, pres: pres, now: now, newID: newID}
+	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, candidates: candidates, storeAccount: storeAccount, linkedIDs: linkedIDs, reader: reader, pres: pres, now: now, newID: newID}
 	s.holds = pevidence.Holds{Registry: pres, Owner: preservation.OwnerSocial, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
 		return err
@@ -659,7 +665,7 @@ func (s *Service) registerSnapshot(ctx context.Context, event seller.MeasureCrea
 	return nil
 }
 
-func (s *Service) FreezeScreened(ctx context.Context, p store.SocialPost, prints map[uuid.UUID]media.ImageFingerprint, accountID int64) (seller.EvidenceSnapshotRef, error) {
+func (s *Service) freezeScreened(ctx context.Context, p store.SocialPost, prints map[uuid.UUID]media.ImageFingerprint, accountID int64) (seller.EvidenceSnapshotRef, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return seller.EvidenceSnapshotRef{}, errors.New("social: screened evidence must be frozen in a transaction")
 	}
@@ -728,30 +734,4 @@ func (s *Service) OnMatchReviewOpened(ctx context.Context, event seller.MatchRev
 		return err
 	}
 	return s.holds.Place(ctx, id, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
-}
-
-func (s *Service) Unchanged(ctx context.Context, current store.SocialPost, evidence seller.EvidenceSnapshotRef) (bool, error) {
-	if evidence.OwnerKind != seller.EvidenceOwnerSocial {
-		return false, nil
-	}
-	rows, err := s.q(ctx).ListEvidenceSnapshotsByIDs(ctx, []uuid.UUID{evidence.SnapshotID})
-	if err != nil || len(rows) != 1 || rows[0].ContentID != current.ID {
-		return false, err
-	}
-	var frozen Content
-	if err := json.Unmarshal(rows[0].Content, &frozen); err != nil {
-		return false, fmt.Errorf("social: decode evidence snapshot: %w", err)
-	}
-	if frozen.Body != current.Body {
-		return false, nil
-	}
-	var before, after []uuid.UUID
-	for _, image := range frozen.Images {
-		before = append(before, image.OriginalAssetID)
-	}
-	if current.ImageAssetID != nil {
-		after = append(after, *current.ImageAssetID)
-	}
-	slices.SortFunc(before, func(a, b uuid.UUID) int { return a.Compare(b) })
-	return slices.Equal(slices.Compact(before), after), nil
 }

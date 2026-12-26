@@ -60,6 +60,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
 	subscribeAppEvents(m, serve.Moderation.Retention())
+	repost := moderation.NewRepost(moderation.RepostDeps{DB: d, Catalog: m.Catalog, Social: m.Social, Seller: m.Seller})
 
 	buyerAccount := lifecycleAccount(t, ctx, accounts, "buyer-lock-order")
 	buyerProfile, err := buyers.Profile(ctx, buyerAccount)
@@ -201,7 +202,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 			t.Fatal(err)
 		}
 		setFingerprint(t, d, asset, hash, 88)
-		if err := socialModule.ScreenPost(ctx, p.ID, nil); err != nil {
+		if err := repost.Screen(ctx, moderation.RepostArgs{ContentKind: seller.ContentPost, ContentID: p.ID}); err != nil {
 			t.Fatal(err)
 		}
 		return p.ID
@@ -282,7 +283,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		if _, err := catalogModule.SetProductStatus(ctx, store.StoreID, p.ID, p.Version, catalog.StatusActive, nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := catalogModule.ScreenProduct(ctx, p.ID); err != nil {
+		if err := repost.Screen(ctx, moderation.RepostArgs{ContentKind: seller.ContentProduct, ContentID: p.ID}); err != nil {
 			t.Fatal(err)
 		}
 		return p.ID

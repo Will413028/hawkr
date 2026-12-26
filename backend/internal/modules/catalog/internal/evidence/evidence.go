@@ -58,6 +58,10 @@ type ContentMatcher interface {
 	Register(context.Context, db.DBTX, contentmatch.Registration) error
 }
 
+type CandidateSource interface {
+	Candidates(context.Context, db.DBTX, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error)
+}
+
 var _ Media = (*media.Module)(nil)
 
 type productLocker interface {
@@ -129,6 +133,7 @@ type Service struct {
 	media        Media
 	fingerprints FingerprintReader
 	contentmatch ContentMatcher
+	candidates   CandidateSource
 	linkedIDs    func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
 	pres         *preservation.Registry
 	holds        pevidence.Holds
@@ -141,9 +146,9 @@ type Service struct {
 	recordMissing func(context.Context, uuid.UUID, []uuid.UUID) error
 }
 
-func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, linkedIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error), storeAccounts func(context.Context, []int64) (map[int64]int64, error), recordMissing func(context.Context, uuid.UUID, []uuid.UUID) error) *Service {
+func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, candidates CandidateSource, linkedIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error), storeAccounts func(context.Context, []int64) (map[int64]int64, error), recordMissing func(context.Context, uuid.UUID, []uuid.UUID) error) *Service {
 	pres := preservation.New(database, now)
-	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, linkedIDs: linkedIDs, pres: pres, now: now, newID: newID, products: products, storeAccount: storeAccount, recordMissing: recordMissing}
+	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, candidates: candidates, linkedIDs: linkedIDs, pres: pres, now: now, newID: newID, products: products, storeAccount: storeAccount, recordMissing: recordMissing}
 	s.holds = pevidence.Holds{Registry: pres, Owner: preservation.OwnerCatalog, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
 		return err
@@ -206,7 +211,7 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 			return err
 		}
 		identityCopies := make(map[uuid.UUID]uuid.UUID)
-		for _, id := range imageIDs(p) {
+		for _, id := range model.ImageAssetIDs(p) {
 			identityCopies[id] = id
 		}
 		contentForHash := contentOf(p, identityCopies, prints)
@@ -233,7 +238,7 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 		}
 		rowID := s.newID()
 		copies := make(map[uuid.UUID]uuid.UUID)
-		for _, originalID := range imageIDs(p) {
+		for _, originalID := range model.ImageAssetIDs(p) {
 			secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: event.AccountID}, originalID)
 			if err != nil {
 				if apperr.KindOf(err) == apperr.KindNotFound {
@@ -276,7 +281,7 @@ func rootOf(event seller.MeasureCreated) uuid.UUID {
 func (s *Service) registerFingerprints(ctx context.Context, event seller.MeasureCreated, product model.Product) error {
 	rootMeasureID := rootOf(event)
 	applicableKinds := event.PrimaryCategory.ApplicableContentKinds()
-	assetIDs := imageIDs(product)
+	assetIDs := model.ImageAssetIDs(product)
 	if len(assetIDs) == 0 {
 		return nil
 	}
@@ -318,7 +323,7 @@ func (s *Service) registerFingerprints(ctx context.Context, event seller.Measure
 }
 
 func (s *Service) printsOf(ctx context.Context, p model.Product) (map[uuid.UUID]media.ImageFingerprint, error) {
-	assetIDs := imageIDs(p)
+	assetIDs := model.ImageAssetIDs(p)
 	if len(assetIDs) == 0 || s.fingerprints == nil {
 		return nil, nil
 	}
@@ -400,49 +405,6 @@ func (s *Service) registerSnapshot(ctx context.Context, event seller.MeasureCrea
 	return nil
 }
 
-func (s *Service) ChangedSince(ctx context.Context, productID uuid.UUID, evidence *seller.EvidenceSnapshotRef) (bool, error) {
-	q := s.q(ctx)
-	current, err := s.products.LockForEvidence(ctx, productID)
-	if errors.Is(err, model.ErrProductNotFound) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	if evidence == nil || evidence.OwnerKind != seller.EvidenceOwnerCatalog {
-		return true, nil
-	}
-	snapshotID := &evidence.SnapshotID
-	row, err := q.GetEvidenceSnapshot(ctx, *snapshotID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return true, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	var frozen SnapshotContent
-	if err := json.Unmarshal(row.Content, &frozen); err != nil {
-		return false, fmt.Errorf("catalog: decode evidence snapshot: %w", err)
-	}
-	if frozen.Title != current.Title {
-		return true, nil
-	}
-	before := make([]uuid.UUID, 0, len(frozen.Gallery)+len(frozen.Description))
-	for _, image := range frozen.Gallery {
-		before = append(before, image.OriginalAssetID)
-	}
-	for _, block := range frozen.Description {
-		if block.Image != nil {
-			before = append(before, block.Image.OriginalAssetID)
-		}
-	}
-	after := imageIDs(current)
-	cmp := func(a, b uuid.UUID) int { return a.Compare(b) }
-	slices.SortFunc(before, cmp)
-	slices.SortFunc(after, cmp)
-	return !slices.Equal(slices.Compact(before), after), nil
-}
-
 func (s *Service) OnMatchReviewOpened(ctx context.Context, event seller.MatchReviewOpened) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("catalog: MatchReviewOpened requires the seller transaction")
@@ -461,13 +423,13 @@ func (s *Service) OnMatchReviewOpened(ctx context.Context, event seller.MatchRev
 	return s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
 }
 
-func (s *Service) FreezeScreened(ctx context.Context, p model.Product, prints map[uuid.UUID]media.ImageFingerprint, accountID int64) (seller.EvidenceSnapshotRef, error) {
+func (s *Service) freezeScreened(ctx context.Context, p model.Product, prints map[uuid.UUID]media.ImageFingerprint, accountID int64) (seller.EvidenceSnapshotRef, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return seller.EvidenceSnapshotRef{}, errors.New("catalog: screened evidence must be frozen in a transaction")
 	}
 	copies := make(map[uuid.UUID]uuid.UUID)
 	identityCopies := make(map[uuid.UUID]uuid.UUID)
-	for _, originalID := range imageIDs(p) {
+	for _, originalID := range model.ImageAssetIDs(p) {
 		identityCopies[originalID] = originalID
 		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: accountID}, originalID)
 		if err != nil {
@@ -544,7 +506,7 @@ func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event sel
 			return err
 		}
 		identityCopies := make(map[uuid.UUID]uuid.UUID)
-		for _, id := range imageIDs(p) {
+		for _, id := range model.ImageAssetIDs(p) {
 			identityCopies[id] = id
 		}
 		contentForHash := contentOf(p, identityCopies, prints)
@@ -570,7 +532,7 @@ func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event sel
 		}
 		copies := make(map[uuid.UUID]uuid.UUID)
 		uploader := media.Uploader{ID: event.AccountID}
-		for _, originalID := range imageIDs(p) {
+		for _, originalID := range model.ImageAssetIDs(p) {
 			secureID, err := s.media.CopyToSecure(ctx, uploader, originalID)
 			if err != nil {
 				if apperr.KindOf(err) == apperr.KindNotFound {
@@ -677,28 +639,6 @@ func (s *Service) Cleanup(ctx context.Context) (int64, error) {
 		}
 		return out, err
 	})
-}
-
-func imageIDs(p model.Product) []uuid.UUID {
-	out := make([]uuid.UUID, 0, len(p.Gallery)+len(p.Description))
-	seen := make(map[uuid.UUID]struct{})
-	add := func(image *model.Image) {
-		if image == nil || image.AssetID == uuid.Nil() {
-			return
-		}
-		if _, ok := seen[image.AssetID]; ok {
-			return
-		}
-		seen[image.AssetID] = struct{}{}
-		out = append(out, image.AssetID)
-	}
-	for i := range p.Gallery {
-		add(&p.Gallery[i])
-	}
-	for i := range p.Description {
-		add(p.Description[i].Image)
-	}
-	return out
 }
 
 func contentOf(p model.Product, copies map[uuid.UUID]uuid.UUID, prints map[uuid.UUID]media.ImageFingerprint) SnapshotContent {

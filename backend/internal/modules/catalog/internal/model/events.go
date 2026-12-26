@@ -90,3 +90,7 @@ func (e *BatchVersionConflictError) SortedIDs() []uuid.UUID {
 	slices.SortFunc(out, uuid.UUID.Compare)
 	return out
 }
+
+type ProductContentChanged struct{ ProductID uuid.UUID }
+
+const ContentSubscriber = "moderation.product_content"

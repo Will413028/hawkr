@@ -37,19 +37,20 @@ import (
 )
 
 type productFixture struct {
-	t      *testing.T
-	d      *db.DB
-	m      *Module
-	rn     *restockRecorder
-	buyers *buyer.Module
-	bus    *events.Bus
-	media  *mediatest.Fake
-	ct     context.Context
-	mu     sync.Mutex
-	now    time.Time
-	seq    int64
-	jobs   *recordedJobs
-	noFee  map[int64]bool
+	t       *testing.T
+	d       *db.DB
+	m       *Module
+	rn      *restockRecorder
+	buyers  *buyer.Module
+	bus     *events.Bus
+	media   *mediatest.Fake
+	ct      context.Context
+	mu      sync.Mutex
+	now     time.Time
+	seq     int64
+	jobs    *recordedJobs
+	content *contentLog
+	noFee   map[int64]bool
 }
 
 func newProductFixture(t *testing.T) *productFixture {
@@ -69,9 +70,11 @@ func newProductFixture(t *testing.T) *productFixture {
 	f := &productFixture{t: t, d: d, ct: context.Background(), media: mediatest.NewFake(), now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 	f.rn = &restockRecorder{}
 	f.jobs = &recordedJobs{}
+	f.content = &contentLog{}
 	f.noFee = map[int64]bool{}
 	f.bus = events.NewBus()
 	events.Subscribe(f.bus, f.rn.handle)
+	events.SubscribeNamed(f.bus, ContentSubscriber, f.content.contentChanged)
 	f.buyers = buyer.New(buyer.Deps{DB: d, Events: f.bus, Media: &media.Module{}, Jobs: jobs.NewDiscard(), Now: f.clock})
 	f.m = newModule(f.deps(d, f.media))
 	return f
@@ -82,7 +85,7 @@ func (f *productFixture) deps(d *db.DB, m Media) ports {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return withScreenStubs(ports{StoreAccounts: partyfixture.DB(d).Stores, ShippingProfileInStore: shipping.New(shipping.Deps{DB: d, Events: f.bus, Stores: sellers, Now: f.clock}).ShippingProfileInStore, LockStoreNotRetired: sellers.LockNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, BuyerAccounts: partyfixture.DB(d).Buyers, BuyerNotClosed: f.buyerNotClosed, Jobs: f.jobs, ShippingFeeConfigured: f.shippingFeeConfigured})
+	return withMatchStubs(ports{StoreAccounts: partyfixture.DB(d).Stores, ShippingProfileInStore: shipping.New(shipping.Deps{DB: d, Events: f.bus, Stores: sellers, Now: f.clock}).ShippingProfileInStore, LockStoreNotRetired: sellers.LockNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, BuyerAccounts: partyfixture.DB(d).Buyers, BuyerNotClosed: f.buyerNotClosed, Jobs: f.jobs, ShippingFeeConfigured: f.shippingFeeConfigured})
 }
 
 func (f *productFixture) buyerNotClosed(ctx context.Context, buyerID int64) error {

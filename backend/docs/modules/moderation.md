@@ -76,3 +76,10 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 - 游標（`myReportsCursor`）是不透明 token，記兩個來源各自的下一頁位置與各自是否已取完（`CommunityDone`、`StoreDone`）：每個來源的游標只推進到「已輸出的最後一筆」，本頁取到但沒輸出的留給下一頁；來源只有在 `Next == nil` 而且取到的每一筆都已輸出時才算取完，取完的來源之後不再讀。token 綁 procedure 名稱與買家（`rpc.PageScope`），偽造的 token 回 invalid_argument。
 - 項目形狀：`MyReportItem` 是共用欄位（`id`、`category`、`description`、`create_time`、`resolve_time`）加 `oneof subject { community, store }`。社群的結果由案件的決定推導（§4），`resolve_time` 是案件結案時間；店家的 `store` 是完整的 `StoreReport`（結果與 `resolution_note` 是 seller 的），共用欄位由它複製而來，所以對店家檢舉在線上出現兩次（`step10f-3-design.md` H1b 接受的代價，盤點見 seller `CARRYOVER.md` 的 10f-1 段）。
 - 守門：`merge_test.go` 的 `TestListMyReportsInterleavesBothSourcesByTimeAcrossPages`、`TestListMyReportsOrdersTiesCommunityFirstThenIDDescending`、`TestListMyReportsOneSourceExhaustedStopsBeingRead`、`TestListMyReportsTailCrossingThePageBoundaryKeepsTheUnemittedSideCursor`、`TestListMyReportsRejectsForgedCursors`；`my_reports_integration_test.go` 的 `TestListMyReportsMergesTheRealModulesInterleavedOwnerOnly`。
+
+## 9. 重刊比對的排程與處置
+
+- 重刊比對只有一種 job `moderation.screen_content`（args：內容種類、內容 ID），商品與貼文共用同一段流程。唯一的觸發來源是內容變更事件 `ProductContentChanged`、`PostContentChanged`（具名訂閱 `moderation.product_content`、`moderation.post_content`），在發生端的交易內排 job，不鎖任何列。結案與撤銷下架要不要重比由內容擁有者在該交易內判斷（`catalog.md`、`social.md`），有改才發同一組事件。
+- 沒有唯一鍵：job 執行時才讀現行內容，任何以內容 ID 或識別組成的鍵都可能讓需要的 job 被執行中、已讀到舊內容的 job 去重（A→B→A）。重複的 job 無害：店家列鎖序列化它們，後到的 `AssessRepostInTx` 回 `AssessActionNone`。
+- 執行：交易外呼叫擁有者的 `MatchContent`；命中後開一個交易：`seller.LockRepostParties`（重刊者、根來源、命中來源三個帳號的全部店家，帳號升序）→ 擁有者的 `FreezeMatched`（核對內容識別並凍結）→ `seller.AssessRepostInTx`（鎖後重讀來源處分）。擁有者放棄或處置結果是 `AssessActionNone` 時整個交易回滾，不留快照與 SECURE 副本列；開待審時 `MatchReviewOpened` 訂閱者在同一交易掛 `MATCH_REVIEW` 保全，沒有 grace。輸入、找不到、前提或權限類錯誤取消 job，其餘交給 River 重試。
+- 鎖序：`seller` 店家列 → 內容列 → 處分列 → `contentmatch` → `preservation`。守門：`internal/app` 的 `TestProductionLifecycleEventsRespectLockOrder`。

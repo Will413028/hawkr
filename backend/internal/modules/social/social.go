@@ -28,7 +28,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/readcache"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/schedule"
-	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/screen"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/stats"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -214,7 +213,6 @@ type Module struct {
 	evidence *evidence.Service
 	stats    *stats.Service
 	purge    *purge.Service
-	screen   *screen.Service
 	cache    readcache.Cache
 	jobs     jobs.Enqueuer
 	cancel   schedule.Canceler
@@ -241,14 +239,12 @@ func newModule(d ports) *Module {
 	cancel := schedule.Canceler{DB: d.DB, Events: d.Events}
 	st := stats.New(stats.Deps{DB: d.DB, Logger: d.Logger, Now: d.Now, Cache: cache, Cancel: cancel})
 	sanctions := sanction.New(sanction.Deps{DB: d.DB, Events: d.Events, Cache: cache, NewID: d.NewID, Now: d.Now})
-	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, sanctions, d.Parties, d.Now, d.NewID)
-	sc := screen.New(screen.Deps{DB: d.DB, Jobs: d.Jobs, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Unchanged: ev.Unchanged, Now: d.Now})
+	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MatchCandidates, d.StoreAccount, d.MeasureLinkedAccountIDs, sanctions, d.Parties, d.Now, d.NewID)
 	return &Module{
 		post: post.New(post.Deps{
 			DB: d.DB, Media: d.Media, Jobs: d.Jobs, Events: d.Events, Products: d.Products, Cache: cache, Cancel: cancel, Stores: d.Stores,
-			Screen: sc.Enqueue, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+			NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		}),
-		screen:   sc,
 		cache:    cache,
 		comment:  comment.New(comment.Deps{DB: d.DB, Events: d.Events, Actors: actors, NewID: d.NewID, Now: d.Now}),
 		forum:    forum.New(forum.Deps{DB: d.DB, Actors: actors, NewID: d.NewID, Now: d.Now}),
@@ -673,15 +669,23 @@ func (m *Module) onMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) 
 		if ref.Kind != seller.ContentPost {
 			continue
 		}
-		var snapshot *seller.EvidenceSnapshotRef
-		if s, ok := e.EvidenceSnapshots[ref]; ok {
-			snapshot = &s
+		var since *seller.EvidenceSnapshotRef
+		if snapshot, ok := e.EvidenceSnapshots[ref]; ok {
+			since = &snapshot
 		}
-		if err := m.screen.EnqueueSince(ctx, ref.ID, snapshot); err != nil {
+		if err := m.publishIfChanged(ctx, ref.ID, since); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (m *Module) publishIfChanged(ctx context.Context, postID uuid.UUID, since *seller.EvidenceSnapshotRef) error {
+	changed, err := m.evidence.ChangedSince(ctx, postID, since)
+	if err != nil || !changed {
+		return err
+	}
+	return m.post.ContentChanged(ctx, postID)
 }
 
 func (m *Module) OnMatchReviewOpened(ctx context.Context, e seller.MatchReviewOpened) error {
@@ -706,24 +710,20 @@ func (m *Module) OnMatchReviewClosed(ctx context.Context, e seller.MatchReviewCl
 	if err := m.stats.CloseMatchReview(ctx, e.ReviewID); err != nil {
 		return err
 	}
-	if err := m.cache.BustPost(ctx, e.Content.ID, e.StoreID); err != nil {
-		return err
+	if e.Status == seller.MatchReviewReleased || e.Status == seller.MatchReviewVoided {
+		if err := m.publishIfChanged(ctx, e.Content.ID, e.EvidenceRef); err != nil {
+			return err
+		}
 	}
-	if e.Status != seller.MatchReviewReleased && e.Status != seller.MatchReviewVoided {
-		return nil
-	}
-	return m.screen.EnqueueSince(ctx, e.Content.ID, e.EvidenceRef)
+	return m.cache.BustPost(ctx, e.Content.ID, e.StoreID)
 }
 
-func (m *Module) ScreenPost(ctx context.Context, postID uuid.UUID, since *seller.EvidenceSnapshotRef) error {
-	return m.screen.Screen(ctx, postID, since)
+func (m *Module) MatchContent(ctx context.Context, postID uuid.UUID) (contentmatch.ContentHit, bool, error) {
+	return m.evidence.MatchContent(ctx, postID)
 }
 
-func (m *Module) AddScreenWorkers(workers *river.Workers) {
-	if err := m.screen.Ready(); err != nil {
-		panic(err.Error())
-	}
-	screen.AddWorkers(workers, m.screen)
+func (m *Module) FreezeMatched(ctx context.Context, postID uuid.UUID, identity string) (seller.EvidenceSnapshotRef, bool, error) {
+	return m.evidence.FreezeMatched(ctx, postID, identity)
 }
 
 func takedownContents(refs []seller.ContentRef) []stats.Content {

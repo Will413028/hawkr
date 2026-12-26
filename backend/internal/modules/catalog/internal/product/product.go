@@ -38,7 +38,6 @@ type Deps struct {
 	Events         *events.Bus
 	ShippingFeeSet func(context.Context, int64) (bool, error)
 	ProfileInStore func(context.Context, int64, int64) (bool, error)
-	Screen         func(context.Context, uuid.UUID, int64) error
 	LockStore      func(context.Context, int64) error
 	StoreCurrency  func(context.Context, int64) (string, error)
 
@@ -206,8 +205,8 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 		if out, err = s.load(ctx, q, productID, storeID, nil); err != nil {
 			return err
 		}
-		if model.ProductStatus(cur.Status) != model.StatusDraft && (cur.Title != p.title || !sameAssets(existing, p)) {
-			if err := s.d.Screen(ctx, productID, out.Version); err != nil {
+		if model.ProductStatus(cur.Status) != model.StatusDraft && model.ContentIdentity(cur.Title, assetsOf(existing)) != model.ProductIdentity(out) {
+			if err := s.ContentChanged(ctx, productID); err != nil {
 				return err
 			}
 		}
@@ -319,7 +318,7 @@ func (s *Service) setStatus(ctx context.Context, storeID int64, productID uuid.U
 		if err := s.d.Restock.ProductActivated(ctx, productID); err != nil {
 			return model.Product{}, err
 		}
-		if err := s.d.Screen(ctx, productID, out.Version); err != nil {
+		if err := s.ContentChanged(ctx, productID); err != nil {
 			return model.Product{}, err
 		}
 		return out, delegatedactor.Publish(ctx, s.d.Events, model.ProductPublished{ProductWritten: w}, actor)
@@ -626,20 +625,16 @@ func (s *Service) writeImages(ctx context.Context, q *store.Queries, id uuid.UUI
 	return nil
 }
 
-func sameAssets(existing []store.CatalogProductImage, p prepared) bool {
-	before := make([]uuid.UUID, 0, len(existing))
-	for _, e := range existing {
-		before = append(before, e.AssetID)
+func assetsOf(images []store.CatalogProductImage) []uuid.UUID {
+	out := make([]uuid.UUID, 0, len(images))
+	for _, image := range images {
+		out = append(out, image.AssetID)
 	}
-	slots := imageSlots(&p)
-	after := make([]uuid.UUID, 0, len(slots))
-	for _, sl := range slots {
-		after = append(after, sl.ref.AssetID)
-	}
-	cmp := func(a, b uuid.UUID) int { return a.Compare(b) }
-	slices.SortFunc(before, cmp)
-	slices.SortFunc(after, cmp)
-	return slices.Equal(slices.Compact(before), slices.Compact(after))
+	return out
+}
+
+func (s *Service) ContentChanged(ctx context.Context, productID uuid.UUID) error {
+	return events.PublishRequired(ctx, s.d.Events, model.ProductContentChanged{ProductID: productID}, model.ContentSubscriber)
 }
 
 func (s *Service) StockWritten(ctx context.Context, storeID int64, productID uuid.UUID, set bool, change model.StockChange, actor *delegatedactor.Actor) error {

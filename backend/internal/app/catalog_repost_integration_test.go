@@ -6,13 +6,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
@@ -86,9 +86,13 @@ func (r *repostScreen) rename(id uuid.UUID, title string) {
 	}
 }
 
+func (r *repostScreen) args(id uuid.UUID) moderation.RepostArgs {
+	return moderation.RepostArgs{ContentKind: seller.ContentProduct, ContentID: id}
+}
+
 func (r *repostScreen) screen(id uuid.UUID) {
 	r.t.Helper()
-	if err := r.catalog.ScreenProduct(context.Background(), id); err != nil {
+	if err := r.repostJob.Screen(context.Background(), r.args(id)); err != nil {
 		r.t.Fatal(err)
 	}
 }
@@ -254,7 +258,7 @@ func TestScreenJobIsEnqueuedOnlyWhenTheWriteCommits(t *testing.T) {
 	t.Parallel()
 	r := newRepostScreen(t)
 	jobs := func(id uuid.UUID) int {
-		return r.count(`SELECT count(*) FROM river.river_job WHERE kind = 'catalog.screen_product' AND args->>'product_id' = $1`, id.String())
+		return r.count(`SELECT count(*) FROM river.river_job WHERE kind = 'moderation.screen_content' AND args->>'content_id' = $1`, id.String())
 	}
 	p := r.repost(r.near(4))
 	if got := jobs(p.ID); got != 1 {
@@ -276,80 +280,41 @@ func TestScreenJobIsEnqueuedOnlyWhenTheWriteCommits(t *testing.T) {
 	}
 }
 
-func (r *repostScreen) screenJobs(id uuid.UUID) int {
-	return r.count(`SELECT count(*) FROM river.river_job WHERE kind = 'catalog.screen_product' AND args->>'product_id' = $1`, id.String())
-}
-
 func TestReleasedReviewRescreensOnlyContentEditedWhileHidden(t *testing.T) {
 	t.Parallel()
 	r := newRepostScreen(t)
 	unchanged := r.repost(r.near(24))
 	r.screen(unchanged.ID)
 	reviewID, version, _ := r.openReview(unchanged.ID)
-	before := r.screenJobs(unchanged.ID)
+	_, marker := repostJobs(t, r.d, unchanged.ID, 0)
 	r.resolve(reviewID, version, seller.MatchReviewRelease)
-	if got := r.screenJobs(unchanged.ID); got != before {
-		t.Fatalf("內容沒改的放行重排了篩選：%d→%d", before, got)
+	r.exec(`UPDATE catalog.evidence_snapshots SET created_at = created_at - interval '48 hours' WHERE product_id = $1`, unchanged.ID)
+	if _, err := r.catalog.RunEvidenceCleanup(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.snapshots(unchanged.ID); got != 0 {
+		t.Fatalf("放行後的快照沒有被清理工作刪掉：%d", got)
+	}
+	if queued, _ := repostJobs(t, r.d, unchanged.ID, marker); len(queued) != 0 {
+		t.Fatalf("內容沒改的放行排了比對工作：%+v", queued)
+	}
+	if got := r.reviews(unchanged.ID); got != 1 {
+		t.Fatalf("內容沒改的放行又開了待審：%d", got)
 	}
 
 	edited := r.repost(r.near(24))
 	r.screen(edited.ID)
 	reviewID, version, _ = r.openReview(edited.ID)
-	r.rename(edited.ID, "待審期間改的標題")
-	before = r.screenJobs(edited.ID)
+	r.rename(edited.ID, r.source.Title+"！")
+	_, marker = repostJobs(t, r.d, edited.ID, 0)
 	r.resolve(reviewID, version, seller.MatchReviewRelease)
-	if got := r.screenJobs(edited.ID); got != before+1 {
-		t.Fatalf("待審期間改過內容的放行沒有重排篩選：%d→%d", before, got)
+	queued, _ := repostJobs(t, r.d, edited.ID, marker)
+	if len(queued) != 1 {
+		t.Fatalf("放行應排一個比對工作：%+v", queued)
 	}
-}
-
-func TestRevokedTakedownRescreensContentEditedWhileHidden(t *testing.T) {
-	t.Parallel()
-	r := newRepostScreen(t)
-	p := r.product(r.storeID, r.accountID, catalog.StatusActive, 5)
-	measure := r.takedown(r.storeID, p.ID)
-	r.rename(p.ID, "下架期間改的標題")
-	before := r.screenJobs(p.ID)
-	r.revoke(measure)
-	if got := r.screenJobs(p.ID); got != before+1 {
-		t.Fatalf("下架期間改過內容的撤銷沒有重排篩選：%d→%d", before, got)
-	}
-}
-
-func (r *repostScreen) editWhenFrozen(id uuid.UUID, title string) {
-	r.t.Helper()
-	r.exec(fmt.Sprintf(`CREATE FUNCTION public.edit_after_freeze() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
-	UPDATE catalog.products SET title = '%s', content_version = content_version + 1 WHERE id = NEW.product_id;
-	RETURN NEW;
-END $$`, title))
-	r.exec(fmt.Sprintf(`CREATE TRIGGER edit_after_freeze AFTER INSERT ON catalog.evidence_snapshots FOR EACH ROW WHEN (NEW.product_id = '%s') EXECUTE FUNCTION public.edit_after_freeze()`, id))
-}
-
-func TestScreenFreezesTheScoredContentEvenWhenEditedBeforeAssessment(t *testing.T) {
-	t.Parallel()
-	r := newRepostScreen(t)
-	p := r.repost(r.near(24))
-	r.editWhenFrozen(p.ID, "篩選後才改的標題")
-	r.screen(p.ID)
-	if got := r.ownProduct(p.ID).Title; got != "篩選後才改的標題" {
-		t.Fatalf("凍結快照之後的並行改動沒有發生：title=%q", got)
-	}
-	reviewID, version, snapshotID := r.openReview(p.ID)
-	if snapshotID == nil {
-		t.Fatal("待審沒有帶篩選時凍結的快照")
-	}
-	snap, err := r.catalog.GetEvidenceSnapshot(context.Background(), *snapshotID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if snap.Content.Title != r.source.Title || snap.ContentVersion != p.Version {
-		t.Fatalf("快照不是被計分的內容：title=%q version=%d，預期 %q version=%d", snap.Content.Title, snap.ContentVersion, r.source.Title, p.Version)
-	}
-	before := r.screenJobs(p.ID)
-	r.resolve(reviewID, version, seller.MatchReviewRelease)
-	if got := r.screenJobs(p.ID); got != before+1 {
-		t.Fatalf("計分後才改的內容在放行時沒有重排篩選：%d→%d", before, got)
+	r.run(queued[0])
+	if got := r.reviews(edited.ID); got != 2 {
+		t.Fatalf("待審期間改過內容的放行沒有重新比對：待審 %d", got)
 	}
 }
 
@@ -359,11 +324,126 @@ func TestReleasedHighConfidenceReviewDoesNotRescreenUnchangedContent(t *testing.
 	p := r.repost(r.near(4))
 	r.screen(p.ID)
 	reviewID, version, _ := r.openReview(p.ID)
-	before := r.screenJobs(p.ID)
+	_, marker := repostJobs(t, r.d, p.ID, 0)
 	r.resolve(reviewID, version, seller.MatchReviewRelease)
-	if got := r.screenJobs(p.ID); got != before {
-		t.Fatalf("內容沒改的高信心放行重排了篩選：%d→%d", before, got)
+	if queued, _ := repostJobs(t, r.d, p.ID, marker); len(queued) != 0 {
+		t.Fatalf("內容沒改的高信心放行排了比對工作：%+v", queued)
 	}
+}
+
+func TestRevokedTakedownRescreensOnlyContentEditedWhileHidden(t *testing.T) {
+	t.Parallel()
+	r := newRepostScreen(t)
+	for _, edit := range []bool{false, true} {
+		p := r.product(r.storeID, r.accountID, catalog.StatusActive, 5)
+		r.rename(p.ID, r.source.Title)
+		setFingerprint(t, r.d, p.Gallery[0].AssetID, r.near(4), 80)
+		measure := r.takedown(r.storeID, p.ID)
+		if edit {
+			r.rename(p.ID, r.source.Title+"！")
+		}
+		_, marker := repostJobs(t, r.d, p.ID, 0)
+		r.revoke(measure)
+		queued, _ := repostJobs(t, r.d, p.ID, marker)
+		if !edit {
+			if len(queued) != 0 {
+				t.Fatalf("內容沒改的撤銷排了比對工作：%+v", queued)
+			}
+			continue
+		}
+		if len(queued) != 1 {
+			t.Fatalf("改過內容的撤銷應排一個比對工作：%+v", queued)
+		}
+		r.run(queued[0])
+		if got := r.reviews(p.ID); got != 1 {
+			t.Fatalf("撤銷後比對開了 %d 筆待審，預期 1", got)
+		}
+	}
+}
+
+func TestProductEditedBetweenMatchAndFreezeIsLeftToItsOwnJob(t *testing.T) {
+	t.Parallel()
+	r := newRepostScreen(t)
+	p := r.repost(r.near(4))
+	_, marker := repostJobs(t, r.d, p.ID, 0)
+	screenWhileStoreIsHeld(t, r.d, r.repostJob, r.args(p.ID), r.storeID, func() { r.rename(p.ID, r.source.Title+"！") })
+	if r.reviews(p.ID) != 0 || r.snapshots(p.ID) != 0 {
+		t.Fatalf("改版後仍用舊版命中處置：待審 %d、快照 %d", r.reviews(p.ID), r.snapshots(p.ID))
+	}
+	r.expectBuyerVisibility(r.ownProduct(p.ID), true, "舊版命中放棄後")
+	queued, _ := repostJobs(t, r.d, p.ID, marker)
+	if len(queued) != 1 {
+		t.Fatalf("新內容排了 %d 個比對工作，預期 1", len(queued))
+	}
+	r.run(queued[0])
+	r.expectBuyerVisibility(r.ownProduct(p.ID), false, "新內容自己的工作下架後")
+}
+
+func TestPriceEditBetweenMatchAndFreezeStillOpensReview(t *testing.T) {
+	t.Parallel()
+	r := newRepostScreen(t)
+	p := r.repost(r.near(24))
+	screenWhileStoreIsHeld(t, r.d, r.repostJob, r.args(p.ID), r.storeID, func() {
+		before := r.ownProduct(p.ID).Version
+		r.rename(p.ID, r.source.Title)
+		if got := r.ownProduct(p.ID).Version; got == before {
+			t.Errorf("改價沒有改版本：%d", got)
+		}
+	})
+	if got := r.reviews(p.ID); got != 1 {
+		t.Fatalf("只改價格後舊命中被放棄：待審 %d", got)
+	}
+}
+
+func TestProductDraftedBetweenMatchAndFreezeIsScreenedAgainWhenRepublished(t *testing.T) {
+	t.Parallel()
+	r := newRepostScreen(t)
+	p := r.repost(r.near(24))
+	setStatus := func(status catalog.ProductStatus) {
+		if _, err := r.catalog.SetProductStatus(context.Background(), r.storeID, p.ID, r.ownProduct(p.ID).Version, status, nil); err != nil {
+			t.Error(err)
+		}
+	}
+	_, marker := repostJobs(t, r.d, p.ID, 0)
+	screenWhileStoreIsHeld(t, r.d, r.repostJob, r.args(p.ID), r.storeID, func() { setStatus(catalog.StatusDraft) })
+	if r.reviews(p.ID) != 0 || r.snapshots(p.ID) != 0 {
+		t.Fatalf("已變草稿仍處置：待審 %d、快照 %d", r.reviews(p.ID), r.snapshots(p.ID))
+	}
+	setStatus(catalog.StatusActive)
+	queued, _ := repostJobs(t, r.d, p.ID, marker)
+	if len(queued) != 1 {
+		t.Fatalf("重新上架排了 %d 個比對工作，預期 1", len(queued))
+	}
+	r.run(queued[0])
+	if got := r.reviews(p.ID); got != 1 {
+		t.Fatalf("重新上架後沒有開待審：%d", got)
+	}
+}
+
+func TestRepostFromARevokedSourceLeavesNoProductSnapshotOrReview(t *testing.T) {
+	t.Parallel()
+	r := newRepostScreen(t)
+	p := r.repost(r.near(24))
+	r.exec(`UPDATE seller.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = 7 WHERE store_id = $1`, r.storeID)
+	r.screen(p.ID)
+	if r.reviews(p.ID) != 0 || r.snapshots(p.ID) != 0 {
+		t.Fatalf("來源已撤銷仍留下待審 %d、快照 %d", r.reviews(p.ID), r.snapshots(p.ID))
+	}
+}
+
+func (r *repostScreen) run(args moderation.RepostArgs) {
+	r.t.Helper()
+	if err := r.repostJob.Screen(context.Background(), args); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+func (r *repostScreen) reviews(id uuid.UUID) int {
+	return r.count(`SELECT count(*) FROM seller.match_reviews WHERE content_id = $1`, id)
+}
+
+func (r *repostScreen) snapshots(id uuid.UUID) int {
+	return r.count(`SELECT count(*) FROM catalog.evidence_snapshots WHERE product_id = $1`, id)
 }
 
 func TestScreenThatOpensNoReviewLeavesNoSnapshot(t *testing.T) {

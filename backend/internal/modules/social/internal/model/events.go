@@ -135,3 +135,7 @@ type BuyerWarned struct {
 	SourceRef  string
 	AppealPath policy.AppealPath
 }
+
+type PostContentChanged struct{ PostID uuid.UUID }
+
+const ContentSubscriber = "moderation.post_content"

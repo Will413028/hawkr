@@ -23,7 +23,7 @@ func TestActivationRequiresStoreShippingFee(t *testing.T) {
 	}
 	f.setNoFee(storeID, true)
 	events := f.listen(false)
-	screened := len(f.jobs.screened())
+	changed := len(f.content.changed())
 
 	for _, c := range []struct {
 		name  string
@@ -40,7 +40,7 @@ func TestActivationRequiresStoreShippingFee(t *testing.T) {
 			t.Fatalf("%s：被擋的上架改了商品 status=%s→%s version=%d→%d", c.name, before.Status, after.Status, before.Version, after.Version)
 		}
 	}
-	if len(*events) != 0 || len(f.jobs.screened()) != screened {
+	if len(*events) != 0 || len(f.content.changed()) != changed {
 		t.Fatalf("被擋的上架發了事件 %v 或排了篩選 job", *events)
 	}
 

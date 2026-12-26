@@ -73,6 +73,7 @@ func newCatalogSocialReviewFixture(t *testing.T) *catalogSocialReviewFixture {
 
 	f := &catalogSocialReviewFixture{t: t, d: d, bus: bus, now: now}
 	m := assembly.New(clockedResources(t, d, bus, clock))
+	subscribeRepostQueue(bus, m.RepostQueue)
 	f.accts, f.buyers = m.Identity, m.Buyer
 	subscribeBuyerLifecycle(bus, f.buyers)
 	f.sellers, f.media, f.catalog = m.Seller, m.Media, m.Catalog

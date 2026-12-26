@@ -233,6 +233,7 @@ type eventLog struct {
 	mu        sync.Mutex
 	published []social.PostPublished
 	canceled  []social.PostScheduleCanceled
+	changed   []uuid.UUID
 }
 
 func (e *eventLog) publishedEvents() []social.PostPublished {
@@ -352,7 +353,6 @@ func setup(t *testing.T) *fixture {
 	socialPorts.StoreBlocks = storeBlocksFromTable{database}
 	socialPorts.Products = f.products
 	socialPorts.MatchCandidates = f.contentmatch
-	socialPorts.AssessRepost = f.sellerMod.AssessRepostInTx
 	socialPorts.StoreAccount = func(ctx context.Context, storeID int64) (int64, error) {
 		st, err := f.sellerMod.Store(ctx, storeID)
 		return st.AccountID, err
@@ -374,6 +374,12 @@ func setup(t *testing.T) *fixture {
 	events.Subscribe(f.bus, f.module.OnBuyerDeletionRequested)
 	events.Subscribe(f.bus, f.module.OnBuyerDeleted)
 	events.Subscribe(f.bus, f.module.OnStoreRetired)
+	events.SubscribeNamed(f.bus, social.ContentSubscriber, func(_ context.Context, e social.PostContentChanged) error {
+		f.events.mu.Lock()
+		defer f.events.mu.Unlock()
+		f.events.changed = append(f.events.changed, e.PostID)
+		return nil
+	})
 	events.SubscribeNamed(f.bus, delegatedactor.AuditHandler, func(context.Context, social.PostScheduled) error { return nil })
 	return f
 }

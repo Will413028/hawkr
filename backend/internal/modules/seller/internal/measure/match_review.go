@@ -62,13 +62,10 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in model.AssessRepostInp
 	if err != nil {
 		return model.AssessRepostResult{}, err
 	}
-	if root.Status != string(model.MeasureStatusEnforced) || root.Kind != string(model.MeasureContentTakedown) || entry.Status != string(model.MeasureStatusEnforced) {
+	if !repostSourceEnforced(root, entry) {
 		return model.AssessRepostResult{Action: model.AssessActionNone}, nil
 	}
-	accounts := []int64{owner.AccountID, root.AccountID, entry.AccountID}
-	slices.Sort(accounts)
-	accounts = slices.Compact(accounts)
-	if err := stint.LockAccounts(ctx, q, accounts); err != nil {
+	if err := stint.LockAccounts(ctx, q, repostAccounts(owner, root, entry)); err != nil {
 		return model.AssessRepostResult{}, err
 	}
 	ids := []uuid.UUID{root.ID, entry.ID}
@@ -86,7 +83,7 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in model.AssessRepostInp
 		byID[row.ID] = row
 	}
 	root, entry = byID[in.Candidate.RootMeasureID], byID[in.Candidate.MeasureID]
-	if root.Status != string(model.MeasureStatusEnforced) || root.Kind != string(model.MeasureContentTakedown) || entry.Status != string(model.MeasureStatusEnforced) {
+	if !repostSourceEnforced(root, entry) {
 		return model.AssessRepostResult{Action: model.AssessActionNone}, nil
 	}
 	owner, err = q.StoreByID(ctx, in.StoreID)
@@ -210,6 +207,42 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in model.AssessRepostInp
 	out.Action = model.AssessActionAutoTakedown
 	out.Measure = &created
 	return out, nil
+}
+
+func repostAccounts(owner store.SellerStore, root, entry store.SellerMeasure) []int64 {
+	accounts := []int64{owner.AccountID, root.AccountID, entry.AccountID}
+	slices.Sort(accounts)
+	return slices.Compact(accounts)
+}
+
+func repostSourceEnforced(root, entry store.SellerMeasure) bool {
+	return root.Status == string(model.MeasureStatusEnforced) && root.Kind == string(model.MeasureContentTakedown) && entry.Status == string(model.MeasureStatusEnforced)
+}
+
+func (s *Service) LockRepostParties(ctx context.Context, storeID int64, candidate contentmatch.Candidate) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("seller: LockRepostParties requires the caller's transaction")
+	}
+	q := store.New(s.d.DB.Conn(ctx))
+	owner, err := q.StoreByID(ctx, storeID)
+	if err != nil {
+		return model.Error(ctx, err)
+	}
+	root, err := q.MeasureByID(ctx, candidate.RootMeasureID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	entry, err := q.MeasureByID(ctx, candidate.MeasureID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return stint.LockAccounts(ctx, q, repostAccounts(owner, root, entry))
 }
 
 func validateAssessRepost(in model.AssessRepostInput) error {

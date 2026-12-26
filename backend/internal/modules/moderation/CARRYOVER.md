@@ -38,6 +38,7 @@ social-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | 檢舉人刪帳或退場時清檢舉說明、冪等紀錄與每日計數（買家與店家兩條路徑） | 買家刪帳時 `OnBuyerDeletionRequested`、`OnBuyerDeleted` 清檢舉說明、冪等紀錄與計數 | 店家退場同樣處理：`OnStoreRetired` 在 `seller.StoreRetired` 的同 transaction 清該店的說明、冪等紀錄與 `reporter_daily_counts` 的店家列（店家額度與買家分開計）；檢舉列與 `reporter_store_id` 留著；與買家路徑同模式（A6-D22） | 買家刪帳的路徑 | 沿用，訂閱者在 `internal/retention`、`internal/app/moderation.go` 接線；結案 184 天的保留期 job 仍是兜底 帳號清除與刪帳分開後：買家路徑改為 `OnBuyerErasable` |
 | WARN 寫在 social 的買家警告 | 買家處分紀錄放 buyer 或獨立 enforcement 模組 | 沿用成立 | 同 | 沿用：觸發是第三種非社群對象需要警告時（評價、聊天訊息的買家作者的警告仍在 social） |
 | 前後文窗格固定 5 則 | 依時間窗或依則數 | A6-D3 | 同 | 沿用 `model.ChatContextWindow = 5` |
+| 重刊比對在 catalog、social 各有一份 job 與 worker（步驟 11-3 搬入） | 寫入後非同步比對、命中要凍結證據並處置；商品依 `(product_id, version, trigger)` 去重，social 不去重 | 比對需求成立；兩份流程不成立（相同）；唯一鍵不成立：job 執行時才讀現行內容，任何內容鍵都可能把需要的 job 併進已讀到舊內容的 job，重複的 job 由店家列鎖序列化、後到的回 `AssessActionNone` | 決定者訂閱內容事件、排自己的工作（Trust and Safety 的 rules engine 由事件驅動，內容系統只發變更事件） | 一種 job `moderation.screen_content`（內容種類是 args，流程相同，分兩種只會多一份登記），不設唯一鍵；鎖店家、擁有者以內容識別核對並凍結、`AssessRepostInTx` 同一交易。觸發只有內容變更事件；結案與撤銷後的重比由內容擁有者在解除快照保全的同一交易比較（延到 job 比會遇到快照已清掉，沒改的內容被再開待審）。系統未上線，舊 job kind 不留相容 worker。守門：`TestRepostedPostIsReviewedOrTakenDownByTheDecider`、`mutation/arch-fixes-step11-3.json` |
 
 ## 傳輸層的沿用盤點
 

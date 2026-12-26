@@ -53,6 +53,7 @@ func newCatalogBuyerFixture(t *testing.T) *catalogBuyerFixture {
 	f := &catalogBuyerFixture{t: t, d: d, bus: bus}
 	now := func() time.Time { return catalogBuyerNow().Add(time.Duration(f.advanced.Load())) }
 	m := assembly.New(clockedResources(t, d, bus, now))
+	subscribeRepostQueue(bus, m.RepostQueue)
 	f.accts, f.buyers = m.Identity, m.Buyer
 	subscribeBuyerLifecycle(bus, f.buyers)
 	f.catalog, f.media, f.jobs = m.Catalog, m.Media, m.Jobs

@@ -38,6 +38,7 @@ func subscribeModuleEvents(w *assembly.Modules, retention *moderation.Retention)
 	subscribeImageAI(w.Bus, w.ImageAI)
 	subscribeDelegation(w.Bus, w.Delegation)
 	subscribeModeration(w.Bus, retention)
+	subscribeRepostQueue(w.Bus, w.RepostQueue)
 	subscribeNotification(w.Bus, w.Notification)
 }
 

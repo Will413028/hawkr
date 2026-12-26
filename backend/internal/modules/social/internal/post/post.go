@@ -49,7 +49,6 @@ type Deps struct {
 	Cancel schedule.Canceler
 
 	Stores readcache.Stores
-	Screen func(context.Context, uuid.UUID) error
 	NewID  func() uuid.UUID
 	Now    func() time.Time
 	Logger *slog.Logger
@@ -179,10 +178,14 @@ func (s *Service) publishLocked(ctx context.Context, q *store.Queries, row store
 	if err := s.publishedEvent(ctx, upd, now, origin, sc, actor); err != nil {
 		return err
 	}
-	if err := s.d.Screen(ctx, row.ID); err != nil {
+	if err := s.ContentChanged(ctx, row.ID); err != nil {
 		return err
 	}
 	return s.d.Cache.BustPost(ctx, row.ID, row.StoreID)
+}
+
+func (s *Service) ContentChanged(ctx context.Context, postID uuid.UUID) error {
+	return events.PublishRequired(ctx, s.d.Events, model.PostContentChanged{PostID: postID}, model.ContentSubscriber)
 }
 
 func (s *Service) rejectIfUnderReview(ctx context.Context, postID uuid.UUID) error {
@@ -256,7 +259,7 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 			if err := s.publishedEvent(ctx, row, now, model.OriginDirect, store.SocialPostSchedule{}, actor.ForEvent("publish")); err != nil {
 				return err
 			}
-			if err := s.d.Screen(ctx, id); err != nil {
+			if err := s.ContentChanged(ctx, id); err != nil {
 				return err
 			}
 			if err := s.d.Cache.BustPost(ctx, id, st.StoreID); err != nil {
@@ -414,8 +417,8 @@ func (s *Service) Update(ctx context.Context, st seller.Store, in model.UpdatePo
 			}
 		}
 		if upd.Status == string(model.StatusPublished) {
-			if (newBody != nil && *newBody != row.Body) || (in.ClearImage && row.ImageAssetID != nil) || asset != nil {
-				if err := s.d.Screen(ctx, in.PostID); err != nil {
+			if model.ContentIdentity(row.Body, model.ImageIDs(row.ImageAssetID)...) != model.ContentIdentity(upd.Body, model.ImageIDs(upd.ImageAssetID)...) {
+				if err := s.ContentChanged(ctx, in.PostID); err != nil {
 					return err
 				}
 			}

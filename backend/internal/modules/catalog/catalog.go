@@ -19,7 +19,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/product"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/screen"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/stock"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/taxonomy"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/text"
@@ -141,6 +140,7 @@ type (
 	ProductCreated            = model.ProductCreated
 	ProductUpdated            = model.ProductUpdated
 	ProductPublished          = model.ProductPublished
+	ProductContentChanged     = model.ProductContentChanged
 	ProductUnpublished        = model.ProductUnpublished
 	ProductPublishRepeated    = model.ProductPublishRepeated
 	ProductUnpublishRepeated  = model.ProductUnpublishRepeated
@@ -302,8 +302,7 @@ type ports struct {
 	RecordMissingEvidence   func(context.Context, uuid.UUID, []uuid.UUID) error
 	StoreCurrency           func(context.Context, int64) (string, error)
 	Jobs                    jobs.Enqueuer
-	MatchCandidates         screen.CandidateSource
-	AssessRepost            func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
+	MatchCandidates         evidence.CandidateSource
 
 	BuyerAccounts  func(context.Context, []int64) (map[int64]int64, error)
 	BuyerNotClosed func(context.Context, int64) error
@@ -319,8 +318,6 @@ type Module struct {
 	restock    *restock.Service
 	views      *views.Service
 	evidence   *evidence.Service
-	screen     *screen.Service
-	screenJobs *screen.Enqueuer
 	jobs       jobs.Enqueuer
 }
 
@@ -343,8 +340,8 @@ func portsOf(d Deps) ports {
 		StoreAccount:  stores.accountID,
 		StoreCurrency: d.Seller.StoreCurrency, LockStoreNotRetired: d.Seller.LockNotRetired,
 		ShippingFeeConfigured: d.Shipping.ShippingFeeConfigured, ShippingProfileInStore: d.Shipping.ShippingProfileInStore,
-		MeasureLinkedAccountIDs: d.Seller.MeasureLinkedAccountIDs, AssessRepost: d.Seller.AssessRepostInTx,
-		RecordMissingEvidence: d.Seller.RecordAuthorityOrderMissingEvidence,
+		MeasureLinkedAccountIDs: d.Seller.MeasureLinkedAccountIDs,
+		RecordMissingEvidence:   d.Seller.RecordAuthorityOrderMissingEvidence,
 	}
 }
 
@@ -376,12 +373,19 @@ func newModule(d ports) *Module {
 	if d.StoreCurrency == nil {
 		panic("catalog：StoreCurrency 是必要的")
 	}
+	if d.Fingerprints == nil {
+		panic("catalog：Fingerprints 是必要的")
+	}
+	if d.MatchCandidates == nil {
+		panic("catalog：MatchCandidates 是必要的")
+	}
+	if d.StoreAccount == nil {
+		panic("catalog：StoreAccount 是必要的")
+	}
 	gate := preservation.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)
 	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Events: d.Events, BuyerAccounts: d.BuyerAccounts, BuyerNotClosed: d.BuyerNotClosed})
-	screenJobs := screen.NewEnqueuer(d.Jobs)
-	products := product.New(product.Deps{Gate: gate, DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, Screen: screenJobs.Enqueue, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs})
-	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount, d.StoreAccounts, d.RecordMissingEvidence)
-	sc := screen.New(screen.Deps{DB: d.DB, Products: products, Fingerprints: d.Fingerprints, Candidates: d.MatchCandidates, StoreAccount: d.StoreAccount, Assess: d.AssessRepost, Freeze: ev.FreezeScreened, Now: d.Now})
+	products := product.New(product.Deps{Gate: gate, DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs})
+	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MatchCandidates, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount, d.StoreAccounts, d.RecordMissingEvidence)
 	tax := taxonomy.New(taxonomy.Deps{DB: d.DB})
 	return &Module{
 		collection: collection.New(collection.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Audit: adminaudit.New(d.DB, d.Now), Categories: tax, Products: products}),
@@ -392,8 +396,6 @@ func newModule(d ports) *Module {
 		restock:    rs,
 		views:      views.New(views.Deps{DB: d.DB, Viewers: viewerkey.NewStore(viewerkey.Deps{DB: d.DB, Now: d.Now}), Now: d.Now}),
 		evidence:   ev,
-		screen:     sc,
-		screenJobs: screenJobs,
 		jobs:       d.Jobs,
 	}
 }
@@ -470,12 +472,12 @@ func (m *Module) AddEvidenceWorkers(workers *river.Workers) { evidence.AddWorker
 
 func (m *Module) EvidencePeriodicJobs() []*river.PeriodicJob { return evidence.PeriodicJobs() }
 
-func (m *Module) AddScreenWorkers(workers *river.Workers) {
-	screen.AddWorkers(workers, m.screen)
+func (m *Module) MatchContent(ctx context.Context, productID uuid.UUID) (contentmatch.ContentHit, bool, error) {
+	return m.evidence.MatchContent(ctx, productID)
 }
 
-func (m *Module) ScreenProduct(ctx context.Context, productID uuid.UUID) error {
-	return m.screen.Screen(ctx, productID)
+func (m *Module) FreezeMatched(ctx context.Context, productID uuid.UUID, identity string) (seller.EvidenceSnapshotRef, bool, error) {
+	return m.evidence.FreezeMatched(ctx, productID, identity)
 }
 
 func (m *Module) OnMatchReviewClosed(ctx context.Context, event seller.MatchReviewClosed) error {
@@ -488,7 +490,7 @@ func (m *Module) OnMatchReviewClosed(ctx context.Context, event seller.MatchRevi
 	if event.Status != seller.MatchReviewReleased && event.Status != seller.MatchReviewVoided {
 		return nil
 	}
-	return m.rescreenIfChanged(ctx, event.Content.ID, event.EvidenceRef, event.ReviewID)
+	return m.publishIfChanged(ctx, event.Content.ID, event.EvidenceRef)
 }
 
 func (m *Module) OnContentReleased(ctx context.Context, event seller.ContentReleased) error {
@@ -511,39 +513,33 @@ func (m *Module) OnContentReleased(ctx context.Context, event seller.ContentRele
 }
 
 func (m *Module) onMeasureRevoked(ctx context.Context, event seller.MeasureRevoked) error {
-	if hasProductMeasureContent(event.Contents) {
-		if err := m.product.ReleaseTakedown(ctx, event.MeasureID); err != nil {
-			return err
-		}
+	if !hasProductMeasureContent(event.Contents) {
+		return nil
+	}
+	if err := m.product.ReleaseTakedown(ctx, event.MeasureID); err != nil {
+		return err
 	}
 	for _, ref := range event.Contents {
 		if ref.Kind != seller.ContentProduct {
 			continue
 		}
-		var evidence *seller.EvidenceSnapshotRef
+		var since *seller.EvidenceSnapshotRef
 		if snapshot, ok := event.EvidenceSnapshots[ref]; ok {
-			evidence = &snapshot
+			since = &snapshot
 		}
-		if err := m.rescreenIfChanged(ctx, ref.ID, evidence, event.MeasureID); err != nil {
+		if err := m.publishIfChanged(ctx, ref.ID, since); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (m *Module) rescreenIfChanged(ctx context.Context, productID uuid.UUID, evidence *seller.EvidenceSnapshotRef, trigger uuid.UUID) error {
-	changed, err := m.evidence.ChangedSince(ctx, productID, evidence)
+func (m *Module) publishIfChanged(ctx context.Context, productID uuid.UUID, since *seller.EvidenceSnapshotRef) error {
+	changed, err := m.evidence.ChangedSince(ctx, productID, since)
 	if err != nil || !changed {
 		return err
 	}
-	current, err := m.product.GetAdmin(ctx, productID)
-	if errors.Is(err, ErrProductNotFound) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return m.screenJobs.Rescreen(ctx, productID, current.Version, trigger)
+	return m.product.ContentChanged(ctx, productID)
 }
 
 func (m *Module) OnMatchReviewOpened(ctx context.Context, event seller.MatchReviewOpened) error {
@@ -824,3 +820,5 @@ func (m *Module) ListCollectionProducts(ctx context.Context, at time.Time, id uu
 func (m *Module) ListCollectionProductsWithTotal(ctx context.Context, at time.Time, id uuid.UUID, after *CollectionCursor, size, totalLimit int32) (ProductPage, int64, CappedCount, error) {
 	return m.collection.ListProductsWithTotal(ctx, at, id, after, size, totalLimit)
 }
+
+const ContentSubscriber = model.ContentSubscriber

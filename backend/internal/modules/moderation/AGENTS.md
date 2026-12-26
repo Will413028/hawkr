@@ -15,8 +15,8 @@ schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在
 ## 模組內部結構
 
 - 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名與 River 登記。
-- `internal/model` 型別與值域；`report` 送出；`handle` 處理與結案；`retention` 檢舉說明與冪等紀錄的保存、買家刪除與店家退場訂閱者；`text` 伺服器句子（`make uitext`）；`view` 讀取與轉換；`store` 是 sqlc。`Retention`（`NewRetention`）是 worker 與事件組裝用的子集，不需要 social、seller、accountsuspension。
-- 依賴圖的唯一來源是 `internal/arch/modules.go`；依賴 social、review、im、seller、buyer、`accountsuspension`、`internal/platform/preservation`，不依賴 identity（停權只經 `accountsuspension`），不依賴 notification。
+- `internal/model` 型別與值域；`report` 送出；`handle` 處理與結案；`retention` 檢舉說明與冪等紀錄的保存、買家刪除與店家退場訂閱者；`text` 伺服器句子（`make uitext`）；`view` 讀取與轉換；`store` 是 sqlc。`repost` 重刊比對的排程與處置（`RepostQueue`、`Repost`，不變量見其 `AGENTS.md`）。`Retention`（`NewRetention`）是 worker 與事件組裝用的子集，不需要 social、seller、accountsuspension。
+- 依賴圖的唯一來源是 `internal/arch/modules.go`；依賴 catalog、social、review、im、seller、buyer、`accountsuspension`、`internal/platform/preservation`，不依賴 identity（停權只經 `accountsuspension`），不依賴 notification。
 
 ## 不變量
 

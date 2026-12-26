@@ -12,7 +12,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/screen"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
@@ -76,7 +75,26 @@ func (w *repostWorld) repost(hash pdq.Hash) social.Post {
 
 func (w *repostWorld) screen(id uuid.UUID) {
 	w.t().Helper()
-	must(w.t(), w.module.ScreenPost(context.Background(), id, nil))
+	ctx := context.Background()
+	hit, ok, err := w.module.MatchContent(ctx, id)
+	must(w.t(), err)
+	if !ok {
+		return
+	}
+	must(w.t(), w.db.InTx(ctx, func(ctx context.Context) error {
+		if err := w.sellerMod.LockRepostParties(ctx, hit.StoreID, hit.Candidate); err != nil {
+			return err
+		}
+		evidence, current, err := w.module.FreezeMatched(ctx, id, hit.Identity)
+		if err != nil || !current {
+			return err
+		}
+		_, err = w.sellerMod.AssessRepostInTx(ctx, seller.AssessRepostInput{
+			StoreID: hit.StoreID, Content: ref(seller.ContentPost, id), EvidenceRef: &evidence,
+			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard,
+		})
+		return err
+	}))
 }
 
 func (w *repostWorld) openReview(postID uuid.UUID) (reviewID uuid.UUID, version int64, snapshotID *uuid.UUID) {
@@ -98,34 +116,12 @@ func (w *repostWorld) resolve(reviewID uuid.UUID, version int64, decision seller
 	must(w.t(), err)
 }
 
-func (w *repostWorld) runScreenJobs(postID uuid.UUID) int {
-	w.t().Helper()
-	w.jobs.mu.Lock()
-	var pending []screen.Args
-	for _, a := range w.jobs.args {
-		if j, ok := a.(screen.Args); ok && j.PostID == postID {
-			pending = append(pending, j)
-		}
-	}
-	w.jobs.mu.Unlock()
-	w.jobs.reset()
-	for _, j := range pending {
-		must(w.t(), w.module.ScreenPost(context.Background(), j.PostID, j.Since))
-	}
-	return len(pending)
-}
-
-func (w *repostWorld) reviews(postID uuid.UUID) int64 {
-	w.t().Helper()
-	return w.scalar(w.t(), `SELECT count(*) FROM seller.match_reviews WHERE content_kind = 'POST' AND content_id = $1`, postID)
-}
-
-func (w *repostWorld) screenJobs(postID uuid.UUID) int {
-	w.jobs.mu.Lock()
-	defer w.jobs.mu.Unlock()
+func (w *repostWorld) changes(postID uuid.UUID) int {
+	w.events.mu.Lock()
+	defer w.events.mu.Unlock()
 	n := 0
-	for _, a := range w.jobs.args {
-		if j, ok := a.(screen.Args); ok && j.PostID == postID {
+	for _, id := range w.events.changed {
+		if id == postID {
 			n++
 		}
 	}
@@ -148,41 +144,41 @@ func (w *repostWorld) unpublished(id uuid.UUID) social.Post {
 	return mustV[social.Post](w.t())(w.module.UnpublishPost(context.Background(), w.store(w.t(), w.storeID), id, w.mine(id).Version, nil))
 }
 
-func TestPublishingWritesEnqueueScreenInTheWrite(t *testing.T) {
+func TestPublishingWritesPublishContentChanged(t *testing.T) {
 	t.Parallel()
 	w := newRepostWorld(t)
 	st := w.store(t, w.storeID)
 	ctx := context.Background()
 	draft := mustV[social.Post](t)(w.module.CreatePost(ctx, st, social.CreatePostInput{Body: "草稿", ImageToken: uuid.NewV7().String()}, nil))
-	if got := w.screenJobs(draft.ID); got != 0 {
-		t.Fatalf("草稿排了篩選 job：%d", got)
+	if got := w.changes(draft.ID); got != 0 {
+		t.Fatalf("草稿排了內容事件：%d", got)
 	}
 	body := "草稿改內文"
 	draft = mustV[social.Post](t)(w.module.UpdatePost(ctx, st, social.UpdatePostInput{PostID: draft.ID, Version: draft.Version, Body: &body}, nil))
-	if got := w.screenJobs(draft.ID); got != 0 {
-		t.Fatalf("草稿編輯排了篩選 job：%d", got)
+	if got := w.changes(draft.ID); got != 0 {
+		t.Fatalf("草稿編輯排了內容事件：%d", got)
 	}
 	draft = mustV[social.Post](t)(w.module.PublishPost(ctx, st, draft.ID, draft.Version, nil))
-	if got := w.screenJobs(draft.ID); got != 1 {
-		t.Fatalf("發布後篩選 job = %d，預期 1", got)
+	if got := w.changes(draft.ID); got != 1 {
+		t.Fatalf("發布後內容事件 = %d，預期 1", got)
 	}
 	tags := []string{"organic", "new"}
 	draft = mustV[social.Post](t)(w.module.UpdatePost(ctx, st, social.UpdatePostInput{PostID: draft.ID, Version: draft.Version, Hashtags: &tags}, nil))
-	if got := w.screenJobs(draft.ID); got != 1 {
-		t.Fatalf("只改標籤的編輯排了篩選 job：%d", got)
+	if got := w.changes(draft.ID); got != 1 {
+		t.Fatalf("只改標籤的編輯排了內容事件：%d", got)
 	}
 	body = "發布後改內文"
 	draft = mustV[social.Post](t)(w.module.UpdatePost(ctx, st, social.UpdatePostInput{PostID: draft.ID, Version: draft.Version, Body: &body}, nil))
-	if got := w.screenJobs(draft.ID); got != 2 {
-		t.Fatalf("改內文後篩選 job = %d，預期 2", got)
+	if got := w.changes(draft.ID); got != 2 {
+		t.Fatalf("改內文後內容事件 = %d，預期 2", got)
 	}
 	draft = mustV[social.Post](t)(w.module.UpdatePost(ctx, st, social.UpdatePostInput{PostID: draft.ID, Version: draft.Version, ImageToken: uuid.NewV7().String()}, nil))
-	if got := w.screenJobs(draft.ID); got != 3 {
-		t.Fatalf("換圖後篩選 job = %d，預期 3", got)
+	if got := w.changes(draft.ID); got != 3 {
+		t.Fatalf("換圖後內容事件 = %d，預期 3", got)
 	}
 	direct := w.publishedPost(t, w.storeID, "直接發布")
-	if got := w.screenJobs(direct.ID); got != 1 {
-		t.Fatalf("建立即發布的篩選 job = %d，預期 1", got)
+	if got := w.changes(direct.ID); got != 1 {
+		t.Fatalf("建立即發布的內容事件 = %d，預期 1", got)
 	}
 }
 
@@ -301,7 +297,7 @@ func TestOpenMatchReviewBlocksPublishAndScheduleWithoutWrites(t *testing.T) {
 	}
 
 	down := w.unpublished(p.ID)
-	jobs := w.screenJobs(p.ID)
+	changes := w.changes(p.ID)
 	_, err = w.module.PublishPost(ctx, st, p.ID, down.Version, nil)
 	if reasonOf(err) != apperr.ReasonContentMatchReviewPending {
 		t.Fatalf("有待審時發布 err = %v，預期 CONTENT_MATCH_REVIEW_PENDING", err)
@@ -314,8 +310,8 @@ func TestOpenMatchReviewBlocksPublishAndScheduleWithoutWrites(t *testing.T) {
 	if after.Status != social.StatusUnpublished || after.Version != down.Version {
 		t.Fatalf("被擋的發布或排程改了貼文：status=%s version=%d→%d", after.Status, down.Version, after.Version)
 	}
-	if got := w.screenJobs(p.ID); got != jobs {
-		t.Fatalf("被擋的發布排了篩選 job：%d→%d", jobs, got)
+	if got := w.changes(p.ID); got != changes {
+		t.Fatalf("被擋的發布排了內容事件：%d→%d", changes, got)
 	}
 	if got := w.scalar(t, `SELECT count(*) FROM social.post_schedules WHERE post_id = $1`, p.ID); got != 0 {
 		t.Fatalf("被擋的排程寫了 %d 筆排程", got)
@@ -382,83 +378,6 @@ func TestScreenSkipsUnpublishedAndDeletedPosts(t *testing.T) {
 	}
 }
 
-func TestReleasedReviewRescreensOnlyPostsEditedWhileHidden(t *testing.T) {
-	t.Parallel()
-	w := newRepostWorld(t)
-	unchanged := w.repost(w.near(24))
-	w.screen(unchanged.ID)
-	reviewID, version, _ := w.openReview(unchanged.ID)
-	w.jobs.reset()
-	w.resolve(reviewID, version, seller.MatchReviewRelease)
-	if got := w.runScreenJobs(unchanged.ID); got != 1 {
-		t.Fatalf("放行應排一個帶快照的篩選 job：%d", got)
-	}
-	if got := w.reviews(unchanged.ID); got != 1 {
-		t.Fatalf("內容沒改的放行又開了待審：%d", got)
-	}
-
-	edited := w.repost(w.near(24))
-	w.screen(edited.ID)
-	reviewID, version, _ = w.openReview(edited.ID)
-	cur := w.mine(edited.ID)
-	_, err := w.module.UpdatePost(context.Background(), w.store(t, w.storeID), social.UpdatePostInput{PostID: edited.ID, Version: cur.Version, ImageToken: uuid.NewV7().String()}, nil)
-	must(t, err)
-	w.setPDQ(edited.ID, w.near(24), 80)
-	w.jobs.reset()
-	w.resolve(reviewID, version, seller.MatchReviewRelease)
-	if got := w.runScreenJobs(edited.ID); got != 1 {
-		t.Fatalf("放行應排一個帶快照的篩選 job：%d", got)
-	}
-	if got := w.reviews(edited.ID); got != 2 {
-		t.Fatalf("待審期間換過圖的放行沒有重新篩選：待審 %d 筆，預期 2", got)
-	}
-}
-
-func TestRevokedTakedownEnqueuesScreenSinceItsSnapshot(t *testing.T) {
-	t.Parallel()
-	w := newRepostWorld(t)
-	p := w.repost(w.near(4))
-	w.screen(p.ID)
-	measure := w.automaticTakedown(p.ID)
-	w.td.revoke(t, w.storeID, measure)
-	w.jobs.mu.Lock()
-	defer w.jobs.mu.Unlock()
-	n := 0
-	for _, a := range w.jobs.args {
-		if j, ok := a.(screen.Args); ok && j.PostID == p.ID {
-			n++
-			if j.Since == nil || j.Since.OwnerKind != seller.EvidenceOwnerSocial {
-				t.Fatalf("撤銷排的篩選 job 沒帶下架時的快照：%+v", j)
-			}
-		}
-	}
-	if n == 0 {
-		t.Fatal("撤銷沒有排篩選 job")
-	}
-}
-
-func TestScreenThatOpensNoReviewLeavesNoSnapshotAndNoSecureCopy(t *testing.T) {
-	t.Parallel()
-	w := newRepostWorld(t)
-	p := w.repost(w.near(24))
-	w.exec(t, `UPDATE contentmatch.bank_entries SET measure_id = uuidv7(), root_measure_id = uuidv7() WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = $1)`, w.storeID)
-	secureBefore := w.scalar(t, `SELECT count(*) FROM media.assets WHERE visibility = 'SECURE'`)
-	requestsBefore := w.scalar(t, `SELECT count(*) FROM media.asset_copy_requests`)
-	w.screen(p.ID)
-	if got := w.reviews(p.ID); got != 0 {
-		t.Fatalf("條目的措施已不存在時篩選開了待審：%d", got)
-	}
-	if got := w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots WHERE content_id = $1`, p.ID); got != 0 {
-		t.Fatalf("不採取動作的篩選留下 %d 份快照，預期 0", got)
-	}
-	if got := w.scalar(t, `SELECT count(*) FROM media.assets WHERE visibility = 'SECURE'`); got != secureBefore {
-		t.Fatalf("不採取動作的篩選留下 %d 份 SECURE 副本", got-secureBefore)
-	}
-	if got := w.scalar(t, `SELECT count(*) FROM media.asset_copy_requests`); got != requestsBefore {
-		t.Fatalf("不採取動作的篩選留下 %d 筆副本請求", got-requestsBefore)
-	}
-}
-
 func TestOpenedReviewHoldsItsSnapshotAgainstCleanup(t *testing.T) {
 	t.Parallel()
 	w := newRepostWorld(t)
@@ -497,57 +416,45 @@ func reasonOf(err error) apperr.Reason {
 	return apperr.Reason{}
 }
 
-func (w *repostWorld) automaticTakedown(postID uuid.UUID) uuid.UUID {
-	w.t().Helper()
-	id := mustV[*uuid.UUID](w.t())(w.sellerMod.ActiveTakedownOfContent(context.Background(), ref(seller.ContentPost, postID)))
-	if id == nil {
-		w.t().Fatal("沒有自動下架措施")
-	}
-	return *id
-}
-
-func TestScreenJobSinceSnapshotSkipsUnchangedPost(t *testing.T) {
+func TestClosingAReviewPublishesContentChangedOnlyWhenThePostDiffers(t *testing.T) {
 	t.Parallel()
 	w := newRepostWorld(t)
-	p := w.repost(w.near(24))
-	w.screen(p.ID)
-	reviewID, version, snapshotID := w.openReview(p.ID)
-	since := &seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerSocial, SnapshotID: *snapshotID}
+	unchanged := w.repost(w.near(24))
+	w.screen(unchanged.ID)
+	reviewID, version, _ := w.openReview(unchanged.ID)
+	before := w.changes(unchanged.ID)
 	w.resolve(reviewID, version, seller.MatchReviewRelease)
-	before := w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots WHERE content_id = $1`, p.ID)
-	must(t, w.module.ScreenPost(context.Background(), p.ID, since))
-	if got := w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots WHERE content_id = $1`, p.ID); got != before || w.reviews(p.ID) != 1 {
-		t.Fatalf("內容和快照相同仍重新篩選：快照 %d→%d、待審 %d", before, got, w.reviews(p.ID))
+	if got := w.changes(unchanged.ID) - before; got != 0 {
+		t.Fatalf("內容沒改的放行發了 %d 個內容變更事件", got)
 	}
-	body := repostBody + " 改"
-	w.exec(t, `UPDATE social.posts SET body = $2 WHERE id = $1`, p.ID, body)
-	must(t, w.module.ScreenPost(context.Background(), p.ID, since))
-	if got := w.reviews(p.ID); got != 2 {
-		t.Fatalf("內文和快照不同卻沒有重新篩選：待審 %d", got)
+
+	edited := w.repost(w.near(24))
+	w.screen(edited.ID)
+	reviewID, version, _ = w.openReview(edited.ID)
+	w.exec(t, `UPDATE social.posts SET body = $2 WHERE id = $1`, edited.ID, repostBody+" 改")
+	before = w.changes(edited.ID)
+	w.resolve(reviewID, version, seller.MatchReviewRelease)
+	if got := w.changes(edited.ID) - before; got != 1 {
+		t.Fatalf("改過內容的放行發了 %d 個內容變更事件", got)
 	}
 }
 
-func TestScreenDoesNotFreezeWhenReviewIsAlreadyOpen(t *testing.T) {
+func TestClosingAReviewWithoutAReadableSnapshotTreatsThePostAsChanged(t *testing.T) {
 	t.Parallel()
 	w := newRepostWorld(t)
 	p := w.repost(w.near(24))
-	w.screen(p.ID)
-	w.openReview(p.ID)
-	before := w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots WHERE content_id = $1`, p.ID)
-	w.screen(p.ID)
-	if after := w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots WHERE content_id = $1`, p.ID); after != before {
-		t.Fatalf("已有待審時再篩選凍結了快照：%d → %d", before, after)
-	}
-}
-
-func TestScreenDoesNotFreezeWhenPostIsTakenDown(t *testing.T) {
-	t.Parallel()
-	w := newRepostWorld(t)
-	p := w.repost(w.near(4))
-	w.td.create(t, w.storeID, ref(seller.ContentPost, p.ID))
-	before := w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots WHERE content_id = $1`, p.ID)
-	w.screen(p.ID)
-	if after := w.scalar(t, `SELECT count(*) FROM social.evidence_snapshots WHERE content_id = $1`, p.ID); after != before {
-		t.Fatalf("已下架時再篩選凍結了快照：%d → %d", before, after)
+	for name, snapshot := range map[string]*seller.EvidenceSnapshotRef{
+		"沒有快照參照": nil,
+		"快照列不存在": {OwnerKind: seller.EvidenceOwnerSocial, SnapshotID: uuid.NewV7()},
+	} {
+		before := w.changes(p.ID)
+		must(t, w.db.InTx(context.Background(), func(ctx context.Context) error {
+			return w.module.OnMatchReviewClosed(ctx, seller.MatchReviewClosed{
+				ReviewID: uuid.NewV7(), StoreID: w.storeID, Content: ref(seller.ContentPost, p.ID), EvidenceRef: snapshot, Status: seller.MatchReviewVoided,
+			})
+		}))
+		if got := w.changes(p.ID) - before; got != 1 {
+			t.Fatalf("%s：發了 %d 個內容變更事件，預期 1", name, got)
+		}
 	}
 }

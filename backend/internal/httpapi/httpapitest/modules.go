@@ -216,6 +216,8 @@ func New(t testing.TB, d *db.DB, bus *events.Bus, options Options) *Modules {
 		PushImagePrefix: images.Prefix(rpc.PushImagePreset), SuppressionKeys: notification.SuppressionKeys{Current: []byte(suppressionKey)},
 	})
 	events.SubscribeNamed(bus, seller.StoreOpenedShippingSubscriber, shared.Shipping.OnStoreOpened)
+	events.SubscribeNamed(bus, catalog.ContentSubscriber, shared.RepostQueue.OnProductContentChanged)
+	events.SubscribeNamed(bus, social.ContentSubscriber, shared.RepostQueue.OnPostContentChanged)
 	serve := assembly.NewServe(shared, assembly.ServeResources{AssistantModel: o.LLM})
 	return &Modules{
 		Queue: queue, Objects: o.Objects, Media: shared.Media, Audit: shared.Audit, Calendar: shared.Calendar, ContentMatch: shared.ContentMatch,

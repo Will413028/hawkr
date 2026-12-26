@@ -35,7 +35,7 @@ var jobsWithoutHolds = map[string]string{
 	"catalog.restock_buyer_purge_sweep":         backfillsErasure,
 	"catalog.restock_run":                       "補貨通知是一次性的：發出通知時刪掉用掉的那筆訂閱",
 	"catalog.retired_store_sweep":               storeRetirement,
-	"catalog.screen_product":                    prunesIdentities,
+	"moderation.screen_content":                 prunesIdentities,
 	"contentmatch.cleanup_expired_bank_entries": "只清違規內容的比對指紋，不是任何一方的資料",
 	"coupon.expiry_reminder":                    noTimedDeletion,
 	"coupon.purge_sweep":                        backfillsErasure,
@@ -124,7 +124,6 @@ var jobsWithoutHolds = map[string]string{
 	"delegation.publish_scheduled":              noTimedDeletion,
 	"social.purge_sweep":                        backfillsErasure,
 	"social.reconcile_counts":                   "依來源重建計數與下架內容投影",
-	"social.screen_post":                        prunesIdentities,
 }
 
 type jobSources struct {

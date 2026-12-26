@@ -40,6 +40,7 @@ func newModerationDecideFixture(t *testing.T) *moderationDecideFixture {
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
 	w := newOffboardingWiring(t, d, bus)
+	subscribeRepostQueue(bus, w.modules.RepostQueue)
 	socialModule, reviewModule, imModule := w.modules.Social, w.modules.Review, w.modules.IM
 	module := newTestServe(t, w.modules, fakeModel()).Moderation
 	events.Subscribe(bus, w.buyers.OnAccountCreated)

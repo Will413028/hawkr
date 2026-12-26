@@ -39,3 +39,7 @@ type ContentHidden = model.ContentHidden
 type ContentRestored = model.ContentRestored
 
 type BuyerWarned = model.BuyerWarned
+
+type PostContentChanged = model.PostContentChanged
+
+const ContentSubscriber = model.ContentSubscriber

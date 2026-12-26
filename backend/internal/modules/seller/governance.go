@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
@@ -714,6 +715,10 @@ func (m *Module) EndMeasure(ctx context.Context, in EndMeasureInput) (Measure, e
 
 func (m *Module) RevokeMeasure(ctx context.Context, in RevokeMeasureInput) (Measure, error) {
 	return m.measure.Revoke(ctx, in)
+}
+
+func (m *Module) LockRepostParties(ctx context.Context, storeID int64, candidate contentmatch.Candidate) error {
+	return m.measure.LockRepostParties(ctx, storeID, candidate)
 }
 
 func (m *Module) AssessRepostInTx(ctx context.Context, in AssessRepostInput) (AssessRepostResult, error) {

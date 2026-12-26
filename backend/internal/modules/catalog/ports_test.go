@@ -29,7 +29,7 @@ func setPorts(p ports) []string {
 func TestPortsOfSetsEveryPortOfACompleteAssembly(t *testing.T) {
 	t.Parallel()
 	want := []string{
-		"AssessRepost", "BuyerAccounts", "BuyerNotClosed", "ContentMatch", "Fingerprints", "Jobs", "LockStoreNotRetired",
+		"BuyerAccounts", "BuyerNotClosed", "ContentMatch", "Fingerprints", "Jobs", "LockStoreNotRetired",
 		"MatchCandidates", "MeasureLinkedAccountIDs", "Media", "RecordMissingEvidence", "ShippingFeeConfigured",
 		"ShippingProfileInStore", "StoreAccount", "StoreAccounts", "StoreCurrency",
 	}

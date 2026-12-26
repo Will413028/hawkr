@@ -128,6 +128,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		DB: d, Events: f.bus, Jobs: queue, Media: assets, Buyer: buyers, Seller: sellers, Shipping: shippings, ContentMatch: matcher,
 		NewID: uuid.NewV7, Now: clock, Logger: logger,
 	})
+	events.SubscribeNamed(f.bus, catalog.ContentSubscriber, func(context.Context, catalog.ProductContentChanged) error { return nil })
 	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Shipping: shippings, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: clock})
 	coup := coupon.New(coupon.Deps{Jobs: jobs.NewDiscard(), DB: d, Stores: sellers, Buyers: buyers, Events: f.bus, NewID: uuid.NewV7, Now: clock})
 	chargeFake := paymenttest.NewChargeFake()

@@ -68,6 +68,7 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 		MediaStore: mediaStore, MediaKeyring: keyring, KYCMAC: kycMAC, Registry: registry, Payment: paymentProvider,
 	})
 	subscribeCatalogMeasures(bus, core.Catalog)
+	subscribeRepostQueue(bus, core.RepostQueue)
 	subscribeCatalogAuthorityOrders(bus, core.Catalog)
 	subscribeCatalogShippingProfiles(bus, core.Catalog)
 	subscribeShippingStoreOpened(bus, core.Shipping)

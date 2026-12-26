@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -41,17 +42,18 @@ import (
 )
 
 type visibilityFixture struct {
-	t        *testing.T
-	d        *db.DB
-	bus      *events.Bus
-	catalog  *catalog.Module
-	seller   *seller.Module
-	shipping *shipping.Module
-	media    *media.Module
-	objects  *sellerfixture.MemoryStore
-	queue    *jobs.Client
-	now      time.Time
-	seq      int
+	repostJob *moderation.Repost
+	t         *testing.T
+	d         *db.DB
+	bus       *events.Bus
+	catalog   *catalog.Module
+	seller    *seller.Module
+	shipping  *shipping.Module
+	media     *media.Module
+	objects   *sellerfixture.MemoryStore
+	queue     *jobs.Client
+	now       time.Time
+	seq       int
 }
 
 func newVisibilityFixture(t *testing.T) *visibilityFixture {
@@ -75,6 +77,8 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	m := assembly.New(f.resources(bus))
 	f.queue, f.media, f.seller, f.shipping, f.catalog = m.Jobs, m.Media, m.Seller, m.Shipping, m.Catalog
 	subscribeCatalogMeasures(bus, f.catalog)
+	subscribeRepostQueue(bus, m.RepostQueue)
+	f.repostJob = moderation.NewRepost(moderation.RepostDeps{DB: d, Catalog: m.Catalog, Social: m.Social, Seller: m.Seller})
 	subscribeCatalogAuthorityOrders(bus, f.catalog)
 	subscribeCatalogShippingProfiles(bus, f.catalog)
 	return f

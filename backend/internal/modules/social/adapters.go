@@ -12,10 +12,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/actor"
+	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/evidence"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/post"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/readcache"
-	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/screen"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -42,8 +42,7 @@ type ports struct {
 	ContentMatch            contentMatcher
 	MeasureLinkedAccountIDs measureLinkedAccountIDs
 	Jobs                    jobs.Enqueuer
-	MatchCandidates         screen.CandidateSource
-	AssessRepost            func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
+	MatchCandidates         evidence.CandidateSource
 	StoreAccount            func(context.Context, int64) (int64, error)
 	Buyers                  actor.Buyers
 	Stores                  readcache.Stores
@@ -64,7 +63,7 @@ func portsOf(d Deps) ports {
 		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 		Media:   d.Media, Fingerprints: d.Media, ContentMatch: d.ContentMatch, MatchCandidates: d.ContentMatch,
 		Jobs: d.Jobs, Buyers: d.Buyers, Products: catalogProducts{d.Catalog}, Stores: d.Sellers, StoreBlocks: d.Sellers,
-		MeasureLinkedAccountIDs: d.Sellers.MeasureLinkedAccountIDs, AssessRepost: d.Sellers.AssessRepostInTx,
+		MeasureLinkedAccountIDs: d.Sellers.MeasureLinkedAccountIDs,
 		StoreAccount: func(ctx context.Context, storeID int64) (int64, error) {
 			st, err := d.Sellers.Store(ctx, storeID)
 			return st.AccountID, err

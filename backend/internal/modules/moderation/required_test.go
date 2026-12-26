@@ -8,6 +8,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -89,6 +90,31 @@ func TestNewRetentionNamesEveryMissingDependency(t *testing.T) {
 				}
 			}()
 			NewRetention(d)
+		})
+	}
+}
+
+func TestNewRepostNamesEveryMissingDependency(t *testing.T) {
+	t.Parallel()
+	complete := func() RepostDeps {
+		return RepostDeps{DB: &db.DB{}, Catalog: &catalog.Module{}, Social: &social.Module{}, Seller: &seller.Module{}}
+	}
+	NewRepost(complete())
+	for name, drop := range map[string]func(*RepostDeps){
+		"DB":      func(d *RepostDeps) { d.DB = nil },
+		"Catalog": func(d *RepostDeps) { d.Catalog = nil },
+		"Social":  func(d *RepostDeps) { d.Social = nil },
+		"Seller":  func(d *RepostDeps) { d.Seller = nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := complete()
+			drop(&d)
+			defer func() {
+				if msg, _ := recover().(string); !strings.Contains(msg, "moderation.NewRepost：Deps."+name+" ") {
+					t.Errorf("缺 %s：panic = %q，預期啟動時就失敗並指名欄位", name, msg)
+				}
+			}()
+			NewRepost(d)
 		})
 	}
 }

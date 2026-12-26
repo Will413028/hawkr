@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
@@ -56,6 +57,7 @@ type Core struct {
 	Seller       *seller.Module
 	Shipping     *shipping.Module
 	Catalog      *catalog.Module
+	RepostQueue  *moderation.RepostQueue
 }
 
 func NewCore(r CoreResources) Core {
@@ -75,6 +77,7 @@ func NewCore(r CoreResources) Core {
 		Calendar: c.Calendar, ContentMatch: c.ContentMatch, Audit: c.Audit,
 	})
 	c.Shipping = shipping.New(shipping.Deps{DB: d, Events: bus, Stores: c.Seller, Now: now})
+	c.RepostQueue = moderation.NewRepostQueue(queue)
 	c.Catalog = catalog.New(catalog.Deps{
 		DB: d, Events: bus, Jobs: queue, Media: c.Media, Buyer: c.Buyer, Seller: c.Seller, Shipping: c.Shipping, ContentMatch: c.ContentMatch, NewID: uuid.NewV7, Now: now, Logger: log,
 	})

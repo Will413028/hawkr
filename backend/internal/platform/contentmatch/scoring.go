@@ -40,6 +40,12 @@ func Classify(pdqDistance int16, titleJaccard float64) MatchConfidence {
 	return MatchConfidenceNone
 }
 
+type ContentHit struct {
+	StoreID  int64
+	Identity string
+	MatchHit
+}
+
 func BestMatch(candidates []Candidate, fingerprints []ImageFingerprint, title string) (MatchHit, bool) {
 	var best MatchHit
 	found := false
