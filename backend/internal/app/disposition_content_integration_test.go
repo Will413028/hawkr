@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
@@ -92,8 +93,8 @@ func (f *dispositionFixture) product(accountID, storeID int64) seller.ContentRef
 func (f *dispositionFixture) takedown(storeID int64, ref seller.ContentRef) seller.Measure {
 	f.t.Helper()
 	out, err := f.m.Seller.CreateMeasure(context.Background(), seller.CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "垃圾訊息", Note: "內部紀錄",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}},
+		AdminID: 7, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "詐騙訊息", Note: "內部紀錄",
+		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Fraud, Severity: seller.SeverityLow}},
 		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: ref}}},
 	})
 	if err != nil {
@@ -112,6 +113,24 @@ func (f *dispositionFixture) repost(root seller.Measure, rootKind contentkind.Ki
 		ID: id, MeasureID: root.ID, RootMeasureID: root.ID, ApplicableKinds: []contentkind.Kind{contentkind.Post},
 		ContentKind: rootKind, ContentID: contentID, OwnerAccountID: root.AccountID, Fingerprint: hash, Quality: 91, Title: "相同商品標題", CreatedAt: f.now,
 	}
+	target, err := f.m.Seller.Store(ctx, storeID)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	var frozen []social.EvidenceSnapshot
+	if err := f.d.InTx(ctx, func(ctx context.Context) error {
+		var err error
+		frozen, err = f.m.Social.FreezeEvidenceSnapshots(ctx, social.EvidenceFreezeInput{
+			CaptureID: uuid.NewV7(), Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: root.ID},
+			AccountID: target.AccountID, CapturedAt: f.now, Refs: []social.EvidenceRef{{Kind: contentkind.Kind(ref.Kind), ID: ref.ID}},
+		})
+		return err
+	}); err != nil {
+		f.t.Fatal(err)
+	}
+	if len(frozen) != 1 {
+		f.t.Fatalf("貼文要有一份證據：%d", len(frozen))
+	}
 	var result seller.AssessRepostResult
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
 		return f.m.ContentMatch.Register(ctx, f.d.Conn(ctx), registration)
@@ -121,7 +140,7 @@ func (f *dispositionFixture) repost(root seller.Measure, rootKind contentkind.Ki
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
 		var err error
 		result, err = f.m.Seller.AssessRepostInTx(ctx, seller.AssessRepostInput{
-			StoreID: storeID, Content: ref, PDQDistance: distance, TitleJaccard: jaccard,
+			StoreID: storeID, Content: ref, EvidenceRef: &seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerSocial, SnapshotID: frozen[0].ID}, PDQDistance: distance, TitleJaccard: jaccard,
 			Candidate: contentmatch.Candidate{
 				ID: id, MeasureID: root.ID, RootMeasureID: root.ID, ContentKind: rootKind, ContentID: contentID,
 				OwnerAccountID: root.AccountID, Fingerprint: hash, Quality: 91, Title: "相同商品標題",

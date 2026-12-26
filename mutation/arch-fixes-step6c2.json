@@ -283,8 +283,8 @@
    "id": "closing-notice-leaves-no-hold",
    "stack": "go-integration",
    "file": "backend/internal/modules/seller/internal/store/retain.sql.go",
-   "old": "cause.measure_id::text = r.source_id",
-   "new": "cause.measure_id::text = r.source_id || 'x'",
+   "old": "cause.source_id::text = r.source_id",
+   "new": "cause.source_id::text = r.source_id || 'x'",
    "test": "internal/modules/seller ^TestAStoreClosedByANoticeTerminationIsHeldThroughTheAppealWindow$",
    "why": "因預告終止關的店不留申覆期保留"
   },
