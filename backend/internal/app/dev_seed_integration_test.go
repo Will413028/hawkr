@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -799,8 +800,17 @@ func TestDevSeedDeletesTheEvidenceRowsItOwns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	queue, err := jobs.NewInsertOnly(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidence := "%PDF-1.4\ndev seed report evidence"
+	staged, err := newTestMedia(t, d, queue, slog.New(slog.DiscardHandler)).PutSecure(t.Context(), media.Uploader{ID: 4}, strings.NewReader(evidence), int64(len(evidence)))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := module.SubmitReport(context.Background(), seller.SubmitReportInput{
-		StoreID: id, ReporterBuyerID: 7, AccountID: 4, Category: policy.Fraud, Description: "d", EvidenceTokens: []string{"dev-seed-report-evidence"},
+		StoreID: id, ReporterBuyerID: 7, AccountID: 4, Category: policy.Fraud, Description: "d", EvidenceTokens: []string{staged.Token},
 	}); err != nil {
 		t.Fatal(err)
 	}
