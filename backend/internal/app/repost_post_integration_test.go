@@ -12,8 +12,11 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 type repostPosts struct {
@@ -133,6 +136,38 @@ func (r *repostPosts) release(id uuid.UUID) {
 	}); err != nil {
 		r.t.Fatal(err)
 	}
+}
+
+func (r *repostPosts) freeze(id uuid.UUID) seller.EvidenceSnapshotRef {
+	r.t.Helper()
+	var frozen []social.EvidenceSnapshot
+	if err := r.d.InTx(context.Background(), func(ctx context.Context) error {
+		var err error
+		frozen, err = r.m.Social.FreezeEvidenceSnapshots(ctx, social.EvidenceFreezeInput{
+			CaptureID: uuid.NewV7(), Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: r.measure.ID},
+			AccountID: r.accountID, CapturedAt: r.now, Refs: []social.EvidenceRef{{Kind: contentkind.Post, ID: id}},
+		})
+		return err
+	}); err != nil {
+		r.t.Fatal(err)
+	}
+	if len(frozen) != 1 {
+		r.t.Fatalf("貼文要有一份證據：%d", len(frozen))
+	}
+	return seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerSocial, SnapshotID: frozen[0].ID}
+}
+
+func (r *repostPosts) takedownWithEvidence(id uuid.UUID, evidence seller.EvidenceSnapshotRef) seller.Measure {
+	r.t.Helper()
+	out, err := r.m.Seller.CreateMeasure(context.Background(), seller.CreateMeasureInput{
+		AdminID: 7, StoreID: r.storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "詐騙訊息", Note: "內部紀錄",
+		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Fraud, Severity: seller.SeverityLow}},
+		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: seller.ContentPost, ID: id}, EvidenceRef: &evidence}}},
+	})
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return out.Measure
 }
 
 func TestRepostedPostIsReviewedOrTakenDownByTheDecider(t *testing.T) {
@@ -271,18 +306,19 @@ func TestReleasedPostReviewIsRescreenedOnlyWhenTheContentChanged(t *testing.T) {
 	}
 }
 
-func TestRevokedPostTakedownIsRescreenedOnlyWhenTheContentChanged(t *testing.T) {
+func TestRevokedPostTakedownIsRescreenedOnlyWhenItDiffersFromItsEvidence(t *testing.T) {
 	t.Parallel()
 	r := newRepostPosts(t)
 	for _, edit := range []bool{false, true} {
 		p := r.repost(4)
-		own := r.takedown(r.storeID, seller.ContentRef{Kind: seller.ContentPost, ID: p})
+		evidence := r.freeze(p)
 		if edit {
 			r.edit(p, func(in *social.UpdatePostInput) {
 				body := "相同貼文！"
 				in.Body = &body
 			})
 		}
+		own := r.takedownWithEvidence(p, evidence)
 		_, marker := repostJobs(t, r.d, p, 0)
 		if err := r.revoke(own); err != nil {
 			t.Fatal(err)

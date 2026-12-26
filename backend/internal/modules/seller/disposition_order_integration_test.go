@@ -170,6 +170,7 @@ func TestClosingAStoreWhileRevokingItsNoticeTermination(t *testing.T) {
 	ctx := context.Background()
 	accountID, s := f.open(t)
 	notice := f.terminate(t, s.StoreID, GroundNotice)
+	f.now = f.now.Add(time.Second)
 	start := make(chan struct{})
 	closed, revoked := make(chan error, 1), make(chan error, 1)
 	go func() {
