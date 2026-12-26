@@ -17,18 +17,25 @@ const httpTestKitDir = "internal/httpapi/httpapitest"
 
 const integrationTag = "integration"
 
-func ModuleDependencyTypeReports(ctx context.Context, root string, modules []string) (map[string]DependencyTypeReport, error) {
+func ModuleDependencyTypeReports(ctx context.Context, root string, modules, platformModules []string) (map[string]DependencyTypeReport, error) {
+	paths := map[string]string{}
+	for _, m := range modules {
+		paths[m] = modulesPath + m
+	}
+	for _, m := range platformModules {
+		paths[m] = platformPath + m
+	}
 	out := map[string]DependencyTypeReport{}
 	for _, integration := range []bool{false, true} {
-		pkgs, err := LoadModuleRoots(ctx, root, modules, integration)
+		pkgs, err := loadPackages(ctx, root, paths, integration)
 		if err != nil {
 			return nil, err
 		}
-		for _, m := range modules {
-			report := CheckDependencyTypes(pkgs[m], PlatformModules, AllowedDependencyTypes, DependencyTypeExceptions...)
-			merged, ok := out[m]
+		for name, pkg := range pkgs {
+			report := CheckDependencyTypes(pkg, AllowedDependencyTypes, DependencyTypeExceptions...)
+			merged, ok := out[name]
 			if !ok {
-				out[m] = report
+				out[name] = report
 				continue
 			}
 			merged.Violations = append(merged.Violations, report.Violations...)
@@ -36,19 +43,14 @@ func ModuleDependencyTypeReports(ctx context.Context, root string, modules []str
 			merged.Violations = slices.Compact(merged.Violations)
 			maps.Copy(merged.Used, report.Used)
 			maps.Copy(merged.Excepted, report.Excepted)
-			out[m] = merged
+			out[name] = merged
 		}
 	}
 	return out, nil
 }
 
-func CheckConstructionEntries(pkg *types.Package, platformModules []string, allowed []AllowedType) []string {
-	w := &typeWalk{
-		allowed: allowed, modules: platformModules,
-		report: DependencyTypeReport{Used: map[string]bool{}, Excepted: map[string]bool{}},
-		seen:   map[walkKey]bool{}, reached: map[string]bool{},
-		home: pkg.Path(),
-	}
+func CheckConstructionEntries(pkg *types.Package, platformModules []string, allowed []string) []string {
+	d := newDeclaredInputs(pkg, allowed, nil)
 	for _, name := range pkg.Scope().Names() {
 		obj := pkg.Scope().Lookup(name)
 		if !obj.Exported() {
@@ -62,14 +64,13 @@ func CheckConstructionEntries(pkg *types.Package, platformModules []string, allo
 			continue
 		}
 		for v := range sig.Results().Variables() {
-			if w.isModuleObjectResult(v.Type()) {
-				w.signature(name, withoutTestDoubles(sig), Anywhere, InConstructorParams)
+			if isModuleObject(v.Type(), platformModules) {
+				d.params(name, withoutTestDoubles(sig))
 				break
 			}
 		}
 	}
-	slices.Sort(w.report.Violations)
-	return slices.Compact(w.report.Violations)
+	return d.result().Violations
 }
 
 func withoutTestDoubles(sig *types.Signature) *types.Signature {
@@ -87,12 +88,26 @@ func withoutTestDoubles(sig *types.Signature) *types.Signature {
 	return types.NewSignatureType(nil, nil, nil, types.NewTuple(params...), sig.Results(), false)
 }
 
-func (w *typeWalk) isModuleObjectResult(t types.Type) bool {
+func isModuleObject(t types.Type, platformModules []string) bool {
 	if p, ok := types.Unalias(t).(*types.Pointer); ok {
 		t = p.Elem()
 	}
 	n, ok := types.Unalias(t).(*types.Named)
-	return ok && w.moduleObject(n)
+	if !ok || n.Obj().Pkg() == nil {
+		return false
+	}
+	path := n.Obj().Pkg().Path()
+	inModule := strings.HasPrefix(path, modulesPath)
+	if rest, ok := strings.CutPrefix(path, platformPath); ok {
+		inModule = slices.Contains(platformModules, rest)
+	}
+	set := types.NewMethodSet(types.NewPointer(n))
+	for m := range set.Methods() {
+		if m.Obj().Exported() {
+			return inModule
+		}
+	}
+	return false
 }
 
 func TestKitConstructionProblems(ctx context.Context, root string) ([]string, error) {

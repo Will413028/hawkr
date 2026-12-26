@@ -212,6 +212,7 @@
     - 7-3g 分三段：g1 模組自己的測試與 `internal/testkit`（自己的假介面改走 `export_test.go`，別的套件拿不到）、g2a `internal/app` 的測試改用真模組、g2b `internal/httpapi` 與 `internal/legacy` 的測試改用真模組並刪除 `NewWithPorts`、g3 測試的 import 邊界與文件。
     - 7-3g1 的測試工具：受測模組要的真模組由 `internal/testkit` 代建。每個套件宣告服務的模組，只能用該模組依賴表的遞移閉包，回傳值只准出現直接依賴，由 `internal/arch` 守住。`moderation`、`delegation` 的測試因此留在原處，不搬到 `internal/app`。
     - 7-3g 測試邊界與文件：刪除 `NewWithPorts`；`-tags integration` 的跨模組 import 也要在表內；`internal/testkit` 只准測試使用並宣告可依賴的模組；更新 ADR 對照表、`backend/AGENTS.md` 規則 1、各模組 `AGENTS.md`、`backend/docs/modules/ordering/aftersales.md` 仍寫著會員投影的兩處。
+    - 7-3h 設計審查（完成前）的修正，分三批：h1 必填依賴缺了就在啟動時失敗、命令列工具改用窄型別、`procurement.WatchRun` 改回 `iter.Seq2`、店主帳號由資料庫 trigger 擋下變更；h2 依賴型別檢查縮成只讀宣告；h3 serve、worker 與 `internal/httpapi/httpapitest` 共用 `internal/assembly` 一份組裝。
     - 反向依賴只剩 `buyer`→`catalog`、`seller`→`catalog` 兩個暫時例外，步驟 9 消除。
   - 驗收：`GOWORK=off go test ./internal/arch/...` 綠；CI 的 backend monolith（含 integration）與 mutation 通過。mutation：加一條沒人用的邊、對外 `Deps` 加一個介面欄位、在 integration 測試加一個表外 import、未轉換清單多列或少列一個模組、拿掉 `notification` 對 `SellerOrdersChanged` 的訂閱、封鎖補清不看 `pub_erasable_buyers`、`payment` 的保留判斷不看帳號、加一條改 `stores.account_id` 的查詢，各要失敗。
   - 停止條件：靜態推導有判不出的 port，而且改寫接線也判不出。
@@ -289,7 +290,7 @@
 - **D14 `payment` 要不要繼續向 `seller` 問店主信箱**（已決 2026-12-25，Will）：拿掉，改由 `payment` 用自己記下的帳號編號問 `identity`；保留的反向 port 從 3 條變 2 條。取代 D1 裡「3 條留在允許清單」的數字。ADR 修訂 3。
 - **D15 依賴怎麼查**（已決 2026-12-26，Will；同日由 D17 取代）：每個模組一個組裝函式，讀它宣告的型別，不追蹤值的流向。取代「依賴表等於執行期的呼叫方向」：這對任意 Go 程式無法用靜態分析保證，追值的檢查兩輪審查各找到約 9 種繞法。不採 dig／fx（新增依賴，錯誤延到啟動時）與只查 import（16 組只存在於接線的依賴看不到）。ADR：`docs/adr/2026-12-26-module-dependencies-declared-by-assembly-functions.md`。
 - **D16 事件訂閱算不算依賴**（已決 2026-12-26，Will）：算；`payment` 收關店事件改成 `seller` 直接呼叫。ADR：`docs/adr/2026-12-26-module-dependencies-as-concrete-types.md`。
-- **D17 依賴用具體型別，兩條反向依賴也消除**（已決 2026-12-26，Will）：取代 D15 的組裝函式與 D14 的「保留 2 條」。循環由 Go 編譯器拒絕，自寫檢查縮成型別允許清單。
+- **D17 依賴用具體型別，兩條反向依賴也消除**（已決 2026-12-26，Will）：取代 D15 的組裝函式與 D14 的「保留 2 條」。循環由 Go 編譯器拒絕，自寫檢查縮成型別允許清單。同日再定：該檢查只讀宣告的型別，不追型別內部（Will 要求照業界做法重構；先前做到 886 行）。
 - **D11 被擋下的內容怎麼覆核**（未決；只擋 11b，開工前交簡報）：被擋的內容存在哪、通過後怎麼放行、可接受的延遲。
 - **D5 守門要砍哪些**（未決；不擋其他步驟；需要的事實：步驟 16 的 `gates.csv`）。
 

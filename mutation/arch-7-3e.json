@@ -352,13 +352,13 @@
    "why": "別人的 run 也先回串流，授權延到第一次讀取"
   },
   {
-   "id": "llm-provider-not-a-module-object",
+   "id": "platform-root-dropped",
    "stack": "go",
    "file": "backend/internal/arch/deptypes.go",
-   "old": "\"resend\", \"llm\"}",
-   "new": "\"resend\"}",
+   "old": "\"fcm\", ",
+   "new": "",
    "test": "internal/arch ^TestModuleDependencyTypesAreOnTheAllowList$",
-   "why": "語言模型供應商沒列為密封物件，模組的 Deps 裡的模型型別不合清單"
+   "why": "根清單漏掉外部供應商套件，它的介面輸入不再被看到（例外變成沒人用）"
   },
   {
    "id": "watch-run-keeps-reading-after-a-failed-send",

@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -12,13 +13,13 @@ import (
 func TestModuleDependencyTypesAreOnTheAllowList(t *testing.T) {
 	root := moduleRoot(t)
 	modules := modulesOnDisk(t, root)
-	reports, err := ModuleDependencyTypeReports(t.Context(), root, modules)
+	reports, err := ModuleDependencyTypeReports(t.Context(), root, modules, PlatformModules)
 	if err != nil {
 		t.Fatal(err)
 	}
 	used := map[string]bool{}
 	excepted := map[string]bool{}
-	for _, m := range modules {
+	for _, m := range slices.Concat(modules, PlatformModules) {
 		report := reports[m]
 		for _, v := range report.Violations {
 			t.Errorf("模組 %s 不符合型別允許清單：%s", m, v)
@@ -55,16 +56,6 @@ func TestModulesHaveNoUnusedDependencyEdges(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range CheckUnusedEdges(Dependencies, imports, views) {
-		t.Error(p)
-	}
-}
-
-func TestModulePackageVariablesDoNotCollectDependencies(t *testing.T) {
-	problems, err := ModulePackageVarAssignments(t.Context(), moduleRoot(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range problems {
 		t.Error(p)
 	}
 }

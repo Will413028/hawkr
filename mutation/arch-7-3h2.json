@@ -1,0 +1,130 @@
+{
+  "mutants": [
+    {
+      "id": "methods-not-read",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "d.methods(name, obj.Type())",
+      "new": "_ = obj",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsOpaqueInputs$/^匯出方法$",
+      "why": "匯出型別的方法參數不再被看"
+    },
+    {
+      "id": "package-vars-not-read",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "d.input(name, obj.Type())",
+      "new": "_ = obj",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsOpaqueInputs$/^匯出套件變數$",
+      "why": "匯出套件變數的型別不再被看"
+    },
+    {
+      "id": "slice-not-read",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "case *types.Slice:\n\t\td.input(at+\"[]\", u.Elem())",
+      "new": "case *types.Slice:",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsOpaqueInputs$/^slice$",
+      "why": "slice 裡的介面放行"
+    },
+    {
+      "id": "map-values-not-read",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "d.input(at+\"[值]\", u.Elem())",
+      "new": "",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsOpaqueInputs$/^map_的值$",
+      "why": "map 值裡的介面放行"
+    },
+    {
+      "id": "exported-fields-not-read",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "if f.Exported() || f.Embedded()",
+      "new": "if f.Embedded()",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsOpaqueInputs$/^匯出欄位$",
+      "why": "結構的匯出欄位不再被看"
+    },
+    {
+      "id": "embedded-struct-not-read",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": " || f.Embedded() && embedsStruct(f.Type())",
+      "new": "",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsOpaqueInputs$/^嵌入未匯出結構的匯出欄位$",
+      "why": "嵌入的未匯出結構可由外部設值，放行就能塞介面"
+    },
+    {
+      "id": "interface-passes",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "d.reject(at, name, \"介面\")",
+      "new": "",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsOpaqueInputs$/^提供者的介面$",
+      "why": "介面輸入放行"
+    },
+    {
+      "id": "function-passes",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "d.reject(at, name, \"函式\")",
+      "new": "",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsOpaqueInputs$/^函式參數$",
+      "why": "函式輸入放行"
+    },
+    {
+      "id": "exception-ignores-type",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": " && e.Type == typeName",
+      "new": "",
+      "test": "internal/arch ^TestDependencyExceptionsNameOneInputAndType$/^欄位換了型別$",
+      "why": "例外的欄位換型別仍放行"
+    },
+    {
+      "id": "idle-exception-unreported",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "if !used[e.String()] {",
+      "new": "if !used[e.String()] && len(used) < 0 {",
+      "test": "internal/arch ^TestDependencyExceptionsNameOneInputAndType$/^別的欄位$",
+      "why": "沒人用的例外不回報"
+    },
+    {
+      "id": "idle-allowed-type-unreported",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "if !used[name] {",
+      "new": "if !used[name] && len(used) < 0 {",
+      "test": "internal/arch ^TestCheckAllowedTypesUsedFlagsIdleEntries$",
+      "why": "沒人用的允許型別不回報"
+    },
+    {
+      "id": "platform-roots-not-loaded",
+      "stack": "go",
+      "file": "backend/internal/arch/testentries.go",
+      "old": "paths[m] = platformPath + m",
+      "new": "_ = m",
+      "test": "internal/arch ^TestPlatformModulesAreCheckedAsRoots$",
+      "why": "平台套件不再當根掃"
+    },
+    {
+      "id": "constructed-fields-not-read",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "d.built(name, obj.Signature())",
+      "new": "_ = name",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsOpaqueInputs$/^建構函式回傳指標的匯出欄位$",
+      "why": "建構函式做出的物件，匯出的介面或函式欄位可由外面賦值"
+    },
+    {
+      "id": "constructed-values-not-read",
+      "stack": "go",
+      "file": "backend/internal/arch/deptypes.go",
+      "old": "t = types.Unalias(p.Elem())\n\t\t}",
+      "new": "t = types.Unalias(p.Elem())\n\t\t} else {\n\t\t\tcontinue\n\t\t}",
+      "test": "internal/arch ^TestCheckDependencyTypesRejectsOpaqueInputs$/^建構函式回傳值的匯出欄位$",
+      "why": "只看回傳指標，回傳值的結構漏掉"
+    }
+  ]
+}

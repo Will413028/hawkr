@@ -30,12 +30,26 @@ func TestModuleDependencyTypesAreCheckedUnderTheIntegrationTag(t *testing.T) {
 		"internal/modules/x/x.go":         fixtureModule,
 		"internal/modules/x/testports.go": "//go:build integration\n\npackage x\n\ntype Ports struct{ Store interface{ Get() int } }\n\nfunc NewWithPorts(Ports) *Module { return &Module{} }\n",
 	})
-	reports, err := ModuleDependencyTypeReports(t.Context(), root, []string{"x"})
+	reports, err := ModuleDependencyTypeReports(t.Context(), root, []string{"x"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := reports["x"].Violations; len(got) == 0 || !strings.Contains(strings.Join(got, "\n"), "Store") {
 		t.Fatalf("integration 標籤下收介面的建構入口沒被抓到：%q", got)
+	}
+}
+
+func TestPlatformModulesAreCheckedAsRoots(t *testing.T) {
+	root := writeFixtureModule(t, map[string]string{
+		"internal/modules/x/x.go":  fixtureModule,
+		"internal/platform/p/p.go": "package p\n\nfunc New(s interface{ Get() int }) {}\n",
+	})
+	reports, err := ModuleDependencyTypeReports(t.Context(), root, []string{"x"}, []string{"p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reports["p"].Violations; len(got) != 1 || !strings.HasPrefix(got[0], "p.New(s)：") {
+		t.Fatalf("平台套件的介面參數沒被抓到：%q", got)
 	}
 }
 

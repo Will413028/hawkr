@@ -12,7 +12,7 @@
   {
    "id": "module-load-drops-tags",
    "stack": "go",
-   "file": "backend/internal/arch/deptypes.go",
+   "file": "backend/internal/arch/load.go",
    "old": "tags = integrationTag",
    "new": "tags = \"\"",
    "test": "internal/arch ^TestModuleDependencyTypesAreCheckedUnderTheIntegrationTag$",
@@ -31,8 +31,8 @@
    "id": "construction-entry-result-ignored",
    "stack": "go",
    "file": "backend/internal/arch/testentries.go",
-   "old": "if w.isModuleObjectResult(v.Type()) {",
-   "new": "if w.isModuleObjectResult(v.Type()) && len(name) == 0 {",
+   "old": "if isModuleObject(v.Type(), platformModules) {",
+   "new": "if isModuleObject(v.Type(), platformModules) && len(name) == 0 {",
    "test": "internal/arch ^TestTestKitsCannotBuildModulesFromInterfaces$",
    "why": "回傳模組物件的函式不被視為建構入口"
   },
