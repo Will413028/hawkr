@@ -13,7 +13,7 @@
 | 公開 email 給 vendor portal：`ProspectContact(id)`（在呼叫方的 transaction 內 `FOR SHARE`） | 有 agent 模組要業者的公開聯絡方式 | 不成立：agent 模組已隨 A9-D1 刪除，正式程式沒有呼叫方 | 沒有呼叫方的讀取介面就刪掉 | 刪（步驟 9c）：方法、型別、query 與測試。主要聯絡方式與原值保存由 `TestProspectReturnsTheMarkedPrimaryContactAsEntered` 守 |
 | `prospect_id` 是 IDENTITY（BIGINT） | ai-service 以 BIGINT 存 | 不成立：ai-service 已不在 repo | 應用層產生的 UUIDv7 | 照搬：換 uuid 屬於階段 C（架構修正計畫步驟 9 的共同做法） |
 | `converted_store_id` 的外鍵 | 轉換寫入的店家必須存在 | 成立 | 跨模組的參照由寫入時向擁有者檢查 | 外鍵拿掉；`ConvertProspect` 在交易內問 `seller.CurrentStoreExists`（不上鎖，和搬遷前相同），一店一業者仍由 `prospects_converted_store` 守 |
-| 統編對帳是一句跨 `prospects`、`kyc_applications`、`stores` 的 join | 要找出同統編而沒被認領的店家 | 成立 | 同一資料庫讀擁有者發布的 view；跨模組邊界時向擁有者分批查詢 | 改：分批 500、一次最多掃 5,000 筆，向 `seller.TaxIDStores` 問；不發布 `pub_*`，避免統編對所有模組的 SQL 可見 |
+| 統編對帳是一句跨 `prospects`、`kyc_applications`、`stores` 的 join | 要找出同統編而沒被認領的店家 | 成立 | 同一資料庫讀擁有者發布的 view；跨模組邊界時向擁有者分批查詢 | 改：每批 500 筆，湊滿一頁或名單結束為止，向 `seller.TaxIDStores` 問；不發布 `pub_*`，避免統編對所有模組的 SQL 可見 |
 | 整列 `version` 樂觀鎖、狀態 ACTIVE／ARCHIVED／CONVERTED、合併與「不是同一家」配對 | 多位管理員同時維護名單 | 成立 | 同（etag 加 golden record 合併） | 照搬 |
 | 圖片以 `media` 的資產 ID 引用，換掉、封存、合併時 `MarkDeleted` | 公開圖片要能回收 | 成立 | 擁有者在自己的交易裡宣告釋放 | 照搬；`prospect` 依賴 `media` |
 | 名單關鍵字用 ILIKE、無索引 | 名單在數千列以內 | 成立 | 同；超過 1 萬列或 p95 超過 200 ms 加 pg_trgm GIN | 照搬 |
@@ -27,7 +27,7 @@
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
 | 後台身分與授權：Cloudflare Access 身分加 `adminperm`，權限名稱 `seller.prospect*` | 後台 RPC 要逐支授權 | 成立 | 同 | 不變：proto service、權限宣告與名稱都不動 |
-| keyset 分頁與不透明 `page_token`（游標是 (業者, 店家)、(更新時間, 業者)、(左, 右)） | 清單會持續增長 | 成立 | AIP-158：頁可以少於 `page_size` 甚至是空的，以 `next_page_token` 判斷是否結束 | 對外形狀不變；統編對帳到掃描上限時可能回空頁加 `next_page_token` |
+| keyset 分頁與不透明 `page_token`（游標是 (業者, 店家)、(更新時間, 業者)、(左, 右)） | 清單會持續增長 | 成立 | AIP-158：頁可以少於 `page_size` 甚至是空的，以 `next_page_token` 判斷是否結束 | 對外形狀不變 |
 | 錯誤：`apperr` 與 `ErrorReason`、欄位路徑 | client 依 reason 與欄位呈現 | 成立 | 同 | 不變 |
 
 ## 與 seller 模組裡的做法的差異
@@ -35,5 +35,5 @@
 - schema 由 `seller` 改為 `prospect`，不搬資料。
 - `converted_store_id` 沒有外鍵。
 - 不發事件；沒有 `SearchSellerProspects`（legacy 介面回 Unimplemented）。
-- 統編對帳改成分批查詢，單次請求有掃描上限。
+- 統編對帳改成分批查詢。
 - 文案的 key 由 `seller.prospect.*` 改為 `prospect.*`，句子不變。

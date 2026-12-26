@@ -2,7 +2,6 @@ package lead
 
 import (
 	"context"
-	"math"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/store"
@@ -34,8 +33,8 @@ func (s *Service) scanTaxIDMatches(ctx context.Context, size int, after *model.T
 	}
 	var items []model.TaxIDMatch
 	var next *model.TaxIDMatchCursor
-	for scanned := int32(0); ; {
-		limit := min(s.taxIDBatch, s.taxIDMax-scanned)
+	for {
+		limit := s.taxIDBatch
 		rows, err := q.ProspectsWithTaxID(ctx, store.ProspectsWithTaxIDParams{FromID: from, RowLimit: limit + 1})
 		if err != nil {
 			return model.TaxIDMatchPage{}, err
@@ -58,13 +57,7 @@ func (s *Service) scanTaxIDMatches(ctx context.Context, size int, after *model.T
 		if !more {
 			break
 		}
-		scanned += limit
-		last := rows[len(rows)-1].ProspectID
-		if scanned >= s.taxIDMax {
-			next = &model.TaxIDMatchCursor{ProspectID: last, StoreID: math.MaxInt64}
-			break
-		}
-		from = last + 1
+		from = rows[len(rows)-1].ProspectID + 1
 	}
 	return model.TaxIDMatchPage{Items: items, Next: next}, nil
 }

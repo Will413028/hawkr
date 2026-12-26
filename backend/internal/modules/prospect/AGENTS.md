@@ -24,7 +24,7 @@ schema `prospect`（`db/schema.sql`）：`prospects`、`prospect_contacts`、`pr
 - 某類型有聯絡方式時恰好一個主要的。守門：`TestExactlyOnePrimaryContactPerKindIsEnforcedByTheDatabase`。
 - 寫入帶版本，過期的版本不寫入。守門：`TestStaleEtagAfterArchiveMergeAndConvertConflicts`。
 - 只能轉成未關閉的店家，一店最多被一個業者認領。守門：`TestConvertProspectToStore`。
-- 統編對帳跨批次與掃描上限不漏、不重複。守門：`TestTaxIDMatchesPageAcrossBatchesAndTheScanLimit`。
+- 統編對帳跨批次不漏、不重複。守門：`TestTaxIDMatchesPageAcrossBatches`。
 
 ## 不負責
 

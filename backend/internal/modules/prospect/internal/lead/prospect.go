@@ -24,7 +24,6 @@ import (
 
 const (
 	defaultTaxIDBatch = 500
-	defaultTaxIDScan  = 5000
 )
 
 type Stores interface {
@@ -40,15 +39,15 @@ type Deps struct {
 }
 
 type Service struct {
-	d                    Deps
-	taxIDBatch, taxIDMax int32
+	d          Deps
+	taxIDBatch int32
 }
 
 func New(d Deps) *Service {
-	return &Service{d: d, taxIDBatch: defaultTaxIDBatch, taxIDMax: defaultTaxIDScan}
+	return &Service{d: d, taxIDBatch: defaultTaxIDBatch}
 }
 
-func (s *Service) SetTaxIDScan(batch, limit int32) { s.taxIDBatch, s.taxIDMax = batch, limit }
+func (s *Service) SetTaxIDBatch(batch int32) { s.taxIDBatch = batch }
 
 func errVersionConflict() error {
 	return apperr.DeveloperOnly(apperr.KindVersionConflict, "prospect was modified")

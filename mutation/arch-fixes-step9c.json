@@ -4,19 +4,10 @@
       "id": "prospect-taxid-match-skips-next-batch",
       "stack": "go-integration",
       "file": "backend/internal/modules/prospect/internal/lead/taxid.go",
-      "old": "from = last + 1",
-      "new": "from = last + 2",
-      "test": "internal/modules/prospect ^TestTaxIDMatchesPageAcrossBatchesAndTheScanLimit$",
+      "old": "rows[len(rows)-1].ProspectID + 1",
+      "new": "rows[len(rows)-1].ProspectID + 2",
+      "test": "internal/modules/prospect ^TestTaxIDMatchesPageAcrossBatches$",
       "why": "下一批多跳一筆，跨批次邊界漏列"
-    },
-    {
-      "id": "prospect-taxid-match-scan-limit-ends-list",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/prospect/internal/lead/taxid.go",
-      "old": "next = &model.TaxIDMatchCursor{ProspectID: last, StoreID: math.MaxInt64}",
-      "new": "next = &model.TaxIDMatchCursor{ProspectID: math.MaxInt64, StoreID: math.MaxInt64}",
-      "test": "internal/modules/prospect ^TestTaxIDMatchesPageAcrossBatchesAndTheScanLimit$",
-      "why": "到掃描上限時不給續查游標，後面的列漏掉"
     },
     {
       "id": "prospect-taxid-match-cursor-repeats-store",
@@ -24,7 +15,7 @@
       "file": "backend/internal/modules/prospect/internal/lead/taxid.go",
       "old": "st.StoreID <= after.StoreID",
       "new": "st.StoreID < after.StoreID",
-      "test": "internal/modules/prospect ^TestTaxIDMatchesPageAcrossBatchesAndTheScanLimit$",
+      "test": "internal/modules/prospect ^TestTaxIDMatchesPageAcrossBatches$",
       "why": "同一業者多店跨頁時重複"
     },
     {

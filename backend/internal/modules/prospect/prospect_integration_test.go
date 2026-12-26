@@ -1254,7 +1254,7 @@ func TestArchiveAndMergeRollBackWhenTheImagesCannotBeRetired(t *testing.T) {
 	}
 }
 
-func TestTaxIDMatchesPageAcrossBatchesAndTheScanLimit(t *testing.T) {
+func TestTaxIDMatchesPageAcrossBatches(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
@@ -1276,28 +1276,21 @@ func TestTaxIDMatchesPageAcrossBatchesAndTheScanLimit(t *testing.T) {
 			want = append(want, pair{p.ID, s.StoreID})
 		}
 	}
-	for name, c := range map[string]struct {
-		batch, limit int32
-		size         int32
-		emptyPages   bool
-	}{
-		"一批只有一筆":        {1, 100, 50, false},
-		"頁小於同一業者的店數":    {2, 100, 2, false},
-		"掃描上限落在沒有配對的區段": {2, 3, 2, true},
-		"掃描上限等於批次":      {2, 2, 1, true},
-		"上限剛好是名單數":      {4, 9, 50, false},
+	for name, c := range map[string]struct{ batch, size int32 }{
+		"一批只有一筆":     {1, 50},
+		"頁小於同一業者的店數": {2, 2},
+		"配對前有整批沒有配對": {2, 1},
+		"批次剛好是名單數":   {9, 50},
 	} {
-		f.module.SetTaxIDScan(c.batch, c.limit)
+		f.module.SetTaxIDBatch(c.batch)
 		var got []pair
 		var after *TaxIDMatchCursor
-		empty := false
 		for range 50 {
 			page, err := f.module.ProspectTaxIDMatches(ctx, c.size, after)
 			must(t, err)
-			if len(page.Items) > int(c.size) {
-				t.Fatalf("%s: page=%d", name, len(page.Items))
+			if len(page.Items) > int(c.size) || (page.Next != nil && len(page.Items) != int(c.size)) {
+				t.Fatalf("%s: page=%d next=%+v", name, len(page.Items), page.Next)
 			}
-			empty = empty || (len(page.Items) == 0 && page.Next != nil)
 			for _, m := range page.Items {
 				got = append(got, pair{m.Prospect.ID, m.StoreID})
 			}
@@ -1305,8 +1298,8 @@ func TestTaxIDMatchesPageAcrossBatchesAndTheScanLimit(t *testing.T) {
 				break
 			}
 		}
-		if after != nil || !slices.Equal(got, want) || empty != c.emptyPages {
-			t.Fatalf("%s: got=%v want=%v empty=%v next=%+v", name, got, want, empty, after)
+		if after != nil || !slices.Equal(got, want) {
+			t.Fatalf("%s: got=%v want=%v next=%+v", name, got, want, after)
 		}
 	}
 }

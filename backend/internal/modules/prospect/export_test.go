@@ -6,7 +6,7 @@ import "github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/m
 
 func NewForTest(p Ports) *Module { return newModule(p) }
 
-func (m *Module) SetTaxIDScan(batch, limit int32) { m.lead.SetTaxIDScan(batch, limit) }
+func (m *Module) SetTaxIDBatch(batch int32) { m.lead.SetTaxIDBatch(batch) }
 
 type (
 	Ports = ports
