@@ -25,6 +25,7 @@ type purgeHold struct {
 	locked  chan struct{}
 	proceed chan struct{}
 	done    chan struct{}
+	resumed sync.Once
 	n       int
 	err     error
 }
@@ -58,7 +59,11 @@ func (f *fixture) holdPurgeStage(t *testing.T, nth int, set func(func())) *purge
 		}
 		<-h.proceed
 	})
-	t.Cleanup(func() { set(nil) })
+	t.Cleanup(func() {
+		h.resume()
+		<-h.done
+		set(nil)
+	})
 	go func() {
 		defer close(h.done)
 		h.n, h.err = f.module.PurgePII(context.Background())
@@ -73,9 +78,11 @@ func (f *fixture) holdPurgeStage(t *testing.T, nth int, set func(func())) *purge
 	return h
 }
 
+func (h *purgeHold) resume() { h.resumed.Do(func() { close(h.proceed) }) }
+
 func (h *purgeHold) release(t *testing.T) {
 	t.Helper()
-	close(h.proceed)
+	h.resume()
 	select {
 	case <-h.done:
 	case <-time.After(20 * time.Second):
@@ -309,8 +316,11 @@ func TestLinkedSourceAppealBlocksThePurgeOfTheLinkedAccount(t *testing.T) {
 	})
 	t.Cleanup(func() { f.module.SetPurgeBeforePurgeBatch(nil) })
 	h := f.holdPurgeAtCandidate(t, 2)
-	if !f.retired(t, sA.StoreID) || f.retired(t, sB.StoreID) {
-		t.Fatalf("清理要停在被關聯帳號的店家：來源已退場（%v）、被關聯已退場（%v）", f.retired(t, sA.StoreID), f.retired(t, sB.StoreID))
+	lockable := func(storeID int64) int64 {
+		return f.count(t, "SELECT count(*) FROM (SELECT 1 FROM seller.stores WHERE store_id = $1 FOR UPDATE SKIP LOCKED) s", storeID)
+	}
+	if a, b := lockable(sA.StoreID), lockable(sB.StoreID); a != 1 || b != 0 {
+		t.Fatalf("清理要停在被關聯帳號的店家：來源可鎖 %d、被關聯可鎖 %d", a, b)
 	}
 	cur := f.measureOf(t, source.ID)
 	var appealErr error
