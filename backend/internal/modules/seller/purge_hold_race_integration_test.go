@@ -31,20 +31,31 @@ type purgeHold struct {
 
 func (f *fixture) holdPurgeAfterCandidates(t *testing.T) *purgeHold {
 	t.Helper()
-	return f.holdPurgeStage(t, f.module.SetPurgeAfterCandidates)
+	return f.holdPurgeStage(t, 1, f.module.SetPurgeAfterCandidates)
+}
+
+func (f *fixture) holdPurgeAtCandidate(t *testing.T, nth int) *purgeHold {
+	t.Helper()
+	return f.holdPurgeStage(t, nth, f.module.SetPurgeAfterCandidates)
 }
 
 func (f *fixture) holdPurgeStageTwoAfterCandidates(t *testing.T) *purgeHold {
 	t.Helper()
-	return f.holdPurgeStage(t, f.module.SetPurgeAfterPurgeCandidates)
+	return f.holdPurgeStage(t, 1, f.module.SetPurgeAfterPurgeCandidates)
 }
 
-func (f *fixture) holdPurgeStage(t *testing.T, set func(func())) *purgeHold {
+func (f *fixture) holdPurgeStage(t *testing.T, nth int, set func(func())) *purgeHold {
 	t.Helper()
 	h := &purgeHold{locked: make(chan struct{}), proceed: make(chan struct{}), done: make(chan struct{})}
-	var once sync.Once
+	reached := 0
 	set(func() {
-		once.Do(func() { close(h.locked) })
+		reached++
+		if reached < nth {
+			return
+		}
+		if reached == nth {
+			close(h.locked)
+		}
 		<-h.proceed
 	})
 	t.Cleanup(func() { set(nil) })
@@ -297,7 +308,10 @@ func TestLinkedSourceAppealBlocksThePurgeOfTheLinkedAccount(t *testing.T) {
 		}
 	})
 	t.Cleanup(func() { f.module.SetPurgeBeforePurgeBatch(nil) })
-	h := f.holdPurgeAfterCandidates(t)
+	h := f.holdPurgeAtCandidate(t, 2)
+	if !f.retired(t, sA.StoreID) || f.retired(t, sB.StoreID) {
+		t.Fatalf("清理要停在被關聯帳號的店家：來源已退場（%v）、被關聯已退場（%v）", f.retired(t, sA.StoreID), f.retired(t, sB.StoreID))
+	}
 	cur := f.measureOf(t, source.ID)
 	var appealErr error
 	go func() {
