@@ -29,20 +29,20 @@
     },
     {
       "id": "serve-procurement-without-seller-module",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Ordering, deps.Buyer, deps.Events.Media, deps.Events.Bus, deps.Logger)",
-      "new": "procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, nil, deps.Ordering, deps.Buyer, deps.Events.Media, deps.Events.Bus, deps.Logger)",
-      "test": "internal/app ^TestServeAppBuilderRegistersLegacyRouteAndSubscriptions$",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/adapters.go",
+      "old": "p.Sellers, p.Stores = d.Sellers, d.Sellers",
+      "new": "_ = d.Sellers",
+      "test": "internal/modules/procurement ^TestEachConstructorWiresItsOwnPorts$",
       "why": "serve assembles procurement without the seller module, so every publication fails the store check."
     },
     {
       "id": "worker-procurement-without-seller-module",
-      "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Events.Jobs, deps.Ordering, deps.Media, deps.Logger)",
-      "new": "procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, nil, deps.Events.Jobs, deps.Ordering, deps.Media, deps.Logger)",
-      "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
+      "stack": "go",
+      "file": "backend/internal/modules/procurement/adapters.go",
+      "old": "p.LLM = d.LLM\n\tif d.Sellers != nil {\n\t\tp.Sellers = d.Sellers\n",
+      "new": "p.LLM = d.LLM\n\tif d.Sellers != nil {\n\t\t_ = d.Sellers\n",
+      "test": "internal/modules/procurement ^TestEachConstructorWiresItsOwnPorts$",
       "why": "worker assembles procurement without the seller module."
     }
   ]

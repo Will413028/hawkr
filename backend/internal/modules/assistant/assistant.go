@@ -5,13 +5,10 @@ import (
 	"embed"
 	"io/fs"
 	"iter"
-	"log/slog"
 	"strconv"
 	"time"
 
 	"github.com/riverqueue/river"
-
-	adkmodel "google.golang.org/adk/v2/model"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/adksession"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/buyeragent"
@@ -21,8 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -36,44 +31,13 @@ func Migrations() fs.FS {
 	return sub
 }
 
-type Deps struct {
-	DB *db.DB
-
-	LLM adkmodel.LLM
-
-	Orders OrderReader
-
-	Buyers BuyerGuard
-
-	Now func() time.Time
-}
-
-type BuyerGuard interface {
-	LockNotClosed(ctx context.Context, buyerID int64) error
-}
-
 type BuyerErasable = buyer.BuyerErasable
 
 type ExpiredChatCursor = retention.ExpiredCursor
 
 const PurgePageSize = retention.PageSize
 
-type RetentionDeps struct {
-	DB            *db.DB
-	Jobs          jobs.Enqueuer
-	BuyerAccounts func(context.Context, []int64) (map[int64]int64, error)
-	Now           func() time.Time
-	Logger        *slog.Logger
-}
-
 type Retention struct{ svc *retention.Service }
-
-func NewRetention(d RetentionDeps) *Retention {
-	if d.DB == nil || d.Jobs == nil || d.BuyerAccounts == nil || d.Now == nil || d.Logger == nil {
-		panic("assistant.NewRetention：缺少依賴")
-	}
-	return &Retention{svc: retention.New(retention.Deps{DB: d.DB, Jobs: d.Jobs, BuyerAccounts: d.BuyerAccounts, Now: d.Now, Logger: d.Logger})}
-}
 
 func (r *Retention) OnBuyerErasable(ctx context.Context, e BuyerErasable) error {
 	return r.svc.EnqueueErase(ctx, e.BuyerID)
@@ -98,9 +62,20 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	if d.Buyers == nil {
+	switch {
+	case d.Buyers == nil:
 		panic("assistant.New：Deps.Buyers 必填")
+	case d.Orders == nil:
+		panic("assistant.New：Deps.Orders 必填")
+	case d.Sellers == nil:
+		panic("assistant.New：Deps.Sellers 必填")
+	case d.LLM.LLM() == nil:
+		panic("assistant.New：Deps.LLM 必填")
 	}
+	return newModule(portsOf(d))
+}
+
+func newModule(d ports) *Module {
 	sessions := adksession.New(d.DB, openBuyerGuard(d.Buyers))
 	if d.Now == nil {
 		d.Now = time.Now //nolint:forbidigo // assigns the clock dependency without calling it
@@ -108,11 +83,11 @@ func New(d Deps) *Module {
 	return &Module{
 		feature:  feature.New(feature.Deps{}),
 		sessions: sessions,
-		turns:    turn.New(turn.Config{Sessions: sessions, Model: d.LLM, Orders: d.Orders, Now: d.Now}),
+		turns:    turn.New(turn.Config{Sessions: sessions, Model: d.LLM.LLM(), Orders: d.Orders, Now: d.Now}),
 	}
 }
 
-func openBuyerGuard(buyers BuyerGuard) adksession.Guard {
+func openBuyerGuard(buyers buyerGuard) adksession.Guard {
 	return func(ctx context.Context, userID string) error {
 		buyerID, err := strconv.ParseInt(userID, 10, 64)
 		if err != nil {
@@ -137,8 +112,6 @@ func (m *Module) AbortTurn(buyerID int64, turnID string) { m.turns.Abort(buyerID
 func (m *Module) LatestSession(ctx context.Context, buyerID int64) (History, error) {
 	return history.Latest(ctx, m.sessions, buyerID)
 }
-
-type OrderReader = buyeragent.Orders
 
 var ErrOrderNotFound = buyeragent.ErrOrderNotFound
 

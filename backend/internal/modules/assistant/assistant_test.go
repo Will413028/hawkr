@@ -3,20 +3,10 @@ package assistant
 import (
 	"context"
 	"errors"
-	"iter"
 	"testing"
 
-	adkmodel "google.golang.org/adk/v2/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 )
-
-type stubLLM struct{}
-
-func (stubLLM) Name() string                        { return "stub" }
-func (stubLLM) Capabilities() adkmodel.Capabilities { return adkmodel.Capabilities{} }
-
-func (stubLLM) GenerateContent(context.Context, *adkmodel.LLMRequest, bool) iter.Seq2[*adkmodel.LLMResponse, error] {
-	return func(func(*adkmodel.LLMResponse, error) bool) {}
-}
 
 type stubBuyers struct{}
 
@@ -33,7 +23,7 @@ func (stubOrders) OrderDetail(context.Context, int64, string) (BuyerOrder, error
 }
 
 func TestNewDefaultsNilNowToTheSystemClock(t *testing.T) {
-	m := New(Deps{LLM: stubLLM{}, Orders: stubOrders{}, Buyers: stubBuyers{}})
+	m := newModule(ports{LLM: llm.NewFakeModel(llm.NewFake()), Orders: stubOrders{}, Buyers: stubBuyers{}})
 	if m.turns == nil {
 		t.Fatal("New 沒有建出輪次執行器")
 	}

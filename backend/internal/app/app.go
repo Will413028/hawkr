@@ -105,7 +105,8 @@ type serveAssemblyDeps struct {
 	CRM             *crm.Module
 	Ordering        *ordering.Module
 	DB              *db.DB
-	Jobs            procurement.JobQueue
+	Jobs            *jobs.Client
+	Media           *media.Module
 	Logger          *slog.Logger
 	HandlerDeps     httpapi.Deps
 	IMRun           func(context.Context) error
@@ -120,11 +121,7 @@ func assembleServeGraph(deps serveAssemblyDeps) (serveGraph, error) {
 	if err := subscribeAppEvents(deps.Events); err != nil {
 		return serveGraph{}, err
 	}
-	procurementDeps := procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Ordering, deps.Buyer, deps.Events.Media, deps.Events.Bus, deps.Logger)
-	if err := validateServeProcurementDeps(procurementDeps); err != nil {
-		return serveGraph{}, err
-	}
-	procurementModule := procurement.New(procurementDeps)
+	procurementModule := procurement.New(procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Ordering, deps.Media, deps.Events.Bus, deps.Logger))
 	deps.HandlerDeps.Procurement = procurementModule
 	deps.HandlerDeps.BuyerPorts.CRM = deps.CRM
 	if deps.HandlerDeps.BuyerPorts.CRM == nil {
@@ -142,25 +139,6 @@ func assembleServeGraph(deps serveAssemblyDeps) (serveGraph, error) {
 			runners: newServeRunners(deps.IMRun, deps.NotificationRun),
 		},
 	}, nil
-}
-
-func validateServeProcurementDeps(deps procurement.Deps) error {
-	if deps.Entitlements == nil {
-		return errors.New("app: missing required serve procurement dependency Entitlements")
-	}
-	if deps.Sellers == nil {
-		return errors.New("app: missing required serve procurement dependency Sellers")
-	}
-	if deps.Stores == nil {
-		return errors.New("app: missing required serve procurement dependency Stores")
-	}
-	if deps.Orders == nil {
-		return errors.New("app: missing required serve procurement dependency Orders")
-	}
-	if deps.Buyers == nil {
-		return errors.New("app: missing required serve procurement dependency Buyers")
-	}
-	return nil
 }
 
 func (deps serveAssemblyDeps) validate() error {
@@ -181,6 +159,9 @@ func (deps serveAssemblyDeps) validate() error {
 	}
 	if deps.Jobs == nil {
 		return errors.New("app: missing required serve dependency Jobs")
+	}
+	if deps.Media == nil {
+		return errors.New("app: missing required serve dependency Media")
 	}
 	if deps.Logger == nil {
 		return errors.New("app: missing required serve dependency Logger")
@@ -436,14 +417,14 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	idem := newIdempotency(d)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: id, Seller: sellerModule, Logger: log})
 	moderationModule := newModeration(d, bus, jc, socialModule, reviewModule, imModule, sellerModule, buyerModule, suspension, log)
-	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, options.newImageGenerator(llmConfig, log), med, log)
+	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, options.newImageModel(llmConfig, log), med, log)
 	notificationModule := newNotification(d, id, buyerModule, sellerModule, couponModule, moderation.NewCaseReader(d), jc, box, notificationConfig, images, log)
 	deletion := offboarding.New(offboarding.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Ordering: orderingModule, Events: bus, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log})
 	eventWiring := appEventWiring{
 		moduleEventWiring: moduleEventWiring{
-			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
+			Bus: bus, DB: d, Logger: log, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, jc, log), Notification: notificationModule, Media: med, Ordering: orderingModule, Runs: jc,
+			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, jc, log), Notification: notificationModule, Ordering: orderingModule, Procurement: newProcurementSubscriber(d, bus, jc, med, log),
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}
@@ -459,7 +440,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	if err != nil {
 		return nil, err
 	}
-	assistantModule = assistant.New(assistant.Deps{DB: d, LLM: options.newLLMModel(llm.Assistant, llmConfig, log).LLM(), Orders: assistantOrders{orders: orderReads, stores: sellerModule}, Buyers: buyerModule, Now: time.Now})
+	assistantModule = assistant.New(assistant.Deps{DB: d, LLM: options.newLLMModel(llm.Assistant, llmConfig, log), Orders: orderingModule, Sellers: sellerModule, Buyers: buyerModule, Now: time.Now})
 
 	handlerDeps := httpapi.Deps{
 		DB:           d,
@@ -517,7 +498,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	}
 	serveGraph, err := assembleServeGraph(serveAssemblyDeps{
 		Events: eventWiring, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule, Ordering: orderingModule,
-		DB: d, Jobs: jc, Logger: log, HandlerDeps: handlerDeps, IMRun: imModule.Run, NotificationRun: notificationModule.Run,
+		DB: d, Jobs: jc, Media: med, Logger: log, HandlerDeps: handlerDeps, IMRun: imModule.Run, NotificationRun: notificationModule.Run,
 		MountLegacy: func(mux *http.ServeMux) {
 			mux.Handle(accountconnect.NewAccountServiceHandler(accountservice.New(id, log)))
 			mux.Handle(buyerconnect.NewBuyerServiceHandler(buyerserver.New(buyerModule)))
@@ -584,16 +565,14 @@ type workerGraph struct {
 type workerAssemblyDeps struct {
 	Events       appEventWiring
 	DB           *db.DB
-	Queue        procurement.JobQueue
+	Queue        *jobs.Client
 	Buyer        *buyer.Module
 	Model        llm.Model
 	Catalog      *catalog.Module
-	Sellers      procurement.SellerStores
 	Coupon       *coupon.Module
 	CRM          *crm.Module
 	Cart         *cart.Module
 	Review       *review.Module
-	Jobs         jobs.Enqueuer
 	Logger       *slog.Logger
 	Revalidate   *revalidate.Worker
 	Media        *media.Module
@@ -632,9 +611,6 @@ func (deps workerAssemblyDeps) validate() error {
 	if deps.Delegation == nil {
 		return errors.New("app: missing required worker dependency Delegation")
 	}
-	if deps.Sellers == nil {
-		return errors.New("app: missing required worker dependency Sellers")
-	}
 	if deps.Model.LLM() == nil {
 		return errors.New("app: missing required worker dependency Model")
 	}
@@ -649,9 +625,6 @@ func (deps workerAssemblyDeps) validate() error {
 	}
 	if deps.Review == nil {
 		return errors.New("app: missing required worker dependency Review")
-	}
-	if deps.Jobs == nil {
-		return errors.New("app: missing required worker dependency Jobs")
 	}
 	if deps.Logger == nil {
 		return errors.New("app: missing required worker dependency Logger")
@@ -708,29 +681,8 @@ func assembleWorkerGraph(deps workerAssemblyDeps) (workerGraph, error) {
 	if err := subscribeAppEvents(deps.Events); err != nil {
 		return workerGraph{}, err
 	}
-	procurementDeps := procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Sellers, deps.Events.Jobs, deps.Ordering, deps.Media, deps.Logger)
-	procurementDeps.Parties = accountParties(deps.DB)
-	if err := validateWorkerProcurementDeps(procurementDeps); err != nil {
-		return workerGraph{}, err
-	}
-	procurementModule := procurement.New(procurementDeps)
+	procurementModule := procurement.NewWorker(procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Seller, deps.Ordering, deps.Media, deps.Logger))
 	return workerRegistrations(deps, procurementModule), nil
-}
-
-func validateWorkerProcurementDeps(deps procurement.Deps) error {
-	if deps.Entitlements == nil {
-		return errors.New("app: missing required worker procurement dependency Entitlements")
-	}
-	if deps.Sellers == nil {
-		return errors.New("app: missing required worker procurement dependency Sellers")
-	}
-	if deps.Enqueuer == nil {
-		return errors.New("app: missing required worker procurement dependency Enqueuer")
-	}
-	if deps.Orders == nil {
-		return errors.New("app: missing required worker procurement dependency Orders")
-	}
-	return nil
 }
 
 func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement.Module) workerGraph {
@@ -911,22 +863,22 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	discoveryModule := newDiscovery(d, orderReads, catalogModule, reviewModule, sellerModule, audit, log)
 	deletion := offboarding.New(offboarding.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Ordering: orderingModule, Events: bus, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log})
 	moderationModule := newModerationRetention(d, jc, buyerModule, sellerModule, log)
-	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, llm.DisabledImage().Generator(), med, log)
+	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, llm.DisabledImage(), med, log)
 	notificationModule := newNotification(d, id, buyerModule, sellerModule, couponModule, moderation.NewCaseReader(d), jc, box, notificationConfig, images, log)
 	eventWiring := appEventWiring{
 		moduleEventWiring: moduleEventWiring{
-			Bus: bus, DB: d, Logger: log, Jobs: jc, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
+			Bus: bus, DB: d, Logger: log, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule, Assistant: newAssistantRetention(d, jc, log), Notification: notificationModule, Media: med, Ordering: orderingModule, Runs: jc,
+			Moderation: moderationModule, Assistant: newAssistantRetention(d, jc, log), Notification: notificationModule, Ordering: orderingModule, Procurement: newProcurementSubscriber(d, bus, jc, med, log),
 		},
 		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}
 	workerGraph, err := assembleWorkerGraph(workerAssemblyDeps{
 		Events: eventWiring,
 		DB:     d, Queue: jc, Buyer: buyerModule, Model: options.newLLMModel(llm.Procurement, llmConfig, log),
-		Catalog: catalogModule, Sellers: sellerModule,
-		Coupon: couponModule, CRM: crmModule, Cart: cartModule, Review: reviewModule,
-		Jobs: jc, Logger: log,
+		Catalog: catalogModule,
+		Coupon:  couponModule, CRM: crmModule, Cart: cartModule, Review: reviewModule,
+		Logger:     log,
 		Revalidate: revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,
 		Payments: payments, Inbox: box, Idempotency: idem, Social: socialModule, IM: imModule,
 		Moderation: moderationModule, Notification: notificationModule, Discovery: discoveryModule,

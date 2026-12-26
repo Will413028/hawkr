@@ -179,6 +179,204 @@
    "new": "if err := d.validate(); err != nil && d.DB != nil {",
    "test": "internal/modules/social ^TestNewRequiresEveryModuleItAsks$",
    "why": "正式組裝漏接模組時啟動成功，要等用到才失敗"
+  },
+  {
+   "id": "imageai-new-media-unchecked",
+   "stack": "go",
+   "file": "backend/internal/modules/imageai/imageai.go",
+   "old": "case d.Media == nil:",
+   "new": "case false:",
+   "test": "internal/modules/imageai ^TestNewRefusesEachMissingModuleAndProvider$",
+   "why": "imageai 缺 media 模組到上傳縮圖才失敗"
+  },
+  {
+   "id": "imageai-new-images-unchecked",
+   "stack": "go",
+   "file": "backend/internal/modules/imageai/imageai.go",
+   "old": "case !d.Images.Configured():",
+   "new": "case false:",
+   "test": "internal/modules/imageai ^TestNewRefusesEachMissingModuleAndProvider$",
+   "why": "imageai 缺圖片模型到第一次修圖才失敗"
+  },
+  {
+   "id": "assistant-new-llm-unchecked",
+   "stack": "go",
+   "file": "backend/internal/modules/assistant/assistant.go",
+   "old": "case d.LLM.LLM() == nil:",
+   "new": "case false:",
+   "test": "internal/modules/assistant ^TestNewRefusesEachMissingModuleAndProvider$",
+   "why": "助理缺模型到第一輪才失敗"
+  },
+  {
+   "id": "assistant-new-sellers-unchecked",
+   "stack": "go",
+   "file": "backend/internal/modules/assistant/assistant.go",
+   "old": "case d.Sellers == nil:",
+   "new": "case false:",
+   "test": "internal/modules/assistant ^TestNewRefusesEachMissingModuleAndProvider$",
+   "why": "助理缺 seller 模組，查訂單工具到使用時才失敗"
+  },
+  {
+   "id": "procurement-new-buyers-unchecked",
+   "stack": "go",
+   "file": "backend/internal/modules/procurement/adapters.go",
+   "old": "\"Sellers\": d.Sellers == nil, \"Orders\": d.Orders == nil, \"Buyers\": d.Buyers == nil, \"Media\": d.Media == nil,\n\t})\n}\n\nfunc (d WorkerDeps)",
+   "new": "\"Sellers\": d.Sellers == nil, \"Orders\": d.Orders == nil, \"Buyers\": false, \"Media\": d.Media == nil,\n\t})\n}\n\nfunc (d WorkerDeps)",
+   "test": "internal/modules/procurement ^TestNewRejectsMissingRequiredDeps$",
+   "why": "serve 缺 buyer 模組到送出一輪才失敗"
+  },
+  {
+   "id": "procurement-worker-catalog-unchecked",
+   "stack": "go",
+   "file": "backend/internal/modules/procurement/adapters.go",
+   "old": "\"Catalog\": d.Catalog == nil, \"LLM\": d.LLM.LLM() == nil,",
+   "new": "\"Catalog\": false, \"LLM\": d.LLM.LLM() == nil,",
+   "test": "internal/modules/procurement ^TestNewWorkerRejectsMissingRequiredDeps$",
+   "why": "worker 缺 catalog 時沒有分類樹與搜尋也能啟動"
+  },
+  {
+   "id": "procurement-subscriber-jobs-unchecked",
+   "stack": "go",
+   "file": "backend/internal/modules/procurement/adapters.go",
+   "old": "\"DB\": d.DB == nil, \"Now\": d.Now == nil, \"Logger\": d.Logger == nil, \"Events\": d.Events == nil, \"Jobs\": d.Jobs == nil,\n\t\t\"Media\": d.Media == nil,",
+   "new": "\"DB\": d.DB == nil, \"Now\": d.Now == nil, \"Logger\": d.Logger == nil, \"Events\": d.Events == nil, \"Jobs\": false,\n\t\t\"Media\": d.Media == nil,",
+   "test": "internal/modules/procurement ^TestNewSubscriberRejectsMissingRequiredDeps$",
+   "why": "事件訂閱缺 jobs 到第一個事件才 panic"
+  },
+  {
+   "id": "llm-nil-fake-model-configured",
+   "stack": "go",
+   "file": "backend/internal/platform/llm/fake.go",
+   "old": "if f == nil {\n\t\treturn Model{}\n\t}\n\t",
+   "new": "",
+   "test": "internal/platform/llm ^TestNilFakesAreNotConfiguredProviders$",
+   "why": "nil 替身被當成可用的語言模型"
+  },
+  {
+   "id": "llm-nil-fake-image-configured",
+   "stack": "go",
+   "file": "backend/internal/platform/llm/fake.go",
+   "old": "if f == nil {\n\t\treturn ImageModel{}\n\t}\n\t",
+   "new": "",
+   "test": "internal/platform/llm ^TestNilFakesAreNotConfiguredProviders$",
+   "why": "nil 替身被當成可用的圖片模型"
+  },
+  {
+   "id": "llm-image-deadline-dropped",
+   "stack": "go",
+   "file": "backend/internal/platform/llm/image.go",
+   "old": "return m.bounded().GenerateImage(ctx, req)",
+   "new": "return m.gen.GenerateImage(ctx, req)",
+   "test": "internal/platform/llm ^TestImageGeneratorIsBoundedByADeadline$",
+   "why": "圖片生成沒有 deadline"
+  },
+  {
+   "id": "llm-disabled-image-succeeds",
+   "stack": "go",
+   "file": "backend/internal/platform/llm/image.go",
+   "old": "return ImageResult{}, ErrImageDisabled",
+   "new": "return ImageResult{}, nil",
+   "test": "internal/platform/llm ^TestImageDefaultsAndDisabledStates$",
+   "why": "停用的圖片模型回空結果而不是停用錯誤"
+  },
+  {
+   "id": "assistant-order-missing-untranslated",
+   "stack": "go",
+   "file": "backend/internal/modules/assistant/adapters.go",
+   "old": "return BuyerOrder{}, fmt.Errorf(\"%w: %w\", ErrOrderNotFound, err)",
+   "new": "return BuyerOrder{}, fmt.Errorf(\"%w\", err)",
+   "test": "internal/modules/assistant ^TestAssistantOrdersTranslatesOrderNotFound$",
+   "why": "查無訂單沒轉成助理認得的錯誤"
+  },
+  {
+   "id": "assistant-order-read-failure-is-missing",
+   "stack": "go",
+   "file": "backend/internal/modules/assistant/adapters.go",
+   "old": "if errors.Is(err, ordering.ErrOrderNotFound) {",
+   "new": "if errors.Is(err, ordering.ErrOrderNotFound) || err != nil {",
+   "test": "internal/modules/assistant ^TestAssistantOrdersKeepsOtherErrorsUntranslated$",
+   "why": "讀取失敗被說成查無訂單"
+  },
+  {
+   "id": "stream-full-page-waits",
+   "stack": "go",
+   "file": "backend/internal/modules/procurement/internal/run/watch.go",
+   "old": "if s.loaded && s.listed < watchPage {",
+   "new": "if s.loaded && s.listed <= watchPage {",
+   "test": "internal/modules/procurement/internal/run ^TestStreamReadsThePageAfterAFullOneWithoutWaitingForANotification$",
+   "why": "整頁之後等通知，剩下的歷史漏送到下一次通知"
+  },
+  {
+   "id": "stream-cursor-not-advanced",
+   "stack": "go",
+   "file": "backend/internal/modules/procurement/internal/run/watch.go",
+   "old": "s.after = e.Seq",
+   "new": "_ = e.Seq",
+   "test": "internal/modules/procurement/internal/run ^TestStreamKeepsANotificationThatArrivesWhileHistoryIsBeingRead$",
+   "why": "下一次讀取從舊游標開始，事件重複"
+  },
+  {
+   "id": "stream-terminal-keeps-subscription",
+   "stack": "go",
+   "file": "backend/internal/modules/procurement/internal/run/watch.go",
+   "old": "if IsTerminalEvent(e.Type) {\n\t\t\t\ts.Close()",
+   "new": "if IsTerminalEvent(e.Type) {\n\t\t\t\t_ = e",
+   "test": "internal/modules/procurement/internal/run ^TestStreamReleasesTheSubscriptionWithTheTerminalEventAndDropsWhatFollows$",
+   "why": "終態事件之後仍占著訂閱名額"
+  },
+  {
+   "id": "stream-close-keeps-subscription",
+   "stack": "go",
+   "file": "backend/internal/modules/procurement/internal/run/watch.go",
+   "old": "s.sub.Close()",
+   "new": "_ = s.sub",
+   "test": "internal/modules/procurement/internal/run ^TestStreamCloseReleasesTheSubscriptionAndMayBeRepeated$",
+   "why": "關閉串流沒有釋放訂閱名額"
+  },
+  {
+   "id": "stream-ended-run-waits",
+   "stack": "go",
+   "file": "backend/internal/modules/procurement/internal/run/watch.go",
+   "old": "if drainedEndedRun(s.ended, s.listed) {",
+   "new": "if false && drainedEndedRun(s.ended, s.listed) {",
+   "test": "internal/modules/procurement/internal/run ^TestStreamReadsThePageAfterAFullOneWithoutWaitingForANotification$",
+   "why": "run 已結束仍等到視窗逾時"
+  },
+  {
+   "id": "stream-context-end-is-error",
+   "stack": "go",
+   "file": "backend/internal/modules/procurement/internal/run/watch.go",
+   "old": "if s.ctx.Err() == nil {",
+   "new": "if true {",
+   "test": "internal/modules/procurement/internal/run ^TestStreamEndsCleanlyWhenItsContextEnds$",
+   "why": "用戶端斷線或視窗到期變成錯誤"
+  },
+  {
+   "id": "stream-open-skips-ownership",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/run/watch.go",
+   "old": "if err != nil {\n\t\treturn nil, readRunError(uitext.LocaleFrom(ctx), err)\n\t}\n\tif after+1",
+   "new": "_ = err\n\tif after+1",
+   "test": "internal/modules/procurement/internal/run ^TestOpenRefusesAnotherBuyersRunBeforeReturningAStream$",
+   "why": "別人的 run 也先回串流，授權延到第一次讀取"
+  },
+  {
+   "id": "llm-provider-not-a-module-object",
+   "stack": "go",
+   "file": "backend/internal/arch/deptypes.go",
+   "old": "\"resend\", \"llm\"}",
+   "new": "\"resend\"}",
+   "test": "internal/arch ^TestModuleDependencyTypesAreOnTheAllowList$",
+   "why": "語言模型供應商沒列為密封物件，模組的 Deps 裡的模型型別不合清單"
+  },
+  {
+   "id": "watch-run-leaves-the-stream-open",
+   "stack": "go",
+   "file": "backend/internal/httpapi/buyerprocurement/app.go",
+   "old": "\tdefer events.Close()\n",
+   "new": "",
+   "test": "internal/httpapi/buyerprocurement ^TestWatchRunClosesTheStreamWhenAnEventCannotBeSent$",
+   "why": "送出失敗時訂閱沒有釋放"
   }
  ]
 }

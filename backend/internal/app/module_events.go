@@ -25,14 +25,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type moduleEventWiring struct {
 	Bus          *events.Bus
 	DB           *db.DB
 	Logger       *slog.Logger
-	Jobs         jobs.Enqueuer
 	Coupon       *coupon.Module
 	Cart         *cart.Module
 	Review       *review.Module
@@ -44,8 +42,7 @@ type moduleEventWiring struct {
 	Moderation   *moderation.Retention
 	Assistant    *assistant.Retention
 	Notification *notification.Module
-	Media        procurement.MediaAssets
-	Runs         procurement.JobQueue
+	Procurement  *procurement.Module
 	Ordering     *ordering.Module
 }
 
@@ -68,12 +65,6 @@ func validateAppEventWiring(w appEventWiring) error {
 	}
 	if w.Logger == nil {
 		return errors.New("app: missing required event dependency Logger")
-	}
-	if w.Jobs == nil {
-		return errors.New("app: missing required event dependency Jobs")
-	}
-	if w.Runs == nil {
-		return errors.New("app: missing required event dependency Runs")
 	}
 	if w.Coupon == nil {
 		return errors.New("app: missing required event dependency Coupon")
@@ -108,8 +99,8 @@ func validateAppEventWiring(w appEventWiring) error {
 	if w.Notification == nil {
 		return errors.New("app: missing required event dependency Notification")
 	}
-	if w.Media == nil {
-		return errors.New("app: missing required event dependency Media")
+	if w.Procurement == nil {
+		return errors.New("app: missing required event dependency Procurement")
 	}
 	if w.Buyer == nil {
 		return errors.New("app: missing required event dependency Buyer")
@@ -166,7 +157,7 @@ func subscribeModuleEvents(w moduleEventWiring) {
 	subscribeIM(w.Bus, w.IM)
 	subscribeCRM(w.Bus, w.CRM)
 	subscribeSocial(w.Bus, w.Social)
-	subscribeProcurement(w.Bus, w.DB, w.Jobs, w.Runs, w.Media, w.Logger)
+	subscribeProcurement(w.Bus, w.Procurement)
 	subscribeAssistant(w.Bus, w.Assistant)
 	subscribeImageAI(w.Bus, w.ImageAI)
 	subscribeDelegation(w.Bus, w.Delegation)

@@ -2,7 +2,9 @@ package buyerprocurement
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 
 	"connectrpc.com/connect"
@@ -21,7 +23,7 @@ import (
 
 type Module interface {
 	SubmitTurn(ctx context.Context, in procurement.SubmitTurnInput) (procurement.TurnSubmitted, error)
-	WatchRun(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string, send func(procurement.RunEvent) error) error
+	WatchRun(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string) (*procurement.RunStream, error)
 	CancelRun(ctx context.Context, buyerID int64, runID uuid.UUID) (procurement.CancelRunOutcome, error)
 	ResumeRun(ctx context.Context, in procurement.ResumeRunInput) (procurement.ResumeRunResult, error)
 	StartCandidateSearch(ctx context.Context, in procurement.StartCandidateSearchInput) (procurement.CandidateSearchStarted, error)
@@ -143,18 +145,35 @@ func (h *App) WatchRun(ctx context.Context, req *connect.Request[pb.WatchRunRequ
 	if err != nil {
 		return err
 	}
-	err = h.m.WatchRun(ctx, buyerID, runID, req.Msg.GetCursor(), func(e procurement.RunEvent) error {
-		out, err := eventToProto(e)
+	events, err := h.m.WatchRun(ctx, buyerID, runID, req.Msg.GetCursor())
+	if err != nil {
+		return rpc.WithFieldPaths(err, watchPaths)
+	}
+	defer events.Close()
+	for {
+		e, err := events.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err == nil {
+			err = h.sendEvent(ctx, buyerID, runID, e, stream)
+		}
 		if err != nil {
-			h.log.ErrorContext(ctx, "procurement：run 事件無法轉成回應", "run_id", runID, "cursor", e.Cursor, "error", err)
-			return err
+			return rpc.WithFieldPaths(err, watchPaths)
 		}
-		if err := h.fillReferenceImages(ctx, buyerID, out.GetTurnResult().GetSlots()); err != nil {
-			return err
-		}
-		return stream.Send(out)
-	})
-	return rpc.WithFieldPaths(err, watchPaths)
+	}
+}
+
+func (h *App) sendEvent(ctx context.Context, buyerID int64, runID uuid.UUID, e procurement.RunEvent, stream *connect.ServerStream[pb.WatchRunResponse]) error {
+	out, err := eventToProto(e)
+	if err != nil {
+		h.log.ErrorContext(ctx, "procurement：run 事件無法轉成回應", "run_id", runID, "cursor", e.Cursor, "error", err)
+		return err
+	}
+	if err := h.fillReferenceImages(ctx, buyerID, out.GetTurnResult().GetSlots()); err != nil {
+		return err
+	}
+	return stream.Send(out)
 }
 
 func eventToProto(e procurement.RunEvent) (*pb.WatchRunResponse, error) {

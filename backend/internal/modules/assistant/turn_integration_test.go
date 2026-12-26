@@ -5,27 +5,14 @@ package assistant
 import (
 	"context"
 	"errors"
-	"iter"
 	"strconv"
 	"testing"
 	"time"
 
-	adkmodel "google.golang.org/adk/v2/model"
 	"google.golang.org/adk/v2/session"
-	"google.golang.org/genai"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 )
-
-type replyLLM struct{ reply string }
-
-func (replyLLM) Name() string { return "reply" }
-
-func (replyLLM) Capabilities() adkmodel.Capabilities { return adkmodel.Capabilities{} }
-
-func (l replyLLM) GenerateContent(context.Context, *adkmodel.LLMRequest, bool) iter.Seq2[*adkmodel.LLMResponse, error] {
-	return func(yield func(*adkmodel.LLMResponse, error) bool) {
-		yield(&adkmodel.LLMResponse{Content: genai.NewContentFromText(l.reply, genai.RoleModel), FinishReason: genai.FinishReasonStop}, nil)
-	}
-}
 
 type noOrders struct{}
 
@@ -39,7 +26,7 @@ func (noOrders) OrderDetail(context.Context, int64, string) (BuyerOrder, error) 
 
 func TestSubmitTurnPersistsTheConversation(t *testing.T) {
 	d := newDB(t)
-	m := New(Deps{DB: d, LLM: replyLLM{reply: "你好！"}, Orders: noOrders{}, Buyers: stubBuyers{}, Now: time.Now})
+	m := newModule(ports{DB: d, LLM: llm.NewFakeModel(llm.NewFake().Reply("你好！")), Orders: noOrders{}, Buyers: stubBuyers{}, Now: time.Now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
 
 	const buyerID = int64(4242)
@@ -80,7 +67,7 @@ func TestSubmitTurnPersistsTheConversation(t *testing.T) {
 
 func TestSubmitTurnRefusesAnOuterTransaction(t *testing.T) {
 	d := newDB(t)
-	m := New(Deps{DB: d, LLM: replyLLM{reply: "x"}, Orders: noOrders{}, Buyers: stubBuyers{}, Now: time.Now})
+	m := newModule(ports{DB: d, LLM: llm.NewFakeModel(llm.NewFake().Reply("x")), Orders: noOrders{}, Buyers: stubBuyers{}, Now: time.Now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
 
 	err := d.InTx(context.Background(), func(ctx context.Context) error {

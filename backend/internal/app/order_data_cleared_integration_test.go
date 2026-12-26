@@ -256,10 +256,9 @@ func (w *quoteWorld) workSweep() {
 	queue, err := jobs.NewInsertOnly(w.d)
 	w.must(err)
 	logger := slog.New(slog.DiscardHandler)
-	deps := procurementServeDeps(w.d, queue, w.modules.buyers, w.sellers, w.ordering, w.modules.buyers, w.media, w.modules.bus, logger)
-	deps.Enqueuer = queue
-	deps.Parties = accountParties(w.d)
-	module := procurement.New(deps)
+	ports := procurement.PortsOf(procurementServeDeps(w.d, queue, w.modules.buyers, w.sellers, w.ordering, nil, w.modules.bus, logger))
+	ports.Media = w.media
+	module := procurement.NewWithPorts(ports)
 	workers := river.NewWorkers()
 	module.AddWorkers(workers)
 	worker, err := jobs.NewWorker(w.d, workers, map[string]int{river.QueueDefault: 2}, module.PeriodicJobs(), logger)

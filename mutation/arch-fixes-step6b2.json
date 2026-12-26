@@ -217,13 +217,13 @@
    "why": "售後摘要不帶撤銷"
   },
   {
-   "id": "assistant-keeps-amount",
-   "stack": "go",
-   "file": "backend/internal/app/assistant.go",
-   "old": "if r.RefundRevoked {\n\t\t\t\tlatest.RefundAmount = nil",
-   "new": "if r.RefundRevoked && latest == nil {\n\t\t\t\tlatest.RefundAmount = nil",
-   "test": "internal/app ^TestLatestAfterSaleGivesNoRefundAmountOnceTheRefundIsRevoked$",
-   "why": "助理仍給撤銷的退款金額"
+    "id": "assistant-keeps-amount",
+    "stack": "go",
+    "file": "backend/internal/modules/assistant/adapters.go",
+    "old": "if r.RefundRevoked {\n\t\t\t\tlatest.RefundAmount = nil",
+    "new": "if r.RefundRevoked && latest == nil {\n\t\t\t\tlatest.RefundAmount = nil",
+    "test": "internal/modules/assistant ^TestLatestAfterSaleGivesNoRefundAmountOnceTheRefundIsRevoked$",
+    "why": "助理仍給撤銷的退款金額"
   },
   {
    "id": "web-after-sale-says-refunded",

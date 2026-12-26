@@ -3,11 +3,13 @@ package run
 import (
 	"context"
 	"errors"
+	"io"
 	"strconv"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"uuid"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
@@ -25,67 +27,124 @@ type Watcher struct {
 	Window time.Duration
 }
 
-func (w Watcher) Watch(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string, send func(Event) error) error {
+type Delivery struct {
+	Cursor     string
+	Payload    []byte
+	OccurredAt time.Time
+}
+
+type loadFunc func(ctx context.Context, after int64) (events []Event, ended bool, err error)
+
+type Stream struct {
+	ctx    context.Context
+	cancel context.CancelFunc
+	sub    *Subscription
+	load   loadFunc
+
+	after   int64
+	pending []Event
+	loaded  bool
+	listed  int
+	ended   bool
+	err     error
+}
+
+func NewReplayStream(events []Delivery, tail error) *Stream {
+	pending := make([]Event, len(events))
+	for i, e := range events {
+		pending[i] = Event{Payload: e.Payload, OccurredAt: e.OccurredAt}
+		pending[i].Seq, _ = strconv.ParseInt(e.Cursor, 10, 64)
+	}
+	return &Stream{
+		ctx: context.Background(), cancel: func() {}, pending: pending,
+		load: func(context.Context, int64) ([]Event, bool, error) { return nil, true, tail },
+	}
+}
+
+func (s *Stream) Next() (Delivery, error) {
+	for s.err == nil {
+		if len(s.pending) > 0 {
+			e := s.pending[0]
+			s.pending = s.pending[1:]
+			s.after = e.Seq
+			if IsTerminalEvent(e.Type) {
+				s.Close()
+			}
+			return Delivery{Cursor: Cursor(e.Seq), Payload: e.Payload, OccurredAt: e.OccurredAt}, nil
+		}
+		if s.loaded && s.listed < watchPage {
+			if drainedEndedRun(s.ended, s.listed) {
+				s.Close()
+				break
+			}
+			select {
+			case <-s.ctx.Done():
+				s.Close()
+				continue
+			case <-s.sub.C:
+			}
+		}
+		events, ended, err := s.load(s.ctx, s.after)
+		if err != nil {
+			if s.ctx.Err() == nil {
+				s.err = err
+			}
+			s.Close()
+			break
+		}
+		s.pending, s.ended, s.listed, s.loaded = events, ended, len(events), true
+	}
+	return Delivery{}, s.err
+}
+
+func (s *Stream) Close() {
+	if s.err == nil {
+		s.err = io.EOF
+	}
+	s.pending = nil
+	if s.sub != nil {
+		s.sub.Close()
+	}
+	s.cancel()
+}
+
+func (w Watcher) Open(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string) (*Stream, error) {
 	after, err := parseCursor(cursor)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	q := store.New(w.DB.Conn(ctx))
 	r, err := q.GetRunForBuyer(ctx, store.GetRunForBuyerParams{ID: runID, BuyerID: buyerID})
 	if err != nil {
-		return readRunError(uitext.LocaleFrom(ctx), err)
+		return nil, readRunError(uitext.LocaleFrom(ctx), err)
 	}
 	if after+1 < r.MinAvailableSeq {
-		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "cursor is older than the retained events").WithReason(apperr.ReasonReplayCursorExpired)
+		return nil, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "cursor is older than the retained events").WithReason(apperr.ReasonReplayCursorExpired)
 	}
 	if after > r.LastEventSeq {
-		return apperr.DeveloperOnly(apperr.KindFailedPrecondition, "cursor is ahead of the latest event").WithReason(apperr.ReasonReplayCursorAhead)
+		return nil, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "cursor is ahead of the latest event").WithReason(apperr.ReasonReplayCursorAhead)
 	}
 	sub, err := w.Hub.Subscribe(uitext.LocaleFrom(ctx), runID)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer sub.Close()
-
 	ctx, cancel := context.WithTimeout(ctx, w.Window)
-	defer cancel()
-	for {
+	load := func(ctx context.Context, after int64) ([]Event, bool, error) {
 		r, err := q.GetRunForBuyer(ctx, store.GetRunForBuyerParams{ID: runID, BuyerID: buyerID})
 		if err != nil {
-			if ctx.Err() != nil {
-				return nil
-			}
-			return readRunError(uitext.LocaleFrom(ctx), err)
+			return nil, false, readRunError(uitext.LocaleFrom(ctx), err)
 		}
-		ended := IsTerminal(r.Status)
-		events, err := q.ListRunEventsAfter(ctx, store.ListRunEventsAfterParams{RunID: runID, AfterSeq: after, PageSize: watchPage})
+		rows, err := q.ListRunEventsAfter(ctx, store.ListRunEventsAfterParams{RunID: runID, AfterSeq: after, PageSize: watchPage})
 		if err != nil {
-			if ctx.Err() != nil {
-				return nil
-			}
-			return err
+			return nil, false, err
 		}
-		for _, e := range events {
-			if err := send(Event{Seq: e.Seq, Type: e.EventType, Payload: e.Payload, OccurredAt: e.OccurredAt}); err != nil {
-				return err
-			}
-			after = e.Seq
-			if IsTerminalEvent(e.EventType) {
-				return nil
-			}
+		events := make([]Event, len(rows))
+		for i, e := range rows {
+			events[i] = Event{Seq: e.Seq, Type: e.EventType, Payload: e.Payload, OccurredAt: e.OccurredAt}
 		}
-		if len(events) == watchPage {
-			continue
-		}
-		if drainedEndedRun(ended, len(events)) {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-sub.C:
-		}
+		return events, IsTerminal(r.Status), nil
 	}
+	return &Stream{ctx: ctx, cancel: cancel, sub: sub, load: load, after: after}, nil
 }
 
 func readRunError(l uitext.Locale, err error) error {

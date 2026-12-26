@@ -1,4 +1,4 @@
-package app
+package procurement
 
 import (
 	"bytes"
@@ -10,7 +10,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 )
 
 var searchNow = time.Date(2026, 11, 27, 3, 0, 0, 0, time.UTC)
@@ -65,18 +64,18 @@ func (f *fakeCatalog) ListPublicProducts(_ context.Context, at time.Time, filter
 	return page, nil
 }
 
-func searcherOf(c publicProducts) productSearch {
-	return productSearch{catalog: c, now: func() time.Time { return searchNow }}
+func searcherOf(c publicProducts) catalogSearch {
+	return catalogSearch{catalog: c, now: func() time.Time { return searchNow }}
 }
 
 func TestProductSearchKeysetPagesNeitherRepeatNorSkip(t *testing.T) {
 	const total = searchPageSize*2 + 20
 	f := newFakeCatalog(total)
 	s := searcherOf(f)
-	q := procurement.SearchQuery{CategoryID: searchUUID(900)}
+	q := SearchQuery{CategoryID: searchUUID(900)}
 
 	seen := map[uuid.UUID]bool{}
-	var after procurement.SearchCursor
+	var after SearchCursor
 	pages := 0
 	for {
 		pg, err := s.Page(context.Background(), q, after)
@@ -111,7 +110,7 @@ func TestProductSearchOnlyAFullPageHasANextCursor(t *testing.T) {
 		n    int
 		last bool
 	}{{0, true}, {searchPageSize - 1, true}, {searchPageSize, true}, {searchPageSize + 1, false}} {
-		pg, err := searcherOf(newFakeCatalog(c.n)).Page(context.Background(), procurement.SearchQuery{Keyword: "蘋果"}, "")
+		pg, err := searcherOf(newFakeCatalog(c.n)).Page(context.Background(), SearchQuery{Keyword: "蘋果"}, "")
 		if err != nil || (pg.Next == "") != c.last {
 			t.Errorf("%d 筆：Next=%q err=%v，要 last=%v", c.n, pg.Next, err, c.last)
 		}
@@ -121,7 +120,7 @@ func TestProductSearchOnlyAFullPageHasANextCursor(t *testing.T) {
 func TestProductSearchMapsTheQueryOntoCatalogsFilter(t *testing.T) {
 	cat := searchUUID(18)
 	f := newFakeCatalog(3)
-	pg, err := searcherOf(f).Page(context.Background(), procurement.SearchQuery{CategoryID: cat}, "")
+	pg, err := searcherOf(f).Page(context.Background(), SearchQuery{CategoryID: cat}, "")
 	if err != nil || len(pg.Hits) != 3 {
 		t.Fatalf("hits=%v err=%v", pg.Hits, err)
 	}
@@ -134,7 +133,7 @@ func TestProductSearchMapsTheQueryOntoCatalogsFilter(t *testing.T) {
 	}
 
 	f = newFakeCatalog(1)
-	if _, err := searcherOf(f).Page(context.Background(), procurement.SearchQuery{Keyword: "  高麗菜 "}, ""); err != nil {
+	if _, err := searcherOf(f).Page(context.Background(), SearchQuery{Keyword: "  高麗菜 "}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if len(f.gotFilter.CategoryIDs) != 0 || f.gotFilter.Query != "高麗菜" {
@@ -146,16 +145,16 @@ func TestProductSearchRejectsAnAmbiguousQueryAndABrokenCursor(t *testing.T) {
 	f := newFakeCatalog(1)
 	s := searcherOf(f)
 	for name, c := range map[string]struct {
-		q      procurement.SearchQuery
-		cursor procurement.SearchCursor
+		q      SearchQuery
+		cursor SearchCursor
 	}{
-		"neither":         {procurement.SearchQuery{}, ""},
-		"blank keyword":   {procurement.SearchQuery{Keyword: "  "}, ""},
-		"both":            {procurement.SearchQuery{CategoryID: searchUUID(1), Keyword: "x"}, ""},
-		"no separator":    {procurement.SearchQuery{Keyword: "x"}, "garbage"},
-		"key not integer": {procurement.SearchQuery{Keyword: "x"}, procurement.SearchCursor("k:" + searchUUID(1).String())},
-		"id not uuid":     {procurement.SearchQuery{Keyword: "x"}, "5:nope"},
-		"zero id":         {procurement.SearchQuery{Keyword: "x"}, procurement.SearchCursor("5:" + uuid.Nil().String())},
+		"neither":         {SearchQuery{}, ""},
+		"blank keyword":   {SearchQuery{Keyword: "  "}, ""},
+		"both":            {SearchQuery{CategoryID: searchUUID(1), Keyword: "x"}, ""},
+		"no separator":    {SearchQuery{Keyword: "x"}, "garbage"},
+		"key not integer": {SearchQuery{Keyword: "x"}, SearchCursor("k:" + searchUUID(1).String())},
+		"id not uuid":     {SearchQuery{Keyword: "x"}, "5:nope"},
+		"zero id":         {SearchQuery{Keyword: "x"}, SearchCursor("5:" + uuid.Nil().String())},
 	} {
 		if _, err := s.Page(context.Background(), c.q, c.cursor); err == nil {
 			t.Errorf("%s：該被拒絕", name)
@@ -170,7 +169,7 @@ func TestProductSearchReturnsTheCatalogError(t *testing.T) {
 	boom := errors.New("down")
 	f := newFakeCatalog(1)
 	f.err = boom
-	if _, err := searcherOf(f).Page(context.Background(), procurement.SearchQuery{Keyword: "x"}, ""); !errors.Is(err, boom) {
+	if _, err := searcherOf(f).Page(context.Background(), SearchQuery{Keyword: "x"}, ""); !errors.Is(err, boom) {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -184,7 +183,7 @@ func (f fakeCategories) Categories(context.Context) ([]catalog.Category, error) 
 
 func TestTaxonomyMapsCatalogCategoriesToNodes(t *testing.T) {
 	root, leaf := searchUUID(1), searchUUID(2)
-	nodes, err := taxonomy{fakeCategories{cats: []catalog.Category{
+	nodes, err := catalogTaxonomy{fakeCategories{cats: []catalog.Category{
 		{ID: root, NameZhTW: "水果", NameEn: "Fruit"},
 		{ID: leaf, ParentID: &root, NameZhTW: "蘋果", NameEn: "Apple"},
 	}}}.CategoryTree(context.Background())
@@ -198,7 +197,7 @@ func TestTaxonomyMapsCatalogCategoriesToNodes(t *testing.T) {
 		t.Errorf("葉：%+v", nodes[1])
 	}
 	boom := errors.New("down")
-	if _, err := (taxonomy{fakeCategories{err: boom}}).CategoryTree(context.Background()); !errors.Is(err, boom) {
+	if _, err := (catalogTaxonomy{fakeCategories{err: boom}}).CategoryTree(context.Background()); !errors.Is(err, boom) {
 		t.Fatalf("err = %v", err)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -284,19 +285,19 @@ func TestCursorBelowRetainedRangeIsExpiredAndAheadIsRejected(t *testing.T) {
 	w := run.Watcher{DB: d, Hub: run.NewHub(d, run.MaxSubscriptions, discard()), Window: time.Minute}
 	send := func(run.Event) error { return nil }
 	for _, c := range []string{"", "1", "2"} {
-		if reason, kind := reasonOf(w.Watch(ctx, 1, old, c, send)); kind != apperr.KindFailedPrecondition || reason != apperr.ReasonReplayCursorExpired {
+		if reason, kind := reasonOf(watch(w, ctx, 1, old, c, send)); kind != apperr.KindFailedPrecondition || reason != apperr.ReasonReplayCursorExpired {
 			t.Fatalf("cursor %q：要 REPLAY_CURSOR_EXPIRED，實際 %v %v", c, kind, reason)
 		}
 	}
-	if reason, kind := reasonOf(w.Watch(ctx, 1, recent, "4", send)); kind != apperr.KindFailedPrecondition || reason != apperr.ReasonReplayCursorAhead {
+	if reason, kind := reasonOf(watch(w, ctx, 1, recent, "4", send)); kind != apperr.KindFailedPrecondition || reason != apperr.ReasonReplayCursorAhead {
 		t.Fatalf("要 REPLAY_CURSOR_AHEAD，實際 %v %v", kind, reason)
 	}
 	var got []int64
 	collect := func(e run.Event) error { got = append(got, e.Seq); return nil }
-	if err := w.Watch(ctx, 1, recent, "1", collect); err != nil || len(got) != 2 || got[0] != 2 || got[1] != 3 {
+	if err := watch(w, ctx, 1, recent, "1", collect); err != nil || len(got) != 2 || got[0] != 2 || got[1] != 3 {
 		t.Fatalf("從 cursor 1 接續要送 2、3：%v %v", got, err)
 	}
-	if _, kind := reasonOf(w.Watch(ctx, 2, recent, "", collect)); kind != apperr.KindNotFound {
+	if _, kind := reasonOf(watch(w, ctx, 2, recent, "", collect)); kind != apperr.KindNotFound {
 		t.Fatalf("別人的 run 要 NOT_FOUND，實際 %v", kind)
 	}
 }
@@ -314,15 +315,15 @@ func TestWatchFollowsLiveEventsUntilTheTerminalEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	var mu sync.Mutex
-	var types []string
+	var seqs []int64
 	first := make(chan struct{})
 	var once sync.Once
 	done := make(chan error, 1)
 	w := run.Watcher{DB: d, Hub: hub, Window: time.Minute}
 	go func() {
-		done <- w.Watch(ctx, 1, id, "", func(e run.Event) error {
+		done <- watch(w, ctx, 1, id, "", func(e run.Event) error {
 			mu.Lock()
-			types = append(types, e.Type)
+			seqs = append(seqs, e.Seq)
 			mu.Unlock()
 			once.Do(func() { close(first) })
 			return nil
@@ -344,6 +345,12 @@ func TestWatchFollowsLiveEventsUntilTheTerminalEvent(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
+	types := make([]string, len(seqs))
+	for i, seq := range seqs {
+		if err := d.Pool().QueryRow(ctx, `SELECT event_type FROM procurement.agent_run_events WHERE run_id = $1 AND seq = $2`, id, seq).Scan(&types[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
 	want := []string{run.EventRunAccepted, "text", run.EventFinished}
 	if len(types) != len(want) {
 		t.Fatalf("事件 = %v，要 %v", types, want)
@@ -372,7 +379,7 @@ func TestWatchRejectsSubscriptionsOverTheCap(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_ = w.Watch(ctx, 1, id, "", func(run.Event) error { return nil })
+			_ = watch(w, ctx, 1, id, "", func(run.Event) error { return nil })
 		}()
 	}
 	for hub.Count() < capN {
@@ -381,7 +388,7 @@ func TestWatchRejectsSubscriptionsOverTheCap(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	if _, kind := reasonOf(w.Watch(ctx, 1, id, "", func(run.Event) error { return nil })); kind != apperr.KindResourceExhausted {
+	if _, kind := reasonOf(watch(w, ctx, 1, id, "", func(run.Event) error { return nil })); kind != apperr.KindResourceExhausted {
 		t.Fatalf("超過上限的新訂閱要 RESOURCE_EXHAUSTED，實際 %v", kind)
 	}
 	cancel()
@@ -471,7 +478,7 @@ func TestRewatchingAnEndedRunFromTheLastCursorReturnsImmediately(t *testing.T) {
 	r, _ := store.New(d.Conn(ctx)).GetRun(ctx, id)
 	w := run.Watcher{DB: d, Hub: hub, Window: time.Hour}
 	var sent int
-	if err := w.Watch(ctx, 1, id, run.Cursor(r.LastEventSeq), func(run.Event) error { sent++; return nil }); err != nil {
+	if err := watch(w, ctx, 1, id, run.Cursor(r.LastEventSeq), func(run.Event) error { sent++; return nil }); err != nil {
 		t.Fatalf("Watch：%v（串流視窗是一小時，ctx 30 秒：卡住就會是逾時）", err)
 	}
 	if sent != 0 || ctx.Err() != nil {
@@ -516,5 +523,40 @@ func TestSubmitWritesTheConversationIDInRunAccepted(t *testing.T) {
 	var got string
 	if err := d.Pool().QueryRow(ctx, `SELECT payload->'run_accepted'->>'conversationId' FROM procurement.agent_run_events WHERE run_id = $1 AND seq = 1`, id).Scan(&got); err != nil || got != conv.String() {
 		t.Fatalf("conversationId = %q, %v", got, err)
+	}
+}
+
+func watch(w run.Watcher, ctx context.Context, buyerID int64, runID uuid.UUID, cursor string, send func(run.Event) error) error {
+	s, err := w.Open(ctx, buyerID, runID, cursor)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	for {
+		d, err := s.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		seq, err := strconv.ParseInt(d.Cursor, 10, 64)
+		if err != nil {
+			return err
+		}
+		if err := send(run.Event{Seq: seq, Payload: d.Payload, OccurredAt: d.OccurredAt}); err != nil {
+			return err
+		}
+	}
+}
+
+func TestOpenRefusesAnotherBuyersRunBeforeReturningAStream(t *testing.T) {
+	d, ctx := newDB(t), context.Background()
+	runID := seedRun(ctx, t, d, seedRequest(ctx, t, d, 1), 1, "RUNNING", nil)
+	hub := run.NewHub(d, run.MaxSubscriptions, discard())
+	w := run.Watcher{DB: d, Hub: hub, Window: time.Minute}
+	s, err := w.Open(ctx, 2, runID, "")
+	if _, kind := reasonOf(err); kind != apperr.KindNotFound || s != nil || hub.Count() != 0 {
+		t.Fatalf("別人的 run：s = %v err = %v 訂閱數 = %d", s, err, hub.Count())
 	}
 }

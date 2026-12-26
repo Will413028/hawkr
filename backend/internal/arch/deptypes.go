@@ -91,12 +91,7 @@ var DependencyTypeExceptions = []DependencyException{
 	{Module: "seller", Field: "ProductStores", Type: modulesPath + "seller/internal/views.ProductStores", Reason: "步驟 9 消除"},
 }
 
-var PlatformModules = []string{"preservation", "contentmatch", "fcm", "resend"}
-
-var UnconvertedModules = []string{
-	"assistant", "imageai",
-	"procurement",
-}
+var PlatformModules = []string{"preservation", "contentmatch", "fcm", "resend", "llm"}
 
 var TestPortsUsers = []string{
 	"internal/app/accountsuspension_integration_test.go",
@@ -106,7 +101,11 @@ var TestPortsUsers = []string{
 	"internal/app/dev_seed_integration_test.go",
 	"internal/app/module_events_lockorder_integration_test.go",
 	"internal/app/offboarding_lockorder_integration_test.go",
+	"internal/app/order_data_cleared_integration_test.go",
+	"internal/app/quote_acceptance_integration_test.go",
+	"internal/httpapi/assistant/app_integration_test.go",
 	"internal/httpapi/buyer/buyer_integration_test.go",
+	"internal/httpapi/buyerprocurement/e2e_integration_test.go",
 	"internal/httpapi/cart/characterization/monolith_integration_test.go",
 	"internal/httpapi/catalog/catalogtest/catalogtest.go",
 	"internal/httpapi/catalog/characterization/monolith_integration_test.go",
@@ -135,6 +134,8 @@ var TestPortsUsers = []string{
 	"internal/modules/discovery/discovery_integration_test.go",
 	"internal/modules/im/fixture_integration_test.go",
 	"internal/modules/im/realtime_helpers_integration_test.go",
+	"internal/modules/imageai/admin_integration_test.go",
+	"internal/modules/imageai/imageai_integration_test.go",
 	"internal/modules/moderation/fixture_integration_test.go",
 	"internal/modules/offboarding/offboarding_integration_test.go",
 	"internal/modules/ordering/checkout_integration_test.go",
@@ -143,6 +144,11 @@ var TestPortsUsers = []string{
 	"internal/modules/payment/earnings_reads_integration_test.go",
 	"internal/modules/payment/payment_integration_test.go",
 	"internal/modules/payment/settlement_river_integration_test.go",
+	"internal/modules/procurement/delivery_area_integration_test.go",
+	"internal/modules/procurement/erasure_integration_test.go",
+	"internal/modules/procurement/procurement_integration_test.go",
+	"internal/modules/procurement/read_integration_test.go",
+	"internal/modules/procurement/runtime_integration_test.go",
 	"internal/modules/review/fixture_integration_test.go",
 	"internal/modules/seller/kyc_integration_test.go",
 	"internal/modules/seller/seller_integration_test.go",
@@ -621,27 +627,6 @@ func (w *typeWalk) moduleObject(n *types.Named) bool {
 	return inModule && len(exportedMethods(types.NewPointer(n))) > 0
 }
 
-func CheckConversionList(violations map[string][]string, unconverted []string) []string {
-	var problems []string
-	for _, m := range slices.Sorted(maps.Keys(violations)) {
-		listed := slices.Contains(unconverted, m)
-		switch {
-		case !listed && len(violations[m]) > 0:
-			for _, v := range violations[m] {
-				problems = append(problems, fmt.Sprintf("模組 %s 不符合型別允許清單：%s", m, v))
-			}
-		case listed && len(violations[m]) == 0:
-			problems = append(problems, fmt.Sprintf("模組 %s 已經符合型別允許清單，從 UnconvertedModules 移除", m))
-		}
-	}
-	for _, m := range unconverted {
-		if _, ok := violations[m]; !ok {
-			problems = append(problems, fmt.Sprintf("UnconvertedModules 的 %s 沒有模組目錄，移除", m))
-		}
-	}
-	return problems
-}
-
 func CheckAllowedTypesUsed(allowed []AllowedType, used map[string]bool) []string {
 	var problems []string
 	for _, a := range allowed {
@@ -948,12 +933,9 @@ func PublishedViewRefs(root string, modules []string) (map[string]map[string]boo
 	return out, nil
 }
 
-func CheckUnusedEdges(deps map[string][]string, imports, views map[string]map[string]bool, unconverted []string) []string {
+func CheckUnusedEdges(deps map[string][]string, imports, views map[string]map[string]bool) []string {
 	var problems []string
 	for _, from := range slices.Sorted(maps.Keys(deps)) {
-		if slices.Contains(unconverted, from) {
-			continue
-		}
 		for _, to := range deps[from] {
 			if !imports[from][to] && !views[from][to] {
 				problems = append(problems, fmt.Sprintf("依賴表的 %s → %s 沒有正式程式的 import 或 pub_* 查詢在用，從 internal/arch/modules.go 移除", from, to))

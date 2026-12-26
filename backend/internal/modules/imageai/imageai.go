@@ -4,7 +4,6 @@ import (
 	"context"
 	"embed"
 	"io/fs"
-	"log/slog"
 	"time"
 	"uuid"
 
@@ -17,8 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
-	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -87,32 +84,6 @@ func ReadConfig(e *config.Env) Config {
 	return Config{MaxConcurrent: n}
 }
 
-type Deps struct {
-	DB  *db.DB
-	Now func() time.Time
-
-	Seller StoreGuard
-
-	Images llm.ImageGenerator
-	Log    *slog.Logger
-
-	MaxConcurrent int
-
-	Stores StoreReader
-
-	Media model.Media
-
-	NewID func() uuid.UUID
-}
-
-type StoreReader interface {
-	Store(ctx context.Context, storeID int64) (seller.Store, error)
-}
-
-type StoreGuard interface {
-	LockNotRetired(ctx context.Context, storeID int64) error
-}
-
 type Module struct {
 	quota     *quota.Service
 	limiter   *limit.Limiter
@@ -122,6 +93,18 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
+	switch {
+	case d.Seller == nil:
+		panic("imageai.New：Deps.Seller 必填")
+	case d.Media == nil:
+		panic("imageai.New：Deps.Media 必填")
+	case !d.Images.Configured():
+		panic("imageai.New：Deps.Images 必填")
+	}
+	return newModule(portsOf(d))
+}
+
+func newModule(d ports) *Module {
 	n := d.MaxConcurrent
 	if n == 0 {
 		n = model.DefaultMaxConcurrent
@@ -148,8 +131,8 @@ func New(d Deps) *Module {
 }
 
 type adminStores struct {
-	read  StoreReader
-	guard StoreGuard
+	read  storeReader
+	guard storeGuard
 }
 
 func (a adminStores) Exists(ctx context.Context, storeID int64) error {

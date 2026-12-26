@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/modules/procurement/procurementtest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -56,6 +58,7 @@ type fakeModule struct {
 	rewinds   []procurement.RewindInput
 	directErr error
 	events    []procurement.RunEvent
+	opened    *procurement.RunStream
 	snapshot  procurement.RuntimeSnapshot
 	outcome   procurement.CancelRunOutcome
 
@@ -83,16 +86,12 @@ func (f *fakeModule) SubmitTurn(_ context.Context, in procurement.SubmitTurnInpu
 	return procurement.TurnSubmitted{RequestID: ownedRun, ConversationID: ownedRun, RunID: ownedRun}, nil
 }
 
-func (f *fakeModule) WatchRun(_ context.Context, buyer int64, runID uuid.UUID, _ string, send func(procurement.RunEvent) error) error {
+func (f *fakeModule) WatchRun(_ context.Context, buyer int64, runID uuid.UUID, _ string) (*procurement.RunStream, error) {
 	if buyer != buyerID || runID != ownedRun {
-		return apperr.DeveloperOnly(apperr.KindNotFound, "run not found")
+		return nil, apperr.DeveloperOnly(apperr.KindNotFound, "run not found")
 	}
-	for _, e := range f.events {
-		if err := send(e); err != nil {
-			return err
-		}
-	}
-	return nil
+	f.opened = procurementtest.RunStream(f.events, nil)
+	return f.opened, nil
 }
 
 func (f *fakeModule) CancelRun(_ context.Context, buyer int64, runID uuid.UUID) (procurement.CancelRunOutcome, error) {
@@ -377,6 +376,27 @@ func TestWatchRunConvertsPayloadsAndEndsWithFinished(t *testing.T) {
 	f := got[1].GetFinished()
 	if f.GetStatus() != pb.RunStatus_RUN_STATUS_FAILED || f.GetFailureReason() != pb.RunFailureReason_RUN_FAILURE_REASON_MODEL_UNAVAILABLE || got[1].GetCursor() != "2" {
 		t.Errorf("finished = %v", got[1])
+	}
+}
+
+func TestWatchRunClosesTheStreamWhenAnEventCannotBeSent(t *testing.T) {
+	m := &fakeModule{events: []procurement.RunEvent{
+		{Cursor: "1", Payload: []byte(`nope`)},
+		{Cursor: "2", Payload: []byte(`{"runAccepted":{"runId":"r","conversationId":"c"}}`)},
+	}}
+	c := setup(t, m)
+	st, err := c.WatchRun(t.Context(), as(connect.NewRequest(&pb.WatchRunRequest{RunId: ownedRun.String()}), accountID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for st.Receive() {
+		t.Errorf("無法轉換的事件之後不能再送：%v", st.Msg())
+	}
+	if st.Err() == nil {
+		t.Error("事件無法送出時要回錯誤")
+	}
+	if e, err := m.opened.Next(); !errors.Is(err, io.EOF) {
+		t.Errorf("串流沒有關閉，還讀得到 %q、%v", e.Cursor, err)
 	}
 }
 

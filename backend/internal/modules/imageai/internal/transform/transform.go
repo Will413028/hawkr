@@ -40,12 +40,16 @@ type Guard interface {
 
 type Tx func(ctx context.Context, fn func(ctx context.Context) error) error
 
+type Generator interface {
+	GenerateImage(ctx context.Context, req llm.ImageRequest) (llm.ImageResult, error)
+}
+
 type Deps struct {
 	Slots     Slots
 	Quota     Quota
 	Guard     Guard
 	Tx        Tx
-	Generator llm.ImageGenerator
+	Generator Generator
 	Log       *slog.Logger
 }
 

@@ -6,12 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log/slog"
-	"reflect"
 	"time"
 
-	"github.com/riverqueue/river"
 	"uuid"
+
+	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
@@ -20,7 +19,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/extract"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"
-	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/refimage"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/resolver"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/rfq"
@@ -31,10 +29,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/llm"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -53,75 +47,9 @@ const Schema = "procurement"
 
 type BuyerDeleted = buyer.BuyerDeleted
 
-type SellerStores interface {
-	ExposableStores(ctx context.Context, storeIDs []int64) ([]seller.ExposableStore, error)
-	StoresBlockingBuyer(ctx context.Context, buyerID int64, storeIDs []int64) (map[int64]bool, error)
-}
-
-type SellerModule interface {
-	SellerStores
-	SellerStoreGuard
-}
-
-type Deps struct {
-	DB     *db.DB
-	Now    func() time.Time
-	Logger *slog.Logger
-
-	Sellers SellerStores
-
-	Search ProductSearcher
-
-	Jobs JobQueue
-
-	Enqueuer jobs.Enqueuer
-
-	Executors map[string]Executor
-
-	LLM llm.Model
-
-	Taxonomy TaxonomyReader
-
-	Entitlements EntitlementReader
-
-	Limits run.Limits
-
-	Orders OrderModule
-	Buyers BuyerGuard
-
-	Stores SellerStoreGuard
-
-	Events *events.Bus
-
-	Media MediaAssets
-
-	Parties preservation.PartyAccounts
-}
-
-type MediaAssets = refimage.Media
-
-type BuyerGuard interface {
-	quote.Buyers
-	turn.Buyers
-}
-
-type OrderModule interface {
-	quote.Orders
-	retention.Orders
-}
-
 const AcceptanceSweepPageSize = retention.SweepPageSize
 
-type SellerStoreGuard interface {
-	sellerside.Stores
-	quote.Stores
-}
-
-type EntitlementReader interface {
-	Entitlement(ctx context.Context, buyerID int64) (buyer.Entitlement, error)
-}
-
-type quotaOf struct{ r EntitlementReader }
+type quotaOf struct{ r entitlementReader }
 
 func (q quotaOf) TurnQuota(ctx context.Context, buyerID int64) (turn.Quota, error) {
 	e, err := q.r.Entitlement(ctx, buyerID)
@@ -156,8 +84,6 @@ func asOpenBuyer[T any](ctx context.Context, m *Module, buyerID int64, fn func(c
 	return out, err
 }
 
-type ProductSearcher = candidate.Searcher
-
 type (
 	SearchQuery = candidate.Query
 
@@ -168,13 +94,7 @@ type (
 	SearchHit = candidate.Hit
 )
 
-type TaxonomyReader = resolver.TaxonomyReader
-
 type TaxonomyNode = resolver.Node
-
-type JobQueue = run.JobQueue
-
-type Executor = run.Executor
 
 type Module struct {
 	retention  *retention.Service
@@ -202,18 +122,21 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	switch {
-	case d.DB == nil:
-		panic("procurement.New：Deps.DB 必填")
-	case d.Now == nil:
-		panic("procurement.New：Deps.Now 必填")
-	case d.Logger == nil:
-		panic("procurement.New：Deps.Logger 必填")
-	case d.Events == nil:
-		panic("procurement.New：Deps.Events 必填")
-	case d.Media == nil:
-		panic("procurement.New：Deps.Media 必填")
-	}
+	d.validate()
+	return newModule(portsOf(d))
+}
+
+func NewWorker(d WorkerDeps) *Module {
+	d.validate()
+	return newModule(workerPortsOf(d))
+}
+
+func NewSubscriber(d SubscriberDeps) *Module {
+	d.validate()
+	return newModule(subscriberPortsOf(d))
+}
+
+func newModule(d ports) *Module {
 	ledger := run.Ledger{DB: d.DB, Now: d.Now}
 	var rs *resolver.Resolver
 	if d.Taxonomy != nil {
@@ -225,7 +148,7 @@ func New(d Deps) *Module {
 		quota = quotaOf{d.Entitlements}
 	}
 	var buyers turn.Buyers = noBuyers{}
-	if !isNil(d.Buyers) {
+	if d.Buyers != nil {
 		buyers = d.Buyers
 	}
 	m := &Module{
@@ -251,7 +174,7 @@ func New(d Deps) *Module {
 	m.convs = conversation.Service{DB: d.DB, Now: d.Now, Retention: m.retention}
 	m.candidates = search.Reader{DB: d.DB}
 	m.rfq = rfq.Service{DB: d.DB, Now: d.Now, Events: d.Events}
-	if !isNil(d.Sellers) {
+	if d.Sellers != nil {
 		m.rfq.Blocks, m.rfq.Open = blockingStores{d.Sellers}, openStores{d.Sellers}
 	}
 	m.quotes = quote.Service{DB: d.DB, Now: d.Now, Buyers: d.Buyers, Stores: d.Stores, Orders: d.Orders}
@@ -259,30 +182,19 @@ func New(d Deps) *Module {
 	return m
 }
 
-func isNil(v any) bool {
-	if v == nil {
-		return true
-	}
-	rv := reflect.ValueOf(v)
-	if k := rv.Kind(); k == reflect.Pointer || k == reflect.Map || k == reflect.Slice || k == reflect.Func || k == reflect.Interface || k == reflect.Chan {
-		return rv.IsNil()
-	}
-	return false
-}
-
-func executors(d Deps, ledger run.Ledger, rs *resolver.Resolver) map[string]Executor {
+func executors(d ports, ledger run.Ledger, rs *resolver.Resolver) map[string]run.Executor {
 	hasLLM := d.LLM.LLM() != nil
 	switch {
 	case hasLLM && d.Taxonomy == nil:
 		panic("procurement.New：Deps.LLM 要與 Deps.Taxonomy 一起給")
-	case d.Search != nil && isNil(d.Sellers):
+	case d.Search != nil && d.Sellers == nil:
 		panic("procurement.New：Deps.Search 要與 Deps.Sellers 一起給")
 	case d.Search != nil && d.Taxonomy == nil:
 		panic("procurement.New：Deps.Search 要與 Deps.Taxonomy 一起給")
 	case d.Taxonomy == nil:
 		return d.Executors
 	}
-	out := make(map[string]Executor, len(d.Executors)+3)
+	out := make(map[string]run.Executor, len(d.Executors)+3)
 	for k, v := range d.Executors {
 		out[k] = v
 	}
@@ -339,7 +251,7 @@ func (m *Module) OnOrderPersonalDataCleared(ctx context.Context, e ordering.Orde
 	return m.retention.OnOrderPersonalDataCleared(ctx, e.QuoteAcceptanceID)
 }
 
-type openStores struct{ sellers SellerStores }
+type openStores struct{ sellers sellerStores }
 
 var _ candidate.OpenStores = openStores{}
 
@@ -358,7 +270,7 @@ func (o openStores) OpenStoreIDs(ctx context.Context, storeIDs []int64) (map[int
 	return out, nil
 }
 
-type blockingStores struct{ sellers SellerStores }
+type blockingStores struct{ sellers sellerStores }
 
 var _ candidate.BlockedStores = blockingStores{}
 
@@ -462,16 +374,12 @@ func (m *Module) CancelRun(ctx context.Context, buyerID int64, runID uuid.UUID) 
 	return m.canceller.Cancel(ctx, buyerID, runID)
 }
 
-type RunEvent struct {
-	Cursor     string
-	Payload    []byte
-	OccurredAt time.Time
-}
+type RunEvent = run.Delivery
 
-func (m *Module) WatchRun(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string, send func(RunEvent) error) error {
-	return m.watcher.Watch(ctx, buyerID, runID, cursor, func(e run.Event) error {
-		return send(RunEvent{Cursor: run.Cursor(e.Seq), Payload: e.Payload, OccurredAt: e.OccurredAt})
-	})
+type RunStream = run.Stream
+
+func (m *Module) WatchRun(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string) (*RunStream, error) {
+	return m.watcher.Open(ctx, buyerID, runID, cursor)
 }
 
 type (

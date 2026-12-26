@@ -51,7 +51,7 @@ func imageModel(t *testing.T, url string) ImageModel {
 
 func TestImageModelReturnsImageFinishAndBlockReasons(t *testing.T) {
 	var sent []byte
-	res, err := imageModel(t, stub(t, imageBody(), &sent)).Generator().GenerateImage(context.Background(), ImageRequest{Image: []byte("src"), MimeType: "image/jpeg", Prompt: "clean"})
+	res, err := imageModel(t, stub(t, imageBody(), &sent)).GenerateImage(context.Background(), ImageRequest{Image: []byte("src"), MimeType: "image/jpeg", Prompt: "clean"})
 	if err != nil || string(res.Image) != string(png) || res.MimeType != "image/png" || res.FinishReason != "STOP" {
 		t.Fatalf("res = %+v err = %v", res, err)
 	}
@@ -60,11 +60,11 @@ func TestImageModelReturnsImageFinishAndBlockReasons(t *testing.T) {
 			t.Errorf("request body 缺 %s：%s", want, sent)
 		}
 	}
-	res, err = imageModel(t, stub(t, finishSafetyBody, nil)).Generator().GenerateImage(context.Background(), ImageRequest{})
+	res, err = imageModel(t, stub(t, finishSafetyBody, nil)).GenerateImage(context.Background(), ImageRequest{})
 	if err != nil || len(res.Image) != 0 || res.FinishReason != "IMAGE_SAFETY" {
 		t.Fatalf("finish：%+v %v", res, err)
 	}
-	res, err = imageModel(t, stub(t, blockedBody, nil)).Generator().GenerateImage(context.Background(), ImageRequest{})
+	res, err = imageModel(t, stub(t, blockedBody, nil)).GenerateImage(context.Background(), ImageRequest{})
 	if err != nil || len(res.Image) != 0 || res.BlockReason != "PROHIBITED_CONTENT" {
 		t.Fatalf("block：%+v %v", res, err)
 	}
@@ -101,11 +101,11 @@ func TestImageDefaultsAndDisabledStates(t *testing.T) {
 		"explicit without key": {Config{Models: map[Role]string{ImageAI: GeminiImage}}, StatusMisconfigured},
 	} {
 		m := NewImage(tc.cfg, quiet())
-		if m.Enabled() || m.Status() != tc.want || m.Generator() == nil || m.Name() != "" {
+		if m.Enabled() || m.Status() != tc.want || !m.Configured() || m.Name() != "" {
 			t.Errorf("%s：%+v", name, m)
 			continue
 		}
-		_, err := m.Generator().GenerateImage(context.Background(), ImageRequest{})
+		_, err := m.GenerateImage(context.Background(), ImageRequest{})
 		if !errors.Is(err, ErrImageDisabled) || apperr.KindOf(err) != apperr.KindUnavailable {
 			t.Errorf("%s：停用的圖片模型回 %v", name, err)
 		}
@@ -132,10 +132,10 @@ func (h hangingGenerator) GenerateImage(ctx context.Context, _ ImageRequest) (Im
 
 func TestImageGeneratorIsBoundedByADeadline(t *testing.T) {
 	g := hangingGenerator{gotDeadline: make(chan bool, 1)}
-	m := NewImageModel(g, "fake").withTimeout(20 * time.Millisecond)
+	m := (ImageModel{gen: g, name: "fake", status: StatusEnabled}).withTimeout(20 * time.Millisecond)
 	done := make(chan error, 1)
 	go func() {
-		_, err := m.Generator().GenerateImage(context.Background(), ImageRequest{})
+		_, err := m.GenerateImage(context.Background(), ImageRequest{})
 		done <- err
 	}()
 	select {
@@ -152,8 +152,8 @@ func TestImageGeneratorIsBoundedByADeadline(t *testing.T) {
 }
 
 func TestImageGeneratorDefaultDeadlineIsImageCallTimeout(t *testing.T) {
-	b, ok := NewImageModel(hangingGenerator{}, "fake").Generator().(boundedImage)
-	if !ok || b.timeout != imageCallTimeout {
+	b := ImageModel{gen: hangingGenerator{}}.bounded()
+	if b.timeout != imageCallTimeout {
 		t.Fatalf("generator = %+v", b)
 	}
 }

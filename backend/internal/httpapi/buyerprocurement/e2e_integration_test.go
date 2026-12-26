@@ -5,21 +5,18 @@ package buyerprocurement
 import (
 	"context"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"io"
-	"iter"
 	"log/slog"
-	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"uuid"
 
 	"connectrpc.com/connect"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
-	adkmodel "google.golang.org/adk/v2/model"
-	"google.golang.org/genai"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
@@ -37,33 +34,6 @@ import (
 var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
-
-type stubLLM struct {
-	reply   func(call int) string
-	block   bool
-	started chan struct{}
-	calls   atomic.Int32
-}
-
-func (*stubLLM) Name() string { return "stub" }
-
-func (*stubLLM) Capabilities() adkmodel.Capabilities { return adkmodel.Capabilities{} }
-
-func (l *stubLLM) GenerateContent(ctx context.Context, _ *adkmodel.LLMRequest, _ bool) iter.Seq2[*adkmodel.LLMResponse, error] {
-	n := int(l.calls.Add(1))
-	return func(yield func(*adkmodel.LLMResponse, error) bool) {
-		if l.block {
-			select {
-			case l.started <- struct{}{}:
-			default:
-			}
-			<-ctx.Done()
-			yield(nil, ctx.Err())
-			return
-		}
-		yield(&adkmodel.LLMResponse{Content: genai.NewContentFromText(l.reply(n), genai.RoleModel), FinishReason: genai.FinishReasonStop}, nil)
-	}
-}
 
 type taxonomy struct{}
 
@@ -126,13 +96,13 @@ func (l *lateQueue) CancelJob(ctx context.Context, id int64) (rivertype.JobState
 	return l.q.CancelJob(ctx, id)
 }
 
-func newClient(t *testing.T, l *stubLLM) procurementv1alpha1connect.BuyerProcurementAppServiceClient {
+func newClient(t *testing.T, l *llm.Fake) procurementv1alpha1connect.BuyerProcurementAppServiceClient {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "procurement", Dir: procurement.Migrations()}), testdb.Jobs())
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	lq := &lateQueue{}
-	m := procurement.New(procurement.Deps{
-		Parties: partyfixture.DB(d), DB: d, Now: time.Now, Logger: log, Jobs: lq, LLM: llm.NewModel(l, "stub", llm.Gemini), Taxonomy: taxonomy{},
+	m := procurement.NewWithPorts(procurement.Ports{
+		Parties: partyfixture.DB(d), DB: d, Now: time.Now, Logger: log, Jobs: lq, LLM: llm.NewFakeModel(l), Taxonomy: taxonomy{},
 		Search: products{}, Sellers: stores{}, Entitlements: entitlements{}, Events: events.NewBus(), Media: mediatest.NewFake(), Buyers: openBuyers{},
 	})
 	workers := river.NewWorkers()
@@ -212,7 +182,7 @@ func snapshot(t *testing.T, c procurementv1alpha1connect.BuyerProcurementAppServ
 }
 
 func TestSubmitTurnThenWatchRunFinishesAndTheSnapshotReflectsIt(t *testing.T) {
-	c := newClient(t, &stubLLM{reply: func(int) string { return ready }})
+	c := newClient(t, llm.NewFake().Reply(ready))
 	sub := submit(t, c, "", cid1)
 	if sub.GetRequestId() == "" || sub.GetConversationId() == "" || sub.GetRunId() == "" {
 		t.Fatalf("SubmitTurn = %v", sub)
@@ -332,7 +302,7 @@ func watchUntilTurnResult(t *testing.T, c procurementv1alpha1connect.BuyerProcur
 }
 
 func TestResumeRunAnswersTheClarificationThenWatchRunFinishes(t *testing.T) {
-	c := newClient(t, &stubLLM{reply: func(int) string { return ambigous }})
+	c := newClient(t, llm.NewFake().Reply(ambigous))
 	sub := submit(t, c, "", cid1)
 	asked := watchUntilTurnResult(t, c, sub.GetRunId(), accountID)
 	if asked == nil || asked.GetInterrupt().GetInterruptId() == "" || len(asked.GetQuestion().GetOptions()) == 0 {
@@ -384,11 +354,11 @@ func TestResumeRunAnswersTheClarificationThenWatchRunFinishes(t *testing.T) {
 }
 
 func TestCancelRunEndsTheStreamWithCancelled(t *testing.T) {
-	l := &stubLLM{block: true, started: make(chan struct{}, 1)}
+	l := llm.NewFake().Hang()
 	c := newClient(t, l)
 	sub := submit(t, c, "", cid1)
 	select {
-	case <-l.started:
+	case <-l.Started():
 	case <-time.After(60 * time.Second):
 		t.Fatal("run 沒有開始執行")
 	}
@@ -409,7 +379,7 @@ func TestCancelRunEndsTheStreamWithCancelled(t *testing.T) {
 }
 
 func TestSubmitTurnRejectsMessagesAndUnknownRequestsBeforeAnyRun(t *testing.T) {
-	c := newClient(t, &stubLLM{reply: func(int) string { return ready }})
+	c := newClient(t, llm.NewFake().Reply(ready))
 	long := make([]rune, 2001)
 	for i := range long {
 		long[i] = '蘋'
@@ -436,7 +406,7 @@ func TestSubmitTurnRejectsMessagesAndUnknownRequestsBeforeAnyRun(t *testing.T) {
 }
 
 func TestFollowUpSubmitTurnWithTheReturnedRequestIDSucceeds(t *testing.T) {
-	c := newClient(t, &stubLLM{reply: func(int) string { return ready }})
+	c := newClient(t, llm.NewFake().Reply(ready))
 	first := submit(t, c, "", cid1)
 	if f := finished(t, watch(t, c, first.GetRunId(), accountID)); f.GetStatus() != pb.RunStatus_RUN_STATUS_SUCCEEDED {
 		t.Fatalf("第一輪 finished = %v", f)

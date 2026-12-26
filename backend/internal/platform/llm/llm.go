@@ -173,10 +173,6 @@ func New(role Role, cfg Config, log *slog.Logger) Model {
 	return build(role, cfg, log, "")
 }
 
-func NewModel(l model.LLM, name string, provider Provider) Model {
-	return Model{llm: l, name: name, provider: provider, status: StatusEnabled}
-}
-
 func disabled(status Status) Model { return Model{llm: disabledLLM{}, status: status} }
 
 func build(role Role, cfg Config, log *slog.Logger, baseURLOverride string) Model {

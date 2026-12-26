@@ -12,10 +12,10 @@
     {
       "id": "adapter-drops-tracking-no",
       "stack": "go",
-      "file": "backend/internal/app/assistant.go",
+      "file": "backend/internal/modules/assistant/adapters.go",
       "old": "CarrierName: s.CarrierName, TrackingNo: s.TrackingNo,",
       "new": "CarrierName: s.CarrierName,",
-      "test": "internal/app ^TestAssistantOrdersFillsEveryFieldTheAssistantDeclares$",
+      "test": "internal/modules/assistant ^TestAssistantOrdersFillsEveryFieldTheAssistantDeclares$",
       "why": "轉接層漏接物流單號"
     },
     {
@@ -48,10 +48,10 @@
     {
       "id": "after-sale-older-wins",
       "stack": "go",
-      "file": "backend/internal/app/assistant.go",
+      "file": "backend/internal/modules/assistant/adapters.go",
       "old": "r.ReportedAt.After(latest.RequestedAt)",
       "new": "r.ReportedAt.Before(latest.RequestedAt)",
-      "test": "internal/app ^TestLatestAfterSaleIsTheMostRecentOfBothKinds$",
+      "test": "internal/modules/assistant ^TestLatestAfterSaleIsTheMostRecentOfBothKinds$",
       "why": "回報的不是最近一次售後"
     },
     {

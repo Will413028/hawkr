@@ -54,7 +54,7 @@ func newErasureFixture(t *testing.T) *erasureFixture {
 		testdb.Migrations(migrate.Module{Name: "procurement", Dir: Migrations()}),
 		testdb.Migrations(migrate.Module{Name: "preservation", Dir: preservation.Migrations()}))
 	f := &erasureFixture{t: t, d: d, jobs: &recordedJobs{}, media: mediatest.NewFake(), now: epoch.Add(time.Hour)}
-	f.m = New(Deps{
+	f.m = NewWithPorts(Ports{
 		DB: d, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: &fakeJobs{}, Enqueuer: f.jobs,
 		Events: events.NewBus(), Media: f.media, Parties: testParties(),
 	})

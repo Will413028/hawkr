@@ -19,24 +19,6 @@
       "why": "准許清單多放時鐘以外的函式"
     },
     {
-      "id": "unconverted-lists-a-conforming-module",
-      "stack": "go",
-      "file": "backend/internal/arch/deptypes.go",
-      "old": "\t\"procurement\",\n}",
-      "new": "\t\"procurement\", \"review\",\n}",
-      "test": "internal/arch ^TestModuleDependencyTypesAreOnTheAllowList$",
-      "why": "已符合的模組還列在未轉換清單"
-    },
-    {
-      "id": "unconverted-misses-a-module",
-      "stack": "go",
-      "file": "backend/internal/arch/deptypes.go",
-      "old": "\"assistant\", \"imageai\",",
-      "new": "\"imageai\",",
-      "test": "internal/arch ^TestModuleDependencyTypesAreOnTheAllowList$",
-      "why": "不符合的模組沒列在未轉換清單"
-    },
-    {
       "id": "test-ports-without-build-tag",
       "stack": "go",
       "file": "backend/internal/modules/catalog/testports.go",

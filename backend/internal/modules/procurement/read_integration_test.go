@@ -5,7 +5,6 @@ package procurement
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"io"
 	"log/slog"
 	"slices"
@@ -13,6 +12,10 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+
+	"github.com/riverqueue/river/rivertype"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
@@ -22,7 +25,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
-	"github.com/riverqueue/river/rivertype"
 )
 
 func wantKind(t *testing.T, what string, err error, kind apperr.Kind) {
@@ -373,7 +375,7 @@ func TestDeleteConversationCancelsRunsIsIdempotentAndKeepsPublishedRfqs(t *testi
 	ctx := context.Background()
 	d := newDB(t)
 	jobs := &cancelledJobs{}
-	m := New(Deps{Parties: partyfixture.DB(d), DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: jobs, Events: events.NewBus(), Media: mediatest.NewFake()})
+	m := NewWithPorts(Ports{Parties: partyfixture.DB(d), DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: jobs, Events: events.NewBus(), Media: mediatest.NewFake()})
 	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, true)
 	setJob(ctx, t, d, c.run, 1)
 	if err := m.DeleteConversation(ctx, 7, c.conversation); err != nil {

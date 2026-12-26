@@ -34,6 +34,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -601,11 +602,11 @@ ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 		push: fcm.NewFakeSender(fcm.NewFake(logger)), mail: resend.NewFakeSender(resend.NewFake(logger)), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
 	events.SubscribeNamed(bus, ordering.SellerOrdersChangedSubscriber, notificationModule.OnSellerOrdersChanged)
-	procurementDeps := procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, attachments, bus, logger)
-	procurementDeps.Enqueuer, procurementDeps.Parties = queue, accountParties(d)
-	procurementModule := procurement.New(procurementDeps)
+	ports := procurement.PortsOf(procurementServeDeps(d, queue, buyers, sellers, orderingModule, nil, bus, logger))
+	ports.Media = attachments
+	procurementModule := procurement.NewWithPorts(ports)
 	events.Subscribe(bus, orderingModule.OnStoreSuspended)
-	subscribeProcurement(bus, d, queue, queue, mediatest.NewFake(), logger)
+	subscribeProcurement(bus, procurementSubscriberWithMedia(d, bus, queue, mediatest.NewFake(), logger))
 	return quoteModules{accounts: accounts, buyers: buyers, sellers: sellers, ordering: orderingModule, procurement: procurementModule, media: attachments, bus: bus}
 }
 
@@ -614,4 +615,14 @@ func paymentSucceeded(orderNo string, amount int64) payment.PaymentChanged {
 		PaymentID: uuid.NewV7(), Status: payment.PaymentSucceeded, PaidAt: new(time.Now().UTC()),
 		Orders: []payment.PaymentOrderReceivable{{OrderNo: orderNo, Amount: amount, Currency: "TWD"}},
 	}
+}
+
+func procurementSubscriberWithMedia(d *db.DB, bus *events.Bus, queue *jobs.Client, med *mediatest.Fake, logger *slog.Logger) *procurement.Module {
+	ports := procurement.SubscriberPortsOf(procurement.SubscriberDeps{DB: d, Now: time.Now, Logger: logger, Events: bus, Jobs: queue})
+	ports.Media = med
+	return procurement.NewWithPorts(ports)
+}
+
+func accountParties(d *db.DB) preservation.PartyAccounts {
+	return preservation.PartyAccounts{Buyers: buyer.AccountLookup(d), Stores: seller.AccountLookup(d)}
 }

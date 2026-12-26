@@ -61,7 +61,7 @@ func builderTestOptions(t *testing.T) appOptions {
 	options.newLLMModel = func(role llm.Role, _ llm.Config, _ *slog.Logger) llm.Model {
 		return llm.New(role, llm.Config{}, logger)
 	}
-	options.newImageGenerator = func(llm.Config, *slog.Logger) llm.ImageGenerator { return llm.DisabledImage().Generator() }
+	options.newImageModel = func(llm.Config, *slog.Logger) llm.ImageModel { return llm.DisabledImage() }
 	options.listen = func(context.Context, string, string) (net.Listener, error) {
 		return nil, errors.New("builder attempted to open a listener")
 	}

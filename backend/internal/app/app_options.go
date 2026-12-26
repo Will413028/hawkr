@@ -15,16 +15,16 @@ import (
 )
 
 type appOptions struct {
-	env               *config.Env
-	logger            *slog.Logger
-	bus               *events.Bus
-	openDB            func(context.Context, db.Config) (*db.DB, error)
-	openMediaStore    func(media.StoreConfig) (*media.ObjectStore, error)
-	newImages         func(string) (rpc.Images, error)
-	newWebOrigin      func(string) (rpc.WebOrigin, error)
-	newLLMModel       func(llm.Role, llm.Config, *slog.Logger) llm.Model
-	newImageGenerator func(llm.Config, *slog.Logger) llm.ImageGenerator
-	listen            func(context.Context, string, string) (net.Listener, error)
+	env            *config.Env
+	logger         *slog.Logger
+	bus            *events.Bus
+	openDB         func(context.Context, db.Config) (*db.DB, error)
+	openMediaStore func(media.StoreConfig) (*media.ObjectStore, error)
+	newImages      func(string) (rpc.Images, error)
+	newWebOrigin   func(string) (rpc.WebOrigin, error)
+	newLLMModel    func(llm.Role, llm.Config, *slog.Logger) llm.Model
+	newImageModel  func(llm.Config, *slog.Logger) llm.ImageModel
+	listen         func(context.Context, string, string) (net.Listener, error)
 }
 
 func productionAppOptions(e *config.Env) appOptions {
@@ -35,9 +35,7 @@ func productionAppOptions(e *config.Env) appOptions {
 		newLLMModel: func(role llm.Role, cfg llm.Config, logger *slog.Logger) llm.Model {
 			return llm.New(role, cfg, logger)
 		},
-		newImageGenerator: func(cfg llm.Config, logger *slog.Logger) llm.ImageGenerator {
-			return llm.NewImage(cfg, logger).Generator()
-		},
+		newImageModel: llm.NewImage,
 		listen: func(ctx context.Context, network, address string) (net.Listener, error) {
 			return new(net.ListenConfig).Listen(ctx, network, address)
 		},
@@ -70,8 +68,8 @@ func (o appOptions) validate(role string) error {
 		if o.newWebOrigin == nil {
 			return errors.New("app: missing required option NewWebOrigin")
 		}
-		if o.newImageGenerator == nil {
-			return errors.New("app: missing required option NewImageGenerator")
+		if o.newImageModel == nil {
+			return errors.New("app: missing required option NewImageModel")
 		}
 		if o.listen == nil {
 			return errors.New("app: missing required option Listen")

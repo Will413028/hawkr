@@ -1,4 +1,4 @@
-package app
+package assistant
 
 import (
 	"context"
@@ -10,7 +10,6 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
@@ -53,9 +52,9 @@ func (fakeAssistantStores) StoreCards(context.Context, []int64) ([]seller.StoreC
 
 func TestAssistantOrdersTranslatesOrderNotFound(t *testing.T) {
 	notFound := fmt.Errorf("查詢：%w", ordering.ErrOrderNotFound)
-	_, err := assistantOrders{orders: fakeOrderReads{err: notFound}, stores: fakeAssistantStores{}}.OrderDetail(t.Context(), 7, "O1")
-	if !errors.Is(err, assistant.ErrOrderNotFound) {
-		t.Fatalf("查無訂單沒有轉成 assistant.ErrOrderNotFound：%v", err)
+	_, err := buyerOrders{orders: fakeOrderReads{err: notFound}, stores: fakeAssistantStores{}}.OrderDetail(t.Context(), 7, "O1")
+	if !errors.Is(err, ErrOrderNotFound) {
+		t.Fatalf("查無訂單沒有轉成 ErrOrderNotFound：%v", err)
 	}
 	if !errors.Is(err, ordering.ErrOrderNotFound) {
 		t.Fatalf("原錯誤要保留（%%w）：%v", err)
@@ -64,8 +63,8 @@ func TestAssistantOrdersTranslatesOrderNotFound(t *testing.T) {
 
 func TestAssistantOrdersKeepsOtherErrorsUntranslated(t *testing.T) {
 	boom := errors.New("連不上")
-	_, err := assistantOrders{orders: fakeOrderReads{err: boom}, stores: fakeAssistantStores{}}.OrderDetail(t.Context(), 7, "O1")
-	if !errors.Is(err, boom) || errors.Is(err, assistant.ErrOrderNotFound) {
+	_, err := buyerOrders{orders: fakeOrderReads{err: boom}, stores: fakeAssistantStores{}}.OrderDetail(t.Context(), 7, "O1")
+	if !errors.Is(err, boom) || errors.Is(err, ErrOrderNotFound) {
 		t.Fatalf("其他錯誤要原樣回傳、不能被當成查無訂單：%v", err)
 	}
 }
@@ -114,9 +113,9 @@ func TestLatestAfterSaleIsTheMostRecentOfBothKinds(t *testing.T) {
 
 func TestLatestAfterSaleSaysWhatHappensWhenTheSellerStaysSilent(t *testing.T) {
 	for reason, want := range map[ordering.ReturnReasonCode]string{
-		ordering.ReturnReasonDefective: assistant.UnansweredRefundsWithoutReturn, ordering.ReturnReasonWrongItem: assistant.UnansweredRefundsWithoutReturn,
-		ordering.ReturnReasonNotAsDescribed: assistant.UnansweredRefundsWithoutReturn, ordering.ReturnReasonChangeOfMind: assistant.UnansweredApprovesBuyerShips,
-		ordering.ReturnReasonOther: assistant.UnansweredApprovesBuyerShips,
+		ordering.ReturnReasonDefective: UnansweredRefundsWithoutReturn, ordering.ReturnReasonWrongItem: UnansweredRefundsWithoutReturn,
+		ordering.ReturnReasonNotAsDescribed: UnansweredRefundsWithoutReturn, ordering.ReturnReasonChangeOfMind: UnansweredApprovesBuyerShips,
+		ordering.ReturnReasonOther: UnansweredApprovesBuyerShips,
 	} {
 		got := latestAfterSale(ordering.AfterSales{ReturnRequests: []ordering.ReturnRequest{{Status: ordering.ReturnRequested, Reason: reason}}})
 		if got.IfUnanswered != want || got.ItemSentBack {
@@ -124,7 +123,7 @@ func TestLatestAfterSaleSaysWhatHappensWhenTheSellerStaysSilent(t *testing.T) {
 		}
 	}
 	report := latestAfterSale(ordering.AfterSales{NotReceivedReports: []ordering.NotReceivedReport{{Status: ordering.NotReceivedReported}}})
-	if report.IfUnanswered != assistant.UnansweredRefunds {
+	if report.IfUnanswered != UnansweredRefunds {
 		t.Errorf("未收到 = %+v", report)
 	}
 }
@@ -156,7 +155,7 @@ func TestAssistantOrdersFillsEveryFieldTheAssistantDeclares(t *testing.T) {
 	d := fullOrderDetail()
 	var filter ordering.OrderFilter
 	var size int32
-	a := assistantOrders{stores: fakeAssistantStores{}, orders: fakeOrderReads{
+	a := buyerOrders{stores: fakeAssistantStores{}, orders: fakeOrderReads{
 		detail: d, page: ordering.OrderPage{Orders: []ordering.Order{d.Order}, Next: &ordering.OrderCursor{}},
 		shipments: map[uuid.UUID][]ordering.OrderShipment{d.ID: d.Shipments}, afterSales: map[uuid.UUID]ordering.AfterSales{d.ID: fullAfterSales()}, filter: &filter, size: &size,
 	}}
@@ -169,7 +168,7 @@ func TestAssistantOrdersFillsEveryFieldTheAssistantDeclares(t *testing.T) {
 		t.Fatalf("資料齊全時仍是空的欄位（接上資料或刪掉欄位）：%v", empty)
 	}
 	from := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	list, err := a.MyOrders(t.Context(), 7, assistant.BuyerOrderQuery{Statuses: []string{"PAID", "SHIPPED"}, PlacedFrom: from, Keyword: "菜", Limit: 10})
+	list, err := a.MyOrders(t.Context(), 7, BuyerOrderQuery{Statuses: []string{"PAID", "SHIPPED"}, PlacedFrom: from, Keyword: "菜", Limit: 10})
 	if err != nil || !list.More || len(list.Orders) != 1 || !reflect.DeepEqual(list.Orders[0], got) {
 		t.Fatalf("清單的訂單要和詳情相同：%+v, %v", list, err)
 	}

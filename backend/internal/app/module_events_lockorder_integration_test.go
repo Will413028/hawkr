@@ -126,20 +126,19 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	deletion := offboarding.NewWithPorts(offboarding.Ports{
 		DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: lifecycleDeletionOrders{}, Ordering: lifecycleDeletionOrders{}, Events: bus, Jobs: queue, Now: clock, NewID: uuid.NewV7, Logger: logger,
 	})
-	imageAIModule := newImageAI(d, imageai.Config{}, sellers, llm.DisabledImage().Generator(), nil, logger)
+	imageAIModule := newImageAI(d, imageai.Config{}, sellers, llm.DisabledImage(), &media.Module{}, logger)
 	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
 		push: fcm.NewFakeSender(fcm.NewFake(logger)), mail: resend.NewFakeSender(resend.NewFake(logger)), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
-	procurementDeps := procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, queue, orderingModule, med, logger)
-	procurementDeps.Buyers = buyers
-	procurementDeps.Parties = accountParties(d)
-	procurementModule := procurement.New(procurementDeps)
+	procurementPorts := procurement.WorkerPortsOf(procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, orderingModule, nil, logger))
+	procurementPorts.Media, procurementPorts.Buyers = med, buyers
+	procurementModule := procurement.NewWithPorts(procurementPorts)
 	assistantRetention := newAssistantRetention(d, queue, logger)
 	if err := subscribeAppEvents(appEventWiring{
 		moduleEventWiring: moduleEventWiring{
-			Bus: bus, DB: d, Logger: logger, Jobs: queue, Coupon: couponModule, Cart: newCart(d, queue, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,
+			Bus: bus, DB: d, Logger: logger, Coupon: couponModule, Cart: newCart(d, queue, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Assistant: assistantRetention, Notification: notificationModule, Media: med, Ordering: orderingModule, Runs: queue,
+			Moderation: moderationModule.Retention(), Assistant: assistantRetention, Notification: notificationModule, Ordering: orderingModule, Procurement: procurementSubscriberWithMedia(d, bus, queue, med, logger),
 		},
 		Buyer: buyers, Seller: sellers, Catalog: catalogModule, ContentMatch: contentMatch, Payment: payments, Offboarding: deletion,
 	}); err != nil {
@@ -393,7 +392,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	quoteNow := time.Now().UTC()
 	quotes := &quoteWorld{
 		t: t, ctx: ctx, d: d, ordering: orderingModule, sellers: sellers, now: quoteNow,
-		procurement: procurement.New(procurementServeDeps(d, queue, buyers, sellers, orderingModule, buyers, med, bus, logger)),
+		procurement: procurementServeWithMedia(procurementServeDeps(d, queue, buyers, sellers, orderingModule, nil, bus, logger), med),
 		buyerID:     buyerProfile.BuyerID, storeID: store.StoreID, requestID: uuid.NewV7(), revisionID: uuid.NewV7(), unit: "PIECE",
 	}
 	quotes.publish()
@@ -460,4 +459,10 @@ func lifecycleAccount(t *testing.T, ctx context.Context, accounts *identity.Modu
 		t.Fatal(err)
 	}
 	return login.AccountID
+}
+
+func procurementServeWithMedia(deps procurement.Deps, med *mediatest.Fake) *procurement.Module {
+	ports := procurement.PortsOf(deps)
+	ports.Media = med
+	return procurement.NewWithPorts(ports)
 }

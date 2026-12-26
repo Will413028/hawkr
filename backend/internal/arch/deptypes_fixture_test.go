@@ -310,19 +310,6 @@ func TestCheckDependencyTypesAcceptsErrorValueVariables(t *testing.T) {
 	}
 }
 
-func TestCheckConversionList(t *testing.T) {
-	violations := map[string][]string{"done": nil, "todo": {"x"}, "stale": nil, "missing": {"y"}}
-	got := CheckConversionList(violations, []string{"todo", "stale", "ghost"})
-	want := []string{
-		"模組 missing 不符合型別允許清單：y",
-		"模組 stale 已經符合型別允許清單，從 UnconvertedModules 移除",
-		"UnconvertedModules 的 ghost 沒有模組目錄，移除",
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("problems = %q，預期 %q", got, want)
-	}
-}
-
 func TestCheckAllowedTypesUsedFlagsIdleEntries(t *testing.T) {
 	got := CheckAllowedTypesUsed([]AllowedType{AllowAnywhere("a"), AllowAnywhere("b")}, map[string]bool{"a": true})
 	if len(got) != 1 || !strings.Contains(got[0], "b 沒有任何已轉換模組在用") {
@@ -330,9 +317,9 @@ func TestCheckAllowedTypesUsedFlagsIdleEntries(t *testing.T) {
 	}
 }
 
-func TestCheckUnusedEdgesOnlyJudgesConvertedModules(t *testing.T) {
-	deps := map[string][]string{"a": {"b", "c", "d"}, "pending": {"b"}}
-	got := CheckUnusedEdges(deps, map[string]map[string]bool{"a": {"b": true}}, map[string]map[string]bool{"a": {"c": true}}, []string{"pending"})
+func TestCheckUnusedEdgesFlagsIdleEdges(t *testing.T) {
+	deps := map[string][]string{"a": {"b", "c", "d"}}
+	got := CheckUnusedEdges(deps, map[string]map[string]bool{"a": {"b": true}}, map[string]map[string]bool{"a": {"c": true}})
 	if len(got) != 1 || !strings.Contains(got[0], "a → d ") {
 		t.Errorf("problems = %q", got)
 	}

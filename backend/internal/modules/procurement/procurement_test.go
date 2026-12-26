@@ -3,7 +3,6 @@ package procurement_test
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"io"
 	"log/slog"
 	"slices"
@@ -11,15 +10,22 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 )
 
@@ -111,23 +117,23 @@ func (fakeSearch) Page(context.Context, procurement.SearchQuery, procurement.Sea
 func TestNewWiresTheSearchExecutorWithoutAnLLMAndRejectsEachMissingSearchDependency(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	disabled := llm.New(llm.Procurement, llm.Config{}, log)
-	searchOnly := procurement.New(newDeps(func(d *procurement.Deps) {
+	searchOnly := procurement.NewFromWiring(newWiring(func(d *procurement.Wiring) {
 		d.Taxonomy, d.Sellers, d.Search = noTaxonomy{}, &fakeSellers{}, fakeSearch{}
 	}))
 	if got := searchOnly.ExecutorTypes(); !slices.Equal(got, []string{run.RunTypeCandidateSearch, run.RunTypeResume}) {
 		t.Errorf("只給搜尋相依：executors = %v，要登記 CANDIDATE_SEARCH 與 CLARIFICATION_RESUME", got)
 	}
-	turnOnly := procurement.New(newDeps(func(d *procurement.Deps) { d.LLM, d.Taxonomy = disabled, noTaxonomy{} }))
+	turnOnly := procurement.NewFromWiring(newWiring(func(d *procurement.Wiring) { d.LLM, d.Taxonomy = disabled, noTaxonomy{} }))
 	if got := turnOnly.ExecutorTypes(); !slices.Equal(got, []string{run.RunTypeResume, run.RunTypeTurn}) {
 		t.Errorf("只給 TURN 相依：executors = %v，要登記 CLARIFICATION_RESUME 與 TURN", got)
 	}
 	for name, c := range map[string]struct {
-		fn   func(*procurement.Deps)
+		fn   func(*procurement.Wiring)
 		want string
 	}{
-		"搜尋缺 Sellers":    {func(d *procurement.Deps) { d.Taxonomy, d.Search = noTaxonomy{}, fakeSearch{} }, "Deps.Sellers"},
-		"搜尋缺 Taxonomy":   {func(d *procurement.Deps) { d.Sellers, d.Search = &fakeSellers{}, fakeSearch{} }, "Deps.Taxonomy"},
-		"LLM 缺 Taxonomy": {func(d *procurement.Deps) { d.LLM = disabled }, "Deps.Taxonomy"},
+		"搜尋缺 Sellers":    {func(d *procurement.Wiring) { d.Taxonomy, d.Search = noTaxonomy{}, fakeSearch{} }, "Deps.Sellers"},
+		"搜尋缺 Taxonomy":   {func(d *procurement.Wiring) { d.Sellers, d.Search = &fakeSellers{}, fakeSearch{} }, "Deps.Taxonomy"},
+		"LLM 缺 Taxonomy": {func(d *procurement.Wiring) { d.LLM = disabled }, "Deps.Taxonomy"},
 	} {
 		func() {
 			defer func() {
@@ -136,7 +142,7 @@ func TestNewWiresTheSearchExecutorWithoutAnLLMAndRejectsEachMissingSearchDepende
 					t.Errorf("%s：panic 訊息 %q 要指名 %s", name, msg, c.want)
 				}
 			}()
-			procurement.New(newDeps(c.fn))
+			procurement.NewFromWiring(newWiring(c.fn))
 		}()
 	}
 }
@@ -144,15 +150,15 @@ func TestNewWiresTheSearchExecutorWithoutAnLLMAndRejectsEachMissingSearchDepende
 func TestNewRegistersTheSearchExecutorAndRejectsPartialWiring(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	disabled := llm.New(llm.Procurement, llm.Config{}, log)
-	full := procurement.New(newDeps(func(d *procurement.Deps) {
+	full := procurement.NewFromWiring(newWiring(func(d *procurement.Wiring) {
 		d.LLM, d.Taxonomy, d.Sellers, d.Search = disabled, noTaxonomy{}, &fakeSellers{}, fakeSearch{}
 	}))
 	if got := full.ExecutorTypes(); !slices.Equal(got, []string{run.RunTypeCandidateSearch, run.RunTypeResume, run.RunTypeTurn}) {
 		t.Errorf("executors = %v，要登記 CANDIDATE_SEARCH、CLARIFICATION_RESUME 與 TURN", got)
 	}
-	for name, fn := range map[string]func(*procurement.Deps){
-		"沒有 Sellers":  func(d *procurement.Deps) { d.LLM, d.Taxonomy, d.Search = disabled, noTaxonomy{}, fakeSearch{} },
-		"沒有 Taxonomy": func(d *procurement.Deps) { d.Sellers, d.Search = &fakeSellers{}, fakeSearch{} },
+	for name, fn := range map[string]func(*procurement.Wiring){
+		"沒有 Sellers":  func(d *procurement.Wiring) { d.LLM, d.Taxonomy, d.Search = disabled, noTaxonomy{}, fakeSearch{} },
+		"沒有 Taxonomy": func(d *procurement.Wiring) { d.Sellers, d.Search = &fakeSellers{}, fakeSearch{} },
 	} {
 		func() {
 			defer func() {
@@ -160,32 +166,37 @@ func TestNewRegistersTheSearchExecutorAndRejectsPartialWiring(t *testing.T) {
 					t.Errorf("%s：要 panic", name)
 				}
 			}()
-			procurement.New(newDeps(fn))
+			procurement.NewFromWiring(newWiring(fn))
 		}()
 	}
 }
 
 func testDeps() procurement.Deps {
 	return procurement.Deps{
-		Parties: unitParties(), DB: new(db.DB), Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: mediatest.NewFake(),
+		DB: new(db.DB), Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Jobs: jobs.NewDiscard(),
+		Sellers: &seller.Module{}, Orders: &ordering.Module{}, Buyers: &buyer.Module{}, Media: &media.Module{},
 	}
 }
 
 func TestNewRejectsMissingRequiredDeps(t *testing.T) {
 	cases := map[string]func(*procurement.Deps){
-		"DB":     func(d *procurement.Deps) { d.DB = nil },
-		"Now":    func(d *procurement.Deps) { d.Now = nil },
-		"Logger": func(d *procurement.Deps) { d.Logger = nil },
-		"Events": func(d *procurement.Deps) { d.Events = nil },
-		"Media":  func(d *procurement.Deps) { d.Media = nil },
+		"DB":      func(d *procurement.Deps) { d.DB = nil },
+		"Now":     func(d *procurement.Deps) { d.Now = nil },
+		"Logger":  func(d *procurement.Deps) { d.Logger = nil },
+		"Events":  func(d *procurement.Deps) { d.Events = nil },
+		"Media":   func(d *procurement.Deps) { d.Media = nil },
+		"Jobs":    func(d *procurement.Deps) { d.Jobs = nil },
+		"Sellers": func(d *procurement.Deps) { d.Sellers = nil },
+		"Orders":  func(d *procurement.Deps) { d.Orders = nil },
+		"Buyers":  func(d *procurement.Deps) { d.Buyers = nil },
 	}
 	for name, clear := range cases {
 		d := testDeps()
 		clear(&d)
 		func() {
 			defer func() {
-				if recover() == nil {
-					t.Errorf("缺 Deps.%s 要在 New panic", name)
+				if msg, _ := recover().(string); !strings.Contains(msg, "procurement.New：Deps."+name+" ") {
+					t.Errorf("缺 Deps.%s 要在 New panic，訊息 %q", name, msg)
 				}
 			}()
 			procurement.New(d)
@@ -194,12 +205,79 @@ func TestNewRejectsMissingRequiredDeps(t *testing.T) {
 	procurement.New(testDeps())
 }
 
+func TestNewWorkerRejectsMissingRequiredDeps(t *testing.T) {
+	full := func() procurement.WorkerDeps {
+		d := testDeps()
+		return procurement.WorkerDeps{
+			DB: d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events, Jobs: d.Jobs, Sellers: d.Sellers, Orders: d.Orders,
+			Entitlements: d.Buyers, Media: d.Media, Catalog: &catalog.Module{}, LLM: llm.NewFakeModel(llm.NewFake()),
+		}
+	}
+	got := procurement.NewWorker(full()).ExecutorTypes()
+	if !slices.Equal(got, []string{run.RunTypeCandidateSearch, run.RunTypeResume, run.RunTypeTurn}) {
+		t.Errorf("worker 的 executors = %v", got)
+	}
+	for name, clear := range map[string]func(*procurement.WorkerDeps){
+		"DB":           func(d *procurement.WorkerDeps) { d.DB = nil },
+		"Now":          func(d *procurement.WorkerDeps) { d.Now = nil },
+		"Logger":       func(d *procurement.WorkerDeps) { d.Logger = nil },
+		"Events":       func(d *procurement.WorkerDeps) { d.Events = nil },
+		"Jobs":         func(d *procurement.WorkerDeps) { d.Jobs = nil },
+		"Sellers":      func(d *procurement.WorkerDeps) { d.Sellers = nil },
+		"Orders":       func(d *procurement.WorkerDeps) { d.Orders = nil },
+		"Entitlements": func(d *procurement.WorkerDeps) { d.Entitlements = nil },
+		"Media":        func(d *procurement.WorkerDeps) { d.Media = nil },
+		"Catalog":      func(d *procurement.WorkerDeps) { d.Catalog = nil },
+		"LLM":          func(d *procurement.WorkerDeps) { d.LLM = llm.Model{} },
+	} {
+		d := full()
+		clear(&d)
+		func() {
+			defer func() {
+				if msg, _ := recover().(string); !strings.Contains(msg, "procurement.NewWorker：Deps."+name+" ") {
+					t.Errorf("缺 %s 要在 NewWorker panic，訊息 %q", name, msg)
+				}
+			}()
+			procurement.NewWorker(d)
+		}()
+	}
+}
+
+func TestNewSubscriberRejectsMissingRequiredDeps(t *testing.T) {
+	full := func() procurement.SubscriberDeps {
+		d := testDeps()
+		return procurement.SubscriberDeps{DB: d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events, Jobs: d.Jobs, Media: d.Media}
+	}
+	if procurement.NewSubscriber(full()).RfqStorePortsWired() {
+		t.Error("事件訂閱的組裝不接店家")
+	}
+	for name, clear := range map[string]func(*procurement.SubscriberDeps){
+		"DB":     func(d *procurement.SubscriberDeps) { d.DB = nil },
+		"Now":    func(d *procurement.SubscriberDeps) { d.Now = nil },
+		"Logger": func(d *procurement.SubscriberDeps) { d.Logger = nil },
+		"Events": func(d *procurement.SubscriberDeps) { d.Events = nil },
+		"Jobs":   func(d *procurement.SubscriberDeps) { d.Jobs = nil },
+		"Media":  func(d *procurement.SubscriberDeps) { d.Media = nil },
+	} {
+		d := full()
+		clear(&d)
+		func() {
+			defer func() {
+				if msg, _ := recover().(string); !strings.Contains(msg, "procurement.NewSubscriber：Deps."+name+" ") {
+					t.Errorf("缺 %s 要在 NewSubscriber panic，訊息 %q", name, msg)
+				}
+			}()
+			procurement.NewSubscriber(d)
+		}()
+	}
+}
+
 func registered[T river.JobArgs](w *river.Workers) bool {
 	return river.AddWorkerSafely(w, river.WorkFunc(func(context.Context, *river.Job[T]) error { return nil })) != nil
 }
 
 func TestAddWorkersRegistersTheRunReconcilerAndPurgeWorkers(t *testing.T) {
-	m := procurement.New(procurement.Deps{Parties: unitParties(), DB: &db.DB{}, Now: time.Now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Events: events.NewBus(), Media: mediatest.NewFake()})
+	m := procurement.New(testDeps())
 	w := river.NewWorkers()
 	m.AddWorkers(w)
 	if !registered[run.RunArgs](w) {
@@ -223,9 +301,9 @@ type noTaxonomy struct{}
 
 func (noTaxonomy) CategoryTree(context.Context) ([]procurement.TaxonomyNode, error) { return nil, nil }
 
-func newDeps(extra func(*procurement.Deps)) procurement.Deps {
+func newWiring(extra func(*procurement.Wiring)) procurement.Wiring {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	d := procurement.Deps{Parties: unitParties(), DB: new(db.DB), Now: time.Now, Logger: log, Events: events.NewBus(), Media: mediatest.NewFake()}
+	d := procurement.Wiring{Parties: unitParties(), DB: new(db.DB), Now: time.Now, Logger: log, Events: events.NewBus(), Media: mediatest.NewFake()}
 	extra(&d)
 	return d
 }
@@ -233,17 +311,17 @@ func newDeps(extra func(*procurement.Deps)) procurement.Deps {
 func TestNewRegistersTheTurnExecutorOnlyWithLLMAndTaxonomy(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	disabled := llm.New(llm.Procurement, llm.Config{}, log)
-	with := procurement.New(newDeps(func(d *procurement.Deps) { d.LLM, d.Taxonomy = disabled, noTaxonomy{} }))
+	with := procurement.NewFromWiring(newWiring(func(d *procurement.Wiring) { d.LLM, d.Taxonomy = disabled, noTaxonomy{} }))
 	if got := with.ExecutorTypes(); !slices.Equal(got, []string{run.RunTypeResume, run.RunTypeTurn}) {
 		t.Errorf("executors = %v，要登記 CLARIFICATION_RESUME 與 TURN", got)
 	}
-	without := procurement.New(newDeps(func(*procurement.Deps) {}))
+	without := procurement.NewFromWiring(newWiring(func(*procurement.Wiring) {}))
 	if got := without.ExecutorTypes(); len(got) != 0 {
 		t.Errorf("沒有 LLM 與分類樹不該登記：%v", got)
 	}
-	custom := procurement.New(newDeps(func(d *procurement.Deps) {
+	custom := procurement.NewFromWiring(newWiring(func(d *procurement.Wiring) {
 		d.LLM, d.Taxonomy = disabled, noTaxonomy{}
-		d.Executors = map[string]procurement.Executor{run.RunTypeTurn: nil}
+		d.Executors = map[string]run.Executor{run.RunTypeTurn: nil}
 	}))
 	if got := custom.ExecutorTypes(); !slices.Equal(got, []string{run.RunTypeResume, run.RunTypeTurn}) {
 		t.Errorf("呼叫端給的 TURN 項目要保留：%v", got)
@@ -251,13 +329,13 @@ func TestNewRegistersTheTurnExecutorOnlyWithLLMAndTaxonomy(t *testing.T) {
 }
 
 func TestNewRegistersTheResumeExecutorWithTaxonomyAlone(t *testing.T) {
-	only := procurement.New(newDeps(func(d *procurement.Deps) { d.Taxonomy = noTaxonomy{} }))
+	only := procurement.NewFromWiring(newWiring(func(d *procurement.Wiring) { d.Taxonomy = noTaxonomy{} }))
 	if got := only.ExecutorTypes(); !slices.Equal(got, []string{run.RunTypeResume}) {
 		t.Errorf("只給 Taxonomy：executors = %v，要只登記 CLARIFICATION_RESUME", got)
 	}
-	custom := procurement.New(newDeps(func(d *procurement.Deps) {
+	custom := procurement.NewFromWiring(newWiring(func(d *procurement.Wiring) {
 		d.Taxonomy = noTaxonomy{}
-		d.Executors = map[string]procurement.Executor{run.RunTypeResume: nil}
+		d.Executors = map[string]run.Executor{run.RunTypeResume: nil}
 	}))
 	if got := custom.ExecutorTypes(); !slices.Equal(got, []string{run.RunTypeResume}) {
 		t.Errorf("呼叫端給的 CLARIFICATION_RESUME 項目要保留：%v", got)
@@ -266,8 +344,8 @@ func TestNewRegistersTheResumeExecutorWithTaxonomyAlone(t *testing.T) {
 
 func TestNewPanicsWhenLLMIsGivenWithoutTaxonomy(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	for name, fn := range map[string]func(*procurement.Deps){
-		"只有 LLM": func(d *procurement.Deps) { d.LLM = llm.New(llm.Procurement, llm.Config{}, log) },
+	for name, fn := range map[string]func(*procurement.Wiring){
+		"只有 LLM": func(d *procurement.Wiring) { d.LLM = llm.New(llm.Procurement, llm.Config{}, log) },
 	} {
 		func() {
 			defer func() {
@@ -275,17 +353,22 @@ func TestNewPanicsWhenLLMIsGivenWithoutTaxonomy(t *testing.T) {
 					t.Errorf("%s：要 panic", name)
 				}
 			}()
-			procurement.New(newDeps(fn))
+			procurement.NewFromWiring(newWiring(fn))
 		}()
 	}
 }
 
 func TestNewTreatsATypedNilSellersAsMissing(t *testing.T) {
-	var typedNil *fakeSellers
-	if procurement.New(newDeps(func(d *procurement.Deps) { d.Sellers = typedNil })).RfqStorePortsWired() {
+	var typedNil *seller.Module
+	wiring := func(sellers *seller.Module) procurement.Wiring {
+		d := testDeps()
+		d.Sellers = sellers
+		return procurement.WiringOf(d)
+	}
+	if procurement.NewFromWiring(wiring(typedNil)).RfqStorePortsWired() {
 		t.Error("typed-nil Sellers 不得接上發布的店家檢查")
 	}
-	if !procurement.New(newDeps(func(d *procurement.Deps) { d.Sellers = &fakeSellers{} })).RfqStorePortsWired() {
+	if !procurement.NewFromWiring(wiring(&seller.Module{})).RfqStorePortsWired() {
 		t.Error("給了 Sellers 要接上發布的店家檢查")
 	}
 	defer func() {
@@ -293,7 +376,9 @@ func TestNewTreatsATypedNilSellersAsMissing(t *testing.T) {
 			t.Errorf("搜尋搭 typed-nil Sellers：panic 訊息 %q 要指名 Deps.Sellers", msg)
 		}
 	}()
-	procurement.New(newDeps(func(d *procurement.Deps) { d.Taxonomy, d.Sellers, d.Search = noTaxonomy{}, typedNil, fakeSearch{} }))
+	w := wiring(typedNil)
+	w.Taxonomy, w.Search = noTaxonomy{}, fakeSearch{}
+	procurement.NewFromWiring(w)
 }
 
 func unitParties() preservation.PartyAccounts {

@@ -28,18 +28,24 @@ type ImageResult struct {
 	BlockReason  string
 }
 
-type ImageGenerator interface {
+type imageGenerator interface {
 	GenerateImage(ctx context.Context, req ImageRequest) (ImageResult, error)
 }
 
 type ImageModel struct {
-	gen     ImageGenerator
+	gen     imageGenerator
 	name    string
 	status  Status
 	timeout time.Duration
 }
 
-func (m ImageModel) Generator() ImageGenerator {
+func (m ImageModel) Configured() bool { return m.gen != nil }
+
+func (m ImageModel) GenerateImage(ctx context.Context, req ImageRequest) (ImageResult, error) {
+	return m.bounded().GenerateImage(ctx, req)
+}
+
+func (m ImageModel) bounded() boundedImage {
 	t := m.timeout
 	if t <= 0 {
 		t = imageCallTimeout
@@ -53,7 +59,7 @@ func (m ImageModel) withTimeout(d time.Duration) ImageModel {
 }
 
 type boundedImage struct {
-	inner   ImageGenerator
+	inner   imageGenerator
 	timeout time.Duration
 }
 
@@ -70,10 +76,6 @@ func (m ImageModel) Enabled() bool  { return m.status == StatusEnabled }
 
 func NewImage(cfg Config, log *slog.Logger) ImageModel {
 	return buildImage(cfg, log, "")
-}
-
-func NewImageModel(g ImageGenerator, name string) ImageModel {
-	return ImageModel{gen: g, name: name, status: StatusEnabled}
 }
 
 func DisabledImage() ImageModel { return disabledImage(StatusDisabled) }

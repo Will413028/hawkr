@@ -255,9 +255,9 @@
     {
       "id": "new-accepts-a-missing-event-bus",
       "stack": "go",
-      "file": "backend/internal/modules/procurement/procurement.go",
-      "old": "case d.Events == nil:",
-      "new": "case d.Events == nil && false:",
+      "file": "backend/internal/modules/procurement/adapters.go",
+      "old": "\"Events\": d.Events == nil, \"Jobs\": d.Jobs == nil,\n\t\t\"Sellers\": d.Sellers == nil, \"Orders\": d.Orders == nil, \"Buyers\"",
+      "new": "\"Events\": false, \"Jobs\": d.Jobs == nil,\n\t\t\"Sellers\": d.Sellers == nil, \"Orders\": d.Orders == nil, \"Buyers\"",
       "test": "internal/modules/procurement ^TestNewRejectsMissingRequiredDeps$",
       "why": "procurement.New no longer fails when the event bus is missing."
     },
@@ -265,8 +265,8 @@
       "id": "assembly-drops-the-event-bus",
       "stack": "go-integration",
       "file": "backend/internal/app/procurement.go",
-      "old": "Buyers: buyers, Events: bus, Media: assets}\n",
-      "new": "Buyers: buyers, Events: nil, Media: assets}\n",
+      "old": "Events: bus, Jobs: jc, Sellers: sellers, Orders: orders, Buyers: buyers, Media: med}",
+      "new": "Events: nil, Jobs: jc, Sellers: sellers, Orders: orders, Buyers: buyers, Media: med}",
       "test": "internal/app ^TestServeAppBuilderRegistersLegacyRouteAndSubscriptions$",
       "why": "serve procurement dependencies 未收到實際 event bus 後，typed dependency 行為測試應失敗。"
     }

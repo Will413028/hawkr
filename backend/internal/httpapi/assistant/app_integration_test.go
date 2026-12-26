@@ -5,17 +5,15 @@ package assistant
 import (
 	"context"
 	"errors"
-	"iter"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
-	adkmodel "google.golang.org/adk/v2/model"
-	"google.golang.org/genai"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/assistant/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -27,18 +25,6 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 func newDB(t *testing.T) *db.DB {
 	t.Helper()
 	return pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "assistant", Dir: assistant.Migrations()}))
-}
-
-type replyLLM struct{ reply string }
-
-func (replyLLM) Name() string { return "reply" }
-
-func (replyLLM) Capabilities() adkmodel.Capabilities { return adkmodel.Capabilities{} }
-
-func (l replyLLM) GenerateContent(context.Context, *adkmodel.LLMRequest, bool) iter.Seq2[*adkmodel.LLMResponse, error] {
-	return func(yield func(*adkmodel.LLMResponse, error) bool) {
-		yield(&adkmodel.LLMResponse{Content: genai.NewContentFromText(l.reply, genai.RoleModel), FinishReason: genai.FinishReasonStop}, nil)
-	}
 }
 
 type openBuyers struct{}
@@ -56,7 +42,7 @@ func (noOrders) OrderDetail(context.Context, int64, string) (assistant.BuyerOrde
 }
 
 func TestHandlerPathSendWatchResendAndLatest(t *testing.T) {
-	m := assistant.New(assistant.Deps{DB: newDB(t), LLM: replyLLM{reply: "你好！"}, Orders: noOrders{}, Buyers: openBuyers{}, Now: time.Now})
+	m := assistant.NewWithPorts(assistant.Ports{DB: newDB(t), LLM: llm.NewFakeModel(llm.NewFake().Reply("你好！")), Orders: noOrders{}, Buyers: openBuyers{}, Now: time.Now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
 	c, _ := setup(t, m, 30*time.Second)
 

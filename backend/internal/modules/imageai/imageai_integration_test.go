@@ -31,7 +31,7 @@ func setup(t *testing.T) (*db.DB, *imageai.Module) {
 	t.Helper()
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "imageai", Dir: imageai.Migrations()}))
-	return d, imageai.New(imageai.Deps{DB: d, Now: func() time.Time { return wednesday }})
+	return d, imageai.NewWithPorts(imageai.Ports{DB: d, Now: func() time.Time { return wednesday }})
 }
 
 func exec(t *testing.T, d *db.DB, sql string, args ...any) {
@@ -254,7 +254,7 @@ func TestUsageKeepsOneRowPerStoreAndResetsInANewWeek(t *testing.T) {
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "imageai", Dir: imageai.Migrations()}))
 	ctx := context.Background()
 	now := wednesday
-	m := imageai.New(imageai.Deps{DB: d, Now: func() time.Time { return now }})
+	m := imageai.NewWithPorts(imageai.Ports{DB: d, Now: func() time.Time { return now }})
 	setLimit(t, d, 40, 2)
 	for range 2 {
 		if _, err := m.ConsumeQuota(ctx, 40); err != nil {
@@ -289,7 +289,7 @@ func TestConsumeCountsAgainstANewerExistingPeriodWithoutMovingItBackwards(t *tes
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "imageai", Dir: imageai.Migrations()}))
 	ctx := context.Background()
 	now := wednesday.AddDate(0, 0, 7)
-	m := imageai.New(imageai.Deps{DB: d, Now: func() time.Time { return now }})
+	m := imageai.NewWithPorts(imageai.Ports{DB: d, Now: func() time.Time { return now }})
 	setLimit(t, d, 50, 2)
 	if _, err := m.ConsumeQuota(ctx, 50); err != nil {
 		t.Fatal(err)
@@ -316,22 +316,11 @@ type stubGuard struct{ err error }
 
 func (g stubGuard) LockNotRetired(context.Context, int64) error { return g.err }
 
-type stubGen struct {
-	res   llm.ImageResult
-	err   error
-	calls int
-}
-
-func (g *stubGen) GenerateImage(context.Context, llm.ImageRequest) (llm.ImageResult, error) {
-	g.calls++
-	return g.res, g.err
-}
-
-func setupTransform(t *testing.T, guardErr error, gen *stubGen) (*db.DB, *imageai.Module) {
+func setupTransform(t *testing.T, guardErr error, gen *llm.FakeImage) (*db.DB, *imageai.Module) {
 	t.Helper()
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "imageai", Dir: imageai.Migrations()}))
-	return d, imageai.New(imageai.Deps{DB: d, Now: func() time.Time { return wednesday }, Seller: stubGuard{err: guardErr}, Images: gen})
+	return d, imageai.NewWithPorts(imageai.Ports{DB: d, Now: func() time.Time { return wednesday }, Seller: stubGuard{err: guardErr}, Images: llm.NewFakeImageModel(gen)})
 }
 
 func pngInput(storeID int64) imageai.TransformInput {
@@ -339,28 +328,28 @@ func pngInput(storeID int64) imageai.TransformInput {
 }
 
 func TestTransformChargesTheQuotaOnSuccessAndRefundsWhenTheModelFails(t *testing.T) {
-	gen := &stubGen{res: llm.ImageResult{Image: []byte("out"), MimeType: "image/png"}}
+	gen := llm.NewFakeImage().Respond(llm.ImageResult{Image: []byte("out"), MimeType: "image/png"}, nil)
 	d, m := setupTransform(t, nil, gen)
 	ctx := context.Background()
 	out, err := m.Transform(ctx, pngInput(1))
 	if err != nil || string(out.Image) != "out" || out.Usage.Used != 1 || out.Usage.Limit != imageai.DefaultWeeklyLimit || used(t, d, 1) != 1 {
 		t.Fatalf("out = %+v err = %v used = %d", out, err, used(t, d, 1))
 	}
-	gen.res, gen.err = llm.ImageResult{}, errors.New("provider down")
+	gen.Respond(llm.ImageResult{}, errors.New("provider down"))
 	if _, err := m.Transform(ctx, pngInput(1)); err == nil {
 		t.Fatal("模型失敗要回錯誤")
 	}
 	if used(t, d, 1) != 1 {
 		t.Fatalf("失敗的那一次要退回，used = %d", used(t, d, 1))
 	}
-	gen.err, gen.res = nil, llm.ImageResult{FinishReason: "IMAGE_SAFETY"}
+	gen.Respond(llm.ImageResult{FinishReason: "IMAGE_SAFETY"}, nil)
 	if _, err := m.Transform(ctx, pngInput(1)); err == nil || used(t, d, 1) != 1 {
 		t.Fatalf("被擋下也要退回：%v used = %d", err, used(t, d, 1))
 	}
 }
 
 func TestTransformStopsAtTheQuotaWithoutCallingTheModel(t *testing.T) {
-	gen := &stubGen{res: llm.ImageResult{Image: []byte("out"), MimeType: "image/png"}}
+	gen := llm.NewFakeImage().Respond(llm.ImageResult{Image: []byte("out"), MimeType: "image/png"}, nil)
 	d, m := setupTransform(t, nil, gen)
 	setLimit(t, d, 1, 1)
 	ctx := context.Background()
@@ -369,17 +358,17 @@ func TestTransformStopsAtTheQuotaWithoutCallingTheModel(t *testing.T) {
 	}
 	_, err := m.Transform(ctx, pngInput(1))
 	var ae *apperr.Error
-	if !errors.As(err, &ae) || ae.Reason != apperr.ReasonImageQuotaExceeded || gen.calls != 1 || used(t, d, 1) != 1 {
-		t.Fatalf("err = %v calls = %d used = %d", err, gen.calls, used(t, d, 1))
+	if !errors.As(err, &ae) || ae.Reason != apperr.ReasonImageQuotaExceeded || len(gen.Calls()) != 1 || used(t, d, 1) != 1 {
+		t.Fatalf("err = %v calls = %d used = %d", err, len(gen.Calls()), used(t, d, 1))
 	}
 }
 
 func TestTransformForARetiredStoreCreatesNoUsageRow(t *testing.T) {
-	gen := &stubGen{res: llm.ImageResult{Image: []byte("out"), MimeType: "image/png"}}
+	gen := llm.NewFakeImage().Respond(llm.ImageResult{Image: []byte("out"), MimeType: "image/png"}, nil)
 	d, m := setupTransform(t, apperr.DeveloperOnly(apperr.KindNotFound, "store retired"), gen)
 	_, err := m.Transform(context.Background(), pngInput(1))
-	if apperr.KindOf(err) != apperr.KindPermissionDenied || gen.calls != 0 {
-		t.Fatalf("err = %v calls = %d", err, gen.calls)
+	if apperr.KindOf(err) != apperr.KindPermissionDenied || len(gen.Calls()) != 0 {
+		t.Fatalf("err = %v calls = %d", err, len(gen.Calls()))
 	}
 	var n int
 	if err := d.Pool().QueryRow(context.Background(), `SELECT count(*) FROM imageai.usage`).Scan(&n); err != nil || n != 0 {

@@ -5,7 +5,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -17,21 +16,15 @@ func TestModuleDependencyTypesAreOnTheAllowList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	violations := map[string][]string{}
 	used := map[string]bool{}
 	excepted := map[string]bool{}
 	for _, m := range modules {
 		report := CheckDependencyTypes(pkgs[m], PlatformModules, AllowedDependencyTypes, DependencyTypeExceptions...)
-		violations[m] = report.Violations
-		maps.Copy(excepted, report.Excepted)
-		if !slices.Contains(UnconvertedModules, m) {
-			for a := range report.Used {
-				used[a] = true
-			}
+		for _, v := range report.Violations {
+			t.Errorf("模組 %s 不符合型別允許清單：%s", m, v)
 		}
-	}
-	for _, p := range CheckConversionList(violations, UnconvertedModules) {
-		t.Error(p)
+		maps.Copy(excepted, report.Excepted)
+		maps.Copy(used, report.Used)
 	}
 	for _, p := range CheckAllowedTypesUsed(AllowedDependencyTypes, used) {
 		t.Error(p)
@@ -41,7 +34,7 @@ func TestModuleDependencyTypesAreOnTheAllowList(t *testing.T) {
 	}
 }
 
-func TestConvertedModulesHaveNoUnusedDependencyEdges(t *testing.T) {
+func TestModulesHaveNoUnusedDependencyEdges(t *testing.T) {
 	root := moduleRoot(t)
 	imports, err := ModuleImports(t.Context(), root)
 	if err != nil {
@@ -51,7 +44,7 @@ func TestConvertedModulesHaveNoUnusedDependencyEdges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range CheckUnusedEdges(Dependencies, imports, views, UnconvertedModules) {
+	for _, p := range CheckUnusedEdges(Dependencies, imports, views) {
 		t.Error(p)
 	}
 }

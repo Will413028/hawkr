@@ -6,6 +6,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/candidate"
 )
 
+type (
+	Wiring       = ports
+	SellerStores = sellerStores
+)
+
+func WiringOf(d Deps) Wiring { return portsOf(d) }
+
+func NewFromWiring(w Wiring) *Module { return newModule(w) }
+
 func NewOpenStores(s SellerStores) candidate.OpenStores { return openStores{sellers: s} }
 
 func NewBlockedStores(s SellerStores) candidate.BlockedStores { return blockingStores{sellers: s} }

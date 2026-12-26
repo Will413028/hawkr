@@ -28,13 +28,13 @@
    "why": "banner 的商品目標不經 catalog 確認：合法 UUID 但不存在的商品被收下，不存在商品的 banner 被拒測試要紅。"
   },
   {
-   "id": "procurement-search-ignores-the-cursor",
-   "stack": "go",
-   "file": "backend/internal/app/procurement.go",
-   "old": "\tpg, err := p.catalog.ListPublicProducts(ctx, p.now(), f, catalog.SortSales, cursor, searchPageSize)\n",
-   "new": "\t_ = cursor\n\tpg, err := p.catalog.ListPublicProducts(ctx, p.now(), f, catalog.SortSales, nil, searchPageSize)\n",
-   "test": "internal/app ^TestProductSearchKeysetPagesNeitherRepeatNorSkip$",
-   "why": "採購的商品搜尋 adapter 忽略游標、永遠回第一頁：翻頁重複同一批商品，keyset 翻頁不重不漏測試要紅。"
+    "id": "procurement-search-ignores-the-cursor",
+    "stack": "go",
+    "file": "backend/internal/modules/procurement/adapters.go",
+    "old": "\tpg, err := p.catalog.ListPublicProducts(ctx, p.now(), f, catalog.SortSales, cursor, searchPageSize)\n",
+    "new": "\t_ = cursor\n\tpg, err := p.catalog.ListPublicProducts(ctx, p.now(), f, catalog.SortSales, nil, searchPageSize)\n",
+    "test": "internal/modules/procurement ^TestProductSearchKeysetPagesNeitherRepeatNorSkip$",
+    "why": "採購的商品搜尋 adapter 忽略游標、永遠回第一頁：翻頁重複同一批商品，keyset 翻頁不重不漏測試要紅。"
   },
   {
    "id": "candidate-search-never-advances-the-cursor",
@@ -46,22 +46,22 @@
    "why": "候選搜尋的翻頁迴圈不帶上一頁的游標：每頁都要第一頁，翻頁游標測試要紅。"
   },
   {
-   "id": "procurement-search-cursor-encode-drops-the-key",
-   "stack": "go",
-   "file": "backend/internal/app/procurement.go",
-   "old": "strconv.FormatInt(c.Key, 10) + \":\" + c.ID.String()",
-   "new": "\"0:\" + c.ID.String()",
-   "test": "internal/app ^(TestSearchCursorRoundTripKeepsKeyAndID|TestProductSearchKeysetPagesNeitherRepeatNorSkip)$",
-   "why": "搜尋游標編碼丟掉排序鍵：下一頁的位置只剩 ID，往返測試與依 (鍵, ID) 排序的翻頁測試要紅。"
+    "id": "procurement-search-cursor-encode-drops-the-key",
+    "stack": "go",
+    "file": "backend/internal/modules/procurement/adapters.go",
+    "old": "strconv.FormatInt(c.Key, 10) + \":\" + c.ID.String()",
+    "new": "\"0:\" + c.ID.String()",
+    "test": "internal/modules/procurement ^(TestSearchCursorRoundTripKeepsKeyAndID|TestProductSearchKeysetPagesNeitherRepeatNorSkip)$",
+    "why": "搜尋游標編碼丟掉排序鍵：下一頁的位置只剩 ID，往返測試與依 (鍵, ID) 排序的翻頁測試要紅。"
   },
   {
-   "id": "procurement-search-cursor-decode-drops-the-key",
-   "stack": "go",
-   "file": "backend/internal/app/procurement.go",
-   "old": "return &catalog.ListCursor{Key: k, ID: u}, nil",
-   "new": "_ = k\n\treturn &catalog.ListCursor{Key: 0, ID: u}, nil",
-   "test": "internal/app ^(TestSearchCursorRoundTripKeepsKeyAndID|TestProductSearchKeysetPagesNeitherRepeatNorSkip)$",
-   "why": "搜尋游標解碼丟掉排序鍵：往返測試與翻頁測試要紅。"
+    "id": "procurement-search-cursor-decode-drops-the-key",
+    "stack": "go",
+    "file": "backend/internal/modules/procurement/adapters.go",
+    "old": "return &catalog.ListCursor{Key: k, ID: u}, nil",
+    "new": "_ = k\n\treturn &catalog.ListCursor{Key: 0, ID: u}, nil",
+    "test": "internal/modules/procurement ^(TestSearchCursorRoundTripKeepsKeyAndID|TestProductSearchKeysetPagesNeitherRepeatNorSkip)$",
+    "why": "搜尋游標解碼丟掉排序鍵：往返測試與翻頁測試要紅。"
   },
   {
    "id": "content-update-drops-the-product-existence-check",

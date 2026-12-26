@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -66,9 +67,9 @@ func retentionWorldWith(t *testing.T) (*db.DB, *Module, *Retention, closedBuyers
 	now := func() time.Time { return retentionNow }
 	closed := closedBuyers{closed: map[int64]bool{99: true}}
 	jobs := &recorder{}
-	m := New(Deps{DB: d, LLM: stubLLM{}, Orders: stubOrders{}, Buyers: closed, Now: now})
+	m := newModule(ports{DB: d, LLM: llm.NewFakeModel(llm.NewFake()), Orders: stubOrders{}, Buyers: closed, Now: now})
 	t.Cleanup(func() { _ = m.Shutdown(context.Background()) })
-	return d, m, NewRetention(RetentionDeps{DB: d, Jobs: jobs, BuyerAccounts: partyfixture.Each(buyerAccounts{}.AccountIDByBuyerID, nil).Buyers, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}), closed, jobs
+	return d, m, newRetention(retentionPorts{DB: d, Jobs: jobs, BuyerAccounts: partyfixture.Each(buyerAccounts{}.AccountIDByBuyerID, nil).Buyers, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}), closed, jobs
 }
 
 func holdBuyer(t *testing.T, d *db.DB, buyerID int64) (release func()) {
