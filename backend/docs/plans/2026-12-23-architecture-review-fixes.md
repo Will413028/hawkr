@@ -177,7 +177,7 @@
   - 範圍：（新）`seller.restrictions`：帳號、種類、起訖、來源識別、是否影響身分比對（欄位、鎖與分段見 `backend/docs/plans/2026-12-23-architecture-review-fixes/restrictions-and-holds-design.md`）；同一來源同一種類唯一；能力判斷改讀它；（刪）`suspension_periods` 與從 `measures` 即時推算的路徑。（改）`preservation.holds` 的鍵從快照 UUID 改成對象種類加文字識別碼，擁有者清單加 `seller`、`identity`；新增保留的一方先鎖該店家或帳號列，清除端鎖住該列後不上鎖重讀；（刪）`purge.sql` 直接讀來函與處分的條件。
   - 消費端：`rg -n "suspension_periods|effective_measures|EffectiveMeasures|preservation\." backend/internal`
   - 驗收：兩個處分重疊，撤銷一個仍受限；未開店的帳號被終止後不能開店；兩個保留重疊，解除一個仍不清除；清除進行中新增保留，兩者不會同時成立。mutation 各一。
-- [ ] **7. 依賴表等於宣告的依賴，沒宣告就接不上**（被擋於：步驟 6；`backend/AGENTS.md` 規則 1 要求改表先更新 ADR，依據是 `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md`，本步在該檔加一段修訂）
+- [x] **7. 依賴表等於宣告的依賴，沒宣告就接不上**（被擋於：步驟 6；`backend/AGENTS.md` 規則 1 要求改表先更新 ADR，依據是 `docs/adr/2026-12-23-module-boundaries-by-writer-and-transaction.md`，本步在該檔加一段修訂）
   - 開工對照（2026-12-25，程式 `d941a4adb`）：`payment`→`ordering`（步驟 8）與 `seller`→`ordering`（步驟 6a）已不存在。步驟 6c 新增了 `seller`→`buyer` 的 port（`seller.Deps.ErasableBuyers`），步驟 6 的清單沒有。六條邊推測沒有 import、`pub_*`、port 任何一種用途：`assistant`→`catalog`、`coupon`→`identity`、`delegation`→`media`、`discovery`→`buyer`、`moderation`→`media`、`ordering`→`identity`；以 7-3 的檢查結果為準，確認沒用就刪。帶 `integration` tag 的表外 import 是 30 組。
   - 開工設計審查（2026-12-25）補的漏列：每個模組收到的 `Parties`（`internal/app` 的 `accountParties`）型別屬於 platform，值卻是 `buyer.AccountLookup`、`seller.AccountLookup`。它讓 `payment` 反向查 `seller` 與 `buyer`，讓 `delegation` 查表外的 `buyer`；後兩者的保留規則都只宣告店家或帳號，用不到買家查詢。
   - 7-1a 消除反向 port（`ordering`、`notification`、`seller`、`buyer`）：
@@ -216,7 +216,7 @@
     - 反向依賴只剩 `buyer`→`catalog`、`seller`→`catalog` 兩個暫時例外，步驟 9 消除。
   - 驗收：`GOWORK=off go test ./internal/arch/...` 綠；CI 的 backend monolith（含 integration）與 mutation 通過。mutation：加一條沒人用的邊、對外 `Deps` 加一個介面欄位、在 integration 測試加一個表外 import、未轉換清單多列或少列一個模組、拿掉 `notification` 對 `SellerOrdersChanged` 的訂閱、封鎖補清不看 `pub_erasable_buyers`、`payment` 的保留判斷不看帳號、加一條改 `stores.account_id` 的查詢，各要失敗。
   - 停止條件：靜態推導有判不出的 port，而且改寫接線也判不出。
-- [ ] **8. 付款建立不再回頭向 ordering 拉資料**（被擋於：步驟 1；spike 結論已由 Will 同意，2026-12-24）
+- [x] **8. 付款建立不再回頭向 ordering 拉資料**（被擋於：步驟 1；spike 結論已由 Will 同意，2026-12-24）
   - 範圍：
     - spike 已完成（附件 `spike-payment-creation.md`，2026-12-24）：入口改叫 `ordering`，由它把訂單金額交給 `payment`，不改資料表與對外 API（已決，Will 2026-12-24）。原問題：買家按付款時 payment 為什麼要回頭問 ordering（`payment/internal/charge/service.go:127`）；建單的兩個入口（結帳、接受報價）各在什麼時點知道金額；`payment_orders.payment_id` 是 NOT NULL 外鍵，應收列能不能先於付款列存在；ordering 在結帳交易裡往下寫 payment 會不會撞鎖順序（結帳是新增訂單列，還沒有鎖住既有的 ordering 列）。列出可行的做法與各自要改的表。
     - 依 spike：消除 `payment`→`ordering` 的 `OrderForPayment` port 與「找不到訂單」的略過分支（`ordering/internal/lifecycle/lifecycle.go:235-237`）。金額或幣別不符、找不到訂單時，只對那一張自動全額退款，同一筆付款的其他訂單照常成立；不符的訂單由付款逾時 job 取消，完成程序補送遺失的退款（已決，Will 2026-12-24；原寫「進 `ANOMALY`」不採用，理由見附件）。
@@ -227,6 +227,7 @@
 - [ ] **9. 搬只靠外鍵連到店家的資料**（被擋於：步驟 7；一個子步驟搬一塊，依步驟 6 補細節）
   - 範圍：`buyer.restock_subscriptions` 搬進 catalog，對 `product_skus` 建真的 FK，（刪）`LockSKUForSubscription` 與 buyer→catalog 的 port；瀏覽統計 2 張表搬進 catalog，（刪）`ProductStores` port；潛在賣家名單 4 張表成為獨立模組；運送設定 5 張表與報價函式成為獨立模組（新 ADR 取代 `docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md` 的歸屬）。每個子步驟牽動不超過 5 個模組。
   - 消費端：`rg -n "restock_subscriptions|LockSKUForSubscription|ProductStores|ProspectAdmin|ShippingProfile|shipprofile" backend/internal api website/lib website/features admin/src`
+  - 步驟 7 留下、這一步一起清掉的：`internal/arch/deptypes.go` 的 `buyer.Deps.SKUs`、`seller.Deps.ProductStores` 兩筆例外；`internal/assembly/catalog.go` 的兩個轉接器；測試的複本 `internal/testkit/{delegationfixture,moderationfixture}/modules.go` 的 `productStores`、`sellerfixture/exposure.go` 的 `products`、`partyfixture/skus.go`，以及 buyer HTTP 測試的假件（`rg -n "foundSKUs|partyfixture.SKUs|productStores" backend/internal`）。
   - 不能動：`api/` 的 RPC 形狀。
   - 驗收：各子步驟照「模組完成的定義」；`TestSchemaFileMatchesMigrations`、`TestPubContractsMatchMigrations`、鎖順序測試綠；反向允許清單與步驟 6 的去向一致。
 - [x] **10. 關店與終止流程搬到頂層流程模組**：併入步驟 6a（Will 2026-12-24，D4）。由 `seller` 進入關閉中、`offboarding` 依狀態推進，終止不必往上呼叫，所以不必等步驟 11。
@@ -235,7 +236,7 @@
     - （改）`seller` 的治理案件 18 張表、處分 10 張表搬進 `moderation`；兩套案件合成一套，對象是內容、店家或帳號。它在同一個交易裡往下呼叫擁有者套用或解除；im、review、catalog 各自保存下架狀態（照 social 現有的做法）。
     - （刪）`accountsuspension`；買家限制與帳號停權分成兩種範圍。
     - （刪）`seller.measure_contents` 的內容類型列舉、`seller.pub_content_takedowns`、`seller.pub_lock_content_takedowns`、`internal/platform/contentkind` 在 seller 的用途。
-    - （改）`contentmatch`、`preservation` 搬成一般模組，進依賴表與鎖順序；同時清空 `internal/arch` 的 `ClosureSubscriptionExceptions`，並把兩者納入對外型別檢查；`internal/platform/evidence` 依 `module-map.csv` 的去向處理；`contentmatch` 移到 `catalog` 之前，撤銷、修訂、結束時先處理完所有比對庫的更新與刪除，再動內容；建立處分時的登記是新增，維持在鎖內容之後；「被依賴者排前面」的測試要為 `preservation` 寫明規則而不是豁免。
+    - （改）`contentmatch`、`preservation` 搬成一般模組，進依賴表與鎖順序；同時清空 `internal/arch` 的 `ClosureSubscriptionExceptions`，並把 `preservation` 納入對外型別檢查（`contentmatch` 已在內）；`internal/platform/evidence` 依 `module-map.csv` 的去向處理；`contentmatch` 移到 `catalog` 之前，撤銷、修訂、結束時先處理完所有比對庫的更新與刪除，再動內容；建立處分時的登記是新增，維持在鎖內容之後；「被依賴者排前面」的測試要為 `preservation` 寫明規則而不是豁免。
     - （改）`api/`：檢舉合成一個入口；後台的案件、處分、來函放同一個後台審查 package；賣家看自己的處分與申覆留在賣家 package。website、admin、ios 同一次改。
     - 處分交易的鎖順序：先鎖帳號與店家，不上鎖重讀處分狀態，往下呼叫並發事件，最後才鎖並寫自己的列。
     - 新 ADR 整併取代四份舊 ADR 的歸屬段落。
@@ -313,7 +314,7 @@
 | 6c 限制與保留每個來源一列 | 完成 | 本機檢查全過；每一段各一輪 `/code-review`，發現皆已修；設計審查：開工時兩輪，完成時兩輪：第 1 輪 10 個發現（blocking 1），7 個已修、2 個由 Will 決定接受並寫進 ADR、1 個分兩批修完；第 2 輪 5 個（blocking 0），皆已修；CI（`6d25debd8`）的 backend monolith（含 integration）通過；mutation：`6be89cabf` 的 push 與手動補跑的 run 51732871646 通過；admin、website（含 e2e）與 API 契約在 `145ec9a9d` 通過 | 無 | `0d4a95227` 到 `6d25debd8` |
 | 6e 賣家收入頁與逐筆明細 | 完成 | 本機檢查全過；每一段各一輪 `/code-review`（發現 0、3、4、2，blocking 0，皆已修）；完成時的設計審查 10 個發現（blocking 0），9 個已修、1 個記錄（查詢成本隨歷史成長，觸發條件寫在 `payment` 的 `CARRYOVER.md`）；CI（`f56084d62`）的 backend monolith（含 integration）、mutation、website（含 e2e）通過；admin 與 API 契約在 `ec3de5bf4` 通過 | iOS 只改生成碼，CI 沒有結果；Stripe 的餘額與撥款元件沒有對真的測試帳戶載入過 | `88c43adea` 到 `f56084d62` |
 | 6d 收不回來的款項認列損失 | 不做 | sandbox 實測；開工前設計審查 8 個發現（blocking 3），因為不做而關閉 | Stripe 自己停用的帳戶與正式環境沒有測 | |
-| 7 依賴表等於宣告的依賴 | 進行中 | | | |
+| 7 依賴表等於宣告的依賴 | 完成 | 每段本機檢查全過、各一輪 `/code-review`，發現都已修或記錄；完成時的設計審查 10 個發現（blocking 0），修正分 7-3h 三批；CI（`c4372201b`）的 backend monolith（含 integration）與 mutation 通過 | 沒有實際啟動 serve 或 worker 手動驗證；改版前的本機資料庫裡，未到點的代行排程會停在 PENDING（未上線，重建即可） | `d8c842c94` 到 `c4372201b` |
 | 8 付款建立不再回頭拉資料 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 0 個發現；CI（`5641a246c`）的 backend monolith（含 integration）與 mutation 通過，六個新 mutant 皆 KILLED | 無 | `be0c203dc`、`5641a246c` |
 | 9 搬只靠外鍵連到店家的資料 | 未開始 | | | |
 | 10 關店流程模組 | 併入 6a | | | |
