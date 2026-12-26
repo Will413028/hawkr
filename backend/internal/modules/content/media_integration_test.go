@@ -59,7 +59,7 @@ func setupReal(t *testing.T) *realFixture {
 		DB: d, Jobs: jc, Store: mediatest.NewMemoryStore().ObjectStore(), Keyring: ring, NewID: uuid.NewV7,
 		Now: func() time.Time { return now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})}
-	f.m = content.NewWithPorts(content.Ports{
+	f.m = content.NewForTest(content.Ports{
 		DB: d, Social: &fakeSocial{readable: map[uuid.UUID]bool{}}, Products: &fakeProducts{public: map[uuid.UUID]bool{publicProduct: true}}, Media: f.media, NewID: uuid.NewV7,
 		Now: func() time.Time { return now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})

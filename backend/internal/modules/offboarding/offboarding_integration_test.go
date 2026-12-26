@@ -158,7 +158,7 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	kycMAC := sealtest.MAC(t)
 	orders := &testOrders{}
 	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Identity: id, ProductStores: noProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, queue, time.Now, log)}, sellerfixture.SellerFakes{Jobs: queue, Media: sellerfixture.NewFakeMedia(), Registry: noRegistry{}})
-	m := NewWithPorts(Ports{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now})
+	m := newModule(ports{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now})
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
 }
 

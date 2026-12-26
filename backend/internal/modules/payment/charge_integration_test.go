@@ -118,7 +118,7 @@ func setupChargeWith(t *testing.T, wrap func(*paymenttest.ChargeFake) ChargePort
 		charge = wrap(f.fake)
 	}
 	f.accountFake, f.owners = paymenttest.NewFake(), &owners{emails: map[int64]string{}}
-	f.module = NewWithPorts(Ports{
+	f.module = NewForTest(Ports{
 		DB: f.db, Events: bus, Jobs: f.jobs, Inbox: f.inbox, Audit: adminaudit.New(f.db, clock), Provider: f.accountFake, Identity: f.owners,
 		Charge: charge, Now: clock, Logger: log,
 	})

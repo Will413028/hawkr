@@ -221,7 +221,7 @@ func (f *fixture) build(t *testing.T, jc jobs.Enqueuer) {
 	}
 	f.inbox = inbox.New(inbox.Deps{DB: f.db, Jobs: jc, Now: clock, Logger: log})
 	f.audit = adminaudit.New(f.db, clock)
-	f.module = NewWithPorts(Ports{DB: f.db, Events: f.bus, Jobs: jc, Inbox: f.inbox, Audit: f.audit, Provider: f.fake, Identity: f.owners, Now: clock, Logger: log})
+	f.module = NewForTest(Ports{DB: f.db, Events: f.bus, Jobs: jc, Inbox: f.inbox, Audit: f.audit, Provider: f.fake, Identity: f.owners, Now: clock, Logger: log})
 }
 
 const (
@@ -432,7 +432,7 @@ func TestUnconfiguredProviderWritesNothing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	m := NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: time.Now, Logger: slog.Default()}), Identity: f.owners, Now: time.Now, Logger: slog.Default()})
+	m := NewForTest(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: time.Now, Logger: slog.Default()}), Identity: f.owners, Now: time.Now, Logger: slog.Default()})
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error { return m.RequestAccount(ctx, 1, ownerAccountOf(1), f.now) }))
 	if m.Configured() || f.count(t, "SELECT count(*) FROM payment.accounts") != 0 || len(f.jobs.args) != 0 {
 		t.Fatal("沒有 provider 仍寫了列或排了 job")
@@ -946,7 +946,7 @@ func TestOnboardingSessionShapeComesFromTheAccountRowNotTheCurrentConfiguration(
 	client, paths := stripeSessionCalls(t)
 	configured, err := NewStripe(client, CollectionProvider, "pk_test_x")
 	must(t, err)
-	f.module = NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: PortsOf(Deps{Provider: configured}).Provider, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
+	f.module = NewForTest(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: PortsOf(Deps{Provider: configured}).Provider, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
 	got, err := f.module.CreateOnboardingSession(ctx, platformRow, "https://web.example.test/ok", "https://web.example.test/again", embedded)
 	must(t, err)
 	if e, ok := got.(StripeEmbeddedSession); !ok || e.ClientSecret == "" || e.PublishableKey != "pk_test_x" {
@@ -954,7 +954,7 @@ func TestOnboardingSessionShapeComesFromTheAccountRowNotTheCurrentConfiguration(
 	}
 	configured, err = NewStripe(client, CollectionPlatform, "pk_test_x")
 	must(t, err)
-	f.module = NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: PortsOf(Deps{Provider: configured}).Provider, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
+	f.module = NewForTest(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: PortsOf(Deps{Provider: configured}).Provider, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
 	got, err = f.module.CreateOnboardingSession(ctx, providerRow, "https://web.example.test/ok", "https://web.example.test/again", embedded)
 	must(t, err)
 	if h, ok := got.(HostedSession); !ok || h.URL == "" {
@@ -1100,7 +1100,7 @@ func TestAPurgeThatCannotReachTheProviderForSevenDaysEntersTheTerminalState(t *t
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	noProvider := NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
+	noProvider := NewForTest(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
 
 	called := f.newStore(t)
 	f.fake.FailAcquire(errors.New("down"))
@@ -1151,7 +1151,7 @@ func TestPurgeDeletesNeverCalledRowsWithoutAProviderAndKeepsCalledRows(t *testin
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	noProvider := NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
+	noProvider := NewForTest(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
 
 	never := f.newStore(t)
 	must(t, noProvider.PurgeAccount(ctx, never, false))
@@ -1193,7 +1193,7 @@ func TestPurgeKeepsRowsOfAnotherProviderAndWithoutAConfiguredProvider(t *testing
 	if !bytes.Contains(f.logs.Bytes(), []byte("level=WARN")) || !bytes.Contains(f.logs.Bytes(), []byte("store_id="+fmt.Sprint(other))) {
 		t.Fatalf("沒有警示 log：%s", f.logs.String())
 	}
-	noProvider := NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
+	noProvider := NewForTest(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()})
 	must(t, noProvider.PurgeAccount(ctx, other, true))
 	if f.count(t, "SELECT count(*) FROM payment.accounts WHERE store_id = $1", other) != 1 {
 		t.Fatal("沒有設定 provider 時不該刪列")
@@ -1738,7 +1738,7 @@ func TestSweepWithoutAProviderRequeuesPurgeAndTheRowReachesTheTerminalStateAfter
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	noProvider := NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.Default()})
+	noProvider := NewForTest(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.Default()})
 
 	called := f.newStore(t)
 	f.fake.FailAcquire(errors.New("down"))
@@ -1862,7 +1862,7 @@ func TestAJobCancelledPastTheDeadlineIsNotRecordedAsDeadlineExceeded(t *testing.
 	defer cancel()
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	clock := func() time.Time { return f.now }
-	m := NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: clock, Logger: log}), Provider: &cancelOnClose{Fake: f.fake, cancel: cancel}, Identity: f.owners, Now: clock, Logger: log})
+	m := NewForTest(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: clock, Logger: log}), Provider: &cancelOnClose{Fake: f.fake, cancel: cancel}, Identity: f.owners, Now: clock, Logger: log})
 	if err := m.PurgeAccount(jobCtx, s, false); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err=%v，預期回傳取消的錯誤給 River 重試", err)
 	}

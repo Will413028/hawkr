@@ -107,7 +107,7 @@ func setup(t *testing.T) *fixture {
 		Now:     func() time.Time { return fixture.now },
 		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
-	fixture.module = NewWithPorts(Ports{
+	fixture.module = NewForTest(Ports{
 		DB:             database,
 		Events:         fixture.bus,
 		Media:          &markDeletedFailer{Module: fixture.media, fail: &fixture.failMarkDeleted},

@@ -244,7 +244,7 @@ func TestThePayoutViewSessionWorksForBothCollectionModesAndNeedsACapableClient(t
 	client, paths := stripeSessionCalls(t)
 	configured, err := NewStripe(client, CollectionPlatform, "pk_test_x")
 	must(t, err)
-	f.module = NewWithPorts(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: PortsOf(Deps{Provider: configured}).Provider, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
+	f.module = NewForTest(Ports{DB: f.db, Audit: f.audit, Events: f.bus, Jobs: f.jobs, Inbox: inbox.New(inbox.Deps{DB: f.db, Jobs: f.jobs, Now: func() time.Time { return f.now }, Logger: slog.Default()}), Provider: PortsOf(Deps{Provider: configured}).Provider, Identity: f.owners, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(&f.logs, nil))})
 	embedded := []EmbeddedRuntime{RuntimeStripeConnectJS}
 
 	for _, id := range []int64{platformRow, providerRow} {

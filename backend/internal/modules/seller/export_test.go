@@ -22,3 +22,5 @@ func (m *Module) SetPurgeAfterHashCandidates(fn func()) { m.purge.SetAfterHashCa
 func (m *Module) RecomputeSuspension(ctx context.Context, accountID int64, at time.Time) error {
 	return m.suspension.Recompute(ctx, accountID, at)
 }
+
+func NewForTest(p Ports) *Module { return newModule(p) }

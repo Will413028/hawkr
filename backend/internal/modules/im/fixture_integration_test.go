@@ -290,7 +290,7 @@ func setup(t *testing.T) *fixture {
 	f.buyers.owner = sellerfixture.BuyerWithFakes(buyer.Deps{DB: database, Events: f.bus, Now: f.clock, Logger: logger}, sellerfixture.BuyerFakes{Media: f.media})
 	ports := im.PortsOf(im.Deps{DB: database, Events: f.bus, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
 	ports.Jobs, ports.Media, ports.Buyers, ports.Stores, ports.Orders, ports.Parties = f.jobs, f.media, f.buyers, f.stores, f.orders, partyfixture.DB(database)
-	f.m = im.NewWithPorts(ports)
+	f.m = im.NewForTest(ports)
 	events.Subscribe(f.bus, f.m.OnBuyerDeleted)
 	events.Subscribe(f.bus, f.m.OnStoreRetired)
 	events.Subscribe(f.bus, func(_ context.Context, e im.MessageSent) error {

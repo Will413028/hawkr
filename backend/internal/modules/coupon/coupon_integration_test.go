@@ -196,7 +196,7 @@ func setup(t *testing.T) *fixture {
 	))
 	ports := f.ports()
 	ports.Jobs = f.jobs
-	f.m = coupon.NewWithPorts(ports)
+	f.m = coupon.NewForTest(ports)
 	return f
 }
 

@@ -357,7 +357,7 @@ func setup(t *testing.T) *fixture {
 		st, err := f.sellerMod.Store(ctx, storeID)
 		return st.AccountID, err
 	}
-	f.module = social.NewWithPorts(socialPorts)
+	f.module = social.NewForTest(socialPorts)
 	events.Subscribe(f.bus, func(_ context.Context, e social.PostPublished) error {
 		f.events.mu.Lock()
 		defer f.events.mu.Unlock()

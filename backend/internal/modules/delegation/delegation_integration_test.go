@@ -132,18 +132,18 @@ func build(t *testing.T, withSocial bool) *fixture {
 	return f
 }
 
-func (f *fixture) deps() Ports {
+func (f *fixture) deps() ports {
 	parties := partyfixture.DB(f.db)
 	if f.realSocial == nil {
 		parties = partyfixture.Each(noBuyerAccount, func(_ context.Context, storeID int64) (int64, error) { return -storeID, nil })
 	}
-	ports := PortsOf(Deps{DB: f.db, Events: f.bus, Identity: f.identity,
+	ports := portsOf(Deps{DB: f.db, Events: f.bus, Identity: f.identity,
 		NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	ports.StoreAccounts, ports.Seller, ports.Social, ports.Jobs = parties.Stores, fakeSeller{f}, f.social, f.jobs
 	return ports
 }
 
-func (f *fixture) newDelegation() *Module { return NewWithPorts(f.deps()) }
+func (f *fixture) newDelegation() *Module { return newModule(f.deps()) }
 
 func (f *fixture) admin(t *testing.T, email string) int64 {
 	t.Helper()

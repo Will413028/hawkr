@@ -375,7 +375,7 @@ func TestDeleteConversationCancelsRunsIsIdempotentAndKeepsPublishedRfqs(t *testi
 	ctx := context.Background()
 	d := newDB(t)
 	jobs := &cancelledJobs{}
-	m := NewWithPorts(Ports{Parties: partyfixture.DB(d), DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: jobs, Events: events.NewBus(), Media: mediatest.NewFake()})
+	m := newModule(ports{Parties: partyfixture.DB(d), DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: jobs, Events: events.NewBus(), Media: mediatest.NewFake()})
 	c := seed(ctx, t, store.New(d.Conn(ctx)), 7, true)
 	setJob(ctx, t, d, c.run, 1)
 	if err := m.DeleteConversation(ctx, 7, c.conversation); err != nil {

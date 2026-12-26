@@ -38,7 +38,7 @@ func TestExpiryReminderRetriesEachVoucherOnceAfterTheBatchWasRerun(t *testing.T)
 	})
 	ports := f.ports()
 	ports.Parties, ports.Events = partyfixture.DB(f.db), bus
-	m := coupon.NewWithPorts(ports)
+	m := coupon.NewForTest(ports)
 	f.clock.Store(base.Add(7 * time.Hour).UnixNano())
 	testdb.FailFirstCommit(t, f.db, "coupon.voucher_expiry_reminders", "40001")
 

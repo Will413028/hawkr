@@ -31,7 +31,7 @@ func setup(t *testing.T) (*db.DB, *imageai.Module) {
 	t.Helper()
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "imageai", Dir: imageai.Migrations()}))
-	return d, imageai.NewWithPorts(imageai.Ports{DB: d, Now: func() time.Time { return wednesday }})
+	return d, imageai.NewForTest(imageai.Ports{DB: d, Now: func() time.Time { return wednesday }})
 }
 
 func exec(t *testing.T, d *db.DB, sql string, args ...any) {
@@ -254,7 +254,7 @@ func TestUsageKeepsOneRowPerStoreAndResetsInANewWeek(t *testing.T) {
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "imageai", Dir: imageai.Migrations()}))
 	ctx := context.Background()
 	now := wednesday
-	m := imageai.NewWithPorts(imageai.Ports{DB: d, Now: func() time.Time { return now }})
+	m := imageai.NewForTest(imageai.Ports{DB: d, Now: func() time.Time { return now }})
 	setLimit(t, d, 40, 2)
 	for range 2 {
 		if _, err := m.ConsumeQuota(ctx, 40); err != nil {
@@ -289,7 +289,7 @@ func TestConsumeCountsAgainstANewerExistingPeriodWithoutMovingItBackwards(t *tes
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "imageai", Dir: imageai.Migrations()}))
 	ctx := context.Background()
 	now := wednesday.AddDate(0, 0, 7)
-	m := imageai.NewWithPorts(imageai.Ports{DB: d, Now: func() time.Time { return now }})
+	m := imageai.NewForTest(imageai.Ports{DB: d, Now: func() time.Time { return now }})
 	setLimit(t, d, 50, 2)
 	if _, err := m.ConsumeQuota(ctx, 50); err != nil {
 		t.Fatal(err)
@@ -320,7 +320,7 @@ func setupTransform(t *testing.T, guardErr error, gen *llm.FakeImage) (*db.DB, *
 	t.Helper()
 	t.Parallel()
 	d := pg.NewDB(t, testdb.Migrations(migrate.Module{Name: "imageai", Dir: imageai.Migrations()}))
-	return d, imageai.NewWithPorts(imageai.Ports{DB: d, Now: func() time.Time { return wednesday }, Seller: stubGuard{err: guardErr}, Images: llm.NewFakeImageModel(gen)})
+	return d, imageai.NewForTest(imageai.Ports{DB: d, Now: func() time.Time { return wednesday }, Seller: stubGuard{err: guardErr}, Images: llm.NewFakeImageModel(gen)})
 }
 
 func pngInput(storeID int64) imageai.TransformInput {

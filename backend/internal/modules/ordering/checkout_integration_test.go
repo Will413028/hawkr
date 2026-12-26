@@ -3,9 +3,11 @@
 package ordering
 
 import (
+	"bytes"
 	"context"
 	"errors"
-	"fmt"
+	stdimage "image"
+	"image/png"
 	"io"
 	"log/slog"
 	"strconv"
@@ -27,7 +29,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -51,6 +52,7 @@ type checkoutFixture struct {
 	buyers    *buyer.Module
 	sellers   *seller.Module
 	catalog   *catalog.Module
+	assets    *media.Module
 	cart      *cart.Module
 	coupon    *coupon.Module
 	calendar  *bizcalendar.Store
@@ -58,23 +60,19 @@ type checkoutFixture struct {
 	now       time.Time
 	mu        sync.Mutex
 	placed    []OrderPlaced
-	seq       int64
 }
 
-type noopRestock struct{}
-
-func (noopRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
-func (noopRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error {
-	return nil
-}
-func (noopRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
-	return nil, nil
-}
-
-type checkoutMatchCandidates struct{}
-
-func (checkoutMatchCandidates) Candidates(context.Context, db.DBTX, time.Time, int64, contentkind.Kind) ([]contentmatch.Candidate, error) {
-	return nil, nil
+func stageProductImage(t *testing.T, assets *media.Module, accountID int64) string {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, stdimage.NewRGBA(stdimage.Rect(0, 0, 4, 4))); err != nil {
+		t.Fatal(err)
+	}
+	res, err := assets.PutPublic(context.Background(), media.Uploader{ID: accountID}, &b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.Token
 }
 
 func checkoutReasonOf(err error) apperr.Reason {
@@ -138,33 +136,13 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		t.Fatal(err)
 	}
 	matcher := contentmatch.New(d, clock, uuid.NewV7)
-	cat := catalog.NewWithPorts(catalog.Ports{
-		StoreAccounts:           partyfixture.DB(d).Stores,
-		DB:                      d,
-		NewID:                   uuid.NewV7,
-		Now:                     clock,
-		Media:                   med,
-		Fingerprints:            med,
-		ContentMatch:            matcher,
-		MeasureLinkedAccountIDs: func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error) { return nil, nil },
-		Events:                  bus,
-		HasActiveMeasure:        func(context.Context, uuid.UUID) (bool, error) { return false, nil },
-		HasOpenMatchReview:      func(context.Context, uuid.UUID) (bool, error) { return false, nil },
-		ShippingFeeConfigured:   sellers.ShippingFeeConfigured,
-		ShippingProfileInStore:  sellers.ShippingProfileInStore,
-		StoreAccount: func(ctx context.Context, storeID int64) (int64, error) {
-			s, err := sellers.Store(ctx, storeID)
-			return s.AccountID, err
-		},
-		LockStoreNotRetired: sellers.LockNotRetired,
-		StoreCurrency:       sellers.StoreCurrency,
-		Jobs:                queue,
-		MatchCandidates:     checkoutMatchCandidates{},
-		AssessRepost: func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error) {
-			return seller.AssessRepostResult{}, nil
-		},
-		Restock: noopRestock{},
-		Logger:  logger,
+	assets, err := sellerfixture.NewMedia(d, queue, sellerfixture.NewMemoryStore(), clock, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat := catalog.New(catalog.Deps{
+		DB: d, Events: bus, Jobs: queue, Media: assets, Buyer: buyers, Seller: sellers, ContentMatch: matcher,
+		NewID: uuid.NewV7, Now: clock, Logger: logger,
 	})
 	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: clock})
 	coup := coupon.New(coupon.Deps{DB: d, Stores: sellers, Buyers: buyers, Events: bus, NewID: uuid.NewV7, Now: clock})
@@ -198,6 +176,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 	f.buyers = buyers
 	f.sellers = sellers
 	f.catalog = cat
+	f.assets = assets
 	f.cart = crt
 	f.coupon = coup
 	f.calendar = calendar
@@ -247,10 +226,7 @@ func (f *checkoutFixture) createStoreAndProduct(t *testing.T, subject, storeName
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.mu.Lock()
-	f.seq++
-	tok := fmt.Sprintf("tok-checkout-%d", f.seq)
-	f.mu.Unlock()
+	tok := stageProductImage(t, f.assets, sellerAccount)
 	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: sellerAccount}, catalog.ProductInput{
 		Title:      productTitle,
 		CategoryID: f.leafCategory(t),
@@ -761,7 +737,7 @@ func TestCheckoutIntegrationShippingProfilesCombinedAndSnapshotImmutability(t *t
 
 	leaf := f.leafCategory(t)
 	prodA, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: sellerAccount}, catalog.ProductInput{
-		Title: "常溫果乾", CategoryID: leaf, Gallery: []catalog.Image{{Token: "tok-comb-a"}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 500, StockQty: 5}},
+		Title: "常溫果乾", CategoryID: leaf, Gallery: []catalog.Image{{Token: stageProductImage(t, f.assets, sellerAccount)}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 500, StockQty: 5}},
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -770,7 +746,7 @@ func TestCheckoutIntegrationShippingProfilesCombinedAndSnapshotImmutability(t *t
 		t.Fatal(err)
 	}
 	prodB, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: sellerAccount}, catalog.ProductInput{
-		Title: "冷藏鮮乳", CategoryID: leaf, ShippingProfileID: &profB.ID, Gallery: []catalog.Image{{Token: "tok-comb-b"}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 200, StockQty: 5}},
+		Title: "冷藏鮮乳", CategoryID: leaf, ShippingProfileID: &profB.ID, Gallery: []catalog.Image{{Token: stageProductImage(t, f.assets, sellerAccount)}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 200, StockQty: 5}},
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -875,7 +851,7 @@ func TestCheckoutIntegrationShippingProfilesCombinedAndSnapshotImmutability(t *t
 	}
 
 	prodSmall, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: sellerAccount}, catalog.ProductInput{
-		Title: "小包果乾", CategoryID: leaf, Gallery: []catalog.Image{{Token: "tok-comb-small"}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 200, StockQty: 5}},
+		Title: "小包果乾", CategoryID: leaf, Gallery: []catalog.Image{{Token: stageProductImage(t, f.assets, sellerAccount)}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 200, StockQty: 5}},
 	}, nil)
 	if err != nil {
 		t.Fatal(err)

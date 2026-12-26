@@ -27,3 +27,5 @@ func RunWithGatedDial(ctx context.Context, m *Module, dialing chan<- struct{}, g
 		return real(ctx)
 	})
 }
+
+func NewForTest(p ports) *Module { return newModule(p) }

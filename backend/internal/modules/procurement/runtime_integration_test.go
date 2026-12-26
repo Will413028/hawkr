@@ -40,7 +40,7 @@ func (j *fakeJobs) CancelJob(context.Context, int64) (rivertype.JobState, bool, 
 func runtimeModule(t *testing.T) (*Module, *db.DB) {
 	t.Helper()
 	d := newDB(t)
-	m := NewWithPorts(Ports{DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: &fakeJobs{}, Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties(), Buyers: openBuyers{}})
+	m := newModule(ports{DB: d, Now: func() time.Time { return epoch }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Jobs: &fakeJobs{}, Events: events.NewBus(), Media: mediatest.NewFake(), Parties: testParties(), Buyers: openBuyers{}})
 	return m, d
 }
 

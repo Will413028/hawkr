@@ -36,7 +36,7 @@ func TestAnotherAdminsSessionIsIndistinguishableFromAMissingOne(t *testing.T) {
 	var logs bytes.Buffer
 	deps := f.deps()
 	deps.Logger = slog.New(slog.NewTextHandler(&logs, nil))
-	m := NewWithPorts(deps)
+	m := newModule(deps)
 	missing := uuid.NewV7()
 
 	_, otherRead := m.OwnDelegationSession(ctx, s.Session.ID, other)

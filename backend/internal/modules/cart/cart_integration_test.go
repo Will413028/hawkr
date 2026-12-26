@@ -200,7 +200,7 @@ func setup(t *testing.T) *fixture {
 	p := cart.PortsOf(cart.Deps{DB: d, Now: f.now})
 	p.BuyerAccounts = partyfixture.Each(f.buyers.AccountIDByBuyerID, noStoreAccount).Buyers
 	p.Catalog, p.Stores, p.Buyers, p.Jobs = f.catalog, f.stores, f.buyers, f.jobs
-	f.m = cart.NewWithPorts(p)
+	f.m = cart.NewForTest(p)
 	return f
 }
 

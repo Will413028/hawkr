@@ -5,7 +5,6 @@ package ordering
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"log/slog"
 	"strconv"
 	"sync"
@@ -53,6 +52,7 @@ type lifecycleFixture struct {
 	buyers    *buyer.Module
 	sellers   *seller.Module
 	catalog   *catalog.Module
+	assets    *media.Module
 	cart      *cart.Module
 	coupon    *coupon.Module
 	payments  *payment.Module
@@ -63,7 +63,6 @@ type lifecycleFixture struct {
 	paid      []OrderPaid
 	cancels   []OrderCancelled
 	logs      bytes.Buffer
-	seq       int64
 }
 
 func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
@@ -117,33 +116,13 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		t.Fatal(err)
 	}
 	matcher := contentmatch.New(d, clock, uuid.NewV7)
-	cat := catalog.NewWithPorts(catalog.Ports{
-		StoreAccounts:           partyfixture.DB(d).Stores,
-		DB:                      d,
-		NewID:                   uuid.NewV7,
-		Now:                     clock,
-		Media:                   med,
-		Fingerprints:            med,
-		ContentMatch:            matcher,
-		MeasureLinkedAccountIDs: func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error) { return nil, nil },
-		Events:                  f.bus,
-		HasActiveMeasure:        func(context.Context, uuid.UUID) (bool, error) { return false, nil },
-		HasOpenMatchReview:      func(context.Context, uuid.UUID) (bool, error) { return false, nil },
-		ShippingFeeConfigured:   sellers.ShippingFeeConfigured,
-		ShippingProfileInStore:  sellers.ShippingProfileInStore,
-		StoreAccount: func(ctx context.Context, storeID int64) (int64, error) {
-			s, err := sellers.Store(ctx, storeID)
-			return s.AccountID, err
-		},
-		LockStoreNotRetired: sellers.LockNotRetired,
-		StoreCurrency:       sellers.StoreCurrency,
-		Jobs:                queue,
-		MatchCandidates:     checkoutMatchCandidates{},
-		AssessRepost: func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error) {
-			return seller.AssessRepostResult{}, nil
-		},
-		Restock: noopRestock{},
-		Logger:  logger,
+	assets, err := sellerfixture.NewMedia(d, queue, sellerfixture.NewMemoryStore(), clock, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat := catalog.New(catalog.Deps{
+		DB: d, Events: f.bus, Jobs: queue, Media: assets, Buyer: buyers, Seller: sellers, ContentMatch: matcher,
+		NewID: uuid.NewV7, Now: clock, Logger: logger,
 	})
 	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: clock})
 	coup := coupon.New(coupon.Deps{DB: d, Stores: sellers, Buyers: buyers, Events: f.bus, NewID: uuid.NewV7, Now: clock})
@@ -189,6 +168,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 	f.buyers = buyers
 	f.sellers = sellers
 	f.catalog = cat
+	f.assets = assets
 	f.cart = crt
 	f.coupon = coup
 	f.payments = payments
@@ -240,10 +220,7 @@ func (f *lifecycleFixture) createStoreAndProduct(t *testing.T, subject, storeNam
 			break
 		}
 	}
-	f.mu.Lock()
-	f.seq++
-	tok := fmt.Sprintf("tok-life-%d", f.seq)
-	f.mu.Unlock()
+	tok := stageProductImage(t, f.assets, owner.AccountID)
 	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: owner.AccountID}, catalog.ProductInput{
 		Title:      title,
 		CategoryID: catID,

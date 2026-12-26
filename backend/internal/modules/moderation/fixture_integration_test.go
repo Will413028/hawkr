@@ -203,7 +203,7 @@ func setup(t *testing.T) *fixture {
 	imPorts := im.PortsOf(im.Deps{DB: d, Events: bus, Buyers: f.buyer, NewID: uuid.NewV7, Now: f.clock, Logger: log})
 	imPorts.Jobs, imPorts.Media, imPorts.Stores, imPorts.Orders, imPorts.Parties = q, owner, chatStores{f.seller}, chatOrders{}, partyfixture.DB(d)
 	f.im = im.NewWithPorts(imPorts)
-	f.module = NewWithPorts(Ports{Parties: partyfixture.DB(d), DB: d, Jobs: q, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, Suspension: f.suspend, NewID: uuid.NewV7, Now: f.clock, Logger: log})
+	f.module = newModule(ports{Parties: partyfixture.DB(d), DB: d, Jobs: q, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, Suspension: f.suspend, NewID: uuid.NewV7, Now: f.clock, Logger: log})
 	events.Subscribe(bus, f.buyer.OnAccountCreated)
 	events.Subscribe(bus, f.social.OnBuyerDeletionRequested)
 	events.Subscribe(bus, f.social.OnBuyerDeleted)

@@ -53,7 +53,7 @@ func setupAdmin(t *testing.T) *adminFixture {
 	d := pg.NewDB(t, testdb.Jobs(),
 		testdb.Migrations(migrate.Module{Name: "imageai", Dir: imageai.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()}))
 	f := &adminFixture{d: d, media: mediatest.NewFake(), stores: stubStores{missing: map[int64]bool{404: true}}}
-	f.m = imageai.NewWithPorts(imageai.Ports{
+	f.m = imageai.NewForTest(imageai.Ports{
 		DB: d, Now: func() time.Time { return wednesday }, Seller: f.stores, Stores: f.stores, Media: f.media, NewID: uuid.NewV7,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
