@@ -64,6 +64,7 @@
   - 導入外部授權系統（OpenFGA、Cerbos、OPA）。沒有第二個服務，也沒有資源分享關係。
   - 把對帳號、買家、店家的狀態檢查改成跨 schema FK。FK 只保證存在，表達不了「未退場」。
 - 延後（收尾時搬到上層計畫階段 C 的清單）：
+  - `RecordProductView` 留在 `SellerPublicService`，資料已歸 `catalog`：步驟 9b-2 不改 RPC 形狀。觸發：對外契約由 v1alpha1 升 v1 時，一併決定要不要移到 catalog 的 service。
   - `assistant` 的對話暫存、對話鎖與限流在記憶體（F13）。觸發：決定跑第二個副本之前。
   - migration 一檔一個 transaction，不能 `CREATE INDEX CONCURRENTLY`。觸發：第一次部署後第一個要在大表加索引的 migration。
   - 實測後端收到的訪客 IP（影響未登入限流與瀏覽去重）：經 Vercel 轉送後若不是訪客 IP，讓瀏覽打點改經 website 伺服器以來源簽章轉送，並重看未登入限流。觸發：第一次部署。
@@ -236,10 +237,10 @@
     - 買家刪除：發通知時以 `buyer.pub_closed_buyers()` 排除已關閉的買家；資料清除訂閱 `BuyerErasable`（放行清除），照 `cart` 的做法排入 job，並有定期補掃（`buyer.pub_erasable_buyers()`）接住遺失的 job 與關閉後才寫入的列，不是模組地圖寫的 `BuyerDeleted`：現況是在 `Erase` 階段、保留檢查通過後才刪，提早刪會略過保留。
     - 訂閱、取消時以不上鎖的方式檢查買家未關閉（`buyer` 沒有合用的唯讀方法才新增）；清單照舊對已關閉的買家回空。
     - 驗收：刪除 SKU 後清掃刪掉它的訂閱，清單在清掃前就看不到；有保留的買家不被刪、解除後由清掃刪除；買家放行清除後訂閱消失，job 遺失或關閉後才寫入的由補掃清掉；已關閉的買家收不到通知；補貨後每個訂閱者恰好一則通知。
-  - [ ] **9b. 商品瀏覽數搬進 `catalog` 並改成每日不重複**（牽動 seller、buyer、catalog、social、website；被擋於 9a；D18；ADR `docs/adr/2026-12-26-product-views-daily-unique.md`）。拆成兩個子步驟，各自可驗收：
+  - [x] **9b. 商品瀏覽數搬進 `catalog` 並改成每日不重複**（牽動 seller、buyer、catalog、social、website；被擋於 9a；D18；ADR `docs/adr/2026-12-26-product-views-daily-unique.md`）。拆成兩個子步驟，各自可驗收：
     - [x] **9b-1 訪客識別共用元件**：（增）platform 套件，管每日 salt 與訪客雜湊（登入者用帳號，訪客用 IP 與 User-Agent，雜湊加入用途與內容 ID），salt 由它自己的 schema 擁有、每小時清一次過期的；（改）`social` 的貼文瀏覽改用它，（刪）`social.view_salts` 與 `social` 的雜湊程式。（改）`internal/httpapi/subject.go` 驗過來源簽章時，`ClientIPFrom` 回傳簽章裡的訪客 IP。必要條件：第二個使用者（商品瀏覽）出現，且兩邊都要同一個修正。
       - 驗收：同一人當天看兩篇貼文的雜湊不同；換日後同一人重新計一次；過期 salt 在下一輪清理後不存在；帶有效簽章時用簽章的 IP，簽章無效時用連線 IP。
-    - [ ] **9b-2 商品瀏覽**：（增）`catalog.product_views`，主鍵 `(store_id, view_day, product_id, viewer_key)`，另建 `view_day` 索引供清除，保留 16 天；`INSERT … SELECT` 從對外可見的商品取店家，`ON CONFLICT DO NOTHING`；不建商品外鍵。（改）`RecordProductView` 收登入者與訪客，排除後台身分、店家自己與自報為機器人的 User-Agent；儀表板的 `ProductViewsBetween` 改由 `catalog` 直接計數；website 儀表板加說明「同一人每天看同一件商品只計一次」，標題不變；proto 的說明、`docs/plans/2026-12-22-ios-app.md` 步驟 8、隱私權政策頁的保存資料一起核對更新。（刪）`seller` 的兩張瀏覽表、彙總、重建、清除與三種鎖，`ProductViewed` 事件與訂閱，`ProductStores` port、`CatalogProductStores`、`catalog.NewReader`。
+    - [x] **9b-2 商品瀏覽**：（增）`catalog.product_views`，主鍵 `(store_id, view_day, product_id, viewer_key)`，另建 `view_day` 索引供清除，保留 16 天；`INSERT … SELECT` 從對外可見的商品取店家，`ON CONFLICT DO NOTHING`；不建商品外鍵。（改）`RecordProductView` 收登入者與訪客，排除後台身分、店家自己與自報為機器人的 User-Agent；儀表板的 `ProductViewsBetween` 改由 `catalog` 直接計數；website 儀表板加說明「同一人每天看同一件商品只計一次」，標題不變；proto 的說明、`docs/plans/2026-12-22-ios-app.md` 步驟 8、隱私權政策頁的保存資料一起核對更新。（刪）`seller` 的兩張瀏覽表、彙總、重建、清除與三種鎖，`ProductViewed` 事件與訂閱，`ProductStores` port、`CatalogProductStores`、`catalog.NewReader`。
       - 不能動：`RecordProductView` 與儀表板欄位的形狀；買家的瀏覽紀錄；每 IP 每分鐘 120 次的限流。
       - 驗收：同一訪客同日重複瀏覽只計一次，隔日再計；店家自己、後台、下架或不存在的商品不計也不報錯；登入買家只計一次；賣家存檔的交易未結束時瀏覽照常寫入；期間以台北日為界；16 天前的列被清除、14 個完整日內的不會。以合成資料（單店 14 日 10 萬列）在 CI 記錄計數的執行計畫，確認走主鍵索引。
   - [x] **9c. 潛在賣家名單成為模組 `prospect`**（牽動 seller、media）
@@ -254,7 +255,7 @@
     - （改）報價用一句 SQL 讀完整組設定，一次結帳只報價一次：改用 advisory lock 後，結帳對店家列的鎖不再擋住賣家存運費，分句讀會混到兩個版本。（刪）`catalog` 存商品時對運送設定的跨模組 `FOR SHARE`：改成不上鎖檢查；報價遇到已不存在的設定檔時改用店家的預設，和刪除後放開引用的結果相同。
     - 不能動：報價算式（失效引用改用預設除外）、快照進訂單的內容、`apperr.ReasonShippingFee*`；刪除運送設定時 `catalog` 在同一個交易放開引用。
     - 驗收：並行建立不超過每店上限、恰好一個預設；刪選項與存設定檔並行時沒有區域失去費率；存商品與刪設定檔並行後仍能以預設報價；開店後恰好一個預設選項、訂閱失敗時整筆開店回滾；購物車預覽與結帳對同一組輸入報價相同；刪除使用中的運送設定後商品改用預設。
-  - 收尾：反向依賴例外兩筆、`internal/assembly/catalog.go`、測試複本 `internal/testkit/{delegationfixture,moderationfixture}/modules.go` 的 `productStores`、`sellerfixture/exposure.go` 的 `products`、`partyfixture/skus.go` 與 buyer HTTP 測試的假件全部刪除；`rg -n "foundSKUs|partyfixture.SKUs|productStores|LockSKUForSubscription|ProductStores|seller\.(prospect|shipping_|store_shipping|product_view)|buyer\.restock_subscriptions" backend/internal -g '!**/migrations/**'` 為零；`module-map.csv` 的去向一致；完成前跑一次設計審查。
+  - 收尾：反向依賴例外兩筆、`internal/assembly/catalog.go`、測試複本 `internal/testkit/{delegationfixture,moderationfixture}/modules.go` 的 `productStores`、`sellerfixture/exposure.go` 的 `products`、`partyfixture/skus.go` 與 buyer HTTP 測試的假件全部刪除；`rg -n "foundSKUs|partyfixture.SKUs|productStores|LockSKUForSubscription|ProductStores|seller\.(prospect|shipping_|store_shipping|product_view)|buyer\.restock_subscriptions" backend/internal -g '!**/migrations/**'` 在程式中為零（不算後台權限名 `seller.prospects.*`、讀遷移前 schema 的遷移測試、沿用盤點的歷史文字）；`module-map.csv` 的去向一致；完成前跑一次設計審查。
 - [x] **10. 關店與終止流程搬到頂層流程模組**：併入步驟 6a（Will 2026-12-24，D4）。由 `seller` 進入關閉中、`offboarding` 依狀態推進，終止不必往上呼叫，所以不必等步驟 11。
 - [ ] **11. `moderation` 成為唯一的審查決定者；下架狀態歸內容擁有者**（被擋於：步驟 6c、7、9，以及子步驟計畫經審查；本計畫最大的一塊；ADR `docs/adr/2026-12-24-moderation-winddown-restrictions-and-screening.md`）
   - 範圍：
@@ -342,7 +343,7 @@
 | 6d 收不回來的款項認列損失 | 不做 | sandbox 實測；開工前設計審查 8 個發現（blocking 3），因為不做而關閉 | Stripe 自己停用的帳戶與正式環境沒有測 | |
 | 7 依賴表等於宣告的依賴 | 完成 | 每段本機檢查全過、各一輪 `/code-review`，發現都已修或記錄；完成時的設計審查 10 個發現（blocking 0），修正分 7-3h 三批；CI（`c4372201b`）的 backend monolith（含 integration）與 mutation 通過 | 沒有實際啟動 serve 或 worker 手動驗證；改版前的本機資料庫裡，未到點的代行排程會停在 PENDING（未上線，重建即可） | `d8c842c94` 到 `c4372201b` |
 | 8 付款建立不再回頭拉資料 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 0 個發現；CI（`5641a246c`）的 backend monolith（含 integration）與 mutation 通過，六個新 mutant 皆 KILLED | 無 | `be0c203dc`、`5641a246c` |
-| 9 搬只靠外鍵連到店家的資料 | 進行中（9a、9b-1、9c 完成；9b-2 程式完成待驗收；9d 未開始） | 開工設計審查 14 個發現（blocking 0）：13 個改進計畫，1 個列成 D18（已決）。9a、9c：單元測試、lint（含 integration tag）0 issues、vet、integration 編譯、新舊 mutant 編譯；`/code-review` 各一輪，共 3 個發現皆已修；CI 的 integration 全過，mutation 有 1 個存活（買家清除的保留斷言被 9a 刪掉），補回斷言後在 CI 變紅。9b-1：本機檢查全過，`/code-review` 1 個發現已修，CI 的 integration、mutation、jet drift 全過。9b-2：本機檢查全過，`/code-review` 1 個發現（契約檔的過時註解）已修 | 9b-2 的 integration、mutation 與 sqlc drift 待 CI；網站 e2e、iOS build 未跑；隱私權政策頁的文字等 Will 同意後另行提交 | 9a `11ae60574`；9c `ce954756d`、`28d87aa66` |
+| 9 搬只靠外鍵連到店家的資料 | 進行中（9a、9b、9c 完成；9d 程式完成待驗收） | 開工設計審查 14 個發現（blocking 0）：13 個改進計畫，1 個列成 D18（已決）。9a、9c：單元測試、lint（含 integration tag）0 issues、vet、integration 編譯、新舊 mutant 編譯；`/code-review` 各一輪，共 3 個發現皆已修；CI 的 integration 全過，mutation 有 1 個存活（買家清除的保留斷言被 9a 刪掉），補回斷言後在 CI 變紅。9b-1：本機檢查全過，`/code-review` 1 個發現已修，CI 的 integration、mutation、jet drift 全過。9b-2：本機檢查全過，`/code-review` 1 個發現（契約檔的過時註解）已修，CI 全過（含 integration、mutation、網站 e2e、iOS）。9d：本機檢查全過；`/code-review` 2 個發現（1 修、1 駁回：本計畫前提是不搬資料）；完成前設計審查 8 個發現（blocking 0）：7 修、1 記入延後 | 9d 的 integration 與 mutation 待 CI；隱私權政策頁的文字等 Will 同意後另行提交 | 9a `11ae60574`；9c `ce954756d`、`28d87aa66` |
 | 10 關店流程模組 | 併入 6a | | | |
 | 11 `moderation` 合併 | 未開始 | | | |
 | 11b 重複違規內容分級 | 未開始 | | | |
