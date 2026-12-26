@@ -139,7 +139,7 @@ func TestBuyerVisibilityPredicateIsInlinedAndUsesNamedIndexes(t *testing.T) {
 	}
 	f.exec(`INSERT INTO catalog.pending_match_reviews (product_id, review_id)
 		SELECT p.id, uuidv7() FROM catalog.products p
-		WHERE p.status = 'ACTIVE' AND p.store_id = ANY($1) ORDER BY p.id DESC LIMIT 500`, storeIDs[20:])
+		WHERE p.status = 'ACTIVE' AND p.store_id = ANY($1) ORDER BY p.id DESC LIMIT 5000`, storeIDs[20:])
 	f.exec(`ANALYZE`)
 	var sku uuid.UUID
 	if err := f.d.Pool().QueryRow(ctx, `SELECT id FROM catalog.product_skus ORDER BY id LIMIT 1`).Scan(&sku); err != nil {

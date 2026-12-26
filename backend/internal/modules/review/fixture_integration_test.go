@@ -19,6 +19,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
@@ -289,6 +290,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
+		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
 		migrate.Module{Name: "review", Dir: review.Migrations()},
 	))
 	f := &fixture{

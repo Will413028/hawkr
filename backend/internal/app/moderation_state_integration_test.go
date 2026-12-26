@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
@@ -75,7 +76,7 @@ func TestRetiringTwoStoresWithPendingPostsAndProductsKeepsLockOrder(t *testing.T
 			VALUES ($1, $2, 'p', 'PUBLISHED', $3, $3, $3)`, postID, storeID, now)
 		source, err := m.Seller.CreateMeasure(ctx, seller.CreateMeasureInput{
 			AdminID: 7, StoreID: storeID, Kind: seller.MeasureWarning, StatementToSeller: "警告", Note: "測試",
-			Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: "SPAM", Severity: seller.SeverityLow}},
+			Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Fraud, Severity: seller.SeverityLow}},
 		})
 		if err != nil {
 			t.Fatal(err)

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -50,13 +51,22 @@ func TestReplyRefusalIsDiagnosedAuthorInactiveThenHiddenThenReplyTakenDown(t *te
 		return err
 	}
 
-	taken := f.submit(t, f.newBuyer(t), storeID, 700, 5, "好")
+	submitReplied := func(b buyer.Profile, productID int) review.Review {
+		t.Helper()
+		r := f.submit(t, b, storeID, productID, 5, "好")
+		if err := reply(r.ID); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+
+	taken := submitReplied(f.newBuyer(t), 700)
 	f.takeDownReply(t, storeID, taken.ID)
 	if err := reply(taken.ID); kindOf(err) != apperr.KindFailedPrecondition || review.ReasonOf(err) != review.ReasonReplyTakenDown {
 		t.Fatalf("回覆被下架：kind=%v reason=%q err=%v", kindOf(err), review.ReasonOf(err), err)
 	}
 
-	both := f.submit(t, f.newBuyer(t), storeID, 701, 5, "好")
+	both := submitReplied(f.newBuyer(t), 701)
 	f.takeDownReply(t, storeID, both.ID)
 	hide(t, f, both.ID)
 	if err := reply(both.ID); kindOf(err) != apperr.KindFailedPrecondition || review.ReasonOf(err) != review.ReasonHidden {
@@ -70,7 +80,7 @@ func TestReplyRefusalIsDiagnosedAuthorInactiveThenHiddenThenReplyTakenDown(t *te
 	}
 
 	leaving := f.newBuyer(t)
-	gone := f.submit(t, leaving, storeID, 703, 5, "好")
+	gone := submitReplied(leaving, 703)
 	hide(t, f, gone.ID)
 	f.takeDownReply(t, storeID, gone.ID)
 	if err := f.buyers.BeginDeletion(ctx, leaving.BuyerID); err != nil {
