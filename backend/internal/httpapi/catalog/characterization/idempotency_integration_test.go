@@ -128,7 +128,8 @@ func TestOwnerAndDelegatedRetriesReturnTheFirstResponseUntilItExpires(t *testing
 		t.Fatal(err)
 	}
 	urid := newRequestID()
-	upd := &pb.UpdateProductRequest{RequestId: urid, ProductId: second.Msg.GetProduct().GetId(), Etag: second.Msg.GetProduct().GetEtag(), Product: delegatedInput(category, "更新後", m.image(t, token))}
+	upd := &pb.UpdateProductRequest{RequestId: urid, ProductId: second.Msg.GetProduct().GetId(), Etag: second.Msg.GetProduct().GetEtag(), Product: delegatedInput(category, "更新後", "")}
+	upd.Product.Gallery = []*pb.ImageInput{{Source: &pb.ImageInput_AssetId{AssetId: second.Msg.GetProduct().GetGallery()[0].GetAssetId()}}}
 	updated, err := owner.UpdateProduct(ctx, connect.NewRequest(upd))
 	if err != nil {
 		t.Fatal(err)
