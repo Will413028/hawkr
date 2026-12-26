@@ -646,10 +646,6 @@
     "store.not_open": {
       "message": "店家目前沒有營業",
       "description": "店家目前沒有營業，不能下單。"
-    },
-    "views.period_start_not_before_end": {
-      "message": "期間的起點必須早於終點",
-      "description": "流量報表的期間起訖顛倒。"
     }
   },
   "staff": {

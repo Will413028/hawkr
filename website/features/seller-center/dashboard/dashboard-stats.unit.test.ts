@@ -55,6 +55,14 @@ describe("formatGrowth", () => {
 });
 
 describe("buildStats", () => {
+	it("explains how product views are counted on the views card only", () => {
+		expect(
+			buildStats(dash())
+				.filter((s) => s.noteKey)
+				.map((s) => [s.label, s.noteKey]),
+		).toEqual([["商品瀏覽", "productViewsNote"]]);
+	});
+
 	it("營收卡是「近 7 日營收」，值是目前期間、成長與前期比較、期間寫在卡片下方", () => {
 		const revenue = byLabel(buildStats(dash()), "近 7 日營收");
 		expect(revenue.value).toBe("NT$ 2,200");

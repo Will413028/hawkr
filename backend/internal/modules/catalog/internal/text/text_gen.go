@@ -46,3 +46,11 @@ func StockQuantityInvalid(l uitext.Locale) uitext.Message {
 	}
 	return uitext.CatalogMessage("catalog.stock.quantity_invalid", uitext.ZhTW, "庫存的數量不合法")
 }
+
+func ViewsPeriodStartNotBeforeEnd(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("catalog.views.period_start_not_before_end", uitext.EN, "The start of the period must be before its end.")
+	}
+	return uitext.CatalogMessage("catalog.views.period_start_not_before_end", uitext.ZhTW, "期間的起點必須早於終點")
+}

@@ -68,6 +68,17 @@ product-service 的每個機制，搬進來時都重新判斷過（遷移計畫�
 | buyer 的 `FanOut`、`PurgeRestockSKUs`、`RestockSubscribedSKUs` 與 catalog 的 `restockFanOut`、`RestockNotifier` | 訂閱在另一個模組 | 不成立 | 寫入者持有資料 | 步驟 9a 刪除，分批迴圈在 `internal/restock` |
 | 刪帳時在 `buyer.erase` 內刪訂閱 | 放行後清除、保留中不清 | 成立 | 訂閱放行事件排清除，加定期補掃（同 cart） | `catalog.restock_purge_buyer` 與 `catalog.restock_buyer_purge_sweep` |
 
+## 步驟 9b 從 seller、buyer 搬入的機制
+
+| 舊機制 | 必要條件 | 今天是否成立 | 業界做法 | 決定 |
+|---|---|---|---|---|
+| 總次數、不去重（`seller_product_view_log` 到原始事件加每日彙總） | 需要原始總次數 | 不成立：唯一讀者看 7 日趨勢，重新整理與機器人會灌高 | 每日不重複（Plausible） | 同一訪客、商品、台北日一次（ADR `docs/adr/2026-12-26-product-views-daily-unique.md`） |
+| 事件表、彙總、重建、清理 job 與三種 advisory lock | 寫入端解析不出店家，或讀取端不能直接計數 | 不成立：表與商品同在 catalog，一個店 14 日的列可直接計數 | 去重列直接計數 | `catalog.product_views`，只剩每日清除 |
+| 登入買家以瀏覽事件計數、匿名打點只計訪客 | 兩條寫入路徑各看得到一半訪客 | 不成立 | 單一打點 | 都走 `RecordProductView`；`RecordVisit` 只記瀏覽紀錄 |
+| 解析商品所屬店家的 port | 計數在 seller、商品在 catalog | 不成立 | 寫入者持有資料 | `INSERT … SELECT` 從可見商品取店家 |
+| 台北日曆日、期間左閉右開 | 儀表板以台北日呈現 | 成立 | 同 | 沿用 |
+| 匿名打點每 IP 每分鐘 120 次 | 公開寫入端點 | 成立 | 入口限流 | 沿用；另排除自報的機器人 |
+
 ## 待補的缺口
 
 | 缺口 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |

@@ -31,6 +31,7 @@ const (
 var jobsWithoutHolds = map[string]string{
 	"assistant.purge_buyer_sweep":               backfillsErasure,
 	"cart.purge_sweep":                          backfillsErasure,
+	"catalog.product_views_purge":               "匿名的商品瀏覽去重列，不屬於任何人",
 	"catalog.restock_buyer_purge_sweep":         backfillsErasure,
 	"catalog.restock_run":                       "補貨通知是一次性的：發出通知時刪掉用掉的那筆訂閱",
 	"catalog.retired_store_sweep":               storeRetirement,
@@ -114,8 +115,6 @@ var jobsWithoutHolds = map[string]string{
 	"seller.kyc_registry_check":                 noTimedDeletion,
 	"seller.kyc_registry_sweep":                 noTimedDeletion,
 	"seller.measure_close_ended_requests":       noTimedDeletion,
-	"seller.product_views_purge":                "匿名的商品瀏覽事件與彙總，不屬於任何人",
-	"seller.product_views_rollup":               noTimedDeletion,
 	"seller.reconcile_terminations":             prunesIdentities,
 	"seller.stamp_first_exposed":                noTimedDeletion,
 	"seller.termination_effect":                 prunesIdentities,

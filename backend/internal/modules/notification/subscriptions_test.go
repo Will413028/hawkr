@@ -76,7 +76,7 @@ var adjudicatedEvents = map[string][]string{
 
 var notNotifiedEvents = []string{
 	"identity.AccountDeleted", "identity.AccountErasable", "buyer.BuyerDeleted", "buyer.BuyerErasable", "seller.StoreRetired",
-	"buyer.FavoriteAdded", "buyer.FavoriteRemoved", "buyer.ProductViewed",
+	"buyer.FavoriteAdded", "buyer.FavoriteRemoved",
 	"seller.MeasureRequestSubmitted", "seller.MeasureRequestClosed", "seller.KYCSubmitted", "seller.KYCCancelled",
 	"ordering.OrderReceiptConfirmed", "ordering.OrderCompleted",
 }

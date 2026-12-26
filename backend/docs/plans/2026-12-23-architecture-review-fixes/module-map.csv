@@ -45,8 +45,8 @@ table,seller.prospects,seller,prospect,彼此,prospect,只有 prospect 寫、和
 table,seller.prospect_contacts,seller,prospect,彼此,prospect,只有 prospect 寫、和 seller 其他表沒有同交易寫入；轉換只讀店家是否存在（lifecycle.go:236）；以統編找既有店家（prospects.sql:299-312）改由 seller 提供比對方法
 table,seller.prospect_distinct_pairs,seller,prospect,彼此,prospect,只有 prospect 寫、和 seller 其他表沒有同交易寫入；轉換只讀店家是否存在（lifecycle.go:236）；以統編找既有店家（prospects.sql:299-312）改由 seller 提供比對方法
 table,seller.prospect_categories,seller,prospect,彼此,prospect,只有 prospect 寫、和 seller 其他表沒有同交易寫入；轉換只讀店家是否存在（lifecycle.go:236）；以統編找既有店家（prospects.sql:299-312）改由 seller 提供比對方法
-table,seller.product_view_events,seller,views,彼此（rollup.go:54）,catalog,只靠一條外鍵連到店家；搬進去後不必再問 catalog 商品屬於哪家店
-table,seller.product_views_daily,seller,views,彼此（rollup.go:54）,catalog,只靠一條外鍵連到店家；搬進去後不必再問 catalog 商品屬於哪家店
+table,seller.product_view_events,seller,views,彼此（rollup.go:54）,catalog,步驟 9b 刪除：改由 catalog.product_views 去重列直接計數
+table,seller.product_views_daily,seller,views,彼此（rollup.go:54）,catalog,步驟 9b 刪除：改由 catalog.product_views 去重列直接計數
 table,seller.shipping_profiles,seller,shipprofile,彼此,shipping,只有 shipprofile 寫；店家開店狀態改問 seller 的方法
 table,seller.shipping_zones,seller,shipprofile,彼此,shipping,只有 shipprofile 寫；店家開店狀態改問 seller 的方法
 table,seller.shipping_zone_members,seller,shipprofile,彼此,shipping,只有 shipprofile 寫；店家開店狀態改問 seller 的方法
@@ -80,7 +80,7 @@ package,seller/internal/stint,seller,,,留在 seller,推導店家狀態，改讀
 package,seller/internal/store,seller,,,隨 sqlc 重生,生成碼
 package,seller/internal/suspension,seller,,,留在 seller,由帳號限制重算停權期間；到期改讀帳號限制
 package,seller/internal/text,seller,,,隨各自的能力拆,文案
-package,seller/internal/views,seller,,,catalog,瀏覽統計
+package,seller/internal/views,seller,,,catalog,步驟 9b 刪除：catalog/internal/views
 package,moderation/internal/handle,moderation,,,留在 moderation,moderation 擴大
 package,moderation/internal/model,moderation,,,留在 moderation,moderation 擴大
 package,moderation/internal/report,moderation,,,留在 moderation,moderation 擴大
@@ -164,7 +164,7 @@ port,moderation.Suspension,實作者：accountsuspension,,正向且已在表,步
 port,seller.Identity,實作者：identity,,正向且已在表,不變,
 port,seller.Media,實作者：media,,正向且已在表,不變,
 port,seller.Payment,實作者：payment,,正向且已在表,不變,
-port,seller.ProductStores,實作者：catalog,,反向要消除,步驟 9：瀏覽統計搬進 catalog,rollup.go:48
+port,seller.ProductStores,實作者：catalog,,反向要消除,步驟 9b 已刪除,rollup.go:48
 port,seller.ProfileProducts,實作者：catalog,,反向要消除,步驟 7：改由 httpapi/seller 問 catalog,shipprofile.go:83
 port,seller.ContentMatch,實作者：contentmatch,,正向但漏登記,步驟 11：改由 moderation 呼叫,match_review.go:125、revoke.go:161
 port,seller.Calendar,實作者：platform/bizcalendar,,platform,不變；治理搬走後由 moderation 注入,measure 用

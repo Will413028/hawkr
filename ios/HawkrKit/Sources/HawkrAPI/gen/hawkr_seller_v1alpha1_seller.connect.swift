@@ -549,9 +549,6 @@ public protocol Hawkr_Seller_V1alpha1_SellerPublicServiceClientInterface: Sendab
     @available(iOS 13, *)
     func `getSellerAgreements`(request: Hawkr_Seller_V1alpha1_GetSellerAgreementsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_GetSellerAgreementsResponse>
 
-    /// RecordProductView 記錄一次商品頁的瀏覽，只計訪客：登入的買家由買家的瀏覽紀錄計入，登入的呼叫者收到成功的回應但
-    /// 不計數（不會重複計算，也不必讓 client 判斷登入狀態）。商品所屬的店家由背景程序解析，不存在的商品不回錯。
-    /// 每個來源 IP 每分鐘最多 120 次，超過回 resource_exhausted（帶 RetryInfo）。
     @available(iOS 13, *)
     func `recordProductView`(request: Hawkr_Seller_V1alpha1_RecordProductViewRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Seller_V1alpha1_RecordProductViewResponse>
 }

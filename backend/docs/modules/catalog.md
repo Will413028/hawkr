@@ -132,6 +132,19 @@
 
 ## 11. 內部結構
 
-- `internal/model` 放對外型別與錯誤；`internal/stock` 是庫存的冪等扣減與歸還；`internal/taxonomy` 讀分類樹；`internal/counter` 是評分與銷量；`internal/restock` 是補貨佇列（迴圈政策在 `platform/workqueue`）、River 週期 worker、買家的補貨訂閱與清除；`internal/product` 是商品的寫入、讀取與兩種列表；`internal/collection` 是商品集合的後台寫入、稽核與集合商品列表（規則集合轉呼叫 `product.ListPublic`，人工集合用 `ListPublicCollectionProducts`）；`internal/evidence` 是措施快照與清理 worker；`internal/screen` 是重刊篩選 job 與 worker；跨模組的 holder 期限由 `platform/preservation` 管理，媒體副本由快照 cleanup 在同一 transaction 呼叫 `MarkDeleted`；`internal/description` 是描述區塊的純驗證與編碼；`internal/store` 是 sqlc 的查詢套件。
+- `internal/model` 放對外型別與錯誤；`internal/stock` 是庫存的冪等扣減與歸還；`internal/taxonomy` 讀分類樹；`internal/counter` 是評分與銷量；`internal/restock` 是補貨佇列（迴圈政策在 `platform/workqueue`）、River 週期 worker、買家的補貨訂閱與清除；`internal/product` 是商品的寫入、讀取與兩種列表；`internal/collection` 是商品集合的後台寫入、稽核與集合商品列表（規則集合轉呼叫 `product.ListPublic`，人工集合用 `ListPublicCollectionProducts`）；`internal/evidence` 是措施快照與清理 worker；`internal/screen` 是重刊篩選 job 與 worker；`internal/views` 是商品瀏覽的去重寫入、計數與清除（§12）；跨模組的 holder 期限由 `platform/preservation` 管理，媒體副本由快照 cleanup 在同一 transaction 呼叫 `MarkDeleted`；`internal/description` 是描述區塊的純驗證與編碼；`internal/store` 是 sqlc 的查詢套件。
 - 公開列表依排序各有一支 query（`ListPublicProductsLatest`、`PriceAsc`、`PriceDesc`、`Sales`、`Rating`、`Relevance`），ORDER BY 與 keyset 條件都在有索引的欄位或運算式上（`products_public_*_idx`；`Relevance` 的比對走 `products_search_idx`，分數只對符合的列排序），不用依排序參數切換的 `CASE`，列表才不會退化成全表掃描；EXPLAIN 驗收是 `internal/app` 的 `TestBuyerVisibilityFunctionsAreInlinedAndUseNamedIndexes`。
 - `RELEVANCE` 的前提：先以 trigram ILIKE 比對出符合的列，再只對這些列依 `word_similarity` 排序，成本隨符合筆數成長。延後：量測到搜尋延遲超過預算，或低選擇性關鍵字（符合筆數很大）造成退化時，改用 GiST 索引搭配 `<<->` 排序，或換搜尋引擎（D15 的觸發）。
+
+## 12. 商品瀏覽數
+
+決策見 ADR `docs/adr/2026-12-26-product-views-daily-unique.md`；賣家儀表板是唯一讀者。
+
+- 計數單位：同一訪客、同一件商品、同一個台北日算一次。訪客識別是 `internal/platform/viewerkey`（登入者用帳號，訪客用 IP 與 User-Agent；雜湊含用途與商品 ID，salt 每日更換）。表是 `catalog.product_views`，主鍵 `(store_id, view_day, product_id, viewer_key)`，重複的瀏覽以 `ON CONFLICT DO NOTHING` 丟掉。
+- 入口是 `SellerPublicService.RecordProductView`，登入者與訪客都呼叫；每個來源 IP 每分鐘最多 120 次，超過回 `resource_exhausted`（帶 `RetryInfo`）。買家的 `RecordVisit` 只記瀏覽紀錄，不計數。
+- 不計但回成功：不存在、已刪除或對外不可見（非 ACTIVE、店家不可曝光、有生效中的下架措施或待審）的商品；店主看自己店的商品；後台身分；`viewerkey.DeclaredBot` 認定自報為機器人的 User-Agent（含 `bot`、`crawl`、`spider`、`slurp`、`facebookexternalhit`，不分大小寫）；沒有帳號也取不到 IP 的呼叫。店主未登入時看自己的商品仍會計入。`product_id` 不是合法的非零 UUID 回 `invalid_argument`。
+- 寫入是一句 `INSERT … SELECT`，不建商品外鍵、不鎖店家列或商品列，賣家存檔的交易進行中照常寫入。
+- 儀表板以 `ProductViewsBetween(storeID, start, end)` 直接計數：期間兩端必須是台北 00:00，左閉右開；起點不早於終點回 `invalid_argument`。數字是每日不重複的加總，不是訪客數。儀表板取最近 7 個完整台北日與前 7 日各一次；失敗或逾時只讓該區塊不設。
+- 保留 16 個台北日（含今天）：`catalog.product_views_purge` 每日（啟動時也跑一次）分批刪除更早的列。已刪除商品的列留到到期；退場店家的清除（`catalog.purge_retired_store`）在沒有保留時，一併刪掉它清掉的商品的列。
+- 不做：原始總次數、單一商品的瀏覽數、超過 14 日的趨勢、細分來源。
+

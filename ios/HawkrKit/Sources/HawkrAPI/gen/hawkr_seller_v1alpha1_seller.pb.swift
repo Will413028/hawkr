@@ -3217,8 +3217,6 @@ public nonisolated struct Hawkr_Seller_V1alpha1_Dashboard: @unchecked Sendable {
   /// Clears the value of `followers`. Subsequent reads from it will return its default value.
   public mutating func clearFollowers() {_uniqueStorage()._followers = nil}
 
-  /// 商品瀏覽數：店家全部商品在期間內的總次數、不去重（匿名訪客與登入買家合計）。來自每日彙總，彙總每 5 分鐘更新一次，
-  /// 所以最近一次的瀏覽可能還沒計入，期間的最後一天也一樣；讀不到時不設。
   public var productViews: Hawkr_Seller_V1alpha1_PeriodCount {
     get {_storage._productViews ?? Hawkr_Seller_V1alpha1_PeriodCount()}
     set {_uniqueStorage()._productViews = newValue}

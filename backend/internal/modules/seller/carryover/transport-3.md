@@ -39,5 +39,4 @@
 | `CloseMyStore` | 不帶 | 只依據狀態與未結訂單（後台的 `CloseStore` 已刪：2c-3） |
 | `RebindPayUni`、`RefreshPayUniStatus` | 不帶 | 以綁定狀態（FAILED）把關，背景程序讀目前的資料 |
 | `CompleteMyStoreOnboarding` | 帶（原本就有，不需要） | 只依據狀態；保留既有欄位 |
-| `RecordProductView` | 不帶 | 只追加瀏覽事件的計數，沒有可編輯的內容（ADR D4：計數不加版本） |
 

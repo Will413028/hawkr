@@ -10,7 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -42,7 +44,17 @@ func Migrations() fs.FS {
 
 type Purpose string
 
-const PurposePostView Purpose = "post_view"
+const (
+	PurposePostView    Purpose = "post_view"
+	PurposeProductView Purpose = "product_view"
+)
+
+var botTokens = []string{"bot", "crawl", "spider", "slurp", "facebookexternalhit"}
+
+func DeclaredBot(userAgent string) bool {
+	ua := strings.ReplaceAll(strings.ToLower(userAgent), "cubot", "")
+	return slices.ContainsFunc(botTokens, func(token string) bool { return strings.Contains(ua, token) })
+}
 
 type Visitor struct {
 	AccountID int64

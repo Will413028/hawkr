@@ -109,7 +109,6 @@ type fixture struct {
 	media    *mediaProbe
 	payment  *paymenttest.Fake
 	payments *payment.Module
-	products *fakeProductStores
 	registry *fakeRegistry
 	calendar *bizcalendar.Store
 	matcher  *contentmatch.Module
@@ -127,7 +126,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: Migrations()},
 	))
-	f := &fixture{db: d, bus: events.NewBus(), jobs: &queue{}, payment: paymenttest.NewFake(), products: &fakeProductStores{}, registry: &fakeRegistry{t: t}, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
+	f := &fixture{db: d, bus: events.NewBus(), jobs: &queue{}, payment: paymenttest.NewFake(), registry: &fakeRegistry{t: t}, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
 	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderTargetsRecorded) error { return nil })
 	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderHoldExtended) error { return nil })
 	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderRevoked) error { return nil })
@@ -173,7 +172,7 @@ func (f *fixture) newModuleClock(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC
 	log := slog.New(slog.NewTextHandler(&f.logs, nil))
 	return NewForTest(Ports{
 		Parties: preservation.PartyAccounts{Buyers: partyfixture.Each(func(_ context.Context, buyerID int64) (int64, error) { return -buyerID, nil }, nil).Buyers, Stores: partyfixture.DB(f.db).Stores},
-		DB:      f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, KYCMAC: kycMAC, Payment: f.payments, ProductStores: f.products, Registry: f.registry,
+		DB:      f.db, Events: f.bus, Jobs: jc, Identity: f.identity, Media: f.media, KYCMAC: kycMAC, Payment: f.payments, Registry: f.registry,
 		Now: now, Logger: log, Calendar: f.calendar, ContentMatch: f.matcher, Audit: f.audit,
 		StoreCode: func(now time.Time) (int64, error) {
 			if len(f.codes) > 0 {

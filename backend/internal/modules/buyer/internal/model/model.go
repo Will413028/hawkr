@@ -197,13 +197,6 @@ type SellerFollowed struct {
 	BuyerID, StoreID int64
 }
 
-type ProductViewed struct {
-	OccurredAt time.Time
-	EventID    uuid.UUID
-	BuyerID    int64
-	ProductID  uuid.UUID
-}
-
 type BuyerDeleted struct {
 	OccurredAt         time.Time
 	EventID            uuid.UUID

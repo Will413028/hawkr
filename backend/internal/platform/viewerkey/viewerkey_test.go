@@ -51,3 +51,22 @@ func TestPurgeRunsHourly(t *testing.T) {
 		t.Fatalf("清除每小時排一次：%d %s", len(periodic), purgeInterval)
 	}
 }
+
+func TestDeclaredBotMatchesSelfReportedCrawlersOnly(t *testing.T) {
+	for ua, want := range map[string]bool{
+		"Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)": true,
+		"Mozilla/5.0 (compatible; Baiduspider/2.0)":                                true,
+		"Mozilla/5.0 (compatible; Yahoo! Slurp)":                                   true,
+		"SomeCrawler/1.0":                                                          true,
+		"facebookexternalhit/1.1":                                                  true,
+		"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1": false,
+		"Mozilla/5.0 (Linux; Android 13; CUBOT KINGKONG 9) AppleWebKit/537.36 Mobile Safari/537.36":                                               false,
+		"Mozilla/5.0 (Linux; Android 13; CUBOT KINGKONG 9) AppleWebKit/537.36 (compatible; Googlebot/2.1)":                                        true,
+		"Hawkr/1.0 CFNetwork": false,
+		"":                    false,
+	} {
+		if got := DeclaredBot(ua); got != want {
+			t.Errorf("DeclaredBot(%q)=%t, want %t", ua, got, want)
+		}
+	}
+}

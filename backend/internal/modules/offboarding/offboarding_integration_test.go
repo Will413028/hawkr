@@ -65,12 +65,6 @@ func (*testQueue) EnqueueReport(context.Context, river.JobArgs, *river.InsertOpt
 	return true, nil
 }
 
-type noProducts struct{}
-
-func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
-	return nil, nil
-}
-
 type testOrders struct {
 	mu         sync.Mutex
 	open       bool
@@ -153,7 +147,7 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	events.Subscribe(bus, b.OnAccountErasable)
 	kycMAC := sealtest.MAC(t)
 	orders := &testOrders{}
-	sl := seller.New(seller.Deps{Calendar: bizcalendar.New(d, adminaudit.New(d, time.Now)), ContentMatch: contentmatch.New(d, time.Now, uuid.NewV7), KYCMAC: kycMAC, DB: d, Events: bus, Identity: id, ProductStores: noProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, time.Now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
+	sl := seller.New(seller.Deps{Calendar: bizcalendar.New(d, adminaudit.New(d, time.Now)), ContentMatch: contentmatch.New(d, time.Now, uuid.NewV7), KYCMAC: kycMAC, DB: d, Events: bus, Identity: id, Now: time.Now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, time.Now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	m := newModule(ports{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now})
 	return &fixture{db: d, identity: id, buyer: b, seller: sl, orders: orders, module: m, queue: queue, bus: bus}
 }

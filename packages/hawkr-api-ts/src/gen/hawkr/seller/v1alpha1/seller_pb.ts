@@ -4,7 +4,7 @@
 
 // seller 模組給前台的 API：賣家自己的店家（申請開店、店家資料、logo 與封面、新手引導、關店）、店家的粉絲、
 // 身分認證（KYC）、統一編號的登記資料查詢，以及措施與申覆（SellerAppService）；任何人都能讀的店面與
-// 店家卡片，以及商品瀏覽的訪客打點（SellerPublicService）。後台的 API 在 hawkr.admin.seller.v1alpha1。
+// 店家卡片，以及商品瀏覽的打點（SellerPublicService）。後台的 API 在 hawkr.admin.seller.v1alpha1。
 //
 // ID 是不透明的字串；過渡期店家的 ID 是十進位整數字串，client 不解析、不轉數字
 // （ADR 2026-09-25-row-identity-by-data-kind D5）。圖片是 hawkr.common.v1alpha1.Image
@@ -1526,9 +1526,6 @@ export type Dashboard = Message<"hawkr.seller.v1alpha1.Dashboard"> & {
   followers?: DashboardFollowers | undefined;
 
   /**
-   * 商品瀏覽數：店家全部商品在期間內的總次數、不去重（匿名訪客與登入買家合計）。來自每日彙總，彙總每 5 分鐘更新一次，
-   * 所以最近一次的瀏覽可能還沒計入，期間的最後一天也一樣；讀不到時不設。
-   *
    * @generated from field: hawkr.seller.v1alpha1.PeriodCount product_views = 5;
    */
   productViews?: PeriodCount | undefined;
@@ -6592,10 +6589,6 @@ export const SellerPublicService: GenService<{
     output: typeof GetSellerAgreementsResponseSchema;
   },
   /**
-   * RecordProductView 記錄一次商品頁的瀏覽，只計訪客：登入的買家由買家的瀏覽紀錄計入，登入的呼叫者收到成功的回應但
-   * 不計數（不會重複計算，也不必讓 client 判斷登入狀態）。商品所屬的店家由背景程序解析，不存在的商品不回錯。
-   * 每個來源 IP 每分鐘最多 120 次，超過回 resource_exhausted（帶 RetryInfo）。
-   *
    * @generated from rpc hawkr.seller.v1alpha1.SellerPublicService.RecordProductView
    */
   recordProductView: {

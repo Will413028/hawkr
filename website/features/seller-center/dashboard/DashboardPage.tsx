@@ -55,6 +55,7 @@ export default function DashboardPage() {
 	const tError = useTranslations("errors.sellerDashboard");
 	const tOrders = useTranslations("sellerOrders");
 	const tAfterSales = useTranslations("afterSales");
+	const tDashboard = useTranslations("sellerCenter.dashboard");
 	const identity = useZoneIdentity();
 	const pendingShip = useSellerOrderList({ statuses: [OrderStatus.PAID] });
 	const certGate = useCertGate();
@@ -258,6 +259,7 @@ export default function DashboardPage() {
 						change={s.change}
 						changeNeutral={s.changeNeutral}
 						caption={s.caption}
+						note={s.noteKey ? tDashboard(s.noteKey) : undefined}
 					/>
 				))}
 			</section>
@@ -528,6 +530,7 @@ interface StatItem {
 	changeNeutral?: boolean;
 
 	caption?: string;
+	noteKey?: "productViewsNote";
 	icon: React.ReactNode;
 }
 
@@ -570,6 +573,7 @@ export function buildStats(dash: SellerDashboard | null): StatItem[] {
 			change: viewsChange.text,
 			changeNeutral: viewsChange.neutral,
 			caption: period,
+			noteKey: "productViewsNote",
 			icon: <IconEye />,
 		},
 		{

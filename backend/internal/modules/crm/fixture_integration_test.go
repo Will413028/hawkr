@@ -58,12 +58,6 @@ func (*queue) EnqueueReport(context.Context, river.JobArgs, *river.InsertOpts) (
 	return true, nil
 }
 
-type noProducts struct{}
-
-func (noProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
-	return nil, nil
-}
-
 func (q *queue) count(kind string) int {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -153,7 +147,7 @@ func setup(t *testing.T) *fixture {
 	owner := buyer.New(buyer.Deps{DB: d, Events: bus, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Media: owners.Media, Jobs: owners.Jobs})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := sellerfixture.NewIdentity(d, bus, jobs.NewDiscard(), now, log)
-	sl := seller.New(seller.Deps{Calendar: bizcalendar.New(d, adminaudit.New(d, now)), ContentMatch: contentmatch.New(d, now, uuid.NewV7), KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: noProducts{}, Now: now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
+	sl := seller.New(seller.Deps{Calendar: bizcalendar.New(d, adminaudit.New(d, now)), ContentMatch: contentmatch.New(d, now, uuid.NewV7), KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, Now: now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	gate := &suspendable{Module: sl}
 	storeIDs := make([]int64, 3)
 	for i, name := range []string{"店 A", "店 B", "店 C"} {

@@ -1111,32 +1111,6 @@ CREATE TABLE seller.kyc_document_accesses (
 );
 CREATE INDEX kyc_document_accesses_application ON seller.kyc_document_accesses (application_id, accessed_at DESC, access_id DESC);
 
-CREATE TABLE seller.product_view_events (
-    event_id     UUID PRIMARY KEY,
-    product_id   UUID NOT NULL,
-    occurred_at  TIMESTAMPTZ NOT NULL,
-    store_id     BIGINT,
-    processed_at TIMESTAMPTZ,
-    outcome      TEXT,
-    CONSTRAINT product_view_events_product_check CHECK (product_id <> '00000000-0000-0000-0000-000000000000'::uuid),
-    CONSTRAINT product_view_events_outcome_check CHECK (outcome IN ('COUNTED', 'UNRESOLVED')),
-    CONSTRAINT product_view_events_processed_check CHECK (
-        (processed_at IS NULL AND outcome IS NULL AND store_id IS NULL)
-        OR (processed_at IS NOT NULL AND outcome = 'COUNTED' AND store_id IS NOT NULL AND store_id > 0)
-        OR (processed_at IS NOT NULL AND outcome = 'UNRESOLVED' AND store_id IS NULL)
-    )
-);
-CREATE INDEX product_view_events_pending ON seller.product_view_events (occurred_at, event_id) WHERE processed_at IS NULL;
-CREATE INDEX product_view_events_processed ON seller.product_view_events (occurred_at) WHERE processed_at IS NOT NULL;
-
-CREATE TABLE seller.product_views_daily (
-    store_id BIGINT NOT NULL REFERENCES seller.stores (store_id),
-    day      DATE NOT NULL,
-    views    BIGINT NOT NULL,
-    PRIMARY KEY (store_id, day),
-    CONSTRAINT product_views_daily_views_check CHECK (views >= 1)
-);
-
 CREATE TABLE seller.agreement_acceptances (
     acceptance_id        BIGINT      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     store_id             BIGINT      NOT NULL REFERENCES seller.stores (store_id),

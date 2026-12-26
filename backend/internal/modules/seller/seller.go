@@ -31,7 +31,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/shipprofile"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/views"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
@@ -79,12 +78,11 @@ type Deps struct {
 
 	Registry *Registry
 
-	ProductStores ProductStores
-	Now           func() time.Time
-	Logger        *slog.Logger
-	Calendar      *bizcalendar.Store
-	ContentMatch  *contentmatch.Module
-	Audit         *adminaudit.Log
+	Now          func() time.Time
+	Logger       *slog.Logger
+	Calendar     *bizcalendar.Store
+	ContentMatch *contentmatch.Module
+	Audit        *adminaudit.Log
 }
 
 type ports struct {
@@ -102,13 +100,12 @@ type ports struct {
 
 	Registry kyc.Registry
 
-	ProductStores ProductStores
-	Now           func() time.Time
-	StoreCode     func(now time.Time) (int64, error)
-	Logger        *slog.Logger
-	Calendar      calendar
-	ContentMatch  contentMatch
-	Audit         *adminaudit.Log
+	Now          func() time.Time
+	StoreCode    func(now time.Time) (int64, error)
+	Logger       *slog.Logger
+	Calendar     calendar
+	ContentMatch contentMatch
+	Audit        *adminaudit.Log
 }
 
 type Module struct {
@@ -121,14 +118,13 @@ type Module struct {
 	kyc         *kyc.Service
 	payout      *payout.Service
 	purge       *purge.Service
-	views       *views.Service
 	block       *block.Service
 	shipProfile *shipprofile.Service
 	devSeed     *devseed.Service
 }
 
 func New(d Deps) *Module {
-	required.Deps("seller.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "KYCMAC": d.KYCMAC == nil, "Payment": d.Payment == nil, "Registry": d.Registry == nil, "ProductStores": d.ProductStores == nil, "Now": d.Now == nil, "Calendar": d.Calendar == nil, "ContentMatch": d.ContentMatch == nil})
+	required.Deps("seller.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "KYCMAC": d.KYCMAC == nil, "Payment": d.Payment == nil, "Registry": d.Registry == nil, "Now": d.Now == nil, "Calendar": d.Calendar == nil, "ContentMatch": d.ContentMatch == nil})
 	return newModule(portsOf(d))
 }
 
@@ -137,7 +133,7 @@ func portsOf(d Deps) ports {
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Media: d.Media, KYCMAC: d.KYCMAC, Payment: d.Payment,
 		Calendar: d.Calendar, ContentMatch: d.ContentMatch,
 		Parties:  preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: AccountLookup(d.DB)},
-		Registry: kyc.RegistryOf(d.Registry), ProductStores: d.ProductStores, Now: d.Now, Logger: d.Logger, Audit: d.Audit,
+		Registry: kyc.RegistryOf(d.Registry), Now: d.Now, Logger: d.Logger, Audit: d.Audit,
 	}
 }
 
@@ -178,7 +174,6 @@ func newModule(d ports) *Module {
 		purge:       purge.New(purge.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now, Parties: d.Parties}),
 		block:       block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Parties: d.Parties}),
 		shipProfile: shipprofile.New(shipprofile.Deps{DB: d.DB, Events: d.Events, Now: d.Now}),
-		views:       views.New(views.Deps{DB: d.DB, ProductStores: d.ProductStores, Now: d.Now}),
 		devSeed:     devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
 	}
 }
@@ -592,7 +587,6 @@ func (m *Module) AddWorkers(workers *river.Workers) {
 	m.kyc.AddWorkers(workers)
 	m.purge.AddWorkers(workers)
 	m.profile.AddWorkers(workers)
-	m.views.AddWorkers(workers)
 	m.block.AddWorkers(workers)
 }
 
@@ -601,7 +595,6 @@ func (m *Module) PeriodicJobs() []*river.PeriodicJob {
 	jobs = append(jobs, m.measure.PeriodicJobs()...)
 	jobs = append(jobs, m.purge.PeriodicJobs()...)
 	jobs = append(jobs, m.profile.PeriodicJobs()...)
-	jobs = append(jobs, m.views.PeriodicJobs()...)
 	jobs = append(jobs, m.block.PeriodicJobs()...)
 	jobs = append(jobs, m.kyc.PeriodicJobs()...)
 	return jobs

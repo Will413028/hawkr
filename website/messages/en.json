@@ -597,6 +597,9 @@
 		"methodSelect": "Choose shipping method"
 	},
 	"sellerCenter": {
+		"dashboard": {
+			"productViewsNote": "Views of the same product by the same person count once a day."
+		},
 		"coupons": {
 			"claimHint": "See the latest offers in the <link>coupon center</link>, claim one, then apply it in your cart.",
 			"campaignLimitAnswer": "Each store can have up to 5 active coupons at a time. Expired or withdrawn coupons free up their slots automatically. Once you reach the limit you cannot create new coupons; withdraw one you no longer need first.",

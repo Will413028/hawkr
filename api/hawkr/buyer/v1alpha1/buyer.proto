@@ -123,7 +123,6 @@ service BuyerAppService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // RecordVisit 記錄一次商品瀏覽；每次呼叫都算一次瀏覽，client 不自動重送。
   rpc RecordVisit(RecordVisitRequest) returns (RecordVisitResponse);
 
   // ClearVisits 清除全部瀏覽紀錄。

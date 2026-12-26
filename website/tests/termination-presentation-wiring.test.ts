@@ -22,12 +22,12 @@ test("隱私政策的生效日不早於它引用的生成文件中最新的一�
 	assert.ok(match[1] >= latest, `${match[1]} 早於 ${latest}`);
 });
 
-test("隱私政策有貼文瀏覽統計一節，內文是核可句", () => {
+test("隱私政策有瀏覽統計一節，內文是核可句", () => {
 	const privacy = readFileSync(
 		new URL("../features/legal/pages/PrivacyPage.tsx", import.meta.url),
 		"utf8",
 	);
-	assert.ok(privacy.includes('title: "三、貼文瀏覽統計"'));
+	assert.ok(privacy.includes('title: "三、瀏覽統計"'));
 	assert.ok(privacy.includes("legalText.privacy.postViews"));
 	assert.equal(
 		legalText.privacy.postViews,

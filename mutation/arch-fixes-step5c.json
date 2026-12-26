@@ -91,15 +91,6 @@
       "why": "紅在 \"重跑時沒有可移除的項目，要回呼叫方給的版本\"。"
     },
     {
-      "id": "rollup-keeps-applied",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/views/rollup.go",
-      "old": "\t\tapplied = 0\n",
-      "new": "",
-      "test": "internal/modules/seller/internal/views ^TestRollupCountsNothingWhenTheRerunFindsTheEventsProcessed$",
-      "why": "紅在 \"提交的那一次沒有處理任何事件，回報 1\"。"
-    },
-    {
       "id": "im-erase-keeps-count",
       "stack": "go-integration",
       "file": "backend/internal/platform/preservation/policy.go",

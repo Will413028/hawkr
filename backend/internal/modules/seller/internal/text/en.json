@@ -413,9 +413,6 @@
     },
     "store.not_open": {
       "message": "This store is not open at the moment."
-    },
-    "views.period_start_not_before_end": {
-      "message": "The start of the period must be before its end."
     }
   }
 }

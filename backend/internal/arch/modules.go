@@ -54,7 +54,7 @@ var InternalDependencies = map[string]InternalGraph{
 		"text":        {},
 	}},
 	"cart":    {Packages: map[string][]string{"line": {"model", "store", "text"}, "model": {}, "store": {}, "text": {}}},
-	"catalog": {Packages: map[string][]string{"collection": {"model", "product", "store"}, "counter": {"model", "store"}, "description": {"model"}, "evidence": {"model", "store"}, "model": {}, "product": {"description", "model", "restock", "store", "text"}, "restock": {"model", "store", "text"}, "screen": {"model"}, "stock": {"model", "restock", "store"}, "store": {}, "taxonomy": {"model", "store"}, "text": {}}},
+	"catalog": {Packages: map[string][]string{"collection": {"model", "product", "store"}, "counter": {"model", "store"}, "description": {"model"}, "evidence": {"model", "store"}, "model": {}, "product": {"description", "model", "restock", "store", "text"}, "restock": {"model", "store", "text"}, "screen": {"model"}, "stock": {"model", "restock", "store"}, "store": {}, "taxonomy": {"model", "store"}, "text": {}, "views": {"store", "text"}}},
 	"coupon": {Packages: map[string][]string{
 		"admin":    {"campaign", "model", "voucher"},
 		"campaign": {"model", "rows", "store"},
@@ -230,7 +230,6 @@ var InternalDependencies = map[string]InternalGraph{
 		"payout":      {"exposure", "store", "stint"},
 		"exposure":    {"model", "store", "stint"},
 		"purge":       {"model", "store"},
-		"views":       {"model", "store"},
 		"block":       {"model", "store", "text"},
 		"shipprofile": {"model", "store", "stint", "text"},
 		"devseed":     {"agreement", "kyc", "model", "stint", "store"},

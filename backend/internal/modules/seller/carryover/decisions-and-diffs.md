@@ -109,7 +109,6 @@ A7-D7：社群內容（店家貼文、留言、討論區留言）的下架是店
 - 停權狀態每次讀 DB 推導、fail-closed，措施到期不需要 job；停權的賣家可以關店、管理員可以刪除。
 - 關店清掉 logo、封面並以 store_id 釋放引用；SELLER 在同一個 transaction 移除。
 - 商家名單（7c 階段 4，8h-1 改寫）：`seller.prospects`（`prospect_id` IDENTITY、整列 `version`、UPPER_SNAKE 狀態、可為 NULL 的文字欄位、沒有 `public_*`、`match_*` 與 `media_version`、稽核欄是 `*_admin_id`）、`prospect_contacts`（聯絡方式清單：原值、可為 NULL 的比對鍵、每類型恰好一個主要的）、`prospect_distinct_pairs`（標記為不是同一家的配對）、`prospect_categories`；統編在進行中的業者之間由資料庫保證唯一，比對鍵不唯一：建立、改聯絡方式與還原撞到時回 `PROSPECT_MATCH_FOUND`，確認不是同一家才寫入並記下配對；合併併入聯絡方式、改掛配對與分類；疑似重複是尚未處理的配對（比對鍵或名稱相同），keyset 分頁；圖片併進 `UpdateProspect`，寫入的 transaction 內 `Confirm` 與 `MarkDeleted`；邀請子系統、`cmd/prospect-category-gen`、`seller_prospect_invites` 不搬。
-- 商品瀏覽數（7c 階段 4，後續重做）：`seller.product_view_events`（7 天保留的原始事件）加 `seller.product_views_daily(store_id, day)`（儀表板唯一讀取的彙總）取代 `seller_product_view_log`，鍵是 `store_id`、日與週以台北時間為界；彙總沒有 `product_id`、`source`、`seller_store_visitors`。
 - 事件在寫入的 transaction 內發出，只在停權期間真的開始或結束時發停權事件；沒有 outbox、Redis、會員方案。
 - 治理：檢舉與食安通報合成一張 `reports`（通報人是登入的買家（2026-11-21 起沒有匿名入口與聯絡欄位），嚴重度由 admin 決定，去重以台北日為界）；違規（認定）與處分分開，處分是 `measures`（警告或停權，依據一到多筆認定或風險類型），停權不論依據都發停權事件；處分種類只有警告與停權；沒有公開違規列表、`seller_notification_log`、評分與 review 的 consumer；升級規則鎖店家列，不用 advisory lock；停權狀態讀取時推導，期間與事件由排在 `ends_at` 的 job 與只掃有進行中期間或此刻生效中停權措施的帳號的對帳維護；申訴的資格是帳號擁有措施，不看目前的店家。
 

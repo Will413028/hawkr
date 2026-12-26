@@ -114,7 +114,7 @@ func newModule(deps ports) *Module {
 		favorite: favorite.New(favorite.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now}),
 		follow:   follow.New(follow.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now}),
 		block:    block.New(block.Deps{DB: deps.DB, Now: deps.Now}),
-		visit:    visit.New(visit.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now}),
+		visit:    visit.New(visit.Deps{DB: deps.DB, Now: deps.Now}),
 	}
 }
 

@@ -4,7 +4,7 @@
 
 ## 職責
 
-商品、規格（選項軸與 SKU）、庫存、平台分類樹與商品措施證據快照；行為規格唯一來源 `backend/docs/modules/catalog.md`，決策見 ADR 索引 `docs/adr/index.md` 的 catalog 領域。
+商品、規格（選項軸與 SKU）、庫存、平台分類樹、瀏覽數與商品措施證據快照；行為規格唯一來源 `backend/docs/modules/catalog.md`，決策見 ADR 索引 `docs/adr/index.md` 的 catalog 領域。
 
 ## 擁有的資料
 
@@ -38,6 +38,7 @@ schema `catalog`，表與欄位以 `db/schema.sql` 為準。讀取模型：無�
 - 購物車 `Active` 與扣庫存（`ErrProductNotPurchasable`）同一個條件，扣減的 `UPDATE` 內再判一次。守門：`TestSuspendedStoreSkuIsNotPurchasableAtCheckout`。
 - SKU 組合、價格區間、etag（`content_version`）、請求冪等、`SetStock`、低庫存、搜尋與列表篩選的不變量在 `internal/product/AGENTS.md`。
 - 補貨訂閱與通知（D26）：不變量在 `internal/restock/AGENTS.md`。
+- 商品瀏覽數：不取店家鎖、不建商品外鍵（規格第 12 節）。
 
 ## 不負責
 

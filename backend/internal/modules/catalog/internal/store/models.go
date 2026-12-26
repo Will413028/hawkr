@@ -145,6 +145,13 @@ type CatalogProductSku struct {
 	UpdatedAt      time.Time
 }
 
+type CatalogProductView struct {
+	StoreID   int64
+	ViewDay   time.Time
+	ProductID uuid.UUID
+	ViewerKey []byte
+}
+
 type CatalogRestockQueue struct {
 	SkuID        uuid.UUID
 	Seq          int64

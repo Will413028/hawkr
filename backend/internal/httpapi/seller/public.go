@@ -13,7 +13,10 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 )
 
@@ -21,7 +24,11 @@ type PublicModule interface {
 	PublicStoreByCode(ctx context.Context, storeCode int64) (model.PublicStore, error)
 	ListPublicStores(ctx context.Context, in model.ListPublicStoresInput) (model.PublicStorePage, error)
 	StoreCards(ctx context.Context, storeIDs []int64) ([]model.StoreCard, error)
-	RecordProductView(ctx context.Context, productID uuid.UUID) error
+	CurrentStore(ctx context.Context, accountID int64) (model.Store, error)
+}
+
+type ViewRecorder interface {
+	RecordProductView(ctx context.Context, productID uuid.UUID, v modcatalog.ProductViewer) error
 }
 
 type FollowerCounts interface {
@@ -41,6 +48,7 @@ const maxBatchStores = model.MaxBatchSize
 
 type Public struct {
 	m      PublicModule
+	views  ViewRecorder
 	stats  *StatsSource
 	images rpc.Images
 	web    rpc.WebOrigin
@@ -48,14 +56,14 @@ type Public struct {
 
 var _ sellerv1alpha1connect.SellerPublicServiceHandler = (*Public)(nil)
 
-func NewPublic(m PublicModule, stats *StatsSource, images rpc.Images, web rpc.WebOrigin) (*Public, error) {
+func NewPublic(m PublicModule, views ViewRecorder, stats *StatsSource, images rpc.Images, web rpc.WebOrigin) (*Public, error) {
 	if stats == nil {
 		return nil, ErrStatsSourceRequired
 	}
 	if web.IsZero() {
 		return nil, ErrWebOriginRequired
 	}
-	return &Public{m: m, stats: stats, images: images, web: web}, nil
+	return &Public{m: m, views: views, stats: stats, images: images, web: web}, nil
 }
 
 func (h *Public) GetSellerAgreements(context.Context, *connect.Request[pb.GetSellerAgreementsRequest]) (*connect.Response[pb.GetSellerAgreementsResponse], error) {
@@ -173,13 +181,26 @@ func (h *Public) RecordProductView(ctx context.Context, req *connect.Request[pb.
 	if err != nil {
 		return nil, err
 	}
-	if _, signedIn := rpc.PrincipalFrom(ctx); signedIn {
-		return connect.NewResponse(&pb.RecordProductViewResponse{}), nil
+	done := connect.NewResponse(&pb.RecordProductViewResponse{})
+	v := modcatalog.ProductViewer{IP: rpc.ClientIPFrom(ctx), UserAgent: req.Header().Get("User-Agent")}
+	if p, ok := rpc.PrincipalFrom(ctx); ok {
+		if p.Kind != identity.PrincipalAccount {
+			return done, nil
+		}
+		v.AccountID = p.ID
+		current, err := h.m.CurrentStore(ctx, p.ID)
+		switch {
+		case apperr.KindOf(err) == apperr.KindNotFound:
+		case err != nil:
+			return nil, err
+		default:
+			v.OwnStoreID = current.StoreID
+		}
 	}
-	if err := h.m.RecordProductView(ctx, productID); err != nil {
+	if err := h.views.RecordProductView(ctx, productID, v); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&pb.RecordProductViewResponse{}), nil
+	return done, nil
 }
 
 func regionOf(a *postaladdr.Address) string {

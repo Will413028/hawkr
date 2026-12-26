@@ -6,7 +6,7 @@
 
 // seller 模組給前台的 API：賣家自己的店家（申請開店、店家資料、logo 與封面、新手引導、關店）、店家的粉絲、
 // 身分認證（KYC）、統一編號的登記資料查詢，以及措施與申覆（SellerAppService）；任何人都能讀的店面與
-// 店家卡片，以及商品瀏覽的訪客打點（SellerPublicService）。後台的 API 在 hawkr.admin.seller.v1alpha1。
+// 店家卡片，以及商品瀏覽的打點（SellerPublicService）。後台的 API 在 hawkr.admin.seller.v1alpha1。
 //
 // ID 是不透明的字串；過渡期店家的 ID 是十進位整數字串，client 不解析、不轉數字
 // （ADR 2026-09-25-row-identity-by-data-kind D5）。圖片是 hawkr.common.v1alpha1.Image
@@ -5218,10 +5218,8 @@ type Dashboard struct {
 	// 銷售；讀不到時不設。
 	Sales *DashboardSales `protobuf:"bytes,3,opt,name=sales,proto3" json:"sales,omitempty"`
 	// 粉絲；讀不到時不設。
-	Followers *DashboardFollowers `protobuf:"bytes,4,opt,name=followers,proto3" json:"followers,omitempty"`
-	// 商品瀏覽數：店家全部商品在期間內的總次數、不去重（匿名訪客與登入買家合計）。來自每日彙總，彙總每 5 分鐘更新一次，
-	// 所以最近一次的瀏覽可能還沒計入，期間的最後一天也一樣；讀不到時不設。
-	ProductViews *PeriodCount `protobuf:"bytes,5,opt,name=product_views,json=productViews,proto3" json:"product_views,omitempty"`
+	Followers    *DashboardFollowers `protobuf:"bytes,4,opt,name=followers,proto3" json:"followers,omitempty"`
+	ProductViews *PeriodCount        `protobuf:"bytes,5,opt,name=product_views,json=productViews,proto3" json:"product_views,omitempty"`
 	// 訂單狀態的目前快照，不屬於任何期間；讀不到時不設。
 	OrderStatusCounts *OrderStatusCounts `protobuf:"bytes,6,opt,name=order_status_counts,json=orderStatusCounts,proto3" json:"order_status_counts,omitempty"`
 	unknownFields     protoimpl.UnknownFields

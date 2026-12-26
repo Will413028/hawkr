@@ -30,12 +30,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 )
 
-type products struct{}
-
-func (products) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
-	return map[uuid.UUID]int64{}, nil
-}
-
 func discardLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
@@ -80,7 +74,7 @@ func newModule(d *db.DB, bus *events.Bus, now func() time.Time, configure ...fun
 	deps := seller.Deps{
 		Calendar: bizcalendar.New(d, adminaudit.New(d, now)), ContentMatch: contentmatch.New(d, now, uuid.NewV7),
 		DB: d, Events: bus, Identity: identityModule, Jobs: queue, Media: media, Registry: registry,
-		KYCMAC: mac, Payment: NewPayment(d, bus, queue, now, discardLogger()), ProductStores: products{}, Now: now,
+		KYCMAC: mac, Payment: NewPayment(d, bus, queue, now, discardLogger()), Now: now,
 	}
 	for _, c := range configure {
 		c(&deps)

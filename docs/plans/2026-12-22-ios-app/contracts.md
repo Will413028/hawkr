@@ -12,7 +12,7 @@
 | 店家頁 | `SellerPublicService.GetStore`、`CatalogPublicService.SearchProducts`（`store_ids`） | 否 |
 | 評價列表 | `ReviewPublicService.ListProductReviews`、`GetProductReviewStats` | 否 |
 | 檢舉評價 | `SubmitReport`（`api/hawkr/moderation/v1alpha1/`） | Bearer |
-| 商品頁 | `CatalogPublicService.GetProduct`、`ReviewPublicService.GetProductReviewStats`、`ListProductReviews`、`SellerPublicService.RecordProductView` | 否 |
+| 商品頁 | `CatalogPublicService.GetProduct`、`ReviewPublicService.GetProductReviewStats`、`ListProductReviews`、`SellerPublicService.RecordProductView`（已登入時帶 Bearer） | 否 |
 | 商品頁（已登入） | `BuyerAppService.RecordVisit` | Bearer |
 | 登入 | `IdentityPublicService.IssueAppLoginNonce`、`ExchangeIdToken` | 否 |
 | 我的 | `IdentityAppService.GetSession`、`SignOut`、`BuyerAppService.GetProfile` | Bearer |

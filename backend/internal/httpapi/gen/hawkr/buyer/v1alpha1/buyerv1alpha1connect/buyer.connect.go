@@ -187,7 +187,6 @@ type BuyerAppServiceClient interface {
 	ListSpendingRecords(context.Context, *connect.Request[v1alpha1.ListSpendingRecordsRequest]) (*connect.Response[v1alpha1.ListSpendingRecordsResponse], error)
 	// ListVisits 列出瀏覽過的商品，依最後瀏覽時間新到舊。
 	ListVisits(context.Context, *connect.Request[v1alpha1.ListVisitsRequest]) (*connect.Response[v1alpha1.ListVisitsResponse], error)
-	// RecordVisit 記錄一次商品瀏覽；每次呼叫都算一次瀏覽，client 不自動重送。
 	RecordVisit(context.Context, *connect.Request[v1alpha1.RecordVisitRequest]) (*connect.Response[v1alpha1.RecordVisitResponse], error)
 	// ClearVisits 清除全部瀏覽紀錄。
 	ClearVisits(context.Context, *connect.Request[v1alpha1.ClearVisitsRequest]) (*connect.Response[v1alpha1.ClearVisitsResponse], error)
@@ -693,7 +692,6 @@ type BuyerAppServiceHandler interface {
 	ListSpendingRecords(context.Context, *connect.Request[v1alpha1.ListSpendingRecordsRequest]) (*connect.Response[v1alpha1.ListSpendingRecordsResponse], error)
 	// ListVisits 列出瀏覽過的商品，依最後瀏覽時間新到舊。
 	ListVisits(context.Context, *connect.Request[v1alpha1.ListVisitsRequest]) (*connect.Response[v1alpha1.ListVisitsResponse], error)
-	// RecordVisit 記錄一次商品瀏覽；每次呼叫都算一次瀏覽，client 不自動重送。
 	RecordVisit(context.Context, *connect.Request[v1alpha1.RecordVisitRequest]) (*connect.Response[v1alpha1.RecordVisitResponse], error)
 	// ClearVisits 清除全部瀏覽紀錄。
 	ClearVisits(context.Context, *connect.Request[v1alpha1.ClearVisitsRequest]) (*connect.Response[v1alpha1.ClearVisitsResponse], error)

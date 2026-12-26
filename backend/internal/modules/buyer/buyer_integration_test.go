@@ -655,19 +655,11 @@ func TestKeysetPaginationAndVisits(t *testing.T) {
 	fixture := setup(t)
 	ctx := context.Background()
 	buyer := profile(t, fixture, 1)
-	views := 0
-	events.Subscribe(fixture.bus, func(context.Context, ProductViewed) error {
-		views++
-		return nil
-	})
 	for _, id := range []int64{1, 2, 3} {
 		must(t, fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(id)))
 		must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(id)))
 	}
 	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(1)))
-	if views != 4 {
-		t.Fatal(views)
-	}
 	page, err := fixture.module.ListFavorites(ctx, ProductListInput{BuyerID: buyer.BuyerID, PageSize: 2})
 	must(t, err)
 	if len(page.Items) != 2 || page.Items[0].ID != pid(3) || page.Next == nil {

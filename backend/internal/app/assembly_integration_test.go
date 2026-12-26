@@ -148,7 +148,7 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	wantKinds := []string{
 		"coupon.expiry_reminder", "procurement.run", "procurement.clear_acceptance_data", "procurement.clear_acceptance_sweep", "crm.erase_party", "crm.erase_sweep",
 		"review.purge_author", "review.hide_author", "review.hide_sweep", "im.hide_buyer", "im.hide_sweep", "moderation.erase_reporter", "moderation.erase_reporter_sweep", "seller.clear_buyer_blocks", "seller.clear_buyer_blocks_sweep",
-		"contentmatch.cleanup_expired_bank_entries",
+		"contentmatch.cleanup_expired_bank_entries", "viewerkey.purge", "catalog.product_views_purge",
 		"catalog.restock_run", "catalog.purge_retired_store", "catalog.retired_store_sweep", "catalog.restock_orphan_sweep", "catalog.restock_buyer_purge_sweep", "catalog.restock_purge_buyer", "notification.departed_sweep", "cart.expire", "ordering.calendar_coverage_check", "ordering.cancel_expired_payments",
 		"ordering.cancel_overdue_shipments", "ordering.warn_handling_due", "ordering.complete_due_orders", "ordering.resubmit_transfers", "ordering.resubmit_payment_commands", "ordering.submit_transfer",
 		"ordering.respond_due_after_sales", "ordering.lapse_unshipped_returns", "ordering.confirm_due_returns", "ordering.purge_personal_data", "ordering.sync_recipient_visibility",

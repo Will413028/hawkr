@@ -72,9 +72,14 @@ func mustApp(t testing.TB, m Module, followers Followers, images rpc.Images, das
 	return h
 }
 
-func mustPublic(t testing.TB, m PublicModule, stats *StatsSource, images rpc.Images) *Public {
+type publicBackend interface {
+	PublicModule
+	ViewRecorder
+}
+
+func mustPublic(t testing.TB, m publicBackend, stats *StatsSource, images rpc.Images) *Public {
 	t.Helper()
-	h, err := NewPublic(m, stats, images, mustWebOrigin(t))
+	h, err := NewPublic(m, m, stats, images, mustWebOrigin(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,10 +102,10 @@ func TestConstructorsRejectANilStatsSource(t *testing.T) {
 	if _, err := NewApp(&fakeModule{}, noProfileProducts{}, &paymentModule{}, &closingOrders{}, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}), fakeLinks{}, mustWebOrigin(t), blocks.Sources{}, &delegationRunner{}, newMemIdem(), nil); !errors.Is(err, ErrBlockingRequired) {
 		t.Errorf("NewApp 收下了缺的封鎖來源：%v", err)
 	}
-	if _, err := NewPublic(&fakePublic{}, nil, rpc.Images{}, mustWebOrigin(t)); err == nil {
+	if _, err := NewPublic(&fakePublic{}, &fakePublic{}, nil, rpc.Images{}, mustWebOrigin(t)); err == nil {
 		t.Error("NewPublic 收下了 nil 的 StatsSource")
 	}
-	if _, err := NewPublic(&fakePublic{}, testStats(fakeFollowerCounts{}, fakeRatings{}), rpc.Images{}, rpc.WebOrigin{}); err == nil {
+	if _, err := NewPublic(&fakePublic{}, &fakePublic{}, testStats(fakeFollowerCounts{}, fakeRatings{}), rpc.Images{}, rpc.WebOrigin{}); err == nil {
 		t.Error("NewPublic 收下了沒有設定的網站網域")
 	}
 	if _, err := NewStatsSource(nil, fakeRatings{}, slog.New(slog.NewTextHandler(io.Discard, nil))); err == nil {

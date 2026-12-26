@@ -255,10 +255,6 @@ func TestEventsUseInjectedOccurrenceTime(t *testing.T) {
 		timestamps["seller.followed"] = event.OccurredAt
 		return nil
 	})
-	events.Subscribe(fixture.bus, func(_ context.Context, event ProductViewed) error {
-		timestamps["product.viewed"] = event.OccurredAt
-		return nil
-	})
 	events.Subscribe(fixture.bus, func(_ context.Context, event BuyerDeleted) error {
 		timestamps["buyer.deleted"] = event.OccurredAt
 		return nil
@@ -266,8 +262,13 @@ func TestEventsUseInjectedOccurrenceTime(t *testing.T) {
 	must(t, fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(10)))
 	must(t, fixture.module.Follow(ctx, buyer.BuyerID, 20))
 	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(10)))
+	visited, err := fixture.module.ListVisits(ctx, ProductListInput{BuyerID: buyer.BuyerID})
+	must(t, err)
+	if len(visited.Items) != 1 || !visited.Items[0].Time.Equal(fixture.now) {
+		t.Errorf("visit history %+v, want one visit at %s", visited.Items, fixture.now)
+	}
 	must(t, fixture.module.CloseForDeletion(ctx, buyer.BuyerID))
-	for _, name := range []string{"favorite.added", "favorite.removed", "seller.followed", "product.viewed", "buyer.deleted"} {
+	for _, name := range []string{"favorite.added", "favorite.removed", "seller.followed", "buyer.deleted"} {
 		if !timestamps[name].Equal(fixture.now) {
 			t.Errorf("%s occurred at %s, want %s", name, timestamps[name], fixture.now)
 		}

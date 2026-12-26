@@ -11,6 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/characterize"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
+	sellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
@@ -47,22 +48,17 @@ func TestPublicReadsHideAStoreThatIsNotExposable(t *testing.T) {
 	}
 }
 
-func TestRecordProductViewWritesAnEventOnlyForGuests(t *testing.T) {
+func TestRecordProductViewSucceedsWithoutCountingAProductThatDoesNotExist(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	events := func() int64 { return f.dbCount(t, "SELECT count(*) FROM seller.product_view_events") }
-	if _, err := f.public.RecordProductView(ctx, connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "0194f1e0-0000-7000-8000-000000000042"})); err != nil {
-		t.Fatal(err)
+	for _, client := range []sellerconnect.SellerPublicServiceClient{f.public, f.signedIn} {
+		if _, err := client.RecordProductView(ctx, connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "0194f1e0-0000-7000-8000-000000000042"})); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if got := events(); got != 1 {
-		t.Fatalf("訪客的打點事件=%d，預期 1", got)
-	}
-	if _, err := f.signedIn.RecordProductView(ctx, connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "0194f1e0-0000-7000-8000-000000000042"})); err != nil {
-		t.Fatal(err)
-	}
-	if got := events(); got != 1 {
-		t.Fatalf("登入者不該計入：事件=%d", got)
+	if got := f.dbCount(t, "SELECT count(*) FROM catalog.product_views"); got != 0 {
+		t.Fatalf("rows=%d, want 0", got)
 	}
 }
 

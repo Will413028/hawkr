@@ -597,6 +597,9 @@
 		"methodSelect": "選擇寄送方式"
 	},
 	"sellerCenter": {
+		"dashboard": {
+			"productViewsNote": "同一人每天看同一件商品只計一次"
+		},
 		"coupons": {
 			"claimHint": "可到<link>領券中心</link>查看最新優惠，領取後再回購物車套用。",
 			"campaignLimitAnswer": "每間店鋪最多同時擁有 5 種「有效中」的優惠券。已過期或已收回的會自動釋出名額；達到上限時將無法建立新券，可先收回不需要的券再建立。",

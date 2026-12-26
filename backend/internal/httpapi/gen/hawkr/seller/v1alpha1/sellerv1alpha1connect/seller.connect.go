@@ -4,7 +4,7 @@
 
 // seller 模組給前台的 API：賣家自己的店家（申請開店、店家資料、logo 與封面、新手引導、關店）、店家的粉絲、
 // 身分認證（KYC）、統一編號的登記資料查詢，以及措施與申覆（SellerAppService）；任何人都能讀的店面與
-// 店家卡片，以及商品瀏覽的訪客打點（SellerPublicService）。後台的 API 在 hawkr.admin.seller.v1alpha1。
+// 店家卡片，以及商品瀏覽的打點（SellerPublicService）。後台的 API 在 hawkr.admin.seller.v1alpha1。
 //
 // ID 是不透明的字串；過渡期店家的 ID 是十進位整數字串，client 不解析、不轉數字
 // （ADR 2026-09-25-row-identity-by-data-kind D5）。圖片是 hawkr.common.v1alpha1.Image
@@ -1650,9 +1650,6 @@ type SellerPublicServiceClient interface {
 	// 開店前就要能讀，所以不需要登入。client 把這裡的版本顯示給賣家勾選，再原樣帶回 ApplyStore 與 SubmitKYC 的
 	// accepted_agreements。
 	GetSellerAgreements(context.Context, *connect.Request[v1alpha1.GetSellerAgreementsRequest]) (*connect.Response[v1alpha1.GetSellerAgreementsResponse], error)
-	// RecordProductView 記錄一次商品頁的瀏覽，只計訪客：登入的買家由買家的瀏覽紀錄計入，登入的呼叫者收到成功的回應但
-	// 不計數（不會重複計算，也不必讓 client 判斷登入狀態）。商品所屬的店家由背景程序解析，不存在的商品不回錯。
-	// 每個來源 IP 每分鐘最多 120 次，超過回 resource_exhausted（帶 RetryInfo）。
 	RecordProductView(context.Context, *connect.Request[v1alpha1.RecordProductViewRequest]) (*connect.Response[v1alpha1.RecordProductViewResponse], error)
 }
 
@@ -1760,9 +1757,6 @@ type SellerPublicServiceHandler interface {
 	// 開店前就要能讀，所以不需要登入。client 把這裡的版本顯示給賣家勾選，再原樣帶回 ApplyStore 與 SubmitKYC 的
 	// accepted_agreements。
 	GetSellerAgreements(context.Context, *connect.Request[v1alpha1.GetSellerAgreementsRequest]) (*connect.Response[v1alpha1.GetSellerAgreementsResponse], error)
-	// RecordProductView 記錄一次商品頁的瀏覽，只計訪客：登入的買家由買家的瀏覽紀錄計入，登入的呼叫者收到成功的回應但
-	// 不計數（不會重複計算，也不必讓 client 判斷登入狀態）。商品所屬的店家由背景程序解析，不存在的商品不回錯。
-	// 每個來源 IP 每分鐘最多 120 次，超過回 resource_exhausted（帶 RetryInfo）。
 	RecordProductView(context.Context, *connect.Request[v1alpha1.RecordProductViewRequest]) (*connect.Response[v1alpha1.RecordProductViewResponse], error)
 }
 

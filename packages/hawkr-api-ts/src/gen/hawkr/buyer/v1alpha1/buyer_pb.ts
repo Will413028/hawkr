@@ -2080,8 +2080,6 @@ export const BuyerAppService: GenService<{
     output: typeof ListVisitsResponseSchema;
   },
   /**
-   * RecordVisit 記錄一次商品瀏覽；每次呼叫都算一次瀏覽，client 不自動重送。
-   *
    * @generated from rpc hawkr.buyer.v1alpha1.BuyerAppService.RecordVisit
    */
   recordVisit: {

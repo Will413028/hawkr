@@ -9,14 +9,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
 )
 
 type Deps struct {
-	DB     *db.DB
-	Events *events.Bus
-	Now    func() time.Time
+	DB  *db.DB
+	Now func() time.Time
 }
 
 type Service struct {
@@ -42,15 +40,7 @@ func (service *Service) Add(ctx context.Context, buyerID int64, id uuid.UUID) er
 			ProductID: id,
 			VisitedAt: service.deps.Now().UTC(),
 		})
-		if err != nil {
-			return err
-		}
-		return events.Publish(ctx, service.deps.Events, model.ProductViewed{
-			OccurredAt: service.deps.Now().UTC(),
-			EventID:    uuid.NewV7(),
-			BuyerID:    buyerID,
-			ProductID:  id,
-		})
+		return err
 	})
 }
 

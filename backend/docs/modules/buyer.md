@@ -66,7 +66,7 @@
 
 ## 7. 瀏覽
 
-- `RecordVisit(buyerID, productID)` 不帶店家，請求路徑上不解析商品，每次瀏覽都發 `ProductViewed`。事件只帶 `EventID`、`OccurredAt`、`BuyerID`、`ProductID`；店家由 seller 在背景解析。商品瀏覽的原始事件、彙總與儀表板統計屬 seller（`RecordProductView`、`IngestProductView`、`ProductViewsBetween`）；匿名打點不經 buyer。
+- `RecordVisit(buyerID, productID)` 只記買家自己的瀏覽紀錄，不帶店家、不解析商品、不發事件。商品瀏覽數屬 catalog（`backend/docs/modules/catalog.md` §12），由 client 另送 `RecordProductView`。
 - `visit_history` 每個買家與商品一列，存最後瀏覽時間，不設筆數或期限。
 
 ## 8. 會員

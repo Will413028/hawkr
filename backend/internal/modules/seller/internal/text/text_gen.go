@@ -1890,11 +1890,3 @@ func TriageSeverityRequired() uitext.Message {
 func TriageTargetRequired() uitext.Message {
 	return uitext.CatalogMessage("seller.triage.target_required", uitext.ZhTW, "請選擇加入的案件，或開新案件。")
 }
-
-func ViewsPeriodStartNotBeforeEnd(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("seller.views.period_start_not_before_end", uitext.EN, "The start of the period must be before its end.")
-	}
-	return uitext.CatalogMessage("seller.views.period_start_not_before_end", uitext.ZhTW, "期間的起點必須早於終點")
-}

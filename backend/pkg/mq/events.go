@@ -79,14 +79,6 @@ func NewReviewCreatedEvent(reviewID int64, orderNo string, orderItemID int64, st
 	}
 }
 
-type ProductViewedEvent struct {
-	BaseEvent
-	SellerID    int64  `json:"seller_id"`
-	ProductName string `json:"product_name"`
-	ProductID   int64  `json:"product_id"`
-	StoreID     int64  `json:"store_id"`
-}
-
 type AccountDeletedEvent struct {
 	BaseEvent
 	AccountID int64 `json:"accountId"`

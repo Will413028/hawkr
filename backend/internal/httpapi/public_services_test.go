@@ -23,6 +23,7 @@ import (
 	socialconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
+	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	discoverymod "github.com/Will413028/hawkr/backend/internal/modules/discovery"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
@@ -54,7 +55,13 @@ func (publicModule) StoreCards(_ context.Context, ids []int64) ([]seller.StoreCa
 	return out, nil
 }
 
-func (publicModule) RecordProductView(context.Context, uuid.UUID) error { return nil }
+func (publicModule) CurrentStore(context.Context, int64) (seller.Store, error) {
+	return seller.Store{}, nil
+}
+
+func (publicModule) RecordProductView(context.Context, uuid.UUID, modcatalog.ProductViewer) error {
+	return nil
+}
 
 func (publicModule) HomeLayout(context.Context) (discoverymod.HomeLayout, error) {
 	return discoverymod.HomeLayout{}, nil
@@ -94,7 +101,7 @@ func publicEntry(t *testing.T) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellerPublic, err := httpseller.NewPublic(publicModule{}, stats, rpc.Images{}, characterize.WebOrigin(t))
+	sellerPublic, err := httpseller.NewPublic(publicModule{}, publicModule{}, stats, rpc.Images{}, characterize.WebOrigin(t))
 	if err != nil {
 		t.Fatal(err)
 	}

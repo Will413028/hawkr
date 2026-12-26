@@ -3,7 +3,6 @@
 package delegationfixture
 
 import (
-	"context"
 	"log/slog"
 	"time"
 	"uuid"
@@ -39,12 +38,6 @@ type Modules struct {
 	Social       *social.Module
 }
 
-type productStores struct{ catalog *catalog.Reader }
-
-func (p productStores) StoreIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
-	return p.catalog.ProductStoreIDs(ctx, ids)
-}
-
 func New(c Config) (Modules, error) {
 	media, err := sellerfixture.NewMedia(c.DB, c.Jobs, c.Objects, c.Now, c.Logger)
 	if err != nil {
@@ -60,7 +53,7 @@ func New(c Config) (Modules, error) {
 		Calendar: bizcalendar.New(c.DB, adminaudit.New(c.DB, c.Now)),
 		DB:       c.DB, Events: c.Events, Jobs: c.Jobs, Identity: sellerfixture.NewIdentity(c.DB, c.Events, c.Jobs, c.Now, c.Logger), Media: media, KYCMAC: c.KYCMAC,
 		Payment:  sellerfixture.NewPayment(c.DB, c.Events, c.Jobs, c.Now, c.Logger),
-		Registry: registry, ContentMatch: matches, ProductStores: productStores{catalog.NewReader(c.DB, c.Now)}, Now: c.Now, Logger: c.Logger,
+		Registry: registry, ContentMatch: matches, Now: c.Now, Logger: c.Logger,
 	})
 	products := catalog.New(catalog.Deps{DB: c.DB, Events: c.Events, Jobs: c.Jobs, Media: media, ContentMatch: matches, Buyer: buyers, Seller: sellers, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger})
 	return Modules{

@@ -1,32 +1,6 @@
-# seller 模組行為規格：商品瀏覽數、開發種子、運送設定檔
+# seller 模組行為規格：開發種子、運送設定檔
 
 模組規格索引：`backend/docs/modules/seller.md`。各節沿用原 `§N` 編號。
-
-## 16. 商品瀏覽數
-
-歸屬與儲存形式（只追加的原始事件、依台北日彙總）的決策見 ADR `docs/adr/2026-09-18-product-view-stats-ownership-and-storage.md`。
-
-- 商品瀏覽數以 `store_id` 為鍵，日以台北時間為界（`internal/platform/twtime`），期間由呼叫者給（賣家儀表板是最近 7 個完整台北日對前 7 日）；總次數、不去重（欄位名稱或顯示文案像是唯一數也不得改成去重；顯示文案由 App／Website 各自負責）；不回百分比，比較的呈現在 client。沒有商品與來源欄位（沒有讀取者）、`product_views_daily.store_id` 參照 `seller.stores`，列數隨店數乘天數成長。`TestRecordProductViewOnlyAppendsAnEvent`、`TestRollupBucketsByStoreAndTaipeiDayOfOccurrence`、`TestProductViewsBetweenCountsTaipeiDaysHalfOpen`、`TestProductViewsBetweenIsIsolatedPerStoreAndValidatesInput`、`TestViewRange`、`TestViewDayUsesTaipeiBoundaries` 驗證。
-
-- 瀏覽事件的流程：
-
-- 寫入：登入買家的 `RecordVisit(buyerID, productID)` 在同一個 transaction 發 `ProductViewed{EventID, OccurredAt, BuyerID, ProductID}`（沒有 StoreID，請求路徑不解析商品），`internal/app` 的 `subscribeSellerViews` 訂閱後呼叫 `IngestProductView`，只有一句 insert（以 `EventID` 為主鍵，重送不會多一列；`OccurredAt` 由 buyer 的 clock 給）；匿名打點呼叫 `RecordProductView`（`event_id` 由 `uuid.NewV7`、時間由注入的 clock）。seller 與 buyer 互不 import。
-
-- 彙總（`seller.product_views_rollup`，每 5 分鐘、啟動即執行、unique）：依 `occurred_at, event_id` 讀一批（100 筆）沒處理的事件；在 DB transaction 之外以 `ProductStores`（一次批次呼叫、10 秒 deadline；商品 ID 是 catalog 的 UUID，`product_view_events.product_id` 也是 UUID；internal/app 以 catalog 的 `ProductStoreIDs` 實作）解析去重後的商品；再一個 transaction：取共享 advisory lock、`FOR UPDATE SKIP LOCKED` 鎖住仍沒處理的列，一句 SQL 內標記（`store_id`、`processed_at`、`outcome`）並以事件 `occurred_at` 的台北日曆日累加 `product_views_daily`——標記與計數在同一句，不會只成功一半。一次執行最多 50 批，積壓留給下一次。port 暫時性錯誤整個 job 回 error，這批沒有事件被標記，River 重試時只計一次。商品不存在、沒有店家或店家不在 `seller.stores` 標 `UNRESOLVED`（不計入任何地方、不重試，留著除錯；`TestRollupMarksEventsOfUnknownStoresUnresolvedAndTheBatchContinues`）。
-
-- 重算：`RebuildProductViews` 以已處理（`COUNTED`）事件儲存的 `store_id` 在一個 transaction 內先刪區間、再重建（分成兩句：同一句的 CTE 看同一份 snapshot，刪除尚未生效，重建會撞主鍵），取獨占 advisory lock，彙總 job 與清理不會插進來；起日的台北 00:00 早於 now − 7 天回 InvalidInput（更早的事件可能已清掉）。重算只涵蓋原始事件的保留期，更早的日子只剩彙總，無法重建。
-
-- 保留：已處理且 `occurred_at` 早於 now − 7 天的事件由 `seller.product_views_purge`（每小時）刪除；沒處理的不刪。
-
-- 驗證：`TestRollup*`、`TestRebuild*`、`TestPurgeOnlyDeletesProcessedEventsOlderThanRetention`，以及 `internal/app` 的 `TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater`（商品服務不通時瀏覽照樣成功，port 不在請求路徑上被呼叫）。
-
-- 匿名打點入口是 `SellerPublicService.RecordProductView`：只計訪客，有呼叫者時回成功但不寫入（登入買家由 `RecordVisit` 計，同一次瀏覽不會算兩次），不檢查商品是否存在（只有一句 insert，不存在的商品不回錯，彙總 job 解析不到店家的事件標為 `UNRESOLVED`，不計入也不重試），每個來源 IP 每分鐘 120 次（`internal/httpapi/ratelimit.go` 的 `procedureTiers`，在程序的記憶體內計數）。
-
-- 匿名打點寫入失敗時回錯誤給 client（client 對打點 fire-and-forget、靜默忽略）；打點被爬蟲觸發時計數會失真，現行防線只有每個來源 IP 的額度，沒有 bot detection。
-
-- 儀表板的商品瀏覽區塊呼叫 `ProductViewsBetween` 本期與前一期各一次；該區塊失敗或逾時只讓區塊不設（記 warn），不變成 0，也不讓 `GetMyDashboard` 失敗。只讀每日彙總，最近一次彙總之後的瀏覽還沒計入。
-
-- 不做：商品個別瀏覽數、去重統計、細分來源（登入／匿名、iOS／Android／Web）、即時排行。
 
 ## 19. 本機開發種子
 

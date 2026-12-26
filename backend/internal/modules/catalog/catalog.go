@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"slices"
 	"time"
 	"uuid"
 
@@ -22,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/stock"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/taxonomy"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/views"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -34,6 +36,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+	"github.com/Will413028/hawkr/backend/internal/platform/viewerkey"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -314,6 +317,7 @@ type Module struct {
 	product    *product.Service
 	counter    *counter.Service
 	restock    *restock.Service
+	views      *views.Service
 	evidence   *evidence.Service
 	screen     *screen.Service
 	screenJobs *screen.Enqueuer
@@ -392,6 +396,7 @@ func newModule(d ports) *Module {
 		product:    products,
 		counter:    counter.New(counter.Deps{DB: d.DB, Now: d.Now}),
 		restock:    rs,
+		views:      views.New(views.Deps{DB: d.DB, Viewers: viewerkey.NewStore(viewerkey.Deps{DB: d.DB, Now: d.Now}), Now: d.Now}),
 		evidence:   ev,
 		screen:     sc,
 		screenJobs: screenJobs,
@@ -427,7 +432,22 @@ func (m *Module) SweepRestockBuyerPurge(ctx context.Context) (int, error) {
 	return m.restock.SweepBuyerPurge(ctx)
 }
 
+type ProductViewer = views.Visitor
+
+func (m *Module) RecordProductView(ctx context.Context, productID uuid.UUID, v ProductViewer) error {
+	return m.views.Record(ctx, productID, v)
+}
+
+func (m *Module) ProductViewsBetween(ctx context.Context, storeID int64, start, end time.Time) (int64, error) {
+	return m.views.Between(ctx, storeID, start, end)
+}
+
+func (m *Module) PurgeProductViews(ctx context.Context) (int, error) {
+	return m.views.Purge(ctx)
+}
+
 func (m *Module) AddWorkers(workers *river.Workers) {
+	views.AddWorkers(workers, m.views)
 	restock.AddWorkers(workers, m.restock)
 	product.AddRetireWorkers(workers, m.product)
 }
@@ -449,7 +469,7 @@ func (m *Module) PurgeRetiredStore(ctx context.Context, storeID int64) (int, err
 }
 
 func (m *Module) PeriodicJobs() []*river.PeriodicJob {
-	return append(restock.PeriodicJobs(), product.RetirePeriodicJobs()...)
+	return slices.Concat(restock.PeriodicJobs(), product.RetirePeriodicJobs(), views.PeriodicJobs())
 }
 
 func (m *Module) AddEvidenceWorkers(workers *river.Workers) { evidence.AddWorkers(workers, m.evidence) }

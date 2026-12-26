@@ -45,7 +45,6 @@
 | 申請上的 hash 欄位（`*_hash`、`*_hash_key`）只用來組快照 | 保留：處分的 transaction 能在 SQL 內做快照、不必解密；比對時以金鑰環的每一把金鑰從明文重算 | 快照改在 Go 內組（解密再算） |
 | PayUni 觀測的排序混用 PayUni 的 `ExecuteTime` 與我們的時鐘 | `ExecuteTime` 的格式與時區沒有對真實通知驗證，輪詢與 webhook 混用時假設兩邊時差遠小於狀態改變的間隔 | 步驟 9 接上 consumer，或第一次拿到 PayUni 的 sandbox：以一筆真實通知驗證格式、時區與時差 |
 | 店家未結訂單檢查（`HasOpenStoreOrders`）由 UI 的 RPC 與自己的狀態集合組成 | 保留（舊服務只做讓它繼續運作所需的修改，不為單體加 RPC）；在 transaction 外問、之後與關店之間有時間窗 | 步驟 9 的 compose 驗收對真的 order-service 驗證，要在步驟 8 開放自行關店之前；ordering 搬進單體時換成它自己的判斷，同一個 transaction 檢查 |
-| `product_views_daily.store_id` 參照 `seller.stores` | 店家由本模組擁有，FK 守住彙總的店家一定存在；列數不大 | 步驟 9d 已加 FK；商品 port 解析出來的店家不在 `seller.stores` 時，彙總把事件標成 UNRESOLVED（不計入、不重試），不讓整批失敗（`TestRollupMarksEventsOfUnknownStoresUnresolvedAndTheBatchContinues`） |
 | KYC 審核佇列的搜尋索引（`AdminKYCApplications` 的姓名、公司名稱與統編 ILIKE） | 全表掃描，上線前的申請數在數千以內不是問題；狀態與送出時間的排序走 `kyc_applications_status_submitted`、`kyc_applications_submitted` | 申請超過 1 萬筆，或佇列搜尋 p95 超過 200 ms 時，三個欄位加 pg_trgm GIN（排序鍵不變） |
 | 後台店家清單的搜尋索引（`AdminStores` 的店名與電話 ILIKE） | 全表掃描，上線前店家數在數千以內不是問題；帳號、KYC 與綁定狀態的篩選走既有的索引與 EXISTS | 店家超過 1 萬列，或清單搜尋 p95 超過 200 ms 時，店名與電話加 pg_trgm GIN（`stores_admin_list` 的 keyset 排序不變） |
 | 停權篩選的帳號清單（`stint.SuspendedAccounts` 把全部生效中停權措施的帳號當陣列參數傳給清單） | 生效中的停權是少數（個位數到數百個帳號），但條款 21.3 的終止永不結束（只能撤銷），累計的終止也在生效集合裡、隨營運時間單調成長（見下一列），陣列參數仍比一份投影簡單，而且「生效中」的定義只在 `EffectiveMeasures`、`EffectiveMeasuresAll` 兩支查詢（存取路徑不同、定義相同，`TestEffectiveMeasuresReadsScaleWithTheEffectiveSetNotTheHistory` 比對兩者的結果） | 此刻生效中的停權帳號超過約 1 萬個，或 `EffectiveMeasuresAll` 的 p95 超過 200 ms 時，改成清單的 SQL 直接接同一個定義或讀取模型 |

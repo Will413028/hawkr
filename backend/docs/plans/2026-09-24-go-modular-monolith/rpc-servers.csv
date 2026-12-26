@@ -588,7 +588,7 @@ SellerService,GetSellerShippingProfile,seller-service,api: internal/legacy/selle
 SellerService,RecordStoreVisit,seller-service,removed: 不搬 seller_store_visitors 與它的讀取路由（A3 計畫）
 SellerService,GetStoreVisitors,seller-service,removed: 不搬 seller_store_visitors 與它的讀取路由（A3 計畫）
 SellerService,RecordProductView,seller-service,api: SellerPublicService.RecordProductView
-SellerService,GetProductViewStats,seller-service,api: SellerAppService.GetMyDashboard（儀表板讀 ProductViewsBetween）
+SellerService,GetProductViewStats,seller-service,api: SellerAppService.GetMyDashboard（儀表板讀 catalog.ProductViewsBetween）
 SellerService,GetRecommendedSellers,seller-service,api: discovery.RecommendedSellers（資格門檻＋品質分數＋每 15 分鐘重算，ADR 2026-10-03-recommended-sellers-scoring）；對外在 A3b 步驟 8
 SellerService,DeleteSellerAccount,seller-service,api: SellerAppService.CloseMyStore；刪帳由 accountdeletion 呼叫 seller 模組
 SellerService,CreateViolationReport,seller-service,api: SellerReportAppService.CreateReport

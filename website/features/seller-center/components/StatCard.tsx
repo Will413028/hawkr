@@ -13,6 +13,8 @@ export interface StatCardProps {
 
 	caption?: string;
 
+	note?: string;
+
 	className?: string;
 }
 
@@ -23,6 +25,7 @@ export function StatCard({
 	change,
 	changeNeutral,
 	caption,
+	note,
 	className = "seller-stat",
 }: StatCardProps) {
 	return (
@@ -44,6 +47,11 @@ export function StatCard({
 			{caption ? (
 				<div className="truncate text-xs text-[var(--hkui-foreground-muted)]">
 					{caption}
+				</div>
+			) : null}
+			{note ? (
+				<div className="text-xs text-[var(--hkui-foreground-muted)]">
+					{note}
 				</div>
 			) : null}
 		</div>

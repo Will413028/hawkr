@@ -41,7 +41,7 @@ schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shippin
 ## 不負責
 
 - 店家狀態與自我追蹤檢查由 `internal/httpapi/buyer` 經 seller port；未結訂單與刪除編排由 `offboarding`；店家封鎖列由 seller 擁有、清除。
-- 商品瀏覽事件與彙總屬 seller；收藏、追蹤、瀏覽、會員卡的顯示補料由 `internal/httpapi/buyer`，legacy payload 由 `internal/legacy`。
+- 商品瀏覽數屬 catalog；收藏、追蹤、瀏覽、會員卡的顯示補料由 `internal/httpapi/buyer`，legacy payload 由 `internal/legacy`。
 - TGOS、Redis、通知 inbox、MemberLevel、會員計費、email 副本不搬。
 
 ## 決策紀錄

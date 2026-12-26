@@ -55,6 +55,7 @@ type CatalogBuyerQuery struct {
 }
 
 var CatalogBuyerFacingQueries = map[string]CatalogBuyerQuery{
+	"InsertProductView":             {Variants: []CatalogVariant{CatalogVisible}},
 	"GetPublicProduct":              {Variants: []CatalogVariant{CatalogViewable}},
 	"ListPublicProductsLatest":      {Variants: []CatalogVariant{CatalogVisible}},
 	"ListPublicProductsPriceAsc":    {Variants: []CatalogVariant{CatalogVisible}},

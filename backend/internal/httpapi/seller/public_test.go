@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	modcatalog "github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -41,7 +43,10 @@ type fakePublic struct {
 	cards    []model.StoreCard
 	cardIDs  []int64
 	viewed   []uuid.UUID
+	viewers  []modcatalog.ProductViewer
 	viewErr  error
+	current  int64
+	ownerErr error
 }
 
 func (f *fakePublic) PublicStoreByCode(_ context.Context, code int64) (model.PublicStore, error) {
@@ -59,8 +64,19 @@ func (f *fakePublic) StoreCards(_ context.Context, ids []int64) ([]model.StoreCa
 	return f.cards, nil
 }
 
-func (f *fakePublic) RecordProductView(_ context.Context, id uuid.UUID) error {
+func (f *fakePublic) CurrentStore(context.Context, int64) (model.Store, error) {
+	if f.ownerErr != nil {
+		return model.Store{}, f.ownerErr
+	}
+	if f.current == 0 {
+		return model.Store{}, apperr.DeveloperOnly(apperr.KindNotFound, "no store")
+	}
+	return model.Store{StoreID: f.current}, nil
+}
+
+func (f *fakePublic) RecordProductView(_ context.Context, id uuid.UUID, v modcatalog.ProductViewer) error {
 	f.viewed = append(f.viewed, id)
+	f.viewers = append(f.viewers, v)
 	return f.viewErr
 }
 
@@ -265,21 +281,42 @@ func viewCtx(signedIn bool) context.Context {
 	return rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAccount, ID: 1})
 }
 
-func TestRecordProductViewCountsOnlyGuests(t *testing.T) {
+func TestRecordProductViewPassesTheViewerAndSkipsBackOfficeIdentities(t *testing.T) {
+	const product = "0190a000-0000-7000-8000-00000000002a"
+	admin := rpc.WithPrincipal(context.Background(), identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
 	for name, c := range map[string]struct {
-		signedIn bool
-		want     int
-	}{"guest": {false, 1}, "signed in": {true, 0}} {
+		ctx     context.Context
+		current int64
+		want    []modcatalog.ProductViewer
+	}{
+		"guest":                   {viewCtx(false), 0, []modcatalog.ProductViewer{{UserAgent: "agent/1"}}},
+		"signed-in buyer":         {viewCtx(true), 0, []modcatalog.ProductViewer{{AccountID: 1, UserAgent: "agent/1"}}},
+		"signed-in store owner":   {viewCtx(true), 12, []modcatalog.ProductViewer{{AccountID: 1, UserAgent: "agent/1", OwnStoreID: 12}}},
+		"back office is not sent": {admin, 0, nil},
+	} {
 		t.Run(name, func(t *testing.T) {
-			m := &fakePublic{}
+			m := &fakePublic{current: c.current}
 			h := newPublic(t, m, fakeFollowerCounts{}, fakeRatings{})
-			if _, err := h.RecordProductView(viewCtx(c.signedIn), connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "0190a000-0000-7000-8000-00000000002a"})); err != nil {
+			req := connect.NewRequest(&pb.RecordProductViewRequest{ProductId: product})
+			req.Header().Set("User-Agent", "agent/1")
+			if _, err := h.RecordProductView(c.ctx, req); err != nil {
 				t.Fatal(err)
 			}
-			if len(m.viewed) != c.want || (c.want == 1 && m.viewed[0] != uuid.MustParse("0190a000-0000-7000-8000-00000000002a")) {
-				t.Fatalf("viewed=%v, want %d", m.viewed, c.want)
+			if !slices.Equal(m.viewers, c.want) || (len(c.want) == 1 && m.viewed[0] != uuid.MustParse(product)) {
+				t.Fatalf("viewers=%+v viewed=%v, want %+v", m.viewers, m.viewed, c.want)
 			}
 		})
+	}
+}
+
+func TestRecordProductViewReportsAFailedOwnerLookupWithoutCounting(t *testing.T) {
+	m := &fakePublic{ownerErr: errors.New("db down")}
+	h := newPublic(t, m, fakeFollowerCounts{}, fakeRatings{})
+	if _, err := h.RecordProductView(viewCtx(true), connect.NewRequest(&pb.RecordProductViewRequest{ProductId: "0190a000-0000-7000-8000-00000000002a"})); err == nil {
+		t.Fatal("owner lookup failure must be reported")
+	}
+	if len(m.viewed) != 0 {
+		t.Fatalf("viewed=%v: an unknown owner must not be counted", m.viewed)
 	}
 }
 
@@ -347,7 +384,7 @@ func TestGetStoreStatsAreReadInParallelEachUnderItsOwnBudget(t *testing.T) {
 }
 
 func TestGetSellerAgreementsReturnsTheCurrentVersionsInProtoOrder(t *testing.T) {
-	h, err := NewPublic(&fakePublic{}, testStats(fakeFollowerCounts{}, fakeRatings{}), rpc.Images{}, mustWebOrigin(t))
+	h, err := NewPublic(&fakePublic{}, &fakePublic{}, testStats(fakeFollowerCounts{}, fakeRatings{}), rpc.Images{}, mustWebOrigin(t))
 	if err != nil {
 		t.Fatal(err)
 	}

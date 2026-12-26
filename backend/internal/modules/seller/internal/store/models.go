@@ -432,21 +432,6 @@ type SellerPayoutCapability struct {
 	UpdatedAt       time.Time
 }
 
-type SellerProductViewEvent struct {
-	EventID     uuid.UUID
-	ProductID   uuid.UUID
-	OccurredAt  time.Time
-	StoreID     *int64
-	ProcessedAt *time.Time
-	Outcome     *string
-}
-
-type SellerProductViewsDaily struct {
-	StoreID int64
-	Day     time.Time
-	Views   int64
-}
-
 type SellerReport struct {
 	ID                 uuid.UUID
 	StoreID            int64

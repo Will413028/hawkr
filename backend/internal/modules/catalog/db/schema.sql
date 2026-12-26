@@ -255,3 +255,13 @@ CREATE TABLE catalog.product_collection_items (
 );
 
 CREATE INDEX product_collection_items_product_idx ON catalog.product_collection_items (product_id);
+
+CREATE TABLE catalog.product_views (
+    store_id   BIGINT NOT NULL,
+    view_day   DATE   NOT NULL,
+    product_id UUID   NOT NULL,
+    viewer_key BYTEA  NOT NULL,
+    PRIMARY KEY (store_id, view_day, product_id, viewer_key),
+    CONSTRAINT product_views_viewer_key_check CHECK (octet_length(viewer_key) = 32)
+);
+CREATE INDEX product_views_day ON catalog.product_views (view_day);

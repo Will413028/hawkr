@@ -8,8 +8,6 @@ type FavoriteRemoved = model.FavoriteRemoved
 
 type SellerFollowed = model.SellerFollowed
 
-type ProductViewed = model.ProductViewed
-
 type BuyerDeleted = model.BuyerDeleted
 
 type BuyerErasable = model.BuyerErasable

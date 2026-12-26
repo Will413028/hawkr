@@ -57,7 +57,7 @@ func TestClassifyIgnoresStatementsThatDoNotLockExistingRows(t *testing.T) {
 		"SELECT * FROM seller.stores WHERE store_id = $1",
 		"INSERT INTO seller.reports (id) VALUES ($1)",
 		"INSERT INTO seller.reports (id) VALUES ($1) ON CONFLICT DO NOTHING",
-		"SELECT pg_advisory_xact_lock(hashtextextended('seller.product_views', 0))",
+		"SELECT pg_advisory_xact_lock(hashtextextended('catalog.example', 0))",
 		"WITH s AS (SELECT * FROM seller.stores) SELECT * FROM s FOR UPDATE OF s",
 	} {
 		got, err := Classify(sql)

@@ -65,6 +65,9 @@ func (s *Service) PurgeRetiredStore(ctx context.Context, storeID int64) (int, er
 			if err := q.SoftDeleteProducts(ctx, store.SoftDeleteProductsParams{ProductIds: ids, Now: &now}); err != nil {
 				return err
 			}
+			if err := q.DeleteStoreProductViews(ctx, store.DeleteStoreProductViewsParams{StoreID: storeID, ProductIds: ids}); err != nil {
+				return err
+			}
 			if len(assets) == 0 {
 				return nil
 			}

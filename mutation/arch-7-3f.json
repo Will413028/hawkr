@@ -64,15 +64,6 @@
    "why": "搬進模組的轉換拿帳號 ID 當買家 ID"
   },
   {
-   "id": "view-ingests-the-wrong-product",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/seller/views.go",
-   "old": "ProductID: e.ProductID,",
-   "new": "ProductID: e.EventID,",
-   "test": "internal/app ^TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater$",
-   "why": "搬進模組的轉換帶錯商品"
-  },
-  {
    "id": "favorite-unknown-product-loses-its-kind",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/catalog.go",

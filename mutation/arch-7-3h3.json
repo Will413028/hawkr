@@ -19,15 +19,6 @@
       "why": "守門放行 httpapi 正式程式 import 組裝套件"
     },
     {
-      "id": "catalog-adapter-returns-no-stores",
-      "stack": "go-integration",
-      "file": "backend/internal/assembly/catalog.go",
-      "old": "\treturn stores, nil\n",
-      "new": "\t_ = stores\n\treturn map[uuid.UUID]int64{}, nil\n",
-      "test": "internal/app ^TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater$",
-      "why": "共用的商品所屬店家轉接器回空結果"
-    },
-    {
       "id": "catalog-gets-no-shared-logger",
       "stack": "go",
       "file": "backend/internal/assembly/core.go",

@@ -132,16 +132,8 @@ func recordSeedProductView(t *testing.T, d *db.DB, storeID int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sellerModule, closeFn, err := openSellerCommand(ctx, nil)
-	if err != nil {
+	if _, err := d.Pool().Exec(ctx, `INSERT INTO catalog.product_views (store_id, view_day, product_id, viewer_key) VALUES ($1, current_date, $2, sha256('seed'))`, storeID, product.ID); err != nil {
 		t.Fatal(err)
-	}
-	defer closeFn()
-	if err := sellerModule.RecordProductView(ctx, product.ID); err != nil {
-		t.Fatal(err)
-	}
-	if n, err := sellerModule.RollupProductViews(ctx); err != nil || n != 1 {
-		t.Fatalf("處理商品瀏覽 %d 筆：%v", n, err)
 	}
 }
 
@@ -338,8 +330,8 @@ func TestDevSeedRerunLeavesNoOrphanedViewRows(t *testing.T) {
 	if err := runDevSeed(ctx, nil, new(bytes.Buffer)); err != nil {
 		t.Fatalf("第二次 dev-seed：%v", err)
 	}
-	if n := count(t, d, `SELECT count(*) FROM seller.product_views_daily v WHERE NOT EXISTS (SELECT 1 FROM seller.stores s WHERE s.store_id = v.store_id)`); n != 0 {
-		t.Fatalf("有 %d 列瀏覽彙總的店家不存在", n)
+	if n := count(t, d, `SELECT count(*) FROM catalog.product_views v WHERE NOT EXISTS (SELECT 1 FROM seller.stores s WHERE s.store_id = v.store_id)`); n != 0 {
+		t.Fatalf("有 %d 列商品瀏覽的店家不存在", n)
 	}
 	if n := count(t, d, `SELECT count(*) FROM seller.stores`); n != len(devSeedStores()) {
 		t.Fatalf("seller.stores 有 %d 列，want %d", n, len(devSeedStores()))

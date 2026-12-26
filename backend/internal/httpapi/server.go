@@ -598,13 +598,13 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	dashboard := httpseller.Dashboard{Orders: deps.DashboardOrders, Views: deps.Seller, Followers: deps.Buyer, Now: deps.Now, Budget: deps.DashboardBudget, Log: deps.Logger}
+	dashboard := httpseller.Dashboard{Orders: deps.DashboardOrders, Views: deps.Catalog, Followers: deps.Buyer, Now: deps.Now, Budget: deps.DashboardBudget, Log: deps.Logger}
 	discoveryPublic, err := httpdiscovery.NewPublic(deps.Discovery, deps.Discovery, catalogPublic, deps.Seller, deps.Buyer, stats, deps.Images, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
 	add(discoveryv1alpha1connect.NewDiscoveryPublicServiceHandler(discoveryPublic, opts...))
-	sellerPublic, err := httpseller.NewPublic(deps.Seller, stats, deps.Images, deps.WebOrigin)
+	sellerPublic, err := httpseller.NewPublic(deps.Seller, deps.Catalog, stats, deps.Images, deps.WebOrigin)
 	if err != nil {
 		return nil, err
 	}

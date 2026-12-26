@@ -102,7 +102,6 @@ public protocol Hawkr_Buyer_V1alpha1_BuyerAppServiceClientInterface: Sendable {
     @available(iOS 13, *)
     func `listVisits`(request: Hawkr_Buyer_V1alpha1_ListVisitsRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Buyer_V1alpha1_ListVisitsResponse>
 
-    /// RecordVisit 記錄一次商品瀏覽；每次呼叫都算一次瀏覽，client 不自動重送。
     @available(iOS 13, *)
     func `recordVisit`(request: Hawkr_Buyer_V1alpha1_RecordVisitRequest, headers: Connect.Headers) async -> ResponseMessage<Hawkr_Buyer_V1alpha1_RecordVisitResponse>
 
