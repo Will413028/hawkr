@@ -2,12 +2,13 @@
 
 # ADR 索引
 
-共 176 份 ADR：現行有效 144 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 177 份 ADR：現行有效 145 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-26 | [檢舉與案件合成一套：一個對象一案；買家限制與帳號停權分成兩種範圍](2026-12-26-unified-moderation-cases-and-buyer-restrictions.md) |  |
 | 2026-12-26 | [模組對外的依賴寫具體型別，循環由編譯器拒絕](2026-12-26-module-dependencies-as-concrete-types.md) | accepted（Will，2026-12-26）；取代… |
 | 2026-12-24 | [審查合成一個決定模組；關店先停止接單再走完；限制與保留每個來源一列；重複違規內容分級處理](2026-12-24-moderation-winddown-restrictions-and-screening.md) | accepted（Will，2026-12-24）；細化… |
 | 2026-12-23 | [模組邊界照唯一寫入者與同交易規則重切；金流指令落成業務列；死結自動重試](2026-12-23-module-boundaries-by-writer-and-transaction.md) | accepted（Will，2026-12-23）；修訂… |

@@ -257,7 +257,7 @@
     - 驗收：並行建立不超過每店上限、恰好一個預設；刪選項與存設定檔並行時沒有區域失去費率；存商品與刪設定檔並行後仍能以預設報價；開店後恰好一個預設選項、訂閱失敗時整筆開店回滾；購物車預覽與結帳對同一組輸入報價相同；刪除使用中的運送設定後商品改用預設。
   - 收尾：反向依賴例外兩筆、`internal/assembly/catalog.go`、測試複本 `internal/testkit/{delegationfixture,moderationfixture}/modules.go` 的 `productStores`、`sellerfixture/exposure.go` 的 `products`、`partyfixture/skus.go` 與 buyer HTTP 測試的假件全部刪除；`rg -n "foundSKUs|partyfixture.SKUs|productStores|LockSKUForSubscription|ProductStores|seller\.(prospect|shipping_|store_shipping|product_view)|buyer\.restock_subscriptions" backend/internal -g '!**/migrations/**'` 在程式中為零（不算後台權限名 `seller.prospects.*`、讀遷移前 schema 的遷移測試、沿用盤點的歷史文字）；`module-map.csv` 的去向一致；完成前跑一次設計審查。
 - [x] **10. 關店與終止流程搬到頂層流程模組**：併入步驟 6a（Will 2026-12-24，D4）。由 `seller` 進入關閉中、`offboarding` 依狀態推進，終止不必往上呼叫，所以不必等步驟 11。
-- [ ] **11. `moderation` 成為唯一的審查決定者；下架狀態歸內容擁有者**（被擋於：步驟 6c、7、9（皆已完成），以及本段子步驟計畫經審查；11-6 被擋於 D20，11-8 被擋於 D19、D21；本計畫最大的一塊；ADR `docs/adr/2026-12-24-moderation-winddown-restrictions-and-screening.md`）
+- [ ] **11. `moderation` 成為唯一的審查決定者；下架狀態歸內容擁有者**（被擋於：步驟 6c、7、9（皆已完成），以及本段子步驟計畫經審查；本計畫最大的一塊；ADR `docs/adr/2026-12-24-moderation-winddown-restrictions-and-screening.md`、`docs/adr/2026-12-26-unified-moderation-cases-and-buyer-restrictions.md`）
   - 子步驟順序：11-1 → 11-2 → 11-3 → 11-4 → 11-5 → 11-7 → 11-8 → 11-10；11-6 在 11-4 之後；11-9 不依賴其他子步驟，但會改 17 個模組的 import，排在沒有別的子步驟進行中的時候。`seller` 的治理是 `moderation` 的下層，內容模組又在 `seller` 之上，所以先把「內容模組往下讀處分」與「`seller` 留下的程式讀處分表」拆掉（11-1 到 11-3），搬移（11-4）才不會出現反向依賴。
   - 開工盤點（2026-12-26，dev `6c1500f10`，讀程式）：
     - 要搬的表是 28 張。`module-map.csv` 只列 26 張，漏了步驟 6c 新增的 `authority_order_missing_evidence` 與 `authority_order_prepurged_accounts`，在 11-4 補列。它們彼此以外鍵成環（`measures`、`violations`、`cases`、`reports`、`authority_orders`），不能分批搬。
@@ -299,13 +299,13 @@
   - [ ] **11-5. `contentmatch` 成為一般模組**（牽動 catalog、social、media、moderation；被擋於 11-4：在那之前 `seller` 會依賴它，而依賴規則要求它排在 `seller` 之前，和 11-2 定的鎖順序衝突）
     - 範圍：（改）搬到 `internal/modules/contentmatch` 並進依賴表；鎖順序已在 11-2 移好。純演算法 `pdq`、`textsim` 留在 `internal/platform`（搬出 `contentmatch` 目錄）：`media` 也用 `pdq`，它沒有資料也沒有業務規則，不該讓 `media` 依賴 `contentmatch`。
     - 驗收：鎖順序測試、依賴測試與對外型別檢查綠，沒有新增例外。
-  - [ ] **11-6. 刪除 `accountsuspension`，停權分成兩種範圍**（牽動 moderation、identity、buyer、notification、httpapi、admin；被擋於 11-4、D20）
-    - 範圍：（刪）`accountsuspension`；`moderation` 直接呼叫 `identity`，`internal/arch/restricted_calls.go` 的允許名單改成 `moderation`。（增）買家限制，每個來源一列。（改）帳號停權也改成每個來源一列，全部解除才恢復：現在已停權的帳號再被停權時不留紀錄（`identity/internal/account/account.go:306`），後台開放解除後，解除一個就會全部解除。（改）只有買家身分能呼叫的 RPC，在 `internal/httpapi/effects.go` 的宣告表判斷；聊天與留言是買賣雙方共用的 RPC，身分在處理時才推導，由 `im`、`social` 推導出買家身分後問 `buyer`。開工時先寫 ADR。（增）後台解除停權與買家限制：`Unsuspend` 現在沒有正式呼叫端，誤判的停權無法從後台解除。
+  - [ ] **11-6. 刪除 `accountsuspension`，停權分成兩種範圍**（牽動 moderation、identity、buyer、notification、httpapi、admin；被擋於 11-4；D20 已決）
+    - 範圍：（刪）`accountsuspension`；`moderation` 直接呼叫 `identity`，`internal/arch/restricted_calls.go` 的允許名單改成 `moderation`。（增）買家限制，每個來源一列。（改）帳號停權也改成每個來源一列，全部解除才恢復：現在已停權的帳號再被停權時不留紀錄（`identity/internal/account/account.go:306`），後台開放解除後，解除一個就會全部解除。（改）只有買家身分能呼叫的 RPC，在 `internal/httpapi/effects.go` 的宣告表判斷；聊天與留言是買賣雙方共用的 RPC，身分在處理時才推導，由 `im`、`social` 推導出買家身分後問 `buyer`。ADR 已寫（D20）。（增）後台解除停權與買家限制：`Unsuspend` 現在沒有正式呼叫端，誤判的停權無法從後台解除。
     - 驗收：有店的帳號可以被限制買家行為而店家照常營運；停權與開店並行的三個既有測試照舊；兩個案件各停權一次，解除一個仍停權、都解除才恢復，下一個請求就生效。
   - [ ] **11-7. 後台審查契約集中到一個 package**（牽動 api、httpapi、admin、packages、ios 生成碼；被擋於 11-4）
     - 範圍：（改）處分、申覆決定、待審比對、認定、來函的 RPC 從 `hawkr.admin.seller` 移到 `hawkr.admin.moderation`；案件與檢舉的 RPC 留給 11-8 一次改完，避免搬兩次。`frozenAuditPending` 只換名稱，筆數不得增加。文案目錄的鍵跟著 package 改名，文字不變。賣家看自己的處分、申覆與詢問留在 `hawkr.seller`。
     - 驗收：admin 型別檢查、測試與後台權限宣告測試綠；RPC 數量前後相同；`auditPending` 筆數不增加。
-  - [ ] **11-8. 兩套檢舉與案件合成一套**（牽動 moderation、api、httpapi、website、admin、ios、notification、reviewqueue；被擋於 11-7、D19、D21；拍板後再拆成「後端資料與規則」「買家與店家入口」「後台」三段，各自可驗收）
+  - [ ] **11-8. 兩套檢舉與案件合成一套**（牽動 moderation、api、httpapi、website、admin、ios、notification、reviewqueue；被擋於 11-7；D19、D21 已決；開工時拆成「後端資料與規則」「買家與店家入口」「後台」三段，各自可驗收）
     - 範圍：（改）`store_cases`、`store_reports` 併入 `cases`、`reports`；檢舉一個入口；通報商品時把沒有驗證的 `product_id` 文字改成真正的商品對象，送出時由 `catalog` 凍結內容。（刪）`finding_reports` 與 `finding_moderation_reports` 合成一張。（修）買家刪除時，店家檢舉的說明目前沒有清除路徑，合併後走同一套清除。
     - 驗收：D19、D21 每條規則各一個測試；食安檢舉不論從哪個入口進來都用 4 小時期限；兩套舊 RPC 與舊表在 `rg` 為零。
   - [ ] **11-9. `preservation` 成為一般模組**（使用它的有 17 個模組；被擋於：無）。分兩段：
@@ -365,24 +365,13 @@
 - **D16 事件訂閱算不算依賴**（已決 2026-12-26，Will）：算；`payment` 收關店事件改成 `seller` 直接呼叫。ADR：`docs/adr/2026-12-26-module-dependencies-as-concrete-types.md`。
 - **D17 依賴用具體型別，兩條反向依賴也消除**（已決 2026-12-26，Will）：取代 D15 的組裝函式與 D14 的「保留 2 條」。循環由 Go 編譯器拒絕，自寫檢查縮成型別允許清單。同日再定：該檢查只讀宣告的型別，不追型別內部（Will 要求照業界做法重構；先前做到 886 行）。
 - **D18 瀏覽數怎麼算**（已決 2026-12-26，Will）：改成同一人每天同一件商品計一次，直接由去重列計數，不做彙總；儀表板加說明文字。ADR：`docs/adr/2026-12-26-product-views-daily-unique.md`。
-- **D19 合併後案件以什麼為單位**（未決；擋 11-8）：現在店家案件是「同店同類別」一案、由管理員分案；內容案件是「同一個對象」一案、第一筆檢舉自動開案。
-  - A：一律「同一個對象同時一案」，對象是內容、商品、店家或買家，自動開案；類別記在認定上，一案可有多個認定。業界：Ozone 的審查狀態掛在對象上（<https://raw.githubusercontent.com/bluesky-social/atproto/main/lexicons/tools/ozone/moderation/defs.json>）。失效條件：同一家店同時有多件互不相關的店家層級通報，要能分開結案。（建議）
-  - B：內容用對象、店家用「店＋類別」。失效條件：同一張表兩種唯一規則，分案與移案的流程都要留著，等於沒有合併。
-- **D20 買家限制擋什麼、存在哪裡**（未決；擋 11-6）：ADR 已定要分「買家限制」與「帳號停權」，沒有定效果。
-  - A：擋買家身分的寫入（下單、評價、留言、所有以買家身分送出的聊天）；既有訂單的收貨與售後照常，檢舉也照常；賣家身分不受影響；每個來源一列，存在 `buyer`，可由後台解除。沒有店家的帳號仍可直接停權。失效條件：賣家用賣家身分繼續同樣的行為，那時要用店家處分。（建議）
-  - B：只擋社群行為（評價、留言、聊天），仍可下單。失效條件：理由是詐騙或濫用退款時擋不住。
-- **D21 合併後檢舉的規則**（未決；擋 11-8）：兩套規則不同，建議如下，可逐項改。
-  - 結果：預設由案件決定推導，管理員可對單筆檢舉另記「重複、內容不足、濫報」。現在內容檢舉只有兩種結果。
-  - 重複送出：同一案內再送變成補充，不丟棄新內容（現在內容檢舉會丟掉）；冪等一律用 `request_id`。
-  - 證據：一律凍結對象的內容；檢舉人可另附最多 5 個檔案。
-  - 額度：一個共用的每日上限 20 筆，存在資料庫；店家檢舉現有的短時間限流保留在入口。
-  - 處分與結案：同一個交易完成；需要多個處分時先建立處分再結案，兩條路用同一個方法。
-  - 嚴重度與期限：由類別給預設（食安 4 小時），管理員可改。一案有多筆檢舉時，期限取各檢舉期限中最早的一個，新檢舉只會讓期限提前；食安檢舉併進已開 60 小時的案件時，期限是收到後 4 小時。管理員改過嚴重度後以改後的期限為準（可以延後），之後的新檢舉仍可再提前。
-  - 畫面：網站保留現有兩個對話框，只換呼叫的 API；後台把「社群檢舉」與「商家通報」合成一個列表，版面另外給 Will 看過。
+- **D19 合併後案件以什麼為單位**（已決 2026-12-26，Will）：同一個對象同時一案，對象是內容、商品、店家或買家，自動開案，類別記在認定上。ADR：`docs/adr/2026-12-26-unified-moderation-cases-and-buyer-restrictions.md`。
+- **D20 買家限制擋什麼、存在哪裡**（已決 2026-12-26，Will）：擋所有以買家身分的寫入（下單、評價、留言、聊天）；既有訂單的收貨與售後、檢舉照常；每個來源一列，存在 `buyer`，後台可解除。同一份 ADR。
+- **D21 合併後檢舉的規則**（已決 2026-12-26，Will）：結果由案件推導、可對單筆另標；再送算補充；一律凍結對象內容、另可附 5 個檔案；每天共用 20 筆；處分與結案同一個交易；期限取最早的一個。後台合併列表的版面另外取得同意。同一份 ADR。
 - **D11 被擋下的內容怎麼覆核**（未決；只擋 11b，開工前交簡報）：被擋的內容存在哪、通過後怎麼放行、可接受的延遲。
 - **D5 守門要砍哪些**（未決；不擋其他步驟；需要的事實：步驟 16 的 `gates.csv`）。
 
-拍板順序：D20 在步驟 11-6 開工前，D19、D21 在步驟 11-8 開工前；D11 在步驟 11b 開工前；D5 在步驟 16 之後。執行順序：6b → 6a → 6c → 6e → 7 → 9 → 11 → 11b → 12；6a 與 6b 等 B8 步驟 11a 進 `dev`；8、13、16 可以先做；步驟 3 等 Will 同意依賴與開帳號。
+拍板順序：D11 在步驟 11b 開工前；D5 在步驟 16 之後。執行順序：6b → 6a → 6c → 6e → 7 → 9 → 11 → 11b → 12；6a 與 6b 等 B8 步驟 11a 進 `dev`；8、13、16 可以先做；步驟 3 等 Will 同意依賴與開帳號。
 
 ## 進度
 
