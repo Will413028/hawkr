@@ -20,7 +20,7 @@ func TestPostWritesPublishOneGeneralEventEachAndFailClosedWithoutASubscriber(t *
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
 	st := f.store(t, storeID)
-	actor := &delegatedactor.Actor{SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), StoreID: storeID, RequestID: "r-1"}
+	actor := &delegatedactor.Actor{SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), AdminID: 3, StoreID: storeID, RequestID: "r-1"}
 	ctx := context.Background()
 
 	events.Subscribe(f.bus, func(context.Context, social.PostCreated) error { return nil })
@@ -126,7 +126,7 @@ func TestDelegatedCreateWithPublishWritesAnAuditedCreateAndAnAuditedPublishWithD
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
 	st := f.store(t, storeID)
-	actor := &delegatedactor.Actor{SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), StoreID: storeID, RequestID: "r-2", AuditID: uuid.New()}
+	actor := &delegatedactor.Actor{SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), AdminID: 3, StoreID: storeID, RequestID: "r-2", AuditID: uuid.New()}
 	ctx := context.Background()
 
 	var created []social.PostWritten
@@ -158,7 +158,7 @@ func TestDelegatedCreateWithAScheduleWritesAnAuditedCreateAndAnAuditedScheduleWi
 	f := setup(t)
 	storeID, _ := f.exposableStore(t)
 	st := f.store(t, storeID)
-	actor := &delegatedactor.Actor{SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), StoreID: storeID, RequestID: "r-3", AuditID: uuid.New()}
+	actor := &delegatedactor.Actor{SessionID: uuid.MustParse("0196a2b0-0000-7000-8000-000000000009"), AdminID: 3, StoreID: storeID, RequestID: "r-3", AuditID: uuid.New()}
 	ctx := context.Background()
 
 	var created, scheduled []social.PostWritten
