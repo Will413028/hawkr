@@ -82,7 +82,8 @@ func (w *repostWorld) screen(id uuid.UUID) {
 		return
 	}
 	must(w.t(), w.db.InTx(ctx, func(ctx context.Context) error {
-		if err := w.sellerMod.LockRepostParties(ctx, hit.StoreID, hit.Candidate); err != nil {
+		enforced, err := w.sellerMod.LockRepostParties(ctx, hit.StoreID, hit.Candidate)
+		if err != nil || !enforced {
 			return err
 		}
 		evidence, current, err := w.module.FreezeMatched(ctx, id, hit.Identity)
@@ -244,7 +245,14 @@ func TestReviewReopenedByARevocationIsPendingUntilItsOwnTakedownIsRevoked(t *tes
 	child := w.repost(w.near(32))
 	w.screen(child.ID)
 	reviewID, version, _ := w.openReview(child.ID)
+	held := func() int64 {
+		t.Helper()
+		return w.scalar(t, `SELECT count(*) FROM preservation.holds WHERE owner_module = 'social' AND holder_kind = 'MATCH_REVIEW' AND holder_id = $1`, reviewID)
+	}
 	w.resolve(reviewID, version, seller.MatchReviewConfirm)
+	if got := held(); got != 0 {
+		t.Fatalf("確認後仍保全 %d 筆", got)
+	}
 	var childMeasure uuid.UUID
 	must(t, w.db.Conn(ctx).QueryRow(ctx, `SELECT measure_id FROM social.content_takedowns WHERE post_id = $1`, child.ID).Scan(&childMeasure))
 	revoke := func(measureID uuid.UUID) {
@@ -259,6 +267,9 @@ func TestReviewReopenedByARevocationIsPendingUntilItsOwnTakedownIsRevoked(t *tes
 	if got := w.scalar(t, `SELECT count(*) FROM seller.match_reviews WHERE id = $1 AND status = 'OPEN'`, reviewID); got != 1 {
 		t.Fatalf("撤銷中間措施要重新打開子貼文的待審：%d", got)
 	}
+	if got := held(); got != 1 {
+		t.Fatalf("重新打開的待審要保全原證據：%d", got)
+	}
 	if got := w.scalar(t, `SELECT count(*) FROM social.pending_match_reviews WHERE post_id = $1 AND review_id = $2`, child.ID, reviewID); got != 1 {
 		t.Fatalf("重新打開的待審要記在貼文上：%d", got)
 	}
@@ -269,6 +280,9 @@ func TestReviewReopenedByARevocationIsPendingUntilItsOwnTakedownIsRevoked(t *tes
 	revoke(childMeasure)
 	if got := w.scalar(t, `SELECT count(*) FROM seller.match_reviews WHERE id = $1 AND status = 'VOIDED'`, reviewID); got != 1 {
 		t.Fatalf("撤銷子貼文自己的措施要作廢它的待審：%d", got)
+	}
+	if got := held(); got != 0 {
+		t.Fatalf("作廢後仍保全 %d 筆", got)
 	}
 	if got := w.scalar(t, `SELECT count(*) FROM social.pending_match_reviews WHERE post_id = $1`, child.ID); got != 0 {
 		t.Fatalf("作廢後貼文仍記著待審：%d", got)

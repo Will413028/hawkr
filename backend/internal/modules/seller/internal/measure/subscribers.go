@@ -133,7 +133,7 @@ func closedNotice(review store.SellerMatchReview, status model.MatchReviewStatus
 }
 
 func reviewHold(review store.SellerMatchReview) (preservationUpdate, bool, error) {
-	if review.MeasureID != nil || review.EvidenceOwnerKind == nil {
+	if review.EvidenceOwnerKind == nil {
 		return preservationUpdate{}, false, nil
 	}
 	owner, ok := preservationOwner(model.EvidenceOwnerKind(*review.EvidenceOwnerKind))

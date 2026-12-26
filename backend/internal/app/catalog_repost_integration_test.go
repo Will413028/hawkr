@@ -8,6 +8,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -428,6 +429,155 @@ func TestRepostFromARevokedSourceLeavesNoProductSnapshotOrReview(t *testing.T) {
 	r.screen(p.ID)
 	if r.reviews(p.ID) != 0 || r.snapshots(p.ID) != 0 {
 		t.Fatalf("來源已撤銷仍留下待審 %d、快照 %d", r.reviews(p.ID), r.snapshots(p.ID))
+	}
+}
+
+func TestRepostFromARevokedSourceNeverFreezesEvidence(t *testing.T) {
+	t.Parallel()
+	r := newRepostScreen(t)
+	p := r.repost(r.near(24))
+	r.exec(`UPDATE seller.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = 7 WHERE store_id = $1`, r.storeID)
+	r.exec(`CREATE FUNCTION public.refuse_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'evidence was frozen for a revoked source'; END $$`)
+	r.exec(`CREATE TRIGGER refuse_snapshot BEFORE INSERT ON catalog.evidence_snapshots FOR EACH ROW EXECUTE FUNCTION public.refuse_snapshot()`)
+	r.screen(p.ID)
+}
+
+func (r *repostScreen) matchReviewHolds(reviewID uuid.UUID) int {
+	return r.count(`SELECT count(*) FROM preservation.holds WHERE owner_module = 'catalog' AND holder_kind = 'MATCH_REVIEW' AND holder_id = $1`, reviewID)
+}
+
+func (r *repostScreen) enforcedTakedown(productID uuid.UUID) seller.Measure {
+	r.t.Helper()
+	var id uuid.UUID
+	if err := r.d.Pool().QueryRow(context.Background(), `SELECT m.id FROM seller.measures m JOIN seller.measure_contents c ON c.measure_id = m.id WHERE c.content_kind = 'PRODUCT' AND c.content_id = $1 AND m.status = 'ENFORCED'`, productID).Scan(&id); err != nil {
+		r.t.Fatal(err)
+	}
+	m, err := r.seller.CurrentMeasure(context.Background(), id)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return m
+}
+
+func TestHighConfidenceReviewHoldEndsWithTheReview(t *testing.T) {
+	t.Parallel()
+	for name, end := range map[string]func(r *repostScreen, reviewID uuid.UUID, version int64){
+		"確認": func(r *repostScreen, reviewID uuid.UUID, version int64) {
+			r.resolve(reviewID, version, seller.MatchReviewConfirm)
+		},
+		"放行": func(r *repostScreen, reviewID uuid.UUID, version int64) {
+			r.resolve(reviewID, version, seller.MatchReviewRelease)
+		},
+		"撤銷來源而作廢": func(r *repostScreen, _ uuid.UUID, _ int64) {
+			r.revoke(r.enforcedTakedown(r.source.ID))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRepostScreen(t)
+			p := r.repost(r.near(4))
+			r.screen(p.ID)
+			reviewID, version, _ := r.openReview(p.ID)
+			if got := r.matchReviewHolds(reviewID); got != 1 {
+				t.Fatalf("高信心待審進行中的 MATCH_REVIEW 保全 = %d，預期 1", got)
+			}
+			end(r, reviewID, version)
+			if got := r.count(`SELECT count(*) FROM seller.match_reviews WHERE id = $1 AND status = 'OPEN'`, reviewID); got != 0 {
+				t.Fatalf("待審沒有結束：%d", got)
+			}
+			if got := r.matchReviewHolds(reviewID); got != 0 {
+				t.Fatalf("待審結束後仍保全 %d 筆", got)
+			}
+		})
+	}
+}
+
+func TestReopenedProductReviewHoldsItsEvidenceUntilItCloses(t *testing.T) {
+	t.Parallel()
+	r := newRepostScreen(t)
+	auto := r.repost(r.near(8))
+	r.screen(auto.ID)
+	autoMeasure := r.enforcedTakedown(auto.ID)
+	child := r.repost(r.near(32))
+	r.screen(child.ID)
+	reviewID, version, _ := r.openReview(child.ID)
+	r.resolve(reviewID, version, seller.MatchReviewConfirm)
+	if got := r.matchReviewHolds(reviewID); got != 0 {
+		t.Fatalf("確認後仍保全 %d 筆", got)
+	}
+
+	r.revoke(autoMeasure)
+	reopened, _, snapshotID := r.openReview(child.ID)
+	if reopened != reviewID || snapshotID == nil {
+		t.Fatalf("撤銷中間措施沒有重新打開原待審：%s %v", reopened, snapshotID)
+	}
+	if got := r.count(`SELECT count(*) FROM preservation.holds WHERE owner_module = 'catalog' AND subject_id = ($1::uuid)::text AND holder_kind = 'MATCH_REVIEW' AND holder_id = $2 AND until IS NULL`, *snapshotID, reviewID); got != 1 {
+		t.Fatalf("重新打開的待審要保全原證據：%d", got)
+	}
+
+	r.revoke(r.enforcedTakedown(child.ID))
+	if got := r.matchReviewHolds(reviewID); got != 0 {
+		t.Fatalf("作廢後仍保全 %d 筆", got)
+	}
+}
+
+func (r *repostScreen) closeStore() {
+	r.exec(`WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at) VALUES ($1, $2)),
+		reason AS (INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders) VALUES ($1, $2, 'ACCOUNT_OWNER', '00000000-0000-0000-0000-000000000000', $2, false))
+		UPDATE seller.stores SET status = 'CLOSED', current_closed_at = $2 WHERE store_id = $1`, r.storeID, r.now)
+}
+
+func TestRevokingTheSourceReopensAReviewOnlyWhileItsStoreIsNotRetired(t *testing.T) {
+	t.Parallel()
+	for name, retired := range map[string]bool{"店家已清除": true, "關店未清除": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRepostScreen(t)
+			auto := r.repost(r.near(8))
+			r.screen(auto.ID)
+			autoMeasure := r.enforcedTakedown(auto.ID)
+			child := r.repost(r.near(32))
+			r.screen(child.ID)
+			reviewID, version, snapshotID := r.openReview(child.ID)
+			if snapshotID == nil {
+				t.Fatal("待審沒有凍結證據快照")
+			}
+			r.resolve(reviewID, version, seller.MatchReviewConfirm)
+			childMeasure := r.enforcedTakedown(child.ID)
+			r.closeStore()
+			if retired {
+				r.now = r.now.Add(721 * time.Hour)
+				if _, err := r.seller.PurgePII(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+				if got := r.count(`SELECT count(*) FROM seller.stores WHERE store_id = $1 AND retired_at IS NOT NULL`, r.storeID); got != 1 {
+					t.Fatalf("店家沒有清除：%d", got)
+				}
+				r.now = r.now.Add(4417 * time.Hour)
+				if _, err := r.catalog.RunEvidenceCleanup(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+				if got := r.count(`SELECT count(*) FROM catalog.evidence_snapshots WHERE id = $1`, *snapshotID); got != 0 {
+					t.Fatalf("保存期滿的快照沒有清掉：%d", got)
+				}
+			}
+
+			r.revoke(autoMeasure)
+
+			status, holds := "OPEN", 1
+			if retired {
+				status, holds = "CONFIRMED", 0
+			}
+			if got := r.count(`SELECT count(*) FROM seller.match_reviews WHERE id = $1 AND status = $2`, reviewID, status); got != 1 {
+				t.Fatalf("待審狀態不是 %s：%d", status, got)
+			}
+			if got := r.matchReviewHolds(reviewID); got != holds {
+				t.Fatalf("MATCH_REVIEW 保全 = %d，預期 %d", got, holds)
+			}
+			if got := r.count(`SELECT count(*) FROM seller.measures WHERE id = $1 AND status = 'ENFORCED'`, childMeasure.ID); got != 1 {
+				t.Fatalf("待審自己的下架不該改變：%d", got)
+			}
+		})
 	}
 }
 

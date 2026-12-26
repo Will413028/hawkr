@@ -93,6 +93,7 @@ SELECT r.id, r.account_id, r.measure_id, r.source_measure_id,
 FROM seller.match_reviews r
 JOIN seller.measures m ON m.id = r.measure_id AND m.status = 'ENFORCED'
 JOIN seller.measures src ON src.id = r.source_measure_id AND src.status = 'ENFORCED'
+JOIN seller.stores st ON st.store_id = r.store_id AND st.retired_at IS NULL
 WHERE r.match_event_id = ANY(sqlc.arg(event_ids)::uuid[])
   AND r.status = 'CONFIRMED'
   AND NOT (r.source_measure_id = ANY(sqlc.arg(affected_ids)::uuid[]))

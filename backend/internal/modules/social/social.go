@@ -695,10 +695,8 @@ func (m *Module) OnMatchReviewOpened(ctx context.Context, e seller.MatchReviewOp
 	if err := m.stats.OpenMatchReview(ctx, e.Content.ID, e.ReviewID); err != nil {
 		return err
 	}
-	if !e.Reopened {
-		if err := m.evidence.OnMatchReviewOpened(ctx, e); err != nil {
-			return err
-		}
+	if err := m.evidence.OnMatchReviewOpened(ctx, e); err != nil {
+		return err
 	}
 	return m.cache.BustPost(ctx, e.Content.ID, e.StoreID)
 }

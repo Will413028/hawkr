@@ -219,30 +219,45 @@ func repostSourceEnforced(root, entry store.SellerMeasure) bool {
 	return root.Status == string(model.MeasureStatusEnforced) && root.Kind == string(model.MeasureContentTakedown) && entry.Status == string(model.MeasureStatusEnforced)
 }
 
-func (s *Service) LockRepostParties(ctx context.Context, storeID int64, candidate contentmatch.Candidate) error {
+func (s *Service) LockRepostParties(ctx context.Context, storeID int64, candidate contentmatch.Candidate) (bool, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
-		return errors.New("seller: LockRepostParties requires the caller's transaction")
+		return false, errors.New("seller: LockRepostParties requires the caller's transaction")
 	}
 	q := store.New(s.d.DB.Conn(ctx))
 	owner, err := q.StoreByID(ctx, storeID)
 	if err != nil {
-		return model.Error(ctx, err)
+		return false, model.Error(ctx, err)
 	}
-	root, err := q.MeasureByID(ctx, candidate.RootMeasureID)
+	root, entry, found, err := repostSource(ctx, q, candidate)
+	if err != nil || !found {
+		return false, err
+	}
+	if err := stint.LockAccounts(ctx, q, repostAccounts(owner, root, entry)); err != nil {
+		return false, err
+	}
+	root, entry, found, err = repostSource(ctx, q, candidate)
+	if err != nil || !found {
+		return false, err
+	}
+	return repostSourceEnforced(root, entry), nil
+}
+
+func repostSource(ctx context.Context, q *store.Queries, candidate contentmatch.Candidate) (root, entry store.SellerMeasure, found bool, err error) {
+	root, err = q.MeasureByID(ctx, candidate.RootMeasureID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
+		return root, entry, false, nil
 	}
 	if err != nil {
-		return err
+		return root, entry, false, err
 	}
-	entry, err := q.MeasureByID(ctx, candidate.MeasureID)
+	entry, err = q.MeasureByID(ctx, candidate.MeasureID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
+		return root, entry, false, nil
 	}
 	if err != nil {
-		return err
+		return root, entry, false, err
 	}
-	return stint.LockAccounts(ctx, q, repostAccounts(owner, root, entry))
+	return root, entry, true, nil
 }
 
 func validateAssessRepost(in model.AssessRepostInput) error {
@@ -432,7 +447,6 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 			if lockedReview.Status != string(model.MatchReviewOpen) {
 				return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureReviewItemClosed())
 			}
-			wasLowConfidence := lockedReview.MeasureID == nil
 			evidenceOwner := lockedReview.EvidenceOwnerKind
 			if lockedReview.MeasureID != nil {
 				requests, err := q.RequestsByMeasures(ctx, []uuid.UUID{*lockedReview.MeasureID})
@@ -515,7 +529,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 			if err := s.d.Audit.Record(ctx, adminaudit.Entry{Actor: in.Actor, TargetType: "match_review", TargetID: lockedReview.ID.String(), Detail: detail}); err != nil {
 				return err
 			}
-			if wasLowConfidence && evidenceOwner != nil {
+			if evidenceOwner != nil {
 				owner, ok := preservationOwner(model.EvidenceOwnerKind(*evidenceOwner))
 				if !ok {
 					return errors.New("seller/measure: unknown match review evidence owner")

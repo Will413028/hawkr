@@ -81,5 +81,5 @@ owner cleanup 在一個 transaction 以 `FOR UPDATE SKIP LOCKED` 刪除沒有 ac
 
 - 重刊比對只有一種 job `moderation.screen_content`（args：內容種類、內容 ID），商品與貼文共用同一段流程。唯一的觸發來源是內容變更事件 `ProductContentChanged`、`PostContentChanged`（具名訂閱 `moderation.product_content`、`moderation.post_content`），在發生端的交易內排 job，不鎖任何列。結案與撤銷下架要不要重比由內容擁有者在該交易內判斷（`catalog.md`、`social.md`），有改才發同一組事件。
 - 沒有唯一鍵：job 執行時才讀現行內容，任何以內容 ID 或識別組成的鍵都可能讓需要的 job 被執行中、已讀到舊內容的 job 去重（A→B→A）。重複的 job 無害：店家列鎖序列化它們，後到的 `AssessRepostInTx` 回 `AssessActionNone`。
-- 執行：交易外呼叫擁有者的 `MatchContent`；命中後開一個交易：`seller.LockRepostParties`（重刊者、根來源、命中來源三個帳號的全部店家，帳號升序）→ 擁有者的 `FreezeMatched`（核對內容識別並凍結）→ `seller.AssessRepostInTx`（鎖後重讀來源處分）。擁有者放棄或處置結果是 `AssessActionNone` 時整個交易回滾，不留快照與 SECURE 副本列；開待審時 `MatchReviewOpened` 訂閱者在同一交易掛 `MATCH_REVIEW` 保全，沒有 grace。輸入、找不到、前提或權限類錯誤取消 job，其餘交給 River 重試。
+- 執行：交易外呼叫擁有者的 `MatchContent`；命中後開一個交易：`seller.LockRepostParties`（重刊者、根來源、命中來源三個帳號的全部店家，帳號升序），鎖後重讀根來源與命中來源，已失效就放棄、不凍結 → 擁有者的 `FreezeMatched`（核對內容識別並凍結）→ `seller.AssessRepostInTx`（鎖後重讀來源處分）。擁有者放棄或處置結果是 `AssessActionNone` 時整個交易回滾，不留快照與 SECURE 副本列；開待審時 `MatchReviewOpened` 訂閱者在同一交易掛 `MATCH_REVIEW` 保全，沒有 grace。輸入、找不到、前提或權限類錯誤取消 job，其餘交給 River 重試。
 - 鎖序：`seller` 店家列 → 內容列 → 處分列 → `contentmatch` → `preservation`。守門：`internal/app` 的 `TestProductionLifecycleEventsRespectLockOrder`。

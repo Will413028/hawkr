@@ -28,9 +28,7 @@ func keepImages(p Product, title string, f *productFixture) ProductInput {
 
 func (f *productFixture) openReview(productID uuid.UUID) {
 	f.t.Helper()
-	if err := f.d.InTx(f.ct, func(ctx context.Context) error {
-		return f.m.OnMatchReviewOpened(ctx, seller.MatchReviewOpened{ReviewID: uuid.NewV7(), Content: seller.ContentRef{Kind: seller.ContentProduct, ID: productID}, Reopened: true})
-	}); err != nil {
+	if _, err := f.d.Pool().Exec(f.ct, `INSERT INTO catalog.pending_match_reviews (product_id, review_id) VALUES ($1, $2)`, productID, uuid.NewV7()); err != nil {
 		f.t.Fatal(err)
 	}
 }

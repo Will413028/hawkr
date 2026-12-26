@@ -22,7 +22,7 @@ type Owner interface {
 }
 
 type Decisions interface {
-	LockRepostParties(context.Context, int64, contentmatch.Candidate) error
+	LockRepostParties(context.Context, int64, contentmatch.Candidate) (bool, error)
 	AssessRepostInTx(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
 }
 
@@ -51,8 +51,12 @@ func (s *Service) Screen(ctx context.Context, args Args) error {
 		return err
 	}
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		if err := s.d.Seller.LockRepostParties(ctx, hit.StoreID, hit.Candidate); err != nil {
+		enforced, err := s.d.Seller.LockRepostParties(ctx, hit.StoreID, hit.Candidate)
+		if err != nil {
 			return err
+		}
+		if !enforced {
+			return errNoDecision
 		}
 		evidence, current, err := owner.FreezeMatched(ctx, args.ContentID, hit.Identity)
 		if err != nil {

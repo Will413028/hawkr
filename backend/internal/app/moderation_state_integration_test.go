@@ -86,14 +86,11 @@ func TestRetiringTwoStoresWithPendingPostsAndProductsKeepsLockOrder(t *testing.T
 			exec(`INSERT INTO seller.match_reviews (id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, opened_at, due_at, created_at, updated_at)
 				VALUES ($1, uuidv7(), $2, $3, $4, $5, $6, $7::timestamptz, $7::timestamptz + interval '2 days', $7::timestamptz, $7::timestamptz)`,
 				reviewID, storeID, account, source.Measure.ID, string(kind), contentID, now)
-			if err := d.InTx(ctx, func(ctx context.Context) error {
-				return events.Publish(ctx, bus, seller.MatchReviewOpened{
-					EventID: uuid.NewV7(), OccurredAt: now, ReviewID: reviewID, StoreID: storeID, AccountID: account,
-					Content: seller.ContentRef{Kind: kind, ID: contentID}, Reopened: true,
-				})
-			}); err != nil {
-				t.Fatal(err)
+			pending := `INSERT INTO catalog.pending_match_reviews (product_id, review_id) VALUES ($1, $2)`
+			if kind == seller.ContentPost {
+				pending = `INSERT INTO social.pending_match_reviews (post_id, review_id) VALUES ($1, $2)`
 			}
+			exec(pending, contentID, reviewID)
 		}
 		exec(`WITH closure AS (INSERT INTO seller.store_closures (store_id, closed_at) VALUES ($1, $2)),
 			reason AS (INSERT INTO seller.store_closure_reasons (store_id, closed_at, kind, source_id, requested_at, cancel_unshipped_orders) VALUES ($1, $2, 'ACCOUNT_OWNER', '00000000-0000-0000-0000-000000000000', $2, false))

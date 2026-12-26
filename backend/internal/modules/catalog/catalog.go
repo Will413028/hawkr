@@ -549,9 +549,6 @@ func (m *Module) OnMatchReviewOpened(ctx context.Context, event seller.MatchRevi
 	if err := m.product.OpenMatchReview(ctx, event.Content.ID, event.ReviewID); err != nil {
 		return err
 	}
-	if event.Reopened {
-		return nil
-	}
 	return m.evidence.OnMatchReviewOpened(ctx, event)
 }
 

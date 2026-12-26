@@ -717,7 +717,7 @@ func (m *Module) RevokeMeasure(ctx context.Context, in RevokeMeasureInput) (Meas
 	return m.measure.Revoke(ctx, in)
 }
 
-func (m *Module) LockRepostParties(ctx context.Context, storeID int64, candidate contentmatch.Candidate) error {
+func (m *Module) LockRepostParties(ctx context.Context, storeID int64, candidate contentmatch.Candidate) (bool, error) {
 	return m.measure.LockRepostParties(ctx, storeID, candidate)
 }
 
