@@ -71,11 +71,12 @@ func TestModuleConstructorProblems(t *testing.T) {
 		{"窄建構函式", "internal/app/app.go", imp + "var r = low.NewReader(nil, nil)\n", 0},
 		{"assembly 可以", "internal/assembly/core.go", imp + "var m = low.New(low.Deps{})\n", 0},
 		{"testkit 可以", "internal/testkit/xfixture/x.go", imp + "var m = low.NewSubscriber(low.SubscriberDeps{})\n", 0},
-		{"命令列檔案可以", "internal/app/payment.go", imp + "var m = low.New(low.Deps{})\n", 0},
+		{"命令列檔案建別的模組", "internal/app/payment.go", imp + "var m = low.New(low.Deps{})\n", 1},
+		{"命令列檔案建點名的模組", "internal/app/payment.go", "package x\nimport \"" + modulesPath + "payment\"\nvar m = payment.New(payment.Deps{})\n", 0},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := ModuleConstructorProblems(c.file, []byte(c.src), []string{"low"})
+			got, err := ModuleConstructorProblems(c.file, []byte(c.src), []string{"low", "payment"})
 			if err != nil {
 				t.Fatal(err)
 			}

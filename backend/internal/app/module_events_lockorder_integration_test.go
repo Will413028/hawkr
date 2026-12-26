@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
@@ -41,8 +42,9 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	d, checker := pg.NewDBWithChecker(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
 	now := time.Now().UTC()
-	clock := func() time.Time { return now }
-	r := testResources(t, d, bus)
+	var ahead atomic.Int64
+	clock := func() time.Time { return time.Now().UTC().Add(time.Duration(ahead.Load())) }
+	r := clockedResources(t, d, bus, clock)
 	r.Payment = payment.NewAutoActiveFake()
 	m := assembly.New(r)
 	serve := newTestServe(t, m, fakeModel())
@@ -359,9 +361,12 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	if _, err := deletion.Request(ctx, offboarding.RequestInput{AccountID: sellerAccount, Requester: offboarding.AccountOwner}); err != nil {
 		t.Fatal(err)
 	}
-	now = now.Add(retention.Period(retention.StoreClosure) + time.Second)
+	ahead.Store(int64(retention.Period(retention.StoreClosure) + time.Second))
 	if _, err := sellers.PurgePII(ctx); err != nil {
 		t.Fatal(err)
+	}
+	if n := quotes.count(`seller.stores WHERE store_id = $1 AND retired_at IS NOT NULL`, store.StoreID); n != 1 {
+		t.Fatalf("關店滿保存期後退場的店 = %d，預期 1；沒有退場就沒檢查到退場訂閱的鎖順序", n)
 	}
 	if errs := checker.Errors(); len(errs) != 0 {
 		t.Fatalf("lockorder checker 無法分析 SQL：%v", errs)
