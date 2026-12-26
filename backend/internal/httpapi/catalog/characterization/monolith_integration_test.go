@@ -116,7 +116,7 @@ func (m *monolith) newCustomer(t *testing.T, withStore bool) (token, storeID str
 		t.Fatal(err)
 	}
 	if withStore {
-		httpapitest.SellingStore(t, m.db, m.sellers, account, time.Now())
+		httpapitest.SellingStore(t, m.db, account, time.Now())
 		st, err := m.sellers.CurrentStore(ctx, account)
 		if err != nil {
 			t.Fatal(err)

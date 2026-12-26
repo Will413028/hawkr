@@ -72,7 +72,7 @@ func (w *CatalogWorld) Store() (storeID, accountID int64) {
 	if accountID, err = sellerfixture.NewAccount(ctx, w.DB, w.Now()); err != nil {
 		w.T.Fatal(err)
 	}
-	return SellingStore(w.T, w.DB, w.Seller, accountID, w.Now()), accountID
+	return SellingStore(w.T, w.DB, accountID, w.Now()), accountID
 }
 
 func (w *CatalogWorld) SetExposable(storeID int64, ok bool) {
