@@ -82,6 +82,36 @@ func TestPutPublic_OtherUploaderCannotConfirm(t *testing.T) {
 	wantKind(t, err, apperr.KindNotFound)
 }
 
+func TestPublicUpload_DelegatedSessionIsBoundToItsStore(t *testing.T) {
+	admin := media.Uploader{ID: 41, Admin: true, Store: 5}
+	for name, stage := range map[string]func(t *testing.T, f *fixture) string{
+		"直接上傳": func(t *testing.T, f *fixture) string {
+			t.Helper()
+			res, err := f.m.PutPublic(t.Context(), admin, bytes.NewReader(pngBytes(t)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return res.Token
+		},
+		"預簽上傳": func(t *testing.T, f *fixture) string {
+			t.Helper()
+			return ready(t, f, admin).Token
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := setup(t)
+			token := stage(t, f)
+			for _, who := range []media.Uploader{{ID: 41, Admin: true, Store: 6}, {ID: 41, Admin: true}} {
+				_, err := confirmInTx(f, who, token)
+				wantKind(t, err, apperr.KindNotFound)
+			}
+			if _, err := confirmInTx(f, admin, token); err != nil {
+				t.Fatalf("同一家店的代行人員要能使用自己上傳的圖：%v", err)
+			}
+		})
+	}
+}
+
 func TestPutPublic_RefusedInsideATransaction(t *testing.T) {
 	f := setup(t)
 	err := f.d.InTx(t.Context(), func(ctx context.Context) error {

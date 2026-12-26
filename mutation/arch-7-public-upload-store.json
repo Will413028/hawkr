@@ -1,0 +1,22 @@
+{
+ "mutants": [
+  {
+   "id": "public-put-loses-store",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/media/internal/upload/public_put.go",
+   "old": "DelegatedStoreID: delegatedStore(uploader),",
+   "new": "DelegatedStoreID: nil,",
+   "test": "internal/modules/media ^TestPublicUpload_DelegatedSessionIsBoundToItsStore$",
+   "why": "代行人員直接上傳的公開圖之後找不到"
+  },
+  {
+   "id": "public-begin-loses-store",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/media/internal/upload/upload.go",
+   "old": "DelegatedStoreID: delegatedStore(uploader),",
+   "new": "DelegatedStoreID: nil,",
+   "test": "internal/modules/media ^TestPublicUpload_DelegatedSessionIsBoundToItsStore$",
+   "why": "代行人員預簽上傳的公開圖之後找不到"
+  }
+ ]
+}

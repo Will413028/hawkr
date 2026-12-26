@@ -400,12 +400,12 @@ func (q *Queries) InsertSecureUpload(ctx context.Context, arg InsertSecureUpload
 
 const insertUpload = `-- name: InsertUpload :exec
 INSERT INTO media.staged_uploads (
-    id, token_hash, uploader_id, uploader_admin, visibility, declared_size, declared_content_type, declared_md5,
+    id, token_hash, uploader_id, uploader_admin, delegated_store_id, visibility, declared_size, declared_content_type, declared_md5,
     state, tmp_key, expires_at, created_at, updated_at)
 VALUES (
-    $1, $2, $3, $4, $5,
-    $6, $7::text, $8,
-    'PENDING', $9, $10, $11, $11)
+    $1, $2, $3, $4, $5::bigint, $6,
+    $7, $8::text, $9,
+    'PENDING', $10, $11, $12, $12)
 `
 
 type InsertUploadParams struct {
@@ -413,6 +413,7 @@ type InsertUploadParams struct {
 	TokenHash           []byte
 	UploaderID          int64
 	UploaderAdmin       bool
+	DelegatedStoreID    *int64
 	Visibility          string
 	DeclaredSize        int64
 	DeclaredContentType string
@@ -428,6 +429,7 @@ func (q *Queries) InsertUpload(ctx context.Context, arg InsertUploadParams) erro
 		arg.TokenHash,
 		arg.UploaderID,
 		arg.UploaderAdmin,
+		arg.DelegatedStoreID,
 		arg.Visibility,
 		arg.DeclaredSize,
 		arg.DeclaredContentType,

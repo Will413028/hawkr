@@ -88,7 +88,7 @@ func (s *Service) stagePublic(ctx context.Context, uploader model.Uploader, data
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		if err := q.InsertUpload(ctx, store.InsertUploadParams{
-			ID: uploadID, TokenHash: hashToken(token), UploaderID: uploader.ID, UploaderAdmin: uploader.Admin,
+			ID: uploadID, TokenHash: hashToken(token), UploaderID: uploader.ID, UploaderAdmin: uploader.Admin, DelegatedStoreID: delegatedStore(uploader),
 			Visibility: string(model.VisibilityPublic), DeclaredSize: size, DeclaredContentType: contentType, DeclaredMd5: &declaredMD5,
 			TmpKey: &tmpKey, ExpiresAt: expiresAt, Now: now,
 		}); err != nil {

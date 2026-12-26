@@ -217,7 +217,7 @@ func (s *Service) Begin(ctx context.Context, uploader model.Uploader, in BeginIn
 	}
 	expiresAt := now.Add(model.UploadTTL)
 	err = s.q(ctx).InsertUpload(ctx, store.InsertUploadParams{
-		ID: id, TokenHash: hashToken(token), UploaderID: uploader.ID, UploaderAdmin: uploader.Admin,
+		ID: id, TokenHash: hashToken(token), UploaderID: uploader.ID, UploaderAdmin: uploader.Admin, DelegatedStoreID: delegatedStore(uploader),
 		Visibility: string(model.VisibilityPublic), DeclaredSize: in.Size, DeclaredContentType: in.ContentType, DeclaredMd5: &in.MD5,
 		TmpKey: &tmpKey, ExpiresAt: expiresAt, Now: now,
 	})
