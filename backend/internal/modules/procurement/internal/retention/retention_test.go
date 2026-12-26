@@ -72,3 +72,10 @@ func TestRunsAreDeletedBeforeEveryOtherStep(t *testing.T) {
 		t.Fatalf("第一個步驟要是 agent_runs，實際是 %q", steps[0].name)
 	}
 }
+
+func TestEraseJobOutlastsTheHideItRunsFirst(t *testing.T) {
+	erase, hide := (&eraseBuyerWorker{}).Timeout(nil), (&hideBuyerWorker{}).Timeout(nil)
+	if erase <= hide {
+		t.Fatalf("清除工作的時限 %v 要比它先做的下架 %v 長", erase, hide)
+	}
+}

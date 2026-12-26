@@ -8,6 +8,15 @@
    "new": "if err := error(nil); err != nil {",
    "test": "internal/modules/procurement ^TestErasingBeforeHidingStillWithdrawsThePublicImageOfAnAcceptedRequest$",
    "why": "清除先跑完時，有成交需求的公開圖永遠留著"
+  },
+  {
+   "id": "erase-timeout-shorter-than-hide",
+   "stack": "go",
+   "file": "backend/internal/modules/procurement/internal/retention/erase_jobs.go",
+   "old": "return hideTimeout + time.Minute",
+   "new": "return time.Minute",
+   "test": "internal/modules/procurement/internal/retention ^TestEraseJobOutlastsTheHideItRunsFirst$",
+   "why": "清除工作的時限不夠先下架公開圖"
   }
  ]
 }

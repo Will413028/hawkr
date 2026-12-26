@@ -53,6 +53,10 @@ func (w *eraseBuyerWorker) Work(ctx context.Context, job *river.Job[EraseBuyerAr
 	return w.s.Erase(ctx, job.Args.BuyerID)
 }
 
+func (w *eraseBuyerWorker) Timeout(*river.Job[EraseBuyerArgs]) time.Duration {
+	return hideTimeout + time.Minute
+}
+
 type PurgeSweepArgs struct{}
 
 func (PurgeSweepArgs) Kind() string { return KindPurgeSweep }

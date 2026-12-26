@@ -13,6 +13,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
+const hideTimeout = 5 * time.Minute
+
 type HideBuyerArgs struct {
 	BuyerID int64 `json:"buyer_id" river:"unique"`
 }
@@ -63,4 +65,4 @@ func (w *hideBuyerWorker) Work(ctx context.Context, job *river.Job[HideBuyerArgs
 	return w.s.Hide(ctx, job.Args.BuyerID)
 }
 
-func (w *hideBuyerWorker) Timeout(*river.Job[HideBuyerArgs]) time.Duration { return 5 * time.Minute }
+func (w *hideBuyerWorker) Timeout(*river.Job[HideBuyerArgs]) time.Duration { return hideTimeout }
