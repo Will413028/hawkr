@@ -102,6 +102,7 @@ func startMonolith(t *testing.T) *monolith {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
+		sellerfixture.MediaMigration(),
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()},
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: "payment", Dir: payment.Migrations()},

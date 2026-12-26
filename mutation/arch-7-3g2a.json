@@ -1,0 +1,22 @@
+{
+ "mutants": [
+  {
+   "id": "approval-queues-payment-outside-tx",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/kyc/admin.go",
+   "old": "s.d.Payment.RequestAccount(ctx, row.StoreID",
+   "new": "s.d.Payment.RequestAccount(context.Background(), row.StoreID",
+   "test": "internal/modules/seller ^TestApprovalQueuesTheAccountCreationInItsOwnTransaction$",
+   "why": "核准回滾後仍留下建立收款帳戶的工作"
+  },
+  {
+   "id": "purge-queues-payment-outside-tx",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/seller/internal/purge/purge.go",
+   "old": "s.d.Payment.ForgetOwners(ctx, purged)",
+   "new": "s.d.Payment.ForgetOwners(context.Background(), purged)",
+   "test": "internal/modules/seller ^TestPurgeAsksPaymentToForgetThePurgedStoreOnly$",
+   "why": "清除回滾後仍留下刪除收款帳戶的工作"
+  }
+ ]
+}

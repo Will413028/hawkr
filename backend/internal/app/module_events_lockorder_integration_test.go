@@ -21,7 +21,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
@@ -38,7 +37,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
-	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -50,35 +48,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
-
-type lifecycleReviewOrders struct {
-	buyerID   int64
-	storeID   int64
-	itemID    uuid.UUID
-	productID uuid.UUID
-	created   time.Time
-}
-
-type lifecycleDeletionOrders struct{}
-
-func (lifecycleDeletionOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, error) {
-	return false, nil
-}
-
-func (lifecycleDeletionOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
-	return nil, nil
-}
-
-func (lifecycleDeletionOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
-	return nil
-}
-
-func (o *lifecycleReviewOrders) OrderForReview(_ context.Context, orderNo string) (ordering.ReviewOrder, error) {
-	return ordering.ReviewOrder{
-		OrderNo: orderNo, BuyerID: o.buyerID, StoreID: o.storeID, Status: ordering.StatusCompleted, CompletedAt: o.created,
-		Items: []ordering.ReviewOrderItem{{OrderItemID: o.itemID, ProductID: &o.productID, SkuName: "測試商品", Price: 100}},
-	}, nil
-}
 
 func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	ctx := context.Background()
@@ -92,8 +61,11 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	now := time.Now().UTC()
 	clock := func() time.Time { return now }
 	accounts := identity.New(identity.Deps{Jobs: queue, DB: d, Events: bus, Now: clock, Logger: logger})
-	buyers := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger}, sellerfixture.BuyerFakes{Jobs: queue, Media: mediatest.NewFake()})
-	med := mediatest.NewFake()
+	med, err := sellerfixture.NewMedia(d, queue, sellerfixture.NewMemoryStore(), clock, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: med, Now: clock, Logger: logger})
 	contentMatch := contentmatch.New(d, clock, uuid.NewV7)
 	audit := adminaudit.New(d, clock)
 	calendar := bizcalendar.New(d, audit)
@@ -104,41 +76,38 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
 	box := newInbox(d, queue, logger)
-	payments := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Events: bus, Inbox: box, Audit: adminaudit.New(d, time.Now), Provider: payment.NewAutoActiveFake(), Identity: accounts, Now: time.Now, Logger: logger}, queue)
-	registry, err := gcis.New(gcis.Config{BaseURL: "https://example.test"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	sellers := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: accounts, ProductStores: sellerProducts{catalog: catalog.NewReader(d, clock)}, KYCMAC: sealtest.MAC(t), Payment: payments, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit}, sellerfixture.SellerFakes{Jobs: queue, Media: med, Registry: registry})
-	catalogModule := newCatalogWithFakes(d, bus, med, buyers, sellers, queue, contentMatch, clock)
-	orders := &lifecycleReviewOrders{}
-	socialModule := socialWithFakes(d, bus, queue, buyers, sellers, med, med, catalogModule, logger)
-	reviewModule := reviewWithFakes(d, bus, queue, buyers, sellers, catalogModule, med, orders, logger)
-	imModule := imWithFakes(d, bus, queue, buyers, sellers, med, imNoOrders{}, logger)
+	payments := newPayment(d, bus, queue, box, payment.NewAutoActiveFake(), nil, accounts, logger)
+	sellers := seller.New(seller.Deps{
+		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: med, ProductStores: sellerProducts{catalog: catalog.NewReader(d, clock)}, KYCMAC: sealtest.MAC(t),
+		Registry: seller.NewRegistry(newTestRegistry(t)), Payment: payments, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
+	})
+	catalogModule := newCatalog(d, bus, queue, med, buyers, sellers, contentMatch, clock)
+	orderReads := ordering.NewReader(d, time.Now)
+	socialModule := newSocial(d, bus, queue, buyers, sellers, med, contentMatch, catalogModule, logger)
+	reviewModule := newReview(d, bus, queue, buyers, sellers, catalogModule, med, orderReads, logger)
+	imModule := newIM(d, bus, queue, buyers, sellers, med, orderReads, logger)
 	crmModule := newCRM(d, bus, queue, buyers, sellers, logger)
 	couponModule := newCoupon(d, queue, sellers, buyers, bus)
 	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
-	orderingModule := orderingWithFakes(ordering.Ports{Parties: accountParties(d), DB: d, Events: bus, Jobs: queue, Calendar: calendar, Buyers: buyers, Stores: sellers, Catalog: catalogModule, Cart: cartModule, Coupon: couponModule, Payments: payments, Media: med, Logger: logger})
+	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, med, logger)
 	delegationDeps := delegation.Deps{Events: events.NewBus(), DB: d, Identity: accounts, Seller: seller.NewReader(d, time.Now), Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
 	moderationModule := newModeration(d, bus, queue, socialModule, reviewModule, imModule, sellers, buyers, suspension, logger)
-	deletion := offboarding.NewWithPorts(offboarding.Ports{
-		DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: lifecycleDeletionOrders{}, Ordering: lifecycleDeletionOrders{}, Events: bus, Jobs: queue, Now: clock, NewID: uuid.NewV7, Logger: logger,
+	deletion := offboarding.New(offboarding.Deps{
+		DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Ordering: orderingModule, Events: bus, Jobs: queue, Now: clock, NewID: uuid.NewV7, Logger: logger,
 	})
-	imageAIModule := newImageAI(d, imageai.Config{}, sellers, llm.DisabledImage(), &media.Module{}, logger)
+	imageAIModule := newImageAI(d, imageai.Config{}, sellers, llm.DisabledImage(), med, logger)
 	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
 		push: fcm.NewFakeSender(fcm.NewFake(logger)), mail: resend.NewFakeSender(resend.NewFake(logger)), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
 	}, rpc.Images{}, logger)
-	procurementPorts := procurement.WorkerPortsOf(procurementWorkerDeps(d, queue, buyers, bus, llm.Model{}, catalogModule, sellers, orderingModule, nil, logger))
-	procurementPorts.Media, procurementPorts.Buyers = med, buyers
-	procurementModule := procurement.NewWithPorts(procurementPorts)
+	procurementModule := procurement.New(procurementServeDeps(d, queue, buyers, sellers, orderingModule, med, bus, logger))
 	assistantRetention := newAssistantRetention(d, queue, logger)
 	if err := subscribeAppEvents(appEventWiring{
 		moduleEventWiring: moduleEventWiring{
 			Bus: bus, DB: d, Logger: logger, Coupon: couponModule, Cart: newCart(d, queue, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,
 			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Assistant: assistantRetention, Notification: notificationModule, Ordering: orderingModule, Procurement: procurementSubscriberWithMedia(d, bus, queue, med, logger),
+			Moderation: moderationModule.Retention(), Assistant: assistantRetention, Notification: notificationModule, Ordering: orderingModule, Procurement: newProcurementSubscriber(d, bus, queue, med, logger),
 		},
 		Buyer: buyers, Seller: sellers, Catalog: catalogModule, ContentMatch: contentMatch, Offboarding: deletion,
 	}); err != nil {
@@ -158,7 +127,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	if err != nil {
 		t.Fatal(err)
 	}
-	post, err := socialModule.CreatePost(ctx, store, social.CreatePostInput{Body: "鎖順序測試貼文", ImageToken: "tok-lock-order"}, nil)
+	post, err := socialModule.CreatePost(ctx, store, social.CreatePostInput{Body: "鎖順序測試貼文", ImageToken: stagedImage(t, med, sellerAccount)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +141,16 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
 	reviewItemID := uuid.NewV7()
-	*orders = lifecycleReviewOrders{buyerID: buyerProfile.BuyerID, storeID: store.StoreID, itemID: reviewItemID, productID: uuid.NewV7(), created: time.Now().UTC()}
+	reviewOrderID, err := orderfixture.Insert(ctx, d, orderfixture.Order{StoreID: store.StoreID, BuyerID: buyerProfile.BuyerID, Payable: 100, CompletedAt: time.Now().UTC()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Pool().Exec(ctx, `UPDATE ordering.orders SET order_no = 'LOCK-ORDER-REVIEW' WHERE id = $1`, reviewOrderID); err != nil {
+		t.Fatal(err)
+	}
+	if err := orderfixture.Item(ctx, d, reviewOrderID, reviewItemID, uuid.NewV7(), "測試商品", 100); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := reviewModule.Submit(ctx, review.SubmitInput{BuyerID: buyerProfile.BuyerID, OrderNo: "LOCK-ORDER-REVIEW", OrderItemID: reviewItemID, Rating: 5, Content: "測試評價"}); err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +245,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}
 	rootCandidate := register(matchRoot.Measure, "來源貼文")
 	screenPost := func(body string, hash pdq.Hash) uuid.UUID {
-		p, err := socialModule.CreatePost(ctx, store, social.CreatePostInput{Body: body, ImageToken: uuid.NewV7().String(), Publish: true}, nil)
+		p, err := socialModule.CreatePost(ctx, store, social.CreatePostInput{Body: body, ImageToken: stagedImage(t, med, sellerAccount), Publish: true}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -275,7 +253,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		if err := d.Pool().QueryRow(ctx, `SELECT image_asset_id FROM social.posts WHERE id = $1`, p.ID).Scan(&asset); err != nil {
 			t.Fatal(err)
 		}
-		med.Fingerprints[asset] = media.ImageFingerprint{Hash: hash, Quality: 88}
+		setFingerprint(t, d, asset, hash, 88)
 		if err := socialModule.ScreenPost(ctx, p.ID, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -348,12 +326,12 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}
 	screenRepost := func(hash pdq.Hash) uuid.UUID {
 		p, err := catalogModule.CreateProduct(ctx, store.StoreID, media.Uploader{ID: sellerAccount}, catalog.ProductInput{
-			Title: "鎖順序來源商品", CategoryID: leaf, Gallery: []catalog.Image{{Token: uuid.NewV7().String()}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}},
+			Title: "鎖順序來源商品", CategoryID: leaf, Gallery: []catalog.Image{{Token: stagedImage(t, med, sellerAccount)}}, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}},
 		}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		med.Fingerprints[p.Gallery[0].AssetID] = media.ImageFingerprint{Hash: hash, Quality: 88}
+		setFingerprint(t, d, p.Gallery[0].AssetID, hash, 88)
 		if _, err := catalogModule.SetProductStatus(ctx, store.StoreID, p.ID, p.Version, catalog.StatusActive, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -392,7 +370,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	quoteNow := time.Now().UTC()
 	quotes := &quoteWorld{
 		t: t, ctx: ctx, d: d, ordering: orderingModule, sellers: sellers, now: quoteNow,
-		procurement: procurementServeWithMedia(procurementServeDeps(d, queue, buyers, sellers, orderingModule, nil, bus, logger), med),
+		procurement: procurementModule,
 		buyerID:     buyerProfile.BuyerID, storeID: store.StoreID, requestID: uuid.NewV7(), revisionID: uuid.NewV7(), unit: "PIECE",
 	}
 	quotes.publish()
@@ -459,10 +437,4 @@ func lifecycleAccount(t *testing.T, ctx context.Context, accounts *identity.Modu
 		t.Fatal(err)
 	}
 	return login.AccountID
-}
-
-func procurementServeWithMedia(deps procurement.Deps, med *mediatest.Fake) *procurement.Module {
-	ports := procurement.PortsOf(deps)
-	ports.Media = med
-	return procurement.NewWithPorts(ports)
 }

@@ -12,6 +12,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 )
 
 const kindPaymentEnsure = "payment.account_ensure"
@@ -22,17 +24,12 @@ var (
 	rejectedSnapshot    = payment.Snapshot{Transfers: payment.CapabilityRejected, Details: []payment.StatusDetail{{Resolution: payment.ResolutionPlatformAction, Reason: "rejected.fraud"}}}
 )
 
-func (q *queue) queuedStoreIDs(t *testing.T, kind string) []int64 {
+func (f *fixture) queuedStoreIDs(t *testing.T, kind string) []int64 {
 	t.Helper()
-	q.mu.Lock()
-	defer q.mu.Unlock()
+	queued, err := jobsfixture.Args(context.Background(), f.db, kind)
+	must(t, err)
 	var out []int64
-	for _, a := range q.args {
-		if a.Kind() != kind {
-			continue
-		}
-		raw, err := json.Marshal(a)
-		must(t, err)
+	for _, raw := range queued {
 		var v struct {
 			StoreID int64 `json:"store_id"`
 		}
@@ -119,7 +116,7 @@ func TestApprovalWithoutAContactEmailQueuesCreationAndCreationFailsWithoutCallin
 	must(t, err)
 	f.setContactEmails(t, accountID, nil, nil)
 	must(t, approve(f, sub))
-	if got := f.jobs.queuedStoreIDs(t, kindPaymentEnsure); !slices.Equal(got, []int64{s.StoreID}) {
+	if got := f.queuedStoreIDs(t, kindPaymentEnsure); !slices.Equal(got, []int64{s.StoreID}) {
 		t.Fatalf("核准排入的建立 job=%v", got)
 	}
 	must(t, f.payments.EnsureAccount(ctx, s.StoreID, false))
@@ -183,8 +180,9 @@ func TestReapprovalQueuesCreationAgainAndCreationUsesTheCurrentContactEmail(t *t
 	t.Parallel()
 	f := setup(t)
 	accountID, s := f.approvedWith(t)
+	must(t, jobsfixture.Complete(context.Background(), f.db, kindPaymentEnsure))
 	f.reapprove(t, accountID, "New.Owner@Example.com")
-	if got := f.jobs.queuedStoreIDs(t, kindPaymentEnsure); !slices.Equal(got, []int64{s.StoreID, s.StoreID}) {
+	if got := f.queuedStoreIDs(t, kindPaymentEnsure); !slices.Equal(got, []int64{s.StoreID, s.StoreID}) {
 		t.Fatalf("兩次核准排入的建立 job=%v", got)
 	}
 	f.ensureAccount(t, s.StoreID)
@@ -197,7 +195,7 @@ func TestApprovalQueuesOneAccountCreationThroughPayment(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	_, s := f.approvedStore(t)
-	if got := f.jobs.queuedStoreIDs(t, kindPaymentEnsure); !slices.Equal(got, []int64{s.StoreID}) {
+	if got := f.queuedStoreIDs(t, kindPaymentEnsure); !slices.Equal(got, []int64{s.StoreID}) {
 		t.Fatalf("核准排入的建立 job=%v", got)
 	}
 	if ensures, _, _ := f.payment.Calls(); ensures != 0 {
@@ -210,6 +208,44 @@ func TestApprovalQueuesOneAccountCreationThroughPayment(t *testing.T) {
 	if v := f.payment.Violations(); len(v) != 0 {
 		t.Fatalf("違反呼叫規則：%v", v)
 	}
+}
+
+func (f *fixture) recordTransactions(t *testing.T, table string) {
+	t.Helper()
+	for _, sql := range []string{
+		`CREATE TABLE public.tx_log (source text NOT NULL, xid xid8 NOT NULL)`,
+		`CREATE FUNCTION public.record_tx() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+	INSERT INTO public.tx_log VALUES (CASE WHEN TG_TABLE_NAME = 'river_job' THEN to_jsonb(NEW)->>'kind' ELSE 'write' END, pg_current_xact_id());
+	RETURN NEW;
+END $$`,
+		`CREATE TRIGGER record_tx AFTER INSERT ON ` + jobs.Schema + `.river_job FOR EACH ROW EXECUTE FUNCTION public.record_tx()`,
+		`CREATE TRIGGER record_tx AFTER UPDATE ON ` + table + ` FOR EACH ROW EXECUTE FUNCTION public.record_tx()`,
+	} {
+		_, err := f.db.Pool().Exec(context.Background(), sql)
+		must(t, err)
+	}
+}
+
+func (f *fixture) wantQueuedWithTheWrite(t *testing.T, kind string) {
+	t.Helper()
+	queued := f.count(t, "SELECT count(*) FROM public.tx_log WHERE source = $1", kind)
+	together := f.count(t, "SELECT count(*) FROM public.tx_log q WHERE q.source = $1 AND EXISTS (SELECT FROM public.tx_log w WHERE w.source = 'write' AND w.xid = q.xid)", kind)
+	if queued != 1 || together != 1 {
+		t.Fatalf("%s 排入 %d 次，其中 %d 次和 seller 的寫入在同一個交易，預期各 1", kind, queued, together)
+	}
+}
+
+func TestApprovalQueuesTheAccountCreationInItsOwnTransaction(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	accountID, _ := f.open(t)
+	d := f.savedDraft(t, kycDraft(accountID))
+	sub, err := f.module.SubmitKYC(context.Background(), SubmitKYCInput{AcceptedAgreements: CurrentKYCAcceptances(), AccountID: accountID, ExpectedVersion: d.Version})
+	must(t, err)
+	f.recordTransactions(t, "seller.kyc_applications")
+	must(t, approve(f, sub))
+	f.wantQueuedWithTheWrite(t, kindPaymentEnsure)
 }
 
 func TestExposureRequiresTheTransfersCapabilityOfThePaymentAccount(t *testing.T) {

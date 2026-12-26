@@ -4,78 +4,26 @@ package app
 
 import (
 	"context"
-	"io"
-	"log/slog"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
-
-type imTestBuyers struct{ owner *buyer.Module }
-
-func (imTestBuyers) AccountIDByBuyerID(_ context.Context, id int64) (int64, error) {
-	return 1000 + id, nil
-}
-func (imTestBuyers) ProfileByBuyerID(context.Context, int64) (buyer.Profile, error) {
-	return buyer.Profile{}, nil
-}
-func (imTestBuyers) IsBlockingStore(context.Context, int64, int64) (bool, error) { return false, nil }
-func (b imTestBuyers) LockNotClosed(ctx context.Context, id int64) error {
-	return b.owner.LockNotClosed(ctx, id)
-}
-
-type imTestStores struct{}
-
-func (imTestStores) Store(_ context.Context, id int64) (seller.Store, error) {
-	return seller.Store{
-		StoreID: id, AccountID: 2000 + id, Status: seller.Active, Sanctions: seller.NoSanctions(),
-		Conditions: seller.Conditions{Derived: true, Active: true, NotClosing: true},
-	}, nil
-}
-func (imTestStores) StoreBlocksBuyer(context.Context, int64, int64) (bool, error) { return false, nil }
-func (imTestStores) StoresBlockingBuyer(context.Context, int64, []int64) (map[int64]bool, error) {
-	return map[int64]bool{}, nil
-}
-func (imTestStores) BuyersBlockedByStore(context.Context, int64, []int64) (map[int64]bool, error) {
-	return map[int64]bool{}, nil
-}
-func (imTestStores) LockNotRetired(context.Context, int64) error { return nil }
-
-type imNoOrders struct{}
-
-func (imNoOrders) OpenOrderBetween(context.Context, int64, int64) (bool, error) { return false, nil }
 
 func TestIMDeletionTimingSubscribesOnlyToBuyerDeleted(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
-		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
-		migrate.Module{Name: "seller", Dir: seller.Migrations()},
-		migrate.Module{Name: "im", Dir: im.Migrations()},
-		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
-	))
-	queue, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	fakeMedia := mediatest.NewFake()
-	owner := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}, sellerfixture.BuyerFakes{Media: fakeMedia})
-	m := imWithFakes(d, bus, queue, imTestBuyers{owner: owner}, imTestStores{}, fakeMedia, imNoOrders{}, log)
+	r := newRealModules(t, d, bus)
+	owner := r.buyers
+	m := newIM(d, bus, r.queue, owner, r.sellers, r.media, ordering.NewReader(d, time.Now), r.logger)
 	subscribeIM(bus, m)
 	if err := owner.OnAccountCreated(ctx, identity.AccountCreated{AccountID: 7001, Name: "買家"}); err != nil {
 		t.Fatal(err)

@@ -182,7 +182,7 @@ func TestPurgingTheOrderOfADeletedConversationDeletesTheReferenceImages(t *testi
 
 func TestImagesAddedAfterTheClearAreDeletedWithTheConversation(t *testing.T) {
 	w, _, _ := clearedWorld(t)
-	w.must(w.attach(uploads("late")...))
+	w.must(w.attach(w.uploads("late")...))
 	w.wantAssets(false, "late")
 	w.must(w.procurement.DeleteConversation(w.ctx, w.buyerID, w.conversationID()))
 	w.wantImages(0, 2)
@@ -191,7 +191,7 @@ func TestImagesAddedAfterTheClearAreDeletedWithTheConversation(t *testing.T) {
 
 func TestImagesAddedAfterTheClearAreDeletedWithTheAccount(t *testing.T) {
 	w, _, a := clearedWorld(t)
-	w.must(w.attach(uploads("late")...))
+	w.must(w.attach(w.uploads("late")...))
 	w.wantAssets(false, "late")
 	w.deleteBuyerAccount()
 	w.workClearJobs()
@@ -256,9 +256,7 @@ func (w *quoteWorld) workSweep() {
 	queue, err := jobs.NewInsertOnly(w.d)
 	w.must(err)
 	logger := slog.New(slog.DiscardHandler)
-	ports := procurement.PortsOf(procurementServeDeps(w.d, queue, w.modules.buyers, w.sellers, w.ordering, nil, w.modules.bus, logger))
-	ports.Media = w.media
-	module := procurement.NewWithPorts(ports)
+	module := procurement.New(procurementServeDeps(w.d, queue, w.modules.buyers, w.sellers, w.ordering, w.media, w.modules.bus, logger))
 	workers := river.NewWorkers()
 	module.AddWorkers(workers)
 	worker, err := jobs.NewWorker(w.d, workers, map[string]int{river.QueueDefault: 2}, module.PeriodicJobs(), logger)

@@ -316,26 +316,14 @@ func TestPurgeAsksPaymentToForgetThePurgedStoreOnly(t *testing.T) {
 	_, err := sellerfixture.Close(ctx, f.db, f.module, gone)
 	must(t, err)
 	f.now = f.now.Add(retention.Period(retention.StoreClosure) + time.Second)
+	f.recordTransactions(t, "seller.stores")
 	n, err := f.module.PurgePII(ctx)
 	must(t, err)
 	if n != 1 {
 		t.Fatalf("purged=%d", n)
 	}
-	var forgotten []int64
-	f.jobs.mu.Lock()
-	for _, a := range f.jobs.args {
-		if a.Kind() != "payment.account_purge" {
-			continue
-		}
-		raw, err := json.Marshal(a)
-		must(t, err)
-		var v struct {
-			StoreID int64 `json:"store_id"`
-		}
-		must(t, json.Unmarshal(raw, &v))
-		forgotten = append(forgotten, v.StoreID)
-	}
-	f.jobs.mu.Unlock()
+	f.wantQueuedWithTheWrite(t, "payment.account_purge")
+	forgotten := f.queuedStoreIDs(t, "payment.account_purge")
 	if !slices.Equal(forgotten, []int64{goneStore.StoreID}) {
 		t.Fatalf("排入刪除的店家=%v", forgotten)
 	}

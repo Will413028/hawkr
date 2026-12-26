@@ -5,70 +5,48 @@ package app
 import (
 	"context"
 	"errors"
-	"io"
-	"log/slog"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
-	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
-	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
-	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 type quoteWorld struct {
-	t           *testing.T
-	ctx         context.Context
-	d           *db.DB
-	ordering    *ordering.Module
-	procurement *procurement.Module
-	sellers     *seller.Module
-	now         time.Time
-	buyerID     int64
-	storeID     int64
-	requestID   uuid.UUID
-	revisionID  uuid.UUID
-	publication procurement.Publication
-	unit        string
-	media       *gatedMedia
-	modules     quoteModules
-}
-
-type gatedMedia struct {
-	*mediatest.Fake
-	beforeConfirm func()
-}
-
-func (m *gatedMedia) Confirm(ctx context.Context, u media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error) {
-	if m.beforeConfirm != nil {
-		m.beforeConfirm()
-	}
-	return m.Fake.Confirm(ctx, u, token, want)
+	t            *testing.T
+	ctx          context.Context
+	d            *db.DB
+	ordering     *ordering.Module
+	procurement  *procurement.Module
+	sellers      *seller.Module
+	now          time.Time
+	buyerID      int64
+	storeID      int64
+	requestID    uuid.UUID
+	revisionID   uuid.UUID
+	publication  procurement.Publication
+	unit         string
+	media        *media.Module
+	modules      quoteModules
+	buyerAccount int64
+	assets       map[string]stagedAsset
 }
 
 type quoteTerms struct {
@@ -107,7 +85,7 @@ func buildQuoteWorld(t *testing.T, unit string, images ...string) *quoteWorld {
 	buyerAccount := lifecycleAccount(t, ctx, m.accounts, "quote-buyer")
 	profile, err := m.buyers.Profile(ctx, buyerAccount)
 	w.must(err)
-	w.buyerID = profile.BuyerID
+	w.buyerID, w.buyerAccount = profile.BuyerID, buyerAccount
 	sellerAccount := lifecycleAccount(t, ctx, m.accounts, "quote-seller")
 	w.storeID, err = sellerfixture.ExposableStoreNamed(ctx, d, sellerAccount, now, "報價測試店")
 	w.must(err)
@@ -125,7 +103,7 @@ func (w *quoteWorld) publish(images ...string) {
 	w.exec(`INSERT INTO procurement.request_revisions (id, request_id, revision_no, status, item, quantity, unit, region_code, administrative_area, locality, created_at)
 		VALUES ($1, $2, 1, 'ACTIVE', '帆布袋', 3, $4, 'TW', '63000', '63000020', $3)`, w.revisionID, w.requestID, now, w.unit)
 	if len(images) > 0 {
-		w.must(w.attach(uploads(images...)...))
+		w.must(w.attach(w.uploads(images...)...))
 		w.must(w.d.Pool().QueryRow(ctx, `SELECT id FROM procurement.request_revisions WHERE request_id = $1 AND status = 'ACTIVE'`, w.requestID).Scan(&w.revisionID))
 	}
 	w.exec(`INSERT INTO procurement.candidate_sets (id, request_id, request_revision_id, buyer_id, created_at) VALUES ($1, $2, $3, $4, $5)`, set, w.requestID, w.revisionID, w.buyerID, now)
@@ -560,54 +538,29 @@ type quoteModules struct {
 	sellers     *seller.Module
 	ordering    *ordering.Module
 	procurement *procurement.Module
-	media       *gatedMedia
+	media       *media.Module
 	bus         *events.Bus
 }
 
 func assembleQuoteModules(t *testing.T, ctx context.Context, d *db.DB) quoteModules {
 	t.Helper()
 	bus := events.NewBus()
-	queue, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	clock := time.Now
-	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
-	subscribeBuyerLifecycle(bus, buyers)
-	med := mediatest.NewFake()
-	attachments := &gatedMedia{Fake: mediatest.NewFake()}
-	contentMatch := contentmatch.New(d, clock, uuid.NewV7)
-	audit := adminaudit.New(d, clock)
-	calendar := bizcalendar.New(d, audit)
+	r := newRealModules(t, d, bus)
+	subscribeBuyerLifecycle(bus, r.buyers)
 	if _, err := d.Conn(ctx).Exec(ctx, `INSERT INTO bizcalendar.days (day, holiday, note)
 SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
 FROM generate_series(date_trunc('year', $1::date)::date, (date_trunc('year', $1::date) + interval '2 years - 1 day')::date, '1 day'::interval) AS d
 ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
-	box := newInbox(d, queue, logger)
-	payments := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Events: bus, Inbox: box, Audit: adminaudit.New(d, time.Now), Provider: paymenttest.Provider(paymenttest.NewFake()), Identity: accounts, Now: time.Now, Logger: logger}, queue)
-	registry, err := gcis.New(gcis.Config{BaseURL: "https://example.test"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	sellers := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: accounts, ProductStores: sellerProducts{catalog: catalog.NewReader(d, clock)}, KYCMAC: sealtest.MAC(t), Payment: payments, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit}, sellerfixture.SellerFakes{Jobs: queue, Media: med, Registry: registry})
-	catalogModule := newCatalogWithFakes(d, bus, med, buyers, sellers, queue, contentMatch, clock)
-	couponModule := newCoupon(d, queue, sellers, buyers, bus)
-	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
-	orderingModule := orderingWithFakes(ordering.Ports{Parties: accountParties(d), DB: d, Events: bus, Jobs: queue, Calendar: calendar, Buyers: buyers, Stores: sellers, Catalog: catalogModule, Cart: cartModule, Coupon: couponModule, Payments: payments, Media: med, Logger: logger})
-	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
-		push: fcm.NewFakeSender(fcm.NewFake(logger)), mail: resend.NewFakeSender(resend.NewFake(logger)), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
-	}, rpc.Images{}, logger)
+	notificationModule := newNotification(d, r.accounts, r.buyers, r.sellers, newCoupon(d, r.queue, r.sellers, r.buyers, bus), moderation.NewCaseReader(d), r.queue, newInbox(d, r.queue, r.logger), notificationProviders{
+		push: fcm.NewFakeSender(fcm.NewFake(r.logger)), mail: resend.NewFakeSender(resend.NewFake(r.logger)), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
+	}, rpc.Images{}, r.logger)
 	events.SubscribeNamed(bus, ordering.SellerOrdersChangedSubscriber, notificationModule.OnSellerOrdersChanged)
-	ports := procurement.PortsOf(procurementServeDeps(d, queue, buyers, sellers, orderingModule, nil, bus, logger))
-	ports.Media = attachments
-	procurementModule := procurement.NewWithPorts(ports)
-	events.Subscribe(bus, orderingModule.OnStoreSuspended)
-	subscribeProcurement(bus, procurementSubscriberWithMedia(d, bus, queue, mediatest.NewFake(), logger))
-	return quoteModules{accounts: accounts, buyers: buyers, sellers: sellers, ordering: orderingModule, procurement: procurementModule, media: attachments, bus: bus}
+	procurementModule := procurement.New(procurementServeDeps(d, r.queue, r.buyers, r.sellers, r.ordering, r.media, bus, r.logger))
+	events.Subscribe(bus, r.ordering.OnStoreSuspended)
+	subscribeProcurement(bus, newProcurementSubscriber(d, bus, r.queue, r.media, r.logger))
+	return quoteModules{accounts: r.accounts, buyers: r.buyers, sellers: r.sellers, ordering: r.ordering, procurement: procurementModule, media: r.media, bus: bus}
 }
 
 func paymentSucceeded(orderNo string, amount int64) payment.PaymentChanged {
@@ -615,14 +568,4 @@ func paymentSucceeded(orderNo string, amount int64) payment.PaymentChanged {
 		PaymentID: uuid.NewV7(), Status: payment.PaymentSucceeded, PaidAt: new(time.Now().UTC()),
 		Orders: []payment.PaymentOrderReceivable{{OrderNo: orderNo, Amount: amount, Currency: "TWD"}},
 	}
-}
-
-func procurementSubscriberWithMedia(d *db.DB, bus *events.Bus, queue *jobs.Client, med *mediatest.Fake, logger *slog.Logger) *procurement.Module {
-	ports := procurement.SubscriberPortsOf(procurement.SubscriberDeps{DB: d, Now: time.Now, Logger: logger, Events: bus, Jobs: queue})
-	ports.Media = med
-	return procurement.NewWithPorts(ports)
-}
-
-func accountParties(d *db.DB) preservation.PartyAccounts {
-	return preservation.PartyAccounts{Buyers: buyer.AccountLookup(d), Stores: seller.AccountLookup(d)}
 }

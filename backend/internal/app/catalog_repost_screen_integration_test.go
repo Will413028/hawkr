@@ -6,20 +6,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
-	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -43,7 +40,7 @@ ON CONFLICT (day) DO NOTHING`, f.now)
 		r.hash[i] = byte(i * 37)
 	}
 	r.source = f.product(r.storeID, r.accountID, catalog.StatusActive, 5)
-	f.media.Fingerprints[r.source.Gallery[0].AssetID] = media.ImageFingerprint{Hash: r.hash, Quality: 90}
+	setFingerprint(t, f.d, r.source.Gallery[0].AssetID, r.hash, 90)
 	f.takedown(r.storeID, r.source.ID)
 	return r
 }
@@ -59,7 +56,7 @@ func (r *repostScreen) near(bits int) pdq.Hash {
 func (r *repostScreen) repost(hash pdq.Hash) catalog.Product {
 	r.t.Helper()
 	p := r.product(r.storeID, r.accountID, catalog.StatusDraft, 5)
-	r.media.Fingerprints[p.Gallery[0].AssetID] = media.ImageFingerprint{Hash: hash, Quality: 80}
+	setFingerprint(r.t, r.d, p.Gallery[0].AssetID, hash, 80)
 	r.rename(p.ID, r.source.Title)
 	p, err := r.catalog.SetProductStatus(context.Background(), r.storeID, p.ID, r.ownProduct(p.ID).Version, catalog.StatusActive, nil)
 	if err != nil {
@@ -182,7 +179,7 @@ func TestConfirmingReviewRegistersFrozenPDQEvenAfterImageChangeOrDeletion(t *tes
 	for name, mutate := range map[string]func(r *repostScreen, p catalog.Product){
 		"改圖": func(r *repostScreen, p catalog.Product) {
 			cur := r.ownProduct(p.ID)
-			in := catalog.ProductInput{Title: "完全不同的新標題", CategoryID: cur.CategoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 5}}, Gallery: []catalog.Image{{Token: "replacement-image"}}}
+			in := catalog.ProductInput{Title: "完全不同的新標題", CategoryID: cur.CategoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 5}}, Gallery: []catalog.Image{{Token: stagedImage(r.t, r.media, r.accountID)}}}
 			if _, err := r.catalog.UpdateProduct(context.Background(), r.storeID, media.Uploader{ID: r.accountID}, p.ID, cur.Version, in, nil); err != nil {
 				r.t.Fatal(err)
 			}
@@ -319,35 +316,24 @@ func TestRevokedTakedownRescreensContentEditedWhileHidden(t *testing.T) {
 	}
 }
 
-func (r *repostScreen) racingCatalog(edit func(context.Context) error) *catalog.Module {
+func (r *repostScreen) editWhenFrozen(id uuid.UUID, title string) {
 	r.t.Helper()
-	jc, err := jobs.NewInsertOnly(r.d)
-	if err != nil {
-		r.t.Fatal(err)
-	}
-	now := func() time.Time { return r.now }
-	p := catalogPorts(r.d, r.bus, r.media, buyer.New(buyer.Deps{DB: r.d, Events: events.NewBus(), Now: now}), r.seller, jc, contentmatch.New(r.d, now, uuid.NewV7), now)
-	assess := p.AssessRepost
-	p.AssessRepost = func(ctx context.Context, in seller.AssessRepostInput) (seller.AssessRepostResult, error) {
-		if err := edit(ctx); err != nil {
-			return seller.AssessRepostResult{}, err
-		}
-		return assess(ctx, in)
-	}
-	p.LockStoreNotRetired = noLockStore
-	return catalog.NewWithPorts(p)
+	r.exec(fmt.Sprintf(`CREATE FUNCTION public.edit_after_freeze() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+	UPDATE catalog.products SET title = '%s', content_version = content_version + 1 WHERE id = NEW.product_id;
+	RETURN NEW;
+END $$`, title))
+	r.exec(fmt.Sprintf(`CREATE TRIGGER edit_after_freeze AFTER INSERT ON catalog.evidence_snapshots FOR EACH ROW WHEN (NEW.product_id = '%s') EXECUTE FUNCTION public.edit_after_freeze()`, id))
 }
 
 func TestScreenFreezesTheScoredContentEvenWhenEditedBeforeAssessment(t *testing.T) {
 	t.Parallel()
 	r := newRepostScreen(t)
 	p := r.repost(r.near(24))
-	racing := r.racingCatalog(func(context.Context) error {
-		_, err := r.d.Pool().Exec(context.Background(), `UPDATE catalog.products SET title = '篩選後才改的標題', content_version = content_version + 1 WHERE id = $1`, p.ID)
-		return err
-	})
-	if err := racing.ScreenProduct(context.Background(), p.ID); err != nil {
-		t.Fatal(err)
+	r.editWhenFrozen(p.ID, "篩選後才改的標題")
+	r.screen(p.ID)
+	if got := r.ownProduct(p.ID).Title; got != "篩選後才改的標題" {
+		t.Fatalf("凍結快照之後的並行改動沒有發生：title=%q", got)
 	}
 	reviewID, version, snapshotID := r.openReview(p.ID)
 	if snapshotID == nil {
@@ -430,7 +416,7 @@ func TestOpenedReviewHoldsItsSnapshotAgainstCleanup(t *testing.T) {
 	if got := r.count(`SELECT count(*) FROM catalog.evidence_snapshots WHERE id = $1`, *snapshotID); got != 0 {
 		t.Fatalf("保全放掉後快照沒被清掉：剩 %d", got)
 	}
-	if status, err := r.media.CopyStatus(context.Background(), secureID); err != nil || status != media.CopyFailed {
-		t.Fatalf("清掉快照時沒有對 SECURE 副本呼叫 MarkDeleted：status=%v err=%v", status, err)
+	if !r.deleted(secureID) {
+		t.Fatalf("清掉快照時沒有對 SECURE 副本呼叫 MarkDeleted：state=%s", r.assetState(secureID))
 	}
 }

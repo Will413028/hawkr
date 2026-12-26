@@ -5,47 +5,21 @@ package app
 import (
 	"context"
 	"errors"
-	"io"
-	"log/slog"
 	"sync"
 	"testing"
 	"time"
-	"uuid"
-
-	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
-	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
-
-type accountSuspensionQueue struct{}
-
-func (accountSuspensionQueue) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error {
-	return nil
-}
-func (accountSuspensionQueue) EnqueueReport(context.Context, river.JobArgs, *river.InsertOpts) (bool, error) {
-	return true, nil
-}
-
-type accountSuspensionNoProducts struct{}
-
-func (accountSuspensionNoProducts) StoreIDs(context.Context, []uuid.UUID) (map[uuid.UUID]int64, error) {
-	return nil, nil
-}
 
 type accountSuspensionFixture struct {
 	db       *db.DB
@@ -62,18 +36,14 @@ type accountSuspensionFixture struct {
 
 func newAccountSuspensionFixture(t *testing.T) *accountSuspensionFixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Migrations(migrations()...))
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	q := accountSuspensionQueue{}
-	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
-	b := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
-	kycMAC := sealtest.MAC(t)
-	sl := sellerfixture.SellerWithFakes(seller.Deps{KYCMAC: kycMAC, DB: d, Events: bus, Identity: id, ProductStores: accountSuspensionNoProducts{}, Now: time.Now, Logger: log, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log}, q)}, sellerfixture.SellerFakes{Jobs: q, Media: mediatest.NewFake(), Registry: noRegistry{}})
+	r := newRealModules(t, d, bus)
+	b := r.buyers
 	f := &accountSuspensionFixture{
-		db: d, identity: id, buyer: b, seller: sl,
-		deletion: offboarding.NewWithPorts(offboarding.Ports{DB: d, Identity: id, Buyer: b, Seller: sl, Orders: lifecycleDeletionOrders{}, Ordering: lifecycleDeletionOrders{}, Events: bus, Jobs: q, Now: time.Now}),
-		module:   accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: id, Seller: sl, Logger: log}),
+		db: d, identity: r.accounts, buyer: b, seller: r.sellers,
+		deletion: r.newDeletion(d, bus),
+		module:   accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: r.accounts, Seller: r.sellers, Logger: r.logger}),
 	}
 	events.Subscribe(bus, func(ctx context.Context, e accountsuspension.Suspended) error {
 		if _, ok := db.TxFrom(ctx); !ok {

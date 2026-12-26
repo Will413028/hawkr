@@ -5,7 +5,6 @@ package app
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"fmt"
 	"image"
 	"image/png"
@@ -16,16 +15,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -35,7 +33,6 @@ type moderationDecideFixture struct {
 	offboardingWiring
 	db     *db.DB
 	social *social.Module
-	media  *media.Module
 	module *moderation.Module
 }
 
@@ -43,19 +40,11 @@ func newModerationDecideFixture(t *testing.T) *moderationDecideFixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
-	queue, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	keks := "k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32))
-	med, err := newMediaWithStore(mediaSettings{keks: keks}, mediatest.NewMemoryStore().ObjectStore(), d, queue, newLogger())
-	if err != nil {
-		t.Fatal(err)
-	}
-	w := newOffboardingWiring(t, d, bus, queue, queue, med, &offboardingOrders{})
-	socialModule := socialWithFakes(d, bus, queue, w.buyers, w.sellers, med, med, w.catalog, w.logger)
-	reviewModule := reviewWithFakes(d, bus, queue, w.buyers, w.sellers, w.catalog, med, &lifecycleReviewOrders{}, w.logger)
-	imModule := imWithFakes(d, bus, queue, w.buyers, w.sellers, med, imNoOrders{}, w.logger)
+	w := newOffboardingWiring(t, d, bus)
+	queue, med := w.queue, w.media
+	socialModule := newSocial(d, bus, queue, w.buyers, w.sellers, med, w.matcher, w.catalog, w.logger)
+	reviewModule := newReview(d, bus, queue, w.buyers, w.sellers, w.catalog, med, ordering.NewReader(d, time.Now), w.logger)
+	imModule := newIM(d, bus, queue, w.buyers, w.sellers, med, ordering.NewReader(d, time.Now), w.logger)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: w.accounts, Seller: w.sellers, Logger: w.logger})
 	module := newModeration(d, bus, queue, socialModule, reviewModule, imModule, w.sellers, w.buyers, suspension, w.logger)
 	events.Subscribe(bus, w.buyers.OnAccountCreated)
@@ -70,7 +59,7 @@ func newModerationDecideFixture(t *testing.T) *moderationDecideFixture {
 	events.Subscribe(bus, reviewModule.OnMeasureRevoked)
 	events.Subscribe(bus, module.Retention().OnBuyerErasable)
 	events.Subscribe(bus, module.Retention().OnStoreRetired)
-	return &moderationDecideFixture{offboardingWiring: w, db: d, social: socialModule, media: med, module: module}
+	return &moderationDecideFixture{offboardingWiring: w, db: d, social: socialModule, module: module}
 }
 
 func (f *moderationDecideFixture) newBuyer(t *testing.T) (buyerID, accountID int64) {

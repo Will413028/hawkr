@@ -127,11 +127,11 @@ func TestAReopenRollsBackWhenPaymentCannotClearTheClosure(t *testing.T) {
 func TestAnErasableBuyerQueuesTheClearingOfThatBuyersBlocks(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	f.jobs.args = nil
+	f.resetJobs(t)
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
 		return f.module.OnBuyerErasable(ctx, buyer.BuyerErasable{BuyerID: 31, AccountID: 99})
 	}))
-	if len(f.jobs.args) != 1 || f.jobs.args[0] != (block.ClearArgs{BuyerID: 31}) {
-		t.Fatalf("jobs=%+v", f.jobs.args)
+	if len(f.jobs.args) != 1 || f.jobs.args[0] != (block.ClearArgs{BuyerID: 31}) || f.riverJobs(t) != 0 {
+		t.Fatalf("jobs=%+v river=%d", f.jobs.args, f.riverJobs(t))
 	}
 }

@@ -4,7 +4,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"io"
 	"log/slog"
 	"testing"
@@ -12,65 +11,21 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
-	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
-
-type noRegistry struct{}
-
-func (noRegistry) Lookup(context.Context, string) (gcis.Registration, bool, error) {
-	return gcis.Registration{}, false, nil
-}
-
-type noMedia struct{}
-
-func (noMedia) Confirm(context.Context, media.Uploader, string, media.Visibility) (media.ConfirmedAsset, error) {
-	return media.ConfirmedAsset{}, errors.New("not used")
-}
-func (noMedia) MarkDeleted(context.Context, []uuid.UUID) error { return nil }
-func (noMedia) ReadSecure(context.Context, uuid.UUID) (io.ReadCloser, string, error) {
-	return nil, "", errors.New("not used")
-}
-
-type productStoresStub struct {
-	stores map[uuid.UUID]int64
-	err    error
-	calls  int
-}
-
-func (p *productStoresStub) StoreIDs(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
-	p.calls++
-	if p.err != nil {
-		return nil, p.err
-	}
-	out := map[uuid.UUID]int64{}
-	for _, id := range ids {
-		if storeID, ok := p.stores[id]; ok {
-			out[id] = storeID
-		}
-	}
-	return out, nil
-}
 
 func TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater(t *testing.T) {
 	ctx := context.Background()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
-		migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: seller.Migrations()},
-		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
-	))
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	queue, err := jobs.NewInsertOnly(d)
 	if err != nil {
 		t.Fatal(err)
@@ -81,9 +36,14 @@ func TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater(t *t
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
-	kycMAC := sealtest.MAC(t)
-	products := &productStoresStub{err: errors.New("product service down")}
-	sellers := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: accounts, ProductStores: products, KYCMAC: kycMAC, Now: clock, Logger: logger, Payment: sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: clock, Logger: logger}, queue)}, sellerfixture.SellerFakes{Jobs: queue, Media: noMedia{}, Registry: noRegistry{}})
+	sellers := seller.New(seller.Deps{
+		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: newTestMedia(t, d, queue, logger), KYCMAC: sealtest.MAC(t),
+		ProductStores: sellerProducts{catalog: catalog.NewReader(d, clock)}, Registry: seller.NewRegistry(newTestRegistry(t)), Now: clock, Logger: logger,
+		Payment: newPayment(d, bus, queue, newInbox(d, queue, logger), paymenttest.Provider(paymenttest.NewFake()), nil, accounts, logger),
+	})
+	if _, err := d.Pool().Exec(ctx, "ALTER TABLE catalog.products RENAME TO products_unavailable"); err != nil {
+		t.Fatal(err)
+	}
 	subscribeSellerViews(bus, sellers)
 
 	var ids []int64
@@ -121,9 +81,6 @@ func TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater(t *t
 			t.Fatalf("visit failed while the product service is down: %v", err)
 		}
 	}
-	if products.calls != 0 {
-		t.Fatalf("visit path called the product port %d times", products.calls)
-	}
 	var events int
 	if err := d.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM seller.product_view_events WHERE processed_at IS NULL").Scan(&events); err != nil || events != 3 {
 		t.Fatalf("pending events=%d err=%v, want 3", events, err)
@@ -135,7 +92,15 @@ func TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater(t *t
 	if views, err := sellers.ProductViewsBetween(ctx, store.StoreID, first, last); err != nil || views != 0 {
 		t.Fatalf("views=%d err=%v before the rollup succeeds", views, err)
 	}
-	products.err, products.stores = nil, map[uuid.UUID]int64{productA: store.StoreID, productB: store.StoreID}
+	if _, err := d.Pool().Exec(ctx, "ALTER TABLE catalog.products_unavailable RENAME TO products"); err != nil {
+		t.Fatal(err)
+	}
+	for _, productID := range []uuid.UUID{productA, productB} {
+		if _, err := d.Pool().Exec(ctx, `INSERT INTO catalog.products (id, store_id, category_id, title, status, min_price, max_price, currency, created_at, updated_at)
+			SELECT $1, $2, id, '瀏覽商品', 'DRAFT', 100, 100, 'TWD', now(), now() FROM catalog.categories ORDER BY id LIMIT 1`, productID, store.StoreID); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if n, err := sellers.RollupProductViews(ctx); err != nil || n != 3 {
 		t.Fatalf("rollup n=%d err=%v", n, err)
 	}

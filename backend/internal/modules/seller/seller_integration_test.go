@@ -42,6 +42,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -120,7 +121,7 @@ type fixture struct {
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Migrations(
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
 		migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, migrate.Module{Name: "identity", Dir: identity.Migrations()},
 		migrate.Module{Name: "payment", Dir: payment.Migrations()}, migrate.Module{Name: "media", Dir: media.Migrations()},
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
@@ -142,10 +143,12 @@ FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) 
 		t.Fatal(err)
 	}
 	f.identity = identity.New(identity.Deps{DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: log})
-	f.payments = sellerfixture.PaymentWithQueue(payment.Deps{
-		DB: d, Audit: adminaudit.New(d, time.Now), Events: f.bus, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: f.jobs, Now: clock, Logger: log}), Provider: paymenttest.Provider(f.payment),
+	river, err := jobs.NewInsertOnly(d)
+	must(t, err)
+	f.payments = payment.New(payment.Deps{
+		DB: d, Audit: adminaudit.New(d, time.Now), Events: f.bus, Jobs: river, Inbox: inbox.New(inbox.Deps{DB: d, Jobs: river, Now: clock, Logger: log}), Provider: paymenttest.Provider(f.payment),
 		Identity: f.identity, Now: clock, Logger: log,
-	}, f.jobs)
+	})
 	f.media = f.newMedia(t)
 	f.module = f.newModule(t, f.jobs)
 	events.Subscribe(f.bus, func(ctx context.Context, e payment.PayoutAccountChanged) error {
@@ -182,6 +185,19 @@ func (f *fixture) newModuleClock(t *testing.T, jc jobs.ReportingEnqueuer, kycMAC
 			return int64(now.Year()%100)*100_000_000 + f.nextCode, nil
 		},
 	})
+}
+
+func (f *fixture) resetJobs(t *testing.T) {
+	t.Helper()
+	f.jobs.args = nil
+	must(t, jobsfixture.Clear(context.Background(), f.db))
+}
+
+func (f *fixture) riverJobs(t *testing.T) int {
+	t.Helper()
+	n, err := jobsfixture.Count(context.Background(), f.db)
+	must(t, err)
+	return n
 }
 
 func must(t *testing.T, err error) {
@@ -337,8 +353,8 @@ func TestApplyValidatesEverythingBeforeWriting(t *testing.T) {
 	if f.isSeller(t, accountID) {
 		t.Fatal("SELLER granted although the input was invalid")
 	}
-	if len(f.jobs.kinds()) != 0 {
-		t.Fatalf("jobs=%v", f.jobs.kinds())
+	if len(f.jobs.kinds()) != 0 || f.riverJobs(t) != 0 {
+		t.Fatalf("jobs=%v river=%d", f.jobs.kinds(), f.riverJobs(t))
 	}
 }
 
@@ -1072,12 +1088,12 @@ func TestImageFailureAfterConfirmRollsBackTheConfirm(t *testing.T) {
 	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, Prize: ptr("金牌")}, nil); err != nil {
 		t.Fatal(err)
 	}
-	f.jobs.args = nil
+	f.resetJobs(t)
 	if _, err := f.module.UpdateProfile(ctx, UpdateProfileInput{StoreID: s.StoreID, ExpectedVersion: s.Version, LogoToken: token, UploaderID: accountID}, nil); apperr.KindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("err=%v", err)
 	}
-	if kinds := f.jobs.kinds(); len(kinds) != 0 {
-		t.Fatalf("失敗的寫入不該排入 job：%v", kinds)
+	if kinds := f.jobs.kinds(); len(kinds) != 0 || f.riverJobs(t) != 0 {
+		t.Fatalf("失敗的寫入不該排入 job：%v river=%d", kinds, f.riverJobs(t))
 	}
 	f.wantAsset(t, asset, "STAGED")
 	current, err := f.module.Store(ctx, s.StoreID)

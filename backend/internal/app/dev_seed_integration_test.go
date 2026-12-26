@@ -19,13 +19,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/riverqueue/river"
-
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -35,7 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -93,55 +89,30 @@ func count(t *testing.T, d *db.DB, query string, args ...any) int {
 	return n
 }
 
-type pendingDeletionOrders struct{}
-
-func (pendingDeletionOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, error) {
-	return true, nil
-}
-
-func (pendingDeletionOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
-	return nil, nil
-}
-
-func (pendingDeletionOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
-	return nil
-}
-
 func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
 	t.Helper()
 	ctx := context.Background()
 	bus := events.NewBus()
-	clock := time.Now
-	identityModule := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock})
-	buyerModule := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: clock}, sellerfixture.BuyerFakes{Media: mediatest.NewFake()})
-	if err := buyerModule.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: "測試帳號"}); err != nil {
+	r := newRealModules(t, d, bus)
+	if err := r.buyers.OnAccountCreated(ctx, identity.AccountCreated{AccountID: accountID, Name: "測試帳號"}); err != nil {
 		t.Fatal(err)
 	}
-	sellerModule, err := sellerfixture.NewModule(d, clock)
+	profile, err := r.buyers.Profile(ctx, accountID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	deletion := offboarding.NewWithPorts(offboarding.Ports{
-		DB: d, Identity: identityModule, Buyer: buyerModule, Seller: sellerModule, Orders: pendingDeletionOrders{}, Ordering: pendingDeletionOrders{}, Events: bus, Jobs: discardJobs{}, Now: clock,
-	})
+	var storeID int64
+	if err := d.Pool().QueryRow(ctx, `SELECT COALESCE(max(store_id), 0) FROM seller.stores WHERE account_id = $1`, accountID).Scan(&storeID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := orderfixture.Insert(ctx, d, orderfixture.Order{BuyerID: profile.BuyerID, StoreID: storeID, Payable: 100, Status: "PAID", CompletedAt: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	deletion := r.newDeletion(d, bus)
 	state, err := deletion.Request(ctx, offboarding.RequestInput{AccountID: accountID, Requester: offboarding.AccountOwner})
 	if err != nil || state != offboarding.PendingOrders {
 		t.Fatalf("刪帳申請 state=%s err=%v，預期等待未完成訂單", state, err)
 	}
-}
-
-type discardJobs struct{}
-
-func (discardJobs) Enqueue(context.Context, river.JobArgs, *river.InsertOpts) error { return nil }
-
-type seedRestock struct{}
-
-func (seedRestock) NotifyRestocked(context.Context, catalog.RestockedSKU) error { return nil }
-func (seedRestock) PurgeSKUSubscriptions(context.Context, []uuid.UUID) error {
-	return nil
-}
-func (seedRestock) SubscribedSKUs(context.Context, uuid.UUID, int) ([]uuid.UUID, error) {
-	return nil, nil
 }
 
 func recordSeedProductView(t *testing.T, d *db.DB, storeID int64) {
@@ -153,13 +124,9 @@ func recordSeedProductView(t *testing.T, d *db.DB, storeID int64) {
 	}
 	bus := events.NewBus()
 	events.Subscribe(bus, func(context.Context, catalog.ProductCreated) error { return nil })
-	products := catalog.NewWithPorts(withScreenStubs(catalog.Ports{
-		StoreAccounts: partyfixture.DB(d).Stores,
-		DB:            d, NewID: uuid.NewV7, Now: time.Now, Media: mediatest.NewFake(), Events: bus, Restock: seedRestock{}, Jobs: discardJobs{},
-		HasActiveMeasure: noCatalogSeller{}.hasActive, HasOpenMatchReview: noCatalogSeller{}.hasOpenReview, ShippingFeeConfigured: noCatalogSeller{}.shippingFeeConfigured,
-	}))
-	product, err := products.CreateProduct(ctx, storeID, media.Uploader{ID: 9}, catalog.ProductInput{
-		Title: "瀏覽測試商品", CategoryID: categoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []catalog.Image{{Token: uuid.NewV7().String()}},
+	r := newRealModules(t, d, bus)
+	product, err := r.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: 9}, catalog.ProductInput{
+		Title: "瀏覽測試商品", CategoryID: categoryID, Skus: []catalog.SkuInput{{Currency: "TWD", Price: 100}}, Gallery: []catalog.Image{{Token: stagedImage(t, r.media, 9)}},
 	}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -514,15 +481,17 @@ func TestDevSeedCheckRefusesSeedAccountsThatOwnOtherStores(t *testing.T) {
 	}
 	closeSeedStore(t, d, buyerStore)
 	newAccount(t, d, 60000)
-	module, err := sellerfixture.NewModuleWithStoreCode(d, time.Now, func(time.Time) (int64, error) { return 9, nil })
+	module, err := sellerfixture.NewModule(d, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := module.Apply(ctx, seller.ApplyInput{
+	occupier, err := module.Apply(ctx, seller.ApplyInput{
 		AcceptedAgreements: seller.CurrentApplyAcceptances(), AccountID: 60000, StoreName: "佔用種子店碼", ContactPhone: "0912345678", Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}},
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
+	mustExec(t, d, `UPDATE seller.stores SET store_code = 9 WHERE store_id = $1`, occupier.StoreID)
 	if err := runDevSeed(ctx, []string{"-check"}, new(bytes.Buffer)); err == nil || !strings.Contains(err.Error(), "store_code 9") {
 		t.Fatalf("佔用種子 store_code 的店家應該被擋下：%v", err)
 	}

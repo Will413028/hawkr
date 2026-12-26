@@ -4,7 +4,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -13,93 +12,21 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
+	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
-
-type testSocialSellers struct {
-	*seller.Reader
-}
-
-func (testSocialSellers) StoreBlocksBuyer(context.Context, int64, int64) (bool, error) {
-	return false, nil
-}
-
-func (testSocialSellers) MeasureLinkedAccountIDs(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error) {
-	return nil, nil
-}
-
-type fakeReviewOrders struct {
-	byNo map[string]review.OrderForReview
-}
-
-func (o *fakeReviewOrders) OrderForReview(_ context.Context, orderNo string) (review.OrderForReview, error) {
-	v, ok := o.byNo[orderNo]
-	if !ok {
-		return review.OrderForReview{}, review.ErrOrderNotFound
-	}
-	return v, nil
-}
-
-type gatedCatalog struct {
-	review.Catalog
-	mu              sync.Mutex
-	armed           bool
-	locks, sets     int
-	secondLock      chan struct{}
-	firstSetEntered chan struct{}
-	releaseFirstSet chan struct{}
-}
-
-func (g *gatedCatalog) arm() {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.armed = true
-	g.secondLock, g.firstSetEntered, g.releaseFirstSet = make(chan struct{}), make(chan struct{}), make(chan struct{})
-}
-
-func (g *gatedCatalog) LockProduct(ctx context.Context, productID uuid.UUID) (catalog.Rating, error) {
-	g.mu.Lock()
-	if g.armed {
-		if g.locks++; g.locks == 2 {
-			close(g.secondLock)
-		}
-	}
-	g.mu.Unlock()
-	return g.Catalog.LockProduct(ctx, productID)
-}
-
-func (g *gatedCatalog) SetRating(ctx context.Context, productID uuid.UUID, average float64, count int32) error {
-	g.mu.Lock()
-	first := false
-	if g.armed {
-		g.sets++
-		first = g.sets == 1
-	}
-	entered, release := g.firstSetEntered, g.releaseFirstSet
-	g.mu.Unlock()
-	if first {
-		close(entered)
-		<-release
-	}
-	return g.Catalog.SetRating(ctx, productID, average, count)
-}
 
 type catalogSocialReviewFixture struct {
 	t       *testing.T
@@ -107,12 +34,11 @@ type catalogSocialReviewFixture struct {
 	bus     *events.Bus
 	accts   *identity.Module
 	buyers  *buyer.Module
-	sellers *seller.Reader
+	sellers *seller.Module
+	media   *media.Module
 	catalog *catalog.Module
 	social  *social.Module
 	review  *review.Module
-	gate    *gatedCatalog
-	orders  *fakeReviewOrders
 	now     time.Time
 	seq     int
 }
@@ -140,55 +66,63 @@ func (f *catalogSocialReviewFixture) pendingRatingRows(ctx context.Context) int6
 
 func newCatalogSocialReviewFixture(t *testing.T) *catalogSocialReviewFixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
-		migrate.Module{Name: "identity", Dir: identity.Migrations()},
-		migrate.Module{Name: "media", Dir: media.Migrations()},
-		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
-		migrate.Module{Name: "seller", Dir: seller.Migrations()},
-		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
-		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
-		migrate.Module{Name: "social", Dir: social.Migrations()},
-		migrate.Module{Name: "review", Dir: review.Migrations()},
-	))
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
-	jc, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
 
-	f := &catalogSocialReviewFixture{
-		t: t, d: d, bus: bus, now: now,
-		orders: &fakeReviewOrders{byNo: map[string]review.OrderForReview{}},
-	}
+	f := &catalogSocialReviewFixture{t: t, d: d, bus: bus, now: now}
 	f.accts = identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	f.buyers = buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
 	subscribeBuyerLifecycle(bus, f.buyers)
-	f.sellers = seller.NewReader(d, clock)
-	med := mediatest.NewFake()
-	f.catalog = newCatalogWithoutSeller(d, bus, med, f.buyers, jc, clock)
-	stores := testSocialSellers{f.sellers}
-	socialPorts := social.PortsOf(social.Deps{DB: d, Events: bus, Jobs: jc, Buyers: f.buyers, Catalog: f.catalog, NewID: uuid.NewV7, Now: time.Now, Logger: logger})
-	socialPorts.Media, socialPorts.Fingerprints = med, med
-	socialPorts.Stores, socialPorts.StoreBlocks = stores, stores
-	socialPorts.MeasureLinkedAccountIDs, socialPorts.AssessRepost = stores.MeasureLinkedAccountIDs, stores.AssessRepostInTx
-	socialPorts.HasOpenMatchReview = func(ctx context.Context, postID uuid.UUID) (bool, error) {
-		return stores.HasOpenMatchReview(ctx, seller.ContentRef{Kind: seller.ContentPost, ID: postID})
-	}
-	socialPorts.StoreAccount = func(ctx context.Context, storeID int64) (int64, error) {
-		st, err := stores.Store(ctx, storeID)
-		return st.AccountID, err
-	}
-	f.social = social.NewWithPorts(socialPorts)
+	stack := newCatalogStack(t, d, bus, f.buyers, clock)
+	f.sellers, f.media, f.catalog = stack.sellers, stack.media, stack.catalog
+	f.social = newSocial(d, bus, stack.queue, f.buyers, f.sellers, f.media, stack.matcher, f.catalog, logger)
 	subscribeSocial(bus, f.social)
-	f.gate = &gatedCatalog{Catalog: f.catalog}
-	ports := review.PortsOf(review.Deps{DB: d, Events: bus, Buyers: f.buyers, NewID: uuid.NewV7, Now: clock, Logger: logger})
-	ports.Media, ports.Jobs, ports.Stores, ports.Orders, ports.Catalog, ports.Parties = med, jc, f.sellers, f.orders, f.gate, partyfixture.DB(d)
-	f.review = review.NewWithPorts(ports)
+	f.review = review.New(review.Deps{
+		DB: d, Events: bus, Media: f.media, Jobs: stack.queue, Buyers: f.buyers, Stores: f.sellers, Orders: ordering.NewReader(d, clock), Catalog: f.catalog,
+		NewID: uuid.NewV7, Now: clock, Logger: logger,
+	})
 
 	return f
+}
+
+func (f *catalogSocialReviewFixture) order(ctx context.Context, orderNo string, buyerID, storeID int64, itemID, productID uuid.UUID) {
+	f.t.Helper()
+	id, err := orderfixture.Insert(ctx, f.d, orderfixture.Order{BuyerID: buyerID, StoreID: storeID, Payable: 120, CompletedAt: f.now})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	if _, err := f.d.Pool().Exec(ctx, `UPDATE ordering.orders SET order_no = $2 WHERE id = $1`, id, orderNo); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := orderfixture.Item(ctx, f.d, id, itemID, productID, "預設", 120); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func (f *catalogSocialReviewFixture) waitForWaiters(ctx context.Context, sql string, want int, done <-chan error) (finished bool, err error) {
+	f.t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		var n int
+		if err := f.d.Pool().QueryRow(ctx, sql).Scan(&n); err != nil {
+			f.t.Fatal(err)
+		}
+		if n >= want {
+			return false, nil
+		}
+		select {
+		case err := <-done:
+			return true, err
+		default:
+		}
+		if time.Now().After(deadline) {
+			f.t.Fatal("評分投影沒有停在預期的鎖上")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 func (f *catalogSocialReviewFixture) seedStore(ctx context.Context, suffix int64) int64 {
@@ -241,7 +175,7 @@ func (f *catalogSocialReviewFixture) createProduct(ctx context.Context, storeID,
 	p, err := f.catalog.CreateProduct(ctx, storeID, media.Uploader{ID: accountID}, catalog.ProductInput{
 		Title:      fmt.Sprintf("商品 %d", f.seq),
 		CategoryID: leaf,
-		Gallery:    []catalog.Image{{Token: fmt.Sprintf("img-%d", f.seq)}},
+		Gallery:    []catalog.Image{{Token: stagedImage(f.t, f.media, accountID)}},
 		Skus:       []catalog.SkuInput{{Currency: "TWD", Price: 120, StockQty: 5}},
 	}, nil)
 	if err != nil {
@@ -327,18 +261,9 @@ func TestReviewProjectsRatingToCatalogAsynchronouslyAndToleratesMissingProduct(t
 	b1 := f.newBuyer(ctx, "g-b1")
 	b2 := f.newBuyer(ctx, "g-b2")
 
-	f.orders.byNo["ORD-1"] = review.OrderForReview{
-		OrderNo: "ORD-1", BuyerID: b1, StoreID: store1, Status: review.OrderStatusCompleted, CompletedAt: f.now,
-		Items: []review.OrderItem{{OrderItemID: reviewItemID(1), ProductID: prod.ID, SkuName: "預設", Price: 120}},
-	}
-	f.orders.byNo["ORD-2"] = review.OrderForReview{
-		OrderNo: "ORD-2", BuyerID: b2, StoreID: store1, Status: review.OrderStatusCompleted, CompletedAt: f.now,
-		Items: []review.OrderItem{{OrderItemID: reviewItemID(2), ProductID: prod.ID, SkuName: "預設", Price: 120}},
-	}
-	f.orders.byNo["ORD-MISSING"] = review.OrderForReview{
-		OrderNo: "ORD-MISSING", BuyerID: b2, StoreID: store1, Status: review.OrderStatusCompleted, CompletedAt: f.now,
-		Items: []review.OrderItem{{OrderItemID: reviewItemID(3), ProductID: uuid.NewV7(), SkuName: "預設", Price: 120}},
-	}
+	f.order(ctx, "ORD-1", b1, store1, reviewItemID(1), prod.ID)
+	f.order(ctx, "ORD-2", b2, store1, reviewItemID(2), prod.ID)
+	f.order(ctx, "ORD-MISSING", b2, store1, reviewItemID(3), uuid.NewV7())
 
 	r1, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b1, OrderNo: "ORD-1", OrderItemID: reviewItemID(1), Rating: 5, Content: "很棒"})
 	if err != nil {
@@ -429,14 +354,8 @@ func TestReviewRatingProjectionConvergesAfterConcurrentSubmits(t *testing.T) {
 	b1 := f.newBuyer(ctx, "g-conc-1")
 	b2 := f.newBuyer(ctx, "g-conc-2")
 
-	f.orders.byNo["CONC-1"] = review.OrderForReview{
-		OrderNo: "CONC-1", BuyerID: b1, StoreID: store1, Status: review.OrderStatusCompleted, CompletedAt: f.now,
-		Items: []review.OrderItem{{OrderItemID: reviewItemID(11), ProductID: prod.ID, SkuName: "預設", Price: 120}},
-	}
-	f.orders.byNo["CONC-2"] = review.OrderForReview{
-		OrderNo: "CONC-2", BuyerID: b2, StoreID: store1, Status: review.OrderStatusCompleted, CompletedAt: f.now,
-		Items: []review.OrderItem{{OrderItemID: reviewItemID(12), ProductID: prod.ID, SkuName: "預設", Price: 120}},
-	}
+	f.order(ctx, "CONC-1", b1, store1, reviewItemID(11), prod.ID)
+	f.order(ctx, "CONC-2", b2, store1, reviewItemID(12), prod.ID)
 
 	start := make(chan struct{})
 	var wg sync.WaitGroup
@@ -492,19 +411,40 @@ func TestRatingProjectionIsSerializedByCatalogLockAgainstStaleLeaseOwner(t *test
 		no    string
 		buyer int64
 	}{{"LEASE-1", b1}, {"LEASE-2", b2}} {
-		f.orders.byNo[o.no] = review.OrderForReview{
-			OrderNo: o.no, BuyerID: o.buyer, StoreID: store1, Status: review.OrderStatusCompleted, CompletedAt: f.now,
-			Items: []review.OrderItem{{OrderItemID: reviewItemID(21 + i), ProductID: prod.ID, SkuName: "預設", Price: 120}},
-		}
+		f.order(ctx, o.no, o.buyer, store1, reviewItemID(21+i), prod.ID)
 	}
 	if _, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b1, OrderNo: "LEASE-1", OrderItemID: reviewItemID(21), Rating: 5, Content: "第一則"}); err != nil {
 		t.Fatal(err)
 	}
 
-	f.gate.arm()
+	for _, sql := range []string{
+		`CREATE SEQUENCE public.rating_update_calls`,
+		`CREATE FUNCTION public.hold_first_rating_update() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+	IF nextval('public.rating_update_calls') = 1 THEN
+		PERFORM pg_advisory_xact_lock(7321);
+	END IF;
+	RETURN NULL;
+END $$`,
+		`CREATE TRIGGER hold_first_rating_update BEFORE UPDATE OF rating_average ON catalog.products FOR EACH STATEMENT EXECUTE FUNCTION public.hold_first_rating_update()`,
+	} {
+		if _, err := f.d.Pool().Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	holder, err := f.d.Pool().Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Release()
+	if _, err := holder.Exec(ctx, `SELECT pg_advisory_lock(7321)`); err != nil {
+		t.Fatal(err)
+	}
 	aDone, bDone := make(chan error, 1), make(chan error, 1)
 	go func() { aDone <- f.review.RunRatingProjection(ctx) }()
-	<-f.gate.firstSetEntered
+	if finished, err := f.waitForWaiters(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND wait_event = 'advisory'`, 1, aDone); finished {
+		t.Fatalf("第一輪評分投影沒有停在寫入評分前就結束了：%v", err)
+	}
 
 	if _, err := f.review.Submit(ctx, review.SubmitInput{BuyerID: b2, OrderNo: "LEASE-2", OrderItemID: reviewItemID(22), Rating: 1, Content: "第二則"}); err != nil {
 		t.Fatal(err)
@@ -514,14 +454,10 @@ func TestRatingProjectionIsSerializedByCatalogLockAgainstStaleLeaseOwner(t *test
 	}
 	go func() { bDone <- f.review.RunRatingProjection(ctx) }()
 
-	var bErr error
-	bFinished := false
-	select {
-	case <-f.gate.secondLock:
-	case bErr = <-bDone:
-		bFinished = true
+	bFinished, bErr := f.waitForWaiters(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`, 2, bDone)
+	if _, err := holder.Exec(ctx, `SELECT pg_advisory_unlock(7321)`); err != nil {
+		t.Fatal(err)
 	}
-	close(f.gate.releaseFirstSet)
 	if err := <-aDone; err != nil {
 		t.Fatal(err)
 	}
@@ -540,12 +476,4 @@ func TestRatingProjectionIsSerializedByCatalogLockAgainstStaleLeaseOwner(t *test
 	if got.RatingAverage != 3.0 || got.ReviewCount != 2 {
 		t.Fatalf("最終要是最新的評分 (3.0, 2)，不被舊值覆蓋：avg=%v count=%d", got.RatingAverage, got.ReviewCount)
 	}
-}
-
-func (testSocialSellers) HasOpenMatchReview(context.Context, seller.ContentRef) (bool, error) {
-	return false, nil
-}
-
-func (testSocialSellers) AssessRepostInTx(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error) {
-	return seller.AssessRepostResult{}, errors.New("此測試組裝不做重刊比對")
 }

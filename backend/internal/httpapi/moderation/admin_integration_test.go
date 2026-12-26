@@ -136,6 +136,7 @@ func startAdminStack(t *testing.T) *adminStack {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
 		migrate.Module{Name: "identity", Dir: identity.Migrations()},
+		sellerfixture.MediaMigration(),
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
 		migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "payment", Dir: payment.Migrations()},
 		migrate.Module{Name: "offboarding", Dir: offboarding.Migrations()},

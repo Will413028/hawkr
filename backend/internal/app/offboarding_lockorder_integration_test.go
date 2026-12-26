@@ -5,123 +5,54 @@ package app
 import (
 	"context"
 	"errors"
-	"io"
-	"log/slog"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
-	"github.com/Will413028/hawkr/backend/internal/modules/payment"
-	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
+	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
+	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 )
 
-type offboardingQueue struct {
-	mu    sync.Mutex
-	kinds map[string]int
-}
-
-func (q *offboardingQueue) Enqueue(_ context.Context, args river.JobArgs, _ *river.InsertOpts) error {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	if q.kinds == nil {
-		q.kinds = map[string]int{}
-	}
-	q.kinds[args.Kind()]++
-	return nil
-}
-
-func (q *offboardingQueue) count(kind string) int {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	return q.kinds[kind]
-}
-
-func (*offboardingQueue) EnqueueReport(context.Context, river.JobArgs, *river.InsertOpts) (bool, error) {
-	return true, nil
-}
-
-type offboardingOrders struct{ open bool }
-
-func (o *offboardingOrders) HasUnsettledOrders(context.Context, int64, int64) (bool, error) {
-	return o.open, nil
-}
-
-func (*offboardingOrders) ListPaidStoreOrderIDs(context.Context, int64, uuid.UUID, int) ([]uuid.UUID, error) {
-	return nil, nil
-}
-
-func (*offboardingOrders) CancelTerminatedStoreOrder(context.Context, int64, uuid.UUID) error {
-	return nil
-}
-
 type offboardingWiring struct {
-	logger   *slog.Logger
-	accounts *identity.Module
-	buyers   *buyer.Module
-	catalog  *catalog.Module
-	sellers  *seller.Module
+	realModules
 	deletion *offboarding.Module
 }
 
-func newOffboardingWiring(t *testing.T, d *db.DB, bus *events.Bus, queue jobs.ReportingEnqueuer, identityJobs *jobs.Client, med interface {
-	mediaPort
-	catalog.FingerprintReader
-}, orders *offboardingOrders) offboardingWiring {
+func newOffboardingWiring(t *testing.T, d *db.DB, bus *events.Bus) offboardingWiring {
 	t.Helper()
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	accounts := identity.New(identity.Deps{Jobs: identityJobs, DB: d, Events: bus, Now: time.Now, Logger: logger})
-	buyers := sellerfixture.BuyerWithFakes(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: logger}, sellerfixture.BuyerFakes{Jobs: queue, Media: med})
-	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
-	audit := adminaudit.New(d, time.Now)
-	payments := sellerfixture.PaymentWithQueue(payment.Deps{DB: d, Events: bus, Inbox: newInbox(d, queue, logger), Audit: adminaudit.New(d, time.Now), Provider: paymenttest.Provider(paymenttest.NewFake()), Identity: accounts, Now: time.Now, Logger: logger}, queue)
-	registry, err := gcis.New(gcis.Config{BaseURL: "https://example.test"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	sellers := sellerfixture.SellerWithFakes(seller.Deps{DB: d, Events: bus, Identity: accounts, KYCMAC: sealtest.MAC(t), Payment: payments, ProductStores: sellerProducts{catalog: catalog.NewReader(d, time.Now)}, Now: time.Now, Logger: logger, Calendar: bizcalendar.New(d, audit), ContentMatch: contentMatch, Audit: audit}, sellerfixture.SellerFakes{Jobs: queue, Media: med, Registry: registry})
-	catalogModule := newCatalogWithFakes(d, bus, med, buyers, sellers, queue, contentMatch, time.Now)
-	deletion := offboarding.NewWithPorts(offboarding.Ports{DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Orders: orders, Ordering: orders, Events: bus, Jobs: queue, Now: time.Now, NewID: uuid.NewV7, Logger: logger})
-	return offboardingWiring{logger: logger, accounts: accounts, buyers: buyers, catalog: catalogModule, sellers: sellers, deletion: deletion}
+	r := newRealModules(t, d, bus)
+	return offboardingWiring{realModules: r, deletion: r.newDeletion(d, bus)}
 }
 
 type offboardingFixture struct {
 	offboardingWiring
-	db     *db.DB
-	bus    *events.Bus
-	orders *offboardingOrders
-	queue  *offboardingQueue
+	db  *db.DB
+	bus *events.Bus
 }
 
 func newOffboardingFixture(t *testing.T) *offboardingFixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Migrations(migrations()...))
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
-	queue := &offboardingQueue{}
-	orders := &offboardingOrders{}
-	w := newOffboardingWiring(t, d, bus, queue, jobs.NewDiscard(), mediatest.NewFake(), orders)
+	w := newOffboardingWiring(t, d, bus)
 	events.Subscribe(bus, w.buyers.OnAccountErasable)
-	return &offboardingFixture{offboardingWiring: w, db: d, bus: bus, orders: orders, queue: queue}
+	return &offboardingFixture{offboardingWiring: w, db: d, bus: bus}
+}
+
+func (f *offboardingFixture) openOrder(t *testing.T, buyerID, storeID int64) {
+	t.Helper()
+	if _, err := orderfixture.Insert(context.Background(), f.db, orderfixture.Order{BuyerID: buyerID, StoreID: storeID, Payable: 100, Status: "PAID", CompletedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func (f *offboardingFixture) account(t *testing.T) (int64, int64) {
@@ -186,8 +117,7 @@ func TestDeletionLocksBuyerAndSellerBeforeSocialRows(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			f := newOffboardingFixture(t)
-			fingerprints := mediatest.NewFake()
-			sm := socialWithFakes(f.db, f.bus, f.queue, f.buyers, f.sellers, fingerprints, fingerprints, f.catalog, f.logger)
+			sm := newSocial(f.db, f.bus, f.queue, f.buyers, f.sellers, f.media, f.matcher, f.catalog, f.logger)
 			events.Subscribe(f.bus, sm.OnBuyerDeletionRequested)
 			events.Subscribe(f.bus, sm.OnBuyerDeleted)
 			id, buyerID := f.account(t)
@@ -199,7 +129,9 @@ func TestDeletionLocksBuyerAndSellerBeforeSocialRows(t *testing.T) {
 			if _, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO social.comments (id, post_id, actor_kind, actor_id, body, created_at, updated_at) VALUES ($1, $2, 'BUYER', $3, 'c', now(), now())`, commentID, postID, buyerID); err != nil {
 				t.Fatal(err)
 			}
-			f.orders.open = open
+			if open {
+				f.openOrder(t, buyerID, s.StoreID)
+			}
 
 			socialTouched := func() bool {
 				return f.lockedNow(t, "SELECT 1 FROM social.comments WHERE id = $1 FOR NO KEY UPDATE NOWAIT", commentID)
@@ -219,7 +151,7 @@ func TestDeletionLocksBuyerAndSellerBeforeReviewRows(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			f := newOffboardingFixture(t)
-			rm := reviewWithFakes(f.db, f.bus, f.queue, f.buyers, f.sellers, f.catalog, mediatest.NewFake(), &lifecycleReviewOrders{}, f.logger)
+			rm := newReview(f.db, f.bus, f.queue, f.buyers, f.sellers, f.catalog, f.media, ordering.NewReader(f.db, time.Now), f.logger)
 			events.Subscribe(f.bus, rm.OnBuyerDeletionRequested)
 			events.Subscribe(f.bus, rm.OnBuyerDeleted)
 			id, buyerID := f.account(t)
@@ -228,7 +160,9 @@ func TestDeletionLocksBuyerAndSellerBeforeReviewRows(t *testing.T) {
 				VALUES ($1, 'N1', gen_random_uuid(), $2, $3, $4, 5, 'sku', 1, 'TWD', now())`, uuid.NewV7(), buyerID, s.StoreID, uuid.NewV7()); err != nil {
 				t.Fatal(err)
 			}
-			f.orders.open = open
+			if open {
+				f.openOrder(t, buyerID, s.StoreID)
+			}
 
 			reviewTouched := func() bool {
 				var n int64
@@ -241,7 +175,7 @@ func TestDeletionLocksBuyerAndSellerBeforeReviewRows(t *testing.T) {
 				return n > 0
 			}
 			f.requestHeldOnStoreRow(t, id, buyerID, s.StoreID, "review 的表", reviewTouched)
-			if n := f.queue.count("review.hide_author"); n != 1 || f.queue.count("review.purge_author") != 0 {
+			if n := queuedJobs(t, f.db, "review.hide_author"); n != 1 || queuedJobs(t, f.db, "review.purge_author") != 0 {
 				t.Fatalf("review 的隱藏 job %d 個（每條刪帳路徑只發一個買家事件，排一次），刪帳不排清除", n)
 			}
 			var n int64
@@ -258,7 +192,7 @@ func TestDeletionLocksBuyerAndSellerBeforeImRows(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			f := newOffboardingFixture(t)
-			m := imWithFakes(f.db, f.bus, f.queue, f.buyers, f.sellers, mediatest.NewFake(), imNoOrders{}, f.logger)
+			m := newIM(f.db, f.bus, f.queue, f.buyers, f.sellers, f.media, ordering.NewReader(f.db, time.Now), f.logger)
 			events.Subscribe(f.bus, m.OnBuyerDeleted)
 			id, buyerID := f.account(t)
 			s := f.store(t, id)
@@ -271,7 +205,9 @@ func TestDeletionLocksBuyerAndSellerBeforeImRows(t *testing.T) {
 				VALUES ($1, $2, 1, 'BUYER', 'TEXT', 'hi', now(), gen_random_uuid())`, uuid.NewV7(), convID); err != nil {
 				t.Fatal(err)
 			}
-			f.orders.open = open
+			if open {
+				f.openOrder(t, buyerID, s.StoreID)
+			}
 
 			imTouched := func() bool {
 				var n int64
@@ -288,8 +224,8 @@ func TestDeletionLocksBuyerAndSellerBeforeImRows(t *testing.T) {
 			if err := f.db.Conn(ctx).QueryRow(ctx, "SELECT count(*) FROM im.messages WHERE erased_at IS NULL").Scan(&n); err != nil || n != 1 {
 				t.Fatalf("訂閱者不抹訊息列：%d %v", n, err)
 			}
-			if want := map[bool]int{true: 0, false: 1}[open]; f.queue.count("im.hide_buyer") != want || f.queue.count("im.erase_party") != 0 {
-				t.Fatalf("im 的隱藏 job %d 個，預期 %d（只訂 BuyerDeleted：申請進入等待時不排，關閉時才排），刪帳不排抹除", f.queue.count("im.hide_buyer"), want)
+			if want := map[bool]int{true: 0, false: 1}[open]; queuedJobs(t, f.db, "im.hide_buyer") != want || queuedJobs(t, f.db, "im.erase_party") != 0 {
+				t.Fatalf("im 的隱藏 job %d 個，預期 %d（只訂 BuyerDeleted：申請進入等待時不排，關閉時才排），刪帳不排抹除", queuedJobs(t, f.db, "im.hide_buyer"), want)
 			}
 		})
 	}
@@ -299,7 +235,7 @@ func TestStoreRetiredLocksSellerBeforeImRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := newOffboardingFixture(t)
-	m := imWithFakes(f.db, f.bus, f.queue, f.buyers, f.sellers, mediatest.NewFake(), imNoOrders{}, f.logger)
+	m := newIM(f.db, f.bus, f.queue, f.buyers, f.sellers, f.media, ordering.NewReader(f.db, time.Now), f.logger)
 	events.Subscribe(f.bus, m.OnStoreRetired)
 	id, _ := f.account(t)
 	s := f.store(t, id)
@@ -313,7 +249,7 @@ func TestStoreRetiredLocksSellerBeforeImRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := f.queue.count("im.erase_party"); n != 1 {
+	if n := queuedJobs(t, f.db, "im.erase_party"); n != 1 {
 		t.Fatalf("im 的抹除 job %d 個", n)
 	}
 }
@@ -322,7 +258,7 @@ func TestStoreRetiredLocksSellerBeforeCrmRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := newOffboardingFixture(t)
-	m := crmWithFakes(f.db, f.queue, f.buyers, f.sellers, f.logger)
+	m := newCRM(f.db, f.bus, f.queue, f.buyers, f.sellers, f.logger)
 	events.Subscribe(f.bus, m.OnStoreRetired)
 	id, _ := f.account(t)
 	s := f.store(t, id)
@@ -336,7 +272,7 @@ func TestStoreRetiredLocksSellerBeforeCrmRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := f.queue.count("crm.erase_party"); n != 1 {
+	if n := queuedJobs(t, f.db, "crm.erase_party"); n != 1 {
 		t.Fatalf("crm 的清除 job %d 個", n)
 	}
 }
@@ -403,8 +339,8 @@ func TestCompletePendingOnDeletedAccountToleratesConcurrentCompletion(t *testing
 	t.Parallel()
 	ctx := context.Background()
 	f := newOffboardingFixture(t)
-	id, _ := f.account(t)
-	f.orders.open = true
+	id, buyerID := f.account(t)
+	f.openOrder(t, buyerID, 1)
 	if state, err := f.deletion.Request(ctx, offboardingAdminRequest(id)); err != nil || state != offboarding.PendingOrders {
 		t.Fatalf("state=%s err=%v", state, err)
 	}
@@ -468,8 +404,8 @@ func TestRequestOnDeletedAccountRecordsAttemptOnTheConcurrentlyCompletedRequest(
 	t.Parallel()
 	ctx := context.Background()
 	f := newOffboardingFixture(t)
-	id, _ := f.account(t)
-	f.orders.open = true
+	id, buyerID := f.account(t)
+	f.openOrder(t, buyerID, 1)
 	if state, err := f.deletion.Request(ctx, offboardingAdminRequest(id)); err != nil || state != offboarding.PendingOrders {
 		t.Fatalf("state=%s err=%v", state, err)
 	}

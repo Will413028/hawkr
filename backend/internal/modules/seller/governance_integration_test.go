@@ -413,15 +413,15 @@ func TestSupplementLimitIsTen(t *testing.T) {
 			t.Fatalf("第 %d 則補充：%+v %v", i+1, r, err)
 		}
 	}
-	f.jobs.args = nil
+	f.resetJobs(t)
 	overToken, over := f.stageSecure(t, media.Uploader{ID: accountID + 1000}, evidencePDF("over"))
 	_, err = submit("第 11 則", overToken)
 	wantBlocked(t, err, "這筆檢舉已經補充 10 次，不能再補充。")
 	if n := f.count(t, "SELECT count(*) FROM seller.report_supplements WHERE report_id = $1", original.ReportID); n != MaxSupplements {
 		t.Fatalf("supplements=%d", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.report_evidence"); n != 0 || len(f.jobs.kinds()) != 0 {
-		t.Fatalf("超過上限的佐證沒有存下也沒有排入 job：evidence=%d jobs=%v", n, f.jobs.kinds())
+	if n := f.count(t, "SELECT count(*) FROM seller.report_evidence"); n != 0 || len(f.jobs.kinds()) != 0 || f.riverJobs(t) != 0 {
+		t.Fatalf("超過上限的佐證沒有存下也沒有排入 job：evidence=%d jobs=%v river=%d", n, f.jobs.kinds(), f.riverJobs(t))
 	}
 	f.wantAsset(t, over, "STAGED")
 	if got := len(received.all()); got != 1+MaxSupplements {

@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
@@ -19,14 +20,10 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -37,6 +34,9 @@ type catalogBuyerFixture struct {
 	bus       *events.Bus
 	buyers    *buyer.Module
 	catalog   *catalog.Module
+	media     *media.Module
+	jobs      *jobs.Client
+	advanced  atomic.Int64
 	storeID   int64
 	accountID int64
 	accts     *identity.Module
@@ -46,26 +46,16 @@ type catalogBuyerFixture struct {
 
 func newCatalogBuyerFixture(t *testing.T) *catalogBuyerFixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
-		migrate.Module{Name: "identity", Dir: identity.Migrations()},
-		migrate.Module{Name: "media", Dir: media.Migrations()},
-		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
-		migrate.Module{Name: "seller", Dir: seller.Migrations()},
-		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
-		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
-	))
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	now := func() time.Time { return catalogBuyerNow() }
 	f := &catalogBuyerFixture{t: t, d: d, bus: bus}
+	now := func() time.Time { return catalogBuyerNow().Add(time.Duration(f.advanced.Load())) }
 	f.accts = identity.New(identity.Deps{DB: d, Events: bus, Now: now, Logger: logger})
 	f.buyers = buyer.New(buyer.Deps{DB: d, Events: bus, SKUs: catalogSKUGuard{catalog.NewReader(d, now)}, Now: now, Logger: logger})
 	subscribeBuyerLifecycle(bus, f.buyers)
-	jc, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.catalog = newCatalogWithoutSeller(d, bus, mediatest.NewFake(), f.buyers, jc, now)
+	stack := newCatalogStack(t, d, bus, f.buyers, now)
+	f.catalog, f.media, f.jobs = stack.catalog, stack.media, stack.queue
 	subscribeCatalogFavorites(bus, f.catalog)
 	f.storeID = f.seedExposableStore()
 	return f
@@ -85,6 +75,47 @@ func (f *catalogBuyerFixture) seedExposableStore() int64 {
 		f.t.Fatal(err)
 	}
 	return storeID
+}
+
+type restockRun struct{}
+
+func (restockRun) Kind() string { return "catalog.restock_run" }
+
+func (f *catalogBuyerFixture) queuedRestocks(ctx context.Context) int {
+	f.t.Helper()
+	var n int
+	if err := f.d.Pool().QueryRow(ctx, `SELECT count(*) FROM catalog.restock_queue`).Scan(&n); err != nil {
+		f.t.Fatal(err)
+	}
+	return n
+}
+
+func (f *catalogBuyerFixture) runWorkersUntil(ctx context.Context, done func() bool) {
+	f.t.Helper()
+	workers := river.NewWorkers()
+	f.catalog.AddWorkers(workers)
+	worker, err := jobs.NewWorker(f.d, workers, map[string]int{river.QueueDefault: 2}, nil, slog.New(slog.DiscardHandler))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	stopped := make(chan error, 1)
+	go func() { stopped <- worker.Run(runCtx) }()
+	deadline := time.Now().Add(30 * time.Second)
+	for !done() {
+		if time.Now().After(deadline) {
+			cancel()
+			if err := <-stopped; err != nil {
+				f.t.Error(err)
+			}
+			f.t.Fatal("the worker never finished the expected job")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	cancel()
+	if err := <-stopped; err != nil {
+		f.t.Fatal(err)
+	}
 }
 
 func catalogBuyerNow() time.Time {
@@ -130,7 +161,7 @@ func (f *catalogBuyerFixture) product(ctx context.Context, stocks ...int32) cata
 	for i, stock := range stocks {
 		skus[i] = catalog.SkuInput{Currency: "TWD", Price: 120, StockQty: stock}
 	}
-	input := catalog.ProductInput{Title: fmt.Sprintf("商品 %d", f.seq), CategoryID: leaf, Gallery: []catalog.Image{{Token: fmt.Sprintf("img-%d", f.seq)}}, Skus: skus}
+	input := catalog.ProductInput{Title: fmt.Sprintf("商品 %d", f.seq), CategoryID: leaf, Gallery: []catalog.Image{{Token: stagedImage(f.t, f.media, f.accountID)}}, Skus: skus}
 	if len(stocks) > 1 {
 		values := axisValues(len(stocks))
 		input.Axes = []catalog.Axis{{Name: "規格", Values: values}}
@@ -249,24 +280,38 @@ func TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions(t *testing.T) {
 		targeted = append(targeted, e)
 		return nil
 	})
-	notifier := catalog.PortsOf(catalog.Deps{DB: f.d, Buyer: f.buyers}).Restock
-	occurred := time.Date(2026, 12, 1, 9, 5, 0, 0, time.UTC)
-	for range 2 {
-		if err := notifier.NotifyRestocked(ctx, catalog.RestockedSKU{ProductID: product.ID, SKUID: skuA, StoreID: f.storeID, Name: "蘋果", ImageKey: "public/apple", OccurredAt: occurred}); err != nil {
+	occurred := catalogBuyerNow().Add(15 * time.Minute)
+	for round := range 2 {
+		if round > 0 {
+			if err := f.catalog.AdjustStock(ctx, f.storeID, skuA, -5, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f.advanced.Store(int64(5 * time.Minute))
+		if err := f.catalog.AdjustStock(ctx, f.storeID, skuA, 5, nil); err != nil {
 			t.Fatal(err)
 		}
+		if got := f.queuedRestocks(ctx); got != 1 {
+			t.Fatalf("round %d: restock queue rows = %d, want 1", round, got)
+		}
+		f.advanced.Store(int64(15 * time.Minute))
+		if err := f.d.InTx(ctx, func(ctx context.Context) error { return f.jobs.Enqueue(ctx, restockRun{}, nil) }); err != nil {
+			t.Fatal(err)
+		}
+		f.runWorkersUntil(ctx, func() bool { return f.queuedRestocks(ctx) == 0 })
 	}
 	if len(targeted) != 1 || targeted[0].BuyerID != first || targeted[0].SKUID != skuA || targeted[0].ProductID != product.ID ||
-		targeted[0].ProductName != "蘋果" || targeted[0].ImageKey != "public/apple" || !targeted[0].OccurredAt.Equal(occurred) {
+		targeted[0].ProductName != product.Title || targeted[0].ImageKey != product.Gallery[0].ObjectKey || !targeted[0].OccurredAt.Equal(occurred) {
 		t.Fatalf("targeted=%+v, want only the first buyer for SKU A", targeted)
 	}
 	if f.subscriptions(ctx, skuA) != 0 || f.subscriptions(ctx, skuB) != 2 {
 		t.Fatalf("subscriptions A=%d B=%d, want 0 and 2 (同商品其他 SKU 不被通知也不被刪)", f.subscriptions(ctx, skuA), f.subscriptions(ctx, skuB))
 	}
 
-	if err := notifier.PurgeSKUSubscriptions(ctx, []uuid.UUID{skuB}); err != nil {
+	if err := f.catalog.DeleteProduct(ctx, f.storeID, product.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
+	f.runWorkersUntil(ctx, func() bool { return f.subscriptions(ctx, skuB) == 0 })
 	if f.subscriptions(ctx, skuB) != 0 || len(targeted) != 1 {
 		t.Fatalf("after purge: B=%d targeted=%d, want 0 subscriptions and no new notification", f.subscriptions(ctx, skuB), len(targeted))
 	}
@@ -416,30 +461,7 @@ func TestSubscribeHoldingTheSKULockBlocksTheDeleteAndThePurgeThenRemovesTheSubsc
 		t.Fatalf("the subscription committed before the delete is purged only afterwards, got %d", got)
 	}
 
-	workers := river.NewWorkers()
-	f.catalog.AddWorkers(workers)
-	worker, err := jobs.NewWorker(f.d, workers, map[string]int{river.QueueDefault: 2}, nil, slog.New(slog.DiscardHandler))
-	if err != nil {
-		t.Fatal(err)
-	}
-	runCtx, cancel := context.WithCancel(ctx)
-	stopped := make(chan error, 1)
-	go func() { stopped <- worker.Run(runCtx) }()
-	deadline := time.Now().Add(30 * time.Second)
-	for f.subscriptions(ctx, sku) != 0 {
-		if time.Now().After(deadline) {
-			cancel()
-			if err := <-stopped; err != nil {
-				t.Error(err)
-			}
-			t.Fatal("the purge job never removed the subscription")
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	cancel()
-	if err := <-stopped; err != nil {
-		t.Fatal(err)
-	}
+	f.runWorkersUntil(ctx, func() bool { return f.subscriptions(ctx, sku) == 0 })
 }
 
 func TestSubscribeAfterTheDeleteCommitsIsRejectedAndLeavesNoSubscription(t *testing.T) {

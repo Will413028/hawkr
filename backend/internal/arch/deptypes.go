@@ -94,15 +94,6 @@ var DependencyTypeExceptions = []DependencyException{
 var PlatformModules = []string{"preservation", "contentmatch", "fcm", "resend", "llm"}
 
 var TestPortsUsers = []string{
-	"internal/app/accountsuspension_integration_test.go",
-	"internal/app/catalog_repost_screen_integration_test.go",
-	"internal/app/catalog_seller_stub_test.go",
-	"internal/app/catalog_social_review_integration_test.go",
-	"internal/app/dev_seed_integration_test.go",
-	"internal/app/module_events_lockorder_integration_test.go",
-	"internal/app/offboarding_lockorder_integration_test.go",
-	"internal/app/order_data_cleared_integration_test.go",
-	"internal/app/quote_acceptance_integration_test.go",
 	"internal/httpapi/assistant/app_integration_test.go",
 	"internal/httpapi/buyer/buyer_integration_test.go",
 	"internal/httpapi/buyerprocurement/e2e_integration_test.go",
