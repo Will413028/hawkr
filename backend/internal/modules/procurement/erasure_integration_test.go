@@ -210,6 +210,24 @@ func TestHidingADeactivatedBuyersReferenceImagesRepointsThemAtASecureCopy(t *tes
 	}
 }
 
+func TestErasingBeforeHidingStillWithdrawsThePublicImageOfAnAcceptedRequest(t *testing.T) {
+	ctx := context.Background()
+	f := newErasureFixture(t)
+	c := seed(ctx, t, store.New(f.d.Pool()), 41, true)
+	public := uuid.New()
+	exec(ctx, t, f.d, `INSERT INTO procurement.request_reference_images (id, request_id, asset_id, object_key, upload_digest, created_at)
+		VALUES ($1, $2, $3, 'public/a.jpg', $4, $5)`, uuid.NewV7(), c.request, public, make([]byte, 32), epoch)
+	f.erase(41)
+	f.want("清除後", "requests", "id = $1 AND buyer_id IS NULL", 1, c.request)
+	if err := f.m.retention.Hide(ctx, 41); err != nil {
+		t.Fatal(err)
+	}
+	f.want("清除後", "request_reference_images", "request_id = $1 AND asset_id <> $2 AND public_withdrawn AND deleted_at IS NULL", 1, c.request, public)
+	if !f.media.IsDeleted(public) {
+		t.Error("先清除再下架時，公開圖沒有下架")
+	}
+}
+
 func TestExpiryKeepsAHeldBuyersConversationAndStillClearsTheNextOne(t *testing.T) {
 	ctx := context.Background()
 	f := newErasureFixture(t)

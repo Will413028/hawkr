@@ -1,0 +1,13 @@
+{
+ "mutants": [
+  {
+   "id": "erase-before-hide-leaves-public-image",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/procurement/internal/retention/retention.go",
+   "old": "if err := s.Hide(ctx, buyerID); err != nil {",
+   "new": "if err := error(nil); err != nil {",
+   "test": "internal/modules/procurement ^TestErasingBeforeHidingStillWithdrawsThePublicImageOfAnAcceptedRequest$",
+   "why": "清除先跑完時，有成交需求的公開圖永遠留著"
+  }
+ ]
+}

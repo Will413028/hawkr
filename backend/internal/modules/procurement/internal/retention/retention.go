@@ -140,6 +140,9 @@ func (s *Service) StopBuyer(ctx context.Context, buyerID int64) error {
 }
 
 func (s *Service) Erase(ctx context.Context, buyerID int64) error {
+	if err := s.Hide(ctx, buyerID); err != nil {
+		return err
+	}
 	return s.db.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.db.Conn(ctx))
 		if _, err := q.LockBuyerRuns(ctx, buyerID); err != nil {
