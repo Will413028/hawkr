@@ -20,7 +20,7 @@ export default function PrivacyPage() {
 			solidCards
 			title="隱私政策"
 			enTitle="Privacy Policy"
-			lastUpdated="2026-12-26"
+			lastUpdated="2026-12-24"
 			description={legalText.privacy.description}
 			sections={[
 				{
@@ -40,13 +40,8 @@ export default function PrivacyPage() {
 				},
 				{
 					id: "post-view-statistics",
-					title: "三、瀏覽統計",
-					content: (
-						<>
-							<p>{legalText.privacy.postViews}</p>
-							<p>{legalText.privacy.productViews}</p>
-						</>
-					),
+					title: "三、貼文瀏覽統計",
+					content: <p>{legalText.privacy.postViews}</p>,
 				},
 				{
 					id: "assistant-chats",
