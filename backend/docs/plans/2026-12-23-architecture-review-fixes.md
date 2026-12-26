@@ -251,7 +251,7 @@
     - 範圍：（增）模組 `shipping`，依賴 `seller`，鎖順序在 `seller` 與 `catalog` 之間；5 張表、賣家 RPC 的實作與運費報價搬入；`catalog`、`cart`、`ordering` 改依賴它，`ShippingProfileDeleted` 改由它發布。（改）寫一份新 ADR 取代 `docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md` 的「運費設定放在 seller 模組」，並同時修訂 `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md` 的歸屬，計價規則不變。（改）只有運送設定在用的 `internal/platform/shipzone` 併入 `shipping`。
     - 開店的預設運送選項：`shipping` 訂閱 `StoreOpened`，在同一個交易建立；發布改用 `PublishRequired` 具名訂閱，漏接時開店失敗，不會產生沒有選項的店家。
     - 寫入前的店家狀態檢查改成不上鎖：用現有的 `Store` 加 `seller.Authorize`（`crm` 的做法）與店家幣別，不新增方法。並行的後果只是剛被停權的店家多改到一次運費，不需要公開的鎖方法（D1）。六支寫入（設定檔與選項各三支）都先取同一把依店家的交易層級 advisory lock，和 `crm.tags` 同一個做法；它守住每店上限、唯一預設、至少一個選項、區域不得沒有費率、費率引用的選項屬於本店。
-    - （刪）`catalog` 存商品時對運送設定的跨模組 `FOR SHARE`：改成不上鎖檢查；報價遇到已不存在的設定檔時改用店家的預設，和刪除後放開引用的結果相同。
+    - （改）報價用一句 SQL 讀完整組設定，一次結帳只報價一次：改用 advisory lock 後，結帳對店家列的鎖不再擋住賣家存運費，分句讀會混到兩個版本。（刪）`catalog` 存商品時對運送設定的跨模組 `FOR SHARE`：改成不上鎖檢查；報價遇到已不存在的設定檔時改用店家的預設，和刪除後放開引用的結果相同。
     - 不能動：報價算式（失效引用改用預設除外）、快照進訂單的內容、`apperr.ReasonShippingFee*`；刪除運送設定時 `catalog` 在同一個交易放開引用。
     - 驗收：並行建立不超過每店上限、恰好一個預設；刪選項與存設定檔並行時沒有區域失去費率；存商品與刪設定檔並行後仍能以預設報價；開店後恰好一個預設選項、訂閱失敗時整筆開店回滾；購物車預覽與結帳對同一組輸入報價相同；刪除使用中的運送設定後商品改用預設。
   - 收尾：反向依賴例外兩筆、`internal/assembly/catalog.go`、測試複本 `internal/testkit/{delegationfixture,moderationfixture}/modules.go` 的 `productStores`、`sellerfixture/exposure.go` 的 `products`、`partyfixture/skus.go` 與 buyer HTTP 測試的假件全部刪除；`rg -n "foundSKUs|partyfixture.SKUs|productStores|LockSKUForSubscription|ProductStores|seller\.(prospect|shipping_|store_shipping|product_view)|buyer\.restock_subscriptions" backend/internal -g '!**/migrations/**'` 為零；`module-map.csv` 的去向一致；完成前跑一次設計審查。
