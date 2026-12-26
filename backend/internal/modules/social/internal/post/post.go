@@ -114,11 +114,18 @@ func (s *Service) verifyProduct(ctx context.Context, productID *uuid.UUID, store
 	}
 }
 
-func (s *Service) confirmImage(ctx context.Context, st seller.Store, token string) (*media.ConfirmedAsset, error) {
+func uploaderFor(st seller.Store, actor *delegatedactor.Actor) media.Uploader {
+	if actor != nil {
+		return media.Uploader{ID: actor.AdminID, Admin: true, Store: st.StoreID}
+	}
+	return media.Uploader{ID: st.AccountID}
+}
+
+func (s *Service) confirmImage(ctx context.Context, st seller.Store, token string, actor *delegatedactor.Actor) (*media.ConfirmedAsset, error) {
 	if token == "" {
 		return nil, nil
 	}
-	a, err := media.ConfirmField(ctx, s.d.Media, media.Uploader{ID: st.AccountID}, "ImageToken", token, media.VisibilityPublic)
+	a, err := media.ConfirmField(ctx, s.d.Media, uploaderFor(st, actor), "ImageToken", token, media.VisibilityPublic)
 	if err != nil {
 		return nil, err
 	}
@@ -235,7 +242,7 @@ func (s *Service) Create(ctx context.Context, st seller.Store, in model.CreatePo
 	var out model.Post
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		asset, err := s.confirmImage(ctx, st, in.ImageToken)
+		asset, err := s.confirmImage(ctx, st, in.ImageToken, actor)
 		if err != nil {
 			return err
 		}
@@ -379,7 +386,7 @@ func (s *Service) Update(ctx context.Context, st seller.Store, in model.UpdatePo
 			}
 		}
 		params := store.UpdatePostParams{ID: in.PostID, Body: body, ProductID: productID, ClearImage: in.ClearImage, Now: now, ExpectedVersion: in.Version}
-		asset, err := s.confirmImage(ctx, st, in.ImageToken)
+		asset, err := s.confirmImage(ctx, st, in.ImageToken, actor)
 		if err != nil {
 			return err
 		}

@@ -17,6 +17,24 @@
    "new": "DelegatedStoreID: nil,",
    "test": "internal/modules/media ^TestPublicUpload_DelegatedSessionIsBoundToItsStore$",
    "why": "代行人員預簽上傳的公開圖之後找不到"
+  },
+  {
+   "id": "post-image-confirmed-as-owner",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/post/post.go",
+   "old": "uploaderFor(st, actor), \"ImageToken\"",
+   "new": "uploaderFor(st, nil), \"ImageToken\"",
+   "test": "internal/modules/delegation ^TestDelegatedPostUsesOnlyTheImageItsOwnSessionUploaded$",
+   "why": "代行人員建立貼文時找不到自己上傳的圖"
+  },
+  {
+   "id": "post-update-image-confirmed-as-owner",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/social/internal/post/post.go",
+   "old": "ExpectedVersion: in.Version}\n\t\tasset, err := s.confirmImage(ctx, st, in.ImageToken, actor)",
+   "new": "ExpectedVersion: in.Version}\n\t\tasset, err := s.confirmImage(ctx, st, in.ImageToken, nil)",
+   "test": "internal/modules/delegation ^TestDelegatedPostUsesOnlyTheImageItsOwnSessionUploaded$",
+   "why": "代行人員換貼文圖時找不到自己上傳的圖"
   }
  ]
 }

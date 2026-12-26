@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 var (
@@ -141,6 +142,11 @@ func (f *fixture) writePost(c DelegatedCaller, w DelegatedWrite, do func(ctx con
 	return out, nil
 }
 
+func (f *fixture) operatorToken(t *testing.T, o operator) string {
+	t.Helper()
+	return f.stage(t, sellerfixture.Uploader{ID: o.admin, Admin: true, Store: o.storeID})
+}
+
 func (f *fixture) createPost(c DelegatedCaller, op uuid.UUID, body, token string) (written, error) {
 	return f.writePost(c, DelegatedWrite{RequestID: op},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
@@ -151,7 +157,7 @@ func (f *fixture) createPost(c DelegatedCaller, op uuid.UUID, body, token string
 
 func (f *fixture) mustCreate(t *testing.T, o operator, op uuid.UUID, body string) written {
 	t.Helper()
-	r, err := f.createPost(f.caller(t, o, methodCreate), op, body, f.postToken(t, o.storeID))
+	r, err := f.createPost(f.caller(t, o, methodCreate), op, body, f.operatorToken(t, o))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,6 +325,25 @@ func TestSocialFailureLeavesNoSucceededRowButAFailedRow(t *testing.T) {
 	}
 }
 
+func TestDelegatedPostUsesOnlyTheImageItsOwnSessionUploaded(t *testing.T) {
+	f := build(t, true)
+	o := f.newOperator(t, "post-image")
+	p := f.mustCreate(t, o, f.op("建立"), "有圖的貼文").Post
+	replace := func(token string) (written, error) {
+		return f.writePost(f.caller(t, o, methodUpdate), DelegatedWrite{RequestID: f.op("換圖"), ResourceID: p.ID.String(), Version: &p.Version},
+			func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
+				out, err := f.realSocial.UpdatePost(ctx, st, social.UpdatePostInput{PostID: p.ID, Version: p.Version, ImageToken: token}, actor)
+				return out, nil, err
+			})
+	}
+	if _, err := replace(f.postToken(t, o.storeID)); apperr.KindOf(err) != apperr.KindInvalidInput {
+		t.Fatalf("店主上傳的圖不能由代行人員使用：%v", err)
+	}
+	if _, err := replace(f.operatorToken(t, o)); err != nil {
+		t.Fatalf("代行人員要能用自己上傳的圖：%v", err)
+	}
+}
+
 func TestEndedOrRevokedSessionCannotWriteAndLeavesFailedRows(t *testing.T) {
 	f := build(t, true)
 	ctx := context.Background()
@@ -329,7 +354,7 @@ func TestEndedOrRevokedSessionCannotWriteAndLeavesFailedRows(t *testing.T) {
 	if _, err := f.m.RevokeDelegation(ctx, RevokeDelegationInput{SessionID: sid, AdminID: o.admin, Reason: "測試撤銷"}); err != nil {
 		t.Fatal(err)
 	}
-	_, err := f.createPost(live, f.op("撤銷之後"), "x", "tok-x")
+	_, err := f.createPost(live, f.op("撤銷之後"), "x", f.operatorToken(t, o))
 	if d, ok := DelegationDenialOf(err); !ok || d.Denial != DenialSessionRevoked {
 		t.Fatalf("撤銷後（舊快照）：%v，預期 DenialSessionRevoked", err)
 	}
@@ -721,7 +746,7 @@ func TestDelegatedCreateWithPublishLeavesACreateRowAndAPublishRowForTheDelegate(
 	sid := o.session.Session.ID
 	op := f.op("店家請我們代為建立並上架")
 	method := DelegatedMethod{Capability: CapabilityPostsPublish, Action: AuditPostCreate, Resource: ResourcePost}
-	token := f.postToken(t, o.storeID)
+	token := f.operatorToken(t, o)
 	r, err := f.writePost(f.caller(t, o, method), DelegatedWrite{RequestID: op},
 		func(ctx context.Context, st seller.Store, actor *delegatedactor.Actor) (social.Post, *time.Time, error) {
 			p, err := f.realSocial.CreatePost(ctx, st, social.CreatePostInput{Body: "建立並發布", ImageToken: token, Publish: true}, actor)
@@ -796,7 +821,7 @@ func TestDelegatedCreateWithAScheduleLeavesBothAuditRowsOrNothing(t *testing.T) 
 	sid := o.session.Session.ID
 
 	bad := f.op("太近")
-	if _, err := f.createScheduledPost(f.caller(t, o, methodCreateRelease), bad, "排太近", f.postToken(t, o.storeID), f.now.Add(time.Minute)); apperr.KindOf(err) != apperr.KindInvalidInput {
+	if _, err := f.createScheduledPost(f.caller(t, o, methodCreateRelease), bad, "排太近", f.operatorToken(t, o), f.now.Add(time.Minute)); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("時間超出界限：%v", err)
 	}
 	if n := f.postCount(t, o.storeID); n != 0 || f.resultRows(t, sid, "SUCCEEDED") != 0 {
@@ -807,7 +832,7 @@ func TestDelegatedCreateWithAScheduleLeavesBothAuditRowsOrNothing(t *testing.T) 
 	}
 
 	op := f.op("排好")
-	r, err := f.createScheduledPost(f.caller(t, o, methodCreateRelease), op, "排程建立", f.postToken(t, o.storeID), f.now.Add(time.Hour))
+	r, err := f.createScheduledPost(f.caller(t, o, methodCreateRelease), op, "排程建立", f.operatorToken(t, o), f.now.Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}

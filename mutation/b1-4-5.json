@@ -427,8 +427,8 @@
       "id": "social-confirm-outside-tx",
       "stack": "go-integration",
       "file": "backend/internal/modules/social/internal/post/post.go",
-      "old": "media.ConfirmField(ctx, s.d.Media, media.Uploader{ID: st.AccountID}",
-      "new": "media.ConfirmField(context.Background(), s.d.Media, media.Uploader{ID: st.AccountID}",
+      "old": "media.ConfirmField(ctx, s.d.Media, uploaderFor(st, actor)",
+      "new": "media.ConfirmField(context.Background(), s.d.Media, uploaderFor(st, actor)",
       "test": "internal/modules/social ^TestRolledBackPostImageReplacementLeavesTheNewAssetStaged$",
       "why": "Confirm 移到寫入貼文的 transaction 之外"
     },
