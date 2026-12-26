@@ -23,10 +23,11 @@ import (
 type Ports struct {
 	Products Products
 
-	Skus   Skus
-	Stores Stores
-	Orders Orders
-	CRM    CRM
+	Skus     Skus
+	Restocks Restocks
+	Stores   Stores
+	Orders   Orders
+	CRM      CRM
 
 	Followed FollowedProducts
 }
@@ -47,10 +48,6 @@ type listModule interface {
 	ListVisits(context.Context, model.ProductListInput) (model.ProductPage, error)
 	RecordVisit(context.Context, int64, uuid.UUID) error
 	ClearVisits(context.Context, int64) error
-	ListRestock(context.Context, model.RestockListInput) (model.RestockPage, error)
-	SubscribeRestock(context.Context, int64, uuid.UUID, uuid.UUID) error
-	UnsubscribeRestock(context.Context, int64, uuid.UUID) error
-	BatchCheckRestock(context.Context, int64, []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 func (h *App) lists() listModule { return h.m }
@@ -120,7 +117,7 @@ func (h *App) productCards(ctx context.Context, buyerID int64, items []model.Pro
 	if err != nil {
 		return nil, err
 	}
-	restock, err := h.lists().BatchCheckRestock(ctx, buyerID, productIDs)
+	restock, err := h.ports.Restocks.BatchCheckRestock(ctx, buyerID, productIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -459,11 +456,11 @@ func (h *App) ListRestockSubscriptions(ctx context.Context, req *connect.Request
 		return nil, err
 	}
 	s := rpc.PageScope(buyerv1alpha1connect.BuyerAppServiceListRestockSubscriptionsProcedure, buyerID)
-	after, err := rpc.ValidCursor[model.RestockCursor](s, req.Msg.GetPageToken())
+	after, err := rpc.ValidCursor[catalog.RestockCursor](s, req.Msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	page, err := h.lists().ListRestock(ctx, model.RestockListInput{BuyerID: buyerID, PageSize: req.Msg.GetPageSize(), After: after})
+	page, err := h.ports.Restocks.ListRestock(ctx, catalog.RestockListInput{BuyerID: buyerID, PageSize: req.Msg.GetPageSize(), After: after})
 	if err != nil {
 		return nil, err
 	}
@@ -508,7 +505,7 @@ func (h *App) SubscribeRestock(ctx context.Context, req *connect.Request[pb.Subs
 	if sku.Availability == catalog.AvailabilityInStock {
 		return nil, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "the sku is in stock, so a restock notification is not needed").WithReason(apperr.ReasonRestockSKUInStock)
 	}
-	if err := h.lists().SubscribeRestock(ctx, buyerID, productID, skuID); err != nil {
+	if err := h.ports.Restocks.SubscribeRestock(ctx, buyerID, productID, skuID); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.SubscribeRestockResponse{}), nil
@@ -523,7 +520,7 @@ func (h *App) UnsubscribeRestock(ctx context.Context, req *connect.Request[pb.Un
 	if err != nil {
 		return nil, err
 	}
-	if err := h.lists().UnsubscribeRestock(ctx, buyerID, skuID); err != nil {
+	if err := h.ports.Restocks.UnsubscribeRestock(ctx, buyerID, skuID); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&pb.UnsubscribeRestockResponse{}), nil

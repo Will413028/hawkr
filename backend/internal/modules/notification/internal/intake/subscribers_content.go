@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
@@ -92,7 +93,7 @@ func (s *Service) OnReviewCreated(ctx context.Context, e review.ReviewCreated) e
 	})
 }
 
-func (s *Service) OnRestockTargeted(ctx context.Context, e buyer.RestockTargeted) error {
+func (s *Service) OnRestockTargeted(ctx context.Context, e catalog.RestockTargeted) error {
 	return s.Accept(ctx, "product_restocked", registry.ProductRestockedParams{
 		EventID: e.EventID, OccurredAt: e.OccurredAt, BuyerID: e.BuyerID, ProductID: e.ProductID, ProductName: e.ProductName, ImageKey: e.ImageKey,
 	})

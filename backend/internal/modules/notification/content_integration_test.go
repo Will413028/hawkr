@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
@@ -69,7 +70,7 @@ func setupContent(t *testing.T, missing map[int64]bool) *fixture {
 	bus := events.NewBus()
 	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	owners := sellerfixture.NewProviders(t, d, contentClock, log)
-	buyers := buyer.New(buyer.Deps{SKUs: partyfixture.SKUs{}, DB: d, Events: bus, Now: contentClock, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
+	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: contentClock, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	sl := seller.New(seller.Deps{Calendar: bizcalendar.New(d, adminaudit.New(d, time.Now)), ContentMatch: contentmatch.New(d, time.Now, uuid.NewV7), KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: dirNoProducts{}, Now: time.Now, Logger: log, Payment: payment.New(payment.Deps{Inbox: inbox.New(inbox.Deps{DB: d, Jobs: jobs.NewDiscard(), Now: time.Now, Logger: slog.Default()}), Identity: &identity.Module{}, DB: d, Audit: adminaudit.New(d, time.Now), Events: bus, Now: time.Now, Logger: log, Jobs: owners.Jobs}), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	resolver := newResolver(buyers, sl, &fakeReporters{})
@@ -86,7 +87,7 @@ func setupContent(t *testing.T, missing map[int64]bool) *fixture {
 	events.Subscribe[social.PostLiked](bus, m.OnPostLiked)
 	events.Subscribe[social.PostPublished](bus, m.OnPostPublished)
 	events.Subscribe[buyer.SellerFollowed](bus, m.OnSellerFollowed)
-	events.Subscribe[buyer.RestockTargeted](bus, m.OnRestockTargeted)
+	events.Subscribe[catalog.RestockTargeted](bus, m.OnRestockTargeted)
 	events.Subscribe[review.ReviewCreated](bus, m.OnReviewCreated)
 	events.Subscribe[im.MessageSent](bus, m.OnMessageSentToBuyer)
 	events.Subscribe[im.MessageSent](bus, m.OnMessageSentToStore)
@@ -149,7 +150,7 @@ func TestEachContentEventReachesItsRecipient(t *testing.T) {
 				return events.Publish(ctx, f.bus, e)
 			case buyer.SellerFollowed:
 				return events.Publish(ctx, f.bus, e)
-			case buyer.RestockTargeted:
+			case catalog.RestockTargeted:
 				return events.Publish(ctx, f.bus, e)
 			case review.ReviewCreated:
 				return events.Publish(ctx, f.bus, e)
@@ -172,7 +173,7 @@ func TestEachContentEventReachesItsRecipient(t *testing.T) {
 		{"post_liked", w.ownerAccount, social.PostLiked{EventID: uuid.NewV7(), OccurredAt: now, PostID: post, StoreID: w.storeID, BuyerID: w.buyerB}},
 		{"store_followed", w.ownerAccount, buyer.SellerFollowed{EventID: uuid.NewV7(), OccurredAt: now, StoreID: w.storeID, BuyerID: w.buyerB}},
 		{"review_created", w.ownerAccount, review.ReviewCreated{EventID: uuid.NewV7(), OccurredAt: now, ReviewID: uuid.NewV7(), BuyerID: w.buyerB, StoreID: w.storeID, ProductID: uuid.UUID{15: 11}}},
-		{"product_restocked", w.buyerAAccount, buyer.RestockTargeted{EventID: uuid.NewV7(), OccurredAt: now, BuyerID: w.buyerA, ProductID: uuid.UUID{15: 11}, SKUID: uuid.UUID{15: 21}, ProductName: "Apple", ImageKey: "public/apple"}},
+		{"product_restocked", w.buyerAAccount, catalog.RestockTargeted{EventID: uuid.NewV7(), OccurredAt: now, BuyerID: w.buyerA, ProductID: uuid.UUID{15: 11}, SKUID: uuid.UUID{15: 21}, ProductName: "Apple", ImageKey: "public/apple"}},
 		{"post_published_item", followerAccount, social.PostPublished{EventID: uuid.NewV7(), OccurredAt: now.Add(time.Hour), PostID: post, StoreID: w.storeID}},
 	}
 	for _, c := range cases {
@@ -351,7 +352,7 @@ func TestProductRestockedStoresTheNameSnapshotAndLinksToTheProduct(t *testing.T)
 	f := setupContent(t, nil)
 	w := newContentWorld(t, f)
 	f.publishEvent(t, func(ctx context.Context) error {
-		return events.Publish(ctx, f.bus, buyer.RestockTargeted{EventID: uuid.NewV7(), OccurredAt: contentBase, BuyerID: w.buyerA, ProductID: uuid.UUID{15: 11}, SKUID: uuid.UUID{15: 21}, ProductName: "Apple", ImageKey: "public/apple"})
+		return events.Publish(ctx, f.bus, catalog.RestockTargeted{EventID: uuid.NewV7(), OccurredAt: contentBase, BuyerID: w.buyerA, ProductID: uuid.UUID{15: 11}, SKUID: uuid.UUID{15: 21}, ProductName: "Apple", ImageKey: "public/apple"})
 	})
 	if n := f.count(t, `SELECT count(*) FROM notification.inbox_items WHERE account_id = $1 AND type = 'product_restocked' AND params->>'product_name' = 'Apple' AND params->>'image_key' = 'public/apple'`, w.buyerAAccount); n != 1 {
 		t.Fatalf("補貨收件匣 %d 列，預期 1", n)

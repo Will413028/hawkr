@@ -54,10 +54,6 @@ func (s *Service) PurgeRetiredStore(ctx context.Context, storeID int64) (int, er
 				n = 0
 				return err
 			}
-			skus, err := q.ListLiveSkuIDsOfProducts(ctx, ids)
-			if err != nil {
-				return err
-			}
 			assets, err := q.ListImageAssetsOfProducts(ctx, ids)
 			if err != nil {
 				return err
@@ -67,9 +63,6 @@ func (s *Service) PurgeRetiredStore(ctx context.Context, storeID int64) (int, er
 				return err
 			}
 			if err := q.SoftDeleteProducts(ctx, store.SoftDeleteProductsParams{ProductIds: ids, Now: &now}); err != nil {
-				return err
-			}
-			if err := s.d.Restock.SkusDeleted(ctx, skus); err != nil {
 				return err
 			}
 			if len(assets) == 0 {

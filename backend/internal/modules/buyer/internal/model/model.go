@@ -138,31 +138,6 @@ type Page struct {
 	Next  *Cursor
 }
 
-type RestockCursor struct {
-	Time time.Time
-	ID   uuid.UUID
-}
-
-func (c RestockCursor) Valid() bool { return c.ID != (uuid.UUID{}) && !c.Time.IsZero() }
-
-type RestockListInput struct {
-	BuyerID  int64
-	PageSize int32
-	After    *RestockCursor
-}
-
-type Restock struct {
-	BuyerID   int64
-	ProductID uuid.UUID
-	SKUID     uuid.UUID
-	CreatedAt time.Time
-}
-
-type RestockPage struct {
-	Items []Restock
-	Next  *RestockCursor
-}
-
 type ProductListInput struct {
 	BuyerID  int64
 	PageSize int32
@@ -227,25 +202,6 @@ type ProductViewed struct {
 	EventID    uuid.UUID
 	BuyerID    int64
 	ProductID  uuid.UUID
-}
-
-type RestockTargeted struct {
-	OccurredAt  time.Time
-	EventID     uuid.UUID
-	BuyerID     int64
-	ProductID   uuid.UUID
-	SKUID       uuid.UUID
-	ProductName string
-	ImageKey    string
-}
-
-type FanOutInput struct {
-	ProductID   uuid.UUID
-	SKUID       uuid.UUID
-	Limit       int32
-	ProductName string
-	ImageKey    string
-	OccurredAt  time.Time
 }
 
 type BuyerDeleted struct {

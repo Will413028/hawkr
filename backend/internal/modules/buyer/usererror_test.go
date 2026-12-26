@@ -5,7 +5,6 @@ import (
 	"errors"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -32,12 +31,6 @@ func TestBlockingYourselfAnswersInTheRequestLocale(t *testing.T) {
 	}
 }
 
-type untouchedSKUs struct{}
-
-func (untouchedSKUs) LockForSubscription(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
-	return false, nil
-}
-
 func unbackedModule() *Module {
-	return New(Deps{DB: &db.DB{}, Events: events.NewBus(), Media: &media.Module{}, SKUs: untouchedSKUs{}, Jobs: jobs.NewDiscard(), Now: time.Now})
+	return New(Deps{DB: &db.DB{}, Events: events.NewBus(), Media: &media.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now})
 }

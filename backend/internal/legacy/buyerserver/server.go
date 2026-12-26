@@ -14,21 +14,23 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/buyer/buyerconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/legacymsg"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
 )
 
 type Server struct {
 	buyerconnect.UnimplementedBuyerServiceHandler
-	buyer *buyer.Module
-	now   func() time.Time
-	log   *slog.Logger
+	buyer   *buyer.Module
+	catalog *catalog.Module
+	now     func() time.Time
+	log     *slog.Logger
 }
 
 var _ buyerconnect.BuyerServiceHandler = (*Server)(nil)
 
-func New(b *buyer.Module) *Server {
-	return &Server{buyer: b, now: time.Now, log: slog.Default()}
+func New(b *buyer.Module, c *catalog.Module) *Server {
+	return &Server{buyer: b, catalog: c, now: time.Now, log: slog.Default()}
 }
 
 func (s *Server) logger() *slog.Logger {

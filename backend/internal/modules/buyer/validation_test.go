@@ -17,28 +17,12 @@ func TestNilUUIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 	ctx := context.Background()
 	nilID := uuid.UUID{}
 	for name, check := range map[string]func() error{
-		"add favorite":      func() error { return module.AddFavorite(ctx, 1, nilID) },
-		"remove favorite":   func() error { return module.RemoveFavorite(ctx, 1, nilID) },
-		"check favorite":    func() error { _, err := module.CheckFavorite(ctx, 1, nilID); return err },
-		"record visit":      func() error { return module.RecordVisit(ctx, 1, nilID) },
-		"subscribe product": func() error { return module.SubscribeRestock(ctx, 1, nilID, validUUID) },
-		"subscribe sku":     func() error { return module.SubscribeRestock(ctx, 1, validUUID, nilID) },
-		"unsubscribe":       func() error { return module.UnsubscribeRestock(ctx, 1, nilID) },
-		"purge":             func() error { return module.PurgeRestockSKUs(ctx, []uuid.UUID{validUUID, nilID}) },
-		"fanout product": func() error {
-			_, _, err := module.FanOut(ctx, FanOutInput{SKUID: validUUID, Limit: 100, OccurredAt: time.Now()})
-			return err
-		},
-		"fanout sku": func() error {
-			_, _, err := module.FanOut(ctx, FanOutInput{ProductID: validUUID, Limit: 100, OccurredAt: time.Now()})
-			return err
-		},
+		"add favorite":    func() error { return module.AddFavorite(ctx, 1, nilID) },
+		"remove favorite": func() error { return module.RemoveFavorite(ctx, 1, nilID) },
+		"check favorite":  func() error { _, err := module.CheckFavorite(ctx, 1, nilID); return err },
+		"record visit":    func() error { return module.RecordVisit(ctx, 1, nilID) },
 		"favorite list": func() error {
 			_, err := module.ListFavorites(ctx, ProductListInput{BuyerID: 1, After: &ProductCursor{Time: time.Now()}})
-			return err
-		},
-		"restock list": func() error {
-			_, err := module.ListRestock(ctx, RestockListInput{BuyerID: 1, After: &RestockCursor{Time: time.Now()}})
 			return err
 		},
 	} {
@@ -70,8 +54,6 @@ func TestInvalidIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 			"unfollow buyer":        func() error { return module.Unfollow(ctx, invalidID, 1) },
 			"unfollow store":        func() error { return module.Unfollow(ctx, 1, invalidID) },
 			"check follow":          func() error { _, err := module.CheckFollow(ctx, 1, invalidID); return err },
-			"unsubscribe buyer":     func() error { return module.UnsubscribeRestock(ctx, invalidID, validUUID) },
-			"subscribe buyer":       func() error { return module.SubscribeRestock(ctx, invalidID, validUUID, validUUID) },
 			"clear visits":          func() error { return module.ClearVisits(ctx, invalidID) },
 			"subscriber counts":     func() error { _, err := module.SubscriberCounts(ctx, []int64{invalidID}); return err },
 			"subscriber stats": func() error {
@@ -143,7 +125,6 @@ func TestUUIDBatchBoundariesRejectedBeforeDatabaseAccess(t *testing.T) {
 	for _, ids := range [][]uuid.UUID{{validUUID, {}}, oversized} {
 		for name, check := range map[string]func() error{
 			"favorites": func() error { _, err := module.BatchCheckFavorites(ctx, 1, ids); return err },
-			"restock":   func() error { _, err := module.BatchCheckRestock(ctx, 1, ids); return err },
 		} {
 			t.Run(name, func(t *testing.T) {
 				if err := check(); apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -151,23 +132,5 @@ func TestUUIDBatchBoundariesRejectedBeforeDatabaseAccess(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-func TestFanOutLimitRejectedBeforeDatabaseAccess(t *testing.T) {
-	module := unbackedModule()
-	for _, limit := range []int32{-1, 0, MaxBatchSize + 1} {
-		_, more, err := module.FanOut(context.Background(), FanOutInput{ProductID: validUUID, SKUID: validUUID, Limit: limit, OccurredAt: time.Now()})
-		if more || apperr.KindOf(err) != apperr.KindInvalidInput {
-			t.Fatalf("limit %d: more=%v err=%v", limit, more, err)
-		}
-	}
-}
-
-func TestFanOutRejectsZeroOccurrenceTime(t *testing.T) {
-	module := unbackedModule()
-	_, more, err := module.FanOut(context.Background(), FanOutInput{ProductID: validUUID, SKUID: validUUID, Limit: 100, ProductName: "蘋果"})
-	if more || apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Fatalf("zero occurred_at: more=%v err=%v", more, err)
 	}
 }

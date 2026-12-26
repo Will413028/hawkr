@@ -150,7 +150,7 @@ func setup(t *testing.T) *fixture {
 	bus := events.NewBus()
 	now := func() time.Time { return epoch.Add(time.Duration(tick.Add(1)) * time.Second) }
 	owners := sellerfixture.NewProviders(t, d, now, slog.New(slog.DiscardHandler))
-	owner := buyer.New(buyer.Deps{SKUs: partyfixture.SKUs{}, DB: d, Events: bus, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Media: owners.Media, Jobs: owners.Jobs})
+	owner := buyer.New(buyer.Deps{DB: d, Events: bus, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Media: owners.Media, Jobs: owners.Jobs})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := sellerfixture.NewIdentity(d, bus, jobs.NewDiscard(), now, log)
 	sl := seller.New(seller.Deps{Calendar: bizcalendar.New(d, adminaudit.New(d, now)), ContentMatch: contentmatch.New(d, now, uuid.NewV7), KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: noProducts{}, Now: now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})

@@ -1,8 +1,6 @@
 package model
 
 import (
-	"context"
-	"time"
 	"uuid"
 )
 
@@ -12,23 +10,6 @@ type SalesItem struct {
 }
 
 const MaxSalesItems = 1000
-
-type RestockedSKU struct {
-	ProductID  uuid.UUID
-	SKUID      uuid.UUID
-	StoreID    int64
-	Name       string
-	ImageKey   string
-	OccurredAt time.Time
-}
-
-type RestockNotifier interface {
-	NotifyRestocked(ctx context.Context, sku RestockedSKU) error
-
-	PurgeSKUSubscriptions(ctx context.Context, skuIDs []uuid.UUID) error
-
-	SubscribedSKUs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
-}
 
 const MaxBatchIDs = 200
 

@@ -120,7 +120,15 @@ type (
 
 	Rating = model.Rating
 
-	RestockedSKU = model.RestockedSKU
+	RestockTargeted = model.RestockTargeted
+
+	RestockCursor = model.RestockCursor
+
+	RestockListInput = model.RestockListInput
+
+	Restock = model.Restock
+
+	RestockPage = model.RestockPage
 
 	SkuSnapshot               = model.SkuSnapshot
 	Purchase                  = model.Purchase
@@ -294,8 +302,9 @@ type ports struct {
 	MatchCandidates         screen.CandidateSource
 	AssessRepost            func(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
 
-	Restock model.RestockNotifier
-	Logger  *slog.Logger
+	BuyerAccounts  func(context.Context, []int64) (map[int64]int64, error)
+	BuyerNotClosed func(context.Context, int64) error
+	Logger         *slog.Logger
 }
 
 type Module struct {
@@ -322,7 +331,11 @@ func portsOf(d Deps) ports {
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, NewID: d.NewID, Now: d.Now, Logger: d.Logger, StoreAccounts: seller.AccountLookup(d.DB),
 		Media: d.Media, Fingerprints: d.Media,
 		ContentMatch: d.ContentMatch, MatchCandidates: d.ContentMatch,
-		Restock:      restockFanOut{buyer: d.Buyer},
+		BuyerAccounts: buyer.AccountLookup(d.DB),
+		BuyerNotClosed: func(ctx context.Context, buyerID int64) error {
+			_, err := d.Buyer.ProfileByBuyerID(ctx, buyerID)
+			return err
+		},
 		StoreAccount: stores.accountID, HasActiveMeasure: stores.hasActive, HasOpenMatchReview: stores.hasOpenReview,
 		StoreCurrency: d.Seller.StoreCurrency, LockStoreNotRetired: d.Seller.LockNotRetired,
 		ShippingFeeConfigured: d.Seller.ShippingFeeConfigured, ShippingProfileInStore: d.Seller.ShippingProfileInStore,
@@ -332,8 +345,11 @@ func portsOf(d Deps) ports {
 }
 
 func newModule(d ports) *Module {
-	if d.Restock == nil {
-		panic("catalog：Restock 是必要的")
+	if d.BuyerAccounts == nil {
+		panic("catalog：BuyerAccounts 是必要的")
+	}
+	if d.BuyerNotClosed == nil {
+		panic("catalog：BuyerNotClosed 是必要的")
 	}
 	if d.Events == nil {
 		panic("catalog：Events 是必要的")
@@ -363,7 +379,7 @@ func newModule(d ports) *Module {
 		panic("catalog：StoreCurrency 是必要的")
 	}
 	gate := preservation.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)
-	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Notifier: d.Restock})
+	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Events: d.Events, BuyerAccounts: d.BuyerAccounts, BuyerNotClosed: d.BuyerNotClosed})
 	screenJobs := screen.NewEnqueuer(d.Jobs)
 	products := product.New(product.Deps{Gate: gate, DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, HasActiveMeasure: d.HasActiveMeasure, HasOpenReview: d.HasOpenMatchReview, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, Screen: screenJobs.Enqueue, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs})
 	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount, d.StoreAccounts, d.RecordMissingEvidence)
@@ -383,8 +399,32 @@ func newModule(d ports) *Module {
 	}
 }
 
-func (m *Module) LockSKUForSubscription(ctx context.Context, productID, skuID uuid.UUID) (bool, error) {
-	return m.restock.LockSkuForSubscription(ctx, productID, skuID)
+func (m *Module) SubscribeRestock(ctx context.Context, buyerID int64, productID, skuID uuid.UUID) error {
+	return m.restock.Subscribe(ctx, buyerID, productID, skuID)
+}
+
+func (m *Module) UnsubscribeRestock(ctx context.Context, buyerID int64, skuID uuid.UUID) error {
+	return m.restock.Unsubscribe(ctx, buyerID, skuID)
+}
+
+func (m *Module) ListRestock(ctx context.Context, input RestockListInput) (RestockPage, error) {
+	return m.restock.List(ctx, input)
+}
+
+func (m *Module) BatchCheckRestock(ctx context.Context, buyerID int64, productIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return m.restock.BatchCheck(ctx, buyerID, productIDs)
+}
+
+func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) error {
+	return m.restock.EnqueueBuyerPurge(ctx, e.BuyerID)
+}
+
+func (m *Module) PurgeRestockBuyer(ctx context.Context, buyerID int64) error {
+	return m.restock.PurgeBuyer(ctx, buyerID)
+}
+
+func (m *Module) SweepRestockBuyerPurge(ctx context.Context) (int, error) {
+	return m.restock.SweepBuyerPurge(ctx)
 }
 
 func (m *Module) AddWorkers(workers *river.Workers) {

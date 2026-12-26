@@ -284,7 +284,7 @@ func setup(t *testing.T) *fixture {
 			f.s2 = store.StoreID
 		}
 	}
-	f.buyers.owner = buyer.New(buyer.Deps{SKUs: partyfixture.SKUs{}, DB: database, Events: f.bus, Now: f.clock, Logger: logger, Jobs: owners.Jobs, Media: f.media})
+	f.buyers.owner = buyer.New(buyer.Deps{DB: database, Events: f.bus, Now: f.clock, Logger: logger, Jobs: owners.Jobs, Media: f.media})
 	ports := im.PortsOf(im.Deps{DB: database, Events: f.bus, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
 	ports.Jobs, ports.Media, ports.Buyers, ports.Stores, ports.Orders, ports.Parties = f.jobs, f.media, f.buyers, f.stores, f.orders, partyfixture.DB(database)
 	f.m = im.NewForTest(ports)

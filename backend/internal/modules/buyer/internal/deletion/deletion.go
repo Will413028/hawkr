@@ -207,9 +207,6 @@ func (service *Service) Erase(ctx context.Context, buyerID int64) error {
 		if _, err := queries.ClearVisit(ctx, buyerID); err != nil {
 			return err
 		}
-		if err := queries.CancelRestock(ctx, buyerID); err != nil {
-			return err
-		}
 		if err := service.retireAvatar(ctx, current); err != nil {
 			return err
 		}

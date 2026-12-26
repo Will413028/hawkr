@@ -33,7 +33,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -150,7 +149,7 @@ func setupWith(t *testing.T, extra ...migrate.Module) *fixture {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	owners := sellerfixture.NewProviders(t, d, time.Now, log)
-	b := buyer.New(buyer.Deps{SKUs: partyfixture.SKUs{}, DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
+	b := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log, Media: owners.Media, Jobs: owners.Jobs})
 	events.Subscribe(bus, b.OnAccountErasable)
 	kycMAC := sealtest.MAC(t)
 	orders := &testOrders{}

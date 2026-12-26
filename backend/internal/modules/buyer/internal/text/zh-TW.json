@@ -61,10 +61,6 @@
     "buyer.receiver_phone_invalid": {
       "message": "收件人電話不合法",
       "description": "地址簿的收件人電話格式不合。"
-    },
-    "buyer.sku_not_found": {
-      "message": "找不到商品規格",
-      "description": "到貨通知的商品規格不存在。"
     }
   }
 }

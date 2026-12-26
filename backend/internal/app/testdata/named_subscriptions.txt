@@ -4,6 +4,7 @@ internal/modules/buyer/internal/model.BuyerDeleted review.buyer_deleted
 internal/modules/buyer/internal/model.BuyerDeletionRequested review.buyer_deletion_requested
 internal/modules/buyer/internal/model.BuyerErasable assistant.buyer_erasable
 internal/modules/buyer/internal/model.BuyerErasable cart.buyer_erasable
+internal/modules/buyer/internal/model.BuyerErasable catalog.buyer_erasable
 internal/modules/buyer/internal/model.BuyerErasable coupon.buyer_erasable
 internal/modules/buyer/internal/model.BuyerErasable crm.buyer_erasable
 internal/modules/buyer/internal/model.BuyerErasable im.buyer_erasable

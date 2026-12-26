@@ -486,9 +486,6 @@ ORDER BY id
 LIMIT sqlc.arg(max_rows)
 FOR UPDATE;
 
--- name: ListLiveSkuIDsOfProducts :many
-SELECT id FROM catalog.product_skus WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[]) AND deleted_at IS NULL ORDER BY id;
-
 -- name: SoftDeleteLiveSkusOfProducts :exec
 UPDATE catalog.product_skus SET deleted_at = sqlc.arg(now), updated_at = sqlc.arg(now) WHERE product_id = ANY(sqlc.arg(product_ids)::uuid[]) AND deleted_at IS NULL;
 

@@ -172,6 +172,15 @@ CREATE TABLE catalog.sales_orders (
     CONSTRAINT sales_orders_no_check CHECK (char_length(order_no) >= 1 AND char_length(order_no) <= 200)
 );
 
+CREATE TABLE catalog.restock_subscriptions (
+    buyer_id   BIGINT NOT NULL,
+    sku_id     UUID NOT NULL REFERENCES catalog.product_skus (id),
+    product_id UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (buyer_id, sku_id)
+);
+CREATE INDEX restock_subscriptions_sku ON catalog.restock_subscriptions (sku_id, buyer_id);
+
 CREATE TABLE catalog.restock_queue (
     sku_id        UUID        PRIMARY KEY,
     seq           BIGINT      NOT NULL DEFAULT 1,

@@ -37,24 +37,6 @@
    "why": "到達最多次數時沒有設 failed_at"
   },
   {
-   "id": "purge-job-enqueued-outside-the-delete-tx",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/restock/restock.go",
-   "old": "s.d.Jobs.Enqueue(ctx, PurgeSKUArgs{SkuID: id}, &opts)",
-   "new": "s.d.Jobs.Enqueue(context.Background(), PurgeSKUArgs{SkuID: id}, &opts)",
-   "test": "internal/modules/catalog ^TestDeletingAProductOrSkuEnqueuesAPurgeJobInTheDeleteTransaction$",
-   "why": "清訂閱 job 在刪除的 transaction 之外插入，回滾後仍留下 job"
-  },
-  {
-   "id": "purge-job-not-enqueued",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/restock/restock.go",
-   "old": "s.d.Jobs.Enqueue(ctx, PurgeSKUArgs{SkuID: id}, &opts)",
-   "new": "func() error { _, _ = id, opts; return nil }()",
-   "test": "internal/modules/catalog ^TestDeletingAProductOrSkuEnqueuesAPurgeJobInTheDeleteTransaction$",
-   "why": "刪除商品或 SKU 時沒有排清訂閱 job"
-  },
-  {
    "id": "restock-claim-ignores-live-lease",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
@@ -71,24 +53,6 @@
    "new": "\n",
    "test": "internal/modules/review ^TestStaleLeaseOwnerCannotFinishOrFailTheRow$",
    "why": "評分佇列認領不檢查租約"
-  },
-  {
-   "id": "sku-guard-does-not-lock",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
-   "old": "AND s.deleted_at IS NULL\nFOR SHARE",
-   "new": "AND s.deleted_at IS NULL\n",
-   "test": "internal/app ^(TestSubscribeHoldingTheSKULockBlocksTheDeleteAndThePurgeThenRemovesTheSubscription|TestSubscribeAfterTheDeleteCommitsIsRejectedAndLeavesNoSubscription)$",
-   "why": "SKU 守衛只是普通 SELECT，不鎖列，與刪除不互斥"
-  },
-  {
-   "id": "sku-guard-skipped",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/buyer/internal/restock/restock.go",
-   "old": "found, err := service.deps.SKUs.LockForSubscription(ctx, productID, skuID)",
-   "new": "found, err := true, error(nil)",
-   "test": "internal/app ^TestSubscribeAfterTheDeleteCommitsIsRejectedAndLeavesNoSubscription$",
-   "why": "買家訂閱略過 SKU 守衛，已刪的 SKU 仍可訂閱"
   },
   {
    "id": "workqueue-finish-outside-handler-tx",

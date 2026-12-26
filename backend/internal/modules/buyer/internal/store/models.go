@@ -61,13 +61,6 @@ type BuyerFavorite struct {
 	CreatedAt time.Time
 }
 
-type BuyerRestockSubscription struct {
-	BuyerID   int64
-	SkuID     uuid.UUID
-	ProductID uuid.UUID
-	CreatedAt time.Time
-}
-
 type BuyerSellerSubscription struct {
 	BuyerID   int64
 	StoreID   int64

@@ -8,6 +8,10 @@
       "message": "上架中的商品至少要有一張主圖",
       "description": "商品要上架或維持上架，但主圖庫沒有任何一張圖。"
     },
+    "sku.not_found": {
+      "message": "找不到商品規格",
+      "description": "到貨通知的商品規格不存在。"
+    },
     "stock.below_zero": {
       "message": "調整後的庫存不得小於 0",
       "description": "賣家增減庫存的結果會小於 0。"

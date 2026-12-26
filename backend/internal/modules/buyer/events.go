@@ -10,10 +10,6 @@ type SellerFollowed = model.SellerFollowed
 
 type ProductViewed = model.ProductViewed
 
-type RestockTargeted = model.RestockTargeted
-
-type FanOutInput = model.FanOutInput
-
 type BuyerDeleted = model.BuyerDeleted
 
 type BuyerErasable = model.BuyerErasable

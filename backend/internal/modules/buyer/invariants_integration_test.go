@@ -7,13 +7,11 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 func TestProfilePartialUpdateAndPendingWrites(t *testing.T) {
@@ -78,8 +76,6 @@ func TestProfilePartialUpdateAndPendingWrites(t *testing.T) {
 	must(t, fixture.module.DeleteAddress(ctx, buyer.BuyerID, address.AddressID, 0))
 	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(10)))
 	must(t, fixture.module.ClearVisits(ctx, buyer.BuyerID))
-	must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, pid(10), skuOf(10)))
-	must(t, fixture.module.UnsubscribeRestock(ctx, buyer.BuyerID, skuOf(10)))
 	current, err := fixture.module.Profile(ctx, buyer.AccountID)
 	must(t, err)
 	token, _ := stageAvatar(t, fixture, buyer.AccountID)
@@ -207,7 +203,6 @@ func TestCloseForDeletionEffects(t *testing.T) {
 	fixture := setup(t)
 	ctx := context.Background()
 	buyer := profile(t, fixture, 1)
-	must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, pid(10), skuOf(10)))
 	var deleted []BuyerDeleted
 	events.Subscribe(fixture.bus, func(_ context.Context, event BuyerDeleted) error {
 		deleted = append(deleted, event)
@@ -218,39 +213,6 @@ func TestCloseForDeletionEffects(t *testing.T) {
 	}
 	if len(deleted) != 1 || deleted[0].BuyerID != buyer.BuyerID || !deleted[0].OccurredAt.Equal(fixture.now) {
 		t.Fatal(deleted)
-	}
-	subscriptions := func() int64 {
-		return count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions WHERE buyer_id=$1", buyer.BuyerID)
-	}
-	if subscriptions() != 1 {
-		t.Fatal("closing must keep the subscription until the account is erasable")
-	}
-	targeted := 0
-	events.Subscribe(fixture.bus, func(context.Context, RestockTargeted) error {
-		targeted++
-		return nil
-	})
-	_, _, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: pid(10), SKUID: skuOf(10), Limit: 10, OccurredAt: fixture.now})
-	must(t, err)
-	listed, err := fixture.module.ListRestock(ctx, RestockListInput{BuyerID: buyer.BuyerID})
-	must(t, err)
-	if targeted != 0 || len(listed.Items) != 0 || subscriptions() != 1 {
-		t.Fatalf("a closed buyer must not be notified or listed: targeted=%d listed=%v", targeted, listed)
-	}
-	must(t, fixture.module.EraseBuyer(ctx, buyer.BuyerID))
-	if subscriptions() != 1 {
-		t.Fatal("a deactivated buyer who is not yet erasable keeps the subscription")
-	}
-	release(t, fixture, buyer)
-	hold := holdAccount(t, fixture, buyer.AccountID)
-	must(t, fixture.module.EraseBuyer(ctx, buyer.BuyerID))
-	if subscriptions() != 1 {
-		t.Fatal("a hold placed after the release keeps the subscription")
-	}
-	hold()
-	must(t, fixture.module.EraseBuyer(ctx, buyer.BuyerID))
-	if subscriptions() != 0 {
-		t.Fatal("erasing a released buyer removes the subscription")
 	}
 }
 
@@ -276,10 +238,6 @@ func TestEventsUseInjectedOccurrenceTime(t *testing.T) {
 		timestamps["product.viewed"] = event.OccurredAt
 		return nil
 	})
-	events.Subscribe(fixture.bus, func(_ context.Context, event RestockTargeted) error {
-		timestamps["restock.targeted"] = event.OccurredAt
-		return nil
-	})
 	events.Subscribe(fixture.bus, func(_ context.Context, event BuyerDeleted) error {
 		timestamps["buyer.deleted"] = event.OccurredAt
 		return nil
@@ -287,31 +245,10 @@ func TestEventsUseInjectedOccurrenceTime(t *testing.T) {
 	must(t, fixture.module.AddFavorite(ctx, buyer.BuyerID, pid(10)))
 	must(t, fixture.module.Follow(ctx, buyer.BuyerID, 20))
 	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(10)))
-	must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, pid(10), skuOf(10)))
-	{
-		_, _, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: pid(10), SKUID: skuOf(10), Limit: 100, OccurredAt: fixture.now})
-		must(t, err)
-	}
 	must(t, fixture.module.CloseForDeletion(ctx, buyer.BuyerID))
-	for _, name := range []string{"favorite.added", "favorite.removed", "seller.followed", "product.viewed", "restock.targeted", "buyer.deleted"} {
+	for _, name := range []string{"favorite.added", "favorite.removed", "seller.followed", "product.viewed", "buyer.deleted"} {
 		if !timestamps[name].Equal(fixture.now) {
 			t.Errorf("%s occurred at %s, want %s", name, timestamps[name], fixture.now)
 		}
-	}
-}
-
-func holdAccount(t *testing.T, fixture *fixture, accountID int64) (lift func()) {
-	t.Helper()
-	ctx := context.Background()
-	registry := preservation.New(fixture.database, time.Now)
-	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
-	must(t, fixture.database.InTx(ctx, func(ctx context.Context) error {
-		return registry.PlaceSubject(ctx, preservation.Account(accountID), holder, preservation.Indefinite())
-	}))
-	return func() {
-		t.Helper()
-		must(t, fixture.database.InTx(ctx, func(ctx context.Context) error {
-			return registry.Release(ctx, preservation.OwnerIdentity, holder)
-		}))
 	}
 }

@@ -113,13 +113,3 @@ CREATE TABLE buyer.blocked_stores (
     CONSTRAINT blocked_stores_store_id_check CHECK (store_id > 0)
 );
 CREATE INDEX blocked_stores_store ON buyer.blocked_stores (store_id, blocker_buyer_id);
-
-CREATE TABLE buyer.restock_subscriptions (
-    buyer_id   BIGINT NOT NULL REFERENCES buyer.buyers (buyer_id),
-    sku_id     UUID NOT NULL,
-    product_id UUID NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (buyer_id, sku_id)
-);
-CREATE INDEX restock_sku ON buyer.restock_subscriptions (sku_id, buyer_id);
-

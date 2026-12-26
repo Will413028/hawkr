@@ -120,11 +120,3 @@ func BuyerReceiverPhoneInvalid(l uitext.Locale) uitext.Message {
 	}
 	return uitext.CatalogMessage("buyer.buyer.receiver_phone_invalid", uitext.ZhTW, "收件人電話不合法")
 }
-
-func BuyerSkuNotFound(l uitext.Locale) uitext.Message {
-	switch l {
-	case uitext.EN:
-		return uitext.CatalogMessage("buyer.buyer.sku_not_found", uitext.EN, "This product option could not be found.")
-	}
-	return uitext.CatalogMessage("buyer.buyer.sku_not_found", uitext.ZhTW, "找不到商品規格")
-}

@@ -201,7 +201,7 @@ func setup(t *testing.T) *fixture {
 	if _, err := d.Pool().Exec(ctx, `ALTER TABLE buyer.buyers ALTER COLUMN buyer_id RESTART WITH 5000`); err != nil {
 		t.Fatal(err)
 	}
-	m := buyer.New(buyer.Deps{Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, SKUs: foundSKUs{}, Now: time.Now, Logger: log})
+	m := buyer.New(buyer.Deps{Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
 	events.Subscribe(bus, m.OnAccountCreated)
 	_, buyerToken, err := id.DevNewSession(ctx)
 	if err != nil {
@@ -222,7 +222,7 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	sellerModule := stack.Seller
-	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Social: &social.Module{}, Ready: d.Ping, Buyer: m, Seller: sellerModule, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, BuyerPorts: httpbuyer.Ports{Products: s, Skus: s, Stores: stores, Orders: s, CRM: s}, Deletion: stack.Offboarding, Identity: id, Delegation: stack.Delegation, Images: images, Logger: log})
+	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Social: &social.Module{}, Ready: d.Ping, Buyer: m, Seller: sellerModule, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, BuyerPorts: httpbuyer.Ports{Products: s, Skus: s, Stores: stores, Orders: s, CRM: s, Restocks: stack.Catalog}, Deletion: stack.Offboarding, Identity: id, Delegation: stack.Delegation, Images: images, Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -572,6 +572,7 @@ func TestConnectPendingAndProductCards(t *testing.T) {
 	}
 	sku9 := uuid.MustParse("0190a000-0000-7000-8000-0000000000a9")
 	f.source.skus[sku9] = httpbuyer.RestockSku{ProductID: product9}
+	httpapitest.SeedSKU(t, f.db, product9, sku9)
 	_, err = f.app.SubscribeRestock(ctx, connect.NewRequest(&pb.SubscribeRestockRequest{ProductId: product9.String(), SkuId: sku9.String()}))
 	if err != nil {
 		t.Fatal(err)
@@ -624,6 +625,7 @@ func TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock(t *testing.T) 
 	f.source.skus[inStock] = httpbuyer.RestockSku{ProductID: product9, Availability: catalogmod.AvailabilityInStock}
 	f.source.skus[discontinued] = httpbuyer.RestockSku{ProductID: product9, Availability: catalogmod.AvailabilityDiscontinued}
 	f.source.skus[otherProduct] = httpbuyer.RestockSku{ProductID: product10}
+	httpapitest.SeedSKU(t, f.db, product9, soldOut)
 	subscribe := func(productID, skuID uuid.UUID) error {
 		_, err := f.app.SubscribeRestock(ctx, connect.NewRequest(&pb.SubscribeRestockRequest{ProductId: productID.String(), SkuId: skuID.String()}))
 		return err
@@ -632,7 +634,7 @@ func TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock(t *testing.T) 
 	wantCode(t, subscribe(product9, discontinued), connect.CodeFailedPrecondition, "RESTOCK_PRODUCT_DISCONTINUED")
 	wantCode(t, subscribe(product9, uuid.MustParse("0190a000-0000-7000-8000-0000000000ff")), connect.CodeNotFound, "")
 	wantCode(t, subscribe(product9, otherProduct), connect.CodeNotFound, "")
-	if n := f.rows(t, "SELECT count(*) FROM buyer.restock_subscriptions"); n != 0 {
+	if n := f.rows(t, "SELECT count(*) FROM catalog.restock_subscriptions"); n != 0 {
 		t.Fatalf("rejected subscriptions wrote %d rows", n)
 	}
 	for range 2 {
@@ -640,7 +642,7 @@ func TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock(t *testing.T) 
 			t.Fatal(err)
 		}
 	}
-	if n := f.rows(t, "SELECT count(*) FROM buyer.restock_subscriptions WHERE sku_id = $1 AND product_id = $2", soldOut, product9); n != 1 {
+	if n := f.rows(t, "SELECT count(*) FROM catalog.restock_subscriptions WHERE sku_id = $1 AND product_id = $2", soldOut, product9); n != 1 {
 		t.Fatalf("subscription rows=%d, want 1", n)
 	}
 	list, err := f.app.ListRestockSubscriptions(ctx, connect.NewRequest(&pb.ListRestockSubscriptionsRequest{}))
@@ -650,7 +652,7 @@ func TestConnectRestockSubscriptionIsPerSKUAndRejectedWhenInStock(t *testing.T) 
 	if _, err := f.app.UnsubscribeRestock(ctx, connect.NewRequest(&pb.UnsubscribeRestockRequest{SkuId: soldOut.String()})); err != nil {
 		t.Fatal(err)
 	}
-	if n := f.rows(t, "SELECT count(*) FROM buyer.restock_subscriptions"); n != 0 {
+	if n := f.rows(t, "SELECT count(*) FROM catalog.restock_subscriptions"); n != 0 {
 		t.Fatalf("unsubscribe left %d rows", n)
 	}
 }
@@ -802,10 +804,4 @@ func TestFollowStoreRejectsAStoreThatIsNotPubliclyExposable(t *testing.T) {
 	if err != nil || len(follows.Msg.GetFollows()) != 0 {
 		t.Fatalf("follows=%v err=%v", follows, err)
 	}
-}
-
-type foundSKUs struct{}
-
-func (foundSKUs) LockForSubscription(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
-	return true, nil
 }

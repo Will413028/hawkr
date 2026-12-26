@@ -56,6 +56,7 @@ func newCatalogBuyerFixture(t *testing.T) *catalogBuyerFixture {
 	subscribeBuyerLifecycle(bus, f.buyers)
 	f.catalog, f.media, f.jobs = m.Catalog, m.Media, m.Jobs
 	subscribeCatalogFavorites(bus, f.catalog)
+	subscribeCatalogBuyerErasure(bus, f.catalog)
 	f.storeID = f.seedExposableStore()
 	return f
 }
@@ -198,7 +199,7 @@ func (f *catalogBuyerFixture) favoriteCount(ctx context.Context, product uuid.UU
 func (f *catalogBuyerFixture) subscriptions(ctx context.Context, sku uuid.UUID) int64 {
 	f.t.Helper()
 	var n int64
-	if err := f.d.Pool().QueryRow(ctx, `SELECT count(*) FROM buyer.restock_subscriptions WHERE sku_id = $1`, sku).Scan(&n); err != nil {
+	if err := f.d.Pool().QueryRow(ctx, `SELECT count(*) FROM catalog.restock_subscriptions WHERE sku_id = $1`, sku).Scan(&n); err != nil {
 		f.t.Fatal(err)
 	}
 	return n
@@ -270,12 +271,12 @@ func TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions(t *testing.T) {
 		buyer int64
 		sku   uuid.UUID
 	}{{first, skuA}, {first, skuB}, {second, skuB}} {
-		if err := f.buyers.SubscribeRestock(ctx, sub.buyer, product.ID, sub.sku); err != nil {
+		if err := f.catalog.SubscribeRestock(ctx, sub.buyer, product.ID, sub.sku); err != nil {
 			t.Fatal(err)
 		}
 	}
-	var targeted []buyer.RestockTargeted
-	events.Subscribe(f.bus, func(_ context.Context, e buyer.RestockTargeted) error {
+	var targeted []catalog.RestockTargeted
+	events.Subscribe(f.bus, func(_ context.Context, e catalog.RestockTargeted) error {
 		targeted = append(targeted, e)
 		return nil
 	})
@@ -313,7 +314,9 @@ func TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions(t *testing.T) {
 	if err := f.catalog.DeleteProduct(ctx, f.storeID, product.ID, 0, nil); err != nil {
 		t.Fatal(err)
 	}
-	f.runWorkersUntil(ctx, func() bool { return f.subscriptions(ctx, skuB) == 0 })
+	if swept, err := f.catalog.SweepDeletedSKUs(ctx); err != nil || swept != 2 {
+		t.Fatalf("swept=%d err=%v", swept, err)
+	}
 	if f.subscriptions(ctx, skuB) != 0 || len(targeted) != 1 {
 		t.Fatalf("after purge: B=%d targeted=%d, want 0 subscriptions and no new notification", f.subscriptions(ctx, skuB), len(targeted))
 	}
@@ -417,56 +420,7 @@ func (f *catalogBuyerFixture) waitForLockWaiter() {
 	}
 }
 
-func TestSubscribeHoldingTheSKULockBlocksTheDeleteAndThePurgeThenRemovesTheSubscription(t *testing.T) {
-	ctx := context.Background()
-	f := newCatalogBuyerFixture(t)
-	buyerID := f.newBuyer(ctx)
-	product := f.product(ctx, 0)
-	sku := product.Skus[0].ID
-
-	locked, release := make(chan struct{}), make(chan struct{})
-	releaseOnce := sync.OnceFunc(func() { close(release) })
-	defer releaseOnce()
-	subscribed := make(chan error, 1)
-	go func() {
-		subscribed <- f.d.InTx(ctx, func(ctx context.Context) error {
-			if err := f.buyers.SubscribeRestock(ctx, buyerID, product.ID, sku); err != nil {
-				return err
-			}
-			close(locked)
-			<-release
-			return nil
-		})
-	}()
-	select {
-	case <-locked:
-	case err := <-subscribed:
-		t.Fatalf("subscribe ended before it held the lock: %v", err)
-	}
-
-	deleted := make(chan error, 1)
-	go func() { deleted <- f.catalog.DeleteProduct(ctx, f.storeID, product.ID, 0, nil) }()
-	f.waitForLockWaiter()
-	select {
-	case err := <-deleted:
-		t.Fatalf("the delete finished while the subscribe held the SKU lock: %v", err)
-	default:
-	}
-	releaseOnce()
-	if err := <-subscribed; err != nil {
-		t.Fatal(err)
-	}
-	if err := <-deleted; err != nil {
-		t.Fatal(err)
-	}
-	if got := f.subscriptions(ctx, sku); got != 1 {
-		t.Fatalf("the subscription committed before the delete is purged only afterwards, got %d", got)
-	}
-
-	f.runWorkersUntil(ctx, func() bool { return f.subscriptions(ctx, sku) == 0 })
-}
-
-func TestSubscribeAfterTheDeleteCommitsIsRejectedAndLeavesNoSubscription(t *testing.T) {
+func TestASubscriptionThatRacesTheSKUDeleteIsHiddenAndSwept(t *testing.T) {
 	ctx := context.Background()
 	f := newCatalogBuyerFixture(t)
 	buyerID := f.newBuyer(ctx)
@@ -494,21 +448,44 @@ func TestSubscribeAfterTheDeleteCommitsIsRejectedAndLeavesNoSubscription(t *test
 	}
 
 	subscribed := make(chan error, 1)
-	go func() { subscribed <- f.buyers.SubscribeRestock(ctx, buyerID, product.ID, sku) }()
+	go func() { subscribed <- f.catalog.SubscribeRestock(ctx, buyerID, product.ID, sku) }()
 	f.waitForLockWaiter()
-	select {
-	case err := <-subscribed:
-		t.Fatalf("the subscribe finished while the delete held the SKU row: %v", err)
-	default:
-	}
 	releaseOnce()
 	if err := <-deleted; err != nil {
 		t.Fatal(err)
 	}
-	if err := <-subscribed; apperr.KindOf(err) != apperr.KindNotFound {
-		t.Fatalf("subscribe after the delete committed = %v, want not found", err)
+	if err := <-subscribed; err != nil {
+		t.Fatal(err)
 	}
-	if got := f.subscriptions(ctx, sku); got != 0 {
-		t.Fatalf("a rejected subscribe leaves no row, got %d", got)
+	page, err := f.catalog.ListRestock(ctx, catalog.RestockListInput{BuyerID: buyerID})
+	if err != nil || len(page.Items) != 0 || f.subscriptions(ctx, sku) != 1 {
+		t.Fatalf("the left-over row is hidden before the sweep: items=%+v err=%v rows=%d", page.Items, err, f.subscriptions(ctx, sku))
 	}
+	if swept, err := f.catalog.SweepDeletedSKUs(ctx); err != nil || swept != 1 || f.subscriptions(ctx, sku) != 0 {
+		t.Fatalf("swept=%d err=%v rows=%d", swept, err, f.subscriptions(ctx, sku))
+	}
+}
+
+func TestReleasingADeletedBuyerPurgesTheirRestockSubscriptions(t *testing.T) {
+	ctx := context.Background()
+	f := newCatalogBuyerFixture(t)
+	buyerID := f.newBuyer(ctx)
+	product := f.product(ctx, 0)
+	sku := product.Skus[0].ID
+	if err := f.catalog.SubscribeRestock(ctx, buyerID, product.ID, sku); err != nil {
+		t.Fatal(err)
+	}
+	profile, err := f.buyers.ProfileByBuyerID(ctx, buyerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.buyers.CloseForDeletion(ctx, buyerID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.d.InTx(ctx, func(ctx context.Context) error {
+		return events.Publish(ctx, f.bus, identity.AccountErasable{AccountID: profile.AccountID, ErasableAt: catalogBuyerNow()})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.runWorkersUntil(ctx, func() bool { return f.subscriptions(ctx, sku) == 0 })
 }

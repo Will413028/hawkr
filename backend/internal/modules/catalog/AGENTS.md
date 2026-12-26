@@ -37,7 +37,7 @@ schema `catalog`，表與欄位以 `db/schema.sql` 為準。讀取模型：無�
 - 公開列表用 visible 版本，單筆頁用 viewable 版本（草稿不可讀）；賣家清單不過濾狀態與曝光。守門：`TestPublicListOnlyActiveProductsOfExposableStores`、`TestArchivedProductPageIsPublicButDraftIsNot`。
 - 購物車 `Active` 與扣庫存（`ErrProductNotPurchasable`）同一個條件，扣減的 `UPDATE` 內再判一次。守門：`TestSuspendedStoreSkuIsNotPurchasableAtCheckout`。
 - SKU 組合、價格區間、etag（`content_version`）、請求冪等、`SetStock`、低庫存、搜尋與列表篩選的不變量在 `internal/product/AGENTS.md`。
-- 補貨通知（D26）：不可買變可買時同 transaction 寫佇列表，週期 worker 在外經 `RestockNotifier` 通知；不變量在 `internal/restock/AGENTS.md`。
+- 補貨訂閱與通知（D26）：不變量在 `internal/restock/AGENTS.md`。
 
 ## 不負責
 

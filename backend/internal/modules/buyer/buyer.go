@@ -19,7 +19,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/membership"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/profile"
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/visit"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -45,7 +44,6 @@ type Deps struct {
 	Events *events.Bus
 
 	Media  *media.Module
-	SKUs   model.SKUs
 	Jobs   *jobs.Client
 	Now    func() time.Time
 	Logger *slog.Logger
@@ -56,7 +54,6 @@ type ports struct {
 	Events *events.Bus
 
 	Media          model.Media
-	SKUs           model.SKUs
 	Jobs           jobs.Enqueuer
 	Now            func() time.Time
 	NicknameNumber func() int
@@ -70,19 +67,18 @@ type Module struct {
 	follow     *follow.Service
 	block      *block.Service
 	visit      *visit.Service
-	restock    *restock.Service
 	membership *membership.Service
 	deletion   *deletion.Service
 	evidence   *evidence.Service
 }
 
 func New(deps Deps) *Module {
-	required.Deps("buyer.New", map[string]bool{"DB": deps.DB == nil, "Events": deps.Events == nil, "Media": deps.Media == nil, "SKUs": deps.SKUs == nil, "Jobs": deps.Jobs == nil, "Now": deps.Now == nil})
+	required.Deps("buyer.New", map[string]bool{"DB": deps.DB == nil, "Events": deps.Events == nil, "Media": deps.Media == nil, "Jobs": deps.Jobs == nil, "Now": deps.Now == nil})
 	return newModule(portsOf(deps))
 }
 
 func portsOf(d Deps) ports {
-	return ports{DB: d.DB, Events: d.Events, Media: d.Media, SKUs: d.SKUs, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger}
+	return ports{DB: d.DB, Events: d.Events, Media: d.Media, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger}
 }
 
 func newModule(deps ports) *Module {
@@ -119,13 +115,10 @@ func newModule(deps ports) *Module {
 		follow:   follow.New(follow.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now}),
 		block:    block.New(block.Deps{DB: deps.DB, Now: deps.Now}),
 		visit:    visit.New(visit.Deps{DB: deps.DB, Events: deps.Events, Now: deps.Now}),
-		restock:  restock.New(restock.Deps{DB: deps.DB, Events: deps.Events, SKUs: deps.SKUs, Buyers: buyers, Now: deps.Now}),
 	}
 }
 
 type Status = model.Status
-
-type SKUs = model.SKUs
 
 type AccountRef = model.AccountRef
 
@@ -171,14 +164,6 @@ type ListInput = model.ListInput
 type Item = model.Item
 
 type Page = model.Page
-
-type RestockCursor = model.RestockCursor
-
-type RestockListInput = model.RestockListInput
-
-type Restock = model.Restock
-
-type RestockPage = model.RestockPage
 
 type SubscribersInput = model.SubscribersInput
 
@@ -330,22 +315,6 @@ func (module *Module) RecordVisit(ctx context.Context, buyerID int64, id uuid.UU
 	return module.visit.Add(ctx, buyerID, id)
 }
 
-func (module *Module) SubscribeRestock(ctx context.Context, buyerID int64, productID, skuID uuid.UUID) error {
-	return module.restock.Subscribe(ctx, buyerID, productID, skuID)
-}
-
-func (module *Module) UnsubscribeRestock(ctx context.Context, buyerID int64, skuID uuid.UUID) error {
-	return module.restock.Unsubscribe(ctx, buyerID, skuID)
-}
-
-func (module *Module) PurgeRestockSKUs(ctx context.Context, skuIDs []uuid.UUID) error {
-	return module.restock.PurgeSKUs(ctx, skuIDs)
-}
-
-func (module *Module) RestockSubscribedSKUs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
-	return module.restock.SubscribedSKUs(ctx, after, limit)
-}
-
 func (module *Module) ListFavorites(ctx context.Context, input ProductListInput) (ProductPage, error) {
 	return module.favorite.List(ctx, input)
 }
@@ -386,10 +355,6 @@ func (module *Module) BatchCheckFollows(ctx context.Context, buyerID int64, ids 
 	return module.follow.BatchCheck(ctx, buyerID, ids)
 }
 
-func (module *Module) BatchCheckRestock(ctx context.Context, buyerID int64, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
-	return module.restock.BatchCheck(ctx, buyerID, ids)
-}
-
 func (module *Module) Subscribers(ctx context.Context, input SubscribersInput) (Page, error) {
 	return module.follow.Subscribers(ctx, input)
 }
@@ -400,14 +365,6 @@ func (module *Module) SubscriberCounts(ctx context.Context, storeIDs []int64) (m
 
 func (module *Module) SubscriberStats(ctx context.Context, storeID int64, windows []TimeWindow) (SubscriberStats, error) {
 	return module.follow.SubscriberStats(ctx, storeID, windows)
-}
-
-func (module *Module) ListRestock(ctx context.Context, input RestockListInput) (RestockPage, error) {
-	return module.restock.List(ctx, input)
-}
-
-func (module *Module) FanOut(ctx context.Context, input FanOutInput) (int, bool, error) {
-	return module.restock.FanOut(ctx, input)
 }
 
 func (module *Module) Entitlement(ctx context.Context, buyerID int64) (Entitlement, error) {

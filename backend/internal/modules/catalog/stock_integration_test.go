@@ -24,7 +24,7 @@ type fixture struct {
 	d              *db.DB
 	m              *Module
 	ct             context.Context
-	rn             *recordingNotifier
+	rn             *restockRecorder
 	products       *productFixture
 	storeID        int64
 	accountID      int64

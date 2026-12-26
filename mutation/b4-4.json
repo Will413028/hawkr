@@ -91,33 +91,6 @@
    "why": "收藏事件不更新 catalog 的收藏數：收藏後計數仍是 0，收藏數測試要紅。"
   },
   {
-   "id": "restock-fanout-notifies-by-product",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/buyer/internal/store/restock_subscriptions.sql.go",
-   "old": "    WHERE pending.sku_id = $1\n",
-   "new": "    WHERE pending.product_id = (SELECT any_sub.product_id FROM buyer.restock_subscriptions AS any_sub WHERE any_sub.sku_id = $1 LIMIT 1)\n",
-   "test": "internal/modules/buyer ^TestRestockFanOutIsPerSKU$",
-   "why": "補貨通知依商品而不是 SKU 找訂閱（生成碼的 SQL）：同商品其他 SKU 的訂閱者也被通知並刪除，SKU 粒度測試要紅。"
-  },
-  {
-   "id": "restock-fanout-by-product-through-the-catalog-adapter",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/buyer/internal/store/restock_subscriptions.sql.go",
-   "old": "    WHERE pending.sku_id = $1\n",
-   "new": "    WHERE pending.product_id = (SELECT any_sub.product_id FROM buyer.restock_subscriptions AS any_sub WHERE any_sub.sku_id = $1 LIMIT 1)\n",
-   "test": "internal/app ^TestCatalogRestockNotifiesOnlyTheSKUAndPurgesSubscriptions$",
-   "why": "同上，經 catalog 的 NotifyRestocked 接線：同商品另一個 SKU 的訂閱被通知或被刪，接線的 SKU 測試要紅。"
-  },
-  {
-   "id": "restock-purge-deletes-every-subscription",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/buyer/internal/store/restock_subscriptions.sql.go",
-   "old": "WHERE sku_id = ANY($1::uuid[]) AND buyer_id = ANY($2::bigint[])",
-   "new": "WHERE sku_id = ANY($1::uuid[]) AND buyer_id = ANY($2::bigint[]) OR true",
-   "test": "internal/modules/buyer ^TestPurgeRestockSKUs$",
-   "why": "清訂閱刪掉全部 SKU 的訂閱而不只是指定的 SKU：留下的 SKU 訂閱數測試要紅。"
-  },
-  {
    "id": "restock-subscribe-accepted-while-in-stock",
    "stack": "go-integration",
    "file": "backend/internal/httpapi/buyer/lists.go",
@@ -143,24 +116,6 @@
    "new": "!found || card.ID == uuid.Nil() {",
    "test": "internal/app ^TestBuyerSkusDoesNotFindTheSKUOfAnUnexposableStore$",
    "why": "補貨訂閱不看商品對買家是否可瀏覽：不可曝光店家的規格仍被找到，該測試要紅。"
-  },
-  {
-   "id": "restock-list-drops-sku-id",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/buyer/internal/restock/restock.go",
-   "old": "\t\t\tSKUID:     row.SkuID,\n",
-   "new": "",
-   "test": "internal/modules/buyer ^TestRestockBatchesAndRollback$",
-   "why": "補貨訂閱清單漏帶 sku_id：回應的 sku_id 為零值、下一頁游標無效，游標翻頁測試要紅。"
-  },
-  {
-   "id": "notify-restocked-spins-on-an-empty-batch",
-   "stack": "go",
-   "file": "backend/internal/modules/catalog/adapters.go",
-   "old": "\t\tif notified == 0 {",
-   "new": "\t\tif notified < 0 {",
-   "test": "internal/modules/catalog ^TestNotifyRestockedFailsWhenABatchMakesNoProgress$",
-   "why": "一批處理 0 筆而 more 仍為真時不回錯誤：會空轉到鎖釋放，測試要紅。"
   },
   {
    "id": "legacy-batch-check-keys-by-normalized-uuid",

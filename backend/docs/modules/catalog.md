@@ -5,7 +5,7 @@
 ## 1. 範圍與公開介面
 
 - 實作在 `internal/modules/catalog`，自己的 `catalog` schema 與 migration，登記在 `internal/app/modules.go` 的 `modules()`。不依賴 fulfillment（D10：運費與配送方式歸 seller 的運費設定，B3）。
-- 根套件的方法：`DeductStock`、`RestoreStock`、`AdjustStock`、`SetStock`、`SetRating`、`RecordSales`、`Categories`、`IsLeafCategory`、`CreateProduct`、`UpdateProduct`、`SetProductStatus`、`DeleteProduct`、`VerifyLinkable`、`Product`、`PublicProduct`、`AdminProduct`、`GetEvidenceSnapshot`、`ListSellerProducts`、`CountSellerProducts`、`ListPublicProducts`、`ListPublicProductsOfStores`、`ListCollectionProducts`、`ListAdminProducts`、`AdminCreateCollection`／`AdminUpdateCollection`／`AdminDeleteCollection`／`AdminGetCollection`／`AdminListCollections`、`SuggestProductNames`、`SuggestHashtags`、`TrendingHashtags`、`ProductCards`、`ProductStoreIDs`、`StoresWithPublicProducts`、`CheckoutSnapshot`、`SkuCartInfo`、`Purchasability`、`AddFavorite`／`RemoveFavorite`、`Etag`／`ParseEtag`。
+- 根套件的方法：`DeductStock`、`RestoreStock`、`AdjustStock`、`SetStock`、`SetRating`、`RecordSales`、`Categories`、`IsLeafCategory`、`CreateProduct`、`UpdateProduct`、`SetProductStatus`、`DeleteProduct`、`VerifyLinkable`、`Product`、`PublicProduct`、`AdminProduct`、`GetEvidenceSnapshot`、`ListSellerProducts`、`CountSellerProducts`、`ListPublicProducts`、`ListPublicProductsOfStores`、`ListCollectionProducts`、`ListAdminProducts`、`AdminCreateCollection`／`AdminUpdateCollection`／`AdminDeleteCollection`／`AdminGetCollection`／`AdminListCollections`、`SuggestProductNames`、`SuggestHashtags`、`TrendingHashtags`、`ProductCards`、`ProductStoreIDs`、`StoresWithPublicProducts`、`CheckoutSnapshot`、`SkuCartInfo`、`Purchasability`、`AddFavorite`／`RemoveFavorite`、`SubscribeRestock`／`UnsubscribeRestock`／`ListRestock`／`BatchCheckRestock`、`Etag`／`ParseEtag`。
 - 模組內依賴圖的唯一來源是 `internal/arch/modules.go` 的 `InternalDependencies`。
 
 ## 2. 資料
@@ -79,9 +79,14 @@
 - `RecordSales(ctx, orderNo, items)`：把一筆訂單的銷量累計到各商品（同商品先加總），同一個 `orderNo` 只累計一次（`sales_orders` 去重），重送回 nil 不再累計。與呼叫方的 transaction 同進退；任何商品不存在整筆回滾並回 `ErrProductNotFound`。在呼叫方的 transaction 內回 error 時，呼叫方必須回滾那個 transaction（這裡不開 savepoint，否則登記了訂單卻沒累計，之後的重送被去重擋下）。
 - 補貨通知（D26）：SKU 由不可買變可買（庫存大於 0、SKU 未刪、商品 ACTIVE 且未刪、店家可曝光），來源不限（`SetStock`、`AdjustStock`、`RestoreStock`、商品切成 ACTIVE）。偵測與排入在寫入的 transaction 內：庫存增加後該 SKU 庫存等於增加量（即原本是 0）且此刻可買，就寫一列 `restock_queue`，`due_at` 是請求時間加 5 分鐘；商品切成 ACTIVE 對它每個沒刪除的 SKU 都寫一列，不讀庫存。
 - 合併與處理中的請求：沒被認領的列不動（保留較早的 `due_at`）；被認領處理中的列只把 `seq` 加一。worker 完成時只在 `seq` 與 claim token 都沒變才刪，變了就放掉租約、`due_at` 設成現在加 5 分鐘（`RerunDelay`）、`attempts` 保留，所以處理中的轉換不會遺失。
-- worker（River 週期 job，每 30 秒，`PeriodicJobs()` 與 `AddWorkers` 匯出，B4-6 接線）：以 `FOR UPDATE SKIP LOCKED` 認領到期且沒被認領（或租約已過）的列並寫 5 分鐘租約，在 transaction 外重新確認可買、讀最新的名稱與主圖，呼叫 `RestockNotifier.NotifyRestocked`；不可買就不通知、刪列。通知是一次性訂閱，重處理安全。
+- worker（River 週期 job，每 30 秒，`PeriodicJobs()` 與 `AddWorkers` 匯出，B4-6 接線）：以 `FOR UPDATE SKIP LOCKED` 認領到期且沒被認領（或租約已過）的列並寫 5 分鐘租約，在 transaction 外重新確認可買、讀最新的名稱與主圖，再分批通知訂閱者；不可買就不通知、刪列。通知是一次性訂閱，重處理安全。
 - 失敗：同一列 `attempts` 加一、`due_at` 退避（1 分鐘起倍增，上限 1 小時）、記 `last_error`；累計 5 次設 `failed_at` 停手，列保留，新請求會重置。
-- 清訂閱：商品或 SKU 刪除的 transaction 內排一個依 `sku_id` 唯一的 River job（`catalog.restock_purge_sku`，最多 10 次），worker 呼叫 `PurgeSKUSubscriptions`，被依法保留的買家訂閱留著，由每日補掃重排。每日的 `catalog.restock_orphan_sweep` 經同一個埠列出有訂閱的 SKU（`SubscribedSKUs`），對其中已刪的重排 `catalog.restock_purge_sku`。買家訂閱前由 `LockSKUForSubscription` 在訂閱的 transaction 內 `FOR SHARE` 鎖 SKU 列並確認未刪，所以刪除提交後不會再有該 SKU 的訂閱。
+- 訂閱：`restock_subscriptions` 是 SKU 粒度的一次性訂閱，只存待通知關聯，PK (buyer_id, sku_id)，另存 `product_id` 供清單顯示；不設到期，取消與通知後刪除，沒有終態歷史（計畫 D26）。`sku_id` 對 `product_skus` 的外鍵只是防呆（SKU 是軟刪除）。方法是 `SubscribeRestock`、`UnsubscribeRestock`、`ListRestock`（keyset，新的在前）、`BatchCheckRestock`（以商品回報任一 SKU 已訂閱，一次至多 100）。
+- 訂閱與取消先以不上鎖的 `buyer.ProfileByBuyerID` 確認買家未關閉（刪除中仍可寫）。訂閱再檢查 SKU 未刪除且屬於該商品，不另外上鎖，否則回找不到；與刪除並行而留下的列由清掃處理。有沒有貨、商品是否停售（`RESTOCK_SKU_IN_STOCK`、`RESTOCK_PRODUCT_DISCONTINUED`，皆 failed_precondition；下架前已有的訂閱保留，重新上架且有貨時照補貨偵測通知，D70）由 `internal/httpapi/buyer` 經 catalog 的 port 預檢。
+- 清單與批次查詢不列已刪 SKU 的訂閱，清單對已關閉的買家回空。
+- 通知：一批最多 100 位訂閱者一個 transaction，刪訂閱列與發 `RestockTargeted`（帶買家、商品、SKU、名稱、主圖、時間）同交易；以 `buyer.pub_closed_buyers()` 略過已關閉的買家；還有訂閱而一批沒有進展時回錯誤。
+- 已刪 SKU 的清除只有一條路：每日 `catalog.restock_orphan_sweep`（`SweepDeletedSKUs`）分批刪除，刪除前查買家的依法保留，被保留的留到下一次。刪 SKU 的 transaction 不動訂閱。
+- 買家放行清除：訂閱 `buyer.BuyerErasable`（`catalog.buyer_erasable`），同交易只排 `catalog.restock_purge_buyer`；每 15 分鐘 `catalog.restock_buyer_purge_sweep` 依 `buyer.pub_erasable_buyers()` 補排，接住遺失的 job 與關閉後才寫入的列。清除時查依法保留，保留中不刪。
 - 不以店家恢復曝光觸發通知（Will 2026-11-27）。
 
 ## 8. 給別的模組與轉接層的批次讀取與收藏數（B4-4a）
@@ -127,6 +132,6 @@
 
 ## 11. 內部結構
 
-- `internal/model` 放對外型別與錯誤；`internal/stock` 是庫存的冪等扣減與歸還；`internal/taxonomy` 讀分類樹；`internal/counter` 是評分與銷量；`internal/restock` 是補貨佇列（迴圈政策在 `platform/workqueue`）、River 週期 worker、清訂閱 job 與買家訂閱的 SKU 守衛；`internal/product` 是商品的寫入、讀取與兩種列表；`internal/collection` 是商品集合的後台寫入、稽核與集合商品列表（規則集合轉呼叫 `product.ListPublic`，人工集合用 `ListPublicCollectionProducts`）；`internal/evidence` 是措施快照與清理 worker；`internal/screen` 是重刊篩選 job 與 worker；跨模組的 holder 期限由 `platform/preservation` 管理，媒體副本由快照 cleanup 在同一 transaction 呼叫 `MarkDeleted`；`internal/description` 是描述區塊的純驗證與編碼；`internal/store` 是 sqlc 的查詢套件。
+- `internal/model` 放對外型別與錯誤；`internal/stock` 是庫存的冪等扣減與歸還；`internal/taxonomy` 讀分類樹；`internal/counter` 是評分與銷量；`internal/restock` 是補貨佇列（迴圈政策在 `platform/workqueue`）、River 週期 worker、買家的補貨訂閱與清除；`internal/product` 是商品的寫入、讀取與兩種列表；`internal/collection` 是商品集合的後台寫入、稽核與集合商品列表（規則集合轉呼叫 `product.ListPublic`，人工集合用 `ListPublicCollectionProducts`）；`internal/evidence` 是措施快照與清理 worker；`internal/screen` 是重刊篩選 job 與 worker；跨模組的 holder 期限由 `platform/preservation` 管理，媒體副本由快照 cleanup 在同一 transaction 呼叫 `MarkDeleted`；`internal/description` 是描述區塊的純驗證與編碼；`internal/store` 是 sqlc 的查詢套件。
 - 公開列表依排序各有一支 query（`ListPublicProductsLatest`、`PriceAsc`、`PriceDesc`、`Sales`、`Rating`、`Relevance`），ORDER BY 與 keyset 條件都在有索引的欄位或運算式上（`products_public_*_idx`；`Relevance` 的比對走 `products_search_idx`，分數只對符合的列排序），不用依排序參數切換的 `CASE`，列表才不會退化成全表掃描；EXPLAIN 驗收是 `internal/app` 的 `TestBuyerVisibilityFunctionsAreInlinedAndUseNamedIndexes`。
 - `RELEVANCE` 的前提：先以 trigram ILIKE 比對出符合的列，再只對這些列依 `word_similarity` 排序，成本隨符合筆數成長。延後：量測到搜尋延遲超過預算，或低選擇性關鍵字（符合筆數很大）造成退化時，改用 GiST 索引搭配 `<<->` 排序，或換搜尋引擎（D15 的觸發）。

@@ -111,7 +111,6 @@ func setup(t *testing.T) *fixture {
 		DB:             database,
 		Events:         fixture.bus,
 		Media:          &markDeletedFailer{Module: fixture.media, fail: &fixture.failMarkDeleted},
-		SKUs:           foundSKUs{},
 		Jobs:           fixture.jobs,
 		Now:            func() time.Time { return fixture.now },
 		NicknameNumber: func() int { return 42 },
@@ -282,7 +281,6 @@ func TestDeletionLifecycle(t *testing.T) {
 	}
 	must(t, fixture.module.Follow(ctx, buyer.BuyerID, 21))
 	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(11)))
-	must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, pid(11), skuOf(11)))
 	removed := map[uuid.UUID]bool{}
 	deleted := 0
 	events.Subscribe(fixture.bus, func(_ context.Context, event FavoriteRemoved) error {
@@ -323,9 +321,6 @@ func TestDeletionLifecycle(t *testing.T) {
 		if count(t, fixture, "SELECT count(*) FROM buyer."+table+" WHERE buyer_id=$1", buyer.BuyerID) != 0 {
 			t.Fatal("not cleared", table)
 		}
-	}
-	if count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions WHERE buyer_id=$1", buyer.BuyerID) != 0 {
-		t.Fatal("restock active after close")
 	}
 	for _, args := range fixture.jobs.args {
 		if args.Kind() != "buyer.erase" {
@@ -580,38 +575,6 @@ func TestPIICleanupStintsAndBacklog(t *testing.T) {
 	}
 }
 
-func TestRestockFanOutNotifiesOnce(t *testing.T) {
-	t.Parallel()
-	fixture := setup(t)
-	ctx := context.Background()
-	first := profile(t, fixture, 1)
-	second := profile(t, fixture, 2)
-	targeted := map[int64]int{}
-	events.Subscribe(fixture.bus, func(_ context.Context, event RestockTargeted) error {
-		targeted[event.BuyerID]++
-		return nil
-	})
-	for _, id := range []int64{first.BuyerID, first.BuyerID, second.BuyerID} {
-		must(t, fixture.module.SubscribeRestock(ctx, id, pid(11), skuOf(11)))
-	}
-	{
-		_, _, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: pid(11), SKUID: skuOf(11), Limit: 100, OccurredAt: fixture.now})
-		must(t, err)
-	}
-	{
-		_, _, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: pid(11), SKUID: skuOf(11), Limit: 100, OccurredAt: fixture.now})
-		must(t, err)
-	}
-	if targeted[first.BuyerID] != 1 || targeted[second.BuyerID] != 1 {
-		t.Fatal(targeted)
-	}
-	checks, err := fixture.module.BatchCheckRestock(ctx, first.BuyerID, []uuid.UUID{pid(11)})
-	must(t, err)
-	if checks[pid(11)] {
-		t.Fatal("notified still active")
-	}
-}
-
 func TestEntitlementIsFreePlanWithRollingPeriod(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
@@ -653,86 +616,6 @@ func TestEventFailuresRollBack(t *testing.T) {
 	}
 }
 
-func TestRestockFanOutIsPerSKU(t *testing.T) {
-	t.Parallel()
-	fixture := setup(t)
-	ctx := context.Background()
-	first := profile(t, fixture, 1)
-	second := profile(t, fixture, 2)
-	var got []RestockTargeted
-	events.Subscribe(fixture.bus, func(_ context.Context, event RestockTargeted) error {
-		got = append(got, event)
-		return nil
-	})
-	must(t, fixture.module.SubscribeRestock(ctx, first.BuyerID, pid(11), skuOf(1)))
-	must(t, fixture.module.SubscribeRestock(ctx, second.BuyerID, pid(11), skuOf(2)))
-	must(t, fixture.module.SubscribeRestock(ctx, first.BuyerID, pid(11), skuOf(2)))
-	must(t, fixture.module.SubscribeRestock(ctx, first.BuyerID, pid(11), skuOf(1)))
-	if n := count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions"); n != 3 {
-		t.Fatalf("subscriptions=%d, want 3 (一個買家一個 SKU 一列)", n)
-	}
-	_, more, err := fixture.module.FanOut(ctx, FanOutInput{ProductID: pid(11), SKUID: skuOf(1), Limit: 100, ProductName: "蘋果", ImageKey: "public/apple", OccurredAt: fixture.now})
-	must(t, err)
-	if more || len(got) != 1 || got[0].BuyerID != first.BuyerID || got[0].SKUID != skuOf(1) || got[0].ProductID != pid(11) || got[0].ProductName != "蘋果" {
-		t.Fatalf("more=%v events=%+v, want only the first buyer for SKU 1", more, got)
-	}
-	if n := count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions WHERE sku_id=$1", skuOf(2)); n != 2 {
-		t.Fatalf("other SKU subscriptions=%d, want 2 untouched", n)
-	}
-	if n := count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions WHERE sku_id=$1", skuOf(1)); n != 0 {
-		t.Fatalf("notified SKU subscriptions=%d, want 0 (一次性)", n)
-	}
-	checks, err := fixture.module.BatchCheckRestock(ctx, first.BuyerID, []uuid.UUID{pid(11), pid(12)})
-	must(t, err)
-	if !checks[pid(11)] || checks[pid(12)] {
-		t.Fatalf("product-level check=%v, want product 11 still subscribed via SKU 2", checks)
-	}
-}
-
-func TestRestockSubscribedSKUsPagesDistinctSKUsInOrder(t *testing.T) {
-	t.Parallel()
-	fixture := setup(t)
-	ctx := context.Background()
-	first := profile(t, fixture, 1)
-	second := profile(t, fixture, 2)
-	for _, buyer := range []int64{first.BuyerID, second.BuyerID} {
-		must(t, fixture.module.SubscribeRestock(ctx, buyer, pid(11), skuOf(1)))
-		must(t, fixture.module.SubscribeRestock(ctx, buyer, pid(11), skuOf(2)))
-	}
-	want := []uuid.UUID{skuOf(1), skuOf(2)}
-	slices.SortFunc(want, uuid.UUID.Compare)
-	page, err := fixture.module.RestockSubscribedSKUs(ctx, uuid.Nil(), 1)
-	must(t, err)
-	next, err := fixture.module.RestockSubscribedSKUs(ctx, want[0], 100)
-	must(t, err)
-	if !slices.Equal(page, want[:1]) || !slices.Equal(next, want[1:]) {
-		t.Fatalf("pages=%v %v, want %v", page, next, want)
-	}
-}
-
-func TestPurgeRestockSKUs(t *testing.T) {
-	t.Parallel()
-	fixture := setup(t)
-	ctx := context.Background()
-	first := profile(t, fixture, 1)
-	second := profile(t, fixture, 2)
-	for _, buyer := range []int64{first.BuyerID, second.BuyerID} {
-		must(t, fixture.module.SubscribeRestock(ctx, buyer, pid(11), skuOf(1)))
-		must(t, fixture.module.SubscribeRestock(ctx, buyer, pid(11), skuOf(2)))
-		must(t, fixture.module.SubscribeRestock(ctx, buyer, pid(12), skuOf(3)))
-	}
-	for range 2 {
-		must(t, fixture.module.PurgeRestockSKUs(ctx, []uuid.UUID{skuOf(1), skuOf(3), skuOf(99)}))
-	}
-	must(t, fixture.module.PurgeRestockSKUs(ctx, nil))
-	if n := count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions"); n != 2 {
-		t.Fatalf("subscriptions=%d, want only SKU 2 of the two buyers", n)
-	}
-	if n := count(t, fixture, "SELECT count(*) FROM buyer.restock_subscriptions WHERE sku_id=$1", skuOf(2)); n != 2 {
-		t.Fatalf("SKU 2 subscriptions=%d, want 2", n)
-	}
-}
-
 func TestVisitsRoundTripUUIDProductIDs(t *testing.T) {
 	t.Parallel()
 	fixture := setup(t)
@@ -764,10 +647,6 @@ func TestSchemaConstraints(t *testing.T) {
 		if _, err = fixture.database.Conn(ctx).Exec(ctx, sql, buyer.BuyerID); err == nil {
 			t.Fatal("DB accepted invalid enum/invariant", sql)
 		}
-	}
-	must(t, fixture.module.SubscribeRestock(ctx, buyer.BuyerID, pid(11), skuOf(11)))
-	if _, err = fixture.database.Conn(ctx).Exec(ctx, "UPDATE buyer.restock_subscriptions SET status='bad' WHERE buyer_id=$1", buyer.BuyerID); err == nil {
-		t.Fatal("invalid restock status")
 	}
 }
 
@@ -814,8 +693,6 @@ func pid(n int64) uuid.UUID {
 	return id
 }
 
-func skuOf(n int64) uuid.UUID { return pid(1000 + n) }
-
 func stringsOf[T ~string](values []T) []string {
 	out := make([]string, len(values))
 	for index, value := range values {
@@ -856,32 +733,3 @@ func TestEnumChecksMatchGo(t *testing.T) {
 }
 
 func ptr[T any](value T) *T { return &value }
-
-type foundSKUs struct{}
-
-func (foundSKUs) LockForSubscription(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
-	return true, nil
-}
-
-func TestPurgeRestockSKUsKeepsSubscriptionsOfHeldBuyers(t *testing.T) {
-	t.Parallel()
-	fixture := setup(t)
-	ctx := context.Background()
-	held, free := profile(t, fixture, 1), profile(t, fixture, 2)
-	for _, p := range []Profile{held, free} {
-		must(t, fixture.module.SubscribeRestock(ctx, p.BuyerID, pid(10), skuOf(10)))
-	}
-	lift := holdAccount(t, fixture, held.AccountID)
-
-	must(t, fixture.module.PurgeRestockSKUs(ctx, []uuid.UUID{skuOf(10)}))
-
-	const subscriptions = "SELECT count(*) FROM buyer.restock_subscriptions WHERE buyer_id=$1"
-	if count(t, fixture, subscriptions, held.BuyerID) != 1 || count(t, fixture, subscriptions, free.BuyerID) != 0 {
-		t.Fatal("只能刪沒有依法保留的買家的訂閱")
-	}
-	lift()
-	must(t, fixture.module.PurgeRestockSKUs(ctx, []uuid.UUID{skuOf(10)}))
-	if count(t, fixture, subscriptions, held.BuyerID) != 0 {
-		t.Fatal("保留解除後重跑要刪掉")
-	}
-}

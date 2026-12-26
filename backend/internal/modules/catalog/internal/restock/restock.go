@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 	"uuid"
 
@@ -13,7 +14,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/workqueue"
 )
 
@@ -35,11 +38,13 @@ const (
 	stopMargin  = 15 * time.Second
 	failTimeout = 10 * time.Second
 
-	purgeAttempts = 10
+	buyerPurgeAttempts = 10
 
 	OrphanSweepInterval = 24 * time.Hour
 
-	orphanBatch = 100
+	BuyerPurgeSweepInterval = 15 * time.Minute
+
+	buyerSweepBatch = 500
 )
 
 var queueConfig = workqueue.Config{
@@ -48,20 +53,30 @@ var queueConfig = workqueue.Config{
 	StopMargin: stopMargin, FailTimeout: failTimeout, RerunDelay: Delay,
 }
 
+var (
+	deletedSKUHolds = preservation.Policy[int64]{Job: "catalog.restock_orphan_sweep", Buyers: preservation.Self}
+	buyerPurgeHolds = preservation.Policy[int64]{Job: "catalog.restock_purge_buyer", Buyers: preservation.Self}
+)
+
+var errNoRestockProgress = errors.New("補貨通知這一批沒有進展")
+
 func Backoff(attempts int32) time.Duration { return queueConfig.Backoff(attempts) }
 
 type Deps struct {
-	DB       *db.DB
-	Now      func() time.Time
-	NewID    func() uuid.UUID
-	Logger   *slog.Logger
-	Jobs     jobs.Enqueuer
-	Notifier model.RestockNotifier
+	DB             *db.DB
+	Now            func() time.Time
+	NewID          func() uuid.UUID
+	Logger         *slog.Logger
+	Jobs           jobs.Enqueuer
+	Events         *events.Bus
+	BuyerAccounts  func(context.Context, []int64) (map[int64]int64, error)
+	BuyerNotClosed func(context.Context, int64) error
 }
 
 type Service struct {
 	d     Deps
 	queue *workqueue.Queue[uuid.UUID]
+	gate  preservation.Gate
 }
 
 func New(d Deps) *Service {
@@ -75,6 +90,9 @@ func New(d Deps) *Service {
 	s.queue = workqueue.New(queueConfig, workqueue.Deps[uuid.UUID]{
 		Store: queueStore{db: d.DB}, Now: d.Now, NewID: d.NewID, Logger: d.Logger,
 	})
+	if d.BuyerAccounts != nil {
+		s.gate = preservation.NewBuyerGate(preservation.New(d.DB, d.Now), d.BuyerAccounts)
+	}
 	return s
 }
 
@@ -107,32 +125,6 @@ func (s *Service) ProductActivated(ctx context.Context, productID uuid.UUID) err
 	})
 }
 
-func (s *Service) LockSkuForSubscription(ctx context.Context, productID, skuID uuid.UUID) (bool, error) {
-	if _, ok := db.TxFrom(ctx); !ok {
-		return false, errors.New("catalog：鎖定 SKU 必須在 transaction 內")
-	}
-	_, err := s.q(ctx).LockSkuForSubscription(ctx, store.LockSkuForSubscriptionParams{SkuID: skuID, ProductID: productID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-	return err == nil, err
-}
-
-func (s *Service) SkusDeleted(ctx context.Context, skuIDs []uuid.UUID) error {
-	if len(skuIDs) == 0 {
-		return nil
-	}
-	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		opts := PurgeSKUArgs{}.InsertOpts()
-		for _, id := range skuIDs {
-			if err := s.d.Jobs.Enqueue(ctx, PurgeSKUArgs{SkuID: id}, &opts); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
 func (s *Service) Run(ctx context.Context) error { return s.queue.Drain(ctx, s.handle) }
 
 func (s *Service) handle(ctx context.Context, it workqueue.Item[uuid.UUID]) error {
@@ -147,13 +139,46 @@ func (s *Service) handle(ctx context.Context, it workqueue.Item[uuid.UUID]) erro
 	if !st.Purchasable {
 		return nil
 	}
-	return s.d.Notifier.NotifyRestocked(ctx, model.RestockedSKU{
-		ProductID: st.ProductID, SKUID: it.Key, StoreID: st.StoreID, Name: st.Title, ImageKey: st.CoverKey, OccurredAt: now,
-	})
+	event := model.RestockTargeted{
+		OccurredAt: now.UTC(), ProductID: st.ProductID, SKUID: it.Key, ProductName: st.Title, ImageKey: st.CoverKey,
+	}
+	for {
+		notified, more, err := s.notifyBatch(ctx, event)
+		if err != nil || !more {
+			return err
+		}
+		if notified == 0 {
+			return errNoRestockProgress
+		}
+	}
 }
 
-func (s *Service) PurgeSKU(ctx context.Context, skuID uuid.UUID) error {
-	return s.d.Notifier.PurgeSKUSubscriptions(ctx, []uuid.UUID{skuID})
+func (s *Service) notifyBatch(ctx context.Context, event model.RestockTargeted) (int, bool, error) {
+	var (
+		notified int
+		more     bool
+	)
+	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+		q := s.q(ctx)
+		buyerIDs, err := q.TakeRestockSubscribers(ctx, store.TakeRestockSubscribersParams{SkuID: event.SKUID, BatchLimit: model.MaxRestockBatch})
+		if err != nil {
+			return err
+		}
+		notified = len(buyerIDs)
+		for _, buyerID := range buyerIDs {
+			targeted := event
+			targeted.EventID, targeted.BuyerID = uuid.NewV7(), buyerID
+			if err := events.Publish(ctx, s.d.Events, targeted); err != nil {
+				return err
+			}
+		}
+		more, err = q.HasRestockSubscriber(ctx, event.SKUID)
+		return err
+	})
+	if err != nil {
+		return 0, false, err
+	}
+	return notified, more, nil
 }
 
 type queueStore struct{ db *db.DB }
@@ -204,30 +229,44 @@ func (w *runWorker) Work(ctx context.Context, _ *river.Job[RunArgs]) error { ret
 func (w *runWorker) Timeout(*river.Job[RunArgs]) time.Duration { return runTimeout }
 
 func (s *Service) SweepDeletedSKUs(ctx context.Context) (int, error) {
-	total, after := 0, uuid.Nil()
+	total, afterSKU, afterBuyer := 0, uuid.Nil(), int64(0)
 	for {
-		subscribed, err := s.d.Notifier.SubscribedSKUs(ctx, after, orphanBatch)
-		if err != nil {
-			return total, err
-		}
-		if len(subscribed) == 0 {
-			return total, nil
-		}
-		deleted, err := s.q(ctx).ListDeletedSkuIDs(ctx, subscribed)
-		if err != nil {
-			return total, err
-		}
-		opts := PurgeSKUArgs{}.InsertOpts()
-		for _, sku := range deleted {
-			if err := s.d.Jobs.Enqueue(ctx, PurgeSKUArgs{SkuID: sku}, &opts); err != nil {
-				return total, err
+		var (
+			batch   []store.LockDeletedSkuSubscriptionsRow
+			deleted int64
+		)
+		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
+			deleted = 0
+			q := s.q(ctx)
+			rows, err := q.LockDeletedSkuSubscriptions(ctx, store.LockDeletedSkuSubscriptionsParams{AfterSkuID: afterSKU, AfterBuyerID: afterBuyer, MaxRows: model.MaxRestockBatch})
+			if err != nil {
+				return err
 			}
-			total++
+			batch = rows
+			if len(rows) == 0 {
+				return nil
+			}
+			skuIDs, buyerIDs := make([]uuid.UUID, len(rows)), make([]int64, len(rows))
+			for i, row := range rows {
+				skuIDs[i], buyerIDs[i] = row.SkuID, row.BuyerID
+			}
+			slices.Sort(buyerIDs)
+			free, _, err := deletedSKUHolds.Split(ctx, s.gate, slices.Compact(buyerIDs))
+			if err != nil || len(free) == 0 {
+				return err
+			}
+			deleted, err = q.DeleteRestockSubscriptionsOfSkus(ctx, store.DeleteRestockSubscriptionsOfSkusParams{SkuIds: skuIDs, BuyerIds: free})
+			return err
+		})
+		if err != nil {
+			return total, err
 		}
-		if len(subscribed) < orphanBatch {
+		total += int(deleted)
+		if len(batch) < model.MaxRestockBatch {
 			return total, nil
 		}
-		after = subscribed[len(subscribed)-1]
+		last := batch[len(batch)-1]
+		afterSKU, afterBuyer = last.SkuID, last.BuyerID
 	}
 }
 
@@ -253,26 +292,51 @@ func (w *orphanSweepWorker) Work(ctx context.Context, _ *river.Job[OrphanSweepAr
 
 func (w *orphanSweepWorker) Timeout(*river.Job[OrphanSweepArgs]) time.Duration { return runTimeout }
 
-type PurgeSKUArgs struct {
-	SkuID uuid.UUID `json:"sku_id" river:"unique"`
+type PurgeBuyerArgs struct {
+	BuyerID int64 `json:"buyer_id" river:"unique"`
 }
 
-func (PurgeSKUArgs) Kind() string { return "catalog.restock_purge_sku" }
+func (PurgeBuyerArgs) Kind() string { return "catalog.restock_purge_buyer" }
 
-func (PurgeSKUArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(purgeAttempts) }
+func (PurgeBuyerArgs) InsertOpts() river.InsertOpts { return jobs.UniqueByArgs(buyerPurgeAttempts) }
 
-type purgeWorker struct {
-	river.WorkerDefaults[PurgeSKUArgs]
+type purgeBuyerWorker struct {
+	river.WorkerDefaults[PurgeBuyerArgs]
 	svc *Service
 }
 
-func (w *purgeWorker) Work(ctx context.Context, job *river.Job[PurgeSKUArgs]) error {
-	return w.svc.PurgeSKU(ctx, job.Args.SkuID)
+func (w *purgeBuyerWorker) Work(ctx context.Context, job *river.Job[PurgeBuyerArgs]) error {
+	return w.svc.PurgeBuyer(ctx, job.Args.BuyerID)
+}
+
+type BuyerPurgeSweepArgs struct{}
+
+func (BuyerPurgeSweepArgs) Kind() string { return "catalog.restock_buyer_purge_sweep" }
+
+func (BuyerPurgeSweepArgs) InsertOpts() river.InsertOpts {
+	o := jobs.SweepOpts(BuyerPurgeSweepInterval)
+	o.MaxAttempts = 1
+	return o
+}
+
+type buyerPurgeSweepWorker struct {
+	river.WorkerDefaults[BuyerPurgeSweepArgs]
+	svc *Service
+}
+
+func (w *buyerPurgeSweepWorker) Work(ctx context.Context, _ *river.Job[BuyerPurgeSweepArgs]) error {
+	_, err := w.svc.SweepBuyerPurge(ctx)
+	return err
+}
+
+func (w *buyerPurgeSweepWorker) Timeout(*river.Job[BuyerPurgeSweepArgs]) time.Duration {
+	return time.Minute
 }
 
 func AddWorkers(workers *river.Workers, s *Service) {
 	river.AddWorker(workers, &runWorker{svc: s})
-	river.AddWorker(workers, &purgeWorker{svc: s})
+	river.AddWorker(workers, &purgeBuyerWorker{svc: s})
+	river.AddWorker(workers, &buyerPurgeSweepWorker{svc: s})
 	river.AddWorker(workers, &orphanSweepWorker{svc: s})
 }
 
@@ -287,6 +351,11 @@ func PeriodicJobs() []*river.PeriodicJob {
 			river.PeriodicInterval(OrphanSweepInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return OrphanSweepArgs{}, nil },
 			&river.PeriodicJobOpts{ID: "catalog.restock_orphan_sweep", RunOnStart: true},
+		),
+		river.NewPeriodicJob(
+			river.PeriodicInterval(BuyerPurgeSweepInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return BuyerPurgeSweepArgs{}, nil },
+			&river.PeriodicJobOpts{ID: "catalog.restock_buyer_purge_sweep", RunOnStart: true},
 		),
 	}
 }

@@ -55,6 +55,13 @@ type RestockSku struct {
 	Availability catalog.Availability
 }
 
+type Restocks interface {
+	ListRestock(context.Context, catalog.RestockListInput) (catalog.RestockPage, error)
+	SubscribeRestock(context.Context, int64, uuid.UUID, uuid.UUID) error
+	UnsubscribeRestock(context.Context, int64, uuid.UUID) error
+	BatchCheckRestock(context.Context, int64, []uuid.UUID) (map[uuid.UUID]bool, error)
+}
+
 type Skus interface {
 	RestockSku(ctx context.Context, skuID uuid.UUID) (sku RestockSku, found bool, err error)
 }

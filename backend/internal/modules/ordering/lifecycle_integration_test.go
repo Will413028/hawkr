@@ -97,7 +97,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		return f.now
 	}
 	accounts := sellerfixture.NewIdentity(d, f.bus, jobs.NewDiscard(), clock, logger)
-	buyers := buyer.New(buyer.Deps{Media: &media.Module{}, SKUs: partyfixture.SKUs{}, Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: clock, Logger: logger})
+	buyers := buyer.New(buyer.Deps{Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: clock, Logger: logger})
 	events.Subscribe(f.bus, buyers.OnAccountCreated)
 	med := mediatest.NewFake()
 	audit := adminaudit.New(d, clock)

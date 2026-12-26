@@ -113,7 +113,7 @@ func (s *Service) Create(ctx context.Context, storeID int64, uploader media.Uplo
 		if err := s.writeOptions(ctx, q, id, p.axes); err != nil {
 			return err
 		}
-		if _, err := s.writeSkus(ctx, q, id, nil, p.skus); err != nil {
+		if err := s.writeSkus(ctx, q, id, nil, p.skus); err != nil {
 			return err
 		}
 		if err := s.writeTags(ctx, q, id, p); err != nil {
@@ -195,11 +195,7 @@ func (s *Service) Update(ctx context.Context, storeID int64, uploader media.Uplo
 		if err != nil {
 			return err
 		}
-		removed, err := s.writeSkus(ctx, q, productID, live, p.skus)
-		if err != nil {
-			return err
-		}
-		if err := s.d.Restock.SkusDeleted(ctx, removed); err != nil {
+		if err := s.writeSkus(ctx, q, productID, live, p.skus); err != nil {
 			return err
 		}
 		if err := q.DeleteProductHashtags(ctx, productID); err != nil {
@@ -410,8 +406,7 @@ func (s *Service) Delete(ctx context.Context, storeID int64, productID uuid.UUID
 			}
 		}
 		now := s.d.Now()
-		live, err := q.LockLiveSkus(ctx, productID)
-		if err != nil {
+		if _, err := q.LockLiveSkus(ctx, productID); err != nil {
 			return err
 		}
 		if err := q.SoftDeleteLiveSkus(ctx, store.SoftDeleteLiveSkusParams{ProductID: productID, Now: &now}); err != nil {
@@ -420,12 +415,8 @@ func (s *Service) Delete(ctx context.Context, storeID int64, productID uuid.UUID
 		if err := q.SoftDeleteProduct(ctx, store.SoftDeleteProductParams{ID: productID, Now: &now}); err != nil {
 			return err
 		}
-		ids := make([]uuid.UUID, len(live))
-		for i, l := range live {
-			ids[i] = l.ID
-		}
-		if err := s.d.Restock.SkusDeleted(ctx, ids); err != nil || actor == nil {
-			return err
+		if actor == nil {
+			return nil
 		}
 		return delegatedactor.Publish(ctx, s.d.Events, model.ProductDeleted{ProductWritten: s.written(before, actor)}, actor)
 	})
@@ -503,7 +494,7 @@ func deref(s *string) string {
 	return *s
 }
 
-func (s *Service) writeSkus(ctx context.Context, q *store.Queries, id uuid.UUID, live []store.LockLiveSkusRow, in []model.SkuInput) ([]uuid.UUID, error) {
+func (s *Service) writeSkus(ctx context.Context, q *store.Queries, id uuid.UUID, live []store.LockLiveSkusRow, in []model.SkuInput) error {
 	now := s.d.Now()
 	byCombo := make(map[[2]string]store.LockLiveSkusRow, len(live))
 	for _, l := range live {
@@ -514,7 +505,7 @@ func (s *Service) writeSkus(ctx context.Context, q *store.Queries, id uuid.UUID,
 		if cur, ok := byCombo[key]; ok {
 			delete(byCombo, key)
 			if err := q.UpdateSkuPrices(ctx, store.UpdateSkuPricesParams{ID: cur.ID, Price: sk.Price, CompareAtPrice: sk.CompareAtPrice, Now: now}); err != nil {
-				return nil, err
+				return err
 			}
 			continue
 		}
@@ -522,27 +513,25 @@ func (s *Service) writeSkus(ctx context.Context, q *store.Queries, id uuid.UUID,
 			ID: s.d.NewID(), ProductID: id, Option1Value: optional(sk.Option1), Option2Value: optional(sk.Option2),
 			Price: sk.Price, CompareAtPrice: sk.CompareAtPrice, Currency: sk.Currency, StockQty: sk.StockQty, Now: now,
 		}); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	var removed []uuid.UUID
 	for _, l := range live {
 		if _, ok := byCombo[[2]string{deref(l.Option1Value), deref(l.Option2Value)}]; !ok {
 			continue
 		}
 		if err := q.SoftDeleteSku(ctx, store.SoftDeleteSkuParams{ID: l.ID, Now: &now}); err != nil {
-			return nil, err
+			return err
 		}
-		removed = append(removed, l.ID)
 	}
 	n, err := q.RecomputePriceRange(ctx, store.RecomputePriceRangeParams{ID: id, Now: now})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if n != 1 {
-		return nil, fmt.Errorf("catalog: price range of product %s not recomputed", id)
+		return fmt.Errorf("catalog: price range of product %s not recomputed", id)
 	}
-	return removed, nil
+	return nil
 }
 
 func (s *Service) writeTags(ctx context.Context, q *store.Queries, id uuid.UUID, p prepared) error {

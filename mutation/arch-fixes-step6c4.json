@@ -1,33 +1,6 @@
 {
   "mutants": [
     {
-      "id": "restock-close-deletes-subscriptions",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
-      "old": "if err := service.withdrawAvatar(ctx, queries, current); err != nil {",
-      "new": "if err := errors.Join(queries.CancelRestock(ctx, current.BuyerID), service.withdrawAvatar(ctx, queries, current)); err != nil {",
-      "test": "internal/modules/buyer ^TestCloseForDeletionEffects$",
-      "why": "停用當下又刪掉補貨訂閱"
-    },
-    {
-      "id": "restock-fanout-notifies-closed-buyer",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/buyer/internal/store/restock_subscriptions.sql.go",
-      "old": "WHERE b.buyer_id = pending.buyer_id AND b.status <> 'CLOSED')",
-      "new": "WHERE b.buyer_id = pending.buyer_id)",
-      "test": "internal/modules/buyer ^TestCloseForDeletionEffects$",
-      "why": "補貨通知不排除已關閉的買家"
-    },
-    {
-      "id": "restock-list-shows-closed-buyer",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/buyer/internal/store/restock_subscriptions.sql.go",
-      "old": "WHERE b.buyer_id = r.buyer_id AND b.status <> 'CLOSED')",
-      "new": "WHERE b.buyer_id = r.buyer_id)",
-      "test": "internal/modules/buyer ^TestCloseForDeletionEffects$",
-      "why": "訂閱清單不排除已關閉的買家"
-    },
-    {
       "id": "buyer-erase-ignores-late-hold",
       "stack": "go-integration",
       "file": "backend/internal/modules/buyer/internal/deletion/deletion.go",
@@ -53,15 +26,6 @@
       "new": "if err != nil || !releasable && false {",
       "test": "internal/modules/catalog ^TestAHeldRetiredStoreKeepsItsProductsUntilTheHoldIsLifted$",
       "why": "退場店家的商品清除不查保留"
-    },
-    {
-      "id": "restock-sku-purge-ignores-buyer-hold",
-      "stack": "go-integration",
-      "file": "backend/internal/modules/buyer/internal/restock/restock.go",
-      "old": "Job: \"catalog.restock_purge_sku\", Buyers: preservation.Self}",
-      "new": "Job: \"catalog.restock_purge_sku\", Buyers: func(int64) []int64 { return nil }}",
-      "test": "internal/modules/buyer ^TestPurgeRestockSKUsKeepsSubscriptionsOfHeldBuyers$",
-      "why": "下架規格的訂閱清除不逐買家查保留"
     },
     {
       "id": "payout-account-purge-ignores-hold",

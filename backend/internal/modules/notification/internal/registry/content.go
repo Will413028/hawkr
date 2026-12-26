@@ -418,7 +418,7 @@ var productRestocked = Define(Definition[ProductRestockedParams]{
 	Category:          model.CategoryRestock,
 	Presentation:      model.PresentationPromotion,
 	Channels:          interactionChannels,
-	IdempotencySource: "buyer.RestockTargeted.EventID",
+	IdempotencySource: "catalog.RestockTargeted.EventID",
 	IdempotencyKey:    func(p ProductRestockedParams) string { return p.EventID.String() },
 	OccurredAt:        func(p ProductRestockedParams) time.Time { return p.OccurredAt },
 	Expand: func(ctx context.Context, r Resolver, p ProductRestockedParams) (*Expansion, error) {

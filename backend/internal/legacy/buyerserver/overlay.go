@@ -83,7 +83,7 @@ func (s *Server) BatchCheckFavorites(ctx context.Context, req *connect.Request[p
 func (s *Server) BatchCheckRestockSubscriptions(ctx context.Context, req *connect.Request[pb.BatchCheckRestockSubscriptionsRequest]) (*connect.Response[pb.BatchCheckRestockSubscriptionsResponse], error) {
 	raw := req.Msg.GetProductIds()
 	parsed := parseUUIDs(raw)
-	flags, err := s.buyer.BatchCheckRestock(ctx, req.Msg.GetBuyerId(), distinct(parsed))
+	flags, err := s.catalog.BatchCheckRestock(ctx, req.Msg.GetBuyerId(), distinct(parsed))
 	if err != nil {
 		code, msg, fatal := failure(err)
 		if fatal != nil {

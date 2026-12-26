@@ -5,14 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
-
-type requiredSKUs struct{ model.SKUs }
 
 func TestNewNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
@@ -21,7 +18,6 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 			DB:     &db.DB{},
 			Events: events.NewBus(),
 			Media:  &media.Module{},
-			SKUs:   requiredSKUs{},
 			Jobs:   &jobs.Client{},
 			Now:    time.Now,
 		}
@@ -31,7 +27,6 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 		"DB":     func(d *Deps) { d.DB = nil },
 		"Events": func(d *Deps) { d.Events = nil },
 		"Media":  func(d *Deps) { d.Media = nil },
-		"SKUs":   func(d *Deps) { d.SKUs = nil },
 		"Jobs":   func(d *Deps) { d.Jobs = nil },
 		"Now":    func(d *Deps) { d.Now = nil },
 	} {

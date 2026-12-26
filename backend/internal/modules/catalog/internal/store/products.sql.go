@@ -715,30 +715,6 @@ func (q *Queries) ListImageAssetsOfProducts(ctx context.Context, productIds []uu
 	return items, nil
 }
 
-const listLiveSkuIDsOfProducts = `-- name: ListLiveSkuIDsOfProducts :many
-SELECT id FROM catalog.product_skus WHERE product_id = ANY($1::uuid[]) AND deleted_at IS NULL ORDER BY id
-`
-
-func (q *Queries) ListLiveSkuIDsOfProducts(ctx context.Context, productIds []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listLiveSkuIDsOfProducts, productIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listProductImages = `-- name: ListProductImages :many
 SELECT product_id, kind, position, asset_id, object_key, alt FROM catalog.product_images WHERE product_id = $1 ORDER BY kind, position
 `

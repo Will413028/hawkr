@@ -8,12 +8,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 )
 
-type CatalogSKUGuard struct{ Reader *catalog.Reader }
-
-func (g CatalogSKUGuard) LockForSubscription(ctx context.Context, productID, skuID uuid.UUID) (bool, error) {
-	return g.Reader.LockSKUForSubscription(ctx, productID, skuID)
-}
-
 type CatalogProductStores struct{ Reader *catalog.Reader }
 
 func (p CatalogProductStores) StoreIDs(ctx context.Context, productIDs []uuid.UUID) (map[uuid.UUID]int64, error) {

@@ -5,7 +5,6 @@ package catalog
 import (
 	"context"
 	"errors"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -71,7 +70,20 @@ func (f *productFixture) arm(sku uuid.UUID) {
 		ON CONFLICT (sku_id) DO UPDATE SET due_at = $2, seq = catalog.restock_queue.seq + 1, claimed_until = NULL, claim_token = NULL, attempts = 0, last_error = NULL, failed_at = NULL`, sku, f.clock())
 }
 
+func (f *productFixture) subscribeQueued() {
+	f.t.Helper()
+	f.exec(`INSERT INTO catalog.restock_subscriptions (buyer_id, sku_id, product_id, created_at)
+		SELECT 1, q.sku_id, s.product_id, $1 FROM catalog.restock_queue q JOIN catalog.product_skus s ON s.id = q.sku_id
+		ON CONFLICT DO NOTHING`, f.clock())
+}
+
 func (f *productFixture) run() {
+	f.t.Helper()
+	f.subscribeQueued()
+	f.drain()
+}
+
+func (f *productFixture) drain() {
 	f.t.Helper()
 	if err := f.m.restock.Run(f.ct); err != nil {
 		f.t.Fatal(err)
@@ -429,11 +441,13 @@ func TestRestockStartCountsTheAttemptBeforeNotifyAndACrashedRowIsReclaimedWithIt
 	var seen int32
 	f.rn.onNotify = func() {
 		seen = f.row("restock_queue", sku).Attempts
-		runtime.Goexit()
+		panic("crash")
 	}
+	f.subscribeQueued()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
+		defer func() { _ = recover() }()
 		_ = f.m.restock.Run(f.ct)
 	}()
 	<-done
@@ -467,6 +481,7 @@ func TestRestockShutdownReleasesTheRowWithItsAttemptsRestoredAndDueNow(t *testin
 	ctx, cancel := context.WithCancel(f.ct)
 	defer cancel()
 	f.rn.onNotify = cancel
+	f.subscribeQueued()
 	if err := f.m.restock.Run(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -636,116 +651,14 @@ func TestRestockNotifiesWithTheLatestSnapshotOfTheSkuThatChanged(t *testing.T) {
 	if err := f.d.Pool().QueryRow(f.ct, `SELECT object_key FROM catalog.product_images WHERE product_id = $1 AND kind = 'GALLERY' ORDER BY position LIMIT 1`, p.ID).Scan(&coverKey); err != nil {
 		t.Fatal(err)
 	}
-	if got.SKUID != restocked || got.ProductID != p.ID || got.StoreID != storeID || got.Name != "新名" || got.ImageKey != coverKey || coverKey == "" || !got.OccurredAt.Equal(f.clock()) {
-		t.Fatalf("notification = %+v, want sku %v product %v store %d name 新名 image %q at %v", got, restocked, p.ID, storeID, coverKey, f.clock())
+	if got.SKUID != restocked || got.ProductID != p.ID || got.ProductName != "新名" || got.ImageKey != coverKey || coverKey == "" || !got.OccurredAt.Equal(f.clock()) {
+		t.Fatalf("notification = %+v, want sku %v product %v name 新名 image %q at %v", got, restocked, p.ID, coverKey, f.clock())
 	}
 
 	f.arm(sibling)
 	f.run()
 	if !slices.Equal(f.rn.skus(), []uuid.UUID{restocked}) {
 		t.Fatalf("only the restocked SKU is notified, got %v", f.rn.skus())
-	}
-}
-
-func (f *productFixture) purgeJobs(sku uuid.UUID) int {
-	f.t.Helper()
-	return f.count(`SELECT count(*) FROM river.river_job WHERE kind = 'catalog.restock_purge_sku' AND args->>'sku_id' = $1`, sku.String())
-}
-
-func TestDeletingAProductOrSkuEnqueuesAPurgeJobInTheDeleteTransaction(t *testing.T) {
-	t.Parallel()
-	f := newProductFixture(t)
-	storeID, acct := f.store()
-	in := f.input("清訂閱")
-	in.Axes = []Axis{{Name: "尺寸", Values: []string{"S", "M"}}}
-	in.Skus = []SkuInput{{Currency: "TWD", Option1: "S", Price: 100}, {Currency: "TWD", Option1: "M", Price: 100}}
-	p := f.create(storeID, acct, in)
-	jc, err := jobs.NewInsertOnly(f.d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	deps := f.deps(f.d, f.media)
-	deps.Jobs = jc
-	m := newModule(deps)
-
-	keep := in
-	keep.Axes = []Axis{{Name: "尺寸", Values: []string{"S"}}}
-	keep.Skus = []SkuInput{{Currency: "TWD", Option1: "S", Price: 100}}
-	var removed, kept uuid.UUID
-	for _, sk := range p.Skus {
-		if sk.Option1 == "M" {
-			removed = sk.ID
-		} else {
-			kept = sk.ID
-		}
-	}
-	if _, err := updateP(m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, keep); err != nil {
-		t.Fatal(err)
-	}
-	if f.purgeJobs(removed) != 1 || f.count(`SELECT count(*) FROM river.river_job WHERE kind = 'catalog.restock_purge_sku'`) != 1 {
-		t.Fatalf("removing a SKU enqueues exactly that SKU's purge job, got %d", f.purgeJobs(removed))
-	}
-	var attempts int
-	var unique bool
-	var state string
-	if err := f.d.Pool().QueryRow(f.ct, `SELECT max_attempts, unique_key IS NOT NULL, state::text FROM river.river_job WHERE kind = 'catalog.restock_purge_sku'`).Scan(&attempts, &unique, &state); err != nil {
-		t.Fatal(err)
-	}
-	if attempts != 10 || !unique || state != "available" {
-		t.Fatalf("the purge job is unique by args with 10 attempts, runnable at once: attempts %d unique %v state %s", attempts, unique, state)
-	}
-	if err := m.restock.SkusDeleted(f.ct, []uuid.UUID{removed}); err != nil {
-		t.Fatal(err)
-	}
-	if got := f.purgeJobs(removed); got != 1 {
-		t.Fatalf("a second request for the same SKU is deduplicated, got %d jobs", got)
-	}
-
-	if _, err := updateP(m, f.ct, storeID, media.Uploader{ID: acct}, p.ID, keep); err != nil {
-		t.Fatal(err)
-	}
-	if got := f.count(`SELECT count(*) FROM river.river_job WHERE kind = 'catalog.restock_purge_sku'`); got != 1 {
-		t.Fatalf("an update that keeps every SKU enqueues nothing, got %d", got)
-	}
-
-	errRollback := errors.New("rollback on purpose")
-	err = f.d.InTx(f.ct, func(ctx context.Context) error {
-		if err := m.DeleteProduct(ctx, storeID, p.ID, 0, nil); err != nil {
-			return err
-		}
-		if f.purgeJobs(kept) != 0 {
-			t.Error("the job must not be visible outside the delete transaction before it commits")
-		}
-		return errRollback
-	})
-	if !errors.Is(err, errRollback) {
-		t.Fatalf("transaction error = %v", err)
-	}
-	if got := f.purgeJobs(kept); got != 0 {
-		t.Fatalf("a rolled-back delete leaves no purge job, got %d", got)
-	}
-	if err := m.DeleteProduct(f.ct, storeID, p.ID, 0, nil); err != nil {
-		t.Fatal(err)
-	}
-	if got := f.purgeJobs(kept); got != 1 {
-		t.Fatalf("a committed delete leaves one purge job per remaining SKU, got %d", got)
-	}
-}
-
-func TestRestockPurgeSKUCallsTheNotifierWithThatSKUAndReturnsItsError(t *testing.T) {
-	t.Parallel()
-	f := newProductFixture(t)
-	sku := uuid.NewV7()
-	f.rn.failPurge = errors.New("purge down")
-	if err := f.m.restock.PurgeSKU(f.ct, sku); err == nil || !strings.Contains(err.Error(), "purge down") {
-		t.Fatalf("a failing purge returns its error so River retries: %v", err)
-	}
-	f.rn.failPurge = nil
-	if err := f.m.restock.PurgeSKU(f.ct, sku); err != nil {
-		t.Fatal(err)
-	}
-	if len(f.rn.purged) != 2 || !slices.Equal(f.rn.purged[1], []uuid.UUID{sku}) {
-		t.Fatalf("purged = %v, want the one SKU each time", f.rn.purged)
 	}
 }
 
@@ -784,33 +697,5 @@ func TestRestockRunJobIsUniqueWhileUnfinished(t *testing.T) {
 	setState("completed", "running")
 	if !insert() {
 		t.Fatal("a run job is inserted again once the previous one completed")
-	}
-}
-
-func TestRestockOrphanSweepRequeuesDeletedSKUsThatStillHaveSubscribers(t *testing.T) {
-	t.Parallel()
-	f := newProductFixture(t)
-	storeID, acct := f.store()
-	gone := f.create(storeID, acct, f.input("已刪"))
-	kept := f.create(storeID, acct, f.input("還在"))
-	jc, err := jobs.NewInsertOnly(f.d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	deps := f.deps(f.d, f.media)
-	deps.Jobs = jc
-	m := newModule(deps)
-	if err := m.DeleteProduct(f.ct, storeID, gone.ID, 0, nil); err != nil {
-		t.Fatal(err)
-	}
-	f.exec(`DELETE FROM river.river_job WHERE kind = 'catalog.restock_purge_sku'`)
-	f.rn.subscribed = []uuid.UUID{gone.Skus[0].ID, kept.Skus[0].ID}
-
-	n, err := m.SweepDeletedSKUs(f.ct)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n != 1 || f.purgeJobs(gone.Skus[0].ID) != 1 || f.purgeJobs(kept.Skus[0].ID) != 0 {
-		t.Fatalf("swept %d, deleted SKU jobs %d, live SKU jobs %d", n, f.purgeJobs(gone.Skus[0].ID), f.purgeJobs(kept.Skus[0].ID))
 	}
 }

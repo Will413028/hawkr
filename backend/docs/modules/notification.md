@@ -119,7 +119,7 @@
 除代行取消訂單外，逐筆代行寫入不建立通知；session 結束摘要由 B4-6b2f 定義與實作。
 
 - 來源模組的 transaction 內，同步訂閱者只呼叫 `intake.Accept`：插一列 `intents`（冪等鍵 = 型別名稱加事件來源身分，UNIQUE 加 `ON CONFLICT`）並排 `notification.process_intent` job。唯一例外是登記在 `tokenPurgeSubscribers` 的 token 清除訂閱者（停權與刪帳號時同 transaction 刪 token，屬停用而不是清資料）。
-- worker（`Process`）解析收件人 `(account_id, 受眾, store_id)`、鎖收件人（順序：identity 帳號列、買家或店家列、notification 的列，`platform/lockorder`）、略過已刪除、關閉或退場的收件人（收件帳號由事件帶入的型別只略過已刪除的帳號與已退場的店）、略過自己（以帳號比對）與封鎖雙方（買家對買家、買家對店雙向）、套偏好，然後寫收件匣（有聚合鍵時未讀列 upsert 合併）與每渠道投遞紀錄，並為每筆新投遞紀錄在同 transaction 排 `notification.deliver` job。收件人需要展開的型別（追蹤者、補貨）走 `notification.fanout_intent` 分頁，每位收件人各自的意圖與冪等鍵。
+- worker（`Process`）解析收件人 `(account_id, 受眾, store_id)`、鎖收件人（順序：identity 帳號列、買家或店家列、notification 的列，`platform/lockorder`）、略過已刪除、關閉或退場的收件人（收件帳號由事件帶入的型別只略過已刪除的帳號與已退場的店）、略過自己（以帳號比對）與封鎖雙方（買家對買家、買家對店雙向）、套偏好，然後寫收件匣（有聚合鍵時未讀列 upsert 合併）與每渠道投遞紀錄，並為每筆新投遞紀錄在同 transaction 排 `notification.deliver` job。`product_restocked` 訂閱 `catalog.RestockTargeted`（一位訂閱者一個事件）。收件人需要展開的型別（追蹤者、補貨）走 `notification.fanout_intent` 分頁，每位收件人各自的意圖與冪等鍵。
 - 收件匣不是渠道：收件匣列本身就是「已進收件匣」的紀錄。投遞紀錄只記推播與 email，是觸達與否的唯一來源。
 - 收件匣只存型別、參數快照與聚合鍵，讀取時依請求語系組字；參數只存 ID 與事件事實，不存第三方的名稱、頭像或聯絡方式（例外：`product_restocked` 的商品名稱快照，公開目錄資料，D28）。
 

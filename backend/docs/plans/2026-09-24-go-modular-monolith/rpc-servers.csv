@@ -156,7 +156,7 @@ BuyerService,ResolvePrincipals,buyer-service,api: buyer.ResolvePrincipals；舊�
 BuyerService,SubscribeRestock,buyer-service,http: BuyerAppService.SubscribeRestock
 BuyerService,UnsubscribeRestock,buyer-service,http: BuyerAppService.UnsubscribeRestock
 BuyerService,ListRestockSubscriptions,buyer-service,http: BuyerAppService.ListRestockSubscriptions
-BuyerService,BatchCheckRestockSubscriptions,buyer-service,api: buyer.BatchCheckRestock；gateway 的商品疊加經 internal/legacy/buyerserver（catalog 還在 gateway 期間）
+BuyerService,BatchCheckRestockSubscriptions,buyer-service,api: catalog.BatchCheckRestock；gateway 的商品疊加經 internal/legacy/buyerserver（catalog 還在 gateway 期間）
 BuyerService,ListBuyerIDsByAccount,buyer-service,api: buyer.BuyerIDsByAccount；舊服務經 internal/legacy/buyerserver
 BuyerService,BatchGetBuyerDisplayByBuyerIDs,buyer-service,api: buyer.BatchDisplay；舊服務經 internal/legacy/buyerserver
 BuyerService,GetBuyerStatsForAdmin,buyer-service,http: BuyerAdminService.GetBuyerStats

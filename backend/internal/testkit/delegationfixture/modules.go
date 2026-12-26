@@ -19,7 +19,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -56,7 +55,7 @@ func New(c Config) (Modules, error) {
 		return Modules{}, err
 	}
 	matches := contentmatch.New(c.DB, c.Now, uuid.NewV7)
-	buyers := buyer.New(buyer.Deps{SKUs: partyfixture.SKUs{}, DB: c.DB, Events: c.Events, Media: media, Jobs: c.Jobs, Now: c.Now, Logger: c.Logger})
+	buyers := buyer.New(buyer.Deps{DB: c.DB, Events: c.Events, Media: media, Jobs: c.Jobs, Now: c.Now, Logger: c.Logger})
 	sellers := seller.New(seller.Deps{
 		Calendar: bizcalendar.New(c.DB, adminaudit.New(c.DB, c.Now)),
 		DB:       c.DB, Events: c.Events, Jobs: c.Jobs, Identity: sellerfixture.NewIdentity(c.DB, c.Events, c.Jobs, c.Now, c.Logger), Media: media, KYCMAC: c.KYCMAC,

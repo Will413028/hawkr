@@ -26,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/hashtag"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -33,19 +34,20 @@ import (
 )
 
 type productFixture struct {
-	t     *testing.T
-	d     *db.DB
-	m     *Module
-	rn    *recordingNotifier
-	bus   *events.Bus
-	media *mediatest.Fake
-	ct    context.Context
-	mu    sync.Mutex
-	now   time.Time
-	seq   int64
-	jobs  *recordedJobs
-	open  map[uuid.UUID]bool
-	noFee map[int64]bool
+	t      *testing.T
+	d      *db.DB
+	m      *Module
+	rn     *restockRecorder
+	buyers *buyer.Module
+	bus    *events.Bus
+	media  *mediatest.Fake
+	ct     context.Context
+	mu     sync.Mutex
+	now    time.Time
+	seq    int64
+	jobs   *recordedJobs
+	open   map[uuid.UUID]bool
+	noFee  map[int64]bool
 }
 
 func newProductFixture(t *testing.T) *productFixture {
@@ -61,11 +63,13 @@ func newProductFixture(t *testing.T) *productFixture {
 		migrate.Module{Name: "catalog", Dir: Migrations()},
 	))
 	f := &productFixture{t: t, d: d, ct: context.Background(), media: mediatest.NewFake(), now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
-	f.rn = &recordingNotifier{}
+	f.rn = &restockRecorder{}
 	f.jobs = &recordedJobs{}
 	f.open = map[uuid.UUID]bool{}
 	f.noFee = map[int64]bool{}
 	f.bus = events.NewBus()
+	events.Subscribe(f.bus, f.rn.handle)
+	f.buyers = buyer.New(buyer.Deps{DB: d, Events: f.bus, Media: &media.Module{}, Jobs: jobs.NewDiscard(), Now: f.clock})
 	f.m = newModule(f.deps(d, f.media))
 	return f
 }
@@ -75,7 +79,12 @@ func (f *productFixture) deps(d *db.DB, m Media) ports {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return withScreenStubs(ports{StoreAccounts: partyfixture.DB(d).Stores, ShippingProfileInStore: sellers.ShippingProfileInStore, LockStoreNotRetired: sellers.LockNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, Restock: f.rn, Jobs: f.jobs, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: f.hasOpenReview, ShippingFeeConfigured: f.shippingFeeConfigured})
+	return withScreenStubs(ports{StoreAccounts: partyfixture.DB(d).Stores, ShippingProfileInStore: sellers.ShippingProfileInStore, LockStoreNotRetired: sellers.LockNotRetired, StoreCurrency: sellers.StoreCurrency, DB: d, NewID: uuid.NewV7, Now: f.clock, Media: m, Events: f.bus, BuyerAccounts: partyfixture.DB(d).Buyers, BuyerNotClosed: f.buyerNotClosed, Jobs: f.jobs, HasActiveMeasure: func(context.Context, uuid.UUID) (bool, error) { return false, nil }, HasOpenMatchReview: f.hasOpenReview, ShippingFeeConfigured: f.shippingFeeConfigured})
+}
+
+func (f *productFixture) buyerNotClosed(ctx context.Context, buyerID int64) error {
+	_, err := f.buyers.ProfileByBuyerID(ctx, buyerID)
+	return err
 }
 
 func (f *productFixture) hasOpenReview(_ context.Context, id uuid.UUID) (bool, error) {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
@@ -212,7 +213,7 @@ func (m *Module) OnSellerFollowed(ctx context.Context, e buyer.SellerFollowed) e
 	return m.intake.OnSellerFollowed(ctx, e)
 }
 
-func (m *Module) OnRestockTargeted(ctx context.Context, e buyer.RestockTargeted) error {
+func (m *Module) OnRestockTargeted(ctx context.Context, e catalog.RestockTargeted) error {
 	return m.intake.OnRestockTargeted(ctx, e)
 }
 

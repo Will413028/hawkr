@@ -62,6 +62,33 @@ func (q *Queries) ClaimRestock(ctx context.Context, arg ClaimRestockParams) ([]C
 	return items, nil
 }
 
+const deleteRestockSubscriptionsOfBuyer = `-- name: DeleteRestockSubscriptionsOfBuyer :exec
+DELETE FROM catalog.restock_subscriptions WHERE buyer_id = $1
+`
+
+func (q *Queries) DeleteRestockSubscriptionsOfBuyer(ctx context.Context, buyerID int64) error {
+	_, err := q.db.Exec(ctx, deleteRestockSubscriptionsOfBuyer, buyerID)
+	return err
+}
+
+const deleteRestockSubscriptionsOfSkus = `-- name: DeleteRestockSubscriptionsOfSkus :execrows
+DELETE FROM catalog.restock_subscriptions
+WHERE sku_id = ANY($1::uuid[]) AND buyer_id = ANY($2::bigint[])
+`
+
+type DeleteRestockSubscriptionsOfSkusParams struct {
+	SkuIds   []uuid.UUID
+	BuyerIds []int64
+}
+
+func (q *Queries) DeleteRestockSubscriptionsOfSkus(ctx context.Context, arg DeleteRestockSubscriptionsOfSkusParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteRestockSubscriptionsOfSkus, arg.SkuIds, arg.BuyerIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const enqueueRestock = `-- name: EnqueueRestock :exec
 INSERT INTO catalog.restock_queue AS q (sku_id, due_at)
 VALUES ($1, $2)
@@ -192,23 +219,66 @@ func (q *Queries) GetSkuRestockState(ctx context.Context, arg GetSkuRestockState
 	return i, err
 }
 
-const listDeletedSkuIDs = `-- name: ListDeletedSkuIDs :many
-SELECT id FROM catalog.product_skus WHERE id = ANY($1::uuid[]) AND deleted_at IS NOT NULL ORDER BY id
+const hasRestockSubscriber = `-- name: HasRestockSubscriber :one
+SELECT EXISTS (
+    SELECT 1 FROM catalog.restock_subscriptions AS s
+    WHERE s.sku_id = $1
+      AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() c WHERE c.buyer_id = s.buyer_id)
+)
 `
 
-func (q *Queries) ListDeletedSkuIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listDeletedSkuIDs, ids)
+func (q *Queries) HasRestockSubscriber(ctx context.Context, skuID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasRestockSubscriber, skuID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const isSubscribableSku = `-- name: IsSubscribableSku :one
+SELECT EXISTS (
+    SELECT 1 FROM catalog.product_skus s
+    WHERE s.id = $1 AND s.product_id = $2 AND s.deleted_at IS NULL
+)
+`
+
+type IsSubscribableSkuParams struct {
+	SkuID     uuid.UUID
+	ProductID uuid.UUID
+}
+
+func (q *Queries) IsSubscribableSku(ctx context.Context, arg IsSubscribableSkuParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isSubscribableSku, arg.SkuID, arg.ProductID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const listErasableBuyersWithRestockSubscriptions = `-- name: ListErasableBuyersWithRestockSubscriptions :many
+SELECT DISTINCT buyer_id FROM catalog.restock_subscriptions
+WHERE buyer_id > $1::bigint
+  AND buyer_id IN (SELECT buyer_id FROM buyer.pub_erasable_buyers())
+ORDER BY buyer_id
+LIMIT $2
+`
+
+type ListErasableBuyersWithRestockSubscriptionsParams struct {
+	AfterBuyerID int64
+	MaxRows      int32
+}
+
+func (q *Queries) ListErasableBuyersWithRestockSubscriptions(ctx context.Context, arg ListErasableBuyersWithRestockSubscriptionsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listErasableBuyersWithRestockSubscriptions, arg.AfterBuyerID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []int64{}
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, buyer_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -216,22 +286,151 @@ func (q *Queries) ListDeletedSkuIDs(ctx context.Context, ids []uuid.UUID) ([]uui
 	return items, nil
 }
 
-const lockSkuForSubscription = `-- name: LockSkuForSubscription :one
-SELECT s.id FROM catalog.product_skus s
-WHERE s.id = $1 AND s.product_id = $2 AND s.deleted_at IS NULL
-FOR SHARE
+const listRestockSubscribedProducts = `-- name: ListRestockSubscribedProducts :many
+SELECT DISTINCT r.product_id FROM catalog.restock_subscriptions AS r
+JOIN catalog.product_skus AS s ON s.id = r.sku_id AND s.deleted_at IS NULL
+WHERE r.buyer_id = $1 AND r.product_id = ANY($2::uuid[])
 `
 
-type LockSkuForSubscriptionParams struct {
-	SkuID     uuid.UUID
-	ProductID uuid.UUID
+type ListRestockSubscribedProductsParams struct {
+	BuyerID    int64
+	ProductIds []uuid.UUID
 }
 
-func (q *Queries) LockSkuForSubscription(ctx context.Context, arg LockSkuForSubscriptionParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, lockSkuForSubscription, arg.SkuID, arg.ProductID)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
+func (q *Queries) ListRestockSubscribedProducts(ctx context.Context, arg ListRestockSubscribedProductsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listRestockSubscribedProducts, arg.BuyerID, arg.ProductIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var product_id uuid.UUID
+		if err := rows.Scan(&product_id); err != nil {
+			return nil, err
+		}
+		items = append(items, product_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRestockSubscriptions = `-- name: ListRestockSubscriptions :many
+SELECT r.buyer_id, r.sku_id, r.product_id, r.created_at FROM catalog.restock_subscriptions AS r
+JOIN catalog.product_skus AS s ON s.id = r.sku_id AND s.deleted_at IS NULL
+WHERE r.buyer_id = $1
+  AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() c WHERE c.buyer_id = r.buyer_id)
+  AND (NOT $2::boolean OR (r.created_at, r.sku_id) < ($3::timestamptz, $4::uuid))
+ORDER BY r.created_at DESC, r.sku_id DESC
+LIMIT $5
+`
+
+type ListRestockSubscriptionsParams struct {
+	BuyerID   int64
+	HasAfter  bool
+	AfterTime time.Time
+	AfterID   uuid.UUID
+	PageLimit int32
+}
+
+func (q *Queries) ListRestockSubscriptions(ctx context.Context, arg ListRestockSubscriptionsParams) ([]CatalogRestockSubscription, error) {
+	rows, err := q.db.Query(ctx, listRestockSubscriptions,
+		arg.BuyerID,
+		arg.HasAfter,
+		arg.AfterTime,
+		arg.AfterID,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CatalogRestockSubscription{}
+	for rows.Next() {
+		var i CatalogRestockSubscription
+		if err := rows.Scan(
+			&i.BuyerID,
+			&i.SkuID,
+			&i.ProductID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockDeletedSkuSubscriptions = `-- name: LockDeletedSkuSubscriptions :many
+SELECT r.buyer_id, r.sku_id FROM catalog.restock_subscriptions AS r
+JOIN catalog.product_skus AS s ON s.id = r.sku_id AND s.deleted_at IS NOT NULL
+WHERE (r.sku_id, r.buyer_id) > ($1::uuid, $2::bigint)
+ORDER BY r.sku_id, r.buyer_id
+LIMIT $3
+FOR UPDATE OF r
+`
+
+type LockDeletedSkuSubscriptionsParams struct {
+	AfterSkuID   uuid.UUID
+	AfterBuyerID int64
+	MaxRows      int32
+}
+
+type LockDeletedSkuSubscriptionsRow struct {
+	BuyerID int64
+	SkuID   uuid.UUID
+}
+
+func (q *Queries) LockDeletedSkuSubscriptions(ctx context.Context, arg LockDeletedSkuSubscriptionsParams) ([]LockDeletedSkuSubscriptionsRow, error) {
+	rows, err := q.db.Query(ctx, lockDeletedSkuSubscriptions, arg.AfterSkuID, arg.AfterBuyerID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockDeletedSkuSubscriptionsRow{}
+	for rows.Next() {
+		var i LockDeletedSkuSubscriptionsRow
+		if err := rows.Scan(&i.BuyerID, &i.SkuID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockRestockSubscriptionsOfBuyer = `-- name: LockRestockSubscriptionsOfBuyer :many
+SELECT sku_id FROM catalog.restock_subscriptions
+WHERE buyer_id = $1
+ORDER BY sku_id
+FOR UPDATE
+`
+
+func (q *Queries) LockRestockSubscriptionsOfBuyer(ctx context.Context, buyerID int64) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockRestockSubscriptionsOfBuyer, buyerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var sku_id uuid.UUID
+		if err := rows.Scan(&sku_id); err != nil {
+			return nil, err
+		}
+		items = append(items, sku_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const rearmRestock = `-- name: RearmRestock :execrows
@@ -275,4 +474,82 @@ func (q *Queries) StartRestock(ctx context.Context, arg StartRestockParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const subscribeRestock = `-- name: SubscribeRestock :exec
+INSERT INTO catalog.restock_subscriptions (buyer_id, sku_id, product_id, created_at)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (buyer_id, sku_id) DO NOTHING
+`
+
+type SubscribeRestockParams struct {
+	BuyerID   int64
+	SkuID     uuid.UUID
+	ProductID uuid.UUID
+	CreatedAt time.Time
+}
+
+func (q *Queries) SubscribeRestock(ctx context.Context, arg SubscribeRestockParams) error {
+	_, err := q.db.Exec(ctx, subscribeRestock,
+		arg.BuyerID,
+		arg.SkuID,
+		arg.ProductID,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const takeRestockSubscribers = `-- name: TakeRestockSubscribers :many
+WITH targets AS (
+    SELECT pending.buyer_id, pending.sku_id FROM catalog.restock_subscriptions AS pending
+    WHERE pending.sku_id = $1
+      AND NOT EXISTS (SELECT 1 FROM buyer.pub_closed_buyers() c WHERE c.buyer_id = pending.buyer_id)
+    ORDER BY pending.buyer_id
+    LIMIT $2
+    FOR UPDATE SKIP LOCKED
+)
+DELETE FROM catalog.restock_subscriptions AS subscriptions
+USING targets
+WHERE subscriptions.buyer_id = targets.buyer_id AND subscriptions.sku_id = targets.sku_id
+RETURNING subscriptions.buyer_id
+`
+
+type TakeRestockSubscribersParams struct {
+	SkuID      uuid.UUID
+	BatchLimit int32
+}
+
+func (q *Queries) TakeRestockSubscribers(ctx context.Context, arg TakeRestockSubscribersParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, takeRestockSubscribers, arg.SkuID, arg.BatchLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var buyer_id int64
+		if err := rows.Scan(&buyer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, buyer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const unsubscribeRestock = `-- name: UnsubscribeRestock :exec
+DELETE FROM catalog.restock_subscriptions
+WHERE buyer_id = $1 AND sku_id = $2
+`
+
+type UnsubscribeRestockParams struct {
+	BuyerID int64
+	SkuID   uuid.UUID
+}
+
+func (q *Queries) UnsubscribeRestock(ctx context.Context, arg UnsubscribeRestockParams) error {
+	_, err := q.db.Exec(ctx, unsubscribeRestock, arg.BuyerID, arg.SkuID)
+	return err
 }

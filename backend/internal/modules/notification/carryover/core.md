@@ -22,7 +22,7 @@ notification-service 的每個機制，搬進來時都重新判斷過（遷移�
 | §3.1#7 消費 `hawkr.marketing` 的 `#`：2 個行銷模板 | 行銷事件要通知買家 | 不成立：發送端還沒搬進單體 | 通知型別隨發送端搬遷（D13） | 隨發送端搬遷（D13） |
 | §3.1#8 消費 `hawkr.merchant` 的 `#`：5 個商家認證模板（沒有任何發送端） | 商家認證結果要通知賣家 | 部分成立：核准與退回由單體的 seller KYC 事件承接；另三個 key 沒有發送端 | 有發送端才做型別（D3、D13） | 改寫成 seller KYC 事件訂閱（`kyc_approved`、`kyc_rejected`；A8-3）；`forwarded`、`pending_info`、`under_review` 三個 key 隨發送端搬遷（D13） |
 | §3.1#9 消費 `hawkr.order` 的 `#`：7 個訂單模板 | 訂單狀態變更要通知買賣家 | 不成立：ordering 還沒搬進單體 | 通知型別隨發送端搬遷（D13） | 隨發送端搬遷（D13） |
-| §3.1#10 消費 `hawkr.product` 的 `#`：補貨與商品認證模板 | 補貨要通知有意願的買家 | 部分成立：補貨由 `buyer.RestockTargeted`（單體）承接；商品認證三個 key 的發送端還在 Java | 補貨屬行銷分類，預設開、可關（D4） | 改寫成 `buyer.RestockTargeted` 訂閱（`product_restocked`；A8-3）；`product.certification.*` 三個 key 隨發送端搬遷（D13） |
+| §3.1#10 消費 `hawkr.product` 的 `#`：補貨與商品認證模板 | 補貨要通知有意願的買家 | 部分成立：補貨由 `catalog.RestockTargeted`（單體）承接；商品認證三個 key 的發送端還在 Java | 補貨屬行銷分類，預設開、可關（D4） | 改寫成 `catalog.RestockTargeted` 訂閱（`product_restocked`；A8-3）；`product.certification.*` 三個 key 隨發送端搬遷（D13） |
 | §3.1#11 消費 `hawkr.review` 的 `#`：評價建立通知賣家 | 賣家要知道有新評價 | 成立：review 已在單體；消費方式不成立（MQ） | 同步訂閱者排意圖 job | 改寫成 `review.ReviewCreated` 的同步訂閱者（`review_created`；A8-3） |
 | §3.1#12 消費 `hawkr.seller` 的 `#`：店家停權與解除 | 店家停權要通知賣家 | 成立：seller 已在單體；消費方式不成立（MQ） | 同步訂閱者排意圖 job | 改寫成 `seller.StoreSuspended`、`StoreUnsuspended` 的同步訂閱者（`store_suspended`、`store_unsuspended`；A8-3） |
 | §3.1#13 消費 `hawkr.shipping` 的 `#`：5 個出貨模板 | 出貨狀態要通知買賣家 | 不成立：Java shipping 已刪除，賣家自行出貨，出貨通知隨出貨紀錄在 B8 重建（ADR 2026-11-15 修訂 2026-11-24） | 出貨通知在 B8 以出貨紀錄的事件定義新型別；偏好分類 SHIPMENT、SHIPMENT_ANOMALY 一併移除（proto 編號 2、3 保留） | 刪除（B3 步驟 4：模板、分類、偏好列退場；舊服務賣家新訂單模板改綁 `hawkr.order:order.paid`） |

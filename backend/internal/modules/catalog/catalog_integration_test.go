@@ -4,7 +4,6 @@ package catalog
 
 import (
 	"context"
-	"slices"
 	"sync"
 	"testing"
 	"uuid"
@@ -16,52 +15,30 @@ var pg *testdb.Server
 
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
-type recordingNotifier struct {
-	mu                    sync.Mutex
-	notified              []RestockedSKU
-	purged                [][]uuid.UUID
-	onNotify              func()
-	failNotify, failPurge error
-	subscribed            []uuid.UUID
+type restockRecorder struct {
+	mu         sync.Mutex
+	notified   []RestockTargeted
+	onNotify   func()
+	failNotify error
 }
 
-func (n *recordingNotifier) NotifyRestocked(_ context.Context, sku RestockedSKU) error {
-	n.mu.Lock()
-	n.notified = append(n.notified, sku)
-	hook := n.onNotify
-	n.mu.Unlock()
+func (r *restockRecorder) handle(_ context.Context, event RestockTargeted) error {
+	r.mu.Lock()
+	r.notified = append(r.notified, event)
+	hook := r.onNotify
+	r.mu.Unlock()
 	if hook != nil {
 		hook()
 	}
-	return n.failNotify
+	return r.failNotify
 }
 
-func (n *recordingNotifier) SubscribedSKUs(_ context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
+func (r *restockRecorder) skus() []uuid.UUID {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	var out []uuid.UUID
-	for _, id := range n.subscribed {
-		if id.Compare(after) > 0 {
-			out = append(out, id)
-		}
-	}
-	slices.SortFunc(out, uuid.UUID.Compare)
-	return out[:min(len(out), limit)], nil
-}
-
-func (n *recordingNotifier) PurgeSKUSubscriptions(_ context.Context, ids []uuid.UUID) error {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	n.purged = append(n.purged, ids)
-	return n.failPurge
-}
-
-func (n *recordingNotifier) skus() []uuid.UUID {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	var out []uuid.UUID
-	for _, s := range n.notified {
-		out = append(out, s.SKUID)
+	for _, event := range r.notified {
+		out = append(out, event.SKUID)
 	}
 	return out
 }

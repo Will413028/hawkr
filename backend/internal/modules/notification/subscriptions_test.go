@@ -17,7 +17,7 @@ var adjudicatedEvents = map[string][]string{
 	"social.PostLiked":                  {"post_liked"},
 	"social.PostPublished":              {"post_published"},
 	"buyer.SellerFollowed":              {"store_followed"},
-	"buyer.RestockTargeted":             {"product_restocked"},
+	"catalog.RestockTargeted":           {"product_restocked"},
 	"review.ReviewCreated":              {"review_created"},
 	"im.MessageSent":                    {"chat_message_buyer", "chat_message_store"},
 	"coupon.VoucherExpiring":            {"voucher_expiring"},

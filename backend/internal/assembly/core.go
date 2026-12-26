@@ -65,7 +65,7 @@ func NewCore(r CoreResources) Core {
 	c.ContentMatch = contentmatch.New(d, now, uuid.NewV7)
 	c.Identity = identity.New(identity.Deps{DB: d, Events: bus, Jobs: queue, Providers: r.Providers, Now: r.IdentityNow, Logger: log})
 	catalogReads := catalog.NewReader(d, now)
-	c.Buyer = buyer.New(buyer.Deps{DB: d, Events: bus, Media: c.Media, SKUs: CatalogSKUGuard{catalogReads}, Jobs: queue, Now: now, Logger: log})
+	c.Buyer = buyer.New(buyer.Deps{DB: d, Events: bus, Media: c.Media, Jobs: queue, Now: now, Logger: log})
 	c.Inbox = inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: now, Logger: log})
 	c.Payment = payment.New(payment.Deps{DB: d, Events: bus, Jobs: queue, Inbox: c.Inbox, Audit: c.Audit, Provider: r.Payment, Charge: r.Charge, Identity: c.Identity, Now: now, Logger: log})
 	c.Seller = seller.New(seller.Deps{

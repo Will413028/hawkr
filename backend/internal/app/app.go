@@ -77,6 +77,9 @@ type serveGraph struct {
 
 func assembleServeGraph(deps *assembly.Modules, serve *assembly.Serve, handlerDeps httpapi.Deps, mountLegacy func(*http.ServeMux)) (serveGraph, error) {
 	subscribeAppEvents(deps, serve.Moderation.Retention())
+	if handlerDeps.BuyerPorts.Restocks == nil {
+		return serveGraph{}, errors.New("app: missing required serve dependency HandlerDeps.BuyerPorts.Restocks")
+	}
 	if handlerDeps.BuyerPorts.CRM == nil {
 		return serveGraph{}, errors.New("app: missing required serve dependency HandlerDeps.BuyerPorts.CRM")
 	}
@@ -354,7 +357,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		DashboardOrders:       sellerDashboardOrders{shared.OrderReads},
 		ClosingOrders:         shared.OrderReads,
 		SocialProducts:        socialCards{shared.Catalog},
-		BuyerPorts:            httpbuyer.Ports{Products: buyerProducts{shared.Catalog}, Skus: buyerSkus{shared.Catalog}, Stores: shared.Seller, Orders: buyerOrders{shared.OrderReads}, CRM: shared.CRM},
+		BuyerPorts:            httpbuyer.Ports{Products: buyerProducts{shared.Catalog}, Skus: buyerSkus{shared.Catalog}, Restocks: shared.Catalog, Stores: shared.Seller, Orders: buyerOrders{shared.OrderReads}, CRM: shared.CRM},
 		Deletion:              shared.Offboarding,
 		Delegation:            shared.Delegation,
 		Idempotency:           shared.Idempotency,
@@ -370,7 +373,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	}
 	serveGraph, err := assembleServeGraph(shared, serveModules, handlerDeps, func(mux *http.ServeMux) {
 		mux.Handle(accountconnect.NewAccountServiceHandler(accountservice.New(shared.Identity, log)))
-		mux.Handle(buyerconnect.NewBuyerServiceHandler(buyerserver.New(shared.Buyer)))
+		mux.Handle(buyerconnect.NewBuyerServiceHandler(buyerserver.New(shared.Buyer, shared.Catalog)))
 		mux.Handle(sellerconnect.NewSellerServiceHandler(sellerserver.New(shared.Seller, ratingPorts.legacy, shared.Buyer, log)))
 	})
 	if err != nil {

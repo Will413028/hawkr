@@ -29,7 +29,7 @@ var Dependencies = map[string][]string{
 	"assistant":         {"ordering", "buyer", "seller"},
 	"imageai":           {"seller", "media"},
 	"notification": {
-		"identity", "buyer", "seller", "review", "im", "social", "procurement", "delegation", "payment", "accountsuspension", "moderation", "coupon", "ordering", "offboarding",
+		"identity", "buyer", "catalog", "seller", "review", "im", "social", "procurement", "delegation", "payment", "accountsuspension", "moderation", "coupon", "ordering", "offboarding",
 	},
 }
 
@@ -53,7 +53,7 @@ var InternalDependencies = map[string]InternalGraph{
 		"text":        {},
 	}},
 	"cart":    {Packages: map[string][]string{"line": {"model", "store", "text"}, "model": {}, "store": {}, "text": {}}},
-	"catalog": {Packages: map[string][]string{"collection": {"model", "product", "store"}, "counter": {"model", "store"}, "description": {"model"}, "evidence": {"model", "store"}, "model": {}, "product": {"description", "model", "restock", "store", "text"}, "restock": {"model", "store"}, "screen": {"model"}, "stock": {"model", "restock", "store"}, "store": {}, "taxonomy": {"model", "store"}, "text": {}}},
+	"catalog": {Packages: map[string][]string{"collection": {"model", "product", "store"}, "counter": {"model", "store"}, "description": {"model"}, "evidence": {"model", "store"}, "model": {}, "product": {"description", "model", "restock", "store", "text"}, "restock": {"model", "store", "text"}, "screen": {"model"}, "stock": {"model", "restock", "store"}, "store": {}, "taxonomy": {"model", "store"}, "text": {}}},
 	"coupon": {Packages: map[string][]string{
 		"admin":    {"campaign", "model", "voucher"},
 		"campaign": {"model", "rows", "store"},
@@ -210,7 +210,6 @@ var InternalDependencies = map[string]InternalGraph{
 		"follow":     {"model", "store", "stint"},
 		"block":      {"model", "store", "stint", "text"},
 		"visit":      {"model", "store", "stint"},
-		"restock":    {"model", "store", "stint", "text"},
 		"membership": {"model", "store", "stint", "text"},
 		"deletion":   {"evidence", "model", "store"},
 		"evidence":   {"store", "text"},

@@ -23,6 +23,14 @@ func GalleryActiveRequiresImage(l uitext.Locale) uitext.Message {
 	return uitext.CatalogMessage("catalog.gallery.active_requires_image", uitext.ZhTW, "上架中的商品至少要有一張主圖")
 }
 
+func SkuNotFound(l uitext.Locale) uitext.Message {
+	switch l {
+	case uitext.EN:
+		return uitext.CatalogMessage("catalog.sku.not_found", uitext.EN, "This product option could not be found.")
+	}
+	return uitext.CatalogMessage("catalog.sku.not_found", uitext.ZhTW, "找不到商品規格")
+}
+
 func StockBelowZero(l uitext.Locale) uitext.Message {
 	switch l {
 	case uitext.EN:

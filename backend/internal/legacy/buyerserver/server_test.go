@@ -13,7 +13,7 @@ import (
 )
 
 func TestValidateAddressAnswersTheDisabledBusinessCode(t *testing.T) {
-	res, err := New(nil).ValidateAddress(t.Context(), connect.NewRequest(&pb.ValidateAddressRequest{Address: "臺北市信義區"}))
+	res, err := New(nil, nil).ValidateAddress(t.Context(), connect.NewRequest(&pb.ValidateAddressRequest{Address: "臺北市信義區"}))
 	if err != nil {
 		t.Fatalf("回 gRPC 錯誤：%v", err)
 	}
@@ -23,7 +23,7 @@ func TestValidateAddressAnswersTheDisabledBusinessCode(t *testing.T) {
 }
 
 func TestAddressConversionAndUnknownCode(t *testing.T) {
-	s := New(nil)
+	s := New(nil, nil)
 	ctx := t.Context()
 
 	info, err := s.address(ctx, buyer.Address{

@@ -8,7 +8,7 @@
 
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
-| TSID／serial／固定方案 ID | 多服務發號 | 不成立，Java BIGINT 仍成立 | row-identity ADR：實體 UUIDv7、關聯自然鍵 | buyer/address IDENTITY；membership UUIDv7；刪帳申請 UUIDv7 由 accountdeletion 擁有；restock 複合自然鍵；關聯複合鍵（`plan_code` 已隨方案表刪除） |
+| TSID／serial／固定方案 ID | 多服務發號 | 不成立，Java BIGINT 仍成立 | row-identity ADR：實體 UUIDv7、關聯自然鍵 | buyer/address IDENTITY；membership UUIDv7；刪帳申請 UUIDv7 由 accountdeletion 擁有；關聯複合鍵（`plan_code` 已隨方案表刪除） |
 | stint 與建立衝突重讀 | 同一帳號關閉後可重新成為買家，需隔離歷史 | 不成立：建帳就是買家（W1），後台只刪賣家或整個帳號（W3），帳號活著 ⇔ 買家活著；刪除的帳號留墓碑，同一個登入身分不會再建帳號 | 一個聚合一列、以唯一約束保證 | 不再有重新建立：`UNIQUE (account_id)`，建帳事件內單純 INSERT（不授予角色，W5），衝突即錯誤回滾；刪掉登入時的衝突重讀與 CLOSED 重試。status 仍區分 ACTIVE／PENDING_DELETION／CLOSED（等待訂單與 PII 清理需要） |
 | account_id 寫入／PII | 一帳號只有一列 | 成立（W3：一個帳號一生一個買家），但 Java 與事件仍以 buyer_id 為業務鍵 | aggregate ID 定位 | 所有業務寫入與清理改用 buyer_id |
 | buyer_id 與 account_id 各自發號 | 買家是 buyer 這個 bounded context 的聚合 | 成立 | 每個 bounded context 擁有自己的 ID；對外看得到的業務 ID 不暴露登入用的 principal ID | 維持各自發號（Will 2026-10-01 W6）：buyer_id 會出現在賣家看得到的地方（粉絲、CRM、訂單），登入用的 account_id 不外流；本機 seed 刻意讓兩者不同（`buyer_id = account_id + 50000`），互換的缺陷才藏不住 |
@@ -18,8 +18,7 @@
 | gateway 按角色分派地址查詢 | 兩服務各一實作 | 不成立 | 單一擁有者 | 隨 TGOS 刪除，步驟 3／5 |
 | outbox／fx scheduler／監控 | 跨 DB 與 MQ | 單體不成立 | events.Publish 加 River | 移除 outbox；legacy relay 步驟 4。舊 outbox 的「卡住」「終態失敗」告警隨 buyer-service 刪除：`buyer.deleted` 遺失會讓五個舊服務不清買家 PII，所以要以 River 的 `discarded` job 告警取代（`river_job.state = discarded` 或 `river.Config.ErrorHandler`）。觸發條件：第一次部署之前（wiki 的 CD 待辦） |
 | goroutine 與 best effort 事件 | 容許丟事件 | 收藏計數不允許 | 同 transaction publish | 收藏、追蹤、瀏覽皆原子發布 |
-| AMQP confirm／tx 內 fan-out | 跨服務通知 | 模組內不成立 | tx 事件與持久 job | FanOut 有界 DELETE RETURNING 加事件；relay 步驟 4 |
-| restock dedup 表 | 重送 MQ | 狀態與 job 已可去重 | River unique job 加業務狀態 claim | B4-4c 起補貨由 catalog 的佇列 worker 直接呼叫 `FanOut`（`product.restock` 的 consumer 與 River job 已刪），冪等由 FanOut 的訂閱刪除 claim 保證（一次性訂閱，重送是 no-op）。relay 排入的送出 job（`legacy.rabbitmq_publish`）以 event_id 做 River unique：relay job 排入後才失敗而重跑時不重複送出（同樣的 24 小時窗；排入是 relay 的最後一步，重跑緊接在失敗之後） |
+| AMQP confirm／tx 內 fan-out | 跨服務通知 | 模組內不成立 | tx 事件與持久 job | 收藏事件同 transaction 發布；relay 步驟 4 |
 | 每日一次 100 筆 PII cron | 過期資料清理 | 30 天等待期不成立：清除改由 identity 的放行事件決定（ADR `2026-12-25-account-erasure-separate-from-deletion.md`） | 放行事件排清除 job，定期掃描補跑 | `buyer.erase` 清一位；`buyer.cleanup_pii` 每小時加 RunOnStart、ByPeriod=time.Hour，以 buyer_id 游標掃 `erasable_at` 有值而未清的列 |
 | 地址筆數不設上限，client 讀到底 | 舊 REST 回整份清單 | 不成立：Connect 清單分頁，client 讀到底要靠「地址很少」的假設 | 設明確上限，清單一頁完整 | 每個買家最多 20 筆（W4），新增時在買家列鎖內檢查、超過回 failed_precondition（要先刪掉一筆，〈API 設計規範（Connect）〉§八）；上限寫在 proto 的 CreateAddress／ListAddresses 說明；清單預設頁大小 20，client 照 next_page_token 讀到底，上限調整時不會被截斷 |
 | 地址平鋪中文行政區字串（city、district、detail_address） | 儲存使用者自由輸入之縣市與行政區字串 | 不成立：中文行政區字串存在異體字（台／臺）、同名與改制問題，且無法精確關聯統計與地理資訊 | 結構化行政區代碼（如內政部代碼）加明細字串 | 改存國際地址欄組（region_code、postal_code、administrative_area、locality、address_line1、address_line2），台灣的縣市與鄉鎮市區存內政部 5 碼與 8 碼代碼並由 platform/postaladdr 驗證與推導郵遞區號；對外 API 共用 PostalAddress 訊息；legacy 邊界轉為中文回傳（ADR 2026-12-16-international-postal-address-model） |
@@ -39,7 +38,6 @@
 | sqlc 加手寫 principals SQL | 型別安全查詢 | 成立 | sqlc 管所有查詢 | 全查詢 sqlc，db.Conn 跟隨 transaction |
 | Atlas 公司 IP | 舊公司資料庫 | 不成立 | 本機 Atlas desired state | 使用本機開發資料庫產生 migration，部署以版本化 migration 套用 |
 | BuyerEventType | 跨語言事件 | legacy 才成立 | 具名事件帶 UUIDv7 | FavoriteAdded/Removed；步驟 4 轉 legacy |
-| ProductEventType | restock MQ | legacy 才成立 | 狀態轉移事件 | RestockTargeted；consumer 步驟 4 |
 | MembershipEventType／BillingErrorCode | 會員計費 | 未接上 | 不搬無消費端功能 | 刪除，沒有 payment 依賴 |
 | AssetReferenceType BUYER_AVATAR | media 契約 | 成立 | media 公開常數 | 保留 media.RefTypeBuyerAvatar |
 | OrderStatus 字串未結集合 | 跨服務訂單讀取 | buyer 不擁有 | caller 查詢後輸入 | accountdeletion 的 Orders port 以 buyer_id 查詢，buyer 不依賴 ordering |
@@ -58,7 +56,6 @@
 | 固定方案與方案表（`membership_plans`、`UpdatePlan`、版本、價格、`is_purchasable`、後台方案頁與 `BuyerAdminService` 的方案 RPC） | 營運調整方案目錄、買家有多個方案、計費 | 不成立：沒有指派入口、價格都是 0、`is_purchasable` 沒有購買通道、`monthly_order_cap` 類欄位沒有執行者，唯一消費端是 ai 的助理額度（只讀 free 的額度） | 沒有消費者的設定表不建；計費要做時依當時的需求建方案模型（YAGNI） | Will 2026-11-23 決定刪除（步驟 11g）：刪表（migration `drop_buyer_membership_plans`）、`UpdatePlan` 與版本、admin 方案頁與 RPC；額度改成 `internal/membership` 的常數 `DefaultPlanCode`、`DefaultMonthlyAnswerLimit`（100，值取自歷史 seed `20260928230628_buyer_membership_plan_seeds.sql` 的 free 列）；`Entitlement.plan_code` 的回應形狀保留給 `GetBuyerEntitlement` |
 | display_name 空值與 FillName | 舊資料有空暱稱待補 | 不成立，新建一律提供合法名字 | DB 約束未清 PII 時 1–100 字元，清理後 NULL | 移除 DEFAULT 與 FillName；墓碑字串由步驟 3 httpapi／步驟 4 legacy adapter 呈現 |
 | 粉絲週統計 | 台灣賣家按日曆週比較新增數 | 原始計數成立；週日起的週與「本週到目前比上週整週」不成立（比較期不等長，週初必然大跌） | 等長、緊鄰的比較期，以店家時區切日（ShopifyQL `COMPARE TO`、vocus 的創作者統計），回原始值 | `SubscriberStats(storeID, windows)`：總數與各時間窗的新增數，界線由呼叫者給；賣家儀表板（8d）用最近 7 個完整台北日對前 7 日（Will 2026-10-03）。只為 gateway 舊儀表板存在的週日週由 legacy buyerserver 自己算（`TestSubscriberWeeksFollowTheTaipeiSunday`），gateway 的 `/app/sellers/me/dashboard` 路由已在 A3b 第 4B 刀刪除，但成長計算屬 `GetSubscriberDashboardStats` 的回應，該 server 因 seller-service 還讀 Total 而保留（K23），週日週與測試隨它在步驟 11 一起刪；`TestSubscriberStatsCountsEachWindowHalfOpenForTheStore` |
-| 補貨終態歷史 | 有已通知或取消歷史讀者 | 不成立；舊 ListActiveRestockSubscriptionsByBuyerID 與 ListRestock／BatchCheck 只讀待通知 | 純關聯複合主鍵，取消與通知後刪列 | PK (buyer_id, sku_id)（B4-4c：SKU 粒度，D26），另存 product_id 供顯示；無 UUID／status／notified_at；有界 FanOut 事件與刪除同 tx |
 | 刪除稽核來源與原因 | 需辨識來源並保留操作者文字 | 成立；account_id 可由 buyer_id 推得 | trigger 封閉列舉、reason 自由文字、同模組 FK | 申請與稽核改由 accountdeletion.deletion_requests 擁有；buyer 只維護 stint |
 | 每次瀏覽發 ProductViewed | 商品瀏覽原始計數與通知來源 | 成立；visit 事件、13 的「瀏覽您的商品」，以及 seller A3b 計數均需要 | buyer 發原始事件，下游各自聚合 | 每次 RecordVisit 都發，事件不帶店家（商品所屬的店家不在請求路徑上解析：RecordVisit 因此不依賴商品服務；seller 7c 的重做，取代階段 4 把 `StoreID` 經入口帶進事件的做法）；seller 以事件追加原始瀏覽事件，店家由它的背景 job 解析（見 seller 的 CARRYOVER）；seller 通知節流／聚合屬 notification A8，依下列設計書 |
 | visit_history 不設筆數或期限 | 每個 buyer×product 僅需最後瀏覽時間 | 成立；upsert 使每 stint 筆數受 catalog 大小限制 | 複合鍵保留最後時間；以量測決定 cap／TTL | 維持無 cap／retention。觸發條件：單一買家超過 1,000 列，或 `ListVisits` 的 p95 超過 200 ms；量測要等部署後的監控（見第 19 列），第一次部署時一併加上這兩個指標 |
@@ -79,7 +76,6 @@
 | 沿用的機制 | 必要條件 | 今天是否成立 | 業界在同樣條件下的做法 | 決定 |
 |---|---|---|---|---|
 | gateway buyer handlers 與補資料 | REST 舊入口 | 切換前成立 | Connect handler 組裝讀取 | 步驟 3 建立 Connect、5 刪 REST；步驟 4 legacy 不承接 gateway buyer REST |
-| applyRestockSubscribed | catalog 尚在 Java | 成立 | 批次讀取關聯 | BatchCheckRestock，步驟 4 legacy server |
 | BatchCheckFavorites／CheckFavorite overlay | catalog 尚在 gateway | 成立 | 批次 membership 查詢 | 公開 API 保留，步驟 4 接線 |
 | auth 與 business ID resolver | 入口驗證 | 成立，Redis 不成立 | 入口解一次身分 | 共用入口解析身分；步驟 4 將業務 ID 來源切至模組 |
 | envelope bizcode | 舊 client | 僅過渡成立 | Connect code/ErrorReason | 步驟 3 新契約、5 client |
@@ -106,7 +102,7 @@
 - 事件原子發布且帶 UUIDv7 與注入 clock 的 OccurredAt；會員 request_id 比對內容。
 - avatar NULL 表示預設頭像，client 決定呈現，不再儲存 public/defaults/buyer_avatar.png；頭像更新併入 UpdateProfile（avatar_staged_token），移除獨立 UpdateAvatar RPC。
 - suggested nickname 超過 100 runes 截斷，空建議名用預設格式；既有暱稱不覆寫；長名稱不阻斷登入。
-- 身分、地址與關聯鍵依 row-identity ADR；收貨地址以內政部 8 碼鄉鎮市區代碼儲存（ADR 2026-10-04-address-town-code）；gender、buyer/membership 狀態有 CHECK；地址沒有標籤欄位；restock 無終態歷史。
+- 身分、地址與關聯鍵依 row-identity ADR；收貨地址以內政部 8 碼鄉鎮市區代碼儲存（ADR 2026-10-04-address-town-code）；gender、buyer/membership 狀態有 CHECK；地址沒有標籤欄位；
 - 列表不補商品／店家；不保留 Redis、TGOS、通知表、MemberLevel、email 與計費。
 
 ## 公司時期未完成項
@@ -121,4 +117,4 @@ legacy-backlog 的 A3 段裡屬於 buyer 的項目（A3a 步驟 6 對照現行�
 
 ## 特性測試
 
-不採用 D4 的雙跑特性測試（計畫決定 11）：入口、資料模型與刻意修正的缺陷不同，兩側不應得到相同結果。由 `buyer_integration_test.go`、`invariants_integration_test.go`、`lifecycle_integration_test.go`、`version_integration_test.go` 覆蓋建帳時建立買家、關閉的副作用、PII 邊界、部分更新、版本衝突、地址分頁與預設切換、補貨及跨買家會員冪等；預設額度的測試固定常數值。pure validation、月週期與排程設定用單元測試；River integration 驗證跨去重時間窗。Connect handler 的測試（授權、etag、越權、分頁、必填欄位、刪帳）在 `internal/httpapi/buyer` 與 `internal/httpapi/identity`；步驟 4 的驗收包含 compose legacy 測試。
+不採用 D4 的雙跑特性測試（計畫決定 11）：入口、資料模型與刻意修正的缺陷不同，兩側不應得到相同結果。由 `buyer_integration_test.go`、`invariants_integration_test.go`、`lifecycle_integration_test.go`、`version_integration_test.go` 覆蓋建帳時建立買家、關閉的副作用、PII 邊界、部分更新、版本衝突、地址分頁與預設切換及跨買家會員冪等；預設額度的測試固定常數值。pure validation、月週期與排程設定用單元測試；River integration 驗證跨去重時間窗。Connect handler 的測試（授權、etag、越權、分頁、必填欄位、刪帳）在 `internal/httpapi/buyer` 與 `internal/httpapi/identity`；步驟 4 的驗收包含 compose legacy 測試。

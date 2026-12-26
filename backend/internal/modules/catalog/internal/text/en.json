@@ -6,6 +6,9 @@
     "gallery.active_requires_image": {
       "message": "An active product needs at least one gallery image."
     },
+    "sku.not_found": {
+      "message": "This product option could not be found."
+    },
     "stock.below_zero": {
       "message": "The stock cannot go below 0 after the adjustment."
     },

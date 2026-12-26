@@ -38,9 +38,6 @@
     },
     "buyer.receiver_phone_invalid": {
       "message": "The recipient phone number is not valid."
-    },
-    "buyer.sku_not_found": {
-      "message": "This product option could not be found."
     }
   }
 }

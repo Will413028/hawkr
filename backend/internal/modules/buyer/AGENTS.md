@@ -2,11 +2,11 @@
 
 ## 職責
 
-買家業務身分與個人資料的擁有者：stint、profile、頭像、收貨地址、收藏、追蹤、個人封鎖、瀏覽、補貨訂閱、刪除，以及額度週期與預設額度。行為規格的唯一來源是 `backend/docs/modules/buyer.md`。
+買家業務身分與個人資料的擁有者：stint、profile、頭像、收貨地址、收藏、追蹤、個人封鎖、瀏覽、刪除，以及額度週期與預設額度。行為規格的唯一來源是 `backend/docs/modules/buyer.md`。
 
 ## 擁有的資料
 
-schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shipping_addresses`、`favorites`、`seller_subscriptions`、`blocked_buyers`、`blocked_stores`、`visit_history`、`restock_subscriptions`。買家快照依 `capture_id` 與內容版本唯一；保全由 `internal/platform/preservation` 管理（規格 §3、§9）。
+schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shipping_addresses`、`favorites`、`seller_subscriptions`、`blocked_buyers`、`blocked_stores`、`visit_history`。買家快照依 `capture_id` 與內容版本唯一；保全由 `internal/platform/preservation` 管理（規格 §3、§9）。
 
 ## 發布的讀取介面
 
@@ -19,7 +19,7 @@ schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shippin
 
 ## 模組內部結構
 
-根套件只組裝與轉呼叫。`internal/profile`、`address`、`favorite`、`follow`、`block`、`visit`、`restock`、`membership`、`deletion`、`evidence` 各管自己的 use case；`stint` 共用買家鎖與狀態檢查；`model` 放型別與輸入規則；`text` 放錯誤句。依賴圖在 `internal/arch/modules.go` 的 `InternalDependencies`。
+根套件只組裝與轉呼叫。`internal/profile`、`address`、`favorite`、`follow`、`block`、`visit`、`membership`、`deletion`、`evidence` 各管自己的 use case；`stint` 共用買家鎖與狀態檢查；`model` 放型別與輸入規則；`text` 放錯誤句。依賴圖在 `internal/arch/modules.go` 的 `InternalDependencies`。
 
 ## 不變量
 
@@ -35,7 +35,6 @@ schema `buyer`（`db/schema.sql`）：`buyers`、`evidence_snapshots`、`shippin
 - 檢舉 snapshot 與首個 `REPORT_CASE` preservation hold 同 transaction 提交；PII 清理略過仍有 active preservation hold 的 snapshot。Cleanup 刪 snapshot 時同 transaction 對 SECURE copy 呼叫 media `MarkDeleted`。
 - 地址最多一個 default，上限 `model.MaxAddresses`。守門：DB partial UNIQUE、`TestAddressDefaultsAndOwnership`、`TestAddressCap`。
 - 買家封鎖與店封鎖分兩張表；封鎖買家依 buyer_id 升冪鎖兩列。守門：`TestBuyerAndStoreBlocksWithTheSameIDAreIndependent`、`TestMutualBlocksDoNotDeadlock`、`TestBlockingAClosedBuyerFails`。
-- 補貨訂閱（SKU 粒度、一次性）的不變量見 `internal/restock/AGENTS.md`。規格：§7。
 - 每個買家的權益都是 `free` 方案，額度週期以 stint 建立時間為錨點逐月滾動，額度是常數，沒有方案表、指派入口與指派表。守門：`TestEntitlementIsFreePlanWithRollingPeriod`、`TestDefaultEntitlementQuota`、`TestEnumChecksMatchGo`。
 - 公開 ID 為正數（商品與 SKU 為非零 UUID）、批次不超過 `MaxBatchSize`，在存取資料庫前檢查。守門：`TestInvalidIDsRejectedBeforeDatabaseAccess`、`TestNilUUIDsRejectedBeforeDatabaseAccess`、`TestBatchBoundariesRejectedBeforeDatabaseAccess`。
 

@@ -274,19 +274,10 @@
    "id": "restock-job-skips-recheck",
    "stack": "go-integration",
    "file": "backend/internal/modules/catalog/internal/restock/restock.go",
-   "old": "\tif !st.Purchasable {\n\t\treturn nil\n\t}\n\treturn s.d.Notifier.NotifyRestocked(",
-   "new": "\treturn s.d.Notifier.NotifyRestocked(",
+   "old": "\tif !st.Purchasable {\n\t\treturn nil\n\t}\n\tevent := model.RestockTargeted{",
+   "new": "\tevent := model.RestockTargeted{",
    "test": "internal/modules/catalog ^TestRestockRechecksPurchasabilityWhenItRuns$",
    "why": "job 執行時不重新確認可買：庫存又歸零、商品下架或刪除、店家不可曝光時仍通知，測試要紅。"
-  },
-  {
-   "id": "delete-does-not-purge-subscriptions",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/product/product.go",
-   "old": "\t\tif err := s.d.Restock.SkusDeleted(ctx, ids); err != nil || actor == nil {\n",
-   "new": "\t\tif err := error(nil); err != nil || actor == nil {\n",
-   "test": "internal/modules/catalog ^TestDeletingAProductOrSkuEnqueuesAPurgeJobInTheDeleteTransaction$",
-   "why": "刪除商品不排清補貨訂閱的 job，測試要紅。"
   },
   {
    "id": "restock-enqueue-outside-transaction",

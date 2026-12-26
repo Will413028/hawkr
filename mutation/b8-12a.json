@@ -55,24 +55,6 @@
    "why": "沒退場的店家商品也被排清除"
   },
   {
-   "id": "orphan-sweep-queues-live-skus",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/store/restock.sql.go",
-   "old": "AND deleted_at IS NOT NULL ORDER BY id",
-   "new": "ORDER BY id",
-   "test": "internal/modules/catalog ^TestRestockOrphanSweepRequeuesDeletedSKUsThatStillHaveSubscribers$",
-   "why": "還在賣的規格訂閱被清掉"
-  },
-  {
-   "id": "restock-subscribed-page-repeats-cursor",
-   "stack": "go-integration",
-   "file": "backend/internal/modules/buyer/internal/store/restock_subscriptions.sql.go",
-   "old": "WHERE sku_id > $1\n",
-   "new": "WHERE sku_id >= $1\n",
-   "test": "internal/modules/buyer ^TestRestockSubscribedSKUsPagesDistinctSKUsInOrder$",
-   "why": "游標含自己那列：掃描原地重複"
-  },
-  {
    "id": "departed-sweep-ignores-retired-store",
    "stack": "go-integration",
    "file": "backend/internal/modules/notification/internal/purge/departed.go",

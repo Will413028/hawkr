@@ -36,7 +36,6 @@ func usd(minor int64) *moneypb.Money {
 type fakeModule struct {
 	Module
 	profile model.Profile
-	restock map[uuid.UUID]bool
 }
 
 func (f fakeModule) Profile(context.Context, int64) (model.Profile, error) { return f.profile, nil }
@@ -145,8 +144,14 @@ func TestCallerResolvesBuyerIDOnlyForAccounts(t *testing.T) {
 		})
 	}
 }
-func (f fakeModule) BatchCheckRestock(_ context.Context, _ int64, _ []uuid.UUID) (map[uuid.UUID]bool, error) {
-	return f.restock, nil
+
+type fakeRestocks struct {
+	Restocks
+	subscribed map[uuid.UUID]bool
+}
+
+func (f fakeRestocks) BatchCheckRestock(context.Context, int64, []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return f.subscribed, nil
 }
 
 type fakeProducts struct {
@@ -189,7 +194,8 @@ func TestProductCardsRestockSubscribed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := mustApp(t, fakeModule{restock: map[uuid.UUID]bool{product9: true}}, images, Ports{
+	h := mustApp(t, fakeModule{}, images, Ports{
+		Restocks: fakeRestocks{subscribed: map[uuid.UUID]bool{product9: true}},
 		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "蘋果", StoreID: 3, MinPrice: 20, MaxPrice: 30, Currency: "USD", Availability: catalog.AvailabilityInStock, Visible: true, ImageKey: "products/apple"}}},
 		Stores:   fakeStores{cards: []seller.StoreCard{openStoreCard(3, "店家", "stores/logo")}},
 	}, testStats(&countedRatings{}))
@@ -210,7 +216,8 @@ func TestProductCardsOfAProductTheBuyerCannotViewCarryOnlyTheIDAndVisible(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := mustApp(t, fakeModule{restock: map[uuid.UUID]bool{product9: true}}, images, Ports{
+	h := mustApp(t, fakeModule{}, images, Ports{
+		Restocks: fakeRestocks{subscribed: map[uuid.UUID]bool{product9: true}},
 		Products: fakeProducts{cards: map[uuid.UUID]ProductInfo{product9: {ID: product9, Name: "被下架的商品", StoreID: 3, MinPrice: 20, MaxPrice: 30, Currency: "USD", Availability: catalog.AvailabilityInStock, ImageKey: "products/apple"}}},
 		Stores:   fakeStores{cards: []seller.StoreCard{openStoreCard(3, "店家", "stores/logo")}},
 	}, testStats(&countedRatings{}))

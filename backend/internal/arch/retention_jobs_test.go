@@ -31,7 +31,7 @@ const (
 var jobsWithoutHolds = map[string]string{
 	"assistant.purge_buyer_sweep":               backfillsErasure,
 	"cart.purge_sweep":                          backfillsErasure,
-	"catalog.restock_orphan_sweep":              "只補排 catalog.restock_purge_sku",
+	"catalog.restock_buyer_purge_sweep":         backfillsErasure,
 	"catalog.restock_run":                       "補貨通知是一次性的：發出通知時刪掉用掉的那筆訂閱",
 	"catalog.retired_store_sweep":               storeRetirement,
 	"catalog.screen_product":                    prunesIdentities,

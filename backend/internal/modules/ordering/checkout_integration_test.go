@@ -116,7 +116,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		return f.now
 	}
 	accounts := sellerfixture.NewIdentity(d, bus, jobs.NewDiscard(), clock, logger)
-	buyers := buyer.New(buyer.Deps{Media: &media.Module{}, SKUs: partyfixture.SKUs{}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
+	buyers := buyer.New(buyer.Deps{Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	med := mediatest.NewFake()
 	audit := adminaudit.New(d, clock)

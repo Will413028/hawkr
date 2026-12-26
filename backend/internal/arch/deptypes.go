@@ -34,7 +34,6 @@ func (e DependencyException) String() string {
 }
 
 var DependencyTypeExceptions = []DependencyException{
-	{Input: "buyer.Deps.SKUs", Type: modulesPath + "buyer/internal/model.SKUs", Reason: "步驟 9 消除"},
 	{Input: "seller.Deps.ProductStores", Type: modulesPath + "seller/internal/views.ProductStores", Reason: "步驟 9 消除"},
 	{Input: "delegation.PostWriteFor(e)", Type: "interface{}", Reason: "不留住傳入值的匯出輔助函式"},
 	{Input: "delegation.ProductWriteFor(e)", Type: "interface{}", Reason: "不留住傳入值的匯出輔助函式"},

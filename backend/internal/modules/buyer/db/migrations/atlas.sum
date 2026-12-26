@@ -1,4 +1,4 @@
-h1:DOlvtdovKGfYOTf2WPA0ZPvZCnkUgypp4ueBoeW8okU=
+h1:w0oApSmwdZQPqp0fUesVmKc030kRZJEniBOMm+OohK4=
 20260928215932_buyer_schema.sql h1:0CBMz4BDY9/fvACluxZ2F4TI/Yk1Ae0NN4G+cAjciz4=
 20260928230627_buyer_tables.sql h1:YBqbQesMZrBvRBLG1YNHzurm+ZjZLVBtGCuc9voH2Cs=
 20260928230628_buyer_membership_plan_seeds.sql h1:LdbAETuC4j53iKhLYeV23lr/Yqz2dk7bHxKAi4HjRZo=
@@ -21,3 +21,4 @@ h1:DOlvtdovKGfYOTf2WPA0ZPvZCnkUgypp4ueBoeW8okU=
 20261216142459_b8_2b2_shipping_address_international.sql h1:UXJvmzR61dunHrZnAO6J2AiK60EGj3kZUGP0Y5YxzXo=
 20261224174814_buyer_erasure.sql h1:LMvIWFbocC7wpmVX5DMZrJveYZtlQ2sCUMJXqpDmil8=
 20261224174823_buyer_pub_erasable_buyers.sql h1:o4LBzPtbNE0q562Jkj0Rqmr7B55v8pmsOGXL/y9Nnek=
+20261226092508_drop_restock_subscriptions.sql h1:MmZr9pNdA6oe7pMjyEf7KmbVasWnK4CF8+7s8hQ5AAc=

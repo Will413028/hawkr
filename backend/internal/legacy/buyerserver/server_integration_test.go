@@ -9,18 +9,15 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 	"uuid"
 
 	"connectrpc.com/connect"
 
+	"github.com/Will413028/hawkr/backend/internal/httpapi/httpapitest"
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -32,10 +29,10 @@ func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 func TestEveryLegacyBuyerRPCReadsTheModule(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	db := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrate.Module{Name: "identity", Dir: identity.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}))
+	db := pg.NewDB(t, httpapitest.Migrations()...)
 	bus := events.NewBus()
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	b := buyer.New(buyer.Deps{Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: db, Events: bus, SKUs: foundSKUs{}, Now: time.Now, Logger: log})
+	stack := httpapitest.New(t, db, bus, httpapitest.Options{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	b := stack.Buyer
 	var accountID int64
 	if err := db.Pool().QueryRow(ctx, "INSERT INTO identity.accounts DEFAULT VALUES RETURNING id").Scan(&accountID); err != nil {
 		t.Fatal(err)
@@ -58,10 +55,12 @@ func TestEveryLegacyBuyerRPCReadsTheModule(t *testing.T) {
 	if err := b.Follow(ctx, p.BuyerID, 91); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.SubscribeRestock(ctx, p.BuyerID, product, uuid.NewV7()); err != nil {
+	sku := uuid.NewV7()
+	httpapitest.SeedSKU(t, db, product, sku)
+	if err := stack.Catalog.SubscribeRestock(ctx, p.BuyerID, product, sku); err != nil {
 		t.Fatal(err)
 	}
-	s := New(b)
+	s := New(b, stack.Catalog)
 	t.Run("GetBuyerProfile", func(t *testing.T) {
 		r, e := s.GetBuyerProfile(ctx, connect.NewRequest(&pb.GetBuyerProfileRequest{AccountId: accountID}))
 		if e != nil || r.Msg.GetData().GetId() != strconv.FormatInt(p.BuyerID, 10) {
@@ -152,10 +151,4 @@ func TestEveryLegacyBuyerRPCReadsTheModule(t *testing.T) {
 			t.Fatalf("%v %v", r, e)
 		}
 	})
-}
-
-type foundSKUs struct{}
-
-func (foundSKUs) LockForSubscription(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
-	return true, nil
 }
