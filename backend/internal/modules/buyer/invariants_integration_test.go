@@ -7,11 +7,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
 func TestProfilePartialUpdateAndPendingWrites(t *testing.T) {
@@ -203,6 +205,7 @@ func TestCloseForDeletionEffects(t *testing.T) {
 	fixture := setup(t)
 	ctx := context.Background()
 	buyer := profile(t, fixture, 1)
+	must(t, fixture.module.RecordVisit(ctx, buyer.BuyerID, pid(10)))
 	var deleted []BuyerDeleted
 	events.Subscribe(fixture.bus, func(_ context.Context, event BuyerDeleted) error {
 		deleted = append(deleted, event)
@@ -213,6 +216,24 @@ func TestCloseForDeletionEffects(t *testing.T) {
 	}
 	if len(deleted) != 1 || deleted[0].BuyerID != buyer.BuyerID || !deleted[0].OccurredAt.Equal(fixture.now) {
 		t.Fatal(deleted)
+	}
+	visits := func() int64 {
+		return count(t, fixture, "SELECT count(*) FROM buyer.visit_history WHERE buyer_id=$1", buyer.BuyerID)
+	}
+	must(t, fixture.module.EraseBuyer(ctx, buyer.BuyerID))
+	if visits() != 1 {
+		t.Fatal("a closed buyer who is not yet erasable keeps the visits")
+	}
+	release(t, fixture, buyer)
+	hold := holdAccount(t, fixture, buyer.AccountID)
+	must(t, fixture.module.EraseBuyer(ctx, buyer.BuyerID))
+	if visits() != 1 {
+		t.Fatal("a hold placed after the release keeps the visits")
+	}
+	hold()
+	must(t, fixture.module.EraseBuyer(ctx, buyer.BuyerID))
+	if visits() != 0 {
+		t.Fatal("erasing a released buyer removes the visits")
 	}
 }
 
@@ -250,5 +271,21 @@ func TestEventsUseInjectedOccurrenceTime(t *testing.T) {
 		if !timestamps[name].Equal(fixture.now) {
 			t.Errorf("%s occurred at %s, want %s", name, timestamps[name], fixture.now)
 		}
+	}
+}
+
+func holdAccount(t *testing.T, fixture *fixture, accountID int64) (lift func()) {
+	t.Helper()
+	ctx := context.Background()
+	registry := preservation.New(fixture.database, time.Now)
+	holder := preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: uuid.NewV7()}
+	must(t, fixture.database.InTx(ctx, func(ctx context.Context) error {
+		return registry.PlaceSubject(ctx, preservation.Account(accountID), holder, preservation.Indefinite())
+	}))
+	return func() {
+		t.Helper()
+		must(t, fixture.database.InTx(ctx, func(ctx context.Context) error {
+			return registry.Release(ctx, preservation.OwnerIdentity, holder)
+		}))
 	}
 }
