@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -178,20 +179,14 @@ type Module struct {
 	login   *login.Service
 }
 
-func queueOf(c *jobs.Client) jobs.Enqueuer {
-	if c == nil {
-		return nil
-	}
-	return c
-}
-
 func New(d Deps) *Module {
-	if d.Audit == nil && d.DB != nil && d.Now != nil {
+	required.Deps("identity.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Now": d.Now == nil})
+	if d.Audit == nil {
 		d.Audit = adminaudit.New(d.DB, d.Now)
 	}
 	a := account.New(account.Deps{
 		DB: d.DB, Events: d.Events,
-		Now: d.Now, Logger: d.Logger, Audit: d.Audit, Jobs: queueOf(d.Jobs),
+		Now: d.Now, Logger: d.Logger, Audit: d.Audit, Jobs: d.Jobs,
 	})
 	sess := session.New(session.Deps{DB: d.DB, Now: d.Now, Logger: d.Logger})
 	return &Module{

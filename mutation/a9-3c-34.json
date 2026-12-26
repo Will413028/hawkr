@@ -40,8 +40,8 @@
       "id": "worker-procurement-without-seller-module",
       "stack": "go",
       "file": "backend/internal/modules/procurement/adapters.go",
-      "old": "p.LLM = d.LLM\n\tif d.Sellers != nil {\n\t\tp.Sellers = d.Sellers\n",
-      "new": "p.LLM = d.LLM\n\tif d.Sellers != nil {\n\t\t_ = d.Sellers\n",
+      "old": "p.LLM = d.LLM\n\tp.Sellers = d.Sellers\n",
+      "new": "p.LLM = d.LLM\n\t_ = d.Sellers\n",
       "test": "internal/modules/procurement ^TestEachConstructorWiresItsOwnPorts$",
       "why": "worker assembles procurement without the seller module."
     }

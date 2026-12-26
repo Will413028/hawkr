@@ -11,10 +11,11 @@ import (
 	"time"
 	"unicode"
 
+	"uuid"
+
 	proctext "github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
-	"uuid"
 )
 
 func rawToken(t *testing.T, micro int64, id uuid.UUID) string {

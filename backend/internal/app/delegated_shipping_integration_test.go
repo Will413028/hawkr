@@ -24,6 +24,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -48,6 +50,7 @@ func newDelegatedShipping(t *testing.T) *delegatedShipping {
 	w := newQuoteWorld(t)
 	log := slog.New(slog.DiscardHandler)
 	m := newDelegation(w.modules.bus, delegation.Deps{
+		Events: events.NewBus(), Jobs: jobs.NewDiscard(),
 		DB: w.d, Identity: w.modules.accounts, Seller: seller.NewReader(w.d, time.Now), Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log,
 	})
 	subscribeDelegation(w.modules.bus, m)

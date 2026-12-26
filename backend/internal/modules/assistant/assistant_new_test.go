@@ -19,7 +19,7 @@ import (
 func TestNewRefusesEachMissingModuleAndProvider(t *testing.T) {
 	t.Parallel()
 	full := func() Deps {
-		return Deps{LLM: llm.NewFakeModel(llm.NewFake()), Orders: &ordering.Module{}, Sellers: &seller.Module{}, Buyers: &buyer.Module{}}
+		return Deps{DB: &db.DB{}, LLM: llm.NewFakeModel(llm.NewFake()), Orders: &ordering.Module{}, Sellers: &seller.Module{}, Buyers: &buyer.Module{}}
 	}
 	if err := New(full()).Shutdown(context.Background()); err != nil {
 		t.Fatal(err)

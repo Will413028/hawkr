@@ -13,7 +13,7 @@ import (
 var validUUID = uuid.MustParse("0190a000-0000-7000-8000-000000000001")
 
 func TestNilUUIDsRejectedBeforeDatabaseAccess(t *testing.T) {
-	module := New(Deps{Now: time.Now})
+	module := unbackedModule()
 	ctx := context.Background()
 	nilID := uuid.UUID{}
 	for name, check := range map[string]func() error{
@@ -51,7 +51,7 @@ func TestNilUUIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 }
 
 func TestInvalidIDsRejectedBeforeDatabaseAccess(t *testing.T) {
-	module := New(Deps{Now: time.Now})
+	module := unbackedModule()
 	ctx := context.Background()
 	for _, invalidID := range []int64{0, -1} {
 		checks := map[string]func() error{
@@ -92,7 +92,7 @@ func TestInvalidIDsRejectedBeforeDatabaseAccess(t *testing.T) {
 }
 
 func TestSubscriberStatsRejectsBadWindowsBeforeDatabaseAccess(t *testing.T) {
-	module := New(Deps{Now: time.Now})
+	module := unbackedModule()
 	at := time.Unix(100, 0)
 	ok := TimeWindow{Start: at, End: at.Add(time.Hour)}
 	for name, windows := range map[string][]TimeWindow{
@@ -110,7 +110,7 @@ func TestSubscriberStatsRejectsBadWindowsBeforeDatabaseAccess(t *testing.T) {
 }
 
 func TestBatchBoundariesRejectedBeforeDatabaseAccess(t *testing.T) {
-	module := New(Deps{Now: time.Now})
+	module := unbackedModule()
 	ctx := context.Background()
 	oversized := make([]int64, MaxBatchSize+1)
 	for index := range oversized {
@@ -134,7 +134,7 @@ func TestBatchBoundariesRejectedBeforeDatabaseAccess(t *testing.T) {
 }
 
 func TestUUIDBatchBoundariesRejectedBeforeDatabaseAccess(t *testing.T) {
-	module := New(Deps{Now: time.Now})
+	module := unbackedModule()
 	ctx := context.Background()
 	oversized := make([]uuid.UUID, MaxBatchSize+1)
 	for index := range oversized {
@@ -155,7 +155,7 @@ func TestUUIDBatchBoundariesRejectedBeforeDatabaseAccess(t *testing.T) {
 }
 
 func TestFanOutLimitRejectedBeforeDatabaseAccess(t *testing.T) {
-	module := New(Deps{Now: time.Now})
+	module := unbackedModule()
 	for _, limit := range []int32{-1, 0, MaxBatchSize + 1} {
 		_, more, err := module.FanOut(context.Background(), FanOutInput{ProductID: validUUID, SKUID: validUUID, Limit: limit, OccurredAt: time.Now()})
 		if more || apperr.KindOf(err) != apperr.KindInvalidInput {
@@ -165,7 +165,7 @@ func TestFanOutLimitRejectedBeforeDatabaseAccess(t *testing.T) {
 }
 
 func TestFanOutRejectsZeroOccurrenceTime(t *testing.T) {
-	module := New(Deps{Now: time.Now})
+	module := unbackedModule()
 	_, more, err := module.FanOut(context.Background(), FanOutInput{ProductID: validUUID, SKUID: validUUID, Limit: 100, ProductName: "蘋果"})
 	if more || apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("zero occurred_at: more=%v err=%v", more, err)

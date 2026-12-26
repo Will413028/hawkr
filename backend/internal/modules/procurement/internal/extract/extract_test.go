@@ -5,13 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 
-	adkmodel "google.golang.org/adk/v2/model"
-	"google.golang.org/genai"
 	"iter"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	adkmodel "google.golang.org/adk/v2/model"
+	"google.golang.org/genai"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"

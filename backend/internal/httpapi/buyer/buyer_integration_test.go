@@ -47,6 +47,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
@@ -61,6 +62,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -199,7 +201,7 @@ func setup(t *testing.T) *fixture {
 	if _, err := d.Pool().Exec(ctx, `ALTER TABLE buyer.buyers ALTER COLUMN buyer_id RESTART WITH 5000`); err != nil {
 		t.Fatal(err)
 	}
-	m := buyer.New(buyer.Deps{DB: d, Events: bus, SKUs: foundSKUs{}, Now: time.Now, Logger: log})
+	m := buyer.New(buyer.Deps{Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, SKUs: foundSKUs{}, Now: time.Now, Logger: log})
 	events.Subscribe(bus, m.OnAccountCreated)
 	_, buyerToken, err := id.DevNewSession(ctx)
 	if err != nil {

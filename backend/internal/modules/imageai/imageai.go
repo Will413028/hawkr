@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -93,14 +94,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	switch {
-	case d.Seller == nil:
-		panic("imageai.New：Deps.Seller 必填")
-	case d.Media == nil:
-		panic("imageai.New：Deps.Media 必填")
-	case !d.Images.Configured():
-		panic("imageai.New：Deps.Images 必填")
-	}
+	required.Deps("imageai.New", map[string]bool{"DB": d.DB == nil, "Now": d.Now == nil, "Seller": d.Seller == nil, "Images": !d.Images.Configured(), "Media": d.Media == nil, "NewID": d.NewID == nil})
 	return newModule(portsOf(d))
 }
 

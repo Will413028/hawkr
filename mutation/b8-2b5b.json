@@ -202,8 +202,8 @@
       "id": "wire-always-configured",
       "stack": "go-integration",
       "file": "backend/internal/modules/catalog/catalog.go",
-      "old": "p.ShippingFeeConfigured, p.ShippingProfileInStore = d.Seller.ShippingFeeConfigured, d.Seller.ShippingProfileInStore",
-      "new": "p.ShippingFeeConfigured, p.ShippingProfileInStore = func(context.Context, int64) (bool, error) { return true, nil }, d.Seller.ShippingProfileInStore",
+      "old": "ShippingFeeConfigured: d.Seller.ShippingFeeConfigured,",
+      "new": "ShippingFeeConfigured: func(context.Context, int64) (bool, error) { return true, nil },",
       "test": "internal/app ^TestActivationReadsSellerShippingProfiles$",
       "why": "接線不讀 seller 的預設設定檔，上架檢查形同虛設（取代 b3-2b 舊測試名）。"
     },

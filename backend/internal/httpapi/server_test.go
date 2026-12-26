@@ -6,11 +6,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -53,13 +57,13 @@ func TestNewHandlerRequiresDelegation(t *testing.T) {
 }
 
 func TestNewHandlerRequiresSeller(t *testing.T) {
-	if _, err := NewHandler(Deps{Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Deletion: &offboarding.Module{}}); err == nil {
+	if _, err := NewHandler(Deps{Delegation: delegation.New(delegation.Deps{DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}), Deletion: &offboarding.Module{}}); err == nil {
 		t.Fatal("缺少 Seller 時應回傳組裝錯誤")
 	}
 }
 
 func TestNewHandlerRequiresDeletion(t *testing.T) {
-	if _, err := NewHandler(Deps{Delegation: delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}})}); err == nil {
+	if _, err := NewHandler(Deps{Delegation: delegation.New(delegation.Deps{DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}})}); err == nil {
 		t.Fatal("缺少 Deletion 時應回傳組裝錯誤")
 	}
 }

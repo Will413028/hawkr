@@ -32,6 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -310,31 +311,24 @@ type Module struct {
 	jobs       jobs.Enqueuer
 }
 
-func New(d Deps) *Module { return newModule(portsOf(d)) }
+func New(d Deps) *Module {
+	required.Deps("catalog.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Media": d.Media == nil, "Buyer": d.Buyer == nil, "Seller": d.Seller == nil, "ContentMatch": d.ContentMatch == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	return newModule(portsOf(d))
+}
 
 func portsOf(d Deps) ports {
-	p := ports{DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, Logger: d.Logger, StoreAccounts: seller.AccountLookup(d.DB)}
-	if d.Jobs != nil {
-		p.Jobs = d.Jobs
+	stores := sellerPort{module: d.Seller}
+	return ports{
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, NewID: d.NewID, Now: d.Now, Logger: d.Logger, StoreAccounts: seller.AccountLookup(d.DB),
+		Media: d.Media, Fingerprints: d.Media,
+		ContentMatch: d.ContentMatch, MatchCandidates: d.ContentMatch,
+		Restock:      restockFanOut{buyer: d.Buyer},
+		StoreAccount: stores.accountID, HasActiveMeasure: stores.hasActive, HasOpenMatchReview: stores.hasOpenReview,
+		StoreCurrency: d.Seller.StoreCurrency, LockStoreNotRetired: d.Seller.LockNotRetired,
+		ShippingFeeConfigured: d.Seller.ShippingFeeConfigured, ShippingProfileInStore: d.Seller.ShippingProfileInStore,
+		MeasureLinkedAccountIDs: d.Seller.MeasureLinkedAccountIDs, AssessRepost: d.Seller.AssessRepostInTx,
+		RecordMissingEvidence: d.Seller.RecordAuthorityOrderMissingEvidence,
 	}
-	if d.Media != nil {
-		p.Media, p.Fingerprints = d.Media, d.Media
-	}
-	if d.ContentMatch != nil {
-		p.ContentMatch, p.MatchCandidates = d.ContentMatch, d.ContentMatch
-	}
-	if d.Buyer != nil {
-		p.Restock = restockFanOut{buyer: d.Buyer}
-	}
-	if d.Seller != nil {
-		stores := sellerPort{module: d.Seller}
-		p.StoreAccount, p.HasActiveMeasure, p.HasOpenMatchReview = stores.accountID, stores.hasActive, stores.hasOpenReview
-		p.StoreCurrency, p.LockStoreNotRetired = d.Seller.StoreCurrency, d.Seller.LockNotRetired
-		p.ShippingFeeConfigured, p.ShippingProfileInStore = d.Seller.ShippingFeeConfigured, d.Seller.ShippingProfileInStore
-		p.MeasureLinkedAccountIDs, p.AssessRepost = d.Seller.MeasureLinkedAccountIDs, d.Seller.AssessRepostInTx
-		p.RecordMissingEvidence = d.Seller.RecordAuthorityOrderMissingEvidence
-	}
-	return p
 }
 
 func newModule(d ports) *Module {

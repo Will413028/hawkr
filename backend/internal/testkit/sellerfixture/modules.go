@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 )
@@ -46,7 +47,7 @@ func NewIdentity(d *db.DB, bus *events.Bus, queue *jobs.Client, now func() time.
 }
 
 func NewPayment(d *db.DB, bus *events.Bus, queue *jobs.Client, now func() time.Time, logger *slog.Logger) *payment.Module {
-	return payment.New(payment.Deps{DB: d, Events: bus, Jobs: queue, Audit: adminaudit.New(d, now), Now: now, Logger: logger})
+	return payment.New(payment.Deps{Inbox: inbox.New(inbox.Deps{DB: d, Jobs: jobs.NewDiscard(), Now: now, Logger: slog.Default()}), Identity: &identity.Module{}, DB: d, Events: bus, Jobs: queue, Audit: adminaudit.New(d, now), Now: now, Logger: logger})
 }
 
 func NewFakeMedia() *mediatest.Fake {

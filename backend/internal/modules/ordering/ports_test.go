@@ -16,12 +16,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
+func nilPointerInside(f reflect.Value) bool {
+	return f.Kind() == reflect.Interface && f.Elem().Kind() == reflect.Pointer && f.Elem().IsNil()
+}
+
 func setPorts(p ports) []string {
 	var set []string
 	v := reflect.ValueOf(p)
 	for i := range v.NumField() {
 		f := v.Field(i)
-		if (f.Kind() == reflect.Interface || f.Kind() == reflect.Func) && !f.IsNil() {
+		if (f.Kind() == reflect.Interface || f.Kind() == reflect.Func) && !f.IsNil() && !nilPointerInside(f) {
 			set = append(set, v.Type().Field(i).Name)
 		}
 	}

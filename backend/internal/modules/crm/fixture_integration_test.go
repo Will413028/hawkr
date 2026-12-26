@@ -21,6 +21,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
@@ -146,10 +149,10 @@ func setup(t *testing.T) *fixture {
 	bus := events.NewBus()
 	now := func() time.Time { return epoch.Add(time.Duration(tick.Add(1)) * time.Second) }
 	owners := sellerfixture.NewProviders(t, d, now, slog.New(slog.DiscardHandler))
-	owner := buyer.New(buyer.Deps{DB: d, Events: bus, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Media: owners.Media, Jobs: owners.Jobs})
+	owner := buyer.New(buyer.Deps{SKUs: partyfixture.SKUs{}, DB: d, Events: bus, Now: now, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Media: owners.Media, Jobs: owners.Jobs})
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	id := sellerfixture.NewIdentity(d, bus, nil, now, log)
-	sl := seller.New(seller.Deps{KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: noProducts{}, Now: now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
+	sl := seller.New(seller.Deps{Calendar: bizcalendar.New(d, adminaudit.New(d, now)), ContentMatch: contentmatch.New(d, now, uuid.NewV7), KYCMAC: sealtest.MAC(t), DB: d, Events: bus, Identity: id, ProductStores: noProducts{}, Now: now, Logger: log, Payment: sellerfixture.NewPayment(d, bus, owners.Jobs, now, log), Media: owners.Media, Jobs: owners.Jobs, Registry: owners.Registry})
 	gate := &suspendable{Module: sl}
 	storeIDs := make([]int64, 3)
 	for i, name := range []string{"店 A", "店 B", "店 C"} {

@@ -22,6 +22,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -98,7 +99,10 @@ func readStore(ctx context.Context, s sellerStores, storeID int64) (seller.Store
 	return st, out, nil
 }
 
-func New(d Deps) *Module { return newModule(portsOf(d)) }
+func New(d Deps) *Module {
+	required.Deps("delegation.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Identity": d.Identity == nil, "Seller": d.Seller == nil, "Social": d.Social == nil, "Jobs": d.Jobs == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	return newModule(portsOf(d))
+}
 
 func newModule(d ports) *Module {
 	if d.Seller == nil {
@@ -116,28 +120,9 @@ func newModule(d ports) *Module {
 	storeState := storeStateOf(d.Seller)
 	s := session.New(session.Deps{
 		DB: d.DB, Events: d.Events, NewID: d.NewID, Identity: d.Identity, RoleAllows: d.Identity.AdminAllowsNow, StoreState: storeState,
-		CancelSchedules: func(ctx context.Context, sessionIDs []uuid.UUID) error {
-			refs := make([]string, len(sessionIDs))
-			for i, id := range sessionIDs {
-				refs[i] = id.String()
-			}
-			_, err := d.Social.CancelScheduledBy(ctx, social.ScheduleByDelegation, refs, social.CancelAuthorityLost)
-			return err
-		},
-		PendingScheduleSessionIDs: func(ctx context.Context) ([]uuid.UUID, error) {
-			refs, err := d.Social.PendingSchedulerRefs(ctx, social.ScheduleByDelegation)
-			if err != nil {
-				return nil, err
-			}
-			ids := make([]uuid.UUID, 0, len(refs))
-			for _, r := range refs {
-				if id, ok := parseSessionRef(r); ok {
-					ids = append(ids, id)
-				}
-			}
-			return ids, nil
-		},
-		Now: d.Now, Logger: d.Logger,
+		CancelSchedules:           cancelSessionSchedules(d.Social),
+		PendingScheduleSessionIDs: pendingScheduleSessionIDs(d.Social),
+		Now:                       d.Now, Logger: d.Logger,
 	})
 	auditModule := audit.New(audit.Deps{
 		DB: d.DB, Events: d.Events, Session: s, NewID: d.NewID, Now: d.Now, Gate: preservation.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts),

@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -182,23 +183,17 @@ func NewMemberStores(buyerID int64, members []int64) MemberStores {
 	return model.NewMemberStores(buyerID, members)
 }
 
-func New(d Deps) *Module { return newModule(portsOf(d)) }
+func New(d Deps) *Module {
+	required.Deps("coupon.New", map[string]bool{"DB": d.DB == nil, "Stores": d.Stores == nil, "Buyers": d.Buyers == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	return newModule(portsOf(d))
+}
 
 func portsOf(d Deps) ports {
-	p := ports{
-		DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now,
+	return ports{
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, NewID: d.NewID, Now: d.Now,
+		StoreFacts: couponStores{d.Stores}, Buyers: couponBuyers{d.Buyers},
 		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 	}
-	if d.Stores != nil {
-		p.StoreFacts = couponStores{d.Stores}
-	}
-	if d.Buyers != nil {
-		p.Buyers = couponBuyers{d.Buyers}
-	}
-	if d.Jobs != nil {
-		p.Jobs = d.Jobs
-	}
-	return p
 }
 
 func newModule(d ports) *Module {

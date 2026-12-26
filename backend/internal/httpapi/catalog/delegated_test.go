@@ -3,14 +3,18 @@ package catalog
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -595,7 +599,7 @@ func TestPublishAndUnpublishSetTheTargetStatusWithTheEtag(t *testing.T) {
 func TestADelegationDenialInsideTheWriteIsNotStoredForReplay(t *testing.T) {
 	t.Parallel()
 	r := newDelegatedRig(t, allProductCaps...)
-	revoked := moddelegation.New(moddelegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}).
+	revoked := moddelegation.New(moddelegation.Deps{DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}).
 		CheckDelegated(t.Context(), moddelegation.DelegatedCaller{Session: moddelegation.DelegationSession{Status: moddelegation.DelegationRevoked}})
 	if !moddelegation.IsDelegationDenial(revoked) {
 		t.Fatalf("撤銷的 session 應回代行拒絕：%v", revoked)

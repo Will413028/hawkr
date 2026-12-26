@@ -2,15 +2,15 @@ package buyerprocurement
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io"
+	"iter"
 	"log/slog"
+
+	"uuid"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
-	"uuid"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
@@ -23,7 +23,7 @@ import (
 
 type Module interface {
 	SubmitTurn(ctx context.Context, in procurement.SubmitTurnInput) (procurement.TurnSubmitted, error)
-	WatchRun(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string) (*procurement.RunStream, error)
+	WatchRun(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string) (iter.Seq2[procurement.RunEvent, error], error)
 	CancelRun(ctx context.Context, buyerID int64, runID uuid.UUID) (procurement.CancelRunOutcome, error)
 	ResumeRun(ctx context.Context, in procurement.ResumeRunInput) (procurement.ResumeRunResult, error)
 	StartCandidateSearch(ctx context.Context, in procurement.StartCandidateSearchInput) (procurement.CandidateSearchStarted, error)
@@ -149,12 +149,7 @@ func (h *App) WatchRun(ctx context.Context, req *connect.Request[pb.WatchRunRequ
 	if err != nil {
 		return rpc.WithFieldPaths(err, watchPaths)
 	}
-	defer events.Close()
-	for {
-		e, err := events.Next()
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
+	for e, err := range events {
 		if err == nil {
 			err = h.sendEvent(ctx, buyerID, runID, e, stream)
 		}
@@ -162,6 +157,7 @@ func (h *App) WatchRun(ctx context.Context, req *connect.Request[pb.WatchRunRequ
 			return rpc.WithFieldPaths(err, watchPaths)
 		}
 	}
+	return nil
 }
 
 func (h *App) sendEvent(ctx context.Context, buyerID int64, runID uuid.UUID, e procurement.RunEvent, stream *connect.ServerStream[pb.WatchRunResponse]) error {

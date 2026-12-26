@@ -116,7 +116,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		return f.now
 	}
 	accounts := sellerfixture.NewIdentity(d, bus, nil, clock, logger)
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
+	buyers := buyer.New(buyer.Deps{Media: &media.Module{}, SKUs: partyfixture.SKUs{}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
 	events.Subscribe(bus, buyers.OnAccountCreated)
 	med := mediatest.NewFake()
 	audit := adminaudit.New(d, clock)
@@ -145,7 +145,7 @@ func setupCheckoutFixture(t *testing.T, years ...int) *checkoutFixture {
 		NewID: uuid.NewV7, Now: clock, Logger: logger,
 	})
 	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: clock})
-	coup := coupon.New(coupon.Deps{DB: d, Stores: sellers, Buyers: buyers, Events: bus, NewID: uuid.NewV7, Now: clock})
+	coup := coupon.New(coupon.Deps{Jobs: jobs.NewDiscard(), DB: d, Stores: sellers, Buyers: buyers, Events: bus, NewID: uuid.NewV7, Now: clock})
 	workspace := &recordingWorkspace{}
 	f.workspace = workspace
 	workspace.subscribe(bus)

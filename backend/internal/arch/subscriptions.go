@@ -45,15 +45,6 @@ func eventFuncOf(f *types.Func) (eventFunc, bool) {
 	return eventFunc{}, false
 }
 
-func moduleName(path string) string {
-	rest, ok := strings.CutPrefix(path, modulesPath)
-	if !ok {
-		return ""
-	}
-	name, _, _ := strings.Cut(rest, "/")
-	return name
-}
-
 func mayDependOn(module, owner string) bool {
 	return owner != "" && (owner == module || slices.Contains(Dependencies[module], owner))
 }
@@ -78,7 +69,7 @@ func CheckSubscriptions(fset *token.FileSet, info *types.Info, path string, file
 			return true
 		})
 	}
-	if module := moduleName(path); module != "" {
+	if module := moduleOfImport(path); module != "" {
 		checkModuleEvents(info, module, files, calls, &report, fail)
 	} else {
 		checkOutsideSubscriptions(info, calls, &report, fail)
@@ -137,13 +128,13 @@ func checkOutsideSubscriptions(info *types.Info, calls map[*ast.Ident]*ast.CallE
 			receiver = p.Elem()
 		}
 		named, ok := types.Unalias(receiver).(*types.Named)
-		if !ok || types.IsInterface(named) || !named.Obj().Exported() || moduleName(named.Obj().Pkg().Path()) == "" {
+		if !ok || types.IsInterface(named) || !named.Obj().Exported() || moduleOfImport(named.Obj().Pkg().Path()) == "" {
 			fail(handler.Pos(), "處理函式必須直接是模組公開型別的方法值")
 			continue
 		}
-		module := moduleName(named.Obj().Pkg().Path())
+		module := moduleOfImport(named.Obj().Pkg().Path())
 		event := method.Type().(*types.Signature).Params().At(1).Type()
-		if e, ok := types.Unalias(event).(*types.Named); !ok || e.Obj().Pkg() == nil || !mayDependOn(module, moduleName(e.Obj().Pkg().Path())) {
+		if e, ok := types.Unalias(event).(*types.Named); !ok || e.Obj().Pkg() == nil || !mayDependOn(module, moduleOfImport(e.Obj().Pkg().Path())) {
 			fail(handler.Pos(), "%s 訂閱 %s，但依賴表不允許", module, event)
 		}
 	}
@@ -206,7 +197,7 @@ func checkModuleEvents(info *types.Info, module string, files []*ast.File, calls
 			case *types.Named:
 				owner := ""
 				if e.Obj().Pkg() != nil {
-					owner = moduleName(e.Obj().Pkg().Path())
+					owner = moduleOfImport(e.Obj().Pkg().Path())
 				}
 				if kind.subscribe && !mayDependOn(module, owner) {
 					fail(id.Pos(), "%s 訂閱 %s，但依賴表不允許", module, e)

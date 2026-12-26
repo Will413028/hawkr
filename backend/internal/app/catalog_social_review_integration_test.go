@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -73,8 +74,8 @@ func newCatalogSocialReviewFixture(t *testing.T) *catalogSocialReviewFixture {
 	clock := func() time.Time { return now }
 
 	f := &catalogSocialReviewFixture{t: t, d: d, bus: bus, now: now}
-	f.accts = identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
-	f.buyers = buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
+	f.accts = identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
+	f.buyers = buyer.New(buyer.Deps{Media: &media.Module{}, SKUs: catalogSKUGuard{catalog.NewReader(d, time.Now)}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
 	subscribeBuyerLifecycle(bus, f.buyers)
 	stack := newCatalogStack(t, d, bus, f.buyers, clock)
 	f.sellers, f.media, f.catalog = stack.sellers, stack.media, stack.catalog

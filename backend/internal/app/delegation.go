@@ -7,7 +7,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
@@ -54,15 +54,10 @@ func subscribeDelegation(bus *events.Bus, m *delegation.Module) {
 	events.Subscribe(bus, m.OnStoreClosing)
 }
 
-func newDelegationOffline(d *db.DB, bus *events.Bus, id *identity.Module, log *slog.Logger) (*delegation.Module, error) {
-	jc, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		return nil, err
-	}
-	socialModule := social.NewOffline(social.OfflineDeps{DB: d, Events: bus, Jobs: jc, NewID: uuid.NewV7, Now: time.Now, Logger: log})
-	deps := delegation.Deps{DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: socialModule, Jobs: jc, NewID: uuid.NewV7, Now: time.Now, Logger: log}
-	m := newDelegation(bus, deps)
-	subscribeDelegation(bus, m)
-	subscribeNotification(bus, newNotificationOffline(d, id, jc, log))
-	return m, nil
+func subscribeRoleRevocation(d *db.DB, bus *events.Bus, id *identity.Module, jc *jobs.Client, log *slog.Logger) {
+	canceler := social.NewScheduleCanceler(social.ScheduleCancelerDeps{DB: d, Events: bus, Now: time.Now})
+	revocation := delegation.NewRoleRevocation(delegation.RoleRevocationDeps{DB: d, Events: bus, Identity: id, Social: canceler, NewID: uuid.NewV7, Now: time.Now, Logger: log})
+	events.Subscribe(bus, revocation.OnAdminRoleRevoked)
+	notices := notification.NewDelegationNotices(notification.DelegationNoticesDeps{DB: d, Jobs: jc, Now: time.Now, NewID: uuid.NewV7})
+	events.Subscribe(bus, notices.OnDelegationSessionEnded)
 }

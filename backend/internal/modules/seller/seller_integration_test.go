@@ -142,7 +142,7 @@ FROM generate_series('2026-01-01'::date, '2026-12-31'::date, '1 day'::interval) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.identity = identity.New(identity.Deps{DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: log})
+	f.identity = identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: log})
 	river, err := jobs.NewInsertOnly(d)
 	must(t, err)
 	f.payments = payment.New(payment.Deps{

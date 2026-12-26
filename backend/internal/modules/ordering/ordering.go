@@ -33,6 +33,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -342,41 +343,17 @@ type Module struct {
 	media     aftersales.Media
 }
 
-func New(d Deps) *Module { return newModule(portsOf(d)) }
+func New(d Deps) *Module {
+	required.Deps("ordering.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Calendar": d.Calendar == nil, "Buyers": d.Buyers == nil, "Stores": d.Stores == nil, "Catalog": d.Catalog == nil, "Cart": d.Cart == nil, "Coupon": d.Coupon == nil, "Payments": d.Payments == nil, "Media": d.Media == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	return newModule(portsOf(d))
+}
 
 func portsOf(d Deps) ports {
-	p := ports{
-		DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+	return ports{
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Calendar: d.Calendar, Buyers: d.Buyers, Stores: d.Stores, Catalog: d.Catalog,
+		Cart: d.Cart, Coupon: d.Coupon, Payments: d.Payments, Media: d.Media, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 	}
-	if d.Jobs != nil {
-		p.Jobs = d.Jobs
-	}
-	if d.Calendar != nil {
-		p.Calendar = d.Calendar
-	}
-	if d.Buyers != nil {
-		p.Buyers = d.Buyers
-	}
-	if d.Stores != nil {
-		p.Stores = d.Stores
-	}
-	if d.Catalog != nil {
-		p.Catalog = d.Catalog
-	}
-	if d.Cart != nil {
-		p.Cart = d.Cart
-	}
-	if d.Coupon != nil {
-		p.Coupon = d.Coupon
-	}
-	if d.Payments != nil {
-		p.Payments = d.Payments
-	}
-	if d.Media != nil {
-		p.Media = d.Media
-	}
-	return p
 }
 
 func newModule(d ports) *Module {

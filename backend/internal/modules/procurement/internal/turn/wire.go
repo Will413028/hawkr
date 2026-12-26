@@ -6,12 +6,13 @@ import (
 	"strconv"
 	"time"
 
+	"uuid"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/reply"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/run"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/slots"
 	"github.com/Will413028/hawkr/backend/internal/platform/money"
-	"uuid"
 )
 
 type referenceImageJSON struct {

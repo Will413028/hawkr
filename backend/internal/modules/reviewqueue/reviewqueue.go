@@ -7,6 +7,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue/internal/items"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 type Deps struct {
@@ -18,9 +19,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	if d.DB == nil {
-		panic("reviewqueue: missing dependency")
-	}
+	required.Deps("reviewqueue.New", map[string]bool{"DB": d.DB == nil})
 	return &Module{items: items.New(items.Deps{DB: d.DB})}
 }
 

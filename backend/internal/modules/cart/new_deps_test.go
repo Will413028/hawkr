@@ -76,20 +76,3 @@ func unitParties() preservation.PartyAccounts {
 	none := func(context.Context, []int64) (map[int64]int64, error) { return nil, nil }
 	return preservation.PartyAccounts{Buyers: none, Stores: none}
 }
-
-func TestUnbuiltDependenciesStayNil(t *testing.T) {
-	t.Parallel()
-	p := portsOf(Deps{})
-	if p.Catalog != nil {
-		t.Errorf("Catalog = %#v，預期 nil", p.Catalog)
-	}
-	if p.Stores != nil {
-		t.Errorf("Stores = %#v，預期 nil", p.Stores)
-	}
-	if p.Buyers != nil {
-		t.Errorf("Buyers = %#v，預期 nil", p.Buyers)
-	}
-	if p.Jobs != nil {
-		t.Errorf("Jobs = %#v，預期 nil", p.Jobs)
-	}
-}

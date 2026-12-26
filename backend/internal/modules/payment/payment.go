@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/stripe"
 )
 
@@ -72,20 +73,16 @@ type Module struct {
 	charges  *charge.Service
 }
 
-func New(d Deps) *Module { return newModule(portsOf(d)) }
+func New(d Deps) *Module {
+	required.Deps("payment.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Inbox": d.Inbox == nil, "Audit": d.Audit == nil, "Identity": d.Identity == nil, "Now": d.Now == nil, "Logger": d.Logger == nil})
+	return newModule(portsOf(d))
+}
 
 func portsOf(d Deps) ports {
-	p := ports{
-		DB: d.DB, Events: d.Events, Inbox: d.Inbox, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
+	return ports{
+		DB: d.DB, Events: d.Events, Inbox: d.Inbox, Audit: d.Audit, Now: d.Now, Logger: d.Logger, Jobs: d.Jobs, Identity: d.Identity,
 		Provider: account.ProviderOf(d.Provider), Charge: charge.ProviderOf(d.Charge),
 	}
-	if d.Jobs != nil {
-		p.Jobs = d.Jobs
-	}
-	if d.Identity != nil {
-		p.Identity = d.Identity
-	}
-	return p
 }
 
 func newModule(d ports) *Module {

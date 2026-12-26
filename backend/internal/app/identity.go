@@ -205,9 +205,13 @@ func runDevToken(ctx context.Context, args []string, out, errOut io.Writer) erro
 	defer d.Close()
 	log := newLogger()
 	bus := events.NewBus()
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
-	subscribeBuyerLifecycle(bus, buyers)
-	return issueCustomerToken(ctx, identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log}), opts.account, out, errOut)
+	jc, err := jobs.NewInsertOnly(d)
+	if err != nil {
+		return err
+	}
+	enrollment := buyer.NewEnrollment(buyer.EnrollmentDeps{DB: d, Now: time.Now, Logger: log})
+	events.Subscribe(bus, enrollment.OnAccountCreated)
+	return issueCustomerToken(ctx, identity.New(identity.Deps{DB: d, Events: bus, Jobs: jc, Now: time.Now, Logger: log}), opts.account, out, errOut)
 }
 
 type devTokenOptions struct {

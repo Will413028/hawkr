@@ -48,12 +48,5 @@ type ports struct {
 }
 
 func portsOf(d Deps) ports {
-	p := ports{DB: d.DB, Identity: d.Identity, Buyer: d.Buyer, Seller: d.Seller, Events: d.Events, Now: d.Now, NewID: d.NewID, Logger: d.Logger}
-	if d.Ordering != nil {
-		p.Orders, p.Ordering = d.Ordering, d.Ordering
-	}
-	if d.Jobs != nil {
-		p.Jobs = d.Jobs
-	}
-	return p
+	return ports{DB: d.DB, Identity: d.Identity, Buyer: d.Buyer, Seller: d.Seller, Orders: d.Ordering, Ordering: d.Ordering, Events: d.Events, Jobs: d.Jobs, Now: d.Now, NewID: d.NewID, Logger: d.Logger}
 }

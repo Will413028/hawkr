@@ -21,9 +21,9 @@
     {
       "id": "numeric-schedule-ref-blocks-role-revocation",
       "stack": "go-integration",
-      "file": "backend/internal/modules/delegation/delegation.go",
-      "old": "if id, ok := parseSessionRef(r); ok {\n\t\t\t\t\tids = append(ids, id)\n\t\t\t\t}",
-      "new": "id, ok := parseSessionRef(r)\n\t\t\t\tif !ok {\n\t\t\t\t\treturn nil, fmt.Errorf(\"delegation：ref %q\", r)\n\t\t\t\t}\n\t\t\t\tids = append(ids, id)",
+      "file": "backend/internal/modules/delegation/role_revocation.go",
+      "old": "if id, ok := parseSessionRef(r); ok {\n\t\t\t\tids = append(ids, id)\n\t\t\t}",
+      "new": "id, ok := parseSessionRef(r)\n\t\t\tif !ok {\n\t\t\t\treturn nil, context.Canceled\n\t\t\t}\n\t\t\tids = append(ids, id)",
       "test": "internal/modules/delegation ^TestAPendingScheduleNamingANumericSessionIsCanceledAndBlocksNothing$",
       "why": "one pending schedule with a numeric ref blocks revoking the administrator role"
     },

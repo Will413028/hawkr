@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -47,14 +48,7 @@ type ports struct {
 }
 
 func portsOf(d Deps) ports {
-	p := ports{DB: d.DB, LLM: d.LLM, Now: d.Now}
-	if d.Orders != nil && d.Sellers != nil {
-		p.Orders = buyerOrders{orders: d.Orders, stores: d.Sellers}
-	}
-	if d.Buyers != nil {
-		p.Buyers = d.Buyers
-	}
-	return p
+	return ports{DB: d.DB, LLM: d.LLM, Now: d.Now, Orders: buyerOrders{orders: d.Orders, stores: d.Sellers}, Buyers: d.Buyers}
 }
 
 type RetentionDeps struct {
@@ -73,9 +67,7 @@ type retentionPorts struct {
 }
 
 func NewRetention(d RetentionDeps) *Retention {
-	if d.DB == nil || d.Jobs == nil || d.Now == nil || d.Logger == nil {
-		panic("assistant.NewRetention：缺少依賴")
-	}
+	required.Deps("assistant.NewRetention", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Now": d.Now == nil, "Logger": d.Logger == nil})
 	return newRetention(retentionPorts{DB: d.DB, Jobs: d.Jobs, BuyerAccounts: buyer.AccountLookup(d.DB), Now: d.Now, Logger: d.Logger})
 }
 

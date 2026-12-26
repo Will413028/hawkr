@@ -360,25 +360,30 @@ func TestNewPanicsWhenLLMIsGivenWithoutTaxonomy(t *testing.T) {
 
 func TestNewTreatsATypedNilSellersAsMissing(t *testing.T) {
 	var typedNil *seller.Module
-	wiring := func(sellers *seller.Module) procurement.Wiring {
-		d := testDeps()
-		d.Sellers = sellers
-		return procurement.WiringOf(d)
-	}
-	if procurement.NewFromWiring(wiring(typedNil)).RfqStorePortsWired() {
-		t.Error("typed-nil Sellers 不得接上發布的店家檢查")
-	}
-	if !procurement.NewFromWiring(wiring(&seller.Module{})).RfqStorePortsWired() {
+	if !procurement.NewFromWiring(procurement.WiringOf(testDeps())).RfqStorePortsWired() {
 		t.Error("給了 Sellers 要接上發布的店家檢查")
 	}
-	defer func() {
-		if msg, _ := recover().(string); !strings.Contains(msg, "Deps.Sellers") {
-			t.Errorf("搜尋搭 typed-nil Sellers：panic 訊息 %q 要指名 Deps.Sellers", msg)
-		}
-	}()
-	w := wiring(typedNil)
-	w.Taxonomy, w.Search = noTaxonomy{}, fakeSearch{}
-	procurement.NewFromWiring(w)
+	for name, build := range map[string]func(){
+		"New": func() {
+			d := testDeps()
+			d.Sellers = typedNil
+			procurement.New(d)
+		},
+		"搜尋沒有 Sellers 的接線": func() {
+			w := procurement.WiringOf(testDeps())
+			w.Sellers, w.Stores, w.Taxonomy, w.Search = nil, nil, noTaxonomy{}, fakeSearch{}
+			procurement.NewFromWiring(w)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if msg, _ := recover().(string); !strings.Contains(msg, "Deps.Sellers") {
+					t.Errorf("typed-nil Sellers：panic 訊息 %q 要指名 Deps.Sellers", msg)
+				}
+			}()
+			build()
+		})
+	}
 }
 
 func unitParties() preservation.PartyAccounts {

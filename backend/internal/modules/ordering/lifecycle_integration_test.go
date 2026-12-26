@@ -97,7 +97,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		return f.now
 	}
 	accounts := sellerfixture.NewIdentity(d, f.bus, nil, clock, logger)
-	buyers := buyer.New(buyer.Deps{DB: d, Events: f.bus, Now: clock, Logger: logger})
+	buyers := buyer.New(buyer.Deps{Media: &media.Module{}, SKUs: partyfixture.SKUs{}, Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: clock, Logger: logger})
 	events.Subscribe(f.bus, buyers.OnAccountCreated)
 	med := mediatest.NewFake()
 	audit := adminaudit.New(d, clock)
@@ -125,7 +125,7 @@ func setupLifecycleFixture(t *testing.T, years ...int) *lifecycleFixture {
 		NewID: uuid.NewV7, Now: clock, Logger: logger,
 	})
 	crt := cart.New(cart.Deps{DB: d, Catalog: cat, Stores: sellers, Jobs: jobs.NewDiscard(), Buyers: buyers, Now: clock})
-	coup := coupon.New(coupon.Deps{DB: d, Stores: sellers, Buyers: buyers, Events: f.bus, NewID: uuid.NewV7, Now: clock})
+	coup := coupon.New(coupon.Deps{Jobs: jobs.NewDiscard(), DB: d, Stores: sellers, Buyers: buyers, Events: f.bus, NewID: uuid.NewV7, Now: clock})
 	chargeFake := paymenttest.NewChargeFake()
 	box := inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: clock, Logger: logger})
 	payments := payment.New(payment.Deps{DB: d, Events: f.bus, Jobs: queue, Inbox: box, Audit: audit, Provider: paymenttest.Provider(paymenttest.NewFake()), Identity: accounts, Charge: paymenttest.ChargeProvider(chargeFake), Now: clock, Logger: logger})

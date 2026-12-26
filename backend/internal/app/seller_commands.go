@@ -64,12 +64,12 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 		return nil, err
 	}
 	bus := events.NewBus()
-	id := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	id := identity.New(identity.Deps{DB: d, Events: bus, Jobs: jc, Now: time.Now, Logger: log})
 	audit := adminaudit.New(d, time.Now)
 	calendar := bizcalendar.New(d, audit)
 	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
 	catalogReads := catalog.NewReader(d, time.Now)
-	buyerModule := buyer.New(buyer.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
+	buyerModule := buyer.New(buyer.Deps{DB: d, Events: bus, Media: med, SKUs: catalogSKUGuard{catalogReads}, Jobs: jc, Now: time.Now, Logger: log})
 	payments := newPayment(d, bus, jc, newInbox(d, jc, log), paymentProvider, nil, id, log)
 	module := newSeller(d, bus, jc, buyerModule, id, med, sellerProducts{catalog: catalogReads}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
 	catalogModule := newCatalog(d, bus, jc, med, buyerModule, module, contentMatch, time.Now)

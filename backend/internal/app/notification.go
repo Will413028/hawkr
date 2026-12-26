@@ -82,10 +82,6 @@ func newNotification(d *db.DB, id *identity.Module, b *buyer.Module, sl *seller.
 	})
 }
 
-func newNotificationOffline(d *db.DB, id *identity.Module, jc *jobs.Client, log *slog.Logger) *notification.Module {
-	return notification.NewOffline(notification.OfflineDeps{DB: d, Identity: id, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log})
-}
-
 func subscribeNotification(bus *events.Bus, m *notification.Module) { m.Subscribe(bus) }
 
 func readSuppressionKeys(e *config.Env) notification.SuppressionKeys {

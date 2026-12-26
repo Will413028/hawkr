@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
+	"iter"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -12,16 +12,16 @@ import (
 	"testing"
 	"time"
 
+	"uuid"
+
 	"connectrpc.com/connect"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
-	"uuid"
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1/procurementv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
-	"github.com/Will413028/hawkr/backend/internal/modules/procurement/procurementtest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -58,7 +58,8 @@ type fakeModule struct {
 	rewinds   []procurement.RewindInput
 	directErr error
 	events    []procurement.RunEvent
-	opened    *procurement.RunStream
+	delivered int
+	released  bool
 	snapshot  procurement.RuntimeSnapshot
 	outcome   procurement.CancelRunOutcome
 
@@ -86,12 +87,19 @@ func (f *fakeModule) SubmitTurn(_ context.Context, in procurement.SubmitTurnInpu
 	return procurement.TurnSubmitted{RequestID: ownedRun, ConversationID: ownedRun, RunID: ownedRun}, nil
 }
 
-func (f *fakeModule) WatchRun(_ context.Context, buyer int64, runID uuid.UUID, _ string) (*procurement.RunStream, error) {
+func (f *fakeModule) WatchRun(_ context.Context, buyer int64, runID uuid.UUID, _ string) (iter.Seq2[procurement.RunEvent, error], error) {
 	if buyer != buyerID || runID != ownedRun {
 		return nil, apperr.DeveloperOnly(apperr.KindNotFound, "run not found")
 	}
-	f.opened = procurementtest.RunStream(f.events, nil)
-	return f.opened, nil
+	return func(yield func(procurement.RunEvent, error) bool) {
+		defer func() { f.released = true }()
+		for _, e := range f.events {
+			f.delivered++
+			if !yield(e, nil) {
+				return
+			}
+		}
+	}, nil
 }
 
 func (f *fakeModule) CancelRun(_ context.Context, buyer int64, runID uuid.UUID) (procurement.CancelRunOutcome, error) {
@@ -395,8 +403,8 @@ func TestWatchRunClosesTheStreamWhenAnEventCannotBeSent(t *testing.T) {
 	if st.Err() == nil {
 		t.Error("事件無法送出時要回錯誤")
 	}
-	if e, err := m.opened.Next(); !errors.Is(err, io.EOF) {
-		t.Errorf("串流沒有關閉，還讀得到 %q、%v", e.Cursor, err)
+	if !m.released || m.delivered != 1 {
+		t.Errorf("串流沒有結束：released = %v，讀了 %d 筆", m.released, m.delivered)
 	}
 }
 

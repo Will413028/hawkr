@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -14,7 +15,7 @@ import (
 func TestNewRefusesEachMissingModuleAndProvider(t *testing.T) {
 	t.Parallel()
 	full := func() Deps {
-		return Deps{DB: &db.DB{}, Now: time.Now, Seller: &seller.Module{}, Media: &media.Module{}, Images: llm.DisabledImage()}
+		return Deps{NewID: uuid.NewV7, DB: &db.DB{}, Now: time.Now, Seller: &seller.Module{}, Media: &media.Module{}, Images: llm.DisabledImage()}
 	}
 	New(full())
 	for want, drop := range map[string]func(*Deps){

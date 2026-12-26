@@ -38,6 +38,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -220,13 +221,9 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	if err := d.validate(); err != nil {
-		panic(err)
-	}
+	required.Deps("social.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Media": d.Media == nil, "ContentMatch": d.ContentMatch == nil, "Jobs": d.Jobs == nil, "Buyers": d.Buyers == nil, "Sellers": d.Sellers == nil, "Catalog": d.Catalog == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
 	return newModule(portsOf(d))
 }
-
-func NewOffline(d OfflineDeps) *Module { return newModule(offlinePortsOf(d)) }
 
 func newModule(d ports) *Module {
 	if d.Now == nil || d.NewID == nil {

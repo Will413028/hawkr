@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/retention"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant/internal/turn"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -62,16 +63,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	switch {
-	case d.Buyers == nil:
-		panic("assistant.New：Deps.Buyers 必填")
-	case d.Orders == nil:
-		panic("assistant.New：Deps.Orders 必填")
-	case d.Sellers == nil:
-		panic("assistant.New：Deps.Sellers 必填")
-	case d.LLM.LLM() == nil:
-		panic("assistant.New：Deps.LLM 必填")
-	}
+	required.Deps("assistant.New", map[string]bool{"DB": d.DB == nil, "Buyers": d.Buyers == nil, "Orders": d.Orders == nil, "Sellers": d.Sellers == nil, "LLM": d.LLM.LLM() == nil})
 	return newModule(portsOf(d))
 }
 

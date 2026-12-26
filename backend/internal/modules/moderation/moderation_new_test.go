@@ -23,10 +23,10 @@ func TestNewRefusesAMissingJobsClient(t *testing.T) {
 	}{
 		"模組": {func() {
 			New(Deps{DB: &db.DB{}, Events: &events.Bus{}, Social: &social.Module{}, Review: &review.Module{}, IM: &im.Module{}, Seller: &seller.Module{}, Buyer: &buyer.Module{}, Suspension: &accountsuspension.Module{}, NewID: uuid.NewV7, Now: time.Now})
-		}, "moderation: missing dependency"},
+		}, "moderation.New：Deps.Jobs 必填"},
 		"保存期清除": {func() {
 			NewRetention(RetentionDeps{DB: &db.DB{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}, Now: time.Now})
-		}, "moderation: missing retention dependency"},
+		}, "moderation.NewRetention：Deps.Jobs 必填"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			defer func() {

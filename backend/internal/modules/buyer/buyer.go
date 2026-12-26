@@ -26,6 +26,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -75,17 +76,13 @@ type Module struct {
 	evidence   *evidence.Service
 }
 
-func New(deps Deps) *Module { return newModule(portsOf(deps)) }
+func New(deps Deps) *Module {
+	required.Deps("buyer.New", map[string]bool{"DB": deps.DB == nil, "Events": deps.Events == nil, "Media": deps.Media == nil, "SKUs": deps.SKUs == nil, "Jobs": deps.Jobs == nil, "Now": deps.Now == nil})
+	return newModule(portsOf(deps))
+}
 
 func portsOf(d Deps) ports {
-	p := ports{DB: d.DB, Events: d.Events, SKUs: d.SKUs, Now: d.Now, Logger: d.Logger}
-	if d.Media != nil {
-		p.Media = d.Media
-	}
-	if d.Jobs != nil {
-		p.Jobs = d.Jobs
-	}
-	return p
+	return ports{DB: d.DB, Events: d.Events, Media: d.Media, SKUs: d.SKUs, Jobs: d.Jobs, Now: d.Now, Logger: d.Logger}
 }
 
 func newModule(deps ports) *Module {

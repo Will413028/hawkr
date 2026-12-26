@@ -100,7 +100,7 @@ func build(t *testing.T, withSocial bool) *fixture {
 	d := pg.NewDB(t, steps...)
 	f.db = d
 	f.bus = events.NewBus()
-	f.identity = identity.New(identity.Deps{DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	f.identity = identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: f.bus, Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if withSocial {
 		log := slog.New(slog.NewTextHandler(io.Discard, nil))
 		clock := func() time.Time { return f.now }

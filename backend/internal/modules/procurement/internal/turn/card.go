@@ -1,9 +1,10 @@
 package turn
 
 import (
+	"uuid"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/planner"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/resolver"
-	"uuid"
 )
 
 type pendingCard struct {

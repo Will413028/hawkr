@@ -78,6 +78,7 @@ func newModule(d *db.DB, bus *events.Bus, now func() time.Time, configure ...fun
 		return nil, err
 	}
 	deps := seller.Deps{
+		Calendar: bizcalendar.New(d, adminaudit.New(d, now)), ContentMatch: contentmatch.New(d, now, uuid.NewV7),
 		DB: d, Events: bus, Identity: identityModule, Jobs: queue, Media: media, Registry: registry,
 		KYCMAC: mac, Payment: NewPayment(d, bus, queue, now, discardLogger()), ProductStores: products{}, Now: now,
 	}
@@ -109,7 +110,7 @@ func ExposableStore(ctx context.Context, d *db.DB, accountID int64, now time.Tim
 
 func NewAccount(ctx context.Context, d *db.DB, now time.Time) (int64, error) {
 	bus := events.NewBus()
-	module := identity.New(identity.Deps{DB: d, Events: bus, Now: func() time.Time { return now }, Logger: discardLogger()})
+	module := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: func() time.Time { return now }, Logger: discardLogger()})
 	subject := uuid.NewV7().String()
 	login, err := module.Login(ctx, identity.LoginInput{
 		Identity: identity.ProviderIdentity{Provider: identity.ProviderGoogle, Subject: subject, Name: subject},
@@ -127,7 +128,7 @@ func ExposableStoreNamed(ctx context.Context, d *db.DB, accountID int64, now tim
 	if err != nil {
 		return 0, err
 	}
-	identityModule := identity.New(identity.Deps{DB: d, Events: events.NewBus(), Now: clock, Logger: discardLogger()})
+	identityModule := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: events.NewBus(), Now: clock, Logger: discardLogger()})
 	_, ok, err := identityModule.ContactEmail(ctx, accountID)
 	if err != nil {
 		return 0, err

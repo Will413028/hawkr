@@ -78,8 +78,8 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	if f.media, err = sellerfixture.NewMedia(d, queue, f.objects, clock, logger); err != nil {
 		t.Fatal(err)
 	}
-	accounts := identity.New(identity.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Now: clock, Logger: logger})
+	accounts := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
+	buyers := buyer.New(buyer.Deps{Media: &media.Module{}, SKUs: catalogSKUGuard{catalog.NewReader(d, time.Now)}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
 	audit := adminaudit.New(d, clock)
 	calendar := bizcalendar.New(d, audit)
 	matcher := contentmatch.New(d, clock, uuid.NewV7)
@@ -1086,7 +1086,7 @@ func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
 	}
 	cleanup := catalog.New(catalog.Deps{
 		DB: f.d, Events: events.NewBus(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: f.media, Jobs: f.queue,
-		Buyer: buyer.New(buyer.Deps{DB: f.d, Events: events.NewBus(), Now: func() time.Time { return f.now }}), Seller: f.seller,
+		Buyer: buyer.New(buyer.Deps{Media: &media.Module{}, SKUs: catalogSKUGuard{catalog.NewReader(f.d, time.Now)}, Jobs: jobs.NewDiscard(), DB: f.d, Events: events.NewBus(), Now: func() time.Time { return f.now }}), Seller: f.seller,
 		ContentMatch: contentmatch.New(f.d, func() time.Time { return f.now }, uuid.NewV7),
 	})
 	if n, err := cleanup.RunEvidenceCleanup(ctx); err != nil || n != 0 {

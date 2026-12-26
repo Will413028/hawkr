@@ -17,11 +17,18 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/social/v1alpha1/socialv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -544,8 +551,15 @@ func storeIn(id int64, suspended, closed bool) seller.Store {
 	return st
 }
 
+func unbackedSocial() *social.Module {
+	return social.New(social.Deps{
+		DB: &db.DB{}, Events: events.NewBus(), Media: &media.Module{}, ContentMatch: &contentmatch.Module{}, Jobs: &jobs.Client{},
+		Buyers: &buyer.Module{}, Sellers: &seller.Module{}, Catalog: &catalog.Module{}, NewID: uuid.NewV7, Now: time.Now,
+	})
+}
+
 func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
-	module := social.NewOffline(social.OfflineDeps{NewID: uuid.NewV7, Now: time.Now})
+	module := unbackedSocial()
 	id := uuid.New().String()
 	future := timestamppb.New(time.Now().Add(24 * time.Hour))
 	type call struct {
@@ -640,7 +654,7 @@ func TestOwnerDeclarationsMatchTheModuleChecks(t *testing.T) {
 }
 
 func TestCreatePostWithoutMarketingCapabilityIsDenied(t *testing.T) {
-	module := social.NewOffline(social.OfflineDeps{NewID: uuid.NewV7, Now: time.Now})
+	module := unbackedSocial()
 	st := storeIn(5, true, false)
 	e := newAppEnvWith(t, &fakeWrites{}, &reaching{m: module, reached: map[string]bool{}}, &fakeStores{own: &st})
 	_, err := e.client.CreatePost(t.Context(), signedIn(&pb.CreatePostRequest{RequestId: v4(), Body: "x"}))

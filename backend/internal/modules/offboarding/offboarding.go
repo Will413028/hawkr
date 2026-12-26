@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding/internal/request"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -30,7 +31,10 @@ type Module struct {
 	request *request.Service
 }
 
-func New(d Deps) *Module { return newModule(portsOf(d)) }
+func New(d Deps) *Module {
+	required.Deps("offboarding.New", map[string]bool{"DB": d.DB == nil, "Identity": d.Identity == nil, "Buyer": d.Buyer == nil, "Seller": d.Seller == nil, "Ordering": d.Ordering == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Now": d.Now == nil})
+	return newModule(portsOf(d))
+}
 
 func newModule(d ports) *Module {
 	if d.DB == nil || d.Identity == nil || d.Buyer == nil || d.Seller == nil || d.Orders == nil || d.Ordering == nil || d.Events == nil || d.Jobs == nil {

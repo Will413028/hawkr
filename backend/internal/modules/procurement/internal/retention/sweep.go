@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/riverqueue/river"
 	"uuid"
+
+	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"

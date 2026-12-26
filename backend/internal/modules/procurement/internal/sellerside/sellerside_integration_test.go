@@ -6,13 +6,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"uuid"
 

@@ -6,8 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
 	"uuid"
+
+	"connectrpc.com/connect"
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/procurement/v1alpha1"

@@ -25,28 +25,15 @@ func setPorts(p ports) []string {
 	return set
 }
 
-func TestPortsOfSetsOnlyThePortsOfTheGivenModules(t *testing.T) {
+func TestPortsOfSetsEveryPortOfACompleteAssembly(t *testing.T) {
 	t.Parallel()
-	sellerPorts := []string{
-		"AssessRepost", "HasActiveMeasure", "HasOpenMatchReview", "LockStoreNotRetired", "MeasureLinkedAccountIDs", "RecordMissingEvidence",
-		"ShippingFeeConfigured", "ShippingProfileInStore", "StoreAccount", "StoreCurrency",
+	want := []string{
+		"AssessRepost", "ContentMatch", "Fingerprints", "HasActiveMeasure", "HasOpenMatchReview", "Jobs", "LockStoreNotRetired",
+		"MatchCandidates", "MeasureLinkedAccountIDs", "Media", "RecordMissingEvidence", "Restock", "ShippingFeeConfigured",
+		"ShippingProfileInStore", "StoreAccount", "StoreAccounts", "StoreCurrency",
 	}
-	cases := map[string]struct {
-		deps Deps
-		want []string
-	}{
-		"none":         {Deps{}, nil},
-		"Jobs":         {Deps{Jobs: &jobs.Client{}}, []string{"Jobs"}},
-		"Media":        {Deps{Media: &media.Module{}}, []string{"Fingerprints", "Media"}},
-		"ContentMatch": {Deps{ContentMatch: &contentmatch.Module{}}, []string{"ContentMatch", "MatchCandidates"}},
-		"Buyer":        {Deps{Buyer: &buyer.Module{}}, []string{"Restock"}},
-		"Seller":       {Deps{Seller: &seller.Module{}}, sellerPorts},
-	}
-	for name, c := range cases {
-		want := append([]string{"StoreAccounts"}, c.want...)
-		slices.Sort(want)
-		if got := setPorts(portsOf(c.deps)); !slices.Equal(got, want) {
-			t.Errorf("%s：有值的 port = %v，預期 %v", name, got, want)
-		}
+	got := setPorts(portsOf(Deps{Jobs: &jobs.Client{}, Media: &media.Module{}, ContentMatch: &contentmatch.Module{}, Buyer: &buyer.Module{}, Seller: &seller.Module{}}))
+	if !slices.Equal(got, want) {
+		t.Errorf("有值的 port = %v，預期 %v", got, want)
 	}
 }

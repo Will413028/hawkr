@@ -51,8 +51,8 @@ func newCatalogBuyerFixture(t *testing.T) *catalogBuyerFixture {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	f := &catalogBuyerFixture{t: t, d: d, bus: bus}
 	now := func() time.Time { return catalogBuyerNow().Add(time.Duration(f.advanced.Load())) }
-	f.accts = identity.New(identity.Deps{DB: d, Events: bus, Now: now, Logger: logger})
-	f.buyers = buyer.New(buyer.Deps{DB: d, Events: bus, SKUs: catalogSKUGuard{catalog.NewReader(d, now)}, Now: now, Logger: logger})
+	f.accts = identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: now, Logger: logger})
+	f.buyers = buyer.New(buyer.Deps{Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, SKUs: catalogSKUGuard{catalog.NewReader(d, now)}, Now: now, Logger: logger})
 	subscribeBuyerLifecycle(bus, f.buyers)
 	stack := newCatalogStack(t, d, bus, f.buyers, now)
 	f.catalog, f.media, f.jobs = stack.catalog, stack.media, stack.queue

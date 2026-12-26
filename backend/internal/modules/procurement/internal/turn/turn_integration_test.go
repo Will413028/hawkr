@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"io"
 	"iter"
 	"log/slog"
@@ -14,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"uuid"
 

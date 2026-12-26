@@ -130,8 +130,8 @@
    "id": "offline-cli-bus-has-no-notification-subscription",
    "stack": "go-integration",
    "file": "backend/internal/app/delegation.go",
-   "old": "\tsubscribeNotification(bus, newNotificationOffline(d, id, jc, log))\n",
-   "new": "\t_ = newNotificationOffline\n",
+   "old": "\tevents.Subscribe(bus, notices.OnDelegationSessionEnded)\n",
+   "new": "\t_ = notices\n",
    "test": "internal/app ^TestAdminRoleCLIRevokeEndsRunningDelegations$",
    "why": "the offline CLI revokes a session but nobody subscribes to SessionEnded, so the seller never gets the summary"
   },

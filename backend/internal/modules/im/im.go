@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -182,29 +183,17 @@ type Module struct {
 	pool     *db.DB
 }
 
-func New(d Deps) *Module { return newModule(portsOf(d)) }
+func New(d Deps) *Module {
+	required.Deps("im.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Media": d.Media == nil, "Buyers": d.Buyers == nil, "Stores": d.Stores == nil, "Orders": d.Orders == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	return newModule(portsOf(d))
+}
 
 func portsOf(d Deps) ports {
-	p := ports{
-		DB: d.DB, Events: d.Events, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+	return ports{
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Buyers: d.Buyers, Stores: d.Stores, Orders: imOrders{d.Orders},
+		NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
 	}
-	if d.Jobs != nil {
-		p.Jobs = d.Jobs
-	}
-	if d.Media != nil {
-		p.Media = d.Media
-	}
-	if d.Buyers != nil {
-		p.Buyers = d.Buyers
-	}
-	if d.Stores != nil {
-		p.Stores = d.Stores
-	}
-	if d.Orders != nil {
-		p.Orders = imOrders{d.Orders}
-	}
-	return p
 }
 
 func newModule(d ports) *Module {

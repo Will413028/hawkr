@@ -65,7 +65,7 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	buyers := buyer.New(buyer.Deps{DB: d, Events: bus, Jobs: queue, Media: med, Now: clock, Logger: logger})
+	buyers := buyer.New(buyer.Deps{SKUs: catalogSKUGuard{catalog.NewReader(d, time.Now)}, DB: d, Events: bus, Jobs: queue, Media: med, Now: clock, Logger: logger})
 	contentMatch := contentmatch.New(d, clock, uuid.NewV7)
 	audit := adminaudit.New(d, clock)
 	calendar := bizcalendar.New(d, audit)
@@ -90,7 +90,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	couponModule := newCoupon(d, queue, sellers, buyers, bus)
 	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
 	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, med, logger)
-	delegationDeps := delegation.Deps{Events: events.NewBus(), DB: d, Identity: accounts, Seller: seller.NewReader(d, time.Now), Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
+	delegationDeps := delegation.Deps{Jobs: jobs.NewDiscard(), Events: events.NewBus(), DB: d, Identity: accounts, Seller: seller.NewReader(d, time.Now), Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
 	del := newDelegation(bus, delegationDeps)
 	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
 	moderationModule := newModeration(d, bus, queue, socialModule, reviewModule, imModule, sellers, buyers, suspension, logger)

@@ -1,22 +1,22 @@
 {
  "mutants": [
   {
-   "id": "notification-zero-sender-wired",
+   "id": "notification-new-accepts-unbuilt-push",
    "stack": "go",
-   "file": "backend/internal/modules/notification/adapters.go",
-   "old": "if d.Push.Configured() {",
-   "new": "if d.Push != nil {",
-   "test": "internal/modules/notification ^TestUnassembledPortsReturnErrorsInsteadOfPanicking$",
-   "why": "零值的推播供應商被接進模組，第一次推播就 panic"
+   "file": "backend/internal/modules/notification/notification.go",
+   "old": "\"Push\": !d.Push.Configured(), ",
+   "new": "",
+   "test": "internal/modules/notification ^TestNewTreatsUnbuiltSendersAsMissing$",
+   "why": "零值的推播供應商通過缺依賴檢查，第一次推播就 panic。"
   },
   {
-   "id": "notification-typed-nil-jobs",
+   "id": "notification-new-accepts-missing-jobs",
    "stack": "go",
-   "file": "backend/internal/modules/notification/adapters.go",
-   "old": "if d.Jobs != nil {",
-   "new": "if true {",
-   "test": "internal/modules/notification ^TestUnassembledPortsReturnErrorsInsteadOfPanicking$",
-   "why": "nil 的 jobs client 變成非 nil 的介面，離線組裝用到時 panic"
+   "file": "backend/internal/modules/notification/notification.go",
+   "old": "\"Jobs\": d.Jobs == nil, ",
+   "new": "",
+   "test": "internal/modules/notification ^TestNewNamesEveryMissingDependency$",
+   "why": "缺 Jobs 仍建得出 notification 模組，啟動不失敗，到用到時才 panic。"
   },
   {
    "id": "fcm-nil-fake-configured",
@@ -24,7 +24,7 @@
    "file": "backend/internal/platform/fcm/fcm.go",
    "old": "if f == nil {\n\t\treturn &Sender{}\n\t}\n\t",
    "new": "",
-   "test": "internal/modules/notification ^TestUnassembledPortsReturnErrorsInsteadOfPanicking$",
+   "test": "internal/modules/notification ^TestNewTreatsUnbuiltSendersAsMissing$",
    "why": "nil 替身被當成可用的推播供應商"
   },
   {
@@ -33,17 +33,8 @@
    "file": "backend/internal/platform/resend/resend.go",
    "old": "if f == nil {\n\t\treturn &Sender{}\n\t}\n\t",
    "new": "",
-   "test": "internal/modules/notification ^TestUnassembledPortsReturnErrorsInsteadOfPanicking$",
+   "test": "internal/modules/notification ^TestNewTreatsUnbuiltSendersAsMissing$",
    "why": "nil 替身被當成可用的寄信供應商"
-  },
-  {
-   "id": "offline-validity-answers-invalid",
-   "stack": "go",
-   "file": "backend/internal/modules/notification/adapters.go",
-   "old": "func (unassembled) VoucherAvailable(context.Context, int64, uuid.UUID) (bool, error) {\n\treturn false, errUnassembled",
-   "new": "func (unassembled) VoucherAvailable(context.Context, int64, uuid.UUID) (bool, error) {\n\treturn false, nil",
-   "test": "internal/modules/notification ^TestUnassembledPortsReturnErrorsInsteadOfPanicking$",
-   "why": "離線組裝把重查票券默默當成票券無效"
   },
   {
    "id": "push-image-prefix-dropped",
@@ -73,40 +64,40 @@
    "why": "非 dev 環境沒有設定 Resend 時默默用替身"
   },
   {
-   "id": "moderation-typed-nil-jobs",
+   "id": "moderation-new-accepts-missing-jobs",
    "stack": "go",
-   "file": "backend/internal/modules/moderation/adapters.go",
-   "old": "p.Jobs = d.Jobs\n\t}\n\treturn p\n}\n\nfunc retentionPortsOf",
-   "new": "p.Jobs = d.Jobs\n\t}\n\tif d.Jobs == nil {\n\t\tp.Jobs = d.Jobs\n\t}\n\treturn p\n}\n\nfunc retentionPortsOf",
+   "file": "backend/internal/modules/moderation/moderation.go",
+   "old": "required.Deps(\"moderation.New\", map[string]bool{\"DB\": d.DB == nil, \"Jobs\": d.Jobs == nil, ",
+   "new": "required.Deps(\"moderation.New\", map[string]bool{\"DB\": d.DB == nil, ",
    "test": "internal/modules/moderation ^TestNewRefusesAMissingJobsClient$/^模組$",
-   "why": "nil 的 jobs client 變成非 nil 的介面，缺依賴檢查放行"
+   "why": "缺 Jobs 的錯誤不指名欄位。"
   },
   {
-   "id": "moderation-retention-typed-nil-jobs",
+   "id": "moderation-retention-accepts-missing-jobs",
    "stack": "go",
-   "file": "backend/internal/modules/moderation/adapters.go",
-   "old": "Now: d.Now, Logger: d.Logger}\n\tif d.Jobs != nil {",
-   "new": "Now: d.Now, Logger: d.Logger}\n\tif true {",
+   "file": "backend/internal/modules/moderation/moderation.go",
+   "old": "required.Deps(\"moderation.NewRetention\", map[string]bool{\"DB\": d.DB == nil, \"Jobs\": d.Jobs == nil, ",
+   "new": "required.Deps(\"moderation.NewRetention\", map[string]bool{\"DB\": d.DB == nil, ",
    "test": "internal/modules/moderation ^TestNewRefusesAMissingJobsClient$/^保存期清除$",
-   "why": "保存期清除收下 nil 的 jobs client"
+   "why": "保存期清除缺 Jobs 的錯誤不指名欄位。"
   },
   {
-   "id": "offboarding-nil-ordering",
+   "id": "offboarding-new-accepts-missing-ordering",
    "stack": "go",
-   "file": "backend/internal/modules/offboarding/adapters.go",
-   "old": "if d.Ordering != nil {",
-   "new": "if true {",
-   "test": "internal/modules/offboarding ^TestNewRefusesMissingDependencies$/^ordering$",
-   "why": "缺訂單模組時不回缺依賴，而是在接線時 nil 解參考"
+   "file": "backend/internal/modules/offboarding/offboarding.go",
+   "old": "\"Ordering\": d.Ordering == nil, ",
+   "new": "",
+   "test": "internal/modules/offboarding ^TestNewRefusesMissingDependencies$/^Ordering$",
+   "why": "缺 Ordering 仍建得出 offboarding 模組，啟動不失敗，到用到時才 panic。"
   },
   {
-   "id": "offboarding-typed-nil-jobs",
+   "id": "offboarding-new-accepts-missing-jobs",
    "stack": "go",
-   "file": "backend/internal/modules/offboarding/adapters.go",
-   "old": "if d.Jobs != nil {",
-   "new": "if true {",
-   "test": "internal/modules/offboarding ^TestNewRefusesMissingDependencies$/^jobs$",
-   "why": "nil 的 jobs client 變成非 nil 的介面，缺依賴檢查放行"
+   "file": "backend/internal/modules/offboarding/offboarding.go",
+   "old": "\"Jobs\": d.Jobs == nil, ",
+   "new": "",
+   "test": "internal/modules/offboarding ^TestNewRefusesMissingDependencies$/^Jobs$",
+   "why": "缺 Jobs 仍建得出 offboarding 模組，啟動不失敗，到用到時才 panic。"
   },
   {
    "id": "resolver-store-read-failure-skipped",
@@ -166,26 +157,26 @@
    "id": "notification-new-accepts-missing-module",
    "stack": "go",
    "file": "backend/internal/modules/notification/notification.go",
-   "old": "if err := d.validate(); err != nil {",
-   "new": "if err := d.validate(); err != nil && d.DB != nil {",
-   "test": "internal/modules/notification ^TestNewRequiresEveryModuleItAsks$",
+   "old": "\"Cases\": d.Cases == nil, ",
+   "new": "",
+   "test": "internal/modules/notification ^TestNewNamesEveryMissingDependency$",
    "why": "正式組裝漏接模組時啟動成功，要等用到才失敗"
   },
   {
    "id": "social-new-accepts-missing-module",
    "stack": "go",
    "file": "backend/internal/modules/social/social.go",
-   "old": "if err := d.validate(); err != nil {",
-   "new": "if err := d.validate(); err != nil && d.DB != nil {",
-   "test": "internal/modules/social ^TestNewRequiresEveryModuleItAsks$",
+   "old": "\"Sellers\": d.Sellers == nil, ",
+   "new": "",
+   "test": "internal/modules/social ^TestNewNamesEveryMissingDependency$",
    "why": "正式組裝漏接模組時啟動成功，要等用到才失敗"
   },
   {
    "id": "imageai-new-media-unchecked",
    "stack": "go",
    "file": "backend/internal/modules/imageai/imageai.go",
-   "old": "case d.Media == nil:",
-   "new": "case false:",
+   "old": "\"Media\": d.Media == nil, ",
+   "new": "",
    "test": "internal/modules/imageai ^TestNewRefusesEachMissingModuleAndProvider$",
    "why": "imageai 缺 media 模組到上傳縮圖才失敗"
   },
@@ -193,8 +184,8 @@
    "id": "imageai-new-images-unchecked",
    "stack": "go",
    "file": "backend/internal/modules/imageai/imageai.go",
-   "old": "case !d.Images.Configured():",
-   "new": "case false:",
+   "old": "\"Images\": !d.Images.Configured(), ",
+   "new": "",
    "test": "internal/modules/imageai ^TestNewRefusesEachMissingModuleAndProvider$",
    "why": "imageai 缺圖片模型到第一次修圖才失敗"
   },
@@ -202,8 +193,8 @@
    "id": "assistant-new-llm-unchecked",
    "stack": "go",
    "file": "backend/internal/modules/assistant/assistant.go",
-   "old": "case d.LLM.LLM() == nil:",
-   "new": "case false:",
+   "old": ", \"LLM\": d.LLM.LLM() == nil",
+   "new": "",
    "test": "internal/modules/assistant ^TestNewRefusesEachMissingModuleAndProvider$",
    "why": "助理缺模型到第一輪才失敗"
   },
@@ -211,8 +202,8 @@
    "id": "assistant-new-sellers-unchecked",
    "stack": "go",
    "file": "backend/internal/modules/assistant/assistant.go",
-   "old": "case d.Sellers == nil:",
-   "new": "case false:",
+   "old": "\"Sellers\": d.Sellers == nil, ",
+   "new": "",
    "test": "internal/modules/assistant ^TestNewRefusesEachMissingModuleAndProvider$",
    "why": "助理缺 seller 模組，查訂單工具到使用時才失敗"
   },
@@ -301,8 +292,8 @@
    "id": "stream-full-page-waits",
    "stack": "go",
    "file": "backend/internal/modules/procurement/internal/run/watch.go",
-   "old": "if s.loaded && s.listed < watchPage {",
-   "new": "if s.loaded && s.listed <= watchPage {",
+   "old": "if len(events) < watchPage {",
+   "new": "if len(events) <= watchPage {",
    "test": "internal/modules/procurement/internal/run ^TestStreamReadsThePageAfterAFullOneWithoutWaitingForANotification$",
    "why": "整頁之後等通知，剩下的歷史漏送到下一次通知"
   },
@@ -310,7 +301,7 @@
    "id": "stream-cursor-not-advanced",
    "stack": "go",
    "file": "backend/internal/modules/procurement/internal/run/watch.go",
-   "old": "s.after = e.Seq",
+   "old": "last = e.Seq",
    "new": "_ = e.Seq",
    "test": "internal/modules/procurement/internal/run ^TestStreamKeepsANotificationThatArrivesWhileHistoryIsBeingRead$",
    "why": "下一次讀取從舊游標開始，事件重複"
@@ -319,8 +310,8 @@
    "id": "stream-terminal-keeps-subscription",
    "stack": "go",
    "file": "backend/internal/modules/procurement/internal/run/watch.go",
-   "old": "if IsTerminalEvent(e.Type) {\n\t\t\t\ts.Close()",
-   "new": "if IsTerminalEvent(e.Type) {\n\t\t\t\t_ = e",
+   "old": "if terminal {\n\t\t\t\t\tsub.Close()",
+   "new": "if terminal {\n\t\t\t\t\t_ = e",
    "test": "internal/modules/procurement/internal/run ^TestStreamReleasesTheSubscriptionWithTheTerminalEventAndDropsWhatFollows$",
    "why": "終態事件之後仍占著訂閱名額"
   },
@@ -328,17 +319,17 @@
    "id": "stream-close-keeps-subscription",
    "stack": "go",
    "file": "backend/internal/modules/procurement/internal/run/watch.go",
-   "old": "s.sub.Close()",
-   "new": "_ = s.sub",
-   "test": "internal/modules/procurement/internal/run ^TestStreamCloseReleasesTheSubscriptionAndMayBeRepeated$",
-   "why": "關閉串流沒有釋放訂閱名額"
+   "old": "defer sub.Close()\n",
+   "new": "",
+   "test": "internal/modules/procurement/internal/run ^TestStreamReleasesTheSubscriptionWhenTheLoopExitsEarly$",
+   "why": "提早結束迴圈沒有釋放訂閱名額"
   },
   {
    "id": "stream-ended-run-waits",
    "stack": "go",
    "file": "backend/internal/modules/procurement/internal/run/watch.go",
-   "old": "if drainedEndedRun(s.ended, s.listed) {",
-   "new": "if false && drainedEndedRun(s.ended, s.listed) {",
+   "old": "if drainedEndedRun(ended, len(events)) {",
+   "new": "if false && drainedEndedRun(ended, len(events)) {",
    "test": "internal/modules/procurement/internal/run ^TestStreamReadsThePageAfterAFullOneWithoutWaitingForANotification$",
    "why": "run 已結束仍等到視窗逾時"
   },
@@ -346,7 +337,7 @@
    "id": "stream-context-end-is-error",
    "stack": "go",
    "file": "backend/internal/modules/procurement/internal/run/watch.go",
-   "old": "if s.ctx.Err() == nil {",
+   "old": "if ctx.Err() == nil {",
    "new": "if true {",
    "test": "internal/modules/procurement/internal/run ^TestStreamEndsCleanlyWhenItsContextEnds$",
    "why": "用戶端斷線或視窗到期變成錯誤"
@@ -370,13 +361,13 @@
    "why": "語言模型供應商沒列為密封物件，模組的 Deps 裡的模型型別不合清單"
   },
   {
-   "id": "watch-run-leaves-the-stream-open",
+   "id": "watch-run-keeps-reading-after-a-failed-send",
    "stack": "go",
    "file": "backend/internal/httpapi/buyerprocurement/app.go",
-   "old": "\tdefer events.Close()\n",
-   "new": "",
+   "old": "return rpc.WithFieldPaths(err, watchPaths)\n\t\t}\n\t}",
+   "new": "_ = rpc.WithFieldPaths(err, watchPaths)\n\t\t}\n\t}",
    "test": "internal/httpapi/buyerprocurement ^TestWatchRunClosesTheStreamWhenAnEventCannotBeSent$",
-   "why": "送出失敗時訂閱沒有釋放"
+   "why": "送出失敗後仍繼續讀事件，串流不結束也不回錯誤"
   }
  ]
 }

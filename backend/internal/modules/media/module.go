@@ -19,6 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -163,6 +164,7 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
+	required.Deps("media.New", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Store": d.Store == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
 	return newModule(d, nil)
 }
 

@@ -32,6 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -63,13 +64,9 @@ type Module struct {
 }
 
 func New(d Deps) *Module {
-	if err := d.validate(); err != nil {
-		panic(err)
-	}
+	required.Deps("notification.New", map[string]bool{"DB": d.DB == nil, "Identity": d.Identity == nil, "Buyer": d.Buyer == nil, "Seller": d.Seller == nil, "Coupons": d.Coupons == nil, "Cases": d.Cases == nil, "Jobs": d.Jobs == nil, "Now": d.Now == nil, "NewID": d.NewID == nil, "Push": !d.Push.Configured(), "Mail": !d.Mail.Configured(), "Inbox": d.Inbox == nil})
 	return newModule(portsOf(d), registry.Registry{})
 }
-
-func NewOffline(d OfflineDeps) *Module { return newModule(offlinePortsOf(d), registry.Registry{}) }
 
 func newModule(d ports, reg app.Registry) *Module {
 	if d.Validity == nil {

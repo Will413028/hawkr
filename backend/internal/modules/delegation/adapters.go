@@ -42,18 +42,8 @@ type ports struct {
 }
 
 func portsOf(d Deps) ports {
-	p := ports{
+	return ports{
 		DB: d.DB, Events: d.Events, Identity: d.Identity, StoreAccounts: seller.AccountLookup(d.DB),
-		NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+		Seller: d.Seller, Social: d.Social, Jobs: d.Jobs, NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 	}
-	if d.Seller != nil {
-		p.Seller = d.Seller
-	}
-	if d.Social != nil {
-		p.Social = d.Social
-	}
-	if d.Jobs != nil {
-		p.Jobs = d.Jobs
-	}
-	return p
 }

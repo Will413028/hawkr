@@ -1,0 +1,5 @@
+{"mutants": [
+  {"id": "cart-new-accepts-missing-stores", "stack": "go", "file": "backend/internal/modules/cart/cart.go", "old": "\"Stores\": d.Stores == nil, ", "new": "", "test": "internal/modules/cart ^TestNewNamesEveryMissingDependency$", "why": "缺 Stores 仍建得出 cart 模組，到第一個用到店家的請求才 panic。"},
+  {"id": "watch-run-early-break-keeps-subscription", "stack": "go", "file": "backend/internal/modules/procurement/internal/run/watch.go", "old": "defer sub.Close()\n", "new": "\n", "test": "internal/modules/procurement/internal/run ^TestStreamReleasesTheSubscriptionWhenTheLoopExitsEarly$", "why": "呼叫端提早跳出迴圈後仍占著訂閱名額。"},
+  {"id": "store-owner-trigger-accepts-new-account", "stack": "go-integration", "file": "backend/internal/modules/seller/db/migrations/20261226032558_seller_store_account_immutable.sql", "old": "IF NEW.account_id IS DISTINCT FROM OLD.account_id THEN", "new": "IF NEW.account_id IS DISTINCT FROM OLD.account_id AND false THEN", "test": "internal/modules/seller ^TestStoreOwnerAccountIsImmutable$", "why": "店家擁有者帳號可以直接改掉，收款帳戶與代行紀錄記的帳號對不上。"}
+]}

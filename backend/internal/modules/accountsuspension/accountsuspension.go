@@ -10,6 +10,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 type Deps struct {
@@ -23,9 +24,7 @@ type Deps struct {
 type Module struct{ d Deps }
 
 func New(d Deps) *Module {
-	if d.DB == nil || d.Events == nil || d.Identity == nil || d.Seller == nil {
-		panic("accountsuspension: missing dependency")
-	}
+	required.Deps("accountsuspension.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Identity": d.Identity == nil, "Seller": d.Seller == nil})
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}

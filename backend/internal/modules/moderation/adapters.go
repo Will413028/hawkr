@@ -68,22 +68,14 @@ type retentionPorts struct {
 }
 
 func portsOf(d Deps) ports {
-	p := ports{
+	return ports{
 		DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, Suspension: d.Suspension,
-		Parties: partyAccounts(d.DB), NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+		Jobs: d.Jobs, Parties: partyAccounts(d.DB), NewID: d.NewID, Now: d.Now, Logger: d.Logger,
 	}
-	if d.Jobs != nil {
-		p.Jobs = d.Jobs
-	}
-	return p
 }
 
 func retentionPortsOf(d RetentionDeps) retentionPorts {
-	p := retentionPorts{DB: d.DB, Buyer: d.Buyer, Seller: d.Seller, Parties: partyAccounts(d.DB), Now: d.Now, Logger: d.Logger}
-	if d.Jobs != nil {
-		p.Jobs = d.Jobs
-	}
-	return p
+	return retentionPorts{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Parties: partyAccounts(d.DB), Now: d.Now, Logger: d.Logger}
 }
 
 func partyAccounts(d *db.DB) preservation.PartyAccounts {

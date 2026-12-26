@@ -2,20 +2,24 @@ package app
 
 import (
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 func TestNewDelegationSubscribesEveryDelegatedWriteEvent(t *testing.T) {
 	bus := events.NewBus()
-	m := newDelegation(bus, delegation.Deps{Events: events.NewBus(), Seller: &seller.Reader{}, Social: &social.Module{}, NewID: uuid.NewV7})
+	m := newDelegation(bus, delegation.Deps{DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), Seller: &seller.Reader{}, Social: &social.Module{}, NewID: uuid.NewV7})
 	subscribeDelegation(bus, m)
 	assertAuditHandlers(t, bus)
 }

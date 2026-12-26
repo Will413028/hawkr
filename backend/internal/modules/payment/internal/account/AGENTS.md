@@ -20,6 +20,6 @@
 - 週期掃描以列上同一把鍵重送結果不明的列（`payment.account_resolve`，不論擁有者是否營運中、是否已記建立失敗）；永久拒絕記 `create_refused_at`（已建立失敗的列也記，保留原失敗時刻），管理員重試建立才清除。守門：`TestSweepResolvesACalledRowWithoutAnIDForANonOperatingOwnerWithTheSameKey`、`TestSweepResolvesAFailedCreateRowWithinTheWindowAndATransientFailureLeavesItForTheNextSweep`、`TestAPermanentRefusalOfAResolveStopsTheSweepReplaysUntilAnAdminRetries`、`TestAPermanentRefusalOfAResolveOnAnAlreadyFailedRowStopsTheSweepAndKeepsTheFailureTime`。
 - 重送終局列期間（`RetryPurge` 排 Replay）帶 `purge_replay_requested_at`：拒絕刪除對應與再次重試關閉，結束不論結果清除。必要條件：取回的 ID 在列被刪後無人關閉；列不在時就地關閉並記 error log。守門：`TestDeleteMappingAndRetryPurgeAreRejectedWhileAnAdminReplayIsPendingAndAllowedAfterItEnds`、`TestAReplayThatFindsTheRowGoneClosesTheObtainedAccountAndLogsAnError`。
 - 建立分兩步（D55、D59）：呼叫前記 `create_called_at`；第一步取得 ID 立刻寫進列；第二步成功才記 `create_completed_at`，「已建立」「可開通」「同步」「輪詢」看它，不看外部 ID。守門：`TestTheFirstStepIDIsKeptWhenTheSecondStepFailsAndAHalfCreatedRowIsNotOnboardable`、`TestStripeAcquireAccountSendsTheGivenKeyAndAFixedBodyOnEveryAttempt`。
-- `owner_account_id` 建列後不改（`TestNoQueryReassignsAStoreOwner`），清理保留看它與店家。守門：`TestAHeldOwnerAccountKeepsThePayoutAccountUntilTheHoldIsLifted`。
+- `owner_account_id` 不可改（`TestStoreOwnerAccountIsImmutable`），清理保留看它與店家。守門：`TestAHeldOwnerAccountKeepsThePayoutAccountUntilTheHoldIsLifted`。
 - 擁有者不在營運中（`closed_stores`）時建立 job 與補排都略過。守門：`TestEnsureSkipsAnInactiveOwner`、`TestNewRequiresOwnersAndRegistersTheProviderWithTheInbox`。
 - 明文 fingerprint 與事件 payload 不保存在本模組、不寫 log。

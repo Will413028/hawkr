@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -30,6 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 type Deps struct {
@@ -73,14 +72,14 @@ type SubscriberDeps struct {
 }
 
 func (d Deps) validate() {
-	require("New", map[string]bool{
+	required.Deps("procurement.New", map[string]bool{
 		"DB": d.DB == nil, "Now": d.Now == nil, "Logger": d.Logger == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil,
 		"Sellers": d.Sellers == nil, "Orders": d.Orders == nil, "Buyers": d.Buyers == nil, "Media": d.Media == nil,
 	})
 }
 
 func (d WorkerDeps) validate() {
-	require("NewWorker", map[string]bool{
+	required.Deps("procurement.NewWorker", map[string]bool{
 		"DB": d.DB == nil, "Now": d.Now == nil, "Logger": d.Logger == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil,
 		"Sellers": d.Sellers == nil, "Orders": d.Orders == nil, "Entitlements": d.Entitlements == nil, "Media": d.Media == nil,
 		"Catalog": d.Catalog == nil, "LLM": d.LLM.LLM() == nil,
@@ -88,18 +87,10 @@ func (d WorkerDeps) validate() {
 }
 
 func (d SubscriberDeps) validate() {
-	require("NewSubscriber", map[string]bool{
+	required.Deps("procurement.NewSubscriber", map[string]bool{
 		"DB": d.DB == nil, "Now": d.Now == nil, "Logger": d.Logger == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil,
 		"Media": d.Media == nil,
 	})
-}
-
-func require(constructor string, missing map[string]bool) {
-	for _, name := range slices.Sorted(maps.Keys(missing)) {
-		if missing[name] {
-			panic("procurement." + constructor + "：Deps." + name + " 必填")
-		}
-	}
 }
 
 type sellerStores interface {
@@ -155,12 +146,7 @@ func commonPorts(d SubscriberDeps) ports {
 	p := ports{
 		DB: d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events,
 		Parties: preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: seller.AccountLookup(d.DB)},
-	}
-	if d.Jobs != nil {
-		p.Jobs, p.Enqueuer = d.Jobs, d.Jobs
-	}
-	if d.Media != nil {
-		p.Media = d.Media
+		Jobs:    d.Jobs, Enqueuer: d.Jobs, Media: d.Media,
 	}
 	return p
 }
@@ -168,34 +154,20 @@ func commonPorts(d SubscriberDeps) ports {
 func portsOf(d Deps) ports {
 	p := commonPorts(SubscriberDeps{DB: d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events, Jobs: d.Jobs, Media: d.Media})
 	p.Limits = d.Limits
-	if d.Sellers != nil {
-		p.Sellers, p.Stores = d.Sellers, d.Sellers
-	}
-	if d.Orders != nil {
-		p.Orders = d.Orders
-	}
-	if d.Buyers != nil {
-		p.Buyers, p.Entitlements = d.Buyers, d.Buyers
-	}
+	p.Sellers, p.Stores = d.Sellers, d.Sellers
+	p.Orders = d.Orders
+	p.Buyers, p.Entitlements = d.Buyers, d.Buyers
 	return p
 }
 
 func workerPortsOf(d WorkerDeps) ports {
 	p := commonPorts(SubscriberDeps{DB: d.DB, Now: d.Now, Logger: d.Logger, Events: d.Events, Jobs: d.Jobs, Media: d.Media})
 	p.LLM = d.LLM
-	if d.Sellers != nil {
-		p.Sellers = d.Sellers
-	}
-	if d.Orders != nil {
-		p.Orders = d.Orders
-	}
-	if d.Entitlements != nil {
-		p.Entitlements = d.Entitlements
-	}
-	if d.Catalog != nil {
-		p.Taxonomy = catalogTaxonomy{d.Catalog}
-		p.Search = catalogSearch{catalog: d.Catalog, now: d.Now}
-	}
+	p.Sellers = d.Sellers
+	p.Orders = d.Orders
+	p.Entitlements = d.Entitlements
+	p.Taxonomy = catalogTaxonomy{d.Catalog}
+	p.Search = catalogSearch{catalog: d.Catalog, now: d.Now}
 	return p
 }
 

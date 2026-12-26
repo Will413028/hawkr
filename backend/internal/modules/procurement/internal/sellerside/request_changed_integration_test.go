@@ -8,8 +8,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"uuid"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement/internal/quote"

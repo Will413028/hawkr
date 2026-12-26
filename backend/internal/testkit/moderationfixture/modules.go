@@ -16,12 +16,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -70,9 +73,10 @@ func New(c Config) (Modules, error) {
 	}
 	identity := sellerfixture.NewIdentity(c.DB, c.Events, c.Jobs, c.Now, c.Logger)
 	matches := contentmatch.New(c.DB, c.Now, uuid.NewV7)
-	buyers := buyer.New(buyer.Deps{DB: c.DB, Events: c.Events, Media: media, Jobs: c.Jobs, Now: c.Now, Logger: c.Logger})
+	buyers := buyer.New(buyer.Deps{SKUs: partyfixture.SKUs{}, DB: c.DB, Events: c.Events, Media: media, Jobs: c.Jobs, Now: c.Now, Logger: c.Logger})
 	sellers := seller.New(seller.Deps{
-		DB: c.DB, Events: c.Events, Jobs: c.Jobs, Identity: identity, Media: media, KYCMAC: c.KYCMAC,
+		Calendar: bizcalendar.New(c.DB, adminaudit.New(c.DB, c.Now)),
+		DB:       c.DB, Events: c.Events, Jobs: c.Jobs, Identity: identity, Media: media, KYCMAC: c.KYCMAC,
 		Payment:  sellerfixture.NewPayment(c.DB, c.Events, c.Jobs, c.Now, c.Logger),
 		Registry: registry, ContentMatch: matches, ProductStores: productStores{catalog.NewReader(c.DB, c.Now)}, Now: c.Now, Logger: c.Logger,
 	})

@@ -531,12 +531,7 @@ func watch(w run.Watcher, ctx context.Context, buyerID int64, runID uuid.UUID, c
 	if err != nil {
 		return err
 	}
-	defer s.Close()
-	for {
-		d, err := s.Next()
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
+	for d, err := range s {
 		if err != nil {
 			return err
 		}
@@ -548,6 +543,7 @@ func watch(w run.Watcher, ctx context.Context, buyerID int64, runID uuid.UUID, c
 			return err
 		}
 	}
+	return nil
 }
 
 func TestOpenRefusesAnotherBuyersRunBeforeReturningAStream(t *testing.T) {
@@ -557,6 +553,6 @@ func TestOpenRefusesAnotherBuyersRunBeforeReturningAStream(t *testing.T) {
 	w := run.Watcher{DB: d, Hub: hub, Window: time.Minute}
 	s, err := w.Open(ctx, 2, runID, "")
 	if _, kind := reasonOf(err); kind != apperr.KindNotFound || s != nil || hub.Count() != 0 {
-		t.Fatalf("別人的 run：s = %v err = %v 訂閱數 = %d", s, err, hub.Count())
+		t.Fatalf("別人的 run：有串流 = %v err = %v 訂閱數 = %d", s != nil, err, hub.Count())
 	}
 }

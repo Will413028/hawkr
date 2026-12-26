@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -80,23 +81,13 @@ type Module struct {
 	line *line.Service
 }
 
-func New(d Deps) *Module { return newModule(portsOf(d)) }
+func New(d Deps) *Module {
+	required.Deps("cart.New", map[string]bool{"DB": d.DB == nil, "Catalog": d.Catalog == nil, "Stores": d.Stores == nil, "Buyers": d.Buyers == nil, "Jobs": d.Jobs == nil, "Now": d.Now == nil})
+	return newModule(portsOf(d))
+}
 
 func portsOf(d Deps) ports {
-	p := ports{DB: d.DB, BuyerAccounts: buyer.AccountLookup(d.DB), Now: d.Now}
-	if d.Catalog != nil {
-		p.Catalog = d.Catalog
-	}
-	if d.Stores != nil {
-		p.Stores = d.Stores
-	}
-	if d.Buyers != nil {
-		p.Buyers = d.Buyers
-	}
-	if d.Jobs != nil {
-		p.Jobs = d.Jobs
-	}
-	return p
+	return ports{DB: d.DB, Catalog: d.Catalog, Stores: d.Stores, Buyers: d.Buyers, BuyerAccounts: buyer.AccountLookup(d.DB), Jobs: d.Jobs, Now: d.Now}
 }
 
 func newModule(d ports) *Module {

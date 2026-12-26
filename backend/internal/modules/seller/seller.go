@@ -40,6 +40,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 	"github.com/Will413028/hawkr/backend/internal/platform/reveal"
 	"github.com/Will413028/hawkr/backend/internal/platform/seal"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -128,27 +129,18 @@ type Module struct {
 	devSeed     *devseed.Service
 }
 
-func New(d Deps) *Module { return newModule(portsOf(d)) }
+func New(d Deps) *Module {
+	required.Deps("seller.New", map[string]bool{"DB": d.DB == nil, "Events": d.Events == nil, "Jobs": d.Jobs == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "KYCMAC": d.KYCMAC == nil, "Payment": d.Payment == nil, "Registry": d.Registry == nil, "ProductStores": d.ProductStores == nil, "Now": d.Now == nil, "Calendar": d.Calendar == nil, "ContentMatch": d.ContentMatch == nil})
+	return newModule(portsOf(d))
+}
 
 func portsOf(d Deps) ports {
-	p := ports{
-		DB: d.DB, Events: d.Events, Identity: d.Identity, KYCMAC: d.KYCMAC, Payment: d.Payment,
+	return ports{
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Media: d.Media, KYCMAC: d.KYCMAC, Payment: d.Payment,
+		Calendar: d.Calendar, ContentMatch: d.ContentMatch,
 		Parties:  preservation.PartyAccounts{Buyers: buyer.AccountLookup(d.DB), Stores: AccountLookup(d.DB)},
 		Registry: kyc.RegistryOf(d.Registry), ProductStores: d.ProductStores, Now: d.Now, Logger: d.Logger, Audit: d.Audit,
 	}
-	if d.Jobs != nil {
-		p.Jobs = d.Jobs
-	}
-	if d.Media != nil {
-		p.Media = d.Media
-	}
-	if d.Calendar != nil {
-		p.Calendar = d.Calendar
-	}
-	if d.ContentMatch != nil {
-		p.ContentMatch = d.ContentMatch
-	}
-	return p
 }
 
 func newModule(d ports) *Module {

@@ -3,7 +3,7 @@ package run
 import (
 	"context"
 	"errors"
-	"io"
+	"iter"
 	"strconv"
 	"time"
 
@@ -35,80 +35,7 @@ type Delivery struct {
 
 type loadFunc func(ctx context.Context, after int64) (events []Event, ended bool, err error)
 
-type Stream struct {
-	ctx    context.Context
-	cancel context.CancelFunc
-	sub    *Subscription
-	load   loadFunc
-
-	after   int64
-	pending []Event
-	loaded  bool
-	listed  int
-	ended   bool
-	err     error
-}
-
-func NewReplayStream(events []Delivery, tail error) *Stream {
-	pending := make([]Event, len(events))
-	for i, e := range events {
-		pending[i] = Event{Payload: e.Payload, OccurredAt: e.OccurredAt}
-		pending[i].Seq, _ = strconv.ParseInt(e.Cursor, 10, 64)
-	}
-	return &Stream{
-		ctx: context.Background(), cancel: func() {}, pending: pending,
-		load: func(context.Context, int64) ([]Event, bool, error) { return nil, true, tail },
-	}
-}
-
-func (s *Stream) Next() (Delivery, error) {
-	for s.err == nil {
-		if len(s.pending) > 0 {
-			e := s.pending[0]
-			s.pending = s.pending[1:]
-			s.after = e.Seq
-			if IsTerminalEvent(e.Type) {
-				s.Close()
-			}
-			return Delivery{Cursor: Cursor(e.Seq), Payload: e.Payload, OccurredAt: e.OccurredAt}, nil
-		}
-		if s.loaded && s.listed < watchPage {
-			if drainedEndedRun(s.ended, s.listed) {
-				s.Close()
-				break
-			}
-			select {
-			case <-s.ctx.Done():
-				s.Close()
-				continue
-			case <-s.sub.C:
-			}
-		}
-		events, ended, err := s.load(s.ctx, s.after)
-		if err != nil {
-			if s.ctx.Err() == nil {
-				s.err = err
-			}
-			s.Close()
-			break
-		}
-		s.pending, s.ended, s.listed, s.loaded = events, ended, len(events), true
-	}
-	return Delivery{}, s.err
-}
-
-func (s *Stream) Close() {
-	if s.err == nil {
-		s.err = io.EOF
-	}
-	s.pending = nil
-	if s.sub != nil {
-		s.sub.Close()
-	}
-	s.cancel()
-}
-
-func (w Watcher) Open(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string) (*Stream, error) {
+func (w Watcher) Open(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string) (iter.Seq2[Delivery, error], error) {
 	after, err := parseCursor(cursor)
 	if err != nil {
 		return nil, err
@@ -124,11 +51,6 @@ func (w Watcher) Open(ctx context.Context, buyerID int64, runID uuid.UUID, curso
 	if after > r.LastEventSeq {
 		return nil, apperr.DeveloperOnly(apperr.KindFailedPrecondition, "cursor is ahead of the latest event").WithReason(apperr.ReasonReplayCursorAhead)
 	}
-	sub, err := w.Hub.Subscribe(uitext.LocaleFrom(ctx), runID)
-	if err != nil {
-		return nil, err
-	}
-	ctx, cancel := context.WithTimeout(ctx, w.Window)
 	load := func(ctx context.Context, after int64) ([]Event, bool, error) {
 		r, err := q.GetRunForBuyer(ctx, store.GetRunForBuyerParams{ID: runID, BuyerID: buyerID})
 		if err != nil {
@@ -144,7 +66,51 @@ func (w Watcher) Open(ctx context.Context, buyerID int64, runID uuid.UUID, curso
 		}
 		return events, IsTerminal(r.Status), nil
 	}
-	return &Stream{ctx: ctx, cancel: cancel, sub: sub, load: load, after: after}, nil
+	return follow(ctx, w.Hub, runID, w.Window, after, load), nil
+}
+
+func follow(ctx context.Context, hub *Hub, runID uuid.UUID, window time.Duration, after int64, load loadFunc) iter.Seq2[Delivery, error] {
+	return func(yield func(Delivery, error) bool) {
+		sub, err := hub.Subscribe(uitext.LocaleFrom(ctx), runID)
+		if err != nil {
+			yield(Delivery{}, err)
+			return
+		}
+		defer sub.Close()
+		ctx, cancel := context.WithTimeout(ctx, window)
+		defer cancel()
+		last := after
+		for {
+			events, ended, err := load(ctx, last)
+			if err != nil {
+				if ctx.Err() == nil {
+					sub.Close()
+					yield(Delivery{}, err)
+				}
+				return
+			}
+			for _, e := range events {
+				last = e.Seq
+				terminal := IsTerminalEvent(e.Type)
+				if terminal {
+					sub.Close()
+				}
+				if !yield(Delivery{Cursor: Cursor(e.Seq), Payload: e.Payload, OccurredAt: e.OccurredAt}, nil) || terminal {
+					return
+				}
+			}
+			if drainedEndedRun(ended, len(events)) {
+				return
+			}
+			if len(events) < watchPage {
+				select {
+				case <-ctx.Done():
+					return
+				case <-sub.C:
+				}
+			}
+		}
+	}
 }
 
 func readRunError(l uitext.Locale, err error) error {

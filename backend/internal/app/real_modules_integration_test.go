@@ -148,7 +148,7 @@ func newCatalogStack(t *testing.T, d *db.DB, bus *events.Bus, buyers *buyer.Modu
 	audit := adminaudit.New(d, now)
 	matcher := contentmatch.New(d, now, uuid.NewV7)
 	sellers := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: identity.New(identity.Deps{DB: d, Events: bus, Now: now, Logger: logger}), Media: med, KYCMAC: sealtest.MAC(t),
+		DB: d, Events: bus, Jobs: queue, Identity: identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: now, Logger: logger}), Media: med, KYCMAC: sealtest.MAC(t),
 		ProductStores: sellerProducts{catalog: catalog.NewReader(d, now)}, Registry: seller.NewRegistry(newTestRegistry(t)), Now: now, Logger: logger,
 		Calendar: bizcalendar.New(d, audit), ContentMatch: matcher, Audit: audit, Payment: sellerfixture.NewPayment(d, bus, queue, now, logger),
 	})

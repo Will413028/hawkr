@@ -19,22 +19,22 @@
       "why": "准許清單多放時鐘以外的函式"
     },
     {
-      "id": "catalog-nil-module-becomes-interface",
+      "id": "catalog-new-accepts-missing-buyer",
       "stack": "go",
       "file": "backend/internal/modules/catalog/catalog.go",
-      "old": "\tif d.Buyer != nil {",
-      "new": "\tif true {",
-      "test": "internal/modules/catalog ^TestPortsOfSetsOnlyThePortsOfTheGivenModules$",
-      "why": "nil 具體指標包成非 nil 介面，必要依賴檢查失效"
+      "old": "\"Buyer\": d.Buyer == nil, ",
+      "new": "",
+      "test": "internal/modules/catalog ^TestNewNamesEveryMissingDependency$",
+      "why": "缺 Buyer 仍建得出 catalog 模組，啟動不失敗，到用到時才 panic。"
     },
     {
-      "id": "ordering-nil-module-becomes-interface",
+      "id": "ordering-new-accepts-missing-stores",
       "stack": "go",
       "file": "backend/internal/modules/ordering/ordering.go",
-      "old": "\tif d.Stores != nil {",
-      "new": "\tif true {",
-      "test": "internal/modules/ordering ^TestPortsOfSetsOnlyThePortsOfTheGivenModules$",
-      "why": "nil 具體指標包成非 nil 介面，必要依賴檢查失效"
+      "old": "\"Stores\": d.Stores == nil, ",
+      "new": "",
+      "test": "internal/modules/ordering ^TestNewNamesEveryMissingDependency$",
+      "why": "缺 Stores 仍建得出 ordering 模組，啟動不失敗，到用到時才 panic。"
     },
     {
       "id": "allow-error-in-deps",

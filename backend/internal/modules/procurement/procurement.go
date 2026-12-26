@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"iter"
 	"time"
 
 	"uuid"
@@ -376,9 +377,7 @@ func (m *Module) CancelRun(ctx context.Context, buyerID int64, runID uuid.UUID) 
 
 type RunEvent = run.Delivery
 
-type RunStream = run.Stream
-
-func (m *Module) WatchRun(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string) (*RunStream, error) {
+func (m *Module) WatchRun(ctx context.Context, buyerID int64, runID uuid.UUID, cursor string) (iter.Seq2[RunEvent, error], error) {
 	return m.watcher.Open(ctx, buyerID, runID, cursor)
 }
 

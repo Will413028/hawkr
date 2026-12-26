@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -59,24 +60,17 @@ type Module struct {
 	home    *home.Service
 }
 
-func New(d Deps) *Module { return newModule(portsOf(d)) }
+func New(d Deps) *Module {
+	required.Deps("discovery.New", map[string]bool{"DB": d.DB == nil, "Orders": d.Orders == nil, "Products": d.Products == nil, "Reviews": d.Reviews == nil, "Stores": d.Stores == nil, "Audit": d.Audit == nil, "Now": d.Now == nil})
+	return newModule(portsOf(d))
+}
 
 func portsOf(d Deps) ports {
-	p := ports{DB: d.DB, Audit: d.Audit, Now: d.Now, Logger: d.Logger}
-	if d.Orders != nil {
-		p.Orders = discoveryOrders{d.Orders}
+	return ports{
+		DB: d.DB, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
+		Orders: discoveryOrders{d.Orders}, Products: d.Products, Collections: discoveryCollections{d.Products},
+		Reviews: discoveryReviews{d.Reviews}, Stores: d.Stores,
 	}
-	if d.Products != nil {
-		p.Products = d.Products
-		p.Collections = discoveryCollections{d.Products}
-	}
-	if d.Reviews != nil {
-		p.Reviews = discoveryReviews{d.Reviews}
-	}
-	if d.Stores != nil {
-		p.Stores = d.Stores
-	}
-	return p
 }
 
 func newModule(d ports) *Module {

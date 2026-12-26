@@ -17,6 +17,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 const adminRoleUsage = "用法：admin-role grant|revoke -admin <ID 或 email> -role <角色> -reason <理由>"
@@ -119,9 +120,11 @@ func runAdminRole(ctx context.Context, args []string, out io.Writer) error {
 	defer d.Close()
 	log := newLogger()
 	bus := events.NewBus()
-	id := identity.New(identity.Deps{DB: d, Events: bus, Now: time.Now, Logger: log})
-	if _, err := newDelegationOffline(d, bus, id, log); err != nil {
+	jc, err := jobs.NewInsertOnly(d)
+	if err != nil {
 		return err
 	}
+	id := identity.New(identity.Deps{DB: d, Events: bus, Jobs: jc, Now: time.Now, Logger: log})
+	subscribeRoleRevocation(d, bus, id, jc, log)
 	return applyAdminRole(ctx, id, action, in, out)
 }

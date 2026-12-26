@@ -13,8 +13,13 @@ import (
 
 	httpdelegation "github.com/Will413028/hawkr/backend/internal/httpapi/delegation"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/ordering/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
+	"github.com/Will413028/hawkr/backend/internal/modules/notification"
+	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -31,7 +36,11 @@ func newDelegatedCancellation(t *testing.T) *delegatedShipping {
 	s := newDelegatedShipping(t)
 	queue, err := jobs.NewInsertOnly(s.d)
 	s.must(err)
-	subscribeNotification(s.modules.bus, newNotificationOffline(s.d, s.modules.accounts, queue, slog.New(slog.DiscardHandler)))
+	log := slog.New(slog.DiscardHandler)
+	coupons := newCoupon(s.d, queue, s.modules.sellers, s.modules.buyers, s.modules.bus)
+	subscribeNotification(s.modules.bus, newNotification(s.d, s.modules.accounts, s.modules.buyers, s.modules.sellers, coupons, moderation.NewCaseReader(s.d), queue, newInbox(s.d, queue, log), notificationProviders{
+		push: fcm.NewFakeSender(fcm.NewFake(log)), mail: resend.NewFakeSender(resend.NewFake(log)), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
+	}, rpc.Images{}, log))
 	return s
 }
 

@@ -3,21 +3,23 @@ package run
 import (
 	"context"
 	"errors"
-	"io"
+	"iter"
 	"slices"
 	"strconv"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type streamRig struct {
 	ctx    context.Context
+	cancel context.CancelFunc
 	hub    *Hub
 	runID  uuid.UUID
-	stream *Stream
+	stream iter.Seq2[Delivery, error]
 	afters []int64
 }
 
@@ -27,15 +29,12 @@ func newStreamRig(t *testing.T, after int64, pages func(r *streamRig, n int) ([]
 	deadline, stop := context.WithTimeout(context.Background(), 2*time.Second)
 	t.Cleanup(stop)
 	r.ctx = deadline
-	sub, err := r.hub.Subscribe(uitext.ZhTW, r.runID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(r.ctx)
-	r.stream = &Stream{ctx: ctx, cancel: cancel, sub: sub, after: after, load: func(_ context.Context, after int64) ([]Event, bool, error) {
+	ctx, cancel := context.WithCancel(uitext.WithLocale(r.ctx, uitext.ZhTW))
+	r.cancel = cancel
+	r.stream = follow(ctx, r.hub, r.runID, time.Minute, after, func(_ context.Context, after int64) ([]Event, bool, error) {
 		r.afters = append(r.afters, after)
 		return pages(r, len(r.afters))
-	}}
+	})
 	return r
 }
 
@@ -50,8 +49,7 @@ func seqs(from, to int64) []Event {
 func (r *streamRig) drain(t *testing.T) ([]int64, error) {
 	t.Helper()
 	var got []int64
-	for {
-		d, err := r.stream.Next()
+	for d, err := range r.stream {
 		if err != nil {
 			return got, err
 		}
@@ -61,6 +59,7 @@ func (r *streamRig) drain(t *testing.T) ([]int64, error) {
 		}
 		got = append(got, n)
 	}
+	return got, nil
 }
 
 func wantSeqs(t *testing.T, got []int64, from, to int64) {
@@ -82,7 +81,7 @@ func TestStreamReadsThePageAfterAFullOneWithoutWaitingForANotification(t *testin
 		return seqs(4+watchPage, 5+watchPage), true, nil
 	})
 	got, err := r.drain(t)
-	if !errors.Is(err, io.EOF) || r.ctx.Err() != nil {
+	if err != nil || r.ctx.Err() != nil {
 		t.Fatalf("err = %v ctx = %v", err, r.ctx.Err())
 	}
 	wantSeqs(t, got, 4, 5+watchPage)
@@ -101,7 +100,7 @@ func TestStreamKeepsANotificationThatArrivesWhileHistoryIsBeingRead(t *testing.T
 		return seqs(3, 3), true, nil
 	})
 	got, err := r.drain(t)
-	if !errors.Is(err, io.EOF) || r.ctx.Err() != nil {
+	if err != nil || r.ctx.Err() != nil {
 		t.Fatalf("err = %v ctx = %v", err, r.ctx.Err())
 	}
 	wantSeqs(t, got, 1, 3)
@@ -114,75 +113,115 @@ func TestStreamReleasesTheSubscriptionWithTheTerminalEventAndDropsWhatFollows(t 
 	r := newStreamRig(t, 0, func(*streamRig, int) ([]Event, bool, error) {
 		return []Event{{Seq: 1, Type: "finished"}, {Seq: 2, Type: "turn_result"}}, false, nil
 	})
-	if _, err := r.stream.Next(); err != nil {
-		t.Fatal(err)
+	var got []string
+	for d, err := range r.stream {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := r.hub.Count(); n != 0 {
+			t.Fatalf("送出終態事件後訂閱數 = %d", n)
+		}
+		got = append(got, d.Cursor)
 	}
-	if n := r.hub.Count(); n != 0 {
-		t.Fatalf("送出終態事件後訂閱數 = %d", n)
-	}
-	if _, err := r.stream.Next(); !errors.Is(err, io.EOF) {
-		t.Fatalf("終態之後 = %v", err)
+	if !slices.Equal(got, []string{"1"}) || len(r.afters) != 1 || r.ctx.Err() != nil {
+		t.Fatalf("終態之後 = %v afters = %v ctx = %v", got, r.afters, r.ctx.Err())
 	}
 }
 
-func TestStreamCloseReleasesTheSubscriptionAndMayBeRepeated(t *testing.T) {
+func TestStreamReleasesTheSubscriptionWhenTheLoopExitsEarly(t *testing.T) {
 	r := newStreamRig(t, 0, func(*streamRig, int) ([]Event, bool, error) { return seqs(1, 2), false, nil })
-	if _, err := r.stream.Next(); err != nil {
-		t.Fatal(err)
+	seen := 0
+	for _, err := range r.stream {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := r.hub.Count(); n != 1 {
+			t.Fatalf("讀取中訂閱數 = %d", n)
+		}
+		r.hub.notify(r.runID)
+		seen++
+		break
 	}
-	r.hub.notify(r.runID)
-	r.stream.Close()
-	r.stream.Close()
-	if _, err := r.stream.Next(); !errors.Is(err, io.EOF) || r.hub.Count() != 0 {
-		t.Fatalf("Close 之後 = %v 訂閱數 = %d", err, r.hub.Count())
+	if seen != 1 || r.hub.Count() != 0 || len(r.afters) != 1 {
+		t.Fatalf("提早結束之後讀了 %d 筆、訂閱數 = %d、afters = %v", seen, r.hub.Count(), r.afters)
 	}
 }
 
-func TestStreamKeepsReturningAReadFailureAndReleasesTheSubscription(t *testing.T) {
+func TestStreamYieldsAReadFailureOnceAndReleasesTheSubscription(t *testing.T) {
 	boom := errors.New("down")
 	r := newStreamRig(t, 0, func(*streamRig, int) ([]Event, bool, error) { return nil, false, boom })
-	for range 2 {
-		if _, err := r.stream.Next(); !errors.Is(err, boom) {
-			t.Fatalf("err = %v", err)
+	var got []error
+	for _, err := range r.stream {
+		if n := r.hub.Count(); n != 0 {
+			t.Fatalf("回報讀取失敗時訂閱數 = %d", n)
 		}
+		got = append(got, err)
 	}
-	r.stream.Close()
-	if _, err := r.stream.Next(); !errors.Is(err, boom) || r.hub.Count() != 0 {
-		t.Fatalf("Close 之後 = %v 訂閱數 = %d", err, r.hub.Count())
+	if len(got) != 1 || !errors.Is(got[0], boom) || r.hub.Count() != 0 {
+		t.Fatalf("err = %v 訂閱數 = %d", got, r.hub.Count())
 	}
 }
 
 func TestStreamEndsCleanlyWhenItsContextEnds(t *testing.T) {
 	for name, pages := range map[string]func(*streamRig, int) ([]Event, bool, error){
 		"等通知時": func(r *streamRig, _ int) ([]Event, bool, error) {
-			r.stream.cancel()
+			r.cancel()
 			return nil, false, nil
 		},
 		"讀取時": func(r *streamRig, _ int) ([]Event, bool, error) {
-			r.stream.cancel()
+			r.cancel()
 			return nil, false, context.Canceled
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := newStreamRig(t, 0, pages)
-			if _, err := r.stream.Next(); !errors.Is(err, io.EOF) || r.hub.Count() != 0 || r.ctx.Err() != nil {
-				t.Fatalf("err = %v 訂閱數 = %d ctx = %v", err, r.hub.Count(), r.ctx.Err())
+			got, err := r.drain(t)
+			if len(got) != 0 || err != nil || r.hub.Count() != 0 || r.ctx.Err() != nil {
+				t.Fatalf("got = %v err = %v 訂閱數 = %d ctx = %v", got, err, r.hub.Count(), r.ctx.Err())
 			}
 		})
 	}
 }
 
-func TestReplayStreamReturnsItsEventsThenItsTail(t *testing.T) {
+func TestStreamYieldsItsEventsThenEndsOrFails(t *testing.T) {
 	boom := errors.New("down")
-	for name, c := range map[string]struct{ tail, want error }{"正常結束": {nil, io.EOF}, "中途失敗": {boom, boom}} {
-		s := NewReplayStream([]Delivery{{Cursor: "1", Payload: []byte("a")}}, c.tail)
-		d, err := s.Next()
-		if err != nil || d.Cursor != "1" || string(d.Payload) != "a" {
-			t.Fatalf("%s：%+v %v", name, d, err)
-		}
-		if _, err := s.Next(); !errors.Is(err, c.want) {
-			t.Fatalf("%s：結尾 = %v", name, err)
-		}
-		s.Close()
+	for name, want := range map[string]error{"正常結束": nil, "中途失敗": boom} {
+		t.Run(name, func(t *testing.T) {
+			r := newStreamRig(t, 0, func(r *streamRig, n int) ([]Event, bool, error) {
+				if n == 1 {
+					r.hub.notify(r.runID)
+					return []Event{{Seq: 1, Type: "turn_result", Payload: []byte("a")}}, false, nil
+				}
+				return nil, true, want
+			})
+			var payloads []string
+			var tail error
+			for d, err := range r.stream {
+				if err != nil {
+					tail = err
+					continue
+				}
+				payloads = append(payloads, d.Cursor+":"+string(d.Payload))
+			}
+			if !slices.Equal(payloads, []string{"1:a"}) || !errors.Is(tail, want) || r.ctx.Err() != nil {
+				t.Fatalf("payloads = %v 結尾 = %v", payloads, tail)
+			}
+		})
+	}
+}
+
+func TestStreamSubscribesOnlyWhileItIsRead(t *testing.T) {
+	r := newStreamRig(t, 0, func(*streamRig, int) ([]Event, bool, error) { return nil, true, nil })
+	if n := r.hub.Count(); n != 0 {
+		t.Fatalf("還沒讀就佔了訂閱：%d", n)
+	}
+	other, err := r.hub.Subscribe(uitext.ZhTW, uuid.NewV7())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	_, err = r.drain(t)
+	if apperr.KindOf(err) != apperr.KindResourceExhausted || len(r.afters) != 0 {
+		t.Fatalf("訂閱額滿 = %v afters = %v", err, r.afters)
 	}
 }

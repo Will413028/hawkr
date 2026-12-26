@@ -12,6 +12,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -19,7 +21,7 @@ import (
 
 func TestAdaptersSkipMissingRowsAndReportReadFailures(t *testing.T) {
 	f := setupGovernance(t, nil)
-	coupons := coupon.New(coupon.Deps{DB: pg.NewDB(t, testdb.Migrations(
+	coupons := coupon.New(coupon.Deps{Events: events.NewBus(), Jobs: jobs.NewDiscard(), DB: pg.NewDB(t, testdb.Migrations(
 		migrate.Module{Name: "coupon", Dir: coupon.Migrations()},
 		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
 		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},

@@ -61,10 +61,11 @@ func monolith(t *testing.T) *connectDriver {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	auth := ch.DevAuth(t)
 	id := identity.New(identity.Deps{
-		DB: d, Events: events.NewBus(), Providers: auth.Providers,
+		Jobs: jobs.NewDiscard(),
+		DB:   d, Events: events.NewBus(), Providers: auth.Providers,
 		Now: time.Now, Logger: log,
 	})
-	del := delegation.New(delegation.Deps{Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Now: time.Now, Logger: log})
+	del := delegation.New(delegation.Deps{Jobs: jobs.NewDiscard(), Events: events.NewBus(), NewID: uuid.NewV7, DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Now: time.Now, Logger: log})
 	jc, err := jobs.NewInsertOnly(d)
 	if err != nil {
 		t.Fatal(err)

@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/required"
 )
 
 //go:embed db/migrations/*.sql db/migrations/atlas.sum
@@ -122,7 +123,10 @@ type Module struct {
 	view      view.Reader
 }
 
-func New(d Deps) *Module { return newModule(portsOf(d)) }
+func New(d Deps) *Module {
+	required.Deps("moderation.New", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Events": d.Events == nil, "Social": d.Social == nil, "Review": d.Review == nil, "IM": d.IM == nil, "Seller": d.Seller == nil, "Buyer": d.Buyer == nil, "Suspension": d.Suspension == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	return newModule(portsOf(d))
+}
 
 func newModule(d ports) *Module {
 	if d.DB == nil || d.Jobs == nil || d.Events == nil || d.Social == nil || d.Review == nil || d.IM == nil || d.Seller == nil || d.Buyer == nil || d.Suspension == nil || d.NewID == nil || d.Now == nil {
@@ -140,7 +144,10 @@ func newModule(d ports) *Module {
 
 type Retention struct{ svc *retention.Service }
 
-func NewRetention(d RetentionDeps) *Retention { return newRetention(retentionPortsOf(d)) }
+func NewRetention(d RetentionDeps) *Retention {
+	required.Deps("moderation.NewRetention", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Buyer": d.Buyer == nil, "Seller": d.Seller == nil, "Now": d.Now == nil})
+	return newRetention(retentionPortsOf(d))
+}
 
 func newRetention(d retentionPorts) *Retention {
 	if d.DB == nil || d.Jobs == nil || d.Buyer == nil || d.Seller == nil || d.Now == nil {
