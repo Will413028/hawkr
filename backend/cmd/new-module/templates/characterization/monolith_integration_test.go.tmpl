@@ -39,6 +39,7 @@ import (
 	"{{.Module}}/internal/platform/bizcalendar"
 	"{{.Module}}/internal/platform/events"
 	"{{.Module}}/internal/platform/idempotency"
+	"{{.Module}}/internal/platform/jobs"
 	"{{.Module}}/internal/platform/migrate"
 	"{{.Module}}/internal/platform/testdb"
 )
@@ -57,10 +58,10 @@ func monolith(t *testing.T) *connectDriver {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	auth := ch.DevAuth(t)
 	id := identity.New(identity.Deps{
-		DB: d, Events: events.NewBus(), Providers: auth.Providers,
+		DB: d, Events: events.NewBus(), Jobs: jobs.NewDiscard(), Providers: auth.Providers,
 		Now: time.Now, Logger: log,
 	})
-	del := delegation.New(delegation.Deps{DB: d, Events: events.NewBus(), NewID: uuid.NewV7, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Now: time.Now, Logger: log})
+	del := delegation.New(delegation.Deps{DB: d, Events: events.NewBus(), NewID: uuid.NewV7, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Logger: log})
 	h, err := httpapi.NewHandler(httpapi.Deps{
 		Ready: d.Ping, Identity: id, Delegation: del, Idempotency: &idempotency.Store{}, Logger: log,
 		Buyer: &buyer.Module{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Discovery: &discovery.Module{},
