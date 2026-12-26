@@ -66,6 +66,7 @@
 - 延後（收尾時搬到上層計畫階段 C 的清單）：
   - `assistant` 的對話暫存、對話鎖與限流在記憶體（F13）。觸發：決定跑第二個副本之前。
   - migration 一檔一個 transaction，不能 `CREATE INDEX CONCURRENTLY`。觸發：第一次部署後第一個要在大表加索引的 migration。
+  - 實測後端收到的訪客 IP（影響未登入限流與瀏覽去重）：經 Vercel 轉送後若不是訪客 IP，讓瀏覽打點改經 website 伺服器以來源簽章轉送，並重看未登入限流。觸發：第一次部署。
   - 第一次實際部署。觸發：階段 C 的 IDENTITY 換 uuid、`v1alpha1` 改 `v1`、migration baseline 完成。
 
 ## 步驟
@@ -235,15 +236,17 @@
     - 買家刪除：發通知時以 `buyer.pub_closed_buyers()` 排除已關閉的買家；資料清除訂閱 `BuyerErasable`（放行清除），照 `cart` 的做法排入 job，並有定期補掃（`buyer.pub_erasable_buyers()`）接住遺失的 job 與關閉後才寫入的列，不是模組地圖寫的 `BuyerDeleted`：現況是在 `Erase` 階段、保留檢查通過後才刪，提早刪會略過保留。
     - 訂閱、取消時以不上鎖的方式檢查買家未關閉（`buyer` 沒有合用的唯讀方法才新增）；清單照舊對已關閉的買家回空。
     - 驗收：刪除 SKU 後清掃刪掉它的訂閱，清單在清掃前就看不到；有保留的買家不被刪、解除後由清掃刪除；買家放行清除後訂閱消失，job 遺失或關閉後才寫入的由補掃清掉；已關閉的買家收不到通知；補貨後每個訂閱者恰好一則通知。
-  - [ ] **9b. 瀏覽統計搬進 `catalog`**（牽動 seller、catalog；被擋於 9a，因為改同一批接線；也被擋於 D18）
-    - 範圍：（改）`product_view_events`、`product_views_daily` 搬進 `catalog`；`product_id` 不建外鍵：商品不會硬刪，外鍵的 `FOR KEY SHARE` 會讓瀏覽等賣家存檔的 `FOR UPDATE` 結束；`RecordProductView`、`OnProductViewed`、`ProductViewsBetween`、重建指令改由 `catalog` 提供。（刪）`ProductStores` port、`CatalogProductStores`、只為這兩個 port 存在的 `catalog.NewReader`、`ProductStoreIDs`（沒有其他呼叫端時）。
-    - 店家在寫入時由 `INSERT … SELECT … FROM catalog.products` 一次決定，找不到商品就不寫；（刪）`UNRESOLVED` 結果、`outcome` 與 `store_id` 可空的狀態、彙總時跨模組解析店家的步驟與它的逾時。事件表仍需要批次彙總，避免熱門店家每次瀏覽都更新同一列；彙總的做法依 D18。（刪）`ON CONFLICT` 去重：兩個寫入來源都不會重送同一個 `event_id`。
-    - 驗收：瀏覽不存在的商品不留列也不報錯；賣家存檔的交易未結束時瀏覽照常寫入；依台北日歸戶；重建後的每日數字與事件一致。
+  - [ ] **9b. 商品瀏覽數搬進 `catalog` 並改成每日不重複**（牽動 seller、buyer、catalog、social、website；被擋於 9a；D18；ADR `docs/adr/2026-12-26-product-views-daily-unique.md`）。拆成兩個子步驟，各自可驗收：
+    - [ ] **9b-1 訪客識別共用元件**：（增）platform 套件，管每日 salt 與訪客雜湊（登入者用帳號，訪客用 IP 與 User-Agent，雜湊加入用途與內容 ID），salt 由它自己的 schema 擁有、每小時清一次過期的；（改）`social` 的貼文瀏覽改用它，（刪）`social.view_salts` 與 `social` 的雜湊程式。（改）`internal/httpapi/subject.go` 驗過來源簽章時，`ClientIPFrom` 回傳簽章裡的訪客 IP。必要條件：第二個使用者（商品瀏覽）出現，且兩邊都要同一個修正。
+      - 驗收：同一人當天看兩篇貼文的雜湊不同；換日後同一人重新計一次；過期 salt 在下一輪清理後不存在；帶有效簽章時用簽章的 IP，簽章無效時用連線 IP。
+    - [ ] **9b-2 商品瀏覽**：（增）`catalog.product_views`，主鍵 `(store_id, view_day, product_id, viewer_key)`，另建 `view_day` 索引供清除，保留 16 天；`INSERT … SELECT` 從對外可見的商品取店家，`ON CONFLICT DO NOTHING`；不建商品外鍵。（改）`RecordProductView` 收登入者與訪客，排除後台身分、店家自己與自報為機器人的 User-Agent；儀表板的 `ProductViewsBetween` 改由 `catalog` 直接計數；website 儀表板加說明「同一人每天看同一件商品只計一次」，標題不變；proto 的說明、`docs/plans/2026-12-22-ios-app.md` 步驟 8、隱私權政策頁的保存資料一起核對更新。（刪）`seller` 的兩張瀏覽表、彙總、重建、清除與三種鎖，`ProductViewed` 事件與訂閱，`ProductStores` port、`CatalogProductStores`、`catalog.NewReader`。
+      - 不能動：`RecordProductView` 與儀表板欄位的形狀；買家的瀏覽紀錄；每 IP 每分鐘 120 次的限流。
+      - 驗收：同一訪客同日重複瀏覽只計一次，隔日再計；店家自己、後台、下架或不存在的商品不計也不報錯；登入買家只計一次；賣家存檔的交易未結束時瀏覽照常寫入；期間以台北日為界；16 天前的列被清除、14 個完整日內的不會。以合成資料（單店 14 日 10 萬列）在 CI 記錄計數的執行計畫，確認走主鍵索引。
   - [ ] **9c. 潛在賣家名單成為模組 `prospect`**（牽動 seller、media）
     - 範圍：（增）模組 `prospect`，依賴 `seller`、`media`，鎖順序排在 `seller` 之後；4 張表、後台 RPC 的實作、圖片、合併與轉換整塊搬入。（刪）`internal/legacy/sellerserver` 的 `SearchSellerProspects` 與只供它用的搜尋：唯一呼叫方 ai-service 已不在 repo。（刪）沒有人訂閱的 `ProspectArchived`、`ProspectMerged` 事件。
-    - 轉換時店家是否存在、以統編比對既有店家，改由 `seller` 提供兩個唯讀方法（給一組統編，回傳未關閉的店家，與符合該統編的申請中最新一筆的公司名稱與狀態）。統編比對清單在 `prospect` 以 (名單, 店家) 分批取自己的名單、再向 `seller` 問那一批，湊滿一頁或掃到上限為止，到上限時回傳已找到的列與續查游標；不由 `seller` 發布 `pub_*`，因為 `backend/AGENTS.md` 規則 2 先用對方的 API，而且發布會讓統編對所有模組的 SQL 可見；已被轉換佔用的店家仍排除。
+    - 轉換時店家是否存在、以統編比對既有店家，改由 `seller` 提供兩個唯讀方法（給一組統編，回傳未關閉的店家，與符合該統編的申請中最新一筆的公司名稱與狀態）。統編比對清單在 `prospect` 以 (名單, 店家) 分批取自己的名單、再向 `seller` 問那一批，湊滿一頁或名單結束為止，不設掃描上限：設了就會出現空頁卻還有下一頁，後台會誤顯示為沒有待對帳的業者；不由 `seller` 發布 `pub_*`，因為 `backend/AGENTS.md` 規則 2 先用對方的 API，而且發布會讓統編對所有模組的 SQL 可見；已被轉換佔用的店家仍排除。
     - 不能動：未封存名單的統編唯一；合併、封存、轉換的狀態規則；後台權限名稱。
-    - 驗收：比對清單在跨越批次邊界與掃描上限時不漏、不重複；轉換到已關閉的店家被拒；統編唯一的測試照舊通過。
+    - 驗收：比對清單在跨越批次邊界時不漏、不重複；轉換到已關閉的店家被拒；統編唯一的測試照舊通過。
   - [ ] **9d. 運送設定成為模組 `shipping`**（牽動 seller、catalog、cart、ordering；被擋於 9b）
     - 範圍：（增）模組 `shipping`，依賴 `seller`，鎖順序在 `seller` 與 `catalog` 之間；5 張表、賣家 RPC 的實作與運費報價搬入；`catalog`、`cart`、`ordering` 改依賴它，`ShippingProfileDeleted` 改由它發布。（改）寫一份新 ADR 取代 `docs/adr/2026-11-15-fulfillment-seller-managed-shipping.md` 的「運費設定放在 seller 模組」，並同時修訂 `docs/adr/2026-12-20-shipping-profiles-seller-zones-money-consolidated.md` 的歸屬，計價規則不變。（改）只有運送設定在用的 `internal/platform/shipzone` 併入 `shipping`。
     - 開店的預設運送選項：`shipping` 訂閱 `StoreOpened`，在同一個交易建立；發布改用 `PublishRequired` 具名訂閱，漏接時開店失敗，不會產生沒有選項的店家。
@@ -314,7 +317,7 @@
 - **D15 依賴怎麼查**（已決 2026-12-26，Will；同日由 D17 取代）：每個模組一個組裝函式，讀它宣告的型別，不追蹤值的流向。取代「依賴表等於執行期的呼叫方向」：這對任意 Go 程式無法用靜態分析保證，追值的檢查兩輪審查各找到約 9 種繞法。不採 dig／fx（新增依賴，錯誤延到啟動時）與只查 import（16 組只存在於接線的依賴看不到）。ADR：`docs/adr/2026-12-26-module-dependencies-declared-by-assembly-functions.md`。
 - **D16 事件訂閱算不算依賴**（已決 2026-12-26，Will）：算；`payment` 收關店事件改成 `seller` 直接呼叫。ADR：`docs/adr/2026-12-26-module-dependencies-as-concrete-types.md`。
 - **D17 依賴用具體型別，兩條反向依賴也消除**（已決 2026-12-26，Will）：取代 D15 的組裝函式與 D14 的「保留 2 條」。循環由 Go 編譯器拒絕，自寫檢查縮成型別允許清單。同日再定：該檢查只讀宣告的型別，不追型別內部（Will 要求照業界做法重構；先前做到 886 行）。
-- **D18 瀏覽數怎麼彙總**（未決；只擋 9b）：甲、每次重算最近兩個台北日並覆寫每日數字，彙總與重建成為同一句查詢，刪掉逐列標記與共享鎖，代價是每 5 分鐘掃這兩天的事件；乙、維持逐列標記後累加，流量大時較省，機制較多。建議甲。
+- **D18 瀏覽數怎麼算**（已決 2026-12-26，Will）：改成同一人每天同一件商品計一次，直接由去重列計數，不做彙總；儀表板加說明文字。ADR：`docs/adr/2026-12-26-product-views-daily-unique.md`。
 - **D11 被擋下的內容怎麼覆核**（未決；只擋 11b，開工前交簡報）：被擋的內容存在哪、通過後怎麼放行、可接受的延遲。
 - **D5 守門要砍哪些**（未決；不擋其他步驟；需要的事實：步驟 16 的 `gates.csv`）。
 
@@ -339,7 +342,7 @@
 | 6d 收不回來的款項認列損失 | 不做 | sandbox 實測；開工前設計審查 8 個發現（blocking 3），因為不做而關閉 | Stripe 自己停用的帳戶與正式環境沒有測 | |
 | 7 依賴表等於宣告的依賴 | 完成 | 每段本機檢查全過、各一輪 `/code-review`，發現都已修或記錄；完成時的設計審查 10 個發現（blocking 0），修正分 7-3h 三批；CI（`c4372201b`）的 backend monolith（含 integration）與 mutation 通過 | 沒有實際啟動 serve 或 worker 手動驗證；改版前的本機資料庫裡，未到點的代行排程會停在 PENDING（未上線，重建即可） | `d8c842c94` 到 `c4372201b` |
 | 8 付款建立不再回頭拉資料 | 完成 | 單元測試、lint（含 integration tag）0 issues、vet；`/code-review` 0 個發現；CI（`5641a246c`）的 backend monolith（含 integration）與 mutation 通過，六個新 mutant 皆 KILLED | 無 | `be0c203dc`、`5641a246c` |
-| 9 搬只靠外鍵連到店家的資料 | 進行中（9a、9c） | 開工設計審查 14 個發現（blocking 0）：13 個改進計畫，1 個列成 D18 | 子步驟的驗收未跑 | |
+| 9 搬只靠外鍵連到店家的資料 | 進行中（9a、9c） | 開工設計審查 14 個發現（blocking 0）：13 個改進計畫，1 個列成 D18（已決） | 子步驟的驗收未跑 | |
 | 10 關店流程模組 | 併入 6a | | | |
 | 11 `moderation` 合併 | 未開始 | | | |
 | 11b 重複違規內容分級 | 未開始 | | | |

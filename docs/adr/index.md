@@ -2,7 +2,7 @@
 
 # ADR 索引
 
-共 174 份 ADR：現行有效 143 份、已取代 31 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
+共 175 份 ADR：現行有效 143 份、已取代 32 份。新增或變更 ADR 後執行 `python3 scripts/adr_index.py --generate`。
 
 ## 架構與單體基礎（`architecture`）
 
@@ -100,12 +100,12 @@
 | 2026-10-03 | [推薦賣家排行：資格門檻、品質分數與定期重算](2026-10-03-recommended-sellers-scoring.md) |  |
 | 2026-10-03 | [公開店家的識別與可見性](2026-10-03-public-store-identity-and-visibility.md) |  |
 | 2026-09-18 | [商家治理與食安通報：資料表歸屬、約束形式與執行機制](2026-09-18-seller-governance-schema-and-enforcement.md) | accepted；決策二、三、七、八 superseded by `2026-10-18-seller-governance-consolidated.md`，… |
-| 2026-09-18 | [商品瀏覽統計歸 seller-service，並以時間序列表而非累計計數器儲存](2026-09-18-product-view-stats-ownership-and-storage.md) |  |
 
 ## 商品、分類、價格與媒體（`catalog`）
 
 | 日期 | ADR | 備註 |
 |---|---|---|
+| 2026-12-26 | [商品瀏覽數改成每日不重複，直接由去重列計數](2026-12-26-product-views-daily-unique.md) | accepted（Will，2026-12-26）；取代… |
 | 2026-12-23 | [商品瀏覽與搜尋合成一個方法，篩選選項件數用獨立方法](2026-12-23-product-search-single-method-and-filter-options.md) | accepted（Will，2026-12-23）；取代… |
 | 2026-12-15 | [catalog 的寫入規則與 Connect 契約：內容上限、狀態切換、庫存調整、批次下架、Postgres 擴充清單](2026-12-15-catalog-write-model-and-connect-contract-decisions.md) |  |
 | 2026-12-14 | [商品限制措施：買家可見性是內嵌的單一標準條件，政策類別用單一適用表，措施只收申覆](2026-12-14-product-restriction-measures-visibility-and-categories.md) |  |
@@ -232,6 +232,7 @@
 | 2026-09-18 | [賣家能力權限層（Seller Capability Authorization）的設計裁決](2026-09-18-seller-capability-authorization.md) | superseded by `2026-12-08-seller-capability-authorization-consolidated.md`（整合修訂超過 3 段；本檔保留原決策與歷史） |
 | 2026-09-18 | [`payload_hash` 的 preimage 要涵蓋賣家實際看到的內容](2026-09-18-rfq-snapshot-hash-preimage.md) | superseded by `2026-11-23-seller-facing-hash-supersedes-snapshot-hash.md`（原則「原像涵蓋賣家實際看到的內容」保留；載體由確認快… |
 | 2026-09-18 | [買家接受與建單的原子性：Outbox ＋ 冪等建單命令](2026-09-18-rfq-acceptance-order-atomicity.md) | superseded by `2026-09-24-go-modular-monolith.md`（D4：接受與建單同一個 transaction） |
+| 2026-09-18 | [商品瀏覽統計歸 seller-service，並以時間序列表而非累計計數器儲存](2026-09-18-product-view-stats-ownership-and-storage.md) | superseded by 2026-12-26-product-views-daily-unique.md；原狀態 accepted；A3b 7c（Will 2026-10-02）修訂儲存形式：歸 … |
 | 2026-09-18 | [order-service 的事件可靠性走「同 tx outbox」，不補「會傳遞失敗的 publish 變體」](2026-09-18-order-outbox-over-failing-publish-variant.md) | superseded by `2026-12-06-go-modular-monolith-consolidated.md`（D4：跨模組通知用同 transaction 事件與 River job；… |
 | 2026-09-18 | [社群計數器走非同步 MQ delta，並保留一支收斂 reconciler](2026-09-18-mq-social-counter-async-delta.md) | superseded by 2026-10-23-social-counts-in-stats-tables.md（social 搬進單體，計數改存 stats 表、trigger 同 transac… |
 | 2026-09-18 | [電子發票服務（invoice-service）架構決策](2026-09-18-invoice-service-architecture.md) | superseded by `docs/adr/2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`（Will 2026-12-16… |
