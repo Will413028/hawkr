@@ -49,8 +49,8 @@
       "id": "buyer-vip-not-from-crm",
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",
-      "old": "deps.HandlerDeps.BuyerPorts.CRM = deps.CRM\n",
-      "new": "deps.HandlerDeps.BuyerPorts.CRM = nil\n",
+      "old": "Orders: buyerOrders{shared.OrderReads}, CRM: shared.CRM}",
+      "new": "Orders: buyerOrders{shared.OrderReads}}",
       "test": "internal/app ^TestServeAppBuilderRegistersLegacyRouteAndSubscriptions$",
       "why": "會員卡的 VIP 狀態不再讀 crm 模組"
     },

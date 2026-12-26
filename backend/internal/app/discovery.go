@@ -2,25 +2,10 @@ package app
 
 import (
 	"context"
-	"log/slog"
-	"time"
 
 	httpseller "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
-
-func newDiscovery(d *db.DB, orders *ordering.Reader, products *catalog.Module, reviews *review.Module, sellers *seller.Module, audit *adminaudit.Log, log *slog.Logger) *discovery.Module {
-	return discovery.New(discovery.Deps{
-		DB: d, Orders: orders, Products: products, Reviews: reviews, Stores: sellers, Audit: audit,
-		Now: time.Now, Logger: log,
-	})
-}
 
 type storeRatings interface {
 	StoreRatingStats(ctx context.Context, storeIDs []int64) (map[int64]review.StoreRating, error)

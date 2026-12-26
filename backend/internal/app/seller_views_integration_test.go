@@ -4,59 +4,49 @@ package app
 
 import (
 	"context"
-	"io"
-	"log/slog"
 	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/assembly"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
 type countedProducts struct {
-	sellerProducts
+	assembly.CatalogProductStores
 	calls atomic.Int32
 }
 
 func (c *countedProducts) StoreIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
 	c.calls.Add(1)
-	return c.sellerProducts.StoreIDs(ctx, ids)
+	return c.CatalogProductStores.StoreIDs(ctx, ids)
 }
 
 func TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater(t *testing.T) {
 	ctx := context.Background()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
-	queue, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
 	bus := events.NewBus()
 	now := time.Date(2026, 10, 7, 12, 0, 0, 0, twtime.Taipei)
 	clock := func() time.Time { return now }
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	accounts := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
-	buyers := buyer.New(buyer.Deps{Media: &media.Module{}, SKUs: catalogSKUGuard{catalog.NewReader(d, time.Now)}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
-	products := &countedProducts{sellerProducts: sellerProducts{catalog: catalog.NewReader(d, clock)}}
+	r := clockedResources(t, d, bus, clock)
+	r.Payment = paymenttest.Provider(paymenttest.NewFake())
+	m := assembly.New(r)
+	accounts, buyers := m.Identity, m.Buyer
+	products := &countedProducts{CatalogProductStores: assembly.CatalogProductStores{Reader: catalog.NewReader(d, clock)}}
 	sellers := seller.New(seller.Deps{
-		Calendar: bizcalendar.New(d, adminaudit.New(d, clock)), ContentMatch: contentmatch.New(d, clock, uuid.NewV7),
-		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: newTestMedia(t, d, queue, logger), KYCMAC: sealtest.MAC(t),
-		ProductStores: products, Registry: seller.NewRegistry(newTestRegistry(t)), Now: clock, Logger: logger,
-		Payment: newPayment(d, bus, queue, newInbox(d, queue, logger), paymenttest.Provider(paymenttest.NewFake()), nil, accounts, logger),
+		Calendar: m.Calendar, ContentMatch: m.ContentMatch, Audit: m.Audit,
+		DB: d, Events: bus, Jobs: m.Jobs, Identity: accounts, Media: m.Media, KYCMAC: r.KYCMAC,
+		ProductStores: products, Registry: seller.NewRegistry(r.Registry), Now: clock, Logger: m.Logger,
+		Payment: m.Payment,
 	})
 	if _, err := d.Pool().Exec(ctx, "ALTER TABLE catalog.products RENAME TO products_unavailable"); err != nil {
 		t.Fatal(err)

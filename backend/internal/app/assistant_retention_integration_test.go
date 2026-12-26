@@ -12,8 +12,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 )
@@ -24,10 +22,7 @@ func TestAccountDeletionRacingANewAssistantChatAddsNoSession(t *testing.T) {
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	m := assembleQuoteModules(t, ctx, d)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	chat := assistant.New(assistant.Deps{
-		DB: d, LLM: llm.New(llm.Assistant, llm.Config{}, logger), Orders: &ordering.Module{}, Sellers: &seller.Module{}, Buyers: m.buyers, Now: time.Now,
-	})
-	t.Cleanup(func() { _ = chat.Shutdown(context.Background()) })
+	chat := newTestServe(t, m.all, llm.New(llm.Assistant, llm.Config{}, logger)).Assistant
 	profile, err := m.buyers.Profile(ctx, lifecycleAccount(t, ctx, m.accounts, "chat-buyer"))
 	if err != nil {
 		t.Fatal(err)

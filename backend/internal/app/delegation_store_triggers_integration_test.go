@@ -9,17 +9,10 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/assembly"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
@@ -71,8 +64,7 @@ func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
 
 			bus := events.NewBus()
 			log := newLogger()
-			id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
-			subscribeTriggeredDelegation(t, d, bus, id, log)
+			subscribeTriggeredDelegation(t, d, bus, log)
 			if err := d.InTx(ctx, func(ctx context.Context) error { return publish(ctx, bus, 1) }); err != nil {
 				t.Fatalf("publish：%v", err)
 			}
@@ -92,17 +84,9 @@ func TestNewDelegationEndsSessionsOfASuspendedOrClosedStore(t *testing.T) {
 	}
 }
 
-func subscribeTriggeredDelegation(t *testing.T, d *db.DB, bus *events.Bus, id *identity.Module, log *slog.Logger) {
+func subscribeTriggeredDelegation(t *testing.T, d *db.DB, bus *events.Bus, log *slog.Logger) {
 	t.Helper()
-	jc, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	soc := social.New(social.Deps{
-		DB: d, Events: bus, Media: &media.Module{}, ContentMatch: &contentmatch.Module{}, Jobs: jc,
-		Buyers: &buyer.Module{}, Sellers: &seller.Module{}, Catalog: &catalog.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log,
-	})
-	subscribeDelegation(bus, newDelegation(bus, delegation.Deps{
-		DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: soc, Jobs: jc, NewID: uuid.NewV7, Now: time.Now, Logger: log,
-	}))
+	r := testResources(t, d, bus)
+	r.Logger = log
+	subscribeDelegation(bus, assembly.New(r).Delegation)
 }

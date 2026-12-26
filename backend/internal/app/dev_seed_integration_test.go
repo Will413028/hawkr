@@ -10,7 +10,6 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"fmt"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,6 +19,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/assembly"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
@@ -109,7 +109,7 @@ func requestPendingDeletion(t *testing.T, d *db.DB, accountID int64) {
 	if _, err := orderfixture.Insert(ctx, d, orderfixture.Order{BuyerID: profile.BuyerID, StoreID: storeID, Payable: 100, Status: "PAID", CompletedAt: time.Now().UTC()}); err != nil {
 		t.Fatal(err)
 	}
-	deletion := r.newDeletion(d, bus)
+	deletion := r.modules.Offboarding
 	state, err := deletion.Request(ctx, offboarding.RequestInput{AccountID: accountID, Requester: offboarding.AccountOwner})
 	if err != nil || state != offboarding.PendingOrders {
 		t.Fatalf("刪帳申請 state=%s err=%v，預期等待未完成訂單", state, err)
@@ -606,12 +606,8 @@ func insertTermination(t *testing.T, d *db.DB, storeID int64) {
 
 func stagedEvidence(t *testing.T, d *db.DB, accountID int64) string {
 	t.Helper()
-	queue, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
 	evidence := "%PDF-1.4\ndev seed evidence"
-	staged, err := newTestMedia(t, d, queue, slog.New(slog.DiscardHandler)).PutSecure(t.Context(), media.Uploader{ID: accountID}, strings.NewReader(evidence), int64(len(evidence)))
+	staged, err := assembly.New(testResources(t, d, events.NewBus())).Media.PutSecure(t.Context(), media.Uploader{ID: accountID}, strings.NewReader(evidence), int64(len(evidence)))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -35,7 +35,7 @@ func TestNewMediaRefusesAMalformedKeyring(t *testing.T) {
 	if err := e.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := newMedia(s, nil, nil, nil); err == nil {
+	if _, _, err := openMedia(s, media.OpenStore); err == nil {
 		t.Fatal("KEK 格式錯誤時應啟動失敗")
 	}
 }

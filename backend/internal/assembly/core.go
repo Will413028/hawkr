@@ -1,0 +1,80 @@
+package assembly
+
+import (
+	"log/slog"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/seal"
+)
+
+type CoreResources struct {
+	DB           *db.DB
+	Bus          *events.Bus
+	Jobs         *jobs.Client
+	Logger       *slog.Logger
+	Now          func() time.Time
+	IdentityNow  func() time.Time
+	MediaStore   *media.ObjectStore
+	MediaKeyring *media.Keyring
+	Providers    identity.Providers
+	KYCMAC       *seal.MAC
+	Registry     *gcis.Client
+	Payment      *payment.Provider
+	Charge       *payment.ChargeProvider
+}
+
+type Core struct {
+	DB           *db.DB
+	Bus          *events.Bus
+	Jobs         *jobs.Client
+	Logger       *slog.Logger
+	Now          func() time.Time
+	Media        *media.Module
+	Audit        *adminaudit.Log
+	Calendar     *bizcalendar.Store
+	ContentMatch *contentmatch.Module
+	Identity     *identity.Module
+	Inbox        *inbox.Inbox
+	Buyer        *buyer.Module
+	Payment      *payment.Module
+	Seller       *seller.Module
+	Catalog      *catalog.Module
+}
+
+func NewCore(r CoreResources) Core {
+	d, bus, queue, log, now := r.DB, r.Bus, r.Jobs, r.Logger, r.Now
+	c := Core{DB: d, Bus: bus, Jobs: queue, Logger: log, Now: now}
+	c.Media = media.New(media.Deps{DB: d, Jobs: queue, Store: r.MediaStore, NewID: uuid.NewV7, Now: now, Logger: log, Keyring: r.MediaKeyring})
+	c.Audit = adminaudit.New(d, now)
+	c.Calendar = bizcalendar.New(d, c.Audit)
+	c.ContentMatch = contentmatch.New(d, now, uuid.NewV7)
+	c.Identity = identity.New(identity.Deps{DB: d, Events: bus, Jobs: queue, Providers: r.Providers, Now: r.IdentityNow, Logger: log})
+	catalogReads := catalog.NewReader(d, now)
+	c.Buyer = buyer.New(buyer.Deps{DB: d, Events: bus, Media: c.Media, SKUs: CatalogSKUGuard{catalogReads}, Jobs: queue, Now: now, Logger: log})
+	c.Inbox = inbox.New(inbox.Deps{DB: d, Jobs: queue, Now: now, Logger: log})
+	c.Payment = payment.New(payment.Deps{DB: d, Events: bus, Jobs: queue, Inbox: c.Inbox, Audit: c.Audit, Provider: r.Payment, Charge: r.Charge, Identity: c.Identity, Now: now, Logger: log})
+	c.Seller = seller.New(seller.Deps{
+		DB: d, Events: bus, Jobs: queue, Identity: c.Identity, Media: c.Media, KYCMAC: r.KYCMAC,
+		ProductStores: CatalogProductStores{catalogReads}, Payment: c.Payment, Registry: seller.NewRegistry(r.Registry), Now: now, Logger: log,
+		Calendar: c.Calendar, ContentMatch: c.ContentMatch, Audit: c.Audit,
+	})
+	c.Catalog = catalog.New(catalog.Deps{
+		DB: d, Events: bus, Jobs: queue, Media: c.Media, Buyer: c.Buyer, Seller: c.Seller, ContentMatch: c.ContentMatch, NewID: uuid.NewV7, Now: now, Logger: log,
+	})
+	return c
+}

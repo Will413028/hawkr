@@ -5,12 +5,10 @@ package app
 import (
 	"context"
 	"testing"
-	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -23,7 +21,7 @@ func TestIMDeletionTimingSubscribesOnlyToBuyerDeleted(t *testing.T) {
 	bus := events.NewBus()
 	r := newRealModules(t, d, bus)
 	owner := r.buyers
-	m := newIM(d, bus, r.queue, owner, r.sellers, r.media, ordering.NewReader(d, time.Now), r.logger)
+	m := r.modules.IM
 	subscribeIM(bus, m)
 	if err := owner.OnAccountCreated(ctx, identity.AccountCreated{AccountID: 7001, Name: "買家"}); err != nil {
 		t.Fatal(err)

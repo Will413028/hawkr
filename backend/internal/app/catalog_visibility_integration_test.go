@@ -10,11 +10,12 @@ import (
 	"image"
 	"image/png"
 	"io"
-	"log/slog"
 	"slices"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/assembly"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
@@ -33,7 +34,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
-	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -66,34 +66,23 @@ func newVisibilityFixture(t *testing.T) *visibilityFixture {
 		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
 	))
 	bus := events.NewBus()
-	queue, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	f := &visibilityFixture{t: t, d: d, bus: bus, now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
-	clock := func() time.Time { return f.now }
-	f.queue = queue
 	f.objects = sellerfixture.NewMemoryStore()
-	if f.media, err = sellerfixture.NewMedia(d, queue, f.objects, clock, logger); err != nil {
-		t.Fatal(err)
-	}
-	accounts := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
-	buyers := buyer.New(buyer.Deps{Media: &media.Module{}, SKUs: catalogSKUGuard{catalog.NewReader(d, time.Now)}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
-	audit := adminaudit.New(d, clock)
-	calendar := bizcalendar.New(d, audit)
-	matcher := contentmatch.New(d, clock, uuid.NewV7)
-	f.seller = seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: f.media, ProductStores: sellerProducts{catalog: catalog.NewReader(d, clock)}, KYCMAC: sealtest.MAC(t),
-		Registry: seller.NewRegistry(newTestRegistry(t)), Now: clock, Logger: logger, Calendar: calendar, ContentMatch: matcher, Audit: audit,
-		Payment: sellerfixture.NewPayment(d, bus, queue, clock, logger),
-	})
-	f.catalog = newCatalog(d, bus, queue, f.media, buyers, f.seller, matcher, clock)
+	m := assembly.New(f.resources(bus))
+	f.queue, f.media, f.seller, f.catalog = m.Jobs, m.Media, m.Seller, m.Catalog
+	matcher := m.ContentMatch
 	subscribeCatalogMeasures(bus, f.catalog)
 	subscribeCatalogAuthorityOrders(bus, f.catalog)
 	subscribeCatalogShippingProfiles(bus, f.catalog)
 	subscribeContentMatchMeasures(bus, d, matcher)
 	return f
+}
+
+func (f *visibilityFixture) resources(bus *events.Bus) assembly.Resources {
+	f.t.Helper()
+	r := clockedResources(f.t, f.d, bus, func() time.Time { return f.now })
+	r.MediaStore = f.objects.ObjectStore()
+	return r
 }
 
 func (f *visibilityFixture) confirmedImage(accountID int64) uuid.UUID {
@@ -1084,11 +1073,7 @@ func TestSecureCopyDeletedOnlyBySnapshotPurge(t *testing.T) {
 	if got := mediaPhysicalState(t, f, copyID); got != "STAGED" {
 		t.Fatalf("live snapshot 引用下 reclaim 後 SECURE 副本狀態 = %s，預期 STAGED", got)
 	}
-	cleanup := catalog.New(catalog.Deps{
-		DB: f.d, Events: events.NewBus(), NewID: uuid.NewV7, Now: func() time.Time { return f.now }, Media: f.media, Jobs: f.queue,
-		Buyer: buyer.New(buyer.Deps{Media: &media.Module{}, SKUs: catalogSKUGuard{catalog.NewReader(f.d, time.Now)}, Jobs: jobs.NewDiscard(), DB: f.d, Events: events.NewBus(), Now: func() time.Time { return f.now }}), Seller: f.seller,
-		ContentMatch: contentmatch.New(f.d, func() time.Time { return f.now }, uuid.NewV7),
-	})
+	cleanup := assembly.New(f.resources(events.NewBus())).Catalog
 	if n, err := cleanup.RunEvidenceCleanup(ctx); err != nil || n != 0 {
 		t.Fatalf("snapshot 有 active preservation hold 時 cleanup = %d, %v，預期保留", n, err)
 	}

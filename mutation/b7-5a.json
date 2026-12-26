@@ -76,8 +76,8 @@
       "id": "coupon-buyer-deleted-subscription-order",
       "stack": "go-integration",
       "file": "backend/internal/app/module_events.go",
-      "old": "func subscribeModuleEvents(w moduleEventWiring) {\n\tsubscribeCartEvents(w.Bus, w.Cart)\n\tsubscribeCouponEvents(w.Bus, w.Coupon)\n\tsubscribeOrderingBuyerLifecycle(w.Bus, w.Ordering)\n\tsubscribeReview(w.Bus, w.Review)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.Procurement)\n\tsubscribeAssistant(w.Bus, w.Assistant)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)\n\tsubscribeNotification(w.Bus, w.Notification)\n}",
-      "new": "func subscribeModuleEvents(w moduleEventWiring) {\n\tsubscribeCartEvents(w.Bus, w.Cart)\n\tsubscribeOrderingBuyerLifecycle(w.Bus, w.Ordering)\n\tsubscribeReview(w.Bus, w.Review)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.Procurement)\n\tsubscribeAssistant(w.Bus, w.Assistant)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, w.Moderation)\n\tsubscribeCouponEvents(w.Bus, w.Coupon)\n\tsubscribeNotification(w.Bus, w.Notification)\n}",
+      "old": "func subscribeModuleEvents(w *assembly.Modules, retention *moderation.Retention) {\n\tsubscribeCartEvents(w.Bus, w.Cart)\n\tsubscribeCouponEvents(w.Bus, w.Coupon)\n\tsubscribeOrderingBuyerLifecycle(w.Bus, w.Ordering)\n\tsubscribeReview(w.Bus, w.Review)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.ProcurementSubscriber)\n\tsubscribeAssistant(w.Bus, w.AssistantRetention)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, retention)\n\tsubscribeNotification(w.Bus, w.Notification)\n}",
+      "new": "func subscribeModuleEvents(w *assembly.Modules, retention *moderation.Retention) {\n\tsubscribeCartEvents(w.Bus, w.Cart)\n\tsubscribeOrderingBuyerLifecycle(w.Bus, w.Ordering)\n\tsubscribeReview(w.Bus, w.Review)\n\tsubscribeIM(w.Bus, w.IM)\n\tsubscribeCRM(w.Bus, w.CRM)\n\tsubscribeSocial(w.Bus, w.Social)\n\tsubscribeProcurement(w.Bus, w.ProcurementSubscriber)\n\tsubscribeAssistant(w.Bus, w.AssistantRetention)\n\tsubscribeImageAI(w.Bus, w.ImageAI)\n\tsubscribeDelegation(w.Bus, w.Delegation)\n\tsubscribeModeration(w.Bus, retention)\n\tsubscribeCouponEvents(w.Bus, w.Coupon)\n\tsubscribeNotification(w.Bus, w.Notification)\n}",
       "test": "internal/app ^TestProductionLifecycleEventsRespectLockOrder$",
       "why": "把 coupon BuyerDeleted subscriber 移到 moderation 之後，production event constructor 的 lockorder integration scenario 應回報 violation。"
     },
@@ -102,29 +102,29 @@
     {
       "id": "worker-review-module-wiring-missing",
       "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "Coupon:  couponModule, CRM: crmModule, Cart: cartModule, Review: reviewModule,",
-      "new": "Coupon:  couponModule, CRM: crmModule, Cart: cartModule,",
+      "file": "backend/internal/assembly/modules.go",
+      "old": "m.Review = review.New(",
+      "new": "_ = review.New(",
       "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
-      "why": "移除 production worker builder 傳給 assembly 的 Review 後，必填依賴檢查與 app builder 行為測試應失敗。"
+      "why": "組裝層沒把 Review 放進共用結構後，下游模組的必填檢查與 app builder 行為測試應失敗。"
     },
     {
       "id": "worker-media-wiring-missing",
       "stack": "go-integration",
-      "file": "backend/internal/app/app.go",
-      "old": "Revalidate: revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,",
-      "new": "Revalidate: revalidate.NewWorker(rv, log), Seller: sellerModule,",
+      "file": "backend/internal/assembly/core.go",
+      "old": "c.Media = media.New(",
+      "new": "_ = media.New(",
       "test": "internal/app ^TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers$",
-      "why": "移除 production worker builder 傳給 assembly 的 Media 後，必填依賴檢查與 app builder 行為測試應失敗。"
+      "why": "組裝層沒把 Media 放進共用結構後，下游模組的必填檢查與 app builder 行為測試應失敗。"
     },
     {
       "id": "serve-event-wiring-missing",
       "stack": "go-integration",
       "file": "backend/internal/app/app.go",
-      "old": "Events: eventWiring, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule,",
-      "new": "Events: func() appEventWiring { _ = eventWiring; return appEventWiring{} }(), Buyer: buyerModule, Seller: sellerModule, CRM: crmModule,",
+      "old": "subscribeAppEvents(deps, serve.Moderation.Retention())\n",
+      "new": "_ = serve.Moderation.Retention\n",
       "test": "internal/app ^TestServeAppBuilderRegistersLegacyRouteAndSubscriptions$",
-      "why": "移除 production serve builder 傳給 assembly 的 event bus 後，必填依賴檢查與 app builder 行為測試應失敗。"
+      "why": "production serve builder 沒有訂閱事件後，app builder 行為測試應失敗。"
     }
   ]
 }

@@ -14,7 +14,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -30,7 +29,7 @@ type offboardingWiring struct {
 func newOffboardingWiring(t *testing.T, d *db.DB, bus *events.Bus) offboardingWiring {
 	t.Helper()
 	r := newRealModules(t, d, bus)
-	return offboardingWiring{realModules: r, deletion: r.newDeletion(d, bus)}
+	return offboardingWiring{realModules: r, deletion: r.modules.Offboarding}
 }
 
 type offboardingFixture struct {
@@ -117,7 +116,7 @@ func TestDeletionLocksBuyerAndSellerBeforeSocialRows(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			f := newOffboardingFixture(t)
-			sm := newSocial(f.db, f.bus, f.queue, f.buyers, f.sellers, f.media, f.matcher, f.catalog, f.logger)
+			sm := f.modules.Social
 			events.Subscribe(f.bus, sm.OnBuyerDeletionRequested)
 			events.Subscribe(f.bus, sm.OnBuyerDeleted)
 			id, buyerID := f.account(t)
@@ -151,7 +150,7 @@ func TestDeletionLocksBuyerAndSellerBeforeReviewRows(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			f := newOffboardingFixture(t)
-			rm := newReview(f.db, f.bus, f.queue, f.buyers, f.sellers, f.catalog, f.media, ordering.NewReader(f.db, time.Now), f.logger)
+			rm := f.modules.Review
 			events.Subscribe(f.bus, rm.OnBuyerDeletionRequested)
 			events.Subscribe(f.bus, rm.OnBuyerDeleted)
 			id, buyerID := f.account(t)
@@ -192,7 +191,7 @@ func TestDeletionLocksBuyerAndSellerBeforeImRows(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			f := newOffboardingFixture(t)
-			m := newIM(f.db, f.bus, f.queue, f.buyers, f.sellers, f.media, ordering.NewReader(f.db, time.Now), f.logger)
+			m := f.modules.IM
 			events.Subscribe(f.bus, m.OnBuyerDeleted)
 			id, buyerID := f.account(t)
 			s := f.store(t, id)
@@ -235,7 +234,7 @@ func TestStoreRetiredLocksSellerBeforeImRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := newOffboardingFixture(t)
-	m := newIM(f.db, f.bus, f.queue, f.buyers, f.sellers, f.media, ordering.NewReader(f.db, time.Now), f.logger)
+	m := f.modules.IM
 	events.Subscribe(f.bus, m.OnStoreRetired)
 	id, _ := f.account(t)
 	s := f.store(t, id)
@@ -258,7 +257,7 @@ func TestStoreRetiredLocksSellerBeforeCrmRows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := newOffboardingFixture(t)
-	m := newCRM(f.db, f.bus, f.queue, f.buyers, f.sellers, f.logger)
+	m := f.modules.CRM
 	events.Subscribe(f.bus, m.OnStoreRetired)
 	id, _ := f.account(t)
 	s := f.store(t, id)

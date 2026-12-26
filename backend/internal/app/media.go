@@ -3,15 +3,12 @@ package app
 import (
 	"context"
 	"io"
-	"log/slog"
-	"time"
 
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 type mediaSettings struct {
@@ -34,18 +31,14 @@ func readMedia(e *config.Env) mediaSettings {
 	return mediaSettings{store: media.StoreConfigFromEnv(e), keks: e.String("MEDIA_KEKS")}
 }
 
-func newMedia(s mediaSettings, d *db.DB, jc *jobs.Client, log *slog.Logger) (*media.Module, error) {
-	store, err := media.OpenStore(s.store)
+func openMedia(s mediaSettings, open func(media.StoreConfig) (*media.ObjectStore, error)) (*media.ObjectStore, *media.Keyring, error) {
+	store, err := open(s.store)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return newMediaWithStore(s, store, d, jc, log)
-}
-
-func newMediaWithStore(s mediaSettings, store *media.ObjectStore, d *db.DB, jc *jobs.Client, log *slog.Logger) (*media.Module, error) {
 	keyring, err := media.ParseKeyring(s.keks)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return media.New(media.Deps{DB: d, Jobs: jc, Store: store, NewID: uuid.NewV7, Now: time.Now, Logger: log, Keyring: keyring}), nil
+	return store, keyring, nil
 }

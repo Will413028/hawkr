@@ -1,0 +1,40 @@
+{
+  "mutants": [
+    {
+      "id": "module-may-import-assembly",
+      "stack": "go",
+      "file": "backend/internal/arch/check.go",
+      "old": "\t\tcase layerPlatform:\n\t\t\treturn \"\"\n\t\tcase layerModuleAPI, layerModuleImpl:\n",
+      "new": "\t\tcase layerPlatform:\n\t\t\treturn \"\"\n\t\t}\n\t\tif to.layer == layerAssembly {\n\t\t\treturn \"\"\n\t\t}\n\t\tswitch to.layer {\n\t\tcase layerModuleAPI, layerModuleImpl:\n",
+      "test": "internal/arch ^TestAssemblyImportDirection$",
+      "why": "守門放行模組 import 組裝套件"
+    },
+    {
+      "id": "httpapi-may-import-assembly",
+      "stack": "go",
+      "file": "backend/internal/arch/check.go",
+      "old": "if to.layer == layerAssembly && from.layer == layerHTTPTestKit {",
+      "new": "if to.layer == layerAssembly && from.layer != layerArch {",
+      "test": "internal/arch ^TestAssemblyImportDirection$",
+      "why": "守門放行 httpapi 正式程式 import 組裝套件"
+    },
+    {
+      "id": "catalog-adapter-returns-no-stores",
+      "stack": "go-integration",
+      "file": "backend/internal/assembly/catalog.go",
+      "old": "\treturn stores, nil\n",
+      "new": "\t_ = stores\n\treturn map[uuid.UUID]int64{}, nil\n",
+      "test": "internal/app ^TestLoggedInProductViewSucceedsWithoutProductServiceAndIsRolledUpLater$",
+      "why": "共用的商品所屬店家轉接器回空結果"
+    },
+    {
+      "id": "catalog-gets-no-shared-logger",
+      "stack": "go",
+      "file": "backend/internal/assembly/core.go",
+      "old": "NewID: uuid.NewV7, Now: now, Logger: log,\n\t})\n\treturn c",
+      "new": "NewID: uuid.NewV7, Now: now,\n\t})\n\treturn c",
+      "test": "internal/assembly ^TestAssembledCatalogLogsThroughTheSharedLogger$",
+      "why": "組裝漏給 catalog 共用 logger"
+    }
+  ]
+}

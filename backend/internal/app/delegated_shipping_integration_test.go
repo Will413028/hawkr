@@ -21,11 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminperm"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
@@ -49,10 +45,7 @@ func newDelegatedShipping(t *testing.T) *delegatedShipping {
 	t.Helper()
 	w := newQuoteWorld(t)
 	log := slog.New(slog.DiscardHandler)
-	m := newDelegation(w.modules.bus, delegation.Deps{
-		Events: events.NewBus(), Jobs: jobs.NewDiscard(),
-		DB: w.d, Identity: w.modules.accounts, Seller: seller.NewReader(w.d, time.Now), Social: &social.Module{}, NewID: uuid.NewV7, Now: time.Now, Logger: log,
-	})
+	m := w.modules.all.Delegation
 	subscribeDelegation(w.modules.bus, m)
 	st, err := w.sellers.Store(w.ctx, w.storeID)
 	w.must(err)
@@ -64,7 +57,7 @@ func newDelegatedShipping(t *testing.T) *delegatedShipping {
 	images, err := rpc.NewImages("https://img.example")
 	w.must(err)
 	app, err := httpordering.NewApp(w.ordering, w.modules.buyers, w.sellers, w.sellers, images, w.modules.buyers, unusedProducts{}, m, unusedReviews{}, "pk_test_preview",
-		time.Now, newIdempotency(w.d), log)
+		time.Now, w.modules.all.Idempotency, log)
 	w.must(err)
 	interceptor, err := httpdelegation.NewInterceptor(m, log, httpordering.DelegatedDeclaration)
 	w.must(err)

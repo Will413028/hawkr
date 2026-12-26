@@ -5,25 +5,23 @@ package app
 import (
 	"context"
 	"fmt"
-	"io"
-	"log/slog"
 	"sync"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/assembly"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -69,22 +67,16 @@ func newCatalogSocialReviewFixture(t *testing.T) *catalogSocialReviewFixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
 
 	f := &catalogSocialReviewFixture{t: t, d: d, bus: bus, now: now}
-	f.accts = identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
-	f.buyers = buyer.New(buyer.Deps{Media: &media.Module{}, SKUs: catalogSKUGuard{catalog.NewReader(d, time.Now)}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: clock, Logger: logger})
+	m := assembly.New(clockedResources(t, d, bus, clock))
+	f.accts, f.buyers = m.Identity, m.Buyer
 	subscribeBuyerLifecycle(bus, f.buyers)
-	stack := newCatalogStack(t, d, bus, f.buyers, clock)
-	f.sellers, f.media, f.catalog = stack.sellers, stack.media, stack.catalog
-	f.social = newSocial(d, bus, stack.queue, f.buyers, f.sellers, f.media, stack.matcher, f.catalog, logger)
+	f.sellers, f.media, f.catalog = m.Seller, m.Media, m.Catalog
+	f.social, f.review = m.Social, m.Review
 	subscribeSocial(bus, f.social)
-	f.review = review.New(review.Deps{
-		DB: d, Events: bus, Media: f.media, Jobs: stack.queue, Buyers: f.buyers, Stores: f.sellers, Orders: ordering.NewReader(d, clock), Catalog: f.catalog,
-		NewID: uuid.NewV7, Now: clock, Logger: logger,
-	})
 
 	return f
 }

@@ -9,12 +9,10 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/assembly"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
-	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -22,9 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -533,6 +529,7 @@ func TestZeroPayableQuoteOrderIsPaidImmediately(t *testing.T) {
 }
 
 type quoteModules struct {
+	all         *assembly.Modules
 	accounts    *identity.Module
 	buyers      *buyer.Module
 	sellers     *seller.Module
@@ -553,14 +550,11 @@ FROM generate_series(date_trunc('year', $1::date)::date, (date_trunc('year', $1:
 ON CONFLICT (day) DO NOTHING`, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
-	notificationModule := newNotification(d, r.accounts, r.buyers, r.sellers, newCoupon(d, r.queue, r.sellers, r.buyers, bus), moderation.NewCaseReader(d), r.queue, newInbox(d, r.queue, r.logger), notificationProviders{
-		push: fcm.NewFakeSender(fcm.NewFake(r.logger)), mail: resend.NewFakeSender(resend.NewFake(r.logger)), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
-	}, rpc.Images{}, r.logger)
-	events.SubscribeNamed(bus, ordering.SellerOrdersChangedSubscriber, notificationModule.OnSellerOrdersChanged)
-	procurementModule := procurement.New(procurementServeDeps(d, r.queue, r.buyers, r.sellers, r.ordering, r.media, bus, r.logger))
+	events.SubscribeNamed(bus, ordering.SellerOrdersChangedSubscriber, r.modules.Notification.OnSellerOrdersChanged)
+	procurementModule := newTestServe(t, r.modules, fakeModel()).Procurement
 	events.Subscribe(bus, r.ordering.OnStoreSuspended)
-	subscribeProcurement(bus, newProcurementSubscriber(d, bus, r.queue, r.media, r.logger))
-	return quoteModules{accounts: r.accounts, buyers: r.buyers, sellers: r.sellers, ordering: r.ordering, procurement: procurementModule, media: r.media, bus: bus}
+	subscribeProcurement(bus, r.modules.ProcurementSubscriber)
+	return quoteModules{all: r.modules, accounts: r.accounts, buyers: r.buyers, sellers: r.sellers, ordering: r.ordering, procurement: procurementModule, media: r.media, bus: bus}
 }
 
 func paymentSucceeded(orderNo string, amount int64) payment.PaymentChanged {

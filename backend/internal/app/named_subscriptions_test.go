@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Will413028/hawkr/backend/internal/assembly"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/cart"
@@ -57,16 +59,15 @@ func assertNamedSubscriptions(t *testing.T, bus *events.Bus) {
 
 func TestEveryListedNamedSubscriptionIsWired(t *testing.T) {
 	bus := events.NewBus()
-	if err := subscribeAppEvents(appEventWiring{
-		moduleEventWiring: moduleEventWiring{
+	subscribeAppEvents(&assembly.Modules{
+		Core: assembly.Core{
 			Bus: bus, DB: &db.DB{}, Logger: slog.New(slog.DiscardHandler),
-			Coupon: &coupon.Module{}, Cart: &cart.Module{}, Review: &review.Module{}, IM: &im.Module{}, CRM: &crm.Module{},
-			Social: &social.Module{}, ImageAI: &imageai.Module{}, Delegation: &delegation.Module{}, Moderation: &moderation.Retention{},
-			Assistant: &assistant.Retention{}, Notification: &notification.Module{}, Procurement: &procurement.Module{}, Ordering: &ordering.Module{},
+			Buyer: &buyer.Module{}, Seller: &seller.Module{}, Catalog: &catalog.Module{}, ContentMatch: &contentmatch.Module{},
 		},
-		Buyer: &buyer.Module{}, Seller: &seller.Module{}, Catalog: &catalog.Module{}, Offboarding: &offboarding.Module{}, ContentMatch: &contentmatch.Module{},
-	}); err != nil {
-		t.Fatal(err)
-	}
+		Coupon: &coupon.Module{}, Cart: &cart.Module{}, Review: &review.Module{}, IM: &im.Module{}, CRM: &crm.Module{},
+		Social: &social.Module{}, ImageAI: &imageai.Module{}, Delegation: &delegation.Module{},
+		AssistantRetention: &assistant.Retention{}, Notification: &notification.Module{}, ProcurementSubscriber: &procurement.Module{}, Ordering: &ordering.Module{},
+		Offboarding: &offboarding.Module{},
+	}, &moderation.Retention{})
 	assertNamedSubscriptions(t, bus)
 }

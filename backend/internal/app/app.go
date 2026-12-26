@@ -11,10 +11,10 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
-	"uuid"
 
 	"github.com/riverqueue/river"
 
+	"github.com/Will413028/hawkr/backend/internal/assembly"
 	"github.com/Will413028/hawkr/backend/internal/httpapi"
 	httpbuyer "github.com/Will413028/hawkr/backend/internal/httpapi/buyer"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
@@ -26,37 +26,14 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/buyer/buyerconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/gen/seller/sellerconnect"
 	"github.com/Will413028/hawkr/backend/internal/legacy/sellerserver"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/cart"
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/content"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
-	"github.com/Will413028/hawkr/backend/internal/modules/crm"
-	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
-	"github.com/Will413028/hawkr/backend/internal/modules/discovery"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
-	"github.com/Will413028/hawkr/backend/internal/modules/notification"
-	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
-	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
-	"github.com/Will413028/hawkr/backend/internal/modules/review"
-	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
-	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
-	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
@@ -98,84 +75,23 @@ type serveGraph struct {
 	composition serveComposition
 }
 
-type serveAssemblyDeps struct {
-	Events          appEventWiring
-	Buyer           *buyer.Module
-	Seller          *seller.Module
-	CRM             *crm.Module
-	Ordering        *ordering.Module
-	DB              *db.DB
-	Jobs            *jobs.Client
-	Media           *media.Module
-	Logger          *slog.Logger
-	HandlerDeps     httpapi.Deps
-	IMRun           func(context.Context) error
-	NotificationRun func(context.Context) error
-	MountLegacy     func(*http.ServeMux)
-}
-
-func assembleServeGraph(deps serveAssemblyDeps) (serveGraph, error) {
-	if err := deps.validate(); err != nil {
-		return serveGraph{}, err
-	}
-	if err := subscribeAppEvents(deps.Events); err != nil {
-		return serveGraph{}, err
-	}
-	procurementModule := procurement.New(procurementServeDeps(deps.DB, deps.Jobs, deps.Buyer, deps.Seller, deps.Ordering, deps.Media, deps.Events.Bus, deps.Logger))
-	deps.HandlerDeps.Procurement = procurementModule
-	deps.HandlerDeps.BuyerPorts.CRM = deps.CRM
-	if deps.HandlerDeps.BuyerPorts.CRM == nil {
+func assembleServeGraph(deps *assembly.Modules, serve *assembly.Serve, handlerDeps httpapi.Deps, mountLegacy func(*http.ServeMux)) (serveGraph, error) {
+	subscribeAppEvents(deps, serve.Moderation.Retention())
+	if handlerDeps.BuyerPorts.CRM == nil {
 		return serveGraph{}, errors.New("app: missing required serve dependency HandlerDeps.BuyerPorts.CRM")
 	}
-	handler, err := httpapi.NewHandler(deps.HandlerDeps)
+	handler, err := httpapi.NewHandler(handlerDeps)
 	if err != nil {
 		return serveGraph{}, err
 	}
 	legacyMux := http.NewServeMux()
-	deps.MountLegacy(legacyMux)
+	mountLegacy(legacyMux)
 	return serveGraph{
-		handler: handler, legacyMux: legacyMux, hub: procurementModule,
+		handler: handler, legacyMux: legacyMux, hub: serve.Procurement,
 		composition: serveComposition{
-			runners: newServeRunners(deps.IMRun, deps.NotificationRun),
+			runners: newServeRunners(deps.IM.Run, deps.Notification.Run),
 		},
 	}, nil
-}
-
-func (deps serveAssemblyDeps) validate() error {
-	if deps.DB == nil {
-		return errors.New("app: missing required serve dependency DB")
-	}
-	if deps.Buyer == nil {
-		return errors.New("app: missing required serve dependency Buyer")
-	}
-	if deps.Seller == nil {
-		return errors.New("app: missing required serve dependency Seller")
-	}
-	if deps.CRM == nil {
-		return errors.New("app: missing required serve dependency CRM")
-	}
-	if deps.Ordering == nil {
-		return errors.New("app: missing required serve dependency Ordering")
-	}
-	if deps.Jobs == nil {
-		return errors.New("app: missing required serve dependency Jobs")
-	}
-	if deps.Media == nil {
-		return errors.New("app: missing required serve dependency Media")
-	}
-	if deps.Logger == nil {
-		return errors.New("app: missing required serve dependency Logger")
-	}
-	if deps.IMRun == nil {
-		return errors.New("app: missing required serve dependency IMRun")
-	}
-	if deps.NotificationRun == nil {
-		return errors.New("app: missing required serve dependency NotificationRun")
-	}
-	if deps.MountLegacy == nil {
-		return errors.New("app: missing required serve dependency MountLegacy")
-	}
-	return validateAppEventWiring(deps.Events)
 }
 
 func runServeRunners(ctx context.Context, runners []serveRunner) error {
@@ -366,126 +282,82 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 	if err != nil {
 		return nil, err
 	}
-	mediaStore, err := options.openMediaStore(mediaCfg.store)
+	mediaStore, keyring, err := openMedia(mediaCfg, options.openMediaStore)
 	if err != nil {
 		return nil, err
 	}
-	med, err := newMediaWithStore(mediaCfg, mediaStore, d, jc, log)
-	if err != nil {
-		return nil, err
-	}
-	bus := options.bus
-	audit := adminaudit.New(d, time.Now)
-	calendar := bizcalendar.New(d, audit)
-	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
-	id := newIdentity(d, bus, jc, idc, log)
-	webLogin, err := newWebLogin(verifierCtx, id, web, idc, log)
-	if err != nil {
-		return nil, err
-	}
-	appLogin, err := newAppLogin(verifierCtx, id, idc)
-	if err != nil {
-		return nil, err
-	}
-	catalogReads := catalog.NewReader(d, time.Now)
-	buyerModule := buyer.New(buyer.Deps{
-		DB: d, Events: bus,
-		Media: med, SKUs: catalogSKUGuard{catalogReads}, Jobs: jc, Now: time.Now, Logger: log,
-	})
-	box := newInbox(d, jc, log)
-	orderReads := ordering.NewReader(d, time.Now)
-	payments := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, id, log)
-	sellerModule := newSeller(d, bus, jc, buyerModule, id, med, sellerProducts{catalog: catalogReads}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
-	catalogModule := newCatalog(d, bus, jc, med, buyerModule, sellerModule, contentMatch, time.Now)
-	if err := sellerModule.CheckKYCKeys(ctx); err != nil {
-		return nil, err
-	}
-	if n, err := sellerModule.RehashKYCIdentities(ctx); err != nil {
-		return nil, err
-	} else if n > 0 {
-		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
-	}
-	couponModule := newCoupon(d, jc, sellerModule, buyerModule, bus)
-	cartModule := newCart(d, jc, catalogModule, sellerModule, buyerModule)
-	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, log)
-	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, catalogModule, log)
-	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orderReads, log)
-	ratingPorts := newAppRatingPorts(reviewModule)
-	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orderReads, log)
-	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
-	del := newDelegation(bus, delegation.Deps{DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: socialModule, Jobs: jc, NewID: uuid.NewV7, Now: time.Now, Logger: log})
-	idem := newIdempotency(d)
-	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: id, Seller: sellerModule, Logger: log})
-	moderationModule := newModeration(d, bus, jc, socialModule, reviewModule, imModule, sellerModule, buyerModule, suspension, log)
-	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, options.newImageModel(llmConfig, log), med, log)
-	notificationModule := newNotification(d, id, buyerModule, sellerModule, couponModule, moderation.NewCaseReader(d), jc, box, notificationConfig, images, log)
-	deletion := offboarding.New(offboarding.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Ordering: orderingModule, Events: bus, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log})
-	eventWiring := appEventWiring{
-		moduleEventWiring: moduleEventWiring{
-			Bus: bus, DB: d, Logger: log, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
-			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Assistant: newAssistantRetention(d, jc, log), Notification: notificationModule, Ordering: orderingModule, Procurement: newProcurementSubscriber(d, bus, jc, med, log),
+	shared := assembly.New(assembly.Resources{
+		CoreResources: assembly.CoreResources{
+			DB: d, Bus: options.bus, Jobs: jc, Logger: log, Now: time.Now, IdentityNow: time.Now,
+			MediaStore: mediaStore, MediaKeyring: keyring, Providers: idc.providers, KYCMAC: kycMAC,
+			Registry: registry, Payment: paymentProvider, Charge: chargeProvider,
 		},
-		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Offboarding: deletion,
+		Images: options.newImageModel(llmConfig, log), ImageMaxConcurrent: imageAIConfig.MaxConcurrent,
+		Push: notificationConfig.push, Mail: notificationConfig.mail, PushImagePrefix: images.Prefix(rpc.PushImagePreset),
+		SuppressionKeys: notificationConfig.suppression, ResendWebhookSecret: notificationConfig.webhookSecret,
+	})
+	webLogin, err := newWebLogin(verifierCtx, shared.Identity, web, idc, log)
+	if err != nil {
+		return nil, err
 	}
-	discoveryModule := newDiscovery(d, orderReads, catalogModule, reviewModule, sellerModule, audit, log)
+	appLogin, err := newAppLogin(verifierCtx, shared.Identity, idc)
+	if err != nil {
+		return nil, err
+	}
+	if err := prepareKYCIdentities(ctx, shared.Seller, log); err != nil {
+		return nil, err
+	}
+	serveModules := assembly.NewServe(shared, assembly.ServeResources{AssistantModel: options.newLLMModel(llm.Assistant, llmConfig, log)})
+	assistantModule = serveModules.Assistant
+	ratingPorts := newAppRatingPorts(shared.Review)
 	gateway, err := gatewayproxy.New(gatewayURL, func(ctx context.Context) (gatewayproxy.Caller, bool) {
 		p, ok := rpc.PrincipalFrom(ctx)
 		return gatewayproxy.Caller{Principal: p}, ok
-	}, buyerModule, sellerModule, nil, log)
+	}, shared.Buyer, shared.Seller, nil, log)
 	if err != nil {
 		return nil, err
 	}
-	stats, err := httpseller.NewStatsSource(buyerModule, ratingPorts.seller, log)
+	stats, err := httpseller.NewStatsSource(shared.Buyer, ratingPorts.seller, log)
 	if err != nil {
 		return nil, err
 	}
-	assistantModule = assistant.New(assistant.Deps{DB: d, LLM: options.newLLMModel(llm.Assistant, llmConfig, log), Orders: orderingModule, Sellers: sellerModule, Buyers: buyerModule, Now: time.Now})
 
 	handlerDeps := httpapi.Deps{
-		DB:           d,
-		Assistant:    assistantModule,
-		ImageAI:      imageAIModule,
-		Ready:        d.Ping,
-		Social:       socialModule,
-		Catalog:      catalogModule,
-		Review:       reviewModule,
-		IM:           imModule,
-		CRM:          crmModule,
-		Coupon:       couponModule,
-		Cart:         cartModule,
-		Ordering:     orderingModule,
-		Moderation:   moderationModule,
-		Notification: notificationModule,
-		Procurement:  nil,
-		Content: content.New(content.Deps{
-			DB:       d,
-			Social:   socialModule,
-			Products: catalogModule,
-			Media:    med,
-			NewID:    uuid.NewV7,
-			Now:      time.Now,
-			Logger:   log,
-		}),
-		Media:                 med,
-		Identity:              id,
+		DB:                    d,
+		Assistant:             serveModules.Assistant,
+		ImageAI:               shared.ImageAI,
+		Ready:                 d.Ping,
+		Social:                shared.Social,
+		Catalog:               shared.Catalog,
+		Review:                shared.Review,
+		IM:                    shared.IM,
+		CRM:                   shared.CRM,
+		Coupon:                shared.Coupon,
+		Cart:                  shared.Cart,
+		Ordering:              shared.Ordering,
+		Moderation:            serveModules.Moderation,
+		Notification:          shared.Notification,
+		Procurement:           serveModules.Procurement,
+		Content:               serveModules.Content,
+		Media:                 shared.Media,
+		Identity:              shared.Identity,
 		WebLogin:              webLogin,
 		AppLogin:              appLogin,
-		Buyer:                 buyerModule,
-		Seller:                sellerModule,
-		Payment:               payments,
+		Buyer:                 shared.Buyer,
+		Seller:                shared.Seller,
+		Payment:               shared.Payment,
 		PaymentPublishableKey: paymentPublishableKey,
-		BizCalendar:           calendar,
-		Discovery:             discoveryModule,
-		ReviewQueue:           reviewqueue.New(reviewqueue.Deps{DB: d}),
+		BizCalendar:           shared.Calendar,
+		Discovery:             shared.Discovery,
+		ReviewQueue:           serveModules.ReviewQueue,
 		Stats:                 stats,
-		DashboardOrders:       sellerDashboardOrders{orderReads},
-		ClosingOrders:         orderReads,
-		SocialProducts:        socialCards{catalogModule},
-		BuyerPorts:            httpbuyer.Ports{Products: buyerProducts{catalogModule}, Skus: buyerSkus{catalogModule}, Stores: sellerModule, Orders: buyerOrders{orderReads}},
-		Deletion:              deletion,
-		Delegation:            del,
-		Idempotency:           idem,
+		DashboardOrders:       sellerDashboardOrders{shared.OrderReads},
+		ClosingOrders:         shared.OrderReads,
+		SocialProducts:        socialCards{shared.Catalog},
+		BuyerPorts:            httpbuyer.Ports{Products: buyerProducts{shared.Catalog}, Skus: buyerSkus{shared.Catalog}, Stores: shared.Seller, Orders: buyerOrders{shared.OrderReads}, CRM: shared.CRM},
+		Deletion:              shared.Offboarding,
+		Delegation:            shared.Delegation,
+		Idempotency:           shared.Idempotency,
 		Images:                images,
 		WebOrigin:             web,
 		Origins:               origins,
@@ -496,14 +368,10 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		Now:                   time.Now,
 		Logger:                log,
 	}
-	serveGraph, err := assembleServeGraph(serveAssemblyDeps{
-		Events: eventWiring, Buyer: buyerModule, Seller: sellerModule, CRM: crmModule, Ordering: orderingModule,
-		DB: d, Jobs: jc, Media: med, Logger: log, HandlerDeps: handlerDeps, IMRun: imModule.Run, NotificationRun: notificationModule.Run,
-		MountLegacy: func(mux *http.ServeMux) {
-			mux.Handle(accountconnect.NewAccountServiceHandler(accountservice.New(id, log)))
-			mux.Handle(buyerconnect.NewBuyerServiceHandler(buyerserver.New(buyerModule)))
-			mux.Handle(sellerconnect.NewSellerServiceHandler(sellerserver.New(sellerModule, ratingPorts.legacy, buyerModule, log)))
-		},
+	serveGraph, err := assembleServeGraph(shared, serveModules, handlerDeps, func(mux *http.ServeMux) {
+		mux.Handle(accountconnect.NewAccountServiceHandler(accountservice.New(shared.Identity, log)))
+		mux.Handle(buyerconnect.NewBuyerServiceHandler(buyerserver.New(shared.Buyer)))
+		mux.Handle(sellerconnect.NewSellerServiceHandler(sellerserver.New(shared.Seller, ratingPorts.legacy, shared.Buyer, log)))
 	})
 	if err != nil {
 		return nil, err
@@ -562,132 +430,10 @@ type workerGraph struct {
 	periodic []*river.PeriodicJob
 }
 
-type workerAssemblyDeps struct {
-	Events       appEventWiring
-	DB           *db.DB
-	Queue        *jobs.Client
-	Buyer        *buyer.Module
-	Model        llm.Model
-	Catalog      *catalog.Module
-	Coupon       *coupon.Module
-	CRM          *crm.Module
-	Cart         *cart.Module
-	Review       *review.Module
-	Logger       *slog.Logger
-	Revalidate   *revalidate.Worker
-	Media        *media.Module
-	Seller       *seller.Module
-	Payments     *payment.Module
-	Inbox        *inbox.Inbox
-	Idempotency  *idempotency.Store
-	Social       *social.Module
-	IM           *im.Module
-	Moderation   *moderation.Retention
-	Notification *notification.Module
-	Discovery    *discovery.Module
-	Deletion     *offboarding.Module
-	Identity     *identity.Module
-	ContentMatch *contentmatch.Module
-	Delegation   *delegation.Module
-	Ordering     *ordering.Module
-}
-
-func (deps workerAssemblyDeps) validate() error {
-	if deps.DB == nil {
-		return errors.New("app: missing required worker dependency DB")
-	}
-	if deps.Queue == nil {
-		return errors.New("app: missing required worker dependency Queue")
-	}
-	if deps.Buyer == nil {
-		return errors.New("app: missing required worker dependency Buyer")
-	}
-	if deps.Catalog == nil {
-		return errors.New("app: missing required worker dependency Catalog")
-	}
-	if deps.ContentMatch == nil {
-		return errors.New("app: missing required worker dependency ContentMatch")
-	}
-	if deps.Delegation == nil {
-		return errors.New("app: missing required worker dependency Delegation")
-	}
-	if deps.Model.LLM() == nil {
-		return errors.New("app: missing required worker dependency Model")
-	}
-	if deps.Coupon == nil {
-		return errors.New("app: missing required worker dependency Coupon")
-	}
-	if deps.CRM == nil {
-		return errors.New("app: missing required worker dependency CRM")
-	}
-	if deps.Cart == nil {
-		return errors.New("app: missing required worker dependency Cart")
-	}
-	if deps.Review == nil {
-		return errors.New("app: missing required worker dependency Review")
-	}
-	if deps.Logger == nil {
-		return errors.New("app: missing required worker dependency Logger")
-	}
-	if deps.Revalidate == nil {
-		return errors.New("app: missing required worker dependency Revalidate")
-	}
-	if deps.Media == nil {
-		return errors.New("app: missing required worker dependency Media")
-	}
-	if deps.Seller == nil {
-		return errors.New("app: missing required worker dependency Seller")
-	}
-	if deps.Payments == nil {
-		return errors.New("app: missing required worker dependency Payments")
-	}
-	if deps.Inbox == nil {
-		return errors.New("app: missing required worker dependency Inbox")
-	}
-	if deps.Idempotency == nil {
-		return errors.New("app: missing required worker dependency Idempotency")
-	}
-	if deps.Social == nil {
-		return errors.New("app: missing required worker dependency Social")
-	}
-	if deps.IM == nil {
-		return errors.New("app: missing required worker dependency IM")
-	}
-	if deps.Moderation == nil {
-		return errors.New("app: missing required worker dependency Moderation")
-	}
-	if deps.Notification == nil {
-		return errors.New("app: missing required worker dependency Notification")
-	}
-	if deps.Discovery == nil {
-		return errors.New("app: missing required worker dependency Discovery")
-	}
-	if deps.Deletion == nil {
-		return errors.New("app: missing required worker dependency Deletion")
-	}
-	if deps.Identity == nil {
-		return errors.New("app: missing required worker dependency Identity")
-	}
-	if deps.Ordering == nil {
-		return errors.New("app: missing required worker dependency Ordering")
-	}
-	return validateAppEventWiring(deps.Events)
-}
-
-func assembleWorkerGraph(deps workerAssemblyDeps) (workerGraph, error) {
-	if err := deps.validate(); err != nil {
-		return workerGraph{}, err
-	}
-	if err := subscribeAppEvents(deps.Events); err != nil {
-		return workerGraph{}, err
-	}
-	procurementModule := procurement.NewWorker(procurementWorkerDeps(deps.DB, deps.Queue, deps.Buyer, deps.Events.Bus, deps.Model, deps.Catalog, deps.Seller, deps.Ordering, deps.Media, deps.Logger))
-	return workerRegistrations(deps, procurementModule), nil
-}
-
-func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement.Module) workerGraph {
+func assembleWorkerGraph(deps *assembly.Modules, worker *assembly.Worker, revalidation *revalidate.Worker) workerGraph {
+	subscribeAppEvents(deps, worker.Moderation)
 	registry := newWorkerRegistry()
-	river.AddWorker(registry.workers, deps.Revalidate)
+	river.AddWorker(registry.workers, revalidation)
 	registry.addWorkers(deps.Media.AddWorkers)
 	registry.addWorkers(deps.ContentMatch.AddWorkers)
 	registry.addWorkers(deps.Catalog.AddWorkers)
@@ -696,19 +442,19 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addWorkers(deps.Social.AddScreenWorkers)
 	registry.addWorkers(deps.Buyer.AddWorkers)
 	registry.addWorkers(deps.Seller.AddWorkers)
-	registry.addWorkers(deps.Payments.AddWorkers)
+	registry.addWorkers(deps.Payment.AddWorkers)
 	registry.addWorkers(deps.Inbox.AddWorkers)
 	registry.addWorkers(deps.Idempotency.AddWorkers)
 	registry.addWorkers(deps.Social.AddWorkers)
 	registry.addWorkers(deps.Review.AddWorkers)
 	registry.addWorkers(deps.IM.AddWorkers)
-	registry.addWorkers(deps.Moderation.AddWorkers)
+	registry.addWorkers(worker.Moderation.AddWorkers)
 	registry.addWorkers(deps.Notification.AddWorkers)
 	registry.addWorkers(deps.Delegation.AddWorkers)
 	registry.addPeriodic(deps.Delegation.PeriodicJobs())
 	registry.addWorkers(deps.Discovery.AddWorkers)
-	registry.addWorkers(deps.Deletion.AddWorkers)
-	registerProcurementWorkers(registry, procurementModule)
+	registry.addWorkers(deps.Offboarding.AddWorkers)
+	registerProcurementWorkers(registry, worker.Procurement)
 	registry.addWorkers(deps.CRM.AddWorkers)
 	registry.addPeriodic(deps.CRM.PeriodicJobs())
 	registry.addWorkers(deps.Cart.AddWorkers)
@@ -719,17 +465,17 @@ func workerRegistrations(deps workerAssemblyDeps, procurementModule *procurement
 	registry.addWorkers(deps.Identity.AddWorkers)
 	registry.addPeriodic(deps.Identity.PeriodicJobs())
 	registry.addPeriodic(deps.Buyer.PeriodicJobs())
-	registry.addPeriodic(deps.Deletion.PeriodicJobs())
+	registry.addPeriodic(deps.Offboarding.PeriodicJobs())
 	registry.addPeriodic(deps.Seller.PeriodicJobs())
-	registry.addPeriodic(deps.Payments.PeriodicJobs())
+	registry.addPeriodic(deps.Payment.PeriodicJobs())
 	registry.addPeriodic(deps.Inbox.PeriodicJobs())
 	registry.addPeriodic(deps.Idempotency.PeriodicJobs())
 	registry.addPeriodic(deps.Social.PeriodicJobs())
 	registry.addPeriodic(deps.Review.PeriodicJobs())
 	registry.addPeriodic(deps.IM.PeriodicJobs())
-	registry.addPeriodic(deps.Moderation.PeriodicJobs())
-	registry.addWorkers(deps.Events.Assistant.AddWorkers)
-	registry.addPeriodic(deps.Events.Assistant.PeriodicJobs())
+	registry.addPeriodic(worker.Moderation.PeriodicJobs())
+	registry.addWorkers(deps.AssistantRetention.AddWorkers)
+	registry.addPeriodic(deps.AssistantRetention.PeriodicJobs())
 	registry.addPeriodic(deps.Notification.PeriodicJobs())
 	registry.addPeriodic(deps.Discovery.PeriodicJobs())
 	registry.addPeriodic(deps.Media.PeriodicJobs())
@@ -820,73 +566,25 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 	if err != nil {
 		return nil, err
 	}
-	bus := options.bus
-	audit := adminaudit.New(d, time.Now)
-	calendar := bizcalendar.New(d, audit)
-	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
-	id := newIdentity(d, bus, jc, idc, log)
-	mediaStore, err := options.openMediaStore(mediaCfg.store)
+	mediaStore, keyring, err := openMedia(mediaCfg, options.openMediaStore)
 	if err != nil {
 		return nil, err
 	}
-	med, err := newMediaWithStore(mediaCfg, mediaStore, d, jc, log)
-	if err != nil {
-		return nil, err
-	}
-	catalogReads := catalog.NewReader(d, time.Now)
-	buyerModule := buyer.New(buyer.Deps{
-		DB: d, Events: bus,
-		Media: med, SKUs: catalogSKUGuard{catalogReads}, Jobs: jc, Now: time.Now, Logger: log,
-	})
-	box := newInbox(d, jc, log)
-	orderReads := ordering.NewReader(d, time.Now)
-	payments := newPayment(d, bus, jc, box, paymentProvider, chargeProvider, id, log)
-	sellerModule := newSeller(d, bus, jc, buyerModule, id, med, sellerProducts{catalog: catalogReads}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
-	catalogModule := newCatalog(d, bus, jc, med, buyerModule, sellerModule, contentMatch, time.Now)
-	if err := sellerModule.CheckKYCKeys(ctx); err != nil {
-		return nil, err
-	}
-	if n, err := sellerModule.RehashKYCIdentities(ctx); err != nil {
-		return nil, err
-	} else if n > 0 {
-		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
-	}
-	couponModule := newCoupon(d, jc, sellerModule, buyerModule, bus)
-	cartModule := newCart(d, jc, catalogModule, sellerModule, buyerModule)
-	orderingModule := newOrdering(d, bus, jc, calendar, buyerModule, sellerModule, catalogModule, cartModule, couponModule, payments, med, log)
-	socialModule := newSocial(d, bus, jc, buyerModule, sellerModule, med, contentMatch, catalogModule, log)
-	reviewModule := newReview(d, bus, jc, buyerModule, sellerModule, catalogModule, med, orderReads, log)
-	imModule := newIM(d, bus, jc, buyerModule, sellerModule, med, orderReads, log)
-	crmModule := newCRM(d, bus, jc, buyerModule, sellerModule, log)
-	del := newDelegation(bus, delegation.Deps{DB: d, Identity: id, Seller: seller.NewReader(d, time.Now), Social: socialModule, Jobs: jc, NewID: uuid.NewV7, Now: time.Now, Logger: log})
-	idem := newIdempotency(d)
-	discoveryModule := newDiscovery(d, orderReads, catalogModule, reviewModule, sellerModule, audit, log)
-	deletion := offboarding.New(offboarding.Deps{DB: d, Buyer: buyerModule, Seller: sellerModule, Identity: id, Ordering: orderingModule, Events: bus, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log})
-	moderationModule := newModerationRetention(d, jc, buyerModule, sellerModule, log)
-	imageAIModule := newImageAI(d, imageAIConfig, sellerModule, llm.DisabledImage(), med, log)
-	notificationModule := newNotification(d, id, buyerModule, sellerModule, couponModule, moderation.NewCaseReader(d), jc, box, notificationConfig, images, log)
-	eventWiring := appEventWiring{
-		moduleEventWiring: moduleEventWiring{
-			Bus: bus, DB: d, Logger: log, Coupon: couponModule, Cart: cartModule, Review: reviewModule, IM: imModule,
-			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule, Assistant: newAssistantRetention(d, jc, log), Notification: notificationModule, Ordering: orderingModule, Procurement: newProcurementSubscriber(d, bus, jc, med, log),
+	shared := assembly.New(assembly.Resources{
+		CoreResources: assembly.CoreResources{
+			DB: d, Bus: options.bus, Jobs: jc, Logger: log, Now: time.Now, IdentityNow: time.Now,
+			MediaStore: mediaStore, MediaKeyring: keyring, Providers: idc.providers, KYCMAC: kycMAC,
+			Registry: registry, Payment: paymentProvider, Charge: chargeProvider,
 		},
-		Buyer: buyerModule, Seller: sellerModule, Catalog: catalogModule, ContentMatch: contentMatch, Offboarding: deletion,
-	}
-	workerGraph, err := assembleWorkerGraph(workerAssemblyDeps{
-		Events: eventWiring,
-		DB:     d, Queue: jc, Buyer: buyerModule, Model: options.newLLMModel(llm.Procurement, llmConfig, log),
-		Catalog: catalogModule,
-		Coupon:  couponModule, CRM: crmModule, Cart: cartModule, Review: reviewModule,
-		Logger:     log,
-		Revalidate: revalidate.NewWorker(rv, log), Media: med, Seller: sellerModule,
-		Payments: payments, Inbox: box, Idempotency: idem, Social: socialModule, IM: imModule,
-		Moderation: moderationModule, Notification: notificationModule, Discovery: discoveryModule,
-		Deletion: deletion, Identity: id, ContentMatch: contentMatch, Delegation: del, Ordering: orderingModule,
+		Images: llm.DisabledImage(), ImageMaxConcurrent: imageAIConfig.MaxConcurrent,
+		Push: notificationConfig.push, Mail: notificationConfig.mail, PushImagePrefix: images.Prefix(rpc.PushImagePreset),
+		SuppressionKeys: notificationConfig.suppression, ResendWebhookSecret: notificationConfig.webhookSecret,
 	})
-	if err != nil {
+	if err := prepareKYCIdentities(ctx, shared.Seller, log); err != nil {
 		return nil, err
 	}
+	workerModules := assembly.NewWorker(shared, assembly.WorkerResources{ProcurementModel: options.newLLMModel(llm.Procurement, llmConfig, log)})
+	workerGraph := assembleWorkerGraph(shared, workerModules, revalidate.NewWorker(rv, log))
 	c, err := jobs.NewWorker(d, workerGraph.workers, queues, workerGraph.periodic, log)
 	if err != nil {
 		return nil, err
@@ -900,6 +598,20 @@ func buildWorkerApp(ctx context.Context, options appOptions) (*WorkerApp, error)
 			stopVerifiers()
 		},
 	}, nil
+}
+
+func prepareKYCIdentities(ctx context.Context, sellers *seller.Module, log *slog.Logger) error {
+	if err := sellers.CheckKYCKeys(ctx); err != nil {
+		return err
+	}
+	n, err := sellers.RehashKYCIdentities(ctx)
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		log.Info("KYC 身分比對 hash 已補算金鑰輪替後缺的列", "applications", n)
+	}
+	return nil
 }
 
 func newLogger() *slog.Logger {

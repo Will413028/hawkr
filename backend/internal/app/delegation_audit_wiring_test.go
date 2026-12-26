@@ -19,7 +19,7 @@ import (
 
 func TestNewDelegationSubscribesEveryDelegatedWriteEvent(t *testing.T) {
 	bus := events.NewBus()
-	m := newDelegation(bus, delegation.Deps{DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), Seller: &seller.Reader{}, Social: &social.Module{}, NewID: uuid.NewV7})
+	m := delegation.New(delegation.Deps{DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: bus, Seller: &seller.Reader{}, Social: &social.Module{}, NewID: uuid.NewV7})
 	subscribeDelegation(bus, m)
 	assertAuditHandlers(t, bus)
 }

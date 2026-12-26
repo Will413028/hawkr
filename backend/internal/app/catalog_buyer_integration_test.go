@@ -6,13 +6,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/assembly"
 
 	"github.com/riverqueue/river"
 
@@ -48,14 +49,12 @@ func newCatalogBuyerFixture(t *testing.T) *catalogBuyerFixture {
 	t.Helper()
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	f := &catalogBuyerFixture{t: t, d: d, bus: bus}
 	now := func() time.Time { return catalogBuyerNow().Add(time.Duration(f.advanced.Load())) }
-	f.accts = identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: now, Logger: logger})
-	f.buyers = buyer.New(buyer.Deps{Media: &media.Module{}, Jobs: jobs.NewDiscard(), DB: d, Events: bus, SKUs: catalogSKUGuard{catalog.NewReader(d, now)}, Now: now, Logger: logger})
+	m := assembly.New(clockedResources(t, d, bus, now))
+	f.accts, f.buyers = m.Identity, m.Buyer
 	subscribeBuyerLifecycle(bus, f.buyers)
-	stack := newCatalogStack(t, d, bus, f.buyers, now)
-	f.catalog, f.media, f.jobs = stack.catalog, stack.media, stack.queue
+	f.catalog, f.media, f.jobs = m.Catalog, m.Media, m.Jobs
 	subscribeCatalogFavorites(bus, f.catalog)
 	f.storeID = f.seedExposableStore()
 	return f

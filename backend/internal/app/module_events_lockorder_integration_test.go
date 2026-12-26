@@ -4,45 +4,32 @@ package app
 
 import (
 	"context"
-	"io"
-	"log/slog"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/assembly"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
 	"github.com/Will413028/hawkr/backend/internal/modules/crm"
-	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
-	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
-	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/llm"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
-	"github.com/Will413028/hawkr/backend/internal/platform/seal/sealtest"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 	"github.com/Will413028/hawkr/backend/internal/testkit/orderfixture"
@@ -53,66 +40,23 @@ func TestProductionLifecycleEventsRespectLockOrder(t *testing.T) {
 	ctx := context.Background()
 	d, checker := pg.NewDBWithChecker(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
-	queue, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	now := time.Now().UTC()
 	clock := func() time.Time { return now }
-	accounts := identity.New(identity.Deps{Jobs: queue, DB: d, Events: bus, Now: clock, Logger: logger})
-	med, err := sellerfixture.NewMedia(d, queue, sellerfixture.NewMemoryStore(), clock, logger)
-	if err != nil {
-		t.Fatal(err)
-	}
-	buyers := buyer.New(buyer.Deps{SKUs: catalogSKUGuard{catalog.NewReader(d, time.Now)}, DB: d, Events: bus, Jobs: queue, Media: med, Now: clock, Logger: logger})
-	contentMatch := contentmatch.New(d, clock, uuid.NewV7)
-	audit := adminaudit.New(d, clock)
-	calendar := bizcalendar.New(d, audit)
+	r := testResources(t, d, bus)
+	r.Payment = payment.NewAutoActiveFake()
+	m := assembly.New(r)
+	serve := newTestServe(t, m, fakeModel())
+	accounts, buyers, sellers, payments, med, contentMatch := m.Identity, m.Buyer, m.Seller, m.Payment, m.Media, m.ContentMatch
+	catalogModule, couponModule, orderingModule, deletion := m.Catalog, m.Coupon, m.Ordering, m.Offboarding
+	socialModule, reviewModule, imModule, crmModule := m.Social, m.Review, m.IM, m.CRM
+	moderationModule, procurementModule, imageAIModule := serve.Moderation, serve.Procurement, m.ImageAI
 	if _, err := d.Conn(ctx).Exec(ctx, `INSERT INTO bizcalendar.days (day, holiday, note)
 SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
 FROM generate_series(date_trunc('year', $1::date)::date, (date_trunc('year', $1::date) + interval '2 years - 1 day')::date, '1 day'::interval) AS d
 ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
-	box := newInbox(d, queue, logger)
-	payments := newPayment(d, bus, queue, box, payment.NewAutoActiveFake(), nil, accounts, logger)
-	sellers := seller.New(seller.Deps{
-		DB: d, Events: bus, Jobs: queue, Identity: accounts, Media: med, ProductStores: sellerProducts{catalog: catalog.NewReader(d, clock)}, KYCMAC: sealtest.MAC(t),
-		Registry: seller.NewRegistry(newTestRegistry(t)), Payment: payments, Now: clock, Logger: logger, Calendar: calendar, ContentMatch: contentMatch, Audit: audit,
-	})
-	catalogModule := newCatalog(d, bus, queue, med, buyers, sellers, contentMatch, clock)
-	orderReads := ordering.NewReader(d, time.Now)
-	socialModule := newSocial(d, bus, queue, buyers, sellers, med, contentMatch, catalogModule, logger)
-	reviewModule := newReview(d, bus, queue, buyers, sellers, catalogModule, med, orderReads, logger)
-	imModule := newIM(d, bus, queue, buyers, sellers, med, orderReads, logger)
-	crmModule := newCRM(d, bus, queue, buyers, sellers, logger)
-	couponModule := newCoupon(d, queue, sellers, buyers, bus)
-	cartModule := newCart(d, queue, catalogModule, sellers, buyers)
-	orderingModule := newOrdering(d, bus, queue, calendar, buyers, sellers, catalogModule, cartModule, couponModule, payments, med, logger)
-	delegationDeps := delegation.Deps{Jobs: jobs.NewDiscard(), Events: events.NewBus(), DB: d, Identity: accounts, Seller: seller.NewReader(d, time.Now), Social: socialModule, NewID: uuid.NewV7, Now: time.Now, Logger: logger}
-	del := newDelegation(bus, delegationDeps)
-	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: accounts, Seller: sellers, Logger: logger})
-	moderationModule := newModeration(d, bus, queue, socialModule, reviewModule, imModule, sellers, buyers, suspension, logger)
-	deletion := offboarding.New(offboarding.Deps{
-		DB: d, Identity: accounts, Buyer: buyers, Seller: sellers, Ordering: orderingModule, Events: bus, Jobs: queue, Now: clock, NewID: uuid.NewV7, Logger: logger,
-	})
-	imageAIModule := newImageAI(d, imageai.Config{}, sellers, llm.DisabledImage(), med, logger)
-	notificationModule := newNotification(d, accounts, buyers, sellers, couponModule, moderation.NewCaseReader(d), queue, box, notificationProviders{
-		push: fcm.NewFakeSender(fcm.NewFake(logger)), mail: resend.NewFakeSender(resend.NewFake(logger)), suppression: notification.SuppressionKeys{Current: []byte(devSuppressionKey)},
-	}, rpc.Images{}, logger)
-	procurementModule := procurement.New(procurementServeDeps(d, queue, buyers, sellers, orderingModule, med, bus, logger))
-	assistantRetention := newAssistantRetention(d, queue, logger)
-	if err := subscribeAppEvents(appEventWiring{
-		moduleEventWiring: moduleEventWiring{
-			Bus: bus, DB: d, Logger: logger, Coupon: couponModule, Cart: newCart(d, queue, catalogModule, sellers, buyers), Review: reviewModule, IM: imModule,
-			CRM: crmModule, Social: socialModule, ImageAI: imageAIModule, Delegation: del,
-			Moderation: moderationModule.Retention(), Assistant: assistantRetention, Notification: notificationModule, Ordering: orderingModule, Procurement: newProcurementSubscriber(d, bus, queue, med, logger),
-		},
-		Buyer: buyers, Seller: sellers, Catalog: catalogModule, ContentMatch: contentMatch, Offboarding: deletion,
-	}); err != nil {
-		t.Fatal(err)
-	}
+	subscribeAppEvents(m, serve.Moderation.Retention())
 
 	buyerAccount := lifecycleAccount(t, ctx, accounts, "buyer-lock-order")
 	buyerProfile, err := buyers.Profile(ctx, buyerAccount)
@@ -405,7 +349,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	if err := buyers.EraseBuyer(ctx, buyerProfile.BuyerID); err != nil {
 		t.Fatal(err)
 	}
-	quotes.must(assistantRetention.Erase(ctx, buyerProfile.BuyerID))
+	quotes.must(m.AssistantRetention.Erase(ctx, buyerProfile.BuyerID))
 	if n := quotes.count(`assistant.sessions WHERE id = 'lock-order'`); n != 0 {
 		t.Fatalf("可清除後訂單助理對話還有 %d 段", n)
 	}

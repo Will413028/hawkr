@@ -7,18 +7,15 @@ import (
 	"io"
 	"log/slog"
 	"time"
-	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/assembly"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -58,27 +55,22 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 		d.Close()
 		return nil, err
 	}
-	med, err := newMedia(mediaCfg, d, jc, log)
+	mediaStore, keyring, err := openMedia(mediaCfg, media.OpenStore)
 	if err != nil {
 		d.Close()
 		return nil, err
 	}
 	bus := events.NewBus()
-	id := identity.New(identity.Deps{DB: d, Events: bus, Jobs: jc, Now: time.Now, Logger: log})
-	audit := adminaudit.New(d, time.Now)
-	calendar := bizcalendar.New(d, audit)
-	contentMatch := contentmatch.New(d, time.Now, uuid.NewV7)
-	catalogReads := catalog.NewReader(d, time.Now)
-	buyerModule := buyer.New(buyer.Deps{DB: d, Events: bus, Media: med, SKUs: catalogSKUGuard{catalogReads}, Jobs: jc, Now: time.Now, Logger: log})
-	payments := newPayment(d, bus, jc, newInbox(d, jc, log), paymentProvider, nil, id, log)
-	module := newSeller(d, bus, jc, buyerModule, id, med, sellerProducts{catalog: catalogReads}, kycMAC, payments, registry, log, calendar, contentMatch, audit)
-	catalogModule := newCatalog(d, bus, jc, med, buyerModule, module, contentMatch, time.Now)
-	subscribeCatalogMeasures(bus, catalogModule)
-	subscribeCatalogAuthorityOrders(bus, catalogModule)
-	subscribeCatalogShippingProfiles(bus, catalogModule)
-	subscribeContentMatchMeasures(bus, d, contentMatch)
-	subscribeSellerPayout(bus, module)
-	return &sellerCommand{DB: d, Bus: bus, Jobs: jc, Identity: id, Seller: module, Logger: log}, nil
+	core := assembly.NewCore(assembly.CoreResources{
+		DB: d, Bus: bus, Jobs: jc, Logger: log, Now: time.Now, IdentityNow: time.Now,
+		MediaStore: mediaStore, MediaKeyring: keyring, KYCMAC: kycMAC, Registry: registry, Payment: paymentProvider,
+	})
+	subscribeCatalogMeasures(bus, core.Catalog)
+	subscribeCatalogAuthorityOrders(bus, core.Catalog)
+	subscribeCatalogShippingProfiles(bus, core.Catalog)
+	subscribeContentMatchMeasures(bus, d, core.ContentMatch)
+	subscribeSellerPayout(bus, core.Seller)
+	return &sellerCommand{DB: d, Bus: bus, Jobs: jc, Identity: core.Identity, Seller: core.Seller, Logger: log}, nil
 }
 
 func (c *sellerCommand) Close() { c.DB.Close() }

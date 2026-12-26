@@ -253,10 +253,8 @@ const sweepJobs = "river.river_job WHERE kind = 'procurement.clear_acceptance_sw
 
 func (w *quoteWorld) workSweep() {
 	w.t.Helper()
-	queue, err := jobs.NewInsertOnly(w.d)
-	w.must(err)
 	logger := slog.New(slog.DiscardHandler)
-	module := procurement.New(procurementServeDeps(w.d, queue, w.modules.buyers, w.sellers, w.ordering, w.media, w.modules.bus, logger))
+	module := newTestServe(w.t, w.modules.all, fakeModel()).Procurement
 	workers := river.NewWorkers()
 	module.AddWorkers(workers)
 	worker, err := jobs.NewWorker(w.d, workers, map[string]int{river.QueueDefault: 2}, module.PeriodicJobs(), logger)

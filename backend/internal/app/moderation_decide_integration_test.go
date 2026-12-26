@@ -12,12 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -41,12 +39,8 @@ func newModerationDecideFixture(t *testing.T) *moderationDecideFixture {
 	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
 	w := newOffboardingWiring(t, d, bus)
-	queue, med := w.queue, w.media
-	socialModule := newSocial(d, bus, queue, w.buyers, w.sellers, med, w.matcher, w.catalog, w.logger)
-	reviewModule := newReview(d, bus, queue, w.buyers, w.sellers, w.catalog, med, ordering.NewReader(d, time.Now), w.logger)
-	imModule := newIM(d, bus, queue, w.buyers, w.sellers, med, ordering.NewReader(d, time.Now), w.logger)
-	suspension := accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: w.accounts, Seller: w.sellers, Logger: w.logger})
-	module := newModeration(d, bus, queue, socialModule, reviewModule, imModule, w.sellers, w.buyers, suspension, w.logger)
+	socialModule, reviewModule, imModule := w.modules.Social, w.modules.Review, w.modules.IM
+	module := newTestServe(t, w.modules, fakeModel()).Moderation
 	events.Subscribe(bus, w.buyers.OnAccountCreated)
 	events.Subscribe(bus, socialModule.OnBuyerDeletionRequested)
 	events.Subscribe(bus, socialModule.OnBuyerDeleted)

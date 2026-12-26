@@ -8,11 +8,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
 func TestNewDelegationWritesScheduledPublishAudit(t *testing.T) {
@@ -45,8 +43,7 @@ func TestNewDelegationWritesScheduledPublishAudit(t *testing.T) {
 
 	bus := events.NewBus()
 	log := newLogger()
-	id := identity.New(identity.Deps{Jobs: jobs.NewDiscard(), DB: d, Events: bus, Now: time.Now, Logger: log})
-	subscribeTriggeredDelegation(t, d, bus, id, log)
+	subscribeTriggeredDelegation(t, d, bus, log)
 
 	scheduleID, postID := uuid.NewV7(), uuid.NewV7()
 	ev := social.PostPublished{

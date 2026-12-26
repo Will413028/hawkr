@@ -42,8 +42,8 @@ func newAccountSuspensionFixture(t *testing.T) *accountSuspensionFixture {
 	b := r.buyers
 	f := &accountSuspensionFixture{
 		db: d, identity: r.accounts, buyer: b, seller: r.sellers,
-		deletion: r.newDeletion(d, bus),
-		module:   accountsuspension.New(accountsuspension.Deps{DB: d, Events: bus, Identity: r.accounts, Seller: r.sellers, Logger: r.logger}),
+		deletion: r.modules.Offboarding,
+		module:   newTestServe(t, r.modules, fakeModel()).Suspension,
 	}
 	events.Subscribe(bus, func(ctx context.Context, e accountsuspension.Suspended) error {
 		if _, ok := db.TxFrom(ctx); !ok {

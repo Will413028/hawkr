@@ -264,9 +264,9 @@
     {
       "id": "assembly-drops-the-event-bus",
       "stack": "go-integration",
-      "file": "backend/internal/app/procurement.go",
-      "old": "Events: bus, Jobs: jc, Sellers: sellers, Orders: orders, Buyers: buyers, Media: med}",
-      "new": "Events: nil, Jobs: jc, Sellers: sellers, Orders: orders, Buyers: buyers, Media: med}",
+      "file": "backend/internal/assembly/serve.go",
+      "old": "Events: bus, Jobs: queue, Sellers: m.Seller,",
+      "new": "Events: nil, Jobs: queue, Sellers: m.Seller,",
       "test": "internal/app ^TestServeAppBuilderRegistersLegacyRouteAndSubscriptions$",
       "why": "serve procurement dependencies 未收到實際 event bus 後，typed dependency 行為測試應失敗。"
     }

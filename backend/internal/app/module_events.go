@@ -1,130 +1,13 @@
 package app
 
 import (
-	"errors"
-	"log/slog"
-
-	"github.com/Will413028/hawkr/backend/internal/modules/assistant"
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/cart"
-	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
-	"github.com/Will413028/hawkr/backend/internal/modules/crm"
-	"github.com/Will413028/hawkr/backend/internal/modules/delegation"
-	"github.com/Will413028/hawkr/backend/internal/modules/im"
-	"github.com/Will413028/hawkr/backend/internal/modules/imageai"
+	"github.com/Will413028/hawkr/backend/internal/assembly"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
-	"github.com/Will413028/hawkr/backend/internal/modules/notification"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
-	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
-	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
-	"github.com/Will413028/hawkr/backend/internal/modules/review"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/social"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
-	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
-type moduleEventWiring struct {
-	Bus          *events.Bus
-	DB           *db.DB
-	Logger       *slog.Logger
-	Coupon       *coupon.Module
-	Cart         *cart.Module
-	Review       *review.Module
-	IM           *im.Module
-	CRM          *crm.Module
-	Social       *social.Module
-	ImageAI      *imageai.Module
-	Delegation   *delegation.Module
-	Moderation   *moderation.Retention
-	Assistant    *assistant.Retention
-	Notification *notification.Module
-	Procurement  *procurement.Module
-	Ordering     *ordering.Module
-}
-
-type appEventWiring struct {
-	moduleEventWiring
-	Buyer        *buyer.Module
-	Seller       *seller.Module
-	Catalog      *catalog.Module
-	Offboarding  *offboarding.Module
-	ContentMatch *contentmatch.Module
-}
-
-func validateAppEventWiring(w appEventWiring) error {
-	if w.Bus == nil {
-		return errors.New("app: missing required event dependency Bus")
-	}
-	if w.DB == nil {
-		return errors.New("app: missing required event dependency DB")
-	}
-	if w.Logger == nil {
-		return errors.New("app: missing required event dependency Logger")
-	}
-	if w.Coupon == nil {
-		return errors.New("app: missing required event dependency Coupon")
-	}
-	if w.Cart == nil {
-		return errors.New("app: missing required event dependency Cart")
-	}
-	if w.Review == nil {
-		return errors.New("app: missing required event dependency Review")
-	}
-	if w.IM == nil {
-		return errors.New("app: missing required event dependency IM")
-	}
-	if w.CRM == nil {
-		return errors.New("app: missing required event dependency CRM")
-	}
-	if w.Social == nil {
-		return errors.New("app: missing required event dependency Social")
-	}
-	if w.ImageAI == nil {
-		return errors.New("app: missing required event dependency ImageAI")
-	}
-	if w.Delegation == nil {
-		return errors.New("app: missing required event dependency Delegation")
-	}
-	if w.Moderation == nil {
-		return errors.New("app: missing required event dependency Moderation")
-	}
-	if w.Assistant == nil {
-		return errors.New("app: missing required event dependency Assistant")
-	}
-	if w.Notification == nil {
-		return errors.New("app: missing required event dependency Notification")
-	}
-	if w.Procurement == nil {
-		return errors.New("app: missing required event dependency Procurement")
-	}
-	if w.Buyer == nil {
-		return errors.New("app: missing required event dependency Buyer")
-	}
-	if w.Seller == nil {
-		return errors.New("app: missing required event dependency Seller")
-	}
-	if w.Offboarding == nil {
-		return errors.New("app: missing required event dependency Offboarding")
-	}
-	if w.Catalog == nil {
-		return errors.New("app: missing required event dependency Catalog")
-	}
-	if w.Ordering == nil {
-		return errors.New("app: missing required event dependency Ordering")
-	}
-	if w.ContentMatch == nil {
-		return errors.New("app: missing required event dependency ContentMatch")
-	}
-	return nil
-}
-
-func subscribeAppEvents(w appEventWiring) error {
-	if err := validateAppEventWiring(w); err != nil {
-		return err
-	}
+func subscribeAppEvents(w *assembly.Modules, retention *moderation.Retention) {
 	events.Subscribe(w.Bus, w.Ordering.OnPaymentChanged)
 	events.Subscribe(w.Bus, w.Ordering.OnRefundWaiverVoided)
 	events.Subscribe(w.Bus, w.Ordering.OnStoreSuspended)
@@ -138,12 +21,11 @@ func subscribeAppEvents(w appEventWiring) error {
 	subscribeOffboarding(w.Bus, w.Offboarding)
 	subscribeSellerViews(w.Bus, w.Seller)
 	subscribeSellerBuyerErasure(w.Bus, w.Seller)
-	subscribeModuleEvents(w.moduleEventWiring)
+	subscribeModuleEvents(w, retention)
 	subscribeContentMatchMeasures(w.Bus, w.DB, w.ContentMatch)
-	return nil
 }
 
-func subscribeModuleEvents(w moduleEventWiring) {
+func subscribeModuleEvents(w *assembly.Modules, retention *moderation.Retention) {
 	subscribeCartEvents(w.Bus, w.Cart)
 	subscribeCouponEvents(w.Bus, w.Coupon)
 	subscribeOrderingBuyerLifecycle(w.Bus, w.Ordering)
@@ -151,11 +33,11 @@ func subscribeModuleEvents(w moduleEventWiring) {
 	subscribeIM(w.Bus, w.IM)
 	subscribeCRM(w.Bus, w.CRM)
 	subscribeSocial(w.Bus, w.Social)
-	subscribeProcurement(w.Bus, w.Procurement)
-	subscribeAssistant(w.Bus, w.Assistant)
+	subscribeProcurement(w.Bus, w.ProcurementSubscriber)
+	subscribeAssistant(w.Bus, w.AssistantRetention)
 	subscribeImageAI(w.Bus, w.ImageAI)
 	subscribeDelegation(w.Bus, w.Delegation)
-	subscribeModeration(w.Bus, w.Moderation)
+	subscribeModeration(w.Bus, retention)
 	subscribeNotification(w.Bus, w.Notification)
 }
 

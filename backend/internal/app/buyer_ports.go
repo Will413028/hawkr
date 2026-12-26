@@ -70,12 +70,6 @@ func (a buyerSkus) RestockSku(ctx context.Context, skuID uuid.UUID) (httpbuyer.R
 	return httpbuyer.RestockSku{ProductID: snapshot.ProductID, Availability: availability}, true, nil
 }
 
-type catalogSKUGuard struct{ reader *catalog.Reader }
-
-func (g catalogSKUGuard) LockForSubscription(ctx context.Context, productID, skuID uuid.UUID) (bool, error) {
-	return g.reader.LockSKUForSubscription(ctx, productID, skuID)
-}
-
 type buyerOrders struct{ reads *ordering.Reader }
 
 func (a buyerOrders) MerchantSummary(ctx context.Context, buyerID int64) ([]httpbuyer.MerchantSummary, error) {

@@ -3,22 +3,11 @@ package app
 import (
 	"context"
 	"log/slog"
-	"time"
-	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
-	"github.com/Will413028/hawkr/backend/internal/modules/coupon"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
-	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/fcm"
-	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/resend"
 )
 
@@ -73,13 +62,6 @@ func readNotificationProviders(ctx context.Context, e *config.Env, log *slog.Log
 		}
 	}
 	return p
-}
-
-func newNotification(d *db.DB, id *identity.Module, b *buyer.Module, sl *seller.Module, coupons *coupon.Module, cases *moderation.CaseReader, jc *jobs.Client, box *inbox.Inbox, p notificationProviders, images rpc.Images, log *slog.Logger) *notification.Module {
-	return notification.New(notification.Deps{
-		DB: d, Identity: id, Buyer: b, Seller: sl, Coupons: coupons, Cases: cases, Jobs: jc, Now: time.Now, NewID: uuid.NewV7, Logger: log,
-		Push: p.push, Mail: p.mail, PushImagePrefix: images.Prefix(rpc.PushImagePreset), SuppressionKeys: p.suppression, Inbox: box, ResendWebhookSecret: p.webhookSecret,
-	})
 }
 
 func subscribeNotification(bus *events.Bus, m *notification.Module) { m.Subscribe(bus) }

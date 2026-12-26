@@ -4,7 +4,7 @@
       "id": "assistant-buyer-erasable-unsubscribed",
       "stack": "go-integration",
       "file": "backend/internal/app/module_events.go",
-      "old": "\tsubscribeAssistant(w.Bus, w.Assistant)\n",
+      "old": "\tsubscribeAssistant(w.Bus, w.AssistantRetention)\n",
       "new": "",
       "test": "internal/app ^TestServeAppBuilderRegistersLegacyRouteAndSubscriptions$",
       "why": "帳號可清除時沒有人清訂單助理的對話"

@@ -4,18 +4,14 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"log/slog"
 	"time"
 	"uuid"
 
 	httpsocial "github.com/Will413028/hawkr/backend/internal/httpapi/social"
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -41,13 +37,6 @@ func socialProductInfo(item catalog.ProductCard) httpsocial.ProductInfo {
 		MinPrice: item.MinPrice, MaxPrice: item.MaxPrice, Currency: item.Currency,
 		Available: item.Visible && item.Status == catalog.StatusActive && item.TotalStock > 0,
 	}
-}
-
-func newSocial(d *db.DB, bus *events.Bus, jc *jobs.Client, buyers *buyer.Module, sellers *seller.Module, med *media.Module, matcher *contentmatch.Module, products *catalog.Module, log *slog.Logger) *social.Module {
-	return social.New(social.Deps{
-		DB: d, Events: bus, Media: med, ContentMatch: matcher, Jobs: jc, Buyers: buyers, Sellers: sellers, Catalog: products,
-		NewID: uuid.NewV7, Now: time.Now, Logger: log,
-	})
 }
 
 func subscribeSocial(bus *events.Bus, m *social.Module) {

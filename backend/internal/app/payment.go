@@ -7,14 +7,11 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/config"
-	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
-	"github.com/Will413028/hawkr/backend/internal/platform/idempotency"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/stripe"
@@ -147,25 +144,13 @@ func readChargeStripeConfig(e *config.Env, log *slog.Logger) (cfg chargeStripeCo
 	return cfg, true
 }
 
-func newInbox(d *db.DB, jc jobs.Enqueuer, log *slog.Logger) *inbox.Inbox {
-	return inbox.New(inbox.Deps{DB: d, Jobs: jc, Now: time.Now, Logger: log})
-}
-
-func newIdempotency(d *db.DB) *idempotency.Store {
-	return idempotency.NewStore(idempotency.Deps{DB: d, Now: time.Now})
-}
-
-func newPayment(d *db.DB, bus *events.Bus, jc *jobs.Client, box *inbox.Inbox, provider *payment.Provider, charge *payment.ChargeProvider, id *identity.Module, log *slog.Logger) *payment.Module {
-	return payment.New(payment.Deps{DB: d, Events: bus, Jobs: jc, Inbox: box, Audit: adminaudit.New(d, time.Now), Provider: provider, Charge: charge, Identity: id, Now: time.Now, Logger: log})
-}
-
 func subscribeSellerPayout(bus *events.Bus, module *seller.Module) {
 	events.Subscribe(bus, module.OnPayoutAccountChanged)
 }
 
 func seedPaymentAccounts(ctx context.Context, c *sellerCommand, fake *payment.Provider, storeIDs []int64, out io.Writer) error {
 	jc := jobs.NewDiscard()
-	m := payment.New(payment.Deps{DB: c.DB, Audit: adminaudit.New(c.DB, time.Now), Events: c.Bus, Jobs: jc, Inbox: newInbox(c.DB, jc, c.Logger), Provider: fake, Identity: c.Identity, Now: time.Now, Logger: c.Logger})
+	m := payment.New(payment.Deps{DB: c.DB, Audit: adminaudit.New(c.DB, time.Now), Events: c.Bus, Jobs: jc, Inbox: inbox.New(inbox.Deps{DB: c.DB, Jobs: jc, Now: time.Now, Logger: c.Logger}), Provider: fake, Identity: c.Identity, Now: time.Now, Logger: c.Logger})
 	for _, id := range storeIDs {
 		s, err := c.Seller.Store(ctx, id)
 		if err != nil {

@@ -15,11 +15,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-func newDelegation(bus *events.Bus, d delegation.Deps) *delegation.Module {
-	d.Events = bus
-	return delegation.New(d)
-}
-
 func subscribeDelegation(bus *events.Bus, m *delegation.Module) {
 	events.Subscribe(bus, m.OnAdminRoleRevoked)
 	events.SubscribeNamed(bus, delegatedactor.AuditHandler, m.OnPostPublished)
