@@ -48,28 +48,28 @@
   {
    "id": "can-supplement-always-true-model",
    "stack": "go",
-   "file": "backend/internal/modules/seller/internal/model/report_case.go",
+   "file": "backend/internal/modules/moderation/internal/sanction/report_case.go",
    "old": "func (r Report) CanSupplement() bool { return r.SupplementBlock() == SupplementAllowed }",
    "new": "func (r Report) CanSupplement() bool { return true }",
-   "test": "internal/modules/seller/internal/model ^TestSupplementBlockOfIsTheOnlyRule$",
+   "test": "internal/modules/moderation/internal/sanction ^TestSupplementBlockOfIsTheOnlyRule$",
    "why": "CanSupplement no longer follows the shared rule and is always true."
   },
   {
    "id": "can-supplement-always-true-flags-test",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/model/report_case.go",
+   "file": "backend/internal/modules/moderation/internal/sanction/report_case.go",
    "old": "func (r Report) CanSupplement() bool { return r.SupplementBlock() == SupplementAllowed }",
    "new": "func (r Report) CanSupplement() bool { return true }",
-   "test": "internal/modules/seller ^TestCanFlagsMatchWhetherTheActionSucceeds$",
+   "test": "internal/modules/moderation ^TestCanFlagsMatchWhetherTheActionSucceeds$",
    "why": "The can flag says true where AddReportSupplement is blocked (outcome or limit)."
   },
   {
    "id": "supplement-limit-off-by-one",
    "stack": "go",
-   "file": "backend/internal/modules/seller/internal/model/report_case.go",
+   "file": "backend/internal/modules/moderation/internal/sanction/report_case.go",
    "old": "\tcase supplementCount >= MaxSupplements:",
    "new": "\tcase supplementCount > MaxSupplements:",
-   "test": "internal/modules/seller/internal/model ^TestSupplementBlockOfIsTheOnlyRule$",
+   "test": "internal/modules/moderation/internal/sanction ^TestSupplementBlockOfIsTheOnlyRule$",
    "why": "The supplement limit allows one more than MaxSupplements."
   },
   {

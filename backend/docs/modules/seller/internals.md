@@ -7,9 +7,7 @@
 - 店家 stint 換新一律插入新列、不在同列重發，與買家對稱（ADR `docs/adr/2026-07-11-identity-store-stint-symmetry.md`）。
 - 單一店家的業務寫入（`stint.Lock`，`LockStore`）鎖 `FOR NO KEY UPDATE`，與其他模組守門的 `FOR KEY SHARE` 不互斥；它搭配的更新不改 `stores` 的唯一鍵欄位（`store_id`、`store_code`、`account_id`、`current_closed_at`），改 `current_closed_at` 的關店與恢復營業走 `LockAccountStores`（`FOR UPDATE`），`RetireDueStores` 也是 `FOR UPDATE`（`TestOwnerGuardDoesNotBlockBusinessWritesOnTheSameStore`）。
 - 其他模組的店家寫入守門 `LockNotRetired`（`LockStoreKeyShare`，`FOR KEY SHARE`）只與 `FOR UPDATE`（`RetireDueStores`、`LockAccountStores`）互斥；呼叫方先鎖買家列（`buyer.LockNotClosed`）再鎖店家列，之後才是自己模組的列。
-- 鎖順序：identity 帳號列先於店家列，店家列是帳號全部的 stint（依 `store_id`，`LockAccountStores`；所有關店路徑都鎖它，不先鎖目前的 stint 再寫措施（會與措施寫入的升序鎖互鎖）），再來是通報列（多筆依 id 升序）、案件列（多筆依 id 升序）、詢問列、措施列（發詢問、記下回覆與撤回：店家列 → 案件列 → 詢問列；決定與移動造成的 `NO_REPORTS` 關閉在鎖案件之後以一個 UPDATE 撤回還沒結束的詢問，同時鎖住它）。分案、移動、決定與建立措施都先鎖店家列：同一家店、同一個類別的開案由它串行（`cases_one_open` 只是保底，撞到時是 invalid_argument，不是 23505）；決定在店家列之後先讀成員、鎖成員通報、最後鎖案件；補充只鎖原通報列（不鎖案件、不改案件的版本）；建立措施的來源通報（`measure.lockSourceReports`）在店家列之後依 id 升序鎖，連到案件（`source_case_id`）時不鎖案件：關閉案件的指令都先鎖同一組店家列。`TestConcurrentTriageOfTheSameStoreAndCategoryOpensExactlyOneCase`、`TestDecideAndAConcurrentTriageNeverLeaveAnUnresolvedMemberInAClosedCase`、`TestDecideAndMoveNeverDeadlockWithASupplementToTheSameReport`、`TestTriageAndDecideNeverDeadlockWithCreatingMeasures`（壓力測試，各 200 輪）。開店、`CloseCurrent` 與終止合作的關店自己先鎖帳號；`BeginDeletion`／`CloseForDeletion` 只由 `offboarding` 在已鎖住帳號列的 transaction 內呼叫，本模組不再鎖帳號。跨帳號的寫入（建立關聯終止、撤銷有關聯終止的來源）一律依 `account_id` 升序先鎖 identity 帳號列再鎖各帳號的 stint；撤銷在鎖之前預讀要碰的帳號、鎖住之後重讀，範圍變了（剛好有新的關聯終止）整個 transaction 重來（`retryScope`）。
-  - 賣家對終止合作措施的申覆（`measure.lockForRequest`）同一套：不加鎖預讀以它為來源的關聯終止所在的帳號，與來源帳號依 `account_id` 升序鎖（`stint.LockAccounts`），鎖措施列之後重讀，範圍變了回 `errScopeChanged` 由 `retryScope` 重來，因為申覆要在被關聯帳號的店家寫保留列，被關聯帳號的清理要和這筆申覆競爭同一組店家列（`TestLinkedSourceAppealBlocksThePurgeOfTheLinkedAccount`）；終止合作的申覆與來函的登記、完成、延長與撤銷在店家鎖之前先依 `account_id` 升序鎖 identity 帳號列。
-  - `TestConcurrentSourceRevokeAndLinkedCreateNeverDeadlock`、`TestConcurrentMeasureCreationAndCloseOnAnAccountWithTwoStintsNeverDeadlock`（壓力測試，各 200 次）。主管機關來函的登記、完成、延長保存與撤銷在帳號鎖之後依 `account_id` 升序鎖被指名帳號的店家列（`stint.LockAccounts`），讓寫入保存條件的一方和個資清理在同一組店家列上競爭。撤銷接著以 `FOR UPDATE` 鎖來函列；完成與延長保存不先鎖來函列，重讀並比對版本後讓 catalog 處理證據，最後以帶版本條件的 `UPDATE` 寫來函列，版本不符整筆回滾（`TestAuthorityOrderExtensionAndRevocationConcurrently`）。catalog 對來函保全的延長與解除在 commit 前才寫 `preservation`。登記時鎖住之後把已清理的店家記進 `authority_order_prepurged_stores`，涵蓋狀態 `PURGED_BEFORE_REGISTRATION` 只看這份快照，不比較清理與登記的時鐘（多實例時鐘有差）；來函對象的位置連續由 `prev_position` 外鍵保證。
+- 鎖順序：identity 帳號列先於店家列，店家列是帳號全部的 stint（依 `store_id`，`LockAccountStores`；所有關店路徑都鎖它）。開店、`CloseCurrent` 與終止合作的關店自己先鎖帳號；`BeginDeletion`／`CloseForDeletion` 只由 `offboarding` 在已鎖住帳號列的 transaction 內呼叫，本模組不再鎖帳號。處分交易的鎖順序見 `backend/docs/modules/moderation/internals.md` §18。
 
 - 全域鎖順序見單體規則 4 與 `platform/lockorder` 的 `Modules`（每一次鎖列都適用，不在這裡重抄）。payment 在 seller 之下：payment 的同步 transaction 先鎖帳戶列，再經 `PayoutAccountChanged` 讓 seller 鎖副本列（`payout_capabilities`）；seller 的核准與個資清理在鎖住 seller 的列之後只對 payment 做 `INSERT … ON CONFLICT DO NOTHING` 與排 job，不等 payment 的既有列。本模組在 seller 內的順序是上面的第一條（店家與 stint 列 → 通報 → 案件 → 詢問 → 措施）。seller 在 transaction 內發出的事件，其同 transaction 訂閱者（例如 social 的 `OnMeasureCreated`）在 seller 的列之後鎖自己的列，所以措施建立與撤銷總是先 seller 後 social。
 
@@ -18,8 +16,6 @@
 - 本模組的事件只在單體內以 `platform/events` 發布，沒有外部訊息。關店可逆，所以下游的清理只訂閱 `StoreRetired`（關店 30 天後的退場），不訂閱 `StoreClosed`；可曝光狀態不發事件，消費者直接讀 `seller.pub_exposable_stores(at)`。治理事件（`ReportReceived`、`ReportResolved`（每筆通報有了結果發一次：個別設定、案件結案帶入都算）、`MeasureCreated`、`MeasureRevised`、`MeasureEnded`、`MeasureRevoked`、`ContentReleased`、`MeasureRequestSubmitted`、`MeasureRequestDecided`、`MeasureRequestClosed`）的結果，賣家、檢舉人與 admin 都以拉取的方式看到。
 
 - 同 transaction 發布 lifecycle、profile、治理、KYC 的事件，排入 website 的快取失效。
-
-- 治理事件的發出時機：`ReportReceived`——每次送出：新的通報、補充（帶 `SupplementID`）；`ReportResolved`——通報有了結果，每筆一次（個別設定、不開案件直接設定、案件結案帶入都算）；`MeasureCreated`——建立措施；`MeasureRevised`——賣家看得到的內容（理由、結束時間）實際改變（結束時間改為現在不算，那是 `MeasureEnded`）；`MeasureEnded`——admin 結束 RISK 措施、接受解除請求，或店家關閉而結束預告終止（作者是系統），自然到期不發；`MeasureRevoked`——admin 撤銷、接受申覆或連帶撤銷，效果的解除另由 `StoreUnsuspended` 表示；`ContentReleased`——撤銷時一次帶齊解除下架的措施、關閉與重新打開的待審，內容擁有者訂閱它而不逐筆訂閱；`MeasureRequestSubmitted`——賣家提出申覆或解除請求（帶 `Kind`）；`MeasureRequestDecided`——admin 裁定（帶 `Kind`、`Outcome`），接受申覆同時發 `MeasureRevoked`，接受解除請求同時發 `MeasureEnded`；`MeasureRequestClosed`——待處理請求由平台結案（`Cause`：`REVOKED` 或 `ENDED`）；`StoreSuspended`／`StoreUnsuspended`——帳號從未停權變停權、恢復（同一段停權帶同一個 `SuspensionID`）。事件不帶原檢舉人的聯絡方式。
 
 ## 20. 儲存的代碼與 CHECK
 
@@ -31,16 +27,15 @@
 
 - `seller.pub_exposable_stores(at timestamptz) RETURNS SETOF seller.pub_exposable_store (store_id bigint)`：`at` 這一刻可以公開曝光的店家，曝光規則唯一的家（ADR `2026-09-24-go-modular-monolith` 文末修訂的曝光規則段）。`at` 由呼叫方以請求的 clock 傳入，不用 `now()`；函式會被內聯（沒有 Function Scan），join 時每家店對 measures 的讀取是以帳號為鍵的索引探測。上層用法：`EXISTS (SELECT 1 FROM seller.pub_exposable_stores(sqlc.arg(now)::timestamptz) e WHERE e.store_id = p.store_id)`。`store_exposures`、`StoreExposureChanged` 與 15 分鐘對帳只為行程外的 legacy 消費者保留，消費者搬進單體後刪除。
 
-
 - `seller.pub_store_standings() RETURNS SETOF seller.pub_store_standing (store_id bigint, account_id bigint, store_name text, closed boolean, pii_purged_at timestamptz)`：每一家店（含已關閉）的歸屬、名稱與關閉／清除狀態，沒有時間參數。給後台待辦的各來源取店名，之後給 moderation 的清單與檢舉佇列在分頁前過濾已關閉的店。
 - `seller.pub_identity_hits(at timestamptz) RETURNS SETOF seller.pub_identity_hit (restriction_id uuid, account_id bigint, field text, created_at timestamptz, restricted boolean)`：此刻生效中限制的身分比對命中；`restricted` 是命中帳號自己此刻有沒有生效中的限制。給銀行帳號命中的待辦。
 - `seller.pub_retired_stores() RETURNS SETOF seller.pub_retired_store (store_id bigint)`：已退場（`retired_at` 不為空：第一段清理完成、`StoreRetired` 已發）的店家，不含只是 CLOSED、還可以恢復營業的店；退場不可逆，列永久保留，沒有時間參數。給 im、crm 的讀取過濾；函式會被內聯（沒有 Function Scan）。守門：`TestRetiredStoresAndLockNotRetired`、`TestPubRetiredStoresIsInlined`。
 - `LockNotRetired(ctx, storeID)` 是對應的寫入守門：在呼叫方的 transaction 內以 `FOR KEY SHARE`（`LockStoreKeyShare`）確認店家尚未退場，營運中、關閉中、已關閉都放行，已退場與不存在回 NotFound，沒有 transaction 時回錯誤。不重用 `stint.Lock`（`FOR NO KEY UPDATE`，對 CLOSED 回 NotFound，語意是「寫入需要店家營運中」）。第一段清理的 `RetireDueStores` 是 `FOR UPDATE SKIP LOCKED`，正被守門鎖住的店這一輪被跳過、下一輪再退場（`TestLockNotRetiredSkipsTheStoreInRetireBatch`）。
 - `LockOpen(ctx, storeIDs)`：結帳與 procurement 接受報價的寫入守門。在呼叫方的 transaction 內依（`account_id`、`store_id`）遞增以 `FOR SHARE`（`LockStoreShared`）鎖每一列店家，順序與 `stint.LockAccounts` 一致，再以鎖住後的資料確認每一家此刻營業中（與店卡 OPEN 同一判定），否則回 FAILED_PRECONDITION；沒有 transaction 時回錯誤。用 `FOR SHARE` 是要擋住 `FOR NO KEY UPDATE` 的店家資料寫入（`LockNotRetired` 的 `FOR KEY SHARE` 擋不住）。`TestLockingStoresFollowsTheAccountLockOrder`。
 
-- `seller.pub_review_items(at timestamptz) RETURNS SETOF seller.pub_review_item (kind, item_id, 對象的鍵, store_id, store_name, start_at, due_at)`：`at` 這一刻營運要處理的全部待辦（10 種，都有期限），是 10 支 `review_<種類>(at)` 的 `UNION ALL`，成員、開始與期限的規則只在那些函式。`reviewqueue` 模組讀它排序分頁（`due_at, start_at, kind, item_id` 的 keyset），沒有排序保證；`at` 由呼叫方傳入。`TestPubReviewItemsIsTheUnionOfTheReviewFunctions` 鎖住它等於逐支函式的集合。
+- `seller.pub_review_items(at timestamptz)`：seller 的待辦只有 `KYC_APPLICATION`（`review_kyc_application(at)`）；`reviewqueue` 把它和 `moderation.pub_review_items(at)` 合併排序分頁。治理與處分的待辦見 `backend/docs/modules/moderation/internals.md` §21。
 
-- 10 種待辦各有營運期限（日曆時間，讀取時推導、不另存，規則只在 `seller.review_<種類>(at)`，Go 不寫時長；催辦靠 admin UI 強調與排班輪詢，不推播）：`REPORT_TRIAGE` 待分案（建立起，檢舉人選 `FOOD_SAFETY` 4 小時，其他 72 小時）；`CASE_DECISION` 待決定（從可以決定起算；依案件嚴重度 `CRITICAL` 24 小時、`HIGH` 72 小時、`MEDIUM` 168 小時、`LOW` 336 小時）；`CASE_INQUIRY_OVERDUE` 詢問逾期（賣家期限 `due_at` 起 24 小時）；`AUTHORITY_ORDER` 來函（登記的 `due_at`）；`AUTHORITY_TARGET_NOTICE` 告知被指名者（暫不告知的確認日期起 72 小時）；`MEASURE_APPEAL`、`MEASURE_LIFT_REQUEST`（提出起 168 小時；解除請求僅限措施仍生效中）；`MEASURE_REVIEW` 複審（`review_by` 前 24 小時進入，期限是 `review_by`）；`KYC_APPLICATION` 商家認證（送出、最近一次恢復營業、最近一次停權結束三者最晚者起 168 小時；店家不是營運中或帳號停權時暫停）；`SHARED_BANK_ACCOUNT` 共用銀行帳號（處分的限制在 `effective_restrictions(at)`，別的帳號在處分建立之後才同步同一個 fingerprint，命中的帳號自己沒有生效中的處分、這一對沒有「已檢視」；開始是這一對最早一筆符合條件的 fingerprint 寫入時間，期限 168 小時；命中的定義與處分頁的關聯帳號共用 `seller.measure_identity_hits`，一對一列，多把金鑰不重複，只列出、不自動處分；處置存在 `measure_linked_reviews`，由 `MarkLinkedAccountReviewed` 寫入，冪等；已知限制：處分建立之後，受處分帳號自己新同步的 fingerprint 不進快照，比不到）。時長是起始值，依營運數據校準。
+- `KYC_APPLICATION` 商家認證（送出、最近一次恢復營業、最近一次停權結束三者最晚者起 168 小時；店家不是營運中或帳號停權時暫停）：期限是日曆時間、讀取時推導不另存，規則只在 `seller.review_kyc_application(at)`。
 
 ## 23. 已知限制
 
@@ -48,20 +43,8 @@
 
 - **數字 ID**：`store_id` 是 IDENTITY（BIGINT）。停權事件的 `suspension_id`、通報、認定、措施、限制、請求、KYC 申請與審核、稽核列的 ID 是應用層產生的 UUIDv7。
 
-
-
-- **治理事件沒有訂閱者**：§18 的治理事件還沒有 notification 的訂閱與送達紀錄。解除條件：notification 與資料保存期限搬進單體。
-
 - **KYC 加密金鑰輪替沒有遷移 job**：HMAC 金鑰輪替有 `RehashKYCIdentities`（§13），加密金鑰輪替則要解密後重寫，這支 job 還沒有。解除條件：第一次輪替加密金鑰之前要先有它（沒有資料之前不做）。
-
-- **身分比對的防線邊界**：只擋「同一個身分」，用別人的證件、人頭入駐不在防線內（ADR 後果）。處分建立之後才由被處分帳號新增的申請不在快照裡；被處分的帳號開不了新店，既有申請的核准要求帳號沒有停權，所以不會被核准。核准與「另一個帳號的處分同時寫入」不需要額外的鎖：處分在核准讀取之後才 commit，結果等於「先核准、後處分」，是合法的序列順序，之後的核准都會看到快照。快照從防詐保存表 `account_identity_hashes` 取（2026-10-30 起，取代「只能取到處分當下還沒清理的 KYC」的缺口）：舊 stint 關閉滿 184 天（第二段清理）之後才被處分，它用過的身分仍在快照裡；缺口縮到關店滿 5 年之後才被處分的舊 stint。代價是 blind index 多保存 5 年（沒有明文，條款與告知事項寫明目的與期間，資料最小化的取捨記在 ADR 的修訂）。重新評估的條件：5 年的期限改動（法源核對後）、要開始擋借證件、人頭入駐，或關聯帳號的反查要涵蓋已清理的 stint 時。
 
 - **`SubmitKYC` 的限流只在程序內**：計數在 serve 程序的記憶體內，多個 instance 各自計數。解除條件：單體跑超過一個 instance 之前，換成共用的計數（入口的 IP 限流不是它的補償）。
 
-- **保留的自由文字**：管理員的自由文字理由（措施的 `statement_to_seller` 與內部註記 `governance_notes`、後台刪帳號的 `request_attempts.reason`）是稽核文字，可能夾帶賣家的個資，保留，個資清理不動它們。登入檢舉人的 `reporter_buyer_id` 不隨買家刪除清掉：它是指向買家墓碑列的擬名鍵，買家的個資由 buyer 自己的刪除流程清除，清掉它會讓檢舉人無法查自己的檢舉、也讓去重失效。通報與補充的描述是自由文字，可能含個資，保留：它們是通報的實質內容，後續調查需要。重新評估的條件：隱私政策定稿時，或 notification 與資料保存期限搬進單體時。
-
 - **搜尋是全表掃描**：後台店家清單的店名與電話、KYC 佇列的姓名、公司名稱與統編的 ILIKE 搜尋都沒有索引，上線前的資料量不是問題；超過 1 萬列或 p95 超過 200 ms 時加 pg_trgm GIN（`CARRYOVER.md` 觸發條件表）。
-
-- **詢問沒有賣家端**：回覆只由管理員記下系統外收到的內容（`reply_channel` 只有 `PHONE`、`EMAIL`、`MESSAGING`、`OTHER`），賣家看不到也不能回覆。解除條件：賣家中心的詢問回覆（改成多則回覆時才拆表，觸發是賣家要能補交）與 notification 搬進單體。
-
-- **解除請求不能撤回，也不能由申覆取代**：待處理期間賣家只能等裁定。解除條件：第一個要求撤回的實際案例，或上線後解除請求裁定的中位數超過 7 天（`MEASURE_LIFT_REQUEST` 的期限）。

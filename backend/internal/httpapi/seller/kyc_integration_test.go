@@ -25,6 +25,7 @@ import (
 	httpsellerpkg "github.com/Will413028/hawkr/backend/internal/httpapi/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
@@ -435,12 +436,12 @@ func TestApprovedKYCCannotBeResubmittedAndStoreContactUpdate(t *testing.T) {
 	wantCode(t, err, connect.CodePermissionDenied, "SELLER_SUSPENDED")
 }
 
-func (f *fixture) suspendStore(t *testing.T, storeID int64) seller.Measure {
+func (f *fixture) suspendStore(t *testing.T, storeID int64) moderation.Measure {
 	t.Helper()
 	review := time.Now().Add(7 * 24 * time.Hour)
-	res, err := f.module.CreateMeasure(context.Background(), seller.CreateMeasureInput{
-		AdminID: 1, StoreID: storeID, Kind: seller.MeasureSuspension, StatementToSeller: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review,
-		Risk: &seller.RiskBasis{Ground: seller.RiskFraud},
+	res, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{
+		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureSuspension, StatementToSeller: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review,
+		Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -448,17 +449,17 @@ func (f *fixture) suspendStore(t *testing.T, storeID int64) seller.Measure {
 	return res.Measure
 }
 
-func (f *fixture) createMeasure(t *testing.T, kind seller.MeasureKind) string {
+func (f *fixture) createMeasure(t *testing.T, kind moderation.MeasureKind) string {
 	t.Helper()
-	in := seller.CreateMeasureInput{
+	in := moderation.CreateMeasureInput{
 		AdminID: 1, StoreID: f.storeID(t), Kind: kind, StatementToSeller: "商品說明不實", Note: "內部紀錄",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.MisleadingInfo, Severity: seller.SeverityLow}},
+		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.MisleadingInfo, Severity: moderation.SeverityLow}},
 	}
-	if kind == seller.MeasureSuspension {
+	if kind == moderation.MeasureSuspension {
 		ends := time.Now().Add(7 * 24 * time.Hour)
 		in.EndsAt = &ends
 	}
-	res, err := f.module.CreateMeasure(context.Background(), in)
+	res, err := f.moderation.CreateMeasure(context.Background(), in)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -470,7 +471,7 @@ func TestAnAccountWithNoOpenStoreCanListGetAndAppealItsOwnMeasures(t *testing.T)
 	f := setup(t)
 	ctx := context.Background()
 	f.applyComplete(t, f.app)
-	id := f.createMeasure(t, seller.MeasureWarning)
+	id := f.createMeasure(t, moderation.MeasureWarning)
 	storeID := f.storeID(t)
 	if _, err := f.app.CloseMyStore(ctx, connect.NewRequest(&pb.CloseMyStoreRequest{})); err != nil {
 		t.Fatal(err)
@@ -539,7 +540,7 @@ func TestASuspendedSellerCanStillAppeal(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	created := f.apply(t)
-	id := f.createMeasure(t, seller.MeasureSuspension)
+	id := f.createMeasure(t, moderation.MeasureSuspension)
 	_, err := f.app.UpdateMyStore(ctx, connect.NewRequest(&pb.UpdateMyStoreRequest{RequestId: uuid.New().String(),
 		Store: &pb.Store{StoreName: "x", Etag: created.GetEtag()}, UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"store_name"}},
 	}))
@@ -566,7 +567,7 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	f.applyComplete(t, f.app)
-	id := f.createMeasure(t, seller.MeasureSuspension)
+	id := f.createMeasure(t, moderation.MeasureSuspension)
 	measureID, err := uuid.Parse(id)
 	if err != nil {
 		t.Fatal(err)
@@ -593,11 +594,11 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 	}
 
 	statement := "管理員改過的理由"
-	admin0, err := f.module.Measure(ctx, measureID)
+	admin0, err := f.moderation.Measure(ctx, measureID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.module.UpdateMeasure(ctx, seller.UpdateMeasureInput{MeasureID: measureID, AdminID: 1, ExpectedVersion: admin0.Version, StatementToSeller: &statement}); err != nil {
+	if _, err := f.moderation.UpdateMeasure(ctx, moderation.UpdateMeasureInput{MeasureID: measureID, AdminID: 1, ExpectedVersion: admin0.Version, StatementToSeller: &statement}); err != nil {
 		t.Fatal(err)
 	}
 	if got := read(); got.GetEtag() == first.GetEtag() || got.GetStatement() != statement {
@@ -620,7 +621,7 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 		t.Fatal("申訴重送不能寫入")
 	}
 
-	gov := httpsellerpkg.NewTestGovernance(t, f.module)
+	gov := httpsellerpkg.NewTestGovernance(t, f.moderation)
 	admin := rpc.WithPrincipal(ctx, identity.Principal{Kind: identity.PrincipalAdmin, ID: 1})
 	decide := func(etag string) (*connect.Response[adminpb.DecideAppealResponse], error) {
 		return gov.DecideAppeal(admin, connect.NewRequest(&adminpb.DecideAppealRequest{
@@ -629,13 +630,13 @@ func TestAppealAndGovernanceCommandsCarryTheMeasureEtag(t *testing.T) {
 	}
 	_, err = decide("")
 	wantKind(t, err, apperr.KindInvalidInput)
-	stored, err := f.module.Measure(ctx, measureID)
+	stored, err := f.moderation.Measure(ctx, measureID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	staleAdmin := rpc.Etag(stored.Version)
 	shorter := stored.EndsAt.Add(-24 * time.Hour)
-	if _, err := f.module.UpdateMeasure(ctx, seller.UpdateMeasureInput{MeasureID: measureID, AdminID: 1, ExpectedVersion: stored.Version, ChangeEndsAt: true, EndsAt: &shorter}); err != nil {
+	if _, err := f.moderation.UpdateMeasure(ctx, moderation.UpdateMeasureInput{MeasureID: measureID, AdminID: 1, ExpectedVersion: stored.Version, ChangeEndsAt: true, EndsAt: &shorter}); err != nil {
 		t.Fatal(err)
 	}
 	_, err = decide(staleAdmin)
@@ -969,14 +970,14 @@ func TestSuspendedFlagCapabilityAndAdminListChangeTogetherOnEndAndRevoke(t *test
 	if got := observe(); got != [4]bool{} {
 		t.Fatalf("尚未停權：%v", got)
 	}
-	for name, release := range map[string]func(seller.Measure){
-		"end": func(m seller.Measure) {
-			if _, err := f.module.EndMeasure(ctx, seller.EndMeasureInput{MeasureID: m.ID, AdminID: 1, ExpectedVersion: m.Version}); err != nil {
+	for name, release := range map[string]func(moderation.Measure){
+		"end": func(m moderation.Measure) {
+			if _, err := f.moderation.EndMeasure(ctx, moderation.EndMeasureInput{MeasureID: m.ID, AdminID: 1, ExpectedVersion: m.Version}); err != nil {
 				t.Fatal(err)
 			}
 		},
-		"revoke": func(m seller.Measure) {
-			if _, err := f.module.RevokeMeasure(ctx, seller.RevokeMeasureInput{MeasureID: m.ID, AdminID: 1, ExpectedVersion: m.Version, Reason: seller.RevokeAdminCorrection}); err != nil {
+		"revoke": func(m moderation.Measure) {
+			if _, err := f.moderation.RevokeMeasure(ctx, moderation.RevokeMeasureInput{MeasureID: m.ID, AdminID: 1, ExpectedVersion: m.Version, Reason: moderation.RevokeAdminCorrection}); err != nil {
 				t.Fatal(err)
 			}
 		},

@@ -8,9 +8,10 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
+
 	"github.com/riverqueue/river"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
@@ -24,13 +25,13 @@ type Owner interface {
 
 type Decisions interface {
 	LockRepostParties(context.Context, int64, contentmatch.Candidate) (bool, error)
-	AssessRepostInTx(context.Context, seller.AssessRepostInput) (seller.AssessRepostResult, error)
+	AssessRepostInTx(context.Context, sanction.AssessRepostInput) (sanction.AssessRepostResult, error)
 }
 
 type Deps struct {
-	DB     *db.DB
-	Owners map[contentkind.Kind]Owner
-	Seller Decisions
+	DB       *db.DB
+	Owners   map[contentkind.Kind]Owner
+	Measures Decisions
 }
 
 type Service struct{ d Deps }
@@ -52,7 +53,7 @@ func (s *Service) Screen(ctx context.Context, args Args) error {
 		return err
 	}
 	err = s.d.DB.InTx(ctx, func(ctx context.Context) error {
-		enforced, err := s.d.Seller.LockRepostParties(ctx, hit.StoreID, hit.Candidate)
+		enforced, err := s.d.Measures.LockRepostParties(ctx, hit.StoreID, hit.Candidate)
 		if err != nil {
 			return err
 		}
@@ -66,14 +67,14 @@ func (s *Service) Screen(ctx context.Context, args Args) error {
 		if !current {
 			return errNoDecision
 		}
-		result, err := s.d.Seller.AssessRepostInTx(ctx, seller.AssessRepostInput{
+		result, err := s.d.Measures.AssessRepostInTx(ctx, sanction.AssessRepostInput{
 			StoreID: hit.StoreID, Content: contentkind.ContentRef{Kind: args.ContentKind, ID: args.ContentID}, EvidenceRef: &evidence,
 			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard,
 		})
 		if err != nil {
 			return err
 		}
-		if result.Action == seller.AssessActionNone {
+		if result.Action == sanction.AssessActionNone {
 			return errNoDecision
 		}
 		return nil

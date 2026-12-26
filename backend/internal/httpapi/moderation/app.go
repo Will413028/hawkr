@@ -35,7 +35,7 @@ type Reports interface {
 
 type StoreReports interface {
 	CurrentStore(ctx context.Context, accountID int64) (sellermod.Store, error)
-	BuyerReports(ctx context.Context, in sellermod.BuyerReportListInput) (sellermod.ReportPage, error)
+	BuyerReports(ctx context.Context, in moderation.BuyerReportListInput) (moderation.StoreReportPage, error)
 }
 
 type Buyers interface {
@@ -165,14 +165,14 @@ func chatMessageNotFound(ctx context.Context) error {
 
 const (
 	defaultPageSize int32 = 20
-	maxPageSize           = min(moderation.MyReportsMaxPageSize, sellermod.ReportMaxPageSize)
+	maxPageSize           = min(moderation.MyReportsMaxPageSize, moderation.ReportMaxPageSize)
 )
 
 type myReportsCursor struct {
-	Community     *moderation.ReportCursor `json:"c,omitempty"`
-	CommunityDone bool                     `json:"cd,omitempty"`
-	Store         *sellermod.ReportCursor  `json:"s,omitempty"`
-	StoreDone     bool                     `json:"sd,omitempty"`
+	Community     *moderation.ReportCursor      `json:"c,omitempty"`
+	CommunityDone bool                          `json:"cd,omitempty"`
+	Store         *moderation.StoreReportCursor `json:"s,omitempty"`
+	StoreDone     bool                          `json:"sd,omitempty"`
 }
 
 func (c myReportsCursor) Valid() bool {
@@ -184,7 +184,7 @@ type mergedReport struct {
 	createdAt time.Time
 	store     bool
 	community moderation.ReportItem
-	storeItem sellermod.Report
+	storeItem moderation.StoreReport
 }
 
 func (m mergedReport) before(o mergedReport) bool {
@@ -217,9 +217,9 @@ func (h *App) ListMyReports(ctx context.Context, req *connect.Request[pb.ListMyR
 			return nil, err
 		}
 	}
-	var stores sellermod.ReportPage
+	var stores moderation.StoreReportPage
 	if !cur.StoreDone {
-		if stores, err = h.stores.BuyerReports(ctx, sellermod.BuyerReportListInput{BuyerID: buyerID, PageSize: size, After: cur.Store}); err != nil {
+		if stores, err = h.stores.BuyerReports(ctx, moderation.BuyerReportListInput{BuyerID: buyerID, PageSize: size, After: cur.Store}); err != nil {
 			return nil, err
 		}
 	}
@@ -248,7 +248,7 @@ func (h *App) ListMyReports(ctx context.Context, req *connect.Request[pb.ListMyR
 	for i, m := range all {
 		if m.store {
 			emittedStore++
-			next.Store = &sellermod.ReportCursor{CreatedAt: m.storeItem.CreatedAt, ID: m.storeItem.ID}
+			next.Store = &moderation.StoreReportCursor{CreatedAt: m.storeItem.CreatedAt, ID: m.storeItem.ID}
 			out.Reports[i] = storeItemPB(m.storeItem)
 			continue
 		}
@@ -293,7 +293,7 @@ func communityItemPB(it moderation.ReportItem) *pb.MyReportItem {
 	return item
 }
 
-func storeItemPB(r sellermod.Report) *pb.MyReportItem {
+func storeItemPB(r moderation.StoreReport) *pb.MyReportItem {
 	store := httpseller.ToStoreReport(r)
 	return &pb.MyReportItem{
 		Id: store.GetId(), Category: store.GetCategory(), Description: store.GetDescription(),

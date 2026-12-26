@@ -5,6 +5,7 @@ package seller_test
 import (
 	"context"
 	"encoding/json"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"slices"
 	"strings"
 	"testing"
@@ -14,9 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
-func anIssue() []KYCIssue {
-	return []KYCIssue{{Field: "product_type", Code: IssueOther, Message: "請確認商品類型"}}
-}
+func anIssue() []KYCIssue { return sellerfixture.AnIssue() }
 
 func issueOn(field string, code KYCIssueCode) KYCIssue {
 	return KYCIssue{Field: field, Code: code, Message: "請處理 " + field}
@@ -48,7 +47,7 @@ func (f *fixture) outstanding(t *testing.T, accountID int64) []string {
 
 func (f *fixture) reject(t *testing.T, a KYCApplication, issues ...KYCIssue) KYCAdminApplication {
 	t.Helper()
-	rej, err := f.module.RejectKYC(context.Background(), RejectKYCInput{ApplicationID: a.ID, ExpectedVersion: a.Version, AdminID: 9, Reason: "請補件", Issues: issues})
+	rej, err := sellerfixture.Reject(f.module, a, issues...)
 	must(t, err)
 	return rej
 }

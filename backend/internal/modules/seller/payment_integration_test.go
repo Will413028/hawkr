@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"slices"
 	"testing"
 
@@ -19,7 +20,7 @@ import (
 const kindPaymentEnsure = "payment.account_ensure"
 
 var (
-	enabledSnapshot     = payment.Snapshot{Transfers: payment.CapabilityActive, PayoutsActive: true}
+	enabledSnapshot     = sellerfixture.EnabledSnapshot
 	needsSellerSnapshot = payment.Snapshot{Transfers: payment.CapabilityRestricted, Details: []payment.StatusDetail{{Resolution: payment.ResolutionSellerAction, Reason: "routine_onboarding"}}}
 	rejectedSnapshot    = payment.Snapshot{Transfers: payment.CapabilityRejected, Details: []payment.StatusDetail{{Resolution: payment.ResolutionPlatformAction, Reason: "rejected.fraud"}}}
 )
@@ -67,18 +68,7 @@ func (f *fixture) ensureAccount(t *testing.T, storeID int64) string {
 
 func (f *fixture) setPayment(t *testing.T, storeID int64, s payment.Snapshot) {
 	t.Helper()
-	external := ""
-	if a := f.paymentAccount(t, storeID); a.ExternalAccountID != nil {
-		external = *a.ExternalAccountID
-	} else {
-		external = f.ensureAccount(t, storeID)
-	}
-	f.payment.Set(external, s)
-	again, err := f.payments.SyncAccount(context.Background(), storeID)
-	must(t, err)
-	if again {
-		t.Fatalf("沒有事件卻要求再跑一輪")
-	}
+	sellerfixture.SetPayment(t, f.payments, f.payment, storeID, s)
 }
 
 func (f *fixture) setContactEmails(t *testing.T, accountID int64, verified, selfEntered *string) {

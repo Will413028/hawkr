@@ -14,6 +14,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
@@ -22,21 +23,21 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func measureFixture() model.Measure {
+func measureFixture() moderation.Measure {
 	decision := "理由不足"
 	at := time.Date(2026, 10, 3, 0, 0, 0, 0, time.UTC)
 	end := at.Add(72 * time.Hour)
 	ground := model.RiskFraud
-	return model.Measure{
-		ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000002"), AccountID: 7, StoreID: 11, Kind: model.MeasureSuspension, Basis: model.BasisRisk,
-		RiskGround: &ground, ReviewBy: &end, Status: model.MeasureStatusEnforced, Version: 9, CurrentRevision: 2, Creator: model.MeasureActor{AdminID: int64Ptr(7771)}, CreatedAt: at, StartsAt: at,
-		StatementToSeller: "商品說明不實", EndsAt: &end, State: model.StateActive,
-		Findings: []model.Violation{{ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000003"), Category: policy.MisleadingInfo, Severity: model.SeverityMedium, CreatedByAdminID: 7772, CreatedAt: at}},
-		Requests: []model.MeasureRequest{{
-			ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000004"), Kind: model.RequestKindAppeal, State: model.RequestRejected, Reason: "我沒有",
-			SubmittedAt: at, DecisionReason: &decision, DecidedAt: &at, Decider: &model.MeasureActor{AdminID: int64Ptr(7773)},
+	return moderation.Measure{
+		ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000002"), AccountID: 7, StoreID: 11, Kind: moderation.MeasureSuspension, Basis: moderation.BasisRisk,
+		RiskGround: &ground, ReviewBy: &end, Status: moderation.MeasureStatusEnforced, Version: 9, CurrentRevision: 2, Creator: moderation.MeasureActor{AdminID: int64Ptr(7771)}, CreatedAt: at, StartsAt: at,
+		StatementToSeller: "商品說明不實", EndsAt: &end, State: moderation.StateActive,
+		Findings: []moderation.Violation{{ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000003"), Category: policy.MisleadingInfo, Severity: moderation.SeverityMedium, CreatedByAdminID: 7772, CreatedAt: at}},
+		Requests: []moderation.MeasureRequest{{
+			ID: uuid.MustParse("0192f1c0-0000-7000-8000-000000000004"), Kind: moderation.RequestKindAppeal, State: moderation.RequestRejected, Reason: "我沒有",
+			SubmittedAt: at, DecisionReason: &decision, DecidedAt: &at, Decider: &moderation.MeasureActor{AdminID: int64Ptr(7773)},
 		}},
-		Revisions: []model.MeasureRevision{{Revision: 1, StatementToSeller: "舊的理由不可外流", Author: model.MeasureActor{AdminID: int64Ptr(7774)}, CreatedAt: at}},
+		Revisions: []moderation.MeasureRevision{{Revision: 1, StatementToSeller: "舊的理由不可外流", Author: moderation.MeasureActor{AdminID: int64Ptr(7774)}, CreatedAt: at}},
 	}
 }
 
@@ -64,11 +65,11 @@ func TestMeasureCanAppealIsTheModulesSharedRule(t *testing.T) {
 	base.Requests = nil
 	appealed := measureFixture()
 	revoked := base
-	revoked.Status, revoked.State = model.MeasureStatusRevoked, model.StateRevoked
+	revoked.Status, revoked.State = moderation.MeasureStatusRevoked, moderation.StateRevoked
 	ended := base
-	ended.State = model.StateEnded
+	ended.State = moderation.StateEnded
 	for name, tc := range map[string]struct {
-		m    model.Measure
+		m    moderation.Measure
 		want bool
 	}{"active": {base, true}, "ended": {ended, true}, "appealed": {appealed, false}, "revoked": {revoked, false}} {
 		if got := toMeasure(uitext.ZhTW, tc.m).GetCanAppeal(); got != tc.want {
@@ -87,7 +88,7 @@ func TestMeasureResponseCarriesThePeriod(t *testing.T) {
 	if period = toMeasure(uitext.ZhTW, m).GetPeriod(); period.GetStartTime() == nil || period.GetEndTime() != nil {
 		t.Fatalf("沒有固定期間：%v", period)
 	}
-	m.Kind = model.MeasureWarning
+	m.Kind = moderation.MeasureWarning
 	if toMeasure(uitext.ZhTW, m).GetPeriod() != nil {
 		t.Fatal("警告沒有期間")
 	}
@@ -106,12 +107,12 @@ func TestSellerMeasureOutputsCascadeRoots(t *testing.T) {
 
 func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	v := measureFixture()
-	m := &kycModule{measure: v, listOut: model.MeasurePage{Items: []model.Measure{v}, Next: &model.MeasureCursor{SortAt: v.CreatedAt, ID: v.ID}}}
+	m := &kycModule{measure: v, listOut: moderation.MeasurePage{Items: []moderation.Measure{v}, Next: &moderation.MeasureCursor{SortAt: v.CreatedAt, ID: v.ID}}}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	ctx := accountContext(7)
 	list, err := h.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{PageSize: 5, State: pb.MeasureState_MEASURE_STATE_ACTIVE}))
 	if err != nil || len(list.Msg.GetMeasures()) != 1 || m.listIn.AccountID != 7 || m.listIn.PageSize != 5 || list.Msg.GetNextPageToken() == "" ||
-		m.listIn.State == nil || *m.listIn.State != model.StateActive {
+		m.listIn.State == nil || *m.listIn.State != moderation.StateActive {
 		t.Fatalf("resp=%v err=%v input=%+v", list, err, m.listIn)
 	}
 	next := &pb.ListMyMeasuresRequest{PageToken: list.Msg.GetNextPageToken(), State: pb.MeasureState_MEASURE_STATE_ACTIVE}
@@ -125,7 +126,7 @@ func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 		t.Fatal("換了篩選仍接受上一組的 page token")
 	}
 	scope := rpc.PageScope(rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure, pb.MeasureState_MEASURE_STATE_UNSPECIFIED.String()), 7)
-	if _, err := h.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{PageToken: rpc.TokenFor(scope, model.MeasureCursor{})})); err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") {
+	if _, err := h.ListMyMeasures(ctx, connect.NewRequest(&pb.ListMyMeasuresRequest{PageToken: rpc.TokenFor(scope, moderation.MeasureCursor{})})); err == nil || !strings.HasPrefix(err.Error(), "invalid_argument") {
 		t.Fatalf("內容不合法的 page token：err=%v", err)
 	}
 	if _, err := h.GetMyMeasure(ctx, connect.NewRequest(&pb.GetMyMeasureRequest{MeasureId: v.ID.String()})); err != nil || m.getAccount != 7 || m.getID != v.ID {
@@ -134,7 +135,7 @@ func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 	if _, err := h.SubmitAppeal(ctx, connect.NewRequest(&pb.SubmitAppealRequest{MeasureId: v.ID.String(), Etag: "3", Reason: "我沒有", EvidenceStagedTokens: []string{"t1"}})); err != nil {
 		t.Fatal(err)
 	}
-	if want := (model.SubmitAppealInput{AccountID: 7, MeasureID: v.ID, ExpectedVersion: 3, Reason: "我沒有", EvidenceTokens: []string{"t1"}}); !reflect.DeepEqual(m.appealIn, want) {
+	if want := (moderation.SubmitAppealInput{AccountID: 7, MeasureID: v.ID, ExpectedVersion: 3, Reason: "我沒有", EvidenceTokens: []string{"t1"}}); !reflect.DeepEqual(m.appealIn, want) {
 		t.Fatalf("input=%+v", m.appealIn)
 	}
 }
@@ -142,17 +143,17 @@ func TestMeasureMethodsScopeByTheCallingAccount(t *testing.T) {
 func TestRequestRemediationAndTheRemediationFieldsOfTheMeasure(t *testing.T) {
 	v := measureFixture()
 	read := v.CreatedAt.Add(time.Hour)
-	rejected := func(n int, at time.Time, kind model.RequestKind) model.MeasureRequest {
+	rejected := func(n int, at time.Time, kind moderation.RequestKind) moderation.MeasureRequest {
 		reason := "不足"
-		return model.MeasureRequest{ID: measureTestID(n), Kind: kind, State: model.RequestRejected, Reason: "r", SubmittedAt: at, DecisionReason: &reason, DecidedAt: &at, Decider: &model.MeasureActor{AdminID: int64Ptr(7775)}}
+		return moderation.MeasureRequest{ID: measureTestID(n), Kind: kind, State: moderation.RequestRejected, Reason: "r", SubmittedAt: at, DecisionReason: &reason, DecidedAt: &at, Decider: &moderation.MeasureActor{AdminID: int64Ptr(7775)}}
 	}
-	closeCause := model.CloseCauseEnded
+	closeCause := moderation.CloseCauseEnded
 	v.ReadAt = read
-	v.Requests = []model.MeasureRequest{
-		{ID: measureTestID(10), Kind: model.RequestKindRemediation, State: model.RequestClosed, Reason: "c", SubmittedAt: read, DecidedAt: &read, CloseCause: &closeCause},
-		rejected(11, read.Add(-time.Minute), model.RequestKindRemediation),
-		rejected(12, read.Add(-2*time.Minute), model.RequestKindAppeal),
-		rejected(13, read.Add(-3*time.Minute), model.RequestKindRemediation),
+	v.Requests = []moderation.MeasureRequest{
+		{ID: measureTestID(10), Kind: moderation.RequestKindRemediation, State: moderation.RequestClosed, Reason: "c", SubmittedAt: read, DecidedAt: &read, CloseCause: &closeCause},
+		rejected(11, read.Add(-time.Minute), moderation.RequestKindRemediation),
+		rejected(12, read.Add(-2*time.Minute), moderation.RequestKindAppeal),
+		rejected(13, read.Add(-3*time.Minute), moderation.RequestKindRemediation),
 	}
 	out := toMeasure(uitext.ZhTW, v)
 	if got := out.GetRequests(); len(got) != 4 || got[0].GetCloseCause() != pb.MeasureRequestCloseCause_MEASURE_REQUEST_CLOSE_CAUSE_ENDED ||
@@ -178,7 +179,7 @@ func TestRequestRemediationAndTheRemediationFieldsOfTheMeasure(t *testing.T) {
 	if !out.GetCanRequestRemediation() || out.GetNextRemediationTime() != nil || out.GetRejectionCooldown() != nil || len(out.GetRequests()) != 0 || len(out.GetRemediationUnavailabilities()) != 0 {
 		t.Fatalf("沒有請求：%v", out)
 	}
-	v.Basis = model.BasisViolation
+	v.Basis = moderation.BasisViolation
 	if out = toMeasure(uitext.ZhTW, v); out.GetCanRequestRemediation() {
 		t.Fatal("違規依據沒有補正")
 	}
@@ -188,10 +189,10 @@ func TestRequestRemediationAndTheRemediationFieldsOfTheMeasure(t *testing.T) {
 	if _, err := h.RequestRemediation(accountContext(7), connect.NewRequest(&pb.RequestRemediationRequest{MeasureId: v.ID.String(), Etag: "2", Reason: "已改善", EvidenceStagedTokens: []string{"t1"}})); err != nil {
 		t.Fatal(err)
 	}
-	if want := (model.RequestRemediationInput{AccountID: 7, MeasureID: v.ID, ExpectedVersion: 2, Reason: "已改善", EvidenceTokens: []string{"t1"}}); !reflect.DeepEqual(m.remedyIn, want) {
+	if want := (moderation.RequestRemediationInput{AccountID: 7, MeasureID: v.ID, ExpectedVersion: 2, Reason: "已改善", EvidenceTokens: []string{"t1"}}); !reflect.DeepEqual(m.remedyIn, want) {
 		t.Fatalf("input=%+v", m.remedyIn)
 	}
-	m.remedyIn = model.RequestRemediationInput{}
+	m.remedyIn = moderation.RequestRemediationInput{}
 	_, err := h.RequestRemediation(accountContext(7), connect.NewRequest(&pb.RequestRemediationRequest{MeasureId: v.ID.String(), Reason: "x"}))
 	if apperr.KindOf(err) != apperr.KindInvalidInput || m.remedyIn.MeasureID != uuid.Nil() {
 		t.Fatalf("沒有 etag：err=%v input=%+v", err, m.remedyIn)
@@ -249,7 +250,7 @@ func TestMeasureMethodsRejectMalformedIDsAndMissingPrincipals(t *testing.T) {
 func int64Ptr(v int64) *int64 { return &v }
 
 func TestSellerTerminationCarriesGroundDeadlineAndAppealReasons(t *testing.T) {
-	m := terminationFixture(model.GroundNotice, model.BasisContract)
+	m := terminationFixture(model.GroundNotice, moderation.BasisContract)
 	source := uuid.NewV7()
 	m.DerivedFromMeasureID = &source
 	out := toMeasure(uitext.ZhTW, m)
@@ -257,7 +258,7 @@ func TestSellerTerminationCarriesGroundDeadlineAndAppealReasons(t *testing.T) {
 		out.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_NOTICE || !out.GetCanAppeal() || len(out.GetAppealUnavailabilities()) != 0 {
 		t.Fatalf("out=%v", out)
 	}
-	deadline := m.StartsAt.Add(model.AppealWindow)
+	deadline := m.StartsAt.Add(moderation.AppealWindow)
 	if !out.GetPeriod().GetStartTime().AsTime().Equal(m.StartsAt) || !out.GetAppealDeadlineTime().AsTime().Equal(deadline) {
 		t.Fatalf("period=%v deadline=%v", out.GetPeriod(), out.GetAppealDeadlineTime())
 	}
@@ -270,7 +271,7 @@ func TestSellerTerminationCarriesGroundDeadlineAndAppealReasons(t *testing.T) {
 		us[0].GetMessage().GetMessage() != "終止合作的申覆期限已過" || us[0].GetMessage().GetLocale() != "zh-TW" {
 		t.Fatalf("期限那一刻：%v", out)
 	}
-	m.Status, m.State = model.MeasureStatusRevoked, model.StateRevoked
+	m.Status, m.State = moderation.MeasureStatusRevoked, moderation.StateRevoked
 	us := toMeasure(uitext.ZhTW, m).GetAppealUnavailabilities()
 	if len(us) != 2 || us[0].GetReason() != pb.AppealUnavailableReason_APPEAL_UNAVAILABLE_REASON_REVOKED || us[0].GetMessage().GetMessage() != "這筆措施已撤銷，不需要申覆" ||
 		us[1].GetReason() != pb.AppealUnavailableReason_APPEAL_UNAVAILABLE_REASON_APPEAL_WINDOW_ENDED {
@@ -297,8 +298,8 @@ func containsAdminID(text string) bool {
 func TestMeasureResponseCarriesTheTakedownContents(t *testing.T) {
 	m := measureFixture()
 	post, comment := uuid.MustParse("0192f1c0-0000-7000-8000-0000000000a1"), uuid.MustParse("0192f1c0-0000-7000-8000-0000000000a2")
-	m.Kind = model.MeasureContentTakedown
-	m.Contents = []model.MeasureContent{
+	m.Kind = moderation.MeasureContentTakedown
+	m.Contents = []moderation.MeasureContent{
 		{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: post}},
 		{ContentRef: contentkind.ContentRef{Kind: contentkind.Comment, ID: comment}},
 	}

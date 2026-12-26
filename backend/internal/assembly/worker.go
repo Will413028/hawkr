@@ -12,13 +12,19 @@ type WorkerResources struct {
 
 type Worker struct {
 	Moderation  *moderation.Retention
+	Sanctions   *moderation.Sanctions
 	Procurement *procurement.Module
 	Repost      *moderation.Repost
 }
 
 func NewWorker(m *Modules, r WorkerResources) *Worker {
+	sanctions := moderation.NewSanctions(moderation.SanctionsDeps{
+		Jobs: m.Jobs, DB: m.DB, Events: m.Bus, Social: m.Social, Review: m.Review, IM: m.IM, Seller: m.Seller, Catalog: m.Catalog, Identity: m.Identity,
+		Media: m.Media, Payment: m.Payment, Calendar: m.Calendar, ContentMatch: m.ContentMatch, Audit: m.Audit, Now: m.Now, Logger: m.Logger,
+	})
 	return &Worker{
-		Repost:     moderation.NewRepost(moderation.RepostDeps{DB: m.DB, Catalog: m.Catalog, Social: m.Social, Seller: m.Seller}),
+		Sanctions:  sanctions,
+		Repost:     moderation.NewRepost(moderation.RepostDeps{DB: m.DB, Catalog: m.Catalog, Social: m.Social, Sanctions: sanctions}),
 		Moderation: moderation.NewRetention(moderation.RetentionDeps{DB: m.DB, Jobs: m.Jobs, Buyer: m.Buyer, Seller: m.Seller, Now: m.Now, Logger: m.Logger}),
 		Procurement: procurement.NewWorker(procurement.WorkerDeps{
 			DB: m.DB, Now: m.Now, Logger: m.Logger, Events: m.Bus, Jobs: m.Jobs, Sellers: m.Seller, Orders: m.Ordering, Entitlements: m.Buyer, Media: m.Media, Catalog: m.Catalog, LLM: r.ProcurementModel,

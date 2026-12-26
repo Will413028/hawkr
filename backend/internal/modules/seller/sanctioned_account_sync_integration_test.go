@@ -29,10 +29,10 @@ func TestSuspendedAccountStillRecordsANewFingerprintOnSync(t *testing.T) {
 	snap := enabledSnapshot
 	snap.BankFingerprints = []string{fpShared, fpOther}
 	f.setPayment(t, s.StoreID, snap)
-	if got := f.bankFingerprintRowsAfter(t, s.StoreID, m.CreatedAt); got == 0 {
+	if got := f.bankFingerprintRowsAfter(t, s.StoreID, m.StartsAt); got == 0 {
 		t.Fatalf("停權生效中同步新的 fingerprint 沒有寫入任何列")
 	}
-	if got, want := f.fingerprintRows(t, s.StoreID)-before, f.bankFingerprintRowsAfter(t, s.StoreID, m.CreatedAt); got != want {
+	if got, want := f.fingerprintRows(t, s.StoreID)-before, f.bankFingerprintRowsAfter(t, s.StoreID, m.StartsAt); got != want {
 		t.Fatalf("新增的列=%d，處分之後寫入的列=%d，兩者應一致（舊列不變）", got, want)
 	}
 }
@@ -53,10 +53,10 @@ func TestTerminatedAccountStillRecordsANewFingerprintOnSync(t *testing.T) {
 	snap := enabledSnapshot
 	snap.BankFingerprints = []string{fpShared, fpOther}
 	f.setPayment(t, s.StoreID, snap)
-	if got := f.bankFingerprintRowsAfter(t, s.StoreID, m.CreatedAt); got == 0 {
+	if got := f.bankFingerprintRowsAfter(t, s.StoreID, m.StartsAt); got == 0 {
 		t.Fatalf("終止生效之後同步新的 fingerprint 沒有寫入任何列")
 	}
-	if got, want := f.fingerprintRows(t, s.StoreID)-before, f.bankFingerprintRowsAfter(t, s.StoreID, m.CreatedAt); got != want {
+	if got, want := f.fingerprintRows(t, s.StoreID)-before, f.bankFingerprintRowsAfter(t, s.StoreID, m.StartsAt); got != want {
 		t.Fatalf("新增的列=%d，處分之後寫入的列=%d，兩者應一致（舊列不變）", got, want)
 	}
 }

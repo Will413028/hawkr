@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
@@ -86,11 +87,11 @@ func TestSetIdentityBusinessHeaders(t *testing.T) {
 }
 
 func riskMeasure(ground seller.RiskGround) seller.EffectiveRestriction {
-	return seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: seller.BasisRisk, RiskGround: &ground}
+	return seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: moderation.BasisRisk, RiskGround: &ground}
 }
 
 func violationMeasure() seller.EffectiveRestriction {
-	return seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: seller.BasisViolation}
+	return seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: moderation.BasisViolation}
 }
 
 func suspendedByRisk(ground seller.RiskGround) seller.Store {

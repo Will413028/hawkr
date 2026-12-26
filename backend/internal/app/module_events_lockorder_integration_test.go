@@ -59,8 +59,9 @@ FROM generate_series(date_trunc('year', $1::date)::date, (date_trunc('year', $1:
 ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
-	subscribeAppEvents(m, serve.Moderation.Retention())
-	repost := moderation.NewRepost(moderation.RepostDeps{DB: d, Catalog: m.Catalog, Social: m.Social, Seller: m.Seller})
+	subscribeAppEvents(m, serve.Moderation.Retention(), serve.Moderation.Sanctions())
+	sanctioning := serve.Moderation
+	repost := moderation.NewRepost(moderation.RepostDeps{DB: d, Catalog: m.Catalog, Social: m.Social, Sanctions: serve.Moderation.Sanctions()})
 
 	buyerAccount := lifecycleAccount(t, ctx, accounts, "buyer-lock-order")
 	buyerProfile, err := buyers.Profile(ctx, buyerAccount)
@@ -142,40 +143,40 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		t.Fatal(err)
 	}
 	reviewBy := time.Now().Add(24 * time.Hour)
-	suspended, err := sellers.CreateMeasure(ctx, seller.CreateMeasureInput{
-		AdminID: 1, StoreID: store.StoreID, Kind: seller.MeasureSuspension, StatementToSeller: "風險措施", Note: "測試",
-		ReviewBy: &reviewBy, Risk: &seller.RiskBasis{Ground: seller.RiskFraud},
+	suspended, err := sanctioning.CreateMeasure(ctx, moderation.CreateMeasureInput{
+		AdminID: 1, StoreID: store.StoreID, Kind: moderation.MeasureSuspension, StatementToSeller: "風險措施", Note: "測試",
+		ReviewBy: &reviewBy, Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sellers.RevokeMeasure(ctx, seller.RevokeMeasureInput{
-		MeasureID: suspended.Measure.ID, AdminID: 1, ExpectedVersion: suspended.Measure.Version, Reason: seller.RevokeAdminCorrection,
+	if _, err := sanctioning.RevokeMeasure(ctx, moderation.RevokeMeasureInput{
+		MeasureID: suspended.Measure.ID, AdminID: 1, ExpectedVersion: suspended.Measure.Version, Reason: moderation.RevokeAdminCorrection,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	takedown, err := sellers.CreateMeasure(ctx, seller.CreateMeasureInput{
-		AdminID: 1, StoreID: store.StoreID, Kind: seller.MeasureContentTakedown, StatementToSeller: "內容處置", Note: "測試",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: post.ID}}}},
+	takedown, err := sanctioning.CreateMeasure(ctx, moderation.CreateMeasureInput{
+		AdminID: 1, StoreID: store.StoreID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "內容處置", Note: "測試",
+		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Spam, Severity: moderation.SeverityLow}},
+		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: post.ID}}}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sellers.RevokeMeasure(ctx, seller.RevokeMeasureInput{
-		MeasureID: takedown.Measure.ID, AdminID: 1, ExpectedVersion: takedown.Measure.Version, Reason: seller.RevokeAdminCorrection,
+	if _, err := sanctioning.RevokeMeasure(ctx, moderation.RevokeMeasureInput{
+		MeasureID: takedown.Measure.ID, AdminID: 1, ExpectedVersion: takedown.Measure.Version, Reason: moderation.RevokeAdminCorrection,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	matchRoot, err := sellers.CreateMeasure(ctx, seller.CreateMeasureInput{
-		AdminID: 1, StoreID: store.StoreID, Kind: seller.MeasureContentTakedown, StatementToSeller: "比對來源內容處置", Note: "測試來源措施",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}},
+	matchRoot, err := sanctioning.CreateMeasure(ctx, moderation.CreateMeasureInput{
+		AdminID: 1, StoreID: store.StoreID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "比對來源內容處置", Note: "測試來源措施",
+		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Spam, Severity: moderation.SeverityLow}},
+		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	register := func(entry seller.Measure, title string) contentmatch.Candidate {
+	register := func(entry moderation.Measure, title string) contentmatch.Candidate {
 		id := uuid.NewV7()
 		var hash pdq.Hash
 		hash[0] = 0x52
@@ -208,11 +209,11 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		return p.ID
 	}
 	automaticPost := screenPost("自動下架的重刊貼文", rootCandidate.Fingerprint)
-	automaticTakedown, err := sellers.ActiveTakedownOfContent(ctx, contentkind.ContentRef{Kind: contentkind.Post, ID: automaticPost})
+	automaticTakedown, err := sanctioning.ActiveTakedownOfContent(ctx, contentkind.ContentRef{Kind: contentkind.Post, ID: automaticPost})
 	if err != nil || automaticTakedown == nil {
 		t.Fatalf("social screen high confidence takedown = %v, %v", automaticTakedown, err)
 	}
-	automatic, err := sellers.CurrentMeasure(ctx, *automaticTakedown)
+	automatic, err := sanctioning.CurrentMeasure(ctx, *automaticTakedown)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,32 +224,32 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	}
 	repostID := screenPost(childCandidate.Title, lowPostHash)
 	var pendingID uuid.UUID
-	if err := d.Pool().QueryRow(ctx, `SELECT id FROM seller.match_reviews WHERE content_kind = 'POST' AND content_id = $1 AND status = 'OPEN'`, repostID).Scan(&pendingID); err != nil {
+	if err := d.Pool().QueryRow(ctx, `SELECT id FROM moderation.match_reviews WHERE content_kind = 'POST' AND content_id = $1 AND status = 'OPEN'`, repostID).Scan(&pendingID); err != nil {
 		t.Fatalf("social screen low confidence review: %v", err)
 	}
-	pendingReview, err := sellers.GetMatchReview(ctx, pendingID)
+	pendingReview, err := sanctioning.GetMatchReview(ctx, pendingID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if pendingReview.EntryMeasureID != childCandidate.MeasureID {
 		t.Fatalf("social screen matched %+v, want the intermediate entry %s", pendingReview, childCandidate.MeasureID)
 	}
-	if _, err := sellers.ResolveMatchReview(ctx, seller.ResolveMatchReviewInput{
+	if _, err := sanctioning.ResolveMatchReview(ctx, moderation.ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 1, Action: "test.match_review.resolve"}, ReviewID: pendingReview.ID, ExpectedVersion: pendingReview.Version,
-		Decision: seller.MatchReviewConfirm, Category: policy.Spam,
+		Decision: moderation.MatchReviewConfirm, Category: policy.Spam,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sellers.RevokeMeasure(ctx, seller.RevokeMeasureInput{
-		MeasureID: automatic.ID, AdminID: 1, ExpectedVersion: automatic.Version, Reason: seller.RevokeAdminCorrection,
+	if _, err := sanctioning.RevokeMeasure(ctx, moderation.RevokeMeasureInput{
+		MeasureID: automatic.ID, AdminID: 1, ExpectedVersion: automatic.Version, Reason: moderation.RevokeAdminCorrection,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	reopened, err := sellers.GetMatchReview(ctx, pendingReview.ID)
+	reopened, err := sanctioning.GetMatchReview(ctx, pendingReview.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reopened.Status != seller.MatchReviewOpen || reopened.MeasureID == nil {
+	if reopened.Status != moderation.MatchReviewOpen || reopened.MeasureID == nil {
 		t.Fatalf("revoke did not reopen intermediate match review: %+v", reopened)
 	}
 	var productHash pdq.Hash
@@ -289,7 +290,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		return p.ID
 	}
 	autoProduct := screenRepost(productHash)
-	if active, err := sellers.ActiveTakedownOfContent(ctx, contentkind.ContentRef{Kind: contentkind.Product, ID: autoProduct}); err != nil || active == nil {
+	if active, err := sanctioning.ActiveTakedownOfContent(ctx, contentkind.ContentRef{Kind: contentkind.Product, ID: autoProduct}); err != nil || active == nil {
 		t.Fatalf("catalog screen high confidence takedown = %v, %v", active, err)
 	}
 	lowHash := productHash

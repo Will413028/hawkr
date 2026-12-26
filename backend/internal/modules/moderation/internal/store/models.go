@@ -32,6 +32,82 @@ type BuyerPubInactiveBuyer struct {
 	BuyerID int64
 }
 
+type ModerationAuthorityOrder struct {
+	ID                  uuid.UUID
+	Agency              string
+	DocumentNo          string
+	ReceivedAt          time.Time
+	Kind                string
+	Summary             string
+	DueAt               time.Time
+	HoldUntil           time.Time
+	RegisteredAt        time.Time
+	RegisteredByAdminID int64
+	CompletedAt         *time.Time
+	CompletedByAdminID  *int64
+	ResolutionSummary   *string
+	Version             int64
+	RequestID           *uuid.UUID
+	RequestHash         []byte
+	RevokedAt           *time.Time
+	RevokedByAdminID    *int64
+	RevokeReason        *string
+}
+
+type ModerationAuthorityOrderHoldExtension struct {
+	OrderID   uuid.UUID
+	Seq       int16
+	FromUntil time.Time
+	ToUntil   time.Time
+	Cause     string
+	Reason    *string
+	AdminID   int64
+	CreatedAt time.Time
+}
+
+type ModerationAuthorityOrderMissingEvidence struct {
+	OrderID   uuid.UUID
+	ProductID uuid.UUID
+}
+
+type ModerationAuthorityOrderPrepurgedAccount struct {
+	OrderID   uuid.UUID
+	AccountID int64
+}
+
+type ModerationAuthorityOrderPrepurgedStore struct {
+	OrderID uuid.UUID
+	StoreID int64
+}
+
+type ModerationAuthorityOrderTarget struct {
+	OrderID                 uuid.UUID
+	Position                int16
+	AccountID               int64
+	StoreID                 *int64
+	ProductIds              []uuid.UUID
+	Notice                  *string
+	NotifiedAt              *time.Time
+	NoticeNote              *string
+	RecheckOn               *time.Time
+	NoticeRecordedAt        *time.Time
+	NoticeRecordedByAdminID *int64
+	PrevPosition            *int16
+}
+
+type ModerationAuthorityTargetNoticeHistory struct {
+	OrderID           uuid.UUID
+	Position          int16
+	Seq               int16
+	Notice            string
+	NoticeNote        *string
+	RecheckOn         time.Time
+	RecordedAt        time.Time
+	RecordedByAdminID int64
+	ReplacedAt        time.Time
+	ReplacedByAdminID int64
+}
+
 type ModerationCase struct {
 	ID                uuid.UUID
 	TargetKind        string
@@ -50,6 +126,183 @@ type ModerationCase struct {
 	ReverseReason     *string
 }
 
+type ModerationCaseInquiry struct {
+	ID                     uuid.UUID
+	CaseID                 uuid.UUID
+	StoreID                int64
+	Kind                   string
+	Message                string
+	CreatedAt              time.Time
+	CreatedByAdminID       int64
+	DueAt                  time.Time
+	RequestID              *uuid.UUID
+	RequestHash            []byte
+	ReplyBody              *string
+	ReplyChannel           *string
+	ReplyReceivedAt        *time.Time
+	ReplyRecordedAt        *time.Time
+	ReplyRecordedByAdminID *int64
+	RepliedByAccountID     *int64
+	WithdrawnAt            *time.Time
+	WithdrawnByAdminID     *int64
+	WithdrawCause          *string
+}
+
+type ModerationCaseInquiryReplyEvidence struct {
+	InquiryID uuid.UUID
+	Position  int32
+	AssetID   uuid.UUID
+	ObjectKey string
+}
+
+type ModerationEvidenceAccess struct {
+	AccessID      uuid.UUID
+	ReportID      *uuid.UUID
+	SubmissionSeq *int16
+	RequestID     *uuid.UUID
+	InquiryID     *uuid.UUID
+	Position      int32
+	AdminID       int64
+	AccessedAt    time.Time
+}
+
+type ModerationFindingAuthorityOrder struct {
+	ViolationID uuid.UUID
+	OrderID     uuid.UUID
+}
+
+type ModerationFindingModerationReport struct {
+	ViolationID uuid.UUID
+	ReportID    uuid.UUID
+}
+
+type ModerationFindingReport struct {
+	ViolationID uuid.UUID
+	ReportID    uuid.UUID
+}
+
+type ModerationGovernanceNote struct {
+	NoteID       uuid.UUID
+	MeasureID    *uuid.UUID
+	CaseID       *uuid.UUID
+	AdminID      int64
+	Body         string
+	SeverityFrom *string
+	SeverityTo   *string
+	CreatedAt    time.Time
+}
+
+type ModerationMatchReview struct {
+	ID                  uuid.UUID
+	MatchEventID        uuid.UUID
+	StoreID             int64
+	AccountID           int64
+	SourceMeasureID     uuid.UUID
+	ContentKind         string
+	ContentID           uuid.UUID
+	EvidenceOwnerKind   *string
+	EvidenceSnapshotID  *uuid.UUID
+	MeasureID           *uuid.UUID
+	Status              string
+	Version             int64
+	OpenedAt            time.Time
+	DueAt               time.Time
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+	ClosedAt            *time.Time
+	ClosedByAdminID     *int64
+	ClosedBySystemCause *string
+}
+
+type ModerationMeasure struct {
+	ID                          uuid.UUID
+	AccountID                   int64
+	StoreID                     int64
+	Kind                        string
+	Basis                       string
+	RiskGround                  *string
+	LeadFindingID               *uuid.UUID
+	ReviewBy                    *time.Time
+	StatementToSeller           string
+	StartsAt                    time.Time
+	EndsAt                      *time.Time
+	TerminationGround           *string
+	DerivedFromMeasureID        *uuid.UUID
+	Derivation                  *string
+	SourceCaseID                *uuid.UUID
+	Status                      string
+	Version                     int64
+	CurrentRevision             int32
+	RequestID                   *uuid.UUID
+	RequestHash                 []byte
+	CreatedByAdminID            *int64
+	SystemCause                 *string
+	AutomatedDetection          bool
+	AutomatedDecision           string
+	CreatedAt                   time.Time
+	UpdatedAt                   time.Time
+	RevokedReason               *string
+	RevokedByAdminID            *int64
+	RevokedBySystemCause        *string
+	RevokedAt                   *time.Time
+	RevokedCascadeFromMeasureID *uuid.UUID
+	SourceAuthorityOrderID      *uuid.UUID
+	CancelUnshippedOrders       bool
+}
+
+type ModerationMeasureContent struct {
+	MeasureID          uuid.UUID
+	ContentKind        string
+	ContentID          uuid.UUID
+	MeasureStatus      string
+	EvidenceOwnerKind  *string
+	EvidenceSnapshotID *uuid.UUID
+}
+
+type ModerationMeasureFinding struct {
+	MeasureID   uuid.UUID
+	ViolationID uuid.UUID
+}
+
+type ModerationMeasureLinkedReview struct {
+	MeasureID         uuid.UUID
+	AccountID         int64
+	ReviewedAt        time.Time
+	ReviewedByAdminID int64
+}
+
+type ModerationMeasureRequest struct {
+	ID               uuid.UUID
+	MeasureID        uuid.UUID
+	Kind             string
+	State            string
+	Reason           string
+	Revision         int32
+	SubmittedAt      time.Time
+	DecisionReason   *string
+	DecidedByAdminID *int64
+	DecidedAt        *time.Time
+	Basis            string
+	CloseCause       *string
+}
+
+type ModerationMeasureRequestEvidence struct {
+	RequestID uuid.UUID
+	Position  int32
+	AssetID   uuid.UUID
+	ObjectKey string
+}
+
+type ModerationMeasureRevision struct {
+	MeasureID         uuid.UUID
+	Revision          int32
+	StatementToSeller string
+	EndsAt            *time.Time
+	AdminID           *int64
+	SystemCause       *string
+	CreatedAt         time.Time
+}
+
 type ModerationReport struct {
 	ID                 uuid.UUID
 	CaseID             uuid.UUID
@@ -62,6 +315,25 @@ type ModerationReport struct {
 	CreatedAt          time.Time
 }
 
+type ModerationReportCaseMove struct {
+	ID         uuid.UUID
+	ReportID   uuid.UUID
+	StoreID    int64
+	FromCaseID uuid.UUID
+	ToCaseID   uuid.UUID
+	AdminID    int64
+	MovedAt    time.Time
+}
+
+type ModerationReportEvidence struct {
+	ReportID      uuid.UUID
+	SubmissionSeq int16
+	Position      int32
+	SupplementID  *uuid.UUID
+	AssetID       uuid.UUID
+	ObjectKey     string
+}
+
 type ModerationReportRequest struct {
 	ReporterBuyerID *int64
 	ReporterStoreID *int64
@@ -70,9 +342,117 @@ type ModerationReportRequest struct {
 	RequestHash     []byte
 }
 
+type ModerationReportSupplement struct {
+	ID          uuid.UUID
+	ReportID    uuid.UUID
+	Description string
+	Seq         int16
+	CreatedAt   time.Time
+}
+
 type ModerationReporterDailyCount struct {
 	ReporterBuyerID *int64
 	ReporterStoreID *int64
 	Day             time.Time
 	Submitted       int32
+}
+
+type ModerationStoreCase struct {
+	ID              uuid.UUID
+	StoreID         int64
+	Category        string
+	Severity        string
+	Version         int64
+	OpenedAt        time.Time
+	OpenedByAdminID int64
+	ClosedAt        *time.Time
+	ClosedByAdminID *int64
+	CloseReason     *string
+	Decision        *string
+	DecisionNote    *string
+	UpdatedAt       time.Time
+}
+
+type ModerationStoreReport struct {
+	ID                 uuid.UUID
+	StoreID            int64
+	ProductID          *string
+	OrderNo            *string
+	Category           string
+	Description        string
+	ReporterBuyerID    int64
+	CaseID             *uuid.UUID
+	AssessedCategory   *string
+	TriagedAt          *time.Time
+	TriagedByAdminID   *int64
+	Outcome            *string
+	ResolvedAt         *time.Time
+	ResolvedByAdminID  *int64
+	ResolutionNote     *string
+	SupplementsSeenSeq int16
+	Version            int64
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
+type ModerationViolation struct {
+	ID                          uuid.UUID
+	StoreID                     int64
+	AccountID                   int64
+	Category                    string
+	Severity                    string
+	EscalatedFrom               *string
+	Status                      string
+	OriginMeasureID             uuid.UUID
+	CreatedByAdminID            int64
+	CreatedAt                   time.Time
+	UpdatedAt                   time.Time
+	RevokedReason               *string
+	RevokedByAdminID            *int64
+	RevokedBySystemCause        *string
+	RevokedAt                   *time.Time
+	RevokedCascadeFromMeasureID *uuid.UUID
+}
+
+type SellerPubExposableStore struct {
+	StoreID int64
+}
+
+type SellerPubIdentityHit struct {
+	RestrictionID uuid.UUID
+	AccountID     int64
+	Field         string
+	CreatedAt     *time.Time
+	Restricted    bool
+}
+
+type SellerPubRetiredStore struct {
+	StoreID int64
+}
+
+type SellerPubReviewItem struct {
+	Kind             string
+	ItemID           string
+	ReportID         *uuid.UUID
+	CaseID           *uuid.UUID
+	InquiryID        *uuid.UUID
+	AuthorityOrderID *uuid.UUID
+	TargetPosition   *int16
+	AccountID        *int64
+	MeasureID        *uuid.UUID
+	RequestID        *uuid.UUID
+	KycApplicationID *uuid.UUID
+	MatchReviewID    *uuid.UUID
+	StoreID          *int64
+	StoreName        *string
+	StartAt          time.Time
+	DueAt            time.Time
+}
+
+type SellerPubStoreStanding struct {
+	StoreID     int64
+	AccountID   int64
+	StoreName   *string
+	Closed      bool
+	PiiPurgedAt *time.Time
 }

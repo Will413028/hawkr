@@ -7,7 +7,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/repost"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -33,18 +32,18 @@ func (q *RepostQueue) OnPostContentChanged(ctx context.Context, e social.PostCon
 }
 
 type RepostDeps struct {
-	DB      *db.DB
-	Catalog *catalog.Module
-	Social  *social.Module
-	Seller  *seller.Module
+	DB        *db.DB
+	Catalog   *catalog.Module
+	Social    *social.Module
+	Sanctions *Sanctions
 }
 
 type Repost struct{ service *repost.Service }
 
 func NewRepost(d RepostDeps) *Repost {
-	required.Deps("moderation.NewRepost", map[string]bool{"DB": d.DB == nil, "Catalog": d.Catalog == nil, "Social": d.Social == nil, "Seller": d.Seller == nil})
+	required.Deps("moderation.NewRepost", map[string]bool{"DB": d.DB == nil, "Catalog": d.Catalog == nil, "Social": d.Social == nil, "Sanctions": d.Sanctions == nil})
 	return &Repost{service: repost.New(repost.Deps{
-		DB: d.DB, Seller: d.Seller,
+		DB: d.DB, Measures: d.Sanctions.measure,
 		Owners: map[contentkind.Kind]repost.Owner{contentkind.Product: d.Catalog, contentkind.Post: d.Social},
 	})}
 }

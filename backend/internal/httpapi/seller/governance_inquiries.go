@@ -13,7 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 )
 
 var (
@@ -32,14 +32,14 @@ func optionalID(id int64) string {
 	return rpc.FormatID(id)
 }
 
-func toCaseInquiry(i model.AdminInquiry) *adminpb.CaseInquiry {
+func toCaseInquiry(i moderation.AdminInquiry) *adminpb.CaseInquiry {
 	out := &adminpb.CaseInquiry{
 		Id: i.ID.String(), CaseId: i.CaseID.String(), StoreId: rpc.FormatID(i.StoreID),
 		Kind: rpc.EnumToProto[adminpb.CaseInquiryKind](i.Kind), Message: i.Message,
 		CreateTime: timestamppb.New(i.CreatedAt), CreatedByAdminId: rpc.FormatID(i.CreatedByAdminID),
 		State:          rpc.EnumToProto[adminpb.CaseInquiryState](i.State()),
 		CanRecordReply: len(i.Availability.RecordReply) == 0, CanWithdraw: len(i.Availability.Withdraw) == 0,
-		ReplyEvidenceMax: model.MaxEvidence,
+		ReplyEvidenceMax: moderation.MaxEvidence,
 	}
 	if i.Open() {
 		out.ReplyDeadline = &commonpb.Deadline{StartTime: timestamppb.New(i.CreatedAt), DueTime: timestamppb.New(i.DueAt)}
@@ -73,8 +73,8 @@ func (h *Governance) CreateCaseInquiry(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, err
 	}
-	result, err := h.m.CreateCaseInquiry(ctx, model.CreateCaseInquiryInput{
-		CaseID: caseID, AdminID: adminID, Kind: rpc.EnumFromProto[model.InquiryKind](msg.GetKind()), Message: msg.GetMessage(),
+	result, err := h.m.CreateCaseInquiry(ctx, moderation.CreateCaseInquiryInput{
+		CaseID: caseID, AdminID: adminID, Kind: rpc.EnumFromProto[moderation.InquiryKind](msg.GetKind()), Message: msg.GetMessage(),
 		DueAt: optionalTime(msg.GetDueTime()), RequestID: reqID,
 	})
 	if err != nil {
@@ -90,11 +90,11 @@ func (h *Governance) ListCaseInquiries(ctx context.Context, req *connect.Request
 		return nil, err
 	}
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListCaseInquiriesProcedure, msg.GetCaseId())
-	after, err := rpc.ValidCursor[model.InquiryCursor](scope, msg.GetPageToken())
+	after, err := rpc.ValidCursor[moderation.InquiryCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	page, err := h.m.CaseInquiries(ctx, model.CaseInquiryListInput{CaseID: caseID, PageSize: msg.GetPageSize(), After: after})
+	page, err := h.m.CaseInquiries(ctx, moderation.CaseInquiryListInput{CaseID: caseID, PageSize: msg.GetPageSize(), After: after})
 	if err != nil {
 		return nil, err
 	}
@@ -122,8 +122,8 @@ func (h *Governance) RecordCaseInquiryReply(ctx context.Context, req *connect.Re
 	if t := optionalTime(msg.GetReceiveTime()); t != nil {
 		received = *t
 	}
-	result, err := h.m.RecordCaseInquiryReply(ctx, model.RecordCaseInquiryReplyInput{
-		InquiryID: id, AdminID: adminID, Channel: rpc.EnumFromProto[model.InquiryReplyChannel](msg.GetChannel()), ReceivedAt: received,
+	result, err := h.m.RecordCaseInquiryReply(ctx, moderation.RecordCaseInquiryReplyInput{
+		InquiryID: id, AdminID: adminID, Channel: rpc.EnumFromProto[moderation.InquiryReplyChannel](msg.GetChannel()), ReceivedAt: received,
 		Body: msg.GetBody(), EvidenceTokens: msg.GetEvidenceTokens(),
 	})
 	if err != nil {
@@ -143,7 +143,7 @@ func (h *Governance) WithdrawCaseInquiry(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, err
 	}
-	result, err := h.m.WithdrawCaseInquiry(ctx, model.WithdrawCaseInquiryInput{InquiryID: id, AdminID: adminID})
+	result, err := h.m.WithdrawCaseInquiry(ctx, moderation.WithdrawCaseInquiryInput{InquiryID: id, AdminID: adminID})
 	if err != nil {
 		return nil, err
 	}

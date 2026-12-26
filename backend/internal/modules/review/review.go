@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"slices"
 	"time"
 	"uuid"
@@ -284,14 +285,17 @@ func (m *Module) RunRatingProjection(ctx context.Context) error { return m.ratin
 
 func (m *Module) ReconcileRatings(ctx context.Context) (int, error) { return m.rating.Reconcile(ctx) }
 
-func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) error {
-	if e.Kind != seller.MeasureContentTakedown {
-		return nil
+func (m *Module) ApplyTakedown(ctx context.Context, takedown contentaction.Takedown) (map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef, error) {
+	refs := make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef, len(takedown.EvidenceSnapshots))
+	maps.Copy(refs, takedown.EvidenceSnapshots)
+	takedown.EvidenceSnapshots = refs
+	if err := m.applyTakedown(ctx, takedown); err != nil {
+		return nil, err
 	}
-	return m.ApplyTakedown(ctx, e.Takedown())
+	return refs, nil
 }
 
-func (m *Module) ApplyTakedown(ctx context.Context, takedown contentaction.Takedown) error {
+func (m *Module) applyTakedown(ctx context.Context, takedown contentaction.Takedown) error {
 	var refs []evidence.Ref
 	for _, c := range takedown.Contents {
 		if c.Kind != contentkind.ReviewReply {
@@ -300,9 +304,6 @@ func (m *Module) ApplyTakedown(ctx context.Context, takedown contentaction.Taked
 		if _, referenced := takedown.EvidenceSnapshots[c]; !referenced {
 			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
 		}
-	}
-	if len(refs) > 0 && takedown.EvidenceSnapshots == nil {
-		return errors.New("review: MeasureCreated evidence references must be writable")
 	}
 	if err := m.write.TakedownCreated(ctx, takedown); err != nil {
 		return err
@@ -365,15 +366,6 @@ func (m *Module) EvidenceExcerpts(ctx context.Context, ids []uuid.UUID, excerptR
 }
 
 func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.evidence.Cleanup(ctx) }
-
-func (m *Module) OnContentReleased(ctx context.Context, e seller.ContentReleased) error {
-	for _, revoked := range e.Measures {
-		if err := m.ReleaseTakedown(ctx, revoked.Release()); err != nil {
-			return err
-		}
-	}
-	return nil
-}
 
 func (m *Module) ReleaseTakedown(ctx context.Context, release contentaction.Release) error {
 	if err := m.write.TakedownRevoked(ctx, release); err != nil {

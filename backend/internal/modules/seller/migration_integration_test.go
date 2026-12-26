@@ -2225,3 +2225,119 @@ func mustRead(t *testing.T, name string) []byte {
 	must(t, err)
 	return raw
 }
+
+func TestFindingReportsMigrationMovesTheSingleSourceReport(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d := pg.NewDB(t)
+	files, err := fs.Glob(Migrations(), "*.sql")
+	must(t, err)
+	at := slices.IndexFunc(files, func(name string) bool { return strings.HasSuffix(name, "_seller_finding_reports.sql") })
+	if at < 1 {
+		t.Fatalf("migrations=%v", files)
+	}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		_, err := d.Pool().Exec(ctx, sql, args...)
+		must(t, err)
+	}
+	body := func(name string) string {
+		raw, err := fs.ReadFile(Migrations(), name)
+		must(t, err)
+		return string(raw)
+	}
+	for _, name := range files[:at] {
+		exec(body(name))
+	}
+	exec("INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at) VALUES (2600000003, 31, 'a', now(), now())")
+	exec("INSERT INTO seller.reports (id, store_id, category, description, reporter_buyer_id, created_at, updated_at) SELECT uuidv7(), store_id, 'FRAUD', 'x', 5, now(), now() FROM seller.stores WHERE store_code = 2600000003")
+	exec("ALTER TABLE seller.violations DROP CONSTRAINT violations_origin_measure_fkey")
+	insert := "INSERT INTO seller.violations (id, store_id, account_id, source_report_id, category, severity, origin_measure_id, created_by_admin_id, created_at, updated_at) " +
+		"SELECT uuidv7(), s.store_id, s.account_id, (SELECT id FROM seller.reports LIMIT 1) IF_SOURCE, 'FRAUD', 'LOW', uuidv7(), 7, now(), now() FROM seller.stores s WHERE s.store_code = 2600000003"
+	exec(strings.Replace(insert, "IF_SOURCE", "", 1))
+	exec(strings.Replace(insert, "(SELECT id FROM seller.reports LIMIT 1) IF_SOURCE", "NULL", 1))
+	exec(body(files[at]))
+	var links, withReport, columns int64
+	must(t, d.Pool().QueryRow(ctx, "SELECT count(*), count(*) FILTER (WHERE report_id = (SELECT id FROM seller.reports)) FROM seller.finding_reports").Scan(&links, &withReport))
+	must(t, d.Pool().QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='seller' AND table_name='violations' AND column_name='source_report_id'").Scan(&columns))
+	if links != 1 || withReport != 1 || columns != 0 {
+		t.Fatalf("links=%d matching=%d source_report_id columns=%d", links, withReport, columns)
+	}
+}
+
+func TestGovernanceMigrationAppliesOnADatabaseWithSevenAData(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d := pg.NewDB(t)
+	files, err := fs.Glob(Migrations(), "*.sql")
+	must(t, err)
+	if len(files) < 2 || !strings.HasSuffix(files[0], "_seller_core.sql") || !strings.HasSuffix(files[1], "_seller_governance.sql") {
+		t.Fatalf("migrations=%v", files)
+	}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		_, err := d.Pool().Exec(ctx, sql, args...)
+		must(t, err)
+	}
+	body := func(name string) string {
+		raw, err := fs.ReadFile(Migrations(), name)
+		must(t, err)
+		return string(raw)
+	}
+	exec(body(files[0]))
+	exec("INSERT INTO seller.stores (store_code, account_id, store_name, suspension, created_at, updated_at) VALUES (2600000001, 11, 'a', 'ADMIN', now(), now())")
+	exec("INSERT INTO seller.suspensions (store_id, reason, detail, suspended_by_admin_id, suspended_at, lifted_by_admin_id, lifted_at) VALUES (1, 'OTHER', '舊', 5, now() - interval '2 days', 6, now() - interval '1 day')")
+	exec("INSERT INTO seller.suspensions (store_id, reason, suspended_by_admin_id, suspended_at) VALUES (1, 'POLICY_VIOLATION', 7, now())")
+	exec("INSERT INTO seller.suspension_periods (store_id, started_at) VALUES (1, now())")
+	exec(body(files[1]))
+	var sources, distinctIDs, nullIDs int64
+	must(t, d.Pool().QueryRow(ctx, "SELECT count(*) FILTER (WHERE source = 'ADMIN'), count(DISTINCT suspension_id), count(*) FILTER (WHERE suspension_id IS NULL) FROM seller.suspensions").Scan(&sources, &distinctIDs, &nullIDs))
+	if sources != 2 || distinctIDs != 2 || nullIDs != 0 {
+		t.Fatalf("admin rows=%d distinct ids=%d null ids=%d", sources, distinctIDs, nullIDs)
+	}
+	var idType string
+	var storeColumn, openPeriods, activeAdmin int64
+	must(t, d.Pool().QueryRow(ctx, "SELECT data_type FROM information_schema.columns WHERE table_schema='seller' AND table_name='suspensions' AND column_name='suspension_id'").Scan(&idType))
+	must(t, d.Pool().QueryRow(ctx, "SELECT count(*) FROM information_schema.columns WHERE table_schema='seller' AND table_name='stores' AND column_name='suspension'").Scan(&storeColumn))
+	must(t, d.Pool().QueryRow(ctx, "SELECT count(*) FROM seller.suspension_periods WHERE ended_at IS NULL").Scan(&openPeriods))
+	must(t, d.Pool().QueryRow(ctx, "SELECT count(*) FROM seller.suspensions WHERE source = 'ADMIN' AND lifted_at IS NULL AND reason = 'POLICY_VIOLATION'").Scan(&activeAdmin))
+	if idType != "uuid" || storeColumn != 0 || openPeriods != 1 || activeAdmin != 1 {
+		t.Fatalf("id type=%s stores.suspension columns=%d open periods=%d active admin rows=%d", idType, storeColumn, openPeriods, activeAdmin)
+	}
+}
+
+func TestSuspensionAccountIDMigrationBackfillsFromTheStore(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d := pg.NewDB(t)
+	files, err := fs.Glob(Migrations(), "*.sql")
+	must(t, err)
+	at := slices.IndexFunc(files, func(name string) bool { return strings.HasSuffix(name, "_suspension_account_id.sql") })
+	if at < 1 {
+		t.Fatalf("migrations=%v", files)
+	}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		_, err := d.Pool().Exec(ctx, sql, args...)
+		must(t, err)
+	}
+	body := func(name string) string {
+		raw, err := fs.ReadFile(Migrations(), name)
+		must(t, err)
+		return string(raw)
+	}
+	for _, name := range files[:at] {
+		exec(body(name))
+	}
+	exec("INSERT INTO seller.stores (store_code, account_id, store_name, created_at, updated_at) VALUES (2600000002, 21, 'a', now(), now())")
+	exec("INSERT INTO seller.store_exposures (store_id) SELECT store_id FROM seller.stores WHERE store_code = 2600000002")
+	exec("INSERT INTO seller.suspensions (suspension_id, store_id, source, reason, suspended_by_admin_id, suspended_at) SELECT uuidv7(), store_id, 'ADMIN', 'POLICY_VIOLATION', 7, now() FROM seller.stores WHERE store_code = 2600000002")
+	exec(body(files[at]))
+	var accountID int64
+	var nullable string
+	must(t, d.Pool().QueryRow(ctx, "SELECT account_id FROM seller.suspensions").Scan(&accountID))
+	must(t, d.Pool().QueryRow(ctx, "SELECT is_nullable FROM information_schema.columns WHERE table_schema='seller' AND table_name='suspensions' AND column_name='account_id'").Scan(&nullable))
+	if accountID != 21 || nullable != "NO" {
+		t.Fatalf("account_id=%d（要回填成店家的 21）、is_nullable=%s（要是 NO）", accountID, nullable)
+	}
+}

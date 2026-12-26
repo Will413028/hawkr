@@ -76,3 +76,15 @@ legacy-backlog「A7 social」段裡屬於檢舉面的 3 項（A7-5 對照現行�
 | #3513 整合測試 | 修掉：本模組有 integration 測試（submit、decide、lifecycle、list、schema 等），CI 的 backend-monolith integration job 執行（A7-1d 完成列的 run 43680980602） | `internal/modules/moderation/*_integration_test.go` |
 | #3513 SLA 告警 | 延後（Will 2026-11-19），觸發：單體的告警管道建立時或上線前，屆時以「逾期待辦數」指標加告警規則。原狀：待辦列有期限（`pub_review_items`：開案起 72 小時，到期前 24 小時起算警示窗，`db/objects.sql:16-19`），但沒有主動告警的程式，計畫也沒有決定；A7-D14 只延後「依檢舉數或觸及量提高優先度」，不是告警 | `db/objects.sql:16-19`；計畫 A7-D14 |
 | #3513 字典詞庫 | 延後，有觸發：詞庫不在本模組，擁有者與後台維護是另一個決定，觸發是營運要求新增詞（上方沿用盤點「髒字詞典（M17）」列）；social 側的詞表是過渡內容（`social/CARRYOVER.md` M17） | 本檔沿用盤點 M17 列；`social/CARRYOVER.md` M17 |
+
+## 架構審查步驟 11-4：處分、治理與比對移入
+
+從 seller 搬來的機制（措施與版本、認定、治理的通報與案件、來函、重刊比對待審、待辦）沿用時的判斷原文留在 `../seller/carryover/`；表名改為本模組 schema（通報與案件是 `store_reports`、`store_cases`）。
+
+| 機制 | 結論 |
+|---|---|
+| 內容下架、解除、待審開啟與結束、來函的證據 | 由同 transaction 事件訂閱改為直接呼叫擁有者的公開方法（ADR `docs/adr/2026-12-26-module-dependencies-as-concrete-types.md`），順序 catalog → review → im → social；下架回傳證據參照，不改寫傳入的 map |
+| 限制、停權推導、身分快照、店家狀態 | 留在 seller，本模組經公開方法寫 |
+| 開店、關店、退場的處分效果 | 仍是指名訂閱，在 app 層接線，排在內容模組與代行之後 |
+| River job 的 kind | 沿用 `seller.` 前綴的字串，改名與搬移分開 |
+| 社群的 `cases`、`reports` 與店家的 `store_cases`、`store_reports` | 這一步只搬移，兩組並存；合併見 ADR `docs/adr/2026-12-26-unified-moderation-cases-and-buyer-restrictions.md` |

@@ -142,13 +142,11 @@ type Service struct {
 	newID        func() uuid.UUID
 	products     productLocker
 	storeAccount func(context.Context, int64) (int64, error)
-
-	recordMissing func(context.Context, uuid.UUID, []uuid.UUID) error
 }
 
-func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, candidates CandidateSource, linkedIDs func(context.Context, db.DBTX, int64) ([]int64, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error), storeAccounts func(context.Context, []int64) (map[int64]int64, error), recordMissing func(context.Context, uuid.UUID, []uuid.UUID) error) *Service {
+func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, candidates CandidateSource, linkedIDs func(context.Context, db.DBTX, int64) ([]int64, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error), storeAccounts func(context.Context, []int64) (map[int64]int64, error)) *Service {
 	pres := preservation.New(database, now)
-	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, candidates: candidates, linkedIDs: linkedIDs, pres: pres, now: now, newID: newID, products: products, storeAccount: storeAccount, recordMissing: recordMissing}
+	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, candidates: candidates, linkedIDs: linkedIDs, pres: pres, now: now, newID: newID, products: products, storeAccount: storeAccount}
 	s.holds = pevidence.Holds{Registry: pres, Owner: preservation.OwnerCatalog, Lock: func(ctx context.Context, id uuid.UUID) error {
 		_, err := s.q(ctx).LockEvidenceSnapshotByID(ctx, id)
 		return err
@@ -561,26 +559,20 @@ func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event con
 	return s.pres.SetUntil(ctx, preservation.OwnerCatalog, holder, event.HoldUntil)
 }
 
-func (s *Service) OnAuthorityOrderHoldExtended(ctx context.Context, event contentaction.OrderHold) error {
+func (s *Service) OnAuthorityOrderHoldExtended(ctx context.Context, event contentaction.OrderHold) ([]uuid.UUID, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
-		return errors.New("catalog: AuthorityOrderHoldExtended requires the seller transaction")
+		return nil, errors.New("catalog: AuthorityOrderHoldExtended requires the seller transaction")
 	}
 	missing, err := s.lockOrderEvidence(ctx, event.OrderID, event.ProductIDs)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := db.BeforeCommit(ctx, func(ctx context.Context) error {
 		return s.pres.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.OrderID}, event.HoldUntil)
 	}); err != nil {
-		return err
+		return nil, err
 	}
-	if len(missing) == 0 {
-		return nil
-	}
-	if s.recordMissing == nil {
-		return errors.New("catalog: missing authority evidence requires a seller record")
-	}
-	return s.recordMissing(ctx, event.OrderID, missing)
+	return missing, nil
 }
 
 func (s *Service) lockOrderEvidence(ctx context.Context, orderID uuid.UUID, productIDs []uuid.UUID) ([]uuid.UUID, error) {

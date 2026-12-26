@@ -26,13 +26,7 @@ func (f *fixture) exposable(t *testing.T) (int64, Store) {
 
 func (f *fixture) exposed(t *testing.T, ids ...int64) []int64 {
 	t.Helper()
-	got, err := f.module.ExposableStores(context.Background(), ids)
-	must(t, err)
-	out := make([]int64, 0, len(got))
-	for _, e := range got {
-		out = append(out, e.StoreID)
-	}
-	return out
+	return sellerfixture.Exposed(t, f.module, ids...)
 }
 
 func TestExposableStoresReturnsAStoreMeetingEveryCondition(t *testing.T) {
@@ -138,7 +132,7 @@ func TestExposableStoresExcludesEachFailingCondition(t *testing.T) {
 		"governance suspension": func(t *testing.T, f *fixture) int64 {
 			_, s := f.exposable(t)
 			ends := f.now.Add(30 * 24 * time.Hour)
-			f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
+			f.violate(t, s.StoreID, &ends)
 			return s.StoreID
 		},
 		"kyc not approved": func(t *testing.T, f *fixture) int64 {
@@ -200,7 +194,7 @@ func TestExposableAgainAfterTheSuspensionEndsOrIsLifted(t *testing.T) {
 	f := setup(t)
 	_, s := f.exposable(t)
 	ends := f.now.Add(30 * 24 * time.Hour)
-	f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
+	f.violate(t, s.StoreID, &ends)
 	if got := f.exposed(t, s.StoreID); len(got) != 0 {
 		t.Fatalf("suspended store exposed: %v", got)
 	}
@@ -399,7 +393,7 @@ func TestFirstExposedAtSweepStampsAStoreWhoseSuspensionExpiredWithoutAnyWrite(t 
 	_, s := f.approvedStore(t)
 	f.setPayment(t, s.StoreID, enabledSnapshot)
 	ends := f.now.Add(30 * 24 * time.Hour)
-	f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
+	f.violate(t, s.StoreID, &ends)
 	f.setLogoDirectly(t, s.StoreID)
 	if at := f.firstExposedAt(t, s.StoreID); at != nil {
 		t.Fatalf("停權中不該被記下：%v", at)

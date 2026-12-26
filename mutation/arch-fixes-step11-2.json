@@ -3,25 +3,25 @@
   {
    "id": "content-match-keeps-the-stale-source",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/create.go",
+   "file": "backend/internal/modules/moderation/internal/measure/create.go",
    "old": "root, err = q.MeasureByID(ctx, input.DerivedFromMeasureID)",
    "new": "_ = input.DerivedFromMeasureID",
-   "test": "internal/modules/seller ^TestContentMatchMeasureRereadsItsSourceAfterWaitingForARevoke$",
+   "test": "internal/modules/moderation ^TestContentMatchMeasureRereadsItsSourceAfterWaitingForARevoke$",
    "why": "拿到帳號鎖之後不重讀來源處分"
   },
   {
    "id": "revoke-skips-the-store-closure-lock",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+   "file": "backend/internal/modules/moderation/internal/measure/revoke.go",
    "old": "scope.lockedAccounts, scope.identity, lockIDs",
    "new": "scope.lockedAccounts, false, lockIDs",
-   "test": "internal/modules/seller ^TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore$",
+   "test": "internal/modules/moderation ^TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore$",
    "why": "撤銷終止時不把鎖範圍當成需要帳號鎖與收款端關店列鎖"
   },
   {
    "id": "revoke-ignores-accounts-of-open-reviews",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+   "file": "backend/internal/modules/moderation/internal/measure/revoke.go",
    "old": "return sortedUniqueAccounts(accounts), nil",
    "new": "return sortedUniqueAccounts(accounts[:0]), nil",
    "test": "internal/app ^TestRevokingASourceWhileTheReposterStoreRetiresVoidsTheReviewOnce$",
@@ -30,8 +30,8 @@
   {
    "id": "store-opening-has-no-measure-subscriber",
    "stack": "go",
-   "file": "backend/internal/modules/seller/seller.go",
-   "old": "events.SubscribeNamed(d.Events, model.StoreOpenedMeasureSubscriber, measures.OnStoreOpened)\n",
+   "file": "backend/internal/app/moderation.go",
+   "old": "events.SubscribeNamed(bus, moderation.StoreOpenedMeasureSubscriber, s.OnStoreOpened)\n",
    "new": "",
    "test": "internal/app ^TestEveryListedNamedSubscriptionIsWired$",
    "why": "開店事件少了處分的指名訂閱者"
@@ -48,8 +48,8 @@
   {
    "id": "release-drops-content-batch",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/revoke.go",
-   "old": "return release, reviewHolds, events.Publish(ctx, s.d.Events, release.event)",
+   "file": "backend/internal/modules/moderation/internal/measure/revoke.go",
+   "old": "return release, reviewHolds, s.d.Content.Release(ctx, release.releases, release.closings, release.openings)",
    "new": "return release, reviewHolds, nil",
    "test": "internal/app ^TestRevokingAProductTakedownReleasesTheDerivedPostTakedownInLockOrder$",
    "why": "連帶撤銷整批不通知內容擁有者"
@@ -57,19 +57,19 @@
   {
    "id": "termination-reconcile-is-not-scheduled",
    "stack": "go",
-   "file": "backend/internal/modules/seller/internal/measure/jobs.go",
+   "file": "backend/internal/modules/moderation/internal/measure/jobs.go",
    "old": "\t\triver.NewPeriodicJob(\n\t\t\triver.PeriodicInterval(time.Hour),\n\t\t\tfunc() (river.JobArgs, *river.InsertOpts) { return ReconcileTerminationsArgs{}, nil },\n\t\t\t&river.PeriodicJobOpts{ID: \"seller.reconcile_terminations\", RunOnStart: true},\n\t\t),\n",
    "new": "",
-   "test": "internal/modules/seller/internal/measure ^TestCloseEndedPeriodicConfiguration$",
+   "test": "internal/modules/moderation/internal/measure ^TestCloseEndedPeriodicConfiguration$",
    "why": "終止生效的一次性工作遺失時，只有每小時的補救掃描能讓店家進入關閉。"
   },
   {
    "id": "release-skips-the-store-closure-lock",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+   "file": "backend/internal/modules/moderation/internal/measure/revoke.go",
    "old": "\t\tif err := s.lockStoreClosures(ctx, q, accountIDs); err != nil {\n\t\t\treturn nil, err\n\t\t}\n",
    "new": "",
-   "test": "internal/modules/seller ^TestReleasingAMatchReviewWhilePayoutRegistrationHoldsTheStoreClosure$",
+   "test": "internal/modules/moderation ^TestReleasingAMatchReviewWhilePayoutRegistrationHoldsTheStoreClosure$",
    "why": "放行走到重開店家時要先鎖收款端的關店紀錄再鎖店家，否則和撥款帳戶登記互相死結。"
   }
  ]

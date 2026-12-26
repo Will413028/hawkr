@@ -92,10 +92,9 @@ func TestServeAppBuilderRegistersLegacyRouteAndSubscriptions(t *testing.T) {
 	if !events.HasNamed[buyer.BuyerDeleted](options.bus, "ordering.buyer_deleted") {
 		t.Fatal("serve app is missing ordering BuyerDeleted subscriber")
 	}
-	if !events.HasNamed[seller.ContentReleased](options.bus, "review.content_released") ||
-		!events.HasNamed[seller.StoreOpened](options.bus, "seller.measure_store_opened") ||
-		!events.HasNamed[seller.StoreClosed](options.bus, "seller.measure_store_closed") ||
-		!events.HasNamed[seller.StoreRetired](options.bus, "seller.measure_store_retired") {
+	if !events.HasNamed[seller.StoreOpened](options.bus, "moderation.measure_store_opened") ||
+		!events.HasNamed[seller.StoreClosed](options.bus, "moderation.measure_store_closed") ||
+		!events.HasNamed[seller.StoreRetired](options.bus, "moderation.measure_store_retired") {
 		t.Fatal("serve app is missing the disposition subscribers")
 	}
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, accountconnect.AccountServiceGetAccountInfoProcedure, strings.NewReader("{"))
@@ -137,10 +136,9 @@ func TestWorkerAppBuilderRegistersRiverKindsPeriodicsAndConsumers(t *testing.T) 
 	if !events.HasNamed[seller.StoreRetired](options.bus, "crm.store_retired") {
 		t.Fatal("worker app is missing the CRM store retirement subscriber")
 	}
-	if !events.HasNamed[seller.ContentReleased](options.bus, "review.content_released") ||
-		!events.HasNamed[seller.StoreOpened](options.bus, "seller.measure_store_opened") ||
-		!events.HasNamed[seller.StoreClosed](options.bus, "seller.measure_store_closed") ||
-		!events.HasNamed[seller.StoreRetired](options.bus, "seller.measure_store_retired") {
+	if !events.HasNamed[seller.StoreOpened](options.bus, "moderation.measure_store_opened") ||
+		!events.HasNamed[seller.StoreClosed](options.bus, "moderation.measure_store_closed") ||
+		!events.HasNamed[seller.StoreRetired](options.bus, "moderation.measure_store_retired") {
 		t.Fatal("worker app is missing the disposition subscribers")
 	}
 	if !events.HasNamed[seller.StoreRetired](options.bus, "catalog.store_retired") {

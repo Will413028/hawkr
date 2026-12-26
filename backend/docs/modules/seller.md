@@ -1,6 +1,6 @@
 # seller 模組行為規格
 
-本文是單體 `seller` 模組行為的唯一來源。店家業務身分與店家 profile 的擁有者；涵蓋申請開店、入駐同意、profile、logo 與封面、店家封鎖、措施與停權、治理（通報、案件、認定、申訴）、KYC、關店與清理、能力與刪帳參與者。運送設定在 `shipping` 模組（`backend/docs/modules/shipping.md`）。
+本文是單體 `seller` 模組行為的唯一來源。店家業務身分與店家 profile 的擁有者；涵蓋申請開店、入駐同意、profile、logo 與封面、店家封鎖、限制與停權推導、KYC、關店與清理、能力與刪帳參與者。措施與治理在 `moderation` 模組（`backend/docs/modules/moderation.md`）。運送設定在 `shipping` 模組（`backend/docs/modules/shipping.md`）。
 
 ## 子領域規格索引
 
@@ -9,8 +9,7 @@
 | 子領域檔案 | 涵蓋主題 | 原始章節 |
 |---|---|---|
 | `backend/docs/modules/seller/overview.md` | 概覽、開店申請、Profile 與封鎖 | §1 範圍與公開面、§2 申請開店與店家身分、§3 店家 profile、logo 與封面、§4 店家封鎖 |
-| `backend/docs/modules/seller/measures.md` | 措施、停權、終止合作與生效判定 | §5 措施與停權、§6 終止合作、§17 後台店家清單與措施生效中的定義 |
-| `backend/docs/modules/seller/governance.md` | 治理（通報、案件、主管機關來函、佐證） | §7 治理：通報與案件、§8 主管機關來函與案件詢問、§9 佐證與 media 引用 |
+| `backend/docs/modules/seller/restrictions.md` | 限制與停權推導 | §5 限制與停權、§17 措施生效中的定義 |
 | `backend/docs/modules/seller/lifecycle.md` | 能力與權限、關店清理、可曝光公告、刪帳 | §10 能力與權限、§11 關店、恢復營業與兩段清理、§12 可曝光公告、§22 刪帳參與者 |
 | `backend/docs/modules/seller/kyc.md` | KYC 認證與收款帳戶邊界 | §13 KYC 認證、§14 收款帳戶與舊通知的邊界 |
 | `backend/docs/modules/seller/operations.md` | 開發種子 | §19 本機開發種子 |

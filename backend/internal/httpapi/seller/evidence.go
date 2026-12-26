@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
@@ -17,26 +18,26 @@ const (
 )
 
 type EvidenceModule interface {
-	ReadEvidence(context.Context, model.ReadEvidenceInput) (model.FileContent, error)
+	ReadEvidence(context.Context, moderation.ReadEvidenceInput) (model.FileContent, error)
 }
 
 type AdminEvidence struct {
 	m       EvidenceModule
-	kind    model.EvidenceKind
+	kind    moderation.EvidenceKind
 	idParam string
 	log     *slog.Logger
 }
 
-func NewAdminEvidence(m EvidenceModule, kind model.EvidenceKind, log *slog.Logger) *AdminEvidence {
+func NewAdminEvidence(m EvidenceModule, kind moderation.EvidenceKind, log *slog.Logger) *AdminEvidence {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
 	idParam := "report_id"
 	switch kind {
-	case model.EvidenceReport:
-	case model.EvidenceRequest:
+	case moderation.EvidenceReport:
+	case moderation.EvidenceRequest:
 		idParam = "request_id"
-	case model.EvidenceInquiry:
+	case moderation.EvidenceInquiry:
 		idParam = "inquiry_id"
 	}
 	return &AdminEvidence{m: m, kind: kind, idParam: idParam, log: log}
@@ -53,7 +54,7 @@ func (h *AdminEvidence) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	content, err := h.m.ReadEvidence(r.Context(), model.ReadEvidenceInput{AdminID: adminID, Kind: h.kind, RefID: id, Position: position})
+	content, err := h.m.ReadEvidence(r.Context(), moderation.ReadEvidenceInput{AdminID: adminID, Kind: h.kind, RefID: id, Position: position})
 	if err != nil {
 		fileFailure(w, r, h.log, err, "治理佐證")
 		return

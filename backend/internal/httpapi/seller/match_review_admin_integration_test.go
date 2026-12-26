@@ -13,7 +13,7 @@ import (
 	adminsellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
@@ -47,10 +47,10 @@ func TestAdminMatchReviewGetResolvePermissionsAndAudit(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	var assessed seller.AssessRepostResult
+	var assessed moderation.AssessRepostResult
 	if err := f.db.InTx(ctx, func(tx context.Context) error {
 		var err error
-		assessed, err = f.module.AssessRepostInTx(tx, seller.AssessRepostInput{
+		assessed, err = f.moderation.AssessRepostInTx(tx, moderation.AssessRepostInput{
 			StoreID: target.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: targetContent.post},
 			Candidate: contentmatch.Candidate{
 				ID: candidateID, MeasureID: rootID, RootMeasureID: rootID, ContentKind: registration.ContentKind,

@@ -15,6 +15,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/jobsfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/moderationfixture"
@@ -23,6 +24,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -43,22 +46,27 @@ var pg *testdb.Server
 func TestMain(m *testing.M) { testdb.Main(m, &pg) }
 
 type fixture struct {
-	review    *review.Module
-	im        *im.Module
-	db        *db.DB
-	identity  *sellerfixture.Identity
-	buyer     *buyer.Module
-	seller    *seller.Module
-	sellerRd  *seller.Reader
-	social    *social.Module
-	suspend   *accountsuspension.Module
-	module    *Module
-	media     *sellerfixture.Media
-	chatAsset uuid.UUID
-	objects   *sellerfixture.MemoryStore
-	bus       *events.Bus
-	mu        sync.Mutex
-	now       time.Time
+	review      *review.Module
+	im          *im.Module
+	db          *db.DB
+	identity    *sellerfixture.Identity
+	buyer       *buyer.Module
+	seller      *seller.Module
+	sellerRd    *seller.Reader
+	social      *social.Module
+	suspension  *accountsuspension.Module
+	module      *Module
+	media       *sellerfixture.Media
+	probe       *sellerfixture.MediaProbe
+	content     *contentRecorder
+	matcher     *contentmatch.Module
+	payments    *payment.Module
+	paymentFake *paymenttest.Fake
+	chatAsset   uuid.UUID
+	objects     *sellerfixture.MemoryStore
+	bus         *events.Bus
+	mu          sync.Mutex
+	now         time.Time
 }
 
 func (f *fixture) clock() time.Time {
@@ -79,6 +87,7 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()},
 		sellerfixture.IdentityMigration(),
 		sellerfixture.MediaMigration(),
+		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
 		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
 		moderationfixture.CatalogMigration(),
 		moderationfixture.ShippingMigration(),
@@ -103,18 +112,19 @@ func setup(t *testing.T) *fixture {
 		DB: d, Events: bus, Jobs: jc, Objects: f.objects, KYCMAC: sealtest.MAC(t), Now: f.clock, Logger: log,
 	}))
 	f.buyer, f.seller, f.sellerRd, f.social = kit.Buyer, kit.Seller, kit.SellerReader, kit.Social
-	f.review, f.im, f.suspend = kit.Review, kit.IM, kit.Suspension
-	f.module = newModule(ports{Parties: partyfixture.DB(d), DB: d, Jobs: jobsfixture.Transactional{Queue: jc}, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, Suspension: f.suspend, NewID: uuid.NewV7, Now: f.clock, Logger: log})
+	f.review, f.im, f.suspension = kit.Review, kit.IM, kit.Suspension
+	audit := adminaudit.New(d, f.clock)
+	f.module = newModule(ports{
+		Parties: partyfixture.DB(d), DB: d, Jobs: jobsfixture.Transactional{Queue: jc}, Events: bus, Social: f.social, Review: f.review, IM: f.im, Seller: f.seller, Buyer: f.buyer, Suspension: f.suspension, NewID: uuid.NewV7, Now: f.clock, Logger: log,
+		Identity: f.identity, Media: f.media, Payment: sellerfixture.NewPayment(d, bus, jc, f.clock, log), Calendar: bizcalendar.New(d, audit), ContentMatch: contentmatch.New(d, f.clock, uuid.NewV7), Audit: audit,
+	}, contentOwners{catalog: kit.Catalog, review: f.review, im: f.im, social: f.social}, orderEvidence{catalog: kit.Catalog})
+	events.SubscribeNamed(bus, StoreOpenedMeasureSubscriber, f.module.Sanctions().OnStoreOpened)
+	events.SubscribeNamed(bus, StoreClosedMeasureSubscriber, f.module.Sanctions().OnStoreClosed)
+	events.SubscribeNamed(bus, StoreRetiredMeasureSubscriber, f.module.Sanctions().OnStoreRetired)
 	events.Subscribe(bus, f.buyer.OnAccountCreated)
 	events.Subscribe(bus, f.social.OnBuyerDeletionRequested)
 	events.Subscribe(bus, f.social.OnBuyerDeleted)
 	events.Subscribe(bus, f.social.OnStoreRetired)
-	events.Subscribe(bus, f.social.OnMeasureCreated)
-	events.Subscribe(bus, f.social.OnContentReleased)
-	events.Subscribe(bus, f.im.OnMeasureCreated)
-	events.Subscribe(bus, f.im.OnContentReleased)
-	events.Subscribe(bus, f.review.OnMeasureCreated)
-	events.Subscribe(bus, f.review.OnContentReleased)
 	events.Subscribe(bus, f.module.Retention().OnBuyerErasable)
 	events.Subscribe(bus, f.module.Retention().OnStoreRetired)
 	return f

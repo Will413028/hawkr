@@ -12,17 +12,17 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
 var inquiryID = uuid.MustParse("0192f1c0-0000-7000-8000-0000000000a1")
 
-func sellerInquiryFixture() model.SellerInquiry {
+func sellerInquiryFixture() moderation.SellerInquiry {
 	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	return model.SellerInquiry{
-		CaseInquiry: model.CaseInquiry{
-			ID: inquiryID, CaseID: uuid.MustParse("0192f1c0-0000-7000-8000-0000000000c1"), StoreID: 4401, Kind: model.InquiryKindRecords,
+	return moderation.SellerInquiry{
+		CaseInquiry: moderation.CaseInquiry{
+			ID: inquiryID, CaseID: uuid.MustParse("0192f1c0-0000-7000-8000-0000000000c1"), StoreID: 4401, Kind: moderation.InquiryKindRecords,
 			Message: "請提供進貨紀錄", CreatedAt: at, CreatedByAdminID: 7771, DueAt: at.Add(72 * time.Hour),
 		},
 		CanReply: true,
@@ -31,9 +31,9 @@ func sellerInquiryFixture() model.SellerInquiry {
 
 func TestEnumsOfTheSellerInquiryMatchTheModule(t *testing.T) {
 	for name, got := range map[string][]string{
-		"InquiryKind":         rpc.EnumMismatches[pb.InquiryKind](model.InquiryKindValues()),
-		"InquiryState":        rpc.EnumMismatches[pb.InquiryState](model.InquiryStateValues()),
-		"InquiryReplyChannel": rpc.EnumMismatches[pb.InquiryReplyChannel](model.InquiryReplyChannelValues()),
+		"InquiryKind":         rpc.EnumMismatches[pb.InquiryKind](moderation.InquiryKindValues()),
+		"InquiryState":        rpc.EnumMismatches[pb.InquiryState](moderation.InquiryStateValues()),
+		"InquiryReplyChannel": rpc.EnumMismatches[pb.InquiryReplyChannel](moderation.InquiryReplyChannelValues()),
 	} {
 		if len(got) != 0 {
 			t.Errorf("%s：%v", name, got)
@@ -45,16 +45,16 @@ func TestSellerInquiryResponseOmitsInternalFields(t *testing.T) {
 	open := toSellerInquiry(sellerInquiryFixture())
 	if open.GetState() != pb.InquiryState_INQUIRY_STATE_OPEN || !open.GetCanReply() || open.GetMessage() != "請提供進貨紀錄" ||
 		open.GetReplyDeadline() == nil || !open.GetReplyDeadline().GetStartTime().AsTime().Equal(sellerInquiryFixture().CreatedAt) ||
-		open.GetReplyAttachmentMax() != model.MaxEvidence {
+		open.GetReplyAttachmentMax() != moderation.MaxEvidence {
 		t.Fatalf("open=%v", open)
 	}
 
 	replied := sellerInquiryFixture()
 	replied.CanReply = false
 	replied.AttachmentCount = 2
-	replied.Reply = &model.InquiryReply{
-		Body: "已附上", Channel: model.InquiryChannelSellerCenter, ReceivedAt: replied.CreatedAt.Add(time.Hour), RecordedAt: replied.CreatedAt.Add(time.Hour),
-		RepliedByAccountID: 9, Evidence: []model.Evidence{{AssetID: secretAssets[0], ObjectKey: "secret-key", Position: 0}},
+	replied.Reply = &moderation.InquiryReply{
+		Body: "已附上", Channel: moderation.InquiryChannelSellerCenter, ReceivedAt: replied.CreatedAt.Add(time.Hour), RecordedAt: replied.CreatedAt.Add(time.Hour),
+		RepliedByAccountID: 9, Evidence: []moderation.Evidence{{AssetID: secretAssets[0], ObjectKey: "secret-key", Position: 0}},
 	}
 	out := toSellerInquiry(replied)
 	if out.GetState() != pb.InquiryState_INQUIRY_STATE_REPLIED || out.GetCanReply() || out.GetReplyDeadline() != nil ||
@@ -67,14 +67,14 @@ func TestSellerInquiryResponseOmitsInternalFields(t *testing.T) {
 
 	withdrawn := sellerInquiryFixture()
 	withdrawn.CanReply = false
-	withdrawn.Withdrawn = &model.InquiryWithdrawal{At: withdrawn.CreatedAt.Add(time.Hour), AdminID: 7772, Cause: model.InquiryWithdrawCaseClosed}
+	withdrawn.Withdrawn = &moderation.InquiryWithdrawal{At: withdrawn.CreatedAt.Add(time.Hour), AdminID: 7772, Cause: moderation.InquiryWithdrawCaseClosed}
 	w := toSellerInquiry(withdrawn)
 	if w.GetState() != pb.InquiryState_INQUIRY_STATE_WITHDRAWN || w.GetWithdrawTime() == nil || w.GetReplyDeadline() != nil || strings.Contains(w.String(), "7772") {
 		t.Fatalf("withdrawn=%v", w)
 	}
 
 	adminRecorded := sellerInquiryFixture()
-	adminRecorded.Reply = &model.InquiryReply{Body: "電話中說明", Channel: model.InquiryChannelPhone, ReceivedAt: adminRecorded.CreatedAt, RecordedAt: adminRecorded.CreatedAt, RecordedByAdminID: 7773}
+	adminRecorded.Reply = &moderation.InquiryReply{Body: "電話中說明", Channel: moderation.InquiryChannelPhone, ReceivedAt: adminRecorded.CreatedAt, RecordedAt: adminRecorded.CreatedAt, RecordedByAdminID: 7773}
 	if r := toSellerInquiry(adminRecorded).GetReply(); r.GetChannel() != pb.InquiryReplyChannel_INQUIRY_REPLY_CHANNEL_PHONE || strings.Contains(r.String(), "7773") {
 		t.Fatalf("reply=%v", r)
 	}
@@ -82,14 +82,14 @@ func TestSellerInquiryResponseOmitsInternalFields(t *testing.T) {
 
 func TestInquiryMethodsScopeByTheCallingAccount(t *testing.T) {
 	v := sellerInquiryFixture()
-	m := &kycModule{inquiry: v, inquiryPage: model.SellerInquiryPage{
-		Items: []model.SellerInquiry{v}, Next: &model.InquiryCursor{CreatedAt: v.CreatedAt, ID: v.ID}, PendingReplyCount: 3,
+	m := &kycModule{inquiry: v, inquiryPage: moderation.SellerInquiryPage{
+		Items: []moderation.SellerInquiry{v}, Next: &moderation.InquiryCursor{CreatedAt: v.CreatedAt, ID: v.ID}, PendingReplyCount: 3,
 	}}
 	h := mustApp(t, m, nil, rpc.Images{}, Dashboard{}, testStats(fakeFollowerCounts{}, fakeRatings{}))
 	ctx := accountContext(7)
 	list, err := h.ListMyInquiries(ctx, connect.NewRequest(&pb.ListMyInquiriesRequest{PageSize: 5, State: pb.InquiryState_INQUIRY_STATE_OPEN}))
 	if err != nil || len(list.Msg.GetInquiries()) != 1 || list.Msg.GetPendingReplyCount() != 3 || m.inquiryListIn.AccountID != 7 || m.inquiryListIn.PageSize != 5 ||
-		m.inquiryListIn.State == nil || *m.inquiryListIn.State != model.InquiryStateOpen || list.Msg.GetNextPageToken() == "" {
+		m.inquiryListIn.State == nil || *m.inquiryListIn.State != moderation.InquiryStateOpen || list.Msg.GetNextPageToken() == "" {
 		t.Fatalf("resp=%v err=%v input=%+v", list, err, m.inquiryListIn)
 	}
 	next := &pb.ListMyInquiriesRequest{PageToken: list.Msg.GetNextPageToken(), State: pb.InquiryState_INQUIRY_STATE_OPEN}
@@ -109,7 +109,7 @@ func TestInquiryMethodsScopeByTheCallingAccount(t *testing.T) {
 	if err != nil || resp.Msg.GetInquiry().GetId() != v.ID.String() {
 		t.Fatalf("resp=%v err=%v", resp, err)
 	}
-	if want := (model.ReplyToInquiryInput{AccountID: 7, InquiryID: v.ID, Body: "回覆", EvidenceTokens: []string{"t1"}}); m.replyIn.AccountID != want.AccountID ||
+	if want := (moderation.ReplyToInquiryInput{AccountID: 7, InquiryID: v.ID, Body: "回覆", EvidenceTokens: []string{"t1"}}); m.replyIn.AccountID != want.AccountID ||
 		m.replyIn.InquiryID != want.InquiryID || m.replyIn.Body != want.Body || len(m.replyIn.EvidenceTokens) != 1 {
 		t.Fatalf("input=%+v", m.replyIn)
 	}
@@ -153,14 +153,14 @@ func TestSellerInquiryFieldPathsExistInTheRequests(t *testing.T) {
 
 func TestAdminInquiryShowsWhoReplied(t *testing.T) {
 	at := sellerInquiryFixture().CreatedAt
-	seller := model.AdminInquiry{CaseInquiry: sellerInquiryFixture().CaseInquiry}
-	seller.Reply = &model.InquiryReply{Body: "好", Channel: model.InquiryChannelSellerCenter, ReceivedAt: at, RecordedAt: at, RepliedByAccountID: 9}
+	seller := moderation.AdminInquiry{CaseInquiry: sellerInquiryFixture().CaseInquiry}
+	seller.Reply = &moderation.InquiryReply{Body: "好", Channel: moderation.InquiryChannelSellerCenter, ReceivedAt: at, RecordedAt: at, RepliedByAccountID: 9}
 	got := toCaseInquiry(seller).GetReply()
 	if got.GetChannel() != adminpb.CaseInquiryReplyChannel_CASE_INQUIRY_REPLY_CHANNEL_SELLER_CENTER || got.GetRepliedByAccountId() != "9" || got.GetRecordedByAdminId() != "" {
 		t.Fatalf("reply=%v", got)
 	}
-	admin := model.AdminInquiry{CaseInquiry: sellerInquiryFixture().CaseInquiry}
-	admin.Reply = &model.InquiryReply{Body: "好", Channel: model.InquiryChannelPhone, ReceivedAt: at, RecordedAt: at, RecordedByAdminID: 8}
+	admin := moderation.AdminInquiry{CaseInquiry: sellerInquiryFixture().CaseInquiry}
+	admin.Reply = &moderation.InquiryReply{Body: "好", Channel: moderation.InquiryChannelPhone, ReceivedAt: at, RecordedAt: at, RecordedByAdminID: 8}
 	got = toCaseInquiry(admin).GetReply()
 	if got.GetRecordedByAdminId() != "8" || got.GetRepliedByAccountId() != "" {
 		t.Fatalf("reply=%v", got)

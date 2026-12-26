@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
@@ -430,7 +431,7 @@ func sanctionsOf(suspended bool) *model.Sanctions {
 	if !suspended {
 		return model.NoSanctions()
 	}
-	return model.SanctionedBy(model.EffectiveRestriction{Kind: model.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: model.BasisViolation})
+	return model.SanctionedBy(model.EffectiveRestriction{Kind: model.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: moderation.BasisViolation})
 }
 
 func TestGetMyStoreOpeningMapsTheModuleAnswer(t *testing.T) {

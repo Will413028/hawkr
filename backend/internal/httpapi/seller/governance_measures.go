@@ -18,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -27,7 +28,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
-func toNote(n model.GovernanceNote) *adminpb.GovernanceNote {
+func toNote(n moderation.GovernanceNote) *adminpb.GovernanceNote {
 	out := &adminpb.GovernanceNote{
 		Id: n.ID.String(), Body: n.Body, CreatedByAdminId: rpc.FormatID(n.AdminID), CreateTime: timestamppb.New(n.CreatedAt),
 	}
@@ -39,7 +40,7 @@ func toNote(n model.GovernanceNote) *adminpb.GovernanceNote {
 	return out
 }
 
-func toRevision(r model.MeasureRevision) *adminpb.MeasureRevision {
+func toRevision(r moderation.MeasureRevision) *adminpb.MeasureRevision {
 	out := &adminpb.MeasureRevision{
 		Revision: r.Revision, Statement: r.StatementToSeller, Author: toMeasureActor(r.Author), CreateTime: timestamppb.New(r.CreatedAt),
 	}
@@ -49,7 +50,7 @@ func toRevision(r model.MeasureRevision) *adminpb.MeasureRevision {
 	return out
 }
 
-func toMeasureActor(actor model.MeasureActor) *adminpb.MeasureActor {
+func toMeasureActor(actor moderation.MeasureActor) *adminpb.MeasureActor {
 	if actor.AdminID != nil {
 		return &adminpb.MeasureActor{Actor: &adminpb.MeasureActor_AdminId{AdminId: rpc.FormatID(*actor.AdminID)}}
 	}
@@ -59,7 +60,7 @@ func toMeasureActor(actor model.MeasureActor) *adminpb.MeasureActor {
 	return nil
 }
 
-func toAdminViolation(v model.Violation) *adminpb.Violation {
+func toAdminViolation(v moderation.Violation) *adminpb.Violation {
 	out := &adminpb.Violation{
 		Id: v.ID.String(), StoreId: rpc.FormatID(v.StoreID), AccountId: rpc.FormatID(v.AccountID),
 		Category: rpc.EnumToProto[commonpb.PolicyCategory](v.Category), Severity: rpc.EnumToProto[pb.ViolationSeverity](v.Severity),
@@ -84,18 +85,18 @@ func toAdminViolation(v model.Violation) *adminpb.Violation {
 	return out
 }
 
-func toActionUnavailabilities(m model.Measure, action model.MeasureAction) []*adminpb.MeasureActionUnavailability {
+func toActionUnavailabilities(m moderation.Measure, action moderation.MeasureAction) []*adminpb.MeasureActionUnavailability {
 	var out []*adminpb.MeasureActionUnavailability
 	for _, r := range m.ActionUnavailableReasons(action) {
 		out = append(out, &adminpb.MeasureActionUnavailability{
 			Reason:  rpc.EnumToProto[adminpb.MeasureActionUnavailableReason](r),
-			Message: rpc.LocalizedMessage(model.ActionUnavailableText(r, action)),
+			Message: rpc.LocalizedMessage(moderation.ActionUnavailableText(r, action)),
 		})
 	}
 	return out
 }
 
-func toAdminMeasure(m model.Measure) *adminpb.Measure {
+func toAdminMeasure(m moderation.Measure) *adminpb.Measure {
 	out := &adminpb.Measure{
 		Id: m.ID.String(), StoreId: rpc.FormatID(m.StoreID), AccountId: rpc.FormatID(m.AccountID),
 		Kind: rpc.EnumToProto[pb.MeasureKind](m.Kind), Basis: rpc.EnumToProto[pb.MeasureBasis](m.Basis),
@@ -106,11 +107,11 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 		CanUpdateStatement: m.CanUpdateStatement(), CanExtend: m.CanExtend(), CanShorten: m.CanShorten(), CanEnd: m.CanEnd(),
 		CanRevoke: m.CanRevoke(), CanScheduleReview: m.CanScheduleReview(), CanDecideAppeal: m.CanDecideAppeal(),
 		CanDecideRemediation: m.CanDecideRemediation(), CanRevokeFindings: m.CanRevokeFindings(), StoreName: m.StoreName,
-		UpdateStatementUnavailabilities: toActionUnavailabilities(m, model.MeasureActionUpdateStatement),
-		ExtendUnavailabilities:          toActionUnavailabilities(m, model.MeasureActionExtend),
-		EndUnavailabilities:             toActionUnavailabilities(m, model.MeasureActionEnd),
-		ShortenUnavailabilities:         toActionUnavailabilities(m, model.MeasureActionShorten),
-		RevokeUnavailabilities:          toActionUnavailabilities(m, model.MeasureActionRevoke),
+		UpdateStatementUnavailabilities: toActionUnavailabilities(m, moderation.MeasureActionUpdateStatement),
+		ExtendUnavailabilities:          toActionUnavailabilities(m, moderation.MeasureActionExtend),
+		EndUnavailabilities:             toActionUnavailabilities(m, moderation.MeasureActionEnd),
+		ShortenUnavailabilities:         toActionUnavailabilities(m, moderation.MeasureActionShorten),
+		RevokeUnavailabilities:          toActionUnavailabilities(m, moderation.MeasureActionRevoke),
 	}
 	if m.RiskGround != nil {
 		out.RiskGround = rpc.EnumToProto[pb.RiskGround](*m.RiskGround)
@@ -142,7 +143,7 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 	if m.TerminationGround != nil {
 		out.TerminationGround = rpc.EnumToProto[pb.TerminationGround](*m.TerminationGround)
 	}
-	if m.Derivation != nil && *m.Derivation == model.MeasureDerivationLinkedAccount && m.DerivedFromMeasureID != nil {
+	if m.Derivation != nil && *m.Derivation == moderation.MeasureDerivationLinkedAccount && m.DerivedFromMeasureID != nil {
 		out.SourceMeasureId = m.DerivedFromMeasureID.String()
 	}
 	if deadline := m.AppealDeadline(); deadline != nil {
@@ -169,7 +170,7 @@ func toAdminMeasure(m model.Measure) *adminpb.Measure {
 	return out
 }
 
-func toMatchReview(review model.MatchReview) *adminpb.MatchReview {
+func toMatchReview(review moderation.MatchReview) *adminpb.MatchReview {
 	out := &adminpb.MatchReview{
 		Id: review.ID.String(), Etag: rpc.Etag(review.Version), Status: rpc.EnumToProto[adminpb.MatchReviewStatus](review.Status),
 		StoreId: rpc.FormatID(review.StoreID), StoreName: review.StoreName, AccountId: rpc.FormatID(review.AccountID),
@@ -191,13 +192,13 @@ func toMatchReview(review model.MatchReview) *adminpb.MatchReview {
 	return out
 }
 
-func toTerminationOption(e model.TerminationEffect) *adminpb.TerminationOption {
+func toTerminationOption(e moderation.TerminationEffect) *adminpb.TerminationOption {
 	out := &adminpb.TerminationOption{
 		Ground:               rpc.EnumToProto[pb.TerminationGround](e.Ground),
 		Explanation:          rpc.LocalizedMessage(e.Message()),
 		ViolationRequirement: rpc.EnumToProto[adminpb.TerminationViolationRequirement](e.Ground.ViolationRequirement()),
 
-		CancelUnshippedOrdersDefault: model.TerminationBasis{Ground: e.Ground}.CancelsUnshippedOrders(false),
+		CancelUnshippedOrdersDefault: moderation.TerminationBasis{Ground: e.Ground}.CancelsUnshippedOrders(false),
 	}
 	if e.EffectiveAt != nil {
 		out.EffectiveTime = timestamppb.New(*e.EffectiveAt)
@@ -205,7 +206,7 @@ func toTerminationOption(e model.TerminationEffect) *adminpb.TerminationOption {
 	return out
 }
 
-func toLinkedAccount(l model.LinkedAccount) *adminpb.LinkedAccount {
+func toLinkedAccount(l moderation.LinkedAccount) *adminpb.LinkedAccount {
 	out := &adminpb.LinkedAccount{
 		AccountId: rpc.FormatID(l.AccountID), StoreId: rpc.FormatID(l.StoreID), StoreCode: rpc.FormatID(l.StoreCode),
 		MatchedIdentity: rpc.EnumToProto[adminpb.LinkedIdentity](l.Matched), CanCreateLinkedTermination: l.CanCreateLinkedTermination,
@@ -223,7 +224,7 @@ func toLinkedAccount(l model.LinkedAccount) *adminpb.LinkedAccount {
 	return out
 }
 
-func toAdminRequest(r model.MeasureRequest) *adminpb.MeasureRequest {
+func toAdminRequest(r moderation.MeasureRequest) *adminpb.MeasureRequest {
 	out := &adminpb.MeasureRequest{
 		Id: r.ID.String(), Kind: rpc.EnumToProto[pb.MeasureRequestKind](r.Kind), State: rpc.EnumToProto[pb.MeasureRequestState](r.State), Reason: r.Reason,
 		SubmitTime: timestamppb.New(r.SubmittedAt), DecisionReason: deref(r.DecisionReason),
@@ -240,14 +241,14 @@ func toAdminRequest(r model.MeasureRequest) *adminpb.MeasureRequest {
 	return out
 }
 
-func valueMeasureActor(actor *model.MeasureActor) model.MeasureActor {
+func valueMeasureActor(actor *moderation.MeasureActor) moderation.MeasureActor {
 	if actor == nil {
-		return model.MeasureActor{}
+		return moderation.MeasureActor{}
 	}
 	return *actor
 }
 
-func toAdminMeasures(items []model.Measure) []*adminpb.Measure {
+func toAdminMeasures(items []moderation.Measure) []*adminpb.Measure {
 	out := make([]*adminpb.Measure, len(items))
 	for i, m := range items {
 		out[i] = toAdminMeasure(m)
@@ -270,11 +271,11 @@ func optionalTime(t *timestamppb.Timestamp) *time.Time {
 	return &v
 }
 
-func violationBasisFrom(msg *adminpb.ViolationBasis, prefix string) (*model.ViolationBasis, error) {
-	v := &model.ViolationBasis{}
+func violationBasisFrom(msg *adminpb.ViolationBasis, prefix string) (*moderation.ViolationBasis, error) {
+	v := &moderation.ViolationBasis{}
 	if f := msg.GetFinding(); f != nil {
-		v.Finding = &model.NewFinding{
-			Category: rpc.EnumFromProto[policy.Category](f.GetCategory()), Severity: rpc.EnumFromProto[model.Severity](f.GetSeverity()),
+		v.Finding = &moderation.NewFinding{
+			Category: rpc.EnumFromProto[policy.Category](f.GetCategory()), Severity: rpc.EnumFromProto[moderation.Severity](f.GetSeverity()),
 		}
 		for i, raw := range f.GetSourceReportIds() {
 			source, err := rpc.ParseUUID(apperr.IndexedField(prefix+".finding.source_report_ids", i), raw)
@@ -315,7 +316,7 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, err
 	}
-	in := model.CreateMeasureInput{
+	in := moderation.CreateMeasureInput{
 		AdminID: adminID, RequestID: reqID, StoreID: storeID, StatementToSeller: msg.GetStatement(), Note: msg.GetNote(),
 	}
 	if raw := msg.GetSourceCaseId(); raw != "" {
@@ -335,12 +336,12 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 	var paths rpc.FieldPaths
 	switch input := msg.GetMeasure().(type) {
 	case *adminpb.CreateMeasureRequest_Warning:
-		in.Kind, paths = model.MeasureWarning, createWarningPaths
+		in.Kind, paths = moderation.MeasureWarning, createWarningPaths
 		if in.Violation, err = violationBasisFrom(input.Warning.GetViolation(), "warning.violation"); err != nil {
 			return nil, err
 		}
 	case *adminpb.CreateMeasureRequest_Suspension:
-		in.Kind, paths = model.MeasureSuspension, createSuspensionPaths
+		in.Kind, paths = moderation.MeasureSuspension, createSuspensionPaths
 		in.EndsAt, in.ReviewBy = optionalTime(input.Suspension.GetEndTime()), optionalTime(input.Suspension.GetReviewBy())
 		switch basis := input.Suspension.GetBasis().(type) {
 		case *adminpb.SuspensionInput_Violation:
@@ -348,13 +349,13 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 				return nil, err
 			}
 		case *adminpb.SuspensionInput_Risk:
-			in.Risk = &model.RiskBasis{Ground: rpc.EnumFromProto[model.RiskGround](basis.Risk.GetGround())}
+			in.Risk = &moderation.RiskBasis{Ground: rpc.EnumFromProto[model.RiskGround](basis.Risk.GetGround())}
 		default:
 			return nil, rpc.UserFieldError("suspension.violation", text.SellerSuspensionBasisRequired())
 		}
 	case *adminpb.CreateMeasureRequest_Termination:
-		in.Kind, paths = model.MeasureTermination, createTerminationPaths
-		t := &model.TerminationBasis{Ground: rpc.EnumFromProto[model.TerminationGround](input.Termination.GetGround())}
+		in.Kind, paths = moderation.MeasureTermination, createTerminationPaths
+		t := &moderation.TerminationBasis{Ground: rpc.EnumFromProto[model.TerminationGround](input.Termination.GetGround())}
 		if v := input.Termination.GetViolation(); v != nil {
 			if t.Violation, err = violationBasisFrom(v, "termination.violation"); err != nil {
 				return nil, err
@@ -373,7 +374,7 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 		}
 		in.Termination = t
 	case *adminpb.CreateMeasureRequest_ContentTakedown:
-		in.Kind, paths = model.MeasureContentTakedown, createTakedownPaths
+		in.Kind, paths = moderation.MeasureContentTakedown, createTakedownPaths
 		if in.Violation, err = violationBasisFrom(input.ContentTakedown.GetViolation(), "content_takedown.violation"); err != nil {
 			return nil, err
 		}
@@ -393,7 +394,7 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 		if err != nil {
 			return nil, err
 		}
-		in.Takedown = &model.ContentTakedown{Contents: contents}
+		in.Takedown = &moderation.ContentTakedown{Contents: contents}
 	default:
 		return nil, rpc.UserFieldError("warning", text.SellerMeasureKindRequired())
 	}
@@ -419,14 +420,14 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 	return connect.NewResponse(&adminpb.CreateMeasureResponse{Measure: measure}), nil
 }
 
-func (h *Governance) takedownContents(ctx context.Context, storeID int64, refs []contentkind.ContentRef) ([]model.TakedownContent, error) {
-	if err := model.ValidateContentRefs("Takedown.Contents", refs); err != nil {
+func (h *Governance) takedownContents(ctx context.Context, storeID int64, refs []contentkind.ContentRef) ([]moderation.TakedownContent, error) {
+	if err := moderation.ValidateContentRefs("Takedown.Contents", refs); err != nil {
 		return nil, rpc.WithFieldPaths(err, createTakedownPaths)
 	}
-	out := make([]model.TakedownContent, 0, len(refs))
+	out := make([]moderation.TakedownContent, 0, len(refs))
 	for i, c := range refs {
 		if c.Kind == contentkind.Product {
-			out = append(out, model.TakedownContent{ContentRef: c})
+			out = append(out, moderation.TakedownContent{ContentRef: c})
 			continue
 		}
 		sn, err := h.owners.ContentOwner(ctx, social.Target{Kind: social.TargetKind(c.Kind), ID: c.ID})
@@ -436,12 +437,12 @@ func (h *Governance) takedownContents(ctx context.Context, storeID int64, refs [
 		if !sn.Exists || sn.StoreID != storeID || sn.Author.Kind != social.ActorStore || sn.Author.ID != storeID {
 			return nil, rpc.WithFieldPaths(apperr.ForUser(apperr.KindInvalidInput, text.SellerTakedownContentUnavailable()).On(apperr.IndexedField("Takedown.Contents", i)), createTakedownPaths)
 		}
-		out = append(out, model.TakedownContent{ContentRef: c})
+		out = append(out, moderation.TakedownContent{ContentRef: c})
 	}
 	return out, nil
 }
 
-func takedownContentError(err error, contents []model.TakedownContent) (error, bool) {
+func takedownContentError(err error, contents []moderation.TakedownContent) (error, bool) {
 	var bad *social.TakedownContentError
 	if !errors.As(err, &bad) {
 		return err, false
@@ -454,7 +455,7 @@ func takedownContentError(err error, contents []model.TakedownContent) (error, b
 	return err, false
 }
 
-func productTakedownContentError(err error, contents []model.TakedownContent) (error, bool) {
+func productTakedownContentError(err error, contents []moderation.TakedownContent) (error, bool) {
 	var bad *catalog.TakedownContentError
 	if !errors.As(err, &bad) {
 		return err, false
@@ -467,7 +468,7 @@ func productTakedownContentError(err error, contents []model.TakedownContent) (e
 	return err, false
 }
 
-func evidenceImageUnavailableError(ctx context.Context, err error, contents []model.TakedownContent) (error, bool) {
+func evidenceImageUnavailableError(ctx context.Context, err error, contents []moderation.TakedownContent) (error, bool) {
 	var id uuid.UUID
 	var message uitext.Message
 	var kinds []contentkind.Kind
@@ -510,7 +511,7 @@ func (h *Governance) GetMeasure(ctx context.Context, req *connect.Request[adminp
 
 func (h *Governance) ListMeasures(ctx context.Context, req *connect.Request[adminpb.ListMeasuresRequest]) (*connect.Response[adminpb.ListMeasuresResponse], error) {
 	msg := req.Msg
-	in := model.AdminMeasureListInput{PageSize: msg.GetPageSize(), ReviewDue: msg.GetReviewDue()}
+	in := moderation.AdminMeasureListInput{PageSize: msg.GetPageSize(), ReviewDue: msg.GetReviewDue()}
 	var err error
 	if msg.GetStoreId() != "" {
 		if in.StoreID, err = rpc.ParseID("store_id", msg.GetStoreId()); err != nil {
@@ -522,16 +523,16 @@ func (h *Governance) ListMeasures(ctx context.Context, req *connect.Request[admi
 			return nil, err
 		}
 	}
-	if state := rpc.EnumFromProto[model.MeasureState](msg.GetState()); state != "" {
+	if state := rpc.EnumFromProto[moderation.MeasureState](msg.GetState()); state != "" {
 		in.State = &state
 	}
 	if basis := rpc.EnumFromProto[model.MeasureBasis](msg.GetBasis()); basis != "" {
 		in.Basis = &basis
 	}
-	if requestState := rpc.EnumFromProto[model.RequestState](msg.GetRequestState()); requestState != "" {
+	if requestState := rpc.EnumFromProto[moderation.RequestState](msg.GetRequestState()); requestState != "" {
 		in.RequestState = &requestState
 	}
-	if requestKind := rpc.EnumFromProto[model.RequestKind](msg.GetRequestKind()); requestKind != "" {
+	if requestKind := rpc.EnumFromProto[moderation.RequestKind](msg.GetRequestKind()); requestKind != "" {
 		in.RequestKind = &requestKind
 	}
 	if msg.GetSourceCaseId() != "" {
@@ -558,7 +559,7 @@ func (h *Governance) ListMeasures(ctx context.Context, req *connect.Request[admi
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListMeasuresProcedure, msg.GetStoreId(), msg.GetAccountId(),
 		msg.GetState().String(), msg.GetBasis().String(), msg.GetRequestState().String(), msg.GetRequestKind().String(), boolScope(msg.GetReviewDue()),
 		msg.GetSourceCaseId(), msg.GetSourceReportId(), msg.GetSourceAuthorityOrderId())
-	after, err := rpc.ValidCursor[model.MeasureCursor](scope, msg.GetPageToken())
+	after, err := rpc.ValidCursor[moderation.MeasureCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
@@ -604,7 +605,7 @@ func (h *Governance) UpdateMeasure(ctx context.Context, req *connect.Request[adm
 	if err := rpc.ApplyUpdateMask(merged, msg, req.Msg.GetUpdateMask()); err != nil {
 		return nil, err
 	}
-	in := model.UpdateMeasureInput{MeasureID: id, AdminID: adminID, ExpectedVersion: version, StatementToSeller: &merged.Statement}
+	in := moderation.UpdateMeasureInput{MeasureID: id, AdminID: adminID, ExpectedVersion: version, StatementToSeller: &merged.Statement}
 	if after := merged.GetEndTime(); !sameInstant(before, after) {
 		in.ChangeEndsAt, in.EndsAt = true, optionalTime(after)
 	}
@@ -639,7 +640,7 @@ func (h *Governance) EndMeasure(ctx context.Context, req *connect.Request[adminp
 	if err != nil {
 		return nil, err
 	}
-	m, err := h.m.EndMeasure(ctx, model.EndMeasureInput{MeasureID: id, AdminID: adminID, ExpectedVersion: version})
+	m, err := h.m.EndMeasure(ctx, moderation.EndMeasureInput{MeasureID: id, AdminID: adminID, ExpectedVersion: version})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, endMeasurePaths)
 	}
@@ -663,8 +664,8 @@ func (h *Governance) RevokeMeasure(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, err
 	}
-	m, err := h.m.RevokeMeasure(ctx, model.RevokeMeasureInput{
-		MeasureID: id, AdminID: adminID, ExpectedVersion: version, Reason: rpc.EnumFromProto[model.RevokeReason](req.Msg.GetReason()),
+	m, err := h.m.RevokeMeasure(ctx, moderation.RevokeMeasureInput{
+		MeasureID: id, AdminID: adminID, ExpectedVersion: version, Reason: rpc.EnumFromProto[moderation.RevokeReason](req.Msg.GetReason()),
 		RevokeFindings: req.Msg.GetRevokeFindings(),
 	})
 	if err != nil {
@@ -693,7 +694,7 @@ func (h *Governance) ScheduleMeasureReview(ctx context.Context, req *connect.Req
 	if req.Msg.GetReviewBy() == nil {
 		return nil, rpc.UserFieldError("review_by", text.SellerReviewByRequired())
 	}
-	m, err := h.m.ScheduleMeasureReview(ctx, model.ScheduleReviewInput{
+	m, err := h.m.ScheduleMeasureReview(ctx, moderation.ScheduleReviewInput{
 		MeasureID: id, AdminID: adminID, ExpectedVersion: version, ReviewBy: req.Msg.GetReviewBy().AsTime(), Note: req.Msg.GetNote(),
 	})
 	if err != nil {
@@ -719,8 +720,8 @@ func (h *Governance) DecideAppeal(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, err
 	}
-	m, err := h.m.DecideAppeal(ctx, model.DecideAppealInput{
-		MeasureID: id, AdminID: adminID, ExpectedVersion: version, Outcome: rpc.EnumFromProto[model.RequestState](req.Msg.GetDecision()),
+	m, err := h.m.DecideAppeal(ctx, moderation.DecideAppealInput{
+		MeasureID: id, AdminID: adminID, ExpectedVersion: version, Outcome: rpc.EnumFromProto[moderation.RequestState](req.Msg.GetDecision()),
 		Reason: req.Msg.GetReason(), RevokeFindings: req.Msg.GetRevokeFindings(),
 	})
 	if err != nil {
@@ -746,8 +747,8 @@ func (h *Governance) DecideRemediation(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, err
 	}
-	m, err := h.m.DecideRemediation(ctx, model.DecideRemediationInput{
-		MeasureID: id, AdminID: adminID, ExpectedVersion: version, Outcome: rpc.EnumFromProto[model.RequestState](req.Msg.GetDecision()),
+	m, err := h.m.DecideRemediation(ctx, moderation.DecideRemediationInput{
+		MeasureID: id, AdminID: adminID, ExpectedVersion: version, Outcome: rpc.EnumFromProto[moderation.RequestState](req.Msg.GetDecision()),
 		Reason: req.Msg.GetReason(),
 	})
 	if err != nil {
@@ -785,10 +786,10 @@ func (h *Governance) ResolveMatchReview(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, err
 	}
-	result, err := h.m.ResolveMatchReview(ctx, model.ResolveMatchReviewInput{
+	result, err := h.m.ResolveMatchReview(ctx, moderation.ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: adminID, Action: req.Spec().Procedure}, ReviewID: id, ExpectedVersion: version,
-		Decision: rpc.EnumFromProto[model.MatchReviewDecision](req.Msg.GetDecision()), Category: rpc.EnumFromProto[policy.Category](req.Msg.GetCategory()),
-		Severity: rpc.EnumFromProto[model.Severity](req.Msg.GetSeverity()), Statement: req.Msg.GetStatement(), Note: req.Msg.GetNote(),
+		Decision: rpc.EnumFromProto[moderation.MatchReviewDecision](req.Msg.GetDecision()), Category: rpc.EnumFromProto[policy.Category](req.Msg.GetCategory()),
+		Severity: rpc.EnumFromProto[moderation.Severity](req.Msg.GetSeverity()), Statement: req.Msg.GetStatement(), Note: req.Msg.GetNote(),
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, resolveMatchReviewPaths)
@@ -812,7 +813,7 @@ func (h *Governance) CreateMeasureNote(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, err
 	}
-	note, err := h.m.CreateMeasureNote(ctx, model.CreateMeasureNoteInput{MeasureID: id, AdminID: adminID, Body: req.Msg.GetNote().GetBody()})
+	note, err := h.m.CreateMeasureNote(ctx, moderation.CreateMeasureNoteInput{MeasureID: id, AdminID: adminID, Body: req.Msg.GetNote().GetBody()})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, createMeasureNotePaths)
 	}
@@ -826,11 +827,11 @@ func (h *Governance) ListMeasureNotes(ctx context.Context, req *connect.Request[
 		return nil, err
 	}
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListMeasureNotesProcedure, msg.GetMeasureId())
-	after, err := rpc.ValidCursor[model.NoteCursor](scope, msg.GetPageToken())
+	after, err := rpc.ValidCursor[moderation.NoteCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	page, err := h.m.MeasureNotes(ctx, model.MeasureNoteListInput{MeasureID: id, PageSize: msg.GetPageSize(), After: after})
+	page, err := h.m.MeasureNotes(ctx, moderation.MeasureNoteListInput{MeasureID: id, PageSize: msg.GetPageSize(), After: after})
 	if err != nil {
 		return nil, err
 	}
@@ -858,7 +859,7 @@ func (h *Governance) GetViolation(ctx context.Context, req *connect.Request[admi
 
 func (h *Governance) ListViolations(ctx context.Context, req *connect.Request[adminpb.ListViolationsRequest]) (*connect.Response[adminpb.ListViolationsResponse], error) {
 	msg := req.Msg
-	in := model.ViolationListInput{PageSize: msg.GetPageSize()}
+	in := moderation.ViolationListInput{PageSize: msg.GetPageSize()}
 	var err error
 	if msg.GetStoreId() != "" {
 		if in.StoreID, err = rpc.ParseID("store_id", msg.GetStoreId()); err != nil {
@@ -870,11 +871,11 @@ func (h *Governance) ListViolations(ctx context.Context, req *connect.Request[ad
 			return nil, err
 		}
 	}
-	if status := rpc.EnumFromProto[model.ViolationStatus](msg.GetStatus()); status != "" {
+	if status := rpc.EnumFromProto[moderation.ViolationStatus](msg.GetStatus()); status != "" {
 		in.Status = &status
 	}
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListViolationsProcedure, msg.GetStoreId(), msg.GetAccountId(), msg.GetStatus().String())
-	after, err := rpc.ValidCursor[model.ViolationCursor](scope, msg.GetPageToken())
+	after, err := rpc.ValidCursor[moderation.ViolationCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
@@ -906,7 +907,7 @@ func (h *Governance) MarkLinkedAccountReviewed(ctx context.Context, req *connect
 	if err != nil {
 		return nil, err
 	}
-	if err := h.m.MarkLinkedAccountReviewed(ctx, model.MarkLinkedAccountReviewedInput{MeasureID: measureID, AccountID: accountID, AdminID: adminID}); err != nil {
+	if err := h.m.MarkLinkedAccountReviewed(ctx, moderation.MarkLinkedAccountReviewedInput{MeasureID: measureID, AccountID: accountID, AdminID: adminID}); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&adminpb.MarkLinkedAccountReviewedResponse{}), nil

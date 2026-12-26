@@ -5,7 +5,7 @@
 | 狀態 | accepted（Will，2026-11-28 至 2026-12-04；D31、D32、D35、D38，本 ADR 整理成文） |
 | 領域 | catalog |
 | 日期 | 2026-12-14 |
-| 影響範圍 | `backend/internal/modules/catalog`（`db/queries` 的買家面查詢、arch lint）、`backend/internal/arch`、`api/hawkr/**/policy_category.proto`、`backend/internal/platform/policy`、`backend/internal/platform/contentkind`、`backend/internal/modules/seller`（措施、認定）、`backend/internal/modules/moderation`、admin 措施對話框、`backend/docs/modules/catalog.md`、`backend/docs/modules/seller/measures.md` |
+| 影響範圍 | `backend/internal/modules/catalog`（`db/queries` 的買家面查詢、arch lint）、`backend/internal/arch`、`api/hawkr/**/policy_category.proto`、`backend/internal/platform/policy`、`backend/internal/platform/contentkind`、`backend/internal/modules/seller`（措施、認定）、`backend/internal/modules/moderation`、admin 措施對話框、`backend/docs/modules/catalog.md`、`backend/docs/modules/moderation/measures.md` |
 | 相關 | ADR `2026-11-24-catalog-from-scratch-design.md`（D7）、`2026-12-06-seller-governance-consolidated.md`、`2026-12-14-evidence-snapshots-owner-module-and-preservation-registry.md`；原 B4 計畫 D31、D32、D35、D38（計畫已刪除，經 `git show 73f1ed967:./backend/docs/plans/2026-11-24-b4-catalog.md` 查歷史） |
 
 ## 脈絡

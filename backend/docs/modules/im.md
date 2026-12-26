@@ -101,7 +101,7 @@
 ## 7. 隱藏與下架
 
 - 買家寄的訊息由 moderation 隱藏（`Hide`）與還原（`Restore`）。隱藏需要管理員與社群可用的理由類別，說明最多 500 個字元；重複隱藏回既有的那筆。還原的原因必填，1 到 500 個字元；帶來源參照時只能還原同一來源造成的隱藏。
-- 店家寄的訊息不能用 `Hide`（failed_precondition），走 seller 的內容下架措施，措施撤銷後恢復顯示。
+- 店家寄的訊息不能用 `Hide`（failed_precondition），走 `moderation` 的內容下架措施，措施撤銷後恢復顯示。
 - 可見度改變時，雙方的串流收到 `updated` 的 `MessageEvent`。
 - 檢舉聊天訊息時，moderation 取被檢舉的訊息與前後文；檢舉人必須是對話的一方，已隱藏或已抹除的訊息是 not_found。流程見 `backend/docs/modules/moderation.md`。
 

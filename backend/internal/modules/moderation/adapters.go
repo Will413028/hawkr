@@ -1,16 +1,25 @@
 package moderation
 
 import (
+	"context"
 	"log/slog"
 	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -18,18 +27,29 @@ import (
 )
 
 type Deps struct {
-	Jobs       *jobs.Client
-	DB         *db.DB
-	Events     *events.Bus
-	Social     *social.Module
-	Review     *review.Module
-	IM         *im.Module
-	Seller     *seller.Module
-	Buyer      *buyer.Module
-	Suspension *accountsuspension.Module
-	NewID      func() uuid.UUID
-	Now        func() time.Time
-	Logger     *slog.Logger
+	Jobs         *jobs.Client
+	DB           *db.DB
+	Events       *events.Bus
+	Social       *social.Module
+	Review       *review.Module
+	IM           *im.Module
+	Seller       *seller.Module
+	Buyer        *buyer.Module
+	Suspension   *accountsuspension.Module
+	Catalog      *catalog.Module
+	Identity     *identity.Module
+	Media        *media.Module
+	Payment      *payment.Module
+	Calendar     *bizcalendar.Store
+	ContentMatch *contentmatch.Module
+	Audit        *adminaudit.Log
+	NewID        func() uuid.UUID
+	Now          func() time.Time
+	Logger       *slog.Logger
+}
+
+type calendar interface {
+	Load(context.Context) (*bizcalendar.Calendar, error)
 }
 
 type RetentionDeps struct {
@@ -55,6 +75,14 @@ type ports struct {
 	NewID      func() uuid.UUID
 	Now        func() time.Time
 	Logger     *slog.Logger
+
+	Catalog      *catalog.Module
+	Identity     *identity.Module
+	Media        seller.Media
+	Payment      *payment.Module
+	Calendar     calendar
+	ContentMatch measure.ContentMatch
+	Audit        *adminaudit.Log
 }
 
 type retentionPorts struct {
@@ -71,6 +99,7 @@ func portsOf(d Deps) ports {
 	return ports{
 		DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, Suspension: d.Suspension,
 		Jobs: d.Jobs, Parties: partyAccounts(d.DB), NewID: d.NewID, Now: d.Now, Logger: d.Logger,
+		Catalog: d.Catalog, Identity: d.Identity, Media: d.Media, Payment: d.Payment, Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit,
 	}
 }
 

@@ -117,7 +117,7 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 	}
 	id = measured[0]
 	ends := base.Add(timedEnds)
-	f.violate(t, id, SeverityHigh, MeasureSuspension, &ends)
+	f.violate(t, id, &ends)
 	add("有固定期間的停權", id, []Requirement{RequirementNotSuspended}, map[time.Duration]bool{
 		0: false, timedEnds - us: false, timedEnds: true, notice - us: true, notice: true,
 	})
@@ -135,7 +135,6 @@ func TestExposureRuleAgreesBetweenSQLAndGoOnADataset(t *testing.T) {
 	})
 
 	id = measured[3]
-	f.violate(t, id, SeverityLow, MeasureWarning, nil)
 	add("警告", id, nil, nil)
 
 	id = measured[4]

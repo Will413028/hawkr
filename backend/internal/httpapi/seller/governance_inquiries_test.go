@@ -21,6 +21,7 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -28,62 +29,62 @@ import (
 
 type inquiryModule struct {
 	GovernanceModule
-	create    model.CreateCaseInquiryInput
-	list      model.CaseInquiryListInput
-	reply     model.RecordCaseInquiryReplyInput
-	withdraw  model.WithdrawCaseInquiryInput
-	createRes model.CreateCaseInquiryResult
-	page      model.AdminInquiryPage
-	replyRes  model.RecordCaseInquiryReplyResult
-	withRes   model.WithdrawCaseInquiryResult
+	create    moderation.CreateCaseInquiryInput
+	list      moderation.CaseInquiryListInput
+	reply     moderation.RecordCaseInquiryReplyInput
+	withdraw  moderation.WithdrawCaseInquiryInput
+	createRes moderation.CreateCaseInquiryResult
+	page      moderation.AdminInquiryPage
+	replyRes  moderation.RecordCaseInquiryReplyResult
+	withRes   moderation.WithdrawCaseInquiryResult
 	err       error
 	calls     int
 }
 
-func (m *inquiryModule) CreateCaseInquiry(_ context.Context, in model.CreateCaseInquiryInput) (model.CreateCaseInquiryResult, error) {
+func (m *inquiryModule) CreateCaseInquiry(_ context.Context, in moderation.CreateCaseInquiryInput) (moderation.CreateCaseInquiryResult, error) {
 	m.create, m.calls = in, m.calls+1
 	return m.createRes, m.err
 }
 
-func (m *inquiryModule) CaseInquiries(_ context.Context, in model.CaseInquiryListInput) (model.AdminInquiryPage, error) {
+func (m *inquiryModule) CaseInquiries(_ context.Context, in moderation.CaseInquiryListInput) (moderation.AdminInquiryPage, error) {
 	m.list = in
 	return m.page, m.err
 }
 
-func (m *inquiryModule) RecordCaseInquiryReply(_ context.Context, in model.RecordCaseInquiryReplyInput) (model.RecordCaseInquiryReplyResult, error) {
+func (m *inquiryModule) RecordCaseInquiryReply(_ context.Context, in moderation.RecordCaseInquiryReplyInput) (moderation.RecordCaseInquiryReplyResult, error) {
 	m.reply, m.calls = in, m.calls+1
 	return m.replyRes, m.err
 }
 
-func (m *inquiryModule) WithdrawCaseInquiry(_ context.Context, in model.WithdrawCaseInquiryInput) (model.WithdrawCaseInquiryResult, error) {
+func (m *inquiryModule) WithdrawCaseInquiry(_ context.Context, in moderation.WithdrawCaseInquiryInput) (moderation.WithdrawCaseInquiryResult, error) {
 	m.withdraw, m.calls = in, m.calls+1
 	return m.withRes, m.err
 }
 
-func inquiryFixture(state model.InquiryState) model.AdminInquiry {
-	i := model.CaseInquiry{
-		ID: uuid.NewV7(), CaseID: uuid.NewV7(), StoreID: 12, Kind: model.InquiryKindRecords, Message: "請提供批次", CreatedAt: governanceNow, CreatedByAdminID: 7,
-		DueAt: governanceNow.Add(model.InquiryDefaultDue),
+func inquiryFixture(state moderation.InquiryState) moderation.AdminInquiry {
+	i := moderation.CaseInquiry{
+		ID: uuid.NewV7(), CaseID: uuid.NewV7(), StoreID: 12, Kind: moderation.InquiryKindRecords, Message: "請提供批次", CreatedAt: governanceNow, CreatedByAdminID: 7,
+		DueAt: governanceNow.Add(moderation.InquiryDefaultDue),
 	}
 	switch state {
-	case model.InquiryStateOpen:
-	case model.InquiryStateReplied:
-		i.Reply = &model.InquiryReply{
-			Body: "已附上", Channel: model.InquiryChannelMessaging, ReceivedAt: governanceNow.Add(time.Hour), RecordedAt: governanceNow.Add(2 * time.Hour), RecordedByAdminID: 8,
-			Evidence: []model.Evidence{{AssetID: secretAssets[0], ObjectKey: "key-secret-1", Position: 0}, {AssetID: secretAssets[1], ObjectKey: "key-secret-2", Position: 1}},
+	case moderation.InquiryStateOpen:
+	case moderation.InquiryStateReplied:
+		i.Reply = &moderation.InquiryReply{
+			Body: "已附上", Channel: moderation.InquiryChannelMessaging, ReceivedAt: governanceNow.Add(time.Hour), RecordedAt: governanceNow.Add(2 * time.Hour), RecordedByAdminID: 8,
+			Evidence: []moderation.Evidence{{AssetID: secretAssets[0], ObjectKey: "key-secret-1", Position: 0}, {AssetID: secretAssets[1], ObjectKey: "key-secret-2", Position: 1}},
 		}
-	case model.InquiryStateWithdrawn:
-		i.Withdrawn = &model.InquiryWithdrawal{At: governanceNow.Add(time.Hour), AdminID: 9, Cause: model.InquiryWithdrawCaseClosed}
+	case moderation.InquiryStateWithdrawn:
+		i.Withdrawn = &moderation.InquiryWithdrawal{At: governanceNow.Add(time.Hour), AdminID: 9, Cause: moderation.InquiryWithdrawCaseClosed}
 	}
-	return model.AdminInquiry{CaseInquiry: i, Availability: i.Availability()}
+	return moderation.AdminInquiry{CaseInquiry: i, Availability: i.Availability()}
 }
 
 func TestInquiryEnumsMatchTheModule(t *testing.T) {
 	for name, got := range map[string][]string{
-		"CaseInquiryKind":          rpc.EnumMismatches[adminpb.CaseInquiryKind](model.InquiryKindValues()),
-		"CaseInquiryState":         rpc.EnumMismatches[adminpb.CaseInquiryState](model.InquiryStateValues()),
-		"CaseInquiryReplyChannel":  rpc.EnumMismatches[adminpb.CaseInquiryReplyChannel](model.InquiryReplyChannelValues()),
-		"CaseInquiryWithdrawCause": rpc.EnumMismatches[adminpb.CaseInquiryWithdrawCause](model.InquiryWithdrawCauseValues()),
+		"CaseInquiryKind":          rpc.EnumMismatches[adminpb.CaseInquiryKind](moderation.InquiryKindValues()),
+		"CaseInquiryState":         rpc.EnumMismatches[adminpb.CaseInquiryState](moderation.InquiryStateValues()),
+		"CaseInquiryReplyChannel":  rpc.EnumMismatches[adminpb.CaseInquiryReplyChannel](moderation.InquiryReplyChannelValues()),
+		"CaseInquiryWithdrawCause": rpc.EnumMismatches[adminpb.CaseInquiryWithdrawCause](moderation.InquiryWithdrawCauseValues()),
 	} {
 		if len(got) != 0 {
 			t.Errorf("%s：%v", name, got)
@@ -106,13 +107,13 @@ func TestInquiryFieldPathsExistInTheRequests(t *testing.T) {
 }
 
 func TestCaseInquiryCarriesStateDueAndAvailabilityWithoutReasons(t *testing.T) {
-	open := toCaseInquiry(inquiryFixture(model.InquiryStateOpen))
+	open := toCaseInquiry(inquiryFixture(moderation.InquiryStateOpen))
 	if open.GetState() != adminpb.CaseInquiryState_CASE_INQUIRY_STATE_OPEN ||
-		!open.GetReplyDeadline().GetStartTime().AsTime().Equal(governanceNow) || !open.GetReplyDeadline().GetDueTime().AsTime().Equal(governanceNow.Add(model.InquiryDefaultDue)) || !open.GetCanRecordReply() || !open.GetCanWithdraw() || open.GetReply() != nil ||
+		!open.GetReplyDeadline().GetStartTime().AsTime().Equal(governanceNow) || !open.GetReplyDeadline().GetDueTime().AsTime().Equal(governanceNow.Add(moderation.InquiryDefaultDue)) || !open.GetCanRecordReply() || !open.GetCanWithdraw() || open.GetReply() != nil ||
 		open.GetKind() != adminpb.CaseInquiryKind_CASE_INQUIRY_KIND_RECORDS || open.GetStoreId() != "12" || open.GetCreatedByAdminId() != "7" || open.GetMessage() != "請提供批次" {
 		t.Fatalf("open=%v", open)
 	}
-	repliedFixture := inquiryFixture(model.InquiryStateReplied)
+	repliedFixture := inquiryFixture(moderation.InquiryStateReplied)
 	replied := toCaseInquiry(repliedFixture)
 	if replied.GetState() != adminpb.CaseInquiryState_CASE_INQUIRY_STATE_REPLIED || replied.GetReplyDeadline() != nil || replied.GetCanRecordReply() || replied.GetCanWithdraw() ||
 		replied.GetReply().GetChannel() != adminpb.CaseInquiryReplyChannel_CASE_INQUIRY_REPLY_CHANNEL_MESSAGING || replied.GetReply().GetBody() != "已附上" ||
@@ -127,13 +128,13 @@ func TestCaseInquiryCarriesStateDueAndAvailabilityWithoutReasons(t *testing.T) {
 	if raw := protojson.Format(replied); leaksSecretAsset(raw) || strings.Contains(raw, "key-secret") {
 		t.Fatalf("附件的 asset ID 與 object key 不得出現在回應：%s", raw)
 	}
-	withdrawn := toCaseInquiry(inquiryFixture(model.InquiryStateWithdrawn))
+	withdrawn := toCaseInquiry(inquiryFixture(moderation.InquiryStateWithdrawn))
 	if withdrawn.GetState() != adminpb.CaseInquiryState_CASE_INQUIRY_STATE_WITHDRAWN || withdrawn.GetReplyDeadline() != nil || withdrawn.GetCanRecordReply() || withdrawn.GetCanWithdraw() ||
 		withdrawn.GetWithdrawCause() != adminpb.CaseInquiryWithdrawCause_CASE_INQUIRY_WITHDRAW_CAUSE_CASE_CLOSED || withdrawn.GetWithdrawnByAdminId() != "9" || withdrawn.GetWithdrawTime() == nil {
 		t.Fatalf("withdrawn=%v", withdrawn)
 	}
 	raw := protojson.Format(withdrawn) + protojson.Format(replied)
-	for _, b := range model.InquiryBlockValues() {
+	for _, b := range moderation.InquiryBlockValues() {
 		if strings.Contains(raw, b.Text().String()) {
 			t.Errorf("回應不得帶原因的句子 %q：%s", b.Text().String(), raw)
 		}
@@ -142,30 +143,30 @@ func TestCaseInquiryCarriesStateDueAndAvailabilityWithoutReasons(t *testing.T) {
 
 func TestCaseCarriesTheAwaitingSellerFacts(t *testing.T) {
 	id := uuid.NewV7()
-	waiting := caseFixture(model.CaseFacts{Case: model.Case{OpenInquiryID: &id}})
+	waiting := caseFixture(moderation.CaseFacts{Case: moderation.StoreCase{OpenInquiryID: &id}})
 	got := toCase(waiting)
 	if !got.GetAwaitingSeller() || got.GetOpenInquiryId() != id.String() || got.GetCanCreateInquiry() || !got.GetCanDecide() {
 		t.Fatalf("waiting=%v", got)
 	}
-	idle := toCase(caseFixture(model.CaseFacts{}))
+	idle := toCase(caseFixture(moderation.CaseFacts{}))
 	if idle.GetAwaitingSeller() || idle.GetOpenInquiryId() != "" || !idle.GetCanCreateInquiry() {
 		t.Fatalf("idle=%v", idle)
 	}
 	closedAt := governanceNow.Add(time.Hour)
-	reason := model.CaseClosedDecided
-	closed := toCase(caseFixture(model.CaseFacts{Case: model.Case{ClosedAt: &closedAt, CloseReason: &reason}}))
+	reason := moderation.CaseClosedDecided
+	closed := toCase(caseFixture(moderation.CaseFacts{Case: moderation.StoreCase{ClosedAt: &closedAt, CloseReason: &reason}}))
 	if closed.GetAwaitingSeller() || closed.GetCanCreateInquiry() {
 		t.Fatalf("closed=%v", closed)
 	}
-	purged := toCase(caseFixture(model.CaseFacts{StorePurged: true}))
+	purged := toCase(caseFixture(moderation.CaseFacts{StorePurged: true}))
 	if purged.GetCanCreateInquiry() {
 		t.Fatalf("店家個資已清除：%v", purged)
 	}
 }
 
 func TestCreateCaseInquiryUsesTheCallingAdminAndMapsTheInput(t *testing.T) {
-	inquiry := inquiryFixture(model.InquiryStateOpen)
-	m := &inquiryModule{createRes: model.CreateCaseInquiryResult{Inquiry: inquiry, Case: caseFixture(model.CaseFacts{})}}
+	inquiry := inquiryFixture(moderation.InquiryStateOpen)
+	m := &inquiryModule{createRes: moderation.CreateCaseInquiryResult{Inquiry: inquiry, Case: caseFixture(moderation.CaseFacts{})}}
 	h := NewTestGovernance(t, m)
 	caseID := uuid.NewV7()
 	req := uuid.NewV4()
@@ -177,7 +178,7 @@ func TestCreateCaseInquiryUsesTheCallingAdminAndMapsTheInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := m.create
-	if in.CaseID != caseID || in.AdminID != 42 || in.Kind != model.InquiryKindExplanation || in.Message != "請說明" || in.DueAt == nil || !in.DueAt.Equal(due) || in.RequestID == nil || *in.RequestID != req ||
+	if in.CaseID != caseID || in.AdminID != 42 || in.Kind != moderation.InquiryKindExplanation || in.Message != "請說明" || in.DueAt == nil || !in.DueAt.Equal(due) || in.RequestID == nil || *in.RequestID != req ||
 		got.Msg.GetInquiry().GetId() != inquiry.ID.String() || got.Msg.GetCase() == nil {
 		t.Fatalf("in=%+v", in)
 	}
@@ -216,8 +217,8 @@ func TestCreateCaseInquiryUsesTheCallingAdminAndMapsTheInput(t *testing.T) {
 }
 
 func TestListCaseInquiriesBindsThePageTokenToTheCase(t *testing.T) {
-	cursor := &model.InquiryCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
-	m := &inquiryModule{page: model.AdminInquiryPage{Items: []model.AdminInquiry{inquiryFixture(model.InquiryStateOpen)}, Next: cursor}}
+	cursor := &moderation.InquiryCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
+	m := &inquiryModule{page: moderation.AdminInquiryPage{Items: []moderation.AdminInquiry{inquiryFixture(moderation.InquiryStateOpen)}, Next: cursor}}
 	h := NewTestGovernance(t, m)
 	caseID := uuid.NewV7()
 	req := &adminpb.ListCaseInquiriesRequest{CaseId: caseID.String(), PageSize: 2}
@@ -241,8 +242,8 @@ func TestListCaseInquiriesBindsThePageTokenToTheCase(t *testing.T) {
 }
 
 func TestRecordAndWithdrawInquiryUseTheCallingAdmin(t *testing.T) {
-	inquiry := inquiryFixture(model.InquiryStateReplied)
-	m := &inquiryModule{replyRes: model.RecordCaseInquiryReplyResult{Inquiry: inquiry, Case: caseFixture(model.CaseFacts{}), AlreadyRecorded: true}, withRes: model.WithdrawCaseInquiryResult{Inquiry: inquiry, Case: caseFixture(model.CaseFacts{}), AlreadyWithdrawn: true}}
+	inquiry := inquiryFixture(moderation.InquiryStateReplied)
+	m := &inquiryModule{replyRes: moderation.RecordCaseInquiryReplyResult{Inquiry: inquiry, Case: caseFixture(moderation.CaseFacts{}), AlreadyRecorded: true}, withRes: moderation.WithdrawCaseInquiryResult{Inquiry: inquiry, Case: caseFixture(moderation.CaseFacts{}), AlreadyWithdrawn: true}}
 	h := NewTestGovernance(t, m)
 	id := uuid.NewV7()
 	received := governanceNow.Add(-time.Hour)
@@ -252,14 +253,14 @@ func TestRecordAndWithdrawInquiryUseTheCallingAdmin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if in := m.reply; in.InquiryID != id || in.AdminID != 43 || in.Channel != model.InquiryChannelEmail || !in.ReceivedAt.Equal(received) || in.Body != "回覆" || !slices.Equal(in.EvidenceTokens, []string{"a", "b"}) || !got.Msg.GetAlreadyRecorded() {
+	if in := m.reply; in.InquiryID != id || in.AdminID != 43 || in.Channel != moderation.InquiryChannelEmail || !in.ReceivedAt.Equal(received) || in.Body != "回覆" || !slices.Equal(in.EvidenceTokens, []string{"a", "b"}) || !got.Msg.GetAlreadyRecorded() {
 		t.Fatalf("in=%+v", in)
 	}
 	if _, err := h.RecordCaseInquiryReply(adminCtx(43), connect.NewRequest(&adminpb.RecordCaseInquiryReplyRequest{Id: id.String()})); err != nil || !m.reply.ReceivedAt.IsZero() {
 		t.Fatalf("沒帶收到的時間：in=%+v err=%v", m.reply, err)
 	}
 	w, err := h.WithdrawCaseInquiry(adminCtx(44), connect.NewRequest(&adminpb.WithdrawCaseInquiryRequest{Id: id.String()}))
-	if err != nil || m.withdraw != (model.WithdrawCaseInquiryInput{InquiryID: id, AdminID: 44}) || !w.Msg.GetAlreadyWithdrawn() {
+	if err != nil || m.withdraw != (moderation.WithdrawCaseInquiryInput{InquiryID: id, AdminID: 44}) || !w.Msg.GetAlreadyWithdrawn() {
 		t.Fatalf("withdraw=%+v err=%v", m.withdraw, err)
 	}
 	for _, r := range []func() error{
@@ -305,9 +306,9 @@ func TestRecordAndWithdrawInquiryUseTheCallingAdmin(t *testing.T) {
 }
 
 func TestListCasesAwaitingSellerReachesTheModuleAndBindsThePageToken(t *testing.T) {
-	cursor := &model.CaseCursor{OpenedAt: governanceNow, ID: uuid.NewV7()}
-	c := caseFixture(model.CaseFacts{})
-	m := &governanceModule{casePage: model.AdminCasePage{Items: []model.AdminCase{c}, Next: cursor}}
+	cursor := &moderation.StoreCaseCursor{OpenedAt: governanceNow, ID: uuid.NewV7()}
+	c := caseFixture(moderation.CaseFacts{})
+	m := &governanceModule{casePage: moderation.AdminCasePage{Items: []moderation.AdminCase{c}, Next: cursor}}
 	h := NewTestGovernance(t, m)
 	req := &adminpb.ListCasesRequest{AwaitingSeller: true, PageSize: 2}
 	got, err := h.ListCases(adminCtx(1), connect.NewRequest(req))
@@ -329,7 +330,7 @@ func TestInquiryEvidenceEndpointReadsByInquiryID(t *testing.T) {
 	m := &evidenceModule{content: model.FileContent{Body: io.NopCloser(strings.NewReader("PDF")), ContentType: "application/pdf"}}
 	path := "/api/files/admin/seller/case_inquiries/" + inquiry.String() + "/evidence/1"
 	rec := serveEvidence(m, nil, adminCtx(42), path)
-	if rec.Code != 200 || rec.Body.String() != "PDF" || m.in != (model.ReadEvidenceInput{AdminID: 42, Kind: model.EvidenceInquiry, RefID: inquiry, Position: 1}) {
+	if rec.Code != 200 || rec.Body.String() != "PDF" || m.in != (moderation.ReadEvidenceInput{AdminID: 42, Kind: moderation.EvidenceInquiry, RefID: inquiry, Position: 1}) {
 		t.Fatalf("code=%d in=%+v", rec.Code, m.in)
 	}
 	if rec := serveEvidence(&evidenceModule{}, nil, context.Background(), path); rec.Code != 401 {

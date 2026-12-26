@@ -206,24 +206,6 @@ FROM seller.identity_hash_hits(ARRAY(
 WHERE h.account_id <> sqlc.arg(account_id)::bigint
 ORDER BY 1;
 
--- name: SharedBankAccountPendingAccounts :many
-SELECT r.account_id::bigint AS account_id
-FROM seller.review_shared_bank_account(sqlc.arg(at)::timestamptz) r
-WHERE r.measure_id = sqlc.arg(measure_id)::uuid
-ORDER BY r.account_id;
-
-
--- name: MeasureLinkedReviews :many
-SELECT account_id, reviewed_at
-FROM seller.measure_linked_reviews
-WHERE measure_id = $1
-ORDER BY account_id;
-
--- name: MarkLinkedAccountReviewed :execrows
-INSERT INTO seller.measure_linked_reviews (measure_id, account_id, reviewed_at, reviewed_by_admin_id)
-VALUES (sqlc.arg(measure_id), sqlc.arg(account_id), sqlc.arg(now), sqlc.arg(admin_id))
-ON CONFLICT DO NOTHING;
-
 -- name: InsertAccountIdentityHash :exec
 INSERT INTO seller.account_identity_hashes (source_store_id, field, key_id, hash, account_id, created_at)
 SELECT s.store_id, sqlc.arg(field)::text, sqlc.arg(key_id)::text, sqlc.arg(hash)::bytea, s.account_id, sqlc.arg(created_at)::timestamptz

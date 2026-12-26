@@ -1,0 +1,294 @@
+package measure
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
+)
+
+func errAppealUnavailable(l uitext.Locale, m sanction.Measure) error {
+	us := m.AppealUnavailabilities(l)
+	if len(us) == 0 {
+		return fmt.Errorf("seller：措施 %s 沒有不能申覆的原因，卻被判定不能申覆", m.ID)
+	}
+	return apperr.ForUser(apperr.KindFailedPrecondition, us[0].Message)
+}
+
+func (s *Service) SubmitAppeal(ctx context.Context, in sanction.SubmitAppealInput) (sanction.Measure, error) {
+	return s.submitRequest(ctx, requestSpec{
+		kind: sanction.RequestKindAppeal,
+		reasonInvalid: func(l uitext.Locale, n int) uitext.Message {
+			return text.AppealReasonLength(l, text.AppealReasonLengthArgs{Max: n})
+		},
+		allowed:           sanction.Measure.CanAppeal,
+		unavailable:       errAppealUnavailable,
+		retiredMeansEnded: true,
+	}, in)
+}
+
+type requestSpec struct {
+	kind              sanction.RequestKind
+	reasonInvalid     func(uitext.Locale, int) uitext.Message
+	allowed           func(sanction.Measure) bool
+	unavailable       func(uitext.Locale, sanction.Measure) error
+	retiredMeansEnded bool
+}
+
+func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in sanction.SubmitAppealInput) (sanction.Measure, error) {
+	if err := sanction.Positive(in.AccountID); err != nil {
+		return sanction.Measure{}, err
+	}
+	if in.ExpectedVersion <= 0 {
+		return sanction.Measure{}, errExpectedVersion()
+	}
+	reason, err := sanction.Required(in.Reason, 2000, "Reason", func(n int) uitext.Message { return spec.reasonInvalid(uitext.LocaleFrom(ctx), n) })
+	if err != nil {
+		return sanction.Measure{}, err
+	}
+	if err := sanction.CheckEvidenceTokens(uitext.LocaleFrom(ctx), in.EvidenceTokens); err != nil {
+		return sanction.Measure{}, err
+	}
+	current, err := s.AccountMeasure(ctx, in.AccountID, in.MeasureID)
+	if err != nil {
+		return sanction.Measure{}, err
+	}
+	if current.SellerVersion() != in.ExpectedVersion {
+		return sanction.Measure{}, errMeasureVersion()
+	}
+	if !spec.allowed(current) {
+		return sanction.Measure{}, spec.unavailable(uitext.LocaleFrom(ctx), current)
+	}
+	var result sanction.Measure
+	err = s.retryScope(ctx, func() error {
+		return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+			q := store.New(s.d.DB.Conn(ctx))
+			locked, row, err := s.lockForRequest(ctx, q, in.MeasureID)
+			if err != nil {
+				return err
+			}
+			now := s.now()
+			fresh, err := s.readRow(ctx, q, row, detailList, now)
+			if err != nil {
+				return err
+			}
+			if fresh.SellerVersion() != in.ExpectedVersion {
+				return errMeasureVersion()
+			}
+			if !spec.allowed(fresh) {
+				return spec.unavailable(uitext.LocaleFrom(ctx), fresh)
+			}
+			if spec.retiredMeansEnded && locked.Retired() {
+				closedByThis, err := s.closedByTermination(ctx, row)
+				if err != nil {
+					return err
+				}
+				if closedByThis {
+					return apperr.ForUser(apperr.KindFailedPrecondition, text.AppealUnavailableWindowEnded(uitext.LocaleFrom(ctx)))
+				}
+			}
+			if fresh.MootRemediation() != nil {
+				if _, err := s.closeEndedRemediations(ctx, q, []store.ModerationMeasure{row}, now); err != nil {
+					return err
+				}
+			}
+			request, err := q.InsertMeasureRequest(ctx, store.InsertMeasureRequestParams{
+				ID: uuid.NewV7(), MeasureID: row.ID, Kind: string(spec.kind), Reason: reason, Revision: row.CurrentRevision, Now: now,
+			})
+			if err != nil {
+				return err
+			}
+			evidence, err := sanction.ConfirmEvidence(ctx, s.d.Media, media.Uploader{ID: in.AccountID}, in.EvidenceTokens)
+			if err != nil {
+				return err
+			}
+			for i, e := range evidence {
+				if err := q.InsertRequestEvidence(ctx, store.InsertRequestEvidenceParams{
+					RequestID: request.ID, Position: int32(i), AssetID: e.AssetID, ObjectKey: e.ObjectKey, //nolint:gosec // 佐證最多 MaxEvidence 張
+				}); err != nil {
+					return err
+				}
+			}
+			touched, err := q.TouchMeasure(ctx, store.TouchMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Now: now})
+			if err != nil {
+				return err
+			}
+			if result, err = s.readRow(ctx, q, touched, detailList, now); err != nil {
+				return err
+			}
+			if row.Kind == string(sanction.MeasureTermination) && spec.kind == sanction.RequestKindAppeal {
+				if err := s.holdSubmittedAppeal(ctx, row.ID, locked.AccountID, request.ID); err != nil {
+					return err
+				}
+			}
+			return events.Publish(ctx, s.d.Events, sanction.MeasureRequestSubmitted{
+				EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, RequestID: request.ID, Kind: spec.kind,
+				StoreID: row.StoreID, AccountID: locked.AccountID,
+			})
+		})
+	})
+	if err != nil {
+		return sanction.Measure{}, err
+	}
+	return result, nil
+}
+
+func (s *Service) closedByTermination(ctx context.Context, m store.ModerationMeasure) (bool, error) {
+	if m.Kind != string(sanction.MeasureTermination) {
+		return false, nil
+	}
+	return s.d.Stores.ClosedByTermination(ctx, m.StoreID, m.ID)
+}
+
+func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureID uuid.UUID) (seller.StoreStanding, store.ModerationMeasure, error) {
+	current, err := q.MeasureByID(ctx, measureID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return seller.StoreStanding{}, current, errMeasureNotFound(ctx)
+	}
+	if err != nil {
+		return seller.StoreStanding{}, current, err
+	}
+	accounts := []int64{current.AccountID}
+	if current.Kind == string(sanction.MeasureTermination) {
+		linked, err := q.LinkedMeasureAccounts(ctx, []uuid.UUID{measureID})
+		if err != nil {
+			return seller.StoreStanding{}, current, err
+		}
+		accounts = append(accounts, linked...)
+	}
+	s.hooks.preRead()
+	if current.Kind == string(sanction.MeasureTermination) {
+		for _, id := range sortedUniqueAccounts(accounts) {
+			if _, err := s.d.Identity.LockAccount(ctx, id); err != nil {
+				return seller.StoreStanding{}, current, err
+			}
+		}
+	}
+	if err := s.d.Stores.LockAccountStores(ctx, accounts); err != nil {
+		return seller.StoreStanding{}, current, err
+	}
+	row, err := q.MeasureByID(ctx, measureID)
+	if err != nil {
+		return seller.StoreStanding{}, row, err
+	}
+	if row.Kind == string(sanction.MeasureTermination) {
+		linked, err := q.LinkedMeasureAccounts(ctx, []uuid.UUID{measureID})
+		if err != nil {
+			return seller.StoreStanding{}, row, err
+		}
+		for _, id := range linked {
+			if !slices.Contains(accounts, id) {
+				return seller.StoreStanding{}, row, errScopeChanged
+			}
+		}
+	}
+	locked, err := s.d.Stores.StoreStanding(ctx, row.StoreID)
+	if err != nil {
+		return seller.StoreStanding{}, row, seller.StoreError(ctx, err)
+	}
+	s.hooks.locked()
+	return locked, row, nil
+}
+
+func (s *Service) DecideAppeal(ctx context.Context, in sanction.DecideAppealInput) (sanction.Measure, error) {
+	if err := sanction.Positive(in.AdminID); err != nil {
+		return sanction.Measure{}, err
+	}
+	if in.Outcome != sanction.RequestAccepted && in.Outcome != sanction.RequestRejected {
+		return sanction.Measure{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "outcome must be accept or reject").On("Outcome")
+	}
+	if in.ExpectedVersion <= 0 {
+		return sanction.Measure{}, errExpectedVersion()
+	}
+	reason, err := sanction.Required(in.Reason, 2000, "Reason", func(n int) uitext.Message {
+		return text.MeasureRulingReasonLength(text.MeasureRulingReasonLengthArgs{Max: n})
+	})
+	if err != nil {
+		return sanction.Measure{}, err
+	}
+	if in.RevokeFindings && in.Outcome != sanction.RequestAccepted {
+		return sanction.Measure{}, apperr.ForUser(apperr.KindInvalidInput, text.MeasureRevokeFindingsAcceptOnly()).On("RevokeFindings")
+	}
+	var result sanction.Measure
+	err = s.retryScope(ctx, func() error {
+		return s.d.DB.InTx(ctx, func(ctx context.Context) error {
+			q := store.New(s.d.DB.Conn(ctx))
+			now := s.now()
+			scope, row, err := s.lockForRevoke(ctx, q, in.MeasureID, in.RevokeFindings, lockAlso{})
+			if err != nil {
+				return err
+			}
+			if row.Version != in.ExpectedVersion {
+				return errMeasureVersion()
+			}
+			current, err := s.readRow(ctx, q, row, detailList, now)
+			if err != nil {
+				return err
+			}
+			if !current.CanDecideAppeal() {
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingAppeal())
+			}
+			if in.RevokeFindings && !current.CanRevokeFindings() {
+				return apperr.ForUser(apperr.KindInvalidInput, text.MeasureNoRevocableFinding()).On("RevokeFindings")
+			}
+			plan, err := s.planRevoke(ctx, q, scope, row, now)
+			if err != nil {
+				return err
+			}
+			appeal := current.Appeal()
+			var decided store.ModerationMeasureRequest
+			decide := func(ctx context.Context) error {
+				var err error
+				decided, err = q.DecideRequest(ctx, store.DecideRequestParams{ID: appeal.ID, State: string(in.Outcome), Reason: reason, AdminID: in.AdminID, Now: now})
+				if errors.Is(err, pgx.ErrNoRows) {
+					return apperr.ForUser(apperr.KindFailedPrecondition, text.MeasureNoPendingAppeal())
+				}
+				if err != nil {
+					return err
+				}
+				if row.Kind != string(sanction.MeasureTermination) {
+					return nil
+				}
+				return s.releaseClosedAppeal(ctx, decided.ID)
+			}
+			var after store.ModerationMeasure
+			if in.Outcome == sanction.RequestAccepted {
+				adminID := in.AdminID
+				if after, err = s.revoke(ctx, q, plan, row, sanction.MeasureActor{AdminID: &adminID}, sanction.RevokeAppealAccepted, now, nil, decide); err != nil {
+					return err
+				}
+			} else {
+				if err := decide(ctx); err != nil {
+					return err
+				}
+				after, err = q.TouchMeasure(ctx, store.TouchMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Now: now})
+				if errors.Is(err, pgx.ErrNoRows) {
+					return errMeasureVersion()
+				}
+				if err != nil {
+					return err
+				}
+			}
+			if result, err = s.readRow(ctx, q, after, detailAdmin, now); err != nil {
+				return err
+			}
+			return events.Publish(ctx, s.d.Events, sanction.MeasureRequestDecided{
+				EventID: uuid.NewV7(), OccurredAt: now, MeasureID: row.ID, RequestID: decided.ID, Kind: sanction.RequestKind(decided.Kind),
+				StoreID: row.StoreID, AccountID: row.AccountID, Outcome: in.Outcome,
+			})
+		})
+	})
+	return result, err
+}

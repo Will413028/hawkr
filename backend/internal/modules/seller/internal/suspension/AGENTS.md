@@ -1,6 +1,6 @@
 # seller/internal/suspension
 
-限制的寫入與停權事件的重算。規格：`backend/docs/modules/seller/measures.md`。
+限制的寫入與停權事件的重算。規格：`backend/docs/modules/seller/restrictions.md`。
 
 ## 不變量
 

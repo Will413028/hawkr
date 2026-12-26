@@ -141,12 +141,7 @@ func (f *fixture) exposable(t *testing.T) (int64, seller.Store) {
 
 func (f *fixture) suspend(t *testing.T, storeID int64) {
 	t.Helper()
-	review := f.now.Add(7 * 24 * time.Hour)
-	_, err := f.sellers.CreateMeasure(context.Background(), seller.CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: seller.MeasureSuspension, StatementToSeller: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review,
-		Risk: &seller.RiskBasis{Ground: seller.RiskFraud},
-	})
-	must(t, err)
+	must(t, sellerfixture.Suspend(context.Background(), f.db, f.sellers, storeID, f.now))
 }
 
 func (f *fixture) beginDeletion(t *testing.T, accountID, storeID int64) {

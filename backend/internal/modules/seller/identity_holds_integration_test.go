@@ -12,7 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 )
 
-func (f *fixture) snapshotsOf(t *testing.T, m Measure) int64 {
+func (f *fixture) snapshotsOf(t *testing.T, m sanction) int64 {
 	t.Helper()
 	return f.count(t, "SELECT count(*) FROM seller.measure_identities mi JOIN seller.restrictions r ON r.id = mi.restriction_id WHERE r.source_id = $1::uuid::text", m.ID)
 }
@@ -58,7 +58,8 @@ func TestHeldAccountOrStoreKeepsTheIdentitySnapshotUntilReconcileAfterRelease(t 
 			}
 			holder := f.placeHold(t, c.subject(accountID, s))
 
-			f.endRisk(t, risk)
+			_, err := f.lift(context.Background(), risk)
+			must(t, err)
 
 			if got := f.snapshotsOf(t, risk); got != before {
 				t.Fatalf("保留中不能刪身分快照：%d，原本 %d", got, before)
@@ -69,7 +70,7 @@ func TestHeldAccountOrStoreKeepsTheIdentitySnapshotUntilReconcileAfterRelease(t 
 			if _, err := f.module.ActingStore(ctx, accountID, CapProductManage); err != nil {
 				t.Fatalf("權限要照常恢復：%v", err)
 			}
-			_, err := f.module.ReconcileSuspensions(ctx)
+			_, err = f.module.ReconcileSuspensions(ctx)
 			must(t, err)
 			if got := f.snapshotsOf(t, risk); got != before {
 				t.Fatalf("保留中對帳不能刪：%d", got)
@@ -92,10 +93,10 @@ func TestExpiryJobKeepsTheIdentitySnapshotOfAHeldAccountAndPrunesTheOthers(t *te
 	ends := f.now.Add(30 * 24 * time.Hour)
 	heldAccount, heldStore := f.open(t)
 	f.savedDraft(t, companyDraft(heldAccount, taxIDOne))
-	held := f.violate(t, heldStore.StoreID, SeverityHigh, MeasureSuspension, &ends)
+	held := f.violate(t, heldStore.StoreID, &ends)
 	freeAccount, freeStore := f.open(t)
 	f.savedDraft(t, companyDraft(freeAccount, taxIDTwo))
-	free := f.violate(t, freeStore.StoreID, SeverityHigh, MeasureSuspension, &ends)
+	free := f.violate(t, freeStore.StoreID, &ends)
 	before := f.snapshotsOf(t, held)
 	if before == 0 || f.snapshotsOf(t, free) == 0 {
 		t.Fatal("前提：兩個停權措施都要快照身分")

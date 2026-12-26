@@ -1,9 +1,73 @@
 {"mutants": [
-  {"id": "resolve-keeps-high-confidence-hold", "file": "backend/internal/modules/seller/internal/measure/match_review.go", "old": "if evidenceOwner != nil {", "new": "if evidenceOwner != nil && lockedReview.MeasureID == nil {", "test": "internal/app ^TestHighConfidenceReviewHoldEndsWithTheReview$/^放行$", "stack": "go-integration", "why": "高信心待審結案不釋放 MATCH_REVIEW 保全"},
-  {"id": "void-keeps-high-confidence-hold", "file": "backend/internal/modules/seller/internal/measure/subscribers.go", "old": "if review.EvidenceOwnerKind == nil {", "new": "if review.MeasureID != nil || review.EvidenceOwnerKind == nil {", "test": "internal/app ^TestHighConfidenceReviewHoldEndsWithTheReview$/^撤銷來源而作廢$", "stack": "go-integration", "why": "高信心待審作廢不釋放 MATCH_REVIEW 保全"},
-  {"id": "reopened-product-review-unheld", "file": "backend/internal/modules/catalog/catalog.go", "old": "for _, opened := range event.ReviewsOpened {\n", "new": "for _, opened := range event.ReviewsOpened {\n\t\tif opened.Reopened {\n\t\t\tif err := m.product.OpenMatchReview(ctx, opened.Content.ID, opened.ReviewID); opened.Content.Kind == contentkind.Product && err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t\tcontinue\n\t\t}\n", "test": "internal/app ^TestReopenedProductReviewHoldsItsEvidenceUntilItCloses$", "stack": "go-integration", "why": "重新打開的商品待審不掛保全"},
-  {"id": "reopened-post-review-unheld", "file": "backend/internal/modules/social/social.go", "old": "for _, opened := range e.ReviewsOpened {\n", "new": "for _, opened := range e.ReviewsOpened {\n\t\tif opened.Reopened && opened.Content.Kind == contentkind.Post {\n\t\t\tif err := m.stats.OpenMatchReview(ctx, opened.Content.ID, opened.ReviewID); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t\tif err := m.cache.BustPost(ctx, opened.Content.ID, opened.StoreID); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t\tcontinue\n\t\t}\n", "test": "internal/modules/social ^TestReviewReopenedByARevocationIsPendingUntilItsOwnTakedownIsRevoked$", "stack": "go-integration", "why": "重新打開的貼文待審不掛保全"},
+  {"id": "resolve-keeps-high-confidence-hold", "file": "backend/internal/modules/moderation/internal/measure/match_review.go", "old": "if evidenceOwner != nil {", "new": "if evidenceOwner != nil && lockedReview.MeasureID == nil {", "test": "internal/app ^TestHighConfidenceReviewHoldEndsWithTheReview$/^放行$", "stack": "go-integration", "why": "高信心待審結案不釋放 MATCH_REVIEW 保全"},
+  {"id": "void-keeps-high-confidence-hold", "file": "backend/internal/modules/moderation/internal/measure/subscribers.go", "old": "if review.EvidenceOwnerKind == nil {", "new": "if review.MeasureID != nil || review.EvidenceOwnerKind == nil {", "test": "internal/app ^TestHighConfidenceReviewHoldEndsWithTheReview$/^撤銷來源而作廢$", "stack": "go-integration", "why": "高信心待審作廢不釋放 MATCH_REVIEW 保全"},
+  {"id": "reopened-product-review-unheld", "file": "backend/internal/modules/moderation/content.go", "old": "if err := reviewer.OpenMatchReview(ctx, opening); err != nil {", "new": "opening.ReviewID = uuid.NewV7()\n\t\t\tif err := reviewer.OpenMatchReview(ctx, opening); err != nil {", "test": "internal/app ^TestReopenedProductReviewHoldsItsEvidenceUntilItCloses$", "stack": "go-integration", "why": "撤銷重新打開的商品待審用錯的待審 ID 通知擁有者，保全掛在不存在的待審上"},
+  {"id": "reopened-post-review-unheld", "file": "backend/internal/modules/moderation/content.go", "old": "if err := reviewer.OpenMatchReview(ctx, opening); err != nil {", "new": "opening.ReviewID = uuid.NewV7()\n\t\t\tif err := reviewer.OpenMatchReview(ctx, opening); err != nil {", "test": "internal/modules/moderation ^TestReviewReopenedByARevocationIsPendingUntilItsOwnTakedownIsRevoked$", "stack": "go-integration", "why": "撤銷重新打開的貼文待審用錯的待審 ID 通知擁有者，保全掛在不存在的待審上"},
   {"id": "revoked-source-frozen-before-reread", "file": "backend/internal/modules/moderation/internal/repost/screen.go", "old": "if !enforced {", "new": "if !enforced && false {", "test": "internal/app ^TestRepostFromARevokedSourceNeverFreezesEvidence$", "stack": "go-integration", "why": "來源已失效仍先凍結證據"},
-  {"id": "retired-store-review-reopened", "file": "backend/internal/modules/seller/internal/measure/revoke.go", "old": "!ok || standing.Retired()", "new": "!ok || (standing.Retired() && false)", "test": "internal/app ^TestRevokingTheSourceReopensAReviewOnlyWhileItsStoreIsNotRetired$/^店家已清除$", "stack": "go-integration", "why": "撤銷來源處分時重開已清除店家的待審"},
-  {"id": "revoke-skips-store-lock", "file": "backend/internal/modules/seller/internal/governance/authority.go", "old": "if err := s.lockOrderParties(ctx, q, in.ID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\trow, err := q.LockAuthorityOrder(ctx, in.ID)", "new": "row, err := q.LockAuthorityOrder(ctx, in.ID)", "test": "internal/modules/seller ^TestAuthorityOrderExtensionAndRevocationConcurrently$", "stack": "go-integration", "why": "撤銷不和延長、引用來函的措施在同一組店家列上排隊"}
-]}
+  {"id": "retired-store-review-reopened", "file": "backend/internal/modules/moderation/internal/measure/revoke.go", "old": "!ok || standing.Retired()", "new": "!ok || (standing.Retired() && false)", "test": "internal/app ^TestRevokingTheSourceReopensAReviewOnlyWhileItsStoreIsNotRetired$/^店家已清除$", "stack": "go-integration", "why": "撤銷來源處分時重開已清除店家的待審"},
+  {"id": "revoke-skips-store-lock", "file": "backend/internal/modules/moderation/internal/governance/authority.go", "old": "if err := s.lockOrderParties(ctx, q, in.ID); err != nil {\n\t\t\treturn err\n\t\t}\n\t\trow, err := q.LockAuthorityOrder(ctx, in.ID)", "new": "row, err := q.LockAuthorityOrder(ctx, in.ID)", "test": "internal/modules/moderation ^TestAuthorityOrderExtensionAndRevocationConcurrently$", "stack": "go-integration", "why": "撤銷不和延長、引用來函的措施在同一組店家列上排隊"},
+  {
+   "id": "takedown-skips-an-owner",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/moderation/content.go",
+   "old": "return []takedownOwner{o.catalog, o.review, o.im, o.social}",
+   "new": "return []takedownOwner{o.catalog, o.review, o.im}",
+   "test": "internal/app ^TestRevokingAProductTakedownReleasesTheDerivedPostTakedownInLockOrder$",
+   "why": "下架與解除漏呼叫 social"
+  },
+  {
+   "id": "release-takedown-not-called",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/moderation/content.go",
+   "old": "if err := owner.ReleaseTakedown(ctx, release); err != nil {",
+   "new": "_ = release\n\t\t\tif err := error(nil); err != nil {",
+   "test": "internal/app ^TestRevokingAProductTakedownReleasesTheDerivedPostTakedownInLockOrder$",
+   "why": "撤銷下架不通知內容擁有者解除"
+  },
+  {
+   "id": "takedown-evidence-not-saved",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/moderation/internal/measure/create.go",
+   "old": "created.EvidenceSnapshots = frozen",
+   "new": "_ = frozen",
+   "test": "internal/httpapi/seller ^TestContentTakedownThroughConnectWritesAndRemovesTheSocialCopy$",
+   "why": "內容擁有者回傳的證據參照沒有存進措施"
+  },
+  {
+   "id": "sanction-subscribers-run-first",
+   "stack": "go",
+   "file": "backend/internal/app/module_events.go",
+   "old": "\tsubscribeCartEvents(w.Bus, w.Cart)\n",
+   "new": "\tsubscribeSanctions(w.Bus, sanctions)\n\tsubscribeCartEvents(w.Bus, w.Cart)\n",
+   "test": "internal/app ^TestSanctionSubscribersRunAfterDelegationAndTheContentModules$",
+   "why": "處分的 Store* 訂閱排到內容模組與代行之前"
+  },
+  {
+   "id": "extension-missing-evidence-ignored",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/moderation/internal/governance/authority.go",
+   "old": "if len(missing) > 0 {\n\t\tif err := s.RecordAuthorityOrderMissingEvidence(ctx, order.ID, missing); err != nil {",
+   "new": "if len(missing) < 0 {\n\t\tif err := s.RecordAuthorityOrderMissingEvidence(ctx, order.ID, missing); err != nil {",
+   "test": "internal/app ^TestExtendingAnOrderReportsOnlyTheSweptSnapshot$",
+   "why": "延長保全時找不到的證據沒有記下"
+  },
+  {
+   "id": "report-queue-keeps-closed-stores",
+   "stack": "go-integration",
+   "file": "backend/internal/modules/moderation/internal/store/reports.sql.go",
+   "old": "const adminReports = `-- name: AdminReports :many\nSELECT r.id, r.store_id, r.product_id, r.order_no, r.category, r.description, r.reporter_buyer_id, r.case_id, r.assessed_category, r.triaged_at, r.triaged_by_admin_id, r.outcome, r.resolved_at, r.resolved_by_admin_id, r.resolution_note, r.supplements_seen_seq, r.version, r.created_at, r.updated_at,\n       s.store_name AS store_name,\n       s.closed::bool AS store_closed,\n       (SELECT count(*) FROM moderation.report_supplements p WHERE p.report_id = r.id)::int AS supplement_count,\n       coalesce((SELECT max(p.seq) FROM moderation.report_supplements p WHERE p.report_id = r.id), 0)::int AS latest_supplement_seq,\n       (SELECT max(p.created_at) FROM moderation.report_supplements p WHERE p.report_id = r.id) AS latest_supplement_at\nFROM moderation.store_reports r\nJOIN seller.pub_store_standings() s ON s.store_id = r.store_id\nWHERE ($1::text IS NULL\n    OR ($1::text = 'AWAITING_TRIAGE' AND r.case_id IS NULL AND r.outcome IS NULL)\n    OR ($1::text = 'IN_CASE' AND r.case_id IS NOT NULL AND r.outcome IS NULL)\n    OR ($1::text = 'RESOLVED' AND r.outcome IS NOT NULL))\n  AND ($2::text IS NULL OR coalesce(r.assessed_category, r.category) = $2::text)\n  AND ($3::bigint IS NULL OR r.store_id = $3::bigint)\n  AND ($4::uuid IS NULL OR r.case_id = $4::uuid)\n  AND (NOT $5::bool\n       OR (NOT s.closed AND ",
+   "new": "const adminReports = `-- name: AdminReports :many\nSELECT r.id, r.store_id, r.product_id, r.order_no, r.category, r.description, r.reporter_buyer_id, r.case_id, r.assessed_category, r.triaged_at, r.triaged_by_admin_id, r.outcome, r.resolved_at, r.resolved_by_admin_id, r.resolution_note, r.supplements_seen_seq, r.version, r.created_at, r.updated_at,\n       s.store_name AS store_name,\n       s.closed::bool AS store_closed,\n       (SELECT count(*) FROM moderation.report_supplements p WHERE p.report_id = r.id)::int AS supplement_count,\n       coalesce((SELECT max(p.seq) FROM moderation.report_supplements p WHERE p.report_id = r.id), 0)::int AS latest_supplement_seq,\n       (SELECT max(p.created_at) FROM moderation.report_supplements p WHERE p.report_id = r.id) AS latest_supplement_at\nFROM moderation.store_reports r\nJOIN seller.pub_store_standings() s ON s.store_id = r.store_id\nWHERE ($1::text IS NULL\n    OR ($1::text = 'AWAITING_TRIAGE' AND r.case_id IS NULL AND r.outcome IS NULL)\n    OR ($1::text = 'IN_CASE' AND r.case_id IS NOT NULL AND r.outcome IS NULL)\n    OR ($1::text = 'RESOLVED' AND r.outcome IS NOT NULL))\n  AND ($2::text IS NULL OR coalesce(r.assessed_category, r.category) = $2::text)\n  AND ($3::bigint IS NULL OR r.store_id = $3::bigint)\n  AND ($4::uuid IS NULL OR r.case_id = $4::uuid)\n  AND (NOT $5::bool\n       OR (",
+   "test": "internal/modules/moderation ^TestReportAvailabilityIsExactlyWhatTheCommandsAccept$",
+   "why": "可當來源的過濾留下已關店的通報"
+  },
+  {
+   "id": "published-review-helper-locks-rows",
+   "stack": "go",
+   "file": "backend/internal/modules/moderation/db/objects.sql",
+   "old": "WHERE r.case_id IS NULL AND r.outcome IS NULL;",
+   "new": "WHERE r.case_id IS NULL AND r.outcome IS NULL FOR UPDATE;",
+   "test": "internal/arch ^TestPublishedSQLTakesNoLock$",
+   "why": "pub_review_items 經 helper 上鎖，跨模組唯讀發布不得上鎖"
+  }
+ ]
+}

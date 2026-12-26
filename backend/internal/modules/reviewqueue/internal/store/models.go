@@ -11,11 +11,20 @@ import (
 )
 
 type ModerationPubReviewItem struct {
-	Kind    string
-	ItemID  string
-	CaseID  uuid.UUID
-	StartAt time.Time
-	DueAt   time.Time
+	Kind             string
+	ItemID           string
+	ReportID         *uuid.UUID
+	CaseID           *uuid.UUID
+	InquiryID        *uuid.UUID
+	AuthorityOrderID *uuid.UUID
+	TargetPosition   *int16
+	AccountID        *int64
+	MeasureID        *uuid.UUID
+	RequestID        *uuid.UUID
+	MatchReviewID    *uuid.UUID
+	StoreID          *int64
+	StartAt          time.Time
+	DueAt            time.Time
 }
 
 type PaymentPubReviewItem struct {

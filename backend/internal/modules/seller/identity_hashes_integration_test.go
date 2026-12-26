@@ -4,7 +4,7 @@ package seller_test
 
 import (
 	"context"
-	"encoding/base64"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"testing"
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -14,8 +14,7 @@ import (
 
 func rotatedMAC(t *testing.T) *seal.MAC {
 	t.Helper()
-	b64 := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
-	mac, err := seal.ParseMAC("rot2:" + b64("rotated-kyc-hash-hmac-key-0000002") + "," + "test1:" + b64("test-kyc-hash-hmac-key-000000001"))
+	mac, err := sellerfixture.RotatedMAC()
 	must(t, err)
 	return mac
 }
@@ -105,8 +104,9 @@ func TestRehashFillsTheKeysAddedByARotation(t *testing.T) {
 		t.Fatalf("補完之後再跑什麼都不做：%d %v", again, err)
 	}
 	source := f.terminate(t, sA.StoreID, GroundFraud)
-	linked := f.measureOf(t, source.ID).LinkedAccounts
-	if len(linked) != 1 || linked[0].AccountID != accountB || linked[0].Matched != LinkedUBN {
+	linked, err := f.module.LinkedAccountHits(context.Background(), f.now, source.ID, source.AccountID, nil)
+	must(t, err)
+	if len(linked) != 1 || linked[0].AccountID != accountB || linked[0].Identity != LinkedUBN {
 		t.Fatalf("補算之後仍列出同統編的帳號：%+v", linked)
 	}
 }

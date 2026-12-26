@@ -17,23 +17,17 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
-	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -42,44 +36,33 @@ import (
 )
 
 type visibilityFixture struct {
-	repostJob *moderation.Repost
-	t         *testing.T
-	d         *db.DB
-	bus       *events.Bus
-	catalog   *catalog.Module
-	seller    *seller.Module
-	shipping  *shipping.Module
-	media     *media.Module
-	objects   *sellerfixture.MemoryStore
-	queue     *jobs.Client
-	now       time.Time
-	seq       int
+	repostJob  *moderation.Repost
+	t          *testing.T
+	d          *db.DB
+	bus        *events.Bus
+	catalog    *catalog.Module
+	seller     *seller.Module
+	moderation *moderation.Module
+	shipping   *shipping.Module
+	media      *media.Module
+	objects    *sellerfixture.MemoryStore
+	queue      *jobs.Client
+	now        time.Time
+	seq        int
 }
 
 func newVisibilityFixture(t *testing.T) *visibilityFixture {
 	t.Helper()
-	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
-		migrate.Module{Name: "identity", Dir: identity.Migrations()},
-		migrate.Module{Name: "media", Dir: media.Migrations()},
-		migrate.Module{Name: "buyer", Dir: buyer.Migrations()},
-		migrate.Module{Name: "seller", Dir: seller.Migrations()},
-		migrate.Module{Name: "shipping", Dir: shipping.Migrations()},
-		sellerfixture.PaymentMigration(),
-		migrate.Module{Name: "catalog", Dir: catalog.Migrations()},
-		migrate.Module{Name: "preservation", Dir: preservation.Migrations()},
-		migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
-		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()},
-		migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
-	))
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(migrations()...))
 	bus := events.NewBus()
 	f := &visibilityFixture{t: t, d: d, bus: bus, now: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
 	f.objects = sellerfixture.NewMemoryStore()
 	m := assembly.New(f.resources(bus))
 	f.queue, f.media, f.seller, f.shipping, f.catalog = m.Jobs, m.Media, m.Seller, m.Shipping, m.Catalog
-	subscribeCatalogMeasures(bus, f.catalog)
+	f.moderation = moderationOf(m)
+	subscribeSanctions(bus, f.moderation.Sanctions())
 	subscribeRepostQueue(bus, m.RepostQueue)
-	f.repostJob = moderation.NewRepost(moderation.RepostDeps{DB: d, Catalog: m.Catalog, Social: m.Social, Seller: m.Seller})
-	subscribeCatalogAuthorityOrders(bus, f.catalog)
+	f.repostJob = moderation.NewRepost(moderation.RepostDeps{DB: d, Catalog: m.Catalog, Social: m.Social, Sanctions: f.moderation.Sanctions()})
 	subscribeCatalogShippingProfiles(bus, f.catalog)
 	return f
 }
@@ -127,15 +110,15 @@ func (f *visibilityFixture) deleted(assetID uuid.UUID) bool {
 	return state == media.AssetDeleting || state == media.AssetDeleted
 }
 
-func (f *visibilityFixture) authorityOrder(storeID, accountID int64, products []uuid.UUID, kind seller.AuthorityOrderKind) seller.AdminAuthorityOrder {
+func (f *visibilityFixture) authorityOrder(storeID, accountID int64, products []uuid.UUID, kind moderation.AuthorityOrderKind) moderation.AdminAuthorityOrder {
 	f.t.Helper()
 	ids := make([]string, len(products))
 	for i, id := range products {
 		ids[i] = id.String()
 	}
-	result, err := f.seller.CreateAuthorityOrder(context.Background(), seller.CreateAuthorityOrderInput{
+	result, err := f.moderation.CreateAuthorityOrder(context.Background(), moderation.CreateAuthorityOrderInput{
 		AdminID: 7, Agency: "臺北市政府", DocumentNo: uuid.NewV7().String(), ReceivedAt: f.now, Kind: kind, Summary: "商品資料調取",
-		Targets: []seller.AuthorityTargetInput{{AccountID: accountID, StoreID: &storeID, ProductIDs: ids}},
+		Targets: []moderation.AuthorityTargetInput{{AccountID: accountID, StoreID: &storeID, ProductIDs: ids}},
 	})
 	if err != nil {
 		f.t.Fatal(err)
@@ -146,14 +129,9 @@ func (f *visibilityFixture) authorityOrder(storeID, accountID int64, products []
 func TestAuthorityOrderTargetsFreezeSnapshotAndCopies(t *testing.T) {
 	t.Parallel()
 	f := newVisibilityFixture(t)
-	var recordedAccountID int64
-	events.Subscribe(f.bus, func(_ context.Context, event seller.AuthorityOrderTargetsRecorded) error {
-		recordedAccountID = event.AccountID
-		return nil
-	})
 	storeID, accountID := f.store()
 	p := f.product(storeID, accountID, catalog.StatusActive, 5)
-	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, seller.AuthorityRestrictProduct)
+	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, moderation.AuthorityRestrictProduct)
 	var snapshotID uuid.UUID
 	var captureID uuid.UUID
 	if err := f.d.Pool().QueryRow(context.Background(), "SELECT id, capture_id FROM catalog.evidence_snapshots WHERE capture_id = $1 AND product_id = $2", order.ID, p.ID).Scan(&snapshotID, &captureID); err != nil {
@@ -170,8 +148,8 @@ func TestAuthorityOrderTargetsFreezeSnapshotAndCopies(t *testing.T) {
 	if err := f.d.Pool().QueryRow(context.Background(), "SELECT visibility FROM media.assets WHERE id = $1", snapshot.Content.Gallery[0].SecureAssetID).Scan(&copyVisibility); err != nil {
 		t.Fatal(err)
 	}
-	if recordedAccountID != accountID || snapshot.Content.Gallery[0].OriginalAssetID != p.Gallery[0].AssetID || copyVisibility != "SECURE" {
-		t.Fatalf("recorded uploader=%d, store account=%d, copy=%s of %s", recordedAccountID, accountID, copyVisibility, snapshot.Content.Gallery[0].OriginalAssetID)
+	if snapshot.Content.Gallery[0].OriginalAssetID != p.Gallery[0].AssetID || copyVisibility != "SECURE" {
+		t.Fatalf("copy=%s of %s", copyVisibility, snapshot.Content.Gallery[0].OriginalAssetID)
 	}
 	var until time.Time
 	if err := f.d.Pool().QueryRow(context.Background(), "SELECT until FROM preservation.holds WHERE owner_module = 'catalog' AND subject_id = ($1::uuid)::text AND holder_kind = 'AUTHORITY_ORDER' AND holder_id = $2", snapshotID, order.ID).Scan(&until); err != nil {
@@ -240,9 +218,9 @@ func TestDeletingAShippingProfileClearsTheProductsThatUsedItInTheSameTransaction
 	}
 }
 
-func (f *visibilityFixture) extendOrder(order seller.AdminAuthorityOrder) seller.AdminAuthorityOrder {
+func (f *visibilityFixture) extendOrder(order moderation.AdminAuthorityOrder) moderation.AdminAuthorityOrder {
 	f.t.Helper()
-	updated, err := f.seller.ExtendAuthorityOrderHold(context.Background(), seller.ExtendAuthorityOrderHoldInput{
+	updated, err := f.moderation.ExtendAuthorityOrderHold(context.Background(), moderation.ExtendAuthorityOrderHoldInput{
 		ID: order.ID, AdminID: 7, ExpectedVersion: order.Version, HoldUntil: order.HoldUntil.Add(1000 * time.Hour), Reason: "訴訟尚未結束",
 	})
 	if err != nil {
@@ -255,7 +233,7 @@ func TestExtendingAnOrderWithoutNamedProductsReportsNothingMissing(t *testing.T)
 	t.Parallel()
 	f := newVisibilityFixture(t)
 	storeID, accountID := f.store()
-	order := f.authorityOrder(storeID, accountID, nil, seller.AuthorityDataRequest)
+	order := f.authorityOrder(storeID, accountID, nil, moderation.AuthorityDataRequest)
 	if got := f.extendOrder(order).MissingEvidenceProductIDs; len(got) != 0 {
 		t.Fatalf("missing=%v", got)
 	}
@@ -267,7 +245,7 @@ func TestExtendingAnOrderReportsOnlyTheSweptSnapshot(t *testing.T) {
 	ctx := context.Background()
 	storeID, accountID := f.store()
 	kept, swept := f.productWithoutImages(storeID, accountID), f.productWithoutImages(storeID, accountID)
-	order := f.authorityOrder(storeID, accountID, []uuid.UUID{kept.ID, swept.ID}, seller.AuthorityRestrictProduct)
+	order := f.authorityOrder(storeID, accountID, []uuid.UUID{kept.ID, swept.ID}, moderation.AuthorityRestrictProduct)
 	if _, err := f.d.Pool().Exec(ctx, "DELETE FROM catalog.evidence_snapshots WHERE capture_id = $1 AND product_id = $2", order.ID, swept.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +260,7 @@ func TestExtendingAnOrderWaitsForTheSweepHoldingTheSnapshot(t *testing.T) {
 	ctx := context.Background()
 	storeID, accountID := f.store()
 	p := f.productWithoutImages(storeID, accountID)
-	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, seller.AuthorityRestrictProduct)
+	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, moderation.AuthorityRestrictProduct)
 	sweep, err := f.d.Pool().Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -292,12 +270,12 @@ func TestExtendingAnOrderWaitsForTheSweepHoldingTheSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	type result struct {
-		order seller.AdminAuthorityOrder
+		order moderation.AdminAuthorityOrder
 		err   error
 	}
 	done := make(chan result, 1)
 	go func() {
-		updated, err := f.seller.ExtendAuthorityOrderHold(ctx, seller.ExtendAuthorityOrderHoldInput{
+		updated, err := f.moderation.ExtendAuthorityOrderHold(ctx, moderation.ExtendAuthorityOrderHoldInput{
 			ID: order.ID, AdminID: 7, ExpectedVersion: order.Version, HoldUntil: order.HoldUntil.Add(1000 * time.Hour), Reason: "訴訟尚未結束",
 		})
 		done <- result{updated, err}
@@ -329,9 +307,9 @@ func TestHoldExtendsWithAuthorityHoldUntil(t *testing.T) {
 	f := newVisibilityFixture(t)
 	storeID, accountID := f.store()
 	p := f.productWithoutImages(storeID, accountID)
-	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, seller.AuthorityRestrictProduct)
+	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, moderation.AuthorityRestrictProduct)
 	until := f.now.Add(5000 * time.Hour)
-	updated, err := f.seller.ExtendAuthorityOrderHold(context.Background(), seller.ExtendAuthorityOrderHoldInput{
+	updated, err := f.moderation.ExtendAuthorityOrderHold(context.Background(), moderation.ExtendAuthorityOrderHoldInput{
 		ID: order.ID, AdminID: 7, ExpectedVersion: order.Version, HoldUntil: until, Reason: "訴訟尚未結束",
 	})
 	if err != nil {
@@ -348,12 +326,12 @@ func TestCompletingProviderOrderExtendsHold(t *testing.T) {
 	f := newVisibilityFixture(t)
 	storeID, accountID := f.store()
 	p := f.productWithoutImages(storeID, accountID)
-	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, seller.AuthorityDataRequest)
+	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, moderation.AuthorityDataRequest)
 	f.now = f.now.Add(time.Hour)
 	notifiedAt := f.now
-	updated, err := f.seller.CompleteAuthorityOrder(context.Background(), seller.CompleteAuthorityOrderInput{
+	updated, err := f.moderation.CompleteAuthorityOrder(context.Background(), moderation.CompleteAuthorityOrderInput{
 		ID: order.ID, AdminID: 7, ExpectedVersion: order.Version, ResolutionSummary: "已回覆",
-		ProvideTime: &f.now, TargetNotices: []seller.TargetNoticeInput{{Position: 0, Notice: seller.AuthorityNoticeInput{Kind: seller.AuthorityNoticeNotified, NotifiedAt: &notifiedAt}}},
+		ProvideTime: &f.now, TargetNotices: []moderation.TargetNoticeInput{{Position: 0, Notice: moderation.AuthorityNoticeInput{Kind: moderation.AuthorityNoticeNotified, NotifiedAt: &notifiedAt}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -369,8 +347,8 @@ func TestRevokedAuthorityOrderReleasesHold(t *testing.T) {
 	f := newVisibilityFixture(t)
 	storeID, accountID := f.store()
 	p := f.productWithoutImages(storeID, accountID)
-	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, seller.AuthorityRestrictProduct)
-	if _, err := f.seller.RevokeAuthorityOrder(context.Background(), seller.RevokeAuthorityOrderInput{
+	order := f.authorityOrder(storeID, accountID, []uuid.UUID{p.ID}, moderation.AuthorityRestrictProduct)
+	if _, err := f.moderation.RevokeAuthorityOrder(context.Background(), moderation.RevokeAuthorityOrderInput{
 		ID: order.ID, AdminID: 7, ExpectedVersion: order.Version, Reason: "登記錯誤",
 	}); err != nil {
 		t.Fatal(err)
@@ -387,13 +365,13 @@ func TestUnknownProductInTargetsFailsRegistration(t *testing.T) {
 	storeID, accountID := f.store()
 	id := uuid.NewV7()
 	documentNo := uuid.NewV7().String()
-	_, err := f.seller.CreateAuthorityOrder(context.Background(), seller.CreateAuthorityOrderInput{
-		AdminID: 7, Agency: "臺北市政府", DocumentNo: documentNo, ReceivedAt: f.now, Kind: seller.AuthorityRestrictProduct, Summary: "商品調取",
-		Targets: []seller.AuthorityTargetInput{{AccountID: accountID, StoreID: &storeID, ProductIDs: []string{id.String()}}},
+	_, err := f.moderation.CreateAuthorityOrder(context.Background(), moderation.CreateAuthorityOrderInput{
+		AdminID: 7, Agency: "臺北市政府", DocumentNo: documentNo, ReceivedAt: f.now, Kind: moderation.AuthorityRestrictProduct, Summary: "商品調取",
+		Targets: []moderation.AuthorityTargetInput{{AccountID: accountID, StoreID: &storeID, ProductIDs: []string{id.String()}}},
 	})
 	requireAuthorityTargetProductError(t, err, id)
 	var count int
-	if err := f.d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM seller.authority_orders WHERE document_no = $1", documentNo).Scan(&count); err != nil || count != 0 {
+	if err := f.d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM moderation.authority_orders WHERE document_no = $1", documentNo).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("orders=%d err=%v", count, err)
 	}
 }
@@ -405,20 +383,20 @@ func TestAccountAuthorityTargetRejectsProductFromDifferentAccount(t *testing.T) 
 	foreignStoreID, foreignAccountID := f.store()
 	p := f.productWithoutImages(foreignStoreID, foreignAccountID)
 	documentNo := uuid.NewV7().String()
-	_, err := f.seller.CreateAuthorityOrder(context.Background(), seller.CreateAuthorityOrderInput{
-		AdminID: 7, Agency: "臺北市政府", DocumentNo: documentNo, ReceivedAt: f.now, Kind: seller.AuthorityRestrictProduct, Summary: "商品調取",
-		Targets: []seller.AuthorityTargetInput{{AccountID: targetAccountID, ProductIDs: []string{p.ID.String()}}},
+	_, err := f.moderation.CreateAuthorityOrder(context.Background(), moderation.CreateAuthorityOrderInput{
+		AdminID: 7, Agency: "臺北市政府", DocumentNo: documentNo, ReceivedAt: f.now, Kind: moderation.AuthorityRestrictProduct, Summary: "商品調取",
+		Targets: []moderation.AuthorityTargetInput{{AccountID: targetAccountID, ProductIDs: []string{p.ID.String()}}},
 	})
 	requireAuthorityTargetProductError(t, err, p.ID)
 	var count int
-	if err := f.d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM seller.authority_orders WHERE document_no = $1", documentNo).Scan(&count); err != nil || count != 0 {
+	if err := f.d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM moderation.authority_orders WHERE document_no = $1", documentNo).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("orders=%d err=%v", count, err)
 	}
 }
 
 func requireAuthorityTargetProductError(t *testing.T, err error, productID uuid.UUID) {
 	t.Helper()
-	var targetErr *seller.AuthorityOrderTargetEventError
+	var targetErr *moderation.AuthorityOrderTargetEventError
 	var contentErr *catalog.TakedownContentError
 	if !errors.As(err, &targetErr) || targetErr.TargetPosition != 0 || !errors.As(err, &contentErr) || contentErr.Kind != contentkind.Product || contentErr.ID != productID {
 		t.Fatalf("error=%v, target=%+v content=%+v, want target[0].product_ids rejection for %s", err, targetErr, contentErr, productID)
@@ -503,12 +481,12 @@ func (f *visibilityFixture) productWithoutImages(storeID, accountID int64) catal
 	return p
 }
 
-func (f *visibilityFixture) suspend(storeID int64) seller.Measure {
+func (f *visibilityFixture) suspend(storeID int64) moderation.Measure {
 	f.t.Helper()
 	review := f.now.Add(7 * 24 * time.Hour)
-	r, err := f.seller.CreateMeasure(context.Background(), seller.CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: seller.MeasureSuspension, StatementToSeller: "風險", Note: "內部紀錄", ReviewBy: &review,
-		Risk: &seller.RiskBasis{Ground: seller.RiskFraud},
+	r, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{
+		AdminID: 7, StoreID: storeID, Kind: moderation.MeasureSuspension, StatementToSeller: "風險", Note: "內部紀錄", ReviewBy: &review,
+		Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	})
 	if err != nil {
 		f.t.Fatal(err)
@@ -516,12 +494,12 @@ func (f *visibilityFixture) suspend(storeID int64) seller.Measure {
 	return r.Measure
 }
 
-func (f *visibilityFixture) takedown(storeID int64, productID uuid.UUID) seller.Measure {
+func (f *visibilityFixture) takedown(storeID int64, productID uuid.UUID) moderation.Measure {
 	f.t.Helper()
-	r, err := f.seller.CreateMeasure(context.Background(), seller.CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "商品下架", Note: "內部紀錄",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Counterfeit, Severity: seller.SeverityLow}},
-		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{
+	r, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{
+		AdminID: 7, StoreID: storeID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "商品下架", Note: "內部紀錄",
+		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Counterfeit, Severity: moderation.SeverityLow}},
+		Takedown: &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{
 			ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: productID},
 		}}},
 	})
@@ -531,7 +509,7 @@ func (f *visibilityFixture) takedown(storeID int64, productID uuid.UUID) seller.
 	return r.Measure
 }
 
-func evidenceSnapshotID(t *testing.T, measure seller.Measure) uuid.UUID {
+func evidenceSnapshotID(t *testing.T, measure moderation.Measure) uuid.UUID {
 	t.Helper()
 	if len(measure.Contents) != 1 || measure.Contents[0].EvidenceRef == nil || measure.Contents[0].EvidenceRef.OwnerKind != contentkind.EvidenceOwnerCatalog {
 		t.Fatalf("商品措施沒有 catalog 證據快照參照：%+v", measure.Contents)
@@ -539,10 +517,10 @@ func evidenceSnapshotID(t *testing.T, measure seller.Measure) uuid.UUID {
 	return measure.Contents[0].EvidenceRef.SnapshotID
 }
 
-func (f *visibilityFixture) revoke(m seller.Measure) {
+func (f *visibilityFixture) revoke(m moderation.Measure) {
 	f.t.Helper()
-	if _, err := f.seller.RevokeMeasure(context.Background(), seller.RevokeMeasureInput{
-		MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: seller.RevokeAdminCorrection,
+	if _, err := f.moderation.RevokeMeasure(context.Background(), moderation.RevokeMeasureInput{
+		MeasureID: m.ID, ExpectedVersion: m.Version, AdminID: 7, Reason: moderation.RevokeAdminCorrection,
 	}); err != nil {
 		f.t.Fatal(err)
 	}
@@ -850,17 +828,17 @@ func TestMeasureForProductOfOtherStoreRollsBackWhole(t *testing.T) {
 	storeA, _ := f.store()
 	storeB, accountB := f.store()
 	p := f.product(storeB, accountB, catalog.StatusActive, 5)
-	_, err := f.seller.CreateMeasure(context.Background(), seller.CreateMeasureInput{
-		AdminID: 7, StoreID: storeA, Kind: seller.MeasureContentTakedown, StatementToSeller: "商品下架", Note: "內部紀錄",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Counterfeit, Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}}}},
+	_, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{
+		AdminID: 7, StoreID: storeA, Kind: moderation.MeasureContentTakedown, StatementToSeller: "商品下架", Note: "內部紀錄",
+		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Counterfeit, Severity: moderation.SeverityLow}},
+		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}}}},
 	})
 	var mismatch *catalog.TakedownContentError
 	if !errors.As(err, &mismatch) || mismatch.Kind != contentkind.Product || mismatch.ID != p.ID {
 		t.Fatalf("跨店措施應在 catalog ownership check 失敗：%v", err)
 	}
 	var count int64
-	if err := f.d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM seller.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", storeA).Scan(&count); err != nil {
+	if err := f.d.Pool().QueryRow(context.Background(), "SELECT count(*) FROM moderation.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", storeA).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
 	if count != 0 {

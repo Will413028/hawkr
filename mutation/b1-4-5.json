@@ -255,10 +255,10 @@
     {
       "id": "evidence-must-be-secure-removed",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/model/evidence.go",
+      "file": "backend/internal/modules/moderation/internal/sanction/evidence.go",
       "old": "items, media.VisibilitySecure)",
       "new": "items, media.VisibilityPublic)",
-      "test": "internal/modules/seller ^TestEvidenceMustBeSecureAssets$",
+      "test": "internal/modules/moderation ^TestEvidenceMustBeSecureAssets$",
       "why": "佐證改要公開可見性：接受公開資產"
     },
     {

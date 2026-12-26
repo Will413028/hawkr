@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -67,9 +68,7 @@ func openSeller(ctx context.Context, prepare func(*config.Env) error) (*sellerCo
 		DB: d, Bus: bus, Jobs: jc, Logger: log, Now: time.Now, IdentityNow: time.Now,
 		MediaStore: mediaStore, MediaKeyring: keyring, KYCMAC: kycMAC, Registry: registry, Payment: paymentProvider,
 	})
-	subscribeCatalogMeasures(bus, core.Catalog)
 	subscribeRepostQueue(bus, core.RepostQueue)
-	subscribeCatalogAuthorityOrders(bus, core.Catalog)
 	subscribeCatalogShippingProfiles(bus, core.Catalog)
 	subscribeShippingStoreOpened(bus, core.Shipping)
 	subscribeSellerPayout(bus, core.Seller)
@@ -95,9 +94,26 @@ func runDevSeed(ctx context.Context, args []string, out io.Writer) error {
 	}
 	defer c.Close()
 	module := c.Seller
+	devSeed := moderation.NewDevSeed(c.DB)
 	stores := devSeedStores()
+	storeIDs := make([]int64, 0, len(stores))
+	for _, st := range stores {
+		storeIDs = append(storeIDs, st.StoreID)
+	}
+	readSanctions := func(ctx context.Context) (seller.DevSeedSanctions, error) {
+		mixed, err := devSeed.MixedAuthorityOrders(ctx, storeIDs)
+		if err != nil {
+			return seller.DevSeedSanctions{}, err
+		}
+		measureIDs, err := devSeed.MeasureIDs(ctx, storeIDs)
+		return seller.DevSeedSanctions{MixedAuthorityOrders: mixed, MeasureIDs: measureIDs}, err
+	}
 	checkAll := func() error {
-		err := module.CheckDevSeed(ctx, stores, devSeedAccountIDs)
+		sanctions, err := readSanctions(ctx)
+		if err != nil {
+			return err
+		}
+		err = module.CheckDevSeed(ctx, stores, devSeedAccountIDs, sanctions)
 		open, derr := offboarding.NewReader(c.DB).AccountsWithOpenRequest(ctx, devSeedAccountIDs)
 		if derr != nil {
 			return errors.Join(err, derr)
@@ -117,7 +133,19 @@ func runDevSeed(ctx context.Context, args []string, out io.Writer) error {
 	if err := checkAll(); err != nil {
 		return err
 	}
-	if err := module.SeedDevStores(ctx, stores, devSeedAccountIDs); err != nil {
+	if err := c.DB.InTx(ctx, func(ctx context.Context) error {
+		if err := module.LockDevSeedStores(ctx, stores); err != nil {
+			return err
+		}
+		sanctions, err := readSanctions(ctx)
+		if err != nil {
+			return err
+		}
+		if err := module.SeedDevStores(ctx, stores, devSeedAccountIDs, sanctions); err != nil {
+			return err
+		}
+		return devSeed.Clear(ctx, storeIDs)
+	}); err != nil {
 		return err
 	}
 	ids := make([]int64, 0, len(stores))

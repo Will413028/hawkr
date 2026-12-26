@@ -8,8 +8,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
@@ -23,18 +23,17 @@ func TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows(t *testing.T)
 	reviewQueueMust(t, err)
 	storeID, err := sellerfixture.ExposableStoreNamed(ctx, d, accountID, reviewQueueBase, "審核佇列商店", shippingfixture.DefaultProfile(d, func() time.Time { return reviewQueueBase }))
 	reviewQueueMust(t, err)
-	module, err := sellerfixture.NewModule(d, func() time.Time { return reviewQueueBase })
-	reviewQueueMust(t, err)
-	root, err := module.CreateMeasure(ctx, seller.CreateMeasureInput{
-		AdminID: 1, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "內容違規", Note: "root",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: "SPAM", Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}},
+	module := moderationAt(t, d, func() time.Time { return reviewQueueBase })
+	root, err := module.CreateMeasure(ctx, moderation.CreateMeasureInput{
+		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "內容違規", Note: "root",
+		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: "SPAM", Severity: moderation.SeverityLow}},
+		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}},
 	})
 	reviewQueueMust(t, err)
-	confirmedRoot, err := module.CreateMeasure(ctx, seller.CreateMeasureInput{
-		AdminID: 1, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "另一則內容違規", Note: "confirmed",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: "SPAM", Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}},
+	confirmedRoot, err := module.CreateMeasure(ctx, moderation.CreateMeasureInput{
+		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "另一則內容違規", Note: "confirmed",
+		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: "SPAM", Severity: moderation.SeverityLow}},
+		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}},
 	})
 	reviewQueueMust(t, err)
 	var storeName string
@@ -65,7 +64,7 @@ func TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows(t *testing.T)
 			opened = reviewQueueBase.Add(-48 * time.Hour)
 			due = reviewQueueBase.Add(-24 * time.Hour)
 		}
-		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO seller.match_reviews
+		_, err := d.Conn(ctx).Exec(ctx, `INSERT INTO moderation.match_reviews
 (id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, measure_id, status, version,
  opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause)
 VALUES ($1, $2, $3, $4, $5, 'POST', $6, $7, $8, 1, $9, $10, $9, $9, $11, $12, $13)`,

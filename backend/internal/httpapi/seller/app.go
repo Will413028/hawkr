@@ -21,6 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	moddelegation "github.com/Will413028/hawkr/backend/internal/modules/delegation"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	modshipping "github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -48,13 +49,13 @@ type Module interface {
 	MyKYC(ctx context.Context, accountID int64) (model.KYCApplication, error)
 	SubmitKYC(context.Context, model.SubmitKYCInput) (model.KYCApplication, error)
 	CancelKYC(context.Context, model.CancelKYCInput) (model.KYCApplication, error)
-	AccountMeasures(context.Context, model.AccountMeasureListInput) (model.MeasurePage, error)
-	AccountMeasure(ctx context.Context, accountID int64, measureID uuid.UUID) (model.Measure, error)
-	SubmitAppeal(context.Context, model.SubmitAppealInput) (model.Measure, error)
-	RequestRemediation(context.Context, model.RequestRemediationInput) (model.Measure, error)
-	AccountInquiries(context.Context, model.AccountInquiryListInput) (model.SellerInquiryPage, error)
-	AccountInquiry(ctx context.Context, accountID int64, inquiryID uuid.UUID) (model.SellerInquiry, error)
-	ReplyToInquiry(context.Context, model.ReplyToInquiryInput) (model.SellerInquiry, error)
+	AccountMeasures(context.Context, moderation.AccountMeasureListInput) (moderation.MeasurePage, error)
+	AccountMeasure(ctx context.Context, accountID int64, measureID uuid.UUID) (moderation.Measure, error)
+	SubmitAppeal(context.Context, moderation.SubmitAppealInput) (moderation.Measure, error)
+	RequestRemediation(context.Context, moderation.RequestRemediationInput) (moderation.Measure, error)
+	AccountInquiries(context.Context, moderation.AccountInquiryListInput) (moderation.SellerInquiryPage, error)
+	AccountInquiry(ctx context.Context, accountID int64, inquiryID uuid.UUID) (moderation.SellerInquiry, error)
+	ReplyToInquiry(context.Context, moderation.ReplyToInquiryInput) (moderation.SellerInquiry, error)
 	blockModule
 }
 

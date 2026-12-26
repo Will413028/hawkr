@@ -57,8 +57,8 @@ func (p *pagedCommunity) MyReports(_ context.Context, buyerID int64, after *mode
 }
 
 type pagedStores struct {
-	rows    []sellermod.Report
-	calls   []*sellermod.ReportCursor
+	rows    []moderation.StoreReport
+	calls   []*moderation.StoreReportCursor
 	buyers  []int64
 	current *sellermod.Store
 }
@@ -70,20 +70,20 @@ func (p *pagedStores) CurrentStore(context.Context, int64) (sellermod.Store, err
 	return *p.current, nil
 }
 
-func (p *pagedStores) BuyerReports(_ context.Context, in sellermod.BuyerReportListInput) (sellermod.ReportPage, error) {
+func (p *pagedStores) BuyerReports(_ context.Context, in moderation.BuyerReportListInput) (moderation.StoreReportPage, error) {
 	p.calls = append(p.calls, in.After)
 	p.buyers = append(p.buyers, in.BuyerID)
-	var rest []sellermod.Report
+	var rest []moderation.StoreReport
 	for _, r := range p.rows {
 		if in.After == nil || r.CreatedAt.Before(in.After.CreatedAt) || (r.CreatedAt.Equal(in.After.CreatedAt) && string(r.ID[:]) < string(in.After.ID[:])) {
 			rest = append(rest, r)
 		}
 	}
-	page := sellermod.ReportPage{}
+	page := moderation.StoreReportPage{}
 	if len(rest) > int(in.PageSize) {
 		rest = rest[:in.PageSize]
 		last := rest[len(rest)-1]
-		page.Next = &sellermod.ReportCursor{CreatedAt: last.CreatedAt, ID: last.ID}
+		page.Next = &moderation.StoreReportCursor{CreatedAt: last.CreatedAt, ID: last.ID}
 	}
 	page.Items = rest
 	return page, nil
@@ -93,7 +93,7 @@ type fakeStores struct{ pagedStores }
 
 type shortStores struct{ pagedStores }
 
-func (p *shortStores) BuyerReports(ctx context.Context, in sellermod.BuyerReportListInput) (sellermod.ReportPage, error) {
+func (p *shortStores) BuyerReports(ctx context.Context, in moderation.BuyerReportListInput) (moderation.StoreReportPage, error) {
 	in.PageSize = max(1, in.PageSize-1)
 	return p.pagedStores.BuyerReports(ctx, in)
 }
@@ -109,8 +109,8 @@ func community(minutesAgo int, n byte) moderation.ReportItem {
 	}
 }
 
-func storeReport(minutesAgo int, n byte) sellermod.Report {
-	return sellermod.Report{ID: idOf(n), StoreID: 1, Category: policy.Fraud, Description: "s", CreatedAt: base.Add(-time.Duration(minutesAgo) * time.Minute)}
+func storeReport(minutesAgo int, n byte) moderation.StoreReport {
+	return moderation.StoreReport{ID: idOf(n), StoreID: 1, Category: policy.Fraud, Description: "s", CreatedAt: base.Add(-time.Duration(minutesAgo) * time.Minute)}
 }
 
 func sortedCommunity(rows ...moderation.ReportItem) []moderation.ReportItem {
@@ -123,8 +123,8 @@ func sortedCommunity(rows ...moderation.ReportItem) []moderation.ReportItem {
 	return rows
 }
 
-func sortedStores(rows ...sellermod.Report) []sellermod.Report {
-	slices.SortFunc(rows, func(a, b sellermod.Report) int {
+func sortedStores(rows ...moderation.StoreReport) []moderation.StoreReport {
+	slices.SortFunc(rows, func(a, b moderation.StoreReport) int {
 		if c := b.CreatedAt.Compare(a.CreatedAt); c != 0 {
 			return c
 		}
@@ -232,7 +232,7 @@ func TestListMyReportsRejectsForgedCursors(t *testing.T) {
 	scope := rpc.PageScope(moderationv1alpha1connect.ModerationAppServiceListMyReportsProcedure, 7)
 	for name, cur := range map[string]myReportsCursor{
 		"零值的社群游標":   {Community: &moderation.ReportCursor{}},
-		"零值的店家游標":   {Store: &sellermod.ReportCursor{}},
+		"零值的店家游標":   {Store: &moderation.StoreReportCursor{}},
 		"取完的來源還帶游標": {CommunityDone: true, Community: &moderation.ReportCursor{CreatedAt: base, ID: idOf(1)}},
 	} {
 		_, err := e.client.ListMyReports(context.Background(), signedIn(&pb.ListMyReportsRequest{PageToken: rpc.TokenFor(scope, cur)}))
@@ -248,12 +248,12 @@ func TestListMyReportsRejectsForgedCursors(t *testing.T) {
 }
 
 func TestListMyReportsStoreItemCarriesTheStoreReportAndSharedFields(t *testing.T) {
-	outcome := sellermod.OutcomeNoViolation
+	outcome := moderation.StoreOutcomeNoViolation
 	resolved := base.Add(time.Hour)
 	note := "查過了"
 	r := storeReport(1, 9)
 	r.Outcome, r.ResolvedAt, r.ResolutionNote = &outcome, &resolved, &note
-	e := newEnvWith(t, &pagedCommunity{}, &pagedStores{rows: []sellermod.Report{r}})
+	e := newEnvWith(t, &pagedCommunity{}, &pagedStores{rows: []moderation.StoreReport{r}})
 	resp, err := e.client.ListMyReports(context.Background(), signedIn(&pb.ListMyReportsRequest{}))
 	if err != nil || len(resp.Msg.GetReports()) != 1 {
 		t.Fatalf("%v %v", resp.Msg, err)
@@ -266,7 +266,7 @@ func TestListMyReportsStoreItemCarriesTheStoreReportAndSharedFields(t *testing.T
 }
 
 func TestListMyReportsUnresolvedStoreItemHasNoOutcome(t *testing.T) {
-	e := newEnvWith(t, &pagedCommunity{}, &pagedStores{rows: []sellermod.Report{storeReport(1, 9)}})
+	e := newEnvWith(t, &pagedCommunity{}, &pagedStores{rows: []moderation.StoreReport{storeReport(1, 9)}})
 	resp, err := e.client.ListMyReports(context.Background(), signedIn(&pb.ListMyReportsRequest{}))
 	if err != nil || len(resp.Msg.GetReports()) != 1 {
 		t.Fatalf("%v %v", resp.Msg, err)
@@ -305,8 +305,8 @@ func TestListMyReportsPassesTheCallerBuyerToBothSources(t *testing.T) {
 }
 
 func TestMergedPageSizeLimitFitsBothSources(t *testing.T) {
-	if maxPageSize > moderation.MyReportsMaxPageSize || maxPageSize > sellermod.ReportMaxPageSize {
-		t.Fatalf("合併的上限 %d 超過來源的上限（%d、%d）", maxPageSize, moderation.MyReportsMaxPageSize, sellermod.ReportMaxPageSize)
+	if maxPageSize > moderation.MyReportsMaxPageSize || maxPageSize > moderation.ReportMaxPageSize {
+		t.Fatalf("合併的上限 %d 超過來源的上限（%d、%d）", maxPageSize, moderation.MyReportsMaxPageSize, moderation.ReportMaxPageSize)
 	}
 }
 

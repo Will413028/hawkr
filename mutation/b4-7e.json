@@ -94,8 +94,8 @@
    "id": "catalog-screen-none-commits",
    "stack": "go-integration",
    "file": "backend/internal/modules/moderation/internal/repost/screen.go",
-   "old": "\t\tif result.Action == seller.AssessActionNone {\n\t\t\treturn errNoDecision\n\t\t}\n",
-   "new": "\t\tif result.Action == seller.AssessActionNone {\n\t\t\treturn nil\n\t\t}\n",
+   "old": "\t\tif result.Action == sanction.AssessActionNone {\n\t\t\treturn errNoDecision\n\t\t}\n",
+   "new": "\t\tif result.Action == sanction.AssessActionNone {\n\t\t\treturn nil\n\t\t}\n",
    "test": "internal/app ^TestScreenThatOpensNoReviewLeavesNoSnapshot$",
    "why": "不開待審時不回滾，快照與 SECURE 副本列留下"
   },
@@ -112,8 +112,8 @@
    "id": "social-screen-none-commits",
    "stack": "go-integration",
    "file": "backend/internal/modules/moderation/internal/repost/screen.go",
-   "old": "\t\tif result.Action == seller.AssessActionNone {\n\t\t\treturn errNoDecision\n\t\t}\n",
-   "new": "\t\tif result.Action == seller.AssessActionNone {\n\t\t\treturn nil\n\t\t}\n",
+   "old": "\t\tif result.Action == sanction.AssessActionNone {\n\t\t\treturn errNoDecision\n\t\t}\n",
+   "new": "\t\tif result.Action == sanction.AssessActionNone {\n\t\t\treturn nil\n\t\t}\n",
    "test": "internal/app ^TestPostAlreadyUnderReviewOrTakenDownKeepsNoNewSnapshot$",
    "why": "不開待審時不回滾，快照與 SECURE 副本列留下"
   },

@@ -19,7 +19,7 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
@@ -45,8 +45,8 @@ func TestReportCarriesTheModulesAvailabilityWithoutReasons(t *testing.T) {
 	assessed := policy.FoodSafety
 	inCase := awaiting.Report
 	inCase.CaseID, inCase.AssessedCategory = &caseID, &assessed
-	facts := model.CaseFacts{Case: model.Case{ID: caseID, Category: policy.FoodSafety, ReportCount: 2}, ResultingMeasures: 1}
-	view := model.AdminReport{Report: inCase, Availability: model.ReportFacts{Report: inCase, Case: &facts}.Availability()}
+	facts := moderation.CaseFacts{Case: moderation.StoreCase{ID: caseID, Category: policy.FoodSafety, ReportCount: 2}, ResultingMeasures: 1}
+	view := moderation.AdminReport{Report: inCase, Availability: moderation.ReportFacts{Report: inCase, Case: &facts}.Availability()}
 	got = toReport(view)
 	if got.GetCanTriage() || !got.GetCanMove() || !got.GetCanResolve() || got.GetState() != adminpb.ReportState_REPORT_STATE_IN_CASE || got.GetCaseId() != caseID.String() ||
 		got.GetAssessedCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_FOOD_SAFETY ||
@@ -56,10 +56,10 @@ func TestReportCarriesTheModulesAvailabilityWithoutReasons(t *testing.T) {
 		}) {
 		t.Fatalf("案件裡、案件有導出的措施：%v", got)
 	}
-	abusive := model.OutcomeAbusive
+	abusive := moderation.OutcomeAbusive
 	resolved := awaiting.Report
 	resolved.Outcome = &abusive
-	view = model.AdminReport{Report: resolved, Availability: model.ReportFacts{Report: resolved, StoreClosed: true}.Availability()}
+	view = moderation.AdminReport{Report: resolved, Availability: moderation.ReportFacts{Report: resolved, StoreClosed: true}.Availability()}
 	got = toReport(view)
 	if got.GetCanTriage() || got.GetCanMove() || got.GetCanResolve() || got.GetCanCiteAsSource() || len(got.GetAvailableOutcomes()) != 0 ||
 		got.GetState() != adminpb.ReportState_REPORT_STATE_RESOLVED || got.GetOutcome() != pb.ReportOutcome_REPORT_OUTCOME_ABUSIVE {
@@ -69,14 +69,14 @@ func TestReportCarriesTheModulesAvailabilityWithoutReasons(t *testing.T) {
 
 func TestCaseCarriesTheModulesAvailabilityAndDecisionOptions(t *testing.T) {
 	for name, c := range map[string]struct {
-		facts   model.CaseFacts
+		facts   moderation.CaseFacts
 		options []adminpb.CaseDecision
 		want    []pb.ReportOutcome
 	}{
-		"沒有導出的措施也沒有已採取措施的成員": {model.CaseFacts{}, []adminpb.CaseDecision{adminpb.CaseDecision_CASE_DECISION_NO_ACTION}, []pb.ReportOutcome{pb.ReportOutcome_REPORT_OUTCOME_NO_VIOLATION}},
-		"有未撤銷的導出措施":          {model.CaseFacts{ResultingMeasures: 1, UnrevokedMeasures: 1}, []adminpb.CaseDecision{adminpb.CaseDecision_CASE_DECISION_ACTION_TAKEN}, []pb.ReportOutcome{pb.ReportOutcome_REPORT_OUTCOME_ACTION_TAKEN}},
-		"導出的措施都撤銷了":          {model.CaseFacts{ResultingMeasures: 1}, []adminpb.CaseDecision{adminpb.CaseDecision_CASE_DECISION_ACTION_TAKEN, adminpb.CaseDecision_CASE_DECISION_NO_ACTION}, []pb.ReportOutcome{pb.ReportOutcome_REPORT_OUTCOME_ACTION_TAKEN, pb.ReportOutcome_REPORT_OUTCOME_NO_VIOLATION}},
-		"已有成員的結果是已採取措施":      {model.CaseFacts{ActionTakenReports: 1}, []adminpb.CaseDecision{adminpb.CaseDecision_CASE_DECISION_ACTION_TAKEN}, []pb.ReportOutcome{pb.ReportOutcome_REPORT_OUTCOME_ACTION_TAKEN}},
+		"沒有導出的措施也沒有已採取措施的成員": {moderation.CaseFacts{}, []adminpb.CaseDecision{adminpb.CaseDecision_CASE_DECISION_NO_ACTION}, []pb.ReportOutcome{pb.ReportOutcome_REPORT_OUTCOME_NO_VIOLATION}},
+		"有未撤銷的導出措施":          {moderation.CaseFacts{ResultingMeasures: 1, UnrevokedMeasures: 1}, []adminpb.CaseDecision{adminpb.CaseDecision_CASE_DECISION_ACTION_TAKEN}, []pb.ReportOutcome{pb.ReportOutcome_REPORT_OUTCOME_ACTION_TAKEN}},
+		"導出的措施都撤銷了":          {moderation.CaseFacts{ResultingMeasures: 1}, []adminpb.CaseDecision{adminpb.CaseDecision_CASE_DECISION_ACTION_TAKEN, adminpb.CaseDecision_CASE_DECISION_NO_ACTION}, []pb.ReportOutcome{pb.ReportOutcome_REPORT_OUTCOME_ACTION_TAKEN, pb.ReportOutcome_REPORT_OUTCOME_NO_VIOLATION}},
+		"已有成員的結果是已採取措施":      {moderation.CaseFacts{ActionTakenReports: 1}, []adminpb.CaseDecision{adminpb.CaseDecision_CASE_DECISION_ACTION_TAKEN}, []pb.ReportOutcome{pb.ReportOutcome_REPORT_OUTCOME_ACTION_TAKEN}},
 	} {
 		got := toCase(caseFixture(c.facts))
 		var options []adminpb.CaseDecision
@@ -92,32 +92,32 @@ func TestCaseCarriesTheModulesAvailabilityAndDecisionOptions(t *testing.T) {
 			t.Errorf("%s：進行中的案件 %v", name, got)
 		}
 	}
-	closedAt, reason, decision := governanceNow, model.CaseClosedDecided, model.DecisionNoAction
-	closed := caseFixture(model.CaseFacts{Case: model.Case{ClosedAt: &closedAt, CloseReason: &reason, Decision: &decision}, StoreClosed: true})
+	closedAt, reason, decision := governanceNow, moderation.CaseClosedDecided, moderation.DecisionNoAction
+	closed := caseFixture(moderation.CaseFacts{Case: moderation.StoreCase{ClosedAt: &closedAt, CloseReason: &reason, Decision: &decision}, StoreClosed: true})
 	got := toCase(closed)
 	if got.GetCanDecide() || len(got.GetDecisionOptions()) != 0 || got.GetCanChangeSeverity() || got.GetCanLinkMeasure() || got.GetCanCreateMeasure() ||
 		got.GetState() != adminpb.CaseState_CASE_STATE_CLOSED ||
 		got.GetCloseReason() != adminpb.CaseCloseReason_CASE_CLOSE_REASON_DECIDED || got.GetDecision() != adminpb.CaseDecision_CASE_DECISION_NO_ACTION {
 		t.Fatalf("已結案：%v", got)
 	}
-	noReports := model.CaseClosedNoReports
-	got = toCase(caseFixture(model.CaseFacts{Case: model.Case{ClosedAt: &closedAt, CloseReason: &noReports}}))
+	noReports := moderation.CaseClosedNoReports
+	got = toCase(caseFixture(moderation.CaseFacts{Case: moderation.StoreCase{ClosedAt: &closedAt, CloseReason: &noReports}}))
 	if got.GetDecision() != adminpb.CaseDecision_CASE_DECISION_UNSPECIFIED {
 		t.Fatalf("以沒有通報關閉：%v", got)
 	}
-	got = toCase(caseFixture(model.CaseFacts{StoreClosed: true}))
+	got = toCase(caseFixture(moderation.CaseFacts{StoreClosed: true}))
 	if got.GetCanCreateMeasure() || !got.GetCanLinkMeasure() {
 		t.Fatalf("店家已關閉：%v", got)
 	}
 }
 
 func TestAvailabilityIsNeverSerializedAsReasons(t *testing.T) {
-	raw := protojson.Format(toCase(caseFixture(model.CaseFacts{}))) + protojson.Format(toReport(foodSafetyReport()))
+	raw := protojson.Format(toCase(caseFixture(moderation.CaseFacts{}))) + protojson.Format(toReport(foodSafetyReport()))
 	var reasons []string
-	for _, b := range model.ReportBlockValues() {
+	for _, b := range moderation.ReportBlockValues() {
 		reasons = append(reasons, string(b))
 	}
-	for _, b := range model.CaseBlockValues() {
+	for _, b := range moderation.CaseBlockValues() {
 		reasons = append(reasons, string(b))
 	}
 	for _, reason := range reasons {
@@ -128,7 +128,7 @@ func TestAvailabilityIsNeverSerializedAsReasons(t *testing.T) {
 }
 
 func TestStateChangingReportAndCaseCommandsRequireAnEtag(t *testing.T) {
-	m := &governanceModule{report: foodSafetyReport(), cases: caseFixture(model.CaseFacts{})}
+	m := &governanceModule{report: foodSafetyReport(), cases: caseFixture(moderation.CaseFacts{})}
 	h := NewTestGovernance(t, m)
 	ctx, id, caseID := adminCtx(7), uuid.NewV7().String(), uuid.NewV7().String()
 	for name, call := range map[string]func() error{
@@ -165,7 +165,7 @@ func TestStateChangingReportAndCaseCommandsRequireAnEtag(t *testing.T) {
 
 func TestMoveReportReportsTheClosedSourceCase(t *testing.T) {
 	report := foodSafetyReport()
-	m := &governanceModule{report: report, moveResult: model.MoveReportResult{Report: report, SourceCaseClosed: true}}
+	m := &governanceModule{report: report, moveResult: moderation.MoveReportResult{Report: report, SourceCaseClosed: true}}
 	h := NewTestGovernance(t, m)
 	got, err := h.MoveReport(adminCtx(3), connect.NewRequest(&adminpb.MoveReportRequest{
 		Id: report.ID.String(), AssessedCategory: commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD, Etag: "9",
@@ -174,25 +174,25 @@ func TestMoveReportReportsTheClosedSourceCase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Msg.GetSourceCaseClosed() || m.move.Target.OpenNew == nil || *m.move.Target.OpenNew != model.SeverityMedium || m.move.Target.Join != nil || m.move.AssessedCategory != policy.Fraud {
+	if !got.Msg.GetSourceCaseClosed() || m.move.Target.OpenNew == nil || *m.move.Target.OpenNew != moderation.SeverityMedium || m.move.Target.Join != nil || m.move.AssessedCategory != policy.Fraud {
 		t.Fatalf("got=%v move=%+v", got.Msg, m.move)
 	}
 }
 
 func TestListCasesBindsThePageTokenAndGetCaseCarriesMoves(t *testing.T) {
-	cursor := &model.CaseCursor{OpenedAt: governanceNow, ID: uuid.NewV7()}
-	c := caseFixture(model.CaseFacts{})
+	cursor := &moderation.StoreCaseCursor{OpenedAt: governanceNow, ID: uuid.NewV7()}
+	c := caseFixture(moderation.CaseFacts{})
 	c.UnseenSupplementReports = 1
-	c.Moves = []model.ReportMove{{ReportID: uuid.NewV7(), FromCaseID: uuid.NewV7(), ToCaseID: c.ID, AdminID: 5, MovedAt: governanceNow}}
-	c.Availability = model.CaseFacts{Case: c.Case}.Availability()
-	m := &governanceModule{cases: c, casePage: model.AdminCasePage{Items: []model.AdminCase{c}, Next: cursor}}
+	c.Moves = []moderation.ReportMove{{ReportID: uuid.NewV7(), FromCaseID: uuid.NewV7(), ToCaseID: c.ID, AdminID: 5, MovedAt: governanceNow}}
+	c.Availability = moderation.CaseFacts{Case: c.Case}.Availability()
+	m := &governanceModule{cases: c, casePage: moderation.AdminCasePage{Items: []moderation.AdminCase{c}, Next: cursor}}
 	h := NewTestGovernance(t, m)
 	req := &adminpb.ListCasesRequest{State: adminpb.CaseState_CASE_STATE_OPEN, Category: commonpb.PolicyCategory_POLICY_CATEGORY_FOOD_SAFETY, StoreId: "12", PageSize: 2}
 	got, err := h.ListCases(adminCtx(1), connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if in := m.caseList; *in.State != model.CaseStateOpen || *in.Category != policy.FoodSafety || in.StoreID != 12 || in.PageSize != 2 || len(got.Msg.GetCases()) != 1 {
+	if in := m.caseList; *in.State != moderation.CaseStateOpen || *in.Category != policy.FoodSafety || in.StoreID != 12 || in.PageSize != 2 || len(got.Msg.GetCases()) != 1 {
 		t.Fatalf("in=%+v", in)
 	}
 	req.PageToken = got.Msg.GetNextPageToken()
@@ -221,9 +221,9 @@ func TestListCasesBindsThePageTokenAndGetCaseCarriesMoves(t *testing.T) {
 
 func TestCaseNotesUseTheCallingAdminAndCarryTheSeverityChange(t *testing.T) {
 	caseID := uuid.NewV7()
-	cursor := &model.NoteCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
-	m := &governanceModule{notePage: model.NotePage{Items: []model.GovernanceNote{
-		{ID: uuid.NewV7(), AdminID: 7, Body: "改嚴重度", CreatedAt: governanceNow, SeverityChange: &model.SeverityChange{From: model.SeverityMedium, To: model.SeverityHigh}},
+	cursor := &moderation.NoteCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
+	m := &governanceModule{notePage: moderation.NotePage{Items: []moderation.GovernanceNote{
+		{ID: uuid.NewV7(), AdminID: 7, Body: "改嚴重度", CreatedAt: governanceNow, SeverityChange: &moderation.SeverityChange{From: moderation.SeverityMedium, To: moderation.SeverityHigh}},
 		{ID: uuid.NewV7(), AdminID: 8, Body: "一般註記", CreatedAt: governanceNow},
 	}, Next: cursor}}
 	h := NewTestGovernance(t, m)
@@ -273,7 +273,7 @@ func TestSourceCaseAndReportFiltersReachTheModule(t *testing.T) {
 	wantInvalidArgument(t, err)
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListMeasuresProcedure, "", "", "MEASURE_STATE_UNSPECIFIED",
 		"MEASURE_BASIS_UNSPECIFIED", "MEASURE_REQUEST_STATE_UNSPECIFIED", "MEASURE_REQUEST_KIND_UNSPECIFIED", "false", caseID.String(), "", "")
-	token := rpc.TokenFor(scope, &model.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
+	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
 	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, SourceCaseId: caseID.String()})); err != nil {
 		t.Fatalf("同一組篩選可以沿用：%v", err)
 	}
@@ -345,8 +345,8 @@ func TestReportCarriesTheDerivedFactsTheClientUsedToCompute(t *testing.T) {
 	awaiting := foodSafetyReport()
 	caseID := uuid.NewV7()
 	awaiting.SupplementCount, awaiting.LatestSupplementSeq, awaiting.SupplementsSeenSeq = 3, 3, 2
-	awaiting.Targets = []model.TriageTarget{
-		{Category: policy.Fraud, Case: &model.Case{ID: caseID, Severity: model.SeverityHigh, Version: 9, ReportCount: 3}},
+	awaiting.Targets = []moderation.TriageTarget{
+		{Category: policy.Fraud, Case: &moderation.StoreCase{ID: caseID, Severity: moderation.SeverityHigh, Version: 9, ReportCount: 3}},
 		{Category: policy.Privacy},
 	}
 	got := toReport(awaiting)
@@ -375,7 +375,7 @@ func TestReportCarriesTheDerivedFactsTheClientUsedToCompute(t *testing.T) {
 	assessed := policy.Fraud
 	inCase := awaiting.Report
 	inCase.AssessedCategory, inCase.SupplementsSeenSeq = &assessed, 3
-	view := toReport(model.AdminReport{Report: inCase, Availability: awaiting.Availability})
+	view := toReport(moderation.AdminReport{Report: inCase, Availability: awaiting.Availability})
 	if view.GetEffectiveCategory() != commonpb.PolicyCategory_POLICY_CATEGORY_FRAUD || view.GetHasUnseenSupplements() {
 		t.Fatalf("effective=%v unseen=%v", view.GetEffectiveCategory(), view.GetHasUnseenSupplements())
 	}
@@ -383,7 +383,7 @@ func TestReportCarriesTheDerivedFactsTheClientUsedToCompute(t *testing.T) {
 
 func TestTriageAndMoveForwardTheExplicitTarget(t *testing.T) {
 	report := foodSafetyReport()
-	m := &governanceModule{report: report, moveResult: model.MoveReportResult{Report: report}}
+	m := &governanceModule{report: report, moveResult: moderation.MoveReportResult{Report: report}}
 	h := NewTestGovernance(t, m)
 	caseID := uuid.NewV7()
 	join := func(id, etag string) *adminpb.CaseTarget {
@@ -405,7 +405,7 @@ func TestTriageAndMoveForwardTheExplicitTarget(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) { wantInvalidArgument(t, triage(target)) })
 	}
-	m.triage = model.TriageReportInput{}
+	m.triage = moderation.TriageReportInput{}
 	if err := triage(nil); err != nil || m.triage.Target.Join != nil || m.triage.Target.OpenNew != nil || m.triage.ReportID != report.ID {
 		t.Fatalf("沒有去處要原樣交給模組：in=%+v err=%v", m.triage, err)
 	}
@@ -420,10 +420,10 @@ func TestToReportOutcomeIsUnsetUntilResolved(t *testing.T) {
 	if got := toReport(report); got.Outcome != nil || got.GetResolveTime() != nil {
 		t.Fatalf("未處理：outcome=%v resolve_time=%v", got.Outcome, got.GetResolveTime())
 	}
-	noViolation, resolvedAt := model.OutcomeNoViolation, report.CreatedAt
+	noViolation, resolvedAt := moderation.StoreOutcomeNoViolation, report.CreatedAt
 	resolved := report.Report
 	resolved.Outcome, resolved.ResolvedAt = &noViolation, &resolvedAt
-	got := toReport(model.AdminReport{Report: resolved, Availability: model.ReportFacts{Report: resolved}.Availability()})
+	got := toReport(moderation.AdminReport{Report: resolved, Availability: moderation.ReportFacts{Report: resolved}.Availability()})
 	if got.Outcome == nil || got.GetOutcome() != pb.ReportOutcome_REPORT_OUTCOME_NO_VIOLATION || got.GetResolveTime() == nil {
 		t.Fatalf("已處理：outcome=%v resolve_time=%v", got.Outcome, got.GetResolveTime())
 	}

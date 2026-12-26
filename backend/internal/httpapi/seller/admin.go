@@ -15,6 +15,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/postal"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/redact"
@@ -27,7 +28,7 @@ type AdminModule interface {
 	AdminStores(context.Context, model.StoreListInput) (model.StorePage, error)
 	AdminStoreStats(context.Context) (model.StoreStats, error)
 	StoreKYC(ctx context.Context, storeID int64) (model.KYCApplication, bool, error)
-	StoreWithActiveMeasures(ctx context.Context, storeID int64) (model.StoreMeasures, error)
+	StoreWithActiveMeasures(ctx context.Context, storeID int64) (moderation.StoreMeasures, error)
 	AdminKYCApplications(context.Context, model.KYCListInput) (model.KYCPage, error)
 	AdminKYCApplication(ctx context.Context, applicationID uuid.UUID) (model.KYCAdminApplication, error)
 	ListKYCDocumentAccesses(context.Context, model.KYCAuditListInput) (model.KYCDocumentAccessPage, error)

@@ -9,11 +9,12 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/block"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *fixture) paymentSeesClosed(t *testing.T, storeID int64) bool {
 	t.Helper()
-	return f.count(t, "SELECT count(*) FROM payment.closed_stores WHERE store_id = $1", storeID) == 1
+	return sellerfixture.PaymentSeesClosed(t, f.db, storeID)
 }
 
 func (f *fixture) paymentClosedAtMatches(t *testing.T, storeID int64) bool {
@@ -23,10 +24,7 @@ func (f *fixture) paymentClosedAtMatches(t *testing.T, storeID int64) bool {
 
 func (f *fixture) failPaymentStoreState(t *testing.T, operation string) {
 	t.Helper()
-	_, err := f.db.Conn(context.Background()).Exec(context.Background(), `
-CREATE FUNCTION payment.fail_closed_stores() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'closed_stores unavailable'; END $$;
-CREATE TRIGGER fail_closed_stores BEFORE `+operation+` ON payment.closed_stores FOR EACH ROW EXECUTE FUNCTION payment.fail_closed_stores()`)
-	must(t, err)
+	sellerfixture.FailPaymentStoreState(t, f.db, operation)
 }
 
 func (f *fixture) ownerClose(ctx context.Context, accountID, storeID int64) error {
@@ -105,22 +103,6 @@ func TestACloseRollsBackWhenPaymentCannotRecordIt(t *testing.T) {
 	}
 	if got := f.storeRow(t, s.StoreID); got.Status != Closing || got.Closure != nil || !f.isSeller(t, accountID) || len(closed.all()) != 0 {
 		t.Fatalf("整個關店要回滾：%+v closed=%+v", got, closed.all())
-	}
-}
-
-func TestAReopenRollsBackWhenPaymentCannotClearTheClosure(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	reopened := record[StoreReopened](f)
-	accountID, s, m := f.terminated(t, GroundCeasedBusiness)
-	f.failPaymentStoreState(t, "DELETE")
-	current := f.measureOf(t, m.ID)
-	if _, err := f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{MeasureID: m.ID, AdminID: 9, ExpectedVersion: current.Version, Reason: RevokeAdminCorrection}); err == nil {
-		t.Fatal("payment 清不掉關店紀錄時撤銷要失敗")
-	}
-	got := f.storeRow(t, s.StoreID)
-	if got.Status != Closed || f.isSeller(t, accountID) || len(reopened.all()) != 0 || f.measureOf(t, m.ID).State == StateRevoked || !f.paymentSeesClosed(t, s.StoreID) {
-		t.Fatalf("整個撤銷要回滾：%+v reopened=%+v", got, reopened.all())
 	}
 }
 

@@ -724,11 +724,7 @@ func TestAdminRequestDeletesSuspendedSeller(t *testing.T) {
 	ctx := context.Background()
 	id, _ := f.account(t)
 	s := f.store(t, id)
-	review := time.Now().Add(7 * 24 * time.Hour)
-	if _, err := f.seller.CreateMeasure(ctx, seller.CreateMeasureInput{
-		AdminID: 7, StoreID: s.StoreID, Kind: seller.MeasureSuspension, StatementToSeller: "風險", Note: "內部紀錄", ReviewBy: &review,
-		Risk: &seller.RiskBasis{Ground: seller.RiskFraud},
-	}); err != nil {
+	if err := sellerfixture.Suspend(ctx, f.db, f.seller, s.StoreID, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	state, err := f.module.Request(ctx, adminRequest(id))

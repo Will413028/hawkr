@@ -3,42 +3,6 @@
     "agreement.required_missing": {
       "message": "You must accept all required documents."
     },
-    "appeal.reason_length": {
-      "message": "The appeal reason must be 1 to {max} characters."
-    },
-    "appeal.unavailable.already_appealed": {
-      "message": "This action has already been appealed. Each action can be appealed only once."
-    },
-    "appeal.unavailable.request_pending": {
-      "message": "This action has a request to lift that is still pending. You can appeal after it is reviewed."
-    },
-    "appeal.unavailable.revoked": {
-      "message": "This action has been revoked, so there is nothing to appeal."
-    },
-    "appeal.unavailable.window_ended": {
-      "message": "The appeal period for this termination has ended."
-    },
-    "governance.evidence_blank": {
-      "message": "An attachment cannot be blank."
-    },
-    "governance.evidence_count": {
-      "message": "You can attach up to {max} images."
-    },
-    "governance.evidence_not_found": {
-      "message": "Attachment not found."
-    },
-    "inquiry.seller_list.state_invalid": {
-      "message": "Invalid status."
-    },
-    "inquiry.seller_reply.body_length": {
-      "message": "Your reply must be 1 to 4000 characters."
-    },
-    "inquiry.seller_reply.unavailable.replied": {
-      "message": "This inquiry has already been replied to and cannot be replied to again."
-    },
-    "inquiry.seller_reply.unavailable.withdrawn": {
-      "message": "This inquiry has been withdrawn, so no reply is needed."
-    },
     "kyc.application_incomplete": {
       "message": "The application is incomplete."
     },
@@ -119,12 +83,6 @@
     },
     "kyc.tax_id_required": {
       "message": "Enter the tax ID."
-    },
-    "measure.not_found": {
-      "message": "Action not found."
-    },
-    "measure.retry_exhausted": {
-      "message": "This action just changed. Please try again."
     },
     "onboarding.payment_account.action_required": {
       "message": "Provide your identity and bank details to start getting paid. The payment provider collects this information; Hawkr does not handle it."
@@ -248,60 +206,6 @@
     },
     "profile.website_invalid": {
       "message": "Enter a valid website address."
-    },
-    "remediation.note_length": {
-      "message": "The remediation note must be 1 to {max} characters."
-    },
-    "remediation.unavailable.appeal_pending": {
-      "message": "The appeal for this action is under review. You cannot request to lift it until the review is complete."
-    },
-    "remediation.unavailable.cooldown": {
-      "message": "A request to lift this action is in its cooldown period. You can submit another after {time}."
-    },
-    "remediation.unavailable.not_active": {
-      "message": "This action is not currently in effect."
-    },
-    "remediation.unavailable.not_active_revoked": {
-      "message": "This action has been revoked."
-    },
-    "remediation.unavailable.not_risk": {
-      "message": "Only actions based on a risk type can be requested to be lifted."
-    },
-    "remediation.unavailable.remediation_pending": {
-      "message": "The request to lift this action is under review. You cannot submit another until the review is complete."
-    },
-    "report.category_invalid": {
-      "message": "That report category is not valid."
-    },
-    "report.description_length": {
-      "message": "The report details must be 1 to {max} characters."
-    },
-    "report.duplicate_supplemented": {
-      "message": "You already reported this store in this category today. Your new details were added to the original report."
-    },
-    "report.my_not_found": {
-      "message": "This report could not be found."
-    },
-    "report.order_no_too_long": {
-      "message": "The order number can have at most {max} characters."
-    },
-    "report.own_store": {
-      "message": "You cannot report your own store."
-    },
-    "report.product_id_too_long": {
-      "message": "The product ID can have at most {max} characters."
-    },
-    "report.submit_conflict": {
-      "message": "A conflict occurred while submitting. Please try again shortly."
-    },
-    "report.supplement_closed": {
-      "message": "This report already has an outcome and cannot be supplemented."
-    },
-    "report.supplement_length": {
-      "message": "The additional details must be 1 to {max} characters."
-    },
-    "report.supplement_limit": {
-      "message": "{max, plural, one {This report has already been supplemented {max} time and cannot be supplemented again.} other {This report has already been supplemented {max} times and cannot be supplemented again.}}"
     },
     "stint.store_closed": {
       "message": "This store is closed."

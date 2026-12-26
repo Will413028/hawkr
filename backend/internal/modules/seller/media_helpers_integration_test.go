@@ -3,61 +3,24 @@
 package seller_test
 
 import (
-	"bytes"
 	"context"
-	"encoding/base64"
 	"fmt"
-	goimage "image"
-	"image/png"
-	"io"
-	"log/slog"
-	"sync"
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"testing"
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
-	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
 
-func testKeyring(t *testing.T) *media.Keyring {
+func (f *fixture) newMedia(t *testing.T) *sellerfixture.MediaProbe {
 	t.Helper()
-	ring, err := media.ParseKeyring("k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32)))
-	must(t, err)
-	return ring
-}
-
-func pngBytes(t *testing.T) []byte {
-	t.Helper()
-	var body bytes.Buffer
-	must(t, png.Encode(&body, goimage.NewNRGBA(goimage.Rect(0, 0, 4, 4))))
-	return body.Bytes()
-}
-
-func (f *fixture) newMedia(t *testing.T) *mediaProbe {
-	t.Helper()
-	return &mediaProbe{Module: media.New(media.Deps{
-		DB: f.db, Jobs: jobs.NewDiscard(), Store: mediatest.NewMemoryStore().ObjectStore(), Keyring: testKeyring(t), NewID: uuid.NewV7,
-		Now: func() time.Time { return f.now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-	})}
-}
-
-func (f *fixture) assetIDOfToken(t *testing.T, token string) uuid.UUID {
-	t.Helper()
-	var assetID uuid.UUID
-	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(),
-		"SELECT asset_id FROM media.staged_uploads WHERE token_hash = sha256($1::bytea)", token).Scan(&assetID))
-	return assetID
+	return sellerfixture.NewMediaProbe(t, f.db, func() time.Time { return f.now })
 }
 
 func (f *fixture) stagePublic(t *testing.T, uploader media.Uploader) (string, uuid.UUID) {
 	t.Helper()
-	put, err := f.media.PutPublic(context.Background(), uploader, bytes.NewReader(pngBytes(t)))
-	must(t, err)
-	return put.Token, f.assetIDOfToken(t, put.Token)
+	return f.media.StagePublic(t, f.db, uploader)
 }
 
 func (f *fixture) logoToken(t *testing.T, accountID int64) string {
@@ -68,9 +31,7 @@ func (f *fixture) logoToken(t *testing.T, accountID int64) string {
 
 func (f *fixture) stageSecure(t *testing.T, uploader media.Uploader, data []byte) (string, uuid.UUID) {
 	t.Helper()
-	put, err := f.media.PutSecure(context.Background(), uploader, bytes.NewReader(data), int64(len(data)))
-	must(t, err)
-	return put.Token, f.assetIDOfToken(t, put.Token)
+	return f.media.StageSecure(t, f.db, uploader, data)
 }
 
 func (f *fixture) assetState(t *testing.T, assetID uuid.UUID) string {
@@ -104,55 +65,7 @@ func (f *fixture) storeAssets(t *testing.T, storeID int64) storeAssetIDs {
 	return out
 }
 
-type mediaProbe struct {
-	*media.Module
-	mu          sync.Mutex
-	reads       int
-	failRead    error
-	failConfirm map[string]error
-}
-
-func (p *mediaProbe) Confirm(ctx context.Context, uploader media.Uploader, token string, want media.Visibility) (media.ConfirmedAsset, error) {
-	p.mu.Lock()
-	fail := p.failConfirm[token]
-	p.mu.Unlock()
-	if fail != nil {
-		return media.ConfirmedAsset{}, fail
-	}
-	return p.Module.Confirm(ctx, uploader, token, want)
-}
-
-func (p *mediaProbe) setFailConfirm(token string, err error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.failConfirm == nil {
-		p.failConfirm = map[string]error{}
-	}
-	p.failConfirm[token] = err
-}
-
-func (p *mediaProbe) ReadSecure(ctx context.Context, assetID uuid.UUID) (io.ReadCloser, string, error) {
-	p.mu.Lock()
-	p.reads++
-	fail := p.failRead
-	p.mu.Unlock()
-	if fail != nil {
-		return nil, "", fail
-	}
-	return p.Module.ReadSecure(ctx, assetID)
-}
-
-func (p *mediaProbe) setFailRead(err error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.failRead = err
-}
-
-func (f *fixture) readSecureCalls() int {
-	f.media.mu.Lock()
-	defer f.media.mu.Unlock()
-	return f.media.reads
-}
+func (f *fixture) readSecureCalls() int { return f.media.Reads() }
 
 func (f *fixture) stageDocs(t *testing.T, accountID int64, n int) ([]string, []uuid.UUID) {
 	t.Helper()
@@ -182,31 +95,7 @@ func (f *fixture) documentAssets(t *testing.T, applicationID string) []uuid.UUID
 	return out
 }
 
-func evidencePDF(name string) []byte { return []byte("%PDF-1.4 " + name) }
-
-func (f *fixture) evidence(t *testing.T, uploader media.Uploader, names ...string) []string {
-	t.Helper()
-	tokens := make([]string, len(names))
-	for i, name := range names {
-		tokens[i], _ = f.stageSecure(t, uploader, evidencePDF(name))
-	}
-	return tokens
-}
-
-func (f *fixture) activeEvidenceAssets(t *testing.T, inquiryID uuid.UUID) int {
-	t.Helper()
-	rows, err := f.db.Conn(context.Background()).Query(context.Background(), "SELECT asset_id FROM seller.case_inquiry_reply_evidence WHERE inquiry_id = $1", inquiryID)
-	must(t, err)
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-	must(t, err)
-	n := 0
-	for _, id := range ids {
-		if f.assetState(t, id) == string(media.AssetActive) {
-			n++
-		}
-	}
-	return n
-}
+func evidencePDF(name string) []byte { return sellerfixture.EvidencePDF(name) }
 
 func (f *fixture) markAssetDeleted(t *testing.T, ctx context.Context, id uuid.UUID) {
 	t.Helper()

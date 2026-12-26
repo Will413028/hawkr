@@ -10,8 +10,8 @@ FROM (
            NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, p.order_no, p.store_id, NULL::text, p.start_at, p.due_at
     FROM payment.pub_review_items(sqlc.arg(now)::timestamptz) p
     UNION ALL
-    SELECT m.kind, m.item_id, NULL::uuid, m.case_id, NULL::uuid, NULL::uuid, NULL::smallint, NULL::bigint,
-           NULL::uuid, NULL::uuid, NULL::uuid, NULL::uuid, NULL::text, NULL::bigint, NULL::text, m.start_at, m.due_at
+    SELECT m.kind, m.item_id, m.report_id, m.case_id, m.inquiry_id, m.authority_order_id, m.target_position, m.account_id,
+           m.measure_id, m.request_id, NULL::uuid, m.match_review_id, NULL::text, m.store_id, NULL::text, m.start_at, m.due_at
     FROM moderation.pub_review_items(sqlc.arg(now)::timestamptz) m
 ) q
 WHERE q.kind = ANY(sqlc.arg(kinds)::text[])

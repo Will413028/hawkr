@@ -23,6 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -415,7 +416,7 @@ func TestDevSeedRerunRestoresSeedStoresAndLeavesOtherStoresUntouched(t *testing.
 	if n := count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = $1 AND (prize IS NOT NULL OR locality <> '67000180')`, ids[0]) + count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = $1 AND (prize IS NOT NULL OR locality <> '10016010')`, ids[1]); n != 0 {
 		t.Errorf("種子店家的欄位沒有回到 fixture（%d 家）", n)
 	}
-	if n := count(t, d, `SELECT count(*) FROM seller.measures WHERE store_id = ANY($1)`, ids) + count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = ANY($1) AND suspension_id IS NOT NULL`, ids); n != 0 {
+	if n := count(t, d, `SELECT count(*) FROM moderation.measures WHERE store_id = ANY($1)`, ids) + count(t, d, `SELECT count(*) FROM seller.stores WHERE store_id = ANY($1) AND suspension_id IS NOT NULL`, ids); n != 0 {
 		t.Errorf("種子店家的停權沒有清掉（%d 列）", n)
 	}
 	if now := rowJSON(t, d, `SELECT to_jsonb(s)::text FROM seller.stores s WHERE store_id = $1`, userStore); now != userBefore {
@@ -545,21 +546,17 @@ func mustExec(t *testing.T, d *db.DB, query string, args ...any) {
 
 func insertRiskSuspension(t *testing.T, d *db.DB, storeID int64, revoked bool) {
 	t.Helper()
-	module, err := sellerfixture.NewModule(d, time.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
 	reviewBy := time.Now().Add(7 * 24 * time.Hour)
-	created, err := module.CreateMeasure(context.Background(), seller.CreateMeasureInput{
-		AdminID: 1, StoreID: storeID, Kind: seller.MeasureSuspension, StatementToSeller: "s", Note: "n", ReviewBy: &reviewBy,
-		Risk: &seller.RiskBasis{Ground: seller.RiskFraud},
+	created, err := moderationAt(t, d, time.Now).CreateMeasure(context.Background(), moderation.CreateMeasureInput{
+		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureSuspension, StatementToSeller: "s", Note: "n", ReviewBy: &reviewBy,
+		Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if revoked {
-		if _, err := module.RevokeMeasure(context.Background(), seller.RevokeMeasureInput{
-			MeasureID: created.Measure.ID, AdminID: 1, ExpectedVersion: created.Measure.Version, Reason: seller.RevokeAdminCorrection,
+		if _, err := moderationAt(t, d, time.Now).RevokeMeasure(context.Background(), moderation.RevokeMeasureInput{
+			MeasureID: created.Measure.ID, AdminID: 1, ExpectedVersion: created.Measure.Version, Reason: moderation.RevokeAdminCorrection,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -570,13 +567,9 @@ func insertExpiredRiskSuspension(t *testing.T, d *db.DB, storeID int64) {
 	t.Helper()
 	startedAt := time.Now().UTC().Add(-48 * time.Hour)
 	endsAt := startedAt.Add(24 * time.Hour)
-	module, err := sellerfixture.NewModule(d, func() time.Time { return startedAt })
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := module.CreateMeasure(context.Background(), seller.CreateMeasureInput{
-		AdminID: 1, StoreID: storeID, Kind: seller.MeasureSuspension, StatementToSeller: "s", Note: "n", EndsAt: &endsAt,
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Fraud, Severity: seller.SeverityLow}},
+	if _, err := moderationAt(t, d, func() time.Time { return startedAt }).CreateMeasure(context.Background(), moderation.CreateMeasureInput{
+		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureSuspension, StatementToSeller: "s", Note: "n", EndsAt: &endsAt,
+		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -584,13 +577,9 @@ func insertExpiredRiskSuspension(t *testing.T, d *db.DB, storeID int64) {
 
 func insertTermination(t *testing.T, d *db.DB, storeID int64) {
 	t.Helper()
-	module, err := sellerfixture.NewModule(d, time.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := module.CreateMeasure(context.Background(), seller.CreateMeasureInput{
-		AdminID: 1, StoreID: storeID, Kind: seller.MeasureTermination, StatementToSeller: "s", Note: "n",
-		Termination: &seller.TerminationBasis{Ground: seller.GroundCeasedBusiness},
+	if _, err := moderationAt(t, d, time.Now).CreateMeasure(context.Background(), moderation.CreateMeasureInput{
+		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureTermination, StatementToSeller: "s", Note: "n",
+		Termination: &moderation.TerminationBasis{Ground: seller.GroundCeasedBusiness},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -609,28 +598,28 @@ func stagedEvidence(t *testing.T, d *db.DB, accountID int64) string {
 func insertViolationMeasure(t *testing.T, d *db.DB, storeID int64, kind string, withAppeal bool) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
-	module, err := sellerfixture.NewModule(d, time.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var endsAt *time.Time
-	if kind == string(seller.MeasureSuspension) {
+	if kind == string(moderation.MeasureSuspension) {
 		ends := time.Now().Add(24 * time.Hour)
 		endsAt = &ends
 	}
-	created, err := module.CreateMeasure(ctx, seller.CreateMeasureInput{
-		AdminID: 1, StoreID: storeID, Kind: seller.MeasureKind(kind), StatementToSeller: "s", Note: "n", EndsAt: endsAt,
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Fraud, Severity: seller.SeverityLow}},
+	created, err := moderationAt(t, d, time.Now).CreateMeasure(ctx, moderation.CreateMeasureInput{
+		AdminID: 1, StoreID: storeID, Kind: moderation.MeasureKind(kind), StatementToSeller: "s", Note: "n", EndsAt: endsAt,
+		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if withAppeal {
+		module, err := sellerfixture.NewModule(d, time.Now)
+		if err != nil {
+			t.Fatal(err)
+		}
 		store, err := module.Store(ctx, storeID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := module.SubmitAppeal(ctx, seller.SubmitAppealInput{
+		if _, err := moderationAt(t, d, time.Now).SubmitAppeal(ctx, moderation.SubmitAppealInput{
 			AccountID: store.AccountID, MeasureID: created.Measure.ID, ExpectedVersion: created.Measure.SellerVersion(),
 			Reason: "r", EvidenceTokens: []string{stagedEvidence(t, d, store.AccountID)},
 		}); err != nil {
@@ -653,7 +642,7 @@ func TestDevSeedRefusesLifecycleStateItWouldHaveToRevert(t *testing.T) {
 		}, []string{"種子帳號 9", "生效中的停權措施（RISK）", "EndMeasure"}},
 		{"依據認定的停權措施", func(t *testing.T, d *db.DB) {
 			measureID := insertViolationMeasure(t, d, ids[1], "SUSPENSION", false)
-			if n := count(t, d, `SELECT count(*) FROM seller.measures WHERE id = $1 AND status = 'ENFORCED' AND kind = 'SUSPENSION'`, measureID); n != 1 {
+			if n := count(t, d, `SELECT count(*) FROM moderation.measures WHERE id = $1 AND status = 'ENFORCED' AND kind = 'SUSPENSION'`, measureID); n != 1 {
 				t.Fatalf("建立的停權措施 %s 不存在或未生效：%d 列", measureID, n)
 			}
 		}, []string{"種子帳號 4", "生效中的停權措施（VIOLATION）", "RevokeMeasure"}},
@@ -800,32 +789,28 @@ func TestDevSeedDeletesTheEvidenceRowsItOwns(t *testing.T) {
 	id := devSeedStores()[0].StoreID
 	app := rowJSON(t, d, `SELECT application_id::text FROM seller.kyc_applications WHERE store_id = $1`, id)
 	mustExec(t, d, `INSERT INTO seller.kyc_documents (application_id, position, asset_id, object_key) VALUES ($1, 0, '00000000-0000-7000-8000-0000000000c2', 'secure/k1')`, app)
-	module, err := sellerfixture.NewModule(d, time.Now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := module.SubmitReport(context.Background(), seller.SubmitReportInput{
+	if _, err := moderationAt(t, d, time.Now).SubmitStoreReport(context.Background(), moderation.SubmitReportInput{
 		StoreID: id, ReporterBuyerID: 7, AccountID: 4, Category: policy.Fraud, Description: "d", EvidenceTokens: []string{stagedEvidence(t, d, 4)},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	measureID := insertViolationMeasure(t, d, id, "WARNING", true)
-	if n := count(t, d, `SELECT count(*) FROM seller.measure_request_evidence e JOIN seller.measure_requests r ON r.id = e.request_id WHERE r.measure_id = $1`, measureID); n < 1 {
+	if n := count(t, d, `SELECT count(*) FROM moderation.measure_request_evidence e JOIN moderation.measure_requests r ON r.id = e.request_id WHERE r.measure_id = $1`, measureID); n < 1 {
 		t.Fatalf("措施 %s 沒有申訴佐證：%d 列", measureID, n)
 	}
 	const kycEvidenceAssetID = "00000000-0000-7000-8000-0000000000c2"
 	if n := count(t, d, `SELECT count(*) FROM seller.kyc_documents WHERE asset_id = $1`, kycEvidenceAssetID); n < 1 {
 		t.Fatalf("KYC 證件沒有待刪列：%d 列", n)
 	}
-	if n := count(t, d, `SELECT count(*) FROM seller.report_evidence`); n < 1 {
+	if n := count(t, d, `SELECT count(*) FROM moderation.report_evidence`); n < 1 {
 		t.Fatalf("通報沒有佐證列：%d 列", n)
 	}
-	if n := count(t, d, `SELECT count(*) FROM seller.measure_request_evidence`); n < 1 {
+	if n := count(t, d, `SELECT count(*) FROM moderation.measure_request_evidence`); n < 1 {
 		t.Fatalf("申訴沒有佐證列：%d 列", n)
 	}
 	seedOK(t)
 	if n := count(t, d, `SELECT (SELECT count(*) FROM seller.kyc_documents WHERE asset_id = $1)
-		+ (SELECT count(*) FROM seller.report_evidence) + (SELECT count(*) FROM seller.measure_request_evidence)`, kycEvidenceAssetID); n != 0 {
+		+ (SELECT count(*) FROM moderation.report_evidence) + (SELECT count(*) FROM moderation.measure_request_evidence)`, kycEvidenceAssetID); n != 0 {
 		t.Errorf("種子的證件與佐證列沒有刪乾淨：%d 列", n)
 	}
 }
@@ -966,5 +951,6 @@ func openSellerCommand(ctx context.Context, prepare func(*config.Env) error) (*s
 	if err != nil {
 		return nil, nil, err
 	}
+	events.SubscribeNamed(c.Bus, seller.StoreOpenedMeasureSubscriber, func(context.Context, seller.StoreOpened) error { return nil })
 	return c.Seller, c.Close, nil
 }

@@ -46,7 +46,7 @@ func TestACloseWaitsForTheCheckoutHoldingTheStoreAndThenStopsOrders(t *testing.T
 				}
 			} else {
 				m := f.terminate(t, s.StoreID, GroundNotice)
-				enter = func() error { return f.module.EffectTermination(ctx, m.ID) }
+				enter = func() error { return sellerfixture.EnterTermination(ctx, f.db, f.module, m, f.now) }
 			}
 			held, release, checkout, closing := make(chan struct{}), make(chan struct{}), make(chan error, 1), make(chan error, 1)
 			open := sync.OnceFunc(func() { close(release) })

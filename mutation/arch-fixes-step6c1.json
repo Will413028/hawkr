@@ -6,7 +6,7 @@
       "file": "backend/internal/modules/seller/internal/store/suspensions.sql.go",
       "old": "INSERT INTO seller.restrictions (\n",
       "new": "WITH others AS (UPDATE seller.restrictions r SET lifted_at = m.revoked_at FROM seller.measures m WHERE m.id = $2::uuid AND m.revoked_at IS NOT NULL AND r.account_id = m.account_id AND r.source_id <> m.id::text)\nINSERT INTO seller.restrictions (\n",
-      "test": "internal/modules/seller ^TestRevokingOneOfTwoOverlappingMeasuresKeepsTheRestrictionAndTheEventID$",
+      "test": "internal/modules/moderation ^TestRevokingOneOfTwoOverlappingMeasuresKeepsTheRestrictionAndTheEventID$",
       "why": "撤銷一個處分時把帳號其他限制一起解除"
     },
     {
@@ -15,7 +15,7 @@
       "file": "backend/internal/modules/seller/db/migrations/20261224164111_seller_restrictions_objects.sql",
       "old": "WHERE r.lifted_at IS NULL AND r.starts_at <= at",
       "new": "WHERE r.starts_at <= at",
-      "test": "internal/modules/seller ^TestRevokingOneOfTwoOverlappingMeasuresKeepsTheRestrictionAndTheEventID$",
+      "test": "internal/modules/moderation ^TestRevokingOneOfTwoOverlappingMeasuresKeepsTheRestrictionAndTheEventID$",
       "why": "生效判斷忽略 lifted_at"
     },
     {
@@ -30,10 +30,10 @@
     {
       "id": "new-restriction-skips-account-lock",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/measure/create.go",
+      "file": "backend/internal/modules/moderation/internal/measure/create.go",
       "old": "if in.Kind.Restrictive() {\n\t\tif _, err := s.d.Identity.LockAccount",
       "new": "if in.Kind.Restrictive() && in.StoreID < 0 {\n\t\tif _, err := s.d.Identity.LockAccount",
-      "test": "internal/modules/seller ^TestANewRestrictionWaitsForTheAccountLockThatOpeningHolds$",
+      "test": "internal/modules/moderation ^TestANewRestrictionWaitsForTheAccountLockThatOpeningHolds$",
       "why": "新增限制不鎖帳號列"
     },
     {
@@ -42,7 +42,7 @@
       "file": "backend/internal/modules/seller/internal/suspension/suspension.go",
       "old": "row, *row.SuspensionID, now)",
       "new": "row, uuid.NewV7(), now)",
-      "test": "internal/modules/seller ^TestRevokingOneOfTwoOverlappingMeasuresKeepsTheRestrictionAndTheEventID$",
+      "test": "internal/modules/moderation ^TestRevokingOneOfTwoOverlappingMeasuresKeepsTheRestrictionAndTheEventID$",
       "why": "解除事件不沿用停權事件的 ID"
     },
     {

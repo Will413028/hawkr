@@ -9,10 +9,15 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -31,8 +36,15 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 			Seller:     &seller.Module{},
 			Buyer:      &buyer.Module{},
 			Suspension: &accountsuspension.Module{},
-			NewID:      uuid.NewV7,
-			Now:        time.Now,
+			Catalog:    &catalog.Module{},
+			Identity:   &identity.Module{},
+			Media:      &media.Module{},
+			Payment:    &payment.Module{},
+			Calendar:   &bizcalendar.Store{},
+
+			ContentMatch: &contentmatch.Module{},
+			NewID:        uuid.NewV7,
+			Now:          time.Now,
 		}
 	}
 	New(complete())
@@ -46,8 +58,15 @@ func TestNewNamesEveryMissingDependency(t *testing.T) {
 		"Seller":     func(d *Deps) { d.Seller = nil },
 		"Buyer":      func(d *Deps) { d.Buyer = nil },
 		"Suspension": func(d *Deps) { d.Suspension = nil },
-		"NewID":      func(d *Deps) { d.NewID = nil },
-		"Now":        func(d *Deps) { d.Now = nil },
+		"Catalog":    func(d *Deps) { d.Catalog = nil },
+		"Identity":   func(d *Deps) { d.Identity = nil },
+		"Media":      func(d *Deps) { d.Media = nil },
+		"Payment":    func(d *Deps) { d.Payment = nil },
+		"Calendar":   func(d *Deps) { d.Calendar = nil },
+
+		"ContentMatch": func(d *Deps) { d.ContentMatch = nil },
+		"NewID":        func(d *Deps) { d.NewID = nil },
+		"Now":          func(d *Deps) { d.Now = nil },
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := complete()
@@ -97,14 +116,14 @@ func TestNewRetentionNamesEveryMissingDependency(t *testing.T) {
 func TestNewRepostNamesEveryMissingDependency(t *testing.T) {
 	t.Parallel()
 	complete := func() RepostDeps {
-		return RepostDeps{DB: &db.DB{}, Catalog: &catalog.Module{}, Social: &social.Module{}, Seller: &seller.Module{}}
+		return RepostDeps{DB: &db.DB{}, Catalog: &catalog.Module{}, Social: &social.Module{}, Sanctions: &Sanctions{}}
 	}
 	NewRepost(complete())
 	for name, drop := range map[string]func(*RepostDeps){
-		"DB":      func(d *RepostDeps) { d.DB = nil },
-		"Catalog": func(d *RepostDeps) { d.Catalog = nil },
-		"Social":  func(d *RepostDeps) { d.Social = nil },
-		"Seller":  func(d *RepostDeps) { d.Seller = nil },
+		"DB":        func(d *RepostDeps) { d.DB = nil },
+		"Catalog":   func(d *RepostDeps) { d.Catalog = nil },
+		"Social":    func(d *RepostDeps) { d.Social = nil },
+		"Sanctions": func(d *RepostDeps) { d.Sanctions = nil },
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := complete()
@@ -115,6 +134,44 @@ func TestNewRepostNamesEveryMissingDependency(t *testing.T) {
 				}
 			}()
 			NewRepost(d)
+		})
+	}
+}
+
+func TestNewSanctionsNamesEveryMissingDependency(t *testing.T) {
+	t.Parallel()
+	complete := func() SanctionsDeps {
+		return SanctionsDeps{
+			DB: &db.DB{}, Jobs: &jobs.Client{}, Events: events.NewBus(), Social: &social.Module{}, Review: &review.Module{}, IM: &im.Module{}, Seller: &seller.Module{},
+			Catalog: &catalog.Module{}, Identity: &identity.Module{}, Media: &media.Module{}, Payment: &payment.Module{}, Calendar: &bizcalendar.Store{}, ContentMatch: &contentmatch.Module{}, Now: time.Now,
+		}
+	}
+	NewSanctions(complete())
+	for name, drop := range map[string]func(*SanctionsDeps){
+		"DB":           func(d *SanctionsDeps) { d.DB = nil },
+		"Jobs":         func(d *SanctionsDeps) { d.Jobs = nil },
+		"Events":       func(d *SanctionsDeps) { d.Events = nil },
+		"Social":       func(d *SanctionsDeps) { d.Social = nil },
+		"Review":       func(d *SanctionsDeps) { d.Review = nil },
+		"IM":           func(d *SanctionsDeps) { d.IM = nil },
+		"Seller":       func(d *SanctionsDeps) { d.Seller = nil },
+		"Catalog":      func(d *SanctionsDeps) { d.Catalog = nil },
+		"Identity":     func(d *SanctionsDeps) { d.Identity = nil },
+		"Media":        func(d *SanctionsDeps) { d.Media = nil },
+		"Payment":      func(d *SanctionsDeps) { d.Payment = nil },
+		"Calendar":     func(d *SanctionsDeps) { d.Calendar = nil },
+		"ContentMatch": func(d *SanctionsDeps) { d.ContentMatch = nil },
+		"Now":          func(d *SanctionsDeps) { d.Now = nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := complete()
+			drop(&d)
+			defer func() {
+				if msg, _ := recover().(string); !strings.Contains(msg, "moderation.NewSanctions：Deps."+name+" ") {
+					t.Errorf("缺 %s：panic = %q，預期啟動時就失敗並指名欄位", name, msg)
+				}
+			}()
+			NewSanctions(d)
 		})
 	}
 }

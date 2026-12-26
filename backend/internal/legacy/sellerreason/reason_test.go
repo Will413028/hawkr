@@ -4,6 +4,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
@@ -33,11 +34,11 @@ var riskGroundText = map[seller.RiskGround]string{
 }
 
 func risk(ground seller.RiskGround) seller.EffectiveRestriction {
-	return seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: seller.BasisRisk, RiskGround: &ground}
+	return seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: moderation.BasisRisk, RiskGround: &ground}
 }
 
 func violation() seller.EffectiveRestriction {
-	return seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: seller.BasisViolation}
+	return seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: moderation.BasisViolation}
 }
 
 func TestOfMapsEveryRiskGroundToTheOtherCodeWithItsName(t *testing.T) {
@@ -70,7 +71,7 @@ func TestOfIsEmptyWithoutARiskMeasure(t *testing.T) {
 func TestOfRejectsUnknownOrMissingRiskGround(t *testing.T) {
 	unknown := seller.RiskGround("UNKNOWN")
 	for name, effective := range map[string]*seller.Sanctions{
-		"沒有風險類型":   seller.SanctionedBy(seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: seller.BasisRisk}),
+		"沒有風險類型":   seller.SanctionedBy(seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: moderation.BasisRisk}),
 		"不認得的風險類型": seller.SanctionedBy(risk(unknown)),
 	} {
 		if code, label, err := Of(effective); err == nil {
@@ -113,10 +114,10 @@ func termination(basis seller.MeasureBasis, ground seller.TerminationGround) sel
 }
 
 func TestTerminationIsTheLegacyAdminSuspensionAndItsGroundIsTheLabel(t *testing.T) {
-	for _, ground := range seller.TerminationGroundValues() {
-		basis := seller.BasisContract
+	for _, ground := range moderation.TerminationGroundValues() {
+		basis := moderation.BasisContract
 		if ground == seller.GroundMaterialBreach {
-			basis = seller.BasisViolation
+			basis = moderation.BasisViolation
 		}
 		sanctions := seller.SanctionedBy(termination(basis, ground))
 		if class, err := Classify(sanctions); err != nil || class != Admin {
@@ -127,25 +128,25 @@ func TestTerminationIsTheLegacyAdminSuspensionAndItsGroundIsTheLabel(t *testing.
 			t.Errorf("%s：Of=%q %q %v", ground, code, label, err)
 		}
 	}
-	code, label, err := Of(seller.SanctionedBy(risk(seller.RiskFraud), termination(seller.BasisContract, seller.GroundBankruptcy)))
+	code, label, err := Of(seller.SanctionedBy(risk(seller.RiskFraud), termination(moderation.BasisContract, seller.GroundBankruptcy)))
 	if err != nil || code != "9603" || label != "破產" {
 		t.Errorf("標籤優先用終止事由：%q %q %v", code, label, err)
 	}
-	if class, err := Classify(seller.SanctionedBy(termination(seller.BasisViolation, seller.GroundMaterialBreach), violation())); err != nil || class != Admin {
+	if class, err := Classify(seller.SanctionedBy(termination(moderation.BasisViolation, seller.GroundMaterialBreach), violation())); err != nil || class != Admin {
 		t.Errorf("依據認定的終止要是 Admin：%v %v", class, err)
 	}
 }
 
 func TestUnknownKindAndMissingGroundAreRejected(t *testing.T) {
-	if got, err := Classify(seller.SanctionedBy(seller.EffectiveRestriction{SourceID: uuid.NewV7(), Basis: seller.BasisRisk})); err == nil {
+	if got, err := Classify(seller.SanctionedBy(seller.EffectiveRestriction{SourceID: uuid.NewV7(), Basis: moderation.BasisRisk})); err == nil {
 		t.Errorf("空的種類不得當成有效值：%v", got)
 	}
-	noGround := seller.EffectiveRestriction{Kind: seller.RestrictionTerminated, SourceID: uuid.NewV7(), Basis: seller.BasisContract}
+	noGround := seller.EffectiveRestriction{Kind: seller.RestrictionTerminated, SourceID: uuid.NewV7(), Basis: moderation.BasisContract}
 	if code, label, err := Of(seller.SanctionedBy(noGround)); err == nil {
 		t.Errorf("沒有事由的終止不得當成有效值：%q %q", code, label)
 	}
 	unknown := seller.TerminationGround("UNKNOWN")
-	if code, label, err := Of(seller.SanctionedBy(termination(seller.BasisContract, unknown))); err == nil {
+	if code, label, err := Of(seller.SanctionedBy(termination(moderation.BasisContract, unknown))); err == nil {
 		t.Errorf("不認得的事由不得當成有效值：%q %q", code, label)
 	}
 }

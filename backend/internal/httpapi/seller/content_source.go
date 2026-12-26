@@ -6,8 +6,8 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 )
@@ -49,7 +49,7 @@ func imageCount(count int) int32 {
 	return int32(count)
 }
 
-func (o *OwnerContents) MeasureEvidence(ctx context.Context, ms []model.Measure, full bool) (map[EvidenceKey]Evidence, error) {
+func (o *OwnerContents) MeasureEvidence(ctx context.Context, ms []moderation.Measure, full bool) (map[EvidenceKey]Evidence, error) {
 	out := make(map[EvidenceKey]Evidence)
 	var socialRefs, imRefs, reviewRefs []uuid.UUID
 	refKeys := make(map[uuid.UUID][]EvidenceKey)
@@ -57,7 +57,7 @@ func (o *OwnerContents) MeasureEvidence(ctx context.Context, ms []model.Measure,
 		for _, c := range m.Contents {
 			key := EvidenceKey{MeasureID: m.ID, Kind: c.Kind, ID: c.ID}
 			if c.Kind == contentkind.Product {
-				out[key] = Evidence{State: model.SnapshotOwnerHeld}
+				out[key] = Evidence{State: moderation.SnapshotOwnerHeld}
 				continue
 			}
 			if c.EvidenceRef != nil {
@@ -82,9 +82,9 @@ func (o *OwnerContents) MeasureEvidence(ctx context.Context, ms []model.Measure,
 		for _, r := range rows {
 			body := r.Content.Body
 			if !full {
-				body = model.Excerpt(body)
+				body = moderation.Excerpt(body)
 			}
-			e := Evidence{State: model.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}
+			e := Evidence{State: moderation.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}
 			if r.Kind == contentkind.ForumEntry {
 				e.Link = EvidenceLink{StoreID: r.StoreID, ThreadID: r.Content.ThreadID}
 			} else {
@@ -103,9 +103,9 @@ func (o *OwnerContents) MeasureEvidence(ctx context.Context, ms []model.Measure,
 		for _, r := range rows {
 			body := r.Content.Body
 			if !full {
-				body = model.Excerpt(body)
+				body = moderation.Excerpt(body)
 			}
-			e := Evidence{State: model.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}
+			e := Evidence{State: moderation.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}
 			for _, key := range refKeys[r.ID] {
 				out[key] = e
 			}
@@ -119,9 +119,9 @@ func (o *OwnerContents) MeasureEvidence(ctx context.Context, ms []model.Measure,
 		for _, r := range rows {
 			body := r.Content.Body
 			if !full {
-				body = model.Excerpt(body)
+				body = moderation.Excerpt(body)
 			}
-			e := Evidence{State: model.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}
+			e := Evidence{State: moderation.SnapshotCaptured, Body: body, AuthoredAt: r.Content.AuthoredAt, ImageCount: imageCount(len(r.Content.Images))}
 			for _, key := range refKeys[r.ID] {
 				out[key] = e
 			}

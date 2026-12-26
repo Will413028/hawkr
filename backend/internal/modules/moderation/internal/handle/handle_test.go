@@ -6,7 +6,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -21,7 +21,7 @@ func violation(a model.Action) model.DecideInput {
 
 func TestValidateViolationShapes(t *testing.T) {
 	takedown := violation(model.ActionTakedown)
-	takedown.Severity = string(seller.SeverityValues()[0])
+	takedown.Severity = string(sanction.SeverityValues()[0])
 	for name, in := range map[string]model.DecideInput{
 		"隱藏": violation(model.ActionHide), "警告": violation(model.ActionWarn), "停權": violation(model.ActionBan), "下架": takedown,
 	} {

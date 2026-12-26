@@ -16,16 +16,16 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
 type ReportModule interface {
-	SubmitReport(context.Context, model.SubmitReportInput) (model.SubmitReportResult, error)
-	BuyerReport(context.Context, int64, uuid.UUID) (model.Report, error)
-	AddReportSupplement(context.Context, model.AddSupplementInput) (model.Report, error)
+	SubmitStoreReport(context.Context, moderation.SubmitReportInput) (moderation.SubmitReportResult, error)
+	BuyerReport(context.Context, int64, uuid.UUID) (moderation.StoreReport, error)
+	AddReportSupplement(context.Context, moderation.AddSupplementInput) (moderation.StoreReport, error)
 }
 
 type Buyers interface {
@@ -79,7 +79,7 @@ func (h *Reports) callerBuyer(ctx context.Context) (accountID, buyerID int64, er
 	return p.ID, buyerID, rpc.BuyerInvariant(p.ID, err)
 }
 
-func ToStoreReport(r model.Report) *pb.StoreReport {
+func ToStoreReport(r moderation.StoreReport) *pb.StoreReport {
 	out := &pb.StoreReport{
 		Id: r.ID.String(), StoreId: rpc.FormatID(r.StoreID), ProductId: deref(r.ProductID), OrderNo: deref(r.OrderNo),
 		Category: rpc.EnumToProto[commonpb.PolicyCategory](r.Category), Description: r.Description,
@@ -108,7 +108,7 @@ func (h *Reports) CreateReport(ctx context.Context, req *connect.Request[pb.Crea
 	if err != nil {
 		return nil, err
 	}
-	result, err := h.m.SubmitReport(ctx, model.SubmitReportInput{
+	result, err := h.m.SubmitStoreReport(ctx, moderation.SubmitReportInput{
 		StoreID: storeID, ProductID: msg.GetProductId(), OrderNo: msg.GetOrderNo(),
 		Category: rpc.EnumFromProto[policy.Category](msg.GetCategory()), Description: msg.GetDescription(),
 		ReporterBuyerID: buyerID, AccountID: accountID, EvidenceTokens: msg.GetEvidenceStagedTokens(),
@@ -141,7 +141,7 @@ func (h *Reports) GetMyReport(ctx context.Context, req *connect.Request[pb.GetMy
 	}
 	report, supplements, evidence := toReportDetail(r)
 	return connect.NewResponse(&pb.GetMyReportResponse{
-		Report: report, Supplements: supplements, Evidence: evidence, CanSupplement: r.CanSupplement(), SupplementMax: model.MaxSupplements,
+		Report: report, Supplements: supplements, Evidence: evidence, CanSupplement: r.CanSupplement(), SupplementMax: moderation.MaxSupplements,
 	}), nil
 }
 
@@ -160,7 +160,7 @@ func (h *Reports) AddReportSupplement(ctx context.Context, req *connect.Request[
 	if err := h.countSubmit(ctx, accountID, sellerv1alpha1connect.SellerReportAppServiceAddReportSupplementProcedure); err != nil {
 		return nil, err
 	}
-	r, err := h.m.AddReportSupplement(ctx, model.AddSupplementInput{
+	r, err := h.m.AddReportSupplement(ctx, moderation.AddSupplementInput{
 		ReportID: id, BuyerID: buyerID, AccountID: accountID, Description: msg.GetDescription(), EvidenceTokens: msg.GetEvidenceStagedTokens(),
 	})
 	if err != nil {
@@ -168,11 +168,11 @@ func (h *Reports) AddReportSupplement(ctx context.Context, req *connect.Request[
 	}
 	report, supplements, evidence := toReportDetail(r)
 	return connect.NewResponse(&pb.AddReportSupplementResponse{
-		Report: report, Supplements: supplements, Evidence: evidence, CanSupplement: r.CanSupplement(), SupplementMax: model.MaxSupplements,
+		Report: report, Supplements: supplements, Evidence: evidence, CanSupplement: r.CanSupplement(), SupplementMax: moderation.MaxSupplements,
 	}), nil
 }
 
-func toReportDetail(r model.Report) (*pb.StoreReport, []*pb.ReportSupplement, []*pb.ReportEvidence) {
+func toReportDetail(r moderation.StoreReport) (*pb.StoreReport, []*pb.ReportSupplement, []*pb.ReportEvidence) {
 	supplements := make([]*pb.ReportSupplement, len(r.Supplements))
 	for i, sp := range r.Supplements {
 		positions := make([]int32, len(sp.EvidencePositions))

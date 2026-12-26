@@ -5,10 +5,11 @@ package app
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"

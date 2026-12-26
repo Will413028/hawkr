@@ -312,8 +312,6 @@ func setup(t *testing.T) *fixture {
 	ports := review.PortsOf(review.Deps{DB: database, Events: f.bus, Buyers: f.buyers, NewID: uuid.NewV7, Now: f.clock, Logger: logger})
 	ports.Media, ports.Jobs, ports.Stores, ports.Orders, ports.Catalog, ports.Parties = f.media, f.jobs, f.sellers, f.orders, f.ratings, partyfixture.DB(database)
 	f.module = review.NewForTest(ports)
-	events.Subscribe(f.bus, f.module.OnMeasureCreated)
-	events.Subscribe(f.bus, f.module.OnContentReleased)
 	events.Subscribe(f.bus, func(_ context.Context, e review.ReviewCreated) error {
 		f.mu.Lock()
 		defer f.mu.Unlock()

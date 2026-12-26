@@ -35,7 +35,7 @@ func (f *fixture) decide(t *testing.T, c Case, action Action, category policy.Ca
 	t.Helper()
 	severity := ""
 	if action == ActionTakedown {
-		severity = string(seller.SeverityValues()[0])
+		severity = string(SeverityValues()[0])
 	}
 	return f.module.DecideCase(context.Background(), DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: category, Action: action, Text: "違反社群規範", Severity: severity,
@@ -145,7 +145,7 @@ func TestActionsThatDoNotFitTheTargetAreRejected(t *testing.T) {
 	commentCase := f.openCase(t, commentTarget(w.comment))
 	_, err := f.module.DecideCase(context.Background(), DecideInput{
 		CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionTakedown,
-		Text: "下架", Severity: string(seller.SeverityValues()[0]),
+		Text: "下架", Severity: string(SeverityValues()[0]),
 	})
 	if kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("買家寫的留言不能走內容下架：%v", err)
@@ -155,7 +155,7 @@ func TestActionsThatDoNotFitTheTargetAreRejected(t *testing.T) {
 		"沒有理由":     {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionHide},
 		"不違規帶了處置":  {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionNoViolation, Action: ActionHide},
 		"決定不合法":    {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: "MAYBE"},
-		"非下架帶了嚴重度": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionHide, Text: "x", Severity: string(seller.SeverityValues()[0])},
+		"非下架帶了嚴重度": {CaseID: commentCase.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionHide, Text: "x", Severity: string(SeverityValues()[0])},
 	} {
 		if _, err := f.module.DecideCase(context.Background(), in); kindOf(err) != apperr.KindInvalidInput {
 			t.Errorf("%s：%v，預期 InvalidInput", name, err)
@@ -182,7 +182,7 @@ func TestTakedownCategoryMustApplyToTheTargetContentKind(t *testing.T) {
 	if got := mustV[CaseDetail](t)(f.module.Case(context.Background(), c.ID)); got.Case.ClosedAt != nil {
 		t.Fatal("類別不適用時案件不能結案")
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 0 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 0 {
 		t.Fatalf("類別不適用時不能建立下架措施：%d", n)
 	}
 }
@@ -220,7 +220,7 @@ func TestTakedownUsesTheSnapshotStoreAndRecordsTheMeasure(t *testing.T) {
 	}
 	in := DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
-		Text: "貼文含不實資訊", Severity: string(seller.SeverityValues()[0]),
+		Text: "貼文含不實資訊", Severity: string(SeverityValues()[0]),
 	}
 	d := mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), in))
 	if d.Case.ClosedAt == nil || len(d.Reports) != 3 || d.Case.ReportCount != 3 {
@@ -229,13 +229,13 @@ func TestTakedownUsesTheSnapshotStoreAndRecordsTheMeasure(t *testing.T) {
 	if d.Case.StoreID == nil || *d.Case.StoreID != w.storeID {
 		t.Fatalf("案件的店家要是快照的店家 %d：%v", w.storeID, d.Case.StoreID)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measures WHERE id = $1 AND store_id = $2", d.Case.MeasureID, w.storeID); d.Case.MeasureID == nil || n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE id = $1 AND store_id = $2", d.Case.MeasureID, w.storeID); d.Case.MeasureID == nil || n != 1 {
 		t.Fatalf("案件的 measure_id 要指向下架措施：%v", d.Case.MeasureID)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 1 {
 		t.Fatalf("內容下架措施 %d 個", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.finding_moderation_reports"); n != 3 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.finding_moderation_reports"); n != 3 {
 		t.Fatalf("認定引用的來源檢舉 %d 筆，預期 3", n)
 	}
 	if f.readable(t, social.TargetPost, w.post.ID) {
@@ -256,25 +256,25 @@ func TestTakedownBindsToTheExistingActiveMeasure(t *testing.T) {
 		r, _ := f.newBuyer(t)
 		c = f.submit(t, r, Target{Kind: TargetPost, ContentID: w.post.ID}, policy.MisleadingInfo).Case
 	}
-	existing := mustV[seller.CreateMeasureResult](t)(f.seller.CreateMeasure(context.Background(), seller.CreateMeasureInput{
-		AdminID: 3, StoreID: w.storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "後台先下架", Note: "貼文頁",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.MisleadingInfo, Severity: seller.Severity(seller.SeverityValues()[0])}},
-		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{
+	existing := mustV[CreateMeasureResult](t)(f.module.CreateMeasure(context.Background(), CreateMeasureInput{
+		AdminID: 3, StoreID: w.storeID, Kind: MeasureContentTakedown, StatementToSeller: "後台先下架", Note: "貼文頁",
+		Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.MisleadingInfo, Severity: Severity(SeverityValues()[0])}},
+		Takedown: &ContentTakedown{Contents: []TakedownContent{{
 			ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: w.post.ID},
 		}}},
 	}))
 	in := DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
-		Text: "貼文含不實資訊", Severity: string(seller.SeverityValues()[0]),
+		Text: "貼文含不實資訊", Severity: string(SeverityValues()[0]),
 	}
 	d := mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), in))
 	if d.Case.ClosedAt == nil || d.Case.MeasureID == nil || *d.Case.MeasureID != existing.Measure.ID {
 		t.Fatalf("案件要結案並綁定既有措施 %s：%+v", existing.Measure.ID, d.Case)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 1 {
 		t.Fatalf("不建第二個措施：%d 個", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.finding_moderation_reports"); n != 0 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.finding_moderation_reports"); n != 0 {
 		t.Fatalf("不產生新的認定：%d 筆來源檢舉", n)
 	}
 }
@@ -302,15 +302,15 @@ l AS (DELETE FROM social.comments WHERE post_id = $1)
 DELETE FROM social.posts WHERE id = $1`, w.post.ID)
 	d := mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), DecideInput{
 		CaseID: submitted.Case.ID, Version: submitted.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
-		Text: "貼文含不實資訊", Severity: string(seller.SeverityValues()[0]),
+		Text: "貼文含不實資訊", Severity: string(SeverityValues()[0]),
 	}))
 	if d.Case.ClosedAt == nil {
 		t.Fatalf("%+v", d)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 1 {
 		t.Fatalf("內容下架措施 %d 個", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents WHERE content_id = $1 AND evidence_snapshot_id = $2", w.post.ID, submitted.Report.EvidenceSnapshotID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measure_contents WHERE content_id = $1 AND evidence_snapshot_id = $2", w.post.ID, submitted.Report.EvidenceSnapshotID); n != 1 {
 		t.Fatalf("貼文已清除時措施仍參照檢舉時的 owner evidence：%d", n)
 	}
 }
@@ -327,7 +327,7 @@ func TestTakedownWithoutOwnerEvidenceWhileContentExistsFails(t *testing.T) {
 	f.exec(t, "DELETE FROM social.evidence_snapshots WHERE id = $1", submitted.Report.EvidenceSnapshotID)
 	_, err := f.module.DecideCase(context.Background(), DecideInput{
 		CaseID: submitted.Case.ID, Version: submitted.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
-		Text: "貼文含不實資訊", Severity: string(seller.SeverityValues()[0]),
+		Text: "貼文含不實資訊", Severity: string(SeverityValues()[0]),
 	})
 	if kindOf(err) != apperr.KindFailedPrecondition || !strings.Contains(errsentence.Of(err), text.DecideTakedownSnapshotMissing().String()) {
 		t.Fatalf("%v", err)

@@ -17,6 +17,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
@@ -249,20 +250,21 @@ func (e *eventLog) canceledEvents() []social.PostScheduleCanceled {
 }
 
 type fixture struct {
-	db           *db.DB
-	module       *social.Module
-	accounts     *sellerfixture.Identity
-	sellerMod    *seller.Module
-	buyers       *buyer.Module
-	sellers      *seller.Reader
-	bus          *events.Bus
-	jobs         *queue
-	media        *media.Module
-	posts        *autoMedia
-	contentmatch *contentmatch.Module
-	products     *products
-	deleg        *scheduleAuth
-	events       *eventLog
+	db               *db.DB
+	module           *social.Module
+	accounts         *sellerfixture.Identity
+	sellerMod        *seller.Module
+	takedownEvidence map[uuid.UUID]map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef
+	buyers           *buyer.Module
+	sellers          *seller.Reader
+	bus              *events.Bus
+	jobs             *queue
+	media            *media.Module
+	posts            *autoMedia
+	contentmatch     *contentmatch.Module
+	products         *products
+	deleg            *scheduleAuth
+	events           *eventLog
 
 	mu      sync.Mutex
 	now     time.Time
@@ -322,7 +324,8 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: viewerkey.Schema, Dir: viewerkey.Migrations()},
 	))
 	f := &fixture{
-		db: database, bus: events.NewBus(), jobs: &queue{},
+		takedownEvidence: map[uuid.UUID]map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef{},
+		db:               database, bus: events.NewBus(), jobs: &queue{},
 		products: &products{owner: map[uuid.UUID]int64{}}, deleg: &scheduleAuth{}, events: &eventLog{},
 		now: time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC),
 	}

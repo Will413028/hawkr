@@ -67,7 +67,7 @@ func TestStoreRetirementKeepsOpenCaseHold(t *testing.T) {
 	measureCase := f.submit(t, measureReporter, Target{Kind: TargetPost, ContentID: measuredPost.ID}, policy.MisleadingInfo)
 	decision := mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{
 		CaseID: measureCase.Case.ID, Version: measureCase.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
-		Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown, Text: "不實資訊", Severity: string(seller.SeverityValues()[0]),
+		Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown, Text: "不實資訊", Severity: string(SeverityValues()[0]),
 	}))
 	if decision.Case.MeasureID == nil {
 		t.Fatal("案件應建立內容下架措施")
@@ -318,13 +318,13 @@ func TestTakedownAfterAuthorEditReferencesReportedVersion(t *testing.T) {
 	d := mustV[CaseDetail](t)(f.module.DecideCase(ctx, DecideInput{
 		CaseID: r.Case.ID, Version: r.Case.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"},
 		Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
-		Text: "貼文含不實資訊", Severity: string(seller.SeverityValues()[0]),
+		Text: "貼文含不實資訊", Severity: string(SeverityValues()[0]),
 	}))
 	if d.Case.MeasureID == nil {
 		t.Fatal("案件應建立內容下架措施")
 	}
 	var evidenceID uuid.UUID
-	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT evidence_snapshot_id FROM seller.measure_contents WHERE measure_id = $1 AND content_id = $2`, *d.Case.MeasureID, w.post.ID).Scan(&evidenceID); err != nil {
+	if err := f.db.Conn(ctx).QueryRow(ctx, `SELECT evidence_snapshot_id FROM moderation.measure_contents WHERE measure_id = $1 AND content_id = $2`, *d.Case.MeasureID, w.post.ID).Scan(&evidenceID); err != nil {
 		t.Fatal(err)
 	}
 	if evidenceID != r.Report.EvidenceSnapshotID {

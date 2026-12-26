@@ -1,5 +1,109 @@
 {
   "default": {
+    "appeal.reason_length": {
+      "message": "申覆理由必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "賣家申覆的理由空白或過長。max 是字數上限。"
+    },
+    "appeal.unavailable.already_appealed": {
+      "message": "這筆措施已提出過申覆，每筆措施只能申覆一次",
+      "description": "申覆不可用：同一措施已申覆過（ALREADY_APPEALED）。"
+    },
+    "appeal.unavailable.request_pending": {
+      "message": "這筆措施有待處理的解除請求，審核完成後才能申覆",
+      "description": "申覆不可用：措施上有待處理的請求（REQUEST_PENDING）；此原因排第一時一定是解除請求，因為任何申覆存在都會先出現 ALREADY_APPEALED。"
+    },
+    "appeal.unavailable.revoked": {
+      "message": "這筆措施已撤銷，不需要申覆",
+      "description": "申覆不可用：措施已撤銷（AppealUnavailableReason.REVOKED）。SubmitAppeal 被擋下時錯誤的訊息與 Measure.appeal_unavailabilities 的 message 是同一句。"
+    },
+    "appeal.unavailable.window_ended": {
+      "message": "終止合作的申覆期限已過",
+      "description": "申覆不可用：終止合作的申覆期間已結束（APPEAL_WINDOW_ENDED）；期限本身另以「申覆期限」顯示。"
+    },
+    "governance.evidence_blank": {
+      "message": "佐證不可為空白",
+      "description": "佐證清單裡有空白項目。"
+    },
+    "governance.evidence_count": {
+      "message": "佐證最多 {max} 張",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "佐證超過上限。max 是張數上限。"
+    },
+    "governance.evidence_not_found": {
+      "message": "找不到這張佐證",
+      "description": "讀取佐證圖片但找不到。"
+    },
+    "inquiry.seller_list.state_invalid": {
+      "message": "狀態不合法。",
+      "description": "賣家列出詢問：狀態篩選不在可選清單。"
+    },
+    "inquiry.seller_reply.body_length": {
+      "message": "回覆內容必須是 1 到 4000 字。",
+      "description": "賣家回覆詢問：回覆內容去掉前後空白後不是 1 到 4000 字。"
+    },
+    "inquiry.seller_reply.unavailable.replied": {
+      "message": "這筆詢問已經回覆過，不能再回覆。",
+      "description": "賣家回覆詢問：詢問已有回覆（賣家自己的或管理員記下的）；一則詢問只有一次回覆，要補資料由平台另開詢問。"
+    },
+    "inquiry.seller_reply.unavailable.withdrawn": {
+      "message": "這筆詢問已撤回，不需要回覆。",
+      "description": "賣家回覆詢問：詢問已被管理員撤回或因案件結案而撤回。"
+    },
+    "measure.not_found": {
+      "message": "找不到這筆措施",
+      "description": "措施不存在或不屬於這個帳號。"
+    },
+    "measure.retry_exhausted": {
+      "message": "措施剛剛有變動，請重試。",
+      "description": "撤銷（後台）或申覆、解除請求（賣家）要鎖的帳號範圍在預讀與鎖住之間反覆變動（剛好有新的關聯終止或引用），重跑次數用完（Unavailable，可重送）。沿用撤銷原本寫死的句子。"
+    },
+    "remediation.note_length": {
+      "message": "改善說明必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "賣家請求解除的改善說明空白或過長。max 是字數上限。"
+    },
+    "remediation.unavailable.appeal_pending": {
+      "message": "這筆措施的申覆審核中，審核完成前不能請求解除",
+      "description": "解除請求不可用：有待處理的申覆（APPEAL_PENDING）。"
+    },
+    "remediation.unavailable.cooldown": {
+      "message": "解除請求目前在冷卻期內，{time} 後可再提出",
+      "params": {
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "解除請求不可用：在冷卻期內（COOLDOWN）。time 是冷卻結束時間，台北時間，秒數進位到分鐘，格式 YYYY/MM/DD HH:mm。"
+    },
+    "remediation.unavailable.not_active": {
+      "message": "這筆措施目前不在生效中",
+      "description": "解除請求不可用：措施不在生效中且未撤銷，例如已結束、警告、預定生效（NOT_ACTIVE）；client 不顯示解除請求入口。"
+    },
+    "remediation.unavailable.not_active_revoked": {
+      "message": "這筆措施已撤銷",
+      "description": "解除請求不可用：措施不在生效中，而且已撤銷（NOT_ACTIVE）；client 不顯示解除請求入口。"
+    },
+    "remediation.unavailable.not_risk": {
+      "message": "只有依據風險類型的措施可以請求解除",
+      "description": "解除請求不可用：措施的依據不是風險類型（NOT_RISK）；client 不顯示解除請求入口。"
+    },
+    "remediation.unavailable.remediation_pending": {
+      "message": "這筆措施的解除請求審核中，審核完成前不能再提出",
+      "description": "解除請求不可用：已有待處理的解除請求（REMEDIATION_PENDING）。"
+    },
     "report.buyer_not_found": {
       "message": "找不到要檢舉的買家",
       "description": "檢舉的買家不存在或已刪除。"
@@ -21,6 +125,15 @@
       },
       "description": "檢舉人當天新增的檢舉到達每日上限。max 是 model.DailyReportLimit。"
     },
+    "report.description_length": {
+      "message": "通報內容必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "檢舉內容空白或過長。max 是字數上限。"
+    },
     "report.description_too_long": {
       "message": "檢舉說明不可超過 {max} 個字",
       "params": {
@@ -29,6 +142,36 @@
         }
       },
       "description": "檢舉說明超過字數上限（以字元計）。max 是 model.MaxDescriptionRunes。"
+    },
+    "report.duplicate_supplemented": {
+      "message": "你今天已經檢舉過這家店的這個類別，這次的內容已經補充到原本的檢舉。",
+      "description": "登入的檢舉人重複送出：去重期間內、還沒有結果的那一筆存在，這次的內容補充到它。CreateReportResponse.notice。"
+    },
+    "report.my_not_found": {
+      "message": "找不到這筆檢舉。",
+      "description": "登入的檢舉人讀或補充自己的檢舉：不存在，或不是他的（兩者同一個回應，不洩漏存在與否）。"
+    },
+    "report.order_no_too_long": {
+      "message": "訂單編號不可超過 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "檢舉的訂單編號過長。max 是字數上限。"
+    },
+    "report.own_store": {
+      "message": "不能檢舉自己的店。",
+      "description": "檢舉自己的店（帳號是店家的擁有者）。"
+    },
+    "report.product_id_too_long": {
+      "message": "商品編號不可超過 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "檢舉的商品編號過長。max 是字數上限。"
     },
     "report.reporter_not_found": {
       "message": "檢舉人已停用，無法送出檢舉",
@@ -50,12 +193,198 @@
       "message": "不能檢舉自己的內容",
       "description": "檢舉的內容是檢舉人自己（含同一帳號的其他身分）寫的。"
     },
+    "report.submit_conflict": {
+      "message": "送出時發生衝突，請稍後再試一次。",
+      "description": "送出檢舉：撞到去重的那一筆在鎖住時已經有結果，重做一次寫入仍然撞到另一筆（同一位檢舉人的並行送出）。搭配 unavailable，可以重送。"
+    },
+    "report.supplement_closed": {
+      "message": "這筆檢舉已經有處理結果，不能再補充。",
+      "description": "登入的檢舉人主動補充自己的檢舉，而那一筆已經有結果。"
+    },
+    "report.supplement_length": {
+      "message": "補充內容必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "檢舉補充內容空白或過長。max 是字數上限。"
+    },
+    "report.supplement_limit": {
+      "message": "{max, plural, other {這筆檢舉已經補充 {max} 次，不能再補充。}}",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "登入的檢舉人重複送出，而原本那一筆的補充已達上限（MaxSupplements）。max 是上限。"
+    },
     "report.target_invalid": {
       "message": "檢舉對象不合法",
       "description": "檢舉對象的種類或 ID 不合法。"
+    },
+    "store_report.category_invalid": {
+      "message": "通報類別不合法",
+      "description": "檢舉人送出的類別不在可選清單。"
     }
   },
   "staff": {
+    "action_unavailable.appeal_pending": {
+      "message": "申覆待裁定，請先裁定",
+      "description": "admin 不能做動作：申覆待裁定，要先裁定（APPEAL_PENDING）。"
+    },
+    "action_unavailable.content_takedown_revoke_only": {
+      "message": "內容下架沒有結束時間，要讓內容恢復請撤銷措施，或接受賣家的申覆",
+      "description": "admin 不能延長、縮短或結束內容下架：內容下架沒有結束時間，也沒有結束入口，恢復內容只能撤銷或接受申覆（CONTENT_TAKEDOWN_REVOKE_ONLY）。"
+    },
+    "action_unavailable.kind_has_no_end_time": {
+      "message": "警告沒有結束時間",
+      "description": "admin 不能延長或縮短：警告沒有結束時間（KIND_HAS_NO_END_TIME）。"
+    },
+    "action_unavailable.not_active": {
+      "message": "這筆措施不在生效中",
+      "description": "admin 不能對措施做動作：措施不在生效中（NOT_ACTIVE）。"
+    },
+    "action_unavailable.remediation_pending": {
+      "message": "這筆措施有待處理的解除請求，請先裁定",
+      "description": "admin 不能結束措施：有待處理的解除請求，要先裁定（REMEDIATION_PENDING，動作是結束）。"
+    },
+    "action_unavailable.request_pending_frozen_extend": {
+      "message": "賣家提出過申覆，或有待處理的解除請求，結束時間不能再延長",
+      "description": "admin 不能延長結束時間：賣家提出過申覆，或有待處理的解除請求（REQUEST_PENDING_FROZEN，動作是延長）。"
+    },
+    "action_unavailable.request_pending_frozen_update_statement": {
+      "message": "賣家提出過申覆，或有待處理的解除請求，給賣家的理由不能再改",
+      "description": "admin 不能改給賣家的理由：賣家提出過申覆，或有待處理的解除請求（REQUEST_PENDING_FROZEN，動作是改理由）。"
+    },
+    "action_unavailable.revoked": {
+      "message": "這筆措施已撤銷",
+      "description": "admin 不能對措施做動作：措施已撤銷（MeasureActionUnavailableReason.REVOKED）。MeasureActionUnavailability.message 與方法被拒絕時錯誤的 LocalizedMessage 是同一句。"
+    },
+    "action_unavailable.termination_recreate": {
+      "message": "終止合作要改期間，請撤銷後重建",
+      "description": "admin 不能延長或縮短：終止合作要改期間，只能撤銷後重建（TERMINATION_RECREATE）。"
+    },
+    "action_unavailable.violation_basis": {
+      "message": "因違規處分停權；違規認定只供查閱，撤銷要對這個措施進行。",
+      "description": "admin 不能結束措施：依據違規認定的措施沒有結束入口，認定是只讀的，撤銷與申覆裁定都對措施進行（VIOLATION_BASIS，動作是結束）。"
+    },
+    "authority_order.account_not_found": {
+      "message": "找不到這個帳號。",
+      "description": "登記來函：指名的帳號不存在（identity 查不到），或不是正數。"
+    },
+    "authority_order.agency_length": {
+      "message": "機關名稱必須是 1 到 100 字。",
+      "description": "登記來函：機關名稱是空的或超過 100 字。"
+    },
+    "authority_order.document_no_length": {
+      "message": "文號必須是 1 到 100 字。",
+      "description": "登記來函：文號是空的或超過 100 字。"
+    },
+    "authority_order.due_range": {
+      "message": "期限要在收文後 1 小時到 30 天之間。",
+      "description": "登記來函：自訂的期限不在收文後 1 小時到 30 天之間。"
+    },
+    "authority_order.hold_not_later": {
+      "message": "新的保存期限必須晚於目前的保存期限。",
+      "description": "延長保存：新的保存期限不晚於目前的（保存期限只能延長）。"
+    },
+    "authority_order.hold_reason_length": {
+      "message": "延長的原因必須是 1 到 2000 字。",
+      "description": "延長保存：原因是空的或超過 2000 字。"
+    },
+    "authority_order.kind_required": {
+      "message": "請選擇來函的種類。",
+      "description": "登記來函：沒有選種類（或值不認得）。"
+    },
+    "authority_order.measure_is_notice_invalid": {
+      "message": "只有暫停帳號或限制商品的來函、而且已建立措施時，才能選「由措施告知」。",
+      "description": "完成來函：「由措施告知」用在調取資料或其他種類的來函，或這個對象還沒有這份來函導出的措施。"
+    },
+    "authority_order.notice_not_withheld": {
+      "message": "這個對象不是暫不告知的狀態，不能再記下告知。",
+      "description": "記下告知：對象的告知不是暫不告知（來函還沒完成，或已經告知、由措施告知）。"
+    },
+    "authority_order.notice_note_length": {
+      "message": "告知的說明最多 2000 字。",
+      "description": "完成來函或記下告知：告知的說明超過 2000 字。"
+    },
+    "authority_order.notify_time_range": {
+      "message": "告知的時間不能早於收文，也不能晚於現在。",
+      "description": "完成來函或記下告知：已告知沒有填告知的時間，或時間不在 [收文時間, 現在] 之內。"
+    },
+    "authority_order.product_id_invalid": {
+      "message": "商品 ID 必須是有效的 UUID。",
+      "description": "登記來函：商品目標中的 ID 不是有效 UUID。"
+    },
+    "authority_order.products_count": {
+      "message": "每個對象的商品最多 50 個。",
+      "description": "登記來函：一個對象指名的商品超過 50 個。"
+    },
+    "authority_order.provide_time_not_data_request": {
+      "message": "只有調取資料的來函可以填寫提供資料的時間。",
+      "description": "完成來函：不是調取資料的來函帶了提供資料的時間。"
+    },
+    "authority_order.provide_time_range": {
+      "message": "提供資料的時間不能早於收文，也不能晚於現在。",
+      "description": "完成來函：提供資料的時間不在 [收文時間, 現在] 之內。"
+    },
+    "authority_order.receive_time_range": {
+      "message": "收文時間不能晚於現在，也不能早於 1 年前。",
+      "description": "登記來函：收文時間晚於現在、早於 1 年前，或沒有設定。"
+    },
+    "authority_order.recheck_date_required": {
+      "message": "暫不告知時，請填寫向機關確認的日期。",
+      "description": "完成來函或記下告知：暫不告知沒有填確認日期（或不是有效的日期）。"
+    },
+    "authority_order.resolution_length": {
+      "message": "處理摘要必須是 1 到 4000 字。",
+      "description": "完成來函：處理摘要是空的或超過 4000 字。"
+    },
+    "authority_order.revoke_reason_length": {
+      "message": "撤銷的原因必須是 1 到 2000 字。",
+      "description": "撤銷登記：原因是空的或超過 2000 字。"
+    },
+    "authority_order.summary_length": {
+      "message": "內容摘要必須是 1 到 4000 字。",
+      "description": "登記來函：內容摘要是空的或超過 4000 字。"
+    },
+    "authority_order.target_duplicate": {
+      "message": "同一個帳號或店家重複了。",
+      "description": "登記來函：同一個（帳號, 店家）列了兩次。"
+    },
+    "authority_order.target_notice_required": {
+      "message": "請為每個指名的對象選擇告知的方式。",
+      "description": "完成來函：沒有為每個對象各給一筆告知（缺漏、重複、位置不存在），或告知的方式沒有選。記下告知時方式不是已告知或暫不告知也用它。"
+    },
+    "authority_order.target_overlap": {
+      "message": "這個帳號已經整個列為對象，不用再列它的店家。",
+      "description": "登記來函：同一個帳號已經整個列為對象（不指定店家）又列了它的店家（重疊）。"
+    },
+    "authority_order.target_position_invalid": {
+      "message": "找不到這個對象。",
+      "description": "記下告知：對象的位置不存在。"
+    },
+    "authority_order.target_store_mismatch": {
+      "message": "這個店家不屬於這個帳號。",
+      "description": "登記來函：指名的店家不存在，或不屬於指名的帳號。"
+    },
+    "authority_order.targets_count": {
+      "message": "指名的對象要有 1 到 20 個。",
+      "description": "登記來函：指名的對象少於 1 個或多於 20 個。"
+    },
+    "authority_order.unavailable.completed": {
+      "message": "這筆來函已完成。",
+      "description": "來函不能完成：已經完成（AuthorityOrderBlock.COMPLETED）。"
+    },
+    "authority_order.unavailable.revoked": {
+      "message": "這筆來函已撤銷登記。",
+      "description": "來函不能完成、延長保存、記下告知或撤銷登記：已撤銷登記（登記錯誤；AuthorityOrderUnavailableReason.REVOKED）。"
+    },
+    "case.awaiting_seller_with_closed": {
+      "message": "「等賣家」只能和進行中的案件一起篩選。",
+      "description": "案件清單：awaiting_seller 與 state = CLOSED 一起設。"
+    },
     "case.list_kind_invalid": {
       "message": "對象種類不合法",
       "description": "列案件的對象種類篩選不是檢舉對象的種類。"
@@ -67,6 +396,30 @@
     "case.not_found": {
       "message": "案件不存在",
       "description": "案件 ID 查無案件。"
+    },
+    "case.unavailable.closed": {
+      "message": "案件已結案。",
+      "description": "案件不能做動作：已結案（CaseBlock.CLOSED）。"
+    },
+    "case.unavailable.inquiry_open": {
+      "message": "這個案件已有一筆詢問在等賣家回覆。",
+      "description": "案件不能發詢問：已經有一筆還沒結束的詢問（CaseBlock.INQUIRY_OPEN）；每個案件同時最多一筆。"
+    },
+    "case.unavailable.no_action_basis": {
+      "message": "還沒有從這個案件建立的措施，也沒有通報的結果是已採取措施，不能決定採取措施。",
+      "description": "案件不能決定採取措施：沒有導出的措施（已撤銷的也算），也沒有成員的結果是已採取措施（CaseBlock.NO_ACTION_BASIS）。"
+    },
+    "case.unavailable.report_action_taken": {
+      "message": "案件裡有通報的結果是已採取措施，不能決定不採取措施。",
+      "description": "案件不能決定不採取措施：有成員的結果是已採取措施（CaseBlock.REPORT_ACTION_TAKEN）。"
+    },
+    "case.unavailable.store_purged": {
+      "message": "店家資料已依保留期限清除，沒有聯絡資料可以詢問賣家。",
+      "description": "案件不能發詢問：店家的個資已清除（CaseBlock.STORE_PURGED）；只是關店不擋。"
+    },
+    "case.unavailable.unrevoked_measure_exists": {
+      "message": "從這個案件建立的措施還沒有撤銷，不能決定不採取措施；請先撤銷措施。",
+      "description": "案件不能決定不採取措施：有未撤銷的導出措施（CaseBlock.UNREVOKED_MEASURE_EXISTS）。"
     },
     "decide.action_invalid": {
       "message": "處置種類不合法",
@@ -91,6 +444,10 @@
     "decide.decision_invalid": {
       "message": "決定不合法",
       "description": "決定不是違規或不違規。"
+    },
+    "decide.decision_required": {
+      "message": "請選擇結案結果。",
+      "description": "結案：沒有選決定（或值不認得）。"
     },
     "decide.hide_store_content": {
       "message": "店家寫的內容不能隱藏，要用內容下架",
@@ -141,6 +498,383 @@
       "message": "作者不是買家，不能警告",
       "description": "警告的對象作者不是買家。"
     },
+    "inquiry.body_length": {
+      "message": "回覆內容必須是 1 到 4000 字。",
+      "description": "記下詢問的回覆：回覆內容去掉前後空白後不是 1 到 4000 字。"
+    },
+    "inquiry.channel_required": {
+      "message": "請選擇管道。",
+      "description": "記下詢問的回覆：沒有選管道。"
+    },
+    "inquiry.due_range": {
+      "message": "期限要在建立後 1 天到 14 天之間。",
+      "description": "發詢問：指定的期限不在建立後 24 小時到 14 天之間。"
+    },
+    "inquiry.kind_required": {
+      "message": "請選擇詢問的種類。",
+      "description": "發詢問：沒有選種類。"
+    },
+    "inquiry.message_length": {
+      "message": "給賣家的說明必須是 1 到 2000 字。",
+      "description": "發詢問：給賣家的說明去掉前後空白後不是 1 到 2000 字。"
+    },
+    "inquiry.receive_time_range": {
+      "message": "收到的時間不能早於詢問建立，也不能晚於現在。",
+      "description": "記下詢問的回覆：收到的時間不在 [詢問建立的時間, 現在] 之內。"
+    },
+    "inquiry.request_id_reused": {
+      "message": "這次送出的內容和同一個請求先前送出的不同，請重新整理頁面後再試。",
+      "description": "發詢問或登記來函：同一位管理員的 request_id 已經用在內容不同的請求（AIP-155）。措施建立的同類句子目前寫死在 measure 套件。"
+    },
+    "inquiry.unavailable.replied": {
+      "message": "這筆詢問已記下回覆。",
+      "description": "詢問不能撤回：已記下回覆（InquiryBlock.REPLIED）；記下已記過回覆的詢問時指令回原本的那一則，不是錯誤。"
+    },
+    "inquiry.unavailable.withdrawn": {
+      "message": "這筆詢問已撤回。",
+      "description": "詢問不能記下回覆：已撤回（InquiryBlock.WITHDRAWN）；撤回已撤回的詢問時指令回原本的紀錄，不是錯誤。"
+    },
+    "list.category_invalid": {
+      "message": "類別不合法。",
+      "description": "清單篩選：類別不是合法的值。"
+    },
+    "list.state_invalid": {
+      "message": "狀態不合法。",
+      "description": "清單篩選：狀態不是合法的值。"
+    },
+    "measure.action_unavailable": {
+      "message": "這筆措施目前不能操作",
+      "description": "措施目前不能執行這個動作（沒有更具體原因時）。"
+    },
+    "measure.basis_needs_finding": {
+      "message": "依據至少要有一筆認定",
+      "description": "建立措施：違規依據沒有任何認定。"
+    },
+    "measure.category_not_for_content": {
+      "message": "違規類別不適用這種內容",
+      "description": "確認比對結果：類別不適用此內容種類。"
+    },
+    "measure.cited_finding_invalid": {
+      "message": "引用的認定不存在、不屬於這個帳號或已撤銷",
+      "description": "建立措施：引用的認定無效。"
+    },
+    "measure.cited_findings_count": {
+      "message": "一次最多引用 {max} 筆既有的認定",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "建立措施：引用的認定過多。max 是筆數上限。"
+    },
+    "measure.content_match_auto_statement": {
+      "message": "系統偵測到此內容與先前遭下架的內容高度相似，已自動下架。如有異議可提出申覆。",
+      "description": "高信心的內容比對自動下架通知。"
+    },
+    "measure.content_match_confirm_statement": {
+      "message": "經人工審核確認，此內容與先前遭下架的內容高度相似，已予以下架。如有異議可提出申覆。",
+      "description": "人工確認低信心內容比對時，未提供自訂理由的預設通知。"
+    },
+    "measure.ends_in_past": {
+      "message": "結束時間必須晚於現在",
+      "description": "措施的結束時間不在未來。"
+    },
+    "measure.finding_already_exists": {
+      "message": "此措施已有認定，重新確認時不可重複指定違規類別或嚴重度",
+      "description": "確認比對結果：重複指定認定欄位。"
+    },
+    "measure.finding_category_not_applicable": {
+      "message": "這個認定類別不適用於所選內容。",
+      "description": "內容下架建立新認定時，類別沒有套用到每一個下架內容種類。"
+    },
+    "measure.finding_no_review_by": {
+      "message": "依據認定的措施沒有複審期限",
+      "description": "建立措施：依據認定卻帶複審期限。"
+    },
+    "measure.identity_not_matched": {
+      "message": "這個帳號的身分和來源措施的身分快照沒有相同",
+      "description": "建立關聯帳號終止：身分沒有相符。"
+    },
+    "measure.internal_note_too_long": {
+      "message": "內部註記不可超過 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "待審判定的內部註記過長。"
+    },
+    "measure.kind_invalid": {
+      "message": "措施種類不合法",
+      "description": "建立措施：種類不合法。"
+    },
+    "measure.linked_account_not_found": {
+      "message": "找不到這筆措施的這個關聯帳號",
+      "description": "標記關聯帳號已複核：查無此帳號。"
+    },
+    "measure.linked_termination_exists": {
+      "message": "這個帳號已經有以這筆措施為來源的關聯終止",
+      "description": "建立關聯帳號終止：已經建立過。"
+    },
+    "measure.no_pending_appeal": {
+      "message": "沒有待裁定的申覆",
+      "description": "裁定申覆：沒有待裁定的申覆。"
+    },
+    "measure.no_pending_remediation": {
+      "message": "沒有可以裁定的解除請求",
+      "description": "裁定解除請求：沒有待裁定的請求。"
+    },
+    "measure.no_revocable_finding": {
+      "message": "這個措施沒有可以撤銷的認定（只有依據認定、而且自己建立了尚未撤銷的認定的措施可以一併撤銷認定）",
+      "description": "撤銷措施或裁定申覆時要求一併撤銷認定，但沒有可撤銷的。"
+    },
+    "measure.review_by_range": {
+      "message": "複審期限必須晚於現在、不超過 30 天",
+      "description": "措施的複審期限超出範圍。"
+    },
+    "measure.review_item_closed": {
+      "message": "這個待審項目已結案",
+      "description": "內容比對待審項目已結案。"
+    },
+    "measure.review_item_not_found": {
+      "message": "找不到這筆待審項目",
+      "description": "內容比對待審項目不存在。"
+    },
+    "measure.review_reschedule_risk_only": {
+      "message": "只有生效中、依據風險類型的措施可以重排複審期限",
+      "description": "重排複審期限：措施不在生效中或不是風險類型依據。"
+    },
+    "measure.revoke_findings_accept_only": {
+      "message": "只有接受申覆時可以一併撤銷認定",
+      "description": "裁定申覆：駁回時要求撤銷認定。"
+    },
+    "measure.revoke_reason_invalid": {
+      "message": "撤銷原因不合法；接受申覆請以裁定申覆撤銷",
+      "description": "撤銷措施：原因不可手動選。"
+    },
+    "measure.risk_ground_invalid": {
+      "message": "風險類型不合法",
+      "description": "建立措施：風險類型不合法。"
+    },
+    "measure.ruling_reason_length": {
+      "message": "裁定理由必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "裁定申覆或解除請求的理由空白或過長。"
+    },
+    "measure.severity_invalid": {
+      "message": "嚴重度不合法",
+      "description": "建立措施：嚴重度不合法。"
+    },
+    "measure.source_authority_order_duplicate": {
+      "message": "引用的來函不能是空的，也不能重複。",
+      "description": "建立措施：新認定引用的來函有空的 ID 或重複。"
+    },
+    "measure.source_authority_order_not_naming": {
+      "message": "這筆來函沒有指名這個帳號。",
+      "description": "建立措施：來源來函（措施的 source_authority_order_id，或新認定引用的來函）不存在，或沒有指名這個措施的帳號（指名店家時只算那一家）。"
+    },
+    "measure.source_authority_order_revoked": {
+      "message": "這筆來函已撤銷登記，不能當作措施的來源。",
+      "description": "建立措施：來源來函（措施的 source_authority_order_id，或新認定引用的來函）已撤銷登記。"
+    },
+    "measure.source_authority_orders_count": {
+      "message": "一個認定最多引用 5 份來函。",
+      "description": "建立措施：新認定引用的來函超過 5 份。"
+    },
+    "measure.source_case_closed": {
+      "message": "案件已結案，不能再從它建立措施。",
+      "description": "建立措施帶的來源案件已結案。"
+    },
+    "measure.source_case_other_store": {
+      "message": "案件不是這家店的。",
+      "description": "建立措施帶的來源案件不是措施的店家的。"
+    },
+    "measure.source_measure_not_found": {
+      "message": "找不到來源措施",
+      "description": "建立終止合作：來源措施不存在。"
+    },
+    "measure.source_measure_not_immediate": {
+      "message": "來源措施必須是立即生效的終止合作（預告終止與關聯帳號的終止不能當來源）",
+      "description": "建立關聯帳號終止：來源措施種類不符。"
+    },
+    "measure.source_measure_revoked": {
+      "message": "來源措施已撤銷",
+      "description": "建立關聯帳號終止：來源措施已撤銷。"
+    },
+    "measure.source_measure_same_account": {
+      "message": "來源措施必須在另一個帳號",
+      "description": "建立關聯帳號終止：來源措施在同一帳號。"
+    },
+    "measure.source_moderation_reports_count": {
+      "message": "一個認定最多 {max} 筆來源檢舉",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "建立措施：來源檢舉過多。max 是筆數上限。"
+    },
+    "measure.source_report_other_store": {
+      "message": "來源通報不是這個店家的",
+      "description": "建立措施：來源通報屬於別的店家。"
+    },
+    "measure.source_reports_count": {
+      "message": "一個認定最多 {max} 筆來源通報",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "建立措施：來源通報過多。max 是筆數上限。"
+    },
+    "measure.statement_length": {
+      "message": "給賣家的理由必須是 1 到 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "給賣家的理由空白或過長。"
+    },
+    "measure.statement_too_long": {
+      "message": "給賣家的理由不可超過 {max} 字",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "待審判定給賣家的理由過長。"
+    },
+    "measure.takedown_content_count": {
+      "message": "內容下架的對象必須是 1 到 {max} 則內容",
+      "params": {
+        "max": {
+          "type": "integer"
+        }
+      },
+      "description": "內容下架的對象數量超出範圍。max 是則數上限。"
+    },
+    "measure.takedown_no_end": {
+      "message": "內容下架沒有結束時間",
+      "description": "建立措施：內容下架帶結束時間。"
+    },
+    "measure.takedown_no_primary_finding": {
+      "message": "來源內容下架措施沒有主要認定",
+      "description": "確認比對結果：來源措施缺主要認定。"
+    },
+    "measure.takedown_not_active": {
+      "message": "目標下架措施已非生效狀態",
+      "description": "確認比對結果：目標措施已失效。"
+    },
+    "measure.termination_citation_too_new": {
+      "message": "{ground}引用的認定必須至少有一筆未撤銷、已存在 {days} 日以上",
+      "params": {
+        "days": {
+          "type": "integer"
+        },
+        "ground": {
+          "type": "string"
+        }
+      },
+      "description": "建立終止合作：引用的認定都太新或已撤銷。ground 是終止事由名稱，days 是認定至少存在的天數。"
+    },
+    "measure.termination_contract_only": {
+      "message": "{ground}只能依據契約條款，不可以帶認定",
+      "params": {
+        "ground": {
+          "type": "string"
+        }
+      },
+      "description": "建立終止合作：此事由不可帶認定。ground 是終止事由名稱。"
+    },
+    "measure.termination_ground_invalid": {
+      "message": "終止事由不合法",
+      "description": "建立終止合作：事由不合法。"
+    },
+    "measure.termination_needs_citation": {
+      "message": "{ground}必須引用至少一筆已存在 {days} 日以上的認定",
+      "params": {
+        "days": {
+          "type": "integer"
+        },
+        "ground": {
+          "type": "string"
+        }
+      },
+      "description": "建立終止合作：缺引用的認定。ground 是終止事由名稱，days 是認定至少存在的天數。"
+    },
+    "measure.termination_no_end": {
+      "message": "終止合作沒有結束時間",
+      "description": "建立終止合作：帶了結束時間。"
+    },
+    "measure.termination_no_review": {
+      "message": "終止合作沒有複審期限",
+      "description": "建立終止合作：帶了複審期限。"
+    },
+    "measure.violation_category_invalid": {
+      "message": "違規類別不合法",
+      "description": "建立措施：違規類別不合法。"
+    },
+    "measure.violation_not_found": {
+      "message": "找不到這筆認定",
+      "description": "查無認定。"
+    },
+    "measure.violation_suspension_needs_end": {
+      "message": "依據認定的停權必須有結束時間",
+      "description": "依據認定的停權缺結束時間。"
+    },
+    "move.same_category": {
+      "message": "新的平台判定類別和目前相同。",
+      "description": "移動：新的平台判定類別和通報目前的相同。"
+    },
+    "note.body_length": {
+      "message": "內部註記必須是 1 到 2000 字。",
+      "description": "新增內部註記（措施或案件）：內容是空的或超過 2000 字。"
+    },
+    "report.not_found": {
+      "message": "找不到這筆通報。",
+      "description": "通報不存在（後台讀取或指令、建立措施引用的來源通報）。"
+    },
+    "report.unavailable.already_triaged": {
+      "message": "這筆通報已經分案。",
+      "description": "通報不能分案：已在案件裡（ReportBlock.ALREADY_TRIAGED）。"
+    },
+    "report.unavailable.finding_source": {
+      "message": "這筆通報已是認定的依據來源，不能移到其他案件。",
+      "description": "通報不能移動：它是某個認定的來源（ReportBlock.FINDING_SOURCE）。"
+    },
+    "report.unavailable.last_report_with_measure": {
+      "message": "這個案件已有導出的措施，不能把最後一筆通報移走。",
+      "description": "通報不能移動：它是案件唯一的成員，而案件有導出的措施（ReportBlock.LAST_REPORT_WITH_MEASURE）。"
+    },
+    "report.unavailable.needs_case": {
+      "message": "還沒分案的通報不能設為已採取措施；請先分案。",
+      "description": "通報不能設為已採取措施：還沒分案（ReportBlock.NEEDS_CASE）。"
+    },
+    "report.unavailable.no_action_basis": {
+      "message": "案件還沒有從它建立的措施，不能設為已採取措施。",
+      "description": "通報不能設為已採取措施：案件沒有導出的措施（已撤銷的也算），也沒有成員的結果是已採取措施（ReportBlock.NO_ACTION_BASIS）。"
+    },
+    "report.unavailable.not_in_open_case": {
+      "message": "只有在進行中的案件裡、還沒有結果的通報可以移動。",
+      "description": "通報不能移動：不在進行中的案件裡（ReportBlock.NOT_IN_OPEN_CASE）。"
+    },
+    "report.unavailable.resolved": {
+      "message": "這筆通報已經有結果。",
+      "description": "通報不能做動作：已有結果（ReportBlock.RESOLVED）。"
+    },
+    "resolve.note_length": {
+      "message": "結果說明最多 2000 字。",
+      "description": "設定結果或結案：給檢舉人的結果說明超過 2000 字。"
+    },
+    "resolve.outcome_required": {
+      "message": "請選擇結果。",
+      "description": "設定結果：沒有選結果（或值不認得）。"
+    },
     "reverse.already_reversed": {
       "message": "這個案件的隱藏已經撤銷過",
       "description": "撤銷的案件已有撤銷紀錄（reversed_at 不是 NULL）。"
@@ -161,6 +895,79 @@
         }
       },
       "description": "撤銷原因空白、只有空白或超過上限。max 是 model.MaxTextRunes。"
+    },
+    "severity.note_length": {
+      "message": "請填寫改嚴重度的原因，最多 2000 字。",
+      "description": "改嚴重度：原因是空的或超過 2000 字。"
+    },
+    "severity.required": {
+      "message": "請選擇嚴重度。",
+      "description": "分案、移動或改嚴重度：沒有選嚴重度（或值不認得）。"
+    },
+    "severity.unchanged": {
+      "message": "嚴重度和目前相同。",
+      "description": "改嚴重度：新的嚴重度和案件目前的相同。"
+    },
+    "source_report.negated": {
+      "message": "結果是未違規、內容不足或濫報的通報，不能當認定的來源。",
+      "description": "建立措施的來源通報被擋下：通報的結果是未違規、內容不足或濫報（ReportBlock.NEGATED；與 can_cite_as_source 同一個規則 Report.Supporting）。"
+    },
+    "store_case.not_found": {
+      "message": "找不到這個案件。",
+      "description": "案件不存在（後台讀取或指令；建立措施帶的來源案件不存在時也用它）。"
+    },
+    "termination.effect.immediate": {
+      "message": "立即生效：店家暫停營業。",
+      "description": "建立終止合作的說明（給員工）：預告以外的事由立即生效。TerminationEffect.explanation，由 model.TerminationEffect.Message 一處產生。"
+    },
+    "termination.effect.immediate_linked_account": {
+      "message": "立即生效：店家暫停營業。來源措施撤銷時，這筆會一併撤銷。賣家可對這筆單獨申覆。",
+      "description": "建立終止合作的說明（給員工）：關聯帳號（第 21.3 條）立即生效，並說明連帶撤銷與單獨申覆。TerminationEffect.explanation，由 model.TerminationEffect.Message 一處產生。"
+    },
+    "termination.effect.immediate_material_breach": {
+      "message": "{days, plural, other {立即生效：店家暫停營業。必須引用至少一筆未撤銷、已存在 {days} 日以上的認定。}}",
+      "params": {
+        "days": {
+          "type": "integer"
+        }
+      },
+      "description": "建立終止合作的說明（給員工）：重大違約（第 21.3 條第 1 款）立即生效，並說明依據的認定須未撤銷、已存在的天數。days 是 model.MaterialBreachCure 的天數。TerminationEffect.explanation，由 model.TerminationEffect.Message 一處產生。"
+    },
+    "termination.effect.scheduled": {
+      "message": "{days, plural, other {建立後 {days} 天生效（{time}）。期間店家照常營業，賣家可提出申覆。}}",
+      "params": {
+        "days": {
+          "type": "integer"
+        },
+        "time": {
+          "type": "string"
+        }
+      },
+      "description": "建立終止合作的說明（給員工）：預告終止排程生效。days 是預告期的天數（NoticePeriod），time 是生效時間，台北時間，格式 YYYY/MM/DD HH:mm。"
+    },
+    "termination.unavailable.store_closed": {
+      "message": "店家已關閉。",
+      "description": "建立終止合作：目標店家已關閉，不能建立這個事由的終止（TerminationBlockStoreClosed，failed_precondition）。"
+    },
+    "termination.unavailable.store_superseded": {
+      "message": "店家已關閉，帳號有較新的店家。",
+      "description": "建立終止合作：目標店家已關閉，而且帳號有較新的店家（TerminationBlockStoreSuperseded，failed_precondition）。"
+    },
+    "triage.category_not_assessable": {
+      "message": "「其他」不能當平台判定類別；請改判成有依據的類別，或直接設定結果。",
+      "description": "分案或移動：平台判定類別選了 OTHER（OTHER 只給檢舉人選，R10 的分界）。"
+    },
+    "triage.category_required": {
+      "message": "請選擇平台判定類別。",
+      "description": "分案或移動：沒有選平台判定類別（或值不認得）。"
+    },
+    "triage.severity_required": {
+      "message": "開新案件要選嚴重度。",
+      "description": "分案或移動：這家店的這個類別沒有進行中的案件，開新案件必須給嚴重度。"
+    },
+    "triage.target_required": {
+      "message": "請選擇加入的案件，或開新案件。",
+      "description": "分案或移動：請求沒有指定去處（加入進行中的案件或開新案件，剛好要選一個）。client 依 Report.triage_targets 組請求，正常不會出現；待文案輪核准（Will 2026-10-18 的核准清單不含這句）。"
     }
   }
 }

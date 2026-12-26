@@ -105,7 +105,7 @@
    "file": "backend/internal/platform/contentkind/contentkind.go",
    "old": "return []Kind{Post, Comment, ForumEntry, ChatMessage, ReviewReply, Product}",
    "new": "return []Kind{Post, Comment, ForumEntry, ChatMessage, ReviewReply}",
-   "test": "internal/modules/seller ^TestMeasureContentsHoldsOnlyTargets$",
+   "test": "internal/modules/moderation ^TestMeasureContentsHoldsOnlyTargets$",
    "why": "contentkind.Values 拿掉 Product：Valid 不再承認 PRODUCT，CreateMeasure 拒絕商品對象，OWNER_HELD 儲存測試要紅。"
   },
   {

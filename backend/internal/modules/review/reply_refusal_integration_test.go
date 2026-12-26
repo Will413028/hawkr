@@ -10,32 +10,41 @@ import (
 	"unicode"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
-	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-func (f *fixture) takeDownReply(t *testing.T, storeID int64, reviewID uuid.UUID) uuid.UUID {
+func (f *fixture) replyTakedown(t *testing.T, storeID int64, reviewID uuid.UUID) contentaction.Takedown {
 	t.Helper()
-	sellerModule, err := sellerfixture.NewModuleWithEvents(f.db, f.bus, f.clock)
-	if err != nil {
-		t.Fatal(err)
+	return contentaction.Takedown{
+		MeasureID: uuid.NewV7(), StoreID: storeID, AccountID: f.store(t, storeID).AccountID, PrimaryCategory: policy.Spam, OccurredAt: f.clock(),
+		Contents: []contentkind.ContentRef{{Kind: contentkind.ReviewReply, ID: reviewID}}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
 	}
-	res, err := sellerModule.CreateMeasure(context.Background(), seller.CreateMeasureInput{
-		AdminID: 9, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "下架", Note: "測試處置",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: "REVIEW_REPLY", ID: reviewID}}}},
+}
+
+func (f *fixture) applyTakedown(takedown contentaction.Takedown) (map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef, error) {
+	var frozen map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef
+	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
+		var err error
+		frozen, err = f.module.ApplyTakedown(ctx, takedown)
+		return err
 	})
+	return frozen, err
+}
+
+func (f *fixture) takeDownReply(t *testing.T, storeID int64, reviewID uuid.UUID) contentaction.Release {
+	t.Helper()
+	takedown := f.replyTakedown(t, storeID, reviewID)
+	frozen, err := f.applyTakedown(takedown)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return res.Measure.ID
+	return contentaction.Release{MeasureID: takedown.MeasureID, Contents: takedown.Contents, EvidenceSnapshots: frozen}
 }
 
 func TestReplyRefusalIsDiagnosedAuthorInactiveThenHiddenThenReplyTakenDown(t *testing.T) {
@@ -135,20 +144,11 @@ func TestReplyTakedownHidesTheReplyUntilItIsRevokedAndRejectsASecondOne(t *testi
 		}
 		return got.Reply != nil
 	}
-	sellerModule, err := sellerfixture.NewModuleWithEvents(f.db, f.bus, f.clock)
-	if err != nil {
-		t.Fatal(err)
-	}
-	measureID := f.takeDownReply(t, storeID, r.ID)
+	release := f.takeDownReply(t, storeID, r.ID)
 	if replied() {
 		t.Fatal("下架中的回覆仍然可見")
 	}
-	err = f.db.InTx(ctx, func(ctx context.Context) error {
-		return events.Publish(ctx, f.bus, seller.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: storeID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
-			Contents: []contentkind.ContentRef{{Kind: "REVIEW_REPLY", ID: r.ID}}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
-		})
-	})
+	_, err := f.applyTakedown(f.replyTakedown(t, storeID, r.ID))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Reason != apperr.ReasonContentTakedownActive {
 		t.Fatalf("同一回覆的第二個下架要回 CONTENT_TAKEDOWN_ACTIVE：%v", err)
@@ -156,11 +156,7 @@ func TestReplyTakedownHidesTheReplyUntilItIsRevokedAndRejectsASecondOne(t *testi
 	if n := f.scalar(t, "SELECT count(*) FROM review.content_takedowns"); n != 1 {
 		t.Fatalf("被拒絕的下架不能留下任何一列：%d", n)
 	}
-	current, err := sellerModule.CurrentMeasure(ctx, measureID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := sellerModule.RevokeMeasure(ctx, seller.RevokeMeasureInput{MeasureID: measureID, ExpectedVersion: current.Version, AdminID: 9, Reason: seller.RevokeAdminCorrection}); err != nil {
+	if err := f.db.InTx(ctx, func(ctx context.Context) error { return f.module.ReleaseTakedown(ctx, release) }); err != nil {
 		t.Fatal(err)
 	}
 	if !replied() {

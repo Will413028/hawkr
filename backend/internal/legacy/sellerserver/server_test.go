@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	pb "github.com/Will413028/hawkr/backend/internal/legacy/gen/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/twaddr"
@@ -14,8 +15,8 @@ func text(v string) *string { return &v }
 
 func TestLifecycleStatus(t *testing.T) {
 	ground := seller.RiskFraud
-	admin := []seller.EffectiveRestriction{{Kind: seller.RestrictionSuspended, Basis: seller.BasisRisk, RiskGround: &ground}}
-	governance := []seller.EffectiveRestriction{{Kind: seller.RestrictionSuspended, Basis: seller.BasisViolation}}
+	admin := []seller.EffectiveRestriction{{Kind: seller.RestrictionSuspended, Basis: moderation.BasisRisk, RiskGround: &ground}}
+	governance := []seller.EffectiveRestriction{{Kind: seller.RestrictionSuspended, Basis: moderation.BasisViolation}}
 	for _, tc := range []struct {
 		name string
 		s    seller.Store
@@ -81,7 +82,7 @@ func TestSellerMetaTruthTable(t *testing.T) {
 	}{
 		{"可曝光", active, true, true},
 		{"停權", with(func(s *seller.Store) {
-			s.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, Basis: seller.BasisRisk, RiskGround: &ground})
+			s.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, Basis: moderation.BasisRisk, RiskGround: &ground})
 		}), false, false},
 		{"等待刪除", with(func(s *seller.Store) { s.Status, s.Conditions.NotClosing = seller.Closing, false }), false, false},
 		{"已關閉", with(func(s *seller.Store) { s.Status, s.Conditions.Active = seller.Closed, false; s.LogoKey = nil }), false, false},

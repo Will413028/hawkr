@@ -13,12 +13,8 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/restock"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
-	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 func (f *productFixture) stocked(storeID, acct int64, title string, stock int32, active bool) (Product, uuid.UUID) {
@@ -594,22 +590,9 @@ func TestRestockDoesNotNotifyProductUnderTakedown(t *testing.T) {
 	p, sku := f.stocked(storeID, acct, "措施中的商品", 5, true)
 	f.arm(sku)
 
-	sellers, err := sellerfixture.NewModule(f.d, f.clock)
-	if err != nil {
-		t.Fatal(err)
-	}
-	measure, err := sellers.CreateMeasure(f.ct, seller.CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "商品下架", Note: "內部紀錄",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Counterfeit, Severity: seller.SeverityLow}},
-		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{
-			ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID},
-		}}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	measureID := uuid.NewV7()
 	if err := f.d.InTx(f.ct, func(ctx context.Context) error {
-		return f.m.product.ApplyTakedown(ctx, measure.Measure.ID, []uuid.UUID{p.ID})
+		return f.m.product.ApplyTakedown(ctx, measureID, []uuid.UUID{p.ID})
 	}); err != nil {
 		t.Fatal(err)
 	}

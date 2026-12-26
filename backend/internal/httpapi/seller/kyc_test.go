@@ -20,6 +20,7 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -34,18 +35,18 @@ type kycModule struct {
 	submit     model.SubmitKYCInput
 	submitErr  error
 	cancel     model.CancelKYCInput
-	listIn     model.AccountMeasureListInput
-	listOut    model.MeasurePage
+	listIn     moderation.AccountMeasureListInput
+	listOut    moderation.MeasurePage
 	getAccount int64
 	getID      uuid.UUID
-	measure    model.Measure
-	appealIn   model.SubmitAppealInput
-	remedyIn   model.RequestRemediationInput
+	measure    moderation.Measure
+	appealIn   moderation.SubmitAppealInput
+	remedyIn   moderation.RequestRemediationInput
 
-	inquiryListIn model.AccountInquiryListInput
-	inquiryPage   model.SellerInquiryPage
-	inquiry       model.SellerInquiry
-	replyIn       model.ReplyToInquiryInput
+	inquiryListIn moderation.AccountInquiryListInput
+	inquiryPage   moderation.SellerInquiryPage
+	inquiry       moderation.SellerInquiry
+	replyIn       moderation.ReplyToInquiryInput
 	replyErr      error
 }
 
@@ -69,37 +70,37 @@ func (m *kycModule) CancelKYC(_ context.Context, in model.CancelKYCInput) (model
 	return m.draftOut, nil
 }
 
-func (m *kycModule) AccountMeasures(_ context.Context, in model.AccountMeasureListInput) (model.MeasurePage, error) {
+func (m *kycModule) AccountMeasures(_ context.Context, in moderation.AccountMeasureListInput) (moderation.MeasurePage, error) {
 	m.listIn = in
 	return m.listOut, nil
 }
 
-func (m *kycModule) AccountMeasure(_ context.Context, accountID int64, id uuid.UUID) (model.Measure, error) {
+func (m *kycModule) AccountMeasure(_ context.Context, accountID int64, id uuid.UUID) (moderation.Measure, error) {
 	m.getAccount, m.getID = accountID, id
 	return m.measure, nil
 }
 
-func (m *kycModule) SubmitAppeal(_ context.Context, in model.SubmitAppealInput) (model.Measure, error) {
+func (m *kycModule) SubmitAppeal(_ context.Context, in moderation.SubmitAppealInput) (moderation.Measure, error) {
 	m.appealIn = in
 	return m.measure, nil
 }
 
-func (m *kycModule) RequestRemediation(_ context.Context, in model.RequestRemediationInput) (model.Measure, error) {
+func (m *kycModule) RequestRemediation(_ context.Context, in moderation.RequestRemediationInput) (moderation.Measure, error) {
 	m.remedyIn = in
 	return m.measure, nil
 }
 
-func (m *kycModule) AccountInquiries(_ context.Context, in model.AccountInquiryListInput) (model.SellerInquiryPage, error) {
+func (m *kycModule) AccountInquiries(_ context.Context, in moderation.AccountInquiryListInput) (moderation.SellerInquiryPage, error) {
 	m.inquiryListIn = in
 	return m.inquiryPage, nil
 }
 
-func (m *kycModule) AccountInquiry(_ context.Context, accountID int64, id uuid.UUID) (model.SellerInquiry, error) {
+func (m *kycModule) AccountInquiry(_ context.Context, accountID int64, id uuid.UUID) (moderation.SellerInquiry, error) {
 	m.getAccount, m.getID = accountID, id
 	return m.inquiry, nil
 }
 
-func (m *kycModule) ReplyToInquiry(_ context.Context, in model.ReplyToInquiryInput) (model.SellerInquiry, error) {
+func (m *kycModule) ReplyToInquiry(_ context.Context, in moderation.ReplyToInquiryInput) (moderation.SellerInquiry, error) {
 	m.replyIn = in
 	return m.inquiry, m.replyErr
 }
@@ -475,15 +476,15 @@ func TestKYCAndGovernanceEnumsMatchTheModule(t *testing.T) {
 		"KYCStatus":                rpc.EnumMismatches[pb.KYCStatus](model.KYCStatusValues()),
 		"KYCField":                 rpc.EnumMismatches[pb.KYCField](fields),
 		"PolicyCategory":           rpc.EnumMismatches[commonpb.PolicyCategory](policy.Values()),
-		"ViolationSeverity":        rpc.EnumMismatches[pb.ViolationSeverity](model.SeverityValues()),
-		"ViolationStatus":          rpc.EnumMismatches[pb.ViolationStatus](model.ViolationStatusValues()),
-		"RevokeReason":             rpc.EnumMismatches[pb.RevokeReason](model.RevokeReasonValues()),
-		"MeasureKind":              rpc.EnumMismatches[pb.MeasureKind](model.MeasureKindValues()),
-		"MeasureBasis":             rpc.EnumMismatches[pb.MeasureBasis](model.BasisValues()),
+		"ViolationSeverity":        rpc.EnumMismatches[pb.ViolationSeverity](moderation.SeverityValues()),
+		"ViolationStatus":          rpc.EnumMismatches[pb.ViolationStatus](moderation.ViolationStatusValues()),
+		"RevokeReason":             rpc.EnumMismatches[pb.RevokeReason](moderation.RevokeReasonValues()),
+		"MeasureKind":              rpc.EnumMismatches[pb.MeasureKind](moderation.MeasureKindValues()),
+		"MeasureBasis":             rpc.EnumMismatches[pb.MeasureBasis](moderation.BasisValues()),
 		"RiskGround":               rpc.EnumMismatches[pb.RiskGround](model.RiskGroundValues()),
-		"MeasureState":             rpc.EnumMismatches[pb.MeasureState](model.MeasureStateValues()),
-		"MeasureRequestState":      rpc.EnumMismatches[pb.MeasureRequestState](model.RequestStateValues()),
-		"MeasureRequestCloseCause": rpc.EnumMismatches[pb.MeasureRequestCloseCause](model.RequestCloseCauseValues()),
+		"MeasureState":             rpc.EnumMismatches[pb.MeasureState](moderation.MeasureStateValues()),
+		"MeasureRequestState":      rpc.EnumMismatches[pb.MeasureRequestState](moderation.RequestStateValues()),
+		"MeasureRequestCloseCause": rpc.EnumMismatches[pb.MeasureRequestCloseCause](moderation.RequestCloseCauseValues()),
 	} {
 		if len(mismatches) > 0 {
 			t.Errorf("%s：%v", name, mismatches)

@@ -14,7 +14,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
@@ -110,21 +109,21 @@ func (r *repostScreen) count(sql string, args ...any) int {
 
 func (r *repostScreen) openReview(productID uuid.UUID) (reviewID uuid.UUID, version int64, snapshotID *uuid.UUID) {
 	r.t.Helper()
-	if err := r.d.Pool().QueryRow(context.Background(), `SELECT id, version, evidence_snapshot_id FROM seller.match_reviews WHERE content_kind = 'PRODUCT' AND content_id = $1 AND status = 'OPEN'`, productID).Scan(&reviewID, &version, &snapshotID); err != nil {
+	if err := r.d.Pool().QueryRow(context.Background(), `SELECT id, version, evidence_snapshot_id FROM moderation.match_reviews WHERE content_kind = 'PRODUCT' AND content_id = $1 AND status = 'OPEN'`, productID).Scan(&reviewID, &version, &snapshotID); err != nil {
 		r.t.Fatalf("讀 OPEN 待審：%v", err)
 	}
 	return reviewID, version, snapshotID
 }
 
-func (r *repostScreen) resolve(reviewID uuid.UUID, version int64, decision seller.MatchReviewDecision) {
+func (r *repostScreen) resolve(reviewID uuid.UUID, version int64, decision moderation.MatchReviewDecision) {
 	r.t.Helper()
-	in := seller.ResolveMatchReviewInput{
+	in := moderation.ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: decision,
 	}
-	if decision == seller.MatchReviewConfirm {
+	if decision == moderation.MatchReviewConfirm {
 		in.Category = policy.Counterfeit
 	}
-	if _, err := r.seller.ResolveMatchReview(context.Background(), in); err != nil {
+	if _, err := r.moderation.ResolveMatchReview(context.Background(), in); err != nil {
 		r.t.Fatal(err)
 	}
 }
@@ -135,12 +134,12 @@ func TestScreenHighConfidenceRepostIsTakenDownAutomatically(t *testing.T) {
 	p := r.repost(r.near(4))
 	r.expectBuyerVisibility(r.ownProduct(p.ID), true, "篩選前")
 	r.screen(p.ID)
-	if got := r.count(`SELECT count(*) FROM seller.measure_contents c JOIN seller.measures m ON m.id = c.measure_id WHERE c.content_kind = 'PRODUCT' AND c.content_id = $1 AND m.status = 'ENFORCED' AND m.derivation = 'CONTENT_MATCH'`, p.ID); got != 1 {
+	if got := r.count(`SELECT count(*) FROM moderation.measure_contents c JOIN moderation.measures m ON m.id = c.measure_id WHERE c.content_kind = 'PRODUCT' AND c.content_id = $1 AND m.status = 'ENFORCED' AND m.derivation = 'CONTENT_MATCH'`, p.ID); got != 1 {
 		t.Fatalf("高信心重刊的自動下架措施數 = %d，預期 1", got)
 	}
 	r.expectBuyerVisibility(r.ownProduct(p.ID), false, "高信心自動下架後")
 	r.screen(p.ID)
-	if got := r.count(`SELECT count(*) FROM seller.match_reviews WHERE content_kind = 'PRODUCT' AND content_id = $1`, p.ID); got != 1 {
+	if got := r.count(`SELECT count(*) FROM moderation.match_reviews WHERE content_kind = 'PRODUCT' AND content_id = $1`, p.ID); got != 1 {
 		t.Fatalf("重跑篩選又開了待審：%d", got)
 	}
 }
@@ -173,7 +172,7 @@ func TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesProduct(t *tes
 		t.Fatalf("待審中再上架 err = %v，預期 ErrMatchReviewPending", err)
 	}
 
-	r.resolve(reviewID, version, seller.MatchReviewRelease)
+	r.resolve(reviewID, version, moderation.MatchReviewRelease)
 	if got := r.count(`SELECT count(*) FROM preservation.holds WHERE holder_kind = 'MATCH_REVIEW' AND holder_id = $1`, reviewID); got != 0 {
 		t.Fatalf("放行後仍保全 %d 筆", got)
 	}
@@ -203,10 +202,10 @@ func TestConfirmingReviewRegistersFrozenPDQEvenAfterImageChangeOrDeletion(t *tes
 			r.screen(p.ID)
 			reviewID, version, snapshotID := r.openReview(p.ID)
 			mutate(r, p)
-			r.resolve(reviewID, version, seller.MatchReviewConfirm)
+			r.resolve(reviewID, version, moderation.MatchReviewConfirm)
 			var measureID uuid.UUID
 			var evidence *uuid.UUID
-			if err := r.d.Pool().QueryRow(context.Background(), `SELECT c.measure_id, c.evidence_snapshot_id FROM seller.measure_contents c JOIN seller.measures m ON m.id = c.measure_id WHERE c.content_kind = 'PRODUCT' AND c.content_id = $1 AND m.status = 'ENFORCED'`, p.ID).Scan(&measureID, &evidence); err != nil {
+			if err := r.d.Pool().QueryRow(context.Background(), `SELECT c.measure_id, c.evidence_snapshot_id FROM moderation.measure_contents c JOIN moderation.measures m ON m.id = c.measure_id WHERE c.content_kind = 'PRODUCT' AND c.content_id = $1 AND m.status = 'ENFORCED'`, p.ID).Scan(&measureID, &evidence); err != nil {
 				t.Fatalf("確認後讀措施：%v", err)
 			}
 			if evidence == nil || *evidence != *snapshotID {
@@ -251,7 +250,7 @@ func TestScreenSkipsDraftAndDeletedProducts(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.screen(deleted.ID)
-	if got := r.count(`SELECT count(*) FROM seller.match_reviews WHERE content_id = ANY($1)`, []uuid.UUID{p.ID, deleted.ID}); got != 0 {
+	if got := r.count(`SELECT count(*) FROM moderation.match_reviews WHERE content_id = ANY($1)`, []uuid.UUID{p.ID, deleted.ID}); got != 0 {
 		t.Fatalf("草稿或已刪商品被篩選出 %d 筆待審", got)
 	}
 }
@@ -289,7 +288,7 @@ func TestReleasedReviewRescreensOnlyContentEditedWhileHidden(t *testing.T) {
 	r.screen(unchanged.ID)
 	reviewID, version, _ := r.openReview(unchanged.ID)
 	_, marker := repostJobs(t, r.d, unchanged.ID, 0)
-	r.resolve(reviewID, version, seller.MatchReviewRelease)
+	r.resolve(reviewID, version, moderation.MatchReviewRelease)
 	r.exec(`UPDATE catalog.evidence_snapshots SET created_at = created_at - interval '48 hours' WHERE product_id = $1`, unchanged.ID)
 	if _, err := r.catalog.RunEvidenceCleanup(context.Background()); err != nil {
 		t.Fatal(err)
@@ -309,7 +308,7 @@ func TestReleasedReviewRescreensOnlyContentEditedWhileHidden(t *testing.T) {
 	reviewID, version, _ = r.openReview(edited.ID)
 	r.rename(edited.ID, r.source.Title+"！")
 	_, marker = repostJobs(t, r.d, edited.ID, 0)
-	r.resolve(reviewID, version, seller.MatchReviewRelease)
+	r.resolve(reviewID, version, moderation.MatchReviewRelease)
 	queued, _ := repostJobs(t, r.d, edited.ID, marker)
 	if len(queued) != 1 {
 		t.Fatalf("放行應排一個比對工作：%+v", queued)
@@ -327,7 +326,7 @@ func TestReleasedHighConfidenceReviewDoesNotRescreenUnchangedContent(t *testing.
 	r.screen(p.ID)
 	reviewID, version, _ := r.openReview(p.ID)
 	_, marker := repostJobs(t, r.d, p.ID, 0)
-	r.resolve(reviewID, version, seller.MatchReviewRelease)
+	r.resolve(reviewID, version, moderation.MatchReviewRelease)
 	if queued, _ := repostJobs(t, r.d, p.ID, marker); len(queued) != 0 {
 		t.Fatalf("內容沒改的高信心放行排了比對工作：%+v", queued)
 	}
@@ -426,7 +425,7 @@ func TestRepostFromARevokedSourceLeavesNoProductSnapshotOrReview(t *testing.T) {
 	t.Parallel()
 	r := newRepostScreen(t)
 	p := r.repost(r.near(24))
-	r.exec(`UPDATE seller.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = 7 WHERE store_id = $1`, r.storeID)
+	r.exec(`UPDATE moderation.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = 7 WHERE store_id = $1`, r.storeID)
 	r.screen(p.ID)
 	if r.reviews(p.ID) != 0 || r.snapshots(p.ID) != 0 {
 		t.Fatalf("來源已撤銷仍留下待審 %d、快照 %d", r.reviews(p.ID), r.snapshots(p.ID))
@@ -437,7 +436,7 @@ func TestRepostFromARevokedSourceNeverFreezesEvidence(t *testing.T) {
 	t.Parallel()
 	r := newRepostScreen(t)
 	p := r.repost(r.near(24))
-	r.exec(`UPDATE seller.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = 7 WHERE store_id = $1`, r.storeID)
+	r.exec(`UPDATE moderation.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = 7 WHERE store_id = $1`, r.storeID)
 	r.exec(`CREATE FUNCTION public.refuse_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'evidence was frozen for a revoked source'; END $$`)
 	r.exec(`CREATE TRIGGER refuse_snapshot BEFORE INSERT ON catalog.evidence_snapshots FOR EACH ROW EXECUTE FUNCTION public.refuse_snapshot()`)
 	r.screen(p.ID)
@@ -447,13 +446,13 @@ func (r *repostScreen) matchReviewHolds(reviewID uuid.UUID) int {
 	return r.count(`SELECT count(*) FROM preservation.holds WHERE owner_module = 'catalog' AND holder_kind = 'MATCH_REVIEW' AND holder_id = $1`, reviewID)
 }
 
-func (r *repostScreen) enforcedTakedown(productID uuid.UUID) seller.Measure {
+func (r *repostScreen) enforcedTakedown(productID uuid.UUID) moderation.Measure {
 	r.t.Helper()
 	var id uuid.UUID
-	if err := r.d.Pool().QueryRow(context.Background(), `SELECT m.id FROM seller.measures m JOIN seller.measure_contents c ON c.measure_id = m.id WHERE c.content_kind = 'PRODUCT' AND c.content_id = $1 AND m.status = 'ENFORCED'`, productID).Scan(&id); err != nil {
+	if err := r.d.Pool().QueryRow(context.Background(), `SELECT m.id FROM moderation.measures m JOIN moderation.measure_contents c ON c.measure_id = m.id WHERE c.content_kind = 'PRODUCT' AND c.content_id = $1 AND m.status = 'ENFORCED'`, productID).Scan(&id); err != nil {
 		r.t.Fatal(err)
 	}
-	m, err := r.seller.CurrentMeasure(context.Background(), id)
+	m, err := r.moderation.CurrentMeasure(context.Background(), id)
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -464,10 +463,10 @@ func TestHighConfidenceReviewHoldEndsWithTheReview(t *testing.T) {
 	t.Parallel()
 	for name, end := range map[string]func(r *repostScreen, reviewID uuid.UUID, version int64){
 		"確認": func(r *repostScreen, reviewID uuid.UUID, version int64) {
-			r.resolve(reviewID, version, seller.MatchReviewConfirm)
+			r.resolve(reviewID, version, moderation.MatchReviewConfirm)
 		},
 		"放行": func(r *repostScreen, reviewID uuid.UUID, version int64) {
-			r.resolve(reviewID, version, seller.MatchReviewRelease)
+			r.resolve(reviewID, version, moderation.MatchReviewRelease)
 		},
 		"撤銷來源而作廢": func(r *repostScreen, _ uuid.UUID, _ int64) {
 			r.revoke(r.enforcedTakedown(r.source.ID))
@@ -483,7 +482,7 @@ func TestHighConfidenceReviewHoldEndsWithTheReview(t *testing.T) {
 				t.Fatalf("高信心待審進行中的 MATCH_REVIEW 保全 = %d，預期 1", got)
 			}
 			end(r, reviewID, version)
-			if got := r.count(`SELECT count(*) FROM seller.match_reviews WHERE id = $1 AND status = 'OPEN'`, reviewID); got != 0 {
+			if got := r.count(`SELECT count(*) FROM moderation.match_reviews WHERE id = $1 AND status = 'OPEN'`, reviewID); got != 0 {
 				t.Fatalf("待審沒有結束：%d", got)
 			}
 			if got := r.matchReviewHolds(reviewID); got != 0 {
@@ -502,7 +501,7 @@ func TestReopenedProductReviewHoldsItsEvidenceUntilItCloses(t *testing.T) {
 	child := r.repost(r.near(32))
 	r.screen(child.ID)
 	reviewID, version, _ := r.openReview(child.ID)
-	r.resolve(reviewID, version, seller.MatchReviewConfirm)
+	r.resolve(reviewID, version, moderation.MatchReviewConfirm)
 	if got := r.matchReviewHolds(reviewID); got != 0 {
 		t.Fatalf("確認後仍保全 %d 筆", got)
 	}
@@ -543,7 +542,7 @@ func TestRevokingTheSourceReopensAReviewOnlyWhileItsStoreIsNotRetired(t *testing
 			if snapshotID == nil {
 				t.Fatal("待審沒有凍結證據快照")
 			}
-			r.resolve(reviewID, version, seller.MatchReviewConfirm)
+			r.resolve(reviewID, version, moderation.MatchReviewConfirm)
 			childMeasure := r.enforcedTakedown(child.ID)
 			r.closeStore()
 			if retired {
@@ -569,13 +568,13 @@ func TestRevokingTheSourceReopensAReviewOnlyWhileItsStoreIsNotRetired(t *testing
 			if retired {
 				status, holds = "CONFIRMED", 0
 			}
-			if got := r.count(`SELECT count(*) FROM seller.match_reviews WHERE id = $1 AND status = $2`, reviewID, status); got != 1 {
+			if got := r.count(`SELECT count(*) FROM moderation.match_reviews WHERE id = $1 AND status = $2`, reviewID, status); got != 1 {
 				t.Fatalf("待審狀態不是 %s：%d", status, got)
 			}
 			if got := r.matchReviewHolds(reviewID); got != holds {
 				t.Fatalf("MATCH_REVIEW 保全 = %d，預期 %d", got, holds)
 			}
-			if got := r.count(`SELECT count(*) FROM seller.measures WHERE id = $1 AND status = 'ENFORCED'`, childMeasure.ID); got != 1 {
+			if got := r.count(`SELECT count(*) FROM moderation.measures WHERE id = $1 AND status = 'ENFORCED'`, childMeasure.ID); got != 1 {
 				t.Fatalf("待審自己的下架不該改變：%d", got)
 			}
 		})
@@ -590,7 +589,7 @@ func (r *repostScreen) run(args moderation.RepostArgs) {
 }
 
 func (r *repostScreen) reviews(id uuid.UUID) int {
-	return r.count(`SELECT count(*) FROM seller.match_reviews WHERE content_id = $1`, id)
+	return r.count(`SELECT count(*) FROM moderation.match_reviews WHERE content_id = $1`, id)
 }
 
 func (r *repostScreen) snapshots(id uuid.UUID) int {
@@ -601,11 +600,11 @@ func TestScreenThatOpensNoReviewLeavesNoSnapshot(t *testing.T) {
 	t.Parallel()
 	r := newRepostScreen(t)
 	p := r.repost(r.near(24))
-	r.exec(`INSERT INTO seller.match_reviews (id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, opened_at, due_at, created_at, updated_at)
+	r.exec(`INSERT INTO moderation.match_reviews (id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, opened_at, due_at, created_at, updated_at)
 		SELECT uuidv7(), uuidv7(), $1, $2, m.id, 'PRODUCT', $3, $4::timestamptz, $4::timestamptz + interval '2 days', $4::timestamptz, $4::timestamptz
-		FROM seller.measures m WHERE m.store_id = $1 ORDER BY m.created_at LIMIT 1`, r.storeID, r.accountID, p.ID, r.now)
+		FROM moderation.measures m WHERE m.store_id = $1 ORDER BY m.created_at LIMIT 1`, r.storeID, r.accountID, p.ID, r.now)
 	r.screen(p.ID)
-	if got := r.count(`SELECT count(*) FROM seller.match_reviews WHERE content_id = $1`, p.ID); got != 1 {
+	if got := r.count(`SELECT count(*) FROM moderation.match_reviews WHERE content_id = $1`, p.ID); got != 1 {
 		t.Fatalf("已有待審時篩選又開了待審：%d", got)
 	}
 	if got := r.count(`SELECT count(*) FROM catalog.evidence_snapshots WHERE product_id = $1`, p.ID); got != 0 {

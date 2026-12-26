@@ -2,7 +2,6 @@ package model
 
 import (
 	"net/url"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -21,39 +20,6 @@ func Text(value string) *string {
 		return nil
 	}
 	return &value
-}
-
-func Required(value string, limit int, field string, invalid func(limit int) uitext.Message) (string, error) {
-	value = trimtext.Trim(value)
-	if n := utf8.RuneCountInString(value); n == 0 || n > limit {
-		return "", apperr.ForUser(apperr.KindInvalidInput, invalid(limit)).On(field)
-	}
-	return value, nil
-}
-
-func Optional(value string, limit int, field string, tooLong func(limit int) uitext.Message) (*string, error) {
-	text := Text(value)
-	if text != nil && utf8.RuneCountInString(*text) > limit {
-		return nil, apperr.ForUser(apperr.KindInvalidInput, tooLong(limit)).On(field)
-	}
-	return text, nil
-}
-
-func OneOf[T ~string](value T, values []T, field string, invalid *apperr.Error) error {
-	if !slices.Contains(values, value) {
-		return invalid.On(field)
-	}
-	return nil
-}
-
-const NoteBodyMaxRunes = 2000
-
-func NoteBody(body, field string) (string, error) {
-	trimmed := trimtext.Trim(body)
-	if n := utf8.RuneCountInString(trimmed); n == 0 || n > NoteBodyMaxRunes {
-		return "", apperr.ForUser(apperr.KindInvalidInput, text.NoteBodyLength()).On(field)
-	}
-	return trimmed, nil
 }
 
 func Deref(s *string) string {

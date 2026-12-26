@@ -40,6 +40,7 @@ type Config struct {
 
 type Modules struct {
 	Buyer        *buyer.Module
+	Catalog      *catalog.Module
 	Seller       *seller.Module
 	SellerReader *seller.Reader
 	Social       *social.Module
@@ -86,6 +87,7 @@ func New(c Config) (Modules, error) {
 	orders := ordering.NewReader(c.DB, c.Now)
 	return Modules{
 		Buyer:        buyers,
+		Catalog:      products,
 		Seller:       sellers,
 		SellerReader: seller.NewReader(c.DB, c.Now),
 		Social:       social.New(social.Deps{DB: c.DB, Events: c.Events, Media: media, ContentMatch: matches, Jobs: c.Jobs, Buyers: buyers, Sellers: sellers, Catalog: products, NewID: uuid.NewV7, Now: c.Now, Logger: c.Logger}),

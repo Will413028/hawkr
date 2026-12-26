@@ -6,11 +6,14 @@ import (
 	"context"
 	"regexp"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -36,6 +39,34 @@ func TestChecksMatchGo(t *testing.T) {
 		{"cases", "cases_decision_category_check", stringsOf(policy.Assessable())},
 		{"cases", "cases_decision_action_check", stringsOf(model.Actions())},
 		{"reports", "reports_category_check", stringsOf(policy.CommunityReporterSelectable())},
+		{"measures", "measures_kind_check", stringsOf(MeasureKindValues())},
+		{"measures", "measures_basis_value_check", stringsOf(BasisValues())},
+		{"measures", "measures_risk_ground_check", stringsOf(seller.RiskGroundValues())},
+		{"measures", "measures_status_check", stringsOf(sanction.MeasureStatusValues())},
+		{"measures", "measures_revoked_reason_check", stringsOf(RevokeReasonValues())},
+		{"measures", "measures_termination_ground_check", stringsOf(TerminationGroundValues())},
+		{"measures", "measures_system_cause_check", stringsOf(MeasureCreatorSystemCauseValues())},
+		{"measure_revisions", "measure_revisions_system_cause_check", stringsOf(MeasureRevisionSystemCauseValues())},
+		{"measure_requests", "measure_requests_kind_check", stringsOf(RequestKindValues())},
+		{"measure_requests", "measure_requests_state_check", stringsOf(RequestStateValues())},
+		{"measure_requests", "measure_requests_close_cause_check", stringsOf(RequestCloseCauseValues())},
+		{"match_reviews", "match_reviews_status_check", stringsOf(MatchReviewStatusValues())},
+		{"match_reviews", "match_reviews_admin_check", stringsOf(MeasureSystemCauseValues())},
+		{"store_reports", "store_reports_category_check", stringsOf(policy.ReporterSelectable())},
+		{"store_reports", "store_reports_outcome_check", stringsOf(OutcomeValues())},
+		{"store_cases", "store_cases_category_check", stringsOf(policy.Assessable())},
+		{"store_cases", "store_cases_severity_check", stringsOf(SeverityValues())},
+		{"store_cases", "store_cases_close_check", append(stringsOf(CaseCloseReasonValues()), stringsOf(DecisionValues())...)},
+		{"case_inquiries", "case_inquiries_kind_check", stringsOf(InquiryKindValues())},
+		{"case_inquiries", "case_inquiries_reply_check", stringsOf(InquiryReplyChannelValues())},
+		{"case_inquiries", "case_inquiries_withdraw_check", stringsOf(InquiryWithdrawCauseValues())},
+		{"authority_orders", "authority_orders_kind_check", stringsOf(AuthorityOrderKindValues())},
+		{"authority_order_targets", "authority_order_targets_notice_check", stringsOf(AuthorityNoticeKindValues())},
+		{"authority_order_hold_extensions", "authority_order_hold_extensions_cause_check", stringsOf(HoldExtensionCauseValues())},
+		{"violations", "violations_category_check", stringsOf(policy.Assessable())},
+		{"violations", "violations_severity_check", stringsOf(SeverityValues())},
+		{"violations", "violations_status_check", stringsOf(ViolationStatusValues())},
+		{"violations", "violations_revoked_reason_check", stringsOf(RevokeReasonValues())},
 	} {
 		for _, v := range tt.values {
 			if !upperSnake.MatchString(v) {
@@ -53,6 +84,30 @@ func TestChecksMatchGo(t *testing.T) {
 		slices.Sort(want)
 		if !slices.Equal(actual, want) {
 			t.Errorf("%s：DB %v，Go %v", tt.name, actual, want)
+		}
+	}
+	for _, tt := range []struct {
+		table, name, column string
+		lower, upper        int
+	}{
+		{"report_evidence", "report_evidence_position_check", "position", 0, MaxEvidence - 1},
+		{"report_evidence", "report_evidence_submission_check", "submission_seq", 0, MaxSupplements},
+		{"report_supplements", "report_supplements_seq_check", "seq", 1, MaxSupplements},
+		{"case_inquiry_reply_evidence", "case_inquiry_reply_evidence_position_check", "position", 0, MaxEvidence - 1},
+	} {
+		var def string
+		must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid=$1::regclass AND conname=$2", "moderation."+tt.table, tt.name).Scan(&def))
+		bound := func(op string) int {
+			m := regexp.MustCompile(`"?` + tt.column + `"? ` + op + ` (\d+)\b`).FindStringSubmatch(def)
+			if m == nil {
+				t.Fatalf("%s：%s 沒有 %s %s 的界限：%s", tt.table, tt.name, tt.column, op, def)
+			}
+			n, err := strconv.Atoi(m[1])
+			must(t, err)
+			return n
+		}
+		if lower, upper := bound(">="), bound("<="); lower != tt.lower || upper != tt.upper {
+			t.Errorf("%s：DB 的界限是 [%d, %d]，Go 是 [%d, %d]：%s", tt.name, lower, upper, tt.lower, tt.upper, def)
 		}
 	}
 }

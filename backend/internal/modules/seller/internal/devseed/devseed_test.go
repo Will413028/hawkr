@@ -23,11 +23,11 @@ func TestEverySellerTableHasASeedDecision(t *testing.T) {
 	for _, m := range regexp.MustCompile(`(?m)^CREATE TABLE seller\.(\w+)`).FindAllStringSubmatch(string(schema), -1) {
 		tables = append(tables, m[1])
 	}
-	if len(tables) < 20 {
+	if len(tables) < 16 {
 		t.Fatalf("只解析出 %d 張表，schema.sql 的格式變了？", len(tables))
 	}
 	cleared := map[string]bool{}
-	for _, stmt := range clearChildrenSQL {
+	for _, stmt := range slices.Concat(clearChildrenSQL, clearMeasureRestrictionsSQL) {
 		m := regexp.MustCompile(`^DELETE FROM seller\.(\w+) WHERE `).FindStringSubmatch(stmt)
 		if m == nil {
 			t.Fatalf("clearChildrenSQL 的語句不是對 seller 表的 DELETE：%s", stmt)
@@ -66,7 +66,7 @@ func TestDevSeedHasNoMeasureSQLOfItsOwn(t *testing.T) {
 
 func TestCheckRefusesAStoreOwnerOutsideTheSeedAccounts(t *testing.T) {
 	st := Store{StoreID: 1009, StoreCode: 9, AccountID: 9, Name: "n", Address: postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050"}, LogoKey: "k", LogoAssetID: uuid.MustParse("0192a000-0000-7000-8000-00000000000a")}
-	err := check(context.Background(), nil, []Store{st}, []int64{4, 2001}, time.Now())
+	err := check(context.Background(), nil, []Store{st}, []int64{4, 2001}, time.Now(), Sanctions{})
 	if err == nil || !strings.Contains(err.Error(), "不在種子帳號清單內") {
 		t.Fatalf("擁有者不在種子帳號清單內時應該回錯誤，got %v", err)
 	}

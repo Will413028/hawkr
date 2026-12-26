@@ -12,14 +12,13 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
 const (
-	fpShared = "fp_shared_bank_0001"
-	fpOther  = "fp_other_bank_0002"
+	fpShared = sellerfixture.FingerprintShared
+	fpOther  = sellerfixture.FingerprintOther
 )
 
 func (f *fixture) approvedWithFingerprints(t *testing.T, fingerprints ...string) (int64, Store) {
@@ -34,36 +33,7 @@ func (f *fixture) approvedWithFingerprints(t *testing.T, fingerprints ...string)
 
 func (f *fixture) fingerprintRows(t *testing.T, storeID int64) int64 {
 	t.Helper()
-	return f.count(t, "SELECT count(*) FROM seller.account_identity_hashes WHERE source_store_id = $1 AND field = 'BANK_FINGERPRINT'", storeID)
-}
-
-func TestSharedProviderBankFingerprintIsListedButNeverTerminates(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	accountS, sS := f.approvedWithFingerprints(t, fpShared)
-	accountO, sO := f.approvedWithFingerprints(t, fpShared)
-	accountN, _ := f.approvedWithFingerprints(t, fpOther)
-	source := f.terminate(t, sS.StoreID, GroundFraud)
-	byAccount := map[int64]LinkedAccount{}
-	for _, l := range f.measureOf(t, source.ID).LinkedAccounts {
-		byAccount[l.AccountID] = l
-	}
-	if len(byAccount) != 1 {
-		t.Fatalf("只有共用 fingerprint 的 O 命中（N 的 fingerprint 不同）：%+v", byAccount)
-	}
-	if o := byAccount[accountO]; o.Matched != LinkedBankAccount || o.CanCreateLinkedTermination || o.TerminationEffect != nil || o.StoreID != sO.StoreID {
-		t.Fatalf("fingerprint 命中只列出：%+v", o)
-	}
-	src := source.ID
-	if _, err := f.createTermination(sO.StoreID, GroundLinkedAccount, func(in *CreateMeasureInput) { in.Termination.SourceMeasureID = &src }); apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Fatalf("只命中 fingerprint 不能建立關聯終止：%v", err)
-	}
-	for _, a := range []int64{accountO, accountN} {
-		if n := f.count(t, "SELECT count(*) FROM seller.measures WHERE account_id = $1", a); n != 0 {
-			t.Fatalf("命中不自動建立任何措施：帳號 %d 有 %d 筆", a, n)
-		}
-	}
-	_ = accountS
+	return sellerfixture.FingerprintRows(t, f.db, storeID)
 }
 
 func TestBankFingerprintRowsAreIdempotentKeptAndNeverPlaintext(t *testing.T) {
@@ -203,10 +173,10 @@ func TestMeasureIdentityMatchesUsesTheHashIndexes(t *testing.T) {
 	}))
 	f.seedHistory(t, 3000, 0, 6000, 6000, 0, 0)
 	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.measure_identities (restriction_id, kind, key_id, hash)
-		SELECT r.id, k.kind, 'test1', decode(md5(m.id::text || k.kind) || md5(k.kind || m.id::text), 'hex')
-		FROM seller.measures m JOIN seller.restrictions r ON r.source_id = m.id::text, (VALUES ('TAX_ID'), ('BANK_ACCOUNT')) k(kind) WHERE m.created_by_admin_id = 1`)
+		SELECT r.id, k.kind, 'test1', decode(md5(r.source_id || k.kind) || md5(k.kind || r.source_id), 'hex')
+		FROM seller.restrictions r JOIN generate_series(1, 12000) g ON r.source_id = md5('m' || g)::uuid::text, (VALUES ('TAX_ID'), ('BANK_ACCOUNT')) k(kind)`)
 	must(t, err)
-	for _, table := range []string{"stores", "account_identity_hashes", "measures", "restrictions", "measure_identities"} {
+	for _, table := range []string{"stores", "account_identity_hashes", "restrictions", "measure_identities"} {
 		_, err := f.db.Conn(ctx).Exec(ctx, "ANALYZE seller."+table)
 		must(t, err)
 	}

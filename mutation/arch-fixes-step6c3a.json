@@ -147,10 +147,10 @@
   {
    "id": "order-registration-forgets-erased-accounts",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/governance/authority.go",
+   "file": "backend/internal/modules/moderation/internal/governance/authority.go",
    "old": "if account.Erasable {",
    "new": "if account.Erasable && false {",
-   "test": "internal/modules/seller ^TestAuthorityOrderRecordsAccountsAlreadyErasableAtRegistration$",
+   "test": "internal/modules/moderation ^TestAuthorityOrderRecordsAccountsAlreadyErasableAtRegistration$",
    "why": "登記時不記已清除"
   },
   {

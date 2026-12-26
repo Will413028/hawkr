@@ -147,16 +147,16 @@
     {
       "id": "default-cancel-misses-a-ground",
       "stack": "go",
-      "file": "backend/internal/modules/seller/internal/model/measure.go",
-      "old": "GroundFoodSafetyIncident, GroundPlatformSecurity, GroundLicenseRevoked}",
-      "new": "GroundFoodSafetyIncident, GroundPlatformSecurity}",
-      "test": "internal/modules/seller/internal/model ^TestCancelsUnshippedOrdersByDefaultDependsOnTheGround$",
+      "file": "backend/internal/modules/moderation/internal/sanction/measure.go",
+      "old": "seller.GroundPlatformSecurity, seller.GroundLicenseRevoked}",
+      "new": "seller.GroundPlatformSecurity}",
+      "test": "internal/modules/moderation/internal/sanction ^TestCancelsUnshippedOrdersByDefaultDependsOnTheGround$",
       "why": "預設理由少一個"
     },
     {
       "id": "cancel-choice-not-carried-to-closing",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/measure/termination.go",
+      "file": "backend/internal/modules/moderation/internal/measure/termination.go",
       "old": "m.ID, m.CancelUnshippedOrders)",
       "new": "m.ID, m.CancelUnshippedOrders && false)",
       "test": "internal/modules/seller ^TestTheTerminationsCancelChoiceTravelsWithItsClosingReason$/^fraud$",

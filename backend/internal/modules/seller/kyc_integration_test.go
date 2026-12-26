@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 	"io"
 	"log/slog"
 	"reflect"
@@ -19,6 +18,8 @@ import (
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/partyfixture"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -36,51 +37,36 @@ import (
 )
 
 const (
-	taxIDOne = "33330333"
-	taxIDTwo = "04595257"
+	taxIDOne = sellerfixture.TaxIDOne
+	taxIDTwo = sellerfixture.TaxIDTwo
 )
 
 func individual() *KYCSellerType { return ptr(KYCIndividual) }
 
-func kycDraft(accountID int64) KYCDraftInput {
-	return KYCDraftInput{AccountID: accountID, SellerType: individual(), ProductType: ptr("蔬果")}
-}
+func kycDraft(accountID int64) KYCDraftInput { return sellerfixture.KYCDraft(accountID) }
 
 func companyDraft(accountID int64, taxID string) KYCDraftInput {
-	return KYCDraftInput{
-		AccountID: accountID, SellerType: ptr(KYCCompany), CompanyName: ptr("範例小農有限公司"), TaxID: ptr(taxID), ProductType: ptr("蔬果"),
-	}
+	return sellerfixture.CompanyDraft(accountID, taxID)
 }
 
 func (f *fixture) savedDraft(t *testing.T, in KYCDraftInput) KYCApplication {
 	t.Helper()
-	a, err := f.module.SaveKYCDraft(context.Background(), in)
-	must(t, err)
-	return a
+	return sellerfixture.SaveDraft(t, f.module, in)
 }
 
 func (f *fixture) submitted(t *testing.T) (int64, Store, KYCApplication) {
 	t.Helper()
 	accountID, s := f.open(t)
-	d := f.savedDraft(t, kycDraft(accountID))
-	a, err := f.module.SubmitKYC(context.Background(), SubmitKYCInput{AcceptedAgreements: CurrentKYCAcceptances(), AccountID: accountID, ExpectedVersion: d.Version})
-	must(t, err)
-	return accountID, s, a
+	return accountID, s, sellerfixture.Submit(t, f.module, kycDraft(accountID))
 }
 
 func (f *fixture) submittedCompany(t *testing.T, taxID string) (int64, Store, KYCApplication) {
 	t.Helper()
 	accountID, s := f.open(t)
-	d := f.savedDraft(t, companyDraft(accountID, taxID))
-	a, err := f.module.SubmitKYC(context.Background(), SubmitKYCInput{AcceptedAgreements: CurrentKYCAcceptances(), AccountID: accountID, ExpectedVersion: d.Version})
-	must(t, err)
-	return accountID, s, a
+	return accountID, s, sellerfixture.Submit(t, f.module, companyDraft(accountID, taxID))
 }
 
-func approve(f *fixture, a KYCApplication) error {
-	_, err := f.module.ApproveKYC(context.Background(), ApproveKYCInput{ApplicationID: a.ID, ExpectedVersion: a.Version, AdminID: 9})
-	return err
-}
+func approve(f *fixture, a KYCApplication) error { return sellerfixture.Approve(f.module, a) }
 
 func TestKYCDraftSubmitApproveFlow(t *testing.T) {
 	t.Parallel()
@@ -498,7 +484,7 @@ func TestKYCLiftedOrExpiredSanctionNoLongerBlocksAndItsSnapshotIsDeleted(t *test
 	bAccount, bStore := f.open(t)
 	f.savedDraft(t, companyDraft(bAccount, taxIDTwo))
 	endsAt := f.now.Add(48 * time.Hour)
-	f.violate(t, bStore.StoreID, SeverityHigh, MeasureSuspension, &endsAt)
+	violation := f.violate(t, bStore.StoreID, &endsAt)
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities"); n != 1 {
 		t.Fatalf("違規的處分也要有快照（統編）：%d", n)
 	}
@@ -512,9 +498,7 @@ func TestKYCLiftedOrExpiredSanctionNoLongerBlocksAndItsSnapshotIsDeleted(t *test
 	if blockedSubmit(taxIDTwo) {
 		t.Fatal("處分到期之後不該再擋（不能等 job）")
 	}
-	var id uuid.UUID
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT id FROM seller.measures WHERE basis = 'VIOLATION'").Scan(&id))
-	must(t, f.module.ExpireMeasure(ctx, id, endsAt))
+	must(t, f.module.ExpireMeasure(ctx, violation.ID, endsAt))
 	if n := f.count(t, "SELECT count(*) FROM seller.measure_identities"); n != 0 {
 		t.Fatalf("到期 job 之後快照還在：%d", n)
 	}
@@ -530,7 +514,7 @@ func TestReconcileDeletesSnapshotsOfEndedSanctions(t *testing.T) {
 	must(t, err)
 	var storeID int64
 	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT store_id FROM seller.stores WHERE account_id=$1", accountID).Scan(&storeID))
-	f.insertEndedRisk(t, storeID, accountID, true)
+	f.insertEndedRisk(t, storeID)
 	if _, err := f.module.ReconcileSuspensions(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -976,13 +960,9 @@ func TestKYCSubmitAndCancelRecheckTheCapabilityInsideTheLock(t *testing.T) {
 			done := make(chan error, 1)
 			go func() { done <- tc.run(f, accountID, draft) }()
 			f.waitForLockWaiters(t, 1)
-			measureID := uuid.NewV7()
-			_, err = holder.Exec(ctx, `INSERT INTO seller.measures (id, account_id, store_id, kind, basis, risk_ground, review_by, statement_to_seller, current_revision, created_by_admin_id, created_at, updated_at, starts_at)
-				VALUES ($1, $2, $3, 'SUSPENSION', 'RISK', 'FRAUD', $4, 'x', 1, 7, $5, $5, $5)`, measureID, accountID, s.StoreID, f.now.Add(7*24*time.Hour), f.now)
+			_, err = holder.Exec(ctx, `INSERT INTO seller.restrictions (id, account_id, kind, source_kind, source_id, affects_identity, starts_at, basis, risk_ground)
+				VALUES (uuidv7(), $1, 'SUSPENDED', 'MEASURE', $2, TRUE, $3, 'RISK', 'FRAUD')`, accountID, uuid.NewV7().String(), f.now)
 			must(t, err)
-			_, err = holder.Exec(ctx, `INSERT INTO seller.measure_revisions (measure_id, revision, statement_to_seller, admin_id, created_at) VALUES ($1, 1, 'x', 7, $2)`, measureID, f.now)
-			must(t, err)
-			must(t, writeRestriction(ctx, holder, measureID))
 			must(t, holder.Commit(ctx))
 			if err := <-done; apperr.KindOf(err) != apperr.KindPermissionDenied {
 				t.Fatalf("鎖內沒有重新檢查能力：%v", err)
@@ -1315,14 +1295,14 @@ func TestKYCDocumentAccessIsRecordedBeforeTheBytesAreRead(t *testing.T) {
 	_, err = f.db.Conn(ctx).Exec(ctx, "ALTER TABLE seller.kyc_document_accesses DROP CONSTRAINT test_no_writes")
 	must(t, err)
 
-	f.media.setFailRead(errors.New("media down"))
+	f.media.SetFailRead(errors.New("media down"))
 	if err := read(sub, 0); err == nil {
 		t.Fatal("media 失敗要回錯誤")
 	}
 	if n := f.count(t, "SELECT count(*) FROM seller.kyc_document_accesses"); n != 1 || f.readSecureCalls() != 1 {
 		t.Fatalf("accesses=%d mediaCalls=%d", n, f.readSecureCalls())
 	}
-	f.media.setFailRead(nil)
+	f.media.SetFailRead(nil)
 	if err := read(sub, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -1491,11 +1471,11 @@ func TestKYCDocumentReadFailuresAreDistinguished(t *testing.T) {
 	if err := read(); !errors.Is(err, ErrFileMissing) {
 		t.Fatalf("media 說沒有：%v", err)
 	}
-	f.media.setFailRead(media.ErrNotSecure)
+	f.media.SetFailRead(media.ErrNotSecure)
 	if err := read(); !errors.Is(err, media.ErrNotSecure) || errors.Is(err, ErrFileMissing) || apperr.KindOf(err) == apperr.KindNotFound {
 		t.Fatalf("不是機敏資產：%v", err)
 	}
-	f.media.setFailRead(nil)
+	f.media.SetFailRead(nil)
 	if n := f.count(t, "SELECT count(*) FROM seller.kyc_document_accesses"); n != 3 {
 		t.Fatalf("三次嘗試都要有紀錄：%d", n)
 	}
@@ -1868,12 +1848,7 @@ func TestStoreNameAndDescriptionStayEditableWhileSubmittedAndAfterApproval(t *te
 
 func fileData(t *testing.T, c FileContent) []byte {
 	t.Helper()
-	defer func() { _ = c.Body.Close() }()
-	data, err := io.ReadAll(c.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return data
+	return sellerfixture.FileData(t, c)
 }
 
 func TestKYCDocumentRejectsAPublicTokenWithTheMediaVisibilityMismatch(t *testing.T) {

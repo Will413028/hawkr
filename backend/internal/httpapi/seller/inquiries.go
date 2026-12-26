@@ -10,7 +10,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 )
 
 var (
@@ -18,10 +18,10 @@ var (
 	inquiryReplyPaths = rpc.FieldPaths{"InquiryID": "inquiry_id", "Body": "body", "EvidenceTokens[]": "evidence_staged_tokens[]"}
 )
 
-func toSellerInquiry(i model.SellerInquiry) *pb.Inquiry {
+func toSellerInquiry(i moderation.SellerInquiry) *pb.Inquiry {
 	out := &pb.Inquiry{
 		Id: i.ID.String(), Kind: rpc.EnumToProto[pb.InquiryKind](i.Kind), Message: i.Message, CreateTime: timestamppb.New(i.CreatedAt),
-		State: rpc.EnumToProto[pb.InquiryState](i.State()), CanReply: i.CanReply, ReplyAttachmentMax: model.MaxEvidence,
+		State: rpc.EnumToProto[pb.InquiryState](i.State()), CanReply: i.CanReply, ReplyAttachmentMax: moderation.MaxEvidence,
 	}
 	if i.Open() {
 		out.ReplyDeadline = &commonpb.Deadline{StartTime: timestamppb.New(i.CreatedAt), DueTime: timestamppb.New(i.DueAt)}
@@ -46,12 +46,12 @@ func (h *App) ListMyInquiries(ctx context.Context, req *connect.Request[pb.ListM
 	msg := req.Msg
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyInquiriesProcedure, msg.GetState().String())
 	scope = rpc.PageScope(scope, p.ID)
-	after, err := rpc.ValidCursor[model.InquiryCursor](scope, msg.GetPageToken())
+	after, err := rpc.ValidCursor[moderation.InquiryCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	in := model.AccountInquiryListInput{AccountID: p.ID, PageSize: msg.GetPageSize(), After: after}
-	if state := rpc.EnumFromProto[model.InquiryState](msg.GetState()); state != "" {
+	in := moderation.AccountInquiryListInput{AccountID: p.ID, PageSize: msg.GetPageSize(), After: after}
+	if state := rpc.EnumFromProto[moderation.InquiryState](msg.GetState()); state != "" {
 		in.State = &state
 	}
 	page, err := h.m.AccountInquiries(ctx, in)
@@ -93,7 +93,7 @@ func (h *App) ReplyToInquiry(ctx context.Context, req *connect.Request[pb.ReplyT
 	if err != nil {
 		return nil, err
 	}
-	i, err := h.m.ReplyToInquiry(ctx, model.ReplyToInquiryInput{
+	i, err := h.m.ReplyToInquiry(ctx, moderation.ReplyToInquiryInput{
 		AccountID: p.ID, InquiryID: id, Body: req.Msg.GetBody(), EvidenceTokens: req.Msg.GetEvidenceStagedTokens(),
 	})
 	if err != nil {

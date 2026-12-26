@@ -32,6 +32,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -41,196 +42,196 @@ import (
 
 type governanceModule struct {
 	GovernanceModule
-	report             model.AdminReport
-	cases              model.AdminCase
-	measure            model.Measure
-	violation          model.Violation
-	reportList         model.ReportListInput
-	reportPage         model.AdminReportPage
-	caseList           model.CaseListInput
-	casePage           model.AdminCasePage
-	measureList        model.AdminMeasureListInput
-	violList           model.ViolationListInput
-	noteList           model.MeasureNoteListInput
-	caseNotes          model.CaseNoteListInput
-	notePage           model.NotePage
-	triage             model.TriageReportInput
-	resolve            model.ResolveReportInput
-	markSeen           model.MarkSupplementsSeenInput
-	linkedReviewed     model.MarkLinkedAccountReviewedInput
+	report             moderation.AdminReport
+	cases              moderation.AdminCase
+	measure            moderation.Measure
+	violation          moderation.Violation
+	reportList         moderation.ReportListInput
+	reportPage         moderation.AdminReportPage
+	caseList           moderation.CaseListInput
+	casePage           moderation.AdminCasePage
+	measureList        moderation.AdminMeasureListInput
+	violList           moderation.ViolationListInput
+	noteList           moderation.MeasureNoteListInput
+	caseNotes          moderation.CaseNoteListInput
+	notePage           moderation.NotePage
+	triage             moderation.TriageReportInput
+	resolve            moderation.ResolveReportInput
+	markSeen           moderation.MarkSupplementsSeenInput
+	linkedReviewed     moderation.MarkLinkedAccountReviewedInput
 	linkedReviewedErr  error
-	move               model.MoveReportInput
-	moveResult         model.MoveReportResult
-	decideCase         model.DecideCaseInput
-	severity           model.ChangeCaseSeverityInput
-	caseNote           model.CreateCaseNoteInput
-	create             model.CreateMeasureInput
-	update             model.UpdateMeasureInput
-	end                model.EndMeasureInput
-	note               model.CreateMeasureNoteInput
-	revoke             model.RevokeMeasureInput
-	review             model.ScheduleReviewInput
-	decide             model.DecideAppealInput
-	remediate          model.DecideRemediationInput
-	matchReview        model.MatchReview
-	resolveMatch       model.ResolveMatchReviewInput
-	resolveMatchResult model.ResolveMatchReviewResult
+	move               moderation.MoveReportInput
+	moveResult         moderation.MoveReportResult
+	decideCase         moderation.DecideCaseInput
+	severity           moderation.ChangeCaseSeverityInput
+	caseNote           moderation.CreateCaseNoteInput
+	create             moderation.CreateMeasureInput
+	update             moderation.UpdateMeasureInput
+	end                moderation.EndMeasureInput
+	note               moderation.CreateMeasureNoteInput
+	revoke             moderation.RevokeMeasureInput
+	review             moderation.ScheduleReviewInput
+	decide             moderation.DecideAppealInput
+	remediate          moderation.DecideRemediationInput
+	matchReview        moderation.MatchReview
+	resolveMatch       moderation.ResolveMatchReviewInput
+	resolveMatchResult moderation.ResolveMatchReviewResult
 	createErr          error
 	calls              int
 }
 
-func (m *governanceModule) AdminReports(_ context.Context, in model.ReportListInput) (model.AdminReportPage, error) {
+func (m *governanceModule) AdminReports(_ context.Context, in moderation.ReportListInput) (moderation.AdminReportPage, error) {
 	m.reportList = in
 	return m.reportPage, nil
 }
 
-func (m *governanceModule) Report(context.Context, uuid.UUID) (model.AdminReport, error) {
+func (m *governanceModule) Report(context.Context, uuid.UUID) (moderation.AdminReport, error) {
 	return m.report, nil
 }
 
-func (m *governanceModule) TriageReport(_ context.Context, in model.TriageReportInput) (model.AdminReport, error) {
+func (m *governanceModule) TriageReport(_ context.Context, in moderation.TriageReportInput) (moderation.AdminReport, error) {
 	m.triage, m.calls = in, m.calls+1
 	return m.report, nil
 }
 
-func (m *governanceModule) MarkReportSupplementsSeen(_ context.Context, in model.MarkSupplementsSeenInput) (model.AdminReport, error) {
+func (m *governanceModule) MarkReportSupplementsSeen(_ context.Context, in moderation.MarkSupplementsSeenInput) (moderation.AdminReport, error) {
 	m.markSeen, m.calls = in, m.calls+1
 	return m.report, nil
 }
 
-func (m *governanceModule) ResolveReport(_ context.Context, in model.ResolveReportInput) (model.AdminReport, error) {
+func (m *governanceModule) ResolveReport(_ context.Context, in moderation.ResolveReportInput) (moderation.AdminReport, error) {
 	m.resolve, m.calls = in, m.calls+1
 	return m.report, nil
 }
 
-func (m *governanceModule) MoveReport(_ context.Context, in model.MoveReportInput) (model.MoveReportResult, error) {
+func (m *governanceModule) MoveReport(_ context.Context, in moderation.MoveReportInput) (moderation.MoveReportResult, error) {
 	m.move, m.calls = in, m.calls+1
 	return m.moveResult, nil
 }
 
-func (m *governanceModule) AdminCases(_ context.Context, in model.CaseListInput) (model.AdminCasePage, error) {
+func (m *governanceModule) AdminCases(_ context.Context, in moderation.CaseListInput) (moderation.AdminCasePage, error) {
 	m.caseList = in
 	return m.casePage, nil
 }
 
-func (m *governanceModule) Case(context.Context, uuid.UUID) (model.AdminCase, error) {
+func (m *governanceModule) StoreCase(context.Context, uuid.UUID) (moderation.AdminCase, error) {
 	return m.cases, nil
 }
 
-func (m *governanceModule) DecideCase(_ context.Context, in model.DecideCaseInput) (model.AdminCase, error) {
+func (m *governanceModule) DecideStoreCase(_ context.Context, in moderation.DecideCaseInput) (moderation.AdminCase, error) {
 	m.decideCase, m.calls = in, m.calls+1
 	return m.cases, nil
 }
 
-func (m *governanceModule) ChangeCaseSeverity(_ context.Context, in model.ChangeCaseSeverityInput) (model.AdminCase, error) {
+func (m *governanceModule) ChangeCaseSeverity(_ context.Context, in moderation.ChangeCaseSeverityInput) (moderation.AdminCase, error) {
 	m.severity, m.calls = in, m.calls+1
 	return m.cases, nil
 }
 
-func (m *governanceModule) CreateCaseNote(_ context.Context, in model.CreateCaseNoteInput) (model.GovernanceNote, error) {
+func (m *governanceModule) CreateCaseNote(_ context.Context, in moderation.CreateCaseNoteInput) (moderation.GovernanceNote, error) {
 	m.caseNote, m.calls = in, m.calls+1
-	return model.GovernanceNote{ID: uuid.NewV7(), AdminID: in.AdminID, Body: in.Body, CreatedAt: governanceNow}, nil
+	return moderation.GovernanceNote{ID: uuid.NewV7(), AdminID: in.AdminID, Body: in.Body, CreatedAt: governanceNow}, nil
 }
 
-func (m *governanceModule) CaseNotes(_ context.Context, in model.CaseNoteListInput) (model.NotePage, error) {
+func (m *governanceModule) CaseNotes(_ context.Context, in moderation.CaseNoteListInput) (moderation.NotePage, error) {
 	m.caseNotes = in
 	return m.notePage, nil
 }
 
-func (m *governanceModule) CreateMeasure(_ context.Context, in model.CreateMeasureInput) (model.CreateMeasureResult, error) {
+func (m *governanceModule) CreateMeasure(_ context.Context, in moderation.CreateMeasureInput) (moderation.CreateMeasureResult, error) {
 	m.create, m.calls = in, m.calls+1
 	if m.createErr != nil {
-		return model.CreateMeasureResult{}, m.createErr
+		return moderation.CreateMeasureResult{}, m.createErr
 	}
-	return model.CreateMeasureResult{Measure: m.measure}, nil
+	return moderation.CreateMeasureResult{Measure: m.measure}, nil
 }
 
-func (m *governanceModule) CreateMeasureNote(_ context.Context, in model.CreateMeasureNoteInput) (model.GovernanceNote, error) {
+func (m *governanceModule) CreateMeasureNote(_ context.Context, in moderation.CreateMeasureNoteInput) (moderation.GovernanceNote, error) {
 	m.note, m.calls = in, m.calls+1
-	return model.GovernanceNote{ID: uuid.NewV7(), AdminID: in.AdminID, Body: in.Body, CreatedAt: governanceNow}, nil
+	return moderation.GovernanceNote{ID: uuid.NewV7(), AdminID: in.AdminID, Body: in.Body, CreatedAt: governanceNow}, nil
 }
 
-func (m *governanceModule) Measure(context.Context, uuid.UUID) (model.Measure, error) {
+func (m *governanceModule) Measure(context.Context, uuid.UUID) (moderation.Measure, error) {
 	return m.measure, nil
 }
 
-func (m *governanceModule) GetMatchReview(context.Context, uuid.UUID) (model.MatchReview, error) {
+func (m *governanceModule) GetMatchReview(context.Context, uuid.UUID) (moderation.MatchReview, error) {
 	return m.matchReview, nil
 }
 
-func (m *governanceModule) ResolveMatchReview(_ context.Context, in model.ResolveMatchReviewInput) (model.ResolveMatchReviewResult, error) {
+func (m *governanceModule) ResolveMatchReview(_ context.Context, in moderation.ResolveMatchReviewInput) (moderation.ResolveMatchReviewResult, error) {
 	m.resolveMatch, m.calls = in, m.calls+1
 	return m.resolveMatchResult, nil
 }
 
-func (m *governanceModule) CurrentMeasure(context.Context, uuid.UUID) (model.Measure, error) {
+func (m *governanceModule) CurrentMeasure(context.Context, uuid.UUID) (moderation.Measure, error) {
 	return m.measure, nil
 }
 
-func (m *governanceModule) MeasureNotes(_ context.Context, in model.MeasureNoteListInput) (model.NotePage, error) {
+func (m *governanceModule) MeasureNotes(_ context.Context, in moderation.MeasureNoteListInput) (moderation.NotePage, error) {
 	m.noteList = in
 	return m.notePage, nil
 }
 
-func (m *governanceModule) AdminMeasures(_ context.Context, in model.AdminMeasureListInput) (model.MeasurePage, error) {
+func (m *governanceModule) AdminMeasures(_ context.Context, in moderation.AdminMeasureListInput) (moderation.MeasurePage, error) {
 	m.measureList = in
-	return model.MeasurePage{}, nil
+	return moderation.MeasurePage{}, nil
 }
 
-func (m *governanceModule) UpdateMeasure(_ context.Context, in model.UpdateMeasureInput) (model.Measure, error) {
+func (m *governanceModule) UpdateMeasure(_ context.Context, in moderation.UpdateMeasureInput) (moderation.Measure, error) {
 	m.update, m.calls = in, m.calls+1
 	return m.measure, nil
 }
 
-func (m *governanceModule) EndMeasure(_ context.Context, in model.EndMeasureInput) (model.Measure, error) {
+func (m *governanceModule) EndMeasure(_ context.Context, in moderation.EndMeasureInput) (moderation.Measure, error) {
 	m.end, m.calls = in, m.calls+1
 	return m.measure, nil
 }
 
-func (m *governanceModule) RevokeMeasure(_ context.Context, in model.RevokeMeasureInput) (model.Measure, error) {
+func (m *governanceModule) RevokeMeasure(_ context.Context, in moderation.RevokeMeasureInput) (moderation.Measure, error) {
 	m.revoke, m.calls = in, m.calls+1
 	return m.measure, nil
 }
 
-func (m *governanceModule) ScheduleMeasureReview(_ context.Context, in model.ScheduleReviewInput) (model.Measure, error) {
+func (m *governanceModule) ScheduleMeasureReview(_ context.Context, in moderation.ScheduleReviewInput) (moderation.Measure, error) {
 	m.review, m.calls = in, m.calls+1
 	return m.measure, nil
 }
 
-func (m *governanceModule) MarkLinkedAccountReviewed(_ context.Context, in model.MarkLinkedAccountReviewedInput) error {
+func (m *governanceModule) MarkLinkedAccountReviewed(_ context.Context, in moderation.MarkLinkedAccountReviewedInput) error {
 	m.linkedReviewed, m.calls = in, m.calls+1
 	return m.linkedReviewedErr
 }
 
-func (m *governanceModule) DecideAppeal(_ context.Context, in model.DecideAppealInput) (model.Measure, error) {
+func (m *governanceModule) DecideAppeal(_ context.Context, in moderation.DecideAppealInput) (moderation.Measure, error) {
 	m.decide, m.calls = in, m.calls+1
 	return m.measure, nil
 }
 
-func (m *governanceModule) DecideRemediation(_ context.Context, in model.DecideRemediationInput) (model.Measure, error) {
+func (m *governanceModule) DecideRemediation(_ context.Context, in moderation.DecideRemediationInput) (moderation.Measure, error) {
 	m.remediate, m.calls = in, m.calls+1
 	return m.measure, nil
 }
 
-func (m *governanceModule) Violation(context.Context, uuid.UUID) (model.Violation, error) {
+func (m *governanceModule) Violation(context.Context, uuid.UUID) (moderation.Violation, error) {
 	return m.violation, nil
 }
 
-func (m *governanceModule) AdminViolations(_ context.Context, in model.ViolationListInput) (model.ViolationPage, error) {
+func (m *governanceModule) AdminViolations(_ context.Context, in moderation.ViolationListInput) (moderation.ViolationPage, error) {
 	m.violList = in
-	return model.ViolationPage{}, nil
+	return moderation.ViolationPage{}, nil
 }
 
 func TestMatchReviewHandlersMapReviewAndResolveFields(t *testing.T) {
 	id, eventID, sourceID, entryID, contentID := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	opened := governanceNow
-	review := model.MatchReview{
-		ID: id, MatchEventID: eventID, Version: 3, Status: model.MatchReviewOpen, StoreID: 42, StoreName: "店家",
+	review := moderation.MatchReview{
+		ID: id, MatchEventID: eventID, Version: 3, Status: moderation.MatchReviewOpen, StoreID: 42, StoreName: "店家",
 		AccountID: 51, SourceMeasureID: sourceID, EntryMeasureID: entryID, EntryContentKind: contentkind.Product,
 		EntryContentID: uuid.NewV7(), ContentKind: contentkind.Post, ContentID: contentID, OpenedAt: opened,
 		DueAt: opened.Add(48 * time.Hour), CreatedAt: opened, UpdatedAt: opened, CanResolve: true,
 	}
-	gm := &governanceModule{matchReview: review, resolveMatchResult: model.ResolveMatchReviewResult{Review: review}}
+	gm := &governanceModule{matchReview: review, resolveMatchResult: moderation.ResolveMatchReviewResult{Review: review}}
 	h := &Governance{m: gm}
 	got, err := h.GetMatchReview(context.Background(), connect.NewRequest(&adminpb.GetMatchReviewRequest{Id: id.String()}))
 	if err != nil {
@@ -252,8 +253,8 @@ func TestMatchReviewHandlersMapReviewAndResolveFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	if gm.resolveMatch.Actor.AdminID != 77 || gm.resolveMatch.ReviewID != id || gm.resolveMatch.ExpectedVersion != 8 ||
-		gm.resolveMatch.Decision != model.MatchReviewConfirm || gm.resolveMatch.Category != policy.Spam ||
-		gm.resolveMatch.Severity != model.SeverityHigh || gm.resolveMatch.Statement != "理由" || gm.resolveMatch.Note != "內部註記" {
+		gm.resolveMatch.Decision != moderation.MatchReviewConfirm || gm.resolveMatch.Category != policy.Spam ||
+		gm.resolveMatch.Severity != moderation.SeverityHigh || gm.resolveMatch.Statement != "理由" || gm.resolveMatch.Note != "內部註記" {
 		t.Fatalf("ResolveMatchReview input = %+v", gm.resolveMatch)
 	}
 	if resolved.Msg.GetReview().GetId() != id.String() {
@@ -263,41 +264,41 @@ func TestMatchReviewHandlersMapReviewAndResolveFields(t *testing.T) {
 
 var governanceNow = time.Date(2026, 10, 4, 2, 0, 0, 0, time.UTC)
 
-func foodSafetyReport() model.AdminReport {
-	r := model.Report{
+func foodSafetyReport() moderation.AdminReport {
+	r := moderation.StoreReport{
 		ID: uuid.NewV7(), StoreID: 12, Category: policy.FoodSafety, Description: "吃了不舒服", Version: 4,
 		ReporterBuyerID: 500, CreatedAt: governanceNow, UpdatedAt: governanceNow,
-		Evidence:       []model.Evidence{{AssetID: secretAssets[0], ObjectKey: "secure/governance/k1"}, {AssetID: secretAssets[1], ObjectKey: "secure/governance/k2"}},
+		Evidence:       []moderation.Evidence{{AssetID: secretAssets[0], ObjectKey: "secure/governance/k1"}, {AssetID: secretAssets[1], ObjectKey: "secure/governance/k2"}},
 		TriageDeadline: &model.Deadline{Start: governanceNow, Due: governanceNow.Add(4 * time.Hour)},
 	}
-	return model.AdminReport{Report: r, Availability: model.ReportFacts{Report: r}.Availability()}
+	return moderation.AdminReport{Report: r, Availability: moderation.ReportFacts{Report: r}.Availability()}
 }
 
-func caseFixture(facts model.CaseFacts) model.AdminCase {
-	facts.Case.ID, facts.Case.StoreID, facts.Case.Category, facts.Case.Severity = uuid.NewV7(), 12, policy.FoodSafety, model.SeverityHigh
+func caseFixture(facts moderation.CaseFacts) moderation.AdminCase {
+	facts.Case.ID, facts.Case.StoreID, facts.Case.Category, facts.Case.Severity = uuid.NewV7(), 12, policy.FoodSafety, moderation.SeverityHigh
 	facts.Case.Version, facts.Case.OpenedAt, facts.Case.OpenedByAdminID, facts.Case.UpdatedAt = 6, governanceNow, 7, governanceNow
-	return model.AdminCase{Case: facts.Case, Availability: facts.Availability()}
+	return moderation.AdminCase{Case: facts.Case, Availability: facts.Availability()}
 }
 
 func adminIDOf(id int64) *int64 { return &id }
 
-func riskMeasureFixture() model.Measure {
+func riskMeasureFixture() moderation.Measure {
 	ends := governanceNow.Add(72 * time.Hour)
 	review := governanceNow.Add(7 * 24 * time.Hour)
 	ground := model.RiskFraud
 	id := uuid.NewV7()
-	return model.Measure{
-		ID: id, AccountID: 3, StoreID: 12, Kind: model.MeasureSuspension, Basis: model.BasisRisk, RiskGround: &ground, ReviewBy: &review,
-		Status: model.MeasureStatusEnforced, Version: 3, CurrentRevision: 2, Creator: model.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow, StartsAt: governanceNow, UpdatedAt: governanceNow,
-		StatementToSeller: "給賣家", EndsAt: &ends, State: model.StateActive,
-		Findings: []model.Violation{{ID: uuid.NewV7(), StoreID: 12, AccountID: 3, Category: policy.Fraud, Severity: model.SeverityHigh, Status: model.ViolationStatusEnforced, OriginMeasureID: id, CreatedAt: governanceNow}},
-		Revisions: []model.MeasureRevision{
-			{Revision: 1, StatementToSeller: "原本的理由", Author: model.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow},
-			{Revision: 2, StatementToSeller: "給賣家", EndsAt: &ends, Author: model.MeasureActor{AdminID: adminIDOf(8)}, CreatedAt: governanceNow},
+	return moderation.Measure{
+		ID: id, AccountID: 3, StoreID: 12, Kind: moderation.MeasureSuspension, Basis: moderation.BasisRisk, RiskGround: &ground, ReviewBy: &review,
+		Status: moderation.MeasureStatusEnforced, Version: 3, CurrentRevision: 2, Creator: moderation.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow, StartsAt: governanceNow, UpdatedAt: governanceNow,
+		StatementToSeller: "給賣家", EndsAt: &ends, State: moderation.StateActive,
+		Findings: []moderation.Violation{{ID: uuid.NewV7(), StoreID: 12, AccountID: 3, Category: policy.Fraud, Severity: moderation.SeverityHigh, Status: moderation.ViolationStatusEnforced, OriginMeasureID: id, CreatedAt: governanceNow}},
+		Revisions: []moderation.MeasureRevision{
+			{Revision: 1, StatementToSeller: "原本的理由", Author: moderation.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow},
+			{Revision: 2, StatementToSeller: "給賣家", EndsAt: &ends, Author: moderation.MeasureActor{AdminID: adminIDOf(8)}, CreatedAt: governanceNow},
 		},
-		Requests: []model.MeasureRequest{{
-			ID: uuid.NewV7(), Kind: model.RequestKindAppeal, State: model.RequestPending, Reason: "已改善", SubmittedAt: governanceNow, Revision: 1,
-			Evidence: []model.Evidence{{AssetID: secretAssets[2], ObjectKey: "secure/governance/k3"}},
+		Requests: []moderation.MeasureRequest{{
+			ID: uuid.NewV7(), Kind: moderation.RequestKindAppeal, State: moderation.RequestPending, Reason: "已改善", SubmittedAt: governanceNow, Revision: 1,
+			Evidence: []moderation.Evidence{{AssetID: secretAssets[2], ObjectKey: "secure/governance/k3"}},
 		}},
 	}
 }
@@ -305,26 +306,26 @@ func riskMeasureFixture() model.Measure {
 func TestGovernanceEnumsMatchTheModule(t *testing.T) {
 	for name, got := range map[string][]string{
 		"PolicyCategory":                 rpc.EnumMismatches[commonpb.PolicyCategory](policy.Values()),
-		"ReportOutcome":                  rpc.EnumMismatches[pb.ReportOutcome](model.OutcomeValues()),
-		"ReportState":                    rpc.EnumMismatches[adminpb.ReportState](model.ReportStateValues()),
-		"CaseState":                      rpc.EnumMismatches[adminpb.CaseState](model.CaseStateValues()),
-		"CaseCloseReason":                rpc.EnumMismatches[adminpb.CaseCloseReason](model.CaseCloseReasonValues()),
-		"CaseDecision":                   rpc.EnumMismatches[adminpb.CaseDecision](model.DecisionValues()),
-		"ViolationSeverity":              rpc.EnumMismatches[pb.ViolationSeverity](model.SeverityValues()),
-		"MeasureRequestKind":             rpc.EnumMismatches[pb.MeasureRequestKind](model.RequestKindValues()),
-		"RemediationUnavailableReason":   rpc.EnumMismatches[pb.RemediationUnavailableReason](model.RemediationUnavailableReasonValues()),
-		"AppealUnavailableReason":        rpc.EnumMismatches[pb.AppealUnavailableReason](model.AppealUnavailableReasonValues()),
-		"TerminationGround":              rpc.EnumMismatches[pb.TerminationGround](model.TerminationGroundValues()),
-		"MeasureKind":                    rpc.EnumMismatches[pb.MeasureKind](model.MeasureKindValues()),
+		"ReportOutcome":                  rpc.EnumMismatches[pb.ReportOutcome](moderation.OutcomeValues()),
+		"ReportState":                    rpc.EnumMismatches[adminpb.ReportState](moderation.ReportStateValues()),
+		"CaseState":                      rpc.EnumMismatches[adminpb.CaseState](moderation.CaseStateValues()),
+		"CaseCloseReason":                rpc.EnumMismatches[adminpb.CaseCloseReason](moderation.CaseCloseReasonValues()),
+		"CaseDecision":                   rpc.EnumMismatches[adminpb.CaseDecision](moderation.DecisionValues()),
+		"ViolationSeverity":              rpc.EnumMismatches[pb.ViolationSeverity](moderation.SeverityValues()),
+		"MeasureRequestKind":             rpc.EnumMismatches[pb.MeasureRequestKind](moderation.RequestKindValues()),
+		"RemediationUnavailableReason":   rpc.EnumMismatches[pb.RemediationUnavailableReason](moderation.RemediationUnavailableReasonValues()),
+		"AppealUnavailableReason":        rpc.EnumMismatches[pb.AppealUnavailableReason](moderation.AppealUnavailableReasonValues()),
+		"TerminationGround":              rpc.EnumMismatches[pb.TerminationGround](moderation.TerminationGroundValues()),
+		"MeasureKind":                    rpc.EnumMismatches[pb.MeasureKind](moderation.MeasureKindValues()),
 		"ContentKind":                    rpc.EnumMismatches[pb.ContentKind](contentkind.Values()),
-		"ContentSnapshotState":           rpc.EnumMismatches[pb.ContentSnapshotState](model.SnapshotStateValues()),
-		"MeasureBasis":                   rpc.EnumMismatches[pb.MeasureBasis](model.BasisValues()),
-		"MeasureState":                   rpc.EnumMismatches[pb.MeasureState](model.MeasureStateValues()),
-		"RevokeReason":                   rpc.EnumMismatches[pb.RevokeReason](model.RevokeReasonValues()),
-		"AdminRevokeReason":              rpc.EnumMismatches[adminpb.AdminRevokeReason](model.ManualRevokeReasonValues()),
-		"LinkedIdentity":                 rpc.EnumMismatches[adminpb.LinkedIdentity](model.LinkedIdentityValues()),
-		"MeasureActionUnavailableReason": rpc.EnumMismatches[adminpb.MeasureActionUnavailableReason](model.MeasureActionUnavailableReasonValues()),
-		"MeasureSystemCause":             rpc.EnumMismatches[adminpb.MeasureSystemCause](model.MeasureSystemCauseValues()),
+		"ContentSnapshotState":           rpc.EnumMismatches[pb.ContentSnapshotState](moderation.SnapshotStateValues()),
+		"MeasureBasis":                   rpc.EnumMismatches[pb.MeasureBasis](moderation.BasisValues()),
+		"MeasureState":                   rpc.EnumMismatches[pb.MeasureState](moderation.MeasureStateValues()),
+		"RevokeReason":                   rpc.EnumMismatches[pb.RevokeReason](moderation.RevokeReasonValues()),
+		"AdminRevokeReason":              rpc.EnumMismatches[adminpb.AdminRevokeReason](moderation.ManualRevokeReasonValues()),
+		"LinkedIdentity":                 rpc.EnumMismatches[adminpb.LinkedIdentity](moderation.LinkedIdentityValues()),
+		"MeasureActionUnavailableReason": rpc.EnumMismatches[adminpb.MeasureActionUnavailableReason](moderation.MeasureActionUnavailableReasonValues()),
+		"MeasureSystemCause":             rpc.EnumMismatches[adminpb.MeasureSystemCause](moderation.MeasureSystemCauseValues()),
 	} {
 		if len(got) != 0 {
 			t.Errorf("%s：%v", name, got)
@@ -412,15 +413,15 @@ func TestAdminMeasureCarriesTheActionUnavailabilitiesAndStoreName(t *testing.T) 
 		t.Fatalf("out=%v", out)
 	}
 	for _, c := range []struct {
-		action model.MeasureAction
+		action moderation.MeasureAction
 		can    bool
 		items  []*adminpb.MeasureActionUnavailability
 	}{
-		{model.MeasureActionUpdateStatement, out.GetCanUpdateStatement(), out.GetUpdateStatementUnavailabilities()},
-		{model.MeasureActionExtend, out.GetCanExtend(), out.GetExtendUnavailabilities()},
-		{model.MeasureActionShorten, out.GetCanShorten(), out.GetShortenUnavailabilities()},
-		{model.MeasureActionRevoke, out.GetCanRevoke(), out.GetRevokeUnavailabilities()},
-		{model.MeasureActionEnd, out.GetCanEnd(), out.GetEndUnavailabilities()},
+		{moderation.MeasureActionUpdateStatement, out.GetCanUpdateStatement(), out.GetUpdateStatementUnavailabilities()},
+		{moderation.MeasureActionExtend, out.GetCanExtend(), out.GetExtendUnavailabilities()},
+		{moderation.MeasureActionShorten, out.GetCanShorten(), out.GetShortenUnavailabilities()},
+		{moderation.MeasureActionRevoke, out.GetCanRevoke(), out.GetRevokeUnavailabilities()},
+		{moderation.MeasureActionEnd, out.GetCanEnd(), out.GetEndUnavailabilities()},
 	} {
 		if c.can != (len(c.items) == 0) {
 			t.Errorf("%s：can=%v items=%v", c.action, c.can, c.items)
@@ -433,7 +434,7 @@ func TestAdminMeasureCarriesTheActionUnavailabilitiesAndStoreName(t *testing.T) 
 			if u.GetReason() == adminpb.MeasureActionUnavailableReason_MEASURE_ACTION_UNAVAILABLE_REASON_UNSPECIFIED {
 				t.Errorf("%s：UNSPECIFIED 不得出現在原因裡", c.action)
 			}
-			text := model.ActionUnavailableText(want[i], c.action).String()
+			text := moderation.ActionUnavailableText(want[i], c.action).String()
 			if text == "" || u.GetMessage().GetMessage() != text || u.GetMessage().GetLocale() != "zh-TW" {
 				t.Errorf("%s[%d]：message=%v 要 %q（zh-TW）", c.action, i, u.GetMessage(), text)
 			}
@@ -445,22 +446,22 @@ func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 	m := riskMeasureFixture()
 	m.Requests = nil
 	m.ReadAt = governanceNow
-	ended, revoked := model.CloseCauseEnded, model.CloseCauseRevoked
+	ended, revoked := moderation.CloseCauseEnded, moderation.CloseCauseRevoked
 	admin := int64(9)
-	endedBySystem := model.MeasureSystemCauseMeasureEnded
+	endedBySystem := moderation.MeasureSystemCauseMeasureEnded
 	rejectedAt := governanceNow.Add(-time.Hour)
 	reason := "佐證不足"
-	m.Requests = []model.MeasureRequest{
-		{ID: uuid.NewV7(), Kind: model.RequestKindRemediation, State: model.RequestPending, Reason: "第四次", SubmittedAt: governanceNow, Revision: 2,
-			Evidence: []model.Evidence{{AssetID: secretAssets[3], ObjectKey: "secure/governance/k4"}}},
-		{ID: uuid.NewV7(), Kind: model.RequestKindRemediation, State: model.RequestClosed, Reason: "第三次", SubmittedAt: governanceNow.Add(-2 * time.Hour), CloseCause: &ended,
-			DecidedAt: &rejectedAt, Decider: &model.MeasureActor{SystemCause: &endedBySystem}},
-		{ID: uuid.NewV7(), Kind: model.RequestKindRemediation, State: model.RequestClosed, Reason: "第二次", SubmittedAt: governanceNow.Add(-3 * time.Hour), CloseCause: &revoked,
-			DecidedAt: &rejectedAt, Decider: &model.MeasureActor{AdminID: &admin}},
-		{ID: uuid.NewV7(), Kind: model.RequestKindRemediation, State: model.RequestRejected, Reason: "第一次", SubmittedAt: governanceNow.Add(-4 * time.Hour), DecisionReason: &reason,
-			DecidedAt: &rejectedAt, Decider: &model.MeasureActor{AdminID: &admin}},
-		{ID: uuid.NewV7(), Kind: model.RequestKindAppeal, State: model.RequestRejected, Reason: "申訴", SubmittedAt: governanceNow.Add(-5 * time.Hour), DecisionReason: &reason,
-			DecidedAt: &rejectedAt, Decider: &model.MeasureActor{AdminID: &admin}},
+	m.Requests = []moderation.MeasureRequest{
+		{ID: uuid.NewV7(), Kind: moderation.RequestKindRemediation, State: moderation.RequestPending, Reason: "第四次", SubmittedAt: governanceNow, Revision: 2,
+			Evidence: []moderation.Evidence{{AssetID: secretAssets[3], ObjectKey: "secure/governance/k4"}}},
+		{ID: uuid.NewV7(), Kind: moderation.RequestKindRemediation, State: moderation.RequestClosed, Reason: "第三次", SubmittedAt: governanceNow.Add(-2 * time.Hour), CloseCause: &ended,
+			DecidedAt: &rejectedAt, Decider: &moderation.MeasureActor{SystemCause: &endedBySystem}},
+		{ID: uuid.NewV7(), Kind: moderation.RequestKindRemediation, State: moderation.RequestClosed, Reason: "第二次", SubmittedAt: governanceNow.Add(-3 * time.Hour), CloseCause: &revoked,
+			DecidedAt: &rejectedAt, Decider: &moderation.MeasureActor{AdminID: &admin}},
+		{ID: uuid.NewV7(), Kind: moderation.RequestKindRemediation, State: moderation.RequestRejected, Reason: "第一次", SubmittedAt: governanceNow.Add(-4 * time.Hour), DecisionReason: &reason,
+			DecidedAt: &rejectedAt, Decider: &moderation.MeasureActor{AdminID: &admin}},
+		{ID: uuid.NewV7(), Kind: moderation.RequestKindAppeal, State: moderation.RequestRejected, Reason: "申訴", SubmittedAt: governanceNow.Add(-5 * time.Hour), DecisionReason: &reason,
+			DecidedAt: &rejectedAt, Decider: &moderation.MeasureActor{AdminID: &admin}},
 	}
 	out := toAdminMeasure(m)
 	got := out.GetRequests()
@@ -484,10 +485,10 @@ func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 			t.Fatalf("回應不得帶佐證的 asset ID 或 object key：%s", text)
 		}
 	}
-	m.Requests = []model.MeasureRequest{
-		{Kind: model.RequestKindRemediation, State: model.RequestRejected, DecidedAt: &rejectedAt},
-		{Kind: model.RequestKindAppeal, State: model.RequestRejected, DecidedAt: &rejectedAt},
-		{Kind: model.RequestKindRemediation, State: model.RequestRejected, DecidedAt: &rejectedAt},
+	m.Requests = []moderation.MeasureRequest{
+		{Kind: moderation.RequestKindRemediation, State: moderation.RequestRejected, DecidedAt: &rejectedAt},
+		{Kind: moderation.RequestKindAppeal, State: moderation.RequestRejected, DecidedAt: &rejectedAt},
+		{Kind: moderation.RequestKindRemediation, State: moderation.RequestRejected, DecidedAt: &rejectedAt},
 	}
 	cooled := toAdminMeasure(m)
 	if want := rejectedAt.Add(7 * 24 * time.Hour); !cooled.GetNextRemediationTime().AsTime().Equal(want) {
@@ -497,7 +498,7 @@ func TestAdminMeasureCarriesTheRemediationRequests(t *testing.T) {
 
 func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 	report, measure := foodSafetyReport(), riskMeasureFixture()
-	m := &governanceModule{report: report, measure: measure, cases: caseFixture(model.CaseFacts{})}
+	m := &governanceModule{report: report, measure: measure, cases: caseFixture(moderation.CaseFacts{})}
 	h := NewTestGovernance(t, m)
 	ctx := adminCtx(42)
 	id := report.ID.String()
@@ -527,11 +528,11 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 		Id: caseID.String(), Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW, Note: "事實更清楚", Etag: "8",
 	}))
 	must(err)
-	if m.triage.AdminID != 42 || m.triage.ReportID != report.ID || m.triage.AssessedCategory != policy.FoodSafety || m.triage.Target.OpenNew == nil || *m.triage.Target.OpenNew != model.SeverityCritical || m.triage.Target.Join != nil || m.triage.ExpectedVersion != 4 ||
-		m.resolve.AdminID != 42 || m.resolve.Outcome != model.OutcomeNoViolation || m.resolve.Note != "查無" || m.resolve.ExpectedVersion != 5 ||
+	if m.triage.AdminID != 42 || m.triage.ReportID != report.ID || m.triage.AssessedCategory != policy.FoodSafety || m.triage.Target.OpenNew == nil || *m.triage.Target.OpenNew != moderation.SeverityCritical || m.triage.Target.Join != nil || m.triage.ExpectedVersion != 4 ||
+		m.resolve.AdminID != 42 || m.resolve.Outcome != moderation.StoreOutcomeNoViolation || m.resolve.Note != "查無" || m.resolve.ExpectedVersion != 5 ||
 		m.move.AdminID != 42 || m.move.AssessedCategory != policy.Fraud || m.move.Target.Join == nil || m.move.Target.Join.CaseID != caseID || m.move.Target.Join.ExpectedVersion != 3 || m.move.Target.OpenNew != nil || m.move.ExpectedVersion != 6 || moved.Msg.GetSourceCaseClosed() ||
-		m.decideCase.AdminID != 42 || m.decideCase.CaseID != caseID || m.decideCase.Decision != model.DecisionNoAction || m.decideCase.Note != "已確認" || m.decideCase.ExpectedVersion != 7 ||
-		m.severity.AdminID != 42 || m.severity.Severity != model.SeverityLow || m.severity.Note != "事實更清楚" || m.severity.ExpectedVersion != 8 {
+		m.decideCase.AdminID != 42 || m.decideCase.CaseID != caseID || m.decideCase.Decision != moderation.DecisionNoAction || m.decideCase.Note != "已確認" || m.decideCase.ExpectedVersion != 7 ||
+		m.severity.AdminID != 42 || m.severity.Severity != moderation.SeverityLow || m.severity.Note != "事實更清楚" || m.severity.ExpectedVersion != 8 {
 		t.Fatalf("triage=%+v resolve=%+v move=%+v decide=%+v severity=%+v", m.triage, m.resolve, m.move, m.decideCase, m.severity)
 	}
 	ends := governanceNow.Add(48 * time.Hour)
@@ -547,9 +548,9 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 		}},
 	}))
 	must(err)
-	if c := m.create; c.AdminID != 42 || c.StoreID != 12 || c.RequestID == nil || *c.RequestID != reqID || c.Kind != model.MeasureSuspension || c.StatementToSeller != "s" || c.Note != "d" ||
+	if c := m.create; c.AdminID != 42 || c.StoreID != 12 || c.RequestID == nil || *c.RequestID != reqID || c.Kind != moderation.MeasureSuspension || c.StatementToSeller != "s" || c.Note != "d" ||
 		c.EndsAt == nil || !c.EndsAt.Equal(ends) || c.ReviewBy != nil || c.Risk != nil || c.Violation == nil || c.Violation.Finding == nil ||
-		c.Violation.Finding.Severity != model.SeverityMedium || len(c.Violation.Finding.SourceReportIDs) != 2 || c.Violation.Finding.SourceReportIDs[0] != report.ID || c.Violation.Finding.SourceReportIDs[1] != second ||
+		c.Violation.Finding.Severity != moderation.SeverityMedium || len(c.Violation.Finding.SourceReportIDs) != 2 || c.Violation.Finding.SourceReportIDs[0] != report.ID || c.Violation.Finding.SourceReportIDs[1] != second ||
 		len(c.Violation.CitedFindingIDs) != 1 || c.Violation.CitedFindingIDs[0] != measure.Findings[0].ID {
 		t.Fatalf("create=%+v", c)
 	}
@@ -573,19 +574,19 @@ func TestGovernanceCommandsUseTheCallingAdmin(t *testing.T) {
 	must(err)
 	_, err = h.DecideAppeal(ctx, connect.NewRequest(&adminpb.DecideAppealRequest{MeasureId: measure.ID.String(), Etag: "5", Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_REJECTED, Reason: "證據不足"}))
 	must(err)
-	if m.revoke.AdminID != 42 || m.revoke.ExpectedVersion != 4 || m.revoke.Reason != model.RevokeExternalDecision || !m.revoke.RevokeFindings ||
+	if m.revoke.AdminID != 42 || m.revoke.ExpectedVersion != 4 || m.revoke.Reason != moderation.RevokeExternalDecision || !m.revoke.RevokeFindings ||
 		m.end.AdminID != 42 || m.end.ExpectedVersion != 7 || m.review.AdminID != 42 || m.review.ExpectedVersion != 8 || m.review.Note != "再觀察" || !m.review.ReviewBy.Equal(review) ||
-		m.decide.AdminID != 42 || m.decide.ExpectedVersion != 5 || m.decide.Outcome != model.RequestRejected || m.decide.Reason != "證據不足" || m.decide.RevokeFindings {
+		m.decide.AdminID != 42 || m.decide.ExpectedVersion != 5 || m.decide.Outcome != moderation.RequestRejected || m.decide.Reason != "證據不足" || m.decide.RevokeFindings {
 		t.Fatalf("revoke=%+v end=%+v review=%+v decide=%+v", m.revoke, m.end, m.review, m.decide)
 	}
 	_, err = h.DecideAppeal(ctx, connect.NewRequest(&adminpb.DecideAppealRequest{MeasureId: measure.ID.String(), Etag: "6", Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_ACCEPTED, Reason: "接受", RevokeFindings: true}))
 	must(err)
-	if m.decide.Outcome != model.RequestAccepted || m.decide.ExpectedVersion != 6 || !m.decide.RevokeFindings {
+	if m.decide.Outcome != moderation.RequestAccepted || m.decide.ExpectedVersion != 6 || !m.decide.RevokeFindings {
 		t.Fatalf("decide=%+v", m.decide)
 	}
 	_, err = h.DecideRemediation(ctx, connect.NewRequest(&adminpb.DecideRemediationRequest{MeasureId: measure.ID.String(), Etag: "9", Decision: pb.MeasureRequestState_MEASURE_REQUEST_STATE_ACCEPTED, Reason: "已確認改善"}))
 	must(err)
-	if want := (model.DecideRemediationInput{MeasureID: measure.ID, AdminID: 42, ExpectedVersion: 9, Outcome: model.RequestAccepted, Reason: "已確認改善"}); m.remediate != want {
+	if want := (moderation.DecideRemediationInput{MeasureID: measure.ID, AdminID: 42, ExpectedVersion: 9, Outcome: moderation.RequestAccepted, Reason: "已確認改善"}); m.remediate != want {
 		t.Fatalf("remediate=%+v", m.remediate)
 	}
 	before := m.calls
@@ -706,9 +707,9 @@ func TestCreateMeasureNoteUsesTheCallingAdmin(t *testing.T) {
 
 func TestListMeasureNotesPagesTheSubCollectionPerMeasure(t *testing.T) {
 	measure := riskMeasureFixture()
-	cursor := &model.NoteCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
-	m := &governanceModule{measure: measure, notePage: model.NotePage{
-		Items: []model.GovernanceNote{{ID: uuid.NewV7(), AdminID: 7, Body: "內部", CreatedAt: governanceNow}}, Next: cursor,
+	cursor := &moderation.NoteCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
+	m := &governanceModule{measure: measure, notePage: moderation.NotePage{
+		Items: []moderation.GovernanceNote{{ID: uuid.NewV7(), AdminID: 7, Body: "內部", CreatedAt: governanceNow}}, Next: cursor,
 	}}
 	h := NewTestGovernance(t, m)
 	req := &adminpb.ListMeasureNotesRequest{MeasureId: measure.ID.String(), PageSize: 1}
@@ -743,14 +744,14 @@ func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 	})); err != nil {
 		t.Fatal(err)
 	}
-	if in := m.measureList; in.StoreID != 12 || in.AccountID != 3 || *in.State != model.StateActive || *in.Basis != model.BasisRisk || *in.RequestState != model.RequestPending ||
-		*in.RequestKind != model.RequestKindRemediation || !in.ReviewDue {
+	if in := m.measureList; in.StoreID != 12 || in.AccountID != 3 || *in.State != moderation.StateActive || *in.Basis != moderation.BasisRisk || *in.RequestState != moderation.RequestPending ||
+		*in.RequestKind != moderation.RequestKindRemediation || !in.ReviewDue {
 		t.Fatalf("in=%+v", in)
 	}
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListMeasuresProcedure, "", "", pb.MeasureState_MEASURE_STATE_UNSPECIFIED.String(),
 		pb.MeasureBasis_MEASURE_BASIS_UNSPECIFIED.String(), pb.MeasureRequestState_MEASURE_REQUEST_STATE_UNSPECIFIED.String(),
 		pb.MeasureRequestKind_MEASURE_REQUEST_KIND_UNSPECIFIED.String(), "false", "", "", "")
-	token := rpc.TokenFor(scope, &model.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
+	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
 	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token})); err != nil || m.measureList.After == nil {
 		t.Fatalf("after=%+v err=%v", m.measureList.After, err)
 	}
@@ -765,8 +766,8 @@ func TestListMeasuresMapsFiltersAndBindsThePageToken(t *testing.T) {
 }
 
 func TestListReportsBindsThePageTokenToTheFilters(t *testing.T) {
-	cursor := &model.ReportCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
-	m := &governanceModule{reportPage: model.AdminReportPage{Items: []model.AdminReport{foodSafetyReport()}, Next: cursor}}
+	cursor := &moderation.StoreReportCursor{CreatedAt: governanceNow, ID: uuid.NewV7()}
+	m := &governanceModule{reportPage: moderation.AdminReportPage{Items: []moderation.AdminReport{foodSafetyReport()}, Next: cursor}}
 	h := NewTestGovernance(t, m)
 	caseID := uuid.NewV7()
 	req := &adminpb.ListReportsRequest{
@@ -776,7 +777,7 @@ func TestListReportsBindsThePageTokenToTheFilters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if in := m.reportList; *in.State != model.ReportStateInCase || *in.Category != policy.Other || in.StoreID != 12 || in.CaseID == nil || *in.CaseID != caseID || !in.CitableAsSource || in.PageSize != 1 {
+	if in := m.reportList; *in.State != moderation.ReportStateInCase || *in.Category != policy.Other || in.StoreID != 12 || in.CaseID == nil || *in.CaseID != caseID || !in.CitableAsSource || in.PageSize != 1 {
 		t.Fatalf("in=%+v", in)
 	}
 	token := got.Msg.GetNextPageToken()
@@ -803,22 +804,22 @@ func TestListReportsBindsThePageTokenToTheFilters(t *testing.T) {
 }
 
 type evidenceModule struct {
-	in      model.ReadEvidenceInput
+	in      moderation.ReadEvidenceInput
 	content model.FileContent
 	err     error
 	calls   int
 }
 
-func (e *evidenceModule) ReadEvidence(_ context.Context, in model.ReadEvidenceInput) (model.FileContent, error) {
+func (e *evidenceModule) ReadEvidence(_ context.Context, in moderation.ReadEvidenceInput) (model.FileContent, error) {
 	e.in, e.calls = in, e.calls+1
 	return e.content, e.err
 }
 
 func serveEvidence(m *evidenceModule, log *slog.Logger, ctx context.Context, path string) *httptest.ResponseRecorder {
 	mux := http.NewServeMux()
-	mux.Handle(EvidenceReportRoute, NewAdminEvidence(m, model.EvidenceReport, log))
-	mux.Handle(EvidenceRequestRoute, NewAdminEvidence(m, model.EvidenceRequest, log))
-	mux.Handle(EvidenceInquiryRoute, NewAdminEvidence(m, model.EvidenceInquiry, log))
+	mux.Handle(EvidenceReportRoute, NewAdminEvidence(m, moderation.EvidenceReport, log))
+	mux.Handle(EvidenceRequestRoute, NewAdminEvidence(m, moderation.EvidenceRequest, log))
+	mux.Handle(EvidenceInquiryRoute, NewAdminEvidence(m, moderation.EvidenceInquiry, log))
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil))
 	return rec
@@ -841,10 +842,10 @@ func TestEvidenceEndpointsAuthorizeAdminsAndMapErrorsWithoutLeaking(t *testing.T
 	m := &evidenceModule{content: model.FileContent{Body: io.NopCloser(strings.NewReader("PDF")), ContentType: "application/pdf"}}
 	rec := serveEvidence(m, nil, adminCtx(42), reportPath)
 	if rec.Code != 200 || rec.Body.String() != "PDF" || rec.Header().Get("Content-Type") != "application/pdf" || rec.Header().Get("X-Content-Type-Options") != "nosniff" ||
-		m.in != (model.ReadEvidenceInput{AdminID: 42, Kind: model.EvidenceReport, RefID: report, Position: 1}) {
+		m.in != (moderation.ReadEvidenceInput{AdminID: 42, Kind: moderation.EvidenceReport, RefID: report, Position: 1}) {
 		t.Fatalf("report：code=%d in=%+v", rec.Code, m.in)
 	}
-	if rec := serveEvidence(m, nil, adminCtx(42), appealPath); rec.Code != 200 || m.in != (model.ReadEvidenceInput{AdminID: 42, Kind: model.EvidenceRequest, RefID: request, Position: 0}) {
+	if rec := serveEvidence(m, nil, adminCtx(42), appealPath); rec.Code != 200 || m.in != (moderation.ReadEvidenceInput{AdminID: 42, Kind: moderation.EvidenceRequest, RefID: request, Position: 0}) {
 		t.Fatalf("appeal：code=%d in=%+v", rec.Code, m.in)
 	}
 	for _, bad := range []string{
@@ -916,22 +917,22 @@ func TestMeasureFieldPathsExistInTheRequests(t *testing.T) {
 	}
 }
 
-func terminationFixture(ground model.TerminationGround, basis model.MeasureBasis) model.Measure {
+func terminationFixture(ground model.TerminationGround, basis model.MeasureBasis) moderation.Measure {
 	m := riskMeasureFixture()
-	m.Kind, m.Basis, m.RiskGround, m.ReviewBy, m.EndsAt = model.MeasureTermination, basis, nil, nil, nil
+	m.Kind, m.Basis, m.RiskGround, m.ReviewBy, m.EndsAt = moderation.MeasureTermination, basis, nil, nil, nil
 	m.TerminationGround = &ground
 	m.StartsAt = governanceNow.Add(720 * time.Hour)
-	m.State = model.StateScheduled
+	m.State = moderation.StateScheduled
 	m.Requests = nil
 	m.ReadAt = governanceNow
-	if basis == model.BasisContract {
+	if basis == moderation.BasisContract {
 		m.Findings = nil
 	}
 	return m
 }
 
 func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
-	m := &governanceModule{measure: terminationFixture(model.GroundNotice, model.BasisContract)}
+	m := &governanceModule{measure: terminationFixture(model.GroundNotice, moderation.BasisContract)}
 	h := NewTestGovernance(t, m)
 	source := uuid.NewV7()
 	cited := uuid.NewV7()
@@ -944,7 +945,7 @@ func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := m.create; c.Kind != model.MeasureTermination || c.Termination == nil || c.Termination.Ground != model.GroundLinkedAccount ||
+	if c := m.create; c.Kind != moderation.MeasureTermination || c.Termination == nil || c.Termination.Ground != model.GroundLinkedAccount ||
 		c.Termination.SourceMeasureID == nil || *c.Termination.SourceMeasureID != source || c.Termination.Violation != nil || c.Violation != nil || c.Risk != nil {
 		t.Fatalf("create=%+v", c)
 	}
@@ -972,14 +973,14 @@ func TestCreateMeasureMapsTheTerminationInput(t *testing.T) {
 }
 
 func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing.T) {
-	m := terminationFixture(model.GroundLinkedAccount, model.BasisContract)
+	m := terminationFixture(model.GroundLinkedAccount, moderation.BasisContract)
 	source, linked := uuid.NewV7(), uuid.NewV7()
-	derivation := model.MeasureDerivationLinkedAccount
+	derivation := moderation.MeasureDerivationLinkedAccount
 	m.DerivedFromMeasureID = &source
 	m.Derivation = &derivation
-	m.LinkedAccounts = []model.LinkedAccount{{AccountID: 5, StoreID: 21, StoreCode: 2600000021, Matched: model.LinkedUBN, LinkedMeasureID: &linked, CanCreateLinkedTermination: true}, {AccountID: 6, StoreID: 22, StoreCode: 2600000022, Matched: model.LinkedUBN}}
-	cause := model.MeasureSystemCauseStoreClosed
-	m.Revisions = []model.MeasureRevision{{Revision: 1, StatementToSeller: "s", Author: model.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow}, {Revision: 2, StatementToSeller: "s", Author: model.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
+	m.LinkedAccounts = []moderation.LinkedAccount{{AccountID: 5, StoreID: 21, StoreCode: 2600000021, Matched: model.LinkedUBN, LinkedMeasureID: &linked, CanCreateLinkedTermination: true}, {AccountID: 6, StoreID: 22, StoreCode: 2600000022, Matched: model.LinkedUBN}}
+	cause := moderation.MeasureSystemCauseStoreClosed
+	m.Revisions = []moderation.MeasureRevision{{Revision: 1, StatementToSeller: "s", Author: moderation.MeasureActor{AdminID: adminIDOf(7)}, CreatedAt: governanceNow}, {Revision: 2, StatementToSeller: "s", Author: moderation.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
 	out := toAdminMeasure(m)
 	if out.GetKind() != pb.MeasureKind_MEASURE_KIND_TERMINATION || out.GetBasis() != pb.MeasureBasis_MEASURE_BASIS_CONTRACT ||
 		out.GetTerminationGround() != pb.TerminationGround_TERMINATION_GROUND_LINKED_ACCOUNT || out.GetSourceMeasureId() != source.String() ||
@@ -987,7 +988,7 @@ func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing
 		t.Fatalf("out=%v", out)
 	}
 	if !out.GetPeriod().GetStartTime().AsTime().Equal(m.StartsAt) || out.GetPeriod().GetEndTime() != nil ||
-		!out.GetAppealDeadlineTime().AsTime().Equal(m.StartsAt.Add(model.AppealWindow)) {
+		!out.GetAppealDeadlineTime().AsTime().Equal(m.StartsAt.Add(moderation.AppealWindow)) {
 		t.Fatalf("period=%v deadline=%v", out.GetPeriod(), out.GetAppealDeadlineTime())
 	}
 	if len(out.GetLinkedAccounts()) != 2 || out.GetLinkedAccounts()[0].GetCanCreateLinkedTermination() != true || out.GetLinkedAccounts()[1].GetCanCreateLinkedTermination() {
@@ -1011,33 +1012,33 @@ func TestAdminTerminationCarriesGroundDeadlineSourceAndLinkedAccounts(t *testing
 }
 
 func TestAdminMeasureOutputsContentMatchSystemActors(t *testing.T) {
-	cause := model.MeasureSystemCauseContentMatch
+	cause := moderation.MeasureSystemCauseContentMatch
 	m := riskMeasureFixture()
-	m.Creator = model.MeasureActor{SystemCause: &cause}
+	m.Creator = moderation.MeasureActor{SystemCause: &cause}
 	m.AutomatedDetection = true
-	m.AutomatedDecision = model.AutomatedDecisionFully
-	m.RevokedBy = model.MeasureActor{SystemCause: &cause}
+	m.AutomatedDecision = moderation.AutomatedDecisionFully
+	m.RevokedBy = moderation.MeasureActor{SystemCause: &cause}
 	root := uuid.NewV7()
 	m.RevokedCascadeFromMeasureID = &root
 	revokedAt := governanceNow
 	m.RevokedAt = &revokedAt
-	m.Revisions = []model.MeasureRevision{{Revision: 1, StatementToSeller: "自動下架", Author: model.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
+	m.Revisions = []moderation.MeasureRevision{{Revision: 1, StatementToSeller: "自動下架", Author: moderation.MeasureActor{SystemCause: &cause}, CreatedAt: governanceNow}}
 	out := toAdminMeasure(m)
 	if out.GetCreator().GetActor() == nil || out.GetCreator().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH ||
-		!m.AutomatedDetection || m.AutomatedDecision != model.AutomatedDecisionFully || out.GetRevisions()[0].GetAuthor().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH ||
+		!m.AutomatedDetection || m.AutomatedDecision != moderation.AutomatedDecisionFully || out.GetRevisions()[0].GetAuthor().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH ||
 		out.GetRevokedBy().GetSystemCause() != adminpb.MeasureSystemCause_MEASURE_SYSTEM_CAUSE_CONTENT_MATCH || out.GetRevokedCascadeFromMeasureId() != root.String() {
 		t.Fatalf("系統作者必須以 MeasureActor oneof 輸出：%v", out)
 	}
 }
 
 func TestAdminViolationOutputsRevokerActor(t *testing.T) {
-	cause := model.MeasureSystemCauseContentMatch
+	cause := moderation.MeasureSystemCauseContentMatch
 	revokedAt := governanceNow
-	reason := model.RevokeCascaded
-	violation := model.Violation{
-		ID: uuid.NewV7(), StoreID: 12, AccountID: 3, Category: policy.Fraud, Severity: model.SeverityHigh,
-		Status: model.ViolationStatusRevoked, OriginMeasureID: uuid.NewV7(), CreatedByAdminID: 7, CreatedAt: governanceNow,
-		RevokedReason: &reason, RevokedBy: model.MeasureActor{SystemCause: &cause}, RevokedAt: &revokedAt,
+	reason := moderation.RevokeCascaded
+	violation := moderation.Violation{
+		ID: uuid.NewV7(), StoreID: 12, AccountID: 3, Category: policy.Fraud, Severity: moderation.SeverityHigh,
+		Status: moderation.ViolationStatusRevoked, OriginMeasureID: uuid.NewV7(), CreatedByAdminID: 7, CreatedAt: governanceNow,
+		RevokedReason: &reason, RevokedBy: moderation.MeasureActor{SystemCause: &cause}, RevokedAt: &revokedAt,
 	}
 	root := uuid.NewV7()
 	violation.RevokedCascadeFromMeasureID = &root
@@ -1053,19 +1054,19 @@ func TestCreateMeasureKindIsTheInputThatIsSet(t *testing.T) {
 	ends := timestamppb.New(governanceNow.Add(time.Hour))
 	for name, tc := range map[string]struct {
 		input    *adminpb.CreateMeasureRequest
-		kind     model.MeasureKind
+		kind     moderation.MeasureKind
 		violated bool
 		risk     bool
 		termin   bool
 		endsAt   bool
 	}{
-		"警告": {&adminpb.CreateMeasureRequest{Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: violation}}}, model.MeasureWarning, true, false, false, false},
+		"警告": {&adminpb.CreateMeasureRequest{Measure: &adminpb.CreateMeasureRequest_Warning{Warning: &adminpb.WarningInput{Violation: violation}}}, moderation.MeasureWarning, true, false, false, false},
 		"依據認定的停權": {&adminpb.CreateMeasureRequest{Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{
-			Basis: &adminpb.SuspensionInput_Violation{Violation: violation}, EndTime: ends}}}, model.MeasureSuspension, true, false, false, true},
+			Basis: &adminpb.SuspensionInput_Violation{Violation: violation}, EndTime: ends}}}, moderation.MeasureSuspension, true, false, false, true},
 		"依據風險的停權": {&adminpb.CreateMeasureRequest{Measure: &adminpb.CreateMeasureRequest_Suspension{Suspension: &adminpb.SuspensionInput{Basis: risk, ReviewBy: ends}}},
-			model.MeasureSuspension, false, true, false, false},
+			moderation.MeasureSuspension, false, true, false, false},
 		"終止合作": {&adminpb.CreateMeasureRequest{Measure: &adminpb.CreateMeasureRequest_Termination{Termination: &adminpb.TerminationInput{
-			Ground: pb.TerminationGround_TERMINATION_GROUND_NOTICE}}}, model.MeasureTermination, false, false, true, false},
+			Ground: pb.TerminationGround_TERMINATION_GROUND_NOTICE}}}, moderation.MeasureTermination, false, false, true, false},
 	} {
 		m := &governanceModule{measure: riskMeasureFixture()}
 		h := NewTestGovernance(t, m)
@@ -1146,9 +1147,9 @@ func (o ownsEverything) ContentOwner(_ context.Context, _ social.Target) (social
 
 func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
 	measure := riskMeasureFixture()
-	measure.Kind, measure.Basis, measure.RiskGround, measure.EndsAt, measure.ReviewBy, measure.State = model.MeasureContentTakedown, model.BasisViolation, nil, nil, nil, model.StateIssued
+	measure.Kind, measure.Basis, measure.RiskGround, measure.EndsAt, measure.ReviewBy, measure.State = moderation.MeasureContentTakedown, moderation.BasisViolation, nil, nil, nil, moderation.StateIssued
 	measure.Requests = nil
-	measure.Contents = []model.MeasureContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}, {ContentRef: contentkind.ContentRef{Kind: contentkind.ForumEntry, ID: uuid.NewV7()}}}
+	measure.Contents = []moderation.MeasureContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}, {ContentRef: contentkind.ContentRef{Kind: contentkind.ForumEntry, ID: uuid.NewV7()}}}
 	m := &governanceModule{measure: measure}
 	post, forum := uuid.NewV7(), uuid.NewV7()
 	h := NewTestGovernance(t, m)
@@ -1167,8 +1168,8 @@ func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := m.create
-	if c.Kind != model.MeasureContentTakedown || c.Takedown == nil || c.Termination != nil || c.Risk != nil || c.EndsAt != nil ||
-		!reflect.DeepEqual(c.Takedown.Contents, []model.TakedownContent{
+	if c.Kind != moderation.MeasureContentTakedown || c.Takedown == nil || c.Termination != nil || c.Risk != nil || c.EndsAt != nil ||
+		!reflect.DeepEqual(c.Takedown.Contents, []moderation.TakedownContent{
 			{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: post}},
 			{ContentRef: contentkind.ContentRef{Kind: contentkind.ForumEntry, ID: forum}},
 		}) ||
@@ -1286,7 +1287,7 @@ func TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem(t *
 
 func TestEvidenceImageUnavailableErrorsMapToTheOffendingContent(t *testing.T) {
 	bad := uuid.NewV7()
-	contents := []model.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Kind(contentkind.ChatMessage), ID: bad}}, {ContentRef: contentkind.ContentRef{Kind: contentkind.Kind(contentkind.Post), ID: bad}}}
+	contents := []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Kind(contentkind.ChatMessage), ID: bad}}, {ContentRef: contentkind.ContentRef{Kind: contentkind.Kind(contentkind.Post), ID: bad}}}
 	for name, tc := range map[string]struct {
 		cause error
 		index string
@@ -1335,11 +1336,11 @@ func TestMarkLinkedAccountReviewedForwardsTheIdentifiers(t *testing.T) {
 
 func TestToLinkedAccountCarriesTheSharedBankAccountFields(t *testing.T) {
 	reviewed := governanceNow
-	got := toLinkedAccount(model.LinkedAccount{AccountID: 5, StoreID: 21, Matched: model.LinkedBankAccount, SharedBankAccountPending: true})
+	got := toLinkedAccount(moderation.LinkedAccount{AccountID: 5, StoreID: 21, Matched: model.LinkedBankAccount, SharedBankAccountPending: true})
 	if !got.GetSharedBankAccountPending() || got.GetReviewedTime() != nil {
 		t.Errorf("待辦中：%v", got)
 	}
-	got = toLinkedAccount(model.LinkedAccount{AccountID: 5, StoreID: 21, Matched: model.LinkedBankAccount, ReviewedAt: &reviewed})
+	got = toLinkedAccount(moderation.LinkedAccount{AccountID: 5, StoreID: 21, Matched: model.LinkedBankAccount, ReviewedAt: &reviewed})
 	if got.GetSharedBankAccountPending() || !got.GetReviewedTime().AsTime().Equal(reviewed) {
 		t.Errorf("已檢視：%v", got)
 	}
@@ -1389,7 +1390,7 @@ func TestTakedownContentsChecksOwnerAndRejectsMissingOrForeign(t *testing.T) {
 func TestTakedownContentsValidatesShapeBeforeReadingSocial(t *testing.T) {
 	id := uuid.NewV7()
 	var many []contentkind.ContentRef
-	for range model.MaxTakedownContents + 1 {
+	for range moderation.MaxTakedownContents + 1 {
 		many = append(many, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()})
 	}
 	for name, refs := range map[string][]contentkind.ContentRef{

@@ -59,9 +59,8 @@ func reviewQueueSeedReport(t *testing.T, d *db.DB, storeID int64, category strin
 	t.Helper()
 	ctx := context.Background()
 	buyer := reviewQueueReporterSeq.Add(1)
-	module, err := sellerfixture.NewModule(d, func() time.Time { return created })
-	reviewQueueMust(t, err)
-	report, err := module.SubmitReport(ctx, seller.SubmitReportInput{StoreID: storeID, Category: policy.Category(category), Description: "測試", ReporterBuyerID: buyer})
+	module := moderationAt(t, d, func() time.Time { return created })
+	report, err := module.SubmitStoreReport(ctx, moderation.SubmitReportInput{StoreID: storeID, Category: policy.Category(category), Description: "測試", ReporterBuyerID: buyer})
 	reviewQueueMust(t, err)
 	return report.ReportID
 }
@@ -71,11 +70,10 @@ func reviewQueueSeedOrder(t *testing.T, d *db.DB, no int, received, due time.Tim
 	ctx := context.Background()
 	accountID, err := sellerfixture.NewAccount(ctx, d, received)
 	reviewQueueMust(t, err)
-	module, err := sellerfixture.NewModule(d, func() time.Time { return received })
-	reviewQueueMust(t, err)
-	result, err := module.CreateAuthorityOrder(ctx, seller.CreateAuthorityOrderInput{
+	module := moderationAt(t, d, func() time.Time { return received })
+	result, err := module.CreateAuthorityOrder(ctx, moderation.CreateAuthorityOrderInput{
 		AdminID: 1, Agency: "測試機關", DocumentNo: fmt.Sprintf("測字第%d號", no), ReceivedAt: received,
-		Kind: seller.AuthorityOther, Summary: "測試", Targets: []seller.AuthorityTargetInput{{AccountID: accountID}}, DueAt: &due,
+		Kind: moderation.AuthorityOther, Summary: "測試", Targets: []moderation.AuthorityTargetInput{{AccountID: accountID}}, DueAt: &due,
 	})
 	reviewQueueMust(t, err)
 	return result.Order.ID
@@ -107,7 +105,9 @@ func reviewQueueWorld(t *testing.T, d *db.DB) {
 func reviewQueueReference(t *testing.T, d *db.DB, now time.Time) []reviewqueue.Item {
 	t.Helper()
 	ctx := context.Background()
-	rows, err := d.Conn(ctx).Query(ctx, `SELECT kind, item_id, store_id, store_name, start_at, due_at FROM seller.pub_review_items($1::timestamptz)`, now)
+	rows, err := d.Conn(ctx).Query(ctx, `SELECT kind, item_id, store_id, store_name, start_at, due_at
+		FROM (SELECT kind, item_id, store_id, store_name, start_at, due_at FROM seller.pub_review_items($1::timestamptz)
+		UNION ALL SELECT kind, item_id, store_id, NULL::text, start_at, due_at FROM moderation.pub_review_items($1::timestamptz)) v`, now)
 	reviewQueueMust(t, err)
 	defer rows.Close()
 	var out []reviewqueue.Item
@@ -293,9 +293,9 @@ func TestKindsMatchTheSource(t *testing.T) {
 	d, _ := newReviewQueueFixture(t)
 	ctx := context.Background()
 	fns := []string{
-		"seller.review_report_triage", "seller.review_case_decision", "seller.review_case_inquiry_overdue", "seller.review_authority_order",
-		"seller.review_authority_target_notice", "seller.review_measure_appeal", "seller.review_measure_lift_request", "seller.review_measure_review",
-		"seller.review_kyc_application", "seller.review_shared_bank_account", "seller.review_content_match", "payment.pub_review_items", "moderation.review_moderation_case",
+		"moderation.review_report_triage", "moderation.review_case_decision", "moderation.review_case_inquiry_overdue", "moderation.review_authority_order",
+		"moderation.review_authority_target_notice", "moderation.review_measure_appeal", "moderation.review_measure_lift_request", "moderation.review_measure_review",
+		"seller.review_kyc_application", "moderation.review_shared_bank_account", "moderation.review_content_match", "payment.pub_review_items", "moderation.review_moderation_case",
 	}
 	var sourceKinds []string
 	for _, fn := range fns {
@@ -640,7 +640,7 @@ func TestCrossSourceKeysetPagingWithModeration(t *testing.T) {
 	now := reviewQueueBase.Add(200 * time.Hour)
 	var want []reviewqueue.Item
 	want = append(want, reviewQueueReference(t, d, now)...)
-	rows, err := d.Conn(ctx).Query(ctx, `SELECT kind, item_id, start_at, due_at FROM payment.pub_review_items($1::timestamptz) UNION ALL SELECT kind, item_id, start_at, due_at FROM moderation.pub_review_items($1::timestamptz)`, now)
+	rows, err := d.Conn(ctx).Query(ctx, `SELECT kind, item_id, start_at, due_at FROM payment.pub_review_items($1::timestamptz)`, now)
 	reviewQueueMust(t, err)
 	for rows.Next() {
 		var kind, id string

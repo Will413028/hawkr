@@ -45,37 +45,6 @@ func (q *Queries) AccountsWithSuspension(ctx context.Context, arg AccountsWithSu
 	return items, nil
 }
 
-const activeMeasureIDs = `-- name: ActiveMeasureIDs :many
-SELECT e.id::uuid AS id
-FROM seller.active_measures($1::timestamptz) e
-WHERE $2::bigint IS NULL OR e.account_id = $2::bigint
-`
-
-type ActiveMeasureIDsParams struct {
-	Now       time.Time
-	AccountID *int64
-}
-
-func (q *Queries) ActiveMeasureIDs(ctx context.Context, arg ActiveMeasureIDsParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, activeMeasureIDs, arg.Now, arg.AccountID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const effectiveRestrictions = `-- name: EffectiveRestrictions :many
 SELECT r.account_id, r.source_id::uuid AS measure_id, r.kind, r.termination_ground, r.basis, r.risk_ground
 FROM seller.restrictions r
@@ -205,48 +174,6 @@ func (q *Queries) RestrictionAccount(ctx context.Context, arg RestrictionAccount
 	var account_id int64
 	err := row.Scan(&account_id)
 	return account_id, err
-}
-
-const scheduledMeasureIDs = `-- name: ScheduledMeasureIDs :many
-WITH timed AS (
-  SELECT m.id
-  FROM seller.measures m
-  WHERE m.ends_at > $1::timestamptz
-    AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.starts_at > $1::timestamptz
-    AND ($2::bigint IS NULL OR m.account_id = $2::bigint)
-), open_ended AS (
-  SELECT m.id
-  FROM seller.measures m
-  WHERE m.ends_at IS NULL
-    AND m.status = 'ENFORCED' AND m.kind IN ('SUSPENSION', 'TERMINATION') AND m.starts_at > $1::timestamptz
-    AND ($2::bigint IS NULL OR m.account_id = $2::bigint)
-)
-SELECT id::uuid AS id FROM (SELECT id FROM timed UNION ALL SELECT id FROM open_ended) e
-`
-
-type ScheduledMeasureIDsParams struct {
-	Now       time.Time
-	AccountID *int64
-}
-
-func (q *Queries) ScheduledMeasureIDs(ctx context.Context, arg ScheduledMeasureIDsParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, scheduledMeasureIDs, arg.Now, arg.AccountID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const setStoreSuspension = `-- name: SetStoreSuspension :exec

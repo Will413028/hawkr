@@ -11,11 +11,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 )
@@ -26,41 +25,41 @@ type takedowns struct {
 
 func (f *fixture) takedowns(t *testing.T) takedowns {
 	t.Helper()
-	events.Subscribe(f.bus, f.module.OnMeasureCreated)
-	events.Subscribe(f.bus, f.module.OnContentReleased)
 	return takedowns{f: f}
+}
+
+func (d takedowns) takedown(t *testing.T, storeID int64, refs []contentkind.ContentRef) contentaction.Takedown {
+	t.Helper()
+	return contentaction.Takedown{
+		MeasureID: uuid.NewV7(), StoreID: storeID, AccountID: d.f.store(t, storeID).AccountID, PrimaryCategory: policy.Spam,
+		OccurredAt: d.f.clock(), Contents: refs, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
+	}
+}
+
+func (d takedowns) apply(takedown contentaction.Takedown) error {
+	return d.f.db.InTx(context.Background(), func(ctx context.Context) error {
+		frozen, err := d.f.module.ApplyTakedown(ctx, takedown)
+		if err == nil {
+			d.f.takedownEvidence[takedown.MeasureID] = frozen
+		}
+		return err
+	})
 }
 
 func (d takedowns) create(t *testing.T, storeID int64, refs ...contentkind.ContentRef) uuid.UUID {
 	t.Helper()
 	d.f.jobs.reset()
-	created, err := d.f.sellerMod.CreateMeasure(context.Background(), d.input(t, storeID, refs))
-	must(t, err)
-	return created.Measure.ID
+	takedown := d.takedown(t, storeID, refs)
+	must(t, d.apply(takedown))
+	return takedown.MeasureID
 }
 
 func (d takedowns) revoke(t *testing.T, storeID int64, id uuid.UUID, refs ...contentkind.ContentRef) {
 	t.Helper()
 	d.f.jobs.reset()
-	current, err := d.f.sellerMod.CurrentMeasure(context.Background(), id)
-	must(t, err)
-	_, err = d.f.sellerMod.RevokeMeasure(context.Background(), seller.RevokeMeasureInput{
-		MeasureID: id, ExpectedVersion: current.Version, AdminID: 9, Reason: seller.RevokeAdminCorrection,
-	})
-	must(t, err)
-}
-
-func (d takedowns) input(t *testing.T, storeID int64, refs []contentkind.ContentRef) seller.CreateMeasureInput {
-	t.Helper()
-	contents := make([]seller.TakedownContent, len(refs))
-	for i, r := range refs {
-		contents[i] = seller.TakedownContent{ContentRef: r}
-	}
-	return seller.CreateMeasureInput{
-		AdminID: 9, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "下架", Note: "測試處置",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: contents},
-	}
+	must(t, d.f.db.InTx(context.Background(), func(ctx context.Context) error {
+		return d.f.module.ReleaseTakedown(ctx, contentaction.Release{MeasureID: id, Contents: refs, EvidenceSnapshots: d.f.takedownEvidence[id]})
+	}))
 }
 
 func ref(kind contentkind.Kind, id uuid.UUID) contentkind.ContentRef {
@@ -191,7 +190,7 @@ func TestTakedownCopyRollsBackWithTheCallersTransaction(t *testing.T) {
 	refs := []contentkind.ContentRef{ref(contentkind.Post, w.post.ID), ref(contentkind.Comment, w.comment.ID)}
 	errRollback := context.Canceled
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
-		if _, err := f.sellerMod.CreateMeasureInTx(ctx, td.input(t, w.storeID, refs)); err != nil {
+		if _, err := f.module.ApplyTakedown(ctx, td.takedown(t, w.storeID, refs)); err != nil {
 			return err
 		}
 		return errRollback
@@ -202,13 +201,9 @@ func TestTakedownCopyRollsBackWithTheCallersTransaction(t *testing.T) {
 	if n := f.scalar(t, "SELECT count(*) FROM social.content_takedowns"); n != 0 {
 		t.Fatalf("回滾後複本還在：%d", n)
 	}
-	if n := f.scalar(t, "SELECT count(*) FROM seller.measures"); n != 0 {
-		t.Fatalf("回滾後措施還在：%d", n)
-	}
 	if get, feed, _, _ := f.postVisible(t, w.post.ID); !get || !feed {
 		t.Fatal("回滾後貼文照常可讀")
 	}
-	_ = td
 }
 
 func TestTakedownWithUnavailableImageReturnsEvidenceImageUnavailable(t *testing.T) {
@@ -230,13 +225,13 @@ func TestTakedownWithUnavailableImageReturnsEvidenceImageUnavailable(t *testing.
 	if _, err := f.media.DeleteAssets(ctx); err != nil {
 		t.Fatal(err)
 	}
-	_, err := f.sellerMod.CreateMeasure(ctx, td.input(t, storeID, []contentkind.ContentRef{ref(contentkind.Post, p.ID)}))
+	err := td.apply(td.takedown(t, storeID, []contentkind.ContentRef{ref(contentkind.Post, p.ID)}))
 	var unavailable *social.EvidenceImageUnavailableError
 	if !errors.As(err, &unavailable) || unavailable.ContentID != p.ID {
-		t.Fatalf("create measure error = %v, want EvidenceImageUnavailableError for %s", err, p.ID)
+		t.Fatalf("apply takedown error = %v, want EvidenceImageUnavailableError for %s", err, p.ID)
 	}
-	if n := f.scalar(t, "SELECT count(*) FROM seller.measures"); n != 0 {
-		t.Fatalf("failed takedown persisted %d measures", n)
+	if n := f.scalar(t, "SELECT count(*) FROM social.content_takedowns"); n != 0 {
+		t.Fatalf("failed takedown persisted %d replicas", n)
 	}
 }
 
@@ -244,12 +239,11 @@ func TestNonTakedownMeasureEventsAreIgnored(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	f.takedowns(t)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		if err := events.Publish(ctx, f.bus, seller.MeasureCreated{MeasureID: uuid.NewV7(), OccurredAt: f.clock()}); err != nil {
+		if _, err := f.module.ApplyTakedown(ctx, contentaction.Takedown{MeasureID: uuid.NewV7(), OccurredAt: f.clock()}); err != nil {
 			return err
 		}
-		return events.Publish(ctx, f.bus, seller.ContentReleased{Measures: []seller.MeasureRevoked{{MeasureID: uuid.NewV7(), OccurredAt: f.clock()}}, OccurredAt: f.clock()})
+		return f.module.ReleaseTakedown(ctx, contentaction.Release{MeasureID: uuid.NewV7()})
 	}))
 	if kinds := f.jobs.kinds(); len(kinds) != 0 {
 		t.Fatalf("非下架措施不該排任何工作：%v", kinds)
@@ -260,7 +254,7 @@ func TestTakedownOfPurgedContentSucceedsWithoutReplica(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	f.takedowns(t)
+	td := f.takedowns(t)
 	w := f.takedownWorld(t)
 	purged := f.publishedPost(t, w.storeID, "已清除的貼文", "organic")
 	must(t, f.module.DeleteOwnPost(ctx, f.store(t, w.storeID), purged.ID, purged.Version, nil))
@@ -276,12 +270,7 @@ j AS (DELETE FROM social.post_views WHERE post_id = $1),
 k AS (DELETE FROM social.post_shares WHERE post_id = $1),
 l AS (DELETE FROM social.comments WHERE post_id = $1)
 DELETE FROM social.posts WHERE id = $1`, purged.ID)
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		return events.Publish(ctx, f.bus, seller.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
-			Contents: []contentkind.ContentRef{ref(contentkind.Post, purged.ID), ref(contentkind.Comment, uuid.NewV7()), ref(contentkind.ForumEntry, uuid.NewV7()), ref(contentkind.Post, w.post.ID)}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
-		})
-	}))
+	must(t, td.apply(td.takedown(t, w.storeID, []contentkind.ContentRef{ref(contentkind.Post, purged.ID), ref(contentkind.Comment, uuid.NewV7()), ref(contentkind.ForumEntry, uuid.NewV7()), ref(contentkind.Post, w.post.ID)})))
 	if n := f.scalar(t, "SELECT count(*) FROM social.content_takedowns"); n != 1 {
 		t.Fatalf("只有存在的貼文寫複本：%d", n)
 	}
@@ -290,11 +279,9 @@ DELETE FROM social.posts WHERE id = $1`, purged.ID)
 func TestTakedownOfUnknownContentKindFailsTheCallersTransaction(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
-	f.takedowns(t)
+	td := f.takedowns(t)
 	w := f.takedownWorld(t)
-	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
-		return events.Publish(ctx, f.bus, seller.MeasureCreated{MeasureID: uuid.NewV7(), StoreID: w.storeID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{ref("BOGUS", w.post.ID)}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef)})
-	})
+	err := td.apply(td.takedown(t, w.storeID, []contentkind.ContentRef{ref("BOGUS", w.post.ID)}))
 	if err == nil {
 		t.Fatal("不認得的內容種類要讓建立失敗")
 	}
@@ -307,7 +294,7 @@ func TestTakedownRejectsContentThatIsNotTheMeasureStoresOwn(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	f.takedowns(t)
+	td := f.takedowns(t)
 	w := f.takedownWorld(t)
 	otherStore, _ := f.exposableStore(t)
 	foreign := f.publishedPost(t, otherStore, "別家店的貼文", "organic")
@@ -322,12 +309,7 @@ func TestTakedownRejectsContentThatIsNotTheMeasureStoresOwn(t *testing.T) {
 		"買家的討論區留言":  ref(contentkind.ForumEntry, buyerEntry.ID),
 		"別家店已刪除的貼文": ref(contentkind.Post, foreignDeleted.ID),
 	} {
-		err := f.db.InTx(ctx, func(ctx context.Context) error {
-			return events.Publish(ctx, f.bus, seller.MeasureCreated{
-				MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
-				Contents: []contentkind.ContentRef{ref(contentkind.Post, w.post.ID), tc}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
-			})
-		})
+		err := td.apply(td.takedown(t, w.storeID, []contentkind.ContentRef{ref(contentkind.Post, w.post.ID), tc}))
 		var bad *social.TakedownContentError
 		if !errors.As(err, &bad) || bad.Kind != tc.Kind || bad.ID != tc.ID {
 			t.Fatalf("%s：err=%v，預期 *TakedownContentError 指向 %v", name, err, tc)
@@ -345,27 +327,17 @@ func TestTakedownOfDeletedOwnContentSucceedsWithoutReplica(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := setup(t)
-	f.takedowns(t)
+	td := f.takedowns(t)
 	w := f.takedownWorld(t)
 	deletedPost := f.publishedPost(t, w.storeID, "已刪除的貼文", "organic")
 	must(t, f.module.DeleteOwnPost(ctx, f.store(t, w.storeID), deletedPost.ID, deletedPost.Version, nil))
 	deletedComment := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asStore(t, w.storeID), social.CommentInput{PostID: w.post.ID, Body: "待刪的留言"}))
 	must(t, f.module.DeleteComment(ctx, f.asStore(t, w.storeID), deletedComment.ID, 0))
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		return events.Publish(ctx, f.bus, seller.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
-			Contents: []contentkind.ContentRef{ref(contentkind.Post, deletedPost.ID), ref(contentkind.Comment, deletedComment.ID)}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
-		})
-	}))
+	must(t, td.apply(td.takedown(t, w.storeID, []contentkind.ContentRef{ref(contentkind.Post, deletedPost.ID), ref(contentkind.Comment, deletedComment.ID)})))
 	if n := f.scalar(t, "SELECT count(*) FROM social.content_takedowns"); n != 0 {
 		t.Fatalf("已刪除的內容不該有複本：%d", n)
 	}
-	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		return events.Publish(ctx, f.bus, seller.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
-			Contents: []contentkind.ContentRef{ref(contentkind.Post, deletedPost.ID), ref(contentkind.Post, w.post.ID)}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
-		})
-	}))
+	must(t, td.apply(td.takedown(t, w.storeID, []contentkind.ContentRef{ref(contentkind.Post, deletedPost.ID), ref(contentkind.Post, w.post.ID)})))
 	if n := f.scalar(t, "SELECT count(*) FROM social.content_takedowns"); n != 1 {
 		t.Fatalf("只有未刪除的貼文寫複本：%d", n)
 	}
@@ -393,17 +365,11 @@ func TestSecondReplicaRowForTheSameContentViolatesTheUniqueIndex(t *testing.T) {
 
 func TestSecondTakedownOfTheSameContentIsRejected(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
 	f := setup(t)
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
 	td.create(t, w.storeID, ref(contentkind.Post, w.post.ID))
-	err := f.db.InTx(ctx, func(ctx context.Context) error {
-		return events.Publish(ctx, f.bus, seller.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
-			Contents: []contentkind.ContentRef{ref(contentkind.Post, w.post.ID), ref(contentkind.Comment, w.comment.ID)}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
-		})
-	})
+	err := td.apply(td.takedown(t, w.storeID, []contentkind.ContentRef{ref(contentkind.Post, w.post.ID), ref(contentkind.Comment, w.comment.ID)}))
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != apperr.ReasonContentTakedownActive {
 		t.Fatalf("同一內容的第二個下架要回 CONTENT_TAKEDOWN_ACTIVE：%v", err)

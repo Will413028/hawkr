@@ -12,6 +12,7 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
@@ -112,7 +113,7 @@ func TestTheTerminationOptionSaysWhetherUnshippedOrdersAreCancelledByDefault(t *
 		model.GroundFraud: true, model.GroundFoodSafetyIncident: true, model.GroundPlatformSecurity: true, model.GroundLicenseRevoked: true,
 		model.GroundBankruptcy: false, model.GroundNotice: false, model.GroundLinkedAccount: false,
 	} {
-		if got := toTerminationOption(model.TerminationEffect{Ground: ground}).GetCancelUnshippedOrdersDefault(); got != want {
+		if got := toTerminationOption(moderation.TerminationEffect{Ground: ground}).GetCancelUnshippedOrdersDefault(); got != want {
 			t.Errorf("%s：%v", ground, got)
 		}
 	}

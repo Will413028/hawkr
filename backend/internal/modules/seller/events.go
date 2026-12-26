@@ -2,23 +2,12 @@ package seller
 
 import "github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 
-const AuthorityOrderCatalogSubscriber = model.AuthorityOrderCatalogSubscriber
-
-const StoreOpenedShippingSubscriber = model.StoreOpenedShippingSubscriber
-
-type AuthorityOrderTargetsRecorded = model.AuthorityOrderTargetsRecorded
-
-type AuthorityOrderTargetEventError = model.AuthorityOrderTargetEventError
-
-type AuthorityOrderHoldExtended = model.AuthorityOrderHoldExtended
-
-type MatchReviewOpened = model.MatchReviewOpened
-
-type MatchReviewClosed = model.MatchReviewClosed
-
-type ContentReleased = model.ContentReleased
-
-type AuthorityOrderRevoked = model.AuthorityOrderRevoked
+const (
+	StoreOpenedShippingSubscriber = model.StoreOpenedShippingSubscriber
+	StoreOpenedMeasureSubscriber  = model.StoreOpenedMeasureSubscriber
+	StoreClosedMeasureSubscriber  = model.StoreClosedMeasureSubscriber
+	StoreRetiredMeasureSubscriber = model.StoreRetiredMeasureSubscriber
+)
 
 type StoreOpened = model.StoreOpened
 
@@ -43,26 +32,6 @@ type StoreClosed = model.StoreClosed
 type StoreReopened = model.StoreReopened
 
 type StoreRetired = model.StoreRetired
-
-type ReportReceived = model.ReportReceived
-
-type ReportResolved = model.ReportResolved
-
-type CaseInquiryCreated = model.CaseInquiryCreated
-
-type MeasureCreated = model.MeasureCreated
-
-type MeasureRevised = model.MeasureRevised
-
-type MeasureEnded = model.MeasureEnded
-
-type MeasureRevoked = model.MeasureRevoked
-
-type MeasureRequestSubmitted = model.MeasureRequestSubmitted
-
-type MeasureRequestDecided = model.MeasureRequestDecided
-
-type MeasureRequestClosed = model.MeasureRequestClosed
 
 type KYCSubmitted = model.KYCSubmitted
 

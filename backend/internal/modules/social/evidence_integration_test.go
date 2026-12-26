@@ -23,10 +23,13 @@ import (
 
 func (f *fixture) measureSnapshotID(t *testing.T, measureID uuid.UUID, kind string) uuid.UUID {
 	t.Helper()
-	var id uuid.UUID
-	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(),
-		"SELECT evidence_snapshot_id FROM seller.measure_contents WHERE measure_id = $1 AND content_kind = $2 AND evidence_owner_kind = 'SOCIAL'", measureID, kind).Scan(&id))
-	return id
+	for content, ref := range f.takedownEvidence[measureID] {
+		if content.Kind == contentkind.Kind(kind) && ref.OwnerKind == contentkind.EvidenceOwnerSocial {
+			return ref.SnapshotID
+		}
+	}
+	t.Fatalf("措施 %s 沒有 %s 的快照參照", measureID, kind)
+	return uuid.UUID{}
 }
 
 func (f *fixture) retainUntil(t *testing.T, snapshotID uuid.UUID, holderKind preservation.HolderKind, holderID uuid.UUID) *time.Time {
@@ -39,16 +42,12 @@ func (f *fixture) retainUntil(t *testing.T, snapshotID uuid.UUID, holderKind pre
 
 func (f *fixture) snapshotBodies(t *testing.T, measureID uuid.UUID) map[string]string {
 	t.Helper()
-	rows, err := f.db.Conn(context.Background()).Query(context.Background(), "SELECT evidence_snapshot_id FROM seller.measure_contents WHERE measure_id = $1 AND evidence_owner_kind = 'SOCIAL'", measureID)
-	must(t, err)
 	ids := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		must(t, rows.Scan(&id))
-		ids = append(ids, id)
+	for _, ref := range f.takedownEvidence[measureID] {
+		if ref.OwnerKind == contentkind.EvidenceOwnerSocial {
+			ids = append(ids, ref.SnapshotID)
+		}
 	}
-	must(t, rows.Err())
-	rows.Close()
 	snapshots := mustV[[]social.EvidenceSnapshot](t)(f.module.EvidenceSnapshotsByIDs(context.Background(), ids))
 	out := map[string]string{}
 	for _, r := range snapshots {
@@ -67,7 +66,7 @@ func TestSocialTakedownSnapshotWrittenByOwnerInMeasureTransaction(t *testing.T) 
 
 	errRollback := context.Canceled
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
-		if _, err := f.sellerMod.CreateMeasureInTx(ctx, td.input(t, w.storeID, refs)); err != nil {
+		if _, err := f.module.ApplyTakedown(ctx, td.takedown(t, w.storeID, refs)); err != nil {
 			return err
 		}
 		if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots"); n != 0 {
@@ -93,8 +92,8 @@ func TestSocialTakedownSnapshotWrittenByOwnerInMeasureTransaction(t *testing.T) 
 			t.Errorf("%s：措施生效中的快照應有 indefinite MEASURE hold", kind)
 		}
 	}
-	if n := f.scalar(t, "SELECT count(*) FROM seller.measure_contents WHERE measure_id = $1 AND evidence_owner_kind = 'SOCIAL' AND evidence_snapshot_id IS NOT NULL", id); n != 3 {
-		t.Fatalf("措施要存目標與 owner 快照參照：%d", n)
+	if n := len(f.takedownEvidence[id]); n != 3 {
+		t.Fatalf("下架要回傳三個內容的 owner 快照參照：%d", n)
 	}
 }
 
@@ -173,18 +172,6 @@ func TestOwnerPurgeSkipsHeldSnapshot(t *testing.T) {
 	must(t, f.module.PurgeStoreContent(ctx, w.storeID))
 	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE id = $1", f.measureSnapshotID(t, held, "POST")); n != 1 {
 		t.Fatalf("保全中的快照不被店家清除刪掉：%d", n)
-	}
-
-	td.revoke(t, w.storeID, held, ref(contentkind.Post, w.post.ID))
-	must(t, f.module.PurgeStoreContent(ctx, w.storeID))
-	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE id = $1", f.measureSnapshotID(t, held, "POST")); n != 1 {
-		t.Fatalf("撤銷後仍在申覆期內，快照不被清除刪掉：%d", n)
-	}
-
-	f.advance(retention.Period(retention.Appeal) + time.Hour)
-	must(t, f.module.PurgeStoreContent(ctx, w.storeID))
-	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE id = $1", f.measureSnapshotID(t, held, "POST")); n != 0 {
-		t.Fatalf("保存期限過了、不再保全的快照由清除刪掉：%d", n)
 	}
 }
 

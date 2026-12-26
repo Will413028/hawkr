@@ -57,11 +57,8 @@ func (f *fixture) loadedStore(t *testing.T, company bool) (int64, Store) {
 
 func (f *fixture) row(t *testing.T, table, key string, id any) map[string]any {
 	t.Helper()
-	var raw []byte
-	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(),
-		fmt.Sprintf("SELECT to_jsonb(t) FROM seller.%s t WHERE %s = $1 ORDER BY 1 LIMIT 1", table, key), id).Scan(&raw))
 	var out map[string]any
-	must(t, json.Unmarshal(raw, &out))
+	must(t, json.Unmarshal(sellerfixture.Row(t, f.db, table, key, id), &out))
 	return out
 }
 
@@ -85,12 +82,12 @@ func (f *fixture) applicationID(t *testing.T, storeID int64) string {
 
 func (f *fixture) purged(t *testing.T, storeID int64) bool {
 	t.Helper()
-	return f.count(t, "SELECT count(*) FROM seller.stores WHERE store_id=$1 AND pii_purged_at IS NOT NULL", storeID) == 1
+	return sellerfixture.Purged(t, f.db, storeID)
 }
 
 func (f *fixture) retired(t *testing.T, storeID int64) bool {
 	t.Helper()
-	return f.count(t, "SELECT count(*) FROM seller.stores WHERE store_id=$1 AND retired_at IS NOT NULL", storeID) == 1
+	return sellerfixture.Retired(t, f.db, storeID)
 }
 
 func TestPurgeClearsEveryPersonalColumn(t *testing.T) {

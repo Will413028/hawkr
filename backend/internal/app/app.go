@@ -76,7 +76,7 @@ type serveGraph struct {
 }
 
 func assembleServeGraph(deps *assembly.Modules, serve *assembly.Serve, handlerDeps httpapi.Deps, mountLegacy func(*http.ServeMux)) (serveGraph, error) {
-	subscribeAppEvents(deps, serve.Moderation.Retention())
+	subscribeAppEvents(deps, serve.Moderation.Retention(), serve.Moderation.Sanctions())
 	if handlerDeps.BuyerPorts.Restocks == nil {
 		return serveGraph{}, errors.New("app: missing required serve dependency HandlerDeps.BuyerPorts.Restocks")
 	}
@@ -436,7 +436,7 @@ type workerGraph struct {
 }
 
 func assembleWorkerGraph(deps *assembly.Modules, worker *assembly.Worker, revalidation *revalidate.Worker) workerGraph {
-	subscribeAppEvents(deps, worker.Moderation)
+	subscribeAppEvents(deps, worker.Moderation, worker.Sanctions)
 	registry := newWorkerRegistry()
 	river.AddWorker(registry.workers, revalidation)
 	registry.addWorkers(deps.Media.AddWorkers)
@@ -454,6 +454,7 @@ func assembleWorkerGraph(deps *assembly.Modules, worker *assembly.Worker, revali
 	registry.addWorkers(deps.Review.AddWorkers)
 	registry.addWorkers(deps.IM.AddWorkers)
 	registry.addWorkers(worker.Moderation.AddWorkers)
+	registry.addWorkers(worker.Sanctions.AddWorkers)
 	registry.addWorkers(deps.Notification.AddWorkers)
 	registry.addWorkers(deps.Delegation.AddWorkers)
 	registry.addPeriodic(deps.Delegation.PeriodicJobs())
@@ -480,6 +481,7 @@ func assembleWorkerGraph(deps *assembly.Modules, worker *assembly.Worker, revali
 	registry.addPeriodic(deps.Review.PeriodicJobs())
 	registry.addPeriodic(deps.IM.PeriodicJobs())
 	registry.addPeriodic(worker.Moderation.PeriodicJobs())
+	registry.addPeriodic(worker.Sanctions.PeriodicJobs())
 	registry.addWorkers(deps.AssistantRetention.AddWorkers)
 	registry.addPeriodic(deps.AssistantRetention.PeriodicJobs())
 	registry.addPeriodic(deps.Notification.PeriodicJobs())

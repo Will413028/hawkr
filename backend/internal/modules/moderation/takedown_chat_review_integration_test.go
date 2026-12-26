@@ -23,14 +23,14 @@ import (
 func (f *fixture) takedownInput(c Case) DecideInput {
 	return DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.Spam, Action: ActionTakedown,
-		Text: "違反規範", Severity: string(seller.SeverityValues()[0]),
+		Text: "違反規範", Severity: string(SeverityValues()[0]),
 	}
 }
 
 func (f *fixture) revokeMeasure(t *testing.T, id uuid.UUID) {
 	t.Helper()
-	m := mustV[seller.Measure](t)(f.seller.CurrentMeasure(context.Background(), id))
-	mustV[seller.Measure](t)(f.seller.RevokeMeasure(context.Background(), seller.RevokeMeasureInput{MeasureID: id, ExpectedVersion: m.Version, AdminID: 7, Reason: seller.RevokeAdminCorrection}))
+	m := mustV[Measure](t)(f.module.CurrentMeasure(context.Background(), id))
+	mustV[Measure](t)(f.module.RevokeMeasure(context.Background(), RevokeMeasureInput{MeasureID: id, ExpectedVersion: m.Version, AdminID: 7, Reason: RevokeAdminCorrection}))
 }
 
 func (f *fixture) storeParty(t *testing.T, storeID int64) im.Party {
@@ -54,7 +54,7 @@ func TestStoreChatTakedownTombstonesAndRevokeRestores(t *testing.T) {
 	if d.Case.MeasureID == nil || d.Case.StoreID == nil || *d.Case.StoreID != storeID {
 		t.Fatalf("案件要綁定措施與店家：%+v", d.Case)
 	}
-	if n := f.count(t, `SELECT count(*) FROM seller.measure_contents WHERE measure_id = $1 AND content_kind = 'CHAT_MESSAGE' AND content_id = $2`, d.Case.MeasureID, ids[2]); n != 1 {
+	if n := f.count(t, `SELECT count(*) FROM moderation.measure_contents WHERE measure_id = $1 AND content_kind = 'CHAT_MESSAGE' AND content_id = $2`, d.Case.MeasureID, ids[2]); n != 1 {
 		t.Fatalf("措施的對象 = %d", n)
 	}
 	if n := f.count(t, `SELECT count(*) FROM im.hides WHERE message_id = $1`, ids[2]); n != 0 {
@@ -273,10 +273,10 @@ func TestTakedownRejectsAMessageThatIsNotTheMeasureStores(t *testing.T) {
 	b, _ := f.newBuyer(t)
 	_, ids := f.seedChat(t, b, storeID, 2, 0)
 	create := func(store int64, id uuid.UUID) error {
-		_, err := f.seller.CreateMeasure(ctx, seller.CreateMeasureInput{
-			AdminID: 3, StoreID: store, Kind: seller.MeasureContentTakedown, StatementToSeller: "下架", Note: "測試",
-			Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.Severity(seller.SeverityValues()[0])}},
-			Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{
+		_, err := f.module.CreateMeasure(ctx, CreateMeasureInput{
+			AdminID: 3, StoreID: store, Kind: MeasureContentTakedown, StatementToSeller: "下架", Note: "測試",
+			Violation: &ViolationBasis{Finding: &NewFinding{Category: policy.Spam, Severity: Severity(SeverityValues()[0])}},
+			Takedown: &ContentTakedown{Contents: []TakedownContent{{
 				ContentRef: contentkind.ContentRef{Kind: contentkind.ChatMessage, ID: id},
 			}}},
 		})
@@ -289,7 +289,7 @@ func TestTakedownRejectsAMessageThatIsNotTheMeasureStores(t *testing.T) {
 	if err := create(storeID, ids[1]); !errors.As(err, &bad) {
 		t.Fatalf("買家寄的訊息：%v", err)
 	}
-	if n := f.count(t, `SELECT count(*) FROM seller.measures WHERE kind = 'CONTENT_TAKEDOWN'`); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM moderation.measures WHERE kind = 'CONTENT_TAKEDOWN'`); n != 0 {
 		t.Fatalf("措施要回滾：%d", n)
 	}
 	if err := create(storeID, ids[2]); err != nil {
@@ -343,7 +343,7 @@ func TestTakedownRacesWithEraseAndSendWithoutDeadlock(t *testing.T) {
 				t.Errorf("第 %d 輪的 Send 回了內部錯誤：%v", i, err)
 			}
 		}
-		if n := f.count(t, `SELECT count(*) FROM seller.measure_contents WHERE content_kind = 'CHAT_MESSAGE' AND content_id = $1`, ids[2]); n != 1 {
+		if n := f.count(t, `SELECT count(*) FROM moderation.measure_contents WHERE content_kind = 'CHAT_MESSAGE' AND content_id = $1`, ids[2]); n != 1 {
 			t.Errorf("第 %d 輪：TAKEDOWN 成功後訊息要有一筆措施對象：%d", i, n)
 		}
 	}

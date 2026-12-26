@@ -4,7 +4,6 @@ package seller_test
 
 import (
 	"context"
-	"errors"
 	"io/fs"
 	"slices"
 	"strconv"
@@ -12,8 +11,6 @@ import (
 	"testing"
 	"time"
 	"uuid"
-
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 
@@ -26,10 +23,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
 
-const closureRowSQL = `SELECT string_agg(r.kind, ',' ORDER BY r.kind, r.source_id),
-	(array_agg(r.source_id ORDER BY r.kind, r.source_id) FILTER (WHERE r.kind = 'TERMINATION'))[1]::text
-	FROM seller.store_closures c LEFT JOIN seller.store_closure_reasons r USING (store_id, closed_at)
-	WHERE c.store_id = $1`
+const closureRowSQL = sellerfixture.ClosureRowSQL
 
 type closureRow struct {
 	by        *string
@@ -118,10 +112,7 @@ func TestClosureSchemaConstraints(t *testing.T) {
 
 func wantViolation(t *testing.T, name string, err error, constraint string) {
 	t.Helper()
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || !strings.HasPrefix(pgErr.ConstraintName, constraint) {
-		t.Errorf("%s：應該被 %s 擋下，得到 %v", name, constraint, err)
-	}
+	sellerfixture.WantViolation(t, name, err, constraint)
 }
 
 func TestClosureMigrationBackfillsStoresClosedBeforeTheRecordExisted(t *testing.T) {
@@ -558,7 +549,7 @@ func TestAdminStoresFilterByAccountAndSuspension(t *testing.T) {
 	must(t, err)
 	check("ended", nil)
 	ends := f.now.Add(48 * time.Hour)
-	f.violate(t, third.StoreID, SeverityHigh, MeasureSuspension, &ends)
+	f.violate(t, third.StoreID, &ends)
 	check("violation suspension", []int64{third.StoreID})
 	f.now = ends.Add(time.Second)
 	check("violation suspension expired", nil)

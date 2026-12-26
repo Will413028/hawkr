@@ -5,11 +5,12 @@ package app
 import (
 	"context"
 	"errors"
-	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"strings"
 	"testing"
 	"time"
 	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 
 	"github.com/jackc/pgx/v5/pgconn"
 

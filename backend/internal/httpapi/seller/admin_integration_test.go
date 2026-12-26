@@ -83,6 +83,7 @@ type adminFixture struct {
 	identityOther      adminidentityconnect.IdentityAdminServiceClient
 	identityAnon       adminidentityconnect.IdentityAdminServiceClient
 	module             *seller.Module
+	moderation         *moderation.Module
 	matcher            *contentmatch.Module
 	social             *social.Module
 	id                 *identity.Module
@@ -127,15 +128,13 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	}
 	id, buyers, m, deletion, socialModule := stack.Identity, stack.Buyer, stack.Seller, stack.Offboarding, stack.Social
 	events.Subscribe(bus, buyers.OnAccountCreated)
-	events.Subscribe(bus, socialModule.OnMeasureCreated)
-	events.Subscribe(bus, socialModule.OnContentReleased)
 	images, err := rpc.NewImages("https://media.example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
 	h, err := httpapi.NewHandler(httpapi.Deps{Prospect: stack.Prospect, Idempotency: &idempotency.Store{}, Procurement: &procurement.Module{}, Catalog: &catalogmod.Module{}, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{},
 		Ready: d.Ping, Identity: id, Seller: m, Shipping: stack.Shipping, Social: socialModule, Buyer: buyers, Images: images, Logger: log, Deletion: deletion,
-		Delegation: stack.Delegation, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: noClosingOrders{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: stack.IM, BizCalendar: calendar, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
+		Delegation: stack.Delegation, Stats: characterize.Stats(t), WebOrigin: characterize.WebOrigin(t), ClosingOrders: noClosingOrders{}, DashboardOrders: noDashboardOrders{}, Discovery: &discovery.Module{}, ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: stack.IM, BizCalendar: calendar, Payment: &payment.Module{}, Moderation: stack.Moderation, Notification: &notification.Module{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -177,6 +176,7 @@ FROM generate_series($1::date, $2::date, '1 day'::interval) AS d`, calendarStart
 	f.identityAdmin = adminidentityconnect.NewIdentityAdminServiceClient(server.Client(), server.URL, clientOptions(adminToken)...)
 	f.identityOther = adminidentityconnect.NewIdentityAdminServiceClient(server.Client(), server.URL, clientOptions(customerToken)...)
 	f.identityAnon = adminidentityconnect.NewIdentityAdminServiceClient(server.Client(), server.URL)
+	f.moderation = stack.Moderation
 	f.module, f.matcher, f.social, f.id, f.deletion, f.db, f.bus, f.dev = m, matcher, socialModule, id, deletion, d, bus, dev
 	f.adminID, f.customerID = authenticatedAdmin.Principal.ID, authenticatedCustomer.Principal.ID
 	return f
@@ -279,9 +279,9 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	f := setupAdmin(t)
 	ctx := context.Background()
 	accountID, s := f.newSeller(t, "要終止的店")
-	created, err := f.module.CreateMeasure(ctx, seller.CreateMeasureInput{
-		AdminID: f.adminID, StoreID: s.StoreID, Kind: seller.MeasureTermination, StatementToSeller: "停業", Note: "已確認",
-		Termination: &seller.TerminationBasis{Ground: seller.GroundCeasedBusiness},
+	created, err := f.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{
+		AdminID: f.adminID, StoreID: s.StoreID, Kind: moderation.MeasureTermination, StatementToSeller: "停業", Note: "已確認",
+		Termination: &moderation.TerminationBasis{Ground: seller.GroundCeasedBusiness},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -334,7 +334,7 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	if !seen[pb.TerminationGround_TERMINATION_GROUND_NOTICE] {
 		t.Fatalf("沒有預告終止：%v", got.Msg.GetAvailableTerminations())
 	}
-	if err := f.module.EffectTermination(ctx, created.Measure.ID); err != nil {
+	if err := f.moderation.Sanctions().EffectTermination(ctx, created.Measure.ID); err != nil {
 		t.Fatal(err)
 	}
 	got, err = f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: sid(s.StoreID)}))
@@ -344,7 +344,10 @@ func TestAdminReadsTheTerminationClosureOfAStore(t *testing.T) {
 	if got.Msg.GetStore().GetStatus() != pb.StoreStatus_STORE_STATUS_CLOSING || len(got.Msg.GetStore().GetClosingReasons()) != 1 || got.Msg.GetStore().GetClosingReasons()[0].GetMeasureId() != created.Measure.ID.String() {
 		t.Fatalf("終止生效只進入關閉中：%+v", got.Msg.GetStore())
 	}
-	if err := sellerfixture.Terminate(ctx, f.db, f.module, created.Measure.ID, s.StoreID); err != nil {
+	if err := f.moderation.Sanctions().EffectTermination(ctx, created.Measure.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := sellerfixture.Finish(ctx, f.db, f.module, s.StoreID); err != nil {
 		t.Fatal(err)
 	}
 	got, err = f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: sid(s.StoreID)}))
@@ -652,9 +655,9 @@ func TestDeleteAccountValidatesItsInput(t *testing.T) {
 
 func (f *adminFixture) suspendWithRisk(t *testing.T, storeID int64) uuid.UUID {
 	t.Helper()
-	res, err := f.module.CreateMeasure(context.Background(), seller.CreateMeasureInput{
-		AdminID: f.adminID, StoreID: storeID, Kind: seller.MeasureSuspension, StatementToSeller: "風險處置", ReviewBy: ptr(f.now().Add(7 * 24 * time.Hour)), Note: "內部",
-		Risk: &seller.RiskBasis{Ground: seller.RiskFraud},
+	res, err := f.moderation.CreateMeasure(context.Background(), moderation.CreateMeasureInput{
+		AdminID: f.adminID, StoreID: storeID, Kind: moderation.MeasureSuspension, StatementToSeller: "風險處置", ReviewBy: ptr(f.now().Add(7 * 24 * time.Hour)), Note: "內部",
+		Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -679,11 +682,11 @@ func TestGetStoreAndListStoresShowNoSuspensionAfterAnEarlierStintMeasureEnds(t *
 	if !errors.As(err, &openErr) || openErr.Kind() != apperr.KindFailedPrecondition || openErr.Reason != apperr.ReasonStoreOpeningSuspended {
 		t.Fatalf("apply during suspension: %v", err)
 	}
-	measure, err := f.module.Measure(ctx, id)
+	measure, err := f.moderation.Measure(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.module.EndMeasure(ctx, seller.EndMeasureInput{AdminID: f.adminID, MeasureID: id, ExpectedVersion: measure.Version}); err != nil {
+	if _, err := f.moderation.EndMeasure(ctx, moderation.EndMeasureInput{AdminID: f.adminID, MeasureID: id, ExpectedVersion: measure.Version}); err != nil {
 		t.Fatal(err)
 	}
 	newStore, err := f.module.Apply(ctx, seller.ApplyInput{
@@ -742,15 +745,15 @@ func TestGetStoreListsEveryEffectiveSuspensionOfTheAccountAndNothingElse(t *test
 	_, s := f.newSeller(t, "多筆措施的店")
 	a := f.suspendWithRisk(t, s.StoreID)
 	b := f.suspendWithRisk(t, s.StoreID)
-	warning, err := f.module.CreateMeasure(ctx, seller.CreateMeasureInput{
-		AdminID: f.adminID, StoreID: s.StoreID, Kind: seller.MeasureWarning, StatementToSeller: "警告", Note: "內部",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.MisleadingInfo, Severity: seller.SeverityLow}},
+	warning, err := f.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{
+		AdminID: f.adminID, StoreID: s.StoreID, Kind: moderation.MeasureWarning, StatementToSeller: "警告", Note: "內部",
+		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.MisleadingInfo, Severity: moderation.SeverityLow}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	revoked := f.suspendWithRisk(t, s.StoreID)
-	if _, err := f.module.RevokeMeasure(ctx, seller.RevokeMeasureInput{AdminID: f.adminID, MeasureID: revoked, ExpectedVersion: 1, Reason: seller.RevokeAdminCorrection}); err != nil {
+	if _, err := f.moderation.RevokeMeasure(ctx, moderation.RevokeMeasureInput{AdminID: f.adminID, MeasureID: revoked, ExpectedVersion: 1, Reason: moderation.RevokeAdminCorrection}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := f.admin.GetStore(ctx, connect.NewRequest(&adminsellerpb.GetStoreRequest{Id: sid(s.StoreID)}))
@@ -787,9 +790,9 @@ func TestGetMeasureLinkedAccountCarriesTheLinkedTerminationOption(t *testing.T) 
 	for _, s := range []seller.Store{sA, sB, sC} {
 		f.submitKYC(t, s.StoreID, "33330333")
 	}
-	source, err := f.module.CreateMeasure(ctx, seller.CreateMeasureInput{
-		AdminID: f.adminID, StoreID: sA.StoreID, Kind: seller.MeasureTermination, StatementToSeller: "終止合作", Note: "內部",
-		Termination: &seller.TerminationBasis{Ground: seller.GroundFraud},
+	source, err := f.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{
+		AdminID: f.adminID, StoreID: sA.StoreID, Kind: moderation.MeasureTermination, StatementToSeller: "終止合作", Note: "內部",
+		Termination: &moderation.TerminationBasis{Ground: seller.GroundFraud},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -819,9 +822,9 @@ func TestGetMeasureLinkedAccountCarriesTheLinkedTerminationOption(t *testing.T) 
 			t.Fatalf("可建立的關聯帳號 %d 要帶立即生效的選項：%+v", s.StoreID, l)
 		}
 	}
-	if _, err := f.module.CreateMeasure(ctx, seller.CreateMeasureInput{
-		AdminID: f.adminID, StoreID: sB.StoreID, Kind: seller.MeasureTermination, StatementToSeller: "關聯終止", Note: "內部",
-		Termination: &seller.TerminationBasis{Ground: seller.GroundLinkedAccount, SourceMeasureID: &source.Measure.ID},
+	if _, err := f.moderation.CreateMeasure(ctx, moderation.CreateMeasureInput{
+		AdminID: f.adminID, StoreID: sB.StoreID, Kind: moderation.MeasureTermination, StatementToSeller: "關聯終止", Note: "內部",
+		Termination: &moderation.TerminationBasis{Ground: seller.GroundLinkedAccount, SourceMeasureID: &source.Measure.ID},
 	}); err != nil {
 		t.Fatal(err)
 	}

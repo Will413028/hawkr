@@ -9,6 +9,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/sanction"
+
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
@@ -16,6 +18,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/accountsuspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/text"
@@ -56,6 +59,7 @@ type Deps struct {
 	Review     Reviews
 	IM         Chats
 	Seller     *seller.Module
+	Measures   *measure.Service
 	Buyer      *buyer.Module
 	Suspension *accountsuspension.Module
 	Audit      *adminaudit.Log
@@ -104,7 +108,7 @@ func Validate(in model.DecideInput) (model.DecideInput, error) {
 			return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideReasonTooLong(text.DecideReasonTooLongArgs{Max: model.MaxTextRunes})).On("Text")
 		}
 		if in.Action == model.ActionTakedown {
-			if !slices.Contains(seller.SeverityValues(), seller.Severity(in.Severity)) {
+			if !slices.Contains(sanction.SeverityValues(), sanction.Severity(in.Severity)) {
 				return in, apperr.ForUser(apperr.KindInvalidInput, text.DecideSeverityInvalid()).On("Severity")
 			}
 		} else if in.Severity != "" {
@@ -408,7 +412,7 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 		return err
 	}
 	ref := contentkind.ContentRef{Kind: contentkind.Kind(c.Target.Kind), ID: c.Target.ContentID}
-	if existing, err := s.d.Seller.ActiveTakedownOfContent(ctx, ref); err != nil {
+	if existing, err := s.d.Measures.ActiveTakedownOfContent(ctx, ref); err != nil {
 		return err
 	} else if existing != nil {
 		res.storeID, res.measureID = storeID, existing
@@ -424,16 +428,16 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 	}
 	ownerKind := contentkind.EvidenceOwnerKind(evidence.ownerKind)
 	evidenceRef := &contentkind.EvidenceSnapshotRef{OwnerKind: ownerKind, SnapshotID: evidence.snapshotID}
-	created, err := s.d.Seller.CreateMeasureInTx(ctx, seller.CreateMeasureInput{
+	created, err := s.d.Measures.CreateInTx(ctx, sanction.CreateMeasureInput{
 		AdminID:           in.Actor.AdminID,
 		StoreID:           storeID,
-		Kind:              seller.MeasureContentTakedown,
+		Kind:              sanction.MeasureContentTakedown,
 		StatementToSeller: in.Text,
 		Note:              "moderation 案件 " + c.ID.String() + "（" + strconv.FormatInt(total, 10) + " 筆來源檢舉）",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{
-			Category: in.Category, Severity: seller.Severity(in.Severity), SourceModerationReportIDs: ids,
+		Violation: &sanction.ViolationBasis{Finding: &sanction.NewFinding{
+			Category: in.Category, Severity: sanction.Severity(in.Severity), SourceModerationReportIDs: ids,
 		}},
-		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: ref, EvidenceRef: evidenceRef}}},
+		Takedown: &sanction.ContentTakedown{Contents: []sanction.TakedownContent{{ContentRef: ref, EvidenceRef: evidenceRef}}},
 	})
 	if err != nil {
 		return err

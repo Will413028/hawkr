@@ -110,6 +110,7 @@ func stageLogo(ctx context.Context, d *db.DB, accountID int64, now func() time.T
 
 func IgnoreStoreOpened(bus *events.Bus) {
 	events.SubscribeNamed(bus, seller.StoreOpenedShippingSubscriber, func(context.Context, seller.StoreOpened) error { return nil })
+	events.SubscribeNamed(bus, seller.StoreOpenedMeasureSubscriber, func(context.Context, seller.StoreOpened) error { return nil })
 }
 
 func ExposableStore(ctx context.Context, d *db.DB, accountID int64, now time.Time, setup ...func(*events.Bus, *seller.Module)) (int64, error) {

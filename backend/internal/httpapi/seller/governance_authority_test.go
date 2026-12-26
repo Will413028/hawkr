@@ -20,6 +20,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
@@ -28,84 +29,84 @@ import (
 
 type authorityModule struct {
 	GovernanceModule
-	create   model.CreateAuthorityOrderInput
-	list     model.AuthorityOrderListInput
-	complete model.CompleteAuthorityOrderInput
-	extend   model.ExtendAuthorityOrderHoldInput
-	notice   model.RecordAuthorityTargetNoticeInput
-	revoke   model.RevokeAuthorityOrderInput
-	order    model.AdminAuthorityOrder
-	page     model.AdminAuthorityOrderPage
+	create   moderation.CreateAuthorityOrderInput
+	list     moderation.AuthorityOrderListInput
+	complete moderation.CompleteAuthorityOrderInput
+	extend   moderation.ExtendAuthorityOrderHoldInput
+	notice   moderation.RecordAuthorityTargetNoticeInput
+	revoke   moderation.RevokeAuthorityOrderInput
+	order    moderation.AdminAuthorityOrder
+	page     moderation.AdminAuthorityOrderPage
 	err      error
 	calls    int
 }
 
-func (m *authorityModule) CreateAuthorityOrder(_ context.Context, in model.CreateAuthorityOrderInput) (model.CreateAuthorityOrderResult, error) {
+func (m *authorityModule) CreateAuthorityOrder(_ context.Context, in moderation.CreateAuthorityOrderInput) (moderation.CreateAuthorityOrderResult, error) {
 	m.create, m.calls = in, m.calls+1
-	return model.CreateAuthorityOrderResult{Order: m.order}, m.err
+	return moderation.CreateAuthorityOrderResult{Order: m.order}, m.err
 }
 
-func (m *authorityModule) AuthorityOrders(_ context.Context, in model.AuthorityOrderListInput) (model.AdminAuthorityOrderPage, error) {
+func (m *authorityModule) AuthorityOrders(_ context.Context, in moderation.AuthorityOrderListInput) (moderation.AdminAuthorityOrderPage, error) {
 	m.list = in
 	return m.page, m.err
 }
 
-func (m *authorityModule) AuthorityOrder(context.Context, uuid.UUID) (model.AdminAuthorityOrder, error) {
+func (m *authorityModule) AuthorityOrder(context.Context, uuid.UUID) (moderation.AdminAuthorityOrder, error) {
 	return m.order, m.err
 }
 
-func (m *authorityModule) CompleteAuthorityOrder(_ context.Context, in model.CompleteAuthorityOrderInput) (model.AdminAuthorityOrder, error) {
+func (m *authorityModule) CompleteAuthorityOrder(_ context.Context, in moderation.CompleteAuthorityOrderInput) (moderation.AdminAuthorityOrder, error) {
 	m.complete, m.calls = in, m.calls+1
 	return m.order, m.err
 }
 
-func (m *authorityModule) ExtendAuthorityOrderHold(_ context.Context, in model.ExtendAuthorityOrderHoldInput) (model.AdminAuthorityOrder, error) {
+func (m *authorityModule) ExtendAuthorityOrderHold(_ context.Context, in moderation.ExtendAuthorityOrderHoldInput) (moderation.AdminAuthorityOrder, error) {
 	m.extend, m.calls = in, m.calls+1
 	return m.order, m.err
 }
 
-func (m *authorityModule) RecordAuthorityTargetNotice(_ context.Context, in model.RecordAuthorityTargetNoticeInput) (model.AdminAuthorityOrder, error) {
+func (m *authorityModule) RecordAuthorityTargetNotice(_ context.Context, in moderation.RecordAuthorityTargetNoticeInput) (moderation.AdminAuthorityOrder, error) {
 	m.notice, m.calls = in, m.calls+1
 	return m.order, m.err
 }
 
-func (m *authorityModule) RevokeAuthorityOrder(_ context.Context, in model.RevokeAuthorityOrderInput) (model.RevokeAuthorityOrderResult, error) {
+func (m *authorityModule) RevokeAuthorityOrder(_ context.Context, in moderation.RevokeAuthorityOrderInput) (moderation.RevokeAuthorityOrderResult, error) {
 	m.revoke, m.calls = in, m.calls+1
-	return model.RevokeAuthorityOrderResult{Order: m.order, AlreadyRevoked: true}, m.err
+	return moderation.RevokeAuthorityOrderResult{Order: m.order, AlreadyRevoked: true}, m.err
 }
 
-func authorityFixture(completed bool) model.AdminAuthorityOrder {
+func authorityFixture(completed bool) moderation.AdminAuthorityOrder {
 	store := int64(12)
 	name := "範例小農"
 	recheck := time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)
-	o := model.AuthorityOrder{
-		ID: uuid.NewV7(), Agency: "衛生局", DocumentNo: "字第 1 號", ReceivedAt: governanceNow, Kind: model.AuthorityDataRequest, Summary: "調取", DueAt: governanceNow.Add(72 * time.Hour),
+	o := moderation.AuthorityOrder{
+		ID: uuid.NewV7(), Agency: "衛生局", DocumentNo: "字第 1 號", ReceivedAt: governanceNow, Kind: moderation.AuthorityDataRequest, Summary: "調取", DueAt: governanceNow.Add(72 * time.Hour),
 		HoldUntil: governanceNow.Add(retention.Period(retention.AuthorityOrder)), RegisteredAt: governanceNow, RegisteredByAdminID: 7, Version: 3,
-		Targets: []model.AuthorityOrderTarget{
-			{AccountID: 5, StoreID: &store, ProductIDs: []string{"p1"}, Stores: []model.AuthorityTargetStore{{StoreID: 12, StoreName: &name, Coverage: model.CoverageHeld}}},
+		Targets: []moderation.AuthorityOrderTarget{
+			{AccountID: 5, StoreID: &store, ProductIDs: []string{"p1"}, Stores: []moderation.AuthorityTargetStore{{StoreID: 12, StoreName: &name, Coverage: moderation.CoverageHeld}}},
 			{Position: 1, AccountID: 6, NoSellerData: true, ClearingStarted: true},
 		},
-		HoldExtensions: []model.AuthorityHoldExtension{{From: governanceNow, To: governanceNow.Add(time.Hour), Cause: model.HoldExtensionAdmin, Reason: "訴訟", AdminID: 9, CreatedAt: governanceNow}},
+		HoldExtensions: []moderation.AuthorityHoldExtension{{From: governanceNow, To: governanceNow.Add(time.Hour), Cause: moderation.HoldExtensionAdmin, Reason: "訴訟", AdminID: 9, CreatedAt: governanceNow}},
 	}
 	if !completed {
 		o.Deadline = &model.Deadline{Start: o.ReceivedAt, Due: o.DueAt}
 	}
 	if completed {
-		o.Completed = &model.AuthorityCompletion{At: governanceNow.Add(time.Hour), AdminID: 8, Summary: "已回覆"}
-		o.Targets[0].Notice = &model.AuthorityNotice{Kind: model.AuthorityNoticeWithheld, RecheckOn: &recheck, RecordedAt: governanceNow, RecordedByAdminID: 8}
+		o.Completed = &moderation.AuthorityCompletion{At: governanceNow.Add(time.Hour), AdminID: 8, Summary: "已回覆"}
+		o.Targets[0].Notice = &moderation.AuthorityNotice{Kind: moderation.AuthorityNoticeWithheld, RecheckOn: &recheck, RecordedAt: governanceNow, RecordedByAdminID: 8}
 	}
-	return model.AdminAuthorityOrder{AuthorityOrder: o, Availability: o.Availability(), HoldActive: true}
+	return moderation.AdminAuthorityOrder{AuthorityOrder: o, Availability: o.Availability(), HoldActive: true}
 }
 
 func TestAuthorityEnumsMatchTheModule(t *testing.T) {
 	for name, got := range map[string][]string{
-		"AuthorityOrderKind":              rpc.EnumMismatches[adminpb.AuthorityOrderKind](model.AuthorityOrderKindValues()),
-		"AuthorityOrderState":             rpc.EnumMismatches[adminpb.AuthorityOrderState](model.AuthorityOrderStateValues()),
-		"AuthorityTargetNoticeKind":       rpc.EnumMismatches[adminpb.AuthorityTargetNoticeKind](model.AuthorityNoticeKindValues()),
-		"AuthorityHoldExtensionCause":     rpc.EnumMismatches[adminpb.AuthorityHoldExtensionCause](model.HoldExtensionCauseValues()),
-		"AuthorityOrderUnavailableReason": rpc.EnumMismatches[adminpb.AuthorityOrderUnavailableReason](model.AuthorityOrderBlockValues()),
-		"AuthorityStoreCoverage": rpc.EnumMismatches[adminpb.AuthorityStoreCoverage]([]model.StoreCoverage{
-			model.CoverageHeld, model.CoveragePurgedBeforeRegistration, model.CoverageHoldEnded, model.CoveragePurgedAfterHoldEnded, model.CoverageHoldReleasedByRevocation,
+		"AuthorityOrderKind":              rpc.EnumMismatches[adminpb.AuthorityOrderKind](moderation.AuthorityOrderKindValues()),
+		"AuthorityOrderState":             rpc.EnumMismatches[adminpb.AuthorityOrderState](moderation.AuthorityOrderStateValues()),
+		"AuthorityTargetNoticeKind":       rpc.EnumMismatches[adminpb.AuthorityTargetNoticeKind](moderation.AuthorityNoticeKindValues()),
+		"AuthorityHoldExtensionCause":     rpc.EnumMismatches[adminpb.AuthorityHoldExtensionCause](moderation.HoldExtensionCauseValues()),
+		"AuthorityOrderUnavailableReason": rpc.EnumMismatches[adminpb.AuthorityOrderUnavailableReason](moderation.AuthorityOrderBlockValues()),
+		"AuthorityStoreCoverage": rpc.EnumMismatches[adminpb.AuthorityStoreCoverage]([]moderation.StoreCoverage{
+			moderation.CoverageHeld, moderation.CoveragePurgedBeforeRegistration, moderation.CoverageHoldEnded, moderation.CoveragePurgedAfterHoldEnded, moderation.CoverageHoldReleasedByRevocation,
 		}),
 	} {
 		if len(got) != 0 {
@@ -183,7 +184,7 @@ func TestCreateAuthorityOrderParsesTargetsAndRequestID(t *testing.T) {
 		t.Fatal(err)
 	}
 	in := m.create
-	if in.AdminID != 42 || in.Kind != model.AuthorityRestrictProduct || in.Agency != "衛生局" || !in.ReceivedAt.Equal(governanceNow) || in.DueAt == nil || !in.DueAt.Equal(due) || in.RequestID == nil || *in.RequestID != req ||
+	if in.AdminID != 42 || in.Kind != moderation.AuthorityRestrictProduct || in.Agency != "衛生局" || !in.ReceivedAt.Equal(governanceNow) || in.DueAt == nil || !in.DueAt.Equal(due) || in.RequestID == nil || *in.RequestID != req ||
 		len(in.Targets) != 2 || in.Targets[0].AccountID != 5 || in.Targets[0].StoreID == nil || *in.Targets[0].StoreID != 12 || in.Targets[1].StoreID != nil || in.Targets[1].AccountID != 6 {
 		t.Fatalf("in=%+v", in)
 	}
@@ -212,7 +213,7 @@ func TestCreateAuthorityOrderMapsCatalogErrorsToTargetProductIDs(t *testing.T) {
 		"unavailable image": &catalog.EvidenceImageUnavailableError{ContentID: bad},
 	} {
 		t.Run(name, func(t *testing.T) {
-			m := &authorityModule{err: &model.AuthorityOrderTargetEventError{TargetPosition: 1, Err: fmt.Errorf("synchronous subscriber: %w", cause)}}
+			m := &authorityModule{err: &moderation.AuthorityOrderTargetEventError{TargetPosition: 1, Err: fmt.Errorf("synchronous subscriber: %w", cause)}}
 			h := NewTestGovernance(t, m)
 			req := &adminpb.CreateAuthorityOrderRequest{
 				Targets: []*adminpb.AuthorityOrderTarget{
@@ -306,7 +307,7 @@ func TestAuthorityCommandsRequireEtagAndConvertNotices(t *testing.T) {
 	}
 	c := m.complete
 	if c.ID != id || c.AdminID != 42 || c.ExpectedVersion != 3 || c.ResolutionSummary != "已回覆" || c.ProvideTime == nil || !c.ProvideTime.Equal(provide) || len(c.TargetNotices) != 3 ||
-		c.TargetNotices[0].Notice.Kind != model.AuthorityNoticeNotified || !c.TargetNotices[0].Notice.NotifiedAt.Equal(at) || c.TargetNotices[0].Notice.Note != "電話" ||
+		c.TargetNotices[0].Notice.Kind != moderation.AuthorityNoticeNotified || !c.TargetNotices[0].Notice.NotifiedAt.Equal(at) || c.TargetNotices[0].Notice.Note != "電話" ||
 		c.TargetNotices[1].Notice.RecheckOn == nil || !c.TargetNotices[1].Notice.RecheckOn.Equal(time.Date(2026, 10, 30, 0, 0, 0, 0, time.UTC)) ||
 		c.TargetNotices[2].Position != 2 || c.TargetNotices[2].Notice.RecheckOn == nil || !c.TargetNotices[2].Notice.RecheckOn.IsZero() {
 		t.Fatalf("complete=%+v", c)
@@ -323,7 +324,7 @@ func TestAuthorityCommandsRequireEtagAndConvertNotices(t *testing.T) {
 	})); err != nil {
 		t.Fatal(err)
 	}
-	if n := m.notice; n.AdminID != 44 || n.Position != 1 || n.ExpectedVersion != 3 || n.Notice.Kind != model.AuthorityNoticeNotified {
+	if n := m.notice; n.AdminID != 44 || n.Position != 1 || n.ExpectedVersion != 3 || n.Notice.Kind != moderation.AuthorityNoticeNotified {
 		t.Fatalf("notice=%+v", n)
 	}
 	calls := m.calls
@@ -357,15 +358,15 @@ func TestAuthorityCommandsRequireEtagAndConvertNotices(t *testing.T) {
 }
 
 func TestListAuthorityOrdersBindsThePageTokenToTheFilter(t *testing.T) {
-	cursor := &model.AuthorityCursor{At: governanceNow, ID: uuid.NewV7()}
-	m := &authorityModule{page: model.AdminAuthorityOrderPage{Items: []model.AdminAuthorityOrder{authorityFixture(false)}, Next: cursor}}
+	cursor := &moderation.AuthorityCursor{At: governanceNow, ID: uuid.NewV7()}
+	m := &authorityModule{page: moderation.AdminAuthorityOrderPage{Items: []moderation.AdminAuthorityOrder{authorityFixture(false)}, Next: cursor}}
 	h := NewTestGovernance(t, m)
 	req := &adminpb.ListAuthorityOrdersRequest{PageSize: 2, State: adminpb.AuthorityOrderState_AUTHORITY_ORDER_STATE_OPEN, AccountId: "5"}
 	got, err := h.ListAuthorityOrders(adminCtx(1), connect.NewRequest(req))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.list.PageSize != 2 || m.list.After != nil || m.list.AccountID != 5 || m.list.State == nil || *m.list.State != model.AuthorityStateOpen || len(got.Msg.GetOrders()) != 1 || got.Msg.GetNextPageToken() == "" {
+	if m.list.PageSize != 2 || m.list.After != nil || m.list.AccountID != 5 || m.list.State == nil || *m.list.State != moderation.AuthorityStateOpen || len(got.Msg.GetOrders()) != 1 || got.Msg.GetNextPageToken() == "" {
 		t.Fatalf("list=%+v", m.list)
 	}
 	req.PageToken = got.Msg.GetNextPageToken()
@@ -416,18 +417,18 @@ func TestCreateMeasureCarriesTheSourceAuthorityOrders(t *testing.T) {
 
 type measureCapture struct {
 	GovernanceModule
-	in   model.CreateMeasureInput
-	list model.AdminMeasureListInput
+	in   moderation.CreateMeasureInput
+	list moderation.AdminMeasureListInput
 }
 
-func (m *measureCapture) CreateMeasure(_ context.Context, in model.CreateMeasureInput) (model.CreateMeasureResult, error) {
+func (m *measureCapture) CreateMeasure(_ context.Context, in moderation.CreateMeasureInput) (moderation.CreateMeasureResult, error) {
 	m.in = in
-	return model.CreateMeasureResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "stop")
+	return moderation.CreateMeasureResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "stop")
 }
 
-func (m *measureCapture) AdminMeasures(_ context.Context, in model.AdminMeasureListInput) (model.MeasurePage, error) {
+func (m *measureCapture) AdminMeasures(_ context.Context, in moderation.AdminMeasureListInput) (moderation.MeasurePage, error) {
 	m.list = in
-	return model.MeasurePage{}, nil
+	return moderation.MeasurePage{}, nil
 }
 
 func TestListMeasuresPageTokenIsBoundToTheSourceAuthorityOrder(t *testing.T) {
@@ -436,7 +437,7 @@ func TestListMeasuresPageTokenIsBoundToTheSourceAuthorityOrder(t *testing.T) {
 	order := uuid.NewV7()
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListMeasuresProcedure, "", "", "MEASURE_STATE_UNSPECIFIED",
 		"MEASURE_BASIS_UNSPECIFIED", "MEASURE_REQUEST_STATE_UNSPECIFIED", "MEASURE_REQUEST_KIND_UNSPECIFIED", "false", "", "", order.String())
-	token := rpc.TokenFor(scope, &model.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
+	token := rpc.TokenFor(scope, &moderation.MeasureCursor{SortAt: governanceNow, ID: uuid.NewV7()})
 	if _, err := h.ListMeasures(adminCtx(1), connect.NewRequest(&adminpb.ListMeasuresRequest{PageToken: token, SourceAuthorityOrderId: order.String()})); err != nil || m.list.After == nil {
 		t.Fatalf("同一組篩選可以沿用：%v", err)
 	}
@@ -467,7 +468,7 @@ func TestAuthorityOrderCarriesRevocationAndServerDerivedAvailability(t *testing.
 	revoked := authorityFixture(false)
 	revoked.Deadline = nil
 	at := governanceNow.Add(time.Hour)
-	revoked.Revoked = &model.AuthorityRevocation{At: at, AdminID: 9, Reason: "登記錯誤"}
+	revoked.Revoked = &moderation.AuthorityRevocation{At: at, AdminID: 9, Reason: "登記錯誤"}
 	revoked.Availability = revoked.AuthorityOrder.Availability()
 	r := toAuthorityOrder(revoked)
 	if r.GetState() != adminpb.AuthorityOrderState_AUTHORITY_ORDER_STATE_REVOKED || r.GetDeadline() != nil || r.GetRevokeReason() != "登記錯誤" ||

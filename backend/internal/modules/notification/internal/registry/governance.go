@@ -178,7 +178,7 @@ type StoreContentTakenDownParams struct {
 var storeContentTakenDown = Define(withStore(Definition[StoreContentTakenDownParams]{
 	Name:              "store_content_taken_down",
 	StateHint:         model.StateHintSellerStatus,
-	IdempotencySource: "seller.MeasureCreated.MeasureID",
+	IdempotencySource: "moderation.MeasureCreated.MeasureID",
 	IdempotencyKey:    func(p StoreContentTakenDownParams) string { return p.MeasureID.String() },
 	OccurredAt:        func(p StoreContentTakenDownParams) time.Time { return p.OccurredAt },
 	Expand:            storeExpand(func(p StoreContentTakenDownParams) int64 { return p.StoreID }),
@@ -202,7 +202,7 @@ type StoreMeasureIssuedParams struct {
 var storeMeasureIssued = Define(withStore(Definition[StoreMeasureIssuedParams]{
 	Name:              "store_measure_issued",
 	StateHint:         model.StateHintSellerStatus,
-	IdempotencySource: "seller.MeasureCreated.MeasureID",
+	IdempotencySource: "moderation.MeasureCreated.MeasureID",
 	IdempotencyKey:    func(p StoreMeasureIssuedParams) string { return p.MeasureID.String() },
 	OccurredAt:        func(p StoreMeasureIssuedParams) time.Time { return p.OccurredAt },
 	Expand: func(ctx context.Context, r Resolver, p StoreMeasureIssuedParams) (*Expansion, error) {
@@ -235,7 +235,7 @@ type StoreMeasureRevisedParams struct {
 var storeMeasureRevised = Define(withStore(Definition[StoreMeasureRevisedParams]{
 	Name:              "store_measure_revised",
 	StateHint:         model.StateHintSellerStatus,
-	IdempotencySource: "seller.MeasureRevised.MeasureID 與 Revision",
+	IdempotencySource: "moderation.MeasureRevised.MeasureID 與 Revision",
 	IdempotencyKey: func(p StoreMeasureRevisedParams) string {
 		return p.MeasureID.String() + "/" + strconv.FormatInt(int64(p.Revision), 10)
 	},
@@ -260,7 +260,7 @@ type StoreMeasureStateParams struct {
 var storeMeasureEnded = Define(withStore(Definition[StoreMeasureStateParams]{
 	Name:              "store_measure_ended",
 	StateHint:         model.StateHintSellerStatus,
-	IdempotencySource: "seller.MeasureEnded.MeasureID",
+	IdempotencySource: "moderation.MeasureEnded.MeasureID",
 	IdempotencyKey:    func(p StoreMeasureStateParams) string { return p.MeasureID.String() },
 	OccurredAt:        func(p StoreMeasureStateParams) time.Time { return p.OccurredAt },
 	Expand:            storeExpand(func(p StoreMeasureStateParams) int64 { return p.StoreID }),
@@ -274,7 +274,7 @@ var storeMeasureEnded = Define(withStore(Definition[StoreMeasureStateParams]{
 var storeMeasureRevoked = Define(withStore(Definition[StoreMeasureStateParams]{
 	Name:              "store_measure_revoked",
 	StateHint:         model.StateHintSellerStatus,
-	IdempotencySource: "seller.MeasureRevoked.MeasureID",
+	IdempotencySource: "moderation.MeasureRevoked.MeasureID",
 	IdempotencyKey:    func(p StoreMeasureStateParams) string { return p.MeasureID.String() },
 	OccurredAt:        func(p StoreMeasureStateParams) time.Time { return p.OccurredAt },
 	Expand:            storeExpand(func(p StoreMeasureStateParams) int64 { return p.StoreID }),
@@ -324,7 +324,7 @@ func requestDecidedText(l uitext.Locale, p StoreMeasureRequestDecidedParams) (Co
 var storeMeasureRequestDecided = Define(withStore(Definition[StoreMeasureRequestDecidedParams]{
 	Name:              "store_measure_request_decided",
 	StateHint:         model.StateHintSellerStatus,
-	IdempotencySource: "seller.MeasureRequestDecided.RequestID",
+	IdempotencySource: "moderation.MeasureRequestDecided.RequestID",
 	IdempotencyKey:    func(p StoreMeasureRequestDecidedParams) string { return p.RequestID.String() },
 	OccurredAt:        func(p StoreMeasureRequestDecidedParams) time.Time { return p.OccurredAt },
 	Expand: func(ctx context.Context, r Resolver, p StoreMeasureRequestDecidedParams) (*Expansion, error) {
@@ -385,7 +385,7 @@ type StoreCaseInquiryParams struct {
 
 var storeCaseInquiry = Define(withStore(Definition[StoreCaseInquiryParams]{
 	Name:              "store_case_inquiry",
-	IdempotencySource: "seller.CaseInquiryCreated.InquiryID",
+	IdempotencySource: "moderation.CaseInquiryCreated.InquiryID",
 	IdempotencyKey:    func(p StoreCaseInquiryParams) string { return p.InquiryID.String() },
 	OccurredAt:        func(p StoreCaseInquiryParams) time.Time { return p.OccurredAt },
 	Expand: func(ctx context.Context, r Resolver, p StoreCaseInquiryParams) (*Expansion, error) {
@@ -748,7 +748,7 @@ var reportReceived = Define(Definition[ReportReceivedParams]{
 	Category:          model.CategoryAccount,
 	Presentation:      model.PresentationAccount,
 	Channels:          inboxPushEmail,
-	IdempotencySource: "seller.ReportReceived 的 ReportID 與 SupplementID；moderation.ReportReceived.ReportID",
+	IdempotencySource: "moderation.StoreReportReceived 的 ReportID 與 SupplementID；moderation.ReportReceived.ReportID",
 	IdempotencyKey:    reportReceivedKey,
 	OccurredAt:        func(p ReportReceivedParams) time.Time { return p.OccurredAt },
 	Expand: func(ctx context.Context, r Resolver, p ReportReceivedParams) (*Expansion, error) {
@@ -874,7 +874,7 @@ type SellerReportResolvedParams struct {
 
 var sellerReportResolved = Define(Definition[SellerReportResolvedParams]{
 	Name:              "seller_report_resolved",
-	IdempotencySource: "seller.ReportResolved.ReportID",
+	IdempotencySource: "moderation.ReportResolved.ReportID",
 	IdempotencyKey:    func(p SellerReportResolvedParams) string { return p.ReportID.String() },
 	OccurredAt:        func(p SellerReportResolvedParams) time.Time { return p.OccurredAt },
 	Broadcast: &Broadcast[SellerReportResolvedParams]{

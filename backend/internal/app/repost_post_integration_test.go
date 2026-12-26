@@ -9,7 +9,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
@@ -24,14 +23,14 @@ type repostPosts struct {
 	job                *moderation.Repost
 	accountID, storeID int64
 	source             contentkind.ContentRef
-	measure            seller.Measure
+	measure            moderation.Measure
 	hash               pdq.Hash
 }
 
 func newRepostPosts(t *testing.T) *repostPosts {
 	t.Helper()
 	f := newDispositionFixture(t)
-	r := &repostPosts{dispositionFixture: f, job: moderation.NewRepost(moderation.RepostDeps{DB: f.d, Catalog: f.m.Catalog, Social: f.m.Social, Seller: f.m.Seller})}
+	r := &repostPosts{dispositionFixture: f, job: moderation.NewRepost(moderation.RepostDeps{DB: f.d, Catalog: f.m.Catalog, Social: f.m.Social, Sanctions: moderationOf(f.m).Sanctions()})}
 	r.accountID, r.storeID = f.store()
 	for i := range r.hash {
 		r.hash[i] = byte(i * 37)
@@ -74,11 +73,11 @@ func (r *repostPosts) screen(args moderation.RepostArgs) {
 }
 
 func (r *repostPosts) reviews(id uuid.UUID) int {
-	return r.count(`SELECT count(*) FROM seller.match_reviews WHERE content_id = $1`, id)
+	return r.count(`SELECT count(*) FROM moderation.match_reviews WHERE content_id = $1`, id)
 }
 
 func (r *repostPosts) takedowns(id uuid.UUID) int {
-	return r.count(`SELECT count(*) FROM seller.measure_contents WHERE content_id = $1 AND measure_status = 'ENFORCED'`, id)
+	return r.count(`SELECT count(*) FROM moderation.measure_contents WHERE content_id = $1 AND measure_status = 'ENFORCED'`, id)
 }
 
 func (r *repostPosts) snapshots(id uuid.UUID) int {
@@ -128,11 +127,11 @@ func (r *repostPosts) release(id uuid.UUID) {
 	r.t.Helper()
 	var reviewID uuid.UUID
 	var version int64
-	if err := r.d.Pool().QueryRow(context.Background(), `SELECT id, version FROM seller.match_reviews WHERE content_id = $1 AND status = 'OPEN'`, id).Scan(&reviewID, &version); err != nil {
+	if err := r.d.Pool().QueryRow(context.Background(), `SELECT id, version FROM moderation.match_reviews WHERE content_id = $1 AND status = 'OPEN'`, id).Scan(&reviewID, &version); err != nil {
 		r.t.Fatal(err)
 	}
-	if _, err := r.m.Seller.ResolveMatchReview(context.Background(), seller.ResolveMatchReviewInput{
-		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: seller.MatchReviewRelease,
+	if _, err := moderationOf(r.m).ResolveMatchReview(context.Background(), moderation.ResolveMatchReviewInput{
+		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: reviewID, ExpectedVersion: version, Decision: moderation.MatchReviewRelease,
 	}); err != nil {
 		r.t.Fatal(err)
 	}
@@ -157,12 +156,12 @@ func (r *repostPosts) freeze(id uuid.UUID) contentkind.EvidenceSnapshotRef {
 	return contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: frozen[0].ID}
 }
 
-func (r *repostPosts) takedownWithEvidence(id uuid.UUID, evidence contentkind.EvidenceSnapshotRef) seller.Measure {
+func (r *repostPosts) takedownWithEvidence(id uuid.UUID, evidence contentkind.EvidenceSnapshotRef) moderation.Measure {
 	r.t.Helper()
-	out, err := r.m.Seller.CreateMeasure(context.Background(), seller.CreateMeasureInput{
-		AdminID: 7, StoreID: r.storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "詐騙訊息", Note: "內部紀錄",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Fraud, Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: id}, EvidenceRef: &evidence}}},
+	out, err := moderationOf(r.m).CreateMeasure(context.Background(), moderation.CreateMeasureInput{
+		AdminID: 7, StoreID: r.storeID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "詐騙訊息", Note: "內部紀錄",
+		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
+		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: id}, EvidenceRef: &evidence}}},
 	})
 	if err != nil {
 		r.t.Fatal(err)
@@ -193,7 +192,7 @@ func TestRepostFromARevokedSourceLeavesNoSnapshotAndNoReview(t *testing.T) {
 	t.Parallel()
 	r := newRepostPosts(t)
 	p := r.repost(24)
-	if _, err := r.d.Pool().Exec(context.Background(), `UPDATE seller.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = 7 WHERE id = $1`, r.measure.ID); err != nil {
+	if _, err := r.d.Pool().Exec(context.Background(), `UPDATE moderation.measures SET status = 'REVOKED', revoked_at = created_at, revoked_reason = 'ADMIN_CORRECTION', revoked_by_admin_id = 7 WHERE id = $1`, r.measure.ID); err != nil {
 		t.Fatal(err)
 	}
 	secure := r.count(`SELECT count(*) FROM media.assets WHERE visibility = 'SECURE'`)

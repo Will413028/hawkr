@@ -85,12 +85,12 @@ func TestAReportAttachedAfterTheAdminReadMakesTheCloseConflict(t *testing.T) {
 	}
 	in := DecideInput{
 		CaseID: read.ID, Version: read.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
-		Text: "不實", Severity: string(seller.SeverityValues()[0]),
+		Text: "不實", Severity: string(SeverityValues()[0]),
 	}
 	if _, err := f.module.DecideCase(context.Background(), in); kindOf(err) != apperr.KindVersionConflict {
 		t.Fatalf("舊版本結案要 VersionConflict：%v", err)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measures"); n != 0 || !f.readable(t, social.TargetPost, w.post.ID) {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measures"); n != 0 || !f.readable(t, social.TargetPost, w.post.ID) {
 		t.Fatalf("處置要回滾：措施 %d 個", n)
 	}
 	if mustV[CaseDetail](t)(f.module.Case(context.Background(), read.ID)).Case.ClosedAt != nil {
@@ -98,7 +98,7 @@ func TestAReportAttachedAfterTheAdminReadMakesTheCloseConflict(t *testing.T) {
 	}
 	in.Version = later.Case.Version
 	mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), in))
-	if n := f.count(t, "SELECT count(*) FROM seller.finding_moderation_reports"); n != 2 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.finding_moderation_reports"); n != 2 {
 		t.Fatalf("認定引用的來源檢舉 %d 筆，預期 2（含後來掛進來的）", n)
 	}
 }
@@ -114,13 +114,13 @@ func TestTakedownNoteCountsEveryReportButCitesTheEarliestTwenty(t *testing.T) {
 	}
 	mustV[CaseDetail](t)(f.module.DecideCase(context.Background(), DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
-		Text: "不實", Severity: string(seller.SeverityValues()[0]),
+		Text: "不實", Severity: string(SeverityValues()[0]),
 	}))
-	if n := f.count(t, "SELECT count(*) FROM seller.finding_moderation_reports"); n != 20 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.finding_moderation_reports"); n != 20 {
 		t.Fatalf("引用 %d 筆，預期上限 20", n)
 	}
 	var note string
-	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT n.body FROM seller.governance_notes n JOIN seller.measures m ON m.id = n.measure_id WHERE m.store_id = $1", w.storeID).Scan(&note); err != nil {
+	if err := f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT n.body FROM moderation.governance_notes n JOIN moderation.measures m ON m.id = n.measure_id WHERE m.store_id = $1", w.storeID).Scan(&note); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(note, "25 筆") {
@@ -345,19 +345,19 @@ func TestTakedownOfDeletedStoreContentVerifiesAgainstTheSnapshotAndStillCreatesT
 
 	in := DecideInput{
 		CaseID: c.ID, Version: c.Version, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: DecisionViolation, Category: policy.MisleadingInfo, Action: ActionTakedown,
-		Text: "貼文含不實資訊", Severity: string(seller.SeverityValues()[0]),
+		Text: "貼文含不實資訊", Severity: string(SeverityValues()[0]),
 	}
 	d := mustV[CaseDetail](t)(f.module.DecideCase(ctx, in))
 	if d.Case.ClosedAt == nil {
 		t.Fatalf("案件要結案：%+v", d.Case)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", w.storeID); n != 1 {
 		t.Fatalf("內容下架措施 %d 個", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents WHERE content_kind = 'POST' AND content_id = $1", w.post.ID); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measure_contents WHERE content_kind = 'POST' AND content_id = $1", w.post.ID); n != 1 {
 		t.Fatalf("措施的對象要是已刪除的貼文：%d", n)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.finding_moderation_reports"); n != 1 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.finding_moderation_reports"); n != 1 {
 		t.Fatalf("認定引用的來源檢舉 %d 筆，預期 1", n)
 	}
 }

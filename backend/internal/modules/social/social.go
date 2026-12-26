@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"slices"
 	"time"
 	"uuid"
@@ -545,14 +546,17 @@ func (m *Module) OnBuyerErasable(ctx context.Context, e buyer.BuyerErasable) err
 	return purge.EnqueueBuyer(ctx, m.jobs, e.BuyerID)
 }
 
-func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) error {
-	if e.Kind != seller.MeasureContentTakedown {
-		return nil
+func (m *Module) ApplyTakedown(ctx context.Context, takedown contentaction.Takedown) (map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef, error) {
+	refs := make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef, len(takedown.EvidenceSnapshots))
+	maps.Copy(refs, takedown.EvidenceSnapshots)
+	takedown.EvidenceSnapshots = refs
+	if err := m.applyTakedown(ctx, takedown); err != nil {
+		return nil, err
 	}
-	return m.ApplyTakedown(ctx, e.Takedown())
+	return refs, nil
 }
 
-func (m *Module) ApplyTakedown(ctx context.Context, takedown contentaction.Takedown) error {
+func (m *Module) applyTakedown(ctx context.Context, takedown contentaction.Takedown) error {
 	contents := takedownContents(takedown.Contents)
 	if len(contents) == 0 {
 		return nil
@@ -562,9 +566,6 @@ func (m *Module) ApplyTakedown(ctx context.Context, takedown contentaction.Taked
 		if _, referenced := takedown.EvidenceSnapshots[contentkind.ContentRef{Kind: c.Kind, ID: c.ID}]; !referenced {
 			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
 		}
-	}
-	if len(refs) > 0 && takedown.EvidenceSnapshots == nil {
-		return errors.New("social: MeasureCreated evidence references must be writable")
 	}
 	if err := m.stats.ApplyTakedowns(ctx, takedown.MeasureID, takedown.StoreID, takedown.OccurredAt, contents); err != nil {
 		return err
@@ -644,25 +645,6 @@ func (m *Module) EvidenceExcerpts(ctx context.Context, ids []uuid.UUID, excerptR
 
 func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.evidence.Cleanup(ctx) }
 
-func (m *Module) OnContentReleased(ctx context.Context, e seller.ContentReleased) error {
-	for _, revoked := range e.Measures {
-		if err := m.ReleaseTakedown(ctx, revoked.Release()); err != nil {
-			return err
-		}
-	}
-	for _, closed := range e.ReviewsClosed {
-		if err := m.CloseMatchReview(ctx, closed.Closing()); err != nil {
-			return err
-		}
-	}
-	for _, opened := range e.ReviewsOpened {
-		if err := m.OpenMatchReview(ctx, opened.Opening()); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func (m *Module) ReleaseTakedown(ctx context.Context, release contentaction.Release) error {
 	contents := takedownContents(release.Contents)
 	if len(contents) == 0 {
@@ -694,10 +676,6 @@ func (m *Module) publishIfChanged(ctx context.Context, postID uuid.UUID, since *
 	return m.post.ContentChanged(ctx, postID)
 }
 
-func (m *Module) OnMatchReviewOpened(ctx context.Context, e seller.MatchReviewOpened) error {
-	return m.OpenMatchReview(ctx, e.Opening())
-}
-
 func (m *Module) OpenMatchReview(ctx context.Context, opening contentaction.ReviewOpening) error {
 	if opening.Content.Kind != contentkind.Post {
 		return nil
@@ -709,10 +687,6 @@ func (m *Module) OpenMatchReview(ctx context.Context, opening contentaction.Revi
 		return err
 	}
 	return m.cache.BustPost(ctx, opening.Content.ID, opening.StoreID)
-}
-
-func (m *Module) OnMatchReviewClosed(ctx context.Context, e seller.MatchReviewClosed) error {
-	return m.CloseMatchReview(ctx, e.Closing())
 }
 
 func (m *Module) CloseMatchReview(ctx context.Context, closing contentaction.ReviewClosing) error {

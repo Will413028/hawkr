@@ -5,7 +5,6 @@ package sellerfixture
 import (
 	"context"
 	"fmt"
-	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -34,11 +33,4 @@ func Finish(ctx context.Context, d *db.DB, m *seller.Module, storeID int64) erro
 		_, err := m.CloseIfClosing(ctx, storeID)
 		return err
 	})
-}
-
-func Terminate(ctx context.Context, d *db.DB, m *seller.Module, measureID uuid.UUID, storeID int64) error {
-	if err := m.EffectTermination(ctx, measureID); err != nil {
-		return err
-	}
-	return Finish(ctx, d, m, storeID)
 }

@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -34,7 +33,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
-	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -106,7 +104,7 @@ type fixture struct {
 	module   *Module
 	bus      *events.Bus
 	jobs     *queue
-	media    *mediaProbe
+	media    *sellerfixture.MediaProbe
 	payment  *paymenttest.Fake
 	payments *payment.Module
 	registry *fakeRegistry
@@ -127,9 +125,6 @@ func setup(t *testing.T) *fixture {
 		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()}, migrate.Module{Name: "buyer", Dir: buyer.Migrations()}, migrate.Module{Name: "seller", Dir: Migrations()},
 	))
 	f := &fixture{db: d, bus: events.NewBus(), jobs: &queue{}, payment: paymenttest.NewFake(), registry: &fakeRegistry{t: t}, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
-	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderTargetsRecorded) error { return nil })
-	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderHoldExtended) error { return nil })
-	events.SubscribeNamed(f.bus, AuthorityOrderCatalogSubscriber, func(context.Context, AuthorityOrderRevoked) error { return nil })
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	clock := func() time.Time { return f.now }
 	f.audit = adminaudit.New(d, clock)
@@ -211,12 +206,7 @@ func ptr[T any](v T) *T { return &v }
 
 func (f *fixture) account(t *testing.T) int64 {
 	t.Helper()
-	ctx := context.Background()
-	var id int64
-	for range 3 {
-		must(t, f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (self_entered_email) VALUES ('seller@example.com') RETURNING id").Scan(&id))
-	}
-	return id
+	return sellerfixture.NewSellerAccount(t, f.db)
 }
 
 func (f *fixture) count(t *testing.T, query string, args ...any) int64 {
@@ -233,12 +223,7 @@ func (f *fixture) isSeller(t *testing.T, accountID int64) bool {
 	return slices.Contains(a.Roles, identity.RoleSeller)
 }
 
-func validApply(accountID int64) ApplyInput {
-	return ApplyInput{
-		AccountID: accountID, StoreName: " 範例小農 ", ContactPhone: "+886 912-345-678",
-		Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}, AcceptedAgreements: CurrentApplyAcceptances(),
-	}
-}
+func validApply(accountID int64) ApplyInput { return sellerfixture.ValidApply(accountID) }
 
 func withAddress(in *ApplyInput, edit func(*postaladdr.Address)) *postaladdr.Address {
 	a := *in.Address
@@ -260,9 +245,7 @@ func (f *fixture) open(t *testing.T) (int64, Store) {
 
 func (f *fixture) setContact(t *testing.T, storeID int64) {
 	t.Helper()
-	_, err := f.db.Conn(context.Background()).Exec(context.Background(),
-		"UPDATE seller.stores SET contact_name = '王小明', contact_mobile = '0912345678', support_email = 'owner@example.com' WHERE store_id = $1", storeID)
-	must(t, err)
+	sellerfixture.SetContact(t, f.db, storeID)
 }
 
 func TestReaderReadsTheSameStoreAsTheModuleWithOnlyTheDatabase(t *testing.T) {
@@ -667,48 +650,6 @@ func TestCloseKeepsTheImagesUntilThePurgeReleasesThem(t *testing.T) {
 	f.wantAsset(t, cover, "DELETING")
 }
 
-func TestRiskSuspensionAndEnd(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	suspended := record[StoreSuspended](f)
-	unsuspended := record[StoreUnsuspended](f)
-	accountID, s := f.open(t)
-	review := f.now.Add(7 * 24 * time.Hour)
-	if _, err := f.module.CreateMeasure(ctx, CreateMeasureInput{AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "x", Note: "n", ReviewBy: &review, Risk: &RiskBasis{Ground: "FOOD"}}); apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Fatalf("unknown ground: %v", err)
-	}
-	first := f.riskSuspend(t, s.StoreID)
-	if got := suspended.all(); len(got) != 1 || got[0].SuspensionID == (uuid.UUID{}) || got[0].AccountID != accountID {
-		t.Fatalf("suspended events=%+v", got)
-	}
-	current, err := f.module.Store(ctx, s.StoreID)
-	must(t, err)
-	if !current.Suspended() || current.Version != s.Version {
-		t.Fatalf("store=%+v", current)
-	}
-	_, other := f.open(t)
-	_ = other
-	f.afterCreation(first)
-	ended, err := f.module.EndMeasure(ctx, EndMeasureInput{MeasureID: first.ID, AdminID: 9, ExpectedVersion: first.Version})
-	must(t, err)
-	if ended.State != StateEnded || ended.CurrentRevision != first.CurrentRevision+1 || ended.EndsAt == nil || !ended.EndsAt.Equal(f.now) {
-		t.Fatalf("ended=%+v", ended)
-	}
-	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{MeasureID: first.ID, AdminID: 9, ExpectedVersion: first.Version}); apperr.KindOf(err) != apperr.KindVersionConflict {
-		t.Fatalf("end with the old version: %v", err)
-	}
-	if _, err := f.module.EndMeasure(ctx, EndMeasureInput{MeasureID: first.ID, AdminID: 9, ExpectedVersion: ended.Version}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("end twice: %v", err)
-	}
-	if got := unsuspended.all(); len(got) != 1 || got[0].SuspensionID != suspended.all()[0].SuspensionID || got[0].StoreID != s.StoreID {
-		t.Fatalf("one suspension period must carry one id: suspended=%+v unsuspended=%+v", suspended.all(), got)
-	}
-	if f.isSuspended(t, s.StoreID) {
-		t.Fatal("ended measure still suspends")
-	}
-}
-
 func TestActingStoreFailsClosed(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -759,10 +700,6 @@ func TestSuspendedSellerCanCloseStore(t *testing.T) {
 	}
 	if _, err := sellerfixture.Close(ctx, f.db, f.module, accountID); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("close again: %v", err)
-	}
-	review := f.now.Add(7 * 24 * time.Hour)
-	if _, err := f.module.CreateMeasure(ctx, CreateMeasureInput{AdminID: 7, StoreID: s.StoreID, Kind: MeasureSuspension, StatementToSeller: "x", Note: "n", ReviewBy: &review, Risk: &RiskBasis{Ground: RiskFraud}}); apperr.KindOf(err) != apperr.KindFailedPrecondition {
-		t.Fatalf("suspend closed store: %v", err)
 	}
 }
 
@@ -858,36 +795,8 @@ func TestChecksMatchGo(t *testing.T) {
 		{"stores", "stores_status_check", stringsOf(StatusValues()), true},
 		{"restrictions", "restrictions_kind_check", stringsOf(model.RestrictionKindValues()), true},
 		{"restrictions", "restrictions_source_kind_check", stringsOf(model.RestrictionSourceValues()), true},
-		{"measures", "measures_kind_check", stringsOf(MeasureKindValues()), true},
-		{"measures", "measures_basis_value_check", stringsOf(BasisValues()), true},
-		{"measures", "measures_risk_ground_check", stringsOf(RiskGroundValues()), true},
-		{"measures", "measures_status_check", stringsOf(model.MeasureStatusValues()), true},
-		{"measures", "measures_revoked_reason_check", stringsOf(RevokeReasonValues()), true},
-		{"measures", "measures_termination_ground_check", stringsOf(TerminationGroundValues()), true},
-		{"measures", "measures_system_cause_check", stringsOf(MeasureCreatorSystemCauseValues()), true},
-		{"measure_revisions", "measure_revisions_system_cause_check", stringsOf(MeasureRevisionSystemCauseValues()), true},
 		{"store_closure_reasons", "store_closure_reasons_kind_check", stringsOf(ClosedByValues()), true},
 		{"store_closing_reasons", "store_closing_reasons_kind_check", stringsOf(ClosedByValues()), true},
-		{"measure_requests", "measure_requests_kind_check", stringsOf(model.RequestKindValues()), true},
-		{"measure_requests", "measure_requests_state_check", stringsOf(RequestStateValues()), true},
-		{"measure_requests", "measure_requests_close_cause_check", stringsOf(RequestCloseCauseValues()), true},
-		{"match_reviews", "match_reviews_status_check", stringsOf(MatchReviewStatusValues()), true},
-		{"match_reviews", "match_reviews_admin_check", stringsOf(MeasureSystemCauseValues()), true},
-		{"reports", "reports_category_check", stringsOf(policy.ReporterSelectable()), true},
-		{"reports", "reports_outcome_check", stringsOf(OutcomeValues()), true},
-		{"cases", "cases_category_check", stringsOf(policy.Assessable()), true},
-		{"cases", "cases_severity_check", stringsOf(SeverityValues()), true},
-		{"cases", "cases_close_check", append(stringsOf(CaseCloseReasonValues()), stringsOf(DecisionValues())...), true},
-		{"case_inquiries", "case_inquiries_kind_check", stringsOf(InquiryKindValues()), true},
-		{"case_inquiries", "case_inquiries_reply_check", stringsOf(InquiryReplyChannelValues()), true},
-		{"case_inquiries", "case_inquiries_withdraw_check", stringsOf(InquiryWithdrawCauseValues()), true},
-		{"authority_orders", "authority_orders_kind_check", stringsOf(AuthorityOrderKindValues()), true},
-		{"authority_order_targets", "authority_order_targets_notice_check", stringsOf(AuthorityNoticeKindValues()), true},
-		{"authority_order_hold_extensions", "authority_order_hold_extensions_cause_check", stringsOf(HoldExtensionCauseValues()), true},
-		{"violations", "violations_category_check", stringsOf(policy.Assessable()), true},
-		{"violations", "violations_severity_check", stringsOf(SeverityValues()), true},
-		{"violations", "violations_status_check", stringsOf(ViolationStatusValues()), true},
-		{"violations", "violations_revoked_reason_check", stringsOf(RevokeReasonValues()), true},
 		{"kyc_registration_checks", "kyc_registration_checks_outcome_check", stringsOf(RegistrationOutcomeValues()), true},
 	} {
 		for _, v := range tt.values {
@@ -906,30 +815,6 @@ func TestChecksMatchGo(t *testing.T) {
 		slices.Sort(values)
 		if !slices.Equal(actual, values) {
 			t.Fatalf("%s: DB=%v Go=%v", tt.name, actual, values)
-		}
-	}
-	for _, tt := range []struct {
-		table, name, column string
-		lower, upper        int
-	}{
-		{"report_evidence", "report_evidence_position_check", "position", 0, model.MaxEvidence - 1},
-		{"report_evidence", "report_evidence_submission_check", "submission_seq", 0, model.MaxSupplements},
-		{"report_supplements", "report_supplements_seq_check", "seq", 1, model.MaxSupplements},
-		{"case_inquiry_reply_evidence", "case_inquiry_reply_evidence_position_check", "position", 0, model.MaxEvidence - 1},
-	} {
-		var def string
-		must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid=$1::regclass AND conname=$2", "seller."+tt.table, tt.name).Scan(&def))
-		bound := func(op string) int {
-			m := regexp.MustCompile(`"?` + tt.column + `"? ` + op + ` (\d+)\b`).FindStringSubmatch(def)
-			if m == nil {
-				t.Fatalf("%s：%s 沒有 %s %s 的界限：%s", tt.table, tt.name, tt.column, op, def)
-			}
-			n, err := strconv.Atoi(m[1])
-			must(t, err)
-			return n
-		}
-		if lower, upper := bound(">="), bound("<="); lower != tt.lower || upper != tt.upper {
-			t.Errorf("%s：DB 的界限是 [%d, %d]，Go 是 [%d, %d]：%s", tt.name, lower, upper, tt.lower, tt.upper, def)
 		}
 	}
 }
@@ -1096,14 +981,5 @@ func TestImageFailureAfterConfirmRollsBackTheConfirm(t *testing.T) {
 	must(t, err)
 	if current.LogoKey != nil {
 		t.Fatalf("logo written: %+v", current)
-	}
-}
-
-func day(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
-
-func wantKind(t *testing.T, err error, kind apperr.Kind) {
-	t.Helper()
-	if apperr.KindOf(err) != kind {
-		t.Fatalf("err=%v, want kind %v", err, kind)
 	}
 }

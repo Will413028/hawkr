@@ -11,7 +11,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/assembly"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -29,8 +29,8 @@ func TestSecondProductTakedownIsRejectedAndTheFirstStillHides(t *testing.T) {
 	p := f.product(storeID, accountID, catalog.StatusActive, 5)
 	measure := f.takedown(storeID, p.ID)
 	err := f.d.InTx(ctx, func(ctx context.Context) error {
-		return events.Publish(ctx, f.bus, seller.MeasureCreated{
-			MeasureID: uuid.NewV7(), StoreID: storeID, AccountID: accountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.now,
+		return events.Publish(ctx, f.bus, moderation.MeasureCreated{
+			MeasureID: uuid.NewV7(), StoreID: storeID, AccountID: accountID, Kind: moderation.MeasureContentTakedown, OccurredAt: f.now,
 			Contents: []contentkind.ContentRef{{Kind: contentkind.Product, ID: p.ID}}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
 		})
 	})
@@ -52,7 +52,7 @@ func TestRetiringTwoStoresWithPendingPostsAndProductsKeepsLockOrder(t *testing.T
 	clock := func() time.Time { return now }
 	m := assembly.New(clockedResources(t, d, bus, clock))
 	serve := newTestServe(t, m, fakeModel())
-	subscribeAppEvents(m, serve.Moderation.Retention())
+	subscribeAppEvents(m, serve.Moderation.Retention(), serve.Moderation.Sanctions())
 	exec := func(sql string, args ...any) {
 		t.Helper()
 		if _, err := d.Conn(ctx).Exec(ctx, sql, args...); err != nil {
@@ -75,16 +75,16 @@ func TestRetiringTwoStoresWithPendingPostsAndProductsKeepsLockOrder(t *testing.T
 			VALUES ($1, $2, $3, 'p', 'ACTIVE', $4, 100, 100, 'TWD', $4, $4)`, productID, storeID, leaf, now)
 		exec(`INSERT INTO social.posts (id, store_id, body, status, published_at, created_at, updated_at)
 			VALUES ($1, $2, 'p', 'PUBLISHED', $3, $3, $3)`, postID, storeID, now)
-		source, err := m.Seller.CreateMeasure(ctx, seller.CreateMeasureInput{
-			AdminID: 7, StoreID: storeID, Kind: seller.MeasureWarning, StatementToSeller: "警告", Note: "測試",
-			Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Fraud, Severity: seller.SeverityLow}},
+		source, err := moderationOf(m).CreateMeasure(ctx, moderation.CreateMeasureInput{
+			AdminID: 7, StoreID: storeID, Kind: moderation.MeasureWarning, StatementToSeller: "警告", Note: "測試",
+			Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 		for kind, contentID := range map[contentkind.Kind]uuid.UUID{contentkind.Product: productID, contentkind.Post: postID} {
 			reviewID := uuid.NewV7()
-			exec(`INSERT INTO seller.match_reviews (id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, opened_at, due_at, created_at, updated_at)
+			exec(`INSERT INTO moderation.match_reviews (id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, opened_at, due_at, created_at, updated_at)
 				VALUES ($1, uuidv7(), $2, $3, $4, $5, $6, $7::timestamptz, $7::timestamptz + interval '2 days', $7::timestamptz, $7::timestamptz)`,
 				reviewID, storeID, account, source.Measure.ID, string(kind), contentID, now)
 			pending := `INSERT INTO catalog.pending_match_reviews (product_id, review_id) VALUES ($1, $2)`
@@ -115,7 +115,7 @@ func TestRetiringTwoStoresWithPendingPostsAndProductsKeepsLockOrder(t *testing.T
 	if n := count("seller.stores WHERE retired_at IS NOT NULL"); n != 2 {
 		t.Fatalf("退場的店 = %d，預期 2", n)
 	}
-	if n := count("seller.match_reviews WHERE status = 'VOIDED'"); n != 4 {
+	if n := count("moderation.match_reviews WHERE status = 'VOIDED'"); n != 4 {
 		t.Fatalf("作廢的待審 = %d，預期 4", n)
 	}
 	if n := count("catalog.pending_match_reviews") + count("social.pending_match_reviews"); n != 0 {

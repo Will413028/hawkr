@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
@@ -332,18 +333,18 @@ func TestAcceptSellerQuoteRejectsAnInactiveBuyer(t *testing.T) {
 	w.wantNothingCreated()
 }
 
-func (w *quoteWorld) suspension() seller.CreateMeasureInput {
+func (w *quoteWorld) suspension() moderation.CreateMeasureInput {
 	reviewBy := time.Now().Add(24 * time.Hour)
-	return seller.CreateMeasureInput{
-		AdminID: 1, StoreID: w.storeID, Kind: seller.MeasureSuspension, StatementToSeller: "風險措施", Note: "測試",
-		ReviewBy: &reviewBy, Risk: &seller.RiskBasis{Ground: seller.RiskFraud},
+	return moderation.CreateMeasureInput{
+		AdminID: 1, StoreID: w.storeID, Kind: moderation.MeasureSuspension, StatementToSeller: "風險措施", Note: "測試",
+		ReviewBy: &reviewBy, Risk: &moderation.RiskBasis{Ground: seller.RiskFraud},
 	}
 }
 
 func TestAcceptSellerQuoteRejectsASuspendedStore(t *testing.T) {
 	w := newQuoteWorld(t)
 	in := w.quote(defaultTerms)
-	_, err := w.sellers.CreateMeasure(w.ctx, w.suspension())
+	_, err := moderationOf(w.modules.all).CreateMeasure(w.ctx, w.suspension())
 	w.must(err)
 	_, err = w.procurement.AcceptSellerQuote(w.ctx, in)
 	wantReason(t, err, apperr.ReasonRfqStoreNotOpen)
@@ -353,7 +354,7 @@ func TestAcceptSellerQuoteRejectsASuspendedStore(t *testing.T) {
 func TestStoreSuspensionCancellationReleasesTheQuoteAcceptance(t *testing.T) {
 	w := newQuoteWorld(t)
 	a := w.accept(w.quote(defaultTerms))
-	_, err := w.sellers.CreateMeasure(w.ctx, w.suspension())
+	_, err := moderationOf(w.modules.all).CreateMeasure(w.ctx, w.suspension())
 	w.must(err)
 	w.must(w.ordering.CancelStorePendingOrders(w.ctx, w.storeID, uuid.NewV7()))
 	if status, state := w.orderStatus(a.OrderNo), w.acceptanceState(a.ID); status != "CANCELLED" || state != "CANCELLED" {
@@ -403,7 +404,7 @@ func (w *quoteWorld) wantAcceptWaitsFor(in procurement.AcceptSellerQuoteInput, h
 func TestAcceptSellerQuoteWaitsForAConcurrentSuspensionAndThenRejects(t *testing.T) {
 	w := newQuoteWorld(t)
 	w.wantAcceptWaitsFor(w.quote(defaultTerms), func(tx context.Context) error {
-		_, err := w.sellers.CreateMeasure(tx, w.suspension())
+		_, err := moderationOf(w.modules.all).CreateMeasure(tx, w.suspension())
 		return err
 	})
 }

@@ -219,6 +219,10 @@ func New(t testing.TB, d *db.DB, bus *events.Bus, options Options) *Modules {
 	events.SubscribeNamed(bus, catalog.ContentSubscriber, shared.RepostQueue.OnProductContentChanged)
 	events.SubscribeNamed(bus, social.ContentSubscriber, shared.RepostQueue.OnPostContentChanged)
 	serve := assembly.NewServe(shared, assembly.ServeResources{AssistantModel: o.LLM})
+	sanctions := serve.Moderation.Sanctions()
+	events.SubscribeNamed(bus, moderation.StoreOpenedMeasureSubscriber, sanctions.OnStoreOpened)
+	events.SubscribeNamed(bus, moderation.StoreClosedMeasureSubscriber, sanctions.OnStoreClosed)
+	events.SubscribeNamed(bus, moderation.StoreRetiredMeasureSubscriber, sanctions.OnStoreRetired)
 	return &Modules{
 		Queue: queue, Objects: o.Objects, Media: shared.Media, Audit: shared.Audit, Calendar: shared.Calendar, ContentMatch: shared.ContentMatch,
 		Inbox: shared.Inbox, Idempotency: shared.Idempotency, Identity: shared.Identity, Buyer: shared.Buyer, Payment: shared.Payment,

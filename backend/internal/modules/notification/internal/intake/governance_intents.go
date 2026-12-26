@@ -8,19 +8,18 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 )
 
-func measureCreatedIntent(e seller.MeasureCreated) (name string, params any, ok bool) {
+func measureCreatedIntent(e moderation.MeasureCreated) (name string, params any, ok bool) {
 	switch e.Kind {
-	case seller.MeasureSuspension:
+	case moderation.MeasureSuspension:
 		return "", nil, false
-	case seller.MeasureContentTakedown:
+	case moderation.MeasureContentTakedown:
 		return "store_content_taken_down", registry.StoreContentTakenDownParams{
 			StoreID: e.StoreID, MeasureID: e.MeasureID, ItemCount: len(e.Contents), OccurredAt: e.OccurredAt,
 		}, true
-	case seller.MeasureWarning, seller.MeasureTermination:
+	case moderation.MeasureWarning, moderation.MeasureTermination:
 		return "store_measure_issued", registry.StoreMeasureIssuedParams{
 			StoreID: e.StoreID, MeasureID: e.MeasureID, Kind: string(e.Kind), OccurredAt: e.OccurredAt,
 		}, true
@@ -28,8 +27,8 @@ func measureCreatedIntent(e seller.MeasureCreated) (name string, params any, ok 
 	return "", nil, false
 }
 
-func requestDecidedIntent(e seller.MeasureRequestDecided) (name string, params any, err error) {
-	if e.Outcome != seller.RequestAccepted && e.Outcome != seller.RequestRejected {
+func requestDecidedIntent(e moderation.MeasureRequestDecided) (name string, params any, err error) {
+	if e.Outcome != moderation.RequestAccepted && e.Outcome != moderation.RequestRejected {
 		return "", nil, fmt.Errorf("措施請求的裁定 %q（種類 %q）沒有對應的通知型別", e.Outcome, e.Kind)
 	}
 	return "store_measure_request_decided", registry.StoreMeasureRequestDecidedParams{
@@ -37,11 +36,11 @@ func requestDecidedIntent(e seller.MeasureRequestDecided) (name string, params a
 	}, nil
 }
 
-func measureRevokedNotified(e seller.MeasureRevoked) bool {
-	return e.Reason != seller.RevokeAppealAccepted
+func measureRevokedNotified(e moderation.MeasureRevoked) bool {
+	return e.Reason != moderation.RevokeAppealAccepted
 }
 
-func measureEndedNotified(e seller.MeasureEnded) bool {
+func measureEndedNotified(e moderation.MeasureEnded) bool {
 	return e.RequestID == uuid.UUID{}
 }
 

@@ -16,7 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/offboarding"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -41,18 +40,12 @@ func newModerationDecideFixture(t *testing.T) *moderationDecideFixture {
 	bus := events.NewBus()
 	w := newOffboardingWiring(t, d, bus)
 	subscribeRepostQueue(bus, w.modules.RepostQueue)
-	socialModule, reviewModule, imModule := w.modules.Social, w.modules.Review, w.modules.IM
+	socialModule := w.modules.Social
 	module := newTestServe(t, w.modules, fakeModel()).Moderation
 	events.Subscribe(bus, w.buyers.OnAccountCreated)
 	events.Subscribe(bus, socialModule.OnBuyerDeletionRequested)
 	events.Subscribe(bus, socialModule.OnBuyerDeleted)
 	events.Subscribe(bus, socialModule.OnStoreRetired)
-	events.Subscribe(bus, socialModule.OnMeasureCreated)
-	events.Subscribe(bus, socialModule.OnContentReleased)
-	events.Subscribe(bus, imModule.OnMeasureCreated)
-	events.Subscribe(bus, imModule.OnContentReleased)
-	events.Subscribe(bus, reviewModule.OnMeasureCreated)
-	events.Subscribe(bus, reviewModule.OnContentReleased)
 	events.Subscribe(bus, module.Retention().OnBuyerErasable)
 	events.Subscribe(bus, module.Retention().OnStoreRetired)
 	return &moderationDecideFixture{offboardingWiring: w, db: d, social: socialModule, module: module}
@@ -141,7 +134,7 @@ func TestTakedownAndAccountDeletionRunConcurrentlyWithoutDeadlock(t *testing.T) 
 		<-start
 		_, decideErr = f.module.DecideCase(context.Background(), moderation.DecideInput{
 			CaseID: c.ID, Version: 1, Actor: adminaudit.Actor{AdminID: 9, Action: "/test/Decide"}, Decision: moderation.DecisionViolation, Category: policy.MisleadingInfo, Action: moderation.ActionTakedown,
-			Text: "不實", Severity: string(seller.SeverityValues()[0]),
+			Text: "不實", Severity: string(moderation.SeverityValues()[0]),
 		})
 	}()
 	go func() {
@@ -163,7 +156,7 @@ func TestTakedownAndAccountDeletionRunConcurrentlyWithoutDeadlock(t *testing.T) 
 		t.Fatalf("刪帳要真的發生：account=%+v err=%v", acct, err)
 	}
 	closed := moderationDecideMustV[moderation.CaseDetail](t)(f.module.Case(context.Background(), c.ID)).Case.ClosedAt != nil
-	measures := f.count(t, "SELECT count(*) FROM seller.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", storeID)
+	measures := f.count(t, "SELECT count(*) FROM moderation.measures WHERE store_id = $1 AND kind = 'CONTENT_TAKEDOWN'", storeID)
 	if closed != (measures == 1) || (decideErr == nil) != closed {
 		t.Fatalf("結案 %v 與措施 %d 個要同進退（decide=%v）", closed, measures, decideErr)
 	}

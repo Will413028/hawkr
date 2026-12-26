@@ -353,15 +353,15 @@ func sellerFileRoutes(deps Deps) []fileRoute {
 		permission: adminperm.SellerKYCDocumentsGet,
 	}, {
 		pattern:    httpseller.EvidenceReportRoute,
-		handler:    httpseller.NewAdminEvidence(deps.Seller, seller.EvidenceReport, deps.Logger),
+		handler:    httpseller.NewAdminEvidence(deps.Moderation, moderation.EvidenceReport, deps.Logger),
 		permission: adminperm.SellerReportEvidenceGet,
 	}, {
 		pattern:    httpseller.EvidenceRequestRoute,
-		handler:    httpseller.NewAdminEvidence(deps.Seller, seller.EvidenceRequest, deps.Logger),
+		handler:    httpseller.NewAdminEvidence(deps.Moderation, moderation.EvidenceRequest, deps.Logger),
 		permission: adminperm.SellerMeasureRequestEvidenceGet,
 	}, {
 		pattern:    httpseller.EvidenceInquiryRoute,
-		handler:    httpseller.NewAdminEvidence(deps.Seller, seller.EvidenceInquiry, deps.Logger),
+		handler:    httpseller.NewAdminEvidence(deps.Moderation, moderation.EvidenceInquiry, deps.Logger),
 		permission: adminperm.SellerCaseInquiryEvidenceGet,
 	}}
 }
@@ -527,7 +527,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	}
 	add(adminorderingconnect.NewOrderingAdminServiceHandler(orderingAdmin, opts...))
 	add(admincouponconnect.NewCouponAdminServiceHandler(httpcoupon.NewAdmin(deps.Coupon, deps.Seller, deps.Images, deps.Logger), opts...))
-	moderationApp, err := httpmoderation.NewApp(deps.Moderation, deps.Seller, deps.Buyer, deps.IM, deps.Logger)
+	moderationApp, err := httpmoderation.NewApp(deps.Moderation, moderationStores{deps.Seller, deps.Moderation}, deps.Buyer, deps.IM, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
@@ -614,7 +614,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	contentSource := httpseller.NewContentSource(deps.Social, deps.IM, deps.Review)
-	sellerApp, err := httpseller.NewApp(deps.Seller, deps.Shipping, deps.Catalog, deps.Payment, deps.ClosingOrders, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Idempotency, deps.Logger)
+	sellerApp, err := httpseller.NewApp(sellerAppModule{deps.Seller, deps.Moderation}, deps.Shipping, deps.Catalog, deps.Payment, deps.ClosingOrders, deps.Buyer, deps.Images, dashboard, stats, contentSource, deps.WebOrigin, blocking, deps.Delegation, deps.Idempotency, deps.Logger)
 	if err != nil {
 		return nil, err
 	}
@@ -622,15 +622,15 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 	if err != nil {
 		return nil, err
 	}
-	add(adminsellerconnect.NewSellerAdminServiceHandler(httpseller.NewAdmin(deps.Seller, deps.Shipping, deps.Images, deps.Payment, contentSource, deps.Logger), opts...))
+	add(adminsellerconnect.NewSellerAdminServiceHandler(httpseller.NewAdmin(sellerAdminModule{deps.Seller, deps.Moderation}, deps.Shipping, deps.Images, deps.Payment, contentSource, deps.Logger), opts...))
 	add(sellerconnect.NewSellerPublicServiceHandler(sellerPublic, opts...))
 	add(sellerconnect.NewSellerAppServiceHandler(sellerApp, append(slices.Clone(opts), connect.WithInterceptors(sellerDelegated, acting))...))
-	governance, err := httpseller.NewGovernance(httpseller.GovernanceDeps{Module: deps.Seller, Images: deps.Images, ContentOwners: deps.Social, Links: contentSource})
+	governance, err := httpseller.NewGovernance(httpseller.GovernanceDeps{Module: deps.Moderation, Images: deps.Images, ContentOwners: deps.Social, Links: contentSource})
 	if err != nil {
 		return nil, err
 	}
 	add(adminsellerconnect.NewSellerGovernanceAdminServiceHandler(governance, opts...))
-	reports, err := httpseller.NewReports(deps.Seller, deps.Buyer, accounts)
+	reports, err := httpseller.NewReports(deps.Moderation, deps.Buyer, accounts)
 	if err != nil {
 		return nil, err
 	}

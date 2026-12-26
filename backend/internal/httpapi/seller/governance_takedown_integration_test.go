@@ -16,7 +16,7 @@ import (
 	adminsellerpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
@@ -113,7 +113,7 @@ func TestCreateContentTakedownRejectsContentOfAnotherStoreOrMissing(t *testing.T
 			t.Fatalf("%s：err=%v fields=%v，預期 invalid_argument 指 %s", name, err, fieldsOf(err), tc.want)
 		}
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measures"); n != 0 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measures"); n != 0 {
 		t.Fatalf("被拒絕的請求不該建立措施：%d", n)
 	}
 	if n := f.count(t, "SELECT count(*) FROM social.content_takedowns"); n != 0 {
@@ -144,18 +144,18 @@ func TestContentTakedownThroughConnectWritesAndRemovesTheSocialCopy(t *testing.T
 		t.Fatal("討論區留言的旗標要同 transaction 變成不計入")
 	}
 	mid := created.Msg.GetMeasure().GetId()
-	if n := f.count(t, "SELECT count(*) FROM seller.measure_contents WHERE measure_id = $1 AND evidence_owner_kind = 'SOCIAL' AND evidence_snapshot_id IS NOT NULL", mid); n != 3 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measure_contents WHERE measure_id = $1 AND evidence_owner_kind = 'SOCIAL' AND evidence_snapshot_id IS NOT NULL", mid); n != 3 {
 		t.Fatalf("三則內容都由 social 在措施當下存快照：%d", n)
 	}
-	if n := f.count(t, `SELECT count(*) FROM seller.measure_contents mc JOIN social.evidence_snapshots e ON e.id = mc.evidence_snapshot_id
+	if n := f.count(t, `SELECT count(*) FROM moderation.measure_contents mc JOIN social.evidence_snapshots e ON e.id = mc.evidence_snapshot_id
 		WHERE mc.measure_id = $1 AND mc.content_kind = 'POST' AND e.content->>'body' = '貼文' AND e.content->>'post_id' = $2`, mid, c.post.String()); n != 1 {
 		t.Fatal("貼文的本文與連結")
 	}
-	if n := f.count(t, `SELECT count(*) FROM seller.measure_contents mc JOIN social.evidence_snapshots e ON e.id = mc.evidence_snapshot_id
+	if n := f.count(t, `SELECT count(*) FROM moderation.measure_contents mc JOIN social.evidence_snapshots e ON e.id = mc.evidence_snapshot_id
 		WHERE mc.measure_id = $1 AND mc.content_kind = 'COMMENT' AND e.content->>'body' = '留言' AND e.content->>'post_id' = $2`, mid, c.post.String()); n != 1 {
 		t.Fatal("留言連到所屬貼文")
 	}
-	if n := f.count(t, `SELECT count(*) FROM seller.measure_contents mc JOIN social.evidence_snapshots e ON e.id = mc.evidence_snapshot_id
+	if n := f.count(t, `SELECT count(*) FROM moderation.measure_contents mc JOIN social.evidence_snapshots e ON e.id = mc.evidence_snapshot_id
 		WHERE mc.measure_id = $1 AND mc.content_kind = 'FORUM_ENTRY' AND e.content->>'body' = '討論' AND e.store_id = $2`, mid, s.StoreID); n != 1 {
 		t.Fatal("討論區留言屬於店家的討論串")
 	}
@@ -163,7 +163,7 @@ func TestContentTakedownThroughConnectWritesAndRemovesTheSocialCopy(t *testing.T
 		t.Fatalf("後台回應帶三則全文：%v", got)
 	}
 	id := uuid.MustParse(created.Msg.GetMeasure().GetId())
-	if _, err := f.module.RevokeMeasure(ctx, seller.RevokeMeasureInput{AdminID: f.adminID, MeasureID: id, ExpectedVersion: 1, Reason: seller.RevokeAdminCorrection}); err != nil {
+	if _, err := f.moderation.RevokeMeasure(ctx, moderation.RevokeMeasureInput{AdminID: f.adminID, MeasureID: id, ExpectedVersion: 1, Reason: moderation.RevokeAdminCorrection}); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.count(t, "SELECT count(*) FROM social.content_takedowns"); n != 0 {
@@ -183,12 +183,12 @@ func TestContentTakedownRollsBackWithTheCallersTransaction(t *testing.T) {
 	ctx := context.Background()
 	_, s := f.newSeller(t, "有貼文的店")
 	c := f.seedContent(t, s.StoreID)
-	finding := seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}}
+	finding := moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Spam, Severity: moderation.SeverityLow}}
 	errRollback := errors.New("rollback")
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
-		if _, err := f.module.CreateMeasureInTx(ctx, seller.CreateMeasureInput{
-			AdminID: f.adminID, StoreID: s.StoreID, Kind: seller.MeasureContentTakedown, StatementToSeller: "內容違規", Note: "內部紀錄", Violation: &finding,
-			Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{
+		if _, err := f.moderation.CreateMeasureInTx(ctx, moderation.CreateMeasureInput{
+			AdminID: f.adminID, StoreID: s.StoreID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "內容違規", Note: "內部紀錄", Violation: &finding,
+			Takedown: &moderation.ContentTakedown{Contents: []moderation.TakedownContent{
 				takedownSnapshot(contentkind.ContentRef{Kind: contentkind.Post, ID: c.post}), takedownSnapshot(contentkind.ContentRef{Kind: contentkind.Comment, ID: c.comment}),
 			}},
 		}); err != nil {
@@ -202,7 +202,7 @@ func TestContentTakedownRollsBackWithTheCallersTransaction(t *testing.T) {
 	if !errors.Is(err, errRollback) {
 		t.Fatal(err)
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measures"); n != 0 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measures"); n != 0 {
 		t.Fatalf("回滾後措施還在：%d", n)
 	}
 	if n := f.count(t, "SELECT count(*) FROM social.content_takedowns"); n != 0 {
@@ -228,12 +228,12 @@ func TestContentTakedownThroughCreateInTxChecksOnlyWhoseContentItIs(t *testing.T
 	_, target := f.newSeller(t, "被處分的店")
 	_, other := f.newSeller(t, "別家的店")
 	mine, theirs := f.seedContent(t, target.StoreID), f.seedContent(t, other.StoreID)
-	finding := seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}}
+	finding := moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Spam, Severity: moderation.SeverityLow}}
 	create := func(ref contentkind.ContentRef) error {
 		return f.db.InTx(ctx, func(ctx context.Context) error {
-			_, err := f.module.CreateMeasureInTx(ctx, seller.CreateMeasureInput{
-				AdminID: f.adminID, StoreID: target.StoreID, Kind: seller.MeasureContentTakedown, StatementToSeller: "內容違規", Note: "內部紀錄", Violation: &finding,
-				Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{takedownSnapshot(ref)}},
+			_, err := f.moderation.CreateMeasureInTx(ctx, moderation.CreateMeasureInput{
+				AdminID: f.adminID, StoreID: target.StoreID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "內容違規", Note: "內部紀錄", Violation: &finding,
+				Takedown: &moderation.ContentTakedown{Contents: []moderation.TakedownContent{takedownSnapshot(ref)}},
 			})
 			return err
 		})
@@ -246,7 +246,7 @@ func TestContentTakedownThroughCreateInTxChecksOnlyWhoseContentItIs(t *testing.T
 			t.Fatalf("%s：應被拒絕", name)
 		}
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measures"); n != 0 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measures"); n != 0 {
 		t.Fatalf("被拒絕後不該有措施：%d", n)
 	}
 	for name, ref := range map[string]contentkind.ContentRef{
@@ -257,7 +257,7 @@ func TestContentTakedownThroughCreateInTxChecksOnlyWhoseContentItIs(t *testing.T
 			t.Fatalf("%s：應成立：%v", name, err)
 		}
 	}
-	if n := f.count(t, "SELECT count(*) FROM seller.measures"); n != 2 {
+	if n := f.count(t, "SELECT count(*) FROM moderation.measures"); n != 2 {
 		t.Fatalf("措施 %d 個，預期 2", n)
 	}
 	if n := f.count(t, "SELECT count(*) FROM social.content_takedowns"); n != 0 {
@@ -265,6 +265,6 @@ func TestContentTakedownThroughCreateInTxChecksOnlyWhoseContentItIs(t *testing.T
 	}
 }
 
-func takedownSnapshot(ref contentkind.ContentRef) seller.TakedownContent {
-	return seller.TakedownContent{ContentRef: ref}
+func takedownSnapshot(ref contentkind.ContentRef) moderation.TakedownContent {
+	return moderation.TakedownContent{ContentRef: ref}
 }

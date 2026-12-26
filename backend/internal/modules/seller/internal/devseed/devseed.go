@@ -41,6 +41,11 @@ type Deps struct {
 	Now    func() time.Time
 }
 
+type Sanctions struct {
+	MixedAuthorityOrders []string
+	MeasureIDs           []string
+}
+
 type Service struct{ d Deps }
 
 func New(d Deps) *Service {
@@ -51,39 +56,9 @@ func New(d Deps) *Service {
 }
 
 var clearChildrenSQL = []string{
-	`DELETE FROM seller.evidence_accesses WHERE report_id IN (SELECT id FROM seller.reports WHERE store_id = ANY($1)) OR request_id IN (SELECT id FROM seller.measure_requests WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))) OR inquiry_id IN (SELECT id FROM seller.case_inquiries WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.measure_request_evidence WHERE request_id IN (SELECT id FROM seller.measure_requests WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1)))`,
-	`DELETE FROM seller.measure_requests WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.match_reviews WHERE store_id = ANY($1) OR source_measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1)) OR measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.measure_linked_reviews WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.measure_identities WHERE restriction_id IN (SELECT id FROM seller.restrictions WHERE source_kind = 'MEASURE' AND source_id IN (SELECT id::text FROM seller.measures WHERE store_id = ANY($1)))`,
-	`DELETE FROM seller.restrictions WHERE source_kind = 'MEASURE' AND source_id IN (SELECT id::text FROM seller.measures WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.governance_notes WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1)) OR case_id IN (SELECT id FROM seller.cases WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.measure_findings WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.measure_revisions WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.measure_contents WHERE measure_id IN (SELECT id FROM seller.measures WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.store_closure_reasons WHERE store_id = ANY($1) AND kind = 'TERMINATION'`,
-	`DELETE FROM seller.measures WHERE store_id = ANY($1)`,
-	`DELETE FROM seller.finding_authority_orders WHERE violation_id IN (SELECT id FROM seller.violations WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.authority_target_notice_history WHERE order_id IN (SELECT order_id FROM seller.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.stores WHERE store_id = ANY($1)))`,
-	`DELETE FROM seller.authority_order_prepurged_stores WHERE order_id IN (SELECT order_id FROM seller.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.stores WHERE store_id = ANY($1)))`,
-	`DELETE FROM seller.authority_order_prepurged_accounts WHERE order_id IN (SELECT order_id FROM seller.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.stores WHERE store_id = ANY($1)))`,
-	`DELETE FROM seller.authority_order_missing_evidence WHERE order_id IN (SELECT order_id FROM seller.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.stores WHERE store_id = ANY($1)))`,
-	`DELETE FROM seller.authority_order_hold_extensions WHERE order_id IN (SELECT order_id FROM seller.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.stores WHERE store_id = ANY($1)))`,
-	`DELETE FROM seller.authority_order_targets WHERE order_id IN (SELECT order_id FROM seller.authority_order_targets WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.stores WHERE store_id = ANY($1)))`,
-	`DELETE FROM seller.authority_orders WHERE id NOT IN (SELECT order_id FROM seller.authority_order_targets) AND cardinality($1::bigint[]) >= 0`,
-	`DELETE FROM seller.finding_reports WHERE violation_id IN (SELECT id FROM seller.violations WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.finding_moderation_reports WHERE violation_id IN (SELECT id FROM seller.violations WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.violations WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.store_blocks WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.store_closing_reasons WHERE store_id = ANY($1)`,
-	`DELETE FROM seller.report_case_moves WHERE store_id = ANY($1)`,
-	`DELETE FROM seller.report_evidence WHERE report_id IN (SELECT id FROM seller.reports WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.report_supplements WHERE report_id IN (SELECT id FROM seller.reports WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.reports WHERE store_id = ANY($1)`,
-	`DELETE FROM seller.case_inquiry_reply_evidence WHERE inquiry_id IN (SELECT id FROM seller.case_inquiries WHERE store_id = ANY($1))`,
-	`DELETE FROM seller.case_inquiries WHERE store_id = ANY($1)`,
-	`DELETE FROM seller.cases WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.payout_capabilities WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.agreement_acceptances WHERE store_id = ANY($1)`,
 	`DELETE FROM seller.kyc_document_accesses WHERE application_id IN (SELECT application_id FROM seller.kyc_applications WHERE store_id = ANY($1))`,
@@ -93,6 +68,11 @@ var clearChildrenSQL = []string{
 	`DELETE FROM seller.kyc_documents WHERE application_id IN (SELECT application_id FROM seller.kyc_applications WHERE store_id = ANY($1))`,
 	`DELETE FROM seller.account_identity_hashes WHERE source_store_id = ANY($1)`,
 	`DELETE FROM seller.kyc_applications WHERE store_id = ANY($1)`,
+}
+
+var clearMeasureRestrictionsSQL = []string{
+	`DELETE FROM seller.measure_identities WHERE restriction_id IN (SELECT id FROM seller.restrictions WHERE source_kind = 'MEASURE' AND source_id IN (SELECT unnest($1::text[])))`,
+	`DELETE FROM seller.restrictions WHERE source_kind = 'MEASURE' AND source_id IN (SELECT unnest($1::text[]))`,
 }
 
 const profileExpr = `jsonb_build_array(s.store_name, s.description, s.contact_phone, s.contact_name, s.contact_mobile, s.support_email, s.region_code, s.postal_code, s.administrative_area, s.locality, s.address_line1, s.address_line2, s.logo_key, s.logo_asset_id,
@@ -199,27 +179,11 @@ func effectiveLines(ctx context.Context, conn db.DBTX, storeIDs, seedAccounts []
 	return out, nil
 }
 
-const mixedOrdersSQL = `
-WITH touching AS (
-    SELECT DISTINCT order_id FROM seller.authority_order_targets
-    WHERE store_id = ANY($1) OR account_id IN (SELECT account_id FROM seller.stores WHERE store_id = ANY($1))
-)
-SELECT t.order_id::text,
-       EXISTS (SELECT 1 FROM seller.authority_order_targets x WHERE x.order_id = t.order_id
-               AND CASE WHEN x.store_id IS NULL
-                        THEN x.account_id NOT IN (SELECT account_id FROM seller.stores WHERE store_id = ANY($1))
-                        ELSE x.store_id <> ALL($1) END),
-       EXISTS (SELECT 1 FROM seller.measures m WHERE m.source_authority_order_id = t.order_id AND m.store_id <> ALL($1)),
-       EXISTS (SELECT 1 FROM seller.finding_authority_orders f JOIN seller.violations v ON v.id = f.violation_id
-               WHERE f.order_id = t.order_id AND v.store_id <> ALL($1))
-FROM touching t
-ORDER BY 1`
-
-func (s *Service) Check(ctx context.Context, stores []Store, seedAccountIDs []int64) error {
-	return check(ctx, s.d.DB.Conn(ctx), stores, seedAccountIDs, s.d.Now().UTC())
+func (s *Service) Check(ctx context.Context, stores []Store, seedAccountIDs []int64, sanctions Sanctions) error {
+	return check(ctx, s.d.DB.Conn(ctx), stores, seedAccountIDs, s.d.Now().UTC(), sanctions)
 }
 
-func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []int64, now time.Time) error {
+func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []int64, now time.Time, sanctions Sanctions) error {
 	if err := validate(stores); err != nil {
 		return err
 	}
@@ -269,31 +233,7 @@ func check(ctx context.Context, conn db.DBTX, stores []Store, seedAccountIDs []i
 		return err
 	}
 	states = append(states, measures...)
-	mixed, err := lines(ctx, conn, mixedOrdersSQL, func(rows scanner) (string, error) {
-		var id string
-		var targets, derived, findings bool
-		if err := rows.Scan(&id, &targets, &derived, &findings); err != nil {
-			return "", err
-		}
-		var what []string
-		if targets {
-			what = append(what, "有不碰種子的對象")
-		}
-		if derived {
-			what = append(what, "非種子店家的措施依它而生")
-		}
-		if findings {
-			what = append(what, "非種子店家的認定引用它")
-		}
-		if len(what) == 0 {
-			return "", nil
-		}
-		return fmt.Sprintf("  主管機關來函 %s：%s", id, strings.Join(what, "、")), nil
-	}, ids)
-	if err != nil {
-		return err
-	}
-	mixed = slices.DeleteFunc(mixed, func(l string) bool { return l == "" })
+	mixed := sanctions.MixedAuthorityOrders
 	var sections []string
 	if len(conflicts) > 0 {
 		sections = append(sections, "下列店家是種子帳號名下種子以外的未關閉店家，或佔用種子的 store_code；種子店家寫入會撞上一帳號一家店。\n"+strings.Join(conflicts, "\n")+"\n"+
@@ -336,9 +276,27 @@ func lines(ctx context.Context, conn db.DBTX, query string, line func(scanner) (
 	return out, rows.Err()
 }
 
-func (s *Service) Seed(ctx context.Context, stores []Store, seedAccountIDs []int64) error {
-	if _, ok := db.TxFrom(ctx); ok {
-		return errors.New("seller：種子必須在 transaction 外開始")
+func (s *Service) Lock(ctx context.Context, stores []Store) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("seller：鎖住種子店家必須在 transaction 內")
+	}
+	if _, err := snapshots(ctx, s.d.DB.Conn(ctx), lockStoresSQL, storeIDs(stores)); err != nil {
+		return fmt.Errorf("seller：鎖住種子店家：%w", err)
+	}
+	return nil
+}
+
+func storeIDs(stores []Store) []int64 {
+	ids := make([]int64, len(stores))
+	for i, st := range stores {
+		ids[i] = st.StoreID
+	}
+	return ids
+}
+
+func (s *Service) Seed(ctx context.Context, stores []Store, seedAccountIDs []int64, sanctions Sanctions) error {
+	if _, ok := db.TxFrom(ctx); !ok {
+		return errors.New("seller：種子必須在 transaction 內，讓處分的清除跟著一起提交")
 	}
 	if len(stores) == 0 {
 		return errors.New("seller：沒有種子店家")
@@ -346,10 +304,7 @@ func (s *Service) Seed(ctx context.Context, stores []Store, seedAccountIDs []int
 	if err := validate(stores); err != nil {
 		return err
 	}
-	ids := make([]int64, len(stores))
-	for i, st := range stores {
-		ids[i] = st.StoreID
-	}
+	ids := storeIDs(stores)
 	now := s.d.Now().UTC()
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		conn := s.d.DB.Conn(ctx)
@@ -357,7 +312,7 @@ func (s *Service) Seed(ctx context.Context, stores []Store, seedAccountIDs []int
 		if err != nil {
 			return fmt.Errorf("seller：鎖住種子店家：%w", err)
 		}
-		if err := check(ctx, conn, stores, seedAccountIDs, now); err != nil {
+		if err := check(ctx, conn, stores, seedAccountIDs, now, sanctions); err != nil {
 			return err
 		}
 		if err := lockApplications(ctx, conn, ids); err != nil {
@@ -366,6 +321,11 @@ func (s *Service) Seed(ctx context.Context, stores []Store, seedAccountIDs []int
 		q := store.New(conn)
 		if err := s.retireDocuments(ctx, conn, ids); err != nil {
 			return err
+		}
+		for _, stmt := range clearMeasureRestrictionsSQL {
+			if _, err := conn.Exec(ctx, stmt, sanctions.MeasureIDs); err != nil {
+				return fmt.Errorf("seller：清除種子店家的使用痕跡：%w", err)
+			}
 		}
 		for _, stmt := range clearChildrenSQL {
 			if _, err := conn.Exec(ctx, stmt, ids); err != nil {

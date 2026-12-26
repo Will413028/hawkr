@@ -21,9 +21,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/closing"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/devseed"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/exposure"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/governance"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/kyc"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/onboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/payout"
@@ -112,12 +110,11 @@ type ports struct {
 }
 
 type Module struct {
+	stores     *standing.Service
 	onboarding *onboarding.Service
 	profile    *profile.Service
 	suspension *suspension.Service
 	closing    *closing.Service
-	governance *governance.Service
-	measure    *measure.Service
 	kyc        *kyc.Service
 	payout     *payout.Service
 	purge      *purge.Service
@@ -155,14 +152,8 @@ func newModule(d ports) *Module {
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Identity: d.Identity, MAC: d.KYCMAC, Registry: d.Registry, Now: d.Now, Logger: d.Logger,
 	})
 	stores := standing.New(standing.Deps{DB: d.DB, Jobs: d.Jobs, Closing: closings, Suspensions: suspensions})
-	measures := measure.New(measure.Deps{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: kycService, Stores: stores, Now: d.Now,
-		Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
-	})
-	events.SubscribeNamed(d.Events, model.StoreOpenedMeasureSubscriber, measures.OnStoreOpened)
-	events.SubscribeNamed(d.Events, model.StoreClosedMeasureSubscriber, measures.OnStoreClosed)
-	events.SubscribeNamed(d.Events, model.StoreRetiredMeasureSubscriber, measures.OnStoreRetired)
 	return &Module{
+		stores: stores,
 		onboarding: onboarding.New(onboarding.Deps{
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Identity: d.Identity, Now: d.Now, StoreCode: d.StoreCode,
 		}),
@@ -172,15 +163,11 @@ func newModule(d ports) *Module {
 		}),
 		suspension: suspensions,
 		closing:    closings,
-		governance: governance.New(governance.Deps{
-			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Stores: stores, Now: d.Now, Logger: d.Logger,
-		}),
-		measure: measures,
-		kyc:     kycService,
-		payout:  payout.New(payout.Deps{DB: d.DB, Jobs: d.Jobs, Identities: kyc.NewFingerprints(d.KYCMAC)}),
-		purge:   purge.New(purge.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now, Parties: d.Parties}),
-		block:   block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Parties: d.Parties}),
-		devSeed: devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
+		kyc:        kycService,
+		payout:     payout.New(payout.Deps{DB: d.DB, Jobs: d.Jobs, Identities: kyc.NewFingerprints(d.KYCMAC)}),
+		purge:      purge.New(purge.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now, Parties: d.Parties}),
+		block:      block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Parties: d.Parties}),
+		devSeed:    devseed.New(devseed.Deps{DB: d.DB, KYC: kycService, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Now: d.Now}),
 	}
 }
 
@@ -540,14 +527,6 @@ func (m *Module) CloseIfClosing(ctx context.Context, storeID int64) (bool, error
 	return m.closing.CloseIfClosing(ctx, storeID)
 }
 
-func (m *Module) EffectTermination(ctx context.Context, measureID uuid.UUID) error {
-	return m.measure.EffectTermination(ctx, measureID)
-}
-
-func (m *Module) ReconcileTerminations(ctx context.Context) (int, error) {
-	return m.measure.ReconcileTerminations(ctx)
-}
-
 func (m *Module) AdminStores(ctx context.Context, in StoreListInput) (StorePage, error) {
 	return m.profile.AdminList(ctx, in)
 }
@@ -588,37 +567,24 @@ func (m *Module) CloseForDeletion(ctx context.Context, storeID int64) error {
 	return m.closing.CloseForDeletion(ctx, storeID)
 }
 
-func (m *Module) AddWorkers(workers *river.Workers) {
-	m.suspension.AddWorkers(workers)
-	m.measure.AddWorkers(workers)
-	m.kyc.AddWorkers(workers)
-	m.purge.AddWorkers(workers)
-	m.profile.AddWorkers(workers)
-	m.block.AddWorkers(workers)
-}
-
-func (m *Module) PeriodicJobs() []*river.PeriodicJob {
-	jobs := m.suspension.PeriodicJobs()
-	jobs = append(jobs, m.measure.PeriodicJobs()...)
-	jobs = append(jobs, m.purge.PeriodicJobs()...)
-	jobs = append(jobs, m.profile.PeriodicJobs()...)
-	jobs = append(jobs, m.block.PeriodicJobs()...)
-	jobs = append(jobs, m.kyc.PeriodicJobs()...)
-	return jobs
-}
-
 func (m *Module) StampFirstExposed(ctx context.Context) (int, error) {
 	return m.profile.StampFirstExposed(ctx)
 }
 
 type DevSeedStore = devseed.Store
 
-func (m *Module) SeedDevStores(ctx context.Context, stores []DevSeedStore, seedAccountIDs []int64) error {
-	return m.devSeed.Seed(ctx, stores, seedAccountIDs)
+type DevSeedSanctions = devseed.Sanctions
+
+func (m *Module) SeedDevStores(ctx context.Context, stores []DevSeedStore, seedAccountIDs []int64, sanctions DevSeedSanctions) error {
+	return m.devSeed.Seed(ctx, stores, seedAccountIDs, sanctions)
 }
 
-func (m *Module) CheckDevSeed(ctx context.Context, stores []DevSeedStore, seedAccountIDs []int64) error {
-	return m.devSeed.Check(ctx, stores, seedAccountIDs)
+func (m *Module) LockDevSeedStores(ctx context.Context, stores []DevSeedStore) error {
+	return m.devSeed.Lock(ctx, stores)
+}
+
+func (m *Module) CheckDevSeed(ctx context.Context, stores []DevSeedStore, seedAccountIDs []int64, sanctions DevSeedSanctions) error {
+	return m.devSeed.Check(ctx, stores, seedAccountIDs, sanctions)
 }
 
 func (m *Module) PurgePII(ctx context.Context) (int, error) {
@@ -639,14 +605,27 @@ func (m *Module) MeasureLinkedAccountIDs(ctx context.Context, q db.DBTX, account
 	return m.kyc.MeasureLinkedAccountIDs(ctx, q, accountID)
 }
 
-func (m *Module) CloseEndedMeasureRequests(ctx context.Context) (int, error) {
-	return m.measure.CloseEndedRequests(ctx)
-}
-
 func (m *Module) ReconcileSuspensions(ctx context.Context) (int, error) {
 	return m.suspension.Reconcile(ctx)
 }
 
 func AccountLookup(database *db.DB) func(context.Context, []int64) (map[int64]int64, error) {
 	return profile.AccountLookup(database)
+}
+
+func (m *Module) AddWorkers(workers *river.Workers) {
+	m.suspension.AddWorkers(workers)
+	m.kyc.AddWorkers(workers)
+	m.purge.AddWorkers(workers)
+	m.profile.AddWorkers(workers)
+	m.block.AddWorkers(workers)
+}
+
+func (m *Module) PeriodicJobs() []*river.PeriodicJob {
+	jobs := m.suspension.PeriodicJobs()
+	jobs = append(jobs, m.purge.PeriodicJobs()...)
+	jobs = append(jobs, m.profile.PeriodicJobs()...)
+	jobs = append(jobs, m.block.PeriodicJobs()...)
+	jobs = append(jobs, m.kyc.PeriodicJobs()...)
+	return jobs
 }

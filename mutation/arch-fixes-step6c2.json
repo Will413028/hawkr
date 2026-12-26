@@ -6,7 +6,7 @@
    "file": "backend/internal/platform/preservation/policy.go",
    "old": "heldStores[id] || heldAccounts[storeAccounts[id]]",
    "new": "heldStores[id] && heldAccounts[storeAccounts[id]]",
-   "test": "internal/modules/seller ^TestReleasingOneOfTwoOverlappingHoldsKeepsTheStore$",
+   "test": "internal/modules/moderation ^TestReleasingOneOfTwoOverlappingHoldsKeepsTheStore$",
    "why": "兩個保留解除一個就清除"
   },
   {
@@ -15,61 +15,61 @@
    "file": "backend/internal/platform/preservation/policy.go",
    "old": "SubjectAccount, unique(accounts), now)",
    "new": "SubjectAccount, unique(accounts)[:0], now)",
-   "test": "internal/modules/seller ^TestPreservationPredicateDecidesWhichOrdersCount$",
+   "test": "internal/modules/moderation ^TestPreservationPredicateDecidesWhichOrdersCount$",
    "why": "清除端不看帳號的保留"
   },
   {
    "id": "store-target-held-as-account",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/retain/retain.go",
+   "file": "backend/internal/modules/moderation/internal/retain/retain.go",
    "old": "if t.StoreID != nil {",
    "new": "if t.StoreID != nil && t.AccountID < 0 {",
-   "test": "internal/modules/seller ^TestReleasingOneOfTwoOverlappingHoldsKeepsTheStore$",
+   "test": "internal/modules/moderation ^TestReleasingOneOfTwoOverlappingHoldsKeepsTheStore$",
    "why": "指名店家寫成帳號保留"
   },
   {
    "id": "extension-keeps-store-until",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/retain/retain.go",
+   "file": "backend/internal/modules/moderation/internal/retain/retain.go",
    "old": "if err := r.pres.SetUntil(ctx, preservation.OwnerSeller, holder, until); err != nil {",
    "new": "if err := error(nil); err != nil {",
-   "test": "internal/modules/seller ^TestExtendingAnOrderMovesTheStoreAndAccountHolds$",
+   "test": "internal/modules/moderation ^TestExtendingAnOrderMovesTheStoreAndAccountHolds$",
    "why": "延長不改店家保留期限"
   },
   {
    "id": "extension-keeps-account-until",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/retain/retain.go",
+   "file": "backend/internal/modules/moderation/internal/retain/retain.go",
    "old": "return r.pres.SetUntil(ctx, preservation.OwnerIdentity, holder, until)",
    "new": "return nil",
-   "test": "internal/modules/seller ^TestExtendingAnOrderMovesTheStoreAndAccountHolds$",
+   "test": "internal/modules/moderation ^TestExtendingAnOrderMovesTheStoreAndAccountHolds$",
    "why": "延長不改帳號保留期限"
   },
   {
    "id": "order-revocation-keeps-store-hold",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/retain/retain.go",
+   "file": "backend/internal/modules/moderation/internal/retain/retain.go",
    "old": "if err := r.pres.Release(ctx, preservation.OwnerSeller, holder); err != nil {",
    "new": "if err := error(nil); err != nil {",
-   "test": "internal/modules/seller ^TestReleasingOneOfTwoOverlappingHoldsKeepsTheStore$",
+   "test": "internal/modules/moderation ^TestReleasingOneOfTwoOverlappingHoldsKeepsTheStore$",
    "why": "撤銷來函留下店家保留列"
   },
   {
    "id": "closing-writes-no-termination-hold",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/subscribers.go",
+   "file": "backend/internal/modules/moderation/internal/measure/subscribers.go",
    "old": "if err := s.holdTerminationClosedStores(ctx, e.AccountID); err != nil {",
    "new": "if err := error(nil); err != nil {",
-   "test": "internal/modules/seller ^TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore$",
+   "test": "internal/modules/moderation ^TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore$",
    "why": "因終止關店不寫保留"
   },
   {
    "id": "termination-on-closed-store-adds-no-hold",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/create.go",
+   "file": "backend/internal/modules/moderation/internal/measure/create.go",
    "old": "if err := s.holdTerminationClosedStores(ctx, locked.AccountID); err != nil {",
    "new": "if err := error(nil); err != nil {",
-   "test": "internal/modules/seller ^TestASecondTerminationOfATerminationClosedStoreAddsItsOwnHold$",
+   "test": "internal/modules/moderation ^TestASecondTerminationOfATerminationClosedStoreAddsItsOwnHold$",
    "why": "已關閉的店再成立終止不補列"
   },
   {
@@ -78,7 +78,7 @@
    "file": "backend/internal/modules/seller/internal/store/retain.sql.go",
    "old": "cr.kind = 'TERMINATION'",
    "new": "cr.kind <> ''",
-   "test": "internal/modules/seller ^TestSelfClosedStoreRetiresAtThirtyDaysDespiteATerminationOfTheAccount$",
+   "test": "internal/modules/moderation ^TestSelfClosedStoreRetiresAtThirtyDaysDespiteATerminationOfTheAccount$",
    "why": "賣家自己關的店也寫處分保留"
   },
   {
@@ -87,79 +87,79 @@
    "file": "backend/internal/modules/seller/internal/store/retain.sql.go",
    "old": "r.ends_at > $1::timestamptz",
    "new": "r.ends_at > $1::timestamptz - interval '1 day'",
-   "test": "internal/modules/seller ^TestEndingANoticeAtCloseLeavesNoHoldForIt$",
+   "test": "internal/modules/moderation ^TestEndingANoticeAtCloseLeavesNoHoldForIt$",
    "why": "隨關店結束的預告終止仍寫保留"
   },
   {
    "id": "ended-notice-keeps-its-hold",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/subscribers.go",
+   "file": "backend/internal/modules/moderation/internal/measure/subscribers.go",
    "old": "if err := s.releaseMeasureHold(ctx, m.ID); err != nil {",
    "new": "if err := error(nil); err != nil {",
-   "test": "internal/modules/seller ^TestEndingANoticeReleasesItsHoldOnAnEarlierTerminationClosedStore$",
+   "test": "internal/modules/moderation ^TestEndingANoticeReleasesItsHoldOnAnEarlierTerminationClosedStore$",
    "why": "預告終止結束不刪保留"
   },
   {
    "id": "termination-hold-ends-late",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/retention.go",
+   "file": "backend/internal/modules/moderation/internal/measure/retention.go",
    "old": "until := row.StartsAt.Add(",
    "new": "until := row.StartsAt.Add(time.Hour).Add(",
-   "test": "internal/modules/seller ^TestASecondTerminationOfATerminationClosedStoreAddsItsOwnHold$",
+   "test": "internal/modules/moderation ^TestASecondTerminationOfATerminationClosedStoreAddsItsOwnHold$",
    "why": "終止保留期限不是生效日加申覆期"
   },
   {
    "id": "revoked-termination-keeps-its-hold",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+   "file": "backend/internal/modules/moderation/internal/measure/revoke.go",
    "old": "if err := s.releaseRevokedTerminationHolds(ctx, m.ID, m.AccountID); err != nil {",
    "new": "if err := error(nil); err != nil {",
-   "test": "internal/modules/seller ^TestASecondTerminationOfATerminationClosedStoreAddsItsOwnHold$",
+   "test": "internal/modules/moderation ^TestASecondTerminationOfATerminationClosedStoreAddsItsOwnHold$",
    "why": "撤銷終止留下保留列"
   },
   {
    "id": "appeal-misses-linked-accounts",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/retention.go",
+   "file": "backend/internal/modules/moderation/internal/measure/retention.go",
    "old": "append(linked, accountID)",
    "new": "append(linked[:0], accountID)",
-   "test": "internal/modules/seller ^TestASourceAppealHoldsBothAccountsWithoutAnEnd$",
+   "test": "internal/modules/moderation ^TestASourceAppealHoldsBothAccountsWithoutAnEnd$",
    "why": "來源申覆不保留關聯帳號的店"
   },
   {
    "id": "appeal-hold-expires",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/retention.go",
+   "file": "backend/internal/modules/moderation/internal/measure/retention.go",
    "old": "preservation.Indefinite()",
    "new": "preservation.Until(s.d.Now())",
-   "test": "internal/modules/seller ^TestASourceAppealHoldsBothAccountsWithoutAnEnd$",
+   "test": "internal/modules/moderation ^TestASourceAppealHoldsBothAccountsWithoutAnEnd$",
    "why": "申覆保留有期限"
   },
   {
    "id": "linked-termination-during-appeal-not-held",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/create.go",
+   "file": "backend/internal/modules/moderation/internal/measure/create.go",
    "old": "if err := s.holdSourceAppeals(ctx, *source, locked.AccountID); err != nil {",
    "new": "if err := error(nil); err != nil {",
-   "test": "internal/modules/seller ^TestALinkedTerminationAddedDuringAnAppealIsHeldToo$",
+   "test": "internal/modules/moderation ^TestALinkedTerminationAddedDuringAnAppealIsHeldToo$",
    "why": "申覆期間新增的關聯終止不補列"
   },
   {
    "id": "decided-appeal-keeps-hold",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/appeal.go",
+   "file": "backend/internal/modules/moderation/internal/measure/appeal.go",
    "old": "return s.releaseClosedAppeal(ctx, decided.ID)",
    "new": "return nil",
-   "test": "internal/modules/seller ^TestDecidingAnAppealReleasesItsHold$",
+   "test": "internal/modules/moderation ^TestDecidingAnAppealReleasesItsHold$",
    "why": "裁定後留下申覆保留"
   },
   {
    "id": "revocation-closed-appeal-keeps-hold",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/retention.go",
+   "file": "backend/internal/modules/moderation/internal/measure/retention.go",
    "old": "if err := s.pres.ReleaseSubjectExcept(ctx, preservation.Store(id), preservation.HolderAppeal, covering); err != nil {",
    "new": "if err := error(nil); err != nil && id > 0 && len(covering) > 0 {",
-   "test": "internal/modules/seller ^TestACascadedRevocationReleasesTheClosedAppealsHold$",
+   "test": "internal/modules/moderation ^TestACascadedRevocationReleasesTheClosedAppealsHold$",
    "why": "撤銷結案的申覆留下保留"
   },
   {
@@ -168,7 +168,7 @@
    "file": "backend/internal/modules/seller/internal/closing/closing.go",
    "old": "now, preservation.HolderMeasure, preservation.HolderAppeal)",
    "new": "now)",
-   "test": "internal/modules/seller ^TestAStoreNamedOrderDoesNotReopenAnExpiredStore$",
+   "test": "internal/modules/moderation ^TestAStoreNamedOrderDoesNotReopenAnExpiredStore$",
    "why": "來函保留讓已到期的店可重開"
   },
   {
@@ -177,7 +177,7 @@
    "file": "backend/internal/modules/seller/internal/closing/closing.go",
    "old": "now, preservation.HolderMeasure, preservation.HolderAppeal)",
    "new": "now, preservation.HolderAppeal)",
-   "test": "internal/modules/seller ^TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore$",
+   "test": "internal/modules/moderation ^TestRevokingATerminationInsideTheAppealWindowReopensTheSameStore$",
    "why": "申覆期內撤銷不能重開"
   },
   {
@@ -186,34 +186,34 @@
    "file": "backend/internal/modules/seller/internal/store/purge.sql.go",
    "old": "ORDER BY s.store_id\nLIMIT $4\nFOR UPDATE OF s SKIP LOCKED",
    "new": "ORDER BY s.store_id\nLIMIT $4",
-   "test": "internal/modules/seller ^TestRegisteringAnOrderDuringTheIdentityHashExpiryWaits$",
+   "test": "internal/modules/moderation ^TestRegisteringAnOrderDuringTheIdentityHashExpiryWaits$",
    "why": "身分雜湊到期清除不鎖店家"
   },
   {
    "id": "order-registration-skips-account-lock",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/governance/authority.go",
+   "file": "backend/internal/modules/moderation/internal/governance/authority.go",
    "old": "if _, err := s.d.Identity.LockAccount(ctx, id); err != nil {",
    "new": "if _, err := s.d.Identity.Account(ctx, id); err != nil {",
-   "test": "internal/modules/seller ^TestRegisteringAnOrderWaitsForTheAccountLock$",
+   "test": "internal/modules/moderation ^TestRegisteringAnOrderWaitsForTheAccountLock$",
    "why": "新增來函保留不鎖帳號列"
   },
   {
    "id": "order-registration-skips-store-lock",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/governance/authority.go",
+   "file": "backend/internal/modules/moderation/internal/governance/authority.go",
    "old": "return s.d.Stores.LockAccountStores(ctx, accountIDs)",
    "new": "return s.d.Stores.LockAccountStores(ctx, nil)",
-   "test": "internal/modules/seller ^TestRegisteringAnOrderDuringThePurgeWaitsAndSeesThePurge$",
+   "test": "internal/modules/moderation ^TestRegisteringAnOrderDuringThePurgeWaitsAndSeesThePurge$",
    "why": "新增來函保留不鎖店家列"
   },
   {
    "id": "appeal-skips-account-lock",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/appeal.go",
+   "file": "backend/internal/modules/moderation/internal/measure/appeal.go",
    "old": "if _, err := s.d.Identity.LockAccount(ctx, id); err != nil {",
-   "new": "if id < 0 {\n\t\t\t\treturn model.StoreStanding{}, current, nil\n\t\t\t}\n\t\t\tif err := error(nil); err != nil {",
-   "test": "internal/modules/seller ^TestSubmittingATerminationAppealWaitsForTheAccountLock$",
+   "new": "if id < 0 {\n\t\t\t\treturn seller.StoreStanding{}, current, nil\n\t\t\t}\n\t\t\tif err := error(nil); err != nil {",
+   "test": "internal/modules/moderation ^TestSubmittingATerminationAppealWaitsForTheAccountLock$",
    "why": "新增申覆保留不鎖帳號列"
   },
   {
@@ -228,8 +228,8 @@
   {
    "id": "missing-evidence-not-recorded",
    "stack": "go-integration",
-   "file": "backend/internal/modules/catalog/internal/evidence/evidence.go",
-   "old": "return s.recordMissing(ctx, event.OrderID, missing)",
+   "file": "backend/internal/modules/moderation/internal/governance/authority.go",
+   "old": "return store.New(s.d.DB.Conn(ctx)).InsertAuthorityOrderMissingEvidence(ctx, store.InsertAuthorityOrderMissingEvidenceParams{OrderID: orderID, ProductIds: productIDs})",
    "new": "return nil",
    "test": "internal/app ^TestExtendingAnOrderReportsOnlyTheSweptSnapshot$",
    "why": "缺少的快照沒有回報"
@@ -273,10 +273,10 @@
   {
    "id": "store-opening-adds-no-appeal-hold",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/subscribers.go",
+   "file": "backend/internal/modules/moderation/internal/measure/subscribers.go",
    "old": "return s.holdAppealsForNewStore(ctx, e.AccountID)",
    "new": "return nil",
-   "test": "internal/modules/seller ^TestAStoreOpenedWhileAnAppealIsPendingIsHeldUntilTheDecision$",
+   "test": "internal/modules/moderation ^TestAStoreOpenedWhileAnAppealIsPendingIsHeldUntilTheDecision$",
    "why": "開店不補申覆保留"
   },
   {
@@ -285,7 +285,7 @@
    "file": "backend/internal/modules/seller/internal/store/retain.sql.go",
    "old": "cause.source_id::text = r.source_id",
    "new": "cause.source_id::text = r.source_id || 'x'",
-   "test": "internal/modules/seller ^TestAStoreClosedByANoticeTerminationIsHeldThroughTheAppealWindow$",
+   "test": "internal/modules/moderation ^TestAStoreClosedByANoticeTerminationIsHeldThroughTheAppealWindow$",
    "why": "因預告終止關的店不留申覆期保留"
   },
   {
@@ -294,7 +294,7 @@
    "file": "backend/internal/platform/preservation/internal/store/holds.sql.go",
    "old": "AND NOT (holder_id = ANY($5::uuid[]))",
    "new": "AND holder_id = ANY($5::uuid[])",
-   "test": "internal/modules/seller ^TestRevokingOnlyTheLinkedTerminationReleasesTheSourceAppealHold$",
+   "test": "internal/modules/moderation ^TestRevokingOnlyTheLinkedTerminationReleasesTheSourceAppealHold$",
    "why": "只撤銷關聯終止時不釋放來源申覆的保留"
   }
  ]

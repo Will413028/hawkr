@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"slices"
 	"time"
 	"uuid"
@@ -301,7 +302,6 @@ type ports struct {
 	StoreAccount            func(context.Context, int64) (int64, error)
 	StoreAccounts           func(context.Context, []int64) (map[int64]int64, error)
 	LockStoreNotRetired     func(context.Context, int64) error
-	RecordMissingEvidence   func(context.Context, uuid.UUID, []uuid.UUID) error
 	StoreCurrency           func(context.Context, int64) (string, error)
 	Jobs                    jobs.Enqueuer
 	MatchCandidates         evidence.CandidateSource
@@ -343,7 +343,6 @@ func portsOf(d Deps) ports {
 		StoreCurrency: d.Seller.StoreCurrency, LockStoreNotRetired: d.Seller.LockNotRetired,
 		ShippingFeeConfigured: d.Shipping.ShippingFeeConfigured, ShippingProfileInStore: d.Shipping.ShippingProfileInStore,
 		MeasureLinkedAccountIDs: d.Seller.MeasureLinkedAccountIDs,
-		RecordMissingEvidence:   d.Seller.RecordAuthorityOrderMissingEvidence,
 	}
 }
 
@@ -387,7 +386,7 @@ func newModule(d ports) *Module {
 	gate := preservation.NewStoreGate(preservation.New(d.DB, d.Now), d.StoreAccounts)
 	rs := restock.New(restock.Deps{DB: d.DB, Now: d.Now, NewID: d.NewID, Logger: d.Logger, Jobs: d.Jobs, Events: d.Events, BuyerAccounts: d.BuyerAccounts, BuyerNotClosed: d.BuyerNotClosed})
 	products := product.New(product.Deps{Gate: gate, DB: d.DB, NewID: d.NewID, Now: d.Now, Media: d.Media, Events: d.Events, Restock: rs, ShippingFeeSet: d.ShippingFeeConfigured, ProfileInStore: d.ShippingProfileInStore, LockStore: d.LockStoreNotRetired, StoreCurrency: d.StoreCurrency, Jobs: d.Jobs})
-	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MatchCandidates, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount, d.StoreAccounts, d.RecordMissingEvidence)
+	ev := evidence.New(d.DB, d.Media, d.Fingerprints, d.ContentMatch, d.MatchCandidates, d.MeasureLinkedAccountIDs, d.Now, d.NewID, products, d.StoreAccount, d.StoreAccounts)
 	tax := taxonomy.New(taxonomy.Deps{DB: d.DB})
 	return &Module{
 		collection: collection.New(collection.Deps{DB: d.DB, NewID: d.NewID, Now: d.Now, Audit: adminaudit.New(d.DB, d.Now), Categories: tax, Products: products}),
@@ -482,10 +481,6 @@ func (m *Module) FreezeMatched(ctx context.Context, productID uuid.UUID, identit
 	return m.evidence.FreezeMatched(ctx, productID, identity)
 }
 
-func (m *Module) OnMatchReviewClosed(ctx context.Context, event seller.MatchReviewClosed) error {
-	return m.CloseMatchReview(ctx, event.Closing())
-}
-
 func (m *Module) CloseMatchReview(ctx context.Context, closing contentaction.ReviewClosing) error {
 	if closing.Content.Kind != contentkind.Product {
 		return nil
@@ -497,25 +492,6 @@ func (m *Module) CloseMatchReview(ctx context.Context, closing contentaction.Rev
 		return nil
 	}
 	return m.publishIfChanged(ctx, closing.Content.ID, closing.EvidenceRef)
-}
-
-func (m *Module) OnContentReleased(ctx context.Context, event seller.ContentReleased) error {
-	for _, revoked := range event.Measures {
-		if err := m.ReleaseTakedown(ctx, revoked.Release()); err != nil {
-			return err
-		}
-	}
-	for _, closed := range event.ReviewsClosed {
-		if err := m.CloseMatchReview(ctx, closed.Closing()); err != nil {
-			return err
-		}
-	}
-	for _, opened := range event.ReviewsOpened {
-		if err := m.OpenMatchReview(ctx, opened.Opening()); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (m *Module) ReleaseTakedown(ctx context.Context, release contentaction.Release) error {
@@ -548,10 +524,6 @@ func (m *Module) publishIfChanged(ctx context.Context, productID uuid.UUID, sinc
 	return m.product.ContentChanged(ctx, productID)
 }
 
-func (m *Module) OnMatchReviewOpened(ctx context.Context, event seller.MatchReviewOpened) error {
-	return m.OpenMatchReview(ctx, event.Opening())
-}
-
 func (m *Module) OpenMatchReview(ctx context.Context, opening contentaction.ReviewOpening) error {
 	if opening.Content.Kind != contentkind.Product {
 		return nil
@@ -562,14 +534,17 @@ func (m *Module) OpenMatchReview(ctx context.Context, opening contentaction.Revi
 	return m.evidence.OnMatchReviewOpened(ctx, opening)
 }
 
-func (m *Module) OnMeasureCreated(ctx context.Context, event seller.MeasureCreated) error {
-	if event.Kind != seller.MeasureContentTakedown {
-		return nil
+func (m *Module) ApplyTakedown(ctx context.Context, takedown contentaction.Takedown) (map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef, error) {
+	refs := make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef, len(takedown.EvidenceSnapshots))
+	maps.Copy(refs, takedown.EvidenceSnapshots)
+	takedown.EvidenceSnapshots = refs
+	if err := m.applyTakedown(ctx, takedown); err != nil {
+		return nil, err
 	}
-	return m.ApplyTakedown(ctx, event.Takedown())
+	return refs, nil
 }
 
-func (m *Module) ApplyTakedown(ctx context.Context, takedown contentaction.Takedown) error {
+func (m *Module) applyTakedown(ctx context.Context, takedown contentaction.Takedown) error {
 	if !hasProductMeasureContent(takedown.Contents) {
 		return nil
 	}
@@ -579,24 +554,12 @@ func (m *Module) ApplyTakedown(ctx context.Context, takedown contentaction.Taked
 	return m.evidence.OnMeasureCreated(ctx, takedown)
 }
 
-func (m *Module) OnAuthorityOrderTargetsRecorded(ctx context.Context, event seller.AuthorityOrderTargetsRecorded) error {
-	return m.CaptureOrderEvidence(ctx, event.Capture())
-}
-
 func (m *Module) CaptureOrderEvidence(ctx context.Context, capture contentaction.OrderCapture) error {
 	return m.evidence.OnAuthorityOrderTargetsRecorded(ctx, capture)
 }
 
-func (m *Module) OnAuthorityOrderHoldExtended(ctx context.Context, event seller.AuthorityOrderHoldExtended) error {
-	return m.ExtendOrderEvidence(ctx, event.Hold())
-}
-
-func (m *Module) ExtendOrderEvidence(ctx context.Context, hold contentaction.OrderHold) error {
+func (m *Module) ExtendOrderEvidence(ctx context.Context, hold contentaction.OrderHold) ([]uuid.UUID, error) {
 	return m.evidence.OnAuthorityOrderHoldExtended(ctx, hold)
-}
-
-func (m *Module) OnAuthorityOrderRevoked(ctx context.Context, event seller.AuthorityOrderRevoked) error {
-	return m.ReleaseOrderEvidence(ctx, event.OrderID)
 }
 
 func (m *Module) ReleaseOrderEvidence(ctx context.Context, orderID uuid.UUID) error {

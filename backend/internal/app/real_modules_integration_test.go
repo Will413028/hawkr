@@ -48,6 +48,7 @@ func newRealModules(t *testing.T, d *db.DB, bus *events.Bus) realModules {
 	r := testResources(t, d, bus)
 	r.Payment = paymenttest.Provider(paymenttest.NewFake())
 	m := assembly.New(r)
+	subscribeSanctions(bus, moderationOf(m).Sanctions())
 	return realModules{modules: m, logger: m.Logger, queue: m.Jobs, media: m.Media, accounts: m.Identity, buyers: m.Buyer, payments: m.Payment, sellers: m.Seller, matcher: m.ContentMatch, catalog: m.Catalog, ordering: m.Ordering}
 }
 

@@ -12,7 +12,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/notification/internal/registry"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -57,23 +56,23 @@ func TestGovernanceIntentHelpersArePure(t *testing.T) {
 
 func TestRegistryValuesMatchTheOwnersEnums(t *testing.T) {
 	for _, c := range []struct{ got, want string }{
-		{registry.MeasureKindWarning, string(seller.MeasureWarning)},
-		{registry.MeasureKindTermination, string(seller.MeasureTermination)},
-		{registry.MeasureKindSuspension, string(seller.MeasureSuspension)},
-		{registry.MeasureKindTakedown, string(seller.MeasureContentTakedown)},
-		{registry.RequestKindAppeal, string(seller.RequestKindAppeal)},
-		{registry.RequestKindRemediation, string(seller.RequestKindRemediation)},
-		{registry.RequestOutcomeAccepted, string(seller.RequestAccepted)},
-		{registry.RequestOutcomeRejected, string(seller.RequestRejected)},
-		{registry.InquiryKindRecords, string(seller.InquiryKindRecords)},
-		{registry.InquiryKindExplanation, string(seller.InquiryKindExplanation)},
+		{registry.MeasureKindWarning, string(moderation.MeasureWarning)},
+		{registry.MeasureKindTermination, string(moderation.MeasureTermination)},
+		{registry.MeasureKindSuspension, string(moderation.MeasureSuspension)},
+		{registry.MeasureKindTakedown, string(moderation.MeasureContentTakedown)},
+		{registry.RequestKindAppeal, string(moderation.RequestKindAppeal)},
+		{registry.RequestKindRemediation, string(moderation.RequestKindRemediation)},
+		{registry.RequestOutcomeAccepted, string(moderation.RequestAccepted)},
+		{registry.RequestOutcomeRejected, string(moderation.RequestRejected)},
+		{registry.InquiryKindRecords, string(moderation.InquiryKindRecords)},
+		{registry.InquiryKindExplanation, string(moderation.InquiryKindExplanation)},
 		{registry.DeadlineTierSevenDays, string(payment.DeadlineSevenDays)},
 		{registry.DeadlineTierOneDay, string(payment.DeadlineOneDay)},
-		{registry.ReportOutcomeActionTaken, string(seller.OutcomeActionTaken)},
-		{registry.ReportOutcomeNoViolation, string(seller.OutcomeNoViolation)},
-		{registry.ReportOutcomeInsufficient, string(seller.OutcomeInsufficient)},
-		{registry.ReportOutcomeDuplicate, string(seller.OutcomeDuplicate)},
-		{registry.ReportOutcomeAbusive, string(seller.OutcomeAbusive)},
+		{registry.ReportOutcomeActionTaken, string(moderation.OutcomeActionTaken)},
+		{registry.ReportOutcomeNoViolation, string(moderation.StoreOutcomeNoViolation)},
+		{registry.ReportOutcomeInsufficient, string(moderation.OutcomeInsufficient)},
+		{registry.ReportOutcomeDuplicate, string(moderation.OutcomeDuplicate)},
+		{registry.ReportOutcomeAbusive, string(moderation.OutcomeAbusive)},
 		{registry.ModerationOutcomeViolation, string(moderation.OutcomeViolation)},
 		{registry.ModerationOutcomeNoViolation, string(moderation.OutcomeNoViolation)},
 	} {
@@ -101,25 +100,25 @@ func TestEveryOwnerEnumValueRenders(t *testing.T) {
 	at := time.Date(2026, 11, 23, 4, 30, 0, 0, time.UTC)
 	id := uuid.MustParse("0190a000-0000-7000-8000-000000000002")
 	for _, l := range []uitext.Locale{uitext.ZhTW, uitext.EN} {
-		for _, k := range []seller.MeasureKind{seller.MeasureWarning, seller.MeasureTermination} {
+		for _, k := range []moderation.MeasureKind{moderation.MeasureWarning, moderation.MeasureTermination} {
 			if err := render(t, "store_measure_issued", registry.StoreMeasureIssuedParams{StoreID: 1, MeasureID: id, Kind: string(k), OccurredAt: at}, l); err != nil {
 				t.Errorf("措施 %s/%s：%v", k, l, err)
 			}
 		}
-		for _, k := range seller.RequestKindValues() {
-			for _, o := range []seller.RequestState{seller.RequestAccepted, seller.RequestRejected} {
+		for _, k := range moderation.RequestKindValues() {
+			for _, o := range []moderation.RequestState{moderation.RequestAccepted, moderation.RequestRejected} {
 				p := registry.StoreMeasureRequestDecidedParams{StoreID: 1, MeasureID: id, RequestID: id, RequestKind: string(k), Outcome: string(o), OccurredAt: at}
 				if err := render(t, "store_measure_request_decided", p, l); err != nil {
 					t.Errorf("請求 %s/%s/%s：%v", k, o, l, err)
 				}
 			}
 		}
-		for _, k := range seller.InquiryKindValues() {
+		for _, k := range moderation.InquiryKindValues() {
 			if err := render(t, "store_case_inquiry", registry.StoreCaseInquiryParams{StoreID: 1, InquiryID: id, Kind: string(k), DueAt: at, OccurredAt: at}, l); err != nil {
 				t.Errorf("詢問 %s/%s：%v", k, l, err)
 			}
 		}
-		for _, o := range seller.OutcomeValues() {
+		for _, o := range moderation.OutcomeValues() {
 			if err := render(t, "report_resolved", registry.ReportResolvedParams{ReportSource: registry.ReportSourceSeller, ReportID: id, BuyerID: 1, Outcome: string(o), OccurredAt: at}, l); err != nil {
 				t.Errorf("檢舉結果 %s/%s：%v", o, l, err)
 			}
@@ -129,19 +128,19 @@ func TestEveryOwnerEnumValueRenders(t *testing.T) {
 
 func TestMeasureCreatedIntentPicksTheTypeByKind(t *testing.T) {
 	id := uuid.MustParse("0190a000-0000-7000-8000-000000000002")
-	e := seller.MeasureCreated{MeasureID: id, StoreID: 11, Kind: seller.MeasureWarning}
+	e := moderation.MeasureCreated{MeasureID: id, StoreID: 11, Kind: moderation.MeasureWarning}
 	if name, _, ok := measureCreatedIntent(e); !ok || name != "store_measure_issued" {
 		t.Errorf("警告：%q %v", name, ok)
 	}
-	e.Kind = seller.MeasureTermination
+	e.Kind = moderation.MeasureTermination
 	if name, _, ok := measureCreatedIntent(e); !ok || name != "store_measure_issued" {
 		t.Errorf("終止：%q %v", name, ok)
 	}
-	e.Kind = seller.MeasureSuspension
+	e.Kind = moderation.MeasureSuspension
 	if _, _, ok := measureCreatedIntent(e); ok {
 		t.Error("停權措施由 StoreSuspended 通知，不另發")
 	}
-	e.Kind = seller.MeasureContentTakedown
+	e.Kind = moderation.MeasureContentTakedown
 	e.Contents = make([]contentkind.ContentRef, 3)
 	name, params, ok := measureCreatedIntent(e)
 	if p, isTakedown := params.(registry.StoreContentTakenDownParams); !ok || name != "store_content_taken_down" || !isTakedown || p.ItemCount != 3 {
@@ -152,9 +151,9 @@ func TestMeasureCreatedIntentPicksTheTypeByKind(t *testing.T) {
 func TestRequestDecidedIntentRegistersEveryDecisionAsRequestDecided(t *testing.T) {
 	id := uuid.MustParse("0190a000-0000-7000-8000-000000000002")
 	req := uuid.MustParse("0190a000-0000-7000-8000-000000000003")
-	for _, kind := range seller.RequestKindValues() {
-		for _, outcome := range []seller.RequestState{seller.RequestAccepted, seller.RequestRejected} {
-			name, params, err := requestDecidedIntent(seller.MeasureRequestDecided{MeasureID: id, RequestID: req, Kind: kind, Outcome: outcome, StoreID: 11})
+	for _, kind := range moderation.RequestKindValues() {
+		for _, outcome := range []moderation.RequestState{moderation.RequestAccepted, moderation.RequestRejected} {
+			name, params, err := requestDecidedIntent(moderation.MeasureRequestDecided{MeasureID: id, RequestID: req, Kind: kind, Outcome: outcome, StoreID: 11})
 			p, ok := params.(registry.StoreMeasureRequestDecidedParams)
 			if err != nil || name != "store_measure_request_decided" || !ok || p.Outcome != string(outcome) || p.RequestKind != string(kind) {
 				t.Errorf("%s/%s：%q %+v %v", kind, outcome, name, params, err)
@@ -167,21 +166,21 @@ func TestRequestDecidedIntentRegistersEveryDecisionAsRequestDecided(t *testing.T
 			}
 		}
 	}
-	if _, _, err := requestDecidedIntent(seller.MeasureRequestDecided{MeasureID: id, Kind: seller.RequestKindAppeal, Outcome: seller.RequestClosed}); err == nil {
+	if _, _, err := requestDecidedIntent(moderation.MeasureRequestDecided{MeasureID: id, Kind: moderation.RequestKindAppeal, Outcome: moderation.RequestClosed}); err == nil {
 		t.Error("CLOSED 不是裁定結果，要回錯誤而不是靜默略過")
 	}
 }
 
 func TestMeasureRevokedAndEndedSkipTheAcceptedRequestDisposition(t *testing.T) {
-	for _, r := range seller.RevokeReasonValues() {
-		if got, want := measureRevokedNotified(seller.MeasureRevoked{Reason: r}), r != seller.RevokeAppealAccepted; got != want {
+	for _, r := range moderation.RevokeReasonValues() {
+		if got, want := measureRevokedNotified(moderation.MeasureRevoked{Reason: r}), r != moderation.RevokeAppealAccepted; got != want {
 			t.Errorf("撤銷原因 %s：notified=%v", r, got)
 		}
 	}
-	if measureEndedNotified(seller.MeasureEnded{RequestID: uuid.MustParse("0190a000-0000-7000-8000-000000000003")}) {
+	if measureEndedNotified(moderation.MeasureEnded{RequestID: uuid.MustParse("0190a000-0000-7000-8000-000000000003")}) {
 		t.Error("接受解除請求的結束不另發")
 	}
-	if !measureEndedNotified(seller.MeasureEnded{}) {
+	if !measureEndedNotified(moderation.MeasureEnded{}) {
 		t.Error("管理員直接結束要通知")
 	}
 }

@@ -2,21 +2,21 @@
 
 ## 職責
 
-社群內容（貼文、留言、討論區留言）、評價、聊天訊息與買家的檢舉：送出、案件與處置。報告證據由內容擁有模組凍結與保全，moderation 保存擁有者種類和證據 ID。管理員對案件下決定，處置經擁有處分的模組建立：買家寫的內容隱藏或警告在 social（評價的隱藏在 review、聊天訊息的隱藏在 im）、買家帳號停權經 `accountsuspension`、店家寫的內容下架是 seller 的措施。行為規格的唯一來源是 `backend/docs/modules/moderation.md`；店家寫的聊天訊息與評價回覆的下架走 seller 措施，店家可檢舉聊天訊息；店家與商品的通報與案件留在 seller。
+社群內容（貼文、留言、討論區留言）、評價、聊天訊息與買家的檢舉：送出、案件與處置。報告證據由內容擁有模組凍結與保全，moderation 保存擁有者種類和證據 ID。管理員對案件下決定，處置經擁有處分的模組建立：買家寫的內容隱藏或警告在 social（評價在 review、聊天訊息在 im），買家停權經 `accountsuspension`。也擁有店家的措施、停權與終止合作、治理（通報、案件、認定、申覆、來函、詢問）、重刊比對與待審；限制與停權推導屬 seller。行為規格的唯一來源是 `backend/docs/modules/moderation.md`；店家寫的內容（含聊天訊息與評價回覆）下架是本模組的措施。
 
 ## 擁有的資料
 
-schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在 `db/objects.sql`）：`cases`（案件與決定）、`reports`（檢舉、不存結果，只保存證據擁有模組和快照 ID）、`reporter_daily_counts`（每日上限）。讀取模型：無。
+schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在 `db/objects.sql`）：社群的 `cases`、`reports`（不存結果，只存證據擁有者與快照 ID）、`reporter_daily_counts`；店家的 `store_cases`、`store_reports`、`measures`、`violations`、`match_reviews`、`authority_orders` 與其附屬表。讀取模型：無。
 
 ## 發布的讀取介面
 
-`moderation.pub_review_items(at)`：後台待辦的 moderation 部分（reviewqueue 讀，契約在 `db/pub.sql`），一列一個進行中案件（`closed_at IS NULL`），種類 `MODERATION_CASE`。期限的時長只寫在 `objects.sql` 的 `review_moderation_case(at)`，規格見 `backend/docs/modules/moderation.md` §7。
+`moderation.pub_review_items(at)`：後台待辦的社群、治理與處分部分（reviewqueue 讀，契約在 `db/pub.sql`）。期限只寫在 `objects.sql` 的 `review_<種類>(at)`，規格見 `backend/docs/modules/moderation.md` §7，讀取介面見 `backend/docs/modules/moderation/internals.md`。
 
 ## 模組內部結構
 
 - 根套件只保留 `Module`、`New`、轉呼叫方法、對外型別別名與 River 登記。
-- `internal/model` 型別與值域；`report` 送出；`handle` 處理與結案；`retention` 檢舉說明與冪等紀錄的保存、買家刪除與店家退場訂閱者；`text` 伺服器句子（`make uitext`）；`view` 讀取與轉換；`store` 是 sqlc。`repost` 重刊比對的排程與處置（`RepostQueue`、`Repost`，不變量見其 `AGENTS.md`）。`Retention`（`NewRetention`）是 worker 與事件組裝用的子集，不需要 social、seller、accountsuspension。
-- 依賴圖的唯一來源是 `internal/arch/modules.go`；依賴 catalog、social、review、im、seller、buyer、`accountsuspension`、`internal/platform/preservation`，不依賴 identity（停權只經 `accountsuspension`），不依賴 notification。
+- `internal/model` 型別與值域；`report` 送出；`handle` 處理與結案；`retention` 檢舉說明與冪等紀錄的保存、買家刪除與店家退場訂閱者；`text` 伺服器句子（`make uitext`）；`view` 讀取與轉換；`store` 是 sqlc；`sanction` 處分型別；`measure`、`governance` 見其 `AGENTS.md`。`repost` 重刊比對的排程與處置（`RepostQueue`、`Repost`，不變量見其 `AGENTS.md`）。`Retention`（`NewRetention`）是 worker 與事件組裝用的子集，不需要 social、seller、accountsuspension。
+- 依賴圖的唯一來源是 `internal/arch/modules.go`；依賴 catalog、social、review、im、seller、identity、media、payment、buyer、`accountsuspension`、`internal/platform/preservation`，買家停權只經 `accountsuspension`；不依賴 notification。
 
 ## 不變量
 
@@ -29,12 +29,12 @@ schema `moderation`（表在 `db/schema.sql`，發布的函式與複合型別在
 - 對象必須存在而且公開可讀，不能檢舉自己（含同一帳號的其他身分）；檢舉原因只能是 `policy.CommunityReporterSelectable()` 的八個值。
 - `OpenReportCounts` 只算進行中案件（`closed_at IS NULL`）的檢舉，已結案案件的檢舉不算，沒有進行中檢舉的貼文不在結果裡（`TestOpenReportCountsCountsOnlyReportsInOpenCases`）；`SocialAdminService.ListPosts` 在 `httpapi/social` 組合它與 social 的 `ListAdminPosts`，moderation 不依賴 social 的後台讀取。
 - `Cases` 列案件新到舊（keyset `(opened_at, id)`），狀態與對象種類空值是不篩、不合法的值回 InvalidInput（`TestCasesFilterByStateAndTargetKind`、`TestCasesKeysetPagingHasNoDuplicatesOrGaps`）。
-- 案件處理（`internal/handle`）的不變量：結案終態與版本轉移、處置與結案同一個 transaction 與鎖順序、內容下架的店家核對、後台決定的稽核紀錄，見 `internal/handle/AGENTS.md`；送出路徑 quota 預檢、owner freeze 先於 case lock 的順序見 `internal/report/AGENTS.md`；清除訂閱者與檢舉資料清除見 `internal/retention/AGENTS.md`。
+- 案件處理（`internal/handle`）的不變量：結案終態與版本轉移、處置與結案同一個 transaction 與鎖順序、內容下架的店家核對、後台決定的稽核紀錄，見 `internal/handle/AGENTS.md`；送出路徑 quota 預檢、owner freeze 先於 case lock 的順序見 `internal/report/AGENTS.md`；清除訂閱者與檢舉資料清除見 `internal/retention/AGENTS.md`；措施與比對待審見 `internal/measure/AGENTS.md`，來函見 `internal/governance/AGENTS.md`。
 
 ## 不負責
 
-- 處分的紀錄與效果：social（隱藏、警告）、identity（停權紀錄）、seller（措施與申覆）。
-- 店家與商品的通報、案件與分案：seller 的 governance。
+- 買家處分的紀錄與效果：social（隱藏、警告）、identity（停權紀錄）。
+- 限制的儲存與停權推導、店家狀態：seller。
 - 後台的待辦與逾期（A7-1e）、Connect handler（`internal/httpapi/moderation`，App 與 Admin 兩個 service）、通知（A8）、聊天與評價對象（A6）。
 
 ## 決策紀錄

@@ -51,16 +51,16 @@
    "file": "backend/internal/modules/social/internal/visibility/visibility.go",
    "old": "postNotTakenDown(p), postNotUnderMatchReview(p), StoreExposable",
    "new": "postNotTakenDown(p), StoreExposable",
-   "test": "internal/modules/social ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost$",
+   "test": "internal/modules/moderation ^TestScreenLowConfidenceRepostOpensReviewWithFrozenPDQAndHidesPost$",
    "why": "公開貼文讀取不看待審"
   },
   {
    "id": "seller-reopen-does-not-notify",
    "stack": "go-integration",
-   "file": "backend/internal/modules/seller/internal/measure/revoke.go",
-   "old": "release.event.ReviewsOpened = append(release.event.ReviewsOpened, opened)",
+   "file": "backend/internal/modules/moderation/internal/measure/revoke.go",
+   "old": "release.openings = append(release.openings, opened)",
    "new": "_ = opened",
-   "test": "internal/modules/social ^TestReviewReopenedByARevocationIsPendingUntilItsOwnTakedownIsRevoked$",
+   "test": "internal/modules/moderation ^TestReviewReopenedByARevocationIsPendingUntilItsOwnTakedownIsRevoked$",
    "why": "重新打開待審不通知擁有者"
   }
  ]

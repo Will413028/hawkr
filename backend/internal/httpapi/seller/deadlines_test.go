@@ -6,6 +6,7 @@ import (
 	"uuid"
 
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 )
 
@@ -38,7 +39,7 @@ func TestEveryDeadlineFieldIsEmittedOnlyWhileTheObligationExists(t *testing.T) {
 	report.TriageDeadline = nil
 	wantWire(t, "Report.triage_deadline（分案後）", toReport(report).GetTriageDeadline(), nil)
 
-	c := caseFixture(model.CaseFacts{})
+	c := caseFixture(moderation.CaseFacts{})
 	c.DecideDeadline = dl(2*time.Minute, 72*time.Hour)
 	wantWire(t, "Case.decide_deadline", toCase(c).GetDecideDeadline(), c.DecideDeadline)
 	c.DecideDeadline = nil
@@ -49,7 +50,7 @@ func TestEveryDeadlineFieldIsEmittedOnlyWhileTheObligationExists(t *testing.T) {
 	wantWire(t, "Measure.review_deadline", toAdminMeasure(m).GetReviewDeadline(), m.ReviewDeadline)
 	m.ReviewDeadline = nil
 	wantWire(t, "Measure.review_deadline（結束後）", toAdminMeasure(m).GetReviewDeadline(), nil)
-	request := model.MeasureRequest{ID: uuid.NewV7(), Kind: model.RequestKindAppeal, State: model.RequestPending, SubmittedAt: start, DecideDeadline: dl(0, 7*24*time.Hour)}
+	request := moderation.MeasureRequest{ID: uuid.NewV7(), Kind: moderation.RequestKindAppeal, State: moderation.RequestPending, SubmittedAt: start, DecideDeadline: dl(0, 7*24*time.Hour)}
 	wantWire(t, "MeasureRequest.decide_deadline", toAdminRequest(request).GetDecideDeadline(), request.DecideDeadline)
 	request.DecideDeadline = nil
 	wantWire(t, "MeasureRequest.decide_deadline（裁定後）", toAdminRequest(request).GetDecideDeadline(), nil)

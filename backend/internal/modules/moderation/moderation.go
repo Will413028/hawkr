@@ -4,13 +4,16 @@ import (
 	"context"
 	"embed"
 	"io/fs"
+	"log/slog"
 
 	"uuid"
 
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/governance"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/handle"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/report"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/retention"
@@ -116,24 +119,43 @@ const (
 )
 
 type Module struct {
-	d         ports
-	report    *report.Service
-	handle    *handle.Service
-	retention *Retention
-	view      view.Reader
+	d          ports
+	governance *governance.Service
+	measure    *measure.Service
+	sanctions  *Sanctions
+	report     *report.Service
+	handle     *handle.Service
+	retention  *Retention
+	view       view.Reader
 }
 
 func New(d Deps) *Module {
-	required.Deps("moderation.New", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Events": d.Events == nil, "Social": d.Social == nil, "Review": d.Review == nil, "IM": d.IM == nil, "Seller": d.Seller == nil, "Buyer": d.Buyer == nil, "Suspension": d.Suspension == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
-	return newModule(portsOf(d))
+	required.Deps("moderation.New", map[string]bool{"DB": d.DB == nil, "Jobs": d.Jobs == nil, "Events": d.Events == nil, "Social": d.Social == nil, "Review": d.Review == nil, "IM": d.IM == nil, "Seller": d.Seller == nil, "Buyer": d.Buyer == nil, "Suspension": d.Suspension == nil, "Catalog": d.Catalog == nil, "Identity": d.Identity == nil, "Media": d.Media == nil, "Payment": d.Payment == nil, "Calendar": d.Calendar == nil, "ContentMatch": d.ContentMatch == nil, "NewID": d.NewID == nil, "Now": d.Now == nil})
+	return newModule(portsOf(d), contentOwners{catalog: d.Catalog, review: d.Review, im: d.IM, social: d.Social}, orderEvidence{catalog: d.Catalog})
 }
 
-func newModule(d ports) *Module {
+func newModule(d ports, content measure.Content, evidence governance.OrderEvidence) *Module {
+	if d.Audit == nil {
+		d.Audit = adminaudit.New(d.DB, d.Now)
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	sanctions := newSanctions(sanctionsPorts{
+		Jobs: d.Jobs, DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Catalog: d.Catalog, Identity: d.Identity,
+		Media: d.Media, Payment: d.Payment, Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Now: d.Now, Logger: d.Logger,
+	}, content)
+	measures := sanctions.measure
 	ret := newRetention(retentionPorts{DB: d.DB, Jobs: d.Jobs, Buyer: d.Buyer, Seller: d.Seller, Parties: d.Parties, Now: d.Now, Logger: d.Logger})
 	return &Module{
 		d:         d,
+		sanctions: sanctions,
+		measure:   measures,
+		governance: governance.New(governance.Deps{
+			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Stores: d.Seller, Now: d.Now, Logger: d.Logger, Evidence: evidence,
+		}),
 		report:    report.New(report.Deps{DB: d.DB, Events: d.Events, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, NewID: d.NewID, Now: d.Now}),
-		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Buyer: d.Buyer, Suspension: d.Suspension, Audit: adminaudit.New(d.DB, d.Now), Now: d.Now}),
+		handle:    handle.New(handle.Deps{DB: d.DB, Events: d.Events, NewID: d.NewID, Social: d.Social, Review: d.Review, IM: d.IM, Seller: d.Seller, Measures: measures, Buyer: d.Buyer, Suspension: d.Suspension, Audit: d.Audit, Now: d.Now}),
 		retention: ret,
 		view:      view.Reader{DB: d.DB},
 	}
@@ -223,6 +245,8 @@ func (m *Module) OpenReportCounts(ctx context.Context, postIDs []uuid.UUID) (map
 
 func (m *Module) Retention() *Retention { return m.retention }
 
+func (m *Module) Sanctions() *Sanctions { return m.sanctions }
+
 func (m *Module) PurgeExpiredReports(ctx context.Context) error {
 	return m.retention.PurgeExpiredReports(ctx)
 }
@@ -230,7 +254,3 @@ func (m *Module) PurgeExpiredReports(ctx context.Context) error {
 func (m *Module) SweepReporters(ctx context.Context) (int, error) {
 	return m.retention.SweepReporters(ctx)
 }
-
-func (m *Module) AddWorkers(workers *river.Workers) { m.retention.AddWorkers(workers) }
-
-func (m *Module) PeriodicJobs() []*river.PeriodicJob { return m.retention.PeriodicJobs() }

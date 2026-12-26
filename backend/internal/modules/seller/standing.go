@@ -1,0 +1,107 @@
+package seller
+
+import (
+	"context"
+	"time"
+	"uuid"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+)
+
+type StoreStanding = model.StoreStanding
+
+type Restriction = model.Restriction
+
+type TerminationClosedStore = model.TerminationClosedStore
+
+type Media = model.Media
+
+func (m *Module) StoreStanding(ctx context.Context, storeID int64) (StoreStanding, error) {
+	return m.stores.Store(ctx, storeID)
+}
+
+func (m *Module) StoreStandings(ctx context.Context, storeIDs []int64) (map[int64]StoreStanding, error) {
+	return m.stores.Stores(ctx, storeIDs)
+}
+
+func (m *Module) CurrentStoreStanding(ctx context.Context, accountID int64) (StoreStanding, error) {
+	return m.stores.CurrentStore(ctx, accountID)
+}
+
+func (m *Module) LatestStoreStanding(ctx context.Context, accountID int64) (StoreStanding, error) {
+	return m.stores.LatestStore(ctx, accountID)
+}
+
+func (m *Module) StoreView(ctx context.Context, storeID int64, now time.Time) (Store, error) {
+	return m.stores.StoreView(ctx, storeID, now)
+}
+
+func (m *Module) LockStoreAccount(ctx context.Context, storeID int64) (StoreStanding, error) {
+	return m.stores.LockStoreAccount(ctx, storeID)
+}
+
+func (m *Module) LockAccountStores(ctx context.Context, accountIDs []int64) error {
+	return m.stores.LockAccountStores(ctx, accountIDs)
+}
+
+func (m *Module) ImposeRestriction(ctx context.Context, r Restriction) error {
+	return m.stores.Impose(ctx, r)
+}
+
+func (m *Module) RecordRestrictionIdentities(ctx context.Context, restrictionID uuid.UUID, accountID int64) error {
+	return m.stores.RecordIdentities(ctx, restrictionID, accountID)
+}
+
+func (m *Module) ScheduleRestrictionExpiry(ctx context.Context, restrictionID uuid.UUID, endsAt time.Time) error {
+	return m.stores.ScheduleExpiry(ctx, restrictionID, endsAt)
+}
+
+func (m *Module) RecomputeSuspension(ctx context.Context, accountID int64, now time.Time) error {
+	return m.stores.Recompute(ctx, accountID, now)
+}
+
+func (m *Module) RestrictionInForce(ctx context.Context, restrictionID uuid.UUID, at time.Time) (bool, error) {
+	return m.stores.RestrictionInForce(ctx, restrictionID, at)
+}
+
+func (m *Module) EffectiveSanctions(ctx context.Context, now time.Time) (map[int64]*Sanctions, error) {
+	return m.stores.EffectiveSanctions(ctx, now)
+}
+
+func (m *Module) EnterTerminationClosing(ctx context.Context, accountID int64, restrictionID uuid.UUID, cancelUnshippedOrders bool) error {
+	return m.stores.EnterTermination(ctx, accountID, restrictionID, cancelUnshippedOrders)
+}
+
+func (m *Module) ReleaseTerminationClosing(ctx context.Context, accountID int64, restrictionID uuid.UUID) error {
+	return m.stores.ReleaseTermination(ctx, accountID, restrictionID)
+}
+
+func (m *Module) ReopenPlan(ctx context.Context, accountID int64, revoking []uuid.UUID, now time.Time) (int64, error) {
+	return m.stores.ReopenPlan(ctx, accountID, revoking, now)
+}
+
+func (m *Module) ReopenStore(ctx context.Context, storeID int64, now time.Time) error {
+	return m.stores.Reopen(ctx, storeID, now)
+}
+
+func (m *Module) ClosedByTermination(ctx context.Context, storeID int64, restrictionID uuid.UUID) (bool, error) {
+	return m.stores.ClosedByTermination(ctx, storeID, restrictionID)
+}
+
+func (m *Module) TerminationClosedStores(ctx context.Context, accountID int64, now time.Time) ([]TerminationClosedStore, error) {
+	return m.stores.TerminationClosedStores(ctx, accountID, now)
+}
+
+func (m *Module) UnpurgedStoreIDs(ctx context.Context, accountIDs []int64) ([]int64, error) {
+	return m.stores.UnpurgedStoreIDs(ctx, accountIDs)
+}
+
+func (m *Module) HasOpenStore(ctx context.Context, accountID int64) (bool, error) {
+	return m.stores.HasOpenStore(ctx, accountID)
+}
+
+func (m *Module) LinkedAccountHits(ctx context.Context, at time.Time, measureID uuid.UUID, exceptAccountID int64, accountID *int64) ([]LinkedHit, error) {
+	return m.kyc.LinkedAccountHits(ctx, at, measureID, exceptAccountID, accountID)
+}
+
+type LinkedHit = model.LinkedHit

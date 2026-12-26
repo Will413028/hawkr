@@ -11,7 +11,6 @@ import (
 
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/moderation/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -36,7 +35,7 @@ func TestListMyReportsMergesTheRealModulesInterleavedOwnerOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 		*s.now = base.Add(-time.Duration(2*i+2) * time.Minute)
-		st, err := s.sellerMod.SubmitReport(ctx, seller.SubmitReportInput{StoreID: storeID, ReporterBuyerID: me, Category: categories[i], Description: "店家檢舉"})
+		st, err := s.moderation.SubmitStoreReport(ctx, moderation.SubmitReportInput{StoreID: storeID, ReporterBuyerID: me, Category: categories[i], Description: "店家檢舉"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -45,7 +44,7 @@ func TestListMyReportsMergesTheRealModulesInterleavedOwnerOnly(t *testing.T) {
 	if _, err := s.moderation.SubmitReport(ctx, moderation.SubmitInput{ReporterBuyerID: other, Target: moderation.Target{Kind: moderation.TargetBuyer, BuyerID: me}, Category: policy.Spam}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.sellerMod.SubmitReport(ctx, seller.SubmitReportInput{StoreID: storeID, ReporterBuyerID: other, Category: policy.Fraud, Description: "別人的"}); err != nil {
+	if _, err := s.moderation.SubmitStoreReport(ctx, moderation.SubmitReportInput{StoreID: storeID, ReporterBuyerID: other, Category: policy.Fraud, Description: "別人的"}); err != nil {
 		t.Fatal(err)
 	}
 

@@ -85,7 +85,7 @@ func TestPublicStoreByCodeHidesEveryStoreThatIsNotExposable(t *testing.T) {
 		"governance suspension": func(t *testing.T, f *fixture) Store {
 			_, s := f.exposable(t)
 			ends := f.now.Add(30 * 24 * time.Hour)
-			f.violate(t, s.StoreID, SeverityHigh, MeasureSuspension, &ends)
+			f.violate(t, s.StoreID, &ends)
 			return s
 		},
 		"kyc not approved": func(t *testing.T, f *fixture) Store {

@@ -289,9 +289,9 @@ type StoreProfileUpdateRepeated struct{ StoreProfileWritten }
 const StoreOpenedShippingSubscriber = "shipping.store_opened"
 
 const (
-	StoreOpenedMeasureSubscriber  = "seller.measure_store_opened"
-	StoreClosedMeasureSubscriber  = "seller.measure_store_closed"
-	StoreRetiredMeasureSubscriber = "seller.measure_store_retired"
+	StoreOpenedMeasureSubscriber  = "moderation.measure_store_opened"
+	StoreClosedMeasureSubscriber  = "moderation.measure_store_closed"
+	StoreRetiredMeasureSubscriber = "moderation.measure_store_retired"
 )
 
 type StoreOpened struct {

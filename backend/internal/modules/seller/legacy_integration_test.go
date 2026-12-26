@@ -16,7 +16,7 @@ import (
 type legacyWorld struct {
 	exposed, pending, suspended, deleting, closed, reopened Store
 	closedAccount                                           int64
-	suspension                                              Measure
+	suspension                                              sanction
 }
 
 func (f *fixture) legacyWorld(t *testing.T) legacyWorld {
@@ -226,7 +226,7 @@ func TestStoreCarriesTheEffectiveMeasuresOfTheSameRead(t *testing.T) {
 	w := f.legacyWorld(t)
 	got, err := f.module.Store(ctx, w.suspended.StoreID)
 	must(t, err)
-	if !got.Suspended() || len(got.EffectiveRestrictions()) != 1 || got.EffectiveRestrictions()[0].SourceID != w.suspension.ID || got.EffectiveRestrictions()[0].Basis != BasisRisk ||
+	if !got.Suspended() || len(got.EffectiveRestrictions()) != 1 || got.EffectiveRestrictions()[0].SourceID != w.suspension.ID || got.EffectiveRestrictions()[0].Basis != "RISK" ||
 		got.EffectiveRestrictions()[0].RiskGround == nil || *got.EffectiveRestrictions()[0].RiskGround != RiskFraud {
 		t.Fatalf("got=%+v", got)
 	}
@@ -236,10 +236,10 @@ func TestStoreCarriesTheEffectiveMeasuresOfTheSameRead(t *testing.T) {
 		t.Fatalf("got=%+v", got)
 	}
 	ends := f.now.Add(30 * 24 * time.Hour)
-	f.violate(t, gov.StoreID, SeverityHigh, MeasureSuspension, &ends)
+	f.violate(t, gov.StoreID, &ends)
 	got, err = f.module.Store(ctx, gov.StoreID)
 	must(t, err)
-	if !got.Suspended() || len(got.EffectiveRestrictions()) != 1 || got.EffectiveRestrictions()[0].Basis != BasisViolation || got.EffectiveRestrictions()[0].RiskGround != nil {
+	if !got.Suspended() || len(got.EffectiveRestrictions()) != 1 || got.EffectiveRestrictions()[0].Basis != "VIOLATION" || got.EffectiveRestrictions()[0].RiskGround != nil {
 		t.Fatalf("got=%+v", got)
 	}
 	cur, err := f.module.CurrentStore(ctx, w.suspended.AccountID)
@@ -255,7 +255,7 @@ func TestStoreCarriesTheEffectiveMeasuresOfTheSameRead(t *testing.T) {
 	}
 	batch, err := f.module.BatchStores(ctx, []int64{w.suspended.StoreID, gov.StoreID})
 	must(t, err)
-	if len(batch) != 2 || len(batch[0].EffectiveRestrictions()) != 1 || batch[0].EffectiveRestrictions()[0].Basis != BasisRisk || batch[1].EffectiveRestrictions()[0].Basis != BasisViolation {
+	if len(batch) != 2 || len(batch[0].EffectiveRestrictions()) != 1 || batch[0].EffectiveRestrictions()[0].Basis != "RISK" || batch[1].EffectiveRestrictions()[0].Basis != "VIOLATION" {
 		t.Fatalf("batch=%+v", batch)
 	}
 }

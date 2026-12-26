@@ -5,7 +5,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"sync"
 	"testing"
 	"time"
 	"uuid"
@@ -13,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/assembly"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment/paymenttest"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
@@ -44,7 +44,8 @@ func newDispositionFixture(t *testing.T) *dispositionFixture {
 	r := clockedResources(t, d, f.bus, func() time.Time { return f.now })
 	r.Payment = paymenttest.Provider(paymenttest.NewFake())
 	f.m = assembly.New(r)
-	subscribeAppEvents(f.m, newTestServe(t, f.m, fakeModel()).Moderation.Retention())
+	serve := newTestServe(t, f.m, fakeModel())
+	subscribeAppEvents(f.m, serve.Moderation.Retention(), serve.Moderation.Sanctions())
 	f.seed = &visibilityFixture{t: t, d: d, bus: f.bus, catalog: f.m.Catalog, seller: f.m.Seller, shipping: f.m.Shipping, media: f.m.Media, queue: f.m.Jobs, now: f.now}
 	if _, err := d.Conn(context.Background()).Exec(context.Background(), `INSERT INTO bizcalendar.days (day, holiday, note)
 SELECT d::date, EXTRACT(ISODOW FROM d)::int IN (6, 7), ''
@@ -90,12 +91,12 @@ func (f *dispositionFixture) product(accountID, storeID int64) contentkind.Conte
 	return contentkind.ContentRef{Kind: contentkind.Product, ID: f.seed.product(storeID, accountID, catalog.StatusDraft, 1).ID}
 }
 
-func (f *dispositionFixture) takedown(storeID int64, ref contentkind.ContentRef) seller.Measure {
+func (f *dispositionFixture) takedown(storeID int64, ref contentkind.ContentRef) moderation.Measure {
 	f.t.Helper()
-	out, err := f.m.Seller.CreateMeasure(context.Background(), seller.CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "詐騙訊息", Note: "內部紀錄",
-		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Fraud, Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: ref}}},
+	out, err := moderationOf(f.m).CreateMeasure(context.Background(), moderation.CreateMeasureInput{
+		AdminID: 7, StoreID: storeID, Kind: moderation.MeasureContentTakedown, StatementToSeller: "詐騙訊息", Note: "內部紀錄",
+		Violation: &moderation.ViolationBasis{Finding: &moderation.NewFinding{Category: policy.Fraud, Severity: moderation.SeverityLow}},
+		Takedown:  &moderation.ContentTakedown{Contents: []moderation.TakedownContent{{ContentRef: ref}}},
 	})
 	if err != nil {
 		f.t.Fatal(err)
@@ -103,7 +104,7 @@ func (f *dispositionFixture) takedown(storeID int64, ref contentkind.ContentRef)
 	return out.Measure
 }
 
-func (f *dispositionFixture) repost(root seller.Measure, rootKind contentkind.Kind, storeID int64, ref contentkind.ContentRef, distance int16, jaccard float64) seller.AssessRepostResult {
+func (f *dispositionFixture) repost(root moderation.Measure, rootKind contentkind.Kind, storeID int64, ref contentkind.ContentRef, distance int16, jaccard float64) moderation.AssessRepostResult {
 	f.t.Helper()
 	ctx := context.Background()
 	var hash pdq.Hash
@@ -131,7 +132,7 @@ func (f *dispositionFixture) repost(root seller.Measure, rootKind contentkind.Ki
 	if len(frozen) != 1 {
 		f.t.Fatalf("貼文要有一份證據：%d", len(frozen))
 	}
-	var result seller.AssessRepostResult
+	var result moderation.AssessRepostResult
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
 		return f.m.ContentMatch.Register(ctx, f.d.Conn(ctx), registration)
 	}); err != nil {
@@ -139,7 +140,7 @@ func (f *dispositionFixture) repost(root seller.Measure, rootKind contentkind.Ki
 	}
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
 		var err error
-		result, err = f.m.Seller.AssessRepostInTx(ctx, seller.AssessRepostInput{
+		result, err = moderationOf(f.m).AssessRepostInTx(ctx, moderation.AssessRepostInput{
 			StoreID: storeID, Content: ref, EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: frozen[0].ID}, PDQDistance: distance, TitleJaccard: jaccard,
 			Candidate: contentmatch.Candidate{
 				ID: id, MeasureID: root.ID, RootMeasureID: root.ID, ContentKind: rootKind, ContentID: contentID,
@@ -153,13 +154,13 @@ func (f *dispositionFixture) repost(root seller.Measure, rootKind contentkind.Ki
 	return result
 }
 
-func (f *dispositionFixture) revoke(root seller.Measure) error {
-	current, err := f.m.Seller.Measure(context.Background(), root.ID)
+func (f *dispositionFixture) revoke(root moderation.Measure) error {
+	current, err := moderationOf(f.m).Measure(context.Background(), root.ID)
 	if err != nil {
 		return err
 	}
-	_, err = f.m.Seller.RevokeMeasure(context.Background(), seller.RevokeMeasureInput{
-		MeasureID: root.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: seller.RevokeAdminCorrection, RevokeFindings: true,
+	_, err = moderationOf(f.m).RevokeMeasure(context.Background(), moderation.RevokeMeasureInput{
+		MeasureID: root.ID, ExpectedVersion: current.Version, AdminID: 7, Reason: moderation.RevokeAdminCorrection, RevokeFindings: true,
 	})
 	return err
 }
@@ -201,7 +202,7 @@ func TestRevokingAProductTakedownReleasesTheDerivedPostTakedownInLockOrder(t *te
 	if err := f.revoke(root); err != nil {
 		t.Fatal(err)
 	}
-	if n := f.count("SELECT count(*) FROM seller.measures WHERE id = ANY($1) AND status = 'REVOKED'", []uuid.UUID{root.ID, derived.Measure.ID}); n != 2 {
+	if n := f.count("SELECT count(*) FROM moderation.measures WHERE id = ANY($1) AND status = 'REVOKED'", []uuid.UUID{root.ID, derived.Measure.ID}); n != 2 {
 		t.Fatalf("兩個措施都要撤銷：%d", n)
 	}
 	for _, table := range []string{"catalog.content_takedowns", "social.content_takedowns", "catalog.pending_match_reviews", "social.pending_match_reviews"} {
@@ -231,51 +232,39 @@ func TestRevokingASourceWhileTheReposterStoreRetiresVoidsTheReviewOnce(t *testin
 	}
 	f.now = f.now.Add(seller.StoreRetireAfter + time.Second)
 
-	var mu sync.Mutex
-	voided := 0
-	record := func(closed ...seller.MatchReviewClosed) {
-		mu.Lock()
-		defer mu.Unlock()
-		for _, c := range closed {
-			if c.ReviewID == pending.Review.ID && c.Status == seller.MatchReviewVoided {
-				voided++
-			}
-		}
+	for _, stmt := range []string{
+		`CREATE TABLE voided_reviews (review_id uuid NOT NULL)`,
+		`CREATE FUNCTION record_voided_review() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN INSERT INTO voided_reviews VALUES (NEW.id); RETURN NEW; END $$`,
+		`CREATE TRIGGER record_voided_review AFTER UPDATE ON moderation.match_reviews FOR EACH ROW WHEN (NEW.status = 'VOIDED') EXECUTE FUNCTION record_voided_review()`,
+	} {
+		mustExec(t, f.d, stmt)
 	}
-	held, proceed := make(chan struct{}), make(chan struct{})
-	var once sync.Once
-	events.Subscribe(f.bus, func(_ context.Context, e seller.MatchReviewClosed) error {
-		record(e)
-		once.Do(func() {
-			close(held)
-			<-proceed
-		})
-		return nil
-	})
-	events.Subscribe(f.bus, func(_ context.Context, e seller.ContentReleased) error {
-		record(e.ReviewsClosed...)
-		return nil
-	})
+	blocker, err := f.d.Pool().Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = blocker.Rollback(context.Background()) })
+	if _, err := blocker.Exec(ctx, "SELECT 1 FROM social.pending_match_reviews WHERE review_id = $1 FOR UPDATE", pending.Review.ID); err != nil {
+		t.Fatal(err)
+	}
 	retired := make(chan error, 1)
 	go func() {
 		_, err := f.m.Seller.PurgePII(ctx)
 		retired <- err
 	}()
-	select {
-	case <-held:
-	case err := <-retired:
-		t.Fatalf("退場沒有作廢待審：%v", err)
-	}
+	f.waitForLockWaiters(1)
 	revoked := make(chan error, 1)
 	go func() { revoked <- f.revoke(root) }()
-	f.waitForLockWaiters(1)
-	close(proceed)
+	f.waitForLockWaiters(2)
+	if err := blocker.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
 	for name, done := range map[string]chan error{"退場": retired, "撤銷": revoked} {
 		if err := <-done; err != nil {
 			t.Fatalf("%s：%v", name, err)
 		}
 	}
-	if voided != 1 {
+	if voided := f.count("SELECT count(*) FROM voided_reviews WHERE review_id = $1", pending.Review.ID); voided != 1 {
 		t.Errorf("待審只能作廢一次：%d", voided)
 	}
 	if n := f.count("SELECT count(*) FROM seller.stores WHERE store_id = $1 AND retired_at IS NOT NULL", storeB); n != 1 {

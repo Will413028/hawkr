@@ -201,22 +201,22 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 			emit(t, f, seller.StoreUnsuspended{StoreID: storeID, AccountID: owner, SuspensionID: uuid.NewV7(), EventID: uuid.NewV7(), OccurredAt: governanceAt})
 		}, "store_unsuspended", []string{"EMAIL", "PUSH"}},
 		{"內容下架", func() {
-			emit(t, f, seller.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Kind: seller.MeasureContentTakedown, Contents: make([]contentkind.ContentRef, 2), OccurredAt: governanceAt})
+			emit(t, f, moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Kind: moderation.MeasureContentTakedown, Contents: make([]contentkind.ContentRef, 2), OccurredAt: governanceAt})
 		}, "store_content_taken_down", []string{"EMAIL", "PUSH"}},
 		{"警告", func() {
-			emit(t, f, seller.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: measure, Kind: seller.MeasureWarning, OccurredAt: governanceAt})
+			emit(t, f, moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: measure, Kind: moderation.MeasureWarning, OccurredAt: governanceAt})
 		}, "store_measure_issued", []string{"EMAIL", "PUSH"}},
 		{"措施更新", func() {
-			emit(t, f, seller.MeasureRevised{StoreID: storeID, AccountID: owner, MeasureID: measure, Revision: 2, OccurredAt: governanceAt})
+			emit(t, f, moderation.MeasureRevised{StoreID: storeID, AccountID: owner, MeasureID: measure, Revision: 2, OccurredAt: governanceAt})
 		}, "store_measure_revised", []string{"PUSH"}},
 		{"措施結束", func() {
-			emit(t, f, seller.MeasureEnded{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), OccurredAt: governanceAt})
+			emit(t, f, moderation.MeasureEnded{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), OccurredAt: governanceAt})
 		}, "store_measure_ended", []string{"EMAIL", "PUSH"}},
 		{"措施撤銷", func() {
-			emit(t, f, seller.MeasureRevoked{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), OccurredAt: governanceAt})
+			emit(t, f, moderation.MeasureRevoked{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), OccurredAt: governanceAt})
 		}, "store_measure_revoked", []string{"EMAIL", "PUSH"}},
 		{"請求被駁回", func() {
-			emit(t, f, seller.MeasureRequestDecided{StoreID: storeID, AccountID: owner, MeasureID: other, RequestID: uuid.NewV7(), Kind: seller.RequestKindAppeal, Outcome: seller.RequestRejected, OccurredAt: governanceAt})
+			emit(t, f, moderation.MeasureRequestDecided{StoreID: storeID, AccountID: owner, MeasureID: other, RequestID: uuid.NewV7(), Kind: moderation.RequestKindAppeal, Outcome: moderation.RequestRejected, OccurredAt: governanceAt})
 		}, "store_measure_request_decided", []string{"EMAIL", "PUSH"}},
 		{"KYC 核准", func() {
 			emit(t, f, seller.KYCApproved{StoreID: storeID, AccountID: owner, ApplicationID: uuid.NewV7(), OccurredAt: governanceAt})
@@ -225,7 +225,7 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 			emit(t, f, seller.KYCRejected{StoreID: storeID, AccountID: owner, ApplicationID: uuid.NewV7(), Reason: "自由文字理由", OccurredAt: governanceAt})
 		}, "kyc_rejected", []string{"EMAIL", "PUSH"}},
 		{"案件詢問", func() {
-			emit(t, f, seller.CaseInquiryCreated{StoreID: storeID, AccountID: owner, InquiryID: uuid.NewV7(), CaseID: uuid.NewV7(), Kind: seller.InquiryKindRecords, DueAt: governanceAt.Add(72 * time.Hour), OccurredAt: governanceAt})
+			emit(t, f, moderation.CaseInquiryCreated{StoreID: storeID, AccountID: owner, InquiryID: uuid.NewV7(), CaseID: uuid.NewV7(), Kind: moderation.InquiryKindRecords, DueAt: governanceAt.Add(72 * time.Hour), OccurredAt: governanceAt})
 		}, "store_case_inquiry", []string{"EMAIL", "PUSH"}},
 	} {
 		before := f.inboxTypes(t, owner)
@@ -246,7 +246,7 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 	}
 
 	suspension := f.inboxTypes(t, owner)
-	emit(t, f, seller.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Kind: seller.MeasureSuspension, OccurredAt: governanceAt})
+	emit(t, f, moderation.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Kind: moderation.MeasureSuspension, OccurredAt: governanceAt})
 	if got := f.inboxTypes(t, owner); !slices.Equal(got, suspension) {
 		t.Errorf("停權措施由 StoreSuspended 通知，不另發：%v → %v", suspension, got)
 	}
@@ -263,11 +263,7 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 func TestASuspendedStoreIsNotToldItResumedAfterCancellingOrARevokedTermination(t *testing.T) {
 	f := setupGovernance(t, nil)
 	owner, storeID := f.storeOwner(t)
-	review := governanceAt.Add(7 * 24 * time.Hour)
-	if _, err := f.sellerMod.CreateMeasure(context.Background(), seller.CreateMeasureInput{
-		AdminID: 7, StoreID: storeID, Kind: seller.MeasureSuspension, StatementToSeller: "疑似詐欺", Note: "內部紀錄", ReviewBy: &review,
-		Risk: &seller.RiskBasis{Ground: seller.RiskFraud},
-	}); err != nil {
+	if err := sellerfixture.Suspend(context.Background(), f.db, f.sellerMod, storeID, governanceAt); err != nil {
 		t.Fatal(err)
 	}
 	f.governanceRun(t)
@@ -299,10 +295,10 @@ func TestAcceptedDecisionIsTheOnlyNoticeForTheDisposition(t *testing.T) {
 	owner, storeID := f.storeOwner(t)
 	appealed, lifted := uuid.NewV7(), uuid.NewV7()
 	appealReq, liftReq := uuid.NewV7(), uuid.NewV7()
-	emit(t, f, seller.MeasureRevoked{StoreID: storeID, AccountID: owner, MeasureID: appealed, Reason: seller.RevokeAppealAccepted, OccurredAt: governanceAt})
-	emit(t, f, seller.MeasureRequestDecided{StoreID: storeID, AccountID: owner, MeasureID: appealed, RequestID: appealReq, Kind: seller.RequestKindAppeal, Outcome: seller.RequestAccepted, OccurredAt: governanceAt})
-	emit(t, f, seller.MeasureEnded{StoreID: storeID, AccountID: owner, MeasureID: lifted, RequestID: liftReq, OccurredAt: governanceAt})
-	emit(t, f, seller.MeasureRequestDecided{StoreID: storeID, AccountID: owner, MeasureID: lifted, RequestID: liftReq, Kind: seller.RequestKindRemediation, Outcome: seller.RequestAccepted, OccurredAt: governanceAt})
+	emit(t, f, moderation.MeasureRevoked{StoreID: storeID, AccountID: owner, MeasureID: appealed, Reason: moderation.RevokeAppealAccepted, OccurredAt: governanceAt})
+	emit(t, f, moderation.MeasureRequestDecided{StoreID: storeID, AccountID: owner, MeasureID: appealed, RequestID: appealReq, Kind: moderation.RequestKindAppeal, Outcome: moderation.RequestAccepted, OccurredAt: governanceAt})
+	emit(t, f, moderation.MeasureEnded{StoreID: storeID, AccountID: owner, MeasureID: lifted, RequestID: liftReq, OccurredAt: governanceAt})
+	emit(t, f, moderation.MeasureRequestDecided{StoreID: storeID, AccountID: owner, MeasureID: lifted, RequestID: liftReq, Kind: moderation.RequestKindRemediation, Outcome: moderation.RequestAccepted, OccurredAt: governanceAt})
 	if got := f.inboxTypes(t, owner); !slices.Equal(got, []string{"store_measure_request_decided", "store_measure_request_decided"}) {
 		t.Fatalf("兩次接受的處置各一則裁定：%v", got)
 	}
@@ -322,8 +318,8 @@ func TestAcceptedDecisionIsTheOnlyNoticeForTheDisposition(t *testing.T) {
 	if !slices.Equal(outcomes, []string{"ACCEPTED", "ACCEPTED"}) {
 		t.Fatalf("裁定要帶進參數：%v", outcomes)
 	}
-	emit(t, f, seller.MeasureRevoked{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Reason: seller.RevokeAdminCorrection, OccurredAt: governanceAt})
-	emit(t, f, seller.MeasureEnded{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), OccurredAt: governanceAt})
+	emit(t, f, moderation.MeasureRevoked{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Reason: moderation.RevokeAdminCorrection, OccurredAt: governanceAt})
+	emit(t, f, moderation.MeasureEnded{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), OccurredAt: governanceAt})
 	if got := f.inboxTypes(t, owner); len(got) != 4 || !slices.Contains(got, "store_measure_revoked") || !slices.Contains(got, "store_measure_ended") {
 		t.Fatalf("管理員直接撤銷與結束各一則：%v", got)
 	}
@@ -398,7 +394,7 @@ func TestReportReceivedConfirmationEmailsReadTheAddressAtDelivery(t *testing.T) 
 	f.contacts.set(storeAccount, storeAddress, identity.ContactEmailVerified)
 	f.contacts.set(buyerAccount, buyerAddr, identity.ContactEmailVerified)
 
-	emit(t, f, seller.ReportReceived{ReportID: uuid.NewV7(), StoreID: storeID, ReporterBuyerID: buyerID, Category: policy.Spam, OccurredAt: governanceAt})
+	emit(t, f, moderation.StoreReportReceived{ReportID: uuid.NewV7(), StoreID: storeID, ReporterBuyerID: buyerID, Category: policy.Spam, OccurredAt: governanceAt})
 	emit(t, f, moderation.ReportReceived{EventID: uuid.NewV7(), OccurredAt: governanceAt, ReportID: uuid.NewV7(), CaseID: uuid.NewV7(), ReporterStoreID: storeID, Category: policy.Spam})
 
 	for _, account := range []int64{storeAccount, buyerAccount} {
@@ -476,10 +472,10 @@ func TestReporterNoticesCoverBuyersAndStores(t *testing.T) {
 	storeAccount, storeID := f.storeOwner(t)
 	report := uuid.NewV7()
 
-	emit(t, f, seller.ReportReceived{ReportID: report, StoreID: storeID, ReporterBuyerID: buyerID, Category: policy.Spam, OccurredAt: governanceAt})
+	emit(t, f, moderation.StoreReportReceived{ReportID: report, StoreID: storeID, ReporterBuyerID: buyerID, Category: policy.Spam, OccurredAt: governanceAt})
 	supplement := uuid.NewV7()
-	emit(t, f, seller.ReportReceived{ReportID: report, SupplementID: &supplement, StoreID: storeID, ReporterBuyerID: buyerID, Category: policy.Spam, OccurredAt: governanceAt})
-	emit(t, f, seller.ReportResolved{ReportID: report, StoreID: storeID, ReporterBuyerID: buyerID, Outcome: seller.OutcomeNoViolation, OccurredAt: governanceAt})
+	emit(t, f, moderation.StoreReportReceived{ReportID: report, SupplementID: &supplement, StoreID: storeID, ReporterBuyerID: buyerID, Category: policy.Spam, OccurredAt: governanceAt})
+	emit(t, f, moderation.ReportResolved{ReportID: report, StoreID: storeID, ReporterBuyerID: buyerID, Outcome: moderation.StoreOutcomeNoViolation, OccurredAt: governanceAt})
 	if got := f.inboxTypes(t, buyerAccount); !slices.Equal(got, []string{"report_received", "report_received", "report_resolved"}) {
 		t.Fatalf("買家檢舉人（seller 來源）%v", got)
 	}

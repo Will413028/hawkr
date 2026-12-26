@@ -17,52 +17,53 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 type GovernanceModule interface {
-	AdminReports(context.Context, model.ReportListInput) (model.AdminReportPage, error)
-	Report(ctx context.Context, reportID uuid.UUID) (model.AdminReport, error)
-	TriageReport(context.Context, model.TriageReportInput) (model.AdminReport, error)
-	MarkReportSupplementsSeen(context.Context, model.MarkSupplementsSeenInput) (model.AdminReport, error)
-	ResolveReport(context.Context, model.ResolveReportInput) (model.AdminReport, error)
-	MoveReport(context.Context, model.MoveReportInput) (model.MoveReportResult, error)
-	AdminCases(context.Context, model.CaseListInput) (model.AdminCasePage, error)
-	Case(ctx context.Context, caseID uuid.UUID) (model.AdminCase, error)
-	DecideCase(context.Context, model.DecideCaseInput) (model.AdminCase, error)
-	ChangeCaseSeverity(context.Context, model.ChangeCaseSeverityInput) (model.AdminCase, error)
-	CreateCaseInquiry(context.Context, model.CreateCaseInquiryInput) (model.CreateCaseInquiryResult, error)
-	CaseInquiries(context.Context, model.CaseInquiryListInput) (model.AdminInquiryPage, error)
-	RecordCaseInquiryReply(context.Context, model.RecordCaseInquiryReplyInput) (model.RecordCaseInquiryReplyResult, error)
-	WithdrawCaseInquiry(context.Context, model.WithdrawCaseInquiryInput) (model.WithdrawCaseInquiryResult, error)
-	CreateAuthorityOrder(context.Context, model.CreateAuthorityOrderInput) (model.CreateAuthorityOrderResult, error)
-	AuthorityOrders(context.Context, model.AuthorityOrderListInput) (model.AdminAuthorityOrderPage, error)
-	AuthorityOrder(ctx context.Context, id uuid.UUID) (model.AdminAuthorityOrder, error)
-	CompleteAuthorityOrder(context.Context, model.CompleteAuthorityOrderInput) (model.AdminAuthorityOrder, error)
-	ExtendAuthorityOrderHold(context.Context, model.ExtendAuthorityOrderHoldInput) (model.AdminAuthorityOrder, error)
-	RecordAuthorityTargetNotice(context.Context, model.RecordAuthorityTargetNoticeInput) (model.AdminAuthorityOrder, error)
-	RevokeAuthorityOrder(context.Context, model.RevokeAuthorityOrderInput) (model.RevokeAuthorityOrderResult, error)
-	CreateCaseNote(context.Context, model.CreateCaseNoteInput) (model.GovernanceNote, error)
-	CaseNotes(context.Context, model.CaseNoteListInput) (model.NotePage, error)
-	CreateMeasure(context.Context, model.CreateMeasureInput) (model.CreateMeasureResult, error)
-	Measure(ctx context.Context, measureID uuid.UUID) (model.Measure, error)
-	GetMatchReview(ctx context.Context, reviewID uuid.UUID) (model.MatchReview, error)
-	ResolveMatchReview(context.Context, model.ResolveMatchReviewInput) (model.ResolveMatchReviewResult, error)
-	CurrentMeasure(ctx context.Context, measureID uuid.UUID) (model.Measure, error)
-	AdminMeasures(context.Context, model.AdminMeasureListInput) (model.MeasurePage, error)
-	UpdateMeasure(context.Context, model.UpdateMeasureInput) (model.Measure, error)
-	EndMeasure(context.Context, model.EndMeasureInput) (model.Measure, error)
-	RevokeMeasure(context.Context, model.RevokeMeasureInput) (model.Measure, error)
-	ScheduleMeasureReview(context.Context, model.ScheduleReviewInput) (model.Measure, error)
-	MarkLinkedAccountReviewed(context.Context, model.MarkLinkedAccountReviewedInput) error
-	DecideAppeal(context.Context, model.DecideAppealInput) (model.Measure, error)
-	DecideRemediation(context.Context, model.DecideRemediationInput) (model.Measure, error)
-	CreateMeasureNote(context.Context, model.CreateMeasureNoteInput) (model.GovernanceNote, error)
-	MeasureNotes(context.Context, model.MeasureNoteListInput) (model.NotePage, error)
-	Violation(ctx context.Context, violationID uuid.UUID) (model.Violation, error)
-	AdminViolations(context.Context, model.ViolationListInput) (model.ViolationPage, error)
+	AdminReports(context.Context, moderation.ReportListInput) (moderation.AdminReportPage, error)
+	Report(ctx context.Context, reportID uuid.UUID) (moderation.AdminReport, error)
+	TriageReport(context.Context, moderation.TriageReportInput) (moderation.AdminReport, error)
+	MarkReportSupplementsSeen(context.Context, moderation.MarkSupplementsSeenInput) (moderation.AdminReport, error)
+	ResolveReport(context.Context, moderation.ResolveReportInput) (moderation.AdminReport, error)
+	MoveReport(context.Context, moderation.MoveReportInput) (moderation.MoveReportResult, error)
+	AdminCases(context.Context, moderation.CaseListInput) (moderation.AdminCasePage, error)
+	StoreCase(ctx context.Context, caseID uuid.UUID) (moderation.AdminCase, error)
+	DecideStoreCase(context.Context, moderation.DecideCaseInput) (moderation.AdminCase, error)
+	ChangeCaseSeverity(context.Context, moderation.ChangeCaseSeverityInput) (moderation.AdminCase, error)
+	CreateCaseInquiry(context.Context, moderation.CreateCaseInquiryInput) (moderation.CreateCaseInquiryResult, error)
+	CaseInquiries(context.Context, moderation.CaseInquiryListInput) (moderation.AdminInquiryPage, error)
+	RecordCaseInquiryReply(context.Context, moderation.RecordCaseInquiryReplyInput) (moderation.RecordCaseInquiryReplyResult, error)
+	WithdrawCaseInquiry(context.Context, moderation.WithdrawCaseInquiryInput) (moderation.WithdrawCaseInquiryResult, error)
+	CreateAuthorityOrder(context.Context, moderation.CreateAuthorityOrderInput) (moderation.CreateAuthorityOrderResult, error)
+	AuthorityOrders(context.Context, moderation.AuthorityOrderListInput) (moderation.AdminAuthorityOrderPage, error)
+	AuthorityOrder(ctx context.Context, id uuid.UUID) (moderation.AdminAuthorityOrder, error)
+	CompleteAuthorityOrder(context.Context, moderation.CompleteAuthorityOrderInput) (moderation.AdminAuthorityOrder, error)
+	ExtendAuthorityOrderHold(context.Context, moderation.ExtendAuthorityOrderHoldInput) (moderation.AdminAuthorityOrder, error)
+	RecordAuthorityTargetNotice(context.Context, moderation.RecordAuthorityTargetNoticeInput) (moderation.AdminAuthorityOrder, error)
+	RevokeAuthorityOrder(context.Context, moderation.RevokeAuthorityOrderInput) (moderation.RevokeAuthorityOrderResult, error)
+	CreateCaseNote(context.Context, moderation.CreateCaseNoteInput) (moderation.GovernanceNote, error)
+	CaseNotes(context.Context, moderation.CaseNoteListInput) (moderation.NotePage, error)
+	CreateMeasure(context.Context, moderation.CreateMeasureInput) (moderation.CreateMeasureResult, error)
+	Measure(ctx context.Context, measureID uuid.UUID) (moderation.Measure, error)
+	GetMatchReview(ctx context.Context, reviewID uuid.UUID) (moderation.MatchReview, error)
+	ResolveMatchReview(context.Context, moderation.ResolveMatchReviewInput) (moderation.ResolveMatchReviewResult, error)
+	CurrentMeasure(ctx context.Context, measureID uuid.UUID) (moderation.Measure, error)
+	AdminMeasures(context.Context, moderation.AdminMeasureListInput) (moderation.MeasurePage, error)
+	UpdateMeasure(context.Context, moderation.UpdateMeasureInput) (moderation.Measure, error)
+	EndMeasure(context.Context, moderation.EndMeasureInput) (moderation.Measure, error)
+	RevokeMeasure(context.Context, moderation.RevokeMeasureInput) (moderation.Measure, error)
+	ScheduleMeasureReview(context.Context, moderation.ScheduleReviewInput) (moderation.Measure, error)
+	MarkLinkedAccountReviewed(context.Context, moderation.MarkLinkedAccountReviewedInput) error
+	DecideAppeal(context.Context, moderation.DecideAppealInput) (moderation.Measure, error)
+	DecideRemediation(context.Context, moderation.DecideRemediationInput) (moderation.Measure, error)
+	CreateMeasureNote(context.Context, moderation.CreateMeasureNoteInput) (moderation.GovernanceNote, error)
+	MeasureNotes(context.Context, moderation.MeasureNoteListInput) (moderation.NotePage, error)
+	Violation(ctx context.Context, violationID uuid.UUID) (moderation.Violation, error)
+	AdminViolations(context.Context, moderation.ViolationListInput) (moderation.ViolationPage, error)
 }
 
 type Governance struct {
@@ -165,7 +166,7 @@ func optionalTimestamp(t *time.Time) *timestamppb.Timestamp {
 	return timestamppb.New(*t)
 }
 
-func toReport(r model.AdminReport) *adminpb.Report {
+func toReport(r moderation.AdminReport) *adminpb.Report {
 	outcomes := r.Availability.AvailableOutcomes()
 	out := &adminpb.Report{
 		Id: r.ID.String(), StoreId: rpc.FormatID(r.StoreID), StoreName: deref(r.StoreName), ProductId: deref(r.ProductID), OrderNo: deref(r.OrderNo),
@@ -208,7 +209,7 @@ func toReport(r model.AdminReport) *adminpb.Report {
 	return out
 }
 
-func toTriageTarget(t model.TriageTarget) *adminpb.TriageTarget {
+func toTriageTarget(t moderation.TriageTarget) *adminpb.TriageTarget {
 	out := &adminpb.TriageTarget{Category: rpc.EnumToProto[commonpb.PolicyCategory](t.Category)}
 	if c := t.Case; c != nil {
 		out.CaseId, out.Severity, out.CaseEtag = c.ID.String(), rpc.EnumToProto[pb.ViolationSeverity](c.Severity), rpc.Etag(c.Version)
@@ -217,23 +218,23 @@ func toTriageTarget(t model.TriageTarget) *adminpb.TriageTarget {
 	return out
 }
 
-func caseTargetFrom(t *adminpb.CaseTarget) (model.CaseTarget, error) {
+func caseTargetFrom(t *adminpb.CaseTarget) (moderation.CaseTarget, error) {
 	switch v := t.GetTarget().(type) {
 	case *adminpb.CaseTarget_Join:
 		caseID, err := rpc.ParseUUID("target.join.case_id", v.Join.GetCaseId())
 		if err != nil {
-			return model.CaseTarget{}, err
+			return moderation.CaseTarget{}, err
 		}
 		version, err := rpc.RequiredVersionField(v.Join.GetEtag(), "target.join.etag")
 		if err != nil {
-			return model.CaseTarget{}, err
+			return moderation.CaseTarget{}, err
 		}
-		return model.CaseTarget{Join: &model.JoinCase{CaseID: caseID, ExpectedVersion: version}}, nil
+		return moderation.CaseTarget{Join: &moderation.JoinCase{CaseID: caseID, ExpectedVersion: version}}, nil
 	case *adminpb.CaseTarget_OpenNew:
-		severity := rpc.EnumFromProto[model.Severity](v.OpenNew.GetSeverity())
-		return model.CaseTarget{OpenNew: &severity}, nil
+		severity := rpc.EnumFromProto[moderation.Severity](v.OpenNew.GetSeverity())
+		return moderation.CaseTarget{OpenNew: &severity}, nil
 	}
-	return model.CaseTarget{}, nil
+	return moderation.CaseTarget{}, nil
 }
 
 func civilDate(d *date.Date) *time.Time {
@@ -247,7 +248,7 @@ func civilDate(d *date.Date) *time.Time {
 	return &t
 }
 
-func toCase(c model.AdminCase) *adminpb.Case {
+func toCase(c moderation.AdminCase) *adminpb.Case {
 	options := c.Availability.DecisionOptions()
 	out := &adminpb.Case{
 		Id: c.ID.String(), StoreId: rpc.FormatID(c.StoreID), StoreName: deref(c.StoreName), Category: rpc.EnumToProto[commonpb.PolicyCategory](c.Category),
@@ -293,8 +294,8 @@ func parseOptionalStoreID(raw string) (int64, error) {
 
 func (h *Governance) ListReports(ctx context.Context, req *connect.Request[adminpb.ListReportsRequest]) (*connect.Response[adminpb.ListReportsResponse], error) {
 	msg := req.Msg
-	in := model.ReportListInput{PageSize: msg.GetPageSize()}
-	if state := rpc.EnumFromProto[model.ReportState](msg.GetState()); state != "" {
+	in := moderation.ReportListInput{PageSize: msg.GetPageSize()}
+	if state := rpc.EnumFromProto[moderation.ReportState](msg.GetState()); state != "" {
 		in.State = &state
 	}
 	if category := rpc.EnumFromProto[policy.Category](msg.GetCategory()); category != "" {
@@ -313,7 +314,7 @@ func (h *Governance) ListReports(ctx context.Context, req *connect.Request[admin
 	}
 	in.CitableAsSource = msg.GetCitableAsSource()
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListReportsProcedure, msg.GetState().String(), msg.GetCategory().String(), msg.GetStoreId(), msg.GetCaseId(), strconv.FormatBool(msg.GetCitableAsSource()))
-	after, err := rpc.ValidCursor[model.ReportCursor](scope, msg.GetPageToken())
+	after, err := rpc.ValidCursor[moderation.StoreReportCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
@@ -362,7 +363,7 @@ func (h *Governance) TriageReport(ctx context.Context, req *connect.Request[admi
 	if err != nil {
 		return nil, err
 	}
-	in := model.TriageReportInput{
+	in := moderation.TriageReportInput{
 		ReportID: id, AdminID: adminID, AssessedCategory: rpc.EnumFromProto[policy.Category](msg.GetAssessedCategory()), Target: target, ExpectedVersion: version,
 	}
 	r, err := h.m.TriageReport(ctx, in)
@@ -385,7 +386,7 @@ func (h *Governance) MarkReportSupplementsSeen(ctx context.Context, req *connect
 	if err != nil {
 		return nil, err
 	}
-	r, err := h.m.MarkReportSupplementsSeen(ctx, model.MarkSupplementsSeenInput{ReportID: id, ExpectedVersion: version})
+	r, err := h.m.MarkReportSupplementsSeen(ctx, moderation.MarkSupplementsSeenInput{ReportID: id, ExpectedVersion: version})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, markSeenPaths)
 	}
@@ -406,8 +407,8 @@ func (h *Governance) ResolveReport(ctx context.Context, req *connect.Request[adm
 	if err != nil {
 		return nil, err
 	}
-	r, err := h.m.ResolveReport(ctx, model.ResolveReportInput{
-		ReportID: id, AdminID: adminID, Outcome: rpc.EnumFromProto[model.Outcome](msg.GetOutcome()), Note: msg.GetNote(), ExpectedVersion: version,
+	r, err := h.m.ResolveReport(ctx, moderation.ResolveReportInput{
+		ReportID: id, AdminID: adminID, Outcome: rpc.EnumFromProto[moderation.StoreOutcome](msg.GetOutcome()), Note: msg.GetNote(), ExpectedVersion: version,
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, resolvePaths)
@@ -433,7 +434,7 @@ func (h *Governance) MoveReport(ctx context.Context, req *connect.Request[adminp
 	if err != nil {
 		return nil, err
 	}
-	in := model.MoveReportInput{
+	in := moderation.MoveReportInput{
 		ReportID: id, AdminID: adminID, AssessedCategory: rpc.EnumFromProto[policy.Category](msg.GetAssessedCategory()), Target: target, ExpectedVersion: version,
 	}
 	result, err := h.m.MoveReport(ctx, in)
@@ -445,8 +446,8 @@ func (h *Governance) MoveReport(ctx context.Context, req *connect.Request[adminp
 
 func (h *Governance) ListCases(ctx context.Context, req *connect.Request[adminpb.ListCasesRequest]) (*connect.Response[adminpb.ListCasesResponse], error) {
 	msg := req.Msg
-	in := model.CaseListInput{PageSize: msg.GetPageSize()}
-	if state := rpc.EnumFromProto[model.CaseState](msg.GetState()); state != "" {
+	in := moderation.CaseListInput{PageSize: msg.GetPageSize()}
+	if state := rpc.EnumFromProto[moderation.StoreCaseState](msg.GetState()); state != "" {
 		in.State = &state
 	}
 	if category := rpc.EnumFromProto[policy.Category](msg.GetCategory()); category != "" {
@@ -458,7 +459,7 @@ func (h *Governance) ListCases(ctx context.Context, req *connect.Request[adminpb
 	}
 	in.AwaitingSeller = msg.GetAwaitingSeller()
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListCasesProcedure, msg.GetState().String(), msg.GetCategory().String(), msg.GetStoreId(), strconv.FormatBool(msg.GetAwaitingSeller()))
-	after, err := rpc.ValidCursor[model.CaseCursor](scope, msg.GetPageToken())
+	after, err := rpc.ValidCursor[moderation.StoreCaseCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
@@ -482,7 +483,7 @@ func (h *Governance) GetCase(ctx context.Context, req *connect.Request[adminpb.G
 	if err != nil {
 		return nil, err
 	}
-	c, err := h.m.Case(ctx, id)
+	c, err := h.m.StoreCase(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -503,8 +504,8 @@ func (h *Governance) DecideCase(ctx context.Context, req *connect.Request[adminp
 	if err != nil {
 		return nil, err
 	}
-	c, err := h.m.DecideCase(ctx, model.DecideCaseInput{
-		CaseID: id, AdminID: adminID, Decision: rpc.EnumFromProto[model.Decision](msg.GetDecision()), Note: msg.GetNote(), ExpectedVersion: version,
+	c, err := h.m.DecideStoreCase(ctx, moderation.DecideCaseInput{
+		CaseID: id, AdminID: adminID, Decision: rpc.EnumFromProto[moderation.StoreDecision](msg.GetDecision()), Note: msg.GetNote(), ExpectedVersion: version,
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, decideCasePaths)
@@ -526,8 +527,8 @@ func (h *Governance) ChangeCaseSeverity(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, err
 	}
-	c, err := h.m.ChangeCaseSeverity(ctx, model.ChangeCaseSeverityInput{
-		CaseID: id, AdminID: adminID, Severity: rpc.EnumFromProto[model.Severity](msg.GetSeverity()), Note: msg.GetNote(), ExpectedVersion: version,
+	c, err := h.m.ChangeCaseSeverity(ctx, moderation.ChangeCaseSeverityInput{
+		CaseID: id, AdminID: adminID, Severity: rpc.EnumFromProto[moderation.Severity](msg.GetSeverity()), Note: msg.GetNote(), ExpectedVersion: version,
 	})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, changeSeverityPaths)
@@ -544,7 +545,7 @@ func (h *Governance) CreateCaseNote(ctx context.Context, req *connect.Request[ad
 	if err != nil {
 		return nil, err
 	}
-	note, err := h.m.CreateCaseNote(ctx, model.CreateCaseNoteInput{CaseID: id, AdminID: adminID, Body: req.Msg.GetNote().GetBody()})
+	note, err := h.m.CreateCaseNote(ctx, moderation.CreateCaseNoteInput{CaseID: id, AdminID: adminID, Body: req.Msg.GetNote().GetBody()})
 	if err != nil {
 		return nil, rpc.WithFieldPaths(err, createNotePaths)
 	}
@@ -558,11 +559,11 @@ func (h *Governance) ListCaseNotes(ctx context.Context, req *connect.Request[adm
 		return nil, err
 	}
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerGovernanceAdminServiceListCaseNotesProcedure, msg.GetCaseId())
-	after, err := rpc.ValidCursor[model.NoteCursor](scope, msg.GetPageToken())
+	after, err := rpc.ValidCursor[moderation.NoteCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	page, err := h.m.CaseNotes(ctx, model.CaseNoteListInput{CaseID: id, PageSize: msg.GetPageSize(), After: after})
+	page, err := h.m.CaseNotes(ctx, moderation.CaseNoteListInput{CaseID: id, PageSize: msg.GetPageSize(), After: after})
 	if err != nil {
 		return nil, err
 	}

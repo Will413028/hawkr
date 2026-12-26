@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -33,11 +34,11 @@ func Classify(sanctions *seller.Sanctions) (Class, error) {
 			return None, fmt.Errorf("sellerreason：不認得的措施種類 %q", m.Kind)
 		}
 		switch m.Basis {
-		case seller.BasisRisk:
+		case moderation.BasisRisk:
 			return Admin, nil
-		case seller.BasisViolation:
+		case moderation.BasisViolation:
 			class = Governance
-		case seller.BasisContract:
+		case moderation.BasisContract:
 			return None, fmt.Errorf("sellerreason：停權措施 %s 的依據不可能是契約條款", m.SourceID)
 		default:
 			return None, fmt.Errorf("sellerreason：不認得的措施依據 %q", m.Basis)
@@ -68,7 +69,7 @@ func Of(sanctions *seller.Sanctions) (code, label string, err error) {
 		return adminCode, label.String(), nil
 	}
 	for _, m := range sanctions.Restrictions {
-		if m.Basis != seller.BasisRisk {
+		if m.Basis != moderation.BasisRisk {
 			continue
 		}
 		if m.RiskGround == nil {

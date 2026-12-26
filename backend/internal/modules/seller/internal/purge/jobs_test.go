@@ -2,12 +2,12 @@ package purge
 
 import (
 	"context"
-	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"reflect"
 	"testing"
 	"time"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 )
@@ -29,8 +29,8 @@ func TestPeriodicConfiguration(t *testing.T) {
 	if opts := (Args{}).InsertOpts(); opts.UniqueOpts.ByPeriod != time.Hour {
 		t.Fatalf("uniqueness=%+v", opts.UniqueOpts)
 	}
-	if retention.Period(retention.StoreClosure) != 4416*time.Hour || retention.Hours(retention.StoreClosure) != 4416 || model.AppealWindowHours != 4416 {
-		t.Fatalf("retention=%s hours=%d appeal=%d", retention.Period(retention.StoreClosure), retention.Hours(retention.StoreClosure), model.AppealWindowHours)
+	if retention.Period(retention.StoreClosure) != 4416*time.Hour || retention.Hours(retention.StoreClosure) != 4416 {
+		t.Fatalf("retention=%s hours=%d", retention.Period(retention.StoreClosure), retention.Hours(retention.StoreClosure))
 	}
 }
 

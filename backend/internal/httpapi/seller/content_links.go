@@ -11,7 +11,7 @@ import (
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -19,7 +19,7 @@ import (
 
 type ContentSource interface {
 	AvailableLinks(ctx context.Context, postIDs []uuid.UUID, threads []social.ForumThread) (social.LinkAvailability, error)
-	MeasureEvidence(ctx context.Context, ms []model.Measure, full bool) (map[EvidenceKey]Evidence, error)
+	MeasureEvidence(ctx context.Context, ms []moderation.Measure, full bool) (map[EvidenceKey]Evidence, error)
 }
 
 type EvidenceKey struct {
@@ -35,7 +35,7 @@ type EvidenceLink struct {
 }
 
 type Evidence struct {
-	State      model.SnapshotState
+	State      moderation.SnapshotState
 	Body       string
 	AuthoredAt time.Time
 	ImageCount int32
@@ -44,7 +44,7 @@ type Evidence struct {
 
 var errLinksRequired = errors.New("httpapi/seller：措施有內容下架對象，但沒有 ContentSource 可讀證據與連結目標")
 
-func hasTakedownContents(ms []model.Measure) bool {
+func hasTakedownContents(ms []moderation.Measure) bool {
 	for _, m := range ms {
 		if len(m.Contents) > 0 {
 			return true
@@ -53,7 +53,7 @@ func hasTakedownContents(ms []model.Measure) bool {
 	return false
 }
 
-func applyEvidence(ctx context.Context, src ContentSource, ms []model.Measure, refsOf func(i int) []*pb.ContentRef, bodies func(i int, key EvidenceKey, e Evidence)) error {
+func applyEvidence(ctx context.Context, src ContentSource, ms []moderation.Measure, refsOf func(i int) []*pb.ContentRef, bodies func(i int, key EvidenceKey, e Evidence)) error {
 	if !hasTakedownContents(ms) {
 		return nil
 	}
@@ -70,7 +70,7 @@ func applyEvidence(ctx context.Context, src ContentSource, ms []model.Measure, r
 	for _, m := range ms {
 		for _, c := range m.Contents {
 			e := evidence[EvidenceKey{m.ID, c.Kind, c.ID}]
-			if e.State != model.SnapshotCaptured || e.Link == (EvidenceLink{}) {
+			if e.State != moderation.SnapshotCaptured || e.Link == (EvidenceLink{}) {
 				continue
 			}
 			if e.Link.PostID != uuid.Nil() {
@@ -97,13 +97,13 @@ func applyEvidence(ctx context.Context, src ContentSource, ms []model.Measure, r
 			e := evidence[key]
 			state := e.State
 			if state == "" {
-				state = model.SnapshotCleared
+				state = moderation.SnapshotCleared
 			}
 			refs[j].SnapshotState = rpc.EnumToProto[pb.ContentSnapshotState](state)
-			if state != model.SnapshotCaptured {
+			if state != moderation.SnapshotCaptured {
 				continue
 			}
-			refs[j].Excerpt, refs[j].AuthoredTime = model.Excerpt(e.Body), timestamppb.New(e.AuthoredAt)
+			refs[j].Excerpt, refs[j].AuthoredTime = moderation.Excerpt(e.Body), timestamppb.New(e.AuthoredAt)
 			switch {
 			case e.Link.PostID != uuid.Nil():
 				refs[j].Link = &pb.ContentRef_PostId{PostId: e.Link.PostID.String()}
@@ -120,7 +120,7 @@ func applyEvidence(ctx context.Context, src ContentSource, ms []model.Measure, r
 	return nil
 }
 
-func sellerMeasures(ctx context.Context, src ContentSource, ms []model.Measure) ([]*pb.Measure, error) {
+func sellerMeasures(ctx context.Context, src ContentSource, ms []moderation.Measure) ([]*pb.Measure, error) {
 	l := uitext.LocaleFrom(ctx)
 	out := make([]*pb.Measure, len(ms))
 	for i, m := range ms {
@@ -132,7 +132,7 @@ func sellerMeasures(ctx context.Context, src ContentSource, ms []model.Measure) 
 	return out, nil
 }
 
-func adminMeasuresWith(ctx context.Context, src ContentSource, ms []model.Measure, withBodies bool) ([]*adminpb.Measure, error) {
+func adminMeasuresWith(ctx context.Context, src ContentSource, ms []moderation.Measure, withBodies bool) ([]*adminpb.Measure, error) {
 	out := toAdminMeasures(ms)
 	var bodies func(int, EvidenceKey, Evidence)
 	if withBodies {
@@ -148,20 +148,20 @@ func adminMeasuresWith(ctx context.Context, src ContentSource, ms []model.Measur
 	return out, nil
 }
 
-func adminMeasures(ctx context.Context, src ContentSource, ms []model.Measure) ([]*adminpb.Measure, error) {
+func adminMeasures(ctx context.Context, src ContentSource, ms []moderation.Measure) ([]*adminpb.Measure, error) {
 	return adminMeasuresWith(ctx, src, ms, false)
 }
 
-func adminMeasure(ctx context.Context, src ContentSource, m model.Measure) (*adminpb.Measure, error) {
-	out, err := adminMeasuresWith(ctx, src, []model.Measure{m}, true)
+func adminMeasure(ctx context.Context, src ContentSource, m moderation.Measure) (*adminpb.Measure, error) {
+	out, err := adminMeasuresWith(ctx, src, []moderation.Measure{m}, true)
 	if err != nil {
 		return nil, err
 	}
 	return out[0], nil
 }
 
-func sellerMeasure(ctx context.Context, src ContentSource, m model.Measure) (*pb.Measure, error) {
-	out, err := sellerMeasures(ctx, src, []model.Measure{m})
+func sellerMeasure(ctx context.Context, src ContentSource, m moderation.Measure) (*pb.Measure, error) {
+	out, err := sellerMeasures(ctx, src, []moderation.Measure{m})
 	if err != nil {
 		return nil, err
 	}

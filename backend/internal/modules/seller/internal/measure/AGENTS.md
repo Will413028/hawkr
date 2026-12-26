@@ -1,9 +1,0 @@
-# seller/internal/measure
-
-措施（處分）的建立與版本。規格：`backend/docs/modules/seller/measures.md`、`backend/docs/modules/seller/internals.md`。
-
-## 不變量
-
-- 措施版本只經 `InsertMeasure`／`AdvanceMeasureRevision`。守門：無。規格：§5。
-- 內容比對待審（`seller.match_reviews`、`review_content_match(at)`）：逾期但仍 OPEN 仍出現在待辦且阻擋再次評估。撤銷／申覆接受自動 VOID 相關 OPEN 項目；撤銷中間內容下架（含申覆成立與待審放行）時，若命中其條目的衍生措施 Y 與來源根措施仍生效，重開 Y 的 CONFIRMED 項目並在 `ContentReleased` 帶 `MatchReviewOpened`（`Reopened` 為真，訂閱者只記待審狀態、不掛保全）。跨帳號操作依帳號 ID 升序鎖店家（含將被作廢的待審所屬帳號），措施與 review 列在內容之後才鎖；`Calendar`、`ContentMatch` 由呼叫端注入，`ResolveMatchReview` 同交易寫入 `Audit`。守門：`match_review_integration_test.go`、reviewqueue `TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows`。
-- 直接措施在 owner transaction 建立證據快照與 `MEASURE` preservation hold；案件措施沿用案件 snapshot ID 並另加 hold。撤銷將 hold 設為撤銷時間加適用保存期；`StoreRetired` 將該店 active measures 的 hold 設為退場時間加 `STORE_CLOSURE`，不更新 `REPORT_CASE` holds。來函的保留經 `internal/retain`、措施與申覆的在本套件，都在交易最後寫。規格：§18。

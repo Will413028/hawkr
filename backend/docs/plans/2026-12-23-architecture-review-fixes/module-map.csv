@@ -15,6 +15,8 @@ table,seller.authority_order_targets,seller,governance,彼此；catalog 證據�
 table,seller.authority_order_prepurged_stores,seller,governance,彼此；catalog 證據快照的保存（authority.go:312）,moderation,主管機關來函；prepurged_stores 讀 stores.pii_purged_at 改問 seller 的方法
 table,seller.authority_target_notice_history,seller,governance,彼此；catalog 證據快照的保存（authority.go:312）,moderation,主管機關來函；prepurged_stores 讀 stores.pii_purged_at 改問 seller 的方法
 table,seller.authority_order_hold_extensions,seller,governance,彼此；catalog 證據快照的保存（authority.go:312）,moderation,主管機關來函；prepurged_stores 讀 stores.pii_purged_at 改問 seller 的方法
+table,seller.authority_order_missing_evidence,seller,governance,彼此,moderation,主管機關來函的子表；11-4 盤點補列
+table,seller.authority_order_prepurged_accounts,seller,governance,彼此,moderation,主管機關來函的子表；11-4 盤點補列
 table,seller.finding_reports,seller,measure,violations、measures（create.go:356）,moderation,認定與檢舉、來函的關聯；finding_moderation_reports 併入後可補真的外鍵
 table,seller.finding_moderation_reports,seller,measure,violations、measures（create.go:356）,moderation,認定與檢舉、來函的關聯；finding_moderation_reports 併入後可補真的外鍵
 table,seller.finding_authority_orders,seller,measure,violations、measures（create.go:356）,moderation,認定與檢舉、來函的關聯；finding_moderation_reports 併入後可補真的外鍵

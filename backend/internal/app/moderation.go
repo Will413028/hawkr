@@ -12,6 +12,12 @@ func subscribeModeration(bus *events.Bus, r *moderation.Retention) {
 	events.SubscribeNamed(bus, "moderation.store_retired", r.OnStoreRetired)
 }
 
+func subscribeSanctions(bus *events.Bus, s *moderation.Sanctions) {
+	events.SubscribeNamed(bus, moderation.StoreOpenedMeasureSubscriber, s.OnStoreOpened)
+	events.SubscribeNamed(bus, moderation.StoreClosedMeasureSubscriber, s.OnStoreClosed)
+	events.SubscribeNamed(bus, moderation.StoreRetiredMeasureSubscriber, s.OnStoreRetired)
+}
+
 func subscribeRepostQueue(bus *events.Bus, q *moderation.RepostQueue) {
 	events.SubscribeNamed(bus, catalog.ContentSubscriber, q.OnProductContentChanged)
 	events.SubscribeNamed(bus, social.ContentSubscriber, q.OnPostContentChanged)

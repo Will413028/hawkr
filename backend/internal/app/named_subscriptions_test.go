@@ -80,6 +80,6 @@ func TestEveryListedNamedSubscriptionIsWired(t *testing.T) {
 		Social: &social.Module{}, ImageAI: &imageai.Module{}, Delegation: &delegation.Module{},
 		AssistantRetention: &assistant.Retention{}, Notification: &notification.Module{}, ProcurementSubscriber: &procurement.Module{}, Ordering: &ordering.Module{},
 		Offboarding: &offboarding.Module{},
-	}, &moderation.Retention{})
+	}, &moderation.Retention{}, &moderation.Sanctions{})
 	assertNamedSubscriptions(t, bus)
 }

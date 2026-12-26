@@ -39,7 +39,7 @@
     {
       "id": "retention-from-created-at",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+      "file": "backend/internal/modules/moderation/internal/measure/revoke.go",
       "old": "until, found := retention.Until(retention.Applicable{Reason: retention.Appeal, From: now})",
       "new": "until, found := retention.Until(retention.Applicable{Reason: retention.Appeal, From: row.CreatedAt})",
       "test": "internal/app ^TestSnapshotCleanupMarksCopiesDeletedAfterRetention$",
@@ -66,7 +66,7 @@
     {
       "id": "seller-revoke-retention-from-created-at",
       "stack": "go-integration",
-      "file": "backend/internal/modules/seller/internal/measure/revoke.go",
+      "file": "backend/internal/modules/moderation/internal/measure/revoke.go",
       "old": "From: now})",
       "new": "From: row.CreatedAt})",
       "test": "internal/app ^TestSnapshotCleanupMarksCopiesDeletedAfterRetention$",

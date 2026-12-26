@@ -19,7 +19,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -30,35 +30,35 @@ const supplementNotice = "你今天已經檢舉過這家店的這個類別，這
 type reportModule struct {
 	supplement   bool
 	err          error
-	submitted    []model.SubmitReportInput
-	detail       model.Report
+	submitted    []moderation.SubmitReportInput
+	detail       moderation.StoreReport
 	readBuyer    int64
 	readID       uuid.UUID
-	supplemented []model.AddSupplementInput
+	supplemented []moderation.AddSupplementInput
 }
 
-func (m *reportModule) SubmitReport(_ context.Context, in model.SubmitReportInput) (model.SubmitReportResult, error) {
+func (m *reportModule) SubmitStoreReport(_ context.Context, in moderation.SubmitReportInput) (moderation.SubmitReportResult, error) {
 	m.submitted = append(m.submitted, in)
 	if m.err != nil {
-		return model.SubmitReportResult{}, m.err
+		return moderation.SubmitReportResult{}, m.err
 	}
-	r := model.Report{ID: uuid.NewV7(), StoreID: in.StoreID, Category: in.Category, Description: in.Description, CreatedAt: governanceNow}
+	r := moderation.StoreReport{ID: uuid.NewV7(), StoreID: in.StoreID, Category: in.Category, Description: in.Description, CreatedAt: governanceNow}
 	if m.supplement {
-		result := model.SubmitReportResult{ReportID: r.ID, Supplemented: true, Notice: uitext.TestMessage(uitext.ZhTW, supplementNotice)}
+		result := moderation.SubmitReportResult{ReportID: r.ID, Supplemented: true, Notice: uitext.TestMessage(uitext.ZhTW, supplementNotice)}
 		result.Report = &r
 		return result, nil
 	}
-	return model.SubmitReportResult{ReportID: r.ID, Report: &r}, nil
+	return moderation.SubmitReportResult{ReportID: r.ID, Report: &r}, nil
 }
 
-func (m *reportModule) BuyerReport(_ context.Context, buyerID int64, id uuid.UUID) (model.Report, error) {
+func (m *reportModule) BuyerReport(_ context.Context, buyerID int64, id uuid.UUID) (moderation.StoreReport, error) {
 	m.readBuyer, m.readID = buyerID, id
 	return m.detail, m.err
 }
 
-func (m *reportModule) AddReportSupplement(_ context.Context, in model.AddSupplementInput) (model.Report, error) {
+func (m *reportModule) AddReportSupplement(_ context.Context, in moderation.AddSupplementInput) (moderation.StoreReport, error) {
 	if m.err != nil {
-		return model.Report{}, m.err
+		return moderation.StoreReport{}, m.err
 	}
 	m.supplemented = append(m.supplemented, in)
 	return m.detail, nil
@@ -117,7 +117,7 @@ func TestCreateReportUsesTheCallersBuyer(t *testing.T) {
 
 func TestGetMyReportUnresolvedHasNoOutcome(t *testing.T) {
 	reportID := uuid.NewV7()
-	m := &reportModule{detail: model.Report{ID: reportID, StoreID: 12, Category: policy.Fraud, Description: "d", CreatedAt: governanceNow}}
+	m := &reportModule{detail: moderation.StoreReport{ID: reportID, StoreID: 12, Category: policy.Fraud, Description: "d", CreatedAt: governanceNow}}
 	h := newTestReports(t, m, buyersOf{5: 500})
 	got, err := h.GetMyReport(accountCtx(5), connect.NewRequest(&pb.GetMyReportRequest{ReportId: reportID.String()}))
 	if err != nil {
@@ -132,14 +132,14 @@ func TestGetMyReportIsScopedToTheCallersBuyer(t *testing.T) {
 	admin := int64(9)
 	assessed := policy.Fraud
 	caseID := uuid.NewV7()
-	outcome := model.OutcomeDuplicate
+	outcome := moderation.OutcomeDuplicate
 	supplementID := uuid.NewV7()
 	reportID := uuid.NewV7()
-	m := &reportModule{detail: model.Report{
+	m := &reportModule{detail: moderation.StoreReport{
 		ID: reportID, StoreID: 12, Category: policy.Fraud, Description: "d", Outcome: &outcome, ResolvedAt: &governanceNow,
 		CaseID: &caseID, AssessedCategory: &assessed, TriagedByAdminID: &admin, CreatedAt: governanceNow,
-		Supplements: []model.Supplement{{ID: supplementID, Description: "more", CreatedAt: governanceNow, EvidencePositions: []int{1}}},
-		Evidence:    []model.Evidence{{Position: 0}, {Position: 1, SupplementID: &supplementID}},
+		Supplements: []moderation.Supplement{{ID: supplementID, Description: "more", CreatedAt: governanceNow, EvidencePositions: []int{1}}},
+		Evidence:    []moderation.Evidence{{Position: 0}, {Position: 1, SupplementID: &supplementID}},
 	}}
 	h := newTestReports(t, m, buyersOf{5: 500, 6: 600})
 	got, err := h.GetMyReport(accountCtx(5), connect.NewRequest(&pb.GetMyReportRequest{ReportId: reportID.String()}))
@@ -166,7 +166,7 @@ func TestGetMyReportIsScopedToTheCallersBuyer(t *testing.T) {
 
 func TestAddReportSupplementUsesTheCallersBuyerAndQuota(t *testing.T) {
 	reportID := uuid.NewV7()
-	m := &reportModule{detail: model.Report{ID: reportID, StoreID: 12, Category: policy.Fraud, CreatedAt: governanceNow}}
+	m := &reportModule{detail: moderation.StoreReport{ID: reportID, StoreID: 12, Category: policy.Fraud, CreatedAt: governanceNow}}
 	limiter := &limiterFake{}
 	h, err := NewReports(m, buyersOf{5: 500}, limiter)
 	if err != nil {
@@ -277,25 +277,25 @@ func TestReportPathsExistInTheRequests(t *testing.T) {
 }
 
 func TestReportResponsesCarryCanSupplementAndTheMax(t *testing.T) {
-	outcome := model.OutcomeInsufficient
+	outcome := moderation.OutcomeInsufficient
 	reportID := uuid.NewV7()
 	for _, c := range []struct {
 		name   string
-		detail model.Report
+		detail moderation.StoreReport
 		want   bool
 	}{
-		{"可以補充", model.Report{ID: reportID, CreatedAt: governanceNow, SupplementCount: 1}, true},
-		{"已有結果", model.Report{ID: reportID, CreatedAt: governanceNow, Outcome: &outcome}, false},
-		{"已達上限", model.Report{ID: reportID, CreatedAt: governanceNow, SupplementCount: model.MaxSupplements}, false},
+		{"可以補充", moderation.StoreReport{ID: reportID, CreatedAt: governanceNow, SupplementCount: 1}, true},
+		{"已有結果", moderation.StoreReport{ID: reportID, CreatedAt: governanceNow, Outcome: &outcome}, false},
+		{"已達上限", moderation.StoreReport{ID: reportID, CreatedAt: governanceNow, SupplementCount: moderation.MaxSupplements}, false},
 	} {
 		m := &reportModule{detail: c.detail}
 		h := newTestReports(t, m, buyersOf{5: 500})
 		got, err := h.GetMyReport(accountCtx(5), connect.NewRequest(&pb.GetMyReportRequest{ReportId: reportID.String()}))
-		if err != nil || got.Msg.GetCanSupplement() != c.want || got.Msg.GetSupplementMax() != model.MaxSupplements {
+		if err != nil || got.Msg.GetCanSupplement() != c.want || got.Msg.GetSupplementMax() != moderation.MaxSupplements {
 			t.Errorf("%s：GetMyReport can_supplement=%v max=%d err=%v，預期 %v", c.name, got.Msg.GetCanSupplement(), got.Msg.GetSupplementMax(), err, c.want)
 		}
 		added, err := h.AddReportSupplement(accountCtx(5), connect.NewRequest(&pb.AddReportSupplementRequest{ReportId: reportID.String(), Description: "補充"}))
-		if err != nil || added.Msg.GetCanSupplement() != c.want || added.Msg.GetSupplementMax() != model.MaxSupplements {
+		if err != nil || added.Msg.GetCanSupplement() != c.want || added.Msg.GetSupplementMax() != moderation.MaxSupplements {
 			t.Errorf("%s：AddReportSupplement can_supplement=%v max=%d err=%v，預期 %v", c.name, added.Msg.GetCanSupplement(), added.Msg.GetSupplementMax(), err, c.want)
 		}
 	}

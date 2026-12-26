@@ -24,7 +24,7 @@ func (s *Service) OnStoreUnsuspended(ctx context.Context, e seller.StoreUnsuspen
 	return s.Accept(ctx, "store_unsuspended", registry.StoreUnsuspendedParams{StoreID: e.StoreID, SuspensionID: e.SuspensionID, OccurredAt: e.OccurredAt})
 }
 
-func (s *Service) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) error {
+func (s *Service) OnMeasureCreated(ctx context.Context, e moderation.MeasureCreated) error {
 	name, params, ok := measureCreatedIntent(e)
 	if !ok {
 		return nil
@@ -32,25 +32,25 @@ func (s *Service) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated)
 	return s.Accept(ctx, name, params)
 }
 
-func (s *Service) OnMeasureRevised(ctx context.Context, e seller.MeasureRevised) error {
+func (s *Service) OnMeasureRevised(ctx context.Context, e moderation.MeasureRevised) error {
 	return s.Accept(ctx, "store_measure_revised", registry.StoreMeasureRevisedParams{StoreID: e.StoreID, MeasureID: e.MeasureID, Revision: e.Revision, OccurredAt: e.OccurredAt})
 }
 
-func (s *Service) OnMeasureEnded(ctx context.Context, e seller.MeasureEnded) error {
+func (s *Service) OnMeasureEnded(ctx context.Context, e moderation.MeasureEnded) error {
 	if !measureEndedNotified(e) {
 		return nil
 	}
 	return s.Accept(ctx, "store_measure_ended", registry.StoreMeasureStateParams{StoreID: e.StoreID, MeasureID: e.MeasureID, OccurredAt: e.OccurredAt})
 }
 
-func (s *Service) OnMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) error {
+func (s *Service) OnMeasureRevoked(ctx context.Context, e moderation.MeasureRevoked) error {
 	if !measureRevokedNotified(e) {
 		return nil
 	}
 	return s.Accept(ctx, "store_measure_revoked", registry.StoreMeasureStateParams{StoreID: e.StoreID, MeasureID: e.MeasureID, OccurredAt: e.OccurredAt})
 }
 
-func (s *Service) OnMeasureRequestDecided(ctx context.Context, e seller.MeasureRequestDecided) error {
+func (s *Service) OnMeasureRequestDecided(ctx context.Context, e moderation.MeasureRequestDecided) error {
 	name, params, err := requestDecidedIntent(e)
 	if err != nil {
 		return err
@@ -66,7 +66,7 @@ func (s *Service) OnKYCRejected(ctx context.Context, e seller.KYCRejected) error
 	return s.Accept(ctx, "kyc_rejected", registry.KYCDecisionParams{StoreID: e.StoreID, ApplicationID: e.ApplicationID, OccurredAt: e.OccurredAt})
 }
 
-func (s *Service) OnCaseInquiryCreated(ctx context.Context, e seller.CaseInquiryCreated) error {
+func (s *Service) OnCaseInquiryCreated(ctx context.Context, e moderation.CaseInquiryCreated) error {
 	return s.Accept(ctx, "store_case_inquiry", registry.StoreCaseInquiryParams{
 		StoreID: e.StoreID, InquiryID: e.InquiryID, Kind: string(e.Kind), DueAt: e.DueAt, OccurredAt: e.OccurredAt,
 	})
@@ -92,13 +92,13 @@ func (s *Service) OnBuyerDeletionRequested(ctx context.Context, e buyer.BuyerDel
 	return s.Accept(ctx, "buyer_deletion_requested", registry.BuyerDeletionRequestedParams{BuyerID: e.BuyerID, EventID: e.EventID, OccurredAt: e.OccurredAt})
 }
 
-func (s *Service) OnSellerReportReceived(ctx context.Context, e seller.ReportReceived) error {
+func (s *Service) OnSellerReportReceived(ctx context.Context, e moderation.StoreReportReceived) error {
 	return s.Accept(ctx, "report_received", registry.ReportReceivedParams{
 		ReportSource: registry.ReportSourceSeller, ReportID: e.ReportID, SupplementID: e.SupplementID, BuyerID: e.ReporterBuyerID, OccurredAt: e.OccurredAt,
 	})
 }
 
-func (s *Service) OnSellerReportResolved(ctx context.Context, e seller.ReportResolved) error {
+func (s *Service) OnSellerReportResolved(ctx context.Context, e moderation.ReportResolved) error {
 	return s.Accept(ctx, "seller_report_resolved", registry.SellerReportResolvedParams{
 		ReportID: e.ReportID, BuyerID: e.ReporterBuyerID, Outcome: string(e.Outcome), OccurredAt: e.OccurredAt,
 	})

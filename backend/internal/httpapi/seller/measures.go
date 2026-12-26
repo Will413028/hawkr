@@ -11,7 +11,7 @@ import (
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1/sellerv1alpha1connect"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
-	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/modules/moderation"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -28,12 +28,12 @@ func (h *App) ListMyMeasures(ctx context.Context, req *connect.Request[pb.ListMy
 	msg := req.Msg
 	scope := rpc.FilterScope(sellerv1alpha1connect.SellerAppServiceListMyMeasuresProcedure, msg.GetState().String())
 	scope = rpc.PageScope(scope, p.ID)
-	after, err := rpc.ValidCursor[model.MeasureCursor](scope, msg.GetPageToken())
+	after, err := rpc.ValidCursor[moderation.MeasureCursor](scope, msg.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
-	in := model.AccountMeasureListInput{AccountID: p.ID, PageSize: msg.GetPageSize(), After: after}
-	if state := rpc.EnumFromProto[model.MeasureState](msg.GetState()); state != "" {
+	in := moderation.AccountMeasureListInput{AccountID: p.ID, PageSize: msg.GetPageSize(), After: after}
+	if state := rpc.EnumFromProto[moderation.MeasureState](msg.GetState()); state != "" {
 		in.State = &state
 	}
 	page, err := h.m.AccountMeasures(ctx, in)
@@ -84,7 +84,7 @@ func (h *App) SubmitAppeal(ctx context.Context, req *connect.Request[pb.SubmitAp
 	if err != nil {
 		return nil, err
 	}
-	m, err := h.m.SubmitAppeal(ctx, model.SubmitAppealInput{
+	m, err := h.m.SubmitAppeal(ctx, moderation.SubmitAppealInput{
 		AccountID: p.ID, MeasureID: id, ExpectedVersion: version, Reason: req.Msg.GetReason(), EvidenceTokens: req.Msg.GetEvidenceStagedTokens(),
 	})
 	if err != nil {
@@ -110,7 +110,7 @@ func (h *App) RequestRemediation(ctx context.Context, req *connect.Request[pb.Re
 	if err != nil {
 		return nil, err
 	}
-	m, err := h.m.RequestRemediation(ctx, model.RequestRemediationInput{
+	m, err := h.m.RequestRemediation(ctx, moderation.RequestRemediationInput{
 		AccountID: p.ID, MeasureID: id, ExpectedVersion: version, Reason: req.Msg.GetReason(), EvidenceTokens: req.Msg.GetEvidenceStagedTokens(),
 	})
 	if err != nil {
@@ -123,7 +123,7 @@ func (h *App) RequestRemediation(ctx context.Context, req *connect.Request[pb.Re
 	return connect.NewResponse(&pb.RequestRemediationResponse{Measure: measure}), nil
 }
 
-func toRequest(r model.MeasureRequest) *pb.MeasureRequest {
+func toRequest(r moderation.MeasureRequest) *pb.MeasureRequest {
 	out := &pb.MeasureRequest{
 		Id: r.ID.String(), Kind: rpc.EnumToProto[pb.MeasureRequestKind](r.Kind), State: rpc.EnumToProto[pb.MeasureRequestState](r.State), Reason: r.Reason,
 		SubmitTime: timestamppb.New(r.SubmittedAt), DecisionReason: deref(r.DecisionReason),
@@ -137,7 +137,7 @@ func toRequest(r model.MeasureRequest) *pb.MeasureRequest {
 	return out
 }
 
-func toMeasure(l uitext.Locale, m model.Measure) *pb.Measure {
+func toMeasure(l uitext.Locale, m moderation.Measure) *pb.Measure {
 	out := &pb.Measure{
 		Id: m.ID.String(), Kind: rpc.EnumToProto[pb.MeasureKind](m.Kind), Basis: rpc.EnumToProto[pb.MeasureBasis](m.Basis),
 		Statement: m.StatementToSeller, State: rpc.EnumToProto[pb.MeasureState](m.State), CreateTime: timestamppb.New(m.CreatedAt),
@@ -199,6 +199,6 @@ func toMeasure(l uitext.Locale, m model.Measure) *pb.Measure {
 	return out
 }
 
-func toContentRef(c model.MeasureContent) *pb.ContentRef {
+func toContentRef(c moderation.MeasureContent) *pb.ContentRef {
 	return &pb.ContentRef{Kind: rpc.EnumToProto[pb.ContentKind](c.Kind), Id: c.ID.String(), SnapshotState: pb.ContentSnapshotState_CONTENT_SNAPSHOT_STATE_CLEARED}
 }

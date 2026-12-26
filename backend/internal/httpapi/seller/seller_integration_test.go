@@ -86,6 +86,7 @@ type fixture struct {
 	http       *http.Client
 	base       string
 	module     *seller.Module
+	moderation *moderation.Module
 	id         *identity.Module
 	dbCount    func(t *testing.T, query string) int64
 	dbText     func(t *testing.T, query string) string
@@ -177,11 +178,12 @@ func setup(t *testing.T) *fixture {
 	server := httptest.NewServer(h)
 	t.Cleanup(server.Close)
 	return &fixture{
-		app:      sellerconnect.NewSellerAppServiceClient(server.Client(), server.URL, clientOptions(sellerToken)...),
-		other:    sellerconnect.NewSellerAppServiceClient(server.Client(), server.URL, clientOptions(otherToken)...),
-		public:   sellerconnect.NewSellerPublicServiceClient(server.Client(), server.URL, connect.WithHTTPGet()),
-		signedIn: sellerconnect.NewSellerPublicServiceClient(server.Client(), server.URL, append(clientOptions(sellerToken), connect.WithHTTPGet())...),
-		http:     server.Client(), base: server.URL, module: m, id: id, accountID: authenticated.Principal.ID, db: d, adminTok: adminToken,
+		moderation: stack.Moderation,
+		app:        sellerconnect.NewSellerAppServiceClient(server.Client(), server.URL, clientOptions(sellerToken)...),
+		other:      sellerconnect.NewSellerAppServiceClient(server.Client(), server.URL, clientOptions(otherToken)...),
+		public:     sellerconnect.NewSellerPublicServiceClient(server.Client(), server.URL, connect.WithHTTPGet()),
+		signedIn:   sellerconnect.NewSellerPublicServiceClient(server.Client(), server.URL, append(clientOptions(sellerToken), connect.WithHTTPGet())...),
+		http:       server.Client(), base: server.URL, module: m, id: id, accountID: authenticated.Principal.ID, db: d, adminTok: adminToken,
 		registry: registry, otherID: otherAuthenticated.Principal.ID, delegation: delegations, uploads: httpapitest.NewUploads(d, stack.Media),
 		inTx: d.InTx,
 		dbText: func(t *testing.T, query string) string {
@@ -846,7 +848,7 @@ func TestGetMyStoreShowsAnEarlierStintMeasureAsEndedAfterReapply(t *testing.T) {
 	}
 	_, err = f.app.ApplyStore(ctx, connect.NewRequest(validApply()))
 	wantCode(t, err, connect.CodeFailedPrecondition, "STORE_OPENING_SUSPENDED")
-	if _, err := f.module.EndMeasure(ctx, seller.EndMeasureInput{MeasureID: record.ID, AdminID: 1, ExpectedVersion: record.Version}); err != nil {
+	if _, err := f.moderation.EndMeasure(ctx, moderation.EndMeasureInput{MeasureID: record.ID, AdminID: 1, ExpectedVersion: record.Version}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.app.ApplyStore(ctx, connect.NewRequest(validApply())); err != nil {
