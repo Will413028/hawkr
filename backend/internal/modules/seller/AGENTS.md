@@ -2,7 +2,7 @@
 
 ## 職責
 
-店家業務身分與 profile 擁有者：開店、KYC、運費設定、開通閘門（收款帳戶屬 payment，seller 存轉帳能力副本 `internal/payout`）、措施／內容比對待審與停權、治理（通報、案件、申訴）、關店與清理、商家名單、商品瀏覽數、刪帳參與者。行為規格索引：`backend/docs/modules/seller.md`（各節在 `seller/`）。
+店家業務身分與 profile 擁有者：開店、KYC、運費設定、開通閘門（收款帳戶屬 payment，seller 存轉帳能力副本 `internal/payout`）、措施／內容比對待審與停權、治理（通報、案件、申訴）、關店與清理、商品瀏覽數、刪帳參與者。行為規格索引：`backend/docs/modules/seller.md`（各節在 `seller/`）。
 
 ## 擁有的資料
 
@@ -40,4 +40,4 @@ schema `seller`（`db/schema.sql`；view／函式在 `db/objects.sql`），依�
 
 ## 決策紀錄
 
-從 seller-service 沿用的每個機制、當時的決定與理由，以及與 seller-service 的差異在同目錄的 `CARRYOVER.md`；改動或移除沿用的機制前，先讀那一列。相關 ADR：`docs/adr/` 的 `2026-12-06-seller-governance-consolidated.md`、`2026-11-13-seller-platform-review-and-identity-matching.md`、`2026-10-03-public-store-identity-and-visibility.md`、`2026-10-04-prospect-contact-points-and-matching.md`。
+從 seller-service 沿用的每個機制、當時的決定與理由，以及與 seller-service 的差異在同目錄的 `CARRYOVER.md`；改動或移除沿用的機制前，先讀那一列。相關 ADR：`docs/adr/` 的 `2026-12-06-seller-governance-consolidated.md`、`2026-11-13-seller-platform-review-and-identity-matching.md`、`2026-10-03-public-store-identity-and-visibility.md`。

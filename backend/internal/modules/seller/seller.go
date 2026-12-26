@@ -28,7 +28,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/onboarding"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/payout"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/profile"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/prospect"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/purge"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/shipprofile"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
@@ -122,7 +121,6 @@ type Module struct {
 	kyc         *kyc.Service
 	payout      *payout.Service
 	purge       *purge.Service
-	prospect    *prospect.Service
 	views       *views.Service
 	block       *block.Service
 	shipProfile *shipprofile.Service
@@ -175,12 +173,9 @@ func newModule(d ports) *Module {
 			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: kycService, Closing: closings, Suspensions: suspensions, Now: d.Now,
 			Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
 		}),
-		kyc:    kycService,
-		payout: payout.New(payout.Deps{DB: d.DB, Jobs: d.Jobs, Identities: kyc.NewFingerprints(d.KYCMAC)}),
-		purge:  purge.New(purge.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now, Parties: d.Parties}),
-		prospect: prospect.New(prospect.Deps{
-			DB: d.DB, Events: d.Events, Media: d.Media, Now: d.Now,
-		}),
+		kyc:         kycService,
+		payout:      payout.New(payout.Deps{DB: d.DB, Jobs: d.Jobs, Identities: kyc.NewFingerprints(d.KYCMAC)}),
+		purge:       purge.New(purge.Deps{DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Now: d.Now, Parties: d.Parties}),
 		block:       block.New(block.Deps{DB: d.DB, Jobs: d.Jobs, Now: d.Now, Parties: d.Parties}),
 		shipProfile: shipprofile.New(shipprofile.Deps{DB: d.DB, Events: d.Events, Now: d.Now}),
 		views:       views.New(views.Deps{DB: d.DB, ProductStores: d.ProductStores, Now: d.Now}),

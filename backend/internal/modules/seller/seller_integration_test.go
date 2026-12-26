@@ -888,10 +888,6 @@ func TestChecksMatchGo(t *testing.T) {
 		{"violations", "violations_severity_check", stringsOf(SeverityValues()), true},
 		{"violations", "violations_status_check", stringsOf(ViolationStatusValues()), true},
 		{"violations", "violations_revoked_reason_check", stringsOf(RevokeReasonValues()), true},
-		{"prospects", "prospects_status_check", stringsOf(ProspectStatusValues()), true},
-		{"prospects", "prospects_vendor_type_check", stringsOf(VendorTypeValues()), true},
-		{"prospects", "prospects_outreach_check", stringsOf(OutreachStatusValues()), true},
-		{"prospect_contacts", "prospect_contacts_kind_check", stringsOf(ContactKindValues()), true},
 		{"kyc_registration_checks", "kyc_registration_checks_outcome_check", stringsOf(RegistrationOutcomeValues()), true},
 	} {
 		for _, v := range tt.values {
@@ -1104,3 +1100,10 @@ func TestImageFailureAfterConfirmRollsBackTheConfirm(t *testing.T) {
 }
 
 func day(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
+
+func wantKind(t *testing.T, err error, kind apperr.Kind) {
+	t.Helper()
+	if apperr.KindOf(err) != kind {
+		t.Fatalf("err=%v, want kind %v", err, kind)
+	}
+}

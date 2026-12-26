@@ -1,0 +1,110 @@
+package lead
+
+import (
+	"context"
+	"math"
+
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/pagination"
+)
+
+func (s *Service) TaxIDMatches(ctx context.Context, pageSize int32, after *model.TaxIDMatchCursor) (model.TaxIDMatchPage, error) {
+	size, err := pagination.PageSize(pageSize, 50, 200)
+	if err != nil {
+		return model.TaxIDMatchPage{}, err
+	}
+	var page model.TaxIDMatchPage
+	err = s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
+		page, err = s.scanTaxIDMatches(ctx, int(size), after)
+		return err
+	})
+	if err != nil {
+		return model.TaxIDMatchPage{}, err
+	}
+	return page, nil
+}
+
+func (s *Service) scanTaxIDMatches(ctx context.Context, size int, after *model.TaxIDMatchCursor) (model.TaxIDMatchPage, error) {
+	q := store.New(s.d.DB.Conn(ctx))
+	var from int64
+	if after != nil {
+		from = after.ProspectID
+	}
+	var items []model.TaxIDMatch
+	var next *model.TaxIDMatchCursor
+	for scanned := int32(0); ; {
+		limit := min(s.taxIDBatch, s.taxIDMax-scanned)
+		rows, err := q.ProspectsWithTaxID(ctx, store.ProspectsWithTaxIDParams{FromID: from, RowLimit: limit + 1})
+		if err != nil {
+			return model.TaxIDMatchPage{}, err
+		}
+		more := len(rows) > int(limit)
+		if more {
+			rows = rows[:limit]
+		}
+		matches, err := s.matchStores(ctx, q, rows, after)
+		if err != nil {
+			return model.TaxIDMatchPage{}, err
+		}
+		items = append(items, matches...)
+		if len(items) > size {
+			items = items[:size]
+			last := items[size-1]
+			next = &model.TaxIDMatchCursor{ProspectID: last.Prospect.ID, StoreID: last.StoreID}
+			break
+		}
+		if !more {
+			break
+		}
+		scanned += limit
+		last := rows[len(rows)-1].ProspectID
+		if scanned >= s.taxIDMax {
+			next = &model.TaxIDMatchCursor{ProspectID: last, StoreID: math.MaxInt64}
+			break
+		}
+		from = last + 1
+	}
+	return model.TaxIDMatchPage{Items: items, Next: next}, nil
+}
+
+func (s *Service) matchStores(ctx context.Context, q *store.Queries, rows []store.ProspectProspect, after *model.TaxIDMatchCursor) ([]model.TaxIDMatch, error) {
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	taxIDs := make([]string, len(rows))
+	for i, row := range rows {
+		taxIDs[i] = *row.TaxID
+	}
+	found, err := s.d.Stores.TaxIDStores(ctx, taxIDs)
+	if err != nil || len(found) == 0 {
+		return nil, err
+	}
+	storeIDs := make([]int64, len(found))
+	byTaxID := map[string][]seller.TaxIDStore{}
+	for i, st := range found {
+		storeIDs[i] = st.StoreID
+		byTaxID[st.TaxID] = append(byTaxID[st.TaxID], st)
+	}
+	claimedIDs, err := q.ClaimedStores(ctx, storeIDs)
+	if err != nil {
+		return nil, err
+	}
+	claimed := make(map[int64]bool, len(claimedIDs))
+	for _, id := range claimedIDs {
+		claimed[id] = true
+	}
+	var out []model.TaxIDMatch
+	for _, row := range rows {
+		for _, st := range byTaxID[*row.TaxID] {
+			if claimed[st.StoreID] || (after != nil && row.ProspectID == after.ProspectID && st.StoreID <= after.StoreID) {
+				continue
+			}
+			out = append(out, model.TaxIDMatch{
+				Prospect: toProspect(row), StoreID: st.StoreID, StoreName: st.StoreName, CompanyName: st.CompanyName, KYCStatus: st.KYCStatus,
+			})
+		}
+	}
+	return out, nil
+}

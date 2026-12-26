@@ -71,7 +71,3 @@ type KYCApproved = model.KYCApproved
 type KYCRejected = model.KYCRejected
 
 type KYCCancelled = model.KYCCancelled
-
-type ProspectArchived = model.ProspectArchived
-
-type ProspectMerged = model.ProspectMerged

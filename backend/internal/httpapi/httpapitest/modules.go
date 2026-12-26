@@ -31,6 +31,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -108,6 +109,7 @@ type Modules struct {
 	Discovery    *discovery.Module
 	Assistant    *assistant.Module
 	Procurement  *procurement.Module
+	Prospect     *prospect.Module
 	ReviewQueue  *reviewqueue.Module
 }
 
@@ -132,6 +134,7 @@ func Migrations() []testdb.Step {
 		migrate.Module{Name: "moderation", Dir: moderation.Migrations()},
 		migrate.Module{Name: "assistant", Dir: assistant.Migrations()},
 		migrate.Module{Name: "procurement", Dir: procurement.Migrations()},
+		migrate.Module{Name: "prospect", Dir: prospect.Migrations()},
 		migrate.Module{Name: "review", Dir: review.Migrations()},
 		migrate.Module{Name: "im", Dir: im.Migrations()},
 		migrate.Module{Name: "crm", Dir: crm.Migrations()},
@@ -215,6 +218,6 @@ func New(t testing.TB, d *db.DB, bus *events.Bus, options Options) *Modules {
 		Social: shared.Social, Review: shared.Review, IM: shared.IM, CRM: shared.CRM, Content: serve.Content, Delegation: shared.Delegation,
 		Suspension: serve.Suspension, Moderation: serve.Moderation, ImageAI: shared.ImageAI, Notification: shared.Notification,
 		Offboarding: shared.Offboarding, Discovery: shared.Discovery, Assistant: serve.Assistant, Procurement: serve.Procurement,
-		ReviewQueue: serve.ReviewQueue,
+		ReviewQueue: serve.ReviewQueue, Prospect: shared.Prospect,
 	}
 }

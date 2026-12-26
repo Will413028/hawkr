@@ -101,6 +101,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -165,6 +166,8 @@ type Deps struct {
 	Procurement *procurement.Module
 
 	ImageAI *imageai.Module
+
+	Prospect *prospect.Module
 
 	Stats *httpseller.StatsSource
 
@@ -237,6 +240,9 @@ func NewHandler(deps Deps) (http.Handler, error) {
 	}
 	if deps.Buyer == nil {
 		return nil, fmt.Errorf("httpapi：BuyerAppService 與 IdentityAppService.GetSession 需要 Buyer")
+	}
+	if deps.Prospect == nil {
+		return nil, fmt.Errorf("httpapi：SellerProspectAdminService 需要 Prospect")
 	}
 	if deps.Review == nil {
 		return nil, fmt.Errorf("httpapi：ReviewPublicService、ReviewAppService 與封鎖入口的評價參照需要 Review")
@@ -624,7 +630,7 @@ func connectServices(deps Deps, opts ...connect.HandlerOption) ([]service, error
 		return nil, err
 	}
 	add(sellerconnect.NewSellerReportAppServiceHandler(reports, opts...))
-	add(adminsellerconnect.NewSellerProspectAdminServiceHandler(httpseller.NewProspects(deps.Seller, deps.Images), opts...))
+	add(adminsellerconnect.NewSellerProspectAdminServiceHandler(httpseller.NewProspects(deps.Prospect, deps.Images), opts...))
 	add(adminpaymentconnect.NewPaymentAdminServiceHandler(httppayment.NewAdmin(deps.Payment), opts...))
 	add(paymentconnect.NewPaymentAppServiceHandler(httppayment.NewApp(deps.Ordering, deps.Payment, deps.Buyer, deps.PaymentPublishableKey), opts...))
 	add(adminbizcalendarconnect.NewBizCalendarAdminServiceHandler(httpbizcalendar.NewAdmin(deps.BizCalendar, deps.Now), opts...))

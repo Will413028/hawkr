@@ -51,6 +51,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/ordering"
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/procurement"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect"
 	"github.com/Will413028/hawkr/backend/internal/modules/review"
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
@@ -444,7 +445,7 @@ func TestPublicGetsVaryOnAcceptLanguage(t *testing.T) {
 	t.Parallel()
 	w := httpapitest.NewCatalogWorld(t, pg.NewDB(t, httpapitest.Migrations()...))
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	h, err := httpapi.NewHandler(httpapi.Deps{Idempotency: w.Idem,
+	h, err := httpapi.NewHandler(httpapi.Deps{Prospect: &prospect.Module{}, Idempotency: w.Idem,
 		Procurement: &procurement.Module{}, Catalog: w.Module, ImageAI: &imageai.Module{}, Assistant: &assistant.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{},
 		Buyer: &buyer.Module{}, Social: &social.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{},
 		Ready: func(context.Context) error { return nil }, Delegation: delegation.New(delegation.Deps{DB: &db.DB{}, Identity: &identity.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Events: events.NewBus(), NewID: uuid.NewV7, Seller: &seller.Reader{}, Social: &social.Module{}}),

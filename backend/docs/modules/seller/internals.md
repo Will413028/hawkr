@@ -17,7 +17,7 @@
 
 - 本模組的事件只在單體內以 `platform/events` 發布，沒有外部訊息。關店可逆，所以下游的清理只訂閱 `StoreRetired`（關店 30 天後的退場），不訂閱 `StoreClosed`；可曝光狀態不發事件，消費者直接讀 `seller.pub_exposable_stores(at)`。治理事件（`ReportReceived`、`ReportResolved`（每筆通報有了結果發一次：個別設定、案件結案帶入都算）、`MeasureCreated`、`MeasureRevised`、`MeasureEnded`、`MeasureRevoked`、`MeasureRequestSubmitted`、`MeasureRequestDecided`、`MeasureRequestClosed`）的結果，賣家、檢舉人與 admin 都以拉取的方式看到。
 
-- 同 transaction 發布 lifecycle、profile、治理、KYC 與商家名單的事件，排入 website 的快取失效。商家名單的事件（原本給 agent 模組清理邀請；該模組已隨 A9-D1 刪除，目前沒有訂閱者）：`ProspectArchived{ProspectID}`（只在進行中變成封存時發；已封存的不發）、`ProspectMerged{SourceProspectID, TargetProspectID}`（輸家封存並指向贏家；輸家的封存只由這個事件表達，不另發 `ProspectArchived`）；還原不發事件。`TestArchiveProspectPublishesInTheTransactionOnlyOnTheTransition`、`TestMergeProspectsPublishesOnlyProspectMerged` 與兩個事件失敗回滾的測試驗證。
+- 同 transaction 發布 lifecycle、profile、治理、KYC 的事件，排入 website 的快取失效。
 
 - 治理事件的發出時機：`ReportReceived`——每次送出：新的通報、補充（帶 `SupplementID`）；`ReportResolved`——通報有了結果，每筆一次（個別設定、不開案件直接設定、案件結案帶入都算）；`MeasureCreated`——建立措施；`MeasureRevised`——賣家看得到的內容（理由、結束時間）實際改變（結束時間改為現在不算，那是 `MeasureEnded`）；`MeasureEnded`——admin 結束 RISK 措施、接受解除請求，或店家關閉而結束預告終止（作者是系統），自然到期不發；`MeasureRevoked`——admin 撤銷、接受申覆或連帶撤銷，效果的解除另由 `StoreUnsuspended` 表示；`MeasureRequestSubmitted`——賣家提出申覆或解除請求（帶 `Kind`）；`MeasureRequestDecided`——admin 裁定（帶 `Kind`、`Outcome`），接受申覆同時發 `MeasureRevoked`，接受解除請求同時發 `MeasureEnded`；`MeasureRequestClosed`——待處理請求由平台結案（`Cause`：`REVOKED` 或 `ENDED`）；`StoreSuspended`／`StoreUnsuspended`——帳號從未停權變停權、恢復（同一段停權帶同一個 `SuspensionID`）。事件不帶原檢舉人的聯絡方式。
 
@@ -60,7 +60,7 @@
 
 - **保留的自由文字**：管理員的自由文字理由（措施的 `statement_to_seller` 與內部註記 `governance_notes`、後台刪帳號的 `request_attempts.reason`）是稽核文字，可能夾帶賣家的個資，保留，個資清理不動它們。登入檢舉人的 `reporter_buyer_id` 不隨買家刪除清掉：它是指向買家墓碑列的擬名鍵，買家的個資由 buyer 自己的刪除流程清除，清掉它會讓檢舉人無法查自己的檢舉、也讓去重失效。通報與補充的描述是自由文字，可能含個資，保留：它們是通報的實質內容，後續調查需要。重新評估的條件：隱私政策定稿時，或 notification 與資料保存期限搬進單體時。
 
-- **搜尋是全表掃描**：後台店家清單的店名與電話、KYC 佇列的姓名、公司名稱與統編、商家名單的 ILIKE 搜尋都沒有索引，上線前的資料量不是問題；超過 1 萬列或 p95 超過 200 ms 時加 pg_trgm GIN（`CARRYOVER.md` 觸發條件表）。
+- **搜尋是全表掃描**：後台店家清單的店名與電話、KYC 佇列的姓名、公司名稱與統編的 ILIKE 搜尋都沒有索引，上線前的資料量不是問題；超過 1 萬列或 p95 超過 200 ms 時加 pg_trgm GIN（`CARRYOVER.md` 觸發條件表）。
 
 - **詢問沒有賣家端**：回覆只由管理員記下系統外收到的內容（`reply_channel` 只有 `PHONE`、`EMAIL`、`MESSAGING`、`OTHER`），賣家看不到也不能回覆。解除條件：賣家中心的詢問回覆（改成多則回覆時才拆表，觸發是賣家要能補交）與 notification 搬進單體。
 

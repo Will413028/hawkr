@@ -1,4 +1,4 @@
-package prospect
+package lead
 
 import (
 	"context"
@@ -7,15 +7,15 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
 
 type imageKind struct {
 	field   string
-	assetOf func(store.SellerProspect) *uuid.UUID
+	assetOf func(store.ProspectProspect) *uuid.UUID
 	upload  func(model.UpdateProspectInput) *model.ProspectImageUpload
 	set     func(*store.UpdateProspectParams, imageUpload)
 }
@@ -23,7 +23,7 @@ type imageKind struct {
 var (
 	logoKind = imageKind{
 		field:   "Logo",
-		assetOf: func(p store.SellerProspect) *uuid.UUID { return p.LogoAssetID },
+		assetOf: func(p store.ProspectProspect) *uuid.UUID { return p.LogoAssetID },
 		upload:  func(in model.UpdateProspectInput) *model.ProspectImageUpload { return in.Logo },
 		set: func(p *store.UpdateProspectParams, u imageUpload) {
 			p.SetLogo, p.LogoKey, p.LogoAssetID, p.LogoSourceUrl = true, &u.asset.ObjectKey, &u.asset.ID, u.sourceURL
@@ -31,7 +31,7 @@ var (
 	}
 	coverKind = imageKind{
 		field:   "Cover",
-		assetOf: func(p store.SellerProspect) *uuid.UUID { return p.CoverAssetID },
+		assetOf: func(p store.ProspectProspect) *uuid.UUID { return p.CoverAssetID },
 		upload:  func(in model.UpdateProspectInput) *model.ProspectImageUpload { return in.Cover },
 		set: func(p *store.UpdateProspectParams, u imageUpload) {
 			p.SetCover, p.CoverKey, p.CoverAssetID, p.CoverSourceUrl = true, &u.asset.ObjectKey, &u.asset.ID, u.sourceURL
@@ -46,7 +46,7 @@ type imageUpload struct {
 	asset     media.ConfirmedAsset
 }
 
-func (s *Service) retireImages(ctx context.Context, row store.SellerProspect) error {
+func (s *Service) retireImages(ctx context.Context, row store.ProspectProspect) error {
 	retired := media.RetiredAssets(media.AssetIDs(logoKind.assetOf(row), coverKind.assetOf(row)), nil)
 	if len(retired) == 0 {
 		return nil
@@ -62,7 +62,7 @@ func parseUploads(in model.UpdateProspectInput) ([]imageUpload, error) {
 			continue
 		}
 		if strings.TrimSpace(up.StagedToken) == "" {
-			return nil, apperr.ForUser(apperr.KindInvalidInput, text.ProspectImageRequired()).On(kind.field + ".StagedToken")
+			return nil, apperr.ForUser(apperr.KindInvalidInput, text.ImageRequired()).On(kind.field + ".StagedToken")
 		}
 		sourceURL, err := normalizeSourceURL(up.SourceURL, kind.field+".SourceURL")
 		if err != nil {
@@ -95,7 +95,7 @@ func normalizeSourceURL(raw, field string) (*string, error) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Host == "" || len(raw) > 2048 {
-		return nil, apperr.ForUser(apperr.KindInvalidInput, text.ProspectSourceUrlInvalid()).On(field)
+		return nil, apperr.ForUser(apperr.KindInvalidInput, text.SourceUrlInvalid()).On(field)
 	}
 	return &raw, nil
 }

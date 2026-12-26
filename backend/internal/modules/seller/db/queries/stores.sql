@@ -284,3 +284,14 @@ LIMIT sqlc.arg(page_size);
 
 -- name: AccountIDsByStoreIDs :many
 SELECT store_id, account_id FROM seller.stores WHERE store_id = ANY (@store_ids::bigint[]);
+
+-- name: CurrentStoreExists :one
+SELECT EXISTS (SELECT 1 FROM seller.stores WHERE store_id = $1 AND status <> 'CLOSED');
+
+-- name: OpenStoresByTaxIDs :many
+SELECT DISTINCT ON (k.tax_id, s.store_id)
+       k.tax_id::text AS tax_id, s.store_id, s.store_name, k.company_name, k.status AS kyc_status
+FROM seller.kyc_applications k
+JOIN seller.stores s ON s.store_id = k.store_id AND s.status <> 'CLOSED'
+WHERE k.tax_id = ANY(sqlc.arg(tax_ids)::text[])
+ORDER BY k.tax_id, s.store_id, k.created_at DESC;

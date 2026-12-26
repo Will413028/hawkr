@@ -1,0 +1,76 @@
+{
+  "mutants": [
+    {
+      "id": "prospect-taxid-match-skips-next-batch",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/prospect/internal/lead/taxid.go",
+      "old": "from = last + 1",
+      "new": "from = last + 2",
+      "test": "internal/modules/prospect ^TestTaxIDMatchesPageAcrossBatchesAndTheScanLimit$",
+      "why": "下一批多跳一筆，跨批次邊界漏列"
+    },
+    {
+      "id": "prospect-taxid-match-scan-limit-ends-list",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/prospect/internal/lead/taxid.go",
+      "old": "next = &model.TaxIDMatchCursor{ProspectID: last, StoreID: math.MaxInt64}",
+      "new": "next = &model.TaxIDMatchCursor{ProspectID: math.MaxInt64, StoreID: math.MaxInt64}",
+      "test": "internal/modules/prospect ^TestTaxIDMatchesPageAcrossBatchesAndTheScanLimit$",
+      "why": "到掃描上限時不給續查游標，後面的列漏掉"
+    },
+    {
+      "id": "prospect-taxid-match-cursor-repeats-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/prospect/internal/lead/taxid.go",
+      "old": "st.StoreID <= after.StoreID",
+      "new": "st.StoreID < after.StoreID",
+      "test": "internal/modules/prospect ^TestTaxIDMatchesPageAcrossBatchesAndTheScanLimit$",
+      "why": "同一業者多店跨頁時重複"
+    },
+    {
+      "id": "prospect-taxid-match-keeps-claimed-store",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/prospect/internal/lead/taxid.go",
+      "old": "if claimed[st.StoreID] || ",
+      "new": "if ",
+      "test": "internal/modules/prospect ^TestTaxIDMatchesExcludeStoresClaimedByAnotherProspect$",
+      "why": "已被認領的店家仍列出"
+    },
+    {
+      "id": "prospect-convert-skips-open-store-check",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/prospect/internal/lead/lifecycle.go",
+      "old": "if !exists {",
+      "new": "if !exists && false {",
+      "test": "internal/modules/prospect ^TestConvertProspectToStore$",
+      "why": "可轉換到已關閉或不存在的店家"
+    },
+    {
+      "id": "seller-open-store-check-includes-closed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
+      "old": "store_id = $1 AND status <> 'CLOSED')",
+      "new": "store_id = $1 AND status <> 'NONE')",
+      "test": "internal/modules/prospect ^TestConvertProspectToStore$",
+      "why": "已關閉的店家算存在"
+    },
+    {
+      "id": "seller-taxid-stores-include-closed",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/seller/internal/store/stores.sql.go",
+      "old": "s.store_id = k.store_id AND s.status <> 'CLOSED'",
+      "new": "s.store_id = k.store_id AND s.status <> 'NONE'",
+      "test": "internal/modules/prospect ^TestTaxIDMatchesAreKeyedByStoreID$",
+      "why": "對帳列出已關閉的店家"
+    },
+    {
+      "id": "prospect-taxid-holder-ignored",
+      "stack": "go-integration",
+      "file": "backend/internal/modules/prospect/internal/lead/match.go",
+      "old": "return holder, holder.ProspectID != self, nil",
+      "new": "return holder, false, nil",
+      "test": "internal/modules/prospect ^TestTaxIDIsUniqueAmongLiveProspects$",
+      "why": "統編唯一不再回報持有者"
+    }
+  ]
+}

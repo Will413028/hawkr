@@ -1,18 +1,15 @@
-package prospect
+package lead
 
 import (
 	"context"
 	"errors"
 
-	"uuid"
-
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
 
 func (s *Service) Archive(ctx context.Context, in model.ArchiveProspectInput) (model.Prospect, error) {
@@ -33,7 +30,7 @@ func (s *Service) Archive(ctx context.Context, in model.ArchiveProspectInput) (m
 			return errVersionConflict()
 		}
 		if row.Status == string(model.ProspectStatusConverted) {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectConvertedNoArchive())
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.ConvertedNoArchive())
 		}
 		if row.Status == string(model.ProspectStatusActive) {
 			locked := row
@@ -41,11 +38,6 @@ func (s *Service) Archive(ctx context.Context, in model.ArchiveProspectInput) (m
 				return err
 			}
 			if err := s.retireImages(ctx, locked); err != nil {
-				return err
-			}
-			if err := events.Publish(ctx, s.d.Events, model.ProspectArchived{
-				EventID: uuid.NewV7(), OccurredAt: s.d.Now().UTC(), ProspectID: row.ProspectID,
-			}); err != nil {
 				return err
 			}
 		}
@@ -74,11 +66,11 @@ func (s *Service) Restore(ctx context.Context, in model.RestoreProspectInput) (m
 		}
 		switch model.ProspectStatus(row.Status) {
 		case model.ProspectStatusConverted:
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectConvertedNoRestore())
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.ConvertedNoRestore())
 		case model.ProspectStatusActive:
 		case model.ProspectStatusArchived:
 			if row.MergedInto != nil {
-				return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectMergedNoRestore())
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.MergedNoRestore())
 			}
 			if holder, held, err := taxIDHolder(ctx, q, row.ProspectID, row.TaxID); err != nil {
 				return err
@@ -115,7 +107,7 @@ func (s *Service) MarkDistinct(ctx context.Context, in model.MarkProspectsDistin
 		return err
 	}
 	if in.FirstID == in.SecondID {
-		return apperr.ForUser(apperr.KindInvalidInput, text.ProspectDistinctSelf()).On("SecondID")
+		return apperr.ForUser(apperr.KindInvalidInput, text.DistinctSelf()).On("SecondID")
 	}
 	return s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
@@ -128,7 +120,7 @@ func (s *Service) MarkDistinct(ctx context.Context, in model.MarkProspectsDistin
 		}
 		for _, row := range rows {
 			if model.ProspectStatus(row.Status) != model.ProspectStatusActive {
-				return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectDistinctActiveOnly(text.ProspectDistinctActiveOnlyArgs{Id: int(row.ProspectID)}))
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.DistinctActiveOnly(text.DistinctActiveOnlyArgs{Id: int(row.ProspectID)}))
 			}
 		}
 		return q.MarkDistinctPair(ctx, store.MarkDistinctPairParams{FirstID: in.FirstID, SecondID: in.SecondID, AdminID: in.AdminID, Now: s.d.Now().UTC()})
@@ -140,7 +132,7 @@ func (s *Service) Merge(ctx context.Context, in model.MergeProspectsInput) (mode
 		return model.Prospect{}, err
 	}
 	if in.WinnerID == in.LoserID {
-		return model.Prospect{}, apperr.ForUser(apperr.KindInvalidInput, text.ProspectMergeSelf()).On("LoserID")
+		return model.Prospect{}, apperr.ForUser(apperr.KindInvalidInput, text.MergeSelf()).On("LoserID")
 	}
 	if in.WinnerVersion <= 0 {
 		return model.Prospect{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "winner expected version is required").On("WinnerVersion")
@@ -167,7 +159,7 @@ func (s *Service) Merge(ctx context.Context, in model.MergeProspectsInput) (mode
 		}
 		for _, row := range rows {
 			if row.Status != string(model.ProspectStatusActive) {
-				return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectMergeActiveOnly(text.ProspectMergeActiveOnlyArgs{Id: int(row.ProspectID)}))
+				return apperr.ForUser(apperr.KindFailedPrecondition, text.MergeActiveOnly(text.MergeActiveOnlyArgs{Id: int(row.ProspectID)}))
 			}
 		}
 		now := s.d.Now().UTC()
@@ -203,12 +195,7 @@ func (s *Service) Merge(ctx context.Context, in model.MergeProspectsInput) (mode
 		if err := s.retireImages(ctx, loser); err != nil {
 			return err
 		}
-		if err := events.Publish(ctx, s.d.Events, model.ProspectMerged{
-			EventID: uuid.NewV7(), OccurredAt: now, SourceProspectID: loser.ProspectID, TargetProspectID: winner.ProspectID,
-		}); err != nil {
-			return err
-		}
-		var merged store.SellerProspect
+		var merged store.ProspectProspect
 		if loser.TaxID != nil && winner.TaxID == nil {
 			merged, err = q.CarryProspectTaxID(ctx, store.CarryProspectTaxIDParams{TaxID: loser.TaxID, WinnerID: winner.ProspectID, AdminID: &in.AdminID, Now: now})
 		} else {
@@ -245,22 +232,22 @@ func (s *Service) Convert(ctx context.Context, in model.ConvertProspectInput) (m
 		}
 		switch model.ProspectStatus(row.Status) {
 		case model.ProspectStatusConverted:
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectAlreadyConverted())
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.AlreadyConverted())
 		case model.ProspectStatusArchived:
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectConvertInactive())
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.ConvertInactive())
 		case model.ProspectStatusActive:
 		}
-		exists, err := q.CurrentStoreExists(ctx, in.StoreID)
+		exists, err := s.d.Stores.CurrentStoreExists(ctx, in.StoreID)
 		if err != nil {
 			return err
 		}
 		if !exists {
-			return apperr.ForUser(apperr.KindNotFound, text.ProspectStoreNotFound())
+			return apperr.ForUser(apperr.KindNotFound, text.StoreNotFound())
 		}
 		now := s.d.Now().UTC()
 		converted, err := q.ConvertProspect(ctx, store.ConvertProspectParams{ProspectID: row.ProspectID, StoreID: &in.StoreID, Now: &now, AdminID: &in.AdminID})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.ForUser(apperr.KindFailedPrecondition, text.ProspectNoLongerActive())
+			return apperr.ForUser(apperr.KindFailedPrecondition, text.NoLongerActive())
 		}
 		if err != nil {
 			return err

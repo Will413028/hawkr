@@ -31,6 +31,7 @@ import (
 	"{{.Module}}/internal/modules/payment"
 	"{{.Module}}/internal/modules/imageai"
 	"{{.Module}}/internal/modules/procurement"
+	"{{.Module}}/internal/modules/prospect"
 	"{{.Module}}/internal/modules/review"
 	"{{.Module}}/internal/modules/reviewqueue"
 	"{{.Module}}/internal/modules/buyer"
@@ -63,6 +64,7 @@ func monolith(t *testing.T) *connectDriver {
 	})
 	del := delegation.New(delegation.Deps{DB: d, Events: events.NewBus(), NewID: uuid.NewV7, Identity: id, Seller: seller.NewReader(d, time.Now), Social: &social.Module{}, Jobs: jobs.NewDiscard(), Now: time.Now, Logger: log})
 	h, err := httpapi.NewHandler(httpapi.Deps{
+		Prospect: &prospect.Module{},
 		Ready: d.Ping, Identity: id, Delegation: del, Idempotency: &idempotency.Store{}, Logger: log,
 		Buyer: &buyer.Module{}, Deletion: &offboarding.Module{}, Seller: &seller.Module{}, Discovery: &discovery.Module{},
 		ReviewQueue: &reviewqueue.Module{}, Review: &review.Module{}, Assistant: &assistant.Module{}, Procurement: &procurement.Module{}, ImageAI: &imageai.Module{}, CRM: &crm.Module{}, Coupon: &coupon.Module{}, Cart: &cart.Module{}, Ordering: &ordering.Module{}, IM: &im.Module{}, BizCalendar: &bizcalendar.Store{}, Payment: &payment.Module{}, Moderation: &moderation.Module{}, Notification: &notification.Module{}, Social: &social.Module{}, Stats: ch.Stats(t), WebOrigin: ch.WebOrigin(t), Images: ch.Images(t), ClosingOrders: struct{ httpseller.ClosingOrders }{}, DashboardOrders: noDashboardOrders{},

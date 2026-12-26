@@ -150,3 +150,5 @@ func TestChangedProfileFieldsNamesOnlyTheFieldsThatDiffer(t *testing.T) {
 		t.Fatalf("changed = %v", got)
 	}
 }
+
+func ptrTo(s string) *string { return &s }

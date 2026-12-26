@@ -332,6 +332,7 @@ func buildServeApp(ctx context.Context, options appOptions) (*ServeApp, error) {
 		Review:                shared.Review,
 		IM:                    shared.IM,
 		CRM:                   shared.CRM,
+		Prospect:              shared.Prospect,
 		Coupon:                shared.Coupon,
 		Cart:                  shared.Cart,
 		Ordering:              shared.Ordering,

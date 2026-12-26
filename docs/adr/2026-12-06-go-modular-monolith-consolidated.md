@@ -69,6 +69,7 @@
 | `procurement` | AI 採購（RFQ 與賣家報價；不含已刪的站外供應商入口） |
 | `assistant` | AI 買家助理 |
 | `imageai` | AI 修圖、配額與風格管理 |
+| `prospect` | 潛在賣家名單（營運後台）；依賴 `seller`、`media` |
 | `notification` | 站內／email／推播通知（顯式訂閱發布方事件） |
 
 - **已裁切或合併而不建的模組**：`pricebook`（`2026-10-27-general-ecommerce-scope-cut.md` D1 刪除）、`productimport`（同 ADR 2026-11-15 修訂刪除）、`fulfillment`（`2026-11-15-fulfillment-seller-managed-shipping.md` 修訂：運費設定歸 `seller`、出貨記錄歸 `ordering`）、`agent`（`2026-11-19-ai-service-monolith-scope.md` 拆為 `procurement`、`assistant`、`imageai` 且刪供應商入口）；定期配送設計書 67 已刪除；`invoice` 退場、`aftersales` 併入 `ordering`（`2026-12-16-invoice-retirement-and-aftersales-in-ordering.md`）、`finance` 隨物流財務刪除。

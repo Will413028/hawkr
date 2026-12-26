@@ -1,12 +1,17 @@
 //go:build integration
 
-package seller_test
+package prospect_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
-	"io/fs"
+	goimage "image"
+	"image/png"
+	"io"
+	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,13 +23,153 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/media/mediatest"
+	. "github.com/Will413028/hawkr/backend/internal/modules/prospect"
+	"github.com/Will413028/hawkr/backend/internal/modules/prospect/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
-	"github.com/Will413028/hawkr/backend/internal/platform/events"
+	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
+	"github.com/Will413028/hawkr/backend/internal/platform/db"
+	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
+	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
+	"github.com/Will413028/hawkr/backend/internal/platform/migrate"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
+	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
+
+var pg *testdb.Server
+
+func TestMain(m *testing.M) { testdb.Main(m, &pg) }
+
+type fixture struct {
+	db      *db.DB
+	module  *Module
+	sellers *seller.Module
+	media   *media.Module
+	now     time.Time
+}
+
+func setup(t *testing.T) *fixture {
+	t.Helper()
+	d := pg.NewDB(t, testdb.Jobs(), testdb.Migrations(
+		migrate.Module{Name: inbox.Schema, Dir: inbox.Migrations()}, sellerfixture.IdentityMigration(), sellerfixture.PaymentMigration(), sellerfixture.MediaMigration(),
+		migrate.Module{Name: preservation.Schema, Dir: preservation.Migrations()}, migrate.Module{Name: adminaudit.Schema, Dir: adminaudit.Migrations()},
+		migrate.Module{Name: bizcalendar.Schema, Dir: bizcalendar.Migrations()}, migrate.Module{Name: contentmatch.Schema, Dir: contentmatch.Migrations()},
+		sellerfixture.BuyerMigration(), migrate.Module{Name: "seller", Dir: seller.Migrations()}, migrate.Module{Name: "prospect", Dir: Migrations()},
+	))
+	f := &fixture{db: d, now: time.Date(2026, 10, 1, 4, 0, 0, 0, time.UTC)}
+	clock := func() time.Time { return f.now }
+	sellers, err := sellerfixture.NewModule(d, clock)
+	must(t, err)
+	ring, err := media.ParseKeyring("k1:" + base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	must(t, err)
+	f.sellers = sellers
+	f.media = media.New(media.Deps{
+		DB: d, Jobs: jobs.NewDiscard(), Store: mediatest.NewMemoryStore().ObjectStore(), Keyring: ring, NewID: uuid.NewV7,
+		Now: clock, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	f.module = New(Deps{DB: d, Stores: f.sellers, Media: f.media, Now: clock})
+	return f
+}
+
+type failingRetire struct {
+	Media
+	err error
+}
+
+func (m failingRetire) MarkDeleted(context.Context, []uuid.UUID) error { return m.err }
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func (f *fixture) count(t *testing.T, query string, args ...any) int64 {
+	t.Helper()
+	var n int64
+	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), query, args...).Scan(&n))
+	return n
+}
+
+func (f *fixture) open(t *testing.T) (int64, seller.Store) {
+	t.Helper()
+	ctx := context.Background()
+	var accountID int64
+	for range 3 {
+		must(t, f.db.Conn(ctx).QueryRow(ctx, "INSERT INTO identity.accounts (self_entered_email) VALUES ('seller@example.com') RETURNING id").Scan(&accountID))
+	}
+	s, err := f.sellers.Apply(ctx, validApply(accountID))
+	must(t, err)
+	return accountID, s
+}
+
+func validApply(accountID int64) seller.ApplyInput {
+	return seller.ApplyInput{
+		AccountID: accountID, StoreName: " 範例小農 ", ContactPhone: "+886 912-345-678",
+		Address: &postaladdr.Address{RegionCode: "TW", AdministrativeArea: "63000", Locality: "63000050", Lines: []string{"測試路一號"}}, AcceptedAgreements: seller.CurrentApplyAcceptances(),
+	}
+}
+
+func (f *fixture) insertApplication(t *testing.T, storeID int64, taxID, status string) {
+	t.Helper()
+	_, err := f.db.Conn(context.Background()).Exec(context.Background(), `INSERT INTO seller.kyc_applications (application_id, store_id, status, submission_seq, seller_type, company_name, tax_id, created_at, updated_at)
+		VALUES (gen_random_uuid(), $1, $2::text, CASE WHEN $2::text IN ('DRAFT', 'CANCELLED') THEN 0 ELSE 1 END, 'COMPANY', '測試公司', $3, $4, $4)`, storeID, status, taxID, f.now)
+	must(t, err)
+}
+
+func (f *fixture) assetIDOfToken(t *testing.T, token string) uuid.UUID {
+	t.Helper()
+	var assetID uuid.UUID
+	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT asset_id FROM media.staged_uploads WHERE token_hash = sha256($1::bytea)", token).Scan(&assetID))
+	return assetID
+}
+
+func (f *fixture) stagePublic(t *testing.T, uploader media.Uploader) (string, uuid.UUID) {
+	t.Helper()
+	var body bytes.Buffer
+	must(t, png.Encode(&body, goimage.NewNRGBA(goimage.Rect(0, 0, 4, 4))))
+	put, err := f.media.PutPublic(context.Background(), uploader, bytes.NewReader(body.Bytes()))
+	must(t, err)
+	return put.Token, f.assetIDOfToken(t, put.Token)
+}
+
+func (f *fixture) stageSecure(t *testing.T, uploader media.Uploader, data []byte) (string, uuid.UUID) {
+	t.Helper()
+	put, err := f.media.PutSecure(context.Background(), uploader, bytes.NewReader(data), int64(len(data)))
+	must(t, err)
+	return put.Token, f.assetIDOfToken(t, put.Token)
+}
+
+func evidencePDF(name string) []byte { return []byte("%PDF-1.4 " + name) }
+
+func (f *fixture) assetState(t *testing.T, assetID uuid.UUID) string {
+	t.Helper()
+	st, err := media.AssetStateOf(context.Background(), f.db, assetID)
+	must(t, err)
+	return string(st)
+}
+
+func (f *fixture) wantAsset(t *testing.T, assetID uuid.UUID, want string) {
+	t.Helper()
+	if got := f.assetState(t, assetID); got != want {
+		t.Fatalf("資產 %s state=%s，預期 %s", assetID, got, want)
+	}
+}
+
+func (f *fixture) objectKey(t *testing.T, assetID uuid.UUID) string {
+	t.Helper()
+	var key string
+	must(t, f.db.Conn(context.Background()).QueryRow(context.Background(), "SELECT object_key FROM media.assets WHERE id=$1", assetID).Scan(&key))
+	return key
+}
 
 const prospectAdmin = int64(9001)
 
@@ -77,7 +222,7 @@ func contactsOf(p Prospect) []string {
 func (f *fixture) matchKeys(t *testing.T, id int64) []string {
 	t.Helper()
 	ctx := context.Background()
-	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT match_key FROM seller.prospect_contacts WHERE prospect_id = $1 AND match_key IS NOT NULL ORDER BY match_key", id)
+	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT match_key FROM prospect.prospect_contacts WHERE prospect_id = $1 AND match_key IS NOT NULL ORDER BY match_key", id)
 	must(t, err)
 	defer rows.Close()
 	var keys []string
@@ -124,7 +269,7 @@ func (f *fixture) restore(t *testing.T, id int64, confirmed ...int64) (Prospect,
 func (f *fixture) distinctPairs(t *testing.T) [][2]int64 {
 	t.Helper()
 	ctx := context.Background()
-	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT low_prospect_id, high_prospect_id FROM seller.prospect_distinct_pairs ORDER BY 1, 2")
+	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT low_prospect_id, high_prospect_id FROM prospect.prospect_distinct_pairs ORDER BY 1, 2")
 	must(t, err)
 	defer rows.Close()
 	var out [][2]int64
@@ -163,7 +308,7 @@ func (f *fixture) duplicatePairs(t *testing.T) [][2]int64 {
 func (f *fixture) insertContact(t *testing.T, prospectID int64, kind, value, matchKey string, primary bool) {
 	t.Helper()
 	ctx := context.Background()
-	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.prospect_contacts (prospect_id, kind, value, match_key, is_primary) VALUES ($1, $2, $3, NULLIF($4, ''), $5)`, prospectID, kind, value, matchKey, primary)
+	_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO prospect.prospect_contacts (prospect_id, kind, value, match_key, is_primary) VALUES ($1, $2, $3, NULLIF($4, ''), $5)`, prospectID, kind, value, matchKey, primary)
 	must(t, err)
 }
 
@@ -196,7 +341,7 @@ func wantMatchFound(t *testing.T, err error, ids ...int64) {
 }
 
 func (f *fixture) prospectCount(t *testing.T) int64 {
-	return f.count(t, "SELECT count(*) FROM seller.prospects")
+	return f.count(t, "SELECT count(*) FROM prospect.prospects")
 }
 
 func TestCreateProspectNormalizesKeysAndStoresDisplayValues(t *testing.T) {
@@ -266,7 +411,7 @@ func TestTaxIDIsUniqueAmongLiveProspects(t *testing.T) {
 	first := f.newProspect(t, "甲", func(in *CreateProspectInput) { in.Fields.TaxID = text("12345678") })
 	_, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "乙", VendorType: VendorBusiness, TaxID: text("12345678")}})
 	wantKind(t, err, apperr.KindAlreadyExists)
-	_, err = f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.prospects (display_name, vendor_type, tax_id, created_at, updated_at) VALUES ('丙', 'BUSINESS', '12345678', now(), now())`)
+	_, err = f.db.Conn(ctx).Exec(ctx, `INSERT INTO prospect.prospects (display_name, vendor_type, tax_id, created_at, updated_at) VALUES ('丙', 'BUSINESS', '12345678', now(), now())`)
 	wantUniqueViolation(t, err, "prospects_tax_id")
 	if _, err := f.module.CreateProspect(ctx, CreateProspectInput{AdminID: prospectAdmin, Fields: ProspectFields{DisplayName: "丁", VendorType: VendorBusiness, TaxID: text("1234567")}}); apperr.KindOf(err) != apperr.KindInvalidInput {
 		t.Fatalf("bad format: %v", err)
@@ -309,7 +454,7 @@ func TestSharedContactKeyNeedsConfirmationThenIsRemembered(t *testing.T) {
 		t.Fatalf("pairs=%v", got)
 	}
 	var admin int64
-	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT confirmed_by_admin_id FROM seller.prospect_distinct_pairs").Scan(&admin))
+	must(t, f.db.Conn(ctx).QueryRow(ctx, "SELECT confirmed_by_admin_id FROM prospect.prospect_distinct_pairs").Scan(&admin))
 	if admin != prospectAdmin {
 		t.Fatalf("confirmed by %d", admin)
 	}
@@ -368,7 +513,7 @@ func TestDuplicatesAreUnresolvedPairsBySameNameOrSharedKey(t *testing.T) {
 	}
 	f.archive(t, h.ID)
 	f.archive(t, i.ID)
-	_, err = f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.prospect_distinct_pairs VALUES ($1, $2, $3, now())", a.ID, b.ID, prospectAdmin)
+	_, err = f.db.Conn(ctx).Exec(ctx, "INSERT INTO prospect.prospect_distinct_pairs VALUES ($1, $2, $3, now())", a.ID, b.ID, prospectAdmin)
 	must(t, err)
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: e.ID, ExpectedVersion: e.Version, AdminID: prospectAdmin, Contacts: &[]ContactPoint{{Kind: ContactEmail, Value: "shared@example.com", Primary: true}, {Kind: ContactPhone, Value: "02-1111-2222", Primary: true}}})
 	wantMatchFound(t, err, g.ID)
@@ -580,7 +725,7 @@ func TestMergeUnionsContactsAndRepointsDistinctPairs(t *testing.T) {
 	other := f.newProspect(t, "旁人", nil)
 	third := f.newProspect(t, "第三人", nil)
 	for _, pair := range [][2]int64{{winner.ID, other.ID}, {loser.ID, other.ID}, {loser.ID, third.ID}} {
-		_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO seller.prospect_distinct_pairs VALUES (LEAST($1::bigint, $2), GREATEST($1::bigint, $2), $3, now())", pair[0], pair[1], prospectAdmin)
+		_, err := f.db.Conn(ctx).Exec(ctx, "INSERT INTO prospect.prospect_distinct_pairs VALUES (LEAST($1::bigint, $2), GREATEST($1::bigint, $2), $3, now())", pair[0], pair[1], prospectAdmin)
 		must(t, err)
 	}
 	merged := f.merge(t, winner.ID, loser.ID)
@@ -634,7 +779,7 @@ func TestMergeKeepsExactlyOnePrimaryPerKind(t *testing.T) {
 	if got := contactsOf(merged); !slices.Equal(got, want) {
 		t.Fatalf("contacts=%v, want %v", got, want)
 	}
-	if n := f.count(t, `SELECT count(*) FROM (SELECT prospect_id, kind FROM seller.prospect_contacts GROUP BY 1, 2 HAVING count(*) FILTER (WHERE is_primary) <> 1) x`); n != 0 {
+	if n := f.count(t, `SELECT count(*) FROM (SELECT prospect_id, kind FROM prospect.prospect_contacts GROUP BY 1, 2 HAVING count(*) FILTER (WHERE is_primary) <> 1) x`); n != 0 {
 		t.Fatalf("%d (prospect, kind) groups without exactly one primary", n)
 	}
 }
@@ -643,8 +788,6 @@ func TestStaleVersionsRejectMergeConvertAndArchiveWithoutWriting(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	merged := record[ProspectMerged](f)
-	archived := record[ProspectArchived](f)
 	winner := f.newProspect(t, "贏家", withContact("w@example.com", "", "", ""))
 	loser := f.newProspect(t, "輸家", withContact("l@example.com", "", "", ""))
 	_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: loser.ID, ExpectedVersion: loser.Version, AdminID: prospectAdmin, Region: ptr("花蓮")})
@@ -673,13 +816,7 @@ func TestStaleVersionsRejectMergeConvertAndArchiveWithoutWriting(t *testing.T) {
 		!slices.Equal(contactsOf(w), []string{"EMAIL:w@example.com*"}) || !slices.Equal(contactsOf(l), []string{"EMAIL:l@example.com*"}) {
 		t.Fatalf("a stale request wrote something: winner=%+v loser=%+v", w, l)
 	}
-	if len(merged.all()) != 0 || len(archived.all()) != 0 {
-		t.Fatalf("events: merged=%+v archived=%+v", merged.all(), archived.all())
-	}
 	f.merge(t, winner.ID, loser.ID)
-	if len(merged.all()) != 1 {
-		t.Fatalf("merged=%+v", merged.all())
-	}
 }
 
 func TestConcurrentProspectUpdatesConflict(t *testing.T) {
@@ -955,7 +1092,7 @@ func TestConvertProspectToStore(t *testing.T) {
 	wantKind(t, err, apperr.KindAlreadyExists)
 	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: q.ID, StoreID: s.StoreID + 9999, AdminID: prospectAdmin, ExpectedVersion: q.Version})
 	wantKind(t, err, apperr.KindNotFound)
-	_, err = sellerfixture.Close(ctx, f.db, f.module, accountID)
+	_, err = sellerfixture.Close(ctx, f.db, f.sellers, accountID)
 	must(t, err)
 	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: q.ID, StoreID: s.StoreID, AdminID: prospectAdmin, ExpectedVersion: q.Version})
 	wantKind(t, err, apperr.KindNotFound)
@@ -993,16 +1130,12 @@ func TestTaxIDMatchesAreKeyedByStoreID(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	insertApplication := func(storeID int64, taxID string, status string) {
-		_, err := f.db.Conn(ctx).Exec(ctx, `INSERT INTO seller.kyc_applications (application_id, store_id, status, submission_seq, seller_type, company_name, tax_id, created_at, updated_at)
-			VALUES (gen_random_uuid(), $1, $2::text, CASE WHEN $2::text IN ('DRAFT', 'CANCELLED') THEN 0 ELSE 1 END, 'COMPANY', '測試公司', $3, $4, $4)`, storeID, status, taxID, f.now)
-		must(t, err)
-	}
+	insertApplication := func(storeID int64, taxID string, status string) { f.insertApplication(t, storeID, taxID, status) }
 	accountID, oldStint := f.open(t)
 	insertApplication(oldStint.StoreID, "55555555", "DRAFT")
-	_, err := sellerfixture.Close(ctx, f.db, f.module, accountID)
+	_, err := sellerfixture.Close(ctx, f.db, f.sellers, accountID)
 	must(t, err)
-	newStint, err := f.module.Apply(ctx, validApply(accountID))
+	newStint, err := f.sellers.Apply(ctx, validApply(accountID))
 	must(t, err)
 	insertApplication(newStint.StoreID, "66666666", "DRAFT")
 	_, third := f.open(t)
@@ -1025,8 +1158,8 @@ func TestTaxIDMatchesAreKeyedByStoreID(t *testing.T) {
 	for i, want := range []struct {
 		prospect Prospect
 		store    int64
-		status   KYCStatus
-	}{{newOne, newStint.StoreID, KYCStatusDraft}, {thirdOne, third.StoreID, KYCStatusCancelled}} {
+		status   seller.KYCStatus
+	}{{newOne, newStint.StoreID, seller.KYCStatusDraft}, {thirdOne, third.StoreID, seller.KYCStatusCancelled}} {
 		if all[i].Prospect.ID != want.prospect.ID || all[i].StoreID != want.store || all[i].KYCStatus != want.status || *all[i].CompanyName != "測試公司" {
 			t.Fatalf("match %d=%+v, want prospect %d store %d", i, all[i], want.prospect.ID, want.store)
 		}
@@ -1069,204 +1202,144 @@ func TestTaxIDMatchesExcludeStoresClaimedByAnotherProspect(t *testing.T) {
 	}
 }
 
-func searchIDs(t *testing.T, f *fixture, in ProspectSearchInput) []int64 {
-	t.Helper()
-	hits, err := f.module.SearchProspects(context.Background(), in)
-	must(t, err)
-	ids := make([]int64, 0, len(hits))
-	for _, h := range hits {
-		ids = append(ids, h.Prospect.ID)
-	}
-	slices.Sort(ids)
-	return ids
-}
-
-func TestSearchProspectsSemantics(t *testing.T) {
+func TestArchiveIsANoOpOnAnArchivedProspectAndWorksAgainAfterRestore(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	mango := f.newProspect(t, "芒果園", func(in *CreateProspectInput) {
-		in.Fields.Category, in.Fields.Region, in.Fields.ProductSummary = text("水果"), text("台南東山"), text("愛文芒果")
-		in.CategoryIDs = []string{"fruit.mango"}
-	})
-	tea := f.newProspect(t, "茶行", func(in *CreateProspectInput) {
-		in.Fields.Category, in.Fields.Region, in.Fields.Positioning = text("茶葉"), text("嘉義竹崎"), text("高山茶")
-	})
-	egg := f.newProspect(t, "蛋場", func(in *CreateProspectInput) {
-		in.Fields.Category, in.Fields.ResearchSummary = text("雞肉／蛋品"), text("100% 放牧")
-		in.CategoryIDs = []string{"egg"}
-	})
-	archived := f.newProspect(t, "封存的芒果", func(in *CreateProspectInput) { in.Fields.Category = text("水果") })
-	_, err := f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: archived.ID, AdminID: prospectAdmin, ExpectedVersion: archived.Version})
+	a := f.newProspect(t, "甲", nil)
+	got, err := f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: a.ID, AdminID: prospectAdmin, ExpectedVersion: a.Version})
 	must(t, err)
-	_, s := f.open(t)
-	conv := f.newProspect(t, "已入駐的芒果", func(in *CreateProspectInput) { in.Fields.Category = text("水果") })
-	_, err = f.module.ConvertProspect(ctx, ConvertProspectInput{ProspectID: conv.ID, StoreID: s.StoreID, AdminID: prospectAdmin, ExpectedVersion: conv.Version})
+	again, err := f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: a.ID, AdminID: prospectAdmin, ExpectedVersion: got.Version})
 	must(t, err)
+	restored, err := f.restore(t, a.ID)
+	must(t, err)
+	if got.Status != ProspectStatusArchived || again.Version != got.Version {
+		t.Fatalf("got=%+v again=%+v", got, again)
+	}
+	second, err := f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: a.ID, AdminID: prospectAdmin, ExpectedVersion: restored.Version})
+	must(t, err)
+	if second.Status != ProspectStatusArchived || second.Version != restored.Version+1 {
+		t.Fatalf("second=%+v", second)
+	}
+}
 
-	for name, tt := range map[string]struct {
-		in   ProspectSearchInput
-		want []int64
+func TestArchiveAndMergeRollBackWhenTheImagesCannotBeRetired(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	withLogo := func(name string) Prospect {
+		p := f.newProspect(t, name, nil)
+		token, _ := f.stageProspectImage(t)
+		p, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, Logo: &ProspectImageUpload{StagedToken: token}})
+		must(t, err)
+		return p
+	}
+	archived, loser, winner := withLogo("封存"), withLogo("輸家"), f.newProspect(t, "贏家", nil)
+	reject := errors.New("reject")
+	failing := NewForTest(Ports{DB: f.db, Stores: f.sellers, Media: failingRetire{f.media, reject}, Now: func() time.Time { return f.now }})
+	if _, err := failing.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: archived.ID, AdminID: prospectAdmin, ExpectedVersion: archived.Version}); !errors.Is(err, reject) {
+		t.Fatalf("archive err=%v", err)
+	}
+	if got := f.prospectRow(t, archived.ID); got.Status != ProspectStatusActive || got.Version != archived.Version || got.LogoKey == nil {
+		t.Fatalf("archive survived the rollback: %+v", got)
+	}
+	if _, err := failing.MergeProspects(ctx, f.mergeInput(t, winner.ID, loser.ID)); !errors.Is(err, reject) {
+		t.Fatalf("merge err=%v", err)
+	}
+	if got := f.prospectRow(t, loser.ID); got.Status != ProspectStatusActive || got.MergedInto != nil {
+		t.Fatalf("merge survived the rollback: %+v", got)
+	}
+	if got := f.prospectRow(t, winner.ID); got.Version != winner.Version {
+		t.Fatalf("winner changed: %+v", got)
+	}
+}
+
+func TestTaxIDMatchesPageAcrossBatchesAndTheScanLimit(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	ctx := context.Background()
+	type pair struct{ prospect, store int64 }
+	var want []pair
+	for i := range 9 {
+		taxID := fmt.Sprintf("3000000%d", i)
+		p := f.newProspect(t, "業者"+strconv.Itoa(i), func(in *CreateProspectInput) { in.Fields.TaxID = text(taxID) })
+		stores := 0
+		switch i {
+		case 0, 7:
+			stores = 1
+		case 8:
+			stores = 3
+		}
+		for range stores {
+			_, s := f.open(t)
+			f.insertApplication(t, s.StoreID, taxID, "DRAFT")
+			want = append(want, pair{p.ID, s.StoreID})
+		}
+	}
+	for name, c := range map[string]struct {
+		batch, limit int32
+		size         int32
+		emptyPages   bool
 	}{
-		"沒有條件是全部 ACTIVE":     {ProspectSearchInput{}, []int64{mango.ID, tea.ID, egg.ID}},
-		"分類部分比對":             {ProspectSearchInput{Category: "水"}, []int64{mango.ID}},
-		"地區泛稱比對細粒度的值":        {ProspectSearchInput{Region: "台南"}, []int64{mango.ID}},
-		"加權 OR：分類對、地區不對仍然入選": {ProspectSearchInput{Category: "水果", Region: "嘉義"}, []int64{mango.ID, tea.ID}},
-		"關鍵字比對三段文字":          {ProspectSearchInput{Keywords: "高山"}, []int64{tea.ID}},
-		"分類樹 ID 走子表":         {ProspectSearchInput{CategoryIDs: []string{"egg", "nothing"}}, []int64{egg.ID}},
-		"分類、關鍵字、分類樹是 OR":     {ProspectSearchInput{Keywords: "芒果", CategoryIDs: []string{"egg"}}, []int64{mango.ID, egg.ID}},
-		"% 不是萬用字元":           {ProspectSearchInput{Keywords: "%"}, []int64{egg.ID}},
-		"_ 不是萬用字元":           {ProspectSearchInput{Keywords: "_"}, nil},
-		"空白的條件等於沒填":          {ProspectSearchInput{Category: "  ", CategoryIDs: []string{" "}}, []int64{mango.ID, tea.ID, egg.ID}},
-		"沒有命中":               {ProspectSearchInput{Category: "不存在"}, nil},
+		"一批只有一筆":        {1, 100, 50, false},
+		"頁小於同一業者的店數":    {2, 100, 2, false},
+		"掃描上限落在沒有配對的區段": {2, 3, 2, true},
+		"掃描上限等於批次":      {2, 2, 1, true},
+		"上限剛好是名單數":      {4, 9, 50, false},
 	} {
-		got := searchIDs(t, f, tt.in)
-		if !slices.Equal(got, tt.want) && (len(got) != 0 || len(tt.want) != 0) {
-			t.Errorf("%s: got %v, want %v", name, got, tt.want)
+		f.module.SetTaxIDScan(c.batch, c.limit)
+		var got []pair
+		var after *TaxIDMatchCursor
+		empty := false
+		for range 50 {
+			page, err := f.module.ProspectTaxIDMatches(ctx, c.size, after)
+			must(t, err)
+			if len(page.Items) > int(c.size) {
+				t.Fatalf("%s: page=%d", name, len(page.Items))
+			}
+			empty = empty || (len(page.Items) == 0 && page.Next != nil)
+			for _, m := range page.Items {
+				got = append(got, pair{m.Prospect.ID, m.StoreID})
+			}
+			if after = page.Next; after == nil {
+				break
+			}
+		}
+		if after != nil || !slices.Equal(got, want) || empty != c.emptyPages {
+			t.Fatalf("%s: got=%v want=%v empty=%v next=%+v", name, got, want, empty, after)
 		}
 	}
-	hits, err := f.module.SearchProspects(ctx, ProspectSearchInput{Category: "水果", Region: "嘉義", Keywords: "芒果", CategoryIDs: []string{"fruit.mango"}})
-	must(t, err)
-	for _, h := range hits {
-		switch h.Prospect.ID {
-		case mango.ID:
-			if !h.HitCategory || h.HitRegion || !h.HitKeywords || !h.HitCategoryIDs {
-				t.Errorf("mango hits=%+v", h)
-			}
-		case tea.ID:
-			if h.HitCategory || !h.HitRegion || h.HitKeywords || h.HitCategoryIDs {
-				t.Errorf("tea hits=%+v", h)
-			}
-		}
-	}
-	hits, err = f.module.SearchProspects(ctx, ProspectSearchInput{Limit: 2})
-	must(t, err)
-	if len(hits) != 2 {
-		t.Fatalf("limit 2 returned %d", len(hits))
-	}
-	if _, err := f.module.SearchProspects(ctx, ProspectSearchInput{Limit: -1}); apperr.KindOf(err) != apperr.KindInvalidInput {
-		t.Fatalf("negative limit: %v", err)
-	}
 }
 
-func TestSearchProspectsReturnsThePrimaryWebsite(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	with := f.newProspect(t, "有網站", func(in *CreateProspectInput) {
-		in.Contacts = []ContactPoint{{Kind: ContactWebsite, Value: "https://a.example.com", Primary: false}, {Kind: ContactWebsite, Value: "https://main.example.com", Primary: true}, {Kind: ContactEmail, Value: "x@example.com", Primary: true}}
-		in.Fields.Category = text("水果")
-	})
-	without := f.newProspect(t, "沒網站", withContact("y@example.com", "", "", "https://www.facebook.com/y"))
-	hits, err := f.module.SearchProspects(context.Background(), ProspectSearchInput{})
-	must(t, err)
-	got := map[int64]*string{}
-	for _, h := range hits {
-		got[h.Prospect.ID] = h.Website
-	}
-	if len(got) != 2 || got[with.ID] == nil || *got[with.ID] != "https://main.example.com" || got[without.ID] != nil {
-		t.Fatalf("websites=%v", got)
-	}
-}
-
-func TestProspectContactForVendorPortal(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	with := f.newProspect(t, "有 email", withContact("Vendor@Example.com", "", "", ""))
-	without := f.newProspect(t, "沒有 email", withContact("", "02-1234-5678", "", ""))
-	c, err := f.module.ProspectContact(ctx, with.ID)
-	must(t, err)
-	if c.ProspectID != with.ID || c.DisplayName != "有 email" || c.Email == nil || *c.Email != "Vendor@Example.com" || c.Status != ProspectStatusActive {
-		t.Fatalf("contact=%+v", c)
-	}
-	c, err = f.module.ProspectContact(ctx, without.ID)
-	must(t, err)
-	if c.Email != nil {
-		t.Fatalf("contact=%+v", c)
-	}
-	_, err = f.module.ProspectContact(ctx, without.ID+999)
-	wantKind(t, err, apperr.KindNotFound)
-	_, err = f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: with.ID, AdminID: prospectAdmin, ExpectedVersion: with.Version})
-	must(t, err)
-	c, err = f.module.ProspectContact(ctx, with.ID)
-	must(t, err)
-	if c.Status != ProspectStatusArchived {
-		t.Fatalf("封存的業者 status = %s", c.Status)
-	}
-}
-
-func TestProspectContactReturnsThePrimaryEmail(t *testing.T) {
+func TestProspectReturnsTheMarkedPrimaryContactAsEntered(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
 	p := f.newProspect(t, "多個 email", func(in *CreateProspectInput) {
 		in.Contacts = []ContactPoint{{Kind: ContactEmail, Value: "a@example.com", Primary: false}, {Kind: ContactEmail, Value: "Main@Example.com", Primary: true}, {Kind: ContactEmail, Value: "z@example.com", Primary: false}}
 	})
-	c, err := f.module.ProspectContact(ctx, p.ID)
-	must(t, err)
-	if c.Email == nil || *c.Email != "Main@Example.com" {
-		t.Fatalf("contact=%+v", c)
+	wantPrimary := func(want string) {
+		t.Helper()
+		got, err := f.module.Prospect(ctx, p.ID)
+		must(t, err)
+		var primary []string
+		for _, c := range got.Contacts {
+			if c.Primary {
+				primary = append(primary, c.Value)
+			}
+		}
+		if !slices.Equal(primary, []string{want}) || got.Contacts[0].Value != want {
+			t.Fatalf("contacts=%+v", got.Contacts)
+		}
 	}
-	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, Contacts: &[]ContactPoint{
+	wantPrimary("Main@Example.com")
+	_, err := f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: p.ID, ExpectedVersion: p.Version, AdminID: prospectAdmin, Contacts: &[]ContactPoint{
 		{Kind: ContactEmail, Value: "a@example.com", Primary: false}, {Kind: ContactEmail, Value: "Main@Example.com", Primary: false}, {Kind: ContactEmail, Value: "z@example.com", Primary: true},
 	}})
 	must(t, err)
-	if c, err = f.module.ProspectContact(ctx, p.ID); err != nil || c.Email == nil || *c.Email != "z@example.com" {
-		t.Fatalf("contact=%+v err=%v", c, err)
-	}
-}
-
-func TestProspectContactInTransactionBlocksArchiveUntilCommit(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	p := f.newProspect(t, "被鎖住", withContact("a@example.com", "", "", ""))
-	other := f.newProspect(t, "合併的對象", nil)
-	readActive := make(chan struct{})
-	release := make(chan struct{})
-	committed := make(chan struct{})
-	go func() {
-		defer close(committed)
-		err := f.db.InTx(ctx, func(ctx context.Context) error {
-			c, err := f.module.ProspectContact(ctx, p.ID)
-			if err != nil || c.Status != ProspectStatusActive {
-				t.Errorf("contact=%+v err=%v", c, err)
-			}
-			close(readActive)
-			<-release
-			return nil
-		})
-		if err != nil {
-			t.Error(err)
-		}
-	}()
-	<-readActive
-	archived := make(chan error, 2)
-	go func() {
-		_, err := f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: p.ID, AdminID: prospectAdmin, ExpectedVersion: p.Version})
-		archived <- err
-	}()
-	go func() {
-		_, err := f.module.MergeProspects(ctx, MergeProspectsInput{WinnerID: other.ID, LoserID: p.ID, AdminID: prospectAdmin, WinnerVersion: other.Version, LoserVersion: p.Version})
-		archived <- err
-	}()
-	select {
-	case err := <-archived:
-		t.Fatalf("共享鎖之下封存或合併不該完成：%v", err)
-	case <-time.After(500 * time.Millisecond):
-	}
-	close(release)
-	<-committed
-	for range 2 {
-		if err := <-archived; err != nil {
-			t.Logf("放行後的結果：%v", err)
-		}
-	}
-	c, err := f.module.ProspectContact(ctx, p.ID)
-	must(t, err)
-	if c.Status != ProspectStatusArchived {
-		t.Fatalf("status = %s", c.Status)
-	}
+	wantPrimary("z@example.com")
+	_, err = f.module.Prospect(ctx, p.ID+999)
+	wantKind(t, err, apperr.KindNotFound)
 }
 
 func TestListProspectsFiltersAndPaginates(t *testing.T) {
@@ -1329,80 +1402,6 @@ func TestListProspectsFiltersAndPaginates(t *testing.T) {
 	}
 }
 
-func TestArchiveProspectPublishesInTheTransactionOnlyOnTheTransition(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	archived, merged := record[ProspectArchived](f), record[ProspectMerged](f)
-	a := f.newProspect(t, "甲", nil)
-	got, err := f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: a.ID, AdminID: prospectAdmin, ExpectedVersion: a.Version})
-	must(t, err)
-	if evs := archived.all(); len(evs) != 1 || evs[0].ProspectID != a.ID || !evs[0].OccurredAt.Equal(f.now) || evs[0].EventID == (uuid.UUID{}) {
-		t.Fatalf("archived=%+v", evs)
-	}
-	_, err = f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: a.ID, AdminID: prospectAdmin, ExpectedVersion: got.Version})
-	must(t, err)
-	restored, err := f.restore(t, a.ID)
-	must(t, err)
-	if len(archived.all()) != 1 || len(merged.all()) != 0 || got.Status != ProspectStatusArchived {
-		t.Fatalf("archived=%+v merged=%+v", archived.all(), merged.all())
-	}
-	_, err = f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: a.ID, AdminID: prospectAdmin, ExpectedVersion: restored.Version})
-	must(t, err)
-	if len(archived.all()) != 2 {
-		t.Fatalf("archived=%+v", archived.all())
-	}
-}
-
-func TestArchiveProspectEventFailureRollsBackTheArchive(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	events.Subscribe(f.bus, func(context.Context, ProspectArchived) error { return errors.New("reject") })
-	a := f.newProspect(t, "甲", nil)
-	if _, err := f.module.ArchiveProspect(context.Background(), ArchiveProspectInput{ProspectID: a.ID, AdminID: prospectAdmin, ExpectedVersion: a.Version}); err == nil {
-		t.Fatal("event failure lost")
-	}
-	if got := f.prospectRow(t, a.ID); got.Status != ProspectStatusActive || got.Version != a.Version {
-		t.Fatalf("archive survived the rollback: %+v", got)
-	}
-	if n := f.count(t, "SELECT count(*) FROM seller.prospects WHERE prospect_id = $1 AND status = 'ARCHIVED'", a.ID); n != 0 {
-		t.Fatalf("archived rows=%d", n)
-	}
-}
-
-func TestMergeProspectsPublishesOnlyProspectMerged(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	ctx := context.Background()
-	archived, merged := record[ProspectArchived](f), record[ProspectMerged](f)
-	winner, loser := f.newProspect(t, "贏家", nil), f.newProspect(t, "輸家", nil)
-	_, err := f.module.MergeProspects(ctx, f.mergeInput(t, winner.ID, loser.ID))
-	must(t, err)
-	evs := merged.all()
-	if len(evs) != 1 || evs[0].SourceProspectID != loser.ID || evs[0].TargetProspectID != winner.ID || !evs[0].OccurredAt.Equal(f.now) || evs[0].EventID == (uuid.UUID{}) {
-		t.Fatalf("merged=%+v", evs)
-	}
-	if len(archived.all()) != 0 || f.prospectRow(t, loser.ID).Status != ProspectStatusArchived {
-		t.Fatalf("archived=%+v", archived.all())
-	}
-}
-
-func TestMergeProspectsEventFailureRollsBackTheMerge(t *testing.T) {
-	t.Parallel()
-	f := setup(t)
-	events.Subscribe(f.bus, func(context.Context, ProspectMerged) error { return errors.New("reject") })
-	winner, loser := f.newProspect(t, "贏家", nil), f.newProspect(t, "輸家", nil)
-	if _, err := f.module.MergeProspects(context.Background(), f.mergeInput(t, winner.ID, loser.ID)); err == nil {
-		t.Fatal("event failure lost")
-	}
-	if got := f.prospectRow(t, loser.ID); got.Status != ProspectStatusActive || got.MergedInto != nil {
-		t.Fatalf("merge survived the rollback: %+v", got)
-	}
-	if got := f.prospectRow(t, winner.ID); got.Version != winner.Version {
-		t.Fatalf("winner changed: %+v", got)
-	}
-}
-
 func TestExactlyOnePrimaryContactPerKindIsEnforcedByTheDatabase(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
@@ -1412,149 +1411,32 @@ func TestExactlyOnePrimaryContactPerKindIsEnforcedByTheDatabase(t *testing.T) {
 		_, err := f.db.Conn(ctx).Exec(ctx, query, args...)
 		return err
 	}
-	err := exec(`INSERT INTO seller.prospect_contacts (prospect_id, kind, value, is_primary) VALUES ($1, 'EMAIL', 'b@example.com', true)`, p.ID)
+	err := exec(`INSERT INTO prospect.prospect_contacts (prospect_id, kind, value, is_primary) VALUES ($1, 'EMAIL', 'b@example.com', true)`, p.ID)
 	wantUniqueViolation(t, err, "prospect_contacts_primary")
 	var pgErr *pgconn.PgError
-	err = exec(`INSERT INTO seller.prospect_contacts (prospect_id, kind, value, is_primary) VALUES ($1, 'PHONE', '02-1', false)`, p.ID)
+	err = exec(`INSERT INTO prospect.prospect_contacts (prospect_id, kind, value, is_primary) VALUES ($1, 'PHONE', '02-1', false)`, p.ID)
 	if !errors.As(err, &pgErr) || pgErr.ConstraintName != "prospect_contacts_has_primary" {
 		t.Fatalf("a kind with contacts but no primary: %v", err)
 	}
-	must(t, exec(`INSERT INTO seller.prospect_contacts (prospect_id, kind, value, is_primary) VALUES ($1, 'EMAIL', 'b@example.com', false)`, p.ID))
-	err = exec(`DELETE FROM seller.prospect_contacts WHERE prospect_id = $1 AND value = 'a@example.com'`, p.ID)
+	must(t, exec(`INSERT INTO prospect.prospect_contacts (prospect_id, kind, value, is_primary) VALUES ($1, 'EMAIL', 'b@example.com', false)`, p.ID))
+	err = exec(`DELETE FROM prospect.prospect_contacts WHERE prospect_id = $1 AND value = 'a@example.com'`, p.ID)
 	if !errors.As(err, &pgErr) || pgErr.ConstraintName != "prospect_contacts_has_primary" {
 		t.Fatalf("deleting the primary but keeping the others: %v", err)
 	}
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
-		if _, err := f.db.Conn(ctx).Exec(ctx, `UPDATE seller.prospect_contacts SET is_primary = false WHERE prospect_id = $1 AND value = 'a@example.com'`, p.ID); err != nil {
+		if _, err := f.db.Conn(ctx).Exec(ctx, `UPDATE prospect.prospect_contacts SET is_primary = false WHERE prospect_id = $1 AND value = 'a@example.com'`, p.ID); err != nil {
 			return err
 		}
-		_, err := f.db.Conn(ctx).Exec(ctx, `UPDATE seller.prospect_contacts SET is_primary = true WHERE prospect_id = $1 AND value = 'b@example.com'`, p.ID)
+		_, err := f.db.Conn(ctx).Exec(ctx, `UPDATE prospect.prospect_contacts SET is_primary = true WHERE prospect_id = $1 AND value = 'b@example.com'`, p.ID)
 		return err
 	}))
 	if got := contactsOf(f.prospectRow(t, p.ID)); !slices.Equal(got, []string{"EMAIL:a@example.com", "EMAIL:b@example.com*"}) {
 		t.Fatalf("contacts=%v", got)
 	}
 	other := f.newProspect(t, "乙", nil)
-	err = exec(`INSERT INTO seller.prospect_distinct_pairs VALUES ($1, $2, $3, now())`, other.ID, p.ID, prospectAdmin)
+	err = exec(`INSERT INTO prospect.prospect_distinct_pairs VALUES ($1, $2, $3, now())`, other.ID, p.ID, prospectAdmin)
 	if !errors.As(err, &pgErr) || pgErr.ConstraintName != "prospect_distinct_pairs_order_check" {
 		t.Fatalf("a pair with the larger ID first: %v", err)
-	}
-}
-
-func TestProspectContactsMigrationBackfillsExistingProspects(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	d := pg.NewDB(t)
-	files, err := fs.Glob(Migrations(), "*.sql")
-	must(t, err)
-	last := len(files) - 1
-	for last >= 0 && !strings.HasSuffix(files[last], "_prospect_contacts.sql") {
-		last--
-	}
-	if last < 1 {
-		t.Fatalf("migrations=%v", files)
-	}
-	exec := func(sql string, args ...any) {
-		t.Helper()
-		_, err := d.Pool().Exec(ctx, sql, args...)
-		must(t, err)
-	}
-	for _, name := range files[:last] {
-		raw, err := fs.ReadFile(Migrations(), name)
-		must(t, err)
-		exec(string(raw))
-	}
-	seed := func(name, status string, email, phone, website, social *string, createdBy int64) int64 {
-		t.Helper()
-		var id int64
-		must(t, d.Pool().QueryRow(ctx, `INSERT INTO seller.prospects (display_name, vendor_type, status, public_email, public_phone, public_website, public_social, created_by_account_id, updated_by_account_id, created_at, updated_at)
-			VALUES ($1, 'BUSINESS', $2, $3, $4, $5, $6, $7, $7, now(), now()) RETURNING prospect_id`, name, status, email, phone, website, social, createdBy).Scan(&id))
-		return id
-	}
-	identifier := func(id int64, live bool, kind, value string) {
-		t.Helper()
-		exec(`INSERT INTO seller.prospect_identifiers (prospect_id, live, kind, value_normalized) VALUES ($1, $2, $3, $4)`, id, live, kind, value)
-	}
-	merged := seed("合併過的", "ACTIVE", ptr("Hello@Example.COM"), ptr("+886-2-1234-5678"), ptr("https://www.example.com/shop"), ptr("https://www.threads.com/@dailyfarm"), 7)
-	for _, k := range [][2]string{
-		{"EMAIL", "hello@example.com"}, {"PHONE", "0212345678"}, {"DOMAIN", "example.com"}, {"SOCIAL", "threads:dailyfarm"},
-		{"EMAIL", "l@example.com"}, {"PHONE", "0233334444"}, {"DOMAIN", "loser.tw"}, {"SOCIAL", "facebook:loserpage"}, {"SOCIAL", "line:loserline"},
-	} {
-		identifier(merged, true, k[0], k[1])
-	}
-	archived := seed("封存的", "ARCHIVED", ptr("待確認"), nil, ptr("https://linktr.ee/a"), nil, 8)
-	identifier(archived, false, "DOMAIN", "linktr.ee")
-	onlyExtras := seed("只有合併帶來的", "ACTIVE", nil, nil, nil, nil, 9)
-	identifier(onlyExtras, true, "EMAIL", "z@y.tw")
-	identifier(onlyExtras, true, "EMAIL", "x@y.tw")
-	social := seed("社群網站", "ACTIVE", nil, nil, ptr("https://www.instagram.com/i_honey.tw"), nil, 10)
-	identifier(social, true, "SOCIAL", "instagram:i_honey.tw")
-	empty := seed("沒有聯絡方式", "ACTIVE", nil, nil, nil, nil, 11)
-
-	raw, err := fs.ReadFile(Migrations(), files[last])
-	must(t, err)
-	exec(string(raw))
-
-	rows, err := d.Pool().Query(ctx, `SELECT prospect_id, kind, value, COALESCE(match_key, ''), is_primary FROM seller.prospect_contacts ORDER BY prospect_id, kind, value`)
-	must(t, err)
-	got := map[int64][]string{}
-	for rows.Next() {
-		var id int64
-		var kind, value, key string
-		var primary bool
-		must(t, rows.Scan(&id, &kind, &value, &key, &primary))
-		if want := model.ContactMatchKey(model.ContactKind(kind), value); want != key {
-			t.Errorf("prospect %d %s %q: stored key %q, the parser says %q", id, kind, value, key, want)
-		}
-		entry := kind + ":" + value
-		if primary {
-			entry += "*"
-		}
-		got[id] = append(got[id], entry)
-	}
-	must(t, rows.Err())
-	want := map[int64][]string{
-		merged: {
-			"EMAIL:Hello@Example.COM*", "EMAIL:l@example.com", "PHONE:+886-2-1234-5678*", "PHONE:0233334444",
-			"SOCIAL:https://line.me/@loserline", "SOCIAL:https://www.facebook.com/loserpage", "SOCIAL:https://www.threads.com/@dailyfarm*",
-			"WEBSITE:https://www.example.com/shop*", "WEBSITE:loser.tw",
-		},
-		archived:   {"EMAIL:待確認*", "WEBSITE:https://linktr.ee/a*"},
-		onlyExtras: {"EMAIL:x@y.tw*", "EMAIL:z@y.tw"},
-		social:     {"WEBSITE:https://www.instagram.com/i_honey.tw*"},
-	}
-	for id, w := range want {
-		slices.Sort(w)
-		slices.Sort(got[id])
-		if !slices.Equal(got[id], w) {
-			t.Errorf("prospect %d contacts=%v, want %v", id, got[id], w)
-		}
-	}
-	if len(got[empty]) != 0 {
-		t.Errorf("a prospect without contacts got %v", got[empty])
-	}
-	var keysOfMerged []string
-	must(t, d.Pool().QueryRow(ctx, `SELECT array_agg(match_key ORDER BY match_key) FROM seller.prospect_contacts WHERE prospect_id = $1 AND match_key IS NOT NULL`, merged).Scan(&keysOfMerged))
-	wantKeys := []string{"DOMAIN:example.com", "DOMAIN:loser.tw", "EMAIL:hello@example.com", "EMAIL:l@example.com", "PHONE:0212345678", "PHONE:0233334444", "SOCIAL:facebook:loserpage", "SOCIAL:line:loserline", "SOCIAL:threads:dailyfarm"}
-	if !slices.Equal(keysOfMerged, wantKeys) {
-		t.Errorf("the keys of the merged prospect changed: %v, want %v", keysOfMerged, wantKeys)
-	}
-	var noPrimary int64
-	must(t, d.Pool().QueryRow(ctx, `SELECT count(*) FROM (SELECT prospect_id, kind FROM seller.prospect_contacts GROUP BY 1, 2 HAVING count(*) FILTER (WHERE is_primary) <> 1) x`).Scan(&noPrimary))
-	if noPrimary != 0 {
-		t.Errorf("%d (prospect, kind) groups without exactly one primary", noPrimary)
-	}
-	var createdBy, updatedBy int64
-	must(t, d.Pool().QueryRow(ctx, `SELECT created_by_admin_id, updated_by_admin_id FROM seller.prospects WHERE prospect_id = $1`, merged).Scan(&createdBy, &updatedBy))
-	if createdBy != 7 || updatedBy != 7 {
-		t.Errorf("audit columns: created=%d updated=%d", createdBy, updatedBy)
-	}
-	var oldColumns int64
-	must(t, d.Pool().QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'seller' AND table_name = 'prospects' AND column_name IN ('public_email', 'public_phone', 'public_website', 'public_social', 'created_by_account_id', 'updated_by_account_id')`).Scan(&oldColumns))
-	var identifiersTable *string
-	must(t, d.Pool().QueryRow(ctx, `SELECT to_regclass('seller.prospect_identifiers')::text`).Scan(&identifiersTable))
-	if oldColumns != 0 || identifiersTable != nil {
-		t.Errorf("old columns=%d identifiers table=%v", oldColumns, identifiersTable)
 	}
 }
 
@@ -1562,7 +1444,6 @@ func TestStaleEtagAfterArchiveMergeAndConvertConflicts(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	ctx := context.Background()
-	archivedEvents, mergedEvents := record[ProspectArchived](f), record[ProspectMerged](f)
 	version := func(id int64) int64 { return f.prospectRow(t, id).Version }
 
 	a := f.newProspect(t, "封存", nil)
@@ -1571,13 +1452,13 @@ func TestStaleEtagAfterArchiveMergeAndConvertConflicts(t *testing.T) {
 	must(t, err)
 	_, err = f.module.ArchiveProspect(ctx, archiveIn)
 	wantKind(t, err, apperr.KindVersionConflict)
-	if len(archivedEvents.all()) != 1 || version(a.ID) != first.Version {
-		t.Fatalf("stale archive wrote: events=%d version=%d", len(archivedEvents.all()), version(a.ID))
+	if version(a.ID) != first.Version {
+		t.Fatalf("stale archive wrote: version=%d", version(a.ID))
 	}
 	same, err := f.module.ArchiveProspect(ctx, ArchiveProspectInput{ProspectID: a.ID, AdminID: prospectAdmin, ExpectedVersion: first.Version})
 	must(t, err)
-	if same.Version != first.Version || len(archivedEvents.all()) != 1 {
-		t.Fatalf("archive at the current version: %+v events=%d", same, len(archivedEvents.all()))
+	if same.Version != first.Version {
+		t.Fatalf("archive at the current version: %+v", same)
 	}
 	_, err = f.restore(t, a.ID)
 	must(t, err)
@@ -1593,8 +1474,8 @@ func TestStaleEtagAfterArchiveMergeAndConvertConflicts(t *testing.T) {
 	must(t, err)
 	_, err = f.module.MergeProspects(ctx, mergeIn)
 	wantKind(t, err, apperr.KindVersionConflict)
-	if len(mergedEvents.all()) != 1 || version(winner.ID) != merged.Version {
-		t.Fatalf("stale merge wrote: events=%d version=%d", len(mergedEvents.all()), version(winner.ID))
+	if version(winner.ID) != merged.Version {
+		t.Fatalf("stale merge wrote: version=%d", version(winner.ID))
 	}
 	_, err = f.module.UpdateProspect(ctx, UpdateProspectInput{ProspectID: winner.ID, ExpectedVersion: merged.Version, AdminID: prospectAdmin, Region: ptr("花蓮")})
 	must(t, err)
@@ -1603,8 +1484,8 @@ func TestStaleEtagAfterArchiveMergeAndConvertConflicts(t *testing.T) {
 	other := f.newProspect(t, "別的贏家", nil)
 	_, err = f.module.MergeProspects(ctx, MergeProspectsInput{WinnerID: other.ID, LoserID: loser.ID, AdminID: prospectAdmin, WinnerVersion: other.Version, LoserVersion: mergeIn.LoserVersion})
 	wantKind(t, err, apperr.KindVersionConflict)
-	if len(mergedEvents.all()) != 1 || version(other.ID) != other.Version {
-		t.Fatalf("stale merge wrote: events=%d", len(mergedEvents.all()))
+	if version(other.ID) != other.Version {
+		t.Fatalf("stale merge wrote: version=%d", version(other.ID))
 	}
 
 	_, s := f.open(t)
@@ -1694,7 +1575,7 @@ func TestArchiveAndMergeClearImageSourceURLs(t *testing.T) {
 		t.Fatalf("merged loser=%+v", got)
 	}
 	p := f.newProspect(t, "直接寫", nil)
-	_, err = f.db.Conn(ctx).Exec(ctx, "UPDATE seller.prospects SET cover_source_url = 'https://x.example' WHERE prospect_id = $1", p.ID)
+	_, err = f.db.Conn(ctx).Exec(ctx, "UPDATE prospect.prospects SET cover_source_url = 'https://x.example' WHERE prospect_id = $1", p.ID)
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.ConstraintName != "prospects_source_urls_check" {
 		t.Fatalf("a source URL without an image: %v", err)
@@ -1726,12 +1607,12 @@ func TestMarkProspectsDistinctDismissesACandidatePair(t *testing.T) {
 	}
 	var firstAdmin int64
 	var firstAt time.Time
-	row := f.db.Conn(ctx).QueryRow(ctx, "SELECT confirmed_by_admin_id, confirmed_at FROM seller.prospect_distinct_pairs WHERE low_prospect_id = $1", a.ID)
+	row := f.db.Conn(ctx).QueryRow(ctx, "SELECT confirmed_by_admin_id, confirmed_at FROM prospect.prospect_distinct_pairs WHERE low_prospect_id = $1", a.ID)
 	must(t, row.Scan(&firstAdmin, &firstAt))
 	must(t, mark(prospectAdmin+1, a.ID, b.ID))
 	var admin2 int64
 	var at2 time.Time
-	row = f.db.Conn(ctx).QueryRow(ctx, "SELECT confirmed_by_admin_id, confirmed_at FROM seller.prospect_distinct_pairs WHERE low_prospect_id = $1", a.ID)
+	row = f.db.Conn(ctx).QueryRow(ctx, "SELECT confirmed_by_admin_id, confirmed_at FROM prospect.prospect_distinct_pairs WHERE low_prospect_id = $1", a.ID)
 	must(t, row.Scan(&admin2, &at2))
 	if firstAdmin != prospectAdmin || admin2 != firstAdmin || !at2.Equal(firstAt) || len(f.distinctPairs(t)) != 2 {
 		t.Fatalf("重送改寫了第一次的紀錄：%d %v → %d %v", firstAdmin, firstAt, admin2, at2)
@@ -1820,7 +1701,7 @@ func TestTaxIDHeldCarriesTheReasonHolderAndASentencePerOperationAndHolderStatus(
 
 		reviving := f.newProspect(t, "還原 "+c.name, func(in *CreateProspectInput) { in.Fields.TaxID = text(fmt.Sprintf("0000000%d", i+1)) })
 		f.archive(t, reviving.ID)
-		_, err = f.db.Conn(ctx).Exec(ctx, `UPDATE seller.prospects SET tax_id = $2 WHERE prospect_id = $1`, reviving.ID, taxID)
+		_, err = f.db.Conn(ctx).Exec(ctx, `UPDATE prospect.prospects SET tax_id = $2 WHERE prospect_id = $1`, reviving.ID, taxID)
 		must(t, err)
 		_, err = f.restore(t, reviving.ID, id)
 		wantTaxIDHeld(t, err, apperr.KindFailedPrecondition, id, fmt.Sprintf(c.revive, id))
@@ -1845,7 +1726,7 @@ func raceOnTaxID(t *testing.T, f *fixture, taxID string, op func() error) (holde
 				return err
 			}
 			var id int64
-			if err := f.db.Conn(ctx).QueryRow(ctx, `INSERT INTO seller.prospects (display_name, vendor_type, tax_id, created_at, updated_at) VALUES ('並行的持有者', 'BUSINESS', $1, now(), now()) RETURNING prospect_id`, taxID).Scan(&id); err != nil {
+			if err := f.db.Conn(ctx).QueryRow(ctx, `INSERT INTO prospect.prospects (display_name, vendor_type, tax_id, created_at, updated_at) VALUES ('並行的持有者', 'BUSINESS', $1, now(), now()) RETURNING prospect_id`, taxID).Scan(&id); err != nil {
 				return err
 			}
 			inserted <- id
@@ -1886,7 +1767,7 @@ func TestConcurrentTaxIDWritesQueueOnTheTaxIDLockAndTheSecondSeesTheHolder(t *te
 			return err
 		})
 		wantTaxIDHeld(t, err, apperr.KindAlreadyExists, holder, fmt.Sprintf("tax id is held by prospect %d", holder))
-		if n := f.count(t, `SELECT count(*) FROM seller.prospects WHERE display_name = '建立'`); n != 0 {
+		if n := f.count(t, `SELECT count(*) FROM prospect.prospects WHERE display_name = '建立'`); n != 0 {
 			t.Fatalf("rejected create left %d rows", n)
 		}
 	})
