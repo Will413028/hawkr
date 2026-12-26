@@ -602,6 +602,20 @@ func insertTermination(t *testing.T, d *db.DB, storeID int64) {
 	}
 }
 
+func stagedEvidence(t *testing.T, d *db.DB, accountID int64) string {
+	t.Helper()
+	queue, err := jobs.NewInsertOnly(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidence := "%PDF-1.4\ndev seed evidence"
+	staged, err := newTestMedia(t, d, queue, slog.New(slog.DiscardHandler)).PutSecure(t.Context(), media.Uploader{ID: accountID}, strings.NewReader(evidence), int64(len(evidence)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return staged.Token
+}
+
 func insertViolationMeasure(t *testing.T, d *db.DB, storeID int64, kind string, withAppeal bool) uuid.UUID {
 	t.Helper()
 	ctx := context.Background()
@@ -628,7 +642,7 @@ func insertViolationMeasure(t *testing.T, d *db.DB, storeID int64, kind string, 
 		}
 		if _, err := module.SubmitAppeal(ctx, seller.SubmitAppealInput{
 			AccountID: store.AccountID, MeasureID: created.Measure.ID, ExpectedVersion: created.Measure.SellerVersion(),
-			Reason: "r", EvidenceTokens: []string{"dev-seed-appeal-evidence"},
+			Reason: "r", EvidenceTokens: []string{stagedEvidence(t, d, store.AccountID)},
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -800,17 +814,8 @@ func TestDevSeedDeletesTheEvidenceRowsItOwns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	queue, err := jobs.NewInsertOnly(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	evidence := "%PDF-1.4\ndev seed report evidence"
-	staged, err := newTestMedia(t, d, queue, slog.New(slog.DiscardHandler)).PutSecure(t.Context(), media.Uploader{ID: 4}, strings.NewReader(evidence), int64(len(evidence)))
-	if err != nil {
-		t.Fatal(err)
-	}
 	if _, err := module.SubmitReport(context.Background(), seller.SubmitReportInput{
-		StoreID: id, ReporterBuyerID: 7, AccountID: 4, Category: policy.Fraud, Description: "d", EvidenceTokens: []string{staged.Token},
+		StoreID: id, ReporterBuyerID: 7, AccountID: 4, Category: policy.Fraud, Description: "d", EvidenceTokens: []string{stagedEvidence(t, d, 4)},
 	}); err != nil {
 		t.Fatal(err)
 	}
