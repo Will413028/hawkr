@@ -9,6 +9,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/moderation/internal/repost"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 	"github.com/Will413028/hawkr/backend/internal/platform/required"
@@ -44,7 +45,7 @@ func NewRepost(d RepostDeps) *Repost {
 	required.Deps("moderation.NewRepost", map[string]bool{"DB": d.DB == nil, "Catalog": d.Catalog == nil, "Social": d.Social == nil, "Seller": d.Seller == nil})
 	return &Repost{service: repost.New(repost.Deps{
 		DB: d.DB, Seller: d.Seller,
-		Owners: map[seller.ContentKind]repost.Owner{seller.ContentProduct: d.Catalog, seller.ContentPost: d.Social},
+		Owners: map[contentkind.Kind]repost.Owner{contentkind.Product: d.Catalog, contentkind.Post: d.Social},
 	})}
 }
 

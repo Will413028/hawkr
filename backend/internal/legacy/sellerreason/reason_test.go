@@ -32,12 +32,12 @@ var riskGroundText = map[seller.RiskGround]string{
 	seller.RiskExternalOrder: "主管機關或司法機關的要求",
 }
 
-func risk(ground seller.RiskGround) seller.EffectiveMeasure {
-	return seller.EffectiveMeasure{Kind: seller.MeasureSuspension, MeasureID: uuid.NewV7(), Basis: seller.BasisRisk, RiskGround: &ground}
+func risk(ground seller.RiskGround) seller.EffectiveRestriction {
+	return seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: seller.BasisRisk, RiskGround: &ground}
 }
 
-func violation() seller.EffectiveMeasure {
-	return seller.EffectiveMeasure{Kind: seller.MeasureSuspension, MeasureID: uuid.NewV7(), Basis: seller.BasisViolation}
+func violation() seller.EffectiveRestriction {
+	return seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: seller.BasisViolation}
 }
 
 func TestOfMapsEveryRiskGroundToTheOtherCodeWithItsName(t *testing.T) {
@@ -70,7 +70,7 @@ func TestOfIsEmptyWithoutARiskMeasure(t *testing.T) {
 func TestOfRejectsUnknownOrMissingRiskGround(t *testing.T) {
 	unknown := seller.RiskGround("UNKNOWN")
 	for name, effective := range map[string]*seller.Sanctions{
-		"沒有風險類型":   seller.SanctionedBy(seller.EffectiveMeasure{Kind: seller.MeasureSuspension, MeasureID: uuid.NewV7(), Basis: seller.BasisRisk}),
+		"沒有風險類型":   seller.SanctionedBy(seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: seller.BasisRisk}),
 		"不認得的風險類型": seller.SanctionedBy(risk(unknown)),
 	} {
 		if code, label, err := Of(effective); err == nil {
@@ -94,7 +94,7 @@ func TestClassify(t *testing.T) {
 			t.Errorf("%s: %v %v，預期 %v", tc.name, got, err, tc.want)
 		}
 	}
-	if got, err := Classify(seller.SanctionedBy(seller.EffectiveMeasure{Kind: seller.MeasureSuspension, Basis: "WHATEVER"})); err == nil {
+	if got, err := Classify(seller.SanctionedBy(seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, Basis: "WHATEVER"})); err == nil {
 		t.Errorf("不認得的依據不得當成有效值：%v", got)
 	}
 }
@@ -108,8 +108,8 @@ func TestUnderivedSanctionsAreRejected(t *testing.T) {
 	}
 }
 
-func termination(basis seller.MeasureBasis, ground seller.TerminationGround) seller.EffectiveMeasure {
-	return seller.EffectiveMeasure{Kind: seller.MeasureTermination, MeasureID: uuid.NewV7(), Basis: basis, TerminationGround: &ground}
+func termination(basis seller.MeasureBasis, ground seller.TerminationGround) seller.EffectiveRestriction {
+	return seller.EffectiveRestriction{Kind: seller.RestrictionTerminated, SourceID: uuid.NewV7(), Basis: basis, TerminationGround: &ground}
 }
 
 func TestTerminationIsTheLegacyAdminSuspensionAndItsGroundIsTheLabel(t *testing.T) {
@@ -137,10 +137,10 @@ func TestTerminationIsTheLegacyAdminSuspensionAndItsGroundIsTheLabel(t *testing.
 }
 
 func TestUnknownKindAndMissingGroundAreRejected(t *testing.T) {
-	if got, err := Classify(seller.SanctionedBy(seller.EffectiveMeasure{MeasureID: uuid.NewV7(), Basis: seller.BasisRisk})); err == nil {
+	if got, err := Classify(seller.SanctionedBy(seller.EffectiveRestriction{SourceID: uuid.NewV7(), Basis: seller.BasisRisk})); err == nil {
 		t.Errorf("空的種類不得當成有效值：%v", got)
 	}
-	noGround := seller.EffectiveMeasure{Kind: seller.MeasureTermination, MeasureID: uuid.NewV7(), Basis: seller.BasisContract}
+	noGround := seller.EffectiveRestriction{Kind: seller.RestrictionTerminated, SourceID: uuid.NewV7(), Basis: seller.BasisContract}
 	if code, label, err := Of(seller.SanctionedBy(noGround)); err == nil {
 		t.Errorf("沒有事由的終止不得當成有效值：%q %q", code, label)
 	}

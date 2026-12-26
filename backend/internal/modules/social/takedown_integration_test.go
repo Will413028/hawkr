@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
@@ -30,7 +31,7 @@ func (f *fixture) takedowns(t *testing.T) takedowns {
 	return takedowns{f: f}
 }
 
-func (d takedowns) create(t *testing.T, storeID int64, refs ...seller.ContentRef) uuid.UUID {
+func (d takedowns) create(t *testing.T, storeID int64, refs ...contentkind.ContentRef) uuid.UUID {
 	t.Helper()
 	d.f.jobs.reset()
 	created, err := d.f.sellerMod.CreateMeasure(context.Background(), d.input(t, storeID, refs))
@@ -38,7 +39,7 @@ func (d takedowns) create(t *testing.T, storeID int64, refs ...seller.ContentRef
 	return created.Measure.ID
 }
 
-func (d takedowns) revoke(t *testing.T, storeID int64, id uuid.UUID, refs ...seller.ContentRef) {
+func (d takedowns) revoke(t *testing.T, storeID int64, id uuid.UUID, refs ...contentkind.ContentRef) {
 	t.Helper()
 	d.f.jobs.reset()
 	current, err := d.f.sellerMod.CurrentMeasure(context.Background(), id)
@@ -49,7 +50,7 @@ func (d takedowns) revoke(t *testing.T, storeID int64, id uuid.UUID, refs ...sel
 	must(t, err)
 }
 
-func (d takedowns) input(t *testing.T, storeID int64, refs []seller.ContentRef) seller.CreateMeasureInput {
+func (d takedowns) input(t *testing.T, storeID int64, refs []contentkind.ContentRef) seller.CreateMeasureInput {
 	t.Helper()
 	contents := make([]seller.TakedownContent, len(refs))
 	for i, r := range refs {
@@ -62,8 +63,8 @@ func (d takedowns) input(t *testing.T, storeID int64, refs []seller.ContentRef) 
 	}
 }
 
-func ref(kind seller.ContentKind, id uuid.UUID) seller.ContentRef {
-	return seller.ContentRef{Kind: kind, ID: id}
+func ref(kind contentkind.Kind, id uuid.UUID) contentkind.ContentRef {
+	return contentkind.ContentRef{Kind: kind, ID: id}
 }
 
 type takedownWorld struct {
@@ -114,7 +115,7 @@ func TestContentTakedownHidesTheContentAndRevokeRestoresItImmediately(t *testing
 	f := setup(t)
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
-	refs := []seller.ContentRef{ref(seller.ContentPost, w.post.ID), ref(seller.ContentComment, w.comment.ID), ref(seller.ContentForumEntry, w.entry.ID)}
+	refs := []contentkind.ContentRef{ref(contentkind.Post, w.post.ID), ref(contentkind.Comment, w.comment.ID), ref(contentkind.ForumEntry, w.entry.ID)}
 
 	if get, feed, st, tag := f.postVisible(t, w.post.ID); !get || !feed || !st || !tag {
 		t.Fatalf("前提：下架前貼文可讀 %v %v %v %v", get, feed, st, tag)
@@ -156,7 +157,7 @@ func TestTakedownAndRevokeEnqueueCacheInvalidation(t *testing.T) {
 	f := setup(t)
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
-	refs := []seller.ContentRef{ref(seller.ContentPost, w.post.ID), ref(seller.ContentComment, w.comment.ID), ref(seller.ContentForumEntry, w.entry.ID)}
+	refs := []contentkind.ContentRef{ref(contentkind.Post, w.post.ID), ref(contentkind.Comment, w.comment.ID), ref(contentkind.ForumEntry, w.entry.ID)}
 	has := func(tag string) bool {
 		for _, tags := range f.jobs.revalidations() {
 			if slices.Contains(tags, tag) {
@@ -187,7 +188,7 @@ func TestTakedownCopyRollsBackWithTheCallersTransaction(t *testing.T) {
 	f := setup(t)
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
-	refs := []seller.ContentRef{ref(seller.ContentPost, w.post.ID), ref(seller.ContentComment, w.comment.ID)}
+	refs := []contentkind.ContentRef{ref(contentkind.Post, w.post.ID), ref(contentkind.Comment, w.comment.ID)}
 	errRollback := context.Canceled
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
 		if _, err := f.sellerMod.CreateMeasureInTx(ctx, td.input(t, w.storeID, refs)); err != nil {
@@ -229,7 +230,7 @@ func TestTakedownWithUnavailableImageReturnsEvidenceImageUnavailable(t *testing.
 	if _, err := f.media.DeleteAssets(ctx); err != nil {
 		t.Fatal(err)
 	}
-	_, err := f.sellerMod.CreateMeasure(ctx, td.input(t, storeID, []seller.ContentRef{ref(seller.ContentPost, p.ID)}))
+	_, err := f.sellerMod.CreateMeasure(ctx, td.input(t, storeID, []contentkind.ContentRef{ref(contentkind.Post, p.ID)}))
 	var unavailable *social.EvidenceImageUnavailableError
 	if !errors.As(err, &unavailable) || unavailable.ContentID != p.ID {
 		t.Fatalf("create measure error = %v, want EvidenceImageUnavailableError for %s", err, p.ID)
@@ -278,7 +279,7 @@ DELETE FROM social.posts WHERE id = $1`, purged.ID)
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, f.bus, seller.MeasureCreated{
 			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
-			Contents: []seller.ContentRef{ref(seller.ContentPost, purged.ID), ref(seller.ContentComment, uuid.NewV7()), ref(seller.ContentForumEntry, uuid.NewV7()), ref(seller.ContentPost, w.post.ID)}, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef),
+			Contents: []contentkind.ContentRef{ref(contentkind.Post, purged.ID), ref(contentkind.Comment, uuid.NewV7()), ref(contentkind.ForumEntry, uuid.NewV7()), ref(contentkind.Post, w.post.ID)}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
 		})
 	}))
 	if n := f.scalar(t, "SELECT count(*) FROM social.content_takedowns"); n != 1 {
@@ -292,7 +293,7 @@ func TestTakedownOfUnknownContentKindFailsTheCallersTransaction(t *testing.T) {
 	f.takedowns(t)
 	w := f.takedownWorld(t)
 	err := f.db.InTx(context.Background(), func(ctx context.Context) error {
-		return events.Publish(ctx, f.bus, seller.MeasureCreated{MeasureID: uuid.NewV7(), StoreID: w.storeID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(), Contents: []seller.ContentRef{ref("BOGUS", w.post.ID)}, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef)})
+		return events.Publish(ctx, f.bus, seller.MeasureCreated{MeasureID: uuid.NewV7(), StoreID: w.storeID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(), Contents: []contentkind.ContentRef{ref("BOGUS", w.post.ID)}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef)})
 	})
 	if err == nil {
 		t.Fatal("不認得的內容種類要讓建立失敗")
@@ -315,16 +316,16 @@ func TestTakedownRejectsContentThatIsNotTheMeasureStoresOwn(t *testing.T) {
 	buyerEntry := mustV[social.ForumEntry](t)(f.module.CreateForumEntry(ctx, buyer, social.ForumInput{StoreID: w.storeID, Body: "買家的討論"}))
 	foreignDeleted := f.publishedPost(t, otherStore, "別家店已刪除的貼文", "organic")
 	must(t, f.module.DeleteOwnPost(ctx, f.store(t, otherStore), foreignDeleted.ID, foreignDeleted.Version, nil))
-	for name, tc := range map[string]seller.ContentRef{
-		"別家店的貼文":    ref(seller.ContentPost, foreign.ID),
-		"買家的留言":     ref(seller.ContentComment, buyerComment.ID),
-		"買家的討論區留言":  ref(seller.ContentForumEntry, buyerEntry.ID),
-		"別家店已刪除的貼文": ref(seller.ContentPost, foreignDeleted.ID),
+	for name, tc := range map[string]contentkind.ContentRef{
+		"別家店的貼文":    ref(contentkind.Post, foreign.ID),
+		"買家的留言":     ref(contentkind.Comment, buyerComment.ID),
+		"買家的討論區留言":  ref(contentkind.ForumEntry, buyerEntry.ID),
+		"別家店已刪除的貼文": ref(contentkind.Post, foreignDeleted.ID),
 	} {
 		err := f.db.InTx(ctx, func(ctx context.Context) error {
 			return events.Publish(ctx, f.bus, seller.MeasureCreated{
 				MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
-				Contents: []seller.ContentRef{ref(seller.ContentPost, w.post.ID), tc}, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef),
+				Contents: []contentkind.ContentRef{ref(contentkind.Post, w.post.ID), tc}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
 			})
 		})
 		var bad *social.TakedownContentError
@@ -353,7 +354,7 @@ func TestTakedownOfDeletedOwnContentSucceedsWithoutReplica(t *testing.T) {
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, f.bus, seller.MeasureCreated{
 			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
-			Contents: []seller.ContentRef{ref(seller.ContentPost, deletedPost.ID), ref(seller.ContentComment, deletedComment.ID)}, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef),
+			Contents: []contentkind.ContentRef{ref(contentkind.Post, deletedPost.ID), ref(contentkind.Comment, deletedComment.ID)}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
 		})
 	}))
 	if n := f.scalar(t, "SELECT count(*) FROM social.content_takedowns"); n != 0 {
@@ -362,7 +363,7 @@ func TestTakedownOfDeletedOwnContentSucceedsWithoutReplica(t *testing.T) {
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, f.bus, seller.MeasureCreated{
 			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
-			Contents: []seller.ContentRef{ref(seller.ContentPost, deletedPost.ID), ref(seller.ContentPost, w.post.ID)}, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef),
+			Contents: []contentkind.ContentRef{ref(contentkind.Post, deletedPost.ID), ref(contentkind.Post, w.post.ID)}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
 		})
 	}))
 	if n := f.scalar(t, "SELECT count(*) FROM social.content_takedowns"); n != 1 {
@@ -396,11 +397,11 @@ func TestSecondTakedownOfTheSameContentIsRejected(t *testing.T) {
 	f := setup(t)
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
-	td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID))
+	td.create(t, w.storeID, ref(contentkind.Post, w.post.ID))
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, f.bus, seller.MeasureCreated{
 			MeasureID: uuid.NewV7(), StoreID: w.storeID, AccountID: f.store(t, w.storeID).AccountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
-			Contents: []seller.ContentRef{ref(seller.ContentPost, w.post.ID), ref(seller.ContentComment, w.comment.ID)}, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef),
+			Contents: []contentkind.ContentRef{ref(contentkind.Post, w.post.ID), ref(contentkind.Comment, w.comment.ID)}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
 		})
 	})
 	var ae *apperr.Error

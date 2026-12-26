@@ -13,6 +13,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/testdb"
@@ -30,7 +31,7 @@ func TestSecondProductTakedownIsRejectedAndTheFirstStillHides(t *testing.T) {
 	err := f.d.InTx(ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, f.bus, seller.MeasureCreated{
 			MeasureID: uuid.NewV7(), StoreID: storeID, AccountID: accountID, Kind: seller.MeasureContentTakedown, OccurredAt: f.now,
-			Contents: []seller.ContentRef{{Kind: seller.ContentProduct, ID: p.ID}}, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef),
+			Contents: []contentkind.ContentRef{{Kind: contentkind.Product, ID: p.ID}}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
 		})
 	})
 	var ae *apperr.Error
@@ -81,13 +82,13 @@ func TestRetiringTwoStoresWithPendingPostsAndProductsKeepsLockOrder(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
-		for kind, contentID := range map[seller.ContentKind]uuid.UUID{seller.ContentProduct: productID, seller.ContentPost: postID} {
+		for kind, contentID := range map[contentkind.Kind]uuid.UUID{contentkind.Product: productID, contentkind.Post: postID} {
 			reviewID := uuid.NewV7()
 			exec(`INSERT INTO seller.match_reviews (id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, opened_at, due_at, created_at, updated_at)
 				VALUES ($1, uuidv7(), $2, $3, $4, $5, $6, $7::timestamptz, $7::timestamptz + interval '2 days', $7::timestamptz, $7::timestamptz)`,
 				reviewID, storeID, account, source.Measure.ID, string(kind), contentID, now)
 			pending := `INSERT INTO catalog.pending_match_reviews (product_id, review_id) VALUES ($1, $2)`
-			if kind == seller.ContentPost {
+			if kind == contentkind.Post {
 				pending = `INSERT INTO social.pending_match_reviews (post_id, review_id) VALUES ($1, $2)`
 			}
 			exec(pending, contentID, reviewID)

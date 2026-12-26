@@ -10,7 +10,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -109,15 +108,15 @@ func (s *Service) Update(ctx context.Context, in model.UpdateMeasureInput) (mode
 		if change != endsUnchanged {
 			ending := row
 			ending.EndsAt = nextEnds
-			if err := WriteRestriction(ctx, q, ending); err != nil {
+			if err := s.writeRestriction(ctx, ending); err != nil {
 				return err
 			}
 			if nextEnds != nil {
-				if err := suspension.ScheduleExpiry(ctx, s.d.Jobs, row.ID, *nextEnds); err != nil {
+				if err := s.d.Stores.ScheduleExpiry(ctx, row.ID, *nextEnds); err != nil {
 					return err
 				}
 			}
-			if err := s.d.Suspensions.Recompute(ctx, locked.AccountID, now); err != nil {
+			if err := s.d.Stores.Recompute(ctx, locked.AccountID, now); err != nil {
 				return err
 			}
 		}
@@ -209,16 +208,16 @@ func (s *Service) End(ctx context.Context, in model.EndMeasureInput) (model.Meas
 	return result, err
 }
 
-func (s *Service) endNow(ctx context.Context, q *store.Queries, locked store.SellerStore, row store.SellerMeasure, statement string, adminID int64, requestID uuid.UUID, now time.Time) (store.SellerMeasure, error) {
+func (s *Service) endNow(ctx context.Context, q *store.Queries, locked model.StoreStanding, row store.SellerMeasure, statement string, adminID int64, requestID uuid.UUID, now time.Time) (store.SellerMeasure, error) {
 	if _, err := s.d.ContentMatch.EndMeasure(ctx, s.d.DB.Conn(ctx), row.ID, now); err != nil {
 		return store.SellerMeasure{}, err
 	}
 	ending := row
 	ending.EndsAt = &now
-	if err := WriteRestriction(ctx, q, ending); err != nil {
+	if err := s.writeRestriction(ctx, ending); err != nil {
 		return store.SellerMeasure{}, err
 	}
-	if err := s.d.Suspensions.Recompute(ctx, locked.AccountID, now); err != nil {
+	if err := s.d.Stores.Recompute(ctx, locked.AccountID, now); err != nil {
 		return store.SellerMeasure{}, err
 	}
 	if err := events.Publish(ctx, s.d.Events, model.MeasureEnded{

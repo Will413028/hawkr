@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/payment"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
 
@@ -141,7 +142,7 @@ func TestMeasureCreatedIntentPicksTheTypeByKind(t *testing.T) {
 		t.Error("停權措施由 StoreSuspended 通知，不另發")
 	}
 	e.Kind = seller.MeasureContentTakedown
-	e.Contents = make([]seller.ContentRef, 3)
+	e.Contents = make([]contentkind.ContentRef, 3)
 	name, params, ok := measureCreatedIntent(e)
 	if p, isTakedown := params.(registry.StoreContentTakenDownParams); !ok || name != "store_content_taken_down" || !isTakedown || p.ItemCount != 3 {
 		t.Errorf("內容下架：%q %+v %v", name, params, ok)

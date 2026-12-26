@@ -194,7 +194,7 @@ ORDER BY 1, 2;
 -- name: MeasureLinkedAccountIDs :many
 SELECT DISTINCT h.account_id::bigint AS account_id
 FROM seller.identity_hash_hits(ARRAY(
-    SELECT ROW(sqlc.arg(measure_id)::uuid,
+    SELECT ROW(NULL::uuid,
                sqlc.arg(account_id)::bigint,
                CASE o.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END,
                o.key_id,
@@ -207,28 +207,17 @@ WHERE h.account_id <> sqlc.arg(account_id)::bigint
 ORDER BY 1;
 
 -- name: SharedBankAccountPendingAccounts :many
-SELECT h.account_id
-FROM (SELECT DISTINCT x.account_id::bigint AS account_id FROM seller.measure_identity_hits(sqlc.arg(at)::timestamptz) x WHERE x.measure_id = sqlc.arg(measure_id)::uuid) h
-WHERE EXISTS (
-    SELECT 1 FROM seller.review_shared_bank_account(sqlc.arg(at)::timestamptz) r
-    WHERE r.measure_id = sqlc.arg(measure_id) AND r.account_id = h.account_id)
-ORDER BY h.account_id;
+SELECT r.account_id::bigint AS account_id
+FROM seller.review_shared_bank_account(sqlc.arg(at)::timestamptz) r
+WHERE r.measure_id = sqlc.arg(measure_id)::uuid
+ORDER BY r.account_id;
+
 
 -- name: MeasureLinkedReviews :many
 SELECT account_id, reviewed_at
 FROM seller.measure_linked_reviews
 WHERE measure_id = $1
 ORDER BY account_id;
-
--- name: BankFingerprintHitExists :one
-SELECT EXISTS (
-    SELECT 1
-    FROM seller.measures m
-    WHERE m.id = sqlc.arg(measure_id)
-      AND EXISTS (
-          SELECT 1 FROM seller.measure_identity_hits(sqlc.arg(at)::timestamptz) h
-          WHERE h.measure_id = m.id AND h.account_id = sqlc.arg(account_id)::bigint AND h.field = 'BANK_FINGERPRINT' AND h.account_id <> m.account_id)
-)::boolean;
 
 -- name: MarkLinkedAccountReviewed :execrows
 INSERT INTO seller.measure_linked_reviews (measure_id, account_id, reviewed_at, reviewed_by_admin_id)

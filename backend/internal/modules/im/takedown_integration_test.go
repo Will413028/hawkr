@@ -22,7 +22,7 @@ func TestContentTakedownHidesTheMessageUntilItIsRevokedAndRejectsASecondOne(t *t
 	events.Subscribe(f.bus, f.m.OnContentReleased)
 	msg := f.say(t, f.storeParty(t, f.s1), b1, "要下架的訊息")
 	conversation := f.conversation(t, b1, f.s1)
-	refs := []seller.ContentRef{{Kind: contentkind.ChatMessage, ID: msg.ID}}
+	refs := []contentkind.ContentRef{{Kind: contentkind.ChatMessage, ID: msg.ID}}
 	publish := func(event any) error {
 		return f.db.InTx(ctx, func(ctx context.Context) error {
 			switch e := event.(type) {
@@ -37,7 +37,7 @@ func TestContentTakedownHidesTheMessageUntilItIsRevokedAndRejectsASecondOne(t *t
 	created := func(measureID uuid.UUID) seller.MeasureCreated {
 		return seller.MeasureCreated{
 			MeasureID: measureID, StoreID: f.s1, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
-			Contents: refs, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef),
+			Contents: refs, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
 		}
 	}
 	hidden := func() bool {

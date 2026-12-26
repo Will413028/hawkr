@@ -34,7 +34,7 @@ func (s *Service) CloseEndedRequests(ctx context.Context) (int, error) {
 		closedHere := 0
 		err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 			q := store.New(s.d.DB.Conn(ctx))
-			if _, err := q.LockAccountStores(ctx, accountID); err != nil {
+			if err := s.d.Stores.LockAccountStores(ctx, []int64{accountID}); err != nil {
 				return err
 			}
 			n, err := s.closeEndedOf(ctx, q, accountID, s.now())

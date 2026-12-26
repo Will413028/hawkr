@@ -6,8 +6,8 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
@@ -18,7 +18,7 @@ func (e *TakedownContentError) Error() string {
 	return fmt.Sprintf("review：內容下架的對象不是措施的店家的評價回覆：%s", e.ID)
 }
 
-func replyReviewIDs(refs []seller.ContentRef) []uuid.UUID {
+func replyReviewIDs(refs []contentkind.ContentRef) []uuid.UUID {
 	var out []uuid.UUID
 	for _, r := range refs {
 		if r.Kind == contentkind.ReviewReply {
@@ -28,7 +28,7 @@ func replyReviewIDs(refs []seller.ContentRef) []uuid.UUID {
 	return out
 }
 
-func (s *Service) TakedownCreated(ctx context.Context, e seller.MeasureCreated) error {
+func (s *Service) TakedownCreated(ctx context.Context, e contentaction.Takedown) error {
 	ids := replyReviewIDs(e.Contents)
 	if len(ids) == 0 {
 		return nil
@@ -52,7 +52,7 @@ func (s *Service) TakedownCreated(ctx context.Context, e seller.MeasureCreated) 
 	return nil
 }
 
-func (s *Service) TakedownRevoked(ctx context.Context, e seller.MeasureRevoked) error {
+func (s *Service) TakedownRevoked(ctx context.Context, e contentaction.Release) error {
 	ids := replyReviewIDs(e.Contents)
 	if len(ids) == 0 {
 		return nil

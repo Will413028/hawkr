@@ -157,7 +157,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	takedown, err := sellers.CreateMeasure(ctx, seller.CreateMeasureInput{
 		AdminID: 1, StoreID: store.StoreID, Kind: seller.MeasureContentTakedown, StatementToSeller: "內容處置", Note: "測試",
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: seller.ContentPost, ID: post.ID}}}},
+		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: post.ID}}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -170,7 +170,7 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 	matchRoot, err := sellers.CreateMeasure(ctx, seller.CreateMeasureInput{
 		AdminID: 1, StoreID: store.StoreID, Kind: seller.MeasureContentTakedown, StatementToSeller: "比對來源內容處置", Note: "測試來源措施",
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: seller.ContentPost, ID: uuid.NewV7()}}}},
+		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -202,13 +202,13 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 			t.Fatal(err)
 		}
 		setFingerprint(t, d, asset, hash, 88)
-		if err := repost.Screen(ctx, moderation.RepostArgs{ContentKind: seller.ContentPost, ContentID: p.ID}); err != nil {
+		if err := repost.Screen(ctx, moderation.RepostArgs{ContentKind: contentkind.Post, ContentID: p.ID}); err != nil {
 			t.Fatal(err)
 		}
 		return p.ID
 	}
 	automaticPost := screenPost("自動下架的重刊貼文", rootCandidate.Fingerprint)
-	automaticTakedown, err := sellers.ActiveTakedownOfContent(ctx, seller.ContentRef{Kind: seller.ContentPost, ID: automaticPost})
+	automaticTakedown, err := sellers.ActiveTakedownOfContent(ctx, contentkind.ContentRef{Kind: contentkind.Post, ID: automaticPost})
 	if err != nil || automaticTakedown == nil {
 		t.Fatalf("social screen high confidence takedown = %v, %v", automaticTakedown, err)
 	}
@@ -283,13 +283,13 @@ ON CONFLICT (day) DO NOTHING`, now); err != nil {
 		if _, err := catalogModule.SetProductStatus(ctx, store.StoreID, p.ID, p.Version, catalog.StatusActive, nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := repost.Screen(ctx, moderation.RepostArgs{ContentKind: seller.ContentProduct, ContentID: p.ID}); err != nil {
+		if err := repost.Screen(ctx, moderation.RepostArgs{ContentKind: contentkind.Product, ContentID: p.ID}); err != nil {
 			t.Fatal(err)
 		}
 		return p.ID
 	}
 	autoProduct := screenRepost(productHash)
-	if active, err := sellers.ActiveTakedownOfContent(ctx, seller.ContentRef{Kind: seller.ContentProduct, ID: autoProduct}); err != nil || active == nil {
+	if active, err := sellers.ActiveTakedownOfContent(ctx, contentkind.ContentRef{Kind: contentkind.Product, ID: autoProduct}); err != nil || active == nil {
 		t.Fatalf("catalog screen high confidence takedown = %v, %v", active, err)
 	}
 	lowHash := productHash

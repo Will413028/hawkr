@@ -602,7 +602,7 @@ func TestRestockDoesNotNotifyProductUnderTakedown(t *testing.T) {
 		AdminID: 7, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "商品下架", Note: "內部紀錄",
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Counterfeit, Severity: seller.SeverityLow}},
 		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{
-			ContentRef: seller.ContentRef{Kind: contentkind.Product, ID: p.ID},
+			ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID},
 		}}},
 	})
 	if err != nil {

@@ -25,11 +25,11 @@ func Classify(sanctions *seller.Sanctions) (Class, error) {
 		return None, errNotDerived
 	}
 	class := None
-	for _, m := range sanctions.Measures {
+	for _, m := range sanctions.Restrictions {
 		switch {
-		case m.Kind == seller.MeasureTermination:
+		case m.Kind == seller.RestrictionTerminated:
 			return Admin, nil
-		case m.Kind != seller.MeasureSuspension:
+		case m.Kind != seller.RestrictionSuspended:
 			return None, fmt.Errorf("sellerreason：不認得的措施種類 %q", m.Kind)
 		}
 		switch m.Basis {
@@ -38,7 +38,7 @@ func Classify(sanctions *seller.Sanctions) (Class, error) {
 		case seller.BasisViolation:
 			class = Governance
 		case seller.BasisContract:
-			return None, fmt.Errorf("sellerreason：停權措施 %s 的依據不可能是契約條款", m.MeasureID)
+			return None, fmt.Errorf("sellerreason：停權措施 %s 的依據不可能是契約條款", m.SourceID)
 		default:
 			return None, fmt.Errorf("sellerreason：不認得的措施依據 %q", m.Basis)
 		}
@@ -54,12 +54,12 @@ func Of(sanctions *seller.Sanctions) (code, label string, err error) {
 	if sanctions == nil {
 		return "", "", errNotDerived
 	}
-	for _, m := range sanctions.Measures {
-		if m.Kind != seller.MeasureTermination {
+	for _, m := range sanctions.Restrictions {
+		if m.Kind != seller.RestrictionTerminated {
 			continue
 		}
 		if m.TerminationGround == nil {
-			return "", "", fmt.Errorf("sellerreason：終止合作 %s 沒有事由", m.MeasureID)
+			return "", "", fmt.Errorf("sellerreason：終止合作 %s 沒有事由", m.SourceID)
 		}
 		label, ok := legacyText.SellerTerminationGround(string(*m.TerminationGround))
 		if !ok {
@@ -67,12 +67,12 @@ func Of(sanctions *seller.Sanctions) (code, label string, err error) {
 		}
 		return adminCode, label.String(), nil
 	}
-	for _, m := range sanctions.Measures {
+	for _, m := range sanctions.Restrictions {
 		if m.Basis != seller.BasisRisk {
 			continue
 		}
 		if m.RiskGround == nil {
-			return "", "", fmt.Errorf("sellerreason：風險措施 %s 沒有風險類型", m.MeasureID)
+			return "", "", fmt.Errorf("sellerreason：風險措施 %s 沒有風險類型", m.SourceID)
 		}
 		label, ok := legacyText.SellerRiskGround(string(*m.RiskGround))
 		if !ok {

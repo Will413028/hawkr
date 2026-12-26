@@ -6,6 +6,8 @@ import (
 	"slices"
 	"time"
 
+	"uuid"
+
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -14,7 +16,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
-	"uuid"
 )
 
 type MeasureKind string
@@ -36,28 +37,6 @@ func MeasureKindValues() []MeasureKind {
 func (k MeasureKind) Restrictive() bool { return k == MeasureSuspension || k == MeasureTermination }
 
 func (k MeasureKind) HasEndTime() bool { return k == MeasureSuspension || k == MeasureTermination }
-
-type ContentKind = contentkind.Kind
-
-const (
-	ContentPost = contentkind.Post
-
-	ContentComment = contentkind.Comment
-
-	ContentForumEntry = contentkind.ForumEntry
-
-	ContentChatMessage = contentkind.ChatMessage
-
-	ContentReviewReply = contentkind.ReviewReply
-	ContentProduct     = contentkind.Product
-)
-
-func ContentKindValues() []ContentKind { return contentkind.Values() }
-
-type ContentRef struct {
-	Kind ContentKind
-	ID   uuid.UUID
-}
 
 type SnapshotState string
 
@@ -82,40 +61,26 @@ func Excerpt(body string) string {
 }
 
 type TakedownContent struct {
-	ContentRef
-	EvidenceRef *EvidenceSnapshotRef
+	contentkind.ContentRef
+	EvidenceRef *contentkind.EvidenceSnapshotRef
 }
 
 type MeasureContent struct {
-	ContentRef
-	EvidenceRef *EvidenceSnapshotRef
+	contentkind.ContentRef
+	EvidenceRef *contentkind.EvidenceSnapshotRef
 }
 
-type EvidenceOwnerKind string
-
-const (
-	EvidenceOwnerSocial  EvidenceOwnerKind = "SOCIAL"
-	EvidenceOwnerIM      EvidenceOwnerKind = "IM"
-	EvidenceOwnerReview  EvidenceOwnerKind = "REVIEW"
-	EvidenceOwnerCatalog EvidenceOwnerKind = "CATALOG"
-)
-
-type EvidenceSnapshotRef struct {
-	OwnerKind  EvidenceOwnerKind
-	SnapshotID uuid.UUID
-}
-
-func EvidenceRefOf(ownerKind *string, snapshotID *uuid.UUID) *EvidenceSnapshotRef {
+func EvidenceRefOf(ownerKind *string, snapshotID *uuid.UUID) *contentkind.EvidenceSnapshotRef {
 	if ownerKind == nil || snapshotID == nil {
 		return nil
 	}
-	return &EvidenceSnapshotRef{OwnerKind: EvidenceOwnerKind(*ownerKind), SnapshotID: *snapshotID}
+	return &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerKind(*ownerKind), SnapshotID: *snapshotID}
 }
 
 const MaxTakedownContents = 20
 
 func ValidateContentTargets(field string, targets []TakedownContent) error {
-	refs := make([]ContentRef, len(targets))
+	refs := make([]contentkind.ContentRef, len(targets))
 	for i, t := range targets {
 		refs[i] = t.ContentRef
 	}
@@ -126,16 +91,16 @@ func ValidateContentTargets(field string, targets []TakedownContent) error {
 		if t.EvidenceRef == nil {
 			continue
 		}
-		want := EvidenceOwnerKind("")
+		want := contentkind.EvidenceOwnerKind("")
 		switch t.Kind {
 		case contentkind.Post, contentkind.Comment, contentkind.ForumEntry:
-			want = EvidenceOwnerSocial
+			want = contentkind.EvidenceOwnerSocial
 		case contentkind.ChatMessage:
-			want = EvidenceOwnerIM
+			want = contentkind.EvidenceOwnerIM
 		case contentkind.ReviewReply:
-			want = EvidenceOwnerReview
+			want = contentkind.EvidenceOwnerReview
 		case contentkind.Product:
-			want = EvidenceOwnerCatalog
+			want = contentkind.EvidenceOwnerCatalog
 		}
 		if want == "" || t.EvidenceRef.OwnerKind != want {
 			return apperr.DeveloperOnly(apperr.KindInvalidInput, "content evidence owner module does not match").On(apperr.IndexedField(field, i))
@@ -147,11 +112,11 @@ func ValidateContentTargets(field string, targets []TakedownContent) error {
 	return nil
 }
 
-func ValidateContentRefs(field string, refs []ContentRef) error {
+func ValidateContentRefs(field string, refs []contentkind.ContentRef) error {
 	if n := len(refs); n == 0 || n > MaxTakedownContents {
 		return apperr.ForUser(apperr.KindInvalidInput, text.MeasureTakedownContentCount(text.MeasureTakedownContentCountArgs{Max: MaxTakedownContents})).On(field)
 	}
-	seen := make(map[ContentRef]bool, len(refs))
+	seen := make(map[contentkind.ContentRef]bool, len(refs))
 	for i, r := range refs {
 		at := apperr.IndexedField(field, i)
 		switch {
@@ -474,9 +439,9 @@ type GovernanceNote struct {
 
 type SeverityChange struct{ From, To Severity }
 
-type EffectiveMeasure struct {
-	MeasureID         uuid.UUID
-	Kind              MeasureKind
+type EffectiveRestriction struct {
+	SourceID          uuid.UUID
+	Kind              RestrictionKind
 	TerminationGround *TerminationGround
 	Basis             Basis
 	RiskGround        *RiskGround
@@ -492,16 +457,6 @@ const (
 
 func RestrictionKindValues() []RestrictionKind {
 	return []RestrictionKind{RestrictionSuspended, RestrictionTerminated}
-}
-
-func (k RestrictionKind) MeasureKind() MeasureKind {
-	switch k {
-	case RestrictionSuspended:
-		return MeasureSuspension
-	case RestrictionTerminated:
-		return MeasureTermination
-	}
-	panic("seller/model：不認得的限制種類 " + string(k))
 }
 
 type RestrictionSource string
@@ -1156,7 +1111,7 @@ type MatchReview struct {
 	ContentKind      contentkind.Kind
 	ContentID        uuid.UUID
 	MeasureID        *uuid.UUID
-	EvidenceRef      *EvidenceSnapshotRef
+	EvidenceRef      *contentkind.EvidenceSnapshotRef
 	PDQDistance      int16
 	TitleJaccard     float64
 	OpenedAt         time.Time
@@ -1174,18 +1129,18 @@ type MatchReviewOpened struct {
 	ReviewID          uuid.UUID
 	StoreID           int64
 	AccountID         int64
-	Content           ContentRef
+	Content           contentkind.ContentRef
 	MeasureID         *uuid.UUID
-	EvidenceSnapshots map[ContentRef]EvidenceSnapshotRef
+	EvidenceSnapshots map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef
 	Reopened          bool
 }
 
-func CompareContentNotice(a, b ContentRef) int {
+func CompareContentNotice(a, b contentkind.ContentRef) int {
 	return cmp.Or(cmp.Compare(contentNoticeRank(a.Kind), contentNoticeRank(b.Kind)), a.ID.Compare(b.ID))
 }
 
-func contentNoticeRank(kind ContentKind) int {
-	if kind == ContentProduct {
+func contentNoticeRank(kind contentkind.Kind) int {
+	if kind == contentkind.Product {
 		return 0
 	}
 	return 1
@@ -1197,10 +1152,10 @@ type MatchReviewClosed struct {
 	ReviewID    uuid.UUID
 	StoreID     int64
 	AccountID   int64
-	Content     ContentRef
+	Content     contentkind.ContentRef
 	Status      MatchReviewStatus
 	MeasureID   *uuid.UUID
-	EvidenceRef *EvidenceSnapshotRef
+	EvidenceRef *contentkind.EvidenceSnapshotRef
 }
 
 type ContentReleased struct {
@@ -1221,8 +1176,8 @@ const (
 
 type AssessRepostInput struct {
 	StoreID      int64
-	Content      ContentRef
-	EvidenceRef  *EvidenceSnapshotRef
+	Content      contentkind.ContentRef
+	EvidenceRef  *contentkind.EvidenceSnapshotRef
 	Candidate    contentmatch.Candidate
 	PDQDistance  int16
 	TitleJaccard float64
@@ -1431,8 +1386,8 @@ type MeasureCreated struct {
 	StartsAt             time.Time
 	EndsAt               *time.Time
 
-	Contents          []ContentRef
-	EvidenceSnapshots map[ContentRef]EvidenceSnapshotRef
+	Contents          []contentkind.ContentRef
+	EvidenceSnapshots map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef
 }
 
 type MeasureRevised struct {
@@ -1460,8 +1415,8 @@ type MeasureRevoked struct {
 	StoreID, AccountID int64
 	Reason             RevokeReason
 
-	Contents          []ContentRef
-	EvidenceSnapshots map[ContentRef]EvidenceSnapshotRef
+	Contents          []contentkind.ContentRef
+	EvidenceSnapshots map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef
 }
 
 type MeasureRequestSubmitted struct {

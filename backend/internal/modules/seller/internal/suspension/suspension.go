@@ -52,21 +52,7 @@ func (s *Service) ActingStore(ctx context.Context, accountID int64, c model.Capa
 	return current, nil
 }
 
-type Restriction struct {
-	AccountID         int64
-	Kind              model.RestrictionKind
-	SourceKind        model.RestrictionSource
-	SourceID          string
-	AffectsIdentity   bool
-	StartsAt          time.Time
-	EndsAt            *time.Time
-	LiftedAt          *time.Time
-	Basis             *string
-	TerminationGround *string
-	RiskGround        *string
-}
-
-func WriteRestriction(ctx context.Context, q *store.Queries, r Restriction) error {
+func WriteRestriction(ctx context.Context, q *store.Queries, r model.Restriction) error {
 	if err := q.WriteRestriction(ctx, store.WriteRestrictionParams{
 		ID: uuid.NewV7(), AccountID: r.AccountID, Kind: string(r.Kind), SourceKind: string(r.SourceKind), SourceID: r.SourceID,
 		AffectsIdentity: r.AffectsIdentity, StartsAt: r.StartsAt, EndsAt: r.EndsAt, LiftedAt: r.LiftedAt,

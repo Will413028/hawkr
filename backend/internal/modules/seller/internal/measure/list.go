@@ -8,7 +8,6 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 )
@@ -201,16 +200,13 @@ func (s *Service) StoreWithActive(ctx context.Context, storeID int64) (model.Sto
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
 		now := s.now()
-		row, err := q.StoreByID(ctx, storeID)
-		if err != nil {
-			return model.Error(ctx, err)
-		}
-		if result.Store, err = stint.Load(ctx, q, row, now); err != nil {
+		var err error
+		if result.Store, err = s.d.Stores.StoreView(ctx, storeID, now); err != nil {
 			return err
 		}
-		ids := make([]uuid.UUID, len(result.Store.EffectiveMeasures()))
-		for i, m := range result.Store.EffectiveMeasures() {
-			ids[i] = m.MeasureID
+		ids := make([]uuid.UUID, len(result.Store.EffectiveRestrictions()))
+		for i, m := range result.Store.EffectiveRestrictions() {
+			ids[i] = m.SourceID
 		}
 		rows, err := q.MeasuresByIDs(ctx, ids)
 		if err != nil {
@@ -219,12 +215,12 @@ func (s *Service) StoreWithActive(ctx context.Context, storeID int64) (model.Sto
 		if result.Active, err = s.hydrate(ctx, q, rows, detailList, now); err != nil {
 			return err
 		}
-		latest, err := q.LatestStoreOfAccount(ctx, row.AccountID)
+		latest, err := s.d.Stores.LatestStore(ctx, result.Store.AccountID)
 		if err != nil {
 			return err
 		}
 		result.Terminations = model.NewTerminationEffects(model.AvailableTerminationGrounds(model.TerminationTarget{
-			Closed: row.Status == string(model.Closed), LatestOfAccount: latest.StoreID == row.StoreID,
+			Closed: result.Store.Status == model.Closed, LatestOfAccount: latest.StoreID == result.Store.StoreID,
 		}), now)
 		result.CreateMeasure = result.Store.ActionUnavailableReasons(model.StoreActionCreateMeasure)
 		slices.SortFunc(result.Active, func(a, b model.Measure) int {

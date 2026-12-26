@@ -228,7 +228,7 @@ func TestBlockLookupErrorsAreUnavailableNotAllowed(t *testing.T) {
 
 func TestSuspensionGuard(t *testing.T) {
 	suspend := func(f *fixture) {
-		f.stores.store.Sanctions = seller.SanctionedBy(seller.EffectiveMeasure{})
+		f.stores.store.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{})
 	}
 	t.Run("store suspended, no open order", func(t *testing.T) {
 		f := newFixture()

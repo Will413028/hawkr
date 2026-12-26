@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
@@ -41,7 +40,7 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in model.AssessRepostInp
 		return model.AssessRepostResult{}, apperr.DeveloperOnly(apperr.KindInvalidInput, "match confidence does not qualify for review")
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	owner, err := q.StoreByID(ctx, in.StoreID)
+	owner, err := s.d.Stores.Store(ctx, in.StoreID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.AssessRepostResult{}, model.Error(ctx, err)
 	}
@@ -65,13 +64,13 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in model.AssessRepostInp
 	if !repostSourceEnforced(root, entry) {
 		return model.AssessRepostResult{Action: model.AssessActionNone}, nil
 	}
-	if err := stint.LockAccounts(ctx, q, repostAccounts(owner, root, entry)); err != nil {
+	if err := s.d.Stores.LockAccountStores(ctx, repostAccounts(owner, root, entry)); err != nil {
 		return model.AssessRepostResult{}, err
 	}
 	ids := []uuid.UUID{root.ID, entry.ID}
 	slices.SortFunc(ids, func(a, b uuid.UUID) int { return a.Compare(b) })
 	ids = slices.Compact(ids)
-	locked, err := q.LockMeasuresForRevoke(ctx, ids)
+	locked, err := q.MeasuresByIDs(ctx, ids)
 	if err != nil {
 		return model.AssessRepostResult{}, err
 	}
@@ -86,7 +85,7 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in model.AssessRepostInp
 	if !repostSourceEnforced(root, entry) {
 		return model.AssessRepostResult{Action: model.AssessActionNone}, nil
 	}
-	owner, err = q.StoreByID(ctx, in.StoreID)
+	owner, err = s.d.Stores.Store(ctx, in.StoreID)
 	if err != nil {
 		return model.AssessRepostResult{}, err
 	}
@@ -146,7 +145,7 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in model.AssessRepostInp
 			evidenceRef = &v
 		}
 	}
-	openedSnapshots := make(map[model.ContentRef]model.EvidenceSnapshotRef)
+	openedSnapshots := make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef)
 	if evidenceRef != nil {
 		openedSnapshots[in.Content] = *evidenceRef
 	}
@@ -185,7 +184,7 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in model.AssessRepostInp
 	if err != nil {
 		return model.AssessRepostResult{}, err
 	}
-	reviewModel := toMatchReview(review, owner.StoreName)
+	reviewModel := toMatchReview(review, &owner.Name)
 	reviewModel.EntryMeasureID = event.EntryMeasureID
 	reviewModel.EntryContentKind = event.EntryContentKind
 	reviewModel.EntryContentID = event.EntryContentID
@@ -209,7 +208,7 @@ func (s *Service) AssessRepostInTx(ctx context.Context, in model.AssessRepostInp
 	return out, nil
 }
 
-func repostAccounts(owner store.SellerStore, root, entry store.SellerMeasure) []int64 {
+func repostAccounts(owner model.StoreStanding, root, entry store.SellerMeasure) []int64 {
 	accounts := []int64{owner.AccountID, root.AccountID, entry.AccountID}
 	slices.Sort(accounts)
 	return slices.Compact(accounts)
@@ -224,7 +223,7 @@ func (s *Service) LockRepostParties(ctx context.Context, storeID int64, candidat
 		return false, errors.New("seller: LockRepostParties requires the caller's transaction")
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	owner, err := q.StoreByID(ctx, storeID)
+	owner, err := s.d.Stores.Store(ctx, storeID)
 	if err != nil {
 		return false, model.Error(ctx, err)
 	}
@@ -232,7 +231,7 @@ func (s *Service) LockRepostParties(ctx context.Context, storeID int64, candidat
 	if err != nil || !found {
 		return false, err
 	}
-	if err := stint.LockAccounts(ctx, q, repostAccounts(owner, root, entry)); err != nil {
+	if err := s.d.Stores.LockAccountStores(ctx, repostAccounts(owner, root, entry)); err != nil {
 		return false, err
 	}
 	root, entry, found, err = repostSource(ctx, q, candidate)
@@ -306,12 +305,11 @@ func (s *Service) getMatchReview(ctx context.Context, q *store.Queries, reviewID
 	if err != nil {
 		return model.MatchReview{}, err
 	}
-	name := ""
-	if names, err := q.MeasureStoreNames(ctx, []int64{row.StoreID}); err != nil {
+	stores, err := s.d.Stores.Stores(ctx, []int64{row.StoreID})
+	if err != nil {
 		return model.MatchReview{}, err
-	} else if len(names) > 0 && names[0].StoreName != nil {
-		name = *names[0].StoreName
 	}
+	name := stores[row.StoreID].Name
 	result := toMatchReview(row, &name)
 	result.EntryMeasureID = event.EntryMeasureID
 	result.EntryContentKind = event.EntryContentKind
@@ -509,18 +507,18 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 				if measure != nil {
 					measureID = &measure.ID
 				}
+				if err := events.Publish(ctx, s.d.Events, model.MatchReviewClosed{
+					EventID: uuid.NewV7(), OccurredAt: now, ReviewID: lockedReview.ID, StoreID: lockedReview.StoreID,
+					AccountID: lockedReview.AccountID, Content: contentkind.ContentRef{Kind: contentkind.Kind(lockedReview.ContentKind), ID: lockedReview.ContentID},
+					Status: model.MatchReviewConfirmed, MeasureID: measureID, EvidenceRef: model.EvidenceRefOf(lockedReview.EvidenceOwnerKind, lockedReview.EvidenceSnapshotID),
+				}); err != nil {
+					return err
+				}
 				updated, err := q.CloseMatchReview(ctx, store.CloseMatchReviewParams{ID: lockedReview.ID, MeasureID: measureID, Status: string(model.MatchReviewConfirmed), AdminID: &adminID, Now: &now})
 				if err != nil {
 					return err
 				}
 				lockedReview = updated
-				if err := events.Publish(ctx, s.d.Events, model.MatchReviewClosed{
-					EventID: uuid.NewV7(), OccurredAt: now, ReviewID: lockedReview.ID, StoreID: lockedReview.StoreID,
-					AccountID: lockedReview.AccountID, Content: model.ContentRef{Kind: contentkind.Kind(lockedReview.ContentKind), ID: lockedReview.ContentID},
-					Status: model.MatchReviewConfirmed, MeasureID: measureID, EvidenceRef: model.EvidenceRefOf(lockedReview.EvidenceOwnerKind, lockedReview.EvidenceSnapshotID),
-				}); err != nil {
-					return err
-				}
 			}
 			detail := map[string]any{"decision": string(in.Decision)}
 			if note != nil {
@@ -530,7 +528,7 @@ func (s *Service) ResolveMatchReview(ctx context.Context, in model.ResolveMatchR
 				return err
 			}
 			if evidenceOwner != nil {
-				owner, ok := preservationOwner(model.EvidenceOwnerKind(*evidenceOwner))
+				owner, ok := preservationOwner(contentkind.EvidenceOwnerKind(*evidenceOwner))
 				if !ok {
 					return errors.New("seller/measure: unknown match review evidence owner")
 				}
@@ -577,18 +575,18 @@ func (s *Service) confirmMatchReview(ctx context.Context, q *store.Queries, revi
 		}
 		derivation := model.MeasureDerivationContentMatch
 		automatedDecision := model.AutomatedDecisionNot
-		lockedStore, err := q.StoreByID(ctx, review.StoreID)
+		lockedStore, err := s.d.Stores.Store(ctx, review.StoreID)
 		if err != nil {
 			return nil, model.Error(ctx, err)
 		}
-		var evidenceRef *model.EvidenceSnapshotRef
+		var evidenceRef *contentkind.EvidenceSnapshotRef
 		if review.EvidenceOwnerKind != nil && review.EvidenceSnapshotID != nil {
-			evidenceRef = &model.EvidenceSnapshotRef{OwnerKind: model.EvidenceOwnerKind(*review.EvidenceOwnerKind), SnapshotID: *review.EvidenceSnapshotID}
+			evidenceRef = &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerKind(*review.EvidenceOwnerKind), SnapshotID: *review.EvidenceSnapshotID}
 		}
 		created, err := s.create(ctx, q, model.CreateMeasureInput{
 			AdminID: adminID, StoreID: review.StoreID, Kind: model.MeasureContentTakedown, StatementToSeller: statementText,
 			Violation:            &model.ViolationBasis{Finding: &model.NewFinding{Category: category, Severity: severity}},
-			Takedown:             &model.ContentTakedown{Contents: []model.TakedownContent{{ContentRef: model.ContentRef{Kind: contentKind, ID: review.ContentID}, EvidenceRef: evidenceRef}}},
+			Takedown:             &model.ContentTakedown{Contents: []model.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentKind, ID: review.ContentID}, EvidenceRef: evidenceRef}}},
 			DerivedFromMeasureID: &review.SourceMeasureID, Derivation: &derivation, AutomatedDetection: true,
 			AutomatedDecision: &automatedDecision,
 		}, nil, model.MeasureActor{AdminID: &adminID}, false, &lockedStore)

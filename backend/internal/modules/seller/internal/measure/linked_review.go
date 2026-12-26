@@ -2,6 +2,10 @@ package measure
 
 import (
 	"context"
+	"errors"
+	"slices"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
@@ -17,12 +21,20 @@ func (s *Service) MarkLinkedAccountReviewed(ctx context.Context, in model.MarkLi
 		return err
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	hit, err := q.BankFingerprintHitExists(ctx, store.BankFingerprintHitExistsParams{At: s.now(), MeasureID: in.MeasureID, AccountID: in.AccountID})
+	notFound := apperr.ForUser(apperr.KindNotFound, text.MeasureLinkedAccountNotFound())
+	measure, err := q.MeasureByID(ctx, in.MeasureID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return notFound
+	}
 	if err != nil {
 		return err
 	}
-	if !hit {
-		return apperr.ForUser(apperr.KindNotFound, text.MeasureLinkedAccountNotFound())
+	hits, err := s.d.Linked.LinkedAccountHits(ctx, s.now(), measure.ID, measure.AccountID, &in.AccountID)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(hits, func(h model.LinkedHit) bool { return h.Identity == model.LinkedBankAccount }) {
+		return notFound
 	}
 	_, err = q.MarkLinkedAccountReviewed(ctx, store.MarkLinkedAccountReviewedParams{
 		MeasureID: in.MeasureID, AccountID: in.AccountID, Now: s.now(), AdminID: in.AdminID,

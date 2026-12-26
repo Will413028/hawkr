@@ -71,7 +71,7 @@ func (f *dispositionFixture) store() (accountID, storeID int64) {
 	return accountID, storeID
 }
 
-func (f *dispositionFixture) post(accountID, storeID int64) seller.ContentRef {
+func (f *dispositionFixture) post(accountID, storeID int64) contentkind.ContentRef {
 	f.t.Helper()
 	ctx := context.Background()
 	st, err := f.m.Seller.Store(ctx, storeID)
@@ -82,15 +82,15 @@ func (f *dispositionFixture) post(accountID, storeID int64) seller.ContentRef {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return seller.ContentRef{Kind: seller.ContentPost, ID: p.ID}
+	return contentkind.ContentRef{Kind: contentkind.Post, ID: p.ID}
 }
 
-func (f *dispositionFixture) product(accountID, storeID int64) seller.ContentRef {
+func (f *dispositionFixture) product(accountID, storeID int64) contentkind.ContentRef {
 	f.t.Helper()
-	return seller.ContentRef{Kind: seller.ContentProduct, ID: f.seed.product(storeID, accountID, catalog.StatusDraft, 1).ID}
+	return contentkind.ContentRef{Kind: contentkind.Product, ID: f.seed.product(storeID, accountID, catalog.StatusDraft, 1).ID}
 }
 
-func (f *dispositionFixture) takedown(storeID int64, ref seller.ContentRef) seller.Measure {
+func (f *dispositionFixture) takedown(storeID int64, ref contentkind.ContentRef) seller.Measure {
 	f.t.Helper()
 	out, err := f.m.Seller.CreateMeasure(context.Background(), seller.CreateMeasureInput{
 		AdminID: 7, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "詐騙訊息", Note: "內部紀錄",
@@ -103,7 +103,7 @@ func (f *dispositionFixture) takedown(storeID int64, ref seller.ContentRef) sell
 	return out.Measure
 }
 
-func (f *dispositionFixture) repost(root seller.Measure, rootKind contentkind.Kind, storeID int64, ref seller.ContentRef, distance int16, jaccard float64) seller.AssessRepostResult {
+func (f *dispositionFixture) repost(root seller.Measure, rootKind contentkind.Kind, storeID int64, ref contentkind.ContentRef, distance int16, jaccard float64) seller.AssessRepostResult {
 	f.t.Helper()
 	ctx := context.Background()
 	var hash pdq.Hash
@@ -140,7 +140,7 @@ func (f *dispositionFixture) repost(root seller.Measure, rootKind contentkind.Ki
 	if err := f.d.InTx(ctx, func(ctx context.Context) error {
 		var err error
 		result, err = f.m.Seller.AssessRepostInTx(ctx, seller.AssessRepostInput{
-			StoreID: storeID, Content: ref, EvidenceRef: &seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerSocial, SnapshotID: frozen[0].ID}, PDQDistance: distance, TitleJaccard: jaccard,
+			StoreID: storeID, Content: ref, EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: frozen[0].ID}, PDQDistance: distance, TitleJaccard: jaccard,
 			Candidate: contentmatch.Candidate{
 				ID: id, MeasureID: root.ID, RootMeasureID: root.ID, ContentKind: rootKind, ContentID: contentID,
 				OwnerAccountID: root.AccountID, Fingerprint: hash, Quality: 91, Title: "相同商品標題",

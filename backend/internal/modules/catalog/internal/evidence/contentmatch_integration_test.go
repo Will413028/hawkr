@@ -10,7 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
@@ -51,9 +51,9 @@ func TestRegisterFingerprintsCarriesRootMeasureAndApplicableKinds(t *testing.T) 
 	matcher := &catalogContentMatcher{}
 	service := &Service{
 		db: database, fingerprints: catalogFingerprintReader{assetID: assetID}, contentmatch: matcher,
-		linkedIDs: func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error) { return nil, nil }, newID: uuid.NewV7,
+		linkedIDs: func(context.Context, db.DBTX, int64) ([]int64, error) { return nil, nil }, newID: uuid.NewV7,
 	}
-	event := seller.MeasureCreated{
+	event := contentaction.Takedown{
 		MeasureID: derivedMeasureID, DerivedFromMeasureID: &rootMeasureID, StoreID: 701, AccountID: 702,
 		PrimaryCategory: policy.IPInfringement, OccurredAt: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
 	}

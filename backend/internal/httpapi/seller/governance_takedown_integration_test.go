@@ -17,6 +17,7 @@ import (
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
@@ -188,7 +189,7 @@ func TestContentTakedownRollsBackWithTheCallersTransaction(t *testing.T) {
 		if _, err := f.module.CreateMeasureInTx(ctx, seller.CreateMeasureInput{
 			AdminID: f.adminID, StoreID: s.StoreID, Kind: seller.MeasureContentTakedown, StatementToSeller: "內容違規", Note: "內部紀錄", Violation: &finding,
 			Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{
-				takedownSnapshot(seller.ContentRef{Kind: seller.ContentPost, ID: c.post}), takedownSnapshot(seller.ContentRef{Kind: seller.ContentComment, ID: c.comment}),
+				takedownSnapshot(contentkind.ContentRef{Kind: contentkind.Post, ID: c.post}), takedownSnapshot(contentkind.ContentRef{Kind: contentkind.Comment, ID: c.comment}),
 			}},
 		}); err != nil {
 			return err
@@ -228,7 +229,7 @@ func TestContentTakedownThroughCreateInTxChecksOnlyWhoseContentItIs(t *testing.T
 	_, other := f.newSeller(t, "別家的店")
 	mine, theirs := f.seedContent(t, target.StoreID), f.seedContent(t, other.StoreID)
 	finding := seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}}
-	create := func(ref seller.ContentRef) error {
+	create := func(ref contentkind.ContentRef) error {
 		return f.db.InTx(ctx, func(ctx context.Context) error {
 			_, err := f.module.CreateMeasureInTx(ctx, seller.CreateMeasureInput{
 				AdminID: f.adminID, StoreID: target.StoreID, Kind: seller.MeasureContentTakedown, StatementToSeller: "內容違規", Note: "內部紀錄", Violation: &finding,
@@ -237,9 +238,9 @@ func TestContentTakedownThroughCreateInTxChecksOnlyWhoseContentItIs(t *testing.T
 			return err
 		})
 	}
-	for name, ref := range map[string]seller.ContentRef{
-		"別家店的貼文": {Kind: seller.ContentPost, ID: theirs.post},
-		"買家的留言":  {Kind: seller.ContentComment, ID: mine.buyerComment},
+	for name, ref := range map[string]contentkind.ContentRef{
+		"別家店的貼文": {Kind: contentkind.Post, ID: theirs.post},
+		"買家的留言":  {Kind: contentkind.Comment, ID: mine.buyerComment},
 	} {
 		if err := create(ref); err == nil {
 			t.Fatalf("%s：應被拒絕", name)
@@ -248,9 +249,9 @@ func TestContentTakedownThroughCreateInTxChecksOnlyWhoseContentItIs(t *testing.T
 	if n := f.count(t, "SELECT count(*) FROM seller.measures"); n != 0 {
 		t.Fatalf("被拒絕後不該有措施：%d", n)
 	}
-	for name, ref := range map[string]seller.ContentRef{
-		"自家已刪除的貼文": {Kind: seller.ContentPost, ID: mine.deletedPost},
-		"已清除的討論區":  {Kind: seller.ContentForumEntry, ID: uuid.NewV7()},
+	for name, ref := range map[string]contentkind.ContentRef{
+		"自家已刪除的貼文": {Kind: contentkind.Post, ID: mine.deletedPost},
+		"已清除的討論區":  {Kind: contentkind.ForumEntry, ID: uuid.NewV7()},
 	} {
 		if err := create(ref); err != nil {
 			t.Fatalf("%s：應成立：%v", name, err)
@@ -264,6 +265,6 @@ func TestContentTakedownThroughCreateInTxChecksOnlyWhoseContentItIs(t *testing.T
 	}
 }
 
-func takedownSnapshot(ref seller.ContentRef) seller.TakedownContent {
+func takedownSnapshot(ref contentkind.ContentRef) seller.TakedownContent {
 	return seller.TakedownContent{ContentRef: ref}
 }

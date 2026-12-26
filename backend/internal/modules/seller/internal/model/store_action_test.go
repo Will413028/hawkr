@@ -15,7 +15,7 @@ func storeIn(status Status, suspended bool) Store {
 		Derived: true, Active: status != Closed, NotClosing: status != Closing,
 	}}
 	if suspended {
-		s.Sanctions = SanctionedBy(EffectiveMeasure{Kind: MeasureSuspension})
+		s.Sanctions = SanctionedBy(EffectiveRestriction{Kind: RestrictionSuspended})
 	}
 	return s
 }

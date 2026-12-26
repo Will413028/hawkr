@@ -202,8 +202,8 @@
    "id": "order-registration-skips-store-lock",
    "stack": "go-integration",
    "file": "backend/internal/modules/seller/internal/governance/authority.go",
-   "old": "return stint.LockAccounts(ctx, q, accountIDs)",
-   "new": "return stint.LockAccounts(ctx, q, nil)",
+   "old": "return s.d.Stores.LockAccountStores(ctx, accountIDs)",
+   "new": "return s.d.Stores.LockAccountStores(ctx, nil)",
    "test": "internal/modules/seller ^TestRegisteringAnOrderDuringThePurgeWaitsAndSeesThePurge$",
    "why": "新增來函保留不鎖店家列"
   },
@@ -212,7 +212,7 @@
    "stack": "go-integration",
    "file": "backend/internal/modules/seller/internal/measure/appeal.go",
    "old": "if _, err := s.d.Identity.LockAccount(ctx, id); err != nil {",
-   "new": "if id < 0 {\n\t\t\t\treturn store.SellerStore{}, current, nil\n\t\t\t}\n\t\t\tif err := error(nil); err != nil {",
+   "new": "if id < 0 {\n\t\t\t\treturn model.StoreStanding{}, current, nil\n\t\t\t}\n\t\t\tif err := error(nil); err != nil {",
    "test": "internal/modules/seller ^TestSubmittingATerminationAppealWaitsForTheAccountLock$",
    "why": "新增申覆保留不鎖帳號列"
   },

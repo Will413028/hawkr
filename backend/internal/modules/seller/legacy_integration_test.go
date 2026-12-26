@@ -226,25 +226,25 @@ func TestStoreCarriesTheEffectiveMeasuresOfTheSameRead(t *testing.T) {
 	w := f.legacyWorld(t)
 	got, err := f.module.Store(ctx, w.suspended.StoreID)
 	must(t, err)
-	if !got.Suspended() || len(got.EffectiveMeasures()) != 1 || got.EffectiveMeasures()[0].MeasureID != w.suspension.ID || got.EffectiveMeasures()[0].Basis != BasisRisk ||
-		got.EffectiveMeasures()[0].RiskGround == nil || *got.EffectiveMeasures()[0].RiskGround != RiskFraud {
+	if !got.Suspended() || len(got.EffectiveRestrictions()) != 1 || got.EffectiveRestrictions()[0].SourceID != w.suspension.ID || got.EffectiveRestrictions()[0].Basis != BasisRisk ||
+		got.EffectiveRestrictions()[0].RiskGround == nil || *got.EffectiveRestrictions()[0].RiskGround != RiskFraud {
 		t.Fatalf("got=%+v", got)
 	}
 	got, err = f.module.Store(ctx, w.exposed.StoreID)
 	must(t, err)
-	if got.Suspended() || len(got.EffectiveMeasures()) != 0 {
+	if got.Suspended() || len(got.EffectiveRestrictions()) != 0 {
 		t.Fatalf("got=%+v", got)
 	}
 	ends := f.now.Add(30 * 24 * time.Hour)
 	f.violate(t, gov.StoreID, SeverityHigh, MeasureSuspension, &ends)
 	got, err = f.module.Store(ctx, gov.StoreID)
 	must(t, err)
-	if !got.Suspended() || len(got.EffectiveMeasures()) != 1 || got.EffectiveMeasures()[0].Basis != BasisViolation || got.EffectiveMeasures()[0].RiskGround != nil {
+	if !got.Suspended() || len(got.EffectiveRestrictions()) != 1 || got.EffectiveRestrictions()[0].Basis != BasisViolation || got.EffectiveRestrictions()[0].RiskGround != nil {
 		t.Fatalf("got=%+v", got)
 	}
 	cur, err := f.module.CurrentStore(ctx, w.suspended.AccountID)
 	must(t, err)
-	if cur.StoreID != w.suspended.StoreID || !cur.Suspended() || len(cur.EffectiveMeasures()) != 1 || cur.EffectiveMeasures()[0].MeasureID != w.suspension.ID {
+	if cur.StoreID != w.suspended.StoreID || !cur.Suspended() || len(cur.EffectiveRestrictions()) != 1 || cur.EffectiveRestrictions()[0].SourceID != w.suspension.ID {
 		t.Fatalf("cur=%+v", cur)
 	}
 	if _, err := f.module.CurrentStore(ctx, 999999); apperr.KindOf(err) != apperr.KindNotFound {
@@ -255,7 +255,7 @@ func TestStoreCarriesTheEffectiveMeasuresOfTheSameRead(t *testing.T) {
 	}
 	batch, err := f.module.BatchStores(ctx, []int64{w.suspended.StoreID, gov.StoreID})
 	must(t, err)
-	if len(batch) != 2 || len(batch[0].EffectiveMeasures()) != 1 || batch[0].EffectiveMeasures()[0].Basis != BasisRisk || batch[1].EffectiveMeasures()[0].Basis != BasisViolation {
+	if len(batch) != 2 || len(batch[0].EffectiveRestrictions()) != 1 || batch[0].EffectiveRestrictions()[0].Basis != BasisRisk || batch[1].EffectiveRestrictions()[0].Basis != BasisViolation {
 		t.Fatalf("batch=%+v", batch)
 	}
 }
@@ -270,7 +270,7 @@ func TestClosedStintReadsItsSuspensionAndReapplyWaitsUntilItEnds(t *testing.T) {
 	must(t, err)
 	closed, err := f.module.Store(ctx, old.StoreID)
 	must(t, err)
-	if closed.Status != Closed || !closed.Suspended() || len(closed.EffectiveMeasures()) != 1 || closed.EffectiveMeasures()[0].MeasureID != measure.ID {
+	if closed.Status != Closed || !closed.Suspended() || len(closed.EffectiveRestrictions()) != 1 || closed.EffectiveRestrictions()[0].SourceID != measure.ID {
 		t.Fatalf("closed=%+v", closed)
 	}
 	if _, err := f.module.Apply(ctx, validApply(accountID)); apperr.KindOf(err) != apperr.KindFailedPrecondition {
@@ -281,7 +281,7 @@ func TestClosedStintReadsItsSuspensionAndReapplyWaitsUntilItEnds(t *testing.T) {
 	}
 	current, err := f.module.Apply(ctx, validApply(accountID))
 	must(t, err)
-	if current.StoreID == old.StoreID || current.Suspended() || len(current.EffectiveMeasures()) != 0 {
+	if current.StoreID == old.StoreID || current.Suspended() || len(current.EffectiveRestrictions()) != 0 {
 		t.Fatalf("current=%+v", current)
 	}
 }

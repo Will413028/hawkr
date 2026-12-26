@@ -75,6 +75,11 @@ WHERE status = 'OPEN'
   AND (sqlc.narg(skip_id)::uuid IS NULL OR id <> sqlc.narg(skip_id)::uuid)
 RETURNING *;
 
+-- name: OpenMatchReviewsByStores :many
+SELECT *
+FROM seller.match_reviews
+WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[]) AND status = 'OPEN';
+
 -- name: VoidOpenMatchReviewsByStores :many
 UPDATE seller.match_reviews
 SET status = 'VOIDED',
@@ -88,12 +93,11 @@ WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[])
 RETURNING *;
 
 -- name: ConfirmedMatchReviewsToReopenByEvents :many
-SELECT r.id, r.account_id, r.measure_id, r.source_measure_id,
+SELECT r.id, r.account_id, r.store_id, r.measure_id, r.source_measure_id,
        m.account_id AS measure_account_id, src.account_id AS source_account_id
 FROM seller.match_reviews r
 JOIN seller.measures m ON m.id = r.measure_id AND m.status = 'ENFORCED'
 JOIN seller.measures src ON src.id = r.source_measure_id AND src.status = 'ENFORCED'
-JOIN seller.stores st ON st.store_id = r.store_id AND st.retired_at IS NULL
 WHERE r.match_event_id = ANY(sqlc.arg(event_ids)::uuid[])
   AND r.status = 'CONFIRMED'
   AND NOT (r.source_measure_id = ANY(sqlc.arg(affected_ids)::uuid[]))

@@ -14,8 +14,8 @@ func text(v string) *string { return &v }
 
 func TestLifecycleStatus(t *testing.T) {
 	ground := seller.RiskFraud
-	admin := []seller.EffectiveMeasure{{Kind: seller.MeasureSuspension, Basis: seller.BasisRisk, RiskGround: &ground}}
-	governance := []seller.EffectiveMeasure{{Kind: seller.MeasureSuspension, Basis: seller.BasisViolation}}
+	admin := []seller.EffectiveRestriction{{Kind: seller.RestrictionSuspended, Basis: seller.BasisRisk, RiskGround: &ground}}
+	governance := []seller.EffectiveRestriction{{Kind: seller.RestrictionSuspended, Basis: seller.BasisViolation}}
 	for _, tc := range []struct {
 		name string
 		s    seller.Store
@@ -40,7 +40,7 @@ func TestLifecycleStatus(t *testing.T) {
 	for _, bad := range []seller.Store{
 		{}, {Status: "FROZEN"},
 		{Status: seller.Active},
-		{Status: seller.Active, Sanctions: seller.SanctionedBy(seller.EffectiveMeasure{Kind: seller.MeasureSuspension, Basis: "WHATEVER"})},
+		{Status: seller.Active, Sanctions: seller.SanctionedBy(seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, Basis: "WHATEVER"})},
 	} {
 		if got, err := lifecycleStatus(bad); err == nil {
 			t.Errorf("%+v 不認得的狀態不得當成有效值：%q", bad, got)
@@ -81,7 +81,7 @@ func TestSellerMetaTruthTable(t *testing.T) {
 	}{
 		{"可曝光", active, true, true},
 		{"停權", with(func(s *seller.Store) {
-			s.Sanctions = seller.SanctionedBy(seller.EffectiveMeasure{Kind: seller.MeasureSuspension, Basis: seller.BasisRisk, RiskGround: &ground})
+			s.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, Basis: seller.BasisRisk, RiskGround: &ground})
 		}), false, false},
 		{"等待刪除", with(func(s *seller.Store) { s.Status, s.Conditions.NotClosing = seller.Closing, false }), false, false},
 		{"已關閉", with(func(s *seller.Store) { s.Status, s.Conditions.Active = seller.Closed, false; s.LogoKey = nil }), false, false},

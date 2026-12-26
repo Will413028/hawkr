@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"connectrpc.com/connect"
+
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	adminsellerconnect "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1/sellerv1alpha1connect"
 	commonpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/common/v1alpha1"
@@ -50,7 +51,7 @@ func TestAdminMatchReviewGetResolvePermissionsAndAudit(t *testing.T) {
 	if err := f.db.InTx(ctx, func(tx context.Context) error {
 		var err error
 		assessed, err = f.module.AssessRepostInTx(tx, seller.AssessRepostInput{
-			StoreID: target.StoreID, Content: seller.ContentRef{Kind: seller.ContentPost, ID: targetContent.post},
+			StoreID: target.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: targetContent.post},
 			Candidate: contentmatch.Candidate{
 				ID: candidateID, MeasureID: rootID, RootMeasureID: rootID, ContentKind: registration.ContentKind,
 				ContentID: registration.ContentID, OwnerAccountID: registration.OwnerAccountID,

@@ -20,7 +20,9 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/measure"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -35,7 +37,11 @@ func writeRestriction(ctx context.Context, conn store.DBTX, measureID uuid.UUID)
 	if err != nil {
 		return err
 	}
-	return measure.WriteRestriction(ctx, q, row)
+	r, restricts := measure.RestrictionOf(row)
+	if !restricts {
+		return nil
+	}
+	return suspension.WriteRestriction(ctx, q, r)
 }
 
 func (f *fixture) openSuspensions(t *testing.T) int64 {
@@ -294,7 +300,7 @@ func TestSystemMeasureSchemaAcceptsAutomatedContentMatch(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	_, s := f.open(t)
-	origin := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}}), policy.Harassment)
+	origin := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}}), policy.Harassment)
 	measureID := uuid.NewV7()
 	eventID := uuid.NewV7()
 	now := f.now
@@ -322,10 +328,10 @@ func TestSystemMeasureCannotUseAutomatedDecisionNot(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
 	_, s := f.open(t)
-	root := f.takedown(t, s.StoreID, []ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})
+	root := f.takedown(t, s.StoreID, []contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})
 	input := CreateContentMatchMeasureInput{
 		MatchEventID: uuid.NewV7(), StoreID: s.StoreID, StatementToSeller: "比對命中",
-		DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})},
+		DerivedFromMeasureID: root.ID, Takedown: ContentTakedown{Contents: targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})},
 	}
 	var result CreateMeasureResult
 	must(t, f.db.InTx(ctx, func(ctx context.Context) error {

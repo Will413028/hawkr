@@ -25,6 +25,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/review/internal/write"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -287,24 +288,28 @@ func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) 
 	if e.Kind != seller.MeasureContentTakedown {
 		return nil
 	}
+	return m.ApplyTakedown(ctx, e.Takedown())
+}
+
+func (m *Module) ApplyTakedown(ctx context.Context, takedown contentaction.Takedown) error {
 	var refs []evidence.Ref
-	for _, c := range e.Contents {
+	for _, c := range takedown.Contents {
 		if c.Kind != contentkind.ReviewReply {
 			continue
 		}
-		if _, referenced := e.EvidenceSnapshots[c]; !referenced {
+		if _, referenced := takedown.EvidenceSnapshots[c]; !referenced {
 			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
 		}
 	}
-	if len(refs) > 0 && e.EvidenceSnapshots == nil {
+	if len(refs) > 0 && takedown.EvidenceSnapshots == nil {
 		return errors.New("review: MeasureCreated evidence references must be writable")
 	}
-	if err := m.write.TakedownCreated(ctx, e); err != nil {
+	if err := m.write.TakedownCreated(ctx, takedown); err != nil {
 		return err
 	}
-	for ref, evidenceRef := range e.EvidenceSnapshots {
-		if evidenceRef.OwnerKind == seller.EvidenceOwnerReview && ref.Kind == contentkind.ReviewReply {
-			if err := m.evidence.HoldEvidenceSnapshot(ctx, evidenceRef.SnapshotID, "MEASURE", e.MeasureID); err != nil {
+	for ref, evidenceRef := range takedown.EvidenceSnapshots {
+		if evidenceRef.OwnerKind == contentkind.EvidenceOwnerReview && ref.Kind == contentkind.ReviewReply {
+			if err := m.evidence.HoldEvidenceSnapshot(ctx, evidenceRef.SnapshotID, "MEASURE", takedown.MeasureID); err != nil {
 				return err
 			}
 		}
@@ -312,13 +317,13 @@ func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) 
 	if len(refs) == 0 {
 		return nil
 	}
-	rows, err := m.evidence.Freeze(ctx, evidence.FreezeInput{CaptureID: e.MeasureID, Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: e.MeasureID}, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
+	rows, err := m.evidence.Freeze(ctx, evidence.FreezeInput{CaptureID: takedown.MeasureID, Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: takedown.MeasureID}, AccountID: takedown.AccountID, CapturedAt: takedown.OccurredAt, Refs: refs})
 	if err != nil {
 		return evidenceFreezeError(err)
 	}
 	for _, row := range rows {
-		ref := seller.ContentRef{Kind: seller.ContentKind(row.Kind), ID: row.ContentID}
-		e.EvidenceSnapshots[ref] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerReview, SnapshotID: row.ID}
+		ref := contentkind.ContentRef{Kind: contentkind.Kind(row.Kind), ID: row.ContentID}
+		takedown.EvidenceSnapshots[ref] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerReview, SnapshotID: row.ID}
 	}
 	return nil
 }
@@ -363,15 +368,15 @@ func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.
 
 func (m *Module) OnContentReleased(ctx context.Context, e seller.ContentReleased) error {
 	for _, revoked := range e.Measures {
-		if err := m.onMeasureRevoked(ctx, revoked); err != nil {
+		if err := m.ReleaseTakedown(ctx, revoked.Release()); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (m *Module) onMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) error {
-	if err := m.write.TakedownRevoked(ctx, e); err != nil {
+func (m *Module) ReleaseTakedown(ctx context.Context, release contentaction.Release) error {
+	if err := m.write.TakedownRevoked(ctx, release); err != nil {
 		return err
 	}
 	return nil

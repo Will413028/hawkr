@@ -85,19 +85,19 @@ func TestSetIdentityBusinessHeaders(t *testing.T) {
 	}
 }
 
-func riskMeasure(ground seller.RiskGround) seller.EffectiveMeasure {
-	return seller.EffectiveMeasure{Kind: seller.MeasureSuspension, MeasureID: uuid.NewV7(), Basis: seller.BasisRisk, RiskGround: &ground}
+func riskMeasure(ground seller.RiskGround) seller.EffectiveRestriction {
+	return seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: seller.BasisRisk, RiskGround: &ground}
 }
 
-func violationMeasure() seller.EffectiveMeasure {
-	return seller.EffectiveMeasure{Kind: seller.MeasureSuspension, MeasureID: uuid.NewV7(), Basis: seller.BasisViolation}
+func violationMeasure() seller.EffectiveRestriction {
+	return seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: seller.BasisViolation}
 }
 
 func suspendedByRisk(ground seller.RiskGround) seller.Store {
 	return storeIn(seller.Active, riskMeasure(ground))
 }
 
-func storeIn(status seller.Status, effective ...seller.EffectiveMeasure) seller.Store {
+func storeIn(status seller.Status, effective ...seller.EffectiveRestriction) seller.Store {
 	var st seller.Store
 	st.StoreID, st.Status, st.Sanctions = 82, status, seller.SanctionedBy(effective...)
 	st.Conditions = seller.Conditions{
@@ -132,7 +132,7 @@ func TestForwardBusinessIdentity(t *testing.T) {
 		{name: "賣家失敗", roles: seller2, sellerErr: errors.New("seller unavailable"), wantStatus: 503, wantSellerCalls: 1, wantBuyerCalls: 1},
 		{name: "沒有推導過停權狀態", roles: seller2, store: seller.Store{StoreID: 82, Status: seller.Active}, wantStatus: 503, wantSellerCalls: 1, wantBuyerCalls: 1},
 		{name: "不認得的風險類型", roles: seller2, store: suspendedByRisk("NOT_A_GROUND"), wantStatus: 503, wantSellerCalls: 1, wantBuyerCalls: 1},
-		{name: "不認得的措施依據", roles: seller2, store: storeIn(seller.Active, seller.EffectiveMeasure{Kind: seller.MeasureSuspension, Basis: "MYSTERY"}), wantStatus: 503, wantSellerCalls: 1, wantBuyerCalls: 1},
+		{name: "不認得的措施依據", roles: seller2, store: storeIn(seller.Active, seller.EffectiveRestriction{Kind: seller.RestrictionSuspended, Basis: "MYSTERY"}), wantStatus: 503, wantSellerCalls: 1, wantBuyerCalls: 1},
 		{name: "現任店家沒有任何能力", roles: seller2, store: storeIn(seller.Closed), wantStatus: 503, wantSellerCalls: 1, wantBuyerCalls: 1},
 		{name: "買家查詢失敗", buyerError: true, wantStatus: 503, wantBuyerCalls: 1},
 		{name: "買家查詢失敗時不查店家", roles: seller2, buyerError: true, wantStatus: 503, wantBuyerCalls: 1},

@@ -188,12 +188,12 @@ func effectiveLines(ctx context.Context, conn db.DBTX, storeIDs, seedAccounts []
 	}
 	var out []string
 	for _, id := range accounts {
-		for _, m := range byAccount[id].Measures {
+		for _, m := range byAccount[id].Restrictions {
 			what := "生效中的停權措施（" + string(m.Basis) + "）"
-			if m.Kind == model.MeasureTermination {
+			if m.Kind == model.RestrictionTerminated {
 				what = "生效中的終止合作措施"
 			}
-			out = append(out, fmt.Sprintf("  種子帳號 %d：%s %s", id, what, m.MeasureID))
+			out = append(out, fmt.Sprintf("  種子帳號 %d：%s %s", id, what, m.SourceID))
 		}
 	}
 	return out, nil

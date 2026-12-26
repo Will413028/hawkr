@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"uuid"
 
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/buyer"
@@ -29,7 +30,7 @@ func (f *fixture) takeDownReply(t *testing.T, storeID int64, reviewID uuid.UUID)
 	res, err := sellerModule.CreateMeasure(context.Background(), seller.CreateMeasureInput{
 		AdminID: 9, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "下架", Note: "測試處置",
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: "REVIEW_REPLY", ID: reviewID}}}},
+		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: "REVIEW_REPLY", ID: reviewID}}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -145,7 +146,7 @@ func TestReplyTakedownHidesTheReplyUntilItIsRevokedAndRejectsASecondOne(t *testi
 	err = f.db.InTx(ctx, func(ctx context.Context) error {
 		return events.Publish(ctx, f.bus, seller.MeasureCreated{
 			MeasureID: uuid.NewV7(), StoreID: storeID, Kind: seller.MeasureContentTakedown, OccurredAt: f.clock(),
-			Contents: []seller.ContentRef{{Kind: "REVIEW_REPLY", ID: r.ID}}, EvidenceSnapshots: make(map[seller.ContentRef]seller.EvidenceSnapshotRef),
+			Contents: []contentkind.ContentRef{{Kind: "REVIEW_REPLY", ID: r.ID}}, EvidenceSnapshots: make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef),
 		})
 	})
 	var ae *apperr.Error

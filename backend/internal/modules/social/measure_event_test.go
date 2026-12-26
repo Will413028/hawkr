@@ -12,7 +12,7 @@ import (
 func TestMeasureCreatedRejectsNilEvidenceSnapshots(t *testing.T) {
 	if err := (&Module{}).OnMeasureCreated(context.Background(), seller.MeasureCreated{
 		Kind:     seller.MeasureContentTakedown,
-		Contents: []seller.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}},
+		Contents: []contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}},
 	}); err == nil {
 		t.Fatal("nil EvidenceSnapshots must return an error")
 	}

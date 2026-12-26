@@ -182,7 +182,7 @@ func TestEffectiveMeasuresReadsScaleWithTheEffectiveSetNotTheHistory(t *testing.
 	must(t, err)
 	perAccount := 0
 	for _, s := range byAccount {
-		perAccount += len(s.Measures)
+		perAccount += len(s.Restrictions)
 	}
 	if perAccount != len(ids) {
 		t.Fatalf("逐帳號的 EffectiveRestrictions 回傳 %d 筆，EffectiveRestrictionsAll 回傳 %d 筆：兩條路徑的定義要一致", perAccount, len(ids))

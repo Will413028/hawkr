@@ -11,7 +11,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -178,7 +177,18 @@ func (s *Service) discoverReopenTargets(ctx context.Context, q *store.Queries, c
 	if err != nil {
 		return reopenTargets{}, err
 	}
+	storeIDs := make([]int64, len(rows))
+	for i, row := range rows {
+		storeIDs[i] = row.StoreID
+	}
+	stores, err := s.d.Stores.Stores(ctx, storeIDs)
+	if err != nil {
+		return reopenTargets{}, err
+	}
 	for _, row := range rows {
+		if standing, ok := stores[row.StoreID]; !ok || standing.Retired() {
+			continue
+		}
 		if row.MeasureID == nil {
 			return reopenTargets{}, errors.New("seller: confirmed match review has no measure")
 		}
@@ -208,7 +218,7 @@ func (s *Service) lockMeasureScope(ctx context.Context, q *store.Queries, accoun
 			return nil, err
 		}
 	}
-	if err := stint.LockAccounts(ctx, q, accountIDs); err != nil {
+	if err := s.d.Stores.LockAccountStores(ctx, accountIDs); err != nil {
 		return nil, err
 	}
 	locked, err := q.MeasuresByIDs(ctx, lockIDs)
@@ -424,7 +434,7 @@ func (s *Service) planRevoke(ctx context.Context, q *store.Queries, scope revoke
 			continue
 		}
 		planned[m.AccountID] = true
-		storeID, err := s.d.Closing.ReopenPlan(ctx, q, m.AccountID, revokingIDs, now)
+		storeID, err := s.d.Stores.ReopenPlan(ctx, m.AccountID, revokingIDs, now)
 		if err != nil {
 			return plan, err
 		}
@@ -467,7 +477,7 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 	for _, m := range affected {
 		lifted := m
 		lifted.RevokedAt = &now
-		if err := WriteRestriction(ctx, q, lifted); err != nil {
+		if err := s.writeRestriction(ctx, lifted); err != nil {
 			return row, err
 		}
 	}
@@ -475,7 +485,7 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 		if m.Kind != string(model.MeasureTermination) {
 			continue
 		}
-		if err := s.d.Closing.ReleaseTermination(ctx, q, m.AccountID, m.ID); err != nil {
+		if err := s.d.Stores.ReleaseTermination(ctx, m.AccountID, m.ID); err != nil {
 			return row, err
 		}
 		if err := s.releaseRevokedTerminationHolds(ctx, m.ID, m.AccountID); err != nil {
@@ -483,12 +493,12 @@ func (s *Service) revoke(ctx context.Context, q *store.Queries, plan revokePlan,
 		}
 	}
 	for _, storeID := range plan.reopen {
-		if err := s.d.Closing.Reopen(ctx, q, storeID, now); err != nil {
+		if err := s.d.Stores.Reopen(ctx, storeID, now); err != nil {
 			return row, err
 		}
 	}
 	for _, accountID := range plan.accounts {
-		if err := s.d.Suspensions.Recompute(ctx, accountID, now); err != nil {
+		if err := s.d.Stores.Recompute(ctx, accountID, now); err != nil {
 			return row, err
 		}
 	}
@@ -565,10 +575,10 @@ func (s *Service) releaseContent(ctx context.Context, q *store.Queries, plan rev
 		for _, review := range reopening {
 			opened := model.MatchReviewOpened{
 				EventID: uuid.NewV7(), OccurredAt: now, ReviewID: review.ID, StoreID: review.StoreID, AccountID: review.AccountID,
-				Content: model.ContentRef{Kind: contentkind.Kind(review.ContentKind), ID: review.ContentID}, MeasureID: review.MeasureID, Reopened: true,
+				Content: contentkind.ContentRef{Kind: contentkind.Kind(review.ContentKind), ID: review.ContentID}, MeasureID: review.MeasureID, Reopened: true,
 			}
 			if ref := model.EvidenceRefOf(review.EvidenceOwnerKind, review.EvidenceSnapshotID); ref != nil {
-				opened.EvidenceSnapshots = map[model.ContentRef]model.EvidenceSnapshotRef{opened.Content: *ref}
+				opened.EvidenceSnapshots = map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef{opened.Content: *ref}
 			}
 			release.event.ReviewsOpened = append(release.event.ReviewsOpened, opened)
 		}
@@ -584,9 +594,6 @@ func (s *Service) releaseContent(ctx context.Context, q *store.Queries, plan rev
 func (s *Service) writeRevocation(ctx context.Context, q *store.Queries, plan revokePlan, row store.SellerMeasure, actor model.MeasureActor, reason model.RevokeReason, now time.Time, released *store.SellerMatchReview) (store.SellerMeasure, error) {
 	affected := append([]store.SellerMeasure{row}, plan.cascaded...)
 	ids := sortedUniqueUUIDs(measureIDs(affected))
-	if _, err := q.LockMeasuresForRevoke(ctx, ids); err != nil {
-		return row, err
-	}
 	adminID, systemCause := revokerArgs(actor)
 	revoked, err := q.RevokeMeasure(ctx, store.RevokeMeasureParams{ID: row.ID, ExpectedVersion: row.Version, Reason: string(reason), AdminID: adminID, SystemCause: systemCause, Now: now})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -728,18 +735,18 @@ func (s *Service) revokedEvent(ctx context.Context, q *store.Queries, row store.
 		}
 		owners := make(map[preservation.Owner]struct{})
 		for _, c := range contents {
-			ref := model.ContentRef{Kind: model.ContentKind(c.ContentKind), ID: c.ContentID}
+			ref := contentkind.ContentRef{Kind: contentkind.Kind(c.ContentKind), ID: c.ContentID}
 			event.Contents = append(event.Contents, ref)
 			if c.EvidenceOwnerKind != nil && c.EvidenceSnapshotID != nil {
-				owner, ok := preservationOwner(model.EvidenceOwnerKind(*c.EvidenceOwnerKind))
+				owner, ok := preservationOwner(contentkind.EvidenceOwnerKind(*c.EvidenceOwnerKind))
 				if !ok {
 					return event, nil, errors.New("seller/measure: unknown evidence owner")
 				}
 				owners[owner] = struct{}{}
 				if event.EvidenceSnapshots == nil {
-					event.EvidenceSnapshots = make(map[model.ContentRef]model.EvidenceSnapshotRef)
+					event.EvidenceSnapshots = make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef)
 				}
-				event.EvidenceSnapshots[ref] = model.EvidenceSnapshotRef{OwnerKind: model.EvidenceOwnerKind(*c.EvidenceOwnerKind), SnapshotID: *c.EvidenceSnapshotID}
+				event.EvidenceSnapshots[ref] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerKind(*c.EvidenceOwnerKind), SnapshotID: *c.EvidenceSnapshotID}
 			}
 		}
 		until, found := retention.Until(retention.Applicable{Reason: retention.Appeal, From: now})
@@ -753,15 +760,15 @@ func (s *Service) revokedEvent(ctx context.Context, q *store.Queries, row store.
 	return event, updates, nil
 }
 
-func preservationOwner(owner model.EvidenceOwnerKind) (preservation.Owner, bool) {
+func preservationOwner(owner contentkind.EvidenceOwnerKind) (preservation.Owner, bool) {
 	switch owner {
-	case model.EvidenceOwnerSocial:
+	case contentkind.EvidenceOwnerSocial:
 		return preservation.OwnerSocial, true
-	case model.EvidenceOwnerIM:
+	case contentkind.EvidenceOwnerIM:
 		return preservation.OwnerIM, true
-	case model.EvidenceOwnerReview:
+	case contentkind.EvidenceOwnerReview:
 		return preservation.OwnerReview, true
-	case model.EvidenceOwnerCatalog:
+	case contentkind.EvidenceOwnerCatalog:
 		return preservation.OwnerCatalog, true
 	default:
 		return "", false
@@ -771,7 +778,7 @@ func preservationOwner(owner model.EvidenceOwnerKind) (preservation.Owner, bool)
 func (s *Service) lockStoreClosures(ctx context.Context, q *store.Queries, accountIDs []int64) error {
 	var storeIDs []int64
 	for _, accountID := range accountIDs {
-		latest, err := q.LatestStoreOfAccount(ctx, accountID)
+		latest, err := s.d.Stores.LatestStore(ctx, accountID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			continue
 		}

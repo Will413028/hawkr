@@ -39,23 +39,23 @@ type Profile struct {
 }
 
 type Sanctions struct {
-	Measures []EffectiveMeasure
+	Restrictions []EffectiveRestriction
 }
 
-func NoSanctions() *Sanctions { return &Sanctions{Measures: []EffectiveMeasure{}} }
+func NoSanctions() *Sanctions { return &Sanctions{Restrictions: []EffectiveRestriction{}} }
 
-func SanctionedBy(measures ...EffectiveMeasure) *Sanctions {
-	return &Sanctions{Measures: append([]EffectiveMeasure{}, measures...)}
+func SanctionedBy(measures ...EffectiveRestriction) *Sanctions {
+	return &Sanctions{Restrictions: append([]EffectiveRestriction{}, measures...)}
 }
 
-func (s *Sanctions) Suspended() bool { return s == nil || len(s.Measures) > 0 }
+func (s *Sanctions) Suspended() bool { return s == nil || len(s.Restrictions) > 0 }
 
 func (s *Sanctions) Terminated() bool {
 	if s == nil {
 		return false
 	}
-	for _, m := range s.Measures {
-		if m.Kind == MeasureTermination {
+	for _, m := range s.Restrictions {
+		if m.Kind == RestrictionTerminated {
 			return true
 		}
 	}
@@ -90,7 +90,7 @@ func OpeningBlockers(st OpeningState) []OpeningBlocker {
 	if st.Sanctions.Terminated() {
 		out = append(out, OpeningTerminated)
 	}
-	if st.AccountSuspended || st.Sanctions == nil || slices.ContainsFunc(st.Sanctions.Measures, func(m EffectiveMeasure) bool { return m.Kind != MeasureTermination }) {
+	if st.AccountSuspended || st.Sanctions == nil || slices.ContainsFunc(st.Sanctions.Restrictions, func(m EffectiveRestriction) bool { return m.Kind != RestrictionTerminated }) {
 		out = append(out, OpeningSuspended)
 	}
 	if !st.AccountActive {
@@ -155,9 +155,9 @@ func (s *Sanctions) IDs() []uuid.UUID {
 	if s == nil {
 		return []uuid.UUID{}
 	}
-	ids := make([]uuid.UUID, len(s.Measures))
-	for i, m := range s.Measures {
-		ids[i] = m.MeasureID
+	ids := make([]uuid.UUID, len(s.Restrictions))
+	for i, m := range s.Restrictions {
+		ids[i] = m.SourceID
 	}
 	return ids
 }
@@ -193,11 +193,11 @@ type Store struct {
 
 func (s Store) Suspended() bool { return s.Sanctions.Suspended() }
 
-func (s Store) EffectiveMeasures() []EffectiveMeasure {
+func (s Store) EffectiveRestrictions() []EffectiveRestriction {
 	if s.Sanctions == nil {
 		return nil
 	}
-	return s.Sanctions.Measures
+	return s.Sanctions.Restrictions
 }
 
 type ClosedBy string

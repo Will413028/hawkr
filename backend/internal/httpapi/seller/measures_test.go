@@ -16,6 +16,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
@@ -298,8 +299,8 @@ func TestMeasureResponseCarriesTheTakedownContents(t *testing.T) {
 	post, comment := uuid.MustParse("0192f1c0-0000-7000-8000-0000000000a1"), uuid.MustParse("0192f1c0-0000-7000-8000-0000000000a2")
 	m.Kind = model.MeasureContentTakedown
 	m.Contents = []model.MeasureContent{
-		{ContentRef: model.ContentRef{Kind: model.ContentPost, ID: post}},
-		{ContentRef: model.ContentRef{Kind: model.ContentComment, ID: comment}},
+		{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: post}},
+		{ContentRef: contentkind.ContentRef{Kind: contentkind.Comment, ID: comment}},
 	}
 	got := toMeasure(uitext.ZhTW, m).GetContents()
 	if len(got) != 2 || got[0].GetKind() != pb.ContentKind_CONTENT_KIND_POST || got[0].GetId() != post.String() ||

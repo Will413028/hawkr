@@ -16,7 +16,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -149,7 +148,7 @@ func (s *Service) CreateInquiry(ctx context.Context, in model.CreateCaseInquiryI
 		if err != nil {
 			return err
 		}
-		storeRow, err := stint.LockAccountOf(ctx, q, found.StoreID)
+		storeRow, err := s.d.Stores.LockStoreAccount(ctx, found.StoreID)
 		if err != nil {
 			return err
 		}
@@ -351,7 +350,7 @@ func (s *Service) lockInquiry(ctx context.Context, q *store.Queries, id uuid.UUI
 	if err != nil {
 		return found, err
 	}
-	if _, err := stint.LockAccountOf(ctx, q, found.StoreID); err != nil {
+	if _, err := s.d.Stores.LockStoreAccount(ctx, found.StoreID); err != nil {
 		return found, err
 	}
 	if _, err := lockCase(ctx, q, found.CaseID, 0); err != nil {

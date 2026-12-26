@@ -13,9 +13,9 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
@@ -353,7 +353,7 @@ func TestTakedownCancelsTheSchedule(t *testing.T) {
 	other := f.draft(t, storeID)
 	s := f.schedule(t, storeID, p, time.Hour, f.owner())
 	keep := f.schedule(t, storeID, other, time.Hour, f.owner())
-	td.create(t, storeID, ref(seller.ContentPost, p.ID))
+	td.create(t, storeID, ref(contentkind.Post, p.ID))
 	f.wantSchedule(t, s.ID, "CANCELED", "TAKEN_DOWN")
 	f.wantSchedule(t, keep.ID, "PENDING", "")
 	if evs := f.events.canceledEvents(); len(evs) != 1 || evs[0].Reason != social.CancelTakenDown || evs[0].PostID != p.ID {
@@ -931,7 +931,7 @@ func TestScheduleRejectsAPostUnderTakedown(t *testing.T) {
 	td := f.takedowns(t)
 	storeID, _ := f.exposableStore(t)
 	p := f.draft(t, storeID)
-	td.create(t, storeID, ref(seller.ContentPost, p.ID))
+	td.create(t, storeID, ref(contentkind.Post, p.ID))
 	_, err := f.module.SchedulePost(ctx, f.store(t, storeID), social.SchedulePostInput{PostID: p.ID, Version: f.current(t, storeID, p).Version, PublishAt: f.clock().Add(time.Hour), By: f.owner()}, nil)
 	if kindOf(err) != apperr.KindFailedPrecondition {
 		t.Fatalf("被下架的貼文不能排程：%v", err)
@@ -975,7 +975,7 @@ func TestEverySystemCancelBumpsThePostVersion(t *testing.T) {
 			mustV[[]uuid.UUID](t)(f.module.CancelDelegatedSchedulesOfStore(ctx, storeID, social.CancelAuthorityLost))
 		},
 		"takedown": func(t *testing.T, f *fixture, storeID int64, p social.Post, _ social.Schedule) {
-			f.takedowns(t).create(t, storeID, ref(seller.ContentPost, p.ID))
+			f.takedowns(t).create(t, storeID, ref(contentkind.Post, p.ID))
 		},
 		"NOT_PUBLISHABLE": func(t *testing.T, f *fixture, _ int64, p social.Post, s social.Schedule) {
 			f.exec(t, "UPDATE social.posts SET body = '' WHERE id = $1", p.ID)

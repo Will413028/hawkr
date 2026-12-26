@@ -181,12 +181,11 @@ func (q *Queries) ConfirmContentMatchMeasure(ctx context.Context, arg ConfirmCon
 }
 
 const confirmedMatchReviewsToReopenByEvents = `-- name: ConfirmedMatchReviewsToReopenByEvents :many
-SELECT r.id, r.account_id, r.measure_id, r.source_measure_id,
+SELECT r.id, r.account_id, r.store_id, r.measure_id, r.source_measure_id,
        m.account_id AS measure_account_id, src.account_id AS source_account_id
 FROM seller.match_reviews r
 JOIN seller.measures m ON m.id = r.measure_id AND m.status = 'ENFORCED'
 JOIN seller.measures src ON src.id = r.source_measure_id AND src.status = 'ENFORCED'
-JOIN seller.stores st ON st.store_id = r.store_id AND st.retired_at IS NULL
 WHERE r.match_event_id = ANY($1::uuid[])
   AND r.status = 'CONFIRMED'
   AND NOT (r.source_measure_id = ANY($2::uuid[]))
@@ -202,6 +201,7 @@ type ConfirmedMatchReviewsToReopenByEventsParams struct {
 type ConfirmedMatchReviewsToReopenByEventsRow struct {
 	ID               uuid.UUID
 	AccountID        int64
+	StoreID          int64
 	MeasureID        *uuid.UUID
 	SourceMeasureID  uuid.UUID
 	MeasureAccountID int64
@@ -220,6 +220,7 @@ func (q *Queries) ConfirmedMatchReviewsToReopenByEvents(ctx context.Context, arg
 		if err := rows.Scan(
 			&i.ID,
 			&i.AccountID,
+			&i.StoreID,
 			&i.MeasureID,
 			&i.SourceMeasureID,
 			&i.MeasureAccountID,
@@ -395,6 +396,52 @@ ORDER BY id
 
 func (q *Queries) MatchReviewsByIDs(ctx context.Context, ids []uuid.UUID) ([]SellerMatchReview, error) {
 	rows, err := q.db.Query(ctx, matchReviewsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SellerMatchReview{}
+	for rows.Next() {
+		var i SellerMatchReview
+		if err := rows.Scan(
+			&i.ID,
+			&i.MatchEventID,
+			&i.StoreID,
+			&i.AccountID,
+			&i.SourceMeasureID,
+			&i.ContentKind,
+			&i.ContentID,
+			&i.EvidenceOwnerKind,
+			&i.EvidenceSnapshotID,
+			&i.MeasureID,
+			&i.Status,
+			&i.Version,
+			&i.OpenedAt,
+			&i.DueAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ClosedAt,
+			&i.ClosedByAdminID,
+			&i.ClosedBySystemCause,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const openMatchReviewsByStores = `-- name: OpenMatchReviewsByStores :many
+SELECT id, match_event_id, store_id, account_id, source_measure_id, content_kind, content_id, evidence_owner_kind, evidence_snapshot_id, measure_id, status, version, opened_at, due_at, created_at, updated_at, closed_at, closed_by_admin_id, closed_by_system_cause
+FROM seller.match_reviews
+WHERE store_id = ANY($1::bigint[]) AND status = 'OPEN'
+`
+
+func (q *Queries) OpenMatchReviewsByStores(ctx context.Context, storeIds []int64) ([]SellerMatchReview, error) {
+	rows, err := q.db.Query(ctx, openMatchReviewsByStores, storeIds)
 	if err != nil {
 		return nil, err
 	}

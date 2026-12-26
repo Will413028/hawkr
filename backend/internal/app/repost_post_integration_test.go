@@ -23,7 +23,7 @@ type repostPosts struct {
 	*dispositionFixture
 	job                *moderation.Repost
 	accountID, storeID int64
-	source             seller.ContentRef
+	source             contentkind.ContentRef
 	measure            seller.Measure
 	hash               pdq.Hash
 }
@@ -63,7 +63,7 @@ func (r *repostPosts) repost(bits int) uuid.UUID {
 }
 
 func (r *repostPosts) args(id uuid.UUID) moderation.RepostArgs {
-	return moderation.RepostArgs{ContentKind: seller.ContentPost, ContentID: id}
+	return moderation.RepostArgs{ContentKind: contentkind.Post, ContentID: id}
 }
 
 func (r *repostPosts) screen(args moderation.RepostArgs) {
@@ -138,7 +138,7 @@ func (r *repostPosts) release(id uuid.UUID) {
 	}
 }
 
-func (r *repostPosts) freeze(id uuid.UUID) seller.EvidenceSnapshotRef {
+func (r *repostPosts) freeze(id uuid.UUID) contentkind.EvidenceSnapshotRef {
 	r.t.Helper()
 	var frozen []social.EvidenceSnapshot
 	if err := r.d.InTx(context.Background(), func(ctx context.Context) error {
@@ -154,15 +154,15 @@ func (r *repostPosts) freeze(id uuid.UUID) seller.EvidenceSnapshotRef {
 	if len(frozen) != 1 {
 		r.t.Fatalf("貼文要有一份證據：%d", len(frozen))
 	}
-	return seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerSocial, SnapshotID: frozen[0].ID}
+	return contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: frozen[0].ID}
 }
 
-func (r *repostPosts) takedownWithEvidence(id uuid.UUID, evidence seller.EvidenceSnapshotRef) seller.Measure {
+func (r *repostPosts) takedownWithEvidence(id uuid.UUID, evidence contentkind.EvidenceSnapshotRef) seller.Measure {
 	r.t.Helper()
 	out, err := r.m.Seller.CreateMeasure(context.Background(), seller.CreateMeasureInput{
 		AdminID: 7, StoreID: r.storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "詐騙訊息", Note: "內部紀錄",
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Fraud, Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: seller.ContentPost, ID: id}, EvidenceRef: &evidence}}},
+		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: id}, EvidenceRef: &evidence}}},
 	})
 	if err != nil {
 		r.t.Fatal(err)

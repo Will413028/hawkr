@@ -29,6 +29,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/payout"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/profile"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/purge"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/standing"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
@@ -153,8 +154,9 @@ func newModule(d ports) *Module {
 	kycService := kyc.New(kyc.Deps{
 		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Payment: d.Payment, Identity: d.Identity, MAC: d.KYCMAC, Registry: d.Registry, Now: d.Now, Logger: d.Logger,
 	})
+	stores := standing.New(standing.Deps{DB: d.DB, Jobs: d.Jobs, Closing: closings, Suspensions: suspensions})
 	measures := measure.New(measure.Deps{
-		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: kycService, Closing: closings, Suspensions: suspensions, Now: d.Now,
+		DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Linked: kycService, Stores: stores, Now: d.Now,
 		Calendar: d.Calendar, ContentMatch: d.ContentMatch, Audit: d.Audit, Payment: d.Payment,
 	})
 	events.SubscribeNamed(d.Events, model.StoreOpenedMeasureSubscriber, measures.OnStoreOpened)
@@ -171,7 +173,7 @@ func newModule(d ports) *Module {
 		suspension: suspensions,
 		closing:    closings,
 		governance: governance.New(governance.Deps{
-			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Now: d.Now, Logger: d.Logger,
+			DB: d.DB, Events: d.Events, Jobs: d.Jobs, Media: d.Media, Identity: d.Identity, Stores: stores, Now: d.Now, Logger: d.Logger,
 		}),
 		measure: measures,
 		kyc:     kycService,
@@ -205,7 +207,9 @@ type Sanctions = model.Sanctions
 
 func NoSanctions() *Sanctions { return model.NoSanctions() }
 
-func SanctionedBy(measures ...EffectiveMeasure) *Sanctions { return model.SanctionedBy(measures...) }
+func SanctionedBy(measures ...EffectiveRestriction) *Sanctions {
+	return model.SanctionedBy(measures...)
+}
 
 type ExposableStore = model.ExposableStore
 
@@ -625,14 +629,14 @@ func (m *Module) ExpireMeasure(ctx context.Context, measureID uuid.UUID, endsAt 
 	return m.suspension.Expire(ctx, measureID, endsAt)
 }
 
-func (m *Module) MeasureLinkedAccountIDs(ctx context.Context, q db.DBTX, measureID uuid.UUID, accountID int64) ([]int64, error) {
+func (m *Module) MeasureLinkedAccountIDs(ctx context.Context, q db.DBTX, accountID int64) ([]int64, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return nil, errors.New("seller: measure linked account IDs require the caller's transaction")
 	}
-	if q == nil || measureID == uuid.Nil() || accountID <= 0 {
+	if q == nil || accountID <= 0 {
 		return nil, errors.New("seller: invalid measure linked account ID query")
 	}
-	return m.kyc.MeasureLinkedAccountIDs(ctx, q, measureID, accountID)
+	return m.kyc.MeasureLinkedAccountIDs(ctx, q, accountID)
 }
 
 func (m *Module) CloseEndedMeasureRequests(ctx context.Context) (int, error) {

@@ -5,6 +5,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 
@@ -47,8 +48,6 @@ type RevokeReason = model.RevokeReason
 type EvidenceKind = model.EvidenceKind
 
 type MeasureKind = model.MeasureKind
-
-type ContentKind = model.ContentKind
 
 type MeasureBasis = model.Basis
 
@@ -184,10 +183,6 @@ const (
 	SnapshotCaptured               = model.SnapshotCaptured
 	SnapshotCleared                = model.SnapshotCleared
 	SnapshotOwnerHeld              = model.SnapshotOwnerHeld
-	ContentPost                    = model.ContentPost
-	ContentComment                 = model.ContentComment
-	ContentForumEntry              = model.ContentForumEntry
-	ContentProduct                 = model.ContentProduct
 	BasisViolation                 = model.BasisViolation
 	BasisRisk                      = model.BasisRisk
 	BasisContract                  = model.BasisContract
@@ -315,8 +310,6 @@ func ManualRevokeReasonValues() []RevokeReason { return model.ManualRevokeReason
 func Excerpt(body string) string { return model.Excerpt(body) }
 
 func SnapshotStateValues() []SnapshotState { return model.SnapshotStateValues() }
-
-func ContentKindValues() []ContentKind { return model.ContentKindValues() }
 
 func MeasureKindValues() []MeasureKind { return model.MeasureKindValues() }
 
@@ -522,11 +515,8 @@ type (
 
 	ContentTakedown = model.ContentTakedown
 
-	ContentRef          = model.ContentRef
-	TakedownContent     = model.TakedownContent
-	MeasureContent      = model.MeasureContent
-	EvidenceSnapshotRef = model.EvidenceSnapshotRef
-	EvidenceOwnerKind   = model.EvidenceOwnerKind
+	TakedownContent = model.TakedownContent
+	MeasureContent  = model.MeasureContent
 
 	SnapshotState = model.SnapshotState
 
@@ -562,14 +552,8 @@ type (
 
 	StoreMeasures = model.StoreMeasures
 
-	EffectiveMeasure = model.EffectiveMeasure
-)
-
-const (
-	EvidenceOwnerSocial  = model.EvidenceOwnerSocial
-	EvidenceOwnerIM      = model.EvidenceOwnerIM
-	EvidenceOwnerReview  = model.EvidenceOwnerReview
-	EvidenceOwnerCatalog = model.EvidenceOwnerCatalog
+	EffectiveRestriction = model.EffectiveRestriction
+	RestrictionKind      = model.RestrictionKind
 )
 
 func (m *Module) SubmitReport(ctx context.Context, in SubmitReportInput) (SubmitReportResult, error) {
@@ -685,11 +669,11 @@ func (m *Module) CreateContentMatchMeasureInTx(ctx context.Context, in CreateCon
 	return m.measure.CreateContentMatchInTx(ctx, in)
 }
 
-func (m *Module) ActiveTakedownOfContent(ctx context.Context, ref ContentRef) (*uuid.UUID, error) {
+func (m *Module) ActiveTakedownOfContent(ctx context.Context, ref contentkind.ContentRef) (*uuid.UUID, error) {
 	return m.measure.ActiveTakedownOfContent(ctx, ref)
 }
 
-func ValidateContentRefs(field string, refs []ContentRef) error {
+func ValidateContentRefs(field string, refs []contentkind.ContentRef) error {
 	return model.ValidateContentRefs(field, refs)
 }
 
@@ -788,3 +772,8 @@ func (m *Module) AdminViolations(ctx context.Context, in ViolationListInput) (Vi
 func (m *Module) ReadEvidence(ctx context.Context, in ReadEvidenceInput) (FileContent, error) {
 	return m.governance.ReadEvidence(ctx, in)
 }
+
+const (
+	RestrictionSuspended  = model.RestrictionSuspended
+	RestrictionTerminated = model.RestrictionTerminated
+)

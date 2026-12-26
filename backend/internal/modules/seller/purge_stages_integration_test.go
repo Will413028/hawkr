@@ -102,13 +102,13 @@ func TestStoreRetirementVoidsMatchReviewPublishesEventAndReleasesHold(t *testing
 	f := setup(t)
 	ctx := context.Background()
 	accountID, target := f.open(t)
-	root := f.contentMatchRoot(t, target.StoreID, ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
+	root := f.contentMatchRoot(t, target.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	candidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
-	content := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
+	content := contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}
 	snapshotID := uuid.NewV7()
 	registry := preservation.New(f.db, func() time.Time { return f.now })
 	events.Subscribe(f.bus, func(eventCtx context.Context, event MatchReviewOpened) error {
-		event.EvidenceSnapshots[content] = EvidenceSnapshotRef{OwnerKind: EvidenceOwnerSocial, SnapshotID: snapshotID}
+		event.EvidenceSnapshots[content] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: snapshotID}
 		return registry.Place(eventCtx, preservation.OwnerSocial, snapshotID,
 			preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID},
 			func(context.Context, uuid.UUID) (bool, error) { return true, nil })

@@ -430,7 +430,7 @@ func sanctionsOf(suspended bool) *model.Sanctions {
 	if !suspended {
 		return model.NoSanctions()
 	}
-	return model.SanctionedBy(model.EffectiveMeasure{Kind: model.MeasureSuspension, MeasureID: uuid.NewV7(), Basis: model.BasisViolation})
+	return model.SanctionedBy(model.EffectiveRestriction{Kind: model.RestrictionSuspended, SourceID: uuid.NewV7(), Basis: model.BasisViolation})
 }
 
 func TestGetMyStoreOpeningMapsTheModuleAnswer(t *testing.T) {

@@ -21,7 +21,7 @@ func ownsInquiry(storeAccountID, accountID int64) bool {
 	return accountID > 0 && storeAccountID == accountID
 }
 
-func ownedInquiry(ctx context.Context, q *store.Queries, accountID int64, id uuid.UUID) (store.SellerCaseInquiry, error) {
+func (s *Service) ownedInquiry(ctx context.Context, q *store.Queries, accountID int64, id uuid.UUID) (store.SellerCaseInquiry, error) {
 	row, err := q.CaseInquiryByID(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return row, errInquiryNotFound(ctx)
@@ -29,7 +29,7 @@ func ownedInquiry(ctx context.Context, q *store.Queries, accountID int64, id uui
 	if err != nil {
 		return row, err
 	}
-	owner, err := q.StoreByID(ctx, row.StoreID)
+	owner, err := s.d.Stores.Store(ctx, row.StoreID)
 	if err != nil {
 		return row, err
 	}
@@ -122,7 +122,7 @@ func (s *Service) AccountInquiry(ctx context.Context, accountID int64, id uuid.U
 	var out model.SellerInquiry
 	err := s.d.DB.InReadSnapshot(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		row, err := ownedInquiry(ctx, q, accountID, id)
+		row, err := s.ownedInquiry(ctx, q, accountID, id)
 		if err != nil {
 			return err
 		}
@@ -148,7 +148,7 @@ func (s *Service) ReplyToInquiry(ctx context.Context, in model.ReplyToInquiryInp
 	if err := model.CheckEvidenceTokens(uitext.LocaleFrom(ctx), in.EvidenceTokens); err != nil {
 		return model.SellerInquiry{}, err
 	}
-	pre, err := ownedInquiry(ctx, store.New(s.d.DB.Conn(ctx)), in.AccountID, in.InquiryID)
+	pre, err := s.ownedInquiry(ctx, store.New(s.d.DB.Conn(ctx)), in.AccountID, in.InquiryID)
 	if err != nil {
 		return model.SellerInquiry{}, err
 	}

@@ -43,8 +43,8 @@ func (f fakeLinks) MeasureEvidence(_ context.Context, _ []model.Measure, full bo
 
 var evidenceAuthoredAt = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 
-func linkedContent(m model.Measure, ev map[EvidenceKey]Evidence, kind model.ContentKind, link EvidenceLink) model.MeasureContent {
-	c := model.MeasureContent{ContentRef: model.ContentRef{Kind: kind, ID: uuid.NewV7()}}
+func linkedContent(m model.Measure, ev map[EvidenceKey]Evidence, kind contentkind.Kind, link EvidenceLink) model.MeasureContent {
+	c := model.MeasureContent{ContentRef: contentkind.ContentRef{Kind: kind, ID: uuid.NewV7()}}
 	ev[EvidenceKey{MeasureID: m.ID, Kind: kind, ID: c.ID}] = Evidence{State: model.SnapshotCaptured, Body: "x", AuthoredAt: evidenceAuthoredAt, Link: link}
 	return c
 }
@@ -57,12 +57,12 @@ func TestLinkAvailabilityFollowsTheTargetAndAsksOnce(t *testing.T) {
 	m1 := riskMeasureFixture()
 	m1.Kind = model.MeasureContentTakedown
 	m1.Contents = []model.MeasureContent{
-		linkedContent(m1, ev, model.ContentPost, EvidenceLink{PostID: livePost}),
-		linkedContent(m1, ev, model.ContentComment, EvidenceLink{PostID: deadPost}),
-		linkedContent(m1, ev, model.ContentComment, EvidenceLink{PostID: livePost}),
-		linkedContent(m1, ev, model.ContentForumEntry, EvidenceLink{StoreID: 12, ThreadID: thread}),
-		linkedContent(m1, ev, model.ContentForumEntry, EvidenceLink{StoreID: 12, ThreadID: uuid.NewV7()}),
-		{ContentRef: model.ContentRef{Kind: model.ContentPost, ID: uuid.NewV7()}},
+		linkedContent(m1, ev, contentkind.Post, EvidenceLink{PostID: livePost}),
+		linkedContent(m1, ev, contentkind.Comment, EvidenceLink{PostID: deadPost}),
+		linkedContent(m1, ev, contentkind.Comment, EvidenceLink{PostID: livePost}),
+		linkedContent(m1, ev, contentkind.ForumEntry, EvidenceLink{StoreID: 12, ThreadID: thread}),
+		linkedContent(m1, ev, contentkind.ForumEntry, EvidenceLink{StoreID: 12, ThreadID: uuid.NewV7()}),
+		{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}},
 	}
 	m2 := m1
 	got, err := adminMeasures(context.Background(), src, []model.Measure{m1, m2})
@@ -93,7 +93,7 @@ func TestContentsWithoutEvidenceAreClearedAndNeedASource(t *testing.T) {
 		t.Fatalf("沒有目標：calls=%v err=%v", calls, err)
 	}
 	cleared := riskMeasureFixture()
-	cleared.Contents = []model.MeasureContent{{ContentRef: model.ContentRef{Kind: model.ContentPost, ID: uuid.NewV7()}}}
+	cleared.Contents = []model.MeasureContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}
 	got, err := adminMeasures(context.Background(), fakeLinks{calls: &calls}, []model.Measure{cleared})
 	if err != nil || len(calls) != 0 {
 		t.Fatalf("沒有快照不該問 social：calls=%v err=%v", calls, err)
@@ -111,7 +111,7 @@ func TestAdminDetailCarriesTheFullBodyAndListsOnlyTheExcerpt(t *testing.T) {
 	ev := map[EvidenceKey]Evidence{}
 	m := riskMeasureFixture()
 	m.Kind = model.MeasureContentTakedown
-	c := linkedContent(m, ev, model.ContentKind(contentkind.ChatMessage), EvidenceLink{})
+	c := linkedContent(m, ev, contentkind.Kind(contentkind.ChatMessage), EvidenceLink{})
 	long := ""
 	for range model.ExcerptRunes + 5 {
 		long += "字"
@@ -137,8 +137,8 @@ func TestSellerMeasureCarriesExcerptAuthoredTimeAndLink(t *testing.T) {
 	thread := uuid.NewV7()
 	m := riskMeasureFixture()
 	m.Kind = model.MeasureContentTakedown
-	post := linkedContent(m, ev, model.ContentPost, EvidenceLink{PostID: uuid.NewV7()})
-	forum := linkedContent(m, ev, model.ContentForumEntry, EvidenceLink{StoreID: 12, ThreadID: thread})
+	post := linkedContent(m, ev, contentkind.Post, EvidenceLink{PostID: uuid.NewV7()})
+	forum := linkedContent(m, ev, contentkind.ForumEntry, EvidenceLink{StoreID: 12, ThreadID: thread})
 	m.Contents = []model.MeasureContent{post, forum}
 	got, err := sellerMeasure(context.Background(), fakeLinks{evidence: ev}, m)
 	if err != nil {
@@ -157,7 +157,7 @@ func TestListReadsUseExcerptsAndDetailUsesSnapshots(t *testing.T) {
 	ev := map[EvidenceKey]Evidence{}
 	m := riskMeasureFixture()
 	m.Kind = model.MeasureContentTakedown
-	c := linkedContent(m, ev, model.ContentPost, EvidenceLink{PostID: uuid.NewV7()})
+	c := linkedContent(m, ev, contentkind.Post, EvidenceLink{PostID: uuid.NewV7()})
 	m.Contents = []model.MeasureContent{c}
 	var calls []bool
 	src := fakeLinks{evidence: ev, fullCalls: &calls}
@@ -176,7 +176,7 @@ func TestListExcerptRequestsOneExtraRuneToMarkTruncation(t *testing.T) {
 	ev := map[EvidenceKey]Evidence{}
 	m := riskMeasureFixture()
 	m.Kind = model.MeasureContentTakedown
-	c := linkedContent(m, ev, model.ContentPost, EvidenceLink{})
+	c := linkedContent(m, ev, contentkind.Post, EvidenceLink{})
 	long := strings.Repeat("x", model.ExcerptRunes+2)
 	ev[EvidenceKey{MeasureID: m.ID, Kind: c.Kind, ID: c.ID}] = Evidence{State: model.SnapshotCaptured, Body: long}
 	m.Contents = []model.MeasureContent{c}

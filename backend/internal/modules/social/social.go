@@ -31,6 +31,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/stats"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
@@ -547,28 +549,32 @@ func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) 
 	if e.Kind != seller.MeasureContentTakedown {
 		return nil
 	}
-	contents := takedownContents(e.Contents)
+	return m.ApplyTakedown(ctx, e.Takedown())
+}
+
+func (m *Module) ApplyTakedown(ctx context.Context, takedown contentaction.Takedown) error {
+	contents := takedownContents(takedown.Contents)
 	if len(contents) == 0 {
 		return nil
 	}
 	var refs []evidence.Ref
 	for _, c := range contents {
-		if _, referenced := e.EvidenceSnapshots[seller.ContentRef{Kind: c.Kind, ID: c.ID}]; !referenced {
+		if _, referenced := takedown.EvidenceSnapshots[contentkind.ContentRef{Kind: c.Kind, ID: c.ID}]; !referenced {
 			refs = append(refs, evidence.Ref{Kind: c.Kind, ID: c.ID})
 		}
 	}
-	if len(refs) > 0 && e.EvidenceSnapshots == nil {
+	if len(refs) > 0 && takedown.EvidenceSnapshots == nil {
 		return errors.New("social: MeasureCreated evidence references must be writable")
 	}
-	if err := m.stats.ApplyTakedowns(ctx, e.MeasureID, e.StoreID, e.OccurredAt, contents); err != nil {
+	if err := m.stats.ApplyTakedowns(ctx, takedown.MeasureID, takedown.StoreID, takedown.OccurredAt, contents); err != nil {
 		return err
 	}
-	if err := m.evidence.RegisterFingerprints(ctx, e); err != nil {
+	if err := m.evidence.RegisterFingerprints(ctx, takedown); err != nil {
 		return err
 	}
-	for ref, evidenceRef := range e.EvidenceSnapshots {
-		if evidenceRef.OwnerKind == seller.EvidenceOwnerSocial && ref.Kind.Social() {
-			if err := m.evidence.HoldEvidenceSnapshot(ctx, evidenceRef.SnapshotID, "MEASURE", e.MeasureID); err != nil {
+	for ref, evidenceRef := range takedown.EvidenceSnapshots {
+		if evidenceRef.OwnerKind == contentkind.EvidenceOwnerSocial && ref.Kind.Social() {
+			if err := m.evidence.HoldEvidenceSnapshot(ctx, evidenceRef.SnapshotID, "MEASURE", takedown.MeasureID); err != nil {
 				return err
 			}
 		}
@@ -576,13 +582,13 @@ func (m *Module) OnMeasureCreated(ctx context.Context, e seller.MeasureCreated) 
 	if len(refs) == 0 {
 		return nil
 	}
-	rows, err := m.evidence.Freeze(ctx, evidence.FreezeInput{CaptureID: e.MeasureID, Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: e.MeasureID}, AccountID: e.AccountID, CapturedAt: e.OccurredAt, Refs: refs})
+	rows, err := m.evidence.Freeze(ctx, evidence.FreezeInput{CaptureID: takedown.MeasureID, Holder: preservation.Holder{Kind: preservation.HolderMeasure, ID: takedown.MeasureID}, AccountID: takedown.AccountID, CapturedAt: takedown.OccurredAt, Refs: refs})
 	if err != nil {
 		return err
 	}
 	for _, row := range rows {
-		ref := seller.ContentRef{Kind: seller.ContentKind(row.Kind), ID: row.ContentID}
-		e.EvidenceSnapshots[ref] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerSocial, SnapshotID: row.ID}
+		ref := contentkind.ContentRef{Kind: contentkind.Kind(row.Kind), ID: row.ContentID}
+		takedown.EvidenceSnapshots[ref] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: row.ID}
 	}
 	return nil
 }
@@ -640,37 +646,37 @@ func (m *Module) CleanupEvidence(ctx context.Context) (int64, error) { return m.
 
 func (m *Module) OnContentReleased(ctx context.Context, e seller.ContentReleased) error {
 	for _, revoked := range e.Measures {
-		if err := m.onMeasureRevoked(ctx, revoked); err != nil {
+		if err := m.ReleaseTakedown(ctx, revoked.Release()); err != nil {
 			return err
 		}
 	}
 	for _, closed := range e.ReviewsClosed {
-		if err := m.OnMatchReviewClosed(ctx, closed); err != nil {
+		if err := m.CloseMatchReview(ctx, closed.Closing()); err != nil {
 			return err
 		}
 	}
 	for _, opened := range e.ReviewsOpened {
-		if err := m.OnMatchReviewOpened(ctx, opened); err != nil {
+		if err := m.OpenMatchReview(ctx, opened.Opening()); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (m *Module) onMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) error {
-	contents := takedownContents(e.Contents)
+func (m *Module) ReleaseTakedown(ctx context.Context, release contentaction.Release) error {
+	contents := takedownContents(release.Contents)
 	if len(contents) == 0 {
 		return nil
 	}
-	if err := m.stats.ReleaseTakedowns(ctx, e.MeasureID); err != nil {
+	if err := m.stats.ReleaseTakedowns(ctx, release.MeasureID); err != nil {
 		return err
 	}
-	for _, ref := range e.Contents {
-		if ref.Kind != seller.ContentPost {
+	for _, ref := range release.Contents {
+		if ref.Kind != contentkind.Post {
 			continue
 		}
-		var since *seller.EvidenceSnapshotRef
-		if snapshot, ok := e.EvidenceSnapshots[ref]; ok {
+		var since *contentkind.EvidenceSnapshotRef
+		if snapshot, ok := release.EvidenceSnapshots[ref]; ok {
 			since = &snapshot
 		}
 		if err := m.publishIfChanged(ctx, ref.ID, since); err != nil {
@@ -680,7 +686,7 @@ func (m *Module) onMeasureRevoked(ctx context.Context, e seller.MeasureRevoked) 
 	return nil
 }
 
-func (m *Module) publishIfChanged(ctx context.Context, postID uuid.UUID, since *seller.EvidenceSnapshotRef) error {
+func (m *Module) publishIfChanged(ctx context.Context, postID uuid.UUID, since *contentkind.EvidenceSnapshotRef) error {
 	changed, err := m.evidence.ChangedSince(ctx, postID, since)
 	if err != nil || !changed {
 		return err
@@ -689,42 +695,50 @@ func (m *Module) publishIfChanged(ctx context.Context, postID uuid.UUID, since *
 }
 
 func (m *Module) OnMatchReviewOpened(ctx context.Context, e seller.MatchReviewOpened) error {
-	if e.Content.Kind != seller.ContentPost {
+	return m.OpenMatchReview(ctx, e.Opening())
+}
+
+func (m *Module) OpenMatchReview(ctx context.Context, opening contentaction.ReviewOpening) error {
+	if opening.Content.Kind != contentkind.Post {
 		return nil
 	}
-	if err := m.stats.OpenMatchReview(ctx, e.Content.ID, e.ReviewID); err != nil {
+	if err := m.stats.OpenMatchReview(ctx, opening.Content.ID, opening.ReviewID); err != nil {
 		return err
 	}
-	if err := m.evidence.OnMatchReviewOpened(ctx, e); err != nil {
+	if err := m.evidence.OnMatchReviewOpened(ctx, opening); err != nil {
 		return err
 	}
-	return m.cache.BustPost(ctx, e.Content.ID, e.StoreID)
+	return m.cache.BustPost(ctx, opening.Content.ID, opening.StoreID)
 }
 
 func (m *Module) OnMatchReviewClosed(ctx context.Context, e seller.MatchReviewClosed) error {
-	if e.Content.Kind != seller.ContentPost {
+	return m.CloseMatchReview(ctx, e.Closing())
+}
+
+func (m *Module) CloseMatchReview(ctx context.Context, closing contentaction.ReviewClosing) error {
+	if closing.Content.Kind != contentkind.Post {
 		return nil
 	}
-	if err := m.stats.CloseMatchReview(ctx, e.ReviewID); err != nil {
+	if err := m.stats.CloseMatchReview(ctx, closing.ReviewID); err != nil {
 		return err
 	}
-	if e.Status == seller.MatchReviewReleased || e.Status == seller.MatchReviewVoided {
-		if err := m.publishIfChanged(ctx, e.Content.ID, e.EvidenceRef); err != nil {
+	if closing.ContentAllowed {
+		if err := m.publishIfChanged(ctx, closing.Content.ID, closing.EvidenceRef); err != nil {
 			return err
 		}
 	}
-	return m.cache.BustPost(ctx, e.Content.ID, e.StoreID)
+	return m.cache.BustPost(ctx, closing.Content.ID, closing.StoreID)
 }
 
 func (m *Module) MatchContent(ctx context.Context, postID uuid.UUID) (contentmatch.ContentHit, bool, error) {
 	return m.evidence.MatchContent(ctx, postID)
 }
 
-func (m *Module) FreezeMatched(ctx context.Context, postID uuid.UUID, identity string) (seller.EvidenceSnapshotRef, bool, error) {
+func (m *Module) FreezeMatched(ctx context.Context, postID uuid.UUID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
 	return m.evidence.FreezeMatched(ctx, postID, identity)
 }
 
-func takedownContents(refs []seller.ContentRef) []stats.Content {
+func takedownContents(refs []contentkind.ContentRef) []stats.Content {
 	var out []stats.Content
 	for _, r := range refs {
 		if r.Kind.Social() || !r.Kind.Valid() {

@@ -14,6 +14,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
@@ -46,7 +47,7 @@ ON CONFLICT (day) DO NOTHING`, f.clock())
 	}
 	w.source = f.publishedPost(t, w.storeID, repostBody, "organic")
 	w.setPDQ(w.source.ID, w.hash, 90)
-	w.td.create(t, w.storeID, ref(seller.ContentPost, w.source.ID))
+	w.td.create(t, w.storeID, ref(contentkind.Post, w.source.ID))
 	return w
 }
 
@@ -91,7 +92,7 @@ func (w *repostWorld) screen(id uuid.UUID) {
 			return err
 		}
 		_, err = w.sellerMod.AssessRepostInTx(ctx, seller.AssessRepostInput{
-			StoreID: hit.StoreID, Content: ref(seller.ContentPost, id), EvidenceRef: &evidence,
+			StoreID: hit.StoreID, Content: ref(contentkind.Post, id), EvidenceRef: &evidence,
 			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard,
 		})
 		return err
@@ -457,14 +458,14 @@ func TestClosingAReviewWithoutAReadableSnapshotTreatsThePostAsChanged(t *testing
 	t.Parallel()
 	w := newRepostWorld(t)
 	p := w.repost(w.near(24))
-	for name, snapshot := range map[string]*seller.EvidenceSnapshotRef{
+	for name, snapshot := range map[string]*contentkind.EvidenceSnapshotRef{
 		"沒有快照參照": nil,
-		"快照列不存在": {OwnerKind: seller.EvidenceOwnerSocial, SnapshotID: uuid.NewV7()},
+		"快照列不存在": {OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: uuid.NewV7()},
 	} {
 		before := w.changes(p.ID)
 		must(t, w.db.InTx(context.Background(), func(ctx context.Context) error {
 			return w.module.OnMatchReviewClosed(ctx, seller.MatchReviewClosed{
-				ReviewID: uuid.NewV7(), StoreID: w.storeID, Content: ref(seller.ContentPost, p.ID), EvidenceRef: snapshot, Status: seller.MatchReviewVoided,
+				ReviewID: uuid.NewV7(), StoreID: w.storeID, Content: ref(contentkind.Post, p.ID), EvidenceRef: snapshot, Status: seller.MatchReviewVoided,
 			})
 		}))
 		if got := w.changes(p.ID) - before; got != 1 {

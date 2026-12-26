@@ -10,6 +10,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/reviewqueue"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 	"github.com/Will413028/hawkr/backend/internal/testkit/shippingfixture"
 )
@@ -27,13 +28,13 @@ func TestContentMatchReviewsIncludeOverdueRowsAndExcludeClosedRows(t *testing.T)
 	root, err := module.CreateMeasure(ctx, seller.CreateMeasureInput{
 		AdminID: 1, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "內容違規", Note: "root",
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: "SPAM", Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: seller.ContentPost, ID: uuid.NewV7()}}}},
+		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}},
 	})
 	reviewQueueMust(t, err)
 	confirmedRoot, err := module.CreateMeasure(ctx, seller.CreateMeasureInput{
 		AdminID: 1, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "另一則內容違規", Note: "confirmed",
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: "SPAM", Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: seller.ContentPost, ID: uuid.NewV7()}}}},
+		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}}},
 	})
 	reviewQueueMust(t, err)
 	var storeName string

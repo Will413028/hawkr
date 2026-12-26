@@ -63,13 +63,13 @@ func (o *OwnerContents) MeasureEvidence(ctx context.Context, ms []model.Measure,
 			if c.EvidenceRef != nil {
 				refKeys[c.EvidenceRef.SnapshotID] = append(refKeys[c.EvidenceRef.SnapshotID], key)
 				switch c.EvidenceRef.OwnerKind {
-				case model.EvidenceOwnerSocial:
+				case contentkind.EvidenceOwnerSocial:
 					socialRefs = append(socialRefs, c.EvidenceRef.SnapshotID)
-				case model.EvidenceOwnerIM:
+				case contentkind.EvidenceOwnerIM:
 					imRefs = append(imRefs, c.EvidenceRef.SnapshotID)
-				case model.EvidenceOwnerReview:
+				case contentkind.EvidenceOwnerReview:
 					reviewRefs = append(reviewRefs, c.EvidenceRef.SnapshotID)
-				case model.EvidenceOwnerCatalog:
+				case contentkind.EvidenceOwnerCatalog:
 				}
 			}
 		}

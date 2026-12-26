@@ -543,7 +543,7 @@ func storeIn(id int64, suspended, closed bool) seller.Store {
 	st.StoreID, st.AccountID, st.Status = id, id+7, seller.Active
 	st.Sanctions = seller.NoSanctions()
 	if suspended {
-		st.Sanctions = seller.SanctionedBy(seller.EffectiveMeasure{MeasureID: uuid.NewV7()})
+		st.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{SourceID: uuid.NewV7()})
 	}
 	st.Conditions = seller.Conditions{
 		Derived: true, Active: !closed, NotClosing: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, Address: true,

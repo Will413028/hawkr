@@ -226,7 +226,7 @@ func ptr[T any](v T) *T { return &v }
 type applied struct {
 	storeID     int64
 	measureID   *uuid.UUID
-	evidenceRef *seller.EvidenceSnapshotRef
+	evidenceRef *contentkind.EvidenceSnapshotRef
 	evidence    *caseEvidence
 }
 
@@ -407,7 +407,7 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 	if err := CheckTakedownStore(owner, storeID); err != nil {
 		return err
 	}
-	ref := seller.ContentRef{Kind: seller.ContentKind(c.Target.Kind), ID: c.Target.ContentID}
+	ref := contentkind.ContentRef{Kind: contentkind.Kind(c.Target.Kind), ID: c.Target.ContentID}
 	if existing, err := s.d.Seller.ActiveTakedownOfContent(ctx, ref); err != nil {
 		return err
 	} else if existing != nil {
@@ -422,8 +422,8 @@ func (s *Service) takedown(ctx context.Context, q *store.Queries, c model.Case, 
 	if err != nil {
 		return fmt.Errorf("moderation：計算案件的檢舉數：%w", err)
 	}
-	ownerKind := seller.EvidenceOwnerKind(evidence.ownerKind)
-	evidenceRef := &seller.EvidenceSnapshotRef{OwnerKind: ownerKind, SnapshotID: evidence.snapshotID}
+	ownerKind := contentkind.EvidenceOwnerKind(evidence.ownerKind)
+	evidenceRef := &contentkind.EvidenceSnapshotRef{OwnerKind: ownerKind, SnapshotID: evidence.snapshotID}
 	created, err := s.d.Seller.CreateMeasureInTx(ctx, seller.CreateMeasureInput{
 		AdminID:           in.Actor.AdminID,
 		StoreID:           storeID,

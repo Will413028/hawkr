@@ -35,7 +35,7 @@ func TestContentMatchMeasureRereadsItsSourceAfterWaitingForARevoke(t *testing.T)
 	ctx := context.Background()
 	_, storeA := f.open(t)
 	_, storeB := f.open(t)
-	root := f.contentMatchRoot(t, storeA.StoreID, ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
+	root := f.contentMatchRoot(t, storeA.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	held, proceed := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	events.Subscribe(f.bus, func(context.Context, ContentReleased) error {
@@ -60,7 +60,7 @@ func TestContentMatchMeasureRereadsItsSourceAfterWaitingForARevoke(t *testing.T)
 		created <- f.db.InTx(ctx, func(ctx context.Context) error {
 			_, err := f.module.CreateContentMatchMeasureInTx(ctx, CreateContentMatchMeasureInput{
 				MatchEventID: uuid.NewV7(), StoreID: storeB.StoreID, StatementToSeller: "內容比對命中", DerivedFromMeasureID: root.ID,
-				Takedown: ContentTakedown{Contents: targetsOf([]ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})},
+				Takedown: ContentTakedown{Contents: targetsOf([]contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})},
 			})
 			return err
 		})
@@ -82,12 +82,12 @@ func TestReleasingAMatchReviewWhilePayoutRegistrationHoldsTheStoreClosure(t *tes
 	ctx := context.Background()
 	_, storeA := f.open(t)
 	_, storeB := f.open(t)
-	root := f.contentMatchRoot(t, storeA.StoreID, ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
+	root := f.contentMatchRoot(t, storeA.StoreID, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, policy.Spam, SeverityLow)
 	rootCandidate := f.registerMatchCandidate(t, root, root, contentkind.Post)
-	auto, err := f.assessMatch(t, AssessRepostInput{StoreID: storeB.StoreID, Content: ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, Candidate: rootCandidate, PDQDistance: 17})
+	auto, err := f.assessMatch(t, AssessRepostInput{StoreID: storeB.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: rootCandidate, PDQDistance: 17})
 	must(t, err)
 	childCandidate := f.registerMatchCandidate(t, root, *auto.Measure, contentkind.Post)
-	child, err := f.assessMatch(t, AssessRepostInput{StoreID: storeB.StoreID, Content: ContentRef{Kind: ContentPost, ID: uuid.NewV7()}, Candidate: childCandidate, PDQDistance: 18, TitleJaccard: 0.5})
+	child, err := f.assessMatch(t, AssessRepostInput{StoreID: storeB.StoreID, Content: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}, Candidate: childCandidate, PDQDistance: 18, TitleJaccard: 0.5})
 	must(t, err)
 	confirmed, err := f.resolveMatch(t, ResolveMatchReviewInput{
 		Actor: adminaudit.Actor{AdminID: 7, Action: "test.match_review.resolve"}, ReviewID: child.Review.ID, ExpectedVersion: child.Review.Version,

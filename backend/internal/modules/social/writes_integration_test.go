@@ -361,7 +361,7 @@ func TestStoreWritesAreGatedByCapabilities(t *testing.T) {
 	c := mustV[social.Comment](t)(f.module.CreateComment(ctx, f.asBuyer(b), social.CommentInput{PostID: p.ID, Body: "問"}))
 
 	suspended := live
-	suspended.Sanctions = seller.SanctionedBy(seller.EffectiveMeasure{MeasureID: uuid.NewV7()})
+	suspended.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{SourceID: uuid.NewV7()})
 	if _, err := f.module.CreatePost(ctx, suspended, social.CreatePostInput{Body: "x"}, nil); kindOf(err) != apperr.KindPermissionDenied {
 		t.Fatalf("停權建立貼文：%v", err)
 	}

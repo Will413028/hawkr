@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
 )
@@ -523,8 +524,8 @@ func TestLinkedTerminationAvailability(t *testing.T) {
 }
 
 func TestOpeningBlockSeparatesTerminationFromSuspension(t *testing.T) {
-	suspension := EffectiveMeasure{MeasureID: uuid.NewV7(), Kind: MeasureSuspension}
-	termination := EffectiveMeasure{MeasureID: uuid.NewV7(), Kind: MeasureTermination}
+	suspension := EffectiveRestriction{SourceID: uuid.NewV7(), Kind: RestrictionSuspended}
+	termination := EffectiveRestriction{SourceID: uuid.NewV7(), Kind: RestrictionTerminated}
 	if OpeningBlock(uitext.ZhTW, OpeningState{AccountActive: true, Sanctions: NoSanctions()}) != nil {
 		t.Fatal("沒有措施可以開店")
 	}
@@ -548,8 +549,8 @@ func TestOpeningBlockSeparatesTerminationFromSuspension(t *testing.T) {
 }
 
 func TestOpeningBlockersAreOrderedAndExact(t *testing.T) {
-	suspension := EffectiveMeasure{MeasureID: uuid.NewV7(), Kind: MeasureSuspension}
-	termination := EffectiveMeasure{MeasureID: uuid.NewV7(), Kind: MeasureTermination}
+	suspension := EffectiveRestriction{SourceID: uuid.NewV7(), Kind: RestrictionSuspended}
+	termination := EffectiveRestriction{SourceID: uuid.NewV7(), Kind: RestrictionTerminated}
 	for name, tc := range map[string]struct {
 		in   OpeningState
 		want []OpeningBlocker
@@ -919,8 +920,8 @@ func TestContentTakedownIsReleasedOnlyThroughAppeal(t *testing.T) {
 
 func TestValidateContentTargetsRules(t *testing.T) {
 	id := func(n byte) uuid.UUID { var u uuid.UUID; u[15] = n; return u }
-	post := func(kind ContentKind, n byte) TakedownContent {
-		return TakedownContent{ContentRef: ContentRef{kind, id(n)}}
+	post := func(kind contentkind.Kind, n byte) TakedownContent {
+		return TakedownContent{ContentRef: contentkind.ContentRef{Kind: kind, ID: id(n)}}
 	}
 	with := func(c TakedownContent, f func(*TakedownContent)) []TakedownContent {
 		f(&c)
@@ -932,28 +933,28 @@ func TestValidateContentTargetsRules(t *testing.T) {
 		in   []TakedownContent
 		ok   bool
 	}{
-		{"一則貼文", []TakedownContent{post(ContentPost, 1)}, true},
-		{"三種內容各一", []TakedownContent{post(ContentPost, 1), post(ContentComment, 2), post(ContentForumEntry, 3)}, true},
-		{"同一個 id 不同種類不算重複", []TakedownContent{post(ContentPost, 1), post(ContentComment, 1)}, true},
+		{"一則貼文", []TakedownContent{post(contentkind.Post, 1)}, true},
+		{"三種內容各一", []TakedownContent{post(contentkind.Post, 1), post(contentkind.Comment, 2), post(contentkind.ForumEntry, 3)}, true},
+		{"同一個 id 不同種類不算重複", []TakedownContent{post(contentkind.Post, 1), post(contentkind.Comment, 1)}, true},
 		{"空", nil, false},
-		{"重複", []TakedownContent{post(ContentPost, 1), post(ContentPost, 1)}, false},
+		{"重複", []TakedownContent{post(contentkind.Post, 1), post(contentkind.Post, 1)}, false},
 		{"未知種類", []TakedownContent{post("STORE", 1)}, false},
-		{"空 ID", []TakedownContent{post(ContentPost, 0)}, false},
-		{"聊天目標帶 owner 證據參照", with(post(ContentChatMessage, 1), func(c *TakedownContent) {
-			c.EvidenceRef = &EvidenceSnapshotRef{OwnerKind: EvidenceOwnerIM, SnapshotID: evidenceID}
+		{"空 ID", []TakedownContent{post(contentkind.Post, 0)}, false},
+		{"聊天目標帶 owner 證據參照", with(post(contentkind.ChatMessage, 1), func(c *TakedownContent) {
+			c.EvidenceRef = &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerIM, SnapshotID: evidenceID}
 		}), true},
-		{"owner 證據參照為空 UUID", with(post(ContentChatMessage, 1), func(c *TakedownContent) {
-			c.EvidenceRef = &EvidenceSnapshotRef{OwnerKind: EvidenceOwnerIM, SnapshotID: uuid.Nil()}
+		{"owner 證據參照為空 UUID", with(post(contentkind.ChatMessage, 1), func(c *TakedownContent) {
+			c.EvidenceRef = &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerIM, SnapshotID: uuid.Nil()}
 		}), false},
-		{"商品", []TakedownContent{{ContentRef: ContentRef{ContentProduct, id(1)}}}, true},
-		{"商品與貼文混合", []TakedownContent{{ContentRef: ContentRef{ContentProduct, id(1)}}, post(ContentPost, 2)}, true},
-		{"商品不能帶 owner 證據參照", with(post(ContentProduct, 1), func(c *TakedownContent) {
-			c.EvidenceRef = &EvidenceSnapshotRef{OwnerKind: EvidenceOwnerSocial, SnapshotID: evidenceID}
+		{"商品", []TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: id(1)}}}, true},
+		{"商品與貼文混合", []TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: id(1)}}, post(contentkind.Post, 2)}, true},
+		{"商品不能帶 owner 證據參照", with(post(contentkind.Product, 1), func(c *TakedownContent) {
+			c.EvidenceRef = &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: evidenceID}
 		}), false},
 		{"超過上限", func() []TakedownContent {
 			var out []TakedownContent
 			for i := range MaxTakedownContents + 1 {
-				out = append(out, post(ContentPost, byte(i+1)))
+				out = append(out, post(contentkind.Post, byte(i+1)))
 			}
 			return out
 		}(), false},
@@ -985,13 +986,15 @@ func TestExcerptTruncatesAtRunesAndMarksOnlyWhenLonger(t *testing.T) {
 func uid(n byte) uuid.UUID { var u uuid.UUID; u[15] = n; return u }
 
 func TestValidateContentRefsChecksShapeWithoutSnapshots(t *testing.T) {
-	ref := func(k ContentKind, n byte) ContentRef { return ContentRef{Kind: k, ID: uid(n)} }
+	ref := func(k contentkind.Kind, n byte) contentkind.ContentRef {
+		return contentkind.ContentRef{Kind: k, ID: uid(n)}
+	}
 	for name, tc := range map[string]struct {
-		in []ContentRef
+		in []contentkind.ContentRef
 		ok bool
 	}{
-		"一則": {[]ContentRef{ref(ContentPost, 1)}, true}, "空": {nil, false}, "重複": {[]ContentRef{ref(ContentPost, 1), ref(ContentPost, 1)}, false},
-		"未知種類": {[]ContentRef{ref("STORE", 1)}, false}, "空 ID": {[]ContentRef{{Kind: ContentPost}}, false},
+		"一則": {[]contentkind.ContentRef{ref(contentkind.Post, 1)}, true}, "空": {nil, false}, "重複": {[]contentkind.ContentRef{ref(contentkind.Post, 1), ref(contentkind.Post, 1)}, false},
+		"未知種類": {[]contentkind.ContentRef{ref("STORE", 1)}, false}, "空 ID": {[]contentkind.ContentRef{{Kind: contentkind.Post}}, false},
 	} {
 		if err := ValidateContentRefs("Takedown.Contents", tc.in); (err == nil) != tc.ok {
 			t.Errorf("%s：%v", name, err)

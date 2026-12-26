@@ -27,8 +27,8 @@ func (s *Service) match(ctx context.Context, q *store.Queries, row store.SellerK
 	return false, nil
 }
 
-func (s *Service) LinkedAccountHits(ctx context.Context, q *store.Queries, at time.Time, measureID uuid.UUID, exceptAccountID int64, accountID *int64) ([]model.LinkedHit, error) {
-	rows, err := q.LinkedAccountHits(ctx, store.LinkedAccountHitsParams{At: at, MeasureID: measureID, ExceptAccountID: exceptAccountID, AccountID: accountID})
+func (s *Service) LinkedAccountHits(ctx context.Context, at time.Time, measureID uuid.UUID, exceptAccountID int64, accountID *int64) ([]model.LinkedHit, error) {
+	rows, err := store.New(s.d.DB.Conn(ctx)).LinkedAccountHits(ctx, store.LinkedAccountHitsParams{At: at, MeasureID: measureID, ExceptAccountID: exceptAccountID, AccountID: accountID})
 	if err != nil {
 		return nil, err
 	}
@@ -43,6 +43,6 @@ func (s *Service) LinkedAccountHits(ctx context.Context, q *store.Queries, at ti
 	return hits, nil
 }
 
-func (s *Service) MeasureLinkedAccountIDs(ctx context.Context, q db.DBTX, measureID uuid.UUID, accountID int64) ([]int64, error) {
-	return store.New(q).MeasureLinkedAccountIDs(ctx, store.MeasureLinkedAccountIDsParams{MeasureID: measureID, AccountID: accountID})
+func (s *Service) MeasureLinkedAccountIDs(ctx context.Context, q db.DBTX, accountID int64) ([]int64, error) {
+	return store.New(q).MeasureLinkedAccountIDs(ctx, accountID)
 }

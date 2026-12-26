@@ -32,7 +32,7 @@ func (s *Service) OnStoreClosed(ctx context.Context, e model.StoreClosed) error 
 	if ended == 0 {
 		return nil
 	}
-	return s.d.Suspensions.Recompute(ctx, e.AccountID, e.OccurredAt)
+	return s.d.Stores.Recompute(ctx, e.AccountID, e.OccurredAt)
 }
 
 func (s *Service) endNotices(ctx context.Context, q *store.Queries, accountID int64, now time.Time) (int, error) {
@@ -44,7 +44,7 @@ func (s *Service) endNotices(ctx context.Context, q *store.Queries, accountID in
 	for _, m := range notices {
 		ending := m
 		ending.EndsAt = &now
-		if err := WriteRestriction(ctx, q, ending); err != nil {
+		if err := s.writeRestriction(ctx, ending); err != nil {
 			return 0, err
 		}
 		if err := events.Publish(ctx, s.d.Events, model.MeasureEnded{
@@ -68,20 +68,26 @@ func (s *Service) OnStoreRetired(ctx context.Context, e model.StoreRetired) erro
 	q := store.New(s.d.DB.Conn(ctx))
 	now := e.OccurredAt
 	storeIDs := []int64{e.StoreID}
+	open, err := q.OpenMatchReviewsByStores(ctx, storeIDs)
+	if err != nil {
+		return err
+	}
+	slices.SortFunc(open, func(a, b store.SellerMatchReview) int {
+		return model.CompareContentNotice(
+			contentkind.ContentRef{Kind: contentkind.Kind(a.ContentKind), ID: a.ContentID},
+			contentkind.ContentRef{Kind: contentkind.Kind(b.ContentKind), ID: b.ContentID})
+	})
+	for _, review := range open {
+		if err := events.Publish(ctx, s.d.Events, closedNotice(review, model.MatchReviewVoided, now)); err != nil {
+			return err
+		}
+	}
 	voided, err := q.VoidOpenMatchReviewsByStores(ctx, store.VoidOpenMatchReviewsByStoresParams{StoreIds: storeIDs, Now: &now})
 	if err != nil {
 		return err
 	}
-	slices.SortFunc(voided, func(a, b store.SellerMatchReview) int {
-		return model.CompareContentNotice(
-			model.ContentRef{Kind: contentkind.Kind(a.ContentKind), ID: a.ContentID},
-			model.ContentRef{Kind: contentkind.Kind(b.ContentKind), ID: b.ContentID})
-	})
 	var reviewHolds []preservationUpdate
 	for _, review := range voided {
-		if err := events.Publish(ctx, s.d.Events, closedNotice(review, model.MatchReviewVoided, now)); err != nil {
-			return err
-		}
 		hold, ok, err := reviewHold(review)
 		if err != nil {
 			return err
@@ -97,7 +103,7 @@ func (s *Service) OnStoreRetired(ctx context.Context, e model.StoreRetired) erro
 	until := now.Add(retention.Period(retention.StoreClosure))
 	var measureHolds []preservationUpdate
 	for _, ref := range refs {
-		owner, ok := preservationOwner(model.EvidenceOwnerKind(*ref.EvidenceOwnerKind))
+		owner, ok := preservationOwner(contentkind.EvidenceOwnerKind(*ref.EvidenceOwnerKind))
 		if !ok {
 			return errors.New("seller/measure: unknown evidence owner")
 		}
@@ -127,7 +133,7 @@ func (s *Service) OnStoreRetired(ctx context.Context, e model.StoreRetired) erro
 func closedNotice(review store.SellerMatchReview, status model.MatchReviewStatus, now time.Time) model.MatchReviewClosed {
 	return model.MatchReviewClosed{
 		EventID: uuid.NewV7(), OccurredAt: now, ReviewID: review.ID, StoreID: review.StoreID, AccountID: review.AccountID,
-		Content: model.ContentRef{Kind: contentkind.Kind(review.ContentKind), ID: review.ContentID},
+		Content: contentkind.ContentRef{Kind: contentkind.Kind(review.ContentKind), ID: review.ContentID},
 		Status:  status, MeasureID: review.MeasureID, EvidenceRef: model.EvidenceRefOf(review.EvidenceOwnerKind, review.EvidenceSnapshotID),
 	}
 }
@@ -136,7 +142,7 @@ func reviewHold(review store.SellerMatchReview) (preservationUpdate, bool, error
 	if review.EvidenceOwnerKind == nil {
 		return preservationUpdate{}, false, nil
 	}
-	owner, ok := preservationOwner(model.EvidenceOwnerKind(*review.EvidenceOwnerKind))
+	owner, ok := preservationOwner(contentkind.EvidenceOwnerKind(*review.EvidenceOwnerKind))
 	if !ok {
 		return preservationUpdate{}, false, errors.New("seller/measure: unknown match review evidence owner")
 	}

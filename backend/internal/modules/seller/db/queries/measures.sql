@@ -216,34 +216,16 @@ FROM seller.measures
 WHERE derived_from_measure_id = sqlc.arg(derived_from_measure_id) AND status = 'ENFORCED'
 ORDER BY id;
 
--- name: LockMeasuresForRevoke :many
-SELECT *
-FROM seller.measures
-WHERE id = ANY(sqlc.arg(ids)::uuid[])
-ORDER BY id
-FOR UPDATE;
-
 -- name: MeasureByID :one
 SELECT *
 FROM seller.measures
 WHERE id = $1;
-
--- name: LockMeasure :one
-SELECT *
-FROM seller.measures
-WHERE id = $1
-FOR UPDATE;
 
 -- name: MeasuresByIDs :many
 SELECT *
 FROM seller.measures
 WHERE id = ANY(sqlc.arg(ids)::uuid[])
 ORDER BY id;
-
--- name: MeasureStoreNames :many
-SELECT store_id, store_name
-FROM seller.stores
-WHERE store_id = ANY(sqlc.arg(store_ids)::bigint[]);
 
 -- name: MeasureByAdminRequest :one
 SELECT *
@@ -554,8 +536,7 @@ ORDER BY v.id;
 SELECT *
 FROM seller.measures
 WHERE account_id = $1 AND status = 'ENFORCED' AND kind = 'TERMINATION' AND termination_ground = 'NOTICE' AND ends_at IS NULL
-ORDER BY id
-FOR UPDATE;
+ORDER BY id;
 
 -- name: ReviewMeasureAppealByIDs :many
 SELECT r.request_id::uuid AS request_id, r.start_at::timestamptz AS start_at, r.due_at::timestamptz AS due_at

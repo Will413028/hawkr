@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -45,7 +44,7 @@ func (s *Service) Resolve(ctx context.Context, in model.ResolveReportInput) (mod
 		if err != nil {
 			return err
 		}
-		owner, err := stint.LockAccountOf(ctx, q, found.StoreID)
+		owner, err := s.d.Stores.LockStoreAccount(ctx, found.StoreID)
 		if err != nil {
 			return err
 		}
@@ -58,7 +57,7 @@ func (s *Service) Resolve(ctx context.Context, in model.ResolveReportInput) (mod
 				return err
 			}
 		}
-		facts, err := reportFactsOf(ctx, q, locked, owner.Status == string(model.Closed))
+		facts, err := reportFactsOf(ctx, q, locked, owner.Closed)
 		if err != nil {
 			return err
 		}

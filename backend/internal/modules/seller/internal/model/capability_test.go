@@ -295,5 +295,5 @@ func sanctionsOf(suspended bool) *Sanctions {
 	if !suspended {
 		return NoSanctions()
 	}
-	return SanctionedBy(EffectiveMeasure{Basis: BasisViolation})
+	return SanctionedBy(EffectiveRestriction{Basis: BasisViolation})
 }

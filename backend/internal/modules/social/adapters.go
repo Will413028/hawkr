@@ -31,7 +31,7 @@ type contentMatcher interface {
 	Register(context.Context, db.DBTX, contentmatch.Registration) error
 }
 
-type measureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
+type measureLinkedAccountIDs func(context.Context, db.DBTX, int64) ([]int64, error)
 
 type ports struct {
 	DB     *db.DB

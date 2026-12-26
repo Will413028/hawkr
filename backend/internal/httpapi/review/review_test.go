@@ -684,7 +684,7 @@ func TestReplyReviewIsCheckedAgainstTheModulesMarketingCapability(t *testing.T) 
 	}
 	suspended := ownStore()
 	suspended.Status = seller.Active
-	suspended.Sanctions = seller.SanctionedBy(seller.EffectiveMeasure{MeasureID: uuid.NewV7()})
+	suspended.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{SourceID: uuid.NewV7()})
 	suspended.Conditions = seller.Conditions{Derived: true, Active: true, NotClosing: true, KYCApproved: true, TransfersActive: true, StoreName: true, Logo: true, Address: true}
 	wantBlocked := seller.Authorize(uitext.ZhTW, *suspended, declared.capability) != nil
 	h, err := NewApp(&fakeReads{one: sampleReview(1)}, moduleWrites{&review.Module{}}, &fakeBuyers{}, fakeStores{own: suspended}, &fakeProducts{}, images(t), slog.New(slog.DiscardHandler))

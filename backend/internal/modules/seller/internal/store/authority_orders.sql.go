@@ -782,7 +782,6 @@ WHERE o.id = ANY($1::uuid[])
     SELECT 1 FROM seller.authority_order_targets t
     WHERE t.order_id = o.id AND t.account_id = $2 AND (t.store_id IS NULL OR t.store_id = $3))
 ORDER BY o.id
-FOR SHARE OF o
 `
 
 type OrdersNamingMeasureTargetParams struct {

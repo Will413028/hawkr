@@ -11,7 +11,6 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
 )
@@ -38,7 +37,7 @@ func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) er
 		if err != nil {
 			return err
 		}
-		if _, err := stint.LockAccountOf(ctx, q, m.StoreID); err != nil {
+		if _, err := s.d.Stores.LockStoreAccount(ctx, m.StoreID); err != nil {
 			return err
 		}
 		m, err = q.MeasureByID(ctx, measureID)
@@ -49,26 +48,20 @@ func (s *Service) EffectTermination(ctx context.Context, measureID uuid.UUID) er
 			return fmt.Errorf("seller：措施 %s 不是終止合作", measureID)
 		}
 		at := laterOf(m.StartsAt, s.now())
-		active, err := q.MeasureRestrictionInForce(ctx, store.MeasureRestrictionInForceParams{MeasureID: m.ID, Now: at})
+		active, err := s.d.Stores.RestrictionInForce(ctx, m.ID, at)
 		if err != nil {
 			return err
 		}
 		if !active {
 			return nil
 		}
-		stores, err := q.LockAccountStores(ctx, m.AccountID)
-		if err != nil {
+		if err := s.d.Stores.LockAccountStores(ctx, []int64{m.AccountID}); err != nil {
 			return err
 		}
-		if err := s.d.Suspensions.Recompute(ctx, m.AccountID, at); err != nil {
+		if err := s.d.Stores.Recompute(ctx, m.AccountID, at); err != nil {
 			return err
 		}
-		for _, current := range stores {
-			if current.Status != string(model.Closed) {
-				return s.d.Closing.EnterTermination(ctx, q, current, m.ID, m.CancelUnshippedOrders)
-			}
-		}
-		return nil
+		return s.d.Stores.EnterTermination(ctx, m.AccountID, m.ID, m.CancelUnshippedOrders)
 	})
 }
 
@@ -81,11 +74,11 @@ func laterOf(a, b time.Time) time.Time {
 
 func (s *Service) effectAll(ctx context.Context, sanctions *model.Sanctions) error {
 	var errs []error
-	for _, m := range sanctions.Measures {
-		if m.Kind != model.MeasureTermination {
+	for _, m := range sanctions.Restrictions {
+		if m.Kind != model.RestrictionTerminated {
 			continue
 		}
-		if err := s.EffectTermination(ctx, m.MeasureID); err != nil {
+		if err := s.EffectTermination(ctx, m.SourceID); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -93,8 +86,7 @@ func (s *Service) effectAll(ctx context.Context, sanctions *model.Sanctions) err
 }
 
 func (s *Service) ReconcileTerminations(ctx context.Context) (int, error) {
-	q := store.New(s.d.DB.Conn(ctx))
-	byAccount, err := stint.EffectiveAll(ctx, q, s.now())
+	byAccount, err := s.d.Stores.EffectiveSanctions(ctx, s.now())
 	if err != nil {
 		return 0, err
 	}
@@ -102,18 +94,20 @@ func (s *Service) ReconcileTerminations(ctx context.Context) (int, error) {
 	var errs []error
 	for accountID, sanctions := range byAccount {
 		terminations := 0
-		for _, m := range sanctions.Measures {
-			if m.Kind == model.MeasureTermination {
+		for _, m := range sanctions.Restrictions {
+			if m.Kind == model.RestrictionTerminated {
 				terminations++
 			}
 		}
 		if terminations == 0 {
 			continue
 		}
-		if _, err := q.CurrentStore(ctx, accountID); errors.Is(err, pgx.ErrNoRows) {
-			continue
-		} else if err != nil {
+		open, err := s.d.Stores.HasOpenStore(ctx, accountID)
+		if err != nil {
 			errs = append(errs, err)
+			continue
+		}
+		if !open {
 			continue
 		}
 		scanned += terminations

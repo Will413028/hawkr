@@ -12,13 +12,14 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
 
 type Owner interface {
 	MatchContent(context.Context, uuid.UUID) (contentmatch.ContentHit, bool, error)
-	FreezeMatched(context.Context, uuid.UUID, string) (seller.EvidenceSnapshotRef, bool, error)
+	FreezeMatched(context.Context, uuid.UUID, string) (contentkind.EvidenceSnapshotRef, bool, error)
 }
 
 type Decisions interface {
@@ -28,7 +29,7 @@ type Decisions interface {
 
 type Deps struct {
 	DB     *db.DB
-	Owners map[seller.ContentKind]Owner
+	Owners map[contentkind.Kind]Owner
 	Seller Decisions
 }
 
@@ -66,7 +67,7 @@ func (s *Service) Screen(ctx context.Context, args Args) error {
 			return errNoDecision
 		}
 		result, err := s.d.Seller.AssessRepostInTx(ctx, seller.AssessRepostInput{
-			StoreID: hit.StoreID, Content: seller.ContentRef{Kind: args.ContentKind, ID: args.ContentID}, EvidenceRef: &evidence,
+			StoreID: hit.StoreID, Content: contentkind.ContentRef{Kind: args.ContentKind, ID: args.ContentID}, EvidenceRef: &evidence,
 			Candidate: hit.Candidate, PDQDistance: hit.PDQDistance, TitleJaccard: hit.TitleJaccard,
 		})
 		if err != nil {

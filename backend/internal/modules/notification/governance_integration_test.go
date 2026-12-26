@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/inbox"
 	"github.com/Will413028/hawkr/backend/internal/platform/jobs"
@@ -200,7 +201,7 @@ func TestStoreSideEventsCreateOneInboxRowForTheStoreOwner(t *testing.T) {
 			emit(t, f, seller.StoreUnsuspended{StoreID: storeID, AccountID: owner, SuspensionID: uuid.NewV7(), EventID: uuid.NewV7(), OccurredAt: governanceAt})
 		}, "store_unsuspended", []string{"EMAIL", "PUSH"}},
 		{"內容下架", func() {
-			emit(t, f, seller.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Kind: seller.MeasureContentTakedown, Contents: make([]seller.ContentRef, 2), OccurredAt: governanceAt})
+			emit(t, f, seller.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: uuid.NewV7(), Kind: seller.MeasureContentTakedown, Contents: make([]contentkind.ContentRef, 2), OccurredAt: governanceAt})
 		}, "store_content_taken_down", []string{"EMAIL", "PUSH"}},
 		{"警告", func() {
 			emit(t, f, seller.MeasureCreated{StoreID: storeID, AccountID: owner, MeasureID: measure, Kind: seller.MeasureWarning, OccurredAt: governanceAt})

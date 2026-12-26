@@ -8,7 +8,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 )
@@ -33,7 +32,7 @@ func (s *Service) Move(ctx context.Context, in model.MoveReportInput) (model.Mov
 		if err != nil {
 			return err
 		}
-		owner, err := stint.LockAccountOf(ctx, q, found.StoreID)
+		owner, err := s.d.Stores.LockStoreAccount(ctx, found.StoreID)
 		if err != nil {
 			return err
 		}
@@ -64,7 +63,7 @@ func (s *Service) Move(ctx context.Context, in model.MoveReportInput) (model.Mov
 				}
 			}
 		}
-		facts, err := reportFactsOf(ctx, q, locked, owner.Status == string(model.Closed))
+		facts, err := reportFactsOf(ctx, q, locked, owner.Closed)
 		if err != nil {
 			return err
 		}

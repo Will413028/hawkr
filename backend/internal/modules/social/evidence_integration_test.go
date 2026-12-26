@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
 	"github.com/Will413028/hawkr/backend/internal/platform/preservation"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
@@ -62,7 +63,7 @@ func TestSocialTakedownSnapshotWrittenByOwnerInMeasureTransaction(t *testing.T) 
 	f := setup(t)
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
-	refs := []seller.ContentRef{ref(seller.ContentPost, w.post.ID), ref(seller.ContentComment, w.comment.ID), ref(seller.ContentForumEntry, w.entry.ID)}
+	refs := []contentkind.ContentRef{ref(contentkind.Post, w.post.ID), ref(contentkind.Comment, w.comment.ID), ref(contentkind.ForumEntry, w.entry.ID)}
 
 	errRollback := context.Canceled
 	err := f.db.InTx(ctx, func(ctx context.Context) error {
@@ -105,7 +106,7 @@ func TestSocialTakedownRegistersEligiblePostFingerprint(t *testing.T) {
 	var hash pdq.Hash
 	hash[0] = 12
 	f.exec(t, `UPDATE media.assets SET pdq_hash = $2, pdq_quality = 80 WHERE id = $1`, f.postAsset(t, w.post.ID), hash[:])
-	measureID := td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID))
+	measureID := td.create(t, w.storeID, ref(contentkind.Post, w.post.ID))
 	ownerID := f.store(t, w.storeID).AccountID
 	var kind string
 	var contentID uuid.UUID
@@ -133,7 +134,7 @@ func TestSocialTakedownSkipsLowQualityPostFingerprint(t *testing.T) {
 	lowHash[0], eligibleHash[0] = 13, 14
 	f.exec(t, `UPDATE media.assets SET pdq_hash = $2, pdq_quality = 49 WHERE id = $1`, f.postAsset(t, w.post.ID), lowHash[:])
 	f.exec(t, `UPDATE media.assets SET pdq_hash = $2, pdq_quality = 50 WHERE id = $1`, f.postAsset(t, w.other.ID), eligibleHash[:])
-	measureID := td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID), ref(seller.ContentPost, w.other.ID))
+	measureID := td.create(t, w.storeID, ref(contentkind.Post, w.post.ID), ref(contentkind.Post, w.other.ID))
 	var contentID uuid.UUID
 	var quality int16
 	var hash []byte
@@ -150,7 +151,7 @@ func TestSocialSnapshotSurvivesAuthorEdit(t *testing.T) {
 	f := setup(t)
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
-	refs := []seller.ContentRef{ref(seller.ContentPost, w.post.ID), ref(seller.ContentComment, w.comment.ID)}
+	refs := []contentkind.ContentRef{ref(contentkind.Post, w.post.ID), ref(contentkind.Comment, w.comment.ID)}
 	id := td.create(t, w.storeID, refs...)
 
 	f.exec(t, "UPDATE social.posts SET body = '作者改過的貼文' WHERE id = $1", w.post.ID)
@@ -167,14 +168,14 @@ func TestOwnerPurgeSkipsHeldSnapshot(t *testing.T) {
 	f := setup(t)
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
-	held := td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID))
+	held := td.create(t, w.storeID, ref(contentkind.Post, w.post.ID))
 
 	must(t, f.module.PurgeStoreContent(ctx, w.storeID))
 	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE id = $1", f.measureSnapshotID(t, held, "POST")); n != 1 {
 		t.Fatalf("保全中的快照不被店家清除刪掉：%d", n)
 	}
 
-	td.revoke(t, w.storeID, held, ref(seller.ContentPost, w.post.ID))
+	td.revoke(t, w.storeID, held, ref(contentkind.Post, w.post.ID))
 	must(t, f.module.PurgeStoreContent(ctx, w.storeID))
 	if n := f.scalar(t, "SELECT count(*) FROM social.evidence_snapshots WHERE id = $1", f.measureSnapshotID(t, held, "POST")); n != 1 {
 		t.Fatalf("撤銷後仍在申覆期內，快照不被清除刪掉：%d", n)
@@ -192,7 +193,7 @@ func TestRetentionUsesLatestApplicableReason(t *testing.T) {
 	f := setup(t)
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
-	first := td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID))
+	first := td.create(t, w.storeID, ref(contentkind.Post, w.post.ID))
 	snapshotID := f.measureSnapshotID(t, first, "POST")
 	registry := preservation.New(f.db, f.clock)
 	must(t, f.db.InTx(context.Background(), func(ctx context.Context) error {
@@ -240,7 +241,7 @@ func TestStoreRetirementQueuesContentPurgeWithoutChangingEvidenceHold(t *testing
 	f := setup(t)
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
-	held := td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID))
+	held := td.create(t, w.storeID, ref(contentkind.Post, w.post.ID))
 	snapshotID := f.measureSnapshotID(t, held, "POST")
 	at := f.clock()
 	f.jobs.reset()
@@ -384,7 +385,7 @@ func TestEvidenceExcerptsReturnsPrefixAndImageCount(t *testing.T) {
 	ctx := context.Background()
 	td := f.takedowns(t)
 	w := f.takedownWorld(t)
-	id := td.create(t, w.storeID, ref(seller.ContentPost, w.post.ID))
+	id := td.create(t, w.storeID, ref(contentkind.Post, w.post.ID))
 	if _, err := f.db.Conn(ctx).Exec(ctx, "UPDATE social.evidence_snapshots SET content = jsonb_set(jsonb_set(content, '{body}', to_jsonb($1::text)), '{images}', '[{}]'::jsonb) WHERE id=$2::uuid", "abcdef", f.measureSnapshotID(t, id, "POST")); err != nil {
 		t.Fatal(err)
 	}

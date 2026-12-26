@@ -11,7 +11,6 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -90,8 +89,8 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in model.
 			if !spec.allowed(fresh) {
 				return spec.unavailable(uitext.LocaleFrom(ctx), fresh)
 			}
-			if spec.retiredMeansEnded && locked.RetiredAt != nil {
-				closedByThis, err := s.closedByTermination(ctx, q, row)
+			if spec.retiredMeansEnded && locked.Retired() {
+				closedByThis, err := s.closedByTermination(ctx, row)
 				if err != nil {
 					return err
 				}
@@ -145,35 +144,26 @@ func (s *Service) submitRequest(ctx context.Context, spec requestSpec, in model.
 	return result, nil
 }
 
-func (s *Service) closedByTermination(ctx context.Context, q *store.Queries, m store.SellerMeasure) (bool, error) {
+func (s *Service) closedByTermination(ctx context.Context, m store.SellerMeasure) (bool, error) {
 	if m.Kind != string(model.MeasureTermination) {
 		return false, nil
 	}
-	reasons, err := q.CurrentStoreClosureReasons(ctx, []int64{m.StoreID})
-	if err != nil {
-		return false, err
-	}
-	for _, r := range reasons {
-		if r.Kind == string(model.ClosedByTermination) && r.SourceID == m.ID {
-			return true, nil
-		}
-	}
-	return false, nil
+	return s.d.Stores.ClosedByTermination(ctx, m.StoreID, m.ID)
 }
 
-func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureID uuid.UUID) (store.SellerStore, store.SellerMeasure, error) {
+func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureID uuid.UUID) (model.StoreStanding, store.SellerMeasure, error) {
 	current, err := q.MeasureByID(ctx, measureID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return store.SellerStore{}, current, errMeasureNotFound(ctx)
+		return model.StoreStanding{}, current, errMeasureNotFound(ctx)
 	}
 	if err != nil {
-		return store.SellerStore{}, current, err
+		return model.StoreStanding{}, current, err
 	}
 	accounts := []int64{current.AccountID}
 	if current.Kind == string(model.MeasureTermination) {
 		linked, err := q.LinkedMeasureAccounts(ctx, []uuid.UUID{measureID})
 		if err != nil {
-			return store.SellerStore{}, current, err
+			return model.StoreStanding{}, current, err
 		}
 		accounts = append(accounts, linked...)
 	}
@@ -181,31 +171,31 @@ func (s *Service) lockForRequest(ctx context.Context, q *store.Queries, measureI
 	if current.Kind == string(model.MeasureTermination) {
 		for _, id := range sortedUniqueAccounts(accounts) {
 			if _, err := s.d.Identity.LockAccount(ctx, id); err != nil {
-				return store.SellerStore{}, current, err
+				return model.StoreStanding{}, current, err
 			}
 		}
 	}
-	if err := stint.LockAccounts(ctx, q, accounts); err != nil {
-		return store.SellerStore{}, current, err
+	if err := s.d.Stores.LockAccountStores(ctx, accounts); err != nil {
+		return model.StoreStanding{}, current, err
 	}
-	row, err := q.LockMeasure(ctx, measureID)
+	row, err := q.MeasureByID(ctx, measureID)
 	if err != nil {
-		return store.SellerStore{}, row, err
+		return model.StoreStanding{}, row, err
 	}
 	if row.Kind == string(model.MeasureTermination) {
 		linked, err := q.LinkedMeasureAccounts(ctx, []uuid.UUID{measureID})
 		if err != nil {
-			return store.SellerStore{}, row, err
+			return model.StoreStanding{}, row, err
 		}
 		for _, id := range linked {
 			if !slices.Contains(accounts, id) {
-				return store.SellerStore{}, row, errScopeChanged
+				return model.StoreStanding{}, row, errScopeChanged
 			}
 		}
 	}
-	locked, err := q.StoreByID(ctx, row.StoreID)
+	locked, err := s.d.Stores.Store(ctx, row.StoreID)
 	if err != nil {
-		return store.SellerStore{}, row, model.Error(ctx, err)
+		return model.StoreStanding{}, row, model.Error(ctx, err)
 	}
 	s.hooks.locked()
 	return locked, row, nil

@@ -316,7 +316,7 @@ func TestGovernanceEnumsMatchTheModule(t *testing.T) {
 		"AppealUnavailableReason":        rpc.EnumMismatches[pb.AppealUnavailableReason](model.AppealUnavailableReasonValues()),
 		"TerminationGround":              rpc.EnumMismatches[pb.TerminationGround](model.TerminationGroundValues()),
 		"MeasureKind":                    rpc.EnumMismatches[pb.MeasureKind](model.MeasureKindValues()),
-		"ContentKind":                    rpc.EnumMismatches[pb.ContentKind](model.ContentKindValues()),
+		"ContentKind":                    rpc.EnumMismatches[pb.ContentKind](contentkind.Values()),
 		"ContentSnapshotState":           rpc.EnumMismatches[pb.ContentSnapshotState](model.SnapshotStateValues()),
 		"MeasureBasis":                   rpc.EnumMismatches[pb.MeasureBasis](model.BasisValues()),
 		"MeasureState":                   rpc.EnumMismatches[pb.MeasureState](model.MeasureStateValues()),
@@ -1148,7 +1148,7 @@ func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
 	measure := riskMeasureFixture()
 	measure.Kind, measure.Basis, measure.RiskGround, measure.EndsAt, measure.ReviewBy, measure.State = model.MeasureContentTakedown, model.BasisViolation, nil, nil, nil, model.StateIssued
 	measure.Requests = nil
-	measure.Contents = []model.MeasureContent{{ContentRef: model.ContentRef{Kind: model.ContentPost, ID: uuid.NewV7()}}, {ContentRef: model.ContentRef{Kind: model.ContentForumEntry, ID: uuid.NewV7()}}}
+	measure.Contents = []model.MeasureContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}}, {ContentRef: contentkind.ContentRef{Kind: contentkind.ForumEntry, ID: uuid.NewV7()}}}
 	m := &governanceModule{measure: measure}
 	post, forum := uuid.NewV7(), uuid.NewV7()
 	h := NewTestGovernance(t, m)
@@ -1169,8 +1169,8 @@ func TestCreateContentTakedownMapsTheBranchAndTheTargets(t *testing.T) {
 	c := m.create
 	if c.Kind != model.MeasureContentTakedown || c.Takedown == nil || c.Termination != nil || c.Risk != nil || c.EndsAt != nil ||
 		!reflect.DeepEqual(c.Takedown.Contents, []model.TakedownContent{
-			{ContentRef: model.ContentRef{Kind: model.ContentPost, ID: post}},
-			{ContentRef: model.ContentRef{Kind: model.ContentForumEntry, ID: forum}},
+			{ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: post}},
+			{ContentRef: contentkind.ContentRef{Kind: contentkind.ForumEntry, ID: forum}},
 		}) ||
 		c.Violation == nil || c.Violation.Finding == nil || c.Violation.Finding.Category != policy.Spam {
 		t.Fatalf("create=%+v takedown=%+v", c, c.Takedown)
@@ -1204,7 +1204,7 @@ func TestCreateContentTakedownMapsTheOwnershipErrorToTheOffendingItem(t *testing
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
 		}},
 	}
-	m := &governanceModule{createErr: fmt.Errorf("events：處理 MeasureCreated：%w", &social.TakedownContentError{Kind: model.ContentComment, ID: bad})}
+	m := &governanceModule{createErr: fmt.Errorf("events：處理 MeasureCreated：%w", &social.TakedownContentError{Kind: contentkind.Comment, ID: bad})}
 	h := NewTestGovernance(t, m)
 	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		return h.CreateMeasure(ctx, connect.NewRequest(req))
@@ -1228,7 +1228,7 @@ func TestCreateProductTakedownMapsTheEvidenceErrorToTheOffendingItem(t *testing.
 				Category: commonpb.PolicyCategory_POLICY_CATEGORY_SPAM, Severity: pb.ViolationSeverity_VIOLATION_SEVERITY_LOW}},
 		}},
 	}
-	m := &governanceModule{createErr: fmt.Errorf("events：處理 MeasureCreated：%w", &catalog.TakedownContentError{Kind: model.ContentProduct, ID: bad})}
+	m := &governanceModule{createErr: fmt.Errorf("events：處理 MeasureCreated：%w", &catalog.TakedownContentError{Kind: contentkind.Product, ID: bad})}
 	h := NewTestGovernance(t, m)
 	wrapped := rpc.NewInterceptor(slog.New(slog.DiscardHandler)).WrapUnary(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		return h.CreateMeasure(ctx, connect.NewRequest(req))
@@ -1286,7 +1286,7 @@ func TestCreateProductTakedownMapsUnavailableEvidenceImageToTheOffendingItem(t *
 
 func TestEvidenceImageUnavailableErrorsMapToTheOffendingContent(t *testing.T) {
 	bad := uuid.NewV7()
-	contents := []model.TakedownContent{{ContentRef: model.ContentRef{Kind: model.ContentKind(contentkind.ChatMessage), ID: bad}}, {ContentRef: model.ContentRef{Kind: model.ContentKind(contentkind.Post), ID: bad}}}
+	contents := []model.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Kind(contentkind.ChatMessage), ID: bad}}, {ContentRef: contentkind.ContentRef{Kind: contentkind.Kind(contentkind.Post), ID: bad}}}
 	for name, tc := range map[string]struct {
 		cause error
 		index string
@@ -1365,7 +1365,7 @@ func TestNewGovernanceRejectsMissingDeps(t *testing.T) {
 
 func TestTakedownContentsChecksOwnerAndRejectsMissingOrForeign(t *testing.T) {
 	id := uuid.NewV7()
-	ref := []model.ContentRef{{Kind: model.ContentComment, ID: id}}
+	ref := []contentkind.ContentRef{{Kind: contentkind.Comment, ID: id}}
 	for name, tc := range map[string]struct {
 		owner social.ContentOwner
 		ok    bool
@@ -1388,12 +1388,12 @@ func TestTakedownContentsChecksOwnerAndRejectsMissingOrForeign(t *testing.T) {
 
 func TestTakedownContentsValidatesShapeBeforeReadingSocial(t *testing.T) {
 	id := uuid.NewV7()
-	var many []model.ContentRef
+	var many []contentkind.ContentRef
 	for range model.MaxTakedownContents + 1 {
-		many = append(many, model.ContentRef{Kind: model.ContentPost, ID: uuid.NewV7()})
+		many = append(many, contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()})
 	}
-	for name, refs := range map[string][]model.ContentRef{
-		"重複": {{Kind: model.ContentPost, ID: id}, {Kind: model.ContentPost, ID: id}},
+	for name, refs := range map[string][]contentkind.ContentRef{
+		"重複": {{Kind: contentkind.Post, ID: id}, {Kind: contentkind.Post, ID: id}},
 		"空":  nil,
 		"過多": many,
 	} {

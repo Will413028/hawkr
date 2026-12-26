@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
@@ -65,8 +64,8 @@ func (s *Service) MatchContent(ctx context.Context, productID uuid.UUID) (conten
 	return contentmatch.ContentHit{StoreID: p.StoreID, Identity: identity, MatchHit: hit}, true, nil
 }
 
-func (s *Service) FreezeMatched(ctx context.Context, productID uuid.UUID, identity string) (seller.EvidenceSnapshotRef, bool, error) {
-	var none seller.EvidenceSnapshotRef
+func (s *Service) FreezeMatched(ctx context.Context, productID uuid.UUID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
+	var none contentkind.EvidenceSnapshotRef
 	if _, ok := db.TxFrom(ctx); !ok {
 		return none, false, errors.New("catalog: matched evidence must be frozen in a transaction")
 	}
@@ -95,7 +94,7 @@ func (s *Service) FreezeMatched(ctx context.Context, productID uuid.UUID, identi
 	return ref, true, nil
 }
 
-func (s *Service) ChangedSince(ctx context.Context, productID uuid.UUID, ref *seller.EvidenceSnapshotRef) (bool, error) {
+func (s *Service) ChangedSince(ctx context.Context, productID uuid.UUID, ref *contentkind.EvidenceSnapshotRef) (bool, error) {
 	p, err := s.products.LockForEvidence(ctx, productID)
 	if errors.Is(err, model.ErrProductNotFound) {
 		return false, nil
@@ -116,8 +115,8 @@ func (s *Service) ChangedSince(ctx context.Context, productID uuid.UUID, ref *se
 	return !found || frozen != model.ProductIdentity(p), nil
 }
 
-func (s *Service) frozenIdentity(ctx context.Context, ref seller.EvidenceSnapshotRef) (string, bool, error) {
-	if ref.OwnerKind != seller.EvidenceOwnerCatalog {
+func (s *Service) frozenIdentity(ctx context.Context, ref contentkind.EvidenceSnapshotRef) (string, bool, error) {
+	if ref.OwnerKind != contentkind.EvidenceOwnerCatalog {
 		return "", false, nil
 	}
 	row, err := s.q(ctx).GetEvidenceSnapshot(ctx, ref.SnapshotID)

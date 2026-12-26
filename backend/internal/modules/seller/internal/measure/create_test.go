@@ -4,12 +4,13 @@ import (
 	"testing"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
 func TestTakedownFindingMustApplyToEveryContentKind(t *testing.T) {
-	product := []model.TakedownContent{{ContentRef: model.ContentRef{Kind: model.ContentProduct}}}
-	mixed := append(append([]model.TakedownContent{}, product...), model.TakedownContent{ContentRef: model.ContentRef{Kind: model.ContentPost}})
+	product := []model.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product}}}
+	mixed := append(append([]model.TakedownContent{}, product...), model.TakedownContent{ContentRef: contentkind.ContentRef{Kind: contentkind.Post}})
 	if !findingAppliesToContents(policy.FoodSafety, product) {
 		t.Fatal("FOOD_SAFETY 必須適用於 PRODUCT")
 	}

@@ -9,7 +9,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
@@ -58,8 +57,8 @@ func (s *Service) MatchContent(ctx context.Context, postID uuid.UUID) (contentma
 	return contentmatch.ContentHit{StoreID: p.StoreID, Identity: identity, MatchHit: hit}, true, nil
 }
 
-func (s *Service) FreezeMatched(ctx context.Context, postID uuid.UUID, identity string) (seller.EvidenceSnapshotRef, bool, error) {
-	var none seller.EvidenceSnapshotRef
+func (s *Service) FreezeMatched(ctx context.Context, postID uuid.UUID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
+	var none contentkind.EvidenceSnapshotRef
 	if _, ok := db.TxFrom(ctx); !ok {
 		return none, false, errors.New("social: matched evidence must be frozen in a transaction")
 	}
@@ -92,7 +91,7 @@ func postIdentity(p store.SocialPost) string {
 	return model.ContentIdentity(p.Body, model.ImageIDs(p.ImageAssetID)...)
 }
 
-func (s *Service) ChangedSince(ctx context.Context, postID uuid.UUID, ref *seller.EvidenceSnapshotRef) (bool, error) {
+func (s *Service) ChangedSince(ctx context.Context, postID uuid.UUID, ref *contentkind.EvidenceSnapshotRef) (bool, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return false, errors.New("social: content comparison requires the caller's transaction")
 	}
@@ -116,8 +115,8 @@ func (s *Service) ChangedSince(ctx context.Context, postID uuid.UUID, ref *selle
 	return !found || frozen != postIdentity(row.SocialPost), nil
 }
 
-func (s *Service) frozenIdentity(ctx context.Context, postID uuid.UUID, ref seller.EvidenceSnapshotRef) (string, bool, error) {
-	if ref.OwnerKind != seller.EvidenceOwnerSocial {
+func (s *Service) frozenIdentity(ctx context.Context, postID uuid.UUID, ref contentkind.EvidenceSnapshotRef) (string, bool, error) {
+	if ref.OwnerKind != contentkind.EvidenceOwnerSocial {
 		return "", false, nil
 	}
 	rows, err := s.q(ctx).ListEvidenceSnapshotsByIDs(ctx, []uuid.UUID{ref.SnapshotID})

@@ -28,6 +28,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/shipping"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/delegatedactor"
@@ -292,7 +294,7 @@ type ports struct {
 	Media                   model.Media
 	Fingerprints            evidence.FingerprintReader
 	ContentMatch            evidence.ContentMatcher
-	MeasureLinkedAccountIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
+	MeasureLinkedAccountIDs func(context.Context, db.DBTX, int64) ([]int64, error)
 	Events                  *events.Bus
 	ShippingFeeConfigured   func(context.Context, int64) (bool, error)
 	ShippingProfileInStore  func(context.Context, int64, int64) (bool, error)
@@ -476,55 +478,59 @@ func (m *Module) MatchContent(ctx context.Context, productID uuid.UUID) (content
 	return m.evidence.MatchContent(ctx, productID)
 }
 
-func (m *Module) FreezeMatched(ctx context.Context, productID uuid.UUID, identity string) (seller.EvidenceSnapshotRef, bool, error) {
+func (m *Module) FreezeMatched(ctx context.Context, productID uuid.UUID, identity string) (contentkind.EvidenceSnapshotRef, bool, error) {
 	return m.evidence.FreezeMatched(ctx, productID, identity)
 }
 
 func (m *Module) OnMatchReviewClosed(ctx context.Context, event seller.MatchReviewClosed) error {
-	if event.Content.Kind != seller.ContentProduct {
+	return m.CloseMatchReview(ctx, event.Closing())
+}
+
+func (m *Module) CloseMatchReview(ctx context.Context, closing contentaction.ReviewClosing) error {
+	if closing.Content.Kind != contentkind.Product {
 		return nil
 	}
-	if err := m.product.CloseMatchReview(ctx, event.ReviewID); err != nil {
+	if err := m.product.CloseMatchReview(ctx, closing.ReviewID); err != nil {
 		return err
 	}
-	if event.Status != seller.MatchReviewReleased && event.Status != seller.MatchReviewVoided {
+	if !closing.ContentAllowed {
 		return nil
 	}
-	return m.publishIfChanged(ctx, event.Content.ID, event.EvidenceRef)
+	return m.publishIfChanged(ctx, closing.Content.ID, closing.EvidenceRef)
 }
 
 func (m *Module) OnContentReleased(ctx context.Context, event seller.ContentReleased) error {
 	for _, revoked := range event.Measures {
-		if err := m.onMeasureRevoked(ctx, revoked); err != nil {
+		if err := m.ReleaseTakedown(ctx, revoked.Release()); err != nil {
 			return err
 		}
 	}
 	for _, closed := range event.ReviewsClosed {
-		if err := m.OnMatchReviewClosed(ctx, closed); err != nil {
+		if err := m.CloseMatchReview(ctx, closed.Closing()); err != nil {
 			return err
 		}
 	}
 	for _, opened := range event.ReviewsOpened {
-		if err := m.OnMatchReviewOpened(ctx, opened); err != nil {
+		if err := m.OpenMatchReview(ctx, opened.Opening()); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (m *Module) onMeasureRevoked(ctx context.Context, event seller.MeasureRevoked) error {
-	if !hasProductMeasureContent(event.Contents) {
+func (m *Module) ReleaseTakedown(ctx context.Context, release contentaction.Release) error {
+	if !hasProductMeasureContent(release.Contents) {
 		return nil
 	}
-	if err := m.product.ReleaseTakedown(ctx, event.MeasureID); err != nil {
+	if err := m.product.ReleaseTakedown(ctx, release.MeasureID); err != nil {
 		return err
 	}
-	for _, ref := range event.Contents {
-		if ref.Kind != seller.ContentProduct {
+	for _, ref := range release.Contents {
+		if ref.Kind != contentkind.Product {
 			continue
 		}
-		var since *seller.EvidenceSnapshotRef
-		if snapshot, ok := event.EvidenceSnapshots[ref]; ok {
+		var since *contentkind.EvidenceSnapshotRef
+		if snapshot, ok := release.EvidenceSnapshots[ref]; ok {
 			since = &snapshot
 		}
 		if err := m.publishIfChanged(ctx, ref.ID, since); err != nil {
@@ -534,7 +540,7 @@ func (m *Module) onMeasureRevoked(ctx context.Context, event seller.MeasureRevok
 	return nil
 }
 
-func (m *Module) publishIfChanged(ctx context.Context, productID uuid.UUID, since *seller.EvidenceSnapshotRef) error {
+func (m *Module) publishIfChanged(ctx context.Context, productID uuid.UUID, since *contentkind.EvidenceSnapshotRef) error {
 	changed, err := m.evidence.ChangedSince(ctx, productID, since)
 	if err != nil || !changed {
 		return err
@@ -543,47 +549,68 @@ func (m *Module) publishIfChanged(ctx context.Context, productID uuid.UUID, sinc
 }
 
 func (m *Module) OnMatchReviewOpened(ctx context.Context, event seller.MatchReviewOpened) error {
-	if event.Content.Kind != seller.ContentProduct {
+	return m.OpenMatchReview(ctx, event.Opening())
+}
+
+func (m *Module) OpenMatchReview(ctx context.Context, opening contentaction.ReviewOpening) error {
+	if opening.Content.Kind != contentkind.Product {
 		return nil
 	}
-	if err := m.product.OpenMatchReview(ctx, event.Content.ID, event.ReviewID); err != nil {
+	if err := m.product.OpenMatchReview(ctx, opening.Content.ID, opening.ReviewID); err != nil {
 		return err
 	}
-	return m.evidence.OnMatchReviewOpened(ctx, event)
+	return m.evidence.OnMatchReviewOpened(ctx, opening)
 }
 
 func (m *Module) OnMeasureCreated(ctx context.Context, event seller.MeasureCreated) error {
-	if !hasProductMeasureContent(event.Contents) {
+	if event.Kind != seller.MeasureContentTakedown {
 		return nil
 	}
-	if event.Kind == seller.MeasureContentTakedown {
-		if err := m.product.ApplyTakedown(ctx, event.MeasureID, productMeasureContentIDs(event.Contents)); err != nil {
-			return err
-		}
+	return m.ApplyTakedown(ctx, event.Takedown())
+}
+
+func (m *Module) ApplyTakedown(ctx context.Context, takedown contentaction.Takedown) error {
+	if !hasProductMeasureContent(takedown.Contents) {
+		return nil
 	}
-	return m.evidence.OnMeasureCreated(ctx, event)
+	if err := m.product.ApplyTakedown(ctx, takedown.MeasureID, productMeasureContentIDs(takedown.Contents)); err != nil {
+		return err
+	}
+	return m.evidence.OnMeasureCreated(ctx, takedown)
 }
 
 func (m *Module) OnAuthorityOrderTargetsRecorded(ctx context.Context, event seller.AuthorityOrderTargetsRecorded) error {
-	return m.evidence.OnAuthorityOrderTargetsRecorded(ctx, event)
+	return m.CaptureOrderEvidence(ctx, event.Capture())
+}
+
+func (m *Module) CaptureOrderEvidence(ctx context.Context, capture contentaction.OrderCapture) error {
+	return m.evidence.OnAuthorityOrderTargetsRecorded(ctx, capture)
 }
 
 func (m *Module) OnAuthorityOrderHoldExtended(ctx context.Context, event seller.AuthorityOrderHoldExtended) error {
-	return m.evidence.OnAuthorityOrderHoldExtended(ctx, event)
+	return m.ExtendOrderEvidence(ctx, event.Hold())
+}
+
+func (m *Module) ExtendOrderEvidence(ctx context.Context, hold contentaction.OrderHold) error {
+	return m.evidence.OnAuthorityOrderHoldExtended(ctx, hold)
 }
 
 func (m *Module) OnAuthorityOrderRevoked(ctx context.Context, event seller.AuthorityOrderRevoked) error {
-	return m.evidence.OnAuthorityOrderRevoked(ctx, event)
+	return m.ReleaseOrderEvidence(ctx, event.OrderID)
 }
 
-func hasProductMeasureContent(refs []seller.ContentRef) bool {
+func (m *Module) ReleaseOrderEvidence(ctx context.Context, orderID uuid.UUID) error {
+	return m.evidence.OnAuthorityOrderRevoked(ctx, orderID)
+}
+
+func hasProductMeasureContent(refs []contentkind.ContentRef) bool {
 	return len(productMeasureContentIDs(refs)) > 0
 }
 
-func productMeasureContentIDs(refs []seller.ContentRef) []uuid.UUID {
+func productMeasureContentIDs(refs []contentkind.ContentRef) []uuid.UUID {
 	var ids []uuid.UUID
 	for _, ref := range refs {
-		if ref.Kind == seller.ContentProduct {
+		if ref.Kind == contentkind.Product {
 			ids = append(ids, ref.ID)
 		}
 	}

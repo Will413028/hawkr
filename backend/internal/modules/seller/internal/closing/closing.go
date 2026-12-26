@@ -393,8 +393,8 @@ func (s *Service) ReopenPlan(ctx context.Context, q *store.Queries, accountID in
 	if err != nil {
 		return 0, err
 	}
-	for _, m := range sanctions.Measures {
-		if m.Kind == model.MeasureTermination && !slices.Contains(revoking, m.MeasureID) {
+	for _, m := range sanctions.Restrictions {
+		if m.Kind == model.RestrictionTerminated && !slices.Contains(revoking, m.SourceID) {
 			return 0, nil
 		}
 	}

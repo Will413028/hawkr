@@ -160,8 +160,7 @@ WHERE o.id = ANY(sqlc.arg(order_ids)::uuid[])
   AND EXISTS (
     SELECT 1 FROM seller.authority_order_targets t
     WHERE t.order_id = o.id AND t.account_id = sqlc.arg(account_id) AND (t.store_id IS NULL OR t.store_id = sqlc.arg(store_id)))
-ORDER BY o.id
-FOR SHARE OF o;
+ORDER BY o.id;
 
 -- name: AuthorityOrderMeasureTargets :many
 SELECT DISTINCT m.account_id, m.store_id

@@ -11,6 +11,7 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/retention"
 	"github.com/Will413028/hawkr/backend/internal/testkit/sellerfixture"
 )
@@ -76,8 +77,8 @@ func TestRetiringTwoStoresLocksAllMeasureEvidenceRefsBeforePublishing(t *testing
 		accountID, s := f.open(t)
 		snapshotID := uuid.NewV7()
 		measure := f.takedownTargets(t, s.StoreID, []TakedownContent{{
-			ContentRef:  ContentRef{Kind: ContentPost, ID: uuid.NewV7()},
-			EvidenceRef: &EvidenceSnapshotRef{OwnerKind: EvidenceOwnerSocial, SnapshotID: snapshotID},
+			ContentRef:  contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()},
+			EvidenceRef: &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerSocial, SnapshotID: snapshotID},
 		}})
 		_, err := f.db.Pool().Exec(ctx, `
 			INSERT INTO preservation.holds (subject_kind, owner_module, subject_id, holder_kind, holder_id, until, placed_at)

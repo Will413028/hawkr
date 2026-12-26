@@ -12,6 +12,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 )
 
 func storeCommentIDs(page social.CommentPage) []uuid.UUID {
@@ -64,7 +65,7 @@ func TestStoreCommentsScopeAndUnreplied(t *testing.T) {
 	must(t, f.module.DeleteComment(ctx, asStore, reply(post1, repliedThenDeleted).ID, 0))
 	repliedThenHidden := comment(post1, b(), "回覆被隱藏")
 	hiddenReply := reply(post1, repliedThenHidden)
-	f.takedowns(t).create(t, storeID, ref(seller.ContentComment, hiddenReply.ID))
+	f.takedowns(t).create(t, storeID, ref(contentkind.Comment, hiddenReply.ID))
 	hidden := comment(post1, b(), "被隱藏")
 	_, err := f.module.Hide(ctx, social.HideInput{Target: social.Target{Kind: social.TargetComment, ID: hidden.ID}, Category: "SPAM", AdminID: 1})
 	must(t, err)
@@ -128,7 +129,7 @@ func TestStoreReadsFollowTheContractCapability(t *testing.T) {
 	p := f.publishedPost(t, storeID, "貼文")
 	live := f.store(t, storeID)
 	suspended := live
-	suspended.Sanctions = seller.SanctionedBy(seller.EffectiveMeasure{MeasureID: uuid.NewV7()})
+	suspended.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{SourceID: uuid.NewV7()})
 	if _, err := f.module.ListStoreComments(ctx, suspended, nil, false, nil, 10); err != nil {
 		t.Errorf("停權讀留言：%v", err)
 	}

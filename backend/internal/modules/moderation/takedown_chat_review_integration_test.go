@@ -277,7 +277,7 @@ func TestTakedownRejectsAMessageThatIsNotTheMeasureStores(t *testing.T) {
 			AdminID: 3, StoreID: store, Kind: seller.MeasureContentTakedown, StatementToSeller: "下架", Note: "測試",
 			Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Spam, Severity: seller.Severity(seller.SeverityValues()[0])}},
 			Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{
-				ContentRef: seller.ContentRef{Kind: contentkind.ChatMessage, ID: id},
+				ContentRef: contentkind.ContentRef{Kind: contentkind.ChatMessage, ID: id},
 			}}},
 		})
 		return err

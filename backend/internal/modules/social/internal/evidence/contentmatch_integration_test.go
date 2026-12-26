@@ -9,8 +9,8 @@ import (
 	"uuid"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/model"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
@@ -60,13 +60,12 @@ func TestRegisterFingerprintsCarriesRootMeasureAndApplicableKinds(t *testing.T) 
 	matcher := &socialContentMatcher{}
 	service := &Service{
 		db: database, fingerprints: socialFingerprintReader{assetID: assetID}, contentmatch: matcher,
-		linkedIDs: func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error) { return nil, nil },
+		linkedIDs: func(context.Context, db.DBTX, int64) ([]int64, error) { return nil, nil },
 		reader:    socialEvidenceReader{content: model.EvidenceContent{Exists: true, StoreID: 703, Body: "貼文", MediaRefs: []string{assetID.String()}}}, newID: uuid.NewV7,
 	}
-	event := seller.MeasureCreated{
-		MeasureID: derivedMeasureID, DerivedFromMeasureID: &rootMeasureID, StoreID: 703, AccountID: 704,
-		Kind: seller.MeasureContentTakedown, PrimaryCategory: policy.IPInfringement,
-		OccurredAt: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC), Contents: []seller.ContentRef{{Kind: contentkind.Post, ID: postID}},
+	event := contentaction.Takedown{
+		MeasureID: derivedMeasureID, DerivedFromMeasureID: &rootMeasureID, StoreID: 703, AccountID: 704, PrimaryCategory: policy.IPInfringement,
+		OccurredAt: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC), Contents: []contentkind.ContentRef{{Kind: contentkind.Post, ID: postID}},
 	}
 	if err := database.InTx(t.Context(), func(ctx context.Context) error {
 		return service.RegisterFingerprints(ctx, event)

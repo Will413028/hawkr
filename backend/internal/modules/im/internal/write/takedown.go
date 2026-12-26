@@ -8,8 +8,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/live"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/im/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 )
@@ -20,7 +20,7 @@ func (e *TakedownContentError) Error() string {
 	return fmt.Sprintf("im：內容下架的對象不是措施的店家寄的訊息：%s", e.ID)
 }
 
-func chatMessageIDs(refs []seller.ContentRef) []uuid.UUID {
+func chatMessageIDs(refs []contentkind.ContentRef) []uuid.UUID {
 	var out []uuid.UUID
 	for _, r := range refs {
 		if r.Kind == contentkind.ChatMessage {
@@ -30,7 +30,7 @@ func chatMessageIDs(refs []seller.ContentRef) []uuid.UUID {
 	return out
 }
 
-func (s *Service) TakedownCreated(ctx context.Context, e seller.MeasureCreated) error {
+func (s *Service) TakedownCreated(ctx context.Context, e contentaction.Takedown) error {
 	ids := chatMessageIDs(e.Contents)
 	if len(ids) == 0 {
 		return nil
@@ -47,7 +47,7 @@ func (s *Service) TakedownCreated(ctx context.Context, e seller.MeasureCreated) 
 	})
 }
 
-func (s *Service) TakedownRevoked(ctx context.Context, e seller.MeasureRevoked) error {
+func (s *Service) TakedownRevoked(ctx context.Context, e contentaction.Release) error {
 	ids := chatMessageIDs(e.Contents)
 	if len(ids) == 0 {
 		return nil

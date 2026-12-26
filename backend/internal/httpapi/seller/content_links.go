@@ -6,13 +6,15 @@ import (
 	"time"
 	"uuid"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	adminpb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/admin/seller/v1alpha1"
 	pb "github.com/Will413028/hawkr/backend/internal/httpapi/gen/hawkr/seller/v1alpha1"
 	"github.com/Will413028/hawkr/backend/internal/httpapi/rpc"
 	model "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/uitext"
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type ContentSource interface {
@@ -22,7 +24,7 @@ type ContentSource interface {
 
 type EvidenceKey struct {
 	MeasureID uuid.UUID
-	Kind      model.ContentKind
+	Kind      contentkind.Kind
 	ID        uuid.UUID
 }
 

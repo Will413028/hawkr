@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
 )
@@ -174,25 +175,25 @@ func TestClosingAReviewWithoutAReadableSnapshotTreatsTheProductAsChanged(t *test
 	f := newProductFixture(t)
 	storeID, acct := f.store()
 	p := f.create(storeID, acct, f.input("結案比較"))
-	closed := func(ref *seller.EvidenceSnapshotRef, status seller.MatchReviewStatus) int {
+	closed := func(ref *contentkind.EvidenceSnapshotRef, status seller.MatchReviewStatus) int {
 		before := len(f.content.changed())
 		if err := f.d.InTx(f.ct, func(ctx context.Context) error {
 			return f.m.OnMatchReviewClosed(ctx, seller.MatchReviewClosed{
-				ReviewID: uuid.NewV7(), StoreID: storeID, Content: seller.ContentRef{Kind: seller.ContentProduct, ID: p.ID}, EvidenceRef: ref, Status: status,
+				ReviewID: uuid.NewV7(), StoreID: storeID, Content: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}, EvidenceRef: ref, Status: status,
 			})
 		}); err != nil {
 			t.Fatal(err)
 		}
 		return len(f.content.changed()) - before
 	}
-	missing := &seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerCatalog, SnapshotID: uuid.NewV7()}
+	missing := &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: uuid.NewV7()}
 	if got := closed(missing, seller.MatchReviewVoided); got != 0 {
 		t.Fatalf("草稿結案發了 %d 個內容變更事件", got)
 	}
 	if _, err := f.m.SetProductStatus(f.ct, storeID, p.ID, p.Version, StatusActive, nil); err != nil {
 		t.Fatal(err)
 	}
-	for name, ref := range map[string]*seller.EvidenceSnapshotRef{"沒有快照參照": nil, "快照列不存在": missing} {
+	for name, ref := range map[string]*contentkind.EvidenceSnapshotRef{"沒有快照參照": nil, "快照列不存在": missing} {
 		if got := closed(ref, seller.MatchReviewVoided); got != 1 {
 			t.Fatalf("%s：發了 %d 個內容變更事件，預期 1", name, got)
 		}

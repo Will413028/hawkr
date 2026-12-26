@@ -39,3 +39,27 @@ CREATE TABLE seller.pub_retired_store (
 CREATE FUNCTION seller.pub_retired_stores() RETURNS SETOF seller.pub_retired_store
 LANGUAGE sql STABLE
 AS $$ SELECT * FROM seller.pub_retired_store $$;
+
+CREATE TABLE seller.pub_store_standing (
+    store_id BIGINT NOT NULL,
+    account_id BIGINT NOT NULL,
+    store_name TEXT,
+    closed BOOLEAN NOT NULL,
+    pii_purged_at TIMESTAMPTZ
+);
+
+CREATE FUNCTION seller.pub_store_standings() RETURNS SETOF seller.pub_store_standing
+LANGUAGE sql STABLE
+AS $$ SELECT * FROM seller.pub_store_standing $$;
+
+CREATE TABLE seller.pub_identity_hit (
+    restriction_id UUID NOT NULL,
+    account_id BIGINT NOT NULL,
+    field TEXT NOT NULL,
+    created_at TIMESTAMPTZ,
+    restricted BOOLEAN NOT NULL
+);
+
+CREATE FUNCTION seller.pub_identity_hits(at TIMESTAMPTZ) RETURNS SETOF seller.pub_identity_hit
+LANGUAGE sql STABLE
+AS $$ SELECT * FROM seller.pub_identity_hit $$;

@@ -7,9 +7,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/revalidate"
 )
 
@@ -140,7 +140,7 @@ func TestAvailableLinksFollowDeletionAndReadabilityOfThreads(t *testing.T) {
 	live := f.publishedPost(t, storeID, "還在")
 	gone := f.publishedPost(t, storeID, "會刪")
 	down := f.publishedPost(t, storeID, "被下架")
-	f.takedowns(t).create(t, storeID, ref(seller.ContentPost, down.ID))
+	f.takedowns(t).create(t, storeID, ref(contentkind.Post, down.ID))
 	e1 := mustV[social.ForumEntry](t)(f.module.CreateForumEntry(ctx, f.asBuyer(b), social.ForumInput{StoreID: storeID, Body: "串一"}))
 	e2 := mustV[social.ForumEntry](t)(f.module.CreateForumEntry(ctx, f.asBuyer(b), social.ForumInput{StoreID: storeID, Body: "串二"}))
 	e3 := mustV[social.ForumEntry](t)(f.module.CreateForumEntry(ctx, f.asBuyer(b), social.ForumInput{StoreID: storeID, Body: "串三"}))

@@ -522,7 +522,7 @@ func (f *visibilityFixture) takedown(storeID int64, productID uuid.UUID) seller.
 		AdminID: 7, StoreID: storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "商品下架", Note: "內部紀錄",
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Counterfeit, Severity: seller.SeverityLow}},
 		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{
-			ContentRef: seller.ContentRef{Kind: contentkind.Product, ID: productID},
+			ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: productID},
 		}}},
 	})
 	if err != nil {
@@ -533,7 +533,7 @@ func (f *visibilityFixture) takedown(storeID int64, productID uuid.UUID) seller.
 
 func evidenceSnapshotID(t *testing.T, measure seller.Measure) uuid.UUID {
 	t.Helper()
-	if len(measure.Contents) != 1 || measure.Contents[0].EvidenceRef == nil || measure.Contents[0].EvidenceRef.OwnerKind != seller.EvidenceOwnerCatalog {
+	if len(measure.Contents) != 1 || measure.Contents[0].EvidenceRef == nil || measure.Contents[0].EvidenceRef.OwnerKind != contentkind.EvidenceOwnerCatalog {
 		t.Fatalf("商品措施沒有 catalog 證據快照參照：%+v", measure.Contents)
 	}
 	return measure.Contents[0].EvidenceRef.SnapshotID
@@ -853,7 +853,7 @@ func TestMeasureForProductOfOtherStoreRollsBackWhole(t *testing.T) {
 	_, err := f.seller.CreateMeasure(context.Background(), seller.CreateMeasureInput{
 		AdminID: 7, StoreID: storeA, Kind: seller.MeasureContentTakedown, StatementToSeller: "商品下架", Note: "內部紀錄",
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.Counterfeit, Severity: seller.SeverityLow}},
-		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: seller.ContentRef{Kind: contentkind.Product, ID: p.ID}}}},
+		Takedown:  &seller.ContentTakedown{Contents: []seller.TakedownContent{{ContentRef: contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}}}},
 	})
 	var mismatch *catalog.TakedownContentError
 	if !errors.As(err, &mismatch) || mismatch.Kind != contentkind.Product || mismatch.ID != p.ID {

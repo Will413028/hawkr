@@ -60,7 +60,7 @@ func (s *Service) Submit(ctx context.Context, in model.SubmitReportInput) (model
 		return model.SubmitReportResult{}, err
 	}
 	now := s.now()
-	target, err := store.New(s.d.DB.Conn(ctx)).StoreByID(ctx, in.StoreID)
+	target, err := s.d.Stores.Store(ctx, in.StoreID)
 	if err != nil {
 		return model.SubmitReportResult{}, model.Error(ctx, err)
 	}

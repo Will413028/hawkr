@@ -8,8 +8,8 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 )
 
 func adminPostIDs(p social.CreatedPostPage) []uuid.UUID {
@@ -36,7 +36,7 @@ func TestListAdminPostsFiltersTakenDownAndExcludesDraftsAndDeleted(t *testing.T)
 	f.advance(time.Minute)
 	gone := f.publishedPost(t, storeID, "已刪除")
 	must(t, f.module.DeleteOwnPost(ctx, st, gone.ID, gone.Version, nil))
-	measure := td.create(t, storeID, ref(seller.ContentPost, taken.ID))
+	measure := td.create(t, storeID, ref(contentkind.Post, taken.ID))
 
 	all := mustV[social.CreatedPostPage](t)(f.module.ListAdminPosts(ctx, social.AdminPostFilter{}, nil, 0))
 	if got := adminPostIDs(all); len(got) != 2 || got[0] != plain.ID || got[1] != taken.ID {
@@ -51,7 +51,7 @@ func TestListAdminPostsFiltersTakenDownAndExcludesDraftsAndDeleted(t *testing.T)
 		t.Fatalf("只列下架 = %v", got)
 	}
 
-	td.revoke(t, storeID, measure, ref(seller.ContentPost, taken.ID))
+	td.revoke(t, storeID, measure, ref(contentkind.Post, taken.ID))
 	only = mustV[social.CreatedPostPage](t)(f.module.ListAdminPosts(ctx, social.AdminPostFilter{TakenDown: true}, nil, 0))
 	if len(only.Posts) != 0 {
 		t.Fatalf("撤銷後不該再列出：%v", adminPostIDs(only))

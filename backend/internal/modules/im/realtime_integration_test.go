@@ -314,7 +314,7 @@ func TestRevalidateEndsOnClosedStoreButNotOnSuspension(t *testing.T) {
 	untilReady(t, sub2)
 	suspended := f.storeParty(t, f.s1)
 	st2 := *suspended.Store
-	st2.Sanctions = seller.SanctionedBy(seller.EffectiveMeasure{MeasureID: uuid.NewV7(), Kind: seller.MeasureSuspension})
+	st2.Sanctions = seller.SanctionedBy(seller.EffectiveRestriction{SourceID: uuid.NewV7(), Kind: seller.RestrictionSuspended})
 	suspended.Store = &st2
 	if err := sub2.Revalidate(ctx, suspended); err != nil {
 		t.Fatalf("停權不結束串流：%v", err)

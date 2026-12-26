@@ -15,19 +15,20 @@ import (
 
 	. "github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
 
-func takedownContents(n int) []ContentRef {
-	out := make([]ContentRef, n)
-	kinds := []ContentKind{ContentPost, ContentComment, ContentForumEntry}
+func takedownContents(n int) []contentkind.ContentRef {
+	out := make([]contentkind.ContentRef, n)
+	kinds := []contentkind.Kind{contentkind.Post, contentkind.Comment, contentkind.ForumEntry}
 	for i := range out {
-		out[i] = ContentRef{Kind: kinds[i%len(kinds)], ID: uuid.NewV7()}
+		out[i] = contentkind.ContentRef{Kind: kinds[i%len(kinds)], ID: uuid.NewV7()}
 	}
 	return out
 }
 
-func targetsOf(refs []ContentRef) []TakedownContent {
+func targetsOf(refs []contentkind.ContentRef) []TakedownContent {
 	out := make([]TakedownContent, len(refs))
 	for i, r := range refs {
 		out[i] = TakedownContent{ContentRef: r}
@@ -35,15 +36,15 @@ func targetsOf(refs []ContentRef) []TakedownContent {
 	return out
 }
 
-func refsOf(contents []MeasureContent) []ContentRef {
-	out := make([]ContentRef, len(contents))
+func refsOf(contents []MeasureContent) []contentkind.ContentRef {
+	out := make([]contentkind.ContentRef, len(contents))
 	for i, c := range contents {
 		out[i] = c.ContentRef
 	}
 	return out
 }
 
-func (f *fixture) takedownFrom(storeID int64, contents []ContentRef) CreateMeasureInput {
+func (f *fixture) takedownFrom(storeID int64, contents []contentkind.ContentRef) CreateMeasureInput {
 	return f.takedownWith(storeID, targetsOf(contents))
 }
 
@@ -59,7 +60,7 @@ func (f *fixture) takedownWithCategory(storeID int64, contents []TakedownContent
 	}
 }
 
-func (f *fixture) takedown(t *testing.T, storeID int64, contents []ContentRef) Measure {
+func (f *fixture) takedown(t *testing.T, storeID int64, contents []contentkind.ContentRef) Measure {
 	t.Helper()
 	return f.takedownTargets(t, storeID, targetsOf(contents))
 }
@@ -79,14 +80,14 @@ func TestTakedownFindingMustApplyToEveryContentKind(t *testing.T) {
 	t.Parallel()
 	f := setup(t)
 	_, s := f.open(t)
-	product := ContentRef{Kind: ContentProduct, ID: uuid.NewV7()}
-	post := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
+	product := contentkind.ContentRef{Kind: contentkind.Product, ID: uuid.NewV7()}
+	post := contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}
 	for name, test := range map[string]struct {
 		category policy.Category
-		contents []ContentRef
+		contents []contentkind.ContentRef
 	}{
-		"product rejects HARASSMENT":     {policy.Harassment, []ContentRef{product}},
-		"mixed kinds reject FOOD_SAFETY": {policy.FoodSafety, []ContentRef{product, post}},
+		"product rejects HARASSMENT":     {policy.Harassment, []contentkind.ContentRef{product}},
+		"mixed kinds reject FOOD_SAFETY": {policy.FoodSafety, []contentkind.ContentRef{product, post}},
 	} {
 		in := f.takedownFrom(s.StoreID, test.contents)
 		in.Violation.Finding.Category = test.category
@@ -97,9 +98,9 @@ func TestTakedownFindingMustApplyToEveryContentKind(t *testing.T) {
 	}
 }
 
-func sortedContents(refs []ContentRef) []ContentRef {
+func sortedContents(refs []contentkind.ContentRef) []contentkind.ContentRef {
 	out := slices.Clone(refs)
-	slices.SortFunc(out, func(a, b ContentRef) int {
+	slices.SortFunc(out, func(a, b contentkind.ContentRef) int {
 		if a.Kind != b.Kind {
 			return int(a.Kind[0]) - int(b.Kind[0])
 		}
@@ -154,14 +155,14 @@ func TestContentTakedownEventCarriesPrimaryCategoryFromLeadFinding(t *testing.T)
 			t.Parallel()
 			f := setup(t)
 			_, s := f.open(t)
-			content := ContentRef{Kind: ContentPost, ID: uuid.NewV7()}
+			content := contentkind.ContentRef{Kind: contentkind.Post, ID: uuid.NewV7()}
 			var in CreateMeasureInput
 			if test.cited {
-				source := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]ContentRef{content}), test.category)
-				in = f.takedownFrom(s.StoreID, []ContentRef{{Kind: ContentPost, ID: uuid.NewV7()}})
+				source := f.takedownTargetsWithCategory(t, s.StoreID, targetsOf([]contentkind.ContentRef{content}), test.category)
+				in = f.takedownFrom(s.StoreID, []contentkind.ContentRef{{Kind: contentkind.Post, ID: uuid.NewV7()}})
 				in.Violation = &ViolationBasis{CitedFindingIDs: []uuid.UUID{source.Findings[0].ID}}
 			} else {
-				in = f.takedownWithCategory(s.StoreID, targetsOf([]ContentRef{content}), test.category)
+				in = f.takedownWithCategory(s.StoreID, targetsOf([]contentkind.ContentRef{content}), test.category)
 			}
 			created := record[MeasureCreated](f)
 			result, err := f.module.CreateMeasure(context.Background(), in)
@@ -189,7 +190,7 @@ func TestCreateContentTakedownValidates(t *testing.T) {
 		"對象重複":   func(in *CreateMeasureInput) { in.Takedown.Contents = targetsOf(append(slices.Clone(dup), dup...)) },
 		"對象超過上限": func(in *CreateMeasureInput) { in.Takedown.Contents = targetsOf(takedownContents(21)) },
 		"對象種類不合法": func(in *CreateMeasureInput) {
-			in.Takedown.Contents = targetsOf([]ContentRef{{Kind: "STORE", ID: uuid.NewV7()}})
+			in.Takedown.Contents = targetsOf([]contentkind.ContentRef{{Kind: "STORE", ID: uuid.NewV7()}})
 		},
 		"有結束時間": func(in *CreateMeasureInput) { in.EndsAt = &ends },
 		"有複審期限": func(in *CreateMeasureInput) { in.ReviewBy = &review },
@@ -281,7 +282,7 @@ func TestSecondActiveTakedownOfTheSameContentIsRejected(t *testing.T) {
 	contents := takedownContents(2)
 	m1 := f.takedown(t, s.StoreID, contents)
 	before := f.count(t, "SELECT count(*) FROM seller.measures")
-	overlap := f.takedownFrom(s.StoreID, []ContentRef{takedownContents(1)[0], contents[1]})
+	overlap := f.takedownFrom(s.StoreID, []contentkind.ContentRef{takedownContents(1)[0], contents[1]})
 	_, err := f.module.CreateMeasure(ctx, overlap)
 	var ae *apperr.Error
 	if !errors.As(err, &ae) || ae.Kind() != apperr.KindFailedPrecondition || ae.Reason != apperr.ReasonContentTakedownActive {

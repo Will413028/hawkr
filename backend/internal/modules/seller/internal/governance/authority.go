@@ -18,7 +18,6 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/identity"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/retain"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -341,7 +340,7 @@ func (s *Service) CreateAuthorityOrder(ctx context.Context, in model.CreateAutho
 			if t.StoreID == nil {
 				continue
 			}
-			row, err := q.StoreByID(ctx, *t.StoreID)
+			row, err := s.d.Stores.Store(ctx, *t.StoreID)
 			if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.AccountID != t.AccountID) {
 				return invalidOn(targetField(i, "StoreID"), text.AuthorityOrderTargetStoreMismatch())
 			}
@@ -445,26 +444,32 @@ func (s *Service) replayAuthorityOrder(ctx context.Context, q *store.Queries, ad
 	return model.CreateAuthorityOrderResult{Order: view, Replayed: true}, true, err
 }
 
-func (s *Service) lockedAuthorityOrder(ctx context.Context, q *store.Queries, id uuid.UUID, expected int64, lockAccounts bool) (model.AuthorityOrder, error) {
-	if _, err := q.AuthorityOrderByID(ctx, id); errors.Is(err, pgx.ErrNoRows) {
-		return model.AuthorityOrder{}, errAuthorityOrderNotFound()
-	} else if err != nil {
-		return model.AuthorityOrder{}, err
-	}
+func (s *Service) lockOrderParties(ctx context.Context, q *store.Queries, id uuid.UUID) error {
 	targets, err := q.AuthorityOrderTargets(ctx, []uuid.UUID{id})
 	if err != nil {
+		return err
+	}
+	accounts := make([]int64, len(targets))
+	for i, t := range targets {
+		accounts[i] = t.AccountID
+	}
+	return s.lockAccountsAndStores(ctx, q, accounts)
+}
+
+func (s *Service) lockedAuthorityOrder(ctx context.Context, q *store.Queries, id uuid.UUID, expected int64) (model.AuthorityOrder, error) {
+	row, err := q.LockAuthorityOrder(ctx, id)
+	return authorityOrderAtVersion(ctx, q, row, err, expected)
+}
+
+func (s *Service) partyLockedAuthorityOrder(ctx context.Context, q *store.Queries, id uuid.UUID, expected int64) (model.AuthorityOrder, error) {
+	if err := s.lockOrderParties(ctx, q, id); err != nil {
 		return model.AuthorityOrder{}, err
 	}
-	if lockAccounts {
-		accounts := make([]int64, len(targets))
-		for i, t := range targets {
-			accounts[i] = t.AccountID
-		}
-		if err := s.lockAccountsAndStores(ctx, q, accounts); err != nil {
-			return model.AuthorityOrder{}, err
-		}
-	}
-	row, err := q.LockAuthorityOrder(ctx, id)
+	row, err := q.AuthorityOrderByID(ctx, id)
+	return authorityOrderAtVersion(ctx, q, row, err, expected)
+}
+
+func authorityOrderAtVersion(ctx context.Context, q *store.Queries, row store.SellerAuthorityOrder, err error, expected int64) (model.AuthorityOrder, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.AuthorityOrder{}, errAuthorityOrderNotFound()
 	}
@@ -473,6 +478,10 @@ func (s *Service) lockedAuthorityOrder(ctx context.Context, q *store.Queries, id
 	}
 	if row.Version != expected {
 		return model.AuthorityOrder{}, errAuthorityOrderVersion()
+	}
+	targets, err := q.AuthorityOrderTargets(ctx, []uuid.UUID{row.ID})
+	if err != nil {
+		return model.AuthorityOrder{}, err
 	}
 	order := toAuthorityOrder(row)
 	for _, t := range targets {
@@ -489,7 +498,7 @@ func (s *Service) lockAccountsAndStores(ctx context.Context, q *store.Queries, a
 			return err
 		}
 	}
-	return stint.LockAccounts(ctx, q, accountIDs)
+	return s.d.Stores.LockAccountStores(ctx, accountIDs)
 }
 
 func (s *Service) holdExtended(ctx context.Context, order model.AuthorityOrder, until time.Time) error {
@@ -562,7 +571,7 @@ func (s *Service) CompleteAuthorityOrder(ctx context.Context, in model.CompleteA
 	var result model.AdminAuthorityOrder
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		order, err := s.lockedAuthorityOrder(ctx, q, in.ID, in.ExpectedVersion, true)
+		order, err := s.partyLockedAuthorityOrder(ctx, q, in.ID, in.ExpectedVersion)
 		if err != nil {
 			return err
 		}
@@ -589,6 +598,11 @@ func (s *Service) CompleteAuthorityOrder(ctx context.Context, in model.CompleteA
 		if err != nil {
 			return err
 		}
+		if extended {
+			if err := s.holdExtended(ctx, order, hold); err != nil {
+				return err
+			}
+		}
 		if _, err := q.CompleteAuthorityOrder(ctx, store.CompleteAuthorityOrderParams{
 			ID: in.ID, ExpectedVersion: order.Version, Now: now, AdminID: in.AdminID, ResolutionSummary: summary, HoldUntil: hold,
 		}); errors.Is(err, pgx.ErrNoRows) {
@@ -612,9 +626,6 @@ func (s *Service) CompleteAuthorityOrder(ctx context.Context, in model.CompleteA
 			if err := q.InsertAuthorityHoldExtension(ctx, store.InsertAuthorityHoldExtensionParams{
 				OrderID: in.ID, FromUntil: order.HoldUntil, ToUntil: hold, Cause: string(model.HoldExtensionDataProvided), AdminID: in.AdminID, Now: now,
 			}); err != nil {
-				return err
-			}
-			if err := s.holdExtended(ctx, order, hold); err != nil {
 				return err
 			}
 		}
@@ -666,7 +677,7 @@ func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in model.ExtendA
 	var result model.AdminAuthorityOrder
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		order, err := s.lockedAuthorityOrder(ctx, q, in.ID, in.ExpectedVersion, true)
+		order, err := s.partyLockedAuthorityOrder(ctx, q, in.ID, in.ExpectedVersion)
 		if err != nil {
 			return err
 		}
@@ -677,6 +688,9 @@ func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in model.ExtendA
 			return apperr.ForUser(apperr.KindFailedPrecondition, text.AuthorityOrderHoldNotLater())
 		}
 		now := s.now()
+		if err := s.holdExtended(ctx, order, to); err != nil {
+			return err
+		}
 		if _, err := q.ExtendAuthorityOrderHold(ctx, store.ExtendAuthorityOrderHoldParams{ID: in.ID, ExpectedVersion: order.Version, HoldUntil: to}); errors.Is(err, pgx.ErrNoRows) {
 			return errAuthorityOrderVersion()
 		} else if err != nil {
@@ -685,9 +699,6 @@ func (s *Service) ExtendAuthorityOrderHold(ctx context.Context, in model.ExtendA
 		if err := q.InsertAuthorityHoldExtension(ctx, store.InsertAuthorityHoldExtensionParams{
 			OrderID: in.ID, FromUntil: order.HoldUntil, ToUntil: to, Cause: string(model.HoldExtensionAdmin), Reason: &reason, AdminID: in.AdminID, Now: now,
 		}); err != nil {
-			return err
-		}
-		if err := s.holdExtended(ctx, order, to); err != nil {
 			return err
 		}
 		result, err = readAuthorityOrder(ctx, q, in.ID, now)
@@ -703,7 +714,7 @@ func (s *Service) RecordAuthorityTargetNotice(ctx context.Context, in model.Reco
 	var result model.AdminAuthorityOrder
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
-		order, err := s.lockedAuthorityOrder(ctx, q, in.ID, in.ExpectedVersion, false)
+		order, err := s.lockedAuthorityOrder(ctx, q, in.ID, in.ExpectedVersion)
 		if err != nil {
 			return err
 		}
@@ -757,6 +768,9 @@ func (s *Service) RevokeAuthorityOrder(ctx context.Context, in model.RevokeAutho
 	var result model.RevokeAuthorityOrderResult
 	err := s.d.DB.InTx(ctx, func(ctx context.Context) error {
 		q := store.New(s.d.DB.Conn(ctx))
+		if err := s.lockOrderParties(ctx, q, in.ID); err != nil {
+			return err
+		}
 		row, err := q.LockAuthorityOrder(ctx, in.ID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errAuthorityOrderNotFound()

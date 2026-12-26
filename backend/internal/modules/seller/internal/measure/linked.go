@@ -17,7 +17,7 @@ func (s *Service) linkedAccounts(ctx context.Context, q *store.Queries, m store.
 	if m.Status != string(model.MeasureStatusEnforced) || !model.MeasureKind(m.Kind).Restrictive() {
 		return nil, nil
 	}
-	hits, err := s.d.Linked.LinkedAccountHits(ctx, q, s.now(), m.ID, m.AccountID, nil)
+	hits, err := s.d.Linked.LinkedAccountHits(ctx, s.now(), m.ID, m.AccountID, nil)
 	if err != nil || len(hits) == 0 {
 		return nil, err
 	}
@@ -58,9 +58,9 @@ func (s *Service) linkedAccounts(ctx context.Context, q *store.Queries, m store.
 	slices.Sort(accounts)
 	out := make([]model.LinkedAccount, 0, len(accounts))
 	for _, accountID := range accounts {
-		target, err := q.CurrentStore(ctx, accountID)
+		target, err := s.d.Stores.CurrentStore(ctx, accountID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			target, err = q.LatestStoreOfAccount(ctx, accountID)
+			target, err = s.d.Stores.LatestStore(ctx, accountID)
 		}
 		if err != nil {
 			return nil, err
@@ -76,7 +76,7 @@ func (s *Service) linkedAccounts(ctx context.Context, q *store.Queries, m store.
 		}
 		entry.CanCreateLinkedTermination = model.CanCreateLinkedTermination(
 			model.LinkedSourceOf(m.Status, m.Kind, m.TerminationGround, m.AccountID), accountID, ground[accountID], alreadyLinked,
-			model.TerminationTarget{Closed: target.Status == string(model.Closed), LatestOfAccount: true},
+			model.TerminationTarget{Closed: target.Closed, LatestOfAccount: true},
 		)
 		if entry.CanCreateLinkedTermination {
 			effect := model.NewTerminationEffect(model.GroundLinkedAccount, s.now())

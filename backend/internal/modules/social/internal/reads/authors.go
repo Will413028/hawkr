@@ -3,8 +3,9 @@ package reads
 import (
 	"time"
 
-	. "github.com/go-jet/jet/v2/postgres"
 	"uuid"
+
+	. "github.com/go-jet/jet/v2/postgres"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
 )

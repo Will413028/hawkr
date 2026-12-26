@@ -14,9 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
@@ -409,7 +407,7 @@ func (s *Service) createContentMatchInTx(ctx context.Context, input model.Create
 		return model.CreateMeasureResult{}, err
 	}
 	q := store.New(s.d.DB.Conn(ctx))
-	target, err := q.StoreByID(ctx, input.StoreID)
+	target, err := s.d.Stores.Store(ctx, input.StoreID)
 	if err != nil {
 		return model.CreateMeasureResult{}, model.Error(ctx, err)
 	}
@@ -421,10 +419,10 @@ func (s *Service) createContentMatchInTx(ctx context.Context, input model.Create
 		accounts := []int64{target.AccountID, root.AccountID}
 		slices.Sort(accounts)
 		accounts = slices.Compact(accounts)
-		if err := stint.LockAccounts(ctx, q, accounts); err != nil {
+		if err := s.d.Stores.LockAccountStores(ctx, accounts); err != nil {
 			return model.CreateMeasureResult{}, err
 		}
-		target, err = q.StoreByID(ctx, input.StoreID)
+		target, err = s.d.Stores.Store(ctx, input.StoreID)
 		if err != nil {
 			return model.CreateMeasureResult{}, model.Error(ctx, err)
 		}
@@ -480,7 +478,7 @@ func measureByRequest(ctx context.Context, q *store.Queries, actor model.Measure
 	return q.MeasureBySystemRequest(ctx, store.MeasureBySystemRequestParams{SystemCause: &cause, RequestID: requestID})
 }
 
-func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, hash []byte, actor model.MeasureActor, createNote bool, lockedStore *store.SellerStore) (model.CreateMeasureResult, error) {
+func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, hash []byte, actor model.MeasureActor, createNote bool, lockedStore *model.StoreStanding) (model.CreateMeasureResult, error) {
 	automatedDetection := actor.SystemCause != nil || in.AutomatedDetection
 	automatedDecision := model.AutomatedDecisionNot
 	if automatedDetection {
@@ -491,7 +489,7 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 	}
 	now := s.now()
 	var err error
-	var locked store.SellerStore
+	var locked model.StoreStanding
 	if lockedStore != nil {
 		locked = *lockedStore
 	} else {
@@ -585,8 +583,8 @@ func (s *Service) create(ctx context.Context, q *store.Queries, in model.CreateM
 		}
 		params.CancelUnshippedOrders = t.CancelsUnshippedOrders(sourceCancels)
 	}
-	var contents []model.ContentRef
-	evidenceSnapshots := make(map[model.ContentRef]model.EvidenceSnapshotRef)
+	var contents []contentkind.ContentRef
+	evidenceSnapshots := make(map[contentkind.ContentRef]contentkind.EvidenceSnapshotRef)
 	if in.Takedown != nil {
 		for _, c := range sortedContents(in.Takedown.Contents) {
 			contents = append(contents, c.ContentRef)
@@ -701,7 +699,7 @@ func checkNoActiveTakedown(ctx context.Context, q *store.Queries, in model.Creat
 	return nil
 }
 
-func (s *Service) ActiveTakedownOfContent(ctx context.Context, ref model.ContentRef) (*uuid.UUID, error) {
+func (s *Service) ActiveTakedownOfContent(ctx context.Context, ref contentkind.ContentRef) (*uuid.UUID, error) {
 	id, err := store.New(s.d.DB.Conn(ctx)).ActiveTakedownOfContent(ctx, store.ActiveTakedownOfContentParams{ContentKind: string(ref.Kind), ContentID: ref.ID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -723,18 +721,18 @@ func (s *Service) requestIDTakenElsewhere(ctx context.Context, q *store.Queries,
 	return apperr.DeveloperOnly(apperr.KindInvalidInput, "request_id was already used for a different request").On("RequestID")
 }
 
-func (s *Service) takeEffect(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, row store.SellerMeasure, locked store.SellerStore, now time.Time) error {
+func (s *Service) takeEffect(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, row store.SellerMeasure, locked model.StoreStanding, now time.Time) error {
 	if !in.Kind.Restrictive() {
 		return nil
 	}
-	if err := WriteRestriction(ctx, q, row); err != nil {
+	if err := s.writeRestriction(ctx, row); err != nil {
 		return err
 	}
-	if err := suspension.RecordIdentities(ctx, q, row.ID, locked.AccountID); err != nil {
+	if err := s.d.Stores.RecordIdentities(ctx, row.ID, locked.AccountID); err != nil {
 		return err
 	}
 	if in.Kind == model.MeasureSuspension && in.EndsAt != nil {
-		if err := suspension.ScheduleExpiry(ctx, s.d.Jobs, row.ID, *in.EndsAt); err != nil {
+		if err := s.d.Stores.ScheduleExpiry(ctx, row.ID, *in.EndsAt); err != nil {
 			return err
 		}
 	}
@@ -753,57 +751,57 @@ func (s *Service) takeEffect(ctx context.Context, q *store.Queries, in model.Cre
 	}
 	immediate := in.Termination == nil || in.Termination.Ground != model.GroundNotice
 	if immediate {
-		return s.d.Suspensions.Recompute(ctx, locked.AccountID, now)
+		return s.d.Stores.Recompute(ctx, locked.AccountID, now)
 	}
 	return nil
 }
 
-func (s *Service) lockStints(ctx context.Context, q *store.Queries, in model.CreateMeasureInput) (store.SellerStore, error) {
+func (s *Service) lockStints(ctx context.Context, q *store.Queries, in model.CreateMeasureInput) (model.StoreStanding, error) {
 	if err := model.Positive(in.StoreID); err != nil {
-		return store.SellerStore{}, err
+		return model.StoreStanding{}, err
 	}
-	owner, err := q.StoreByID(ctx, in.StoreID)
+	owner, err := s.d.Stores.Store(ctx, in.StoreID)
 	if err != nil {
-		return store.SellerStore{}, model.Error(ctx, err)
+		return model.StoreStanding{}, model.Error(ctx, err)
 	}
 	accounts := []int64{owner.AccountID}
 	if t := in.Termination; t != nil && t.SourceMeasureID != nil {
 		source, err := q.MeasureByID(ctx, *t.SourceMeasureID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return store.SellerStore{}, apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceMeasureNotFound()).On(terminationField + ".SourceMeasureID")
+			return model.StoreStanding{}, apperr.ForUser(apperr.KindInvalidInput, text.MeasureSourceMeasureNotFound()).On(terminationField + ".SourceMeasureID")
 		}
 		if err != nil {
-			return store.SellerStore{}, err
+			return model.StoreStanding{}, err
 		}
 		accounts = append(accounts, source.AccountID)
 	}
 	if in.Kind.Restrictive() {
 		if _, err := s.d.Identity.LockAccount(ctx, owner.AccountID); err != nil {
-			return store.SellerStore{}, err
+			return model.StoreStanding{}, err
 		}
 	}
-	if err := stint.LockAccounts(ctx, q, accounts); err != nil {
-		return store.SellerStore{}, err
+	if err := s.d.Stores.LockAccountStores(ctx, accounts); err != nil {
+		return model.StoreStanding{}, err
 	}
-	locked, err := q.StoreByID(ctx, in.StoreID)
+	locked, err := s.d.Stores.Store(ctx, in.StoreID)
 	if err != nil {
-		return store.SellerStore{}, model.Error(ctx, err)
+		return model.StoreStanding{}, model.Error(ctx, err)
 	}
 	return locked, nil
 }
 
-func (s *Service) checkTarget(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, locked store.SellerStore) error {
-	target := model.TerminationTarget{Closed: locked.Status == string(model.Closed)}
+func (s *Service) checkTarget(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, locked model.StoreStanding) error {
+	target := model.TerminationTarget{Closed: locked.Closed}
 	if !target.Closed {
 		return nil
 	}
 	if in.Termination == nil {
-		if reasons := stint.ToStore(locked).ActionUnavailableReasons(model.StoreActionCreateMeasure); len(reasons) > 0 {
+		if reasons := (model.Store{Status: model.Closed}).ActionUnavailableReasons(model.StoreActionCreateMeasure); len(reasons) > 0 {
 			return model.ErrStoreActionUnavailable(reasons, model.StoreActionCreateMeasure)
 		}
 		return nil
 	}
-	latest, err := q.LatestStoreOfAccount(ctx, locked.AccountID)
+	latest, err := s.d.Stores.LatestStore(ctx, locked.AccountID)
 	if err != nil {
 		return err
 	}
@@ -817,7 +815,7 @@ func (s *Service) checkTarget(ctx context.Context, q *store.Queries, in model.Cr
 	return nil
 }
 
-func (s *Service) checkTermination(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, locked store.SellerStore, now time.Time) error {
+func (s *Service) checkTermination(ctx context.Context, q *store.Queries, in model.CreateMeasureInput, locked model.StoreStanding, now time.Time) error {
 	t := in.Termination
 	if age := t.Ground.CitedFindingMinAge(); age > 0 {
 		qualifying, err := q.QualifyingCitedFindings(ctx, store.QualifyingCitedFindingsParams{
@@ -856,7 +854,7 @@ func (s *Service) checkTermination(ctx context.Context, q *store.Queries, in mod
 	if exists {
 		return apperr.ForUser(apperr.KindAlreadyExists, text.MeasureLinkedTerminationExists())
 	}
-	hits, err := s.d.Linked.LinkedAccountHits(ctx, q, now, source.ID, source.AccountID, &locked.AccountID)
+	hits, err := s.d.Linked.LinkedAccountHits(ctx, now, source.ID, source.AccountID, &locked.AccountID)
 	if err != nil {
 		return err
 	}
@@ -873,7 +871,7 @@ type findingPlan struct {
 	finding  *store.InsertViolationParams
 }
 
-func (s *Service) planFindings(ctx context.Context, q *store.Queries, locked store.SellerStore, measureID uuid.UUID, in model.CreateMeasureInput, v *model.ViolationBasis, field string, now time.Time) (findingPlan, error) {
+func (s *Service) planFindings(ctx context.Context, q *store.Queries, locked model.StoreStanding, measureID uuid.UUID, in model.CreateMeasureInput, v *model.ViolationBasis, field string, now time.Time) (findingPlan, error) {
 	var plan findingPlan
 	hasLead := false
 	if f := v.Finding; f != nil {
@@ -919,7 +917,7 @@ func (s *Service) planFindings(ctx context.Context, q *store.Queries, locked sto
 	return plan, nil
 }
 
-func (s *Service) writeFindings(ctx context.Context, q *store.Queries, locked store.SellerStore, in model.CreateMeasureInput, v *model.ViolationBasis, field string, plan findingPlan) error {
+func (s *Service) writeFindings(ctx context.Context, q *store.Queries, locked model.StoreStanding, in model.CreateMeasureInput, v *model.ViolationBasis, field string, plan findingPlan) error {
 	f := v.Finding
 	if f == nil {
 		return nil

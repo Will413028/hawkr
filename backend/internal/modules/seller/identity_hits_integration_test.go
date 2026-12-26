@@ -132,7 +132,7 @@ func TestMeasureLinkedAccountIDsUsesCurrentIdentityHashes(t *testing.T) {
 	var got []int64
 	if err := f.db.InTx(context.Background(), func(ctx context.Context) error {
 		var err error
-		got, err = f.module.MeasureLinkedAccountIDs(ctx, f.db.Conn(ctx), measureID, accountS)
+		got, err = f.module.MeasureLinkedAccountIDs(ctx, f.db.Conn(ctx), accountS)
 		return err
 	}); err != nil {
 		t.Fatal(err)

@@ -31,6 +31,14 @@ type SellerPubExposableStore struct {
 	StoreID int64
 }
 
+type SellerPubIdentityHit struct {
+	RestrictionID uuid.UUID
+	AccountID     int64
+	Field         string
+	CreatedAt     *time.Time
+	Restricted    bool
+}
+
 type SellerPubRetiredStore struct {
 	StoreID int64
 }
@@ -52,4 +60,12 @@ type SellerPubReviewItem struct {
 	StoreName        *string
 	StartAt          time.Time
 	DueAt            time.Time
+}
+
+type SellerPubStoreStanding struct {
+	StoreID     int64
+	AccountID   int64
+	StoreName   *string
+	Closed      bool
+	PiiPurgedAt *time.Time
 }

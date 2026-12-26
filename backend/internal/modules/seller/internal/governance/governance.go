@@ -12,6 +12,7 @@ import (
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/retain"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/standing"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -30,6 +31,7 @@ type Deps struct {
 	Media  model.Media
 
 	Identity Accounts
+	Stores   *standing.Service
 	Now      func() time.Time
 	Logger   *slog.Logger
 }

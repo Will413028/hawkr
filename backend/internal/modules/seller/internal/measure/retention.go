@@ -2,7 +2,6 @@ package measure
 
 import (
 	"context"
-	"fmt"
 	"time"
 	"uuid"
 
@@ -14,17 +13,13 @@ import (
 
 func (s *Service) holdTerminationClosedStores(ctx context.Context, accountID int64) error {
 	return db.BeforeCommit(ctx, func(ctx context.Context) error {
-		rows, err := store.New(s.d.DB.Conn(ctx)).TerminationClosedStores(ctx, store.TerminationClosedStoresParams{AccountID: accountID, Now: s.d.Now().UTC()})
+		rows, err := s.d.Stores.TerminationClosedStores(ctx, accountID, s.d.Now().UTC())
 		if err != nil {
 			return err
 		}
 		for _, row := range rows {
-			measureID, err := uuid.Parse(row.SourceID)
-			if err != nil {
-				return fmt.Errorf("seller/measure: restriction source %q: %w", row.SourceID, err)
-			}
 			until := row.StartsAt.Add(time.Duration(model.AppealWindowHours) * time.Hour)
-			if err := s.pres.PlaceSubject(ctx, preservation.Store(row.StoreID), preservation.Holder{Kind: preservation.HolderMeasure, ID: measureID}, preservation.Until(until)); err != nil {
+			if err := s.pres.PlaceSubject(ctx, preservation.Store(row.StoreID), preservation.Holder{Kind: preservation.HolderMeasure, ID: row.RestrictionID}, preservation.Until(until)); err != nil {
 				return err
 			}
 		}
@@ -44,7 +39,7 @@ func (s *Service) releaseRevokedTerminationHolds(ctx context.Context, measureID 
 			return err
 		}
 		q := store.New(s.d.DB.Conn(ctx))
-		stores, err := q.UnpurgedStoresOfAccounts(ctx, []int64{accountID})
+		stores, err := s.d.Stores.UnpurgedStoreIDs(ctx, []int64{accountID})
 		if err != nil {
 			return err
 		}
@@ -95,7 +90,7 @@ func (s *Service) holdForAppeals(ctx context.Context, accounts []int64, requests
 	if len(requests) == 0 {
 		return nil
 	}
-	stores, err := store.New(s.d.DB.Conn(ctx)).UnpurgedStoresOfAccounts(ctx, accounts)
+	stores, err := s.d.Stores.UnpurgedStoreIDs(ctx, accounts)
 	if err != nil {
 		return err
 	}

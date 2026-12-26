@@ -1,12 +1,13 @@
 package model
 
 import (
-	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
-	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
-	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/Will413028/hawkr/backend/internal/platform/gcis"
+	"github.com/Will413028/hawkr/backend/internal/platform/postaladdr"
+	"github.com/Will413028/hawkr/backend/internal/platform/twtime"
 )
 
 func str(s string) *string { return &s }

@@ -16,8 +16,8 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/model"
 	"github.com/Will413028/hawkr/backend/internal/modules/catalog/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/media"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentaction"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch/pdq"
@@ -134,7 +134,7 @@ type Service struct {
 	fingerprints FingerprintReader
 	contentmatch ContentMatcher
 	candidates   CandidateSource
-	linkedIDs    func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error)
+	linkedIDs    func(context.Context, db.DBTX, int64) ([]int64, error)
 	pres         *preservation.Registry
 	holds        pevidence.Holds
 	retention    pevidence.Retention
@@ -146,7 +146,7 @@ type Service struct {
 	recordMissing func(context.Context, uuid.UUID, []uuid.UUID) error
 }
 
-func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, candidates CandidateSource, linkedIDs func(context.Context, db.DBTX, uuid.UUID, int64) ([]int64, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error), storeAccounts func(context.Context, []int64) (map[int64]int64, error), recordMissing func(context.Context, uuid.UUID, []uuid.UUID) error) *Service {
+func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher ContentMatcher, candidates CandidateSource, linkedIDs func(context.Context, db.DBTX, int64) ([]int64, error), now func() time.Time, newID func() uuid.UUID, products productLocker, storeAccount func(context.Context, int64) (int64, error), storeAccounts func(context.Context, []int64) (map[int64]int64, error), recordMissing func(context.Context, uuid.UUID, []uuid.UUID) error) *Service {
 	pres := preservation.New(database, now)
 	s := &Service{db: database, media: media, fingerprints: fingerprints, contentmatch: matcher, candidates: candidates, linkedIDs: linkedIDs, pres: pres, now: now, newID: newID, products: products, storeAccount: storeAccount, recordMissing: recordMissing}
 	s.holds = pevidence.Holds{Registry: pres, Owner: preservation.OwnerCatalog, Lock: func(ctx context.Context, id uuid.UUID) error {
@@ -161,12 +161,9 @@ func New(database *db.DB, media Media, fingerprints FingerprintReader, matcher C
 
 func (s *Service) q(ctx context.Context) *store.Queries { return store.New(s.db.Conn(ctx)) }
 
-func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCreated) error {
+func (s *Service) OnMeasureCreated(ctx context.Context, event contentaction.Takedown) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("catalog: MeasureCreated requires the seller transaction")
-	}
-	if event.Kind != seller.MeasureContentTakedown {
-		return nil
 	}
 	ids := make([]uuid.UUID, 0, len(event.Contents))
 	seen := make(map[uuid.UUID]struct{}, len(event.Contents))
@@ -187,7 +184,7 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 		return errors.New("catalog: MeasureCreated evidence references must be writable")
 	}
 	for _, productID := range ids {
-		if ref, ok := event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentProduct, ID: productID}]; ok {
+		if ref, ok := event.EvidenceSnapshots[contentkind.ContentRef{Kind: contentkind.Product, ID: productID}]; ok {
 			if err := s.reuseSnapshot(ctx, event, productID, ref); err != nil {
 				return err
 			}
@@ -230,7 +227,7 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 			if err := s.holds.Place(ctx, existing.ID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}); err != nil {
 				return err
 			}
-			event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentProduct, ID: p.ID}] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerCatalog, SnapshotID: existing.ID}
+			event.EvidenceSnapshots[contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: existing.ID}
 			continue
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
@@ -266,19 +263,19 @@ func (s *Service) OnMeasureCreated(ctx context.Context, event seller.MeasureCrea
 		if err := s.holds.Place(ctx, rowID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID}); err != nil {
 			return err
 		}
-		event.EvidenceSnapshots[seller.ContentRef{Kind: seller.ContentProduct, ID: p.ID}] = seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerCatalog, SnapshotID: rowID}
+		event.EvidenceSnapshots[contentkind.ContentRef{Kind: contentkind.Product, ID: p.ID}] = contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: rowID}
 	}
 	return nil
 }
 
-func rootOf(event seller.MeasureCreated) uuid.UUID {
+func rootOf(event contentaction.Takedown) uuid.UUID {
 	if event.DerivedFromMeasureID != nil {
 		return *event.DerivedFromMeasureID
 	}
 	return event.MeasureID
 }
 
-func (s *Service) registerFingerprints(ctx context.Context, event seller.MeasureCreated, product model.Product) error {
+func (s *Service) registerFingerprints(ctx context.Context, event contentaction.Takedown, product model.Product) error {
 	rootMeasureID := rootOf(event)
 	applicableKinds := event.PrimaryCategory.ApplicableContentKinds()
 	assetIDs := model.ImageAssetIDs(product)
@@ -305,7 +302,7 @@ func (s *Service) registerFingerprints(ctx context.Context, event seller.Measure
 			if s.linkedIDs == nil || s.contentmatch == nil {
 				return errors.New("catalog: content match dependencies are required for takedown images")
 			}
-			linkedIDs, err = s.linkedIDs(ctx, q, event.MeasureID, event.AccountID)
+			linkedIDs, err = s.linkedIDs(ctx, q, event.AccountID)
 			if err != nil {
 				return err
 			}
@@ -331,8 +328,8 @@ func (s *Service) printsOf(ctx context.Context, p model.Product) (map[uuid.UUID]
 	return s.fingerprints.ImageFingerprints(ctx, s.db.Conn(ctx), assetIDs)
 }
 
-func (s *Service) snapshotOf(ctx context.Context, ref seller.EvidenceSnapshotRef, productID uuid.UUID, storeID int64) (store.CatalogEvidenceSnapshot, SnapshotContent, error) {
-	if ref.OwnerKind != seller.EvidenceOwnerCatalog {
+func (s *Service) snapshotOf(ctx context.Context, ref contentkind.EvidenceSnapshotRef, productID uuid.UUID, storeID int64) (store.CatalogEvidenceSnapshot, SnapshotContent, error) {
+	if ref.OwnerKind != contentkind.EvidenceOwnerCatalog {
 		return store.CatalogEvidenceSnapshot{}, SnapshotContent{}, &TakedownContentError{Kind: contentkind.Product, ID: productID}
 	}
 	row, err := s.q(ctx).GetEvidenceSnapshot(ctx, ref.SnapshotID)
@@ -352,7 +349,7 @@ func (s *Service) snapshotOf(ctx context.Context, ref seller.EvidenceSnapshotRef
 	return row, content, nil
 }
 
-func (s *Service) reuseSnapshot(ctx context.Context, event seller.MeasureCreated, productID uuid.UUID, ref seller.EvidenceSnapshotRef) error {
+func (s *Service) reuseSnapshot(ctx context.Context, event contentaction.Takedown, productID uuid.UUID, ref contentkind.EvidenceSnapshotRef) error {
 	row, content, err := s.snapshotOf(ctx, ref, productID, event.StoreID)
 	if err != nil {
 		return err
@@ -363,7 +360,7 @@ func (s *Service) reuseSnapshot(ctx context.Context, event seller.MeasureCreated
 	return s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMeasure, ID: event.MeasureID})
 }
 
-func (s *Service) registerSnapshot(ctx context.Context, event seller.MeasureCreated, productID uuid.UUID, content SnapshotContent) error {
+func (s *Service) registerSnapshot(ctx context.Context, event contentaction.Takedown, productID uuid.UUID, content SnapshotContent) error {
 	rootMeasureID := rootOf(event)
 	images := make([]SnapshotImage, 0, len(content.Gallery)+len(content.Description))
 	images = append(images, content.Gallery...)
@@ -386,7 +383,7 @@ func (s *Service) registerSnapshot(ctx context.Context, event seller.MeasureCrea
 				return errors.New("catalog: content match dependencies are required for takedown images")
 			}
 			var err error
-			linkedIDs, err = s.linkedIDs(ctx, q, event.MeasureID, event.AccountID)
+			linkedIDs, err = s.linkedIDs(ctx, q, event.AccountID)
 			if err != nil {
 				return err
 			}
@@ -405,11 +402,11 @@ func (s *Service) registerSnapshot(ctx context.Context, event seller.MeasureCrea
 	return nil
 }
 
-func (s *Service) OnMatchReviewOpened(ctx context.Context, event seller.MatchReviewOpened) error {
+func (s *Service) OnMatchReviewOpened(ctx context.Context, event contentaction.ReviewOpening) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("catalog: MatchReviewOpened requires the seller transaction")
 	}
-	if event.Content.Kind != seller.ContentProduct {
+	if event.Content.Kind != contentkind.Product {
 		return nil
 	}
 	ref, ok := event.EvidenceSnapshots[event.Content]
@@ -423,9 +420,9 @@ func (s *Service) OnMatchReviewOpened(ctx context.Context, event seller.MatchRev
 	return s.holds.Place(ctx, row.ID, preservation.Holder{Kind: preservation.HolderMatchReview, ID: event.ReviewID})
 }
 
-func (s *Service) freezeScreened(ctx context.Context, p model.Product, prints map[uuid.UUID]media.ImageFingerprint, accountID int64) (seller.EvidenceSnapshotRef, error) {
+func (s *Service) freezeScreened(ctx context.Context, p model.Product, prints map[uuid.UUID]media.ImageFingerprint, accountID int64) (contentkind.EvidenceSnapshotRef, error) {
 	if _, ok := db.TxFrom(ctx); !ok {
-		return seller.EvidenceSnapshotRef{}, errors.New("catalog: screened evidence must be frozen in a transaction")
+		return contentkind.EvidenceSnapshotRef{}, errors.New("catalog: screened evidence must be frozen in a transaction")
 	}
 	copies := make(map[uuid.UUID]uuid.UUID)
 	identityCopies := make(map[uuid.UUID]uuid.UUID)
@@ -434,15 +431,15 @@ func (s *Service) freezeScreened(ctx context.Context, p model.Product, prints ma
 		secureID, err := s.media.CopyToSecure(ctx, media.Uploader{ID: accountID}, originalID)
 		if err != nil {
 			if apperr.KindOf(err) == apperr.KindNotFound {
-				return seller.EvidenceSnapshotRef{}, &EvidenceImageUnavailableError{ContentID: p.ID}
+				return contentkind.EvidenceSnapshotRef{}, &EvidenceImageUnavailableError{ContentID: p.ID}
 			}
-			return seller.EvidenceSnapshotRef{}, fmt.Errorf("catalog: copy screened evidence image %s: %w", originalID, err)
+			return contentkind.EvidenceSnapshotRef{}, fmt.Errorf("catalog: copy screened evidence image %s: %w", originalID, err)
 		}
 		copies[originalID] = secureID
 	}
 	encoded, err := json.Marshal(contentOf(p, copies, prints))
 	if err != nil {
-		return seller.EvidenceSnapshotRef{}, fmt.Errorf("catalog: encode screened evidence snapshot: %w", err)
+		return contentkind.EvidenceSnapshotRef{}, fmt.Errorf("catalog: encode screened evidence snapshot: %w", err)
 	}
 	hashBytes, err := json.Marshal(struct {
 		StoreID int64
@@ -450,7 +447,7 @@ func (s *Service) freezeScreened(ctx context.Context, p model.Product, prints ma
 		Content SnapshotContent
 	}{p.StoreID, p.Version, contentOf(p, identityCopies, prints)})
 	if err != nil {
-		return seller.EvidenceSnapshotRef{}, fmt.Errorf("catalog: encode screened evidence content hash: %w", err)
+		return contentkind.EvidenceSnapshotRef{}, fmt.Errorf("catalog: encode screened evidence content hash: %w", err)
 	}
 	contentHash := sha256.Sum256(hashBytes)
 	now := s.now().UTC()
@@ -460,15 +457,15 @@ func (s *Service) freezeScreened(ctx context.Context, p model.Product, prints ma
 		CapturedAt: now, ContentVersion: p.Version, Content: encoded, ContentSha256: contentHash[:], CreatedAt: now,
 	})
 	if err != nil {
-		return seller.EvidenceSnapshotRef{}, err
+		return contentkind.EvidenceSnapshotRef{}, err
 	}
 	if inserted == 0 {
-		return seller.EvidenceSnapshotRef{}, errors.New("catalog: screened evidence capture id collided")
+		return contentkind.EvidenceSnapshotRef{}, errors.New("catalog: screened evidence capture id collided")
 	}
-	return seller.EvidenceSnapshotRef{OwnerKind: seller.EvidenceOwnerCatalog, SnapshotID: snapshotID}, nil
+	return contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerCatalog, SnapshotID: snapshotID}, nil
 }
 
-func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event seller.AuthorityOrderTargetsRecorded) error {
+func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event contentaction.OrderCapture) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("catalog: AuthorityOrderTargetsRecorded requires the seller transaction")
 	}
@@ -564,7 +561,7 @@ func (s *Service) OnAuthorityOrderTargetsRecorded(ctx context.Context, event sel
 	return s.pres.SetUntil(ctx, preservation.OwnerCatalog, holder, event.HoldUntil)
 }
 
-func (s *Service) OnAuthorityOrderHoldExtended(ctx context.Context, event seller.AuthorityOrderHoldExtended) error {
+func (s *Service) OnAuthorityOrderHoldExtended(ctx context.Context, event contentaction.OrderHold) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("catalog: AuthorityOrderHoldExtended requires the seller transaction")
 	}
@@ -572,7 +569,9 @@ func (s *Service) OnAuthorityOrderHoldExtended(ctx context.Context, event seller
 	if err != nil {
 		return err
 	}
-	if err := s.pres.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.OrderID}, event.HoldUntil); err != nil {
+	if err := db.BeforeCommit(ctx, func(ctx context.Context) error {
+		return s.pres.SetUntil(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.OrderID}, event.HoldUntil)
+	}); err != nil {
 		return err
 	}
 	if len(missing) == 0 {
@@ -605,11 +604,13 @@ func (s *Service) lockOrderEvidence(ctx context.Context, orderID uuid.UUID, prod
 	return missing, nil
 }
 
-func (s *Service) OnAuthorityOrderRevoked(ctx context.Context, event seller.AuthorityOrderRevoked) error {
+func (s *Service) OnAuthorityOrderRevoked(ctx context.Context, orderID uuid.UUID) error {
 	if _, ok := db.TxFrom(ctx); !ok {
 		return errors.New("catalog: AuthorityOrderRevoked requires the seller transaction")
 	}
-	return s.pres.Release(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: event.OrderID})
+	return db.BeforeCommit(ctx, func(ctx context.Context) error {
+		return s.pres.Release(ctx, preservation.OwnerCatalog, preservation.Holder{Kind: preservation.HolderAuthorityOrder, ID: orderID})
+	})
 }
 
 func (s *Service) Get(ctx context.Context, id uuid.UUID) (Snapshot, error) {

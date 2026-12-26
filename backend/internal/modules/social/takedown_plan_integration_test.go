@@ -14,9 +14,9 @@ import (
 
 	. "github.com/go-jet/jet/v2/postgres"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/reads"
 	"github.com/Will413028/hawkr/backend/internal/modules/social/internal/visibility"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 )
 
 func planLiteral(a any) string {
@@ -52,11 +52,11 @@ func TestTakedownPredicateKeepsTheReadPlansIndexed(t *testing.T) {
 	}
 	rows, err := f.db.Conn(ctx).Query(ctx, "SELECT id FROM social.posts ORDER BY published_at DESC LIMIT 30")
 	must(t, err)
-	var refs []seller.ContentRef
+	var refs []contentkind.ContentRef
 	for rows.Next() {
 		var id uuid.UUID
 		must(t, rows.Scan(&id))
-		refs = append(refs, ref(seller.ContentPost, id))
+		refs = append(refs, ref(contentkind.Post, id))
 	}
 	rows.Close()
 	for i := 0; i < len(refs); i += 10 {

@@ -15,6 +15,7 @@ import (
 	"github.com/Will413028/hawkr/backend/internal/modules/social"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/errsentence"
 	"github.com/Will413028/hawkr/backend/internal/platform/policy"
 )
@@ -259,7 +260,7 @@ func TestTakedownBindsToTheExistingActiveMeasure(t *testing.T) {
 		AdminID: 3, StoreID: w.storeID, Kind: seller.MeasureContentTakedown, StatementToSeller: "後台先下架", Note: "貼文頁",
 		Violation: &seller.ViolationBasis{Finding: &seller.NewFinding{Category: policy.MisleadingInfo, Severity: seller.Severity(seller.SeverityValues()[0])}},
 		Takedown: &seller.ContentTakedown{Contents: []seller.TakedownContent{{
-			ContentRef: seller.ContentRef{Kind: seller.ContentPost, ID: w.post.ID},
+			ContentRef: contentkind.ContentRef{Kind: contentkind.Post, ID: w.post.ID},
 		}}},
 	}))
 	in := DecideInput{

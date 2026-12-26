@@ -377,17 +377,17 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 		if in.Violation, err = violationBasisFrom(input.ContentTakedown.GetViolation(), "content_takedown.violation"); err != nil {
 			return nil, err
 		}
-		refs := make([]model.ContentRef, 0, len(input.ContentTakedown.GetContents()))
+		refs := make([]contentkind.ContentRef, 0, len(input.ContentTakedown.GetContents()))
 		for i, ref := range input.ContentTakedown.GetContents() {
 			id, err := rpc.ParseUUID(apperr.IndexedField("content_takedown.contents", i)+".id", ref.GetId())
 			if err != nil {
 				return nil, err
 			}
-			kind := rpc.EnumFromProto[model.ContentKind](ref.GetKind())
+			kind := rpc.EnumFromProto[contentkind.Kind](ref.GetKind())
 			if k := contentkind.Kind(kind); k.Valid() && !k.Social() && k != contentkind.Product {
 				return nil, apperr.ForUser(apperr.KindInvalidInput, text.SellerMeasureTakedownKind()).On(apperr.IndexedField("content_takedown.contents", i) + ".kind")
 			}
-			refs = append(refs, model.ContentRef{Kind: kind, ID: id})
+			refs = append(refs, contentkind.ContentRef{Kind: kind, ID: id})
 		}
 		contents, err := h.takedownContents(ctx, in.StoreID, refs)
 		if err != nil {
@@ -419,13 +419,13 @@ func (h *Governance) CreateMeasure(ctx context.Context, req *connect.Request[adm
 	return connect.NewResponse(&adminpb.CreateMeasureResponse{Measure: measure}), nil
 }
 
-func (h *Governance) takedownContents(ctx context.Context, storeID int64, refs []model.ContentRef) ([]model.TakedownContent, error) {
+func (h *Governance) takedownContents(ctx context.Context, storeID int64, refs []contentkind.ContentRef) ([]model.TakedownContent, error) {
 	if err := model.ValidateContentRefs("Takedown.Contents", refs); err != nil {
 		return nil, rpc.WithFieldPaths(err, createTakedownPaths)
 	}
 	out := make([]model.TakedownContent, 0, len(refs))
 	for i, c := range refs {
-		if c.Kind == model.ContentProduct {
+		if c.Kind == contentkind.Product {
 			out = append(out, model.TakedownContent{ContentRef: c})
 			continue
 		}
@@ -460,7 +460,7 @@ func productTakedownContentError(err error, contents []model.TakedownContent) (e
 		return err, false
 	}
 	for i, c := range contents {
-		if bad.Kind == contentkind.Product && c.Kind == model.ContentProduct && c.ID == bad.ID {
+		if bad.Kind == contentkind.Product && c.Kind == contentkind.Product && c.ID == bad.ID {
 			return rpc.WithFieldPaths(apperr.ForUser(apperr.KindInvalidInput, text.SellerTakedownProductUnavailable()).On(apperr.IndexedField("Takedown.Contents", i)), createTakedownPaths), true
 		}
 	}
@@ -470,17 +470,17 @@ func productTakedownContentError(err error, contents []model.TakedownContent) (e
 func evidenceImageUnavailableError(ctx context.Context, err error, contents []model.TakedownContent) (error, bool) {
 	var id uuid.UUID
 	var message uitext.Message
-	var kinds []model.ContentKind
+	var kinds []contentkind.Kind
 	var productErr *catalog.EvidenceImageUnavailableError
 	var socialErr *social.EvidenceImageUnavailableError
 	var imErr *im.EvidenceImageUnavailableError
 	switch {
 	case errors.As(err, &productErr):
-		id, message, kinds = productErr.ContentID, catalog.EvidenceImageUnavailableText(ctx), []model.ContentKind{model.ContentKind(contentkind.Product)}
+		id, message, kinds = productErr.ContentID, catalog.EvidenceImageUnavailableText(ctx), []contentkind.Kind{contentkind.Kind(contentkind.Product)}
 	case errors.As(err, &socialErr):
-		id, message, kinds = socialErr.ContentID, social.EvidenceImageUnavailableText(ctx), []model.ContentKind{model.ContentKind(contentkind.Post), model.ContentKind(contentkind.Comment), model.ContentKind(contentkind.ForumEntry)}
+		id, message, kinds = socialErr.ContentID, social.EvidenceImageUnavailableText(ctx), []contentkind.Kind{contentkind.Kind(contentkind.Post), contentkind.Kind(contentkind.Comment), contentkind.Kind(contentkind.ForumEntry)}
 	case errors.As(err, &imErr):
-		id, message, kinds = imErr.ContentID, im.EvidenceImageUnavailableText(ctx), []model.ContentKind{model.ContentKind(contentkind.ChatMessage)}
+		id, message, kinds = imErr.ContentID, im.EvidenceImageUnavailableText(ctx), []contentkind.Kind{contentkind.Kind(contentkind.ChatMessage)}
 	default:
 		return err, false
 	}

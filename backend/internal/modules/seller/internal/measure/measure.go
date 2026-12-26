@@ -8,15 +8,14 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/closing"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
+	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/standing"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/suspension"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/adminaudit"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
 	"github.com/Will413028/hawkr/backend/internal/platform/bizcalendar"
+	"github.com/Will413028/hawkr/backend/internal/platform/contentkind"
 	"github.com/Will413028/hawkr/backend/internal/platform/contentmatch"
 	"github.com/Will413028/hawkr/backend/internal/platform/db"
 	"github.com/Will413028/hawkr/backend/internal/platform/events"
@@ -32,7 +31,7 @@ type Identity interface {
 }
 
 type LinkedIdentities interface {
-	LinkedAccountHits(ctx context.Context, q *store.Queries, at time.Time, measureID uuid.UUID, exceptAccountID int64, accountID *int64) ([]model.LinkedHit, error)
+	LinkedAccountHits(ctx context.Context, at time.Time, measureID uuid.UUID, exceptAccountID int64, accountID *int64) ([]model.LinkedHit, error)
 }
 
 type Calendar interface {
@@ -55,8 +54,7 @@ type Deps struct {
 	Media        model.Media
 	Identity     Identity
 	Linked       LinkedIdentities
-	Closing      *closing.Service
-	Suspensions  *suspension.Service
+	Stores       *standing.Service
 	Now          func() time.Time
 	Calendar     Calendar
 	ContentMatch ContentMatch
@@ -125,18 +123,12 @@ func (s *Service) hydrate(ctx context.Context, q *store.Queries, rows []store.Se
 			storeIDs = append(storeIDs, row.StoreID)
 		}
 	}
-	names, err := q.MeasureStoreNames(ctx, storeIDs)
+	stores, err := s.d.Stores.Stores(ctx, storeIDs)
 	if err != nil {
 		return nil, err
 	}
-	storeNames := make(map[int64]string, len(names))
-	for _, n := range names {
-		if n.StoreName != nil {
-			storeNames[n.StoreID] = *n.StoreName
-		}
-	}
 	for i, row := range rows {
-		out[i].StoreName = storeNames[row.StoreID]
+		out[i].StoreName = stores[row.StoreID].Name
 	}
 	findings, err := q.MeasureFindings(ctx, ids)
 	if err != nil {
@@ -225,12 +217,12 @@ func loadContents(ctx context.Context, q *store.Queries, measures []model.Measur
 	}
 	for _, r := range rows {
 		i := index[r.MeasureID]
-		var evidenceRef *model.EvidenceSnapshotRef
+		var evidenceRef *contentkind.EvidenceSnapshotRef
 		if r.EvidenceOwnerKind != nil && r.EvidenceSnapshotID != nil {
-			evidenceRef = &model.EvidenceSnapshotRef{OwnerKind: model.EvidenceOwnerKind(*r.EvidenceOwnerKind), SnapshotID: *r.EvidenceSnapshotID}
+			evidenceRef = &contentkind.EvidenceSnapshotRef{OwnerKind: contentkind.EvidenceOwnerKind(*r.EvidenceOwnerKind), SnapshotID: *r.EvidenceSnapshotID}
 		}
 		measures[i].Contents = append(measures[i].Contents, model.MeasureContent{
-			ContentRef: model.ContentRef{Kind: model.ContentKind(r.ContentKind), ID: r.ContentID}, EvidenceRef: evidenceRef,
+			ContentRef: contentkind.ContentRef{Kind: contentkind.Kind(r.ContentKind), ID: r.ContentID}, EvidenceRef: evidenceRef,
 		})
 	}
 	return nil
@@ -409,15 +401,15 @@ func (s *Service) AccountMeasure(ctx context.Context, accountID int64, measureID
 	return result, err
 }
 
-func (s *Service) lockMeasure(ctx context.Context, q *store.Queries, measureID uuid.UUID) (store.SellerStore, store.SellerMeasure, error) {
+func (s *Service) lockMeasure(ctx context.Context, q *store.Queries, measureID uuid.UUID) (model.StoreStanding, store.SellerMeasure, error) {
 	current, err := q.MeasureByID(ctx, measureID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return store.SellerStore{}, current, errMeasureNotFound(ctx)
+		return model.StoreStanding{}, current, errMeasureNotFound(ctx)
 	}
 	if err != nil {
-		return store.SellerStore{}, current, err
+		return model.StoreStanding{}, current, err
 	}
-	locked, err := stint.LockAccountOf(ctx, q, current.StoreID)
+	locked, err := s.d.Stores.LockStoreAccount(ctx, current.StoreID)
 	if err != nil {
 		return locked, current, err
 	}

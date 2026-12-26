@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/model"
-	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/stint"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/store"
 	"github.com/Will413028/hawkr/backend/internal/modules/seller/internal/text"
 	"github.com/Will413028/hawkr/backend/internal/platform/apperr"
@@ -65,7 +64,7 @@ func (s *Service) Decide(ctx context.Context, in model.DecideCaseInput) (model.A
 		if err != nil {
 			return err
 		}
-		if _, err := stint.LockAccountOf(ctx, q, found.StoreID); err != nil {
+		if _, err := s.d.Stores.LockStoreAccount(ctx, found.StoreID); err != nil {
 			return err
 		}
 		members, err := q.CaseReportIDs(ctx, &in.CaseID)
@@ -140,7 +139,7 @@ func (s *Service) ChangeSeverity(ctx context.Context, in model.ChangeCaseSeverit
 		if err != nil {
 			return err
 		}
-		if _, err := stint.LockAccountOf(ctx, q, found.StoreID); err != nil {
+		if _, err := s.d.Stores.LockStoreAccount(ctx, found.StoreID); err != nil {
 			return err
 		}
 		locked, err := lockCase(ctx, q, in.CaseID, in.ExpectedVersion)

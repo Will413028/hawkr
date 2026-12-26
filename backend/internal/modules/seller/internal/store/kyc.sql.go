@@ -211,30 +211,6 @@ func (q *Queries) AdminKYCApplicationsOldestFirst(ctx context.Context, arg Admin
 	return items, nil
 }
 
-const bankFingerprintHitExists = `-- name: BankFingerprintHitExists :one
-SELECT EXISTS (
-    SELECT 1
-    FROM seller.measures m
-    WHERE m.id = $1
-      AND EXISTS (
-          SELECT 1 FROM seller.measure_identity_hits($2::timestamptz) h
-          WHERE h.measure_id = m.id AND h.account_id = $3::bigint AND h.field = 'BANK_FINGERPRINT' AND h.account_id <> m.account_id)
-)::boolean
-`
-
-type BankFingerprintHitExistsParams struct {
-	MeasureID uuid.UUID
-	At        time.Time
-	AccountID int64
-}
-
-func (q *Queries) BankFingerprintHitExists(ctx context.Context, arg BankFingerprintHitExistsParams) (bool, error) {
-	row := q.db.QueryRow(ctx, bankFingerprintHitExists, arg.MeasureID, arg.At, arg.AccountID)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const currentKYCApplication = `-- name: CurrentKYCApplication :one
 SELECT application_id, store_id, status, version, seller_type, product_type, website_url, company_name, tax_id, company_register_date, company_region_code, company_postal_code, company_administrative_area, company_locality, company_address_line1, company_address_line2, company_phone, submitted_at, submission_seq, decided_at, created_at, updated_at, pii_purged_at
 FROM seller.kyc_applications
@@ -995,26 +971,21 @@ func (q *Queries) MeasureIdentityMatches(ctx context.Context, arg MeasureIdentit
 const measureLinkedAccountIDs = `-- name: MeasureLinkedAccountIDs :many
 SELECT DISTINCT h.account_id::bigint AS account_id
 FROM seller.identity_hash_hits(ARRAY(
-    SELECT ROW($1::uuid,
-               $2::bigint,
+    SELECT ROW(NULL::uuid,
+               $1::bigint,
                CASE o.field WHEN 'TAX_ID' THEN 'TAX_ID' ELSE 'BANK_ACCOUNT' END,
                o.key_id,
                o.hash,
                o.created_at)::seller.measure_identity_source
     FROM seller.account_identity_hashes o
-    WHERE o.account_id = $2::bigint
+    WHERE o.account_id = $1::bigint
 )) h
-WHERE h.account_id <> $2::bigint
+WHERE h.account_id <> $1::bigint
 ORDER BY 1
 `
 
-type MeasureLinkedAccountIDsParams struct {
-	MeasureID uuid.UUID
-	AccountID int64
-}
-
-func (q *Queries) MeasureLinkedAccountIDs(ctx context.Context, arg MeasureLinkedAccountIDsParams) ([]int64, error) {
-	rows, err := q.db.Query(ctx, measureLinkedAccountIDs, arg.MeasureID, arg.AccountID)
+func (q *Queries) MeasureLinkedAccountIDs(ctx context.Context, accountID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, measureLinkedAccountIDs, accountID)
 	if err != nil {
 		return nil, err
 	}
@@ -1170,12 +1141,10 @@ func (q *Queries) ReviewKYCApplicationByIDs(ctx context.Context, arg ReviewKYCAp
 }
 
 const sharedBankAccountPendingAccounts = `-- name: SharedBankAccountPendingAccounts :many
-SELECT h.account_id
-FROM (SELECT DISTINCT x.account_id::bigint AS account_id FROM seller.measure_identity_hits($1::timestamptz) x WHERE x.measure_id = $2::uuid) h
-WHERE EXISTS (
-    SELECT 1 FROM seller.review_shared_bank_account($1::timestamptz) r
-    WHERE r.measure_id = $2 AND r.account_id = h.account_id)
-ORDER BY h.account_id
+SELECT r.account_id::bigint AS account_id
+FROM seller.review_shared_bank_account($1::timestamptz) r
+WHERE r.measure_id = $2::uuid
+ORDER BY r.account_id
 `
 
 type SharedBankAccountPendingAccountsParams struct {
