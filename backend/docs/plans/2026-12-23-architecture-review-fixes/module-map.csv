@@ -52,7 +52,7 @@ table,seller.shipping_zones,seller,shipprofile,彼此,shipping,只有 shipprofil
 table,seller.shipping_zone_members,seller,shipprofile,彼此,shipping,只有 shipprofile 寫；店家開店狀態改問 seller 的方法
 table,seller.shipping_rates,seller,shipprofile,彼此,shipping,只有 shipprofile 寫；店家開店狀態改問 seller 的方法
 table,seller.store_shipping_options,seller,shipprofile、onboarding（開店建預設選項 onboarding.go:172）,shipping_rates；開店,shipping,開店的預設選項改由 shipping 訂閱同交易的 StoreOpened 建立；這是計畫沒寫到的第二個寫入者
-table,buyer.restock_subscriptions,buyer,restock（刪帳時 deletion.go:116 清除）,無,catalog,對 product_skus 建真的外鍵；刪帳清除改成 catalog 訂閱 BuyerDeleted，補貨通知改由 catalog 發，notification 要登記對 catalog 的依賴
+table,buyer.restock_subscriptions,buyer,restock（刪帳時 deletion.go:116 清除）,無,catalog,對 product_skus 建外鍵（防呆，SKU 是軟刪除）；清除改成 catalog 訂閱 BuyerErasable 加補掃，補貨通知改由 catalog 發，notification 要登記對 catalog 的依賴
 table,seller.restrictions,（新）,seller（只經 moderation 呼叫的方法）,measure_identities,seller（新表）,現在的能力判斷直接讀 measures（suspensions.sql:1、objects.sql:87），suspension_periods 以店為單位、沒開店就沒有列，表達不了「被終止的帳號不能再開店」（suspension.go:97）；欄位：帳號、種類、生效起訖、來源識別、原因碼、是否影響身分比對（預告終止不影響，objects.sql:47）；KYC 審查佇列的解除時間（objects.sql:221-228）讀生效迄
 table,moderation.cases,moderation,report、handle,處分（handle.go:126 同交易建立措施）,留在 moderation,檢舉處理和處分同一個交易
 table,moderation.reports,moderation,report、retention,處分（handle.go:126 同交易建立措施）,留在 moderation,檢舉處理和處分同一個交易
@@ -237,7 +237,7 @@ lock,moderation/internal/report/report.go:Service.lockReportParticipants#Buyer.L
 lock,imageai/internal/transform/transform.go:Service.charge#Guard.LockNotRetired,seller.LockNotRetired,,違反時：退場店家留下用量列,步驟 12：寫入時檢查加退場清理；要新增定期補掃,其餘
 lock,imageai/internal/admin/quota.go:Service.UpdateQuota#Stores.LockNotRetired,seller.LockNotRetired,,違反時：退場店家留下額度列,步驟 12：寫入時檢查加退場清理；要新增定期補掃,其餘
 lock,imageai/internal/admin/quota.go:Service.DeleteQuota#Stores.LockNotRetired,seller.LockNotRetired,,違反時：只刪除，沒有殘留,步驟 12：直接拿掉,其餘
-lock,buyer/internal/restock/restock.go:Service.Subscribe#SKUs.LockForSubscription,catalog.LockSKUForSubscription,,違反時：留下指向已刪 SKU 的訂閱,步驟 9：改成真的外鍵,其餘
+lock,buyer/internal/restock/restock.go:Service.Subscribe#SKUs.LockForSubscription,catalog.LockSKUForSubscription,,違反時：留下指向已刪 SKU 的訂閱,步驟 9：不上鎖檢查加每日清掃,其餘
 lock,catalog/internal/product/product.go:Service.Create#LockStore,seller.LockNotRetired,,違反時：退場清理後又多一個商品,步驟 12：寫入時檢查加退場清理,其餘
 lock,social/db/queries/takedowns.sql#pub_lock_content_takedowns,seller.pub_lock_content_takedowns,,違反時：已撤銷的下架被補回,步驟 11：下架狀態歸 social 後刪除,法律義務
 test_import,accountdeletion->catalog,integration 測試,,,整個檔搬到 internal/app（跨模組流程的測試）,accountdeletion_lockorder 與 accountdeletion_integration_test.go
